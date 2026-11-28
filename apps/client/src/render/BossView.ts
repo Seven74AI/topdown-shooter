@@ -38,7 +38,7 @@ import { BOSS_DUST, BossDust } from "./bossDust";
 import { fxLow } from "./fx/fxQuality";
 import { fxAtlasReady, fxTextureKey } from "./fx/fxAtlases";
 import { BossWarnFx, bwFrame, type BwFrame } from "./bossWarnFx";
-import { BD, BITS_S, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp, skirtLook, warnProgress, type SkirtLook } from "./bossWarnLook";
+import { BD, BITS_S, BOSS_DEPTH, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp, skirtLook, warnProgress, type SkirtLook } from "./bossWarnLook";
 import { BOSS_DECALS, CRATER_DECAL_M, SLAM_DECAL_M, decalBakeGate, decalFrameFor, newDecalBake, pumpDecalBake, type DecalBake } from "./city/groundDamageBake";
 import { bossRelitProgress } from "./city/bossRelit";
 import { BOSS_HUD, HUD_FRAMES, HUD_RED, ensureHudWarnTextures, hudFlicker, hudFrameCssSize } from "./city/hudWarnArt";
@@ -87,8 +87,8 @@ import { guardTextures } from "./city/canvasTexture";
  * - Story 6.7: the roar's shock ring (5 m), the Crawler drop puff, and the collapse (3 frames over
  *   `death.collapseS`), the dark body staying on the street (not solid) until the build start.
  */
-const BODY_DEPTH = 6.2;
-const DECAL_DEPTH = 1.6;
+const BODY_DEPTH = BOSS_DEPTH.body;
+const DECAL_DEPTH = BOSS_DEPTH.decal;
 const WALK_STEP_M = 0.65;
 const SLAM_HIT_S = 0.5;
 const HIT_FLASH_S = 0.08;

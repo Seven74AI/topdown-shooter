@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chargeLaneProgress, chargeStopTick } from "./bossTelegraph";
-import { BITS_S, BD, CL, SD, SD_RIM, TH, TH_RIM, bitAt, billowSize, chevronCount, displayLevel, flare, headAngle, litTicks, ringSegBox, sparkAt, sparkCount, tickAlpha, tickAngle, type BitLook, type SparkLook } from "./bossWarnLook";
+import { BITS_S, BD, BOSS_DEPTH, CL, SD, SD_RIM, TH, TH_RIM, bitAt, billowSize, chevronCount, displayLevel, flare, headAngle, litTicks, ringSegBox, sparkAt, sparkCount, tickAlpha, tickAngle, type BitLook, type SparkLook } from "./bossWarnLook";
 
 /** Story 9.21: the photoreal warnings' pure geometry (SD-A, TH-R, CL-A, CR-R, P1-G, BD-R). */
 describe("Story 9.21: the Behemoth's warnings as light", () => {
@@ -104,9 +104,9 @@ describe("Story 9.21: the Behemoth's warnings as light", () => {
     expect(o.h).toBe(2);
   });
 
-  it("BD-R depths: decals (1.6) < dust < body (6.2) < grit", () => {
-    const body = 6.2;
-    expect(1.6).toBeLessThan(body + BD.dustDz);
+  it("BD-R depths: decals < dust < bits < body < grit", () => {
+    const body = BOSS_DEPTH.body;
+    expect(BOSS_DEPTH.decal).toBeLessThan(body + BD.dustDz);
     expect(body + BD.dustDz).toBeLessThan(body);
     expect(body + BD.bitsDz).toBeLessThan(body);
     expect(body + BD.dustDz).toBeLessThan(body + BD.bitsDz);

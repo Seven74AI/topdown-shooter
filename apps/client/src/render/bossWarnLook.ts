@@ -226,6 +226,9 @@ export function displayLevel(warnP: number, flicker: number): number {
 /** The P1-G time bar under the attack plate (CSS px at the art scale: the plate's 174 × 60 frame shown at 0.75). */
 export const P1_BAR = { insetCss: 8, gapCss: 2, hCss: 3, color: 0xff5a44, trackColor: 0xff4632, trackA: 0.35 } as const;
 
+/** The Behemoth's world depths (`BossView`): its body, and the decals on the street. */
+export const BOSS_DEPTH = { body: 6.2, decal: 1.6 } as const;
+
 /** BD-R (AC 7). */
 export const BD = {
   /** Depths: the ground dust one under the body (still above the decals at 1.6), the grit above it. */
