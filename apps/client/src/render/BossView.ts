@@ -38,7 +38,7 @@ import { BOSS_DUST, BossDust } from "./bossDust";
 import { fxLow } from "./fx/fxQuality";
 import { fxAtlasReady, fxTextureKey } from "./fx/fxAtlases";
 import { BossWarnFx, bwFrame, type BwFrame } from "./bossWarnFx";
-import { BD, BITS_S, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp, warnProgress } from "./bossWarnLook";
+import { BD, BITS_S, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp, skirtLook, warnProgress, type SkirtLook } from "./bossWarnLook";
 import { BOSS_DECALS, CRATER_DECAL_M, SLAM_DECAL_M, decalFrameFor, newDecalBake, pumpDecalBake, type DecalBake } from "./city/groundDamageBake";
 import { bossRelitProgress } from "./city/bossRelit";
 import { BOSS_HUD, HUD_FRAMES, HUD_RED, ensureHudWarnTextures, hudFlicker, hudFrameCssSize } from "./city/hudWarnArt";
@@ -276,6 +276,9 @@ export class BossView {
   private skirtS = Number.POSITIVE_INFINITY;
   private readonly skirtAt = new Float32Array(4);
   private skirtRot = 0;
+  /** The boss's centre at the slam (the skirt's 4.2 m cap, review L1) and the skirt's look (reused). */
+  private readonly skirtC = new Float32Array(2);
+  private readonly skirtOut: SkirtLook = { x: 0, y: 0, w: 0, h: 0, alpha: 0 };
   private readonly bsz = { w: 0, h: 0 };
   /** P1-G: the TARGET tag as a screen (its atlas frame), and the tag's display size (m). */
   private readonly tagF: BwFrame | null = null;
@@ -863,6 +866,8 @@ export class BossView {
       }
       this.skirtS = 0; // BD-R: the skirt from under each fist
       this.skirtRot = rot;
+      this.skirtC[0] = x;
+      this.skirtC[1] = y;
     }
     if (this.crashedNow) {
       const p = this.toWorld(x, y, rot, D.crashAhead * r, 0);
@@ -960,25 +965,13 @@ export class BossView {
         if (img.visible) img.setVisible(false);
         continue;
       }
-      const u = Math.min(1, this.skirtS / BD.skirtS);
-      const e = 1 - Math.pow(1 - u, 3);
-      const side = k === 0 ? -1 : 1;
-      const c = Math.cos(this.skirtRot);
-      const s = Math.sin(this.skirtRot);
-      const ahead = 0.2 + 0.5 * e;
-      const out = side * 0.3 * e;
-      const x = (this.skirtAt[k * 2] as number) + c * ahead - s * out;
-      const y = (this.skirtAt[k * 2 + 1] as number) + s * ahead + c * out;
-      const along = 1.4 + 1.8 * e;
-      const across = 1.1 + 1.4 * e;
-      const w = along * Math.abs(c) + across * Math.abs(s);
-      const h = along * Math.abs(s) + across * Math.abs(c);
+      const sk = skirtLook(this.skirtS, this.skirtAt[k * 2] as number, this.skirtAt[k * 2 + 1] as number, this.skirtC[0] as number, this.skirtC[1] as number, this.skirtRot, k === 0 ? -1 : 1, this.world.balance.boss.slam.radiusM - BD.edgeInM, this.skirtOut);
       const f = this.billowF[1 + k] as BwFrame;
       img
         .setOrigin(f.cx, f.cy)
-        .setScale(w / f.sw, h / f.sh)
-        .setPosition(x, y)
-        .setAlpha(BD.skirtA * (1 - u * u) * Math.min(1, this.skirtS / BD.skirtInS))
+        .setScale(sk.w / f.sw, sk.h / f.sh)
+        .setPosition(sk.x, sk.y)
+        .setAlpha(sk.alpha)
         .setVisible(true);
     }
   }

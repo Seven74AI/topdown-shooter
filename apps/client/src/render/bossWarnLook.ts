@@ -254,3 +254,49 @@ export function billowSize(d: number, vx: number, vy: number, out: { w: number; 
   out.h = d * (BD.across * ax + BD.along * ay);
   return out;
 }
+
+/** The skirt's look (`skirtLook`'s out). */
+export interface SkirtLook {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  alpha: number;
+}
+/**
+ * BD-R: the skirt from under a fist `tS` after the slam (side −1 / 1), as BD-R's page draws it (ahead of the fist and out
+ * to its side, along × across its facing, never turned). Review L1: shrunk so its drawn extent stays inside `maxR` of
+ * the boss's centre (cx, cy), as the bursts are.
+ */
+export function skirtLook(tS: number, fistX: number, fistY: number, cx: number, cy: number, rot: number, side: number, maxR: number, out: SkirtLook): SkirtLook {
+  const u = Math.min(1, Math.max(0, tS / BD.skirtS));
+  const e = 1 - Math.pow(1 - u, 3);
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  const ahead = 0.2 + 0.5 * e;
+  const outM = side * 0.3 * e;
+  out.x = fistX + c * ahead - s * outM;
+  out.y = fistY + s * ahead + c * outM;
+  const along = 1.4 + 1.8 * e;
+  const across = 1.1 + 1.4 * e;
+  let w = along * Math.abs(c) + across * Math.abs(s);
+  let h = along * Math.abs(s) + across * Math.abs(c);
+  const ax = Math.abs(out.x - cx);
+  const ay = Math.abs(out.y - cy);
+  // the largest k with hypot(ax + k w / 2, ay + k h / 2) ≤ maxR (bisection: a few steps, no allocation)
+  if (Math.hypot(ax + w / 2, ay + h / 2) > maxR) {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 20; i++) {
+      const m = (lo + hi) / 2;
+      if (Math.hypot(ax + (m * w) / 2, ay + (m * h) / 2) <= maxR) lo = m;
+      else hi = m;
+    }
+    w *= lo;
+    h *= lo;
+  }
+  out.w = w;
+  out.h = h;
+  out.alpha = BD.skirtA * (1 - u * u) * Math.min(1, tS / BD.skirtInS);
+  return out;
+}

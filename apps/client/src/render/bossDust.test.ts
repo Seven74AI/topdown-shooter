@@ -65,3 +65,51 @@ describe("Story 9.21: the Behemoth's dust (BD-R)", () => {
     expect(Array.from(d.grit)).toEqual([0, 0, 0, 0]);
   });
 });
+
+import { BD, billowSize, skirtLook } from "./bossWarnLook";
+
+/** Review L1 (Story 9.21): the 4.2 m cap holds for the puffs as drawn (stretched, never turned) and for the skirt. */
+describe("Story 9.21 review L1: no visible dust past 4.2 m at any facing", () => {
+  const R = 2;
+  const facings = [0, Math.PI / 4, (3 * Math.PI) / 4, -Math.PI / 4, 1.1, 2.6];
+  it("each billow's drawn half-extent (billowSize) at 0.7 of its life stays inside 4.2 m, 45° included", () => {
+    const o = { w: 0, h: 0 };
+    let n = 0;
+    for (let seed = 0; seed < 40; seed++)
+      for (const rot of facings) {
+        const d = new BossDust(48);
+        d.emitted = seed * 53;
+        for (const sd of [-1, 1]) {
+          const lx = BOSS_DUST.fistAhead * R;
+          const ly = sd * BOSS_DUST.fistSide * R;
+          d.burstOut(BOSS_DUST.slamFists, Math.cos(rot) * lx - Math.sin(rot) * ly, Math.sin(rot) * lx + Math.cos(rot) * ly, 0, 0, 4.2);
+        }
+        for (let i = 0; i < d.n; i++) {
+          if ((d.life[i] as number) <= 0) continue;
+          const vx = d.vx[i] as number;
+          const vy = d.vy[i] as number;
+          if (Math.hypot(vx, vy) <= 0.2 + 1e-9) continue; // at the speed floor: sits at the fist
+          n++;
+          const t = (d.life[i] as number) * BURST_VISIBLE_U;
+          billowSize(2 * (d.r[i] as number) * (1 + BOSS_DUST.grow * BURST_VISIBLE_U), vx, vy, o);
+          const x = (d.x[i] as number) + vx * t;
+          const y = (d.y[i] as number) + vy * t;
+          expect(Math.hypot(Math.abs(x) + o.w / 2, Math.abs(y) + o.h / 2)).toBeLessThanOrEqual(4.2 + 1e-6);
+        }
+      }
+    expect(n).toBeGreaterThan(500);
+  });
+
+  it("the skirt from under each fist stays inside 4.2 m through its 0.4 s, at every facing", () => {
+    const out = { x: 0, y: 0, w: 0, h: 0, alpha: 0 };
+    for (const rot of facings)
+      for (const sd of [-1, 1])
+        for (let t = 0; t <= BD.skirtS; t += 0.02) {
+          const lx = BOSS_DUST.fistAhead * R;
+          const ly = sd * BOSS_DUST.fistSide * R;
+          skirtLook(t, Math.cos(rot) * lx - Math.sin(rot) * ly, Math.sin(rot) * lx + Math.cos(rot) * ly, 0, 0, rot, sd, 4.2, out);
+          expect(Math.hypot(Math.abs(out.x) + out.w / 2, Math.abs(out.y) + out.h / 2)).toBeLessThanOrEqual(4.2 + 1e-6);
+          expect(out.w).toBeGreaterThan(0);
+        }
+  });
+});

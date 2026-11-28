@@ -6,6 +6,8 @@
  * `Math.random`); nothing allocated after the constructor. R5 "secondary follows": every burst starts on its cause.
  */
 
+import { billowSize } from "./bossWarnLook";
+
 /** A burst (B5 visual config, from `puffsFor`): count, speed (m/s), start radius (m), life (s). */
 export interface DustBurst {
   readonly n: number;
@@ -64,6 +66,8 @@ export class BossDust {
   readonly r: Float32Array;
   /** Story 9.21 (BD-R): 1 = grit (falls from the shoulders / the chunk: drawn above the body), 0 = ground dust (under it). */
   readonly grit: Uint8Array;
+  /** `burstOut`'s scratch (no allocation per burst). */
+  private readonly ext = { w: 0, h: 0 };
   /** Puffs emitted (the hash's counter; tests). */
   emitted = 0;
 
@@ -138,9 +142,13 @@ export class BossDust {
       const life = b.lifeS * (0.7 + 0.5 * dustHash(e, 4));
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      const edge = r * (1 + BOSS_DUST.grow * u) * BURST_EDGE_K;
+      // review L1: the puff as drawn: stretched along the screen axes (`billowSize`, never turned), at least the round edge
+      const round = r * (1 + BOSS_DUST.grow * u) * BURST_EDGE_K;
+      billowSize(2 * r * (1 + BOSS_DUST.grow * u), ca, sa, this.ext);
+      const hx = Math.max(round, this.ext.w / 2);
+      const hy = Math.max(round, this.ext.h / 2);
       let s = b.speed * (0.4 + 0.6 * dustHash(e, 2));
-      while (s > 0.2 && Math.hypot(fx + ca * s * life * u, fy + sa * s * life * u) + edge > maxR) s *= 0.9;
+      while (s > 0.2 && Math.hypot(Math.abs(fx + ca * s * life * u) + hx, Math.abs(fy + sa * s * life * u) + hy) > maxR) s *= 0.9;
       this.emit(x, y, ca * s, sa * s, r, life, BOSS_DUST.jitterS * dustHash(e, 5));
     }
   }
