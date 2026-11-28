@@ -360,6 +360,37 @@ Player:
 ![152](../../art/9-15/readability/152-dead-phone.png)
 ![152 small phone](../../art/9-15/readability/152-dead-small.png)
 
+## 192: where will it hit, and how long do you have? (Story 9.21: SD-A, the slam's 4.5 m ring as red light on the street; the ticks lit round the dial are the time spent, the hot head is now)
+![192](../../art/9-21/slam_1.jpg)
+
+## 193: did it land? Where is the street broken? (Story 9.21: the slam's release flare, the relit cracks from `drawGroundDamage` landing with it, the dust from under the fists)
+![193](../../art/9-21/slam_1_22.jpg)
+
+## 194: what is flying, and where will it land? When? (Story 9.21: TH-R, a slab of road on its arc with its shadow, the 3 m rim of light with SD-A's dial of 48 ticks over the whole 1.8 s)
+![194](../../art/9-21/throw_1_4.jpg)
+
+## 195: did it land? Is the crater the same kind of damage as the slam's cracks? (Story 9.21: TH-R's impact flare, bits, dust; GD-R's crater, 6 m, from the same drawing as the cracks)
+![195](../../art/9-21/throw_1_82.jpg)
+
+## 196: where will it charge, and when does it start? (Story 9.21: CL-A, the lane's edges of light, the red sweep with its bright front reaching the end as the rush starts, the chevrons)
+![196](../../art/9-21/charge_1_1.jpg)
+
+## 197: it hit the wall. Is this your chance? (Story 9.21: CR-R, the amber bar and flash at the wall, concrete bits and dust off it; no CRASH word: the stun icon is Story 9.22's)
+![197](../../art/9-21/charge_1_72.jpg)
+
+## 198: the boss is off screen. What is it about to do, and how long until it does? (Story 9.21: P1-G, the plates as a real screen, steady during the warning, the thin red time bar under the SLAM plate)
+![198](../../art/9-21/far_1_1.jpg)
+
+## 199: in the blackout, can you still see where and when it slams? (Story 9.21: SD-A above the darkness; the decal and dust stay under it)
+![199](../../art/9-21/slam_blackout_1.jpg)
+
+## 200: in the blackout, can you still see the charge lane and the throw's landing spot? (Story 9.21: CL-A and TH-R above the darkness)
+![200](../../art/9-21/charge_blackout_1_1.jpg)
+![200 throw](../../art/9-21/throw_blackout_1_4.jpg)
+
+## 201: what is left on the street after the attacks? (Story 9.21: GD-R, the cracks and the crater as one family, unrotated, until the build phase)
+![201](../../art/9-21/throw_2_2.jpg)
+
 ## 174: what just landed, and which way will it go? (Story 9.18: a Molotov 0.25 s after it broke, the fire just starting)
 ![174](../../art/9-18/growth-0.25s.png)
 

@@ -107,11 +107,10 @@ describe("Story 9.6: FX atlas loader", () => {
     ]);
   });
 
-  it("the build ships only the families' own atlases (9.6 shipped none; 9.18 adds `molotov`)", () => {
+  it("the build ships only the 9.16–9.22 families' atlases (9.6 shipped none; 9.18: molotov, 9.21: boss)", () => {
     setFxCatalogueForTests(null);
-    const known = ["gunfire", "fire", "molotov", "matter", "ambient", "boss", "status"];
-    expect(fxFamilies().length).toBeGreaterThanOrEqual(1);
-    for (const f of fxFamilies()) expect(known).toContain(f);
+    for (const f of fxFamilies()) expect(["gunfire", "fire", "molotov", "matter", "ambient", "boss", "status"]).toContain(f);
+    expect(fxFamilies()).toContain("boss"); // review L8: not an empty catalogue
     expect(fxFamilies()).toContain("molotov");
   });
 

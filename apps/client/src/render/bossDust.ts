@@ -6,6 +6,8 @@
  * `Math.random`); nothing allocated after the constructor. R5 "secondary follows": every burst starts on its cause.
  */
 
+import { billowSize } from "./bossWarnLook";
+
 /** A burst (B5 visual config, from `puffsFor`): count, speed (m/s), start radius (m), life (s). */
 export interface DustBurst {
   readonly n: number;
@@ -41,6 +43,10 @@ export const BOSS_DUST = {
   pool: 48,
 } as const;
 
+/** BD-R: a puff counts as visible up to this share of its life (alpha 0.15 then); its edge is this × its radius. */
+export const BURST_VISIBLE_U = 0.7;
+export const BURST_EDGE_K = 1.3;
+
 /** A stable 0–1 value per emission and channel. */
 export function dustHash(i: number, ch: number): number {
   let h = Math.imul(i + 1, 2654435761) ^ Math.imul(ch + 7, 1597334677);
@@ -58,6 +64,10 @@ export class BossDust {
   readonly vx: Float32Array;
   readonly vy: Float32Array;
   readonly r: Float32Array;
+  /** Story 9.21 (BD-R): 1 = grit (falls from the shoulders / the chunk: drawn above the body), 0 = ground dust (under it). */
+  readonly grit: Uint8Array;
+  /** `burstOut`'s scratch (no allocation per burst). */
+  private readonly ext = { w: 0, h: 0 };
   /** Puffs emitted (the hash's counter; tests). */
   emitted = 0;
 
@@ -70,6 +80,7 @@ export class BossDust {
     this.vx = new Float32Array(n);
     this.vy = new Float32Array(n);
     this.r = new Float32Array(n);
+    this.grit = new Uint8Array(n);
   }
 
   /** A free slot, else the one nearest its end. */
@@ -89,7 +100,7 @@ export class BossDust {
   }
 
   /** One puff at (x, y) moving (vx, vy), start radius r, life (s), starting `delayS` from now. */
-  emit(x: number, y: number, vx: number, vy: number, r: number, lifeS: number, delayS: number): void {
+  emit(x: number, y: number, vx: number, vy: number, r: number, lifeS: number, delayS: number, grit = false): void {
     if (this.n === 0) return;
     this.emitted++;
     const i = this.slot();
@@ -100,6 +111,7 @@ export class BossDust {
     this.r[i] = r;
     this.life[i] = lifeS;
     this.age[i] = -delayS;
+    this.grit[i] = grit ? 1 : 0;
   }
 
   /** `puffsFor`'s burst: `b.n` puffs round (x, y), every direction, speed × 0.4–1, radius × 0.6–1.2, life × 0.7–1.2, start within 0.08 s. */
@@ -109,6 +121,35 @@ export class BossDust {
       const a = dustHash(e, 1) * Math.PI * 2;
       const s = b.speed * (0.4 + 0.6 * dustHash(e, 2));
       this.emit(x, y, Math.cos(a) * s, Math.sin(a) * s, b.r * (0.6 + 0.6 * dustHash(e, 3)), b.lifeS * (0.7 + 0.5 * dustHash(e, 4)), BOSS_DUST.jitterS * dustHash(e, 5));
+    }
+  }
+
+  /**
+   * Story 9.21 (BD-R, BD-G's geometry): a burst from (x, y) that throws only the half away from (cx, cy) (the angle =
+   * outward ± 90°), each puff slowed (× 0.9 steps, not below 0.2 m/s) until, at `BURST_VISIBLE_U` of its life, its edge
+   * (`BURST_EDGE_K` × its radius then) stays within `maxR` of (cx, cy): no visible dust reaches the slam's 4.5 m edge.
+   * Counts, sizes, lives and the start spread as `burst`.
+   */
+  burstOut(b: DustBurst, x: number, y: number, cx: number, cy: number, maxR: number): void {
+    const out = Math.atan2(y - cy, x - cx);
+    const fx = x - cx;
+    const fy = y - cy;
+    const u = BURST_VISIBLE_U;
+    for (let k = 0; k < b.n; k++) {
+      const e = this.emitted;
+      const a = out + (dustHash(e, 1) - 0.5) * Math.PI;
+      const r = b.r * (0.6 + 0.6 * dustHash(e, 3));
+      const life = b.lifeS * (0.7 + 0.5 * dustHash(e, 4));
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      // review L1: the puff as drawn: stretched along the screen axes (`billowSize`, never turned), at least the round edge
+      const round = r * (1 + BOSS_DUST.grow * u) * BURST_EDGE_K;
+      billowSize(2 * r * (1 + BOSS_DUST.grow * u), ca, sa, this.ext);
+      const hx = Math.max(round, this.ext.w / 2);
+      const hy = Math.max(round, this.ext.h / 2);
+      let s = b.speed * (0.4 + 0.6 * dustHash(e, 2));
+      while (s > 0.2 && Math.hypot(Math.abs(fx + ca * s * life * u) + hx, Math.abs(fy + sa * s * life * u) + hy) > maxR) s *= 0.9;
+      this.emit(x, y, ca * s, sa * s, r, life, BOSS_DUST.jitterS * dustHash(e, 5));
     }
   }
 
@@ -152,6 +193,7 @@ export class BossDust {
     return true;
   }
   clear(): void {
+    this.grit.fill(0);
     this.age.fill(1);
     this.life.fill(0);
   }
