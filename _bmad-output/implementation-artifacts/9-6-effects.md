@@ -3,7 +3,7 @@ baseline_commit: e172ed7
 ---
 # Story 9.6: Effects foundation
 
-Status: review
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code, the approved group-5 page (docs/art/photoreal-5) and
      the correct-course sprint-change-proposal-2026-11-28-photoreal-fx.md. 9.6 keeps its key and becomes the foundation
@@ -310,3 +310,9 @@ Every finding fixed (AGENTS.md §3), each fix minimal:
 - 2026-11-28: Story 9.6 built (photoreal FX foundation: offline atlas tool + drift check, loader with per-run fallback,
   one quality source, shared kit, `?stressfx` perf harness and baseline). Status → review.
 - 2026-11-28: Review 1 (approved): L1, L2, N1, N2 fixed (4 items resolved); AC 8's p95 bar reworded (N2).
+
+### Main session check (2026-11-28)
+- Narrow re-review of fix a5492748: CLEAN. Two optional test-only nits are left open: the over-2048 px *height*
+  case has no test; a 20 s settle timer from one test outlives it (harmless while the file runs under 1 s).
+- PR #47 merged 2026-11-28 (307e39b) with a merge commit.
+
