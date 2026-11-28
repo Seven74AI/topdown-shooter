@@ -9,6 +9,8 @@ const made: { key: string; canvas: { width: number; height: number }; paint: (g:
 /** Keys whose texture fails to be made: `addGeneratedTexture` gives the 13.10a B2 placeholder for them. */
 const failKeys = new Set<string>();
 const placeholders = new WeakSet<object>();
+/** Keys for which `addGeneratedTexture` leaves the placeholder under the key but returns null (fxAtlases.ts's last line). */
+const nullKeys = new Set<string>();
 vi.mock("../city/canvasTexture", () => ({
   addGeneratedTexture: (scene: { textures: { keys: Set<string>; made: Map<string, object> } }, key: string, canvas: { width: number; height: number }, paint: (g: unknown) => void, addFrames?: (t: unknown) => void) => {
     if (scene.textures.keys.has(key)) return null;
@@ -20,7 +22,7 @@ vi.mock("../city/canvasTexture", () => ({
     scene.textures.keys.add(key);
     scene.textures.made.set(key, tex);
     made.push({ key, canvas, paint, frames });
-    return tex;
+    return nullKeys.has(key) ? null : tex;
   },
   isPlaceholderTexture: (tex: object | null | undefined) => !!tex && placeholders.has(tex),
 }));
@@ -96,6 +98,7 @@ let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   made.length = 0;
   failKeys.clear();
+  nullKeys.clear();
   vi.stubGlobal("HTMLImageElement", FakeImage);
   vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0 }) });
   warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -260,6 +263,29 @@ describe("Story 9.6: FX atlas loader", () => {
     expect(fxAtlasReady(f.scene, "gunfire")).toBe(false); // the next run: the key already holds the placeholder
     expect(made.length).toBe(1);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("13.10a L3 (review N2): no texture returned, but the key holds a placeholder: not ready, failed, one warning", () => {
+    const t = new Textures();
+    const f = makeScene(t);
+    loadFxAtlases(f.scene);
+    failKeys.add("fx_gunfire");
+    nullKeys.add("fx_gunfire");
+    t.land(fxSourceKey("gunfire"), new FakeImage(64, 32));
+    expect(fxAtlasReady(f.scene, "gunfire")).toBe(false);
+    expect(t.exists("fx_gunfire")).toBe(true);
+    expect(fxAtlasState("gunfire")).toBe("failed");
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("review N2: no texture returned, but a real texture is under the key: ready", () => {
+    const t = new Textures();
+    const f = makeScene(t);
+    loadFxAtlases(f.scene);
+    nullKeys.add("fx_gunfire");
+    t.land(fxSourceKey("gunfire"), new FakeImage(64, 32));
+    expect(fxAtlasReady(f.scene, "gunfire")).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("13.10a L3: a placeholder already under the key (made elsewhere, e.g. the gallery) is not ready either", () => {
