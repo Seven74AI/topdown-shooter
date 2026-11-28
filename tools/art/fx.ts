@@ -235,6 +235,12 @@ export function isLosslessWebp(b: Buffer): boolean {
   return false;
 }
 
+/** AC 1: the encoded atlas must be a lossless WebP within the 2 MB budget; throws otherwise (the tool fails). */
+export function checkAtlasImage(family: string, webp: Buffer, maxBytes = FX_ATLAS_MAX_BYTES): void {
+  if (!isLosslessWebp(webp)) throw new Error("Chromium did not encode a lossless WebP");
+  if (webp.length > maxBytes) throw new Error(`${family}.webp is ${(webp.length / 1024).toFixed(0)} KB: over the 2 MB budget`);
+}
+
 /** Renders one atlas page and writes its two files. */
 export async function renderAtlas(browser: Browser, page: string, root = ROOT): Promise<FxAtlasJson> {
   const family = familyOf(page);
@@ -269,8 +275,7 @@ export async function renderAtlas(browser: Browser, page: string, root = ROOT): 
     if (wrong.length) throw new Error(`${page}: frame names must be fx_${family}_<name>_<variant>: ${wrong.join(", ")}`);
     const packed = packFrames(crops);
     const webp = Buffer.from((await p.evaluate<string>(drawScript(packed.width, packed.height, crops, packed.at))).split(",")[1] as string, "base64");
-    if (!isLosslessWebp(webp)) throw new Error("Chromium did not encode a lossless WebP");
-    if (webp.length > FX_ATLAS_MAX_BYTES) throw new Error(`${family}.webp is ${(webp.length / 1024).toFixed(0)} KB: over the 2 MB budget`);
+    checkAtlasImage(family, webp);
     console.log(`${family}: ${crops.length} frames, ${packed.width} × ${packed.height}, ${(webp.length / 1024).toFixed(0)} KB, rendered in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     const frames: FxAtlasJson["frames"] = {};
     for (const c of crops) frames[c.name] = { x: (packed.at[c.name] as { x: number }).x, y: (packed.at[c.name] as { y: number }).y, w: c.w, h: c.h, ox: c.ox, oy: c.oy, sw: c.sw, sh: c.sh };

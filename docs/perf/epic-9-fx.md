@@ -27,8 +27,9 @@ git worktree add --detach .claude/worktrees/base origin/master
 node tools/perf/fxCompare.cjs master=dist:/tmp/dist-master branch=dist:/tmp/dist-branch rounds=3
 ```
 
-- Budget per story: within 2 FPS and +1 ms p95 of master on `stress` and `fx` at 1× and 4×, unless the story's own
-  ACs say otherwise. **p95 is quantised**: rAF frames come in steps of the 16.7 ms display tick, so one row's p95 is
+- **Budget per story** (review N2, 2026-11-28): on `stress` and `fx` at 1× and 4×, the mean FPS within 2 of master's,
+  and p95 not more than one display-tick step (16.7 ms) above master's p95 spread (the highest master round), unless
+  the story's own ACs say otherwise. (9.6's first wording, "+1 ms p95", can't be shown by a run.) **p95 is quantised**: rAF frames come in steps of the 16.7 ms display tick, so one row's p95 is
   83.4 / 100 / 116.7 / 133.4 / 150 …; a 3-round mean moves by 5.6 ms when one round lands one step higher. Read p95
   together with the FPS mean; a real cost moves both.
 - **Not verified:** any real phone or real GPU (parked, designer 2026-11-25).
@@ -58,6 +59,9 @@ Reading:
   Flamethrower's stream and burning crowd, grenade blasts, smoke, rain). The master `fx` column is stage 3 only (master
   has no `?stressfx`), so the drop from 14.4 to 8.6 is the cost of the two bots' fire and explosions with TODAY's
   effects, not of 9.6. A family story compares its branch's `fx` row with master's (master has `?stressfx` from now on).
+- **Reviewer's re-measure** (independent session, 5 rounds, 4×, master vs branch): `stress` 9.4 → 9.5 FPS, p95
+  130.0 → 136.7 ms; `stage3` 8.7 → 8.5 FPS, p95 153.3 → 146.7 ms. The p95 differences go both ways by less than one
+  display tick: inside the budget above.
 - Every row passed its scene check (stage, 150 alive, ≥ 140 in view); one `fx` row (branch, round 3, 1×) was re-run once
   for too few frames (97 < 100) and passed.
 

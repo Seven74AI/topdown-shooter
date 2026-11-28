@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FIXTURE_DIR, OUT_DIR, PAGES_DIR, atlasPages, familyOf, frameNameOk, inputsOf, outDirOf, packFrames } from "./fx";
+import { FIXTURE_DIR, FX_ATLAS_MAX_BYTES, OUT_DIR, PAGES_DIR, atlasPages, checkAtlasImage, familyOf, frameNameOk, inputsOf, outDirOf, packFrames } from "./fx";
 
 /** Story 9.6 (AC 1): the FX atlas tool's pure parts (page discovery, names, frame packing). */
 describe("Story 9.6: tools/art/fx.ts", () => {
@@ -61,6 +61,19 @@ describe("Story 9.6: tools/art/fx.ts", () => {
     expect(() => packFrames([{ name: "big", w: 2048, h: 10 }])).toThrow(/over the 2048 px/);
     expect(() => packFrames(Array.from({ length: 40 }, (_, i) => ({ name: `t${i}`, w: 1000, h: 200 })))).toThrow(/over 2048 × 2048/);
     expect(packFrames([])).toEqual({ width: 0, height: 0, at: {} });
+  });
+
+  it("review L2: fails an atlas image over 2 MB, or one that is not a lossless WebP (AC 1)", () => {
+    const webp = readFileSync(join(import.meta.dirname, "fx", "fixture", "fixture.webp"));
+    expect(() => checkAtlasImage("fixture", webp)).not.toThrow();
+    // the same lossless image, padded past the budget inside its RIFF container (an extra chunk)
+    const pad = Buffer.alloc(FX_ATLAS_MAX_BYTES + 8 - webp.length + 1);
+    pad.write("JUNK", 0);
+    pad.writeUInt32LE(pad.length - 8, 4);
+    const big = Buffer.concat([webp, pad]);
+    expect(big.length).toBeGreaterThan(FX_ATLAS_MAX_BYTES);
+    expect(() => checkAtlasImage("fixture", big)).toThrow(/fixture\.webp is \d+ KB: over the 2 MB budget/);
+    expect(() => checkAtlasImage("fixture", Buffer.from("RIFF\0\0\0\0WEBPVP8 \0\0\0\0"))).toThrow(/lossless/);
   });
 
   it("hashes only the page's own drawing code (no node_modules, packages/shared, stubs or entry)", () => {

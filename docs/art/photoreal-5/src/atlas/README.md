@@ -14,5 +14,8 @@ export const frames: Record<string, HTMLCanvasElement> = {
 };
 ```
 
+In the game, a view calls `fxAtlasReady(scene, family)` once, at its creation, and looks up the frames it uses then
+(`fxFrame`, `cropOrigin`) and keeps them: never per event or per frame.
+
 Rules and the in-game side: `.claude/skills/dead-city-model/fx.md` › FX 8. A test page lives in
 `tools/art/fx/fixture/` (not shipped).

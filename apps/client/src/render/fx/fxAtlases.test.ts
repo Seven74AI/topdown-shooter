@@ -18,7 +18,7 @@ vi.mock("../city/canvasTexture", () => ({
   },
 }));
 
-import { type FxAtlasEntry, catalogueOf, fxAtlasReady, fxAtlasState, fxFamilies, fxFrame, fxSourceKey, loadFxAtlases, setFxCatalogueForTests } from "./fxAtlases";
+import { FX_ATLAS_SETTLE_MS, type FxAtlasEntry, catalogueOf, fxAtlasReady, fxAtlasState, fxFamilies, fxFrame, fxSourceKey, loadFxAtlases, setFxCatalogueForTests } from "./fxAtlases";
 import type { FxFrame } from "./fxKitCore";
 
 class FakeImage {
@@ -190,6 +190,49 @@ describe("Story 9.6: FX atlas loader", () => {
     expect(fxAtlasState("fire")).toBe("ready");
     expect(fxAtlasState("gunfire")).toBe("failed");
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("review L1: Boot shuts down mid-download (its loader drops every listener), then the download fails: one warning, failed", () => {
+    vi.useFakeTimers();
+    try {
+      const t = new Textures();
+      const f = makeScene(t);
+      loadFxAtlases(f.scene);
+      // a run starts: Boot shuts down; Phaser's LoaderPlugin.shutdown() removes all listeners (no loaderror, no complete)
+      vi.advanceTimersByTime(FX_ATLAS_SETTLE_MS - 1);
+      expect(fxAtlasState("gunfire")).toBe("loading"); // the XHR's own timeout ends the request; nothing heard here
+      vi.advanceTimersByTime(1);
+      expect(fxAtlasState("gunfire")).toBe("failed");
+      expect(fxAtlasState("fire")).toBe("failed");
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(fxAtlasReady(f.scene, "gunfire")).toBe(false); // today's effects
+      // a picture that still lands after that is dropped (no second GPU copy, no switch mid-page)
+      t.land(fxSourceKey("gunfire"), new FakeImage(64, 32));
+      expect(t.exists(fxSourceKey("gunfire"))).toBe(false);
+      expect(fxAtlasState("gunfire")).toBe("failed");
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(made).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("review L1: a download that lands after Boot shut down (before the settle timer) is used, and the timer changes nothing", () => {
+    vi.useFakeTimers();
+    try {
+      const t = new Textures();
+      const f = makeScene(t);
+      loadFxAtlases(f.scene);
+      vi.advanceTimersByTime(5_000);
+      t.land(fxSourceKey("gunfire"), new FakeImage(64, 32)); // heard on the game's texture manager
+      vi.advanceTimersByTime(FX_ATLAS_SETTLE_MS);
+      expect(fxAtlasState("gunfire")).toBe("ready");
+      expect(fxAtlasReady(f.scene, "gunfire")).toBe(true);
+      expect(fxAtlasState("fire")).toBe("failed"); // the other one never came
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("fxFrame gives a frame's rectangle, crop offset and page size", () => {

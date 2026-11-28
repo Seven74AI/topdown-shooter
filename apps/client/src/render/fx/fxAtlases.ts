@@ -42,6 +42,12 @@ export interface FxAtlasEntry {
 
 /** The download's XHR timeout (a hung request ends as a failure; nothing waits for it). */
 export const FX_ATLAS_TIMEOUT_MS = 12_000;
+/**
+ * Review L1: a download still unsettled this long after it started is failed by the loader's own timer. The Boot
+ * scene's loader drops its listeners when Boot shuts down (a run started), so a later error would never be heard; the
+ * XHR's own timeout (FX_ATLAS_TIMEOUT_MS) has ended the request by then, and the grace covers the image's decode.
+ */
+export const FX_ATLAS_SETTLE_MS = FX_ATLAS_TIMEOUT_MS + 8_000;
 /** The atlas texture of a family. */
 export const fxTextureKey = (family: string): string => `fx_${family}`;
 /** The loader's temporary texture of a family's image (removed when the atlas texture is made). */
@@ -65,6 +71,9 @@ export function catalogueOf(metas: Readonly<Record<string, FxAtlasMeta>>, urls: 
 const metas = import.meta.glob<FxAtlasMeta>("./atlas/*.json", { eager: true, import: "default" });
 const urls = import.meta.glob<string>("./atlas/*.webp", { eager: true, query: "?url", import: "default" });
 let catalogue: readonly FxAtlasEntry[] = catalogueOf(metas, urls);
+/** Review N1: the catalogue by family (built once; lookups without a closure). */
+let byFamily = new Map<string, FxAtlasEntry>(catalogue.map((e) => [e.family, e]));
+let families: readonly string[] = catalogue.map((e) => e.family);
 
 /** idle: not asked yet; loading; ready: the image is in (on the loader's texture until taken); failed: it won't come. */
 export type FxAtlasState = "idle" | "loading" | "ready" | "failed";
@@ -83,11 +92,11 @@ const slotOf = (family: string): Slot => {
 
 /** The families shipped in this build (sorted). */
 export function fxFamilies(): readonly string[] {
-  return catalogue.map((e) => e.family);
+  return families;
 }
 
 export function fxAtlasState(family: string): FxAtlasState {
-  return catalogue.some((e) => e.family === family) ? slotOf(family).state : "failed";
+  return byFamily.has(family) ? slotOf(family).state : "failed";
 }
 
 function fail(family: string, why: string): void {
@@ -122,7 +131,11 @@ export function loadFxAtlases(scene: Phaser.Scene, start = true): void {
     s.state = "loading";
     asked.push(e.family);
     const family = e.family;
-    textures.once(`addtexture-${fxSourceKey(family)}`, () => settle(textures, family, true));
+    textures.once(`addtexture-${fxSourceKey(family)}`, () => {
+      // landed after the settle timer failed it: drop the loader's copy (today's effects stay for the page)
+      if (slotOf(family).state === "failed") textures.remove(fxSourceKey(family));
+      else settle(textures, family, true);
+    });
     scene.load.image(fxSourceKey(family), e.url, { responseType: "blob", timeout: FX_ATLAS_TIMEOUT_MS });
   }
   if (asked.length === 0) return;
@@ -132,6 +145,10 @@ export function loadFxAtlases(scene: Phaser.Scene, start = true): void {
   scene.load.once("complete", () => {
     for (const f of asked) settle(textures, f, textures.exists(fxSourceKey(f)));
   });
+  // review L1: settles a failure even when the Boot scene (and its loader's listeners) is gone
+  setTimeout(() => {
+    for (const f of asked) settle(textures, f, false);
+  }, FX_ATLAS_SETTLE_MS);
   if (start) scene.load.start();
 }
 
@@ -143,7 +160,7 @@ export function loadFxAtlases(scene: Phaser.Scene, start = true): void {
 export function fxAtlasReady(scene: Phaser.Scene, family: string): boolean {
   const key = fxTextureKey(family);
   if (scene.textures.exists(key)) return true;
-  const e = catalogue.find((c) => c.family === family);
+  const e = byFamily.get(family);
   if (!e) return false;
   const s = slotOf(family);
   if (!s.image) {
@@ -172,15 +189,19 @@ export function fxAtlasReady(scene: Phaser.Scene, family: string): boolean {
   return tex !== null || scene.textures.exists(key);
 }
 
-/** A frame of a family's atlas (its rectangle, crop offset and page size: `cropOrigin`), or null. */
+/**
+ * A frame of a family's atlas (its rectangle, crop offset and page size: `cropOrigin`), or null. No allocation, but a
+ * view looks its frames up once, at its creation, and keeps them (review N1).
+ */
 export function fxFrame(family: string, name: string): FxFrame | null {
-  const e = catalogue.find((c) => c.family === family);
-  return e?.meta.frames[name] ?? null;
+  return byFamily.get(family)?.meta.frames[name] ?? null;
 }
 
 /** Tests: a fake catalogue (null = the build's), and back to a fresh page. */
 export function setFxCatalogueForTests(c: readonly FxAtlasEntry[] | null): void {
   catalogue = c ? [...c].sort((a, b) => (a.family < b.family ? -1 : a.family > b.family ? 1 : 0)) : catalogueOf(metas, urls);
+  byFamily = new Map(catalogue.map((e) => [e.family, e]));
+  families = catalogue.map((e) => e.family);
   slots.clear();
   warned = false;
 }

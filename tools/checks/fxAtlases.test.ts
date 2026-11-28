@@ -126,6 +126,15 @@ describe("Story 9.6: the drift check, proven on the fixture family", () => {
     expect(atlasProblems({ ...a, webp }, a.meta.sources)).toContain("imageSha: the image is not the one the tool wrote");
   });
 
+  it("review L2: fails an atlas over 2048 px or over 2 MB", () => {
+    // over the side: the JSON says so (the image must say the same, so both are reported)
+    const wide = atlasProblems({ ...a, meta: { ...a.meta, width: FX_ATLAS_MAX_SIDE + 1 } }, a.meta.sources);
+    expect(wide).toContain(`over ${FX_ATLAS_MAX_SIDE} px`);
+    // over the bytes: the committed image padded past 2 MB
+    const big = Buffer.concat([a.webp, Buffer.alloc(FX_ATLAS_MAX_BYTES)]);
+    expect(atlasProblems({ ...a, webp: big }, a.meta.sources)).toContain("over 2 MB");
+  });
+
   it("fails when a frame is over the atlas bounds, or misnamed", () => {
     const frames = { ...a.meta.frames, fx_fixture_dot_a: { ...(a.meta.frames["fx_fixture_dot_a"] as FxAtlasJson["frames"][string]), x: a.meta.width - 2 }, FxBad: { x: 0, y: 0, w: 1, h: 1, ox: 0, oy: 0, sw: 1, sh: 1 } };
     const p = atlasProblems({ ...a, meta: { ...a.meta, frames } }, a.meta.sources);

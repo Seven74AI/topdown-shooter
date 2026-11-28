@@ -174,6 +174,7 @@ How a picked effect look gets from the proposal page into the game. The looks th
   `fxAtlasReady(scene, family)` ONCE, in its constructor, and keeps the answer for the whole run: true → the new look
   from `fx_<family>`; false → today's effect for the whole run (the image lands for the next run). Never swap a texture
   under pooled sprites mid-run, never show a blank effect. Today's FX code stays as the fallback; test both paths.
+  The view also looks up its frames then (`fxFrame`, `cropOrigin`) and keeps them: never per event or per frame.
 - **Caps and quality:** `fxLow()` (`render/fx/fxQuality.ts`) is the one `?fx=low` reader; `halfCap(cap)` halves a
   particle cap under it. Rain / glow scale by `rainK()` / `glowK()` (Story 10.1 settings, read live, no reload). New
   caps go in `controls.json › fx` with schema ranges (B5: a new key changes `balance.version`; re-pin the golden
@@ -183,4 +184,6 @@ How a picked effect look gets from the proposal page into the game. The looks th
   `fxRand(seed)` (no `Math.random`) are in `fxKitCore.ts`.
 - **Perf:** every family story runs `tools/perf/fxCompare.cjs` (master vs branch, `?stress=150` and
   `?stress=150&stressstage=3&stressfx=1`, 1× and 4×, 3 rounds) and appends its row to `docs/perf/epic-9-fx.md`.
+  Budget: FPS within 2 of master, and p95 not more than one display-tick step (16.7 ms) above master's p95 spread
+  (p95 moves in 16.7 ms steps; a sub-ms bar can't be measured).
 - **Gallery:** `gallery/collect.ts` loads every FX atlas found and cuts its frames: nothing to add per family.

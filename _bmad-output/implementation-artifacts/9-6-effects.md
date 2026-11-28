@@ -79,8 +79,10 @@ views. Fog visuals, film grain, flashlight and floodlight light textures stay as
    gallery; `tools/checks/galleryCoversAllArt.test.ts` covers `fx_*` atlases; `noUnregisteredTextures` green.
    `.claude/skills/dead-city-model/fx.md` gets an "FX 8. Into the game" section (atlas pages, frame names, the per-run
    fallback, caps and `fxLow()`).
-8. **Budget.** No measurable change: `?stress=150` and the new harness within 2 FPS and +1 ms p95 of master at 1× and
-   4× CPU (the loader only); first-load download change recorded (should be 0 here: no family atlas ships in 9.6).
+8. **Budget.** No measurable change: `?stress=150` and the new harness within 2 FPS of master, and p95 not more than one
+   display-tick step (16.7 ms) above master's p95 spread, at 1× and 4× CPU (the loader only); first-load download
+   change recorded (should be 0 here: no family atlas ships in 9.6). *(Reworded after review N2, 2026-11-28: the first
+   text said "+1 ms p95", which a run can't show: p95 moves in 16.7 ms steps.)*
 
 ## Tasks / Subtasks
 
@@ -276,7 +278,35 @@ Claude (builder session, gds-dev-story), 2026-11-28.
 - `.claude/skills/dead-city-model/fx.md` (FX 8)
 - `_bmad-output/implementation-artifacts/9-6-effects.md`
 
+### Senior Developer Review (AI)
+
+**Review 1** (fresh agent, independent cloud session, merged tree, 2026-11-28): **APPROVED**, no high or medium.
+Every finding fixed (AGENTS.md §3), each fix minimal:
+
+- [x] **L1 (low, behaviour):** `fxAtlases.ts` heard a failure only through the Boot scene's loader (`loaderror` /
+  `complete`). When a run starts before an atlas download ends, Boot shuts down and `LoaderPlugin.shutdown()` removes
+  every listener: a later failure (timeout, 404, offline) never settled, so the family stayed `loading` for the page
+  and no warning was logged (the fallback itself was right). **Fix:** `loadFxAtlases` also starts its own timer
+  (`FX_ATLAS_SETTLE_MS` = the XHR timeout 12 s + 8 s for the decode): any family still `loading` then is failed (one
+  warning). An image that still lands after that is dropped (the loader's texture is removed: no second GPU copy, no
+  switch for the rest of the page). A landing before the timer is heard on the game's texture manager, as before.
+  Tests (`fxAtlases.test.ts`): Boot shut down mid-download, then nothing heard → `loading` until the timer, then
+  `failed` with exactly one warning, a late landing dropped; and a landing after Boot shut down → `ready`, the timer
+  changes nothing. Both tests fail without the fix (checked). Narrow re-review due.
+- [x] **L2 (low, test-only):** the drift check's "over 2048 px" and "over 2 MB" branches and the tool's byte-limit throw
+  were untested. **Fix:** `tools/art/fx.ts › checkAtlasImage` (the tool's lossless + byte check, extracted, same
+  messages) with a test for an image padded past 2 MB and a non-lossless one (`tools/art/fx.test.ts`); two negative
+  cases in `tools/checks/fxAtlases.test.ts` (width 2049, image padded past 2 MB).
+- [x] **N1 (nit):** `fxAtlasState` / `fxAtlasReady` / `fxFrame` used `catalogue.some/find` with a closure. **Fix:** a
+  `Map` by family (and the families list) built once and rebuilt by the test setter; `fxFrame` is a map lookup.
+  README (atlas pages) and fx.md › FX 8: a view looks its frames up once, at creation, and keeps them.
+- [x] **N2 (nit, docs):** AC 8's "+1 ms p95" can't be measured (p95 moves in 16.7 ms steps). **Fix:** AC 8, the perf
+  doc and fx.md › FX 8 now read "FPS within 2 of master, and p95 not more than one display-tick step (16.7 ms) above
+  master's p95 spread"; the reviewer's 5-round re-measure is recorded in `docs/perf/epic-9-fx.md` (stress 9.4 → 9.5
+  FPS, p95 130.0 → 136.7 ms; stage3 8.7 → 8.5 FPS, p95 153.3 → 146.7 ms).
+
 ### Change Log
 
 - 2026-11-28: Story 9.6 built (photoreal FX foundation: offline atlas tool + drift check, loader with per-run fallback,
   one quality source, shared kit, `?stressfx` perf harness and baseline). Status → review.
+- 2026-11-28: Review 1 (approved): L1, L2, N1, N2 fixed (4 items resolved); AC 8's p95 bar reworded (N2).
