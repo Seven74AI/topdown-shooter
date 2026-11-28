@@ -32,7 +32,11 @@ describe("Story 9.21: the ground damage family (GD-R)", () => {
     let steps = 0;
     while (!it.next().done) steps++;
     expect(steps).toBeGreaterThan(20); // resumable: many small slices
-    expect(Buffer.from(ctx(a).getImageData(0, 0, 128, 128).data).equals(Buffer.from(ctx(b).getImageData(0, 0, 128, 128).data))).toBe(true);
+    const da = ctx(a).getImageData(0, 0, 128, 128).data;
+    const db = ctx(b).getImageData(0, 0, 128, 128).data;
+    let diff = 0;
+    for (let i = 0; i < da.length; i++) if (da[i] !== db[i]) diff++;
+    expect(diff).toBe(0);
   });
 
   it("both marks at 43 px/m: the slam's 9 m at 384 px, the crater's 6 m (2 × the 3 m reach) at 256 px; 2 seeds each, picked by the attack id", () => {

@@ -202,8 +202,9 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   `groundDamageSteps` (the same drawing as resumable steps; `drawGroundDamage` runs it to the end) and `CRATER_DAMAGE`
   with the slab pass as a `DamageLook` option (`slabs: 6`, the page's `craterFlat` ported: pit shade, 6 heaved plates,
   6 slab pieces, mottling, same mulberry32 stream). The page's `relief(fromLum 1.1, blur 1, depth 5)` is ported as
-  `relightSteps`. `BossView.pumpDecals` bakes 3 ms a frame once the relit boss look is baked (or a Behemoth is on the
-  street), gated like 9.15's bake.
+  `relightSteps`. `BossView.pumpDecals` bakes 3 ms a frame during a build phase (after the relit boss look is baked), or
+  at once when a Behemoth is warning / on the street. (First version baked during waves: `?stress=150` at 4× showed
+  update +4–5 ms for ~20 s; moved to the build phase.)
 - **Decals per event, not per run:** the decals don't need the FX atlas, so they are used whenever `boss_decals` exists
   (from the first slam after the bake lands, any run); a slam before that (a very early boss) gets today's frame,
   rotated as today. Each decal picks its picture when it lands: no texture swapped under a live decal. `drawCrater` /

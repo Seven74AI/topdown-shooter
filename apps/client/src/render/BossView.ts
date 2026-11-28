@@ -479,12 +479,14 @@ export class BossView {
   }
 
   /**
-   * GD-R (B1): bakes the decals a slice a frame (3 ms), once the boss's relit look is baked or a Behemoth is on the street
-   * (the run start's bakes first); the texture outlives the run.
+   * GD-R (B1): bakes the decals a slice a frame (3 ms) during a build phase (no fight: the run's first one, before wave
+   * 1, is usually enough), after the boss's relit look is baked; or at once when a Behemoth is coming or on the street.
+   * The texture outlives the run.
    */
-  private pumpDecals(scene: Phaser.Scene, present: boolean): void {
+  private pumpDecals(scene: Phaser.Scene, on: boolean): void {
     if (this.decalBake?.done) return;
-    if (!present && !this.bakeAllowed) return;
+    const present = on || this.world.boss.state === BOSS_STATE.WARNING;
+    if (!present && this.world.run.phase !== "build") return;
     if (!present) {
       const rp = bossRelitProgress();
       if (rp.total > 0 && rp.ready < rp.total) return;
