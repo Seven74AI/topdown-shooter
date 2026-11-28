@@ -298,9 +298,12 @@ Builder session (gds-dev-story), 2026-11-28.
   their own pool (`maxLiveMolotovZones` marks, 30 s, last 5 s fading, dropped at a build start) from the zones that
   end (`MolotovFires.takeEnded`: life over or replaced at the cap). **Fallback** (atlas not ready this run): the same
   teardrop, scaled and clipped, as a warm fill + today's fire-ring line (Graphics; never blank). **No ring and no edge
-  flames; FireView's pool mode is no longer used** by MolotovView (not edited: 9.17 owns FireView; whoever lands
-  second deletes `setPool`, `setPoolBudget`, `setPoolSlot`, `CarFire.setPool / poolReach` and their tests — 9.17, as
-  9.17 has not landed). `MolotovFires` (molotovFx.ts): direction + clip from the event, the launch-ring fallback for
+  flames. FireView's pool mode is deleted** (main session 2026-11-28: 9.17 waits for 9.18, so this story deletes it):
+  `FireView.setPoolBudget / setPoolSlot` and the pool slot fields, `CarFire.setPool / setPoolBudget / poolReach /
+  updatePool` and the pool branches of `layEdge` / `edgeFlameDraw` (no tests used them). The proposal page's MO card
+  ("Now" / "A": the 5.12 Molotov) and its other "Now" columns draw from a frozen copy of the pre-9.18
+  `fireParticles.ts` (`docs/art/photoreal-5/src/frozen/fireParticles512.ts`); `compare.html` rebuilt (loads without
+  errors). `throwArt`'s `FX_MOLOTOV_RING` frame is now unused (left in its atlas). `MolotovFires` (molotovFx.ts): direction + clip from the event, the launch-ring fallback for
   an older payload (else +x, no clip), `k` per frame (`coneScaleAt` on the age in ticks), the light, the ended ring.
 - **B7 (new) caps and the cheap tier** (`consumables.json › fx`, replacing the FireView pool-mode shares):
   `coneMaxFlames` 64 and `coneMaxSmoke` 12 over ALL live zones (the card's 56 / 8 per zone, halved under `?fx=low`),
@@ -357,7 +360,9 @@ Builder session (gds-dev-story), 2026-11-28.
 - `apps/client/src/render/molotovFx.ts` (interim radius until T6)
 - `apps/client/src/render/molotovFx.test.ts` (interim)
 - `apps/client/src/debug/stressScenario.ts`
-- Phase 2: `docs/art/photoreal-5/src/atlas/molotov.atlas.ts` (new), `docs/art/photoreal-5/src/fire-r2.ts`,
+- Phase 2: `apps/client/src/render/city/FireView.ts`, `apps/client/src/render/city/fireParticles.ts` (pool mode
+  deleted), `docs/art/photoreal-5/src/frozen/fireParticles512.ts` (new), `docs/art/photoreal-5/src/fire.ts`,
+  `docs/art/photoreal-5/compare.html`, `docs/art/photoreal-5/src/atlas/molotov.atlas.ts` (new), `docs/art/photoreal-5/src/fire-r2.ts`,
   `apps/client/src/render/fx/atlas/molotov.webp` + `.json` (new), `apps/client/src/render/molotovArt.ts` (new),
   `apps/client/src/render/molotovConeLook.ts` (new) + `.test.ts` (new), `apps/client/src/render/molotovConeMarker.ts`
   (new), `apps/client/src/render/MolotovView.ts`, `apps/client/src/render/molotovFx.ts` + `.test.ts`,
