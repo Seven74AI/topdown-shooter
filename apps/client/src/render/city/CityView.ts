@@ -17,7 +17,7 @@ import { bakeTiles } from "./bakeTiles";
 import { LAMP, LAMP_GLOW, nightAt } from "./palette";
 import { ATLAS_FX, FX_ASH, FX_GLOW, FX_LAMP_DARK, FX_RAIN, FX_SPLASH, FX_VIGNETTE, ensureAtlases, type AtlasCanvas } from "./spriteAtlas";
 import { hash } from "./spriteArt";
-import { addCanvasTexture, releaseCanvas } from "./canvasTexture";
+import { addCanvasTexture, releaseCanvas, type GeneratedTexture } from "./canvasTexture";
 import { lookKey, staticKey } from "./stageFilter";
 import { FIRE_RING_ALPHA, FIRE_RING_COLOR, FIRE_RING_GLOW_PX, damageTickPulse, fireRingGlowAlpha, fireRingWidthM, strokeFireRings, strokeFireRingGlows } from "./fireRing";
 import { FireView } from "./FireView";
@@ -116,7 +116,7 @@ interface Layer {
   readonly canvas: HTMLCanvasElement;
   /** The stage-independent part of this tile (`drawBase`), cached between stage changes. */
   readonly base: HTMLCanvasElement;
-  readonly tex: Phaser.Textures.CanvasTexture;
+  readonly tex: GeneratedTexture;
   readonly img: Phaser.GameObjects.Image;
   readonly x: number;
   readonly y: number;

@@ -1,23 +1,102 @@
 import type * as Phaser from "phaser";
+import { clientLog, errorText, textureFailures } from "../../debug/clientLog";
 import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
 
 /**
- * Story 4.9 review (M memory): `textures.addCanvas` makes a `CanvasTexture`, whose constructor keeps a
- * full `getImageData` copy of the canvas (`imageData`, `data`, `pixels`, `buffer`) for pixel access
- * we never use; `refresh()` only re-uploads the canvas (it never reads that copy, Phaser 4.2.1
- * `CanvasTexture.js`). Dropping the copy saves w × h × 4 bytes per texture (8.6 MB per 1272 × 1696
- * tile). Do not call `CanvasTexture.update()` / `getPixel()` on these textures.
+ * Story 13.10a (B1, B2, B6): a code-drawn texture. A plain Phaser `Texture` whose one source is the canvas, plus
+ * `refresh()`: re-uploads the canvas to the GPU (what `CanvasTexture.refresh()` did: `source[0].update()`).
  */
-export function addCanvasTexture(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement): Phaser.Textures.CanvasTexture | null {
-  const tex = scene.textures.addCanvas(key, canvas);
-  if (tex) {
-    const t = tex as unknown as { imageData: unknown; data: unknown; pixels: unknown; buffer: unknown };
-    t.imageData = null;
-    t.data = null;
-    t.pixels = null;
-    t.buffer = null;
-  }
+export type GeneratedTexture = Phaser.Textures.Texture & { refresh(): GeneratedTexture };
+
+/** Textures that are the B2 placeholder (nothing on screen): no repaint is registered for them. */
+const placeholders = new WeakSet<object>();
+
+/** B4 (10.6-B7): the error text of a note, without the page's origin (`https://host`, `capacitor://localhost`). */
+const noteError = (e: unknown): string => errorText(e).replace(/[a-z][\w+.-]*:\/\/[^/\s)]*/gi, "");
+
+function refreshTexture(this: GeneratedTexture): GeneratedTexture {
+  this.source[0]?.update();
+  return this;
+}
+
+/**
+ * B1: makes the texture without a pixel copy. `textures.addCanvas` builds a `CanvasTexture`, whose constructor reads
+ * the whole canvas with `getImageData` (Phaser 4.2.1 `CanvasTexture.js:118`): a copy we never read (Story 4.9 dropped
+ * it) and the call that threw `InvalidStateError` on the 13.1 iOS Simulator (spike F10). `textures.create` makes the
+ * same texture without it (`TextureManager.js:1316`); what `addCanvas` / the `CanvasTexture` constructor did besides
+ * the copy is done here: the `__BASE` frame of the given size, the context with `willReadFrequently` (a no-op when
+ * the canvas already has one, as before), and the `addtexture` events. `w` / `h`: the frame size (the canvas size, or
+ * the B2 placeholder's lost size on its 1 × 1 canvas). Null when the key is in use.
+ */
+function makeTexture(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement, w: number, h: number): GeneratedTexture | null {
+  const textures = scene.textures;
+  if (textures.exists(key)) return null;
+  canvas.getContext("2d", { willReadFrequently: true });
+  const tex = textures.create(key, canvas, w, h) as GeneratedTexture | null;
+  if (!tex) return null;
+  tex.add("__BASE", 0, 0, 0, w, h);
+  tex.refresh = refreshTexture;
+  textures.emit("addtexture", key, tex);
+  textures.emit(`addtexture-${key}`, tex);
   return tex;
+}
+
+/** Drops a half-made texture of a failed try, so the retry (or the placeholder) can use the key. */
+function dropFailed(scene: Phaser.Scene, key: string): void {
+  try {
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+  } catch {
+    /* the retry reports the key in use: the placeholder path handles that too */
+  }
+}
+
+/**
+ * Stories 4.9, 13.10a (B1, B2, B4): THE one place a code-drawn canvas becomes a texture. Null when `key` already
+ * exists. Never throws: a failed try is logged (`texture_failed`) and retried once; when the retry fails too, a
+ * placeholder takes the key (a 1 × 1 transparent canvas whose `__BASE` keeps the canvas size): callers add their
+ * frames to it as usual and `scene.add.image(x, y, key, frame)` works, with nothing on screen.
+ */
+export function addCanvasTexture(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement): GeneratedTexture | null {
+  if (scene.textures.exists(key)) return null;
+  const w = canvas.width;
+  const h = canvas.height;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      return makeTexture(scene, key, canvas, w, h);
+    } catch (e) {
+      textureFailures.textures++;
+      clientLog.note("texture_failed", { key, w, h, attempt, fallback: attempt === 2, error: noteError(e) });
+      dropFailed(scene, key);
+    }
+  }
+  try {
+    const blank = document.createElement("canvas");
+    blank.width = 1;
+    blank.height = 1;
+    const tex = makeTexture(scene, key, blank, w, h);
+    if (tex) placeholders.add(tex);
+    return tex;
+  } catch (e) {
+    // Even a 1 × 1 texture failed: no texture under the key (Phaser shows its missing texture, nothing throws).
+    textureFailures.textures++;
+    clientLog.note("texture_failed", { key, w: 1, h: 1, attempt: 3, fallback: false, error: noteError(e) });
+    dropFailed(scene, key);
+    return null;
+  }
+}
+
+/**
+ * Story 13.10a (B3): the scene's second net. Runs one texture generator (`ensure…()`) at a scene's or view's
+ * construction; if it throws for any reason, logs it (`texture_gen_failed`) and goes on, so `create` never stops
+ * halfway (spike F10: an uncaught throw there was the black screen). Never per frame.
+ */
+export function guardTextures(gen: string, make: () => void): void {
+  try {
+    make();
+  } catch (e) {
+    textureFailures.generators++;
+    clientLog.note("texture_gen_failed", { gen, error: noteError(e) });
+  }
 }
 
 /** Lets the browser free a canvas's pixels at once (Safari keeps them until the size is 0). */
@@ -38,9 +117,9 @@ export function addGeneratedTexture(
   key: string,
   canvas: HTMLCanvasElement,
   paint: (g: CanvasRenderingContext2D) => void,
-  addFrames?: (tex: Phaser.Textures.CanvasTexture) => void,
+  addFrames?: (tex: GeneratedTexture) => void,
   phase: RebuildPhase = RebuildPhase.atlas,
-): Phaser.Textures.CanvasTexture | null {
+): GeneratedTexture | null {
   if (scene.textures.exists(key)) return null;
   const w = canvas.width;
   const h = canvas.height;
@@ -48,6 +127,11 @@ export function addGeneratedTexture(
   const tex = addCanvasTexture(scene, key, canvas);
   if (!tex) return null;
   addFrames?.(tex);
+  if (placeholders.has(tex)) {
+    // B2: nothing to repaint (the texture failed); a restore only re-uploads the 1 × 1 placeholder.
+    textureRegistry.register(key, phase, () => tex.refresh(), []);
+    return tex;
+  }
   const probe = probeFor(canvas, tex);
   textureRegistry.register(
     key,
@@ -73,7 +157,7 @@ const PROBE_FRAMES = 6;
  * browser emptied the canvas (Android may do that to GPU canvases in the background). undefined
  * when no opaque centre was found (nothing to check).
  */
-function probeFor(canvas: HTMLCanvasElement, tex: Phaser.Textures.CanvasTexture): (() => boolean) | undefined {
+function probeFor(canvas: HTMLCanvasElement, tex: GeneratedTexture): (() => boolean) | undefined {
   const g = canvas.getContext("2d");
   if (!g) return undefined;
   const pts: [number, number][] = [];
@@ -132,7 +216,7 @@ export function removeMirror(scene: Phaser.Scene, canvas: HTMLCanvasElement): vo
 /** Re-uploads a mirror texture after its owner repainted the canvas. */
 export function refreshMirror(scene: Phaser.Scene, canvas: HTMLCanvasElement): void {
   const key = mirrorKeys.get(canvas);
-  if (key && scene.textures.exists(key)) (scene.textures.get(key) as Phaser.Textures.CanvasTexture).refresh();
+  if (key && scene.textures.exists(key)) (scene.textures.get(key) as GeneratedTexture).refresh();
 }
 
 /**

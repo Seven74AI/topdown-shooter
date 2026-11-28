@@ -38,7 +38,7 @@ describe("Story 10.6 (B7): report log privacy", () => {
     const calls = noteCalls();
     // Liveness: the seams B6 lists are really there.
     const kinds = new Set(calls.map((c) => c.kind));
-    for (const k of ["boot", "room.join", "room.leave", "phase", "run.started", "connection.lost", "link", "join.refused", "webgl.lost", "webgl.restored", "texture.rebuild"]) expect(kinds, k).toContain(k);
+    for (const k of ["boot", "room.join", "room.leave", "phase", "run.started", "connection.lost", "link", "join.refused", "webgl.lost", "webgl.restored", "texture.rebuild", "texture_failed", "texture_gen_failed"]) expect(kinds, k).toContain(k);
     const bad = calls.flatMap((c) => c.fields.filter((k) => DENY.test(k)).map((k) => `${c.file}: ${c.kind} ${k}`));
     expect(bad).toEqual([]);
     // every call site is a literal (the scan sees all of them)
@@ -51,8 +51,9 @@ describe("Story 10.6 (B7): report log privacy", () => {
     expect(keys.filter((k) => DENY.test(k) || /token|cookie|name|ip$/i.test(k))).toEqual([]);
   });
 
-  it("AC 1: clientLog is not imported by render/ or sim/ code, except the WebGL loss / texture rebuild events", () => {
-    const allowed = new Set(["render/gfx/textureRegistry.ts", "render/gfx/graphicsGuard.ts"]);
+  it("AC 1: clientLog is not imported by render/ or sim/ code, except the WebGL loss / texture rebuild / texture failure events", () => {
+    // Story 13.10a (B4): canvasTexture.ts notes a failed texture (on a failure only, never per frame)
+    const allowed = new Set(["render/gfx/textureRegistry.ts", "render/gfx/graphicsGuard.ts", "render/city/canvasTexture.ts"]);
     const importers = files(SRC)
       .filter((f) => /from\s+"[^"]*debug\/clientLog"/.test(readFileSync(f, "utf8")))
       .map((f) => relative(SRC, f).replace(/\\/g, "/"));

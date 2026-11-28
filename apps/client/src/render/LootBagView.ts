@@ -7,6 +7,7 @@ import { EVENT_ARROW_DISC_FRAC, EVENT_ARROW_TIP_FRAC, EVENT_ARROW_TIP_OFFSET, ty
 import { createPairHold, placeSecondEventArrow } from "./eventArrowPair";
 import { EVENT_ARROW_CSS_PX } from "./EventView";
 import { createLootBagLook, lootBagLook, type LootBagLook } from "./lootBagLook";
+import { guardTextures } from "./city/canvasTexture";
 
 /**
  * Story 7.12 (AC 6, 7-UI-6, OA2): the surprise loot bag on screen. One pooled sprite per part, made
@@ -39,8 +40,8 @@ export class LootBagView {
     private readonly world: Readonly<World>,
   ) {
     const cfg = world.balance.loot;
-    ensureLootBagTextures(scene, cfg.glint.rimAlpha);
-    ensureEventTextures(scene);
+    guardTextures("ensureLootBagTextures", () => ensureLootBagTextures(scene, cfg.glint.rimAlpha));
+    guardTextures("ensureEventTextures", () => ensureEventTextures(scene));
     const ringM = cfg.glint.ringRadiusM * 2 * (168 / 156); // the frame's ring sits 6 px inside its 168 px cell
     const cellM = LOOT_CELL_M * (cfg.glint.bagM / LOOT_OBJECT_M);
     this.ring = aboveDarkness(scene.add.image(0, 0, LOOT_ATLAS, LOOT_RING_FRAME).setDisplaySize(ringM, ringM).setVisible(false), "pickup");
