@@ -9,6 +9,7 @@ import type { HudModel } from "./hudModel";
 import { fxAtlasReady, fxTextureKey } from "../render/fx/fxAtlases";
 import { bwFrame, type BwFrame } from "../render/bossWarnFx";
 import { BOSS_FX_FAMILY, BW_FRAME, P1_BAR, displayLevel } from "../render/bossWarnLook";
+import { guardTextures } from "../render/city/canvasTexture";
 
 /**
  * Story 6.5 (D9, F1; AC 13): the HUD's boss parts — the boss bar (top centre: "THE BEHEMOTH", the HP
@@ -64,7 +65,7 @@ export class BossHud {
   private readonly timeBar: Phaser.GameObjects.Graphics;
 
   constructor(private readonly scene: Phaser.Scene) {
-    ensureBossTextures(scene);
+    guardTextures("ensureBossTextures", () => ensureBossTextures(scene));
     this.bar = scene.add.graphics().setDepth(900).setVisible(false);
     this.name = scene.add
       .text(0, 0, "THE BEHEMOTH", { fontFamily: "Oswald, Impact, system-ui, sans-serif", fontSize: "11px", color: "#ffffff", fontStyle: "bold" })
@@ -72,7 +73,7 @@ export class BossHud {
       .setStroke("#000000", 3)
       .setDepth(901)
       .setVisible(false);
-    ensureHudWarnTextures(scene);
+    guardTextures("ensureHudWarnTextures", () => ensureHudWarnTextures(scene));
     this.panel = scene.add.image(0, 0, BOSS_HUD, HUD_FRAMES.danger).setDepth(902).setVisible(false);
     this.plate = scene.add.image(0, 0, BOSS_HUD, HUD_FRAMES.slam).setDepth(903).setVisible(false);
     this.banner = scene.add.image(0, 0, BOSS_HUD, HUD_FRAMES.banner).setDepth(904).setVisible(false);

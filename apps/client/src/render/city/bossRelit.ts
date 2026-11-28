@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { addGeneratedTexture } from "./canvasTexture";
+import { addGeneratedTexture, type GeneratedTexture } from "./canvasTexture";
 import { textureRegistry } from "../gfx/textureRegistry";
 import { SHEEN_STEPS } from "./charRelight";
 import { BOSS_SHEEN_SHEET, bossBakeSteps, bossJobId, bossJobs, bossSheetOf, bossSheetSpecs, jobFrames, type BossBaked, type BossJob, type BossSheetSpec } from "./bossFrames";
@@ -46,7 +46,7 @@ interface Arrived {
 export interface BossSheet {
   readonly spec: BossSheetSpec;
   readonly canvas: HTMLCanvasElement;
-  tex: Phaser.Textures.CanvasTexture | null;
+  tex: GeneratedTexture | null;
   dirty: boolean;
   /** Frames written since the last upload: ready once it is done. */
   readonly pending: string[];

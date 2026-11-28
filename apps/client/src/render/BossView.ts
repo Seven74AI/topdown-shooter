@@ -57,6 +57,7 @@ import {
   type LaneLook,
   type TelegraphLook,
 } from "./bossTelegraph";
+import { guardTextures } from "./city/canvasTexture";
 
 /**
  * Story 6.5 (AC 13; F3, DD4, DD10): everything the Behemoth draws in the world.
@@ -292,8 +293,8 @@ export class BossView {
     private readonly runSeed: () => number = () => world.seed,
   ) {
     const b = world.balance.boss;
-    ensureBossTextures(scene, b.radiusM / b.slam.radiusM);
-    ensureBossRelit(scene);
+    guardTextures("ensureBossTextures", () => ensureBossTextures(scene, b.radiusM / b.slam.radiusM));
+    guardTextures("ensureBossRelit", () => ensureBossRelit(scene));
     const side = BOSS_FRAME_PX / BOSS_PX_PER_M; // 7 m: the frame's metres
     this.body = scene.add.image(0, 0, BOSS_ATLAS, BOSS_FRAMES[0]?.[0]).setDisplaySize(side, side).setDepth(BODY_DEPTH).setVisible(false);
     this.bodyTop = scene.add.image(0, 0, BOSS_ATLAS, BOSS_FRAMES[0]?.[0]).setDisplaySize(side, side).setDepth(ABOVE_DARK.telegraph + 0.002).setVisible(false);
@@ -325,7 +326,7 @@ export class BossView {
       for (let i = 0; i < nDust; i++) this.dustImgs.push(scene.add.image(0, 0, ATLAS_FX, FX_DUST).setTint(PUFF_COLOR).setDepth(BODY_DEPTH + DUST_DZ).setVisible(false));
     }
     this.anim = new BossAnim({ slamRecoverS: b.slam.recoverS, roarS: b.enrage.roarS, stepS: WALK_STEP_M / b.speedMps, stepEnragedS: WALK_STEP_M / (b.speedMps * b.enrage.speedMult) });
-    ensureHudWarnTextures(scene);
+    guardTextures("ensureHudWarnTextures", () => ensureHudWarnTextures(scene));
     const tagSize = hudFrameCssSize("tag");
     this.tagW = tagSize.w / LOCK_CSS_PER_M;
     this.tagH = tagSize.h / LOCK_CSS_PER_M;
@@ -492,7 +493,15 @@ export class BossView {
       if (rp.total > 0 && rp.ready < rp.total) return;
     }
     this.decalBake ??= newDecalBake();
-    pumpDecalBake(scene, this.decalBake);
+    try {
+      pumpDecalBake(scene, this.decalBake);
+    } catch (e) {
+      // Story 13.10a's net: a failed bake is logged once and stops (today's decal frames stay)
+      this.decalBake.done = true;
+      guardTextures("pumpDecalBake", () => {
+        throw e;
+      });
+    }
   }
 
   /** A build start: no cracks carried into the next wave. */

@@ -17,6 +17,7 @@ import {
   ensureHeliAtlas,
 } from "./city/heliArt";
 import { BEAM_RX_M, BEAM_RY_M, BEAM_R_M, BEAM_SWEEP_HZ, DESCEND_S, EXTRACT_FLY_S, ROTOR_RAD_S, evacPadOf, flyOutDxM, heliPose, type HeliPhase, type HeliPose } from "./heliPose";
+import { guardTextures } from "./city/canvasTexture";
 
 /**
  * Story 6.11 (AC 9, D5): the evacuation helicopter. Visual only — no collision, nothing under it is
@@ -47,7 +48,7 @@ export class HeliView {
   drawnY: number;
 
   constructor(scene: Phaser.Scene, map: Readonly<DistrictMap>, padRadiusM: number) {
-    ensureHeliAtlas(scene);
+    guardTextures("ensureHeliAtlas", () => ensureHeliAtlas(scene));
     this.at = evacPadOf(map);
     this.flyDxM = flyOutDxM(map, this.at.x);
     this.drawnX = this.at.x;

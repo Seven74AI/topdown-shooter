@@ -4,6 +4,7 @@ import { ATLAS_FX, FX_BILE_SPLATS, FX_CLOTH_SCRAP, FX_EXPLOSION_BLOATER, FX_GAS_
 import { BURST_DROP, BURST_FLASH_S, BURST_PUFF, BURST_RING_FADE_S, BURST_RING_S, BURST_SCRAP, BURST_SPLAT, type BloaterFx } from "./bloaterFx";
 import type { ZombieView } from "./ZombieView";
 import { aboveDarkness } from "./darkness/aboveDark";
+import { guardTextures } from "./city/canvasTexture";
 
 /** Splats on the street (above blood trails, below puddles and bodies); the fog over the bodies (translucent); flying bits above all. */
 const SPLAT_DEPTH = 1.58;
@@ -72,7 +73,7 @@ export class BloaterView {
     private readonly blastRadiusM: number,
     private readonly maxFuseRings: number,
   ) {
-    ensureAtlases(scene);
+    guardTextures("ensureAtlases", () => ensureAtlases(scene));
     const d = 2 * fx.gasRadiusM;
     for (let i = 0; i < fx.maxClouds; i++) {
       this.clouds.push(scene.add.image(0, 0, ATLAS_FX, FX_GAS_CLOUDS[0] as string).setDisplaySize(d, d).setDepth(CLOUD_DEPTH).setVisible(false));
