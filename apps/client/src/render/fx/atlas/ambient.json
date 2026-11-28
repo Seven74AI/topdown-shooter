@@ -5,7 +5,7 @@
  "image": "ambient.webp",
  "imageSha": "757dc221722b2985",
  "chromium": "158.0.8127.36",
- "sourcesHash": "24ab24c40fe0b354",
+ "sourcesHash": "470461c9c2a9cb6a",
  "sources": [
   "apps/client/src/render/city/atlasLayout.ts",
   "apps/client/src/render/city/eventArt.ts",

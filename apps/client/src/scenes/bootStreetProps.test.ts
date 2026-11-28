@@ -17,6 +17,7 @@ vi.mock("../render/city/streetProps.webp?url", () => ({ default: "/streetProps.w
 import { BootScene } from "./BootScene";
 import { uiStore, type UiScreen } from "../ui/uiState";
 import { STREET_PROPS_KEY, resetStreetPropsForTests, streetPropsState, takeStreetProps } from "../render/city/streetPropsAtlas";
+import { setFxCatalogueForTests } from "../render/fx/fxAtlases";
 import type { NetSession } from "../net/session";
 
 /** The game-wide texture manager (outlives a scene, like Phaser's). */
@@ -107,6 +108,7 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
   let unsub: () => void;
   beforeEach(() => {
     resetStreetPropsForTests();
+    setFxCatalogueForTests([]); // the street props alone (the FX atlases' own downloads: fxAtlases.test.ts)
     opts.skips = false;
     textures = new Textures();
     screens = [];
@@ -114,6 +116,7 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
   afterEach(() => {
+    setFxCatalogueForTests(null);
     unsub();
     vi.restoreAllMocks();
     uiStore.handle("startOnline", undefined);

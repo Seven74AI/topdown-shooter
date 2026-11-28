@@ -107,11 +107,10 @@ describe("Story 9.6: FX atlas loader", () => {
     ]);
   });
 
-  it("the build ships only the 9.16–9.22 families' atlases (Story 9.20: `ambient` is the first), each JSON with its image", () => {
+  it("the build ships only the 9.16–9.22 families' atlases (9.6 shipped none; 9.20: ambient, 9.21: boss)", () => {
     setFxCatalogueForTests(null);
-    const known = ["gunfire", "fire", "molotov", "matter", "ambient", "boss", "status"];
-    expect(fxFamilies().length).toBeGreaterThan(0);
-    expect(fxFamilies().every((f) => known.includes(f))).toBe(true);
+    for (const f of fxFamilies()) expect(["gunfire", "fire", "molotov", "matter", "ambient", "boss", "status"]).toContain(f);
+    expect(fxFamilies()).toContain("boss"); // review L8: not an empty catalogue
     expect(fxFamilies()).toContain("ambient");
   });
 
