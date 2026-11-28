@@ -177,6 +177,28 @@ server tick, a late join never shows a finished ring) kept; the boss body's dim 
   `matter-r2*.ts` (BD-R); 9.15 story file (B8 crop, B11 dust texture, B12 timings); `.claude/skills/dead-city-model/fx.md`
   (FX 2 "warnings: readability first", FX 5 lessons).
 
+## Senior Developer Review (AI)
+
+**Review 1** (fresh session, full three-layer `gds-code-review` on PR #50 @ 184b359): **CHANGES REQUESTED** — 0 high,
+2 medium, 9 low, 3 nits. All fixed on `story-9-21`, each with a test that fails before its fix where it changes behaviour:
+
+| # | Finding | Fix | Commit | Test |
+| --- | --- | --- | --- | --- |
+| M1 | AC 5: the throw's time bar / steady display stopped at the release (TELEGRAPH = the lift only), 0.8 s before the impact | `warnProgress()`: a throw's warning lasts to its impact; GameScene's `bossAtkProgress`, `drawLockG` and the THROW plate (kept through the flight) read it | 08067c6 | `bossWarnProgress.test.ts`; wiring updated |
+| M2 | the head's red pool lit ~1 m past the danger edge (5.4 m on a 4.5 m slam) | `headPoolRadius()`: the pool centred inward, its edge at R + 0.3 m | cc54f6b | `bossWarnEdge.test.ts` (no ADD light past R + 0.3 m but the flares) |
+| L1 | the 4.2 m dust cap ignored the drawn stretch (45° facings ~4.5–4.9 m); the skirt uncapped | `burstOut`'s edge = the billow as drawn (`billowSize`), `skirtLook()` shrinks the skirt to 4.2 m | 52912f6 | `bossDust.test.ts` at 6 facings incl. 45° |
+| L2 | "baked at once" was false; a stuck relit bake blocked the decals; `bossRelitProgress()` allocated every frame | `decalBakeGate()` (a Behemoth: start now, 3 ms slices — the record says so; build phase: relit or 25 s), relit progress read every 30 frames | 0bf1b70 | gate tests + wiring |
+| L3 | decals switched per event, could mix in one fight; the fallback wasn't master's | the GD-R marks only on a `wfx` run (per run); a slam before the slices landed finishes the bake then | 0bf1b70 | wiring |
+| L4 | a 2 MB canvas each run although `boss_decals` existed | texture checked first | 0bf1b70 | wiring |
+| L5 | bits at NaN without a server clock | `bitsLive()`; slots skip a non-finite tick (`Number.isFinite`; NaN was already caught by the early returns, ±Infinity was not) | e6e2808 | `bossWarnLook.test.ts` |
+| L6 | perf record said "the same" | the record: p95 +5.6 ms at 4× = display-tick quantisation under 9.6's AC 8 | (docs) | — |
+| L7 | the time bar snapped to empty under lag | `warnProgress` clamps (full past the hit) | 08067c6 | `bossWarnProgress.test.ts` |
+| L8 | tests: empty catalogue passed; frames not checked against the atlas; hard-coded 6.2 | `toContain("boss")`; `bossWarnFrames.test.ts` (28 names in boss.json); `BOSS_DEPTH` shared with BossView | 168e940 | themselves |
+| L9 | a wipe during the sliced bake went unseen | `decalsIntact()` / `repairIfWiped()` before registering (the registry probe then covers the 4 centres) | 794aca2 | simulated wipe mid-bake |
+| nit | BW_LIGHT_CAP is 434 | record corrected | (docs) | — |
+| nit | throw dial inset in metres | intended (TH-R page: the slam dial's inset, unscaled); recorded under B-notes | (docs) | — |
+| nit | the BossHud arrival banner still flickers | out of scope (P1-G covers warnings; the banner is the arrival, today's look) | — | — |
+
 ## Dev Agent Record
 
 ### Agent Model Used
@@ -205,10 +227,10 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   `relightSteps`. `BossView.pumpDecals` bakes 3 ms a frame during a build phase (after the relit boss look is baked), or
   at once when a Behemoth is warning / on the street. (First version baked during waves: `?stress=150` at 4× showed
   update +4–5 ms for ~20 s; moved to the build phase.)
-- **Decals per event, not per run:** the decals don't need the FX atlas, so they are used whenever `boss_decals` exists
-  (from the first slam after the bake lands, any run); a slam before that (a very early boss) gets today's frame,
-  rotated as today. Each decal picks its picture when it lands: no texture swapped under a live decal. `drawCrater` /
-  the old crack frame stay as that fallback.
+- **Decals per run (review L3):** the GD-R marks ride the same per-run switch (`wfx`): a fallback run keeps master's
+  decals and never bakes; a new-look run bakes them in slices (build phase, or at once when a Behemoth warns / is on the
+  street) and, if a slam comes before the slices landed (a late join into a boss wave), finishes the bake then, so one
+  run never mixes the two looks. `drawCrater` / the old crack frame stay as the fallback.
 - **B2:** unrotated; `GameScene` now passes the attack id (not a rotation); `decalFrameFor(kind, attackId)` picks the
   seed. They fade in with their attack's flare (slam 0.05 s to α 0.95, crater 0.04 s to α 1, as the page).
 - **B3:** the rush dust is 9.15's `rushTrail`.
@@ -221,7 +243,7 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   plates. The P1-G behaviour changes (steady display, no hazard bar, time bar) and BD-R's pictures / depths ride the
   same switch, so the fallback is master's look exactly; BD-R's burst geometry (pure, `bossDust.ts`) applies to both.
 - **B7 pooling:** `SpriteLayer` (in `bossWarnFx.ts`): images made once at creation, put each frame in draw order, the
-  unused tail hidden; no allocation per frame. Light layer cap 433 (2 slam slots + throw + lane + crash), edges 2,
+  unused tail hidden; no allocation per frame. Light layer cap 434 (2 slam slots + throw + lane + crash), edges 2,
   chunk 2, bits 38. `SpritePool` (9.6) was not used: its take/release model fits fire-and-forget particles, these are
   redrawn from the server tick every frame (late joins, woken tabs) — everything here is a pure function of time
   (`sparkAt`, `bitAt`, `chevronWave`), so a layer is simpler.
@@ -244,6 +266,8 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   its life stays inside 4.2 m); other bursts unchanged. Grit (shoulders, the chunk's crumbs) is flagged and drawn at
   body + 0.01; ground dust at body − 0.01 (6.19). The billows are exported untinted and tinted 0xb8ada0 at run time
   (same as the page's `tinted` multiply). The skirt: 2 sprites at the fists for 0.4 s.
+- **Throw dial inset:** TH-R's ticks keep the slam dial's inset in metres (`SD_RIM.R / 252` per texture px, unscaled):
+  as the TH-R page draws them (its `ticks(..., scale 1)`), so both dials sit the same distance inside their rim.
 - **Overlap notes:** 9.22 draws the stun icon (no BossView edit here for it). `groundDamageArt.ts` changed: the
   street props atlas pulls it in (via `relight.ts`) so `streetProps.json` was rebuilt (`npm run art:street-props`:
   only `sourcesHash` changed; image identical). **Any other family page that pulls in `groundDamageArt.ts`
@@ -251,9 +275,9 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   `fxAtlases.test.ts` "ships no family" now accepts the 7 family names; `bootStreetProps.test.ts` empties the FX
   catalogue (it tests the street props alone).
 
-**Perf (AC 9, `docs/perf/epic-9-fx.md` › Story 9.21):** `?stress=150` 14.6 → 15.0 FPS at 1×, 10.7 → 10.6 at 4× (after
-the one-off decal bake; with it in the window 10.3 → 9.7); boss scene 50.4 → 48.6 at 1×, 32.7 → 32.2 at 4×, p95 inside
-master's spread.
+**Perf (AC 9; review L6 wording), `docs/perf/epic-9-fx.md` › Story 9.21):** `?stress=150` 14.6 → 15.0 FPS at 1×, 10.7 → 10.6 at 4× (after
+the one-off decal bake; with it in the window 10.3 → 9.7); boss scene 50.4 → 48.6 at 1×, 32.7 → 32.2 at 4×; the 4× p95 is +5.6 ms on the mean
+(display-tick quantisation, within one 16.7 ms step of master's spread: 9.6's AC 8 wording).
 
 **Not verified:** a real phone / GPU (all measures in headless Chromium with its software paths); the Android wipe
 repaint of `boss_decals` (the code path is `addGeneratedTexture`'s, untested by hand); the online path (driven solo).

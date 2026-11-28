@@ -88,8 +88,8 @@ Machine: 4 cores, 1-min load 1.0–2.3 (a builder sharing the box). `fx` was not
 
 - The stress scene runs in the `build` phase, where the branch bakes the GD-R ground damage once (`groundDamageBake.ts`:
   0.2 s of work at 1×, 0.7 s at 4×, in 3 ms slices, longest step ≤ 6 ms at 4×). With the 8 s warm-up that bake falls in
-  the 4× measure window (update +3–7 ms for ~20 s, −0.6 FPS); after it lands (30 s warm-up) the two builds are the same
-  (update 9.9–12.3 vs 10.0–11.1 ms). In a run it happens in the build phase before wave 1 (or, with a debug early boss,
+  the 4× measure window (update +3–7 ms for ~20 s, −0.6 FPS); after it lands (30 s warm-up) the FPS is within 0.1
+  (update 9.9–12.3 vs 10.0–11.1 ms; p95 116.7 vs 111.2 ms mean: one round of master in the 100 ms bucket). In a run it happens in the build phase before wave 1 (or, with a debug early boss,
   when it arrives).
 
 Boss scene, controlled (dev builds, branch 5391, master worktree 5392; `?solo=1&bosswave=1&zdmg=0`, the sim stopped, a
@@ -103,7 +103,9 @@ both builds; 8 s warm-up, 12 s rAF count; driver kept in the builder's notes, `b
 | boss scene | 4× | master | 33.6 / 36.2 / 28.3 | 32.7 | 33.4 / 33.4 / 50 | 1.2–1.7 |
 | boss scene | 4× | branch | 31.4 / 31.6 / 33.7 | 32.2 | 50 / 50 / 33.4 | 1.3–1.5 |
 
-- Within the budget: −1.8 FPS at 1×, −0.5 at 4×; the p95 stays inside master's own spread (33.4–50 ms, one display tick).
+- Within the budget: −1.8 FPS at 1×, −0.5 at 4×. The p95 at 4× is +5.6 ms on the mean (2 of 3 rounds in the 50 ms
+  bucket vs 1 of 3 on master): accepted as display-tick quantisation under 9.6's AC 8 wording (p95 not more than one
+  16.7 ms step above master's spread, 33.4–50 ms), not "the same" (review L6).
 - ADD area per warning: SD-A 8 rim segments ≈ 57 m² (today's full disc ≈ 83 m²) + 72 ticks (≤ 0.5 × 0.14 m) + 30–100
   sparks + head 0.55 m / pool 2 m + the 0.15 s flare pool 9.45 m; TH-R ≈ 8 × 1.4 × 2.6 m ≈ 29 m² + 48 ticks + head
   0.47 / 1.7 m + the 6.3 m flare; CL-A ≤ 2 × 14 × 0.9 + 0.5 × 4.8 + ≤ 5 chevrons (0.9 × 1.2 m) ≈ 33 m²; CR-R bar
