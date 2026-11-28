@@ -1311,7 +1311,9 @@ export function drawLightmap(g: G, cs: CityScene): void {
       g.fill();
     }
   }
-  for (const f of cs.fires) radial(g, f.x * P, f.y * P, f.radiusM * P, "255,120,40", 0.45); // review M3: the light stays inside the ring
+  // review M3: the light stays inside the ring. Story 9.17 (re-review M): not with the FI-R look (`carSoot`), whose
+  // view draws the fire's light itself (the heat glow, the car light): a baked R-sized warm disc made the circle
+  if (!cs.carSoot) for (const f of cs.fires) radial(g, f.x * P, f.y * P, f.radiusM * P, "255,120,40", 0.45);
   // roofs: one fixed light level, whatever lamps are near (streetlights hang below the roofs)
   g.globalCompositeOperation = "source-over";
   g.fillStyle = `rgb(${night.roofLight})`;
@@ -1353,7 +1355,8 @@ export function drawGlow(g: G, cs: CityScene): void {
     g.fillStyle = gr;
     g.fillRect(0, 0, W, H);
   }
-  for (const f of cs.fires) oval(g, f.x * P, f.y * P, f.radiusM * P, f.radiusM * P, "255,130,50", 0.12); // review M3: no glow past the ring
+  // review M3: no glow past the ring. Story 9.17 (re-review M): none with the FI-R look (its view lights the fire)
+  if (!cs.carSoot) for (const f of cs.fires) oval(g, f.x * P, f.y * P, f.radiusM * P, f.radiusM * P, "255,130,50", 0.12);
   const cp = k.ground.find((o) => o.name === d.canopy);
   if (cp) oval(g, cp.x + cp.w / 2, cp.y + cp.h / 2, 110, 120, "190,215,255", 0.12);
   const sc = k.cover.find((o) => o.name === d.runningCar);

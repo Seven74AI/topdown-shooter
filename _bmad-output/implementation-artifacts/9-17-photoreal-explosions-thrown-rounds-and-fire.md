@@ -344,3 +344,32 @@ Review of PR #55 (2026-11-28, fresh-agent review relayed by the main session): *
   page. The story text is fixed; the code is unchanged.
 
 H1 goes to a narrow re-review (main session).
+
+### Re-review round 1 (H1, 2026-11-28): one medium, fixed
+
+- [x] **[Medium] the game's heat circle read stronger than the page's FI-R** (inside / outside 2.7 in the game vs 1.16
+  on the page). The view's heat glow and line match the page exactly; the extra was the bake's two R-sized fire lights
+  (`drawLightmap`'s `radial(f, R, "255,120,40", 0.45)` and `drawGlow`'s `oval(R, 0.12)`), a warm disc to R stacked
+  on the additive heat glow.
+  - Fix: with `cs.carSoot` (the FI-R look) the bake draws neither; FireView already lights the fire (the 3.2 m car
+    light at 0.22 × flicker, the heat glow). The fallback keeps both. FI glow and line alphas unchanged (the designer's).
+  - Test: `bakeTiles.test.ts` › "Story 9.17 re-review M": the flag on → no R-sized fire light in the lightmap or the
+    glow; off → both (the strings the test looks for are proven present in the fallback).
+  - Measured on `parked_car_2` at stage 3 (`docs/art/9-17/shots.cjs parked`: one 2 m fire on the car's centre, the
+    survivor 3.4 m north; the "before" is the same scene with the previous `drawCity.ts`), mean grey on the car's open
+    sides (the car is 4.5 m long and vertical, so up/down hits the car; right = up-right −40…−10°, left = 170…200°;
+    smoke drifts down-right, a lamp-free street), outside = 1.1–1.3 R:
+
+    | side | band | before | after |
+    | --- | --- | --- | --- |
+    | right | 0.7–0.8 R | 34.2 (× 2.81 of outside 12.2) | 28.4 (× 2.37 of 12.0) |
+    | right | 0.8–0.9 R | 35.4 (× 2.91) | 30.2 (× 2.52) |
+    | right | heat line 0.92–0.96 R | 67.5 | 59.6 |
+    | left | 0.7–0.8 R | 36.5 (× 1.79 of 20.4) | 28.6 (× 1.40 of 20.4) |
+    | left | 0.8–0.9 R | 30.8 (× 1.51) | 25.4 (× 1.24) |
+    | left | heat line 0.92–0.96 R | 61.6 | 54.4 |
+
+    The light added inside R falls from +16…+23 to +8…+18 grey levels. The rest is FI-R's own glow, line and car light
+    (the page's alphas), and the right side also catches the smoke drifting downwind. The ratio is larger than the page's
+    1.16 mostly because the game's street here is near black (12–20); the same added light gives a smaller ratio on
+    the page's brighter street. Still: `docs/art/9-17/car-0.png`.

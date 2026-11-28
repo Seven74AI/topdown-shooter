@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CoverObject, MapBox } from "@topdown/shared";
 import { bakeTiles, type BakeTile } from "./bakeTiles";
-import { baseKey, drawOverlay, mapBounds, type CityScene } from "./drawCity";
+import { baseKey, drawGlow, drawLightmap, drawOverlay, mapBounds, type CityScene } from "./drawCity";
 import { downtownScene } from "./testScene";
 import { packAtlas } from "./atlasLayout";
 import { CAR_BURNT_FRAMES, CAR_FRAMES, PROP_BARRIER_CONCRETE, downtownSpecs } from "./spriteAtlas";
@@ -113,6 +113,24 @@ describe("random streams at the call sites (re-review L4)", () => {
     expect(carDraw).toBeGreaterThan(lastPuff); // the car is drawn after (over) its soot
     // a fire whose car isn't found falls back to the round scorch
     expect(overlayLog({ ...cs, carSoot: true, fires: cs.fires.map((x) => ({ ...x, target: "nothing" })) })).toContain(disc);
+  });
+  it("Story 9.17 re-review M: with the FI-R look the lightmap and glow bake no R-sized fire light (the view lights the fire)", () => {
+    const cs = downtownScene(3, 0b01001111);
+    const f = cs.fires[0]!;
+    const X = f.x * 32;
+    const Y = f.y * 32;
+    const R = f.radiusM * 32;
+    const log = (draw: (g: CanvasRenderingContext2D, c: CityScene) => void, c: CityScene): string => {
+      const { ctx, log } = recorder();
+      draw(ctx, c);
+      return log.join("\n");
+    };
+    const lightDisc = `createRadialGradient(${X},${Y},0,${X},${Y},${R})`;
+    const glowDisc = `translate(${X},${Y})\nscale(1,1)\ncreateRadialGradient(0,0,0,0,0,${R})`;
+    expect(log(drawLightmap, cs)).toContain(lightDisc); // today's look keeps both
+    expect(log(drawGlow, cs)).toContain(glowDisc);
+    expect(log(drawLightmap, { ...cs, carSoot: true })).not.toContain(lightDisc);
+    expect(log(drawGlow, { ...cs, carSoot: true })).not.toContain(glowDisc);
   });
 });
 

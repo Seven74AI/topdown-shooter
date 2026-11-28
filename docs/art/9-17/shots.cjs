@@ -141,6 +141,36 @@ const SCENES = {
     }
     await p.close();
   },
+  async parked(b) {
+    // review re-review M: one fire on parked_car_2 at stage 3 (the zone on the car's centre, 2 m), the survivor 3.4 m
+    // beside it; prints the zone on screen (device px) for the brightness probe
+    const p = await open(b, "stress=150&stressstage=3");
+    const fire = await p.evaluate(() => {
+      const s = window.__game.scene.getScene("Game");
+      const w = s.host.world;
+      const c = w.obstacles.cover.find((o) => o.name === "parked_car_2");
+      if (!c) return null;
+      const f = { name: "probe_parked_2", target: c.name, x: (c.minX + c.maxX) / 2, y: (c.minY + c.maxY) / 2, radiusM: 2, stage: 3, index: 61 };
+      w.decay.fires = [f];
+      return { x: f.x, y: f.y, r: 2, box: [c.minX, c.minY, c.maxX, c.maxY] };
+    });
+    if (!fire) return console.log("no parked_car_2"), p.close();
+    for (let k = 0; k < 2; k++) {
+      await place(p, fire.x, fire.y - 3.4);
+      await p.waitForTimeout(1500 + k * 140);
+      await p.evaluate(() => window.__game.loop.sleep());
+      await p.screenshot({ path: `${OUT}/car-${k}.png` });
+      console.log(`car-${k} zone`, JSON.stringify(await p.evaluate(([x, y, r, box]) => {
+        const cam = window.__game.scene.getScene("Game").cameras.main;
+        const k = cam.zoom;
+        const sx = (v) => (v - cam.worldView.x) * k;
+        const sy = (v) => (v - cam.worldView.y) * k;
+        return { cx: sx(x), cy: sy(y), rPx: r * k, box: [sx(box[0]), sy(box[1]), sx(box[2]), sy(box[3])] };
+      }, [fire.x, fire.y, fire.r, fire.box])));
+      await p.evaluate(() => window.__game.loop.wake());
+    }
+    await p.close();
+  },
   async carlow(b) {
     await SCENES.car(b, "stress=150&stressstage=3&fx=low", "-low");
   },
