@@ -2,10 +2,12 @@
 // Story 9.20 (AC 8): the two scenes `tools/perf/fxCompare.cjs` has no entry for, with its page helpers (`fps.cjs`:
 // 844 × 390, DPR 2, CDP CPU throttle, builds served in-process):
 //   stage4   = `?stress=150&stressstage=4` (the Ruins: falls at the rubble in view, RD-G);
-//   stampede = `?stress=150&stressstage=3` with a stampede warning on the main eastbound lane, restarted every 3.3 s
+//   stampede = (dev servers only: the injection needs `window.__game`, which a release build doesn't expose)
+//              `?stress=150&stressstage=3` with a stampede warning on the main eastbound lane, restarted every 3.3 s
 //              (master: chevrons + dust; branch: the arrow + lit dust + grit), the survivor at the lane's start edge.
 // The rain scene is fxCompare's `fx` (SCENES=fx). Same rounds / reversed order / averages as fxCompare.
-//   NODE_PATH=$(pwd)/node_modules node docs/art/9-20/perf.cjs master=dist:/tmp/dist-master branch=dist:/tmp/dist-branch [rounds=3]
+//   SCENES=stage4 NODE_PATH=$(pwd)/node_modules node docs/art/9-20/perf.cjs master=dist:/tmp/dist-master branch=dist:/tmp/dist-branch [rounds=3]
+//   SCENES=stampede NODE_PATH=… node docs/art/9-20/perf.cjs master=http://127.0.0.1:5421 branch=http://127.0.0.1:5420 (two dev servers)
 const { chromium } = require("playwright");
 const os = require("os");
 const path = require("path");
@@ -42,6 +44,7 @@ async function measure(browser, base, rate, name) {
   const t = await countFrames(p, COUNT_MS);
   const probe = await p.evaluate(() => window.__stress(3000));
   const extra = await p.evaluate(() => {
+    if (!window.__game) return {}; // a release build exposes only window.__stress
     const s = window.__game.scene.getScene("Game");
     const ev = s.eventView;
     return { arrow: ev.arrowShown ? ev.arrowShown().visible || ev.arrowShown().clock > 0 : null, falls: s.dustView.puffs, photo: s.dustView.photo ?? null };
