@@ -4,7 +4,7 @@ baseline_commit: 1664483
 
 # Story 13.1: Native spike (iOS Simulator, branch only)
 
-Status: review
+Status: done
 
 (Written 2026-11-28 with `gds-create-story` from the real code at `1664483`, after `sprint-change-proposal-2026-11-28-native-ios.md` (approved by the designer 2026-11-28). **A spike:** its code lives on branch `spike-13-1` and is **never merged**. Only the report and its screenshots land on master (docs-only push, AGENTS.md §2). Time box: **one builder day**. If a check can't be done in the box, record it as "not run" with the reason; don't stretch the box. **No Apple account is needed:** the app is built unsigned for the iOS Simulator.)
 
@@ -112,7 +112,7 @@ Claude (cloud builder session, `gds-dev-story`), 2026-11-28.
 
 ### Debug Log References
 
-- Workflow runs on `spike-13-1` (`.github/workflows/ios-spike.yml`, `macos-26`): #1 invalid YAML (a colon in a step name); #2 built, but the app was refused at launch ("denied by service delegate (SBMainWorkspace)": an unsigned arm64 app on the Apple-silicon Simulator); #3 first full run after the ad-hoc `codesign --sign -` (failed only on the runner's own checks); #4 green, run 46157257802 @ `0ba477a`; **#5 green, run 46159214584 @ `363bcd3` (the report's run)**.
+- Workflow runs on `spike-13-1` (`.github/workflows/ios-spike.yml`, `macos-26`): #1 invalid YAML (a colon in a step name); #2 built, but the app was refused at launch ("denied by service delegate (SBMainWorkspace)": an unsigned arm64 app on the Apple-silicon Simulator); #3 first full run after the ad-hoc `codesign --sign -` (concluded success, run 46155564278; corrected after review L4); #4 green, run 46157257802 @ `0ba477a`; **#5 green, run 46159214584 @ `363bcd3` (the report's run)**.
 - The artifact store (`*.blob.core.windows.net`) is refused by the builder container's proxy, so the workflow also prints its results and shrunk screenshots into the job log; they were extracted with `gh run view --log`.
 - Local dry runs of the spike script + runner against a local server in headless Chromium (no Simulator) before each push: create → bot joins → build → shop tap → wave 1 all worked.
 
@@ -192,3 +192,14 @@ The table mostly follows from the findings. 13.3, 13.4 (origin scheme rule, univ
 ### Not verified
 
 The workflow artifacts (blocked by the proxy; the log dumps were used instead), anything on a real device, and audio by ear.
+
+### Main-session check of the review fixes (2026-11-28)
+
+Every finding is about the report's text; no new run was needed (reviewer). The main session applied the fixes to `docs/native/spike-13-1.md` and checked them against the review's citations. No re-review, because these are text-only fixes (AGENTS.md §3 re-review cap rules):
+- **M1** Summary 2 and F10: "cause unknown", with both hypotheses (the canvas memory limit, or the CI Simulator's GPU process) and the evidence: 0 canvas-memory warnings in the logs, and 2–7 textures at the failure against 93 in a clean start.
+- **M2** F10: the black screen is put down to the uncaught throw in `GameScene.create`; the context losses come after it. 13.10 is reordered: resilience first (catch, retry, placeholder), then diagnosis (runtimes 26.2 and 26.4, the full os log, the canvas pixel total), then the real iPhone. The memory budget comes only if the evidence points at memory.
+- **M3** Summary 5 and F10: the app-switch pass now cites only run 4 A (rebuilds stayed 0 and the context was never lost, so the switch didn't exercise the 4.13 redraw).
+- **L1** F10: one GPU-process restart per failing start; the gap in log coverage is noted.
+- **L2** Ranges: gaps 16–52 s, min fps 12–29, boot 115–167 s.
+- **L3** F9: still 01 is from phase D (it shows the banner); the ghost title is noted.
+- **L4** Debug log: run #3 concluded success.
