@@ -149,6 +149,19 @@ export function* decalBakeSteps(g: CanvasRenderingContext2D, make: () => HTMLCan
   }
 }
 
+/** Review L2: in a build phase the bake waits for the relit boss look at most this long (s of build phase). */
+export const DECAL_RELIT_WAIT_S = 25;
+/**
+ * Review L2: whether the decals bake (a slice) this frame: at once when a Behemoth is warning or on the street; else in a
+ * build phase (no fight), after the relit boss look is baked or after `DECAL_RELIT_WAIT_S` of build phase (a relit bake
+ * that never completes doesn't block it); never mid-wave without one.
+ */
+export function decalBakeGate(present: boolean, buildPhase: boolean, relitDone: boolean, buildS: number): boolean {
+  if (present) return true;
+  if (!buildPhase) return false;
+  return relitDone || buildS >= DECAL_RELIT_WAIT_S;
+}
+
 /** One run of the bake (the canvas, its steps, whether it landed as the texture). */
 export interface DecalBake {
   readonly canvas: HTMLCanvasElement;

@@ -95,3 +95,20 @@ describe("Story 9.21: the ground damage family (GD-R)", () => {
     }
   });
 });
+
+import { DECAL_RELIT_WAIT_S, decalBakeGate } from "./groundDamageBake";
+
+/** Review L2 (Story 9.21): when the decals bake. */
+describe("Story 9.21 review L2: the decal bake's gate", () => {
+  it("a Behemoth warning / on the street: bake now, whatever the phase or the relit bake", () => {
+    expect(decalBakeGate(true, false, false, 0)).toBe(true);
+  });
+  it("in a build phase, after the relit boss look; a relit bake that never completes doesn't block it past the wait", () => {
+    expect(decalBakeGate(false, true, true, 0)).toBe(true);
+    expect(decalBakeGate(false, true, false, 1)).toBe(false);
+    expect(decalBakeGate(false, true, false, DECAL_RELIT_WAIT_S)).toBe(true);
+  });
+  it("never mid-wave without a Behemoth", () => {
+    expect(decalBakeGate(false, false, true, 99)).toBe(false);
+  });
+});

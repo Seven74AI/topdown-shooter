@@ -39,7 +39,7 @@ import { fxLow } from "./fx/fxQuality";
 import { fxAtlasReady, fxTextureKey } from "./fx/fxAtlases";
 import { BossWarnFx, bwFrame, type BwFrame } from "./bossWarnFx";
 import { BD, BITS_S, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp, skirtLook, warnProgress, type SkirtLook } from "./bossWarnLook";
-import { BOSS_DECALS, CRATER_DECAL_M, SLAM_DECAL_M, decalFrameFor, newDecalBake, pumpDecalBake, type DecalBake } from "./city/groundDamageBake";
+import { BOSS_DECALS, CRATER_DECAL_M, SLAM_DECAL_M, decalBakeGate, decalFrameFor, newDecalBake, pumpDecalBake, type DecalBake } from "./city/groundDamageBake";
 import { bossRelitProgress } from "./city/bossRelit";
 import { BOSS_HUD, HUD_FRAMES, HUD_RED, ensureHudWarnTextures, hudFlicker, hudFrameCssSize } from "./city/hudWarnArt";
 import {
@@ -286,6 +286,10 @@ export class BossView {
   private readonly tagH: number;
   /** GD-R (B1): the decals' bake (made on the first pump), each decal's fade-in (s since it landed, its length, its alpha). */
   private decalBake: DecalBake | null = null;
+  private decalsDone = false;
+  private relitDone = false;
+  /** Seconds of build phase this run (review L2: the relit wait's limit). */
+  private decalBuildS = 0;
   private readonly decalAge: Float32Array;
   private readonly decalIn: Float32Array;
   private readonly decalA: Float32Array;
@@ -450,13 +454,18 @@ export class BossView {
     const i = this.nextDecal;
     const d = this.decals[i] as Phaser.GameObjects.Image;
     this.nextDecal = (i + 1) % this.decals.length;
-    if (d.scene && d.scene.textures.exists(BOSS_DECALS)) {
-      const side = slam ? SLAM_DECAL_M : CRATER_DECAL_M;
-      d.setTexture(BOSS_DECALS, decalFrameFor(slam ? "slam" : "crater", attackId)).setDisplaySize(side, side).setPosition(x, y).setRotation(0).setAlpha(0).setVisible(true);
-      this.decalAge[i] = 0;
-      this.decalIn[i] = slam ? SD.markInS : TH.markInS;
-      this.decalA[i] = slam ? SD.markA : TH.markA;
-      return;
+    if (this.wfx) {
+      // review L3: the new marks on a new-look run only (decided once); a slam before the sliced bake landed (a late
+      // join into a boss wave) finishes it now, so one run never mixes the two looks
+      if (!d.scene.textures.exists(BOSS_DECALS)) this.finishDecals(d.scene);
+      if (d.scene.textures.exists(BOSS_DECALS)) {
+        const side = slam ? SLAM_DECAL_M : CRATER_DECAL_M;
+        d.setTexture(BOSS_DECALS, decalFrameFor(slam ? "slam" : "crater", attackId)).setDisplaySize(side, side).setPosition(x, y).setRotation(0).setAlpha(0).setVisible(true);
+        this.decalAge[i] = 0;
+        this.decalIn[i] = slam ? SD.markInS : TH.markInS;
+        this.decalA[i] = slam ? SD.markA : TH.markA;
+        return;
+      }
     }
     const side = slam ? (2 * 256) / (2 * BOSS_CRACK_PX_PER_M) : BOSS_CRATER_M;
     if (d.texture.key !== BOSS_FX) d.setTexture(BOSS_FX);
@@ -487,20 +496,36 @@ export class BossView {
    * 1, is usually enough), after the boss's relit look is baked; or at once when a Behemoth is coming or on the street.
    * The texture outlives the run.
    */
-  private pumpDecals(scene: Phaser.Scene, on: boolean): void {
-    if (this.decalBake?.done) return;
-    const present = on || this.world.boss.state === BOSS_STATE.WARNING;
-    if (!present && this.world.run.phase !== "build") return;
-    if (!present) {
-      const rp = bossRelitProgress();
-      if (rp.total > 0 && rp.ready < rp.total) return;
+  private pumpDecals(scene: Phaser.Scene, on: boolean, dtS: number): void {
+    if (!this.wfx || this.decalsDone) return; // review L3: a fallback run keeps master's decals
+    if (scene.textures.exists(BOSS_DECALS)) {
+      this.decalsDone = true; // review L4: baked in an earlier run (no 2 MB canvas)
+      return;
     }
+    const build = this.world.run.phase === "build";
+    this.decalBuildS = build ? this.decalBuildS + dtS : this.decalBuildS;
+    // review L2: the relit progress allocates: read it at most every 30 frames
+    if (!this.relitDone && build && this.frameNo % 30 === 0) {
+      const rp = bossRelitProgress();
+      this.relitDone = rp.total > 0 && rp.ready >= rp.total;
+    }
+    if (!decalBakeGate(on || this.world.boss.state === BOSS_STATE.WARNING, build, this.relitDone, this.decalBuildS)) return;
+    this.runDecals(scene, false);
+  }
+
+  /** Review L3: the rest of the bake at once (a slam before the slices landed: once per page at most). */
+  private finishDecals(scene: Phaser.Scene): void {
+    this.runDecals(scene, true);
+  }
+
+  private runDecals(scene: Phaser.Scene, all: boolean): void {
     this.decalBake ??= newDecalBake();
     try {
-      pumpDecalBake(scene, this.decalBake);
+      if (pumpDecalBake(scene, this.decalBake, all ? Number.POSITIVE_INFINITY : undefined)) this.decalsDone = true;
     } catch (e) {
       // Story 13.10a's net: a failed bake is logged once and stops (today's decal frames stay)
       this.decalBake.done = true;
+      this.decalsDone = true;
       guardTextures("pumpDecalBake", () => {
         throw e;
       });
@@ -608,7 +633,7 @@ export class BossView {
     }
     this.clockS += dtS;
     this.bakeLook(on || b.state === BOSS_STATE.DEAD);
-    this.pumpDecals(this.body.scene, on);
+    this.pumpDecals(this.body.scene, on, dtS);
     this.wfx?.begin();
     this.drawTelegraphs(serverTick);
     this.drawLane(serverTick);

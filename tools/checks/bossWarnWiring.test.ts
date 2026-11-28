@@ -36,7 +36,7 @@ describe("Story 9.21: the Behemoth's warnings and ground damage are wired", () =
     expect(g).not.toMatch(/onSlammed\([^)]*2\.39996/);
     const src = read("render", "BossView.ts");
     expect(src).toContain("setTexture(BOSS_DECALS, decalFrameFor(slam ? \"slam\" : \"crater\", attackId)).setDisplaySize(side, side).setPosition(x, y).setRotation(0)");
-    expect(src).toContain("this.pumpDecals(this.body.scene, on);");
+    expect(src).toContain("this.pumpDecals(this.body.scene, on, dtS);");
     expect(read("render", "city", "groundDamageBake.ts")).toContain("addGeneratedTexture(");
     expect(read("gallery", "collect.ts")).toContain("pumpDecalBake(this, newDecalBake(), Number.POSITIVE_INFINITY)");
   });
@@ -62,5 +62,24 @@ describe("Story 9.21: the Behemoth's warnings and ground damage are wired", () =
     expect(read("scenes", "GameScene.ts")).toContain("m.bossAtkProgress = warnProgress(b.state, b.attack.kind, host.serverTick, b.attack.startTick, b.attack.hitTick);");
     expect(src).toContain("const warnP = warnProgress(b.state, a.kind, serverTick, a.startTick, a.hitTick);");
     expect(hud).toContain("PLATES[mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0]");
+  });
+});
+
+describe("Story 9.21 review L2 / L3 / L4: the decals are decided per run and baked without waste", () => {
+  const src = read("render", "BossView.ts");
+  const pump = src.slice(src.indexOf("  private pumpDecals("), src.indexOf("  /** A build start: no cracks"));
+  const place = src.slice(src.indexOf("  private placeDecal("), src.indexOf("  /** GD-R: decals fading in"));
+  it("L3: the new marks only on a new-look run (wfx, decided once); the fallback run never bakes or shows them", () => {
+    expect(pump).toContain("if (!this.wfx");
+    expect(place).toContain("if (this.wfx) {");
+    expect(place).toContain("this.finishDecals(");
+  });
+  it("L4: no 2 MB bake canvas when the texture already exists", () => {
+    expect(pump.indexOf("scene.textures.exists(BOSS_DECALS)")).toBeGreaterThan(-1);
+    expect(pump.indexOf("scene.textures.exists(BOSS_DECALS)")).toBeLessThan(pump.indexOf("newDecalBake()"));
+  });
+  it("L2: the gate is decalBakeGate; the relit progress is read at most every 30 frames (it allocates)", () => {
+    expect(pump).toContain("decalBakeGate(");
+    expect(pump).toContain("this.frameNo % 30 === 0");
   });
 });
