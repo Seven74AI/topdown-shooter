@@ -67,7 +67,7 @@ export class StatusIconView {
   /** Zombies: under the darkness, like their bodies (Q2 A: an unseen zombie gives nothing away; lit: they read). */
   private readonly lo: IconLayer | null = null;
   private readonly frames = new Map<string, FrameInfo>();
-  private readonly body: PlanBody = { key: 0, mask: 0, left: new Int32Array(STATUS_COUNT), total: new Int32Array(STATUS_COUNT), base: 0, revive: 0, x: 0, y: 0, radiusM: 0, scale: 1, lift: 0 };
+  private readonly body: PlanBody = { key: 0, mask: 0, left: new Int32Array(STATUS_COUNT), total: new Int32Array(STATUS_COUNT), base: 0, revive: 0, x: 0, y: 0, radiusM: 0, scale: 1, lift: 0, alphaK: 1 };
   /** Survivors' drawn positions this frame, by the model's player order (`playerAt`). */
   private readonly drawnId: (string | null)[] = new Array<string | null>(PLAN_PLAYERS).fill(null);
   private readonly drawnX = new Float32Array(PLAN_PLAYERS);
@@ -79,6 +79,13 @@ export class StatusIconView {
   private readonly zGen: Int16Array;
   private frame = 0;
   private readonly radiusByType: Float32Array;
+  /** This frame's zombie body alpha (ZombieView: 0 = not drawn; the fog edge fades it). */
+  private alphaOf: (id: number) => number = () => 0;
+  private readonly isDrawn = (id: number): boolean => this.alphaOf(id) > 0;
+  private nowMs = 0;
+  private readonly isFading = (id: number): boolean => this.plan.fading(zombieKey(id), this.nowMs);
+  /** Review L4: the survivor id each plan key showed last (a key is the model's player index). */
+  private readonly keyId: (string | null)[] = new Array<string | null>(PLAN_PLAYERS).fill(null);
   /** Zombies shown this frame (tests, perf overlay). */
   zombiesShown = 0;
 
@@ -148,18 +155,26 @@ export class StatusIconView {
    * The frame: the model, the zombie cap (every 8 frames), the plan, the sprites. `zx` / `zy` are the zombies' drawn
    * positions (the ZombieView's), `drawn(id)` whether a zombie's body is drawn (fog, blackout); the boss at (bx, by).
    */
-  update(world: Readonly<World>, nowMs: number, subTick: number, zx: ArrayLike<number>, zy: ArrayLike<number>, drawn: (id: number) => boolean, bx: number, by: number, camX: number, camY: number): void {
+  update(world: Readonly<World>, nowMs: number, subTick: number, zx: ArrayLike<number>, zy: ArrayLike<number>, drawnAlpha: (id: number) => number, bx: number, by: number, camX: number, camY: number): void {
     const m = this.model;
     m.update(world, this.sources);
     const z = world.zombies;
-    if (this.frame++ % CAP_EVERY_FRAMES === 0) pickZombieIcons(z.aliveIds, z.aliveCount, z.type, zx, zy, m.zMask, drawn, camX, camY, this.zombieCap, this.chosen, this.bestId, this.bestKey);
+    this.alphaOf = drawnAlpha;
+    this.nowMs = nowMs;
+    if (this.frame++ % CAP_EVERY_FRAMES === 0) pickZombieIcons(z.aliveIds, z.aliveCount, z.type, zx, zy, m.zMask, this.isDrawn, camX, camY, this.zombieCap, this.chosen, this.bestId, this.bestKey, this.isFading);
     if (!this.ready) return;
     const plan = this.plan;
     plan.begin();
     const b = this.body;
     // Survivors (always; at their drawn position).
-    for (let i = 0; i < m.playerCount; i++) {
-      const r = m.players[i];
+    for (let i = 0; i < PLAN_PLAYERS; i++) {
+      const r = i < m.playerCount ? m.players[i] : undefined;
+      // Review L4: a key whose survivor changed (someone left: the list moved up) or that is empty forgets at once.
+      const id = r ? r.id : null;
+      if (this.keyId[i] !== id) {
+        this.keyId[i] = id;
+        plan.forget(i);
+      }
       if (!r) continue;
       let k = -1;
       for (let j = 0; j < this.nDrawn; j++) if (this.drawnId[j] === r.id) k = j;
@@ -208,8 +223,9 @@ export class StatusIconView {
         this.zGen[id] = gen;
         plan.forget(key);
       }
-      if (this.chosen[id] !== 1 || m.zMask[id] === 0 || !drawn(id)) {
-        plan.forget(key);
+      const alpha = this.alphaOf(id);
+      if (this.chosen[id] !== 1 || alpha <= 0) {
+        plan.forget(key); // out of the cap or not drawn: gone at once (a status that just ended fades: review L2)
         continue;
       }
       b.key = key;
@@ -218,8 +234,10 @@ export class StatusIconView {
       b.x = zx[id] as number;
       b.y = zy[id] as number;
       b.radiusM = this.radiusByType[z.type[id] as number] ?? 0.3;
+      b.alphaK = alpha; // review L6: fades with its body at the fog edge
       const before = plan.count;
       plan.body(b, nowMs, subTick);
+      b.alphaK = 1;
       if (plan.count > before) shown++;
     }
     this.zombiesShown = shown;
@@ -349,10 +367,10 @@ export class StatusIconView {
 }
 
 /**
- * Zombies' icons: just under the darkness (`DARKNESS_DEPTH` 11.7) and above every other world depth (≤ 11.62), so a
+ * Zombies' icons: under the darkness (`DARKNESS_DEPTH` 11.7) and the fog (11.65), above every other world depth (≤ 11.62), so a
  * blackout darkens them exactly like the body they sit over (a lit zombie's read; one in the dark gives nothing away).
  */
-const ZOMBIE_ICON_DEPTH = 11.66;
+const ZOMBIE_ICON_DEPTH = 11.64; // review L6: under the fog (FOG_DEPTH 11.65) too
 
 /** One depth's pools: badges, glyphs (ADD) and one ring Graphics (ADD), for `bodies` × 3 icons. */
 class IconLayer {

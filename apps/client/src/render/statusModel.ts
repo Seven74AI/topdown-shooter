@@ -332,6 +332,7 @@ export class StatusModel {
   // Ring lengths learned from refreshes (a slow / protection's length is the value it was last refreshed to).
   private readonly slowPrev = new Int32Array(8);
   private readonly slowTot = new Int32Array(8);
+  private readonly slowAt = new Int32Array(8).fill(-1);
   private readonly protPrev = new Int32Array(8);
   private readonly protTot = new Int32Array(8);
 
@@ -434,6 +435,7 @@ export class StatusModel {
       // A new body in this record (a join, a leave): its learned ring lengths start over.
       this.slowPrev[i] = 0;
       this.slowTot[i] = 0;
+      this.slowAt[i] = -1;
       this.protPrev[i] = 0;
       this.protTot[i] = 0;
     }
@@ -443,8 +445,12 @@ export class StatusModel {
     rec.radiusM = p.radiusM;
     // The refresh-learned ring lengths (slow: a bite 20, the gas 5 while inside; protection: 40 after a return, 255 at the extraction).
     const sl = p.slowTicksLeft > 0 ? p.slowTicksLeft : 0;
-    if (sl > (this.slowPrev[i] as number) || (this.slowTot[i] as number) <= 0) this.slowTot[i] = sl;
-    this.slowPrev[i] = sl;
+    // Review L5: also re-learn when it stops draining between two ticks (the gas refreshes a bite's slow to a plateau).
+    if (world.tick !== this.slowAt[i]) {
+      if (sl > (this.slowPrev[i] as number) || (sl > 0 && sl === this.slowPrev[i]) || (this.slowTot[i] as number) <= 0) this.slowTot[i] = sl;
+      this.slowPrev[i] = sl;
+      this.slowAt[i] = world.tick;
+    }
     const pt = p.protectTicks > 0 ? p.protectTicks : 0;
     if (pt > (this.protPrev[i] as number) || (this.protTot[i] as number) <= 0) this.protTot[i] = pt;
     this.protPrev[i] = pt;

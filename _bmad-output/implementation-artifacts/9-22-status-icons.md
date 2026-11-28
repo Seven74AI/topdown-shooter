@@ -282,3 +282,21 @@ Claude (gds-dev-story, cloud builder session).
 - `apps/client/src/render/fx/fxAtlases.test.ts`, `apps/client/src/scenes/bootStreetProps.test.ts` (a family atlas now ships)
 - `packages/shared/src/zombies/carCorner.test.ts` (golden re-pinned: balance.version)
 - `docs/playtests/milestone-1/readability-sheet.md` (202–209), `docs/art/9-22/` (stills), `docs/perf/epic-9-fx.md` (perf)
+
+## Senior Developer Review (AI)
+
+**Review 1** (full three-layer, fresh session, PR #49 at b47789a): CHANGES REQUESTED, 2 medium, 6 low, no high. Every finding
+fixed by the builder (2026-11-28), each with a test that failed before the fix:
+
+| # | Finding | Fix | Test (failed before) |
+|---|---|---|---|
+| M1 | Online ignite ring clamps to 0 while the burning bit is on when the client misses the server's refresh (a teammate's cone drawn off, a woken tab): a flaming zombie shows no icon; `burnStart` not reset on a new generation. | `statusModel.ts`: bit on and the ring run out → restart (`burnStart = tick`, `igniteMax`); the generation branch of `flamePulses` resets `burnStart`. Commit 8e4f21d. | Probe "missed cones" (460 empty-ring ticks → 0); unit "reused slot starts fresh" (28 → 59). |
+| M2 | A survivor in a teammate's flame cone gets no BURNING (friendly fire, flame.ts `flamePlayer`). | `statusModel.ts player()`: survivors tested against the flame cones — solo / host from the World's flamers (exact: `flaming`, facing, the active flame weapon), online the scene's cones; protected / phase rules kept; the flamer's own cone is behind its muzzle. Commit faa56fe. | Unit (solo) and probe (a survivor walking across the cone: on/off ≤ 0 ticks after). |
+| L1 | Stale `chosen` seats on dead slots: a reused slot shows icons unpicked, over the cap for ≤ 7 frames. | `pickZombieIcons`: `chosen.fill(0)` before each pick. | Plan test (a stale seat cleared). |
+| L2 | A zombie's last status never fades (`zMask === 0` → forget). | Forget only when out of the cap or not drawn; the cap pass also keeps a FADING zombie's seat (`plan.fading`), else the next pass would cut the fade. | View test (fading after the end and after a cap pass; verified failing without the seat rule). |
+| L3 | Fading icons restart their loop (`ageS = 0`): HEALING vanishes, others jump. | `statusIconPlan.ts`: the loop's age is kept at the end and carries on through the fade. | Plan test (age 0.5 → 0.55 while fading). |
+| L4 | Survivor plan keys are list indexes: a leaver's icons ghost-fade on the next survivor; keys ≥ playerCount never forgotten. | `StatusIconView`: a key whose survivor id changed, or that is empty, forgets at once. (The survivor that moves up a key pops its icons in once more: harmless.) | View test (only the remaining survivor's shield). |
+| L5 | (plausible → confirmed) A bite then gas: `slowTot` stays 20, the ring sticks at ~20 %. | `slowTot` also re-learns when the slow stops draining between two ticks (tick-aware: several frames in one tick change nothing). | Model test (ring > 0.8 in the gas; 0.2 before). |
+| L6 | At the fog edge the icon is full alpha while the body fades; `ZOMBIE_ICON_DEPTH` 11.66 above `FOG_DEPTH` 11.65. | The view takes the body's alpha (`ZombieView.drawnAlpha`) and multiplies the zombie's icons by it; `ZOMBIE_ICON_DEPTH` 11.64 (under fog and darkness, above every world depth ≤ 11.62). | View test (alpha 0.3, depth < FOG_DEPTH). |
+
+The lows are one commit (see the PR). M1, M2 and the behaviour-changing lows (L2, L4, L5, L6) go to a narrow re-review.

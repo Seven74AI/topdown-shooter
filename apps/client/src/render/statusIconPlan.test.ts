@@ -11,7 +11,7 @@ function body(mask: number, left: number[] = [], total: number[] = []): PlanBody
   const t = new Int32Array(STATUS_COUNT);
   left.forEach((v, i) => (l[i] = v));
   total.forEach((v, i) => (t[i] = v));
-  return { key: 0, mask, left: l, total: t, base: 0, revive: 0, x: 10, y: 20, radiusM: 0.4, scale: 1, lift: 0 };
+  return { key: 0, mask, left: l, total: t, base: 0, revive: 0, x: 10, y: 20, radiusM: 0.4, scale: 1, lift: 0, alphaK: 1 };
 }
 const bit = (...s: number[]) => s.reduce((m, x) => m | (1 << x), 0);
 
@@ -154,4 +154,30 @@ describe("zombie icon cap (Story 9.22 AC 4)", () => {
     expect([chosen[3], chosen[4], chosen[5]]).toEqual([0, 0, 0]);
     expect(chosen.reduce((a, b) => a + b, 0)).toBe(13);
   });
+
+  it("review L1: a stale seat on a dead (or reused) slot is cleared by the next pick", () => {
+    const c = crowd(8);
+    const chosen = new Uint8Array(16);
+    chosen[12] = 1; // slot 12: picked once, died, not in the alive list now
+    pickZombieIcons(c.ids, 8, c.type, c.xs, c.ys, c.mask, c.drawn, 50, 50, 24, chosen, new Int32Array(24), new Float64Array(24));
+    expect(chosen[12]).toBe(0);
+  });
 });
+
+describe("status icon plan: fade keeps the loop (review L3)", () => {
+  it("a fading icon's loop clock carries on (no jump back to its first frame)", () => {
+    const p = new StatusIconPlan(16, 30);
+    const b = body(bit(STATUS.HEALING));
+    p.begin();
+    p.body(b, 1000, 0);
+    p.begin();
+    p.body(b, 1500, 0);
+    expect(p.ageS[0]).toBeCloseTo(0.5, 5);
+    b.mask = 0; // left the station's reach
+    p.begin();
+    p.body(b, 1550, 0);
+    expect(p.count).toBe(1);
+    expect(p.ageS[0]).toBeCloseTo(0.55, 5);
+  });
+});
+

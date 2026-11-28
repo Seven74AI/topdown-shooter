@@ -2453,7 +2453,7 @@ export class GameScene extends Phaser.Scene {
     // Story 9.22: the status icons (after the zombies, the boss and the survivors are placed this frame).
     if (this.statusIcons && this.zombieView) {
       const mid = this.cameras.main.midPoint;
-      this.statusIcons.update(host.world, this.time.now, host.alpha, this.zombieView.drawnXs, this.zombieView.drawnYs, this.zombieView.drawn, this.bossAt.x, this.bossAt.y, mid.x, mid.y);
+      this.statusIcons.update(host.world, this.time.now, host.alpha, this.zombieView.drawnXs, this.zombieView.drawnYs, this.zombieView.drawnAlpha, this.bossAt.x, this.bossAt.y, mid.x, mid.y);
     }
     this.downedView?.update(host.world, this.time.now);
     this.ambience?.update(host.world.decay.stage, collapseStyleAt(host.world)); // Story 6.4: the ash style mutes the rain bed

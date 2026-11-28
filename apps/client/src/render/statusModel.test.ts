@@ -14,6 +14,8 @@ import {
   returnPlayer,
   setInput,
   setLoadout,
+  slowPlayer,
+  tickSlow,
   spawnArea,
   spawnZombie,
   startBuild,
@@ -353,5 +355,24 @@ describe("status model, online derivations (review fixes)", () => {
     world.tick = 41;
     model.update(world, src);
     expect(model.zLeft[3 * 8 + STATUS.BURNING]).toBe(60 - 1);
+  });
+});
+
+describe("status model, slow ring (review L5)", () => {
+  it("a Crawler bite then Bloater gas: the ring re-learns the gas plateau (full while inside), not stuck at 4 / 20", () => {
+    const { world, p0, model } = setup();
+    slowPlayer(p0, 30, 20); // the bite
+    for (let t = 0; t < 30; t++) {
+      if (t >= 10) slowPlayer(p0, 30, 5); // in the gas: refreshed every tick
+      tickSlow(p0);
+      world.tick++;
+      model.update(world, worldStatusSources);
+    }
+    const r = rec(model, "p0");
+    expect(r.has(STATUS.SLOWED)).toBe(true);
+    expect(ringFraction(r.left[STATUS.SLOWED] as number, r.total[STATUS.SLOWED] as number)).toBeGreaterThan(0.8);
+    // several frames inside one tick change nothing (the ring follows ticks)
+    model.update(world, worldStatusSources);
+    expect(rec(model, "p0").total[STATUS.SLOWED]).toBe(r.total[STATUS.SLOWED]);
   });
 });

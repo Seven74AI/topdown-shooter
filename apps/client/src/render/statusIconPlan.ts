@@ -57,6 +57,8 @@ export interface PlanBody {
   scale: number;
   /** Extra metres up (a downed survivor: `DOWNED_LABEL_LIFT_M`), else 0. */
   lift: number;
+  /** Review L6: the body's own alpha (a zombie at the fog edge fades), 1 otherwise. */
+  alphaK: number;
 }
 
 export class StatusIconPlan {
@@ -82,6 +84,8 @@ export class StatusIconPlan {
   private readonly lastRing: Float32Array;
   private readonly endedFaded: Uint8Array;
   private readonly lastRevive: Float32Array;
+  /** Review L3: the loop's age when the status ended (a fading icon's loop carries on). */
+  private readonly lastAgeS: Float32Array;
   private readonly row = new Uint8Array(STATUS_MAX_SHOWN);
 
   constructor(
@@ -103,10 +107,21 @@ export class StatusIconPlan {
     this.lastRing = new Float32Array(keys * STATUS_COUNT);
     this.endedFaded = new Uint8Array(keys * STATUS_COUNT);
     this.lastRevive = new Float32Array(keys);
+    this.lastAgeS = new Float32Array(keys * STATUS_COUNT);
   }
 
   begin(): void {
     this.count = 0;
+  }
+
+  /** Review L2: some status of body `key` is still fading out at `nowMs`. */
+  fading(key: number, nowMs: number): boolean {
+    const b = key * STATUS_COUNT;
+    for (let s = 0; s < STATUS_COUNT; s++) {
+      const off = this.offAt[b + s] as number;
+      if (off !== 0 && nowMs - off < OUT_MS) return true;
+    }
+    return false;
   }
 
   /** Forget a body's icons at once (no fade): a zombie out of the cap or hidden, a new zombie in the slot. */
@@ -137,6 +152,7 @@ export class StatusIconPlan {
         shownMask |= 1 << s;
       } else if (this.onSince[k] !== 0) {
         // Just ended: fade for OUT_MS unless it already faded in its last OUT_MS (a timer that ran out).
+        this.lastAgeS[k] = (nowMs - (this.onSince[k] as number)) / 1000;
         this.onSince[k] = 0;
         this.offAt[k] = this.endedFaded[k] === 1 ? 0 : nowMs;
       }
@@ -165,7 +181,7 @@ export class StatusIconPlan {
       this.key[j] = p.key;
       this.scale[j] = sc;
       this.pop[j] = on ? Math.min(1, (nowMs - since) / POP_MS) : 1;
-      this.ageS[j] = on ? (nowMs - since) / 1000 : 0;
+      this.ageS[j] = on ? (nowMs - since) / 1000 : (this.lastAgeS[k] as number) + (nowMs - (this.offAt[k] as number)) / 1000;
       let a: number;
       if (!on) a = 1 - (nowMs - (this.offAt[k] as number)) / OUT_MS;
       else {
@@ -173,7 +189,7 @@ export class StatusIconPlan {
         a = left === NO_RING ? 1 : Math.min(1, ((left - subTick) * TICK_MS) / OUT_MS); // the timer's last OUT_MS
         a *= Math.min(1, (this.pop[j] as number) * 2);
       }
-      this.alpha[j] = Math.max(0, Math.min(1, a));
+      this.alpha[j] = Math.max(0, Math.min(1, a)) * p.alphaK;
       this.ring[j] = this.lastRing[k] as number;
       this.revive[j] = s === STATUS.DOWNED ? (on ? p.revive : 0) : 0;
     }
@@ -199,12 +215,13 @@ export function pickZombieIcons(
   chosen: Uint8Array,
   bestId: Int32Array,
   bestKey: Float64Array,
+  fading?: (id: number) => boolean,
 ): number {
   let n = 0;
+  chosen.fill(0); // review L1: no stale seat on a dead or reused slot
   for (let k = 0; k < aliveCount; k++) {
     const id = aliveIds[k] as number;
-    chosen[id] = 0;
-    if (cap <= 0 || zMask[id] === 0 || !drawn(id)) continue;
+    if (cap <= 0 || (zMask[id] === 0 && !(fading?.(id) ?? false)) || !drawn(id)) continue; // review L2: a fading one keeps its seat
     const dx = (xs[id] as number) - cx;
     const dy = (ys[id] as number) - cy;
     // Higher is better: importance first (×1e9 beats any squared distance on a map), then nearer.

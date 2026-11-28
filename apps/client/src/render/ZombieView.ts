@@ -89,6 +89,11 @@ export class ZombieView {
 
   /** Story 6.5 (review L-b): zombie slot `id` is drawn this frame (6.4's fog may hide some: then it isn't). */
   readonly drawn = (id: number): boolean => this.images[id]?.visible === true;
+  /** Story 9.22 (review L6): slot `id`'s body alpha this frame (0 = not drawn; the fog edge fades it). */
+  readonly drawnAlpha = (id: number): number => {
+    const img = this.images[id];
+    return img && img.visible ? img.alpha : 0;
+  };
   /** Story 9.22: each slot's drawn position this frame (m; valid for the slots `drawn` says are drawn). */
   get drawnXs(): Float32Array {
     return this.lastX;

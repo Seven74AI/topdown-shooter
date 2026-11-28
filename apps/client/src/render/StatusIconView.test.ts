@@ -11,6 +11,7 @@ vi.mock("./fx/fxQuality", () => ({ halfCap: (c: number) => (atlas.low ? c >> 1 :
 
 import { BOSS_STATE, BUILD_GRID_M, TICK_DT_S, addBuildingAt, ZOMBIE_TYPES, addPlayer, createWorld, loadBalance, spawnZombie, startBuild, startWave, step, type World } from "@topdown/shared";
 import { ABOVE_DARK, DARKNESS_DEPTH } from "./darkness/aboveDark";
+import { FOG_DEPTH } from "./fog/FogView";
 import { StatusIconView } from "./StatusIconView";
 
 /**
@@ -110,7 +111,7 @@ function setup() {
   const view = new StatusIconView(scene, balance, world.zombies.capacity, undefined, radii);
   return { world, view };
 }
-function frame(view: StatusIconView, world: World, now: number, drawn: (id: number) => boolean = () => true): void {
+function frame(view: StatusIconView, world: World, now: number, drawn: (id: number) => number = () => 1): void {
   view.beginFrame();
   world.players.forEach((p) => view.playerAt(p.id, p.x, p.y));
   view.update(world, now, 0, world.zombies.x, world.zombies.y, drawn, world.boss.x, world.boss.y, 30, 30);
@@ -152,7 +153,7 @@ describe("StatusIconView (Story 9.22)", () => {
       expect(view.zombiesShown).toBe(low ? 12 : 24);
       expect(view.plan.count).toBe((low ? 12 : 24) + 2); // + the survivor's shield + the Behemoth's stun
       // hidden: the drawn test says no → none, while the survivor and the boss stay
-      frame(view, world, 1100, () => false);
+      frame(view, world, 1100, () => 0);
       expect(view.zombiesShown).toBe(0);
       expect(view.plan.count).toBe(2);
     }
@@ -203,4 +204,54 @@ describe("StatusIconView (Story 9.22)", () => {
     frame(view, world, 1300); // popped in
     expect(visible().some((i) => i.frame === "fx_status_jaw_top")).toBe(true);
   });
+
+  it("review L2: a zombie's last status fades for 0.15 s (not cut at once)", () => {
+    const { world, view } = setup();
+    const z = spawnZombie(world, "walker", 34, 30);
+    world.zombies.igniteTicks[z] = 50;
+    frame(view, world, 1000);
+    frame(view, world, 1300);
+    world.zombies.igniteTicks[z] = 0; // the burn ended
+    frame(view, world, 1350);
+    expect(view.plan.count, "fading").toBe(1);
+    expect(view.plan.alpha[0]).toBeGreaterThan(0);
+    // the cap pass (every 8 frames) runs during the fade: the fading zombie keeps its seat
+    for (let f = 0; f < 8; f++) frame(view, world, 1360 + f);
+    expect(view.plan.count, "still fading after a cap pass").toBe(1);
+    frame(view, world, 1350 + 160);
+    expect(view.plan.count).toBe(0);
+  });
+
+  it("review L4: a survivor leaving leaves no ghost icon on the one who takes its record", () => {
+    const { world, view } = setup();
+    const p1 = addPlayer(world, "p1", 36, 30);
+    const p0 = world.players.get("p0");
+    if (p0) {
+      p0.slowTicksLeft = 15;
+      p0.slowPct = 30;
+    }
+    p1.protectTicks = 40;
+    frame(view, world, 1000);
+    frame(view, world, 1300);
+    expect(view.plan.count).toBe(2);
+    world.players.delete("p0"); // left
+    frame(view, world, 1350);
+    expect(view.plan.count, "only p1's shield").toBe(1);
+    expect(view.plan.status[0]).toBe(6); // PROTECTED
+    // (p1's record moved up a key, so its shield pops in once more: harmless, and no leaver's icon is drawn on it)
+  });
+
+  it("review L6: at the fog edge a zombie's icons fade with its body; they draw under the fog", () => {
+    const { world, view } = setup();
+    const z = spawnZombie(world, "walker", 34, 30);
+    world.zombies.igniteTicks[z] = 50;
+    frame(view, world, 1000, () => 0.3);
+    frame(view, world, 1400, () => 0.3);
+    expect(view.plan.count).toBe(1);
+    expect(view.plan.alpha[0]).toBeCloseTo(0.3, 5);
+    const lo = visible().filter((i) => i.depth < DARKNESS_DEPTH);
+    expect(lo.length).toBeGreaterThan(0);
+    expect(lo.every((i) => i.depth < FOG_DEPTH && i.depth > 11.62)).toBe(true);
+  });
 });
+
