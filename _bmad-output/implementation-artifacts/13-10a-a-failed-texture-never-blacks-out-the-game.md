@@ -4,7 +4,7 @@ baseline_commit: a045d7f
 
 # Story 13.10a: A failed texture never blacks out the game (before v1)
 
-Status: review
+Status: done
 
 (Written 2026-11-28 with `gds-create-story` from the real code at `a045d7f`. Step 1 of Story 13.10, pulled before v1 by the designer ("Ok go", 2026-11-28, on the recommendation "do step 1 before v1, ideally before the first game night"). Source: the 13.1 spike, `docs/native/spike-13-1.md` F10 and the light review M1–M2 in `13-1-native-ios-spike.md`. 13.10's steps 2 (diagnosis on other Simulator runtimes) and 3 (real iPhone) stay in Epic 13. **No net protocol change** (keeps Epic 13's 14-day gate, NR-3). Mostly invisible: a code change to how textures are made, no new look.)
 
@@ -207,3 +207,8 @@ World digest: no `packages/shared` / sim file is touched (`git diff --stat 9d52f
 - iOS / WebKit was not verified. The check is Chromium failure injection at `texImage2D` (the spike's `getImageData` call no longer exists on this path), as the story says.
 - The perf and memory numbers were not re-measured (I took the builder's table).
 - `digestAB` was not run (no sim file touched).
+
+### Main session close-out (2026-11-28)
+
+Review APPROVE (no high or medium). PR #48 merged with a merge commit as `07eacdf` after a green re-run of the PR CI on `de3226f`; master had not moved since the builder merged `be2f172`. The lows go to their owners: L1, L2 and L4 → Story 13.10 (an AC in epics.md); L3 → `deferred-work.md` (owner: the first FX story that wires `fxAtlasReady()`). Nit: the Dev Agent Record's "27 guarded calls" is 31 (8 in scenes, 23 in views), per the review.
+
