@@ -300,3 +300,13 @@ fixed by the builder (2026-11-28), each with a test that failed before the fix:
 | L6 | At the fog edge the icon is full alpha while the body fades; `ZOMBIE_ICON_DEPTH` 11.66 above `FOG_DEPTH` 11.65. | The view takes the body's alpha (`ZombieView.drawnAlpha`) and multiplies the zombie's icons by it; `ZOMBIE_ICON_DEPTH` 11.64 (under fog and darkness, above every world depth ≤ 11.62). | View test (alpha 0.3, depth < FOG_DEPTH). |
 
 The lows are one commit (see the PR). M1, M2 and the behaviour-changing lows (L2, L4, L5, L6) go to a narrow re-review.
+
+**Re-review round 1** (narrow: M1, M2, L1–L6 fix commits): NOT CLEAN, 1 medium + 1 low (L1, L3, L4, L5, L6 clean; the L2
+nit needs no action). Both fixed (2026-11-28), each with a regression test that failed before:
+
+| # | Finding | Fix | Test (failed before) |
+|---|---|---|---|
+| RR1-M | (from M2, online) A running flamer showed BURNING on itself: the cone starts at the DRAWN body (lerped, up to 0.225 m behind at 4.5 m/s), so its origin fell inside the flamer's own circle. | Each cone carries its flamer's player id (`FlameConeRec.ownerId`: the World's flamer solo / host, `GameScene`'s player id online); a survivor never tests its own cone (flame.ts `q === p`). Commit a25c2e1. | Running flamer, lerped origin, alpha swept 0…1 in 0.05 steps × 20 positions: 240 BURNING frames before, 0 after; a teammate in the cone still burns. |
+| RR1-L | (from M1, online) A drifted client cone's last pulse lands 1–2 ticks before the server's: the ring hit 0 just before the bit dropped, M1 restarted it → a full-ring flash at the end of most burns. | `BURN_GRACE_TICKS` 3: past its end the ring holds at 1 tick and restarts only after staying out 3 ticks (a truly missed refresh still restarts: the "missed cones" probe stays at 0 empty-ring ticks). | Probe, client cones twisted 0–1° in 0.1° steps (stateful sweep), zombies walking across the cone edges, 3 bursts each: 6 full-ring-in-the-last-3-ticks frames before, 0 after. |
+
+Next: re-review round 2 (the last one, AGENTS.md cap).

@@ -91,6 +91,10 @@ class Probe {
   dropCones = false;
   /** Review M1: ticks an online BURNING zombie had an empty ring (0 left) while its bit was on: it would show no icon. */
   burningAtZero = 0;
+  /** Re-review 1 (low): the client's cones drawn this many degrees off the server's (drift). */
+  coneTwistDeg = 0;
+  /** Re-review 1 (low): ticks an online BURNING ring showed (near) full while the server's burn had ≤ 3 ticks left: a flash at the end. */
+  endFlash = 0;
 
   constructor(systems: Record<string, SystemFn>) {
     this.server = createWorld({ balance, seed: 7, systems });
@@ -215,7 +219,10 @@ class Probe {
     for (const p of s.players.values()) {
       if (!p.flaming || c >= 4) continue;
       const off = p.radiusM + 0.1;
-      this.src.setCone(c++, p.flameSlot, p.x + p.facingX * off, p.y + p.facingY * off, p.facingX, p.facingY, FT.rangeM, FT.coneDeg, FT.pulseS, FT.igniteS, p.id);
+      const tw = (this.coneTwistDeg * Math.PI) / 180;
+      const dx = p.facingX * Math.cos(tw) - p.facingY * Math.sin(tw);
+      const dy = p.facingX * Math.sin(tw) + p.facingY * Math.cos(tw);
+      this.src.setCone(c++, p.flameSlot, p.x + dx * off, p.y + dy * off, dx, dy, FT.rangeM, FT.coneDeg, FT.pulseS, FT.igniteS, p.id);
     }
     this.src.coneCount = this.dropCones ? 0 : c;
   }
@@ -263,6 +270,7 @@ class Probe {
           t.maxRun = Math.max(t.maxRun, this.zRun[r] as number);
         } else this.zRun[r] = 0;
         if (s === STATUS.BURNING && on2 && (this.online.zLeft[r] as number) <= 0) this.burningAtZero++;
+        if (s === STATUS.BURNING && on && on2 && (this.local.zLeft[r] as number) <= 3 && (this.online.zLeft[r] as number) >= (this.online.zTotal[r] as number) - 3) this.endFlash++;
         if (on && on2 && this.local.zLeft[r] !== NO_RING) {
           const d = Math.abs((this.local.zLeft[r] as number) - (this.online.zLeft[r] as number));
           if (d > t.maxRing && PROBE_LOG) console.log(`worst ${NAMES[s]} tick ${this.server.tick} z${id} local ${this.local.zLeft[r]} online ${this.online.zLeft[r]}`);
@@ -375,6 +383,31 @@ describe("status probe: online model vs server truth (Story 9.22 AC 3)", () => {
     log(p.report("friendly fire"));
     expectAgree(p, "players:BURNING", false);
     expect(p.local.players[0]?.has(STATUS.BURNING), "the flamer's own cone is behind it").toBe(false);
+  });
+
+  it("re-review 1 (low): client cones drifted 0–1° (stateful sweep, 0.1° steps): no full-ring flash at a burn's end", () => {
+    let flashes = 0;
+    let burned = 0;
+    for (let tw = 0; tw <= 1.0001; tw += 0.1) {
+      const p = new Probe({ waves: noop });
+      p.coneTwistDeg = tw;
+      const p0 = addPlayer(p.server, "p0", 20, 20);
+      p0.hp = 1e9;
+      setLoadout(balance, p0.loadout, ["flamethrower", "pistol"]);
+      // zombies walking in across the cone's edges (where a drifted cone disagrees)
+      for (let i = 0; i < 10; i++) p.server.zombies.hp[spawnZombie(p.server, "walker", 26 + (i % 5) * 1.2, 20 + (i < 5 ? 1 : -1) * (1.2 + (i % 5) * 0.5))] = 1e6;
+      for (let k = 0; k < 3; k++) {
+        p.input("p0", { fire: true, aimX: 1, aimY: 0 });
+        p.tick(13 + k * 4);
+        p.input("p0", { fire: false });
+        p.tick(75);
+      }
+      flashes += p.endFlash;
+      burned += p.get("zombies:BURNING").seen;
+      expect(p.burningAtZero, `twist ${tw.toFixed(1)}°: never an empty ring under a lit bit`).toBe(0);
+    }
+    expect(burned, "they burned").toBeGreaterThan(0);
+    expect(flashes, "full ring shown in a burn's last 3 ticks").toBe(0);
   });
 
   it("a Crawler bite, a down and a revive, a return from a hold", () => {

@@ -544,12 +544,16 @@ export class StatusModel {
           }
           // Review M1: still burning past the ring's end = the server refreshed on a pulse the client missed (a
           // teammate's cone it drew a little off, a woken tab): restart, never an empty ring under a lit bit.
-          if ((this.burnTot[id] as number) - 1 - (world.tick - (this.burnStart[id] as number)) <= 0) {
+          // Re-review 1: only once it has stayed out `BURN_GRACE_TICKS` (a drifted cone's last pulse lands 1–2 ticks
+          // early: the burn is about to end; held at 1 tick it keeps emptying instead of flashing full).
+          let run = (this.burnTot[id] as number) - 1 - (world.tick - (this.burnStart[id] as number));
+          if (run <= -BURN_GRACE_TICKS) {
             this.burnStart[id] = world.tick;
             this.burnTot[id] = this.igniteMax;
+            run = this.igniteMax - 1;
           }
           total = this.burnTot[id] as number;
-          left = Math.max(0, total - 1 - (world.tick - (this.burnStart[id] as number)));
+          left = Math.max(1, run);
         } else {
           left = z.igniteTicks[id] as number;
           total = this.igniteByWeapon[z.igniteWeapon[id] as number] ?? this.igniteMax;
@@ -695,6 +699,9 @@ export class StatusModel {
 function coneCovers(world: Readonly<World>, c: FlameConeRec, x: number, y: number, r: number): boolean {
   return circleOverlapsSector(x, y, r, c.ox, c.oy, c.dirX, c.dirY, c.reachM, c.cosH, c.sinH) && shotBlockT(world, c.ox, c.oy, x, y) < 0;
 }
+
+/** Re-review 1: an online burn's ring waits this many ticks past its end before a restart (a drifted cone's early end). */
+const BURN_GRACE_TICKS = 3;
 
 /** A woken tab's frame after a long gap advances the flame clocks at most this many ticks (a burst is short). */
 const MAX_CLOCK_STEPS = 10;
