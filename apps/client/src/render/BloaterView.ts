@@ -5,6 +5,12 @@ import { BURST_DROP, BURST_FLASH_S, BURST_PUFF, BURST_RING_FADE_S, BURST_RING_S,
 import type { ZombieView } from "./ZombieView";
 import { aboveDarkness } from "./darkness/aboveDark";
 import { guardTextures } from "./city/canvasTexture";
+import { fxAtlasReady, fxTextureKey } from "./fx/fxAtlases";
+import { fxLow, glowK } from "./fx/fxQuality";
+import { FX_WIND } from "./fx/fxKitCore";
+import { FrameImage } from "./fx/frameImage";
+import { MATTER_FX_FAMILY } from "./acidLook";
+import { BX_DROPS, BX_PUFFS, BX_SCRAPS, GAS_LOOK_TAIL_S, GA_FOG, GA_FRONT, GA_INNER, GA_WISPS, flashAlpha, fogAlpha, frontAlpha, gasHash, puffAt, wispU } from "./gasLook";
 
 /** Splats on the street (above blood trails, below puddles and bodies); the fog over the bodies (translucent); flying bits above all. */
 const SPLAT_DEPTH = 1.58;
@@ -28,6 +34,31 @@ const GAS_EDGE = 0xcde178;
 const GAS_EDGE_ALPHA = 0.45;
 const LINE_M = 0.045;
 const ARC_LINE_M = 0.07;
+
+/** Story 9.19: GA-M's layers in order (G's inside → A's fog → G's front → the rim puffs / wisps), one depth step each. */
+const GA_DEPTH = Object.freeze({ inner: 6.6, fog: 6.601, front: 6.602, puff: 6.603 });
+/** Splats' shadows of flying bits lie just over the splats. */
+const BIT_SHADOW_DEPTH = 1.581;
+const PUFF_FRAMES = ["fx_matter_puff0_0", "fx_matter_puff0_1", "fx_matter_puff0_2", "fx_matter_puff1_0", "fx_matter_puff1_1", "fx_matter_puff1_2"] as const;
+const BILE_FRAMES = ["fx_matter_bile_0", "fx_matter_bile_1", "fx_matter_bile_2", "fx_matter_bile_3"] as const;
+const SCRAP_FRAMES = ["fx_matter_scrap_0", "fx_matter_scrap_1", "fx_matter_scrap_2"] as const;
+/** Clouds that may show their burst puffs / break-up wisps in the same frame (16 images each; more share the oldest). */
+const PUFF_CLOUDS = 8;
+const WIND_L = Math.hypot(FX_WIND.x, FX_WIND.y);
+const WX = FX_WIND.x / WIND_L;
+const WY = FX_WIND.y / WIND_L;
+
+/** Per cloud slot: GA-M's six layers, the flash and the blackout ghost (G's rim). */
+interface CloudImages {
+  inner1: FrameImage;
+  inner2: FrameImage;
+  fogA: FrameImage;
+  fogB: FrameImage;
+  front1: FrameImage;
+  front2: FrameImage;
+  flash: FrameImage;
+  ghost: FrameImage;
+}
 
 /**
  * Story 5.8 (AC 8b–d): draws the swelling Bloaters' fuse rings at the exact blast radius, and a
@@ -73,6 +104,49 @@ export class BloaterView {
     private readonly blastRadiusM: number,
     private readonly maxFuseRings: number,
   ) {
+    this.photo = fxAtlasReady(scene, MATTER_FX_FAMILY);
+    this.low = fxLow();
+    this.rings = scene.add.graphics().setDepth(RING_DEPTH);
+    this.ghostRings = aboveDarkness(scene.add.graphics(), "hazard");
+    this.shownKind = new Int8Array(fx.maxParticles).fill(-1);
+    this.shownTone = new Int8Array(fx.maxParticles).fill(-1);
+    if (this.photo) {
+      const low = this.low;
+      this.nPuffs = low ? BX_PUFFS >> 1 : BX_PUFFS;
+      this.nWisps = low ? GA_WISPS >> 1 : GA_WISPS;
+      fx.look = { drops: low ? BX_DROPS >> 1 : BX_DROPS, scraps: low ? BX_SCRAPS - 1 : BX_SCRAPS, puffs: 0, tailS: GAS_LOOK_TAIL_S, inside: true };
+      const key = fxTextureKey(MATTER_FX_FAMILY);
+      const img = (frame: string, depth: number, add = false): FrameImage =>
+        new FrameImage(
+          scene.add
+            .image(0, 0, key, frame)
+            .setDepth(depth)
+            .setBlendMode(add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
+            .setVisible(false),
+          MATTER_FX_FAMILY,
+        );
+      for (let i = 0; i < fx.maxClouds; i++) {
+        const ghost = img("fx_matter_gasfront_0", 0);
+        aboveDarkness(ghost.img, "hazard");
+        this.cl.push({
+          inner1: img("fx_matter_gasinner_0", GA_DEPTH.inner),
+          inner2: img("fx_matter_gasinner_0", GA_DEPTH.inner),
+          fogA: img("fx_matter_fog_a", GA_DEPTH.fog),
+          fogB: img("fx_matter_fog_b", GA_DEPTH.fog),
+          front1: img("fx_matter_gasfront_0", GA_DEPTH.front),
+          front2: img("fx_matter_gasfront_0", GA_DEPTH.front),
+          flash: img("fx_matter_flash_0", AIR_DEPTH, true),
+          ghost,
+        });
+      }
+      const nPuff = Math.min(fx.maxClouds, PUFF_CLOUDS) * Math.max(this.nPuffs, this.nWisps);
+      for (let i = 0; i < nPuff; i++) this.puffs.push(img(PUFF_FRAMES[0], GA_DEPTH.puff));
+      for (let i = 0; i < fx.maxParticles; i++) {
+        this.bits2.push(img(BILE_FRAMES[0], AIR_DEPTH));
+        this.bitShadows.push(img("fx_matter_bileshadow_0", BIT_SHADOW_DEPTH));
+      }
+      return;
+    }
     guardTextures("ensureAtlases", () => ensureAtlases(scene));
     const d = 2 * fx.gasRadiusM;
     for (let i = 0; i < fx.maxClouds; i++) {
@@ -84,15 +158,27 @@ export class BloaterView {
       this.flashes.push(scene.add.image(0, 0, ATLAS_FX, FX_EXPLOSION_BLOATER).setDisplaySize(d * 0.9, d * 0.9).setDepth(AIR_DEPTH).setBlendMode(Phaser.BlendModes.ADD).setVisible(false));
     }
     for (let i = 0; i < fx.maxParticles; i++) this.bits.push(scene.add.image(0, 0, ATLAS_FX, FX_GLOW).setVisible(false));
-    this.shownKind = new Int8Array(fx.maxParticles).fill(-1);
-    this.shownTone = new Int8Array(fx.maxParticles).fill(-1);
-    this.rings = scene.add.graphics().setDepth(RING_DEPTH);
-    this.ghostRings = aboveDarkness(scene.add.graphics(), "hazard");
   }
+
+  /** Story 9.19: true = the BX-G / GA-M look this run (decided once, at creation). */
+  readonly photo: boolean;
+  private readonly low: boolean;
+  private nPuffs = 0;
+  private nWisps = 0;
+  private readonly cl: CloudImages[] = [];
+  private readonly puffs: FrameImage[] = [];
+  private puffUsed = 0;
+  private readonly bits2: FrameImage[] = [];
+  private readonly bitShadows: FrameImage[] = [];
+  private readonly pf = { x: 0, y: 0, s: 0, a: 0 };
 
   update(world: Readonly<World>, nowS: number): void {
     const fx = this.fx;
     fx.update(nowS);
+    if (this.photo) {
+      this.updatePhoto(world, nowS);
+      return;
+    }
     // fuse rings and gas edges
     const g = this.rings;
     if (this.ringsDrawn) {
@@ -185,7 +271,167 @@ export class BloaterView {
     }
   }
 
+  /* ---------------- Story 9.19: BX-G burst + GA-M cloud ---------------- */
+
+  private updatePhoto(world: Readonly<World>, nowS: number): void {
+    const fx = this.fx;
+    const g = this.rings;
+    if (this.ringsDrawn) {
+      g.clear();
+      this.ringsDrawn = false;
+    }
+    // the fuse rings while swelling stay as today; the shock ring and the gas edge ring are cut (AC 6)
+    this.fuseCount = 0;
+    this.zombies.forEachSwell(world, this.drawFuse);
+    if (this.fuseCount > 0) this.ringsDrawn = true;
+    const k = this.darkGhost;
+    const R = fx.gasRadiusM;
+    const D = 2 * R;
+    const gasS = fx.gasS;
+    const gk = glowK();
+    this.puffUsed = 0;
+    for (let c = 0; c < fx.maxClouds; c++) {
+      const L = this.cl[c] as CloudImages;
+      const t = fx.cloudAge(c, nowS);
+      if (fx.cloudOn[c] === 0 || t < 0 || t >= gasS + GAS_LOOK_TAIL_S) {
+        L.inner1.hide();
+        L.inner2.hide();
+        L.fogA.hide();
+        L.fogB.hide();
+        L.front1.hide();
+        L.front2.hide();
+        L.flash.hide();
+        L.ghost.hide();
+        continue;
+      }
+      const x = fx.cloudX[c] as number;
+      const y = fx.cloudY[c] as number;
+      const seed = c * 1.7;
+      // GA-M: G's inside → A's fog (≤ 0.96 R) → G's front (outside face = R), on G's clock (B3)
+      const fa = fogAlpha(t, gasS);
+      if (fa > 0) {
+        L.inner1.show("fx_matter_gasinner_0", x, y, D, D, seed + GA_INNER.r1 + t * GA_INNER.s1, GA_INNER.a1 * fa);
+        L.inner2.show("fx_matter_gasinner_0", x, y, D, D, seed + GA_INNER.r2 + t * GA_INNER.s2, GA_INNER.a2 * fa);
+        L.fogA.show("fx_matter_fog_a", x, y, D * GA_FOG.aK, D * GA_FOG.aK, seed + GA_FOG.aRot0 + t * GA_FOG.aSpin, GA_FOG.aAlpha * fa);
+        L.fogB.show("fx_matter_fog_b", x, y, D * GA_FOG.bK, D * GA_FOG.bK, seed + GA_FOG.bRot0 + t * GA_FOG.bSpin, GA_FOG.bAlpha * fa);
+      } else {
+        L.inner1.hide();
+        L.inner2.hide();
+        L.fogA.hide();
+        L.fogB.hide();
+      }
+      const fr = frontAlpha(t, gasS);
+      if (fr > 0) {
+        L.front1.show("fx_matter_gasfront_0", x, y, D, D, GA_FRONT.r1 + t * GA_FRONT.s1, GA_FRONT.a1 * fr);
+        L.front2.show("fx_matter_gasfront_0", x, y, D, D, GA_FRONT.r2 + t * GA_FRONT.s2, GA_FRONT.a2 * fr);
+        // Q5: the blackout copy is G's rim at the hazard ghost strength, no ring
+        if (k > 0) L.ghost.show("fx_matter_gasfront_0", x, y, D, D, GA_FRONT.r1 + t * GA_FRONT.s1, GA_FRONT.a1 * fr * k);
+        else L.ghost.hide();
+      } else {
+        L.front1.hide();
+        L.front2.hide();
+        L.ghost.hide();
+      }
+      // BX-G: the flash (the only light), 0.1 s
+      const fl = flashAlpha(t) * gk;
+      if (fl > 0) L.flash.show("fx_matter_flash_0", x, y, R * 1.5, R * 1.5, 0.3, fl);
+      else L.flash.hide();
+      // BX-G: 16 rim puffs thrown out to R in 0.1 s, handing over to G's rim by 0.4 s
+      if (t < 0.4) {
+        for (let p = 0; p < this.nPuffs; p++) {
+          puffAt(p, this.nPuffs, t, R, c, this.pf);
+          if (this.pf.a <= 0) continue;
+          const img = this.nextPuff();
+          if (!img) break;
+          img.show(PUFF_FRAMES[(t < 0.3 ? 0 : 3) + (p % 3)] as string, x + this.pf.x, y + this.pf.y, this.pf.s, this.pf.s, p + t * 0.1, this.pf.a);
+        }
+      }
+      // GA-G: the rim breaks at exactly gasS; its wisps drift out by gasS + 0.2 s (only then may gas cross R)
+      const u = wispU(t, gasS);
+      if (u >= 0) {
+        for (let w = 0; w < this.nWisps; w++) {
+          const img = this.nextPuff();
+          if (!img) break;
+          const ang = (w / this.nWisps) * Math.PI * 2 + gasHash(w * 3 + 1) * 0.6;
+          const r = R * (0.92 + 0.25 * u);
+          const s = 0.8 + 0.6 * u;
+          img.show("fx_matter_gaswisp_0", x + Math.cos(ang) * r + WX * u * 0.3, y + Math.sin(ang) * r + WY * u * 0.3, s, s, 0, 0.5 * (1 - u));
+        }
+      }
+    }
+    for (let i = this.puffUsed; i < this.puffs.length; i++) (this.puffs[i] as FrameImage).hide();
+    // particles: splats under the cloud, flying drops and scraps over it (with their shadows on the street)
+    for (let i = 0; i < fx.maxParticles; i++) {
+      const b = this.bits2[i] as FrameImage;
+      const sh = this.bitShadows[i] as FrameImage;
+      if (fx.on[i] !== 1) {
+        b.hide();
+        sh.hide();
+        continue;
+      }
+      const kind = fx.kind[i] as number;
+      const owner = fx.owner[i] as number;
+      const t = owner >= 0 ? fx.cloudAge(owner, nowS) : 0;
+      // the splats and the landed scraps leave with the cloud (they clear with its inside)
+      const clear = owner >= 0 ? (t < 0.4 ? 1 : fogAlpha(t, gasS)) : 1;
+      const x = fx.x[i] as number;
+      const y = fx.y[i] as number;
+      const z = fx.z[i] as number;
+      const rot = fx.rot[i] as number;
+      const tone = fx.tone[i] as number;
+      if (kind === BURST_SPLAT) {
+        sh.hide();
+        if (clear <= 0) {
+          b.hide();
+          continue;
+        }
+        const s = fx.size[i] as number;
+        b.show(BILE_FRAMES[tone & 3] as string, x, y, s, s * 0.8, rot, 0.9 * clear).setDepth(SPLAT_DEPTH);
+      } else if (kind === BURST_DROP) {
+        const zk = 1 + z * 0.3;
+        const dir = Math.atan2(fx.vy[i] as number, fx.vx[i] as number);
+        sh.show("fx_matter_bileshadow_0", x + z * 0.35, y + z * 0.45, 0.22, 0.22, dir, 0.4);
+        b.show(BILE_FRAMES[2], x, y - z * 0.15, 0.26 * zk, 0.18 * zk, dir, 0.95).setDepth(AIR_DEPTH);
+      } else if (kind === BURST_SCRAP) {
+        const a = clear;
+        if (a <= 0) {
+          b.hide();
+          sh.hide();
+          continue;
+        }
+        const sway = z > 0 ? Math.sin(t * 5 + i) * 0.15 * Math.min(1, z) : 0;
+        if (z > 0) sh.show("fx_matter_bileshadow_0", x + z * 0.35, y + z * 0.45, 0.3, 0.3, rot, 0.3 * a);
+        else sh.hide();
+        b.show(SCRAP_FRAMES[tone % 3] as string, x + sway, y - z * 0.15, 0.32, 0.32, rot, a).setDepth(z > 0 ? AIR_DEPTH : SPLAT_DEPTH);
+      } else {
+        b.hide();
+        sh.hide();
+      }
+    }
+  }
+
+  /** The next burst puff / wisp image this frame (null: all in use). */
+  private nextPuff(): FrameImage | null {
+    return this.puffUsed < this.puffs.length ? (this.puffs[this.puffUsed++] as FrameImage) : null;
+  }
+
+  /** Story 9.19 (tests, perf): the BX-G / GA-M images visible now. */
+  photoVisible(): number {
+    let n = 0;
+    for (const L of this.cl) for (const f of [L.inner1, L.inner2, L.fogA, L.fogB, L.front1, L.front2, L.flash]) if (f.visible) n++;
+    for (const f of this.puffs) if (f.visible) n++;
+    for (const f of this.bits2) if (f.visible) n++;
+    for (const f of this.bitShadows) if (f.visible) n++;
+    return n;
+  }
+
   destroy(): void {
+    for (const L of this.cl) for (const f of [L.inner1, L.inner2, L.fogA, L.fogB, L.front1, L.front2, L.flash, L.ghost]) f.destroy();
+    for (const f of [...this.puffs, ...this.bits2, ...this.bitShadows]) f.destroy();
+    this.cl.length = 0;
+    this.puffs.length = 0;
+    this.bits2.length = 0;
+    this.bitShadows.length = 0;
     for (const g of this.ghosts) g.destroy();
     for (const g of this.ghosts2) g.destroy();
     this.ghostRings.destroy();

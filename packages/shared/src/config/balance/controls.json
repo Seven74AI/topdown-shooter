@@ -11,6 +11,7 @@
     "chainsawRevHoldMs": 150,
     "maxBloaterParticles": 240,
     "maxFuseRings": 16,
+    "maxAcidFroth": 8,
     "maxFloodLights": 4,
     "floodLightViewMarginM": 2,
     "floodLightMergeM": 4,

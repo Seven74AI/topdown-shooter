@@ -590,6 +590,8 @@ export const fxSchema = z
     chainsawRevHoldMs: z.number().int().min(50).max(1000),
     /** Story 5.8: Bloater burst particles (bile drops, cloth scraps, gas puffs) alive at once, all bursts together. */
     maxBloaterParticles: z.number().int().min(16).max(1024).default(240),
+    /** Story 9.19 (AC 4, B4): acid puddles drawn with froth and vapour (the nearest the camera centre; the rest show the zone, skid and mark only). `?fx=low` halves it. */
+    maxAcidFroth: z.number().int().min(0).max(64).default(8),
     /** Story 5.8: fuse rings drawn at once (one per swelling Bloater on screen). */
     maxFuseRings: z.number().int().min(1).max(64).default(16),
     /** Story 5.10 (D4 fallback, measured): floodlight pools drawn at once (nearest the camera centre; phone FPS cap). */
