@@ -225,7 +225,7 @@ development_status:
   9-14-photoreal-street-props-in-game: done  # 2026-11-25 art orchestrator: story file written (pre-made image atlas B1, standing police lines with end drums B4); PR #22 merged 2026-11-26 00:19 (1fbf310e); open follow-ups FU1 (a late download failure never settles), FU2 in the story file
   9-15-photoreal-behemoth-in-game: done  # 2026-11-26: take C + G2 A + G3 E2 + G4 A + the action plan (docs/art/photoreal-decisions.md, Behemoth row); builder session story-9-15
   9-16-photoreal-gunfire-hits-and-blood: done  # 2026-11-28: MZ-A SG-G TR-G HT-G BL-G BT-G ML-A CS-A BF-G; after 9.6
-  9-17-photoreal-explosions-thrown-rounds-and-fire: review  # 2026-11-28: EX1-G EX2-A GR-R FI-R FS-A (+ bottle flight); after 9.6
+  9-17-photoreal-explosions-thrown-rounds-and-fire: done  # 2026-11-28: EX1-G EX2-A GR-R FI-R FS-A (+ bottle flight); after 9.6
   9-18-molotov-cone: done  # 2026-11-28: MO-R GAME RULE CHANGE (sim/net/balance); sim part may start before 9.6; full review
   9-19-photoreal-acid-bloater-burst-and-gas: done  # 2026-11-28: AC-N BX-G GA-M; after 9.6
   9-20-photoreal-event-smoke-dust-and-rain: done  # 2026-11-28: EV-R RD-G PD-G RN-G; after 9.6

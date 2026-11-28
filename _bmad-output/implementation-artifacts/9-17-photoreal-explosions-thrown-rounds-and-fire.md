@@ -1,6 +1,6 @@
 # Story 9.17: Photoreal explosions, thrown rounds and fire
 
-Status: review
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code and the approved group-5 page (family "fire":
      src/fire*.ts). Correct-course: sprint-change-proposal-2026-11-28-photoreal-fx.md. After 9.6. -->
@@ -402,3 +402,14 @@ After the clean re-review round 2, the main session asked the designer whether t
   The heat line's lift over the street roughly halves (+47 → +25 right, +34 → +12 left). The right side keeps a higher
   ratio from its near-black street and the downwind smoke.
 - Stills: `docs/art/9-17/car-0.png` (parked_car_2, stage 3) and `docs/art/9-17/car-0-fire-2x.png` (the fire, 2× crop).
+
+### Main session (2026-11-28)
+
+- Light review: CHANGES REQUESTED (H1 the dark scorch disc, L2, N3, N4). All four were fixed in e06e71b and 1ae2967.
+- Re-review round 1: H1 clean. A new medium came from the comparison with the page: the bake's R-sized fire lights stacked on the heat glow. Fixed in 6255dd9.
+- Re-review round 2: clean.
+- Designer pick B (2026-11-28, "B"): the heat glow and line are halved in the game and on the page (2ddf810). The main session checked it:
+  - only the four alphas in fireLook.ts and the page draw changed;
+  - fire.webp is byte-identical (only fire.json's source hash changed);
+  - the designer was shown a ×2 crop comparing A and B on the same frame.
+- PR #55 CI green on 2ddf810; merged with a merge commit (daafc2c).
