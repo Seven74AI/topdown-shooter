@@ -1293,20 +1293,17 @@ export const consumablesSchema = z
     /** M-D: blocker entries this close to a molotov zone's centre don't shield (a zone lit at a face burns that side). */
     fireFaceToleranceM: z.number().min(0).max(0.2),
     /**
-     * Client look budget of one molotov zone's particle fire (brief 12): its share of a car fire's
-     * low-quality particle caps and spawn rates, and the spacing of its ring flames (m).
+     * Client look budget of the molotov fire zones (brief 12; Story 9.18: the MO-R cone): the caps over ALL live
+     * zones (the 8-zone worst case, C14) of the flames and the soot puffs: more zones, fewer each. `?fx=low` halves them.
+     * `coneMaxFull`: only this many zones draw the full look — the light pool and the scorch darkening under the burning
+     * fuel (the 5.12 `maxLights` rule: full-teardrop layers are the costliest thing to fill); the others draw fuel,
+     * heat, heat line, flames and soot, and leave their scorch mark when they end.
      */
     fx: z
       .object({
-        particleShare: z.number().min(0.05).max(1),
-        /** Smoke is the costliest layer (big normal-blend puffs): its own, smaller share. */
-        smokeShare: z.number().min(0.05).max(1),
-        edgeSpacingM: z.number().min(0.2).max(2),
-        /** Caps over ALL live zones (the 8-zone worst case, C14): particles, and ring flames (their spacing grows to fit). */
-        maxParticles: z.number().int().min(8).max(2000),
-        maxEdgeFlames: z.number().int().min(8).max(2000),
-        /** With more live zones than this, no zone draws its ground light (the costliest layer to fill). */
-        maxLights: z.number().int().min(0).max(32),
+        coneMaxFlames: z.number().int().min(8).max(1000),
+        coneMaxSmoke: z.number().int().min(0).max(200),
+        coneMaxFull: z.number().int().min(0).max(32),
       })
       .strict(),
     items: z.record(balanceId, consumableItemSchema).refine((r) => Object.keys(r).length >= 1 && Object.keys(r).length <= 8, "1–8 consumables (the slot is a uint8 index)"),

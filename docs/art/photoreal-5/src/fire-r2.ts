@@ -16,7 +16,9 @@ import { fireFlicker } from "../../../../apps/client/src/render/city/fireParticl
 import { fbm } from "../../../../apps/client/src/render/city/groundDamageArt";
 import { ROUND_H_M, ROUND_W_M } from "../../../../apps/client/src/render/city/blastFxAtlas";
 import { GRENADE_FRAME_M, MOLOTOV_FRAME_M, MOLOTOV_RAG_X_M } from "../../../../apps/client/src/render/city/throwArt";
-import { MOLOTOV_FADE_S } from "../../../../apps/client/src/render/molotovFx";
+// Story 9.18: the shape, the fuel field and the flame spots live in the game (one source for the card and the game).
+import { BOX, BPXM, MOLOTOV_FADE_S, MO_R, SH_R0, fuelAt, sdCone, splashR, type Blob } from "../../../../apps/client/src/render/molotovArt";
+export { MO_R, sdCone };
 
 const X = (st: Stage, x: number): number => st.cx + x * st.pxm;
 const Y = (st: Stage, y: number): number => st.cy + y * st.pxm;
@@ -253,27 +255,6 @@ export function grR(): Look {
  * impact: reach 2 m at landing → 4.5 m after GROW_S (ease-out), holds, then the flames fade over the last 0.6 s
  * while the zone keeps its size (the sim's zone burns until it ends, as today).
  */
-export const MO_R = { reach0: 2, reach1: 4.5, growS: 1.0, halfDeg: 35, back1: 0.8, durS: 4 } as const;
-const SIN_A = Math.sin((MO_R.halfDeg * Math.PI) / 180);
-/** Full-size shape: back radius r0 at the impact, front radius r1 at d ahead (d + r1 = reach1). */
-const SH_D = (MO_R.reach1 - MO_R.back1) / (1 + SIN_A); // 2.35 m
-const SH_R0 = MO_R.back1; // 0.8 m
-const SH_R1 = SH_R0 + SH_D * SIN_A; // 2.15 m
-const SB = (SH_R0 - SH_R1) / SH_D;
-const SA = Math.sqrt(1 - SB * SB);
-/**
- * Signed distance (m) from (x, y) to the full-size teardrop (x along the throw from the impact); < 0 inside. The
- * "uneven capsule" (Inigo Quilez): exact, a few multiplies, no allocation. It is also the sim's test the story would
- * use: a body of radius r burns when `sdCone(p / k) * k < r` (k = reach / reach1).
- */
-export function sdCone(x: number, y: number): number {
-  const px = Math.abs(y);
-  const py = x;
-  const k = -SB * px + SA * py;
-  if (k < 0) return Math.hypot(px, py) - SH_R0;
-  if (k > SA * SH_D) return Math.hypot(px, py - SH_D) - SH_R1;
-  return SA * px + SB * py - SH_R0;
-}
 /** The zone's scale at `age` s after landing: reach(age) / reach1. */
 const scaleAt = (age: number): number => (MO_R.reach0 + (MO_R.reach1 - MO_R.reach0) * easeOut(age / MO_R.growS)) / MO_R.reach1;
 /** The fire's strength: 1 while burning, down to 0 over the last MOLOTOV_FADE_S. */
@@ -284,60 +265,7 @@ const FLIGHT_R = { len: 4.5, speed: 12 }; // the same flight as MO-A / MO-G (4.5
 export const MO_R_LAND = Math.max(0.3, FLIGHT_R.len / FLIGHT_R.speed);
 const BURN_MPS = 5; // the fire runs along the fuel at 5 m/s (MO-G)
 
-interface Blob {
-  x: number;
-  y: number;
-  r: number;
-  th: number;
-  d: number;
-}
-/** Half-width of the full-size teardrop at x (m from the impact, along the throw): its outline seen from the axis. */
-function halfW(x: number): number {
-  if (x <= -SH_R0) return 0;
-  // the widest |y| still inside, by bisection on the signed distance (bake only)
-  let lo = 0;
-  let hi = SH_R1 + 0.1;
-  if (sdCone(x, 0) >= 0) return 0;
-  for (let i = 0; i < 18; i++) {
-    const m = (lo + hi) / 2;
-    if (sdCone(x, m) < 0) lo = m;
-    else hi = m;
-  }
-  return lo;
-}
-/**
- * How much fuel lies at (x, y) at full size, 0 … 1: a thick puddle where the bottle broke, a sheet thrown forward
- * that thins toward its sides and front, a ragged edge 0.12–0.45 m inside the zone's edge (noise), dry islands.
- */
-function fuelAt(x: number, y: number): number {
-  const sd = sdCone(x, y);
-  const n = fbm(x * 1.6 + 7, y * 1.6 + 3, 512, 4);
-  const margin = 0.12 + 0.33 * n;
-  if (sd > -margin) return 0;
-  const hw = Math.max(0.3, halfW(x));
-  const side = Math.min(1, Math.abs(y) / hw);
-  const puddle = Math.max(0, 1 - Math.hypot(x * 0.9, y) / 0.75);
-  const sheet = (1 - side * side) * (1 - Math.max(0, x) / 6.5);
-  const edge = Math.min(1, (-sd - margin) / 0.18); // soft ragged rim
-  const islands = fbm(x * 3.1 + 11, y * 3.1 + 5, 513, 3);
-  const th = Math.max(puddle, 0.3 + 0.62 * sheet) * edge * (islands < 0.28 ? islands / 0.28 : 1);
-  return Math.max(0, Math.min(1, th + (n - 0.5) * 0.25));
-}
-/** Flame spots: points on the fuel at full size, with how much fuel is there (th) and their distance (d). */
-function splashR(): Blob[] {
-  const r = rng(5121);
-  const out: Blob[] = [];
-  for (let i = 0; out.length < 260 && i < 6000; i++) {
-    const x = -SH_R0 + r() * (MO_R.reach1 + SH_R0);
-    const y = (r() * 2 - 1) * SH_R1;
-    const th = fuelAt(x, y);
-    if (th < 0.18 || r() > th) continue;
-    out.push({ x, y, r: 0.18, th, d: Math.hypot(x, y) });
-  }
-  return out;
-}
-
-interface MoTex {
+export interface MoTex {
   blobs: Blob[];
   pick: number[];
   fuel: HTMLCanvasElement;
@@ -348,11 +276,9 @@ interface MoTex {
   bottle: HTMLCanvasElement;
   bottleSh: HTMLCanvasElement;
 }
-/** Every MO-R texture spans this box at full size (m from the impact; x = the throw). */
-const BOX = { x0: -0.9, x1: 4.6, y0: -2.3, y1: 2.3 };
-const BPXM = 40;
 let MT: MoTex | null = null;
-function bakeMo(): MoTex {
+/** The MO-R textures (baked once; Story 9.18's atlas page reads them). */
+export function bakeMo(): MoTex {
   if (MT) return MT;
   gameAtlases();
   const blobs = splashR();

@@ -69,3 +69,35 @@ Reading:
 
 <!-- Each family story appends: ### Story 9.x (family), date, master @ sha vs branch @ sha, machine load, the table
      (stress and fx at 1× and 4×, 3 rounds), and one line on what changed. -->
+
+### Story 9.18 (molotov), 2026-11-28
+
+master = `be2f172` (9.6 merged) vs branch = `story-9-18` (built from the working tree on `121bbf9` + the phase-2 commit; the
+`molotov` atlas ships). `tools/perf/fxCompare.cjs`, 3 rounds, 4 cores. The family's own scene is
+`?stress=150&stressbuild=molotov` (`QUERY="&stressbuild=molotov" SCENES=stress`): 8 Molotov zones kept burning round the
+survivor (5.12 circles on master, MO-R cones pointing outward on the branch: B8), load 1.1–2.1 (17:39–17:48).
+
+| scene | CPU | master avg FPS (r1 / r2 / r3) | mean | p95 ms | branch avg FPS (r1 / r2 / r3) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| stress + 8 molotovs | 1× | 9.9 / 9.8 / 9.8 | 9.8 | 138.9 | 8.6 / 8.7 / 8.8 | 8.7 | 144.4 | 1.1–2.0 |
+| stress + 8 molotovs | 4× | 6.9 / 7.1 / 6.8 | 6.9 | 172.2 | 6.4 / 6.3 / 6.1 | 6.3 | 194.5 | 1.5–2.1 |
+| stress | 1× | 12.6 / 11.7 / 13.8 | 12.7 | 100.0 | 12.9 / 12.3 / 13.1 | 12.8 | 100.0 | 1.4–2.2 |
+| stress | 4× | 9.5 / 8.2 / 9.8 | 9.2 | 133.4 | 8.9 / 8.3 / 9.4 | 8.9 | 133.4 | 1.8–2.0 |
+| fx | 1× | 7.3 / 7.2 / 8.3 | 7.6 | 177.7 | 8.1 / 7.2 / 8.0 | 7.8 | 155.6 | 1.3–1.9 |
+| fx | 4× | 5.7 / 5.9 / 6.0 | 5.9 | 205.6 | 5.4 / 5.5 / 5.7 | 5.5 | 222.2 | 1.7–1.9 |
+
+Reading (AC 8 wording: FPS within 2 of master, p95 not more than one display tick above master's p95 spread):
+- **8 molotov zones:** −1.1 FPS at 1×, −0.6 at 4×. p95 +5.5 ms at 1×; at 4× the branch's rounds read 200 / 183.4 / 200
+  against master's 183.3 / 166.7 / 166.7: within one tick of master's spread. Within the budget **only with the cheap
+  tier** (B7: `consumables.json › fx` coneMaxFlames 64, coneMaxSmoke 12 over all zones; coneMaxFull 2 — the zones past
+  the first two draw fuel + a pre-blended heat-and-line frame, no light pool, no scorch under the fuel). Measured on the
+  way (1×, 1 round each, same master): the uncut look 6.3 FPS (3 rounds) vs 10.2; a build that draws no zone at all
+  13.2; caps 80 / 16 + light pool on 2 zones 8.0 vs 10.5; + scorch under the fuel on 2 zones 8.4 vs 9.9. Headless
+  Chromium renders with software GL, so the cost is fill: each full-teardrop layer is a ~5 × 4 m quad per zone.
+- **stress / fx (no Molotov in the scene):** within the spread both ways (the `molotov` atlas downloads in the
+  background at boot and costs nothing per frame until a zone burns). Release dist +677 KB (4 759 929 → 5 437 150
+  bytes; the atlas image is 640 KB, not on the first load).
+- Every row passed its scene check (stage, 150 alive, ≥ 140 in view). The molotov rows all had enough frames. Five
+  `fx` 1× rows (master and branch alike) stayed under the 100-frame floor after their re-run (87–98 frames): the
+  scene is that slow here at this load; they are kept, and both columns are affected alike.
+- **Not verified:** a real phone or GPU.

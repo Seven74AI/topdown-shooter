@@ -1,6 +1,6 @@
 # Story 9.18: The Molotov cone
 
-Status: in-progress
+Status: review
 
 <!-- Written 2026-11-28 with gds-create-story from the real code (sim, net, client) and the approved group-5 card MO-R
      (docs/art/photoreal-5/src/fire-r2.ts › MO_R, sdCone, and fire-gmo.ts). Correct-course:
@@ -129,9 +129,9 @@ so that it feels real and I can aim it down a zombie lane.
 - [x] T3 `combat/grenades.ts` passes the direction (AC 3).
 - [x] T4 Net (AC 7), saves (AC 8), bots (AC 9).
 - [x] T5 Shared tests (AC 16).
-- [ ] T6 `docs/art/photoreal-5/src/atlas/molotov.atlas.ts`; MolotovView / molotovFx (AC 10–12) (after 9.6).
-- [ ] T7 Aim marker, darkness (AC 13, 14).
-- [ ] T8 Client tests, browser stills, perf, readability sheet 174–177, GDD already updated (check the wording).
+- [x] T6 `docs/art/photoreal-5/src/atlas/molotov.atlas.ts`; MolotovView / molotovFx (AC 10–12) (after 9.6).
+- [x] T7 Aim marker, darkness (AC 13, 14).
+- [x] T8 Client tests, browser stills, perf, readability sheet 174–177, GDD already updated (check the wording).
 
 ## Dev Notes
 
@@ -280,6 +280,61 @@ Builder session (gds-dev-story), 2026-11-28.
   new bot aim and the smaller zone both change them), so no clean money/kill shift can be read from two seeds;
   burns per zone 11.1 → 9.3 (−16 %). Every whole-run sim still finishes.
 
+**Phase 2 (T6–T8, after 9.6 merged; master merged at `121bbf9`).**
+
+- **T6 the look (AC 10–12).** Atlas page `docs/art/photoreal-5/src/atlas/molotov.atlas.ts` → `npm run art:fx` →
+  `apps/client/src/render/fx/atlas/molotov.{webp,json}` (41 frames, 2036 × 369, 640 KB): the five full-size MO-R
+  teardrop textures (fuel, scorch, heat, line, pool, 40 px/m over the card's box), the shared flames (6 × 4) and soot
+  (3 × 3), the glass shard, the whoosh glow, and `heatline` (heat + line pre-blended, the cheap tier below). The card's
+  fuel field and flame spots (`sdCone`, `fuelAt`, `splashR`, `BOX`, `MOLOTOV_FADE_S`) moved unchanged from
+  `fire-r2.ts` into the game (`apps/client/src/render/molotovArt.ts`); the card imports them back (one source; the atlas
+  image is the same bytes as before the move). New `render/molotovConeLook.ts`: the card's `moR().draw` as a
+  Phaser-free per-frame sprite list (stateless from time + zone seed, preallocated, no closures, `FxRand` reseeded):
+  boxes scaled by k(t) from the impact and cut at the clip with `setCrop` (page px → frame px via `ox`), flames on the
+  card's spots clamped inside the teardrop AND before the clip (room = min(−sd·k, clip − u) − 0.05), shards before the
+  clip, the 0.12 s whoosh, soot downwind (may cross), the fade. `MolotovView` rewritten: `fxAtlasReady(scene,
+  "molotov")` ONCE at creation (B2); frames and `cropOrigin` looked up then; one `SpritePool` per layer (eager), filled
+  in index order each frame (a frame change only when it changes); camera cull on the bounding circle; scorch marks in
+  their own pool (`maxLiveMolotovZones` marks, 30 s, last 5 s fading, dropped at a build start) from the zones that
+  end (`MolotovFires.takeEnded`: life over or replaced at the cap). **Fallback** (atlas not ready this run): the same
+  teardrop, scaled and clipped, as a warm fill + today's fire-ring line (Graphics; never blank). **No ring and no edge
+  flames; FireView's pool mode is no longer used** by MolotovView (not edited: 9.17 owns FireView; whoever lands
+  second deletes `setPool`, `setPoolBudget`, `setPoolSlot`, `CarFire.setPool / poolReach` and their tests — 9.17, as
+  9.17 has not landed). `MolotovFires` (molotovFx.ts): direction + clip from the event, the launch-ring fallback for
+  an older payload (else +x, no clip), `k` per frame (`coneScaleAt` on the age in ticks), the light, the ended ring.
+- **B7 (new) caps and the cheap tier** (`consumables.json › fx`, replacing the FireView pool-mode shares):
+  `coneMaxFlames` 64 and `coneMaxSmoke` 12 over ALL live zones (the card's 56 / 8 per zone, halved under `?fx=low`),
+  and `coneMaxFull` 2: only the first two zones each frame draw the full look (light pool, scorch under the burning
+  fuel, heat and heat line apart); the others draw fuel, the pre-blended heat + line (no flicker, no tick pulse),
+  flames and soot, and leave their scorch when they end. Measured necessary: with 8 zones the uncut look ran at
+  6.3 FPS vs master 10.2 (1×, headless software GL: fill-bound; the 5 full-teardrop quads per zone were the cost, a
+  no-draw build ran 13.2). The 5.12 look had the same kind of rule (`maxLights` 1, `maxParticles` 80 shared).
+- **B8 (new) the stress cones point outward** (`stressScenario.ts`): from the 5 m ring they cover 4.2–9.5 m out
+  (≈ the band the 5.12 circles covered, 2–8 m); pointed inward they burned the whole crowd hugging the survivor (a
+  heavier scene than master's: more burn cues and kills), which measured the crowd, not the drawing.
+- **T7 aim marker (AC 13, Q4 A)** `render/molotovConeMarker.ts › ConeMarker` (allocation-free; used by
+  `GrenadeView.drawThrowMarker` only): the full-size teardrop from the throw's start to its landing, direction = the
+  sim's quantised heading, clip = the sim's `shotBlockT` floored to cm, outline from shared `coneOutline` /
+  `clipConeOutline` (new, tested); today's colours and line. Hand grenades keep their circle. **Darkness (AC 14):**
+  a disc at the drawn teardrop's centroid (full size, at the zone's clip: 0.1 m grid once per ignite) with radius half
+  its length (back r0 to min(reach, clip)), both scaled by k(t); `DrawnZone` is now `{ lightX, lightY, lightR }`.
+- **T8 tests:** `molotovFx.test.ts` (the cap test now also checks every drawn zone's direction and clip against the
+  sim slot to the bit and its k against the sim's at the burning tick, 500+ comparisons; woken tab; growth; the
+  ended ring; the light; the direction fallback), `molotovConeLook.test.ts` (art = the balance's teardrop to 1e-9 on
+  a grid, spots inside, flames inside the edge and before the clip at every 0.05 s × 12 directions × 4 clips, boxes
+  scaled and cut, the full-look tier, the timeline, the scorch; the marker = `igniteMolotov`'s direction and clip for
+  200 throws round a car), `hazards/molotovCone.test.ts`, the darkness input test, `fxAtlases.test` /
+  `bootStreetProps.test` (a family atlas now ships). Golden digest re-pinned again (`balance.version`: the fx keys):
+  4002033413 → 666669115.
+- **Browser** (`docs/art/9-18/shots.cjs`, dev server on my own port, DPR 2, 844 × 390; each zone lit through the sim's
+  `igniteMolotov`, the loop frozen at exact ages): growth at 0.02 / 0.25 / 0.50 / 1.00 / 3.54 s (16 → 64 sprites), the
+  scorch after, a car 2.5 m ahead (clip 2.5: cut at its face), a thin wall right ahead (clip 0.1: the back only), a
+  building face, `?fx=low` (41 sprites at 1 s), the fallback (atlas download blocked), the aim marker open and cut at
+  a car (2.3 m). **Online** (`docs/art/9-18/online2tab.cjs`: real server + dev client on my own ports, two tabs, Molotovs
+  bought through the host's shop call, a real throw with E): both tabs drew zone 1 with the same impact, direction and
+  clip to the bit (it landed at the bus's face: clip 0.04, the back only, the marker cut the same).
+- **Readability sheet 174–177** (sheet + key): landing, full size (where it hurts), at a car, the aim marker.
+
 ### File List
 
 - `packages/shared/src/hazards/molotovCone.ts` (new)
@@ -302,7 +357,19 @@ Builder session (gds-dev-story), 2026-11-28.
 - `apps/client/src/render/molotovFx.ts` (interim radius until T6)
 - `apps/client/src/render/molotovFx.test.ts` (interim)
 - `apps/client/src/debug/stressScenario.ts`
+- Phase 2: `docs/art/photoreal-5/src/atlas/molotov.atlas.ts` (new), `docs/art/photoreal-5/src/fire-r2.ts`,
+  `apps/client/src/render/fx/atlas/molotov.webp` + `.json` (new), `apps/client/src/render/molotovArt.ts` (new),
+  `apps/client/src/render/molotovConeLook.ts` (new) + `.test.ts` (new), `apps/client/src/render/molotovConeMarker.ts`
+  (new), `apps/client/src/render/MolotovView.ts`, `apps/client/src/render/molotovFx.ts` + `.test.ts`,
+  `apps/client/src/render/GrenadeView.ts` (`drawThrowMarker` + its marker field only),
+  `apps/client/src/render/darkness/darknessPlan.ts` + `.test.ts`, `apps/client/src/render/fx/fxAtlases.test.ts`,
+  `apps/client/src/scenes/bootStreetProps.test.ts`, `packages/shared/src/hazards/molotovCone.ts` (outline) +
+  `molotovCone.test.ts` (new), `packages/shared/src/index.ts`, `packages/shared/src/config/balance/consumables.json`
+  + `balanceSchema.ts` (fx caps), `packages/shared/src/zombies/carCorner.test.ts`, `docs/art/9-18/*` (stills and
+  scripts, new), `docs/playtests/milestone-1/readability-sheet.md` + `readability-key.md`, `docs/perf/epic-9-fx.md`
 
 ### Change Log
 
 - 2026-11-28: Phase 1 (T1–T5): the cone in the sim, balance, net, bots and shared tests.
+- 2026-11-28: Phase 2 (T6–T8): the MO-R look from the `molotov` atlas, the aim marker, darkness, client tests,
+  browser stills (solo and online), perf, readability sheet 174–177. Status → review.

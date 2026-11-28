@@ -4,6 +4,7 @@ import { ATLAS_BLASTFX, FX_GRENADE_ROUND, FX_GRENADE_SHADOW, ROUND_H_M, ROUND_W_
 import { ATLAS_THROWFX, GRENADE_FRAME_M, HAND_GRENADE_FRAMES, MOLOTOV_FRAMES, MOLOTOV_FRAME_M, MOLOTOV_RAG_X_M, ensureThrowFxAtlas } from "./city/throwArt";
 import { ATLAS_FIREFX, FIRE_FLAME_FRAMES, ensureFireFxAtlas } from "./city/fireFxAtlas";
 import { GrenadeFlights, type RoundPose } from "./grenadeFx";
+import { ConeMarker } from "./molotovConeMarker";
 
 /** Over the bodies (a round in the air), shadow on the ground under them. */
 const ROUND_DEPTH = 11.5;
@@ -51,6 +52,8 @@ export class GrenadeView {
   /** Story 5.12 (D11): the throwable's ring (its own Graphics: a launcher ring can show beside it). */
   private readonly throwMarker: Phaser.GameObjects.Graphics;
   readonly throwTarget: LobTarget = createLobTarget();
+  /** Story 9.18: the Molotov aim marker's teardrop (allocation-free). */
+  readonly coneMarker = new ConeMarker();
   /** The last throw ring drawn (browser checks): NaN = none. */
   throwX = Number.NaN;
   throwY = Number.NaN;
@@ -187,7 +190,18 @@ export class GrenadeView {
     g.lineStyle(MARKER_LINE_M * 0.6, col, TRACK_ALPHA);
     g.lineBetween(t.x0, t.y0, t.x, t.y);
     g.lineStyle(MARKER_LINE_M, col, MARKER_ALPHA);
-    g.strokeCircle(t.x, t.y, stats.blastRadiusM);
+    if (stats.cone) {
+      // Story 9.18 (AC 13, Q4 A): the Molotov's full-size teardrop along the throw, cut where the sim cuts it.
+      const m = this.coneMarker.update(world, stats.cone, t.x0, t.y0, t.x, t.y);
+      const pts = this.coneMarker.points;
+      if (m > 1) {
+        g.beginPath();
+        g.moveTo(pts[0] as number, pts[1] as number);
+        for (let i = 1; i < m; i++) g.lineTo(pts[2 * i] as number, pts[2 * i + 1] as number);
+        g.closePath();
+        g.strokePath();
+      }
+    } else g.strokeCircle(t.x, t.y, stats.blastRadiusM);
     g.fillStyle(col, MARKER_ALPHA);
     g.fillCircle(t.x, t.y, 0.08);
     this.throwX = t.x;

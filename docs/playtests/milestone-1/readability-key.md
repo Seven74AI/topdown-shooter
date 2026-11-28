@@ -102,3 +102,12 @@ Story 9.14 addition (pictures: the game in headless Chromium at deviceScaleFacto
 | 144 | `../../art/9-14/stage2-gasline-phone.png` | a police line running north–south (sawhorses seen end-on, a drum at the end); the concrete blocks and tape across the street lie flat | **stop** (both) | right if both read as a barrier. Wrong if the end-on line reads as a fence you can step through, or the flat concrete line as road paint |
 | 145 | `../../art/9-14/stage3-burning-rain-phone.png` | the burning car (burnt, no rust) inside its fire ring; the ring is where it hurts | **stop** (the car), fire = damage | right if the ring reads as the danger zone. The burnt picture swaps in for the car that burns |
 | 146 | `../../art/9-14/stage4-rubble-phone.png` | a rubble pile blocking the street (the Ruins art, unchanged: B7) next to photoreal cars | **stop** | right if "rubble = blocked" |
+
+Story 9.18 addition (the Molotov cone, MO-R; pictures: the game in headless Chromium at deviceScaleFactor 2, 844 × 390, `docs/art/9-18/shots.cjs`, 2026-11-28):
+
+| # | file | answer | bullets | notes |
+| --- | --- | --- | --- | --- |
+| 174 | `../../art/9-18/growth-0.25s.png` | a Molotov just broke here; the fire runs forward, in the throw's direction (to the right, a little up) | through (fire is no cover) | right if "it lands here and spreads forward". Wrong if it reads as a round fire that will spread all round (the old 3 m circle) |
+| 175 | `../../art/9-18/growth-1.00s.png` | inside the warm teardrop (a round back 0.8 m behind where it broke, widening to 4.5 m ahead); the faint warm line is its edge | through | right if the edge reads as the warm line round the teardrop, and the space beside or behind it as safe. Wrong if anyone expects to burn in the dark beside it (it doesn't burn there) |
+| 176 | `../../art/9-18/car-1.5s.png` | no: the fire stops at the car's face (and doesn't reach behind cars or walls) | the car **stops** them; fire = through | right if "the car stops the fire". The cut is a straight line across the throw at the first blocker on the throw's line; a car off to the side shields what is behind it but the drawing still covers it (as the 5.12 ring did): wrong if anyone thinks they burn behind a side car |
+| 177 | `../../art/9-18/marker-open.png` | where the Molotov's fire will be, at full size, pointing along the throw; cut where a car or wall would stop it | — | right if "the fire's shape". Wrong if it reads as the throw's range |

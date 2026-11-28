@@ -359,3 +359,15 @@ Player:
 ## 152: is it still a danger? (Story 9.15: the dead Behemoth on the street)
 ![152](../../art/9-15/readability/152-dead-phone.png)
 ![152 small phone](../../art/9-15/readability/152-dead-small.png)
+
+## 174: what just landed, and which way will it go? (Story 9.18: a Molotov 0.25 s after it broke, the fire just starting)
+![174](../../art/9-18/growth-0.25s.png)
+
+## 175: where exactly does it hurt you? (Story 9.18: the same fire 1 s later, at full size)
+![175](../../art/9-18/growth-1.00s.png)
+
+## 176: does the fire get past the car? (Story 9.18: a Molotov thrown at a parked car)
+![176](../../art/9-18/car-1.5s.png)
+
+## 177: what is the shape in front of you while you aim? (Story 9.18: aiming with Molotovs in the slot)
+![177](../../art/9-18/marker-open.png)

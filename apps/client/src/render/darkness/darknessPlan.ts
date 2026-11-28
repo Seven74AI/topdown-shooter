@@ -242,11 +242,14 @@ export interface DrawnSurvivor {
   readonly facingY: number;
 }
 
-/** A live molotov fire zone as drawn (MolotovFires). */
+/**
+ * A live molotov fire zone as drawn (MolotovFires). Story 9.18 (AC 14): its light follows the cone — a disc at the
+ * drawn teardrop's centroid (cut at its clip), radius half its length, both growing with it.
+ */
 export interface DrawnZone {
-  readonly x: number;
-  readonly y: number;
-  readonly radiusM: number;
+  readonly lightX: number;
+  readonly lightY: number;
+  readonly lightR: number;
 }
 
 /** Everything the plan reads besides the World (no allocation: the scene keeps one of these). */
@@ -290,7 +293,7 @@ const addPlayer = (p: PlayerState, id: string): void => {
 /**
  * Story 6.3 (AC 4, 5): this frame's stamps from the World and the drawn poses. Nothing while no
  * blackout (F9). Lights from `lightsOf` at `lightRadiusOf` (floodlights 6 m with sparkles, car fires
- * 4 m), live molotov zones at their own radius (D4), live flashes; every survivor's glow and cone.
+ * 4 m), live molotov zones round their cone's centroid (D4, Story 9.18), live flashes; every survivor's glow and cone.
  */
 export function planDarkness(plan: DarknessPlan, world: World, inp: DarknessInputs): void {
   plan.begin(inp.viewX, inp.viewY, inp.viewW, inp.viewH);
@@ -315,7 +318,7 @@ export function planDarkness(plan: DarknessPlan, world: World, inp: DarknessInpu
   if (world.balance.decay.blackout.molotovLight) {
     for (let i = 0; i < inp.molotovs.length; i++) {
       const z = inp.molotovs[i] as DrawnZone;
-      plan.addDisc(z.x, z.y, z.radiusM, MOLOTOV_STRENGTH, TINT_FIRE);
+      plan.addDisc(z.lightX, z.lightY, z.lightR, MOLOTOV_STRENGTH, TINT_FIRE);
     }
   }
   inp.flashes.addTo(plan, inp.nowS);

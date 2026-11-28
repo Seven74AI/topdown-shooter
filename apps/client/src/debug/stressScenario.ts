@@ -426,8 +426,10 @@ export function keepStressMolotovs(world: World, playerId: string, cx: number, c
   let lit = 0;
   for (let k = 0; world.molotovs.areas.count < cap && k < cap; k++) {
     const a = ((world.molotovs.nextId + k) % cap) * ((2 * Math.PI) / cap);
-    // Story 9.18 (AC 18): each cone points inward, toward the survivor (as if thrown from beyond the ring).
-    if (igniteMolotov(world, item, cx + Math.cos(a) * STRESS_MOLOTOV_RING_M, cy + Math.sin(a) * STRESS_MOLOTOV_RING_M, playerId, -Math.cos(a), -Math.sin(a)) >= 0) lit++;
+    // Story 9.18 (AC 18): each cone points outward from the 5 m ring (it covers 4.2–9.5 m out, about the band the 5.12
+    // 3 m circles covered, 2–8 m): pointed inward they would burn the whole crowd hugging the survivor, a heavier
+    // scene than master's (burn cues and kills), not a measure of the drawing.
+    if (igniteMolotov(world, item, cx + Math.cos(a) * STRESS_MOLOTOV_RING_M, cy + Math.sin(a) * STRESS_MOLOTOV_RING_M, playerId, Math.cos(a), Math.sin(a)) >= 0) lit++;
   }
   return lit;
 }
