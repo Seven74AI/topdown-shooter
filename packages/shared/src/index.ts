@@ -672,6 +672,7 @@ export {
   consumableStatsAt,
   isConsumable,
   molotovTicksAt,
+  molotovConeAt,
   shopConsumables,
   throwStatsAt,
   throwStatsOf,
@@ -683,6 +684,7 @@ export {
 } from "./economy/consumables";
 export { consumableCounters, createThrowAim, launcherRangeInHand, rememberAim, throwAimLength, throwDirection, throwVariant, tryUseConsumable, useConsumables, type ThrowAim } from "./combat/consumables";
 export { clearMolotovZones, createMolotovZones, igniteMolotov, molotovStats, molotovZoneAt, type MolotovZones } from "./hazards/molotov";
+export { clipConeOutline, coneClipCm, coneDirX, coneDirY, coneEaseOut, coneHeading, coneOutline, coneScaleAt, molotovConeShape, sdConeFull, sdMolotovZone, type MolotovConeConfig, type MolotovConeShape } from "./hazards/molotovCone";
 export { type ConsumableItemStats } from "./config/balanceSchema";
 export { EXPLOSION_KINDS, blastResult, createExplosionSpec, explode, explosionCounters, type ExplosionKind, type ExplosionSpec } from "./combat/explosion";
 export { boxBlocked, findBoxFreeSpot, findFreeSpotNear, spotBlocked } from "./player/freeSpot";
@@ -733,7 +735,7 @@ export { romanLevel, shopUpgrades, upgradePriceTable, upgradeWeapon, type ShopUp
 // Story 5.6: Spitters, spits and acid puddles.
 export { acidSpit, acidSpitOf, circleInAcid, clearAcid, spawnSpit, spitStats, spitterStep, updateAcid, updateSpits } from "./zombies/spit";
 export { createSpitPool, type SpitPool } from "./zombies/spitPool";
-export { AREA_KIND, circleInArea, clearAreas, createAreaPool, spawnArea, type AreaPool } from "./hazards/areaPool";
+export { AREA_KIND, circleInArea, clearAreas, createAreaPool, replaced, spawnArea, type AreaPool } from "./hazards/areaPool";
 export { type SpitStats } from "./config/balanceSchema";
 // Story 6.5: the Behemoth
 export {
