@@ -254,3 +254,8 @@ test that fails on the pre-fix code and passes after: checked by reverting the t
 - **NIT, B9 splat edge up to R + 1.6 cm:** left as is (reviewer: "Leave it").
 - Stills of the two tiers for the designer: `docs/art/9-19/tiers-5-near-1-far.png` (6 clouds: the 4 nearest full,
   2 cheap), `tier-full-zoom.png`, `tier-cheap-zoom.png` and `tier-full-vs-cheap-zoom.png` (side by side, × 2).
+- **Re-review of 3f82738:** clean apart from one new LOW created by the fix. A pool slot that a new burst refilled
+  (replaced at the cap, or ended and refilled before the next pick) inherited the old cloud's `wasFull` bonus. Fix:
+  the pick keeps each slot's last-seen `cloudStartS` (allocated once) and clears `wasFull` when it changed. Test: the
+  reviewer's repro (low, 24 slots, slot 0 replaced at 4.9 m with 22 nearer clouds) fails on the previous head and
+  passes now. Comment nit fixed: the wisps are up to 1.4 m wide. Checked by the main session under the re-review cap.

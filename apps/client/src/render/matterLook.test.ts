@@ -428,6 +428,20 @@ describe("Story 9.19 BloaterView: BX-G + GA-M with the atlas, today's without", 
     const xs = visible(fs).filter((o) => o.frame === "fx_matter_gasinner_0").map((o) => o.x);
     expect(xs).toContain(7);
   });
+  it("re-review L: a slot refilled by a new burst does not inherit the old cloud's full-slot bonus", () => {
+    const { fs, fx, v } = gasScene(true); // low: 2 full
+    fx.burst(0, 0, 0); // slot 0, full
+    for (let i = 0; i < fx.maxClouds - 1; i++) {
+      const a = (i / (fx.maxClouds - 1)) * Math.PI * 2;
+      const r = 4 + 0.4 * (i / (fx.maxClouds - 1));
+      fx.burst(Math.cos(a) * r, Math.sin(a) * r, 0.001 * (i + 1));
+    }
+    v.update(world, 1, 0, 0, 40, 20);
+    fx.burst(4.9, 0, 1); // at the cap: replaces the oldest, slot 0
+    v.update(world, 1.01, 0, 0, 40, 20);
+    const fullXs = visible(fs).filter((o) => o.frame === "fx_matter_gasinner_0").map((o) => o.x);
+    expect(fullXs).not.toContain(4.9);
+  });
   it("review L3: a cloud just off screen still shows its break-up wisps (the cull's margin covers them)", () => {
     const { fs, fx, v } = gasScene();
     fx.burst(10 + GAS_R + 1.2, 0, 0);

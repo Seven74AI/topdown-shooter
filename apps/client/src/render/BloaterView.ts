@@ -44,7 +44,7 @@ const BILE_FRAMES = ["fx_matter_bile_0", "fx_matter_bile_1", "fx_matter_bile_2",
 const SCRAP_FRAMES = ["fx_matter_scrap_0", "fx_matter_scrap_1", "fx_matter_scrap_2"] as const;
 /** Review L1: a full cloud keeps its slot unless a challenger is closer by more than this (m). */
 const GAS_FULL_HYSTERESIS_M = 1;
-/** Review L3: the off-screen cull's margin past R (m): the break-up wisps reach ≈ 1.4 m past it (0.8 m wide at 1.17 R). */
+/** Review L3: the off-screen cull's margin past R (m): the break-up wisps reach ≈ 1.4 m past it (up to 1.4 m wide, centred at up to 1.17 R). */
 const GAS_CULL_MARGIN_M = 1.5;
 /** Clouds that may show their burst puffs / break-up wisps in the same frame (16 images each; more share the oldest). */
 const PUFF_CLOUDS = 8;
@@ -125,6 +125,7 @@ export class BloaterView {
       this.maxFull = low ? maxGasFull >> 1 : maxGasFull;
       this.full = new Uint8Array(fx.maxClouds);
       this.wasFull = new Uint8Array(fx.maxClouds);
+      this.seenStart = new Float64Array(fx.maxClouds).fill(Number.NaN);
       this.cdist = new Float64Array(fx.maxClouds);
       fx.look = { drops: low ? BX_DROPS >> 1 : BX_DROPS, scraps: low ? BX_SCRAPS - 1 : BX_SCRAPS, puffs: 0, tailS: GAS_LOOK_TAIL_S, inside: true };
       const key = fxTextureKey(MATTER_FX_FAMILY);
@@ -184,6 +185,8 @@ export class BloaterView {
   private cdist = new Float64Array(0);
   /** Review L1: last frame's full clouds (they keep their slot unless a challenger is `GAS_FULL_HYSTERESIS_M` closer). */
   private wasFull = new Uint8Array(0);
+  /** Re-review L: the burst time each slot held at the last pick (a slot refilled by a new burst loses the bonus). */
+  private seenStart = new Float64Array(0);
   private nWisps = 0;
   private readonly cl: CloudImages[] = [];
   private readonly puffs: FrameImage[] = [];
@@ -330,7 +333,9 @@ export class BloaterView {
     // B13: on-screen clouds by distance to the camera centre; the nearest `maxFull` get all six layers
     const n = fx.maxClouds;
     for (let c = 0; c < n; c++) {
-      this.wasFull[c] = this.full[c] as number;
+      const start = fx.cloudStartS[c] as number;
+      this.wasFull[c] = start === this.seenStart[c] ? (this.full[c] as number) : 0;
+      this.seenStart[c] = start;
       this.full[c] = 0;
       const t = fx.cloudAge(c, nowS);
       const dx = (fx.cloudX[c] as number) - camX;
