@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, type DistrictMap, type FireRecord, type World } from "@topdown/shared";
+import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, type DistrictMap, type World } from "@topdown/shared";
 import { lampOutAt } from "./lampFlicker";
 import { RainView } from "./RainView";
 import { fxSettings, glowK } from "../fx/fxQuality";
@@ -18,7 +18,7 @@ import { ATLAS_FX, FX_GLOW, FX_LAMP_DARK, FX_VIGNETTE, ensureAtlases, type Atlas
 import { hash } from "./spriteArt";
 import { addCanvasTexture, releaseCanvas, type GeneratedTexture } from "./canvasTexture";
 import { lookKey, staticKey } from "./stageFilter";
-import { FIRE_RING_ALPHA, FIRE_RING_COLOR, FIRE_RING_GLOW_PX, damageTickPulse, fireRingGlowAlpha, fireRingWidthM, strokeFireRings, strokeFireRingGlows } from "./fireRing";
+import { damageTickPulse } from "./fireRing";
 import { FireView } from "./FireView";
 import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
 
@@ -41,7 +41,6 @@ import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
 const STATIC_DEPTH = 0;
 const DYN_LIGHT_DEPTH = 4.32;
 /** Story 4.8 review M3: the fire ring and its embers lie on the ground: above blood (1), below barricades (3). */
-const FIRE_RING_DEPTH = 1.5;
 const VIGNETTE_DEPTH = 11.9;
 
 /**
@@ -115,13 +114,8 @@ export class CityView {
   /** Story 9.14 (AC 4): the standing sawhorse police lines (pooled images, placed per bake). */
   readonly policeLines: PoliceLineView;
   private readonly policeScratch: PolicePiece[] = [];
-  /** Story 4.8 review M3: the thin ring at each zone's damage edge; Story 4.12: its soft glow just inside it. */
-  private readonly fireRing: Phaser.GameObjects.Graphics;
-  private readonly fireRingGlow: Phaser.GameObjects.Graphics;
-  private fires: readonly FireRecord[] = [];
   /** Story 4.12: the code-drawn particle fire of every burning car (lab panel D). */
   readonly fireView: FireView;
-  private ringZoom = -1;
   /** Story 9.20: the weather (rain, hits, wet street, CO3 ash) at street level (`RainView.RAIN_DEPTH`, B1). */
   readonly rainView: RainView;
   /** Top, bottom, left, right edge bands. */
@@ -198,8 +192,6 @@ export class CityView {
     for (let i = 0; i < 2; i++) this.busBlink.push(glowImg(BLINK_BUS_M, BLINK_COLOR));
     for (let i = 0; i < BARRIER_LAMPS; i++) this.barrierBlink.push(glowImg(BLINK_BARRIER_M, BLINK_COLOR));
     this.policeLines = new PoliceLineView(scene);
-    this.fireRing = scene.add.graphics().setDepth(FIRE_RING_DEPTH);
-    this.fireRingGlow = scene.add.graphics().setDepth(FIRE_RING_DEPTH).setBlendMode(Phaser.BlendModes.ADD);
     this.fireView = new FireView(scene, FIRE_LIGHTS, this.lowFx);
     this.rainView = new RainView(scene, this.lowFx);
     for (let i = 0; i < 4; i++) {
@@ -284,39 +276,24 @@ export class CityView {
       (this.barrierBlink[i] as Phaser.GameObjects.Image).setDepth(y >= 0 ? standDepth(y) + BLINK_OVER_STAND : DYN_LIGHT_DEPTH);
     }
     this.policeLines.show(policePieces(cs, this.policeScratch));
-    this.fires = cs.fires;
-    this.ringZoom = -1; // redraw the ring
     // Story 4.12: the particle fires follow the bake's fires; flames on the car follow its facing.
-    this.fireView.setFires(cs.fires, (f) => {
+    // Story 9.17 (B3): and its box (FI-R lays its flames on the car's own cabin, engine, tyres and fuel pool).
+    this.fireView.setFires(cs.fires, (f, out) => {
       const car = o.cover.find((c) => c.name === f.target);
-      if (!car) return 0;
-      const front = carStyle(this.dressing, car.name, car.maxX - car.minX, car.maxY - car.minY).front;
-      return front === "right" ? 0 : front === "down" ? Math.PI / 2 : front === "left" ? Math.PI : -Math.PI / 2;
+      if (!car) return null;
+      const w = car.maxX - car.minX;
+      const h = car.maxY - car.minY;
+      const front = carStyle(this.dressing, car.name, w, h).front;
+      out.angle = front === "right" ? 0 : front === "down" ? Math.PI / 2 : front === "left" ? Math.PI : -Math.PI / 2;
+      const along = front === "right" || front === "left";
+      out.len = along ? w : h;
+      out.wid = along ? h : w;
+      out.cx = (car.minX + car.maxX) / 2;
+      out.cy = (car.minY + car.maxY) / 2;
+      return out;
     });
     this.bakeMs = performance.now() - t0;
     this.bakeCount++;
-  }
-
-  /**
-   * Story 4.8 review M3: the thin ring at each burning zone's damage edge (`fireRingRadiusM`: a body
-   * touching it burns), ~2 px whatever the zoom (redrawn only when the zoom or the fires change).
-   * Story 4.12 (lab panel D): a soft additive band just inside it, pulsing with the damage tick.
-   */
-  private updateFireRing(t: number, pulseS: number): void {
-    const zoom = this.scene.cameras.main.zoom;
-    const fires = this.fires;
-    if (zoom !== this.ringZoom) {
-      this.ringZoom = zoom;
-      const g = this.fireRing;
-      g.clear();
-      g.lineStyle(fireRingWidthM(zoom), FIRE_RING_COLOR, FIRE_RING_ALPHA);
-      strokeFireRings(g, fires, FIRE_LIGHTS);
-      const glow = this.fireRingGlow;
-      glow.clear();
-      glow.lineStyle(FIRE_RING_GLOW_PX / Math.max(1e-6, zoom), FIRE_RING_COLOR, 1);
-      strokeFireRingGlows(glow, fires, FIRE_LIGHTS, zoom);
-    }
-    this.fireRingGlow.setAlpha(fireRingGlowAlpha(damageTickPulse(t, pulseS)));
   }
 
   private placeBlinkers(imgs: Phaser.GameObjects.Image[], spots: [number, number][]): void {
@@ -370,8 +347,8 @@ export class CityView {
     const bar = Math.sin(t * 4 + 1) > 0 ? 0.45 : 0.1;
     // Each barrier's two lamps alternate (spots come in pairs per barrier).
     for (let i = 0; i < this.barrierBlink.length; i++) (this.barrierBlink[i] as Phaser.GameObjects.Image).setAlpha(gk * (i % 2 === 0 ? bar : 0.55 - bar));
-    this.updateFireRing(t, world.balance.decay.fire.pulseS);
-    this.fireView.update(dtS, t, viewX, viewY, viewW, viewH);
+    // Story 9.17 (B4): the fire ring / FI-R heat line live in FireView; the damage tick stays the clock.
+    this.fireView.update(dtS, t, viewX, viewY, viewW, viewH, this.scene.cameras.main.zoom, damageTickPulse(t, world.balance.decay.fire.pulseS));
 
     // Story 6.4: CO3 ash replaces the rain (`?fx=low` half), CO4 flood rains harder. Other stages and styles: the
     // stage's rain. Story 9.20: drawn by RainView at street level (B1).
@@ -419,8 +396,6 @@ export class CityView {
     releaseCanvas(this.light);
     releaseCanvas(this.glow);
     this.tiles.length = 0;
-    this.fireRing.destroy();
-    this.fireRingGlow.destroy();
     this.fireView.destroy();
     this.policeLines.destroy();
     releaseShadowStamps(); // review L1

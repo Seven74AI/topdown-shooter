@@ -43,6 +43,8 @@ export interface JetDraw {
   alpha: number;
   tint: number;
   frame: number;
+  /** Story 9.17: the ramp step of `tint` (0 … FLAME_STEPS − 1), or −1 for FS2's blue core (FS-A picks its picture by it). */
+  step?: number;
 }
 
 export class FlameJets {
@@ -206,8 +208,14 @@ export class FlameJets {
     // stopped at a car's face: the flame splashes and fades there
     const blocked = d1 < reach - 1e-3 && d >= d1 - 1e-3;
     out.alpha = S.alpha * (u < 0.1 ? u / 0.1 : 1) * (1 - u * u) * (blocked ? 0.7 : 1);
-    if (S.blueFrac > 0 && frac < S.blueFrac) out.tint = TORCH_BLUE;
-    else out.tint = FLAME_TINTS[Math.min(FLAME_STEPS - 1, Math.floor((0.08 + u * 0.92) * FLAME_STEPS))] as number;
+    if (S.blueFrac > 0 && frac < S.blueFrac) {
+      out.tint = TORCH_BLUE;
+      out.step = -1;
+    } else {
+      const step = Math.min(FLAME_STEPS - 1, Math.floor((0.08 + u * 0.92) * FLAME_STEPS));
+      out.tint = FLAME_TINTS[step] as number;
+      out.step = step;
+    }
     out.frame = Math.floor(seed * 97 + T * 9) % FLAME_VARIANTS;
     return true;
   }

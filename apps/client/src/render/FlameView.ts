@@ -5,6 +5,10 @@ import { FLAME_TINTS, FLAME_STEPS, FLAME_VARIANTS } from "./city/fireSprites";
 import { fireFlicker } from "./city/fireParticles";
 import { FLAME_STYLE, FlameJets, type FlameStyle, type JetDraw } from "./flameJet";
 import { guardTextures } from "./city/canvasTexture";
+import { fxAtlasReady, fxFrame, fxTextureKey } from "./fx/fxAtlases";
+import { FrameLayer } from "./fx/frameLayer";
+import type { FxFrame } from "./fx/fxKitCore";
+import { FIRE_FRAMES, FIRE_FX_FAMILY, FR, PILOT_M, STREAM_POOL_ALPHA, WISPS, flameF, layoutWisps, streamStepA } from "./fireLook";
 
 /**
  * Story 5.4: the flame streams and the burning zombies (AC 7c/7d), pooled Phaser 4 images from the
@@ -28,8 +32,25 @@ const NOZZLE_PAST_MUZZLE_M = 0.4;
 /** Ground glow alpha under a stream. */
 const STREAM_GLOW_ALPHA = 0.38;
 const MAX_FLAMERS = 4;
+/** Story 9.17 (FS-A): the soot wisps rise under the zombies (4.5); the pilot light sits on the stream. */
+const WISP_DEPTH = 4.4;
+const PILOT_DEPTH = FLAME_DEPTH + 0.01;
 
 export class FlameView {
+  /**
+   * Story 9.17 (9.6 B2): true = FS-A from the `fire` atlas this run (fuel burning white → amber → red-brown, FS2's
+   * blue-white core, a pilot light, a warm floor pool, soot wisps); false = today's streams. Asked once, here. The
+   * burning zombies keep today's look (not on the page).
+   */
+  readonly atlas: boolean;
+  private readonly flameL: FrameLayer | null = null;
+  private readonly poolL: FrameLayer | null = null;
+  private readonly pilotL: FrameLayer | null = null;
+  private readonly wispL: FrameLayer | null = null;
+  /** Per flamer slot: when it started and last fired (s), and its stream's end, aim, length and width (the wisps). */
+  private readonly wFrom = new Float64Array(MAX_FLAMERS).fill(-1e9);
+  private readonly wTo = new Float64Array(MAX_FLAMERS).fill(-1e9);
+  private readonly wGeo = new Float32Array(MAX_FLAMERS * 6);
   private readonly jets: FlameJets;
   private readonly imgs: Phaser.GameObjects.Image[] = [];
   private readonly shownFrame: Int8Array;
@@ -58,8 +79,18 @@ export class FlameView {
     this.shownFrame = new Int8Array(cap).fill(-1);
     const img = (frame: string, depth: number): Phaser.GameObjects.Image =>
       scene.add.image(0, 0, ATLAS_FIREFX, frame).setDepth(depth).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
-    for (let i = 0; i < cap; i++) this.imgs.push(img(FIRE_FLAME_FRAMES[0] as string, FLAME_DEPTH));
-    for (let i = 0; i < MAX_FLAMERS; i++) this.glows.push(img(FX_FIRE_LIGHT, GLOW_DEPTH));
+    this.atlas = fxAtlasReady(scene, FIRE_FX_FAMILY);
+    if (this.atlas) {
+      const meta: (FxFrame | null)[] = FIRE_FRAMES.map((n) => fxFrame(FIRE_FX_FAMILY, n));
+      const key = fxTextureKey(FIRE_FX_FAMILY);
+      this.flameL = new FrameLayer(scene, key, FIRE_FRAMES, meta, FLAME_DEPTH, true, cap);
+      this.poolL = new FrameLayer(scene, key, FIRE_FRAMES, meta, GLOW_DEPTH, true, MAX_FLAMERS);
+      this.pilotL = new FrameLayer(scene, key, FIRE_FRAMES, meta, PILOT_DEPTH, true, MAX_FLAMERS);
+      this.wispL = new FrameLayer(scene, key, FIRE_FRAMES, meta, WISP_DEPTH, false, MAX_FLAMERS * WISPS);
+    } else {
+      for (let i = 0; i < cap; i++) this.imgs.push(img(FIRE_FLAME_FRAMES[0] as string, FLAME_DEPTH));
+      for (let i = 0; i < MAX_FLAMERS; i++) this.glows.push(img(FX_FIRE_LIGHT, GLOW_DEPTH));
+    }
     for (let i = 0; i < this.maxZ; i++) {
       for (let k = 0; k < ZFLAMES; k++) this.zFlames.push(img(FIRE_FLAME_FRAMES[k % FLAME_VARIANTS] as string, ZFLAME_DEPTH));
     }
@@ -91,8 +122,23 @@ export class FlameView {
     // the floor glow along the cone, stopped at a car on the axis (as the flames are)
     const t = this.clip(ox, oy, ox + dirX * w.rangeM, oy + dirY * w.rangeM);
     const len = t >= 0 ? t * w.rangeM : w.rangeM;
-    const g = this.glows[k] as Phaser.GameObjects.Image;
     const wide = Math.max(0.8, 2 * len * Math.tan(half));
+    if (this.poolL && this.pilotL) {
+      // FS-A: the floor glow a warm pool along the cone, a pilot light at the nozzle; the wisps' source kept for 0.8 s
+      this.poolL.put(FR.pool, ox + dirX * len * 0.5, oy + dirY * len * 0.5, len * 1.1, wide * 1.05, Math.atan2(dirY, dirX), STREAM_POOL_ALPHA * fireFlicker(this.t, k * 1.7));
+      this.pilotL.put(FR.flash, ox + dirX * NOZZLE_PAST_MUZZLE_M, oy + dirY * NOZZLE_PAST_MUZZLE_M, PILOT_M, -1, this.t * 5, 0.5 + 0.2 * fireFlicker(this.t * 2, k));
+      if (this.t - (this.wTo[k] as number) > 0.1) this.wFrom[k] = this.t;
+      this.wTo[k] = this.t;
+      const o = k * 6;
+      this.wGeo[o] = ox + dirX * len * 0.8;
+      this.wGeo[o + 1] = oy + dirY * len * 0.8;
+      this.wGeo[o + 2] = dirX;
+      this.wGeo[o + 3] = dirY;
+      this.wGeo[o + 4] = len;
+      this.wGeo[o + 5] = wide;
+      return;
+    }
+    const g = this.glows[k] as Phaser.GameObjects.Image;
     g.setPosition(ox + dirX * len * 0.55, oy + dirY * len * 0.55)
       .setDisplaySize(len * 1.15, wide * 1.1)
       .setRotation(Math.atan2(dirY, dirX))
@@ -152,6 +198,10 @@ export class FlameView {
 
   /** End of a frame: ages the particles, draws them, hides the unused flamer glows. */
   end(): void {
+    if (this.flameL) {
+      this.endAtlas(this.flameL);
+      return;
+    }
     for (let k = this.flamers; k < MAX_FLAMERS; k++) {
       const g = this.glows[k] as Phaser.GameObjects.Image;
       if (g.visible) g.setVisible(false);
@@ -175,12 +225,39 @@ export class FlameView {
     this.world = null;
   }
 
+  /** Story 9.17 (FS-A): the stream in take A's pictures, then the pools, pilots and wisps of this frame. */
+  private endAtlas(flameL: FrameLayer): void {
+    const J = this.jets;
+    J.step(this.dt);
+    const d = this.d;
+    for (let i = 0; i < J.cap; i++) {
+      if (!J.draw(i, this.t, d)) continue;
+      const step = d.step ?? 0;
+      const f = step < 0 ? FR.torch0 + (d.frame & 3) : flameF(streamStepA(step), d.frame);
+      flameL.put(f, d.x, d.y, d.w * 1.08, d.h * 1.1, d.rot, d.alpha);
+    }
+    const wl = this.wispL as FrameLayer;
+    for (let k = 0; k < MAX_FLAMERS; k++) {
+      const o = k * 6;
+      layoutWisps(this.t, this.wFrom[k] as number, this.wTo[k] as number, this.wGeo[o] as number, this.wGeo[o + 1] as number, this.wGeo[o + 2] as number, this.wGeo[o + 3] as number, this.wGeo[o + 4] as number, this.wGeo[o + 5] as number, wl);
+    }
+    flameL.end();
+    (this.poolL as FrameLayer).end();
+    (this.pilotL as FrameLayer).end();
+    wl.end();
+    this.world = null;
+  }
+
   /** Live stream particles (browser checks and the stress run read it). */
   particleCount(): number {
     return this.jets.n;
   }
 
   destroy(): void {
+    this.flameL?.destroy();
+    this.poolL?.destroy();
+    this.pilotL?.destroy();
+    this.wispL?.destroy();
     for (const i of this.imgs) i.destroy();
     for (const i of this.glows) i.destroy();
     for (const i of this.zFlames) i.destroy();
