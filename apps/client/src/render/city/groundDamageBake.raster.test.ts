@@ -112,3 +112,22 @@ describe("Story 9.21 review L2: the decal bake's gate", () => {
     expect(decalBakeGate(false, false, true, 99)).toBe(false);
   });
 });
+
+import { decalsIntact, repairIfWiped } from "./groundDamageBake";
+
+/** Review L9 (Story 9.21): a canvas wiped while the sliced bake runs is caught before the texture is made. */
+describe("Story 9.21 review L9: a wipe during the bake", () => {
+  it("every mark's centre is opaque once baked (so the check and the registry's probe cover all four)", () => {
+    expect(decalsIntact(bake())).toBe(true);
+  });
+  it("a wipe mid-bake is seen and the bake redone before registering", () => {
+    const b = newDecalBake(make);
+    for (let i = 0; i < 200; i++) runDecalBake(b, 0); // part of it
+    b.canvas.width = DECAL_TEX_W; // the browser empties the canvas (Android, in the background)
+    while (!runDecalBake(b, Number.POSITIVE_INFINITY));
+    expect(decalsIntact(b.canvas)).toBe(false);
+    expect(repairIfWiped(b, make)).toBe(true);
+    expect(decalsIntact(b.canvas)).toBe(true);
+    expect(repairIfWiped(b, make)).toBe(false);
+  });
+});

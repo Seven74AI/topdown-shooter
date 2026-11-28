@@ -197,6 +197,28 @@ export function runDecalBake(b: DecalBake, budgetMs: number, now: () => number =
   return b.steps === null;
 }
 
+/** Review L9: every mark's centre is opaque once baked (the dish and its soot); one read transparent = the canvas was wiped. */
+export function decalsIntact(c: HTMLCanvasElement): boolean {
+  const g = c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D | null;
+  if (!g) return false;
+  for (const s of decalSpecs()) if ((g.getImageData(s.x + (s.n >> 1), s.y + (s.n >> 1), 1, 1).data[3] ?? 0) === 0) return false;
+  return true;
+}
+
+/**
+ * Review L9: a canvas the browser emptied while the slices ran (Android, in the background) is caught before the texture
+ * is made: the whole bake again, at once (true when it had to). After registration the texture registry's probe watches
+ * the same four centres.
+ */
+export function repairIfWiped(b: DecalBake, make: () => HTMLCanvasElement = () => document.createElement("canvas")): boolean {
+  if (decalsIntact(b.canvas)) return false;
+  b.canvas.width = DECAL_TEX_W;
+  b.canvas.height = DECAL_TEX_H;
+  const it = decalBakeSteps(b.canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D, make);
+  while (!it.next().done);
+  return true;
+}
+
 /**
  * Once per frame until it lands: bakes a slice; at the end makes the texture `boss_decals` (its frames; the repaint after a
  * wipe runs the whole bake at once). True when the texture exists.
@@ -207,6 +229,7 @@ export function pumpDecalBake(scene: Phaser.Scene, b: DecalBake, budgetMs = DECA
     return true;
   }
   if (!runDecalBake(b, budgetMs)) return false;
+  repairIfWiped(b);
   let first = true;
   addGeneratedTexture(
     scene,
