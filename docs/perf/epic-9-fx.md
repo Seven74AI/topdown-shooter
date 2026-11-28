@@ -277,3 +277,20 @@ Reading (budget: FPS within 2 of master, p95 within one display tick of master's
   a 1.07 MB lossless WebP downloaded in the background at boot. Release dist +1 123 176 bytes (6 592 255 → 7 715 431).
 - **Not measured:** the story's "4 burning cars and 8 blasts in 2 s" scene (the release build exposes no hook to place
   blasts; no harness scene has 4 cars); `stage3` has 2 cars and `fx` a blast about every 1.5 s. A real phone / GPU.
+
+### Story 9.17: four burning cars and eight blasts in 2 s (AC 7, review L2)
+
+`docs/art/9-17/perfCarsBlasts.cjs` on DEV servers (the release build has no hook to place fires or blasts): master
+`b77b602` (port 5418, its own worktree and `@topdown` links) vs the branch working tree (5417; rounds 2–3 include the
+H1 fix). `?stress=150&stressstage=3`, then `world.decay.fires` replaced by four 2 m zones round the survivor (all on
+screen; no car under them, so FI-R lays out the page's 4.5 × 2 m car at each zone), then a 4 s frame count during which
+8 blasts (launcher / mine alternating, 2.5 m) go off in the first 2 s within 4 m through `ExplosionView.blast`. 844 ×
+390, DPR 2, 3 rounds, order reversed every other round, load 1.4–2.1. Every row: 4 fires, 8 blasts started. A 4 s
+window holds only 23–31 frames here (dev build, software GL), so p95 moves in whole frames.
+
+| CPU | master avg FPS (r1 / r2 / r3) | mean | p95 ms | branch avg FPS (r1 / r2 / r3) | mean | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1× | 6.9 / 7.3 / 7.5 | 7.2 | 166.7 | 7.1 / 7.1 / 7.5 | 7.2 | 161.2 |
+| 4× | 5.8 / 6.0 / 5.8 | 5.9 | 205.6 | 5.9 / 5.6 / 5.9 | 5.8 | 200.0 |
+
+Within the budget (FPS −0.1 … 0, p95 at or under master's).
