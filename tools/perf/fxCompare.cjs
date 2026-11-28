@@ -7,12 +7,12 @@
 //
 //   NODE_PATH=$(npm root -g) node tools/perf/fxCompare.cjs master=dist:/tmp/dist-master branch=dist:/tmp/dist-branch [rounds=3]
 //
-// Scenes: `stress` = `?stress=150` (stage 1), `fx` = `?stress=150&stressstage=3&stressfx=1` (the stage-3 rain wave, a
+// Scenes: `stress` = `?stress=150` (stage 1), `stage3` = `?stress=150&stressstage=3` (the rain wave, no bots), `fx` = `?stress=150&stressstage=3&stressfx=1` (the stage-3 rain wave, a
 // bot Flamethrower and a bot Grenade Launcher firing at the crowd all run, every FX view on; a build without
 // `?stressfx` ignores it and shows stage 3 alone: say so in the table). Rates 1× and 4× (CDP throttle). Rounds: 3,
 // the target order reversed every other round. Prints one JSON line per row, then the averages per target / scene /
 // rate (average FPS, frame-time p95) and the machine (cores, `uptime` load averages at the start and the end).
-// Env: RATES=1,4  SCENES=stress,fx  WARM_MS / COUNT_MS (8000 / 12000)  QUERY=&fx=low (extra switches for every page).
+// Env: RATES=1,4  SCENES=stress,stage3,fx  WARM_MS / COUNT_MS (8000 / 12000)  QUERY=&fx=low (extra switches for every page).
 const { chromium } = require("playwright");
 const os = require("os");
 const { execSync } = require("child_process");
@@ -23,6 +23,7 @@ const COUNT_MS = Number(process.env.COUNT_MS || 12000);
 const QUERY = process.env.QUERY || "";
 const SCENES = {
   stress: { query: "?stress=150", stage: 1 },
+  stage3: { query: "?stress=150&stressstage=3", stage: 3 },
   fx: { query: "?stress=150&stressstage=3&stressfx=1", stage: 3 },
 };
 
@@ -59,7 +60,7 @@ async function main() {
   const roundsArg = args.find((a) => a.startsWith("rounds=")) || args.find((a) => /^\d+$/.test(a));
   const rounds = Number(roundsArg ? roundsArg.replace("rounds=", "") : 3);
   const rates = (process.env.RATES || "1,4").split(",").map(Number);
-  const scenes = (process.env.SCENES || "stress,fx").split(",");
+  const scenes = (process.env.SCENES || "stress,stage3,fx").split(",");
   const machine = { cores: os.cpus().length, start: uptime() };
   console.error(`[fxCompare] ${machine.cores} cores; ${machine.start}`);
   const rows = [];
