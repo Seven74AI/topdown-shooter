@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { addGeneratedTexture } from "../city/canvasTexture";
+import { addGeneratedTexture, isPlaceholderTexture } from "../city/canvasTexture";
 import type { FxFrame } from "./fxKitCore";
 
 /**
@@ -155,11 +155,12 @@ export function loadFxAtlases(scene: Phaser.Scene, start = true): void {
 /**
  * The per-run decision (B2): true when the family's atlas texture `fx_<family>` exists or can be made now from the
  * landed image; false while it is downloading, when it failed, or when this build has no such family. Call it ONCE
- * per view per run (at the view's creation) and keep the answer.
+ * per view per run (at the view's creation) and keep the answer. A texture that failed to be made and became the
+ * Story 13.10a placeholder (1 × 1, nothing on screen) is not ready: the family fails (one warning), today's effects.
  */
 export function fxAtlasReady(scene: Phaser.Scene, family: string): boolean {
   const key = fxTextureKey(family);
-  if (scene.textures.exists(key)) return true;
+  if (scene.textures.exists(key)) return usableAtlas(family, scene.textures.get(key));
   const e = byFamily.get(family);
   if (!e) return false;
   const s = slotOf(family);
@@ -186,7 +187,15 @@ export function fxAtlasReady(scene: Phaser.Scene, family: string): boolean {
       for (const [name, f] of Object.entries(e.meta.frames)) t.add(name, 0, f.x, f.y, f.w, f.h);
     },
   );
-  return tex !== null || scene.textures.exists(key);
+  if (tex) return usableAtlas(family, tex);
+  return scene.textures.exists(key) && usableAtlas(family, scene.textures.get(key));
+}
+
+/** 13.10a L3: false (and the family failed, one warning) when `tex` is a placeholder; true otherwise. */
+function usableAtlas(family: string, tex: object): boolean {
+  if (!isPlaceholderTexture(tex)) return true;
+  if (slotOf(family).state !== "failed") fail(family, "its texture could not be made");
+  return false;
 }
 
 /**
