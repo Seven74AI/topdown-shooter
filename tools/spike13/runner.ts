@@ -137,7 +137,7 @@ async function startServer(publicOrigin: string | null): Promise<void> {
 // ---- the Simulator ----
 const simctl = (...a: string[]): string => {
   try {
-    return execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", timeout: 120_000 });
+    return execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", timeout: 240_000 });
   } catch (e) {
     say(`simctl ${a.join(" ")} failed: ${String(e).slice(0, 300)}`);
     return "";
@@ -254,6 +254,25 @@ async function main(): Promise<void> {
     await waitKey("F6_created", 60_000);
     await sleep(3000);
     shot("08-online-refused");
+  }
+  simctl("terminate", UDID, BUNDLE);
+  await sleep(2000);
+
+  // ===== Phase D: solo Practice (F9 HUD + shop in a build phase; F2 without ?stress: is the texture failure stress-only?) =====
+  phase = "D";
+  if (await boot("D")) {
+    await sleep(8000);
+    shot("01-start-screen");
+    cmd("goto", "solo&debug=1");
+    await waitKey("F2", 120_000);
+    await sleep(15_000);
+    shot("10-solo-hud");
+    cmd("state");
+    await waitKey("state", 60_000);
+    cmd("shop");
+    await waitKey("F9_shop", 90_000);
+    shot("11-solo-shop");
+    await waitKey("F2_done", 120_000);
   }
   simctl("terminate", UDID, BUNDLE);
   await sleep(2000);

@@ -73,7 +73,7 @@ jobs:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
           xcrun simctl spawn "$UDID" log stream --level debug --style compact \
-            --predicate 'eventMessage CONTAINS "SPIKE13" OR eventMessage CONTAINS "WebContent" OR process == "App"' > spike-out/oslog.txt 2>&1 &
+            --predicate 'eventMessage CONTAINS "SPIKE13" OR eventMessage CONTAINS "jetsam" OR eventMessage CONTAINS "GPU process"' > spike-out/oslog.txt 2>&1 &
           LOGPID=$!
           npx tsx tools/spike13/runner.ts --udid "$UDID" --bundle io.sevend.hordes.spike --out "$PWD/spike-out"
           kill $LOGPID || true

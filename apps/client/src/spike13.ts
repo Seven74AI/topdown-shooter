@@ -270,6 +270,10 @@ async function run(game: Phaser.Game, cmd: { op: string; arg?: string }): Promis
       location.replace(`${import.meta.env.BASE_URL}?stress=${cmd.arg ?? "150"}&debug=1`);
       return;
     }
+    case "goto":
+      // SPIKE-13-1: reload with a query (e.g. `solo&debug=1`)
+      location.replace(`${import.meta.env.BASE_URL}?${cmd.arg ?? ""}`);
+      return;
     case "eval":
       return out("eval", String(cmd.arg ? (0, eval)(cmd.arg) : null));
     default:
@@ -288,7 +292,7 @@ export function runSpike13(game: Phaser.Game): void {
   game.canvas.addEventListener("webglcontextrestored", () => setTimeout(() => out("F10_contextrestored", { gfx: gfxStatus.line(), rebuilds: textureRegistry.rebuildCount, textures: textureRegistry.keys().length }), 500));
   window.addEventListener("unhandledrejection", (e) => out("rejection", err(e.reason)));
   out("boot", { href: location.href, sinceNavMs: Math.round(performance.now()), ctl: CTL });
-  if (location.search.includes("stress=")) {
+  if (location.search.includes("stress=") || location.search.includes("solo")) {
     // F2 sampling: every 3 s, 12 samples (36 s)
     void (async () => {
       for (let i = 0; i < 15; i++) {
