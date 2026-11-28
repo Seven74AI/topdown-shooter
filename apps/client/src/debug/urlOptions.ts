@@ -26,6 +26,17 @@ export interface UrlOptions {
    */
   stressFx: boolean;
   /**
+   * `?stressfx=gun` (Story 9.16 AC 10, release-safe, only with `?stress`): the gunfire firefight. Four bot survivors
+   * (SMG, Shotgun, Assault Rifle, Chainsaw) hold fire at the crowd (`?stress=150&stressfx=gun`): muzzle flashes,
+   * rounds, hits, blood, sparks.
+   */
+  stressGunfire: boolean;
+  /**
+   * `?stressfx=gunkill` (Story 9.16 review L3, with `?stress`): the same firefight, but the Walkers can die (kill blood
+   * pools and drops pile up); the crowd is topped back up to `?stress` every frame.
+   */
+  stressGunKill: boolean;
+  /**
    * `?loadout=pistol,machete` (Story 1.12, release-safe): the starting two weapons, or null. Ids are
    * only shape-checked here; the game keeps those that exist in balance. Story 5.1: each may carry
    * an upgrade level, `?loadout=smg:3,machete:2` (solo only; `validLoadout` maps a bad level to 1).
@@ -216,6 +227,8 @@ export function parseUrlOptions(search: string, dev: boolean = import.meta.env.D
     stress,
     stressFire: stressFireRaw !== null && TRUE_VALUES.has(stressFireRaw.trim().toLowerCase()),
     stressFx: stress !== null && stressFxRaw !== null && TRUE_VALUES.has(stressFxRaw.trim().toLowerCase()), // Story 9.6
+    stressGunfire: stress !== null && stressFxRaw !== null && ["gun", "gunkill"].includes(stressFxRaw.trim().toLowerCase()), // Story 9.16
+    stressGunKill: stress !== null && stressFxRaw !== null && stressFxRaw.trim().toLowerCase() === "gunkill", // 9.16 review L3
     loadout: parseLoadout(q.get("loadout")),
     tune: tuneRaw !== null && TRUE_VALUES.has(tuneRaw.trim().toLowerCase()),
     solo: soloRaw !== null && TRUE_VALUES.has(soloRaw.trim().toLowerCase()),

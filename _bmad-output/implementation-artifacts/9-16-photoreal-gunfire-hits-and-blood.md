@@ -1,6 +1,10 @@
+---
+baseline_commit: be2f172
+---
+
 # Story 9.16: Photoreal gunfire, hits and blood
 
-Status: ready-for-dev
+Status: review
 
 <!-- Written 2026-11-28 with gds-create-story from the real code and the approved group-5 page (docs/art/photoreal-5,
      family "gunfire": src/gunfire*.ts). Correct-course: sprint-change-proposal-2026-11-28-photoreal-fx.md. After 9.6. -->
@@ -106,14 +110,14 @@ no allocation per frame or per event, today's look kept as the per-run fallback 
 
 ## Tasks / Subtasks
 
-- [ ] T1 `docs/art/photoreal-5/src/atlas/gunfire.atlas.ts`: imports the picked looks' bake, exports frames; `npm run art:fx`.
-- [ ] T2 Muzzle + shotgun (AC 1, 2): FxView `muzzle()` / `blast()` → pooled sprites; smoke and dust pools; weaponLook.
-- [ ] T3 Rounds (AC 3): ProjectileView head + tail; turret speed from `buildings.json`.
-- [ ] T4 Hit + kill (AC 4, 5): ZombieView `flash()` (lit, not FILL), FxView exit jet, drops, pools; kill-direction array.
-- [ ] T5 Trail (AC 6): BloodTrailView smears + prints.
-- [ ] T6 Melee + saw (AC 7, 8): FxView swing → sweep frames; `meleeFx.ts SparkPool` drawn as streaks; saw blood.
-- [ ] T7 Buildings (AC 9): outlines from footprints, jaws, print, halves, splinters by material.
-- [ ] T8 Caps in `controls.json` + schema; `fxQuality.fxLow()` halving; tests; gallery; readability sheet 156–165;
+- [x] T1 `docs/art/photoreal-5/src/atlas/gunfire.atlas.ts`: imports the picked looks' bake, exports frames; `npm run art:fx`.
+- [x] T2 Muzzle + shotgun (AC 1, 2): FxView `muzzle()` / `blast()` → pooled sprites; smoke and dust pools; weaponLook.
+- [x] T3 Rounds (AC 3): ProjectileView head + tail; turret speed from `buildings.json`.
+- [x] T4 Hit + kill (AC 4, 5): ZombieView `flash()` (lit, not FILL), FxView exit jet, drops, pools; kill-direction array.
+- [x] T5 Trail (AC 6): BloodTrailView smears + prints.
+- [x] T6 Melee + saw (AC 7, 8): FxView swing → sweep frames; `meleeFx.ts SparkPool` drawn as streaks; saw blood.
+- [x] T7 Buildings (AC 9): outlines from footprints, jaws, print, halves, splinters by material.
+- [x] T8 Caps in `controls.json` + schema; `fxQuality.fxLow()` halving; tests; gallery; readability sheet 156–165;
   stills beside `compare.html` in `docs/art/9-16/`; perf.
 
 ## Dev Notes
@@ -206,8 +210,108 @@ own ports, `gate:fast` + `test:slow` for touched areas, a real-browser check, sa
 
 ### Agent Model Used
 
+Claude (cloud builder session, gds-dev-story).
+
 ### Debug Log References
+
+- Browser (Playwright + preinstalled Chromium, own Vite port 5391, PID-only kills): `?stress=150&stressfx=gun` (the
+  firefight), `?solo` stills stepped by hand at 60 Hz (`docs/art/9-16/shots.cjs`), sleep / wake, `?fx=low`.
+- First browser pass: the lit flash as a SCREEN tint at 0xe6 / 0x70 turned flashed zombies flat white (type lost); ADD
+  tint + HT-G's own fade fixed it (B3). A Brute half-drawn in one still was its sheet still baking on a cold dev server
+  (not 9.16; the rerun is clean). Diagonal "cuts" in two hand-stepped firefight stills did not appear in real-time
+  captures (a stepping artifact of the stress scene; the committed stills are solo, checked one by one).
+- `GunfireFx` halved its caps through the URL reader instead of the run's `low` flag (caught by the view test; fixed).
+
+### Builder decisions (for the reviewer)
+
+- **B1 (kill direction): no wire change.** Probe of `apps/server/src/net/eventInterest.ts:89-101`: only NON-killing
+  blast and turret hits are made local; a killing hit stays global (both branches test `events[i + 1]` is its
+  `zombie.killed`). So a client always gets the kill's hit in the same drain. Net kinds 87–89 unused; no protocol
+  bump (NR-3 n/a). `bloodFx.ts › KillDirs` (per slot, frame-stamped), `SawSwings` + `PendingKills` (a quiet Chainsaw
+  kill comes BEFORE its `melee.swung` in the tick: the kill waits for the frame's end and takes the swing that reaches
+  it), else `seededTurn`.
+- **B2 caps:** `maxGunSmoke` 24, `maxShotDust` 32, `maxHitDrops` 64, `maxBloodPools` 200, `maxSawSplats` 24,
+  `maxSplinters` 48 in `controls.json › fx` (schema with defaults: keep-both friendly), all halved by `?fx=low`.
+  `balance.version` changed: only `carCorner.test.ts` pins a digest that moved (re-pinned with a note).
+- **B3 lit flash: the tint alone** (no second image): `TintModes.ADD` with one grey per corner (front 0x90 on the
+  shot's side, back 0x28), dimming 1 → 0.45 over the flash (HT-G's own 1 → 0.45). SCREEN was tried first and lost the
+  type at SMG rate (flat white); ADD keeps the picture's detail. Cost: 4 numbers per flashing zombie per frame.
+- **B4 kill drops: a ring of 300** (6 per kill × 50 kills, halved under low), not baked (the pool picture keeps its
+  own satellites; the thrown drops point downrange).
+- **B5:** `bloodFx.ts` is pure (KillDirs, SawSwings, PendingKills, seededTurn, poolGeometry) for 9.5.
+- **B6 one palette:** every blood picture is baked from `gunfire-art.ts › BLOOD_*` (= `fxKit.BLOOD`); today's four
+  bloods remain only in the fallback path.
+- **Atlas page:** imports the looks' drawing code (`gunfire-art.ts`, `gunfire-g-art.ts`, `kit.ts`) and repeats each
+  picked look's `bake()` calls with the same seeds, instead of importing the card modules: those pull in `relit.ts`
+  (the client's whole character pipeline, context bodies only), which would make this atlas's drift check fail on
+  every character change. The ML-A sweeps are clipped at R there (`tools/checks/gunfireAtlas.test.ts` proves no pixel
+  past R); BF-A's metal chips are added for metal buildings.
+- **BT-G:** 400 images = 200 steps × (smear + print) (today's ring size), + a 64-image gloss ring (ADD, the gloss
+  dries in 2 s).
+- **BF-G:** the wreck halves only for the wood-built barricades (wood, reinforced: BF-G only baked a wood barricade's
+  halves, and tinted grey they still read as logs); a metal barricade and every other building throw metal pieces
+  and dust. The sold "ghost" is today's pale rectangle (lifting, fading, no tween) + BF-G's print; the building's own
+  picture would need the lazily relit wall sheets (not done: a designer may ask for it).
+- **SG-G:** `blast()` and `BLAST_M` stay only for the fallback path (9.6 B2 keeps today's look as the per-run fallback),
+  so `weaponLook.ts` is unchanged. The pellet dust comes from `ProjectileView` when a drawn pellet's slot ends; a
+  pellet that hits within its first tick (point-blank into a crowd) is never drawn and kicks no dust (it shows as a
+  hit). The grenade launcher's flash uses the round shotgun bloom shape × 1.4 (no launcher shape on the page).
+- **ZombieView:** `flashLit` next to `flash()`, the crossfade top copying the lit tint, and `litFade` in the per-zombie
+  loop (a little more than "flash() only"; no visibility code touched).
+- **CS-A:** one wet smear per running saw (8 slots), extended while it bites within 0.6 m / 300 ms.
+- `?stressfx=gun` (release-safe, only with `?stress`): the firefight (SMG, Shotgun, Assault Rifle, Chainsaw bots);
+  `tools/perf/fxCompare.cjs` gained the `gun` scene.
+- Fixed in passing: `FxView.destroy` now destroys the sold footprints and snap rings (test).
+- `fxAtlases.test.ts`: "the build ships no family atlas in 9.6" became "only the 9.16–9.22 families (9.16: gunfire)".
 
 ### Completion Notes List
 
+- T1 `gunfire.atlas.ts` → `npm run art:fx`: 91 frames, 2037 × 242, 235 KB lossless WebP; drift check green.
+- T2–T7 `GunfireFx.ts` (Phaser, pooled parts) on `fxParts.ts` (pure motion: move / arc / orbit / grow / fades /
+  frames, `PoolCore` slots) + `FxPartsView.ts`; FxView asks `fxAtlasReady` once in its constructor and routes the
+  events to `GunfireFx` for the run, else today's code. `ProjectileView` (TR-G head + tail, 2 images per slot) and
+  `BloodTrailView` (BT-G) each ask once too. No tween, no `Array.find`, no allocation per event or frame in the new
+  path (reused `PartSpec`, typed arrays; frames looked up once).
+- T8 caps + schema; tests: `gunfire.test.ts` (16: parts curves, kill direction, saw match, seeded turn, pool
+  geometry, tail = speed / 60, print alternation, splinter faces, muzzle shapes, lit corners, anchor origin),
+  `gunfireViews.test.ts` (14: FxView both paths, MZ-A frames over 50 ms, SG-G bloom + dust, HT-G, BL-G direction for a
+  hit kill / a quiet saw kill / a trap kill, ML-A timings, CS-A last-24 splats + smear, BF-G, `?fx=low` halving,
+  destroy; ProjectileView both paths + pellet end; BloodTrailView prints alternating + fog rule + 5 s fade),
+  `tools/checks/gunfireAtlas.test.ts` (frames present; ML-A sweep pixels ≤ R).
+- Readability sheet 156–165 + key; stills `docs/art/9-16/readability/*-phone.png` / `*-small.png` (+ README).
+- Browser: every look seen in the game; sleep / wake: no error, the effects clock doesn't jump; `?fx=low` caps halved
+  in the real page (smoke 12, pools 100, splinters 24 …).
+- **Not verified:** a real phone or GPU; an online 2-client run (the cosmetic projectile pool feeds the same
+  `ProjectileView`; not run with a server here); the designer's eye on the Brute's lit flash (its riot armour reads
+  yellow-lime under the ADD tint) and on the sold ghost (today's rectangle).
+
 ### File List
+
+- `docs/art/photoreal-5/src/atlas/gunfire.atlas.ts` (new)
+- `apps/client/src/render/fx/atlas/gunfire.webp`, `gunfire.json` (new, generated)
+- `apps/client/src/render/GunfireFx.ts`, `FxPartsView.ts`, `fxParts.ts`, `bloodFx.ts`, `gunFx.ts` (new)
+- `apps/client/src/render/FxView.ts`, `ProjectileView.ts`, `BloodTrailView.ts`, `ZombieView.ts`
+- `apps/client/src/render/gunfire.test.ts`, `gunfireViews.test.ts` (new), `fx/fxAtlases.test.ts`
+- `apps/client/src/scenes/GameScene.ts`, `bootStreetProps.test.ts`
+- `apps/client/src/debug/stressScenario.ts`, `urlOptions.ts`
+- `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts`, `zombies/carCorner.test.ts`
+- `tools/checks/gunfireAtlas.test.ts` (new), `tools/perf/fxCompare.cjs`
+- `docs/art/9-16/shots.cjs`, `README.md`, `readability/156…165-{phone,small}.png` (new)
+- `docs/playtests/milestone-1/readability-sheet.md`, `readability-key.md`, `docs/perf/epic-9-fx.md`
+- `_bmad-output/implementation-artifacts/9-16-photoreal-gunfire-hits-and-blood.md`
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh cloud session (light review, one checker), 2026-11-28. **Outcome: APPROVED, three lows.** Fixes
+checked by the main session (no re-review asked).
+
+- [x] **L1 (docs):** `158-phone.png` showed the Brute cut by straight edges. Cause: 9.13's character pictures bake band
+  by band; the Brute's attack poses are paged in on demand and were still baking. Fix: `shots.cjs` now waits for every
+  character sheet (`charBakeProgress`) before any scene; 158 uses Walkers, a Runner and a Crawler (no Brute), and the
+  Brute's lit flash is a real-time picture, `docs/art/9-16/brute-flash-none-fill-lit.png` (no flash / today's FILL /
+  9.16), linked from the key. Readability key 158 updated.
+- [x] **L2:** `FxView.destroy` and `snaps`: no change needed. `this.snaps.length = 0;` is already there (FxView.ts:488 at
+  the reviewed head 6d4ef37; the line predates 9.16). The test `destroy() destroys every object` covers it.
+- [x] **L3 (perf):** new scene `?stressfx=gunkill` (the firefight where Walkers die, refilled to 150) and its row in
+  `docs/perf/epic-9-fx.md`: 1× 10.4 → 9.1 FPS, p95 +1 tick; 4× 7.0 → 6.6 FPS, p95 +1 tick: inside AC 8, the tightest
+  9.16 row. `urlOptions.test.ts` covers the switch; `fxCompare.cjs` gains the `gunkill` scene.
