@@ -42,6 +42,10 @@ const BIT_SHADOW_DEPTH = 1.581;
 const PUFF_FRAMES = ["fx_matter_puff0_0", "fx_matter_puff0_1", "fx_matter_puff0_2", "fx_matter_puff1_0", "fx_matter_puff1_1", "fx_matter_puff1_2"] as const;
 const BILE_FRAMES = ["fx_matter_bile_0", "fx_matter_bile_1", "fx_matter_bile_2", "fx_matter_bile_3"] as const;
 const SCRAP_FRAMES = ["fx_matter_scrap_0", "fx_matter_scrap_1", "fx_matter_scrap_2"] as const;
+/** Review L1: a full cloud keeps its slot unless a challenger is closer by more than this (m). */
+const GAS_FULL_HYSTERESIS_M = 1;
+/** Review L3: the off-screen cull's margin past R (m): the break-up wisps reach ≈ 1.4 m past it (0.8 m wide at 1.17 R). */
+const GAS_CULL_MARGIN_M = 1.5;
 /** Clouds that may show their burst puffs / break-up wisps in the same frame (16 images each; more share the oldest). */
 const PUFF_CLOUDS = 8;
 const WIND_L = Math.hypot(FX_WIND.x, FX_WIND.y);
@@ -120,6 +124,7 @@ export class BloaterView {
       this.nWisps = low ? GA_WISPS >> 1 : GA_WISPS;
       this.maxFull = low ? maxGasFull >> 1 : maxGasFull;
       this.full = new Uint8Array(fx.maxClouds);
+      this.wasFull = new Uint8Array(fx.maxClouds);
       this.cdist = new Float64Array(fx.maxClouds);
       fx.look = { drops: low ? BX_DROPS >> 1 : BX_DROPS, scraps: low ? BX_SCRAPS - 1 : BX_SCRAPS, puffs: 0, tailS: GAS_LOOK_TAIL_S, inside: true };
       const key = fxTextureKey(MATTER_FX_FAMILY);
@@ -177,6 +182,8 @@ export class BloaterView {
   private maxFull = 0;
   private full = new Uint8Array(0);
   private cdist = new Float64Array(0);
+  /** Review L1: last frame's full clouds (they keep their slot unless a challenger is `GAS_FULL_HYSTERESIS_M` closer). */
+  private wasFull = new Uint8Array(0);
   private nWisps = 0;
   private readonly cl: CloudImages[] = [];
   private readonly puffs: FrameImage[] = [];
@@ -323,12 +330,14 @@ export class BloaterView {
     // B13: on-screen clouds by distance to the camera centre; the nearest `maxFull` get all six layers
     const n = fx.maxClouds;
     for (let c = 0; c < n; c++) {
+      this.wasFull[c] = this.full[c] as number;
       this.full[c] = 0;
       const t = fx.cloudAge(c, nowS);
       const dx = (fx.cloudX[c] as number) - camX;
       const dy = (fx.cloudY[c] as number) - camY;
-      const on = fx.cloudOn[c] === 1 && t >= 0 && t < gasS + GAS_LOOK_TAIL_S && Math.abs(dx) < halfW + R + 0.5 && Math.abs(dy) < halfH + R + 0.5;
-      this.cdist[c] = on ? dx * dx + dy * dy : -1;
+      const on = fx.cloudOn[c] === 1 && t >= 0 && t < gasS + GAS_LOOK_TAIL_S && Math.abs(dx) < halfW + R + GAS_CULL_MARGIN_M && Math.abs(dy) < halfH + R + GAS_CULL_MARGIN_M;
+      // review L1: ranked by distance, less the hysteresis for last frame's full clouds (no flip-flop at a tie)
+      this.cdist[c] = on ? Math.max(0, Math.sqrt(dx * dx + dy * dy) - (this.wasFull[c] === 1 ? GAS_FULL_HYSTERESIS_M : 0)) : -1;
     }
     for (let f = 0; f < this.maxFull; f++) {
       let best = -1;

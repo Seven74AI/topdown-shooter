@@ -304,6 +304,16 @@ describe("Story 9.19 AcidView: AC-N with the atlas, today's without (the per-run
     expect(xs.size).toBeLessThanOrEqual(8);
     expect(v.photoVisible()).toBeLessThanOrEqual(12 * 5 + 8 * 9);
   });
+  it("review L2: a fading scar gives up its froth group to a live puddle", () => {
+    const { fs, fx, v } = acidScene();
+    for (let i = 0; i < 8; i++) fx.handle({ type: "acid.splashed", puddleId: i, x: i * 0.5, y: 0, hitPlayerId: null }, 0);
+    fx.handle({ type: "acid.splashed", puddleId: 99, x: 30, y: 0, hitPlayerId: null }, 1);
+    v.update(1.5, 0, 0);
+    expect(visible(fs).some((o) => o.frame.startsWith("fx_matter_froth_") && o.x > 25)).toBe(false); // 8 nearer live ones
+    v.update(END + 0.45, 0, 0); // the 8 near ones ended 0.45 s ago (vapour over, scars still fading)
+    expect(visible(fs).some((o) => o.frame.startsWith("fx_matter_mark_") && o.x < 5)).toBe(true);
+    expect(visible(fs).some((o) => o.frame.startsWith("fx_matter_froth_") && o.x > 25)).toBe(true);
+  });
   it("AC 5: in a blackout the ghost is the zone picture at the ghost strength; the charred mark has none", () => {
     const { fs, fx, v } = acidScene();
     fx.handle({ type: "acid.splashed", puddleId: 2, x: 4, y: 4, hitPlayerId: null }, 0);
@@ -394,6 +404,35 @@ describe("Story 9.19 BloaterView: BX-G + GA-M with the atlas, today's without", 
       v.update(world, 1.6, 100, 100, 10, 5);
       expect(visible(fs).filter((o) => /gasinner|fog_|gasfront|gasbody|gasrim/.test(o.frame))).toHaveLength(0);
     }
+  });
+  it("review L1: no tier flip-flop at a tie (6 clouds, the camera nudged ±2 cm a frame)", () => {
+    const { fs, fx, v } = gasScene();
+    const at: [number, number][] = [[0, 0], [-3.5, 2], [3.5, -2], [-7, 0], [7, 0], [0, -9.5]];
+    for (const [x, y] of at) fx.burst(x, y, 0);
+    let prev = "";
+    let flips = 0;
+    for (let f = 0; f < 60; f++) {
+      const t = 1 + f / 60;
+      v.update(world, t, f % 2 ? 0.02 : -0.02, 0, 40, 20);
+      const key = visible(fs)
+        .filter((o) => o.frame === "fx_matter_gasinner_0")
+        .map((o) => `${o.x},${o.y}`)
+        .sort()
+        .join(";");
+      if (prev && key !== prev) flips++;
+      prev = key;
+    }
+    expect(flips).toBe(0);
+    // a challenger more than 1 m closer still takes the slot
+    v.update(world, 2.1, 6, 0, 40, 20);
+    const xs = visible(fs).filter((o) => o.frame === "fx_matter_gasinner_0").map((o) => o.x);
+    expect(xs).toContain(7);
+  });
+  it("review L3: a cloud just off screen still shows its break-up wisps (the cull's margin covers them)", () => {
+    const { fs, fx, v } = gasScene();
+    fx.burst(10 + GAS_R + 1.2, 0, 0);
+    v.update(world, GAS_S + 0.1, 0, 0, 10, 5);
+    expect(visible(fs).filter((o) => o.frame === "fx_matter_gaswisp_0").length).toBeGreaterThan(0);
   });
   it("AC 8 (Q5): the blackout copy is G's rim at the ghost strength, no ring", () => {
     const { fs, fx, v } = gasScene();

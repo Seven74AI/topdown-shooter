@@ -14,6 +14,7 @@ import {
   ACID_IMPACT_M,
   ACID_LOOK_TAIL_S,
   ACID_SIZE,
+  ACID_VAPOUR_END_S,
   ACID_STRANDS,
   ACID_STRAND_LIFE_S,
   ACID_STRAND_START_S,
@@ -252,7 +253,8 @@ export class AcidView {
     const n = fx.maxLooks;
     for (let i = 0; i < n; i++) {
       this.picked[i] = 0;
-      if (fx.lookId[i] === -1) {
+      // review L2: a puddle whose froth and vapour are over (its scar is fading) takes no froth group
+      if (fx.lookId[i] === -1 || nowS - (fx.lookEndS[i] as number) >= ACID_VAPOUR_END_S) {
         this.dist[i] = Infinity;
         continue;
       }
