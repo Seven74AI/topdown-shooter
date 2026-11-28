@@ -227,6 +227,16 @@ export const STRESS_FX_BOTS: readonly (readonly [id: string, weapon: WeaponId])[
 ];
 /** How far each bot stands from my survivor (m, left / right). */
 export const STRESS_FX_BOT_OFFSET_M = 1.2;
+/**
+ * Story 9.16 (AC 10) `?stressfx=gun`: the gunfire firefight's four bots (SMG, Shotgun, Assault Rifle, Chainsaw), two
+ * each side of mine (1.2 and 2.4 m).
+ */
+export const STRESS_GUN_BOTS: readonly (readonly [id: string, weapon: WeaponId])[] = [
+  ["stress_gun_smg", "smg"],
+  ["stress_gun_shotgun", "shotgun"],
+  ["stress_gun_rifle", "assault_rifle"],
+  ["stress_gun_saw", "chainsaw"],
+];
 
 /**
  * Adds the `?stressfx` bots round (x, y) with their weapons (before the Walkers spawn). Each frame `drive` aims each
@@ -237,10 +247,15 @@ export class StressFxBots {
   private readonly inputs: { -readonly [K in keyof PlayerInput]: PlayerInput[K] }[] = [];
   readonly ids: readonly string[];
 
-  constructor(world: World, x: number, y: number) {
+  /** Story 9.16 review L3 (`?stressfx=gunkill`): the crowd topped back up to `walkers` in `view` each frame (null: off). */
+  refill: { walkers: number; view: ViewRect; x: number; y: number } | null = null;
+
+  constructor(world: World, x: number, y: number, bots: readonly (readonly [id: string, weapon: WeaponId])[] = STRESS_FX_BOTS) {
     const ids: string[] = [];
-    STRESS_FX_BOTS.forEach(([id, weapon], i) => {
-      const p = addPlayer(world, id, x + (i === 0 ? -STRESS_FX_BOT_OFFSET_M : STRESS_FX_BOT_OFFSET_M), y, {});
+    bots.forEach(([id, weapon], i) => {
+      // left, right, then further left / right (Story 9.16's four bots)
+      const off = STRESS_FX_BOT_OFFSET_M * (1 + (i >> 1)) * (i % 2 === 0 ? -1 : 1);
+      const p = addPlayer(world, id, x + off, y, {});
       setLoadout(world.balance, p.loadout, [weapon, null]);
       ids.push(id);
       this.inputs.push({ ...NEUTRAL_INPUT });
@@ -250,6 +265,8 @@ export class StressFxBots {
 
   /** Aims and fires every bot for the next steps. Returns how many aimed at a zombie. */
   drive(world: World): number {
+    const r = this.refill;
+    if (r && world.zombies.aliveCount < r.walkers) spawnInView(world, "walker", r.walkers - world.zombies.aliveCount, r.view, r.x, r.y);
     let aimed = 0;
     for (let i = 0; i < this.ids.length; i++) {
       const id = this.ids[i] as string;

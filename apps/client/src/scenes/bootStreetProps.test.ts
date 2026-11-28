@@ -126,8 +126,7 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
   it("starts the download and, on startOnline during the title (8.1 resume), starts the run at once while it loads", () => {
     const f = makeBoot(textures);
     f.boot.create();
-    // the street props, plus the FX atlases shipped (Story 9.6: each family's `fx_<family>_src`, from 9.18 on)
-    expect(f.queued.filter((k) => !/^fx_[a-z0-9]+_src$/.test(k))).toEqual([STREET_PROPS_KEY]);
+    expect(f.queued.filter((k) => !k.startsWith("fx_"))).toEqual([STREET_PROPS_KEY]); // Story 9.16: the FX atlases (9.6) load beside it
     expect(streetPropsState()).toBe("loading");
     const session = {} as NetSession;
     uiStore.request("startOnline", session);
