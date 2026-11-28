@@ -4241,7 +4241,7 @@ So that I know the real cost of the app before Epic 13 starts, and nothing built
 
 ### Story 13.10: A failed texture never blacks out the game
 
-(Added 2026-11-28 from the 13.1 spike (`docs/native/spike-13-1.md` F10, review M1–M2). Runs first in Epic 13. Step 1 also protects the browser game, so the designer may pull it before v1.)
+(Added 2026-11-28 from the 13.1 spike (`docs/native/spike-13-1.md` F10, review M1–M2). Runs first in Epic 13. **The first AC block (resilience) is Story 13.10a, pulled before v1 by the designer 2026-11-28** ("Ok go"; story file `13-10a-a-failed-texture-never-blacks-out-the-game.md`: it removes the full-canvas `getImageData` that throws, plus a catch → retry → placeholder net). 13.10 keeps the diagnosis and real-iPhone blocks.)
 
 As a player on an iPhone (app or Safari),
 I want the game to keep running if one code-drawn texture fails,
