@@ -1,6 +1,6 @@
 # Story 9.19: Photoreal acid, Bloater burst and gas
 
-Status: review
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code and the approved group-5 cards AC-N, BX-G, GA-M
      (docs/art/photoreal-5/src/matter-ac-n*.ts, fire-g.ts BX-G, matter.ts GA-M, matter-g*.ts GA-G). Correct-course:
@@ -259,3 +259,14 @@ test that fails on the pre-fix code and passes after: checked by reverting the t
   the pick keeps each slot's last-seen `cloudStartS` (allocated once) and clears `wasFull` when it changed. Test: the
   reviewer's repro (low, 24 slots, slot 0 replaced at 4.9 m with 22 nearer clouds) fails on the previous head and
   passes now. Comment nit fixed: the wisps are up to 1.4 m wide. Checked by the main session under the re-review cap.
+
+### Main session (2026-11-28)
+
+- Light review: APPROVED, with 3 lows, all fixed in 3f82738.
+- Narrow re-review of 3f82738: clean, except one new low (a reused cloud slot inherited the old cloud's `wasFull` bonus).
+- That low was fixed in 41228b0 and checked by the main session under the re-review cap:
+  - the `seenStart` reset runs before the ranking line, in the same loop, so a new burst never gets the old bonus;
+  - the array is allocated once;
+  - matterLook + bloaterFx + acidFx pass (3 files, 40 tests).
+- The designer was shown the B13 tier stills (docs/art/9-19/tier-*.png), for information.
+- PR #56 CI green on 41228b0; merged with a merge commit (d54e726).
