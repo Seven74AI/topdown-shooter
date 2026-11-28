@@ -12,6 +12,8 @@ import {
   startWave,
   step,
   coneScaleAt,
+  molotovConeAt,
+  sdMolotovZone,
   type SimEvent,
   type World,
 } from "@topdown/shared";
@@ -166,6 +168,42 @@ describe("MolotovFires: the client holds the server's zones (Story 5.12)", () =>
     expect(cut!.lightR).toBeCloseTo((0.02 + 0.8) / 2, 9);
     fires.update(0); // back at landing: k = 2 / 4.5
     expect(open!.lightR).toBeCloseTo(((4.5 + 0.8) / 2) * (2 / 4.5), 9);
+  });
+});
+
+describe("Story 9.18 review L: the light of a clipped zone while it grows", () => {
+  it("at k = 0.44 / 0.7 / 1 and clips 0.3 … 4.5 m, the light sits at the DRAWN shape's centroid (fine grid on sdMolotovZone) and its radius is half the drawn length", () => {
+    const cone = molotovConeAt(balance, 2)!;
+    let checked = 0;
+    for (const clip of [0.3, 1, 2, 3, 4.5]) {
+      const fires = new MolotovFires(balance);
+      fires.handle({ type: "molotov.ignited", zoneId: 1, item: 2, x: 10, y: 20, playerId: null, dirX: 0, dirY: 1, clipM: clip }, 0);
+      const z = fires.live[0]!;
+      // the times where k is 2 / 4.5 (landing), ≈ 0.7 and 1
+      for (const t of [0, 0.2, 1.5]) {
+        fires.update(t);
+        const k = z.k;
+        // the drawn shape: the sim's own test at this k and clip, on a 0.02 m grid
+        let n = 0;
+        let su = 0;
+        let umin = Infinity;
+        let umax = -Infinity;
+        for (let u = -1; u <= 4.6; u += 0.02)
+          for (let v = -2.3; v <= 2.3; v += 0.02)
+            if (sdMolotovZone(cone, k, clip, u, v) < 0) {
+              n++;
+              su += u;
+              umin = Math.min(umin, u);
+              umax = Math.max(umax, u);
+            }
+        const centroid = su / n;
+        expect(z.lightX).toBeCloseTo(10, 9);
+        expect(Math.abs(z.lightY - 20 - centroid), `clip ${clip} k ${k.toFixed(2)}`).toBeLessThan(0.04);
+        expect(Math.abs(z.lightR - (umax - umin) / 2), `clip ${clip} k ${k.toFixed(2)}`).toBeLessThan(0.04);
+        checked++;
+      }
+    }
+    expect(checked).toBe(15);
   });
 });
 

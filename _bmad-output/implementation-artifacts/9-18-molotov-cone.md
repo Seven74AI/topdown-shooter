@@ -378,3 +378,24 @@ Builder session (gds-dev-story), 2026-11-28.
 - 2026-11-28: Phase 1 (T1–T5): the cone in the sim, balance, net, bots and shared tests.
 - 2026-11-28: Phase 2 (T6–T8): the MO-R look from the `molotov` atlas, the aim marker, darkness, client tests,
   browser stills (solo and online), perf, readability sheet 174–177. Status → review.
+
+## Senior Developer Review (AI)
+
+- **Reviewer:** fresh-agent full three-layer `gds-code-review` in its own cloud session, on the merged tree
+  (story-9-18 at dd8de51 with master), 2026-11-28. **Outcome: APPROVED** — no high or medium finding; 1 low, 1 nit.
+
+### Action Items
+
+- [x] **[Low] The darkness light of a clipped zone while it grows** (`molotovFx.ts › place` / `centroidOf`): the centroid
+  and half length were computed once for the full shape cut at `clipM` and then scaled by k, but the clip is fixed in
+  metres, so at scale k the drawn shape is the full-size one cut at clip / k (a car 2 m ahead at landing: the light at
+  0.41 m / r 0.62 instead of 0.92 / 1.17). Only in a blackout, in a clipped zone's first second. **Fix:** a per-shape
+  table (once, cached in a WeakMap) of the full-size teardrop's area by column along the throw as prefix sums (0.05 m
+  cells); `place()` reads the centroid of the full shape cut at min(reach, clip / k) in O(1) with no allocation, scales
+  it by k, and lightR = (min(reach, clip / k) + r0) / 2 × k. The open throw keeps the true centroid (the reviewer's
+  midpoint alternative would have moved it). `centroidOf` and the per-zone `cu` / `halfLen` fields are gone.
+  **Test** (`molotovFx.test.ts` › "review L"): clips 0.3 / 1 / 2 / 3 / 4.5 m × k = 0.44 / ≈ 0.7 / 1 against the drawn
+  shape's centroid and length from a 0.02 m grid on the sim's own `sdMolotovZone`, ≤ 0.04 m; red on the old code
+  (clip 0.3 at k 0.44: 0.081 m off), green on the fix.
+- [x] **[Nit]** `MolotovView.ts`: `i === ConeLayer.Scorch ? cap : cap` → `cap`.
+

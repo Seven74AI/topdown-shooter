@@ -154,14 +154,14 @@ export class MolotovView {
       const sprites = cap * (CONE_BOX_FRAMES.length + CONE_LOOK.shards + 1) + this.maxFlames + whoosh + this.maxSmoke;
       this.draw = new ConeDraw(sprites);
       this.marks = new ConeDraw(cap);
-      CONE_BOX_FRAMES.forEach((name, i) => this.layers.push(new Layer(scene, i === ConeLayer.Scorch ? cap : cap, i as ConeLayer, [name], meta([name]))));
+      CONE_BOX_FRAMES.forEach((name, i) => this.layers.push(new Layer(scene, cap, i as ConeLayer, [name], meta([name]))));
       this.layers.push(new Layer(scene, cap * CONE_LOOK.shards, ConeLayer.Shard, [CONE_SHARD_FRAME], meta([CONE_SHARD_FRAME])));
       this.layers.push(new Layer(scene, cap, ConeLayer.Glow, [CONE_GLOW_FRAME], meta([CONE_GLOW_FRAME])));
       this.layers.push(new Layer(scene, this.maxFlames + whoosh, ConeLayer.Flame, CONE_FLAME_FRAMES, meta(CONE_FLAME_FRAMES)));
       this.layers.push(new Layer(scene, Math.max(1, this.maxSmoke), ConeLayer.Smoke, CONE_SOOT_FRAMES, meta(CONE_SOOT_FRAMES)));
       this.layers.push(new Layer(scene, cap, ConeLayer.HeatLine, [CONE_HEATLINE_FRAME], meta([CONE_HEATLINE_FRAME])));
       this.scorches = new Layer(scene, cap, ConeLayer.Scorch, [CONE_BOX_FRAMES[0]], meta([CONE_BOX_FRAMES[0]]));
-      for (let i = 0; i < cap; i++) this.markZones.push({ x: 0, y: 0, id: -1, item: 0, startS: 0, endS: -1e9, dirX: 1, dirY: 0, dir: 0, clipM: 0, cone: null, k: 1, lightX: 0, lightY: 0, lightR: 0, cu: 0, halfLen: 0 });
+      for (let i = 0; i < cap; i++) this.markZones.push({ x: 0, y: 0, id: -1, item: 0, startS: 0, endS: -1e9, dirX: 1, dirY: 0, dir: 0, clipM: 0, cone: null, k: 1, lightX: 0, lightY: 0, lightR: 0 });
     } else {
       this.graphics = scene.add.graphics().setDepth(DEPTH[ConeLayer.Line]);
     }

@@ -57,9 +57,6 @@ export interface MolotovZoneDraw {
   lightX: number;
   lightY: number;
   lightR: number;
-  /** Full size, at this zone's clip: the centroid along the throw (m) and half the length (m). */
-  cu: number;
-  halfLen: number;
 }
 
 /** Recent throws remembered for their direction when an event carries none (more than ever fly at once). */
@@ -68,10 +65,10 @@ const LAUNCH_RING = 64;
 /** looks.html `molEnv`: the fire fades over its last 0.6 s (an art constant: `molotovArt.ts`). */
 export { MOLOTOV_FADE_S };
 
-/** The full-size centroid grid step (m; once per ignite). */
-const CENTROID_STEP_M = 0.1;
+/** The full-size centroid table's column width and row step (m; once per cone shape). */
+const CENTROID_STEP_M = 0.05;
 
-const blank = (): MolotovZoneDraw => ({ x: 0, y: 0, id: -1, item: 0, startS: 0, endS: 0, dirX: 1, dirY: 0, dir: 0, clipM: 0, cone: null, k: 1, lightX: 0, lightY: 0, lightR: 0, cu: 0, halfLen: 0 });
+const blank = (): MolotovZoneDraw => ({ x: 0, y: 0, id: -1, item: 0, startS: 0, endS: 0, dirX: 1, dirY: 0, dir: 0, clipM: 0, cone: null, k: 1, lightX: 0, lightY: 0, lightR: 0 });
 
 function copyZone(src: Readonly<MolotovZoneDraw>, dst: MolotovZoneDraw): void {
   dst.x = src.x;
@@ -89,8 +86,6 @@ function copyZone(src: Readonly<MolotovZoneDraw>, dst: MolotovZoneDraw): void {
   dst.lightX = src.lightX;
   dst.lightY = src.lightY;
   dst.lightR = src.lightR;
-  dst.cu = src.cu;
-  dst.halfLen = src.halfLen;
 }
 
 export class MolotovFires {
@@ -182,7 +177,6 @@ export class MolotovFires {
       z.clipM = cone.reachEndM;
     }
     z.dir = Math.atan2(z.dirY, z.dirX);
-    centroidOf(z, cone);
     if (nowS >= z.endS) {
       this.pool.active[slot] = 0; // older than its life (a woken tab): never drawn
       this.pool.count--;
@@ -246,12 +240,21 @@ export class MolotovFires {
     return z.cone ? coneScaleAt(z.cone, Math.max(0, nowS - z.startS) / TICK_DT_S) : 1;
   }
 
+  /**
+   * The zone's growth and light at `nowS`. Review L (2026-11-28): the clip is fixed in metres while the shape grows,
+   * so at scale k the drawn teardrop is the full-size one cut at clip / k, then scaled by k: the centroid is read for
+   * THAT cut (an O(1) table per shape), and the half length is (min(reach, clip / k) + r0) / 2, both × k.
+   */
   private place(z: MolotovZoneDraw, nowS: number): void {
     const k = MolotovFires.scaleAt(z, nowS);
     z.k = k;
-    z.lightX = z.x + z.dirX * z.cu * k;
-    z.lightY = z.y + z.dirY * z.cu * k;
-    z.lightR = z.halfLen * k;
+    const c = z.cone;
+    if (!c) return;
+    const cut = Math.min(c.reachEndM, z.clipM / k);
+    const cu = centroidAt(c, cut);
+    z.lightX = z.x + z.dirX * cu * k;
+    z.lightY = z.y + z.dirY * cu * k;
+    z.lightR = Math.max(0.1, ((cut + c.r0) / 2) * k);
   }
 
   private pushEnded(z: Readonly<MolotovZoneDraw>): void {
@@ -266,19 +269,47 @@ export class MolotovFires {
   }
 }
 
-/** AC 14: the full-size clipped teardrop's centroid along the throw and its half length (a 0.1 m grid, once per ignite). */
-function centroidOf(z: MolotovZoneDraw, s: MolotovConeShape): void {
-  const front = Math.min(s.reachEndM, z.clipM);
-  let su = 0;
+/**
+ * AC 14: per cone shape (once, cached), the full-size teardrop's area by column along the throw, as prefix sums
+ * (cells of CENTROID_STEP_M², counted and summed by u): the centroid of the shape cut at u ≤ cut is then
+ * sumU[i] / count[i] for the cut's column, in O(1) with no allocation.
+ */
+interface CentroidTable {
+  readonly u0: number;
+  readonly count: Float64Array;
+  readonly sumU: Float64Array;
+}
+const centroidTables = new WeakMap<MolotovConeShape, CentroidTable>();
+
+function centroidTable(s: MolotovConeShape): CentroidTable {
+  let t = centroidTables.get(s);
+  if (t) return t;
+  const u0 = -s.r0;
+  const cols = Math.ceil((s.reachEndM - u0) / CENTROID_STEP_M) + 1;
+  const count = new Float64Array(cols);
+  const sumU = new Float64Array(cols);
   let n = 0;
-  for (let u = -s.r0; u <= front; u += CENTROID_STEP_M) {
-    for (let v = -s.r1; v <= s.r1; v += CENTROID_STEP_M) {
+  let su = 0;
+  for (let i = 0; i < cols; i++) {
+    const u = u0 + (i + 0.5) * CENTROID_STEP_M; // the column's middle
+    for (let v = -s.r1 + CENTROID_STEP_M / 2; v < s.r1; v += CENTROID_STEP_M) {
       if (sdConeFull(s, u, v) < 0) {
-        su += u;
         n++;
+        su += u;
       }
     }
+    count[i] = n;
+    sumU[i] = su;
   }
-  z.cu = n > 0 ? su / n : 0;
-  z.halfLen = Math.max(0.1, (front + s.r0) / 2);
+  t = { u0, count, sumU };
+  centroidTables.set(s, t);
+  return t;
+}
+
+/** The centroid (m along the throw) of the full-size teardrop cut at u ≤ `cut` (≥ −r0: at least the first column). */
+export function centroidAt(s: MolotovConeShape, cut: number): number {
+  const t = centroidTable(s);
+  const i = Math.max(0, Math.min(t.count.length - 1, Math.floor((cut - t.u0) / CENTROID_STEP_M) - 1));
+  const n = t.count[i] as number;
+  return n > 0 ? (t.sumU[i] as number) / n : 0;
 }
