@@ -58,3 +58,10 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   `> 1000` threshold, in code the PR doesn't touch. One re-run green; 12 local runs under full load green. No repro yet, so
   NOT labelled flaky (E8-A1). Owner: main session (photoreal FX orchestration). Next time it goes red, capture the run
   (seed, load, tick order) and build a deterministic repro before any label.
+
+- **2026-11-28 · `apps/server/src/db/deviceTokens.test.ts` › "A1: saving a guest…" red once (PR #54 builder, gate:fast on 34a2a66)**:
+  `DbUnavailableError: db accounts.createGuest: timeout` (DB_TIMEOUT_MS = 2000) at load 4.5 on 4 cores; that gate:fast took
+  333 s against ~210 s before. The file alone passed 3/3, and a second gate:fast was fully green at load 6.4. The PR touches no
+  server code. Suspected (unconfirmed): the 2 s PGlite timeout firing under load. NOT labelled flaky (E8-A1). Owner: main
+  session (photoreal FX orchestration). Next: force it (an artificially slowed PGlite, or the file run beside CPU burners) to
+  get a deterministic repro before any label or timeout change.
