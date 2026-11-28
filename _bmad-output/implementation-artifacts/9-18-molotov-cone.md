@@ -328,7 +328,7 @@ Builder session (gds-dev-story), 2026-11-28.
   scaled and cut, the full-look tier, the timeline, the scorch; the marker = `igniteMolotov`'s direction and clip for
   200 throws round a car), `hazards/molotovCone.test.ts`, the darkness input test, `fxAtlases.test` /
   `bootStreetProps.test` (a family atlas now ships). Golden digest re-pinned again (`balance.version`: the fx keys):
-  4002033413 → 666669115.
+  4002033413 → 666669115 (9.18 alone; 259652790 after merging 9.16).
 - **Browser** (`docs/art/9-18/shots.cjs`, dev server on my own port, DPR 2, 844 × 390; each zone lit through the sim's
   `igniteMolotov`, the loop frozen at exact ages): growth at 0.02 / 0.25 / 0.50 / 1.00 / 3.54 s (16 → 64 sprites), the
   scorch after, a car 2.5 m ahead (clip 2.5: cut at its face), a thin wall right ahead (clip 0.1: the back only), a
