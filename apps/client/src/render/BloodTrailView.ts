@@ -1,6 +1,11 @@
 import type * as Phaser from "phaser";
 import { ZOMBIE_TYPES, type World, type ZombieTypeId } from "@topdown/shared";
 import { addGeneratedTexture } from "./city/canvasTexture";
+import { fxAtlasReady, fxFrame, fxTextureKey } from "./fx/fxAtlases";
+import type { FxFrame } from "./fx/fxKitCore";
+import { PartSpec } from "./fxParts";
+import { FxPartsView, frameSet } from "./FxPartsView";
+import { BT, GUNFIRE_FAMILY, gf, printSide } from "./gunFx";
 
 /** Types that leave a blood trail (Story 3.9: Crawlers drag themselves along). */
 const TRAIL_TYPES: readonly ZombieTypeId[] = ["crawler"];
@@ -24,6 +29,13 @@ const BLOOD = 0x4a0c0c;
 /** With the death splats, under every zombie (crawlers 4.5, walkers 5). */
 const DEPTH = 1;
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+/**
+ * Story 9.16 (BT-G, AC 6): the photoreal trail keeps 200 steps of torso smear + hand print (400 images, the same
+ * ring size as today's 400 marks: 2 per step instead of 1), and the gloss of the freshest steps (it dries in 2 s:
+ * 64 kept, ADD).
+ */
+const PHOTO_STEPS = 200;
+const PHOTO_GLOSS = 64;
 
 /**
  * The smear, drawn on a canvas (Story 4.13: through the texture registry, so a lost graphics context
@@ -66,11 +78,33 @@ export class BloodTrailView {
   /** 1 per `ZOMBIE_TYPES` index that leaves a trail. */
   private readonly trailType = new Uint8Array(ZOMBIE_TYPES.length);
 
+  /** Story 9.16: per zombie slot, the steps it left (the print alternates on it). */
+  private readonly steps: Uint32Array;
+  /** Story 9.16 (BT-G): the photoreal smears, prints and gloss (null: today's marks, for the whole run). */
+  private readonly photo: { smear: FxPartsView; print: FxPartsView; gloss: FxPartsView } | null;
+  private readonly spec = new PartSpec();
+
   constructor(
     private readonly scene: Phaser.Scene,
     capacity: number,
+    lookup: ((name: string) => FxFrame | null) | null = null,
   ) {
-    makeTexture(scene);
+    this.steps = new Uint32Array(capacity);
+    const ready = lookup !== null || fxAtlasReady(scene, GUNFIRE_FAMILY);
+    const find = lookup ?? ((n: string) => fxFrame(GUNFIRE_FAMILY, n));
+    const smear = ready ? frameSet(find, [gf("trail_smear_0"), gf("trail_smear_1"), gf("trail_smear_2")]) : null;
+    const gloss = ready ? frameSet(find, [gf("trail_gloss_0"), gf("trail_gloss_1"), gf("trail_gloss_2")]) : null;
+    const hand = ready ? frameSet(find, [gf("hand_print_0"), gf("hand_print_1")]) : null;
+    const tex = fxTextureKey(GUNFIRE_FAMILY);
+    this.photo =
+      smear && gloss && hand
+        ? {
+            print: new FxPartsView(scene, PHOTO_STEPS, tex, DEPTH, false, [hand]),
+            smear: new FxPartsView(scene, PHOTO_STEPS, tex, DEPTH + 0.01, false, [smear]),
+            gloss: new FxPartsView(scene, PHOTO_GLOSS, tex, DEPTH + 0.02, true, [gloss]),
+          }
+        : null;
+    if (!this.photo) makeTexture(scene);
     this.lastX = new Float32Array(capacity);
     this.lastY = new Float32Array(capacity);
     this.seenFrame = new Int32Array(capacity).fill(-1);
@@ -82,7 +116,13 @@ export class BloodTrailView {
   get visibleCount(): number {
     let n = 0;
     for (const m of this.marks) if (m.visible) n++;
+    if (this.photo) n += this.photo.smear.visibleCount + this.photo.print.visibleCount;
     return n;
+  }
+
+  /** Story 9.16: true when the photoreal trail is drawn this run. */
+  get photoreal(): boolean {
+    return this.photo !== null;
   }
 
   /** Story 6.4 review L5 (D3): my screen's fog — a fog-hidden Crawler leaves no new mark (its path would show it). */
@@ -102,20 +142,67 @@ export class BloodTrailView {
       if (this.seenFrame[id] !== f - 1 || this.seenGeneration[id] !== gen) {
         // (Re)appearing or a new zombie in this slot: start its trail here, no mark yet.
         this.seenGeneration[id] = gen;
+        this.steps[id] = 0;
         this.lastX[id] = x;
         this.lastY[id] = y;
       } else {
         const dx = x - (this.lastX[id] as number);
         const dy = y - (this.lastY[id] as number);
         if (dx * dx + dy * dy >= spacing2) {
-          if (!this.fog || this.fog.visibility(x, y) > 0) this.drop(x, y, Math.atan2(dy, dx));
+          if (!this.fog || this.fog.visibility(x, y) > 0) {
+            const k = (this.steps[id] = (this.steps[id] as number) + 1);
+            if (this.photo) this.step(x, y, Math.atan2(dy, dx), k);
+            else this.drop(x, y, Math.atan2(dy, dx));
+          }
           this.lastX[id] = x;
           this.lastY[id] = y;
         }
       }
       this.seenFrame[id] = f;
     }
-    this.fade();
+    if (this.photo) {
+      this.photo.print.update(this.clockMs);
+      this.photo.smear.update(this.clockMs);
+      this.photo.gloss.update(this.clockMs);
+    } else this.fade();
+  }
+
+  /** Story 9.16 (BT-G): step `k` of a Crawler at (x, y) going `angle`: a torso smear, its gloss, a hand print. */
+  private step(x: number, y: number, angle: number, k: number): void {
+    const p = this.photo;
+    if (!p) return;
+    const now = this.clockMs;
+    const c = Math.cos(angle);
+    const sn = Math.sin(angle);
+    const lat = Math.sin(k * 2.3) * 0.03;
+    const s = this.spec.reset();
+    s.frame = k % 3;
+    s.lifeMs = FADE_MS;
+    s.x = x - sn * lat;
+    s.y = y + c * lat;
+    s.w0 = s.w1 = BT.smearW;
+    s.h0 = s.h1 = BT.smearH;
+    s.rot = angle + Math.sin(k * 1.7) * 0.12;
+    s.alpha = BT.smearAlpha;
+    s.outTo = FADE_MS;
+    p.smear.spawn(s, now);
+    s.lifeMs = BT.glossDryTo;
+    s.alpha = BT.glossAlpha;
+    s.out2From = BT.glossDryFrom;
+    s.out2To = BT.glossDryTo;
+    p.gloss.spawn(s, now);
+    const side = printSide(k);
+    s.reset();
+    s.frame = k & 1;
+    s.lifeMs = FADE_MS;
+    s.x = x + c * BT.printAheadM - sn * side * BT.printSideM;
+    s.y = y + sn * BT.printAheadM + c * side * BT.printSideM;
+    s.w0 = s.w1 = BT.printW;
+    s.h0 = s.h1 = BT.printH * side;
+    s.rot = angle + side * BT.printTurn;
+    s.alpha = BT.printAlpha;
+    s.outTo = FADE_MS;
+    p.print.spawn(s, now);
   }
 
   private drop(x: number, y: number, angle: number): void {
@@ -143,5 +230,8 @@ export class BloodTrailView {
   destroy(): void {
     for (const m of this.marks) m.destroy();
     this.marks.length = 0;
+    this.photo?.smear.destroy();
+    this.photo?.print.destroy();
+    this.photo?.gloss.destroy();
   }
 }

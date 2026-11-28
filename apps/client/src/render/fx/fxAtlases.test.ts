@@ -107,9 +107,11 @@ describe("Story 9.6: FX atlas loader", () => {
     ]);
   });
 
-  it("the build itself ships no family atlas in 9.6 (no first-load download added)", () => {
+  it("the build ships only the effects families of 9.16–9.22 (9.16: gunfire)", () => {
     setFxCatalogueForTests(null);
-    expect(fxFamilies()).toEqual([]);
+    const known = ["gunfire", "fire", "molotov", "matter", "ambient", "boss", "status"];
+    expect(fxFamilies().filter((f) => !known.includes(f))).toEqual([]);
+    expect(fxFamilies()).toContain("gunfire");
   });
 
   it("starts every download once, in the background (create: the loader is started; nothing waits)", () => {

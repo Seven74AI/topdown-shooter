@@ -612,6 +612,18 @@ export const fxSchema = z
     maxPlaceDust: z.number().int().min(8).max(512).default(64),
     /** Story 5.23: owner corner tabs (3 s after a placement) drawn at once (the oldest reused). */
     maxOwnerTabs: z.number().int().min(1).max(64).default(12),
+    /** Story 9.16 (MZ-A): gun-smoke wisps alive at once (2 per shot, the oldest reused). `?fx=low` halves every 9.16 cap. */
+    maxGunSmoke: z.number().int().min(2).max(256).default(24),
+    /** Story 9.16 (SG-G): dust kicks where the shotgun's pellets stop. */
+    maxShotDust: z.number().int().min(2).max(256).default(32),
+    /** Story 9.16 (HT-G): blood drops on the line of fire (they stay 3 s). */
+    maxHitDrops: z.number().int().min(2).max(512).default(64),
+    /** Story 9.16 (BL-G): kill blood pools kept (each fades over 10 s; was the splat ring's 200). */
+    maxBloodPools: z.number().int().min(2).max(1024).default(200),
+    /** Story 9.16 (CS-A): the Chainsaw's blood splats that stay (the last N). */
+    maxSawSplats: z.number().int().min(2).max(256).default(24),
+    /** Story 9.16 (BF-G): a destroyed building's splinters that land and stay 4 s. */
+    maxSplinters: z.number().int().min(2).max(512).default(48),
   })
   .strict();
 
