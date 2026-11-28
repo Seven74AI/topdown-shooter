@@ -1,6 +1,6 @@
 # Story 9.18: The Molotov cone
 
-Status: review
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code (sim, net, client) and the approved group-5 card MO-R
      (docs/art/photoreal-5/src/fire-r2.ts › MO_R, sdCone, and fire-gmo.ts). Correct-course:
@@ -399,3 +399,8 @@ Builder session (gds-dev-story), 2026-11-28.
   (clip 0.3 at k 0.44: 0.081 m off), green on the fix.
 - [x] **[Nit]** `MolotovView.ts`: `i === ConeLayer.Scorch ? cap : cap` → `cap`.
 
+
+### Main session (2026-11-28)
+
+- Narrow re-review of fix b323dff (the low: darkness centroid at clip / k; and the nit): CLEAN. The 0.01 m clip and 0.01° heading sweeps show no jump and no NaN. The optional nit (centroid drops its last column, ≤ 0.035 m) was skipped as invisible.
+- PR #53 CI green on 25925a6; merged with a merge commit (e8994a0).
