@@ -65,3 +65,5 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   server code. Suspected (unconfirmed): the 2 s PGlite timeout firing under load. NOT labelled flaky (E8-A1). Owner: main
   session (photoreal FX orchestration). Next: force it (an artificially slowed PGlite, or the file run beside CPU burners) to
   get a deterministic repro before any label or timeout change.
+
+- **2026-11-28 · D11 sighting again (E8-A1, not labelled flaky):** `RunRoom.reconnect.test.ts` › "downed when dropped → out after the return (F1), mid-wave" red once in the 9.17 builder's gate:fast (branch story-9-17, no server change). 3/3 alone, green in CI. Same owner and rule as D11.
