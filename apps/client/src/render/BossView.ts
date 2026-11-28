@@ -39,7 +39,7 @@ import { fxLow } from "./fx/fxQuality";
 import { fxAtlasReady, fxTextureKey } from "./fx/fxAtlases";
 import { BossWarnFx, bwFrame, type BwFrame } from "./bossWarnFx";
 import { BD, BITS_S, BOSS_DEPTH, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp, skirtLook, warnProgress, type SkirtLook } from "./bossWarnLook";
-import { BOSS_DECALS, CRATER_DECAL_M, SLAM_DECAL_M, decalBakeGate, decalFrameFor, newDecalBake, pumpDecalBake, type DecalBake } from "./city/groundDamageBake";
+import { BOSS_DECALS, CRATER_DECAL_M, DECAL_BAKE_MS_PER_FRAME, DECAL_BAKE_MS_PRESENT, SLAM_DECAL_M, decalBakeGate, decalFrameFor, newDecalBake, pumpDecalBake, type DecalBake } from "./city/groundDamageBake";
 import { bossRelitProgress } from "./city/bossRelit";
 import { BOSS_HUD, HUD_FRAMES, HUD_RED, ensureHudWarnTextures, hudFlicker, hudFrameCssSize } from "./city/hudWarnArt";
 import {
@@ -454,18 +454,16 @@ export class BossView {
     const i = this.nextDecal;
     const d = this.decals[i] as Phaser.GameObjects.Image;
     this.nextDecal = (i + 1) % this.decals.length;
-    if (this.wfx) {
-      // review L3: the new marks on a new-look run only (decided once); a slam before the sliced bake landed (a late
-      // join into a boss wave) finishes it now, so one run never mixes the two looks
-      if (!d.scene.textures.exists(BOSS_DECALS)) this.finishDecals(d.scene);
-      if (d.scene.textures.exists(BOSS_DECALS)) {
-        const side = slam ? SLAM_DECAL_M : CRATER_DECAL_M;
-        d.setTexture(BOSS_DECALS, decalFrameFor(slam ? "slam" : "crater", attackId)).setDisplaySize(side, side).setPosition(x, y).setRotation(0).setAlpha(0).setVisible(true);
-        this.decalAge[i] = 0;
-        this.decalIn[i] = slam ? SD.markInS : TH.markInS;
-        this.decalA[i] = slam ? SD.markA : TH.markA;
-        return;
-      }
+    // review L3: the new marks on a new-look run only (decided once). Re-review LOW 2 (B14): a slam before the sliced
+    // bake landed (a late join into a boss wave, a slow phone) takes master's decal; the bake goes on in slices and later
+    // slams take the new family (one mismatched mark rather than a frame freeze)
+    if (this.wfx && d.scene && d.scene.textures.exists(BOSS_DECALS)) {
+      const side = slam ? SLAM_DECAL_M : CRATER_DECAL_M;
+      d.setTexture(BOSS_DECALS, decalFrameFor(slam ? "slam" : "crater", attackId)).setDisplaySize(side, side).setPosition(x, y).setRotation(0).setAlpha(0).setVisible(true);
+      this.decalAge[i] = 0;
+      this.decalIn[i] = slam ? SD.markInS : TH.markInS;
+      this.decalA[i] = slam ? SD.markA : TH.markA;
+      return;
     }
     const side = slam ? (2 * 256) / (2 * BOSS_CRACK_PX_PER_M) : BOSS_CRATER_M;
     if (d.texture.key !== BOSS_FX) d.setTexture(BOSS_FX);
@@ -509,19 +507,16 @@ export class BossView {
       const rp = bossRelitProgress();
       this.relitDone = rp.total > 0 && rp.ready >= rp.total;
     }
-    if (!decalBakeGate(on || this.world.boss.state === BOSS_STATE.WARNING, build, this.relitDone, this.decalBuildS)) return;
-    this.runDecals(scene, false);
+    const present = on || this.world.boss.state === BOSS_STATE.WARNING;
+    if (!decalBakeGate(present, build, this.relitDone, this.decalBuildS)) return;
+    // re-review LOW 2: a Behemoth raises the slice so the bake normally lands before its first slam
+    this.runDecals(scene, present ? DECAL_BAKE_MS_PRESENT : DECAL_BAKE_MS_PER_FRAME);
   }
 
-  /** Review L3: the rest of the bake at once (a slam before the slices landed: once per page at most). */
-  private finishDecals(scene: Phaser.Scene): void {
-    this.runDecals(scene, true);
-  }
-
-  private runDecals(scene: Phaser.Scene, all: boolean): void {
+  private runDecals(scene: Phaser.Scene, budgetMs: number): void {
     this.decalBake ??= newDecalBake();
     try {
-      if (pumpDecalBake(scene, this.decalBake, all ? Number.POSITIVE_INFINITY : undefined)) this.decalsDone = true;
+      if (pumpDecalBake(scene, this.decalBake, budgetMs)) this.decalsDone = true;
     } catch (e) {
       // Story 13.10a's net: a failed bake is logged once and stops (today's decal frames stay)
       this.decalBake.done = true;

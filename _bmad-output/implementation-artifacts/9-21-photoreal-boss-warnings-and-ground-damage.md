@@ -199,6 +199,13 @@ server tick, a late join never shows a finished ring) kept; the boss body's dim 
 | nit | throw dial inset in metres | intended (TH-R page: the slam dial's inset, unscaled); recorded under B-notes | (docs) | — |
 | nit | the BossHud arrival banner still flickers | out of scope (P1-G covers warnings; the banner is the arrival, today's look) | — | — |
 
+**Re-review round 1** (narrow, fix commits only): M1, M2, L1, L5, L8 hold; **two lows**, fixed:
+
+| # | Finding | Fix | Commit | Test |
+| --- | --- | --- | --- | --- |
+| LOW 1 | L9 incomplete: the mark centres missed wipes inside a crater's late steps (a later step repaints the centre; 6 of 140 swept wipes missed) | `DECAL_SENTINEL`: 1 px in the texture's free corner, drawn first, touched by no other step, checked before registering | 1662179 | stateful sweep over every step (the sentinel never changes) + real wipes at steps 446 / 606 |
+| LOW 2 | the on-the-spot finish froze a frame (310 ms here, ~1.2 s at 4×) | no unlimited bake; 8 ms slices while a Behemoth warns / is present; an early slam takes master's decal (B14) | see below | wiring: no `finishDecals`, no unbudgeted `pumpDecalBake`, the present budget, the `d.scene &&` guard |
+
 ## Dev Agent Record
 
 ### Agent Model Used
@@ -229,8 +236,8 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   update +4–5 ms for ~20 s; moved to the build phase.)
 - **Decals per run (review L3):** the GD-R marks ride the same per-run switch (`wfx`): a fallback run keeps master's
   decals and never bakes; a new-look run bakes them in slices (build phase, or at once when a Behemoth warns / is on the
-  street) and, if a slam comes before the slices landed (a late join into a boss wave), finishes the bake then, so one
-  run never mixes the two looks. `drawCrater` / the old crack frame stay as the fallback.
+  street, then in 8 ms slices); a slam before the slices landed (a late join into a boss wave) takes master's decal
+  (B14, re-review LOW 2). `drawCrater` / the old crack frame stay as the fallback.
 - **B2:** unrotated; `GameScene` now passes the attack id (not a rotation); `decalFrameFor(kind, attackId)` picks the
   seed. They fade in with their attack's flare (slam 0.05 s to α 0.95, crater 0.04 s to α 1, as the page).
 - **B3:** the rush dust is 9.15's `rushTrail`.
@@ -266,6 +273,11 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   its life stays inside 4.2 m); other bursts unchanged. Grit (shoulders, the chunk's crumbs) is flagged and drawn at
   body + 0.01; ground dust at body − 0.01 (6.19). The billows are exported untinted and tinted 0xb8ada0 at run time
   (same as the page's `tinted` multiply). The skirt: 2 sprites at the fists for 0.4 s.
+- **B14 an early slam (re-review LOW 2, overriding the L3 rule for this edge case):** no bake ever runs without a
+  budget. While a Behemoth warns or is on the street the slice is 8 ms (`DECAL_BAKE_MS_PRESENT`; measured in headless
+  Chromium: 20–22 frames, longest slice 8.8 ms at 1×; 81–85 frames, 12–14 ms at 4×: the bake normally lands inside the
+  4 s warning); a slam that still lands before the bake (a late join, a slow phone) takes master's decal, the bake goes
+  on in slices, later slams take the new family. One mismatched mark rather than a 0.3–1.2 s freeze.
 - **Throw dial inset:** TH-R's ticks keep the slam dial's inset in metres (`SD_RIM.R / 252` per texture px, unscaled):
   as the TH-R page draws them (its `ticks(..., scale 1)`), so both dials sit the same distance inside their rim.
 - **Overlap notes:** 9.22 draws the stun icon (no BossView edit here for it). `groundDamageArt.ts` changed: the

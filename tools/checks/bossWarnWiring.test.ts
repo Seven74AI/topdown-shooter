@@ -71,8 +71,12 @@ describe("Story 9.21 review L2 / L3 / L4: the decals are decided per run and bak
   const place = src.slice(src.indexOf("  private placeDecal("), src.indexOf("  /** GD-R: decals fading in"));
   it("L3: the new marks only on a new-look run (wfx, decided once); the fallback run never bakes or shows them", () => {
     expect(pump).toContain("if (!this.wfx");
-    expect(place).toContain("if (this.wfx) {");
-    expect(place).toContain("this.finishDecals(");
+    expect(place).toContain("if (this.wfx && d.scene && d.scene.textures.exists(BOSS_DECALS)) {");
+  });
+  it("re-review LOW 2: no bake without a budget anywhere; a Behemoth raises it; a slam before the bake landed takes master's decal", () => {
+    expect(src).not.toContain("finishDecals");
+    expect(src).not.toMatch(/pumpDecalBake\([^)]*POSITIVE_INFINITY/);
+    expect(pump).toContain("present ? DECAL_BAKE_MS_PRESENT : DECAL_BAKE_MS_PER_FRAME");
   });
   it("L4: no 2 MB bake canvas when the texture already exists", () => {
     expect(pump.indexOf("scene.textures.exists(BOSS_DECALS)")).toBeGreaterThan(-1);
