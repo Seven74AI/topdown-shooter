@@ -87,6 +87,10 @@ class Probe {
   readonly tally = new Map<string, Tally>();
   private readonly zRun: Int32Array;
   private seqs = new Map<string, number>();
+  /** Review M1: the client sees no cone at all (a teammate's cone missed, a woken tab): its refreshes come only from the bit. */
+  dropCones = false;
+  /** Review M1: ticks an online BURNING zombie had an empty ring (0 left) while its bit was on: it would show no icon. */
+  burningAtZero = 0;
 
   constructor(systems: Record<string, SystemFn>) {
     this.server = createWorld({ balance, seed: 7, systems });
@@ -213,7 +217,7 @@ class Probe {
       const off = p.radiusM + 0.1;
       this.src.setCone(c++, p.flameSlot, p.x + p.facingX * off, p.y + p.facingY * off, p.facingX, p.facingY, FT.rangeM, FT.coneDeg, FT.pulseS, FT.igniteS);
     }
-    this.src.coneCount = c;
+    this.src.coneCount = this.dropCones ? 0 : c;
   }
 
   private t(key: string): Tally {
@@ -258,6 +262,7 @@ class Probe {
           this.zRun[r] = (this.zRun[r] as number) + 1;
           t.maxRun = Math.max(t.maxRun, this.zRun[r] as number);
         } else this.zRun[r] = 0;
+        if (s === STATUS.BURNING && on2 && (this.online.zLeft[r] as number) <= 0) this.burningAtZero++;
         if (on && on2 && this.local.zLeft[r] !== NO_RING) {
           const d = Math.abs((this.local.zLeft[r] as number) - (this.online.zLeft[r] as number));
           if (d > t.maxRing && PROBE_LOG) console.log(`worst ${NAMES[s]} tick ${this.server.tick} z${id} local ${this.local.zLeft[r]} online ${this.online.zLeft[r]}`);
@@ -336,6 +341,23 @@ describe("status probe: online model vs server truth (Story 9.22 AC 3)", () => {
     log(p.report("flamer"));
     // B3: the horde bit is exact on/off; the ring follows the client's copy of the server's flame clocks.
     expectAgree(p, "zombies:BURNING");
+  });
+
+  it("review M1: a flamer the client never sees (missed cones): the burning icon never empties while the bit is on", () => {
+    const p = new Probe({ waves: noop, zombies: noop });
+    p.dropCones = true;
+    const p0 = addPlayer(p.server, "p0", 20, 20);
+    p0.hp = 1e9;
+    setLoadout(balance, p0.loadout, ["flamethrower", "pistol"]);
+    for (let i = 0; i < 4; i++) p.server.zombies.hp[spawnZombie(p.server, "walker", 22 + i * 0.8, 20)] = 1e6;
+    p.input("p0", { fire: true, aimX: 1, aimY: 0 });
+    p.tick(150); // 7.5 s in the cone: the server refreshes every pulse, the client sees none
+    p.input("p0", { fire: false });
+    p.tick(80);
+    const t = p.get("zombies:BURNING");
+    expect(t.seen, "they burned").toBeGreaterThan(0);
+    expect(t.maxRun, "on/off still exact (the bit)").toBeLessThanOrEqual(2);
+    expect(p.burningAtZero, "never an empty ring under a lit bit").toBe(0);
   });
 
   it("a Crawler bite, a down and a revive, a return from a hold", () => {

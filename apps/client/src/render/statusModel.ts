@@ -484,6 +484,12 @@ export class StatusModel {
             this.burnStart[id] = world.tick;
             this.burnTot[id] = this.igniteMax;
           }
+          // Review M1: still burning past the ring's end = the server refreshed on a pulse the client missed (a
+          // teammate's cone it drew a little off, a woken tab): restart, never an empty ring under a lit bit.
+          if ((this.burnTot[id] as number) - 1 - (world.tick - (this.burnStart[id] as number)) <= 0) {
+            this.burnStart[id] = world.tick;
+            this.burnTot[id] = this.igniteMax;
+          }
           total = this.burnTot[id] as number;
           left = Math.max(0, total - 1 - (world.tick - (this.burnStart[id] as number)));
         } else {
@@ -539,6 +545,7 @@ export class StatusModel {
       const gen = z.generation[id] as number;
       if (this.clockGen[id] !== gen) {
         this.clockGen[id] = gen;
+        this.burnStart[id] = -1; // review M1: a new zombie in the slot: its burn starts fresh
         for (let s = 0; s < MAX_FLAME_CONES; s++) this.flameClock[id * MAX_FLAME_CONES + s] = 0;
       }
       if (steps === 0 || src.coneCount === 0) continue;

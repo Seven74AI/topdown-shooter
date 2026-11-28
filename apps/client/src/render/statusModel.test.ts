@@ -23,7 +23,7 @@ import {
   type PlayerInput,
   type SystemFn,
 } from "@topdown/shared";
-import { BodyStatus, STATUS, STATUS_MAX_SHOWN, StatusModel, ZOMBIE_IMPORTANCE, NO_RING, orderedIcons, ringFraction, worldStatusSources } from "./statusModel";
+import { BodyStatus, ClientStatusSources, STATUS, STATUS_MAX_SHOWN, StatusModel, ZOMBIE_IMPORTANCE, NO_RING, orderedIcons, ringFraction, worldStatusSources } from "./statusModel";
 
 /**
  * Story 9.22 (AC 3, T1): the status model on the LOCAL source (solo / host World), one test per status, driven by the
@@ -304,5 +304,32 @@ describe("status model cost (Story 9.22 AC 7)", () => {
       console.log(`status model: ${perFrameMs.toFixed(4)} ms per frame (150 zombies)`);
       expect(perFrameMs).toBeLessThan(0.25);
     }
+  });
+});
+
+describe("status model, online derivations (review fixes)", () => {
+  it("review M1: a burning slot reused by a new zombie (new generation) starts its ring fresh", () => {
+    const world = createWorld({ balance, seed: 1, systems: {} });
+    const model = new StatusModel(balance, world.zombies.capacity);
+    const src = new ClientStatusSources(balance, null, null);
+    const z = world.zombies;
+    const mirror = (gen: number) => {
+      z.aliveCount = 1;
+      z.aliveIds[0] = 3;
+      z.alivePos[3] = 0;
+      z.state[3] = 1;
+      z.generation[3] = gen;
+      z.igniteTicks[3] = 1; // the horde bit
+    };
+    mirror(1);
+    world.tick = 10;
+    model.update(world, src);
+    world.tick = 40;
+    model.update(world, src);
+    expect(model.zLeft[3 * 8 + STATUS.BURNING]).toBe(60 - 1 - 30);
+    mirror(2); // the old one died; a new zombie in the slot, already burning
+    world.tick = 41;
+    model.update(world, src);
+    expect(model.zLeft[3 * 8 + STATUS.BURNING]).toBe(60 - 1);
   });
 });
