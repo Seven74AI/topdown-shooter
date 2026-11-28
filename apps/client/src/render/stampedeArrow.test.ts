@@ -5,7 +5,7 @@ import { ARROW_FADE_S, ARROW_FLARE_S, ARROW_LEN_M, newArrowLook, stampedeArrow }
 /** Story 9.20 (AC 2, EV-R; B2): the stampede arrow's geometry and clock. */
 const W = 3; // events.json › stampede.warningS
 const lane = (dir: StampedeLane["dir"]): StampedeLane =>
-  dir === "e" || dir === "w" ? { minX: 0, maxX: 40, minY: 10, maxY: 18, dir, minStage: 1, maxStage: 5 } : { minX: 10, maxX: 18, minY: 0, maxY: 40, dir, minStage: 1, maxStage: 5 };
+  dir === "e" || dir === "w" ? { name: "l", minX: 0, maxX: 40, minY: 10, maxY: 18, dir, minStage: 1, maxStage: 5 } : { name: "l", minX: 10, maxX: 18, minY: 0, maxY: 40, dir, minStage: 1, maxStage: 5 };
 
 describe("Story 9.20: stampede arrow (EV-R)", () => {
   it.each([
@@ -69,7 +69,7 @@ describe("Story 9.20: stampede arrow (EV-R)", () => {
   });
 
   it("B2: on a lane shorter than 7 m the arrow is the lane's length − 1 m, scaled whole", () => {
-    const short: StampedeLane = { minX: 0, maxX: 5, minY: 0, maxY: 8, dir: "e", minStage: 1, maxStage: 5 };
+    const short: StampedeLane = { name: "s", minX: 0, maxX: 5, minY: 0, maxY: 8, dir: "e", minStage: 1, maxStage: 5 };
     const a = stampedeArrow(short, 1, W, newArrowLook());
     expect(a.tipX - a.barX).toBeCloseTo(4);
     expect(a.scale).toBeCloseTo(4 / 6);

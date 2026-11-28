@@ -359,3 +359,28 @@ Player:
 ## 152: is it still a danger? (Story 9.15: the dead Behemoth on the street)
 ![152](../../art/9-15/readability/152-dead-phone.png)
 ![152 small phone](../../art/9-15/readability/152-dead-small.png)
+
+## 184: where is the herd coming from, which way does it run, and when? (Story 9.20, EV-R: the amber stampede arrow, half-way through the 3 s warning: the bar on the start edge, the stem lit to the clock)
+![184](../../art/9-20/08-stampede-e-half.png)
+![184 north-bound](../../art/9-20/08-stampede-n-half.png)
+
+## 185: is it here yet? (Story 9.20, EV-R: the clock at the arrowhead, 3 s: the herd enters now)
+![185](../../art/9-20/08-stampede-s-clock-at-head.png)
+
+## 186: what is leaking, and where must you not stand? (Story 9.20, EV-A: the gas leak's lit vapour inside the 6 m ring)
+![186](../../art/9-20/09-gas-leak-vapour.png)
+
+## 187: what is that green smoke? (Story 9.20, EV-A: the supply flare burning, its signal smoke rising then drifting)
+![187](../../art/9-20/10-supply-flare-smoke.png)
+
+## 188: is that dust dangerous? (Story 9.20, RD-G: a Ruins fall, chips landed, the low dust drifting downwind; never a hazard)
+![188](../../art/9-20/06-ruins-fall-drift.png)
+
+## 189: did your building go down where you meant? (Story 9.20, PD-G: the place dust leaving from under its edges, its contact shadow)
+![189](../../art/9-20/11-place-dust-hit.png)
+
+## 190: in the pouring rain, can you still see the gas, the acid, the zombies and the rings? (Story 9.20, RN-G: the rain under every hazard, the wet street; Q7 A)
+![190](../../art/9-20/01-stage3-rain-hazards.png)
+
+## 191: in a blackout in the rain, what is coming? (Story 9.20 B1: the rain now under the darkness)
+![191](../../art/9-20/03-blackout-rain.png)
