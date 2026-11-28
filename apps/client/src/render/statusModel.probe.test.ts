@@ -215,7 +215,7 @@ class Probe {
     for (const p of s.players.values()) {
       if (!p.flaming || c >= 4) continue;
       const off = p.radiusM + 0.1;
-      this.src.setCone(c++, p.flameSlot, p.x + p.facingX * off, p.y + p.facingY * off, p.facingX, p.facingY, FT.rangeM, FT.coneDeg, FT.pulseS, FT.igniteS);
+      this.src.setCone(c++, p.flameSlot, p.x + p.facingX * off, p.y + p.facingY * off, p.facingX, p.facingY, FT.rangeM, FT.coneDeg, FT.pulseS, FT.igniteS, p.id);
     }
     this.src.coneCount = this.dropCones ? 0 : c;
   }

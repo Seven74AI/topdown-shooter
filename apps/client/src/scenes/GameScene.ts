@@ -327,7 +327,7 @@ export class GameScene extends Phaser.Scene {
           const dx = own ? host.flames.localDir.x : p.facingX;
           const dy = own ? host.flames.localDir.y : p.facingY;
           const off = this.playerRadiusM + 0.1; // the muzzle (combat/flame.ts MUZZLE_OFFSET_M)
-          icons.flameCone(host.playerInfo(id).slot, view.x + dx * off, view.y + dy * off, dx, dy, st.rangeM, st.coneDeg, st.pulseS, st.igniteS);
+          icons.flameCone(host.playerInfo(id).slot, view.x + dx * off, view.y + dy * off, dx, dy, st.rangeM, st.coneDeg, st.pulseS, st.igniteS, id);
         }
       }
     }

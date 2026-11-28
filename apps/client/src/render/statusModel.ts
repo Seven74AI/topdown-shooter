@@ -140,6 +140,8 @@ export function orderedIcons(mask: number, out: Uint8Array): number {
  */
 export interface FlameConeRec {
   slot: number;
+  /** The flamer's player id: its own body is never tested against its cone (flame.ts `q === p`; re-review 1). */
+  ownerId: string;
   pulseTicks: number;
   igniteTicks: number;
   ox: number;
@@ -211,7 +213,7 @@ export interface AcidPuddles {
  */
 export class ClientStatusSources implements StatusSources {
   readonly online = true;
-  readonly cones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, pulseTicks: 1, igniteTicks: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
+  readonly cones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, ownerId: "", pulseTicks: 1, igniteTicks: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
   coneCount = 0;
   private readonly fireTol: number;
   private readonly acidR: number;
@@ -254,9 +256,10 @@ export class ClientStatusSources implements StatusSources {
    * Sets cone `i` (0…3) for this frame — flamer slot `slot` (0…3), its muzzle point, aim, the weapon's reach, cone,
    * pulse and ignite (`flameStatsOf`); `coneCount` is how many are valid.
    */
-  setCone(i: number, slot: number, ox: number, oy: number, dirX: number, dirY: number, reachM: number, coneDeg: number, pulseS: number, igniteS: number): void {
+  setCone(i: number, slot: number, ox: number, oy: number, dirX: number, dirY: number, reachM: number, coneDeg: number, pulseS: number, igniteS: number, ownerId = ""): void {
     const c = this.cones[i];
     if (!c) return;
+    c.ownerId = ownerId;
     const half = ((coneDeg / 2) * Math.PI) / 180;
     c.slot = slot;
     c.pulseTicks = Math.max(1, ticksFor(pulseS));
@@ -290,6 +293,7 @@ function visitFlamer(p: PlayerState): void {
   const off = p.radiusM + MUZZLE_OFFSET_M;
   const half = ((st.coneDeg / 2) * Math.PI) / 180;
   c.slot = p.flameSlot;
+  c.ownerId = p.id;
   c.ox = p.x + p.facingX * off;
   c.oy = p.y + p.facingY * off;
   c.dirX = p.facingX;
@@ -410,7 +414,7 @@ export class StatusModel {
   }
 
   /** Review M2: local flame cones this frame (`localConeCount` valid). */
-  readonly localCones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, pulseTicks: 1, igniteTicks: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
+  readonly localCones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, ownerId: "", pulseTicks: 1, igniteTicks: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
   localConeCount = 0;
 
   /** Zombie slot `id` is under `s` (call only for an alive slot this frame). */
@@ -471,7 +475,7 @@ export class StatusModel {
     // Fire and acid hurt no protected body (8.1 D3): no icon while protected.
     // Review M2: a teammate's flame cone burns too (friendly fire, flame.ts `flamePlayer`: alive, in the cone, a clear
     // line). The flamer's own body is behind its muzzle, so its own cone never covers it.
-    if (pt <= 0 && hurtPhase && (circleInFire(world.decay.fires, p.x, p.y, p.radiusM) || src.inMolotov(world, p.x, p.y, p.radiusM) || this.inFlameCone(world, src, p.x, p.y, p.radiusM)))
+    if (pt <= 0 && hurtPhase && (circleInFire(world.decay.fires, p.x, p.y, p.radiusM) || src.inMolotov(world, p.x, p.y, p.radiusM) || this.inFlameCone(world, src, p)))
       rec.set(STATUS.BURNING, NO_RING, 0);
     if (pt <= 0 && src.inAcid(world, p.x, p.y, p.radiusM)) rec.set(STATUS.ACID, NO_RING, 0);
     // B6 (the probe): healing shows while the HP the player SEES (rounded up, as on the wire) is below full. The sim
@@ -479,12 +483,13 @@ export class StatusModel {
     if (hurtPhase && Math.ceil(p.hp) < p.maxHp && inHealReach(world, p.x, p.y, p.radiusM)) rec.set(STATUS.HEALING, NO_RING, 0);
   }
 
-  private inFlameCone(world: Readonly<World>, src: StatusSources, x: number, y: number, r: number): boolean {
+  private inFlameCone(world: Readonly<World>, src: StatusSources, p: PlayerState): boolean {
     const n = src.online ? src.coneCount : this.localConeCount;
     const list = src.online ? src.cones : this.localCones;
     for (let i = 0; i < n; i++) {
       const c = list[i];
-      if (c && coneCovers(world, c, x, y, r)) return true;
+      // Re-review 1: never the flamer's own cone (online it starts at the DRAWN body, which trails a running flamer).
+      if (c && c.ownerId !== p.id && coneCovers(world, c, p.x, p.y, p.radiusM)) return true;
     }
     return false;
   }

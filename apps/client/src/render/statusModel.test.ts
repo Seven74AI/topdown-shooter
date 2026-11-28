@@ -376,3 +376,31 @@ describe("status model, slow ring (review L5)", () => {
     expect(rec(model, "p0").total[STATUS.SLOWED]).toBe(r.total[STATUS.SLOWED]);
   });
 });
+
+describe("status model, the flamer's own cone online (re-review 1, medium)", () => {
+  it("a flamer running forward, its cone from the DRAWN (lerped) position: never BURNING on itself (alpha swept)", () => {
+    const world = createWorld({ balance, seed: 1, systems: {} });
+    const p0 = addPlayer(world, "p0", 20, 20);
+    world.run.phase = "wave";
+    const model = new StatusModel(balance, world.zombies.capacity);
+    const src = new ClientStatusSources(balance, null, null);
+    const ft = balance.weapons.flamethrower as { rangeM: number; coneDeg: number; pulseS: number; igniteS: number };
+    const step = 4.5 * TICK_DT_S; // running at 4.5 m/s: the drawn body trails the World's by up to one tick's step
+    let burning = 0;
+    for (let k = 0; k < 20; k++) {
+      p0.x = 20 + k * step;
+      for (let a = 0; a <= 1.0001; a += 0.05) {
+        const drawnX = p0.x - step + step * a; // lerp(prevX, x, alpha)
+        src.coneCount = 0;
+        src.setCone(src.coneCount++, 0, drawnX + (p0.radiusM + 0.1), p0.y, 1, 0, ft.rangeM, ft.coneDeg, ft.pulseS, ft.igniteS, "p0");
+        model.update(world, src);
+        if (model.players[0]?.has(STATUS.BURNING)) burning++;
+      }
+    }
+    expect(burning).toBe(0);
+    // a teammate in that cone still burns (friendly fire)
+    addPlayer(world, "p1", p0.x + 3, 20);
+    model.update(world, src);
+    expect(model.players[1]?.has(STATUS.BURNING)).toBe(true);
+  });
+});

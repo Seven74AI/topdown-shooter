@@ -145,10 +145,10 @@ export class StatusIconView {
   }
 
   /** Online B3: a flamer's cone this frame (player slot 0–3; the weapon's flame stats). */
-  flameCone(slot: number, ox: number, oy: number, dirX: number, dirY: number, reachM: number, coneDeg: number, pulseS: number, igniteS: number): void {
+  flameCone(slot: number, ox: number, oy: number, dirX: number, dirY: number, reachM: number, coneDeg: number, pulseS: number, igniteS: number, ownerId: string): void {
     const cs = this.clientSources;
     if (!cs || cs.coneCount >= MAX_FLAME_CONES) return;
-    cs.setCone(cs.coneCount++, slot, ox, oy, dirX, dirY, reachM, coneDeg, pulseS, igniteS);
+    cs.setCone(cs.coneCount++, slot, ox, oy, dirX, dirY, reachM, coneDeg, pulseS, igniteS, ownerId);
   }
 
   /**
