@@ -7,7 +7,7 @@ import { charFx, needSheet, veinSheetOf, ensureCharacterSheets, frameSide, isLoo
 import { sheenStep } from "./city/charRelight";
 import { breath, glowPulse, loopSeconds, phaseOffset, sway, zombieAnim } from "./charAnim";
 import { CharacterFxView } from "./CharacterFxView";
-import { urlOptions } from "../debug/urlOptions";
+import { fxLow } from "./fx/fxQuality";
 import { ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, isSwellState, isWindupState, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
 import { playSfx, type SfxName } from "../audio/placeholderSfx";
 import { ShriekCues } from "./shriekCue";
@@ -199,7 +199,7 @@ export class ZombieView {
     this.spitterSlot = new Int8Array(capacity).fill(-1);
     this.capKeys = new Float64Array(capacity);
     const fxc = balance.controls.fx;
-    const k = urlOptions().lowFx ? 0.5 : 1;
+    const k = fxLow() ? 0.5 : 1; // Story 9.6: the one ?fx=low reader
     this.caps = { anim: Math.floor(fxc.maxCharacterAnim * k), sheen: Math.floor(fxc.maxCharacterSheen * k), bloater: Math.floor(fxc.maxBloaterFx * k), spitter: Math.floor(fxc.maxSpitterDrips * k) };
     this.bloaterOwner = new Int32Array(this.caps.bloater).fill(-1);
     this.spitterOwner = new Int32Array(this.caps.spitter).fill(-1);

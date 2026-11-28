@@ -9,6 +9,7 @@ import { prewarmAmbience } from "../audio/ambience";
 import type { GameSceneData } from "./GameScene";
 import type { NetSession } from "../net/session";
 import { loadStreetProps } from "../render/city/streetPropsAtlas";
+import { loadFxAtlases } from "../render/fx/fxAtlases";
 
 /** `scene.start("Boot", data)`: back from an online run, maybe with an error for the start screen. */
 export interface BootSceneData {
@@ -42,6 +43,9 @@ export class BootScene extends Phaser.Scene {
     // Story 9.14 (B1, B26): the street props atlas image (~0.5 MB) downloads in the background; nothing waits for it. A
     // run that starts before it is in draws its street props from code; the next run uses the image.
     loadStreetProps(this);
+    // Story 9.6 (B1, B2): the photoreal effect atlases, likewise in the background; a run uses a family only if its
+    // image had landed when the run's views were made (else today's effects for that whole run).
+    loadFxAtlases(this);
     prewarmAmbience(); // Stories 4.6/4.7 review M: synthesize the ambience loops in idle time on the start screen / lobby (once per page)
     const error = data?.error;
     if (data?.lobby || data?.start) {

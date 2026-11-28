@@ -1,0 +1,103 @@
+/* global require, process, console, window, module */
+/* eslint-disable @typescript-eslint/no-require-imports -- a plain Node script (Playwright is preinstalled, not a dependency) */
+// Story 9.6 (AC 6): the photoreal effects' perf harness. Compares two (or more) release builds on the effects scene
+// and the plain stress scene, with 10.2's page helpers (`fps.cjs`: 844 × 390, DPR 2, CDP CPU throttle, the build served
+// in-process and bundle-checked). Each family story (9.16–9.22) runs it on master and its branch and appends a row to
+// `docs/perf/epic-9-fx.md`.
+//
+//   NODE_PATH=$(npm root -g) node tools/perf/fxCompare.cjs master=dist:/tmp/dist-master branch=dist:/tmp/dist-branch [rounds=3]
+//
+// Scenes: `stress` = `?stress=150` (stage 1), `stage3` = `?stress=150&stressstage=3` (the rain wave, no bots), `fx` = `?stress=150&stressstage=3&stressfx=1` (the stage-3 rain wave, a
+// bot Flamethrower and a bot Grenade Launcher firing at the crowd all run, every FX view on; a build without
+// `?stressfx` ignores it and shows stage 3 alone: say so in the table). Rates 1× and 4× (CDP throttle). Rounds: 3,
+// the target order reversed every other round. Prints one JSON line per row, then the averages per target / scene /
+// rate (average FPS, frame-time p95) and the machine (cores, `uptime` load averages at the start and the end).
+// Env: RATES=1,4  SCENES=stress,stage3,fx  WARM_MS / COUNT_MS (8000 / 12000)  QUERY=&fx=low (extra switches for every page).
+const { chromium } = require("playwright");
+const os = require("os");
+const { execSync } = require("child_process");
+const { openPage, countFrames, frameStats, serveTargets } = require("./fps.cjs");
+
+const WARM_MS = Number(process.env.WARM_MS || 8000);
+const COUNT_MS = Number(process.env.COUNT_MS || 12000);
+const QUERY = process.env.QUERY || "";
+const SCENES = {
+  stress: { query: "?stress=150", stage: 1 },
+  stage3: { query: "?stress=150&stressstage=3", stage: 3 },
+  fx: { query: "?stress=150&stressstage=3&stressfx=1", stage: 3 },
+};
+
+const uptime = () => {
+  try {
+    return execSync("uptime", { encoding: "utf8" }).trim();
+  } catch {
+    return `loadavg ${os.loadavg().map((x) => x.toFixed(2)).join(" ")}`;
+  }
+};
+
+async function measure(browser, base, rate, sceneName) {
+  const sc = SCENES[sceneName];
+  const [root, extra = ""] = base.split("|");
+  const { page: p } = await openPage(browser, `${root}/${sc.query}${QUERY}${extra}`, rate, 2);
+  const l0 = os.loadavg()[0];
+  await p.waitForTimeout(WARM_MS);
+  const t = await countFrames(p, COUNT_MS);
+  const probe = await p.evaluate(() => window.__stress(3000));
+  const l1 = os.loadavg()[0];
+  await p.close();
+  const s = frameStats(t);
+  const errs = [];
+  if (probe.stage !== sc.stage) errs.push(`stage ${probe.stage} ≠ ${sc.stage}`);
+  if (probe.alive !== 150) errs.push(`alive ${probe.alive}`);
+  if (probe.inView < 140) errs.push(`in view ${probe.inView}`);
+  if (s.frames < (rate >= 4 ? 60 : 100)) errs.push(`only ${s.frames} frames`);
+  return { fps: +s.fps.toFixed(1), p95: +s.p95.toFixed(1), low1: +s.low1.toFixed(1), frames: s.frames, updateMs: +probe.updateMs.toFixed(1), renderMs: +probe.renderMs.toFixed(1), load: +((l0 + l1) / 2).toFixed(2), errs };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const served = await serveTargets(args.filter((a) => a.includes("=") && !a.startsWith("rounds=")).map((a) => a.split(/=(.*)/s).slice(0, 2)));
+  const roundsArg = args.find((a) => a.startsWith("rounds=")) || args.find((a) => /^\d+$/.test(a));
+  const rounds = Number(roundsArg ? roundsArg.replace("rounds=", "") : 3);
+  const rates = (process.env.RATES || "1,4").split(",").map(Number);
+  const scenes = (process.env.SCENES || "stress,stage3,fx").split(",");
+  const machine = { cores: os.cpus().length, start: uptime() };
+  console.error(`[fxCompare] ${machine.cores} cores; ${machine.start}`);
+  const rows = [];
+  const browser = await chromium.launch();
+  try {
+    for (let r = 0; r < rounds; r++) {
+      const order = r % 2 ? [...served.targets].reverse() : served.targets;
+      for (const rate of rates)
+        for (const scene of scenes)
+          for (const [label, url] of order) {
+            let x = await measure(browser, url, rate, scene);
+            if (x.errs.length) x = { ...(await measure(browser, url, rate, scene)), rerun: x.errs };
+            const row = { round: r + 1, label, scene, rate, ...x };
+            rows.push(row);
+            console.log(JSON.stringify(row));
+          }
+    }
+  } finally {
+    await browser.close();
+    await served.close();
+  }
+  machine.end = uptime();
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  console.log("\n| scene | CPU | target | avg FPS (rounds) | mean FPS | p95 ms (mean) | load |");
+  console.log("| --- | --- | --- | --- | --- | --- | --- |");
+  for (const scene of scenes)
+    for (const rate of rates)
+      for (const [label] of served.targets) {
+        const rs = rows.filter((x) => x.scene === scene && x.rate === rate && x.label === label);
+        if (!rs.length) continue;
+        console.log(`| ${scene} | ${rate}× | ${label} | ${rs.map((x) => x.fps).join(" / ")} | ${mean(rs.map((x) => x.fps)).toFixed(1)} | ${mean(rs.map((x) => x.p95)).toFixed(1)} | ${Math.min(...rs.map((x) => x.load)).toFixed(1)}–${Math.max(...rs.map((x) => x.load)).toFixed(1)} |`);
+      }
+  console.log(`\nmachine: ${machine.cores} cores; start: ${machine.start}; end: ${machine.end}`);
+}
+
+module.exports = { SCENES };
+if (require.main === module) main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -4215,7 +4215,7 @@ So that building next to crumbling parts of the city is a real gamble.
 
 (Added 2026-11-28 by `sprint-change-proposal-2026-11-28-native-ios.md`. Designer: "I'd like to turn Top down shooter to a native App", "keep the browser version for desktop users. And people could try the game in their browser before they go for the real app", and finish the browser version first with "one cheap spike now": "Yes I think that the right way to do it.")
 
-The same `apps/client` build ships twice: as the website (unchanged) and as an iOS app in a Capacitor shell (ADR-07). App and browser players share rooms, accounts and progress. **Gate:** only 13.1 runs now. 13.2–13.9 start when (1) 10.9 v1 has shipped, (2) `NET_PROTOCOL_VERSION` has not changed for 14 days (`docs/native/protocol-log.md`), and (3) for 13.7 on, the designer has an Apple Developer Program membership. Build order: 13.1 → 13.2 → (13.3 ∥ 13.4) → 13.5 → 13.6 → 13.7 → (13.8 ∥ 13.9). Run `gds-check-implementation-readiness` against the 13.1 report before 13.2. Standing rules for every story until then: AGENTS.md §7 (NR-1…NR-3).
+The same `apps/client` build ships twice: as the website (unchanged) and as an iOS app in a Capacitor shell (ADR-07). App and browser players share rooms, accounts and progress. **Gate:** only 13.1 runs now. 13.2–13.9 start when (1) 10.9 v1 has shipped, (2) `NET_PROTOCOL_VERSION` has not changed for 14 days (`docs/native/protocol-log.md`), and (3) for 13.7 on, the designer has an Apple Developer Program membership. Build order: 13.1 ✅ → **13.10** → 13.2 → (13.3 ∥ 13.4) → 13.5 → 13.6 → 13.7 → (13.8 ∥ 13.9). 13.10 is first because of the 13.1 spike's texture failure (`docs/native/spike-13-1.md`, F10); 13.2 onward also waits for 13.10's gate (no black screen in 10 starts). Run `gds-check-implementation-readiness` against the 13.1 report before 13.2. Standing rules for every story until then: AGENTS.md §7 (NR-1…NR-3).
 
 ### Story 13.1: Native spike (iOS Simulator, branch only)
 
@@ -4239,6 +4239,30 @@ So that I know the real cost of the app before Epic 13 starts, and nothing built
 **When** it hands back
 **Then** `docs/native/spike-13-1.md` and its screenshots land on master as a docs-only push; the spike code stays on `spike-13-1` (never merged, not deleted); the report gives a revised size for 13.2–13.9 and lists anything that changes Epic 13
 
+### Story 13.10: A failed texture never blacks out the game
+
+(Added 2026-11-28 from the 13.1 spike (`docs/native/spike-13-1.md` F10, review M1–M2). Runs first in Epic 13. **The first AC block (resilience) is Story 13.10a, pulled before v1 by the designer 2026-11-28** ("Ok go"; story file `13-10a-a-failed-texture-never-blacks-out-the-game.md`: it removes the full-canvas `getImageData` that throws, plus a catch → retry → placeholder net). 13.10 keeps the diagnosis and real-iPhone blocks.)
+
+As a player on an iPhone (app or Safari),
+I want the game to keep running if one code-drawn texture fails,
+So that I never get a black screen at the start of a run.
+
+**Acceptance Criteria:**
+
+**Given** a code-drawn texture whose canvas can't be read (`getImageData` throws, as in 5 of 7 spike starts: `InvalidStateError` ← `CanvasTexture.initialize` ← `addCanvas` ← the generator ← `GameScene.create`)
+**When** the scene is created
+**Then** the scene still starts: the generator path catches the error, retries once, else uses a plain placeholder of the same size and frame names; the failure is logged to `clientLog` (so 10.6 reports carry it); a test forces the failure and asserts the run starts with zombies spawned and frames drawn
+
+**Given** the spike's start loop
+**When** it reruns on the iOS Simulator runtimes the runner has (26.2, 26.4 and 26.5) with the full os log around the error and the canvas pixel total (`textureRegistry`) at the failure
+**Then** the report says which hypothesis the evidence supports: WebKit's canvas memory limit (which would also hit iPhone Safari) or a GPU-process fault of the CI Simulator
+
+**Given** a real iPhone (iPhone Safari on the website first; the app once 13.7 exists)
+**When** 10 starts and one app switch are played
+**Then** texture errors, context losses and black screens are counted and recorded; **gate for 13.2 onward: no black screen in 10 starts**
+**And** only if the diagnosis or the iPhone points at canvas memory: a canvas-memory budget (free source canvases after upload, cap the total at a measured limit, report it in the 10.6 probes)
+**And** real-phone testing is parked (HANDOFF §5.2), so the designer decides when the iPhone step runs
+
 ### Story 13.2: App shell and two builds
 
 As a builder,
@@ -4249,9 +4273,10 @@ So that a change that breaks the app is caught like any other red check.
 
 **Given** a PR
 **When** CI runs
-**Then** a new `ios` job (macOS runner) builds the client and the Simulator app unsigned, and `gate` requires it. The website build and deploy are unchanged. The job's time is recorded in `docs/ci.md`
+**Then** a new `ios` job (macOS runner, `macos-26` or newer) builds the client and the Simulator app with an ad-hoc signature (`codesign --sign -`, no Apple account: an unsigned build is refused at launch on the Apple-silicon Simulator, spike 13.1), launches it and runs one smoke (build + launch + start screen, not the spike's full 21-min check list), and `gate` requires it. The website build and deploy are unchanged. The job's time is recorded in `docs/ci.md`
 **And** the web build stays the default: `npm run build` and `deploy/deploy.sh` are untouched, and `npm run build:ios` is the only new entry point
 **And** one `isNativeApp()` helper in `apps/client/src/platform/` is the only place that knows which shell runs the game (ADR-07: no game code forks per platform)
+**And** the lobby and the start screen respect the safe-area insets and fit 402 px tall (spike F9: player 1's card sat under the Dynamic Island, the start screen's bottom row was cut), checked in the Simulator and in the 10.5 safe-area layout test at 874 × 402
 
 ### Story 13.3: Identity and storage in the app
 
@@ -4265,6 +4290,8 @@ So that I never lose my unlocks.
 **When** the game saves data
 **Then** every `*Store.ts` / `settings.ts` module goes through one storage helper (Capacitor Preferences in the app, `localStorage` in the browser), with the 29 direct calls of 2026-11-28 migrated and a lint rule against new ones
 **And** the account is named by a token header as well as the `__Host-tdg` cookie (the app can't send the cookie cross-site), with the same rate limits and the same 10.1 delete flow; the browser keeps using the cookie
+**And** settings save, login, recover, logout and **delete my progress / account** work in the app with the token header (spike F5: all of them are cookie-only today and no cookie ever reaches the server from the app; Apple's in-app deletion rule depends on this)
+**And** `ui/StartScreen.tsx`'s direct `localStorage` calls move into a store (NR-1)
 **And** progress made in the browser carries over to the app after logging in, and back (test)
 
 ### Story 13.4: Server address, origins and links
@@ -4277,8 +4304,8 @@ So that I can play with friends who use the website.
 
 **Given** the app
 **When** it connects
-**Then** `serverUrl()` points at the production server (build-time `VITE_SERVER_URL`), the server's origin check allows the app's origin (`PUBLIC_ORIGIN` list), and an app player and a browser player finish a run in the same room (smoke on the Simulator with a bot)
-**And** `shareLink()` always gives `https://hordes.sevend.io/j/<code>`; that link opens the app when it is installed (universal links: `apple-app-site-association` served by Caddy) and the browser game when it isn't
+**Then** `serverUrl()` points at the production server (build-time `VITE_SERVER_URL`), the server's origin check allows the app's origin for the WebSocket **and** the account / report routes (spike F5/F6: both refused `capacitor://localhost`; `parseAllowedOrigins` in `net/origin.ts` throws on that scheme today, so it needs a scheme rule, not just a `PUBLIC_ORIGIN` entry), and an app player and a browser player finish a run in the same room (smoke on the Simulator with a bot)
+**And** `shareLink()` always gives `https://hordes.sevend.io/j/<code>`; that link opens the app when it is installed (universal links: `apple-app-site-association` served by Caddy, with the code handed to the game from the link, because `location.pathname` is always `/` in the app: spike F7) and the browser game when it isn't
 
 ### Story 13.5: Version window
 
