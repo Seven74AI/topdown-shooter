@@ -12,6 +12,7 @@ import { BloodTrailView } from "./BloodTrailView";
 import type { ZombieView } from "./ZombieView";
 import { streakScales } from "./weaponLook";
 import { gf } from "./gunFx";
+import { addGeneratedTexture } from "./city/canvasTexture";
 
 /**
  * Story 9.16: the photoreal gunfire views on a fake scene, both ways (9.6 B2): the `gunfire` atlas ready at the run's
@@ -291,5 +292,42 @@ describe("Story 9.16 (BT-G): BloodTrailView's smear + alternating hand prints", 
     expect(fs.objects.some((o) => o.texture === "blood_trail")).toBe(false);
     tv.update(w, 1, 5100, false);
     expect(tv.visibleCount).toBe(0); // faded over 5 s
+  });
+});
+
+describe("13.10a L3: an fx_gunfire atlas that became the 13.10a placeholder (1 × 1, nothing on screen)", () => {
+  it("FxView and ProjectileView fall back to today's effects (never an invisible effect)", () => {
+    const fs = scene([]);
+    const textures = (fs.scene as unknown as { textures: { create: (k: string) => unknown } }).textures;
+    const create = textures.create;
+    let fails = 2; // both of addCanvasTexture's tries throw (B2) → the placeholder takes the key
+    textures.create = (k: string) => {
+      if (fails-- > 0) throw new Error("InvalidStateError");
+      return create(k);
+    };
+    vi.stubGlobal("document", { createElement: () => fs.makeCanvas() });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const c = fs.makeCanvas();
+      c.width = 64;
+      c.height = 32;
+      expect(addGeneratedTexture(fs.scene, "fx_gunfire", c, () => {})).not.toBeNull();
+      vi.unstubAllGlobals();
+      expect(fs.keys.has("fx_gunfire")).toBe(true); // the key exists, holding the placeholder
+      const z = zombies();
+      const fx = new FxView(fs.scene, z.zv, "me");
+      expect(fx.atlasReady).toBe(false);
+      expect(fx.photo).toBeNull();
+      expect(new ProjectileView(fs.scene, PROJECTILE_POOL_CAPACITY, streakScales(balance)).photo).toBe(false);
+      // BloodTrailView decides by the same line as ProjectileView (`lookup !== null || fxAtlasReady(…)`); its fallback
+      // texture needs a real 2D canvas, which this fake scene has not.
+      fx.balance = balance;
+      fx.world = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: QUIET });
+      fx.handle({ type: "weapon.fired", playerId: "me", weapon: "pistol", x: 10, y: 10, dirX: 1, dirY: 0 });
+      expect(gunfireFrames(fs).length).toBe(0); // today's flash, nothing drawn from the placeholder
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
