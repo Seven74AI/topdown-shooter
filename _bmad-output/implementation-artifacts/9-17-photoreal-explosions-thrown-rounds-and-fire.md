@@ -174,6 +174,10 @@ Claude (Claude Code builder session, gds-dev-story), 2026-11-28.
 
 - `npm run art:fx`: `fire: 91 frames, 2034 × 560, 1073 KB` (one atlas: B1 not needed). The other families' outputs are
   byte-identical (no drift).
+- `npm run gate:fast` on the merged tree (master b77b602): typecheck and lint clean; the unit run 5562 passed, 1
+  failed: `apps/server/src/rooms/RunRoom.reconnect.test.ts › downed when dropped → out after the return (F1),
+  mid-wave` (a server test this branch doesn't touch; passed 3 / 3 run alone right after). Not labelled flaky (E8-A1:
+  no deterministic repro made); left to CI. `npm run release:check` passed; `npm run test:changed` 19 files / 271 passed.
 - Browser stills: `docs/art/9-17/shots.cjs` against a Vite dev server on port 5417 (headless Chromium, 844 × 390,
   DPR 2). Every scene: 0 page errors; the only console error is the dev server's 502 for `/api` (no game server
   running, a client-only dev server). The fallback scene also logs the 3 aborted `fire.webp` loads it blocks on purpose.
