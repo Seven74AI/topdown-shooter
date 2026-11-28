@@ -4,7 +4,7 @@ baseline_commit: 1664483
 
 # Story 13.1: Native spike (iOS Simulator, branch only)
 
-Status: ready-for-dev
+Status: done
 
 (Written 2026-11-28 with `gds-create-story` from the real code at `1664483`, after `sprint-change-proposal-2026-11-28-native-ios.md` (approved by the designer 2026-11-28). **A spike:** its code lives on branch `spike-13-1` and is **never merged**. Only the report and its screenshots land on master (docs-only push, AGENTS.md §2). Time box: **one builder day**. If a check can't be done in the box, record it as "not run" with the reason; don't stretch the box. **No Apple account is needed:** the app is built unsigned for the iOS Simulator.)
 
@@ -52,12 +52,12 @@ Expected outcomes are from reading the code at `1664483` (proposal §1, E1–E7)
 
 ## Tasks / Subtasks
 
-- [ ] T1 Branch and workspace (B2): `git switch -c spike-13-1` from master; `apps/ios/package.json`; `capacitor.config.ts` (`appId: "io.sevend.hordes.spike"`, `appName: "Hordes"`, `webDir: "../client/dist"`); `npx cap add ios`; landscape only in `Info.plist`. Commit the generated `apps/ios/ios/` project (it is small; CI needs it).
-- [ ] T2 Workflow (B3, AC 1): `.github/workflows/ios-spike.yml`: checkout, setup-node from `.nvmrc`, `npm ci`, build, `cap sync`, `xcodebuild`, Simulator boot / install / launch / screenshot, artifacts (screenshots, log stream, `.app` size). Get it green with F1 alone before adding the scripted checks.
-- [ ] T3 Spike hooks (B4): `VITE_SPIKE` script runner in `main.ts`, every line marked `// SPIKE-13-1`, `SPIKE13 ` log lines. Keep it out of the release cheat scan's way: the spike build is not a release (`release:check` is not part of this workflow).
-- [ ] T4 Test server and bot (B5): start the server and the bot in the workflow (reuse `browserSmoke.ts`'s boot code if it is quicker to import than to copy); F6 runs (a) and (b).
-- [ ] T5 Checks F1–F10 (AC 2): one workflow run can do all of them; a second run for F6 (b) is fine.
-- [ ] T6 Report (AC 4, 5): write `docs/native/spike-13-1.md` from the template, copy the screenshots, and push docs-only to master. Push the branch. Then `send_message` to `@parent` with the report link, the workflow run link and the branch head.
+- [x] T1 Branch and workspace (B2): `git switch -c spike-13-1` from master; `apps/ios/package.json`; `capacitor.config.ts` (`appId: "io.sevend.hordes.spike"`, `appName: "Hordes"`, `webDir: "../client/dist"`); `npx cap add ios`; landscape only in `Info.plist`. Commit the generated `apps/ios/ios/` project (it is small; CI needs it).
+- [x] T2 Workflow (B3, AC 1): `.github/workflows/ios-spike.yml`: checkout, setup-node from `.nvmrc`, `npm ci`, build, `cap sync`, `xcodebuild`, Simulator boot / install / launch / screenshot, artifacts (screenshots, log stream, `.app` size). Get it green with F1 alone before adding the scripted checks.
+- [x] T3 Spike hooks (B4): `VITE_SPIKE` script runner in `main.ts`, every line marked `// SPIKE-13-1`, `SPIKE13 ` log lines. Keep it out of the release cheat scan's way: the spike build is not a release (`release:check` is not part of this workflow).
+- [x] T4 Test server and bot (B5): start the server and the bot in the workflow (reuse `browserSmoke.ts`'s boot code if it is quicker to import than to copy); F6 runs (a) and (b).
+- [x] T5 Checks F1–F10 (AC 2): one workflow run can do all of them; a second run for F6 (b) is fine.
+- [x] T6 Report (AC 4, 5): write `docs/native/spike-13-1.md` from the template, copy the screenshots, and push docs-only to master. Push the branch. Then `send_message` to `@parent` with the report link, the workflow run link and the branch head.
 
 ## Dev Notes
 
@@ -108,8 +108,98 @@ Light review (one checker, AGENTS.md §3): every result in the report matches th
 
 ### Agent Model Used
 
+Claude (cloud builder session, `gds-dev-story`), 2026-11-28.
+
 ### Debug Log References
+
+- Workflow runs on `spike-13-1` (`.github/workflows/ios-spike.yml`, `macos-26`): #1 invalid YAML (a colon in a step name); #2 built, but the app was refused at launch ("denied by service delegate (SBMainWorkspace)": an unsigned arm64 app on the Apple-silicon Simulator); #3 first full run after the ad-hoc `codesign --sign -` (concluded success, run 46155564278; corrected after review L4); #4 green, run 46157257802 @ `0ba477a`; **#5 green, run 46159214584 @ `363bcd3` (the report's run)**.
+- The artifact store (`*.blob.core.windows.net`) is refused by the builder container's proxy, so the workflow also prints its results and shrunk screenshots into the job log; they were extracted with `gh run view --log`.
+- Local dry runs of the spike script + runner against a local server in headless Chromium (no Simulator) before each push: create → bot joins → build → shop tap → wave 1 all worked.
 
 ### Completion Notes List
 
+- T1: `apps/ios` workspace (Capacitor 8.6.3, `@capacitor/preferences` 8.0.1, exact pins), `capacitor.config.json` (JSON instead of `.ts`: no TS loader needed in CI), `npx cap add ios` → SPM project (no CocoaPods), Info.plist landscape-only on iPhone plus `NSAllowsLocalNetworking` for the http test server. All on `spike-13-1`.
+- T2: the workflow builds, `cap sync`s, `xcodebuild`s for the Simulator with `CODE_SIGNING_ALLOWED=NO`, then **ad-hoc signs** (B3 correction: unsigned does not launch), boots an iPhone 17 Pro (iOS 26.5), installs, runs the checks, greps for the production host, uploads + dumps results. `hordes.sevend.io` is blackholed in `/etc/hosts`.
+- T3: `apps/client/src/spike13.ts` + one line in `main.ts` (both `// SPIKE-13-1`, built in only with `VITE_SPIKE`). Instead of a fixed `VITE_SPIKE=<script>`, the app polls a control server on the runner for commands (`probe`, `create`, `lobby_ready`, `start`, `build_ready`, `shop`, `state`, `goto`, `stress`), and reports through `SPIKE13` stdout lines and a POST back. B4 allows another way if it's faster; this one needs one build for every check.
+- T4: `tools/spike13/runner.ts` boots `apps/server` as `browserSmoke.ts` does (local, temp PGlite, `SPIKE13=1` turns on a request/Origin log in `net/httpGuard.ts`, marked `// SPIKE-13-1`), runs the bot (`BotClient`) when the app reports its room code, and restarts the server with `PUBLIC_ORIGIN=https://hordes.sevend.io` for F6 (b).
+- T5: all F1–F10 recorded in one run (phases A online, B relaunch + PUBLIC_ORIGIN, D solo Practice, C stress). The shop still (F9) was not captured (the page was too slow for the timed tap, then the texture failure); recorded as not taken.
+- T6: report `docs/native/spike-13-1.md` + 8 stills `docs/native/spike-13-1/*.png` (rotated to landscape, 1400 px wide), docs-only push to master. Branch `spike-13-1` pushed and left; no PR.
+- Main finding: an intermittent `InvalidStateError` from `getImageData` while creating a code-drawn texture (5 of 7 game starts), then WebGL context losses and a black screen. Proposed new story 13.10 (real-iPhone check + canvas-memory budget) before 13.2. Confirmed fixes for 13.3 (cookie never reaches the server; delete/login/settings are cookie-only), 13.4 (WebSocket and account routes refuse `capacitor://localhost`; `parseAllowedOrigins` throws on it; share link `capacitor://localhost/j/…`), 13.6 (install hint visible in the app), and small layout fixes (lobby under the Dynamic Island, start screen cut at 402 px).
+- No tests and no `gate:fast`: a spike whose code is never merged (story: "What this is not").
+
 ### File List
+
+On branch `spike-13-1` (never merged):
+- `.github/workflows/ios-spike.yml` (new)
+- `apps/ios/package.json`, `apps/ios/capacitor.config.json`, `apps/ios/ios/**` (new, generated by `cap add ios`; Info.plist edited)
+- `apps/client/src/spike13.ts` (new), `apps/client/src/main.ts` (one `// SPIKE-13-1` line)
+- `apps/server/src/net/httpGuard.ts` (`// SPIKE-13-1` request log behind `SPIKE13`)
+- `tools/spike13/runner.ts` (new)
+- `package-lock.json` (the `apps/ios` workspace)
+
+On master (docs-only):
+- `docs/native/spike-13-1.md` (new)
+- `docs/native/spike-13-1/*.png` (new, 8 files)
+- `_bmad-output/implementation-artifacts/13-1-native-ios-spike.md` (this record, Status: review)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (13-1 → review)
+
+### Change Log
+
+- 2026-11-28: spike built and run (5 workflow runs, #5 green); report and stills on master; Status → review.
+
+## Senior Developer Review (AI)
+
+Light review, one checker (AGENTS.md §3), 2026-11-28, fresh cloud session, read-only. Sources: job logs of runs #3 `46155564278`, #4 `46157257802`, #5 `46159214584` (`gh run view --log`; the files and PNGs dumped by "Dump results into the log" were decoded from the log), branch `spike-13-1` @ `363bcd3`, master @ `d130bb1`. Times below are the app's `at` or runner seconds from the logs.
+
+**Outcome: CHANGES REQUESTED** (report text only; no new run needed). The blocker itself stands: the texture error and black screen are real and the 5-of-7 count is right. But the report states a cause the evidence doesn't show, and it attributes the black screen and the app-switch pass to the wrong evidence. Both change what 13.10 should do first.
+
+### Confirmed (E8-A3, one citation per claim)
+
+- **5 of 7 starts threw `InvalidStateError`:** run 3 A (`[app 210.3s A] pageerror`) and C (`[app 398.6s C]`); run 4 C (`770.2s C`); run 5 A (`264.6s A`) and D (`551.0s D`). Clean: run 4 A (`state … textures 93`, `rebuilds 0`, `fps 39–55`) and run 5 C (`textures 93`, 150 alive). The stack is the same each time: `getImageData ← initialize ← addCanvas ← ue/E/em/tm (consumableIcons-BBFLgkPf.js) ← create (main-3L0dJPEK.js:7) ← bootScene`.
+- **F1:** run 5 `A:F1`: `rendererType 2`, `glVersion "WebGL 1.0"`, `glRenderer "Apple GPU"`, `webgl2 true`, `maxTexture 8192`, `dpr 3`, `inner [874,402]`, `bootLoaderLeft false`, `viewport-fit=cover`. `boot_A_s 28.861`, B/C/D 6.8–8.8 s (`summary.json timings`). UA `iPhone OS 18_7`.
+- **F2:** run 5 C, 150 alive / 150 in view, fps 50–59.5 after warm-up (samples i4–i13), tick 0.56–0.9 ms; `07-stress-150.png` overlay "FPS 58 (min 28)".
+- **F3:** `A:F3_before phaserCtx "running"`; `A:F3_after freshContextAtCreate "suspended"`, `freshContextAfterResume "running"`; `A:state … phaserCtx "interrupted"` (361.3 s), then `"running"` (375.2 s).
+- **F4:** `A:F4 stamp 2026-11-28T15:27:51.433Z`; `B:F4 lsPrevStamp` and `prefPrevStamp` equal that stamp, guest token `edcb0b17…` in both; `cap sync`: "Found 1 Capacitor plugin … @capacitor/preferences@8.0.1".
+- **F5:** server log `cookie=no` on all 40 logged requests; run 3 `F5_same-origin deviceToken 9f3b8…`, `F5_cookie_only deviceToken d21d4…` (run 5 the same: `edcb0…` vs `5796b…`); `A:F5_same-origin status 200 type "cors"`; `B:F5_* status 403 {"message":"forbidden"}`; `account_origin_refused origin capacitor://localhost` (10 lines). The `http` caveat is stated in the report.
+- **F6:** `F6a_code TSUB`, `F6a_wave1 true`, `F6a_state {"phase":"wave","wave":1,"remaining":24}`, `F6a_after_switch wave 2`; `SPIKE13S upgrade GET /…/TSUB … origin=capacitor://localhost cookie=no`; (b) `ws_origin_refused origin capacitor://localhost`, `B:F6_created error "Can't reach the server"`. `parseAllowedOrigins` throwing comes from the code, not the log: `apps/server/src/net/origin.ts:15,30`.
+- **F7:** `A:F7 serverUrlWithoutOverride "capacitor://localhost/api"`, `shareLink "capacitor://localhost/j/ABCD"`, `pathname "/"`, `parseJoinPath null`.
+- **F8:** `A:F8 vibrate "undefined"`, `clipboardWrite "ok"`, `share "function"`, `orientationLock "absent"`, `requestFullscreen "function"`, `standalone false`, `beforeInstallPromptFired false`, `serviceWorker "undefined"`; install hint visible in `03-results-install-hint.png`.
+- **F9:** `safeArea {top 0, right 62, bottom 20, left 62}` (`A:F9_shop`); `02-lobby-under-island.png` shows the island over player 1's card; `08-back-from-app-switch.png` panels clear it; the HUD clears it in `07`; `F9_shop open:false` both times (A 309.5 s, D 678.5 s).
+- **F10 numbers:** `.app` 10M and web 4.7M (`du` lines after `codesign`, `Format=… universal (x86_64 arm64)`, `Signature=adhoc`); `xcodebuild_s=69`; `npm ci` 15:19:42→15:19:50; build 15:19:50.8→15:19:52.6; checks step 15:24:18→15:39:52 (15.6 min); job 21m23s; `F10_back_to_visible_s 2.771`.
+- **AC 3:** `/etc/hosts` blackhole is the first real step in every commit of the workflow (`4bde289`, `f0709ac`, `0ca1bc3`, `0ba477a`, `363bcd3`: `echo "0.0.0.0 hordes.sevend.io" | sudo tee -a /etc/hosts`; run 5 log line 197). The grep step output (`production-grep.txt`) has exactly the one `server_started … "allowedOrigins":["https://hordes.sevend.io"]` line, which is config, not a request. The client build sets `VITE_SERVER_URL=http://127.0.0.1:2667` (workflow lines 32–35). No `secrets.` in the workflow; `permissions: contents: read`; the only `***` in the log is the default `GITHUB_TOKEN` of checkout and setup-node. No hard-coded secret on the branch (grep over `.github`, `apps/ios`, `tools/spike13`, `spike13.ts`).
+- **Master scope:** `git show --stat d130bb1` touches only `docs/native/spike-13-1.md`, the 8 PNGs, this story file and `sprint-status.yaml`. **No PR:** `GET /repos/…/pulls?head=Seven74AI:spike-13-1&state=all` returns 0.
+
+### Findings
+
+**M1 (medium): the cause "WebKit's canvas memory limit" is a guess written as fact, and the evidence points partly against it.** Report F10: "In WebKit, `getImageData` gives this error when a canvas's backing store can't be allocated (canvas memory limit)." Nothing in the logs shows it. There is no WebKit "Total canvas memory use exceeds the maximum limit" message in any of the three logs (grep: 0 hits), and no canvas size or memory number was logged. Against a cumulative limit: the error comes after only 2 (run 4 C: `F10_contextlost … textures 2`) or 7 (run 5 A/D: `textures 7`) registered textures, while clean starts of the same build hold 93 (`run 4 A state textures 93`, `run 5 C textures 93`). The same build and scene fails or succeeds at random (run 5 C clean right after D failed). Another explanation fits as well: the GPU process on the CI virtual Mac. Run 4's os log shows WebKit's UI process sending a terminate request to the GPU process (`15:16:14.063 Sending terminate request … 17600`, then `GPUProcessConnection::didClose`). With GPU-backed 2D canvases that can also leave a canvas with no backing store, and the Simulator froze the page 10–60 s per screenshot. **Fix:** in F10 and Summary line 2, say "cause unknown", list both hypotheses with this evidence, and keep the "may already fail on some iPhones" line as a risk to check, not a finding.
+
+**M2 (medium): the black screen comes from the throw aborting the game scene's `create`; the context losses aren't shown to cause it.** The stack runs through `create@main-3L0dJPEK.js:7:18865 ← create/bootScene@vendor-phaser`, so the uncaught error ends `GameScene.create` partway: texture generation stops (7 vs 93 textures), and nothing spawns (run 5 D solo `alive 0`, `fps 0` while `loopFps 60`). The first context loss follows the error 0.5–1.3 s later (`264.6→265.9 s`, `551.0→551.5 s`, run 4 `770.2→770.2 s`). The report's chain "From then on, WebGL lost its context …, no frame was drawn and the screen stayed black" mixes the two. **Fix (report and 13.10 row):** 13.10 should start with what the evidence supports: (1) a texture that fails to generate must not abort the scene (catch, retry once, fall back to a placeholder, log it in the 10.6 report probes); (2) diagnostics at the failure (canvas size, the WebKit console warning, the os log around the error, the same check on the runner's other Simulator runtimes, iOS 26.2 and 26.4, listed in `versions.txt`); (3) the real iPhone check (app + Safari). The canvas-memory budget becomes conditional on (2)/(3) showing a memory cause.
+
+**M3 (medium): the F10 app-switch "pass" and Summary line 5 ("the app switch comes back (the 4.13 texture redraw runs)") rest on mixed evidence.** "Back in 2.8 s; the run went on (wave 2)" is run 5 phase A, a game that was already black (`A:state perf fps 0 … alive 0` at 361.3 s and 375.2 s, after the 264.6 s error). "Rebuilds 1 → 6, `context lost 6 · restored 6`" is run 5 phase **D** (solo Practice, no app switch; `D:F10_contextrestored rebuilds 6`), redrawing only the 7 textures that existed. The only clean app switch (run 4 A, still `08`) kept `rebuilds 0` before and after (`F10_visibility … rebuilds 0` at 588.1/588.2 s; `state … rebuilds 0, textures 93` at 623.8 s). The context wasn't lost, so the 4.13 redraw path wasn't exercised by an app switch. **Fix:** F10 should say the game resumed after a switch with no context loss (run 4 A). The 4.13 redraw was seen only after the failure-related losses (and then kept nothing on screen). Summary line 5 should say the same.
+
+**L1 (low): "WebKit's GPU process restarted (os log)" reads as one restart per context loss.** The os logs show one restart per broken start: run 4, `15:16:14` (UI-initiated terminate + `didClose` + relaunch), about 100 s after the error at 15:14:35, while the C phase had 7 losses; run 5 D, one relaunch (`15:34:01.092 GPU process … took 1.16 s to launch`) against 6 losses. Run 5's os log predicate catches only `SPIKE13`/`jetsam`/`GPU process` lines, and run 4's log is a 200-line tail that doesn't cover the error. **Fix:** say "one GPU-process restart seen per failing start; the os log doesn't cover the error itself."
+
+**L2 (low): numbers slightly off.** Context-loss gaps were 16–52 s (run 4 C about 16–17 s; run 5 D 49/17/17/52/40 s), not "15–45 s". F2 min fps after warm-up 12–29 (`i11 minFps 14.9`, `i14 12.2`), not "15–28"; update 0.8–1.8 ms. Simulator boot `sim_boot_s` 115/119/167, not "115–175". **Fix:** correct the ranges.
+
+**L3 (low): the F9 start-screen still needs a caveat, and it shows a ghost title.** `01-start-screen.png` on master is phase D's (the run-5 summary lists `01-start-screen.png` twice, so phase A's still was overwritten). Phase D ran against the `PUBLIC_ORIGIN` server (`[D] account_origin_refused`), so the still has the "Couldn't load saved games" banner, which adds a row. The bottom-row cut at 402 px is shown only with that banner. The still also shows a faint second "Hordes" title behind "Or join with a code", which the report doesn't mention. **Fix:** say the cut is shown with the error banner (check without it in 13.2), and note the ghost title for 13.2 to compare with the browser.
+
+**L4 (low): Debug log typo.** It calls run #3 "failed only on the runner's own checks", but run `46155564278` concluded **success** (`gh run list`).
+
+### Epic 13 changes table (check 4)
+
+The table mostly follows from the findings. 13.3, 13.4 (origin scheme rule, universal-link `/j/<code>`), 13.6 (install hint, no `vibrate`, silent switch) and the 13.2 rows (ad-hoc `codesign`, `macos-26`, small per-PR job, safe-area fixes) are each backed by the citations above. 13.10 is justified as a real-device check with "no texture error or black screen in 10 starts" as a gate. Its "canvas-memory budget" content is not yet backed (M1), and it lacks the cheap fix the stack trace does support (M2). Revise the 13.10 row as in M2.
+
+### Not verified
+
+The workflow artifacts (blocked by the proxy; the log dumps were used instead), anything on a real device, and audio by ear.
+
+### Main-session check of the review fixes (2026-11-28)
+
+Every finding is about the report's text; no new run was needed (reviewer). The main session applied the fixes to `docs/native/spike-13-1.md` and checked them against the review's citations. No re-review, because these are text-only fixes (AGENTS.md §3 re-review cap rules):
+- **M1** Summary 2 and F10: "cause unknown", with both hypotheses (the canvas memory limit, or the CI Simulator's GPU process) and the evidence: 0 canvas-memory warnings in the logs, and 2–7 textures at the failure against 93 in a clean start.
+- **M2** F10: the black screen is put down to the uncaught throw in `GameScene.create`; the context losses come after it. 13.10 is reordered: resilience first (catch, retry, placeholder), then diagnosis (runtimes 26.2 and 26.4, the full os log, the canvas pixel total), then the real iPhone. The memory budget comes only if the evidence points at memory.
+- **M3** Summary 5 and F10: the app-switch pass now cites only run 4 A (rebuilds stayed 0 and the context was never lost, so the switch didn't exercise the 4.13 redraw).
+- **L1** F10: one GPU-process restart per failing start; the gap in log coverage is noted.
+- **L2** Ranges: gaps 16–52 s, min fps 12–29, boot 115–167 s.
+- **L3** F9: still 01 is from phase D (it shows the banner); the ghost title is noted.
+- **L4** Debug log: run #3 concluded success.
