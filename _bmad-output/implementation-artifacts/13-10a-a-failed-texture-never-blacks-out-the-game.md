@@ -126,6 +126,7 @@ World digest: no `packages/shared` / sim file is touched (`git diff --stat 9d52f
 - `canvasTexture.ts` exports: same names and signatures, new type `GeneratedTexture`, new `guardTextures`. The art pages' shim needs no change.
 - Test fakes of the texture manager: provide `create` + `emit` (not `addCanvas`), and the texture's `source[0].update` (not `refresh`). An FX test with its own fake scene that still mocks `addCanvas` will get placeholders/null.
 - `debug/clientLog.ts` (+`textureFailures`), `net/report.ts` (+2 quality fields), `tools/checks/clientLogPrivacy.test.ts`, `noUnregisteredTextures.test.ts`, `charactersBakeWiring.test.ts`, `bossBakeWiring.test.ts`.
+- **Merged with master after Story 9.6 (`be2f172`):** 9.6's `render/fx/fxAtlases.ts` makes its photoreal atlases with `addGeneratedTexture` (no conflict, no type change needed). Follow-up for the FX stories (not changed here): `fxAtlasReady()` returns true when the key exists, so a family whose texture became a B2 placeholder would be used invisibly instead of falling back to today's effects. A cheap fix there: treat a texture whose `__BASE` source is 1 × 1 as not ready.
 - No protocol bump (NR-3), no new saved data (NR-1), no `location.origin` (NR-2), no look change, no balance change. sprint-status was left to the main session.
 
 ### Debug Log References
