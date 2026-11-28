@@ -624,6 +624,8 @@ export const fxSchema = z
     maxSawSplats: z.number().int().min(2).max(256).default(24),
     /** Story 9.16 (BF-G): a destroyed building's splinters that land and stay 4 s. */
     maxSplinters: z.number().int().min(2).max(512).default(48),
+    /** Story 9.22 (B4, designer 2026-11-28): zombies showing status icons at once (most important, then nearest); `?fx=low` halves it. Survivors' and the Behemoth's always show. */
+    maxZombieStatusIcons: z.number().int().min(0).max(64).default(24),
   })
   .strict();
 
