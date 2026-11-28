@@ -147,3 +147,63 @@ World digest: no `packages/shared` / sim file is touched (`git diff --stat 9d52f
 - apps/client/src/render/{AcidView,BloaterView,BossView,BuildingView,BurnView,EventView,ExplosionView,FlameView,GrenadeView,HeliView,LootBagView,MolotovView,PingView,PlayerView,ZombieView}.ts, apps/client/src/render/city/FireView.ts, apps/client/src/scenes/{HudScene,BossHud,PingHud}.ts (B3)
 - apps/client/src/render/city/{atlasLayout,buildIcons,heliArt,streetPropsAtlas}.test.ts, apps/client/src/render/darkness/fakeScene.testkit.ts (fakes)
 - tools/checks/textureFailureDomLayout.test.ts (new), tools/checks/{clientLogPrivacy,noUnregisteredTextures,charactersBakeWiring,bossBakeWiring}.test.ts
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh review session (light `gds-code-review`, one checker, AGENTS.md §3), 2026-11-28, on the merged tree `story-13-10a` @ `e774f0c` (master `be2f172` merged in). 4-core container, load 0.1–1.5.
+
+**Outcome: APPROVE.** No high or medium finding. Four lows and one nit, none blocking; L1–L4 can wait for Story 13.10 or the FX stories (see each).
+
+### Checks with citations (E8-A3)
+
+1. **Path A = the old CanvasTexture minus the copy (Phaser 4.2.1, `node_modules/phaser/package.json:3`).**
+   - `addCanvas` = `new CanvasTexture` + `list[key]` + `emit(ADD)` / `emit(ADD_KEY + key)` (`TextureManager.js:681-697`). `create` = `new Texture` + `list[key]`, no events (`:1316-1327`). `makeTexture` emits both events by hand (`canvasTexture.ts:41-42`). ✔
+   - `CanvasTexture` constructor = `Texture.call` + `add('__BASE', 0, 0, 0, w, h)` + `getContext('2d', {willReadFrequently})` + `getImageData(0, 0, w, h)` (`CanvasTexture.js:52-118`). `makeTexture` does the first three and not the copy (`canvasTexture.ts:35-39`). `Texture.add` sets `firstFrame` the same way in both cases (`Texture.js:185-188`). ✔
+   - Same source, same upload: `Texture` makes one `TextureSource` per source (`Texture.js:145-148`). A canvas source is made with `createCanvasTexture` (`TextureSource.js:241-243`) and re-uploaded with `updateCanvasTexture` (`:383`). `CanvasTexture.refresh()` was `this._source.update()` (`CanvasTexture.js:521`). The new `refresh` is `this.source[0]?.update()` (`canvasTexture.ts:17-20`). ✔
+   - Nothing in Phaser checks `instanceof CanvasTexture` (grep of `node_modules/phaser/src`: only `TextureManager.js:8,689,693` and `index.js:35`). No client code uses `CanvasTexture`-only members (grep: no `CanvasTexture` type left in `apps/client/src`, `docs/art/*/src` or `tools`, except comments and the test). ✔
+   - Placeholder sizes: `TextureSource.width = width || …` (`TextureSource.js:125`), so a 1 × 1 canvas made with the lost w × h keeps UVs in 0..1. ✔
+   - Renderers: WebGL and Canvas, checked live (below). ✔
+2. **Browser check, both ways.** `textureFailureDomLayout` passes 3/3 on the branch (22.8 s, about 6–8 s per case). With `makeTexture` switched back to `textures.addCanvas` (temporary edit, then reverted; `git status` clean), all 3 cases fail: case 1 with `expected [ '2048x728 CanvasTexture', …(65) ] to deeply equal []`, cases 2 and 3 on the placeholder counts. The check really sees the old path. **4.13 restore** (`docs/art/4-13/reproduce-context-loss.cjs` on my own Vite port 5137, stopped by PID): before survivor alpha 255; after the canvas wipe + context loss alpha 0; after restore `rebuilt 93, failed []`, alpha 255, screenshot normal; Canvas renderer runs (`renderer Canvas`). ✔
+3. **Nothing that holds a placeholder throws later.**
+   - Frame lookups and `scene.add.image(…, key, frame)`: callers add their frames as usual (`canvasTexture.ts:129`).
+   - The 4.13 probe is skipped for placeholders, and their registry entry only re-uploads (`:130-134`).
+   - `getFrameNames` leaves `__BASE` out (`Texture.js:402-418`), the same as before.
+   - `getSourceImage` readers: `charactersAtlas.ts:667` copies a 1 × 1 canvas, and `:735` `drawImage` with a source rectangle outside it is clipped by the canvas spec (no throw). `streetPropsAtlas.ts:74` and `fxAtlases.ts:168` read loader textures, not ours.
+   - `CityView.ts:314` `refresh()` re-uploads the blank canvas.
+   - Every caller typed `CanvasTexture` was changed (grep above; typecheck green in CI). Exception: the null path, see L1. ✔
+4. **No per-frame work.** All 31 `guardTextures(` calls are in a view `constructor` or `HudScene.create` (listed per file during the review, e.g. `ZombieView.ts:176-177`, `HudScene.ts:654,700,701,850,852`, `BossView.ts:266,267,281`). That is one closure per view built, never per tick or frame. `textureFailures` / `clientLog.note` run only in a `catch`. ✔
+5. **B5 exports kept.** `addCanvasTexture`, `addGeneratedTexture`, `releaseCanvas`, `addMirrorTexture`, `removeMirror`, `refreshMirror`, `addFrameTexture` and `removeFrameTexture` keep the same names and parameters. New exports: `GeneratedTexture` (a type) and `guardTextures`. The shim (`docs/art/photoreal-5/src/textureShim.ts`) still matches: its `addGeneratedTexture` returns `unknown`, and no bundled module imports `guardTextures`. `node docs/art/photoreal-5/src/build.mjs` builds, and its output is **byte-identical** (`cmp`) to the same build on `origin/master`. (The committed `compare.html` is older than both builds: not this story's doing, and I did not commit it.) ✔
+6. **Open risk: Phaser Text.** See L2.
+7. **9.6 `fxAtlasReady()`.** See L3.
+8. **NR-1…NR-3.**
+   - No `localStorage` / `sessionStorage` / `location.origin` / `NET_PROTOCOL_VERSION` in the added lines (grep of the diff).
+   - `packages/` and `apps/server/` are untouched (`git diff --stat` empty).
+   - The report counters go into the existing free-form `quality` record (`net/report.ts:56-58`): no schema change.
+   - Note errors are stripped of `scheme://host`, `capacitor://localhost` included (`canvasTexture.ts:15`).
+   - No protocol change. ✔
+- Touched unit and wiring tests: 11 files, 67 tests green (`canvasTexture`, `atlasLayout`, `buildIcons`, `heliArt`, `streetPropsAtlas`, `render/gfx`, `noUnregisteredTextures`, `clientLogPrivacy`, `charactersBakeWiring`, `bossBakeWiring`). PR CI run 46167167455 is green (per the hand-back).
+
+### Findings
+
+- **L1 (low): the "even the 1 × 1 failed" path can still stop `GameScene.create`.**
+  - `CityView.layer` throws when `addCanvasTexture` returns null (`CityView.ts:268-269`, `throw new Error(\`texture ${key} exists\`)`). CityView is built in `GameScene.create` with no guard. So if the third try (the placeholder) also fails, `addCanvasTexture` returns null and that run blacks out.
+  - Same if `dropFailed` could not remove a half-made key: the retry's `makeTexture` then returns null straight from the loop (`canvasTexture.ts:65-67`), skipping the placeholder. The `dropFailed` comment says "the placeholder path handles that too", which is not what happens.
+  - Both need a failure that even a 1 × 1 canvas can't survive, so the risk is very small. Fix later (13.10 step 2), or now with two lines: in `CityView.layer`, a null `tex` makes an image with no texture instead of throwing.
+- **L2 (low, later: 13.10 step 2): Phaser Text still runs a `getImageData`.**
+  - Each `scene.add.text` builds a `CanvasTexture` via `textures.addCanvas(uuid, canvas)` (`Text.js:275`) on a `CanvasPool` canvas that starts at 1 × 1 (`CanvasPool.js:45-46,80-81`). So it reads **1 × 1 px**, not a full canvas. `MeasureText`'s full read (`MeasureText.js:66`) only runs where `actualBoundingBoxAscent` is missing; Safari has had it for years.
+  - How many: 24 in `HudScene.create` (`HudScene.ts:660-848`), 2 in `EventPickupsView` (`EventPickupsView.ts:104-105`, built by `EventView`'s constructor, so inside `GameScene.create`), 1 in the debug collision view. All are made at scene start.
+  - A throw in `EventPickupsView` would black out the run. A throw in `HudScene.create` would leave the HUD half built.
+  - Size: the spike's throws were full-canvas reads of large atlases, and a 1 px read is the same size as the 4.13 probe. So the risk is small, but it's real if the WebKit fault is a global canvas-memory limit rather than a size limit.
+  - Not for this story (no evidence that 1 px reads fail; fixing it needs a guarded Text factory touching 26 call sites). Track it in 13.10 step 2, with the Simulator diagnosis.
+- **L3 (low, FX stories): confirmed, `fxAtlasReady()` treats a placeholder as ready.**
+  - `return tex !== null || scene.textures.exists(key)` (`fxAtlases.ts:189`). A B2 placeholder is non-null, so a family whose texture failed would be drawn invisibly instead of falling back to today's effects.
+  - **Not a game bug on master now:** the only caller is the asset gallery (`gallery/collect.ts:51`); no game view calls `fxAtlasReady` yet.
+  - It becomes a bug when the first FX story wires a view to it. That story should apply the builder's fix (a texture whose `__BASE` source is 1 × 1 is not ready), or `canvasTexture.ts` should export an `isPlaceholder(tex)` helper. Main session: add it to `deferred-work.md` with the FX owner.
+- **L4 (low, later):** when a texture falls back to a placeholder, the caller's full-size canvas stays painted. Nothing in `addGeneratedTexture` releases it (`canvasTexture.ts:130-134`). If the WebKit fault is a backing-store limit, freeing it (`releaseCanvas`, where the caller doesn't paint into it again) would leave room for the remaining textures. Worth trying in 13.10 step 2; not needed for this story's goal.
+- **Nit:** the Dev Agent Record says "27 calls" guarded. The branch has 31 `guardTextures(` call sites outside `canvasTexture.ts`: 8 in `scenes/` and 23 in views. Coverage is complete; only the count in the text is off.
+
+### Not verified
+
+- iOS / WebKit was not verified. The check is Chromium failure injection at `texImage2D` (the spike's `getImageData` call no longer exists on this path), as the story says.
+- The perf and memory numbers were not re-measured (I took the builder's table).
+- `digestAB` was not run (no sim file touched).
