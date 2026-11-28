@@ -50,7 +50,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 ## From Story 13.10a (light review, 2026-11-28)
 
-- **13.10a L3: `fxAtlasReady()` treats a placeholder as ready** (`apps/client/src/render/fx/fxAtlases.ts:189`). Since 13.10a, a texture that failed to be made is kept as a 1 × 1 placeholder under its key. `fxAtlasReady()` then says yes, so a family drawn from it would be **invisible** instead of falling back to today's code-drawn effect (9.6 B-codes). Not a bug on master today: its only caller is the gallery. Fix: also check that the texture isn't a placeholder (13.10a's story file › Notes for the merge has the one-line check). **Owner: the first FX story that wires a view to `fxAtlasReady()`** (9.16–9.22; tell that builder up front).
+- **FIXED 2026-11-28 ([PR #54](https://github.com/Seven74AI/topdown-shooter/pull/54)): `canvasTexture.ts › isPlaceholderTexture()`; `fxAtlasReady()` returns false for a placeholder (just made, or already under the key), fails the family with the one warning (also when no texture is returned but the key holds a placeholder). Tests: `fxAtlases.test.ts` (4 cases), `canvasTexture.test.ts` (`isPlaceholderTexture`), and `gunfireViews.test.ts` (FxView and ProjectileView fall back on a real placeholder `fx_gunfire`). gate:fast green (5426 passed), test:changed 843 passed.** ~~13.10a L3: `fxAtlasReady()` treats a placeholder as ready~~ (`apps/client/src/render/fx/fxAtlases.ts:189`). Since 13.10a, a texture that failed to be made is kept as a 1 × 1 placeholder under its key. `fxAtlasReady()` then says yes, so a family drawn from it would be **invisible** instead of falling back to today's code-drawn effect (9.6 B-codes). Not a bug on master today: its only caller is the gallery. Fix: also check that the texture isn't a placeholder (13.10a's story file › Notes for the merge has the one-line check). **Owner: the first FX story that wires a view to `fxAtlasReady()`** (9.16–9.22; tell that builder up front).
 - **13.10a L1, L2, L4** went to Story 13.10 (epics.md): the placeholder's own failure path (`CityView.ts:268-269`, `canvasTexture.ts:65-67`), Phaser `Text`'s 1 × 1 `getImageData` (26 texts, 2 in `GameScene.create`), and freeing the failed full-size canvas.
 
 
@@ -58,3 +58,12 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   `> 1000` threshold, in code the PR doesn't touch. One re-run green; 12 local runs under full load green. No repro yet, so
   NOT labelled flaky (E8-A1). Owner: main session (photoreal FX orchestration). Next time it goes red, capture the run
   (seed, load, tick order) and build a deterministic repro before any label.
+
+- **2026-11-28 · `apps/server/src/db/deviceTokens.test.ts` › "A1: saving a guest…" red once (PR #54 builder, gate:fast on 34a2a66)**:
+  `DbUnavailableError: db accounts.createGuest: timeout` (DB_TIMEOUT_MS = 2000) at load 4.5 on 4 cores; that gate:fast took
+  333 s against ~210 s before. The file alone passed 3/3, and a second gate:fast was fully green at load 6.4. The PR touches no
+  server code. Suspected (unconfirmed): the 2 s PGlite timeout firing under load. NOT labelled flaky (E8-A1). Owner: main
+  session (photoreal FX orchestration). Next: force it (an artificially slowed PGlite, or the file run beside CPU burners) to
+  get a deterministic repro before any label or timeout change.
+
+- **2026-11-28 · D11 sighting again (E8-A1, not labelled flaky):** `RunRoom.reconnect.test.ts` › "downed when dropped → out after the return (F1), mid-wave" red once in the 9.17 builder's gate:fast (branch story-9-17, no server change). 3/3 alone, green in CI. Same owner and rule as D11.

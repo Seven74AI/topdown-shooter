@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type * as Phaser from "phaser";
 import { clientLog, textureFailures } from "../../debug/clientLog";
 import { textureRegistry } from "../gfx/textureRegistry";
-import { addCanvasTexture, addGeneratedTexture, addMirrorTexture, guardTextures, refreshMirror, removeMirror } from "./canvasTexture";
+import { addCanvasTexture, addGeneratedTexture, addMirrorTexture, guardTextures, isPlaceholderTexture, refreshMirror, removeMirror } from "./canvasTexture";
 
 /**
  * Story 13.10a (B1, B2, B4, B6): the one texture path, against a stand-in of Phaser 4.2.1's TextureManager (`create`,
@@ -110,6 +110,8 @@ describe("Story 13.10a: addCanvasTexture (B1: textures.create, no CanvasTexture)
     expect(tex?.refresh()).toBe(tex);
     expect(list.get("t13_a")?.uploads).toBe(1);
     expect(notes()).toEqual([]);
+    expect(isPlaceholderTexture(tex)).toBe(false); // 13.10a L3
+    expect(isPlaceholderTexture(null)).toBe(false);
   });
 
   it("returns null for a key in use and makes nothing", () => {
@@ -141,6 +143,7 @@ describe("Story 13.10a: a failed texture (B2 retry, placeholder; B4 notes and co
     });
     expect(tex).not.toBeNull();
     const made = list.get("t13_d") as FakeTex;
+    expect(isPlaceholderTexture(tex)).toBe(true); // 13.10a L3: what fxAtlasReady checks
     expect([made.source[0]?.image.width, made.source[0]?.image.height]).toEqual([1, 1]);
     expect(made.frames.get("__BASE")).toEqual([0, 0, 200, 100]);
     expect(made.frames.get("a")).toEqual([0, 0, 50, 40]);
