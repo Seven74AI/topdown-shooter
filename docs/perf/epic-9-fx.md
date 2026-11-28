@@ -252,3 +252,28 @@ Reading (AC 8: FPS within 2 of master, p95 at most one display tick above master
 - `fx` 1× rows (both targets) failed the harness's 100-frame floor (88–101 frames at 7–8 FPS on this box); kept, as both
   targets share it. Model cost: `statusModel.test.ts` (`PERF_ASSERT=1`): 0.005 ms per frame with 150 statused zombies.
 - First load: + the `status` atlas (115 KB WebP, downloaded in the background by Boot, 9.6's loader).
+
+## Story 9.17 (the `fire` family: EX1-G, EX2-A, GR-R, FI-R, FS-A)
+
+master = `df26f34` (9.22 merged) vs branch = `story-9-17` merged with that master (`tools/perf/fxCompare.cjs`, 3 rounds,
+4 cores, both release builds made here, the master build in its own worktree with its own `@topdown` links). The
+family's scenes are the harness's own: `stage3` (`?stress=150&stressstage=3`: two burning cars in the rain wave, FI-R
+vs today's car fire and ring) and `fx` (`&stressfx=1`: a bot Grenade Launcher (EX1-G blasts, GR-R rounds) and a bot
+Flamethrower (FS-A) firing into the crowd, the two cars burning). Load 1.3–1.9 (20:06–20:24).
+
+| scene | CPU | master avg FPS (r1 / r2 / r3) | mean | p95 ms | branch avg FPS (r1 / r2 / r3) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| stage3 | 1× | 11.6 / 13.4 / 13.2 | 12.7 | 94.5 | 11.7 / 13.7 / 13.5 | 13.0 | 94.5 | 1.4–1.9 |
+| stage3 | 4× | 8.7 / 9.5 / 9.7 | 9.3 | 127.8 | 8.6 / 9.1 / 10.0 | 9.2 | 133.3 | 1.5–1.9 |
+| fx | 1× | 7.4 / 8.2 / 8.2 | 7.9 | 155.6 | 7.5 / 8.2 / 8.5 | 8.1 | 150.0 | 1.3–1.5 |
+| fx | 4× | 5.0 / 6.0 / 6.3 | 5.8 | 216.7 | 4.9 / 6.1 / 6.2 | 5.7 | 222.3 | 1.5–1.8 |
+
+Reading (budget: FPS within 2 of master, p95 within one display tick of master's spread):
+- Within the budget in every row (FPS −0.1 … +0.3; p95 +5.5 ms at most, under one 16.7 ms tick). FI-R draws ≈ 35
+  sprites per car on screen against today's ≈ 130–200 particles + edge flames per car; EX1-G ≈ 50 sprites per blast,
+  stateless (no particle stepping).
+- One `fx` 1× master row stayed under the 100-frame floor after its re-run (97–99 frames, same as in earlier stories).
+- Texture memory: one `fire` atlas, 2034 × 560 = 4.56 MB on the GPU (the story's per-look estimates summed ≈ 5.3 MB),
+  a 1.07 MB lossless WebP downloaded in the background at boot. Release dist +1 123 176 bytes (6 592 255 → 7 715 431).
+- **Not measured:** the story's "4 burning cars and 8 blasts in 2 s" scene (the release build exposes no hook to place
+  blasts; no harness scene has 4 cars); `stage3` has 2 cars and `fx` a blast about every 1.5 s. A real phone / GPU.
