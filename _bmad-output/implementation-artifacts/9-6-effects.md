@@ -1,6 +1,9 @@
+---
+baseline_commit: e172ed7
+---
 # Story 9.6: Effects foundation
 
-Status: ready-for-dev
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code, the approved group-5 page (docs/art/photoreal-5) and
      the correct-course sprint-change-proposal-2026-11-28-photoreal-fx.md. 9.6 keeps its key and becomes the foundation
@@ -76,20 +79,22 @@ views. Fog visuals, film grain, flashlight and floodlight light textures stay as
    gallery; `tools/checks/galleryCoversAllArt.test.ts` covers `fx_*` atlases; `noUnregisteredTextures` green.
    `.claude/skills/dead-city-model/fx.md` gets an "FX 8. Into the game" section (atlas pages, frame names, the per-run
    fallback, caps and `fxLow()`).
-8. **Budget.** No measurable change: `?stress=150` and the new harness within 2 FPS and +1 ms p95 of master at 1× and
-   4× CPU (the loader only); first-load download change recorded (should be 0 here: no family atlas ships in 9.6).
+8. **Budget.** No measurable change: `?stress=150` and the new harness within 2 FPS of master, and p95 not more than one
+   display-tick step (16.7 ms) above master's p95 spread, at 1× and 4× CPU (the loader only); first-load download
+   change recorded (should be 0 here: no family atlas ships in 9.6). *(Reworded after review N2, 2026-11-28: the first
+   text said "+1 ms p95", which a run can't show: p95 moves in 16.7 ms steps.)*
 
 ## Tasks / Subtasks
 
-- [ ] T1 `tools/art/fx.ts` + `package.json` script `art:fx`; the atlas page contract (AC 1); a fixture family.
-- [ ] T2 `tools/checks/fxAtlases.test.ts` (AC 2).
-- [ ] T3 `render/fx/fxAtlases.ts` + Boot hook (AC 3); test the per-run decision (ready at creation → new; landing later →
+- [x] T1 `tools/art/fx.ts` + `package.json` script `art:fx`; the atlas page contract (AC 1); a fixture family.
+- [x] T2 `tools/checks/fxAtlases.test.ts` (AC 2).
+- [x] T3 `render/fx/fxAtlases.ts` + Boot hook (AC 3); test the per-run decision (ready at creation → new; landing later →
   next run) and the failure path with a fake loader.
-- [ ] T4 `render/fx/fxQuality.ts` and the move of today's readers (AC 4); `settingsEffects.test.ts` still green.
-- [ ] T5 `render/fx/fxKit.ts` / `fxKitCore.ts` (AC 5) + unit tests (pool reuse order, no allocation after warm-up:
+- [x] T4 `render/fx/fxQuality.ts` and the move of today's readers (AC 4); `settingsEffects.test.ts` still green.
+- [x] T5 `render/fx/fxKit.ts` / `fxKitCore.ts` (AC 5) + unit tests (pool reuse order, no allocation after warm-up:
   count objects across 10 000 `take()` calls).
-- [ ] T6 `?stressfx=1`, `tools/perf/fxCompare.cjs`, `docs/perf/epic-9-fx.md` with the master baseline (AC 6).
-- [ ] T7 Gallery hook, skill section, readability-sheet items 153–155 only if something visible is added (else none).
+- [x] T6 `?stressfx=1`, `tools/perf/fxCompare.cjs`, `docs/perf/epic-9-fx.md` with the master baseline (AC 6).
+- [x] T7 Gallery hook, skill section, readability-sheet items 153–155 only if something visible is added (else none).
 
 ## Dev Notes
 
@@ -177,8 +182,137 @@ views. Fog visuals, film grain, flashlight and floodlight light textures stay as
 
 ### Agent Model Used
 
+Claude (builder session, gds-dev-story), 2026-11-28.
+
+### Implementation Plan / builder decisions (tell the reviewer)
+
+- **B1–B5** as written above. No new cap or balance key (B5 not triggered: `balance.version` unchanged, no golden
+  digest re-pinned). No net kind used (85–86 free). No readability-sheet item (153–155 unused: nothing visible).
+- **B6 Frame metadata carries `sw, sh`** (the page canvas size) beside AC 1's `{x, y, w, h, ox, oy}`: a cropped frame
+  needs it to put the page canvas's centre back on the sprite's position (`fxKitCore.ts › cropOrigin`).
+- **B7 Atlas pages are bundled as ES modules** (esbuild `format: "esm"`, run as `<script type="module">`), so a page can
+  `await look.bake()` at top level and `export const frames` after it (the AC 1 contract; esbuild's iife format has no
+  top-level await). A stdin wrapper imports the page and hands `frames` to the tool; the wrapper and the stubs are
+  left out of `sources`. `?url` imports and `phaser` are stubbed (page code never runs Phaser); `.png` loads as a data
+  URL (as `build.mjs`). `Math.random` is replaced by a seeded mulberry32 stream before the page runs; a page error
+  fails the tool at once.
+- **B8 The fixture family** (`tools/art/fx/fixture/fixture.atlas.ts`, its `fixture.{webp,json}` beside it) is rendered
+  with `npm run art:fx -- --fixture` and never written into the client. It uses the proposal page's `kit.ts`, a blur
+  filter (browser-only), a top-level await and a cropped mark (`ox, oy` = 25, 5). `tsconfig.tools.json` excludes
+  `tools/art/fx/fixture` (browser code; `tools` has no DOM lib; it is bundled by esbuild, not type-checked, like
+  `docs/art/**`).
+- **B9 One halving:** `fireParticles.ts › halfCap(cap, low)` now re-exports `fxKitCore.halfCap` (pure: the proposal
+  pages that bundle the fire code don't pull in the URL/settings readers); `fxQuality.halfCap(cap)` applies `fxLow()`.
+- **B10 One `?fx=low` source:** `GameScene.create` reads `fxLow()` once into `lowFx` and passes it to every view it
+  made with `opts.lowFx` / `urlOptions().lowFx` (BeamSparkleView, FogView, DustView, BurnView, FlameView, CityView);
+  ZombieView and BossView read `fxLow()` themselves. Same behaviour: `lowFx` is parsed the same way in both readers
+  (`parseUrlOptions`, not dev-gated). CityView and FogView read rain / glow / fog through `rainK()`, `glowK()`,
+  `fogSetting()`, `fxSettings()` (still live per frame); `settingsEffects.test.ts`'s source patterns moved to the new
+  names (same intent: read every frame, never copied at create) and now also pin the readers' bodies.
+- **B11 `?stressfx=1`** (release-safe, only with `?stress`): `StressFxBots` adds two bot survivors 1.2 m left / right
+  of mine (`stress_fx_flame` Flamethrower, `stress_fx_launcher` Grenade Launcher) before the Walkers spawn, and each
+  frame aims each at its nearest zombie with `stressFireInput` and hands the input to the World (`setInput`: the input
+  persists across steps; one reused object per bot, no allocation). The crowd is toughened (stays 150, as the other
+  fire benchmarks). Master ignores the switch.
+- **B12 `fxCompare.cjs` adds a `stage3` scene** (the rain wave without bots) so the loader-only cost is compared at
+  stage 3 too, since master's `fx` row has no bots.
+- **B13 sprint-status.yaml not touched** on the branch (AGENTS.md §2: the main session sets it on master).
+
 ### Debug Log References
+
+- Browser check (Vite dev server on port 5391, the fixture atlas copied into `render/fx/atlas/` for the check only,
+  then removed): (a) image in before the run → state `ready` at the run's start, `fxAtlasReady` true, `fx_fixture`
+  made with its 4 frames, the loader's `fx_fixture_src` removed, centre pixel of `fx_fixture_glow_a` = (254, 208, 144,
+  222); (b) image held 6 s → the Game scene started at once with the atlas `loading` (a run's views get false), it landed
+  ~3 s later and the next decision was true; (c) download aborted → state `failed`, exactly one
+  `console.warn`, the game ran; (d) `loop.sleep()` 1.5 s / `wake()` → pixels kept; canvas emptied (`width = 0`) →
+  `textureRegistry.allIntact()` false → `rebuildAll()` repainted the same pixels from the kept image.
+- First check run looked like a failure: the Playwright route also held Vite's `fixture.webp?import&url` module, and
+  an async `waitForFunction` predicate resolved at once. Fixed in the check script; the loader was right.
+- `?stressfx=1` in the release build (screenshot): three survivors, the crowd burning, 150 alive / 150 in view.
 
 ### Completion Notes List
 
+- T1 `tools/art/fx.ts` (`npm run art:fx`, `-- --fixture`): glob discovery, esbuild + texture shim, headless Chromium,
+  crop to opaque, shelf packing (pure, tested), lossless WebP, size / byte / name limits, deterministic (two runs gave
+  identical bytes). No family page exists yet: `npm run art:fx` prints "nothing to render".
+- T2 `tools/checks/fxAtlases.test.ts`: every shipped atlas JSON (glob) is checked for imageSha, lossless WebP, size,
+  2048 / 2 MB, sources (rebuilt with esbuild) and their hash, frame bounds, names; proven on the fixture (in date as
+  committed; fails on a changed source, a changed input list, a changed image, a frame over bounds, a bad name).
+- T3 `render/fx/fxAtlases.ts` + Boot `create()` hook; gallery hook. Unit tests with a fake loader: per-run decision,
+  landing mid-run → next run, repaint draws the kept image, failure / wrong size / never decodes → one warning.
+- T4 `render/fx/fxQuality.ts` (`fxLow`, `halfCap`, `rainK`, `glowK`, `fogSetting`, `fxSettings`,
+  `subscribeFxSettings`); readers moved; a scan test proves no other client file reads `lowFx` from the URL options.
+- T5 `render/fx/fxKitCore.ts` (`PoolCore`, `FX_WIND`, `KEY_LIGHT`, `BLOOD`, `FxRand` / `fxRand`, `halfCap`,
+  `cropOrigin`, `FxFrame`) and `fxKit.ts` (`SpritePool`). Tests: reuse order (oldest live first, free slots before
+  reuse), 10 000 takes after warm-up make zero new images, wind = fireParticles', fxRand = FxRandom's stream.
+- T6 `?stressfx=1` (`urlOptions.ts`, `stressScenario.ts › StressFxBots`, GameScene), `tools/perf/fxCompare.cjs`,
+  `docs/perf/epic-9-fx.md` with the 3-round master baseline at 1× and 4× and the load. A sim test shows both bots
+  firing for 20 s (flame restarts ≥ 2, ≥ 10 explosions) with the crowd whole.
+- T7 gallery hook + `galleryCoversAllArt` check; `fx.md` › "FX 8. Into the game"; `docs/art/photoreal-5/src/atlas/README.md`
+  (the page contract). Readability sheet: none (nothing visible).
+- Perf (AC 8): loader-only scenes within 0.5 FPS of master at 1× and 4×; p95 +5.6 ms at 4× on `stress` and `stage3`
+  = one display-tick step in one of three rounds (quantised p95, see the perf doc); first load +3 KB, no new download.
+- Gates: `npm run test:fast` 560 files / 5332 tests passed; typecheck + lint clean; gate:fast at hand-back (below).
+- **Not verified:** a real phone / real GPU; an Android canvas wipe on a device (simulated by emptying the canvas); a
+  real family atlas (none ships until 9.16).
+
 ### File List
+
+- `tools/art/fx.ts` (new), `tools/art/fx.test.ts` (new)
+- `tools/art/fx/fixture/fixture.atlas.ts`, `fixture.webp`, `fixture.json` (new, not shipped)
+- `tools/checks/fxAtlases.test.ts` (new)
+- `tools/checks/galleryCoversAllArt.test.ts`
+- `tools/perf/fxCompare.cjs` (new)
+- `apps/client/src/render/fx/fxAtlases.ts`, `fxAtlases.test.ts`, `fxQuality.ts`, `fxQuality.test.ts`, `fxKit.ts`,
+  `fxKit.test.ts`, `fxKitCore.ts` (new)
+- `apps/client/src/scenes/BootScene.ts`, `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/debug/stressScenario.ts`, `apps/client/src/debug/urlOptions.ts`, `apps/client/src/debug/urlOptions.test.ts`,
+  `apps/client/src/debug/stressFx.test.ts` (new)
+- `apps/client/src/gallery/collect.ts`
+- `apps/client/src/render/BossView.ts`, `apps/client/src/render/ZombieView.ts`, `apps/client/src/render/city/CityView.ts`,
+  `apps/client/src/render/city/fireParticles.ts`, `apps/client/src/render/fog/FogView.ts`,
+  `apps/client/src/render/settingsEffects.test.ts`
+- `package.json` (script `art:fx`), `tsconfig.tools.json` (exclude the fixture page)
+- `docs/perf/epic-9-fx.md` (new), `docs/art/photoreal-5/src/atlas/README.md` (new)
+- `.claude/skills/dead-city-model/fx.md` (FX 8)
+- `_bmad-output/implementation-artifacts/9-6-effects.md`
+
+### Senior Developer Review (AI)
+
+**Review 1** (fresh agent, independent cloud session, merged tree, 2026-11-28): **APPROVED**, no high or medium.
+Every finding fixed (AGENTS.md §3), each fix minimal:
+
+- [x] **L1 (low, behaviour):** `fxAtlases.ts` heard a failure only through the Boot scene's loader (`loaderror` /
+  `complete`). When a run starts before an atlas download ends, Boot shuts down and `LoaderPlugin.shutdown()` removes
+  every listener: a later failure (timeout, 404, offline) never settled, so the family stayed `loading` for the page
+  and no warning was logged (the fallback itself was right). **Fix:** `loadFxAtlases` also starts its own timer
+  (`FX_ATLAS_SETTLE_MS` = the XHR timeout 12 s + 8 s for the decode): any family still `loading` then is failed (one
+  warning). An image that still lands after that is dropped (the loader's texture is removed: no second GPU copy, no
+  switch for the rest of the page). A landing before the timer is heard on the game's texture manager, as before.
+  Tests (`fxAtlases.test.ts`): Boot shut down mid-download, then nothing heard → `loading` until the timer, then
+  `failed` with exactly one warning, a late landing dropped; and a landing after Boot shut down → `ready`, the timer
+  changes nothing. Both tests fail without the fix (checked). Narrow re-review due.
+- [x] **L2 (low, test-only):** the drift check's "over 2048 px" and "over 2 MB" branches and the tool's byte-limit throw
+  were untested. **Fix:** `tools/art/fx.ts › checkAtlasImage` (the tool's lossless + byte check, extracted, same
+  messages) with a test for an image padded past 2 MB and a non-lossless one (`tools/art/fx.test.ts`); two negative
+  cases in `tools/checks/fxAtlases.test.ts` (width 2049, image padded past 2 MB).
+- [x] **N1 (nit):** `fxAtlasState` / `fxAtlasReady` / `fxFrame` used `catalogue.some/find` with a closure. **Fix:** a
+  `Map` by family (and the families list) built once and rebuilt by the test setter; `fxFrame` is a map lookup.
+  README (atlas pages) and fx.md › FX 8: a view looks its frames up once, at creation, and keeps them.
+- [x] **N2 (nit, docs):** AC 8's "+1 ms p95" can't be measured (p95 moves in 16.7 ms steps). **Fix:** AC 8, the perf
+  doc and fx.md › FX 8 now read "FPS within 2 of master, and p95 not more than one display-tick step (16.7 ms) above
+  master's p95 spread"; the reviewer's 5-round re-measure is recorded in `docs/perf/epic-9-fx.md` (stress 9.4 → 9.5
+  FPS, p95 130.0 → 136.7 ms; stage3 8.7 → 8.5 FPS, p95 153.3 → 146.7 ms).
+
+### Change Log
+
+- 2026-11-28: Story 9.6 built (photoreal FX foundation: offline atlas tool + drift check, loader with per-run fallback,
+  one quality source, shared kit, `?stressfx` perf harness and baseline). Status → review.
+- 2026-11-28: Review 1 (approved): L1, L2, N1, N2 fixed (4 items resolved); AC 8's p95 bar reworded (N2).
+
+### Main session check (2026-11-28)
+- Narrow re-review of fix a5492748: CLEAN. Two optional test-only nits are left open: the over-2048 px *height*
+  case has no test; a 20 s settle timer from one test outlives it (harmless while the file runs under 1 s).
+- PR #47 merged 2026-11-28 (307e39b) with a merge commit.
+

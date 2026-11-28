@@ -1,5 +1,6 @@
 import city from "./city/CityView.ts?raw";
 import fog from "./fog/FogView.ts?raw";
+import quality from "./fx/fxQuality.ts?raw";
 import { afterEach, describe, expect, it } from "vitest";
 import { RAIN_LEVEL_K } from "@topdown/shared";
 import { weatherDropCount } from "./city/rainLook";
@@ -52,11 +53,16 @@ describe("Story 10.1 effect settings", () => {
 
   it("AC 4: CityView and FogView read the live setting every frame (never copied at create)", () => {
     const update = city.slice(city.indexOf("  update(world: Readonly<World>"), city.indexOf("  private updateLampFlicker"));
-    expect(update).toMatch(/const fx = getSettings\(\);/);
-    expect(update).toMatch(/RAIN_LEVEL_K\[fx\.rain\]/);
-    expect(update).toMatch(/GLOW_LEVEL_K\[fx\.glow\]/);
+    // Story 9.6 (AC 4): through the one effects quality source (render/fx/fxQuality.ts), still read live per frame
+    expect(update).toMatch(/const fx = fxSettings\(\);/);
+    expect(update).toMatch(/const rk = rainK\(\);/);
+    expect(update).toMatch(/const gk = glowK\(\);/);
     expect(update).toMatch(/GLOW_KEY\[fx\.glow\]/); // a glow change re-bakes once
-    expect(fog).toMatch(/fogNoiseOn\(this\.lowFx, getSettings\(\)\.fog\)/);
+    expect(fog).toMatch(/fogNoiseOn\(this\.lowFx, fogSetting\(\)\)/);
+    // and the readers themselves read the cached settings every call (no copy)
+    expect(quality).toMatch(/export function rainK\(\): number \{\n {2}return RAIN_LEVEL_K\[getSettings\(\)\.rain\];/);
+    expect(quality).toMatch(/export function glowK\(\): number \{\n {2}return GLOW_LEVEL_K\[getSettings\(\)\.glow\];/);
+    expect(quality).toMatch(/export function fogSetting\(\)[^{]*\{\n {2}return getSettings\(\)\.fog;/);
   });
 
   it("B8: the Effects volume scales the SFX master (0.25 at 100, 0 at 0, clamped)", () => {
