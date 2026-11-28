@@ -97,3 +97,25 @@ Reading:
 - One `fx` 1× row on each side was re-run once for too few frames (98 / 99 < 100) and passed.
 - First load: one new download, `gunfire.webp` 235 KB (lossless, loaded in the background by Boot; the run starts with
   today's effects if it hasn't landed).
+
+#### Story 9.16 review L3: kills (`gunkill`), 2026-11-28
+
+The `gun` scene's crowd can't die, so the BL-G pools (cap 200), their gloss and the kill drops (300) never showed.
+`gunkill` = `?stress=150&stressfx=gunkill`: the same four bots, the Walkers die, the crowd is topped back up to 150 every
+frame (`StressFxBots.refill`), so kill blood piles up to its caps through the count. master = `01b34fa` + the bot hunks
+(today's splat + puff per kill), branch = `story-9-16` @ `6402d94`. Load 1.4–2.3 (`uptime` 1.52 → 2.08; 15 min).
+
+| scene | CPU | master avg FPS (r1 / r2 / r3) | mean | p95 ms | branch avg FPS (r1 / r2 / r3) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gunkill | 1× | 10.3 / 10.3 / 10.6 | 10.4 | 116.7 | 9.4 / 9.1 / 8.8 | 9.1 | 127.8 | 1.4–1.7 |
+| gunkill | 4× | 7.3 / 7.0 / 6.8 | 7.0 | 166.7 | 6.7 / 6.2 / 6.8 | 6.6 | 183.3 | 1.7–2.3 |
+
+Reading:
+- **Inside the budget, but the tightest 9.16 row:** 1× −1.3 FPS (budget 2), p95 highest branch round 133.4 vs master's
+  116.7 = exactly one display tick; 4× −0.4 FPS, p95 200.0 vs 183.4 (one tick).
+- The cost is the update side (`updateMs` 3.3–4.3 vs 3.0–3.2 at 1×): up to ~700 kill marks (pools, gloss, drops) get
+  their alpha written every frame on one shared fade clock; render time is lower than master's (no 200 tweened
+  circles). A lead if a later story needs headroom: fade the settled marks every few frames instead of every frame.
+- Every row was flagged "alive 146–149" on both sides (kills land between the refill and the probe) and re-run once;
+  `fxCompare.cjs` now accepts ≥ 140 for a refilled scene. The numbers above are the first runs (the re-runs read the
+  same within 0.3 FPS).

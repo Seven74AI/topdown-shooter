@@ -299,3 +299,19 @@ Claude (cloud builder session, gds-dev-story).
 - `docs/art/9-16/shots.cjs`, `README.md`, `readability/156…165-{phone,small}.png` (new)
 - `docs/playtests/milestone-1/readability-sheet.md`, `readability-key.md`, `docs/perf/epic-9-fx.md`
 - `_bmad-output/implementation-artifacts/9-16-photoreal-gunfire-hits-and-blood.md`
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh cloud session (light review, one checker), 2026-11-28. **Outcome: APPROVED, three lows.** Fixes
+checked by the main session (no re-review asked).
+
+- [x] **L1 (docs):** `158-phone.png` showed the Brute cut by straight edges. Cause: 9.13's character pictures bake band
+  by band; the Brute's attack poses are paged in on demand and were still baking. Fix: `shots.cjs` now waits for every
+  character sheet (`charBakeProgress`) before any scene; 158 uses Walkers, a Runner and a Crawler (no Brute), and the
+  Brute's lit flash is a real-time picture, `docs/art/9-16/brute-flash-none-fill-lit.png` (no flash / today's FILL /
+  9.16), linked from the key. Readability key 158 updated.
+- [x] **L2:** `FxView.destroy` and `snaps`: no change needed. `this.snaps.length = 0;` is already there (FxView.ts:488 at
+  the reviewed head 6d4ef37; the line predates 9.16). The test `destroy() destroys every object` covers it.
+- [x] **L3 (perf):** new scene `?stressfx=gunkill` (the firefight where Walkers die, refilled to 150) and its row in
+  `docs/perf/epic-9-fx.md`: 1× 10.4 → 9.1 FPS, p95 +1 tick; 4× 7.0 → 6.6 FPS, p95 +1 tick: inside AC 8, the tightest
+  9.16 row. `urlOptions.test.ts` covers the switch; `fxCompare.cjs` gains the `gunkill` scene.

@@ -28,7 +28,7 @@ const SCENES = {
   // Story 9.16 (AC 10): the gunfire firefight, four bots (SMG, Shotgun, Assault Rifle, Chainsaw) on 150 Walkers
   gun: { query: "?stress=150&stressfx=gun", stage: 1 },
   // Story 9.16 review L3: the same firefight where the Walkers die (kill pools and drops pile up), refilled to 150
-  gunkill: { query: "?stress=150&stressfx=gunkill", stage: 1 },
+  gunkill: { query: "?stress=150&stressfx=gunkill", stage: 1, refill: true },
 };
 
 const uptime = () => {
@@ -52,7 +52,8 @@ async function measure(browser, base, rate, sceneName) {
   const s = frameStats(t);
   const errs = [];
   if (probe.stage !== sc.stage) errs.push(`stage ${probe.stage} ≠ ${sc.stage}`);
-  if (probe.alive !== 150) errs.push(`alive ${probe.alive}`);
+  // a refilled crowd (gunkill) reads a few short: kills land between the frame's refill and the probe
+  if (sc.refill ? probe.alive < 140 : probe.alive !== 150) errs.push(`alive ${probe.alive}`);
   if (probe.inView < 140) errs.push(`in view ${probe.inView}`);
   if (s.frames < (rate >= 4 ? 60 : 100)) errs.push(`only ${s.frames} frames`);
   return { fps: +s.fps.toFixed(1), p95: +s.p95.toFixed(1), low1: +s.low1.toFixed(1), frames: s.frames, updateMs: +probe.updateMs.toFixed(1), renderMs: +probe.renderMs.toFixed(1), load: +((l0 + l1) / 2).toFixed(2), errs };
