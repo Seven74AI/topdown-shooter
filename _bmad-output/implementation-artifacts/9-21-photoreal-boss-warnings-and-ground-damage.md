@@ -1,6 +1,6 @@
 # Story 9.21: Photoreal Behemoth warnings and ground damage
 
-Status: ready-for-dev
+Status: review
 
 <!-- Written 2026-11-28 with gds-create-story from the real code and the approved group-5 cards SD-A, CL-A
      (telegraphs.ts, telegraphs-art.ts), TH-R, CR-R, GD-R (telegraphs-r2.ts, telegraphs-r2-art.ts), P1-G
@@ -86,14 +86,14 @@ ticks (`bossTelegraph.ts`), 9.15's `BOSS_DUST` and `bossAnim` timings kept.
 
 ## Tasks / Subtasks
 
-- [ ] T1 `docs/art/photoreal-5/src/atlas/boss.atlas.ts` (segments, ticks, heads, pools, slab, bits, CL strips, CR bar,
+- [x] T1 `docs/art/photoreal-5/src/atlas/boss.atlas.ts` (segments, ticks, heads, pools, slab, bits, CL strips, CR bar,
   BD-R billows, P1 plates); `npm run art:fx`.
-- [ ] T2 `groundDamageArt.ts`: `CRATER_DAMAGE` + slab option; `bossAtlas.ts`: crack at 384 px, crater at 256 px / 6 m
+- [x] T2 `groundDamageArt.ts`: `CRATER_DAMAGE` + slab option; `bossAtlas.ts`: crack at 384 px, crater at 256 px / 6 m
   through `drawGroundDamage` (`drawCrater` kept only as the fallback, or removed: say which); unrotated decals (AC 6).
-- [ ] T3 BossView slam / throw / lane / crash (AC 1–4).
-- [ ] T4 P1-G: `hudWarnArt.ts`, BossView `drawLock`, `scenes/BossHud.ts` (AC 5).
-- [ ] T5 BD-R: `bossDust.ts` geometry, BossView dust depth and pictures (AC 7).
-- [ ] T6 Tests, gallery, readability sheet 192–201 (retake the boss warning items), stills `docs/art/9-21/`, perf.
+- [x] T3 BossView slam / throw / lane / crash (AC 1–4).
+- [x] T4 P1-G: `hudWarnArt.ts`, BossView `drawLock`, `scenes/BossHud.ts` (AC 5).
+- [x] T5 BD-R: `bossDust.ts` geometry, BossView dust depth and pictures (AC 7).
+- [x] T6 Tests, gallery, readability sheet 192–201 (retake the boss warning items), stills `docs/art/9-21/`, perf.
 
 ## Dev Notes
 
@@ -181,8 +181,97 @@ server tick, a late join never shows a finished ring) kept; the boss body's dim 
 
 ### Agent Model Used
 
+Claude (builder session, gds-dev-story), 2026-11-28.
+
 ### Debug Log References
+
+- Ground damage bake, Chromium headless: whole texture (2 × 384² + 2 × 256², drawn + relit) 0.20–0.24 s at 1×, 0.69–0.72 s
+  at 4× CPU, in ~700 steps; longest step 2–5 ms at 1×, ≤ 6.0 ms at 4× (warm). Before the 1-px flush per step one step
+  took 8.5 ms at 1× (the fracture pass rastered at the relight's first read).
+- `drawGroundDamage` after the split into steps: byte-identical pixels at 256 and 384 px (hash compare against master's
+  file, and `groundDamageBake.raster.test.ts`).
+- Atlas: `npm run art:fx` → `boss`: 28 frames, 2048 × 486, 508 KB lossless WebP.
 
 ### Completion Notes List
 
+**Builder decisions (tell the reviewer):**
+
+- **B1 kept, sliced:** GD-R's two marks are baked in game code (`render/city/groundDamageBake.ts`) from
+  `drawGroundDamage`, 2 seeds each, into one texture `boss_decals` (768 × 640, 1.97 MB: slam 2 × 576 KB, crater
+  2 × 256 KB) through `addGeneratedTexture` (a wipe repaints it: the whole bake at once). `groundDamageArt.ts` now exposes
+  `groundDamageSteps` (the same drawing as resumable steps; `drawGroundDamage` runs it to the end) and `CRATER_DAMAGE`
+  with the slab pass as a `DamageLook` option (`slabs: 6`, the page's `craterFlat` ported: pit shade, 6 heaved plates,
+  6 slab pieces, mottling, same mulberry32 stream). The page's `relief(fromLum 1.1, blur 1, depth 5)` is ported as
+  `relightSteps`. `BossView.pumpDecals` bakes 3 ms a frame once the relit boss look is baked (or a Behemoth is on the
+  street), gated like 9.15's bake.
+- **Decals per event, not per run:** the decals don't need the FX atlas, so they are used whenever `boss_decals` exists
+  (from the first slam after the bake lands, any run); a slam before that (a very early boss) gets today's frame,
+  rotated as today. Each decal picks its picture when it lands: no texture swapped under a live decal. `drawCrater` /
+  the old crack frame stay as that fallback.
+- **B2:** unrotated; `GameScene` now passes the attack id (not a rotation); `decalFrameFor(kind, attackId)` picks the
+  seed. They fade in with their attack's flare (slam 0.05 s to α 0.95, crater 0.04 s to α 1, as the page).
+- **B3:** the rush dust is 9.15's `rushTrail`.
+- **B4:** `drawCrashMark` / `boss_mark_crash_a` kept for the fallback only.
+- **B5:** `HudModel.bossAtkProgress` (new): the TELEGRAPH progress start → hit (`telegraphProgress`), −1 otherwise;
+  `GameScene.updateBoss` sets it. The plate and its bar only show while the boss is off screen (today's marker rule).
+- **B6 the per-run switch:** `BossView` calls `fxAtlasReady(scene, "boss")` once in its constructor and makes
+  `BossWarnFx` (all frames looked up there); null → today's look for the whole run (verified in the browser by blocking
+  the image: `wfx=false`, today's disc / white ring / CRASH / hazard bar). `BossHud` decides the same way for the
+  plates. The P1-G behaviour changes (steady display, no hazard bar, time bar) and BD-R's pictures / depths ride the
+  same switch, so the fallback is master's look exactly; BD-R's burst geometry (pure, `bossDust.ts`) applies to both.
+- **B7 pooling:** `SpriteLayer` (in `bossWarnFx.ts`): images made once at creation, put each frame in draw order, the
+  unused tail hidden; no allocation per frame. Light layer cap 433 (2 slam slots + throw + lane + crash), edges 2,
+  chunk 2, bits 38. `SpritePool` (9.6) was not used: its take/release model fits fire-and-forget particles, these are
+  redrawn from the server tick every frame (late joins, woken tabs) — everything here is a pure function of time
+  (`sparkAt`, `bitAt`, `chevronWave`), so a layer is simpler.
+- **B8 shapes the page and the game share** live in `render/bossWarnFrames.ts` (frame names, rim segment specs, the
+  edge strip), the only game file the atlas page imports besides `hudWarnArt.ts`. A rim segment is drawn into a square
+  centred on the ring's centre so the tool's crop + `cropOrigin` put the ring's centre at the sprite position.
+- **B9 the page's sources:** the small bake functions of SD-A / TH-R / CL-A / CR-R moved from `telegraphs.ts` to
+  `telegraphs-tex.ts` (telegraphs.ts imports them: the proposal page builds and draws the same); the atlas page pulls in
+  10 files, not the whole card module.
+- **B10 the HUD font:** `tools/art/fx.ts` gets a `.woff2` data-URL loader (one line) so the page embeds the bundled
+  Oswald 600 / 700; the plates are `screenLook` (P1-A's bloom, fringe, scanlines, sheen) of today's `drawHudPlate`.
+- **B11 the "TARGE" clip:** in Oswald the tag fits (checked in the atlas and in the game); in a wider fallback face the
+  T was cut by the plate. `drawHudPlate` now shrinks the word to fit (no change in Oswald).
+- **B12 numbers from the page where the story differs:** the slam's head pool rides the rim (2 m pool, so its light
+  reaches ~1 m past 4.5 m) and the flares are 2.1 × R pools: as the approved SD-A / TH-R pages. Only the rims' bloom
+  is bounded (≤ 0.35 m / 0.3 m past the edge; tested). TH-R's head is 0.47 m / 1.7 m (the story) — the page used 0.5 /
+  1.8. TH-R's landing dust is 9.15's `throwLanding` burst (12 puffs, 9.15 life 0.5 s: AC 7 keeps 9.15's timings) rather
+  than the page's 1 s ring; SD-A's page debris / dust ring at the slam are not added (BD-R is the slam's dust).
+- **B13 BD-R:** the slam fists use `BossDust.burstOut` (outward ± 90°, speed × 0.9 steps until the puff's edge at 0.7 of
+  its life stays inside 4.2 m); other bursts unchanged. Grit (shoulders, the chunk's crumbs) is flagged and drawn at
+  body + 0.01; ground dust at body − 0.01 (6.19). The billows are exported untinted and tinted 0xb8ada0 at run time
+  (same as the page's `tinted` multiply). The skirt: 2 sprites at the fists for 0.4 s.
+- **Overlap notes:** 9.22 draws the stun icon (no BossView edit here for it). `groundDamageArt.ts` changed: the
+  street props atlas pulls it in (via `relight.ts`) so `streetProps.json` was rebuilt (`npm run art:street-props`:
+  only `sourcesHash` changed; image identical). **Any other family page that pulls in `groundDamageArt.ts`
+  (`relight.ts`, `charRelight.ts`, `fire-kit.ts`, `matter-r2-tex.ts`) must re-run `npm run art:fx` after this merges.**
+  `fxAtlases.test.ts` "ships no family" now accepts the 7 family names; `bootStreetProps.test.ts` empties the FX
+  catalogue (it tests the street props alone).
+
+**Not verified:** a real phone / GPU (all measures in headless Chromium with its software paths); the Android wipe
+repaint of `boss_decals` (the code path is `addGeneratedTexture`'s, untested by hand); the online path (driven solo).
+
 ### File List
+
+- apps/client/src/render/BossView.ts — per-run switch, SD-A / TH-R / CL-A / CR-R calls, GD-R decals, BD-R dust, P1-G lock
+- apps/client/src/render/bossWarnFx.ts (new) — SpriteLayer, BossWarnFx
+- apps/client/src/render/bossWarnLook.ts (new) — the looks' numbers and pure geometry
+- apps/client/src/render/bossWarnFrames.ts (new) — frames + shapes shared with the atlas page
+- apps/client/src/render/bossDust.ts — `burstOut`, grit flag
+- apps/client/src/render/city/groundDamageArt.ts — `groundDamageSteps`, `CRATER_DAMAGE`, slab pass
+- apps/client/src/render/city/groundDamageBake.ts (new) — the decal bake, relight
+- apps/client/src/render/city/hudWarnArt.ts — TARGET fit
+- apps/client/src/render/city/streetProps.json — sourcesHash only (rebuilt)
+- apps/client/src/render/fx/atlas/boss.webp, boss.json (new)
+- apps/client/src/scenes/BossHud.ts — screen plates, steady level, time bar
+- apps/client/src/scenes/GameScene.ts — attack id to the decals, `bossAtkProgress`
+- apps/client/src/scenes/hudModel.ts — `bossAtkProgress`
+- apps/client/src/gallery/collect.ts — bakes the decals for the gallery
+- docs/art/photoreal-5/src/atlas/boss.atlas.ts (new), telegraphs-tex.ts (new), telegraphs.ts (functions moved)
+- tools/art/fx.ts — `.woff2` loader
+- tests: bossWarnLook.test.ts, bossDust.test.ts, groundDamageBake.raster.test.ts, tools/checks/bossWarnWiring.test.ts (new);
+  fxAtlases.test.ts, bootStreetProps.test.ts (adjusted)
+- docs/art/9-21/*.jpg (stills), docs/playtests/milestone-1/readability-sheet.md (192–201), docs/perf/epic-9-fx.md (perf
+  rows), .claude/skills/dead-city-model/fx.md (two FX 8 lessons)
