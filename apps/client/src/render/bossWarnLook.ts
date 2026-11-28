@@ -11,6 +11,8 @@
  * Every sim number and timing is unchanged (boss.json, `bossTelegraph.ts`); visual numbers live here (FX 8).
  */
 
+import { BOSS_ATTACK, BOSS_STATE } from "@topdown/shared";
+
 export { BOSS_FX_FAMILY, BW_FRAME, BW_PX, CL_EDGE, SD_RIM, TH_RIM, ringPageSidePx, ringSegBox, type RingSegSpec } from "./bossWarnFrames";
 
 /** SD-A (AC 1). */
@@ -188,6 +190,19 @@ export function chevronCount(L: number): number {
 /** The chevron wave's brightness at `x` m along the lane (a wave running forward). */
 export function chevronWave(x: number, clockS: number): number {
   return Math.pow(0.5 + 0.5 * Math.cos(((x - clockS * CL.chevWaveMps) / CL.chevWaveM) * Math.PI * 2), 3);
+}
+
+/**
+ * P1-G (AC 5, B5; review M1 / L7): the warning's progress to its hit tick (0–1), −1 when no warning is on. A warning is
+ * the TELEGRAPH state, and for a throw also its flight up to the impact (`hitTick` is the impact: a throw is TELEGRAPH
+ * only during the lift). Clamped: under lag (still TELEGRAPH past the hit) it stays full, never snaps back to empty.
+ * The HUD's time bar and the lock's steady display read it.
+ */
+export function warnProgress(state: number, kind: number, serverTick: number, startTick: number, hitTick: number): number {
+  if (!Number.isFinite(serverTick) || !(hitTick > startTick)) return -1;
+  const flight = kind === BOSS_ATTACK.THROW && serverTick >= startTick && serverTick <= hitTick;
+  if (state !== BOSS_STATE.TELEGRAPH && !flight) return -1;
+  return Math.min(1, Math.max(0, (serverTick - startTick) / (hitTick - startTick)));
 }
 
 /** P1-G (AC 5): the display's level — steady during a warning, building 0.8 → 1 with its progress; else the flicker. */

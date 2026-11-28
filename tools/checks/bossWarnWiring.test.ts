@@ -58,6 +58,9 @@ describe("Story 9.21: the Behemoth's warnings and ground damage are wired", () =
     const hud = read("scenes", "BossHud.ts");
     expect(hud).toContain("this.screen = fxAtlasReady(scene, BOSS_FX_FAMILY) ? screenFrames() : null;");
     expect(hud).toContain("m.bossAtkProgress");
-    expect(read("scenes", "GameScene.ts")).toContain("m.bossAtkProgress = b.state === BOSS_STATE.TELEGRAPH");
+    // review M1: the throw's flight counts (warnProgress), in the HUD model, the lock and the plate
+    expect(read("scenes", "GameScene.ts")).toContain("m.bossAtkProgress = warnProgress(b.state, b.attack.kind, host.serverTick, b.attack.startTick, b.attack.hitTick);");
+    expect(src).toContain("const warnP = warnProgress(b.state, a.kind, serverTick, a.startTick, a.hitTick);");
+    expect(hud).toContain("PLATES[mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0]");
   });
 });

@@ -38,7 +38,7 @@ import { BOSS_DUST, BossDust } from "./bossDust";
 import { fxLow } from "./fx/fxQuality";
 import { fxAtlasReady, fxTextureKey } from "./fx/fxAtlases";
 import { BossWarnFx, bwFrame, type BwFrame } from "./bossWarnFx";
-import { BD, BITS_S, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp } from "./bossWarnLook";
+import { BD, BITS_S, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp, warnProgress } from "./bossWarnLook";
 import { BOSS_DECALS, CRATER_DECAL_M, SLAM_DECAL_M, decalFrameFor, newDecalBake, pumpDecalBake, type DecalBake } from "./city/groundDamageBake";
 import { bossRelitProgress } from "./city/bossRelit";
 import { BOSS_HUD, HUD_FRAMES, HUD_RED, ensureHudWarnTextures, hudFlicker, hudFrameCssSize } from "./city/hudWarnArt";
@@ -1273,7 +1273,7 @@ export class BossView {
     const t = this.clockS;
     const b = this.world.boss;
     const a = b.attack;
-    const warnP = b.state === BOSS_STATE.TELEGRAPH && Number.isFinite(serverTick) ? telegraphProgress(serverTick, a.startTick, a.hitTick, this.look).progress : -1;
+    const warnP = warnProgress(b.state, a.kind, serverTick, a.startTick, a.hitTick); // review M1: a throw through its flight
     const lv = displayLevel(warnP, hudFlicker(t));
     const rel = a.kind !== 0 && Number.isFinite(serverTick) ? flare((serverTick - a.hitTick) * TICK_DT_S) : 0;
     const lv2 = Math.min(1, lv + 0.3 * rel);

@@ -197,7 +197,8 @@ export class BossHud {
       g.lineBetween(cx - ca * 4 * k + sa * a, cy - sa * 4 * k - ca * a, tipX, tipY);
     }
     g.setVisible(true);
-    const plate = PLATES[mk.icon];
+    // review M1 (P1-G): the THROW plate stays through the flight, its bar filling to the impact (marker: TELEGRAPH only)
+    const plate = PLATES[mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0];
     if (plate === undefined) {
       if (this.plate.visible) this.plate.setVisible(false);
       if (this.timeBar.visible) this.timeBar.clear().setVisible(false);
