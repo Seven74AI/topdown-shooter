@@ -170,6 +170,10 @@ export function sparkCount(p: number, low: boolean): number {
 
 /** Bits hopping out of an impact (the page's `debris`): live 0.55 s, out by 0.45 s, fading 0.4 → 0.55 s. */
 export const BITS_S = 0.55;
+/** Review L5: bits are drawn from the impact to `BITS_S` after it, and never without a real time (NaN / ±Infinity). */
+export function bitsLive(tS: number): boolean {
+  return tS >= 0 && tS <= BITS_S;
+}
 export interface BitLook {
   x: number;
   y: number;

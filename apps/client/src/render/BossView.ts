@@ -1070,7 +1070,7 @@ export class BossView {
 
   private drawLane(serverTick: number): void {
     const l = this.laneSlot;
-    if (l.attackId < 0 || Number.isNaN(serverTick) || this.world.boss.state === BOSS_STATE.DEAD) {
+    if (l.attackId < 0 || !Number.isFinite(serverTick) || this.world.boss.state === BOSS_STATE.DEAD) {
       if (l.strip.visible) {
         l.strip.setVisible(false);
         l.fill.clear().setVisible(false);
@@ -1125,7 +1125,7 @@ export class BossView {
 
   private drawRing(serverTick: number, cancelled: boolean): void {
     const r = this.ringSlot;
-    if (r.attackId < 0 || Number.isNaN(serverTick) || cancelled) {
+    if (r.attackId < 0 || !Number.isFinite(serverTick) || cancelled) {
       if (r.disc.visible || r.chunk.visible) {
         r.disc.setVisible(false);
         r.inner.clear().setVisible(false);
@@ -1191,7 +1191,7 @@ export class BossView {
   private drawTelegraphs(serverTick: number): void {
     this.lockP = 0;
     for (const s of this.tele) {
-      if (s.attackId < 0 || Number.isNaN(serverTick)) {
+      if (s.attackId < 0 || !Number.isFinite(serverTick)) {
         if (s.disc.visible) {
           s.disc.setVisible(false);
           s.fill.setVisible(false);

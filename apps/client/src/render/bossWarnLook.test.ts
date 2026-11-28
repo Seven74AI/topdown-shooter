@@ -113,3 +113,18 @@ describe("Story 9.21: the Behemoth's warnings as light", () => {
     expect(body + BD.gritDz).toBeGreaterThan(body);
   });
 });
+
+import { bitsLive } from "./bossWarnLook";
+
+/** Review L5 (Story 9.21): no bits drawn without a clock (online, before the server clock is ready). */
+describe("Story 9.21 review L5: bits need a real time", () => {
+  it("live only from the impact to 0.55 s; never on NaN / ±Infinity", () => {
+    expect(bitsLive(0)).toBe(true);
+    expect(bitsLive(BITS_S)).toBe(true);
+    expect(bitsLive(-0.01)).toBe(false);
+    expect(bitsLive(BITS_S + 0.01)).toBe(false);
+    expect(bitsLive(Number.NaN)).toBe(false);
+    expect(bitsLive(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(bitsLive(Number.NEGATIVE_INFINITY)).toBe(false);
+  });
+});

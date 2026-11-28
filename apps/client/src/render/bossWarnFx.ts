@@ -4,7 +4,7 @@ import { fxFrame, fxTextureKey } from "./fx/fxAtlases";
 import { cropOrigin } from "./fx/fxKitCore";
 import type { ChunkLook } from "./bossTelegraph";
 import {
-  BITS_S,
+  bitsLive,
   BOSS_FX_FAMILY,
   BW_FRAME,
   CL,
@@ -300,7 +300,7 @@ export class BossWarnFx {
 
   /** Bits hopping out of an impact at (x, y), `tS` after it, with their shadows (shadows first: under the bits). */
   private bitsAt(x: number, y: number, tS: number, n0: number, reach: number, seed: number): void {
-    if (tS < 0 || tS > BITS_S) return;
+    if (!bitsLive(tS)) return; // review L5: NaN fails every comparison
     const n = this.low ? n0 >> 1 : n0;
     const b = this.bit;
     for (let i = 0; i < n; i++) {
