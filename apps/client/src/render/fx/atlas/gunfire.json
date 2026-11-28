@@ -1,0 +1,929 @@
+{
+ "note": "Story 9.6: written by `npm run art:fx` (tools/art/fx.ts); do not edit.",
+ "family": "gunfire",
+ "page": "docs/art/photoreal-5/src/atlas/gunfire.atlas.ts",
+ "image": "gunfire.webp",
+ "imageSha": "947a3f255b5c1e63",
+ "chromium": "158.0.8127.36",
+ "sourcesHash": "681ec80feaf876b2",
+ "sources": [
+  "docs/art/photoreal-5/src/atlas/gunfire.atlas.ts",
+  "docs/art/photoreal-5/src/gunfire-art.ts",
+  "docs/art/photoreal-5/src/gunfire-g-art.ts",
+  "docs/art/photoreal-5/src/kit.ts"
+ ],
+ "width": 2037,
+ "height": 242,
+ "frames": {
+  "fx_gunfire_blood_gloss_0": {
+   "x": 672,
+   "y": 2,
+   "w": 104,
+   "h": 97,
+   "ox": 6,
+   "oy": 11,
+   "sw": 128,
+   "sh": 128
+  },
+  "fx_gunfire_blood_gloss_1": {
+   "x": 229,
+   "y": 2,
+   "w": 78,
+   "h": 110,
+   "ox": 23,
+   "oy": 11,
+   "sw": 128,
+   "sh": 128
+  },
+  "fx_gunfire_blood_gloss_2": {
+   "x": 463,
+   "y": 2,
+   "w": 100,
+   "h": 103,
+   "ox": 4,
+   "oy": 10,
+   "sw": 128,
+   "sh": 128
+  },
+  "fx_gunfire_blood_pool_0": {
+   "x": 565,
+   "y": 2,
+   "w": 105,
+   "h": 100,
+   "ox": 6,
+   "oy": 11,
+   "sw": 128,
+   "sh": 128
+  },
+  "fx_gunfire_blood_pool_1": {
+   "x": 149,
+   "y": 2,
+   "w": 78,
+   "h": 111,
+   "ox": 23,
+   "oy": 11,
+   "sw": 128,
+   "sh": 128
+  },
+  "fx_gunfire_blood_pool_2": {
+   "x": 361,
+   "y": 2,
+   "w": 100,
+   "h": 104,
+   "ox": 4,
+   "oy": 10,
+   "sw": 128,
+   "sh": 128
+  },
+  "fx_gunfire_glint_a": {
+   "x": 1709,
+   "y": 2,
+   "w": 48,
+   "h": 48,
+   "ox": 0,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_gunsmoke_a": {
+   "x": 1759,
+   "y": 2,
+   "w": 48,
+   "h": 48,
+   "ox": 0,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_gunsmoke_b": {
+   "x": 195,
+   "y": 160,
+   "w": 48,
+   "h": 46,
+   "ox": 0,
+   "oy": 1,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_gunsmoke_big_a": {
+   "x": 1145,
+   "y": 2,
+   "w": 63,
+   "h": 61,
+   "ox": 1,
+   "oy": 1,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_gunfire_gunsmoke_big_b": {
+   "x": 968,
+   "y": 2,
+   "w": 64,
+   "h": 64,
+   "ox": 0,
+   "oy": 0,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_gunfire_hand_print_0": {
+   "x": 388,
+   "y": 160,
+   "w": 76,
+   "h": 44,
+   "ox": 1,
+   "oy": 4,
+   "sw": 83,
+   "sh": 51
+  },
+  "fx_gunfire_hand_print_1": {
+   "x": 466,
+   "y": 160,
+   "w": 76,
+   "h": 44,
+   "ox": 1,
+   "oy": 3,
+   "sw": 83,
+   "sh": 51
+  },
+  "fx_gunfire_hit_drop_a": {
+   "x": 701,
+   "y": 209,
+   "w": 14,
+   "h": 12,
+   "ox": 1,
+   "oy": 2,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_hit_drop_b": {
+   "x": 633,
+   "y": 209,
+   "w": 15,
+   "h": 12,
+   "ox": 0,
+   "oy": 2,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_hit_drop_c": {
+   "x": 650,
+   "y": 209,
+   "w": 15,
+   "h": 12,
+   "ox": 0,
+   "oy": 2,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_hit_mist_a": {
+   "x": 1908,
+   "y": 2,
+   "w": 45,
+   "h": 48,
+   "ox": 2,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_hit_mist_b": {
+   "x": 1859,
+   "y": 2,
+   "w": 47,
+   "h": 48,
+   "ox": 0,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_kill_drop_a": {
+   "x": 616,
+   "y": 209,
+   "w": 15,
+   "h": 13,
+   "ox": 0,
+   "oy": 2,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_kill_drop_b": {
+   "x": 667,
+   "y": 209,
+   "w": 15,
+   "h": 12,
+   "ox": 1,
+   "oy": 2,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_kill_mist_a": {
+   "x": 1442,
+   "y": 2,
+   "w": 54,
+   "h": 54,
+   "ox": 1,
+   "oy": 1,
+   "sw": 56,
+   "sh": 56
+  },
+  "fx_gunfire_kill_mist_b": {
+   "x": 1210,
+   "y": 2,
+   "w": 56,
+   "h": 56,
+   "ox": 0,
+   "oy": 0,
+   "sw": 56,
+   "sh": 56
+  },
+  "fx_gunfire_kill_mist_c": {
+   "x": 1268,
+   "y": 2,
+   "w": 56,
+   "h": 56,
+   "ox": 0,
+   "oy": 0,
+   "sw": 56,
+   "sh": 56
+  },
+  "fx_gunfire_mote_a": {
+   "x": 582,
+   "y": 209,
+   "w": 14,
+   "h": 14,
+   "ox": 1,
+   "oy": 1,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_mz_pistol_0": {
+   "x": 1710,
+   "y": 160,
+   "w": 37,
+   "h": 34,
+   "ox": 31,
+   "oy": 7,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_pistol_1": {
+   "x": 1992,
+   "y": 160,
+   "w": 43,
+   "h": 32,
+   "ox": 36,
+   "oy": 8,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_pistol_2": {
+   "x": 419,
+   "y": 209,
+   "w": 45,
+   "h": 28,
+   "ox": 45,
+   "oy": 10,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_pool_a": {
+   "x": 1326,
+   "y": 2,
+   "w": 56,
+   "h": 56,
+   "ox": 4,
+   "oy": 4,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_gunfire_mz_rifle_0": {
+   "x": 1136,
+   "y": 160,
+   "w": 48,
+   "h": 38,
+   "ox": 29,
+   "oy": 5,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_rifle_1": {
+   "x": 1512,
+   "y": 160,
+   "w": 58,
+   "h": 36,
+   "ox": 34,
+   "oy": 6,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_rifle_2": {
+   "x": 364,
+   "y": 209,
+   "w": 53,
+   "h": 28,
+   "ox": 43,
+   "oy": 10,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_shotgun_0": {
+   "x": 1575,
+   "y": 2,
+   "w": 68,
+   "h": 48,
+   "ox": 14,
+   "oy": 0,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_shotgun_1": {
+   "x": 1498,
+   "y": 2,
+   "w": 75,
+   "h": 48,
+   "ox": 20,
+   "oy": 0,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_shotgun_2": {
+   "x": 1645,
+   "y": 2,
+   "w": 62,
+   "h": 48,
+   "ox": 34,
+   "oy": 0,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_turret_0": {
+   "x": 99,
+   "y": 209,
+   "w": 32,
+   "h": 30,
+   "ox": 33,
+   "oy": 9,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_turret_1": {
+   "x": 466,
+   "y": 209,
+   "w": 37,
+   "h": 28,
+   "ox": 38,
+   "oy": 10,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_mz_turret_2": {
+   "x": 261,
+   "y": 209,
+   "w": 39,
+   "h": 29,
+   "ox": 46,
+   "oy": 9,
+   "sw": 96,
+   "sh": 48
+  },
+  "fx_gunfire_outline_repair_a": {
+   "x": 245,
+   "y": 160,
+   "w": 141,
+   "h": 45,
+   "ox": 16,
+   "oy": 16,
+   "sw": 173,
+   "sh": 77
+  },
+  "fx_gunfire_outline_upgrade_a": {
+   "x": 2,
+   "y": 160,
+   "w": 143,
+   "h": 47,
+   "ox": 15,
+   "oy": 15,
+   "sw": 173,
+   "sh": 77
+  },
+  "fx_gunfire_pellet_dust_a": {
+   "x": 781,
+   "y": 160,
+   "w": 40,
+   "h": 40,
+   "ox": 0,
+   "oy": 0,
+   "sw": 40,
+   "sh": 40
+  },
+  "fx_gunfire_pellet_dust_b": {
+   "x": 1186,
+   "y": 160,
+   "w": 40,
+   "h": 38,
+   "ox": 0,
+   "oy": 1,
+   "sw": 40,
+   "sh": 40
+  },
+  "fx_gunfire_pellet_dust_c": {
+   "x": 1228,
+   "y": 160,
+   "w": 39,
+   "h": 38,
+   "ox": 1,
+   "oy": 0,
+   "sw": 40,
+   "sh": 40
+  },
+  "fx_gunfire_round_head_gun": {
+   "x": 546,
+   "y": 209,
+   "w": 16,
+   "h": 16,
+   "ox": 0,
+   "oy": 0,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_round_head_turret": {
+   "x": 564,
+   "y": 209,
+   "w": 16,
+   "h": 16,
+   "ox": 0,
+   "oy": 0,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_round_tail_gun": {
+   "x": 717,
+   "y": 209,
+   "w": 62,
+   "h": 8,
+   "ox": 2,
+   "oy": 0,
+   "sw": 64,
+   "sh": 8
+  },
+  "fx_gunfire_round_tail_turret": {
+   "x": 781,
+   "y": 209,
+   "w": 62,
+   "h": 8,
+   "ox": 2,
+   "oy": 0,
+   "sw": 64,
+   "sh": 8
+  },
+  "fx_gunfire_saw_drop_a": {
+   "x": 598,
+   "y": 209,
+   "w": 16,
+   "h": 13,
+   "ox": 0,
+   "oy": 1,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_saw_drop_b": {
+   "x": 684,
+   "y": 209,
+   "w": 15,
+   "h": 12,
+   "ox": 0,
+   "oy": 2,
+   "sw": 16,
+   "sh": 16
+  },
+  "fx_gunfire_saw_light_a": {
+   "x": 655,
+   "y": 160,
+   "w": 42,
+   "h": 42,
+   "ox": 3,
+   "oy": 3,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_saw_mist_a": {
+   "x": 1094,
+   "y": 160,
+   "w": 40,
+   "h": 39,
+   "ox": 0,
+   "oy": 0,
+   "sw": 40,
+   "sh": 40
+  },
+  "fx_gunfire_saw_wedge_a": {
+   "x": 894,
+   "y": 2,
+   "w": 72,
+   "h": 72,
+   "ox": 74,
+   "oy": 38,
+   "sw": 148,
+   "sh": 148
+  },
+  "fx_gunfire_sawdust_a": {
+   "x": 1955,
+   "y": 2,
+   "w": 45,
+   "h": 48,
+   "ox": 2,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_sawdust_b": {
+   "x": 147,
+   "y": 160,
+   "w": 46,
+   "h": 47,
+   "ox": 1,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_sawdust_c": {
+   "x": 1809,
+   "y": 2,
+   "w": 48,
+   "h": 48,
+   "ox": 0,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_gunfire_sg_bloom_0": {
+   "x": 505,
+   "y": 209,
+   "w": 39,
+   "h": 22,
+   "ox": 3,
+   "oy": 18,
+   "sw": 83,
+   "sh": 58
+  },
+  "fx_gunfire_sg_bloom_1": {
+   "x": 46,
+   "y": 209,
+   "w": 51,
+   "h": 30,
+   "ox": 3,
+   "oy": 14,
+   "sw": 83,
+   "sh": 58
+  },
+  "fx_gunfire_sg_bloom_2": {
+   "x": 1652,
+   "y": 160,
+   "w": 56,
+   "h": 34,
+   "ox": 3,
+   "oy": 12,
+   "sw": 83,
+   "sh": 58
+  },
+  "fx_gunfire_sg_light_a": {
+   "x": 1384,
+   "y": 2,
+   "w": 56,
+   "h": 56,
+   "ox": 4,
+   "oy": 4,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_gunfire_sold_print_a": {
+   "x": 823,
+   "y": 160,
+   "w": 111,
+   "h": 39,
+   "ox": 0,
+   "oy": 0,
+   "sw": 111,
+   "sh": 39
+  },
+  "fx_gunfire_spark_0": {
+   "x": 845,
+   "y": 209,
+   "w": 30,
+   "h": 8,
+   "ox": 2,
+   "oy": 0,
+   "sw": 32,
+   "sh": 8
+  },
+  "fx_gunfire_spark_1": {
+   "x": 877,
+   "y": 209,
+   "w": 30,
+   "h": 8,
+   "ox": 2,
+   "oy": 0,
+   "sw": 32,
+   "sh": 8
+  },
+  "fx_gunfire_spark_2": {
+   "x": 909,
+   "y": 209,
+   "w": 30,
+   "h": 8,
+   "ox": 2,
+   "oy": 0,
+   "sw": 32,
+   "sh": 8
+  },
+  "fx_gunfire_splinter_metal_0": {
+   "x": 1572,
+   "y": 160,
+   "w": 38,
+   "h": 36,
+   "ox": 5,
+   "oy": 8,
+   "sw": 55,
+   "sh": 55
+  },
+  "fx_gunfire_splinter_metal_1": {
+   "x": 699,
+   "y": 160,
+   "w": 39,
+   "h": 42,
+   "ox": 10,
+   "oy": 14,
+   "sw": 63,
+   "sh": 63
+  },
+  "fx_gunfire_splinter_metal_2": {
+   "x": 589,
+   "y": 160,
+   "w": 31,
+   "h": 43,
+   "ox": 11,
+   "oy": 9,
+   "sw": 60,
+   "sh": 60
+  },
+  "fx_gunfire_splinter_metal_3": {
+   "x": 133,
+   "y": 209,
+   "w": 22,
+   "h": 30,
+   "ox": 5,
+   "oy": 8,
+   "sw": 39,
+   "sh": 39
+  },
+  "fx_gunfire_splinter_metal_4": {
+   "x": 2,
+   "y": 209,
+   "w": 20,
+   "h": 31,
+   "ox": 7,
+   "oy": 9,
+   "sw": 41,
+   "sh": 41
+  },
+  "fx_gunfire_splinter_metal_5": {
+   "x": 302,
+   "y": 209,
+   "w": 29,
+   "h": 29,
+   "ox": 3,
+   "oy": 5,
+   "sw": 42,
+   "sh": 42
+  },
+  "fx_gunfire_splinter_wood_0": {
+   "x": 1612,
+   "y": 160,
+   "w": 38,
+   "h": 36,
+   "ox": 5,
+   "oy": 8,
+   "sw": 55,
+   "sh": 55
+  },
+  "fx_gunfire_splinter_wood_1": {
+   "x": 740,
+   "y": 160,
+   "w": 39,
+   "h": 42,
+   "ox": 10,
+   "oy": 14,
+   "sw": 63,
+   "sh": 63
+  },
+  "fx_gunfire_splinter_wood_2": {
+   "x": 622,
+   "y": 160,
+   "w": 31,
+   "h": 43,
+   "ox": 11,
+   "oy": 9,
+   "sw": 60,
+   "sh": 60
+  },
+  "fx_gunfire_splinter_wood_3": {
+   "x": 157,
+   "y": 209,
+   "w": 22,
+   "h": 30,
+   "ox": 5,
+   "oy": 8,
+   "sw": 39,
+   "sh": 39
+  },
+  "fx_gunfire_splinter_wood_4": {
+   "x": 24,
+   "y": 209,
+   "w": 20,
+   "h": 31,
+   "ox": 7,
+   "oy": 9,
+   "sw": 41,
+   "sh": 41
+  },
+  "fx_gunfire_splinter_wood_5": {
+   "x": 333,
+   "y": 209,
+   "w": 29,
+   "h": 29,
+   "ox": 3,
+   "oy": 5,
+   "sw": 42,
+   "sh": 42
+  },
+  "fx_gunfire_sweep_axe_0": {
+   "x": 1082,
+   "y": 2,
+   "w": 61,
+   "h": 62,
+   "ox": 103,
+   "oy": 7,
+   "sw": 180,
+   "sh": 180
+  },
+  "fx_gunfire_sweep_axe_1": {
+   "x": 819,
+   "y": 2,
+   "w": 73,
+   "h": 86,
+   "ox": 105,
+   "oy": 7,
+   "sw": 180,
+   "sh": 180
+  },
+  "fx_gunfire_sweep_axe_2": {
+   "x": 80,
+   "y": 2,
+   "w": 67,
+   "h": 135,
+   "ox": 111,
+   "oy": 8,
+   "sw": 180,
+   "sh": 180
+  },
+  "fx_gunfire_sweep_axe_3": {
+   "x": 2,
+   "y": 2,
+   "w": 76,
+   "h": 156,
+   "ox": 102,
+   "oy": 18,
+   "sw": 180,
+   "sh": 180
+  },
+  "fx_gunfire_sweep_machete_0": {
+   "x": 544,
+   "y": 160,
+   "w": 43,
+   "h": 43,
+   "ox": 96,
+   "oy": 14,
+   "sw": 148,
+   "sh": 148
+  },
+  "fx_gunfire_sweep_machete_1": {
+   "x": 1034,
+   "y": 2,
+   "w": 46,
+   "h": 63,
+   "ox": 100,
+   "oy": 14,
+   "sw": 148,
+   "sh": 148
+  },
+  "fx_gunfire_sweep_machete_2": {
+   "x": 778,
+   "y": 2,
+   "w": 39,
+   "h": 95,
+   "ox": 107,
+   "oy": 15,
+   "sw": 148,
+   "sh": 148
+  },
+  "fx_gunfire_sweep_machete_3": {
+   "x": 309,
+   "y": 2,
+   "w": 50,
+   "h": 105,
+   "ox": 96,
+   "oy": 29,
+   "sw": 148,
+   "sh": 148
+  },
+  "fx_gunfire_trail_gloss_0": {
+   "x": 1914,
+   "y": 160,
+   "w": 76,
+   "h": 32,
+   "ox": 8,
+   "oy": 30,
+   "sw": 96,
+   "sh": 96
+  },
+  "fx_gunfire_trail_gloss_1": {
+   "x": 181,
+   "y": 209,
+   "w": 78,
+   "h": 29,
+   "ox": 8,
+   "oy": 32,
+   "sw": 96,
+   "sh": 96
+  },
+  "fx_gunfire_trail_gloss_2": {
+   "x": 1835,
+   "y": 160,
+   "w": 77,
+   "h": 33,
+   "ox": 8,
+   "oy": 30,
+   "sw": 96,
+   "sh": 96
+  },
+  "fx_gunfire_trail_smear_0": {
+   "x": 1431,
+   "y": 160,
+   "w": 79,
+   "h": 36,
+   "ox": 5,
+   "oy": 30,
+   "sw": 96,
+   "sh": 96
+  },
+  "fx_gunfire_trail_smear_1": {
+   "x": 1749,
+   "y": 160,
+   "w": 84,
+   "h": 33,
+   "ox": 5,
+   "oy": 32,
+   "sw": 96,
+   "sh": 96
+  },
+  "fx_gunfire_trail_smear_2": {
+   "x": 1269,
+   "y": 160,
+   "w": 85,
+   "h": 37,
+   "ox": 5,
+   "oy": 30,
+   "sw": 96,
+   "sh": 96
+  },
+  "fx_gunfire_trap_jaw_a": {
+   "x": 1356,
+   "y": 160,
+   "w": 73,
+   "h": 37,
+   "ox": 4,
+   "oy": 5,
+   "sw": 81,
+   "sh": 42
+  },
+  "fx_gunfire_wreck_half_0": {
+   "x": 936,
+   "y": 160,
+   "w": 84,
+   "h": 39,
+   "ox": 0,
+   "oy": 1,
+   "sw": 134,
+   "sh": 40
+  },
+  "fx_gunfire_wreck_half_1": {
+   "x": 1022,
+   "y": 160,
+   "w": 70,
+   "h": 39,
+   "ox": 64,
+   "oy": 1,
+   "sw": 134,
+   "sh": 40
+  }
+ }
+}

@@ -53,3 +53,8 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 - **13.10a L3: `fxAtlasReady()` treats a placeholder as ready** (`apps/client/src/render/fx/fxAtlases.ts:189`). Since 13.10a, a texture that failed to be made is kept as a 1 × 1 placeholder under its key. `fxAtlasReady()` then says yes, so a family drawn from it would be **invisible** instead of falling back to today's code-drawn effect (9.6 B-codes). Not a bug on master today: its only caller is the gallery. Fix: also check that the texture isn't a placeholder (13.10a's story file › Notes for the merge has the one-line check). **Owner: the first FX story that wires a view to `fxAtlasReady()`** (9.16–9.22; tell that builder up front).
 - **13.10a L1, L2, L4** went to Story 13.10 (epics.md): the placeholder's own failure path (`CityView.ts:268-269`, `canvasTexture.ts:65-67`), Phaser `Text`'s 1 × 1 `getImageData` (26 texts, 2 in `GameScene.create`), and freeing the failed full-size canvas.
 
+
+- **2026-11-28 · `tools/netaudit/lagLine.test.ts` red once on PR #49 (Story 9.22, run on a810d06)**: `maxDownQueueMs` 999.93 vs the
+  `> 1000` threshold, in code the PR doesn't touch. One re-run green; 12 local runs under full load green. No repro yet, so
+  NOT labelled flaky (E8-A1). Owner: main session (photoreal FX orchestration). Next time it goes red, capture the run
+  (seed, load, tick order) and build a deterministic repro before any label.
