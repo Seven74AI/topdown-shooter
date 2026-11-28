@@ -99,5 +99,5 @@ Reading (AC 8: FPS within 2 of master; p95 not more than one display tick, 16.7 
   waited for) and one 2004 × 116 RGBA texture on the GPU (≈ 0.9 MB). The story's estimates (EV ≈ 160 + 46 KB,
   RD ≈ 85 KB, RN ≈ 175 KB) were per-look texture sizes; packed and cropped, all of them together are this one atlas.
   Pooled sprites added: event grit ≤ 24 and the arrow's 5; Ruins chip shadows ≤ 60; place-dust sprites ≤ 64 + 8 + 16;
-  wet patches ≤ 12; ash ≤ 128 + 128 shadows (made only while CO3 is possible: all made at creation, hidden).
+  wet patches ≤ 12; ash ≤ 128 + 128 shadows (all made at creation and kept hidden until CO3 ash falls; no shadows with `?fx=low`).
 - Not measured: a real phone or GPU (parked, designer 2026-11-25).
