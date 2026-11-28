@@ -262,7 +262,12 @@ export class BlastParticles {
   private cursor = 0;
   private readonly rnd: () => number;
 
-  constructor(readonly capacity: number, seed = 0x5eed5) {
+  /** Story 9.17 (AC 3): `low` = `?fx=low` (`fxLow()`): every per-blast count is halved. */
+  constructor(
+    readonly capacity: number,
+    seed = 0x5eed5,
+    readonly low = false,
+  ) {
     const f = () => new Float32Array(capacity);
     this.kind = new Uint8Array(capacity);
     this.x = f();
@@ -324,50 +329,56 @@ export class BlastParticles {
     return i;
   }
 
+  /** Story 9.17 (AC 3): a per-blast count under `?fx=low` (halved). */
+  private cnt(n: number): number {
+    return this.low ? n >> 1 : n;
+  }
+
   /** Spawns one blast's particles at (x, y) for a blast of radius R (ported from round C looks, trimmed to the cap). */
   burst(look: BlastLook, x: number, y: number, R: number, flameVariants: number, smokeVariants: number): void {
     const TAU = Math.PI * 2;
     const k = R / 2; // the looks are drawn for a 2 m blast
     if (look === "fireball") {
-      for (let n = 0; n < 34; n++) {
+      for (let n = 0; n < this.cnt(34); n++) {
         const a = this.rr(0, TAU);
         const d = R * 0.4 * Math.sqrt(this.rnd());
         const sp = this.rr(1.2, 4) * k;
         const i = this.put(P_FLAME, x, y, R, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * sp, Math.sin(a) * sp, this.rr(0.6, 1.25) * k, 0, this.rr(0.35, 0.8), flameVariants);
         this.a[i] = this.rr(0.5, 0.75);
       }
-      for (let n = 0; n < 10; n++) {
+      for (let n = 0; n < this.cnt(10); n++) {
         const a = this.rr(0, TAU);
         const d = this.rr(0, 1.4) * k;
         this.put(P_SMOKE, x, y, R, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * 0.9, Math.sin(a) * 0.9 - 0.3, this.rr(0.9, 1.2) * k, this.rr(2.0, 2.8) * k, this.rr(2.4, 3.2), smokeVariants);
       }
-      for (let n = 0; n < 16; n++) {
+      for (let n = 0; n < this.cnt(16); n++) {
         const a = this.rr(0, TAU);
         const sp = this.rr(4, 10);
         this.put(P_EMBER, x, y, R, x, y, Math.cos(a) * sp, Math.sin(a) * sp, this.rr(0.04, 0.07), 0, this.rr(0.4, 1.0), 1);
       }
-      for (let n = 0; n < 6; n++) this.debris(x, y, R, 2, 5, 2, 4);
+      for (let n = 0; n < this.cnt(6); n++) this.debris(x, y, R, 2, 5, 2, 4);
       return;
     }
     // EX2 shockwave + debris: a hard flash (the view), a dust ring that rolls out and stops on the edge, chunks and sparks, little fire.
-    for (let n = 0; n < 8; n++) {
+    for (let n = 0; n < this.cnt(8); n++) {
       const a = this.rr(0, TAU);
       const d = this.rr(0, 0.5) * k;
       const sp = this.rr(1, 3) * k;
       this.put(P_FLAME, x, y, R, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * sp, Math.sin(a) * sp, this.rr(0.5, 0.9) * k, 0, this.rr(0.2, 0.4), flameVariants);
     }
-    for (let n = 0; n < 24; n++) {
-      const a = (n / 24) * TAU + this.rr(-0.06, 0.06);
+    const nDust = this.cnt(24);
+    for (let n = 0; n < nDust; n++) {
+      const a = (n / nDust) * TAU + this.rr(-0.06, 0.06);
       const i = this.put(P_DUST, x, y, R, x, y, a, 0, this.rr(0.45, 0.7) * k, this.rr(1.0, 1.4) * k, this.rr(1.4, 2.0), smokeVariants);
       this.a[i] = this.rr(0.8, 1);
     }
-    for (let n = 0; n < 18; n++) this.debris(x, y, R, 3, 8.5, 1.5, 4.5);
-    for (let n = 0; n < 14; n++) {
+    for (let n = 0; n < this.cnt(18); n++) this.debris(x, y, R, 3, 8.5, 1.5, 4.5);
+    for (let n = 0; n < this.cnt(14); n++) {
       const a = this.rr(0, TAU);
       const sp = this.rr(6, 13);
       this.put(P_EMBER, x, y, R, x, y, Math.cos(a) * sp, Math.sin(a) * sp, this.rr(0.035, 0.06), 0, this.rr(0.25, 0.6), 1);
     }
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < this.cnt(4); n++) {
       const a = this.rr(0, TAU);
       const d = this.rr(0, 0.8) * k;
       this.put(P_SMOKE, x, y, R, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * 0.5, Math.sin(a) * 0.5, this.rr(0.7, 1.0) * k, this.rr(1.6, 2.2) * k, this.rr(2, 2.8), smokeVariants);
@@ -521,6 +532,8 @@ export class Explosions {
   readonly scorchS: Float64Array;
   readonly scorchRot: Float64Array;
   readonly scorchOn: Uint8Array;
+  /** Story 9.17: the look that left each scorch (0 fireball, 1 shockwave: EX1-G and EX2-A draw it differently). */
+  readonly scorchLook: Uint8Array;
   private next = 0;
   private nextScorch = 0;
   /** Explosions started (the browser check reads it: once per server explosion). */
@@ -539,6 +552,7 @@ export class Explosions {
     this.scorchS = new Float64Array(scorchCapacity);
     this.scorchRot = new Float64Array(scorchCapacity);
     this.scorchOn = new Uint8Array(scorchCapacity);
+    this.scorchLook = new Uint8Array(scorchCapacity);
   }
 
   /** Starts one (returns its slot). */
@@ -560,6 +574,7 @@ export class Explosions {
     this.scorchS[s] = nowS;
     this.scorchRot[s] = (x * 7.13 + y * 3.71) % (Math.PI * 2);
     this.scorchOn[s] = 1;
+    this.scorchLook[s] = this.look[i] as number;
     return i;
   }
 

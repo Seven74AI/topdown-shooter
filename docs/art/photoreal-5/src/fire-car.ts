@@ -273,6 +273,13 @@ function bakeSubtle(): SubTex {
   return S;
 }
 
+/** Story 9.17: FI-R's own textures for the `fire` atlas page (the shared flames, soot, spark and pool are take A's). */
+export function fiRTextures(): { heat: HTMLCanvasElement; line: HTMLCanvasElement; stain: HTMLCanvasElement; fuel: HTMLCanvasElement } {
+  const t = bakeTex();
+  const s = bakeSubtle();
+  return { heat: s.heat, line: s.edge, stain: t.stain, fuel: t.soot };
+}
+
 const hash = (n: number): number => {
   let x = (n | 0) ^ 0x9e3779b9;
   x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
