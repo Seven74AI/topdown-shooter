@@ -1,39 +1,92 @@
-import { AREA_KIND, TICK_DT_S, clearAreas, consumableStatsAt, createAreaPool, molotovTicksAt, spawnArea, throwVariant, type AreaPool, type Balance, type SimEvent } from "@topdown/shared";
+import {
+  AREA_KIND,
+  TICK_DT_S,
+  clearAreas,
+  coneScaleAt,
+  createAreaPool,
+  molotovConeAt,
+  molotovTicksAt,
+  replaced,
+  sdConeFull,
+  spawnArea,
+  type AreaPool,
+  type Balance,
+  type MolotovConeShape,
+  type SimEvent,
+} from "@topdown/shared";
+import { MOLOTOV_FADE_S } from "./molotovArt";
 
 /**
  * Story 5.12: the client's copy of the molotov fire zones (M-A: the fire is drawn exactly where it
  * burns). Fed by events in both modes — online the server's (`molotov.ignited`, `build.started`),
  * solo the local World's, through the same `drainEvents` path:
  *
- * - `molotov.ignited` starts a zone of the item's radius for its `durationS`, back-dated by the
- *   event's `ageS` (a woken tab's backlog: one older than its life is never drawn — no ghost fire);
+ * - `molotov.ignited` starts a zone for its `durationS`, back-dated by the event's `ageS` (a woken
+ *   tab's backlog: one older than its life is never drawn — no ghost fire);
  * - the cap rule is the server's own (`spawnArea` with `maxLiveMolotovZones`: a 9th replaces the
  *   oldest), applied to the same events in the same order, so the client holds the server's zones;
  * - `build.started` clears every zone (the server does at every build start).
  *
- * Its zones are `ZoneLike` records (preallocated) for the view's ring and hidden-edge rule. The look
- * variant (MB1–3 spread) is `throwVariant` of the landing point, like the bottle's. Phaser-free,
- * no allocation per event or frame.
+ * Story 9.18 (MO-R): a zone is the sim's teardrop. Its direction and clip come from the event (the sim's
+ * own quantised vector and centimetre clip: B2, to the bit); an event without them (a payload from before
+ * 9.18) falls back to the throw's start remembered from its `grenade.launched` (the 5.12 launch ring), else
+ * +x, with no clip. `k` is the growth scale at the frame's time (`coneScaleAt` on the zone's age in ticks:
+ * the sim's at every tick boundary), and the light (centroid + radius, AC 14) follows it. Zones that end
+ * (their life over, or replaced at the cap) are copied to `ended` for the view's scorch marks; a build
+ * start ends none (it clears the scorches too). Phaser-free, no allocation per event or frame.
  */
 export interface MolotovZoneDraw {
   x: number;
   y: number;
-  radiusM: number;
   /** The server zone id (u16). */
   id: number;
+  item: number;
   startS: number;
   endS: number;
-  /** 0 MB1 even, 1 MB2 forward splash, 2 MB3 joining puddles. */
-  spread: number;
-  /** The throw's direction (rad; MB2 splashes along it). */
+  /** The throw's unit direction and its angle (rad). */
+  dirX: number;
+  dirY: number;
   dir: number;
+  /** The cut along the throw (m from the impact). */
+  clipM: number;
+  /** The item's teardrop (null: not a molotov in this balance; never listed). */
+  cone: MolotovConeShape | null;
+  /** The growth scale at the last `update` (0 < k ≤ 1). */
+  k: number;
+  /** The darkness light (AC 14): a disc at the drawn zone's centroid, radius half its length (m). */
+  lightX: number;
+  lightY: number;
+  lightR: number;
 }
 
-/** Recent throws remembered for their splash direction (more than ever fly at once: 4 players × the round pool). */
+/** Recent throws remembered for their direction when an event carries none (more than ever fly at once). */
 const LAUNCH_RING = 64;
 
-/** looks.html `molEnv`: the fire fades over its last 0.6 s. */
-export const MOLOTOV_FADE_S = 0.6;
+/** looks.html `molEnv`: the fire fades over its last 0.6 s (an art constant: `molotovArt.ts`). */
+export { MOLOTOV_FADE_S };
+
+/** The full-size centroid table's column width and row step (m; once per cone shape). */
+const CENTROID_STEP_M = 0.05;
+
+const blank = (): MolotovZoneDraw => ({ x: 0, y: 0, id: -1, item: 0, startS: 0, endS: 0, dirX: 1, dirY: 0, dir: 0, clipM: 0, cone: null, k: 1, lightX: 0, lightY: 0, lightR: 0 });
+
+function copyZone(src: Readonly<MolotovZoneDraw>, dst: MolotovZoneDraw): void {
+  dst.x = src.x;
+  dst.y = src.y;
+  dst.id = src.id;
+  dst.item = src.item;
+  dst.startS = src.startS;
+  dst.endS = src.endS;
+  dst.dirX = src.dirX;
+  dst.dirY = src.dirY;
+  dst.dir = src.dir;
+  dst.clipM = src.clipM;
+  dst.cone = src.cone;
+  dst.k = src.k;
+  dst.lightX = src.lightX;
+  dst.lightY = src.lightY;
+  dst.lightR = src.lightR;
+}
 
 export class MolotovFires {
   private readonly pool: AreaPool;
@@ -41,14 +94,14 @@ export class MolotovFires {
   private readonly slots: MolotovZoneDraw[];
   /** The live zones in slot order (rebuilt on a change only). */
   readonly live: MolotovZoneDraw[] = [];
-  /** Bumped on every change of the live set (the view re-lays hidden edges). */
+  /** Zones that ended since the last `takeEnded` (their last drawn state; the view's scorch marks). */
+  private readonly endedRing: MolotovZoneDraw[];
+  private endedN = 0;
+  /** Bumped on every change of the live set. */
   version = 0;
+  /** Bumped on every build-start clear (the view drops its scorch marks). */
+  clears = 0;
   private born = 0;
-  /**
-   * The start point of recent throws by their landing point in whole centimetres (MB2's splash
-   * direction; cosmetic). A fixed ring (review L7): no string keys, no allocation per event; a hand
-   * grenade's entry (never matched by a fire) is simply overwritten later.
-   */
   private readonly launchTx = new Int32Array(LAUNCH_RING);
   private readonly launchTy = new Int32Array(LAUNCH_RING);
   private readonly launchX = new Float64Array(LAUNCH_RING);
@@ -61,7 +114,8 @@ export class MolotovFires {
     readonly capacity = balance.consumables.maxLiveMolotovZones,
   ) {
     this.pool = createAreaPool(capacity);
-    this.slots = Array.from({ length: capacity }, () => ({ x: 0, y: 0, radiusM: 0, id: -1, startS: 0, endS: 0, spread: 0, dir: 0 }));
+    this.slots = Array.from({ length: capacity }, blank);
+    this.endedRing = Array.from({ length: capacity * 2 }, blank);
   }
 
   handle(e: SimEvent, nowS: number): boolean {
@@ -80,36 +134,54 @@ export class MolotovFires {
       return false;
     }
     if (e.type !== "molotov.ignited") return false;
+    const cone = molotovConeAt(this.balance, e.item);
+    if (!cone) return false;
     const t = molotovTicksAt(this.balance, e.item);
     const durS = t.durationTicks * TICK_DT_S;
     const startS = nowS - (e.ageS ?? 0);
-    const r = consumableStatsAt(this.balance, e.item)?.radiusM ?? 0;
     // The cap rule on the same events in the same order (an expired zone is freed first in `update`).
     this.update(nowS);
-    const slot = spawnArea(this.pool, this.capacity, AREA_KIND.FIRE, e.zoneId, e.x, e.y, r, Math.max(1, t.durationTicks), this.born++);
+    const slot = spawnArea(this.pool, this.capacity, AREA_KIND.FIRE, e.zoneId, e.x, e.y, cone.boundU + cone.boundR, Math.max(1, t.durationTicks), this.born++);
     if (slot < 0) return false;
     const z = this.slots[slot] as MolotovZoneDraw;
+    if (replaced.id >= 0 && z.id >= 0) this.pushEnded(z); // the oldest, replaced at the cap: it burnt, it leaves its mark
     z.x = e.x;
     z.y = e.y;
-    z.radiusM = r;
     z.id = e.zoneId;
+    z.item = e.item;
+    z.cone = cone;
     z.startS = startS;
     z.endS = startS + durS;
-    z.spread = throwVariant(e.x, e.y);
-    const cx = Math.round(e.x * 100);
-    const cy = Math.round(e.y * 100);
-    z.dir = 0;
-    for (let k = 0; k < LAUNCH_RING; k++) {
-      if (this.launchOn[k] !== 1 || this.launchTx[k] !== cx || this.launchTy[k] !== cy) continue;
-      z.dir = Math.atan2(e.y - (this.launchY[k] as number), e.x - (this.launchX[k] as number));
-      this.launchOn[k] = 0;
-      break;
+    if (e.dirX !== undefined && e.dirY !== undefined) {
+      z.dirX = e.dirX;
+      z.dirY = e.dirY;
+      z.clipM = e.clipM ?? cone.reachEndM;
+    } else {
+      // AC 11 fallback (an older payload): the throw's start from its launch, else +x; no clip.
+      z.dirX = 1;
+      z.dirY = 0;
+      const cx = Math.round(e.x * 100);
+      const cy = Math.round(e.y * 100);
+      for (let k = 0; k < LAUNCH_RING; k++) {
+        if (this.launchOn[k] !== 1 || this.launchTx[k] !== cx || this.launchTy[k] !== cy) continue;
+        const dx = e.x - (this.launchX[k] as number);
+        const dy = e.y - (this.launchY[k] as number);
+        const l = Math.hypot(dx, dy);
+        if (l > 0) {
+          z.dirX = dx / l;
+          z.dirY = dy / l;
+        }
+        this.launchOn[k] = 0;
+        break;
+      }
+      z.clipM = cone.reachEndM;
     }
+    z.dir = Math.atan2(z.dirY, z.dirX);
     if (nowS >= z.endS) {
       this.pool.active[slot] = 0; // older than its life (a woken tab): never drawn
       this.pool.count--;
       z.id = -1;
-    }
+    } else this.place(z, nowS);
     this.relist();
     return true;
   }
@@ -119,17 +191,20 @@ export class MolotovFires {
     return this.pool;
   }
 
-  /** Ends zones whose life is over (call every frame). */
+  /** Ends zones whose life is over and sets every live zone's growth and light at `nowS` (call every frame). */
   update(nowS: number): void {
     let changed = false;
     for (let i = 0; i < this.capacity; i++) {
       if (this.pool.active[i] !== 1) continue;
-      if (nowS >= (this.slots[i] as MolotovZoneDraw).endS) {
+      const z = this.slots[i] as MolotovZoneDraw;
+      if (nowS >= z.endS) {
+        this.place(z, z.endS);
+        this.pushEnded(z);
         this.pool.active[i] = 0;
         this.pool.count--;
-        (this.slots[i] as MolotovZoneDraw).id = -1;
+        z.id = -1;
         changed = true;
-      }
+      } else this.place(z, nowS);
     }
     if (changed) this.relist();
   }
@@ -138,7 +213,18 @@ export class MolotovFires {
     clearAreas(this.pool);
     for (const z of this.slots) z.id = -1;
     this.launchOn.fill(0);
+    this.endedN = 0;
+    this.clears++;
     this.relist();
+  }
+
+  /** The zones that ended since the last call (valid until the next `handle` / `update`); `out` gets them. */
+  takeEnded(out: MolotovZoneDraw[]): number {
+    const n = this.endedN;
+    out.length = 0;
+    for (let i = 0; i < n; i++) out.push(this.endedRing[i] as MolotovZoneDraw);
+    this.endedN = 0;
+    return n;
   }
 
   /** Live zone ids (tests: the client holds the server's zones). */
@@ -154,9 +240,81 @@ export class MolotovFires {
     return left <= 0 ? 0 : left >= MOLOTOV_FADE_S ? 1 : left / MOLOTOV_FADE_S;
   }
 
+  /** The growth scale of a zone at `nowS` (its age in ticks, fractional between ticks; the sim's at each tick). */
+  static scaleAt(z: Readonly<MolotovZoneDraw>, nowS: number): number {
+    return z.cone ? coneScaleAt(z.cone, Math.max(0, nowS - z.startS) / TICK_DT_S) : 1;
+  }
+
+  /**
+   * The zone's growth and light at `nowS`. Review L (2026-11-28): the clip is fixed in metres while the shape grows,
+   * so at scale k the drawn teardrop is the full-size one cut at clip / k, then scaled by k: the centroid is read for
+   * THAT cut (an O(1) table per shape), and the half length is (min(reach, clip / k) + r0) / 2, both × k.
+   */
+  private place(z: MolotovZoneDraw, nowS: number): void {
+    const k = MolotovFires.scaleAt(z, nowS);
+    z.k = k;
+    const c = z.cone;
+    if (!c) return;
+    const cut = Math.min(c.reachEndM, z.clipM / k);
+    const cu = centroidAt(c, cut);
+    z.lightX = z.x + z.dirX * cu * k;
+    z.lightY = z.y + z.dirY * cu * k;
+    z.lightR = Math.max(0.1, ((cut + c.r0) / 2) * k);
+  }
+
+  private pushEnded(z: Readonly<MolotovZoneDraw>): void {
+    if (this.endedN >= this.endedRing.length) return; // more than two caps' worth in one frame: the oldest marks are skipped
+    copyZone(z, this.endedRing[this.endedN++] as MolotovZoneDraw);
+  }
+
   private relist(): void {
     this.live.length = 0;
     for (let i = 0; i < this.capacity; i++) if (this.pool.active[i] === 1) this.live.push(this.slots[i] as MolotovZoneDraw);
     this.version++;
   }
+}
+
+/**
+ * AC 14: per cone shape (once, cached), the full-size teardrop's area by column along the throw, as prefix sums
+ * (cells of CENTROID_STEP_M², counted and summed by u): the centroid of the shape cut at u ≤ cut is then
+ * sumU[i] / count[i] for the cut's column, in O(1) with no allocation.
+ */
+interface CentroidTable {
+  readonly u0: number;
+  readonly count: Float64Array;
+  readonly sumU: Float64Array;
+}
+const centroidTables = new WeakMap<MolotovConeShape, CentroidTable>();
+
+function centroidTable(s: MolotovConeShape): CentroidTable {
+  let t = centroidTables.get(s);
+  if (t) return t;
+  const u0 = -s.r0;
+  const cols = Math.ceil((s.reachEndM - u0) / CENTROID_STEP_M) + 1;
+  const count = new Float64Array(cols);
+  const sumU = new Float64Array(cols);
+  let n = 0;
+  let su = 0;
+  for (let i = 0; i < cols; i++) {
+    const u = u0 + (i + 0.5) * CENTROID_STEP_M; // the column's middle
+    for (let v = -s.r1 + CENTROID_STEP_M / 2; v < s.r1; v += CENTROID_STEP_M) {
+      if (sdConeFull(s, u, v) < 0) {
+        n++;
+        su += u;
+      }
+    }
+    count[i] = n;
+    sumU[i] = su;
+  }
+  t = { u0, count, sumU };
+  centroidTables.set(s, t);
+  return t;
+}
+
+/** The centroid (m along the throw) of the full-size teardrop cut at u ≤ `cut` (≥ −r0: at least the first column). */
+export function centroidAt(s: MolotovConeShape, cut: number): number {
+  const t = centroidTable(s);
+  const i = Math.max(0, Math.min(t.count.length - 1, Math.floor((cut - t.u0) / CENTROID_STEP_M) - 1));
+  const n = t.count[i] as number;
+  return n > 0 ? (t.sumU[i] as number) / n : 0;
 }
