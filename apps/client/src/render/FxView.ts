@@ -4,6 +4,10 @@ import { playSfx } from "../audio/placeholderSfx";
 import type { ZombieView } from "./ZombieView";
 import { blastLengthFor, fireSfxFor, muzzleScaleFor, swingLookFor, swingSfxFor } from "./weaponLook";
 import { ChainsawCutFx, SPARK_BLOOD, SPARK_STEEL, SawClock, SparkPool } from "./meleeFx";
+import { fxAtlasReady } from "./fx/fxAtlases";
+import { fxLow } from "./fx/fxQuality";
+import { GunfireFx } from "./GunfireFx";
+import { GUNFIRE_FAMILY } from "./gunFx";
 
 const SPLAT_CAP = 200;
 const SPLAT_FADE_MS = 10_000;
@@ -63,8 +67,26 @@ export class FxView {
   private readonly blasts: Phaser.GameObjects.Graphics[] = [];
   private readonly debrisPuffs: Phaser.GameObjects.Arc[] = [];
   private readonly box: Box = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-  /** Story 3.5: for building footprints (set by GameScene with the host's World balance). */
-  balance: Balance | null = null;
+  private bal: Balance | null = null;
+  /** Story 3.5: for building footprints (set by GameScene with the host's World balance). Story 9.16: setting it
+   * makes the photoreal look for the run when the `gunfire` atlas was ready at this view's creation. */
+  get balance(): Balance | null {
+    return this.bal;
+  }
+  set balance(b: Balance | null) {
+    this.bal = b;
+    if (b && this.atlasReady && !this.photo) this.photo = GunfireFx.create(this.scene, b, ZOMBIE_POOL_CAPACITY, fxLow());
+  }
+  /**
+   * Story 9.16 (9.6 B2): the `gunfire` atlas was ready when this view was made for the run (asked once). True → the
+   * photoreal looks (`photo`) for the whole run; false → today's effects below, for the whole run.
+   */
+  readonly atlasReady: boolean;
+  /** Story 9.16: the photoreal gunfire, hits and blood (null: today's effects). */
+  photo: GunfireFx | null = null;
+  /** Story 9.16: the direction of the Chainsaw swing being cut (its zombies get the lit flash). */
+  private sawDx = 1;
+  private sawDy = 0;
   private readonly repairs: Phaser.GameObjects.Arc[] = [];
   /** Story 5.9: the upgrade ring. (Story 5.5: the mine blast is drawn by `ExplosionView` from `explosion.happened`, EX2.) */
   private readonly upgrades: Phaser.GameObjects.Arc[] = [];
@@ -82,7 +104,11 @@ export class FxView {
   /** Story 5.2: the drawn World (the mirror online): the zombies a Chainsaw cut flashes; set by GameScene. */
   world: Readonly<World> | null = null;
   /** Story 5.2 review M1: Chainsaw cuts flash the zombies in the arc and play the hit sound (no zombie.hit). */
-  private readonly sawFx = new ChainsawCutFx(ZOMBIE_POOL_CAPACITY, (id) => this.zombies.flash(id), () => playSfx("zombie_hit"));
+  private readonly sawFx = new ChainsawCutFx(
+    ZOMBIE_POOL_CAPACITY,
+    (id) => (this.photo ? this.zombies.flashLit(id, this.sawDx, this.sawDy) : this.zombies.flash(id)),
+    () => playSfx("zombie_hit"),
+  );
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -90,9 +116,12 @@ export class FxView {
     private readonly localPlayerId: string,
     /** Story 3.6 review L2: the owner of a building id (the turret click plays only for mine or on screen). */
     private readonly buildingOwner: (buildingId: number) => string | undefined = () => undefined,
-  ) {}
+  ) {
+    this.atlasReady = fxAtlasReady(scene, GUNFIRE_FAMILY);
+  }
 
   handle(e: SimEvent): void {
+    if (this.photo && this.handlePhoto(this.photo, e)) return;
     switch (e.type) {
       case "zombie.hit":
         this.zombies.flash(e.zombieId);
@@ -152,6 +181,68 @@ export class FxView {
       default:
         break;
     }
+  }
+
+  /**
+   * Story 9.16: the events the photoreal look draws (true = handled; sounds as today). Reloads and the rest fall
+   * through to `handle`.
+   */
+  private handlePhoto(p: GunfireFx, e: SimEvent): boolean {
+    switch (e.type) {
+      case "zombie.hit":
+        this.zombies.flashLit(e.zombieId, e.dirX, e.dirY);
+        p.hit(e.zombieId, e.x, e.y, e.dirX, e.dirY);
+        playSfx("zombie_hit");
+        return true;
+      case "zombie.killed":
+        p.killed(e.zombieId, e.x, e.y, e.weapon, this.world);
+        return true;
+      case "building.destroyed":
+        p.destroyed(e.buildingId, e.buildingType, e.gx, e.gy, e.rot);
+        playSfx("zombie_hit");
+        return true;
+      case "weapon.fired":
+        p.fired(e.x, e.y, e.dirX, e.dirY, e.weapon, muzzleScaleFor(e.weapon)); // SG-G: the shotgun's bloom replaces flash + cone
+        if (e.playerId === this.localPlayerId) playSfx(fireSfxFor(e.weapon));
+        return true;
+      case "turret.fired":
+        if (Number.isFinite(e.x) && Number.isFinite(e.y)) {
+          p.turret(e.x, e.y, e.dirX, e.dirY);
+          if (this.buildingOwner(e.buildingId) === this.localPlayerId || this.scene.cameras.main.worldView.contains(e.x, e.y)) playSfx("turret_fire");
+        }
+        return true;
+      case "melee.swung": {
+        const look = swingLookFor(e.weapon);
+        if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
+        else p.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
+        const sfx = swingSfxFor(e.weapon);
+        if (sfx && e.playerId === this.localPlayerId) playSfx(sfx);
+        return true;
+      }
+      case "building.upgraded":
+        p.upgraded(this.world, e.buildingId, e.x, e.y);
+        if (e.playerId === this.localPlayerId) playSfx("building_upgraded");
+        return true;
+      case "bear_trap.snapped":
+        p.snapped(e.x, e.y);
+        playSfx("building_bear_trap_snap");
+        return true;
+      case "building.sold":
+        p.sold(e.buildingType, e.rot, e.x, e.y);
+        if (e.ownerId === this.localPlayerId) playSfx("building_sold");
+        return true;
+      case "building.repaired":
+        p.repaired(this.world, e.buildingId, e.x, e.y);
+        if (e.playerId === this.localPlayerId) playSfx("building_repaired");
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** Story 9.16 (SG-G): a pellet stopped at (x, y) (ProjectileView): a dust kick there (photoreal look only). */
+  pelletEnded(x: number, y: number): void {
+    this.photo?.pelletEnded(x, y);
   }
 
   private splat(x: number, y: number): void {
@@ -326,12 +417,15 @@ export class FxView {
    * blood when it cut someone (`hits` from the server; my own online swings count the drawn zombies).
    */
   private sawCut(playerId: string, x: number, y: number, dirX: number, dirY: number, arcDeg: number, rangeM: number, hits: number | undefined): void {
-    this.swing(x, y, dirX, dirY, arcDeg, rangeM, false, SAW_FILL, SAW_FILL_ALPHA, SAW_SWING_MS);
+    if (!this.photo) this.swing(x, y, dirX, dirY, arcDeg, rangeM, false, SAW_FILL, SAW_FILL_ALPHA, SAW_SWING_MS);
     this.saw?.swung(playerId, this.scene.time.now);
     const fx = this.balance?.controls.fx;
     if (!fx) return;
     if (!this.sparks) this.sparks = new SparkPool(fx.maxChainsawSparks, fx.chainsawSparkMs);
+    this.sawDx = dirX;
+    this.sawDy = dirY;
     const cut = this.sawFx.cut(this.world, hits, x, y, dirX, dirY, arcDeg, rangeM);
+    this.photo?.sawCut(playerId, x, y, dirX, dirY, arcDeg, rangeM, cut);
     const tipM = rangeM * 0.75;
     const tx = x + dirX * tipM;
     const ty = y + dirY * tipM;
@@ -342,6 +436,15 @@ export class FxView {
   /** Story 5.2: once per frame: moves the sparks and redraws them into one Graphics (no objects per spark). */
   update(deltaMs: number): void {
     const sp = this.sparks;
+    const photo = this.photo;
+    if (photo) {
+      photo.update(deltaMs);
+      if (sp) {
+        sp.update(deltaMs);
+        photo.drawSparks(sp);
+      }
+      return;
+    }
     if (!sp) return;
     const live = sp.update(deltaMs);
     if (!this.sparkGfx) this.sparkGfx = this.scene.add.graphics().setDepth(8.8);
@@ -369,7 +472,11 @@ export class FxView {
     this.sparkGfx = null;
     this.sparks = null;
     this.saw?.dispose();
-    for (const o of [...this.splats, ...this.puffs, ...this.flashes, ...this.swings, ...this.blasts, ...this.debrisPuffs, ...this.repairs, ...this.upgrades]) o.destroy();
+    this.photo?.destroy();
+    this.photo = null;
+    // Story 9.16: the sold footprints and snap rings were never destroyed (fixed in passing)
+    for (const o of [...this.splats, ...this.puffs, ...this.flashes, ...this.swings, ...this.blasts, ...this.debrisPuffs, ...this.repairs, ...this.upgrades, ...this.solds, ...this.snaps]) o.destroy();
+    this.solds.length = 0;
     this.blasts.length = 0;
     this.debrisPuffs.length = 0;
     this.splats.length = 0;

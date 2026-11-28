@@ -8,6 +8,7 @@ import { sheenStep } from "./city/charRelight";
 import { breath, glowPulse, loopSeconds, phaseOffset, sway, zombieAnim } from "./charAnim";
 import { CharacterFxView } from "./CharacterFxView";
 import { fxLow } from "./fx/fxQuality";
+import { HT, litCorners } from "./gunFx";
 import { ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, isSwellState, isWindupState, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
 import { playSfx, type SfxName } from "../audio/placeholderSfx";
 import { ShriekCues } from "./shriekCue";
@@ -108,6 +109,10 @@ export class ZombieView {
   private frame = 0;
   /** Time (scene ms) until which each slot shows the white hit flash. */
   private readonly flashUntil: Float64Array;
+  /** Story 9.16 (HT-G): 1 while the slot's flash is the lit one (ADD tint, 4 corner greys in `litTint`). */
+  private readonly flashLitOn: Uint8Array;
+  private readonly litTint: Int32Array;
+  private readonly corners = new Int32Array(4);
   /** Story 3.8: signature sounds when a Runner first enters my view. */
   private readonly cues: ShriekCues;
   /** Story 5.6: per slot, the windup start (scene ms) while it shows the windup pose; 0 = normal pose. */
@@ -191,6 +196,8 @@ export class ZombieView {
     this.shownGeneration = new Int16Array(capacity).fill(-1);
     this.lastAngle = new Float32Array(capacity);
     this.flashUntil = new Float64Array(capacity);
+    this.flashLitOn = new Uint8Array(capacity);
+    this.litTint = new Int32Array(capacity * 4);
     this.cues = new ShriekCues(capacity);
     this.windupSince = new Float64Array(capacity);
     this.side = new Float32Array(capacity);
@@ -242,8 +249,39 @@ export class ZombieView {
   /** White hit flash for a zombie (FR19). */
   flash(id: number): void {
     this.flashUntil[id] = this.scene.time.now + (this.brute[id] === 1 ? BRUTE_FLASH_MS : FLASH_MS);
+    this.flashLitOn[id] = 0;
     this.images[id]?.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.top[id]?.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+  }
+
+  /**
+   * Story 9.16 (HT-G, AC 4, B3): the lit hit flash, same times as `flash` (80 ms, Brute 160 ms): the zombie's own
+   * picture brightened toward white (an ADD tint: it lifts the picture and keeps its detail, so shape and type stay), brighter on the side the shot came from
+   * (one grey per corner, `litCorners`). The glow and sheen layers are not tinted (9.13 B27). The shot goes (dx, dy).
+   */
+  flashLit(id: number, dx: number, dy: number): void {
+    const img = this.images[id];
+    this.flashUntil[id] = this.scene.time.now + (this.brute[id] === 1 ? BRUTE_FLASH_MS : FLASH_MS);
+    this.flashLitOn[id] = 1;
+    const c = litCorners(img?.rotation ?? 0, dx, dy, this.corners);
+    const o = id * 4;
+    for (let k = 0; k < 4; k++) this.litTint[o + k] = c[k] as number;
+    img?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.ADD);
+    this.top[id]?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.ADD);
+  }
+
+  /** HT-G: the lit flash dims from full to `HT.fadeTo` over its time (the page's 1 → 0.45), corner greys scaled. */
+  private litFade(id: number, img: Phaser.GameObjects.Image, until: number, now: number): void {
+    const dur = this.brute[id] === 1 ? BRUTE_FLASH_MS : FLASH_MS;
+    const k = 1 - (1 - HT.fadeTo) * Math.min(1, Math.max(0, 1 - (until - now) / dur));
+    const o = id * 4;
+    const c = this.corners;
+    for (let j = 0; j < 4; j++) {
+      const g = Math.round(((this.litTint[o + j] as number) & 255) * k);
+      c[j] = (g << 16) | (g << 8) | g;
+    }
+    img.setTint(c[0], c[1], c[2], c[3]);
+    this.top[id]?.setTint(c[0], c[1], c[2], c[3]);
   }
 
   /**
@@ -367,6 +405,7 @@ export class ZombieView {
       const ws = winding ? windupScale((now - (this.windupSince[id] as number)) / 1000) : 1;
       if (type === "bloater") this.swell(id, img, isSwellState(z.state[id] as number), drawX, drawY);
       const until = this.flashUntil[id] as number;
+      if (until > 0 && now < until && this.flashLitOn[id] === 1) this.litFade(id, img, until, now);
       if (until > 0 && now >= until) {
         this.flashUntil[id] = 0;
         img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
@@ -449,7 +488,10 @@ export class ZombieView {
       this.top[id] = top;
       this.topShown[id] = -1;
       top.setTexture(img.texture.key, frames[0] as string).setDepth(img.depth + TOP_DZ).setTintMode(Phaser.TintModes.MULTIPLY);
-      if ((this.flashUntil[id] as number) > 0) top.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+      if ((this.flashUntil[id] as number) > 0 && this.flashLitOn[id] === 1) {
+        const o = id * 4;
+        top.setTint(this.litTint[o], this.litTint[o + 1], this.litTint[o + 2], this.litTint[o + 3]).setTintMode(Phaser.TintModes.ADD);
+      } else if ((this.flashUntil[id] as number) > 0) top.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       else top.clearTint();
     }
     const i1 = (i0 + 1) % n;

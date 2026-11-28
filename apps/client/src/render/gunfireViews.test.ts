@@ -1,0 +1,295 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {} }));
+vi.mock("./fx/fxQuality", () => ({ fxLow: () => false, halfCap: (c: number) => c }));
+import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
+import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
+import { FxView } from "./FxView";
+import { GunfireFx } from "./GunfireFx";
+import { ProjectileView } from "./ProjectileView";
+import { BloodTrailView } from "./BloodTrailView";
+import type { ZombieView } from "./ZombieView";
+import { streakScales } from "./weaponLook";
+import { gf } from "./gunFx";
+
+/**
+ * Story 9.16: the photoreal gunfire views on a fake scene, both ways (9.6 B2): the `gunfire` atlas ready at the run's
+ * start → the new looks for the run; not ready → today's effects for the run (never a blank effect).
+ */
+const balance = loadBalance();
+const QUIET = { waves: () => {}, zombies: () => {} };
+
+function scene(keys: string[] = []) {
+  const fs = fakeScene(keys);
+  const sc = fs.scene as unknown as Record<string, unknown>;
+  sc.time = { now: 1000 };
+  sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, contains: () => true } } };
+  sc.tweens = { add: () => ({}), killTweensOf: () => {} };
+  // today's rectangles (sold footprints, streaks): a fake object with the two setters they use
+  const add = sc.add as Record<string, (...a: unknown[]) => FakeObject>;
+  add.rectangle = () => Object.assign(add.circle!(), { setSize() { return this; }, setFillStyle() { return this; } });
+  return fs;
+}
+
+/** A ZombieView stand-in recording the flashes. */
+function zombies() {
+  const lit: [number, number, number][] = [];
+  const plain: number[] = [];
+  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]) };
+  return { zv: zv as unknown as ZombieView, lit, plain };
+}
+
+const gunfireFrames = (fs: { objects: FakeObject[] }) => fs.objects.filter((o) => o.texture === "fx_gunfire");
+const visibleFrames = (fs: { objects: FakeObject[] }, name: string) => fs.objects.filter((o) => o.visible && o.frame === gf(name));
+
+function fxView(keys: string[]) {
+  const fs = scene(keys);
+  const z = zombies();
+  const fx = new FxView(fs.scene, z.zv, "me");
+  fx.balance = balance;
+  fx.world = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: QUIET });
+  return { fs, fx, z };
+}
+
+describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
+  it("atlas ready: the photoreal looks (no Phaser shapes); not ready: today's shapes, never both", () => {
+    const on = fxView(["fx_gunfire"]);
+    expect(on.fx.atlasReady).toBe(true);
+    expect(on.fx.photo).not.toBeNull();
+    on.fx.handle({ type: "weapon.fired", playerId: "me", weapon: "pistol", x: 10, y: 10, dirX: 1, dirY: 0 });
+    on.fx.update(16);
+    expect(visibleFrames(on.fs, "mz_pistol_0").length).toBe(1);
+    expect(on.fs.objects.every((o) => o.texture === "fx_gunfire")).toBe(true);
+
+    const off = fxView([]);
+    expect(off.fx.atlasReady).toBe(false);
+    expect(off.fx.photo).toBeNull();
+    off.fx.handle({ type: "weapon.fired", playerId: "me", weapon: "pistol", x: 10, y: 10, dirX: 1, dirY: 0 });
+    expect(off.fs.objects.length).toBe(1); // today's flash disc
+    expect(gunfireFrames(off.fs).length).toBe(0);
+  });
+
+  it("MZ-A: a flash (3 frames over 50 ms), a light pool and 2 smoke wisps per shot; the flash is gone after 50 ms", () => {
+    const { fs, fx } = fxView(["fx_gunfire"]);
+    fx.handle({ type: "weapon.fired", playerId: "me", weapon: "smg", x: 10, y: 10, dirX: 0, dirY: 1 });
+    fx.update(1);
+    const c = fx.photo!.counts();
+    expect(c.light).toBe(2);
+    expect(c.smoke).toBe(2);
+    const flash = visibleFrames(fs, "mz_pistol_0")[0] as FakeObject;
+    expect(flash.rotation).toBeCloseTo(Math.PI / 2, 6); // down the barrel
+    fx.update(17);
+    expect(flash.frame).toBe(gf("mz_pistol_1"));
+    fx.update(17);
+    expect(flash.frame).toBe(gf("mz_pistol_2"));
+    fx.update(20);
+    expect(flash.visible).toBe(false);
+    expect(fx.photo!.counts().smoke).toBe(2); // the wisps drift on (0.65 s)
+  });
+
+  it("SG-G: the shotgun's bloom replaces today's flash and 2.4 m cone; a pellet's end kicks dust", () => {
+    const { fs, fx } = fxView(["fx_gunfire"]);
+    fx.handle({ type: "weapon.fired", playerId: "me", weapon: "shotgun", x: 10, y: 10, dirX: 1, dirY: 0 });
+    fx.update(1);
+    expect(visibleFrames(fs, "sg_bloom_0").length).toBe(1);
+    expect(visibleFrames(fs, "mz_shotgun_0").length).toBe(0);
+    for (let k = 0; k < 8; k++) fx.pelletEnded(15, 10 + k * 0.1);
+    fx.update(1);
+    expect(fx.photo!.counts().dust).toBe(8);
+  });
+
+  it("HT-G: the lit flash with the hit's direction, an exit jet and 4 drops that stay 3 s", () => {
+    const { fx, z } = fxView(["fx_gunfire"]);
+    fx.handle({ type: "zombie.hit", zombieId: 4, x: 10, y: 10, dirX: 0, dirY: -1, damage: 5, weapon: "pistol", sourceId: "me" });
+    expect(z.lit).toEqual([[4, 0, -1]]);
+    expect(z.plain).toEqual([]);
+    fx.update(1);
+    expect(fx.photo!.counts().hitDrops).toBe(4);
+    expect(fx.photo!.counts().mist).toBe(2);
+    fx.update(2900);
+    expect(fx.photo!.counts().hitDrops).toBe(4);
+    expect(fx.photo!.counts().mist).toBe(0);
+    fx.update(300);
+    expect(fx.photo!.counts().hitDrops).toBe(0);
+  });
+
+  it("BL-G: a kill after its hit (same frame) throws the pool downrange; a pool per kill, faded by 10 s", () => {
+    const { fs, fx } = fxView(["fx_gunfire"]);
+    fx.handle({ type: "zombie.hit", zombieId: 7, x: 10, y: 10, dirX: 1, dirY: 0, damage: 50, weapon: "pistol", sourceId: "me" });
+    fx.handle({ type: "zombie.killed", zombieId: 7, killerId: "me", x: 10, y: 10, weapon: "pistol" });
+    fx.update(100);
+    const pool = fs.objects.find((o) => o.visible && o.frame.startsWith(gf("blood_pool"))) as FakeObject;
+    expect(pool).toBeDefined();
+    expect(pool.rotation).toBeCloseTo(0, 6); // along +x, the shot
+    expect(pool.x).toBeCloseTo(10.12, 5); // 0.12 m past the centre, downrange
+    const c = fx.photo!.counts();
+    expect([c.pools, c.gloss, c.killDrops, c.mist]).toEqual([1, 1, 6, 2 + 4]); // the hit's 2 jet puffs + the kill's 4 mist
+    fx.update(10_000);
+    expect(fx.photo!.counts().pools).toBe(0);
+  });
+
+  it("BL-G: a quiet Chainsaw kill takes the swing's direction (its swing comes after it); a trap kill a seeded turn", () => {
+    const { fs, fx } = fxView(["fx_gunfire"]);
+    const w = fx.world as ReturnType<typeof createWorld>;
+    fx.handle({ type: "zombie.killed", zombieId: 9, killerId: "me", x: 10, y: 9, weapon: "chainsaw" });
+    fx.handle({ type: "melee.swung", playerId: "me", weapon: "chainsaw", x: 10, y: 10, dirX: 0, dirY: -1, arcDeg: 60, rangeM: 1.5, hits: 1 });
+    expect(fx.photo!.counts().pools).toBe(0); // waits for the frame's swings
+    fx.update(16);
+    fx.update(30); // the pool shows after its 20 ms
+    const pool = fs.objects.find((o) => o.visible && o.frame.startsWith(gf("blood_pool"))) as FakeObject;
+    expect(pool.rotation).toBeCloseTo(-Math.PI / 2, 6);
+    void w;
+    // a trap kill: no hit, no swing → a seeded turn, drawn the same frame's end
+    fx.handle({ type: "zombie.killed", zombieId: 11, killerId: null, x: 20, y: 20, weapon: "bear_trap" });
+    fx.update(16);
+    expect(fx.photo!.counts().pools).toBe(2);
+  });
+
+  it("ML-A: one sweep image + one glint per swing, swept in 4 frames, gone at 120 ms (axe 200 ms)", () => {
+    const { fs, fx } = fxView(["fx_gunfire"]);
+    fx.handle({ type: "melee.swung", playerId: "me", weapon: "machete", x: 10, y: 10, dirX: 1, dirY: 0, arcDeg: 110, rangeM: 1.8 });
+    fx.handle({ type: "melee.swung", playerId: "me", weapon: "fire_axe", x: 20, y: 10, dirX: 1, dirY: 0, arcDeg: 140, rangeM: 2.2 });
+    fx.update(1);
+    expect(fx.photo!.counts().sweeps).toBe(2);
+    expect(fx.photo!.counts().light).toBe(2);
+    fx.update(60);
+    expect(visibleFrames(fs, "sweep_machete_3").length).toBe(1);
+    fx.update(60);
+    expect(visibleFrames(fs, "sweep_machete_3").length).toBe(0);
+    expect(fx.photo!.counts().sweeps).toBe(1); // the axe's lasts 200 ms
+    fx.update(80);
+    expect(fx.photo!.counts().sweeps).toBe(0);
+  });
+
+  it("CS-A: per cut 6 heavy drops that land and stay (the last 24), a growing smear, sparks as streaks", () => {
+    const { fx } = fxView(["fx_gunfire"]);
+    for (let k = 0; k < 6; k++) {
+      fx.handle({ type: "melee.swung", playerId: "me", weapon: "chainsaw", x: 10, y: 10, dirX: 1, dirY: 0, arcDeg: 60, rangeM: 1.5, hits: 1 });
+      fx.update(100);
+    }
+    const c = fx.photo!.counts();
+    expect(c.sawSplats).toBe(24); // 36 thrown, the last 24 kept
+    expect(c.sawSmear).toBe(1); // one smear, grown while the saw kept biting the same spot
+    expect(fx.liveSparks).toBeGreaterThan(0);
+    expect(fx.photo!.visibleSparks).toBe(fx.liveSparks);
+  });
+
+  it("BF-G: outlines from the footprint, jaws, the sold print, a 4 s wreck and splinters by material", () => {
+    const { fx } = fxView(["fx_gunfire"]);
+    fx.handle({ type: "building.repaired", buildingId: 1, playerId: "me", cost: 5, x: 10, y: 10 });
+    fx.handle({ type: "building.upgraded", buildingId: 1, playerId: "me", cost: 5, toType: "metal_barricade", x: 10, y: 10 });
+    fx.handle({ type: "bear_trap.snapped", buildingId: 2, x: 12, y: 12 } as SimEvent);
+    fx.handle({ type: "building.sold", buildingId: 3, buildingType: "wood_barricade", ownerId: "me", rot: 0, x: 14, y: 14 } as SimEvent);
+    fx.handle({ type: "building.destroyed", buildingId: 4, buildingType: "wood_barricade", ownerId: "me", gx: 10, gy: 10, rot: 0 });
+    fx.update(1);
+    const c = fx.photo!.counts();
+    expect(c.rings).toBe(2);
+    expect(c.splinters).toBe(6);
+    expect(c.ghosts).toBe(1);
+    fx.update(2000);
+    expect(fx.photo!.counts().splinters).toBe(6); // they landed and stay 4 s
+    fx.update(2500);
+    expect(fx.photo!.counts().splinters).toBe(0);
+    expect(fx.photo!.counts().bits).toBe(0); // the wreck halves too (4.45 s)
+  });
+
+  it("?fx=low halves the 9.16 caps and the per-event counts", () => {
+    const full = GunfireFx.create(scene().scene, balance, ZOMBIE_POOL_CAPACITY, false)!;
+    const low = GunfireFx.create(scene().scene, balance, ZOMBIE_POOL_CAPACITY, true)!;
+    expect(low.caps().smoke).toBe(full.caps().smoke / 2);
+    expect(low.caps().pools).toBe(full.caps().pools / 2);
+    expect(low.caps().splinters).toBe(full.caps().splinters / 2);
+    full.fired(0, 0, 1, 0, "pistol", 1);
+    low.fired(0, 0, 1, 0, "pistol", 1);
+    full.update(1);
+    low.update(1);
+    expect(low.counts().smoke).toBe(1);
+    expect(full.counts().smoke).toBe(2);
+  });
+
+  it("destroy() destroys every object (today's sold footprints and snap rings too, fixed in passing)", () => {
+    const off = fxView([]);
+    off.fx.handle({ type: "building.sold", buildingId: 3, buildingType: "wood_barricade", ownerId: "me", rot: 0, x: 14, y: 14 } as SimEvent);
+    off.fx.handle({ type: "bear_trap.snapped", buildingId: 2, x: 12, y: 12 } as SimEvent);
+    off.fx.destroy();
+    expect(off.fs.objects.length).toBeGreaterThan(1);
+    expect(off.fs.objects.every((o) => o.destroyed)).toBe(true);
+    const on = fxView(["fx_gunfire"]);
+    on.fx.handle({ type: "zombie.hit", zombieId: 4, x: 10, y: 10, dirX: 0, dirY: -1, damage: 5, weapon: "pistol", sourceId: "me" });
+    on.fx.update(1);
+    on.fx.destroy();
+    expect(on.fs.objects.every((o) => o.destroyed)).toBe(true);
+  });
+});
+
+describe("Story 9.16 (TR-G): ProjectileView's head + one-frame tail", () => {
+  it("2 images per slot (ADD), the tail grows from the muzzle, the turret's tail is cyan; a pellet's end calls back", () => {
+    const fs = scene(["fx_gunfire"]);
+    const ends: [number, number][] = [];
+    const pv = new ProjectileView(fs.scene, PROJECTILE_POOL_CAPACITY, streakScales(balance), (x, y) => ends.push([x, y]));
+    expect(pv.photo).toBe(true);
+    const w = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: QUIET });
+    const pool = w.projectiles;
+    const shotgun = weaponIds(balance).indexOf("shotgun");
+    const gun = spawnProjectile(pool, { x: 10, y: 10, dirX: 1, dirY: 0, speedMps: 60, rangeM: 9, damage: 1, pierce: 0, weaponIndex: 0, owner: null, advanceM: 0 });
+    const turret = spawnProjectile(pool, { x: 10, y: 12, dirX: 1, dirY: 0, speedMps: 40, rangeM: 9, damage: 1, pierce: 0, weaponIndex: 0, owner: null, advanceM: 0, building: 5 });
+    const pellet = spawnProjectile(pool, { x: 10, y: 14, dirX: 1, dirY: 0, speedMps: 60, rangeM: 5, damage: 1, pierce: 0, weaponIndex: shotgun, owner: null, advanceM: 0 });
+    pv.update(pool, 1);
+    expect(gunfireFrames(fs).length).toBe(6);
+    expect(fs.objects.filter((o) => o.frame === gf("round_tail_turret")).length).toBe(1);
+    expect(fs.objects.filter((o) => o.frame === gf("round_head_turret")).length).toBe(1);
+    for (const id of [gun, turret, pellet]) {
+      pool.prevX[id] = pool.x[id] as number;
+      pool.x[id] = (pool.x[id] as number) + (pool.speedMps[id] as number) / 60;
+    }
+    pv.update(pool, 1);
+    expect(pv.visibleCount).toBe(6);
+    freeProjectile(pool, pellet);
+    pv.update(pool, 1);
+    expect(ends.length).toBe(1);
+    expect(ends[0]?.[0]).toBeCloseTo(11, 5);
+    expect(pv.visibleCount).toBe(4);
+  });
+
+  it("no atlas: today's streaks (one rectangle per slot)", () => {
+    const fs = scene([]);
+    const pv = new ProjectileView(fs.scene, PROJECTILE_POOL_CAPACITY, streakScales(balance));
+    expect(pv.photo).toBe(false);
+    const w = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: QUIET });
+    spawnProjectile(w.projectiles, { x: 10, y: 10, dirX: 1, dirY: 0, speedMps: 60, rangeM: 9, damage: 1, pierce: 0, weaponIndex: 0, owner: null, advanceM: 0 });
+    pv.update(w.projectiles, 1);
+    expect(fs.objects.length).toBe(1);
+    expect(gunfireFrames(fs).length).toBe(0);
+  });
+});
+
+describe("Story 9.16 (BT-G): BloodTrailView's smear + alternating hand prints", () => {
+  it("a smear, its gloss and a print per 0.35 m step, prints left / right in turn; the fog rule is kept", () => {
+    const fs = scene(["fx_gunfire"]);
+    const w = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: QUIET });
+    const seen = spawnZombie(w, "crawler", 20, 10);
+    const hidden = spawnZombie(w, "crawler", 40, 20);
+    const tv = new BloodTrailView(fs.scene, 64);
+    expect(tv.photoreal).toBe(true);
+    tv.fog = { visibility: (x: number) => (x < 30 ? 1 : 0) };
+    for (let k = 0; k < 20; k++) {
+      for (const [id, x0, y] of [[seen, 20, 10], [hidden, 40, 20]] as const) {
+        w.zombies.prevX[id] = w.zombies.x[id] as number;
+        w.zombies.x[id] = x0 + k * 0.36;
+        w.zombies.prevY[id] = w.zombies.y[id] = y;
+      }
+      tv.update(w, 1, 50, false);
+    }
+    const prints = fs.objects.filter((o) => o.visible && o.frame.startsWith(gf("hand_print")));
+    const smears = fs.objects.filter((o) => o.visible && o.frame.startsWith(gf("trail_smear")));
+    expect(smears.length).toBeGreaterThan(10);
+    expect(prints.length).toBe(smears.length);
+    expect([...prints, ...smears].every((m) => m.x < 30)).toBe(true); // none from the hidden Crawler
+    const sides = prints.map((p) => Math.sign(p.y - 10));
+    for (let i = 1; i < sides.length; i++) expect(sides[i]).toBe(-(sides[i - 1] as number));
+    expect(fs.objects.some((o) => o.texture === "blood_trail")).toBe(false);
+    tv.update(w, 1, 5100, false);
+    expect(tv.visibleCount).toBe(0); // faded over 5 s
+  });
+});
