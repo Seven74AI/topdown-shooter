@@ -235,3 +235,22 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   after the merge even with no pixel change: run `npm run art:fx -- matter` and commit the two files.
 - Net kinds: none used (94–95 free). Readability sheet: 178–183. No `NET_PROTOCOL_VERSION` bump (NR-3 n/a); no saved
   data (NR-1); no new browser API (NR-2).
+
+## Senior Developer Review (AI)
+
+Review of PR #56 (fresh session, 2026-11-28): **APPROVED**, 3 lows + 1 nit. Fixes in `3f82738` (minimal; each has a
+test that fails on the pre-fix code and passes after: checked by reverting the two view files).
+
+- **LOW 1, B13 tier flip-flop at a tie** (`BloaterView.ts` nearest-4 pick, no hysteresis; repro: 6 clouds at (0,0),
+  (−3.5,2), (3.5,−2), (−7,0), (7,0), (0,−9.5), camera ±2 cm a frame → 21 flips in 60 frames). Fix: clouds are ranked
+  by distance less `GAS_FULL_HYSTERESIS_M` (1 m) for last frame's full ones, so a challenger must be > 1 m closer to
+  take a slot. Test: the reviewer's repro → 0 flips; a challenger 6 m closer still takes the slot. Behaviour change:
+  narrow re-review requested.
+- **LOW 2, a fading scar could hold a froth group** (`AcidView.ts` ranking). Fix: a look slot whose end is
+  ≥ `ACID_VAPOUR_END_S` (0.4 s, the last of its froth and vapour) behind takes no group. Test: 8 near puddles end; at
+  +0.45 s their scars still show and the far live puddle has its froth.
+- **LOW 3, the cull margin was smaller than the break-up wisps** (0.5 m vs wisps ≈ 1.4 m past R). Fix:
+  `GAS_CULL_MARGIN_M` 1.5 m. Test: a cloud 1.2 m past the view edge + R shows its wisps at 4.1 s.
+- **NIT, B9 splat edge up to R + 1.6 cm:** left as is (reviewer: "Leave it").
+- Stills of the two tiers for the designer: `docs/art/9-19/tiers-5-near-1-far.png` (6 clouds: the 4 nearest full,
+  2 cheap), `tier-full-zoom.png`, `tier-cheap-zoom.png` and `tier-full-vs-cheap-zoom.png` (side by side, × 2).

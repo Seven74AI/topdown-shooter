@@ -107,6 +107,32 @@ const SCENES = {
     await still(p, "blackout-acid-gas", a.splash, 1.2);
     await p.close();
   },
+  // review: the B13 tiers for the designer: 5 clouds near + 1 far (game size), the same cloud full vs cheap at × 2
+  async tiers(b) {
+    const p = await open(b, "solo&startwave=1&wavemix=walker");
+    await place(p, 12, 22.5);
+    await p.waitForTimeout(400);
+    const at = [[13, 21], [16.5, 23.5], [10, 25], [7.5, 20.5], [14, 26.5], [21.5, 20.5]];
+    let g = null;
+    for (const [x, y] of at) g = await burst(p, x, y);
+    await still(p, "tiers-5-near-1-far", g.t0, 1.5);
+    const tier = () => p.evaluate(() => {
+      const v = window.__game.scene.getScene("Game").bloaterView;
+      return v.cl.map((L) => (L.inner1.visible ? "full" : L.body.visible ? "cheap" : "-")).filter((x) => x !== "-").join(",");
+    });
+    console.log("tiers", await tier());
+    await p.close();
+    for (const mode of ["full", "cheap"]) {
+      const q = await open(b, "solo&startwave=1&wavemix=walker");
+      await place(q, 12, 22.5);
+      await q.waitForTimeout(400);
+      await zoom(q, 2);
+      if (mode === "cheap") await q.evaluate(() => (window.__game.scene.getScene("Game").bloaterView.maxFull = 0));
+      const c = await burst(q, 15, 22.5);
+      await still(q, `tier-${mode}-zoom`, c.t0, 1.5);
+      await q.close();
+    }
+  },
   async low(b) {
     const p = await open(b, "solo&startwave=1&wavemix=walker&fx=low");
     await place(p, 12, 22.5);
