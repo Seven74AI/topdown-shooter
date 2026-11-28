@@ -5,6 +5,7 @@ import { ATLAS_THROWFX, GRENADE_FRAME_M, HAND_GRENADE_FRAMES, MOLOTOV_FRAMES, MO
 import { ATLAS_FIREFX, FIRE_FLAME_FRAMES, ensureFireFxAtlas } from "./city/fireFxAtlas";
 import { GrenadeFlights, type RoundPose } from "./grenadeFx";
 import { ConeMarker } from "./molotovConeMarker";
+import { guardTextures } from "./city/canvasTexture";
 
 /** Over the bodies (a round in the air), shadow on the ground under them. */
 const ROUND_DEPTH = 11.5;
@@ -66,9 +67,9 @@ export class GrenadeView {
   markerBlocked = false;
 
   constructor(scene: Phaser.Scene, balance: Balance, localPlayerId: string) {
-    ensureBlastFxAtlas(scene);
-    ensureThrowFxAtlas(scene);
-    ensureFireFxAtlas(scene);
+    guardTextures("ensureBlastFxAtlas", () => ensureBlastFxAtlas(scene));
+    guardTextures("ensureThrowFxAtlas", () => ensureThrowFxAtlas(scene));
+    guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
     this.balance = balance;
     const ex = balance.combat.explosion;
     this.arcM = ex.fx.lobArcM;

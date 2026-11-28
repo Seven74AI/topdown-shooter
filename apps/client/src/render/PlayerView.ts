@@ -14,6 +14,7 @@ import { ABOVE_DARK } from "./darkness/aboveDark";
 import type { AnimatedLayerId } from "@topdown/shared";
 import { SURVIVOR_LAYERS, layerPose, type LayerPose } from "./city/survivorLayers";
 import type { SurvivorLayerPool } from "./SurvivorLayerPool";
+import { guardTextures } from "./city/canvasTexture";
 
 /** Story 4.9: the survivor sprite (`survivor_body_a`), tinted for states (MULTIPLY). */
 const BODY_TINT = 0xffffff;
@@ -101,8 +102,8 @@ export class PlayerView {
       .circle(0, 0, radiusM + RING_GAP_M)
       .setStrokeStyle(RING_WIDTH_M, SLOT_COLORS[0], RING_ALPHA)
       .setDepth(RING_DEPTH);
-    ensureAtlases(scene);
-    ensureCharacterSheets(scene); // Story 9.13: the relit gun frames (plain until the bake lands)
+    guardTextures("ensureAtlases", () => ensureAtlases(scene));
+    guardTextures("ensureCharacterSheets", () => ensureCharacterSheets(scene)); // Story 9.13: the relit gun frames (plain until the bake lands)
     const side = 2 * radiusM * CHAR_EXTENT_R.survivor;
     this.side = side;
     this.t0 = phaseOffset(Math.floor(Math.random() * 97)); // each survivor breathes on its own beat (visual only)
