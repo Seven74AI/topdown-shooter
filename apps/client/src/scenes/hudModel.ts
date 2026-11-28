@@ -248,6 +248,8 @@ export interface HudModel {
   bossX: number;
   bossY: number;
   bossAtkKind: number;
+  /** Story 9.21 (P1-G, B5): the warning's progress to its hit tick (0–1, the same as the plate's), −1 when no warning. */
+  bossAtkProgress: number;
   /** Story 6.6 (D6): stunned after a crash (the bar flashes amber). */
   bossStunned: boolean;
   /** Story 6.7: the bar's opacity (1; empties and fades over 2 s after its death). */
@@ -470,6 +472,7 @@ export const createHudModel = (): HudModel => ({
   bossX: 0,
   bossY: 0,
   bossAtkKind: 0,
+  bossAtkProgress: -1,
   bossStunned: false,
   bossBarAlpha: 1,
   camX: 0,

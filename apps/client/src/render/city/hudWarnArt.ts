@@ -194,7 +194,12 @@ export function drawHudPlate(g: G, plate: HudPlate): void {
       g.fillStyle = ACCENT;
       skull(g, 4 + (h - 6) / 2, h / 2, h * 0.62);
       g.fillStyle = LINE;
-      g.font = `600 ${Math.round(h * 0.58)}px ${HUD_FONT}`;
+      const size = Math.round(h * 0.58);
+      g.font = `600 ${size}px ${HUD_FONT}`;
+      // Story 9.21 (AC 5): in a wider fallback face (Oswald not loaded yet) the T was cut by the plate ("TARGE"): fit it
+      const room = w - (h + 2) - 3;
+      const tw = typeof g.measureText === "function" ? g.measureText("TARGET").width : 0;
+      if (tw > room) g.font = `600 ${((size * room) / tw).toFixed(2)}px ${HUD_FONT}`;
       g.textAlign = "left";
       g.textBaseline = "middle";
       g.fillText("TARGET", h + 2, h / 2 + 1);

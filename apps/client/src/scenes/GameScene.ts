@@ -80,6 +80,7 @@ import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
 import { playSfx, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
 import { BossView } from "../render/BossView";
+import { telegraphProgress, type TelegraphLook } from "../render/bossTelegraph";
 import { EVENT_ARROW_CSS_PX, EventView } from "../render/EventView";
 import { LootBagView } from "../render/LootBagView";
 import { createLootCue, lootCue } from "../render/lootBagCue";
@@ -462,6 +463,8 @@ export class GameScene extends Phaser.Scene {
   private bossDeadS = 0;
   private bossLastState = 0;
   private readonly bossAt = { x: 0, y: 0 };
+  /** Story 9.21 (P1-G): the warning progress for the HUD time bar (reused). */
+  private readonly bossTeleLook: TelegraphLook = { progress: 0, visible: false, alpha: 0 };
   /** Story 3.9: blood trails behind Crawlers. */
   private trailView: BloodTrailView | null = null;
   /** Story 5.6: the cosmetic spits and puddles (from events, both modes), their view, my acid cue and their clock (s; frozen by the solo pause). */
@@ -1985,8 +1988,9 @@ export class GameScene extends Phaser.Scene {
     if (cue.sound) playSfx(cue.sound);
     if (cue.shake && getSettings().screenShake) this.shake(MINE_SHAKE_MS, 1);
     if (cue.buzz) vibrate(BOSS_TARGET_BUZZ); // D10: off with vibration off (the haptics setting)
-    if (e.type === "boss.slammed") this.bossView?.onSlammed(e.x, e.y, (e.attackId * 2.39996) % (Math.PI * 2));
-    else if (e.type === "boss.thrown_impact") this.bossView?.onThrownImpact(e.x, e.y, (e.attackId * 2.39996) % (Math.PI * 2));
+    // Story 9.21 (GD-R): the attack id picks the mark's seed (the new marks are never turned: their light is baked)
+    if (e.type === "boss.slammed") this.bossView?.onSlammed(e.x, e.y, e.attackId);
+    else if (e.type === "boss.thrown_impact") this.bossView?.onThrownImpact(e.x, e.y, e.attackId);
     else if (e.type === "boss.crashed") this.bossView?.onCrashed(e.x, e.y);
     else if (e.type === "boss.enraged") this.bossView?.onEnraged(e.x, e.y);
     else if (e.type === "boss.crawler_dropped") this.bossView?.onCrawlerDropped(e.x, e.y);
@@ -2016,6 +2020,7 @@ export class GameScene extends Phaser.Scene {
     this.bossLastState = b.state;
     m.bossState = b.state;
     m.bossAtkKind = b.attack.kind;
+    m.bossAtkProgress = b.state === BOSS_STATE.TELEGRAPH && Number.isFinite(host.serverTick) ? telegraphProgress(host.serverTick, b.attack.startTick, b.attack.hitTick, this.bossTeleLook).progress : -1; // Story 9.21 (P1-G)
     m.bossX = walking ? this.bossAt.x : b.x;
     m.bossY = walking ? this.bossAt.y : b.y;
     const music = walking && host.world.run.phase === "wave" && document.hidden !== true;

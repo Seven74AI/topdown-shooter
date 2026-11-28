@@ -36,6 +36,11 @@ import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { BOSS_ANIM, BossAnim, type BossAnimInput } from "./bossAnim";
 import { BOSS_DUST, BossDust } from "./bossDust";
 import { fxLow } from "./fx/fxQuality";
+import { fxAtlasReady, fxTextureKey } from "./fx/fxAtlases";
+import { BossWarnFx, bwFrame, type BwFrame } from "./bossWarnFx";
+import { BD, BITS_S, BOSS_FX_FAMILY, BW_FRAME, CL, SD, TH, billowSize, displayLevel, flare, ramp } from "./bossWarnLook";
+import { BOSS_DECALS, CRATER_DECAL_M, SLAM_DECAL_M, decalFrameFor, newDecalBake, pumpDecalBake, type DecalBake } from "./city/groundDamageBake";
+import { bossRelitProgress } from "./city/bossRelit";
 import { BOSS_HUD, HUD_FRAMES, HUD_RED, ensureHudWarnTextures, hudFlicker, hudFrameCssSize } from "./city/hudWarnArt";
 import {
   chargeLaneLook,
@@ -177,6 +182,8 @@ interface RingSlot {
   r: number;
   fromX: number;
   fromY: number;
+  /** The chunk's look (D7: 0 road, 1 rubble, 2 burnt car). */
+  src: number;
 }
 
 interface FxRing {
@@ -255,6 +262,29 @@ export class BossView {
   /** `?fx=low`: no sheen, half the dust (as the characters' caps halve). */
   private readonly lowFx = fxLow(); // Story 9.6: the one ?fx=low reader
   private lastDt = 0;
+  /**
+   * Story 9.21: the photoreal warnings (SD-A, TH-R, CL-A, CR-R), the P1-G display, BD-R's dust pictures — when the `boss`
+   * FX atlas is ready at this view's creation (9.6 B2, decided once per run); null: today's look for the whole run.
+   */
+  private readonly wfx: BossWarnFx | null;
+  /** BD-R: the dust pictures (3 ground billows, the grit) and the fists' skirt (2 sprites, the first 0.4 s of a slam). */
+  private readonly billowF: BwFrame[] = [];
+  private readonly gritF: BwFrame | null = null;
+  private readonly dustGrit: Uint8Array;
+  private readonly skirt: Phaser.GameObjects.Image[] = [];
+  private skirtS = Number.POSITIVE_INFINITY;
+  private readonly skirtAt = new Float32Array(4);
+  private skirtRot = 0;
+  private readonly bsz = { w: 0, h: 0 };
+  /** P1-G: the TARGET tag as a screen (its atlas frame), and the tag's display size (m). */
+  private readonly tagF: BwFrame | null = null;
+  private readonly tagW: number;
+  private readonly tagH: number;
+  /** GD-R (B1): the decals' bake (made on the first pump), each decal's fade-in (s since it landed, its length, its alpha). */
+  private decalBake: DecalBake | null = null;
+  private readonly decalAge: Float32Array;
+  private readonly decalIn: Float32Array;
+  private readonly decalA: Float32Array;
 
   constructor(
     scene: Phaser.Scene,
@@ -275,11 +305,32 @@ export class BossView {
     for (let i = 0; i < 2; i++) this.eyes.push(scene.add.image(0, 0, BOSS_EYES, BOSS_EYE_FRAMES[0]).setDisplaySize(BOSS_EYE_M, BOSS_EYE_M).setBlendMode(BLEND_ADD).setDepth(BODY_DEPTH + 4 * LAYER_DZ).setVisible(false));
     const nDust = this.lowFx ? Math.floor(BOSS_DUST.pool / 2) : BOSS_DUST.pool;
     this.dust = new BossDust(nDust);
-    for (let i = 0; i < nDust; i++) this.dustImgs.push(scene.add.image(0, 0, ATLAS_FX, FX_DUST).setTint(PUFF_COLOR).setDepth(BODY_DEPTH + DUST_DZ).setVisible(false));
+    this.dustGrit = new Uint8Array(nDust);
+    this.wfx = fxAtlasReady(scene, BOSS_FX_FAMILY) ? BossWarnFx.create(scene, this.lowFx, BODY_DEPTH + BD.bitsDz) : null;
+    if (this.wfx) {
+      for (const n of BW_FRAME.billow) {
+        const f = bwFrame(n);
+        if (f) this.billowF.push(f);
+      }
+      this.gritF = bwFrame(BW_FRAME.grit);
+      this.tagF = bwFrame(BW_FRAME.plate.tag);
+    }
+    if (this.wfx && this.billowF.length === BW_FRAME.billow.length && this.gritF) {
+      // BD-R: the ground dust one depth under the body (above the decals), tinted as 9.15's; the grit above it (drawDust)
+      const key = fxTextureKey(BOSS_FX_FAMILY);
+      for (let i = 0; i < nDust; i++) this.dustImgs.push(scene.add.image(0, 0, key, (this.billowF[i % 3] as BwFrame).name).setTint(PUFF_COLOR).setDepth(BODY_DEPTH + BD.dustDz).setVisible(false));
+      for (let i = 0; i < 2; i++) this.skirt.push(scene.add.image(0, 0, key, (this.billowF[1 + i] as BwFrame).name).setTint(PUFF_COLOR).setDepth(BODY_DEPTH + BD.dustDz - 0.001).setVisible(false));
+    } else {
+      this.billowF.length = 0;
+      for (let i = 0; i < nDust; i++) this.dustImgs.push(scene.add.image(0, 0, ATLAS_FX, FX_DUST).setTint(PUFF_COLOR).setDepth(BODY_DEPTH + DUST_DZ).setVisible(false));
+    }
     this.anim = new BossAnim({ slamRecoverS: b.slam.recoverS, roarS: b.enrage.roarS, stepS: WALK_STEP_M / b.speedMps, stepEnragedS: WALK_STEP_M / (b.speedMps * b.enrage.speedMult) });
     ensureHudWarnTextures(scene);
     const tagSize = hudFrameCssSize("tag");
-    this.tag = aboveDarkness(scene.add.image(0, 0, BOSS_HUD, HUD_FRAMES.tag).setDisplaySize(tagSize.w / LOCK_CSS_PER_M, tagSize.h / LOCK_CSS_PER_M).setVisible(false), "marker");
+    this.tagW = tagSize.w / LOCK_CSS_PER_M;
+    this.tagH = tagSize.h / LOCK_CSS_PER_M;
+    this.tag = aboveDarkness(scene.add.image(0, 0, BOSS_HUD, HUD_FRAMES.tag).setDisplaySize(this.tagW, this.tagH).setVisible(false), "marker");
+    if (this.tagF) this.tag.setTexture(fxTextureKey(BOSS_FX_FAMILY), this.tagF.name).setOrigin(this.tagF.cx, this.tagF.cy).setScale(this.tagW / this.tagF.sw, this.tagH / this.tagF.sh); // P1-G: the plate as a screen
     this.lock = aboveDarkness(scene.add.graphics().setVisible(false), "marker");
     for (let i = 0; i < 2; i++) {
       this.tele.push({
@@ -296,6 +347,9 @@ export class BossView {
     }
     const decalSide = (2 * 256) / (2 * BOSS_CRACK_PX_PER_M);
     for (let i = 0; i < b.caps.maxDecals; i++) this.decals.push(scene.add.image(0, 0, BOSS_FX, BOSS_FX_FRAMES.crack).setDisplaySize(decalSide, decalSide).setDepth(DECAL_DEPTH).setAlpha(0.85).setVisible(false));
+    this.decalAge = new Float32Array(b.caps.maxDecals).fill(1);
+    this.decalIn = new Float32Array(b.caps.maxDecals);
+    this.decalA = new Float32Array(b.caps.maxDecals);
     // Story 6.6: one lane and one throw ring (one attack at a time; the previous one has faded by then).
     const w = b.charge.laneWidthM;
     this.laneSlot = {
@@ -322,6 +376,7 @@ export class BossView {
       r: 0,
       fromX: 0,
       fromY: 0,
+      src: 0,
     };
     this.fxG = aboveDarkness(scene.add.graphics(), "telegraph");
     for (let i = 0; i < RINGS; i++) this.fx.push({ x: 0, y: 0, ageS: 1, lifeS: 0, r0: 0, r1: 0, color: 0 });
@@ -353,15 +408,14 @@ export class BossView {
   /** Story 6.6 `boss.crashed`: a dust ring round its body. */
   onCrashed(x: number, y: number): void {
     this.crashedNow = true; // Story 9.15: the crash burst and the release peak (next update)
+    if (this.wfx) return; // CR-R: the dust bursts at the wall (9.15's crash burst), no ring round the body
     this.ring(x, y, this.world.balance.boss.radiusM, this.world.balance.boss.radiusM + 1.5, 0.5, PUFF_COLOR);
   }
 
   /** Story 6.6 `boss.thrown_impact`: the crater (the shared decal pool, oldest reused: D8) and a dust ring. */
-  onThrownImpact(x: number, y: number, rot: number): void {
-    const d = this.decals[this.nextDecal] as Phaser.GameObjects.Image;
-    this.nextDecal = (this.nextDecal + 1) % this.decals.length;
-    d.setFrame(BOSS_FX_FRAMES.crater).setDisplaySize(BOSS_CRATER_M, BOSS_CRATER_M).setPosition(x, y).setRotation(rot).setVisible(true);
-    this.ring(x, y, 0.5, this.world.balance.boss.throw.radiusM, 0.4, PUFF_COLOR);
+  onThrownImpact(x: number, y: number, attackId: number): void {
+    this.placeDecal(false, x, y, attackId);
+    if (!this.wfx) this.ring(x, y, 0.5, this.world.balance.boss.throw.radiusM, 0.4, PUFF_COLOR); // TH-R: the bits and puffs say it
     this.dust.burst(BOSS_DUST.throwLanding, x, y); // Story 9.15: the landing puff
     this.ringSlot.chunk.setVisible(false);
   }
@@ -377,18 +431,72 @@ export class BossView {
   }
 
   /** `boss.slammed`: the crack decal (oldest reused) and the slamHit pose. */
-  onSlammed(x: number, y: number, rot: number): void {
-    const d = this.decals[this.nextDecal] as Phaser.GameObjects.Image;
-    this.nextDecal = (this.nextDecal + 1) % this.decals.length;
-    const side = (2 * 256) / (2 * BOSS_CRACK_PX_PER_M);
-    d.setFrame(BOSS_FX_FRAMES.crack).setDisplaySize(side, side).setPosition(x, y).setRotation(rot).setVisible(true);
+  onSlammed(x: number, y: number, attackId: number): void {
+    this.placeDecal(true, x, y, attackId);
     this.slamHitS = SLAM_HIT_S;
     this.slammedNow = true; // Story 9.15: everything peaks on the hit, dust from the fists (next update)
+  }
+
+  /**
+   * The mark of a slam (`slam`) or a throw at (x, y) in the shared pool (oldest reused: D8). Story 9.21 (GD-R): once the
+   * decals are baked, the one family from `drawGroundDamage` (9 m / 6 m), unrotated, its seed by the attack id, fading
+   * in with its attack's flare; until then today's frames, turned by the attack id as before.
+   */
+  private placeDecal(slam: boolean, x: number, y: number, attackId: number): void {
+    const i = this.nextDecal;
+    const d = this.decals[i] as Phaser.GameObjects.Image;
+    this.nextDecal = (i + 1) % this.decals.length;
+    if (d.scene && d.scene.textures.exists(BOSS_DECALS)) {
+      const side = slam ? SLAM_DECAL_M : CRATER_DECAL_M;
+      d.setTexture(BOSS_DECALS, decalFrameFor(slam ? "slam" : "crater", attackId)).setDisplaySize(side, side).setPosition(x, y).setRotation(0).setAlpha(0).setVisible(true);
+      this.decalAge[i] = 0;
+      this.decalIn[i] = slam ? SD.markInS : TH.markInS;
+      this.decalA[i] = slam ? SD.markA : TH.markA;
+      return;
+    }
+    const side = slam ? (2 * 256) / (2 * BOSS_CRACK_PX_PER_M) : BOSS_CRATER_M;
+    if (d.texture.key !== BOSS_FX) d.setTexture(BOSS_FX);
+    d.setFrame(slam ? BOSS_FX_FRAMES.crack : BOSS_FX_FRAMES.crater)
+      .setDisplaySize(side, side)
+      .setPosition(x, y)
+      .setRotation((attackId * 2.39996) % (Math.PI * 2))
+      .setAlpha(0.85)
+      .setVisible(true);
+    this.decalAge[i] = 1;
+    this.decalIn[i] = 0;
+  }
+
+  /** GD-R: decals fading in with their attack's flare (s). */
+  private stepDecals(dtS: number): void {
+    for (let i = 0; i < this.decals.length; i++) {
+      const inS = this.decalIn[i] as number;
+      const age = this.decalAge[i] as number;
+      if (inS <= 0 || age > inS) continue;
+      const a = age + dtS;
+      this.decalAge[i] = a;
+      (this.decals[i] as Phaser.GameObjects.Image).setAlpha((this.decalA[i] as number) * ramp(a, 0, inS));
+    }
+  }
+
+  /**
+   * GD-R (B1): bakes the decals a slice a frame (3 ms), once the boss's relit look is baked or a Behemoth is on the street
+   * (the run start's bakes first); the texture outlives the run.
+   */
+  private pumpDecals(scene: Phaser.Scene, present: boolean): void {
+    if (this.decalBake?.done) return;
+    if (!present && !this.bakeAllowed) return;
+    if (!present) {
+      const rp = bossRelitProgress();
+      if (rp.total > 0 && rp.ready < rp.total) return;
+    }
+    this.decalBake ??= newDecalBake();
+    pumpDecalBake(scene, this.decalBake);
   }
 
   /** A build start: no cracks carried into the next wave. */
   clearDecals(): void {
     for (const d of this.decals) d.setVisible(false);
+    this.decalIn.fill(0);
     this.nextDecal = 0;
   }
 
@@ -456,6 +564,7 @@ export class BossView {
     r.fromY = this.world.boss.y;
     const side = (2 * radiusM * (BOSS_TELE_RADIUS_PX + 4)) / BOSS_TELE_RADIUS_PX;
     r.disc.setPosition(cx, cy).setDisplaySize(side, side);
+    r.src = src === 1 || src === 2 ? src : 0;
     r.chunk.setFrame(src === 1 ? BOSS_FX_FRAMES.chunkRubble : src === 2 ? BOSS_FX_FRAMES.chunkCar : BOSS_FX_FRAMES.chunkRoad);
   }
 
@@ -485,10 +594,14 @@ export class BossView {
     }
     this.clockS += dtS;
     this.bakeLook(on || b.state === BOSS_STATE.DEAD);
+    this.pumpDecals(this.body.scene, on);
+    this.wfx?.begin();
     this.drawTelegraphs(serverTick);
     this.drawLane(serverTick);
     this.drawRing(serverTick, b.state === BOSS_STATE.DEAD || b.state === BOSS_STATE.NONE);
+    this.wfx?.end();
     this.drawFx(dtS);
+    this.stepDecals(dtS);
     this.dust.step(dtS);
     if (b.state === BOSS_STATE.DEAD) {
       this.drawDead(dtS, drawX, drawY);
@@ -589,7 +702,7 @@ export class BossView {
       if (this.outline.frame.name !== o) this.outline.setFrame(o);
       this.outline.setPosition(drawX, drawY).setRotation(b.facing).setVisible(true);
     } else if (this.outline.visible) this.outline.setVisible(false);
-    if (targetAt) this.drawLock(targetAt.x, targetAt.y);
+    if (targetAt) this.drawLock(targetAt.x, targetAt.y, serverTick);
     else if (this.tag.visible) {
       this.tag.setVisible(false);
       this.lock.clear().setVisible(false);
@@ -723,7 +836,10 @@ export class BossView {
     if (this.slammedNow) {
       for (let sd = -1; sd <= 1; sd += 2) {
         const p = this.toWorld(x, y, rot, D.fistAhead * r, sd * D.fistSide * r); // the fists hit the ground
-        d.burst(D.slamFists, p.x, p.y);
+        // Story 9.21 (BD-R, BD-G's geometry): only the half away from the body, no visible puff past 4.2 m
+        d.burstOut(D.slamFists, p.x, p.y, x, y, this.world.balance.boss.slam.radiusM - BD.edgeInM);
+        this.skirtAt[sd < 0 ? 0 : 2] = p.x;
+        this.skirtAt[sd < 0 ? 1 : 3] = p.y;
         const G = D.slamGrit; // grit falls off the shoulders, one after another
         for (let k = 0; k < G.n; k++) {
           const lx = G.ahead * r + (d.next(1) - 0.5) * 0.4;
@@ -731,9 +847,11 @@ export class BossView {
           const vx = (d.next(2) - 0.5) * 0.4;
           const vy = sd * (G.outMin + (G.outMax - G.outMin) * d.next(3));
           const q = this.toWorld(x, y, rot, lx, ly);
-          d.emit(q.x, q.y, c * vx - s * vy, s * vx + c * vy, G.r, G.lifeS, G.delayS + k * G.everyS);
+          d.emit(q.x, q.y, c * vx - s * vy, s * vx + c * vy, G.r, G.lifeS, G.delayS + k * G.everyS, true);
         }
       }
+      this.skirtS = 0; // BD-R: the skirt from under each fist
+      this.skirtRot = rot;
     }
     if (this.crashedNow) {
       const p = this.toWorld(x, y, rot, D.crashAhead * r, 0);
@@ -758,7 +876,7 @@ export class BossView {
           this.crumbAcc -= C.everyS;
           this.crumbs++;
           const p = this.toWorld(x, y, rot, (d.next(1) - 0.4) * 0.6, (d.next(2) - 0.5) * 0.6);
-          d.emit(p.x, p.y, (d.next(3) - 0.5) * 0.3, (d.next(4) - 0.5) * 0.3, C.r, C.lifeS, 0);
+          d.emit(p.x, p.y, (d.next(3) - 0.5) * 0.3, (d.next(4) - 0.5) * 0.3, C.r, C.lifeS, 0, true);
         }
       }
     } else {
@@ -775,6 +893,10 @@ export class BossView {
 
   private drawDust(): void {
     const d = this.dust;
+    if (this.billowF.length > 0) {
+      this.drawDustR();
+      return;
+    }
     for (let i = 0; i < d.n; i++) {
       const img = this.dustImgs[i] as Phaser.GameObjects.Image;
       if (!d.live(i)) {
@@ -783,6 +905,70 @@ export class BossView {
       }
       const sz = d.size(i);
       img.setPosition(d.x[i] as number, d.y[i] as number).setDisplaySize(sz, sz).setAlpha(d.alpha(i)).setVisible(true);
+    }
+  }
+
+  /**
+   * Story 9.21 (BD-R): the ground billows (never turned: their light is baked) low and wide across their motion, under
+   * the body; the grit (shoulders, the chunk's crumbs) above it; the skirt from under each fist in a slam's first 0.4 s.
+   */
+  private drawDustR(): void {
+    const d = this.dust;
+    const grit = this.gritF as BwFrame;
+    for (let i = 0; i < d.n; i++) {
+      const img = this.dustImgs[i] as Phaser.GameObjects.Image;
+      if (!d.live(i)) {
+        if (img.visible) img.setVisible(false);
+        continue;
+      }
+      const g = d.grit[i] as number;
+      if (g !== this.dustGrit[i]) {
+        this.dustGrit[i] = g;
+        img.setDepth(BODY_DEPTH + (g ? BD.gritDz : BD.dustDz));
+      }
+      const f = g ? grit : (this.billowF[i % 3] as BwFrame);
+      if (img.frame.name !== f.name) img.setFrame(f.name);
+      const sz = d.size(i);
+      if (g) {
+        this.bsz.w = sz;
+        this.bsz.h = sz;
+      } else billowSize(sz, d.vx[i] as number, d.vy[i] as number, this.bsz);
+      img
+        .setOrigin(f.cx, f.cy)
+        .setScale(this.bsz.w / f.sw, this.bsz.h / f.sh)
+        .setPosition(d.x[i] as number, d.y[i] as number)
+        .setAlpha(d.alpha(i))
+        .setVisible(true);
+    }
+    // the skirt: a flat sheet squeezed out from under each fist, half of it under the fist (BD-R's page)
+    this.skirtS += this.lastDt;
+    const live = this.skirtS < BD.skirtS + BOSS_DUST.jitterS;
+    for (let k = 0; k < this.skirt.length; k++) {
+      const img = this.skirt[k] as Phaser.GameObjects.Image;
+      if (!live) {
+        if (img.visible) img.setVisible(false);
+        continue;
+      }
+      const u = Math.min(1, this.skirtS / BD.skirtS);
+      const e = 1 - Math.pow(1 - u, 3);
+      const side = k === 0 ? -1 : 1;
+      const c = Math.cos(this.skirtRot);
+      const s = Math.sin(this.skirtRot);
+      const ahead = 0.2 + 0.5 * e;
+      const out = side * 0.3 * e;
+      const x = (this.skirtAt[k * 2] as number) + c * ahead - s * out;
+      const y = (this.skirtAt[k * 2 + 1] as number) + s * ahead + c * out;
+      const along = 1.4 + 1.8 * e;
+      const across = 1.1 + 1.4 * e;
+      const w = along * Math.abs(c) + across * Math.abs(s);
+      const h = along * Math.abs(s) + across * Math.abs(c);
+      const f = this.billowF[1 + k] as BwFrame;
+      img
+        .setOrigin(f.cx, f.cy)
+        .setScale(w / f.sw, h / f.sh)
+        .setPosition(x, y)
+        .setAlpha(BD.skirtA * (1 - u * u) * Math.min(1, this.skirtS / BD.skirtInS))
+        .setVisible(true);
     }
   }
 
@@ -865,15 +1051,26 @@ export class BossView {
       return;
     }
     const look = chargeLaneProgress(serverTick, l.startTick, l.hitTick, l.stopTick, this.look);
+    // CR-R: the bits off the wall outlive the lane's fade (0.55 s after the stop)
+    const sinceStop = (serverTick - l.stopTick) * TICK_DT_S;
+    if (this.wfx && l.crashOn) this.wfx.crash(l.lane.frontX, l.lane.frontY, l.lane.angle, look.visible ? look.alpha : 0, sinceStop);
     if (!look.visible) {
       l.strip.setVisible(false);
       l.fill.clear().setVisible(false);
       l.crash.setVisible(false);
-      if (serverTick > l.stopTick) l.attackId = -1;
+      if (serverTick > l.stopTick && (!this.wfx || sinceStop > BITS_S)) l.attackId = -1;
       return;
     }
-    l.strip.setAlpha(look.alpha).setVisible(true);
-    l.crash.setAlpha(look.alpha).setVisible(l.crashOn);
+    const wfx = this.wfx;
+    if (wfx) {
+      // CL-A: the hatching kept faint, the fill a red sweep, the edges / front / chevrons light (no CRASH word: CR-R)
+      l.strip.setAlpha(look.alpha * CL.hatchA).setVisible(true);
+      if (l.crash.visible) l.crash.setVisible(false);
+      wfx.lane(l.lane.x0, l.lane.y0, l.lane.angle, l.lane.lengthM, this.world.balance.boss.charge.laneWidthM, look.progress, look.alpha, (serverTick - l.hitTick) * TICK_DT_S, this.clockS);
+    } else {
+      l.strip.setAlpha(look.alpha).setVisible(true);
+      l.crash.setAlpha(look.alpha).setVisible(l.crashOn);
+    }
     // The fill: from the body's back along the lane, to progress × length.
     const len = l.lane.lengthM * look.progress;
     const half = this.world.balance.boss.charge.laneWidthM / 2;
@@ -892,7 +1089,7 @@ export class BossView {
     const g = l.fill.clear();
     if (len > 0) {
       const [q0, q1, q2, q3] = p as [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }, { x: number; y: number }];
-      g.fillStyle(FILL_COLOR, FILL_ALPHA * look.alpha).fillTriangle(q0.x, q0.y, q1.x, q1.y, q2.x, q2.y).fillTriangle(q0.x, q0.y, q2.x, q2.y, q3.x, q3.y);
+      g.fillStyle(wfx ? CL.fillColor : FILL_COLOR, (wfx ? CL.fillA : FILL_ALPHA) * look.alpha).fillTriangle(q0.x, q0.y, q1.x, q1.y, q2.x, q2.y).fillTriangle(q0.x, q0.y, q2.x, q2.y, q3.x, q3.y);
     }
     g.setVisible(true);
   }
@@ -909,6 +1106,23 @@ export class BossView {
       return;
     }
     const look = telegraphProgress(serverTick, r.startTick, r.hitTick, this.look);
+    const wfx = this.wfx;
+    if (wfx) {
+      // TH-R: the hatching faint, the rim, SD-A's dial (48 ticks over lift + flight), the head, the chunk and its shadow,
+      // the bits after the impact (they outlive the fade); TH-A's white closing ring cut
+      const since = (serverTick - r.hitTick) * TICK_DT_S;
+      const ch = throwChunkAt(serverTick, r.releaseTick, r.hitTick, r.fromX, r.fromY, r.cx, r.cy, this.chunkLook);
+      wfx.throwRing(r.cx, r.cy, r.r, look.progress, look.visible ? look.alpha : 0, since, ch, r.src);
+      if (r.chunk.visible) r.chunk.setVisible(false);
+      if (r.inner.visible) r.inner.clear().setVisible(false);
+      if (!look.visible) {
+        if (r.disc.visible) r.disc.setVisible(false);
+        if (serverTick > r.hitTick && since > BITS_S) r.attackId = -1;
+        return;
+      }
+      r.disc.setAlpha(look.alpha * TH.hatchA).setVisible(true);
+      return;
+    }
     if (!look.visible) {
       r.disc.setVisible(false);
       r.inner.clear().setVisible(false);
@@ -964,6 +1178,15 @@ export class BossView {
       }
       const p = look.progress;
       if (look.alpha >= 1) this.lockP = Math.max(this.lockP, p);
+      if (this.wfx) {
+        // SD-A: the ring as light on the street (rim, dial, head, sparks, the release flare)
+        if (s.disc.visible) {
+          s.disc.setVisible(false);
+          s.fill.clear().setVisible(false);
+        }
+        this.wfx.slam(s.cx, s.cy, s.r, s.hole, p, look.alpha, (serverTick - s.hitTick) * TICK_DT_S, this.clockS);
+        continue;
+      }
       s.disc.setAlpha(look.alpha * (0.45 + 0.55 * p)).setVisible(true); // the glow gathers over the windup
       this.drawCountdown(s.fill.clear(), s, p, look.alpha);
       s.fill.setVisible(true);
@@ -975,7 +1198,11 @@ export class BossView {
    * windup), a turning ring of ticks, a scrolling hazard bar under them and the TARGET tag above, all with
    * the display flicker. Graphics in metres; no allocation.
    */
-  private drawLock(x: number, y: number): void {
+  private drawLock(x: number, y: number, serverTick: number): void {
+    if (this.wfx) {
+      this.drawLockG(x, y, serverTick);
+      return;
+    }
     const t = this.clockS;
     const fl = hudFlicker(t);
     const r = LOCK_R_M;
@@ -1023,6 +1250,50 @@ export class BossView {
     this.tag
       .setPosition(x, y - gap - r * 0.65)
       .setAlpha(fl)
+      .setVisible(true);
+  }
+
+  /**
+   * Story 9.21 (P1-G): the lock as P1, with the failing-display flicker only while it walks — during a warning the
+   * display is steady, building 80 → 100 % with the warning's progress, and the brackets flash with the boss's 0.15 s
+   * flash on the hit; the hazard bar is cut; the tag is the plate rendered as a screen.
+   */
+  private drawLockG(x: number, y: number, serverTick: number): void {
+    const t = this.clockS;
+    const b = this.world.boss;
+    const a = b.attack;
+    const warnP = b.state === BOSS_STATE.TELEGRAPH && Number.isFinite(serverTick) ? telegraphProgress(serverTick, a.startTick, a.hitTick, this.look).progress : -1;
+    const lv = displayLevel(warnP, hudFlicker(t));
+    const rel = a.kind !== 0 && Number.isFinite(serverTick) ? flare((serverTick - a.hitTick) * TICK_DT_S) : 0;
+    const lv2 = Math.min(1, lv + 0.3 * rel);
+    const r = LOCK_R_M;
+    const lock = this.lockP > 0 ? this.lockP : 0.4 + 0.2 * Math.sin(t * 2);
+    const gap = r * (1.25 - 0.35 * lock);
+    const len = r * 0.55;
+    const g = this.lock.clear();
+    for (let pass = 0; pass < 2; pass++) {
+      g.lineStyle(pass === 0 ? LOCK_LINE_M * 4 : LOCK_LINE_M, HUD_RED, Math.min(1, (pass === 0 ? 0.25 + 0.3 * rel : 1) * lv2));
+      for (let c = 0; c < 4; c++) {
+        const sx = c & 1 ? 1 : -1;
+        const sy = c & 2 ? 1 : -1;
+        const cx = x + sx * gap;
+        const cy = y + sy * gap;
+        g.lineBetween(cx, cy, cx - sx * len, cy);
+        g.lineBetween(cx, cy, cx, cy - sy * len);
+      }
+    }
+    g.lineStyle(LOCK_LINE_M, HUD_RED, 0.7 * lv);
+    for (let i = 0; i < 24; i++) {
+      if (i % 6 === 0) continue;
+      const an = (i / 24) * Math.PI * 2 + t * 0.8;
+      const ca = Math.cos(an);
+      const sa = Math.sin(an);
+      g.lineBetween(x + ca * r * 0.95, y + sa * r * 0.95, x + ca * r * 1.08, y + sa * r * 1.08);
+    }
+    g.setVisible(true);
+    this.tag
+      .setPosition(x, y - gap - r * 0.65)
+      .setAlpha(lv)
       .setVisible(true);
   }
 
