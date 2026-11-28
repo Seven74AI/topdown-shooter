@@ -1,6 +1,6 @@
 # Story 9.22: Status icons
 
-Status: review
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code (sim statuses, net state, client views) and the
      approved group-5 card ST-A (docs/art/photoreal-5/src/telegraphs-r2-status.ts, telegraphs-r2.ts › stA / stCard).
@@ -321,3 +321,12 @@ after the merge). Fix: `ClientStatusSources` takes `MolotovFires.live` (9.18's z
 runs the sim's own test (bounding circle, `sdMolotovZone`, clip, shot-blocker face tolerance); my `MolotovFires.areas`
 getter and `circleInZonePool` are gone (molotovFx.ts no longer differs from master). Probe after: ≤ 1 tick. The solo
 PROTECTED test now lights a real zone with the sim's `igniteMolotov` (a hand-made circle is no zone in 9.18).
+
+### Main session (2026-11-28)
+
+- Grace nit a810d06 (`run < -BURN_GRACE_TICKS`), checked by the main session under the re-review cap. The test is red before and green after.
+- Fix 03676e2 after the merge with 9.18: online Molotov BURNING now uses 9.18's teardrop zone test. A behaviour fix after the cap, so the main session checked it:
+  - `ClientStatusSources.inMolotov` matches the sim's `molotovZoneAt` line for line (bounding circle, `sdMolotovZone` at k, clip, face tolerance).
+  - `MolotovFires.live` is a stable array, rebuilt in place.
+  - statusModel (unit / online / probe) + molotovFx: 4 files, 36 tests pass. The probe goes from 11 ticks off before the fix to ≤ 1 tick after.
+- PR #49 CI green on 03676e2; merged with a merge commit (e64521c).
