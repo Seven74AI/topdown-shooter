@@ -1,6 +1,7 @@
 import * as Phaser from "phaser";
 import { ensureAtlases } from "../render/city/spriteAtlas";
 import { loadStreetProps } from "../render/city/streetPropsAtlas";
+import { fxAtlasReady, fxFamilies, loadFxAtlases } from "../render/fx/fxAtlases";
 import { ensureBuildingsAtlas, pumpBuildingsAtlas } from "../render/city/buildingsAtlas";
 import { ensureCharacterSheets, pumpCharacters } from "../render/city/charactersAtlas";
 import { ensureBuildIcons } from "../render/city/buildIcons";
@@ -42,10 +43,12 @@ export async function collectAssets(): Promise<Asset[]> {
       // Story 9.14: the street props atlas image, loaded before the downtown atlas is cut (as the game's Boot scene)
       preload(): void {
         loadStreetProps(this, false);
+        loadFxAtlases(this, false); // Story 9.6: every photoreal FX atlas found (one per family), cut below like the rest
       }
       create(): void {
         try {
           ensureAtlases(this);
+          for (const family of fxFamilies()) fxAtlasReady(this, family); // Story 9.6: the landed FX atlas images → fx_<family> textures
           ensureBuildingsAtlas(this, { worker: false }); // baked on the spot below, not in a worker
           pumpBuildingsAtlas(Infinity, Infinity); // the relit pictures, all of them, before the frames are cut
           ensureCharacterSheets(this, { worker: false }); // Story 9.13: the relit characters (walk loops, glow, sheen, veins), baked on the spot

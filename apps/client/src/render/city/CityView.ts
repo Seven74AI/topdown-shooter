@@ -2,8 +2,7 @@ import * as Phaser from "phaser";
 import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, type DistrictMap, type FireRecord, type World } from "@topdown/shared";
 import { lampOutAt } from "./lampFlicker";
 import { rainAlphaFor, weatherDropCount } from "./rainLook";
-import { GLOW_LEVEL_K, RAIN_LEVEL_K } from "@topdown/shared";
-import { getSettings } from "../../settings/settings";
+import { fxSettings, glowK, rainK } from "../fx/fxQuality";
 
 /** Story 10.1 (B5): the Light glow level's part of the static key (a change re-bakes once). */
 const GLOW_KEY = { full: 0, low: 1, off: 2 } as const;
@@ -311,7 +310,7 @@ export class CityView {
       g.setTransform(ls, 0, 0, ls, 0, 0);
       draw(g, cs);
     }
-    this.shownBaseKey = bakeTiles(this.tiles, cs, this.bakePxPerM, this.shownBaseKey, this.light, this.glow, undefined, GLOW_LEVEL_K[getSettings().glow]).baseKey;
+    this.shownBaseKey = bakeTiles(this.tiles, cs, this.bakePxPerM, this.shownBaseKey, this.light, this.glow, undefined, glowK()).baseKey;
     for (const t of this.tiles) t.tex.refresh();
     const spots = blinkerSpots(cs);
     this.placeBlinkers(this.busBlink, spots.bus);
@@ -383,7 +382,7 @@ export class CityView {
     if (!synced && this.shownKey < 0) return;
     const o = world.obstacles;
     // Story 10.1 (B5): the Light glow setting re-bakes the overlay once on change (the cached tile base is kept).
-    const fx = getSettings();
+    const fx = fxSettings(); // Story 9.6: the effects read their settings through fxQuality
     const key = staticKey(o.stage, o.version, world.decay.fires.length, lookKey(ruinsLookAt(world), collapseStyleAt(world))) * 4 + GLOW_KEY[fx.glow];
     if (key !== this.shownKey) {
       this.shownKey = key;
@@ -399,7 +398,7 @@ export class CityView {
       this.flickerCore.setVisible(lampsOn);
     }
     const pf = this.powerFlicker;
-    const gk = GLOW_LEVEL_K[fx.glow]; // Story 10.1 (B5): the additive lamp and blinker glows
+    const gk = glowK(); // Story 10.1 (B5): the additive lamp and blinker glows
     this.flickerPool.setAlpha(gk * (pf === 1 ? 0.02 : pf === 0 ? 0.18 : on ? 0.18 : 0.02));
     this.flickerCore.setAlpha(gk * (pf === 1 ? 0.04 : pf === 0 ? 0.5 : on ? 0.5 : 0.04));
     this.updateLampFlicker(world);
@@ -415,7 +414,7 @@ export class CityView {
     // CO4 flood rains harder. Other stages and styles: the stage's rain.
     const ash = this.stage >= 5 && this.collapseStyle === STYLE_ASH;
     if (ash !== this.ashing) this.setAsh(ash);
-    const rk = RAIN_LEVEL_K[fx.rain]; // Story 10.1 (B3): rain, splashes and ash flakes × 1 / 0.5 / 0
+    const rk = rainK(); // Story 10.1 (B3): rain, splashes and ash flakes × 1 / 0.5 / 0
     const level = ash ? 0 : nightAt(this.stage).rain * (this.stage >= 5 && this.collapseStyle === STYLE_FLOOD ? FLOOD_RAIN_K : 1);
     const rainA = ash ? ASH_ALPHA : rainAlphaFor(world, RAIN_ALPHA); // Story 6.3 (D7): dimmed in a blackout; one compare per frame
     const spanY = viewH + 2 * RAIN_MARGIN_M;
