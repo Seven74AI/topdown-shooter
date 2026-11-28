@@ -27,6 +27,8 @@ const SCENES = {
   fx: { query: "?stress=150&stressstage=3&stressfx=1", stage: 3 },
   // Story 9.16 (AC 10): the gunfire firefight, four bots (SMG, Shotgun, Assault Rifle, Chainsaw) on 150 Walkers
   gun: { query: "?stress=150&stressfx=gun", stage: 1 },
+  // Story 9.16 review L3: the same firefight where the Walkers die (kill pools and drops pile up), refilled to 150
+  gunkill: { query: "?stress=150&stressfx=gunkill", stage: 1 },
 };
 
 const uptime = () => {

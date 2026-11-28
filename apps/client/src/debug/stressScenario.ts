@@ -247,6 +247,9 @@ export class StressFxBots {
   private readonly inputs: { -readonly [K in keyof PlayerInput]: PlayerInput[K] }[] = [];
   readonly ids: readonly string[];
 
+  /** Story 9.16 review L3 (`?stressfx=gunkill`): the crowd topped back up to `walkers` in `view` each frame (null: off). */
+  refill: { walkers: number; view: ViewRect; x: number; y: number } | null = null;
+
   constructor(world: World, x: number, y: number, bots: readonly (readonly [id: string, weapon: WeaponId])[] = STRESS_FX_BOTS) {
     const ids: string[] = [];
     bots.forEach(([id, weapon], i) => {
@@ -262,6 +265,8 @@ export class StressFxBots {
 
   /** Aims and fires every bot for the next steps. Returns how many aimed at a zombie. */
   drive(world: World): number {
+    const r = this.refill;
+    if (r && world.zombies.aliveCount < r.walkers) spawnInView(world, "walker", r.walkers - world.zombies.aliveCount, r.view, r.x, r.y);
     let aimed = 0;
     for (let i = 0; i < this.ids.length; i++) {
       const id = this.ids[i] as string;

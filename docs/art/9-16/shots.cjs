@@ -67,13 +67,17 @@ const SCENES = {
     await p.evaluate(() => {
       const { sh, w, me, step, zoom } = window.__k;
       zoom(2.6, me.x + 1.4, me.y);
-      const spots = [["walker", 2.0, -0.9], ["runner", 2.4, 0.2], ["brute", 1.6, 1.0], ["walker", 3.2, -0.2]];
+      // review L1: no Brute here (its attack poses bake on demand, band by band, and showed cut); the Brute's lit
+      // flash is the real-time picture ../brute-flash-none-fill-lit.png. The character sheets are baked before any
+      // scene starts (the wait in the page loop below).
+      const spots = [["walker", 2.0, -0.9], ["runner", 2.4, 0.2], ["crawler", 1.8, 1.0], ["walker", 3.2, -0.2]];
       const ids = spots.map(([t, dx, dy]) => sh.spawnZombie(w, t, me.x + dx, me.y + dy));
       step(17);
       ids.forEach((id) => { const dx = w.zombies.x[id] - me.x, dy = w.zombies.y[id] - me.y, l = Math.hypot(dx, dy); sh.applyZombieDamage(w, id, 1, dx / l, dy / l, 0, me.id, "pistol"); });
       step(34);
     });
   },
+
   // 159 / 160: three kills (Walker, Runner, Brute) thrown downrange: 0.4 s, then the same 5 s later (gloss dried)
   159: async (p) => {
     await p.evaluate(() => {
@@ -167,7 +171,9 @@ const SCENES = {
       p.on("pageerror", (e) => console.log("ERR", num, e.message));
       await p.goto(`${BASE}/?solo`);
       await p.waitForFunction(() => { const s = window.__game?.scene?.getScene("Game"); return s && s.fxView && s.host && s.cityView && s.cityView.bakeCount > 0; }, null, { timeout: 90000 });
-      await p.waitForTimeout(2500);
+      // review L1: every character sheet baked first (9.13 bakes them band by band; a half-baked one shows cut)
+      await p.waitForFunction(async () => { const ca = await import("/src/render/city/charactersAtlas.ts"); const pr = ca.charBakeProgress(); return pr.total > 0 && pr.landed >= pr.total; }, null, { timeout: 180000, polling: 500 });
+      await p.waitForTimeout(1000);
       await p.evaluate(SETUP);
       await run(p);
       const file = `${OUT}/${num}-${sz}.png`;

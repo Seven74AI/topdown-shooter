@@ -11,7 +11,7 @@ loop stepped by hand at 60 Hz, real hits / kills / building damage from the shar
 | --- | --- | --- |
 | 156 | MZ-A, TR-G | pistol, SMG, rifle, turret firing: flash shapes, light pools, heads + one-frame tails (turret cyan, 0.67 m), smoke |
 | 157 | SG-G | the shotgun 0.2 s after the shot: smoke at the gun, dust where the pellets stopped (5 m) |
-| 158 | HT-G | four hits: the lit flash (brighter on the shooter's side), exit jets |
+| 158 | HT-G | four hits (Walkers, Runner, Crawler): the lit flash (brighter on the shooter's side), exit jets. The Brute: `brute-flash-none-fill-lit.png` (real time: no flash, today's FILL, the lit flash) |
 | 159, 160 | BL-G | three kills thrown downrange (Brute pool bigger), fresh gloss; the same 5 s later, dried |
 | 161 | BT-G | a Crawler's smear with alternating hand prints |
 | 162 | ML-A | machete and fire axe half swept, glints |

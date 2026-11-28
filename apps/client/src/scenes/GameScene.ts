@@ -936,7 +936,8 @@ export class GameScene extends Phaser.Scene {
       const firstKind = urlLoadout !== null ? balance.weapons[urlLoadout.weapons[0]]?.kind : undefined;
       // Story 5.5: a launcher benchmark keeps its crowd too (explosions keep coming on screen).
       const meleeFire = this.stressFire && (firstKind === "melee" || firstKind === "flame" || firstKind === "launcher");
-      if (opts.stressBuild || opts.stressLights || opts.stressBear || meleeFire || opts.stressFx || opts.stressGunfire) toughenStressZombies(world); // 9.6: the ?stressfx crowd stays 150
+      if (opts.stressBuild || opts.stressLights || opts.stressBear || meleeFire || opts.stressFx || (opts.stressGunfire && !opts.stressGunKill)) toughenStressZombies(world); // 9.6: the ?stressfx crowd stays 150
+      if (opts.stressGunKill && this.stressFxBots) this.stressFxBots.refill = { walkers: stress, view, x: cx, y: cy }; // 9.16 review L3: they die, the crowd is refilled
       stressRun.start(performance.now(), stress);
       // Story 10.2 B2: the read-only probe the frame-rate script reads (release too; under ?stress only).
       Object.assign(window, { __stress: (windowMs = 3000) => stressProbe(world, performance.now(), windowMs) });
