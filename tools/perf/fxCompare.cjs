@@ -12,7 +12,7 @@
 // `?stressfx` ignores it and shows stage 3 alone: say so in the table). Rates 1× and 4× (CDP throttle). Rounds: 3,
 // the target order reversed every other round. Prints one JSON line per row, then the averages per target / scene /
 // rate (average FPS, frame-time p95) and the machine (cores, `uptime` load averages at the start and the end).
-// Env: RATES=1,4  SCENES=stress,stage3,fx  WARM_MS / COUNT_MS (8000 / 12000)  QUERY=&fx=low (extra switches for every page).
+// Env: RATES=1,4  SCENES=stress,stage3,fx,gun  WARM_MS / COUNT_MS (8000 / 12000)  QUERY=&fx=low (extra switches for every page).
 const { chromium } = require("playwright");
 const os = require("os");
 const { execSync } = require("child_process");
@@ -25,6 +25,8 @@ const SCENES = {
   stress: { query: "?stress=150", stage: 1 },
   stage3: { query: "?stress=150&stressstage=3", stage: 3 },
   fx: { query: "?stress=150&stressstage=3&stressfx=1", stage: 3 },
+  // Story 9.16 (AC 10): the gunfire firefight, four bots (SMG, Shotgun, Assault Rifle, Chainsaw) on 150 Walkers
+  gun: { query: "?stress=150&stressfx=gun", stage: 1 },
 };
 
 const uptime = () => {
