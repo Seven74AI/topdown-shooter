@@ -9,6 +9,10 @@ import { layoutBossBar } from "../scenes/bossBar";
 import { EVENT_ARROW_DISC_FRAC, EVENT_ARROW_TIP_FRAC, EVENT_ARROW_TIP_OFFSET, newWaveControlRects, placeEventArrow, waveControlRects, type EventArrowPlace, type Insets, type ScreenRect } from "./eventArrow";
 import { carAlarmLoopPlaying, setCarAlarmPan, startCarAlarmLoop, stopCarAlarmLoop } from "../audio/placeholderSfx";
 import { guardTextures } from "./city/canvasTexture";
+import { fxAtlasReady } from "./fx/fxAtlases";
+import { fxLow, halfCap } from "./fx/fxQuality";
+import { AMBIENT, ambientImage, cropScale } from "./fx/ambientAtlas";
+import { ARROW_BAR_W_M, ARROW_FRONT_M, ARROW_HEAD_L_M, ARROW_HEAD_PAD_M, ARROW_HEAD_W_M, ARROW_STEM_W_M, newArrowLook, stampedeArrow } from "./stampedeArrow";
 
 /**
  * Story 6.8 (AC 12; CA3, ST1, D10): the special events in the world. Everything above the darkness in
@@ -36,12 +40,40 @@ const DUST_PER_S = 24;
 const GLOW_M = 0.9;
 const EDGE_MARGIN_M = 1.2; // eventMarkerLook's own edge test (on / off screen)
 const ARC_COLOR = EVENT_AMBER_HEX;
+/**
+ * Story 9.20 (AC 1, 2; EV-R = EV-A + the stampede arrow): with the `ambient` atlas the start-edge dust is lit billows
+ * (×0.8 the size, alpha 0.6, fading in fast, turned by a seeded angle) and kicks grit (≤ 24 chips, 10/s, hopping along
+ * the run for 0.6 s); the chevron rows are replaced by the arrow (`stampedeArrow.ts`: 5 ADD sprites above the darkness,
+ * over the dust). `?fx=low` halves the dust and grit (rates and caps); the arrow is a marker, kept whole.
+ */
+const DUST_FRAMES = ["fx_ambient_dust_0", "fx_ambient_dust_1", "fx_ambient_dust_2"] as const;
+const GRIT_KICK = "fx_ambient_grit_kick";
+const GRIT_CAP = 24;
+const GRIT_PER_S = 10;
+const GRIT_LIFE_S = 0.6;
+const GRIT_M = 0.08;
+const ARROW_BAR = "fx_ambient_arrow_bar";
+const ARROW_STEM = "fx_ambient_arrow_stem";
+const ARROW_HEAD = "fx_ambient_arrow_head";
+const ARROW_FRONT = "fx_ambient_arrow_front";
 
 interface Dust {
   img: Phaser.GameObjects.Image;
   age: number;
   vx: number;
   vy: number;
+  /** Story 9.20: seeded turn, crop scale. */
+  rot: number;
+  crop: { x: number; y: number };
+}
+interface Grit {
+  img: Phaser.GameObjects.Image;
+  age: number;
+  x0: number;
+  y0: number;
+  vx: number;
+  vy: number;
+  spin: number;
 }
 
 export class EventView {
@@ -68,6 +100,17 @@ export class EventView {
   private readonly flagAt: EventArrowPlace = { x: 0, y: 0, angle: 0, side: 0 }; // Story 6.10: the flag's own placement (its own hysteresis)
   /** Deterministic jitter for the dust (no Math.random: same look on every phone). */
   private seed = 1;
+  /** Story 9.20: the EV-R look this run (`fxAtlasReady` once, at creation). */
+  readonly photo: boolean;
+  private readonly rateK: number;
+  private readonly grit: Grit[] = [];
+  private nextGrit = 0;
+  private gritAcc = 0;
+  private readonly arrowLook = newArrowLook();
+  private readonly arrowParts: Phaser.GameObjects.Image[] = [];
+  private readonly arrowK = { bar: { x: 1, y: 1 }, stem: { x: 1, y: 1 }, head: { x: 1, y: 1 }, front: { x: 1, y: 1 } };
+  private stemFrameW = 0;
+  private stemFrameH = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -81,11 +124,37 @@ export class EventView {
     this.arrow = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.arrowBell).setVisible(false), "marker");
     this.tip = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.arrowTip).setVisible(false), "marker");
     for (let i = 0; i < 4; i++) this.glows.push(aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.glow).setDisplaySize(GLOW_M, GLOW_M).setBlendMode(1).setVisible(false), "marker"));
-    for (let i = 0; i < fx.maxChevrons; i++) this.chevrons.push(aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.chevron).setDisplaySize(CHEVRON_M, CHEVRON_M * 0.75).setVisible(false), "marker"));
-    const dustFrames = [EVENT_FRAMES.dust0, EVENT_FRAMES.dust1, EVENT_FRAMES.dust2];
-    for (let i = 0; i < fx.maxDustParticles; i++) {
-      const img = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, dustFrames[i % 3]).setDisplaySize(DUST_M, DUST_M).setVisible(false), "marker");
-      this.dust.push({ img, age: DUST_LIFE_S, vx: 0, vy: 0 });
+    this.photo = fxAtlasReady(scene, AMBIENT);
+    this.rateK = fxLow() ? 0.5 : 1;
+    const nDust = halfCap(fx.maxDustParticles);
+    if (this.photo) {
+      for (let i = 0; i < nDust; i++) {
+        const f = DUST_FRAMES[i % 3] as string;
+        this.dust.push({ img: aboveDarkness(ambientImage(scene, f, 0), "marker"), age: DUST_LIFE_S, vx: 0, vy: 0, rot: 0, crop: cropScale(f, { x: 1, y: 1 }) });
+      }
+      const gk = cropScale(GRIT_KICK, { x: 1, y: 1 });
+      for (let i = 0; i < halfCap(GRIT_CAP); i++) this.grit.push({ img: aboveDarkness(ambientImage(scene, GRIT_KICK, 0), "marker").setDisplaySize(GRIT_M * gk.x, GRIT_M * gk.y), age: GRIT_LIFE_S, x0: 0, y0: 0, vx: 0, vy: 0, spin: 0 });
+      // the arrow over the dust (made after it: same depth, drawn later): bar, faint stem, lit stem, front, head
+      const k = this.arrowK;
+      cropScale(ARROW_BAR, k.bar);
+      cropScale(ARROW_STEM, k.stem);
+      cropScale(ARROW_HEAD, k.head);
+      cropScale(ARROW_FRONT, k.front);
+      for (const f of [ARROW_BAR, ARROW_STEM, ARROW_STEM, ARROW_FRONT, ARROW_HEAD]) this.arrowParts.push(aboveDarkness(ambientImage(scene, f, 0).setBlendMode(1), "marker"));
+      // the stems run from the bar's centre: origin at the picture's left end
+      for (const i of [1, 2]) {
+        const st = this.arrowParts[i] as Phaser.GameObjects.Image;
+        st.setOrigin(0, 0.5);
+        this.stemFrameW = st.frame.width;
+        this.stemFrameH = st.frame.height;
+      }
+    } else {
+      for (let i = 0; i < fx.maxChevrons; i++) this.chevrons.push(aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.chevron).setDisplaySize(CHEVRON_M, CHEVRON_M * 0.75).setVisible(false), "marker"));
+      const dustFrames = [EVENT_FRAMES.dust0, EVENT_FRAMES.dust1, EVENT_FRAMES.dust2];
+      for (let i = 0; i < nDust; i++) {
+        const img = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, dustFrames[i % 3]).setDisplaySize(DUST_M, DUST_M).setVisible(false), "marker");
+        this.dust.push({ img, age: DUST_LIFE_S, vx: 0, vy: 0, rot: 0, crop: { x: 1, y: 1 } });
+      }
     }
     this.pickups = new EventPickupsView(scene, world);
   }
@@ -146,6 +215,7 @@ export class EventView {
     }
     this.updateCar(look.visible && kind === "car_alarm" && look.blinkOn, vx, vw);
     this.updateStampede(dtS, look.chevrons ? look.lane : -1);
+    if (this.photo) this.updateArrow(look.lane, look.stampedeS);
     // Story 6.10 (S1): the survivor's flag gets its own edge arrow, placed by the same rule (screen
     // px, off the wave controls / HP block, inside the safe area).
     const f = look.flag;
@@ -243,7 +313,7 @@ export class EventView {
     }
     // Dust: puffs at the start edge while warning; the rest fade out.
     if (lane) {
-      this.dustAcc += DUST_PER_S * dtS;
+      this.dustAcc += DUST_PER_S * this.rateK * dtS;
       while (this.dustAcc >= 1) {
         this.dustAcc--;
         const d = this.dust[this.nextDust] as Dust;
@@ -258,8 +328,43 @@ export class EventView {
         d.age = 0;
         d.vx = sx * (0.4 + this.rand() * 0.8) + (this.rand() - 0.5) * 0.4;
         d.vy = sy * (0.4 + this.rand() * 0.8) + (this.rand() - 0.5) * 0.4;
-        d.img.setPosition(x, y).setVisible(true);
+        d.rot = this.rand() * 6;
+        d.img.setPosition(x, y).setRotation(d.rot).setVisible(true);
       }
+      if (this.photo && this.grit.length > 0) {
+        this.gritAcc += GRIT_PER_S * this.rateK * dtS;
+        while (this.gritAcc >= 1) {
+          this.gritAcc--;
+          const g = this.grit[this.nextGrit] as Grit;
+          this.nextGrit = (this.nextGrit + 1) % this.grit.length;
+          const alongX = lane.dir === "e" || lane.dir === "w";
+          const lat = (alongX ? lane.minY : lane.minX) + this.rand() * (alongX ? lane.maxY - lane.minY : lane.maxX - lane.minX);
+          const at = this.rand();
+          const sx = lane.dir === "e" ? 1 : lane.dir === "w" ? -1 : 0;
+          const sy = lane.dir === "s" ? 1 : lane.dir === "n" ? -1 : 0;
+          const sp = 1.2 + this.rand();
+          g.age = 0;
+          g.x0 = alongX ? (sx > 0 ? lane.minX + at : lane.maxX - at) : lat;
+          g.y0 = alongX ? lat : sy > 0 ? lane.minY + at : lane.maxY - at;
+          g.vx = sx * sp;
+          g.vy = sy * sp;
+          g.spin = this.rand() * 6;
+          g.img.setVisible(true);
+        }
+      }
+    } else this.gritAcc = 0;
+    for (const g of this.grit) {
+      if (g.age >= GRIT_LIFE_S) {
+        if (g.img.visible) g.img.setVisible(false);
+        continue;
+      }
+      g.age += dtS;
+      const u = Math.min(1, g.age / GRIT_LIFE_S);
+      // kicked up along the run: one hop (up the screen = toward the camera), spinning, fading at the end
+      g.img
+        .setPosition(g.x0 + g.vx * g.age, g.y0 + g.vy * g.age - Math.sin(Math.PI * u) * 0.25)
+        .setRotation(g.spin + g.age * 9)
+        .setAlpha(1 - u * u);
     }
     for (const d of this.dust) {
       if (d.age >= DUST_LIFE_S) {
@@ -268,8 +373,49 @@ export class EventView {
       }
       d.age += dtS;
       const u = Math.min(1, d.age / DUST_LIFE_S);
-      d.img.setPosition(d.img.x + d.vx * dtS, d.img.y + d.vy * dtS).setAlpha(0.7 * (1 - u)).setDisplaySize(DUST_M * (0.6 + u * 0.8), DUST_M * (0.6 + u * 0.8));
+      if (this.photo) {
+        const sz = DUST_M * (0.6 + u * 0.8) * 0.8;
+        d.img.setPosition(d.img.x + d.vx * dtS, d.img.y + d.vy * dtS).setAlpha(0.6 * (1 - u) * Math.min(1, u * 6)).setDisplaySize(sz * d.crop.x, sz * d.crop.y);
+      } else d.img.setPosition(d.img.x + d.vx * dtS, d.img.y + d.vy * dtS).setAlpha(0.7 * (1 - u)).setDisplaySize(DUST_M * (0.6 + u * 0.8), DUST_M * (0.6 + u * 0.8));
     }
+  }
+
+  /**
+   * Story 9.20 (AC 2, EV-R): the stampede arrow from the warning's start to 0.3 s after it (`look.stampedeS`, the
+   * server's clock): the start bar across the lane, the faint stem, the stem lit to the clock (cropped), the clock's
+   * front and the head. Replaces the chevron rows.
+   */
+  private updateArrow(laneIndex: number, t: number): void {
+    const lane: StampedeLane | undefined = laneIndex >= 0 && t >= 0 ? this.world.map.stampedeLanes[laneIndex] : undefined;
+    const a = stampedeArrow(lane, t, this.world.balance.events.stampede.warningS, this.arrowLook);
+    const [bar, faint, lit, front, head] = this.arrowParts as [Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image];
+    if (!a.visible) {
+      for (const p of this.arrowParts) if (p.visible) p.setVisible(false);
+      return;
+    }
+    const k = this.arrowK;
+    const s = a.scale;
+    // the bar's long side across the lane (its picture runs along +x: turned a quarter from the run)
+    bar.setPosition(a.barX, a.barY).setRotation(a.angle + Math.PI / 2).setDisplaySize(a.barLen * k.bar.x, ARROW_BAR_W_M * s * k.bar.y).setAlpha(a.barA).setVisible(a.barA > 0.003);
+    // review N1: the stem's crop scale (1: its picture is untrimmed, which the left-end origin needs; ambientViews.test.ts)
+    const stemL = a.stemLen * k.stem.x;
+    const stemW = ARROW_STEM_W_M * s * k.stem.y;
+    faint.setPosition(a.barX, a.barY).setRotation(a.angle).setDisplaySize(stemL, stemW).setAlpha(a.stemFaintA).setVisible(a.stemFaintA > 0.003);
+    // the lit stem: the picture cropped to the clock (left end at the bar), the same display scale as the faint one
+    const litW = Math.max(1, Math.round(this.stemFrameW * a.clock));
+    lit.setCrop(0, 0, litW, this.stemFrameH).setPosition(a.barX, a.barY).setRotation(a.angle).setDisplaySize(stemL, stemW).setAlpha(a.stemLitA).setVisible(a.clock > 0.002 && a.stemLitA > 0.003);
+    front.setPosition(a.frontX, a.frontY).setDisplaySize(ARROW_FRONT_M * s * k.front.x, ARROW_FRONT_M * s * k.front.y).setAlpha(a.frontA).setVisible(a.frontA > 0.003);
+    head
+      .setPosition(a.headX, a.headY)
+      .setRotation(a.angle)
+      .setDisplaySize((ARROW_HEAD_L_M + 2 * ARROW_HEAD_PAD_M) * s * k.head.x, (ARROW_HEAD_W_M + 2 * ARROW_HEAD_PAD_M) * s * k.head.y)
+      .setAlpha(a.headA)
+      .setVisible(a.headA > 0.003);
+  }
+
+  /** Story 9.20 (tests / browser checks): the arrow this frame. */
+  arrowShown(): Readonly<ReturnType<typeof newArrowLook>> {
+    return this.arrowLook;
   }
 
   /** The scene shuts down: the loop stops. */

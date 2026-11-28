@@ -29,18 +29,89 @@ export class DustPool {
   readonly age: Float32Array;
   private next = 0;
   live = 0;
+  /** Story 9.20 (PD-G): the outward normal of the edge each particle left from, and its size factor. */
+  readonly nx: Int8Array;
+  readonly ny: Int8Array;
+  readonly big: Float32Array;
 
-  constructor(maxParticles: number) {
+  /**
+   * `edges` (Story 9.20, PD-G): the puffs leave from under the footprint's edges along each edge's outward normal (3 per
+   * long side, 1 per short side; none from corners or the inside) instead of at even angles from the centre; `low`
+   * (`?fx=low`, with `edges`): 4 per placement, one from the middle of each edge.
+   */
+  constructor(
+    maxParticles: number,
+    private readonly edges = false,
+    private readonly low = false,
+  ) {
     this.cap = Math.max(DUST_PER_PUFF, Math.floor(maxParticles / DUST_PER_PUFF) * DUST_PER_PUFF);
     this.x = new Float32Array(this.cap);
     this.y = new Float32Array(this.cap);
     this.vx = new Float32Array(this.cap);
     this.vy = new Float32Array(this.cap);
     this.age = new Float32Array(this.cap).fill(DUST_LIFE_S);
+    this.nx = new Int8Array(this.cap);
+    this.ny = new Int8Array(this.cap);
+    this.big = new Float32Array(this.cap).fill(1);
+  }
+
+  private emit(x: number, y: number, nx: number, ny: number, big: number): void {
+    const i = this.next;
+    this.next = (this.next + 1) % this.cap;
+    if ((this.age[i] as number) >= DUST_LIFE_S) this.live++;
+    this.x[i] = x;
+    this.y[i] = y;
+    this.nx[i] = nx;
+    this.ny[i] = ny;
+    this.big[i] = big;
+    this.vx[i] = nx * DUST_SPEED_MPS;
+    this.vy[i] = ny * DUST_SPEED_MPS;
+    this.age[i] = 0;
+  }
+
+  /**
+   * Story 9.20 (PD-G "air squeezed out from under its edges"): 3 puffs per long side (its middle and ± 0.31 of its
+   * length; the middle one biggest), 1 per short side, each on its edge moving out along the normal. A square counts its
+   * x sides (top, bottom) as the long ones.
+   */
+  private puffEdges(minX: number, minY: number, maxX: number, maxY: number): void {
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const w = maxX - minX;
+    const h = maxY - minY;
+    const longX = w >= h;
+    if (this.low) {
+      this.emit(cx, minY, 0, -1, 1);
+      this.emit(cx, maxY, 0, 1, 1);
+      this.emit(minX, cy, -1, 0, longX ? 0.7 : 1);
+      this.emit(maxX, cy, 1, 0, longX ? 0.7 : 1);
+      return;
+    }
+    for (const f of PD_ALONG) {
+      const big = f === 0 ? 1 : 0.8;
+      if (longX) {
+        this.emit(cx + f * w, minY, 0, -1, big);
+        this.emit(cx + f * w, maxY, 0, 1, big);
+      } else {
+        this.emit(minX, cy + f * h, -1, 0, big);
+        this.emit(maxX, cy + f * h, 1, 0, big);
+      }
+    }
+    if (longX) {
+      this.emit(minX, cy, -1, 0, 0.7);
+      this.emit(maxX, cy, 1, 0, 0.7);
+    } else {
+      this.emit(cx, minY, 0, -1, 0.7);
+      this.emit(cx, maxY, 0, 1, 0.7);
+    }
   }
 
   /** One puff round the box (m): particles spread round its edge (fixed angles, a seeded spin per building: no Math.random). */
   puff(minX: number, minY: number, maxX: number, maxY: number, seed: number): void {
+    if (this.edges) {
+      this.puffEdges(minX, minY, maxX, maxY);
+      return;
+    }
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
     const hw = (maxX - minX) / 2;
@@ -94,6 +165,89 @@ export class DustPool {
   clear(): void {
     this.age.fill(DUST_LIFE_S);
     this.live = 0;
+  }
+}
+
+/** Story 9.20 (PD-G): where along a long side its 3 puffs leave (× the side's length from its middle; the card's ± 0.62 m on 2 m). */
+export const PD_ALONG = [-0.31, 0, 0.31] as const;
+/** PD-G: the contact shadow relaxes in 0.25 s (peak alpha 0.28, the piece + 0.2 m round it); the chips rest by 0.35 s, gone by 0.5 s. */
+export const THUD_SHADOW_S = 0.25;
+export const THUD_SHADOW_A = 0.28;
+export const THUD_LIFE_S = 0.5;
+export const THUD_CHIP_REST_S = 0.35;
+
+/**
+ * Story 9.20 (PD-G): the "thud" of a placement: a contact shadow under the piece and 2 chips skipping out from the long
+ * sides' middles (none with `?fx=low`). One entry per placement, the oldest reused when full. Phaser-free.
+ */
+export class ThudPool {
+  readonly cap: number;
+  readonly cx: Float32Array;
+  readonly cy: Float32Array;
+  readonly w: Float32Array;
+  readonly h: Float32Array;
+  readonly age: Float32Array;
+  private next = 0;
+
+  constructor(cap: number) {
+    this.cap = Math.max(1, Math.floor(cap));
+    this.cx = new Float32Array(this.cap);
+    this.cy = new Float32Array(this.cap);
+    this.w = new Float32Array(this.cap);
+    this.h = new Float32Array(this.cap);
+    this.age = new Float32Array(this.cap).fill(THUD_LIFE_S);
+  }
+
+  add(minX: number, minY: number, maxX: number, maxY: number): void {
+    const i = this.next;
+    this.next = (this.next + 1) % this.cap;
+    this.cx[i] = (minX + maxX) / 2;
+    this.cy[i] = (minY + maxY) / 2;
+    this.w[i] = maxX - minX;
+    this.h[i] = maxY - minY;
+    this.age[i] = 0;
+  }
+
+  /** Ages every entry; returns how many are alive. */
+  step(dtS: number): number {
+    let n = 0;
+    for (let i = 0; i < this.cap; i++) {
+      const a = this.age[i] as number;
+      if (a >= THUD_LIFE_S) continue;
+      this.age[i] = a + dtS;
+      if (a + dtS < THUD_LIFE_S) n++;
+    }
+    return n;
+  }
+
+  /** The shadow's alpha now (0: gone). */
+  shadowAlpha(i: number): number {
+    const a = this.age[i] as number;
+    return a < THUD_SHADOW_S ? THUD_SHADOW_A * (1 - a / THUD_SHADOW_S) : 0;
+  }
+
+  /**
+   * Chip `k` (0, 1) of entry `i` now: out from the middle of a long side (one each side), skipping once, resting by
+   * 0.35 s. Writes (x, y, alpha) into `out`; false when gone.
+   */
+  chip(i: number, k: number, out: { x: number; y: number; alpha: number }): boolean {
+    const a = this.age[i] as number;
+    if (a >= THUD_LIFE_S) return false;
+    const u = Math.min(1, a / THUD_CHIP_REST_S);
+    const side = k ? 1 : -1;
+    const along = k ? 0.25 : -0.3;
+    const longX = (this.w[i] as number) >= (this.h[i] as number);
+    const half = (longX ? (this.h[i] as number) : (this.w[i] as number)) / 2;
+    const out0 = side * (half + 0.4 * Math.sqrt(u));
+    const hop = Math.sin(Math.PI * Math.min(1, u * 1.3)) * 0.1;
+    out.x = (this.cx[i] as number) + (longX ? along : out0);
+    out.y = (this.cy[i] as number) + (longX ? out0 : along) - hop;
+    out.alpha = a < THUD_CHIP_REST_S ? 1 : Math.max(0, 1 - (a - THUD_CHIP_REST_S) / (THUD_LIFE_S - THUD_CHIP_REST_S));
+    return true;
+  }
+
+  clear(): void {
+    this.age.fill(THUD_LIFE_S);
   }
 }
 
