@@ -34,6 +34,23 @@ export class AcidFx {
   readonly puddleX: Float64Array;
   readonly puddleY: Float64Array;
   readonly puddleStartS: Float64Array;
+  /**
+   * Story 9.19 (AC 2, B1): the look's own slots (2 × `maxPuddles`). A look slot outlives its puddle by `lookTailS` (the
+   * charred scar's fade); `lookEndS` is when the hazard ended (splash + `puddleS`, or earlier when the pool replaced
+   * it). Gameplay reads (`puddleId`, Story 9.22's `AcidPuddles`) never see the tail.
+   */
+  readonly maxLooks: number;
+  readonly lookId: Int32Array;
+  readonly lookX: Float64Array;
+  readonly lookY: Float64Array;
+  readonly lookStartS: Float64Array;
+  readonly lookEndS: Float64Array;
+  /** The flight's direction (rad) toward the splash: the skid's heading (NaN: no spit seen, the skid faces +x). */
+  readonly lookDir: Float64Array;
+  /** The look slot of each puddle slot (-1: none). */
+  private readonly puddleLook: Int32Array;
+  /** How long a look slot outlives its hazard (s); 0 = today's look (set by the view for the AC-N look). */
+  lookTailS = 0;
   /** Live slots (-1 id = free). */
   globCount = 0;
   puddleCount = 0;
@@ -55,6 +72,14 @@ export class AcidFx {
     this.puddleX = new Float64Array(maxPuddles);
     this.puddleY = new Float64Array(maxPuddles);
     this.puddleStartS = new Float64Array(maxPuddles);
+    this.maxLooks = maxPuddles * 2;
+    this.lookId = new Int32Array(this.maxLooks).fill(-1);
+    this.lookX = new Float64Array(this.maxLooks);
+    this.lookY = new Float64Array(this.maxLooks);
+    this.lookStartS = new Float64Array(this.maxLooks);
+    this.lookEndS = new Float64Array(this.maxLooks);
+    this.lookDir = new Float64Array(this.maxLooks);
+    this.puddleLook = new Int32Array(maxPuddles).fill(-1);
   }
 
   /** Routes one drained event (others are ignored). Returns true when it was a spit/acid/build event. */
@@ -93,8 +118,10 @@ export class AcidFx {
   }
 
   splashed(id: number, x: number, y: number, nowS: number): void {
+    let dir = Number.NaN;
     for (let i = 0; i < this.maxGlobs; i++) {
       if (this.globId[i] === id) {
+        dir = Math.atan2((this.globY1[i] as number) - (this.globY0[i] as number), (this.globX1[i] as number) - (this.globX0[i] as number));
         this.globId[i] = -1;
         this.globCount--;
         break;
@@ -113,12 +140,46 @@ export class AcidFx {
         oldestSlot = i;
       }
     }
-    if (slot < 0) slot = oldestSlot;
-    else this.puddleCount++;
+    if (slot < 0) {
+      slot = oldestSlot;
+      this.endLook(slot, nowS);
+    } else this.puddleCount++;
     this.puddleId[slot] = id;
     this.puddleX[slot] = x;
     this.puddleY[slot] = y;
     this.puddleStartS[slot] = nowS;
+    this.puddleLook[slot] = this.takeLook(id, x, y, nowS, dir);
+  }
+
+  /** A look slot for a new puddle (a free one, else the one that ended longest ago). */
+  private takeLook(id: number, x: number, y: number, nowS: number, dir: number): number {
+    let slot = -1;
+    let oldest = Infinity;
+    for (let i = 0; i < this.maxLooks; i++) {
+      if (this.lookId[i] === -1) {
+        slot = i;
+        break;
+      }
+      if ((this.lookEndS[i] as number) < oldest) {
+        oldest = this.lookEndS[i] as number;
+        slot = i;
+      }
+    }
+    for (let p = 0; p < this.maxPuddles; p++) if (this.puddleLook[p] === slot) this.puddleLook[p] = -1;
+    this.lookId[slot] = id;
+    this.lookX[slot] = x;
+    this.lookY[slot] = y;
+    this.lookStartS[slot] = nowS;
+    this.lookEndS[slot] = nowS + this.puddleS;
+    this.lookDir[slot] = dir;
+    return slot;
+  }
+
+  /** Puddle slot `p`'s hazard ended at `nowS` (replaced): its look starts its end then. */
+  private endLook(p: number, nowS: number): void {
+    const l = this.puddleLook[p] as number;
+    if (l >= 0 && (this.lookEndS[l] as number) > nowS) this.lookEndS[l] = nowS;
+    this.puddleLook[p] = -1;
   }
 
   /** Frees ended puddles and globs past their end + grace. */
@@ -127,7 +188,11 @@ export class AcidFx {
       if (this.puddleId[i] !== -1 && nowS - (this.puddleStartS[i] as number) >= this.puddleS) {
         this.puddleId[i] = -1;
         this.puddleCount--;
+        this.puddleLook[i] = -1;
       }
+    }
+    for (let i = 0; i < this.maxLooks; i++) {
+      if (this.lookId[i] !== -1 && nowS >= (this.lookEndS[i] as number) + this.lookTailS) this.lookId[i] = -1;
     }
     for (let i = 0; i < this.maxGlobs; i++) {
       if (this.globId[i] !== -1 && nowS - (this.globStartS[i] as number) >= (this.globDurS[i] as number) + GLOB_GRACE_S) {
@@ -146,6 +211,8 @@ export class AcidFx {
   clear(): void {
     this.globId.fill(-1);
     this.puddleId.fill(-1);
+    this.lookId.fill(-1);
+    this.puddleLook.fill(-1);
     this.globCount = 0;
     this.puddleCount = 0;
   }

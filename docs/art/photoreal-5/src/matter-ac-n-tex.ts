@@ -408,6 +408,27 @@ export function acnSkid(soak: number): HTMLCanvasElement {
   return shadeField(Math.round(SKID_W_M * SKID_PXM), Math.round(SKID_H_M * SKID_PXM), 1 / SKID_PXM, field, 7, 1 - 0.75 * soak, 1.35 - 0.6 * soak, 1.6, 0.32);
 }
 
+/** Story 9.19 (Q4, B1): the skid baked at one of 8 headings (the light stays upper-left): a 0.92 m square at 96 px/m. */
+export const SKID_HEADINGS = 8;
+export const SKID_SQ_M = 0.92;
+export function acnSkidAt(soak: number, heading: number): HTMLCanvasElement {
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  const field = (x: number, y: number): number => {
+    // the flight frame: u along the throw, v across it
+    const u = x * c + y * s;
+    const v = -x * s + y * c;
+    let f = skidField(u, v, soak);
+    if (f <= 0) return 0;
+    const front = 0.33 + 0.03 * Math.cos(v * 14);
+    f += 0.55 * (1 - 0.7 * soak) * Math.exp(-(((u - front + 0.06) / 0.045) ** 2)) * sstep(0.2, 0.8, f);
+    f += 0.07 * (1 - soak) * Math.sin((u + 0.4) * 38 + 2 * fbm(u * 6, v * 6, 3, 2)) * sstep(0.4, 1.2, f) * sstep(-0.2, 0.15, u);
+    return f * (1 - 0.45 * soak);
+  };
+  const px = Math.round(SKID_SQ_M * SKID_PXM);
+  return shadeField(px, px, 1 / SKID_PXM, field, 7, 1 - 0.75 * soak, 1.35 - 0.6 * soak, 1.6, 0.32);
+}
+
 /** The glob in flight: a viscous lump wobbling (surface tension), 4 frames of one oscillation, 0.5 m box at 80 px/m. */
 export const GLOB_BOX_M = 0.5;
 export function acnGlob(frame: number): HTMLCanvasElement {

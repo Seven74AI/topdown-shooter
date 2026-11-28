@@ -39,6 +39,27 @@ export const CLOUD_FADE_OUT_S = 1;
 /** Gravity on flying drops and scraps (m/s²; cosmetic height `z`). */
 const GRAVITY = 9;
 
+/**
+ * Story 9.19 (AC 6, B3): what a burst throws and how long its cloud's look outlives the slow. Today's (the per-run
+ * fallback) = `BURST_TODAY`; BX-G sets 12 drops that land inside R, 3 scraps that flutter down, no puffs (the view
+ * draws the 16 rim puffs from the cloud's age), and a 0.2 s tail for the rim's break-up.
+ */
+export interface BurstLook {
+  readonly drops: number;
+  readonly scraps: number;
+  readonly puffs: number;
+  /** The cloud slot (and its splats) stays this long after gasS (s): the look's tail. */
+  readonly tailS: number;
+  /** BX-G: drops land inside R (0.3–0.9 R in 0.3–0.6 s); scraps drift to 0.4–0.8 R and flutter down. */
+  readonly inside: boolean;
+}
+export const BURST_TODAY: BurstLook = Object.freeze({ drops: BURST_DROPS, scraps: BURST_SCRAPS, puffs: BURST_PUFFS, tailS: 0, inside: false });
+/** BX-G drops start this high (m) and scraps from this high (m). */
+const BX_DROP_Z = 0.3;
+const BX_SCRAP_Z = 1.2;
+/** BX-G scraps lose their speed like cloth in air (per s). */
+const BX_SCRAP_DRAG = 3;
+
 export class BloaterFx {
   // clouds
   readonly cloudX: Float64Array;
@@ -69,6 +90,8 @@ export class BloaterFx {
   private readonly rnd = new FxRandom(0x5b1a7e);
   /** The last update's time (s). */
   private lastS = Number.NaN;
+  /** Story 9.19: the burst's look (set once by the view at the run's start). */
+  look: BurstLook = BURST_TODAY;
 
   constructor(
     readonly maxClouds: number,
@@ -138,6 +161,10 @@ export class BloaterFx {
     this.cloudCount++;
     const r = this.rnd;
     const R = this.gasRadiusM;
+    if (this.look.inside) {
+      this.burstInside(slot, x, y);
+      return slot;
+    }
     for (let k = 0; k < BURST_DROPS; k++) {
       const a = r.range(0, Math.PI * 2);
       const sp = r.range(1.2, 4.8);
@@ -156,6 +183,28 @@ export class BloaterFx {
       if (i >= 0) this.vr[i] = r.range(-0.3, 0.3);
     }
     return slot;
+  }
+
+  /** BX-G (AC 6): drops thrown to land inside R, scraps that drift out and flutter down (no puffs: the view's rim). */
+  private burstInside(slot: number, x: number, y: number): void {
+    const r = this.rnd;
+    const R = this.gasRadiusM;
+    const L = this.look;
+    for (let k = 0; k < L.drops; k++) {
+      const a = r.range(0, Math.PI * 2);
+      const land = R * r.range(0.3, 0.9);
+      const tl = r.range(0.3, 0.6);
+      const sp = (land - 0.3) / tl;
+      // z(tl) = 0: vz = (g tl² / 2 − z0) / tl
+      const vz = ((GRAVITY * tl * tl) / 2 - BX_DROP_Z) / tl;
+      this.put(slot, BURST_DROP, x + Math.cos(a) * 0.3, y + Math.sin(a) * 0.3, Math.cos(a) * sp, Math.sin(a) * sp, BX_DROP_Z, vz, r.range(0.15, 0.25), 99, k & 3);
+    }
+    for (let k = 0; k < L.scraps; k++) {
+      const a = r.range(0, Math.PI * 2);
+      const sp = BX_SCRAP_DRAG * R * r.range(0.4, 0.8);
+      const i = this.put(slot, BURST_SCRAP, x, y, Math.cos(a) * sp, Math.sin(a) * sp, BX_SCRAP_Z, 0, 0.32, 99, k % 3);
+      if (i >= 0) this.vr[i] = r.range(-3, 3);
+    }
   }
 
   private put(owner: number, kind: number, x: number, y: number, vx: number, vy: number, z: number, vz: number, size: number, life: number, tone: number): number {
@@ -205,7 +254,7 @@ export class BloaterFx {
     const dt = Number.isNaN(this.lastS) ? 0 : Math.max(0, Math.min(0.05, nowS - this.lastS));
     this.lastS = nowS;
     for (let c = 0; c < this.maxClouds; c++) {
-      if (this.cloudOn[c] === 1 && nowS - (this.cloudStartS[c] as number) >= this.gasS) this.endCloud(c);
+      if (this.cloudOn[c] === 1 && nowS - (this.cloudStartS[c] as number) >= this.gasS + this.look.tailS) this.endCloud(c);
     }
     if (dt <= 0 || this.particleCount === 0) return;
     for (let i = 0; i < this.maxParticles; i++) {
@@ -224,6 +273,11 @@ export class BloaterFx {
         this.vx[i] = (this.vx[i] as number) * dd;
         this.vy[i] = (this.vy[i] as number) * dd;
       } else {
+        if (k === BURST_SCRAP && this.look.inside) {
+          const dd = Math.max(0, 1 - BX_SCRAP_DRAG * dt);
+          this.vx[i] = (this.vx[i] as number) * dd;
+          this.vy[i] = (this.vy[i] as number) * dd;
+        }
         this.vz[i] = (this.vz[i] as number) - GRAVITY * dt * (k === BURST_SCRAP ? 0.35 : 1);
         if (k === BURST_SCRAP) this.vz[i] = Math.max(this.vz[i] as number, -1.2);
         let z = (this.z[i] as number) + (this.vz[i] as number) * dt;
@@ -236,7 +290,7 @@ export class BloaterFx {
             // landed: a splat for the rest of its cloud's life (`endCloud` removes it with the cloud)
             this.kind[i] = BURST_SPLAT;
             this.size[i] = (this.size[i] as number) * 3;
-          }
+          } else if (this.look.inside) this.vr[i] = 0;
         }
         this.z[i] = z;
       }
@@ -260,10 +314,20 @@ export class BloaterFx {
     return nowS - (this.cloudStartS[c] as number);
   }
 
-  /** The circle (x, y, r) overlaps a live cosmetic cloud (the local gas tint; the slow itself is the server's). */
+  /** Story 9.19 (B3): cloud `c` is live for the sim at `nowS`: exactly [burst, burst + gasS) (the look's tail is not). */
+  cloudLive(c: number, nowS: number): boolean {
+    if (this.cloudOn[c] === 0) return false;
+    const t = nowS - (this.cloudStartS[c] as number);
+    return t >= 0 && t < this.gasS;
+  }
+
+  /**
+   * The circle (x, y, r) overlaps a live cosmetic cloud (the local gas tint; the slow itself is the server's). Story
+   * 9.19 (B3): on the sim's clock, [burst, burst + gasS), whatever the look's fade or tail.
+   */
   inCloud(x: number, y: number, r: number, nowS: number): boolean {
     for (let c = 0; c < this.maxClouds; c++) {
-      if (this.cloudAlpha(c, nowS) <= 0) continue;
+      if (!this.cloudLive(c, nowS)) continue;
       const dx = x - (this.cloudX[c] as number);
       const dy = y - (this.cloudY[c] as number);
       const rr = this.gasRadiusM + r;
