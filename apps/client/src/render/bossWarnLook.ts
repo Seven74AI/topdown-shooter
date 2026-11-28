@@ -115,6 +115,16 @@ export function flare(sinceS: number): number {
   return sinceS >= 0 ? 1 - ramp(sinceS, 0, FLARE_S) : 0;
 }
 
+/** Review M2: a warning's additive light may cross its edge (slam 4.5 m, throw 3 m) by this bloom at most (not the flares). */
+export const WARN_BLOOM_M = 0.3;
+/**
+ * Review M2: the head's red pool is centred inward of the head so its edge stays at R + `WARN_BLOOM_M` (the page centred
+ * it on the head, lighting ~1 m past the danger edge for the whole countdown).
+ */
+export function headPoolRadius(R: number, poolM: number): number {
+  return Math.min(R - SD.headInM, R + WARN_BLOOM_M - poolM / 2);
+}
+
 /** The dial (SD-A, TH-R): the ticks lit at progress p (all of them from the hit on). */
 export function litTicks(p: number, n: number): number {
   return Math.max(0, Math.min(n, Math.floor(p * n)));

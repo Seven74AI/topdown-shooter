@@ -18,6 +18,7 @@ import {
   chevronWave,
   flare,
   headAngle,
+  headPoolRadius,
   litTicks,
   sparkAt,
   sparkCount,
@@ -250,10 +251,11 @@ export class BossWarnFx {
   private headAt(cx: number, cy: number, R: number, p: number, alpha: number, headM: number, poolM: number): void {
     if (p >= 1) return;
     const a = headAngle(p);
-    const hx = cx + Math.cos(a) * (R - SD.headInM);
-    const hy = cy + Math.sin(a) * (R - SD.headInM);
-    this.light.put(this.f.pool, hx, hy, 0, poolM, poolM, SD.headPoolA * alpha);
-    this.light.put(this.f.head, hx, hy, 0, headM, headM, alpha);
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const pr = headPoolRadius(R, poolM); // review M2: the pool inward, its edge at R + 0.3 m
+    this.light.put(this.f.pool, cx + ca * pr, cy + sa * pr, 0, poolM, poolM, SD.headPoolA * alpha);
+    this.light.put(this.f.head, cx + ca * (R - SD.headInM), cy + sa * (R - SD.headInM), 0, headM, headM, alpha);
   }
 
   /**
