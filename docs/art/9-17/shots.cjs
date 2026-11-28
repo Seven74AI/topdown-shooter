@@ -111,7 +111,7 @@ const SCENES = {
     for (const a of [0.05, 0.2, 0.3, 0.5]) await stillAt(p, `flight-${a.toFixed(2)}s`, t0, a);
     await p.close();
   },
-  async car(b, q = "stress=150&stressstage=3", tag = "") {
+  async car(b, q = "stress=150&stressstage=3&seed=2226546720", tag = "") {
     const p = await open(b, q);
     await p.waitForTimeout(2500);
     const fire = await p.evaluate(() => {
@@ -126,6 +126,12 @@ const SCENES = {
       await p.waitForTimeout(250 + k * 120);
       await p.evaluate(() => window.__game.loop.sleep());
       await p.screenshot({ path: `${OUT}/car${tag}-${k}.png` });
+      // the zone on screen (device px), for the brightness probe (review H1)
+      console.log(`car${tag}-${k} zone`, JSON.stringify(await p.evaluate(([x, y, r]) => {
+        const cam = window.__game.scene.getScene("Game").cameras.main;
+        const k = cam.zoom; // device px per metre (the zoom already counts the DPR)
+        return { cx: (x - cam.worldView.x) * k, cy: (y - cam.worldView.y) * k, rPx: r * k, pxPerM: k };
+      }, [fire.x, fire.y, fire.r])));
       const st = await p.evaluate(() => {
         const fv = window.__game.scene.getScene("Game").cityView.fireView;
         return { sprites: fv.atlasSprites(), edge: fv.brightEdgeExcess() };

@@ -49,7 +49,7 @@ the per-run fallback (9.6 B2), **no sim number changed** (blast radius, damage, 
    glint upper-left), sizes, arc (1.5 m, `lobArcM`), tumble (2.2 turns hand grenade, 1.6 bottle) unchanged; the launcher
    round's thin grey propellant trail (5 puffs, gone in 0.2 s; not on thrown items). The shadow is a **flat dark blob**
    of the item's footprint (sized from the relit body, the pin ring adds nothing), cool near-black (6, 8, 12): crisp and
-   dark on the ground (alpha 0.80, penumbra 12 %), 38 % wider, soft and pale (≈ 0.4) at the top of the arc, two blobs
+   dark on the ground (alpha 0.80, penumbra 12 %), 38 % wider, soft and pale (≈ 0.49 peak: 0.38 × 1.3, as on the page) at the top of the arc, two blobs
    cross-faded by height (no step), offset (0.35, 0.45) m per metre (today's), meeting the item on landing. No additive
    sprite. **The Molotov bottle** uses the same blob rule, and **its rag flame is tinted orange** (today an untinted white
    fire mask: `GrenadeView` rag, `RAG_FLAME_HZ` 14) and lights the bottle from the front (a small warm pool 0.9 m, MO-A /
@@ -235,10 +235,11 @@ Claude (Claude Code builder session, gds-dev-story), 2026-11-28.
 - **B1** one atlas (1.07 MB < 2 MB): no `fire2`.
 - **B2** `0x96989b` (above).
 - **B3 / B4 / B5** above.
-- **B6 (new)** FI-R's under-car soot stain is not drawn: the car is baked into the static layer (depth 0), so the
-  page's stain (drawn under the car on the page) lay OVER the car and blacked it out in the game (seen in the first
-  browser still). The bake's own scorch under a burning car (`drawCity`, `SCORCH_FULL_FRAC`) is the soot burnt into
-  the asphalt; the fuel stain and the burnt-cabin soot are drawn.
+- **B6 (new, reworked after review H1)** the soot under a burning car is the page's car-shaped stain, baked UNDER the
+  car (`drawCity.ts › carSoot`, the page's 70 puffs, seed 19, (len + 0.9) × (wid + 1.0) m along the car, 0.9) in place
+  of the round `scorch()` disc when the run draws the FI-R look (`CityScene.carSoot` = `fireView.atlas`). The fallback
+  look keeps the round scorch. (First version: no under-car stain at all, relying on the round scorch, which drew a
+  dark disc with the heat line as its bright rim: review H1.) The view draws the fuel stain and the burnt-cabin soot.
 - **B7 (new)** a generic `FrameLayer` (`render/fx/frameLayer.ts`, an `FxSink`) draws any atlas layout: images made
   lazily up to the layer's cap (the peak makes them once; no allocation after), sizes given for the full page canvas
   and scaled to the crop, `cropOrigin` placement. The layouts are pure (`fireLook.ts`, no Phaser, no allocation:
@@ -267,8 +268,9 @@ Claude (Claude Code builder session, gds-dev-story), 2026-11-28.
 
 - **Touches:** `render/ExplosionView.ts`, `render/grenadeFx.ts` (`BlastParticles` low, `Explosions.scorchLook`),
   `render/GrenadeView.ts` (`update` / constructor only: `drawThrowMarker` untouched), `render/city/FireView.ts`,
-  `render/city/CityView.ts` (the fire-ring block removed, the `setFires` callback and the `fireView.update` call; not
-  the rain block), `render/FlameView.ts`, `render/flameJet.ts` (`JetDraw.step`), new `render/fireLook.ts`,
+  `render/city/CityView.ts` (the fire-ring block removed, the `setFires` callback, the `fireView.update` call and
+  `carSoot` in the bake inputs; not the rain block), `render/city/drawCity.ts` (`CityScene.carSoot`, `carSoot()`; the
+  stage overlay's scorch line), `render/city/bakeTiles.test.ts`, `render/FlameView.ts`, `render/flameJet.ts` (`JetDraw.step`), new `render/fireLook.ts`,
   `render/fx/frameLayer.ts`, `render/fx/fxSink.ts`, `render/fx/atlas/fire.{webp,json}`,
   `docs/art/photoreal-5/src/atlas/fire.atlas.ts`, `docs/art/photoreal-5/src/fire-car.ts` (exports `fiRTextures`),
   tests, `docs/art/9-17/`, readability sheet / key 166–173, `docs/perf/epic-9-fx.md`.
@@ -294,6 +296,8 @@ Claude (Claude Code builder session, gds-dev-story), 2026-11-28.
 - apps/client/src/render/fx/atlas/fire.json (new)
 - apps/client/src/render/city/FireView.ts
 - apps/client/src/render/city/CityView.ts
+- apps/client/src/render/city/drawCity.ts
+- apps/client/src/render/city/bakeTiles.test.ts
 - docs/art/photoreal-5/src/atlas/fire.atlas.ts (new)
 - docs/art/photoreal-5/src/fire-car.ts
 - docs/art/9-17/ (new: shots.cjs and the stills)
@@ -303,6 +307,9 @@ Claude (Claude Code builder session, gds-dev-story), 2026-11-28.
 - _bmad-output/implementation-artifacts/9-17-photoreal-explosions-thrown-rounds-and-fire.md
 
 ### Change Log
+
+- 2026-11-28: review fixes (H1 car-shaped soot in the bake, L2 the 4-car / 8-blast perf row, N3 CityView comment,
+  N4 AC 4 text).
 
 - 2026-11-28: built (EX1-G, EX2-A, GR-R, FI-R, FS-A from the `fire` atlas; today's looks kept as the per-run
   fallback).

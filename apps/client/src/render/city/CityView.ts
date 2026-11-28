@@ -40,7 +40,6 @@ import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
 /** Depths (D5): the lit street 0; animated lights above barricades/turrets, below every character. */
 const STATIC_DEPTH = 0;
 const DYN_LIGHT_DEPTH = 4.32;
-/** Story 4.8 review M3: the fire ring and its embers lie on the ground: above blood (1), below barricades (3). */
 const VIGNETTE_DEPTH = 11.9;
 
 /**
@@ -255,6 +254,7 @@ export class CityView {
       collapseStyle: this.collapseStyle,
       powerOut: this.powerOut,
       lowFx: this.lowFx,
+      carSoot: this.fireView.atlas, // Story 9.17 review H1: car-shaped soot under FI-R's burning cars
     };
     const ls = LIGHT_PX_PER_M / MAP_PX_PER_M;
     for (const [canvas, draw] of [

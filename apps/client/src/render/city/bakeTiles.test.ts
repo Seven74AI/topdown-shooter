@@ -98,6 +98,22 @@ describe("random streams at the call sites (re-review L4)", () => {
     const notACar: CityScene = { ...cs, fires: cs.fires.map((f) => ({ ...f, target: "nothing" })) };
     expect(overlayLog(notACar)).not.toBe(overlayLog(cs)); // same scorch, but the car is drawn from its normal frame
   });
+  it("Story 9.17 review H1: with the FI-R look the soot under a burning car is car-shaped (no round scorch disc), under the car", () => {
+    const frames = new Map(packAtlas(downtownSpecs()).frames.map((f) => [f.name, f] as const));
+    const cs: CityScene = { ...downtownScene(3, 0b01001111), atlas: { canvas: null, frames } as unknown as CityScene["atlas"] };
+    const f = cs.fires[0]!;
+    const disc = `createRadialGradient(${f.x * 32},${f.y * 32},0,${f.x * 32},${f.y * 32},${f.radiusM * 32})`;
+    expect(overlayLog(cs)).toContain(disc); // today's look keeps the round scorch
+    const soot = overlayLog({ ...cs, carSoot: true });
+    expect(soot).not.toContain(disc);
+    expect(soot.split("\n").filter((l) => l.startsWith("createRadialGradient(")).length).toBeGreaterThanOrEqual(70); // the 70 soft puffs
+    const lines = soot.split("\n");
+    const lastPuff = lines.map((l, i) => (l.startsWith("createRadialGradient(") ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+    const carDraw = lines.findIndex((l, i) => i > lastPuff && l.startsWith("drawImage("));
+    expect(carDraw).toBeGreaterThan(lastPuff); // the car is drawn after (over) its soot
+    // a fire whose car isn't found falls back to the round scorch
+    expect(overlayLog({ ...cs, carSoot: true, fires: cs.fires.map((x) => ({ ...x, target: "nothing" })) })).toContain(disc);
+  });
 });
 
 describe("Story 9.14: the bake with the pre-rendered photoreal atlas", () => {

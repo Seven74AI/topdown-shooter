@@ -58,6 +58,11 @@ export interface CityScene {
   readonly powerOut?: boolean;
   /** `?fx=low`: CO4 puddles without reflections. */
   readonly lowFx?: boolean;
+  /**
+   * Story 9.17 (FI-R, review H1): true when the run draws the `fire` atlas look (`FireView.atlas`): the soot under a
+   * burning car is car-shaped (`carSoot`), not the round scorch, so no dark disc draws the damage circle.
+   */
+  readonly carSoot?: boolean;
 }
 
 /** Story 6.4: the dressing whose lights the bake draws (power out: `powerOff`, floodlights and fires are not dressing). */
@@ -934,6 +939,43 @@ function scorch(g: G, f: FireRecord): void {
   g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 
+/**
+ * Story 9.17 (FI-R, review H1): the soot burnt into the asphalt under a burning car, in the car's own shape (the page's
+ * `fire-car.ts` stain: 70 soft dark puffs, mulberry seed 19, over a 160 × 96 canvas drawn (len + 0.9) × (wid + 1.0) m
+ * at the car's centre, along its long side, at 0.9). Under the car (the bake draws the car after it). False when the
+ * fire's car isn't found (the round scorch is drawn then).
+ */
+function carSoot(g: G, cs: CityScene, f: FireRecord): boolean {
+  const car = cs.cover.find((c) => c.name === f.target);
+  if (!car) return false;
+  const w = car.maxX - car.minX;
+  const h = car.maxY - car.minY;
+  const along = w >= h;
+  const len = along ? w : h;
+  const wid = along ? h : w;
+  const SW = 160;
+  const SH = 96;
+  g.save();
+  g.translate(((car.minX + car.maxX) / 2) * P, ((car.minY + car.maxY) / 2) * P);
+  if (!along) g.rotate(Math.PI / 2);
+  g.scale(((len + 0.9) * P) / SW, ((wid + 1.0) * P) / SH);
+  g.translate(-SW / 2, -SH / 2);
+  g.globalAlpha = 0.9;
+  const r = mulberry(19);
+  for (let i = 0; i < 70; i++) {
+    const x = SW * (0.08 + r() * 0.84);
+    const y = SH * (0.15 + r() * 0.7);
+    const rad = 10 + r() * 18;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, `rgba(8,7,6,${0.1 + r() * 0.08})`);
+    gr.addColorStop(1, "rgba(8,7,6,0)");
+    g.fillStyle = gr;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  g.restore();
+  return true;
+}
+
 /** The map's whole area in map px (a bounds that culls nothing). */
 export function mapBounds(map: DistrictMap): Bounds {
   return { x0: 0, y0: 0, x1: map.widthM * P, y1: map.heightM * P };
@@ -1003,7 +1045,7 @@ export function drawOverlay(g: G, s: number, cs: CityScene, bd: Bounds): void {
     else castBoxShadow(g, s, o, shadowLenPx(heightOf(d, o)), 0.5);
   }
   hazards(g, cs);
-  for (const f of cs.fires) scorch(g, f);
+  for (const f of cs.fires) if (!(cs.carSoot && carSoot(g, cs, f))) scorch(g, f);
   ruinsUnder(g, cs, k, bd);
   for (const o of k.stageProps) if (boxIn(bd, o)) stageProp(g, cs, o);
   for (const o of k.blocks) {
