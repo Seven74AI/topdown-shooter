@@ -35,7 +35,7 @@ import { charBakeProgress } from "./city/charactersAtlas";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { BOSS_ANIM, BossAnim, type BossAnimInput } from "./bossAnim";
 import { BOSS_DUST, BossDust } from "./bossDust";
-import { urlOptions } from "../debug/urlOptions";
+import { fxLow } from "./fx/fxQuality";
 import { BOSS_HUD, HUD_FRAMES, HUD_RED, ensureHudWarnTextures, hudFlicker, hudFrameCssSize } from "./city/hudWarnArt";
 import {
   chargeLaneLook,
@@ -254,7 +254,7 @@ export class BossView {
   private bakeAllowed = false;
   private frameNo = 0;
   /** `?fx=low`: no sheen, half the dust (as the characters' caps halve). */
-  private readonly lowFx = urlOptions().lowFx;
+  private readonly lowFx = fxLow(); // Story 9.6: the one ?fx=low reader
   private lastDt = 0;
 
   constructor(

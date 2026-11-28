@@ -1,4 +1,5 @@
 import { FLAME_STEPS, FLAME_TINTS, FLAME_VARIANTS, SMOKE_PALETTES, SMOKE_TONES, SMOKE_VARIANTS, flameCoreFracOf, flameRampColor, flameReachUpOf, type SmokePalette } from "./fireSprites";
+import { halfCap } from "../fx/fxKitCore";
 
 /**
  * Story 4.12: the code-drawn fire as particles (designer pick: fire-lab panel "D — fuel flames, no
@@ -84,7 +85,8 @@ const BURN_FADE_S = 0.9;
 /** The lab survivor's radius: body spawn offsets scale from it. */
 const LAB_BODY_R = 0.4;
 
-export const halfCap = (cap: number, low: boolean): number => (low ? cap >> 1 : cap);
+// Story 9.6 (AC 4): one `?fx=low` halving for every effect (fxKitCore; fxQuality.halfCap reads fxLow() itself)
+export { halfCap };
 
 /** Seeded mulberry32 (cosmetic randomness: every client may differ, nothing reads it back). */
 export class FxRandom {

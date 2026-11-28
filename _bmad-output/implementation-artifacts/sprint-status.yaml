@@ -214,7 +214,7 @@ development_status:
   9-3-survivor-animations: backlog  # weapon-family, reload, downed poses on the 9.13 bodies; proposal pick first
   9-4-zombie-and-behemoth-animations: backlog  # attack + death animations of the zombies; proposal pick first (its Behemoth part moved to 9.15, 2026-11-26)
   9-5-gore-and-dismemberment: backlog  # photoreal via proposal pick; depends on 10.1 (gore setting)
-  9-6-effects: ready-for-dev  # RE-BASED 2026-11-28 (correct-course photoreal FX): the effects FOUNDATION (FX atlases, loader/fallback, fxKit, one ?fx=low source, perf harness); first of the group-5 stories
+  9-6-effects: done  # RE-BASED 2026-11-28 (correct-course photoreal FX): the effects FOUNDATION (FX atlases, loader/fallback, fxKit, one ?fx=low source, perf harness); first of the group-5 stories
   9-7-ui-art: backlog  # photoreal via proposal pick, from Lumen LF5
   9-8-ambience-and-audio-buses: backlog  # shrunk (readiness Q2): 3 buses, Breakdown loop, rain beds, 10.1 volumes; depends on 10.1
   9-9-adaptive-music: backlog
@@ -277,7 +277,7 @@ development_status:
   epic-13: in-progress
   13-1-native-ios-spike: done  # report docs/native/spike-13-1.md, green run 46159214584 @ 363bcd3; builder session_01CgLgPV2TCdmawgqNA1eWA1 started 2026-11-28 14:16 UTC, branch spike-13-1; story file 2026-11-28; Simulator only, no Apple account; local test server, never production
   13-10a-a-failed-texture-never-blacks-out-the-game: in-progress  # step 1 of 13.10 PULLED BEFORE v1 (designer 2026-11-28 "Ok go"); story file 2026-11-28; no protocol bump; touches canvasTexture.ts + GameScene generator guards (Epic 9 FX: keep API, trivial GameScene merge)
-  13-10-a-failed-texture-never-blacks-out-the-game: backlog  # added 2026-11-28 from spike F10; FIRST after 13.1; step 1 may be pulled before v1 (designer pick); gate for 13.2+: no black screen in 10 starts
+  13-10-a-failed-texture-never-blacks-out-the-game: backlog  # designer 2026-11-28: real-phone checks later (no Mac/PC until Monday); added 2026-11-28 from spike F10; FIRST after 13.1; step 1 may be pulled before v1 (designer pick); gate for 13.2+: no black screen in 10 starts
   13-2-app-shell-and-two-builds: backlog
   13-3-identity-and-storage-in-the-app: backlog
   13-4-server-address-origins-and-links: backlog

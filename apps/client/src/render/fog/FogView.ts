@@ -5,7 +5,7 @@ import { STAMP_CONE, type DarknessPlan } from "../darkness/darknessPlan";
 import { STAMP_PX, coneStampFor, lightStamps, type LightStampSet } from "../darkness/lightStamps";
 import { DARKNESS_DEPTH } from "../darkness/aboveDark";
 import type { ScreenFog } from "./screenFog";
-import { getSettings } from "../../settings/settings";
+import { fogSetting } from "../fx/fxQuality";
 import { rgbNumber, type GlLayer } from "../darkness/glLayer";
 import { refreshMirror } from "../city/canvasTexture";
 
@@ -243,7 +243,7 @@ export class FogView {
     f.fillRect(0, cy - R, Math.max(0, cx - R), 2 * R);
     f.fillRect(cx + R, cy - R, Math.max(0, w - cx - R), 2 * R);
     // CO2: two drifting noise layers thin the mask (`?fx=low`: plain haze).
-    if (look.noise && fogNoiseOn(this.lowFx, getSettings().fog)) {
+    if (look.noise && fogNoiseOn(this.lowFx, fogSetting())) {
       const tp = Math.max(8, Math.round(NOISE_TILE_M * k));
       if (tp !== this.tilePx) this.makeTile(tp);
       const pat = this.noisePattern;
@@ -341,7 +341,7 @@ export class FogView {
     if (h - cy - R > 0) f.fill(rgb, 1, 0, cy + R, w, h - cy - R);
     if (cx - R > 0) f.fill(rgb, 1, 0, cy - R, cx - R, 2 * R);
     if (w - cx - R > 0) f.fill(rgb, 1, cx + R, cy - R, w - cx - R, 2 * R);
-    if (look.noise && fogNoiseOn(this.lowFx, getSettings().fog)) {
+    if (look.noise && fogNoiseOn(this.lowFx, fogSetting())) {
       const tp = Math.max(8, Math.round(NOISE_TILE_M * k));
       for (let L = 0; L < 2; L++) {
         const ox = (((this.t * (NOISE_SPEED_MPS[L] as number) - vx) * k) % tp) + L * 37;
