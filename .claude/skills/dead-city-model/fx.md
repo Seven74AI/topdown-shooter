@@ -187,3 +187,12 @@ How a picked effect look gets from the proposal page into the game. The looks th
   Budget: FPS within 2 of master, and p95 not more than one display-tick step (16.7 ms) above master's p95 spread
   (p95 moves in 16.7 ms steps; a sub-ms bar can't be measured).
 - **Gallery:** `gallery/collect.ts` loads every FX atlas found and cuts its frames: nothing to add per family.
+- **Keep a page's sources few (9.21):** the drift check hashes every file the page pulls in, so a page imports small bake
+  modules (`telegraphs-tex.ts`, `telegraphs-art.ts`, `matter-r2-tex.ts`) and a frames-only game module
+  (`bossWarnFrames.ts`), never a whole card module (`telegraphs.ts` drags every card and other families' files in).
+  A game file that several pages pull in (`groundDamageArt.ts` via `relight.ts`: the street props atlas too) sends
+  every one of them to its tool after a change, even when no pixel moves: say so in the notes for the merge.
+- **Pictures that are the game's own code stay game code (9.21 B1):** the ground damage is baked at run time from
+  `drawGroundDamage` in slices of ≤ 6 ms at 4× CPU (`groundDamageBake.ts`: a 1-px read after each step makes the
+  canvas raster the step then, not in one late flush). A page that renders HUD text embeds the bundled face
+  (`@fontsource` woff2 as a data URL) so the plates match the game.
