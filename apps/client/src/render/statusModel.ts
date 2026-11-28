@@ -4,6 +4,7 @@ import {
   BOSS_STATE,
   ZOMBIE_TYPES,
   acidSpitOf,
+  activeSlot,
   buildingStats,
   circleInAcid,
   circleInFire,
@@ -14,6 +15,7 @@ import {
   shotBlockT,
   ticksFor,
   weaponIds,
+  weaponStats,
   type AreaPool,
   type Balance,
   type Building,
@@ -275,6 +277,30 @@ const MAX_TRAPS = 64;
 /** Module-level pass record of the players' `forEach` (no closure per frame). */
 const pass = { model: null as StatusModel | null, world: null as Readonly<World> | null, src: null as StatusSources | null, n: 0 };
 
+/** The flame's muzzle offset past the body (combat/flame.ts MUZZLE_OFFSET_M). */
+const MUZZLE_OFFSET_M = 0.1;
+
+/** Review M2, local: the World's flamers this frame as cones (`StatusModel.localCones`). */
+function visitFlamer(p: PlayerState): void {
+  const m = pass.model as StatusModel;
+  if (!p.flaming || p.status !== "alive" || m.localConeCount >= MAX_FLAME_CONES) return;
+  const st = weaponStats((pass.world as Readonly<World>).balance, activeSlot(p.loadout).weapon);
+  if (!st || st.kind !== "flame") return;
+  const c = m.localCones[m.localConeCount++] as FlameConeRec;
+  const off = p.radiusM + MUZZLE_OFFSET_M;
+  const half = ((st.coneDeg / 2) * Math.PI) / 180;
+  c.slot = p.flameSlot;
+  c.ox = p.x + p.facingX * off;
+  c.oy = p.y + p.facingY * off;
+  c.dirX = p.facingX;
+  c.dirY = p.facingY;
+  c.reachM = st.rangeM;
+  c.cosH = Math.cos(half);
+  c.sinH = Math.sin(half);
+  c.pulseTicks = Math.max(1, ticksFor(st.pulseS));
+  c.igniteTicks = st.igniteS > 0 ? ticksFor(st.igniteS) : 0;
+}
+
 function visitPlayer(p: PlayerState): void {
   (pass.model as StatusModel).player(p, pass.world as Readonly<World>, pass.src as StatusSources);
 }
@@ -369,6 +395,10 @@ export class StatusModel {
     pass.world = world;
     pass.src = src;
     pass.n = 0;
+    // Review M2: the flame cones survivors are tested against — solo / host from the World's flamers (exact), online
+    // the scene's (from the flame cues).
+    this.localConeCount = 0;
+    if (!src.online) world.players.forEach(visitFlamer);
     world.players.forEach(visitPlayer);
     this.playerCount = pass.n;
     pass.model = null;
@@ -377,6 +407,10 @@ export class StatusModel {
     this.updateBoss(world, src);
     this.updateZombies(world, src);
   }
+
+  /** Review M2: local flame cones this frame (`localConeCount` valid). */
+  readonly localCones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, pulseTicks: 1, igniteTicks: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
+  localConeCount = 0;
 
   /** Zombie slot `id` is under `s` (call only for an alive slot this frame). */
   zHas(id: number, s: StatusId): boolean {
@@ -429,11 +463,24 @@ export class StatusModel {
     const phase = world.run.phase;
     const hurtPhase = phase === "build" || phase === "wave";
     // Fire and acid hurt no protected body (8.1 D3): no icon while protected.
-    if (pt <= 0 && hurtPhase && (circleInFire(world.decay.fires, p.x, p.y, p.radiusM) || src.inMolotov(world, p.x, p.y, p.radiusM))) rec.set(STATUS.BURNING, NO_RING, 0);
+    // Review M2: a teammate's flame cone burns too (friendly fire, flame.ts `flamePlayer`: alive, in the cone, a clear
+    // line). The flamer's own body is behind its muzzle, so its own cone never covers it.
+    if (pt <= 0 && hurtPhase && (circleInFire(world.decay.fires, p.x, p.y, p.radiusM) || src.inMolotov(world, p.x, p.y, p.radiusM) || this.inFlameCone(world, src, p.x, p.y, p.radiusM)))
+      rec.set(STATUS.BURNING, NO_RING, 0);
     if (pt <= 0 && src.inAcid(world, p.x, p.y, p.radiusM)) rec.set(STATUS.ACID, NO_RING, 0);
     // B6 (the probe): healing shows while the HP the player SEES (rounded up, as on the wire) is below full. The sim
     // still heals the last fraction for ≤ 4 ticks; online that fraction is invisible, so both modes end on the full bar.
     if (hurtPhase && Math.ceil(p.hp) < p.maxHp && inHealReach(world, p.x, p.y, p.radiusM)) rec.set(STATUS.HEALING, NO_RING, 0);
+  }
+
+  private inFlameCone(world: Readonly<World>, src: StatusSources, x: number, y: number, r: number): boolean {
+    const n = src.online ? src.coneCount : this.localConeCount;
+    const list = src.online ? src.cones : this.localCones;
+    for (let i = 0; i < n; i++) {
+      const c = list[i];
+      if (c && coneCovers(world, c, x, y, r)) return true;
+    }
+    return false;
   }
 
   private updateBoss(world: Readonly<World>, src: StatusSources): void {

@@ -360,6 +360,23 @@ describe("status probe: online model vs server truth (Story 9.22 AC 3)", () => {
     expect(p.burningAtZero, "never an empty ring under a lit bit").toBe(0);
   });
 
+  it("review M2: a survivor walking through a teammate's flame cone (friendly fire) shows BURNING; the flamer never", () => {
+    const p = new Probe({ waves: noop, zombies: noop });
+    const p0 = addPlayer(p.server, "p0", 20, 20);
+    const p1 = addPlayer(p.server, "p1", 24, 17);
+    p0.hp = p1.hp = 1e9;
+    setLoadout(balance, p0.loadout, ["flamethrower", "pistol"]);
+    p.input("p0", { fire: true, aimX: 1, aimY: 0 });
+    for (let i = 0; i < 60; i++) {
+      p.input("p0", { fire: true, aimX: 1, aimY: 0 });
+      p.input("p1", { moveX: 0, moveY: 1 }); // walks south across the cone
+      p.tick();
+    }
+    log(p.report("friendly fire"));
+    expectAgree(p, "players:BURNING", false);
+    expect(p.local.players[0]?.has(STATUS.BURNING), "the flamer's own cone is behind it").toBe(false);
+  });
+
   it("a Crawler bite, a down and a revive, a return from a hold", () => {
     const p = new Probe({ waves: noop });
     const p0 = addPlayer(p.server, "p0", 30, 30);

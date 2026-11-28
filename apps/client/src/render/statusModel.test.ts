@@ -257,6 +257,28 @@ describe("status model, local survivors (Story 9.22 AC 3)", () => {
   });
 });
 
+describe("status model, friendly fire (review M2)", () => {
+  it("a teammate in my flame cone: BURNING (solo / host, from the World's flamer); not the flamer; not while protected", () => {
+    const { world, p0, model, run } = setup();
+    const p1 = addPlayer(world, "p1", p0.x + 3, p0.y);
+    p1.hp = p0.hp = 1e6;
+    setLoadout(balance, p0.loadout, ["flamethrower", "pistol"]);
+    setInput(world, "p0", { ...NEUTRAL_INPUT, seq: 1, fire: true, aimX: 1, aimY: 0 });
+    run();
+    expect(p0.flaming, "the sim flamed").toBe(true);
+    expect(rec(model, "p1").has(STATUS.BURNING)).toBe(true);
+    expect(rec(model, "p1").left[STATUS.BURNING]).toBe(NO_RING);
+    expect(rec(model, "p0").has(STATUS.BURNING)).toBe(false);
+    p1.protectTicks = 30;
+    model.update(world, worldStatusSources);
+    expect(rec(model, "p1").has(STATUS.BURNING), "protected: not hurt").toBe(false);
+    p1.protectTicks = 0;
+    setInput(world, "p0", { ...NEUTRAL_INPUT, seq: 2, fire: false });
+    run();
+    expect(rec(model, "p1").has(STATUS.BURNING), "the cone stopped").toBe(false);
+  });
+});
+
 describe("status model, the Behemoth (Story 9.22 AC 3, 6)", () => {
   it("STUNNED for exactly charge.stunS (40 ticks), the ring counting the stun's own clock", () => {
     const { world, model, run } = setup({ waves: noop });
