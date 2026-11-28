@@ -146,6 +146,13 @@ MZ-A, SG-G, TR-G, HT-G, BL-G, BT-G, ML-A, CS-A, BF-G, EX1-G, EX2-A (grey shock r
 cone, clipped at walls), FI-R, FS-A, BX-G, AC-N, GA-M, EV-R, RD-G, PD-G, RN-G, BD-R, SD-A, TH-R (crater 6 m), CL-A,
 CR-R, P1-G, GD-R, ST-A. The details and the designer's words are in `docs/art/photoreal-decisions.md`.
 
+- **Tune for the game's street, not the page's** (designer 2026-11-28, FI-R → "B"). A light added over the street
+  reads by its ratio to the street: the same glow that looked subtle on the page's brighter background (×1.16) read
+  as a hard circle on the stage-3 night street (×2.2). Before calling a light "as picked", measure the inside / at the
+  edge / outside rings in the game at the darkest stage it appears in, against the page, and show the designer a
+  zoomed side-by-side crop: full game frames of different scenes hide the difference ("I don't see any difference").
+  Also look for baked lights that stack under the new look (9.17: a warm disc to R in the city bake).
+
 
 ## FX 8. Into the game (Story 9.6, the foundation of 9.16–9.22)
 

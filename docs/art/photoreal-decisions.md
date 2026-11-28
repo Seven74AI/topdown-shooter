@@ -240,3 +240,9 @@ and the asset review in `docs/art/asset-review.md`.
   stories 9.6 (foundation), 9.16–9.22, all ready-for-dev. The seven build questions take the recommendations
   (designer: "Ok with your reco"; listed in the proposal). Builders start: 9.6, 9.18's sim part, 9.22's model.
 
+- **FI-R heat circle in the game: B, half strength** (designer 2026-11-28, "B"). Context: the Story 9.17 reviews found
+  the game's circle read much stronger than the page's: inside/outside 2.2× in the game vs 1.16× on the page. The
+  game's night street is about 5× darker than the page's background, so the same light stands out more. The dark
+  disc and the bake's extra warm disc were removed first; the designer then saw the remaining thin orange ring and
+  chose B over A (keep) and C (no ring). In the game, the heat glow alpha becomes 0.12 + 0.03 × flicker and the heat
+  line 0.11 + 0.09 × pulse (half of the page's 0.24 + 0.06 and 0.22 + 0.18); the page follows.
