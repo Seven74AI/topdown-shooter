@@ -131,3 +131,43 @@ describe("Story 9.21 review L9: a wipe during the bake", () => {
     expect(repairIfWiped(b, make)).toBe(false);
   });
 });
+
+import { DECAL_SENTINEL, decalBakeSteps } from "./groundDamageBake";
+
+/**
+ * Re-review round 1, LOW 1 (Story 9.21): the mark centres alone missed wipes inside a crater's later steps (a step after
+ * the dish repaints the centre). A sentinel pixel no step touches catches a wipe at ANY step.
+ */
+describe("Story 9.21 re-review LOW 1: a wipe at any step of the bake is caught", () => {
+  it("the sentinel is drawn first, outside every mark, and no later step changes it (stateful sweep over every step)", () => {
+    for (const s of decalSpecs()) {
+      const inside = DECAL_SENTINEL.x >= s.x && DECAL_SENTINEL.x < s.x + s.n && DECAL_SENTINEL.y >= s.y && DECAL_SENTINEL.y < s.y + s.n;
+      expect(inside).toBe(false);
+    }
+    const c = canvas(DECAL_TEX_W, DECAL_TEX_H);
+    const g = ctx(c);
+    const it = decalBakeSteps(g, make);
+    it.next(); // the first step draws the sentinel
+    const px = (): string => Array.from(g.getImageData(DECAL_SENTINEL.x, DECAL_SENTINEL.y, 1, 1).data).join(",");
+    const first = px();
+    expect(first.split(",")[3]).not.toBe("0");
+    let steps = 1;
+    while (!it.next().done) {
+      steps++;
+      expect(px()).toBe(first); // a wipe after this step would clear it, and nothing paints it back
+    }
+    expect(steps).toBeGreaterThan(600);
+  });
+
+  it("the reviewer's missed wipes (steps 446 and 606: inside the craters' late steps) are caught now", () => {
+    for (const k of [446, 606]) {
+      const b = newDecalBake(make);
+      for (let i = 0; i < k; i++) runDecalBake(b, 0);
+      b.canvas.width = DECAL_TEX_W; // wiped between two slices
+      while (!runDecalBake(b, Number.POSITIVE_INFINITY));
+      expect(decalsIntact(b.canvas)).toBe(false);
+      expect(repairIfWiped(b, make)).toBe(true);
+      expect(decalsIntact(b.canvas)).toBe(true);
+    }
+  });
+});

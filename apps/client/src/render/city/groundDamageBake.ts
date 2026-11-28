@@ -34,6 +34,12 @@ export const DECAL_FRAMES = {
 } as const;
 /** Main-thread budget per frame (ms): below 9.15's 6 ms slices. */
 export const DECAL_BAKE_MS_PER_FRAME = 3;
+/**
+ * Re-review LOW 2: the budget while a Behemoth warns or is on the street, so the bake normally lands before its first
+ * slam (0.24 s of work at 1× ≈ 30 frames, 0.7 s at 4× ≈ 90 frames, well inside the 4 s warning), still under a 60 fps
+ * frame on a desktop. No bake ever runs without a budget.
+ */
+export const DECAL_BAKE_MS_PRESENT = 8;
 
 interface DecalSpec {
   readonly name: string;
@@ -128,8 +134,17 @@ function blurCols(tmp: Float32Array, out: Float32Array, n: number): void {
   }
 }
 
-/** Every step of the whole texture: each mark drawn (clipped to its square), then relit. */
+/**
+ * Re-review LOW 1: a 1-px sentinel in the texture's free corner (under the slams, right of the craters), drawn first and
+ * touched by no other step: a wipe at any step of the sliced bake clears it, and nothing paints it back.
+ */
+export const DECAL_SENTINEL = { x: DECAL_TEX_W - 1, y: DECAL_TEX_H - 1 } as const;
+
+/** Every step of the whole texture: the sentinel, then each mark drawn (clipped to its square), then relit. */
 export function* decalBakeSteps(g: CanvasRenderingContext2D, make: () => HTMLCanvasElement = () => document.createElement("canvas")): Generator<void, void, void> {
+  g.fillStyle = "#fff";
+  g.fillRect(DECAL_SENTINEL.x, DECAL_SENTINEL.y, 1, 1);
+  yield;
   for (const s of decalSpecs()) {
     g.save();
     g.beginPath();
@@ -197,10 +212,11 @@ export function runDecalBake(b: DecalBake, budgetMs: number, now: () => number =
   return b.steps === null;
 }
 
-/** Review L9: every mark's centre is opaque once baked (the dish and its soot); one read transparent = the canvas was wiped. */
+/** Review L9 / re-review LOW 1: the sentinel and every mark's centre are opaque once baked; one read transparent = the canvas was wiped. */
 export function decalsIntact(c: HTMLCanvasElement): boolean {
   const g = c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D | null;
   if (!g) return false;
+  if ((g.getImageData(DECAL_SENTINEL.x, DECAL_SENTINEL.y, 1, 1).data[3] ?? 0) === 0) return false; // re-review LOW 1
   for (const s of decalSpecs()) if ((g.getImageData(s.x + (s.n >> 1), s.y + (s.n >> 1), 1, 1).data[3] ?? 0) === 0) return false;
   return true;
 }
