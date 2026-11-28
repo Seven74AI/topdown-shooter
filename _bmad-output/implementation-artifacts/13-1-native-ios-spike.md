@@ -4,7 +4,7 @@ baseline_commit: 1664483
 
 # Story 13.1: Native spike (iOS Simulator, branch only)
 
-Status: ready-for-dev
+Status: review
 
 (Written 2026-11-28 with `gds-create-story` from the real code at `1664483`, after `sprint-change-proposal-2026-11-28-native-ios.md` (approved by the designer 2026-11-28). **A spike:** its code lives on branch `spike-13-1` and is **never merged**. Only the report and its screenshots land on master (docs-only push, AGENTS.md §2). Time box: **one builder day**. If a check can't be done in the box, record it as "not run" with the reason; don't stretch the box. **No Apple account is needed:** the app is built unsigned for the iOS Simulator.)
 
@@ -52,12 +52,12 @@ Expected outcomes are from reading the code at `1664483` (proposal §1, E1–E7)
 
 ## Tasks / Subtasks
 
-- [ ] T1 Branch and workspace (B2): `git switch -c spike-13-1` from master; `apps/ios/package.json`; `capacitor.config.ts` (`appId: "io.sevend.hordes.spike"`, `appName: "Hordes"`, `webDir: "../client/dist"`); `npx cap add ios`; landscape only in `Info.plist`. Commit the generated `apps/ios/ios/` project (it is small; CI needs it).
-- [ ] T2 Workflow (B3, AC 1): `.github/workflows/ios-spike.yml`: checkout, setup-node from `.nvmrc`, `npm ci`, build, `cap sync`, `xcodebuild`, Simulator boot / install / launch / screenshot, artifacts (screenshots, log stream, `.app` size). Get it green with F1 alone before adding the scripted checks.
-- [ ] T3 Spike hooks (B4): `VITE_SPIKE` script runner in `main.ts`, every line marked `// SPIKE-13-1`, `SPIKE13 ` log lines. Keep it out of the release cheat scan's way: the spike build is not a release (`release:check` is not part of this workflow).
-- [ ] T4 Test server and bot (B5): start the server and the bot in the workflow (reuse `browserSmoke.ts`'s boot code if it is quicker to import than to copy); F6 runs (a) and (b).
-- [ ] T5 Checks F1–F10 (AC 2): one workflow run can do all of them; a second run for F6 (b) is fine.
-- [ ] T6 Report (AC 4, 5): write `docs/native/spike-13-1.md` from the template, copy the screenshots, and push docs-only to master. Push the branch. Then `send_message` to `@parent` with the report link, the workflow run link and the branch head.
+- [x] T1 Branch and workspace (B2): `git switch -c spike-13-1` from master; `apps/ios/package.json`; `capacitor.config.ts` (`appId: "io.sevend.hordes.spike"`, `appName: "Hordes"`, `webDir: "../client/dist"`); `npx cap add ios`; landscape only in `Info.plist`. Commit the generated `apps/ios/ios/` project (it is small; CI needs it).
+- [x] T2 Workflow (B3, AC 1): `.github/workflows/ios-spike.yml`: checkout, setup-node from `.nvmrc`, `npm ci`, build, `cap sync`, `xcodebuild`, Simulator boot / install / launch / screenshot, artifacts (screenshots, log stream, `.app` size). Get it green with F1 alone before adding the scripted checks.
+- [x] T3 Spike hooks (B4): `VITE_SPIKE` script runner in `main.ts`, every line marked `// SPIKE-13-1`, `SPIKE13 ` log lines. Keep it out of the release cheat scan's way: the spike build is not a release (`release:check` is not part of this workflow).
+- [x] T4 Test server and bot (B5): start the server and the bot in the workflow (reuse `browserSmoke.ts`'s boot code if it is quicker to import than to copy); F6 runs (a) and (b).
+- [x] T5 Checks F1–F10 (AC 2): one workflow run can do all of them; a second run for F6 (b) is fine.
+- [x] T6 Report (AC 4, 5): write `docs/native/spike-13-1.md` from the template, copy the screenshots, and push docs-only to master. Push the branch. Then `send_message` to `@parent` with the report link, the workflow run link and the branch head.
 
 ## Dev Notes
 
@@ -108,8 +108,41 @@ Light review (one checker, AGENTS.md §3): every result in the report matches th
 
 ### Agent Model Used
 
+Claude (cloud builder session, `gds-dev-story`), 2026-11-28.
+
 ### Debug Log References
+
+- Workflow runs on `spike-13-1` (`.github/workflows/ios-spike.yml`, `macos-26`): #1 invalid YAML (a colon in a step name); #2 built, but the app was refused at launch ("denied by service delegate (SBMainWorkspace)": an unsigned arm64 app on the Apple-silicon Simulator); #3 first full run after the ad-hoc `codesign --sign -` (failed only on the runner's own checks); #4 green, run 46157257802 @ `0ba477a`; **#5 green, run 46159214584 @ `363bcd3` (the report's run)**.
+- The artifact store (`*.blob.core.windows.net`) is refused by the builder container's proxy, so the workflow also prints its results and shrunk screenshots into the job log; they were extracted with `gh run view --log`.
+- Local dry runs of the spike script + runner against a local server in headless Chromium (no Simulator) before each push: create → bot joins → build → shop tap → wave 1 all worked.
 
 ### Completion Notes List
 
+- T1: `apps/ios` workspace (Capacitor 8.6.3, `@capacitor/preferences` 8.0.1, exact pins), `capacitor.config.json` (JSON instead of `.ts`: no TS loader needed in CI), `npx cap add ios` → SPM project (no CocoaPods), Info.plist landscape-only on iPhone plus `NSAllowsLocalNetworking` for the http test server. All on `spike-13-1`.
+- T2: the workflow builds, `cap sync`s, `xcodebuild`s for the Simulator with `CODE_SIGNING_ALLOWED=NO`, then **ad-hoc signs** (B3 correction: unsigned does not launch), boots an iPhone 17 Pro (iOS 26.5), installs, runs the checks, greps for the production host, uploads + dumps results. `hordes.sevend.io` is blackholed in `/etc/hosts`.
+- T3: `apps/client/src/spike13.ts` + one line in `main.ts` (both `// SPIKE-13-1`, built in only with `VITE_SPIKE`). Instead of a fixed `VITE_SPIKE=<script>`, the app polls a control server on the runner for commands (`probe`, `create`, `lobby_ready`, `start`, `build_ready`, `shop`, `state`, `goto`, `stress`), and reports through `SPIKE13` stdout lines and a POST back. B4 allows another way if it's faster; this one needs one build for every check.
+- T4: `tools/spike13/runner.ts` boots `apps/server` as `browserSmoke.ts` does (local, temp PGlite, `SPIKE13=1` turns on a request/Origin log in `net/httpGuard.ts`, marked `// SPIKE-13-1`), runs the bot (`BotClient`) when the app reports its room code, and restarts the server with `PUBLIC_ORIGIN=https://hordes.sevend.io` for F6 (b).
+- T5: all F1–F10 recorded in one run (phases A online, B relaunch + PUBLIC_ORIGIN, D solo Practice, C stress). The shop still (F9) was not captured (the page was too slow for the timed tap, then the texture failure); recorded as not taken.
+- T6: report `docs/native/spike-13-1.md` + 8 stills `docs/native/spike-13-1/*.png` (rotated to landscape, 1400 px wide), docs-only push to master. Branch `spike-13-1` pushed and left; no PR.
+- Main finding: an intermittent `InvalidStateError` from `getImageData` while creating a code-drawn texture (5 of 7 game starts), then WebGL context losses and a black screen. Proposed new story 13.10 (real-iPhone check + canvas-memory budget) before 13.2. Confirmed fixes for 13.3 (cookie never reaches the server; delete/login/settings are cookie-only), 13.4 (WebSocket and account routes refuse `capacitor://localhost`; `parseAllowedOrigins` throws on it; share link `capacitor://localhost/j/…`), 13.6 (install hint visible in the app), and small layout fixes (lobby under the Dynamic Island, start screen cut at 402 px).
+- No tests and no `gate:fast`: a spike whose code is never merged (story: "What this is not").
+
 ### File List
+
+On branch `spike-13-1` (never merged):
+- `.github/workflows/ios-spike.yml` (new)
+- `apps/ios/package.json`, `apps/ios/capacitor.config.json`, `apps/ios/ios/**` (new, generated by `cap add ios`; Info.plist edited)
+- `apps/client/src/spike13.ts` (new), `apps/client/src/main.ts` (one `// SPIKE-13-1` line)
+- `apps/server/src/net/httpGuard.ts` (`// SPIKE-13-1` request log behind `SPIKE13`)
+- `tools/spike13/runner.ts` (new)
+- `package-lock.json` (the `apps/ios` workspace)
+
+On master (docs-only):
+- `docs/native/spike-13-1.md` (new)
+- `docs/native/spike-13-1/*.png` (new, 8 files)
+- `_bmad-output/implementation-artifacts/13-1-native-ios-spike.md` (this record, Status: review)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (13-1 → review)
+
+### Change Log
+
+- 2026-11-28: spike built and run (5 workflow runs, #5 green); report and stills on master; Status → review.
