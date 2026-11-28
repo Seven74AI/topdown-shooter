@@ -227,7 +227,7 @@ export function displayLevel(warnP: number, flicker: number): number {
 export const P1_BAR = { insetCss: 8, gapCss: 2, hCss: 3, color: 0xff5a44, trackColor: 0xff4632, trackA: 0.35 } as const;
 
 /** The Behemoth's world depths (`BossView`): its body, and the decals on the street. */
-export const BOSS_DEPTH = { body: 6.2, decal: 1.6 } as const;
+export const BOSS_DEPTH: Readonly<{ body: number; decal: number }> = { body: 6.2, decal: 1.6 };
 
 /** BD-R (AC 7). */
 export const BD = {
