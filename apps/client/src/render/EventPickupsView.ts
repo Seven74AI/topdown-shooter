@@ -5,6 +5,9 @@ import { aboveDarkness } from "./darkness/aboveDark";
 import { dashedCircle } from "./dashes";
 import { NPC_PIN_LIFT_M, type EventMarkerLook } from "./eventMarkers";
 import { EVENT_ARROW_TIP_FRAC, EVENT_ARROW_TIP_OFFSET } from "./eventArrow";
+import { fxAtlasReady } from "./fx/fxAtlases";
+import { fxLow, halfCap } from "./fx/fxQuality";
+import { AMBIENT, ambientImage, cropScale } from "./fx/ambientAtlas";
 
 /**
  * Stories 6.9 + 6.10 (GL1, SD2 + SD3, SV1–SV3, white flag): the parts of the gas leak, the supply
@@ -44,6 +47,26 @@ const DASH_M = 0.5;
 /** Review L6: under the survivors' rings (8.5) and bodies (10): a player on the crate stays visible. */
 export const CRATE_DEPTH = 8.4;
 const SLOT_IDS = [0, 1, 2, 3].map((s) => playerIdOfSlot(s) ?? "");
+/**
+ * Story 9.20 (AC 1, EV-A): the photoreal plumes and flare from the `ambient` atlas (matter.ts › evDraw's numbers): the
+ * vapour leaves fast and hangs (×0.6 of its free flight, eased), the signal smoke rises 0.5 m off the flare then bends
+ * with its drift (B5: EV-A keeps today's up-right drift), lit billows turned by a seeded angle. The flare: a dark stick
+ * with a white-hot green head (FLARE_STICK) and two ADD glows (a 2.4 m pool, a 0.35 m head), flickering.
+ */
+const VAPOUR_FRAMES = ["fx_ambient_vapour_0", "fx_ambient_vapour_1"] as const;
+const SMOKE_FRAMES = ["fx_ambient_smoke_0", "fx_ambient_smoke_1", "fx_ambient_smoke_2"] as const;
+const FLARE_STICK = "fx_ambient_flare_stick";
+const FLARE_LIGHT = "fx_ambient_flare_light";
+/** The stick picture is 48 × 24 px for the 0.6 m flare (its head is the right end). */
+const FLARE_M = 0.6;
+const FLARE_ROT = -0.35;
+const FLARE_POOL_M = 2.4;
+const FLARE_HEAD_M = 0.35;
+const FLARE_POOL_A = 0.32;
+const FLARE_HEAD_A = 0.9;
+const VAPOUR_ALPHA = 0.6;
+const SMOKE_ALPHA = 0.85;
+const SMOKE_LIFT_M = 0.5;
 
 interface Puff {
   img: Phaser.GameObjects.Image;
@@ -51,6 +74,12 @@ interface Puff {
   life: number;
   vx: number;
   vy: number;
+  /** Story 9.20: where it left from, its seeded turn and size, its crop scale. */
+  x0: number;
+  y0: number;
+  rot: number;
+  k: number;
+  crop: { x: number; y: number };
 }
 
 const GAS_LEAK = EVENT_KINDS.indexOf("gas_leak");
@@ -84,6 +113,12 @@ export class EventPickupsView {
   private shownLabel = "";
   private shownNpcLabel = "";
   private seed = 7;
+  /** Story 9.20: the EV-A look this run (`fxAtlasReady` once, at creation); `?fx=low` halves the rates and caps. */
+  readonly photo: boolean;
+  private readonly rateK: number;
+  private readonly flareStick: Phaser.GameObjects.Image | null = null;
+  private readonly flarePool: Phaser.GameObjects.Image | null = null;
+  private readonly flareHead: Phaser.GameObjects.Image | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -106,8 +141,31 @@ export class EventPickupsView {
     this.flagPin = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.pinFlag).setDisplaySize((PIN_M * PIN_W) / PIN_H, PIN_M).setOrigin(0.5, PIN_TIP_Y / PIN_H).setVisible(false), "marker");
     this.flagArrow = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.arrowFlag).setDisplaySize(ARROW_M, ARROW_M).setVisible(false), "marker");
     this.flagTip = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.arrowTipWhite).setDisplaySize(ARROW_M * 0.5, ARROW_M * 0.5).setVisible(false), "marker");
-    for (let i = 0; i < fx.maxGasParticles; i++) this.gas.push({ img: aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.vapour).setVisible(false), "pickup"), age: 1, life: 1, vx: 0, vy: 0 });
-    for (let i = 0; i < fx.maxFlareParticles; i++) this.smoke.push({ img: aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.smoke).setVisible(false), "pickup"), age: 1, life: 1, vx: 0, vy: 0 });
+    const low = fxLow();
+    this.rateK = low ? 0.5 : 1;
+    this.photo = fxAtlasReady(scene, AMBIENT);
+    const nGas = halfCap(fx.maxGasParticles);
+    const nSmoke = halfCap(fx.maxFlareParticles);
+    const puff = (img: Phaser.GameObjects.Image, crop: { x: number; y: number }): Puff => ({ img, age: 1, life: 1, vx: 0, vy: 0, x0: 0, y0: 0, rot: 0, k: 1, crop });
+    if (this.photo) {
+      for (let i = 0; i < nGas; i++) {
+        const f = VAPOUR_FRAMES[i % 2] as string;
+        this.gas.push(puff(aboveDarkness(ambientImage(scene, f, 0), "pickup"), cropScale(f, { x: 1, y: 1 })));
+      }
+      for (let i = 0; i < nSmoke; i++) {
+        const f = SMOKE_FRAMES[i % 3] as string;
+        this.smoke.push(puff(aboveDarkness(ambientImage(scene, f, 0), "pickup"), cropScale(f, { x: 1, y: 1 })));
+      }
+      const sk = cropScale(FLARE_STICK, { x: 1, y: 1 });
+      const lk = cropScale(FLARE_LIGHT, { x: 1, y: 1 });
+      this.flarePool = ambientImage(scene, FLARE_LIGHT, CRATE_DEPTH - 0.015).setBlendMode(1).setDisplaySize(FLARE_POOL_M * lk.x, FLARE_POOL_M * lk.y);
+      this.flareStick = ambientImage(scene, FLARE_STICK, CRATE_DEPTH - 0.01).setDisplaySize(FLARE_M * sk.x, FLARE_M * 0.5 * sk.y).setRotation(FLARE_ROT);
+      this.flareHead = ambientImage(scene, FLARE_LIGHT, CRATE_DEPTH - 0.005).setBlendMode(1).setDisplaySize(FLARE_HEAD_M * lk.x, FLARE_HEAD_M * lk.y);
+    } else {
+      const one = { x: 1, y: 1 };
+      for (let i = 0; i < nGas; i++) this.gas.push(puff(aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.vapour).setVisible(false), "pickup"), one));
+      for (let i = 0; i < nSmoke; i++) this.smoke.push(puff(aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.smoke).setVisible(false), "pickup"), one));
+    }
   }
 
   private rand(): number {
@@ -156,7 +214,7 @@ export class EventPickupsView {
         this.marks.arc(a.x, a.y, ARC_R_M, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * look.arc, false);
         this.marks.strokePath();
       }
-      this.gasAcc += GAS_PER_S * dtS;
+      this.gasAcc += GAS_PER_S * this.rateK * dtS;
       while (this.gasAcc >= 1) {
         this.gasAcc--;
         const p = this.gas[this.nextGas] as Puff;
@@ -167,17 +225,34 @@ export class EventPickupsView {
         p.life = GAS_LIFE_S * (0.7 + this.rand() * 0.5);
         p.vx = Math.cos(ang) * sp;
         p.vy = Math.sin(ang) * sp;
-        p.img.setPosition(a.x - 0.5 + (this.rand() - 0.5) * 0.2, a.y + (this.rand() - 0.5) * 0.2).setVisible(true);
+        p.x0 = a.x - 0.5 + (this.rand() - 0.5) * 0.2;
+        p.y0 = a.y + (this.rand() - 0.5) * 0.2;
+        p.rot = this.rand() * 6;
+        p.k = 0.9;
+        p.img.setPosition(p.x0, p.y0).setVisible(true);
       }
     } else this.gasAcc = 0;
-    stepPuffs(this.gas, dtS, PUFF_M, 0.7);
+    if (this.photo) stepVapour(this.gas, dtS);
+    else stepPuffs(this.gas, dtS, PUFF_M, 0.7);
 
     // ---- supply drop (SD2 + SD3)
-    this.flare.setVisible(crateOn);
+    this.flare.setVisible(crateOn && !this.photo);
+    if (this.flareStick && this.flarePool && this.flareHead) {
+      this.flareStick.setVisible(crateOn);
+      this.flarePool.setVisible(crateOn);
+      this.flareHead.setVisible(crateOn);
+      if (crateOn) {
+        // the flare burns: a flickering pool of green light round it, the white-hot head on the stick's right end
+        const fl = 0.85 + 0.15 * Math.sin(clockS * 23) * Math.sin(clockS * 7.3);
+        this.flareStick.setPosition(a.x + 0.5, a.y + 0.4);
+        this.flarePool.setPosition(a.x + 0.75, a.y + 0.4).setAlpha(FLARE_POOL_A * fl);
+        this.flareHead.setPosition(a.x + 0.5 + 0.25 * Math.cos(FLARE_ROT), a.y + 0.4 + 0.25 * Math.sin(FLARE_ROT)).setAlpha(FLARE_HEAD_A * fl);
+      }
+    }
     if (crateOn) {
       this.flare.setPosition(a.x + 0.5, a.y + 0.4);
       if (a.phase === EVENT_PHASE.FLARE) {
-        this.smokeAcc += SMOKE_PER_S * dtS;
+        this.smokeAcc += SMOKE_PER_S * this.rateK * dtS;
         while (this.smokeAcc >= 1) {
           this.smokeAcc--;
           const p = this.smoke[this.nextSmoke] as Puff;
@@ -186,11 +261,16 @@ export class EventPickupsView {
           p.life = SMOKE_LIFE_S * (0.7 + this.rand() * 0.5);
           p.vx = 0.35 + (this.rand() - 0.5) * 0.4;
           p.vy = -0.3 + (this.rand() - 0.5) * 0.4;
-          p.img.setPosition(a.x + 0.55, a.y + 0.4).setVisible(true);
+          p.x0 = a.x + 0.55;
+          p.y0 = a.y + 0.4;
+          p.rot = this.rand() * 6;
+          p.k = 0.85 + 0.3 * this.rand();
+          p.img.setPosition(p.x0, p.y0).setVisible(true);
         }
       }
     }
-    stepPuffs(this.smoke, dtS, PUFF_M * 1.2, 0.75);
+    if (this.photo) stepSmoke(this.smoke, dtS);
+    else stepPuffs(this.smoke, dtS, PUFF_M * 1.2, 0.75);
     const falling = crateOn && look.crateFall >= 0;
     const down = crateOn && look.crateDown;
     this.crate.setVisible(falling || down);
@@ -288,6 +368,48 @@ function stepPuffs(pool: Puff[], dtS: number, sizeM: number, alpha: number): voi
     const u = Math.min(1, p.age / p.life);
     const s = sizeM * (0.5 + u * 1.3);
     p.img.setPosition(p.img.x + p.vx * dtS, p.img.y + p.vy * dtS).setDisplaySize(s, s).setAlpha(alpha * (1 - u));
+  }
+}
+
+/**
+ * Story 9.20 (EV-A): the gas jet leaves fast and hangs (0.6 × its free flight, eased out), grows, fades in fast.
+ * Exported for tests (pure over the puff records).
+ */
+export function stepVapour(pool: Puff[], dtS: number): void {
+  for (const p of pool) {
+    if (p.age >= p.life) {
+      if (p.img.visible) p.img.setVisible(false);
+      continue;
+    }
+    p.age += dtS;
+    const u = Math.min(1, p.age / p.life);
+    const ease = (1 - (1 - u) * (1 - u)) * p.life * 0.6;
+    const s = PUFF_M * (0.5 + u * 1.3) * p.k;
+    p.img
+      .setPosition(p.x0 + p.vx * ease, p.y0 + p.vy * ease)
+      .setDisplaySize(s * p.crop.x, s * p.crop.y)
+      .setRotation(p.rot)
+      .setAlpha(VAPOUR_ALPHA * (1 - u) * Math.min(1, u * 8));
+  }
+}
+
+/** Story 9.20 (EV-A): the signal smoke rises off the flare (0.5 m, eased over half its life) while it drifts, then hangs. */
+export function stepSmoke(pool: Puff[], dtS: number): void {
+  for (const p of pool) {
+    if (p.age >= p.life) {
+      if (p.img.visible) p.img.setVisible(false);
+      continue;
+    }
+    p.age += dtS;
+    const u = Math.min(1, p.age / p.life);
+    const r = Math.min(1, u * 2);
+    const lift = SMOKE_LIFT_M * (1 - (1 - r) * (1 - r));
+    const s = PUFF_M * 1.2 * (0.5 + u * 1.3) * p.k;
+    p.img
+      .setPosition(p.x0 + p.vx * p.age, p.y0 + p.vy * p.age - lift)
+      .setDisplaySize(s * p.crop.x, s * p.crop.y)
+      .setRotation(p.rot + p.age * 0.3)
+      .setAlpha(SMOKE_ALPHA * (1 - u) * Math.min(1, u * 10));
   }
 }
 

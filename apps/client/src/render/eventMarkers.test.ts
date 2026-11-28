@@ -50,10 +50,14 @@ describe("Story 6.8 event markers (AC 12, F1, D10)", () => {
     const out = createEventMarkerLook();
     eventMarkerLook(w, 60, 0, 10, 24, 13.5, 1, out);
     expect(out).toMatchObject({ visible: true, chevrons: true, lane: 0, pulse: true, x: 1, y: 16 });
+    expect(out.stampedeS).toBeCloseTo(0.5); // Story 9.20: the arrow's clock, 10 ticks into the warning
     Object.assign(s, { eventPhase: EVENT_PHASE.RUNNING, eventPhaseTick: 110 });
     mirrorSpecialEvent(w, s);
+    eventMarkerLook(w, 112, 0, 10, 24, 13.5, 1, out);
+    expect(out.stampedeS).toBeCloseTo(3.1); // the release runs on 0.3 s into RUNNING (warningS 3 + 0.1)
     eventMarkerLook(w, 120, 0, 10, 24, 13.5, 1, out);
     expect(out.chevrons).toBe(false);
+    expect(out.stampedeS).toBe(-1);
     Object.assign(s, { eventKind: 255 });
     mirrorSpecialEvent(w, s);
     expect(eventMarkerLook(w, 130, 0, 10, 24, 13.5, 1, out).visible).toBe(false);

@@ -1,5 +1,6 @@
 import { EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, crateOutcome, playerSlotOf, romanLevel, ticksFor, weaponIds, weaponName, type Balance, type CrateOutcome, type SimEvent, type World } from "@topdown/shared";
 import { edgeArrow } from "./edgeArrow";
+import { ARROW_FADE_S } from "./stampedeArrow";
 import { EVENT_AMBER, EVENT_GAS, EVENT_WHITE } from "./city/eventArt";
 
 /**
@@ -30,6 +31,11 @@ export interface EventMarkerLook {
   /** Stampede warning: chevrons + dust down lane `lane`. */
   chevrons: boolean;
   lane: number;
+  /**
+   * Story 9.20 (EV-R): seconds since the stampede's warning started (fractional, from the server tick): the arrow's
+   * clock. Runs on 0.3 s into RUNNING (the arrow's release, `ARROW_FADE_S`); −1 otherwise.
+   */
+  stampedeS: number;
   edge: { visible: boolean; x: number; y: number; angle: number };
   /** Stories 6.9 / 6.10: the pin's icon. */
   icon: "bell" | "bang" | "flame" | "gun" | "person";
@@ -62,6 +68,7 @@ export function createEventMarkerLook(): EventMarkerLook {
     blinkOn: false,
     chevrons: false,
     lane: -1,
+    stampedeS: -1,
     edge: { visible: false, x: 0, y: 0, angle: 0 },
     icon: "bell",
     label: "",
@@ -125,6 +132,7 @@ export function eventMarkerLook(world: Readonly<World>, serverTick: number, vx: 
   out.blinkOn = false;
   out.chevrons = false;
   out.lane = -1;
+  out.stampedeS = -1;
   out.edge.visible = false;
   out.icon = "bell";
   out.label = "";
@@ -154,6 +162,9 @@ export function eventMarkerLook(world: Readonly<World>, serverTick: number, vx: 
     out.lane = a.lane;
     out.pulse = a.phase === EVENT_PHASE.WARNING;
     out.chevrons = a.phase === EVENT_PHASE.WARNING && a.lane >= 0;
+    // Story 9.20 (EV-R): the arrow's clock; the RUNNING phase starts when the warning ends (warningS)
+    if (a.lane >= 0 && a.phase === EVENT_PHASE.WARNING) out.stampedeS = sincePhase / TICK_HZ;
+    else if (a.lane >= 0 && a.phase === EVENT_PHASE.RUNNING && sincePhase / TICK_HZ < ARROW_FADE_S) out.stampedeS = ev.stampede.warningS + sincePhase / TICK_HZ;
   } else if (a.kind === GAS_LEAK) {
     // G1 / G4: the ring from the start, the countdown arc from the server's phase tick (ends on the blast).
     out.icon = "flame";

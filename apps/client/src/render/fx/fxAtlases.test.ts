@@ -107,9 +107,12 @@ describe("Story 9.6: FX atlas loader", () => {
     ]);
   });
 
-  it("the build itself ships no family atlas in 9.6 (no first-load download added)", () => {
+  it("the build ships only the 9.16–9.22 families' atlases (Story 9.20: `ambient` is the first), each JSON with its image", () => {
     setFxCatalogueForTests(null);
-    expect(fxFamilies()).toEqual([]);
+    const known = ["gunfire", "fire", "molotov", "matter", "ambient", "boss", "status"];
+    expect(fxFamilies().length).toBeGreaterThan(0);
+    expect(fxFamilies().every((f) => known.includes(f))).toBe(true);
+    expect(fxFamilies()).toContain("ambient");
   });
 
   it("starts every download once, in the background (create: the loader is started; nothing waits)", () => {

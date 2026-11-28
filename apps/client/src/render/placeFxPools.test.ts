@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadBalance } from "@topdown/shared";
-import { DustPool, TabPool } from "./placeFxPools";
+import { DustPool, PD_ALONG, TabPool, THUD_CHIP_REST_S, THUD_LIFE_S, THUD_SHADOW_S, ThudPool } from "./placeFxPools";
 import { DROP_FROM_M, DUST_ALPHA, DUST_LIFE_S, DUST_PER_PUFF, TAB_LIFE_MS } from "./placeFeel";
 
 const fx = loadBalance().controls.fx;
@@ -98,5 +98,79 @@ describe("Story 5.23 (re-review nit): a reused slot forgets the old building's '
     t.add(999, 0, 0, 1, 10, 0, true); // takes slot 0 (the oldest); 999 isn't in the World yet (online)
     t.dropMissing((id) => id !== 999);
     expect(t.indexOf(999)).toBe(0);
+  });
+});
+
+describe("Story 9.20: PD-G edge dust and the thud (AC 5)", () => {
+  /** Particles of the last puff, grouped by the edge they left from. */
+  const sides = (d: DustPool) => {
+    const out: Record<string, { x: number; y: number }[]> = { n: [], s: [], w: [], e: [] };
+    for (let i = 0; i < d.cap; i++) {
+      if ((d.age[i] as number) >= DUST_LIFE_S) continue;
+      const k = d.ny[i] === -1 ? "n" : d.ny[i] === 1 ? "s" : d.nx[i] === -1 ? "w" : "e";
+      out[k]?.push({ x: d.x[i] as number, y: d.y[i] as number });
+    }
+    return out;
+  };
+
+  it("3 puffs per long side, 1 per short side, each ON its edge, moving out along the normal (none from corners or inside)", () => {
+    const d = new DustPool(64, true);
+    d.puff(10, 20, 12, 21, 3); // a 2 × 1 m barricade: x sides are long
+    const s = sides(d);
+    expect(s.n?.length).toBe(3);
+    expect(s.s?.length).toBe(3);
+    expect(s.w?.length).toBe(1);
+    expect(s.e?.length).toBe(1);
+    for (const p of s.n ?? []) expect(p.y).toBe(20);
+    for (const p of s.s ?? []) expect(p.y).toBe(21);
+    expect((s.n ?? []).map((p) => +(p.x - 11).toFixed(4)).sort((a, b) => a - b)).toEqual(PD_ALONG.map((f) => +(f * 2).toFixed(4)));
+    expect(s.w?.[0]).toEqual({ x: 10, y: 20.5 });
+    expect(s.e?.[0]).toEqual({ x: 12, y: 20.5 });
+    // they move along their normal only, slowing to a stop by 0.4 s
+    const before = sides(d);
+    d.step(0.2);
+    const after = sides(d);
+    expect((after.n?.[0]?.y as number) < (before.n?.[0]?.y as number)).toBe(true);
+    expect(after.n?.[0]?.x).toBe(before.n?.[0]?.x);
+    expect((after.e?.[0]?.x as number) > 12).toBe(true);
+    d.step(0.21);
+    expect(d.live).toBe(0);
+  });
+
+  it("a tall footprint turns the pattern (its y sides are long); ?fx=low emits 4, one from each edge's middle", () => {
+    const d = new DustPool(64, true);
+    d.puff(0, 0, 1, 3, 1);
+    const s = sides(d);
+    expect([s.n?.length, s.s?.length, s.w?.length, s.e?.length]).toEqual([1, 1, 3, 3]);
+    const low = new DustPool(32, true, true);
+    low.puff(0, 0, 2, 1, 1);
+    const l = sides(low);
+    expect([l.n?.length, l.s?.length, l.w?.length, l.e?.length]).toEqual([1, 1, 1, 1]);
+    expect(l.n?.[0]).toEqual({ x: 1, y: 0 });
+  });
+
+  it("the thud: the contact shadow relaxes in 0.25 s; 2 chips skip out from the long sides' middles and rest by 0.35 s", () => {
+    const t = new ThudPool(8);
+    t.add(10, 20, 12, 21);
+    expect(t.shadowAlpha(0)).toBeCloseTo(0.28);
+    const c = { x: 0, y: 0, alpha: 0 };
+    expect(t.chip(0, 0, c)).toBe(true);
+    expect(c.y).toBeCloseTo(20); // on the north edge
+    expect(t.chip(0, 1, c)).toBe(true);
+    expect(c.y).toBeCloseTo(21);
+    t.step(THUD_SHADOW_S);
+    expect(t.shadowAlpha(0)).toBe(0);
+    t.step(THUD_CHIP_REST_S - THUD_SHADOW_S);
+    t.chip(0, 0, c);
+    const rest = { ...c };
+    t.step(0.05);
+    t.chip(0, 0, c);
+    expect(c.x).toBeCloseTo(rest.x);
+    expect(c.y).toBeCloseTo(rest.y); // resting
+    expect(c.y).toBeLessThan(20 - 0.3); // out from the edge
+    expect(c.alpha).toBeLessThan(1);
+    t.step(THUD_LIFE_S);
+    expect(t.chip(0, 0, c)).toBe(false);
+    expect(t.step(0.01)).toBe(0);
   });
 });
