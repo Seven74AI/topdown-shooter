@@ -11,6 +11,11 @@ export type GeneratedTexture = Phaser.Textures.Texture & { refresh(): GeneratedT
 /** Textures that are the B2 placeholder (nothing on screen): no repaint is registered for them. */
 const placeholders = new WeakSet<object>();
 
+/** True when `tex` is a B2 placeholder (a texture that failed to be made: nothing on screen). One WeakSet lookup. */
+export function isPlaceholderTexture(tex: object | null | undefined): boolean {
+  return !!tex && placeholders.has(tex);
+}
+
 /** B4 (10.6-B7): the error text of a note, without the page's origin (`https://host`, `capacitor://localhost`). */
 const noteError = (e: unknown): string => errorText(e).replace(/[a-z][\w+.-]*:\/\/[^/\s)]*/gi, "");
 
