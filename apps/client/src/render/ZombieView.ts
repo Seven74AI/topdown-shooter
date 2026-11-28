@@ -8,7 +8,7 @@ import { sheenStep } from "./city/charRelight";
 import { breath, glowPulse, loopSeconds, phaseOffset, sway, zombieAnim } from "./charAnim";
 import { CharacterFxView } from "./CharacterFxView";
 import { fxLow } from "./fx/fxQuality";
-import { litCorners } from "./gunFx";
+import { HT, litCorners } from "./gunFx";
 import { ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, isSwellState, isWindupState, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
 import { playSfx, type SfxName } from "../audio/placeholderSfx";
 import { ShriekCues } from "./shriekCue";
@@ -96,7 +96,7 @@ export class ZombieView {
   private frame = 0;
   /** Time (scene ms) until which each slot shows the white hit flash. */
   private readonly flashUntil: Float64Array;
-  /** Story 9.16 (HT-G): 1 while the slot's flash is the lit one (SCREEN tint, 4 corner greys in `litTint`). */
+  /** Story 9.16 (HT-G): 1 while the slot's flash is the lit one (ADD tint, 4 corner greys in `litTint`). */
   private readonly flashLitOn: Uint8Array;
   private readonly litTint: Int32Array;
   private readonly corners = new Int32Array(4);
@@ -243,7 +243,7 @@ export class ZombieView {
 
   /**
    * Story 9.16 (HT-G, AC 4, B3): the lit hit flash, same times as `flash` (80 ms, Brute 160 ms): the zombie's own
-   * picture brightened toward white (a SCREEN tint, so shape and type stay), brighter on the side the shot came from
+   * picture brightened toward white (an ADD tint: it lifts the picture and keeps its detail, so shape and type stay), brighter on the side the shot came from
    * (one grey per corner, `litCorners`). The glow and sheen layers are not tinted (9.13 B27). The shot goes (dx, dy).
    */
   flashLit(id: number, dx: number, dy: number): void {
@@ -253,8 +253,22 @@ export class ZombieView {
     const c = litCorners(img?.rotation ?? 0, dx, dy, this.corners);
     const o = id * 4;
     for (let k = 0; k < 4; k++) this.litTint[o + k] = c[k] as number;
-    img?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.SCREEN);
-    this.top[id]?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.SCREEN);
+    img?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.ADD);
+    this.top[id]?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.ADD);
+  }
+
+  /** HT-G: the lit flash dims from full to `HT.fadeTo` over its time (the page's 1 → 0.45), corner greys scaled. */
+  private litFade(id: number, img: Phaser.GameObjects.Image, until: number, now: number): void {
+    const dur = this.brute[id] === 1 ? BRUTE_FLASH_MS : FLASH_MS;
+    const k = 1 - (1 - HT.fadeTo) * Math.min(1, Math.max(0, 1 - (until - now) / dur));
+    const o = id * 4;
+    const c = this.corners;
+    for (let j = 0; j < 4; j++) {
+      const g = Math.round(((this.litTint[o + j] as number) & 255) * k);
+      c[j] = (g << 16) | (g << 8) | g;
+    }
+    img.setTint(c[0], c[1], c[2], c[3]);
+    this.top[id]?.setTint(c[0], c[1], c[2], c[3]);
   }
 
   /**
@@ -378,6 +392,7 @@ export class ZombieView {
       const ws = winding ? windupScale((now - (this.windupSince[id] as number)) / 1000) : 1;
       if (type === "bloater") this.swell(id, img, isSwellState(z.state[id] as number), drawX, drawY);
       const until = this.flashUntil[id] as number;
+      if (until > 0 && now < until && this.flashLitOn[id] === 1) this.litFade(id, img, until, now);
       if (until > 0 && now >= until) {
         this.flashUntil[id] = 0;
         img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
@@ -462,7 +477,7 @@ export class ZombieView {
       top.setTexture(img.texture.key, frames[0] as string).setDepth(img.depth + TOP_DZ).setTintMode(Phaser.TintModes.MULTIPLY);
       if ((this.flashUntil[id] as number) > 0 && this.flashLitOn[id] === 1) {
         const o = id * 4;
-        top.setTint(this.litTint[o], this.litTint[o + 1], this.litTint[o + 2], this.litTint[o + 3]).setTintMode(Phaser.TintModes.SCREEN);
+        top.setTint(this.litTint[o], this.litTint[o + 1], this.litTint[o + 2], this.litTint[o + 3]).setTintMode(Phaser.TintModes.ADD);
       } else if ((this.flashUntil[id] as number) > 0) top.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       else top.clearTint();
     }

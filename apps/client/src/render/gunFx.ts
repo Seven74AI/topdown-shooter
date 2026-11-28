@@ -107,9 +107,12 @@ export const tailNowM = (speedMps: number, travelledM: number): number => Math.m
 
 /** HT-G (AC 4): the lit flash, exit jet and the drops on the line. */
 export const HT = Object.freeze({
-  /** The SCREEN tint toward white: the entry side's corners at `front`, the far side at `back` (0–255 grey). */
-  front: 0xe6,
-  back: 0x70,
+  /** The ADD tint toward white (it lifts the picture and keeps its detail): the entry side's corners at `front`, the
+   * far side at `back` (0–255 grey added). */
+  front: 0x90,
+  back: 0x28,
+  /** The flash dims to this share of its greys by its end (HT-G: the lit picture 1 → 0.45 over 80 ms). */
+  fadeTo: 0.45,
   /** The jet starts at the body's far edge (0.3 m), ±15°, 0.18 s; 2 puffs (low 1) 15 ms apart. */
   edgeM: 0.3,
   jetMs: 180,
@@ -323,7 +326,7 @@ export const breaksInHalves = (type: string): boolean => type in MATERIAL;
 export const halfTint = (m: Material): number => (m === "metal" ? 0x9aa6b2 : m === "mixed" ? 0xd8d2cc : 0xffffff);
 
 /**
- * HT-G (AC 4, B3): the lit hit flash as a SCREEN tint toward white, one grey per corner of the zombie's picture
+ * HT-G (AC 4, B3): the lit hit flash as an ADD tint toward white, one grey per corner of the zombie's picture
  * (top-left, top-right, bottom-left, bottom-right in the picture's own frame), brighter on the corners facing where
  * the shot came from. The picture is turned by `rot`; the shot goes (dx, dy). Shape and type stay readable (no FILL).
  */

@@ -193,7 +193,7 @@ import { recordSimFrame } from "../debug/perfProbe";
 import { perf } from "../debug/perfStats";
 import { autoQuality } from "../settings/autoQuality"; // Story 10.2-Q3
 import { frameCap } from "../settings/batterySaver"; // Story 10.3 review H
-import { STRESS_FLOOR_BUILDINGS, StressFxBots, applyStressStage, stressProbe, keepStressMolotovs, placeStressFloor, placeStressFort, placeStressLights, setupStressWorld, stressFireInput, toughenStressZombies, stressRun, viewAround, type ViewRect } from "../debug/stressScenario";
+import { STRESS_FLOOR_BUILDINGS, STRESS_GUN_BOTS, StressFxBots, applyStressStage, stressProbe, keepStressMolotovs, placeStressFloor, placeStressFort, placeStressLights, setupStressWorld, stressFireInput, toughenStressZombies, stressRun, viewAround, type ViewRect } from "../debug/stressScenario";
 import { netSummary } from "../debug/netSummary";
 import { netMeter } from "../net/netMeter";
 import { AmbiencePlayer } from "../audio/ambience";
@@ -929,13 +929,14 @@ export class GameScene extends Phaser.Scene {
       if (opts.stressFort) placeStressFort(world, localId, cx, cy); // photoreal group 3: standing barricades
       if (opts.stressBear) placeStressFloor(world, localId, cx, cy, STRESS_FLOOR_BUILDINGS, ["bear_trap"]); // Story 5.14
       if (opts.stressFx) this.stressFxBots = new StressFxBots(world, cx, cy); // Story 9.6: before the Walkers
+      else if (opts.stressGunfire) this.stressFxBots = new StressFxBots(world, cx, cy, STRESS_GUN_BOTS); // Story 9.16: the firefight
       setupStressWorld(world, stress, view, cx, cy, parseWaveMix(opts.waveMix, balance)); // Story 5.6: ?wavemix=walker,spitter
       // Story 5.2: a melee ?stressfire benchmark (?loadout=chainsaw) keeps its crowd: the zombies can't die.
       // Story 5.4: so does a flame one (?loadout=flamethrower): the whole crowd keeps burning (the worst case).
       const firstKind = urlLoadout !== null ? balance.weapons[urlLoadout.weapons[0]]?.kind : undefined;
       // Story 5.5: a launcher benchmark keeps its crowd too (explosions keep coming on screen).
       const meleeFire = this.stressFire && (firstKind === "melee" || firstKind === "flame" || firstKind === "launcher");
-      if (opts.stressBuild || opts.stressLights || opts.stressBear || meleeFire || opts.stressFx) toughenStressZombies(world); // 9.6: the ?stressfx crowd stays 150
+      if (opts.stressBuild || opts.stressLights || opts.stressBear || meleeFire || opts.stressFx || opts.stressGunfire) toughenStressZombies(world); // 9.6: the ?stressfx crowd stays 150
       stressRun.start(performance.now(), stress);
       // Story 10.2 B2: the read-only probe the frame-rate script reads (release too; under ?stress only).
       Object.assign(window, { __stress: (windowMs = 3000) => stressProbe(world, performance.now(), windowMs) });
