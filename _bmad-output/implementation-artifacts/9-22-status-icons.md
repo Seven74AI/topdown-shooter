@@ -312,3 +312,12 @@ nit needs no action). Both fixed (2026-11-28), each with a regression test that 
 **Re-review round 2** (the last one, AGENTS.md cap): CLEAN, one nit, fixed (2026-11-28) and checked by the main session:
 the grace held for run 0, −1, −2 and restarted at −3 (2 ticks tolerated, not 3) → `run < -BURN_GRACE_TICKS`. Test: a
 burn 3 ticks past the client's ring keeps an emptying ring ([1, 1, 1]; was [1, 1, 59]); 4 ticks past restarts it.
+
+**Merge of Story 9.18 (master e8994a0), 2026-11-28 — a real overlap, fixed:** 9.18 made a Molotov zone a teardrop
+(`cone` replaces `radiusM`; `molotovZoneAt` tests `sdMolotovZone` at the zone's growth `k`, clipped, with the face rule).
+The solo / host path follows automatically (it calls `molotovZoneAt`, as the notes for the merge said). The ONLINE
+path still tested circles on `MolotovFires`' area pool: the probe caught it (survivor BURNING on/off off by 11 ticks
+after the merge). Fix: `ClientStatusSources` takes `MolotovFires.live` (9.18's zone records, `k` updated every frame) and
+runs the sim's own test (bounding circle, `sdMolotovZone`, clip, shot-blocker face tolerance); my `MolotovFires.areas`
+getter and `circleInZonePool` are gone (molotovFx.ts no longer differs from master). Probe after: ≤ 1 tick. The solo
+PROTECTED test now lights a real zone with the sim's `igniteMolotov` (a hand-made circle is no zone in 9.18).

@@ -103,7 +103,7 @@ class Probe {
     this.online = new StatusModel(balance, this.mirror.zombies.capacity);
     const spit = balance.zombies.types.spitter?.spit;
     this.acid = new AcidFx(balance.zombies.spitCaps.maxLiveSpits, balance.zombies.spitCaps.maxLivePuddles, spit?.speedMps ?? 1, spit?.puddleS ?? 0);
-    this.src = new ClientStatusSources(balance, this.mol.areas, this.acid);
+    this.src = new ClientStatusSources(balance, this.mol.live, this.acid);
     this.server.events.subscribe((e) => this.events.push(e));
     this.zRun = new Int32Array(this.server.zombies.capacity * STATUS_COUNT);
     startBuild(this.server);

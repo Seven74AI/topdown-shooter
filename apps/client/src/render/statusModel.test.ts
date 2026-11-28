@@ -10,6 +10,8 @@ import {
   createWorld,
   downPlayer,
   holdPlayer,
+  igniteMolotov,
+  consumableIndex,
   loadBalance,
   returnPlayer,
   setInput,
@@ -197,7 +199,7 @@ describe("status model, local survivors (Story 9.22 AC 3)", () => {
     holdPlayer(world, "p0");
     run(balance.player.returnMinHoldTicks + 1);
     expect(returnPlayer(world, "p0")).toBe(true);
-    spawnArea(world.molotovs.areas, 8, AREA_KIND.FIRE, 1, p0.x, p0.y, 2, 1000, 0);
+    igniteMolotov(world, consumableIndex(balance, "molotovs"), p0.x, p0.y, null); // the sim's zone (9.18's teardrop)
     model.update(world, worldStatusSources);
     const r = rec(model, "p0");
     expect(r.has(STATUS.PROTECTED)).toBe(true);

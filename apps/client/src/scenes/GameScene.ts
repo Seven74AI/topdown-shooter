@@ -930,7 +930,7 @@ export class GameScene extends Phaser.Scene {
       this,
       balance,
       ZOMBIE_POOL_CAPACITY,
-      host.online ? new ClientStatusSources(balance, this.molotovView.fires.areas, this.acidFx) : worldStatusSources,
+      host.online ? new ClientStatusSources(balance, this.molotovView.fires.live, this.acidFx) : worldStatusSources,
       Float32Array.from(ZOMBIE_TYPES, (t) => balance.zombies.types[t]?.radiusM ?? 0.3),
     );
     // Story 5.8: pools sized by the balance caps (gas clouds = the server's pool, particles by controls.json › fx).

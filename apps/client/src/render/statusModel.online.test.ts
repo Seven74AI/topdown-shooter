@@ -39,7 +39,7 @@ function setup() {
   const session = new NetSession(room, { playerId: "p1", slot: 1, tickRateHz: 20 }, () => {});
   const host = new NetSimHost({ balance, session, now: () => now });
   const spit = balance.zombies.types.spitter?.spit;
-  const src = new ClientStatusSources(balance, new MolotovFires(balance).areas, new AcidFx(4, 4, spit?.speedMps ?? 1, spit?.puddleS ?? 1));
+  const src = new ClientStatusSources(balance, new MolotovFires(balance).live, new AcidFx(4, 4, spit?.speedMps ?? 1, spit?.puddleS ?? 1));
   const model = new StatusModel(balance, host.world.zombies.capacity);
   return { room, host, src, model, setNow: (ms: number) => (now = ms) };
 }

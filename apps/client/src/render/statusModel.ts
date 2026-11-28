@@ -1,5 +1,4 @@
 import {
-  AREA_KIND,
   BEAR_TRAP_STATE,
   BOSS_STATE,
   ZOMBIE_TYPES,
@@ -16,7 +15,8 @@ import {
   ticksFor,
   weaponIds,
   weaponStats,
-  type AreaPool,
+  sdMolotovZone,
+  type MolotovConeShape,
   type Balance,
   type Building,
   type PlayerState,
@@ -181,24 +181,6 @@ export const worldStatusSources: StatusSources = {
   coneCount: 0,
 };
 
-/** The circle is inside an active zone of `pool` reachable from its centre (the sim's zone rule, any pool). */
-export function circleInZonePool(world: Readonly<World>, pool: Readonly<AreaPool>, kind: number, x: number, y: number, r: number, faceTolM: number): boolean {
-  if (pool.count === 0) return false;
-  for (let i = 0; i < pool.capacity; i++) {
-    if (pool.active[i] !== 1 || pool.kind[i] !== kind) continue;
-    const cx = pool.x[i] as number;
-    const cy = pool.y[i] as number;
-    const dx = x - cx;
-    const dy = y - cy;
-    const rr = r + (pool.radiusM[i] as number);
-    const d2 = dx * dx + dy * dy;
-    if (d2 >= rr * rr) continue;
-    const t = shotBlockT(world, x, y, cx, cy);
-    if (t < 0 || (1 - t) * Math.sqrt(d2) <= faceTolM) return true;
-  }
-  return false;
-}
-
 /** The parts of `AcidFx` the model reads (live puddles: `puddleId` −1 = free). */
 export interface AcidPuddles {
   readonly maxPuddles: number;
@@ -207,9 +189,20 @@ export interface AcidPuddles {
   readonly puddleY: Float64Array;
 }
 
+/** The parts of a client Molotov zone the model reads (`MolotovFires.live`: Story 9.18's teardrop, its growth `k`). */
+export interface MolotovZoneLike {
+  readonly x: number;
+  readonly y: number;
+  readonly dirX: number;
+  readonly dirY: number;
+  readonly clipM: number;
+  readonly cone: MolotovConeShape | null;
+  readonly k: number;
+}
+
 /**
  * Online: the client's copies of the zones (fed by the server's events in both modes). `molotovs` is
- * `MolotovFires.areas`, `acid` the `AcidFx`; `cones` are filled by the scene each frame (`setCone`).
+ * `MolotovFires.live` (updated every frame), `acid` the `AcidFx`; `cones` are filled by the scene each frame (`setCone`).
  */
 export class ClientStatusSources implements StatusSources {
   readonly online = true;
@@ -221,7 +214,7 @@ export class ClientStatusSources implements StatusSources {
 
   constructor(
     balance: Balance,
-    private readonly molotovs: Readonly<AreaPool> | null,
+    private readonly molotovs: readonly MolotovZoneLike[] | null,
     private readonly acid: AcidPuddles | null,
   ) {
     this.fireTol = balance.consumables.fireFaceToleranceM;
@@ -230,8 +223,28 @@ export class ClientStatusSources implements StatusSources {
     this.acidTol = spit?.acidFaceToleranceM ?? 0;
   }
 
+  /** The sim's `molotovZoneAt` (Story 9.18's teardrop at its growth, its clip, the shot-blocker face rule) on the client's zones. */
   inMolotov(world: Readonly<World>, x: number, y: number, r: number): boolean {
-    return this.molotovs !== null && circleInZonePool(world, this.molotovs, AREA_KIND.FIRE, x, y, r, this.fireTol);
+    const zs = this.molotovs;
+    if (zs === null) return false;
+    for (let i = 0; i < zs.length; i++) {
+      const z = zs[i] as MolotovZoneLike;
+      const cone = z.cone;
+      if (!cone) continue;
+      const k = z.k;
+      const dx = x - z.x;
+      const dy = y - z.y;
+      const bx = dx - z.dirX * cone.boundU * k;
+      const by = dy - z.dirY * cone.boundU * k;
+      const br = cone.boundR * k + r;
+      if (bx * bx + by * by >= br * br) continue;
+      const u = dx * z.dirX + dy * z.dirY;
+      const v = dy * z.dirX - dx * z.dirY;
+      if (sdMolotovZone(cone, k, z.clipM, u, v) >= r) continue;
+      const t = shotBlockT(world, x, y, z.x, z.y);
+      if (t < 0 || (1 - t) * Math.sqrt(dx * dx + dy * dy) <= this.fireTol) return true;
+    }
+    return false;
   }
 
   inAcid(world: Readonly<World>, x: number, y: number, r: number): boolean {
