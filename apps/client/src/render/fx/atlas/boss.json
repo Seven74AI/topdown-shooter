@@ -1,0 +1,305 @@
+{
+ "note": "Story 9.6: written by `npm run art:fx` (tools/art/fx.ts); do not edit.",
+ "family": "boss",
+ "page": "docs/art/photoreal-5/src/atlas/boss.atlas.ts",
+ "image": "boss.webp",
+ "imageSha": "ef71b9a166848916",
+ "chromium": "158.0.8127.36",
+ "sourcesHash": "f68d2b67458fef19",
+ "sources": [
+  "apps/client/src/render/bossWarnFrames.ts",
+  "apps/client/src/render/city/groundDamageArt.ts",
+  "apps/client/src/render/city/hudWarnArt.ts",
+  "docs/art/photoreal-5/src/atlas/boss.atlas.ts",
+  "docs/art/photoreal-5/src/kit.ts",
+  "docs/art/photoreal-5/src/matter-r2-tex.ts",
+  "docs/art/photoreal-5/src/matter-tex.ts",
+  "docs/art/photoreal-5/src/telegraphs-art.ts",
+  "docs/art/photoreal-5/src/telegraphs-tex.ts",
+  "docs/art/photoreal-5/src/textureShim.ts"
+ ],
+ "width": 2048,
+ "height": 486,
+ "frames": {
+  "fx_boss_billow_a": {
+   "x": 1901,
+   "y": 238,
+   "w": 79,
+   "h": 75,
+   "ox": 1,
+   "oy": 4,
+   "sw": 80,
+   "sh": 80
+  },
+  "fx_boss_billow_b": {
+   "x": 1740,
+   "y": 238,
+   "w": 80,
+   "h": 77,
+   "ox": 0,
+   "oy": 3,
+   "sw": 80,
+   "sh": 80
+  },
+  "fx_boss_billow_c": {
+   "x": 1822,
+   "y": 238,
+   "w": 77,
+   "h": 76,
+   "ox": 3,
+   "oy": 4,
+   "sw": 80,
+   "sh": 80
+  },
+  "fx_boss_bit_a": {
+   "x": 758,
+   "y": 420,
+   "w": 19,
+   "h": 20,
+   "ox": 4,
+   "oy": 3,
+   "sw": 28,
+   "sh": 28
+  },
+  "fx_boss_bit_b": {
+   "x": 371,
+   "y": 420,
+   "w": 23,
+   "h": 23,
+   "ox": 3,
+   "oy": 3,
+   "sw": 28,
+   "sh": 28
+  },
+  "fx_boss_bit_c": {
+   "x": 734,
+   "y": 420,
+   "w": 22,
+   "h": 21,
+   "ox": 3,
+   "oy": 4,
+   "sw": 28,
+   "sh": 28
+  },
+  "fx_boss_chevron_a": {
+   "x": 68,
+   "y": 420,
+   "w": 48,
+   "h": 64,
+   "ox": 0,
+   "oy": 0,
+   "sw": 48,
+   "sh": 64
+  },
+  "fx_boss_chunk_car_a": {
+   "x": 268,
+   "y": 420,
+   "w": 75,
+   "h": 52,
+   "ox": 20,
+   "oy": 31,
+   "sw": 112,
+   "sh": 112
+  },
+  "fx_boss_chunk_road_a": {
+   "x": 118,
+   "y": 420,
+   "w": 74,
+   "h": 61,
+   "ox": 19,
+   "oy": 27,
+   "sw": 112,
+   "sh": 112
+  },
+  "fx_boss_chunk_rubble_a": {
+   "x": 194,
+   "y": 420,
+   "w": 72,
+   "h": 61,
+   "ox": 20,
+   "oy": 27,
+   "sw": 112,
+   "sh": 112
+  },
+  "fx_boss_crashbar_a": {
+   "x": 976,
+   "y": 2,
+   "w": 40,
+   "h": 228,
+   "ox": 0,
+   "oy": 6,
+   "sw": 40,
+   "sh": 240
+  },
+  "fx_boss_edge_a": {
+   "x": 396,
+   "y": 420,
+   "w": 336,
+   "h": 22,
+   "ox": 0,
+   "oy": 0,
+   "sw": 336,
+   "sh": 22
+  },
+  "fx_boss_front_a": {
+   "x": 1046,
+   "y": 238,
+   "w": 32,
+   "h": 160,
+   "ox": 0,
+   "oy": 0,
+   "sw": 32,
+   "sh": 160
+  },
+  "fx_boss_grit_a": {
+   "x": 345,
+   "y": 420,
+   "w": 24,
+   "h": 23,
+   "ox": 0,
+   "oy": 0,
+   "sw": 24,
+   "sh": 24
+  },
+  "fx_boss_head_a": {
+   "x": 1982,
+   "y": 238,
+   "w": 64,
+   "h": 64,
+   "ox": 0,
+   "oy": 0,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_boss_plate_banner_a": {
+   "x": 2,
+   "y": 2,
+   "w": 972,
+   "h": 234,
+   "ox": 0,
+   "oy": 0,
+   "sw": 972,
+   "sh": 234
+  },
+  "fx_boss_plate_charge_a": {
+   "x": 1452,
+   "y": 2,
+   "w": 520,
+   "h": 180,
+   "ox": 1,
+   "oy": 0,
+   "sw": 522,
+   "sh": 180
+  },
+  "fx_boss_plate_danger_a": {
+   "x": 1018,
+   "y": 2,
+   "w": 432,
+   "h": 192,
+   "ox": 0,
+   "oy": 0,
+   "sw": 432,
+   "sh": 192
+  },
+  "fx_boss_plate_slam_a": {
+   "x": 2,
+   "y": 238,
+   "w": 520,
+   "h": 180,
+   "ox": 1,
+   "oy": 0,
+   "sw": 522,
+   "sh": 180
+  },
+  "fx_boss_plate_tag_a": {
+   "x": 1155,
+   "y": 238,
+   "w": 260,
+   "h": 128,
+   "ox": 2,
+   "oy": 2,
+   "sw": 264,
+   "sh": 132
+  },
+  "fx_boss_plate_throw_a": {
+   "x": 524,
+   "y": 238,
+   "w": 520,
+   "h": 180,
+   "ox": 1,
+   "oy": 0,
+   "sw": 522,
+   "sh": 180
+  },
+  "fx_boss_pool_a": {
+   "x": 1417,
+   "y": 238,
+   "w": 128,
+   "h": 128,
+   "ox": 0,
+   "oy": 0,
+   "sw": 128,
+   "sh": 128
+  },
+  "fx_boss_poolamber_a": {
+   "x": 1547,
+   "y": 238,
+   "w": 128,
+   "h": 128,
+   "ox": 0,
+   "oy": 0,
+   "sw": 128,
+   "sh": 128
+  },
+  "fx_boss_sdrim_a": {
+   "x": 1080,
+   "y": 238,
+   "w": 73,
+   "h": 153,
+   "ox": 315,
+   "oy": 118,
+   "sw": 388,
+   "sh": 388
+  },
+  "fx_boss_shadow_a": {
+   "x": 2,
+   "y": 420,
+   "w": 64,
+   "h": 64,
+   "ox": 0,
+   "oy": 0,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_boss_spark_a": {
+   "x": 821,
+   "y": 420,
+   "w": 48,
+   "h": 6,
+   "ox": 0,
+   "oy": 2,
+   "sw": 48,
+   "sh": 10
+  },
+  "fx_boss_thrim_a": {
+   "x": 1677,
+   "y": 238,
+   "w": 61,
+   "h": 114,
+   "ox": 230,
+   "oy": 89,
+   "sw": 291,
+   "sh": 291
+  },
+  "fx_boss_tick_a": {
+   "x": 779,
+   "y": 420,
+   "w": 40,
+   "h": 10,
+   "ox": 0,
+   "oy": 0,
+   "sw": 40,
+   "sh": 10
+  }
+ }
+}
