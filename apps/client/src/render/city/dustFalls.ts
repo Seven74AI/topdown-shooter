@@ -23,6 +23,8 @@ export const PUFF_DRIFT_MPS = 0.15;
 const CHIP_FALL_M = 1.2;
 const HOP_S = 0.18;
 const SOUNDS = 8;
+/** Review N2: a landing's sound later than this (s) is dropped. */
+export const SOUND_LATE_S = 0.25;
 const WL = Math.hypot(FX_WIND.x, FX_WIND.y);
 const WX = FX_WIND.x / WL;
 const WY = FX_WIND.y / WL;
@@ -150,6 +152,8 @@ export class DustFalls {
       this.sLeft[s] = left;
       if (left <= 0) {
         this.sLive[s] = 0;
+        // review N2: after a hitch or a woken tab, a landing heard more than 0.25 s late is dropped (no burst of sounds)
+        if (left < -SOUND_LATE_S) continue;
         this.sounds++;
         playSound(this.sPan[s] as number);
       }

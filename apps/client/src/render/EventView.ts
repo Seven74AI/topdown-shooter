@@ -397,11 +397,13 @@ export class EventView {
     const s = a.scale;
     // the bar's long side across the lane (its picture runs along +x: turned a quarter from the run)
     bar.setPosition(a.barX, a.barY).setRotation(a.angle + Math.PI / 2).setDisplaySize(a.barLen * k.bar.x, ARROW_BAR_W_M * s * k.bar.y).setAlpha(a.barA).setVisible(a.barA > 0.003);
-    const stemW = ARROW_STEM_W_M * s;
-    faint.setPosition(a.barX, a.barY).setRotation(a.angle).setDisplaySize(a.stemLen, stemW).setAlpha(a.stemFaintA).setVisible(a.stemFaintA > 0.003);
+    // review N1: the stem's crop scale (1: its picture is untrimmed, which the left-end origin needs; ambientViews.test.ts)
+    const stemL = a.stemLen * k.stem.x;
+    const stemW = ARROW_STEM_W_M * s * k.stem.y;
+    faint.setPosition(a.barX, a.barY).setRotation(a.angle).setDisplaySize(stemL, stemW).setAlpha(a.stemFaintA).setVisible(a.stemFaintA > 0.003);
     // the lit stem: the picture cropped to the clock (left end at the bar), the same display scale as the faint one
     const litW = Math.max(1, Math.round(this.stemFrameW * a.clock));
-    lit.setCrop(0, 0, litW, this.stemFrameH).setPosition(a.barX, a.barY).setRotation(a.angle).setDisplaySize(a.stemLen, stemW).setAlpha(a.stemLitA).setVisible(a.clock > 0.002 && a.stemLitA > 0.003);
+    lit.setCrop(0, 0, litW, this.stemFrameH).setPosition(a.barX, a.barY).setRotation(a.angle).setDisplaySize(stemL, stemW).setAlpha(a.stemLitA).setVisible(a.clock > 0.002 && a.stemLitA > 0.003);
     front.setPosition(a.frontX, a.frontY).setDisplaySize(ARROW_FRONT_M * s * k.front.x, ARROW_FRONT_M * s * k.front.y).setAlpha(a.frontA).setVisible(a.frontA > 0.003);
     head
       .setPosition(a.headX, a.headY)

@@ -251,3 +251,25 @@ Claude (cloud builder session, gds-dev-story).
 ### Change Log
 
 - 2026-11-28: Story 9.20 built (EV-R, RD-G, RD-A ash, PD-G, RN-G; `ambient` atlas; `?fx=low` gaps; rain at street level).
+- 2026-11-28: light review (CHANGES REQUESTED, 1 medium + 3 nits) fixed; master (9.21, 9.16) merged in.
+
+## Senior Developer Review (AI)
+
+Light review (one checker), 2026-11-28: **CHANGES REQUESTED** — 1 medium, 3 nits. All fixed by the builder (below);
+the medium fix goes to a narrow re-review.
+
+- [x] **M1 (medium)** `RainView.updateWet` took a sprite for every grid cell round the view, row by row, up to the
+  12-sprite pool (up to 20 cells): on-screen patches in the lower right popped while panning (reviewer's probe: 14 % of
+  11,336 camera positions had 1–3 on-screen patches undrawn). Fix: only a patch whose picture touches the view
+  (+ 0.5 m) takes a sprite (`wetPatchAt`, pure); the pool is 24 so it also fits the evac's 0.6× camera
+  (40 × 22.5 m: ≤ 24 patches; 24 × 13.5 m: ≤ 12; phone 24 × 11.1: ≤ 10, measured by the sweep). Test: a stateful pan
+  sweep (40 × 30 m in 0.37 / 0.29 m steps) in all three views asserts every on-screen patch is drawn
+  (`ambientViews.test.ts` "review M1"; with a 12-sprite pool the 40 × 22.5 view fails it at once).
+- [x] **N1** `arrowK.stem` was computed but unused: the stems now use it, and a test asserts the stem picture is
+  untrimmed (its left-end origin and the clock crop rely on that).
+- [x] **N2** after a long frame (hitch, woken tab) up to 8 queued landing sounds fired at once: a landing heard more
+  than 0.25 s late (`SOUND_LATE_S`) is dropped. Test in `dustFalls.test.ts`.
+- [x] **N3** (note only) the arrow's clock reads the host's estimated server tick, about 0.1 s ahead of the herd as
+  drawn online (the interpolation delay). It follows the existing convention: the 6.8 markers, the gas arc and the car
+  alarm's countdown all read `serverTick`, and the warning's release at 3 s is the sim's own moment.
+

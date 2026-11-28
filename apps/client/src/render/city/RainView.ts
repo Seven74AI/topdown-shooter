@@ -63,10 +63,40 @@ const HIT_W_M = 0.32;
 const HIT_H_M = 0.22;
 const HIT_ON = 0.48;
 const HIT_FRAME1 = 0.19;
-/** RN-G: the wet patches' world grid (m), sizes (m) and alphas (RN-B's 3.2 / 2.6 m, 0.9 / 0.85). */
+/**
+ * RN-G: the wet patches' world grid (m), sizes (m) and alphas (RN-B's 3.2 / 2.6 m, 0.9 / 0.85). Review M1: the pool fits
+ * the widest view: ≤ 12 patches touch a 24 × 13.5 m view, ≤ 24 the evac's 0.6× camera (40 × 22.5 m); pan sweep test.
+ */
 const WET_CELL_X = 9;
 const WET_CELL_Y = 7;
-const WET_POOL = 12;
+const WET_POOL = 24;
+/** Review M1: a patch takes a sprite when its picture touches the view grown by this margin (m). */
+const WET_MARGIN_M = 0.5;
+/** The farthest a cell's patch reaches past its cell (its seeded centre sits 0.2–0.8 into the cell, ≤ 1.6 m half-width). */
+const WET_REACH_X = 1.6 + 0.2 * WET_CELL_X + WET_MARGIN_M;
+const WET_REACH_Y = 1.6 * (112 / 192) + 0.2 * WET_CELL_Y + WET_MARGIN_M;
+
+/** A wet patch: its centre, full picture size (m) and variant. */
+export interface WetPatch {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  v: number;
+}
+/** The patch of grid cell (c, r) (pure, seeded: the same street every frame and every run). Writes `out`. */
+export function wetPatchAt(c: number, r: number, out: WetPatch): WetPatch {
+  const h1 = hash(c * 73.1 + r * 19.7 + 0.31);
+  const h2 = hash(c * 11.3 + r * 57.9 + 0.77);
+  out.v = h1 < 0.5 ? 0 : 1;
+  out.w = out.v === 0 ? 3.2 : 2.6;
+  out.h = out.w * (112 / 192);
+  out.x = (c + 0.2 + 0.6 * h2) * WET_CELL_X;
+  out.y = (r + 0.2 + 0.6 * h1) * WET_CELL_Y;
+  return out;
+}
+/** Grid sizes and the pool (tests). */
+export const WET_GRID = Object.freeze({ cellX: WET_CELL_X, cellY: WET_CELL_Y, pool: WET_POOL, margin: WET_MARGIN_M });
 /** RD-A ash: the flake (0.08 m, squashed by its tumble), its shadow (0.07 m, 0.25, down-right). */
 const ASH2_M = 0.08;
 const ASH2_H_M = 0.06;
@@ -101,6 +131,7 @@ export class RainView {
   private readonly faceK: K = { x: 1, y: 1 };
   private readonly edgeK: K = { x: 1, y: 1 };
   private readonly ashShadowK: K = { x: 1, y: 1 };
+  private readonly patch: WetPatch = { x: 0, y: 0, w: 0, h: 0, v: 0 };
   /** Shown this frame (tests / browser checks). */
   dropsShown = 0;
   hitsShown = 0;
@@ -239,27 +270,30 @@ export class RainView {
     }
   }
 
-  /** RN-G: the wet street, RN-B's patches on a world grid (one per 9 × 7 m cell, seeded place, size and variant). */
+  /**
+   * RN-G: the wet street, RN-B's patches on a world grid (one per 9 × 7 m cell, seeded place, size and variant). Review
+   * M1: only the patches that touch the view (+ `WET_MARGIN_M`) take a sprite, so a patch on screen is never dropped
+   * for want of one while panning (the pool fits the widest view: `ambientViews.test.ts` pan sweep).
+   */
   private updateWet(on: boolean, viewX: number, viewY: number, viewW: number, viewH: number): void {
     let used = 0;
     if (on) {
-      const c0 = Math.floor((viewX - 2) / WET_CELL_X);
-      const c1 = Math.floor((viewX + viewW + 2) / WET_CELL_X);
-      const r0 = Math.floor((viewY - 2) / WET_CELL_Y);
-      const r1 = Math.floor((viewY + viewH + 2) / WET_CELL_Y);
+      const p = this.patch;
+      const c0 = Math.floor((viewX - WET_REACH_X) / WET_CELL_X);
+      const c1 = Math.floor((viewX + viewW + WET_REACH_X) / WET_CELL_X);
+      const r0 = Math.floor((viewY - WET_REACH_Y) / WET_CELL_Y);
+      const r1 = Math.floor((viewY + viewH + WET_REACH_Y) / WET_CELL_Y);
       for (let r = r0; r <= r1 && used < WET_POOL; r++)
         for (let c = c0; c <= c1 && used < WET_POOL; c++) {
-          const h1 = hash(c * 73.1 + r * 19.7 + 0.31);
-          const h2 = hash(c * 11.3 + r * 57.9 + 0.77);
-          const v = h1 < 0.5 ? 0 : 1;
-          const w = v === 0 ? 3.2 : 2.6;
-          const k = this.wetK[v] as K;
+          wetPatchAt(c, r, p);
+          if (p.x + p.w / 2 < viewX - WET_MARGIN_M || p.x - p.w / 2 > viewX + viewW + WET_MARGIN_M || p.y + p.h / 2 < viewY - WET_MARGIN_M || p.y - p.h / 2 > viewY + viewH + WET_MARGIN_M) continue;
+          const k = this.wetK[p.v] as K;
           const img = this.wet[used++] as Phaser.GameObjects.Image;
           img
-            .setFrame(F_WET[v] as string)
-            .setPosition((c + 0.2 + 0.6 * h2) * WET_CELL_X, (r + 0.2 + 0.6 * h1) * WET_CELL_Y)
-            .setDisplaySize(w * k.x, w * (112 / 192) * k.y)
-            .setAlpha(v === 0 ? 0.9 : 0.85);
+            .setFrame(F_WET[p.v] as string)
+            .setPosition(p.x, p.y)
+            .setDisplaySize(p.w * k.x, p.h * k.y)
+            .setAlpha(p.v === 0 ? 0.9 : 0.85);
           if (!img.visible) img.setVisible(true);
         }
     }

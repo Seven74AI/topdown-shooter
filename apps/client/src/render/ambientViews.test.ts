@@ -27,11 +27,12 @@ vi.mock("../audio/placeholderSfx", () => ({
 
 import { createWorld, loadBalance, type World } from "@topdown/shared";
 import { DustView } from "./city/DustView";
-import { ASH_DEPTH, RainView, RAIN_DEPTH, WET_DEPTH } from "./city/RainView";
+import { ASH_DEPTH, RainView, RAIN_DEPTH, WET_DEPTH, WET_GRID, wetPatchAt } from "./city/RainView";
 import { PlaceFxView } from "./PlaceFxView";
 import { EventPickupsView } from "./EventPickupsView";
 import { createEventMarkerLook } from "./eventMarkers";
 import { EventView } from "./EventView";
+import { fxFrame } from "./fx/fxAtlases";
 
 /** A Phaser-ish game object recording what the view did to it (every unknown setter returns itself). */
 interface Fake {
@@ -187,6 +188,40 @@ describe("Story 9.20: RainView (RN-G, RD-A ash) both paths", () => {
     expect(v.wetShown).toBe(0);
   });
 
+  it.each([
+    ["phone 24 × 11.1", 24, 11.1],
+    ["16:9 24 × 13.5", 24, 13.5],
+    ["the evac's zoomed-out camera (0.6×) 40 × 22.5", 40, 22.5],
+  ])("review M1: panning (%s) never drops a wet patch that is on screen", (_name, vw, vh) => {
+    const { scene, images } = fakeScene();
+    const v = new RainView(scene, false);
+    const w = world();
+    const wet = images.filter((i) => i.frameName.startsWith("fx_ambient_wet_patch"));
+    expect(wet.length).toBe(WET_GRID.pool);
+    const p = { x: 0, y: 0, w: 0, h: 0, v: 0 };
+    let checked = 0;
+    let most = 0;
+    // a stateful sweep: 40 × 30 m in 0.37 / 0.29 m steps (the review's probe), the view moving every frame
+    for (let vx = -4; vx < 40; vx += 0.37)
+      for (let vy = -4; vy < 30; vy += 0.29) {
+        v.update(w, false, 1, 40, 0, vx, vy, vw, vh);
+        let onScreen = 0;
+        for (let c = -2; c < 12; c++)
+          for (let r = -2; r < 12; r++) {
+            wetPatchAt(c, r, p);
+            if (p.x + p.w / 2 < vx || p.x - p.w / 2 > vx + vw || p.y + p.h / 2 < vy || p.y - p.h / 2 > vy + vh) continue;
+            onScreen++;
+            checked++;
+            const drawn = wet.some((i) => i.visible && Math.abs(i.x - p.x) < 1e-6 && Math.abs(i.y - p.y) < 1e-6);
+            if (!drawn) throw new Error(`patch (${c}, ${r}) on screen at view (${vx.toFixed(2)}, ${vy.toFixed(2)}) not drawn`);
+          }
+        most = Math.max(most, v.wetShown);
+        expect(v.wetShown).toBeGreaterThanOrEqual(onScreen);
+      }
+    expect(checked).toBeGreaterThan(1000); // the sweep really saw patches
+    expect(most).toBeLessThanOrEqual(WET_GRID.pool);
+  });
+
   it("?fx=low halves the drops and the hits; no ash shadows", () => {
     quality.low = true;
     const { scene, images } = fakeScene();
@@ -339,6 +374,12 @@ describe("Story 9.20: EventView stampede (EV-R) both paths", () => {
     v.update(1 / 20, 67, 0, 0, 30, 20, 1000, 700, 1, insets);
     expect(v.arrowShown().visible).toBe(false);
     expect(parts.every((p) => !p.visible)).toBe(true);
+  });
+
+  it("review N1: the stem picture is untrimmed (its left-end origin and the clock crop rely on it)", () => {
+    const f = fxFrame("ambient", "fx_ambient_arrow_stem");
+    expect(f).not.toBeNull();
+    expect(f && [f.ox, f.oy, f.w - f.sw, f.h - f.sh]).toEqual([0, 0, 0, 0]);
   });
 
   it("?fx=low halves the dust and the grit; the arrow stays whole (a marker)", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHIP_LIFE_S, DustFalls, FALL_BIG, FALL_CHIPS, FALL_CHIPS_LOW, PUFF_LIFE_S, type ChipLook, type PuffLook } from "./dustFalls";
+import { CHIP_LIFE_S, DustFalls, SOUND_LATE_S, FALL_BIG, FALL_CHIPS, FALL_CHIPS_LOW, PUFF_LIFE_S, type ChipLook, type PuffLook } from "./dustFalls";
 import { mulberry32 } from "./ruinsArt";
 import { FX_WIND } from "../fx/fxKitCore";
 
@@ -119,4 +119,20 @@ describe("Story 9.20: DustFalls (RD-G)", () => {
     tiny.spawn(1, 1, 0);
     expect(tiny.live).toBe(8 + 3);
   });
+
+  it("review N2: after a long frame (hitch, woken tab) landings more than 0.25 s late are dropped, not played in a burst", () => {
+    const f = new DustFalls(40, 60, mulberry32(9));
+    const pans: number[] = [];
+    for (let k = 0; k < 8; k++) f.spawn(k, 0, 0.1 * k);
+    f.step(2, (p) => pans.push(p)); // 2 s at once: every landing is ≥ 1.5 s late
+    expect(pans).toEqual([]);
+    expect(f.sounds).toBe(0);
+    // a landing only a little late (one slow frame) still plays
+    const g = new DustFalls(40, 60, mulberry32(9));
+    g.spawn(0, 0, 0.5);
+    let played = 0;
+    g.step(0.45 + SOUND_LATE_S / 2, () => played++);
+    expect(played).toBe(1);
+  });
 });
+
