@@ -320,10 +320,13 @@ const MATERIAL: Readonly<Record<string, Material>> = {
   metal_barricade: "metal",
 };
 export const materialOf = (type: string): Material => MATERIAL[type] ?? "metal";
-/** Barricades break in two halves (the wreck); every other building only throws pieces and dust. */
-export const breaksInHalves = (type: string): boolean => type in MATERIAL;
-/** Multiply tint of the wreck halves by material (the halves are BF-G's wood barricade). */
-export const halfTint = (m: Material): number => (m === "metal" ? 0x9aa6b2 : m === "mixed" ? 0xd8d2cc : 0xffffff);
+/**
+ * The wood-built barricades break in two halves (the wreck: BF-G's broken wood barricade, which only reads as wood);
+ * a metal barricade and every other building throw their pieces and dust only.
+ */
+export const breaksInHalves = (type: string): boolean => type === "wood_barricade" || type === "reinforced_barricade";
+/** Multiply tint of the wreck halves (the reinforced one a little paler: its steel straps). */
+export const halfTint = (m: Material): number => (m === "mixed" ? 0xd8d2cc : 0xffffff);
 
 /**
  * HT-G (AC 4, B3): the lit hit flash as an ADD tint toward white, one grey per corner of the zombie's picture

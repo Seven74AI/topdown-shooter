@@ -174,6 +174,8 @@ describe("Story 9.16: gunfire geometry (TR-G, BT-G, BF-G, MZ-A, HT-G, ML-A)", ()
     expect(materialOf("wood_barricade")).toBe("wood");
     expect(materialOf("auto_turret")).toBe("metal");
     expect(breaksInHalves("auto_turret")).toBe(false);
+    expect(breaksInHalves("metal_barricade")).toBe(false); // metal pieces only (the halves are wood)
+    expect(breaksInHalves("wood_barricade")).toBe(true);
   });
 
   it("MZ-A: the SMG, hunting rifle and turret get their own gun's shape", () => {

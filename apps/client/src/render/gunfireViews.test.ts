@@ -181,7 +181,7 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
     fx.handle({ type: "building.upgraded", buildingId: 1, playerId: "me", cost: 5, toType: "metal_barricade", x: 10, y: 10 });
     fx.handle({ type: "bear_trap.snapped", buildingId: 2, x: 12, y: 12 } as SimEvent);
     fx.handle({ type: "building.sold", buildingId: 3, buildingType: "wood_barricade", ownerId: "me", rot: 0, x: 14, y: 14 } as SimEvent);
-    fx.handle({ type: "building.destroyed", buildingId: 4, buildingType: "metal_barricade", ownerId: "me", gx: 10, gy: 10, rot: 0 });
+    fx.handle({ type: "building.destroyed", buildingId: 4, buildingType: "wood_barricade", ownerId: "me", gx: 10, gy: 10, rot: 0 });
     fx.update(1);
     const c = fx.photo!.counts();
     expect(c.rings).toBe(2);

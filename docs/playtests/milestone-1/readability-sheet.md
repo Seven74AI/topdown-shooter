@@ -359,3 +359,43 @@ Player:
 ## 152: is it still a danger? (Story 9.15: the dead Behemoth on the street)
 ![152](../../art/9-15/readability/152-dead-phone.png)
 ![152 small phone](../../art/9-15/readability/152-dead-small.png)
+
+## 156: who is shooting, with what, and which way? (Story 9.16: a pistol, an SMG, a rifle and a turret firing: flashes, rounds, smoke)
+![156](../../art/9-16/readability/156-phone.png)
+![156 small phone](../../art/9-16/readability/156-small.png)
+
+## 157: how far did that shot reach? (Story 9.16: the shotgun: the bloom at the gun, dust where the 8 pellets stopped)
+![157](../../art/9-16/readability/157-phone.png)
+![157 small phone](../../art/9-16/readability/157-small.png)
+
+## 158: which zombies were hit, and from which side? (Story 9.16: the lit hit flash and the blood thrown out behind)
+![158](../../art/9-16/readability/158-phone.png)
+![158 small phone](../../art/9-16/readability/158-small.png)
+
+## 159: what happened here, and which way? (Story 9.16: three kills: a Walker, a Runner, a Brute)
+![159](../../art/9-16/readability/159-phone.png)
+![159 small phone](../../art/9-16/readability/159-small.png)
+
+## 160: was this fight now or a while ago? (Story 9.16: the same pools 5 s later, the gloss dried)
+![160](../../art/9-16/readability/160-phone.png)
+![160 small phone](../../art/9-16/readability/160-small.png)
+
+## 161: what came this way, and where is it now? (Story 9.16: a Crawler's drag trail and hand prints)
+![161](../../art/9-16/readability/161-phone.png)
+![161 small phone](../../art/9-16/readability/161-small.png)
+
+## 162: what can each swing reach? (Story 9.16: a machete and a fire axe, half swept)
+![162](../../art/9-16/readability/162-phone.png)
+![162 small phone](../../art/9-16/readability/162-small.png)
+
+## 163: is the saw cutting something? (Story 9.16: the Chainsaw biting a Walker for a second)
+![163](../../art/9-16/readability/163-phone.png)
+![163 small phone](../../art/9-16/readability/163-small.png)
+
+## 164: what happened to these buildings? (Story 9.16: one repaired (green), one upgraded (steel blue), a bear trap snapping)
+![164](../../art/9-16/readability/164-phone.png)
+![164 small phone](../../art/9-16/readability/164-small.png)
+
+## 165: can you walk through here now? (Story 9.16: a wood and a metal barricade just destroyed)
+![165](../../art/9-16/readability/165-phone.png)
+![165 small phone](../../art/9-16/readability/165-small.png)
