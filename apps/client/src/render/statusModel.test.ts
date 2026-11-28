@@ -283,3 +283,26 @@ describe("status model, the Behemoth (Story 9.22 AC 3, 6)", () => {
   });
 });
 
+
+describe("status model cost (Story 9.22 AC 7)", () => {
+  it("150 burning, trapped or spike-slowed zombies + survivors: the per-frame model cost (measured; asserted under PERF_ASSERT=1)", () => {
+    const { world, model, place } = setup();
+    place(10, 10, "spike_trap");
+    for (let i = 0; i < 150; i++) {
+      const z = spawnZombie(world, i % 7 === 0 ? "brute" : "walker", 5 + (i % 15) * 2, 5 + Math.floor(i / 15) * 2);
+      world.zombies.igniteTicks[z] = 40;
+      if (i % 10 === 0) world.zombies.holdTicks[z] = 30;
+    }
+    for (let i = 0; i < 50; i++) model.update(world, worldStatusSources); // warm
+    const n = 500;
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) model.update(world, worldStatusSources);
+    const perFrameMs = (performance.now() - t0) / n;
+    expect(model.zHas(world.zombies.aliveIds[0] as number, STATUS.BURNING), "the statuses were really read").toBe(true);
+    const g = globalThis as { process?: { env: Record<string, string | undefined> } };
+    if (g.process?.env.PERF_ASSERT === "1") {
+      console.log(`status model: ${perFrameMs.toFixed(4)} ms per frame (150 zombies)`);
+      expect(perFrameMs).toBeLessThan(0.25);
+    }
+  });
+});

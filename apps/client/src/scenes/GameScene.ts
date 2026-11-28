@@ -39,6 +39,7 @@ import {
   ticksFor,
   weaponIds,
   weaponStats,
+  ZOMBIE_TYPES,
   parseWaveMix,
   parseStartWave,
   isRushState,
@@ -75,6 +76,8 @@ import { attachDesktopInput } from "../input/desktopInput";
 import { pixelsPerMeter, shakeIntensityFor } from "../render/camera";
 import { PlayerView } from "../render/PlayerView";
 import { ACID_CUE_MS, FireCue } from "../render/fireCue";
+import { StatusIconView } from "../render/StatusIconView";
+import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
@@ -313,11 +316,28 @@ export class GameScene extends Phaser.Scene {
       const dy = own ? host.flames.localDir.y : p.facingY;
       this.flameView.flamer(host.world.balance, flaming, view.x, view.y, this.playerRadiusM, dx, dy);
     }
+    // Story 9.22: the status icons over this survivor (drawn position) and, online, this flamer's cone (B3).
+    const icons = this.statusIcons;
+    if (icons) {
+      icons.playerAt(id, view.x, view.y);
+      if (flaming && host?.online) {
+        const st = weaponStats(host.world.balance, flaming);
+        if (st?.kind === "flame") {
+          const own = id === host.localPlayerId;
+          const dx = own ? host.flames.localDir.x : p.facingX;
+          const dy = own ? host.flames.localDir.y : p.facingY;
+          const off = this.playerRadiusM + 0.1; // the muzzle (combat/flame.ts MUZZLE_OFFSET_M)
+          icons.flameCone(host.playerInfo(id).slot, view.x + dx * off, view.y + dy * off, dx, dy, st.rangeM, st.coneDeg, st.pulseS, st.igniteS);
+        }
+      }
+    }
     // Story 4.11 / 4.12: flames, smoke and embers on every survivor the server reports burning (dying down after).
     this.burnView?.draw(id, view.x, view.y, this.playerRadiusM, p.status === "alive" && this.fireCue.burning(id, this.time.now));
   };
   /** Story 4.11: the burning cues on survivors (pooled). */
   private burnView: BurnView | null = null;
+  /** Story 9.22: the status icons over every body (pooled; null before the scene starts). */
+  private statusIcons: StatusIconView | null = null;
   /** Story 5.4: flame streams and burning zombies (pooled), and when my fire last hurt each teammate (their ring flash). */
   private flameView: FlameView | null = null;
   /** Story 7.8: sprites of animated part layers (the propeller), made on first use; they go with the scene. */
@@ -902,6 +922,15 @@ export class GameScene extends Phaser.Scene {
     this.grenadeView = new GrenadeView(this, balance, localId); // Story 5.5
     this.explosionView = new ExplosionView(this, balance);
     this.molotovView = new MolotovView(this, balance); // Story 5.12
+    // Story 9.22: status icons (online: the client's copies of the Molotov and acid zones, and the flame cones).
+    this.statusIcons?.destroy();
+    this.statusIcons = new StatusIconView(
+      this,
+      balance,
+      ZOMBIE_POOL_CAPACITY,
+      host.online ? new ClientStatusSources(balance, this.molotovView.fires.areas, this.acidFx) : worldStatusSources,
+      Float32Array.from(ZOMBIE_TYPES, (t) => balance.zombies.types[t]?.radiusM ?? 0.3),
+    );
     // Story 5.8: pools sized by the balance caps (gas clouds = the server's pool, particles by controls.json › fx).
     const blEx = balance.zombies.types.bloater?.explodes;
     this.bloaterFx = new BloaterFx(balance.zombies.blasts.maxGasClouds, balance.controls.fx.maxBloaterParticles, blEx?.gasRadiusM ?? 2.5, blEx?.gasS ?? 4);
@@ -1017,6 +1046,8 @@ export class GameScene extends Phaser.Scene {
       this.downedView = null;
       this.projectileView?.destroy();
       this.zombieView?.destroy();
+      this.statusIcons?.destroy(); // Story 9.22
+      this.statusIcons = null;
       this.bossView = null; // Story 6.5: its objects go with the scene
       this.eventView?.destroy(); // Story 6.8: the alarm loop stops; its objects go with the scene
       this.pingView?.destroy(); // Story 8.7
@@ -1951,6 +1982,7 @@ export class GameScene extends Phaser.Scene {
     this.playerViews.forEach(this.dropPlayerView); // deleting inside forEach is safe for a Map
     this.lookTextures?.beginFrame(); // Story 7.9: one body repaint per frame (a build start's stage dim, D1)
     this.burnView?.begin(dtS, this.time.now / 1000);
+    this.statusIcons?.beginFrame(); // Story 9.22
     this.flameView?.begin(dtS, this.time.now / 1000, world);
     world.players.forEach(this.syncPlayerView);
     const me = this.host ? world.players.get(this.host.localPlayerId) : undefined;
@@ -2418,6 +2450,11 @@ export class GameScene extends Phaser.Scene {
     this.bloaterView?.update(host.world, this.acidClockS); // Story 5.8 (the same paused-aware clock)
     this.projectileView?.update(host.world.projectiles, host.alpha);
     this.syncPlayerViews(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
+    // Story 9.22: the status icons (after the zombies, the boss and the survivors are placed this frame).
+    if (this.statusIcons && this.zombieView) {
+      const mid = this.cameras.main.midPoint;
+      this.statusIcons.update(host.world, this.time.now, host.alpha, this.zombieView.drawnXs, this.zombieView.drawnYs, this.zombieView.drawn, this.bossAt.x, this.bossAt.y, mid.x, mid.y);
+    }
     this.downedView?.update(host.world, this.time.now);
     this.ambience?.update(host.world.decay.stage, collapseStyleAt(host.world)); // Story 6.4: the ash style mutes the rain bed
     // Story 5.23 (AC 1): a fresh pick pops the ghost (0.8 → 1 in 120 ms) with a soft click

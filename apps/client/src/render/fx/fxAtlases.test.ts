@@ -107,9 +107,10 @@ describe("Story 9.6: FX atlas loader", () => {
     ]);
   });
 
-  it("the build itself ships no family atlas in 9.6 (no first-load download added)", () => {
+  it("the build ships the families' atlases found by glob (Story 9.22: status)", () => {
     setFxCatalogueForTests(null);
-    expect(fxFamilies()).toEqual([]);
+    expect(fxFamilies()).toContain("status");
+    expect(fxFamilies().every((f) => /^[a-z][a-z0-9]*$/.test(f))).toBe(true);
   });
 
   it("starts every download once, in the background (create: the loader is started; nothing waits)", () => {

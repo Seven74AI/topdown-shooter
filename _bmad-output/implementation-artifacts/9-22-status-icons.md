@@ -1,6 +1,6 @@
 # Story 9.22: Status icons
 
-Status: in-progress
+Status: review
 
 <!-- Written 2026-11-28 with gds-create-story from the real code (sim statuses, net state, client views) and the
      approved group-5 card ST-A (docs/art/photoreal-5/src/telegraphs-r2-status.ts, telegraphs-r2.ts › stA / stCard).
@@ -82,9 +82,9 @@ so that I see at a glance who is down, burning, slowed, trapped, stunned, protec
 
 - [x] T1 `render/statusModel.ts` (pure; local sources) + tests. *(T1–T2 may start before 9.6 lands.)*
 - [x] T2 Online sources + the probe (AC 3); B2 if needed. **B2 not needed** (probe below): no new event, no protocol change.
-- [ ] T3 `docs/art/photoreal-5/src/atlas/status.atlas.ts` (ST-A's `stBake`); `npm run art:fx` (after 9.6).
-- [ ] T4 `StatusIconView` + caps + placement + darkness slot (AC 2, 4, 5); GameScene wiring.
-- [ ] T5 Tests, gallery, readability sheet 202–209 (one item per icon + the cap), stills `docs/art/9-22/`, perf.
+- [x] T3 `docs/art/photoreal-5/src/atlas/status.atlas.ts` (ST-A's `stBake`); `npm run art:fx` (after 9.6).
+- [x] T4 `StatusIconView` + caps + placement + darkness slot (AC 2, 4, 5); GameScene wiring.
+- [x] T5 Tests, gallery, readability sheet 202–209 (one item per icon + the cap), stills `docs/art/9-22/`, perf.
 
 ## Dev Notes
 
@@ -223,6 +223,47 @@ Claude (gds-dev-story, cloud builder session).
   springs. A frame that never saw that patch (a hidden tab) starts the ring at first sight.
 - Online stun: counted from the patch the boss state turned STUN (a late join mid-stun: from then).
 
+**Phase 2 (T3–T5), 2026-11-28**, after Story 9.6 (master 307e39b merged in).
+
+- **T3 atlas:** `docs/art/photoreal-5/src/atlas/status.atlas.ts` exports ST-A's own `stBake()` pictures as 20 frames
+  (`fx_status_badge_a`, `star`, `swirl`, `flame_0–2`, `drop`, `splash`, `chevron`, `jaw_top` / `jaw_bot`, `heart`, `plus`,
+  `shield`, `sheen_0–5`); `npm run art:fx` → `apps/client/src/render/fx/atlas/status.{webp,json}` (1180 × 100, 115 KB).
+  Two 9.6 tests assumed no family ships an atlas (`fxAtlases.test.ts`, `bootStreetProps.test.ts`): updated to "the
+  families found by glob" / "the FX atlases queue after the street props".
+- **T4 view:** `render/statusIconPlan.ts` (pure: placement, order, pop / fade, the cap pick) + `render/StatusIconView.ts`
+  (Phaser): `fxAtlasReady` once in the constructor, frames + `cropOrigin` cached; atlas missing → no icons for the run
+  (today's cues stay, Q3 A). Two `SpritePool`s (badges normal, glyphs ADD) + one ring `Graphics` per layer, all
+  re-placed each frame (`releaseAll` + `take`), no tween, no allocation. Wired in `GameScene` (survivors' drawn positions
+  and, online, the flame cones from the player loop; zombies' drawn positions from `ZombieView.drawnXs/drawnYs`; the
+  boss at `bossAt`), `controls.json › fx.maxZombieStatusIcons` 24 (+ schema; `halfCap` under `?fx=low`).
+- **Builder decisions (phase 2):**
+  - **B10 (Q2 A in a blackout):** zombies' icons are drawn just UNDER the darkness (`ZOMBIE_ICON_DEPTH` 11.66, above every
+    other world depth ≤ 11.62), so a blackout darkens them exactly like the body they sit over; survivors' and the
+    Behemoth's are in the new `ABOVE_DARK.status` slot 11.767 (glyphs +0.0005, rings +0.001; below `ping`). Fog: a zombie
+    the fog hides is not drawn (`ZombieView.drawn`) → no icons. Found in the browser: with every icon above the
+    darkness, burning zombies in an unlit street were revealed.
+  - **B11 (the downed countdown):** the HUD's "13 s" above a downed survivor (kept, Q3 A) sat exactly where the row goes:
+    a downed survivor's row is lifted `DOWNED_LABEL_LIFT_M` 0.55 m to clear it.
+  - **B12 (the Behemoth):** the row sits over its drawn body top (the card's `BOSS_TOP_M` 3.0 m), not its 2 m hit circle
+    (the picture is wider): at 2 m the stun icon covered the body.
+  - **AC 5 "say which":** rings are ONE `Graphics` per layer (two in all), cleared and redrawn every frame.
+  - Zombie icon positions are the ZombieView's drawn positions; the cap pass runs every 8 frames (between passes a zombie
+    whose statuses end shows none; a new one waits ≤ 8 frames for a seat).
+- **T5:** tests `statusIconPlan.test.ts` (placement, order, pop / fade, re-centre, the cap: 40 mixed → 24, big types
+  first, Runners, then the nearest; 12 low; hidden none) and `StatusIconView.test.ts` (fake scene: both atlas paths,
+  24 / 12 + survivors and the boss never dropped, depths, ≤ 13 objects per body, a real bear-trap snap showing
+  TRAPPED); model cost (`PERF_ASSERT=1`) 0.005 ms / frame with 150 zombies. Golden `carCorner.test.ts` re-pinned (B4:
+  `balance.version` only; checked by removing the key). Gallery: nothing to add (9.6's collector loads every atlas).
+  Readability sheet 202–209 and 12 stills in `docs/art/9-22/` (844 × 390 and 568 × 320, DPR 2): survivors (two sets:
+  every survivor icon), zombies (burning / trapped / spike-slowed, the cap), the stunned Behemoth, a stage-5 blackout,
+  `?fx=low` (12). Stills were made on a solo stress run with statuses set on the World and the sim paused (the icons
+  animate on real time); not verified in the browser: an ONLINE run (the online derivations are covered by the probe
+  and the NetSimHost test, the flame cones' wiring by typecheck only), fog of war (the fog hides the zombie → no icon
+  by `ZombieView.drawn`, unit-tested, not screenshotted), and a real phone.
+- **Perf** (`docs/perf/epic-9-fx.md` › Story 9.22): every row inside AC 8 (FPS −0.1 … −0.5; p95 within master's spread
+  + one display tick); the `fx` crowd's ~24 icons cost ≈ 0.4–0.5 FPS on the 4-core box.
+- `gate:fast` green (5369 tests); `vitest --project slow --changed origin/master` 546 passed.
+
 ### File List
 
 - `apps/client/src/render/statusModel.ts` (new)
@@ -230,3 +271,14 @@ Claude (gds-dev-story, cloud builder session).
 - `apps/client/src/render/statusModel.online.test.ts` (new)
 - `apps/client/src/render/statusModel.probe.test.ts` (new)
 - `apps/client/src/render/molotovFx.ts` (read-only `areas` getter)
+- `apps/client/src/render/statusIconPlan.ts`, `statusIconPlan.test.ts` (new)
+- `apps/client/src/render/StatusIconView.ts`, `StatusIconView.test.ts` (new)
+- `apps/client/src/render/darkness/aboveDark.ts` (the `status` slot)
+- `apps/client/src/render/ZombieView.ts` (`drawnXs` / `drawnYs` getters)
+- `apps/client/src/scenes/GameScene.ts` (wiring)
+- `apps/client/src/render/fx/atlas/status.webp`, `status.json` (new, `npm run art:fx`)
+- `docs/art/photoreal-5/src/atlas/status.atlas.ts` (new)
+- `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts` (`fx.maxZombieStatusIcons`)
+- `apps/client/src/render/fx/fxAtlases.test.ts`, `apps/client/src/scenes/bootStreetProps.test.ts` (a family atlas now ships)
+- `packages/shared/src/zombies/carCorner.test.ts` (golden re-pinned: balance.version)
+- `docs/playtests/milestone-1/readability-sheet.md` (202–209), `docs/art/9-22/` (stills), `docs/perf/epic-9-fx.md` (perf)

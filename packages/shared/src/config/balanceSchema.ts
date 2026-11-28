@@ -612,6 +612,8 @@ export const fxSchema = z
     maxPlaceDust: z.number().int().min(8).max(512).default(64),
     /** Story 5.23: owner corner tabs (3 s after a placement) drawn at once (the oldest reused). */
     maxOwnerTabs: z.number().int().min(1).max(64).default(12),
+    /** Story 9.22 (B4, designer 2026-11-28): zombies showing status icons at once (most important, then nearest); `?fx=low` halves it. Survivors' and the Behemoth's always show. */
+    maxZombieStatusIcons: z.number().int().min(0).max(64).default(24),
   })
   .strict();
 

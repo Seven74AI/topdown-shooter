@@ -359,3 +359,35 @@ Player:
 ## 152: is it still a danger? (Story 9.15: the dead Behemoth on the street)
 ![152](../../art/9-15/readability/152-dead-phone.png)
 ![152 small phone](../../art/9-15/readability/152-dead-small.png)
+
+## 202: who is down, and is someone helping? (Story 9.22: DOWNED — a red heart beating once a second, the 20 s ring draining, the white revive ring filling outside it; over the HUD's countdown)
+![202](../../art/9-22/9-22-844x390-survivors-a.png)
+![202 small phone](../../art/9-22/9-22-568x320-survivors-a.png)
+
+## 203: who is on fire? (Story 9.22: BURNING — a flame over a survivor in a car fire / Molotov, and over zombies the flamer lit, with their 3 s ring)
+![203](../../art/9-22/9-22-844x390-survivors-b.png)
+![203 small phone](../../art/9-22/9-22-568x320-survivors-b.png)
+
+## 204: who is standing in acid? (Story 9.22: ACID — a yellow-green drop falling and splashing, no ring: it lasts while you stand in it)
+![204](../../art/9-22/9-22-844x390-survivors-a.png)
+![204 small phone](../../art/9-22/9-22-568x320-survivors-a.png)
+
+## 205: who is slowed, and for how long? (Story 9.22: SLOWED — chevrons dragged back; a Crawler bite or gas on a survivor (ring), spikes under a zombie (no ring))
+![205](../../art/9-22/9-22-844x390-zombies.png)
+![205 small phone](../../art/9-22/9-22-568x320-zombies.png)
+
+## 206: is this your chance? (Story 9.22: STUNNED — amber stars orbiting a dazed swirl over the Behemoth, × 1.5, its 2 s ring)
+![206](../../art/9-22/9-22-844x390-boss-stunned.png)
+![206 small phone](../../art/9-22/9-22-568x320-boss-stunned.png)
+
+## 207: which zombie is stuck? (Story 9.22: TRAPPED — amber jaws clenching over a zombie in a bear trap, the hold's ring)
+![207](../../art/9-22/9-22-844x390-zombies.png)
+![207 small phone](../../art/9-22/9-22-568x320-zombies.png)
+
+## 208: who can't be hurt, and who is healing? (Story 9.22: PROTECTED — a white shield with a sheen; HEALING — a white cross rising by a med station)
+![208](../../art/9-22/9-22-844x390-survivors-b.png)
+![208 small phone](../../art/9-22/9-22-568x320-survivors-b.png)
+
+## 209: in a crowd, which icons do you get? (Story 9.22: at most 24 zombies, most important first (Brute / Bloater / Spitter, then Runners, then the nearest); 12 with ?fx=low; in a blackout an unseen zombie shows nothing)
+![209](../../art/9-22/9-22-844x390-blackout.png)
+![209 small phone](../../art/9-22/9-22-568x320-blackout.png)
