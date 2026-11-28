@@ -3,7 +3,7 @@ baseline_commit: 01b34fa
 ---
 # Story 9.20: Photoreal event smoke, dust and rain
 
-Status: review
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code and the approved group-5 cards EV-R (matter.ts, with
      EV-A), RD-G, PD-G, RN-G (matter-g.ts, matter-g-tex.ts; RD-A's ash in matter.ts / matter-tex.ts). Correct-course:
@@ -273,3 +273,8 @@ the medium fix goes to a narrow re-review.
   drawn online (the interpolation delay). It follows the existing convention: the 6.8 markers, the gas arc and the car
   alarm's countdown all read `serverTick`, and the warning's release at 3 s is the sim's own moment.
 
+
+### Main session (2026-11-28)
+
+- Narrow re-review of fix 6922cf2 (M1 wet-patch cull, pool 24; N1, N2): CLEAN. On the downtown map the evac view peaks at 23 of 24 patches, and pool-size mutation probes fail the pan-sweep test as they should.
+- PR #52 CI green on 6922cf2; merged with a merge commit (ba72439).
