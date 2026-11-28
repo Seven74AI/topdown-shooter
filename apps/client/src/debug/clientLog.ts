@@ -139,3 +139,10 @@ export const reportProbes: { run: () => { seed: number; wave: number } | null; r
   run: () => null,
   renderer: () => undefined,
 };
+
+/**
+ * Story 13.10a (B4, AC 3): how many code-drawn textures failed since boot (`textures`: each failed try, one
+ * `texture_failed` note each; `generators`: each `texture_gen_failed`). Written by `render/city/canvasTexture.ts`
+ * (on a failure only), read when a report is made (`net/report.ts`: the device's `quality` fields).
+ */
+export const textureFailures = { textures: 0, generators: 0 };

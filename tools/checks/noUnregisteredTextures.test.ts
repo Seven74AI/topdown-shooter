@@ -13,6 +13,7 @@ const SRC = join(__dirname, "..", "..", "apps", "client", "src");
 const ALLOWED = new Set(["render/city/canvasTexture.ts", "render/city/CityView.ts"]);
 const FORBIDDEN: readonly [RegExp, string][] = [
   [/\btextures\.addCanvas\s*\(/, "textures.addCanvas("],
+  [/\btextures\.create\s*\(/, "textures.create("], // Story 13.10a: what addCanvasTexture uses now
   [/\baddCanvasTexture\s*\(/, "addCanvasTexture("],
   [/\.generateTexture\s*\(/, ".generateTexture("],
   [/\bnew\s+(?:Phaser\.)?(?:GameObjects\.)?RenderTexture\b/, "new RenderTexture"],

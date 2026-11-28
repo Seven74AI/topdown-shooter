@@ -8,7 +8,7 @@ const read = (...p: string[]): string => readFileSync(join(__dirname, "..", ".."
 describe("Story 9.13: the character bake is wired", () => {
   it("ZombieView makes the sheets and pumps the bake from update() (like BuildingView → pumpBuildingsAtlas), not GameScene", () => {
     const src = read("render", "ZombieView.ts");
-    expect(src).toContain("ensureCharacterSheets(scene);");
+    expect(src).toContain("() => ensureCharacterSheets(scene));") // Story 13.10a: inside guardTextures;
     const upd = src.slice(src.indexOf("  update(world: Readonly<World>, alpha: number): void {"));
     expect(upd.slice(0, 400)).toContain("pumpCharacters(undefined, undefined, gameFrame(this.scene));");
     expect(read("scenes", "GameScene.ts")).not.toMatch(/pumpCharacters|ensureCharacterSheets/);
@@ -17,7 +17,7 @@ describe("Story 9.13: the character bake is wired", () => {
   it("the survivors' bodies go through it too (requested on a look, pumped each frame, cancelled on leave)", () => {
     const src = read("render", "SurvivorLookTextures.ts");
     for (const s of ["requestBodyRelight(e.key, e.look,", "cancelBodyRelight(e.key);", "pumpCharacters(undefined, undefined,", "view.setBodySheen(textures.sheenOf(id));"]) expect(src).toContain(s);
-    expect(read("render", "PlayerView.ts")).toContain("ensureCharacterSheets(scene);");
+    expect(read("render", "PlayerView.ts")).toContain("() => ensureCharacterSheets(scene));") // Story 13.10a: inside guardTextures;
   });
 
   it("the asset gallery bakes every relit picture on the spot before cutting the frames", () => {

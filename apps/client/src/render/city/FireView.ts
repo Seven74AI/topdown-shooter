@@ -4,6 +4,7 @@ import { ATLAS_FIREFX, FIRE_FLAME_FRAMES, FIRE_SMOKE_FRAMES, FX_FIRE_EMBER, FX_F
 import { CarFire, EDGE_SLOTS_MAX, fireInView, type ZoneLike, FIRE_EMBERS_MAX, FIRE_FLAMES_MAX, FIRE_SMOKE_MAX, edgeFlameDraw, emberDraw, fireFlicker, flameDraw, freeFlameFitR, markHiddenEdges, smokeDraw, type ParticleDraw } from "./fireParticles";
 import { fireRingRadiusM } from "./fireRing";
 import { flameCoreFracOf, flameReachUpOf } from "./fireSprites";
+import { guardTextures } from "./canvasTexture";
 
 /**
  * Depths (4.11 review L3 kept): the ground light with the other animated lights; the smoke above the
@@ -76,7 +77,7 @@ export class FireView {
   }
 
   constructor(scene: Phaser.Scene, maxFires: number, low: boolean) {
-    ensureFireFxAtlas(scene);
+    guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
     const img = (frame: string, depth: number, add: boolean): Phaser.GameObjects.Image => {
       const i = scene.add.image(0, 0, ATLAS_FIREFX, frame).setDepth(depth).setVisible(false);
       if (add) i.setBlendMode(Phaser.BlendModes.ADD);

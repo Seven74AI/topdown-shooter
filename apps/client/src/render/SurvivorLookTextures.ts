@@ -1,6 +1,6 @@
 import type * as Phaser from "phaser";
 import { catalogueParts, cosmeticPart, decodeLook, type AnimatedLayerId } from "@topdown/shared";
-import { addGeneratedTexture } from "./city/canvasTexture";
+import { addGeneratedTexture, type GeneratedTexture } from "./city/canvasTexture";
 import type { PlayerView } from "./PlayerView";
 import type { SurvivorLayerPool } from "./SurvivorLayerPool";
 import { CHAR_R_PX } from "./city/spriteAtlas";
@@ -43,7 +43,7 @@ type Strips = { readonly pack: ImageData; readonly nopack: ImageData };
 type Entry = {
   readonly key: string;
   readonly canvas: HTMLCanvasElement;
-  readonly tex: Phaser.Textures.CanvasTexture;
+  readonly tex: GeneratedTexture;
   code: string;
   stage: number;
   /** What the paint callback draws; replaced (not mutated) on a repaint, so a lost context repaints the current look. */
@@ -51,7 +51,7 @@ type Entry = {
   /** Story 9.13 (AC 5): the relit bodies (pixels: a lost context can't empty them), once the bake sent them; null = the plain drawing. */
   relit: Relit | null;
   /** The sheen texture (made with the body, empty) and its relit strips once landed. */
-  sheen: { readonly canvas: HTMLCanvasElement; strips: Strips | null; readonly tex: Phaser.Textures.CanvasTexture } | null;
+  sheen: { readonly canvas: HTMLCanvasElement; strips: Strips | null; readonly tex: GeneratedTexture } | null;
 };
 
 /**
@@ -121,7 +121,7 @@ export class SurvivorLookTextures {
       },
     );
     if (!tex) return key;
-    (entry as { tex: Phaser.Textures.CanvasTexture }).tex = tex;
+    (entry as { tex: GeneratedTexture }).tex = tex;
     entry.sheen = this.makeSheen(playerId, entry);
     this.entries.set(playerId, entry);
     this.repaintBudget--;

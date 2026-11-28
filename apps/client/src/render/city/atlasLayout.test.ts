@@ -116,8 +116,8 @@ describe("Story 6.8 event atlas (brief 12 / 20)", () => {
     const keys = new Set<string>();
     const added: string[] = [];
     let refreshes = 0;
-    const tex = { add: (name: string) => added.push(name), refresh: () => refreshes++, getFrameNames: () => added, get: () => ({ cutX: 0, cutY: 0, cutWidth: 1, cutHeight: 1 }) };
-    const scene = { textures: { exists: (k: string) => keys.has(k), addCanvas: (k: string) => (keys.add(k), tex) } } as unknown as Phaser.Scene;
+    const tex = { add: (name: string) => name !== "__BASE" && added.push(name), source: [{ update: () => refreshes++ }], getFrameNames: () => added, get: () => ({ cutX: 0, cutY: 0, cutWidth: 1, cutHeight: 1 }) };
+    const scene = { textures: { exists: (k: string) => keys.has(k), emit: () => true, create: (k: string) => (keys.add(k), tex) } } as unknown as Phaser.Scene;
     ensureEventTextures(scene, () => canvas);
     expect(added.sort()).toEqual(Object.values(EVENT_FRAMES).sort());
     const first = rec.ops.length;

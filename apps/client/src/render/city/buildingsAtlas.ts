@@ -1,6 +1,6 @@
 import type * as Phaser from "phaser";
 import { packAtlas, type PlacedFrame } from "./atlasLayout";
-import { addGeneratedTexture } from "./canvasTexture";
+import { addGeneratedTexture, type GeneratedTexture } from "./canvasTexture";
 import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
 import { drawInFrame } from "./buildingArt";
 import { ART_SPECS, BUILDINGS_PX_PER_M, BUILDING_SHEETS, bakeSteps, buildingsAtlasSpecs, relitSpecs, sheetSpecs, type ArtSpec } from "./buildingsFrames";
@@ -93,7 +93,7 @@ export interface Bake {
   readonly sheets: Sheet[];
   readonly glowCanvas: HTMLCanvasElement;
   readonly glowFrames: readonly PlacedFrame[];
-  glowTex: Phaser.Textures.CanvasTexture | null;
+  glowTex: GeneratedTexture | null;
   /** Worker mode: the worker, the frames sent to it and not back yet, its results waiting for the next pump. */
   worker: Worker | null;
   inFlight: string[];
@@ -111,7 +111,7 @@ let bake: Bake | null = null;
 interface Sheet {
   readonly canvas: HTMLCanvasElement;
   readonly frames: readonly PlacedFrame[];
-  tex: Phaser.Textures.CanvasTexture | null;
+  tex: GeneratedTexture | null;
   dirty: boolean;
 }
 

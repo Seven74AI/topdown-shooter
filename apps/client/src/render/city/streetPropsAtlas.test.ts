@@ -72,8 +72,8 @@ describe("Story 9.14 (AC 3): the downtown atlas comes back after a lost graphics
     const img = { naturalWidth: STREET_PROPS_WIDTH } as unknown as HTMLImageElement;
     const frames: string[] = [];
     let refreshed = 0;
-    const tex = { add: (n: string) => frames.push(n), refresh: () => refreshed++, getFrameNames: () => frames, get: () => ({ cutX: 0, cutY: 0, cutWidth: 2, cutHeight: 2 }) };
-    const scene = { textures: { exists: () => false, addCanvas: () => tex } } as unknown as Phaser.Scene;
+    const tex = { add: (n: string) => n !== "__BASE" && frames.push(n), source: [{ update: () => refreshed++ }], getFrameNames: () => frames, get: () => ({ cutX: 0, cutY: 0, cutWidth: 2, cutHeight: 2 }) };
+    const scene = { textures: { exists: () => false, emit: () => true, create: () => tex } } as unknown as Phaser.Scene;
     const a = imageAtlas(img, scene);
     expect(a.frames.size).toBe(Object.keys(STREET_PROPS_FRAMES).length);
     expect(frames).toContain(POLICE_DRUM);
@@ -142,13 +142,14 @@ describe("Story 9.14 (review L5): the loaded image becomes the downtown atlas", 
     const keys = new Set<string>([ATLAS_CHARACTERS, ATLAS_FX]); // those two are someone else's (they exist already)
     const onAdd: (() => void)[] = [];
     const frames: string[] = [];
-    const tex = { add: (n: string) => frames.push(n), refresh: () => undefined, getFrameNames: () => frames, get: () => ({ cutX: 0, cutY: 0, cutWidth: 2, cutHeight: 2 }) };
+    const tex = { add: (n: string) => n !== "__BASE" && frames.push(n), source: [{ update: () => undefined }], getFrameNames: () => frames, get: () => ({ cutX: 0, cutY: 0, cutWidth: 2, cutHeight: 2 }) };
     const scene = {
       textures: {
         exists: (k: string) => keys.has(k),
         remove: (k: string) => keys.delete(k),
         get: () => ({ getSourceImage: () => img }),
-        addCanvas: (k: string) => (keys.add(k), tex),
+        emit: () => true,
+        create: (k: string) => (keys.add(k), tex),
         once: (_e: string, fn: () => void) => onAdd.push(fn),
       },
       load: { image: () => undefined, on: () => undefined, once: () => undefined, start: () => undefined },
@@ -254,12 +255,13 @@ describe("Story 9.14 (B26): a run never waits for the image; the next run picks 
           return keys.delete(k);
         },
         get: () => ({ getSourceImage: () => img }),
-        addCanvas: (k: string) => {
+        emit: () => true,
+        create: (k: string) => {
           if (keys.has(k)) throw new Error(`duplicate texture ${k}`);
           added++;
           const frames: string[] = [];
           keys.set(k, frames);
-          return { add: (n: string) => frames.push(n), refresh: () => undefined, getFrameNames: () => frames, get: () => ({ cutX: 0, cutY: 0, cutWidth: 2, cutHeight: 2 }) };
+          return { add: (n: string) => n !== "__BASE" && frames.push(n), source: [{ update: () => undefined }], getFrameNames: () => frames, get: () => ({ cutX: 0, cutY: 0, cutWidth: 2, cutHeight: 2 }) };
         },
         once: (_e: string, fn: () => void) => onAdd.push(fn),
       },

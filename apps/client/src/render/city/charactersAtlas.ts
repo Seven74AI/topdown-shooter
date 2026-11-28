@@ -1,7 +1,7 @@
 import type * as Phaser from "phaser";
 import type { ZombieTypeId } from "@topdown/shared";
 import { packAtlas, type PlacedFrame } from "./atlasLayout";
-import { addGeneratedTexture } from "./canvasTexture";
+import { addGeneratedTexture, type GeneratedTexture } from "./canvasTexture";
 import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
 import { VEIN_STEPS, type BloaterFxData } from "./charBloaterFx";
 import { SHEEN_STEPS, sheenSide } from "./charRelight";
@@ -170,7 +170,7 @@ interface Sheet {
   readonly key: string;
   readonly canvas: HTMLCanvasElement;
   readonly frames: ReadonlyMap<string, PlacedFrame>;
-  tex: Phaser.Textures.CanvasTexture | null;
+  tex: GeneratedTexture | null;
   dirty: boolean;
   /**
    * Review M1: what the views may use once this sheet's pixels are on the GPU (a look's FX data, a walk picture counted

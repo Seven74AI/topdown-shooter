@@ -7,6 +7,7 @@ import { PING_CHIP_H_CSS_PX } from "../ui/sizes";
 import type { HudModel } from "./hudModel";
 import { layoutPingButton, type HudInsets, type HudRect } from "./hudTopLayout";
 import { closePingWheel, layoutPingWheel, newPingChipRects, pickPing, pingCooldownFrac, pingWheelColumn, stepPingWheel, togglePingWheel } from "./pingWheel";
+import { guardTextures } from "../render/city/canvasTexture";
 
 /** HudButtons ids: the ping button and the wheel's chips (in `PING_KINDS` order). */
 export const PING_BUTTON_ID = "ping";
@@ -49,7 +50,7 @@ export class PingHud {
     private readonly buttons: HudButtons,
     private readonly model: HudModel,
   ) {
-    ensurePingAtlas(scene);
+    guardTextures("ensurePingAtlas", () => ensurePingAtlas(scene));
     this.btn = scene.add.graphics().setDepth(1001).setVisible(false);
     this.glyph = scene.add.image(0, 0, ATLAS_PING, PING_BUTTON_GLYPH).setDepth(1002).setVisible(false);
     this.ring = scene.add.graphics().setDepth(1002).setVisible(false);

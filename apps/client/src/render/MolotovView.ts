@@ -5,6 +5,7 @@ import { FIRE_EMBERS_MAX, FIRE_FLAMES_MAX, FIRE_SMOKE_MAX } from "./city/firePar
 import { FIRE_RING_ALPHA, FIRE_RING_COLOR } from "./city/fireRing";
 import { ATLAS_THROWFX, FX_MOLOTOV_RING, ensureThrowFxAtlas, ringDisplayM } from "./city/throwArt";
 import { MolotovFires } from "./molotovFx";
+import { guardTextures } from "./city/canvasTexture";
 
 /** A low-quality car fire's particle caps (flames + smoke + embers at half: `halfCap`), the share's base. */
 const POOL_FULL_PARTICLES = (FIRE_FLAMES_MAX + FIRE_SMOKE_MAX + FIRE_EMBERS_MAX) / 2;
@@ -33,7 +34,7 @@ export class MolotovView {
     this.fires = new MolotovFires(balance);
     this.fx = new FireView(scene, this.fires.capacity, true);
     this.budget = balance.consumables.fx;
-    ensureThrowFxAtlas(scene);
+    guardTextures("ensureThrowFxAtlas", () => ensureThrowFxAtlas(scene));
     for (let i = 0; i < this.fires.capacity; i++) this.rings.push(scene.add.image(0, 0, ATLAS_THROWFX, FX_MOLOTOV_RING).setDepth(RING_DEPTH).setTint(FIRE_RING_COLOR).setAlpha(FIRE_RING_ALPHA).setVisible(false));
   }
 
