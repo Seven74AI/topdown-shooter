@@ -109,7 +109,7 @@ export class FireView {
       let flames = 0;
       for (let p = 0; p < 4; p++) flames += carFlameCount(p, low);
       this.L = {
-        mark: layer(MARK_DEPTH, false, 3 * maxFires),
+        mark: layer(MARK_DEPTH, false, 2 * maxFires),
         heat: layer(FIRE_RING_DEPTH, true, 2 * maxFires),
         light: layer(LIGHT_DEPTH, true, maxFires),
         flame: layer(FLAME_DEPTH, true, flames * maxFires),
@@ -237,8 +237,10 @@ export class FireView {
   brightEdgeExcess(): number {
     let worst = -Infinity;
     if (this.L) {
-      // FI-R: a flame's bright part is ≈ 0.45 × its drawn height from its centre (the layout's edge rule)
-      for (const img of this.L.flame.images) {
+      // FI-R: a flame's bright part reaches 0.45 × its size from its centre, size = its page height / 1.25 (the layout's rule)
+      const imgs = this.L.flame.images;
+      for (let i = 0; i < imgs.length; i++) {
+        const img = imgs[i] as Phaser.GameObjects.Image;
         if (!img.visible) continue;
         let best = Infinity;
         let r = 0;
@@ -251,7 +253,8 @@ export class FireView {
           }
         }
         if (r <= 0) continue;
-        const e = best + 0.45 * Math.max(img.displayWidth, img.displayHeight);
+        // ≤ −0.05: held 5 cm inside R
+        const e = best + (0.45 * this.L.flame.pageHeight(i)) / 1.25;
         if (e > worst) worst = e;
       }
       return worst;

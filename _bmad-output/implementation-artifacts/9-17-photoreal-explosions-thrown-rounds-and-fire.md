@@ -1,6 +1,6 @@
 # Story 9.17: Photoreal explosions, thrown rounds and fire
 
-Status: ready-for-dev
+Status: review
 
 <!-- Written 2026-11-28 with gds-create-story from the real code and the approved group-5 page (family "fire":
      src/fire*.ts). Correct-course: sprint-change-proposal-2026-11-28-photoreal-fx.md. After 9.6. -->
@@ -75,15 +75,15 @@ the per-run fallback (9.6 B2), **no sim number changed** (blast radius, damage, 
 
 ## Tasks / Subtasks
 
-- [ ] T1 `docs/art/photoreal-5/src/atlas/fire.atlas.ts`; `npm run art:fx` (split into two atlases if > 2 MB: `fire`,
+- [x] T1 `docs/art/photoreal-5/src/atlas/fire.atlas.ts`; `npm run art:fx` (split into two atlases if > 2 MB: `fire`,
   `fire2`, both this story's).
-- [ ] T2 Explosions (AC 1–3): `ExplosionView` + `grenadeFx.ts` (BlastParticles counts per look, front sprite, shadows,
+- [x] T2 Explosions (AC 1–3): `ExplosionView` + `grenadeFx.ts` (BlastParticles counts per look, front sprite, shadows,
   `fxLow`), EX2's grey ring.
-- [ ] T3 Flight (AC 4): `GrenadeView` relit items, blob shadows, launcher trail, rag tint + light.
-- [ ] T4 Car fire (AC 5): `city/FireView.ts` car mode + `fireParticles.ts` car emitters by part; CityView ring → heat
+- [x] T3 Flight (AC 4): `GrenadeView` relit items, blob shadows, launcher trail, rag tint + light.
+- [x] T4 Car fire (AC 5): `city/FireView.ts` car mode + `fireParticles.ts` car emitters by part; CityView ring → heat
   glow + line (`fireRing.ts` keeps `damageTickPulse`).
-- [ ] T5 Streams (AC 6): `FlameView` / `flameJet.ts` pictures, pilot, soot.
-- [ ] T6 Tests, gallery, readability sheet 166–173, stills in `docs/art/9-17/`, perf.
+- [x] T5 Streams (AC 6): `FlameView` / `flameJet.ts` pictures, pilot, soot.
+- [x] T6 Tests, gallery, readability sheet 166–173, stills in `docs/art/9-17/`, perf.
 
 ## Dev Notes
 
@@ -168,8 +168,137 @@ As 9.6. No change to `packages/shared` except `controls.json` caps if any (+ sch
 
 ### Agent Model Used
 
+Claude (Claude Code builder session, gds-dev-story), 2026-11-28.
+
 ### Debug Log References
+
+- `npm run art:fx`: `fire: 91 frames, 2034 × 560, 1073 KB` (one atlas: B1 not needed). The other families' outputs are
+  byte-identical (no drift).
+- Browser stills: `docs/art/9-17/shots.cjs` against a Vite dev server on port 5417 (headless Chromium, 844 × 390,
+  DPR 2). Every scene: 0 page errors; the only console error is the dev server's 502 for `/api` (no game server
+  running, a client-only dev server). The fallback scene also logs the 3 aborted `fire.webp` loads it blocks on purpose.
+- Measured peaks (pure layouts, `fireLook.ts`): EX1-G 50 sprites (30 ADD), `?fx=low` 33 (17 ADD); FI-R per car 81
+  (64 ADD) at full quality, 45 with `?fx=low` (story: 78 / 61; the 3 extra are the fuel stain, the cabin soot and
+  the car light, counted here). In the game: EX1-G 43–48 sprites at 0.02–0.25 s, EX2-A 87–91 (its 96-particle pool:
+  "same counts as today" + ≤ 18 shadows + 1 ember sprite), FI-R 35 per car on screen (stateless slots: not every slot
+  is alive at once).
 
 ### Completion Notes List
 
+**Per AC**
+- **AC 1 EX1-G** (`fireLook.ts › layoutEx1`, ported from `fire-g.ts › ex1G`): stateless per blast from its age and a
+  per-blast seed (`Explosions.started`), drawn by `ExplosionView` for 3.2 s per explosion slot (`photoStart`; today's
+  `Explosions.active` ends at 0.7 s). Flash 0.08 s; the front reaches R exactly at 0.12 s and is gone by 0.345 s
+  (3 temperatures, `fx_fire_front_0..2`); 26 flames held 5 cm inside R; light pool to R for 0.5 s; 6 chunks landing on
+  their shadows; soot 0.1–3.2 s (may pass R); scorch (30 s / next build, `Explosions` scorch slots, now with
+  `scorchLook`) with its rays at R and embers dying by 1.52 s. The amber edge ring and the flying sparks are gone in
+  this look. A launcher blast no longer bursts `BlastParticles` in the atlas look.
+- **AC 2 EX2-A** (`layoutEx2Particle`): today's shockwave particles in take A's pictures (lit concrete dust, soot,
+  relit chunks with shadows that meet them on landing, sparks), the harder flash (2.6 R, alpha^0.7), the light pool,
+  the lighter scorch (0.95 × 2R, 0.92) with fewer embers (0.5), the shock ring grey (**B2**: `EX2_RING_GREY 0x96989b`
+  = the page's oldest dust tone (108, 104, 98) at its brightest lit point: × 1.17 key light × 1.275 detail × the cool
+  light tint (0.93, 0.98, 1.06); a neutral pale grey, slightly cool, not white) with the page's 4 × wide, 25 %
+  additive halo.
+- **AC 3** `BlastParticles(capacity, seed, low)`: `?fx=low` (`fxLow()`, read once in `ExplosionView`) halves every
+  per-blast count, in both looks. Debris has shadows in the atlas look.
+- **AC 4 GR-R** (`layoutThrown`, `layoutTrailPuff`): the relit round, hand grenades and bottles (one per throw variant
+  `throwVariant`), sizes, arc, tumble unchanged; two flat blob shadows (crisp, soft) cross-faded by height
+  (`grShadow`: dark 0.80 → 0.38, crisp × (1 − hk), soft × hk × 1.3, 1 + 0.25 z wide: 38 % at 1.5 m, offset 0.35 / 0.45
+  per m). The blob frames are baked by the atlas page from each item's relit picture (footprint = its opacity's
+  second moments, offset and turned as the body is) on a canvas twice the item's: no runtime measuring. The launcher
+  trail (5 soot puffs at past poses, `GrenadeFlights.pose` is pure in time). The bottle's rag is take A's orange
+  flame step 1 at 14 Hz (no white mask any more) with its 0.9 m warm pool (additive) over the bottle.
+- **AC 5 FI-R** (`layoutCarFire`, `FireView` atlas mode): flames on the car's cabin (18), engine (14), tyres (8) and a
+  fuel pool under the rear (14), downwind, the bright part held 5 cm inside R (browser: `brightEdgeExcess()` = −0.050 m
+  on two burning cars); 12 embers; 14 soot puffs born downwind; the fuel stain and the burnt-cabin soot; a flickering
+  car light; the heat glow (0.24 + 0.06 × flicker) and the soft heat line (0.22 + 0.18 × `damageTickPulse`, the
+  `decay.fire.pulseS` clock). The ring and the ring of edge flames are not drawn in this look. **B3**: the car's box
+  comes from CityView at the bake (`setFires(fires, carOf)`: facing from `carStyle(...).front`, length / width /
+  centre from the cover), the page's 4.5 × 2.0 m part layout scaled to it. **B4**: the ring and its glow Graphics moved
+  from CityView into FireView's fallback (today's look keeps them); CityView only passes the zoom and the damage pulse.
+  **B5**: BurnView and FlameView's burning zombies are unchanged.
+- **AC 6 FS-A** (`FlameView` atlas mode): the same `FlameJets` (rays, reach, cones, caps, rates, `?fx=low` halves);
+  each particle's ramp step (new `JetDraw.step`) picks take A's flame step (`streamStepA`), FS2's blue core its own
+  `fx_fire_torch_*` texture; a pilot light (0.45 m, ADD) at the drawn nozzle; the warm floor pool (0.42 × flicker); ≤ 6
+  soot wisps per flamer from the stream's end, drifting off for 0.8 s after release (`layoutWisps`, kept per flamer
+  slot).
+- **AC 7** perf: see `docs/perf/epic-9-fx.md` › Story 9.17. Texture memory: one atlas, 2034 × 560 = 4.56 MB on the GPU
+  (all of EX1, EX2, GR-R, FI-R and FS-A together; the story's estimate summed ≈ 5.3 MB), 1.07 MB image, downloaded in
+  the background (release dist +984 KB). Additive frames are cropped to their visible pixels by the tool (9.15 B8) and
+  placed with `cropOrigin`.
+
+**Builder decisions (for the reviewer)**
+- **B1** one atlas (1.07 MB < 2 MB): no `fire2`.
+- **B2** `0x96989b` (above).
+- **B3 / B4 / B5** above.
+- **B6 (new)** FI-R's under-car soot stain is not drawn: the car is baked into the static layer (depth 0), so the
+  page's stain (drawn under the car on the page) lay OVER the car and blacked it out in the game (seen in the first
+  browser still). The bake's own scorch under a burning car (`drawCity`, `SCORCH_FULL_FRAC`) is the soot burnt into
+  the asphalt; the fuel stain and the burnt-cabin soot are drawn.
+- **B7 (new)** a generic `FrameLayer` (`render/fx/frameLayer.ts`, an `FxSink`) draws any atlas layout: images made
+  lazily up to the layer's cap (the peak makes them once; no allocation after), sizes given for the full page canvas
+  and scaled to the crop, `cropOrigin` placement. The layouts are pure (`fireLook.ts`, no Phaser, no allocation:
+  `hash` streams instead of the page's `rng` closures) and are tested on a `DrawRecorder`.
+- **B8 (new)** in the atlas look the views no longer build today's canvas atlases they don't draw from
+  (`atlas_blastfx`, `atlas_throwfx` in ExplosionView / GrenadeView; FireView's `atlas_firefx`). Only these views used
+  them (BurnView and FlameView ensure `atlas_firefx` themselves).
+- Wisps are kept per flamer SLOT (the order flamers are drawn in a frame): if another player takes the slot within
+  0.8 s of a release, that release's wisps end early. Cosmetic only.
+
+**Tests**
+- `fireLook.test.ts` (18): every frame in `fire.json`; EX1-G front = R at 0.12 s and nothing bright past R (swept
+  every 5 ms, 4 seeds), no light by 0.7 s, peak ≤ 51 / low ≤ 13 flames / 4 soot, chunks on their shadows,
+  deterministic; EX2 grey derived from the palette; `?fx=low` halves every kind in both looks; GR-R shadow at 0 / top,
+  continuous over u at 0.001, meets the item on landing, the rag orange and additive; FI-R no flame core past R (every
+  10 ms, 4 facings), heat line 0.22 / 0.40 on the tick, counts by part, rectangle not circle; FS-A steps and wisps.
+- `fireViews.test.ts`: both paths of ExplosionView, GrenadeView, FireView and FlameView on a fake scene.
+- Kept green unchanged: `grenadeFx.test.ts`, `fireParticles.test.ts`, `fireRing.test.ts`, `flameJet.test.ts`,
+  `fxAtlases.test.ts` (the drift check covers the new page).
+- Browser (Playwright, `docs/art/9-17/`): EX1-G and EX2-A at 0.02 / 0.12 / 0.25 / 0.6 / 1.5 s and their scorches,
+  `?fx=low`, the fallback (image blocked: every view `atlas: false`, today's EX1), the three items in flight, a burning
+  car (full and low), both flamers, the `stressfx` firefight. **Not verified:** a real phone / GPU; an online run (no
+  game server in this container: the views take the same events online).
+
+### Notes for the merge
+
+- **Touches:** `render/ExplosionView.ts`, `render/grenadeFx.ts` (`BlastParticles` low, `Explosions.scorchLook`),
+  `render/GrenadeView.ts` (`update` / constructor only: `drawThrowMarker` untouched), `render/city/FireView.ts`,
+  `render/city/CityView.ts` (the fire-ring block removed, the `setFires` callback and the `fireView.update` call; not
+  the rain block), `render/FlameView.ts`, `render/flameJet.ts` (`JetDraw.step`), new `render/fireLook.ts`,
+  `render/fx/frameLayer.ts`, `render/fx/fxSink.ts`, `render/fx/atlas/fire.{webp,json}`,
+  `docs/art/photoreal-5/src/atlas/fire.atlas.ts`, `docs/art/photoreal-5/src/fire-car.ts` (exports `fiRTextures`),
+  tests, `docs/art/9-17/`, readability sheet / key 166–173, `docs/perf/epic-9-fx.md`.
+- `fireRing.ts` is unchanged (its ring helpers are now used by FireView's fallback; MolotovView / drawCity as before).
+- No `packages/shared`, balance or protocol change (no NR-3 row); no new saved data (NR-1); no URL (NR-2).
+- `fire-car.ts` is pulled in by no other family's page; the molotov / other atlases are unchanged by this branch.
+- Net kinds 90–91: none used.
+- Sprint-status left to the main session.
+
 ### File List
+
+- apps/client/src/render/ExplosionView.ts
+- apps/client/src/render/GrenadeView.ts
+- apps/client/src/render/FlameView.ts
+- apps/client/src/render/flameJet.ts
+- apps/client/src/render/grenadeFx.ts
+- apps/client/src/render/fireLook.ts (new)
+- apps/client/src/render/fireLook.test.ts (new)
+- apps/client/src/render/fireViews.test.ts (new)
+- apps/client/src/render/fx/frameLayer.ts (new)
+- apps/client/src/render/fx/fxSink.ts (new)
+- apps/client/src/render/fx/atlas/fire.webp (new)
+- apps/client/src/render/fx/atlas/fire.json (new)
+- apps/client/src/render/city/FireView.ts
+- apps/client/src/render/city/CityView.ts
+- docs/art/photoreal-5/src/atlas/fire.atlas.ts (new)
+- docs/art/photoreal-5/src/fire-car.ts
+- docs/art/9-17/ (new: shots.cjs and the stills)
+- docs/playtests/milestone-1/readability-sheet.md
+- docs/playtests/milestone-1/readability-key.md
+- docs/perf/epic-9-fx.md
+- _bmad-output/implementation-artifacts/9-17-photoreal-explosions-thrown-rounds-and-fire.md
+
+### Change Log
+
+- 2026-11-28: built (EX1-G, EX2-A, GR-R, FI-R, FS-A from the `fire` atlas; today's looks kept as the per-run
+  fallback).

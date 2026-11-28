@@ -95,7 +95,6 @@ export class ExplosionView {
   private readonly ringOut = { r: 0, alpha: 0 };
 
   constructor(scene: Phaser.Scene, balance: Balance) {
-    guardTextures("ensureBlastFxAtlas", () => ensureBlastFxAtlas(scene));
     const fx = balance.combat.explosion.fx;
     this.low = fxLow();
     this.particles = new BlastParticles(fx.maxExplosionParticles, undefined, this.low);
@@ -127,6 +126,7 @@ export class ExplosionView {
       this.ringGlow = scene.add.graphics().setDepth(RING_DEPTH).setBlendMode(Phaser.BlendModes.ADD);
       return;
     }
+    guardTextures("ensureBlastFxAtlas", () => ensureBlastFxAtlas(scene)); // today's look only
     const img = (frame: string, depth: number, add: boolean): Phaser.GameObjects.Image => {
       const i = scene.add.image(0, 0, ATLAS_BLASTFX, frame).setDepth(depth).setVisible(false);
       if (add) i.setBlendMode(Phaser.BlendModes.ADD);

@@ -98,9 +98,6 @@ export class GrenadeView {
   markerBlocked = false;
 
   constructor(scene: Phaser.Scene, balance: Balance, localPlayerId: string) {
-    guardTextures("ensureBlastFxAtlas", () => ensureBlastFxAtlas(scene));
-    guardTextures("ensureThrowFxAtlas", () => ensureThrowFxAtlas(scene));
-    guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
     this.balance = balance;
     const ex = balance.combat.explosion;
     this.arcM = ex.fx.lobArcM;
@@ -113,6 +110,10 @@ export class GrenadeView {
       const layer = (depth: number, add: boolean, cap: number): FrameLayer => new FrameLayer(scene, key, FIRE_FRAMES, meta, depth, add, cap);
       this.L = { shadow: layer(SHADOW_DEPTH, false, 2 * n), item: layer(ROUND_DEPTH, false, n), ragPool: layer(RAG_POOL_DEPTH, true, n), rag: layer(ROUND_DEPTH + 0.01, true, n), trail: layer(TRAIL_DEPTH, false, TRAIL_PUFFS * n) };
     } else {
+      // today's look only (GR-R draws from the `fire` atlas)
+      guardTextures("ensureBlastFxAtlas", () => ensureBlastFxAtlas(scene));
+      guardTextures("ensureThrowFxAtlas", () => ensureThrowFxAtlas(scene));
+      guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
       for (let i = 0; i < ex.maxLiveRounds; i++) {
         this.rounds.push(scene.add.image(0, 0, ATLAS_BLASTFX, FX_GRENADE_ROUND).setDepth(ROUND_DEPTH).setVisible(false));
         this.shadows.push(scene.add.image(0, 0, ATLAS_BLASTFX, FX_GRENADE_SHADOW).setDepth(SHADOW_DEPTH).setVisible(false));

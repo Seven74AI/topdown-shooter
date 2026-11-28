@@ -14,6 +14,8 @@ export class FrameLayer implements FxSink {
   private readonly imgs: Phaser.GameObjects.Image[] = [];
   /** Per image: the frame index shown (-1: hidden). */
   private shown: Int16Array;
+  /** Per image: the page height (m) it was last drawn at (browser checks: a cropped image's own size is smaller). */
+  private pageH: Float32Array;
   private used = 0;
   private readonly o = { x: 0.5, y: 0.5 };
   private readonly blend: Phaser.BlendModes;
@@ -29,6 +31,7 @@ export class FrameLayer implements FxSink {
   ) {
     this.blend = add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL;
     this.shown = new Int16Array(Math.min(cap, 16)).fill(-1);
+    this.pageH = new Float32Array(this.shown.length);
   }
 
   /** Images drawn this frame so far. */
@@ -41,6 +44,11 @@ export class FrameLayer implements FxSink {
     let n = 0;
     for (let i = 0; i < this.imgs.length; i++) if ((this.shown[i] as number) >= 0) n++;
     return n;
+  }
+
+  /** Image `i`'s page height (m) when last drawn. */
+  pageHeight(i: number): number {
+    return (this.pageH[i] as number) || 0;
   }
 
   /** The images made so far (browser checks read their places). */
@@ -58,6 +66,9 @@ export class FrameLayer implements FxSink {
         const s = new Int16Array(Math.min(this.cap, this.shown.length * 2)).fill(-1);
         s.set(this.shown);
         this.shown = s;
+        const h = new Float32Array(s.length);
+        h.set(this.pageH);
+        this.pageH = h;
       }
       this.imgs.push(this.scene.add.image(0, 0, this.texture, this.names[f]).setDepth(this.depth).setBlendMode(this.blend).setVisible(false));
     }
@@ -71,6 +82,7 @@ export class FrameLayer implements FxSink {
       this.shown[i] = f;
     }
     const hh = h < 0 ? (w * m.sh) / m.sw : h;
+    this.pageH[i] = hh;
     img
       .setPosition(x, y)
       .setDisplaySize((w * m.w) / m.sw, (hh * m.h) / m.sh)

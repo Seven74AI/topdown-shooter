@@ -426,10 +426,10 @@ export function layoutCarFire(tS: number, c: CarFireSpot, pulse: number, low: bo
   const fl = fireFlicker(tS, 0.7 + c.seed);
   const lx = c.len / PAGE_CAR_LEN;
   const wy = c.wid / PAGE_CAR_W;
-  // the marks: soot under the car, the fuel stain, the burnt-out cabin (it makes the added flames read amber)
-  let p = toWorld(c, -0.1, 0);
-  s.mark.put(FR.stain, p.x, p.y, (PAGE_CAR_LEN + 0.9) * lx, (PAGE_CAR_W + 1.0) * wy, c.angle, 0.9);
-  p = toWorld(c, POOL.x, POOL.y);
+  // the marks (B6): the soot burnt into the asphalt under the car is the bake's scorch (drawCity, under the baked
+  // car: the page's under-car stain drawn here would lie OVER the car and black it out); the fuel stain from under
+  // the rear; the burnt-out cabin's soot on the car (it makes the added flames read amber, not lemon)
+  let p = toWorld(c, POOL.x, POOL.y);
   s.mark.put(FR.fuel, p.x, p.y, POOL.rx * 2.4 * lx, POOL.ry * 2.4 * wy, c.angle, 0.95);
   p = toWorld(c, 0.3, 0);
   s.mark.put(FR.stain, p.x, p.y, 3.3 * lx, 1.5 * wy, c.angle, 0.95);
