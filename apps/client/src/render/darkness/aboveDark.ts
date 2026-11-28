@@ -30,6 +30,11 @@ export const ABOVE_DARK = {
   marker: 11.76,
   /** The red rush chevrons over the wave's last zombies (FR30; review L4: kept above the dark). */
   rush: 11.765,
+  /**
+   * Story 9.22 (AC 4, Q2 A): status icons — badges here, their glyphs +0.0005, the rings +0.001 (all below `ping`).
+   * Survivors' and the Behemoth's always read; a zombie's show only while its body is drawn.
+   */
+  status: 11.767,
   /** Pings (Epic 8.7). */
   ping: 11.77,
 } as const;

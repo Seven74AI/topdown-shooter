@@ -1,6 +1,6 @@
 # Story 9.22: Status icons
 
-Status: ready-for-dev
+Status: review
 
 <!-- Written 2026-11-28 with gds-create-story from the real code (sim statuses, net state, client views) and the
      approved group-5 card ST-A (docs/art/photoreal-5/src/telegraphs-r2-status.ts, telegraphs-r2.ts › stA / stCard).
@@ -80,11 +80,11 @@ so that I see at a glance who is down, burning, slowed, trapped, stunned, protec
 
 ## Tasks / Subtasks
 
-- [ ] T1 `render/statusModel.ts` (pure; local sources) + tests. *(T1–T2 may start before 9.6 lands.)*
-- [ ] T2 Online sources + the probe (AC 3); B2 if needed.
-- [ ] T3 `docs/art/photoreal-5/src/atlas/status.atlas.ts` (ST-A's `stBake`); `npm run art:fx` (after 9.6).
-- [ ] T4 `StatusIconView` + caps + placement + darkness slot (AC 2, 4, 5); GameScene wiring.
-- [ ] T5 Tests, gallery, readability sheet 202–209 (one item per icon + the cap), stills `docs/art/9-22/`, perf.
+- [x] T1 `render/statusModel.ts` (pure; local sources) + tests. *(T1–T2 may start before 9.6 lands.)*
+- [x] T2 Online sources + the probe (AC 3); B2 if needed. **B2 not needed** (probe below): no new event, no protocol change.
+- [x] T3 `docs/art/photoreal-5/src/atlas/status.atlas.ts` (ST-A's `stBake`); `npm run art:fx` (after 9.6).
+- [x] T4 `StatusIconView` + caps + placement + darkness slot (AC 2, 4, 5); GameScene wiring.
+- [x] T5 Tests, gallery, readability sheet 202–209 (one item per icon + the cap), stills `docs/art/9-22/`, perf.
 
 ## Dev Notes
 
@@ -161,8 +161,163 @@ same PR; 7 is reserved by Epic 11).
 
 ### Agent Model Used
 
+Claude (gds-dev-story, cloud builder session).
+
 ### Debug Log References
+
+- Probe: `STATUS_PROBE_LOG=1 npx vitest run --project unit --silent=false apps/client/src/render/statusModel.probe.test.ts`.
 
 ### Completion Notes List
 
+**Phase 1 (T1–T2), 2026-11-28.** Branch `story-9-22`, before Story 9.6.
+
+- **T1 model** (`apps/client/src/render/statusModel.ts`, pure, ticks, no per-frame allocation): `StatusModel.update(world, sources)`
+  writes per survivor and the Behemoth a `BodyStatus` (mask, ticks left and ring length per status, the revive ring) and
+  per zombie slot `zMask` / `zLeft` / `zTotal`; `orderedIcons` gives the shown row (priority order, max 3);
+  `ZOMBIE_IMPORTANCE` is B5's table. Local sources read the World (`worldStatusSources`); online the NetSimHost mirror
+  plus `ClientStatusSources` (the client's `MolotovFires` pool — a new read-only `areas` getter — and `AcidFx`
+  puddles, with the sim's own zone rule incl. the shot-blocker face tolerance).
+- **T2 probe** (`statusModel.probe.test.ts`): a server World runs scripted fights; every tick a mirror World is written
+  from what the wire carries (synced player fields as `syncState` + NetSimHost copy them, horde records in cm with the
+  burning bit through the real `mirrorZombies`, buildings' `trap` through `mirrorBuildings`, the boss record through
+  `mirrorBoss`, the server's events into `MolotovFires` / `AcidFx`, flame cones from the flamers' facing); the online
+  model on the mirror is compared with the local model on the server World. Worst disagreement per status (ticks):
+
+  | Status (bodies) | Seen | On/off | Ring |
+  |---|---|---|---|
+  | TRAPPED (zombies: Walkers + Brute, 10 bear traps) | 207 | 1 | 0 |
+  | SLOWED (zombies, 4 spike traps) | 753 | 1 | — (zone) |
+  | BURNING (zombies, 3 flamer bursts) | 1014 | 0 | 0 |
+  | DOWNED + revive | 99 | 0 | 0 |
+  | SLOWED (survivors: Crawler bite, Bloater gas) | 281 | 0 | 0 |
+  | PROTECTED (return 40 ticks; evacuation 255) | 449 | 0 | 0 |
+  | BURNING (survivor, thrown Molotov) | 74 | 0 | — |
+  | ACID (survivor, Spitter puddle) | 170 | 1 | — |
+  | HEALING (med station, incl. the last HP) | 48 | 0 | — |
+  | STUNNED (Behemoth) | 39 | 0 | 1 |
+
+  Limits: the wire's content, not a Colyseus room (latency / batching are NetSimHost's own tests); the stun is set
+  between ticks (a real crash sets it inside the boss system: the local test sees 40 ticks). `statusModel.online.test.ts`
+  checks the model on the REAL NetSimHost mirror (fake room + horde frames).
+- Probe findings fixed in the model (not on the wire): (1) the ignite ring restarted on every tick in a cone, off by up
+  to a whole ring at a burst's start (35 ticks) → B3 below; (2) HEALING ended up to 4 ticks early online on the last HP
+  (the wire rounds HP up) → B6; (3) a probe bug (one disagreement counter shared by all survivors hid (2)) fixed.
+
+**Builder decisions (phase 1):**
+- **B1** as written: the model is pure and in ticks.
+- **B2 not needed**: every status agrees within the AC's limits without a wire change (no event from 100–103 used, no
+  `NET_PROTOCOL_VERSION` bump, NR-3 not triggered).
+- **B3 (refined)**: online, the client keeps a copy of the sim's per (zombie, flamer slot) flame clock (FR-C: a pulse on
+  the first tick in a cone, then every `pulseS` of exposure; kept while outside; 0 on spawn and at a build start), so
+  the ignite ring restarts on the server's pulse; a burning bit with no pulse seen (a missed cone, a late join) starts
+  it at once. The scene must fill `ClientStatusSources.setCone` each frame from the flame cues (T4). Exact in the probe
+  with exact cones; with real latency it is as good as the drawn cones.
+- **B6 (new)**: HEALING shows while the HP the player sees (rounded up) is below full, in both modes: the sim heals
+  the last fraction for ≤ 4 ticks (0.2 s) after the bar reads full; online that is invisible, so both end on the full bar.
+- **B7 (new)**: rings of SLOWED and PROTECTED take their length from the last refresh (a bite 20 ticks, gas 5 while
+  inside + the linger, a return 40, the evacuation calm 255 = 12.75 s, which drains like the sim's counter).
+- **B8 (new)**: a downed survivor shows DOWNED only; out or aboard the helicopter: nothing; fire and acid show no icon
+  on a protected body (they hurt nothing); fire and heal only in build / wave (the sim's phases).
+- **B9 (new)**: online, a bear trap's hold is counted from the patch its synced state turned HOLDING and its zombie is
+  the lowest-slot one on the plate (the sim's catch rule; 2 cm margin for the cm rounding), locked until the trap
+  springs. A frame that never saw that patch (a hidden tab) starts the ring at first sight.
+- Online stun: counted from the patch the boss state turned STUN (a late join mid-stun: from then).
+
+**Phase 2 (T3–T5), 2026-11-28**, after Story 9.6 (master 307e39b merged in).
+
+- **T3 atlas:** `docs/art/photoreal-5/src/atlas/status.atlas.ts` exports ST-A's own `stBake()` pictures as 20 frames
+  (`fx_status_badge_a`, `star`, `swirl`, `flame_0–2`, `drop`, `splash`, `chevron`, `jaw_top` / `jaw_bot`, `heart`, `plus`,
+  `shield`, `sheen_0–5`); `npm run art:fx` → `apps/client/src/render/fx/atlas/status.{webp,json}` (1180 × 100, 115 KB).
+  Two 9.6 tests assumed no family ships an atlas (`fxAtlases.test.ts`, `bootStreetProps.test.ts`): updated to "the
+  families found by glob" / "the FX atlases queue after the street props".
+- **T4 view:** `render/statusIconPlan.ts` (pure: placement, order, pop / fade, the cap pick) + `render/StatusIconView.ts`
+  (Phaser): `fxAtlasReady` once in the constructor, frames + `cropOrigin` cached; atlas missing → no icons for the run
+  (today's cues stay, Q3 A). Two `SpritePool`s (badges normal, glyphs ADD) + one ring `Graphics` per layer, all
+  re-placed each frame (`releaseAll` + `take`), no tween, no allocation. Wired in `GameScene` (survivors' drawn positions
+  and, online, the flame cones from the player loop; zombies' drawn positions from `ZombieView.drawnXs/drawnYs`; the
+  boss at `bossAt`), `controls.json › fx.maxZombieStatusIcons` 24 (+ schema; `halfCap` under `?fx=low`).
+- **Builder decisions (phase 2):**
+  - **B10 (Q2 A in a blackout):** zombies' icons are drawn just UNDER the darkness (`ZOMBIE_ICON_DEPTH` 11.66, above every
+    other world depth ≤ 11.62), so a blackout darkens them exactly like the body they sit over; survivors' and the
+    Behemoth's are in the new `ABOVE_DARK.status` slot 11.767 (glyphs +0.0005, rings +0.001; below `ping`). Fog: a zombie
+    the fog hides is not drawn (`ZombieView.drawn`) → no icons. Found in the browser: with every icon above the
+    darkness, burning zombies in an unlit street were revealed.
+  - **B11 (the downed countdown):** the HUD's "13 s" above a downed survivor (kept, Q3 A) sat exactly where the row goes:
+    a downed survivor's row is lifted `DOWNED_LABEL_LIFT_M` 0.55 m to clear it.
+  - **B12 (the Behemoth):** the row sits over its drawn body top (the card's `BOSS_TOP_M` 3.0 m), not its 2 m hit circle
+    (the picture is wider): at 2 m the stun icon covered the body.
+  - **AC 5 "say which":** rings are ONE `Graphics` per layer (two in all), cleared and redrawn every frame.
+  - Zombie icon positions are the ZombieView's drawn positions; the cap pass runs every 8 frames (between passes a zombie
+    whose statuses end shows none; a new one waits ≤ 8 frames for a seat).
+- **T5:** tests `statusIconPlan.test.ts` (placement, order, pop / fade, re-centre, the cap: 40 mixed → 24, big types
+  first, Runners, then the nearest; 12 low; hidden none) and `StatusIconView.test.ts` (fake scene: both atlas paths,
+  24 / 12 + survivors and the boss never dropped, depths, ≤ 13 objects per body, a real bear-trap snap showing
+  TRAPPED); model cost (`PERF_ASSERT=1`) 0.005 ms / frame with 150 zombies. Golden `carCorner.test.ts` re-pinned (B4:
+  `balance.version` only; checked by removing the key). Gallery: nothing to add (9.6's collector loads every atlas).
+  Readability sheet 202–209 and 12 stills in `docs/art/9-22/` (844 × 390 and 568 × 320, DPR 2): survivors (two sets:
+  every survivor icon), zombies (burning / trapped / spike-slowed, the cap), the stunned Behemoth, a stage-5 blackout,
+  `?fx=low` (12). Stills were made on a solo stress run with statuses set on the World and the sim paused (the icons
+  animate on real time); not verified in the browser: an ONLINE run (the online derivations are covered by the probe
+  and the NetSimHost test, the flame cones' wiring by typecheck only), fog of war (the fog hides the zombie → no icon
+  by `ZombieView.drawn`, unit-tested, not screenshotted), and a real phone.
+- **Perf** (`docs/perf/epic-9-fx.md` › Story 9.22): every row inside AC 8 (FPS −0.1 … −0.5; p95 within master's spread
+  + one display tick); the `fx` crowd's ~24 icons cost ≈ 0.4–0.5 FPS on the 4-core box.
+- `gate:fast` green (5369 tests); `vitest --project slow --changed origin/master` 546 passed.
+
 ### File List
+
+- `apps/client/src/render/statusModel.ts` (new)
+- `apps/client/src/render/statusModel.test.ts` (new)
+- `apps/client/src/render/statusModel.online.test.ts` (new)
+- `apps/client/src/render/statusModel.probe.test.ts` (new)
+- `apps/client/src/render/molotovFx.ts` (read-only `areas` getter)
+- `apps/client/src/render/statusIconPlan.ts`, `statusIconPlan.test.ts` (new)
+- `apps/client/src/render/StatusIconView.ts`, `StatusIconView.test.ts` (new)
+- `apps/client/src/render/darkness/aboveDark.ts` (the `status` slot)
+- `apps/client/src/render/ZombieView.ts` (`drawnXs` / `drawnYs` getters)
+- `apps/client/src/scenes/GameScene.ts` (wiring)
+- `apps/client/src/render/fx/atlas/status.webp`, `status.json` (new, `npm run art:fx`)
+- `docs/art/photoreal-5/src/atlas/status.atlas.ts` (new)
+- `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts` (`fx.maxZombieStatusIcons`)
+- `apps/client/src/render/fx/fxAtlases.test.ts`, `apps/client/src/scenes/bootStreetProps.test.ts` (a family atlas now ships)
+- `packages/shared/src/zombies/carCorner.test.ts` (golden re-pinned: balance.version)
+- `docs/playtests/milestone-1/readability-sheet.md` (202–209), `docs/art/9-22/` (stills), `docs/perf/epic-9-fx.md` (perf)
+
+## Senior Developer Review (AI)
+
+**Review 1** (full three-layer, fresh session, PR #49 at b47789a): CHANGES REQUESTED, 2 medium, 6 low, no high. Every finding
+fixed by the builder (2026-11-28), each with a test that failed before the fix:
+
+| # | Finding | Fix | Test (failed before) |
+|---|---|---|---|
+| M1 | Online ignite ring clamps to 0 while the burning bit is on when the client misses the server's refresh (a teammate's cone drawn off, a woken tab): a flaming zombie shows no icon; `burnStart` not reset on a new generation. | `statusModel.ts`: bit on and the ring run out → restart (`burnStart = tick`, `igniteMax`); the generation branch of `flamePulses` resets `burnStart`. Commit 8e4f21d. | Probe "missed cones" (460 empty-ring ticks → 0); unit "reused slot starts fresh" (28 → 59). |
+| M2 | A survivor in a teammate's flame cone gets no BURNING (friendly fire, flame.ts `flamePlayer`). | `statusModel.ts player()`: survivors tested against the flame cones — solo / host from the World's flamers (exact: `flaming`, facing, the active flame weapon), online the scene's cones; protected / phase rules kept; the flamer's own cone is behind its muzzle. Commit faa56fe. | Unit (solo) and probe (a survivor walking across the cone: on/off ≤ 0 ticks after). |
+| L1 | Stale `chosen` seats on dead slots: a reused slot shows icons unpicked, over the cap for ≤ 7 frames. | `pickZombieIcons`: `chosen.fill(0)` before each pick. | Plan test (a stale seat cleared). |
+| L2 | A zombie's last status never fades (`zMask === 0` → forget). | Forget only when out of the cap or not drawn; the cap pass also keeps a FADING zombie's seat (`plan.fading`), else the next pass would cut the fade. | View test (fading after the end and after a cap pass; verified failing without the seat rule). |
+| L3 | Fading icons restart their loop (`ageS = 0`): HEALING vanishes, others jump. | `statusIconPlan.ts`: the loop's age is kept at the end and carries on through the fade. | Plan test (age 0.5 → 0.55 while fading). |
+| L4 | Survivor plan keys are list indexes: a leaver's icons ghost-fade on the next survivor; keys ≥ playerCount never forgotten. | `StatusIconView`: a key whose survivor id changed, or that is empty, forgets at once. (The survivor that moves up a key pops its icons in once more: harmless.) | View test (only the remaining survivor's shield). |
+| L5 | (plausible → confirmed) A bite then gas: `slowTot` stays 20, the ring sticks at ~20 %. | `slowTot` also re-learns when the slow stops draining between two ticks (tick-aware: several frames in one tick change nothing). | Model test (ring > 0.8 in the gas; 0.2 before). |
+| L6 | At the fog edge the icon is full alpha while the body fades; `ZOMBIE_ICON_DEPTH` 11.66 above `FOG_DEPTH` 11.65. | The view takes the body's alpha (`ZombieView.drawnAlpha`) and multiplies the zombie's icons by it; `ZOMBIE_ICON_DEPTH` 11.64 (under fog and darkness, above every world depth ≤ 11.62). | View test (alpha 0.3, depth < FOG_DEPTH). |
+
+The lows are one commit (see the PR). M1, M2 and the behaviour-changing lows (L2, L4, L5, L6) go to a narrow re-review.
+
+**Re-review round 1** (narrow: M1, M2, L1–L6 fix commits): NOT CLEAN, 1 medium + 1 low (L1, L3, L4, L5, L6 clean; the L2
+nit needs no action). Both fixed (2026-11-28), each with a regression test that failed before:
+
+| # | Finding | Fix | Test (failed before) |
+|---|---|---|---|
+| RR1-M | (from M2, online) A running flamer showed BURNING on itself: the cone starts at the DRAWN body (lerped, up to 0.225 m behind at 4.5 m/s), so its origin fell inside the flamer's own circle. | Each cone carries its flamer's player id (`FlameConeRec.ownerId`: the World's flamer solo / host, `GameScene`'s player id online); a survivor never tests its own cone (flame.ts `q === p`). Commit a25c2e1. | Running flamer, lerped origin, alpha swept 0…1 in 0.05 steps × 20 positions: 240 BURNING frames before, 0 after; a teammate in the cone still burns. |
+| RR1-L | (from M1, online) A drifted client cone's last pulse lands 1–2 ticks before the server's: the ring hit 0 just before the bit dropped, M1 restarted it → a full-ring flash at the end of most burns. | `BURN_GRACE_TICKS` 3: past its end the ring holds at 1 tick and restarts only after staying out 3 ticks (a truly missed refresh still restarts: the "missed cones" probe stays at 0 empty-ring ticks). | Probe, client cones twisted 0–1° in 0.1° steps (stateful sweep), zombies walking across the cone edges, 3 bursts each: 6 full-ring-in-the-last-3-ticks frames before, 0 after. |
+
+**Re-review round 2** (the last one, AGENTS.md cap): CLEAN, one nit, fixed (2026-11-28) and checked by the main session:
+the grace held for run 0, −1, −2 and restarted at −3 (2 ticks tolerated, not 3) → `run < -BURN_GRACE_TICKS`. Test: a
+burn 3 ticks past the client's ring keeps an emptying ring ([1, 1, 1]; was [1, 1, 59]); 4 ticks past restarts it.
+
+**Merge of Story 9.18 (master e8994a0), 2026-11-28 — a real overlap, fixed:** 9.18 made a Molotov zone a teardrop
+(`cone` replaces `radiusM`; `molotovZoneAt` tests `sdMolotovZone` at the zone's growth `k`, clipped, with the face rule).
+The solo / host path follows automatically (it calls `molotovZoneAt`, as the notes for the merge said). The ONLINE
+path still tested circles on `MolotovFires`' area pool: the probe caught it (survivor BURNING on/off off by 11 ticks
+after the merge). Fix: `ClientStatusSources` takes `MolotovFires.live` (9.18's zone records, `k` updated every frame) and
+runs the sim's own test (bounding circle, `sdMolotovZone`, clip, shot-blocker face tolerance); my `MolotovFires.areas`
+getter and `circleInZonePool` are gone (molotovFx.ts no longer differs from master). Probe after: ≤ 1 tick. The solo
+PROTECTED test now lights a real zone with the sim's `igniteMolotov` (a hand-made circle is no zone in 9.18).

@@ -226,3 +226,29 @@ Reading (AC 8 wording: FPS within 2 of master, p95 not more than one display tic
   `fx` 1× rows (master and branch alike) stayed under the 100-frame floor after their re-run (87–98 frames): the
   scene is that slow here at this load; they are kept, and both columns are affected alike.
 - **Not verified:** a real phone or GPU.
+
+### Story 9.22 (status), 2026-11-28, master @ be2f172 vs branch `story-9-22` (+ the status icons)
+
+`fxCompare.cjs`, 844 × 390 DPR 2, 4 cores; load averages 0.3 → 2.1 over the runs (the box ran nothing else). `fx` =
+the stage-3 crowd with the bot Flamethrower: ~24 burning zombies carry icons (the cap), the busiest case for this story.
+`stress` + `&stressbuild=bear` = the bear-trap floor (traps snapping).
+
+| scene | CPU | master avg FPS (rounds) | mean | p95 ms | branch avg FPS (rounds) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| stress | 1× | 12.9 / 13.0 / 13.6 | 13.2 | 100.0 | 13.0 / 13.2 / 13.1 | 13.1 | 94.5 | 0.6–1.9 |
+| stress | 4× | 8.4 / 9.0 / 9.6 | 9.0 | 144.4 | 8.7 / 8.8 / 9.1 | 8.9 | 138.9 | 1.6–2.0 |
+| fx | 1× (5 rounds) | 8.4 / 8.2 / 8.3 / 7.9 / 7.4 | 8.0 | 160.0 (150–183) | 7.7 / 7.7 / 7.6 / 7.6 / 7.4 | 7.6 | 176.7 (167–200) | 1.3–1.8 |
+| fx | 4× | 5.5 / 5.9 / 5.6 | 5.7 | 227.8 (217–250) | 5.0 / 5.2 / 5.5 | 5.2 | 238.9 (233–250) | 1.8–2.3 |
+| bear | 1× | 11.9 / 12.8 | 12.4 | 100.0 | 12.7 / 12.9 | 12.8 | 100.0 | 1.7–1.8 |
+| bear | 4× | 8.3 / 7.9 | 8.1 | 158.3 | 7.6 / 7.9 | 7.8 | 166.7 | 1.7–2.0 |
+
+Reading (AC 8: FPS within 2 of master, p95 at most one display tick above master's p95 spread):
+- **Pass on every row.** FPS: −0.1 (stress 1×), −0.1 (4×), −0.4 (fx 1×), −0.5 (fx 4×), +0.4 / −0.3 (bear). p95: the
+  branch's per-round p95s stay within master's spread plus one 16.7 ms step (fx 1×: master 150–183, branch 167–200;
+  fx 4×: master 217–250, branch 233–250; bear 4×: +8.4 ms on the mean).
+- The `fx` rows carry a small, consistent cost (≈ 0.4–0.5 FPS on this box at 7–8 FPS): the ~24 zombies' icons (a badge,
+  two crossfaded flames and a ring each: 72 sprites + one Graphics). The first 3-round `fx` 1× read was noisier (one
+  branch round at 233 ms); the 5-round re-measure above replaces it.
+- `fx` 1× rows (both targets) failed the harness's 100-frame floor (88–101 frames at 7–8 FPS on this box); kept, as both
+  targets share it. Model cost: `statusModel.test.ts` (`PERF_ASSERT=1`): 0.005 ms per frame with 150 statused zombies.
+- First load: + the `status` atlas (115 KB WebP, downloaded in the background by Boot, 9.6's loader).

@@ -26,7 +26,8 @@
     "maxHitDrops": 64,
     "maxBloodPools": 200,
     "maxSawSplats": 24,
-    "maxSplinters": 48
+    "maxSplinters": 48,
+    "maxZombieStatusIcons": 24
   },
   "build": {
     "carryGapM": 1.0,
