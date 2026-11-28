@@ -4,7 +4,7 @@ baseline_commit: be2f172
 
 # Story 9.16: Photoreal gunfire, hits and blood
 
-Status: review
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code and the approved group-5 page (docs/art/photoreal-5,
      family "gunfire": src/gunfire*.ts). Correct-course: sprint-change-proposal-2026-11-28-photoreal-fx.md. After 9.6. -->
@@ -315,3 +315,7 @@ checked by the main session (no re-review asked).
 - [x] **L3 (perf):** new scene `?stressfx=gunkill` (the firefight where Walkers die, refilled to 150) and its row in
   `docs/perf/epic-9-fx.md`: 1× 10.4 → 9.1 FPS, p95 +1 tick; 4× 7.0 → 6.6 FPS, p95 +1 tick: inside AC 8, the tightest
   9.16 row. `urlOptions.test.ts` covers the switch; `fxCompare.cjs` gains the `gunkill` scene.
+
+### Main session check (2026-11-28)
+- Lows checked (no re-review needed: docs, a claim and a perf row): L1 the 158 still retaken after the sheets bake; L2 `snaps.length = 0` already at FxView.ts:488 (verified); L3 the gunkill row (1× 10.4 → 9.1 FPS, inside AC 8), and fxCompare loosens the alive check for refilled scenes only (diff read).
+- PR #51 merged (9d75dfa) with a merge commit.
