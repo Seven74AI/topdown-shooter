@@ -69,3 +69,31 @@ Reading:
 
 <!-- Each family story appends: ### Story 9.x (family), date, master @ sha vs branch @ sha, machine load, the table
      (stress and fx at 1× and 4×, 3 rounds), and one line on what changed. -->
+
+### Story 9.16 (gunfire), 2026-11-28
+
+master = `01b34fa` **plus 9.16's `?stressfx=gun` bots only** (the stress-scenario hunks of `urlOptions.ts`,
+`stressScenario.ts`, `GameScene.ts` applied in the worktree, never committed there: today's effects in the firefight),
+branch = `story-9-16` (master merged, release build of the tree at `1d5994d`). Container: 4 cores, load 1.1–2.0
+(`uptime` 0.86 at the start, 1.55 at the end; 24 min). New scene `gun` = `?stress=150&stressfx=gun`: four bot survivors
+(SMG, Shotgun, Assault Rifle, Chainsaw) holding fire at 150 Walkers (the crowd can't die, so no kill pools here; hits,
+drops, smoke, sparks, saw blood, rounds all run).
+
+| scene | CPU | master avg FPS (r1 / r2 / r3) | mean | p95 ms | branch avg FPS (r1 / r2 / r3) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| stress | 1× | 13.7 / 14.4 / 13.4 | 13.8 | 88.9 | 13.8 / 15.3 / 13.7 | 14.3 | 83.4 | 1.1–1.9 |
+| stress | 4× | 10.4 / 10.1 / 10.5 | 10.3 | 116.7 | 9.8 / 9.5 / 10.5 | 9.9 | 127.8 | 1.4–1.9 |
+| fx | 1× | 8.4 / 8.1 / 8.5 | 8.3 | 144.5 | 8.5 / 8.2 / 8.4 | 8.4 | 155.5 | 1.2–1.8 |
+| fx | 4× | 6.5 / 6.3 / 6.8 | 6.5 | 188.8 | 6.8 / 6.6 / 6.7 | 6.7 | 177.8 | 1.6–1.9 |
+| gun | 1× | 12.1 / 11.7 / 12.6 | 12.1 | 111.1 | 12.7 / 12.4 / 12.2 | 12.4 | 94.5 | 1.4–1.6 |
+| gun | 4× | 8.9 / 8.2 / 9.3 | 8.8 | 138.9 | 8.8 / 8.1 / 9.1 | 8.7 | 138.9 | 1.6–2.0 |
+
+Reading:
+- **Inside the budget on every row.** FPS means within 0.5 of master (−0.4 at worst: `stress` 4×). p95: the highest
+  branch round is at most one display tick above master's highest round (`stress` 4×: 133.3 vs 116.7; `fx` 1×: 166.6 vs
+  150.1); `fx` 4× and `gun` read lower or equal.
+- **The firefight** (`gun`) costs the same as today's effects: +0.3 FPS at 1×, −0.1 at 4× (round spread 0.5–1.1). The
+  new path replaces per-event tweens and `Array.find` pools with fixed pooled parts animated in one loop.
+- One `fx` 1× row on each side was re-run once for too few frames (98 / 99 < 100) and passed.
+- First load: one new download, `gunfire.webp` 235 KB (lossless, loaded in the background by Boot; the run starts with
+  today's effects if it hasn't landed).
