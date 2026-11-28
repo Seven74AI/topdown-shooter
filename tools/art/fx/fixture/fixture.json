@@ -1,0 +1,57 @@
+{
+ "note": "Story 9.6: written by `npm run art:fx` (tools/art/fx.ts); do not edit.",
+ "family": "fixture",
+ "page": "tools/art/fx/fixture/fixture.atlas.ts",
+ "image": "fixture.webp",
+ "imageSha": "2cb8224d28bcb016",
+ "chromium": "158.0.8127.36",
+ "sourcesHash": "68cddd75a4ced3e1",
+ "sources": [
+  "docs/art/photoreal-5/src/kit.ts",
+  "tools/art/fx/fixture/fixture.atlas.ts"
+ ],
+ "width": 165,
+ "height": 52,
+ "frames": {
+  "fx_fixture_dot_a": {
+   "x": 157,
+   "y": 2,
+   "w": 6,
+   "h": 4,
+   "ox": 25,
+   "oy": 5,
+   "sw": 40,
+   "sh": 30
+  },
+  "fx_fixture_glow_a": {
+   "x": 107,
+   "y": 2,
+   "w": 48,
+   "h": 48,
+   "ox": 0,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_fixture_puff_a": {
+   "x": 2,
+   "y": 2,
+   "w": 52,
+   "h": 48,
+   "ox": 10,
+   "oy": 9,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_fixture_puff_b": {
+   "x": 56,
+   "y": 2,
+   "w": 49,
+   "h": 48,
+   "ox": 6,
+   "oy": 5,
+   "sw": 64,
+   "sh": 64
+  }
+ }
+}

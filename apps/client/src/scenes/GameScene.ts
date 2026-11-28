@@ -186,13 +186,14 @@ import { DevLooks } from "../render/devLooks";
 import { deviceLook } from "../net/deviceLook";
 import { clientBalance, soloBalance } from "../debug/clientBalance";
 import { soloDevAllowed, soloUrlOptions } from "../debug/soloDevSwitches";
+import { fxLow } from "../render/fx/fxQuality";
 import { getTuning, tunedBalance } from "../debug/tuning";
 import { validLoadout } from "./validLoadout";
 import { recordSimFrame } from "../debug/perfProbe";
 import { perf } from "../debug/perfStats";
 import { autoQuality } from "../settings/autoQuality"; // Story 10.2-Q3
 import { frameCap } from "../settings/batterySaver"; // Story 10.3 review H
-import { STRESS_FLOOR_BUILDINGS, applyStressStage, stressProbe, keepStressMolotovs, placeStressFloor, placeStressFort, placeStressLights, setupStressWorld, stressFireInput, toughenStressZombies, stressRun, viewAround, type ViewRect } from "../debug/stressScenario";
+import { STRESS_FLOOR_BUILDINGS, StressFxBots, applyStressStage, stressProbe, keepStressMolotovs, placeStressFloor, placeStressFort, placeStressLights, setupStressWorld, stressFireInput, toughenStressZombies, stressRun, viewAround, type ViewRect } from "../debug/stressScenario";
 import { netSummary } from "../debug/netSummary";
 import { netMeter } from "../net/netMeter";
 import { AmbiencePlayer } from "../audio/ambience";
@@ -261,6 +262,8 @@ export class GameScene extends Phaser.Scene {
   private stressMolotovs = 0;
   /** Story 5.3 `?stressfire=1`: under `?stress`, my survivor holds fire at the nearest zombie. */
   private stressFire = false;
+  /** Story 9.6 `?stressfx=1`: the Flamethrower and Grenade Launcher bots firing at the crowd (null otherwise). */
+  private stressFxBots: StressFxBots | null = null;
   /** When the solo pause started (scene time), to shift the HUD's banner clock on resume. */
   private pausedAtMs = 0;
   /** The same host when solo (the in-run menu pauses it, Story 2.11); null online. */
@@ -692,6 +695,7 @@ export class GameScene extends Phaser.Scene {
     const soloDev = !session && soloDevAllowed();
     const opts = session ? urlOptions() : soloUrlOptions(soloDev);
     this.devLayerOpt = opts.devLayer;
+    const lowFx = fxLow(); // Story 9.6 (AC 4): one ?fx=low source for every view of this run
     // ?tune=1: the live tuning values from the panel (validated like any balance change). Online
     // always plays the bundled balance: the server checked that version at join. Solo: `?wallet`
     // works in release builds too (designer 2026-11-23, soloBalance).
@@ -717,6 +721,7 @@ export class GameScene extends Phaser.Scene {
     this.stressMode = stress !== null;
     this.stressMolotovs = stress !== null ? urlOptions().stressMolotovs : 0;
     this.stressFire = stress !== null && opts.stressFire;
+    this.stressFxBots = null; // Phaser reuses this scene object: set again below under ?stressfx
     this.pausedAtMs = 0;
     this.host = host;
     const world = host.world;
@@ -858,7 +863,7 @@ export class GameScene extends Phaser.Scene {
     // Story 6.3: the darkness layer and what reads above it (pools sized by decay.json › blackout).
     this.darknessView = new DarknessView(this);
     this.eyesView = new EyesView(this, balance);
-    this.sparkleView = new BeamSparkleView(this, balance, opts.lowFx);
+    this.sparkleView = new BeamSparkleView(this, balance, lowFx);
     this.darknessPlan = new DarknessPlan(balance.decay.blackout.maxStamps);
     this.flashLights = new FlashLights(balance.decay.blackout.maxStamps);
     this.darkInputs.localId = localId;
@@ -867,11 +872,11 @@ export class GameScene extends Phaser.Scene {
     this.blackoutNow = false;
     // Story 6.4: the fog (rule on my screen + its look, painted into the darkness when it is drawn).
     this.screenFog = new ScreenFog();
-    this.fogView = new FogView(this, this.screenFog, opts.lowFx);
+    this.fogView = new FogView(this, this.screenFog, lowFx);
     this.darknessView.fog = this.fogView;
     wireFog(this.fogTakers(), this.screenFog); // zombies, trails (review L5: no marks from fog-hidden Crawlers), spit
     // Story 6.2: Ruins dust (pools sized by decay.json › ruins; halved with ?fx=low).
-    this.dustView = new DustView(this, balance.decay.ruins.maxDustSmoke, balance.decay.ruins.maxDustGrit, opts.lowFx);
+    this.dustView = new DustView(this, balance.decay.ruins.maxDustSmoke, balance.decay.ruins.maxDustGrit, lowFx);
     // Story 6.3 (AC 13): ?blackout=20|10|5 (solo, release-safe) forces the level for the whole run.
     if (!session && opts.blackoutPct !== null) setForcedBlackout(world, opts.blackoutPct);
     this.medStationView = new MedStationView(this, balance);
@@ -885,8 +890,8 @@ export class GameScene extends Phaser.Scene {
     const devLooks = (this.mode === "solo" ? soloUrlOptions() : urlOptions()).devLooks; // Story 10.11: admins in solo too
     this.devLooks = devLooks > 1 ? new DevLooks(devLooks - 1, () => new PlayerView(this, this.playerRadiusM), this.syncLook) : null;
     this.fireCue.clear(); // Story 4.8
-    this.burnView = new BurnView(this, urlOptions().lowFx); // Story 4.11 / 4.12 (?fx=low: half the particles)
-    this.flameView = new FlameView(this, balance, urlOptions().lowFx); // Story 5.4
+    this.burnView = new BurnView(this, lowFx); // Story 4.11 / 4.12 (?fx=low: half the particles)
+    this.flameView = new FlameView(this, balance, lowFx); // Story 5.4
     this.ffFlashMs.clear();
     // Story 5.6: pools sized by the balance caps (created once per scene start).
     this.acidCue.clear();
@@ -913,7 +918,7 @@ export class GameScene extends Phaser.Scene {
     this.applyZoom();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.applyZoom, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.readEventInsets, this); // Story 6.8 review M2
-    this.cityView = new CityView(this, world.map, cam.zoom, urlOptions().lowFx, () => this.runSeed); // Story 6.2: the lamp flicker key
+    this.cityView = new CityView(this, world.map, cam.zoom, lowFx, () => this.runSeed); // Story 6.2: the lamp flicker key
     if (stress !== null) {
       // Fixed ?stress scenario (release too): god mode, waves paused, Walkers inside the view, Pistol.
       const view = viewAround(world.map, cx, cy, this.scale.width / cam.zoom, this.scale.height / cam.zoom, { x: 0, y: 0, w: 0, h: 0 });
@@ -922,13 +927,14 @@ export class GameScene extends Phaser.Scene {
       if (opts.stressLights) placeStressLights(world, localId, cx, cy); // Story 5.10: 8 floodlights + 4 med stations
       if (opts.stressFort) placeStressFort(world, localId, cx, cy); // photoreal group 3: standing barricades
       if (opts.stressBear) placeStressFloor(world, localId, cx, cy, STRESS_FLOOR_BUILDINGS, ["bear_trap"]); // Story 5.14
+      if (opts.stressFx) this.stressFxBots = new StressFxBots(world, cx, cy); // Story 9.6: before the Walkers
       setupStressWorld(world, stress, view, cx, cy, parseWaveMix(opts.waveMix, balance)); // Story 5.6: ?wavemix=walker,spitter
       // Story 5.2: a melee ?stressfire benchmark (?loadout=chainsaw) keeps its crowd: the zombies can't die.
       // Story 5.4: so does a flame one (?loadout=flamethrower): the whole crowd keeps burning (the worst case).
       const firstKind = urlLoadout !== null ? balance.weapons[urlLoadout.weapons[0]]?.kind : undefined;
       // Story 5.5: a launcher benchmark keeps its crowd too (explosions keep coming on screen).
       const meleeFire = this.stressFire && (firstKind === "melee" || firstKind === "flame" || firstKind === "launcher");
-      if (opts.stressBuild || opts.stressLights || opts.stressBear || meleeFire) toughenStressZombies(world);
+      if (opts.stressBuild || opts.stressLights || opts.stressBear || meleeFire || opts.stressFx) toughenStressZombies(world); // 9.6: the ?stressfx crowd stays 150
       stressRun.start(performance.now(), stress);
       // Story 10.2 B2: the read-only probe the frame-rate script reads (release too; under ?stress only).
       Object.assign(window, { __stress: (windowMs = 3000) => stressProbe(world, performance.now(), windowMs) });
@@ -1505,6 +1511,7 @@ export class GameScene extends Phaser.Scene {
       this.localHost.paused = menuOpen;
     }
     if (this.stressFire) stressFireInput(host.world, host.localPlayerId, this.input_);
+    this.stressFxBots?.drive(host.world); // Story 9.6 (?stressfx=1): the two bots hold fire at the crowd
     if (this.stressMolotovs > 0 && this.localHost) {
       // Story 5.12 (`?stressbuild=molotov`): 8 molotov zones kept burning round my survivor (the visual cap).
       const me = host.world.players.get(host.localPlayerId);

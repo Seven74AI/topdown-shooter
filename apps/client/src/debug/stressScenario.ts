@@ -1,4 +1,4 @@
-import { COLLAPSE_STYLE_GROUP, changeDecayStage, collapseStyleAt, type CollapseStyle, createFogRadii, fogRadiiOf, isPowerOut, BUILD_GRID_M, MUZZLE_OFFSET_M, activeSlot, igniteMolotov, consumableIndex, molotovTicksAt, lobAimLength, addBuildingAt, buildingStats, footprint, footprintBlocked, type Box, type DistrictMap, type PlayerInput, type World, type ZombieTypeId, spawnInView, type ViewRect } from "@topdown/shared";
+import { NEUTRAL_INPUT, addPlayer, setInput, setLoadout, type WeaponId, COLLAPSE_STYLE_GROUP, changeDecayStage, collapseStyleAt, type CollapseStyle, createFogRadii, fogRadiiOf, isPowerOut, BUILD_GRID_M, MUZZLE_OFFSET_M, activeSlot, igniteMolotov, consumableIndex, molotovTicksAt, lobAimLength, addBuildingAt, buildingStats, footprint, footprintBlocked, type Box, type DistrictMap, type PlayerInput, type World, type ZombieTypeId, spawnInView, type ViewRect } from "@topdown/shared";
 import { PerfSummary, TARGET_AVG_FPS, TARGET_MIN_FPS, createPerfSnapshot, perf, type PerfSummaryResult } from "./perfStats";
 import { gfxStatus } from "../render/gfx/gfxStatus";
 
@@ -215,6 +215,51 @@ export function stressFireInput(world: World, playerId: string, input: PlayerInp
   input.fire = true;
   input.isMouse = true;
   return true;
+}
+
+/**
+ * Story 9.6 (AC 6) `?stressfx=1`: the effects benchmark's two bot survivors (the Flamethrower and the Grenade Launcher),
+ * one each side of mine, so the fire, explosion, smoke and blood effects keep coming through the whole run.
+ */
+export const STRESS_FX_BOTS: readonly (readonly [id: string, weapon: WeaponId])[] = [
+  ["stress_fx_flame", "flamethrower"],
+  ["stress_fx_launcher", "grenade_launcher"],
+];
+/** How far each bot stands from my survivor (m, left / right). */
+export const STRESS_FX_BOT_OFFSET_M = 1.2;
+
+/**
+ * Adds the `?stressfx` bots round (x, y) with their weapons (before the Walkers spawn). Each frame `drive` aims each
+ * at the zombie nearest to it and holds fire (`stressFireInput`; a launcher lobs to that distance) and hands its input
+ * to the World. Allocation-free after construction (one input object per bot, reused).
+ */
+export class StressFxBots {
+  private readonly inputs: { -readonly [K in keyof PlayerInput]: PlayerInput[K] }[] = [];
+  readonly ids: readonly string[];
+
+  constructor(world: World, x: number, y: number) {
+    const ids: string[] = [];
+    STRESS_FX_BOTS.forEach(([id, weapon], i) => {
+      const p = addPlayer(world, id, x + (i === 0 ? -STRESS_FX_BOT_OFFSET_M : STRESS_FX_BOT_OFFSET_M), y, {});
+      setLoadout(world.balance, p.loadout, [weapon, null]);
+      ids.push(id);
+      this.inputs.push({ ...NEUTRAL_INPUT });
+    });
+    this.ids = ids;
+  }
+
+  /** Aims and fires every bot for the next steps. Returns how many aimed at a zombie. */
+  drive(world: World): number {
+    let aimed = 0;
+    for (let i = 0; i < this.ids.length; i++) {
+      const id = this.ids[i] as string;
+      const input = this.inputs[i] as PlayerInput;
+      if (!world.players.has(id)) continue;
+      if (stressFireInput(world, id, input)) aimed++;
+      setInput(world, id, input);
+    }
+    return aimed;
+  }
 }
 
 export type StressPhase = "idle" | "warmup" | "running" | "done" | "interrupted";

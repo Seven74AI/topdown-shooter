@@ -19,6 +19,13 @@ export interface UrlOptions {
    */
   stressFire: boolean;
   /**
+   * `?stressfx=1` (Story 9.6 AC 6, release-safe like `?stress`, only with it): the effects benchmark. Two bot survivors
+   * beside mine, one with the Flamethrower and one with the Grenade Launcher, hold fire at the nearest zombie for the
+   * whole run (the crowd can't die), so fire, explosions, smoke and blood keep coming with every FX view on. With
+   * `?stressstage=3` it is the stage-3 rain wave: `?stress=150&stressstage=3&stressfx=1` (`tools/perf/fxCompare.cjs`).
+   */
+  stressFx: boolean;
+  /**
    * `?loadout=pistol,machete` (Story 1.12, release-safe): the starting two weapons, or null. Ids are
    * only shape-checked here; the game keeps those that exist in balance. Story 5.1: each may carry
    * an upgrade level, `?loadout=smg:3,machete:2` (solo only; `validLoadout` maps a bad level to 1).
@@ -202,11 +209,13 @@ export function parseUrlOptions(search: string, dev: boolean = import.meta.env.D
   const tuneRaw = q.get("tune");
   const soloRaw = q.get("solo");
   const stressFireRaw = q.get("stressfire");
+  const stressFxRaw = q.get("stressfx");
   const stress = parseStress(q.get("stress"));
   return {
     debug,
     stress,
     stressFire: stressFireRaw !== null && TRUE_VALUES.has(stressFireRaw.trim().toLowerCase()),
+    stressFx: stress !== null && stressFxRaw !== null && TRUE_VALUES.has(stressFxRaw.trim().toLowerCase()), // Story 9.6
     loadout: parseLoadout(q.get("loadout")),
     tune: tuneRaw !== null && TRUE_VALUES.has(tuneRaw.trim().toLowerCase()),
     solo: soloRaw !== null && TRUE_VALUES.has(soloRaw.trim().toLowerCase()),

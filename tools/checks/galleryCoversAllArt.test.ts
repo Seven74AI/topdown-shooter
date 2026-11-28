@@ -30,6 +30,13 @@ describe("the asset gallery draws every code-drawn texture set", () => {
     expect(missing, "add these to apps/client/src/gallery/collect.ts so new art shows on the review page").toEqual([]);
   });
 
+  it("loads every photoreal FX atlas (Story 9.6: fx_<family>, found by glob) and cuts its frames", () => {
+    expect(COLLECT).toMatch(/loadFxAtlases\(this, false\)/); // in preload: the images land before create
+    expect(COLLECT).toMatch(/for \(const family of fxFamilies\(\)\) fxAtlasReady\(this, family\)/);
+    // the loader's families are every atlas JSON in render/fx/atlas (no list to keep)
+    expect(readFileSync(join(SRC, "render", "fx", "fxAtlases.ts"), "utf8")).toMatch(/import\.meta\.glob<FxAtlasMeta>\("\.\/atlas\/\*\.json"/);
+  });
+
   it("makes the survivor layer textures", () => {
     expect(COLLECT).toMatch(/new SurvivorLayerPool\(/);
   });
