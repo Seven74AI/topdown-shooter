@@ -1,8 +1,7 @@
 import * as Phaser from "phaser";
 import { ZOMBIE_TYPES, buildingById, buildingStats, footprint, type Balance, type Box, type World } from "@topdown/shared";
 import { fxFrame, fxTextureKey } from "./fx/fxAtlases";
-import { cropOrigin, fxRand, type FxFrame } from "./fx/fxKitCore";
-import { halfCap } from "./fx/fxQuality";
+import { cropOrigin, fxRand, halfCap, type FxFrame } from "./fx/fxKitCore";
 import { PartSpec } from "./fxParts";
 import { FxPartsView, frameSet, type FrameSet } from "./FxPartsView";
 import { KillDirs, PendingKills, SawSwings, poolGeometry, seededTurn } from "./bloodFx";
@@ -117,19 +116,19 @@ export class GunfireFx {
     const tex = fxTextureKey(GUNFIRE_FAMILY);
     const mk = (cap: number, depth: number, add: boolean, s: readonly FrameSet[], texture = tex): FxPartsView => new FxPartsView(scene, cap, texture, depth, add, s);
     this.light = mk(LIGHT_CAP, D.light, true, sets.light);
-    this.smoke = mk(halfCap(caps.maxGunSmoke), D.smoke, false, sets.smoke);
-    this.dust = mk(halfCap(caps.maxShotDust), D.dust, false, sets.dust);
-    this.mist = mk(halfCap(BL.mistCap), D.mist, false, sets.mist);
-    this.hitDrops = mk(halfCap(caps.maxHitDrops), D.hitDrops, false, sets.hitDrops);
-    this.pools = mk(halfCap(caps.maxBloodPools), D.pools, false, sets.pools);
-    this.gloss = mk(halfCap(caps.maxBloodPools), D.gloss, true, sets.gloss);
-    this.killDrops = mk(halfCap(BL.dropCap), D.killDrops, false, sets.killDrops);
-    this.sawSplats = mk(halfCap(caps.maxSawSplats), D.sawSplats, false, sets.sawSplats);
+    this.smoke = mk(halfCap(caps.maxGunSmoke, low), D.smoke, false, sets.smoke);
+    this.dust = mk(halfCap(caps.maxShotDust, low), D.dust, false, sets.dust);
+    this.mist = mk(halfCap(BL.mistCap, low), D.mist, false, sets.mist);
+    this.hitDrops = mk(halfCap(caps.maxHitDrops, low), D.hitDrops, false, sets.hitDrops);
+    this.pools = mk(halfCap(caps.maxBloodPools, low), D.pools, false, sets.pools);
+    this.gloss = mk(halfCap(caps.maxBloodPools, low), D.gloss, true, sets.gloss);
+    this.killDrops = mk(halfCap(BL.dropCap, low), D.killDrops, false, sets.killDrops);
+    this.sawSplats = mk(halfCap(caps.maxSawSplats, low), D.sawSplats, false, sets.sawSplats);
     this.sawSmear = mk(SMEAR_CAP, D.sawSmear, false, sets.sawSplats);
     this.sweeps = mk(caps.maxSwingArcs, D.sweeps, false, sets.sweeps);
     this.rings = mk(RING_CAP, D.rings, true, sets.rings);
     this.bits = mk(BITS_CAP, D.bits, false, sets.bits);
-    this.splinters = mk(halfCap(caps.maxSplinters), D.splinters, false, sets.splinters);
+    this.splinters = mk(halfCap(caps.maxSplinters, low), D.splinters, false, sets.splinters);
     this.ghosts = mk(GHOST_CAP, D.bits, false, [WHITE_SET], "__WHITE");
     this.all = [this.light, this.smoke, this.dust, this.mist, this.hitDrops, this.pools, this.gloss, this.killDrops, this.sawSplats, this.sawSmear, this.sweeps, this.rings, this.bits, this.splinters, this.ghosts];
     this.killDirs = new KillDirs(capacity);
@@ -998,7 +997,7 @@ export class GunfireFx {
     };
   }
   /** Pool caps per group (tests: `?fx=low` halves them). */
-  caps(): Record<string, number> {
+  caps(): { smoke: number; dust: number; hitDrops: number; pools: number; killDrops: number; sawSplats: number; splinters: number; mist: number } {
     return { smoke: this.smoke.cap, dust: this.dust.cap, hitDrops: this.hitDrops.cap, pools: this.pools.cap, killDrops: this.killDrops.cap, sawSplats: this.sawSplats.cap, splinters: this.splinters.cap, mist: this.mist.cap };
   }
   /** The view's clock (ms). */

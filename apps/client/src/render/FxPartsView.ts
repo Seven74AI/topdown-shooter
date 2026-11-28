@@ -1,46 +1,7 @@
 import * as Phaser from "phaser";
-import { cropOrigin, type FxFrame } from "./fx/fxKitCore";
-import { PartsCore, type PartSample, type PartSpec } from "./fxParts";
+import { PartsCore, type FrameSet, type PartSample, type PartSpec } from "./fxParts";
 
-/**
- * Story 9.16: frames of an effects atlas grouped into sets (a flash's 3 frames, a sweep's 4, 3 pool shapes), looked up
- * ONCE when a view is made (9.6 › FX 8: never per event). Each frame keeps its display origin: the full picture's
- * anchor (`ax, ay` as fractions of the uncropped page canvas; the centre by default, `cropOrigin`) and its page size,
- * so a part sized in metres for the full picture draws its cropped frame exactly where the full one would be.
- */
-export interface FrameSet {
-  readonly names: readonly string[];
-  readonly ox: Float32Array;
-  readonly oy: Float32Array;
-  /** Page canvas size (px) per frame. */
-  readonly sw: Float32Array;
-  readonly sh: Float32Array;
-}
-
-const tmp = { x: 0.5, y: 0.5 };
-/** The display origin of a cropped frame whose full picture's anchor is (ax, ay) (fractions of the page canvas). */
-export function anchorOrigin(f: FxFrame, ax: number, ay: number, out: { x: number; y: number }): { x: number; y: number } {
-  if (ax === 0.5 && ay === 0.5) return cropOrigin(f, out);
-  out.x = f.w > 0 ? (ax * f.sw - f.ox) / f.w : ax;
-  out.y = f.h > 0 ? (ay * f.sh - f.oy) / f.h : ay;
-  return out;
-}
-
-/** A set from atlas frames (null when any is missing: the caller then keeps today's look). */
-export function frameSet(lookup: (name: string) => FxFrame | null, names: readonly string[], ax = 0.5, ay = 0.5): FrameSet | null {
-  const n = names.length;
-  const set: FrameSet = { names, ox: new Float32Array(n), oy: new Float32Array(n), sw: new Float32Array(n), sh: new Float32Array(n) };
-  for (let i = 0; i < n; i++) {
-    const f = lookup(names[i] as string);
-    if (!f) return null;
-    anchorOrigin(f, ax, ay, tmp);
-    set.ox[i] = tmp.x;
-    set.oy[i] = tmp.y;
-    set.sw[i] = f.sw;
-    set.sh[i] = f.sh;
-  }
-  return set;
-}
+export { anchorOrigin, frameSet, type FrameSet } from "./fxParts";
 
 /**
  * Pooled images of one texture, depth and blend, driven by `PartsCore`: `spawn` takes a slot (the oldest live one
