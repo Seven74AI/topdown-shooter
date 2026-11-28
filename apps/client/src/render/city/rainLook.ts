@@ -16,9 +16,10 @@ export function hazardGhostFor(world: World): number {
 /**
  * Story 10.1 (B3): this frame's weather drop count from the stage's rain level, the Rain setting's multiplier
  * (`RAIN_LEVEL_K`: 1 / 0.5 / 0) and the view. Ash (CO3) uses the same pool at half density (`?fx=low`: half again).
- * Pure; `CityView.update` calls it every frame with the live setting.
+ * Story 9.20 (AC 6): `?fx=low` halves the rain drops too (it was ignored). Pure; `RainView.update` calls it every frame
+ * with the live setting.
  */
 export function weatherDropCount(ash: boolean, level: number, rainK: number, viewW: number, viewH: number, perM2: number, pool: number, ashCap: number, lowFx: boolean): number {
   if (ash) return Math.round(rainK * (lowFx ? 0.5 : 1) * Math.min(ashCap, viewW * viewH * perM2 * 0.5));
-  return Math.min(pool, Math.round(viewW * viewH * perM2 * level * rainK));
+  return Math.min(pool, Math.round(viewW * viewH * perM2 * level * rainK * (lowFx ? 0.5 : 1)));
 }

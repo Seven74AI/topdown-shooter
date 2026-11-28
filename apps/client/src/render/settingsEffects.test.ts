@@ -1,5 +1,6 @@
 import city from "./city/CityView.ts?raw";
 import fog from "./fog/FogView.ts?raw";
+import rain from "./city/RainView.ts?raw";
 import quality from "./fx/fxQuality.ts?raw";
 import { afterEach, describe, expect, it } from "vitest";
 import { RAIN_LEVEL_K } from "@topdown/shared";
@@ -55,7 +56,9 @@ describe("Story 10.1 effect settings", () => {
     const update = city.slice(city.indexOf("  update(world: Readonly<World>"), city.indexOf("  private updateLampFlicker"));
     // Story 9.6 (AC 4): through the one effects quality source (render/fx/fxQuality.ts), still read live per frame
     expect(update).toMatch(/const fx = fxSettings\(\);/);
-    expect(update).toMatch(/const rk = rainK\(\);/);
+    // Story 9.20: the rain moved to RainView (CityView calls it each frame); it reads the Rain setting in its own update
+    expect(update).toMatch(/this\.rainView\.update\(/);
+    expect(rain.slice(rain.indexOf("  update(world: Readonly<World>"))).toMatch(/const rk = rainK\(\);/);
     expect(update).toMatch(/const gk = glowK\(\);/);
     expect(update).toMatch(/GLOW_KEY\[fx\.glow\]/); // a glow change re-bakes once
     expect(fog).toMatch(/fogNoiseOn\(this\.lowFx, fogSetting\(\)\)/);

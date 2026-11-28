@@ -163,6 +163,38 @@ both builds; 8 s warm-up, 12 s rAF count; driver kept in the builder's notes, `b
 - Memory: the `boss` atlas 2048 × 486 (3.8 MB GPU, 508 KB download, in the background); `boss_decals` 768 × 640
   (1.97 MB: two slam marks 576 KB each, two craters 256 KB each; no CPU copy kept).
 
+### Story 9.20 (ambient), 2026-11-28
+
+master = `01b34fa` vs branch = `story-9-20` @ `8e49d75` (the same code as the PR head; later commits are docs only).
+Container: 4 cores, load 1.2–2.5 during the runs (`uptime` 2.12 at the start, 1.84 at the end). Release builds
+(`dist:`) for `fx` and `stage4`; the stampede on two **dev** servers (the warning is injected through
+`window.__game`, which a release build doesn't expose; both targets the same way). Tools:
+`tools/perf/fxCompare.cjs` (`SCENES=fx`) and `docs/art/9-20/perf.cjs` (`stage4`, `stampede`).
+
+| scene | CPU | master avg FPS (rounds) | mean | p95 ms | branch avg FPS (rounds) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| fx (stage-3 rain + bots) | 1× | 10.9 / 9.7 / 10.2 | 10.3 | 122.2 | 9.6 / 9.9 / 9.8 | 9.8 | 122.3 | 1.6–2.1 |
+| fx (stage-3 rain + bots) | 4× | 7.0 / 6.9 / 7.2 | 7.0 | 172.2 | 7.0 / 6.8 / 7.3 | 7.0 | 183.3 | 1.6–1.8 |
+| stage4 (Ruins falls) | 1× | 16.3 / 16.4 / 15.2 | 16.0 | 83.3 | 16.4 / 16.1 / 14.7 | 15.7 | 77.8 | 1.2–1.6 |
+| stage4 (Ruins falls) | 4× | 11.9 / 9.5 / 11.3 | 10.9 | 116.7 | 10.7 / 11.2 / 10.5 | 10.8 | 111.2 | 1.2–1.7 |
+| stampede warning (dev) | 1× | 13.4 / 13.1 / 13.0 / 13.6 / 15.2 | 13.7 | 90.0 | 13.0 / 14.1 / 12.8 / 13.0 / 13.9 | 13.4 | 90.0 | 1.2–2.3 |
+| stampede warning (dev) | 4× | 8.7 / 10.4 / 9.6 | 9.6 | 133.3 | 9.3 / 9.4 / 10.3 | 9.7 | 127.8 | 1.7–2.5 |
+
+Reading (AC 8: FPS within 2 of master; p95 not more than one display tick, 16.7 ms, above master's spread):
+- Every row is inside the budget. FPS: −0.5, 0.0, −0.3, −0.1, −0.3, +0.1. p95: the `fx` 4× row reads +11.1 ms
+  (one of three rounds landed one tick higher); every other row is equal or lower.
+- The stampede 1× row was first run at 3 rounds: 15.4 → 13.9 FPS, p95 77.8 → 94.5, with master's own spread at
+  4.0 FPS (17.8 / 14.6 / 13.8). The 5-round re-run above replaces it.
+- Scene checks: every row had the stage it asked for and 150 alive (≥ 147 in view). In the stampede rows the probe
+  saw the arrow in 10 of 11 branch samples; the one miss was a sample taken between the sim clearing the forced event
+  and the 8 ms re-arm. `stage4` falls ran on both targets (the RD-G look on the branch: `dustView.photo` true).
+- Memory added: the `ambient` atlas is a 160 KB download (lossless WebP, fetched in the background by Boot, never
+  waited for) and one 2004 × 116 RGBA texture on the GPU (≈ 0.9 MB). The story's estimates (EV ≈ 160 + 46 KB,
+  RD ≈ 85 KB, RN ≈ 175 KB) were per-look texture sizes; packed and cropped, all of them together are this one atlas.
+  Pooled sprites added: event grit ≤ 24 and the arrow's 5; Ruins chip shadows ≤ 60; place-dust sprites ≤ 64 + 8 + 16;
+  wet patches ≤ 12; ash ≤ 128 + 128 shadows (all made at creation and kept hidden until CO3 ash falls; no shadows with `?fx=low`).
+- Not measured: a real phone or GPU (parked, designer 2026-11-25).
+
 ### Story 9.22 (status), 2026-11-28, master @ be2f172 vs branch `story-9-22` (+ the status icons)
 
 `fxCompare.cjs`, 844 × 390 DPR 2, 4 cores; load averages 0.3 → 2.1 over the runs (the box ran nothing else). `fx` =

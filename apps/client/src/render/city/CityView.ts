@@ -1,8 +1,8 @@
 import * as Phaser from "phaser";
 import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, type DistrictMap, type FireRecord, type World } from "@topdown/shared";
 import { lampOutAt } from "./lampFlicker";
-import { rainAlphaFor, weatherDropCount } from "./rainLook";
-import { fxSettings, glowK, rainK } from "../fx/fxQuality";
+import { RainView } from "./RainView";
+import { fxSettings, glowK } from "../fx/fxQuality";
 
 /** Story 10.1 (B5): the Light glow level's part of the static key (a change re-bakes once). */
 const GLOW_KEY = { full: 0, low: 1, off: 2 } as const;
@@ -14,7 +14,7 @@ import { POLICE_DRUM, type PolicePiece } from "./streetPropsFrames";
 import { standDepth } from "../barricadeLook";
 import { bakeTiles } from "./bakeTiles";
 import { LAMP, LAMP_GLOW, nightAt } from "./palette";
-import { ATLAS_FX, FX_ASH, FX_GLOW, FX_LAMP_DARK, FX_RAIN, FX_SPLASH, FX_VIGNETTE, ensureAtlases, type AtlasCanvas } from "./spriteAtlas";
+import { ATLAS_FX, FX_GLOW, FX_LAMP_DARK, FX_VIGNETTE, ensureAtlases, type AtlasCanvas } from "./spriteAtlas";
 import { hash } from "./spriteArt";
 import { addCanvasTexture, releaseCanvas, type GeneratedTexture } from "./canvasTexture";
 import { lookKey, staticKey } from "./stageFilter";
@@ -42,7 +42,6 @@ const STATIC_DEPTH = 0;
 const DYN_LIGHT_DEPTH = 4.32;
 /** Story 4.8 review M3: the fire ring and its embers lie on the ground: above blood (1), below barricades (3). */
 const FIRE_RING_DEPTH = 1.5;
-const RAIN_DEPTH = 11.8;
 const VIGNETTE_DEPTH = 11.9;
 
 /**
@@ -55,22 +54,6 @@ const BAKE_MAX_PX_PER_M = 64;
 /** Lightmap / glow density (px per metre). */
 const LIGHT_PX_PER_M = 8;
 
-/** Rain (D11): pool size, drops per m² of view at full rain (strength per stage: `NIGHT_BY_STAGE.rain`). */
-const RAIN_POOL = 128;
-const RAIN_PER_M2 = 0.4;
-const RAIN_ALPHA = 0.28;
-
-const RAIN_LEN_M = 0.45;
-const RAIN_W_M = 0.035;
-/** Fall speed range (m/s) and the slant (x per y). */
-const RAIN_SPEED_MPS = 12;
-const RAIN_SPEED_VAR_MPS = 6;
-const RAIN_SLANT = 0.22;
-const RAIN_MARGIN_M = 1.5;
-const SPLASH_POOL = 16;
-const SPLASH_RATE = 1.6;
-const SPLASH_W_M = 0.45;
-const SPLASH_ALPHA = 0.5;
 /** Flickering lamp: changes 12 × per second, on in ~28 % of the steps. */
 const FLICKER_HZ = 12;
 const FLICKER_ON = 0.72;
@@ -86,12 +69,6 @@ const BLINK_OVER_STAND = 2e-4;
 const FIRE_LIGHTS = 4;
 /** Story 6.2: the lamp drop-out disc (lab `lampDark`: R 5.8 m), drawn MULTIPLY over the baked pool. */
 const LAMP_DARK_R_M = 5.8;
-/** Story 6.4 CO3 ash: flake size (m), fall speed × the rain's, drift (m/s), alpha. */
-const ASH_W_M = 0.07;
-const ASH_H_M = 0.045;
-const ASH_SPEED_K = 0.08;
-const ASH_DRIFT_MPS = 0.6;
-const ASH_ALPHA = 0.55;
 /** Story 6.4 CO4 flood: heavier rain (× the stage's rain level). */
 const FLOOD_RAIN_K = 1.3;
 /** `COLLAPSE_STYLES` indexes (shared `decay/collapse.ts`). */
@@ -145,14 +122,10 @@ export class CityView {
   /** Story 4.12: the code-drawn particle fire of every burning car (lab panel D). */
   readonly fireView: FireView;
   private ringZoom = -1;
-  private readonly rain: Phaser.GameObjects.Image[] = [];
-  private readonly splash: Phaser.GameObjects.Image[] = [];
+  /** Story 9.20: the weather (rain, hits, wet street, CO3 ash) at street level (`RainView.RAIN_DEPTH`, B1). */
+  readonly rainView: RainView;
   /** Top, bottom, left, right edge bands. */
   private readonly vignette: Phaser.GameObjects.Image[] = [];
-  /** Per-drop constants (speed, phases), drawn once. */
-  private readonly dropSpeed = new Float32Array(RAIN_POOL);
-  private readonly dropPhaseY = new Float32Array(RAIN_POOL);
-  private readonly dropPhaseX = new Float32Array(RAIN_POOL);
   private shownKey = -1;
   private shownBaseKey: string | null = null;
   private stage = 1;
@@ -168,8 +141,6 @@ export class CityView {
   private ruinsLook = 0;
   private collapseStyle = -1;
   private powerOut = false;
-  /** Story 6.4: the rain pool currently draws ash (CO3). */
-  private ashing = false;
   /** Story 6.2: lamps out this frame (tests / browser checks). */
   lampsOut = 0;
 
@@ -230,15 +201,7 @@ export class CityView {
     this.fireRing = scene.add.graphics().setDepth(FIRE_RING_DEPTH);
     this.fireRingGlow = scene.add.graphics().setDepth(FIRE_RING_DEPTH).setBlendMode(Phaser.BlendModes.ADD);
     this.fireView = new FireView(scene, FIRE_LIGHTS, this.lowFx);
-    for (let i = 0; i < RAIN_POOL; i++) {
-      this.rain.push(scene.add.image(0, 0, ATLAS_FX, FX_RAIN).setDisplaySize(RAIN_W_M, RAIN_LEN_M).setRotation(-Math.atan(RAIN_SLANT)).setDepth(RAIN_DEPTH).setVisible(false));
-      this.dropSpeed[i] = RAIN_SPEED_MPS + hash(i + 0.5) * RAIN_SPEED_VAR_MPS;
-      this.dropPhaseY[i] = hash(i * 3.1 + 0.7);
-      this.dropPhaseX[i] = hash(i * 7.7 + 0.3);
-    }
-    for (let i = 0; i < SPLASH_POOL; i++) {
-      this.splash.push(scene.add.image(0, 0, ATLAS_FX, FX_SPLASH).setDepth(RAIN_DEPTH).setVisible(false));
-    }
+    this.rainView = new RainView(scene, this.lowFx);
     for (let i = 0; i < 4; i++) {
       // the band's dark edge is its frame's top: rotate it to face each screen edge
       this.vignette.push(scene.add.image(0, 0, ATLAS_FX, FX_VIGNETTE).setDepth(VIGNETTE_DEPTH).setRotation([0, Math.PI, -Math.PI / 2, Math.PI / 2][i] as number));
@@ -410,44 +373,11 @@ export class CityView {
     this.updateFireRing(t, world.balance.decay.fire.pulseS);
     this.fireView.update(dtS, t, viewX, viewY, viewW, viewH);
 
-    // Story 6.4: CO3 ash replaces the rain (the same pool: slower, drifting grey flakes; `?fx=low` half),
-    // CO4 flood rains harder. Other stages and styles: the stage's rain.
+    // Story 6.4: CO3 ash replaces the rain (`?fx=low` half), CO4 flood rains harder. Other stages and styles: the
+    // stage's rain. Story 9.20: drawn by RainView at street level (B1).
     const ash = this.stage >= 5 && this.collapseStyle === STYLE_ASH;
-    if (ash !== this.ashing) this.setAsh(ash);
-    const rk = rainK(); // Story 10.1 (B3): rain, splashes and ash flakes × 1 / 0.5 / 0
     const level = ash ? 0 : nightAt(this.stage).rain * (this.stage >= 5 && this.collapseStyle === STYLE_FLOOD ? FLOOD_RAIN_K : 1);
-    const rainA = ash ? ASH_ALPHA : rainAlphaFor(world, RAIN_ALPHA); // Story 6.3 (D7): dimmed in a blackout; one compare per frame
-    const spanY = viewH + 2 * RAIN_MARGIN_M;
-    const spanX = viewW + 2 * RAIN_MARGIN_M;
-    const ashCap = Math.min(RAIN_POOL, world.balance.decay.collapse.maxAshFlakes);
-    const n = weatherDropCount(ash, level, rk, viewW, viewH, RAIN_PER_M2, RAIN_POOL, ashCap, this.lowFx); // positional: no allocation per frame
-    const speedK = ash ? ASH_SPEED_K : 1;
-    for (let i = 0; i < RAIN_POOL; i++) {
-      const img = this.rain[i] as Phaser.GameObjects.Image;
-      if (i >= n) {
-        if (img.visible) img.setVisible(false);
-        continue;
-      }
-      const yOff = ((this.dropPhaseY[i] as number) * spanY + t * (this.dropSpeed[i] as number) * speedK) % spanY;
-      const drift = ash ? Math.sin(t * 0.8 + i) * 0.4 + t * ASH_DRIFT_MPS : yOff * RAIN_SLANT;
-      const xOff = ((((this.dropPhaseX[i] as number) * spanX + drift) % spanX) + spanX) % spanX;
-      img.setPosition(viewX - RAIN_MARGIN_M + xOff, viewY - RAIN_MARGIN_M + yOff).setAlpha(rainA);
-      if (!img.visible) img.setVisible(true);
-    }
-    const splashes = ash ? 0 : Math.round(SPLASH_POOL * Math.min(1, level * rk));
-    for (let i = 0; i < SPLASH_POOL; i++) {
-      const img = this.splash[i] as Phaser.GameObjects.Image;
-      if (i >= splashes) {
-        if (img.visible) img.setVisible(false);
-        continue;
-      }
-      const phase = t * SPLASH_RATE + i * 0.37;
-      const ph = phase - Math.floor(phase);
-      const cyc = Math.floor(phase);
-      const w = Math.max(0.01, ph * SPLASH_W_M);
-      img.setPosition(viewX + hash(i * 13 + cyc) * viewW, viewY + hash(i * 29 + cyc) * viewH).setDisplaySize(w, w / 2).setAlpha((1 - ph) * SPLASH_ALPHA);
-      if (!img.visible) img.setVisible(true);
-    }
+    this.rainView.update(world, ash, level, world.balance.decay.collapse.maxAshFlakes, t, viewX, viewY, viewW, viewH);
     const band = Math.min(viewW, viewH) * VIGNETTE_BAND;
     const [top, bottom, left, right] = this.vignette as [Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image];
     top.setPosition(viewX + viewW / 2, viewY + band / 2).setDisplaySize(viewW, band);
@@ -478,15 +408,6 @@ export class CityView {
     this.lampsOut = out;
   }
 
-  /** Story 6.4: switch the rain pool between rain drops and CO3 ash flakes. */
-  private setAsh(ash: boolean): void {
-    this.ashing = ash;
-    for (const img of this.rain) {
-      if (ash) img.setFrame(FX_ASH).setDisplaySize(ASH_W_M, ASH_H_M).setRotation(0).setTint(0xb8b2a8);
-      else img.setFrame(FX_RAIN).setDisplaySize(RAIN_W_M, RAIN_LEN_M).setRotation(-Math.atan(RAIN_SLANT)).clearTint();
-    }
-  }
-
   destroy(): void {
     this.unregisterRebuild();
     for (const l of this.tiles) {
@@ -503,6 +424,7 @@ export class CityView {
     this.fireView.destroy();
     this.policeLines.destroy();
     releaseShadowStamps(); // review L1
-    for (const img of [this.flickerPool, this.flickerCore, ...this.lampDark, ...this.busBlink, ...this.barrierBlink, ...this.rain, ...this.splash, ...this.vignette]) img.destroy();
+    for (const img of [this.flickerPool, this.flickerCore, ...this.lampDark, ...this.busBlink, ...this.barrierBlink, ...this.vignette]) img.destroy();
+    this.rainView.destroy();
   }
 }
