@@ -404,3 +404,32 @@ describe("status model, the flamer's own cone online (re-review 1, medium)", () 
     expect(model.players[1]?.has(STATUS.BURNING)).toBe(true);
   });
 });
+
+describe("status model, the online burn's end grace (re-review 2 nit)", () => {
+  function burnLongerBy(extra: number): number[] {
+    const world = createWorld({ balance, seed: 1, systems: {} });
+    const model = new StatusModel(balance, world.zombies.capacity);
+    const src = new ClientStatusSources(balance, null, null);
+    const z = world.zombies;
+    z.aliveCount = 1;
+    z.aliveIds[0] = 3;
+    z.alivePos[3] = 0;
+    z.state[3] = 1;
+    z.generation[3] = 1;
+    z.igniteTicks[3] = 1; // the horde bit, no pulse seen: the ring starts at first sight
+    const after: number[] = [];
+    const end = 10 + 59; // the ring is empty at this tick
+    for (let t = 10; t <= end + extra; t++) {
+      world.tick = t;
+      model.update(world, src);
+      if (t > end) after.push(model.zLeft[3 * 8 + STATUS.BURNING] as number);
+    }
+    return after;
+  }
+  it("a burn running up to 3 ticks past the client's ring keeps an emptying ring (no flash); 4 ticks past restarts it", () => {
+    expect(burnLongerBy(3)).toEqual([1, 1, 1]);
+    const four = burnLongerBy(4);
+    expect(four.slice(0, 3)).toEqual([1, 1, 1]);
+    expect(four[3], "a missed refresh: restarted").toBe(60 - 1);
+  });
+});

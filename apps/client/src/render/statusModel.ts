@@ -544,10 +544,10 @@ export class StatusModel {
           }
           // Review M1: still burning past the ring's end = the server refreshed on a pulse the client missed (a
           // teammate's cone it drew a little off, a woken tab): restart, never an empty ring under a lit bit.
-          // Re-review 1: only once it has stayed out `BURN_GRACE_TICKS` (a drifted cone's last pulse lands 1–2 ticks
+          // Re-review 1 / 2: only once it has stayed out MORE than `BURN_GRACE_TICKS` (a drifted cone's last pulse lands 1–2 ticks
           // early: the burn is about to end; held at 1 tick it keeps emptying instead of flashing full).
           let run = (this.burnTot[id] as number) - 1 - (world.tick - (this.burnStart[id] as number));
-          if (run <= -BURN_GRACE_TICKS) {
+          if (run < -BURN_GRACE_TICKS) {
             this.burnStart[id] = world.tick;
             this.burnTot[id] = this.igniteMax;
             run = this.igniteMax - 1;
