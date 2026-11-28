@@ -21,7 +21,7 @@ vi.mock("./city/canvasTexture", async (orig) => {
   return { ...real, guardTextures: () => true };
 });
 
-import { consumableIndex, loadBalance, type FireRecord } from "@topdown/shared";
+import { consumableIndex, createWorld, loadBalance, type FireRecord } from "@topdown/shared";
 import { ExplosionView } from "./ExplosionView";
 import { GrenadeView } from "./GrenadeView";
 import { FlameView } from "./FlameView";
@@ -182,7 +182,7 @@ describe("Story 9.17: GrenadeView both paths", () => {
     const v = new GrenadeView(scene, balance, "me");
     expect(v.atlas).toBe(true);
     v.flights.launched("bot", 7, 0, 0, 7, 0, 8, 0, -1, 0);
-    v.update(0.2);
+    v.update(0.05); // a third of the way up: both blobs show (crisp fading, soft growing)
     const f = shown(images).map((i) => i.frameName);
     expect(f).toContain("fx_fire_round_0");
     expect(f).toContain("fx_fire_roundshadow_crisp");
@@ -252,7 +252,7 @@ describe("Story 9.17: FireView (car fire) both paths", () => {
 });
 
 describe("Story 9.17: FlameView (streams) both paths", () => {
-  const world = { zombies: { aliveCount: 0 } } as never;
+  const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
   it("with the atlas: FS-A flames, a pilot light and a floor pool per flamer, wisps after release", () => {
     const { scene, images } = fakeScene();
     const v = new FlameView(scene, balance, false);
