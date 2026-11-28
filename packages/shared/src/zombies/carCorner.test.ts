@@ -264,5 +264,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * `balance.version`; this scenario throws no molotov (no zone in the snapshot).
  * Story 9.22 (B4): re-pinned again only because `controls.json › fx.maxZombieStatusIcons` changes `balance.version`
  * (checked: without the key 9.18's digest 259652790 comes back); the simulation is unchanged.
+ * Story 9.19 (B4, B13): re-pinned (was 3587660913, which master passes) only because `controls.json › fx.maxAcidFroth`
+ * and `fx.maxGasFull` change `balance.version`; the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 3587660913;
+const GOLDEN_DIGEST = 591920093;

@@ -190,7 +190,7 @@ import { DevLooks } from "../render/devLooks";
 import { deviceLook } from "../net/deviceLook";
 import { clientBalance, soloBalance } from "../debug/clientBalance";
 import { soloDevAllowed, soloUrlOptions } from "../debug/soloDevSwitches";
-import { fxLow } from "../render/fx/fxQuality";
+import { fxLow, halfCap } from "../render/fx/fxQuality";
 import { getTuning, tunedBalance } from "../debug/tuning";
 import { validLoadout } from "./validLoadout";
 import { recordSimFrame } from "../debug/perfProbe";
@@ -920,7 +920,7 @@ export class GameScene extends Phaser.Scene {
     this.acidClockS = 0;
     const spitBal = acidSpitOf(balance);
     this.acidFx = new AcidFx(balance.zombies.spitCaps.maxLiveSpits, balance.zombies.spitCaps.maxLivePuddles, spitBal?.speedMps ?? 1, spitBal?.puddleS ?? 0);
-    this.acidView = new AcidView(this, this.acidFx, spitBal?.puddleRadiusM ?? 1);
+    this.acidView = new AcidView(this, this.acidFx, spitBal?.puddleRadiusM ?? 1, balance.controls.fx.maxAcidFroth, spitBal?.speedMps ?? 9);
     this.grenadeView = new GrenadeView(this, balance, localId); // Story 5.5
     this.explosionView = new ExplosionView(this, balance);
     this.molotovView = new MolotovView(this, balance); // Story 5.12
@@ -935,8 +935,8 @@ export class GameScene extends Phaser.Scene {
     );
     // Story 5.8: pools sized by the balance caps (gas clouds = the server's pool, particles by controls.json › fx).
     const blEx = balance.zombies.types.bloater?.explodes;
-    this.bloaterFx = new BloaterFx(balance.zombies.blasts.maxGasClouds, balance.controls.fx.maxBloaterParticles, blEx?.gasRadiusM ?? 2.5, blEx?.gasS ?? 4);
-    this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings);
+    this.bloaterFx = new BloaterFx(balance.zombies.blasts.maxGasClouds, halfCap(balance.controls.fx.maxBloaterParticles), blEx?.gasRadiusM ?? 2.5, blEx?.gasS ?? 4);
+    this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings, balance.controls.fx.maxGasFull);
     this.chevrons.length = 0;
     for (let i = 0; i < MAX_RUSH_MARKERS; i++) {
       const c = CHEVRON_M;
@@ -2443,7 +2443,7 @@ export class GameScene extends Phaser.Scene {
     const hazardGhost = hazardGhostFor(host.world);
     if (this.acidView) this.acidView.darkGhost = hazardGhost;
     if (this.bloaterView) this.bloaterView.darkGhost = hazardGhost;
-    this.acidView?.update(this.acidClockS);
+    this.acidView?.update(this.acidClockS, this.cameras.main.midPoint.x, this.cameras.main.midPoint.y);
     this.grenadeView?.update(this.acidClockS);
     this.explosionView?.update(fxDtS, this.acidClockS);
     if (this.molotovView) {
@@ -2453,7 +2453,7 @@ export class GameScene extends Phaser.Scene {
       this.molotovView.update(fxDtS, this.acidClockS, cam.midPoint.x - vw / 2, cam.midPoint.y - vh / 2, vw, vh);
     }
     this.updateLobMarker(host);
-    this.bloaterView?.update(host.world, this.acidClockS); // Story 5.8 (the same paused-aware clock)
+    this.bloaterView?.update(host.world, this.acidClockS, ev.centerX, ev.centerY, ev.width / 2, ev.height / 2); // Story 5.8 (the same paused-aware clock)
     this.projectileView?.update(host.world.projectiles, host.alpha);
     this.syncPlayerViews(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
     // Story 9.22: the status icons (after the zombies, the boss and the survivors are placed this frame).

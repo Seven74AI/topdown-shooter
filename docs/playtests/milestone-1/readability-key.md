@@ -139,3 +139,14 @@ Story 9.18 addition (the Molotov cone, MO-R; pictures: the game in headless Chro
 | 175 | `../../art/9-18/growth-1.00s.png` | inside the warm teardrop (a round back 0.8 m behind where it broke, widening to 4.5 m ahead); the faint warm line is its edge | through | right if the edge reads as the warm line round the teardrop, and the space beside or behind it as safe. Wrong if anyone expects to burn in the dark beside it (it doesn't burn there) |
 | 176 | `../../art/9-18/car-1.5s.png` | no: the fire stops at the car's face (and doesn't reach behind cars or walls) | the car **stops** them; fire = through | right if "the car stops the fire". The cut is a straight line across the throw at the first blocker on the throw's line; a car off to the side shields what is behind it but the drawing still covers it (as the 5.12 ring did): wrong if anyone thinks they burn behind a side car |
 | 177 | `../../art/9-18/marker-open.png` | where the Molotov's fire will be, at full size, pointing along the throw; cut where a car or wall would stop it | — | right if "the fire's shape". Wrong if it reads as the throw's range |
+
+Story 9.19 addition (the Spitter's acid AC-N, the Bloater burst BX-G and its gas GA-M; pictures: the game in headless Chromium at deviceScaleFactor 2, 844 × 390, `docs/art/9-19/shots.cjs`, 2026-11-28):
+
+| # | file | answer | bullets | notes |
+| --- | --- | --- | --- | --- |
+| 178 | `../../art/9-19/acid-2-landing.png` | a glob of acid from a Spitter, about to land where its green light is on the street | n/a | right if "acid / spit" and the light read as where it lands. Wrong if the glob reads as a pickup |
+| 179 | `../../art/9-19/acid-4-lying.png` | inside the glowing net of cracks (1 m round the splash), for 3 s in all; the dark wet patch round it fades out and is not the edge | through | right if the edge reads as where the glowing cracks end. Wrong if anyone thinks the darker wet rim or the pale vapour (it drifts downwind past the edge) hurts |
+| 180 | `../../art/9-19/acid-6-over.png` | yes: the light is out, only a black burnt mark is left (it fades in 0.6 s) | through | right if "safe / burnt out". Wrong (a readability bug) if anyone still avoids the mark |
+| 181 | `../../art/9-19/gas-2-reach.png` | a Bloater burst here; the gas thrown out shows how far the blast reached (2.5 m) | through | right if "it exploded, this far". The flash is the only light |
+| 182 | `../../art/9-19/gas-5-hold.png`, `../../art/9-19/gas-6-last.png` | inside the cloud's rolled rim (2.5 m) you are slowed; at 3.9 s the inside has thinned but the rim is whole: it still slows until the rim breaks (4 s) | through | right if the rim reads as the edge and "still there" at 3.9 s. Wrong if anyone reads the thinned inside as already safe |
+| 183 | `../../art/9-19/blackout-acid-gas.png` | the acid's net of cracks (left) and the gas's rim (right) show faintly through the dark | through | right if both hazards are found in the dark |

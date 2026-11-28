@@ -253,6 +253,39 @@ Reading (AC 8: FPS within 2 of master, p95 at most one display tick above master
   targets share it. Model cost: `statusModel.test.ts` (`PERF_ASSERT=1`): 0.005 ms per frame with 150 statused zombies.
 - First load: + the `status` atlas (115 KB WebP, downloaded in the background by Boot, 9.6's loader).
 
+### Story 9.19 (matter: acid AC-N, Bloater burst BX-G, gas GA-M), 2026-11-28, master @ df26f34 vs branch `story-9-19`
+
+`fxCompare.cjs`, 844 × 390 DPR 2, 4 cores; load averages 0.7 → 2.0 over the runs (the box ran nothing else). Both
+targets are release builds with one uncommitted measurement line in `main.ts` exposing `window.__game` (release builds
+drop it), so the new `matter` scene can feed both builds the same events: `?stress=150&wavemix=walker,spitter,bloater`
+with 32 acid puddles (the cap), 24 gas clouds (the cap) and 8 spits in flight kept live round the camera centre
+through `AcidFx.handle` / `BloaterFx.burst` every frame (AC 10).
+
+| scene | CPU | master avg FPS (rounds) | mean | p95 ms | branch avg FPS (rounds) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| matter | 1× | 5.1 / 5.2 / 5.9 | 5.4 | 222.2 | 5.1 / 5.9 / 5.9 | 5.6 | 211.1 | 1.2–1.7 |
+| matter | 4× | 4.0 / 3.7 / 4.0 | 3.9 | 327.7 | 4.1 / 3.9 / 3.9 | 4.0 | 327.7 | 1.7–1.9 |
+| stress | 1× | 16.8 / 13.9 / 18.1 | 16.3 | 72.3 | 15.0 / 14.3 / 17.0 | 15.4 | 77.8 | 1.3–1.7 |
+| stress | 4× | 8.3 / 10.1 / 10.8 | 9.7 | 127.8 | 9.4 / 10.0 / 11.1 | 10.2 | 122.2 | 1.6–1.8 |
+| fx | 1× | 9.7 / 9.4 / 9.2 | 9.4 | 127.8 | 9.3 / 9.3 / 9.4 | 9.3 | 138.9 | 1.2–1.8 |
+| fx | 4× | 5.6 / 7.0 / 6.6 | 6.4 | 200.0 | 5.4 / 6.5 / 6.5 | 6.1 | 211.1 | 1.3–2.0 |
+
+Reading (FPS within 2 of master, p95 at most one display tick above master's p95 spread):
+- **Pass on every row.** FPS: +0.2 / +0.1 (matter), −0.9 / +0.5 (stress, inside its own round-to-round spread of
+  ±2), −0.1 / −0.3 (fx). p95 within one 16.7 ms step of master's.
+- The first `matter` measure (before B13) failed: 3.3 vs 5.4 FPS at 1×, 2.7 vs 3.7 at 4× (24 clouds × GA-M's six
+  full-size 5 m layers all in view is fill-bound on the CPU rasterizer). B13 (the `maxGasFull` 4 nearest clouds full,
+  the rest two pre-blended quads, off-screen clouds culled) brings it level with master. The `stress` / `fx` rows are
+  from that first run (no cloud in those scenes; B13 changes nothing there).
+- The `matter` rows fail the harness's scene checks on both targets alike: the crowd thins in that scene (the
+  stress Walkers are not toughened with `wavemix`; `alive` read 0–38 at the probe) and every row is under the frame
+  floor at 4–6 FPS. Kept: both targets share it, and the effects (not the crowd) are what the scene loads.
+- Memory: the `matter` atlas, 794 KB WebP download (background, Boot), 2048 × 441 → ≈ 3.6 MB GPU (RGBA). The card
+  estimates were AC-N ≈ 580 KB + skid headings 260 KB, GA-M ≈ 700 KB, BX-G 256 KB (pixel memory); the atlas packs
+  them cropped (BX-G's gas body not shipped, B7). Images: AcidView makes 2 × maxPuddles × 6 + maxGlobs × 3 + 8 × 9;
+  BloaterView maxClouds × 10 + 8 × 16 + 2 × maxBloaterParticles (halved with `?fx=low`).
+- **Not verified:** a real phone or GPU.
+
 ## Story 9.17 (the `fire` family: EX1-G, EX2-A, GR-R, FI-R, FS-A)
 
 master = `df26f34` (9.22 merged) vs branch = `story-9-17` merged with that master (`tools/perf/fxCompare.cjs`, 3 rounds,

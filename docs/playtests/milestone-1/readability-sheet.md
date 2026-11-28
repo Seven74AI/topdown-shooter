@@ -523,3 +523,22 @@ Player:
 ## 209: in a crowd, which icons do you get? (Story 9.22: at most 24 zombies, most important first (Brute / Bloater / Spitter, then Runners, then the nearest); 12 with ?fx=low; in a blackout an unseen zombie shows nothing)
 ![209](../../art/9-22/9-22-844x390-blackout.png)
 ![209 small phone](../../art/9-22/9-22-568x320-blackout.png)
+
+## 178: what is coming at you, and where will it land? (Story 9.19, AC-N: a Spitter's glob in flight, its green light on the street under it)
+![178](../../art/9-19/acid-2-landing.png)
+
+## 179: where does it hurt you, and for how long? (Story 9.19, AC-N: the acid run into the cracked asphalt, 1.5 s after it landed)
+![179](../../art/9-19/acid-4-lying.png)
+
+## 180: can you walk here now? (Story 9.19, AC-N: the same spot 3.15 s after it landed)
+![180](../../art/9-19/acid-6-over.png)
+
+## 181: what just popped, and how far did it reach? (Story 9.19, BX-G: a Bloater 0.1 s after it burst)
+![181](../../art/9-19/gas-2-reach.png)
+
+## 182: where does the gas slow you, and is it about to clear? (Story 9.19, GA-M: the cloud at 2.5 s, then at 3.9 s)
+![182](../../art/9-19/gas-5-hold.png)
+![182 last](../../art/9-19/gas-6-last.png)
+
+## 183: in a blackout, where are the acid and the gas? (Story 9.19: the acid's net and the gas's rim above the darkness)
+![183](../../art/9-19/blackout-acid-gas.png)
