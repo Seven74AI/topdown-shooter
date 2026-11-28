@@ -1,0 +1,344 @@
+{
+ "note": "Story 9.6: written by `npm run art:fx` (tools/art/fx.ts); do not edit.",
+ "family": "ambient",
+ "page": "docs/art/photoreal-5/src/atlas/ambient.atlas.ts",
+ "image": "ambient.webp",
+ "imageSha": "757dc221722b2985",
+ "chromium": "158.0.8127.36",
+ "sourcesHash": "470461c9c2a9cb6a",
+ "sources": [
+  "apps/client/src/render/city/atlasLayout.ts",
+  "apps/client/src/render/city/eventArt.ts",
+  "apps/client/src/render/city/groundDamageArt.ts",
+  "docs/art/photoreal-5/src/atlas/ambient.atlas.ts",
+  "docs/art/photoreal-5/src/kit.ts",
+  "docs/art/photoreal-5/src/matter-g-tex.ts",
+  "docs/art/photoreal-5/src/matter-r2-tex.ts",
+  "docs/art/photoreal-5/src/matter-tex.ts",
+  "docs/art/photoreal-5/src/textureShim.ts"
+ ],
+ "width": 2004,
+ "height": 116,
+ "frames": {
+  "fx_ambient_arrow_bar": {
+   "x": 1432,
+   "y": 2,
+   "w": 192,
+   "h": 22,
+   "ox": 0,
+   "oy": 0,
+   "sw": 192,
+   "sh": 22
+  },
+  "fx_ambient_arrow_front": {
+   "x": 1378,
+   "y": 2,
+   "w": 48,
+   "h": 48,
+   "ox": 0,
+   "oy": 0,
+   "sw": 48,
+   "sh": 48
+  },
+  "fx_ambient_arrow_head": {
+   "x": 378,
+   "y": 2,
+   "w": 58,
+   "h": 96,
+   "ox": 0,
+   "oy": 0,
+   "sw": 58,
+   "sh": 96
+  },
+  "fx_ambient_arrow_stem": {
+   "x": 1626,
+   "y": 2,
+   "w": 142,
+   "h": 20,
+   "ox": 0,
+   "oy": 0,
+   "sw": 142,
+   "sh": 20
+  },
+  "fx_ambient_ash_edge": {
+   "x": 1990,
+   "y": 2,
+   "w": 12,
+   "h": 6,
+   "ox": 2,
+   "oy": 4,
+   "sw": 16,
+   "sh": 12
+  },
+  "fx_ambient_ash_face": {
+   "x": 1976,
+   "y": 2,
+   "w": 12,
+   "h": 9,
+   "ox": 2,
+   "oy": 2,
+   "sw": 16,
+   "sh": 12
+  },
+  "fx_ambient_ash_shadow": {
+   "x": 1909,
+   "y": 2,
+   "w": 16,
+   "h": 13,
+   "ox": 2,
+   "oy": 2,
+   "sw": 20,
+   "sh": 16
+  },
+  "fx_ambient_chip_shadow": {
+   "x": 1770,
+   "y": 2,
+   "w": 19,
+   "h": 19,
+   "ox": 5,
+   "oy": 5,
+   "sw": 26,
+   "sh": 26
+  },
+  "fx_ambient_dust_0": {
+   "x": 1024,
+   "y": 2,
+   "w": 61,
+   "h": 62,
+   "ox": 2,
+   "oy": 1,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_ambient_dust_1": {
+   "x": 1087,
+   "y": 2,
+   "w": 61,
+   "h": 62,
+   "ox": 3,
+   "oy": 1,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_ambient_dust_2": {
+   "x": 1150,
+   "y": 2,
+   "w": 61,
+   "h": 62,
+   "ox": 1,
+   "oy": 1,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_ambient_fall_chip_0": {
+   "x": 1893,
+   "y": 2,
+   "w": 14,
+   "h": 14,
+   "ox": 5,
+   "oy": 5,
+   "sw": 20,
+   "sh": 20
+  },
+  "fx_ambient_fall_chip_1": {
+   "x": 1876,
+   "y": 2,
+   "w": 15,
+   "h": 14,
+   "ox": 3,
+   "oy": 5,
+   "sw": 20,
+   "sh": 20
+  },
+  "fx_ambient_fall_chip_2": {
+   "x": 1945,
+   "y": 2,
+   "w": 13,
+   "h": 13,
+   "ox": 5,
+   "oy": 6,
+   "sw": 20,
+   "sh": 20
+  },
+  "fx_ambient_fall_dust_0": {
+   "x": 516,
+   "y": 2,
+   "w": 78,
+   "h": 78,
+   "ox": 0,
+   "oy": 0,
+   "sw": 80,
+   "sh": 80
+  },
+  "fx_ambient_fall_dust_1": {
+   "x": 438,
+   "y": 2,
+   "w": 76,
+   "h": 79,
+   "ox": 1,
+   "oy": 1,
+   "sw": 80,
+   "sh": 80
+  },
+  "fx_ambient_fall_dust_2": {
+   "x": 596,
+   "y": 2,
+   "w": 79,
+   "h": 77,
+   "ox": 1,
+   "oy": 2,
+   "sw": 80,
+   "sh": 80
+  },
+  "fx_ambient_flare_light": {
+   "x": 894,
+   "y": 2,
+   "w": 64,
+   "h": 64,
+   "ox": 0,
+   "oy": 0,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_ambient_flare_stick": {
+   "x": 1791,
+   "y": 2,
+   "w": 40,
+   "h": 18,
+   "ox": 6,
+   "oy": 3,
+   "sw": 48,
+   "sh": 24
+  },
+  "fx_ambient_grit_kick": {
+   "x": 1927,
+   "y": 2,
+   "w": 16,
+   "h": 13,
+   "ox": 4,
+   "oy": 6,
+   "sw": 20,
+   "sh": 20
+  },
+  "fx_ambient_place_chip": {
+   "x": 1960,
+   "y": 2,
+   "w": 14,
+   "h": 12,
+   "ox": 5,
+   "oy": 6,
+   "sw": 20,
+   "sh": 20
+  },
+  "fx_ambient_place_shadow": {
+   "x": 1213,
+   "y": 2,
+   "w": 100,
+   "h": 60,
+   "ox": 0,
+   "oy": 0,
+   "sw": 100,
+   "sh": 60
+  },
+  "fx_ambient_rain_drop": {
+   "x": 1428,
+   "y": 2,
+   "w": 2,
+   "h": 28,
+   "ox": 1,
+   "oy": 0,
+   "sw": 4,
+   "sh": 28
+  },
+  "fx_ambient_rain_hit_0": {
+   "x": 1858,
+   "y": 2,
+   "w": 16,
+   "h": 16,
+   "ox": 8,
+   "oy": 1,
+   "sw": 32,
+   "sh": 22
+  },
+  "fx_ambient_rain_hit_1": {
+   "x": 1833,
+   "y": 2,
+   "w": 23,
+   "h": 17,
+   "ox": 5,
+   "oy": 1,
+   "sw": 32,
+   "sh": 22
+  },
+  "fx_ambient_smoke_0": {
+   "x": 824,
+   "y": 2,
+   "w": 68,
+   "h": 69,
+   "ox": 0,
+   "oy": 2,
+   "sw": 72,
+   "sh": 72
+  },
+  "fx_ambient_smoke_1": {
+   "x": 677,
+   "y": 2,
+   "w": 72,
+   "h": 72,
+   "ox": 0,
+   "oy": 0,
+   "sw": 72,
+   "sh": 72
+  },
+  "fx_ambient_smoke_2": {
+   "x": 751,
+   "y": 2,
+   "w": 71,
+   "h": 70,
+   "ox": 0,
+   "oy": 1,
+   "sw": 72,
+   "sh": 72
+  },
+  "fx_ambient_vapour_0": {
+   "x": 1315,
+   "y": 2,
+   "w": 61,
+   "h": 59,
+   "ox": 2,
+   "oy": 2,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_ambient_vapour_1": {
+   "x": 960,
+   "y": 2,
+   "w": 62,
+   "h": 62,
+   "ox": 1,
+   "oy": 1,
+   "sw": 64,
+   "sh": 64
+  },
+  "fx_ambient_wet_patch_0": {
+   "x": 196,
+   "y": 2,
+   "w": 180,
+   "h": 112,
+   "ox": 0,
+   "oy": 0,
+   "sw": 192,
+   "sh": 112
+  },
+  "fx_ambient_wet_patch_1": {
+   "x": 2,
+   "y": 2,
+   "w": 192,
+   "h": 112,
+   "ox": 0,
+   "oy": 0,
+   "sw": 192,
+   "sh": 112
+  }
+ }
+}
