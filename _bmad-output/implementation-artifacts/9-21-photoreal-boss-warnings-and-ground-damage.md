@@ -204,7 +204,7 @@ server tick, a late join never shows a finished ring) kept; the boss body's dim 
 | # | Finding | Fix | Commit | Test |
 | --- | --- | --- | --- | --- |
 | LOW 1 | L9 incomplete: the mark centres missed wipes inside a crater's late steps (a later step repaints the centre; 6 of 140 swept wipes missed) | `DECAL_SENTINEL`: 1 px in the texture's free corner, drawn first, touched by no other step, checked before registering | 1662179 | stateful sweep over every step (the sentinel never changes) + real wipes at steps 446 / 606 |
-| LOW 2 | the on-the-spot finish froze a frame (310 ms here, ~1.2 s at 4×) | no unlimited bake; 8 ms slices while a Behemoth warns / is present; an early slam takes master's decal (B14) | see below | wiring: no `finishDecals`, no unbudgeted `pumpDecalBake`, the present budget, the `d.scene &&` guard |
+| LOW 2 | the on-the-spot finish froze a frame (310 ms here, ~1.2 s at 4×) | no unlimited bake; 8 ms slices while a Behemoth warns / is present; an early slam takes master's decal (B14) | 5f987b2 | wiring: no `finishDecals`, no unbudgeted `pumpDecalBake`, the present budget, the `d.scene &&` guard |
 
 ## Dev Agent Record
 
