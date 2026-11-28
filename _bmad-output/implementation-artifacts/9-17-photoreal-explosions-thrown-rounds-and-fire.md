@@ -313,3 +313,34 @@ Claude (Claude Code builder session, gds-dev-story), 2026-11-28.
 
 - 2026-11-28: built (EX1-G, EX2-A, GR-R, FI-R, FS-A from the `fire` atlas; today's looks kept as the per-run
   fallback).
+
+## Senior Developer Review (AI)
+
+Review of PR #55 (2026-11-28, fresh-agent review relayed by the main session): **Changes requested**: 1 high, 1 low,
+2 nits. All four fixed on `story-9-17`.
+
+### Action Items
+
+- [x] **[High] H1: FI-R still drew a dark disc.** B6 relied on the bake's round `scorch()` (`drawCity.ts`: alpha 0.8,
+  0.66 to 0.9 R, then a hard falloff at R). In the first car still the street was ≈ 27 just inside R against ≈ 50
+  outside, with the heat line peaking ≈ 76 on the edge: a dark disc with a bright rim, against the designer's "The fire
+  cant be a circle if the car is a rectangle".
+  - Fix (commit e06e71b): `CityScene.carSoot` (= `fireView.atlas`, the per-run flag) makes the bake draw the page's
+    car-shaped soft soot under the car (`carSoot()`: 70 puffs, seed 19, (len + 0.9) × (wid + 1.0) m along the car's
+    long side, 0.9) in place of the round scorch. The car is drawn after it (over it), so the old "stain over the car"
+    problem is gone. The fallback look keeps the round scorch, as does a fire whose car isn't found.
+  - Test: `bakeTiles.test.ts` › "Story 9.17 review H1": with `carSoot` the round scorch's gradient is gone, the 70
+    puffs are there and the car is drawn after them; without it (or with no car) the round scorch is drawn.
+  - Measured on the same burning car at stage 3 (`docs/art/9-17/car-0.png`, mean grey over the arc away from the car,
+    zone centre logged by `shots.cjs`): before 35.3 / 39.0 at 0.8 / 0.9 R, after **39.4 / 46.2**; outside at 1.1 /
+    1.3 R 28.7 / 33.8 (unchanged). The inside is no longer darker than the street. The heat line peak at 0.95 R is
+    56.6 (before 53.4), as on the page: the line is 0.22 additive (255, 170, 110) × the shimmer, the approved FI-R edge.
+- [x] **[Low] L2: AC 7's scene not measured.** Fix (commit after e06e71b): `docs/art/9-17/perfCarsBlasts.cjs`
+  measures four burning cars and eight blasts in 2 s on dev servers (master vs branch, 1× / 4×, 3 rounds) through
+  `ExplosionView.blast`. Row in `docs/perf/epic-9-fx.md`: 7.2 vs 7.2 FPS at 1×, 5.9 vs 5.8 at 4×, p95 at or under
+  master's. Within budget.
+- [x] **[Nit] N3:** `CityView.ts`: the orphaned `FIRE_RING_DEPTH` doc comment above `VIGNETTE_DEPTH` deleted.
+- [x] **[Nit] N4:** AC 4's text said "≈ 0.4" at the top of the arc; the code gives 0.38 × 1.3 ≈ 0.49, as on the
+  page. The story text is fixed; the code is unchanged.
+
+H1 goes to a narrow re-review (main session).
