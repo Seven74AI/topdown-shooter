@@ -592,6 +592,8 @@ export const fxSchema = z
     maxBloaterParticles: z.number().int().min(16).max(1024).default(240),
     /** Story 9.19 (AC 4, B4): acid puddles drawn with froth and vapour (the nearest the camera centre; the rest show the zone, skid and mark only). `?fx=low` halves it. */
     maxAcidFroth: z.number().int().min(0).max(64).default(8),
+    /** Story 9.19 (AC 10, B13): Bloater gas clouds drawn with GA-M's six turning layers (the nearest the camera centre); the others draw two pre-blended quads (body + rim) on the same clock. `?fx=low` halves it. */
+    maxGasFull: z.number().int().min(0).max(32).default(4),
     /** Story 5.8: fuse rings drawn at once (one per swelling Bloater on screen). */
     maxFuseRings: z.number().int().min(1).max(64).default(16),
     /** Story 5.10 (D4 fallback, measured): floodlight pools drawn at once (nearest the camera centre; phone FPS cap). */

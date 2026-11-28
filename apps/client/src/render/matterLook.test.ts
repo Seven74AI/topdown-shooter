@@ -373,6 +373,28 @@ describe("Story 9.19 BloaterView: BX-G + GA-M with the atlas, today's without", 
     v.update(world, GAS_S + GAS_LOOK_TAIL_S + 0.01);
     expect(visible(fs)).toHaveLength(0);
   });
+  it("B13: the maxGasFull nearest clouds get GA-M's 6 layers, the others 2 pre-blended quads on the same clock; off-screen clouds draw none", () => {
+    for (const low of [false, true]) {
+      const { fs, fx, v } = gasScene(low);
+      for (let i = 0; i < 6; i++) fx.burst(i * 6, 0, 0);
+      v.update(world, 1.5, 0, 0, 40, 20);
+      const gas = visible(fs).filter((o) => /gasinner|fog_|gasfront|gasbody|gasrim/.test(o.frame));
+      const full = low ? 2 : balance.controls.fx.maxGasFull;
+      expect(gas.filter((o) => o.frame === "fx_matter_gasbody_0")).toHaveLength(6 - full);
+      expect(gas.filter((o) => o.frame === "fx_matter_gasrim_0")).toHaveLength(6 - full);
+      expect(gas).toHaveLength(full * 6 + (6 - full) * 2);
+      // the full ones are the nearest the camera centre (x = 0, 6, …)
+      const fullXs = new Set(gas.filter((o) => o.frame === "fx_matter_gasinner_0").map((o) => o.x));
+      expect([...fullXs].sort((a, b) => a - b)).toEqual(Array.from({ length: full }, (_, i) => i * 6));
+      // the cheap tier keeps the clocks: the body thins with the inside, the rim breaks at gasS
+      v.update(world, GAS_S - 0.2, 0, 0, 40, 20);
+      const body = visible(fs).find((o) => o.frame === "fx_matter_gasbody_0") as FakeObject;
+      expect(body.alpha).toBeCloseTo(fogAlpha(GAS_S - 0.2, GAS_S), 9);
+      // off screen (the camera 100 m away): nothing of the clouds
+      v.update(world, 1.6, 100, 100, 10, 5);
+      expect(visible(fs).filter((o) => /gasinner|fog_|gasfront|gasbody|gasrim/.test(o.frame))).toHaveLength(0);
+    }
+  });
   it("AC 8 (Q5): the blackout copy is G's rim at the ghost strength, no ring", () => {
     const { fs, fx, v } = gasScene();
     fx.burst(0, 0, 0);

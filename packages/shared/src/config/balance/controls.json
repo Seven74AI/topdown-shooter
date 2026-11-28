@@ -12,6 +12,7 @@
     "maxBloaterParticles": 240,
     "maxFuseRings": 16,
     "maxAcidFroth": 8,
+    "maxGasFull": 4,
     "maxFloodLights": 4,
     "floodLightViewMarginM": 2,
     "floodLightMergeM": 4,

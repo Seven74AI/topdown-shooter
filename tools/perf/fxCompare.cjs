@@ -29,7 +29,32 @@ const SCENES = {
   gun: { query: "?stress=150&stressfx=gun", stage: 1 },
   // Story 9.16 review L3: the same firefight where the Walkers die (kill pools and drops pile up), refilled to 150
   gunkill: { query: "?stress=150&stressfx=gunkill", stage: 1, refill: true },
+  // Story 9.19 (AC 10): the acid and gas caps on the stress crowd: 32 acid puddles, 24 gas clouds and 8 spits in
+  // flight kept live in view (re-fed through the views' own event path every frame; works on any build since 5.8)
+  matter: { query: "?stress=150&wavemix=walker,spitter,bloater", stage: 1, inject: "matter" },
 };
+
+/** Story 9.19: keeps `maxLivePuddles` puddles, `maxGasClouds` clouds and 8 spits live round the camera centre. */
+function injectMatter() {
+  const s = window.__game.scene.getScene("Game");
+  let k = 0;
+  let id = 1e6;
+  const rnd = () => ((k = (k * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  s.events.on("preupdate", () => {
+    const a = s.acidFx;
+    const b = s.bloaterFx;
+    if (!a || !b) return;
+    const c = s.cameras.main.midPoint;
+    const now = s.acidClockS;
+    while (a.puddleCount < a.maxPuddles) a.handle({ type: "acid.splashed", puddleId: id++, x: c.x + (rnd() - 0.5) * 20, y: c.y + (rnd() - 0.5) * 9, hitPlayerId: null }, now);
+    while (a.globCount < Math.min(8, a.maxGlobs)) {
+      const x = c.x + (rnd() - 0.5) * 20;
+      const y = c.y + (rnd() - 0.5) * 9;
+      a.handle({ type: "spitter.spat", spitId: id++, zombieId: 0, x, y, toX: x + 5, toY: y + 1 }, now);
+    }
+    while (b.cloudCount < b.maxClouds) b.burst(c.x + (rnd() - 0.5) * 20, c.y + (rnd() - 0.5) * 9, now);
+  });
+}
 
 const uptime = () => {
   try {
@@ -43,6 +68,7 @@ async function measure(browser, base, rate, sceneName) {
   const sc = SCENES[sceneName];
   const [root, extra = ""] = base.split("|");
   const { page: p } = await openPage(browser, `${root}/${sc.query}${QUERY}${extra}`, rate, 2);
+  if (sc.inject === "matter") await p.evaluate(injectMatter);
   const l0 = os.loadavg()[0];
   await p.waitForTimeout(WARM_MS);
   const t = await countFrames(p, COUNT_MS);

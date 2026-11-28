@@ -58,6 +58,9 @@ interface CloudImages {
   front2: FrameImage;
   flash: FrameImage;
   ghost: FrameImage;
+  /** B13: the cheap tier (pre-blended body and rim) for the clouds past `maxGasFull`. */
+  body: FrameImage;
+  rim: FrameImage;
 }
 
 /**
@@ -103,6 +106,7 @@ export class BloaterView {
     private readonly zombies: ZombieView,
     private readonly blastRadiusM: number,
     private readonly maxFuseRings: number,
+    maxGasFull = 4,
   ) {
     this.photo = fxAtlasReady(scene, MATTER_FX_FAMILY);
     this.low = fxLow();
@@ -114,6 +118,9 @@ export class BloaterView {
       const low = this.low;
       this.nPuffs = low ? BX_PUFFS >> 1 : BX_PUFFS;
       this.nWisps = low ? GA_WISPS >> 1 : GA_WISPS;
+      this.maxFull = low ? maxGasFull >> 1 : maxGasFull;
+      this.full = new Uint8Array(fx.maxClouds);
+      this.cdist = new Float64Array(fx.maxClouds);
       fx.look = { drops: low ? BX_DROPS >> 1 : BX_DROPS, scraps: low ? BX_SCRAPS - 1 : BX_SCRAPS, puffs: 0, tailS: GAS_LOOK_TAIL_S, inside: true };
       const key = fxTextureKey(MATTER_FX_FAMILY);
       const img = (frame: string, depth: number, add = false): FrameImage =>
@@ -137,6 +144,8 @@ export class BloaterView {
           front2: img("fx_matter_gasfront_0", GA_DEPTH.front),
           flash: img("fx_matter_flash_0", AIR_DEPTH, true),
           ghost,
+          body: img("fx_matter_gasbody_0", GA_DEPTH.fog),
+          rim: img("fx_matter_gasrim_0", GA_DEPTH.front),
         });
       }
       const nPuff = Math.min(fx.maxClouds, PUFF_CLOUDS) * Math.max(this.nPuffs, this.nWisps);
@@ -164,6 +173,10 @@ export class BloaterView {
   readonly photo: boolean;
   private readonly low: boolean;
   private nPuffs = 0;
+  /** B13: clouds drawn with all six layers (nearest the camera centre), and the per-frame pick. */
+  private maxFull = 0;
+  private full = new Uint8Array(0);
+  private cdist = new Float64Array(0);
   private nWisps = 0;
   private readonly cl: CloudImages[] = [];
   private readonly puffs: FrameImage[] = [];
@@ -172,11 +185,15 @@ export class BloaterView {
   private readonly bitShadows: FrameImage[] = [];
   private readonly pf = { x: 0, y: 0, s: 0, a: 0 };
 
-  update(world: Readonly<World>, nowS: number): void {
+  /**
+   * One frame. Story 9.19: (camX, camY) the camera's centre and (halfW, halfH) its half size (m): GA-M's full layers go
+   * to the `maxGasFull` clouds nearest the centre, and a cloud wholly off screen draws no layer (B13).
+   */
+  update(world: Readonly<World>, nowS: number, camX = 0, camY = 0, halfW = Infinity, halfH = Infinity): void {
     const fx = this.fx;
     fx.update(nowS);
     if (this.photo) {
-      this.updatePhoto(world, nowS);
+      this.updatePhoto(world, nowS, camX, camY, halfW, halfH);
       return;
     }
     // fuse rings and gas edges
@@ -273,7 +290,20 @@ export class BloaterView {
 
   /* ---------------- Story 9.19: BX-G burst + GA-M cloud ---------------- */
 
-  private updatePhoto(world: Readonly<World>, nowS: number): void {
+  private hideCloud(L: CloudImages): void {
+    L.inner1.hide();
+    L.inner2.hide();
+    L.fogA.hide();
+    L.fogB.hide();
+    L.front1.hide();
+    L.front2.hide();
+    L.flash.hide();
+    L.ghost.hide();
+    L.body.hide();
+    L.rim.hide();
+  }
+
+  private updatePhoto(world: Readonly<World>, nowS: number, camX: number, camY: number, halfW: number, halfH: number): void {
     const fx = this.fx;
     const g = this.rings;
     if (this.ringsDrawn) {
@@ -290,38 +320,74 @@ export class BloaterView {
     const gasS = fx.gasS;
     const gk = glowK();
     this.puffUsed = 0;
-    for (let c = 0; c < fx.maxClouds; c++) {
+    // B13: on-screen clouds by distance to the camera centre; the nearest `maxFull` get all six layers
+    const n = fx.maxClouds;
+    for (let c = 0; c < n; c++) {
+      this.full[c] = 0;
+      const t = fx.cloudAge(c, nowS);
+      const dx = (fx.cloudX[c] as number) - camX;
+      const dy = (fx.cloudY[c] as number) - camY;
+      const on = fx.cloudOn[c] === 1 && t >= 0 && t < gasS + GAS_LOOK_TAIL_S && Math.abs(dx) < halfW + R + 0.5 && Math.abs(dy) < halfH + R + 0.5;
+      this.cdist[c] = on ? dx * dx + dy * dy : -1;
+    }
+    for (let f = 0; f < this.maxFull; f++) {
+      let best = -1;
+      let bd = Infinity;
+      for (let c = 0; c < n; c++) {
+        const d = this.cdist[c] as number;
+        if (d >= 0 && this.full[c] === 0 && d < bd) {
+          bd = d;
+          best = c;
+        }
+      }
+      if (best < 0) break;
+      this.full[best] = 1;
+    }
+    for (let c = 0; c < n; c++) {
       const L = this.cl[c] as CloudImages;
       const t = fx.cloudAge(c, nowS);
-      if (fx.cloudOn[c] === 0 || t < 0 || t >= gasS + GAS_LOOK_TAIL_S) {
+      if ((this.cdist[c] as number) < 0) {
+        this.hideCloud(L);
+        continue;
+      }
+      const x = fx.cloudX[c] as number;
+      const y = fx.cloudY[c] as number;
+      const seed = c * 1.7;
+      const full = this.full[c] === 1;
+      // GA-M: G's inside → A's fog (≤ 0.96 R) → G's front (outside face = R), on G's clock (B3)
+      const fa = fogAlpha(t, gasS);
+      if (!full) {
+        // the cheap tier: the same layers pre-blended, turning together slowly, on the same clocks
         L.inner1.hide();
         L.inner2.hide();
         L.fogA.hide();
         L.fogB.hide();
         L.front1.hide();
         L.front2.hide();
-        L.flash.hide();
-        L.ghost.hide();
-        continue;
-      }
-      const x = fx.cloudX[c] as number;
-      const y = fx.cloudY[c] as number;
-      const seed = c * 1.7;
-      // GA-M: G's inside → A's fog (≤ 0.96 R) → G's front (outside face = R), on G's clock (B3)
-      const fa = fogAlpha(t, gasS);
-      if (fa > 0) {
+        if (fa > 0) L.body.show("fx_matter_gasbody_0", x, y, D, D, seed + t * GA_FOG.aSpin, fa);
+        else L.body.hide();
+      } else if (fa > 0) {
+        L.body.hide();
+        L.rim.hide();
         L.inner1.show("fx_matter_gasinner_0", x, y, D, D, seed + GA_INNER.r1 + t * GA_INNER.s1, GA_INNER.a1 * fa);
         L.inner2.show("fx_matter_gasinner_0", x, y, D, D, seed + GA_INNER.r2 + t * GA_INNER.s2, GA_INNER.a2 * fa);
         L.fogA.show("fx_matter_fog_a", x, y, D * GA_FOG.aK, D * GA_FOG.aK, seed + GA_FOG.aRot0 + t * GA_FOG.aSpin, GA_FOG.aAlpha * fa);
         L.fogB.show("fx_matter_fog_b", x, y, D * GA_FOG.bK, D * GA_FOG.bK, seed + GA_FOG.bRot0 + t * GA_FOG.bSpin, GA_FOG.bAlpha * fa);
       } else {
+        L.body.hide();
+        L.rim.hide();
         L.inner1.hide();
         L.inner2.hide();
         L.fogA.hide();
         L.fogB.hide();
       }
       const fr = frontAlpha(t, gasS);
-      if (fr > 0) {
+      if (!full) {
+        if (fr > 0) L.rim.show("fx_matter_gasrim_0", x, y, D, D, t * GA_FRONT.s1, fr);
+        else L.rim.hide();
+        if (fr > 0 && k > 0) L.ghost.show("fx_matter_gasfront_0", x, y, D, D, GA_FRONT.r1 + t * GA_FRONT.s1, GA_FRONT.a1 * fr * k);
+        else L.ghost.hide();
+      } else if (fr > 0) {
         L.front1.show("fx_matter_gasfront_0", x, y, D, D, GA_FRONT.r1 + t * GA_FRONT.s1, GA_FRONT.a1 * fr);
         L.front2.show("fx_matter_gasfront_0", x, y, D, D, GA_FRONT.r2 + t * GA_FRONT.s2, GA_FRONT.a2 * fr);
         // Q5: the blackout copy is G's rim at the hazard ghost strength, no ring
@@ -418,7 +484,7 @@ export class BloaterView {
   /** Story 9.19 (tests, perf): the BX-G / GA-M images visible now. */
   photoVisible(): number {
     let n = 0;
-    for (const L of this.cl) for (const f of [L.inner1, L.inner2, L.fogA, L.fogB, L.front1, L.front2, L.flash]) if (f.visible) n++;
+    for (const L of this.cl) for (const f of [L.inner1, L.inner2, L.fogA, L.fogB, L.front1, L.front2, L.flash, L.body, L.rim]) if (f.visible) n++;
     for (const f of this.puffs) if (f.visible) n++;
     for (const f of this.bits2) if (f.visible) n++;
     for (const f of this.bitShadows) if (f.visible) n++;
@@ -426,7 +492,7 @@ export class BloaterView {
   }
 
   destroy(): void {
-    for (const L of this.cl) for (const f of [L.inner1, L.inner2, L.fogA, L.fogB, L.front1, L.front2, L.flash, L.ghost]) f.destroy();
+    for (const L of this.cl) for (const f of [L.inner1, L.inner2, L.fogA, L.fogB, L.front1, L.front2, L.flash, L.ghost, L.body, L.rim]) f.destroy();
     for (const f of [...this.puffs, ...this.bits2, ...this.bitShadows]) f.destroy();
     this.cl.length = 0;
     this.puffs.length = 0;

@@ -45,6 +45,37 @@ frames.fx_matter_gaswisp_0 = litPuff(64, 17, { rag: 0.4, scale: 1.8, alpha: 0.75
 frames.fx_matter_fog_a = litPuff(192, 5, { fill: 0.78, rag: 0.35, scale: 2.6, alpha: 0.85, rgb: [0.74, 0.8, 0.42], shade: 2.2 });
 frames.fx_matter_fog_b = litPuff(192, 13, { fill: 0.7, rag: 0.5, scale: 4.2, alpha: 0.7, rgb: [0.8, 0.86, 0.46], shade: 2.6 });
 
+/**
+ * Story 9.19 (B13): the cheap tier for the clouds past `controls.json › fx.maxGasFull`: GA-M's layers pre-blended at
+ * their full alphas and rest turns (body = G's inside twice + A's fog a / b; rim = G's front twice), 2 R wide.
+ */
+function blend(layers: [HTMLCanvasElement, number, number, number][]): HTMLCanvasElement {
+  const S = 256;
+  const c = document.createElement("canvas");
+  c.width = S;
+  c.height = S;
+  const g = c.getContext("2d") as CanvasRenderingContext2D;
+  for (const [src, k, rot, a] of layers) {
+    g.save();
+    g.translate(S / 2, S / 2);
+    g.rotate(rot);
+    g.globalAlpha = a;
+    g.drawImage(src, (-S * k) / 2, (-S * k) / 2, S * k, S * k);
+    g.restore();
+  }
+  return c;
+}
+frames.fx_matter_gasbody_0 = blend([
+  [frames.fx_matter_gasinner_0, 1, 1.7, 0.95],
+  [frames.fx_matter_gasinner_0, 1, 4.1, 0.65],
+  [frames.fx_matter_fog_a, 0.96, 1.7, 0.62],
+  [frames.fx_matter_fog_b, 0.9, 0.9, 0.38],
+]);
+frames.fx_matter_gasrim_0 = blend([
+  [frames.fx_matter_gasfront_0, 1, 0, 0.85],
+  [frames.fx_matter_gasfront_0, 1, 2.4, 0.6],
+]);
+
 /* ---------------- BX-G (fire-g.ts › bxG.bake) ---------------- */
 gameAtlases();
 const K = gk();

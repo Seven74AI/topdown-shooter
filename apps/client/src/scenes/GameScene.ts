@@ -936,7 +936,7 @@ export class GameScene extends Phaser.Scene {
     // Story 5.8: pools sized by the balance caps (gas clouds = the server's pool, particles by controls.json › fx).
     const blEx = balance.zombies.types.bloater?.explodes;
     this.bloaterFx = new BloaterFx(balance.zombies.blasts.maxGasClouds, halfCap(balance.controls.fx.maxBloaterParticles), blEx?.gasRadiusM ?? 2.5, blEx?.gasS ?? 4);
-    this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings);
+    this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings, balance.controls.fx.maxGasFull);
     this.chevrons.length = 0;
     for (let i = 0; i < MAX_RUSH_MARKERS; i++) {
       const c = CHEVRON_M;
@@ -2453,7 +2453,7 @@ export class GameScene extends Phaser.Scene {
       this.molotovView.update(fxDtS, this.acidClockS, cam.midPoint.x - vw / 2, cam.midPoint.y - vh / 2, vw, vh);
     }
     this.updateLobMarker(host);
-    this.bloaterView?.update(host.world, this.acidClockS); // Story 5.8 (the same paused-aware clock)
+    this.bloaterView?.update(host.world, this.acidClockS, ev.centerX, ev.centerY, ev.width / 2, ev.height / 2); // Story 5.8 (the same paused-aware clock)
     this.projectileView?.update(host.world.projectiles, host.alpha);
     this.syncPlayerViews(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
     // Story 9.22: the status icons (after the zombies, the boss and the survivors are placed this frame).
