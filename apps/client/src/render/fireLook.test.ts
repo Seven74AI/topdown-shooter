@@ -9,6 +9,10 @@ import {
   EDGE,
   EX1,
   EX2_RING_GREY,
+  FI_GLOW_ALPHA,
+  FI_GLOW_FLICKER,
+  FI_LINE_ALPHA,
+  FI_LINE_PULSE,
   FIRE_FRAMES,
   FR,
   carFlameCount,
@@ -202,15 +206,20 @@ describe("Story 9.17: FI-R car fire (AC 5)", () => {
     }
   });
 
-  it("the circle only from heat: glow and heat line drawn 2R / 0.96, the line 0.22 at rest and 0.40 on the 0.5 s tick", () => {
+  it("the circle only from heat: glow and heat line drawn 2R / 0.96; designer pick B: half the page's alphas (line 0.11 at rest, 0.20 on the 0.5 s tick; glow 0.12 + 0.03 × flicker)", () => {
     const s = sinks();
     layoutCarFire(0, spot, damageTickPulse(0, 0.5), false, s);
     expect(s.heat.items).toHaveLength(2);
     for (const h of s.heat.items) expect((h.w * EDGE) / 2).toBeCloseTo(2, 9);
     const line = s.heat.items.find((h) => h.f === FR.heatLine)!;
-    expect(line.alpha).toBeCloseTo(0.4, 9);
-    expect(fiLineAlpha(damageTickPulse(0.49, 0.5))).toBeLessThan(0.23);
-    expect(fiLineAlpha(damageTickPulse(0.5, 0.5))).toBeCloseTo(0.4, 6);
+    expect(line.alpha).toBeCloseTo(0.2, 9);
+    expect(fiLineAlpha(0)).toBeCloseTo(0.11, 9);
+    expect(fiLineAlpha(damageTickPulse(0.49, 0.5))).toBeLessThan(0.12);
+    expect(fiLineAlpha(damageTickPulse(0.5, 0.5))).toBeCloseTo(0.2, 6);
+    expect([FI_GLOW_ALPHA, FI_GLOW_FLICKER, FI_LINE_ALPHA, FI_LINE_PULSE]).toEqual([0.12, 0.03, 0.11, 0.09]);
+    const glow = s.heat.items.find((h) => h.f === FR.heat)!;
+    expect(glow.alpha).toBeGreaterThanOrEqual(0.12);
+    expect(glow.alpha).toBeLessThanOrEqual(0.12 + 0.03 * 1.01);
   });
 
   it("flames by part (18 / 14 / 8 / 14, half with ?fx=low), 12 embers, 14 smoke; peak ≈ 78 sprites", () => {

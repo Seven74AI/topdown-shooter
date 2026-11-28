@@ -365,11 +365,14 @@ const SRC = [
 export const carFlameCount = (part: number, low: boolean): number => (low ? Math.ceil(SRC[part]!.n / 2) : SRC[part]!.n);
 export const CAR_EMBERS = 12;
 export const CAR_SMOKE = 14;
-/** FI-R's numbers: glow 0.24 + 0.06 × flicker; heat line 0.22 at rest, + 0.18 on the damage tick. */
-export const FI_GLOW_ALPHA = 0.24;
-export const FI_GLOW_FLICKER = 0.06;
-export const FI_LINE_ALPHA = 0.22;
-export const FI_LINE_PULSE = 0.18;
+/**
+ * FI-R's numbers, halved by the designer's pick B (2026-11-28: the heat circle about half as strong in the game): glow
+ * 0.12 + 0.03 × flicker (page FI-R 0.24 + 0.06); heat line 0.11 at rest, + 0.09 on the damage tick (0.22 + 0.18).
+ */
+export const FI_GLOW_ALPHA = 0.12;
+export const FI_GLOW_FLICKER = 0.03;
+export const FI_LINE_ALPHA = 0.11;
+export const FI_LINE_PULSE = 0.09;
 /** The car light pool (3.2 m at 0.22 × flicker, 0.2 m ahead of the centre). */
 const CAR_LIGHT_M = 3.2;
 

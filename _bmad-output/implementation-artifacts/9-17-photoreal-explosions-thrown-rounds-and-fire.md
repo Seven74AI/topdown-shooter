@@ -373,3 +373,32 @@ H1 goes to a narrow re-review (main session).
     (the page's alphas), and the right side also catches the smoke drifting downwind. The ratio is larger than the page's
     1.16 mostly because the game's street here is near black (12–20); the same added light gives a smaller ratio on
     the page's brighter street. Still: `docs/art/9-17/car-0.png`.
+
+### Designer pick B (2026-11-28)
+
+After the clean re-review round 2, the main session asked the designer whether to keep FI-R's heat glow / line alphas
+(A) or make them fainter in the game (B). **Pick: B, "about half as strong".**
+- `fireLook.ts`: `FI_GLOW_ALPHA` 0.24 → **0.12**, `FI_GLOW_FLICKER` 0.06 → **0.03**, `FI_LINE_ALPHA` 0.22 → **0.11**,
+  `FI_LINE_PULSE` 0.18 → **0.09** (draw-time alphas only; the atlas textures, the car light pool and the flames are
+  unchanged). AC 5's "0.24 + 0.06 × flicker" and "0.22 at rest / 0.40 on each tick" now read 0.12 + 0.03 and
+  0.11 / 0.20 in the game.
+- The proposal page's FI-R draw (`docs/art/photoreal-5/src/fire-car.ts`) uses the same halved alphas, so page and game
+  agree. `npm run art:fx -- fire` re-run (the drift check hashes the page code): the image is byte-identical, only
+  `fire.json`'s source hash changed.
+- Test: `fireLook.test.ts` pins the four constants, the line at 0.11 at rest / 0.20 on the tick, and the glow within
+  0.12–0.15.
+- Measured on `parked_car_2` at stage 3 (`shots.cjs parked`, same scene and sectors as re-review round 1), mean grey,
+  outside = 1.1–1.3 R:
+
+  | side | band | A (page alphas) | B (half) |
+  | --- | --- | --- | --- |
+  | right (outside 12.0) | 0.7–0.8 R | 28.4 (× 2.37) | 24.4 (× 2.03) |
+  | right | 0.8–0.9 R | 30.2 (× 2.52) | 23.9 (× 1.99) |
+  | right | at R (the line, 0.92–0.96 R) | 59.6 (× 4.96) | 36.7 (× 3.06) |
+  | left (outside 20.4) | 0.7–0.8 R | 28.6 (× 1.40) | 24.3 (× 1.19) |
+  | left | 0.8–0.9 R | 25.4 (× 1.24) | 19.2 (× 0.94) |
+  | left | at R | 54.4 (× 2.67) | 32.8 (× 1.61) |
+
+  The heat line's lift over the street roughly halves (+47 → +25 right, +34 → +12 left). The right side keeps a higher
+  ratio from its near-black street and the downwind smoke.
+- Stills: `docs/art/9-17/car-0.png` (parked_car_2, stage 3) and `docs/art/9-17/car-0-fire-2x.png` (the fire, 2× crop).

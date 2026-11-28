@@ -406,8 +406,9 @@ function carLook(v: "B" | "R"): Look {
         if (on(st, "edge")) sprite(g, X.edge, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.5 + 0.35 * pulseAt(t), true);
       } else {
         const S2 = bakeSubtle();
-        if (on(st, "heat")) sprite(g, S2.heat, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.24 + 0.06 * fl, true);
-        if (on(st, "edge")) sprite(g, S2.edge, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.22 + 0.18 * pulseAt(t), true);
+        // Story 9.17, designer pick B (2026-11-28): the heat circle about half as strong (was 0.24 + 0.06 fl / 0.22 + 0.18 pulse)
+        if (on(st, "heat")) sprite(g, S2.heat, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.12 + 0.03 * fl, true);
+        if (on(st, "edge")) sprite(g, S2.edge, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.11 + 0.09 * pulseAt(t), true);
       }
       if (on(st, "light")) {
         const [lx, ly] = toZone(0.2, 0);
