@@ -259,5 +259,8 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * list here: nobody buys); the simulation is unchanged.
  * Story 9.16: re-pinned (was 4002033413) only because the new client effect caps in `controls.json › fx` (maxGunSmoke …
  * maxSplinters) change `balance.version`; the simulation is unchanged.
+ * Story 9.18: re-pinned (9.18 alone: 666669115) only because the molotov's `cone` (replacing its `radiusM`) and the new
+ * `consumables.fx` caps (coneMaxFlames, coneMaxSmoke, coneMaxFull replacing the FireView pool-mode shares) change
+ * `balance.version`; this scenario throws no molotov (no zone in the snapshot).
  */
-const GOLDEN_DIGEST = 1616611426;
+const GOLDEN_DIGEST = 259652790;

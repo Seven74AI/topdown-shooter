@@ -15,7 +15,7 @@ import { fiCarLook, fiCarLookR, approvedCar, drawCar as drawApprovedCar } from "
 import { grR, moR } from "./fire-r2";
 import { ex1G, ex2G, grG, fsG, bxG } from "./fire-g";
 import { moG } from "./fire-gmo";
-import { CarFire, edgeFlameDraw, emberDraw, fireFlicker, flameDraw, freeFlameFitR, smokeDraw, type ParticleDraw as FireDraw } from "../../../../apps/client/src/render/city/fireParticles";
+import { CarFire, edgeFlameDraw, emberDraw, fireFlicker, flameDraw, freeFlameFitR, smokeDraw, type ParticleDraw as FireDraw } from "./frozen/fireParticles512"; // Story 9.18: the 5.12 pool mode is gone from the game
 import { FLAME_TINTS, SMOKE_PALETTES } from "../../../../apps/client/src/render/city/fireSprites";
 import { FlameJets, FLAME_STYLE, TORCH_BLUE, type JetDraw } from "../../../../apps/client/src/render/flameJet";
 import { BloaterFx, BURST_DROP, BURST_FLASH_S, BURST_PUFF, BURST_RING_FADE_S, BURST_RING_S, BURST_SCRAP, BURST_SPLAT } from "../../../../apps/client/src/render/bloaterFx";

@@ -100,15 +100,15 @@ describe("Story 6.3 darkness plan", () => {
     expect(fire?.r).toBe(4);
   });
 
-  it("a muzzle flash lights 3 m and is gone after 0.1 s; a molotov zone lights its own radius", () => {
+  it("a muzzle flash lights 3 m and is gone after 0.1 s; a molotov zone lights its cone (Story 9.18: the centroid, half the length)", () => {
     const w = setup();
     const f = new FlashLights(8);
     f.add(21, 16, B.muzzleLightM, B.muzzleLightS, 10);
     const p = new DarknessPlan(B.maxStamps);
-    planDarkness(p, w, inputs({ flashes: f, nowS: 10.05, molotovs: [{ x: 25, y: 18, radiusM: 3 }] }));
+    planDarkness(p, w, inputs({ flashes: f, nowS: 10.05, molotovs: [{ lightX: 25, lightY: 18, lightR: 2.65 }] }));
     let s = stamps(p);
     expect(s.find((x) => x.x === 21)?.r).toBe(3);
-    expect(s.find((x) => x.x === 25)?.r).toBe(3);
+    expect(s.find((x) => x.x === 25)?.r).toBeCloseTo(2.65, 5);
     planDarkness(p, w, inputs({ flashes: f, nowS: 10.1001 }));
     s = stamps(p);
     expect(s.find((x) => x.x === 21)).toBeUndefined();

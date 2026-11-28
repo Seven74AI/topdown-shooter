@@ -455,3 +455,15 @@ Player:
 
 ## 191: in a blackout in the rain, what is coming? (Story 9.20 B1: the rain now under the darkness)
 ![191](../../art/9-20/03-blackout-rain.png)
+
+## 174: what just landed, and which way will it go? (Story 9.18: a Molotov 0.25 s after it broke, the fire just starting)
+![174](../../art/9-18/growth-0.25s.png)
+
+## 175: where exactly does it hurt you? (Story 9.18: the same fire 1 s later, at full size)
+![175](../../art/9-18/growth-1.00s.png)
+
+## 176: does the fire get past the car? (Story 9.18: a Molotov thrown at a parked car)
+![176](../../art/9-18/car-1.5s.png)
+
+## 177: what is the shape in front of you while you aim? (Story 9.18: aiming with Molotovs in the slot)
+![177](../../art/9-18/marker-open.png)
