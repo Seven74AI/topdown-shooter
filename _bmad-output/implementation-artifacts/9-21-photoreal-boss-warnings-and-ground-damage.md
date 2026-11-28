@@ -1,6 +1,6 @@
 # Story 9.21: Photoreal Behemoth warnings and ground damage
 
-Status: review
+Status: done
 
 <!-- Written 2026-11-28 with gds-create-story from the real code and the approved group-5 cards SD-A, CL-A
      (telegraphs.ts, telegraphs-art.ts), TH-R, CR-R, GD-R (telegraphs-r2.ts, telegraphs-r2-art.ts), P1-G
@@ -316,3 +316,6 @@ repaint of `boss_decals` (the code path is `addGeneratedTexture`'s, untested by 
   fxAtlases.test.ts, bootStreetProps.test.ts (adjusted)
 - docs/art/9-21/*.jpg (stills), docs/playtests/milestone-1/readability-sheet.md (192–201), docs/perf/epic-9-fx.md (perf
   rows), .claude/skills/dead-city-model/fx.md (two FX 8 lessons)
+
+### Main session (2026-11-28)
+- Re-review round 2 CLEAN (frame-budget note accepted under B14). PR #50 merged (7054dd2) with a merge commit.
