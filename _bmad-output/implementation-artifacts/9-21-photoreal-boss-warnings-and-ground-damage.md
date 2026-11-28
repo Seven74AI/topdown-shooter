@@ -251,6 +251,10 @@ Claude (builder session, gds-dev-story), 2026-11-28.
   `fxAtlases.test.ts` "ships no family" now accepts the 7 family names; `bootStreetProps.test.ts` empties the FX
   catalogue (it tests the street props alone).
 
+**Perf (AC 9, `docs/perf/epic-9-fx.md` › Story 9.21):** `?stress=150` 14.6 → 15.0 FPS at 1×, 10.7 → 10.6 at 4× (after
+the one-off decal bake; with it in the window 10.3 → 9.7); boss scene 50.4 → 48.6 at 1×, 32.7 → 32.2 at 4×, p95 inside
+master's spread.
+
 **Not verified:** a real phone / GPU (all measures in headless Chromium with its software paths); the Android wipe
 repaint of `boss_decals` (the code path is `addGeneratedTexture`'s, untested by hand); the online path (driven solo).
 
