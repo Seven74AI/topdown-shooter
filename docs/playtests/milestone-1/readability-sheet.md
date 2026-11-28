@@ -456,6 +456,30 @@ Player:
 ## 191: in a blackout in the rain, what is coming? (Story 9.20 B1: the rain now under the darkness)
 ![191](../../art/9-20/03-blackout-rain.png)
 
+## 166: where did it burst, and how far did it reach? (Story 9.17: EX1-G, a launcher round's blast 0.12 s after it burst)
+![166](../../art/9-17/ex1-0.12s.png)
+
+## 167: is it over? Could you walk in there now? (Story 9.17: the same blast at 0.6 s)
+![167](../../art/9-17/ex1-0.60s.png)
+
+## 168: what went off here, and how far did it reach? (Story 9.17: EX2-A, a mine / hand grenade 0.12 s after it went off)
+![168](../../art/9-17/ex2-0.12s.png)
+
+## 169: what happened here? (Story 9.17: the mark a launcher round leaves, 3.5 s later)
+![169](../../art/9-17/ex1-scorch.png)
+
+## 170: what is flying, and where will each one land? (Story 9.17: GR-R, a launcher round, a hand grenade and a Molotov in the air)
+![170](../../art/9-17/flight-0.20s.png)
+
+## 171: what is burning, and where exactly does it hurt you? (Story 9.17: FI-R, a burning car)
+![171](../../art/9-17/car-0.png)
+
+## 172: which of the two fires reaches further? (Story 9.17: FS-A, a Flamethrower (top) and a Gas torch (bottom))
+![172](../../art/9-17/streams-0.60s.png)
+
+## 173: in the crowd, can you still see the zombies near the fire and the blasts? (Story 9.17: a Flamethrower and a Grenade Launcher firing into 150 Walkers)
+![173](../../art/9-17/stressfx-1.png)
+
 ## 174: what just landed, and which way will it go? (Story 9.18: a Molotov 0.25 s after it broke, the fire just starting)
 ![174](../../art/9-18/growth-0.25s.png)
 

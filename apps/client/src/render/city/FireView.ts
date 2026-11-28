@@ -2,7 +2,11 @@ import * as Phaser from "phaser";
 import type { FireRecord } from "@topdown/shared";
 import { ATLAS_FIREFX, FIRE_FLAME_FRAMES, FIRE_SMOKE_FRAMES, FX_FIRE_EMBER, FX_FIRE_LIGHT, ensureFireFxAtlas } from "./fireFxAtlas";
 import { CarFire, EDGE_SLOTS_MAX, fireInView, FIRE_EMBERS_MAX, FIRE_FLAMES_MAX, FIRE_SMOKE_MAX, edgeFlameDraw, emberDraw, fireFlicker, flameDraw, freeFlameFitR, markHiddenEdges, smokeDraw, type ParticleDraw } from "./fireParticles";
-import { fireRingRadiusM } from "./fireRing";
+import { FIRE_RING_ALPHA, FIRE_RING_COLOR, FIRE_RING_GLOW_PX, fireRingGlowAlpha, fireRingRadiusM, fireRingWidthM, strokeFireRingGlows, strokeFireRings } from "./fireRing";
+import { fxAtlasReady, fxFrame, fxTextureKey } from "../fx/fxAtlases";
+import { FrameLayer } from "../fx/frameLayer";
+import type { FxFrame } from "../fx/fxKitCore";
+import { CAR_EMBERS, CAR_SMOKE, FIRE_FRAMES, FIRE_FX_FAMILY, carFlameCount, layoutCarFire, type CarFireSpot, type CarSinks } from "../fireLook";
 import { flameCoreFracOf, flameReachUpOf } from "./fireSprites";
 import { guardTextures } from "./canvasTexture";
 
@@ -21,6 +25,30 @@ const LIGHT_ALPHA = 0.13;
 /** Particles fainter than this are hidden instead of drawn (fill rate; review L3: smoke 0.04). */
 const MIN_ALPHA = 0.01;
 const MIN_SMOKE_ALPHA = 0.04;
+/** Today's ring (Story 4.8 M3 / 4.12), FI-R's heat glow and heat line: on the ground, under every body. */
+const FIRE_RING_DEPTH = 1.5;
+/** Story 9.17 (FI-R): the soot marks on the asphalt and in the burnt cabin (over the baked car, under blood). */
+const MARK_DEPTH = 0.96;
+/** FI-R's smoke rises over its flames (page order), still under the zombies (4.5). */
+const ATLAS_SMOKE_DEPTH = 4.39;
+
+/** The burning car's box (CityView fills it at a bake). */
+export interface CarShape {
+  angle: number;
+  len: number;
+  wid: number;
+  cx: number;
+  cy: number;
+}
+
+interface CarLayers extends CarSinks {
+  mark: FrameLayer;
+  heat: FrameLayer;
+  light: FrameLayer;
+  flame: FrameLayer;
+  ember: FrameLayer;
+  smoke: FrameLayer;
+}
 
 
 interface Slot {
@@ -49,11 +77,50 @@ interface Slot {
  * change per frame (no allocation). The thin ring line and the scorch stay in `CityView` / the bake.
  */
 export class FireView {
+  /**
+   * Story 9.17 (9.6 B2): true = FI-R from the `fire` atlas this run (flames on the car's own fuel, the circle only
+   * from heat: a glow and a soft heat line, which replace the ring and the ring of edge flames); false = today's
+   * fire and ring for the whole run. Asked once, here. Burning bodies (BurnView, FlameView) are not this view's.
+   */
+  readonly atlas: boolean;
+  private readonly L: CarLayers | null = null;
+  private readonly spots: CarFireSpot[] = [];
+  private readonly low: boolean;
+  /** Today's ring (fallback look, moved from CityView in 9.17 B4). */
+  private readonly ring: Phaser.GameObjects.Graphics | null = null;
+  private readonly ringGlow: Phaser.GameObjects.Graphics | null = null;
+  private ringFires: readonly FireRecord[] = [];
+  private ringZoom = -1;
+  private readonly shape: CarShape = { angle: 0, len: 4.5, wid: 2, cx: 0, cy: 0 };
   private readonly slots: Slot[] = [];
   private readonly d: ParticleDraw = { x: 0, y: 0, w: 0, h: 0, rot: 0, alpha: 0, tint: 0, frame: 0 };
 
   private readonly img: (frame: string, depth: number, add: boolean) => Phaser.GameObjects.Image;
   constructor(scene: Phaser.Scene, maxFires: number, low: boolean) {
+    this.low = low;
+    this.atlas = fxAtlasReady(scene, FIRE_FX_FAMILY);
+    this.img = (): Phaser.GameObjects.Image => {
+      throw new Error("FireView: atlas look has no particle images");
+    };
+    if (this.atlas) {
+      const meta: (FxFrame | null)[] = FIRE_FRAMES.map((n) => fxFrame(FIRE_FX_FAMILY, n));
+      const key = fxTextureKey(FIRE_FX_FAMILY);
+      const layer = (depth: number, add: boolean, cap: number): FrameLayer => new FrameLayer(scene, key, FIRE_FRAMES, meta, depth, add, cap);
+      let flames = 0;
+      for (let p = 0; p < 4; p++) flames += carFlameCount(p, low);
+      this.L = {
+        mark: layer(MARK_DEPTH, false, 2 * maxFires),
+        heat: layer(FIRE_RING_DEPTH, true, 2 * maxFires),
+        light: layer(LIGHT_DEPTH, true, maxFires),
+        flame: layer(FLAME_DEPTH, true, flames * maxFires),
+        ember: layer(EMBER_DEPTH, true, CAR_EMBERS * maxFires),
+        smoke: layer(ATLAS_SMOKE_DEPTH, false, CAR_SMOKE * maxFires),
+      };
+      for (let s = 0; s < maxFires; s++) this.spots.push({ zx: 0, zy: 0, R: 0, cx: 0, cy: 0, angle: 0, len: 4.5, wid: 2, seed: s });
+      return;
+    }
+    this.ring = scene.add.graphics().setDepth(FIRE_RING_DEPTH);
+    this.ringGlow = scene.add.graphics().setDepth(FIRE_RING_DEPTH).setBlendMode(Phaser.BlendModes.ADD);
     guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
     const img = (frame: string, depth: number, add: boolean): Phaser.GameObjects.Image => {
       const i = scene.add.image(0, 0, ATLAS_FIREFX, frame).setDepth(depth).setVisible(false);
@@ -86,10 +153,34 @@ export class FireView {
   }
 
   /**
-   * On a bake: the burning fires (at most the pool's slots) and each car's facing (radians). A fire
-   * that keeps burning keeps its particles; a new one starts empty; a fire gone out is hidden.
+   * On a bake: the burning fires (at most the pool's slots) and each car's box (`carOf` fills `out`; null: no car,
+   * facing 0 and the page's 4.5 × 2 m car at the zone). A fire that keeps burning keeps its particles; a new one
+   * starts empty; a fire gone out is hidden.
    */
-  setFires(fires: readonly FireRecord[], carAngle: (f: FireRecord) => number): void {
+  setFires(fires: readonly FireRecord[], carOf: (f: FireRecord, out: CarShape) => CarShape | null): void {
+    if (this.L) {
+      for (let s = 0; s < this.spots.length; s++) {
+        const sp = this.spots[s] as CarFireSpot;
+        const f = fires[s];
+        if (!f) {
+          sp.R = 0;
+          continue;
+        }
+        const c = carOf(f, this.shape);
+        sp.zx = f.x;
+        sp.zy = f.y;
+        sp.R = fireRingRadiusM(f);
+        sp.angle = c ? c.angle : 0;
+        sp.len = c ? c.len : 4.5;
+        sp.wid = c ? c.wid : 2;
+        sp.cx = c ? c.cx : f.x;
+        sp.cy = c ? c.cy : f.y;
+      }
+      return;
+    }
+    this.ringFires = fires;
+    this.ringZoom = -1; // redraw the ring
+    const carAngle = (f: FireRecord): number => carOf(f, this.shape)?.angle ?? 0;
     for (let s = 0; s < this.slots.length; s++) {
       const slot = this.slots[s] as Slot;
       const f = fires[s];
@@ -120,6 +211,7 @@ export class FireView {
 
   /** Live particles over every fire (browser checks read it). */
   particleCount(): number {
+    if (this.L) return this.L.flame.visible + this.L.ember.visible + this.L.smoke.visible;
     let n = 0;
     for (const s of this.slots) if (s.name !== null) n += s.fire.count();
     return n;
@@ -127,7 +219,15 @@ export class FireView {
 
   /** Slots (the cap). */
   get capacity(): number {
-    return this.slots.length;
+    return this.L ? this.spots.length : this.slots.length;
+  }
+
+  /** Atlas look: images drawn last frame (total, additive) for the perf notes and browser checks. */
+  atlasSprites(): { total: number; add: number } {
+    const L = this.L;
+    if (!L) return { total: 0, add: 0 };
+    const add = L.heat.visible + L.light.visible + L.flame.visible + L.ember.visible;
+    return { total: add + L.mark.visible + L.smoke.visible, add };
   }
 
   /**
@@ -136,6 +236,29 @@ export class FireView {
    */
   brightEdgeExcess(): number {
     let worst = -Infinity;
+    if (this.L) {
+      // FI-R: a flame's bright part reaches 0.45 × its size from its centre, size = its page height / 1.25 (the layout's rule)
+      const imgs = this.L.flame.images;
+      for (let i = 0; i < imgs.length; i++) {
+        const img = imgs[i] as Phaser.GameObjects.Image;
+        if (!img.visible) continue;
+        let best = Infinity;
+        let r = 0;
+        for (const sp of this.spots) {
+          if (sp.R <= 0) continue;
+          const d = Math.hypot(img.x - sp.zx, img.y - sp.zy) - sp.R;
+          if (d < best) {
+            best = d;
+            r = sp.R;
+          }
+        }
+        if (r <= 0) continue;
+        // ≤ −0.05: held 5 cm inside R
+        const e = best + (0.45 * this.L.flame.pageHeight(i)) / 1.25;
+        if (e > worst) worst = e;
+      }
+      return worst;
+    }
     for (const s of this.slots) {
       if (s.name === null) continue;
       for (let i = 0; i < s.flames.length; i++) {
@@ -158,7 +281,19 @@ export class FireView {
    * One frame: `dtS` = 0 while paused (everything holds still), `tS` the view's clock, the camera
    * view (m). A fire out of view holds still and draws nothing.
    */
-  update(dtS: number, tS: number, vx: number, vy: number, vw: number, vh: number): void {
+  update(dtS: number, tS: number, vx: number, vy: number, vw: number, vh: number, zoom = 1, pulse = 0): void {
+    if (this.L) {
+      const L = this.L;
+      for (const sp of this.spots) if (sp.R > 0 && fireInView(sp.zx, sp.zy, sp.R, vx, vy, vw, vh)) layoutCarFire(tS, sp, pulse, this.low, L);
+      L.mark.end();
+      L.heat.end();
+      L.light.end();
+      L.flame.end();
+      L.ember.end();
+      L.smoke.end();
+      return;
+    }
+    this.updateRing(zoom, pulse);
     const d = this.d;
     for (let s = 0; s < this.slots.length; s++) {
       const slot = this.slots[s] as Slot;
@@ -228,6 +363,27 @@ export class FireView {
     }
   }
 
+  /**
+   * Today's look (fallback): the thin ring at each burning zone's damage edge (Story 4.8 M3; `fireRingRadiusM`: a
+   * body touching it burns), ~2 px whatever the zoom (redrawn when the zoom or the fires change), and its soft
+   * additive band just inside it pulsing with the damage tick (4.12). Moved here from CityView (9.17 B4).
+   */
+  private updateRing(zoom: number, pulse: number): void {
+    const g = this.ring;
+    const glow = this.ringGlow;
+    if (!g || !glow) return;
+    if (zoom !== this.ringZoom) {
+      this.ringZoom = zoom;
+      g.clear();
+      g.lineStyle(fireRingWidthM(zoom), FIRE_RING_COLOR, FIRE_RING_ALPHA);
+      strokeFireRings(g, this.ringFires, this.slots.length);
+      glow.clear();
+      glow.lineStyle(FIRE_RING_GLOW_PX / Math.max(1e-6, zoom), FIRE_RING_COLOR, 1);
+      strokeFireRingGlows(glow, this.ringFires, this.slots.length, zoom);
+    }
+    glow.setAlpha(fireRingGlowAlpha(pulse));
+  }
+
   private hide(slot: Slot): void {
     slot.shown = false;
     slot.light.setVisible(false);
@@ -238,6 +394,9 @@ export class FireView {
   }
 
   destroy(): void {
+    if (this.L) for (const l of Object.values(this.L) as FrameLayer[]) l.destroy();
+    this.ring?.destroy();
+    this.ringGlow?.destroy();
     for (const s of this.slots) {
       s.light.destroy();
       for (const img of s.flames) img.destroy();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CoverObject, MapBox } from "@topdown/shared";
 import { bakeTiles, type BakeTile } from "./bakeTiles";
-import { baseKey, drawOverlay, mapBounds, type CityScene } from "./drawCity";
+import { baseKey, drawGlow, drawLightmap, drawOverlay, mapBounds, type CityScene } from "./drawCity";
 import { downtownScene } from "./testScene";
 import { packAtlas } from "./atlasLayout";
 import { CAR_BURNT_FRAMES, CAR_FRAMES, PROP_BARRIER_CONCRETE, downtownSpecs } from "./spriteAtlas";
@@ -97,6 +97,40 @@ describe("random streams at the call sites (re-review L4)", () => {
     expect(overlayLog(renamed)).toBe(overlayLog(cs)); // 4.11's static flames (seeded by the fire's name) are gone
     const notACar: CityScene = { ...cs, fires: cs.fires.map((f) => ({ ...f, target: "nothing" })) };
     expect(overlayLog(notACar)).not.toBe(overlayLog(cs)); // same scorch, but the car is drawn from its normal frame
+  });
+  it("Story 9.17 review H1: with the FI-R look the soot under a burning car is car-shaped (no round scorch disc), under the car", () => {
+    const frames = new Map(packAtlas(downtownSpecs()).frames.map((f) => [f.name, f] as const));
+    const cs: CityScene = { ...downtownScene(3, 0b01001111), atlas: { canvas: null, frames } as unknown as CityScene["atlas"] };
+    const f = cs.fires[0]!;
+    const disc = `createRadialGradient(${f.x * 32},${f.y * 32},0,${f.x * 32},${f.y * 32},${f.radiusM * 32})`;
+    expect(overlayLog(cs)).toContain(disc); // today's look keeps the round scorch
+    const soot = overlayLog({ ...cs, carSoot: true });
+    expect(soot).not.toContain(disc);
+    expect(soot.split("\n").filter((l) => l.startsWith("createRadialGradient(")).length).toBeGreaterThanOrEqual(70); // the 70 soft puffs
+    const lines = soot.split("\n");
+    const lastPuff = lines.map((l, i) => (l.startsWith("createRadialGradient(") ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+    const carDraw = lines.findIndex((l, i) => i > lastPuff && l.startsWith("drawImage("));
+    expect(carDraw).toBeGreaterThan(lastPuff); // the car is drawn after (over) its soot
+    // a fire whose car isn't found falls back to the round scorch
+    expect(overlayLog({ ...cs, carSoot: true, fires: cs.fires.map((x) => ({ ...x, target: "nothing" })) })).toContain(disc);
+  });
+  it("Story 9.17 re-review M: with the FI-R look the lightmap and glow bake no R-sized fire light (the view lights the fire)", () => {
+    const cs = downtownScene(3, 0b01001111);
+    const f = cs.fires[0]!;
+    const X = f.x * 32;
+    const Y = f.y * 32;
+    const R = f.radiusM * 32;
+    const log = (draw: (g: CanvasRenderingContext2D, c: CityScene) => void, c: CityScene): string => {
+      const { ctx, log } = recorder();
+      draw(ctx, c);
+      return log.join("\n");
+    };
+    const lightDisc = `createRadialGradient(${X},${Y},0,${X},${Y},${R})`;
+    const glowDisc = `translate(${X},${Y})\nscale(1,1)\ncreateRadialGradient(0,0,0,0,0,${R})`;
+    expect(log(drawLightmap, cs)).toContain(lightDisc); // today's look keeps both
+    expect(log(drawGlow, cs)).toContain(glowDisc);
+    expect(log(drawLightmap, { ...cs, carSoot: true })).not.toContain(lightDisc);
+    expect(log(drawGlow, { ...cs, carSoot: true })).not.toContain(glowDisc);
   });
 });
 

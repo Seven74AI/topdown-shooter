@@ -273,6 +273,13 @@ function bakeSubtle(): SubTex {
   return S;
 }
 
+/** Story 9.17: FI-R's own textures for the `fire` atlas page (the shared flames, soot, spark and pool are take A's). */
+export function fiRTextures(): { heat: HTMLCanvasElement; line: HTMLCanvasElement; stain: HTMLCanvasElement; fuel: HTMLCanvasElement } {
+  const t = bakeTex();
+  const s = bakeSubtle();
+  return { heat: s.heat, line: s.edge, stain: t.stain, fuel: t.soot };
+}
+
 const hash = (n: number): number => {
   let x = (n | 0) ^ 0x9e3779b9;
   x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
@@ -399,8 +406,9 @@ function carLook(v: "B" | "R"): Look {
         if (on(st, "edge")) sprite(g, X.edge, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.5 + 0.35 * pulseAt(t), true);
       } else {
         const S2 = bakeSubtle();
-        if (on(st, "heat")) sprite(g, S2.heat, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.24 + 0.06 * fl, true);
-        if (on(st, "edge")) sprite(g, S2.edge, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.22 + 0.18 * pulseAt(t), true);
+        // Story 9.17, designer pick B (2026-11-28): the heat circle about half as strong (was 0.24 + 0.06 fl / 0.22 + 0.18 pulse)
+        if (on(st, "heat")) sprite(g, S2.heat, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.12 + 0.03 * fl, true);
+        if (on(st, "edge")) sprite(g, S2.edge, st.cx, st.cy, (2 * FI_R) / 0.96, pxm, 0, 0.11 + 0.09 * pulseAt(t), true);
       }
       if (on(st, "light")) {
         const [lx, ly] = toZone(0.2, 0);

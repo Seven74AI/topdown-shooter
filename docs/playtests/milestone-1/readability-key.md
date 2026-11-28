@@ -118,6 +118,19 @@ Story 9.16 addition (pictures: the game in headless Chromium, solo dev build, DP
 | 164 | `../../art/9-16/readability/164-phone.png` | the far wall repaired (a green band leaving its outline), the left wall upgraded (a steel-blue band clamped on it), a bear trap snapping (jaws shut) | **stop** (the walls) | right if green = repaired, blue = upgraded. The bands follow each wall's own shape |
 | 165 | `../../art/9-16/readability/165-phone.png` | two barricades just destroyed: the far wood one broken in two, its halves slumped to the ends; the near metal one gone, its metal pieces on the street; splinters landed | **through** (the gaps: the sim frees the cells at once) | right if "broken, you can go through". The wreck halves stay 4 s but block nothing (visual only, designer "Reco" 2026-11-28): a readability bug if anyone thinks the halves still block |
 
+Story 9.17 addition (explosions, rounds in flight, burning cars, flame streams; EX1-G, EX2-A, GR-R, FI-R, FS-A; pictures: the game in headless Chromium at deviceScaleFactor 2, 844 × 390, `docs/art/9-17/shots.cjs`, 2026-11-28):
+
+| # | file | answer | bullets | notes |
+| --- | --- | --- | --- | --- |
+| 166 | `../../art/9-17/ex1-0.12s.png` | a launcher round burst at the centre; the round edge of light is how far it reached (2.5 m: everyone inside took 40) | through (a blast is no cover) | right if the light front's edge reads as the reach. Wrong if anyone reads an amber ring as an event to use (the ring is gone: amber = events) |
+| 167 | `../../art/9-17/ex1-0.60s.png` | yes: it is over (no light left, only smoke and chunks landing); safe to walk in | through | right if "over / safe". Wrong if the smoke reads as something still burning |
+| 168 | `../../art/9-17/ex2-0.12s.png` | a mine or a hand grenade: a hard flash, a ring of lit concrete dust rolling out to the reach, a pale grey shock ring on it (2.5 m) | through | right if the grey ring reads as the reach. Wrong if it reads as white (white = pick-ups / people) |
+| 169 | `../../art/9-17/ex1-scorch.png` | something blew up here (a scorch, its rays ending at the blast's reach); it stays until the next build | through | right if "a blast was here, about this big" |
+| 170 | `../../art/9-17/flight-0.20s.png` | a launcher round (top), a hand grenade (middle), a Molotov with its rag burning (bottom); each lands where its dark blob shadow is going (the shadow is soft and pale while high, crisp when it lands) | n/a | right if the shadows read as "where it lands". Wrong if a shadow reads as a second object (the old "mirrored image") |
+| 171 | `../../art/9-17/car-0.png` | a car burning (the flames on the car itself, leaning downwind); you burn inside the warm round glow, 2 m from the car's centre, its soft edge the limit | the car **stops** them; fire = through | right if "inside the warm circle". Wrong if anyone thinks the flames' shape (the car) is the damage zone, or reads the edge as a hard line |
+| 172 | `../../art/9-17/streams-0.60s.png` | the Flamethrower (top) reaches further (6 m, narrow); the Gas torch (bottom, blue-white at the nozzle) is short and wide (3 m) | through (cars stop the flames) | right if top = further, bottom = wider |
+| 173 | `../../art/9-17/stressfx-1.png` | yes: the Walkers stay readable over the flame stream and the blasts | n/a | a readability bug if a zombie disappears under the fire or smoke |
+
 Story 9.18 addition (the Molotov cone, MO-R; pictures: the game in headless Chromium at deviceScaleFactor 2, 844 × 390, `docs/art/9-18/shots.cjs`, 2026-11-28):
 
 | # | file | answer | bullets | notes |

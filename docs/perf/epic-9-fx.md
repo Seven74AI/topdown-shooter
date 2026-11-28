@@ -285,3 +285,45 @@ Reading (FPS within 2 of master, p95 at most one display tick above master's p95
   them cropped (BX-G's gas body not shipped, B7). Images: AcidView makes 2 × maxPuddles × 6 + maxGlobs × 3 + 8 × 9;
   BloaterView maxClouds × 10 + 8 × 16 + 2 × maxBloaterParticles (halved with `?fx=low`).
 - **Not verified:** a real phone or GPU.
+
+## Story 9.17 (the `fire` family: EX1-G, EX2-A, GR-R, FI-R, FS-A)
+
+master = `df26f34` (9.22 merged) vs branch = `story-9-17` merged with that master (`tools/perf/fxCompare.cjs`, 3 rounds,
+4 cores, both release builds made here, the master build in its own worktree with its own `@topdown` links). The
+family's scenes are the harness's own: `stage3` (`?stress=150&stressstage=3`: two burning cars in the rain wave, FI-R
+vs today's car fire and ring) and `fx` (`&stressfx=1`: a bot Grenade Launcher (EX1-G blasts, GR-R rounds) and a bot
+Flamethrower (FS-A) firing into the crowd, the two cars burning). Load 1.3–1.9 (20:06–20:24).
+
+| scene | CPU | master avg FPS (r1 / r2 / r3) | mean | p95 ms | branch avg FPS (r1 / r2 / r3) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| stage3 | 1× | 11.6 / 13.4 / 13.2 | 12.7 | 94.5 | 11.7 / 13.7 / 13.5 | 13.0 | 94.5 | 1.4–1.9 |
+| stage3 | 4× | 8.7 / 9.5 / 9.7 | 9.3 | 127.8 | 8.6 / 9.1 / 10.0 | 9.2 | 133.3 | 1.5–1.9 |
+| fx | 1× | 7.4 / 8.2 / 8.2 | 7.9 | 155.6 | 7.5 / 8.2 / 8.5 | 8.1 | 150.0 | 1.3–1.5 |
+| fx | 4× | 5.0 / 6.0 / 6.3 | 5.8 | 216.7 | 4.9 / 6.1 / 6.2 | 5.7 | 222.3 | 1.5–1.8 |
+
+Reading (budget: FPS within 2 of master, p95 within one display tick of master's spread):
+- Within the budget in every row (FPS −0.1 … +0.3; p95 +5.5 ms at most, under one 16.7 ms tick). FI-R draws ≈ 35
+  sprites per car on screen against today's ≈ 130–200 particles + edge flames per car; EX1-G ≈ 50 sprites per blast,
+  stateless (no particle stepping).
+- One `fx` 1× master row stayed under the 100-frame floor after its re-run (97–99 frames, same as in earlier stories).
+- Texture memory: one `fire` atlas, 2034 × 560 = 4.56 MB on the GPU (the story's per-look estimates summed ≈ 5.3 MB),
+  a 1.07 MB lossless WebP downloaded in the background at boot. Release dist +1 123 176 bytes (6 592 255 → 7 715 431).
+- **Not measured:** the story's "4 burning cars and 8 blasts in 2 s" scene (the release build exposes no hook to place
+  blasts; no harness scene has 4 cars); `stage3` has 2 cars and `fx` a blast about every 1.5 s. A real phone / GPU.
+
+### Story 9.17: four burning cars and eight blasts in 2 s (AC 7, review L2)
+
+`docs/art/9-17/perfCarsBlasts.cjs` on DEV servers (the release build has no hook to place fires or blasts): master
+`b77b602` (port 5418, its own worktree and `@topdown` links) vs the branch working tree (5417; rounds 2–3 include the
+H1 fix). `?stress=150&stressstage=3`, then `world.decay.fires` replaced by four 2 m zones round the survivor (all on
+screen; no car under them, so FI-R lays out the page's 4.5 × 2 m car at each zone), then a 4 s frame count during which
+8 blasts (launcher / mine alternating, 2.5 m) go off in the first 2 s within 4 m through `ExplosionView.blast`. 844 ×
+390, DPR 2, 3 rounds, order reversed every other round, load 1.4–2.1. Every row: 4 fires, 8 blasts started. A 4 s
+window holds only 23–31 frames here (dev build, software GL), so p95 moves in whole frames.
+
+| CPU | master avg FPS (r1 / r2 / r3) | mean | p95 ms | branch avg FPS (r1 / r2 / r3) | mean | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1× | 6.9 / 7.3 / 7.5 | 7.2 | 166.7 | 7.1 / 7.1 / 7.5 | 7.2 | 161.2 |
+| 4× | 5.8 / 6.0 / 5.8 | 5.9 | 205.6 | 5.9 / 5.6 / 5.9 | 5.8 | 200.0 |
+
+Within the budget (FPS −0.1 … 0, p95 at or under master's).

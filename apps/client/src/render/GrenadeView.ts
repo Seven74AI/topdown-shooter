@@ -6,6 +6,10 @@ import { ATLAS_FIREFX, FIRE_FLAME_FRAMES, ensureFireFxAtlas } from "./city/fireF
 import { GrenadeFlights, type RoundPose } from "./grenadeFx";
 import { ConeMarker } from "./molotovConeMarker";
 import { guardTextures } from "./city/canvasTexture";
+import { fxAtlasReady, fxFrame, fxTextureKey } from "./fx/fxAtlases";
+import { FrameLayer } from "./fx/frameLayer";
+import type { FxFrame } from "./fx/fxKitCore";
+import { FIRE_FRAMES, FIRE_FX_FAMILY, ITEM_BOTTLE, ITEM_HAND, ITEM_ROUND, TRAIL_PUFFS, TRAIL_STEP_S, layoutThrown, layoutTrailPuff, type GrSinks } from "./fireLook";
 
 /** Over the bodies (a round in the air), shadow on the ground under them. */
 const ROUND_DEPTH = 11.5;
@@ -34,6 +38,17 @@ const BOTTLE_TURNS = 1.6;
 /** The rag's flame (a 4.12 flame sprite, additive, flickering). */
 const RAG_FLAME_M = 0.26;
 const RAG_FLAME_HZ = 14;
+/** Story 9.17 (GR-R): the launcher trail under the round, the rag's light over the bottle, its flame over that. */
+const TRAIL_DEPTH = ROUND_DEPTH - 0.05;
+const RAG_POOL_DEPTH = ROUND_DEPTH + 0.005;
+
+interface GrLayers extends GrSinks {
+  shadow: FrameLayer;
+  item: FrameLayer;
+  ragPool: FrameLayer;
+  rag: FrameLayer;
+  trail: FrameLayer;
+}
 
 /**
  * Story 5.5 (AC 7 a–c): the cosmetic rounds (pooled sprites on the arc, from `GrenadeFlights`) and
@@ -42,6 +57,16 @@ const RAG_FLAME_HZ = 14;
  * ring back to its face (the ring turns amber) exactly where the server will burst it.
  */
 export class GrenadeView {
+  /** Story 9.17 (9.6 B2): true = GR-R from the `fire` atlas this run (relit items, shadow blobs, trail, orange rag). */
+  readonly atlas: boolean;
+  private readonly L: GrLayers | null = null;
+  private readonly past: RoundPose = {
+    x: 0,
+    y: 0,
+    z: 0,
+    heading: 0,
+    landed: false,
+  };
   readonly flights: GrenadeFlights;
   private readonly rounds: Phaser.GameObjects.Image[] = [];
   private readonly shadows: Phaser.GameObjects.Image[] = [];
@@ -58,7 +83,13 @@ export class GrenadeView {
   /** The last throw ring drawn (browser checks): NaN = none. */
   throwX = Number.NaN;
   throwY = Number.NaN;
-  private readonly pose: RoundPose = { x: 0, y: 0, z: 0, heading: 0, landed: false };
+  private readonly pose: RoundPose = {
+    x: 0,
+    y: 0,
+    z: 0,
+    heading: 0,
+    landed: false,
+  };
   private readonly arcM: number;
   readonly target: LobTarget = createLobTarget();
   /** The last marker drawn (browser checks): NaN = none. */
@@ -67,18 +98,28 @@ export class GrenadeView {
   markerBlocked = false;
 
   constructor(scene: Phaser.Scene, balance: Balance, localPlayerId: string) {
-    guardTextures("ensureBlastFxAtlas", () => ensureBlastFxAtlas(scene));
-    guardTextures("ensureThrowFxAtlas", () => ensureThrowFxAtlas(scene));
-    guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
     this.balance = balance;
     const ex = balance.combat.explosion;
     this.arcM = ex.fx.lobArcM;
     this.flights = new GrenadeFlights(ex.maxLiveRounds, localPlayerId, ex.fx.lostEventTicks / 20);
-    for (let i = 0; i < ex.maxLiveRounds; i++) {
-      this.rounds.push(scene.add.image(0, 0, ATLAS_BLASTFX, FX_GRENADE_ROUND).setDepth(ROUND_DEPTH).setVisible(false));
-      this.shadows.push(scene.add.image(0, 0, ATLAS_BLASTFX, FX_GRENADE_SHADOW).setDepth(SHADOW_DEPTH).setVisible(false));
-      this.frames.push("");
-      this.rags.push(scene.add.image(0, 0, ATLAS_FIREFX, FIRE_FLAME_FRAMES[0] as string).setDepth(ROUND_DEPTH + 0.01).setBlendMode(Phaser.BlendModes.ADD).setVisible(false));
+    this.atlas = fxAtlasReady(scene, FIRE_FX_FAMILY);
+    if (this.atlas) {
+      const meta: (FxFrame | null)[] = FIRE_FRAMES.map((n) => fxFrame(FIRE_FX_FAMILY, n));
+      const key = fxTextureKey(FIRE_FX_FAMILY);
+      const n = ex.maxLiveRounds;
+      const layer = (depth: number, add: boolean, cap: number): FrameLayer => new FrameLayer(scene, key, FIRE_FRAMES, meta, depth, add, cap);
+      this.L = { shadow: layer(SHADOW_DEPTH, false, 2 * n), item: layer(ROUND_DEPTH, false, n), ragPool: layer(RAG_POOL_DEPTH, true, n), rag: layer(ROUND_DEPTH + 0.01, true, n), trail: layer(TRAIL_DEPTH, false, TRAIL_PUFFS * n) };
+    } else {
+      // today's look only (GR-R draws from the `fire` atlas)
+      guardTextures("ensureBlastFxAtlas", () => ensureBlastFxAtlas(scene));
+      guardTextures("ensureThrowFxAtlas", () => ensureThrowFxAtlas(scene));
+      guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
+      for (let i = 0; i < ex.maxLiveRounds; i++) {
+        this.rounds.push(scene.add.image(0, 0, ATLAS_BLASTFX, FX_GRENADE_ROUND).setDepth(ROUND_DEPTH).setVisible(false));
+        this.shadows.push(scene.add.image(0, 0, ATLAS_BLASTFX, FX_GRENADE_SHADOW).setDepth(SHADOW_DEPTH).setVisible(false));
+        this.frames.push("");
+        this.rags.push(scene.add.image(0, 0, ATLAS_FIREFX, FIRE_FLAME_FRAMES[0] as string).setDepth(ROUND_DEPTH + 0.01).setBlendMode(Phaser.BlendModes.ADD).setVisible(false));
+      }
     }
     this.marker = scene.add.graphics().setDepth(MARKER_DEPTH);
     this.throwMarker = scene.add.graphics().setDepth(MARKER_DEPTH);
@@ -90,6 +131,7 @@ export class GrenadeView {
 
   /** Rounds drawn now (browser checks). */
   visibleRounds(): number {
+    if (this.L) return this.L.item.visible;
     let n = 0;
     for (const r of this.rounds) if (r.visible) n++;
     return n;
@@ -99,6 +141,10 @@ export class GrenadeView {
     const f = this.flights;
     f.update(nowS);
     const p = this.pose;
+    if (this.L) {
+      this.updateAtlas(nowS, this.L);
+      return;
+    }
     for (let i = 0; i < f.capacity; i++) {
       const img = this.rounds[i] as Phaser.GameObjects.Image;
       const sh = this.shadows[i] as Phaser.GameObjects.Image;
@@ -148,6 +194,36 @@ export class GrenadeView {
           .setVisible(true);
       } else if (rag.visible) rag.setVisible(false);
     }
+  }
+
+  /** Story 9.17 (GR-R): the items relit, their flat shadow blobs, the launcher's trail, the bottle's orange rag and its light. */
+  private updateAtlas(nowS: number, L: GrLayers): void {
+    const f = this.flights;
+    const p = this.pose;
+    for (let i = 0; i < f.capacity; i++) {
+      if (f.id[i] === -1) continue;
+      f.pose(i, nowS, this.arcM, p);
+      const item = f.item[i] as number;
+      if (item === 0) {
+        layoutThrown(ITEM_ROUND, 0, p.x, p.y, p.z, p.heading, this.arcM, !p.landed, nowS, i, L);
+        if (p.landed) continue;
+        for (let k = 1; k <= TRAIL_PUFFS; k++) {
+          const q = f.pose(i, nowS - k * TRAIL_STEP_S, this.arcM, this.past);
+          if ((q.u ?? 0) <= 0 || q.landed) continue;
+          layoutTrailPuff(k, q.x, q.y, q.z, L.trail);
+        }
+        continue;
+      }
+      const molotov = consumableStatsAt(this.balance, item - 1)?.kind === "molotov";
+      const v = throwVariant(f.tx[i] as number, f.ty[i] as number);
+      const spin = p.heading + (p.u ?? 0) * Math.PI * 2 * (molotov ? BOTTLE_TURNS : HAND_TURNS);
+      layoutThrown(molotov ? ITEM_BOTTLE : ITEM_HAND, v, p.x, p.y, p.z, spin, this.arcM, !p.landed, nowS, i, L);
+    }
+    L.shadow.end();
+    L.item.end();
+    L.ragPool.end();
+    L.rag.end();
+    L.trail.end();
   }
 
   /**
@@ -210,6 +286,7 @@ export class GrenadeView {
   }
 
   destroy(): void {
+    if (this.L) for (const l of Object.values(this.L) as FrameLayer[]) l.destroy();
     this.throwMarker.destroy();
     for (const r of this.rounds) r.destroy();
     for (const s of this.shadows) s.destroy();
