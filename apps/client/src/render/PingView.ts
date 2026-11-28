@@ -6,6 +6,7 @@ import { ATLAS_PING, PING_DISC, PING_GLYPHS, PING_RING, PING_TIP, PING_WORDS, PI
 import { PING_ICON_CSS_PX, PING_LIFT_CSS_PX, PING_WORD_CSS_PX, newPingArrows, placePingArrows, type PingArrows } from "./pingArrows";
 import type { PingModel } from "./pingModel";
 import { SLOT_COLORS } from "./playerColors";
+import { guardTextures } from "./city/canvasTexture";
 
 /** The pop-in (ms of the clock): the icon grows from 40 % to full size. */
 export const PING_POP_MS = 150;
@@ -34,7 +35,7 @@ export class PingView {
   private readonly arrows: PingArrows = newPingArrows();
 
   constructor(private readonly scene: Phaser.Scene) {
-    ensurePingAtlas(scene);
+    guardTextures("ensurePingAtlas", () => ensurePingAtlas(scene));
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const img = (frame: string): Phaser.GameObjects.Image => aboveDarkness(scene.add.image(0, 0, ATLAS_PING, frame).setVisible(false), "ping");
       const tint = SLOT_COLORS[i] ?? 0xffffff;

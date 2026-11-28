@@ -8,7 +8,7 @@ const read = (...p: string[]): string => readFileSync(join(__dirname, "..", ".."
 describe("Story 9.15: the Behemoth bake is wired", () => {
   it("BossView makes the bake, asks for the look (predicted from the run seed) and pumps it from update()", () => {
     const src = read("render", "BossView.ts");
-    expect(src).toContain("ensureBossRelit(scene);");
+    expect(src).toContain("() => ensureBossRelit(scene));") // Story 13.10a: inside guardTextures;
     const upd = src.slice(src.indexOf("  update(dtS: number, serverTick: number"));
     expect(upd.slice(0, 1200)).toContain("this.bakeLook(");
     expect(src).toContain("requestBossLook(want);");

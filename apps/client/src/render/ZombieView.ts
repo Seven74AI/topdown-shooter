@@ -12,6 +12,7 @@ import { HT, litCorners } from "./gunFx";
 import { ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, isSwellState, isWindupState, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
 import { playSfx, type SfxName } from "../audio/placeholderSfx";
 import { ShriekCues } from "./shriekCue";
+import { guardTextures } from "./city/canvasTexture";
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const MIN_TURN_MOVE_M = 1e-4;
@@ -177,8 +178,8 @@ export class ZombieView {
     /** Story 5.7: the run seed (room state online, the World's seed solo): the Brute looks' stream. */
     private readonly runSeed: () => number = () => 0,
   ) {
-    ensureAtlases(scene); // Story 4.9: the character atlas (idempotent)
-    ensureCharacterSheets(scene); // Story 9.13: the relit sheets (plain until the bake lands)
+    guardTextures("ensureAtlases", () => ensureAtlases(scene)); // Story 4.9: the character atlas (idempotent)
+    guardTextures("ensureCharacterSheets", () => ensureCharacterSheets(scene)); // Story 9.13: the relit sheets (plain until the bake lands)
     this.shownFrame = new Int32Array(capacity).fill(-1);
     this.shownGeneration = new Int16Array(capacity).fill(-1);
     this.lastAngle = new Float32Array(capacity);

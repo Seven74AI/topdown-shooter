@@ -8,6 +8,7 @@ import { createPairHold, placeSecondEventArrow } from "./eventArrowPair";
 import { layoutBossBar } from "../scenes/bossBar";
 import { EVENT_ARROW_DISC_FRAC, EVENT_ARROW_TIP_FRAC, EVENT_ARROW_TIP_OFFSET, newWaveControlRects, placeEventArrow, waveControlRects, type EventArrowPlace, type Insets, type ScreenRect } from "./eventArrow";
 import { carAlarmLoopPlaying, setCarAlarmPan, startCarAlarmLoop, stopCarAlarmLoop } from "../audio/placeholderSfx";
+import { guardTextures } from "./city/canvasTexture";
 
 /**
  * Story 6.8 (AC 12; CA3, ST1, D10): the special events in the world. Everything above the darkness in
@@ -72,7 +73,7 @@ export class EventView {
     scene: Phaser.Scene,
     private readonly world: Readonly<World>,
   ) {
-    ensureEventTextures(scene);
+    guardTextures("ensureEventTextures", () => ensureEventTextures(scene));
     const fx = world.balance.events.fx;
     this.ring = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.ring).setVisible(false), "marker");
     this.pin = aboveDarkness(scene.add.image(0, 0, EVENT_ATLAS, EVENT_FRAMES.pinBell).setDisplaySize((PIN_M * PIN_W) / PIN_H, PIN_M).setOrigin(0.5, PIN_TIP_Y / PIN_H).setVisible(false), "marker");

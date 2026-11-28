@@ -13,7 +13,7 @@ import {
   type ReportDevice,
   type ReportPayload,
 } from "@topdown/shared";
-import { clientLog, reportProbes, runContext, type ClientLog } from "../debug/clientLog";
+import { clientLog, reportProbes, runContext, textureFailures, type ClientLog } from "../debug/clientLog";
 import { serverUrl } from "./serverUrl";
 import { accountSession } from "./account";
 import { getSettings } from "../settings/settings";
@@ -53,6 +53,9 @@ export function collectDevice(): ReportDevice {
   const s = getSettings();
   const quality: Record<string, string | number | boolean> = {};
   for (const k of QUALITY_KEYS) quality[k] = s[k];
+  // Story 13.10a (B4): code-drawn textures that failed (a phone's "black screen" report shows them).
+  quality.textureFailures = textureFailures.textures;
+  quality.textureGenFailures = textureFailures.generators;
   const device: ReportDevice = {
     userAgent: cutText(nav.userAgent, 400),
     screen: { w: screen.width, h: screen.height },

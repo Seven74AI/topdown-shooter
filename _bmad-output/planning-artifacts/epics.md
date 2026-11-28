@@ -4241,7 +4241,7 @@ So that I know the real cost of the app before Epic 13 starts, and nothing built
 
 ### Story 13.10: A failed texture never blacks out the game
 
-(Added 2026-11-28 from the 13.1 spike (`docs/native/spike-13-1.md` F10, review M1–M2). Runs first in Epic 13. **The first AC block (resilience) is Story 13.10a, pulled before v1 by the designer 2026-11-28** ("Ok go"; story file `13-10a-a-failed-texture-never-blacks-out-the-game.md`: it removes the full-canvas `getImageData` that throws, plus a catch → retry → placeholder net). 13.10 keeps the diagnosis and real-iPhone blocks.)
+(Added 2026-11-28 from the 13.1 spike (`docs/native/spike-13-1.md` F10, review M1–M2). Runs first in Epic 13. **The first AC block (resilience) is Story 13.10a ✅ (done 2026-11-28, PR #48), pulled before v1 by the designer 2026-11-28** ("Ok go"; story file `13-10a-a-failed-texture-never-blacks-out-the-game.md`: it removes the full-canvas `getImageData` that throws, plus a catch → retry → placeholder net). 13.10 keeps the diagnosis and real-iPhone blocks.)
 
 As a player on an iPhone (app or Safari),
 I want the game to keep running if one code-drawn texture fails,
@@ -4262,6 +4262,7 @@ So that I never get a black screen at the start of a run.
 **Then** texture errors, context losses and black screens are counted and recorded; **gate for 13.2 onward: no black screen in 10 starts**
 **And** only if the diagnosis or the iPhone points at canvas memory: a canvas-memory budget (free source canvases after upload, cap the total at a measured limit, report it in the 10.6 probes)
 **And** real-phone testing is parked (HANDOFF §5.2), so the designer decides when the iPhone step runs
+**And** the 13.10a review lows are closed (`13-10a-…md` › Senior Developer Review (AI)): L1 if even the 1 × 1 placeholder fails, or `dropFailed` can't free the key, the game still doesn't stop (`CityView.ts:268-269`, `canvasTexture.ts:65-67`); L2 Phaser `Text` (one 1 × 1 `getImageData` per text, `Text.js:275`; 24 in `HudScene.create`, 2 in `EventPickupsView` inside `GameScene.create`) can't black out a run; L4 a failed full-size canvas is released when its texture falls back to a placeholder
 
 ### Story 13.2: App shell and two builds
 

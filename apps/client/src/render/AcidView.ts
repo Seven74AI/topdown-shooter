@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { ATLAS_FX, FX_ACID_PUDDLES, FX_GLOW, FX_SPIT_GLOB, ensureAtlases } from "./city/spriteAtlas";
 import { acidRingRadiusM, type AcidFx } from "./acidFx";
 import { aboveDarkness } from "./darkness/aboveDark";
+import { guardTextures } from "./city/canvasTexture";
 
 /** Puddles lie on the street (above blood trails and fire rings, below bodies); globs fly above everyone. */
 const PUDDLE_DEPTH = 1.55;
@@ -33,7 +34,7 @@ export class AcidView {
     private readonly fx: AcidFx,
     private readonly puddleRadiusM: number,
   ) {
-    ensureAtlases(scene);
+    guardTextures("ensureAtlases", () => ensureAtlases(scene));
     for (let i = 0; i < fx.maxGlobs; i++) {
       this.globs.push(scene.add.image(0, 0, ATLAS_FX, FX_SPIT_GLOB).setDepth(GLOB_DEPTH).setVisible(false));
       this.shadows.push(scene.add.image(0, 0, ATLAS_FX, FX_GLOW).setTint(0x000000).setAlpha(SHADOW_ALPHA).setDisplaySize(SHADOW_M, SHADOW_M).setDepth(GLOB_SHADOW_DEPTH).setVisible(false));

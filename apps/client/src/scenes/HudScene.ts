@@ -63,6 +63,7 @@ import { GEAR_ICON_CSS_PX, GEAR_ICON_FRAME_PX, GEAR_ICON_TEXTURE, ensureGearIcon
 import { RIGHT_BUTTON_CSS_PX, layoutRightButtons, layoutRowAboveCluster, newRightButtonsLayout } from "./consumableButton";
 import { CONSUMABLE_ICON_CSS_PX, CONSUMABLE_ICON_FRAMES, CONSUMABLE_ICON_TEXTURE, ensureConsumableIcons } from "../render/city/consumableIcons";
 import { barPx, cinemaTapPasses, filterHud, type CameraFiltered } from "./cinemaHud";
+import { guardTextures } from "../render/city/canvasTexture";
 
 export interface HudSceneData {
   sticks: TouchSticks;
@@ -650,7 +651,7 @@ export class HudScene extends Phaser.Scene {
       this.model.swapPressed = true;
     });
     // Story 5.12 (AC 1, D5): the consumable button, 16 px left of swap at the same height.
-    ensureConsumableIcons(this);
+    guardTextures("ensureConsumableIcons", () => ensureConsumableIcons(this));
     this.consBtn = this.add
       .circle(0, 0, (RIGHT_BUTTON_CSS_PX / 2) * dpr(), 0xffffff, 0.14)
       .setStrokeStyle(2 * dpr(), 0xffffff, 0.5)
@@ -696,8 +697,8 @@ export class HudScene extends Phaser.Scene {
     // Story 5.16: the build bar (bottom right, hands empty in a build phase; a touch on a tile never
     // starts a stick). Story 5.26: the icons come from the build icon atlas; a type without one falls
     // back to the buildings atlas (world art). Both are registered through addGeneratedTexture.
-    ensureBuildingsAtlas(this);
-    ensureBuildIcons(this);
+    guardTextures("ensureBuildingsAtlas", () => ensureBuildingsAtlas(this));
+    guardTextures("ensureBuildIcons", () => ensureBuildIcons(this));
     this.barTiles.length = 0;
     this.barIcons.length = 0;
     this.barIconGfx.length = 0;
@@ -846,9 +847,9 @@ export class HudScene extends Phaser.Scene {
     this.soldPool.clear();
     for (let i = 0; i < SOLD_POP_QUEUE; i++) this.soldPops.push(this.add.text(0, 0, "", this.soldPopStyle()).setOrigin(0.5, 1).setDepth(1003).setVisible(false));
     this.model.soldPopCount = 0;
-    ensureAtlases(this);
+    guardTextures("ensureAtlases", () => ensureAtlases(this));
     // Story 5.11: gear icons (Phaser reuses this scene: rebuilt here, shown on the next HP redraw).
-    ensureGearIcons(this);
+    guardTextures("ensureGearIcons", () => ensureGearIcons(this));
     this.gearIcons.length = 0;
     for (let i = 0; i < 8; i++) this.gearIcons.push(this.add.image(0, 0, GEAR_ICON_TEXTURE).setOrigin(0, 0.5).setVisible(false));
     this.shownGearMask = -1;

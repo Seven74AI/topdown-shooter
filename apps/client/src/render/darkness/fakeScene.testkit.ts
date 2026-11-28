@@ -250,7 +250,7 @@ export interface FakeScene {
   readonly scene: never;
 }
 
-/** A fake scene: `add.image/circle/graphics`, `textures.exists/addCanvas/remove` (every atlas key "exists"). */
+/** A fake scene: `add.image/circle/graphics`, `textures.exists/create/remove` (every atlas key "exists"). */
 export function fakeScene(atlasKeys: readonly string[] = [], webgl = false): FakeScene {
   const objects: FakeObject[] = [];
   const dts = new Map<string, FakeDynamicTexture>();
@@ -274,7 +274,7 @@ export function fakeScene(atlasKeys: readonly string[] = [], webgl = false): Fak
     objects.push(o);
     return o;
   };
-  const tex = { refresh: () => (out.refreshes += 1), add: () => {}, getFrameNames: () => [], get: () => ({ cutX: 0, cutY: 0, cutWidth: 1, cutHeight: 1 }) };
+  const tex = { source: [{ update: () => (out.refreshes += 1) }], add: () => {}, getFrameNames: () => [], get: () => ({ cutX: 0, cutY: 0, cutWidth: 1, cutHeight: 1 }) };
   (out as { scene: unknown }).scene = {
     add: {
       image: (_x: number, _y: number, t: string, f?: string) => make(t, f ?? ""),
@@ -283,7 +283,8 @@ export function fakeScene(atlasKeys: readonly string[] = [], webgl = false): Fak
     },
     textures: {
       exists: (k: string) => keys.has(k),
-      addCanvas: (k: string) => {
+      emit: () => true,
+      create: (k: string) => {
         keys.add(k);
         return tex;
       },
