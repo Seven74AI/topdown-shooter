@@ -230,7 +230,7 @@ development_status:
   9-19-photoreal-acid-bloater-burst-and-gas: ready-for-dev  # 2026-11-28: AC-N BX-G GA-M; after 9.6
   9-20-photoreal-event-smoke-dust-and-rain: done  # 2026-11-28: EV-R RD-G PD-G RN-G; after 9.6
   9-21-photoreal-boss-warnings-and-ground-damage: done  # 2026-11-28: SD-A TH-R CL-A CR-R P1-G GD-R BD-R; after 9.6
-  9-22-status-icons: review  # 2026-11-28: ST-A NEW FEATURE (statuses from the sim); model may start before 9.6; full review
+  9-22-status-icons: done  # 2026-11-28: ST-A NEW FEATURE (statuses from the sim); model may start before 9.6; full review
   epic-9-retrospective: optional
 
   # Epic 10: Performance and polish
