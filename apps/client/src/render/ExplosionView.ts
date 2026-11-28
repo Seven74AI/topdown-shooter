@@ -3,6 +3,7 @@ import type { Balance, SimEvent } from "@topdown/shared";
 import { ATLAS_BLASTFX, BLAST_FLAME_FRAMES, BLAST_SMOKE_FRAMES, FX_BLAST_EMBER, FX_BLAST_FLASH, FX_BLAST_GLOW, FX_DEBRIS, FX_SCORCH, ensureBlastFxAtlas } from "./city/blastFxAtlas";
 import { FLAME_TINTS, SMOKE_PALETTES } from "./city/fireSprites";
 import { BLAST_TIMES, BlastParticles, Explosions, P_DEBRIS, P_DUST, P_EMBER, P_FLAME, P_SMOKE, STALE_EXPLOSION_S, blastLookFor, type BlastLook, type ParticleDraw } from "./grenadeFx";
+import { guardTextures } from "./city/canvasTexture";
 
 /**
  * Depths: the scorch on the asphalt (under blood 1 and every body); the ground glow with the other
@@ -44,7 +45,7 @@ export class ExplosionView {
   private readonly ringOut = { r: 0, alpha: 0 };
 
   constructor(scene: Phaser.Scene, balance: Balance) {
-    ensureBlastFxAtlas(scene);
+    guardTextures("ensureBlastFxAtlas", () => ensureBlastFxAtlas(scene));
     const fx = balance.combat.explosion.fx;
     this.particles = new BlastParticles(fx.maxExplosionParticles);
     this.explosions = new Explosions(fx.maxLiveExplosions, fx.maxScorchDecals);

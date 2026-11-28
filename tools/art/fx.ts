@@ -135,7 +135,7 @@ export function buildPage(page: string, root = ROOT): ReturnType<typeof build<{ 
     metafile: true,
     legalComments: "none",
     logLevel: "warning",
-    loader: { ".png": "dataurl" },
+    loader: { ".png": "dataurl", ".woff2": "dataurl" }, // 9.21: a page may embed the HUD font (the boss plates)
     plugins: [pagePlugin()],
   });
 }

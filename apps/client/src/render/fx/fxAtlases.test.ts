@@ -107,10 +107,11 @@ describe("Story 9.6: FX atlas loader", () => {
     ]);
   });
 
-  it("the build ships the families' atlases found by glob (Story 9.22: status)", () => {
+  it("the build ships only the 9.16–9.22 families' atlases (9.6 shipped none; 9.21: boss; 9.22: status)", () => {
     setFxCatalogueForTests(null);
+    for (const f of fxFamilies()) expect(["gunfire", "fire", "molotov", "matter", "ambient", "boss", "status"]).toContain(f);
+    expect(fxFamilies()).toContain("boss"); // review L8: not an empty catalogue
     expect(fxFamilies()).toContain("status");
-    expect(fxFamilies().every((f) => /^[a-z][a-z0-9]*$/.test(f))).toBe(true);
   });
 
   it("starts every download once, in the background (create: the loader is started; nothing waits)", () => {

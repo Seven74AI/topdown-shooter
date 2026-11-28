@@ -10,6 +10,7 @@ import { glintAlpha, glowLevel } from "./buildingFx";
 import { buildingShadowHeightM } from "./mineLook";
 import { HATCH_MAX_SEGMENTS, HATCH_SPACING_M, crossHalf, hatchSegments } from "./ghostHatch";
 import { rangeRings } from "./rangeRings";
+import { guardTextures } from "./city/canvasTexture";
 
 /** Story 5.23 (AC 2, D5): what the view reads for a placed building's drop (PlaceFxView). */
 export interface DropSource {
@@ -152,7 +153,7 @@ export class BuildingView {
   private readonly standingImgs: Phaser.GameObjects.Image[] = [];
 
   constructor(scene: Phaser.Scene, balance?: Readonly<Balance>) {
-    ensureBuildingsAtlas(scene); // Story 5.9 / 4.12: every tier (B6 too), the trap and the mine (code-drawn, once per game)
+    guardTextures("ensureBuildingsAtlas", () => ensureBuildingsAtlas(scene)); // Story 5.9 / 4.12: every tier (B6 too), the trap and the mine (code-drawn, once per game)
     const pool = barricadePoolSize(balance?.buildings.maxPerPlayer, MAX_PLAYERS); // review fix L1: sized from balance, never throws
     this.placed = scene.add.graphics().setDepth(BUILDING_DEPTH);
     this.spriteId = new Int32Array(pool).fill(-1);

@@ -115,11 +115,12 @@ describe("build-bar icons (Stories 5.26, 5.27)", () => {
     const keys = new Set<string>();
     let refreshes = 0;
     const added: string[] = [];
-    const tex = { add: (name: string) => added.push(name), refresh: () => refreshes++, getFrameNames: () => added, get: () => ({ cutX: 0, cutY: 0, cutWidth: 1, cutHeight: 1 }) };
+    const tex = { add: (name: string) => name !== "__BASE" && added.push(name), source: [{ update: () => refreshes++ }], getFrameNames: () => added, get: () => ({ cutX: 0, cutY: 0, cutWidth: 1, cutHeight: 1 }) };
     const scene = {
       textures: {
         exists: (k: string) => keys.has(k),
-        addCanvas: (k: string) => {
+        emit: () => true,
+        create: (k: string) => {
           keys.add(k);
           return tex;
         },

@@ -229,7 +229,7 @@ development_status:
   9-18-molotov-cone: ready-for-dev  # 2026-11-28: MO-R GAME RULE CHANGE (sim/net/balance); sim part may start before 9.6; full review
   9-19-photoreal-acid-bloater-burst-and-gas: ready-for-dev  # 2026-11-28: AC-N BX-G GA-M; after 9.6
   9-20-photoreal-event-smoke-dust-and-rain: ready-for-dev  # 2026-11-28: EV-R RD-G PD-G RN-G; after 9.6
-  9-21-photoreal-boss-warnings-and-ground-damage: ready-for-dev  # 2026-11-28: SD-A TH-R CL-A CR-R P1-G GD-R BD-R; after 9.6
+  9-21-photoreal-boss-warnings-and-ground-damage: done  # 2026-11-28: SD-A TH-R CL-A CR-R P1-G GD-R BD-R; after 9.6
   9-22-status-icons: ready-for-dev  # 2026-11-28: ST-A NEW FEATURE (statuses from the sim); model may start before 9.6; full review
   epic-9-retrospective: optional
 
@@ -276,7 +276,7 @@ development_status:
   # Build order: 13.1 -> 13.10 -> 13.2 -> (13.3 || 13.4) -> 13.5 -> 13.6 -> 13.7 -> (13.8 || 13.9)
   epic-13: in-progress
   13-1-native-ios-spike: done  # report docs/native/spike-13-1.md, green run 46159214584 @ 363bcd3; builder session_01CgLgPV2TCdmawgqNA1eWA1 started 2026-11-28 14:16 UTC, branch spike-13-1; story file 2026-11-28; Simulator only, no Apple account; local test server, never production
-  13-10a-a-failed-texture-never-blacks-out-the-game: in-progress  # step 1 of 13.10 PULLED BEFORE v1 (designer 2026-11-28 "Ok go"); story file 2026-11-28; no protocol bump; touches canvasTexture.ts + GameScene generator guards (Epic 9 FX: keep API, trivial GameScene merge)
+  13-10a-a-failed-texture-never-blacks-out-the-game: done  # PR #48 merged 07eacdf 2026-11-28 (light review APPROVE, 4 lows: L1/L2/L4 → 13.10, L3 → deferred-work); was: step 1 of 13.10 PULLED BEFORE v1 (designer 2026-11-28 "Ok go"); story file 2026-11-28; no protocol bump; touches canvasTexture.ts + GameScene generator guards (Epic 9 FX: keep API, trivial GameScene merge)
   13-10-a-failed-texture-never-blacks-out-the-game: backlog  # designer 2026-11-28: real-phone checks later (no Mac/PC until Monday); added 2026-11-28 from spike F10; FIRST after 13.1; step 1 may be pulled before v1 (designer pick); gate for 13.2+: no black screen in 10 starts
   13-2-app-shell-and-two-builds: backlog
   13-3-identity-and-storage-in-the-app: backlog

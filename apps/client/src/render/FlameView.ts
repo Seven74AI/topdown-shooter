@@ -4,6 +4,7 @@ import { ATLAS_FIREFX, FIRE_FLAME_FRAMES, FX_FIRE_LIGHT, ensureFireFxAtlas } fro
 import { FLAME_TINTS, FLAME_STEPS, FLAME_VARIANTS } from "./city/fireSprites";
 import { fireFlicker } from "./city/fireParticles";
 import { FLAME_STYLE, FlameJets, type FlameStyle, type JetDraw } from "./flameJet";
+import { guardTextures } from "./city/canvasTexture";
 
 /**
  * Story 5.4: the flame streams and the burning zombies (AC 7c/7d), pooled Phaser 4 images from the
@@ -48,7 +49,7 @@ export class FlameView {
   private readonly clip = (x0: number, y0: number, x1: number, y1: number): number => (this.world ? shotBlockT(this.world, x0, y0, x1, y1) : -1);
 
   constructor(scene: Phaser.Scene, balance: Balance, low = false) {
-    ensureFireFxAtlas(scene);
+    guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
     const fx = balance.combat.fx;
     const cap = low ? fx.maxFlameParticles >> 1 : fx.maxFlameParticles;
     this.rate = low ? fx.flameParticlesPerS / 2 : fx.flameParticlesPerS;

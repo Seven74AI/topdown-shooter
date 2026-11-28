@@ -8,6 +8,7 @@ import { ensureBuildIcons } from "../render/city/buildIcons";
 import { ensureBlastFxAtlas } from "../render/city/blastFxAtlas";
 import { ensureBossTextures } from "../render/city/bossAtlas";
 import { ensureBossRelit, finishBossRelitNow, requestBossLook } from "../render/city/bossRelit";
+import { newDecalBake, pumpDecalBake } from "../render/city/groundDamageBake";
 import { ensureConsumableIcons, CONSUMABLE_ICON_FRAMES, consumableIconUrl } from "../render/city/consumableIcons";
 import { ensureFireFxAtlas } from "../render/city/fireFxAtlas";
 import { ensureGearIcons, GEAR_ICON_FRAMES, gearIconUrl } from "../render/city/gearIcons";
@@ -59,6 +60,7 @@ export async function collectAssets(): Promise<Asset[]> {
           ensureBossRelit(this, { worker: false }); // Story 9.15: the relit Behemoth (one look in the sheets: BH1), baked on the spot
           requestBossLook(0);
           finishBossRelitNow();
+          pumpDecalBake(this, newDecalBake(), Number.POSITIVE_INFINITY); // Story 9.21 (GD-R): the ground damage family, at once
           ensureConsumableIcons(this);
           ensureFireFxAtlas(this);
           ensureGearIcons(this);

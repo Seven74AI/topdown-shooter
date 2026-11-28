@@ -6,6 +6,10 @@ import { bossMarker, type BossMarker } from "../render/bossMarker";
 import { BOSS_BAR_NAME_CSS_PX } from "../ui/sizes";
 import { BOSS_BAR_NOTCH, bossBarHidden, layoutBossBanner, layoutBossBar, type BossBarLayout } from "./bossBar";
 import type { HudModel } from "./hudModel";
+import { fxAtlasReady, fxTextureKey } from "../render/fx/fxAtlases";
+import { bwFrame, type BwFrame } from "../render/bossWarnFx";
+import { BOSS_FX_FAMILY, BW_FRAME, P1_BAR, displayLevel } from "../render/bossWarnLook";
+import { guardTextures } from "../render/city/canvasTexture";
 
 /**
  * Story 6.5 (D9, F1; AC 13): the HUD's boss parts — the boss bar (top centre: "THE BEHEMOTH", the HP
@@ -55,9 +59,13 @@ export class BossHud {
   private shownInsets = -1;
   /** When the banner may hide (the scene clock, ms): extended while the warning lasts. */
   private bannerUntilMs = -1;
+  /** Story 9.21 (P1-G): the plates rendered as a screen (the `boss` FX atlas, decided once per run), else null: today's. */
+  private readonly screen: Readonly<Record<HudPlate, BwFrame>> | null;
+  /** P1-G: the thin red time bar under the attack plate (ADD). */
+  private readonly timeBar: Phaser.GameObjects.Graphics;
 
   constructor(private readonly scene: Phaser.Scene) {
-    ensureBossTextures(scene);
+    guardTextures("ensureBossTextures", () => ensureBossTextures(scene));
     this.bar = scene.add.graphics().setDepth(900).setVisible(false);
     this.name = scene.add
       .text(0, 0, "THE BEHEMOTH", { fontFamily: "Oswald, Impact, system-ui, sans-serif", fontSize: "11px", color: "#ffffff", fontStyle: "bold" })
@@ -65,11 +73,30 @@ export class BossHud {
       .setStroke("#000000", 3)
       .setDepth(901)
       .setVisible(false);
-    ensureHudWarnTextures(scene);
+    guardTextures("ensureHudWarnTextures", () => ensureHudWarnTextures(scene));
     this.panel = scene.add.image(0, 0, BOSS_HUD, HUD_FRAMES.danger).setDepth(902).setVisible(false);
     this.plate = scene.add.image(0, 0, BOSS_HUD, HUD_FRAMES.slam).setDepth(903).setVisible(false);
     this.banner = scene.add.image(0, 0, BOSS_HUD, HUD_FRAMES.banner).setDepth(904).setVisible(false);
     this.chevrons = scene.add.graphics().setDepth(902).setVisible(false);
+    this.timeBar = scene.add.graphics().setDepth(903).setBlendMode(1).setVisible(false); // Phaser.BlendModes.ADD
+    this.screen = fxAtlasReady(scene, BOSS_FX_FAMILY) ? screenFrames() : null;
+    if (this.screen) {
+      const key = fxTextureKey(BOSS_FX_FAMILY);
+      this.panel.setTexture(key, this.screen.danger.name);
+      this.plate.setTexture(key, this.screen.slam.name);
+      this.banner.setTexture(key, this.screen.banner.name);
+    }
+  }
+
+  /** Shows plate `p` on `img` at w × h px (the frame with its glow pad): the screen frame (cropped: its page size and origin) or today's. */
+  private show(img: Phaser.GameObjects.Image, p: HudPlate, w: number, h: number): Phaser.GameObjects.Image {
+    const f = this.screen?.[p];
+    if (!f) {
+      if (img.frame.name !== HUD_FRAMES[p]) img.setFrame(HUD_FRAMES[p]);
+      return img.setDisplaySize(w, h);
+    }
+    if (img.frame.name !== f.name) img.setFrame(f.name);
+    return img.setOrigin(f.cx, f.cy).setScale(w / f.sw, h / f.sh);
   }
 
   /** Once per HUD frame. `k` = device px per CSS px; insets in CSS px; `nowMs` the scene clock. */
@@ -122,8 +149,7 @@ export class BossHud {
     // The arrival banner, during the warning.
     if (showBanner) {
       const r = br;
-      this.banner
-        .setDisplaySize(r.w, r.h)
+      this.show(this.banner, "banner", r.w, r.h)
         .setPosition(r.x + r.w / 2, r.y + r.h / 2)
         .setAlpha(fl * (0.85 + 0.15 * Math.sin(t * 6)))
         .setVisible(true);
@@ -138,8 +164,11 @@ export class BossHud {
         this.plate.setVisible(false);
         this.chevrons.clear().setVisible(false);
       }
+      if (this.timeBar.visible) this.timeBar.clear().setVisible(false);
       return;
     }
+    // P1-G: steady during a warning, building 80 → 100 % (the flicker only while it walks)
+    const lv = this.screen ? displayLevel(m.bossAtkProgress, fl) : fl;
     const ps = hudFrameCssSize("danger");
     const pw = ps.w * PANEL_SCALE * k;
     const ph = ps.h * PANEL_SCALE * k;
@@ -148,7 +177,7 @@ export class BossHud {
     // review L5: kept inside the safe area (a notched phone in landscape), not just the screen
     const x = Math.max(pw / 2 + (insets.left + 4) * k, Math.min(w - pw / 2 - (insets.right + 4) * k, mk.x - Math.cos(mk.angle) * (room + pw / 2 - MARKER_MARGIN_CSS_PX * k)));
     const y = Math.max(ph / 2 + insets.top * k + 4 * k, Math.min(h - ph / 2 - (insets.bottom + 4) * k, mk.y - Math.sin(mk.angle) * (room + ph / 2 - MARKER_MARGIN_CSS_PX * k)));
-    this.panel.setDisplaySize(pw, ph).setPosition(x, y).setAlpha(fl).setVisible(true);
+    this.show(this.panel, "danger", pw, ph).setPosition(x, y).setAlpha(lv).setVisible(true);
     // chevrons marching out of the panel toward the boss
     const ca = Math.cos(mk.angle);
     const sa = Math.sin(mk.angle);
@@ -160,7 +189,7 @@ export class BossHud {
       const cx = x + ca * d;
       const cy = y + sa * d;
       const a = 9 * k;
-      g.lineStyle(3 * k, HUD_RED, (0.3 + 0.7 * (1 - Math.abs(ph2 - 0.5) * 2)) * fl);
+      g.lineStyle(3 * k, HUD_RED, (0.3 + 0.7 * (1 - Math.abs(ph2 - 0.5) * 2)) * lv);
       // a ">" pointing along the angle: two strokes from the arms to the tip
       const tipX = cx + ca * 4 * k;
       const tipY = cy + sa * 4 * k;
@@ -168,13 +197,13 @@ export class BossHud {
       g.lineBetween(cx - ca * 4 * k + sa * a, cy - sa * 4 * k - ca * a, tipX, tipY);
     }
     g.setVisible(true);
-    const plate = PLATES[mk.icon];
+    // review M1 (P1-G): the THROW plate stays through the flight, its bar filling to the impact (marker: TELEGRAPH only)
+    const plate = PLATES[mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0];
     if (plate === undefined) {
       if (this.plate.visible) this.plate.setVisible(false);
+      if (this.timeBar.visible) this.timeBar.clear().setVisible(false);
       return;
     }
-    const frame = HUD_FRAMES[plate];
-    if (this.plate.frame.name !== frame) this.plate.setFrame(frame);
     const ls = hudFrameCssSize(plate);
     const lw = ls.w * PANEL_SCALE * k;
     const lh = ls.h * PANEL_SCALE * k;
@@ -186,6 +215,29 @@ export class BossHud {
     if (Math.abs(towardY) * w >= Math.abs(towardX) * h) qy = y + Math.sign(towardY || 1) * ((ph + lh) / 2 - 8 * k);
     else qx = x + Math.sign(towardX) * ((pw + lw) / 2 + PLATE_GAP_CSS_PX * k);
     qx = Math.max(lw / 2, Math.min(w - lw / 2, qx));
-    this.plate.setDisplaySize(lw, lh).setPosition(qx, qy).setAlpha(hudFlicker(t + 0.3)).setVisible(true);
+    const plv = this.screen ? displayLevel(m.bossAtkProgress, hudFlicker(t + 0.3)) : hudFlicker(t + 0.3);
+    this.show(this.plate, plate, lw, lh).setPosition(qx, qy).setAlpha(plv).setVisible(true);
+    // P1-G (B5): the time left, under the plate: a thin red bar filling to the hit on the plate's progress
+    if (this.screen && m.bossAtkProgress >= 0) {
+      const bx = qx - lw / 2 + P1_BAR.insetCss * k;
+      const bw = lw - 2 * P1_BAR.insetCss * k;
+      const by = qy + lh / 2 + P1_BAR.gapCss * k;
+      const bh = P1_BAR.hCss * k;
+      const tb = this.timeBar.clear();
+      tb.fillStyle(P1_BAR.trackColor, P1_BAR.trackA).fillRect(bx, by, bw, bh);
+      tb.fillStyle(P1_BAR.color, plv).fillRect(bx, by, bw * Math.min(1, m.bossAtkProgress), bh);
+      tb.setVisible(true);
+    } else if (this.timeBar.visible) this.timeBar.clear().setVisible(false);
   }
+}
+
+/** P1-G: the plates' screen frames in the `boss` FX atlas (null when one is missing: today's plates). */
+function screenFrames(): Record<HudPlate, BwFrame> | null {
+  const out: Partial<Record<HudPlate, BwFrame>> = {};
+  for (const p of Object.keys(BW_FRAME.plate) as HudPlate[]) {
+    const f = bwFrame(BW_FRAME.plate[p]);
+    if (!f) return null;
+    out[p] = f;
+  }
+  return out as Record<HudPlate, BwFrame>;
 }

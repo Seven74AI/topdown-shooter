@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { ATLAS_FIREFX, FIRE_FLAME_FRAMES, FIRE_SMOKE_FRAMES, FX_FIRE_EMBER, FX_FIRE_LIGHT, ensureFireFxAtlas } from "./city/fireFxAtlas";
 import { BODY_EMBERS_MAX, BODY_FLAMES_MAX, BODY_SMOKE_MAX, BodyFire, emberDraw, fireFlicker, flameDraw, smokeDraw, type ParticleDraw } from "./city/fireParticles";
 import { MAX_BURNING_PLAYERS } from "./burnCue";
+import { guardTextures } from "./city/canvasTexture";
 
 /**
  * Depths: the smoke BELOW zombies (4.5+) and survivors (10) like the car fire's (4.11 review L3: it
@@ -48,7 +49,7 @@ export class BurnView {
   private readonly d: ParticleDraw = { x: 0, y: 0, w: 0, h: 0, rot: 0, alpha: 0, tint: 0, frame: 0 };
 
   constructor(scene: Phaser.Scene, low = false) {
-    ensureFireFxAtlas(scene);
+    guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
     const img = (frame: string, depth: number, add: boolean): Phaser.GameObjects.Image => {
       const i = scene.add.image(0, 0, ATLAS_FIREFX, frame).setDepth(depth).setVisible(false);
       if (add) i.setBlendMode(Phaser.BlendModes.ADD);
