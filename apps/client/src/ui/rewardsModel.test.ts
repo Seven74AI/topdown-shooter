@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunRewards } from "@topdown/shared";
-import { REWARD_GROUPS, REWARDS_TEXT, RW_BTN_H, RW_TEXT_PX, layoutResults, rewardsView, type Box } from "./rewardsModel";
+import { RESULTS_ORDER, REWARD_GROUPS, REWARDS_TEXT, RW_BTN_H, RW_CUE_H, RW_REPORT_FULL_MIN, RW_REPORT_SHORT_MIN, RW_REPORT_W, RW_REPORT_W_FULL, RW_REPORT_W_ICON, RW_TEXT_PX, layoutResults, rewardsView, scrollCue, splitItemLine, type Box } from "./rewardsModel";
 
 /** Story 7.2 (AC 5, brief 26, R9): the Run rewards panel's content and the Results layout. */
 const msg = (over: Partial<RunRewards> = {}): RunRewards => ({
@@ -76,47 +76,85 @@ describe("Story 7.2: rewardsView", () => {
   });
 });
 
-describe("Story 7.2 (R9): the Results layout at 568×320, 640×360, 800×360, 844×390 with insets 44/21", () => {
+describe("Story 9.7f (RS2, Story 9.7 AC 3): the Results layout at 568×320 … 1920×1080, with and without the 44/21 insets", () => {
   const SIZES = [
     [568, 320],
     [640, 360],
     [800, 360],
     [844, 390],
+    [1920, 1080],
   ] as const;
-  const INSET = { left: 44, right: 44, bottom: 21 };
-  const inside = (b: Box, w: number, h: number) => b.x >= INSET.left - 1e-6 && b.x + b.w <= w - INSET.right + 1e-6 && b.y >= 0 && b.y + b.h <= h - INSET.bottom + 1e-6;
-  const contains = (o: Box, i: Box) => i.x >= o.x && i.y >= o.y && i.x + i.w <= o.x + o.w && i.y + i.h <= o.y + o.h;
-  const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const INSETS = [
+    { left: 44, right: 44, bottom: 21 },
+    { left: 0, right: 0, bottom: 0 },
+  ];
+  const contains = (o: Box, i: Box) => i.x >= o.x - 1e-6 && i.y >= o.y - 1e-6 && i.x + i.w <= o.x + o.w + 1e-6 && i.y + i.h <= o.y + o.h + 1e-6;
+  const overlaps = (a: Box, b: Box) => a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6;
 
-  for (const [w, h] of SIZES) {
-    it(`${w}×${h}: both cards inside the safe area, side by side without overlap; the button ≥ 44 px inside the team card`, () => {
-      const l = layoutResults(w, h, INSET);
-      expect(inside(l.team, w, h)).toBe(true);
-      expect(inside(l.rewards, w, h)).toBe(true);
-      expect(overlaps(l.team, l.rewards)).toBe(false);
-      expect(l.rewards.x).toBeGreaterThan(l.team.x);
-      expect(contains(l.team, l.button)).toBe(true);
-      expect(l.button.h).toBeGreaterThanOrEqual(44);
-      expect(l.button.w).toBeGreaterThanOrEqual(44);
-      expect(l.rewards.w).toBeGreaterThanOrEqual(220); // the 568 card in the RW1 sheet is ~236 px wide
-      expect(l.rewards.h).toBeGreaterThanOrEqual(280);
-    });
+  for (const inset of INSETS) {
+    for (const [w, h] of SIZES) {
+      it(`${w}×${h}, insets ${inset.left}/${inset.bottom}: plates inside the safe area, rewards left / team right; head, scrolls and the foot inside their plate without overlap; buttons ≥ 44 px`, () => {
+        const l = layoutResults(w, h, inset);
+        const safe = { x: Math.max(8, inset.left), y: 8, w: w - Math.max(8, inset.left) - Math.max(8, inset.right), h: h - 8 - Math.max(8, inset.bottom) };
+        expect(contains(safe, l.rewards) && contains(safe, l.team)).toBe(true);
+        expect(overlaps(l.rewards, l.team)).toBe(false);
+        expect(l.rewards.x).toBeLessThan(l.team.x); // the fixed order reads left plate, then right plate
+        for (const b of [l.head, l.rewardsScroll]) expect(contains(l.rewards, b)).toBe(true);
+        for (const b of [l.teamScroll, l.report, l.button]) expect(contains(l.team, b)).toBe(true);
+        expect(overlaps(l.head, l.rewardsScroll)).toBe(false);
+        expect(overlaps(l.teamScroll, l.report) || overlaps(l.teamScroll, l.button) || overlaps(l.report, l.button)).toBe(false);
+        expect(l.report.x).toBeLessThan(l.button.x); // Report a problem is the last section; the primary sits at the end
+        for (const b of [l.report, l.button]) expect(Math.min(b.w, b.h)).toBeGreaterThanOrEqual(44);
+        expect(l.rewardsScroll.h).toBeGreaterThanOrEqual(RW_CUE_H + 100); // room for content above the cue strip
+        expect(l.rewards.w).toBeGreaterThanOrEqual(230); // 568 with 44 px side insets: 236
+        expect(l.button.w).toBeGreaterThanOrEqual(120); // "BACK TO LOBBY" fits
+      });
+    }
   }
 
-  it("a fine width sweep (1 px, 568 → 1400) keeps every rule, and the cards stay centred and capped at 760", () => {
+  it("a fine width sweep (1 px, 568 → 1400) keeps every rule; the plates stay centred and capped at 760; Report's label switches at RW_REPORT_FULL_MIN", () => {
+    const INSET = { left: 44, right: 44, bottom: 21 };
     for (let w = 568; w <= 1400; w++) {
       const l = layoutResults(w, 320, INSET);
-      expect(inside(l.team, w, 320) && inside(l.rewards, w, 320)).toBe(true);
-      expect(overlaps(l.team, l.rewards)).toBe(false);
-      const span = l.rewards.x + l.rewards.w - l.team.x;
-      expect(span).toBeLessThanOrEqual(760 + 1e-6);
-      expect(Math.abs(l.team.x - (w - (l.rewards.x + l.rewards.w)))).toBeLessThan(1e-6); // centred
+      expect(overlaps(l.rewards, l.team) || overlaps(l.report, l.button)).toBe(false);
+      expect(l.team.x + l.team.w - l.rewards.x).toBeLessThanOrEqual(760 + 1e-6);
+      expect(Math.abs(l.rewards.x - (w - (l.team.x + l.team.w)))).toBeLessThan(1e-6); // centred
+      const cw = l.team.w - 2 * 12;
+      expect(l.report.w).toBe(cw >= RW_REPORT_FULL_MIN ? RW_REPORT_W_FULL : cw >= RW_REPORT_SHORT_MIN ? RW_REPORT_W : RW_REPORT_W_ICON);
+      expect(l.button.w).toBeGreaterThanOrEqual(120); // "BACK TO LOBBY" fits
     }
   });
 
-  it("text ≥ 11 px everywhere; the button is RW_BTN_H (44)", () => {
-    expect(Math.min(...Object.values(RW_TEXT_PX))).toBeGreaterThanOrEqual(11);
+  it("F2: text ≥ 14 px everywhere; the buttons are RW_BTN_H (44); the fixed order", () => {
+    expect(Math.min(...Object.values(RW_TEXT_PX))).toBeGreaterThanOrEqual(14);
     expect(RW_BTN_H).toBe(44);
+    expect(RESULTS_ORDER).toEqual(["outcome", "rewards", "items", "team", "seed", "report"]);
+  });
+});
+
+describe("Story 9.7f: the Rookie bonus line (F4), the item line split (7.13 L2), the scroll cue (F3)", () => {
+  it("F4: the Rookie bonus line's amount = the run total minus the other lines (they add up to the headline); none without the bonus", () => {
+    const v = rewardsView(msg({ rookie: true, total: 480 }), true, 2207);
+    expect(v.rookieAmount).toBe("+240");
+    expect(rewardsView(msg(), true, 2207).rookieAmount).toBe("");
+    expect(rewardsView(msg({ rookie: true, total: 100 }), true, 2207).rookieAmount).toBe("+0"); // never negative
+    expect(rewardsView(null, true, 2207).rookieAmount).toBe("");
+  });
+
+  it("7.13 L2: a line splits at its first ': ' into kicker and name; a line without one is all name", () => {
+    expect(splitItemLine("Found in wave 9: Cat in the backpack")).toEqual({ kicker: "Found in wave 9", name: "Cat in the backpack" });
+    expect(splitItemLine("New item: Riot helmet")).toEqual({ kicker: "New item", name: "Riot helmet" });
+    expect(splitItemLine("Couldn't save the bag's item")).toEqual({ kicker: "", name: "Couldn't save the bag's item" });
+    expect(splitItemLine("Ana found: A: B")).toEqual({ kicker: "Ana found", name: "A: B" });
+  });
+
+  it("F3: 'none' when it fits, 'more' while more is below, 'end' at the bottom", () => {
+    expect(scrollCue(0, 200, 200)).toBe("none");
+    expect(scrollCue(0, 200, 201)).toBe("none"); // a sub-pixel overflow is no scroll
+    expect(scrollCue(0, 200, 400)).toBe("more");
+    expect(scrollCue(190, 200, 400)).toBe("more");
+    expect(scrollCue(200, 200, 400)).toBe("end");
+    expect(scrollCue(198.5, 200, 400)).toBe("end");
   });
 });
 
