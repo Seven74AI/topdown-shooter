@@ -105,7 +105,7 @@ export function hpPlateBesideCss(numbersCss: number, chipCss: number, n: number)
  * `hpPlateBesideCss`), the room left for the wave line (a band gap right of the plate to a band gap before the ping
  * button) is narrower than the Q1 wave plate (`waveCss`). It depends only on the gear count, the max HP, the screen and
  * the measured widths, never on the HP or the status chip of a frame, so it never flickers. While the Behemoth is on
- * (`bossOn`: its bar or P1 banner) the gear stays beside, as built in 9.7a: the taller plate would push the boss bar
+ * (`bossOn`: its bar, until it fades after the kill, or its P1 banner) the gear stays beside, as built in 9.7a: the taller plate would push the boss bar
  * down and shrink the P1 banner at 568 × 320 (to 36 % of its art; 20 % under a 20 px top inset). One switch at its
  * arrival and one at its end.
  */

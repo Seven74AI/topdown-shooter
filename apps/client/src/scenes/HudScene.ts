@@ -55,7 +55,7 @@ import type { InputRouter } from "../input/InputRouter";
 import { mixColor } from "../render/color";
 import { edgeArrow } from "../render/edgeArrow";
 import { BossHud } from "./BossHud";
-import { BOSS_STATE, MAX_PLAYERS } from "@topdown/shared";
+import { MAX_PLAYERS } from "@topdown/shared";
 import { COUNTDOWN_LIFT_M, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
 import { SLOT_COLORS, SLOT_COLOR_CSS } from "../render/playerColors";
 import { MATE_ARROW_CSS_PX, MATE_ARROW_MARGIN_CSS_PX, MATE_ARROW_OUTLINE_CSS_PX, MATE_CROSS_CSS_PX, MATE_CROSS_INSET_CSS_PX, MATE_CROSS_THICK_CSS_PX, MATE_DOWNED_SCALE, MATE_LABEL_INSET_CSS_PX, MATE_LABEL_PAD_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateMarkers } from "../render/teammateMarkers";
@@ -2243,7 +2243,8 @@ export class HudScene extends Phaser.Scene {
       this.hpPlate.setVisible(!watching);
       this.shownHp = -1; // the chip and the gear follow on the redraw
     }
-    const bossOn = this.model.bossState !== BOSS_STATE.NONE; // Q1: the gear stays beside while the Behemoth is on
+    // Q1: the gear stays beside while the Behemoth is on: its bar (incl. the fade after a kill) or its arrival banner (review L4)
+    const bossOn = this.model.bossVisible || this.bossHud?.arrivalBanner != null;
     if (hp === this.shownHp && maxHp === this.shownMaxHp && burning === this.shownBurning && inAcid === this.shownAcid && gearMask === this.shownGearMask && bossOn === this.shownBossOn) return;
     this.shownBossOn = bossOn;
     this.shownGearMask = gearMask;
