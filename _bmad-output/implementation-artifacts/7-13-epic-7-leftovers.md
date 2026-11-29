@@ -104,4 +104,14 @@ Source: `_bmad-output/planning-artifacts/epics.md` › Story 7.13 (added 2026-11
 
 ## Senior Developer Review (AI)
 
-(pending: fresh-agent review)
+**Reviewer:** fresh agent, full review of PR #57 in its own session (2026-11-29). **Verdict: APPROVE.** No high or medium findings.
+
+| ID | Severity | Finding | Outcome |
+| --- | --- | --- | --- |
+| L1 | Low | A held "Wear it" look was lost if the seat recovered on Results: `attach` → `detach()` cleared `lookOnLobby`, and a Story 8.1 recovered seat in the SAME room goes through `main.ts` `enterRoom` → `attach`, so the room never got `lobby.set_look`. | **Fixed in bd1be87.** The held look is keyed by room id. It survives `detach` (a drop on Results detaches before the reattach), is kept by an `attach` of the same room, and is dropped by a consented Leave or an `attach` of a different room. The reviewer's suggested fix (keep it only across an `attach` while `this.room` is the same room) would not cover a drop on Results, where `detach` runs first. Test: `lobbyStore.test.ts › Story 7.13 review L1` (same room → sent once at lobby; another room → not sent). It fails on the previous `lobbyStore.ts` and passes with the fix. Wiring check updated. Behaviour-changing → narrow re-review. |
+| L2 | Low | At 568 × 320 the two-line clamp can hide the end of an item name on a row with the button ("Found in wave 9…"). | **Deferred to Story 9.7** (Results page art) and the designer; not changed here. Logged in `deferred-work.md` › From Story 7.13. |
+| Info | — | W5: a "saved" answer whose returned look lacks the part is adopted on the phone (and reads as a failure), and a pending editor look is saved together with the item, as W5 says. | As designed (W3/W5). |
+| Info | — | W6 exploit probes P1–P5 all held. | — |
+| Info | — | E8-A3: every "now does X" claim in the tasks and notes was checked against the diff. | — |
+
+**After the fix:** `npm run gate:fast` ✔ (588 files / 5,623 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 42 ✔.

@@ -67,3 +67,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   get a deterministic repro before any label or timeout change.
 
 - **2026-11-28 · D11 sighting again (E8-A1, not labelled flaky):** `RunRoom.reconnect.test.ts` › "downed when dropped → out after the return (F1), mid-wave" red once in the 9.17 builder's gate:fast (branch story-9-17, no server change). 3/3 alone, green in CI. Same owner and rule as D11.
+
+## From Story 7.13 (review of PR #57, 2026-11-29)
+
+- **7.13 L2 (low) · Results "Wear it" rows at 568 × 320:** with the button on the row, the item line is clamped to two lines, and a long name can lose its end ("Found in wave 9: Cat in…"). Not changed in 7.13. Goes to the designer with **Story 9.7** (Results page art), which redraws this panel. Owner: Story 9.7.
