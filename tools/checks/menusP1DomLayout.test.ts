@@ -2,6 +2,8 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { layoutEvacVote } from "../../apps/client/src/ui/voteModel";
+import { MENU_BUTTON_CSS_PX, MENU_BUTTON_INSET_CSS_PX } from "../../apps/client/src/ui/sizes";
+import { readFileSync } from "node:fs";
 
 /**
  * Story 9.7g (designer pick P1 Field plates, MF1 / MF3 / MF4 / MF7; Epic 7 R9): Start, the lobby and the evac vote measured
@@ -20,6 +22,8 @@ const SIZES = [
   [844, 390],
 ] as const;
 const INSET = { left: 44, right: 44, bottom: 21 };
+/** ☰'s plate shadow pad (`hudPlates.ts › FIXED_FRAME_PAD = FIXED_PAD`), read from the source (that module needs the DOM). */
+const FIXED_FRAME_PAD = Number(/const FIXED_PAD = (\d+);/.exec(readFileSync(join(__dirname, "..", "..", "apps", "client", "src", "render", "city", "hudPlates.ts"), "utf8"))?.[1]);
 
 type Pw = { chromium: { launch(): Promise<Browser> } };
 type Browser = { newPage(o: object): Promise<Page>; close(): Promise<void> };
@@ -235,7 +239,7 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
   });
 
   for (const result of [false, true])
-    for (const [w, h] of SIZES)
+    for (const [w, h] of [...SIZES, [600, 340] as const])
       it(`${w}×${h}, evac vote (${result ? "result beat" : "voting"}): head at the page's top and clear of the chips, buttons at layoutEvacVote (inset 21), text ≥ 14`, async (ctx) => {
         if (!page) return ctx.skip();
         await page.setViewportSize({ width: w, height: h });
@@ -254,19 +258,22 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
           const head = R(root.querySelector(".evac__head"));
           const chips = R(root.querySelector(".evac__chips"));
           if (head.bottom > chips.top - 2) out.push("head runs into the chips");
+          // review RR2-L1: ☰ stays during the vote (designer G3): the head ends left of its plate (HudScene.layoutMenuButton)
+          if (head.right > k.menuLeft + 0.5) out.push("head over ☰: right " + head.right + " > " + k.menuLeft);
           if (Math.abs(head.top - 22) > 1) out.push("head not at the page's top (22 px, designer G3): " + head.top);
           const t = textEls(root);
           const btn = (sel) => box(R(root.querySelector(sel)));
           const res = { out, minFont: minFontOf(t), smallButtons: smallOf(root), texts: t.length, buttons: { extract: btn(".evac__btn--extract"), stay: btn(".evac__btn--stay") } };
           vm.voteStore.set(vm.CLOSED_VOTE);
           return res;
-        })(${JSON.stringify({ result })})`,
+        })(${JSON.stringify({ result, menuLeft: w - INSET.right - MENU_BUTTON_INSET_CSS_PX - MENU_BUTTON_CSS_PX - FIXED_FRAME_PAD })})`,
           undefined,
         )) as Measure;
         expect(m.out, m.out.join("\n")).toEqual([]);
         expect(m.texts).toBeGreaterThan(6);
         expect(m.minFont).toBeGreaterThanOrEqual(14);
         expect(m.smallButtons).toEqual([]);
+        expect(FIXED_FRAME_PAD).toBeGreaterThan(0); // the pad was read (a NaN would let the ☰ check pass silently)
         const L = layoutEvacVote(w, h, INSET.bottom);
         for (const [k, b] of [
           ["extract", m.buttons!.extract],

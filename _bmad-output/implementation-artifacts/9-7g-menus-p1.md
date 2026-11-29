@@ -120,6 +120,10 @@ Claude (builder session, Story 9.7g).
   `cinemaHud.test.ts` (the rule) and `tools/checks/voteHidesHud.test.ts` (the real HudScene in Chromium: every object but
   the keep list hidden during the vote, all back after Stay and after vote → Extract). This also removes the Ready
   show-through. Crops: `verify/p1-g3-vote-ingame-<568|800>.jpg` (master | G3); all `p1-*` crops regenerated.
+  Re-review RR2-L1: the banner's width is capped (`min(372px, 100% - 148px)`) so it ends left of ☰'s plate with the
+  44 / 21 insets; `menusP1DomLayout` asserts it at 568×320, 600×340, 640×360, 800×360, 844×390 (☰'s column from
+  `MENU_BUTTON_CSS_PX`, `MENU_BUTTON_INSET_CSS_PX`, `FIXED_FRAME_PAD`). Crops with forced insets (CDP):
+  `verify/p1-g3-vote-inset-<568|600>.jpg`.
 - MF1–MF7 as the AC; MF6's chip counts rows not fully shown (`scrollCue.ts › rowsBelow`), measured on mount, scroll,
   resize and data changes only.
 - Tests: new `tools/checks/menusP1DomLayout.test.ts` (Start ± saved game with the insets, lobby host / guest, vote voting /
