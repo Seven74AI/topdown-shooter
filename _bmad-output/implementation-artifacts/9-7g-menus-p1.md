@@ -257,3 +257,40 @@ out ("shows it scrolls").
 - On a real phone (insets, Android canvas wipe irrelevant here: no new textures), the keyboard-open Start screen, the
   live game with the vote reached through a real run (only the builder's in-game crop and my store-driven vote), the
   relit lobby portraits (B2, deliberately not done), and the combined tree with 9.7e / 9.7f beyond `merge-tree`.
+
+### Re-review 1 (narrow: fix commits 844a1dd, 3c0eab0, 2388b90, c102b78, f355196, 03872c1, 4d47938; head 2bf38e4)
+
+Fresh reviewer, 2026-11-29. "Try to exploit this", in real Chromium (own Vite port, Start with the test's forced 44 / 21
+insets); no fresh full gate. Touched checks green: menusP1, hub, training, hubLayoutCss, account, settings, shopS1,
+editor, results, evacVoteCss, report, district sheet DOM checks + `lobbyMainAction` / `scrollCue` units (14 files, 211
+tests).
+
+**Verdict: APPROVE, one low (RR1-L1) for the main session's check (re-review cap); no new medium / high.**
+
+Probes:
+- **M1 Start cue**, 0–3 saved runs × 568 × 320, 640 × 360, 844 × 390: chip only when the column overflows (568: 2 and 3
+  runs; 640: 3; 844: 3, by 2 px); gone at the scroll end; back 3 px short of the end; never left over after the content
+  shrinks (the name hint shown, scrolled to the end, hint removed: cue off, correct). The hint line with 1 run still fits
+  (no cue needed). Keyboard open: not reproducible in desktop Chromium.
+- **:root `--h1-*`**: the open shop at 568 × 320 and 800 × 360, computed colour / background / border / shadow / font of
+  every visible element (73) on the branch vs master's `apps/client/src`: 0 differences. One `--h1-*` / `--p1-*`
+  definition left in `overlay.css`; the three `var(--h1-amber, #f0a640)` fallbacks have the same value.
+- **G1** in 13 lobby states (solo host not ready / ready; host not ready with mates ready / not; host ready with mates
+  not / all ready; guest not ready; guest ready with host ready / not; resumed lobby; Start tapped (countdown); local
+  player missing): amber buttons = exactly one (Ready or Start) or none (guest ready, host waiting, countdown, missing
+  player). Never two.
+- **Vote head 86 px**: the HUD's money plate ends at 16 − 2 + 40 + 4 + 25 = 83 CSS px (`hudTopLayout.ts`, independent of
+  the screen size; landscape top inset 0); the head starts at 86 at every size; `menusP1DomLayout` now forces the insets
+  for the lobby and the vote and passes.
+- L1 (Account 28 px), L2 (`.menu .ph-title` 26 px, asserted on the rendered size), L3 (chip inside the list, asserted),
+  844a1dd (rule text ellipsis, Offline note `flex: 0 0 auto`): diffs read, checks green.
+
+- **RR1-L1 [low] The Start "▾ More" chip and fade sit on the bottom row when that row is mostly on screen.**
+  `overlay.css` `.start-more` / `.start-more__chip`; `StartScreen.tsx` cue = any overflow. 568 × 320 with 2 saved runs:
+  bottom row y 277–321, fade from 278, the chip (292–314) over the middle button, which reads "P ▾ MORE S"
+  (`Progress`); 844 × 390 with 3 runs the column overflows by 2 px, yet the fade and chip cover a row that is 97 %
+  visible. Taps go through (`pointer-events: none`), so nothing is blocked. Minimal fix: show the cue only while the
+  bottom row's top is below the visible bottom (or the overflow exceeds ~12 px), or put the chip where no button label
+  is (e.g. above the row, or at the right edge).
+- **RR1-N1 [nit, no change]** The cue's re-measure key leaves out the name-hint line; the probe found no wrong state
+  (see above), so no change.
