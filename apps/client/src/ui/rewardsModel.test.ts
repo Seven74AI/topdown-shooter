@@ -152,6 +152,9 @@ describe("Story 9.7f: the Rookie bonus line (F4), the item line split (7.13 L2),
       ["Found in wave 9", "Cat in the backpack", "Found in wave 9: Cat in the backpack"],
       ["Bo: K found", "Teddy bear", "Bo: K found: Teddy bear"],
     ]);
+    // review L3: a teammate's Collector row has a kicker too (it carries their slot colour)
+    const bag = rewardsView({ ...base, teamLoot: { playerId: "p1", wave: 7, key: null, name: "" } }, true, 2207, undefined, () => "Ana").items[0];
+    expect([bag?.kicker, bag?.name, bag?.text, bag?.slot]).toEqual(["Ana found", "The bag", "Ana found the bag", 1]);
     const lost = rewardsView({ ...base, status: "failed", loot: { wave: 6, key: "head:cone", name: "Traffic cone" } }, true, 2207).items[0];
     expect([lost?.kicker, lost?.name]).toEqual(["", "Couldn't save the bag's item"]);
   });

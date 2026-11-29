@@ -96,7 +96,7 @@ export function metaRows(rewards: RunRewards, nameOf: (slot: number, seatId?: st
     // PR #9 review L1: matched on the finder's SEAT — whoever sits in that slot now may be someone else (a removed
     // finder's slot reused): no seat in the run with that id → "A teammate". A message without a seat id: by slot (7.12).
     const who = (slot >= 0 && slot < 4 ? nameOf(slot, t.seatId) : "") || "A teammate";
-    items.push(t.key === null ? { kind: "team", text: `${who} found the bag`, kicker: "", name: `${who} found the bag`, sub: "(Collector: they have every surprise item)", key: null, big: false, slot: slot < 4 ? slot : -1 } : { kind: "team", text: `${who} found: ${t.name}`, kicker: `${who} found`, name: t.name, sub: `(wave ${t.wave})`, key: t.key, big: false, slot: slot < 4 ? slot : -1 });
+    items.push(t.key === null ? { kind: "team", text: `${who} found the bag`, kicker: `${who} found`, name: "The bag", sub: "(Collector: they have every surprise item)", key: null, big: false, slot: slot < 4 ? slot : -1 } : { kind: "team", text: `${who} found: ${t.name}`, kicker: `${who} found`, name: t.name, sub: `(wave ${t.wave})`, key: t.key, big: false, slot: slot < 4 ? slot : -1 });
   }
   const unlocks: UnlockRow[] = (rewards.newDistricts ?? []).map((d) => {
     const playable = PROGRESSION.districts.find((x) => x.id === d.id)?.playable === true;
