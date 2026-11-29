@@ -389,7 +389,6 @@ export class HudScene extends Phaser.Scene {
   private shownMenuOpen = false;
   private toastText!: Phaser.GameObjects.Text;
   /** Story 7.12 (BF2): the loot line's bag icon (made on first use) and what the toast line last showed. */
-  private lootIcon: Phaser.GameObjects.Image | null = null;
   private readonly lootLineRect = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
   private readonly lootBoss = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
   private shownToastLoot = false;
@@ -673,7 +672,6 @@ export class HudScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.lootIcon = null; // Story 7.12: Phaser reuses the scene object; the last run's icon went with its display list
     this.shownToastLoot = false;
     this.shownToastSlot = -1;
     const r = this.stickRadiusCss * dpr();

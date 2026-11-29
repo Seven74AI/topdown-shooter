@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadBalance } from "@topdown/shared";
 import { DECAY_STAGE_LINES, EVENT_KICKER, bannerParts, lootParts, newBannerParts, stageKicker } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
+import { BRUTE_BANNER } from "../render/bruteCue";
 
 /** Story 9.7c (M1 Plate banner): the centre message's lines. */
 describe("bannerPlate (Story 9.7c, M1)", () => {
@@ -19,9 +20,17 @@ describe("bannerPlate (Story 9.7c, M1)", () => {
     expect(bannerParts(b.survivor_saved as string, EVENT_KICKER, "", out)).toMatchObject({ title: "SURVIVOR SAVED", sub: "+100" });
   });
 
-  it("no kicker: one line is the title; two lines (a stacked banner, the evac banner and its pay line) are title + line", () => {
+  it("no kicker: one line is the title as it stands (review L1: only events split at ' · ', a name may hold one)", () => {
     expect(bannerParts("Wave 3", "", "", out)).toEqual({ kicker: "", title: "WAVE 3", sub: "", event: false });
-    expect(bannerParts("Wave 2 cleared\nBo is down!", "", "", out)).toMatchObject({ title: "WAVE 2 CLEARED", sub: "Bo is down!" });
+    expect(bannerParts("Ana · Bo is down!", "", "", out)).toEqual({ kicker: "", title: "ANA · BO IS DOWN!", sub: "", event: false });
+  });
+
+  it("review L2: a stacked Brute or teammate-down banner stays the title, the first banner its kicker; other two-line banners are title + line (capitalised, N1)", () => {
+    expect(bannerParts(`Wave 3\n${BRUTE_BANNER}`, "", "", out)).toEqual({ kicker: "WAVE 3", title: "BRUTE!", sub: "", event: false });
+    expect(bannerParts("Wave 2 cleared\nBo is down!", "", "", out)).toEqual({ kicker: "WAVE 2 CLEARED", title: "BO IS DOWN!", sub: "", event: false });
+    expect(bannerParts("Enraged!\nfaster, shorter gaps", "", "", out)).toMatchObject({ kicker: "", title: "ENRAGED!", sub: "Faster, shorter gaps" });
+    // the decay stage's stacking keeps its kicker form
+    expect(bannerParts("Wave 2 cleared\nPanic", `Wave 2 cleared · ${stageKicker(2, 5)}`, DECAY_STAGE_LINES[1] as string, out)).toMatchObject({ kicker: "WAVE 2 CLEARED · STAGE 2 OF 5", title: "PANIC" });
   });
 
   it("a line per decay stage, one per stage name", () => {

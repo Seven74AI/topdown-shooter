@@ -5,6 +5,8 @@
  * (tests import it); HudScene draws the plate.
  */
 
+import { BRUTE_BANNER } from "../render/bruteCue";
+
 /** The kicker of an event banner (car alarm, stampede, gas leak, supply drop, power failure, survivor). */
 export const EVENT_KICKER = "EVENT";
 
@@ -39,27 +41,46 @@ export function newBannerParts(): BannerParts {
 
 const cap = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCase() + s.slice(1));
 
+/** A stacked second banner that is a title of its own (review L2): the Brute's banner and "{name} is down!". */
+function ownTitle(line: string): boolean {
+  return line === BRUTE_BANNER || line.endsWith(DOWN_SUFFIX);
+}
+const DOWN_SUFFIX = " is down!";
+
 /**
- * The plate's lines from the model's banner (built on a change only). With a kicker (decay stages, events), the title is
- * the text's last line and the sub its given line. Without one, a two-line banner ("Wave 2 cleared\nBo is down!", the
- * evac banner and its pay line) is title + line; a one-line banner splits at its first " · " ("CAR ALARM · shoot it to
- * set it off" → "CAR ALARM" / "Shoot it to set it off"; an event's kicker keeps that split too).
+ * The plate's lines from the model's banner (built on a change only).
+ * - With a kicker and a line (decay stages), the title is the text's last line.
+ * - A two-line banner without a kicker: when its second line is a title of its own (the Brute, a teammate down: review
+ *   L2), the first line is the kicker ("WAVE 3" over "BRUTE!"); otherwise (the evac banner and its pay line, the boss
+ *   enraged line) title + line, the line capitalised.
+ * - An event banner (kicker "EVENT") splits at its first " · " ("CAR ALARM · shoot it to set it off" → "CAR ALARM" /
+ *   "Shoot it to set it off"). Any other one-line banner is a title as it stands (review L1: a name may hold a "·").
  */
 export function bannerParts(text: string, kicker: string, sub: string, out: BannerParts): BannerParts {
   const nl = text.lastIndexOf("\n");
   let title: string;
   let line = sub;
+  let kick = kicker;
   if (kicker !== "" && sub !== "") title = nl < 0 ? text : text.slice(nl + 1);
   else if (nl >= 0 && kicker === "") {
-    title = text.slice(0, text.indexOf("\n"));
-    line = text.slice(text.indexOf("\n") + 1).replace(/\n/g, " · ");
+    const first = text.indexOf("\n");
+    const head = text.slice(0, first);
+    const rest = text.slice(first + 1);
+    if (ownTitle(rest)) {
+      kick = head;
+      title = rest;
+      line = "";
+    } else {
+      title = head;
+      line = cap(rest.replace(/\n/g, " · "));
+    }
   } else {
     const last = nl < 0 ? text : text.slice(nl + 1);
-    const dot = last.indexOf(" · ");
+    const dot = kicker === EVENT_KICKER ? last.indexOf(" · ") : -1;
     title = dot > 0 ? last.slice(0, dot) : last;
     line = dot > 0 ? cap(last.slice(dot + 3)) : sub;
   }
-  out.kicker = kicker.toUpperCase();
+  out.kicker = kick.toUpperCase();
   out.title = title.toUpperCase();
   out.sub = line;
   out.event = kicker === EVENT_KICKER;

@@ -153,6 +153,22 @@ Event lines come from the game's existing banner text (`events.json`), split at 
 - The decay stage lines (table above) are proposals for the designer.
 - R1 / R2 / R3 and 9.7a's Q1 are pending (not built).
 
+### Senior Developer Review (AI)
+
+Fresh light review of PR #61, 2026-11-29: **APPROVED**, no high or medium findings.
+
+- **L1 (low), fixed:** every one-line banner was split at its first " · ", so a display name with a "·" broke the title
+  ("Ana · Bo is down!" → title "ANA"). Now only event banners (kicker "EVENT") split. Test in `bannerPlate.test.ts`.
+- **L2 (low), fixed:** the two-line rule demoted a stacked second banner to the small grey line ("Wave 3\nBrute!",
+  "Wave N cleared\nBo is down!"), while master showed both big. When the second line is the Brute banner or an
+  "… is down!" line, it is now the title and the first banner its kicker ("WAVE 3" over "BRUTE!"). The decay stage's
+  stacking keeps its kicker form. Tests for both.
+- **N1 (nit), fixed:** the two-line branch's line is capitalised too ("Enraged!\nfaster, …" → "Faster, …").
+- **N2 (nit), fixed:** the dead `lootIcon` field is removed.
+- **P1 / P2 (note, no fix):** the ⚙ that covers wide banners and the loot line at 568 × 320 in the crops is the dev cheats
+  button (`DevCheats.tsx`), shown in dev builds only. Release builds have no ⚙.
+- L1 / L2 change behaviour, so they get one narrow re-review.
+
 ### File List
 
 - apps/client/src/scenes/bannerPlate.ts, bannerPlate.test.ts (new)
