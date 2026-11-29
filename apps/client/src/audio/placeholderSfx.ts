@@ -113,7 +113,7 @@ function context(): AudioContext | null {
     document.addEventListener("visibilitychange", onPageVisibility);
     if (typeof window.addEventListener === "function") {
       window.addEventListener("pagehide", onPageHide);
-      window.addEventListener("pageshow", onPageVisibility); // re-review R2: a back/forward-cache restore
+      window.addEventListener("pageshow", onPageShow); // re-review R2: a back/forward-cache restore
     }
   }
   master = ctx.createGain();
@@ -175,6 +175,9 @@ function onPageVisibility(): void {
   // running while hidden. Both calls are cheap no-ops in the matching state; the last one wins.
   if (document.hidden) void ctx.suspend().catch(() => {});
   else void ctx.resume().catch(() => {});
+}
+function onPageShow(): void {
+  if (ctx && typeof document !== "undefined" && !document.hidden && ctx.state !== "closed") void ctx.resume().catch(() => {});
 }
 function onPageHide(): void {
   if (ctx && ctx.state !== "closed") void ctx.suspend().catch(() => {});
