@@ -26,7 +26,8 @@ describe("Story 7.13 wiring (Wear it, lobby card, B18/B19)", () => {
 
   it("the lobby store sends a held look at the phase change to lobby; the room re-checks a look asked this lobby after the reload", () => {
     const l = read("apps/client/src/net/lobbyStore.ts");
-    expect(l).toMatch(/if \(room\.state\.phase === "lobby" && this\.lookOnLobby\?\.roomId === room\.roomId\) \{[\s\S]{0,120}room\.send\(C2S\.LOBBY_SET_LOOK, \{ look \}\);/);
+    expect(l).toMatch(/if \(room\.state\.phase === "lobby" && this\.lookOnLobby\?\.roomId === room\.roomId\) \{[\s\S]{0,300}if \(look === this\.lookNow\(\)\) room\.send\(C2S\.LOBBY_SET_LOOK, \{ look \}\);/); // RR2-L1
+    expect(l).toMatch(/lookNow: \(\) => string \| undefined = \(\) => deviceLook\.get\(\);/);
     expect(l).toMatch(/this\.detach\(\);\s*if \(this\.lookOnLobby\?\.roomId !== room\.roomId\) this\.lookOnLobby = null;/); // review L1
     expect(l).toMatch(/this\.lookOnLobby = null; \/\/ Story 7\.13: a Leave is for good\s*this\.detach\(\);/);
     expect(l).toMatch(/setLook\(look: string\): void \{\s*this\.lookOnLobby = null;/); // RR1-L1 (a)

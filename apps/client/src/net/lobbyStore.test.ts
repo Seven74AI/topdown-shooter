@@ -1,5 +1,5 @@
 import { createCanvas } from "@napi-rs/canvas";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { C2S, S2C, type PlayerStateView, type RunPhase, type RunStateView } from "@topdown/shared";
 import { START_HINT, START_HINT_SHORT, lobbyStore, lobbyView, parseLeftSeats, snapshotLobby, type LobbySnapshot } from "./lobbyStore";
 import type { RunConnection } from "./connection";
@@ -261,6 +261,7 @@ describe("lobbyStore", () => {
     changed();
     await tick();
     expect(lobbyStore.get().phase).toBe("results");
+    phoneLook = "v1|head:fire"; // Wear it stored it on this phone (RR2-L1)
     lobbyStore.setLookOnLobby("v1|head:riot");
     lobbyStore.setLookOnLobby("v1|head:fire"); // the last one wins
     expect(f.raw.send).not.toHaveBeenCalledWith(C2S.LOBBY_SET_LOOK, expect.anything()); // the room ignores looks in results
@@ -302,6 +303,7 @@ describe("lobbyStore", () => {
       f.state.phase = "results";
       changed();
       await tick();
+      phoneLook = "v1|head:riot";
       lobbyStore.setLookOnLobby("v1|head:riot");
       f.drop(); // the socket drops on Results (detach), then the seat comes back (Story 8.1: enterRoom → attach)
       const g = fakeRoom(next);
@@ -320,6 +322,12 @@ describe("lobbyStore", () => {
     }
   });
 
+  /** Story 7.13 RR2-L1: the phone's current look as these tests set it (the device copy is not in Node). */
+  let phoneLook: string | undefined;
+  beforeEach(() => {
+    phoneLook = undefined;
+    lobbyStore.lookNow = () => phoneLook;
+  });
   /** Story 7.13 RR1-L1 helpers: join `id` with my seat; move the room to `phase` (one snapshot). */
   const join = async (id = "ABCD", phase: RunPhase = "lobby") => {
     const f = fakeRoom(id);
@@ -340,6 +348,7 @@ describe("lobbyStore", () => {
 
   it("Story 7.13 RR1-L1: the reviewer's scenario — Wear it A, drop, re-join the room already in the lobby, pick B, run 2 → A is never sent after B", async () => {
     const a = await join("ABCD", "results");
+    phoneLook = "A";
     lobbyStore.setLookOnLobby("A");
     a.f.drop(); // connection_lost on Results: the look is kept for the re-join
     const b = await join("ABCD", "lobby"); // re-join by code: the room went Back to lobby meanwhile
@@ -349,6 +358,19 @@ describe("lobbyStore", () => {
     await b.to("results");
     await b.to("lobby");
     expect(b.looks()).toEqual(["A", "B"]); // B is the last word: nothing stale after run 2
+    lobbyStore.leave();
+  });
+
+  it("Story 7.13 RR2-L1: a look saved in the editor away from the room (no setLook) wins: the held look is not sent on the re-join", async () => {
+    const a = await join("ABCD", "results");
+    phoneLook = "A";
+    lobbyStore.setLookOnLobby("A");
+    a.f.drop(); // connection_lost on Results
+    phoneLook = "B"; // the start screen's editor saved B (7.10: the device copy), never through setLook
+    const b = await join("ABCD", "lobby");
+    await b.to("build");
+    await b.to("lobby");
+    expect(b.looks()).toEqual([]);
     lobbyStore.leave();
   });
 

@@ -21,6 +21,7 @@ import { LinkMonitor, linkStore, type LinkRoom } from "./linkMonitor";
 import { seatStore } from "./seatStore";
 import { rewardsStore } from "./rewardsStore";
 import { clientLog, runContext } from "../debug/clientLog";
+import { deviceLook } from "./deviceLook";
 
 /**
  * Story 7.2 (D4, re-review 2 N-RR2-2): how long a Leave mid-run keeps the socket open for its `run.rewards`. A bank
@@ -185,6 +186,8 @@ class LobbyStore {
    * Leave and by attaching a different room.
    */
   private lookOnLobby: { roomId: string; look: string } | null = null;
+  /** Story 7.13 RR2-L1: this phone's current look (7.10's copy, written by the editor and by Wear it); tests replace it. */
+  lookNow: () => string | undefined = () => deviceLook.get();
   private unwatch: (() => void) | null = null;
   private readonly listeners = new Set<Listener>();
   /** Story 8.1: the current room's link (watchdog, drop, takeover); null without `rejoin`. */
@@ -262,7 +265,8 @@ class LobbyStore {
       if (room.state.phase === "lobby" && this.lookOnLobby?.roomId === room.roomId) {
         const { look } = this.lookOnLobby;
         this.lookOnLobby = null;
-        room.send(C2S.LOBBY_SET_LOOK, { look });
+        // RR2-L1: only while it is still this phone's look (an editor save elsewhere, or a reused room code, drops it)
+        if (look === this.lookNow()) room.send(C2S.LOBBY_SET_LOOK, { look });
       }
     };
     // Several callbacks fire per patch; snapshot once.
