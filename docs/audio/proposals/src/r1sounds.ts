@@ -13,7 +13,7 @@ interface Buf { b: AudioBuffer; ls: number; le: number }
 const bufs = new Map<string, Buf>();
 const pending = new Map<string, Promise<void>>();
 /** Fetches and decodes a clip once (shared by every context: AudioBuffers are not tied to one). */
-export function load(c: BaseAudioContext, file: string, base = ""): Promise<void> {
+export function load(c: BaseAudioContext, file: string, base = "r1/"): Promise<void> {
   if (bufs.has(file)) return Promise.resolve();
   let p = pending.get(file);
   if (!p) {
@@ -31,7 +31,7 @@ export function load(c: BaseAudioContext, file: string, base = ""): Promise<void
   return p;
 }
 export function allFiles(): string[] { return Object.values(MAN).flatMap((v) => v.map((x) => x.file)); }
-export function loadAll(c: BaseAudioContext, base = "", onEach?: () => void): Promise<void> {
+export function loadAll(c: BaseAudioContext, base = "r1/", onEach?: () => void): Promise<void> {
   return Promise.all(allFiles().map((f) => load(c, f, base).then(() => onEach?.()))).then(() => undefined);
 }
 export function ready(slot: string, cand: Cand): boolean { const f = MAN[slot]?.[cand === "A" ? 0 : 1]?.file; return !!f && bufs.has(f); }

@@ -87,7 +87,7 @@ function soundTest(btn: HTMLElement): void {
   const o = c.createOscillator(), g = c.createGain();
   o.frequency.value = 440;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.02); g.gain.setValueAtTime(0.3, t + 0.95); g.gain.linearRampToValueAtTime(0.0001, t + 1);
-  o.connect(g).connect((G as Graph).master); o.start(t); o.stop(t + 1.05);
+  o.connect(g).connect(clip((G as Graph).master, 1.05).g); o.start(t); o.stop(t + 1.05); // Stop all cuts it too
   btn.classList.add("on"); setTimeout(() => btn.classList.remove("on"), 1100);
   const show = () => { $("#testinfo").textContent = `Audio: ${c.state} · ${c.sampleRate} Hz · iOS sound session: ${sessionSet} · helper audio: ${silentEl && !silentEl.paused ? "playing" : "not playing"}`; };
   show(); setTimeout(show, 400);
