@@ -1,6 +1,6 @@
 # Story 9.7b: Build mode in B1 (Meaning edge)
 
-Status: review
+Status: done
 
 Second slice of Story 9.7 (UI art): the **build-mode group**, in the designer's pick **B1 Meaning edge**
 (`docs/art/photoreal-decisions.md` › "Page 2, build mode: B1 Meaning edge", 2026-11-29, "B1", no changes asked), in the
@@ -195,3 +195,9 @@ state, no per-frame work, and the reviewer measured build mode's frame time mast
 - tools/checks/hudPlatesWiring.test.ts (review M1)
 - _bmad-output/implementation-artifacts/deferred-work.md (review L2)
 - _bmad-output/implementation-artifacts/sprint-status.yaml, 9-7b-build-mode-b1.md
+
+### Main session close-out (2026-11-29)
+
+- The re-review L1-a fix c62a2d4 (pending-upgrade label "Upgrading…" → "Upgrade…", 69 px on the 78 px plate; tests
+  updated) was checked by the main session: diff read, no other "Upgrading" left in apps/tools/packages. PR #60 merged as
+  ea3ff76 (CI run 46226072802 green).

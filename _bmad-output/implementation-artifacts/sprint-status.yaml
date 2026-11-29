@@ -217,7 +217,7 @@ development_status:
   9-6-effects: done  # RE-BASED 2026-11-28 (correct-course photoreal FX): the effects FOUNDATION (FX atlases, loader/fallback, fxKit, one ?fx=low source, perf harness); first of the group-5 stories
   9-7-ui-art: in-progress  # photoreal via proposal pick, from Lumen LF5; page 1 (in-play HUD) = 9-7a
   9-7a-in-play-hud-h1: done  # 2026-11-29: PR #59 merged (b5f9397) after light review + 1 narrow re-review; Ready centred (designer); H1 Lumen field plates (designer 2026-11-29)
-  9-7b-build-mode-b1: review  # B1 Meaning edge (designer 2026-11-29)
+  9-7b-build-mode-b1: done  # 2026-11-29: PR #60 merged (ea3ff76) after light review + 1 narrow re-review; L1-a text fix checked by the main session  # B1 Meaning edge (designer 2026-11-29)
   9-8-ambience-and-audio-buses: backlog  # shrunk (readiness Q2): 3 buses, Breakdown loop, rain beds, 10.1 volumes; depends on 10.1
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: backlog
