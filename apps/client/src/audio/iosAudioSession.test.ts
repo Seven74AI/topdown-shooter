@@ -56,7 +56,14 @@ function fakeDoc() {
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15";
 const DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
-const urls = () => ({ data: "data:audio/wav;base64,AAAA", blob: "blob:silent" });
+let blobsMade = 0;
+const urls = () => ({
+  data: "data:audio/wav;base64,AAAA",
+  blob: () => {
+    blobsMade++;
+    return "blob:silent";
+  },
+});
 
 function deps(ua: string, withSession: boolean, d = fakeDoc()): { deps: IosAudioDeps; d: ReturnType<typeof fakeDoc>; session: { type: string } | undefined } {
   const session = withSession ? { type: "auto" } : undefined;
@@ -64,7 +71,10 @@ function deps(ua: string, withSession: boolean, d = fakeDoc()): { deps: IosAudio
   return { deps: { nav, doc: d.doc, silentUrls: urls }, d, session };
 }
 
-afterEach(() => resetIosAudioSessionForTest());
+afterEach(() => {
+  resetIosAudioSessionForTest();
+  blobsMade = 0;
+});
 
 describe("primeIosAudioSession", () => {
   it("sets audioSession.type to playback when present, and skips quietly when absent", () => {
@@ -92,6 +102,7 @@ describe("primeIosAudioSession", () => {
     expect(a.d.made.length).toBe(1);
     expect(el.plays, "already playing: no new play() per tap").toBe(1);
     expect(a.d.listeners.length, "one visibility listener").toBe(1);
+    expect(blobsMade, "review N2: no blob URL unless the data: URL is refused").toBe(0);
   });
 
   it("pauses while the tab is hidden, plays again on return; a tap while hidden does not start it", () => {
@@ -132,6 +143,11 @@ describe("primeIosAudioSession", () => {
     const el = d.made[0] as FakeAudio;
     expect(el.src).toBe("blob:silent");
     expect(el.plays).toBe(2);
+    expect(blobsMade).toBe(1);
+    primeIosAudioSession(a.deps); // refused again: the blob is tried once, never re-made
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(blobsMade).toBe(1);
   });
 
   it("review M1: AbortError (paused while hidden) and NotAllowedError (no gesture) never swap to the blob or play hidden", async () => {

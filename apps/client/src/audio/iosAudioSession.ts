@@ -15,12 +15,21 @@ type AudioSessionNav = Navigator & { audioSession?: { type: string } };
 export interface IosAudioDeps {
   nav: AudioSessionNav | undefined;
   doc: Document | undefined;
-  /** Makes the silent clip's URL (a data: WAV; a blob: URL is the fallback if it will not play). */
-  silentUrls?: () => { data: string; blob: string };
+  /**
+   * Makes the silent clip's URL: a data: WAV, and a maker for the blob: URL fallback (review N2: made only when the
+   * data: URL is refused; "" when blob URLs are missing).
+   */
+  silentUrls?: () => SilentUrls;
 }
 
 let el: HTMLAudioElement | null = null;
-let urls: { data: string; blob: string } | null = null;
+interface SilentUrls {
+  data: string;
+  blob: () => string;
+}
+let urls: SilentUrls | null = null;
+/** The blob: URL once made (review N2: revoked when the helper is reset). */
+let blobUrl = "";
 let listening = false;
 let deps: IosAudioDeps | null = null;
 
@@ -33,7 +42,7 @@ export function isIosLike(nav: Navigator | undefined): boolean {
 }
 
 /** 0.5 s of 8-bit mono silence at 8 kHz as a WAV (about 4 KB, made once). */
-function makeSilentUrls(): { data: string; blob: string } {
+function makeSilentUrls(): SilentUrls {
   const n = 4000;
   const rate = 8000;
   const b = new Uint8Array(44 + n);
@@ -57,12 +66,13 @@ function makeSilentUrls(): { data: string; blob: string } {
   b.fill(128, 44);
   let bin = "";
   for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i] as number);
-  let blob = "";
-  try {
-    blob = URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
-  } catch {
-    /* no blob URLs: the data: URL alone */
-  }
+  const blob = (): string => {
+    try {
+      return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+    } catch {
+      return ""; // no blob URLs: the data: URL alone
+    }
+  };
   return { data: "data:audio/wav;base64," + btoa(bin), blob };
 }
 
@@ -77,8 +87,10 @@ function play(): void {
         // unsupported source, never for AbortError (a pause() while hidden) or NotAllowedError (no gesture), and
         // never while hidden.
         if ((e as { name?: string } | null)?.name !== "NotSupportedError" || deps?.doc?.hidden) return;
-        if (el && urls?.blob && el.src !== urls.blob) {
-          el.src = urls.blob;
+        if (!el || !urls || blobUrl) return; // the blob: URL is tried once
+        blobUrl = urls.blob();
+        if (blobUrl) {
+          el.src = blobUrl;
           void el.play()?.catch(() => {});
         }
       });
@@ -128,11 +140,14 @@ export function primeIosAudioSession(d: IosAudioDeps = defaultDeps()): void {
   }
 }
 
+/** Review N1: the real navigator / document, made once (no object per tap). */
+let realDeps: IosAudioDeps | null = null;
 function defaultDeps(): IosAudioDeps {
-  return {
+  realDeps ??= {
     nav: typeof navigator !== "undefined" ? (navigator as AudioSessionNav) : undefined,
     doc: typeof document !== "undefined" ? document : undefined,
   };
+  return realDeps;
 }
 
 /** Tests only: forget the element and the listener. */
@@ -140,6 +155,15 @@ export function resetIosAudioSessionForTest(): void {
   if (listening) deps?.doc?.removeEventListener("visibilitychange", onVisibility);
   el = null;
   urls = null;
+  if (blobUrl) {
+    try {
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      /* fake URLs in tests */
+    }
+  }
+  blobUrl = "";
+  realDeps = null;
   listening = false;
   deps = null;
 }
