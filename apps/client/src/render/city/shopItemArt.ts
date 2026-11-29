@@ -32,10 +32,10 @@ function settle(next: ShopArtState): void {
   for (const l of [...listeners]) l();
 }
 
-/** Starts fetching the atlas image once per page (browser only; no-op when this build ships no `shop` atlas). */
+/** Starts fetching the atlas image once per page; "failed" at once (today's icons) without a browser image or a `shop` atlas. */
 export function loadShopArt(): void {
-  if (state !== "idle" || typeof Image === "undefined") return;
-  const url = fxAtlasUrl(SHOP_ART_FAMILY);
+  if (state !== "idle") return;
+  const url = typeof Image === "undefined" ? null : fxAtlasUrl(SHOP_ART_FAMILY);
   if (!url) {
     settle("failed");
     return;

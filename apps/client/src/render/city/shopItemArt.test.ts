@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type * as Phaser from "phaser";
 import { CONSUMABLE_ICON_FRAMES, CONSUMABLE_ICON_TEXTURE } from "./consumableIcons";
 import { GEAR_ICON_FRAMES, GEAR_ICON_TEXTURE } from "./gearIcons";
-import { fitIcon, hudItemArt, resetShopArtForTests, shopArtState, shopArtUrl } from "./shopItemArt";
+import { fitIcon, hudItemArt, loadShopArt, resetShopArtForTests, shopArtState, shopArtUrl } from "./shopItemArt";
 import { rowsBelow } from "../../ui/ShopScreen";
 
 /** A fake image: just the parts `fitIcon` touches. */
@@ -48,6 +48,11 @@ describe("Story 9.7e: the shop pictures on the HUD and in the DOM", () => {
     expect(shopArtState()).toBe("idle");
     expect(shopArtUrl("fx_shop_item_medkit_a")).toBeNull();
     expect(shopArtUrl(null)).toBeNull();
+  });
+
+  it("review N1: without a browser image the load settles as failed at once (today's icons, never a lasting blank)", () => {
+    loadShopArt();
+    expect(shopArtState()).toBe("failed");
   });
 
   it("F4: rowsBelow counts the rows hidden at or below the column's foot; none once scrolled to the bottom", () => {

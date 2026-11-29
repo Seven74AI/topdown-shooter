@@ -16,13 +16,14 @@ function TierMark({ level }: { level: number }) {
 }
 
 /**
- * Story 9.7e: an item's picture — the relit object from the `shop` atlas; nothing for the moment the atlas image is
- * decoding (the art box keeps its size); today's icon when the item has no atlas frame or the atlas did not load.
+ * Story 9.7e: an item's picture — the relit object from the `shop` atlas; nothing for the moment before and while the
+ * atlas image is decoding (the art box keeps its size); today's icon when the item has no atlas frame or the atlas did not load.
  */
 function artFor(frame: string | null, today: () => string | null): string | null {
   const url = shopArtUrl(frame);
   if (url) return url;
-  return frame !== null && shopArtState() === "loading" ? null : today();
+  const st = shopArtState();
+  return frame !== null && (st === "loading" || st === "idle") ? null : today(); // review N1: idle = not started yet (first render)
 }
 
 /** Story 9.7e (F4): how many rows of the scrolling column are hidden at or below its foot (0 at the bottom). */
