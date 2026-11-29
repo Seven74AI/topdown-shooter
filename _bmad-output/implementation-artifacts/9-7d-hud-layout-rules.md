@@ -452,3 +452,23 @@ jitter** (`dangerPanel.ts` › `placeDangerPanel`, the `now |= 1 << i` line).
 - The GR6 fallback in the Q1 row.
 - A Results / restart while held, in the browser (checked by code only).
 - Real phones.
+
+### Re-review 1 fixes (builder, 2026-11-29)
+
+- **RR1-M1** (`6b98f46`): `placeDangerPanel` now keeps one hold mask per rect.
+  - `stepped` is set only by the panel's own hits, `plateStepped` only by the plate's.
+  - A plate resting inside a button's hold margin (dx = 0) no longer keeps the panel's hold on, which made the panel
+    re-enter with the wider test and alternate 150 px.
+  - New test "RR1-M1 repro":
+    - Covers the reviewer's five bearings (640 × 360 336.61°, 800 × 360 337.53° / 344.57°, 844 × 390 343.92° / 350.78°;
+      insets 44/44/0/21), every plate + its 5 px bar.
+    - Each bearing is reached by a 0.01° sweep from 3.4° below and from above, then ±0.005° jitter for 60 frames: at
+      most one jump. The old code gives 59 jumps (from above).
+  - The D4 sweep now runs stateful 0.01° sweeps up and down for every plate. At every jump, it jitters ±0.005° for
+    40 frames from that exact state (a copy): at most one jump.
+  - With the old code, 8 of 26 D4 cases fail.
+- **RR1-L1** (`9549e63`): `placeAttackPlate` keeps the plate's side (`AttackPlace.vertical`, the last frame's) until the
+  panel is `PLATE_SIDE_HOLD_CSS_PX` = 8 px past the screen's diagonal.
+  - The D4 sweep now counts any jump over 12 px, so a ~24 px side flip counts.
+  - Without the hold, 3 cases fail, including 568 × 320 at 321.02° (39 jumps).
+- `hudLayout.test.ts`: 273 tests pass; the slowest test takes 5.5 s.
