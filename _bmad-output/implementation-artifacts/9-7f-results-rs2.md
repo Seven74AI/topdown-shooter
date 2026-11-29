@@ -202,3 +202,46 @@ they claim. Four lows to fix (L1 to L4); the nits are optional.
 Real phones (iOS safe-area env values, Android Chrome); the actual Report send (network); a Results with `cityCode` set by
 Story 11.7 (no writer yet); the designer's confirmation of RS1-team-first (main session owns it); PR #63's CI run (not checked
 by me).
+
+### Re-review 1 (narrow, fix commits only)
+
+**Scope:** commits on story-9-7f since 20d1e42, head 4caeb84 (master with 9.7e merged in): dd68818 L1, f0adcfc L2, 017303f L3,
+b81a17a N4, 2f97fe9 L4, a8363d0 N1, 30f51d2 N3. I tried to break each fix. No fresh full gate.
+
+**Verdict: CHANGES (2 lows, both from N3).** L1–L4, N1 and N4 hold.
+
+- **RR1-L1 (low, created by N3 30f51d2): a short Results that fits shows a scroll cue ("END").** With the plate sized to its
+  content, the scroll region can end up 1–2 px shorter than its content (sub-pixel heights), and `scrollCue` only allows +1.
+  *Probe:* online wipe, 2 players, nothing found, 1920 × 1080: scroll `clientHeight 225 / scrollHeight 227`, last child's bottom
+  at 225.4, no margins → the cue `data-cue="end"` shows in its 24 px strip on a plate that has room to spare (screenshot
+  checked). F3 says nothing when it fits. Plainest is 135 / 136, which only just passes. The DOM test misses it because it never
+  checks for no cue. *Fix:* allow a few px in `scrollCue` (e.g. `scrollHeight <= clientHeight + 3` → "none", with the same
+  tolerance for "end"), or round the scroll region's height up. Then add a DOM assert: no cue when the plate is shorter than the
+  safe area.
+- **RR1-L2 (low, created by N3): the plate jumps when the rewards arrive, and the buttons move with it.** The plate is centred
+  and as tall as its content, so when Saving… turns into the rewards the whole plate re-centres. *Probe:* 2-player online run,
+  Saving… → saved + 1 new item. At 1920 × 1080 the head goes from y 403 to 339 and Report / Back to lobby from 633 to 697. At
+  844 × 390 the head goes from 58 to 21 and the buttons from 288 to 325 (37 px). An online wipe has no dawn, so Results usually
+  shows Saving… first. A tap aimed at Back to lobby just as the rewards land can hit the content instead. *Fix (main session /
+  designer to pick):* keep the foot still: anchor the plate to the bottom of the safe area (`align-items: flex-end`) or give it
+  a min-height that covers the usual saved content. Alternatively, accept the jump only on large screens and keep
+  `align-items: stretch` below some height (e.g. ≤ 500 px).
+
+**Fixes checked (citation or probe each):**
+
+| Fix | Check |
+|---|---|
+| L1 dd68818 `rookieX` from `cfg.rookieLift.multiplier` | `rewardsModel.ts` `rookieX: rewards.rookie ? \`× ${cfg.rookieLift.multiplier}\` : ""`; ResultsScreen draws `{view.rookieX}`; test proves × 3 with a × 3 cfg and "" without the bonus. Earlier probe showed "× 2" drawn. OK |
+| L2 f0adcfc per-row kicker / name | `splitItemLine` removed; every row in `metaRows` sets `kicker` / `name` from its parts; test has "Bo: K" → kicker "Bo: K found", name "Teddy bear". Rows checked: new item, found, own Collector, lost (kicker "" + name = the failed line), teammate find, teammate Collector, "A teammate" fallback (kicker "A teammate found"), slot ≥ 4 (no colour). Unlocks / districts / the lockedUsed line are not item rows (separate render, unchanged). No row is left with a wrong kicker or name. OK |
+| L3 017303f teammate Collector kicker | `kicker: \`${who} found\`, name: "The bag"`; `slot` kept → kicker coloured (test asserts slot 1). OK |
+| N4 b81a17a | own Collector name "You have every surprise item"; `text` unchanged (tests / screen readers). OK |
+| L4 2f97fe9 Report card holds the keyboard | Probes at 800 × 360. Open → focus in the textarea, `.results.rw.inert === true`. Tab ×8 and Shift+Tab ×8 cycle textarea → Send → Cancel → BODY (the browser's own stop) and never reach Results. A click on Back to lobby's spot hits the modal backdrop: no `lobbyReturn` request, card stays. A new Results while open → card gone, `inert` false and no attribute, focus on Report. Report open → start screen → Results again → no card, not inert. Cancel → not inert, focus on Report. A re-render while open (account store push) keeps focus and the typed note. OK |
+| N1 a8363d0 | new "online wipe, nothing found or unlocked" case asserts `groups == ["supplies"]` and no unlock line at all 10 frames. OK |
+| N3 30f51d2 | Pinned head / foot and scrolling hold at 568 × 320 … 1920 × 1080 with and without insets for busiest / plainest / online wipe: plate inside the safe area and centred; head and foot inside the plate; scroll + cue never over the foot; overflowing content ⇒ plate at full safe-area height (all 27 frames). But RR1-L1 and RR1-L2 above. |
+| 9.7e merge into this branch | `ResultsScreen.tsx`, `rewardsModel.ts`, `uiState.ts`, `tools/checks/results*` unchanged between 54d892d and 4caeb84. The overlay.css Results section is byte-identical. No rule outside it that names `rw-` / `results` / `game-over` was added. The only new non-shop selector is `@container shop-col`. Results unchanged. |
+
+**Ran:** `resultsDomLayout` + `wearItDomLayout` + `installHintDomLayout`: 97 / 97 passed (Chromium). `rewardsModel`,
+`rewardsMeta`, `resultsLayoutCss`, `accountUpgradeWiring`, `rewardsWiring`: 46 / 46 passed. Client typecheck clean. Own
+Playwright probes on Vite port 5391.
+
+**Not verified:** real phones. Whether the rewards arrive after Results shows on a real server (I assume they do on a wipe).
