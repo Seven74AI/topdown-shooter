@@ -124,3 +124,15 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 - **9.7b L2 (low, older than this PR) · the pinned item chip's text at 800 × 360:** "↩ CARRY · WOOD BARRICADE" shrinks
   to fit the 160 px chip, to about 12 px (master: about 11 px), under the 14 px rule. Not changed in 9.7b. Owner: the
   next build-mode HUD change (e.g. a shorter pinned text such as "↩ CARRY", or a wider chip where the layout allows).
+
+## From Story 9.7c (re-review round 1, 2026-11-29; owner: the next story that touches banners / bannerPlate.ts)
+
+- **N-a (nit):** two teammates down in one tick ("Bo is down!\nAna is down!") → kicker BO IS DOWN! / title ANA IS DOWN!
+  (Bo shrinks to the small kicker). Both still show. Fix: never turn a down head into the kicker.
+- **N-b (test gap):** the N1 capitalisation test uses a made-up "Enraged!\nfaster, …" instead of BOSS_ENRAGED_BANNER and
+  the EVAC banner; assert on those constants.
+- **Older (before 9.7c):** an event banner stacked with a down / Brute in the same tick loses its EVENT kicker, amber colour
+  and foot line (stackBanner, GameScene.ts:1218, passes kicker "" and colour ""); a third banner in one tick replaces a
+  stacked pair (wave cleared + stage + down → only the down plate, the stage plate is lost).
+- **Pending designer answers (not built):** page 3 layout rules R1–R3; Q1 (HP plate at 568 with Burning + 4–5 gear);
+  the five decay-stage lines are shipped as the builder wrote them, awaiting the designer's OK.

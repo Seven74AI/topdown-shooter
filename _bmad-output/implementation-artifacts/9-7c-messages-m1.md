@@ -1,6 +1,6 @@
 # Story 9.7c: Centre messages in M1 (Plate banner)
 
-Status: review
+Status: done
 
 Third slice of Story 9.7 (UI art): the **messages group**, in the designer's pick **M1 Plate banner**
 (`docs/art/photoreal-decisions.md` › "Page 3, messages and warnings: M1 Plate banner", 2026-11-29, "M1"), in the H1
@@ -176,3 +176,9 @@ Fresh light review of PR #61, 2026-11-29: **APPROVED**, no high or medium findin
 - tools/checks/lootBagWiring.test.ts
 - docs/art/9-7-hud/verify/m1-*.jpg
 - _bmad-output/implementation-artifacts/sprint-status.yaml, 9-7c-messages-m1.md
+
+### Main session close-out (2026-11-29)
+
+- Re-review round 1 of 02252c8 was CLEAN; its nits (N-a, N-b) and two older stacking issues went to deferred-work
+  ("From Story 9.7c"). PR #61 merged as 13f9a8f (CI run 46230460948 green). The five decay-stage lines ship as written and
+  wait for the designer's OK.
