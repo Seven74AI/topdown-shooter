@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RunRewards } from "@topdown/shared";
+import { PROGRESSION, type RunRewards } from "@topdown/shared";
 import { RESULTS_ORDER, REWARD_GROUPS, REWARDS_TEXT, RW_BTN_H, RW_BTN_W, RW_CUE_H, RW_MAX_W, RW_REPORT_W, RW_TEXT_PX, layoutResults, rewardsView, scrollCue, splitItemLine, type Box } from "./rewardsModel";
 
 /** Story 7.2 (AC 5, brief 26, R9): the Run rewards panel's content and the Results layout. */
@@ -135,6 +135,13 @@ describe("Story 9.7f: the Rookie bonus line (F4), the item line split (7.13 L2),
     expect(rewardsView(msg(), true, 2207).rookieAmount).toBe("");
     expect(rewardsView(msg({ rookie: true, total: 100 }), true, 2207).rookieAmount).toBe("+0"); // never negative
     expect(rewardsView(null, true, 2207).rookieAmount).toBe("");
+  });
+
+  it("review L1: the Rookie chip reads the balance's multiplier (no inline × 2)", () => {
+    expect(rewardsView(msg({ rookie: true, total: 480 }), true, 2207).rookieX).toBe("× 2");
+    const cfg = { ...PROGRESSION.supplies, rookieLift: { ...PROGRESSION.supplies.rookieLift, multiplier: 3 } };
+    expect(rewardsView(msg({ rookie: true, total: 720 }), true, 2207, cfg).rookieX).toBe("× 3");
+    expect(rewardsView(msg(), true, 2207).rookieX).toBe("");
   });
 
   it("7.13 L2: a line splits at its first ': ' into kicker and name; a line without one is all name", () => {

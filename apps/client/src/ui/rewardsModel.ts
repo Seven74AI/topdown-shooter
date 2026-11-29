@@ -37,6 +37,8 @@ export interface RewardsView {
   readonly rookie: boolean;
   /** Story 9.7f (F4): the Rookie bonus line's amount, "+2,000" = the run total minus the other lines ("" no bonus). */
   readonly rookieAmount: string;
+  /** Review L1: the Rookie bonus chip, "× 2" from the balance (`supplies.rookieLift.multiplier`; "" no bonus). */
+  readonly rookieX: string;
   /** The account's Supplies after this run, "1,240" (saved only). */
   readonly total: string;
   /** The status line for every state but `saved` ("" when saved). */
@@ -121,7 +123,7 @@ export const REWARD_GROUPS = ["supplies", "items", "unlocks", "nudge"] as const;
  * `rewards` null = not arrived yet ("Saving…"); a message whose seed is not this run's is treated as not arrived.
  */
 export function rewardsView(rewards: RunRewards | null, online: boolean, seed: number, cfg = PROGRESSION.supplies, nameOf: (slot: number, seatId?: string) => string = () => ""): RewardsView {
-  const none = { headline: "", lines: [] as RewardLine[], rookie: false, rookieAmount: "", total: "", note: "", groups: REWARD_GROUPS, unlockLine: "", items: [] as ItemRow[], unlocks: [] as UnlockRow[] };
+  const none = { headline: "", lines: [] as RewardLine[], rookie: false, rookieAmount: "", rookieX: "", total: "", note: "", groups: REWARD_GROUPS, unlockLine: "", items: [] as ItemRow[], unlocks: [] as UnlockRow[] };
   if (!online) return { ...none, state: "practice", status: REWARDS_TEXT.practice };
   if (rewards === null || rewards.seed !== seed) return { ...none, state: "saving", status: REWARDS_TEXT.saving };
   // Story 7.4 (K7): the hint shows whatever the bank did (an unsaved player can still unlock it later).
@@ -147,6 +149,7 @@ export function rewardsView(rewards: RunRewards | null, online: boolean, seed: n
     lines: shown.map((x) => ({ ...x, frac: x.amount / max })),
     rookie: rewards.rookie,
     rookieAmount: rewards.rookie ? lineAmount(Math.max(0, rewards.total - (l.waves + l.boss + l.extract + l.endless + l.endlessBoss))) : "",
+    rookieX: rewards.rookie ? `× ${cfg.rookieLift.multiplier}` : "",
     total: formatSupplies(rewards.newTotal),
     status: "",
     // Review L4 / re-review N-R2: a Leave before wave 1 started (leftWave 0) still says when it banked.

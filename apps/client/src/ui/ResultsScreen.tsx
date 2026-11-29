@@ -319,7 +319,7 @@ export function RunRewardsCard({
                   // Story 9.7f (owned bug + F4): the Rookie bonus is its own line — never on the TOTAL row
                   <li class="rw-line rw-line--rookie" data-testid="rookie-badge">
                     <span class="rw-line__label">Rookie bonus</span>
-                    <span class="rw-rookie__x">× 2</span>
+                    <span class="rw-rookie__x">{view.rookieX}</span>
                     <span class="rw-line__amount">{view.rookieAmount}</span>
                   </li>
                 ) : null}
