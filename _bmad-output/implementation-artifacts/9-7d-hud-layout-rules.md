@@ -164,3 +164,125 @@ notices were set on the HUD model.
 - tools/checks/heldChipsCss.test.ts
 - docs/art/9-7-hud/verify/r1r3-*.jpg, r2-*.jpg, r3-*.jpg, q1-a-*.jpg (new)
 - _bmad-output/implementation-artifacts/9-7d-hud-layout-rules.md (this file), sprint-status.yaml, deferred-work.md
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh review session, 2026-11-29. One checker (Acceptance Auditor + Edge Case Hunter combined), on story-9-7d
+92ec04f merged locally with master fb8b11d (not pushed).
+
+**Verdict: CHANGES** (one medium; the lows can land with it or be checked by the main session).
+
+### Gate and tests
+
+- `gate:fast` on the merged tree (VITEST_MAX_WORKERS=3): green. 591 files, 5724 tests passed, 58 skipped. Typecheck, lint and
+  `release:check` green.
+- The touched checks: `hudLayout.test.ts`, `heldChipsCss`, `lootBagWiring` and `noUnregisteredTextures` pass (201 tests).
+- Probes (a scratch copy of `hudLayout.test.ts`, deleted afterwards):
+  - R1 at 0.01° steps: 36 000 bearings × 6 sizes × 4 insets. The panel never touches ☰, ping, swap or quick-use, and never
+    leaves the safe area.
+  - R3: 779 112 cases (widths 568…1920 in 13 px steps, heights 320…1080, 3 inset sets, every mode, plate widths 60…600
+    in 7 px steps, a 260 px weapon block): 0 overlaps, 0 outside the safe area, 0 placed in the top 30 %.
+  - Loot-line drawn width: see L2.
+
+### Findings
+
+**M1 (medium): the DANGER panel jumps back and forth between two places at a threshold bearing (R1)**
+(`apps/client/src/scenes/dangerPanel.ts:78-90`).
+- The cause: the step is all or nothing. When the footprint's height range starts to overlap a button (plus the 6 px gap),
+  the panel moves at once from the screen edge to the far side of the button pair. That is 175–208 CSS px (2–3 places
+  per turn of the bearing, at every size).
+- Checked in Chromium (568 × 320, DPR 2, wave 10, swap shown, Game paused, `bossX/Y` set each frame):
+  - With the bearing swinging ±0.005° around 29.075°, `bossHud.panel.x` went 958, 767, 958, 767, … (canvas px): a
+    96 CSS px jump on every frame.
+  - In play, this happens when the player strafes while the boss sits near that bearing.
+- Minimal fix: hysteresis.
+  - Remember in `DangerPlace` which buttons the panel stepped past last frame (a bit mask).
+  - For those buttons, widen the height test by about 8 CSS px, so the panel steps back only once it is clearly clear.
+  - Add a test that swings the bearing across each threshold at 0.01° and allows one switch per crossing direction.
+  - An eased slide of x would also hide the jump, but it is more code.
+
+**L1 (low, pre-existing, made smaller by this story): the attack plate is not in R1's footprint**
+(`BossHud.ts` plate placement after `placeDangerPanel`).
+- The SLAM / CHARGE / THROW plate and its time bar sit next to the panel, toward the centre. They are not part of the
+  footprint.
+- Bearings where the slam plate lands on swap or quick-use:
+
+  | Screen | Insets | Master | This branch |
+  | --- | --- | --- | --- |
+  | 568 × 320 | 44 / 21 | 10 068 / 36 000 | 6 557 / 36 000 |
+  | 568 × 320 | none | 4 989 | 1 096 |
+  | 844 × 390 | any | ≈ 5 000 | 16 |
+  | 1280 × 720 | any | 1 800 | 0 |
+
+- The AC names the panel only. Designer question: should the plate be included?
+- Fix if yes: add the plate's rect (same side rule) to the footprint passed to `placeDangerPanel`.
+- Also seen in Chromium: at 568 × 320 the panel and its chevrons can sit on the weapon block. The weapon block is not in
+  R1's list, so this is not a fail; it is a note for the designer.
+
+**L2 (low): unlisted change, and the loot plate can run into the right inset**
+(`HudScene.ts` › `drawLootIcon`, `ts = min(1, r.scale × 18 / 14)` and `drawnW`).
+- The loot text is now drawn at `ts` ≥ the layout's scale, and the plate widens to fit what is drawn.
+- This change is in no task line and no completion note (E8-A3).
+- Where the layout narrowed the line to fit the width, the wider plate goes past `maxRight`. Probe: 568 × 320 with 44 px
+  side insets, a longest name (tail ≈ 300 px at 14 px), layout scale 0.95, text drawn at 1.0: the plate's right edge is at
+  537 px, past the safe edge at 524 px. Shorter tails (≤ 240 px) are fine.
+- Minimal fix: when `drawnW > r.w`, shift the plate and the text left by `min(0, maxRight − (r.x + drawnW))`, or cap `ts`
+  at what fits. Record the change in the story.
+
+**L3 (low, §5): small allocations every frame** (`HudScene.ts` › `fillDangerKeep`).
+- `this.buttons.get(id)` runs `rects.find((b) => b.id === id)`: 4 closures per frame while the HUD runs.
+- Fix: keep the 4 `ButtonRect` references from `create` (the objects are stable), or loop over `buttons.count` / `at(i)`
+  as `fillNoticeKeep` does.
+
+**L4 (info): Q1 with a dead Behemoth.** `bossOn = bossState !== NONE`. `DEAD` lasts until the build start, so after a
+kill the gear row stays beside until the build phase, even though the boss bar faded out long before. That is still one
+switch, so it never flickers. Fine as built if "its end" means the build start; otherwise use `bossVisible || arrivalBanner`.
+
+### E8-A3 claim checks
+
+| Claim | Check |
+| --- | --- |
+| T1 `placeDangerPanel` with 4 reused rects (`fillDangerKeep`) | `HudScene.ts` `dangerKeep` + `fillDangerKeep`; `BossHud.draw(…, keep, keepCount)` → `placeDangerPanel`. Yes (L3: `get` closures). |
+| T2 `layoutLootLine(…, banner)` after the boss bar | `hudTopLayout.ts` `under` = boss, then banner. Yes. |
+| T2 BossHud `arrivalBanner`, own copy | `arrival` copied from `layoutBossBanner` into `arrivalBar`. Yes. |
+| T2 P1 banner, else M1 `bannerAt` while visible; re-lay on change | `lootBanner` / `bannerKey` in the toast condition. Yes. The key is y + h only, which is enough because both are centred. Browser: the line sat under a 1-line and a 3-line M1 plate. |
+| T3 `HudButtons.count` / `at`; weapon block only while shown | `HudButtons.ts`; `fillNoticeKeep` checks `!shownWeaponHidden`. Yes. |
+| T3 laid out each frame, re-placed only on change | `placeNotice` compares x / y / scale / lines. Yes. |
+| T3 wraps to two lines | `measureNotice` + `setWordWrapWidth`; `setAlign("center")`. Yes, by code (no 2-line case seen in the browser). |
+| T4 `hudLive.gearBelow` drives `layoutHpBlock` / `layoutHpBar` / `layoutMoneyLine` | `hpGearRowCss()` in all three. Yes. |
+| T4 gear row + money plate move | Browser 568 × 320: 2–5 gear → `gearBelow` true, money text y 141 → 189 canvas px (24 CSS). Yes. |
+| T4 `--hud-gear-row` set; `.held-chips` adds it | Browser `24px` / `0px`; `overlay.css`. Yes. |
+| Q1 never flickers | Browser: 60 frames toggling Burning, Acid and HP every frame → one value. Boss states 0 / 1 / 2 / 8 / 0 → below, beside, beside, beside, below. Yes. |
+| Q1 widest chip always counted | `hpPlateBesideCss` has no "chip shown" input. Yes. |
+| Q1 + Behemoth: gear beside | `bossOn` in `hpGearBelow` and in the redraw key. Yes. |
+| `layoutHpBlock` keep-off width with the gear row | `hpRowW()` branch. Yes. |
+| Loot line right of / under the taller plate | `layoutLootLine` `hp` block. Yes. |
+| Weapon constants moved to `noticeLane.ts` | Yes. |
+| "One bug found in the browser … rect is now copied" | Yes. |
+| (unlisted) loot text scale `ts` and the widened plate | Not claimed anywhere: L2. |
+
+### Browser (Chromium, DPR 2, own Vite on port 5291, solo `?startwave=10&bosswave=10`, Game paused, HUD model set)
+
+Matched against the builder's crops:
+- R3 in the build phase: the notice sits above Ready at 568 and 800, with and without the 3-line decay banner (matches
+  `r3-build-notice-*`).
+- R2: the loot line sits under the 3-line decay banner and under the "WAVE 10" banner. At 568 × 320 it sits on the
+  survivor (open question 1, matches `r2-decay-loot-568-open-q`).
+- Q1 at 568 × 320, 4 gear, Burning: matches `q1-a-burning-4gear-568`. At 800 × 360 the gear stays beside for every count.
+- R1: the panel steps left of swap. The M1 oscillation was found here.
+
+### 9.7e (PR #62) merge risk
+
+- `git merge-tree` of story-9-7e and this merged tree: HudScene.ts and overlay.css merge cleanly. Only `sprint-status.yaml`
+  conflicts (keep both lines).
+- 9.7e centres the gear icons in `drawGear` (`right - size / 2 - (n-1-i) * step`, `fitIcon`). 9.7d's row call passes the
+  row's right edge (`x + pad + gearW - 8k`), which keeps the same meaning, so the row still starts at the plate's left pad.
+- Low risk. After the merge, retake one Q1 crop with 9.7e's photo icons.
+
+### Not verified
+
+- Perf at `?stress=150`: not re-measured.
+- Safe-area insets in the browser: Chromium has none, so inset cases were checked only in layout tests and probes.
+- The P1 arrival banner with a loot line, in the browser: covered by tests and the builder's `r2-boss-loot-*` crops.
+- R1 against the ping button, in the browser: ping is hidden in solo; covered by tests only.
+- DPR 3, a real phone, and the tree with 9.7e merged.
