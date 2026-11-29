@@ -105,3 +105,8 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   still dropping. Fix (`RunRoom.reconnect.test.ts`): `keepPresent(ana)` sends inputs every 50 ms (as the file's first
   mid-wave test already did), in this case and in the sibling "B16: downed and back within the 3 s" (same race when the
   reconnect takes ≥ 3 s). With the fix both pass with the drop forced 5, 20 and 40 ticks late.
+
+- **2026-11-29 · PR #58 landed (main session):** the three red-once items above (lagLine, deviceTokens A1, D11) merged as
+  571a0f3 after a fresh light review (APPROVE; L1 ceiling line fixed in b136ee8, N1 logged). The L1 fix was a one-line
+  test addition, checked by the main session (diff read; `lagLine.test.ts` 9/9 locally) under the re-review cap rule.
+  Master CI run 46213318637 green (all 9 jobs, `gate` success).
