@@ -1193,6 +1193,7 @@ p.in-run-menu__title {
   white-space: nowrap;
   text-overflow: ellipsis;
   font: 400 14px/16px var(--h1-font);
+  letter-spacing: -0.3px; /* F2 + F6: "80° beam · 12 m" fits a 96 px card (568 × 320 with insets) */
   color: var(--h1-label);
 }
 

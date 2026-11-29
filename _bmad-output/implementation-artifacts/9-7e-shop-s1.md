@@ -130,6 +130,10 @@ Claude (builder session, Story 9.7e).
 - **F6 proposal** (balance `gear.json › tactical_flashlight`: `coneDeg 80, rangeM 12`; the free blackout light
   `player.json › flashlight` 60°, 8 m): A "80° beam · 12 m" (recommended: the item's own numbers, same form as the
   weapon lines); B "Beam 12 m in blackouts"; C "+4 m beam (12 m)". Not built (designer's wording).
+- **F6 built** (designer pick A, 2026-11-29, master fb8b11d): `cardStats.ts` gives gear with `coneDeg` / `rangeM` the
+  line "80° beam · 12 m" from the balance (no inline numbers); `ui/cardStats.test.ts`. The stat line's tracking is
+  −0.3 px so it fits a 96 px card at 568 × 320 with insets (it measured 85 / 82 px; `shopS1DomLayout` checks it).
+  Q1 answered W1: the HUD weapon plate stays as it is.
 
 ### Notes for the merge
 
@@ -143,9 +147,8 @@ Claude (builder session, Story 9.7e).
 
 ### Open questions
 
-- Q1: should the HUD's weapon plate also show the relit weapon (from the `shop` atlas, dropping `hudPlates`' lifted
-  copies)? Not picked on page 1 or 4, so not built.
-- Q2: F6 wording (A / B / C above).
+- Q1: should the HUD's weapon plate also show the relit weapon? Answered W1: no change.
+- Q2: F6 wording: answered A (built).
 
 ### File List
 
@@ -155,6 +158,7 @@ Claude (builder session, Story 9.7e).
 - `apps/client/src/render/fx/fxAtlases.ts` (`fxAtlasUrl`), `fxAtlases.test.ts`
 - `apps/client/src/render/city/gearIcons.ts` (`gearIconFramesFor` takes the frame table)
 - `apps/client/src/scenes/HudScene.ts` (gear icons / consumable icon lines only)
+- `apps/client/src/ui/cardStats.ts`, `cardStats.test.ts` (new) (F6)
 - `apps/client/src/ui/ShopScreen.tsx`, `ui/overlay.css`, `ui/shopStore.ts` (`SHOP_TEXT.more`), `main.ts` (Oswald 400)
 - `docs/art/photoreal-5/src/atlas/shop.atlas.ts` (new); `docs/art/9-7-hud/src/shopObjects.ts` (`trimLit`), `shop.ts`
 - `tools/checks/shopS1DomLayout.test.ts` (new), `tools/checks/shopArtAtlas.test.ts` (new)
