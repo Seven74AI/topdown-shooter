@@ -1,6 +1,6 @@
 # Story 9.7e: Shop cards, gear icons and consumable icons in S1 (Field plates)
 
-Status: review
+Status: done
 
 Fifth slice of Story 9.7 (UI art): the **shop** and its item pictures, in the designer's pick **S1 Field plates**
 (`docs/art/photoreal-decisions.md` › "Page 4, shop cards + gear / consumable icons: S1 Field plates", 2026-11-29,
@@ -323,3 +323,9 @@ Not verified: real `env()` insets; the HUD (not touched by these commits); PR CI
 - **N3** `a621a29`: the shop subscribes to `onShopArt` before calling `loadShopArt()`.
 - N4 accepted by the main session (no timeout).
 - Re-run: `gate:fast`, `shopS1DomLayout` 14 / 14.
+
+### Main session close-out (2026-11-29)
+
+- Re-review cap: round 1 (narrow) APPROVE with L4 + N3/N4. L4 (one-line CSS + a width check) and N3 (subscribe before load) were checked by the main session instead of a second round (AGENTS §3): read 449ba3d and a621a29 (minimal, as asked), PR CI green on 4caf67c (shopS1DomLayout runs in shard 1). N4 (no load timeout) accepted.
+- Designer answers during the build: F6 = A "80° beam · 12 m"; W1 HUD weapon plate unchanged.
+- Merged PR #62 with a merge commit (441f06b).
