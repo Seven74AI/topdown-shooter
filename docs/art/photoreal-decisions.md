@@ -278,6 +278,10 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   badly at 568 × 320. The loot line and notices use small H1 plates. The Behemoth's P1 banner and DANGER marker stay as
   they are. Layout rules R1 (DANGER steps inward past the HUD buttons), R2 (loot line under a centre banner) and
   R3 (one bottom-centre lane for notices): **confirmed** (designer 2026-11-29, "Page 3 ok").
+- **Q1, HP plate when room is short: A** (designer 2026-11-29, "A", after the comparison `docs/art/9-7-hud/hpq.html`):
+  when the status chip and the gear icons don't fit beside the HP numbers (568 × 320 with Burning/Acid + several gear), the
+  gear icons move to a row under the HP bar (the plate grows taller, the money plate moves down), so the wave line keeps
+  its 16 px. Otherwise the gear stays at the plate's right end as built in 9.7a. Built in Story 9.7d.
 - **Decay-stage lines** (shipped in 9.7c): **OK as written** (designer 2026-11-29, "Five decay ok"): Evening "Dusk falls ·
   the streets are still open"; Panic "Cars pull into the road · police lines"; Breakdown "Car fires and heavy rain ·
   sandbags for cover"; Ruins "Rubble blocks an alley · new ways in"; Collapse "The power is out · stay near the light".
