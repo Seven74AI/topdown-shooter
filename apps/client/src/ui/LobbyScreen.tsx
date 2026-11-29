@@ -248,7 +248,9 @@ export function LobbyScreen() {
       </button>
       <button
         type="button"
-        class={`lobby__btn${!ready && !view.isHost ? " lobby__btn--primary" : ""}`}
+        // Story 9.7g (designer G1): exactly one amber action per state: READY while I'm not ready (host or guest),
+        // then the host's Start once it can start (lobbyMainAction)
+        class={`lobby__btn${lobbyMainAction(ready, view.isHost, view.canStart) === "ready" ? " lobby__btn--primary" : ""}`}
         style={place(L.ready)}
         disabled={view.me === null}
         onClick={() => lobbyStore.setReady(!ready)}
@@ -258,7 +260,7 @@ export function LobbyScreen() {
       {view.isHost ? (
         <button
           type="button"
-          class="lobby__btn lobby__btn--primary lobby__start"
+          class={`lobby__btn${lobbyMainAction(ready, view.isHost, view.canStart) === "start" ? " lobby__btn--primary" : ""} lobby__start`}
           style={place(L.start)}
           disabled={!view.canStart || startButton(startTap, performance.now()).starting}
           title={view.startHint ?? undefined}
@@ -305,6 +307,15 @@ export function LobbyScreen() {
       )}
     </div>
   );
+}
+
+/**
+ * Story 9.7g (designer G1, 2026-11-29): the lobby's one amber action. Not ready yet: READY (host or guest). Ready: the
+ * host's Start once it can start; otherwise none (Start waits, grey).
+ */
+export function lobbyMainAction(ready: boolean, isHost: boolean, canStart: boolean): "ready" | "start" | null {
+  if (!ready) return "ready";
+  return isHost && canStart ? "start" : null;
 }
 
 /** Story 8.6 (E8-R1): the resumed lobby's line under "Resuming". */

@@ -191,6 +191,33 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
         expect(m.link).toBe(0);
       });
 
+  it("designer G1: exactly one amber lobby action per state (READY while not ready, then the host's Start)", async (ctx) => {
+    if (!page) return ctx.skip();
+    await page.setViewportSize({ width: 568, height: 320 });
+    const got = (await page.evaluate(
+      `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const ui = await import("/src/ui/uiState.ts");
+      const ls = await import("/src/net/lobbyStore.ts");
+      const amber = () => [...document.querySelectorAll(".lobby__btn--primary")].filter((b) => !b.disabled).map((b) => b.textContent.trim().split(" ")[0].toLowerCase());
+      const states = { hostNotReady: [false, true, true], allReady: [true, true, true], guestNotReady: [true, false, true] };
+      const out = {};
+      for (const [name, ready] of Object.entries(states)) {
+        const players = ready.map((r, i) => ({ playerId: "p" + i, slot: i, name: "P" + i, ready: r, look: "" }));
+        ls.lobbyStore["set"]({ code: "KX4P", phase: "lobby", hostSlot: 0, players, localPlayerId: "p0", district: "downtown", districtsOpen: 3, districtReset: "", districtResetSeq: 0, left: [], resumeWave: 0 });
+        ui.uiStore.set({ kind: "lobby", code: "KX4P" });
+        await wait(150);
+        out[name] = amber();
+      }
+      return out;
+    })()`,
+      undefined,
+    )) as Record<string, string[]>;
+    expect(got.hostNotReady).toEqual(["ready"]);
+    expect(got.allReady).toEqual(["start"]);
+    expect(got.guestNotReady).toEqual([]);
+  });
+
   for (const result of [false, true])
     for (const [w, h] of SIZES)
       it(`${w}×${h}, evac vote (${result ? "result beat" : "voting"}): head clear of the HUD and the chips, buttons at layoutEvacVote (inset 21), text ≥ 14`, async (ctx) => {

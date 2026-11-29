@@ -108,6 +108,10 @@ Claude (builder session, Story 9.7g).
   - **B5 The account line is 14 px** (MF3: it is on Start and in the hub header), on every screen that shows it.
   - **B6 The shared `.ph-btn` keeps its LF5 look** (Account, Report and Results use it) with 13 → 14 px text; the hub's
     own Unlock / Train get the P1 plate through `.ph-row .ph-btn`. Account headers keep master's rendered 28 px title (review L1).
+- **Designer G1 (2026-11-29, = review L5 a):** exactly one amber lobby action per state: READY while I'm not ready (host or
+  guest), then the host's Start once it can start; otherwise none (`LobbyScreen.tsx › lobbyMainAction`, unit test +
+  `menusP1DomLayout` "designer G1"). G2 = a: B4's position kept for now (G3, hide the HUD during the vote and move the
+  banner back to the page's top, follows after 9.7d lands).
 - MF1–MF7 as the AC; MF6's chip counts rows not fully shown (`scrollCue.ts › rowsBelow`), measured on mount, scroll,
   resize and data changes only.
 - Tests: new `tools/checks/menusP1DomLayout.test.ts` (Start ± saved game with the insets, lobby host / guest, vote voting /
