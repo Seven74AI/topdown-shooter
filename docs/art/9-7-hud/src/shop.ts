@@ -27,7 +27,7 @@
  *     panel is the case: brushed aluminium rim, darker lid foam. HUD icons sit in small foam insets.
  */
 import { H1, h1Plate, h1Disc, drawH1, layout, STATES, IMG, loadImg, iconImg, makeTextures, GRAIN, TAPE, PAPER, BRUSHED, texFill, rr, F, text, measure, el, rng, badge } from "./hud";
-import { weaponObj, itemObj, mk, OBJ_K } from "./shopObjects";
+import { weaponObj, itemObj, mk, OBJ_K, trimLit } from "./shopObjects";
 void itemObj;
 import { weaponIconUrl, tierMarkUrl, tierPlateWidth, TIER_PLATE_H } from "../../../../apps/client/src/render/city/weaponArt";
 import { gearIconUrl } from "../../../../apps/client/src/render/city/gearIcons";
@@ -112,20 +112,8 @@ function drawObj(g: G, img: HTMLCanvasElement, x: number, y: number, w: number, 
   g.drawImage(img, ...r);
   return r;
 }
-/**
- * The object cropped to its own pixels (the painters leave room in their boxes) and exposed for a lit card: × 1.18
- * brightness, the one "photographed under the key light" lift, the same in every take and at every size.
- */
-const trimCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-function trim(img: HTMLCanvasElement): HTMLCanvasElement {
-  const hit = trimCache.get(img); if (hit) return hit;
-  const d = (img.getContext("2d") as G).getImageData(0, 0, img.width, img.height).data;
-  let x0 = img.width, y0 = img.height, x1 = -1, y1 = -1;
-  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if ((d[(y * img.width + x) * 4 + 3] as number) > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  const p = 2, w = Math.max(1, x1 - x0 + 1 + p * 2), h = Math.max(1, y1 - y0 + 1 + p * 2);
-  const c = mk(w, h), g = c.getContext("2d") as G; g.filter = "brightness(1.18) saturate(1.05)"; g.drawImage(img, x0 - p, y0 - p, w, h, 0, 0, w, h);
-  trimCache.set(img, c); return c;
-}
+/** The object cropped to its own pixels and exposed for a lit card: `shopObjects.ts › trimLit` (shared with the 9.7e atlas page). */
+const trim = trimLit;
 const wObj = (id: string, level: number): HTMLCanvasElement => trim(weaponObj(id, level));
 const iObj = (id: string): HTMLCanvasElement => trim(itemObj(id));
 const objOf = (c: { id: string; kind: string }, level = 1): HTMLCanvasElement => (c.kind === "weapon" ? wObj(c.id, level) : iObj(c.id));

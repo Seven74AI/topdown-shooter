@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { romanLevel, titleCase } from "@topdown/shared";
 import { uiStore } from "./uiState";
 import { SHOP_TEXT, borrowedLabel, borrowedTag, canReroll, cardViews, consumableRows, offerCurrent, replaceWarning, shopStore, upgradeRows, type CardView, type ShopAction, type ShopState } from "./shopStore";
@@ -6,13 +6,37 @@ import { CARD_GAP_CSS_PX, CARD_MIN_H_CSS_PX, CARD_MIN_W_CSS_PX } from "./sizes";
 import { consumableIconUrl } from "../render/city/consumableIcons";
 import { SLOT_COLOR_CSS } from "../render/playerColors";
 import { gearIconUrl } from "../render/city/gearIcons";
-import { TIER_PLATE_H, tierMarkUrl, tierPlateWidth, weaponIconUrl } from "../render/city/weaponArt";
+import { weaponIconUrl } from "../render/city/weaponArt";
+import { shopItemFrame, shopWeaponFrame } from "../render/city/shopArtFrames";
+import { loadShopArt, onShopArt, shopArtState, shopArtUrl } from "../render/city/shopItemArt";
 
-/** Story 5.1: the U1 stamped plate for a level (the roman numeral as text where no canvas). */
+/** Story 5.1 / 9.7e (F3): the U1 stamped plate for a level, drawn in CSS so its numeral is 14 px text. */
 function TierMark({ level }: { level: number }) {
-  const url = tierMarkUrl(level);
-  const label = romanLevel(level);
-  return url ? <img class="tier-mark" src={url} alt={label} width={tierPlateWidth(level)} height={TIER_PLATE_H} /> : <span class="tier-mark">{label}</span>;
+  return <span class="tier-mark">{romanLevel(level)}</span>;
+}
+
+/**
+ * Story 9.7e: an item's picture — the relit object from the `shop` atlas; nothing for the moment before and while the
+ * atlas image is decoding (the art box keeps its size); today's icon when the item has no atlas frame or the atlas did not load.
+ */
+function artFor(frame: string | null, today: () => string | null): string | null {
+  const url = shopArtUrl(frame);
+  if (url) return url;
+  const st = shopArtState();
+  return frame !== null && (st === "loading" || st === "idle") ? null : today(); // review N1: idle = not started yet (first render)
+}
+
+/** Story 9.7e (F4): how many rows of the scrolling column are hidden at or below its foot (0 at the bottom). */
+export function rowsBelow(
+  col: { scrollTop: number; clientHeight: number; scrollHeight: number; getBoundingClientRect(): { bottom: number }; querySelectorAll(q: string): ArrayLike<{ getBoundingClientRect(): { bottom: number } }> },
+  cuePx: number,
+): number {
+  if (col.scrollTop + col.clientHeight >= col.scrollHeight - 1) return 0; // at the bottom: everything is in view
+  const foot = col.getBoundingClientRect().bottom - cuePx;
+  const rows = col.querySelectorAll(".shop__item, .shop__hint");
+  let n = 0;
+  for (let i = 0; i < rows.length; i++) if ((rows[i] as { getBoundingClientRect(): { bottom: number } }).getBoundingClientRect().bottom > foot + 1) n++;
+  return n;
 }
 
 const send = (action: ShopAction) => uiStore.request("shop", action);
@@ -29,7 +53,30 @@ const price = (n: number) => (n === 0 ? SHOP_TEXT.free : `$${n}`);
  */
 export function ShopScreen() {
   const [s, setS] = useState<ShopState>(shopStore.get());
+  const [, setArt] = useState(0);
+  const [more, setMore] = useState(0);
+  const col = useRef<HTMLDivElement>(null);
   useEffect(() => shopStore.subscribe(setS), []);
+  // Story 9.7e: the relit pictures, fetched on the first open (Boot has the atlas image in the HTTP cache by then)
+  useEffect(() => {
+    if (!s.open) return;
+    const off = onShopArt(() => setArt((n) => n + 1)); // review N3: listen first (a load can settle at once)
+    loadShopArt();
+    return off;
+  }, [s.open]);
+  // F4: re-counted after every render, on scroll and on resize (events only, never per frame)
+  useLayoutEffect(() => {
+    const c = col.current;
+    if (!c) return;
+    const count = () => setMore(rowsBelow(c, 0));
+    count();
+    c.addEventListener("scroll", count, { passive: true });
+    window.addEventListener("resize", count);
+    return () => {
+      c.removeEventListener("scroll", count);
+      window.removeEventListener("resize", count);
+    };
+  });
   if (!s.open) return null;
   const busy = s.pending !== null;
   const nameOf = (id: string) => s.catalog.find((c) => c.id === id)?.name ?? titleCase(id);
@@ -85,54 +132,66 @@ export function ShopScreen() {
         ) : (
           <div class="shop__body">
             <CardGrid s={s} busy={busy} />
-            <div class="shop__always">
-              <p class={`shop__message${s.refused ? " shop__message--refused" : ""}`} role="status" aria-live="polite">
-                {status}
-              </p>
-              {upgrades.length > 0 && (
-                <>
-                  {/* Story 5.1: always available; one row per weapon I hold, slot 0 first. */}
-                  <h3 class="shop__section">{SHOP_TEXT.upgrades}</h3>
-                  <div class="shop__items">
-                    {upgrades.map((u) => {
-                      const max = u.price === null;
-                      const short = !max && (u.price as number) > s.wallet;
-                      // The weapon as it looks at its current level (G1 → G3, R2 → R1 from III).
-                      const icon = weaponIconUrl(u.weapon, u.level);
-                      return (
-                        <button
-                          key={`${u.slot}:${u.weapon}`}
-                          type="button"
-                          class={`shop__item shop__item--upgrade${max ? " shop__item--owned" : ""}${short ? " shop__item--short" : ""}${icon ? " shop__item--icon" : ""}`}
-                          disabled={max || busy}
-                          aria-label={max ? `${weaponNameOf(s, u.weapon)} ${romanLevel(u.level)}, ${SHOP_TEXT.max}` : `Upgrade ${weaponNameOf(s, u.weapon)} ${romanLevel(u.level)} to ${romanLevel(u.level + 1)}, ${price(u.price as number)}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            send({ type: "upgrade", weapon: u.weapon });
-                          }}
-                        >
-                          {icon ? <img class="shop__icon" src={icon} alt="" width={64} height={29} /> : null}
-                          <span class="shop__text">
-                            <span class="shop__name shop__name--upgrade">
-                              {weaponNameOf(s, u.weapon)} <TierMark level={u.level} />
-                              {max ? null : (
-                                <>
-                                  {" → "}
-                                  <TierMark level={u.level + 1} />
-                                </>
-                              )}
+            <div class="shop__side">
+              <div class="shop__always" ref={col}>
+                <p class={`shop__message${s.refused ? " shop__message--refused" : ""}`} role="status" aria-live="polite">
+                  {status}
+                </p>
+                {upgrades.length > 0 && (
+                  <>
+                    {/* Story 5.1: always available; one row per weapon I hold, slot 0 first. */}
+                    <h3 class="shop__section">{SHOP_TEXT.upgrades}</h3>
+                    <div class="shop__items">
+                      {upgrades.map((u) => {
+                        const max = u.price === null;
+                        const short = !max && (u.price as number) > s.wallet;
+                        // The weapon as it looks at its current level (G1 → G3, R2 → R1 from III).
+                        // Story 9.7e: the relit object (F5: the Pistol has one too).
+                        const icon = artFor(shopWeaponFrame(u.weapon, u.level), () => weaponIconUrl(u.weapon, u.level));
+                        return (
+                          <button
+                            key={`${u.slot}:${u.weapon}`}
+                            type="button"
+                            class={`shop__item shop__item--upgrade${max ? " shop__item--owned" : ""}${short ? " shop__item--short" : ""}${icon ? " shop__item--icon" : ""}`}
+                            disabled={max || busy}
+                            aria-label={max ? `${weaponNameOf(s, u.weapon)} ${romanLevel(u.level)}, ${SHOP_TEXT.max}` : `Upgrade ${weaponNameOf(s, u.weapon)} ${romanLevel(u.level)} to ${romanLevel(u.level + 1)}, ${price(u.price as number)}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              send({ type: "upgrade", weapon: u.weapon });
+                            }}
+                          >
+                            {icon ? <img class="shop__icon" src={icon} alt="" width={64} height={29} /> : null}
+                            <span class="shop__text">
+                              <span class="shop__name shop__name--upgrade">
+                                {weaponNameOf(s, u.weapon)}{" "}
+                                <span class="shop__tiers">
+                                  <TierMark level={u.level} />
+                                  {max ? null : (
+                                    <>
+                                      <span class="shop__tier-arrow">→</span>
+                                      <TierMark level={u.level + 1} />
+                                    </>
+                                  )}
+                                </span>
+                              </span>
+                              <span class="shop__price">{max ? SHOP_TEXT.max : price(u.price as number)}</span>
                             </span>
-                            <span class="shop__price">{max ? SHOP_TEXT.max : price(u.price as number)}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-              <ConsumableSection s={s} busy={busy} />
-              <p class="shop__hint">{SHOP_TEXT.repairHint}</p>
-              <p class="shop__hint">{SHOP_TEXT.barricadeHint}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+                <ConsumableSection s={s} busy={busy} />
+                <p class="shop__hint">{SHOP_TEXT.repairHint}</p>
+                <p class="shop__hint">{SHOP_TEXT.barricadeHint}</p>
+              </div>
+              {/* review N2: the cue is a strip under the column (not over it), so no row's price sits under it */}
+              {more > 0 ? (
+                <div class="shop__more" aria-hidden="true" data-testid="shop-more">
+                  ▾ {SHOP_TEXT.more(more)}
+                </div>
+              ) : null}
             </div>
           </div>
         )}
@@ -181,7 +240,8 @@ function Card({ c, busy }: { c: CardView; busy: boolean }) {
     );
   }
   // Story 5.28: every card item has side-view art (the 5.13 pictogram is gone); null only without a canvas.
-  const icon = c.kind === "weapon" ? weaponIconUrl(c.item) : gearIconUrl(c.item);
+  // Story 9.7e: the relit object from the `shop` atlas (today's icon if it did not load).
+  const icon = c.kind === "weapon" ? artFor(shopWeaponFrame(c.item), () => weaponIconUrl(c.item)) : artFor(shopItemFrame(c.item), () => gearIconUrl(c.item));
   const state = c.sold ? "sold" : c.owned ? "owned" : c.short ? "short" : "ok";
   const priceText = c.sold ? SHOP_TEXT.sold : c.owned ? SHOP_TEXT.owned : c.selected ? SHOP_TEXT.buyFor(c.price) : price(c.price);
   const borrowed = c.borrowedFrom !== "";
@@ -213,7 +273,7 @@ function Card({ c, busy }: { c: CardView; busy: boolean }) {
         </span>
       )}
       <span class="shop-card__art" aria-hidden="true">
-        {icon && <img class={c.kind === "weapon" ? "shop-card__icon" : "shop-card__icon shop-card__icon--gear"} src={icon} alt="" />}
+        {icon && <img class="shop-card__icon" src={icon} alt="" />}
       </span>
       <span class="shop-card__name">{c.name}</span>
       <span class="shop-card__price">{priceText}</span>
@@ -235,7 +295,7 @@ function ConsumableSection({ s, busy }: { s: ShopState; busy: boolean }) {
       <h3 class="shop__section">{SHOP_TEXT.consumables}</h3>
       <div class="shop__items">
         {rows.map((r) => {
-          const icon = consumableIconUrl(r.id);
+          const icon = artFor(shopItemFrame(r.id), () => consumableIconUrl(r.id));
           return (
             <button
               key={r.id}

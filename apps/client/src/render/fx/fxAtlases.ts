@@ -206,6 +206,11 @@ export function fxFrame(family: string, name: string): FxFrame | null {
   return byFamily.get(family)?.meta.frames[name] ?? null;
 }
 
+/** Story 9.7e: the URL of a family's atlas image (the DOM shop cuts its pictures from it), or null when not shipped. */
+export function fxAtlasUrl(family: string): string | null {
+  return byFamily.get(family)?.url ?? null;
+}
+
 /** Tests: a fake catalogue (null = the build's), and back to a fresh page. */
 export function setFxCatalogueForTests(c: readonly FxAtlasEntry[] | null): void {
   catalogue = c ? [...c].sort((a, b) => (a.family < b.family ? -1 : a.family > b.family ? 1 : 0)) : catalogueOf(metas, urls);
