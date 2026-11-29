@@ -1,0 +1,120 @@
+<title>Hordes Shop Looks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column of phone frames on the game's own night street; briefs and the pick table around them.
+   Deliberately single-theme dark: the HUD is judged on a night street, so the page stays night too. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1214; --panel: #171b1f; --line: #2a3036; --fg: #e8ebee; --dim: #9aa3ad; --amber: #f0a640; --steel: #6b727b;
+  --display: Oswald, "Arial Narrow", system-ui, sans-serif; --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+main { max-width: 1720px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 6px; text-wrap: balance; }
+h2 { font: 600 22px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; margin: 40px 0 4px; padding-top: 16px; border-top: 1px solid var(--line); }
+h3 { font: 500 15px/1.2 var(--display); letter-spacing: 1px; color: var(--dim); margin: 18px 0 8px; text-transform: uppercase; }
+p { max-width: 68ch; margin: 6px 0; }
+.intro { color: var(--dim); }
+.lede { color: var(--dim); max-width: 80ch; }
+.grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+figure { margin: 0; min-width: 0; max-width: 100%; }
+figure canvas { display: block; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+figcaption { font: 500 14px/1.3 var(--display); letter-spacing: 0.6px; color: var(--dim); margin-top: 5px; }
+.takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0; }
+.take { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.take h4 { font: 600 18px/1.2 var(--display); letter-spacing: 1px; margin: 0 0 4px; }
+.take .idea { color: var(--amber); font-style: italic; margin: 0 0 8px; }
+.take ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.take li { margin: 3px 0; }
+.rec { border-color: var(--amber); }
+.tag { display: inline-block; font: 600 12px/1 var(--display); letter-spacing: 1px; color: #111; background: var(--amber); padding: 3px 6px; border-radius: 2px; vertical-align: 3px; margin-left: 6px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 12px 0; min-width: 560px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 14px var(--display); letter-spacing: 0.8px; color: var(--dim); text-transform: uppercase; }
+code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+.kept { color: var(--dim); }
+.pair { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.objs figure canvas { background: #1d2125; }
+ul.plain { max-width: 80ch; color: var(--dim); padding-left: 18px; }
+ul.plain li { margin: 4px 0; }
+ul.plain b { color: var(--fg); }
+#loading { color: var(--dim); }
+</style>
+<main id="main" data-page="shop">
+  <h1>Story 9.7 · Shop cards and item icons</h1>
+  <p class="lede">Page 4 of the UI art group: the shop's cards (C3), the gear icons (GR6) and the consumable icons (CI4), in the language you picked for the HUD (H1 plates) and the Lumen LF5 menus. <b>Now</b> is the game's own screenshot or the game's own card CSS; each take redraws the cards, rows and icons in code at today's sizes and positions. Pick one take by its code (S1, S2 or S3), with changes if you like.</p>
+  <p class="kept"><b>Kept in every take:</b> the shop's layout (head row, 3 × 2 cards, the always-available column), the card sizes (97 × 128 at 568 × 320, 142 × 148 at 800 × 360), prices, the rarity tape (common / rare / epic), the upgrade mark (the stamped steel plate, now with a 14 px numeral), the BT1 borrowed tag, and the selected (BUY, lifted), too dear, sold and owned states. All text 14 px or more, buttons 44 px or more. Stills only.</p>
+  <p class="kept"><b>One world for the objects:</b> the weapons, gear and consumables are the same objects in all three takes: real things under the street's key light (upper left), relit with the game's own static relight (the Story 9.14 way: they would ship as one pre-rendered atlas). The takes differ in what the object lies on.</p>
+
+  <div class="takes">
+    <div class="take rec">
+      <h4>S1 · Field plates <span class="tag">RECOMMENDED</span></h4>
+      <p class="idea">"A card is an H1 plate with the thing lying on it."</p>
+      <ul>
+        <li>The card is the HUD's plate: charcoal glass, gunmetal bevel lit from the upper left, corner tick. The shop, the HUD and the menus become one kit.</li>
+        <li>The C3 evidence tag lives on as a real strip of rarity tape across the top: pale (common), blue (rare), red with amber hazard stripes (epic). Its text is 14 px (today 11 px).</li>
+        <li>The object lies on the glass and throws its soft shadow down-right. White name, amber price (money you can spend, like the HUD), steel stat line.</li>
+        <li>Selected: the bevel turns amber and the price row becomes the amber BUY line. Borrowed: the tape turns amber (BT1) with the slot chip.</li>
+        <li>HUD icons: the object alone, no tag (the H1 plate is the mount).</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>S2 · Evidence tag</h4>
+      <p class="idea">"Every item was bagged and tagged by the survivors."</p>
+      <ul>
+        <li>C3 taken literally: a printed evidence tag (card stock with fibre, the cut corner a real dog-ear), the rarity band printed in ink.</li>
+        <li>The object sits in a clear evidence bag: plastic sheen, crimped seam, red seal tab.</li>
+        <li>Keeps C3's ink colours (black text, dark red price). Closest to today's cards, but a bright paper block on a dark H1 panel.</li>
+        <li>HUD icons: on a small brown kraft tag (a white tag would read as a pick-up in play).</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>S3 · Kit case</h4>
+      <p class="idea">"The shop is the survivors' hard case: every item in its own foam cut-out."</p>
+      <ul>
+        <li>Each card is a block of grey foam with the item pressed into a hole cut to its shape (the hole's lower-right wall catches the light).</li>
+        <li>The rarity is a Dymo label with embossed letters. The panel is the case: brushed aluminium rim, darker lid foam; the rows are foam strips.</li>
+        <li>A sold card is an empty hole: the item has left the case. Selected lifts the item out of its hole.</li>
+        <li>The most physical; foam is dark and matte, so the cards are a little heavier and the holes need room around each item.</li>
+      </ul>
+    </div>
+  </div>
+  <p id="loading">Drawing the frames…</p>
+  <div id="draw"></div>
+</main>
+<section id="pick-section" style="max-width:1720px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0 64px">
+  <h2>What to pick</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Code</th><th>What it decides</th><th>Recommended</th></tr></thead>
+      <tbody>
+        <tr><td><b>S1 / S2 / S3</b></td><td>The shop's cards, rows and panel, and how the gear and consumable icons are mounted on the HUD.</td><td><b>S1</b>: the same plate as the HUD you picked (H1) and the Lumen menus, the most readable over the dimmed street, and the quietest mount for the objects. S2 keeps C3's look but is a bright block in a dark game; S3 is the richest but the heaviest.</td></tr>
+        <tr><td><b>O1</b> (yes / no)</td><td>The objects: the relit weapons and the redrawn gear and consumables (same in every take), and a new Pistol icon for its upgrade row.</td><td>Yes.</td></tr>
+        <tr><td><b>F1–F4</b> (yes / no each)</td><td>The fixes for today's findings below that the takes already show: the panel kept inside the screen (F1), stat lines that fit at 568 (F2), 14 px tape and upgrade numerals (F3), a "▾ 3 more" fade where the column scrolls (F4).</td><td>Yes to all.</td></tr>
+        <tr><td>+ changes</td><td>Anything to change in the take you pick ("S1 with S3's empty hole for sold", "S2 without the bag"…).</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>What I found in today's shop</h3>
+  <ul class="plain">
+    <li><b>F1 · The panel sticks out of the screen.</b> At 800 × 360 and 568 × 320 the shop panel starts at y = −1 and is 2 px taller than the screen (362 / 322 px): its rounded top corners and bottom edge are cut off.</li>
+    <li><b>F2 · Stat lines are cut at 568 × 320.</b> "35 dmg · 1…", "12 dmg m…", "30 dmg m…", "+10 % spe…", "Revive in 1…": a 97 px card fits about 11 characters of 14 px system text. In the takes (Oswald 14 px, narrower) only these still need an ellipsis: <span id="clipped">…</span>.</li>
+    <li><b>F3 · Text under 14 px.</b> The card tape ("#01 · WPN", "FROM MO") is 11 px and the stamped upgrade numerals are 9 px, both under the 14 px rule.</li>
+    <li><b>F4 · The always-available column scrolls with no sign of it.</b> 372 px of content in 304 px (800) and 408 in 264 (568): at 568 only Medkit shows; Grenades, Molotovs and the repair and barricade hints are hidden below, and the row under the fold is cut mid-text.</li>
+    <li><b>F5 · The Pistol has no icon</b> in its upgrade row (the only weapon without shop art). The page draws one (O1).</li>
+    <li><b>F6 · Tactical flashlight has an empty stat line</b> (its gear entry has no HP, speed or revive number, so `cardStatLines` returns ""). Not changed here: it needs a text ("Light cone +x m"?) from you or the balance.</li>
+    <li><b>F7 · The HUD shows through the shop.</b> The panel is 92 % opaque: the HUD's settings gear sits beside "UPGRADES" and "SHOTGUN 6/6" behind the Medkit row (visible in the Now frames). The takes use an opaque card and a 94 % panel.</li>
+    <li><b>F8 · Two materials on one gear card.</b> The GR6 gear icon brings its own steel tag onto the cream card (a plate on a card); the weapons have none. The takes drop the tag on cards and keep a mount only where it is the take's idea.</li>
+    <li>The 18 px message line at the top of the column is empty most of the time (kept, as the layout says).</li>
+  </ul>
+  <h3>What I did not draw or check</h3>
+  <ul class="plain">
+    <li>The weapons are the game's own painters relit, not redrawn from scratch (dead-city-model §3: keep the chosen design, raise the rendering). The Chainsaw, Grenade Launcher, Flamethrower, Gas torch and Fire Axe have no III / IV look in the game, so their IV is their I.</li>
+    <li>The "Replace which weapon?" chooser, the "Loading cards…" state, the refused (red) message, the gear notes ("Replaces Body armor I"), a "Full" consumable row and the portrait-free tall layouts were not drawn; they keep today's layout in the chosen take's materials.</li>
+    <li>Hover / press feedback and the selected lift as motion: stills only.</li>
+    <li>The atlas budget (≤ 2 MB): estimated, not measured. 11 weapons × up to 3 looks at 288 × 132 plus 8 items at 120² fit in one 2048 × 1024 sheet (~1.5 MB RGBA PNG at most).</li>
+    <li>Not checked on a phone; Chromium at the two sizes only. The borrowed tag in Now was set in the DOM with the game's own BT1 classes (it shows online only).</li>
+  </ul>
+</section>
+<script>/*@JS@*/</script>
