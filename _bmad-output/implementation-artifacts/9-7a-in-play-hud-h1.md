@@ -158,6 +158,8 @@ plate, 168 × 52 Ready, discs 64 / 48).
   passed alone (5/5) and in the second full run. Not labelled flaky (no repro yet, E8-A1). `npm run test:changed`:
   55 files, 1075 tests passed.
 
+- PR #59 CI (run 46215414308, head 6453bb8): `gate` success (static, release, 4 test shards, postgres, docker all green).
+
 ### Not verified
 
 - A real phone (DPR 3, iOS Safari / Android Chrome), the Canvas renderer fallback, a lost WebGL context restore of the
