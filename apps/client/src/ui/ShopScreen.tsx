@@ -60,8 +60,9 @@ export function ShopScreen() {
   // Story 9.7e: the relit pictures, fetched on the first open (Boot has the atlas image in the HTTP cache by then)
   useEffect(() => {
     if (!s.open) return;
+    const off = onShopArt(() => setArt((n) => n + 1)); // review N3: listen first (a load can settle at once)
     loadShopArt();
-    return onShopArt(() => setArt((n) => n + 1));
+    return off;
   }, [s.open]);
   // F4: re-counted after every render, on scroll and on resize (events only, never per frame)
   useLayoutEffect(() => {
