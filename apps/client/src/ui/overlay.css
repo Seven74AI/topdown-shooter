@@ -1292,8 +1292,8 @@ p.in-run-menu__title {
 /*
  * Story 6.11 (look EX1): the evacuation vote over the live game. Only the buttons take touches.
  * Story 9.7g (P1 + the M1 plate banner, designer 2026-11-29): the head is one H1 plate (kicker "EVACUATION · 9 S" in
- * steel caps, the title 26 px, one line 15 px, an amber foot: an event you can use), 86 px down: below the HUD's HP and
- * money plates (they end at ~83 px), clear of the chips at 568 × 320 with a 21 px bottom inset; the
+ * steel caps, the title 26 px, one line 15 px, an amber foot: an event you can use) at the approved page's top (22 px;
+ * designer G3: the in-play HUD hides during the vote, `cinemaHud.ts › voteHidesHud`, so nothing sits under it); the
  * chips are small plates with the slot colour as their edge; the stakes sit on one plate with the amounts in amber;
  * EXTRACT / STAY are filled green / red plates in the gunmetal bevel (EX1's colours and the buttons' rects kept).
  */
@@ -1306,7 +1306,7 @@ p.in-run-menu__title {
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: max(86px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: max(22px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   color: var(--h1-white);
   font: 400 14px/1.3 system-ui, sans-serif;
   text-align: center;

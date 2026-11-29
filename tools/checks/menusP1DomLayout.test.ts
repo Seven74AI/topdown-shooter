@@ -95,7 +95,7 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
         `.start-more__chip{bottom:${B}px !important}`,
         // the lobby reads the safe area from a probe styled with env(): an author !important beats its inline padding
         `body > div[style*="safe-area-inset"]{padding:0 ${Rt}px ${B}px ${L}px !important}`,
-        `.evac{padding:86px ${Rt}px ${B}px ${L}px !important}.evac__bottom{bottom:${B}px !important}`,
+        `.evac{padding:22px ${Rt}px ${B}px ${L}px !important}.evac__bottom{bottom:${B}px !important}`,
         `.dev-cheats,.dev-gear{display:none!important}`,
       ].join(""),
     });
@@ -236,7 +236,7 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
 
   for (const result of [false, true])
     for (const [w, h] of SIZES)
-      it(`${w}×${h}, evac vote (${result ? "result beat" : "voting"}): head clear of the HUD and the chips, buttons at layoutEvacVote (inset 21), text ≥ 14`, async (ctx) => {
+      it(`${w}×${h}, evac vote (${result ? "result beat" : "voting"}): head at the page's top and clear of the chips, buttons at layoutEvacVote (inset 21), text ≥ 14`, async (ctx) => {
         if (!page) return ctx.skip();
         await page.setViewportSize({ width: w, height: h });
         const m = (await page.evaluate(
@@ -254,7 +254,7 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
           const head = R(root.querySelector(".evac__head"));
           const chips = R(root.querySelector(".evac__chips"));
           if (head.bottom > chips.top - 2) out.push("head runs into the chips");
-          if (head.top < 85) out.push("head under the HUD's top plates: " + head.top);
+          if (Math.abs(head.top - 22) > 1) out.push("head not at the page's top (22 px, designer G3): " + head.top);
           const t = textEls(root);
           const btn = (sel) => box(R(root.querySelector(sel)));
           const res = { out, minFont: minFontOf(t), smallButtons: smallOf(root), texts: t.length, buttons: { extract: btn(".evac__btn--extract"), stay: btn(".evac__btn--stay") } };

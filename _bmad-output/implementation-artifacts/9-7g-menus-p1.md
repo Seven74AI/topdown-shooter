@@ -102,7 +102,7 @@ Claude (builder session, Story 9.7g).
     with the key light's drop shadow.
   - **B3 Start's rows are 44 px** (the page drew 48): with the account line (14 px now, MF3) and a saved game, 48 px rows
     left the bottom row 9 px off a 568 × 320 phone with the 44 / 21 insets (MF1). All tap targets stay ≥ 44 px.
-  - **B4 The vote's head sits at 86 px from the top** (was 36; 92 before review L4 showed it touching the chips at 568 × 320 with a 21 px inset): over the live game the HUD's HP and money plates and the
+  - **B4 (replaced by G3)** ~~The vote's head sits at 86 px from the top~~ (was 36; 92 before review L4 showed it touching the chips at 568 × 320 with a 21 px inset): over the live game the HUD's HP and money plates and the
     wave plate fill the top band (checked in the game, `verify/p1-vote-ingame-*.jpg`); the head now clears them. The
     vote's buttons, ring and their rects are unchanged (`layoutEvacVote`, `evacVoteCss.test.ts`).
   - **B5 The account line is 14 px** (MF3: it is on Start and in the hub header), on every screen that shows it.
@@ -112,6 +112,14 @@ Claude (builder session, Story 9.7g).
   guest), then the host's Start once it can start; otherwise none (`LobbyScreen.tsx › lobbyMainAction`, unit test +
   `menusP1DomLayout` "designer G1"). G2 = a: B4's position kept for now (G3, hide the HUD during the vote and move the
   banner back to the page's top, follows after 9.7d lands).
+- **Designer G3 (2026-11-29, "Ok to hide everything"; replaces B4):** while the evac vote is up the whole in-play HUD hides
+  except ☰ and the teammates' name tags, and the vote banner is back at the approved page's top (22 px). One switch:
+  `cinemaHud.ts › voteHidesHud` (phase "vote", not the extraction) drives 12.3's camera filter in `HudScene.drawCinema`
+  with a vote keep list (the cinematic's + the name tags); HUD taps other than ☰ are dropped while it is on, as under the
+  cinematic. No per-frame allocation (the same loop over the display list as the cinematic, only while hidden). Tests:
+  `cinemaHud.test.ts` (the rule) and `tools/checks/voteHidesHud.test.ts` (the real HudScene in Chromium: every object but
+  the keep list hidden during the vote, all back after Stay and after vote → Extract). This also removes the Ready
+  show-through. Crops: `verify/p1-g3-vote-ingame-<568|800>.jpg` (master | G3); all `p1-*` crops regenerated.
 - MF1–MF7 as the AC; MF6's chip counts rows not fully shown (`scrollCue.ts › rowsBelow`), measured on mount, scroll,
   resize and data changes only.
 - Tests: new `tools/checks/menusP1DomLayout.test.ts` (Start ± saved game with the insets, lobby host / guest, vote voting /

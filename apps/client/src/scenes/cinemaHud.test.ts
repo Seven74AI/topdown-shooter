@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPx, cinemaTapPasses, filterHud } from "./cinemaHud";
+import { barPx, cinemaTapPasses, filterHud, voteHidesHud } from "./cinemaHud";
 import { HudButtons } from "../input/HudButtons";
 
 /** Story 12.3 (AC 2, 3, 11): hiding the HUD under the cinematic; the bars' pixel heights. */
@@ -42,5 +42,11 @@ describe("cinemaHud", () => {
     expect([320, 360, 390].map((h) => barPx(0.08, h))).toEqual([26, 29, 31]);
     expect([320, 360, 390].map((h) => barPx(0.12, h))).toEqual([38, 43, 47]);
     expect(barPx(-0.1, 390)).toBe(0);
+  });
+
+  it("Story 9.7g (G3): the HUD hides while the evac vote is up, not during the extraction that follows, nor after Stay", () => {
+    expect(voteHidesHud({ voting: true, extracting: false })).toBe(true); // the vote
+    expect(voteHidesHud({ voting: true, extracting: true })).toBe(false); // Extract → the extraction (12.2 / 12.3 rules)
+    expect(voteHidesHud({ voting: false, extracting: false })).toBe(false); // Stay → endless waves, or no vote
   });
 });
