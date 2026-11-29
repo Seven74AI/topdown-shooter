@@ -696,17 +696,62 @@ p.in-run-menu__title {
 }
 
 /*
- * Story 5.13: the roguelike card shop. Landscape: 3 × 2 cards left, the always-available list right
- * (scrolls). Cards are the C3 "police evidence tag" look drawn in CSS (D10): cream evidence card,
- * a rarity tape across the top (common white / rare blue / epic red-amber), a peeled bottom-right
- * corner, black ink. Sizes: ui/sizes.ts (CARD_MIN_W/H_CSS_PX; the grid template is set inline).
+ * Story 5.13: the roguelike card shop. Landscape: 3 × 2 cards left, the always-available list right (scrolls).
+ * Story 9.7e (designer pick S1 "Field plates", 2026-11-29; approved code `docs/art/9-7-hud/src/shop.ts › cardS1`): a card
+ * is the HUD's H1 plate (charcoal glass, gunmetal bevel lit from the upper left, the bottom-right corner tick, soft
+ * shadow down-right) with the relit item lying on it in the key light's pool, a rarity tape strip across the top
+ * (common pale, rare blue, epic red with amber hazard stripes; 14 px), white name, amber price, steel stat line. The panel,
+ * the head buttons and the column's rows are the same plate. Sizes: ui/sizes.ts (the grid template is set inline).
  */
 .shop__panel--cards {
+  --h1-face: rgba(17, 19, 22, 0.9);
+  --h1-frame-a: #6b727b;
+  --h1-frame-b: #262a2f;
+  --h1-tick: #a7aeb6;
+  --h1-label: #9ba4ae;
+  --h1-white: #f2f4f6;
+  --h1-amber: #f0a640;
+  --h1-font: Oswald, "Arial Narrow", system-ui, sans-serif;
+  position: relative;
+  box-sizing: border-box; /* F1: height 100% includes the padding (content-box ran 10 px past the screen) */
   width: min(880px, 100%);
   height: 100%;
   max-height: 640px;
   padding: 8px 12px 10px;
   overflow: hidden;
+  border: 1.4px solid transparent;
+  border-radius: 4px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 40%) padding-box,
+    linear-gradient(rgba(15, 17, 20, 0.94), rgba(15, 17, 20, 0.94)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.6);
+  color: var(--h1-white);
+  font-family: var(--h1-font);
+}
+
+/* the H1 plate's two corner ticks: the lit corner (top left) and the shadow corner (bottom right) */
+.shop__panel--cards::before,
+.shop__panel--cards::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+}
+
+.shop__panel--cards::before {
+  top: 1px;
+  left: 1px;
+  border-top: 1.5px solid var(--h1-tick);
+  border-left: 1.5px solid var(--h1-tick);
+}
+
+.shop__panel--cards::after {
+  right: 1px;
+  bottom: 1px;
+  border-right: 1.5px solid var(--h1-tick);
+  border-bottom: 1.5px solid var(--h1-tick);
 }
 
 .shop__panel--cards .shop__head {
@@ -714,18 +759,64 @@ p.in-run-menu__title {
   flex: none;
 }
 
-.shop__reroll {
+.shop__panel--cards .shop__title {
+  font: 600 22px/1 var(--h1-font);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.shop__panel--cards .shop__wallet {
+  font: 600 22px/1 var(--h1-font);
+  color: var(--h1-amber);
+}
+
+/* the head buttons: H1 plates (REROLL in amber with its accent line, CLOSE in white) */
+.shop__panel--cards .shop__head .btn {
+  position: relative;
+  min-width: 0;
   min-height: 44px;
-  background: #f5c542;
-  color: #17191c;
-  font-weight: 700;
+  padding: 0 16px;
+  border: 1.4px solid transparent;
+  border-radius: 4px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(var(--h1-face), var(--h1-face)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: 1.5px 2px 6px rgba(0, 0, 0, 0.55);
+  color: var(--h1-white);
+  font: 600 18px/1 var(--h1-font);
+  letter-spacing: 2px;
+  text-transform: uppercase;
 }
 
-.shop__reroll--short {
-  background: #8a7a4a;
+.shop__panel--cards .shop__head .btn:active {
+  filter: brightness(1.25);
 }
 
-.shop__reroll:disabled {
+.shop__panel--cards .shop__reroll {
+  color: var(--h1-amber);
+  padding-bottom: 4px;
+}
+
+.shop__panel--cards .shop__reroll::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 7px;
+  height: 2.5px;
+  background: var(--h1-amber);
+}
+
+.shop__panel--cards .shop__reroll--short {
+  color: rgba(240, 166, 64, 0.5);
+}
+
+.shop__panel--cards .shop__reroll--short::after {
+  opacity: 0.5;
+}
+
+.shop__panel--cards .shop__head .btn:disabled {
   opacity: 0.45;
 }
 
@@ -752,11 +843,12 @@ p.in-run-menu__title {
 .shop__loading {
   grid-column: 1 / -1;
   margin: 0;
-  color: #bbb;
-  font-size: 16px;
+  color: var(--h1-label);
+  font: 400 16px/1.2 var(--h1-font);
 }
 
 .shop__always {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -764,113 +856,293 @@ p.in-run-menu__title {
   gap: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  container: shop-col / inline-size;
 }
 
-.shop__always .shop__message {
+.shop__panel--cards .shop__message {
+  flex: none;
   min-height: 18px;
+  font: 400 15px/18px var(--h1-font);
 }
 
+.shop__panel--cards .shop__section {
+  flex: none;
+  margin: 4px 0 0;
+  font: 500 14px/1.2 var(--h1-font);
+  letter-spacing: 1.5px;
+  color: var(--h1-label);
+}
+
+.shop__panel--cards .shop__items {
+  flex: none;
+}
+
+/* the column's rows (upgrades, consumables): H1 plates with the relit object */
 .shop__always .shop__item {
+  position: relative;
   min-width: 0;
   width: 100%;
-  min-height: 48px;
-  padding: 6px 10px;
+  min-height: 55px;
+  padding: 6px 10px 6px 8px;
+  gap: 8px;
+  border: 1.4px solid transparent;
+  border-radius: 4px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(var(--h1-face), var(--h1-face)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: 1.5px 2px 6px rgba(0, 0, 0, 0.5);
+  color: var(--h1-white);
+  font: 500 17px/1.15 var(--h1-font);
 }
 
-.shop__hint {
+.shop__always .shop__item:active {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(var(--h1-face), var(--h1-face)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+}
+
+.shop__always .shop__item--owned {
+  border-color: transparent;
+}
+
+.shop__always .shop__item:disabled {
+  opacity: 0.55;
+}
+
+.shop__always .shop__text {
+  min-width: 0;
+}
+
+.shop__always .shop__price {
+  font: 600 16px/1.15 var(--h1-font);
+  color: var(--h1-amber);
+}
+
+.shop__always .shop__item--owned .shop__price {
+  color: var(--h1-label);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.shop__always .shop__item--short .shop__price {
+  color: #ff8a80;
+}
+
+.shop__always .shop__gear-note {
+  font: 400 14px/1.15 var(--h1-font);
+  color: var(--h1-label);
+}
+
+/* the relit pictures (Story 9.7e `shop` atlas): weapons in today's 64 × 29 box, consumables 32 px; shadow down-right */
+.shop__always .shop__icon {
+  width: 64px;
+  height: 29px;
+  object-fit: contain;
+  filter: drop-shadow(1.2px 1.6px 1.25px rgba(0, 0, 0, 0.6));
+}
+
+.shop__always .shop__icon--gear {
+  width: 32px;
+  height: 32px;
+  margin: 0 8px 0 2px;
+}
+
+.shop__always .shop__name--upgrade {
+  flex-wrap: wrap;
+  gap: 4px 5px;
+}
+
+/* the tier marks stay together (the name wraps before them, never between them) */
+.shop__tiers {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* a narrow column (568 × 320 with insets: ~140 px): a smaller picture so "II → III" fits beside it */
+@container shop-col (max-width: 200px) {
+  .shop__always .shop__item {
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .shop__always .shop__icon {
+    width: 40px;
+    height: 22px;
+  }
+
+  .shop__always .shop__icon--gear {
+    width: 28px;
+    height: 28px;
+    margin: 0 4px 0 0;
+  }
+
+  .shop__tiers {
+    gap: 3px;
+  }
+}
+
+.shop__tier-arrow {
+  color: var(--h1-label);
+  font: 500 15px/1 var(--h1-font);
+}
+
+/* F3: the U1 tier plate, enlarged so its numeral is 14 px (brushed steel, two rivets, dark stamped numeral) */
+.shop__panel--cards .tier-mark {
+  display: inline-block;
+  height: 18px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 0.8px solid rgba(0, 0, 0, 0.6);
+  border-radius: 2.5px;
+  background:
+    radial-gradient(circle at 3px 50%, rgba(20, 22, 25, 0.6) 1.1px, transparent 1.4px),
+    radial-gradient(circle at calc(100% - 3px) 50%, rgba(20, 22, 25, 0.6) 1.1px, transparent 1.4px),
+    linear-gradient(110deg, #9aa0a8, #555a61);
+  box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.28), 0.8px 1px 1.5px rgba(0, 0, 0, 0.5);
+  color: #16181b;
+  font: 600 14px/16.4px var(--h1-font);
+  text-shadow: 0.5px 0.8px 0 rgba(255, 255, 255, 0.35);
+  vertical-align: middle;
+}
+
+.shop__panel--cards .shop__hint {
+  flex: none;
   margin: 0;
-  font-size: 14px;
-  color: #bbb;
+  font: 400 14px/1.25 var(--h1-font);
+  color: var(--h1-label);
+}
+
+/* F4: the column scrolls — while rows are hidden below, its foot fades and says how many ("▾ 3 MORE") */
+.shop__more {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  height: 26px;
+  margin-top: -26px;
+  padding: 0 4px;
+  background: linear-gradient(rgba(15, 17, 20, 0), rgba(15, 17, 20, 0.92) 45%, rgba(15, 17, 20, 0.98));
+  color: var(--h1-label);
+  font: 500 14px/34px var(--h1-font);
+  letter-spacing: 1px;
+  text-align: right;
+  text-transform: uppercase;
+  pointer-events: none;
 }
 
 .shop-card {
-  --tape: #e9e6dc;
+  --tape: #d8d4c8;
   --tape-ink: #17191c;
-  --tape-stripe: rgba(0, 0, 0, 0.18);
+  --bevel-a: var(--h1-frame-a);
+  --bevel-b: var(--h1-frame-b);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 1px;
   min-width: 96px;
   min-height: 112px;
-  padding: 0 6px 5px;
-  border: 0;
+  padding: 0 6px 4px;
+  border: 1.5px solid transparent;
   border-radius: 3px;
   background:
-    linear-gradient(135deg, transparent calc(100% - 14px), #c9bd9c calc(100% - 14px), #b9ad8c 100%) no-repeat,
-    radial-gradient(rgba(90, 70, 40, 0.1) 1px, transparent 1.4px) 0 0 / 9px 9px,
-    #ece3c8;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
-  color: #17191c;
-  font: 700 16px/1.1 system-ui, sans-serif;
+    linear-gradient(150deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%) padding-box,
+    radial-gradient(ellipse 66% 40% at 44% 30%, rgba(190, 205, 225, 0.24), rgba(190, 205, 225, 0)) padding-box,
+    linear-gradient(rgba(22, 25, 29, 0.96), rgba(22, 25, 29, 0.96)) padding-box,
+    linear-gradient(135deg, var(--bevel-a), var(--bevel-b)) border-box;
+  box-shadow: 1.5px 2px 6px rgba(0, 0, 0, 0.55);
+  color: var(--h1-white);
+  font: 500 16px/1.1 var(--h1-font);
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
   transition: transform 80ms ease-out;
   overflow: hidden;
+}
+
+/* the corner tick on the plate's shadow corner */
+.shop-card::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--h1-tick);
+  border-bottom: 1.5px solid var(--h1-tick);
+  pointer-events: none;
 }
 
 .shop-card--rare {
   --tape: #2f6fd0;
   --tape-ink: #fff;
-  --tape-stripe: rgba(255, 255, 255, 0.2);
 }
 
 .shop-card--epic {
-  --tape: #c0301e;
+  --tape: #b8321f;
   --tape-ink: #fff3d6;
-  --tape-stripe: rgba(255, 176, 40, 0.75);
 }
 
+/* the rarity tape: glossy, across the top, its text 14 px (F3) */
 .shop-card__tape {
+  flex: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 4px;
+  height: 16px;
   margin: 0 -6px 2px;
-  padding: 1px 6px;
-  min-height: 15px;
-  background: repeating-linear-gradient(-45deg, var(--tape) 0 8px, var(--tape-stripe) 8px 11px), var(--tape);
-  background-blend-mode: normal;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  padding: 0 5px;
+  border-radius: 1px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 35%, rgba(0, 0, 0, 0.18)),
+    var(--tape);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
   color: var(--tape-ink);
-  font: 800 11px/13px "Arial Narrow", system-ui, sans-serif;
-  letter-spacing: 0.06em;
+  font: 600 14px/16px var(--h1-font);
+  letter-spacing: 1px;
+  white-space: nowrap;
 }
 
 .shop-card--epic .shop-card__tape {
-  background: repeating-linear-gradient(-45deg, #c0301e 0 8px, #e8901c 8px 13px);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 35%, rgba(0, 0, 0, 0.18)),
+    repeating-linear-gradient(-45deg, var(--tape) 0 8px, rgba(240, 150, 40, 0.75) 8px 13px),
+    var(--tape);
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.7);
 }
 
-/* Story 7.4 (K2, designer pick BT1): a borrowed card's tape is the lender's tag (slot badge + "From Mo") and the card
-   gets the amber accent outline. The slot badge carries the player colour; the text stays dark-on-amber. */
+/* Story 7.4 (K2, BT1): a borrowed card's tape is the lender's tag (slot chip + "FROM MO") and the bevel turns amber */
 .shop-card--borrowed {
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 0 2px #f59a23 inset;
-}
-
-.shop-card--borrowed.shop-card--selected {
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45), 0 0 0 3px #f5c542 inset;
+  --bevel-a: #ffc56a;
+  --bevel-b: #c77a1a;
+  box-shadow: 1.5px 2px 6px rgba(0, 0, 0, 0.55), inset 0 0 0 0.5px #f0a640;
 }
 
 .shop-card__tape--borrowed,
 .shop-card--epic .shop-card__tape--borrowed {
   justify-content: flex-start;
-  gap: 4px;
-  background: #f59a23;
+  gap: 5px;
+  padding-left: 3px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 35%, rgba(0, 0, 0, 0.18)),
+    #f59a23;
   color: #17191c;
+  text-shadow: none;
   text-transform: uppercase;
 }
 
 .shop-card__lender {
   flex: none;
   display: inline-block;
-  min-width: 13px;
-  height: 13px;
+  min-width: 14px;
+  height: 14px;
   border-radius: 2px;
   color: #fff;
-  font: 800 11px/13px system-ui, sans-serif;
+  font: 600 14px/14px var(--h1-font);
   text-align: center;
-  /* Review L7 (7-UI-4): a dark 2 px ring so the orange slot-2 badge never melts into the amber tape. */
+  /* Review L7 (7-UI-4): a dark 2 px ring so the orange slot-2 chip never melts into the amber tape. */
   box-shadow: 0 0 0 2px #17191c;
 }
 
@@ -881,66 +1153,72 @@ p.in-run-menu__title {
   text-overflow: ellipsis;
 }
 
+/* the object lies on the glass in the page's 29 px art row (it gives up to 9 px on a short phone with insets) */
 .shop-card__art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 28px;
-  flex: none;
+  position: relative;
+  flex: 0 1 29px;
+  min-height: 20px;
+  margin: 0 1px 1px;
 }
 
 .shop-card__icon {
-  max-width: 100%;
-  height: 26px;
-  width: auto;
-  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35));
-}
-
-.shop-card__icon--gear {
-  height: 28px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(1.8px 2.4px 1.75px rgba(0, 0, 0, 0.65));
 }
 
 .shop-card__name {
+  flex: none;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 16px;
-  line-height: 1.08;
-  min-height: 2.16em;
+  font: 500 16px/16px var(--h1-font);
+  min-height: 32px;
+  padding-bottom: 3px; /* Oswald's descenders reach below a 16 px line: room so the second line's "g" isn't cut */
 }
 
 .shop-card__price {
-  font: 800 16px/1.15 system-ui, sans-serif;
-  color: #7a1810;
+  flex: none;
+  font: 600 17px/19px var(--h1-font);
+  color: var(--h1-amber);
 }
 
 .shop-card__stat {
+  flex: none;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font: 600 14px/1.15 system-ui, sans-serif;
-  color: #3c3a33;
+  font: 400 14px/16px var(--h1-font);
+  color: var(--h1-label);
 }
 
 .shop-card--short .shop-card__price {
-  color: rgba(122, 24, 16, 0.45);
+  color: #6b727b;
 }
 
 .shop-card--short .shop-card__stat {
-  color: #8a2a20;
+  color: #ff8a80;
 }
 
+/* selected: lifted 4 px, amber bevel, the price row becomes the amber BUY line on a dark band */
 .shop-card--selected {
+  --bevel-a: #ffc56a;
+  --bevel-b: #c77a1a;
   transform: translateY(-4px);
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45), 0 0 0 3px #f5c542 inset;
+  box-shadow: 1.5px 5px 9px rgba(0, 0, 0, 0.7), inset 0 0 0 1px #f0a640;
 }
 
 .shop-card--selected .shop-card__price {
-  margin: 1px -6px 0;
-  padding: 1px 6px;
-  background: #17191c;
-  color: #f5c542;
+  margin: 0 -6px;
+  padding: 0 6px;
+  background: rgba(0, 0, 0, 0.55);
+  border-bottom: 1.5px solid var(--h1-amber);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
 }
 
 .shop-card--sold,
@@ -951,9 +1229,9 @@ p.in-run-menu__title {
 
 .shop-card--sold .shop-card__price,
 .shop-card--owned .shop-card__price {
-  color: #17191c;
+  color: var(--h1-white);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 2px;
 }
 
 .shop-card:disabled:not(.shop-card--sold):not(.shop-card--owned) {
@@ -964,31 +1242,34 @@ p.in-run-menu__title {
 .shop-card--empty {
   align-items: center;
   justify-content: center;
-  background: rgba(236, 227, 200, 0.12);
-  border: 2px dashed rgba(236, 227, 200, 0.35);
-  clip-path: none;
+  border: 2px dashed rgba(200, 205, 210, 0.35);
+  background: rgba(236, 227, 200, 0.08);
   box-shadow: none;
 }
 
-.shop-card__empty {
-  font-size: 22px;
-  color: rgba(236, 227, 200, 0.6);
+.shop-card--empty::after {
+  display: none;
 }
 
-/* Short phones (≤ 360 px tall): tighter head and panel so 2 × 112 px cards fit. */
+.shop-card__empty {
+  font: 500 22px/1 var(--h1-font);
+  color: rgba(200, 205, 210, 0.6);
+}
+
+/* Short phones (≤ 360 px tall): tighter margins so 2 card rows fit with a 21 px bottom inset (F1). */
 @media (max-height: 360px) {
   .shop {
-    padding-top: calc(env(safe-area-inset-top) + 4px);
-    padding-bottom: calc(env(safe-area-inset-bottom) + 4px);
+    padding-top: calc(env(safe-area-inset-top) + 2px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 2px);
   }
 
   .shop__panel--cards {
-    padding: 4px 8px 6px;
+    padding: 3px 8px 5px;
     gap: 4px;
   }
 
   .shop__panel--cards .shop__title {
-    font-size: 18px;
+    font-size: 20px;
   }
 }
 

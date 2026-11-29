@@ -1,0 +1,161 @@
+# Story 9.7e: Shop cards, gear icons and consumable icons in S1 (Field plates)
+
+Status: review
+
+Fifth slice of Story 9.7 (UI art): the **shop** and its item pictures, in the designer's pick **S1 Field plates**
+(`docs/art/photoreal-decisions.md` › "Page 4, shop cards + gear / consumable icons: S1 Field plates", 2026-11-29,
+"S1", "F1-f4 yes all"), in the H1 language of 9.7a–c. Approved code: `docs/art/9-7-hud/src/shop.ts` (take S1:
+`cardS1`, `tapeStrip`, `cardText`, `tierPlate`, `upgradeRow`, `consRow`, `panel`, `headBtn`, `shopFrame`, `hudStrip`)
+and `docs/art/9-7-hud/src/shopObjects.ts` (the relit objects, the same in every take). Page `docs/art/9-7-hud/shop.html`
+(published: claude.ai/artifact/CRaHznEVMKo4evv146bezE).
+
+## Story
+
+As a player,
+I want the shop's cards and rows to be the HUD's own field plates with the real, relit item lying on each one,
+so that the shop looks like it belongs to the Dead City and reads at a glance on a small phone.
+
+## Acceptance Criteria
+
+1. **Card = S1** (`cardS1`): an H1 plate (charcoal glass ~0.96, gunmetal bevel lit from the upper left, the
+   bottom-right corner tick, soft shadow down-right); a rarity **tape strip** across the top (common pale `#d8d4c8` /
+   dark ink, rare blue `#2f6fd0` / white, epic red `#b8321f` with amber hazard stripes / cream ink; glossy), its text
+   `#01 … WPN | GEAR` at **14 px** Oswald 600; the relit object lying on the glass in today's art row with its soft
+   down-right shadow and the key-light pool; **white name** (Oswald 500 16 px, 2 lines), **amber price** (Oswald 600
+   17 px), steel stat line (Oswald 400 14 px).
+2. **Every state**, keeping today's Preact layout, classes and rules: selected (lift 4 px, amber bevel, price row =
+   dark band + amber "BUY $N" + amber rule), too dear (grey price, "Too dear" in `#ff8a80`), sold / owned (greyed as
+   today, "SOLD"/"OWNED" white tracked caps), **BT1 borrowed** (amber tape with the slot chip 14 px + "FROM MO",
+   amber bevel), empty (dashed outline, "—"), loading ("Loading cards…"), disabled while a request is pending
+   ("locked"). The replace-a-weapon chooser keeps working.
+3. **Rows** (`upgradeRow`, `consRow`): the always-available column's upgrade and consumable rows are H1 plates with
+   the relit object (64 × 29 for weapons, 32 px for consumables), white name, amber price, MAX in steel; the tier
+   marks are the enlarged U1 plate with a **14 px numeral** (F3). **F5:** the Pistol's upgrade row gets its icon.
+4. **One picture source:** the relit weapon / gear / consumable pictures are rendered offline from the approved
+   `shopObjects.ts` into ONE image atlas (the 9.6 / 9.14 way: `npm run art:fx` family `shop`,
+   `apps/client/src/render/fx/atlas/shop.webp` + `.json`), ≤ 2 MB (measured) and ≤ 2048². The shop cards and rows,
+   the HUD's 20 px gear icons and the consumable disc all use it. Fallback when the atlas did not land: today's
+   icons (GR6 / CI4 / weapon icons), never a blank. HUD switch per run (9.6 B2).
+5. **Fixes:** F1 the shop panel is never clipped at the top or bottom (inside the viewport and the safe area at every
+   size); F2 every card's stat line fits at 568 × 320 (Oswald, no ellipsis for any catalogue line); F3 the tape text
+   and tier numerals ≥ 14 px; F4 at 568 × 320 the always-available column either shows Grenades and Molotovs or
+   clearly shows that it scrolls (a "▾ N more" cue at its foot while there is more below).
+6. **Rules:** text ≥ 14 px at DPR 1 in the shop (exception: none planned), every button ≥ 44 × 44 px; DOM layout
+   tests at 568 × 320 … 1920 × 1080 with and without insets; no gameplay / balance / protocol change; every code
+   texture through `addGeneratedTexture`; no per-frame allocation; NR-1/NR-2 (no storage, no `location.origin`).
+7. **Verified in Chromium** (Practice solo `?loadout=smg:2,shotgun&wallet=3000`, shop opened from the build phase,
+   own Vite port), zoomed side-by-side crops against the page's S1 frames in `docs/art/9-7-hud/verify/`.
+8. **F6** (Tactical flashlight's empty stat line): wording proposed from the balance data in the hand-back; no
+   invented numbers, nothing changed in the game for it.
+
+Not in scope: the HUD weapon plate's icon (9.7a H1 pick: the lifted silhouettes in `hudPlates`); HudScene layout rules
+(Story 9.7d is in HudScene / BossHud in parallel).
+
+## Tasks / Subtasks
+
+- [x] T1 Atlas page `docs/art/photoreal-5/src/atlas/shop.atlas.ts`: imports `shopObjects.ts` (`weaponObj`, `itemObj`,
+      and `trimLit` moved there from `shop.ts › trim` so the page and the atlas share it); frames
+      `fx_shop_wpn_<weapon>_<i|iii|iv>` for every distinct look (`weaponIconKey`) + the Pistol, `fx_shop_item_<id>_a`
+      for the 5 gear + 3 consumables. `npm run art:fx -- shop`; record size. Rebuild `shop.html` (unchanged look).
+- [x] T2 `render/city/shopItemArt.ts` (pure parts tested): frame names per weapon/level and item id; DOM data URLs cut
+      from the atlas image (lazy, cached, once per frame; null while loading / failed → today's icon); the HUD's
+      per-run choice (`fxAtlasReady(scene, "shop")`) and a fit-in-box helper reading `img.frame` (no allocation).
+- [x] T3 `ShopScreen.tsx`: art from T2; tier marks as 14 px text plates (CSS); Pistol row icon; F4 cue ("▾ N more",
+      shown while the column can scroll further, from a scroll listener, not per frame).
+- [x] T4 `overlay.css`: S1 look for panel, head, cards, tape, rows, states; Oswald; F1 sizing; F2 fit.
+- [x] T5 HudScene (only the gear icons' and the consumable disc's texture / frame / fit lines): T2's choice.
+- [x] T6 Tests: `tools/checks/shopS1DomLayout.test.ts` (sizes × insets: F1–F4, 14 px, 44 px, liveness), unit tests for
+      T2, update existing shop/gear tests if the frame lookups change; gallery covers `fx_shop` (glob).
+- [x] T7 Browser crops vs the page, gate:fast, test:changed, PR, CI.
+
+## Dev Notes
+
+- **Current state (master 38f58e6):** `ShopScreen.tsx` renders C3 cream evidence-tag cards in CSS (`overlay.css`
+  :699–995), card art = `weaponIconUrl` / `gearIconUrl` data URLs (flat painters), rows with `weaponIconUrl` (none
+  for the Pistol) and `consumableIconUrl`, tier marks `tierMarkUrl` images 15 px tall (numeral ~12 px). Panel
+  `height: 100%; max-height: 640px`; the page measured it at y = −1, 2 px taller than the screen (F1). Card sizes
+  `ui/sizes.ts` (`CARD_MIN_W/H`, gap 8). Stat lines `ui/cardStats.ts` (balance-derived; flashlight → "": F6).
+- HUD: `HudScene` gear icons (`GEAR_ICON_TEXTURE` frames from `gearIconFramesFor`, 20 px, origin (0, 0.5)) and the
+  consumable icon (`CONSUMABLE_ICON_TEXTURE`, `CONSUMABLE_ICON_CSS_PX` 40… placed in the disc). `hudPlates.ts` keeps
+  its weapon icons (9.7a's pick); the weapon DRAWING stays one source (`paintWeaponIcon`) for both.
+- **Atlas way:** `tools/art/fx.ts` renders every `docs/art/photoreal-5/src/atlas/<family>.atlas.ts` in headless
+  Chromium, crops (`ox, oy, sw, sh`), packs, writes lossless WebP + JSON with a drift hash
+  (`tools/checks/fxAtlases.test.ts`); `render/fx/fxAtlases.ts` loads every family in Boot (no wait) and makes
+  `fx_<family>` through `addGeneratedTexture`; the gallery cuts every family (glob). Adding a family = two files.
+- Preserve: shop store logic and actions, aria labels, `data-testid=borrowed-tag`, the 7.4 borrowed-tag DOM test,
+  `safeAreaDomLayout`, click-to-deselect on the backdrop, nothing in the DOM while closed.
+- References: pick and page above; `9-7a-in-play-hud-h1.md`; `9-6-effects.md` (atlas way); `9-14-…md` B8/B26.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+Claude (builder session, Story 9.7e).
+
+### Debug Log References
+
+- Atlas: `npm run art:fx -- shop` → "shop: 29 frames, 2030 × 291, 300 KB, rendered in 2.0 s" (Chromium 158.0.8127.36);
+  `shop.webp` 306 914 bytes (lossless). Drift hash sources: `shopObjects.ts`, `shop.atlas.ts`, `shopArtFrames.ts`,
+  `weaponArt.ts`, `relight.ts`, `groundDamageArt.ts` (`tools/checks/fxAtlases.test.ts` green).
+- F1 cause: `.shop__panel--cards` was `content-box`: `height: 100%` (312 px at 320 tall) + 10 px padding = 322 px,
+  centred → 1 px off the top and 1 px off the bottom (page measure: y −1, h 322 / 362). Now `border-box`; at ≤ 360 px
+  tall the shop's margins are 2 px (the page's panel at y 2, h − 4).
+- Browser (Vite on its own port 5397, Playwright + preinstalled Chromium, DPR 2): (1) the states frame through the
+  shop store on the start screen (the page's moment: $180, Machete selected, Body armor I sold, #05 borrowed from Mo,
+  Hunting Rifle / Fire Axe too dear); (2) the real game: Practice solo `?loadout=smg:2,shotgun&wallet=3000`, the shop
+  opened from the build phase's cart disc (HUD button rect), every gear card bought (select + buy), a Medkit bought,
+  closed: the HP plate shows `fx_shop_item_body_armor_1_a` / `running_shoes` / `revive_kit` at 20 CSS px (fitted), the
+  disc `fx_shop_item_medkit_a` at 34 CSS px (`hud.itemArt.photo` true), at 568 × 320 and 800 × 360.
+- Crops: `docs/art/9-7-hud/verify/e1-*.jpg` (page S1 canvas left, game right): full frames 568 / 800, zoomed top row,
+  bottom row, column, head, 800 cards, HUD icons.
+
+### Completion Notes List
+
+- Ultimate context engine analysis completed - comprehensive developer guide created.
+- **One picture source** (AC 4): `render/city/shopArtFrames.ts` is the one frame list; the atlas page paints it with
+  the approved `shopObjects.ts` (`trimLit` moved there from `shop.ts › trim`, same code, so the page and the atlas
+  crop / lift identically); the game reads the frames through the existing FX atlas loader (Boot downloads every
+  family, no wait). DOM: data URLs cut once per frame from the image (fetched on the first shop open, from the HTTP
+  cache). HUD: the per-run switch at the HUD scene's creation (9.6 B2); fallback = today's GR6 / CI4 atlases (kept).
+- **HUD weapon plate unchanged**: `hudPlates.ts` keeps its lifted weapon silhouettes (the 9.7a H1 pick); both atlases
+  draw the weapons with the one painter `paintWeaponIcon`. Open question Q1 below.
+- Narrow column (568 × 320 with insets, ~140 px): a container query makes the row picture 40 × 22 so "II → III"
+  fits beside it; the tier marks stay together (`.shop__tiers`).
+- F4: `▾ N MORE` at the column's foot while rows are hidden (counted on render / scroll / resize, never per frame);
+  gone at the bottom.
+- Art row: the page's 29 px (gives up to 9 px on a short phone with insets); the name box has 3 px under it for
+  Oswald's descenders.
+- The approved page `docs/art/9-7-hud/shop.html` was NOT rebuilt: its "Now" column injects the game's `overlay.css`,
+  which is now S1 (a rebuild would show S1 as "Now").
+- **F6 proposal** (balance `gear.json › tactical_flashlight`: `coneDeg 80, rangeM 12`; the free blackout light
+  `player.json › flashlight` 60°, 8 m): A "80° beam · 12 m" (recommended: the item's own numbers, same form as the
+  weapon lines); B "Beam 12 m in blackouts"; C "+4 m beam (12 m)". Not built (designer's wording).
+
+### Notes for the merge
+
+- `HudScene.ts`: only the gear icons' and the consumable icon's texture / frame / fit lines (imports, `itemArt` and
+  `consIconBox` fields, the `consIcon` creation, `layoutButtons`' icon size, `drawConsumable`'s frame, the gear
+  icons' creation, `gearIconFramesFor`'s table, `drawGear`'s placement: origin 0.5 and `right - size / 2`). Story 9.7d
+  works in the same file: these lines only.
+- New FX family `shop` (glob: no list to edit); `fxAtlases.test.ts`' family list gains "shop".
+- `main.ts` imports Oswald 400 (the stat lines and hints).
+- No gameplay / balance / protocol change.
+
+### Open questions
+
+- Q1: should the HUD's weapon plate also show the relit weapon (from the `shop` atlas, dropping `hudPlates`' lifted
+  copies)? Not picked on page 1 or 4, so not built.
+- Q2: F6 wording (A / B / C above).
+
+### File List
+
+- `apps/client/src/render/city/shopArtFrames.ts` (new), `shopArtFrames.test.ts` (new)
+- `apps/client/src/render/city/shopItemArt.ts` (new), `shopItemArt.test.ts` (new)
+- `apps/client/src/render/fx/atlas/shop.webp`, `shop.json` (new, `npm run art:fx -- shop`)
+- `apps/client/src/render/fx/fxAtlases.ts` (`fxAtlasUrl`), `fxAtlases.test.ts`
+- `apps/client/src/render/city/gearIcons.ts` (`gearIconFramesFor` takes the frame table)
+- `apps/client/src/scenes/HudScene.ts` (gear icons / consumable icon lines only)
+- `apps/client/src/ui/ShopScreen.tsx`, `ui/overlay.css`, `ui/shopStore.ts` (`SHOP_TEXT.more`), `main.ts` (Oswald 400)
+- `docs/art/photoreal-5/src/atlas/shop.atlas.ts` (new); `docs/art/9-7-hud/src/shopObjects.ts` (`trimLit`), `shop.ts`
+- `tools/checks/shopS1DomLayout.test.ts` (new), `tools/checks/shopArtAtlas.test.ts` (new)
+- `docs/art/9-7-hud/verify/e1-*.jpg` (crops)

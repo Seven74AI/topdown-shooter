@@ -292,3 +292,19 @@ export function itemObj(id: string, css = 40): HTMLCanvasElement {
 export const hasItem = (id: string): boolean => id in ITEMS;
 /** The unrelit drawing (for the page's "before relight" check). */
 export function itemRaw(id: string, px: number): HTMLCanvasElement { const c = mk(px, px), g = c.getContext("2d") as G; g.scale(px, px); ITEMS[id]?.(g); return c; }
+
+/**
+ * The object cropped to its own pixels (the painters leave room in their boxes) and exposed for a lit card: × 1.18
+ * brightness, the one "photographed under the key light" lift, the same in every take and at every size. (Moved here
+ * from `shop.ts › trim` for Story 9.7e: the page and the game's `shop` atlas page share it.)
+ */
+const trimCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+export function trimLit(img: HTMLCanvasElement): HTMLCanvasElement {
+  const hit = trimCache.get(img); if (hit) return hit;
+  const d = (img.getContext("2d") as G).getImageData(0, 0, img.width, img.height).data;
+  let x0 = img.width, y0 = img.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if ((d[(y * img.width + x) * 4 + 3] as number) > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const p = 2, w = Math.max(1, x1 - x0 + 1 + p * 2), h = Math.max(1, y1 - y0 + 1 + p * 2);
+  const c = mk(w, h), g = c.getContext("2d") as G; g.filter = "brightness(1.18) saturate(1.05)"; g.drawImage(img, x0 - p, y0 - p, w, h, 0, 0, w, h);
+  trimCache.set(img, c); return c;
+}
