@@ -145,6 +145,8 @@ describe.skipIf(!pw)("Story 9.7e: the S1 shop in a real browser (F1–F4, 14 px,
                 const rg = document.createRange(); rg.selectNodeContents(nm);
                 const tops = new Set([...rg.getClientRects()].map((q) => Math.round(q.top)));
                 if (tops.size > 2) out.push("name over two lines: " + nm.textContent + " @" + vw);
+                // review L4: no word wider than its box (a one-word name is cut, not wrapped)
+                if (nm.scrollWidth > nm.clientWidth + 0.5) out.push("L4 name cut at the side: " + nm.textContent + " " + nm.scrollWidth + "/" + nm.clientWidth + " @" + vw + "x" + vh);
                 if (nm.getBoundingClientRect().height < tops.size * 16 - 0.5) out.push("name box too short: " + nm.textContent);
               }
               const from = c.querySelector(".shop-card__from");

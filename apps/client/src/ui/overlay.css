@@ -1183,6 +1183,7 @@ p.in-run-menu__title {
   -webkit-box-orient: vertical;
   overflow: hidden;
   font: 500 16px/16px var(--h1-font);
+  letter-spacing: -0.3px; /* review L4: one-word names ("Flamethrower", 84 px) fit an 82 px box on a 96 px card */
   min-height: 32px;
   padding-bottom: 3px; /* Oswald's descenders reach below a 16 px line: room so the second line's "g" isn't cut */
 }
