@@ -89,7 +89,7 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 ## 7. Next steps for the new session (updated 2026-11-29 11:40 UTC)
 
 **Story 9.7 UI art: 9.7a–g all merged** (master green). This session: 9.7e shop S1 (#62), 9.7f Results RS1 team first (#63, replaced RS2 at the designer's word), 9.7d HUD rules R1–R3 + Q1 + D1–D4 (#64), 9.7g menus P1 + MF1–MF7 + G1 + G3 HUD hidden during the vote (#65). Every pick is in `docs/art/photoreal-decisions.md` › "UI art (Story 9.7)". Comparison page for G1/G2: claude.ai/artifact/1cFxsNKSjkAqP9eJtGqahK.
-- **Left in 9.7 (umbrella `9-7-ui-art` still in-progress):** ping icons (in-world, `render/pingArt.ts`), Settings / Account / Report / district sheet were not on page 5 (they picked up the P1 header via shared `.ph-*`). Ask the designer whether they want a page for them or call 9.7 done.
+- **9.7 closed** by the designer ("9.7 is good"): ping icons and Settings / Account / Report / district sheet stay as built.
 - **Audio, waiting on the designer's pick:** sound proposal page claude.ai/artifact/Ljb63Lrn4L2fKkZhTfZw8f (`docs/audio/proposals/sounds.html`): ambience AM1/AM2/AM3 + rain RN1/RN2, weapons WS1/WS2, zombies ZS1/ZS2 (recommended AM1, RN2, WS1, ZS2). The maker session session_01CgLgPU8ofWQLMuzFGHztXq can become the 9.8 / 9.10 builder. Then 9.9 music.
 - **Then A:** deploy (overdue: migrations 0008–0010, Epics 9 / 12 / 13a, FX, 9.7) and a game night (10.9), then 10.8.
 

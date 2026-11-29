@@ -334,6 +334,8 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   9") and a 17 px name that wraps, never clamped; the rookie badge becomes its own line "Rookie bonus [×N] +2,000".
   Fixes, all yes: F1 player names in full; F2 all text ≥ 14 px; F3 a MORE ▾ / END scroll cue in its own strip; F4 the
   rookie line shows its amount; F5 Report a problem last, a city-code slot beside the seed (11.7). Built in Story 9.7f.
+- **Story 9.7 closed** (designer 2026-11-29, "9.7 is good"): no further page; the ping icons and the Settings / Account /
+  Report / district-sheet screens stay as built (they share the P1 header through the `.ph-*` rules).
 - **Next pages** (same H1 language): ~~2 build mode~~; ~~3 messages and warnings~~ (action bar, build panel and I1 icons, repair panel, undo chip);
   3 messages and warnings (banners, toasts, loot line, boss bar, edge markers; owns the two HUD overlaps in
   deferred-work); 4 shop cards C3, gear and consumable icons; 5 menus (lobby, vote, editor, unlocks, training);
