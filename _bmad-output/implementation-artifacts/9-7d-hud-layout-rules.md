@@ -286,3 +286,30 @@ Matched against the builder's crops:
 - The P1 arrival banner with a loot line, in the browser: covered by tests and the builder's `r2-boss-loot-*` crops.
 - R1 against the ping button, in the browser: ping is hidden in solo; covered by tests only.
 - DPR 3, a real phone, and the tree with 9.7e merged.
+
+### Review fixes (builder, 2026-11-29)
+
+Each fix is its own commit on story-9-7d.
+
+- **L3** (`9337c0c`): `fillDangerKeep` makes one pass over `HudButtons.count` / `at(i)`, with no `get()` closures.
+  - ☰ / ping / swap / quick-use each have a fixed slot (0–3; a hidden button is 0 × 0), so a slot always means the same
+    button for M1's memory.
+- **M1** (`b38b5df`): hysteresis in `placeDangerPanel`.
+  - `DangerPlace.stepped` is a bit mask of the slots it stepped past on the last call.
+  - Those slots count `DANGER_HOLD_CSS_PX` = 8 px wider on every side.
+  - A hit found only inside that hold margin never pushes the panel outward (the step is inward only).
+  - New test "review M1" at the R1 sizes × insets:
+    - The thresholds are found with a stateless 0.01° sweep.
+    - Each threshold is swept ±0.5° up and down in 0.01° steps with the state kept: at most one jump per direction.
+    - Each threshold also gets ±0.005° jitter for 40 frames: at most one jump.
+    - With the hold set to 0, 16 of 26 cases fail.
+- **L2** (`35c3c97`): `fitLootText` (pure, in `hudTopLayout.ts`).
+  - The M1 loot text takes the layout's own scale (it was measured at the drawn 14 px), never under 11 px.
+  - Only past that floor does the plate widen, and then it shifts left so it never passes the safe right edge.
+  - This replaces the unlisted `ts = min(1, scale × 18 / 14)` and the plate widened to the right.
+  - New test "review L2": 5 sizes × 2 insets × 5 name lengths × with and without a banner, plus the reviewer's probe (the
+    old rule ends past 524 px, the new one doesn't).
+- **L4** (`0b9958f`): Q1's "boss on" is now `bossVisible` (the bar, including its fade after a kill) or the P1 arrival
+  banner showing. After a kill, the gear row comes back when the bar has faded.
+- Held for the designer: open questions 1–3 and reviewer L1 (the attack plate in R1's footprint).
+- Checks after the fixes: `hudLayout.test.ts` + `tools/checks` green, 404 tests. tsc and eslint clean.
