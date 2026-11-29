@@ -45,7 +45,7 @@ export type UiScreen =
    * "extracted" | "lost", replaces 3.10's `heldOut`), `endless` (the team chose Stay: DW2), and
    * `dawnEndsAtMs` (performance.now() ms; the dawn plays until then, `dawnModel.ts`).
    */
-  | { kind: "results"; wave: number; rows: readonly ResultRow[]; online: boolean; ending: RunEnding; endless: boolean; seed: number; dawnEndsAtMs: number; /** Story 7.2 review N1: this phone's slot (the "YOU" row); absent = none marked. */ mySlot?: number };
+  | { kind: "results"; wave: number; rows: readonly ResultRow[]; online: boolean; ending: RunEnding; endless: boolean; seed: number; dawnEndsAtMs: number; /** Story 7.2 review N1: this phone's slot (the "YOU" row); absent = none marked. */ mySlot?: number; /** Story 9.7f (F5, Story 11.7 fills it): the Random-city code shown beside the seed ("K7QX"); absent = none. */ cityCode?: string };
 
 /** Story 7.6: which account screen. */
 export type AccountView = "save" | "login" | "forgot" | "code" | "logout";

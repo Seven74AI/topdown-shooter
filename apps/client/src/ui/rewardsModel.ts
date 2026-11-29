@@ -35,6 +35,10 @@ export interface RewardsView {
   readonly headline: string;
   readonly lines: readonly RewardLine[];
   readonly rookie: boolean;
+  /** Story 9.7f (F4): the Rookie bonus line's amount, "+2,000" = the run total minus the other lines ("" no bonus). */
+  readonly rookieAmount: string;
+  /** Review L1: the Rookie bonus chip, "× 2" from the balance (`supplies.rookieLift.multiplier`; "" no bonus). */
+  readonly rookieX: string;
   /** The account's Supplies after this run, "1,240" (saved only). */
   readonly total: string;
   /** The status line for every state but `saved` ("" when saved). */
@@ -54,7 +58,12 @@ export interface RewardsView {
 /** One item row (group 2). `key` = the part (`slot:id`) for its picture; null = none (Collector). */
 export interface ItemRow {
   readonly kind: "new" | "found" | "collector" | "team" | "lost";
+  /** The whole game line ("Found in wave 9: Cat in the backpack"): the row's text for tests and screen readers. */
   readonly text: string;
+  /** Story 9.7f (7.13 L2; review L2: set per row from its parts, never by splitting `text`): the small kicker ("Found in wave 9", "" none)… */
+  readonly kicker: string;
+  /** …and the name ("Cat in the backpack"), drawn on its own line(s), never clamped. */
+  readonly name: string;
   readonly sub: string;
   readonly key: string | null;
   /** 7.12 D1: the finder's own line is the bigger one. */
@@ -76,18 +85,18 @@ export const LOOT_FAILED_TEXT = "Couldn't save the bag's item";
 /** Groups 2 and 3 from the message (Stories 7.7, 7.11, 7.12). `nameOf(slot)` = the Results table's name. */
 export function metaRows(rewards: RunRewards, nameOf: (slot: number, seatId?: string) => string): { items: ItemRow[]; unlocks: UnlockRow[] } {
   const items: ItemRow[] = [];
-  for (const n of rewards.newItems ?? []) items.push({ kind: "new", text: `New item: ${n.name}`, sub: n.reason ? `(${n.reason})` : "", key: n.key, big: false, slot: -1 });
+  for (const n of rewards.newItems ?? []) items.push({ kind: "new", text: `New item: ${n.name}`, kicker: "New item", name: n.name, sub: n.reason ? `(${n.reason})` : "", key: n.key, big: false, slot: -1 });
   const l = rewards.loot;
   // B33 (designer override 2026-11-25): my bank failed → the bag's item is lost; said in 7.2's "Couldn't save" words and style
-  if (l && rewards.status === "failed") items.push({ kind: "lost", text: LOOT_FAILED_TEXT, sub: `(found in wave ${l.wave})`, key: null, big: true, slot: -1 });
-  else if (l) items.push(l.key === null ? { kind: "collector", text: COLLECTOR_TEXT, sub: "", key: null, big: true, slot: -1 } : { kind: "found", text: `Found in wave ${l.wave}: ${l.name}`, sub: "", key: l.key, big: true, slot: -1 });
+  if (l && rewards.status === "failed") items.push({ kind: "lost", text: LOOT_FAILED_TEXT, kicker: "", name: LOOT_FAILED_TEXT, sub: `(found in wave ${l.wave})`, key: null, big: true, slot: -1 });
+  else if (l) items.push(l.key === null ? { kind: "collector", text: COLLECTOR_TEXT, kicker: "Collector", name: "You have every surprise item", sub: "", key: null, big: true, slot: -1 } : { kind: "found", text: `Found in wave ${l.wave}: ${l.name}`, kicker: `Found in wave ${l.wave}`, name: l.name, sub: "", key: l.key, big: true, slot: -1 });
   const t = rewards.teamLoot;
   if (t) {
     const slot = playerSlotOf(t.playerId);
     // PR #9 review L1: matched on the finder's SEAT — whoever sits in that slot now may be someone else (a removed
     // finder's slot reused): no seat in the run with that id → "A teammate". A message without a seat id: by slot (7.12).
     const who = (slot >= 0 && slot < 4 ? nameOf(slot, t.seatId) : "") || "A teammate";
-    items.push(t.key === null ? { kind: "team", text: `${who} found the bag`, sub: "(Collector: they have every surprise item)", key: null, big: false, slot: slot < 4 ? slot : -1 } : { kind: "team", text: `${who} found: ${t.name}`, sub: `(wave ${t.wave})`, key: t.key, big: false, slot: slot < 4 ? slot : -1 });
+    items.push(t.key === null ? { kind: "team", text: `${who} found the bag`, kicker: `${who} found`, name: "The bag", sub: "(Collector: they have every surprise item)", key: null, big: false, slot: slot < 4 ? slot : -1 } : { kind: "team", text: `${who} found: ${t.name}`, kicker: `${who} found`, name: t.name, sub: `(wave ${t.wave})`, key: t.key, big: false, slot: slot < 4 ? slot : -1 });
   }
   const unlocks: UnlockRow[] = (rewards.newDistricts ?? []).map((d) => {
     const playable = PROGRESSION.districts.find((x) => x.id === d.id)?.playable === true;
@@ -106,7 +115,7 @@ export const REWARD_GROUPS = ["supplies", "items", "unlocks", "nudge"] as const;
  * `rewards` null = not arrived yet ("Saving…"); a message whose seed is not this run's is treated as not arrived.
  */
 export function rewardsView(rewards: RunRewards | null, online: boolean, seed: number, cfg = PROGRESSION.supplies, nameOf: (slot: number, seatId?: string) => string = () => ""): RewardsView {
-  const none = { headline: "", lines: [] as RewardLine[], rookie: false, total: "", note: "", groups: REWARD_GROUPS, unlockLine: "", items: [] as ItemRow[], unlocks: [] as UnlockRow[] };
+  const none = { headline: "", lines: [] as RewardLine[], rookie: false, rookieAmount: "", rookieX: "", total: "", note: "", groups: REWARD_GROUPS, unlockLine: "", items: [] as ItemRow[], unlocks: [] as UnlockRow[] };
   if (!online) return { ...none, state: "practice", status: REWARDS_TEXT.practice };
   if (rewards === null || rewards.seed !== seed) return { ...none, state: "saving", status: REWARDS_TEXT.saving };
   // Story 7.4 (K7): the hint shows whatever the bank did (an unsaved player can still unlock it later).
@@ -131,6 +140,8 @@ export function rewardsView(rewards: RunRewards | null, online: boolean, seed: n
     headline: `+${formatSupplies(rewards.total)}`,
     lines: shown.map((x) => ({ ...x, frac: x.amount / max })),
     rookie: rewards.rookie,
+    rookieAmount: rewards.rookie ? lineAmount(Math.max(0, rewards.total - (l.waves + l.boss + l.extract + l.endless + l.endlessBoss))) : "",
+    rookieX: rewards.rookie ? `× ${cfg.rookieLift.multiplier}` : "",
     total: formatSupplies(rewards.newTotal),
     status: "",
     // Review L4 / re-review N-R2: a Leave before wave 1 started (leftWave 0) still says when it banked.
@@ -142,20 +153,45 @@ export function rewardsView(rewards: RunRewards | null, online: boolean, seed: n
 export const lineAmount = (n: number): string => `+${formatSupplies(n)}`;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Layout (R9: 568×320, 640×360, 800×360, 844×390 with insets 44/21: no overlap, inside the safe area, text ≥ 11 px)
+// Layout. Story 9.7f (designer pick 2026-11-29: "RS1 but move the team stat between the header and run reward"):
+// 568×320 … 1920×1080, with and without the 44/21 insets: no overlap, inside the safe area, text ≥ 14 px, buttons
+// ≥ 44 px. The CSS uses exactly these numbers (tools/checks/resultsLayoutCss.test.ts); the real-browser test is
+// tools/checks/resultsDomLayout.test.ts.
+//
+// ONE plate (the Debrief sheet). FIXED ORDER, top to bottom:
+//   outcome and wave (pinned head) → team kills and money (TL3 Train) → Run rewards → new items and unlocks → Save my
+//   progress → install hint → run seed / city code → Report a problem (pinned foot, left; the primary right)
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Space around the cards (px), on top of the safe-area insets. */
+/** The Results sections in reading order (the layout test checks the drawn order against this). */
+export const RESULTS_ORDER = ["outcome", "team", "rewards", "items", "seed", "report"] as const;
+
+/** Space around the plate (px), on top of the safe-area insets. */
 export const RW_PAD = 8;
-/** Between the two cards. */
+/** Between the foot's two buttons. */
 export const RW_GAP = 8;
-/** The two cards together are never wider than this (centred on wide screens). */
-export const RW_MAX_W = 760;
-/** The Back to lobby / Restart button. */
+/** The plate is never wider than this (centred on wide screens). */
+export const RW_MAX_W = 720;
+/** Inside the plate. */
+export const RW_PLATE_PAD = 12;
+/** The pinned head (kicker, title, wave) incl. its amber rule. */
+export const RW_HEAD_H = 64;
+/** The Back to lobby / Restart button and Report a problem: both 200 × 44 (Report left, the primary right). */
 export const RW_BTN_H = 44;
-export const RW_BTN_MIN_W = 160;
-/** Text sizes used by the panel (px): the smallest is the label size; R9 asks ≥ 11. */
-export const RW_TEXT_PX = { label: 11, line: 13, head: 20, big: 40, total: 22 } as const;
+export const RW_BTN_W = 200;
+export const RW_REPORT_W = 200;
+/** F3: the scroll cue's own strip at the bottom of the scrolling region ("More ▾" / "End"). */
+export const RW_CUE_H = 24;
+/** Between the scroll and the pinned foot. */
+export const RW_FOOT_GAP = 8;
+/** Run rewards in two columns (headline + TOTAL left, breakdown right) from this plate content width. */
+export const RW_TWO_COL_MIN = 480;
+export const RW_TWO_COL_LEFT = 196;
+/** Text sizes (px): F2, the smallest is the label size (Story 1.8 / 9.7: ≥ 14). */
+export const RW_TEXT_PX = { label: 14, line: 15, name: 16, item: 17, head: 26, wave: 30, big: 40, total: 24 } as const;
+/** Item rows: the picture and the Wear it button. */
+export const RW_ITEM_PIC = 48;
+export const RW_WEAR_W = 92;
 
 export interface Box {
   x: number;
@@ -164,30 +200,47 @@ export interface Box {
   h: number;
 }
 export interface ResultsLayout {
-  team: Box;
-  rewards: Box;
+  /** The one plate. */
+  plate: Box;
+  /** Its pinned head and the scrolling region (the cue strip, when shown, is the region's last RW_CUE_H). */
+  head: Box;
+  scroll: Box;
+  /** The pinned foot: Report a problem left, the primary right. */
+  report: Box;
   button: Box;
 }
 
 /**
- * The Results cards: the team card (title, table, button) left, the Run rewards card right, each half of the safe
- * area (minus the gap), at most RW_MAX_W together; full height of the safe area minus RW_PAD. The button sits at the
- * team card's bottom-left, inside its padding.
+ * RS1: one plate, the safe area's width up to RW_MAX_W (centred), full height minus RW_PAD; the head pinned on top, the
+ * foot (Report a problem, the primary) pinned at the bottom, everything else scrolls between them.
  */
 export function layoutResults(w: number, h: number, inset: { left: number; right: number; bottom: number; top?: number }): ResultsLayout {
   const left = Math.max(RW_PAD, inset.left);
   const right = Math.max(RW_PAD, inset.right);
   const top = Math.max(RW_PAD, inset.top ?? 0);
   const bottom = Math.max(RW_PAD, inset.bottom);
-  const availW = Math.min(RW_MAX_W, w - left - right);
-  const x0 = left + (w - left - right - availW) / 2;
-  const cardW = (availW - RW_GAP) / 2;
-  const cardH = h - top - bottom;
-  const team = { x: x0, y: top, w: cardW, h: cardH };
-  const rewards = { x: x0 + cardW + RW_GAP, y: top, w: cardW, h: cardH };
-  const button = { x: team.x + RW_PAD, y: team.y + cardH - RW_PAD - RW_BTN_H, w: Math.min(RW_BTN_MIN_W, cardW - 2 * RW_PAD), h: RW_BTN_H };
-  return { team, rewards, button };
+  const W = Math.min(RW_MAX_W, w - left - right);
+  const x0 = left + (w - left - right - W) / 2;
+  const H = h - top - bottom;
+  const P = RW_PLATE_PAD;
+  const plate = { x: x0, y: top, w: W, h: H };
+  const ix = x0 + P, iw = W - 2 * P;
+  const head = { x: ix, y: top + P, w: iw, h: RW_HEAD_H - P };
+  const footY = top + H - P - RW_BTN_H;
+  const scroll = { x: ix, y: top + RW_HEAD_H, w: iw, h: footY - RW_FOOT_GAP - (top + RW_HEAD_H) };
+  const report = { x: ix, y: footY, w: Math.min(RW_REPORT_W, (iw - RW_GAP) / 2), h: RW_BTN_H };
+  const bw = Math.min(RW_BTN_W, (iw - RW_GAP) / 2);
+  const button = { x: ix + iw - bw, y: footY, w: bw, h: RW_BTN_H };
+  return { plate, head, scroll, report, button };
 }
+
+/** F3: the cue under a scrolling region: "more" while more is below, "end" at the bottom, "none" when it all fits. */
+export type ScrollCue = "none" | "more" | "end";
+export function scrollCue(scrollTop: number, clientHeight: number, scrollHeight: number): ScrollCue {
+  if (scrollHeight <= clientHeight + 1) return "none";
+  return scrollTop + clientHeight >= scrollHeight - 2 ? "end" : "more";
+}
+export const CUE_TEXT = { more: "More", end: "End" } as const;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Story 7.5 (T4; designer pick TL3): one "Train" column on the Results table

@@ -17,7 +17,7 @@ describe("Story 7.6 wiring (account upgrade, login, merge)", () => {
     expect(hub).toMatch(/<AccountLineView line=\{accountLine\(account\)\} from=\{screen\} compact \/>\s*<\/header>/);
     expect(hub).toMatch(/accountStore\.subscribe\(setAccount\)/);
     const res = read(`${UI}ResultsScreen.tsx`);
-    expect(res).toMatch(/<RunRewardsCard view=\{view\} nudge=\{screen\.online && rewards\?\.seed === screen\.seed && showNudge\(rewards, account\) \? screen : null\}( install=\{install\} onInstallDone=\{\(\) => setInstall\(null\)\}) \/>/); // Story 10.5: + the install hint
+    expect(res).toMatch(/<RunRewardsCard view=\{view\} head=\{head\} team=\{team\} tail=\{tail\} foot=\{foot\} nudge=\{screen\.online && rewards\?\.seed === screen\.seed && showNudge\(rewards, account\) \? screen : null\}( install=\{install\} onInstallDone=\{\(\) => setInstall\(null\)\}) \/>/); // Story 10.5: + the install hint; Story 9.7f: + the RS1 head, team, tail and foot
     expect(res).toMatch(/uiStore\.set\(openAccount\("save", nudge\)\)/);
   });
 
