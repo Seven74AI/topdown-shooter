@@ -65,22 +65,24 @@ describe("unlockAudio", () => {
     docListeners.visibilitychange?.();
     expect(suspends).toBe(1);
     c.state = "suspended";
-    docListeners.visibilitychange?.(); // already suspended: no second suspend, and no resume while hidden
-    expect(suspends).toBe(1);
-    let r = resumes;
+    const r = resumes;
+    docListeners.visibilitychange?.(); // hidden again: suspend again (cheap no-op), never resume while hidden
+    expect(suspends).toBe(2);
+    expect(resumes - r).toBe(0);
     doc.hidden = false;
     docListeners.visibilitychange?.();
     expect(resumes - r).toBe(1);
-    c.state = "running";
-    r = resumes;
-    docListeners.visibilitychange?.(); // visible and running: nothing
-    expect(resumes - r).toBe(0);
-    winListeners.pagehide?.();
-    expect(suspends).toBe(2);
-    c.state = "closed";
+    // Re-review R1: a quick show → hide while the resume is still pending (state still "suspended") still suspends.
     doc.hidden = true;
     docListeners.visibilitychange?.();
-    expect(suspends).toBe(2);
+    expect(suspends).toBe(3);
+    c.state = "running";
+    winListeners.pagehide?.();
+    expect(suspends).toBe(4);
+    c.state = "closed";
+    docListeners.visibilitychange?.();
+    winListeners.pagehide?.();
+    expect(suspends).toBe(4);
     delete (globalThis as { window?: unknown }).window;
     delete (globalThis as { document?: unknown }).document;
   });

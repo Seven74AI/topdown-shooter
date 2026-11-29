@@ -167,14 +167,13 @@ export function unlockAudio(): void {
  */
 function onPageVisibility(): void {
   if (!ctx || typeof document === "undefined" || ctx.state === "closed") return;
-  if (document.hidden) {
-    if (ctx.state === "running") void ctx.suspend().catch(() => {});
-  } else if (ctx.state !== "running") {
-    void ctx.resume().catch(() => {});
-  }
+  // Re-review R1: no `state` guard: it lags a pending resume()/suspend(), so a quick show → hide would keep sound
+  // running while hidden. Both calls are cheap no-ops in the matching state; the last one wins.
+  if (document.hidden) void ctx.suspend().catch(() => {});
+  else void ctx.resume().catch(() => {});
 }
 function onPageHide(): void {
-  if (ctx && ctx.state === "running") void ctx.suspend().catch(() => {});
+  if (ctx && ctx.state !== "closed") void ctx.suspend().catch(() => {});
 }
 
 function burst(c: AudioContext, at: number, durS: number, gain: number, filterHz: number): void {
