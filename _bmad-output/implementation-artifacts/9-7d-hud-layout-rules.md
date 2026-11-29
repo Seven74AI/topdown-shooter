@@ -349,3 +349,106 @@ Each fix is its own commit on story-9-7d.
 - **Seen in the D2 crop, pre-existing, not changed:** a wide M1 banner at 568 × 320 with insets is drawn over swap and
   the Shop chip (it is not pressable; `layoutBanner` keeps off the top band only).
 - **Merged master** (`d47f9ce`): the only conflict was sprint-status (keep both lines).
+
+### Re-review 1 (narrow, fix commits only, 2026-11-29)
+
+Head 0c1f65c. Only the fix commits since 92ec04f:
+- 9337c0c (L3)
+- b38b5df (M1)
+- 35c3c97 (L2)
+- 0b9958f (L4)
+- c65f617 (D1 + D2)
+- 129c537 (D4)
+- the a993bd9 merge of 9.7e
+
+No fresh full gate. The touched tests pass: `hudLayout`, `toastQueue`, `heldChipsCss` and `lootBagWiring`, 284 tests.
+
+**Verdict: CHANGES** (one new medium, created by D4 together with the M1 hold; the rest holds).
+
+**RR1-M1 (medium, new): with an attack plate showing, the DANGER panel still jumps 150 px back and forth under a 0.005°
+jitter** (`dangerPanel.ts` › `placeDangerPanel`, the `now |= 1 << i` line).
+- How I found it:
+  - A probe swept 0…360° in 0.05° steps, both ways, statefully, at 7 sizes (568 … 1920) × 5 inset sets, with no plate
+    and with each of SLAM / CHARGE / THROW, with and without the time bar.
+  - At every jump it bisected the threshold, then alternated ±0.005° across it starting from the real state.
+- Without a plate: no panel alternation anywhere. The M1 fix works.
+- With a plate, the panel alternates every frame at one bearing per size:
+  - 640 × 360 at 336.61° (insets 44/0 and 44/20) and at 343.88° (no insets);
+  - 800 × 360 at 337.53° / 344.57°;
+  - 844 × 390 at 343.92° / 350.78°.
+- Deterministic repro (640 × 360, insets 44/44/0/21, the wave-mode buttons, slam plate + 5 px bar, K = 1):
+  - Run the same `out` from 340° down to 336.62° in 0.01° steps.
+  - Then alternate 336.6123° / 336.6023°.
+  - Result: `x / plate.x / stepped` = 331/143/8, 480/292/8, 331/143/8, 480/292/8, … for as long as it runs.
+- Cause:
+  - The plate stays within the hold margin of quick-use (slot 3) at both bearings. Its `dx` is 0, because it is already
+    clear by exactly the gap. So the slot's bit stays set even when the panel itself is outside the hold.
+  - With the bit set, the panel re-enters with the 14 px (gap + hold) test instead of the 6 px one. So the panel crosses
+    its own hold boundary each frame, and the hysteresis is gone.
+- Minimal fix: one `stepped` mask for the panel's footprint and one for the plate. Each rect is held by its own bit, and
+  a bit is set only by a hit of that rect. Add this case (sweep from above, then ±0.005° across the threshold) to the M1
+  threshold test, with a plate.
+
+**RR1-L1 (low, mostly pre-existing): the plate's side flips at the screen's diagonal.**
+- `placeAttackPlate` chooses beside or above/below from the panel's place before any step. That choice flips at one
+  bearing near each corner at every size, as it did on master: the plate alone jumps 100–150 px under jitter (seen at
+  all 7 sizes).
+- New with D4: where the plate's new side touches a button, the panel moves too. 568 × 320 at 321.02° (insets 44/0,
+  44/20): the panel goes 285 ↔ 309 px and the plate goes below ↔ beside.
+- Fix if wanted: a small hysteresis on the side choice (keep the last side until the other wins by about 8 px).
+
+**D1 / D2 hold flag: no way found to lose a toast or freeze one.**
+- In Chromium at 568 × 320 with the Game running (`showBanner` + `lootLine`), sampled every frame:
+
+  | Case | What happened |
+  | --- | --- |
+  | Loot line + 3-line banner (2.5 s) | Waits 2.36 s (hidden, `toastWaiting`). Shows when the banner ends with 2.95 s left (toastS 3), then ends. |
+  | Banner replaced by a second one 2 s in | Waits 4.5 s, then shows with 2.93 s. |
+  | Game scene paused mid-hold | The hold ends when the banner ends (HUD clock). |
+
+- The timer restarts once per hold: GameScene re-arms `untilMs` while the HUD reports waiting, so the line gets its full
+  time once, from when it shows. `ToastQueue.current(now, held)` sets `shownAtMs = NaN` only while held.
+- Can the flag stick? It is rewritten by HudScene every frame (`update` → `drawMenu`, no early return). It is true only
+  while a banner is visible:
+  - the M1 plate is visible only while `age ≤ showMs`;
+  - the P1 banner only during the warning + 1.5 s;
+  - a filtered HUD (cinema) has `bannerPlate.visible` false, so nothing waits.
+- `create` resets `lootWaiting` / `noticeWaiting`. A stale `toastWaiting` from an old run can hold the queue's front for
+  one frame at most (harmless).
+- A notice that was waiting, followed by a loot find, keeps its place in the queue: `shownAtMs` stays NaN until the
+  notice shows.
+- Note (pre-existing, not this story): while the Game scene is paused, its clock does not move. On resume, any
+  Game-clock `untilMs` (the loot line included) has jumped, so a line shown during the pause can end early. This is not
+  caused by the hold.
+- D2 was not seen waiting in the browser: Chromium has no top inset, so the notice never reached the banner. It is
+  covered by `toastQueue.test.ts` and the hudLayout D2 cases.
+
+**L2 / L3 / L4: fixed.**
+- L2: `fitLootText` keeps the text at the layout's scale (11 px floor) and shifts a widened plate left of `maxRight`.
+- L3: `fillDangerKeep` makes one pass with fixed slots and no closures. A hidden button is w = 0 and skipped.
+- L4: `bossOn = bossVisible || arrivalBanner`. It reads last frame's banner, a harmless one-frame lag.
+
+**a993bd9 merge:** 9.7e's icon source and fallback are kept in the Q1 row.
+- HudScene builds the gear icons from `itemArt.gearTexture`, uses `gearIconFramesFor(…, itemArt.gearFrames)`, and
+  draws them with `fitIcon` and centring in `drawGear`.
+- Chromium, 568 × 320, 5 gear: `photo` true, texture `fx_shop`, 5 icons in the row under the bar, starting at the plate's
+  left pad, about 20 CSS px each. They match `q1-*` crops at 0c1f65c.
+- The fallback path (no atlas → GR6) is unchanged from 9.7e (`hudItemArt`), not re-run here.
+
+**Perf at `?stress=150`:** `tools/perf/fps.cjs`, 844 × 390, DPR 2, release builds of master 65d2b58 and this branch
+0c1f65c, 2 rounds in reversed order, load 1.5–2.1, 4 cores, SwiftShader.
+
+| CPU | master FPS | branch FPS | master p95 ms | branch p95 ms |
+| --- | --- | --- | --- | --- |
+| 1× | 11.1 / 11.0 | 11.3 / 11.1 | 116.7 / 100.1 | 100.1 / 116.6 |
+| 4× | 7.6 / 7.9 | 7.5 / 8.2 | 166.6 / 150.0 | 150.1 / 133.4 |
+
+- Within 2 FPS / +1 ms p95: the p95 values are the same frame steps.
+- Note: `heapMB` read 61 / 61 / 69 / 61 on master and 69 / 73 / 69 / 73 on the branch. That is one sample per row and not
+  a stated rule, but it is worth a look if it repeats.
+
+**Not verified:**
+- D2 waiting in a real browser (needs a top inset).
+- The GR6 fallback in the Q1 row.
+- A Results / restart while held, in the browser (checked by code only).
+- Real phones.
