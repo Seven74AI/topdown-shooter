@@ -1,0 +1,94 @@
+<title>Hordes HUD Looks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column of phone frames on the game's own night street; briefs and the pick table around them.
+   Deliberately single-theme dark: the HUD is judged on a night street, so the page stays night too. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1214; --panel: #171b1f; --line: #2a3036; --fg: #e8ebee; --dim: #9aa3ad; --amber: #f0a640; --steel: #6b727b;
+  --display: Oswald, "Arial Narrow", system-ui, sans-serif; --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+main { max-width: 1720px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 6px; text-wrap: balance; }
+h2 { font: 600 22px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; margin: 40px 0 4px; padding-top: 16px; border-top: 1px solid var(--line); }
+h3 { font: 500 15px/1.2 var(--display); letter-spacing: 1px; color: var(--dim); margin: 18px 0 8px; text-transform: uppercase; }
+p { max-width: 68ch; margin: 6px 0; }
+.intro { color: var(--dim); }
+.lede { color: var(--dim); max-width: 80ch; }
+.grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+figure { margin: 0; min-width: 0; max-width: 100%; }
+figure canvas { display: block; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+figcaption { font: 500 14px/1.3 var(--display); letter-spacing: 0.6px; color: var(--dim); margin-top: 5px; }
+.takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0; }
+.take { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.take h4 { font: 600 18px/1.2 var(--display); letter-spacing: 1px; margin: 0 0 4px; }
+.take .idea { color: var(--amber); font-style: italic; margin: 0 0 8px; }
+.take ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.take li { margin: 3px 0; }
+.rec { border-color: var(--amber); }
+.tag { display: inline-block; font: 600 12px/1 var(--display); letter-spacing: 1px; color: #111; background: var(--amber); padding: 3px 6px; border-radius: 2px; vertical-align: 3px; margin-left: 6px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 12px 0; min-width: 560px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 14px var(--display); letter-spacing: 0.8px; color: var(--dim); text-transform: uppercase; }
+code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+.kept { color: var(--dim); }
+#loading { color: var(--dim); }
+</style>
+<main id="main">
+  <h1>Story 9.7 · In-play HUD looks</h1>
+  <p class="lede">Page 1 of the UI art group: the HUD you see while playing (wave and build phase). Every picture is the real game frame (Practice solo, wave 1). <b>Now</b> is the game's own screenshot; each take is the same frame with only the HUD redrawn in code, using the game's own weapon, gear, medkit and build icons. Pick one take by its code (H1, H2 or H3), with changes if you like.</p>
+  <p class="kept"><b>Kept in every take:</b> where each thing sits, the button sizes (44 px or more), text at 14 px or more, the HP colour going green → red, red kept for danger, amber for money and prices you can spend. Only the look changes. Stills only (no animation on this page).</p>
+
+  <div class="takes">
+    <div class="take rec">
+      <h4>H1 · Lumen field plates <span class="tag">RECOMMENDED</span></h4>
+      <p class="idea">"The menus' Field Ops kit, carried into the street."</p>
+      <ul>
+        <li>Each block sits on one kind of plate: matte charcoal glass, thin gunmetal bevel, two corner ticks, lit from the upper left like the street.</li>
+        <li>White Oswald numerals, steel-grey labels (the same as Lumen LF5 in the menus).</li>
+        <li>HP bar in 25 HP segments; the magazine is a thin bar under the weapon name that refills white while reloading.</li>
+        <li>Ready carries the one amber accent line.</li>
+        <li>Why: the plates fix today's readability problem (in the Now frame, "HP 100 / 100" gets lost in a street light), and the game then has one look from the menus to the street.</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>H2 · Survivor's kit</h4>
+      <p class="idea">"Everything on screen is something the survivor carries or taped up."</p>
+      <ul>
+        <li>Real materials under one light: scuffed gunmetal plates with screws, rubber buttons with machined steel rims.</li>
+        <li>The wave line is stencilled on grey duct tape, the money written on masking tape, Ready on a strip of tape.</li>
+        <li>The magazine shows real brass rounds (one per 2 bullets), dull when spent.</li>
+        <li>The most photoreal, but also the busiest; tape and screws compete a little with the street.</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>H3 · Night glass</h4>
+      <p class="idea">"The HUD steps back so the street and the horde read."</p>
+      <ul>
+        <li>No plates: just a soft dark shade in the corners the HUD uses.</li>
+        <li>Light numerals with a dark halo, thin 4 px lines, frosted round buttons.</li>
+        <li>Least ink on screen, so the horde stays easiest to see.</li>
+        <li>Furthest from the Lumen menus; over a bright fire or headlight, the halo is all that keeps the text readable.</li>
+      </ul>
+    </div>
+  </div>
+
+  <p id="loading">Drawing the frames…</p>
+</main>
+<section id="pick-section" style="max-width:1720px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0 64px">
+  <h2>What to pick</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Code</th><th>What it decides</th><th>Recommended</th></tr></thead>
+      <tbody>
+        <tr><td><b>H1 / H2 / H3</b></td><td>The in-play HUD language: HP and money block, wave line, ☰ and ping, swap and medkit buttons, weapon block, Ready, build tiles and shop.</td><td><b>H1</b>: one look from menus to street, and every number readable over street lights.</td></tr>
+        <tr><td>+ changes</td><td>Anything to change in the take you pick ("H1 but H3's thin HP line", "H2 without screws"…).</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>The next 9.7 pages, in the same language once you've picked</h3>
+  <p class="intro">2 · Build mode: the action bar (Move, Upgrade, Repair, Sell), build panel and I1 icons, repair panel, undo chip. 3 · Messages and warnings: banners, toasts, loot line, boss bar, edge markers (fixes the two HUD overlaps logged in deferred-work: the boss banner under "Bag found!", and the DANGER marker touching ☰). 4 · Shop cards (C3), gear and consumable icons. 5 · Menus: lobby, vote, editor, unlocks and training (already Lumen; photoreal pictures and icons). 6 · Results in its fixed order, with a layout test.</p>
+</section>
+<script>/*@JS@*/</script>
