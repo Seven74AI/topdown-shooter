@@ -5,11 +5,8 @@
 //   node docs/art/9-7-hud/src/build.mjs build page-build build  page 2, build mode   → build.html
 //   node docs/art/9-7-hud/src/build.mjs msg page-msg msg        page 3, messages     → msg.html
 //   node docs/art/9-7-hud/src/build.mjs shop page-shop shop     page 4, shop cards and item icons → shop.html
-<<<<<<< HEAD
-//   node docs/art/9-7-hud/src/build.mjs results page-results results  page 6, Results → results.html
-=======
 //   node docs/art/9-7-hud/src/build.mjs menus page-menus menus  page 5, menus (Now shots: src/shoot-menus.mjs) → menus.html
->>>>>>> origin/proposal-9-7-p5
+//   node docs/art/9-7-hud/src/build.mjs results page-results results  page 6, Results → results.html
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 const D = "docs/art/9-7-hud/src/";
