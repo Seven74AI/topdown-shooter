@@ -211,7 +211,8 @@ export interface ResultsLayout {
 }
 
 /**
- * RS1: one plate, the safe area's width up to RW_MAX_W (centred), full height minus RW_PAD; the head pinned on top, the
+ * RS1: one plate, the safe area's width up to RW_MAX_W (centred), at most the full height minus RW_PAD (review N3: the
+ * CSS lets a short Results shrink to its content, centred; this is the tallest case); the head pinned on top, the
  * foot (Report a problem, the primary) pinned at the bottom, everything else scrolls between them.
  */
 export function layoutResults(w: number, h: number, inset: { left: number; right: number; bottom: number; top?: number }): ResultsLayout {
