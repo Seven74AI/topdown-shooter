@@ -240,3 +240,21 @@ main session to land or defer).
 - Real safe-area insets (`env()`): only simulated by the test's padding override (see L2).
 - The Android canvas wipe / restore of `fx_shop` (same loader as the 9.16–9.22 families).
 - PR #62's CI run.
+
+### Fixes (builder, 2026-11-29; one small commit each, after F6 `eb5b56d`)
+
+- **L1** `7fd1e2f`: the reroll rules carry `.shop__head` (`.shop__panel--cards .shop__head .shop__reroll` /
+  `--short`), so the label is amber (dimmed at 0.5 when short) and its 4 px bottom padding now applies too.
+  `shopS1DomLayout` checks the label's colour (it fails without the fix: `rgb(242, 244, 246)`).
+- **L2** `9a5cc91`: the test's left / right padding is 8 px + inset at every height (top / bottom 2 px at ≤ 360 px
+  tall, as the CSS). 14 / 14 still pass (stat lines incl. the F6 line still fit the narrower cards).
+- **N1** `eaf2309`: `artFor` treats "idle" like "loading" (no today's-icon flash on the first render); without a
+  browser image `loadShopArt` settles "failed" at once (today's icons in node, never a lasting blank). Unit test.
+- **N2** `39b6176`: the "▾ N MORE" cue is a 22 px strip UNDER the column (`.shop__side` wraps the column and the cue)
+  instead of a fade over it, so no row's name, price or button is ever under it; `rowsBelow(col, 0)`. A padding on
+  the scroll column alone would not have done it (at scroll 0 the rows still run to the column's edge). On ≤ 360 px
+  tall screens the column's gaps are 4 px and its rows 50 px (≥ 44), so at 568 × 320 the Medkit row shows whole with
+  "$60" clear and "▾ 3 MORE" under it, as on the page. The test checks the cue sits right under the column and inside
+  the panel.
+- Re-run: `gate:fast` green; `shopS1DomLayout` 14 / 14, `shopBorrowedDomLayout` 8 / 8; crops `verify/e1-*.jpg`
+  regenerated (568 frame shows L1 and N2).
