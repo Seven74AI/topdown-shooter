@@ -184,7 +184,7 @@ describe("Story 7.3 (R9): the hub layout at 568×320, 640×360, 800×360, 844×3
   });
 
   it("text ≥ 11 px everywhere; the button is 44 px", () => {
-    expect(Math.min(...Object.values(PH_TEXT_PX))).toBeGreaterThanOrEqual(11);
+    expect(Math.min(...Object.values(PH_TEXT_PX))).toBeGreaterThanOrEqual(14); // Story 9.7g (MF3)
     expect(PH_BTN_H).toBe(44);
   });
 });

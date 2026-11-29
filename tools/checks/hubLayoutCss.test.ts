@@ -41,15 +41,17 @@ describe("Progress hub PH1 CSS matches hubModel (Story 7.3)", () => {
     for (const sel of [".ph-head", ".ph-rule", ".ph-tabs"]) expect(rule(sel)).toContain("flex: 0 0 auto");
   });
 
-  it("R9: no font size below 11 px in the .ph* rules; names, title and buttons use the model's sizes", () => {
-    const block = css.slice(css.indexOf("Story 7.3 (AC 6–8): the Progress hub in layout PH1"));
+  it("R9 + Story 9.7g (MF3): no font size below 14 px in the hub's rules; names, title and buttons use the model's sizes", () => {
+    // the hub's own section (up to the Story 7.6 account section, which keeps its own sizes)
+    const from = css.indexOf("Story 7.3 (AC 6–8): the Progress hub in layout PH1");
+    const block = css.slice(from, css.indexOf("Story 7.6 (AC 3, 9, 10; layout AC1", from));
     const sizes = [...block.matchAll(/font(?:-size)?:[^;]*?(\d+)px/g)].map((m) => Number(m[1]));
     expect(sizes.length).toBeGreaterThan(15);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(PH_TEXT_PX.label);
-    expect(rule(".ph-title")).toContain(`${PH_TEXT_PX.title}px`);
+    expect(rule(".menu .ph-title")).toContain(`${PH_TEXT_PX.title}px`); // the rendered size: hubDomLayout (review L2)
     expect(rule(".ph-name")).toContain(`${PH_TEXT_PX.name}px`);
     expect(rule(".ph-line")).toContain(`${PH_TEXT_PX.line}px`);
-    expect(rule(".ph-btn")).toContain(`${PH_TEXT_PX.button}px`);
+    expect(rule(".ph-row .ph-btn")).toContain(`${PH_TEXT_PX.button}px`); // Story 9.7g: the hub's own Unlock / Train
     expect(rule(".ph-supplies__n")).toContain(`${PH_TEXT_PX.supplies}px`);
   });
 });

@@ -704,14 +704,7 @@ p.in-run-menu__title {
  * the head buttons and the column's rows are the same plate. Sizes: ui/sizes.ts (the grid template is set inline).
  */
 .shop__panel--cards {
-  --h1-face: rgba(17, 19, 22, 0.9);
-  --h1-frame-a: #6b727b;
-  --h1-frame-b: #262a2f;
-  --h1-tick: #a7aeb6;
-  --h1-label: #9ba4ae;
-  --h1-white: #f2f4f6;
-  --h1-amber: #f0a640;
-  --h1-font: Oswald, "Arial Narrow", system-ui, sans-serif;
+  /* the --h1-* plate variables: one shared set on :root (Story 9.7g's block, before the lobby section) */
   position: relative;
   box-sizing: border-box; /* F1: height 100% includes the padding (content-box ran 10 px past the screen) */
   width: min(880px, 100%);
@@ -1296,7 +1289,14 @@ p.in-run-menu__title {
   }
 }
 
-/* Story 6.11 (look EX1): the evacuation vote over the live game. Only the buttons take touches. */
+/*
+ * Story 6.11 (look EX1): the evacuation vote over the live game. Only the buttons take touches.
+ * Story 9.7g (P1 + the M1 plate banner, designer 2026-11-29): the head is one H1 plate (kicker "EVACUATION · 9 S" in
+ * steel caps, the title 26 px, one line 15 px, an amber foot: an event you can use) at the approved page's top (22 px;
+ * designer G3: the in-play HUD hides during the vote, `cinemaHud.ts › voteHidesHud`, so nothing sits under it); the
+ * chips are small plates with the slot colour as their edge; the stakes sit on one plate with the amounts in amber;
+ * EXTRACT / STAY are filled green / red plates in the gunmetal bevel (EX1's colours and the buttons' rects kept).
+ */
 .evac {
   position: fixed;
   inset: 0;
@@ -1306,23 +1306,51 @@ p.in-run-menu__title {
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: max(36px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  color: #e8e4da;
-  font: 500 12px/1.3 system-ui, sans-serif;
+  padding: max(22px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  color: var(--h1-white);
+  font: 400 14px/1.3 system-ui, sans-serif;
   text-align: center;
 }
 
-.evac__title {
+.evac__head {
+  /* review RR2-L1: ends left of ☰'s plate (48 px + 12 px inset + its 8 px shadow pad = 68 px in from the safe edge, 6 px
+     gap), on both sides so it stays centred; ☰ is the one HUD object kept during the vote */
+  width: min(372px, calc(100% - 148px));
+  padding: 6px 14px 8px;
+  box-sizing: border-box;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--h1-amber), var(--h1-amber)) 1px calc(100% - 1px) / calc(100% - 2px) 2.5px no-repeat padding-box,
+    var(--p1-ticks),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.84), rgba(17, 19, 22, 0.84)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: var(--p1-shadow);
+}
+
+.evac__kicker {
   margin: 0;
-  font: 700 20px/1.2 system-ui, sans-serif;
-  letter-spacing: 0.04em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  color: var(--h1-label);
+  font: 600 14px/1 var(--h1-font);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+
+.evac__title {
+  margin: 3px 0 0;
+  font: 600 26px/1.1 var(--h1-font);
+  letter-spacing: 2.5px;
+}
+
+.evac__title--done {
+  color: var(--h1-amber);
 }
 
 .evac__sub {
   margin: 2px 0 0;
-  color: rgba(232, 228, 218, 0.8);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  color: #d7dce0;
+  font: 400 15px/1.3 system-ui, sans-serif;
 }
 
 /* Centred on the screen's middle line (voteModel.ts › layoutEvacVote uses the same numbers). */
@@ -1334,43 +1362,62 @@ p.in-run-menu__title {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .evac__chips {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
+/* a chip: a small plate, the slot colour as its left edge (wider once that player has voted) */
 .evac__chip {
+  --edge: 4px;
   min-width: 52px;
-  height: 26px;
-  padding: 0 6px;
-  border: 2px solid;
-  border-radius: 13px;
-  background: rgba(0, 0, 0, 0.55);
-  font: 600 11px/22px system-ui, sans-serif;
+  height: 28px;
+  padding: 0 10px 0 calc(var(--edge) + 8px);
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--slot), var(--slot)) 0 0 / var(--edge) 100% no-repeat padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.9), rgba(17, 19, 22, 0.9)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: var(--p1-shadow);
+  color: #c3c9cf;
+  font: 600 14px/25px var(--h1-font);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
   box-sizing: border-box;
 }
 
 .evac__chip--in {
-  color: #0c0d0f;
+  --edge: 7px;
+  color: var(--h1-white);
+}
+
+.evac__chip--mine {
+  outline: 1.3px solid var(--h1-white);
+  outline-offset: 1.5px;
 }
 
 .evac__chip--dim {
-  opacity: 0.7;
+  opacity: 0.55;
 }
 
 .evac__stakes {
-  margin: -4px 0 -6px;
-  padding: 3px 10px;
-  border-radius: 4px;
-  background: rgba(10, 12, 14, 0.72);
-  color: #f0ebe0;
-  font-size: 12px;
-  line-height: 16px;
+  margin: 0;
+  padding: 2px 10px;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-glass);
+  color: var(--h1-white);
+  font: 500 14px/18px system-ui, sans-serif;
   white-space: nowrap;
-  text-shadow: 0 1px 2px #000;
+}
+
+.evac__amt {
+  color: var(--h1-amber);
 }
 
 .evac__row {
@@ -1383,27 +1430,39 @@ p.in-run-menu__title {
   pointer-events: auto;
   width: 140px;
   height: 56px;
-  border: 1px solid rgba(0, 0, 0, 0.5);
-  border-radius: 10px;
+  border: 1.6px solid transparent;
+  border-radius: 3px;
+  box-shadow: var(--p1-shadow);
   color: #fff;
-  font: 700 20px/1 system-ui, sans-serif;
+  font: 600 22px/1 var(--h1-font);
+  letter-spacing: 2px;
   touch-action: manipulation;
 }
 
 .evac__btn--extract {
-  background: #2f9e52;
+  background:
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / 9px 1.5px no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / 1.5px 9px no-repeat padding-box,
+    linear-gradient(180deg, #3fa25a 0%, #2a7a40 100%) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
 }
 
 .evac__btn--stay {
-  background: #b3261e;
+  background:
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / 9px 1.5px no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / 1.5px 9px no-repeat padding-box,
+    linear-gradient(180deg, #c8382e 0%, #8e2219 100%) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
 }
 
+/* my choice: a white keyline outside the plate (the plate's bevel stays) */
 .evac__btn--on {
-  border: 3px solid #fff;
+  outline: 2px solid #fff;
+  outline-offset: 2.5px;
 }
 
 .evac__btn--lost {
-  opacity: 0.35;
+  opacity: 0.38;
 }
 
 /* Story 8.12 (AC 6): downed or out, I don't vote. */
@@ -1414,11 +1473,18 @@ p.in-run-menu__title {
 
 .evac__ring {
   flex: none;
+  filter: drop-shadow(1.5px 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+.evac__ring-face {
+  fill: rgba(17, 19, 22, 0.88);
+  stroke: #6b727b;
+  stroke-width: 1.4;
 }
 
 .evac__secs {
-  fill: #e8e4da;
-  font: 700 16px system-ui, sans-serif;
+  fill: var(--h1-white);
+  font: 600 20px var(--h1-font);
 }
 
 /* Story 6.11 (DW1 / DW2): the 4 s dawn after Extract, over the live map; a tap skips it. */
@@ -1556,6 +1622,48 @@ p.in-run-menu__title {
 }
 
 /*
+ * Story 9.7g (designer pick P1 "Field plates" on every menu, 2026-11-29; approved code docs/art/9-7-hud/src/menus.ts › P1):
+ * the H1 plate in CSS for Start, the lobby, the evac vote, the survivor editor and the Progress hub. The `--h1-*` set is
+ * the ONE set for the shop's S1 (Story 9.7e) and the menus, on :root; `--p1-*` builds on it. A plate = charcoal glass in a
+ * gunmetal bevel lit from the upper left (a padding-box face over a border-box gradient), the two corner ticks as
+ * background layers (no ::before / ::after taken), a soft shadow down-right. The screen's one main action is the amber
+ * plate; a meaning band sits at a button's foot (Leave red, the selected tab amber). Pictures lie in a dark asphalt well.
+ */
+:root {
+  --h1-face: rgba(17, 19, 22, 0.9);
+  --h1-frame-a: #6b727b;
+  --h1-frame-b: #262a2f;
+  --h1-tick: #a7aeb6;
+  --h1-label: #9ba4ae;
+  --h1-white: #f2f4f6;
+  --h1-amber: #f0a640;
+  --h1-font: Oswald, "Arial Narrow", system-ui, sans-serif;
+  --p1-red: #e0483e;
+  --p1-ticks:
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / 8px 1.5px no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / 1.5px 8px no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 100% 100% / 8px 1.5px no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 100% 100% / 1.5px 8px no-repeat padding-box;
+  --p1-glass:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(var(--h1-face), var(--h1-face)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  --p1-plate: var(--p1-ticks), var(--p1-glass);
+  --p1-amber:
+    linear-gradient(180deg, #f6b450 0%, #d8892c 100%) padding-box,
+    linear-gradient(135deg, #ffd79a, #7a4a12) border-box;
+  --p1-shadow: 1.5px 2px 6px rgba(0, 0, 0, 0.55);
+  /* night asphalt under the key light: a lit pool upper left, soft wear, one oil stain, the aggregate */
+  --p1-well:
+    radial-gradient(90% 80% at 28% 20%, rgba(190, 205, 220, 0.09), rgba(0, 0, 0, 0) 60%),
+    radial-gradient(38% 26% at 62% 76%, rgba(6, 8, 12, 0.32), rgba(0, 0, 0, 0) 72%),
+    radial-gradient(30% 24% at 18% 66%, rgba(120, 128, 136, 0.08), rgba(0, 0, 0, 0) 70%),
+    radial-gradient(120% 100% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.4) 100%),
+    repeating-radial-gradient(circle at 37% 41%, rgba(255, 255, 255, 0.025) 0 1px, rgba(0, 0, 0, 0.035) 1px 3px),
+    linear-gradient(160deg, #31363b, #1e2124);
+}
+
+/*
  * Story 7.9 T6: the lobby as SC3 line-up cards with DP2's district line, Lumen LF5 Field Ops (7-UI-2, 7-UI-4):
  * bevelled gunmetal frames around matte charcoal glass, one amber-orange accent, white display text. Parts are
  * placed from `lobbyLayout.ts` (inline left/top/width/height); this file only styles them. "You" is a white tag
@@ -1572,8 +1680,8 @@ p.in-run-menu__title {
   display: block;
   padding: 0;
   overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 20%, #1c2026 0%, #0c0e11 70%);
-  font-family: var(--lumen-font);
+  background: radial-gradient(70% 60% at 35% 25%, rgba(60, 68, 76, 0.18), rgba(0, 0, 0, 0) 70%), #0e1113;
+  font-family: var(--h1-font);
   text-align: left;
 }
 .lobby > * {
@@ -1581,113 +1689,134 @@ p.in-run-menu__title {
   box-sizing: border-box;
   margin: 0;
 }
+/* Story 9.7g (P1): the header panels, the Progress / Leave buttons, the bottom buttons and the tags are H1 plates. */
 .lobby__panel {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 4px 10px;
-  background: var(--lumen-glass);
-  border: 1px solid var(--lumen-frame);
-  box-shadow: inset 0 1px 0 var(--lumen-frame-hi), 0 2px 6px rgba(0, 0, 0, 0.5);
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
 }
 .lobby__code-panel {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 0;
+  gap: 2px;
 }
 .lobby__label {
   margin: 0;
-  font-size: 11px;
-  line-height: 1.1;
-  color: var(--lumen-dim);
+  font: 600 14px/1 var(--h1-font);
+  color: var(--h1-label);
   text-transform: uppercase;
-  letter-spacing: 0.14em;
+  letter-spacing: 1.2px;
 }
 .lobby__label--accent {
-  color: var(--lumen-accent);
+  color: var(--h1-amber);
 }
 .lobby__code {
   margin: 0;
-  font-size: 24px;
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #fff;
-}
-.lobby__link {
-  margin: 0;
-  font-size: 12px;
-  color: #c9ced6;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+  font: 600 24px/1 var(--h1-font);
+  letter-spacing: 2.5px;
+  color: var(--h1-white);
 }
 .lobby__district-thumb {
   flex: none;
   width: 52px;
   height: 36px;
-  border: 1px solid var(--lumen-frame-hi);
+  border: 1px solid rgba(0, 0, 0, 0.7);
+  border-radius: 2px;
   background:
     radial-gradient(2px 2px at 30% 40%, #ffd27a 60%, transparent 70%),
     radial-gradient(2px 2px at 62% 35%, #ffd27a 60%, transparent 70%),
     radial-gradient(2px 2px at 78% 60%, #ffcf6e 60%, transparent 70%),
-    linear-gradient(180deg, #2a2f36 0%, #15181c 55%, #0f1114 100%);
+    linear-gradient(180deg, #343a42 0%, #1c2025 55%, #14171a 100%);
 }
 .lobby__district-text {
   display: flex;
   flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
 .lobby__district-name {
-  font-size: 18px;
-  line-height: 1.1;
-  font-weight: 600;
-  color: #fff;
+  font: 600 19px/1.05 var(--h1-font);
+  color: var(--h1-white);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the district line opens the sheet: a steel › at its right end */
+button.lobby__district::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 auto;
+  border-top: 2px solid var(--h1-label);
+  border-right: 2px solid var(--h1-label);
+  transform: rotate(45deg);
+}
 .lobby__leave {
-  border: 0;
-  background: none;
-  color: var(--lumen-accent);
-  font: 700 16px/1 var(--lumen-font);
-  letter-spacing: 0.12em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
+  font: 600 16px/1 var(--h1-font);
+  letter-spacing: 1.4px;
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
+}
+/* Leave: a red band at its foot (B1 meaning edge; red is allowed in menus) */
+.lobby__leave:not(.lobby__progress) {
+  background:
+    linear-gradient(var(--p1-red), var(--p1-red)) 1px calc(100% - 1px) / calc(100% - 2px) 3px no-repeat padding-box,
+    var(--p1-plate);
+}
+.lobby__leave > span[aria-hidden="true"] {
+  display: none; /* the LF5 ◆ before Leave: the band says it now */
 }
 .lobby__players {
   position: static;
   list-style: none;
   padding: 0;
 }
+/* a card: a plate with a dark asphalt well cut into it (rim dark top-left, lit bottom-right), the name strip below */
 .lobby-card {
   position: absolute;
   box-sizing: border-box;
   overflow: hidden;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
   background:
-    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.05), transparent 60%),
-    repeating-radial-gradient(circle at 40% 30%, #22262c 0 2px, #1d2025 2px 4px),
-    #1e2126;
-  border: 1px solid var(--lumen-frame);
-  box-shadow: inset 0 1px 0 var(--lumen-frame-hi), 0 2px 8px rgba(0, 0, 0, 0.55);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+    var(--p1-ticks),
+    radial-gradient(90% 80% at 28% 20%, rgba(190, 205, 220, 0.09), rgba(0, 0, 0, 0) 60%) 5px 5px / calc(100% - 10px) calc(100% - 10px) no-repeat padding-box,
+    radial-gradient(38% 26% at 62% 60%, rgba(6, 8, 12, 0.3), rgba(0, 0, 0, 0) 72%) 5px 5px / calc(100% - 10px) calc(100% - 10px) no-repeat padding-box,
+    repeating-radial-gradient(circle at 37% 41%, rgba(255, 255, 255, 0.025) 0 1px, rgba(0, 0, 0, 0.035) 1px 3px) 5px 5px / calc(100% - 10px) calc(100% - 10px) no-repeat padding-box,
+    linear-gradient(160deg, #31363b, #1e2124) 5px 5px / calc(100% - 10px) calc(100% - 10px) no-repeat padding-box,
+    linear-gradient(135deg, rgba(0, 0, 0, 0.85), rgba(140, 148, 156, 0.45)) 4px 4px / calc(100% - 8px) calc(100% - 8px) no-repeat padding-box,
+    var(--p1-glass);
+  box-shadow: var(--p1-shadow);
 }
 .lobby-card > * {
   position: absolute;
   box-sizing: border-box;
 }
 .lobby-card--you {
-  border: 2px solid #fff; /* the white keyline: "You" (never the orange accent) */
-  clip-path: none;
+  border: 2px solid transparent;
+  outline: 2px solid #fff; /* the white keyline: "You" (never the orange accent) */
+  outline-offset: -2px;
 }
 .lobby-card__ring {
   display: block;
-  border: 4px solid;
+  border: 3px solid;
   border-radius: 50%;
 }
 .lobby-card__survivor {
@@ -1699,26 +1828,29 @@ p.in-run-menu__title {
   height: 160%;
   pointer-events: none;
   user-select: none;
+  filter: drop-shadow(3px 4px 4px rgba(0, 0, 0, 0.55)); /* the key light from the upper left */
 }
 .lobby-card__tags {
-  top: 6px;
-  left: 6px;
+  top: 7px;
+  left: 7px;
   display: flex;
   gap: 4px;
 }
 .lobby__tag {
-  padding: 1px 6px;
-  border: 1px solid var(--lumen-frame-hi);
-  background: rgba(16, 18, 21, 0.9);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: var(--p1-glass);
+  color: var(--h1-white);
+  font: 600 14px/18px var(--h1-font);
+  letter-spacing: 1px;
   text-transform: uppercase;
+  box-sizing: border-box;
 }
 .lobby__tag--you {
   background: #fff;
-  color: #111;
+  color: #111417;
   border-color: #fff;
 }
 .lobby-card__name {
@@ -1727,44 +1859,41 @@ p.in-run-menu__title {
   justify-content: center;
   gap: 2px;
   padding: 0 8px;
-  background: rgba(14, 16, 19, 0.9);
+  background: rgba(17, 19, 22, 0.96);
 }
 .lobby-card__who {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
 }
 .lobby-card__chip {
   flex: none;
-  min-width: 16px;
-  height: 18px;
+  min-width: 20px;
+  height: 20px;
   padding: 0 3px;
-  border-radius: 3px;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 18px;
+  border-radius: 2px;
+  color: #0e1113;
+  font: 600 14px/20px var(--h1-font);
   text-align: center;
+  box-sizing: border-box;
 }
 .lobby__name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 18px;
-  line-height: 1.1;
-  color: #fff;
+  font: 600 18px/1.1 var(--h1-font);
+  color: var(--h1-white);
 }
 .lobby__ready {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font: 600 14px/1.1 var(--h1-font);
+  letter-spacing: 1.4px;
   text-transform: uppercase;
-  color: var(--lumen-dim);
+  color: var(--h1-label);
 }
 .lobby__ready--on {
-  color: #fff; /* Ready is white, not green (green is a slot colour) */
+  color: var(--h1-white); /* Ready is white, not green (green is a slot colour) */
 }
 /* Story 8.3 (H2): the host's Remove on another player's card (44 px square, top right; never on Host / You cards). */
 .lobby-card__remove {
@@ -1772,30 +1901,32 @@ p.in-run-menu__title {
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 6px;
-  background: rgba(14, 16, 19, 0.78);
-  color: #fff;
-  font: 700 18px/1 system-ui, sans-serif;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-glass);
+  box-shadow: var(--p1-shadow);
+  color: #d0d5da;
+  font: 600 18px/1 system-ui, sans-serif;
   cursor: pointer;
   z-index: 1;
 }
 
 .lobby-card--open {
-  background: rgba(14, 16, 19, 0.55);
-  border: 2px dashed #4b525c;
+  border: 1.4px solid transparent;
+  background: linear-gradient(rgba(17, 19, 22, 0.55), rgba(17, 19, 22, 0.55)) padding-box, linear-gradient(135deg, rgba(107, 114, 123, 0.6), rgba(38, 42, 47, 0.6)) border-box;
+  outline: 1px dashed rgba(155, 164, 174, 0.35);
+  outline-offset: -7px;
   box-shadow: none;
-  clip-path: none;
 }
 .lobby-card__plus {
   display: flex;
   align-items: center;
   justify-content: center;
   margin: auto;
-  border: 2px dashed #4b525c;
+  border: 1.5px solid rgba(155, 164, 174, 0.4);
   border-radius: 50%;
-  color: #6c747f;
-  font-size: 22px;
+  color: var(--h1-label);
+  font: 600 22px/1 var(--h1-font);
   transform: scale(0.5);
 }
 .lobby-card__open {
@@ -1803,70 +1934,81 @@ p.in-run-menu__title {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #6c747f;
+  color: var(--h1-label);
   text-align: center;
 }
 .lobby-card__open-title {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font: 600 18px/1.2 var(--h1-font);
+  letter-spacing: 3px;
   text-transform: uppercase;
 }
 .lobby-card__open-hint {
-  font-size: 14px;
-  color: #9aa1ab;
+  font: 400 14px/1.3 system-ui, sans-serif;
+  color: #8b949d;
 }
 .lobby__btn {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--lumen-accent);
-  background: var(--lumen-glass);
-  color: var(--lumen-accent);
-  font: 700 16px/1 var(--lumen-font);
-  letter-spacing: 0.1em;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
+  font: 600 16px/1 var(--h1-font);
+  letter-spacing: 1.4px;
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
+/* the screen's one main action: the amber plate (Ready for a guest who is not ready yet, Start for the host) */
 .lobby__btn--primary {
-  border-color: var(--lumen-accent-hi);
-  background: linear-gradient(180deg, var(--lumen-accent-hi) 0%, var(--lumen-accent) 100%);
-  color: #1a1206;
+  background: var(--p1-amber);
+  color: #1d1407;
+  font-size: 17px;
 }
 .lobby__btn:disabled {
-  border-color: #4b525c;
-  background: #23272d;
-  color: #7d858f;
+  background: var(--p1-glass);
+  color: #6f777f;
   cursor: default;
 }
 .lobby__start-hint {
-  margin-top: 3px;
-  font: 500 11px/1.1 system-ui, sans-serif;
+  margin-top: 4px;
+  font: 400 14px/1.1 system-ui, sans-serif;
   letter-spacing: 0;
   text-transform: none;
+  color: #8b949d;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
 }
+.lobby__btn--primary:not(:disabled) .lobby__start-hint {
+  color: #3b2a10;
+}
 .lobby__hint {
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 500 14px/1.2 system-ui, sans-serif;
-  color: #c9ced6;
+  font: 400 14px/1.25 system-ui, sans-serif;
+  color: var(--h1-label);
   text-align: center;
 }
 .lobby__notice {
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 64px);
   transform: translateX(-50%);
+  padding: 6px 12px;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-glass);
   font: 500 14px/1.2 system-ui, sans-serif;
-  color: #fff;
+  color: var(--h1-white);
   pointer-events: none;
+}
+.lobby__notice:empty {
+  display: none;
 }
 
 /* Story 2.3: the slot dot (the Results screen still uses it; Story 7.9's lobby draws slot chips instead). */
@@ -2645,10 +2787,11 @@ p.in-run-menu__title {
     max(8px, env(safe-area-inset-left));
   box-sizing: border-box;
   text-align: left;
-  background: radial-gradient(120% 90% at 50% 0%, #1a1d22 0%, #0b0c0e 70%);
+  background: radial-gradient(70% 60% at 35% 20%, rgba(60, 68, 76, 0.18), rgba(0, 0, 0, 0) 70%), #0e1113;
 }
 
 .ph-frame {
+  position: relative; /* Story 9.7g (MF6): the "▾ N more" cue sits on the list's foot */
   width: 100%;
   max-width: 760px; /* PH_MAX_W */
   height: 100%;
@@ -2658,6 +2801,7 @@ p.in-run-menu__title {
   gap: 4px; /* PH_GAP */
 }
 
+/* Story 9.7g (P1): the header, Back, the tabs, the list and the buttons are H1 plates. */
 .ph-head {
   position: relative;
   flex: 0 0 auto; /* never squeezed by the long list */
@@ -2666,12 +2810,11 @@ p.in-run-menu__title {
   gap: 12px;
   height: 44px; /* PH_BACK */
   padding-right: 8px;
-  background: linear-gradient(180deg, var(--ph-face-2) 0%, var(--ph-face) 100%);
-  border: 2px solid var(--ph-frame);
-  border-top-color: var(--ph-frame-hi);
+  border: 2px solid transparent; /* 2 px: the account header's main button sits on it (Story 7.6) */
+  border-radius: 3px;
+  background: var(--p1-plate);
   box-sizing: border-box;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.5);
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  box-shadow: var(--p1-shadow);
 }
 
 .ph-back {
@@ -2679,25 +2822,38 @@ p.in-run-menu__title {
   width: 44px; /* PH_BACK */
   height: 44px;
   margin: -2px 0 -2px -2px;
-  border: 2px solid var(--ph-accent);
-  background: rgba(245, 154, 44, 0.08);
-  color: var(--ph-accent);
-  font: 800 26px/1 system-ui, sans-serif;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.95), rgba(17, 19, 22, 0.95)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  color: var(--h1-amber);
+  font: 600 28px/1 var(--h1-font);
   cursor: pointer;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
 }
 
 .ph-back:active {
-  background: rgba(245, 154, 44, 0.3);
+  filter: brightness(1.25);
 }
 
 .ph-title {
   flex: 0 0 auto;
   margin: 0;
-  color: var(--ph-ink);
-  font: 800 20px/1 system-ui, sans-serif;
-  letter-spacing: 0.1em;
+  color: var(--h1-white);
   text-transform: uppercase;
+}
+
+/* only the type here: `.menu .ph-title` beats `.menu h1` (28 px), so the hub renders the approved page's 26 px (review L2);
+   layout stays on `.ph-title` so the account header's `.ac-title` still shrinks */
+.menu .ph-title {
+  font: 600 26px/1 var(--h1-font);
+  letter-spacing: 3px;
+}
+
+.menu.ph.ac .ph-title {
+  font: 800 28px/1 system-ui, sans-serif; /* Story 7.6's account headers keep master's rendered 28 px (.menu h1) */
+  letter-spacing: 0.1em;
 }
 
 .ph-supplies {
@@ -2709,9 +2865,9 @@ p.in-run-menu__title {
 }
 
 .ph-supplies__label {
-  color: var(--ph-dim);
-  font: 700 11px/1 system-ui, sans-serif;
-  letter-spacing: 0.1em;
+  color: var(--h1-label);
+  font: 600 14px/1 var(--h1-font);
+  letter-spacing: 1.2px;
   text-transform: uppercase;
 }
 
@@ -2722,26 +2878,37 @@ p.in-run-menu__title {
 }
 
 .ph-supplies__n {
-  color: #fff;
-  font: 800 20px/1 system-ui, sans-serif;
+  color: var(--h1-amber);
+  font: 600 21px/1 var(--h1-font);
   font-variant-numeric: tabular-nums;
 }
 
 .ph-rule {
+  display: flex;
   flex: 0 0 auto;
-  height: 16px; /* PH_RULE_H */
+  height: 18px; /* PH_RULE_H */
   margin: 0;
   padding-left: 4px;
   overflow: hidden;
-  color: var(--ph-ink);
-  font: 600 12px/16px system-ui, sans-serif;
+  color: #c9cfd5;
+  font: 400 14px/18px system-ui, sans-serif;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+/* the rule line is a row: its text shortens with "…", the Offline note never does (a wider font ran it past the frame) */
+.ph-rule__text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ph-offline {
-  color: #ff8a6b; /* a warning in a menu: red-orange is fine (7-UI-3) */
-  font-weight: 800;
+  flex: 0 0 auto;
+  white-space: pre;
+  color: #ff7a6e; /* a warning in a menu: red is fine (7-UI-3) */
+  font-weight: 600;
 }
 
 .ph-tabs {
@@ -2755,21 +2922,25 @@ p.in-run-menu__title {
   flex: 0 0 128px; /* PH_TAB_W */
   width: 128px;
   height: 44px;
-  border: 2px solid var(--ph-frame);
-  border-top-color: var(--ph-frame-hi);
-  background: var(--ph-face);
-  color: var(--ph-dim);
-  font: 800 14px/1 system-ui, sans-serif;
-  letter-spacing: 0.12em;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.8), rgba(17, 19, 22, 0.8)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-label);
+  font: 600 15px/1 var(--h1-font);
+  letter-spacing: 1.6px;
   text-transform: uppercase;
   cursor: pointer;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
 }
 
 .ph-tab--on {
-  background: linear-gradient(180deg, #30353c 0%, var(--ph-face-2) 100%);
-  color: #fff;
-  box-shadow: inset 0 -3px 0 var(--ph-accent);
+  background:
+    linear-gradient(var(--h1-amber), var(--h1-amber)) 1px calc(100% - 1px) / calc(100% - 2px) 3px no-repeat padding-box,
+    var(--p1-plate);
+  color: var(--h1-white);
 }
 
 .ph-list {
@@ -2779,18 +2950,50 @@ p.in-run-menu__title {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px; /* PH_PAD */
-  background: linear-gradient(180deg, var(--ph-face-2) 0%, var(--ph-face) 40%);
-  border: 2px solid var(--ph-frame);
-  border-top-color: var(--ph-frame-hi);
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 40%) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.86), rgba(17, 19, 22, 0.86)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: var(--ph-accent) transparent;
+  scrollbar-color: var(--h1-frame-a) transparent;
+}
+
+/* Story 9.7g (MF6): a fade on the list's foot and the "▾ N more" chip on it (inside the list: review L3), while rows are below */
+.ph-more {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 1.4px;
+  height: 26px;
+  background: linear-gradient(180deg, rgba(17, 19, 22, 0) 0%, rgba(17, 19, 22, 0.96) 100%);
+  pointer-events: none;
+}
+
+.ph-more__chip {
+  position: absolute;
+  left: 62%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: var(--p1-glass);
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
+  font: 600 14px/18px var(--h1-font);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .ph-note {
   margin: 8px 0;
-  color: var(--ph-dim);
-  font: 600 12px/1.3 system-ui, sans-serif;
+  color: var(--h1-label);
+  font: 400 14px/1.3 system-ui, sans-serif;
 }
 
 .ph-sec + .ph-sec {
@@ -2800,10 +3003,10 @@ p.in-run-menu__title {
 .ph-sec__head {
   margin: 0 0 2px;
   padding: 2px 0 3px;
-  border-bottom: 1px solid rgba(245, 154, 44, 0.45);
-  color: var(--ph-accent);
-  font: 800 11px/1.2 system-ui, sans-serif;
-  letter-spacing: 0.14em;
+  border-bottom: 1px solid rgba(240, 166, 64, 0.35);
+  color: var(--h1-amber);
+  font: 600 14px/1.2 var(--h1-font);
+  letter-spacing: 1.4px;
   text-transform: uppercase;
 }
 
@@ -2816,13 +3019,15 @@ p.in-run-menu__title {
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
+/* the item lies in a small dark well (S1's objects) */
 .ph-icon {
   display: grid;
   place-items: center;
   width: 56px; /* PH_ICON_W */
   height: 36px; /* PH_ICON_H */
-  background: #111316;
-  box-shadow: inset 0 0 0 1px #3a3f46;
+  border-radius: 2px;
+  background: radial-gradient(90% 80% at 30% 25%, rgba(190, 205, 220, 0.08), rgba(0, 0, 0, 0) 60%), #15181b;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.85), inset -1px -1px 0 rgba(140, 148, 156, 0.35);
   overflow: hidden;
 }
 
@@ -2830,6 +3035,7 @@ p.in-run-menu__title {
   max-width: 52px;
   max-height: 32px;
   object-fit: contain;
+  filter: brightness(1.35) drop-shadow(1px 1.5px 1.5px rgba(0, 0, 0, 0.6));
 }
 
 .ph-silhouette {
@@ -2854,8 +3060,9 @@ p.in-run-menu__title {
   align-items: center;
   gap: 2px 8px;
   min-width: 0;
-  color: var(--ph-ink);
-  font: 700 15px/1.2 system-ui, sans-serif;
+  color: var(--h1-white);
+  font: 600 17px/1.2 var(--h1-font);
+  letter-spacing: 0.3px;
   white-space: nowrap;
 }
 
@@ -2869,29 +3076,34 @@ p.in-run-menu__title {
 
 .ph-pick {
   flex: 0 0 auto;
-  padding: 2px 6px;
-  background: var(--ph-accent);
-  color: #1a1206;
-  font: 800 11px/1.1 system-ui, sans-serif;
-  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: var(--h1-amber);
+  color: #1d1407;
+  font: 600 14px/1.2 var(--h1-font);
+  letter-spacing: 1px;
   text-transform: uppercase;
 }
 
 .ph-line {
   overflow: hidden;
-  color: var(--ph-dim);
-  font: 500 12px/1.3 system-ui, sans-serif;
+  color: #c9cfd5;
+  font: 400 14px/1.3 system-ui, sans-serif;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .ph-need {
-  color: var(--ph-accent-hi);
-  font: 700 12px/1.3 system-ui, sans-serif;
+  color: #ff8a7e;
+  font: 600 14px/1.3 system-ui, sans-serif;
 }
 
 .ph-row--owned .ph-name {
-  color: #d8d5cf;
+  color: #c3c9cf;
+}
+
+.ph-row--owned .ph-line {
+  color: #8f979f;
 }
 
 .ph-action {
@@ -2908,19 +3120,20 @@ p.in-run-menu__title {
 }
 
 .ph-owned__chip {
-  padding: 3px 8px;
-  border: 1px solid #8a919b;
-  background: #2b3036;
-  color: #fff;
-  font: 800 11px/1 system-ui, sans-serif;
-  letter-spacing: 0.12em;
+  padding: 1px 7px;
+  border: 1.2px solid rgba(159, 220, 174, 0.7);
+  border-radius: 2px;
+  background: none;
+  color: #9fdcae;
+  font: 600 14px/1.2 var(--h1-font);
+  letter-spacing: 1px;
   text-transform: uppercase;
 }
 
 .ph-owned__starter {
-  color: var(--ph-dim);
-  font: 700 11px/1 system-ui, sans-serif;
-  letter-spacing: 0.12em;
+  color: #8b949d;
+  font: 600 14px/1 var(--h1-font);
+  letter-spacing: 1px;
   text-transform: uppercase;
 }
 
@@ -2928,8 +3141,8 @@ p.in-run-menu__title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #fff;
-  font: 800 16px/1 system-ui, sans-serif;
+  color: #c99a55;
+  font: 600 17px/1 var(--h1-font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2941,10 +3154,10 @@ p.in-run-menu__title {
   width: 144px; /* PH_ACTION_W */
   height: 44px; /* PH_BTN_H */
   padding: 0 8px;
-  border: 2px solid var(--ph-accent);
+  border: 2px solid var(--ph-accent, #f59a2c);
   background: rgba(245, 154, 44, 0.06);
-  color: var(--ph-accent-hi);
-  font: 800 13px/1 system-ui, sans-serif;
+  color: var(--ph-accent-hi, #ffc46b);
+  font: 800 14px/1 system-ui, sans-serif;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
@@ -2964,16 +3177,55 @@ p.in-run-menu__title {
 }
 
 .ph-btn__main {
-  font: 800 13px/1 system-ui, sans-serif;
+  font: 800 14px/1 system-ui, sans-serif;
 }
 
 .ph-btn__sub {
   margin-top: 3px;
-  font: 800 11px/1 system-ui, sans-serif;
+  font: 800 14px/1 system-ui, sans-serif;
   letter-spacing: 0.1em;
 }
 
+/* Story 9.7g (P1): the hub's Unlock / Train is a plate with an amber ring (the price is Supplies you can spend).
+   Account, Report and Results keep the shared .ph-btn above. */
+.ph-row .ph-btn {
+  border: 1.6px solid var(--h1-amber);
+  border-radius: 3px;
+  background: var(--p1-ticks), linear-gradient(rgba(17, 19, 22, 0.92), rgba(17, 19, 22, 0.92));
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
+  font: 600 16px/1 var(--h1-font);
+  letter-spacing: 1.4px;
+  clip-path: none;
+}
+
+.ph-row .ph-btn:disabled {
+  border-color: #50565e;
+  color: #7c838c;
+}
+
+.ph-row .ph-btn--confirm {
+  border-color: #ffd79a;
+  background: linear-gradient(180deg, #f6b450 0%, #d8892c 100%);
+  color: #1d1407;
+}
+
+.ph-row .ph-btn__main,
+.ph-row .ph-btn__sub {
+  font-family: var(--h1-font);
+  font-weight: 600;
+}
+
+.ph-row .ph-btn__main {
+  font-size: 15px;
+}
+
 .ph-btn--busy {
+  background: #2b3036;
+  border-color: #50565e;
+}
+
+.ph-row .ph-btn--busy {
   background: #2b3036;
   border-color: #50565e;
 }
@@ -2982,7 +3234,7 @@ p.in-run-menu__title {
   width: 18px;
   height: 18px;
   border: 3px solid rgba(255, 196, 107, 0.25);
-  border-top-color: var(--ph-accent);
+  border-top-color: var(--ph-accent, #f59a2c);
   border-radius: 50%;
   animation: ph-spin 0.8s linear infinite;
 }
@@ -3010,7 +3262,7 @@ p.in-run-menu__title {
   justify-content: flex-end;
   gap: 0 4px;
   margin: -8px 0 -8px; /* thin: the 44 px tap row overlaps the menu's own padding and gap */
-  font: 700 12px/1 system-ui, sans-serif;
+  font: 700 14px/1 system-ui, sans-serif; /* Story 9.7g (MF3): 14 px on Start and in the hub header */
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ac-dim);
@@ -3028,7 +3280,7 @@ p.in-run-menu__title {
   border: 0;
   background: none;
   color: var(--ac-accent, #f59a2c);
-  font: 800 12px/1 system-ui, sans-serif;
+  font: 800 14px/1 system-ui, sans-serif; /* Story 9.7g (MF3) */
   letter-spacing: 0.1em;
   text-transform: uppercase;
   text-decoration: underline;
@@ -3366,8 +3618,8 @@ button.lobby__district {
   flex: 0 0 auto;
   margin: 0;
   padding-left: 4px;
-  color: #c9ced6;
-  font: 600 12px/16px system-ui, sans-serif; /* PH_TEXT_PX.line */
+  color: #9ba4ae;
+  font: 400 14px/18px system-ui, sans-serif; /* PH_TEXT_PX.line (Story 9.7g: 14 px, MF3) */
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -3375,8 +3627,8 @@ button.lobby__district {
 /* Story 7.5 (AC 8, designer pick TR1): the Training tab: the Unlocks row shape with five pips in the icon column. */
 .tr-head {
   margin: 0 0 2px;
-  color: #c9ced6;
-  font: 600 12px/1.3 system-ui, sans-serif;
+  color: #c9cfd5;
+  font: 400 14px/1.3 system-ui, sans-serif;
 }
 
 .tr-pips {
@@ -3389,16 +3641,19 @@ button.lobby__district {
   height: 36px;
 }
 
+/* Story 9.7g (P1): five amber segments, like the HUD's HP bar */
 .tr-pip {
-  width: 9px;
-  height: 9px;
-  border: 1px solid rgba(245, 154, 44, 0.55);
-  transform: skewX(-12deg);
+  width: 9.5px;
+  height: 12px;
+  border: 1px solid rgba(155, 164, 174, 0.35);
+  border-radius: 1.5px;
+  background: rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
 }
 
 .tr-pip--on {
-  background: linear-gradient(180deg, #ffc46b, #f59a2c);
-  border-color: #ffc46b;
+  background: var(--h1-amber, #f0a640);
+  border-color: #7a4a12;
 }
 
 /* Review N2: the Supplies crate before the "Next" price (an inline span: it needs a box to show). */
@@ -3411,8 +3666,9 @@ button.lobby__district {
 }
 
 .tr-maxed {
-  background: #f59a2c;
-  color: #17191c;
+  background: var(--h1-amber, #f0a640);
+  border-color: var(--h1-amber, #f0a640);
+  color: #1d1407;
 }
 
 /*
@@ -3437,7 +3693,7 @@ button.lobby__district {
     max(8px, env(safe-area-inset-left));
   box-sizing: border-box;
   text-align: left;
-  background: radial-gradient(120% 90% at 50% 0%, #1a1d22 0%, #0b0c0e 70%);
+  background: radial-gradient(70% 60% at 35% 20%, rgba(60, 68, 76, 0.18), rgba(0, 0, 0, 0) 70%), #0e1113;
 }
 
 .se-sr {
@@ -3458,6 +3714,7 @@ button.lobby__district {
   gap: 6px;
 }
 
+/* Story 9.7g (P1): the two panels, Back, the tabs and the buttons are H1 plates; previews and tiles are dark wells. */
 .se-left {
   flex: 0 0 clamp(178px, 34%, 300px);
   min-width: 0;
@@ -3465,11 +3722,14 @@ button.lobby__district {
   flex-direction: column;
   gap: 4px;
   padding: 4px;
-  background: linear-gradient(180deg, var(--se-face-2) 0%, var(--se-face) 100%);
-  border: 2px solid var(--se-frame);
-  border-top-color: var(--se-frame-hi);
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-ticks),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 45%) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.8), rgba(17, 19, 22, 0.8)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
   box-sizing: border-box;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  box-shadow: var(--p1-shadow);
 }
 
 .se-head {
@@ -3483,16 +3743,20 @@ button.lobby__district {
   flex: 0 0 44px;
   width: 44px;
   height: 44px;
-  border: 2px solid var(--se-accent);
-  background: rgba(245, 154, 44, 0.08);
-  color: var(--se-accent);
-  font: 800 26px/1 system-ui, sans-serif;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.95), rgba(17, 19, 22, 0.95)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-amber);
+  font: 600 28px/1 var(--h1-font);
   cursor: pointer;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
 }
 
 .se-back:active {
-  background: rgba(245, 154, 44, 0.3);
+  filter: brightness(1.25);
 }
 
 .se-sw {
@@ -3504,8 +3768,9 @@ button.lobby__district {
 }
 
 .se-sw__label {
-  color: var(--se-dim);
-  font: 700 14px/1 system-ui, sans-serif;
+  color: var(--h1-label);
+  font: 600 14px/1 var(--h1-font);
+  letter-spacing: 0.8px;
   white-space: nowrap;
 }
 
@@ -3513,16 +3778,20 @@ button.lobby__district {
   width: 18px;
   height: 14px;
   border: 2px solid #c8ccd2; /* review L3: a light frame, so a dark colour (the default hat & bag) still shows */
+  border-radius: 2px;
   box-shadow: 0 0 0 1px #0b0c0e;
 }
 
+/* the previews lie in asphalt wells cut into the panel (the survivor under the street's key light) */
 .se-big,
 .se-game {
   display: block;
   width: 100%;
   min-height: 0;
-  background: #15171a;
-  border: 1px solid #2c3036;
+  border: 0;
+  border-radius: 2px;
+  background: var(--p1-well);
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.85), inset -1px -1px 0 rgba(140, 148, 156, 0.4);
   box-sizing: border-box;
   touch-action: none;
 }
@@ -3555,21 +3824,25 @@ button.lobby__district {
   min-width: 44px;
   height: 44px;
   padding: 0;
-  border: 2px solid var(--se-frame);
-  border-top-color: var(--se-frame-hi);
-  background: var(--se-face);
-  color: var(--se-dim);
-  font: 800 14px/1 system-ui, sans-serif;
-  letter-spacing: 0.06em;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.8), rgba(17, 19, 22, 0.8)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-label);
+  font: 600 15px/1 var(--h1-font);
+  letter-spacing: 1.4px;
   text-transform: uppercase;
   cursor: pointer;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
 }
 
 .se-tab--on {
-  background: linear-gradient(180deg, #30353c 0%, var(--se-face-2) 100%);
-  color: #fff;
-  box-shadow: inset 0 -3px 0 var(--se-accent);
+  background:
+    linear-gradient(var(--h1-amber), var(--h1-amber)) 1px calc(100% - 1px) / calc(100% - 2px) 3px no-repeat padding-box,
+    var(--p1-plate);
+  color: var(--h1-white);
 }
 
 .se-panel {
@@ -3579,10 +3852,14 @@ button.lobby__district {
   flex-direction: column;
   gap: 4px;
   padding: 6px;
-  background: linear-gradient(180deg, var(--se-face-2) 0%, var(--se-face) 40%);
-  border: 2px solid var(--se-frame);
-  border-top-color: var(--se-frame-hi);
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-ticks),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 40%) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.82), rgba(17, 19, 22, 0.82)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
   box-sizing: border-box;
+  box-shadow: var(--p1-shadow);
 }
 
 .se-tiles {
@@ -3596,7 +3873,13 @@ button.lobby__district {
   gap: 4px;
   align-content: start;
   scrollbar-width: thin;
-  scrollbar-color: var(--se-accent) transparent;
+  scrollbar-color: var(--h1-frame-a) transparent;
+}
+
+/* Story 9.7g (MF5): more rows below: the grid fades at its foot */
+.se-tiles--more {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), rgba(0, 0, 0, 0.15) 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), rgba(0, 0, 0, 0.15) 100%);
 }
 
 .se-tile {
@@ -3604,8 +3887,10 @@ button.lobby__district {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: 2px solid #3a4049;
-  background: radial-gradient(80% 80% at 50% 40%, #39404a 0%, var(--se-tile) 100%);
+  border: 1px solid rgba(107, 114, 123, 0.7);
+  border-radius: 2px;
+  background: radial-gradient(90% 80% at 30% 25%, rgba(190, 205, 220, 0.07), rgba(0, 0, 0, 0) 60%), #16191c;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.6);
   cursor: pointer;
   overflow: hidden;
 }
@@ -3619,17 +3904,17 @@ button.lobby__district {
 }
 
 .se-tile--worn {
-  border-color: var(--se-accent);
-  box-shadow: 0 0 0 1px var(--se-accent-hi), inset 0 0 10px rgba(245, 154, 44, 0.35);
+  border: 2px solid var(--h1-amber);
+  box-shadow: inset 0 0 10px rgba(240, 166, 64, 0.25);
 }
 
 .se-tile--milestone,
 .se-tile--loot {
-  background: radial-gradient(80% 80% at 50% 40%, #252a31 0%, #1a1d22 100%);
+  background: radial-gradient(80% 80% at 50% 40%, #1f2328 0%, #15181b 100%);
 }
 
 .se-tile--tapped {
-  border-color: var(--se-accent);
+  border: 2px solid var(--h1-white);
 }
 
 /* LK2: a padlock in the middle of the darkened item (body + shackle, drawn in CSS) */
@@ -3663,12 +3948,12 @@ button.lobby__district {
   top: auto;
   flex: 0 0 auto;
   margin: 6px 6px 0 0;
-  background: var(--se-accent);
+  background: var(--h1-amber);
   box-shadow: none;
 }
 
 .se-lock--inline::before {
-  border-color: var(--se-accent);
+  border-color: var(--h1-amber);
 }
 
 /* LS1: "?" in the corner of the flat silhouette */
@@ -3677,7 +3962,7 @@ button.lobby__district {
   right: 4px;
   top: 2px;
   color: #c8ccd2;
-  font: 800 14px/1 system-ui, sans-serif;
+  font: 600 14px/1 var(--h1-font);
 }
 
 .se-info {
@@ -3686,12 +3971,13 @@ button.lobby__district {
   align-items: center;
   min-width: 0;
   margin: 0;
-  color: var(--se-ink);
-  font: 700 14px/20px system-ui, sans-serif;
+  color: var(--h1-white);
+  font: 600 16px/20px var(--h1-font);
+  letter-spacing: 0.3px;
 }
 
 .se-info--locked {
-  color: var(--se-accent-hi);
+  color: var(--h1-amber);
 }
 
 .se-info__text {
@@ -3702,6 +3988,7 @@ button.lobby__district {
 }
 
 .se-colours {
+  position: relative;
   flex: 0 0 44px;
   display: flex;
   align-items: center;
@@ -3709,13 +3996,34 @@ button.lobby__district {
   min-width: 0;
 }
 
+/* Story 9.7g (MF5): more swatches past the panel's edge: the row fades out and a › says it goes on */
+.se-colours--more .se-swatches {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), rgba(0, 0, 0, 0.1) calc(100% - 6px));
+  mask-image: linear-gradient(90deg, #000 calc(100% - 44px), rgba(0, 0, 0, 0.1) calc(100% - 6px));
+}
+
+.se-colours--more::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -5px;
+  border-top: 2.2px solid var(--h1-white);
+  border-right: 2.2px solid var(--h1-white);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
 .se-colours__label {
   flex: 0 0 auto;
   max-width: 76px;
   max-height: 44px;
   overflow: hidden;
-  color: var(--se-ink);
-  font: 700 14px/16px system-ui, sans-serif;
+  color: var(--h1-label);
+  font: 600 14px/16px var(--h1-font);
+  letter-spacing: 0.6px;
 }
 
 .se-picker {
@@ -3749,19 +4057,20 @@ button.lobby__district {
   scrollbar-width: none;
 }
 
+/* a swatch: a soft dome of the colour in a thin gunmetal ring; the chosen one has the amber ring */
 .se-swatch {
   flex: 0 0 44px;
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 3px solid rgba(0, 0, 0, 0.45);
+  border: 1.2px solid rgba(107, 114, 123, 0.9);
   border-radius: 50%;
+  box-shadow: inset 4px 4px 7px rgba(255, 255, 255, 0.16), inset -4px -5px 7px rgba(0, 0, 0, 0.3); /* the dome, lit upper left */
   cursor: pointer;
 }
 
 .se-swatch--on {
-  border-color: var(--se-accent);
-  box-shadow: 0 0 0 2px var(--se-accent-hi);
+  border: 3px solid var(--h1-amber);
 }
 
 .se-actions {
@@ -3775,19 +4084,22 @@ button.lobby__district {
   flex: 0 1 132px;
   min-width: 96px;
   height: 44px;
-  border: 2px solid var(--se-accent);
-  background: #17191c;
-  color: var(--se-accent-hi);
-  font: 800 16px/1 system-ui, sans-serif;
-  letter-spacing: 0.14em;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
+  font: 600 17px/1 var(--h1-font);
+  letter-spacing: 1.4px;
   text-transform: uppercase;
   cursor: pointer;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
 }
 
+/* Done: the screen's one main action (amber plate) */
 .se-done {
-  background: linear-gradient(180deg, var(--se-accent-hi) 0%, var(--se-accent) 100%);
-  color: #1a1206;
+  background: var(--p1-amber);
+  color: #1d1407;
+  font-size: 18px;
 }
 
 .se-btn:disabled {
@@ -3864,6 +4176,254 @@ button.lobby__district {
   margin: 0;
   color: #ffd9a3;
   font: 600 14px/1.3 system-ui, sans-serif;
+}
+
+/*
+ * Story 9.7g (designer pick P1, MF1 / MF2 / MF7): the Start screen in the menu kit. An opaque backdrop (the boot title
+ * no longer shows through, MF2); the title in Oswald with a short amber rule; name + Create game on one row, the code +
+ * Join on the next (each label inside its field plate), the Saved games plate, then Practice solo / Progress / Settings
+ * (MF1: all on screen at 568 × 320 with a saved game and the account line; rows 44 px; the column still scrolls for a
+ * keyboard or an error line). Create game is the screen's one amber plate.
+ */
+.menu.start-screen {
+  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  background: radial-gradient(70% 60% at 35% 25%, rgba(60, 68, 76, 0.18), rgba(0, 0, 0, 0) 70%), #0e1113;
+  color: var(--h1-white);
+}
+
+/* centred while it fits; top-aligned (never cut) when it does not: auto margins, not justify-content */
+.menu.start-screen > h1 {
+  margin: auto 0 2px;
+  font: 600 30px/1 var(--h1-font);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+.menu.start-screen > h1::after {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 2px;
+  margin: 6px auto 0;
+  background: var(--h1-amber);
+}
+
+.menu.start-screen > .menu__row {
+  margin-bottom: auto;
+}
+
+/* Story 9.7g (MF1, review M1): more below the fold (2–3 saved games on a small phone): a fade on the screen's foot and a
+   "▾ MORE" chip, inside the safe area; gone once the bottom row is reached */
+.start-more {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(max(8px, env(safe-area-inset-bottom)) + 34px);
+  background: linear-gradient(180deg, rgba(14, 17, 19, 0) 0%, rgba(14, 17, 19, 0.96) 70%);
+  pointer-events: none;
+}
+
+.start-more__chip {
+  position: absolute;
+  left: 50%;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: var(--p1-glass);
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
+  font: 600 14px/18px var(--h1-font);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.start-screen .menu__form {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  width: min(448px, 100%);
+}
+
+/* a field: an inset plate (dark top edge) with its label inside, in steel caps */
+.start-field {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 12px;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0) 10px) padding-box,
+    linear-gradient(rgba(17, 19, 22, 0.94), rgba(17, 19, 22, 0.94)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  box-shadow: var(--p1-shadow);
+  box-sizing: border-box;
+  text-align: left;
+  cursor: text;
+}
+
+.start-field:focus-within {
+  outline: 1.5px solid var(--h1-amber);
+  outline-offset: 1px;
+}
+
+.start-screen .menu__label {
+  width: auto;
+  color: var(--h1-label);
+  font: 600 14px/1 var(--h1-font);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.start-screen .menu__input {
+  width: 100%;
+  min-height: 0;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--h1-white);
+  font: 500 19px/22px var(--h1-font);
+  letter-spacing: 0.5px;
+  outline: none;
+}
+
+.start-screen .menu__input--code {
+  text-align: left;
+  letter-spacing: 4px;
+  font-family: var(--h1-font);
+}
+
+.start-screen .menu__input::placeholder {
+  color: #5f676f;
+}
+
+.start-screen .menu__hint {
+  flex: 0 0 100%;
+  margin: 0;
+}
+
+/* buttons: H1 plates; Create game is the amber plate */
+.start-screen .btn {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
+  font: 600 16px/1 var(--h1-font);
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.start-screen .menu__form > .btn {
+  flex: 0 0 170px;
+  font-size: 18px;
+}
+
+.start-screen .btn.start-main {
+  background: var(--p1-amber);
+  color: #1d1407;
+}
+
+.start-screen .btn:active {
+  filter: brightness(1.2);
+}
+
+.start-screen .btn:disabled {
+  opacity: 1;
+  background: var(--p1-glass);
+  color: #6f777f;
+}
+
+.start-screen .btn.start-main:disabled {
+  background: var(--p1-amber);
+  color: #1d1407;
+  opacity: 0.5;
+}
+
+.start-screen .menu__row {
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: min(448px, 100%);
+}
+
+.start-screen .menu__row .btn {
+  flex: 1 1 0;
+  padding: 0 6px;
+}
+
+.start-screen .btn--small {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.start-screen .menu__error,
+.start-screen .menu__banked {
+  font-size: 14px;
+}
+
+/* Story 8.6 Saved games: one plate with an amber edge, the kicker in amber caps, Resume with an amber ring */
+.start-screen .saved-games {
+  width: min(448px, 100%);
+  padding: 2px 6px 2px 14px;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--h1-amber), var(--h1-amber)) 1px 6px / 2.5px calc(100% - 12px) no-repeat padding-box,
+    var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  text-align: left;
+}
+
+.start-screen .saved-games__title {
+  margin: 2px 0 0;
+  color: var(--h1-amber);
+  font: 600 14px/1.1 var(--h1-font);
+  letter-spacing: 1.2px;
+}
+
+.start-screen .saved-games__row {
+  min-height: 44px;
+}
+
+.start-screen .saved-games__name {
+  font: 600 17px/1.2 var(--h1-font);
+  letter-spacing: 0.3px;
+}
+
+.start-screen .saved-games__ago {
+  color: var(--h1-label);
+  font: 400 14px/1.25 system-ui, sans-serif;
+}
+
+.start-screen .saved-games__resume {
+  flex: 0 0 auto;
+  min-width: 124px;
+  min-height: 44px;
+  border-color: var(--h1-amber);
+  border-width: 1.6px;
+  background: var(--p1-ticks), linear-gradient(rgba(17, 19, 22, 0.92), rgba(17, 19, 22, 0.92));
+}
+
+.start-screen .saved-games__error {
+  font: 400 14px/1.3 system-ui, sans-serif;
+  color: var(--h1-white);
 }
 
 /* Story 8.5: a greyed menu item's note ("You can save during the build phase"). */

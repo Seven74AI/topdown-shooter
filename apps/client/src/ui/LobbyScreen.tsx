@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { STARTING_MS, startButton } from "./startButton";
 import { openProgress, openSurvivor, uiStore, type UiScreen } from "./uiState";
 import { EDITOR_TEXT } from "./survivorEditorStore";
-import { copyLink, share, shareLink } from "./share";
+import { copyLink, share } from "./share";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
 import { survivorPortraitUrl } from "../render/city/survivorPortrait";
@@ -48,7 +48,7 @@ function useViewport(): { w: number; h: number; inset: Insets } {
 
 /**
  * Online lobby (Stories 2.1/2.3; Story 7.9: SC3 line-up cards with DP2's district line, Lumen LF5). Header: the
- * game code (and link when there is room), the district line, Leave. Four cards: each player's survivor drawn big on
+ * game code (Story 9.7g MF4: no link line; Copy / Share carry it), the district line, Leave. Four cards: each player's survivor drawn big on
  * asphalt inside the slot ring, the slot colour as a bar under the picture, slot chip + name, Ready / Not ready, the
  * Host and You tags ("You" is a white tag and a white keyline, never the orange accent); an open slot is a dashed card.
  * Buttons: Copy, Share, Ready, Start (host) — or "The host starts the game" for guests.
@@ -101,7 +101,6 @@ export function LobbyScreen() {
   const L = lobbyLayout(vp.w, vp.h, vp.inset);
   const pickedName = districtName(lobby.district);
   const cards = districtCards(lobby.district, lobby.districtsOpen, view.isHost);
-  const showLink = L.code.w >= 200;
 
   return (
     <div class="menu lobby" role="dialog" aria-labelledby="lobby-title">
@@ -112,7 +111,6 @@ export function LobbyScreen() {
         <p class="lobby__code" aria-label={`Game code ${code.split("").join(" ")}`}>
           {code}
         </p>
-        {showLink && <p class="lobby__link">{shareLink(code)}</p>}
       </section>
       {/* Story 7.7 (DP2): the district line opens the sheet; the host picks there, everyone sees the pick. */}
       {lobby.resumeWave > 0 ? (
@@ -250,7 +248,9 @@ export function LobbyScreen() {
       </button>
       <button
         type="button"
-        class={`lobby__btn${!ready && !view.isHost ? " lobby__btn--primary" : ""}`}
+        // Story 9.7g (designer G1): exactly one amber action per state: READY while I'm not ready (host or guest),
+        // then the host's Start once it can start (lobbyMainAction)
+        class={`lobby__btn${lobbyMainAction(ready, view.isHost, view.canStart) === "ready" ? " lobby__btn--primary" : ""}`}
         style={place(L.ready)}
         disabled={view.me === null}
         onClick={() => lobbyStore.setReady(!ready)}
@@ -260,7 +260,7 @@ export function LobbyScreen() {
       {view.isHost ? (
         <button
           type="button"
-          class="lobby__btn lobby__btn--primary lobby__start"
+          class={`lobby__btn${lobbyMainAction(ready, view.isHost, view.canStart) === "start" ? " lobby__btn--primary" : ""} lobby__start`}
           style={place(L.start)}
           disabled={!view.canStart || startButton(startTap, performance.now()).starting}
           title={view.startHint ?? undefined}
@@ -307,6 +307,15 @@ export function LobbyScreen() {
       )}
     </div>
   );
+}
+
+/**
+ * Story 9.7g (designer G1, 2026-11-29): the lobby's one amber action. Not ready yet: READY (host or guest). Ready: the
+ * host's Start once it can start; otherwise none (Start waits, grey).
+ */
+export function lobbyMainAction(ready: boolean, isHost: boolean, canStart: boolean): "ready" | "start" | null {
+  if (!ready) return "ready";
+  return isHost && canStart ? "start" : null;
 }
 
 /** Story 8.6 (E8-R1): the resumed lobby's line under "Resuming". */

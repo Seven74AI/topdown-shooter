@@ -67,7 +67,7 @@ import { ensureGearIcons, gearIconFramesFor } from "../render/city/gearIcons";
 import { RIGHT_BUTTON_CSS_PX, layoutRightButtons, layoutRowAboveCluster, newRightButtonsLayout } from "./consumableButton";
 import { CONSUMABLE_ICON_CSS_PX, ensureConsumableIcons } from "../render/city/consumableIcons";
 import { HUD_CONS_PHOTO_CSS_PX, fitIcon, hudItemArt, type HudItemArt } from "../render/city/shopItemArt";
-import { barPx, cinemaTapPasses, filterHud, type CameraFiltered } from "./cinemaHud";
+import { barPx, cinemaTapPasses, filterHud, voteHidesHud, type CameraFiltered } from "./cinemaHud";
 import { guardTextures } from "../render/city/canvasTexture";
 
 export interface HudSceneData {
@@ -627,7 +627,11 @@ export class HudScene extends Phaser.Scene {
   private cinemaBars!: Phaser.GameObjects.Graphics;
   private cinemaFade!: Phaser.GameObjects.Rectangle;
   private readonly cinemaKeep: CameraFiltered[] = [];
+  /** Story 9.7g (G3): what stays during the evac vote: the cinematic's keep list plus the teammates' name tags. */
+  private readonly voteKeep: CameraFiltered[] = [];
   private cinemaHidden = false;
+  /** ☰ raised above the cinematic's bars (only under the cinematic, not the vote). */
+  private cinemaMenuUp = false;
   private shownBarPx = -1;
   private shownBarW = -1;
   private shownBarH = -1;
@@ -962,7 +966,10 @@ export class HudScene extends Phaser.Scene {
     this.perfOverlay.gameObject.setDepth(CINEMA_FADE_DEPTH + 1);
     this.cinemaKeep.length = 0;
     this.cinemaKeep.push(this.cinemaBars, this.cinemaFade, this.perfOverlay.gameObject, this.menuBtn); // review L1: ☰ stays (9.7a: its plate is the one Image)
+    this.voteKeep.length = 0;
+    this.voteKeep.push(...this.cinemaKeep, ...this.names); // Story 9.7g (G3): ☰ and the name tags stay during the vote
     this.cinemaHidden = false;
+    this.cinemaMenuUp = false;
     this.shownBarPx = this.shownBarW = this.shownBarH = -1;
     this.hpLabel = this.h1Text(HP_LABEL_PX, "500", H1.label, 1).setOrigin(0, 0.5).setText("HP");
     this.hpText = this.h1Text(HP_NUM_PX, "600", H1.white, 0).setOrigin(0, 0.5);
@@ -1021,7 +1028,8 @@ export class HudScene extends Phaser.Scene {
     const down = (p: Phaser.Input.Pointer) => {
       unlockAudio(); // iOS: audio starts only after a user gesture
       // Story 12.3: the HUD is hidden under the extraction's cinematic (no hidden button answers); review L1: ☰ stays (menu, Leave).
-      if (this.model.cinemaOn) {
+      // Story 9.7g (G3): the same while the evac vote is up (its own buttons are DOM).
+      if (this.model.cinemaOn || voteHidesHud(this.model)) {
         if (cinemaTapPasses(true, this.buttons.hit(p.x, p.y, this.scale.width))) this.buttons.pointerDown(p.id, p.x, p.y, this.scale.width);
         return;
       }
@@ -2428,13 +2436,21 @@ export class HudScene extends Phaser.Scene {
     this.perfOverlay?.update();
   }
 
-  /** Story 12.3 (AC 2–4, 7, 11): the letterbox and the fade from the camera director; every other HUD object hidden. */
+  /**
+   * Story 12.3 (AC 2–4, 7, 11): the letterbox and the fade from the camera director; every other HUD object hidden.
+   * Story 9.7g (G3): the same camera filter hides the HUD during the evac vote, keeping ☰ and the name tags.
+   */
   private drawCinema(): void {
     const m = this.model;
     const on = m.cinemaOn;
-    if (on || this.cinemaHidden) filterHud(this.children.list, this.cinemaKeep, this.cameras.main.id, on);
-    if (on !== this.cinemaHidden) this.menuBtn.setDepth(on ? CINEMA_MENU_DEPTH : MENU_DEPTH); // review L1: ☰ above the bars, under the fades
-    this.cinemaHidden = on;
+    const vote = !on && voteHidesHud(m);
+    const hide = on || vote;
+    const cam = this.cameras.main.id;
+    if (hide || this.cinemaHidden) filterHud(this.children.list, vote ? this.voteKeep : this.cinemaKeep, cam, hide);
+    if (vote) for (let i = 0; i < this.names.length; i++) (this.names[i] as CameraFiltered).cameraFilter &= ~cam; // kept: never left hidden by a cinematic before
+    if (on !== this.cinemaMenuUp) this.menuBtn.setDepth(on ? CINEMA_MENU_DEPTH : MENU_DEPTH); // review L1: ☰ above the bars, under the fades
+    this.cinemaMenuUp = on;
+    this.cinemaHidden = hide;
     const w = this.scale.width;
     const h = this.scale.height;
     const bar = on ? barPx(m.cinemaBars, h) : 0;

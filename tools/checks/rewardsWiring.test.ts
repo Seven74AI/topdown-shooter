@@ -29,7 +29,7 @@ describe("Story 7.2 wiring", () => {
   it("the start screen shows the Leave line (takeLeaveLine) and the vote shows the stakes", () => {
     expect(read("ui/StartScreen.tsx")).toMatch(/rewardsStore\.takeLeaveLine\(\)/);
     expect(read("ui/StartScreen.tsx")).toMatch(/\{banked\}/);
-    expect(read("ui/EvacVote.tsx")).toMatch(/\{voteStakesLine\(\)\}/);
+    expect(read("ui/EvacVote.tsx")).toMatch(/stakesParts\(voteStakesLine\(\)\)/ /* Story 9.7g: the amounts split out for amber */);
   });
 
   it("re-review RR-L1 / N1: run.started sets the store's run; the Results get this phone's slot", () => {

@@ -17,6 +17,15 @@ export function filterHud(list: readonly CameraFiltered[], keep: readonly Camera
   }
 }
 
+/**
+ * Story 9.7g (designer G3, 2026-11-29): while the evac vote is up (phase "vote", not the extraction that follows) the
+ * whole in-play HUD hides except ☰ and the teammates' name tags; it comes back when the vote ends (Stay → endless, or
+ * Extract → the extraction, which keeps 6.11 / 12.2's own rules and the cinematic's).
+ */
+export function voteHidesHud(m: { readonly voting: boolean; readonly extracting: boolean }): boolean {
+  return m.voting && !m.extracting;
+}
+
 /** Story 12.3 review L1: what a HUD tap does under the cinematic: ☰ still opens the menu (Leave), anything else is dropped. */
 export function cinemaTapPasses(cinemaOn: boolean, hitId: string | null): boolean {
   return !cinemaOn || hitId === "menu";
