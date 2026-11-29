@@ -1,6 +1,6 @@
 # Story 9.7a: In-play HUD in H1 (Lumen field plates)
 
-Status: in-progress
+Status: review
 
 First slice of Story 9.7 (UI art): the **in-play HUD group only**, in the designer's pick **H1 Lumen field plates**
 (`docs/art/photoreal-decisions.md` › "UI art (Story 9.7), 2026-11-29": "H1", no changes asked).
@@ -42,17 +42,17 @@ so that every number reads over a street light and the HUD looks like it belongs
 
 ## Tasks / Subtasks
 
-- [ ] T1 `render/city/hudPlates.ts`: H1 palette + font constants, one generated texture (`hud_h1_plates`) holding the
+- [x] T1 `render/city/hudPlates.ts`: H1 palette + font constants, one generated texture (`hud_h1_plates`) holding the
       nine-slice plate (with / without ticks), the amber-ruled Ready plate and the discs (plain / amber ring), drawn
       with `h1Plate` / `h1Disc` maths at a bake scale; weapon icon frames lifted for the dark HUD (AC 1, 6).
-- [ ] T2 HudScene: HP plate + segmented bar + numbers + status chip + gear; money plate; wave plate with head / tail
+- [x] T2 HudScene: HP plate + segmented bar + numbers + status chip + gear; money plate; wave plate with head / tail
       texts and the separator tick (AC 1–3).
-- [ ] T3 HudScene: ☰ plate, swap / consumable discs + count badge; PingHud: ping plate (AC 1–3).
-- [ ] T4 HudScene: weapon block plate (icon, name, roman tag, ammo, magazine / reload / swap / fuel bar; other line) (AC 1–3).
-- [ ] T5 HudScene: Ready plate + amber line, closed-cluster tiles and Build button as plates, shop disc, count chip (AC 1–3).
-- [ ] T6 `hudTopLayout.ts`: reserves from Oswald measurements; the HP plate's live width for the wave line; tests (AC 4).
-- [ ] T7 Font wait: `document.fonts.load` for Oswald 500 / 600, then re-measure, re-layout and redraw (AC 5).
-- [ ] T8 Browser check + crops; perf at `?stress=150` vs master (AC 7, 8); gate:fast, test:changed, PR, CI.
+- [x] T3 HudScene: ☰ plate, swap / consumable discs + count badge; PingHud: ping plate (AC 1–3).
+- [x] T4 HudScene: weapon block plate (icon, name, roman tag, ammo, magazine / reload / swap / fuel bar; other line) (AC 1–3).
+- [x] T5 HudScene: Ready plate + amber line, closed-cluster tiles and Build button as plates, shop disc, count chip (AC 1–3).
+- [x] T6 `hudTopLayout.ts`: reserves from Oswald measurements; the HP plate's live width for the wave line; tests (AC 4).
+- [x] T7 Font wait: `document.fonts.load` for Oswald 500 / 600, then re-measure, re-layout and redraw (AC 5).
+- [x] T8 Browser check + crops; perf at `?stress=150` vs master (AC 7, 8); gate:fast, test:changed, PR, CI.
 
 ## Dev Notes
 
@@ -96,8 +96,90 @@ so that every number reads over a street light and the HUD looks like it belongs
 
 ### Agent Model Used
 
+Claude (builder session, Story 9.7a).
+
 ### Debug Log References
+
+- Browser frames: Practice solo `?solo&loadout=smg:2,shotgun&wallet=3000`, Vite on its own port (5291), Playwright +
+  preinstalled Chromium, DPR 2; the "hard moment" freezes the Game scene and sets the HUD model (HP 18 / 125, Burning,
+  armour + shoes, medkit × 2, SMG III 9 / 40 reloading 45 %, wave 7, ping button on).
+- Perf: `SCENES=stress RATES=1,4 node tools/perf/fxCompare.cjs master=dist:… branch=dist:… rounds=3` (release builds of
+  master 0b39a8b and this branch), 4 cores, load 0.5 → 1.8 during the run (software WebGL, so absolute FPS is low):
+
+| scene | CPU | target | avg FPS (rounds) | mean FPS | p95 ms (mean) | load |
+| --- | --- | --- | --- | --- | --- | --- |
+| stress | 1× | master | 16.2 / 18 / 17 | 17.1 | 77.8 | 0.8–1.7 |
+| stress | 1× | branch | 15.2 / 18.2 / 17.3 | 16.9 | 72.2 | 1.3–1.6 |
+| stress | 4× | master | 11.6 / 10.6 / 11 | 11.1 | 111.1 | 1.7–2.0 |
+| stress | 4× | branch | 11.9 / 10.9 / 12.8 | 11.9 | 105.6 | 1.6–1.9 |
+
+  Within 2 FPS and +1 ms p95 of master (AC 7).
+
+### Zoomed side by side (game left, the proposal's H1 frame right)
+
+Crops from the same frames at 568 × 320 / 800 × 360 (`docs/art/9-7-hud/verify/`):
+
+- HP + money: ![](../../docs/art/9-7-hud/verify/hp-money-568.jpg)
+- Wave line: ![](../../docs/art/9-7-hud/verify/wave-line-568.jpg)
+- Weapon block: ![](../../docs/art/9-7-hud/verify/weapons-568.jpg) · 800: ![](../../docs/art/9-7-hud/verify/wave-weapons-800.jpg)
+- Build phase: ![](../../docs/art/9-7-hud/verify/build-top-568.jpg) ![](../../docs/art/9-7-hud/verify/ready-tiles-568.jpg)
+- Hard moment: ![](../../docs/art/9-7-hud/verify/hard-hp-568.jpg) ![](../../docs/art/9-7-hud/verify/hard-right-568.jpg) ![](../../docs/art/9-7-hud/verify/hard-top-800.jpg)
+
+Differences from the page, on purpose: the HP plate is 40 px tall (the page: 50) and the money plate 25 px (28), so they
+fill today's HP block / money rects exactly (positions unchanged, AC 3); the quick-use disc sits left of swap (today's
+spot; the page drew it above). The page's numbers otherwise (colours, bevel, ticks, 14–24 px Oswald, 206 × 46 weapon
+plate, 168 × 52 Ready, discs 64 / 48).
 
 ### Completion Notes List
 
+- `render/city/hudPlates.ts`: one generated atlas `hud_h1_plates` (1024 × ~1.4k px): nine-slice sources (plate with /
+  without ticks, count pill, Burning / Acid chips, roman tag), fixed frames (☰ with bars, ping plate, Ready off / on,
+  swap / quick-use / Shop discs with the page's glyphs), a white pixel, the sheen, and every shop weapon look lifted
+  for the dark plate (`brightness(2.4) contrast(1.1)` per pixel at bake). `PlateView` draws a rect plate as 9 Images +
+  sheen (NineSlice is WebGL-only; the game keeps a Canvas fallback). Placed on change / layout only.
+- HudScene: HP plate (number red-ish under 25 %, chip, gear at the right end, bar in 25 HP segments with the old
+  HP_LOW → HP_HIGH colour), money and wave plates (head white, tail grey or amber in a build), ☰ / ping plates, swap /
+  quick-use discs + count pill, weapon plate (icon, name, roman tag, ammo amber under 25 %, magazine / reload / swap /
+  fuel bar, other weapon line), Ready plate (amber line; green with ✓ when ready), the closed cluster's two tiles and
+  Build as plates, Shop disc, count pill. The open panel, Close, action bar, undo, banners, toasts are untouched.
+- `hudTopLayout.ts`: `layoutHpBar` = the HP plate as drawn now (`hudLive.hpPlateW`, ≥ 204 px, the block's height), so
+  the wave plate keeps its gap right of a plate grown by the chip / gear; `layoutMoneyLine` / `layoutWaveLine` cover
+  their plates; reserves measured in Oswald (`measureHudText`, re-run after `document.fonts.load`; widest wave plate
+  291.5 px → fallback 296); `splitWaveLine`.
+- Font: `main.ts` imports Oswald 500 and starts loading 500 / 600 at boot; HudScene waits for them, redraws every H1
+  text (`updateText`) and re-measures.
+- `weaponArt.ts`: `weaponIconKey` / `paintWeaponIcon` split out of `weaponIconUrl` (same drawing; the FX atlases'
+  `sourcesHash` refreshed with `npm run art:fx`, images byte-identical).
+- `hudModel`: `weaponId` / `otherWeaponId` (GameScene sets them with the names).
+- Tests: `hudLayout.test.ts` models the HP plate and sweeps its live width (204 px … the widest reserve, every 2 px)
+  against the wave plate; B5 checks the wave line row; `hudTopLayout.test.ts` (split, live width), `hudPlates.test.ts`.
+- Gate: `npm run gate:fast` exit 0 (5602 passed; release build + cheat scan passed). A first run had one failure in
+  `apps/server/src/rooms/RunRoom.ping.test.ts` (P4, server code this story does not touch) at load ~5 on 4 cores; it
+  passed alone (5/5) and in the second full run. Not labelled flaky (no repro yet, E8-A1). `npm run test:changed`:
+  55 files, 1075 tests passed.
+
+### Not verified
+
+- A real phone (DPR 3, iOS Safari / Android Chrome), the Canvas renderer fallback, a lost WebGL context restore of the
+  new atlas (it goes through `addGeneratedTexture` like every atlas), online play (ping plate seen only with the model
+  forced on), the flame weapon fuel bar, melee (no ammo) and swap states, Acid chip, long weapon names in the plate.
+
+### Open questions
+
+- At 568 × 320, Burning + 4 gear items make the HP plate ~285 px; the wave line then has ~50 px beside it and goes
+  compact / shrinks under 11 px while the chip shows (the old layout kept gear in a row under the bar). Accept for a
+  short Burning, or move the chip / gear when the room is short?
+- Build (closed cluster) is an H1 plate too, for one cluster look; its open-panel twin Close keeps today's tile until
+  page 2.
+
 ### File List
+
+- apps/client/src/render/city/hudPlates.ts (new), hudPlates.test.ts (new)
+- apps/client/src/render/city/weaponArt.ts
+- apps/client/src/render/fx/atlas/fire.json, matter.json, molotov.json (sourcesHash only)
+- apps/client/src/scenes/HudScene.ts, PingHud.ts, hudTopLayout.ts, hudModel.ts, GameScene.ts
+- apps/client/src/scenes/hudLayout.test.ts, hudTopLayout.test.ts
+- apps/client/src/gallery/collect.ts, apps/client/src/main.ts
+- tools/checks/pingWiring.test.ts
+- docs/art/9-7-hud/verify/*.jpg
+- _bmad-output/implementation-artifacts/sprint-status.yaml, 9-7a-in-play-hud-h1.md
