@@ -100,7 +100,7 @@ Source: `_bmad-output/planning-artifacts/epics.md` › Story 7.13 (added 2026-11
 
 - `npm run gate:fast` on the story tree (base master a7725f3): typecheck ✔, lint ✔, test:fast ✔ (588 files passed, 8 skipped; 5,622 tests passed, 58 skipped), release:check ✔ (build + cheat scan, 5 tests). VITEST_MAX_WORKERS=3, one test:changed run beside it.
 - `npm run test:changed` (vs origin/master, 2 workers): 65 files, 583 tests, all pass (including the three new browser tests: account warnings 6, Wear it 41, Results 16).
-- PR CI: see the PR (recorded at hand-back).
+- PR #57 CI (run 46210908596, head d21f420 merged with master): static ✔, release ✔, test shards 1–4 ✔ (shard 1 includes the browser DOM checks), postgres ✔, docker ✔, **gate ✔**.
 
 ## Senior Developer Review (AI)
 
