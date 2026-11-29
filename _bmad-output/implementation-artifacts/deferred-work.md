@@ -118,3 +118,9 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 - **7.13 RR2-L2 (low, existed before this PR) · `apps/client/src/net/wearItStore.ts` (the adoption after `deps.call`):** a late Wear it answer can overwrite a look the editor sent in the meantime (the last answer wins: `markSynced` + the hub's progress take whichever answer lands last). Not fixed in 7.13. Owner: whoever next touches `wearItStore`. Suggested fix: a save seq counter shared with the editor's Done, adopting only the newest request's answer.
 
 - **2026-11-29 · `RunRoom.ping.test.ts` › P4 red again (E8-A1, not labelled flaky):** the 9.7a builder's first gate:fast at load ~5 (no server change); 5/5 alone, green in the next full run. Same owner as the 10.3 entry (Story 8.7 / server rooms).
+
+## From Story 9.7b (review of PR #60, 2026-11-29)
+
+- **9.7b L2 (low, older than this PR) · the pinned item chip's text at 800 × 360:** "↩ CARRY · WOOD BARRICADE" shrinks
+  to fit the 160 px chip, to about 12 px (master: about 11 px), under the 14 px rule. Not changed in 9.7b. Owner: the
+  next build-mode HUD change (e.g. a shorter pinned text such as "↩ CARRY", or a wider chip where the layout allows).

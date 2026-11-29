@@ -156,9 +156,32 @@ The info lines fit in two lines at 568 × 320. Differences from the page, on pur
 - The chip reads only "×6 LEFT" (the page). While a spot is refused, the title plate shows the red reason, so the type's
   name is not on screen then. Is that OK, or should the reason move into the chip?
 
+### Senior Developer Review (AI)
+
+Fresh light review of PR #60, 2026-11-29: **CHANGES**, one medium finding. The rest is clean: rects equal master in every
+state, no per-frame work, and the reviewer measured build mode's frame time master vs branch, within noise.
+
+- **M1 (medium, new in this PR), fixed:** `layoutActionBar` reset `shownActSrc[i]` but not `shownActLabel[i]`. After a
+  re-layout with the bar open (resize, rotation, or the button set changing, e.g. selecting a building with Upgrade
+  after one without), an unchanged label and its amount stayed at their old spot, off their plate. Now both are reset,
+  so every label is placed again.
+  - Source check in `tools/checks/hudPlatesWiring.test.ts`: it fails with the reset removed and passes with it.
+  - Crop of the bar opened at 800 × 360 then resized to 568 × 320:
+    ![](../../docs/art/9-7-hud/verify/b1-select-resized-568.jpg)
+- **L1 (low), fixed:** the action label no longer shrinks to fit (it could go under 14 px). It stays at the 14 px base;
+  no current label is wider than its plate.
+- **L2 (low, older than this PR), logged:** the pinned "↩ CARRY · WOOD BARRICADE" chip shrinks to about 12 px at
+  800 × 360 (master: about 11 px). Logged in `deferred-work.md`, owner: the next build-mode HUD change.
+- **Nit, not done:** the old objects that are never shown any more (`actBtns`, `panelCard`, `placeChip`, `undoGlyph`,
+  `barGlyphs`) are left in place. Removing them touches layout bookkeeping and visibility code in several places, so it
+  isn't trivial; they cost one hidden object each.
+- M1 gets one narrow re-review.
+
 ### File List
 
 - apps/client/src/render/city/hudPlates.ts
 - apps/client/src/scenes/HudScene.ts, chipText.ts, chipText.test.ts, hudModel.ts (comment)
-- docs/art/9-7-hud/verify/b1-*.jpg
+- docs/art/9-7-hud/verify/b1-*.jpg (+ b1-select-resized-568.jpg, review M1)
+- tools/checks/hudPlatesWiring.test.ts (review M1)
+- _bmad-output/implementation-artifacts/deferred-work.md (review L2)
 - _bmad-output/implementation-artifacts/sprint-status.yaml, 9-7b-build-mode-b1.md

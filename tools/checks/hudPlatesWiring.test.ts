@@ -17,4 +17,10 @@ describe("Story 9.7a: the H1 HUD wiring", () => {
     expect(src).toMatch(/this\.ammoNameText\.setPosition\(x \+ textX, nameY\);/);
     expect(src).toMatch(/this\.tagText\.setPosition\(tx \+ tagW \/ 2, nameY\);/);
   });
+
+  it("Story 9.7b review M1: a re-layout of the action bar (resize, rotation, the button set changing) places every label and amount again", () => {
+    const body = src.slice(src.indexOf("  private layoutActionBar(): void {"), src.indexOf("  private placeReasonLine(): void {"));
+    expect(body).toMatch(/this\.shownActSrc\[i\] = "";/);
+    expect(body).toMatch(/this\.shownActLabel\[i\] = "";/);
+  });
 });

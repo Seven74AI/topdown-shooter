@@ -1477,6 +1477,7 @@ export class HudScene extends Phaser.Scene {
       (this.actTexts[i] as Phaser.GameObjects.Text).setVisible(shown && !close);
       (this.actSubs[i] as Phaser.GameObjects.Text).setVisible(shown && !close);
       this.shownActSrc[i] = ""; // re-place the labels at the new size
+      this.shownActLabel[i] = ""; // review M1: an unchanged label is placed again too (its text and amount follow their plate)
     }
     // The info lines wrap clear of the survivor at the screen centre, inside their plate (Story 9.7b: 11 px pads).
     const wrap = Math.max(0, l.infoMaxW - 2 * INFO_PAD_X * k);
@@ -1571,7 +1572,7 @@ export class HudScene extends Phaser.Scene {
           const tail = nl < 0 ? "" : label.slice(nl + 1);
           const f = r.h / (ACTION_BAR.hCss * k);
           text.setText(head.toUpperCase()).setScale(1);
-          if (text.width > r.w - 6 * k) text.setScale((r.w - 6 * k) / text.width); // a long label shrinks to its plate
+          // review L1: never under the 14 px base (≥ 14 px text); a label wider than its plate would run past it (none today)
           text.setPosition(r.x + r.w / 2, r.y + (tail ? 32 : 38) * k * f);
           (this.actSubs[i] as Phaser.GameObjects.Text)
             .setText(tail)
