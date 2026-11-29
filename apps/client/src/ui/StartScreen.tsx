@@ -10,6 +10,7 @@ import { accountStore, type AccountSnapshot } from "../net/accountStore";
 import { accountLine } from "./accountModel";
 import { AccountLineView } from "./AccountScreen";
 import { loadSavedRuns, savedAgo, savedRunTitle } from "../net/savedRuns";
+import { measureMoreY, useScrollCue } from "./scrollCue";
 import type { SavedRunSummary } from "@topdown/shared";
 
 const NAME_KEY = "topdown.name";
@@ -109,6 +110,10 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
     focused.current = true;
     nameRef.current?.focus();
   }, [screen.kind, joinCode]);
+  // Story 9.7g (MF1 review M1): with 2–3 saved games the column is taller than a small phone: a foot fade and a
+  // "▾ More" chip while the bottom row is below the fold (measured on scroll / resize / when the list changes).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const moreBelow = useScrollCue(rootRef, "", `${screen.kind}:${saved === undefined ? "-" : saved === null ? "x" : saved.length}:${account.gone}:${banked ?? ""}:${screen.kind === "start" ? (screen.error ?? "") : ""}`, measureMoreY, false);
   if (screen.kind !== "start") return null;
 
   const parsed = playerNameSchema.safeParse(name);
@@ -152,7 +157,7 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
   return (
     // Story 9.7g (P1 Field plates, MF1 / MF2 / MF7): the start-screen class carries the opaque backdrop and the
     // compact rows (name + Create game, code + Join, Saved games, then Practice solo / Progress / Settings).
-    <div class="menu start-screen" role="dialog" aria-labelledby="start-title">
+    <div class="menu start-screen" role="dialog" aria-labelledby="start-title" ref={rootRef}>
       {/* Story 7.6 (AC 9, AC1): the thin account line, top right. */}
       <AccountLineView line={accountLine(account)} from={screen} />
       <h1 id="start-title">{GAME_TITLE}</h1>
@@ -281,6 +286,13 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
           Settings
         </button>
       </div>
+      {moreBelow ? (
+        <div class="start-more" aria-hidden="true">
+          <span class="start-more__chip" data-testid="start-more">
+            ▾ More
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }

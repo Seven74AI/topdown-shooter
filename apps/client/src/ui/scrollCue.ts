@@ -29,8 +29,8 @@ export function overflowsEnd(
 export const moreText = (n: number): string => `▾ ${n} more`;
 
 /**
- * Watches a scroller (found by `selector` under `root`, re-found when `key` changes: a tab switch renders a new list) and
- * returns `measure(el)`'s latest value. `measure` must be cheap (a few rect reads).
+ * Watches a scroller (found by `selector` under `root`, or `root` itself when `selector` is ""; re-found when `key`
+ * changes: a tab switch renders a new list) and returns `measure(el)`'s latest value. `measure` must be cheap.
  */
 export function useScrollCue<T>(
   root: { current: HTMLElement | null },
@@ -41,7 +41,7 @@ export function useScrollCue<T>(
 ): T {
   const [value, setValue] = useState<T>(initial);
   useEffect(() => {
-    const el = root.current?.querySelector<HTMLElement>(selector) ?? null;
+    const el = selector === "" ? root.current : (root.current?.querySelector<HTMLElement>(selector) ?? null);
     if (!el) {
       setValue(initial);
       return;
