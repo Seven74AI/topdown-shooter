@@ -198,6 +198,13 @@ Light review (one checker) of PR #59 on the merged tree, 2026-11-29: **APPROVE**
   (every mode, every size, the as-built baseline) passes unchanged. Crops:
   ![](../../docs/art/9-7-hud/verify/ready-centred-568.jpg) ![](../../docs/art/9-7-hud/verify/ready-centred-800.jpg)
 - L1 / L2 / Ready get one narrow re-review (Ready is a layout change).
+- **Re-review round 1** (fc747b4 + f7065e9, 2026-11-29): **CLEAN**.
+  - **L-a (test gap), fixed:** nothing caught a revert of the L1 melee centring. A source check now pins it in
+    `tools/checks/hudPlatesWiring.test.ts`: `nameY` = 23 for melee without a bar, used by the name and the tag. With
+    the revert (`nameY` back to 14) it fails (1 failed); with the fix it passes.
+  - **L-b (note, no fix):** centring Ready adds 240 overlaps between Ready (build mode) and the hand cluster's ⟳
+    (holding mode). The two modes are never on screen together. All 240 are at 616–694 × 320–330 with 44 / 21 px
+    side / bottom insets plus a 20 px top inset. Ready's press is quiet-gated.
 
 ### File List
 

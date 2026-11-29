@@ -11,4 +11,10 @@ describe("Story 9.7a: the H1 HUD wiring", () => {
     const create = src.slice(src.indexOf("  create(): void {"), src.indexOf("this.waitForFont();"));
     expect(create).toMatch(/reportHpPlateWidth\(0\);[^\n]*\n\s*this\.measureHudText\(\);/);
   });
+
+  it("review L1: a melee weapon (no ammo, no reload / swap bar) centres its name row in the weapon plate", () => {
+    expect(src).toMatch(/const nameY = top \+ \(melee && !swapping && !reloading \? 23 : 14\) \* k;/);
+    expect(src).toMatch(/this\.ammoNameText\.setPosition\(x \+ textX, nameY\);/);
+    expect(src).toMatch(/this\.tagText\.setPosition\(tx \+ tagW \/ 2, nameY\);/);
+  });
 });
