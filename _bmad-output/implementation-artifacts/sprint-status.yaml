@@ -220,6 +220,7 @@ development_status:
   9-7b-build-mode-b1: done  # 2026-11-29: PR #60 merged (ea3ff76) after light review + 1 narrow re-review; L1-a text fix checked by the main session  # B1 Meaning edge (designer 2026-11-29)
   9-7c-messages-m1: done  # 2026-11-29: PR #61 merged (13f9a8f) after light review + 1 narrow re-review (clean)  # M1 Plate banner (designer 2026-11-29)
   9-7d-hud-layout-rules: review  # R1-R3 (designer 2026-11-29, "Page 3 ok") + Q1 = A gear row under the HP bar (designer 2026-11-29); D1 b / D2 b / D3 a / D4 a
+  9-7e-shop-s1: done  # 2026-11-29: PR #62 merged (441f06b) after light review + 1 narrow re-review; L4/N3 checked by the main session; S1 Field plates + F1-F6 (designer)
   9-7f-results-rs2: review  # RS1 Debrief sheet team first + F1-F5 (designer 2026-11-29; replaces RS2); PR #63; story file + build in session story-9-7f
   9-7g-menus-p1: backlog  # P1 Field plates on all menus + MF1-MF7 (designer 2026-11-29); story file + build in session story-9-7g
   9-8-ambience-and-audio-buses: backlog  # shrunk (readiness Q2): 3 buses, Breakdown loop, rain beds, 10.1 volumes; depends on 10.1

@@ -63,9 +63,10 @@ import { pulseAlpha, pulseScale } from "../render/pulse";
 import { PerfOverlay } from "../debug/PerfOverlay";
 import { FIRE_POP_POOL, FIRE_POP_RISE_PX, PopPool, fireDamageLabel } from "../render/burnCue";
 import { ATLAS_FX, FX_EDGE, ensureAtlases } from "../render/city/spriteAtlas";
-import { GEAR_ICON_FRAME_PX, GEAR_ICON_TEXTURE, ensureGearIcons, gearIconFramesFor } from "../render/city/gearIcons";
+import { ensureGearIcons, gearIconFramesFor } from "../render/city/gearIcons";
 import { RIGHT_BUTTON_CSS_PX, layoutRightButtons, layoutRowAboveCluster, newRightButtonsLayout } from "./consumableButton";
-import { CONSUMABLE_ICON_CSS_PX, CONSUMABLE_ICON_FRAMES, CONSUMABLE_ICON_TEXTURE, ensureConsumableIcons } from "../render/city/consumableIcons";
+import { CONSUMABLE_ICON_CSS_PX, ensureConsumableIcons } from "../render/city/consumableIcons";
+import { HUD_CONS_PHOTO_CSS_PX, fitIcon, hudItemArt, type HudItemArt } from "../render/city/shopItemArt";
 import { barPx, cinemaTapPasses, filterHud, type CameraFiltered } from "./cinemaHud";
 import { guardTextures } from "../render/city/canvasTexture";
 
@@ -376,6 +377,9 @@ export class HudScene extends Phaser.Scene {
   private consBtn!: Phaser.GameObjects.Image;
   private consBadge!: PlateView;
   private consIcon!: Phaser.GameObjects.Image;
+  /** Story 9.7e: this run's gear / consumable pictures (the S1 `shop` atlas when it has landed, else GR6 / CI4) and the disc icon's box (canvas px). */
+  private itemArt!: HudItemArt;
+  private consIconBox = 0;
   private consCount!: Phaser.GameObjects.Text;
   /** Story 5.12 review L7: what the button shows (compared field by field: no string built per frame). */
   private shownConsFrame = "";
@@ -766,7 +770,9 @@ export class HudScene extends Phaser.Scene {
     // Story 5.12 (AC 1, D5): the consumable button, 16 px left of swap at the same height.
     guardTextures("ensureConsumableIcons", () => ensureConsumableIcons(this));
     this.consBtn = this.add.image(0, 0, HUD_PLATES, DISC_CONS).setVisible(false);
-    this.consIcon = this.add.image(0, 0, CONSUMABLE_ICON_TEXTURE, CONSUMABLE_ICON_FRAMES.medkit).setVisible(false);
+    this.itemArt = hudItemArt(this); // Story 9.7e: once per run (9.6 B2)
+    this.consIcon = this.add.image(0, 0, this.itemArt.consTexture, this.itemArt.consFrames.medkit).setVisible(false);
+    this.consIconBox = CONSUMABLE_ICON_CSS_PX * dpr();
     this.consBadge = new PlateView(this, SLICE_BADGE, 0);
     this.consCount = this.h1Text(CONS_COUNT_PX, "600", H1.white, 0).setOrigin(0.5).setVisible(false);
     this.shownConsFrame = "";
@@ -993,7 +999,7 @@ export class HudScene extends Phaser.Scene {
     // Story 5.11: gear icons (Phaser reuses this scene: rebuilt here, shown on the next HP redraw).
     guardTextures("ensureGearIcons", () => ensureGearIcons(this));
     this.gearIcons.length = 0;
-    for (let i = 0; i < 8; i++) this.gearIcons.push(this.add.image(0, 0, GEAR_ICON_TEXTURE).setOrigin(0, 0.5).setVisible(false));
+    for (let i = 0; i < 8; i++) this.gearIcons.push(this.add.image(0, 0, this.itemArt.gearTexture).setVisible(false));
     this.shownGearMask = -1;
     this.edgeGlow.length = 0;
     for (let i = 0; i < 4; i++) {
@@ -1482,8 +1488,8 @@ export class HudScene extends Phaser.Scene {
     if (rect) Object.assign(rect, { x, y, w: size, h: size });
     const disc = size * (1 + (2 * FIXED_FRAME_PAD) / RIGHT_BUTTON_CSS_PX);
     this.consBtn.setPosition(x + size / 2, y + size / 2).setDisplaySize(disc, disc);
-    const icon = CONSUMABLE_ICON_CSS_PX * k;
-    this.consIcon.setDisplaySize(icon, icon).setPosition(x + size / 2, y + size / 2);
+    this.consIconBox = (this.itemArt.photo ? HUD_CONS_PHOTO_CSS_PX : CONSUMABLE_ICON_CSS_PX) * k;
+    fitIcon(this.consIcon, this.consIconBox).setPosition(x + size / 2, y + size / 2);
     this.shownConsCount = -1; // the count badge is re-placed on the next draw
   }
 
@@ -1494,7 +1500,7 @@ export class HudScene extends Phaser.Scene {
       this.consAboveBar = m.buildBar;
       this.layoutButtons(); // swap and the consumable move above / below the build bar together
     }
-    const frame = m.consumableItem !== null ? CONSUMABLE_ICON_FRAMES[m.consumableItem] : undefined;
+    const frame = m.consumableItem !== null ? this.itemArt.consFrames[m.consumableItem] : undefined;
     const show = m.consumableVisible && frame !== undefined && !m.voting && !m.watching && this.barMode() !== BAR_OPEN; // Story 10.10: under the open Build panel // Story 6.11: hidden in the vote; 8.2: and while waiting (8.7 B5 amended: it stays while the ping wheel is open)
     const look = !show ? 0 : m.consumablePending ? 2 : m.consumableUsable ? 1 : 3;
     const f = show ? (frame as string) : "";
@@ -1509,7 +1515,7 @@ export class HudScene extends Phaser.Scene {
     this.consCount.setVisible(show);
     this.consBadge.setVisible(show);
     if (!show) return;
-    this.consIcon.setFrame(frame as string);
+    fitIcon(this.consIcon.setFrame(frame as string), this.consIconBox);
     // Story 9.7a (H1): the count on a dark pill at the disc's lower right (the page's badge).
     const k = dpr();
     const r = this.consBtn.displayWidth / (2 * (1 + (2 * FIXED_FRAME_PAD) / RIGHT_BUTTON_CSS_PX));
@@ -2282,7 +2288,7 @@ export class HudScene extends Phaser.Scene {
       this.hpChipText.setPosition(cx + 8 * k + cw / 2, rowY);
       cx += 8 * k + cw;
     }
-    const frames = gearIconFramesFor(this.model.gearIds, this.model.gearMask, this.gearFrames);
+    const frames = gearIconFramesFor(this.model.gearIds, this.model.gearMask, this.gearFrames, this.itemArt.gearFrames);
     let n = 0;
     while (!watching && n < this.gearIcons.length && frames[n] !== undefined) n++;
     // Story 9.7d Q1 (pick A): the gear row goes under the bar when, beside the numbers (at full HP, with the widest
@@ -2340,7 +2346,7 @@ export class HudScene extends Phaser.Scene {
         icon.setVisible(false);
         continue;
       }
-      icon.setFrame(frame).setScale(size / GEAR_ICON_FRAME_PX).setPosition(right - size - (n - 1 - i) * step, cy).setVisible(true);
+      fitIcon(icon.setFrame(frame), size).setPosition(right - size / 2 - (n - 1 - i) * step, cy).setVisible(true); // 9.7e: centred in its square
     }
   }
 

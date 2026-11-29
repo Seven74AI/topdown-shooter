@@ -82,13 +82,13 @@ export function gearIconUrl(id: string): string | null {
 
 /**
  * The HUD's icon frames for an owned-gear mask, in the fixed `gear.json` bit order (pure; `ids` =
- * `gearIds(balance)`). Writes into `out` (reused: no allocation per call) and returns it.
+ * `gearIds(balance)`; `frames` = the frame table in use: today's GR6 or Story 9.7e's `shop` atlas). Writes into `out` (reused: no allocation per call) and returns it.
  */
-export function gearIconFramesFor(ids: readonly string[], mask: number, out: string[]): string[] {
+export function gearIconFramesFor(ids: readonly string[], mask: number, out: string[], frames: Readonly<Record<string, string>> = GEAR_ICON_FRAMES): string[] {
   out.length = 0;
   for (let i = 0; i < ids.length; i++) {
     if ((mask & (1 << i)) === 0) continue;
-    const frame = GEAR_ICON_FRAMES[ids[i] as string];
+    const frame = frames[ids[i] as string];
     if (frame) out.push(frame);
   }
   return out;
