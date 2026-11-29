@@ -10,6 +10,8 @@ import { fxAtlasReady, fxTextureKey } from "../render/fx/fxAtlases";
 import { bwFrame, type BwFrame } from "../render/bossWarnFx";
 import { BOSS_FX_FAMILY, BW_FRAME, P1_BAR, displayLevel } from "../render/bossWarnLook";
 import { guardTextures } from "../render/city/canvasTexture";
+import { MARKER_MARGIN_CSS_PX, PANEL_SCALE, newDangerPlace, placeDangerPanel } from "./dangerPanel";
+import type { HudRect } from "./hudTopLayout";
 
 /**
  * Story 6.5 (D9, F1; AC 13): the HUD's boss parts — the boss bar (top centre: "THE BEHEMOTH", the HP
@@ -27,17 +29,15 @@ const NOTCH = 0xf2c14e;
 /** Story 6.6 (D6): the bar flashes amber while it is stunned (amber = something you can use: hit it now). */
 const BAR_FILL_STUN = 0xffb52e;
 const STUN_FLASH_HZ = 4;
-const MARKER_MARGIN_CSS_PX = 30;
-/** The edge panel and attack plates are shown at this share of their art size (CSS px). */
-const PANEL_SCALE = 0.75;
+
 /** The banner stays this long after the warning ends (the boss walks in under it). */
 const BANNER_HOLD_MS = 1500;
 /** How long the HUD's text banner shows (HudScene `BANNER_SHOW_MS`): the warning banner waits for it (e.g. "Wave 10"). */
 const TEXT_BANNER_MS = 1500;
 /** Gap between the panel and the attack plate / chevrons (CSS px). */
 const PLATE_GAP_CSS_PX = 4;
-/** Room kept between the panel and the screen edge on the boss's side, for the chevrons (CSS px). */
-const CHEVRON_ROOM_CSS_PX = 38;
+/** The marker margin, the panel scale and the chevrons' room live in `dangerPanel.ts` (Story 9.7d R1). */
+
 const PLATES: Readonly<Record<number, HudPlate>> = { [BOSS_ATTACK.SLAM]: "slam", [BOSS_ATTACK.CHARGE]: "charge", [BOSS_ATTACK.THROW]: "throw" };
 
 export class BossHud {
@@ -49,6 +49,16 @@ export class BossHud {
   private readonly chevrons: Phaser.GameObjects.Graphics;
   private readonly layout: BossBarLayout = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
   private readonly marker: BossMarker = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
+  private readonly place = newDangerPlace();
+  /** Story 9.7d R2: the arrival banner's rect while it shows (its own copy: the bar re-uses `layout`). */
+  private readonly arrival: HudRect = { x: 0, y: 0, w: 0, h: 0 };
+  /** (layoutBossBanner's scratch for the bar it lays out under) */
+  private readonly arrivalBar: BossBarLayout = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
+
+  /** Story 9.7d R2: the P1 arrival banner's rect (canvas px) while it shows, else null (the loot line goes under it). */
+  get arrivalBanner(): Readonly<HudRect> | null {
+    return this.banner.visible ? this.arrival : null;
+  }
   /** What the bar was last drawn for (numbers: no string per frame). */
   private shownStep = -1;
   private shownEnraged = false;
@@ -100,7 +110,7 @@ export class BossHud {
   }
 
   /** Once per HUD frame. `k` = device px per CSS px; insets in CSS px; `nowMs` the scene clock. */
-  draw(m: HudModel, k: number, insets: { top: number; right: number; bottom: number; left: number }, nowMs: number): void {
+  draw(m: HudModel, k: number, insets: { top: number; right: number; bottom: number; left: number }, nowMs: number, keep: readonly HudRect[] = [], keepCount = 0): void {
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
     const t = nowMs / 1000;
@@ -148,7 +158,12 @@ export class BossHud {
     }
     // The arrival banner, during the warning.
     if (showBanner) {
-      const r = br;
+      const r = layoutBossBanner(w, h, insets.left, insets.top, insets.right, k, hudFrameCssSize("banner"), this.arrivalBar);
+      // Story 9.7d R2: its rect for the loot line (copied: layoutBossBanner returns its own object)
+      this.arrival.x = r.x;
+      this.arrival.y = r.y;
+      this.arrival.w = r.w;
+      this.arrival.h = r.h;
       this.show(this.banner, "banner", r.w, r.h)
         .setPosition(r.x + r.w / 2, r.y + r.h / 2)
         .setAlpha(fl * (0.85 + 0.15 * Math.sin(t * 6)))
@@ -173,10 +188,10 @@ export class BossHud {
     const pw = ps.w * PANEL_SCALE * k;
     const ph = ps.h * PANEL_SCALE * k;
     // step in from the edge toward the centre so the chevrons fit on the boss's side, and keep the panel on screen
-    const room = CHEVRON_ROOM_CSS_PX * k;
-    // review L5: kept inside the safe area (a notched phone in landscape), not just the screen
-    const x = Math.max(pw / 2 + (insets.left + 4) * k, Math.min(w - pw / 2 - (insets.right + 4) * k, mk.x - Math.cos(mk.angle) * (room + pw / 2 - MARKER_MARGIN_CSS_PX * k)));
-    const y = Math.max(ph / 2 + insets.top * k + 4 * k, Math.min(h - ph / 2 - (insets.bottom + 4) * k, mk.y - Math.sin(mk.angle) * (room + ph / 2 - MARKER_MARGIN_CSS_PX * k)));
+    // (review L5: inside the safe area); Story 9.7d R1: then inward past the HUD buttons at its height (`keep`)
+    const place = placeDangerPanel(mk.x, mk.y, mk.angle, w, h, insets, k, pw, ph, keep, keepCount, this.place);
+    const x = place.x;
+    const y = place.y;
     this.show(this.panel, "danger", pw, ph).setPosition(x, y).setAlpha(lv).setVisible(true);
     // chevrons marching out of the panel toward the boss
     const ca = Math.cos(mk.angle);

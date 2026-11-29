@@ -300,22 +300,29 @@ const moneyScratch: HudRect = { x: 0, y: 0, w: 0, h: 0 };
  * screen (the toast's centre), `TOAST_TOP_CSS_PX` below the top inset; where that would touch the
  * money line (568 × 320 with a long name) it starts `HUD_BAND_GAP_CSS_PX` right of it, and a line
  * wider than the room left before the right inset is scaled down (`scale` ≤ 1, ≥ 11/18). While the
- * boss bar shows (`boss`, its rect: wave 10), the line goes `HUD_BAND_GAP_CSS_PX` under it. Writes the
- * whole rect (icon included) and `scale`; the text's centre is `x + icon + gap + w_text / 2`.
+ * boss bar shows (`boss`, its rect: wave 10), the line goes `HUD_BAND_GAP_CSS_PX` under it. Story 9.7d R2 (designer
+ * 2026-11-29): while a centre banner shows (`banner`, its rect: the M1 plate or the boss's P1 arrival banner), the line
+ * goes just under it the same way (under whichever of the two it would touch last). Writes the whole rect (icon
+ * included) and `scale`; the text's centre is `x + icon + gap + w_text / 2`.
  */
-export function layoutLootLine(width: number, insets: HudInsets, k: number, textW: number, out: HudRect & { scale: number }, boss: Readonly<HudRect> | null = null, height = Infinity): HudRect & { scale: number } {
+export function layoutLootLine(width: number, insets: HudInsets, k: number, textW: number, out: HudRect & { scale: number }, boss: Readonly<HudRect> | null = null, height = Infinity, banner: Readonly<HudRect> | null = null): HudRect & { scale: number } {
   const gap = HUD_BAND_GAP_CSS_PX * k;
   const fullH = Math.max(LOOT_ICON_CSS_PX, TOAST_TEXT_CSS_PX * LINE_HEIGHT) * k;
   out.y = (TOAST_TOP_CSS_PX + hudBandTop(insets.top)) * k;
   out.scale = 1;
-  if (boss && out.y < boss.y + boss.h + gap && boss.y < out.y + fullH + gap) {
-    // under the boss bar; on a short screen (568 × 320) the line shrinks (≥ 11 px text) and the gap
-    // narrows (≥ 2 px) so it keeps the survivor's `LOOT_LINE_CENTRE_CLEAR_CSS_PX`
-    const room = height / 2 - LOOT_LINE_CENTRE_CLEAR_CSS_PX * k - (boss.y + boss.h);
+  // the rect to go under: the boss bar, then (R2) the centre banner if the line would still touch it
+  let under: Readonly<HudRect> | null = null;
+  if (boss && out.y < boss.y + boss.h + gap && boss.y < out.y + fullH + gap) under = boss;
+  const top = under ? under.y + under.h + gap : out.y;
+  if (banner && banner.w > 0 && top < banner.y + banner.h + gap && banner.y < top + fullH + gap) under = banner;
+  if (under) {
+    // under the boss bar (or, R2, the centre banner); on a short screen (568 × 320) the line shrinks (≥ 11 px text)
+    // and the gap narrows (≥ 2 px) so it keeps the survivor's `LOOT_LINE_CENTRE_CLEAR_CSS_PX` where it can
+    const room = height / 2 - LOOT_LINE_CENTRE_CLEAR_CSS_PX * k - (under.y + under.h);
     // Story 10.5 (B5): under a top inset (568 × 320 + 20 px) the gap may close to 0 (touching, never overlapping)
     // before the line would cross the survivor's clear zone.
     const g = Math.max(0, Math.min(gap, room - fullH * LOOT_LINE_MIN_SCALE));
-    out.y = boss.y + boss.h + g;
+    out.y = under.y + under.h + g;
     out.scale = Math.max(LOOT_LINE_MIN_SCALE, Math.min(1, (room - g) / fullH));
   }
   const money = layoutMoneyLine(insets, k, moneyScratch);

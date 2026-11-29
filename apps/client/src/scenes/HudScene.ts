@@ -1,5 +1,6 @@
-import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
-import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
+import { AMMO_MARGIN, NOTICE_WRAP_FRAC, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
+import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, TOAST_TEXT_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
+import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, type HudRect, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
 import { bannerParts, lootParts, newBannerParts } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
@@ -120,10 +121,6 @@ const HP_BAR_Y = 26;
 const HP_BAR_H1 = 9;
 /** HP per bar segment (the pick: "HP bar in 25 HP segments"). */
 const HP_SEGMENT = 25;
-/** The weapon plate (CSS px): 206 × 46 at least, its right edge 16 px and bottom 24 px inside the safe area. */
-const WPN_PLATE_W = 206;
-const WPN_PLATE_H = 46;
-const WPN_RIGHT_CSS = 16;
 const WPN_ICON_W = 58;
 const WPN_TEXT_X = 72;
 const MAG_BAR_COLOR = 0xc9ced4;
@@ -167,9 +164,10 @@ const UNDO_RING_H1_CSS_PX = 3;
 const H1_AMBER_HEX = 0xf0a640;
 const PLACE_DISCS = [DISC_ROTATE, DISC_PLACE, DISC_CLOSE] as const;
 const PLACE_DISC_CSS = [60, 76, 48] as const;
+/** Story 9.7d R1: the HudButtons ids the DANGER edge panel keeps off. */
+const DANGER_KEEP_IDS = ["menu", "ping", "swap", "consumable"] as const;
 const ACTION_ICON = [ICON_MOVE, ICON_UPGRADE, ICON_REPAIR, ICON_SELL, ICON_CLOSE] as const;
 const ACTION_MEANING = [MEANING_HEX.move, MEANING_HEX.upgrade, MEANING_HEX.repair, MEANING_HEX.sell, MEANING_HEX.close] as const;
-const AMMO_MARGIN = 24;
 
 /** Story 5.12: the consumable button's count badge (CSS px) and its pending / greyed looks. */
 const CONS_COUNT_PX = 14;
@@ -530,6 +528,24 @@ export class HudScene extends Phaser.Scene {
   private readonly taps = new TapDetector();
   /** Safe-area insets (CSS px), measured on create and resize only (getComputedStyle is costly). */
   private insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** Story 9.7d R1: the buttons the DANGER panel steps inward past (☰, ping, swap, quick-use), copied each frame (no allocation). */
+  private readonly dangerKeep: HudRect[] = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
+
+  /** Story 9.7d R1: the visible ☰ / ping / swap / quick-use rects into `dangerKeep`; returns how many. */
+  private fillDangerKeep(): number {
+    let n = 0;
+    for (let i = 0; i < DANGER_KEEP_IDS.length; i++) {
+      const r = this.buttons.get(DANGER_KEEP_IDS[i] as string);
+      if (!r || !r.visible) continue;
+      const o = this.dangerKeep[n++] as HudRect;
+      o.x = r.x;
+      o.y = r.y;
+      o.w = r.w;
+      o.h = r.h;
+    }
+    return n;
+  }
+
   /** Story 6.5: the boss bar and edge marker. */
   private bossHud: BossHud | null = null;
   private shownSwapVisible: boolean | null = null;
@@ -550,6 +566,23 @@ export class HudScene extends Phaser.Scene {
   private shownBannerAlpha = -1;
   /** Story 9.7c (M1): the toast's small plate, and the loot line's "BAG FOUND" and slot-colour dot. */
   private toastPlate!: PlateView;
+  /** Story 9.7d R2: the centre banner showing now (null: none) and what the loot line was laid out under. */
+  private lootBanner: Readonly<HudRect> | null = null;
+  private shownLootBanner = -2;
+  /** Story 9.7d R3: the notice lane — the controls it keeps clear of (grown once per new button), the weapon block's rect, its place. */
+  private readonly noticeKeep: HudRect[] = [];
+  private readonly wpnRect: HudRect = { x: 0, y: 0, w: 0, h: 0 };
+  private readonly notice = newNoticePlace();
+  private shownNoticeX = NaN;
+  private shownNoticeY = NaN;
+  private shownNoticeS = NaN;
+  /** R3: the notice's size on one line and wrapped on two (canvas px; w2 = 0: it doesn't wrap), its wrap width, lines shown. */
+  private noticeW1 = 0;
+  private noticeH1 = 0;
+  private noticeW2 = 0;
+  private noticeH2 = 0;
+  private noticeWrapW = 0;
+  private shownNoticeLines = 1;
   private lootHead!: Phaser.GameObjects.Text;
   private lootDot!: Phaser.GameObjects.Graphics;
   private readonly arrows: Phaser.GameObjects.Triangle[] = [];
@@ -673,6 +706,9 @@ export class HudScene extends Phaser.Scene {
 
   create(): void {
     this.shownToastLoot = false;
+    this.shownLootBanner = -2; // Story 9.7d R2
+    this.shownNoticeX = NaN; // Story 9.7d R3
+    this.wpnRect.w = 0;
     this.shownToastSlot = -1;
     const r = this.stickRadiusCss * dpr();
     this.sticks.setRadius(r);
@@ -872,7 +908,7 @@ export class HudScene extends Phaser.Scene {
     this.statusText = this.add.text(0, 0, "", this.outlinedStyle(STATUS_TEXT_PX)).setOrigin(0.5, 0).setVisible(false);
     // Story 9.7c (M1): toasts and the loot line on small H1 plates (Oswald 15 / 14 px).
     this.toastPlate = new PlateView(this, SLICE_PLATE_PLAIN, PLATE_DEPTH);
-    this.toastText = this.h1Text(TOAST_H1_PX, "500", TOAST_COLOR, 0).setOrigin(0.5, 0).setVisible(false);
+    this.toastText = this.h1Text(TOAST_H1_PX, "500", TOAST_COLOR, 0).setAlign("center").setOrigin(0.5, 0).setVisible(false); // 9.7d R3: a wrapped notice centred
     this.lootHead = this.h1Text(LOOT_H1_PX, "600", H1.white, 1.5).setOrigin(0, 0.5).setText("BAG FOUND").setVisible(false);
     this.lootDot = this.add.graphics().setVisible(false);
     this.names.length = 0;
@@ -2332,7 +2368,7 @@ export class HudScene extends Phaser.Scene {
     this.drawConsumable(); // Story 5.12
     this.drawWave();
     this.drawRushArrows();
-    this.bossHud?.draw(this.model, dpr(), this.insets, this.time.now); // Story 6.5
+    this.bossHud?.draw(this.model, dpr(), this.insets, this.time.now, this.dangerKeep, this.fillDangerKeep()); // Story 6.5; 9.7d R1: the DANGER panel keeps off these buttons
     this.drawDowned();
     this.drawTeammates();
     this.drawGhostLabels(); // Story 5.24
@@ -2394,7 +2430,12 @@ export class HudScene extends Phaser.Scene {
         this.taps.reset();
       }
     }
-    if (m.toastText !== this.shownToast || m.toastLoot !== this.shownToastLoot || m.toastSlot !== this.shownToastSlot || (m.toastLoot && m.bossVisible !== this.shownToastBoss)) {
+    // Story 9.7d R2: the centre banner the loot line goes under while it shows (the boss's P1 arrival banner, else the M1 plate)
+    const p1 = this.bossHud?.arrivalBanner ?? null;
+    this.lootBanner = p1 ?? (this.bannerPlate.visible ? this.bannerAt : null);
+    const bannerKey = this.lootBanner ? this.lootBanner.y + this.lootBanner.h + (p1 ? 1e6 : 0) : -1;
+    if (m.toastText !== this.shownToast || m.toastLoot !== this.shownToastLoot || m.toastSlot !== this.shownToastSlot || (m.toastLoot && (m.bossVisible !== this.shownToastBoss || bannerKey !== this.shownLootBanner))) {
+      this.shownLootBanner = bannerKey;
       this.shownToastBoss = m.bossVisible;
       this.shownToast = m.toastText;
       this.shownToastLoot = m.toastLoot;
@@ -2415,10 +2456,73 @@ export class HudScene extends Phaser.Scene {
         .setPosition(this.scale.width / 2, y)
         .setVisible(m.toastText !== "");
       const show = m.toastText !== "";
-      if (show && !loot) this.toastPlate.place(this.scale.width / 2 - this.toastText.width / 2 - TOAST_PAD_X * k, y - TOAST_PAD_Y * k, this.toastText.width + 2 * TOAST_PAD_X * k, this.toastText.height + 2 * TOAST_PAD_Y * k, k);
       this.toastPlate.setVisible(show);
+      this.shownNoticeX = NaN; // R3: a new notice is placed below
+      this.measureNotice(show && !loot);
       this.drawLootIcon(loot);
     }
+    if (m.toastText !== "" && !m.toastLoot) this.placeNotice(); // R3 (the loot line keeps its top place: R2)
+  }
+
+  /**
+   * Story 9.7d R3: a notice / toast (not the loot line) in the one bottom-centre lane (`layoutNoticeLane`), clear of the
+   * controls shown now and the weapon block. Laid out each frame it shows (pure, no allocation: Ready, the Build panel
+   * or the weapon block can change under it), re-placed only when its spot changes.
+   */
+  private placeNotice(): void {
+    const k = dpr();
+    const n = this.fillNoticeKeep();
+    const px = 2 * TOAST_PAD_X * k;
+    const py = 2 * TOAST_PAD_Y * k;
+    const two = this.noticeW2 > 0;
+    const r = layoutNoticeLane(this.scale.width, this.scale.height, this.insets, k, this.noticeW1 + px, this.noticeH1 + py, two ? this.noticeW2 + px : 0, two ? this.noticeH2 + py : 0, this.noticeKeep, n, this.notice);
+    if (r.x === this.shownNoticeX && r.y === this.shownNoticeY && r.scale === this.shownNoticeS && r.lines === this.shownNoticeLines) return;
+    this.shownNoticeX = r.x;
+    this.shownNoticeY = r.y;
+    this.shownNoticeS = r.scale;
+    if (r.lines !== this.shownNoticeLines) this.toastText.setWordWrapWidth(r.lines === 2 ? this.noticeWrapW : null);
+    this.shownNoticeLines = r.lines;
+    this.toastPlate.place(r.x, r.y, r.w, r.h, k);
+    this.toastText.setScale(r.scale).setPosition(r.x + r.w / 2, r.y + TOAST_PAD_Y * k * r.scale);
+  }
+
+  /**
+   * Story 9.7d R3: a new notice's size on one line and wrapped on two lines (at 62 % of its width; a wrap that needs
+   * three lines is not offered). Measured once per notice, the text left on one line.
+   */
+  private measureNotice(notice: boolean): void {
+    this.toastText.setWordWrapWidth(null);
+    this.shownNoticeLines = 1;
+    if (!notice) return;
+    this.noticeW1 = this.toastText.width;
+    this.noticeH1 = this.toastText.height;
+    this.noticeWrapW = Math.ceil(this.noticeW1 * NOTICE_WRAP_FRAC);
+    this.toastText.setWordWrapWidth(this.noticeWrapW);
+    const twoLines = this.toastText.height < this.noticeH1 * 2.5;
+    this.noticeW2 = twoLines && this.toastText.height > this.noticeH1 * 1.5 ? this.toastText.width : 0;
+    this.noticeH2 = this.toastText.height;
+    this.toastText.setWordWrapWidth(null);
+  }
+
+  /** Story 9.7d R3: the visible buttons' rects and the weapon block into `noticeKeep`; returns how many. */
+  private fillNoticeKeep(): number {
+    let n = 0;
+    const b = this.buttons;
+    for (let i = 0; i < b.count; i++) {
+      const r = b.at(i);
+      if (!r.visible || r.w <= 0) continue;
+      if (n >= this.noticeKeep.length) this.noticeKeep.push({ x: 0, y: 0, w: 0, h: 0 }); // a new button: grows once
+      const o = this.noticeKeep[n++] as HudRect;
+      o.x = r.x;
+      o.y = r.y;
+      o.w = r.w;
+      o.h = r.h;
+    }
+    if (!this.shownWeaponHidden && this.wpnRect.w > 0) { // (hidden by alpha under the build bar, the hand, the action bar, the vote)
+      if (n >= this.noticeKeep.length) this.noticeKeep.push({ x: 0, y: 0, w: 0, h: 0 });
+      Object.assign(this.noticeKeep[n++] as HudRect, this.wpnRect);
+    }
+    return n;
   }
 
   /** Story 7.12 (BF2): the bag icon left of the loot line (`layoutLootLine`), made on first use. */
@@ -2431,7 +2535,7 @@ export class HudScene extends Phaser.Scene {
     const k = dpr();
     const boss = this.model.bossVisible ? layoutBossBar(this.scale.width, this.insets.left, this.insets.top, this.insets.right, k, this.lootBoss) : null;
     const textW = this.lootHead.width + this.toastText.width + LOOT_TEXT_PAD_CSS_PX * k;
-    const r = layoutLootLine(this.scale.width, this.insets, k, textW, this.lootLineRect, boss, this.scale.height);
+    const r = layoutLootLine(this.scale.width, this.insets, k, textW, this.lootLineRect, boss, this.scale.height, this.lootBanner);
     const cy = r.y + r.h / 2;
     this.toastPlate.place(r.x, r.y, r.w, r.h, k).setVisible(true);
     const dotX = r.x + 13 * k * r.scale;
@@ -2444,8 +2548,14 @@ export class HudScene extends Phaser.Scene {
       .lineStyle(k, 0x111111, 1)
       .strokeCircle(dotX, cy, rad);
     const tx = r.x + (LOOT_ICON_CSS_PX + LOOT_ICON_GAP_CSS_PX - 4) * k * r.scale;
-    this.lootHead.setScale(r.scale).setPosition(tx, cy);
-    this.toastText.setScale(r.scale).setPosition(tx + this.lootHead.width * r.scale, cy);
+    // Story 9.7d: the layout's scale is for its 18 px line; the 14 px M1 text keeps the line's ≥ 11 px floor
+    // (min(1, scale × 18 / 14): at the smallest line, 11 px)
+    const ts = Math.min(1, (r.scale * TOAST_TEXT_CSS_PX) / LOOT_H1_PX);
+    this.lootHead.setScale(ts).setPosition(tx, cy);
+    this.toastText.setScale(ts).setPosition(tx + this.lootHead.width * ts, cy);
+    // the plate fits what is drawn (at the smallest scale the text can be a little wider than the layout's rect)
+    const drawnW = tx - r.x + (this.lootHead.width + this.toastText.width) * ts + LOOT_TEXT_PAD_CSS_PX * k;
+    if (drawnW > r.w) this.toastPlate.place(r.x, r.y, drawnW, r.h, k);
   }
 
   /**
@@ -2833,6 +2943,13 @@ export class HudScene extends Phaser.Scene {
     const oframe = hasOther ? hudWeaponFrame(m.otherWeaponId, m.otherWeaponLevel) : null;
     if (oframe) this.otherIcon.setFrame(oframe).setPosition(nameRight - this.otherNameText.width - 8 * k, oy).setDisplaySize(36 * k, (36 * k * WEAPON_ICON_FRAME_H) / WEAPON_ICON_FRAME_W);
     this.otherIcon.setVisible(oframe !== null);
+    // Story 9.7d R3: the block (plate + the other weapon's line above it) the notice lane keeps clear of
+    const lineL = hasOther ? nameRight - this.otherNameText.width - 8 * k - (oframe ? 36 * k : 0) : x;
+    const lineT = hasOther ? oy - 12 * k : top;
+    this.wpnRect.x = Math.min(x, lineL);
+    this.wpnRect.y = lineT;
+    this.wpnRect.w = right - this.wpnRect.x;
+    this.wpnRect.h = bottom - lineT;
   }
 
   private drawStick(touch: StickTouch | null, base: Phaser.GameObjects.Arc, knob: Phaser.GameObjects.Arc): void {

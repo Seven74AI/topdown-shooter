@@ -45,7 +45,7 @@ describe("Story 7.12: the loot bag is wired in", () => {
     // Story 9.7c (M1): the loot line is a small plate ("BAG FOUND · Ana" + the finder's dot) on layoutLootLine's rect
     expect(src).toContain("const loot = m.toastLoot && m.toastText !== \"\";");
     expect(src).toContain("this.drawLootIcon(loot);");
-    expect(src).toContain("layoutLootLine(this.scale.width, this.insets, k, textW, this.lootLineRect, boss, this.scale.height)");
+    expect(src).toContain("layoutLootLine(this.scale.width, this.insets, k, textW, this.lootLineRect, boss, this.scale.height, this.lootBanner)");
     expect(src).toContain("SLOT_COLOR_CSS[m.toastSlot]");
   });
 
