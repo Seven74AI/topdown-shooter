@@ -109,6 +109,13 @@ function context(): AudioContext | null {
   const Ctor = (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
   if (!Ctor) return null;
   ctx = new Ctor();
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onPageVisibility);
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("pagehide", onPageHide);
+      window.addEventListener("pageshow", onPageShow); // re-review R2: a back/forward-cache restore
+    }
+  }
   master = ctx.createGain();
   master.gain.value = sfxMasterGain(getSettings().sfxVolume);
   master.connect(ctx.destination);
@@ -142,7 +149,38 @@ export function audioContextIfRunning(): AudioContext | null {
  */
 export function unlockAudio(): void {
   const c = context();
-  if (c && c.state !== "running" && c.state !== "closed") void c.resume();
+  if (!c || c.state === "running" || c.state === "closed") return;
+  void c.resume().catch(() => {});
+  // Story 9.8a: the classic WebKit unlock, a 1-sample silent buffer played inside the gesture (only
+  // while not yet running, so a normal tap allocates nothing).
+  try {
+    const src = c.createBufferSource();
+    src.buffer = c.createBuffer(1, 1, c.sampleRate);
+    src.connect(c.destination);
+    src.start(0);
+  } catch {
+    /* only a helper */
+  }
+}
+
+/**
+ * Story 9.8a: hidden (the lock screen, an app switch) → the context is suspended, so nothing (ambience, the boss loop)
+ * keeps playing on the lock screen (review L1); visible again → resumed, which also resumes a context iOS
+ * interrupted (a call, Siri). Leaving the page (pagehide) suspends it too; pageshow (a back/forward-cache restore,
+ * which may not fire visibilitychange) resumes it when visible.
+ */
+function onPageVisibility(): void {
+  if (!ctx || typeof document === "undefined" || ctx.state === "closed") return;
+  // Re-review R1: no `state` guard: it lags a pending resume()/suspend(), so a quick show → hide would keep sound
+  // running while hidden. Both calls are cheap no-ops in the matching state; the last one wins.
+  if (document.hidden) void ctx.suspend().catch(() => {});
+  else void ctx.resume().catch(() => {});
+}
+function onPageShow(): void {
+  if (ctx && typeof document !== "undefined" && !document.hidden && ctx.state !== "closed") void ctx.resume().catch(() => {});
+}
+function onPageHide(): void {
+  if (ctx && ctx.state !== "closed") void ctx.suspend().catch(() => {});
 }
 
 function burst(c: AudioContext, at: number, durS: number, gain: number, filterHz: number): void {
