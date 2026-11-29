@@ -156,3 +156,97 @@ Claude (builder session, Story 9.7g).
 - `PH_RULE_H` 16 → 18 and `PH_TEXT_PX` raised (hub layout moves down 2 px); the hub's list rows may grow past 56 px when
   a "need N more" line shows (they already used `min-height`).
 - No HudScene change; no protocol, storage or origin change (NR-1 / NR-2 / NR-3 not concerned).
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh agent (light `gds-code-review`: one checker, Acceptance Auditor + edge cases), 2026-11-29, on PR #65 head
+19ddbd7 merged locally with master (merge clean; not pushed).
+
+**Verdict: changes requested (1 medium, 5 low).** Every menu still works; the look matches the approved P1 page; the
+vote's buttons keep `layoutEvacVote`'s rects and hit areas. The medium is the part of the designer's MF1 the build left
+out ("shows it scrolls").
+
+### Checks run
+
+- `VITEST_MAX_WORKERS=3 npm run gate:fast` on the merged tree: green (typecheck, lint, 593 files / 5648 tests, release:check).
+- Browser DOM checks on the merged tree (14 files, 263 tests, none skipped): menusP1, hub, training, editor, account,
+  account warnings, district sheet, settings, report, results, evacVoteCss, save menu, safe area, wear it: green.
+- Real Chromium (own Vite on port 5391, the screens set through the game's stores) + the approved page
+  `docs/art/9-7-hud/menus.html` rendered and its P1 frames cut out; compared with `verify/p1-*.jpg` and my own shots.
+- Probes: Start with 3 saved runs and with the name hint; lobby host can start / host not ready / guest; Copy (link still
+  copied: `http://…/j/KX4P`, "Link copied"); vote at the four sizes (`elementFromPoint` at each button's centre and corner:
+  the button; `.evac` and `.evac__head` are `pointer-events: none`; head 92 → 179.4, chips from 182 at 568 × 320); hub
+  "▾ N more" chip box and scroll-to-end; editor tabs (tile fade on Head only, swatch "›" on Top / Head / Hair / Pack,
+  no row on Skin); Settings and Account headers on the branch and on master (master's `apps/client/src` checked out
+  for the probe, then restored).
+- Merge risk: `git merge-tree` with `origin/story-9-7e` and `origin/story-9-7f`: `overlay.css` auto-merges with both; only
+  `sprint-status.yaml` conflicts (trivial). 9.7e's `--h1-*` names and values are identical (shop block vs the menu-roots
+  block). 9.7f restyles `.ph-btn.rw-*` (Results) on top of the shared `.ph-btn`, whose text this story raises 13 → 14 and
+  `.ph-btn__sub` 11 → 14: rerun `resultsDomLayout` on whichever lands second.
+
+### Main action per screen vs the approved page (P1)
+
+| Screen | Approved page | Built | Match |
+|---|---|---|---|
+| Start | Create game amber | Create game amber (`.start-main`; 50 % when disabled) | yes |
+| Lobby guest, not ready | Ready amber | Ready amber | yes |
+| Lobby host, a player not ready | Not ready plain, Start disabled ("Waiting for Ready"): no amber | the same (this is `p1-lobby-568`) | yes |
+| Lobby host, can start | (not drawn) | Start amber | yes (AC 1) |
+| Lobby host, the host not ready | (not drawn) | Ready plain, Start disabled: no amber | see L5 |
+| Evac vote | EXTRACT green / STAY red plates, no amber | the same | yes |
+| Editor | Done amber | Done amber | yes |
+| Progress | Unlock / Train plates with an amber ring, no filled amber | the same (confirm step filled amber; offline greyed) | yes |
+
+### Findings
+
+- **M1 [medium] MF1's "shows it scrolls" is missing: with 2–3 saved games the Start screen's bottom row is hidden and
+  nothing says so.** `StartScreen.tsx` / `overlay.css` › `.menu.start-screen`; `net/savedRuns.ts:41` keeps up to 3
+  runs. Scenario: 568 × 320, 3 saved runs: scrollHeight 379 vs 320, Practice solo / Progress / Settings at y 327–371,
+  off screen, no fade or chip (2 runs ≈ 329 px, also off). The designer's pick: "MF1 Start fits 568 (bottom row and Resume
+  row reachable, shows it scrolls)"; the story's AC 4 dropped the last part. `menusP1DomLayout` tests one saved run only.
+  Minimal fix: reuse `scrollCue.ts` (`overflowsEnd` on `.start-screen`) for a foot fade + "▾ more" chip like MF6, and add a
+  3-run case to the test (the bottom row reachable by scrolling, the cue shown).
+- **L1 [low] Account titles shrink 28 → 20 px.** `overlay.css` `.menu.ph.ac .ph-title` (new, 4 classes) beats
+  `.menu h1` (28 px), which is what Account titles rendered on master (measured: master 28 px, branch 20 px, "SAVE MY
+  PROGRESS"). Account is not on the page; the Notes' "Account headers keep their 20 px title" is wrong (E8-A3). Fix: 28px
+  in that rule (or drop its font-size) — or the designer accepts 20.
+- **L2 [low] Hub and Settings titles render 28 px, not the 24 px the CSS and test claim; Settings' header is restyled
+  without being listed.** `.ph-title { font: 600 24px … }` loses to `.menu h1 { font-size: 28px }` (measured hub title
+  28 px Oswald; page draws 26). `hubLayoutCss` checks the rule's text, not the rendered size. Settings (`.menu.ph.st`,
+  out of scope) now gets the P1 header plate, the Oswald title and the amber chevron Back through the shared `.ph-head` /
+  `.ph-title` / `.ph-back` (looks coherent; not in Notes for the merge). Fix: `.menu .ph-title` (or `h1.ph-title`) for
+  the size; list Settings in the Notes.
+- **L3 [low] The hub's "▾ N more" chip runs past the screen's bottom edge.** `.ph-more__chip { bottom: -11px }`.
+  Measured chip bottom 321.6 at 568 × 320 and 391.6 at 844 × 390 (no inset); visible in `verify/p1-unlocks-568.jpg`
+  (its lower edge cut). With a 21 px inset it sits in the home-indicator band. Fix: keep it inside the list (e.g.
+  `bottom: 2px`) or reserve 12 px under the list; assert the chip inside the safe area in `hubDomLayout`.
+- **L4 [low, tests] The lobby and vote layout tests run without the 44 / 21 insets** (AC 5 / T7 say "with insets").
+  `menusP1DomLayout.test.ts`: lobby uses the real safe area (0), the vote compares with `layoutEvacVote(w, h, 0)`; only
+  Start forces the insets. Fix: force the insets for the lobby and vote cases (or test `lobbyLayout` / `layoutEvacVote`
+  with them and check the DOM follows).
+- **L5 [low, designer question] A host who is not ready has no amber action.** `LobbyScreen.tsx:251`
+  (`!ready && !view.isHost`, from 7.9): Ready stays plain and Start is disabled. AC 1 lists "Ready (guest / not ready)";
+  the page never drew this state. Ask the designer whether the host's Ready is amber while not ready.
+- **L6 [low, designer question] B4: the vote banner now covers the screen centre.** At 568 × 320 the plate spans
+  y 92–179 over the middle of the screen, where the local player stands (`verify/p1-vote-ingame-568.jpg`); the page
+  drew it at the top (y ≈ 22), over where the HUD plates really are. Downs are frozen during the vote, so no danger; it
+  only hides the player. Keep B4 or move it up beside the plates: the designer's pick (needs `B4` in the summary).
+
+### E8-A3: claims checked
+
+1. T1 `--h1-*` same names / values as 9.7e: diff citation (menu-roots block vs `origin/story-9-7e` overlay.css 707–714): identical. Ticks as background layers (`--p1-ticks`), no `::before/::after`: yes.
+2. T2 ids `start-name`, `start-code`, test ids kept; labels real `<label>`s inside the field plates: diff `StartScreen.tsx`: yes.
+3. T3 Leave red band (`.lobby__leave:not(.lobby__progress)`, `--p1-red`), Start / Ready amber: probe (backgrounds): yes. MF4 link line dropped: diff + test; Copy still copies the link: probe.
+4. T4 kicker added, rects unchanged: diff (`voteModel.ts` / `evacVoteCss.test.ts` untouched) + `menusP1DomLayout` + hit probe: yes.
+5. T5 / T6 cues measured on mount / scroll / resize / data key + one 250 ms re-measure, never per frame: `scrollCue.ts`: yes. `data-testid="hub-more"`: yes.
+6. T7 floors 11 → 14 (hub, training, districts line 12 → 14): diff: yes. "Four sizes with insets" for lobby / vote: no (L4).
+7. B3 rows 44 px: CSS `.start-field` / `.btn` 44: yes. B4 head at 92: probe 92.0: yes. B5 account line 14 px: CSS `.ac-line`, `.ac-link` 14: yes.
+8. B6 `.ph-btn` keeps the LF5 look, 13 → 14; hub gets `.ph-row .ph-btn`: diff: yes. "Account headers keep their 20 px title": no (L1, they were 28).
+9. Notes: `.ph-head` 2 px plate border: yes. `.ph-title` Oswald 24 px: in CSS yes, rendered 28 (L2). "Not touched: `.menu`, `.btn`": diff (no bare `.menu` / `.btn` rule changed): yes. `PH_RULE_H` 16 → 18, `PH_TEXT_PX` raised: diff: yes. No HudScene / protocol / storage / origin change (NR-1 / NR-2 / NR-3): diff stat + `share.ts` untouched: yes.
+10. "gate:fast green, 5648 tests": reproduced.
+
+### Not verified
+
+- On a real phone (insets, Android canvas wipe irrelevant here: no new textures), the keyboard-open Start screen, the
+  live game with the vote reached through a real run (only the builder's in-game crop and my store-driven vote), the
+  relit lobby portraits (B2, deliberately not done), and the combined tree with 9.7e / 9.7f beyond `merge-tree`.
