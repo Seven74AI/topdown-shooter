@@ -120,6 +120,15 @@ Source: `_bmad-output/planning-artifacts/epics.md` › Story 7.13 (added 2026-11
 | --- | --- | --- | --- |
 | RR1-L1 | Low | The held look survived every detach and was sent only on a CHANGE to lobby, so it could wait one or more runs and overwrite a newer look. Wear it A → drop → re-join ABCD already in the lobby (nothing sent) → pick B → run 2 → lobby → A sent (probe: `LOBBY_SET_LOOK` ["B","A"]). Same after taken_over / removed / saved / onGone and with a reused code. | **Fixed in 775d57c.** (a) `setLook` clears a held look (a newer explicit choice wins). (b) The send runs on any snapshot that shows the held room in the lobby, so a re-join that finds the room already there sends it once. (c) taken_over, removed, saved, a server shutdown (any lost reason other than `connection_lost`) and `onGone` drop it; a plain lost connection on Results keeps it. Tests (`lobbyStore.test.ts › Story 7.13 RR1-L1`, 6 cases): the scenario sends ["A","B"] (A once at the re-join, then B; nothing after run 2); a newer `setLook` drops A; 4021 / 4022 / 4023 / 4001 drop it for a later room with the same code. All 6 fail on bd1be87's `lobbyStore.ts`. `onGone` is covered by the wiring check (no fake link in the unit test). |
 
+**Narrow re-review round 2 (the last, of 775d57c):** one low from the fix area, one older low.
+
+| ID | Severity | Finding | Outcome |
+| --- | --- | --- | --- |
+| RR2-L1 | Low | A look saved in the Survivor editor from the START screen (`SurvivorEditor.tsx` Done with `inLobby` false: no `lobbyStore.setLook`) didn't clear the held look. Wear it A → connection_lost → the editor saves B → re-join the same code → A sent over the newer B. | **Fixed in c2489ed** (the reviewer's option b): at send time the held look is sent only if it equals this phone's current look (`deviceLook.get()`, written by both the editor and Wear it; `lobbyStore.lookNow`). This also makes a reused room code harmless. Test `lobbyStore.test.ts › Story 7.13 RR2-L1` (hold A, lost, B saved without setLook, re-join in the lobby → nothing sent) fails without the check; the RR1-L1 ["A","B"] case still passes. Past the re-review cap: checked by the main session. |
+| RR2-L2 | Low (existed before) | `wearItStore.ts`: a late Wear it answer can overwrite a look the editor sent in the meantime (last answer wins). | **Not fixed** (main session). Logged in `deferred-work.md` › From Story 7.13 (owner: next to touch `wearItStore`; fix: a seq counter). |
+
+**After the RR2-L1 fix:** `npm run gate:fast` ✔ (588 files / 5,630 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 49 ✔.
+
 **After the RR1-L1 fix:** `npm run gate:fast` ✔ (588 files / 5,629 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 48 ✔.
 
 **After the L1 fix:** `npm run gate:fast` ✔ (588 files / 5,623 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 42 ✔.
