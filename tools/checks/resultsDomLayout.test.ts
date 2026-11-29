@@ -65,6 +65,7 @@ interface Measure {
   report: string;
   primary: string;
   status: string;
+  cues: string[];
 }
 
 let pw: Pw | null = null;
@@ -255,6 +256,7 @@ const MEASURE = `
       report: document.querySelector("[data-testid=results-report]")?.getAttribute("aria-label") || "",
       primary: document.querySelector(".rw-btn")?.textContent || "",
       status: document.querySelector(".rw-status")?.textContent || "",
+      cues: [...document.querySelectorAll("[data-testid=scroll-cue]")].map((e) => e.dataset.cue),
     };
   };
 `;
@@ -308,6 +310,8 @@ describe.skipIf(!pw)("Story 9.7f (RS1 team first, Story 9.7 AC 3): the Results l
           expect(m.clamped, m.clamped.join("\n")).toEqual([]); // 7.13 L2
           expect(m.shortNames, m.shortNames.join("\n")).toEqual([]); // F1
           expect(m.report).toBe("Report a problem"); // F5
+          // re-review RR1-L1: a Results whose content fits shows no scroll cue at all (no stray "END")
+          if ((c.practice || c.noUnlock) && ((w === 1920 && h === 1080) || (w === 844 && h === 390))) expect(m.cues).toEqual([]);
           expect(m.you.toUpperCase()).toBe("YOU"); // N1: my own row is marked
           expect(m.trains).toBe(c.names.length); // Story 7.5 liveness: the Train column on every row
           if (c.practice) {
