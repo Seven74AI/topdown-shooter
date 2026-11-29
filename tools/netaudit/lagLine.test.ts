@@ -238,6 +238,7 @@ describe("lagLine (Story 8.8: ordered delay + head-of-line stalls, both directio
     expect(line.stats().chunksDown).toBe(20);
     expect(line.stats().pausesDown).toBeGreaterThan(0);
     expect(line.stats().maxDownQueueMs).toBeGreaterThan(CAP_QUEUE_FLOOR_MS); // ≈ 695 ms here: the old "> 1000" failed every time
+    expect(line.stats().maxDownQueueMs).toBeLessThan((LAG_LINE_QUEUE_HIGH_BYTES + 10_000) / 100 + 25); // a pause caps the queue at 64 KB + one read
   });
 
   it("close frees the port and drops the connections", async () => {

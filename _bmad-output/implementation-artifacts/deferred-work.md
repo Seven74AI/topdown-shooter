@@ -67,6 +67,9 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   failed 3/3. Fix (`lagLine.test.ts`): the floor is what a pause proves, `LAG_LINE_QUEUE_HIGH_BYTES / 100 − 1` ms (a pause
   needs > 64 KB queued; the wire schedule makes that ≥ 655.36 ms less the 0.5 ms delivery slack, at any load); the 10 KB-read
   repro is kept as a case. Product code unchanged.
+  **PR #58 light review (2026-11-29): APPROVE.** L1 (low, pre-existing gap) fixed: nothing noticed if the cap's
+  `upstream.pause()` stopped working; the 10 KB case now also has a ceiling, `< (LAG_LINE_QUEUE_HIGH_BYTES + 10_000) / 100 + 25`
+  ms (64 KB + one read). With `pause()` commented out it fails (1903 ms vs 780.36); restored, 5/5 green under 4 busy loops.
 
 - **2026-11-28 · `apps/server/src/db/deviceTokens.test.ts` › "A1: saving a guest…" red once (PR #54 builder, gate:fast on 34a2a66)**:
   `DbUnavailableError: db accounts.createGuest: timeout` (DB_TIMEOUT_MS = 2000) at load 4.5 on 4 cores; that gate:fast took
@@ -84,6 +87,11 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   the fix all 14 cases pass under the same delay. Not a product bug: production uses PostgreSQL (`db()` resolves at once);
   in dev a first call during the PGlite open plays unsaved once (P3), as designed. Fix (`deviceTokens.test.ts`): `fresh()`
   awaits `db()` (opened and migrated) before the test's first repository call.
+  **PR #58 light review (2026-11-29): APPROVE**; N1 logged: about 17 other PGlite test files make their first repository
+  call on a fresh `openPglite()` without awaiting `db()` first (e.g. auth/accountAuth, accountRoutes, accountDelete,
+  adminSession, lookSession, reportRoute, ops/housekeeping, meta/look, bankingSeats, run/roomSaves, db/reportsCommand,
+  RunRoom.{rewards,progress,account,runResults,districts,adminCheats}). Owner: whoever next sees one red. If one goes red with
+  a createGuest / DB timeout, apply the same fix (await `db()` before the first timed call). Not changed now.
 
 - **2026-11-28 · D11 sighting again (E8-A1, not labelled flaky):** `RunRoom.reconnect.test.ts` › "downed when dropped → out after the return (F1), mid-wave" red once in the 9.17 builder's gate:fast (branch story-9-17, no server change). 3/3 alone, green in CI. Same owner and rule as D11.
   **Resolved 2026-11-29 (branch `c-red-once-repros`; this and the 2026-11-27 sighting): not flaky, a race in the test.
