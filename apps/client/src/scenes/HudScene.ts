@@ -1,6 +1,6 @@
-import { AMMO_MARGIN, NOTICE_WRAP_FRAC, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
+import { AMMO_MARGIN, NOTICE_WRAP_FRAC, noticeWaits, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
 import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
-import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, fitLootText, hpGearBelow, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
+import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, fitLootText, lootLineWaits, hpGearBelow, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, type HudRect, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
 import { bannerParts, lootParts, newBannerParts } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
@@ -393,6 +393,9 @@ export class HudScene extends Phaser.Scene {
   /** Story 7.12 (BF2): the loot line's bag icon (made on first use) and what the toast line last showed. */
   private readonly lootLineRect = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
   private readonly lootFit = { ts: 1, x: 0, w: 0 }; // review L2
+  /** Story 9.7d D1 / D2: the loot line / the notice is waiting for the centre banner to end. */
+  private lootWaiting = false;
+  private noticeWaiting = false;
   private readonly lootBoss = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
   private shownToastLoot = false;
   private shownToastSlot = -1;
@@ -717,6 +720,8 @@ export class HudScene extends Phaser.Scene {
   create(): void {
     this.shownToastLoot = false;
     this.shownLootBanner = -2; // Story 9.7d R2
+    this.lootWaiting = false; // D1 / D2
+    this.noticeWaiting = false;
     this.shownNoticeX = NaN; // Story 9.7d R3
     this.wpnRect.w = 0;
     this.shownToastSlot = -1;
@@ -2494,6 +2499,7 @@ export class HudScene extends Phaser.Scene {
       this.drawLootIcon(loot);
     }
     if (m.toastText !== "" && !m.toastLoot) this.placeNotice(); // R3 (the loot line keeps its top place: R2)
+    m.toastWaiting = m.toastText !== "" && (m.toastLoot ? this.lootWaiting : this.noticeWaiting); // D1 / D2 → GameScene
   }
 
   /**
@@ -2508,6 +2514,12 @@ export class HudScene extends Phaser.Scene {
     const py = 2 * TOAST_PAD_Y * k;
     const two = this.noticeW2 > 0;
     const r = layoutNoticeLane(this.scale.width, this.scale.height, this.insets, k, this.noticeW1 + px, this.noticeH1 + py, two ? this.noticeW2 + px : 0, two ? this.noticeH2 + py : 0, this.noticeKeep, n, this.notice);
+    // D2: a notice that would touch the centre banner waits (hidden; GameScene holds its timer) until the banner ends
+    this.noticeWaiting = noticeWaits(r, this.lootBanner, k);
+    if (this.toastPlate.visible === this.noticeWaiting) {
+      this.toastPlate.setVisible(!this.noticeWaiting);
+      this.toastText.setVisible(!this.noticeWaiting);
+    }
     if (r.x === this.shownNoticeX && r.y === this.shownNoticeY && r.scale === this.shownNoticeS && r.lines === this.shownNoticeLines) return;
     this.shownNoticeX = r.x;
     this.shownNoticeY = r.y;
@@ -2559,6 +2571,15 @@ export class HudScene extends Phaser.Scene {
 
   /** Story 7.12 (BF2): the bag icon left of the loot line (`layoutLootLine`), made on first use. */
   private drawLootIcon(show: boolean): void {
+    const k0 = dpr();
+    // D1: with no room under the centre banner the line waits (hidden; GameScene holds its timer) until the banner ends
+    const boss0 = show && this.model.bossVisible ? layoutBossBar(this.scale.width, this.insets.left, this.insets.top, this.insets.right, k0, this.lootBoss) : null;
+    this.lootWaiting = show && lootLineWaits(this.scale.width, this.insets, k0, this.lootHead.width + this.toastText.width + LOOT_TEXT_PAD_CSS_PX * k0, boss0, this.scale.height, this.lootBanner);
+    if (this.lootWaiting) {
+      this.toastPlate.setVisible(false);
+      this.toastText.setVisible(false);
+    }
+    show = show && !this.lootWaiting;
     this.lootHead.setVisible(show);
     this.lootDot.setVisible(show);
     if (!show) return;

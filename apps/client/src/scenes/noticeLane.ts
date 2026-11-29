@@ -35,6 +35,17 @@ export interface NoticePlace extends HudRect {
   lines: 1 | 2;
 }
 
+/**
+ * Story 9.7d D2 (designer 2026-11-29, "b"): does the notice wait for the centre banner? Yes when its place in the lane
+ * (`r`) comes within NOTICE_GAP_CSS_PX of the banner showing now (`banner`, null: none). HudScene then hides it and
+ * GameScene holds the toast queue's timer, so no notice is dropped and its time starts when it shows.
+ */
+export function noticeWaits(r: Readonly<HudRect>, banner: Readonly<HudRect> | null, k: number): boolean {
+  if (!banner || banner.w <= 0) return false;
+  const g = NOTICE_GAP_CSS_PX * k;
+  return r.x < banner.x + banner.w + g && banner.x < r.x + r.w + g && r.y < banner.y + banner.h + g && banner.y < r.y + r.h + g;
+}
+
 export function newNoticePlace(): NoticePlace {
   return { x: 0, y: 0, w: 0, h: 0, scale: 1, lines: 1 };
 }

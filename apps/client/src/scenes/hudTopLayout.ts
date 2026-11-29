@@ -415,6 +415,21 @@ export function fitLootText(r: Readonly<HudRect> & { scale: number }, leadW: num
   return out;
 }
 
+const waitScratch = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
+
+/**
+ * Story 9.7d D1 (designer 2026-11-29, "b"): does the loot line wait for the centre banner? Yes when, laid out under
+ * `banner` (`layoutLootLine`), it would still reach into the survivor's 48 px (no room under the banner even at its
+ * smallest): HudScene then hides it and GameScene holds its timer until the banner ends (≤ 1.9 s), when it shows in its
+ * normal place. With room, or with no banner, it never waits.
+ */
+export function lootLineWaits(width: number, insets: HudInsets, k: number, textW: number, boss: Readonly<HudRect> | null, height: number, banner: Readonly<HudRect> | null): boolean {
+  if (!banner || banner.w <= 0) return false;
+  const r = layoutLootLine(width, insets, k, textW, waitScratch, boss, height, banner);
+  const underBanner = r.y >= banner.y + banner.h - 1e-6;
+  return underBanner && r.y + r.h > height / 2 - LOOT_LINE_CENTRE_CLEAR_CSS_PX * k + 1e-6;
+}
+
 /** The smallest loot line (11 px text of 18) and the survivor's clearance it keeps (the HUD's 48 px rule). */
 export const LOOT_LINE_MIN_SCALE = 11 / 18;
 export const LOOT_LINE_CENTRE_CLEAR_CSS_PX = 48;

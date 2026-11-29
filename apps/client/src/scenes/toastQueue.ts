@@ -43,8 +43,16 @@ export class ToastQueue {
     }
   }
 
-  /** The text to show now ("" when none); moves on to the next toast when the front one is done. */
-  current(nowMs: number): string {
+  /**
+   * The text to show now ("" when none); moves on to the next toast when the front one is done. Story 9.7d D2: `held`
+   * (the HUD kept it back last frame, a centre banner in its way) keeps the front toast and restarts its time, so it
+   * shows in full once the banner ends.
+   */
+  current(nowMs: number, held = false): string {
+    if (held && this.queue.length > 0) {
+      this.shownAtMs = Number.NaN;
+      return this.queue[0] as string;
+    }
     while (this.queue.length > 0) {
       if (Number.isNaN(this.shownAtMs)) this.shownAtMs = nowMs;
       if (nowMs - this.shownAtMs < TOAST_SHOW_MS) return this.queue[0] as string;

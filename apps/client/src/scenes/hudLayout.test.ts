@@ -8,12 +8,12 @@ import { bossBarHidden, layoutBossBanner, layoutBossBar } from "./bossBar";
 import { hudFrameCssSize } from "../render/city/hudWarnArt";
 import { DANGER_BUTTON_GAP_CSS_PX, MARKER_MARGIN_CSS_PX, PANEL_SCALE, newDangerPlace, placeDangerPanel } from "./dangerPanel";
 import { bossMarker } from "../render/bossMarker";
-import { AMMO_MARGIN, NOTICE_WRAP_FRAC, NOTICE_GAP_CSS_PX, NOTICE_MIN_SCALE, NOTICE_TEXT_CSS_PX, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
+import { AMMO_MARGIN, NOTICE_WRAP_FRAC, noticeWaits, NOTICE_GAP_CSS_PX, NOTICE_MIN_SCALE, NOTICE_TEXT_CSS_PX, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
 import { BOSS_STATE } from "@topdown/shared";
 import { EVENT_ARROW_MAX_BEARING_ERR_RAD, eventArrowDrawnRect, newWaveControlRects, placeEventArrow, waveControlRects } from "../render/eventArrow";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { WIDEST_LOOT_LINE, hudBandTop, layoutLootLine, layoutPingButton } from "./hudTopLayout";
-import { HP_GEAR_ROW_CSS_PX, fitLootText, hpGearBelow, hpGearRowCss, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
+import { HP_GEAR_ROW_CSS_PX, fitLootText, lootLineWaits, hpGearBelow, hpGearRowCss, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { layoutPingWheel, newPingChipRects } from "./pingWheel";
 import { BANNER_TEXT_PX, HP_ROW_RESERVE_CSS_PX, LINE_HEIGHT, WAVE_PLATE_PAD_Y, WIDEST_WAVE_LINE, WIDEST_WAVE_LINE_COMPACT, fitWaveText, bannerWrapWidth, hudLive, layoutBanner, layoutHpBar, layoutHpBlock, layoutMoneyLine, layoutWaveLine, placeWaveText, reportHpPlateWidth } from "./hudTopLayout";
 import { waveLine } from "./hudModel";
@@ -1457,6 +1457,8 @@ describe("Story 9.7d R3: notices use one bottom-centre lane", () => {
                   // a tall M1 plate (2–3 lines, 82–102 px, at the wrap width) reaches down to the lane at 568 × 320 and under a
                   // 47 px top inset (its bottom at 53–64 % of the height): logged (open question), not a fail
                   expect(z.id === "M1 banner 2 lines" || z.id === "M1 banner 3 lines", `${at} in the banner zone (${z.id})`).toBe(true);
+                  // Story 9.7d D2: such a notice waits for the banner to end (never drawn over it)
+                  expect(noticeWaits(r, z, K), `${at}: waits for ${z.id}`).toBe(true);
                   tall.push(`${w}x${h} ${ins.top}/${ins.bottom} ${mode} ${pw}px: notice y ${r.y.toFixed(1)}–${(r.y + r.h).toFixed(1)} (${r.lines} line${r.lines === 2 ? "s" : ""}), ${z.id} ${z.y.toFixed(1)}–${(z.y + z.h).toFixed(1)}`);
                 }
               expect(r.x, `${at} left`).toBeGreaterThanOrEqual(INSET.left * K - 1e-6);
@@ -1593,5 +1595,46 @@ describe("Story 9.7d review L2: the loot plate never passes the safe right edge"
     expect(f.x + f.w).toBeLessThanOrEqual(524 + 1e-6);
     // the old rule (text at min(1, scale × 18 / 14) = 1, the plate widened to the right) ended past the edge
     expect(r.x + LEAD * 0.95 + (80 + 300) * 1 + PAD).toBeGreaterThan(524);
+  });
+});
+
+/**
+ * Story 9.7d D1 (designer 2026-11-29, "b"): with no room under a centre banner (the line would reach into the survivor's
+ * 48 px) the loot line waits for the banner to end; with room it goes under the banner and keeps the 48 px. Every size,
+ * inset and banner (M1 1–3 lines at two widths, the P1 banner): a line that doesn't wait keeps the survivor clear and
+ * stays off the banner; the tall decay banner at 568 × 320 makes it wait (the check bites); no banner never does.
+ */
+describe("Story 9.7d D1: the loot line waits when there is no room under a banner", () => {
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720], [1920, 1080]];
+  const insetsFor = (w: number): Inset[] => [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }, ((w === 568 ? TOP_CASES[0] : TOP_CASES[1]) as { inset: Inset }).inset];
+  let waited = 0;
+  for (const [w, h] of sizes)
+    for (const ins of insetsFor(w))
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}`, () =>
+        withInset(ins, () => {
+          const r0 = { x: 0, y: 0, w: 0, h: 0 };
+          const banners: Box[] = [];
+          for (const ph of [62, 82, 102]) for (const pw of [240, bannerWrapWidth(w, INSET, K)]) banners.push({ ...layoutBanner(w, h, INSET, K, pw, ph * K, null, { ...r0 }), id: `M1 ${Math.round(pw)}×${ph}` });
+          const p1 = layoutBossBanner(w, h, INSET.left, INSET.top, INSET.right, K, hudFrameCssSize("banner"), { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 });
+          banners.push({ id: "P1", x: p1.x, y: p1.y, w: p1.w, h: p1.h });
+          for (const px of [95, 150, 16 * 17 + 13 * 10]) {
+            expect(lootLineWaits(w, INSET, K, px * K, null, h, null), "no banner: never waits").toBe(false);
+            for (const b of banners) {
+              if (lootLineWaits(w, INSET, K, px * K, null, h, b)) {
+                waited++;
+                continue;
+              }
+              const r = layoutLootLine(w, INSET, K, px * K, { ...r0, scale: 1 }, null, h, b);
+              expect(rectCentreGap(r.x, r.y, r.w, r.h, w / 2, h / 2), `${w}x${h} ${b.id} ${px}px: shown, so it keeps the survivor's 48 px`).toBeGreaterThanOrEqual(CENTRE_CLEAR_CSS_PX * K - 1e-6);
+              expect(overlaps({ id: "loot", ...r }, b), `${w}x${h} ${b.id}: off the banner`).toBe(false);
+            }
+          }
+        }));
+  it("the tall decay banner at 568 × 320 makes it wait; 1280 × 720 never does (the check bites)", () => {
+    const b = layoutBanner(568, 320, BASE_INSET, 1, 464, 102, null, { x: 0, y: 0, w: 0, h: 0 });
+    expect(lootLineWaits(568, BASE_INSET, 1, 150, null, 320, b)).toBe(true);
+    const b2 = layoutBanner(1280, 720, BASE_INSET, 1, 600, 102, null, { x: 0, y: 0, w: 0, h: 0 });
+    expect(lootLineWaits(1280, BASE_INSET, 1, 150, null, 720, b2)).toBe(false);
+    expect(waited).toBeGreaterThan(0);
   });
 });
