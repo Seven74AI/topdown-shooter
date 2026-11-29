@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { HELD_CHIPS } from "../../apps/client/src/ui/connectionModel";
-import { TOP_BAND_INSET_OVERLAP_CSS_PX } from "../../apps/client/src/scenes/hudTopLayout";
+import { HP_GEAR_ROW_CSS_PX, TOP_BAND_INSET_OVERLAP_CSS_PX } from "../../apps/client/src/scenes/hudTopLayout";
 
 /**
  * Story 8.1 review L4: the grey "reconnecting" chips are placed by overlay.css; the one HUD layout
@@ -27,10 +27,14 @@ describe("Story 8.1 held chips: CSS = HELD_CHIPS", () => {
     expect(chips).toMatch(/\n\s*left:/);
     expect(chips).not.toMatch(/\n\s*(right|transform):/); // placed by top/left, as the box assumes
     expect(px(chips, "top")).toBe(HELD_CHIPS.topPx);
-    expect(chips, "Story 10.5 (AC 4): the top follows the top inset, like the money line above it").toMatch(/\n\s*top:\s*calc\(max\(0px, env\(safe-area-inset-top, 0px\) - (\d+)px\) \+ \d+px\)/);
+    expect(chips, "Story 10.5 (AC 4): the top follows the top inset, like the money line above it; Story 9.7d Q1: and the HP plate's gear row").toMatch(/\n\s*top:\s*calc\(max\(0px, env\(safe-area-inset-top, 0px\) - (\d+)px\) \+ \d+px \+ var\(--hud-gear-row, 0px\)\)/);
     expect(Number(/max\(0px, env\(safe-area-inset-top, 0px\) - (\d+)px\)/.exec(chips)?.[1]), "the same overlap as hudBandTop").toBe(TOP_BAND_INSET_OVERLAP_CSS_PX);
     expect(px(chips, "left")).toBe(HELD_CHIPS.leftPx);
     expect(px(chips, "max-width")).toBe(HELD_CHIPS.maxWidthPx);
     expect(px(rule(".held-chip"), "height")).toBe(HELD_CHIPS.rowPx);
+    // Story 9.7d Q1: HudScene sets --hud-gear-row to the gear row's height while the gear sits under the HP bar
+    const hud = readFileSync(join(__dirname, "..", "..", "apps", "client", "src", "scenes", "HudScene.ts"), "utf8");
+    expect(hud).toContain('document.documentElement.style.setProperty("--hud-gear-row", below ? `${HP_GEAR_ROW_CSS_PX}px` : "0px")');
+    expect(HP_GEAR_ROW_CSS_PX).toBe(24);
   });
 });

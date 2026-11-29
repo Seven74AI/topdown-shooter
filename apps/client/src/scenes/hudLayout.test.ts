@@ -6,9 +6,14 @@ import { layoutHandCluster, newHandLayout } from "./handCluster";
 import { layoutUndoChip } from "./undoChip";
 import { bossBarHidden, layoutBossBanner, layoutBossBar } from "./bossBar";
 import { hudFrameCssSize } from "../render/city/hudWarnArt";
+import { DANGER_BUTTON_GAP_CSS_PX, MARKER_MARGIN_CSS_PX, PANEL_SCALE, newDangerPlace, placeAttackPlate, placeDangerPanel } from "./dangerPanel";
+import { bossMarker } from "../render/bossMarker";
+import { AMMO_MARGIN, NOTICE_WRAP_FRAC, noticeWaits, NOTICE_GAP_CSS_PX, NOTICE_MIN_SCALE, NOTICE_TEXT_CSS_PX, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
+import { BOSS_STATE } from "@topdown/shared";
 import { EVENT_ARROW_MAX_BEARING_ERR_RAD, eventArrowDrawnRect, newWaveControlRects, placeEventArrow, waveControlRects } from "../render/eventArrow";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { WIDEST_LOOT_LINE, hudBandTop, layoutLootLine, layoutPingButton } from "./hudTopLayout";
+import { HP_GEAR_ROW_CSS_PX, fitLootText, lootLineWaits, hpGearBelow, hpGearRowCss, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { layoutPingWheel, newPingChipRects } from "./pingWheel";
 import { BANNER_TEXT_PX, HP_ROW_RESERVE_CSS_PX, LINE_HEIGHT, WAVE_PLATE_PAD_Y, WIDEST_WAVE_LINE, WIDEST_WAVE_LINE_COMPACT, fitWaveText, bannerWrapWidth, hudLive, layoutBanner, layoutHpBar, layoutHpBlock, layoutMoneyLine, layoutWaveLine, placeWaveText, reportHpPlateWidth } from "./hudTopLayout";
 import { waveLine } from "./hudModel";
@@ -88,7 +93,8 @@ function bossBar(w: number): Box {
  * small screens; the chips aren't pressable (pointer-events: none).
  */
 function heldChipsBox(): Box {
-  return { id: "held_chips", x: INSET.left + HELD_CHIPS.leftPx, y: hudBandTop(INSET.top) + HELD_CHIPS.topPx, w: HELD_CHIPS.maxWidthPx, h: 3 * HELD_CHIPS.rowPx };
+  // Story 9.7d Q1: the CSS adds --hud-gear-row (the gear row's height while it shows under the HP bar)
+  return { id: "held_chips", x: INSET.left + HELD_CHIPS.leftPx, y: hudBandTop(INSET.top) + HELD_CHIPS.topPx + hpGearRowCss(), w: HELD_CHIPS.maxWidthPx, h: 3 * HELD_CHIPS.rowPx };
 }
 
 /** Story 8.7 (AC 2): the ping button, left of ☰ (HudScene draws it from `layoutPingButton`). */
@@ -275,7 +281,7 @@ function checkLivePlate(w: number, liveW: number, textW: number): number {
 }
 
 /** Story 6.14: the top band (HP plate, money, wave line, boss bar, ☰, banners, the boss arrival banner) at one size. */
-function checkTopBand(w: number, h: number): void {
+function checkTopBand(w: number, h: number, withBoss = true): void {
   const r0 = (): Box => ({ id: "", x: 0, y: 0, w: 0, h: 0 });
   // Story 9.7a (H1): one HP plate (the old bar + HP row: the gear icons now sit at its right end), at its usual width;
   // `checkLivePlate` sweeps its growth.
@@ -296,9 +302,12 @@ function checkTopBand(w: number, h: number): void {
   const apart = (list: Box[]): void => {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) expect(overlaps(list[i]!, list[j]!), `${w}x${h}: ${list[i]!.id} overlaps ${list[j]!.id}`).toBe(false);
   };
-  for (const b of [...top, boss]) inSafe(b);
-  apart([...top, boss]);
-  expect(boss.y + boss.h, "the boss bar stays in the upper third").toBeLessThan(h / 3);
+  // Story 9.7d Q1: `withBoss` false = the gear row under the HP bar, which never shows with the Behemoth (HudScene keeps
+  // the gear beside while the boss is on: its bar and P1 banner keep their place and size)
+  const bossL = withBoss ? [boss] : [];
+  for (const b of [...top, ...bossL]) inSafe(b);
+  apart([...top, ...bossL]);
+  if (withBoss) expect(boss.y + boss.h, "the boss bar stays in the upper third").toBeLessThan(h / 3);
   // The drawn wave text (a 10-wave line, an endless line, the widest one) stays inside its rect.
   // Story 9.7a: widths are the H1 wave PLATE (Oswald text + 24 px pads + the 14 px separator): a usual wave line ~190 px,
   // the widest ("WAVE 999 | ENDLESS · ZOMBIES 9999") 291.5 px measured in Chromium (Oswald 600 / 500, 2026-11-29).
@@ -321,7 +330,7 @@ function checkTopBand(w: number, h: number): void {
   let banners = 0;
   for (const textW of [90, 240, wrap]) {
     for (const lines of [1, 2, 3]) {
-      for (const shown of [false, true]) {
+      for (const shown of withBoss ? [false, true] : [false]) {
         const r = layoutBanner(w, h, INSET, K, textW, lines * BANNER_TEXT_PX * LINE_HEIGHT * K, shown ? boss : null, r0());
         const b: Box = { ...r, id: `banner ${Math.round(textW)}px × ${lines}${shown ? " + boss" : ""}` };
         inSafe(b);
@@ -330,7 +339,8 @@ function checkTopBand(w: number, h: number): void {
       }
     }
   }
-  expect(banners).toBe(18);
+  expect(banners).toBe(withBoss ? 18 : 9);
+  if (!withBoss) return;
   // The boss arrival banner (P1 "THE BEHEMOTH", BossHud): under the boss bar (or, on a short screen, in its place
   // while the bar is hidden), clear of the whole top band, and ≥ 48 px from the survivor (review M2, brief 31).
   // review R7: also under a 20 px top inset (a notch or status bar on top)
@@ -355,7 +365,7 @@ function checkTopBand(w: number, h: number): void {
 }
 
 /** Story 7.12: the loot line keeps off the top band and inside the safe area at one size. */
-function checkLootLine(w: number, h: number): void {
+function checkLootLine(w: number, h: number, withBoss = true): void {
   const r0 = (): Box => ({ id: "", x: 0, y: 0, w: 0, h: 0 });
   const band: Box[] = [
     menu(w),
@@ -366,7 +376,7 @@ function checkLootLine(w: number, h: number): void {
   ];
   // 18 px bold system-ui: ≈ 10 px per ordinary character, 17 px per "W" (Chromium measures less)
   const widths = [{ t: LOOT_FOUND_MINE, px: 95 }, { t: "Ana found a bag!", px: 150 }, { t: WIDEST_LOOT_LINE, px: 16 * 17 + 13 * 10 }];
-  for (const [{ t, px }, shown] of widths.flatMap((x) => [[x, false], [x, true]] as const)) {
+  for (const [{ t, px }, shown] of widths.flatMap((x) => (withBoss ? ([[x, false], [x, true]] as const) : ([[x, false]] as const)))) {
     const r = layoutLootLine(w, INSET, K, px * K, { x: 0, y: 0, w: 0, h: 0, scale: 1 }, shown ? band[4]! : null, h);
     const b: Box = { id: `loot line "${t}"${shown ? " (boss bar)" : ""}`, x: r.x, y: r.y, w: r.w, h: r.h };
     const others = shown ? band : band.slice(0, 4);
@@ -1249,5 +1259,525 @@ describe("Story 10.5 (AC 4): a top inset — 20 px at 568 × 320, 47 px at 844 �
 
   it("the usual insets are back after each case (no leak into the other tests)", () => {
     expect(INSET).toBe(BASE_INSET);
+  });
+});
+
+/**
+ * Story 9.7d R1 (designer 2026-11-29): the Behemoth's DANGER edge panel steps inward past ☰, ping, swap and quick-use at
+ * its height — at every bearing (1° steps) the panel and its chevrons keep `DANGER_BUTTON_GAP_CSS_PX` off those buttons,
+ * stay inside the safe area, and the marker still points at the boss (its angle is the bearing's). Covers deferred-work's
+ * "DANGER touches ☰'s bottom edge".
+ */
+describe("Story 9.7d R1: the DANGER edge panel keeps off the HUD buttons", () => {
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720], [1920, 1080]];
+  const insets: readonly Inset[] = [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }, ...TOP_CASES.map((c) => c.inset)];
+  for (const [w, h] of sizes)
+    for (const ins of insets)
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}: every bearing, the panel and its chevrons are off ☰ / ping / swap / quick-use and inside the safe area`, () =>
+        withInset(ins, () => {
+          const keep = (modes(w, h).wave ?? []).filter((b) => b.id === "menu" || b.id === "ping" || b.id === "swap" || b.id === "consumable");
+          expect(keep.length).toBe(4);
+          const ps = hudFrameCssSize("danger");
+          const pw = ps.w * PANEL_SCALE * K;
+          const ph = ps.h * PANEL_SCALE * K;
+          const mk = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
+          const out = newDangerPlace();
+          const gap = DANGER_BUTTON_GAP_CSS_PX * K - 1e-6;
+          let shown = 0;
+          for (let deg = 0; deg < 360; deg++) {
+            const a = (deg * Math.PI) / 180;
+            bossMarker(BOSS_STATE.WARNING, 0, w / 2 + Math.cos(a) * w * 3, h / 2 + Math.sin(a) * h * 3, w, h, MARKER_MARGIN_CSS_PX * K, mk);
+            if (!mk.visible) continue;
+            shown++;
+            const p = placeDangerPanel(mk.x, mk.y, mk.angle, w, h, INSET, K, pw, ph, keep, keep.length, out);
+            for (const b of keep) {
+              const apart = p.fx + p.fw <= b.x - gap || b.x + b.w + gap <= p.fx || p.fy + p.fh <= b.y - gap || b.y + b.h + gap <= p.fy;
+              expect(apart, `${deg}°: the DANGER panel touches ${b.id}`).toBe(true);
+            }
+            expect(p.x - pw / 2, `${deg}°: left`).toBeGreaterThanOrEqual(INSET.left * K - 1e-6);
+            expect(p.x + pw / 2, `${deg}°: right`).toBeLessThanOrEqual(w - INSET.right * K + 1e-6);
+            expect(p.y - ph / 2, `${deg}°: top`).toBeGreaterThanOrEqual(INSET.top * K - 1e-6);
+            expect(p.y + ph / 2, `${deg}°: bottom`).toBeLessThanOrEqual(h - INSET.bottom * K + 1e-6);
+            // it still points the boss's way: the panel is on the boss's half of the screen (or the middle third)
+            if (Math.abs(Math.cos(a)) > 0.9) expect(Math.sign(p.x - w / 2) === Math.sign(Math.cos(a)) || Math.abs(p.x - w / 2) < w / 6, `${deg}°: points away`).toBe(true);
+          }
+          expect(shown).toBe(360);
+        }));
+  /**
+   * Review M1: at a threshold bearing the all-or-nothing step flipped the panel 175–208 px every frame. With the hold
+   * (DANGER_HOLD_CSS_PX) a stateful 0.01° sweep jumps at most once per threshold and direction, and a bearing
+   * jittering ±0.005° round each threshold for 40 frames jumps at most once.
+   */
+  for (const [w, h] of sizes)
+    for (const ins of insets)
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}: review M1 — no flip-flop at a threshold bearing (0.01° sweeps both ways, ±0.005° jitter)`, () =>
+        withInset(ins, () => {
+          const keep = (modes(w, h).wave ?? []).filter((b) => b.id === "menu" || b.id === "ping" || b.id === "swap" || b.id === "consumable");
+          const ps = hudFrameCssSize("danger");
+          const pw = ps.w * PANEL_SCALE * K;
+          const ph = ps.h * PANEL_SCALE * K;
+          const mk = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
+          const JUMP = 40 * K; // a step past a button moves it ≥ 64 px; the marker's own glide is < 1 px per 0.01°
+          const at = (deg: number, out: ReturnType<typeof newDangerPlace>): number => {
+            const a = (deg * Math.PI) / 180;
+            bossMarker(BOSS_STATE.WARNING, 0, w / 2 + Math.cos(a) * w * 3, h / 2 + Math.sin(a) * h * 3, w, h, MARKER_MARGIN_CSS_PX * K, mk);
+            return placeDangerPanel(mk.x, mk.y, mk.angle, w, h, INSET, K, pw, ph, keep, keep.length, out).x;
+          };
+          // the thresholds: where a fresh (stateless) placement jumps between neighbouring 0.01° bearings
+          const thresholds: number[] = [];
+          let prev = at(0, newDangerPlace());
+          for (let c = 1; c <= 36000; c++) {
+            const x = at(c / 100, newDangerPlace());
+            if (Math.abs(x - prev) > JUMP) thresholds.push(c / 100);
+            prev = x;
+          }
+          expect(thresholds.length, "the sweep finds the step thresholds (the check bites)").toBeGreaterThan(0);
+          let worst = 0;
+          for (const t of thresholds) {
+            for (const dir of [1, -1]) {
+              const out = newDangerPlace();
+              let last = at(t - dir * 0.5, out);
+              let jumps = 0;
+              for (let c = -50; c <= 50; c++) {
+                const x = at(t + (dir * c) / 100, out);
+                if (Math.abs(x - last) > JUMP) jumps++;
+                last = x;
+              }
+              expect(jumps, `${t}° swept ${dir > 0 ? "up" : "down"}: one jump at most`).toBeLessThanOrEqual(1);
+            }
+            const out = newDangerPlace();
+            let last = at(t, out);
+            let jumps = 0;
+            for (let f = 0; f < 40; f++) {
+              const x = at(t + (f % 2 ? 0.005 : -0.005), out);
+              if (Math.abs(x - last) > JUMP) jumps++;
+              last = x;
+            }
+            worst = Math.max(worst, jumps);
+            expect(jumps, `${t}° ±0.005° for 40 frames: one jump at most`).toBeLessThanOrEqual(1);
+          }
+          expect(worst).toBeLessThanOrEqual(1);
+        }));
+});
+
+/**
+ * Story 9.7d R2 (designer 2026-11-29): while a centre banner shows — the M1 plate (1–3 lines, as `layoutBanner` places
+ * it) or the boss's P1 arrival banner — the loot line goes just under it: never on the banner, off the top band, inside
+ * the safe area, text ≥ 11 px. Without a banner it keeps its place. The survivor gap it keeps is logged (where the banner
+ * leaves no room under it, R2 wins over the 48 px: the designer's rule).
+ */
+describe("Story 9.7d R2: the loot line goes under a centre banner", () => {
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720], [1920, 1080]];
+  const insets: readonly Inset[] = [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }, ...TOP_CASES.map((c) => c.inset)];
+  const gaps: string[] = [];
+  for (const [w, h] of sizes)
+    for (const ins of insets)
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}`, () =>
+        withInset(ins, () => {
+          const r0 = (): Box => ({ id: "", x: 0, y: 0, w: 0, h: 0 });
+          const band: Box[] = [menu(w), { ...layoutHpBlock(INSET, K, r0()), id: "hp_block" }, { ...layoutMoneyLine(INSET, K, r0()), id: "money_line" }, { ...layoutWaveLine(w, INSET, K, r0()), id: "wave_line" }];
+          const banners: Box[] = [];
+          // the M1 plate: 62 / 82 / 102 px tall (title; + kicker; + a wrapped line), 240 px … the wrap width wide
+          for (const ph of [62, 82, 102]) for (const pw of [240, bannerWrapWidth(w, INSET, K)]) banners.push({ ...layoutBanner(w, h, INSET, K, pw, ph, null, r0()), id: `M1 ${Math.round(pw)}×${ph}` });
+          const p1 = layoutBossBanner(w, h, INSET.left, INSET.top, INSET.right, K, hudFrameCssSize("banner"), { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 });
+          banners.push({ id: "P1 arrival banner", x: p1.x, y: p1.y, w: p1.w, h: p1.h });
+          const free = layoutLootLine(w, INSET, K, 150 * K, { x: 0, y: 0, w: 0, h: 0, scale: 1 }, null, h, null);
+          for (const b of banners)
+            for (const px of [95, 150, 16 * 17 + 13 * 10]) {
+              const r = layoutLootLine(w, INSET, K, px * K, { x: 0, y: 0, w: 0, h: 0, scale: 1 }, null, h, b);
+              const line: Box = { id: `loot line ${px}px under ${b.id}`, x: r.x, y: r.y, w: r.w, h: r.h };
+              expect(overlaps(line, b), `${w}x${h}: ${line.id} overlaps it`).toBe(false);
+              for (const o of band) expect(overlaps(line, o), `${w}x${h}: ${line.id} overlaps ${o.id}`).toBe(false);
+              expect(line.x, "left").toBeGreaterThanOrEqual(INSET.left * K - 1e-6);
+              expect(line.x + line.w, "right").toBeLessThanOrEqual(w - INSET.right * K + 1e-6);
+              expect(line.y + line.h, "bottom").toBeLessThanOrEqual(h - INSET.bottom * K + 1e-6);
+              expect(18 * r.scale, `${line.id}: text ≥ 11 px`).toBeGreaterThanOrEqual(11 - 1e-9);
+              if (px === 150) gaps.push(`${w}x${h} ${ins.top}/${ins.bottom} ${b.id}: survivor gap ${rectCentreGap(r.x, r.y, r.w, r.h, w / 2, h / 2).toFixed(0)} px`);
+            }
+          // no banner: the line keeps its place (unchanged from Story 7.12)
+          expect(layoutLootLine(w, INSET, K, 150 * K, { x: 0, y: 0, w: 0, h: 0, scale: 1 }, null, h).y).toBe(free.y);
+        }));
+  it("the survivor gaps under a banner are logged", () => {
+    expect(gaps.length).toBe(sizes.length * insets.length * 7);
+    console.log(`[R2] ${gaps.filter((g) => / gap (\d+) px/.exec(g) && Number(/ gap (\d+) px/.exec(g)?.[1]) < 48).join("\n[R2] ")}`);
+  });
+});
+
+/**
+ * Story 9.7d R3 (designer 2026-11-29): a notice / toast (the queue, a crate's line, the auto-quality notice) goes in ONE
+ * lane at the bottom centre: in every mode, at every size, with and without insets, it overlaps no control shown then
+ * (Ready, centred; the Build cluster and panel; swap, quick-use, ↶; the vote; the wheel …) nor the weapon block (a long
+ * name's plate + the other weapon's line above it), keeps the gap, stays in the safe area, never reaches the banner zone
+ * (the M1 plate's and the P1 banner's places) and keeps text ≥ 11 px. The survivor gaps under 48 px are logged.
+ */
+describe("Story 9.7d R3: notices use one bottom-centre lane", () => {
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720], [1920, 1080]];
+  // the usual insets, none, and each size's top inset case (Story 10.5: 20 px at 568 × 320; 47 px from 640 × 360 up)
+  const insetsFor = (w: number): Inset[] => [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }, ((w === 568 ? TOP_CASES[0] : TOP_CASES[1]) as { inset: Inset }).inset];
+  // plate widths (CSS px): a short toast, the quality notice (≈ 46 chars of 15 px Oswald + pads, measured ≈ 335), a long
+  // refusal line (at 800 px wide and up)
+  const plates = [140, 370, 470];
+  const ph = NOTICE_TEXT_CSS_PX * LINE_HEIGHT + 8;
+  const ph2 = 2 * NOTICE_TEXT_CSS_PX * LINE_HEIGHT + 8;
+  const near: string[] = [];
+  const tall: string[] = [];
+  for (const [w, h] of sizes)
+    for (const ins of insetsFor(w))
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}`, () =>
+        withInset(ins, () => {
+          const right = w - (WPN_RIGHT_CSS + INSET.right) * K;
+          const bottom = h - (AMMO_MARGIN + INSET.bottom) * K;
+          // the plate (206 px; 240 for a long name + tag) and the other weapon's line above it (icon + name + count)
+          const wpnW = (w >= 800 ? 240 : WPN_PLATE_W) * K;
+          const weapon: Box = { id: "weapon_block", x: right - wpnW, y: bottom - WPN_PLATE_H * K - 24 * K, w: wpnW, h: WPN_PLATE_H * K + 24 * K };
+          const r0 = (): Box => ({ id: "", x: 0, y: 0, w: 0, h: 0 });
+          const ww = bannerWrapWidth(w, INSET, K);
+          const bannerZone: Box[] = [
+            { ...layoutBanner(w, h, INSET, K, ww, 62, null, r0()), id: "M1 banner 1 line" },
+            { ...layoutBanner(w, h, INSET, K, ww, 82, null, r0()), id: "M1 banner 2 lines" },
+            { ...layoutBanner(w, h, INSET, K, ww, 102, null, r0()), id: "M1 banner 3 lines" },
+          ];
+          const p1 = layoutBossBanner(w, h, INSET.left, INSET.top, INSET.right, K, hudFrameCssSize("banner"), { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 });
+          bannerZone.push({ id: "P1 banner", x: p1.x, y: p1.y, w: p1.w, h: p1.h });
+          const gap = NOTICE_GAP_CSS_PX * K - 1e-6;
+          for (const [mode, controls] of Object.entries(modes(w, h))) {
+            // the weapon block shows in a wave only (HudScene › drawWeapon hides it under the build bar, the hand cluster,
+            // the action bar and the vote; a waiting joiner has none)
+            const keep = mode === "wave" || mode === "ping_wheel_wave" ? [...controls, weapon] : controls;
+            for (const pw of plates.filter((p) => p <= 400 || w >= 800)) {
+              // wrapped on two lines: NOTICE_WRAP_FRAC of the text's width (+ the pads), two text lines tall
+              const pw2 = ((pw - 24) * NOTICE_WRAP_FRAC + 24) * K;
+              const r = layoutNoticeLane(w, h, INSET, K, pw * K, ph * K, pw2, ph2 * K, keep, keep.length, newNoticePlace());
+              const at = `${w}x${h} ${mode} ${pw}px notice`;
+              for (const o of keep) {
+                const apart = r.x + r.w <= o.x - gap || o.x + o.w <= r.x - gap || r.y + r.h <= o.y - gap || o.y + o.h <= r.y - gap;
+                expect(apart, `${at} on/near ${o.id}`).toBe(true);
+              }
+              for (const z of bannerZone) if (overlaps({ id: "n", ...r }, z)) {
+                  // a tall M1 plate (2–3 lines, 82–102 px, at the wrap width) reaches down to the lane at 568 × 320 and under a
+                  // 47 px top inset (its bottom at 53–64 % of the height): logged (open question), not a fail
+                  expect(z.id === "M1 banner 2 lines" || z.id === "M1 banner 3 lines", `${at} in the banner zone (${z.id})`).toBe(true);
+                  // Story 9.7d D2: such a notice waits for the banner to end (never drawn over it)
+                  expect(noticeWaits(r, z, K), `${at}: waits for ${z.id}`).toBe(true);
+                  tall.push(`${w}x${h} ${ins.top}/${ins.bottom} ${mode} ${pw}px: notice y ${r.y.toFixed(1)}–${(r.y + r.h).toFixed(1)} (${r.lines} line${r.lines === 2 ? "s" : ""}), ${z.id} ${z.y.toFixed(1)}–${(z.y + z.h).toFixed(1)}`);
+                }
+              expect(r.x, `${at} left`).toBeGreaterThanOrEqual(INSET.left * K - 1e-6);
+              expect(r.x + r.w, `${at} right`).toBeLessThanOrEqual(w - INSET.right * K + 1e-6);
+              expect(r.y + r.h, `${at} bottom`).toBeLessThanOrEqual(h - INSET.bottom * K + 1e-6);
+              expect(r.scale, `${at} text ≥ 11 px`).toBeGreaterThanOrEqual(NOTICE_MIN_SCALE - 1e-9);
+              const g = rectCentreGap(r.x, r.y, r.w, r.h, w / 2, h / 2);
+              if (pw === 370 && g < CENTRE_CLEAR_CSS_PX * K) near.push(`${w}x${h} ${ins.top}/${ins.bottom} ${mode}: survivor gap ${g.toFixed(0)} px (y ${r.y.toFixed(0)}, scale ${r.scale.toFixed(2)})`);
+            }
+          }
+        }));
+  it("the lane sits at the bottom centre where nothing is in the way (wave mode at 1280 × 720: under the survivor, centred)", () => {
+    const r = layoutNoticeLane(1280, 720, BASE_INSET, 1, 370, ph, 0, 0, [], 0, newNoticePlace());
+    expect(r.x + r.w / 2).toBeCloseTo(640, 6);
+    expect(r.y + r.h).toBeCloseTo(720 - BASE_INSET.bottom - 24, 6);
+  });
+  it("the survivor gaps under 48 px are logged", () => {
+    console.log(`[R3] ${near.length} cases under 48 px\n[R3] ${near.join("\n[R3] ")}`);
+    console.log(`[R3] ${tall.length} cases overlapping a 2–3-line M1 banner\n[R3] ${tall.join("\n[R3] ")}`);
+    expect(near.length).toBeGreaterThanOrEqual(0);
+  });
+});
+
+/**
+ * Story 9.7d Q1 (designer pick A, 2026-11-29): when the status chip and the gear don't fit beside the HP numbers without
+ * squeezing the wave line, the gear goes to a row under the HP bar (the plate 24 px taller, the money plate and the held
+ * chips 24 px lower). The switch (`hpGearBelow`) and, with the row shown, the top band, the loot line, the held chips and
+ * the banners at every size, with and without insets.
+ */
+describe("Story 9.7d Q1: the gear row under the HP bar", () => {
+  // the HP numbers at full HP ("HP 125 / 125", Oswald) and the BURNING chip (+ pads), CSS px, as HudScene measures them
+  const NUM = 92;
+  const CHIP = 70;
+  it("the switch: the designer's case (568 × 320, 4 gear) goes under; no gear never does; wide screens keep it beside; never while the Behemoth is on", () => {
+    expect(hpGearBelow(568, { left: 0, right: 0 }, 1, hpPlateBesideCss(NUM, CHIP, 4), 4, undefined, true), "boss on").toBe(false);
+    const none = { left: 0, right: 0 };
+    expect(hpGearBelow(568, none, 1, hpPlateBesideCss(NUM, CHIP, 4), 4)).toBe(true);
+    expect(hpGearBelow(568, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, 5), 5)).toBe(true);
+    expect(hpGearBelow(568, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, 0), 0)).toBe(false);
+    for (const n of [1, 2, 3, 4, 5]) {
+      expect(hpGearBelow(844, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, n), n), `844 × 390, ${n} gear`).toBe(false);
+      expect(hpGearBelow(1280, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, n), n), `1280 × 720, ${n} gear`).toBe(false);
+    }
+    // the same at any dpr (k only scales)
+    expect(hpGearBelow(568 * 3, none, 3, hpPlateBesideCss(NUM, CHIP, 4), 4)).toBe(true);
+  });
+  it("never flickers: the choice takes the widest chip whether a chip shows or not, so Burning / Acid / none and every HP give one answer", () => {
+    // hpPlateBesideCss has no "chip shown" input: the HP value and the chip state can't change it
+    for (const [w, ins] of [[568, BASE_INSET], [640, BASE_INSET], [800, BASE_INSET], [568, { left: 0, right: 0 }]] as const)
+      for (let n = 0; n <= 5; n++) {
+        const a = hpGearBelow(w, ins, 1, hpPlateBesideCss(NUM, CHIP, n), n);
+        expect(hpGearBelow(w, ins, 1, hpPlateBesideCss(NUM, CHIP, n), n)).toBe(a);
+      }
+    // more gear never moves it back beside (monotone in n)
+    for (const w of [568, 640, 800, 844]) {
+      let was = false;
+      for (let n = 0; n <= 5; n++) {
+        const now = hpGearBelow(w, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, n), n);
+        if (was) expect(now, `${w}: ${n} gear`).toBe(true);
+        was = now;
+      }
+    }
+  });
+  it("the plate with the gear beside: pads + numbers + 8 + the widest chip + 8 + the icons (20 px, 24 apart); ≥ 204 px", () => {
+    expect(hpPlateBesideCss(NUM, CHIP, 4)).toBe(20 + NUM + 8 + CHIP + 8 + 4 * 24 - 4);
+    expect(hpPlateBesideCss(NUM, CHIP, 0)).toBe(Math.max(204, 20 + NUM + 8 + CHIP));
+    expect(hpPlateBesideCss(10, 10, 0)).toBe(204);
+  });
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390]];
+  for (const [w, h] of sizes)
+    for (const ins of [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }] as Inset[])
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}, gear row shown: the top band, banners and loot line keep every rule; the held chips sit under the money plate`, () =>
+        withInset(ins, () => {
+          try {
+            reportHpGearBelow(true);
+            expect(layoutHpBar(INSET, K, { x: 0, y: 0, w: 0, h: 0 }).h).toBeCloseTo((2 + 16 + 4 + 14 * LINE_HEIGHT + HP_GEAR_ROW_CSS_PX) * K, 6);
+            checkTopBand(w, h, false);
+            checkLootLine(w, h, false);
+            const chips = heldChipsBox();
+            const money = layoutMoneyLine(INSET, K, { x: 0, y: 0, w: 0, h: 0 });
+            expect(chips.y, "the held chips under the money plate").toBeGreaterThanOrEqual(money.y + money.h);
+            for (const [mode, boxes] of Object.entries(modes(w, h))) {
+              if (mode === "reconnecting") continue;
+              for (const b of boxes) expect(overlaps(chips, b), `${w}x${h} ${mode} ${b.id} vs the held chips`).toBe(false);
+            }
+            // R2 still holds under the taller plate: a loot line under an M1 banner (1–3 lines) stays off the HP plate and money
+            for (const ph of [62, 82, 102]) {
+              const m1 = layoutBanner(w, h, INSET, K, 240 * K, ph * K, null, { x: 0, y: 0, w: 0, h: 0 });
+              const r = layoutLootLine(w, INSET, K, 150 * K, { x: 0, y: 0, w: 0, h: 0, scale: 1 }, null, h, m1);
+              for (const o of [{ ...layoutHpBlock(INSET, K, { x: 0, y: 0, w: 0, h: 0 }), id: "hp" }, { ...layoutMoneyLine(INSET, K, { x: 0, y: 0, w: 0, h: 0 }), id: "money" }, { ...m1, id: "M1 banner" }])
+                expect(overlaps({ id: "loot", x: r.x, y: r.y, w: r.w, h: r.h }, o as Box), `loot line vs ${o.id} (M1 ${ph} px)`).toBe(false);
+            }
+          } finally {
+            reportHpGearBelow(false);
+          }
+        }));
+});
+
+/**
+ * Story 9.7d review L2: the M1 loot text as drawn (`fitLootText`). The reviewer's probe: 568 × 320, 44 px side insets, the
+ * longest name (tail ≈ 300 px at 14 px), the layout narrowed to 0.95 — the plate used to end at 537 px, past the safe edge
+ * (524). At every size and inset, every name length, with and without a banner: the drawn plate stays inside the safe
+ * area, holds the drawn text and keeps it ≥ 11 px.
+ */
+describe("Story 9.7d review L2: the loot plate never passes the safe right edge", () => {
+  const LEAD = 22 + 6 - 4; // the dot spot before the text (HudScene: icon + gap − 4, × the layout's scale)
+  const PAD = 6;
+  const MIN_TS = 11 / 14;
+  for (const [w, h] of [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720]] as const)
+    for (const ins of [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }] as Inset[])
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}`, () =>
+        withInset(ins, () => {
+          const r0 = { x: 0, y: 0, w: 0, h: 0 };
+          const m1 = layoutBanner(w, h, INSET, K, 240 * K, 82 * K, null, { ...r0 });
+          for (const tail of [60, 150, 240, 300, 340])
+            for (const banner of [null, m1]) {
+              const textW = (80 + tail) * K; // "BAG FOUND" ≈ 80 px + the tail, 14 px Oswald
+              const r = layoutLootLine(w, INSET, K, textW + PAD * K, { ...r0, scale: 1 }, null, h, banner);
+              const f = fitLootText(r, LEAD * K * r.scale, textW, PAD * K, MIN_TS, w - INSET.right * K, { ts: 1, x: 0, w: 0 });
+              const at = `${w}x${h} tail ${tail}${banner ? " (banner)" : ""}`;
+              expect(f.x + f.w, `${at}: right`).toBeLessThanOrEqual(w - INSET.right * K + 1e-6);
+              expect(f.x, `${at}: left`).toBeGreaterThanOrEqual(INSET.left * K - 1e-6);
+              expect(f.w, `${at}: holds the text`).toBeGreaterThanOrEqual(LEAD * K * r.scale + textW * f.ts + PAD * K - 1e-6);
+              expect(14 * f.ts, `${at}: ≥ 11 px`).toBeGreaterThanOrEqual(11 - 1e-9);
+              expect(f.ts, `${at}: never wider than the layout's text unless at the floor`).toBeLessThanOrEqual(Math.max(r.scale, MIN_TS) + 1e-9);
+            }
+        }));
+  it("the reviewer's probe (568 × 320, 44 px insets, layout scale 0.95, a 300 px tail): ends at 524 px or before", () => {
+    // the layout's rect for it: icon spot + (text + pad) × 0.95, right-aligned at the safe edge
+    const rw = 28 * 0.95 + (80 + 300 + PAD) * 0.95;
+    const r = { x: 524 - rw, y: 70, w: rw, h: 22, scale: 0.95 };
+    const f = fitLootText(r, LEAD * 0.95, 80 + 300, PAD, MIN_TS, 568 - 44, { ts: 1, x: 0, w: 0 });
+    expect(f.ts).toBeCloseTo(0.95, 9);
+    expect(f.x + f.w).toBeLessThanOrEqual(524 + 1e-6);
+    // the old rule (text at min(1, scale × 18 / 14) = 1, the plate widened to the right) ended past the edge
+    expect(r.x + LEAD * 0.95 + (80 + 300) * 1 + PAD).toBeGreaterThan(524);
+  });
+});
+
+/**
+ * Story 9.7d D1 (designer 2026-11-29, "b"): with no room under a centre banner (the line would reach into the survivor's
+ * 48 px) the loot line waits for the banner to end; with room it goes under the banner and keeps the 48 px. Every size,
+ * inset and banner (M1 1–3 lines at two widths, the P1 banner): a line that doesn't wait keeps the survivor clear and
+ * stays off the banner; the tall decay banner at 568 × 320 makes it wait (the check bites); no banner never does.
+ */
+describe("Story 9.7d D1: the loot line waits when there is no room under a banner", () => {
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720], [1920, 1080]];
+  const insetsFor = (w: number): Inset[] => [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }, ((w === 568 ? TOP_CASES[0] : TOP_CASES[1]) as { inset: Inset }).inset];
+  let waited = 0;
+  for (const [w, h] of sizes)
+    for (const ins of insetsFor(w))
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}`, () =>
+        withInset(ins, () => {
+          const r0 = { x: 0, y: 0, w: 0, h: 0 };
+          const banners: Box[] = [];
+          for (const ph of [62, 82, 102]) for (const pw of [240, bannerWrapWidth(w, INSET, K)]) banners.push({ ...layoutBanner(w, h, INSET, K, pw, ph * K, null, { ...r0 }), id: `M1 ${Math.round(pw)}×${ph}` });
+          const p1 = layoutBossBanner(w, h, INSET.left, INSET.top, INSET.right, K, hudFrameCssSize("banner"), { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 });
+          banners.push({ id: "P1", x: p1.x, y: p1.y, w: p1.w, h: p1.h });
+          for (const px of [95, 150, 16 * 17 + 13 * 10]) {
+            expect(lootLineWaits(w, INSET, K, px * K, null, h, null), "no banner: never waits").toBe(false);
+            for (const b of banners) {
+              if (lootLineWaits(w, INSET, K, px * K, null, h, b)) {
+                waited++;
+                continue;
+              }
+              const r = layoutLootLine(w, INSET, K, px * K, { ...r0, scale: 1 }, null, h, b);
+              expect(rectCentreGap(r.x, r.y, r.w, r.h, w / 2, h / 2), `${w}x${h} ${b.id} ${px}px: shown, so it keeps the survivor's 48 px`).toBeGreaterThanOrEqual(CENTRE_CLEAR_CSS_PX * K - 1e-6);
+              expect(overlaps({ id: "loot", ...r }, b), `${w}x${h} ${b.id}: off the banner`).toBe(false);
+            }
+          }
+        }));
+  it("the tall decay banner at 568 × 320 makes it wait; 1280 × 720 never does (the check bites)", () => {
+    const b = layoutBanner(568, 320, BASE_INSET, 1, 464, 102, null, { x: 0, y: 0, w: 0, h: 0 });
+    expect(lootLineWaits(568, BASE_INSET, 1, 150, null, 320, b)).toBe(true);
+    const b2 = layoutBanner(1280, 720, BASE_INSET, 1, 600, 102, null, { x: 0, y: 0, w: 0, h: 0 });
+    expect(lootLineWaits(1280, BASE_INSET, 1, 150, null, 720, b2)).toBe(false);
+    expect(waited).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * Story 9.7d D4 (designer 2026-11-29, "a"; reviewer L1): the boss's SLAM / CHARGE / THROW plate and its time bar step
+ * past ☰ / ping / swap / quick-use with the DANGER panel. Every 0.1° bearing (state kept, as BossHud), every plate, the
+ * R1 sizes × insets: neither the panel nor the plate (+ bar) touches a button; and the threshold sweep (0.01° both ways,
+ * ±0.005° jitter) jumps at most once, as for M1.
+ */
+describe("Story 9.7d D4: the attack plate steps past the buttons with the DANGER panel", () => {
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720], [1920, 1080]];
+  const insets: readonly Inset[] = [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }, ...TOP_CASES.map((c) => c.inset)];
+  const BELOW = 5; // the time bar under the plate: P1_BAR gap 2 + 3 px
+  for (const [w, h] of sizes)
+    for (const ins of insets)
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}`, () =>
+        withInset(ins, () => {
+          const keep = (modes(w, h).wave ?? []).filter((b) => b.id === "menu" || b.id === "ping" || b.id === "swap" || b.id === "consumable");
+          const ps = hudFrameCssSize("danger");
+          const pw = ps.w * PANEL_SCALE * K;
+          const ph = ps.h * PANEL_SCALE * K;
+          const mk = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
+          const gap = DANGER_BUTTON_GAP_CSS_PX * K - 1e-6;
+          const apart = (a: { x: number; y: number; w: number; h: number }, b: Box): boolean => a.x + a.w <= b.x - gap || b.x + b.w + gap <= a.x || a.y + a.h <= b.y - gap || b.y + b.h + gap <= a.y;
+          const place = (deg: number, out: ReturnType<typeof newDangerPlace>, lw: number, lh: number): ReturnType<typeof newDangerPlace> => {
+            const a = (deg * Math.PI) / 180;
+            bossMarker(BOSS_STATE.WARNING, 0, w / 2 + Math.cos(a) * w * 3, h / 2 + Math.sin(a) * h * 3, w, h, MARKER_MARGIN_CSS_PX * K, mk);
+            return placeDangerPanel(mk.x, mk.y, mk.angle, w, h, INSET, K, pw, ph, keep, keep.length, out, lw, lh, BELOW * K);
+          };
+          for (const kind of ["slam", "charge", "throw"] as const) {
+            const ls = hudFrameCssSize(kind);
+            const lw = ls.w * PANEL_SCALE * K;
+            const lh = ls.h * PANEL_SCALE * K;
+            const out = newDangerPlace();
+            for (let c = 0; c < 3600; c++) {
+              const p = place(c / 10, out, lw, lh);
+              expect(p.plate.w, "the plate is laid out").toBeGreaterThan(0);
+              for (const b of keep) {
+                expect(apart({ x: p.fx, y: p.fy, w: p.fw, h: p.fh }, b), `${kind} ${c / 10}°: the panel touches ${b.id}`).toBe(true);
+                expect(apart(p.plate, b), `${kind} ${c / 10}°: the ${kind} plate touches ${b.id}`).toBe(true);
+              }
+            }
+          }
+          // no flip-flop with the plate (the M1 sweep; re-review RR1-M1: every plate, and a stateful ±0.005° jitter at
+          // every jump a stateless or a stateful 0.01° sweep finds — a jump back is a flip-flop, at most one jump allowed)
+          // 12 px: a step past a button moves it ≥ 64 px, a plate side flip (RR1-L1) ~24 px; the marker glides < 1 px per 0.01°
+          const JUMP = 12 * K;
+          const reversals = (xs: number[]): number => {
+            let sign = 0;
+            let n = 0;
+            for (let i = 1; i < xs.length; i++) {
+              const dx = (xs[i] as number) - (xs[i - 1] as number);
+              if (Math.abs(dx) <= JUMP) continue;
+              const sg = Math.sign(dx);
+              if (sign !== 0 && sg !== sign) n++;
+              sign = sg;
+            }
+            return n;
+          };
+          let jitters = 0;
+          for (const kind of ["slam", "charge", "throw"] as const) {
+            const ls = hudFrameCssSize(kind);
+            const lw = ls.w * PANEL_SCALE * K;
+            const lh = ls.h * PANEL_SCALE * K;
+            type DP = ReturnType<typeof newDangerPlace>;
+            const clone = (o: DP): DP => ({ ...o, plate: { ...o.plate } });
+            const jitter = (t: number, o: DP, how: string): void => {
+              const xs: number[] = [];
+              for (let f = 0; f < 40; f++) xs.push(place(t + (f % 2 ? 0.005 : -0.005), o, lw, lh).x);
+              let n = 0;
+              for (let f = 1; f < xs.length; f++) if (Math.abs((xs[f] as number) - (xs[f - 1] as number)) > JUMP) n++;
+              expect(n, `${kind} ${t}° ±0.005° for 40 frames (${how}): one jump at most`).toBeLessThanOrEqual(1);
+              jitters++;
+            };
+            // stateful sweeps up and down (as a player circling the boss): at every jump, jitter from that exact state
+            for (const dir of [1, -1]) {
+              const st = newDangerPlace();
+              let prevS = place(dir > 0 ? 0 : 360, st, lw, lh).x;
+              for (let c = 1; c <= 36000; c++) {
+                const t = dir > 0 ? c / 100 : 360 - c / 100;
+                const before = clone(st);
+                const xs = place(t, st, lw, lh).x;
+                if (Math.abs(xs - prevS) > JUMP) jitter(t, before, dir > 0 ? "swept up" : "swept down");
+                prevS = xs;
+              }
+            }
+            // the stateless thresholds: a sweep across each never jumps back
+            const jumps: number[] = [];
+            let prev = place(0, newDangerPlace(), lw, lh).x;
+            for (let c = 1; c <= 36000; c++) {
+              const x = place(c / 100, newDangerPlace(), lw, lh).x;
+              if (Math.abs(x - prev) > JUMP) jumps.push(c);
+              prev = x;
+            }
+            for (const c of jumps) {
+              const t = c / 100;
+              for (const dir of [1, -1]) {
+                const out = newDangerPlace();
+                const xs: number[] = [place(t - dir * 0.5, out, lw, lh).x];
+                for (let q = -50; q <= 50; q++) xs.push(place(t + (dir * q) / 100, out, lw, lh).x);
+                expect(reversals(xs), `${kind} ${t}° swept ${dir > 0 ? "up" : "down"}: never jumps back`).toBe(0);
+              }
+            }
+          }
+          expect(jitters, "the sweeps find the jumps (the check bites)").toBeGreaterThan(0);
+        }));
+  it("re-review RR1-M1 repro: 640 × 360, insets 44/44/0/21, 336.61° ±0.005°, every plate + its 5 px bar: never alternates", () =>
+    withInset(BASE_INSET, () => {
+      for (const [w, h, deg] of [[640, 360, 336.61], [800, 360, 337.53], [800, 360, 344.57], [844, 390, 343.92], [844, 390, 350.78]] as const) {
+        const keep = (modes(w, h).wave ?? []).filter((b) => b.id === "menu" || b.id === "ping" || b.id === "swap" || b.id === "consumable");
+        const ps = hudFrameCssSize("danger");
+        const mk = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
+        for (const kind of ["slam", "charge", "throw"] as const) {
+          const ls = hudFrameCssSize(kind);
+          const at = (d: number, out: ReturnType<typeof newDangerPlace>): number => {
+            const a = (d * Math.PI) / 180;
+            bossMarker(BOSS_STATE.WARNING, 0, w / 2 + Math.cos(a) * w * 3, h / 2 + Math.sin(a) * h * 3, w, h, MARKER_MARGIN_CSS_PX * K, mk);
+            return placeDangerPanel(mk.x, mk.y, mk.angle, w, h, INSET, K, ps.w * PANEL_SCALE * K, ps.h * PANEL_SCALE * K, keep, keep.length, out, ls.w * PANEL_SCALE * K, ls.h * PANEL_SCALE * K, 5 * K).x;
+          };
+          // reached by a 0.01° sweep from 3.4° below and from 3.4° above (the reviewer's flip came from above), then jitter
+          for (const side of [-1, 1]) {
+            const out = newDangerPlace();
+            for (let q = 340; q >= 1; q--) at(deg + side * q * 0.01, out);
+            const xs: number[] = [];
+            for (let f = 0; f < 60; f++) xs.push(at(deg + (f % 2 ? 0.005 : -0.005), out));
+            let n = 0;
+            for (let f = 1; f < xs.length; f++) if (Math.abs((xs[f] as number) - (xs[f - 1] as number)) > 40 * K) n++;
+            expect(n, `${w}x${h} ${deg}° ${kind} (from ${side > 0 ? "above" : "below"}): jumps`).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }));
+  it("the plate rule matches BossHud's: beside the panel toward the centre, above / below when the centre is more that way", () => {
+    const o = newDangerPlace().plate;
+    // a panel at the right edge, mid-height: the plate to its left
+    placeAttackPlate(500, 160, 100, 30, 80, 24, 5, 568, 320, 1, o);
+    expect(o.qx).toBeCloseTo(500 - (100 + 80) / 2 - 4, 9);
+    expect(o.qy).toBe(160);
+    // a panel at the top centre: the plate under it
+    placeAttackPlate(284, 30, 100, 30, 80, 24, 5, 568, 320, 1, o);
+    expect(o.qx).toBe(284);
+    expect(o.qy).toBeCloseTo(30 + (30 + 24) / 2 - 8, 9);
+    expect(o.h).toBe(24 + 5); // the time bar under it counts
   });
 });

@@ -53,6 +53,21 @@ describe("ToastQueue (Story 2.11)", () => {
     expect(r.current(1500 + TOAST_SHOW_MS)).toBe("");
   });
 
+  it("Story 9.7d D2: a held toast (a centre banner in its way) keeps its place, isn't dropped, and gets its full time once shown", () => {
+    const q = new ToastQueue();
+    q.push("Lowered quality for smoother play · Settings");
+    q.push("Bo left");
+    expect(q.current(0)).toBe("Lowered quality for smoother play · Settings");
+    // held for 1.9 s (a decay banner), longer than nothing but the banner
+    for (let t = 100; t <= 1900; t += 100) expect(q.current(t, true)).toBe("Lowered quality for smoother play · Settings");
+    expect(q.current(2000)).toBe("Lowered quality for smoother play · Settings"); // shown from 2000
+    expect(q.current(2000 + TOAST_SHOW_MS - 1)).toBe("Lowered quality for smoother play · Settings"); // a full 3 s
+    expect(q.current(2000 + TOAST_SHOW_MS)).toBe("Bo left");
+    expect(q.current(2000 + 2 * TOAST_SHOW_MS)).toBe("");
+    // held with nothing queued: nothing to show
+    expect(new ToastQueue().current(0, true)).toBe("");
+  });
+
   it("words the reason", () => {
     expect(playerLeftText("Bo", "left")).toBe("Bo left");
     expect(playerLeftText("Bo", "disconnected")).toBe("Bo lost connection");
