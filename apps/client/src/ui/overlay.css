@@ -2428,7 +2428,7 @@ button.lobby__district::after {
   scrollbar-color: var(--h1-frame-a) transparent;
 }
 
-/* Story 9.7g (MF6): a fade on the list's foot and the "▾ N more" chip straddling its edge, while rows are below */
+/* Story 9.7g (MF6): a fade on the list's foot and the "▾ N more" chip on it (inside the list: review L3), while rows are below */
 .ph-more {
   position: absolute;
   left: 2px;
@@ -2442,7 +2442,7 @@ button.lobby__district::after {
 .ph-more__chip {
   position: absolute;
   left: 62%;
-  bottom: -11px;
+  bottom: 3px;
   transform: translateX(-50%);
   height: 20px;
   padding: 0 8px;
