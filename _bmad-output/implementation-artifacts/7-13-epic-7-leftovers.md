@@ -114,4 +114,12 @@ Source: `_bmad-output/planning-artifacts/epics.md` › Story 7.13 (added 2026-11
 | Info | — | W6 exploit probes P1–P5 all held. | — |
 | Info | — | E8-A3: every "now does X" claim in the tasks and notes was checked against the diff. | — |
 
-**After the fix:** `npm run gate:fast` ✔ (588 files / 5,623 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 42 ✔.
+**Narrow re-review round 1 (of bd1be87):** one low, caused by the fix.
+
+| ID | Severity | Finding | Outcome |
+| --- | --- | --- | --- |
+| RR1-L1 | Low | The held look survived every detach and was sent only on a CHANGE to lobby, so it could wait one or more runs and overwrite a newer look. Wear it A → drop → re-join ABCD already in the lobby (nothing sent) → pick B → run 2 → lobby → A sent (probe: `LOBBY_SET_LOOK` ["B","A"]). Same after taken_over / removed / saved / onGone and with a reused code. | **Fixed in 775d57c.** (a) `setLook` clears a held look (a newer explicit choice wins). (b) The send runs on any snapshot that shows the held room in the lobby, so a re-join that finds the room already there sends it once. (c) taken_over, removed, saved, a server shutdown (any lost reason other than `connection_lost`) and `onGone` drop it; a plain lost connection on Results keeps it. Tests (`lobbyStore.test.ts › Story 7.13 RR1-L1`, 6 cases): the scenario sends ["A","B"] (A once at the re-join, then B; nothing after run 2); a newer `setLook` drops A; 4021 / 4022 / 4023 / 4001 drop it for a later room with the same code. All 6 fail on bd1be87's `lobbyStore.ts`. `onGone` is covered by the wiring check (no fake link in the unit test). |
+
+**After the RR1-L1 fix:** `npm run gate:fast` ✔ (588 files / 5,629 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 48 ✔.
+
+**After the L1 fix:** `npm run gate:fast` ✔ (588 files / 5,623 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 42 ✔.
