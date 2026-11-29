@@ -13,6 +13,7 @@ import { BOSS_STATE } from "@topdown/shared";
 import { EVENT_ARROW_MAX_BEARING_ERR_RAD, eventArrowDrawnRect, newWaveControlRects, placeEventArrow, waveControlRects } from "../render/eventArrow";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { WIDEST_LOOT_LINE, hudBandTop, layoutLootLine, layoutPingButton } from "./hudTopLayout";
+import { HP_GEAR_ROW_CSS_PX, hpGearBelow, hpGearRowCss, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { layoutPingWheel, newPingChipRects } from "./pingWheel";
 import { BANNER_TEXT_PX, HP_ROW_RESERVE_CSS_PX, LINE_HEIGHT, WAVE_PLATE_PAD_Y, WIDEST_WAVE_LINE, WIDEST_WAVE_LINE_COMPACT, fitWaveText, bannerWrapWidth, hudLive, layoutBanner, layoutHpBar, layoutHpBlock, layoutMoneyLine, layoutWaveLine, placeWaveText, reportHpPlateWidth } from "./hudTopLayout";
 import { waveLine } from "./hudModel";
@@ -92,7 +93,8 @@ function bossBar(w: number): Box {
  * small screens; the chips aren't pressable (pointer-events: none).
  */
 function heldChipsBox(): Box {
-  return { id: "held_chips", x: INSET.left + HELD_CHIPS.leftPx, y: hudBandTop(INSET.top) + HELD_CHIPS.topPx, w: HELD_CHIPS.maxWidthPx, h: 3 * HELD_CHIPS.rowPx };
+  // Story 9.7d Q1: the CSS adds --hud-gear-row (the gear row's height while it shows under the HP bar)
+  return { id: "held_chips", x: INSET.left + HELD_CHIPS.leftPx, y: hudBandTop(INSET.top) + HELD_CHIPS.topPx + hpGearRowCss(), w: HELD_CHIPS.maxWidthPx, h: 3 * HELD_CHIPS.rowPx };
 }
 
 /** Story 8.7 (AC 2): the ping button, left of ☰ (HudScene draws it from `layoutPingButton`). */
@@ -279,7 +281,7 @@ function checkLivePlate(w: number, liveW: number, textW: number): number {
 }
 
 /** Story 6.14: the top band (HP plate, money, wave line, boss bar, ☰, banners, the boss arrival banner) at one size. */
-function checkTopBand(w: number, h: number): void {
+function checkTopBand(w: number, h: number, withBoss = true): void {
   const r0 = (): Box => ({ id: "", x: 0, y: 0, w: 0, h: 0 });
   // Story 9.7a (H1): one HP plate (the old bar + HP row: the gear icons now sit at its right end), at its usual width;
   // `checkLivePlate` sweeps its growth.
@@ -300,9 +302,12 @@ function checkTopBand(w: number, h: number): void {
   const apart = (list: Box[]): void => {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) expect(overlaps(list[i]!, list[j]!), `${w}x${h}: ${list[i]!.id} overlaps ${list[j]!.id}`).toBe(false);
   };
-  for (const b of [...top, boss]) inSafe(b);
-  apart([...top, boss]);
-  expect(boss.y + boss.h, "the boss bar stays in the upper third").toBeLessThan(h / 3);
+  // Story 9.7d Q1: `withBoss` false = the gear row under the HP bar, which never shows with the Behemoth (HudScene keeps
+  // the gear beside while the boss is on: its bar and P1 banner keep their place and size)
+  const bossL = withBoss ? [boss] : [];
+  for (const b of [...top, ...bossL]) inSafe(b);
+  apart([...top, ...bossL]);
+  if (withBoss) expect(boss.y + boss.h, "the boss bar stays in the upper third").toBeLessThan(h / 3);
   // The drawn wave text (a 10-wave line, an endless line, the widest one) stays inside its rect.
   // Story 9.7a: widths are the H1 wave PLATE (Oswald text + 24 px pads + the 14 px separator): a usual wave line ~190 px,
   // the widest ("WAVE 999 | ENDLESS · ZOMBIES 9999") 291.5 px measured in Chromium (Oswald 600 / 500, 2026-11-29).
@@ -325,7 +330,7 @@ function checkTopBand(w: number, h: number): void {
   let banners = 0;
   for (const textW of [90, 240, wrap]) {
     for (const lines of [1, 2, 3]) {
-      for (const shown of [false, true]) {
+      for (const shown of withBoss ? [false, true] : [false]) {
         const r = layoutBanner(w, h, INSET, K, textW, lines * BANNER_TEXT_PX * LINE_HEIGHT * K, shown ? boss : null, r0());
         const b: Box = { ...r, id: `banner ${Math.round(textW)}px × ${lines}${shown ? " + boss" : ""}` };
         inSafe(b);
@@ -334,7 +339,8 @@ function checkTopBand(w: number, h: number): void {
       }
     }
   }
-  expect(banners).toBe(18);
+  expect(banners).toBe(withBoss ? 18 : 9);
+  if (!withBoss) return;
   // The boss arrival banner (P1 "THE BEHEMOTH", BossHud): under the boss bar (or, on a short screen, in its place
   // while the bar is hidden), clear of the whole top band, and ≥ 48 px from the survivor (review M2, brief 31).
   // review R7: also under a 20 px top inset (a notch or status bar on top)
@@ -359,7 +365,7 @@ function checkTopBand(w: number, h: number): void {
 }
 
 /** Story 7.12: the loot line keeps off the top band and inside the safe area at one size. */
-function checkLootLine(w: number, h: number): void {
+function checkLootLine(w: number, h: number, withBoss = true): void {
   const r0 = (): Box => ({ id: "", x: 0, y: 0, w: 0, h: 0 });
   const band: Box[] = [
     menu(w),
@@ -370,7 +376,7 @@ function checkLootLine(w: number, h: number): void {
   ];
   // 18 px bold system-ui: ≈ 10 px per ordinary character, 17 px per "W" (Chromium measures less)
   const widths = [{ t: LOOT_FOUND_MINE, px: 95 }, { t: "Ana found a bag!", px: 150 }, { t: WIDEST_LOOT_LINE, px: 16 * 17 + 13 * 10 }];
-  for (const [{ t, px }, shown] of widths.flatMap((x) => [[x, false], [x, true]] as const)) {
+  for (const [{ t, px }, shown] of widths.flatMap((x) => (withBoss ? ([[x, false], [x, true]] as const) : ([[x, false]] as const)))) {
     const r = layoutLootLine(w, INSET, K, px * K, { x: 0, y: 0, w: 0, h: 0, scale: 1 }, shown ? band[4]! : null, h);
     const b: Box = { id: `loot line "${t}"${shown ? " (boss bar)" : ""}`, x: r.x, y: r.y, w: r.w, h: r.h };
     const others = shown ? band : band.slice(0, 4);
@@ -1417,4 +1423,79 @@ describe("Story 9.7d R3: notices use one bottom-centre lane", () => {
     console.log(`[R3] ${tall.length} cases overlapping a 2–3-line M1 banner\n[R3] ${tall.join("\n[R3] ")}`);
     expect(near.length).toBeGreaterThanOrEqual(0);
   });
+});
+
+/**
+ * Story 9.7d Q1 (designer pick A, 2026-11-29): when the status chip and the gear don't fit beside the HP numbers without
+ * squeezing the wave line, the gear goes to a row under the HP bar (the plate 24 px taller, the money plate and the held
+ * chips 24 px lower). The switch (`hpGearBelow`) and, with the row shown, the top band, the loot line, the held chips and
+ * the banners at every size, with and without insets.
+ */
+describe("Story 9.7d Q1: the gear row under the HP bar", () => {
+  // the HP numbers at full HP ("HP 125 / 125", Oswald) and the BURNING chip (+ pads), CSS px, as HudScene measures them
+  const NUM = 92;
+  const CHIP = 70;
+  it("the switch: the designer's case (568 × 320, 4 gear) goes under; no gear never does; wide screens keep it beside; never while the Behemoth is on", () => {
+    expect(hpGearBelow(568, { left: 0, right: 0 }, 1, hpPlateBesideCss(NUM, CHIP, 4), 4, undefined, true), "boss on").toBe(false);
+    const none = { left: 0, right: 0 };
+    expect(hpGearBelow(568, none, 1, hpPlateBesideCss(NUM, CHIP, 4), 4)).toBe(true);
+    expect(hpGearBelow(568, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, 5), 5)).toBe(true);
+    expect(hpGearBelow(568, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, 0), 0)).toBe(false);
+    for (const n of [1, 2, 3, 4, 5]) {
+      expect(hpGearBelow(844, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, n), n), `844 × 390, ${n} gear`).toBe(false);
+      expect(hpGearBelow(1280, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, n), n), `1280 × 720, ${n} gear`).toBe(false);
+    }
+    // the same at any dpr (k only scales)
+    expect(hpGearBelow(568 * 3, none, 3, hpPlateBesideCss(NUM, CHIP, 4), 4)).toBe(true);
+  });
+  it("never flickers: the choice takes the widest chip whether a chip shows or not, so Burning / Acid / none and every HP give one answer", () => {
+    // hpPlateBesideCss has no "chip shown" input: the HP value and the chip state can't change it
+    for (const [w, ins] of [[568, BASE_INSET], [640, BASE_INSET], [800, BASE_INSET], [568, { left: 0, right: 0 }]] as const)
+      for (let n = 0; n <= 5; n++) {
+        const a = hpGearBelow(w, ins, 1, hpPlateBesideCss(NUM, CHIP, n), n);
+        expect(hpGearBelow(w, ins, 1, hpPlateBesideCss(NUM, CHIP, n), n)).toBe(a);
+      }
+    // more gear never moves it back beside (monotone in n)
+    for (const w of [568, 640, 800, 844]) {
+      let was = false;
+      for (let n = 0; n <= 5; n++) {
+        const now = hpGearBelow(w, BASE_INSET, 1, hpPlateBesideCss(NUM, CHIP, n), n);
+        if (was) expect(now, `${w}: ${n} gear`).toBe(true);
+        was = now;
+      }
+    }
+  });
+  it("the plate with the gear beside: pads + numbers + 8 + the widest chip + 8 + the icons (20 px, 24 apart); ≥ 204 px", () => {
+    expect(hpPlateBesideCss(NUM, CHIP, 4)).toBe(20 + NUM + 8 + CHIP + 8 + 4 * 24 - 4);
+    expect(hpPlateBesideCss(NUM, CHIP, 0)).toBe(Math.max(204, 20 + NUM + 8 + CHIP));
+    expect(hpPlateBesideCss(10, 10, 0)).toBe(204);
+  });
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390]];
+  for (const [w, h] of sizes)
+    for (const ins of [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }] as Inset[])
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}, gear row shown: the top band, banners and loot line keep every rule; the held chips sit under the money plate`, () =>
+        withInset(ins, () => {
+          try {
+            reportHpGearBelow(true);
+            expect(layoutHpBar(INSET, K, { x: 0, y: 0, w: 0, h: 0 }).h).toBeCloseTo((2 + 16 + 4 + 14 * LINE_HEIGHT + HP_GEAR_ROW_CSS_PX) * K, 6);
+            checkTopBand(w, h, false);
+            checkLootLine(w, h, false);
+            const chips = heldChipsBox();
+            const money = layoutMoneyLine(INSET, K, { x: 0, y: 0, w: 0, h: 0 });
+            expect(chips.y, "the held chips under the money plate").toBeGreaterThanOrEqual(money.y + money.h);
+            for (const [mode, boxes] of Object.entries(modes(w, h))) {
+              if (mode === "reconnecting") continue;
+              for (const b of boxes) expect(overlaps(chips, b), `${w}x${h} ${mode} ${b.id} vs the held chips`).toBe(false);
+            }
+            // R2 still holds under the taller plate: a loot line under an M1 banner (1–3 lines) stays off the HP plate and money
+            for (const ph of [62, 82, 102]) {
+              const m1 = layoutBanner(w, h, INSET, K, 240 * K, ph * K, null, { x: 0, y: 0, w: 0, h: 0 });
+              const r = layoutLootLine(w, INSET, K, 150 * K, { x: 0, y: 0, w: 0, h: 0, scale: 1 }, null, h, m1);
+              for (const o of [{ ...layoutHpBlock(INSET, K, { x: 0, y: 0, w: 0, h: 0 }), id: "hp" }, { ...layoutMoneyLine(INSET, K, { x: 0, y: 0, w: 0, h: 0 }), id: "money" }, { ...m1, id: "M1 banner" }])
+                expect(overlaps({ id: "loot", x: r.x, y: r.y, w: r.w, h: r.h }, o as Box), `loot line vs ${o.id} (M1 ${ph} px)`).toBe(false);
+            }
+          } finally {
+            reportHpGearBelow(false);
+          }
+        }));
 });

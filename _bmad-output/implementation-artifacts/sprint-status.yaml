@@ -219,6 +219,7 @@ development_status:
   9-7a-in-play-hud-h1: done  # 2026-11-29: PR #59 merged (b5f9397) after light review + 1 narrow re-review; Ready centred (designer); H1 Lumen field plates (designer 2026-11-29)
   9-7b-build-mode-b1: done  # 2026-11-29: PR #60 merged (ea3ff76) after light review + 1 narrow re-review; L1-a text fix checked by the main session  # B1 Meaning edge (designer 2026-11-29)
   9-7c-messages-m1: done  # 2026-11-29: PR #61 merged (13f9a8f) after light review + 1 narrow re-review (clean)  # M1 Plate banner (designer 2026-11-29)
+  9-7d-hud-layout-rules: review  # R1-R3 (designer 2026-11-29, "Page 3 ok") + Q1 = A gear row under the HP bar (designer 2026-11-29)
   9-7f-results-rs2: backlog  # RS2 Two plates + F1-F5 (designer 2026-11-29, "Ok"); story file + build in session story-9-7f
   9-8-ambience-and-audio-buses: backlog  # shrunk (readiness Q2): 3 buses, Breakdown loop, rain beds, 10.1 volumes; depends on 10.1
   9-9-adaptive-music: backlog

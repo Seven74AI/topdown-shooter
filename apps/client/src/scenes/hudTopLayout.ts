@@ -57,16 +57,63 @@ export const HP_ROW_RESERVE_CSS_PX = HP_TEXT_RESERVE_CSS_PX + 8 + MAX_GEAR_ICONS
  * its pads and separator), `hpText` = the widest HP row content (numbers + status chip, no pads, no gear), `money` =
  * the widest money text; measured in Oswald once the face has loaded (HudScene re-reports then).
  */
-export const hudTextWidths = { waveLine: 0, hpText: 0, money: 0 };
+export const hudTextWidths = { waveLine: 0, hpText: 0, money: 0, q1Wave: 0 };
 
 /**
  * Story 9.7a (H1): the HP plate as drawn now (CSS px; 0 = not drawn yet). It grows to fit the status chip and the gear
  * icons (the pick: "the HP plate grows to fit"), so the wave line beside it starts a band gap right of its CURRENT
  * width (`layoutHpBar`); the keep-off rects of arrows and banners keep using the widest reserve (`layoutHpBlock`).
  */
-export const hudLive = { hpPlateW: 0 };
+export const hudLive = { hpPlateW: 0, gearBelow: false };
 export function reportHpPlateWidth(css: number): void {
   hudLive.hpPlateW = css;
+}
+
+/**
+ * Story 9.7d Q1 (designer pick A, 2026-11-29): when the status chip and the gear icons don't fit beside the HP numbers
+ * without squeezing the wave line, the gear icons go to a row under the HP bar: the plate grows `HP_GEAR_ROW_CSS_PX`
+ * taller and everything under it (the money plate, the held chips) moves down by as much. HudScene reports the choice.
+ */
+export const HP_GEAR_ROW_CSS_PX = 24;
+export function reportHpGearBelow(below: boolean): void {
+  hudLive.gearBelow = below;
+}
+/** The extra height of the HP block now (CSS px): the gear row, or 0. */
+export const hpGearRowCss = (): number => (hudLive.gearBelow ? HP_GEAR_ROW_CSS_PX : 0);
+
+/**
+ * Q1's reference wave line: the wave plate that must keep its 16 px beside the HP plate (wave 99, 999 zombies: a long
+ * in-play line; the endless 9999 one is the keep-off reserve, `WIDEST_WAVE_LINE`). HudScene measures its plate.
+ */
+export const Q1_WAVE_LINE = waveLine({ wave: 99, remaining: 999, buildSecs: -1, endless: false, voting: false });
+/** Until HudScene has measured the Q1 line's plate (tests, the first frame): its Oswald 16 px plate, ≈ 206 px. */
+export const Q1_WAVE_RESERVE_CSS_PX = 210;
+const q1WaveW = (): number => (hudTextWidths.q1Wave > 0 ? hudTextWidths.q1Wave : Q1_WAVE_RESERVE_CSS_PX);
+
+/**
+ * Q1: the HP plate's width (CSS px) with the gear beside the numbers — the pads, the numbers at full HP (`numbersCss`),
+ * the WIDEST status chip (8 px gap + `chipCss`, whether a chip shows or not: so Burning / Acid coming and going never
+ * flips the layout) and `n` gear icons (8 px, then 24 px apart, 20 px wide); at least the old bar's 204 px.
+ */
+export function hpPlateBesideCss(numbersCss: number, chipCss: number, n: number): number {
+  const gear = n > 0 ? 8 + n * HP_GEAR_STEP_CSS_PX - (HP_GEAR_STEP_CSS_PX - HP_GEAR_ICON_CSS_PX) : 0;
+  return Math.max(HP_BAR_W + 4, 2 * HP_PLATE_PAD_X + numbersCss + 8 + chipCss + gear);
+}
+
+/**
+ * Q1: do the gear icons go under the HP bar? Yes when there are some and, with them beside the numbers (`besideCss`,
+ * `hpPlateBesideCss`), the room left for the wave line (a band gap right of the plate to a band gap before the ping
+ * button) is narrower than the Q1 wave plate (`waveCss`). It depends only on the gear count, the max HP, the screen and
+ * the measured widths, never on the HP or the status chip of a frame, so it never flickers. While the Behemoth is on
+ * (`bossOn`: its bar or P1 banner) the gear stays beside, as built in 9.7a: the taller plate would push the boss bar
+ * down and shrink the P1 banner at 568 × 320 (to 36 % of its art; 20 % under a 20 px top inset). One switch at its
+ * arrival and one at its end.
+ */
+export function hpGearBelow(width: number, insets: Pick<HudInsets, "left" | "right">, k: number, besideCss: number, n: number, waveCss = q1WaveW(), bossOn = false): boolean {
+  if (n <= 0 || bossOn) return false;
+  const left = HP_MARGIN + insets.left - 2 + besideCss + HUD_BAND_GAP_CSS_PX;
+  const right = pingButtonLeft(width, insets, k) / k - HUD_BAND_GAP_CSS_PX;
+  return right - left < waveCss;
 }
 
 /** Story 9.7a (H1): the plates' numbers (CSS px). The HP plate fills the HP block (`layoutHpBlock`). */
@@ -107,14 +154,19 @@ export function splitWaveLine(line: string): [string, string] {
  * (Story 9.7a: the HUD's face is a web font; a fallback measurement never stays the reserve). Stored in CSS px, so a
  * resize or DPR change moves them by < 1 px (inside the reserves' margins).
  */
-export function reportHudTextWidths(waveLineCss: number, hpTextCss: number, moneyCss: number): void {
+export function reportHudTextWidths(waveLineCss: number, hpTextCss: number, moneyCss: number, q1WaveCss = 0): void {
+  hudTextWidths.q1Wave = q1WaveCss;
   hudTextWidths.waveLine = waveLineCss;
   hudTextWidths.hpText = hpTextCss;
   hudTextWidths.money = moneyCss;
 }
 
 const waveLineW = (): number => Math.max(WAVE_LINE_RESERVE_CSS_PX, hudTextWidths.waveLine + 8);
-const hpRowW = (): number => Math.max(HP_BAR_W + 4, Math.max(HP_TEXT_RESERVE_CSS_PX, hudTextWidths.hpText + 4) + 8 + MAX_GEAR_ICONS * GEAR_ICON_STEP_CSS_PX);
+// Story 9.7d Q1: with the gear row under the bar, the row holds only the numbers and the chip (the gear row is narrower)
+const hpRowW = (): number =>
+  hudLive.gearBelow
+    ? Math.max(HP_BAR_W + 4, Math.max(HP_TEXT_RESERVE_CSS_PX, hudTextWidths.hpText + 4), 2 * HP_PLATE_PAD_X + MAX_GEAR_ICONS * HP_GEAR_STEP_CSS_PX)
+    : Math.max(HP_BAR_W + 4, Math.max(HP_TEXT_RESERVE_CSS_PX, hudTextWidths.hpText + 4) + 8 + MAX_GEAR_ICONS * GEAR_ICON_STEP_CSS_PX);
 const moneyW = (): number => Math.max(MONEY_RESERVE_CSS_PX, hudTextWidths.money + 2 * MONEY_PLATE_PAD_X + 2);
 
 /** The HP text exactly as HudScene draws it (Story 4.8: Burning / Acid). */
@@ -143,14 +195,14 @@ export function layoutHpBlock(insets: HudInsets, k: number, out: HudRect): HudRe
   out.x = (HP_MARGIN + insets.left - 2) * k;
   out.y = (HP_MARGIN + hudBandTop(insets.top) - 2) * k;
   out.w = (hpRowW() + 2) * k;
-  out.h = (2 + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT) * k;
+  out.h = (2 + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT + hpGearRowCss()) * k; // Story 9.7d Q1: + the gear row under the bar
   return out;
 }
 
 /** The money line under the HP row (its own short rect: re-review 3 RR3-2). */
 export function layoutMoneyLine(insets: HudInsets, k: number, out: HudRect): HudRect {
   out.x = (HP_MARGIN + insets.left - 2) * k;
-  out.y = (HP_MARGIN + hudBandTop(insets.top) + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT) * k;
+  out.y = (HP_MARGIN + hudBandTop(insets.top) + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT + hpGearRowCss()) * k; // Q1: under the gear row
   out.w = (moneyW() + 2) * k;
   out.h = (MONEY_GAP_PX + MONEY_PLATE_H_CSS_PX) * k; // Story 9.7a: the money plate (4 px under the HP plate)
   return out;
@@ -172,7 +224,7 @@ export function layoutHpBar(insets: HudInsets, k: number, out: HudRect): HudRect
   out.x = (HP_MARGIN + insets.left - 2) * k;
   out.y = (HP_MARGIN + hudBandTop(insets.top) - 2) * k;
   out.w = Math.max(HP_BAR_W + 4, hudLive.hpPlateW) * k;
-  out.h = (2 + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT) * k;
+  out.h = (2 + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT + hpGearRowCss()) * k; // Story 9.7d Q1
   return out;
 }
 
@@ -294,6 +346,7 @@ export const LOOT_ICON_GAP_CSS_PX = 6;
 export const WIDEST_LOOT_LINE = "WWWWWWWWWWWWWWWW found a bag!";
 
 const moneyScratch: HudRect = { x: 0, y: 0, w: 0, h: 0 };
+const hpBlockScratch: HudRect = { x: 0, y: 0, w: 0, h: 0 };
 
 /**
  * The loot line for a text `textW` px wide (unscaled, scaled px): icon + gap + text, centred on the
@@ -328,9 +381,20 @@ export function layoutLootLine(width: number, insets: HudInsets, k: number, text
   const money = layoutMoneyLine(insets, k, moneyScratch);
   out.h = fullH * out.scale;
   const icon = (LOOT_ICON_CSS_PX + LOOT_ICON_GAP_CSS_PX) * k * out.scale;
-  const touchesMoney = out.y < money.y + money.h + gap && money.y < out.y + out.h + gap;
-  const minLeft = touchesMoney ? money.x + money.w + gap : insets.left * k;
   const maxRight = width - insets.right * k;
+  let touchesMoney = out.y < money.y + money.h + gap && money.y < out.y + out.h + gap;
+  let minLeft = touchesMoney ? money.x + money.w + gap : insets.left * k;
+  // Story 9.7d Q1: the taller HP plate (gear row under the bar) can reach the line's height too: start right of it, or,
+  // where the line would shrink under 11 px there (568 × 320, a long name), go just under the plate
+  const hp = layoutHpBlock(insets, k, hpBlockScratch);
+  if (out.y < hp.y + hp.h + gap && hp.y < out.y + out.h + gap) {
+    if ((maxRight - (hp.x + hp.w + gap) - icon) / Math.max(1e-6, textW) >= LOOT_LINE_MIN_SCALE) minLeft = Math.max(minLeft, hp.x + hp.w + gap);
+    else {
+      out.y = hp.y + hp.h + gap;
+      touchesMoney = out.y < money.y + money.h + gap && money.y < out.y + out.h + gap;
+      minLeft = touchesMoney ? money.x + money.w + gap : insets.left * k;
+    }
+  }
   out.scale = Math.min(out.scale, Math.max(0, (maxRight - minLeft - icon) / Math.max(1e-6, textW)));
   out.w = icon + textW * out.scale;
   out.x = Math.min(Math.max(width / 2 - (out.w - icon) / 2 - icon, minLeft), maxRight - out.w); // the text centred when it fits

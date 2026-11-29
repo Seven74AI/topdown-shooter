@@ -1,5 +1,6 @@
 import { AMMO_MARGIN, NOTICE_WRAP_FRAC, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
 import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, TOAST_TEXT_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
+import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, hpGearBelow, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, type HudRect, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
 import { bannerParts, lootParts, newBannerParts } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
@@ -54,7 +55,7 @@ import type { InputRouter } from "../input/InputRouter";
 import { mixColor } from "../render/color";
 import { edgeArrow } from "../render/edgeArrow";
 import { BossHud } from "./BossHud";
-import { MAX_PLAYERS } from "@topdown/shared";
+import { BOSS_STATE, MAX_PLAYERS } from "@topdown/shared";
 import { COUNTDOWN_LIFT_M, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
 import { SLOT_COLORS, SLOT_COLOR_CSS } from "../render/playerColors";
 import { MATE_ARROW_CSS_PX, MATE_ARROW_MARGIN_CSS_PX, MATE_ARROW_OUTLINE_CSS_PX, MATE_CROSS_CSS_PX, MATE_CROSS_INSET_CSS_PX, MATE_CROSS_THICK_CSS_PX, MATE_DOWNED_SCALE, MATE_LABEL_INSET_CSS_PX, MATE_LABEL_PAD_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateMarkers } from "../render/teammateMarkers";
@@ -325,6 +326,11 @@ export class HudScene extends Phaser.Scene {
   /** Story 9.7a (H1): the HP plate's "HP", number and "/ max", and its status chip (Burning / Acid). */
   private hpLabel!: Phaser.GameObjects.Text;
   private hpText!: Phaser.GameObjects.Text;
+  /** Story 9.7d Q1: the max HP in the number's style (hidden; measures the numbers at full HP), the widest chip (CSS px), the gear row shown. */
+  private hpFullText!: Phaser.GameObjects.Text;
+  private chipWidestCss = 0;
+  private gearBelow = false;
+  private shownBossOn = false;
   private hpMaxText!: Phaser.GameObjects.Text;
   private hpChipText!: Phaser.GameObjects.Text;
   private hpPlate!: PlateView;
@@ -945,6 +951,10 @@ export class HudScene extends Phaser.Scene {
     this.shownBarPx = this.shownBarW = this.shownBarH = -1;
     this.hpLabel = this.h1Text(HP_LABEL_PX, "500", H1.label, 1).setOrigin(0, 0.5).setText("HP");
     this.hpText = this.h1Text(HP_NUM_PX, "600", H1.white, 0).setOrigin(0, 0.5);
+    this.hpFullText = this.h1Text(HP_NUM_PX, "600", H1.white, 0).setVisible(false); // Q1
+    this.gearBelow = false;
+    reportHpGearBelow(false); // a restarted run starts with the gear beside (module state)
+    document.documentElement.style.setProperty("--hud-gear-row", "0px");
     this.hpMaxText = this.h1Text(HP_LABEL_PX, "500", H1.label, 0).setOrigin(0, 0.5);
     this.hpChipText = this.h1Text(HP_LABEL_PX, "600", H1.burn, 1).setOrigin(0.5).setVisible(false);
     // Story 3.2: wallet and "+N" pops (Phaser reuses this scene: the old objects died at shutdown).
@@ -1140,6 +1150,8 @@ export class HudScene extends Phaser.Scene {
     this.hpMaxText.setText(" / 9999");
     this.hpChipText.setText("BURNING");
     const hp = this.hpLabel.width + 6 * k + this.hpText.width + this.hpMaxText.width + 8 * k + this.hpChipText.width + 12 * k;
+    this.chipWidestCss = this.hpChipText.width / k + 12; // Q1: "BURNING" is the wider chip
+    const q1Wave = this.wavePlateW(Q1_WAVE_LINE);
     const money = this.moneyText.setText(WIDEST_MONEY_TEXT).width;
     this.waveText.setText("");
     this.waveTail.setText("");
@@ -1147,7 +1159,7 @@ export class HudScene extends Phaser.Scene {
     this.hpMaxText.setText("");
     this.hpChipText.setText("");
     this.moneyText.setText("");
-    reportHudTextWidths(wave / k, hp / k, money / k);
+    reportHudTextWidths(wave / k, hp / k, money / k, q1Wave / k);
     this.shownHp = -1;
     this.shownMoney = -1;
     this.shownWave = -1;
@@ -2227,7 +2239,9 @@ export class HudScene extends Phaser.Scene {
       this.hpPlate.setVisible(!watching);
       this.shownHp = -1; // the chip and the gear follow on the redraw
     }
-    if (hp === this.shownHp && maxHp === this.shownMaxHp && burning === this.shownBurning && inAcid === this.shownAcid && gearMask === this.shownGearMask) return;
+    const bossOn = this.model.bossState !== BOSS_STATE.NONE; // Q1: the gear stays beside while the Behemoth is on
+    if (hp === this.shownHp && maxHp === this.shownMaxHp && burning === this.shownBurning && inAcid === this.shownAcid && gearMask === this.shownGearMask && bossOn === this.shownBossOn) return;
+    this.shownBossOn = bossOn;
     this.shownGearMask = gearMask;
     this.shownHp = hp;
     this.shownMaxHp = maxHp;
@@ -2261,11 +2275,24 @@ export class HudScene extends Phaser.Scene {
     const frames = gearIconFramesFor(this.model.gearIds, this.model.gearMask, this.gearFrames);
     let n = 0;
     while (!watching && n < this.gearIcons.length && frames[n] !== undefined) n++;
+    // Story 9.7d Q1 (pick A): the gear row goes under the bar when, beside the numbers (at full HP, with the widest
+    // chip), it would leave the wave line too little room (`hpGearBelow`); decided by the gear count and max HP only
+    const numbersCss = (this.hpLabel.width + 6 * k + this.hpFullText.setText(`${maxHp}`).width + this.hpMaxText.width) / k;
+    const below = hpGearBelow(this.scale.width, safe, k, hpPlateBesideCss(numbersCss, this.chipWidestCss, n), n, undefined, bossOn);
+    if (below !== this.gearBelow) {
+      this.gearBelow = below;
+      reportHpGearBelow(below);
+      document.documentElement.style.setProperty("--hud-gear-row", below ? `${HP_GEAR_ROW_CSS_PX}px` : "0px"); // the held chips (overlay.css) move down too
+      this.shownMoney = -1; // the money plate moves under the taller plate
+      this.shownWave = -1;
+    }
     const step = HP_GEAR_STEP_CSS_PX * k;
-    const w = Math.max((HP_BAR_W + 4) * k, cx + (n > 0 ? 8 * k + n * step - (step - HP_GEAR_ICON_CSS_PX * k) : 0) + pad - x);
-    const h = HP_PLATE_H * k;
+    const gearW = n > 0 ? 8 * k + n * step - (step - HP_GEAR_ICON_CSS_PX * k) : 0;
+    const w = Math.max((HP_BAR_W + 4) * k, cx + (below ? 0 : gearW) + pad - x, below ? 2 * pad + gearW - 8 * k : 0);
+    const h = (HP_PLATE_H + (below ? HP_GEAR_ROW_CSS_PX : 0)) * k;
     this.hpPlate.place(x, y, w, h, k).setVisible(!watching);
-    this.drawGear(x + w - pad, rowY, n);
+    if (below) this.drawGear(x + pad + gearW - 8 * k, y + (HP_BAR_Y + HP_BAR_H1 + 4) * k + (HP_GEAR_ICON_CSS_PX * k) / 2, n); // the row under the bar, from its left
+    else this.drawGear(x + w - pad, rowY, n);
     // the bar: dark track, the fill (the HP rule's colour, a shade down its height), a sheen, 25 HP segments
     const bx = x + pad;
     const by = y + HP_BAR_Y * k;
@@ -2323,7 +2350,7 @@ export class HudScene extends Phaser.Scene {
       // Story 9.7a (H1): amber on its own plate, 4 px under the HP plate (`layoutMoneyLine`).
       const safe = this.insets;
       const x = (HP_MARGIN + safe.left - 2) * k;
-      const y = (HP_MARGIN + hudBandTop(safe.top) - 2 + HP_PLATE_H + MONEY_GAP_PX) * k;
+      const y = (HP_MARGIN + hudBandTop(safe.top) - 2 + HP_PLATE_H + (this.gearBelow ? HP_GEAR_ROW_CSS_PX : 0) + MONEY_GAP_PX) * k; // Q1: under the gear row
       const h = MONEY_PLATE_H_CSS_PX * k;
       this.moneyText.setText(`$${m.money}`).setPosition(x + MONEY_PLATE_PAD_X * k, y + h / 2).setVisible(!m.watching);
       this.moneyPlate.place(x, y, this.moneyText.width + 2 * MONEY_PLATE_PAD_X * k, h, k).setVisible(!m.watching);
