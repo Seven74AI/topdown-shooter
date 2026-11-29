@@ -86,24 +86,16 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 
 > Please don't implement stories; only deploy and report. On the VPS, read `docs/deploy.md` (the "What runs there right now" part includes what you found), do First-time setup step 2 (back up and freeze the current site) **before** pulling, then `git fetch && git checkout master && git pull --ff-only` in `/root/topdown-shooter`, and follow the doc from the top (it backs up the current setup first, replaces the old `topdown-shooter.service` static site with the Docker Compose stack via `deploy/deploy.sh`, and lists the checks: `https://hordes.sevend.io/api/health` 200, cache headers, `/j/ABCD` 200, a foreign-origin WebSocket refused with 403, two browsers creating and joining a game). If anything fails, use the rollback in the doc. Report every check's result back.
 
-## 7. Next steps for the new session (updated 2026-11-29 08:30 UTC, handover mid-9.7)
+## 7. Next steps for the new session (updated 2026-11-29 11:40 UTC)
 
-**2026-11-29 08:35: main session is now session_01CgLgPXGa58NPVQN3eCo1m4** (both builders told to report there). Also running: page 5 menus proposal (session_01CgLgPVFRonmDBjrGdszthX, branch `proposal-9-7-p5`) and page 6 Results proposal (session_01CgLgPTtaQadYhnvqjAVnR7, branch `proposal-9-7-p6`), both docs-only, publishing artifacts for the designer's pick.
+**Story 9.7 UI art: 9.7a–g all merged** (master green). This session: 9.7e shop S1 (#62), 9.7f Results RS1 team first (#63, replaced RS2 at the designer's word), 9.7d HUD rules R1–R3 + Q1 + D1–D4 (#64), 9.7g menus P1 + MF1–MF7 + G1 + G3 HUD hidden during the vote (#65). Every pick is in `docs/art/photoreal-decisions.md` › "UI art (Story 9.7)". Comparison page for G1/G2: claude.ai/artifact/1cFxsNKSjkAqP9eJtGqahK.
+- **Left in 9.7 (umbrella `9-7-ui-art` still in-progress):** ping icons (in-world, `render/pingArt.ts`), Settings / Account / Report / district sheet were not on page 5 (they picked up the P1 header via shared `.ph-*`). Ask the designer whether they want a page for them or call 9.7 done.
+- **Audio, waiting on the designer's pick:** sound proposal page claude.ai/artifact/Ljb63Lrn4L2fKkZhTfZw8f (`docs/audio/proposals/sounds.html`): ambience AM1/AM2/AM3 + rain RN1/RN2, weapons WS1/WS2, zombies ZS1/ZS2 (recommended AM1, RN2, WS1, ZS2). The maker session session_01CgLgPU8ofWQLMuzFGHztXq can become the 9.8 / 9.10 builder. Then 9.9 music.
+- **Then A:** deploy (overdue: migrations 0008–0010, Epics 9 / 12 / 13a, FX, 9.7) and a game night (10.9), then 10.8.
 
-**Two builders are RUNNING right now, each in its own cloud session. They report with send_message to their parent: the OLD session (session_01CgLgPWfvV4EpcMQcFkQ9vR), not you.** First thing: send each of them a message with your own session id ("report to session <your id> from now on, this overrides earlier instructions; ack"), or watch their PRs and `list_events`.
-- **9.7d** — session_01CgLgPXGQ9gumxMe7jtv513 (the builder of 9.7a–c), branch `story-9-7d`: layout rules R1 (DANGER marker steps inward past ☰/ping/swap/medkit), R2 (loot line under a centre banner), R3 (one bottom-centre lane for notices), plus **Q1 = A** (gear row under the HP bar when room is short; picture `docs/art/9-7-hud/hpq.html`). Closes the two HUD-overlap entries in deferred-work.
-- **9.7e** — session_01CgLgPTuJZTJvMdKbuXspeH, branch `story-9-7e`: shop cards + gear/consumable icons in **S1 Field plates**, fixes F1–F4, F5 Pistol icon; it will propose wording for **F6** (Tactical flashlight card's empty stat line) → ask the designer.
-When each hands back: fresh light review in its own session → fixes → narrow re-review (max 2 rounds) → merge with a merge commit → mark the story done (docs commit) → check master CI → archive the sessions.
+Open items with owners: `_bmad-output/implementation-artifacts/deferred-work.md` (new: "From Story 9.7 (2026-11-29, main session)").
 
-**Done in the 2026-11-29 session:**
-- **C, tidy-up:** 7.13 (PR #57) → **Epic 7 done 13/13**; red-once tests lagLine / deviceTokens A1 / D11 fixed with deterministic repros (PR #58).
-- **B, Story 9.7 UI art** (pages under `docs/art/9-7-hud/`, every pick in `docs/art/photoreal-decisions.md` › "UI art (Story 9.7)"): page 1 HUD **H1** → 9.7a (PR #59) with **Ready centred**; page 2 build mode **B1**, steel ✕ → 9.7b (PR #60); page 3 messages **M1** → 9.7c (PR #61), rules **R1–R3 OK**, the five decay-stage lines OK; page 4 shop **S1 + F1–F4** → 9.7e (running); Q1 **A** → 9.7d (running).
-
-**Next (B):** 9.7 page 5 menus (lobby, vote, survivor editor, unlocks, training: already Lumen LF5; photoreal pictures/icons) and page 6 Results (one fixed order + layout test; owns deferred 7.13 L2 item name clamped at 568 and the "Rookie bonus × 2" badge over a 7-digit TOTAL). Make each as a proposal page drawn in code (the page kit: `docs/art/9-7-hud/src/hud.ts` + `build.mjs`; real game frames via Playwright with the HUD camera hidden: `window.__game.scene.getScene('Hud').cameras.main.setVisible(false)`; dev cheats panel `button.dev-gear`), ask the designer for a code, then build. Then the audio groups 9.8 / 9.10 / 9.9 (a page of sounds to listen to). **Then A:** deploy (overdue: migrations 0008–0010, Epics 9 / 12 / 13a, FX, 9.7) and a game night (10.9), then 10.8.
-
-Open items with owners: `_bmad-output/implementation-artifacts/deferred-work.md` (new: "From Story 7.13", "From Story 9.7b", "From Story 9.7c", RunRoom.ping P4 second sighting).
-
-Process (AGENTS.md): PRs + CI gate; docs-only straight to master; builders/reviewers in their own cloud sessions; fresh review per story, max 2 narrow re-review rounds (past that the main session checks the fix itself); check master CI after every merge; archive finished sessions; show visual changes as zoomed side-by-side crops of the same frame (send them with SendUserFile).
+Process (AGENTS.md): PRs + CI gate; docs-only straight to master (but scripts under docs/ must sit under eslint ignores, §2); builders/reviewers in their own cloud sessions reporting with send_message to the main session's id; fresh review per story, max 2 narrow re-review rounds; check master CI after every merge; archive finished sessions; avoid editing sprint-status on master while builders run (every branch then conflicts on it).
 
 ## 8–9. Designer preferences and environment gotchas
 
