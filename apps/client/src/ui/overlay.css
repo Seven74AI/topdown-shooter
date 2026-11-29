@@ -793,7 +793,7 @@ p.in-run-menu__title {
   filter: brightness(1.25);
 }
 
-.shop__panel--cards .shop__reroll {
+.shop__panel--cards .shop__head .shop__reroll {
   color: var(--h1-amber);
   padding-bottom: 4px;
 }
@@ -808,7 +808,7 @@ p.in-run-menu__title {
   background: var(--h1-amber);
 }
 
-.shop__panel--cards .shop__reroll--short {
+.shop__panel--cards .shop__head .shop__reroll--short {
   color: rgba(240, 166, 64, 0.5);
 }
 

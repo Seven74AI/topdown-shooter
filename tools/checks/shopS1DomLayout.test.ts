@@ -152,6 +152,9 @@ describe.skipIf(!pw)("Story 9.7e: the S1 shop in a real browser (F1–F4, 14 px,
               const r = btn.getBoundingClientRect();
               if (r.width > 0 && (r.width < 44 - 0.5 || r.height < 44 - 0.5)) out.push("button under 44 px: " + btn.className + " " + r.width.toFixed(1) + "×" + r.height.toFixed(1));
             }
+            // review L1: the REROLL label is amber (the H1 head button rule must not turn it white)
+            const rr = document.querySelector(".shop__reroll");
+            if (rr && getComputedStyle(rr).color !== "rgb(240, 166, 64)") out.push("L1 REROLL label not amber: " + getComputedStyle(rr).color);
             const texts = [...document.querySelectorAll(".shop *")].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim() !== ""));
             minFont = Math.min(minFont, ...texts.map((e) => parseFloat(getComputedStyle(e).fontSize)));
             // F4
