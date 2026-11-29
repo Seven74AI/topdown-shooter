@@ -64,12 +64,14 @@ export interface DangerPlace {
   fh: number;
   /** Review M1: bit i set = the panel stepped past `keep[i]` (the last call; HudScene keeps one slot per button). */
   stepped: number;
+  /** Re-review RR1-M1: the same for the attack plate (its own hold; never the panel's). */
+  plateStepped: number;
   /** Story 9.7d D4: the attack plate's place (w = 0: no plate this call). */
   plate: AttackPlace;
 }
 
 export function newDangerPlace(): DangerPlace {
-  return { x: 0, y: 0, fx: 0, fy: 0, fw: 0, fh: 0, stepped: 0, plate: { qx: 0, qy: 0, x: 0, y: 0, w: 0, h: 0 } };
+  return { x: 0, y: 0, fx: 0, fy: 0, fw: 0, fh: 0, stepped: 0, plateStepped: 0, plate: { qx: 0, qy: 0, x: 0, y: 0, w: 0, h: 0 } };
 }
 
 function footprint(out: DangerPlace, pw: number, ph: number, ca: number, sa: number, room: number): void {
@@ -125,8 +127,12 @@ export function placeDangerPanel(
   else pl.w = 0;
   const gap = DANGER_BUTTON_GAP_CSS_PX * k;
   const hold = DANGER_HOLD_CSS_PX * k;
+  // re-review RR1-M1: one memory per rect — the panel's hold follows only the panel's hits, the plate's only the plate's
+  // (a plate resting inside a button's hold margin must not keep the panel's hold on)
   const was = out.stepped;
+  const wasPlate = out.plateStepped;
   let now = 0;
+  let nowPlate = 0;
   // R1: step inward (toward the screen's middle) past each button it touches; a step can bring it onto another one, so
   // repeat (at most once per button)
   for (let pass = 0; pass <= n; pass++) {
@@ -135,10 +141,12 @@ export function placeDangerPanel(
       const r = keep[i] as HudRect;
       if (r.w <= 0 || r.h <= 0) continue;
       const g = (was >> i) & 1 ? gap + hold : gap; // review M1: held a little longer once stepped past
+      const gp = (wasPlate >> i) & 1 ? gap + hold : gap;
       const hitPanel = out.fx < r.x + r.w + g && r.x - g < out.fx + out.fw && out.fy < r.y + r.h + g && r.y - g < out.fy + out.fh;
-      const hitPlate = plate && pl.x < r.x + r.w + g && r.x - g < pl.x + pl.w && pl.y < r.y + r.h + g && r.y - g < pl.y + pl.h;
+      const hitPlate = plate && pl.x < r.x + r.w + gp && r.x - gp < pl.x + pl.w && pl.y < r.y + r.h + gp && r.y - gp < pl.y + pl.h;
       if (!hitPanel && !hitPlate) continue;
-      now |= 1 << i;
+      if (hitPanel) now |= 1 << i;
+      if (hitPlate) nowPlate |= 1 << i;
       const rightSide = out.x >= w / 2;
       // inward only (a hit inside the hold margin alone never pushes it back out); the more inward of the two rects' steps
       let dx = 0;
@@ -158,5 +166,6 @@ export function placeDangerPanel(
     if (!moved) break;
   }
   out.stepped = now;
+  out.plateStepped = nowPlate;
   return out;
 }

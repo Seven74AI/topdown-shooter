@@ -1679,20 +1679,9 @@ describe("Story 9.7d D4: the attack plate steps past the buttons with the DANGER
               }
             }
           }
-          // no flip-flop with the plate (the M1 sweep)
-          const ls = hudFrameCssSize("slam");
-          const lw = ls.w * PANEL_SCALE * K;
-          const lh = ls.h * PANEL_SCALE * K;
+          // no flip-flop with the plate (the M1 sweep; re-review RR1-M1: every plate, and a stateful ±0.005° jitter at
+          // every jump a stateless or a stateful 0.01° sweep finds — a jump back is a flip-flop, at most one jump allowed)
           const JUMP = 40 * K;
-          const thresholds: number[] = [];
-          let prev = place(0, newDangerPlace(), lw, lh).x;
-          for (let c = 1; c <= 36000; c++) {
-            const x = place(c / 100, newDangerPlace(), lw, lh).x;
-            if (Math.abs(x - prev) > JUMP) thresholds.push(c / 100);
-            prev = x;
-          }
-          // a flip-flop is a jump back: every jump in one sweep (or one jitter run) must go the same way (two buttons
-          // stepped past on neighbouring 0.01° bearings make two jumps the same way, a 2-frame slide)
           const reversals = (xs: number[]): number => {
             let sign = 0;
             let n = 0;
@@ -1705,20 +1694,79 @@ describe("Story 9.7d D4: the attack plate steps past the buttons with the DANGER
             }
             return n;
           };
-          for (const t of thresholds) {
+          let jitters = 0;
+          for (const kind of ["slam", "charge", "throw"] as const) {
+            const ls = hudFrameCssSize(kind);
+            const lw = ls.w * PANEL_SCALE * K;
+            const lh = ls.h * PANEL_SCALE * K;
+            type DP = ReturnType<typeof newDangerPlace>;
+            const clone = (o: DP): DP => ({ ...o, plate: { ...o.plate } });
+            const jitter = (t: number, o: DP, how: string): void => {
+              const xs: number[] = [];
+              for (let f = 0; f < 40; f++) xs.push(place(t + (f % 2 ? 0.005 : -0.005), o, lw, lh).x);
+              let n = 0;
+              for (let f = 1; f < xs.length; f++) if (Math.abs((xs[f] as number) - (xs[f - 1] as number)) > JUMP) n++;
+              expect(n, `${kind} ${t}° ±0.005° for 40 frames (${how}): one jump at most`).toBeLessThanOrEqual(1);
+              jitters++;
+            };
+            // stateful sweeps up and down (as a player circling the boss): at every jump, jitter from that exact state
             for (const dir of [1, -1]) {
-              const out = newDangerPlace();
-              const xs: number[] = [place(t - dir * 0.5, out, lw, lh).x];
-              for (let c = -50; c <= 50; c++) xs.push(place(t + (dir * c) / 100, out, lw, lh).x);
-              expect(reversals(xs), `slam ${t}° swept ${dir > 0 ? "up" : "down"}: never jumps back`).toBe(0);
+              const st = newDangerPlace();
+              let prevS = place(dir > 0 ? 0 : 360, st, lw, lh).x;
+              for (let c = 1; c <= 36000; c++) {
+                const t = dir > 0 ? c / 100 : 360 - c / 100;
+                const before = clone(st);
+                const xs = place(t, st, lw, lh).x;
+                if (Math.abs(xs - prevS) > JUMP) jitter(t, before, dir > 0 ? "swept up" : "swept down");
+                prevS = xs;
+              }
             }
-            const out = newDangerPlace();
-            const xs: number[] = [place(t, out, lw, lh).x];
-            for (let f = 0; f < 40; f++) xs.push(place(t + (f % 2 ? 0.005 : -0.005), out, lw, lh).x);
-            expect(reversals(xs), `slam ${t}° ±0.005° for 40 frames: never jumps back`).toBe(0);
+            // the stateless thresholds: a sweep across each never jumps back
+            const jumps: number[] = [];
+            let prev = place(0, newDangerPlace(), lw, lh).x;
+            for (let c = 1; c <= 36000; c++) {
+              const x = place(c / 100, newDangerPlace(), lw, lh).x;
+              if (Math.abs(x - prev) > JUMP) jumps.push(c);
+              prev = x;
+            }
+            for (const c of jumps) {
+              const t = c / 100;
+              for (const dir of [1, -1]) {
+                const out = newDangerPlace();
+                const xs: number[] = [place(t - dir * 0.5, out, lw, lh).x];
+                for (let q = -50; q <= 50; q++) xs.push(place(t + (dir * q) / 100, out, lw, lh).x);
+                expect(reversals(xs), `${kind} ${t}° swept ${dir > 0 ? "up" : "down"}: never jumps back`).toBe(0);
+              }
+            }
           }
-          expect(thresholds.length, "the sweep finds the thresholds (the check bites)").toBeGreaterThan(0);
+          expect(jitters, "the sweeps find the jumps (the check bites)").toBeGreaterThan(0);
         }));
+  it("re-review RR1-M1 repro: 640 × 360, insets 44/44/0/21, 336.61° ±0.005°, every plate + its 5 px bar: never alternates", () =>
+    withInset(BASE_INSET, () => {
+      for (const [w, h, deg] of [[640, 360, 336.61], [800, 360, 337.53], [800, 360, 344.57], [844, 390, 343.92], [844, 390, 350.78]] as const) {
+        const keep = (modes(w, h).wave ?? []).filter((b) => b.id === "menu" || b.id === "ping" || b.id === "swap" || b.id === "consumable");
+        const ps = hudFrameCssSize("danger");
+        const mk = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
+        for (const kind of ["slam", "charge", "throw"] as const) {
+          const ls = hudFrameCssSize(kind);
+          const at = (d: number, out: ReturnType<typeof newDangerPlace>): number => {
+            const a = (d * Math.PI) / 180;
+            bossMarker(BOSS_STATE.WARNING, 0, w / 2 + Math.cos(a) * w * 3, h / 2 + Math.sin(a) * h * 3, w, h, MARKER_MARGIN_CSS_PX * K, mk);
+            return placeDangerPanel(mk.x, mk.y, mk.angle, w, h, INSET, K, ps.w * PANEL_SCALE * K, ps.h * PANEL_SCALE * K, keep, keep.length, out, ls.w * PANEL_SCALE * K, ls.h * PANEL_SCALE * K, 5 * K).x;
+          };
+          // reached by a 0.01° sweep from 3.4° below and from 3.4° above (the reviewer's flip came from above), then jitter
+          for (const side of [-1, 1]) {
+            const out = newDangerPlace();
+            for (let q = 340; q >= 1; q--) at(deg + side * q * 0.01, out);
+            const xs: number[] = [];
+            for (let f = 0; f < 60; f++) xs.push(at(deg + (f % 2 ? 0.005 : -0.005), out));
+            let n = 0;
+            for (let f = 1; f < xs.length; f++) if (Math.abs((xs[f] as number) - (xs[f - 1] as number)) > 40 * K) n++;
+            expect(n, `${w}x${h} ${deg}° ${kind} (from ${side > 0 ? "above" : "below"}): jumps`).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }));
   it("the plate rule matches BossHud's: beside the panel toward the centre, above / below when the centre is more that way", () => {
     const o = newDangerPlace().plate;
     // a panel at the right edge, mid-height: the plate to its left
