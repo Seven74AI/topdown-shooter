@@ -271,7 +271,16 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   The info lines sit on one H1 plate (glass ~0.78 so the selected building shows through) right-aligned above the bar,
   Oswald 15 / 14 px, so they fit in two lines at 568 × 320. The placement title is a plate "WOOD BARRICADE  $40" (price
   amber) with a "×6 LEFT" chip; the undo disc keeps its amber time ring. Positions and sizes unchanged. No changes asked.
-- **Next pages** (same H1 language): ~~2 build mode~~ (action bar, build panel and I1 icons, repair panel, undo chip);
+- **Page 3, messages and warnings: M1 Plate banner** (designer 2026-11-29, "M1 and plz center the ready button"; page
+  claude.ai/artifact/D2Rv6ZJtDs68hkb2k9nNwB, version 1). Over M2 Title card and M3 Top ribbon. A centre message is one H1
+  plate: a kicker in steel caps ("STAGE 2 OF 5", "EVENT", 14 px tracked), the title in Oswald 26 px (white; amber for an
+  event you can use), one plain line of what it means (15 px), an amber accent line at the foot for events. Never wraps
+  badly at 568 × 320. The loot line and notices use small H1 plates. The Behemoth's P1 banner and DANGER marker stay as
+  they are. Layout rules R1 (DANGER steps inward past the HUD buttons), R2 (loot line under a centre banner) and
+  R3 (one bottom-centre lane for notices): proposed, **not yet confirmed** by the designer.
+- **Ready button centred on the screen** (designer 2026-11-29, same message): today and on page 1 it sits centred left of
+  the build cluster (`READY_SHIFT_LEFT`); it moves to the screen's centre. Built in Story 9.7a.
+- **Next pages** (same H1 language): ~~2 build mode~~; ~~3 messages and warnings~~ (action bar, build panel and I1 icons, repair panel, undo chip);
   3 messages and warnings (banners, toasts, loot line, boss bar, edge markers; owns the two HUD overlaps in
   deferred-work); 4 shop cards C3, gear and consumable icons; 5 menus (lobby, vote, editor, unlocks, training);
   6 Results in its fixed order with a layout test (also owns 7.13 L2: the item name clamped at 568 × 320, and the
