@@ -318,7 +318,11 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   checks raised from 11); MF4 the squashed lobby share link dropped (Copy / Share cover it); MF5 editor swatch row and
   Head tiles show they scroll (fade + "›"); MF6 Progress shows it scrolls ("▾ N more" chip + fade); MF7 Start and the vote
   join the Lumen kit. Ping icons (in-world, `render/pingArt.ts`), Settings, Account, Report and the district sheet were not
-  on the page. Built in Story 9.7g.
+  on the page. Built in Story 9.7g. During the build (designer 2026-11-29, after the comparison page
+  claude.ai/artifact/1cFxsNKSjkAqP9eJtGqahK): **G1 a** a host who is not ready gets READY as the amber main action (then
+  Start, once it can start: one amber action per state); **G2 / G3** "Ok to hide everything": while the evac vote is up the
+  whole in-play HUD is hidden (HP, money, wave line, Ready, build tiles, shop, swap; nothing moves during the vote, 6.11 D4)
+  except ☰ (to leave) and teammates' name tags, and the vote banner goes back to the page's top position.
 - **Page 6, Results: RS1 Debrief sheet, team first + F1–F5** (designer 2026-11-29, "RS1 but move the team stat between
   the header and run reward", said in the 9.7f builder session, confirmed to the main session "Yes all"; this REPLACES the
   earlier "Ok" to RS2; page claude.ai/artifact/13HNxetqqGigDuKFZGmvuw, `docs/art/9-7-hud/results.html`). One H1 plate:
