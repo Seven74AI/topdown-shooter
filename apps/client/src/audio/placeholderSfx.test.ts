@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 describe("unlockAudio", () => {
   it("resumes when suspended or interrupted, never when running or closed; audioContextIfRunning follows the state", async () => {
     let resumes = 0;
+    let suspends = 0; // Story 9.8a review L1: hidden / pagehide suspend the context
     let silentStarts = 0; // Story 9.8a: the 1-sample unlock buffer, only while not running
     class FakeCtx {
       static last: FakeCtx | null = null;
@@ -27,8 +28,16 @@ describe("unlockAudio", () => {
         resumes++;
         return Promise.resolve();
       }
+      suspend() {
+        suspends++;
+        return Promise.resolve();
+      }
     }
-    (globalThis as { window?: unknown }).window = { AudioContext: FakeCtx };
+    const docListeners: Record<string, () => void> = {};
+    const winListeners: Record<string, () => void> = {};
+    const doc = { hidden: false, addEventListener: (ev: string, fn: () => void) => (docListeners[ev] = fn) };
+    (globalThis as { document?: unknown }).document = doc;
+    (globalThis as { window?: unknown }).window = { AudioContext: FakeCtx, addEventListener: (ev: string, fn: () => void) => (winListeners[ev] = fn) };
     const { unlockAudio, audioContextIfRunning } = await import("./placeholderSfx");
     expect(audioContextIfRunning()).toBe(null); // never creates one
     expect(FakeCtx.last).toBe(null);
@@ -50,6 +59,29 @@ describe("unlockAudio", () => {
       expect(silentStarts - startsBefore, state).toBe(expected);
       expect(audioContextIfRunning() !== null, state).toBe(state === "running");
     }
+    // Review L1: hidden → suspended (only when running); visible → resumed; pagehide → suspended.
+    c.state = "running";
+    doc.hidden = true;
+    docListeners.visibilitychange?.();
+    expect(suspends).toBe(1);
+    c.state = "suspended";
+    docListeners.visibilitychange?.(); // already suspended: no second suspend, and no resume while hidden
+    expect(suspends).toBe(1);
+    let r = resumes;
+    doc.hidden = false;
+    docListeners.visibilitychange?.();
+    expect(resumes - r).toBe(1);
+    c.state = "running";
+    r = resumes;
+    docListeners.visibilitychange?.(); // visible and running: nothing
+    expect(resumes - r).toBe(0);
+    winListeners.pagehide?.();
+    expect(suspends).toBe(2);
+    c.state = "closed";
+    doc.hidden = true;
+    docListeners.visibilitychange?.();
+    expect(suspends).toBe(2);
     delete (globalThis as { window?: unknown }).window;
+    delete (globalThis as { document?: unknown }).document;
   });
 });

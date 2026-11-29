@@ -110,7 +110,10 @@ function context(): AudioContext | null {
   const Ctor = (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
   if (!Ctor) return null;
   ctx = new Ctor();
-  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibleResume);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onPageVisibility);
+    if (typeof window.addEventListener === "function") window.addEventListener("pagehide", onPageHide);
+  }
   master = ctx.createGain();
   master.gain.value = sfxMasterGain(getSettings().sfxVolume);
   master.connect(ctx.destination);
@@ -159,11 +162,21 @@ export function unlockAudio(): void {
   }
 }
 
-/** Story 9.8a: coming back to the tab resumes a context iOS interrupted (a call, Siri, the lock screen). */
-function onVisibleResume(): void {
-  if (ctx && typeof document !== "undefined" && !document.hidden && ctx.state !== "running" && ctx.state !== "closed") {
+/**
+ * Story 9.8a: hidden (the lock screen, an app switch) → the context is suspended, so nothing (ambience, the boss loop)
+ * keeps playing under iOS's "playback" session (review L1); visible again → resumed, which also resumes a context iOS
+ * interrupted (a call, Siri). Leaving the page (pagehide) suspends it too.
+ */
+function onPageVisibility(): void {
+  if (!ctx || typeof document === "undefined" || ctx.state === "closed") return;
+  if (document.hidden) {
+    if (ctx.state === "running") void ctx.suspend().catch(() => {});
+  } else if (ctx.state !== "running") {
     void ctx.resume().catch(() => {});
   }
+}
+function onPageHide(): void {
+  if (ctx && ctx.state === "running") void ctx.suspend().catch(() => {});
 }
 
 function burst(c: AudioContext, at: number, durS: number, gain: number, filterHz: number): void {
