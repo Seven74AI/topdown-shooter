@@ -313,3 +313,39 @@ Each fix is its own commit on story-9-7d.
   banner showing. After a kill, the gear row comes back when the bar has faded.
 - Held for the designer: open questions 1–3 and reviewer L1 (the attack plate in R1's footprint).
 - Checks after the fixes: `hudLayout.test.ts` + `tools/checks` green, 404 tests. tsc and eslint clean.
+
+### Designer answers built (2026-11-29: D1 b, D2 b, D3 a, D4 a)
+
+- **D1 + D2** (`c65f617`; one commit because both use the same HUD → GameScene hold flag):
+  - **D1:** `lootLineWaits` (pure). The loot line waits when, laid out under the banner, it would still reach the
+    survivor's 48 px. HudScene hides it.
+  - **D2:** `noticeWaits` (pure). A notice whose lane spot comes within 6 px of the centre banner waits, hidden.
+  - **The hold:** HudScene writes `hudModel.toastWaiting`. GameScene restarts the loot line's timer while it waits;
+    `ToastQueue.current(now, held)` keeps the front toast and restarts its time. So nothing is dropped, and each line
+    gets its full time once shown.
+  - **Tests:**
+    - "Story 9.7d D1", 6 sizes × 3 insets × 7 banners × 3 name lengths: a line that doesn't wait keeps the 48 px and
+      stays off the banner; the tall banner at 568 makes it wait.
+    - The R3 test now requires every logged banner overlap to wait.
+    - The `toastQueue` hold test: 1.9 s held, then a full 3 s, then the next toast.
+  - **Note:** the real 3-line decay plate is 83 px tall at 568 × 320, so D2 only triggers for taller banners (a stacked
+    kicker with a wrapped line). The crop forces one.
+- **D3:** unchanged (gear beside while the boss is on: the bar until it fades, or the arrival banner; L4).
+- **D4** (`129c537`): `placeAttackPlate` (in `dangerPanel.ts`) is now the one rule for the SLAM / CHARGE / THROW plate.
+  - `placeDangerPanel` lays out the plate and its time bar with the panel and steps both past ☰ / ping / swap /
+    quick-use, with the same 8 px hold.
+  - The plate's side is judged from the panel's place before the step. Without that, a panel stepped past the middle at
+    568 flipped its plate back onto swap.
+  - **Tests:** "Story 9.7d D4" at the R1 sizes × insets:
+    - Every 0.1° bearing with each plate: neither the panel nor the plate touches a button.
+    - Threshold sweeps (0.01° both ways, ±0.005° jitter): never a jump back. A panel stepping past swap and then
+      quick-use on neighbouring bearings makes two jumps the same way, a 2-frame slide.
+    - With the hold set to 0, 18 of 25 cases fail.
+- **Crops** (568 × 320, `docs/art/9-7-hud/verify/`):
+  - `d1-loot-waits-568` → `d1-loot-after-banner-568`
+  - `d2-notice-waits-568-insets` → `d2-notice-after-banner-568-insets`: 44/44/0/21 insets set on the safe-area probe;
+    the stacked banner forced.
+  - `d4-slam-plate-off-swap-568` and `-b2`: bearings 0° and −20°, a forced SLAM telegraph.
+- **Seen in the D2 crop, pre-existing, not changed:** a wide M1 banner at 568 × 320 with insets is drawn over swap and
+  the Shop chip (it is not pressable; `layoutBanner` keeps off the top band only).
+- **Merged master** (`d47f9ce`): the only conflict was sprint-status (keep both lines).
