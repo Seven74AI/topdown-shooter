@@ -92,11 +92,14 @@ interface Case {
   readonly meta?: boolean;
   readonly rookie?: boolean;
   readonly city?: string;
+  /** Review N1: no weapon-unlock hint either (an online run where the items / unlocks group is empty). */
+  readonly noUnlock?: boolean;
 }
 const LONG = ["Maximilian_Rex12", "WWWWWWWWWWWWWWWW", "Anastasia-Bérénic", "Kowalski_Jr_1990"];
 const CASES: readonly Case[] = [
   { name: "plainest (practice solo, wipe in wave 2)", names: ["You"], kills: 14, earned: 120, total: 0, newTotal: 0, endless: false, ending: "wiped", practice: true, wave: 2 },
   { name: "busiest (4 long names, 7-digit money and totals, rookie, items + a long find, unlocks, nudge, city code)", names: LONG, kills: 99999, earned: 9_999_999, total: 1_311_900, newTotal: 1_234_567, endless: false, ending: "extracted", nudge: true, meta: true, rookie: true, city: "K7QX" },
+  { name: "online wipe, nothing found or unlocked (review N1)", names: ["Mo", "Ana"], kills: 31, earned: 260, total: 30, newTotal: 290, endless: false, ending: "wiped", wave: 3, noUnlock: true },
   { name: "short names", names: ["Mo", "Ana", "Kit", "Lu"], kills: 212, earned: 1840, total: 500, newTotal: 1240, endless: false, ending: "extracted", rookie: true },
   { name: "worst endless (16 × W names, 7-digit money and totals, lost)", names: ["WWWWWWWWWWWWWWWW", "MMMMMMMMMMMMMMMM", "Anastasia-Bérénic", "QQQQQQQQQQQQQQQQ"], kills: 99999, earned: 9_999_999, total: 1_311_900, newTotal: 1_234_567, endless: true, ending: "lost", rookie: true },
 ];
@@ -130,7 +133,7 @@ const SHOW = `
         waveCount: 10, endlessWaveCount: k.endless ? 32767 : 0, rookie: !!k.rookie, total: k.total, newTotal: k.newTotal,
         ending: k.endless ? "quit" : "extracted", leftWave: k.endless ? 47 : 0,
         ...(k.nudge ? { nudge: true } : {}),
-        lockedUsed: { unlockId: "grenade_launcher", name: "Grenade Launcher", price: 500 },
+        ...(k.noUnlock ? {} : { lockedUsed: { unlockId: "grenade_launcher", name: "Grenade Launcher", price: 500 } }),
         ...(k.meta ? {
           newItems: [{ key: "head:fire", name: "Firefighter helmet", reason: "survived wave 5" }, { key: "head:laurel", name: "Laurel wreath", reason: "extracted with all four standing" }],
           loot: { wave: 9, key: "pack:cat", name: "Cat in the backpack" },
@@ -300,7 +303,7 @@ describe.skipIf(!pw)("Story 9.7f (RS1 team first, Story 9.7 AC 3): the Results l
             expect(r.y).toBeGreaterThanOrEqual(0);
           }
           // the fixed order (only the sections this Results has; an empty group takes no space)
-          const want = RESULTS_ORDER.filter((s) => s !== "items" || c.meta || !c.practice);
+          const want = RESULTS_ORDER.filter((s) => s !== "items" || c.meta || !(c.practice || c.noUnlock));
           expect(m.order).toEqual(want);
           expect(m.clamped, m.clamped.join("\n")).toEqual([]); // 7.13 L2
           expect(m.shortNames, m.shortNames.join("\n")).toEqual([]); // F1
@@ -316,7 +319,10 @@ describe.skipIf(!pw)("Story 9.7f (RS1 team first, Story 9.7 AC 3): the Results l
           }
           expect(m.primary).toBe("Back to lobby");
           expect(m.totalCovered).toBe(""); // the owned bug: nothing on the 7-digit TOTAL
-          expect(m.unlock).toBe("You used the Grenade Launcher: unlock it for 500"); // Story 7.4 K7
+          if (c.noUnlock) {
+            expect(m.groups).toEqual(["supplies"]); // review N1: the empty items / unlocks group takes no space
+            expect(m.unlock).toBe("");
+          } else expect(m.unlock).toBe("You used the Grenade Launcher: unlock it for 500"); // Story 7.4 K7
           if (c.meta) {
             expect(m.items).toEqual(["New item: Firefighter helmet", "New item: Laurel wreath", "Found in wave 9: Cat in the backpack"]);
             expect(m.districts).toEqual(["Unlocked: District 2coming soon"]);
