@@ -73,6 +73,13 @@ code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padd
   <p class="lede">Stories 9.8 (ambience and the three volume buses) and 9.10 (weapon and zombie sounds). Every sound on this page is made in code while you listen, the same way the game makes them: nothing is a recording, nothing was bought. <b>Now</b> is what the game plays today, at today's level (dashed buttons; many are quieter than the takes, e.g. the Pistol at −25 dB against −12 dB). Each take has a code; pick one per section by its code, with changes if you like.</p>
   <p class="lede">Headphones help for the left/right placement in the busy wave. Tap a button to play; the bar at the bottom stops everything and shows the level (amber = the safety limiter is working). The two small grey numbers under a button: the loudest instant / the loudest 0.4 s, in dB below full scale (0 = the maximum; −10 is clearly loud, −30 is quiet).</p>
 
+  <div class="panel">
+    <h3>Start here: sound test</h3>
+    <p>Tap once: you should hear a 1 s beep. On an iPhone, sound plays even with the silent switch on; turn the volume up with the side buttons. If you hear nothing, send the line that appears under the button.</p>
+    <div class="btns" style="--n:1"><div class="cell"><button type="button" class="play big" id="soundtest"><span class="code">Sound test</span><span class="sub">1 s beep at 440 Hz</span></button></div></div>
+    <p id="testinfo" class="lede">Audio not started yet (it starts on your first tap).</p>
+  </div>
+
   <!-- A -->
   <h2>A · Ambience, 9.8</h2>
   <p>One loop per decay stage, 12 s, seamless, crossfading over 3 s when the stage changes (as in the game today). Stage 3 gets its own Breakdown loop for the first time. The rain is a separate bed under the loop: drizzle in stages 1–2, heavy from stage 3, none in the ash style.</p>

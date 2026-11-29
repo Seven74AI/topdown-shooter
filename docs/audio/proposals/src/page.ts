@@ -28,17 +28,72 @@ let ctx: AudioContext | null = null;
 let G: Graph | null = null;
 let analyser: AnalyserNode | null = null;
 const vol = { music: 1, sfx: 1, amb: 1 };
-function engine(): Graph {
+// iOS: Web Audio follows the ring/silent switch unless the page is a "playback" session. Two fixes, both made
+// inside the tap: navigator.audioSession.type = "playback" (iOS 17+), and a looping silent <audio> element,
+// which makes WebKit treat the page's sound as media. Nothing audio is created before the first tap.
+let sessionSet = "not available";
+let silentEl: HTMLAudioElement | null = null;
+function silentWavUrl(): string {
+  const n = 4000, rate = 8000; // 0.5 s of 8-bit silence
+  const b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const w = (o: number, t: string) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
+  b.fill(128, 44);
+  let bin = ""; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i] as number);
+  silentBlob = URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+  return "data:audio/wav;base64," + btoa(bin);
+}
+let silentBlob = "";
+/** Call first thing in every tap handler (synchronously, inside the gesture). */
+function unlock(): void {
+  try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) { nav.audioSession.type = "playback"; sessionSet = "playback"; }
+  } catch { sessionSet = "refused"; }
+  try {
+    if (!silentEl) {
+      silentEl = document.createElement("audio");
+      silentEl.setAttribute("playsinline", ""); silentEl.setAttribute("webkit-playsinline", "");
+      silentEl.loop = true; silentEl.preload = "auto"; silentEl.src = silentWavUrl();
+    }
+    // the data: URL first; if the page's sandbox refuses it, the same bytes as a blob: URL
+    if (silentEl.paused) void silentEl.play().catch(() => { if (silentEl && silentBlob && silentEl.src !== silentBlob) { silentEl.src = silentBlob; void silentEl.play().catch(() => {}); } });
+  } catch { /* the silent element is only a helper */ }
   if (!ctx) {
-    ctx = new AudioContext({ latencyHint: "interactive" });
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    ctx = new Ctor({ latencyHint: "interactive" });
     analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
     analyser.connect(ctx.destination);
     G = buildGraph(ctx, analyser);
     meter();
   }
-  if (ctx.state !== "running") void ctx.resume();
+  if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {}); // "suspended" or iOS "interrupted"
+  // the classic WebKit unlock: play a 1-sample silent buffer inside the gesture
+  const one = ctx.createBuffer(1, 1, ctx.sampleRate), s = ctx.createBufferSource();
+  s.buffer = one; s.connect(ctx.destination); s.start(0);
+}
+function engine(): Graph {
+  unlock();
   return G as Graph;
 }
+// any tap anywhere (and coming back to the tab) re-resumes a context iOS interrupted (a call, Siri, the lock screen)
+for (const ev of ["touchend", "pointerup", "keydown"]) document.addEventListener(ev, () => { if (ctx && ctx.state !== "running") unlock(); }, { capture: true, passive: true });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {}); });
+function soundTest(btn: HTMLElement): void {
+  unlock();
+  const c = ctx as AudioContext;
+  const t = c.currentTime + 0.05;
+  const o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = 440;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.02); g.gain.setValueAtTime(0.3, t + 0.95); g.gain.linearRampToValueAtTime(0.0001, t + 1);
+  o.connect(g).connect((G as Graph).master); o.start(t); o.stop(t + 1.05);
+  btn.classList.add("on"); setTimeout(() => btn.classList.remove("on"), 1100);
+  const show = () => { $("#testinfo").textContent = `Audio: ${c.state} · ${c.sampleRate} Hz · iOS sound session: ${sessionSet} · helper audio: ${silentEl && !silentEl.paused ? "playing" : "not playing"}`; };
+  show(); setTimeout(show, 400);
+  setNow("Sound test: 1 s beep at 440 Hz");
+}
+
 interface Clip { g: GainNode; end: number; btn?: HTMLElement }
 const clips = new Set<Clip>();
 const timers = new Set<number>();
@@ -221,6 +276,7 @@ function ambButton(take: Take | "Now", stage: Stage, label: string): HTMLElement
   b.type = "button"; b.dataset.amb = take + ":" + stage;
   b.addEventListener("click", () => {
     if (b.classList.contains("on")) { stopAmbience(1); setNow(""); return; }
+    unlock(); // inside the tap (iOS), before the deferred start below
     b.disabled = true;
     setTimeout(() => { // let the "on" state paint before a first-time synthesis (~0.1–0.4 s on a phone)
       playAmbience(stageLoops(take, stage), `${take} · ${label} (loops; tap again to stop)`);
@@ -234,6 +290,7 @@ function ambButton(take: Take | "Now", stage: Stage, label: string): HTMLElement
   return wrap;
 }
 function walk(take: Take | "Now", btn: HTMLElement): void {
+  unlock();
   stopAll();
   btn.classList.add("on");
   STAGES.filter((s) => s.id !== "collapse_ash").forEach((s, i) => {
@@ -312,6 +369,7 @@ function build(): void {
     $("#busy-table").innerHTML = `<div class="scroll"><table><thead><tr><th>When</th><th>Warning</th><th>ZS1 over the crowd</th><th>ZS2 over the crowd</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   $("#stopall").addEventListener("click", stopAll);
+  $("#soundtest").addEventListener("click", () => soundTest($("#soundtest")));
   document.addEventListener("visibilitychange", () => { if (document.hidden) stopAll(); });
 }
 build();
