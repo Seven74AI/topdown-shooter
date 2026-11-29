@@ -4,7 +4,7 @@ baseline_commit: a7725f3
 
 # Story 7.13: Epic 7 leftovers (B18/B19, Wear it)
 
-Status: review
+Status: done
 
 <!-- Created 2026-11-29 by gds-create-story from the real code (master a7725f3). -->
 
@@ -132,3 +132,11 @@ Source: `_bmad-output/planning-artifacts/epics.md` › Story 7.13 (added 2026-11
 **After the RR1-L1 fix:** `npm run gate:fast` ✔ (588 files / 5,629 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 48 ✔.
 
 **After the L1 fix:** `npm run gate:fast` ✔ (588 files / 5,623 tests passed, 8 / 58 skipped; release:check ✔); touched tests (`lobbyStore`, `lobbyStore.reconnect`, `wearItStore`, `wearItWiring`) 42 ✔.
+
+### Main session close-out (2026-11-29)
+
+- Past the re-review cap (2 rounds), the RR2-L1 fix c2489ed was checked by the main session: diff read (the held look is
+  sent only while it equals `lookNow()` = `deviceLook.get()`); `lobbyStore.test.ts`, `wearItWiring.test.ts`,
+  `wearItStore.test.ts` 40/40 on the PR tree; with the check removed, the new RR2-L1 test fails (1 of 23).
+- PR #57 merged as 3295803 (head 69867ef, CI run 46214789927 green). L2 (item name clamped at 568 × 320) and RR2-L2 (late
+  Wear it answer, last wins) are in deferred-work, owners 9.7 Results page and the next wearItStore change.
