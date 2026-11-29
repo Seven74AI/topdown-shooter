@@ -145,10 +145,10 @@ Claude (builder session, Story 9.7g).
 ### Notes for the merge
 
 - **Shared selectors added / changed in `overlay.css`:**
-  - Added `--h1-*` variables (same names and values as 9.7e's `.shop__panel--cards`) plus `--p1-red`, `--p1-ticks`,
-    `--p1-glass`, `--p1-plate`, `--p1-amber`, `--p1-shadow`, `--p1-well`, declared on `.start-screen, .lobby, .menu.ph,
-    .menu.se, .evac` (the new block right before the lobby section). When 9.7e lands, both sets can be hoisted to one
-    `:root` block; nothing here reads 9.7e's scope.
+  - **One `--h1-*` set on `:root`** (after merging master with 9.7e): the shop's copy on `.shop__panel--cards` (same names
+    and values) was removed and the shop reads the shared one (`shopS1DomLayout`, `shopArtAtlas`, `shopBorrowedDomLayout`
+    green). Added beside it: `--p1-red`, `--p1-ticks`, `--p1-glass`, `--p1-plate`, `--p1-amber`, `--p1-shadow`, `--p1-well`
+    (the block right before the lobby section).
   - Changed shared rules: `.ph-btn` (font 13 → 14 px; look unchanged), `.ph-btn__main` / `__sub` (14 px), `.ac-line`
     and `.ac-link` (12 → 14 px), `.ph-head` (2 px plate border; Account headers use it), `.ph-title` (layout only) + new
     `.menu .ph-title` (Oswald 26 px, the size the hub renders; review L2) and `.menu.ph.ac .ph-title` (Account keeps its

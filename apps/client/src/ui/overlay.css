@@ -704,14 +704,7 @@ p.in-run-menu__title {
  * the head buttons and the column's rows are the same plate. Sizes: ui/sizes.ts (the grid template is set inline).
  */
 .shop__panel--cards {
-  --h1-face: rgba(17, 19, 22, 0.9);
-  --h1-frame-a: #6b727b;
-  --h1-frame-b: #262a2f;
-  --h1-tick: #a7aeb6;
-  --h1-label: #9ba4ae;
-  --h1-white: #f2f4f6;
-  --h1-amber: #f0a640;
-  --h1-font: Oswald, "Arial Narrow", system-ui, sans-serif;
+  /* the --h1-* plate variables: one shared set on :root (Story 9.7g's block, before the lobby section) */
   position: relative;
   box-sizing: border-box; /* F1: height 100% includes the padding (content-box ran 10 px past the screen) */
   width: min(880px, 100%);
@@ -1628,17 +1621,13 @@ p.in-run-menu__title {
 
 /*
  * Story 9.7g (designer pick P1 "Field plates" on every menu, 2026-11-29; approved code docs/art/9-7-hud/src/menus.ts › P1):
- * the H1 plate in CSS for Start, the lobby, the evac vote, the survivor editor and the Progress hub. The same variable
- * names and values as the shop's S1 (Story 9.7e, `--h1-*`), scoped to the menu roots. A plate = charcoal glass in a
+ * the H1 plate in CSS for Start, the lobby, the evac vote, the survivor editor and the Progress hub. The `--h1-*` set is
+ * the ONE set for the shop's S1 (Story 9.7e) and the menus, on :root; `--p1-*` builds on it. A plate = charcoal glass in a
  * gunmetal bevel lit from the upper left (a padding-box face over a border-box gradient), the two corner ticks as
  * background layers (no ::before / ::after taken), a soft shadow down-right. The screen's one main action is the amber
  * plate; a meaning band sits at a button's foot (Leave red, the selected tab amber). Pictures lie in a dark asphalt well.
  */
-.start-screen,
-.lobby,
-.menu.ph,
-.menu.se,
-.evac {
+:root {
   --h1-face: rgba(17, 19, 22, 0.9);
   --h1-frame-a: #6b727b;
   --h1-frame-b: #262a2f;
