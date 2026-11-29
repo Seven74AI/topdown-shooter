@@ -123,13 +123,13 @@ describe("lobbyView", () => {
 });
 
 /** A fake SDK room: just what lobbyStore uses. */
-function fakeRoom() {
+function fakeRoom(roomId = "ABCD") {
   const handlers = new Map<string, (m: unknown) => void>();
   let onLeave: (() => void) | undefined;
   const players = new Map<string, PlayerStateView>([["p0", player(0, "Ana")]]);
   const state = { phase: "lobby" as RunPhase, hostSlot: 0, players };
   const room = {
-    roomId: "ABCD",
+    roomId,
     state,
     send: vi.fn(),
     leave: vi.fn(async () => 1000),
@@ -291,6 +291,33 @@ describe("lobbyStore", () => {
     await tick();
     expect(g.raw.send).not.toHaveBeenCalledWith(C2S.LOBBY_SET_LOOK, expect.anything());
     lobbyStore.leave();
+  });
+
+  it("Story 7.13 review L1: a seat recovered in the SAME room after a drop on Results keeps the held look; another room doesn't", async () => {
+    for (const next of ["ABCD", "WXYZ"] as const) {
+      const f = fakeRoom("ABCD");
+      let changed: () => void = () => {};
+      lobbyStore.attach(f.room, { watch: (_r, on) => ((changed = on), () => {}), onLost: vi.fn(), onPhase: vi.fn() });
+      f.message(S2C.RUN_JOINED, { playerId: "p0", slot: 0, tickRateHz: 20 });
+      f.state.phase = "results";
+      changed();
+      await tick();
+      lobbyStore.setLookOnLobby("v1|head:riot");
+      f.drop(); // the socket drops on Results (detach), then the seat comes back (Story 8.1: enterRoom → attach)
+      const g = fakeRoom(next);
+      g.state.phase = "results";
+      let changed2: () => void = () => {};
+      lobbyStore.attach(g.room, { watch: (_r, on) => ((changed2 = on), () => {}), onLost: vi.fn(), onPhase: vi.fn() });
+      g.message(S2C.RUN_JOINED, { playerId: "p0", slot: 0, tickRateHz: 20 });
+      changed2();
+      await tick();
+      g.state.phase = "lobby";
+      changed2();
+      await tick();
+      const sent = g.raw.send.mock.calls.filter((c) => c[0] === C2S.LOBBY_SET_LOOK);
+      expect(sent, next).toEqual(next === "ABCD" ? [[C2S.LOBBY_SET_LOOK, { look: "v1|head:riot" }]] : []);
+      lobbyStore.leave();
+    }
   });
 
   it("waits for the first full state and reports a lost connection", async () => {

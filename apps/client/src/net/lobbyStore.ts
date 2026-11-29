@@ -179,8 +179,12 @@ class LobbyStore {
   private snapshot: LobbySnapshot = EMPTY;
   /** Review M4: Save and quit's answer timeout. */
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Story 7.13 (W6): a look worn on Results, sent when the room is next in the lobby. */
-  private lookOnLobby: string | null = null;
+  /**
+   * Story 7.13 (W6): a look worn on Results, sent when that room is next in the lobby. Keyed by room id so a recovered
+   * seat in the SAME room keeps it (review L1: a drop on Results detaches before the reattach); dropped by a consented
+   * Leave and by attaching a different room.
+   */
+  private lookOnLobby: { roomId: string; look: string } | null = null;
   private unwatch: (() => void) | null = null;
   private readonly listeners = new Set<Listener>();
   /** Story 8.1: the current room's link (watchdog, drop, takeover); null without `rejoin`. */
@@ -230,6 +234,7 @@ class LobbyStore {
   /** Follows a joined room. Call right after the join resolves, before `run.joined` can arrive. */
   attach(room: RunConnection, { watch, onLost, onPhase, fight, rejoin, onRecovered }: AttachOptions): void {
     this.detach();
+    if (this.lookOnLobby?.roomId !== room.roomId) this.lookOnLobby = null; // review L1: the same room (a recovered seat) keeps it
     this.room = room;
     this.joined = null;
     runContext.roomId = room.roomId; // Story 10.6
@@ -252,8 +257,8 @@ class LobbyStore {
         clientLog.note("phase", { phase, room: room.roomId });
         onPhase(phase);
         // Story 7.13 (W6): a look worn from Results reaches my lobby card as soon as the room is back in the lobby
-        if (phase === "lobby" && this.lookOnLobby !== null) {
-          const look = this.lookOnLobby;
+        if (phase === "lobby" && this.lookOnLobby?.roomId === room.roomId) {
+          const { look } = this.lookOnLobby;
           this.lookOnLobby = null;
           room.send(C2S.LOBBY_SET_LOOK, { look });
         }
@@ -405,7 +410,7 @@ class LobbyStore {
     if (this.room && this.get().phase === "lobby") {
       this.lookOnLobby = null;
       this.setLook(look);
-    } else if (this.room) this.lookOnLobby = look;
+    } else if (this.room) this.lookOnLobby = { roomId: this.room.roomId, look };
   }
 
   /** Story 7.7: the host picks the run's district (the server checks host, lobby and the open rule). */
@@ -452,6 +457,7 @@ class LobbyStore {
     const room = this.room;
     const linkDown = linkStore.get().status !== "ok"; // Story 7.2: a socket being reconnected can't carry run.leave
     this.link?.close(true); // Story 8.1: a takeover landing after this Leave is left too, never adopted
+    this.lookOnLobby = null; // Story 7.13: a Leave is for good
     this.detach();
     this.set(EMPTY);
     seatStore.clear(); // Story 8.1: a Leave is for good (consented): a reload must not take the seat back
@@ -461,7 +467,6 @@ class LobbyStore {
   }
 
   private detach(): void {
-    this.lookOnLobby = null;
     if (this.saveTimer !== null) clearTimeout(this.saveTimer);
     this.saveTimer = null;
     if (saveQuitStore.get() !== "saved") saveQuitStore.set("idle");
