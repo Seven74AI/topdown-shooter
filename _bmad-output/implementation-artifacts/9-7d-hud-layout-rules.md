@@ -103,6 +103,23 @@ notices were set on the HUD model.
 - One bug was found in the browser and fixed. `layoutBossBanner` returns its own object, so BossHud's banner rect was
   the bar's. The loot line went under the bar, behind the banner art. The rect is now copied.
 
+### Perf (`?stress=150`, release builds of master c2c635d and this branch 6964e55, 4 cores, software WebGL, 3 rounds)
+
+| CPU | target | avg FPS (rounds) | mean | p95 ms | load |
+| --- | --- | --- | --- | --- | --- |
+| 1× | master | 17.1 / 16.6 / 17.2 | 17.0 | 66.7 / 66.8 / 66.7 | 1.7–3.2 |
+| 1× | branch | 16.5 / 16.1 / 15.9 | 16.2 | 66.7 / 66.8 / 83.3 | 1.6–2.5 |
+| 4× | master | 10.8 / 11.0 / 10.5 | 10.8 | 116.7 / 116.6 / 116.7 | 1.7–2.2 |
+| 4× | branch | 10.6 / 10.1 / 10.4 | 10.4 | 116.6 / 116.7 / 116.7 | 1.5–2.0 |
+
+- FPS is within 2 of master; the load at the start was 3.8 (the gate had just finished).
+- One branch p95 round is one frame step worse (66.7 → 83.3 ms). p95 is quantised to frame steps, and 9.7c's A/A run showed
+  the same step between a build and itself.
+- Per frame now:
+  - The notice lane runs only while a notice shows (pure, no allocation).
+  - The DANGER panel's keep rects are 4 reused rects.
+  - Q1 decides only when the HP plate redraws.
+
 ### Open questions (for the designer, via the main session)
 
 1. **R2 on short screens:** under a 2–3-line M1 banner (decay stages) at 568 × 320 and 800 × 360, "just under the
