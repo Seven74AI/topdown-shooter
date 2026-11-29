@@ -163,7 +163,7 @@ Claude (builder session, Story 9.7e).
 ## Senior Developer Review (AI)
 
 Reviewer: fresh agent (light review: Acceptance Auditor + edge cases), 2026-11-29, on `story-9-7e` 46e1703 merged locally
-with `origin/master` ef1fed4 (merge not pushed). **Verdict: APPROVE** (no high / medium; two lows and two nits for the
+with `origin/master` ef1fed4 (merge not pushed). **Verdict: APPROVE** (no high / medium; three lows and one nit for the
 main session to land or defer).
 
 ### Checks run
@@ -199,9 +199,17 @@ main session to land or defer).
   first render the art state is "idle", so `artFor` returns today's icon; the effect then sets "loading" (no re-render),
   and the relit picture replaces the old icon when the image lands; a store update during loading blanks the box
   instead. Fix: treat "idle" like "loading" in `artFor` (or call `loadShopArt()` before rendering).
-- **N2 (nit) the F4 cue's gradient covers the last visible row's price** at 568×320 (Medkit "$60" half hidden; the page
-  shows it clear above the cue). Accept, or give `.shop__always` 26 px bottom padding instead of the cue's
-  `margin-top: -26px` (re-run the F4 test).
+- **L3 (low; was N2, raised after the main session's extra check) the F4 cue's fade covers a visible row's price / name**
+  — `apps/client/src/ui/overlay.css:1020-1034` (`.shop__more`: sticky, `margin-top: -26px`, gradient to 0.98). Measured
+  at scroll 0 (cue 26 px at the column's foot), overlap with the column's content:
+  568×320: Medkit row (fully inside the column) — its price "$60" 17.1 of 18.4 px under the cue, icon 13.1 / 32 px;
+  640×360 and 800×360: Grenades row (already cut by the column's foot) — name 19.5 / 19.5 px, price 4.3 / 18.4 px;
+  667×375: Grenades name 14.9 / 19.5 px; 844×390: Grenades name 15.7 / 19.5 px, price 8.3 / 18.4 px; 1280×720 and
+  1920×1080: no cue, nothing covered. No button is blocked (`pointer-events: none`; the rows stay tappable). Impact: at
+  568 the only fully visible consumable's price is unreadable until the player scrolls; the page S1 shows it clear above
+  the cue. Fix: reserve the cue's height instead of overlapping (`.shop__always { padding-bottom: 26px }` /
+  `scroll-padding-bottom`, drop `margin-top: -26px`) or shorten the fade to the cue's own text box; re-run
+  `shopS1DomLayout` (its F4 checks use the column's bottom) and re-measure at 568.
 
 ### E8-A3 claim checks
 
