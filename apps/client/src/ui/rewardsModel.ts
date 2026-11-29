@@ -60,7 +60,7 @@ export interface ItemRow {
   readonly kind: "new" | "found" | "collector" | "team" | "lost";
   /** The whole game line ("Found in wave 9: Cat in the backpack"): the row's text for tests and screen readers. */
   readonly text: string;
-  /** Story 9.7f (RS2, 7.13 L2): the line split at its first ": " — the small kicker ("Found in wave 9", "" none)… */
+  /** Story 9.7f (7.13 L2; review L2: set per row from its parts, never by splitting `text`): the small kicker ("Found in wave 9", "" none)… */
   readonly kicker: string;
   /** …and the name ("Cat in the backpack"), drawn on its own line(s), never clamped. */
   readonly name: string;
@@ -82,29 +82,21 @@ export const COLLECTOR_TEXT = "Collector: you have every surprise item";
 /** B33 (designer override): the finder's bank failed (worded like `REWARDS_TEXT.failed`). */
 export const LOOT_FAILED_TEXT = "Couldn't save the bag's item";
 
-/** Story 9.7f (RS2, 7.13 L2): "Found in wave 9: Cat in the backpack" → kicker "Found in wave 9", name "Cat in the backpack"; a line without ": " is all name. */
-export function splitItemLine(text: string): { kicker: string; name: string } {
-  const i = text.indexOf(": ");
-  return i < 0 ? { kicker: "", name: text } : { kicker: text.slice(0, i), name: text.slice(i + 2) };
-}
-type RowIn = Omit<ItemRow, "kicker" | "name">;
-const row = (r: RowIn): ItemRow => ({ ...r, ...splitItemLine(r.text) });
-
 /** Groups 2 and 3 from the message (Stories 7.7, 7.11, 7.12). `nameOf(slot)` = the Results table's name. */
 export function metaRows(rewards: RunRewards, nameOf: (slot: number, seatId?: string) => string): { items: ItemRow[]; unlocks: UnlockRow[] } {
   const items: ItemRow[] = [];
-  for (const n of rewards.newItems ?? []) items.push(row({ kind: "new", text: `New item: ${n.name}`, sub: n.reason ? `(${n.reason})` : "", key: n.key, big: false, slot: -1 }));
+  for (const n of rewards.newItems ?? []) items.push({ kind: "new", text: `New item: ${n.name}`, kicker: "New item", name: n.name, sub: n.reason ? `(${n.reason})` : "", key: n.key, big: false, slot: -1 });
   const l = rewards.loot;
   // B33 (designer override 2026-11-25): my bank failed → the bag's item is lost; said in 7.2's "Couldn't save" words and style
-  if (l && rewards.status === "failed") items.push(row({ kind: "lost", text: LOOT_FAILED_TEXT, sub: `(found in wave ${l.wave})`, key: null, big: true, slot: -1 }));
-  else if (l) items.push(row(l.key === null ? { kind: "collector", text: COLLECTOR_TEXT, sub: "", key: null, big: true, slot: -1 } : { kind: "found", text: `Found in wave ${l.wave}: ${l.name}`, sub: "", key: l.key, big: true, slot: -1 }));
+  if (l && rewards.status === "failed") items.push({ kind: "lost", text: LOOT_FAILED_TEXT, kicker: "", name: LOOT_FAILED_TEXT, sub: `(found in wave ${l.wave})`, key: null, big: true, slot: -1 });
+  else if (l) items.push(l.key === null ? { kind: "collector", text: COLLECTOR_TEXT, kicker: "Collector", name: "you have every surprise item", sub: "", key: null, big: true, slot: -1 } : { kind: "found", text: `Found in wave ${l.wave}: ${l.name}`, kicker: `Found in wave ${l.wave}`, name: l.name, sub: "", key: l.key, big: true, slot: -1 });
   const t = rewards.teamLoot;
   if (t) {
     const slot = playerSlotOf(t.playerId);
     // PR #9 review L1: matched on the finder's SEAT — whoever sits in that slot now may be someone else (a removed
     // finder's slot reused): no seat in the run with that id → "A teammate". A message without a seat id: by slot (7.12).
     const who = (slot >= 0 && slot < 4 ? nameOf(slot, t.seatId) : "") || "A teammate";
-    items.push(row(t.key === null ? { kind: "team", text: `${who} found the bag`, sub: "(Collector: they have every surprise item)", key: null, big: false, slot: slot < 4 ? slot : -1 } : { kind: "team", text: `${who} found: ${t.name}`, sub: `(wave ${t.wave})`, key: t.key, big: false, slot: slot < 4 ? slot : -1 }));
+    items.push(t.key === null ? { kind: "team", text: `${who} found the bag`, kicker: "", name: `${who} found the bag`, sub: "(Collector: they have every surprise item)", key: null, big: false, slot: slot < 4 ? slot : -1 } : { kind: "team", text: `${who} found: ${t.name}`, kicker: `${who} found`, name: t.name, sub: `(wave ${t.wave})`, key: t.key, big: false, slot: slot < 4 ? slot : -1 });
   }
   const unlocks: UnlockRow[] = (rewards.newDistricts ?? []).map((d) => {
     const playable = PROGRESSION.districts.find((x) => x.id === d.id)?.playable === true;

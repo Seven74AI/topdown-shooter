@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PROGRESSION, type RunRewards } from "@topdown/shared";
-import { RESULTS_ORDER, REWARD_GROUPS, REWARDS_TEXT, RW_BTN_H, RW_BTN_W, RW_CUE_H, RW_MAX_W, RW_REPORT_W, RW_TEXT_PX, layoutResults, rewardsView, scrollCue, splitItemLine, type Box } from "./rewardsModel";
+import { RESULTS_ORDER, REWARD_GROUPS, REWARDS_TEXT, RW_BTN_H, RW_BTN_W, RW_CUE_H, RW_MAX_W, RW_REPORT_W, RW_TEXT_PX, layoutResults, rewardsView, scrollCue, type Box } from "./rewardsModel";
 
 /** Story 7.2 (AC 5, brief 26, R9): the Run rewards panel's content and the Results layout. */
 const msg = (over: Partial<RunRewards> = {}): RunRewards => ({
@@ -144,11 +144,16 @@ describe("Story 9.7f: the Rookie bonus line (F4), the item line split (7.13 L2),
     expect(rewardsView(msg(), true, 2207).rookieX).toBe("");
   });
 
-  it("7.13 L2: a line splits at its first ': ' into kicker and name; a line without one is all name", () => {
-    expect(splitItemLine("Found in wave 9: Cat in the backpack")).toEqual({ kicker: "Found in wave 9", name: "Cat in the backpack" });
-    expect(splitItemLine("New item: Riot helmet")).toEqual({ kicker: "New item", name: "Riot helmet" });
-    expect(splitItemLine("Couldn't save the bag's item")).toEqual({ kicker: "", name: "Couldn't save the bag's item" });
-    expect(splitItemLine("Ana found: A: B")).toEqual({ kicker: "Ana found", name: "A: B" });
+  it("7.13 L2 / review L2: kicker and name come from each row's parts (a ':' in a player name never splits it); text stays the whole line", () => {
+    const base = msg();
+    const v = rewardsView({ ...base, newItems: [{ key: "head:riot", name: "Riot helmet", reason: "first extraction" }], loot: { wave: 9, key: "pack:cat", name: "Cat in the backpack" }, teamLoot: { playerId: "p1", wave: 7, key: "pack:teddy", name: "Teddy bear" } }, true, 2207, undefined, () => "Bo: K");
+    expect(v.items.map((i) => [i.kicker, i.name, i.text])).toEqual([
+      ["New item", "Riot helmet", "New item: Riot helmet"],
+      ["Found in wave 9", "Cat in the backpack", "Found in wave 9: Cat in the backpack"],
+      ["Bo: K found", "Teddy bear", "Bo: K found: Teddy bear"],
+    ]);
+    const lost = rewardsView({ ...base, status: "failed", loot: { wave: 6, key: "head:cone", name: "Traffic cone" } }, true, 2207).items[0];
+    expect([lost?.kicker, lost?.name]).toEqual(["", "Couldn't save the bag's item"]);
   });
 
   it("F3: 'none' when it fits, 'more' while more is below, 'end' at the bottom", () => {
