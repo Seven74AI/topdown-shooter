@@ -1,6 +1,6 @@
 # Story 9.7a: In-play HUD in H1 (Lumen field plates)
 
-Status: review
+Status: done
 
 First slice of Story 9.7 (UI art): the **in-play HUD group only**, in the designer's pick **H1 Lumen field plates**
 (`docs/art/photoreal-decisions.md` › "UI art (Story 9.7), 2026-11-29": "H1", no changes asked).
@@ -220,3 +220,10 @@ Light review (one checker) of PR #59 on the merged tree, 2026-11-29: **APPROVE**
 - tools/checks/hudPlatesWiring.test.ts (new, review L2)
 - docs/art/photoreal-decisions.md (Ready centred)
 - _bmad-output/implementation-artifacts/sprint-status.yaml, 9-7a-in-play-hud-h1.md
+
+### Main session close-out (2026-11-29)
+
+- The last follow-up (5498c77: L-a source check in `tools/checks/hudPlatesWiring.test.ts`, test-only) was checked by the
+  main session (diff read). PR #59 merged as b5f9397 (CI run 46219636980 green).
+- Open with the designer: Q1 (HP plate at 568 × 320 with Burning + 4–5 gear: wave line 11.6–12.5 px). If "A", it goes
+  into Story 9.7b.
