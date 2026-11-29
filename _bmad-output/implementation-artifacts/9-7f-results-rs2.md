@@ -8,7 +8,7 @@
 > written; where they say "left / right plate", read "one plate, in the order above". F1–F5 and the two owned bugs are
 > unchanged.
 
-Status: review
+Status: done
 
 Sixth slice of Story 9.7 (UI art): the **Results screen**, in the designer's pick **RS2 Two plates + F1–F5**
 (`docs/art/photoreal-decisions.md` › "Page 6, Results", 2026-11-29, "Ok" to the recommendation; page
@@ -245,3 +245,9 @@ b81a17a N4, 2f97fe9 L4, a8363d0 N1, 30f51d2 N3. I tried to break each fix. No fr
 Playwright probes on Vite port 5391.
 
 **Not verified:** real phones. Whether the rewards arrive after Results shows on a real server (I assume they do on a wipe).
+
+### Main session close-out (2026-11-29)
+
+- Pick: RS1 Debrief sheet, team first (designer, said in the builder session, confirmed to the main session "Yes all"); replaces the earlier RS2 "Ok". Story 9.7 AC 3's order updated in epics.md.
+- Review: CHANGES (4 lows) → fixed; narrow re-review 1: fixes hold, but N3 (plate hugs its content) caused RR1-L1 (cue on a fitting Results) and RR1-L2 (buttons jump when rewards arrive). Main session's call: revert N3 (94fe314, exact `git revert` of 30f51d2; empty plate at 1920×1080 accepted as a nit) + a DOM assert that no cue shows when content fits (3b78aa5, fails with N3 re-applied). Checked by the main session (diff read, PR CI green on 3bac070) instead of a second round (AGENTS §3).
+- Merged PR #63 with a merge commit (d70e8da).

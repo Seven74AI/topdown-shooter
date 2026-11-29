@@ -136,3 +136,9 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   stacked pair (wave cleared + stage + down → only the down plate, the stage plate is lost).
 - **Pending designer answers (not built):** page 3 layout rules R1–R3; Q1 (HP plate at 568 with Burning + 4–5 gear);
   the five decay-stage lines are shipped as the builder wrote them, awaiting the designer's OK.
+
+## From Story 9.7 (2026-11-29, main session)
+
+- **9.7d note 2 (low, pre-existing) · wide M1 banner over swap / Shop chip:** at 568 × 320 with insets a wide centre banner draws over the swap button and the Shop chip (not pressable; `layoutBanner` keeps off the top band only). Owner: next HUD layout pass (or the 9.7 close-out).
+- **9.7g B2 (designer option) · lobby portraits not relit:** a static relight costs 56–96 ms per player on the main thread; portraits sit in the asphalt well instead. Relight in the worker if the designer wants the page's look. Owner: designer to ask.
+- **9.7f N3 (nit, accepted) · empty Results plate at 1920 × 1080:** the full-height plate leaves ~200 px empty above the foot on big screens; hugging the content made the buttons jump when rewards arrive (reverted). Owner: none unless the designer asks.
