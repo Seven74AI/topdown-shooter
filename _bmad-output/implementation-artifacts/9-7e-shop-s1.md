@@ -167,7 +167,7 @@ Claude (builder session, Story 9.7e).
 ## Senior Developer Review (AI)
 
 Reviewer: fresh agent (light review: Acceptance Auditor + edge cases), 2026-11-29, on `story-9-7e` 46e1703 merged locally
-with `origin/master` ef1fed4 (merge not pushed). **Verdict: APPROVE** (no high / medium; two lows and two nits for the
+with `origin/master` ef1fed4 (merge not pushed). **Verdict: APPROVE** (no high / medium; three lows and one nit for the
 main session to land or defer).
 
 ### Checks run
@@ -203,9 +203,17 @@ main session to land or defer).
   first render the art state is "idle", so `artFor` returns today's icon; the effect then sets "loading" (no re-render),
   and the relit picture replaces the old icon when the image lands; a store update during loading blanks the box
   instead. Fix: treat "idle" like "loading" in `artFor` (or call `loadShopArt()` before rendering).
-- **N2 (nit) the F4 cue's gradient covers the last visible row's price** at 568×320 (Medkit "$60" half hidden; the page
-  shows it clear above the cue). Accept, or give `.shop__always` 26 px bottom padding instead of the cue's
-  `margin-top: -26px` (re-run the F4 test).
+- **L3 (low; was N2, raised after the main session's extra check) the F4 cue's fade covers a visible row's price / name**
+  — `apps/client/src/ui/overlay.css:1020-1034` (`.shop__more`: sticky, `margin-top: -26px`, gradient to 0.98). Measured
+  at scroll 0 (cue 26 px at the column's foot), overlap with the column's content:
+  568×320: Medkit row (fully inside the column) — its price "$60" 17.1 of 18.4 px under the cue, icon 13.1 / 32 px;
+  640×360 and 800×360: Grenades row (already cut by the column's foot) — name 19.5 / 19.5 px, price 4.3 / 18.4 px;
+  667×375: Grenades name 14.9 / 19.5 px; 844×390: Grenades name 15.7 / 19.5 px, price 8.3 / 18.4 px; 1280×720 and
+  1920×1080: no cue, nothing covered. No button is blocked (`pointer-events: none`; the rows stay tappable). Impact: at
+  568 the only fully visible consumable's price is unreadable until the player scrolls; the page S1 shows it clear above
+  the cue. Fix: reserve the cue's height instead of overlapping (`.shop__always { padding-bottom: 26px }` /
+  `scroll-padding-bottom`, drop `margin-top: -26px`) or shorten the fade to the cue's own text box; re-run
+  `shopS1DomLayout` (its F4 checks use the column's bottom) and re-measure at 568.
 
 ### E8-A3 claim checks
 
@@ -258,3 +266,51 @@ main session to land or defer).
   the panel.
 - Re-run: `gate:fast` green; `shopS1DomLayout` 14 / 14, `shopBorrowedDomLayout` 8 / 8; crops `verify/e1-*.jpg`
   regenerated (568 frame shows L1 and N2).
+
+### Re-review 1 (narrow: fix commits 46e1703..603d1d3, 2026-11-29)
+
+Scope: eb5b56d (F6 "80° beam · 12 m", stat line letter-spacing −0.3 px), 7fd1e2f (L1), 9a5cc91 (L2), eaf2309 (N1),
+39b6176 (N2/L3: the cue becomes a 22 px strip under the column in `.shop__side`; ≤ 360 px tall: column gap 4 px, rows
+50 px). Reviewed on 603d1d3 merged locally with master (merge not pushed). **Verdict: APPROVE**. All fixes hold; one new
+low that the fixes did not cause (it was there at 46e1703 and I missed it in round 1), and two nits.
+
+Tests run: `shopS1DomLayout`, `shopBorrowedDomLayout`, `safeAreaDomLayout`, `cardStats.test`, `shopItemArt.test`: 5 files,
+36 tests passed. No fresh full gate.
+
+Chromium probe (own Vite, real CSS plus the test's corrected padding override for insets): 568×320, 640×360, 667×375,
+800×360, 844×390, 1280×720 and 1920×1080, with and without 44 / 21 px insets, two loadouts (Pistol + SMG; Grenade
+Launcher + Shotgun, the long upgrade names), three offers each with a BT1 borrowed card (bits 16 | 32) and a selected
+card:
+- `.shop__side`: the panel stays inside the safe screen at every size; every card stays inside the grid. The cue strip
+  never overlaps the column (its top is at or below the column's bottom), never falls below the panel, and its number
+  equals the rows + hints actually hidden at every size. Scrolled to the bottom, the cue goes and Molotovs is in view.
+  Scrolling 1 px up from the bottom and firing scroll twice gives no on/off flip (no oscillation from the strip
+  changing the column's height).
+- Rows: smallest 50 px (≤ 360 tall), 55 px above; long names wrap to 69–91 px. No button < 44 px, no text < 14 px.
+- At 568×320 (no insets, Pistol + SMG) the Medkit row is now whole above the strip (round 1's L3 is fixed). With insets or
+  the long upgrade names it is cut by the column's bottom edge, but the strip says "▾ N MORE" and covers nothing.
+- L1: REROLL is amber; dimmed when short (selector specificity is now (0,3,0), confirmed in the diff).
+- F6: the flashlight card reads "80° beam · 12 m" and fits its stat box at every size (no stat-line overflow anywhere,
+  scrollWidth ≤ clientWidth). At −0.3 px, the 14 px Oswald stays readable in a DPR 3 crop.
+- N1: `artFor` treats "idle" like "loading". In the browser the load always settles (onload / onerror), so no box stays
+  blank for good; with the atlas image blocked the cards showed today's icons (round 1 probe; the failure path is the
+  same code).
+
+Findings:
+- **L4 (low, new; there before the fixes) "Flamethrower" is clipped to "Flamethrowei"** —
+  `apps/client/src/ui/overlay.css:1179-1188` (`.shop-card__name`: 16 px Oswald 500, `overflow: hidden`, 2-line clamp).
+  The single word is 84 px wide in an 82 px name box at 568×320, and at 640×360 / 667×375 with insets (83 px), so its
+  last letter is cut (DPR 3 crop). `shopS1DomLayout` checks only the line count and the box height of the name, not
+  its width. Minimal fix: let the name shrink a little only where it must, e.g. `letter-spacing: -0.3px` on
+  `.shop-card__name` (as on the stat line), or 15 px in the narrow-card case. Add `nm.scrollWidth > nm.clientWidth + 0.5`
+  to the test's name check. Main-session check is enough (one-line CSS + test).
+- **N3 (nit) a synchronous load failure renders no re-render** — `ShopScreen.tsx` effect at :62: `loadShopArt()` runs
+  before `onShopArt(...)` subscribes. If the load fails at once (no `Image`, or a build without a `shop` atlas), `settle`
+  fires with no listener and the boxes stay empty until the next re-render. Unreachable in this build (the browser has
+  `Image`; `shopArtFrames.test.ts` makes sure the atlas ships). Fix: subscribe first, then call `loadShopArt()`.
+- **N4 (nit) no timeout on the image load** — `shopItemArt.ts`: a request that hangs (never loads, never errors) keeps
+  "loading", so card boxes stay empty until the browser gives up. This was already true for "loading" before N1; N1
+  extends it to the first render only. Accept, or settle "failed" after a few seconds.
+
+Not verified: real `env()` insets; the HUD (not touched by these commits); PR CI (reported green by the main session at
+603d1d3).
