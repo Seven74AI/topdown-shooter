@@ -58,6 +58,15 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   `> 1000` threshold, in code the PR doesn't touch. One re-run green; 12 local runs under full load green. No repro yet, so
   NOT labelled flaky (E8-A1). Owner: main session (photoreal FX orchestration). Next time it goes red, capture the run
   (seed, load, tick order) and build a deterministic repro before any label.
+  **Resolved 2026-11-29 (branch `c-red-once-repros`): not flaky, the test's threshold sat on a boundary the line never
+  promised. Test-only fix.** Cause: the 800 kbit/s cap pauses the server's socket once more than
+  `LAG_LINE_QUEUE_HIGH_BYTES` (64 KB) wait, so the longest wait is (64 KB + the one read that crossed it) / 100 bytes/ms:
+  anywhere from 655 to ~1310 ms, set by how the kernel splits the 200 KB burst into reads (timing, load). Measured: the burst
+  gave 4 reads and 1041.8 ms (3/3 idle; the second read was ~38 KB); 999.93 ms on PR #49 = a ~34 KB read. Deterministic repro:
+  the same 200 KB written as 20 separate 10 KB reads (each write waits until the line has read it) → 694–696 ms, `> 1000`
+  failed 3/3. Fix (`lagLine.test.ts`): the floor is what a pause proves, `LAG_LINE_QUEUE_HIGH_BYTES / 100 − 1` ms (a pause
+  needs > 64 KB queued; the wire schedule makes that ≥ 655.36 ms less the 0.5 ms delivery slack, at any load); the 10 KB-read
+  repro is kept as a case. Product code unchanged.
 
 - **2026-11-28 · `apps/server/src/db/deviceTokens.test.ts` › "A1: saving a guest…" red once (PR #54 builder, gate:fast on 34a2a66)**:
   `DbUnavailableError: db accounts.createGuest: timeout` (DB_TIMEOUT_MS = 2000) at load 4.5 on 4 cores; that gate:fast took

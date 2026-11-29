@@ -1,7 +1,7 @@
 /** Story 8.8 (T7): the lossy TCP line used by the bots and the audit proxy. Real sockets on 127.0.0.1. */
 import { afterEach, describe, expect, it } from "vitest";
 import { Socket, connect, createServer, type Server } from "node:net";
-import { OrderedDelay, startLagLine, type LagLine } from "./lagLine";
+import { LAG_LINE_QUEUE_HIGH_BYTES, OrderedDelay, startLagLine, type LagLine } from "./lagLine";
 
 /** A target server: records what it receives (with arrival times) and lets the test write back. */
 async function target(): Promise<{ port: number; got: { at: number; buf: Buffer }[]; peer: () => Socket | null; close: () => Promise<void> }> {
@@ -28,6 +28,14 @@ const until = async (cond: () => boolean, ms = 3000): Promise<void> => {
   const end = performance.now() + ms;
   while (!cond() && performance.now() < end) await wait(5);
 };
+
+/**
+ * Deferred-work "lagLine": the longest wait the 800 kbit/s cap must show. The line pauses the server's socket once more
+ * than LAG_LINE_QUEUE_HIGH_BYTES wait, so a pause means a chunk was queued behind > 64 KB, i.e. > 655 ms at 100 bytes/ms
+ * (less the 0.5 ms delivery slack), whatever sizes the kernel hands the line. The old "> 1000" held only when one read
+ * was ≥ 35 KB: on PR #49 it read 999.93 ms.
+ */
+const CAP_QUEUE_FLOOR_MS = LAG_LINE_QUEUE_HIGH_BYTES / 100 - 1;
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -205,8 +213,31 @@ describe("lagLine (Story 8.8: ordered delay + head-of-line stalls, both directio
     expect(all.length).toBe(200_000);
     for (let i = 0; i < 20; i++) expect(all[i * 10_000]).toBe(i); // in order
     expect(ms).toBeGreaterThanOrEqual(1800); // 200 KB at 100 KB/s ≈ 2 s
-    expect(line.stats().maxDownQueueMs).toBeGreaterThan(1000);
+    expect(line.stats().maxDownQueueMs).toBeGreaterThan(CAP_QUEUE_FLOOR_MS);
     expect(line.stats().pausesDown).toBeGreaterThan(0); // the server's socket was held back
+  });
+
+  it("deferred-work lagLine: the queue's wait floor holds whatever size the line reads in (forced 10 KB reads)", async () => {
+    const t = await target();
+    cleanups.push(t.close);
+    const line = await startLagLine({ listen: 0, target: t.port, rttMs: 0, jitterMs: 0, kbps: 800 });
+    cleanups.push(line.close);
+    const c = await open(line.port);
+    cleanups.push(() => void c.destroy());
+    let n = 0;
+    c.on("data", (b: Buffer) => (n += b.length));
+    await until(() => t.peer() !== null);
+    const peer = t.peer() as Socket;
+    for (let i = 0; i < 20; i++) {
+      const before = line.stats().bytesDown;
+      peer.write(Buffer.alloc(10_000, i));
+      await until(() => line.stats().bytesDown > before, 6000); // each write reaches the line alone (no coalesced read)
+    }
+    await until(() => n >= 200_000, 6000);
+    expect(n).toBe(200_000);
+    expect(line.stats().chunksDown).toBe(20);
+    expect(line.stats().pausesDown).toBeGreaterThan(0);
+    expect(line.stats().maxDownQueueMs).toBeGreaterThan(CAP_QUEUE_FLOOR_MS); // ≈ 695 ms here: the old "> 1000" failed every time
   });
 
   it("close frees the port and drops the connections", async () => {
