@@ -401,6 +401,20 @@ export function layoutLootLine(width: number, insets: HudInsets, k: number, text
   return out;
 }
 
+/**
+ * Story 9.7d (review L2): the M1 loot text as drawn on the loot line's rect `r` (`layoutLootLine`). `leadW` = the dot
+ * spot before the text, `textW` = "BAG FOUND · name" at full size, `padW` = the pad after it (canvas px), `minTs` = the
+ * text scale of its 11 px floor. The text takes the layout's scale (it was measured at the drawn size), never under
+ * the floor; where the floor makes it wider than `r`, the plate widens and shifts left so it never passes the safe
+ * right edge (`maxRight`). Writes the text scale `ts` and the plate's `x` / `w`.
+ */
+export function fitLootText(r: Readonly<HudRect> & { scale: number }, leadW: number, textW: number, padW: number, minTs: number, maxRight: number, out: { ts: number; x: number; w: number }): { ts: number; x: number; w: number } {
+  out.ts = Math.min(1, Math.max(r.scale, minTs));
+  out.w = Math.max(r.w, leadW + textW * out.ts + padW);
+  out.x = r.x + Math.min(0, maxRight - (r.x + out.w));
+  return out;
+}
+
 /** The smallest loot line (11 px text of 18) and the survivor's clearance it keeps (the HUD's 48 px rule). */
 export const LOOT_LINE_MIN_SCALE = 11 / 18;
 export const LOOT_LINE_CENTRE_CLEAR_CSS_PX = 48;

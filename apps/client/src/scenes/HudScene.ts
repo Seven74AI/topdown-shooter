@@ -1,6 +1,6 @@
 import { AMMO_MARGIN, NOTICE_WRAP_FRAC, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
-import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, TOAST_TEXT_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
-import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, hpGearBelow, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
+import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
+import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, fitLootText, hpGearBelow, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, type HudRect, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
 import { bannerParts, lootParts, newBannerParts } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
@@ -392,6 +392,7 @@ export class HudScene extends Phaser.Scene {
   private toastText!: Phaser.GameObjects.Text;
   /** Story 7.12 (BF2): the loot line's bag icon (made on first use) and what the toast line last showed. */
   private readonly lootLineRect = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
+  private readonly lootFit = { ts: 1, x: 0, w: 0 }; // review L2
   private readonly lootBoss = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
   private shownToastLoot = false;
   private shownToastSlot = -1;
@@ -2567,8 +2568,13 @@ export class HudScene extends Phaser.Scene {
     const textW = this.lootHead.width + this.toastText.width + LOOT_TEXT_PAD_CSS_PX * k;
     const r = layoutLootLine(this.scale.width, this.insets, k, textW, this.lootLineRect, boss, this.scale.height, this.lootBanner);
     const cy = r.y + r.h / 2;
-    this.toastPlate.place(r.x, r.y, r.w, r.h, k).setVisible(true);
-    const dotX = r.x + 13 * k * r.scale;
+    // review L2: the text at the layout's scale (≥ its 11 px floor); a plate widened by the floor shifts left, never
+    // past the safe right edge (`fitLootText`)
+    const lead = (LOOT_ICON_CSS_PX + LOOT_ICON_GAP_CSS_PX - 4) * k * r.scale;
+    const f = fitLootText(r, lead, this.lootHead.width + this.toastText.width, LOOT_TEXT_PAD_CSS_PX * k, 11 / LOOT_H1_PX, this.scale.width - this.insets.right * k, this.lootFit);
+    const px = f.x;
+    this.toastPlate.place(px, r.y, f.w, r.h, k).setVisible(true);
+    const dotX = px + 13 * k * r.scale;
     const rad = 4.5 * k * r.scale;
     const slot = this.model.toastSlot;
     this.lootDot
@@ -2577,15 +2583,10 @@ export class HudScene extends Phaser.Scene {
       .fillCircle(dotX, cy, rad)
       .lineStyle(k, 0x111111, 1)
       .strokeCircle(dotX, cy, rad);
-    const tx = r.x + (LOOT_ICON_CSS_PX + LOOT_ICON_GAP_CSS_PX - 4) * k * r.scale;
-    // Story 9.7d: the layout's scale is for its 18 px line; the 14 px M1 text keeps the line's ≥ 11 px floor
-    // (min(1, scale × 18 / 14): at the smallest line, 11 px)
-    const ts = Math.min(1, (r.scale * TOAST_TEXT_CSS_PX) / LOOT_H1_PX);
+    const tx = px + lead;
+    const ts = f.ts;
     this.lootHead.setScale(ts).setPosition(tx, cy);
     this.toastText.setScale(ts).setPosition(tx + this.lootHead.width * ts, cy);
-    // the plate fits what is drawn (at the smallest scale the text can be a little wider than the layout's rect)
-    const drawnW = tx - r.x + (this.lootHead.width + this.toastText.width) * ts + LOOT_TEXT_PAD_CSS_PX * k;
-    if (drawnW > r.w) this.toastPlate.place(r.x, r.y, drawnW, r.h, k);
   }
 
   /**

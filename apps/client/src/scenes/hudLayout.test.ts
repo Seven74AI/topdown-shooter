@@ -13,7 +13,7 @@ import { BOSS_STATE } from "@topdown/shared";
 import { EVENT_ARROW_MAX_BEARING_ERR_RAD, eventArrowDrawnRect, newWaveControlRects, placeEventArrow, waveControlRects } from "../render/eventArrow";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { WIDEST_LOOT_LINE, hudBandTop, layoutLootLine, layoutPingButton } from "./hudTopLayout";
-import { HP_GEAR_ROW_CSS_PX, hpGearBelow, hpGearRowCss, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
+import { HP_GEAR_ROW_CSS_PX, fitLootText, hpGearBelow, hpGearRowCss, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { layoutPingWheel, newPingChipRects } from "./pingWheel";
 import { BANNER_TEXT_PX, HP_ROW_RESERVE_CSS_PX, LINE_HEIGHT, WAVE_PLATE_PAD_Y, WIDEST_WAVE_LINE, WIDEST_WAVE_LINE_COMPACT, fitWaveText, bannerWrapWidth, hudLive, layoutBanner, layoutHpBar, layoutHpBlock, layoutMoneyLine, layoutWaveLine, placeWaveText, reportHpPlateWidth } from "./hudTopLayout";
 import { waveLine } from "./hudModel";
@@ -1553,4 +1553,45 @@ describe("Story 9.7d Q1: the gear row under the HP bar", () => {
             reportHpGearBelow(false);
           }
         }));
+});
+
+/**
+ * Story 9.7d review L2: the M1 loot text as drawn (`fitLootText`). The reviewer's probe: 568 × 320, 44 px side insets, the
+ * longest name (tail ≈ 300 px at 14 px), the layout narrowed to 0.95 — the plate used to end at 537 px, past the safe edge
+ * (524). At every size and inset, every name length, with and without a banner: the drawn plate stays inside the safe
+ * area, holds the drawn text and keeps it ≥ 11 px.
+ */
+describe("Story 9.7d review L2: the loot plate never passes the safe right edge", () => {
+  const LEAD = 22 + 6 - 4; // the dot spot before the text (HudScene: icon + gap − 4, × the layout's scale)
+  const PAD = 6;
+  const MIN_TS = 11 / 14;
+  for (const [w, h] of [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720]] as const)
+    for (const ins of [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }] as Inset[])
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}`, () =>
+        withInset(ins, () => {
+          const r0 = { x: 0, y: 0, w: 0, h: 0 };
+          const m1 = layoutBanner(w, h, INSET, K, 240 * K, 82 * K, null, { ...r0 });
+          for (const tail of [60, 150, 240, 300, 340])
+            for (const banner of [null, m1]) {
+              const textW = (80 + tail) * K; // "BAG FOUND" ≈ 80 px + the tail, 14 px Oswald
+              const r = layoutLootLine(w, INSET, K, textW + PAD * K, { ...r0, scale: 1 }, null, h, banner);
+              const f = fitLootText(r, LEAD * K * r.scale, textW, PAD * K, MIN_TS, w - INSET.right * K, { ts: 1, x: 0, w: 0 });
+              const at = `${w}x${h} tail ${tail}${banner ? " (banner)" : ""}`;
+              expect(f.x + f.w, `${at}: right`).toBeLessThanOrEqual(w - INSET.right * K + 1e-6);
+              expect(f.x, `${at}: left`).toBeGreaterThanOrEqual(INSET.left * K - 1e-6);
+              expect(f.w, `${at}: holds the text`).toBeGreaterThanOrEqual(LEAD * K * r.scale + textW * f.ts + PAD * K - 1e-6);
+              expect(14 * f.ts, `${at}: ≥ 11 px`).toBeGreaterThanOrEqual(11 - 1e-9);
+              expect(f.ts, `${at}: never wider than the layout's text unless at the floor`).toBeLessThanOrEqual(Math.max(r.scale, MIN_TS) + 1e-9);
+            }
+        }));
+  it("the reviewer's probe (568 × 320, 44 px insets, layout scale 0.95, a 300 px tail): ends at 524 px or before", () => {
+    // the layout's rect for it: icon spot + (text + pad) × 0.95, right-aligned at the safe edge
+    const rw = 28 * 0.95 + (80 + 300 + PAD) * 0.95;
+    const r = { x: 524 - rw, y: 70, w: rw, h: 22, scale: 0.95 };
+    const f = fitLootText(r, LEAD * 0.95, 80 + 300, PAD, MIN_TS, 568 - 44, { ts: 1, x: 0, w: 0 });
+    expect(f.ts).toBeCloseTo(0.95, 9);
+    expect(f.x + f.w).toBeLessThanOrEqual(524 + 1e-6);
+    // the old rule (text at min(1, scale × 18 / 14) = 1, the plate widened to the right) ended past the edge
+    expect(r.x + LEAD * 0.95 + (80 + 300) * 1 + PAD).toBeGreaterThan(524);
+  });
 });
