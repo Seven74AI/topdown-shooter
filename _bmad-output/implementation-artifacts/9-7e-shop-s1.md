@@ -314,3 +314,12 @@ Findings:
 
 Not verified: real `env()` insets; the HUD (not touched by these commits); PR CI (reported green by the main session at
 603d1d3).
+
+### Fixes after re-review 1 (builder, 2026-11-29)
+
+- **L4** `449ba3d`: `.shop-card__name` at −0.3 px tracking, so "Flamethrower" (84 px) fits the 82 px name box on a
+  96 px card. `shopS1DomLayout` checks every card name's width over all 15 items (failed without the fix at
+  568×320, 640×360, 667×375 with insets: 84/82, 84/82, 84/83; passes with it).
+- **N3** `a621a29`: the shop subscribes to `onShopArt` before calling `loadShopArt()`.
+- N4 accepted by the main session (no timeout).
+- Re-run: `gate:fast`, `shopS1DomLayout` 14 / 14.
