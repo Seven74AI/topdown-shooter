@@ -1303,6 +1303,61 @@ describe("Story 9.7d R1: the DANGER edge panel keeps off the HUD buttons", () =>
           }
           expect(shown).toBe(360);
         }));
+  /**
+   * Review M1: at a threshold bearing the all-or-nothing step flipped the panel 175–208 px every frame. With the hold
+   * (DANGER_HOLD_CSS_PX) a stateful 0.01° sweep jumps at most once per threshold and direction, and a bearing
+   * jittering ±0.005° round each threshold for 40 frames jumps at most once.
+   */
+  for (const [w, h] of sizes)
+    for (const ins of insets)
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}: review M1 — no flip-flop at a threshold bearing (0.01° sweeps both ways, ±0.005° jitter)`, () =>
+        withInset(ins, () => {
+          const keep = (modes(w, h).wave ?? []).filter((b) => b.id === "menu" || b.id === "ping" || b.id === "swap" || b.id === "consumable");
+          const ps = hudFrameCssSize("danger");
+          const pw = ps.w * PANEL_SCALE * K;
+          const ph = ps.h * PANEL_SCALE * K;
+          const mk = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
+          const JUMP = 40 * K; // a step past a button moves it ≥ 64 px; the marker's own glide is < 1 px per 0.01°
+          const at = (deg: number, out: ReturnType<typeof newDangerPlace>): number => {
+            const a = (deg * Math.PI) / 180;
+            bossMarker(BOSS_STATE.WARNING, 0, w / 2 + Math.cos(a) * w * 3, h / 2 + Math.sin(a) * h * 3, w, h, MARKER_MARGIN_CSS_PX * K, mk);
+            return placeDangerPanel(mk.x, mk.y, mk.angle, w, h, INSET, K, pw, ph, keep, keep.length, out).x;
+          };
+          // the thresholds: where a fresh (stateless) placement jumps between neighbouring 0.01° bearings
+          const thresholds: number[] = [];
+          let prev = at(0, newDangerPlace());
+          for (let c = 1; c <= 36000; c++) {
+            const x = at(c / 100, newDangerPlace());
+            if (Math.abs(x - prev) > JUMP) thresholds.push(c / 100);
+            prev = x;
+          }
+          expect(thresholds.length, "the sweep finds the step thresholds (the check bites)").toBeGreaterThan(0);
+          let worst = 0;
+          for (const t of thresholds) {
+            for (const dir of [1, -1]) {
+              const out = newDangerPlace();
+              let last = at(t - dir * 0.5, out);
+              let jumps = 0;
+              for (let c = -50; c <= 50; c++) {
+                const x = at(t + (dir * c) / 100, out);
+                if (Math.abs(x - last) > JUMP) jumps++;
+                last = x;
+              }
+              expect(jumps, `${t}° swept ${dir > 0 ? "up" : "down"}: one jump at most`).toBeLessThanOrEqual(1);
+            }
+            const out = newDangerPlace();
+            let last = at(t, out);
+            let jumps = 0;
+            for (let f = 0; f < 40; f++) {
+              const x = at(t + (f % 2 ? 0.005 : -0.005), out);
+              if (Math.abs(x - last) > JUMP) jumps++;
+              last = x;
+            }
+            worst = Math.max(worst, jumps);
+            expect(jumps, `${t}° ±0.005° for 40 frames: one jump at most`).toBeLessThanOrEqual(1);
+          }
+          expect(worst).toBeLessThanOrEqual(1);
+        }));
 });
 
 /**

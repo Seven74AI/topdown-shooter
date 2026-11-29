@@ -11,6 +11,11 @@ export const PANEL_SCALE = 0.75;
 export const CHEVRON_ROOM_CSS_PX = 38;
 /** R1: the gap the panel (and its chevrons) keeps from a button (CSS px). */
 export const DANGER_BUTTON_GAP_CSS_PX = 6;
+/**
+ * Review M1 (hysteresis): a button the panel stepped past last frame keeps it stepped until the panel is this much
+ * further clear of it (CSS px, on every side), so a bearing at the threshold can't flip it between its two places.
+ */
+export const DANGER_HOLD_CSS_PX = 8;
 
 export interface DangerPlace {
   /** The panel's centre (canvas px). */
@@ -21,10 +26,12 @@ export interface DangerPlace {
   fy: number;
   fw: number;
   fh: number;
+  /** Review M1: bit i set = the panel stepped past `keep[i]` (the last call; HudScene keeps one slot per button). */
+  stepped: number;
 }
 
 export function newDangerPlace(): DangerPlace {
-  return { x: 0, y: 0, fx: 0, fy: 0, fw: 0, fh: 0 };
+  return { x: 0, y: 0, fx: 0, fy: 0, fw: 0, fh: 0, stepped: 0 };
 }
 
 function footprint(out: DangerPlace, pw: number, ph: number, ca: number, sa: number, room: number): void {
@@ -40,8 +47,10 @@ function footprint(out: DangerPlace, pw: number, ph: number, ca: number, sa: num
 /**
  * Where the panel goes for a marker at (`mx`, `my`) pointing at `angle` (canvas px, radians): stepped in from the edge so
  * its chevrons fit on the boss's side and kept inside the safe area (as before 9.7d); then (R1) moved inward along the
- * screen's width past every rect of `keep[0..n)` its footprint would touch (`gap` px clear). `pw` × `ph` = the panel's
- * size, `insets` in CSS px, `k` = canvas px per CSS px. No allocation.
+ * screen's width past every rect of `keep[0..n)` its footprint would touch (`gap` px clear). A rect it stepped past
+ * on the last call (`out.stepped`, so pass the same `out` every frame and keep each button in its own slot) counts
+ * `DANGER_HOLD_CSS_PX` wider (review M1). `pw` × `ph` = the panel's size, `insets` in CSS px, `k` = canvas px per CSS px.
+ * No allocation.
  */
 export function placeDangerPanel(
   mx: number,
@@ -67,6 +76,9 @@ export function placeDangerPanel(
   out.y = Math.max(ph / 2 + insets.top * k + 4 * k, Math.min(h - ph / 2 - (insets.bottom + 4) * k, my - sa * (room + ph / 2 - margin)));
   footprint(out, pw, ph, ca, sa, room);
   const gap = DANGER_BUTTON_GAP_CSS_PX * k;
+  const hold = DANGER_HOLD_CSS_PX * k;
+  const was = out.stepped;
+  let now = 0;
   // R1: step inward (toward the screen's middle) past each button it touches; a step can bring it onto another one, so
   // repeat (at most once per button)
   for (let pass = 0; pass <= n; pass++) {
@@ -74,15 +86,20 @@ export function placeDangerPanel(
     for (let i = 0; i < n; i++) {
       const r = keep[i] as HudRect;
       if (r.w <= 0 || r.h <= 0) continue;
-      const hit = out.fx < r.x + r.w + gap && r.x - gap < out.fx + out.fw && out.fy < r.y + r.h + gap && r.y - gap < out.fy + out.fh;
+      const g = (was >> i) & 1 ? gap + hold : gap; // review M1: held a little longer once stepped past
+      const hit = out.fx < r.x + r.w + g && r.x - g < out.fx + out.fw && out.fy < r.y + r.h + g && r.y - g < out.fy + out.fh;
       if (!hit) continue;
+      now |= 1 << i;
       const rightSide = out.x >= w / 2;
-      const dx = rightSide ? r.x - gap - (out.fx + out.fw) : r.x + r.w + gap - out.fx;
+      // inward only (a hit inside the hold margin alone never pushes it back out)
+      const dx = rightSide ? Math.min(0, r.x - gap - (out.fx + out.fw)) : Math.max(0, r.x + r.w + gap - out.fx);
+      if (dx === 0) continue;
       out.x += dx;
       out.fx += dx;
       moved = true;
     }
     if (!moved) break;
   }
+  out.stepped = now;
   return out;
 }
