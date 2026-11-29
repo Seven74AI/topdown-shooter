@@ -1,0 +1,1623 @@
+{
+ "amb_evening": [
+  {
+   "file": "clips/amb_evening_A.mp3",
+   "id": 332783,
+   "name": "city ambience, pedestrian subway, outside, night, distant traffic, trains and railway station announcements - Stereo preview.wav",
+   "author": "be_a_hero_not_a_patriot",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/be_a_hero_not_a_patriot/sounds/332783/",
+   "src_dur": 270.89,
+   "dur": 12.0,
+   "downloads": 2358,
+   "rating": 4.93,
+   "centroid_hz": 938,
+   "low_share": 0.829
+  },
+  {
+   "file": "clips/amb_evening_B.mp3",
+   "id": 330427,
+   "name": "Downtown LA, Little Tokyo, late night semi distant traffic.wav",
+   "author": "janbezouska",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/janbezouska/sounds/330427/",
+   "src_dur": 224.64,
+   "dur": 12.0,
+   "downloads": 4245,
+   "rating": 4.65,
+   "centroid_hz": 1458,
+   "low_share": 0.608
+  }
+ ],
+ "amb_panic": [
+  {
+   "file": "clips/amb_panic_A.mp3",
+   "id": 658724,
+   "name": "Sirens.wav",
+   "author": "tlabrant1",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/tlabrant1/sounds/658724/",
+   "src_dur": 19.53,
+   "dur": 12.0,
+   "downloads": 10747,
+   "rating": 4.31,
+   "centroid_hz": 2173,
+   "low_share": 0.026
+  },
+  {
+   "file": "clips/amb_panic_B.mp3",
+   "id": 568975,
+   "name": "201110 Distant sirens, urban, night, quiet, roof 11pm.flac",
+   "author": "TRP",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/TRP/sounds/568975/",
+   "src_dur": 197.35,
+   "dur": 12.0,
+   "downloads": 1164,
+   "rating": 4.83,
+   "centroid_hz": 1835,
+   "low_share": 0.575
+  }
+ ],
+ "amb_breakdown": [
+  {
+   "file": "clips/amb_breakdown_A.mp3",
+   "id": 563765,
+   "name": "Fire Auto - car on fire",
+   "author": "florianreichelt",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/florianreichelt/sounds/563765/",
+   "src_dur": 18.13,
+   "dur": 12.0,
+   "downloads": 23200,
+   "rating": 4.53,
+   "centroid_hz": 2435,
+   "low_share": 0.946
+  },
+  {
+   "file": "clips/amb_breakdown_B.mp3",
+   "id": 219272,
+   "name": "crackling-fire.aiff",
+   "author": "alienistcog",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/alienistcog/sounds/219272/",
+   "src_dur": 286.5,
+   "dur": 12.0,
+   "downloads": 2105,
+   "rating": 4.81,
+   "centroid_hz": 4730,
+   "low_share": 0.895
+  }
+ ],
+ "amb_ruins": [
+  {
+   "file": "clips/amb_ruins_A.mp3",
+   "id": 113174,
+   "name": "wind_howling_02.wav",
+   "author": "Fasolt",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Fasolt/sounds/113174/",
+   "src_dur": 32.57,
+   "dur": 12.0,
+   "downloads": 1520,
+   "rating": 4.74,
+   "centroid_hz": 1488,
+   "low_share": 0.285
+  },
+  {
+   "file": "clips/amb_ruins_B.mp3",
+   "id": 175205,
+   "name": "scary-creaking-knocking-wood.wav",
+   "author": "MinigunFiend",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/MinigunFiend/sounds/175205/",
+   "src_dur": 26.04,
+   "dur": 12.0,
+   "downloads": 15380,
+   "rating": 4.58,
+   "centroid_hz": 1060,
+   "low_share": 0.217
+  }
+ ],
+ "amb_collapse": [
+  {
+   "file": "clips/amb_collapse_A.mp3",
+   "id": 815100,
+   "name": "Low Wind Howling Indoor",
+   "author": "Kinoton",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Kinoton/sounds/815100/",
+   "src_dur": 198.6,
+   "dur": 12.0,
+   "downloads": 413,
+   "rating": 4.59,
+   "centroid_hz": 548,
+   "low_share": 0.829
+  },
+  {
+   "file": "clips/amb_collapse_B.mp3",
+   "id": 370366,
+   "name": "DecemberWindAndLeaves48KHZVersionOnAsphaltDec11th2016.WAV",
+   "author": "kvgarlic",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/kvgarlic/sounds/370366/",
+   "src_dur": 71.79,
+   "dur": 12.0,
+   "downloads": 527,
+   "rating": 4.67,
+   "centroid_hz": 4467,
+   "low_share": 0.503
+  }
+ ],
+ "amb_ash": [
+  {
+   "file": "clips/amb_ash_A.mp3",
+   "id": 484338,
+   "name": "Fireplace crackling wood little flame.wav",
+   "author": "BonnyOrbit",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/BonnyOrbit/sounds/484338/",
+   "src_dur": 124.25,
+   "dur": 12.0,
+   "downloads": 4047,
+   "rating": 4.79,
+   "centroid_hz": 5389,
+   "low_share": 0.798
+  },
+  {
+   "file": "clips/amb_ash_B.mp3",
+   "id": 145774,
+   "name": "crackling_fire_021012.wav",
+   "author": "moxobna",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/moxobna/sounds/145774/",
+   "src_dur": 182.78,
+   "dur": 12.0,
+   "downloads": 3902,
+   "rating": 4.84,
+   "centroid_hz": 6417,
+   "low_share": 0.897
+  }
+ ],
+ "rain_drizzle": [
+  {
+   "file": "clips/rain_drizzle_A.mp3",
+   "id": 380651,
+   "name": "Light rain on street.wav",
+   "author": "BonnyOrbit",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/BonnyOrbit/sounds/380651/",
+   "src_dur": 105.0,
+   "dur": 12.0,
+   "downloads": 5090,
+   "rating": 4.62,
+   "centroid_hz": 3377,
+   "low_share": 0.428
+  },
+  {
+   "file": "clips/rain_drizzle_B.mp3",
+   "id": 171980,
+   "name": "AMB_M_City_Rain_Light.wav",
+   "author": "conleec",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/conleec/sounds/171980/",
+   "src_dur": 206.21,
+   "dur": 12.0,
+   "downloads": 2788,
+   "rating": 4.54,
+   "centroid_hz": 5507,
+   "low_share": 0.004
+  }
+ ],
+ "rain_heavy": [
+  {
+   "file": "clips/rain_heavy_A.mp3",
+   "id": 200272,
+   "name": "Rain heavy 2 (rural)",
+   "author": "jmbphilmes",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/jmbphilmes/sounds/200272/",
+   "src_dur": 69.4,
+   "dur": 12.0,
+   "downloads": 10849,
+   "rating": 4.69,
+   "centroid_hz": 4803,
+   "low_share": 0.015
+  },
+  {
+   "file": "clips/rain_heavy_B.mp3",
+   "id": 171981,
+   "name": "AMB_M_City_Rain_Heavy.wav",
+   "author": "conleec",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/conleec/sounds/171981/",
+   "src_dur": 105.11,
+   "dur": 12.0,
+   "downloads": 1655,
+   "rating": 4.78,
+   "centroid_hz": 7028,
+   "low_share": 0.001
+  }
+ ],
+ "pistol_fire": [
+  {
+   "file": "clips/pistol_fire_A.mp3",
+   "id": 163456,
+   "name": "Pistol Shot",
+   "author": "LeMudCrab",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/LeMudCrab/sounds/163456/",
+   "src_dur": 0.46,
+   "dur": 0.36,
+   "downloads": 19500,
+   "rating": 4.66,
+   "centroid_hz": 4114,
+   "low_share": 0.204
+  },
+  {
+   "file": "clips/pistol_fire_B.mp3",
+   "id": 427592,
+   "name": "9mm pistol shot",
+   "author": "michorvath",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/michorvath/sounds/427592/",
+   "src_dur": 1.66,
+   "dur": 1.0,
+   "downloads": 16042,
+   "rating": 4.58,
+   "centroid_hz": 2558,
+   "low_share": 0.007
+  }
+ ],
+ "pistol_reload": [
+  {
+   "file": "clips/pistol_reload_A.mp3",
+   "id": 276959,
+   "name": "pistol reload sound.mp3",
+   "author": "GFL7",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/GFL7/sounds/276959/",
+   "src_dur": 2.38,
+   "dur": 1.4,
+   "downloads": 9746,
+   "rating": 4.53,
+   "centroid_hz": 6842,
+   "low_share": 0.097
+  },
+  {
+   "file": "clips/pistol_reload_B.mp3",
+   "id": 348155,
+   "name": "Pistol Manipulation 01.wav",
+   "author": "GreenFireSound",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/GreenFireSound/sounds/348155/",
+   "src_dur": 5.6,
+   "dur": 1.4,
+   "downloads": 3564,
+   "rating": 4.57,
+   "centroid_hz": 4534,
+   "low_share": 0.002
+  }
+ ],
+ "smg_fire": [
+  {
+   "file": "clips/smg_fire_A.mp3",
+   "id": 258198,
+   "name": "Thompson SMG Shot",
+   "author": "wadaltmon",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/wadaltmon/sounds/258198/",
+   "src_dur": 0.23,
+   "dur": 0.2,
+   "downloads": 1135,
+   "rating": 4.17,
+   "centroid_hz": 5938,
+   "low_share": 0.076
+  },
+  {
+   "file": "clips/smg_fire_B.mp3",
+   "id": 579531,
+   "name": "PPSh Shooting.wav",
+   "author": "coolabc",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/coolabc/sounds/579531/",
+   "src_dur": 0.57,
+   "dur": 0.46,
+   "downloads": 566,
+   "rating": 4.64,
+   "centroid_hz": 5613,
+   "low_share": 0.012
+  }
+ ],
+ "smg_reload": [
+  {
+   "file": "clips/smg_reload_A.mp3",
+   "id": 677160,
+   "name": "Uzi submachine gun being reloaded while empty. Full sequence",
+   "author": "ser\u00f8ut\u014dnin--depriv\u0259d",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677160/",
+   "src_dur": 4.0,
+   "dur": 2.0,
+   "downloads": 2625,
+   "rating": 4.84,
+   "centroid_hz": 5948,
+   "low_share": 0.0
+  },
+  {
+   "file": "clips/smg_reload_B.mp3",
+   "id": 276962,
+   "name": "mp7 reload sound.mp3",
+   "author": "GFL7",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/GFL7/sounds/276962/",
+   "src_dur": 3.58,
+   "dur": 2.0,
+   "downloads": 2817,
+   "rating": 4.2,
+   "centroid_hz": 6353,
+   "low_share": 0.002
+  }
+ ],
+ "rifle_fire": [
+  {
+   "file": "clips/rifle_fire_A.mp3",
+   "id": 182051,
+   "name": "Sniper Rifle Shot Sound Effect",
+   "author": "qubodup",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/182051/",
+   "src_dur": 1.95,
+   "dur": 1.6,
+   "downloads": 3018,
+   "rating": 4.5,
+   "centroid_hz": 1958,
+   "low_share": 0.034
+  },
+  {
+   "file": "clips/rifle_fire_B.mp3",
+   "id": 524738,
+   "name": "Sniper Rifle Instant Kill Shots 02",
+   "author": "LilMati",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/LilMati/sounds/524738/",
+   "src_dur": 2.03,
+   "dur": 1.6,
+   "downloads": 1797,
+   "rating": 4.75,
+   "centroid_hz": 2459,
+   "low_share": 0.051
+  }
+ ],
+ "rifle_reload": [
+  {
+   "file": "clips/rifle_reload_A.mp3",
+   "id": 410442,
+   "name": "EnfieldRifle.wav",
+   "author": "SuperPhat",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/SuperPhat/sounds/410442/",
+   "src_dur": 3.5,
+   "dur": 1.08,
+   "downloads": 2152,
+   "rating": 4.71,
+   "centroid_hz": 2904,
+   "low_share": 0.256
+  },
+  {
+   "file": "clips/rifle_reload_B.mp3",
+   "id": 204204,
+   "name": "22 Bolt.wav",
+   "author": "Danwardvs",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Danwardvs/sounds/204204/",
+   "src_dur": 1.27,
+   "dur": 1.13,
+   "downloads": 1171,
+   "rating": 4.94,
+   "centroid_hz": 6693,
+   "low_share": 0.0
+  }
+ ],
+ "machete_swing": [
+  {
+   "file": "clips/machete_swing_A.mp3",
+   "id": 507466,
+   "name": "Clean fast Swoosh.aiff",
+   "author": "Danjocross",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Danjocross/sounds/507466/",
+   "src_dur": 0.92,
+   "dur": 0.45,
+   "downloads": 3094,
+   "rating": 4.64,
+   "centroid_hz": 4327,
+   "low_share": 0.002
+  },
+  {
+   "file": "clips/machete_swing_B.mp3",
+   "id": 427823,
+   "name": "Whoosh #1",
+   "author": "Kinoton",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Kinoton/sounds/427823/",
+   "src_dur": 0.8,
+   "dur": 0.34,
+   "downloads": 5982,
+   "rating": 4.4,
+   "centroid_hz": 2887,
+   "low_share": 0.047
+  }
+ ],
+ "machete_hit": [
+  {
+   "file": "clips/machete_hit_A.mp3",
+   "id": 385966,
+   "name": "Large Swede Stab with Whoosh.wav",
+   "author": "minituffy",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/minituffy/sounds/385966/",
+   "src_dur": 0.75,
+   "dur": 0.3,
+   "downloads": 2549,
+   "rating": 4.66,
+   "centroid_hz": 4339,
+   "low_share": 0.975
+  },
+  {
+   "file": "clips/machete_hit_B.mp3",
+   "id": 323525,
+   "name": "Bloody Blade.wav",
+   "author": "Kreastricon62",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Kreastricon62/sounds/323525/",
+   "src_dur": 0.66,
+   "dur": 0.6,
+   "downloads": 2561,
+   "rating": 4.68,
+   "centroid_hz": 6087,
+   "low_share": 0.597
+  }
+ ],
+ "shotgun_fire": [
+  {
+   "file": "clips/shotgun_fire_A.mp3",
+   "id": 473846,
+   "name": "Shotgun Shot 03.wav",
+   "author": "LilMati",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/LilMati/sounds/473846/",
+   "src_dur": 2.0,
+   "dur": 1.5,
+   "downloads": 6326,
+   "rating": 4.77,
+   "centroid_hz": 2296,
+   "low_share": 0.154
+  },
+  {
+   "file": "clips/shotgun_fire_B.mp3",
+   "id": 163455,
+   "name": "Shotgun Shot",
+   "author": "LeMudCrab",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/LeMudCrab/sounds/163455/",
+   "src_dur": 0.69,
+   "dur": 0.47,
+   "downloads": 9218,
+   "rating": 3.98,
+   "centroid_hz": 3225,
+   "low_share": 0.51
+  }
+ ],
+ "shotgun_reload": [
+  {
+   "file": "clips/shotgun_reload_A.mp3",
+   "id": 266105,
+   "name": "shotgun.wav",
+   "author": "Marregheriti",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Marregheriti/sounds/266105/",
+   "src_dur": 1.17,
+   "dur": 1.15,
+   "downloads": 15242,
+   "rating": 4.6,
+   "centroid_hz": 2988,
+   "low_share": 0.254
+  },
+  {
+   "file": "clips/shotgun_reload_B.mp3",
+   "id": 200966,
+   "name": "Shotgun Cock Reload Layered (Powerful)",
+   "author": "Paul368",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Paul368/sounds/200966/",
+   "src_dur": 1.99,
+   "dur": 0.69,
+   "downloads": 8206,
+   "rating": 4.71,
+   "centroid_hz": 6229,
+   "low_share": 0.833
+  }
+ ],
+ "ar_fire": [
+  {
+   "file": "clips/ar_fire_A.mp3",
+   "id": 855654,
+   "name": "An automatic rifle being shot once // punchy sounding",
+   "author": "ser\u00f8ut\u014dnin--depriv\u0259d",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/855654/",
+   "src_dur": 0.78,
+   "dur": 0.6,
+   "downloads": 477,
+   "rating": 4.4,
+   "centroid_hz": 4905,
+   "low_share": 0.048
+  },
+  {
+   "file": "clips/ar_fire_B.mp3",
+   "id": 427598,
+   "name": "AR15 pistol shot",
+   "author": "michorvath",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/michorvath/sounds/427598/",
+   "src_dur": 0.91,
+   "dur": 0.6,
+   "downloads": 8566,
+   "rating": 4.69,
+   "centroid_hz": 2885,
+   "low_share": 0.446
+  }
+ ],
+ "ar_reload": [
+  {
+   "file": "clips/ar_reload_A.mp3",
+   "id": 674742,
+   "name": "AK-47 Assault Rifle being unloaded and reloaded",
+   "author": "ser\u00f8ut\u014dnin--depriv\u0259d",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674742/",
+   "src_dur": 1.57,
+   "dur": 1.39,
+   "downloads": 2141,
+   "rating": 4.94,
+   "centroid_hz": 5997,
+   "low_share": 0.01
+  },
+  {
+   "file": "clips/ar_reload_B.mp3",
+   "id": 276963,
+   "name": "galil reload sound.mp3",
+   "author": "GFL7",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/GFL7/sounds/276963/",
+   "src_dur": 3.61,
+   "dur": 2.2,
+   "downloads": 3352,
+   "rating": 4.88,
+   "centroid_hz": 3683,
+   "low_share": 0.001
+  }
+ ],
+ "axe_swing": [
+  {
+   "file": "clips/axe_swing_A.mp3",
+   "id": 59992,
+   "name": "Swosh Sword Swing",
+   "author": "qubodup",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/59992/",
+   "src_dur": 0.42,
+   "dur": 0.41,
+   "downloads": 25183,
+   "rating": 4.55,
+   "centroid_hz": 1368,
+   "low_share": 0.482
+  },
+  {
+   "file": "clips/axe_swing_B.mp3",
+   "id": 514162,
+   "name": "Swinging axe.mp3",
+   "author": "ZHR\u00d8",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ZHR%C3%98/sounds/514162/",
+   "src_dur": 0.48,
+   "dur": 0.18,
+   "downloads": 5118,
+   "rating": 4.55,
+   "centroid_hz": 2017,
+   "low_share": 0.759
+  }
+ ],
+ "axe_hit": [
+  {
+   "file": "clips/axe_hit_A.mp3",
+   "id": 452554,
+   "name": "axe chop into wood little debris.wav",
+   "author": "kyles",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/kyles/sounds/452554/",
+   "src_dur": 0.6,
+   "dur": 0.43,
+   "downloads": 5549,
+   "rating": 4.73,
+   "centroid_hz": 3030,
+   "low_share": 0.924
+  },
+  {
+   "file": "clips/axe_hit_B.mp3",
+   "id": 431019,
+   "name": "Stone hit",
+   "author": "CamoMano",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/CamoMano/sounds/431019/",
+   "src_dur": 0.35,
+   "dur": 0.15,
+   "downloads": 4301,
+   "rating": 4.72,
+   "centroid_hz": 2554,
+   "low_share": 0.389
+  }
+ ],
+ "chainsaw": [
+  {
+   "file": "clips/chainsaw_A.mp3",
+   "id": 431742,
+   "name": "Chainsaw - Pull to Start and Run.wav",
+   "author": "Stefan021",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Stefan021/sounds/431742/",
+   "src_dur": 15.05,
+   "dur": 2.2,
+   "downloads": 659,
+   "rating": 4.92,
+   "centroid_hz": 4280,
+   "low_share": 0.026
+  },
+  {
+   "file": "clips/chainsaw_B.mp3",
+   "id": 396464,
+   "name": "Chainsaw_cutting trees.wav",
+   "author": "Jedo",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Jedo/sounds/396464/",
+   "src_dur": 22.13,
+   "dur": 2.2,
+   "downloads": 776,
+   "rating": 4.9,
+   "centroid_hz": 4132,
+   "low_share": 0.195
+  }
+ ],
+ "chainsaw_start": [
+  {
+   "file": "clips/chainsaw_start_A.mp3",
+   "id": 453259,
+   "name": "chainsaw start and idle.flac",
+   "author": "kyles",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/kyles/sounds/453259/",
+   "src_dur": 10.88,
+   "dur": 1.8,
+   "downloads": 2404,
+   "rating": 5.0,
+   "centroid_hz": 7042,
+   "low_share": 0.047
+  },
+  {
+   "file": "clips/chainsaw_start_B.mp3",
+   "id": 431740,
+   "name": "8 Chainsaw Pulls.wav",
+   "author": "Stefan021",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Stefan021/sounds/431740/",
+   "src_dur": 12.91,
+   "dur": 1.8,
+   "downloads": 1677,
+   "rating": 4.9,
+   "centroid_hz": 8190,
+   "low_share": 0.004
+  }
+ ],
+ "flame": [
+  {
+   "file": "clips/flame_A.mp3",
+   "id": 33943,
+   "name": "flamewind.wav",
+   "author": "scarbelly25",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/scarbelly25/sounds/33943/",
+   "src_dur": 11.19,
+   "dur": 2.2,
+   "downloads": 24209,
+   "rating": 4.28,
+   "centroid_hz": 4336,
+   "low_share": 0.683
+  },
+  {
+   "file": "clips/flame_B.mp3",
+   "id": 395039,
+   "name": "Flamethrower_Weapon_Long_Bursts.wav",
+   "author": "AslakHostaker",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/AslakHostaker/sounds/395039/",
+   "src_dur": 28.28,
+   "dur": 2.2,
+   "downloads": 2813,
+   "rating": 4.79,
+   "centroid_hz": 4227,
+   "low_share": 0.558
+  }
+ ],
+ "flame_reload": [
+  {
+   "file": "clips/flame_reload_A.mp3",
+   "id": 494918,
+   "name": "grotelue_valve-edit.wav",
+   "author": "stib",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/stib/sounds/494918/",
+   "src_dur": 1.58,
+   "dur": 1.22,
+   "downloads": 291,
+   "rating": 4.5,
+   "centroid_hz": 10677,
+   "low_share": 0.0
+  },
+  {
+   "file": "clips/flame_reload_B.mp3",
+   "id": 533883,
+   "name": "air blowing 4.wav",
+   "author": "lowdjinn",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/lowdjinn/sounds/533883/",
+   "src_dur": 3.57,
+   "dur": 2.5,
+   "downloads": 357,
+   "rating": 4.6,
+   "centroid_hz": 9712,
+   "low_share": 0.0
+  }
+ ],
+ "torch": [
+  {
+   "file": "clips/torch_A.mp3",
+   "id": 243763,
+   "name": "gas vuur dakwerken gasbrander luchtballon.wav",
+   "author": "NickPeeters",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/NickPeeters/sounds/243763/",
+   "src_dur": 29.52,
+   "dur": 2.2,
+   "downloads": 2568,
+   "rating": 4.44,
+   "centroid_hz": 2110,
+   "low_share": 0.764
+  },
+  {
+   "file": "clips/torch_B.mp3",
+   "id": 490166,
+   "name": "Flamethrower",
+   "author": "SamsterBirdies",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/SamsterBirdies/sounds/490166/",
+   "src_dur": 13.44,
+   "dur": 2.2,
+   "downloads": 1744,
+   "rating": 4.31,
+   "centroid_hz": 3868,
+   "low_share": 0.681
+  }
+ ],
+ "torch_reload": [],
+ "gl_fire": [
+  {
+   "file": "clips/gl_fire_A.mp3",
+   "id": 520044,
+   "name": "Grenade_Fire_02.wav",
+   "author": "xFromarge1",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/xFromarge1/sounds/520044/",
+   "src_dur": 0.7,
+   "dur": 0.47,
+   "downloads": 691,
+   "rating": 5.0,
+   "centroid_hz": 3612,
+   "low_share": 0.496
+  },
+  {
+   "file": "clips/gl_fire_B.mp3",
+   "id": 187542,
+   "name": "M-327 Mortar Shots.flac",
+   "author": "qubodup",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/187542/",
+   "src_dur": 4.0,
+   "dur": 1.0,
+   "downloads": 1979,
+   "rating": 4.87,
+   "centroid_hz": 2266,
+   "low_share": 0.654
+  }
+ ],
+ "gl_reload": [
+  {
+   "file": "clips/gl_reload_A.mp3",
+   "id": 108793,
+   "name": "shell load.ogg",
+   "author": "CeebFrack",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/CeebFrack/sounds/108793/",
+   "src_dur": 0.56,
+   "dur": 0.31,
+   "downloads": 2263,
+   "rating": 4.5,
+   "centroid_hz": 3100,
+   "low_share": 0.005
+  },
+  {
+   "file": "clips/gl_reload_B.mp3",
+   "id": 520046,
+   "name": "Grenade_Cycle_Reload_03.wav",
+   "author": "xFromarge1",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/xFromarge1/sounds/520046/",
+   "src_dur": 0.56,
+   "dur": 0.41,
+   "downloads": 122,
+   "rating": 5.0,
+   "centroid_hz": 5525,
+   "low_share": 0.006
+  }
+ ],
+ "grenade_throw": [
+  {
+   "file": "clips/grenade_throw_A.mp3",
+   "id": 457454,
+   "name": "Karabiner_Click_04.wav",
+   "author": "Rudmer_Rotteveel",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/457454/",
+   "src_dur": 0.3,
+   "dur": 0.3,
+   "downloads": 1401,
+   "rating": 4.77,
+   "centroid_hz": 8433,
+   "low_share": 0.026
+  },
+  {
+   "file": "clips/grenade_throw_B.mp3",
+   "id": 457455,
+   "name": "Karabiner_Click_03.wav",
+   "author": "Rudmer_Rotteveel",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/457455/",
+   "src_dur": 0.77,
+   "dur": 0.76,
+   "downloads": 1074,
+   "rating": 4.82,
+   "centroid_hz": 8234,
+   "low_share": 0.032
+  }
+ ],
+ "explosion": [
+  {
+   "file": "clips/explosion_A.mp3",
+   "id": 609587,
+   "name": "Grenade Explosion SFX (medium-sized, meaty, realistic)",
+   "author": "unfa",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/unfa/sounds/609587/",
+   "src_dur": 5.32,
+   "dur": 1.48,
+   "downloads": 3637,
+   "rating": 4.75,
+   "centroid_hz": 2101,
+   "low_share": 0.166
+  },
+  {
+   "file": "clips/explosion_B.mp3",
+   "id": 563010,
+   "name": "Explosion.mp3",
+   "author": "florianreichelt",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/florianreichelt/sounds/563010/",
+   "src_dur": 4.96,
+   "dur": 2.2,
+   "downloads": 3193,
+   "rating": 4.71,
+   "centroid_hz": 1633,
+   "low_share": 0.956
+  }
+ ],
+ "molotov_throw": [
+  {
+   "file": "clips/molotov_throw_A.mp3",
+   "id": 398977,
+   "name": "lighter flick",
+   "author": "SamsterBirdies",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/SamsterBirdies/sounds/398977/",
+   "src_dur": 0.67,
+   "dur": 0.53,
+   "downloads": 1176,
+   "rating": 4.75,
+   "centroid_hz": 6478,
+   "low_share": 0.112
+  },
+  {
+   "file": "clips/molotov_throw_B.mp3",
+   "id": 838151,
+   "name": "Zippo lighter open & close #2",
+   "author": "RSSC",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/RSSC/sounds/838151/",
+   "src_dur": 1.96,
+   "dur": 1.0,
+   "downloads": 473,
+   "rating": 4.91,
+   "centroid_hz": 8450,
+   "low_share": 0.542
+  }
+ ],
+ "molotov_land": [
+  {
+   "file": "clips/molotov_land_A.mp3",
+   "id": 212698,
+   "name": "Breaking a glass bottle",
+   "author": "dasebr",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/dasebr/sounds/212698/",
+   "src_dur": 2.3,
+   "dur": 0.63,
+   "downloads": 9766,
+   "rating": 4.63,
+   "centroid_hz": 8417,
+   "low_share": 0.028
+  },
+  {
+   "file": "clips/molotov_land_B.mp3",
+   "id": 450780,
+   "name": "bottle beer glass drop fall smash on floor or concrete.wav",
+   "author": "kyles",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/kyles/sounds/450780/",
+   "src_dur": 2.5,
+   "dur": 0.72,
+   "downloads": 1707,
+   "rating": 4.86,
+   "centroid_hz": 10223,
+   "low_share": 0.001
+  }
+ ],
+ "walker": [
+  {
+   "file": "clips/walker_A.mp3",
+   "id": 445983,
+   "name": "Zombie gargles",
+   "author": "Breviceps",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Breviceps/sounds/445983/",
+   "src_dur": 0.87,
+   "dur": 0.87,
+   "downloads": 6308,
+   "rating": 4.93,
+   "centroid_hz": 2215,
+   "low_share": 0.534
+  },
+  {
+   "file": "clips/walker_B.mp3",
+   "id": 133974,
+   "name": "Horrific Zombie Growl",
+   "author": "MrPokephile",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/MrPokephile/sounds/133974/",
+   "src_dur": 3.85,
+   "dur": 1.6,
+   "downloads": 3082,
+   "rating": 4.35,
+   "centroid_hz": 3605,
+   "low_share": 0.1
+  }
+ ],
+ "runner": [
+  {
+   "file": "clips/runner_A.mp3",
+   "id": 435651,
+   "name": "Zombie Demon Scream",
+   "author": "Wakerone",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Wakerone/sounds/435651/",
+   "src_dur": 2.22,
+   "dur": 0.8,
+   "downloads": 4243,
+   "rating": 4.9,
+   "centroid_hz": 5621,
+   "low_share": 0.021
+  },
+  {
+   "file": "clips/runner_B.mp3",
+   "id": 179345,
+   "name": "Monster Zombie Scream.wav",
+   "author": "lolamadeus",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/lolamadeus/sounds/179345/",
+   "src_dur": 2.66,
+   "dur": 0.8,
+   "downloads": 2207,
+   "rating": 4.58,
+   "centroid_hz": 3992,
+   "low_share": 0.041
+  }
+ ],
+ "crawler": [
+  {
+   "file": "clips/crawler_A.mp3",
+   "id": 473526,
+   "name": "bones.mp3",
+   "author": "Kneeling",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Kneeling/sounds/473526/",
+   "src_dur": 4.68,
+   "dur": 1.0,
+   "downloads": 2661,
+   "rating": 4.76,
+   "centroid_hz": 3350,
+   "low_share": 0.484
+  },
+  {
+   "file": "clips/crawler_B.mp3",
+   "id": 426637,
+   "name": "Zombie Choking.wav",
+   "author": "mrh4hn",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/mrh4hn/sounds/426637/",
+   "src_dur": 4.6,
+   "dur": 1.0,
+   "downloads": 2668,
+   "rating": 4.69,
+   "centroid_hz": 4704,
+   "low_share": 0.003
+  }
+ ],
+ "spitter": [
+  {
+   "file": "clips/spitter_A.mp3",
+   "id": 476437,
+   "name": "ThroatCutGurgle.mp3",
+   "author": "shelbyshark",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/shelbyshark/sounds/476437/",
+   "src_dur": 5.18,
+   "dur": 0.9,
+   "downloads": 1296,
+   "rating": 4.83,
+   "centroid_hz": 2395,
+   "low_share": 0.001
+  },
+  {
+   "file": "clips/spitter_B.mp3",
+   "id": 196722,
+   "name": "SZ_Zombies_06.wav",
+   "author": "PaulMorek",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/PaulMorek/sounds/196722/",
+   "src_dur": 4.55,
+   "dur": 0.9,
+   "downloads": 1561,
+   "rating": 4.47,
+   "centroid_hz": 4969,
+   "low_share": 0.004
+  }
+ ],
+ "bloater_swell": [
+  {
+   "file": "clips/bloater_swell_A.mp3",
+   "id": 720820,
+   "name": "Stomach Gurgle 9",
+   "author": "R1nkata",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/R1nkata/sounds/720820/",
+   "src_dur": 2.87,
+   "dur": 1.1,
+   "downloads": 143,
+   "rating": 5.0,
+   "centroid_hz": 4193,
+   "low_share": 0.519
+  },
+  {
+   "file": "clips/bloater_swell_B.mp3",
+   "id": 613620,
+   "name": "stomach gurgle gastric juice squirt.wav",
+   "author": "martian",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/martian/sounds/613620/",
+   "src_dur": 3.46,
+   "dur": 1.1,
+   "downloads": 233,
+   "rating": 4.2,
+   "centroid_hz": 7777,
+   "low_share": 0.184
+  }
+ ],
+ "bloater_blast": [
+  {
+   "file": "clips/bloater_blast_A.mp3",
+   "id": 414296,
+   "name": "goreSplat.wav",
+   "author": "ThefitzyG",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ThefitzyG/sounds/414296/",
+   "src_dur": 2.86,
+   "dur": 1.0,
+   "downloads": 5496,
+   "rating": 4.77,
+   "centroid_hz": 5472,
+   "low_share": 0.08
+  },
+  {
+   "file": "clips/bloater_blast_B.mp3",
+   "id": 641046,
+   "name": "Gore Impact - \"LOT OF HEART\"",
+   "author": "magnuswaker",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/magnuswaker/sounds/641046/",
+   "src_dur": 1.15,
+   "dur": 1.0,
+   "downloads": 1863,
+   "rating": 4.98,
+   "centroid_hz": 3345,
+   "low_share": 0.187
+  }
+ ],
+ "brute_roar": [
+  {
+   "file": "clips/brute_roar_A.mp3",
+   "id": 476083,
+   "name": "cloverfield roar.wav",
+   "author": "icyjim",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/icyjim/sounds/476083/",
+   "src_dur": 4.89,
+   "dur": 1.4,
+   "downloads": 8201,
+   "rating": 4.56,
+   "centroid_hz": 2311,
+   "low_share": 0.429
+  },
+  {
+   "file": "clips/brute_roar_B.mp3",
+   "id": 489901,
+   "name": "Scary Monster Roar #2",
+   "author": "NicknameLarry",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/NicknameLarry/sounds/489901/",
+   "src_dur": 2.78,
+   "dur": 1.4,
+   "downloads": 6219,
+   "rating": 4.64,
+   "centroid_hz": 595,
+   "low_share": 0.297
+  }
+ ],
+ "brute_windup": [
+  {
+   "file": "clips/brute_windup_A.mp3",
+   "id": 507730,
+   "name": "EffortNoise.wav",
+   "author": "Keskaowl",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Keskaowl/sounds/507730/",
+   "src_dur": 0.33,
+   "dur": 0.32,
+   "downloads": 3090,
+   "rating": 4.68,
+   "centroid_hz": 3266,
+   "low_share": 0.0
+  },
+  {
+   "file": "clips/brute_windup_B.mp3",
+   "id": 344004,
+   "name": "heavy grunt.wav",
+   "author": "Reitanna",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Reitanna/sounds/344004/",
+   "src_dur": 0.55,
+   "dur": 0.49,
+   "downloads": 5611,
+   "rating": 4.39,
+   "centroid_hz": 3011,
+   "low_share": 0.003
+  }
+ ],
+ "heavy_step": [
+  {
+   "file": "clips/heavy_step_A.mp3",
+   "id": 77027,
+   "name": "DinoSteps1.wav",
+   "author": "andysm",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/andysm/sounds/77027/",
+   "src_dur": 2.12,
+   "dur": 0.8,
+   "downloads": 4576,
+   "rating": 4.43,
+   "centroid_hz": 98,
+   "low_share": 1.0
+  },
+  {
+   "file": "clips/heavy_step_B.mp3",
+   "id": 812538,
+   "name": "Big Monster Stomp",
+   "author": "Yoyamen1212",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Yoyamen1212/sounds/812538/",
+   "src_dur": 3.37,
+   "dur": 0.8,
+   "downloads": 1392,
+   "rating": 4.78,
+   "centroid_hz": 1415,
+   "low_share": 0.986
+  }
+ ],
+ "slam": [
+  {
+   "file": "clips/slam_A.mp3",
+   "id": 504626,
+   "name": "BODY FALL - V HVY - DIRT",
+   "author": "leonelmail",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/leonelmail/sounds/504626/",
+   "src_dur": 1.63,
+   "dur": 1.33,
+   "downloads": 16637,
+   "rating": 4.66,
+   "centroid_hz": 2647,
+   "low_share": 0.204
+  },
+  {
+   "file": "clips/slam_B.mp3",
+   "id": 640204,
+   "name": "Heavy Metal Thud on Ground",
+   "author": "7of9Designs",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/7of9Designs/sounds/640204/",
+   "src_dur": 0.75,
+   "dur": 0.47,
+   "downloads": 1492,
+   "rating": 4.87,
+   "centroid_hz": 698,
+   "low_share": 0.989
+  }
+ ],
+ "crash": [
+  {
+   "file": "clips/crash_A.mp3",
+   "id": 237375,
+   "name": "Car Crash",
+   "author": "squareal",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/squareal/sounds/237375/",
+   "src_dur": 4.37,
+   "dur": 1.2,
+   "downloads": 104772,
+   "rating": 4.47,
+   "centroid_hz": 3668,
+   "low_share": 0.299
+  },
+  {
+   "file": "clips/crash_B.mp3",
+   "id": 592388,
+   "name": "Car Crash (with Glass)",
+   "author": "magnuswaker",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/magnuswaker/sounds/592388/",
+   "src_dur": 2.56,
+   "dur": 1.2,
+   "downloads": 18902,
+   "rating": 4.53,
+   "centroid_hz": 4897,
+   "low_share": 0.309
+  }
+ ],
+ "tear": [
+  {
+   "file": "clips/tear_A.mp3",
+   "id": 321143,
+   "name": "Concrete and Glass breaking in dumpster",
+   "author": "OverlookHotelRecords",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/OverlookHotelRecords/sounds/321143/",
+   "src_dur": 4.88,
+   "dur": 1.0,
+   "downloads": 4190,
+   "rating": 4.53,
+   "centroid_hz": 4488,
+   "low_share": 0.232
+  },
+  {
+   "file": "clips/tear_B.mp3",
+   "id": 703247,
+   "name": "Big falling debris (crash)",
+   "author": "xkeril",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/xkeril/sounds/703247/",
+   "src_dur": 4.67,
+   "dur": 1.0,
+   "downloads": 2087,
+   "rating": 4.69,
+   "centroid_hz": 1817,
+   "low_share": 0.503
+  }
+ ],
+ "enrage": [
+  {
+   "file": "clips/enrage_A.mp3",
+   "id": 320345,
+   "name": "Dino Hiss Dragon Roar",
+   "author": "999999990",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/999999990/sounds/320345/",
+   "src_dur": 5.75,
+   "dur": 1.8,
+   "downloads": 11129,
+   "rating": 4.63,
+   "centroid_hz": 2239,
+   "low_share": 0.201
+  },
+  {
+   "file": "clips/enrage_B.mp3",
+   "id": 347410,
+   "name": "Monster Roar 02",
+   "author": "zerokingfull",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/zerokingfull/sounds/347410/",
+   "src_dur": 4.8,
+   "dur": 1.8,
+   "downloads": 4066,
+   "rating": 4.37,
+   "centroid_hz": 1529,
+   "low_share": 0.017
+  }
+ ],
+ "car_alarm": [
+  {
+   "file": "clips/car_alarm_A.mp3",
+   "id": 150981,
+   "name": "caralarm.wav",
+   "author": "soundingoffagain",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/soundingoffagain/sounds/150981/",
+   "src_dur": 12.16,
+   "dur": 2.6,
+   "downloads": 2438,
+   "rating": 4.69,
+   "centroid_hz": 2855,
+   "low_share": 0.0
+  },
+  {
+   "file": "clips/car_alarm_B.mp3",
+   "id": 51747,
+   "name": "Car Alarm in Parking Structure.wav",
+   "author": "erkanozan",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/erkanozan/sounds/51747/",
+   "src_dur": 2.62,
+   "dur": 2.6,
+   "downloads": 5563,
+   "rating": 4.06,
+   "centroid_hz": 3383,
+   "low_share": 0.0
+  }
+ ],
+ "stampede": [
+  {
+   "file": "clips/stampede_A.mp3",
+   "id": 350425,
+   "name": "Stampede",
+   "author": "bevibeldesign",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/bevibeldesign/sounds/350425/",
+   "src_dur": 8.19,
+   "dur": 3.0,
+   "downloads": 11183,
+   "rating": 4.74,
+   "centroid_hz": 444,
+   "low_share": 0.976
+  },
+  {
+   "file": "clips/stampede_B.mp3",
+   "id": 361172,
+   "name": "Crowd on Stairs.wav",
+   "author": "quattrostagii",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/quattrostagii/sounds/361172/",
+   "src_dur": 27.0,
+   "dur": 3.0,
+   "downloads": 3174,
+   "rating": 4.85,
+   "centroid_hz": 2874,
+   "low_share": 0.495
+  }
+ ],
+ "gas_leak": [
+  {
+   "file": "clips/gas_leak_A.mp3",
+   "id": 457294,
+   "name": "Air (or steam) pressure release",
+   "author": "brunoboselli",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/brunoboselli/sounds/457294/",
+   "src_dur": 17.83,
+   "dur": 2.8,
+   "downloads": 6678,
+   "rating": 4.81,
+   "centroid_hz": 8586,
+   "low_share": 0.0
+  },
+  {
+   "file": "clips/gas_leak_B.mp3",
+   "id": 367125,
+   "name": "Air Hiss",
+   "author": "Jofae",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Jofae/sounds/367125/",
+   "src_dur": 2.22,
+   "dur": 2.1,
+   "downloads": 2777,
+   "rating": 4.56,
+   "centroid_hz": 5997,
+   "low_share": 0.001
+  }
+ ],
+ "flare": [
+  {
+   "file": "clips/flare_A.mp3",
+   "id": 348767,
+   "name": "road flare ignite burns.wav",
+   "author": "frankelmedico",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/frankelmedico/sounds/348767/",
+   "src_dur": 6.25,
+   "dur": 1.8,
+   "downloads": 6369,
+   "rating": 4.5,
+   "centroid_hz": 5648,
+   "low_share": 0.015
+  },
+  {
+   "file": "clips/flare_B.mp3",
+   "id": 348766,
+   "name": "ROAD FLARE.wav",
+   "author": "frankelmedico",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/frankelmedico/sounds/348766/",
+   "src_dur": 11.64,
+   "dur": 1.8,
+   "downloads": 819,
+   "rating": 5.0,
+   "centroid_hz": 5681,
+   "low_share": 0.025
+  }
+ ],
+ "crate_land": [
+  {
+   "file": "clips/crate_land_A.mp3",
+   "id": 339365,
+   "name": "drop05.wav",
+   "author": "newagesoup",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/newagesoup/sounds/339365/",
+   "src_dur": 2.38,
+   "dur": 0.26,
+   "downloads": 3070,
+   "rating": 4.57,
+   "centroid_hz": 1939,
+   "low_share": 0.964
+  },
+  {
+   "file": "clips/crate_land_B.mp3",
+   "id": 321482,
+   "name": "Metal Hit 2 ",
+   "author": "dslrguide",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/dslrguide/sounds/321482/",
+   "src_dur": 1.55,
+   "dur": 1.0,
+   "downloads": 3440,
+   "rating": 4.69,
+   "centroid_hz": 3059,
+   "low_share": 0.266
+  }
+ ],
+ "power_down": [
+  {
+   "file": "clips/power_down_A.mp3",
+   "id": 636578,
+   "name": "Cutting Power",
+   "author": "swag1773",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/swag1773/sounds/636578/",
+   "src_dur": 3.92,
+   "dur": 2.0,
+   "downloads": 4176,
+   "rating": 4.81,
+   "centroid_hz": 1042,
+   "low_share": 0.579
+  },
+  {
+   "file": "clips/power_down_B.mp3",
+   "id": 400194,
+   "name": "power cut",
+   "author": "ninjatrappeur",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ninjatrappeur/sounds/400194/",
+   "src_dur": 3.41,
+   "dur": 2.0,
+   "downloads": 2535,
+   "rating": 4.39,
+   "centroid_hz": 6876,
+   "low_share": 0.169
+  }
+ ],
+ "survivor_help": [
+  {
+   "file": "clips/survivor_help_A.mp3",
+   "id": 316648,
+   "name": "yell kid male help help.aiff",
+   "author": "bevibeldesign",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/bevibeldesign/sounds/316648/",
+   "src_dur": 1.94,
+   "dur": 1.36,
+   "downloads": 5150,
+   "rating": 4.44,
+   "centroid_hz": 1966,
+   "low_share": 0.002
+  },
+  {
+   "file": "clips/survivor_help_B.mp3",
+   "id": 457961,
+   "name": "Screaming \"Help\"",
+   "author": "Fabrizio84",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Fabrizio84/sounds/457961/",
+   "src_dur": 2.39,
+   "dur": 1.5,
+   "downloads": 2593,
+   "rating": 2.52,
+   "centroid_hz": 3640,
+   "low_share": 0.003
+  }
+ ],
+ "survivor_saved": [
+  {
+   "file": "clips/survivor_saved_A.mp3",
+   "id": 618526,
+   "name": "Gasp of Relief",
+   "author": "Jarebear1223",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Jarebear1223/sounds/618526/",
+   "src_dur": 1.9,
+   "dur": 1.2,
+   "downloads": 1928,
+   "rating": 4.53,
+   "centroid_hz": 2744,
+   "low_share": 0.005
+  },
+  {
+   "file": "clips/survivor_saved_B.mp3",
+   "id": 429036,
+   "name": "Thank you (NPC, British Male)",
+   "author": "theuncertainman",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/theuncertainman/sounds/429036/",
+   "src_dur": 1.16,
+   "dur": 0.6,
+   "downloads": 1662,
+   "rating": 4.83,
+   "centroid_hz": 2454,
+   "low_share": 0.24
+  }
+ ]
+}

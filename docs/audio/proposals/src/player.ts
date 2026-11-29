@@ -87,7 +87,9 @@ export function posGain(x: number, y: number): number { const d = Math.hypot(x, 
 export function posPan(x: number): number { return Math.max(-0.85, Math.min(0.85, x / 12)); }
 
 export interface BusyStats { attempts: number; played: number; dropped: number; stolen: number; peakDb?: number; prePeakDb?: number; noLimitPrePeakDb?: number; warnOverCrowdDb?: Record<string, number> }
-export interface BusyOpts { limit: boolean; duck: boolean; stems?: "all" | "crowd" | "warn"; ambience?: Loop | null; ambRate?: number; ambGain?: number }
+/** Where the busy wave's sounds come from (default: the v1 cues). R1 plugs its recordings in here. */
+export interface BusySource { walker(c: Ctx, into: AudioNode, t: number, seed: number): void; cue(c: Ctx, into: AudioNode, id: string, t: number, seed: number): void; label?: string }
+export interface BusyOpts { limit: boolean; duck: boolean; stems?: "all" | "crowd" | "warn"; ambience?: Loop | null; ambRate?: number; ambGain?: number; source?: BusySource; ambLoops?: (into: AudioNode, t: number, stop: number) => void }
 export const BUSY_S = 8.6;
 export const BUSY_WARNINGS: { id: string; at: number; x: number; y: number; label: string }[] = [
   { id: "brute_roar", at: 0.8, x: 6, y: 2, label: "Brute roar" },
@@ -99,12 +101,14 @@ export const BUSY_WARNINGS: { id: string; at: number; x: number; y: number; labe
 
 interface Voice { end: number; prio: number; g: GainNode }
 /** Schedules the whole 8.6 s wave from t0 (live or offline). */
-export function busyWave(g: Graph, t0: number, mode: "Now" | "ZS1" | "ZS2", o: BusyOpts): BusyStats {
+export function busyWave(g: Graph, t0: number, mode: "Now" | "ZS1" | "ZS2" | "RA" | "RB", o: BusyOpts): BusyStats {
   const c = g.c;
   const st: BusyStats = { attempts: 0, played: 0, dropped: 0, stolen: 0 };
   const want = (k: "crowd" | "warn" | "other") => !o.stems || o.stems === "all" || o.stems === k;
   const placed = (into: AudioNode, x: number, y: number, extra = 1) => { const p = c.createStereoPanner(); p.pan.value = posPan(x); p.connect(into); return gain(c, p, posGain(x, y) * extra); };
   if (o.ambience && want("other")) loopSource(c, o.ambience, gain(c, g.amb, o.ambGain ?? 1), t0, o.ambRate ?? 22050).stop(t0 + BUSY_S);
+  if (o.ambLoops && want("other")) o.ambLoops(g.amb, t0, t0 + BUSY_S);
+  const src = o.source;
   // 40 walkers around the player, 3–20 m away, each trying to groan every 1.5–4 s
   const r = rng(99);
   const att: { t: number; x: number; y: number; seed: number }[] = [];
@@ -135,20 +139,21 @@ export function busyWave(g: Graph, t0: number, mode: "Now" | "ZS1" | "ZS2", o: B
     st.played++;
     if (!want("crowd")) continue;
     const vg = gain(c, placed(g.crowd, a.x, a.y), 1);
-    walker(c, gain(c, vg, walkGain * 1.6), t, mode === "ZS2", a.seed); // ×1.6: one groan alone (the card plays 3 at once)
+    if (src) src.walker(c, vg, t, a.seed);
+    else walker(c, gain(c, vg, walkGain * 1.6), t, mode === "ZS2", a.seed); // ×1.6: one groan alone (the card plays 3 at once)
     active.push({ end: t + 1.6, prio, g: vg });
   }
   // the player's gun: Assault Rifle bursts, then a reload at 5.0 s
   const kit = mode === "Now" ? "Now" : "WS1";
   if (want("other")) {
-    for (const at of [0.2, 1.7, 3.3, 7.4]) cue(c, g.sfx, kit, "assault_rifle_fire", t0 + at);
-    cue(c, g.sfx, kit, "assault_rifle_reload", t0 + 4.9);
+    for (const at of [0.2, 1.7, 3.3, 7.4]) { if (src) src.cue(c, g.sfx, "assault_rifle_fire", t0 + at, Math.round(at * 10)); else cue(c, g.sfx, kit, "assault_rifle_fire", t0 + at); }
+    if (src) src.cue(c, g.sfx, "assault_rifle_reload", t0 + 4.9, 1); else cue(c, g.sfx, kit, "assault_rifle_reload", t0 + 4.9);
   }
   // the warnings, positional, with the crowd ducked 6 dB while one plays
   for (const w of BUSY_WARNINGS) {
     const t = t0 + w.at;
     if (o.duck && mode !== "Now") { g.crowd.gain.setTargetAtTime(0.5, t, 0.01); g.crowd.gain.setTargetAtTime(1, t + cueDur(w.id) * 0.8, 0.12); }
-    if (want("warn")) cue(c, placed(g.sfx, w.x, w.y, 1.4), mode, w.id, t, 7);
+    if (want("warn")) { if (src) src.cue(c, placed(g.sfx, w.x, w.y, 1.4), w.id, t, 7); else cue(c, placed(g.sfx, w.x, w.y, 1.4), mode, w.id, t, 7); }
   }
   return st;
 }
