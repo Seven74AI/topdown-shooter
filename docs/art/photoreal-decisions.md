@@ -282,6 +282,12 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   when the status chip and the gear icons don't fit beside the HP numbers (568 × 320 with Burning/Acid + several gear), the
   gear icons move to a row under the HP bar (the plate grows taller, the money plate moves down), so the wave line keeps
   its 16 px. Otherwise the gear stays at the plate's right end as built in 9.7a. Built in Story 9.7d.
+- **9.7d small-screen rules** (designer 2026-11-29, "Yes all" to the recommendations): **D1 b** when the loot line has
+  no room under a centre banner (it would sit on the survivor), it waits until the banner ends (≤ 1.9 s); **D2 b** when the
+  bottom notice lane would touch a decay banner, the notice waits until the banner ends; **D3 a** while the Behemoth is
+  on (until its bar fades), the gear icons go back beside the HP numbers so the P1 banner keeps its size (the money plate
+  moves up / down once); **D4 a** the boss's SLAM / CHARGE / THROW plate and time bar step past swap / quick-use like the
+  DANGER panel (R1).
 - **Decay-stage lines** (shipped in 9.7c): **OK as written** (designer 2026-11-29, "Five decay ok"): Evening "Dusk falls ·
   the streets are still open"; Panic "Cars pull into the road · police lines"; Breakdown "Car fires and heavy rain ·
   sandbags for cover"; Ruins "Rubble blocks an alley · new ways in"; Collapse "The power is out · stay near the light".
@@ -292,25 +298,38 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   painters relit with the static relight (9.14 atlas way); gear and consumables redrawn as real objects with the same
   silhouettes and colours, relit; the Pistol gets an upgrade-row icon (F5). Fixes, all yes: F1 the shop panel no longer
   clipped at the top and bottom; F2 stat lines fit at 568 (Oswald); F3 the tape text and tier numerals ≥ 14 px; F4 the
-  always-available column shows that it scrolls / shows Grenades and Molotovs at 568. Open: F6 (the Tactical flashlight
-  card's empty stat line) needs wording.
+  always-available column shows that it scrolls / shows Grenades and Molotovs at 568. **F6 = A** (designer 2026-11-29,
+  "All ok"): the Tactical flashlight card's stat line reads "80° beam · 12 m" (gear.json coneDeg / rangeM, same form as
+  the weapon lines). **W1** (same message): the in-play HUD weapon plate keeps page 1's lifted silhouette drawing; the
+  shop's relit weapon pictures stay in the shop.
 - **Ready button centred on the screen** (designer 2026-11-29, same message): today and on page 1 it sits centred left of
   the build cluster (`READY_SHIFT_LEFT`); it moves to the screen's centre (`READY_SHIFT_LEFT_CSS_PX` 40 → 0). Built in
   Story 9.7a: where centred would come within 12 px of the open build panel's card it keeps the smallest shift that
   clears it, the same at all times (it never jumps when the panel opens): 568 × 320 (20 px; 46 px with 44 / 21 px
   insets), 640 × 360 and 667 × 375 with those insets (28 / 14.5 px). Centred everywhere else up to 1920 × 1080.
-- **Page 6, Results: RS2 Two plates + F1–F5** (designer 2026-11-29, "Ok" to the recommendation; page
-  claude.ai/artifact/13HNxetqqGigDuKFZGmvuw, version 1; `docs/art/9-7-hud/results.html`). Over RS1 Debrief sheet and RS3
-  Scoreboard band. Keeps RW1's two cards but swaps their contents so the Story 9.7 fixed order holds: left plate = outcome
-  and wave → Run rewards (TOTAL alone on its row, crate + label left, number right 24 px) → new items / unlocks / Save my
-  progress (scrolls); right plate = team table (TL3 kept) → seed + city code → Report a problem + the amber Back to lobby /
-  Restart (pinned). At 568 × 320 outcome, Supplies TOTAL, team and button are visible at once. Owned bugs: 7.13 L2 → the
-  item line splits into a 14 px kicker ("FOUND IN WAVE 9") and a 17 px name that wraps, never clamped (row grows); the
-  rookie badge becomes its own line "Rookie bonus [×2] +2,000". Fixes, all yes: F1 player names show 9+ letters at 568;
-  F2 all text ≥ 14 px; F3 a MORE ▾ / END scroll cue in its own 24 px strip; F4 the rookie line shows its amount (lines add
-  up to the headline); F5 Report a problem last, a city-code slot beside the seed (11.7). Built in Story 9.7f with a pure
-  layout model + one Results layout test (568×320, 640×360, 800×360, 844×390 with insets 44/21, 1920×1080; busiest and
-  plainest; fixed order, no overlap, safe area, text ≥ 14 px, buttons ≥ 44 px, long name, 7-digit total).
+- **Page 5, menus: P1 Field plates on every screen + MF1–MF7** (designer 2026-11-29, "For page 5, all P1 field plates
+  and yes to all"; page claude.ai/artifact/665tHviSjDqNweXGeJYdBm; `docs/art/9-7-hud/menus.html`). Over P2 Street glass
+  and P3 Ops board. Screens: Start (+ saved game), Lobby (host / guest, SC3 line-up cards), Evac vote (voting + result
+  beat, on the M1 plate banner; EX1's green / red and button positions kept), Survivor editor (ED1 + LK2 + LS1), Progress
+  (Unlocks + Training). Everything is an H1 plate; the screen's one main action is a filled amber plate; Leave has a red
+  band at its foot (B1 meaning edge; red allowed in menus); pictures sit in a dark asphalt well (S1). Layouts, ids and
+  positions unchanged (Start tightened to fit 568). Fixes, all yes: MF1 Start fits 568 (bottom row and Resume row
+  reachable, shows it scrolls); MF2 no ghost "Hordes" boot title behind the start menu; MF3 all menu text ≥ 14 px (DOM
+  checks raised from 11); MF4 the squashed lobby share link dropped (Copy / Share cover it); MF5 editor swatch row and
+  Head tiles show they scroll (fade + "›"); MF6 Progress shows it scrolls ("▾ N more" chip + fade); MF7 Start and the vote
+  join the Lumen kit. Ping icons (in-world, `render/pingArt.ts`), Settings, Account, Report and the district sheet were not
+  on the page. Built in Story 9.7g.
+- **Page 6, Results: RS1 Debrief sheet, team first + F1–F5** (designer 2026-11-29, "RS1 but move the team stat between
+  the header and run reward", said in the 9.7f builder session, confirmed to the main session "Yes all"; this REPLACES the
+  earlier "Ok" to RS2; page claude.ai/artifact/13HNxetqqGigDuKFZGmvuw, `docs/art/9-7-hud/results.html`). One H1 plate:
+  the outcome pinned on top; one scroll: team table (TL3 kept) → Run rewards (two columns from 480 px of content; TOTAL
+  alone on its row, crate + label left, number right 24 px) → new items / unlocks → Save my progress → install hint →
+  seed / city code; the foot pinned: Report a problem (left) + the amber primary (right), both 200 × 44. Story 9.7 AC 3's
+  fixed order becomes: outcome and wave → team (per-player kills and money) → Run rewards → new items and unlocks →
+  seed / city code → Report a problem. Owned bugs: 7.13 L2 → the item line splits into a 14 px kicker ("FOUND IN WAVE
+  9") and a 17 px name that wraps, never clamped; the rookie badge becomes its own line "Rookie bonus [×N] +2,000".
+  Fixes, all yes: F1 player names in full; F2 all text ≥ 14 px; F3 a MORE ▾ / END scroll cue in its own strip; F4 the
+  rookie line shows its amount; F5 Report a problem last, a city-code slot beside the seed (11.7). Built in Story 9.7f.
 - **Next pages** (same H1 language): ~~2 build mode~~; ~~3 messages and warnings~~ (action bar, build panel and I1 icons, repair panel, undo chip);
   3 messages and warnings (banners, toasts, loot line, boss bar, edge markers; owns the two HUD overlaps in
   deferred-work); 4 shop cards C3, gear and consumable icons; 5 menus (lobby, vote, editor, unlocks, training);
