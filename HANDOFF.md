@@ -1,6 +1,6 @@
 # Handoff: topdown-shooter
 
-Session handoff, updated 2026-11-27 (end of the Epic 10 session: **10.2, 10.3, 10.4, 10.5, 10.6, 10.7 and 10.12 done** (PRs #39–#45, master green). Epic 10 is down to **10.8 balance pass** and **10.9 friend-group playtests + v1**, both designer-led. **The project is on GitHub** (`Seven74AI/topdown-shooter`, branch `master`). Start a new Claude Code session with that repository selected and paste the **"Prompt for the new session"** block at the bottom.
+Session handoff (§7 updated 2026-11-29; header from 2026-11-27) (end of the Epic 10 session: **10.2, 10.3, 10.4, 10.5, 10.6, 10.7 and 10.12 done** (PRs #39–#45, master green). Epic 10 is down to **10.8 balance pass** and **10.9 friend-group playtests + v1**, both designer-led. **The project is on GitHub** (`Seven74AI/topdown-shooter`, branch `master`). Start a new Claude Code session with that repository selected and paste the **"Prompt for the new session"** block at the bottom.
 
 ## 1. The project in one paragraph
 
@@ -86,34 +86,29 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 
 > Please don't implement stories; only deploy and report. On the VPS, read `docs/deploy.md` (the "What runs there right now" part includes what you found), do First-time setup step 2 (back up and freeze the current site) **before** pulling, then `git fetch && git checkout master && git pull --ff-only` in `/root/topdown-shooter`, and follow the doc from the top (it backs up the current setup first, replaces the old `topdown-shooter.service` static site with the Docker Compose stack via `deploy/deploy.sh`, and lists the checks: `https://hordes.sevend.io/api/health` 200, cache headers, `/j/ABCD` 200, a foreign-origin WebSocket refused with 403, two browsers creating and joining a game). If anything fails, use the rollback in the doc. Report every check's result back.
 
-## 7. Next steps for the new session (updated 2026-11-29, end of the photoreal FX session)
+## 7. Next steps for the new session (updated 2026-11-29 06:05 UTC, end of the 9.7 UI art + tidy-up session)
 
-All work through 2026-11-28 23:30 UTC is merged and master CI is green (last code merge: daafc2c, PR #55, Story 9.17). No builder, reviewer or PR is open from the main session; every child session is archived.
+Master CI green at 13f9a8f (PR #61). No PR open. One idle builder session may still be open (session_01CgLgPXGQ9gumxMe7jtv513, "Story 9.7a…", it built 9.7a–c): reuse it for the next HUD story or archive it.
 
-**Done in this session:**
-- Photoreal group 5 (FX): proposal page `docs/art/photoreal-5/`, every pick in `docs/art/photoreal-decisions.md` › "FX (photoreal group 5)", and lessons in the `dead-city-model` skill › `fx.md` (FX 1–8 plus "tune for the game's street").
-- Built and merged: 9.6 (FX foundation), 9.16–9.22, bugfix PR #46 (gas slow vs protection) and PR #54 (fxAtlasReady rejects a 13.10a placeholder).
-- The last designer pick was FI-R's heat circle at half strength in the game ("B", 2026-11-28).
+**Done in this session (2026-11-29):**
+- **C, tidy-up:** 7.13 Epic 7 leftovers (PR #57: B18/B19 tests, "Wear it" on Results; full review + 2 narrow re-reviews) → **Epic 7 done 13/13**. Red-once tests lagLine, deviceTokens A1, D11 reconnect: deterministic repros, all test-side fixes (PR #58).
+- **B, Story 9.7 UI art** (proposal pages under `docs/art/9-7-hud/`, picks in `docs/art/photoreal-decisions.md` › "UI art (Story 9.7)"):
+  - page 1 in-play HUD → **H1 Lumen field plates** → built 9.7a (PR #59), plus **Ready centred** (designer);
+  - page 2 build mode → **B1 Meaning edge**, steel ✕ → built 9.7b (PR #60);
+  - page 3 messages → **M1 Plate banner** → built 9.7c (PR #61);
+  - page 4 shop cards + gear/consumable icons → proposal S1/S2/S3 published (claude.ai/artifact/CRaHznEVMKo4evv146bezE), **pick pending**.
 
-1. **Before starting anything, check what other sessions did in the meantime** (designer 2026-11-26: "check before"): `git fetch`, open PRs, remote branches, `list_sessions(mine)`, the last commits on master and `sprint-status.yaml`.
-2. **Designer's order (2026-11-29): B and C first, then A.**
-   - **B, the next art group.** It starts with a designer pick from a proposal page drawn in code (`dead-city-model` skill), then `gds-create-story`, then builders. Ask the designer which group first (session 2026-11-28's recommendation: 9.7 UI art, which also owns the two HUD overlaps in deferred-work):
-     - 9.7 UI art (menus, HUD, buttons);
-     - 9.8 ambience and audio buses;
-     - 9.10 weapon and zombie sounds;
-     - 9.9 adaptive music.
-     For audio, the proposal is a page of short generated sounds to listen to and pick from (designer: "Yes that's cool").
-   - **C, the tidy-up.** 7.13 Epic 7 leftovers (one builder), plus the deferred-work items owned by "main session (photoreal FX orchestration)": the `lagLine.test` red-once, the `deviceTokens.test` A1 timeout and the D11 reconnect sighting. Each needs a deterministic repro before any flaky label (E8-A1). The Epic 9 retro waits until Epic 9 is done.
-   - **A, then:** the deploy (overdue since 2026-11-27: migrations 0008–0010, plus all of Epics 9 / 12 / 13a and the FX) and a game night (10.9), then 10.8 from real stats.
-3. **Not verified for the FX stories** (each story file says so): a real phone or GPU, online play against a real server, and fog of war. The game night (A) covers them.
-4. Open items are in `_bmad-output/implementation-artifacts/deferred-work.md`, each with an owner.
-5. Usage: prefer light reviews for visual stories and run at most 2–3 builders at once.
-6. Process (`AGENTS.md`):
-   - code goes through PRs with the CI `gate`; docs-only changes go straight to master;
-   - builders run `gate:fast`, each in its own cloud session, and `send_message` to @parent;
-   - a fresh review per story, then narrow re-reviews (cap 2; past it the main session checks the fix);
-   - check master CI after every merge, and archive finished sessions.
-   - Show visual changes to the designer as zoomed side-by-side crops of the same frame, not as full frames of different scenes (designer 2026-11-28: "I don't see any difference between the 2").
+**Waiting on the designer (ask first):**
+1. Page 4 pick: S1 / S2 / S3 (+ yes/no on fixes F1–F4; F6 flashlight card has no stat text; F5 Pistol upgrade icon).
+2. Page 3 layout rules R1 (DANGER marker steps inward past ☰/ping/swap/medkit), R2 (loot line under a centre banner), R3 (one bottom-centre lane for notices): OK?
+3. Q1: HP plate at 568 × 320 with Burning + 4–5 gear (wave line drops to 11.6–12.5 px): A = gear moves under the bar when short (recommended), B = accept.
+4. The five decay-stage lines shipped in 9.7c (builder's wording): OK or edits.
+
+**Then:** remaining 9.7 pages 5 menus (lobby, vote, editor, unlocks, training) and 6 Results (fixed order + layout test; owns 7.13 L2 and the Rookie-badge overlap); then 9.8 / 9.10 / 9.9 audio pages; then **A: deploy** (overdue: migrations 0008–0010, Epics 9/12/13a, FX, 9.7a–c) and a game night (10.9), then 10.8.
+
+Open items with owners: `_bmad-output/implementation-artifacts/deferred-work.md` (new sections "From Story 7.13", "From Story 9.7b", "From Story 9.7c"; RunRoom.ping P4 second sighting).
+
+Process reminders (AGENTS.md): PRs + CI gate; docs-only straight to master; builders/reviewers in their own cloud sessions with send_message to @parent; fresh review per story, max 2 narrow re-review rounds; check master CI after every merge; archive finished sessions; show visual changes as zoomed side-by-side crops of the same frame.
 
 ## 8–9. Designer preferences and environment gotchas
 
