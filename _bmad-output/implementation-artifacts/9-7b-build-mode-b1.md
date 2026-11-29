@@ -168,14 +168,24 @@ state, no per-frame work, and the reviewer measured build mode's frame time mast
   - Source check in `tools/checks/hudPlatesWiring.test.ts`: it fails with the reset removed and passes with it.
   - Crop of the bar opened at 800 × 360 then resized to 568 × 320:
     ![](../../docs/art/9-7-hud/verify/b1-select-resized-568.jpg)
-- **L1 (low), fixed:** the action label no longer shrinks to fit (it could go under 14 px). It stays at the 14 px base;
-  no current label is wider than its plate.
+- **L1 (low), fixed:** the action label no longer shrinks to fit (it could go under 14 px). It stays at the 14 px base.
+  The widest labels are now "UPGRADE…" (69 px) and "TAKE BACK" (68.5 px) in Oswald 14 px 600, both inside the 78 px
+  plate (see L1-a).
 - **L2 (low, older than this PR), logged:** the pinned "↩ CARRY · WOOD BARRICADE" chip shrinks to about 12 px at
   800 × 360 (master: about 11 px). Logged in `deferred-work.md`, owner: the next build-mode HUD change.
 - **Nit, not done:** the old objects that are never shown any more (`actBtns`, `panelCard`, `placeChip`, `undoGlyph`,
   `barGlyphs`) are left in place. Removing them touches layout bookkeeping and visibility code in several places, so it
   isn't trivial; they cost one hidden object each.
 - M1 gets one narrow re-review.
+- **Re-review round 1** (03808a6, 2026-11-29): the M1 fix is **CLEAN**. Labels and amounts stay on their plates after
+  resizes and button-set changes, with or without a deselect, and the revert reproduces the bug.
+  - **L1-a (low), fixed:** with no shrink, the pending-upgrade label "Upgrading…" (`repairPanel.ts`) was 84 px on the
+    78 px plate, about 3 px past each edge, during the one round trip an upgrade waits online.
+  - Shortened to "Upgrade…": 69 px, the width of "TAKE BACK", which already ships. Measured in Chromium with the game's
+    Oswald 600 face at 14 px and 0.8 px letter spacing: "UPGRADING" 74.6 px would leave only 1.7 px each side, on the
+    bevel.
+  - `repairPanel.test.ts` and `actionBar.test.ts` pin the new text. There is no test that pins label widths in pixels
+    (the client tests have no canvas); the widths are recorded here and in the code comment.
 
 ### File List
 

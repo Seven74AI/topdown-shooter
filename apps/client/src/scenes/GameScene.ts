@@ -1689,7 +1689,7 @@ export class GameScene extends Phaser.Scene {
     if (close) p.close();
     if (press && allowed && p.open) host.repairBuilding(p.press());
     if (upgrade && allowed && p.open && p.upgradeErrorNow === null) {
-      // Story 5.9: the panel stays open, "Upgrading…" until the World (online: the state) shows the new tier.
+      // Story 5.9: the panel stays open, "Upgrade…" until the World (online: the state) shows the new tier.
       const id = p.pressUpgrade(host.world);
       if (id !== 0) host.upgradeBuilding(id);
     }

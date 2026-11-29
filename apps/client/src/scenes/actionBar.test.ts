@@ -88,7 +88,7 @@ describe("actionLabel (Story 5.21, D4)", () => {
     expect(actionLabel("Repair $20")).toBe("Repair\n$20");
     expect(actionLabel("Take back +$40")).toBe("Take back\n+$40");
     expect(actionLabel("Sell +$20")).toBe("Sell\n+$20");
-    expect(actionLabel("Upgrading…")).toBe("Upgrading…");
+    expect(actionLabel("Upgrade…")).toBe("Upgrade…");
     expect(actionLabel("Repair full HP")).toBe("Repair full HP");
   });
 });

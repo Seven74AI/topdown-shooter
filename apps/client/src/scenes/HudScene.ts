@@ -1572,7 +1572,8 @@ export class HudScene extends Phaser.Scene {
           const tail = nl < 0 ? "" : label.slice(nl + 1);
           const f = r.h / (ACTION_BAR.hCss * k);
           text.setText(head.toUpperCase()).setScale(1);
-          // review L1: never under the 14 px base (≥ 14 px text); a label wider than its plate would run past it (none today)
+          // review L1: never under the 14 px base (≥ 14 px text). The widest labels, "UPGRADE…" (69 px) and "TAKE BACK"
+          // (68.5 px) in Oswald 14 px 600, fit the 78 px plate; a wider one would run past it (re-review L1-a: was "Upgrading…", 84 px)
           text.setPosition(r.x + r.w / 2, r.y + (tail ? 32 : 38) * k * f);
           (this.actSubs[i] as Phaser.GameObjects.Text)
             .setText(tail)
