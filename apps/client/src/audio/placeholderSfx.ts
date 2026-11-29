@@ -111,7 +111,10 @@ function context(): AudioContext | null {
   ctx = new Ctor();
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", onPageVisibility);
-    if (typeof window.addEventListener === "function") window.addEventListener("pagehide", onPageHide);
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("pagehide", onPageHide);
+      window.addEventListener("pageshow", onPageVisibility); // re-review R2: a back/forward-cache restore
+    }
   }
   master = ctx.createGain();
   master.gain.value = sfxMasterGain(getSettings().sfxVolume);
@@ -163,7 +166,8 @@ export function unlockAudio(): void {
 /**
  * Story 9.8a: hidden (the lock screen, an app switch) → the context is suspended, so nothing (ambience, the boss loop)
  * keeps playing on the lock screen (review L1); visible again → resumed, which also resumes a context iOS
- * interrupted (a call, Siri). Leaving the page (pagehide) suspends it too.
+ * interrupted (a call, Siri). Leaving the page (pagehide) suspends it too; pageshow (a back/forward-cache restore,
+ * which may not fire visibilitychange) resumes it when visible.
  */
 function onPageVisibility(): void {
   if (!ctx || typeof document === "undefined" || ctx.state === "closed") return;

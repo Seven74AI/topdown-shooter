@@ -79,6 +79,15 @@ describe("unlockAudio", () => {
     c.state = "running";
     winListeners.pagehide?.();
     expect(suspends).toBe(4);
+    // Re-review R2: pageshow (bfcache restore) resumes when visible, never while hidden.
+    c.state = "suspended";
+    const r2 = resumes;
+    winListeners.pageshow?.(); // still hidden
+    expect(resumes - r2).toBe(0);
+    doc.hidden = false;
+    winListeners.pageshow?.();
+    expect(resumes - r2).toBe(1);
+    doc.hidden = true;
     c.state = "closed";
     docListeners.visibilitychange?.();
     winListeners.pagehide?.();
