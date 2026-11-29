@@ -165,8 +165,6 @@ const UNDO_RING_H1_CSS_PX = 3;
 const H1_AMBER_HEX = 0xf0a640;
 const PLACE_DISCS = [DISC_ROTATE, DISC_PLACE, DISC_CLOSE] as const;
 const PLACE_DISC_CSS = [60, 76, 48] as const;
-/** Story 9.7d R1: the HudButtons ids the DANGER edge panel keeps off. */
-const DANGER_KEEP_IDS = ["menu", "ping", "swap", "consumable"] as const;
 const ACTION_ICON = [ICON_MOVE, ICON_UPGRADE, ICON_REPAIR, ICON_SELL, ICON_CLOSE] as const;
 const ACTION_MEANING = [MEANING_HEX.move, MEANING_HEX.upgrade, MEANING_HEX.repair, MEANING_HEX.sell, MEANING_HEX.close] as const;
 
@@ -537,19 +535,24 @@ export class HudScene extends Phaser.Scene {
   /** Story 9.7d R1: the buttons the DANGER panel steps inward past (☰, ping, swap, quick-use), copied each frame (no allocation). */
   private readonly dangerKeep: HudRect[] = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
 
-  /** Story 9.7d R1: the visible ☰ / ping / swap / quick-use rects into `dangerKeep`; returns how many. */
+  /** Story 9.7d R1: ☰ / ping / swap / quick-use into `dangerKeep` slots 0–3 (hidden: 0 × 0); returns 4. */
   private fillDangerKeep(): number {
-    let n = 0;
-    for (let i = 0; i < DANGER_KEEP_IDS.length; i++) {
-      const r = this.buttons.get(DANGER_KEEP_IDS[i] as string);
-      if (!r || !r.visible) continue;
-      const o = this.dangerKeep[n++] as HudRect;
+    // review L3: one pass over the buttons (no `get` closures); one fixed slot per id (a hidden button: 0 × 0), so a
+    // slot always means the same button (R1's hysteresis remembers slots)
+    for (let i = 0; i < this.dangerKeep.length; i++) (this.dangerKeep[i] as HudRect).w = 0;
+    const b = this.buttons;
+    for (let i = 0; i < b.count; i++) {
+      const r = b.at(i);
+      if (!r.visible) continue;
+      const slot = r.id === "menu" ? 0 : r.id === "ping" ? 1 : r.id === "swap" ? 2 : r.id === "consumable" ? 3 : -1;
+      if (slot < 0) continue;
+      const o = this.dangerKeep[slot] as HudRect;
       o.x = r.x;
       o.y = r.y;
       o.w = r.w;
       o.h = r.h;
     }
-    return n;
+    return this.dangerKeep.length;
   }
 
   /** Story 6.5: the boss bar and edge marker. */
