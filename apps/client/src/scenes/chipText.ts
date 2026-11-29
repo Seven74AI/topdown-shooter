@@ -1,6 +1,6 @@
 /**
  * Story 5.19 (AC 7, D8): the item chip's text while holding, built only when one of its parts
- * changes (no string per frame): carrying "{name} · ${price} · ×{n} left", pinned "↩ carry · {name}".
+ * changes (no string per frame): carrying "×{n} left" (Story 9.7b; it was "{name} · ${price} · ×{n} left"), pinned "↩ carry · {name}".
  */
 export class ChipText {
   private name = "";
@@ -11,7 +11,7 @@ export class ChipText {
   private moving = false;
   private text = "";
 
-  /** `short` (main-session decision, the 120 px short-screen chip): "↩ carry" / "{name} ×{n}". */
+  /** `short` (main-session decision, the 120 px short-screen chip): "↩ carry" / "×{n} left". */
   get(name: string, price: number, left: number, pinned: boolean, short = false, moving = false): string {
     if (name !== this.name || price !== this.price || left !== this.left || pinned !== this.pinned || short !== this.short || moving !== this.moving || this.text === "") {
       this.moving = moving;
@@ -21,8 +21,10 @@ export class ChipText {
       this.pinned = pinned;
       this.short = short;
       // Story 5.22 (AC 12): a building being moved is free and not a new one: "{name} · moving".
-      if (short) this.text = pinned ? "↩ carry" : moving ? "Moving" : `${name} ×${left}`;
-      else this.text = pinned ? `↩ carry · ${name}` : moving ? `${name} · moving` : `${name} · $${price} · ×${left} left`;
+      // Story 9.7b (B1, designer 2026-11-29): carrying, the chip says only how many are left ("×6 left"): the title plate
+      // above it already names the type and its price.
+      if (short) this.text = pinned ? "↩ carry" : moving ? "Moving" : `×${left} left`;
+      else this.text = pinned ? `↩ carry · ${name}` : moving ? `${name} · moving` : `×${left} left`;
     }
     return this.text;
   }

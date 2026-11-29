@@ -1,6 +1,7 @@
 import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
 import { LOOT_ATLAS, LOOT_BADGE_FRAME } from "../render/city/lootBagAtlas";
 import { BANNER_TEXT_PX, HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
+import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
 import { DISC_CONS, DISC_SHOP, DISC_SWAP, FIXED_FRAME_PAD, FIXED_MENU, FIXED_READY, FIXED_READY_ON, FRAME_PX, H1, H1_FONT, HUD_PLATES, PlateView, SLICE_ACID, SLICE_BADGE, SLICE_BURN, SLICE_PLATE, SLICE_PLATE_PLAIN, SLICE_TAG, WEAPON_ICON_FRAME_H, WEAPON_ICON_FRAME_W, ensureHudPlates, hudWeaponFrame } from "../render/city/hudPlates";
 import { layoutBossBar } from "./bossBar";
 import { PingHud } from "./PingHud"; // Story 8.7
@@ -9,8 +10,7 @@ import { dpr, safeArea } from "../display";
 import { HudButtons } from "../input/HudButtons";
 import { hudPointerDown, hudPointerMove, hudPointerReset, hudPointerUp } from "../input/hudPointer";
 import {
-  ACTION_INFO_CSS_PX,
-  ACTION_LABEL_CSS_PX,
+  ACTION_BAR,
   LONG_PRESS_RING_CSS_PX,
   LONG_PRESS_RING_LINE_CSS_PX,
   MENU_BUTTON_CSS_PX,
@@ -22,12 +22,11 @@ import {
   BUILD_COUNT_TEXT_CSS_PX,
   SHOP_CHIP_CSS_PX,
   BUILD_PANEL_PAD_CSS_PX,
-  BUILD_PRICE_TEXT_CSS_PX,
   BUILD_TILE_CSS_PX,
   HAND_CHIP_PAD_CSS_PX,
+  HAND_HINT_LINE_CSS_PX,
   HAND_CHIP_TEXT_CSS_PX,
-  UNDO_GLYPH_CSS_PX,
-  UNDO_RING_CSS_PX,
+  UNDO_CHIP_CSS_PX,
 } from "../ui/sizes";
 import { layoutUndoChip } from "./undoChip";
 import { ACTION_IDS, actionLabel, layoutActionBar, newActionBarLayout, type ActionRect } from "./actionBar";
@@ -129,6 +128,28 @@ const WPN_TEXT_X = 72;
 const MAG_BAR_COLOR = 0xc9ced4;
 const SWAP_BAR_COLOR = 0xf5c542;
 const H1_WHITE_TINT = 0xffffff;
+/** Story 9.7b (B1): the action buttons' Oswald labels / amounts, the info plate's two line sizes, its pads and glass. */
+const ACTION_LABEL_H1_PX = 14;
+const INFO_LINE1_PX = 15;
+const INFO_LINE2_PX = 14;
+const INFO_PAD_X = 11;
+const INFO_PAD_Y = 6;
+const INFO_PLATE_ALPHA = 0.78;
+/** The action buttons' icon frames and meaning colours, in `ACTION_IDS` order (move, upgrade, repair, sell, close). */
+/** Story 9.7b (B1): the placement title plate (Oswald 16 px, 30 px tall, 11 px pads) and the hand cluster's discs (`PLACE_IDS` order). */
+const TITLE_PX = 16;
+const TITLE_H = 30;
+const TITLE_PAD_X = 11;
+const TITLE_GAP = 12;
+const PLACE_LABEL_PX = 16;
+/** Story 9.7b (B1): the undo time ring just outside the disc (CSS px) and its amber. */
+const UNDO_RING_OUT_CSS_PX = 1.5;
+const UNDO_RING_H1_CSS_PX = 3;
+const H1_AMBER_HEX = 0xf0a640;
+const PLACE_DISCS = [DISC_ROTATE, DISC_PLACE, DISC_CLOSE] as const;
+const PLACE_DISC_CSS = [60, 76, 48] as const;
+const ACTION_ICON = [ICON_MOVE, ICON_UPGRADE, ICON_REPAIR, ICON_SELL, ICON_CLOSE] as const;
+const ACTION_MEANING = [MEANING_HEX.move, MEANING_HEX.upgrade, MEANING_HEX.repair, MEANING_HEX.sell, MEANING_HEX.close] as const;
 const AMMO_MARGIN = 24;
 
 /** Story 5.12: the consumable button's count badge (CSS px) and its pending / greyed looks. */
@@ -178,58 +199,29 @@ const GHOST_LABEL_STROKE_PX = 3;
 const TOAST_TEXT_PX = 18;
 /** The toast line's colour (Story 7.12: a loot find takes the finder's slot colour instead). */
 const TOAST_COLOR = "#ffffff";
-/** Story 3.1: Ready (9.7a: the H1 plate, `hudPlates.ts`; its accent line green with ✓ when Ready); the radius / colours below serve the hand cluster and tiles. */
+/** Story 3.1: Ready (9.7a: the H1 plate, `hudPlates.ts`; its accent line green with ✓ when Ready); the colours below serve the tiles left in the old look (↻, the long-press ring). */
 const READY_TEXT_PX = 22;
-const READY_RADIUS_PX = 12;
 const READY_BG = 0x000000;
-const READY_BG_ALPHA = 0.5;
 const READY_BORDER = 0xffffff;
-const READY_BORDER_PX = 2;
-/** Story 3.4 / 5.15: the hand cluster (⟳, Place, ✕: round, bottom right) and the hint line. */
+/** Story 3.4 / 5.15: the hand cluster (⟳, Place, ✕: round, bottom right; 9.7b: H1 discs, `PLACE_DISCS`). */
 const PLACE_IDS = ["rotate", "confirm", "cancel"] as const;
-const PLACE_GLYPHS = ["⟳", "Place", "✕"] as const;
-const PLACE_GLYPH_PX = [30, 18, 22] as const;
-const PLACE_CONFIRM = 0x2e7d32;
-/** Place when the shared check says no: grey with a red ring (a press still sends: the server judges). */
-const PLACE_BLOCKED = 0x5a5a5a;
-const PLACE_BLOCKED_RING = 0xe53935;
-const PLACE_CANCEL = 0x8e2a2a;
 /** The 🔒 badge on ⟳ (auto-rotate off): a padlock drawn in Graphics, CSS px. */
 const LOCK_BODY_W_PX = 12;
 const LOCK_BODY_H_PX = 9;
 const LOCK_SHACKLE_R_PX = 4;
 const LOCK_COLOR = 0xf5c542;
-const HINT_TEXT_PX = 18;
-/** Story 5.19: the item chip (ux-spec §4): dark panel, faint white border; orange border when pinned ("↩ carry"). */
-const CHIP_BG = 0x000000;
-const CHIP_BG_ALPHA = 0.55;
-const CHIP_BORDER = 0xffffff;
-const CHIP_BORDER_ALPHA = 0.4;
-const CHIP_PINNED = 0xffb74d;
-const CHIP_RADIUS_PX = 8;
-const HINT_VALID = "#ffffff";
+/** The placement title's refusal reason (red-ish, as before 9.7b). */
 const HINT_BLOCKED = "#ff8a80";
-/** Story 3.7: the repair panel (Repair's border when it would be accepted, its look when not). */
-const REPAIR_OK = 0x4caf50;
-const REPAIR_DIM_ALPHA = 0.55;
+/** Story 3.7: an action that can't act now dims as a whole; the bar's red reason line. */
+const REPAIR_DIM_ALPHA = 0.5;
 const REPAIR_REASON = "#ff8a80";
-/** Story 5.9: the Upgrade button when it would be accepted (steel blue: a stronger wall). */
-const UPGRADE_FILL = 0x37587a;
-const UPGRADE_BORDER = 0x90caf9;
-/** Story 5.20: the Sell / Take back button (a coin gold) and the undo chip ↶ (dark disc, gold ring draining). */
-const SELL_FILL = 0x6b5320;
-const SELL_BORDER = 0xf2c94c;
-/** Story 5.21 / 5.22: ✥ Move (a teal: "pick it up") and the long-press ring in the same colour. */
-const MOVE_FILL = 0x1f5f5b;
+/** Story 5.21 / 5.22: the long-press ring in Move's teal ("pick it up"). */
 const MOVE_BORDER = 0x64ffda;
 /** The action buttons' HudButtons ids, in `ACTION_IDS` order (Repair / ✕ keep 3.7's ids). */
 const ACTION_BUTTON_IDS = ["move", "upgrade", "repair", "sell", "repairClose"] as const;
 /** The long-press ring is redrawn when its fill changes by 1/LONG_PRESS_RING_STEPS. */
 const LONG_PRESS_RING_STEPS = 30;
-const UNDO_BG = 0x1d232b;
-const UNDO_BG_ALPHA = 0.82;
-const UNDO_RING = 0xf2c94c;
-const UNDO_RING_TRACK = 0x4a5360;
+const UNDO_RING_TRACK = 0x3a3f46;
 /** The ring is redrawn when its drawn share changes by 1/UNDO_RING_STEPS (not every frame). */
 const UNDO_RING_STEPS = 120;
 const UNDO_ARMED_ALPHA = 0.6;
@@ -238,10 +230,8 @@ const SOLD_POP_MS = 600;
 const SOLD_POP_RISE_M = 0.6;
 const SOLD_POP_TEXT_PX = 17;
 const SOLD_POP_COLOR = "#f2c94c";
-/** Story 3.3: the Shop button's border (the money colour); Story 5.16: the build bar's Shop tile. */
-const SHOP_BORDER = 0xf5c542;
 /**
- * Story 5.16 (ux-spec §4, prototype): the build bar's tiles. Dark rounded square, white border; the
+ * Story 5.16 (ux-spec §4, prototype): the build bar's tiles (9.7a / 9.7b: H1 plates). The
  * icon centred 22 px from the tile's top in a 42 × 28 px box, the price centred 45 px down; a tile I
  * can't pick (too expensive, or at the cap) at 40 % with a red price when it's the money.
  */
@@ -266,11 +256,7 @@ const AGAIN_GLYPH_PX = 13;
 const BADGE_PAD_X_PX = 6;
 const BADGE_H_PX = 20;
 const PANEL_TITLE_PX = 15;
-const PANEL_CARD_ALPHA = 0.72;
-const PANEL_CARD_RADIUS_PX = 14;
-const TILE_BG_ALPHA = 0.58;
 const TILE_BORDER_ALPHA = 0.85;
-const TILE_RADIUS_PX = 10;
 const TILE_BORDER_PX = 1.5;
 const TILE_DIM_ALPHA = 0.4;
 const TILE_ICON_Y_PX = 22;
@@ -278,9 +264,7 @@ const TILE_ICON_W_PX = 42;
 const TILE_ICON_H_PX = 28;
 const TILE_PRICE_Y_PX = 45;
 const TILE_GLYPH_PX = 20;
-const TILE_PRICE = "#ffe082";
 const TILE_PRICE_SHORT = "#ff8a80";
-const TILE_LABEL = "#ffffff";
 const COUNT_OK = "#ffffff";
 const COUNT_FULL = "#ff8a80";
 /** Wave text → status line → toast line, CSS px from the top inset. */
@@ -421,7 +405,10 @@ export class HudScene extends Phaser.Scene {
   private buildIcon!: Phaser.GameObjects.Graphics;
   private buildLabel!: Phaser.GameObjects.Text;
   private shopChip!: Phaser.GameObjects.Image;
-  private panelCard!: Phaser.GameObjects.Graphics;
+  private panelCard!: Phaser.GameObjects.Graphics; // kept, never drawn: 9.7b draws `panelPlate`
+  /** Story 9.7b (B1): the open panel's card as an H1 plate, and the Shop / More cells' icons. */
+  private panelPlate!: PlateView;
+  private readonly barGlyphIcons: Phaser.GameObjects.Image[] = [];
   private panelTitle!: Phaser.GameObjects.Text;
   private againMark!: Phaser.GameObjects.Graphics;
   private againGlyph!: Phaser.GameObjects.Text;
@@ -446,7 +433,11 @@ export class HudScene extends Phaser.Scene {
   private shownExtracting = false; // Story 12.2
   private buttons = new HudButtons();
   /** Story 3.4: placement mode's ⟳ ✓ ✕ and the hint line; Story 5.15: the hand cluster, the 🔒 badge. */
-  private readonly placeBtns: Phaser.GameObjects.Graphics[] = [];
+  private readonly placeBtns: Phaser.GameObjects.Image[] = [];
+  /** Story 9.7b (B1): the placement title plate ("WOOD BARRICADE  $40" / the refusal reason), its price, the chip's plate. */
+  private titlePlate!: PlateView;
+  private placePrice!: Phaser.GameObjects.Text;
+  private chipPlate!: PlateView;
   private readonly placeGlyphs: Phaser.GameObjects.Text[] = [];
   private placeHint!: Phaser.GameObjects.Text;
   private placeLock!: Phaser.GameObjects.Graphics;
@@ -467,7 +458,7 @@ export class HudScene extends Phaser.Scene {
   private readonly wheelRotate = new WheelRotate();
   private readonly dragOut = { dx: 0, dy: 0, began: false };
   /** Story 5.19: the item chip (panel, text) and what it last showed. */
-  private placeChip!: Phaser.GameObjects.Graphics;
+  private placeChip!: Phaser.GameObjects.Graphics; // kept as the chip's (unused) panel; 9.7b draws `chipPlate`
   private placeChipText!: Phaser.GameObjects.Text;
   private shownChip = "";
   private shownChipPinned: boolean | null = null;
@@ -484,6 +475,13 @@ export class HudScene extends Phaser.Scene {
   private readonly actOn = [false, false, false, false, false];
   private repairInfo!: Phaser.GameObjects.Text;
   private repairReason!: Phaser.GameObjects.Text;
+  /** Story 9.7b (B1 Meaning edge): the action buttons' plates, meaning icons, amount / note lines and foot bands; the info plate and its second line. */
+  private readonly actPlates: PlateView[] = [];
+  private readonly actIcons: Phaser.GameObjects.Image[] = [];
+  private readonly actSubs: Phaser.GameObjects.Text[] = [];
+  private readonly actBands: Phaser.GameObjects.Image[] = [];
+  private infoPlate!: PlateView;
+  private infoSub!: Phaser.GameObjects.Text;
   private shownRepairOpen: boolean | null = null;
   /** Which optional buttons are on the bar (bits: Move 1, Upgrade 2, Sell 8); −1 = not laid out yet. */
   private shownActKey = -1;
@@ -500,7 +498,7 @@ export class HudScene extends Phaser.Scene {
   private pressRingG!: Phaser.GameObjects.Graphics;
   private shownRingStep = -1;
   /** Story 5.20: the undo chip ↶ (a disc, its glyph, the draining ring); its layout follows the hand / bar state. */
-  private undoBg!: Phaser.GameObjects.Graphics;
+  private undoBg!: Phaser.GameObjects.Image;
   private undoRing!: Phaser.GameObjects.Graphics;
   private undoGlyph!: Phaser.GameObjects.Text;
   private readonly undoRect = { x: 0, y: 0, size: 0 };
@@ -714,20 +712,25 @@ export class HudScene extends Phaser.Scene {
     // Story 3.4: placement mode's buttons and its hint line; Story 5.15: the hand cluster at the bottom right.
     this.placeBtns.length = 0;
     this.placeGlyphs.length = 0;
+    // Story 9.7b (B1): ⟳ and ✕ are steel discs with their glyph baked in; Place the green-ringed disc with a check and an
+    // Oswald "PLACE" / "MOVE" under it (blocked: the red ring, as today).
     PLACE_IDS.forEach((id, i) => {
-      this.placeBtns.push(this.add.graphics().setDepth(1001).setVisible(false));
-      this.placeGlyphs.push(this.add.text(0, 0, PLACE_GLYPHS[i] ?? "", this.outlinedStyle(PLACE_GLYPH_PX[i] ?? 30)).setOrigin(0.5).setDepth(1002).setVisible(false));
+      this.placeBtns.push(this.add.image(0, 0, HUD_PLATES, PLACE_DISCS[i] as string).setDepth(1001).setVisible(false));
+      this.placeGlyphs.push((i === 1 ? this.h1Text(PLACE_LABEL_PX, "600", H1.white, 1.5).setText("PLACE") : this.add.text(0, 0, "")).setOrigin(0.5).setDepth(1002).setVisible(false));
       this.buttons.set({ id, x: 0, y: 0, w: 0, h: 0, visible: false }, () => {
         if (id === "rotate") this.model.rotatePressed = true;
         else if (id === "confirm") this.model.confirmPressed = true;
         else this.model.cancelPressed = true;
       });
     });
-    this.placeHint = this.add.text(0, 0, "", this.outlinedStyle(HINT_TEXT_PX)).setOrigin(1, 1).setDepth(1002).setVisible(false);
+    this.titlePlate = new PlateView(this, SLICE_PLATE, 1000.5);
+    this.placeHint = this.h1Text(TITLE_PX, "600", H1.white, 1).setOrigin(0, 0.5).setDepth(1002).setVisible(false);
+    this.placePrice = this.h1Text(TITLE_PX, "600", H1.amber, 0).setOrigin(1, 0.5).setDepth(1002).setVisible(false);
     this.placeLock = this.add.graphics().setDepth(1003).setVisible(false);
     // Story 5.19: the item chip (tap = carry a pinned ghost again).
     this.placeChip = this.add.graphics().setDepth(1001).setVisible(false);
-    this.placeChipText = this.add.text(0, 0, "", this.outlinedStyle(HAND_CHIP_TEXT_CSS_PX)).setOrigin(0.5).setDepth(1002).setVisible(false);
+    this.chipPlate = new PlateView(this, SLICE_PLATE_PLAIN, 1000.5);
+    this.placeChipText = this.h1Text(HAND_CHIP_TEXT_CSS_PX, "500", H1.white, 0).setOrigin(0.5).setDepth(1002).setVisible(false);
     // Story 5.16: the build bar (bottom right, hands empty in a build phase; a touch on a tile never
     // starts a stick). Story 5.26: the icons come from the build icon atlas; a type without one falls
     // back to the buildings atlas (world art). Both are registered through addGeneratedTexture.
@@ -740,16 +743,19 @@ export class HudScene extends Phaser.Scene {
     this.barGlyphs.length = 0;
     // Story 10.10: the panel's card under its cells.
     this.panelCard = this.add.graphics().setDepth(1000).setVisible(false);
-    this.panelTitle = this.add.text(0, 0, "Build", { ...this.outlinedStyle(PANEL_TITLE_PX), fontStyle: "bold" }).setOrigin(0, 0.5).setDepth(1002).setVisible(false);
+    this.panelPlate = new PlateView(this, SLICE_PLATE, 1000);
+    this.panelTitle = this.h1Text(PANEL_TITLE_PX, "600", H1.label, 1).setText("BUILD").setOrigin(0, 0.5).setDepth(1002).setVisible(false);
+    this.barGlyphIcons.length = 0;
     for (let s = 0; s < TILE_COUNT; s++) {
       this.barTiles.push(this.add.graphics().setDepth(1001).setVisible(false));
       this.barIcons.push(this.add.image(0, 0, textureOfFrame(FRAME_WOOD), FRAME_WOOD).setDepth(1002).setVisible(false));
       this.barIconGfx.push(this.add.graphics().setDepth(1002).setVisible(false));
       this.barGlyphs.push(this.add.text(0, 0, "", this.outlinedStyle(TILE_GLYPH_PX)).setOrigin(0.5).setDepth(1002).setVisible(false));
-      // Story 9.7a (H1): the closed cluster's two tiles (quick, short-list 2nd) are plates with amber Oswald prices; the open panel's cells keep their look (a later 9.7 page).
-      const cluster = s === T_QUICK || s === T_SHORT2;
-      this.barPrices.push((cluster ? this.h1Text(TILE_PRICE_H1_PX, "600", H1.amber, 0) : this.add.text(0, 0, "", { ...this.outlinedStyle(BUILD_PRICE_TEXT_CSS_PX), fontStyle: "bold" })).setOrigin(0.5).setDepth(1002).setVisible(false));
-      if (cluster) this.tilePlates[s - T_QUICK] = new PlateView(this, SLICE_PLATE, 1000.5);
+      // Story 9.7a / 9.7b (H1, B1): every tile — the closed cluster's two and the open panel's cells — is a plate with an
+      // amber Oswald price; Shop / More show an icon over "SHOP" (amber) / "MORE".
+      this.barPrices.push(this.h1Text(TILE_PRICE_H1_PX, "600", H1.amber, 0).setOrigin(0.5).setDepth(1002).setVisible(false));
+      this.tilePlates[s] = new PlateView(this, SLICE_PLATE, 1000.5);
+      this.barGlyphIcons.push(this.add.image(0, 0, HUD_PLATES, ICON_CART).setDepth(1002).setVisible(false));
       this.buttons.set({ id: TILE_IDS[s] as string, x: 0, y: 0, w: 0, h: 0, visible: false }, () => this.pressTile(s));
     }
     // Story 10.10: Build (Close while the panel is open), the Shop chip above it, the quick tile's ↻ and the count badge.
@@ -769,25 +775,36 @@ export class HudScene extends Phaser.Scene {
     this.barBadge = new PlateView(this, SLICE_BADGE, 1003);
     this.barCount = this.h1Text(BUILD_COUNT_TEXT_CSS_PX, "600", H1.white, 0).setOrigin(1, 0).setDepth(1004).setVisible(false);
     // Story 5.21: the action bar (Move · Upgrade · Repair · Sell · ✕; a touch on its buttons never starts a stick).
+    // Story 9.7b (B1 Meaning edge): each button a neutral H1 plate (✕ without ticks), its meaning-tinted icon over an Oswald
+    // label, the amount (amber) or note (grey) under it, and the meaning colour as a thin band at its foot.
     this.actBtns.length = 0;
     this.actTexts.length = 0;
+    this.actPlates.length = 0;
+    this.actIcons.length = 0;
+    this.actSubs.length = 0;
+    this.actBands.length = 0;
     for (let i = 0; i < ACTION_IDS.length; i++) {
-      this.actBtns.push(this.add.graphics().setDepth(1001).setVisible(false));
-      this.actTexts.push(this.add.text(0, 0, "", { ...this.outlinedStyle(ACTION_LABEL_CSS_PX), align: "center" }).setOrigin(0.5).setDepth(1002).setVisible(false));
+      const close = ACTION_IDS[i] === "close";
+      this.actBtns.push(this.add.graphics().setDepth(1001).setVisible(false)); // kept for the hit / layout bookkeeping; never drawn (9.7b)
+      this.actPlates.push(new PlateView(this, close ? SLICE_PLATE_PLAIN : SLICE_PLATE, 1000.5));
+      this.actIcons.push(this.add.image(0, 0, HUD_PLATES, ACTION_ICON[i] as string).setDepth(1002).setVisible(false));
+      this.actTexts.push(this.h1Text(ACTION_LABEL_H1_PX, "600", H1.white, 0.8).setOrigin(0.5).setDepth(1002).setVisible(false));
+      this.actSubs.push(this.h1Text(ACTION_LABEL_H1_PX, "500", H1.label, 0).setOrigin(0.5).setDepth(1002).setVisible(false));
+      this.actBands.push(this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0).setTint(ACTION_MEANING[i] as number).setDepth(1002).setVisible(false));
       const id = ACTION_BUTTON_IDS[i] as string;
       this.buttons.set({ id, x: 0, y: 0, w: 0, h: 0, visible: false }, () => this.pressAction(i));
     }
-    this.repairInfo = this.add.text(0, 0, "", { ...this.outlinedStyle(ACTION_INFO_CSS_PX), align: "right" }).setOrigin(1, 1).setDepth(1002).setVisible(false);
-    this.repairReason = this.add
-      .text(0, 0, "", { ...this.outlinedStyle(ACTION_INFO_CSS_PX), color: REPAIR_REASON, align: "right" })
-      .setOrigin(1, 1)
-      .setDepth(1002)
-      .setVisible(false);
+    // B1: the info lines on one H1 plate (glass ~0.78: the selected building shows through), right-aligned above the bar.
+    this.infoPlate = new PlateView(this, SLICE_PLATE, 1000.5).setAlpha(INFO_PLATE_ALPHA);
+    this.repairInfo = this.h1Text(INFO_LINE1_PX, "600", H1.white, 0).setAlign("right").setOrigin(1, 1).setDepth(1002).setVisible(false);
+    this.infoSub = this.h1Text(INFO_LINE2_PX, "500", H1.label, 0).setAlign("right").setOrigin(1, 1).setDepth(1002).setVisible(false);
+    this.repairReason = this.h1Text(INFO_LINE2_PX, "600", REPAIR_REASON, 0).setAlign("right").setOrigin(1, 1).setDepth(1002).setVisible(false);
     this.pressRingG = this.add.graphics().setDepth(1003).setVisible(false);
     // Story 5.20: the undo chip ↶.
-    this.undoBg = this.add.graphics().setDepth(1001).setVisible(false);
+    // Story 9.7b (B1): the steel H1 disc with the amber take-back arrow baked in; the amber time ring round it.
+    this.undoBg = this.add.image(0, 0, HUD_PLATES, DISC_UNDO).setDepth(1001).setVisible(false);
     this.undoRing = this.add.graphics().setDepth(1002).setVisible(false);
-    this.undoGlyph = this.add.text(0, 0, "↶", this.outlinedStyle(UNDO_GLYPH_CSS_PX)).setOrigin(0.5).setDepth(1003).setVisible(false);
+    this.undoGlyph = this.add.text(0, 0, "").setOrigin(0.5).setDepth(1003).setVisible(false); // the glyph is in the disc
     this.buttons.set({ id: "undo", x: 0, y: 0, w: 0, h: 0, visible: false }, () => {
       this.model.undoPressed = true;
     });
@@ -1279,15 +1296,9 @@ export class HudScene extends Phaser.Scene {
     const l = layoutUndoChip(this.scale.width, this.scale.height, this.insets.right, this.insets.bottom, k, this.undoRect);
     const rect = this.buttons.get("undo");
     if (rect) Object.assign(rect, { x: l.x, y: l.y, w: l.size, h: l.size });
-    const g = this.undoBg;
-    g.clear();
-    g.fillStyle(UNDO_BG, UNDO_BG_ALPHA).fillCircle(l.size / 2, l.size / 2, l.size / 2);
-    g.setPosition(l.x, l.y);
+    const d = l.size * (1 + (2 * FIXED_FRAME_PAD) / UNDO_CHIP_CSS_PX);
+    this.undoBg.setPosition(l.x + l.size / 2, l.y + l.size / 2).setDisplaySize(d, d);
     this.undoRing.setPosition(l.x + l.size / 2, l.y + l.size / 2);
-    this.undoGlyph
-      .setFontSize(Math.round(UNDO_GLYPH_CSS_PX * k))
-      .setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k))
-      .setPosition(l.x + l.size / 2, l.y + l.size / 2);
     this.shownUndoHolding = this.model.undoHolding;
     this.shownUndoStep = -1; // redraw the ring at the new size
   }
@@ -1315,13 +1326,14 @@ export class HudScene extends Phaser.Scene {
     if (step === this.shownUndoStep) return;
     this.shownUndoStep = step;
     const k = dpr();
-    const r = this.undoRect.size / 2 - (UNDO_RING_CSS_PX * k) / 2;
+    // Story 9.7b (B1): the ring sits just outside the disc's rim (the page: r + 1.5 px, 3 px), amber on a dark track.
+    const r = this.undoRect.size / 2 + UNDO_RING_OUT_CSS_PX * k;
     const g = this.undoRing;
     g.clear();
-    g.lineStyle(UNDO_RING_CSS_PX * k, UNDO_RING_TRACK, 0.9).strokeCircle(0, 0, r);
+    g.lineStyle(UNDO_RING_H1_CSS_PX * k, UNDO_RING_TRACK, 0.9).strokeCircle(0, 0, r);
     if (step > 0) {
       const top = -Math.PI / 2;
-      g.lineStyle(UNDO_RING_CSS_PX * k, UNDO_RING, 1).beginPath().arc(0, 0, r, top, top + (step / UNDO_RING_STEPS) * Math.PI * 2, false).strokePath();
+      g.lineStyle(UNDO_RING_H1_CSS_PX * k, H1_AMBER_HEX, 1).beginPath().arc(0, 0, r, top, top + (step / UNDO_RING_STEPS) * Math.PI * 2, false).strokePath();
     }
   }
 
@@ -1454,24 +1466,47 @@ export class HudScene extends Phaser.Scene {
       if (rect) Object.assign(rect, { x: r.x, y: r.y, w: r.w, h: r.h });
       const shown = open && r.visible;
       this.buttons.setVisible(id, shown);
-      (this.actBtns[i] as Phaser.GameObjects.Graphics).setPosition(r.x, r.y).setVisible(shown);
-      (this.actTexts[i] as Phaser.GameObjects.Text)
-        .setFontSize(Math.round((ACTION_IDS[i] === "close" ? READY_TEXT_PX : ACTION_LABEL_CSS_PX) * k))
-        .setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k))
-        .setLineSpacing(-2 * k)
-        .setPosition(r.x + r.w / 2, r.y + r.h / 2)
-        .setVisible(shown);
+      (this.actBtns[i] as Phaser.GameObjects.Graphics).setPosition(r.x, r.y).setVisible(false);
+      // Story 9.7b (B1): the plate, the icon at the top, the band at the foot (the labels are placed with their text).
+      const f = r.h / (ACTION_BAR.hCss * k);
+      const close = ACTION_IDS[i] === "close";
+      (this.actPlates[i] as PlateView).place(r.x, r.y, r.w, r.h, k).setVisible(shown);
+      const icon = ICON_BOX_CSS_PX * k * f * (close ? 1 : 0.95);
+      (this.actIcons[i] as Phaser.GameObjects.Image).setPosition(r.x + r.w / 2, r.y + (close ? r.h / 2 : 15 * k * f)).setDisplaySize(icon, icon).setVisible(shown);
+      (this.actBands[i] as Phaser.GameObjects.Image).setPosition(r.x + 10 * k, r.y + r.h - 4 * k * f).setDisplaySize(Math.max(0, r.w - 20 * k), 2.5 * k).setVisible(shown && !close);
+      (this.actTexts[i] as Phaser.GameObjects.Text).setVisible(shown && !close);
+      (this.actSubs[i] as Phaser.GameObjects.Text).setVisible(shown && !close);
+      this.shownActSrc[i] = ""; // re-place the labels at the new size
     }
-    // The info lines wrap clear of the survivor at the screen centre (14 px on a narrow screen: they still clear ☰).
-    this.repairInfo.setFontSize(Math.round(l.infoPx)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k)).setWordWrapWidth(l.infoMaxW, true).setPosition(l.infoRight, l.infoBottom);
-    this.repairReason.setFontSize(Math.round(l.infoPx)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k)).setWordWrapWidth(l.infoMaxW, true);
+    // The info lines wrap clear of the survivor at the screen centre, inside their plate (Story 9.7b: 11 px pads).
+    const wrap = Math.max(0, l.infoMaxW - 2 * INFO_PAD_X * k);
+    this.repairInfo.setWordWrapWidth(wrap, true);
+    this.infoSub.setWordWrapWidth(wrap, true);
+    this.repairReason.setWordWrapWidth(wrap, true);
     this.placeReasonLine();
     this.shownActLook.fill(-1); // redraw at the new size
   }
 
-  /** The red reason line sits right above the info lines (their height changes with the text). */
+  /**
+   * Story 9.7b (B1): the info plate and its lines, bottom up — the info's second line (grey), its first line (white), the
+   * red reason line on top — right-aligned 11 px inside the plate, whose right / bottom edges are the layout's info anchor.
+   */
   private placeReasonLine(): void {
-    this.repairReason.setPosition(this.actLayout.infoRight, this.actLayout.infoBottom - this.repairInfo.height);
+    const k = dpr();
+    const l = this.actLayout;
+    const right = l.infoRight - INFO_PAD_X * k;
+    let y = l.infoBottom - INFO_PAD_Y * k;
+    let w = 0;
+    for (const t of [this.infoSub, this.repairInfo, this.repairReason]) {
+      if (t.text === "") continue;
+      t.setPosition(right, y);
+      y -= t.height;
+      w = Math.max(w, t.width);
+    }
+    const open = this.shownRepairOpen === true;
+    const top = y - INFO_PAD_Y * k;
+    this.infoPlate.setVisible(open && w > 0);
+    if (w > 0) this.infoPlate.place(l.infoRight - w - 2 * INFO_PAD_X * k, top, w + 2 * INFO_PAD_X * k, l.infoBottom - top, k);
   }
 
   /** Story 5.21: shows, hides and updates the action bar (only when what it shows changes). */
@@ -1481,13 +1516,19 @@ export class HudScene extends Phaser.Scene {
     if (open !== this.shownRepairOpen) {
       this.shownRepairOpen = open;
       this.repairInfo.setVisible(open);
+      this.infoSub.setVisible(open);
       this.repairReason.setVisible(open);
       this.shownActKey = -1; // lay out (and show / hide every button) below
       if (!open) {
+        this.infoPlate.setVisible(false);
         for (let i = 0; i < ACTION_IDS.length; i++) {
           this.buttons.setVisible(ACTION_BUTTON_IDS[i] as string, false);
           (this.actBtns[i] as Phaser.GameObjects.Graphics).setVisible(false);
           (this.actTexts[i] as Phaser.GameObjects.Text).setVisible(false);
+          (this.actPlates[i] as PlateView).setVisible(false);
+          (this.actIcons[i] as Phaser.GameObjects.Image).setVisible(false);
+          (this.actSubs[i] as Phaser.GameObjects.Text).setVisible(false);
+          (this.actBands[i] as Phaser.GameObjects.Image).setVisible(false);
         }
       }
     }
@@ -1499,12 +1540,16 @@ export class HudScene extends Phaser.Scene {
     }
     if (m.repairInfo !== this.shownRepairInfo) {
       this.shownRepairInfo = m.repairInfo;
-      this.repairInfo.setText(m.repairInfo);
+      // Story 9.7b (B1): the first line white, the rest (the upgrade's "→ …" line) grey (split on change only)
+      const nl = m.repairInfo.indexOf("\n");
+      this.repairInfo.setText(nl < 0 ? m.repairInfo : m.repairInfo.slice(0, nl));
+      this.infoSub.setText(nl < 0 ? "" : m.repairInfo.slice(nl + 1));
       this.placeReasonLine();
     }
     if (m.barReason !== this.shownRepairReason) {
       this.shownRepairReason = m.barReason;
       this.repairReason.setText(m.barReason);
+      this.placeReasonLine();
     }
     const k = dpr();
     for (let i = 0; i < ACTION_IDS.length; i++) {
@@ -1517,24 +1562,34 @@ export class HudScene extends Phaser.Scene {
       if (src !== this.shownActSrc[i] || (id === "repair" && m.repairFull !== this.shownActFull)) {
         this.shownActSrc[i] = src;
         if (id === "repair") this.shownActFull = m.repairFull;
-        const label = id === "move" ? (src === "Move" ? "✥\nMove" : src) : id === "repair" && m.repairFull ? "Repair\nfull HP" : id === "close" ? src : actionLabel(src);
+        // Story 9.7b (B1): the label upper case, its amount (amber) or "full HP" (grey) on a line of its own
+        const label = id === "repair" && m.repairFull ? "Repair\nfull HP" : id === "close" ? "" : actionLabel(src);
         if (label !== this.shownActLabel[i]) {
           this.shownActLabel[i] = label;
-          text.setText(label);
+          const nl = label.indexOf("\n");
+          const head = nl < 0 ? label : label.slice(0, nl);
+          const tail = nl < 0 ? "" : label.slice(nl + 1);
+          const f = r.h / (ACTION_BAR.hCss * k);
+          text.setText(head.toUpperCase()).setScale(1);
+          if (text.width > r.w - 6 * k) text.setScale((r.w - 6 * k) / text.width); // a long label shrinks to its plate
+          text.setPosition(r.x + r.w / 2, r.y + (tail ? 32 : 38) * k * f);
+          (this.actSubs[i] as Phaser.GameObjects.Text)
+            .setText(tail)
+            .setColor(tail.includes("$") ? H1.amber : H1.label)
+            .setPosition(r.x + r.w / 2, r.y + 47 * k * f);
         }
       }
       const valid = id === "move" ? m.moveValid : id === "upgrade" ? m.upgradeReason === "" : id === "repair" ? m.repairReason === "" : id === "sell" ? m.sellReason === "" : true;
       const look = valid ? 1 : 0;
       if (look === this.shownActLook[i]) continue;
       this.shownActLook[i] = look;
-      const fill = id === "move" ? MOVE_FILL : id === "upgrade" ? UPGRADE_FILL : id === "repair" ? PLACE_CONFIRM : id === "sell" ? SELL_FILL : PLACE_CANCEL;
-      const border = id === "move" ? MOVE_BORDER : id === "upgrade" ? UPGRADE_BORDER : id === "repair" ? REPAIR_OK : id === "sell" ? SELL_BORDER : READY_BORDER;
-      const g = this.actBtns[i] as Phaser.GameObjects.Graphics;
-      g.clear();
-      g.fillStyle(valid ? fill : READY_BG, valid ? 0.85 : READY_BG_ALPHA).fillRoundedRect(0, 0, r.w, r.h, READY_RADIUS_PX * k);
-      g.lineStyle(READY_BORDER_PX * k, valid ? border : READY_BORDER, 0.9).strokeRoundedRect(0, 0, r.w, r.h, READY_RADIUS_PX * k);
-      g.setAlpha(valid ? 1 : REPAIR_DIM_ALPHA);
-      text.setAlpha(valid ? 1 : REPAIR_DIM_ALPHA);
+      // Story 9.7b (B1): a button that can't act now (Repair at full HP, short of money) dims as a whole, as today.
+      const a = valid ? 1 : REPAIR_DIM_ALPHA;
+      (this.actPlates[i] as PlateView).setAlpha(a);
+      (this.actIcons[i] as Phaser.GameObjects.Image).setAlpha(a);
+      (this.actSubs[i] as Phaser.GameObjects.Text).setAlpha(a);
+      (this.actBands[i] as Phaser.GameObjects.Image).setAlpha(a);
+      text.setAlpha(a);
     }
   }
 
@@ -1587,10 +1642,9 @@ export class HudScene extends Phaser.Scene {
       const r = rects[i] as HandRect;
       const rect = this.buttons.get(PLACE_IDS[i] as string);
       if (rect) Object.assign(rect, { x: r.x, y: r.y, w: r.size, h: r.size });
-      (this.placeGlyphs[i] as Phaser.GameObjects.Text)
-        .setFontSize(Math.round((PLACE_GLYPH_PX[i] ?? 30) * k))
-        .setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k))
-        .setPosition(r.x + r.size / 2, r.y + r.size / 2);
+      const d = r.size * (1 + (2 * FIXED_FRAME_PAD) / (PLACE_DISC_CSS[i] as number)); // the baked disc + its shadow pad
+      (this.placeBtns[i] as Phaser.GameObjects.Image).setPosition(r.x + r.size / 2, r.y + r.size / 2).setDisplaySize(d, d);
+      (this.placeGlyphs[i] as Phaser.GameObjects.Text).setPosition(r.x + r.size / 2, r.y + r.size / 2 + (i === 1 ? 12 * k * (r.size / (76 * k)) : 0));
     }
     this.shownPlaceValid = null; // redraw the circles at the new size
     this.drawHandButtons(this.model.placementValid);
@@ -1603,10 +1657,7 @@ export class HudScene extends Phaser.Scene {
     g.fillStyle(LOCK_COLOR, 1).fillRect(-bw / 2, 0, bw, bh);
     g.lineStyle(1.5 * k, TEXT_STROKE_COLOR, 1).strokeRect(-bw / 2, 0, bw, bh);
     g.setPosition(rot.x + rot.size - bw / 2, rot.y + sr + k);
-    this.placeHint
-      .setFontSize(Math.round(HINT_TEXT_PX * k))
-      .setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k))
-      .setPosition(l.hintX, l.hintY);
+    this.shownHint = "\u0000"; // re-place the title plate at the new size
     // Story 5.19: the item chip (hit-tested in `down`, review M1); the short-screen chip's text (main-session decision)
     const c = l.chip;
     this.model.placementChipShort = l.chipRow;
@@ -1624,10 +1675,8 @@ export class HudScene extends Phaser.Scene {
     av[13] = c.y;
     av[14] = c.x + c.w;
     av[15] = c.y + c.h;
-    this.placeChipText
-      .setFontSize(Math.round(HAND_CHIP_TEXT_CSS_PX * k))
-      .setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k))
-      .setPosition(c.x + c.w / 2, c.y + c.h / 2);
+    this.placeChipText.setPosition(c.x + c.w / 2, c.y + c.h / 2);
+    this.chipPlate.place(c.x, c.y, c.w, c.h, k); // Story 9.7b: the chip is its hit rect, as an H1 plate
     this.shownChipPinned = null; // redraw the panel at the new size
     this.shownChip = ""; // refit the text
     this.drawChip();
@@ -1640,15 +1689,11 @@ export class HudScene extends Phaser.Scene {
     const c = this.hand.chip;
     if (m.placementPinned !== this.shownChipPinned) {
       this.shownChipPinned = m.placementPinned;
-      const g = this.placeChip.clear().setPosition(c.x, c.y);
-      g.fillStyle(CHIP_BG, CHIP_BG_ALPHA).fillRoundedRect(0, 0, c.w, c.h, CHIP_RADIUS_PX * k);
-      if (m.placementPinned) g.lineStyle(2 * k, CHIP_PINNED, 1);
-      else g.lineStyle(k, CHIP_BORDER, CHIP_BORDER_ALPHA);
-      g.strokeRoundedRect(0, 0, c.w, c.h, CHIP_RADIUS_PX * k);
+      this.placeChipText.setColor(m.placementPinned ? H1.amber : H1.white); // Story 9.7b: a pinned ghost ("↩ CARRY") reads amber, as its ring did
     }
     if (m.placementChip !== this.shownChip) {
       this.shownChip = m.placementChip;
-      const t = this.placeChipText.setScale(1).setText(m.placementChip);
+      const t = this.placeChipText.setScale(1).setText(m.placementChip.toUpperCase());
       const inner = c.w - 2 * HAND_CHIP_PAD_CSS_PX * k;
       t.setScale(t.width > inner ? inner / t.width : 1);
     }
@@ -1658,19 +1703,31 @@ export class HudScene extends Phaser.Scene {
   private drawHandButtons(valid: boolean): void {
     if (valid === this.shownPlaceValid) return;
     this.shownPlaceValid = valid;
-    const k = dpr();
-    const rects = [this.hand.rotate, this.hand.place, this.hand.cancel];
-    for (let i = 0; i < PLACE_IDS.length; i++) {
-      const r = rects[i] as HandRect;
-      const rad = r.size / 2;
-      const g = (this.placeBtns[i] as Phaser.GameObjects.Graphics).clear().setPosition(r.x + rad, r.y + rad);
-      const place = i === 1;
-      const fill = place ? (valid ? PLACE_CONFIRM : PLACE_BLOCKED) : i === 2 ? PLACE_CANCEL : READY_BG;
-      g.fillStyle(fill, i === 0 ? READY_BG_ALPHA : 0.85).fillCircle(0, 0, rad);
-      const ring = place && !valid ? PLACE_BLOCKED_RING : READY_BORDER;
-      g.lineStyle((place && !valid ? 2 : 1) * READY_BORDER_PX * k, ring, 0.95).strokeCircle(0, 0, rad);
-    }
+    // Story 9.7b (B1): Place's green ring + check, or the red ring + grey check where the shared check says no.
+    (this.placeBtns[1] as Phaser.GameObjects.Image).setFrame(valid ? DISC_PLACE : DISC_PLACE_BLOCKED);
     (this.placeGlyphs[1] as Phaser.GameObjects.Text).setAlpha(valid ? 1 : 0.7);
+  }
+
+  /**
+   * Story 9.7b (B1): the placement title on one H1 plate, right-aligned on the hint's anchor — "WOOD BARRICADE" white and
+   * its price amber ("{name} · ${price}"); any other line (a moving building, the refusal reason in red-ish) whole.
+   */
+  private drawTitlePlate(hint: string, valid: boolean): void {
+    const k = dpr();
+    const l = this.hand;
+    const dot = hint.lastIndexOf(" · $");
+    const priced = valid && dot > 0;
+    const name = priced ? hint.slice(0, dot) : hint;
+    this.placeHint.setText(name.toUpperCase()).setColor(valid ? H1.white : HINT_BLOCKED);
+    this.placePrice.setText(priced ? hint.slice(dot + 3) : "");
+    const pw = this.placePrice.text === "" ? 0 : this.placePrice.width + TITLE_GAP * k;
+    const w = this.placeHint.width + pw + 2 * TITLE_PAD_X * k;
+    const h = TITLE_H * k;
+    const right = l.hintX; // the plate ends where the old hint line ended (the page: 16 px inside the safe area)
+    const cy = l.hintY - (HAND_HINT_LINE_CSS_PX / 2) * k;
+    this.titlePlate.place(right - w, cy - h / 2, w, h, k).setVisible(hint !== "");
+    this.placeHint.setPosition(right - w + TITLE_PAD_X * k, cy).setVisible(hint !== "");
+    this.placePrice.setPosition(right - TITLE_PAD_X * k, cy).setVisible(pw > 0);
   }
 
   /** Story 3.4: shows or hides placement mode's buttons and hint (on change only); Story 5.15: Place's colour and the 🔒 badge. */
@@ -1682,12 +1739,15 @@ export class HudScene extends Phaser.Scene {
       if (placing) this.router.releaseAim(); // Story 5.15: the move thumb keeps steering; only the aim stick lets go
       this.drag.reset(); // Story 5.19
       this.model.dragHeld = false;
-      this.placeChip.setVisible(placing);
+      this.placeChip.setVisible(false);
+      this.chipPlate.setVisible(placing);
       this.placeChipText.setVisible(placing);
+      this.titlePlate.setVisible(placing);
+      this.placePrice.setVisible(placing);
       for (let i = 0; i < PLACE_IDS.length; i++) {
         this.buttons.setVisible(PLACE_IDS[i] as string, placing);
-        (this.placeBtns[i] as Phaser.GameObjects.Graphics).setVisible(placing);
-        (this.placeGlyphs[i] as Phaser.GameObjects.Text).setVisible(placing);
+        (this.placeBtns[i] as Phaser.GameObjects.Image).setVisible(placing);
+        (this.placeGlyphs[i] as Phaser.GameObjects.Text).setVisible(placing && i === 1);
       }
       this.placeHint.setVisible(placing);
       this.shownLocked = null;
@@ -1704,18 +1764,15 @@ export class HudScene extends Phaser.Scene {
     if (m.placementMoving !== this.shownMoving) {
       // Story 5.22 (AC 12): Place reads "MOVE" while I hold one of my buildings.
       this.shownMoving = m.placementMoving;
-      (this.placeGlyphs[PLACE_IDS.indexOf("confirm")] as Phaser.GameObjects.Text).setText(m.placementMoving ? "MOVE" : (PLACE_GLYPHS[1] as string));
+      (this.placeGlyphs[PLACE_IDS.indexOf("confirm")] as Phaser.GameObjects.Text).setText(m.placementMoving ? "MOVE" : "PLACE");
     }
     this.drawHandButtons(m.placementValid || m.placementResting); // Story 5.23 (AC 7): no red ring while resting
     this.drawChip();
-    if (m.placementHint !== this.shownHint) {
-      this.shownHint = m.placementHint;
-      this.placeHint.setText(m.placementHint);
-    }
     const hintValid = m.placementValid || m.placementResting; // Story 5.23: the resting ghost's line is the label
-    if (hintValid !== this.shownHintValid) {
+    if (m.placementHint !== this.shownHint || hintValid !== this.shownHintValid) {
+      this.shownHint = m.placementHint;
       this.shownHintValid = hintValid;
-      this.placeHint.setColor(hintValid ? HINT_VALID : HINT_BLOCKED);
+      this.drawTitlePlate(m.placementHint, hintValid);
     }
   }
 
@@ -1763,21 +1820,8 @@ export class HudScene extends Phaser.Scene {
       .strokeCircle(0, 0, ar)
       .setPosition(c.quickX + ar / 2, c.quickY + ar / 2);
     this.againGlyph.setFontSize(Math.round(AGAIN_GLYPH_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.5)).setPosition(c.quickX + ar / 2, c.quickY + ar / 2);
-    this.panelCard
-      .clear()
-      .fillStyle(READY_BG, PANEL_CARD_ALPHA)
-      .fillRoundedRect(0, 0, p.cardW, p.cardH, PANEL_CARD_RADIUS_PX * k)
-      .lineStyle(TILE_BORDER_PX * k, READY_BORDER, 0.35)
-      .strokeRoundedRect(0, 0, p.cardW, p.cardH, PANEL_CARD_RADIUS_PX * k)
-      .setPosition(p.cardX, p.cardY);
-    this.panelTitle
-      .setFontSize(Math.round(PANEL_TITLE_PX * k))
-      .setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.75))
-      .setPosition(p.cardX + (BUILD_PANEL_PAD_CSS_PX + 2) * k, p.headerY);
-    for (let s = 0; s < TILE_COUNT; s++) {
-      (this.barGlyphs[s] as Phaser.GameObjects.Text).setFontSize(Math.round(TILE_GLYPH_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k));
-      if (s !== T_QUICK && s !== T_SHORT2) (this.barPrices[s] as Phaser.GameObjects.Text).setFontSize(Math.round(BUILD_PRICE_TEXT_CSS_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.75)); // 9.7a: the cluster's two are H1 texts (resized with them)
-    }
+    this.panelPlate.place(p.cardX, p.cardY, p.cardW, p.cardH, k); // Story 9.7b: the card is one H1 plate
+    this.panelTitle.setPosition(p.cardX + (BUILD_PANEL_PAD_CSS_PX + 2) * k, p.headerY);
     this.barSlotsDirty = true; // tiles re-placed and icons re-fitted at the new size
     this.shownBarKey = -1;
   }
@@ -1831,11 +1875,11 @@ export class HudScene extends Phaser.Scene {
         const slot = this.tileSlot[s] as number;
         const on = slot !== SLOT_EMPTY;
         this.buttons.setVisible(TILE_IDS[s] as string, on);
-        const plate = s >= T_QUICK ? this.tilePlates[s - T_QUICK] : undefined; // Story 9.7a: the cluster's tiles are H1 plates
-        (this.barTiles[s] as Phaser.GameObjects.Graphics).setVisible(on && !plate);
-        plate?.setVisible(on);
+        (this.barTiles[s] as Phaser.GameObjects.Graphics).setVisible(false); // Story 9.7a / 9.7b: every tile is an H1 plate
+        (this.tilePlates[s] as PlateView).setVisible(on);
         (this.barPrices[s] as Phaser.GameObjects.Text).setVisible(on);
-        (this.barGlyphs[s] as Phaser.GameObjects.Text).setVisible(on && slot < 0);
+        (this.barGlyphs[s] as Phaser.GameObjects.Text).setVisible(false);
+        (this.barGlyphIcons[s] as Phaser.GameObjects.Image).setVisible(on && slot < 0);
         const framed = slot >= 0 && hasBarImage((m.buildItems[slot] as BuildTile).id);
         (this.barIcons[s] as Phaser.GameObjects.Image).setVisible(on && framed);
         (this.barIconGfx[s] as Phaser.GameObjects.Graphics).setVisible(on && slot >= 0 && !framed);
@@ -1852,7 +1896,8 @@ export class HudScene extends Phaser.Scene {
       const again = mode === BAR_CLOSED && (this.tileSlot[T_QUICK] as number) >= 0;
       this.againMark.setVisible(again);
       this.againGlyph.setVisible(again);
-      this.panelCard.setVisible(mode === BAR_OPEN);
+      this.panelCard.setVisible(false);
+      this.panelPlate.setVisible(mode === BAR_OPEN);
       this.panelTitle.setVisible(mode === BAR_OPEN);
       this.barCount.setVisible(mode !== BAR_HIDDEN);
       this.barBadge.setVisible(mode === BAR_SHORT || mode === BAR_CLOSED);
@@ -1870,30 +1915,17 @@ export class HudScene extends Phaser.Scene {
     if (key === this.shownBarKey) return;
     this.shownBarKey = key;
     const k = dpr();
-    const t = this.shownBarMode === BAR_OPEN ? this.panel.tile : this.cluster.tile;
     for (let s = 0; s < TILE_COUNT; s++) {
       const slot = this.tileSlot[s] as number;
       if (slot === SLOT_EMPTY) continue;
       const st = slot >= 0 ? tileState(m.buildOwned, m.buildCap, m.money, (m.buildItems[slot] as BuildTile).price) : 0;
       const a = st !== 0 ? TILE_DIM_ALPHA : 1;
-      const plate = s >= T_QUICK ? this.tilePlates[s - T_QUICK] : undefined;
-      if (plate) {
-        // Story 9.7a (H1): the plate dims like the old tile; the price is amber (red-ish when I can't pay it).
-        plate.setAlpha(a);
-        (this.barPrices[s] as Phaser.GameObjects.Text).setAlpha(a);
-        (this.barIcons[s] as Phaser.GameObjects.Image).setAlpha(a);
-        (this.barIconGfx[s] as Phaser.GameObjects.Graphics).setAlpha(a);
-        if (slot >= 0) (this.barPrices[s] as Phaser.GameObjects.Text).setColor(st & TILE_SHORT ? TILE_PRICE_SHORT : H1.amber);
-        continue;
-      }
-      const g = (this.barTiles[s] as Phaser.GameObjects.Graphics).clear();
-      g.fillStyle(READY_BG, slot === SLOT_SHOP ? READY_BG_ALPHA : TILE_BG_ALPHA).fillRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
-      g.lineStyle(TILE_BORDER_PX * k, slot === SLOT_SHOP ? SHOP_BORDER : READY_BORDER, TILE_BORDER_ALPHA).strokeRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
-      g.setAlpha(a);
-      (this.barPrices[s] as Phaser.GameObjects.Text).setAlpha(a); // review L1: the whole tile dims, its price too
+      // Story 9.7a / 9.7b (H1): the plate dims like the old tile, its price too (review L1); the price is amber (red-ish when I can't pay it).
+      (this.tilePlates[s] as PlateView).setAlpha(a);
+      (this.barPrices[s] as Phaser.GameObjects.Text).setAlpha(a);
       (this.barIcons[s] as Phaser.GameObjects.Image).setAlpha(a);
       (this.barIconGfx[s] as Phaser.GameObjects.Graphics).setAlpha(a);
-      if (slot >= 0) (this.barPrices[s] as Phaser.GameObjects.Text).setColor(st & TILE_SHORT ? TILE_PRICE_SHORT : TILE_PRICE);
+      if (slot >= 0) (this.barPrices[s] as Phaser.GameObjects.Text).setColor(st & TILE_SHORT ? TILE_PRICE_SHORT : H1.amber);
     }
     const count = this.barCount.setText(`${m.buildOwned}/${m.buildCap}`).setColor(m.buildOwned >= m.buildCap ? COUNT_FULL : COUNT_OK);
     if (this.shownBarMode === BAR_OPEN) {
@@ -1925,13 +1957,9 @@ export class HudScene extends Phaser.Scene {
     const f = t / (BUILD_TILE_CSS_PX * k); // review 6: a shrunk cell (10.10-B3)
     this.buildIcon.setPosition(x + t / 2, y + TILE_ICON_Y_PX * k * f);
     this.buildLabel.setPosition(x + t / 2, y + TILE_PRICE_Y_PX * k * f);
-    const g = this.buildBtn.clear();
-    // Story 9.7a (H1): Build on the closed cluster is a plate; Close (the open panel's 9th cell, a later 9.7 page) keeps its tile.
-    this.buildPlate.setVisible(!close);
-    if (close) {
-      g.fillStyle(READY_BG, READY_BG_ALPHA).fillRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
-      g.lineStyle(TILE_BORDER_PX * 1.4 * k, READY_BORDER, 0.95).strokeRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
-    } else this.buildPlate.place(x, y, t, t, k);
+    this.buildBtn.clear();
+    // Story 9.7a / 9.7b (H1, B1): Build (the closed cluster) and Close (the open panel's 9th cell) are the same plate.
+    this.buildPlate.place(x, y, t, t, k).setVisible(true);
     const s = BUILD_ICON_PX * k;
     const ic = this.buildIcon.clear().lineStyle(3 * k, 0xf4f4f2, 1);
     if (close) {
@@ -1999,15 +2027,16 @@ export class HudScene extends Phaser.Scene {
       const rect = this.buttons.get(TILE_IDS[s] as string);
       if (rect) Object.assign(rect, { x, y, w: t, h: t });
       (this.barTiles[s] as Phaser.GameObjects.Graphics).setPosition(x, y);
-      if (s >= T_QUICK) this.tilePlates[s - T_QUICK]?.place(x, y, t, t, k);
+      (this.tilePlates[s] as PlateView).place(x, y, t, t, k);
       const cx = x + t / 2;
       const cy = y + TILE_ICON_Y_PX * k * f;
       const price = (this.barPrices[s] as Phaser.GameObjects.Text).setPosition(cx, y + TILE_PRICE_Y_PX * k * f);
-      const glyph = (this.barGlyphs[s] as Phaser.GameObjects.Text).setPosition(cx, cy);
+      const glyph = this.barGlyphIcons[s] as Phaser.GameObjects.Image;
+      glyph.setPosition(cx, cy).setDisplaySize(ICON_BOX_CSS_PX * k * f, ICON_BOX_CSS_PX * k * f);
       const gfx = (this.barIconGfx[s] as Phaser.GameObjects.Graphics).clear();
       if (slot === SLOT_SHOP || slot === SLOT_MORE) {
-        glyph.setText(slot === SLOT_SHOP ? "🛒" : "▸");
-        price.setText(slot === SLOT_SHOP ? "Shop" : "More").setColor(TILE_LABEL);
+        glyph.setFrame(slot === SLOT_SHOP ? ICON_CART : ICON_MORE);
+        price.setText(slot === SLOT_SHOP ? "SHOP" : "MORE").setColor(slot === SLOT_SHOP ? H1.amber : H1.label);
         continue;
       }
       if (slot < 0) continue;
