@@ -1,0 +1,206 @@
+<title>Dead City Sound Takes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&display=swap">
+<style>
+/* Layout: one listening column; each sound is a row of big play buttons (Now + takes) with its measured level under each.
+   Deliberately single-theme dark (a rainy city at night), like the other Dead City proposal pages. */
+:root {
+  color-scheme: dark;
+  --bg: #0e1113; --panel: #161a1e; --raise: #1e2328; --line: #2b3138; --fg: #e7eaed; --dim: #98a1ab; --amber: #f0a640; --steel: #6b737c; --warn: #e9d27a; --live: #7fc8ff;
+  --display: Oswald, "Arial Narrow", system-ui, sans-serif; --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+main { max-width: 980px; margin: 0 auto; padding-block: 24px 120px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 22px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; margin: 44px 0 6px; padding-top: 18px; border-top: 1px solid var(--line); text-wrap: balance; }
+h3 { font: 500 15px/1.2 var(--display); letter-spacing: 1.2px; color: var(--dim); margin: 22px 0 6px; text-transform: uppercase; }
+p { max-width: 70ch; margin: 6px 0; }
+.lede { color: var(--dim); }
+.takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 16px 0; }
+.take { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.take h4 { font: 600 18px/1.2 var(--display); letter-spacing: 1px; margin: 0 0 4px; }
+.take .idea { color: var(--amber); font-style: italic; margin: 0 0 8px; }
+.take ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.take li { margin: 3px 0; }
+.take.rec { border-color: var(--amber); }
+.tag { display: inline-block; font: 600 12px/1 var(--display); letter-spacing: 1px; color: #111; background: var(--amber); padding: 3px 6px; border-radius: 2px; vertical-align: 3px; margin-left: 6px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rowhead { min-width: 0; }
+.rowhead b { font: 500 16px/1.25 var(--display); letter-spacing: 0.5px; display: block; }
+.rowhead span { color: var(--dim); font-size: 13px; display: block; }
+.rowhead i { color: var(--live); font-style: normal; }
+.warn { font: 600 11px/1 var(--display); letter-spacing: 1px; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 2px; padding: 2px 4px; margin-left: 4px; font-style: normal; vertical-align: 2px; }
+.btns { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
+.cell { min-width: 0; }
+button.play { width: 100%; min-height: 52px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); color: var(--fg); font: 600 17px/1.1 var(--display); letter-spacing: 1px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; touch-action: manipulation; }
+button.play .sub { font: 400 11px/1.1 var(--body); letter-spacing: 0; color: var(--dim); }
+button.play.now { background: transparent; color: var(--dim); border-style: dashed; }
+button.play.big { min-height: 64px; }
+button.play.on { border-color: var(--live); box-shadow: inset 0 0 0 2px var(--live); color: var(--live); }
+button.play:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+.meas { font: 11px/1.3 ui-monospace, Menlo, monospace; color: var(--steel); text-align: center; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin: 14px 0; }
+.panel h3 { margin-top: 0; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.seg label { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); cursor: pointer; }
+.slider { display: grid; grid-template-columns: 90px minmax(0, 1fr) 52px; gap: 10px; align-items: center; min-height: 48px; }
+.slider input { width: 100%; height: 32px; accent-color: var(--amber); }
+.slider output { font-variant-numeric: tabular-nums; color: var(--dim); text-align: right; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 10px 0; min-width: 480px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 13px var(--display); letter-spacing: 0.8px; color: var(--dim); text-transform: uppercase; }
+code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+#busylive { color: var(--live); min-height: 1.5em; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(14, 17, 19, 0.96); border-top: 1px solid var(--line);
+  padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar .in { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: center; }
+#stopall { min-height: 56px; border-radius: 6px; border: 1px solid var(--amber); background: var(--amber); color: #111; font: 600 18px/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
+.meter { height: 8px; background: var(--raise); border-radius: 4px; overflow: hidden; }
+#meterbar { height: 100%; width: 0; background: var(--live); transition: width 60ms linear; }
+#meterbar[data-hot="1"] { background: var(--amber); }
+.status { font-size: 13px; color: var(--dim); display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; min-width: 0; }
+.status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { #meterbar { transition: none; } }
+</style>
+<main>
+  <h1>Dead City · Sound takes</h1>
+  <p class="lede">Stories 9.8 (ambience and the three volume buses) and 9.10 (weapon and zombie sounds). Every sound on this page is made in code while you listen, the same way the game makes them: nothing is a recording, nothing was bought. <b>Now</b> is what the game plays today, at today's level (dashed buttons; many are quieter than the takes, e.g. the Pistol at −25 dB against −12 dB). Each take has a code; pick one per section by its code, with changes if you like.</p>
+  <p class="lede">Headphones help for the left/right placement in the busy wave. Tap a button to play; the bar at the bottom stops everything and shows the level (amber = the safety limiter is working). The two small grey numbers under a button: the loudest instant / the loudest 0.4 s, in dB below full scale (0 = the maximum; −10 is clearly loud, −30 is quiet).</p>
+
+  <!-- A -->
+  <h2>A · Ambience, 9.8</h2>
+  <p>One loop per decay stage, 12 s, seamless, crossfading over 3 s when the stage changes (as in the game today). Stage 3 gets its own Breakdown loop for the first time. The rain is a separate bed under the loop: drizzle in stages 1–2, heavy from stage 3, none in the ash style.</p>
+  <div class="takes">
+    <div class="take rec"><h4>AM1 · Rooftop mic <span class="tag">RECOMMENDED</span></h4>
+      <p class="idea">"A real city recorded from six floors up."</p>
+      <ul>
+        <li>Everything is far and wide: a traffic wash, sirens from two sides, a helicopter, screams and gunshots in the distance, fires spread over the whole width.</li>
+        <li>Matches the top-down camera: you look down on the street, you hear the city around it.</li>
+        <li>5–8 layers per stage; every far sound is cut above 0.9–1.8 kHz, which leaves 2–5 kHz free for the warning cues.</li>
+        <li>Loudness: −25 dB RMS per loop, then the ambience bus (−4.4 dB): about −29 dB, well under the guns (−12 dB peaks).</li>
+      </ul></div>
+    <div class="take"><h4>AM2 · Down in the street</h4>
+      <p class="idea">"You stand in the wet street; few things, but close."</p>
+      <ul>
+        <li>Tyres hissing past, a neon sign buzzing, a bar door, footsteps running by, a siren passing with its pitch drop, a car alarm right next to you, a burning car.</li>
+        <li>More detail, more stereo movement, brighter (up to 3 kHz), so it competes a little more with the warnings.</li>
+        <li>3–6 layers per stage, same −25 dB RMS target.</li>
+      </ul></div>
+    <div class="take"><h4>AM3 · The city's hum dying</h4>
+      <p class="idea">"The power hum of the city sinks and goes out of tune stage by stage."</p>
+      <ul>
+        <li>A low hum (58 Hz in Evening → 41 Hz in Collapse) that loses brightness and beats harder each stage, with only 2–3 sounds over it.</li>
+        <li>Most cinematic, but tonal: it could clash with the music of Story 9.9.</li>
+        <li>3–4 layers per stage, same target.</li>
+      </ul></div>
+  </div>
+  <div class="panel">
+    <h3>Rain under the takes</h3>
+    <div class="seg" role="radiogroup" aria-label="Rain bed">
+      <label><input type="radio" name="rain" id="rain-rn2" value="RN2" checked> RN2 drops (recommended)</label>
+      <label><input type="radio" name="rain" id="rain-rn1" value="RN1"> RN1 hiss</label>
+      <label><input type="radio" name="rain" id="rain-off" value="off"> Off</label>
+    </div>
+    <p class="lede"><b>RN1</b>: filtered noise only. <b>RN2</b>: the same, plus single drops on metal, puddle plips and splats (9 per second in drizzle, 40 in heavy rain) and a gutter gushing on the left in heavy rain. Drizzle −35 dB RMS, heavy −29 dB RMS (before the ambience bus). Choose it before tapping a stage; Now has no rain bed (today's loops never had one, except a light hiss in Collapse).</p>
+  </div>
+  <div id="amb-rows"></div>
+  <h3>Walk the decay</h3>
+  <p class="lede">Plays Evening → Panic → Breakdown → Ruins → Collapse, 7 s each, with the game's 3 s crossfade.</p>
+  <div class="btns" id="walk-btns" style="--n:4"></div>
+  <h3>Rain beds alone</h3>
+  <div class="btns" id="rain-btns" style="--n:4"></div>
+
+  <div class="panel">
+    <h3>The three volume buses</h3>
+    <p>Every sound goes through exactly one bus: music, SFX (guns, zombies, events) or ambience, then one master with a limiter. These three sliders are what Story 10.1's settings will move. Start the demo (a placeholder music loop, gunfire + a reload + zombies, AM1 Panic + drizzle) and move the sliders: each one changes only its own family, within 50 ms.</p>
+    <div class="slider"><label for="vol-music">Music</label><input type="range" id="vol-music" min="0" max="100" value="100"><output id="out-music">100 %</output></div>
+    <div class="slider"><label for="vol-sfx">Effects</label><input type="range" id="vol-sfx" min="0" max="100" value="100"><output id="out-sfx">100 %</output></div>
+    <div class="slider"><label for="vol-amb">Ambience</label><input type="range" id="vol-amb" min="0" max="100" value="100"><output id="out-amb">100 %</output></div>
+    <div class="btns" style="--n:1;margin-top:8px"><div class="cell"><button type="button" class="play big" id="mixbtn"><span class="code">Mixer demo</span><span class="sub">loops until you tap again</span></button></div></div>
+    <p class="lede">Bus levels at 100 %: music 0.5, SFX 0.9, ambience 0.6. The boss loop moves from the SFX master to the music bus.</p>
+  </div>
+
+  <!-- B -->
+  <h2>B · Weapons, 9.10</h2>
+  <p>Eleven weapons, their fire and reload (melee: swing and hit; Chainsaw: cut and start), plus the grenade and molotov throws. A take is one kit: every weapon is built from the same five layers (a crack, a body, a low thump, the gun's mechanics, the street's echo), and the kit sets those layers for the whole arsenal, so every gun sounds like it lives in the same street. Each reload lasts exactly the weapon's reload time.</p>
+  <div class="takes">
+    <div class="take rec"><h4>WS1 · Dry street <span class="tag">RECOMMENDED</span></h4>
+      <p class="idea">"A close mic in a concrete street: sharp, mechanical, short."</p>
+      <ul>
+        <li>One wall slap 45 ms after each shot, gone in under 0.4 s; light low thump; bright crack (from 2.6 kHz).</li>
+        <li>Pitch: body bands 420 Hz (Shotgun) → 1350 Hz (SMG); thump 72–190 Hz.</li>
+        <li>Peaks: guns −12 dB, Rifle / Shotgun −10, blasts −9, reloads −17, swings −17/−18, Chainsaw and flames −15/−16.</li>
+        <li>Why: 40 zombies and 4 players shooting at 6–12 shots/s stay clear; short tails leave room for the warnings.</li>
+      </ul></div>
+    <div class="take"><h4>WS2 · Big screen</h4>
+      <p class="idea">"Movie guns: a heavy low punch and a long echo down the avenue."</p>
+      <ul>
+        <li>Full sub thump, more saturation, a darker echo 160 ms after each shot that rings 1–1.5 s.</li>
+        <li>Same layers, pitches and peak targets as WS1 (so you compare the character, not the volume).</li>
+        <li>Grander alone; in a busy wave the echoes pile up (SMG at 12/s).</li>
+      </ul></div>
+    <div class="take"><h4>Voice limits (both kits)</h4>
+      <p class="idea">"So many guns never clip or eat the phone's CPU."</p>
+      <ul>
+        <li>My own weapon: at most 6 shots ringing at once (the oldest is cut).</li>
+        <li>Each teammate's weapon: 2 at once, volume and pan by distance.</li>
+        <li>Blasts (grenade, mine, Bloater): one per 80 ms (as today).</li>
+        <li>Loops (Chainsaw, flames): one per player.</li>
+      </ul></div>
+  </div>
+  <div id="wpn-rows"></div>
+
+  <!-- C -->
+  <h2>C · Zombies, the Behemoth, events, 9.10</h2>
+  <p>Every creature is a synthesized throat: a buzzing voice through the shapes of vowels ("uh", "aa", "ee"), with jitter, rasp and creak, plus its body (drags, bubbles, footfalls). The crowd sits low (groans 70–110 Hz, cut above 2.5 kHz); every warning is placed above it (1–5 kHz) and ducks the crowd by 6 dB while it plays. Rows marked <em class="warn">warning</em> are the ones you must be able to fight by ear.</p>
+  <div class="takes">
+    <div class="take"><h4>ZS1 · Throats and flesh</h4>
+      <p class="idea">"Only what a real body could make."</p>
+      <ul>
+        <li>Walker 0.9–1.6 s, 70–108 Hz, a different voice each (pitch, vowel, creak). Runner 0.5 s rising to 860 Hz. Brute 82 → 58 Hz with a sub voice under it.</li>
+        <li>Spitter: 0.6 s gargle with 22 bubbles; Bloater: 1 s groan rising 52 → 96 Hz, skin creaking faster.</li>
+        <li>Peaks: walker −23 dB, specials −15/−12 dB, Behemoth −10/−9 dB, events −15/−19 dB.</li>
+      </ul></div>
+    <div class="take rec"><h4>ZS2 · Throats + a tell <span class="tag">RECOMMENDED</span></h4>
+      <p class="idea">"The same bodies, but every warning starts with one short, sharp sign."</p>
+      <ul>
+        <li>ZS1 plus one tell per warning, still organic: a bone crack before the Brute's wind-up and a grind rising to the exact moment of the hit, gas whistling through the Bloater's skin, high bubbling pings in the Spitter, a breath click before the Runner, glass rattling with the Behemoth's steps.</li>
+        <li>Tells live at 2–5 kHz, where nothing else in the mix sits, so you hear them even under gunfire.</li>
+        <li>Same peak targets as ZS1. Why: the story asks to "fight by ear in the dark"; the tell is the part you can't miss.</li>
+      </ul></div>
+    <div class="take"><h4>Voice limits per type</h4>
+      <p class="idea">"40 walkers are 6 voices: the nearest ones."</p>
+      <ul>
+        <li>Walker 6 · Crawler 2 · Runner 3 · Spitter 3 · Bloater 2 · Brute 2 · Behemoth 1 per cue · each event 1.</li>
+        <li>When a type is full, a nearer zombie cuts the farthest one (15 ms fade); a farther one is skipped. Walkers can't start closer together than 80 ms.</li>
+        <li>Position: full volume within 2 m, silent at 24 m; left/right pan = side distance ÷ 12 m, at most 85 %.</li>
+      </ul></div>
+  </div>
+  <div class="panel">
+    <h3>Busy wave</h3>
+    <p>8.6 s of a real fight: 40 walkers all around (3–20 m) trying to groan every 1.5–4 s, my Assault Rifle firing bursts with a reload at 4.9 s, AM1 Panic underneath, and five warnings: Brute roar 0.8 s (right), Brute wind-ups 3.0 s and 5.9 s, Runner 4.2 s (left), Spitter 6.9 s (behind left). Listen for each warning.</p>
+    <div class="seg">
+      <label><input type="checkbox" id="vlimit" checked> Voice limit</label>
+      <label><input type="checkbox" id="vduck" checked> Duck the crowd under warnings</label>
+    </div>
+    <div class="btns" id="busy-btns" style="--n:3"></div>
+    <p id="busylive"></p>
+    <div id="busy-table"></div>
+    <p class="lede">The table: how much louder each warning is than the crowd at that moment (first 0.6 s of the warning, measured offline). Today ("Now") the walkers make no sound, so there is no crowd to compare with.</p>
+  </div>
+  <div id="zmb-rows"></div>
+
+  <h2>How the numbers were made</h2>
+  <p class="lede">Every sound was rendered offline in Chromium through this page's own buses and limiter, and each take's sound was set to its peak target (the grey numbers are the result). Nothing on this page clips: the master has a limiter at −3 dB and a soft ceiling just under full scale. Sources: <code>docs/audio/proposals/src/</code> (the Now ambience is the game's own <code>ambience.ts</code>; the Now effects are a copy of <code>placeholderSfx.ts</code>).</p>
+</main>
+<div class="bar"><div class="in">
+  <button type="button" id="stopall">Stop all</button>
+  <div><div class="meter"><div id="meterbar"></div></div><div class="status"><span id="nowplaying">Nothing playing</span><span id="metertxt">silent</span></div></div>
+</div></div>
+<script>/*@JS@*/</script>
