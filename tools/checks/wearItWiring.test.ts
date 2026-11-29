@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** Story 7.13 (7.11 D8): every hookup of Wear it fails a check when its line is deleted. */
+const ROOT = join(__dirname, "..", "..");
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+
+describe("Story 7.13 wiring (Wear it, lobby card, B18/B19)", () => {
+  it("Results draws the button only on rows canWear allows, from the shared store; a new Results resets it", () => {
+    const r = read("apps/client/src/ui/ResultsScreen.tsx");
+    expect(r).toMatch(/\{wear && it\.key !== null && canWear\(it, view\.state\) \? <WearButton partKey=\{it\.key\} wear=\{wear\} \/> : null\}/);
+    expect(r).toMatch(/if \(screen\.kind === "results"\) wearItStore\.reset\(\);/);
+    expect(r).toMatch(/onClick=\{\(\) => void wearItStore\.wear\(partKey\)\}/);
+    expect(r).toMatch(/wear\?\.failed === it\.key \?/);
+  });
+
+  it("the store saves through 7.10's look route (saveLookCall) and tells the lobby card; no direct storage (NR-1)", () => {
+    const s = read("apps/client/src/net/wearItStore.ts");
+    expect(s).toMatch(/call: \(code\) => saveLookCall\(code\)/);
+    expect(s).toMatch(/lobbyLook: \(code\) => lobbyStore\.setLookOnLobby\(code\)/);
+    expect(s).toMatch(/deps\.looks\.markSynced\(r\.look\);/);
+    expect(s).not.toMatch(/localStorage|sessionStorage|savePending/);
+    expect(read("apps/client/src/net/account.ts")).toMatch(/url: \(\) => `\$\{serverUrl\(\)\}\$\{ACCOUNT_LOOK_PATH\}`/); // NR-2
+  });
+
+  it("the lobby store sends a held look at the phase change to lobby; the room re-checks a look asked this lobby after the reload", () => {
+    const l = read("apps/client/src/net/lobbyStore.ts");
+    expect(l).toMatch(/if \(phase === "lobby" && this\.lookOnLobby !== null\) \{[\s\S]{0,120}room\.send\(C2S\.LOBBY_SET_LOOK, \{ look \}\);/);
+    expect(l).toMatch(/private detach\(\): void \{\s*this\.lookOnLobby = null;/);
+    const room = read("apps/server/src/rooms/RunRoom.ts");
+    expect(room).toMatch(/this\.lookAskedThisLobby\.add\(member\);/);
+    expect(room).toMatch(/const recheck = relook \|\| this\.lookAskedThisLobby\.has\(member\);/);
+    expect(room).toMatch(/this\.lookAskedThisLobby\.delete\(m\);/);
+  });
+});

@@ -2945,6 +2945,40 @@ button.lobby__district {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex: 1 1 auto; /* Story 7.13: the Wear it button sits at the row's right end */
+}
+/* Story 7.13 (7.11 D8): "Wear it" on my new item's row, ≥ 44 × 44; "Wearing" once it is on. */
+.ph-btn.rw-item__wear {
+  --ph-accent: #f59a2c;
+  --ph-accent-hi: #ffc46b;
+  flex: none;
+  width: auto;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+/* A row with the button: its line may take two lines (a narrow card: 568 × 320) before the ellipsis. */
+.rw-item--wear .rw-item__line {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.ph-btn.rw-item__wear--on:disabled {
+  border-color: #7fbf7a;
+  color: #b9e3b5;
+  background: rgba(127, 191, 122, 0.08);
+}
+.rw-item__fail {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ff6b5e; /* menu red: allowed outside play (AGENTS.md §1) */
+  white-space: normal;
 }
 .rw-item__line {
   font-size: 13px;

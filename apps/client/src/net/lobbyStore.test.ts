@@ -252,6 +252,47 @@ describe("lobbyStore", () => {
     lobbyStore.leave();
   });
 
+  it("Story 7.13 (W6): a look worn on Results is held until the room is back in the lobby, then sent once; in the lobby it goes at once", async () => {
+    const f = fakeRoom();
+    let changed: () => void = () => {};
+    lobbyStore.attach(f.room, { watch: (_r, on) => ((changed = on), () => {}), onLost: vi.fn(), onPhase: vi.fn() });
+    f.message(S2C.RUN_JOINED, { playerId: "p0", slot: 0, tickRateHz: 20 });
+    f.state.phase = "results";
+    changed();
+    await tick();
+    expect(lobbyStore.get().phase).toBe("results");
+    lobbyStore.setLookOnLobby("v1|head:riot");
+    lobbyStore.setLookOnLobby("v1|head:fire"); // the last one wins
+    expect(f.raw.send).not.toHaveBeenCalledWith(C2S.LOBBY_SET_LOOK, expect.anything()); // the room ignores looks in results
+    f.state.phase = "lobby";
+    changed();
+    await tick();
+    expect(f.raw.send.mock.calls.filter((c) => c[0] === C2S.LOBBY_SET_LOOK)).toEqual([[C2S.LOBBY_SET_LOOK, { look: "v1|head:fire" }]]);
+    changed();
+    await tick();
+    expect(f.raw.send.mock.calls.filter((c) => c[0] === C2S.LOBBY_SET_LOOK)).toHaveLength(1); // sent once
+    lobbyStore.setLookOnLobby("v1|head:gas");
+    expect(f.raw.send).toHaveBeenLastCalledWith(C2S.LOBBY_SET_LOOK, { look: "v1|head:gas" });
+    // a look held for a room that is then left is dropped (the next room starts clean)
+    f.state.phase = "results";
+    changed();
+    await tick();
+    lobbyStore.setLookOnLobby("v1|head:cone");
+    lobbyStore.leave();
+    const g = fakeRoom();
+    let changed2: () => void = () => {};
+    lobbyStore.attach(g.room, { watch: (_r, on) => ((changed2 = on), () => {}), onLost: vi.fn(), onPhase: vi.fn() });
+    g.message(S2C.RUN_JOINED, { playerId: "p0", slot: 0, tickRateHz: 20 });
+    g.state.phase = "build";
+    changed2();
+    await tick();
+    g.state.phase = "lobby";
+    changed2();
+    await tick();
+    expect(g.raw.send).not.toHaveBeenCalledWith(C2S.LOBBY_SET_LOOK, expect.anything());
+    lobbyStore.leave();
+  });
+
   it("waits for the first full state and reports a lost connection", async () => {
     const f = fakeRoom();
     (f.raw as { state: unknown }).state = {}; // not decoded yet

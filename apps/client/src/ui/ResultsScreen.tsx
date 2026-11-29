@@ -11,6 +11,8 @@ import { ACCOUNT_TEXT, showNudge } from "./accountModel";
 import { accountStore, type AccountSnapshot } from "../net/accountStore";
 import { openAccount } from "./uiState";
 import { INSTALL_TEXT, installHintStore, showInstallHint, type InstallPlatform } from "../install/installHint";
+import { WEAR_TEXT, canWear, isWorn, wearButton } from "./wearItModel";
+import { wearItStore, type WearSnapshot } from "../net/wearItStore";
 
 /**
  * Results after a team wipe (Story 2.8, FR11): the wave reached, then color dot, name and kills per
@@ -38,6 +40,7 @@ export function ResultsScreen() {
     setSent(false);
     setSkipped(false);
     setNow(performance.now());
+    if (screen.kind === "results") wearItStore.reset(); // Story 7.13: a new Results reads my look again
   }, [screen]);
   const endsAt = screen.kind === "results" ? screen.dawnEndsAtMs : 0;
   const progress = screen.kind === "results" ? dawnProgress(now, endsAt, clientBalance().waves.evac.dawnS, skipped) : 1;
@@ -195,6 +198,13 @@ export function RunRewardsCard({
   install?: InstallPlatform | null;
   onInstallDone?: () => void;
 }) {
+  // Story 7.13 (W1): Wear it only on an online run's saved rewards (never practice solo or an unsaved run)
+  const [wear, setWear] = useState<WearSnapshot | null>(view.state === "saved" ? wearItStore.get() : null);
+  useEffect(() => {
+    if (view.state !== "saved") return setWear(null);
+    setWear(wearItStore.get());
+    return wearItStore.subscribe(setWear);
+  }, [view.state]);
   return (
     <section class={`rw-card rw-card--rewards rw--${view.state}`} aria-labelledby="rw-title" data-testid="run-rewards" data-state={view.state}>
       <header class="rw-card__head rw-card__head--rewards">
@@ -254,14 +264,20 @@ export function RunRewardsCard({
         {view.items.length > 0 ? (
           <ul class="rw-group rw-group--items" data-group="items" data-testid="rewards-items">
             {view.items.map((it, i) => (
-              <li key={`${it.kind}${i}`} class={`rw-item rw-item--${it.kind}${it.big ? " rw-item--big" : ""}`}>
+              <li key={`${it.kind}${i}`} class={`rw-item rw-item--${it.kind}${it.big ? " rw-item--big" : ""}${wear && it.key !== null && canWear(it, view.state) ? " rw-item--wear" : ""}`}>
                 <ItemPicture partKey={it.key} />
                 <span class="rw-item__text">
                   <span class="rw-item__line" style={it.slot >= 0 ? { color: SLOT_COLOR_CSS[it.slot] } : undefined}>
                     {it.text}
                   </span>
                   {it.sub ? <span class="rw-item__sub">{it.sub}</span> : null}
+                  {it.key !== null && wear?.failed === it.key ? (
+                    <span class="rw-item__fail" role="alert" data-testid="wear-failed">
+                      {WEAR_TEXT.failed}
+                    </span>
+                  ) : null}
                 </span>
+                {wear && it.key !== null && canWear(it, view.state) ? <WearButton partKey={it.key} wear={wear} /> : null}
               </li>
             ))}
           </ul>
@@ -313,6 +329,24 @@ export function RunRewardsCard({
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** Story 7.13 (7.11 D8): "Wear it" → "Wearing" on my new item's row (≥ 44 × 44 px). */
+function WearButton({ partKey, wear }: { partKey: string; wear: WearSnapshot }) {
+  const b = wearButton({ worn: isWorn(wear.look, partKey), busy: wear.busy === partKey });
+  return (
+    <button
+      type="button"
+      class={`ph-btn rw-item__wear${b.label === WEAR_TEXT.wearing ? " rw-item__wear--on" : ""}`}
+      disabled={b.disabled || wear.busy !== null}
+      aria-busy={wear.busy === partKey}
+      data-testid="wear-it"
+      data-key={partKey}
+      onClick={() => void wearItStore.wear(partKey)}
+    >
+      {b.label}
+    </button>
   );
 }
 

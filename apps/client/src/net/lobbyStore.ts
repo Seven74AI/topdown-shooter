@@ -179,6 +179,8 @@ class LobbyStore {
   private snapshot: LobbySnapshot = EMPTY;
   /** Review M4: Save and quit's answer timeout. */
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Story 7.13 (W6): a look worn on Results, sent when the room is next in the lobby. */
+  private lookOnLobby: string | null = null;
   private unwatch: (() => void) | null = null;
   private readonly listeners = new Set<Listener>();
   /** Story 8.1: the current room's link (watchdog, drop, takeover); null without `rejoin`. */
@@ -249,6 +251,12 @@ class LobbyStore {
         runContext.phase = phase;
         clientLog.note("phase", { phase, room: room.roomId });
         onPhase(phase);
+        // Story 7.13 (W6): a look worn from Results reaches my lobby card as soon as the room is back in the lobby
+        if (phase === "lobby" && this.lookOnLobby !== null) {
+          const look = this.lookOnLobby;
+          this.lookOnLobby = null;
+          room.send(C2S.LOBBY_SET_LOOK, { look });
+        }
       }
     };
     // Several callbacks fire per patch; snapshot once.
@@ -389,6 +397,17 @@ class LobbyStore {
     if (this.get().phase === "lobby") this.room?.send(C2S.LOBBY_SET_LOOK, { look });
   }
 
+  /**
+   * Story 7.13 (W6): "Wear it" on Results. The room ignores a look outside the lobby, so it is kept and sent when the
+   * room is next in the lobby (Back to lobby); in the lobby already it goes now. Leaving the room drops it.
+   */
+  setLookOnLobby(look: string): void {
+    if (this.room && this.get().phase === "lobby") {
+      this.lookOnLobby = null;
+      this.setLook(look);
+    } else if (this.room) this.lookOnLobby = look;
+  }
+
   /** Story 7.7: the host picks the run's district (the server checks host, lobby and the open rule). */
   pickDistrict(id: string): void {
     this.room?.send(C2S.LOBBY_DISTRICT, { id });
@@ -442,6 +461,7 @@ class LobbyStore {
   }
 
   private detach(): void {
+    this.lookOnLobby = null;
     if (this.saveTimer !== null) clearTimeout(this.saveTimer);
     this.saveTimer = null;
     if (saveQuitStore.get() !== "saved") saveQuitStore.set("idle");

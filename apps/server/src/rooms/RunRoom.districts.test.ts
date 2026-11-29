@@ -231,6 +231,70 @@ describe("Stories 7.10 + 7.11 / 7.12: lobby.set_look wears the account's owned p
   });
 });
 
+describe("Story 7.13 (W6): a look worn from Results reaches the lobby card with this run's new parts", () => {
+  it("a set_look sent right at lobby.return is re-checked once the post-run progress reload has the new part", async () => {
+    const acct = await newAccount();
+    const repo = roomProgressRepo()!;
+    const realGet = repo.get.bind(repo);
+    let gated = false;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(repo, "get").mockImplementation(async (id: string) => {
+      if (gated) await gate;
+      return realGet(id);
+    });
+    const host = await colyseus.sdk.create<RunStateView>(RUN_ROOM_NAME, options("create", "Wearer", acct, encodeLook(DEFAULT_LOOK)));
+    quiet(host);
+    for (const t of [S2C.SIM_EVENTS_FLUSHED, S2C.NET_PINGED, S2C.SHOP_OFFERED]) host.onMessage(t, () => {});
+    host.onMessage("*", () => {});
+    await host.waitForInitialState();
+    const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b01)); // the join's progress load is done (owns nothing)
+    host.send(C2S.LOBBY_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(room.state.players.get("p0")?.ready).toBe(true));
+    host.send(C2S.RUN_START, {});
+    await vi.waitFor(() => expect(room.state.phase).toBe("build"));
+    const w = room.controller!.world;
+    for (const p of w.players.values()) downPlayer(w, p);
+    await vi.waitFor(() => expect(room.state.phase).toBe("results"));
+    // the run's bank granted the part (as 7.11 / 7.12 write it); the post-run reload is held back
+    await setProgressListsForTest(database, acct, [], ["head:riot"]);
+    gated = true;
+    host.send(C2S.LOBBY_RETURN, {});
+    await vi.waitFor(() => expect(room.state.phase).toBe("lobby"));
+    const worn = encodeLook({ ...DEFAULT_LOOK, head: "riot" });
+    host.send(C2S.LOBBY_SET_LOOK, { look: worn }); // lobbyStore.setLookOnLobby at the phase change
+    await new Promise((r) => setTimeout(r, 100));
+    expect(room.state.players.get("p0")?.look).toBe(encodeLook(DEFAULT_LOOK)); // the room still has the pre-run parts
+    release();
+    await vi.waitFor(() => expect(room.state.players.get("p0")?.look).toBe(worn));
+  });
+
+  it("without a set_look in this lobby the reload keeps the look (no relook of the join's look)", async () => {
+    const acct = await newAccount();
+    const asked = encodeLook({ ...DEFAULT_LOOK, head: "riot" }); // asked at join, not owned then
+    const host = await colyseus.sdk.create<RunStateView>(RUN_ROOM_NAME, options("create", "Keeper", acct, asked));
+    quiet(host);
+    for (const t of [S2C.SIM_EVENTS_FLUSHED, S2C.NET_PINGED, S2C.SHOP_OFFERED]) host.onMessage(t, () => {});
+    host.onMessage("*", () => {});
+    await host.waitForInitialState();
+    const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b01));
+    expect(room.state.players.get("p0")?.look).toBe(encodeLook(DEFAULT_LOOK));
+    host.send(C2S.LOBBY_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(room.state.players.get("p0")?.ready).toBe(true));
+    host.send(C2S.RUN_START, {});
+    await vi.waitFor(() => expect(room.state.phase).toBe("build"));
+    const w = room.controller!.world;
+    for (const p of w.players.values()) downPlayer(w, p);
+    await vi.waitFor(() => expect(room.state.phase).toBe("results"));
+    await setProgressListsForTest(database, acct, ["district_2"], ["head:riot"]);
+    host.send(C2S.LOBBY_RETURN, {});
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b11)); // the reload landed
+    expect(room.state.players.get("p0")?.look).toBe(encodeLook(DEFAULT_LOOK)); // 7.12 M3 unchanged: relook false
+  });
+});
+
 describe("review L9 (7.11 M-F6): milestone parts are cosmetic only", () => {
   const saved = process.env.DEV_ALLOW_RUN_SEED;
   afterEach(() => {
