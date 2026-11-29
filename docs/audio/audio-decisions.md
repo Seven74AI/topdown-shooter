@@ -12,5 +12,9 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   1–3 MB of sound files (Opus/OGG with an MP3 fallback for Safari if needed), loaded after the game starts, outside the
   first-load budget. Source of record: Freesound's CC0 search (API key saved on the cloud environment for freesound.org,
   2026-11-29), OpenGameArt CC0.
-- **iPhone silent switch** (designer 2026-11-29, "Fix the silent switch now, before game night"): game sound must play with
-  the ring/silent switch on → Story 9.8a.
+- **iPhone silent switch: respected, not bypassed** (designer 2026-11-29). First "Fix the silent switch now, before game
+  night", then, after hearing that the fix makes the game a "media app" that stops the player's own music: "we shouldn't say
+  we are a media app lol. No sound when in silent mode is normal on iPhone." So the game stays silent in silent mode (no
+  `audioSession = "playback"`, no helper media element). Story 9.8a keeps only two general fixes: the sound comes back
+  after a call / Siri (interrupted context resumed), and locking the phone or hiding the tab suspends game audio. The
+  sound-test pages keep their iOS unlock (they are listening pages, not the game).
