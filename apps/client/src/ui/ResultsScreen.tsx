@@ -35,6 +35,20 @@ export function ResultsScreen() {
   const [now, setNow] = useState(() => performance.now());
   const [rewards, setRewards] = useState<RunRewards | null>(rewardsStore.get());
   const [reporting, setReporting] = useState(false);
+  // Review L4: the Report card holds the keyboard — the note gets focus on open, Results is inert behind the card, and
+  // focus comes back to Report a problem on close.
+  const reportBtn = useRef<HTMLButtonElement>(null);
+  const reportCard = useRef<HTMLDivElement>(null);
+  const wasReporting = useRef(false);
+  useEffect(() => {
+    if (reporting) {
+      wasReporting.current = true;
+      reportCard.current?.querySelector<HTMLElement>("textarea, button")?.focus({ preventScroll: true });
+    } else if (wasReporting.current) {
+      wasReporting.current = false;
+      reportBtn.current?.focus({ preventScroll: true });
+    }
+  }, [reporting]);
   useEffect(() => uiStore.subscribe(setScreen), []);
   useEffect(() => rewardsStore.subscribe(setRewards), []);
   const [account, setAccount] = useState<AccountSnapshot>(accountStore.get());
@@ -146,7 +160,7 @@ export function ResultsScreen() {
   );
   const foot = (
     <div class="rw-card__foot" data-order="report">
-      <button type="button" class="rw-report" aria-label={REPORT_TEXT.open} onClick={() => setReporting(true)} data-testid="results-report">
+      <button ref={reportBtn} type="button" class="rw-report" aria-label={REPORT_TEXT.open} onClick={() => setReporting(true)} data-testid="results-report">
         <span class="rw-report__flag" aria-hidden="true" />
         {REPORT_TEXT.open}
       </button>
@@ -171,12 +185,12 @@ export function ResultsScreen() {
   );
   return (
     <div class={look !== "none" ? `results-backdrop results-backdrop--${look}` : undefined}>
-      <div class={cls} role="dialog" aria-labelledby="results-title">
+      <div class={cls} role="dialog" aria-labelledby="results-title" inert={reporting}>
         <RunRewardsCard view={view} head={head} team={team} tail={tail} foot={foot} nudge={screen.online && rewards?.seed === screen.seed && showNudge(rewards, account) ? screen : null} install={install} onInstallDone={() => setInstall(null)} />
       </div>
       {reporting ? (
         // Story 9.7f (F5; Story 10.6 names Results): 10.6's card over Results; Cancel / Esc / Close come back here.
-        <div class="menu ph ac--modal st-modal rw-report-modal" role="dialog" aria-modal="true" aria-labelledby="rp-title" data-testid="results-report-card">
+        <div ref={reportCard} class="menu ph ac--modal st-modal rw-report-modal" role="dialog" aria-modal="true" aria-labelledby="rp-title" data-testid="results-report-card">
           <ReportCard onClose={() => setReporting(false)} />
         </div>
       ) : null}

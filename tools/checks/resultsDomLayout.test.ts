@@ -329,14 +329,26 @@ describe.skipIf(!pw)("Story 9.7f (RS1 team first, Story 9.7 AC 3): the Results l
     }
   }
 
-  it("F5: Report a problem opens 10.6's card over Results; Esc brings Results back", async (ctx) => {
+  it("F5 / review L4: Report a problem opens 10.6's card over Results and holds the keyboard; Esc brings Results back with focus on Report", async (ctx) => {
     if (!page) return ctx.skip();
     await page.setViewportSize({ width: 800, height: 360 });
-    const open = (await page.evaluate(`(async (k) => { ${SHOW} await show(k, false); document.querySelector("[data-testid=results-report]").click(); await wait(100); return { card: !!document.querySelector("[data-testid=results-report-card] [data-testid=report-card]"), results: !!document.querySelector(".results.rw") }; })(${JSON.stringify(CASES[1])})`, undefined)) as { card: boolean; results: boolean };
-    expect(open).toEqual({ card: true, results: true });
+    const open = (await page.evaluate(
+      `(async (k) => { ${SHOW} await show(k, false); document.querySelector("[data-testid=results-report]").click(); await wait(150);
+        const card = document.querySelector("[data-testid=results-report-card]"), a = document.activeElement;
+        return { card: !!card?.querySelector("[data-testid=report-card]"), results: !!document.querySelector(".results.rw"), inert: document.querySelector(".results.rw").inert === true, focusInCard: !!card && card.contains(a), focus: a?.tagName }; })(${JSON.stringify(CASES[1])})`,
+      undefined,
+    )) as { card: boolean; results: boolean; inert: boolean; focusInCard: boolean; focus: string };
+    expect(open).toEqual({ card: true, results: true, inert: true, focusInCard: true, focus: "TEXTAREA" });
+    // Tab never leaves the card while it is open (Results behind it is inert)
+    const tabs: boolean[] = [];
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      tabs.push((await page.evaluate(`!document.querySelector(".results.rw").contains(document.activeElement)`, undefined)) as boolean);
+    }
+    expect(tabs).toEqual([true, true, true, true, true, true]);
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(100);
-    const after = (await page.evaluate(`({ card: !!document.querySelector("[data-testid=results-report-card]"), results: !!document.querySelector(".results.rw") })`, undefined)) as { card: boolean; results: boolean };
-    expect(after).toEqual({ card: false, results: true });
+    await page.waitForTimeout(150);
+    const after = (await page.evaluate(`({ card: !!document.querySelector("[data-testid=results-report-card]"), results: !!document.querySelector(".results.rw"), inert: document.querySelector(".results.rw").inert === true, focus: document.activeElement?.dataset?.testid ?? "" })`, undefined)) as { card: boolean; results: boolean; inert: boolean; focus: string };
+    expect(after).toEqual({ card: false, results: true, inert: false, focus: "results-report" });
   }, 30_000);
 });
