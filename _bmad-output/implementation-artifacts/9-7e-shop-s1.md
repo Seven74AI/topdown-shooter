@@ -159,3 +159,80 @@ Claude (builder session, Story 9.7e).
 - `docs/art/photoreal-5/src/atlas/shop.atlas.ts` (new); `docs/art/9-7-hud/src/shopObjects.ts` (`trimLit`), `shop.ts`
 - `tools/checks/shopS1DomLayout.test.ts` (new), `tools/checks/shopArtAtlas.test.ts` (new)
 - `docs/art/9-7-hud/verify/e1-*.jpg` (crops)
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh agent (light review: Acceptance Auditor + edge cases), 2026-11-29, on `story-9-7e` 46e1703 merged locally
+with `origin/master` ef1fed4 (merge not pushed). **Verdict: APPROVE** (no high / medium; two lows and two nits for the
+main session to land or defer).
+
+### Checks run
+
+- `VITEST_MAX_WORKERS=3 npm run gate:fast` on the merged tree: typecheck 0, lint 0, test:fast 594 files / 5653 tests
+  passed (58 skipped), release:check passed.
+- Touched slow tests: `shopS1DomLayout`, `shopArtAtlas`, `fxAtlases`, `safeAreaDomLayout` + the shop checks: 5 files /
+  45 tests passed.
+- `npm run art:fx -- shop` reruns to a byte-identical `shop.webp` / `shop.json` (git status clean; 306 914 B, 2030 × 291).
+- Chromium (Playwright, own Vite on 127.0.0.1:5491, DPR 2), the page's state frame through the shop store, three offers
+  × 568×320, 640×360, 667×375, 800×360, with the REAL CSS (no padding override): panel inside the screen (568: y 2–318;
+  800: 2–358), no stat line clipped, no shop text < 14 px, no button < 44 px, every card / row has a picture (photo data
+  URLs), "▾ 5 MORE" (568) / "▾ 4 MORE" cue. Compared with `verify/e1-frame-568.jpg` / `e1-zoom-800-cards.jpg`: matches
+  except L1.
+- Fallback: the atlas image request aborted (the `?url` module kept) → one `console.warn`, every card / row shows today's
+  painter icon, 0 blank cards (the Pistol row has no icon, as on master: today has none).
+- NR-1 / NR-2: no storage or `location.origin` in the diff (only a comment). No package.json change (pins). No shared /
+  server / balance / protocol file touched.
+
+### Findings
+
+- **L1 (low) REROLL is white, not amber; a too-dear REROLL is not dimmed** — `apps/client/src/ui/overlay.css:796` and
+  `:811`. `.shop__panel--cards .shop__head .btn { color: var(--h1-white) }` (0,3,0) beats `.shop__panel--cards
+  .shop__reroll` / `.shop__reroll--short` (0,2,0). Page S1 `headBtn(…, amber=true)` draws the label amber; the game (and
+  the builder's own `e1-frame-568.jpg`, right side) shows it white, and with wallet < $20 the label stays full white
+  (only the underline dims). Fix: select `.shop__panel--cards .shop__head .shop__reroll` and `… .shop__reroll--short`.
+- **L2 (low) the DOM test's inset cases do not use the real side padding at ≤ 360 px tall** —
+  `tools/checks/shopS1DomLayout.test.ts:95-97`: `base = h <= 360 ? 2 : 8` is applied to all four sides, but the CSS
+  (`overlay.css:506`, `:1260-1264`) only drops top / bottom to 2 px; left / right stay `env() + 8px`. At 568×320 the test
+  measures a panel 12 px wider than the game's, so F2 / F4 could pass in the test and fail on a phone. My real-CSS probe
+  (no insets) passed at every size, so no defect today. Fix: left / right = `8 + inset` at every height.
+- **N1 (nit) first-open picture flash** — `apps/client/src/ui/ShopScreen.tsx:22-26` + the `useEffect` at :62. On the
+  first render the art state is "idle", so `artFor` returns today's icon; the effect then sets "loading" (no re-render),
+  and the relit picture replaces the old icon when the image lands; a store update during loading blanks the box
+  instead. Fix: treat "idle" like "loading" in `artFor` (or call `loadShopArt()` before rendering).
+- **N2 (nit) the F4 cue's gradient covers the last visible row's price** at 568×320 (Medkit "$60" half hidden; the page
+  shows it clear above the cue). Accept, or give `.shop__always` 26 px bottom padding instead of the cue's
+  `margin-top: -26px` (re-run the F4 test).
+
+### E8-A3 claim checks
+
+1. `trimLit` moved from `shop.ts › trim`, same code — diff: body identical, `shop.ts` now `const trim = trimLit`. ✓
+2. One frame list for atlas page and game — `shop.atlas.ts:12-15` imports `shopArtJobs`; `shopArtFrames.test.ts` checks
+   every frame is in the atlas. ✓
+3. Atlas 29 frames, 2030 × 291, ≤ 2 MB, reproducible — rebuild byte-identical; `shopArtAtlas.test.ts`. ✓
+4. `fx_shop` through `addGeneratedTexture` — no new texture code; the existing loader `fxAtlases.ts:181`. ✓
+5. HUD per-run switch at the scene's creation — `HudScene.ts:722` `hudItemArt(this)`; `GameScene.ts:982` launches Hud per
+   run; `layoutButtons` (:845) and the gear icons (~:947) run after it. ✓
+6. HudScene touches only the listed lines — hunks: imports, 2 fields, consIcon creation, gear icon creation,
+   `layoutButtons` icon size, `drawConsumable` frame, `gearIconFramesFor` table, `drawGear` placement. ✓ (9.7d: these
+   lines only.)
+7. `drawGear` origin 0.5 at `right - size / 2` = the old box (origin 0 at `right - size`) — diff; GR6 frames 96² give the
+   old scale (unit test). ✓
+8. No per-frame allocation — `fitIcon` only behind the `shownConsFrame` / count / look guard (:1451) and the gear redraw;
+   it allocates nothing. ✓
+9. `gearIconFramesFor` takes the frame table, default GR6 — `gearIcons.ts` diff. ✓
+10. F1 `border-box`, 2 px margins at ≤ 360 tall — `overlay.css:1260-1264`; probe y 2 / 318 at 568×320. ✓
+11. F4 counted on render / scroll / resize, never per frame — `ShopScreen.tsx` `useLayoutEffect` listeners (re-added per
+    render, not per frame). ✓
+12. Fallback to today's icons — aborted-image probe above. ✓
+13. `main.ts` imports Oswald 400; `fxAtlases.test.ts` family list gains "shop" — diff. ✓
+14. `shop.html` not rebuilt — not in the diff. ✓
+15. Narrow-column container query (40 × 22 picture) — `overlay.css` `@container shop-col (max-width: 200px)` present;
+    not probed with real insets (desktop Chromium has no env() insets).
+16. No gameplay / balance / protocol change — diff stat: client + docs + tools only. ✓
+
+### Not verified
+
+- The HUD gear icons and consumable disc in a real run (relied on the builder's `e1-hud-icons.jpg` and the unit tests).
+- Real safe-area insets (`env()`): only simulated by the test's padding override (see L2).
+- The Android canvas wipe / restore of `fx_shop` (same loader as the 9.16–9.22 families).
+- PR #62's CI run.
