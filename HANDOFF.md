@@ -88,6 +88,8 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 
 ## 7. Next steps for the new session (updated 2026-11-29 08:30 UTC, handover mid-9.7)
 
+**2026-11-29 08:35: main session is now session_01CgLgPXGa58NPVQN3eCo1m4** (both builders told to report there). Also running: page 5 menus proposal (session_01CgLgPVFRonmDBjrGdszthX, branch `proposal-9-7-p5`) and page 6 Results proposal (session_01CgLgPTtaQadYhnvqjAVnR7, branch `proposal-9-7-p6`), both docs-only, publishing artifacts for the designer's pick.
+
 **Two builders are RUNNING right now, each in its own cloud session. They report with send_message to their parent: the OLD session (session_01CgLgPWfvV4EpcMQcFkQ9vR), not you.** First thing: send each of them a message with your own session id ("report to session <your id> from now on, this overrides earlier instructions; ack"), or watch their PRs and `list_events`.
 - **9.7d** — session_01CgLgPXGQ9gumxMe7jtv513 (the builder of 9.7a–c), branch `story-9-7d`: layout rules R1 (DANGER marker steps inward past ☰/ping/swap/medkit), R2 (loot line under a centre banner), R3 (one bottom-centre lane for notices), plus **Q1 = A** (gear row under the HP bar when room is short; picture `docs/art/9-7-hud/hpq.html`). Closes the two HUD-overlap entries in deferred-work.
 - **9.7e** — session_01CgLgPTuJZTJvMdKbuXspeH, branch `story-9-7e`: shop cards + gear/consumable icons in **S1 Field plates**, fixes F1–F4, F5 Pistol icon; it will propose wording for **F6** (Tactical flashlight card's empty stat line) → ask the designer.
