@@ -25,7 +25,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 | D8 | **Dead `releaseOpenOnBoot` parameter** (8.4–8.6 final re-review nit, log :193) | **CLOSED 2026-11-27 by Story 10.7 (review M1 touched `savedRunsRepo.ts`): parameter removed from the interface, `roomSaves.ts` and the tests.** Was: Remove the unused parameter from `savedRunsRepo.releaseOpenOnBoot` and its callers. No behaviour change. | builder | The next story that touches `savedRunsRepo.ts` (at the latest Epic 11's save-format bump, readiness §6) |
 | D9 | **Dev spawn cheats place bodies inside solids** (PR #12, log :191, :202): 60–75 of 200 Bloaters spawned inside solids | Dev-only (no solid check on the dev spawn path); since PR #12/#18 such bodies escape to the nearest clear spot. It still skews bot and sim tests that use dev spawns. Fix: dev spawns use the same free-spot search as real spawns (`findFreeSpotNear`). | builder | The next tools/dev-cheats change, or before any new sim that relies on dev spawns |
 | D10 | **`SAVE_KEEP_MS`: 7 or 14 days** (8.4–8.6 round 2 L4, `8-4-5-6-…md:259`) | The code keeps 7 days (`apps/server/src/db/savedRunsRepo.ts:18`), as the story, D13, the GDD (:157) and FR75 say. A review note said 14, and that note was not taken. Decide: keep 7 (recommended: every spec says 7) or change to 14. Side note: `epics.md:201` still says "resumable for 7 days by the host only", which is stale against D13 ("any account from the run"). | designer (confirm) | With the E8-A9 review of overnight rule changes, before or during the 2.10 phone night |
-| D11 | **`RunRoom.reconnect` tests hit their 5 s timeouts under load** (8.2+8.3 hand-back, "also on master", log :183) | A "flaky under load" label. Under E8-A1 it is a bug until proven otherwise: same day as the next red, try a deterministic repro (force the tick order, pin the seed, run under `stress`). Record the result here. Only with a repro that shows a cause outside product code may the test get a longer timeout or a split (E8-A8: no single test over 30 s). | main session | Next time it goes red; at the latest before the first Epic 10 PR |
+| D11 | **`RunRoom.reconnect` tests hit their 5 s timeouts under load** (8.2+8.3 hand-back, "also on master", log :183) | **Resolved 2026-11-29 (branch `c-red-once-repros`) for the case that kept going red, "downed when dropped → out after the return (F1), mid-wave": not flaky, a race in the test; test-only fix.** Repro, cause and fix in the 2026-11-28 sighting entry below. Was: A "flaky under load" label. Under E8-A1 it is a bug until proven otherwise: same day as the next red, try a deterministic repro (force the tick order, pin the seed, run under `stress`). Record the result here. Only with a repro that shows a cause outside product code may the test get a longer timeout or a split (E8-A8: no single test over 30 s). | main session | Next time it goes red; at the latest before the first Epic 10 PR |
 | D12 | **`savedRunsRepo.knownAccounts` locks accounts in plain id order** (Story 10.7 re-review round 1, pre-existing low) | A save that links an account A and its merged guest G with G's id < A's locks G before A, while `deleteAccount(A)` holds A and then deletes G: a rare deadlock (40P01 → one side 503s / fails). Fix as Story 10.7 did for `runResultsRepo.knownAccounts` (review L2): order by `coalesce(merged_into, id)`, merged guests last, then id; plus a forced-order real-PG probe like `realPostgresDelete.test.ts` "review L2, forced order". | builder | The next story that touches `savedRunsRepo.ts` |
 | D13 | ~~**The shared sim allocates every tick**~~ **mostly closed (Story 10.3, `docs/perf/epic-10-memory-battery.md` › D13)**: the zombie type radius is read from a per-tick table by type index (`zombieAi.ts › typeRadius`): `resolveOverlaps` gone from the allocation list, the sim's share of a release page's allocations 7.7 → 2.6 MB per 10 s (stage 1) and 9.6 → 3.6 (wave 9); World digests of 6 whole 4-bot runs identical before / after. **Left:** `updateZombies` still allocates ~2.6–3.6 MB per 10 s (megamorphic `stats.*` double loads of the six differently-shaped type objects, and `pushOutOfBuildings`' box loads: passing the box as numbers made it worse, 16.6 MB, reverted). Fix either by giving every zombie type object one shape (normalise in `loadBalance`) or a per-type stats table. `FireView` / `ZombieView` (~1.8 MB each in wave 9): number arguments to Phaser setters every frame (boxed); Phaser's own renderer allocates ~90 % of the page's 40–100 MB per 10 s (`SubmitterQuad.run` → `batch(…)` with ~20 number arguments per sprite): Phaser's, not ours. Was: `zombieAi.resolveOverlaps` / `updateZombies` allocate ~9 MB per 10 s with 150 zombies (10.2 review L6). | builder | The next story that touches `zombieAi.ts` or the balance loader (the rest) |
 
@@ -58,6 +58,18 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   `> 1000` threshold, in code the PR doesn't touch. One re-run green; 12 local runs under full load green. No repro yet, so
   NOT labelled flaky (E8-A1). Owner: main session (photoreal FX orchestration). Next time it goes red, capture the run
   (seed, load, tick order) and build a deterministic repro before any label.
+  **Resolved 2026-11-29 (branch `c-red-once-repros`): not flaky, the test's threshold sat on a boundary the line never
+  promised. Test-only fix.** Cause: the 800 kbit/s cap pauses the server's socket once more than
+  `LAG_LINE_QUEUE_HIGH_BYTES` (64 KB) wait, so the longest wait is (64 KB + the one read that crossed it) / 100 bytes/ms:
+  anywhere from 655 to ~1310 ms, set by how the kernel splits the 200 KB burst into reads (timing, load). Measured: the burst
+  gave 4 reads and 1041.8 ms (3/3 idle; the second read was ~38 KB); 999.93 ms on PR #49 = a ~34 KB read. Deterministic repro:
+  the same 200 KB written as 20 separate 10 KB reads (each write waits until the line has read it) → 694–696 ms, `> 1000`
+  failed 3/3. Fix (`lagLine.test.ts`): the floor is what a pause proves, `LAG_LINE_QUEUE_HIGH_BYTES / 100 − 1` ms (a pause
+  needs > 64 KB queued; the wire schedule makes that ≥ 655.36 ms less the 0.5 ms delivery slack, at any load); the 10 KB-read
+  repro is kept as a case. Product code unchanged.
+  **PR #58 light review (2026-11-29): APPROVE.** L1 (low, pre-existing gap) fixed: nothing noticed if the cap's
+  `upstream.pause()` stopped working; the 10 KB case now also has a ceiling, `< (LAG_LINE_QUEUE_HIGH_BYTES + 10_000) / 100 + 25`
+  ms (64 KB + one read). With `pause()` commented out it fails (1903 ms vs 780.36); restored, 5/5 green under 4 busy loops.
 
 - **2026-11-28 · `apps/server/src/db/deviceTokens.test.ts` › "A1: saving a guest…" red once (PR #54 builder, gate:fast on 34a2a66)**:
   `DbUnavailableError: db accounts.createGuest: timeout` (DB_TIMEOUT_MS = 2000) at load 4.5 on 4 cores; that gate:fast took
@@ -65,8 +77,34 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   server code. Suspected (unconfirmed): the 2 s PGlite timeout firing under load. NOT labelled flaky (E8-A1). Owner: main
   session (photoreal FX orchestration). Next: force it (an artificially slowed PGlite, or the file run beside CPU burners) to
   get a deterministic repro before any label or timeout change.
+  **Resolved 2026-11-29 (branch `c-red-once-repros`): not flaky, a test-harness race; test-only fix, no timeout change.**
+  Cause: every test calls `openPglite()` and goes straight to a repository call, so the first `db()` (module import, WASM
+  boot, every migration) runs inside that call's 2 s `withDbTimeout`. Measured open + migrate: 1.0–1.5 s idle, 4.5–8.6 s on
+  one core shared with 3 busy loops. The open is mostly synchronous after its imports, so the 2 s timer can only fire at an
+  I/O turn after the 2 s mark (on a loaded box: the cold imports of the file's first test, which is A1). Deterministic
+  repro: the file with `./migrate`'s `migrateDb` delayed 2.1 s by a real timer (`vi.mock`, an I/O turn past the deadline, as
+  a slow cold import gives) → A1 fails with exactly `DbUnavailableError: db accounts.createGuest: timeout`, every time; with
+  the fix all 14 cases pass under the same delay. Not a product bug: production uses PostgreSQL (`db()` resolves at once);
+  in dev a first call during the PGlite open plays unsaved once (P3), as designed. Fix (`deviceTokens.test.ts`): `fresh()`
+  awaits `db()` (opened and migrated) before the test's first repository call.
+  **PR #58 light review (2026-11-29): APPROVE**; N1 logged: about 17 other PGlite test files make their first repository
+  call on a fresh `openPglite()` without awaiting `db()` first (e.g. auth/accountAuth, accountRoutes, accountDelete,
+  adminSession, lookSession, reportRoute, ops/housekeeping, meta/look, bankingSeats, run/roomSaves, db/reportsCommand,
+  RunRoom.{rewards,progress,account,runResults,districts,adminCheats}). Owner: whoever next sees one red. If one goes red with
+  a createGuest / DB timeout, apply the same fix (await `db()` before the first timed call). Not changed now.
 
 - **2026-11-28 · D11 sighting again (E8-A1, not labelled flaky):** `RunRoom.reconnect.test.ts` › "downed when dropped → out after the return (F1), mid-wave" red once in the 9.17 builder's gate:fast (branch story-9-17, no server change). 3/3 alone, green in CI. Same owner and rule as D11.
+  **Resolved 2026-11-29 (branch `c-red-once-repros`; this and the 2026-11-27 sighting): not flaky, a race in the test.
+  Test-only fix.** Cause: the test leaves Ana sending no input. Ana's quiet count (QUIET_HOLD_TICKS = 60, decision 8.1 D1)
+  runs from `startWave`; Bo's B16 count (returnMinHoldTicks = 60) runs from the drop. If the server sees the drop even one
+  tick after `startWave` (more likely under load), Ana is quiet-held first. A held seat is outside the wipe check by design
+  (`player/hold.ts` header), so the World holds only Bo's downed body: a wipe, Results at wave tick 60, and Bo's body never
+  vanishes into `heldPlayers` → the 5 s `waitFor` fails with "expected false to be true". The product behaves as designed.
+  Deterministic repro: the drop forced N ticks after `startWave` (`waitFor(w.tick ≥ t0 + N)` before `dropSocket`) → N = 5
+  and N = 20 fail at that line every time (3/3); a probe logged phase `results` at tick 62 with `p0:quiet` held and p1
+  still dropping. Fix (`RunRoom.reconnect.test.ts`): `keepPresent(ana)` sends inputs every 50 ms (as the file's first
+  mid-wave test already did), in this case and in the sibling "B16: downed and back within the 3 s" (same race when the
+  reconnect takes ≥ 3 s). With the fix both pass with the drop forced 5, 20 and 40 ticks late.
 
 ## From Story 7.13 (review of PR #57, 2026-11-29)
 
