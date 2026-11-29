@@ -171,7 +171,7 @@ development_status:
   epic-6-retrospective: done  # 2026-11-25, headless (auto-accepted overnight); action items A1–A12, §10 brief lines for the Network pass and Epic 7
 
   # Epic 7: Accounts and meta-progression
-  epic-7: in-progress  # reopened 2026-11-26 for 7.13 (retro E7-A6 leftovers). Earlier: all 12 stories on master 2026-11-25; story 7.8 ready-for-dev 2026-11-24 after the readiness check (report + sprint-change-proposal-2026-11-24-epic-7-readiness.md); 7.1–7.7 files after Epic 6
+  epic-7: done  # 2026-11-29: 7.13 merged, 13/13 done. Reopened 2026-11-26 for 7.13 (retro E7-A6 leftovers). Earlier: all 12 stories on master 2026-11-25; story 7.8 ready-for-dev 2026-11-24 after the readiness check (report + sprint-change-proposal-2026-11-24-epic-7-readiness.md); 7.1–7.7 files after Epic 6
   7-1-progress-saved-on-the-server: done  # 2026-11-25: PostgreSQL/PGlite + repos, guest accounts (__Host-tdg cookie + localStorage), ticket bound to the token, account at join, deploy/backups; review 1M/6L + 1 narrow re-review, pg client crash fix
   7-2-earn-and-bank-supplies: done  # 2026-11-25: Supplies banked once per (run, account) in boundedTransaction (status always = committed), RW1 Lumen Results panel, practice earns nothing; review 1M/5L + 2 narrow re-reviews + main-session check (cap)
   7-3-unlock-screen: done  # 2026-11-25: 14 unlocks, /account/unlock in boundedTransaction, PH1 Lumen hub; review 3M/7L + 2 narrow re-reviews; merged with 7.9 (one progress object, B17/B18)
