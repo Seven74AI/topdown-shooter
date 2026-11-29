@@ -302,3 +302,46 @@ Probes:
   is (e.g. above the row, or at the right edge).
 - **RR1-N1 [nit, no change]** The cue's re-measure key leaves out the name-hint line; the probe found no wrong state
   (see above), so no change.
+
+### Re-review 2 (narrow, last round: f82832c designer G3; 4cc0f93 RR1-L1 confirmed; head f82832c)
+
+Fresh reviewer, 2026-11-29. "Try to exploit this" in real Chromium (own Vite port; a `?solo` run with the Game scene
+paused so the probe owns the HUD model, as `voteHidesHud.test.ts` does). No fresh full gate. Touched tests green:
+`voteHidesHud`, `cinemaHud`, `menusP1DomLayout`, `evacVoteCss`, `hudTopLayout`, `hudLayout`, `scrollCue` (7 files, 321
+tests).
+
+**Verdict: APPROVE, one low (RR2-L1) for the main session (cap reached).**
+
+Probes and reads:
+- **RR1-L1 (4cc0f93)**: `measureRowBelowFold` shows the cue only while the bottom row's top is below the visible bottom
+  (above the bottom padding); the cases from re-review 1 now get no cue over a visible row. Confirmed.
+- **Comes back after the vote**: `voting` is recomputed every frame in `GameScene.ts:1259` from the world's phase
+  (`phase === "vote" || extracting) && !gameOver`), so Stay (phase leaves "vote"), a wipe / game over, a reconnect and a
+  late joiner all follow it. The frame it turns false, `drawCinema` runs `filterHud(…, hide = false)` once and every
+  object gets its bit back (the test proves it for Stay and Extract). Extract → `extracting` → the vote rule stops and
+  12.3's cinematic takes over with its own keep list (☰ depth handled by the new `cinemaMenuUp`, which tracks the
+  cinematic only). Leave and restart rebuild the scene: `create` empties `voteKeep` and resets `cinemaHidden` /
+  `cinemaMenuUp`. Name tags are a fixed pool of 4 made in `create`, so `voteKeep` never goes stale.
+- **Stays visible**: the vote's banner, chips, ring and buttons, the connection-lost overlay and the in-run menu are DOM
+  (`EvacVote.tsx`, `ConnectionOverlay.tsx`, `InRunMenu.tsx`), outside the Phaser filter. ☰ and the name tags keep no
+  camera bit. The sticks were already hidden in the vote (6.11, `HudScene.ts:2412`), so a touch player moving during
+  the vote loses nothing new.
+- **Taps** (`touchscreen.tap` on the real canvas, 800 × 360): before the vote a tap on the shop chip reaches
+  `HudButtons` ("shopchip"); during the vote it is dropped and ☰ still reaches it ("menu"); after the vote the shop chip
+  answers again. (The menu opening itself was not checked: the Game scene was paused.)
+- **No per-frame allocation**: `drawCinema` only adds an index loop and picks one of two prebuilt arrays;
+  `voteHidesHud` is a pure boolean.
+- **Banner at 22 px vs ☰**, measured from `menuBtn.getBounds()` and the head's rect: no insets: clear at every size (gap
+  30 / 66 / 146 / 168 px); with the 44 / 21 insets: 640 × 360 gap 22, 800 × 360 gap 102, 844 × 390 gap 124, but see RR2-L1
+  at 568 × 320. The wave line is hidden during the vote, so nothing else sits under the banner.
+
+- **RR2-L1 [low] At 568 × 320 with a 44 px right inset, ☰ runs into the vote banner's top-right corner.** `overlay.css`
+  `.evac__head { width: min(372px, 100%) }` centred: banner x 98–470, y 22–105; ☰'s box x 456–520, y 4–68 (its visible
+  plate starts about 4 px left of the banner's edge; the DOM banner draws over ☰'s left side). Taps still reach ☰
+  (the banner is `pointer-events: none`), so nothing is blocked; it looks cramped, and it is the iPhone-landscape case.
+  (600 × 340 with insets: 2 px gap.) Minimal fix: cap the banner so it ends before ☰ (e.g. `width: min(372px, 100% −
+  2 × 64px)` inside the padded `.evac`, or shift it left by the ☰ column), plus a `menusP1DomLayout` assert that the head
+  ends left of ☰'s column at the four sizes with insets.
+- **RR2-N1 [nit, no change]** HUD notices that start and expire during the vote (e.g. a teammate leaving) are never
+  seen: they are hidden like the rest of the HUD, which is G3 as picked. The vote chip shows "not voting" for that
+  player anyway.
