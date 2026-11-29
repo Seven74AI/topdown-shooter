@@ -91,10 +91,12 @@ describe.skipIf(!pw)("Story 9.7e: the S1 shop in a real browser (F1–F4, 14 px,
       it(`${w}×${h}${insets ? " with 44/21 insets" : ""}: panel inside, stat lines fit, text ≥ 14 px, buttons ≥ 44 px, column cue`, async (ctx) => {
         if (!page) return ctx.skip();
         await page.setViewportSize({ width: w, height: h });
-        // the safe area as the phone gives it (env() is 0 in desktop Chromium): the shop's own padding + the insets
+        // the safe area as the phone gives it (env() is 0 in desktop Chromium): the shop's own padding + the insets, as
+        // overlay.css has it (review L2): top / bottom 2 px at ≤ 360 px tall, else 8 px; left / right always 8 px
         const base = h <= 360 ? 2 : 8;
+        const side = 8;
         const pad = insets ? INSET : { left: 0, right: 0, bottom: 0 };
-        const tag = await page.addStyleTag({ content: `.shop{padding:${base}px ${base + pad.right}px ${base + pad.bottom}px ${base + pad.left}px !important}` });
+        const tag = await page.addStyleTag({ content: `.shop{padding:${base}px ${side + pad.right}px ${base + pad.bottom}px ${side + pad.left}px !important}` });
         const m = (await page.evaluate(
           `(async (k) => {
           const sh = await import("/src/ui/shopStore.ts");
@@ -183,7 +185,7 @@ describe.skipIf(!pw)("Story 9.7e: the S1 shop in a real browser (F1–F4, 14 px,
           }
           sh.shopStore.set(sh.shopStep(sh.shopStore.get(), { type: "close" }).state);
           return { out, minFont, cards, photos, cue, stats };
-})(${JSON.stringify({ offers: OFFERS, top: base, bottom: base + pad.bottom, left: base + pad.left, right: base + pad.right })})`,
+})(${JSON.stringify({ offers: OFFERS, top: base, bottom: base + pad.bottom, left: side + pad.left, right: side + pad.right })})`,
           undefined,
         )) as Measure;
         await tag.evaluate("(e) => e.remove()");
