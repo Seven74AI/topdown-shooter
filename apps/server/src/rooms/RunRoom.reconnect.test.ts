@@ -117,6 +117,18 @@ function reconnect(client: RunSdkRoom, on: boolean): void {
   client.reconnection.maxEnqueuedMessages = 0;
 }
 
+/**
+ * Deferred-work D11: the client keeps sending inputs, so it never goes quiet (QUIET_HOLD_TICKS = 3 s of a wave without
+ * input → held, decision 8.1 D1). Without it, a teammate's 3 s quiet count from `startWave` races the B16 3 s of a drop
+ * that lands even one tick later: the quiet seat is held first, a held seat is outside the wipe check, the downed body
+ * alone is a wipe, and the run goes to Results before the dropped body can vanish ("expected false to be true").
+ */
+function keepPresent(client: RunSdkRoom): void {
+  let seq = 0;
+  const keepAlive = setInterval(() => sendInput(client, { ...NEUTRAL_INPUT, seq: ++seq }), 50);
+  onTestFinished(() => clearInterval(keepAlive));
+}
+
 function logLines(room: RunRoom) {
   const info = vi.spyOn(room.log, "info");
   return (msg: string) => info.mock.calls.filter((c) => c[1] === msg).map((c) => c[0] as Record<string, unknown>);
@@ -191,6 +203,7 @@ describe("Story 8.1 drop → hold → return (AC 1, 3)", () => {
     const { clients, room } = await runOf(2);
     const w = world(room);
     startWave(w);
+    keepPresent(clients[0] as RunSdkRoom); // D11: Ana stays present (no quiet hold, so no wipe of a lone downed body)
     const p1 = w.players.get("p1");
     if (!p1) throw new Error("no p1");
     downPlayer(w, p1);
@@ -209,6 +222,7 @@ describe("Story 8.1 drop → hold → return (AC 1, 3)", () => {
     const { clients, room } = await runOf(2);
     const w = world(room);
     startWave(w);
+    keepPresent(clients[0] as RunSdkRoom); // D11: Ana stays present (no quiet hold, so no wipe of a lone downed body)
     const p1 = w.players.get("p1");
     if (!p1) throw new Error("no p1");
     downPlayer(w, p1);

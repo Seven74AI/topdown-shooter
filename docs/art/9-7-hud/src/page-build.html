@@ -1,0 +1,88 @@
+<title>Hordes Build Mode Looks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column of phone frames on the game's own night street; briefs and the pick table around them.
+   Deliberately single-theme dark: the HUD is judged on a night street, so the page stays night too. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1214; --panel: #171b1f; --line: #2a3036; --fg: #e8ebee; --dim: #9aa3ad; --amber: #f0a640; --steel: #6b727b;
+  --display: Oswald, "Arial Narrow", system-ui, sans-serif; --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+main { max-width: 1720px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 6px; text-wrap: balance; }
+h2 { font: 600 22px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; margin: 40px 0 4px; padding-top: 16px; border-top: 1px solid var(--line); }
+h3 { font: 500 15px/1.2 var(--display); letter-spacing: 1px; color: var(--dim); margin: 18px 0 8px; text-transform: uppercase; }
+p { max-width: 68ch; margin: 6px 0; }
+.intro { color: var(--dim); }
+.lede { color: var(--dim); max-width: 80ch; }
+.grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+figure { margin: 0; min-width: 0; max-width: 100%; }
+figure canvas { display: block; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+figcaption { font: 500 14px/1.3 var(--display); letter-spacing: 0.6px; color: var(--dim); margin-top: 5px; }
+.takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0; }
+.take { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.take h4 { font: 600 18px/1.2 var(--display); letter-spacing: 1px; margin: 0 0 4px; }
+.take .idea { color: var(--amber); font-style: italic; margin: 0 0 8px; }
+.take ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.take li { margin: 3px 0; }
+.rec { border-color: var(--amber); }
+.tag { display: inline-block; font: 600 12px/1 var(--display); letter-spacing: 1px; color: #111; background: var(--amber); padding: 3px 6px; border-radius: 2px; vertical-align: 3px; margin-left: 6px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 12px 0; min-width: 560px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 14px var(--display); letter-spacing: 0.8px; color: var(--dim); text-transform: uppercase; }
+code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+.kept { color: var(--dim); }
+#loading { color: var(--dim); }
+</style>
+<main id="main" data-page="build">
+  <h1>Story 9.7 · Build mode looks</h1>
+  <p class="lede">Page 2 of the UI art group, in the look you picked on page 1 (<b>H1 Lumen field plates</b>): placing a building, the undo button, and a selected building's action bar. Every picture is the real game frame; <b>Now</b> is the game's own screenshot, each take is the same frame with only the HUD redrawn in code. Pick one take by its code (B1, B2 or B3), with changes if you like.</p>
+  <p class="kept"><b>Kept in every take:</b> where each button sits and its size (the game's own positions), the labels, Repair dimmed at full HP, the amber undo ring. <b>Changed in every take:</b> ✕ becomes steel instead of red (in play, red means danger), and the info lines sit on one plate in Oswald so they fit in two lines on the small phone (today at 568 × 320 they break as "… · HP" / "200/200").</p>
+  <div class="takes">
+    <div class="take rec">
+      <h4>B1 · Meaning edge <span class="tag">RECOMMENDED</span></h4>
+      <p class="idea">"Same plates as page 1; a thin colour band says what each button does."</p>
+      <ul>
+        <li>Neutral H1 plates; a thin band at the foot of each button and its icon in the button's meaning colour.</li>
+        <li>Place and Move keep today's green and teal, Take back / Sell / Upgrade amber (money), Repair a soft green.</li>
+        <li>Why: players already know today's colours; the band keeps them without big coloured buttons over the street.</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>B2 · One accent</h4>
+      <p class="idea">"Only the main action is marked, like Ready."</p>
+      <ul>
+        <li>Every button neutral with white icons; only Place (and Move in the bar) carries the amber accent line.</li>
+        <li>Money shows as amber text (+$40, $90).</li>
+        <li>Calmest and closest to page 1, but you read labels, not colours.</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>B3 · Commit disc</h4>
+      <p class="idea">"One button does it; the rest is one tool strip."</p>
+      <ul>
+        <li>Place is a filled muted-green disc: the only filled button on screen.</li>
+        <li>The action bar becomes one segmented plate (dividers between actions), icon over label, colour on icons only.</li>
+        <li>Strongest "do it" signal; the bar reads as one object, but each action is less separate.</li>
+      </ul>
+    </div>
+  </div>
+  <p id="loading">Drawing the frames…</p>
+</main>
+<section style="max-width:1720px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0 64px">
+  <h2>What to pick</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Code</th><th>What it decides</th><th>Recommended</th></tr></thead>
+      <tbody>
+        <tr><td><b>B1 / B2 / B3</b></td><td>How build-mode buttons show what they do: Place, rotate, ✕, undo, and the action bar (Move, Upgrade, Repair, Sell / Take back, ✕) with its info lines.</td><td><b>B1</b>: keeps the colours players know, in the H1 plates.</td></tr>
+        <tr><td>✕ steel</td><td>✕ turns from red to steel in all three (red = danger in play). Say "keep red ✕" if you want it red.</td><td>Steel</td></tr>
+        <tr><td>+ changes</td><td>Anything to change in the take you pick.</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="intro">Not on this page: the 3 × 3 build panel (it opens only with more than two building types unlocked; it reuses the build tiles' plate from page 1) and the repair panel. Next page: messages and warnings.</p>
+</section>
+<script>/*@JS@*/</script>

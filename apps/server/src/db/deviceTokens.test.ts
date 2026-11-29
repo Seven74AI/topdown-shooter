@@ -13,9 +13,15 @@ import { progressRepo } from "./progressRepo";
 /** Story 7.6 (AC 1, 2, 4, 6, 7, 10; A1, A2, A5): device rows, the guest merge, logout, the bank of a merged guest, the nudge. */
 log.level = process.env.LOG_LEVEL ?? "silent";
 const open: Database[] = [];
-const fresh = (): Database => {
+/**
+ * Opened and migrated here, before any repository call (deferred-work "deviceTokens A1"): the first `db()` of a fresh
+ * PGlite pays the module import, the WASM boot and every migration (1.0–1.5 s idle, 4.5–8.6 s on a loaded core), and
+ * inside a repository call that counts against its 2 s DB_TIMEOUT_MS, so the first test of the file timed out under load.
+ */
+const fresh = async (): Promise<Database> => {
   const d = openPglite();
   open.push(d);
+  await d.db();
   return d;
 };
 afterEach(async () => {
@@ -42,7 +48,7 @@ async function setup(database: Database, tokenHash: string, values: { supplies?:
 
 describe("Story 7.6: accounts and devices (PGlite)", () => {
   it("A1: saving a guest keeps the same account row and progress; only username + hashes are added; a second save is refused", async () => {
-    const database = fresh();
+    const database = await fresh();
     const g = await setup(database, H("a"), { supplies: 340, lifetime: 500, unlocks: ["mine"], training: { max_hp: 2 } });
     const acc = accountsRepo(database);
     expect(await acc.setCredentials(g.id, { username: "Mo_42", passwordHash: "$argon2id$p", recoveryCodeHash: "$argon2id$r" })).toBe("ok");
@@ -53,7 +59,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("AC 2: a username is unique ignoring case (MO_42 after mo_42 → taken), and the guest stays a guest", async () => {
-    const database = fresh();
+    const database = await fresh();
     await setup(database, H("a"), {}, "mo_42");
     const g = await setup(database, H("b"), {});
     expect(await accountsRepo(database).setCredentials(g.id, { username: "MO_42", passwordHash: "x", recoveryCodeHash: "y" })).toBe("taken");
@@ -61,7 +67,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("A2 / AC 6: logging in a guest device merges it in one transaction (770), re-points the device to a FRESH token, retires the guest", async () => {
-    const database = fresh();
+    const database = await fresh();
     const account = await setup(database, H("a"), { supplies: 400, lifetime: 900, unlocks: ["mine", "chainsaw"], training: { max_hp: 3 } }, "mo_42");
     const guest = await setup(database, H("b"), { supplies: 120, lifetime: 300, unlocks: ["mine"], training: { max_hp: 2 } });
     const r = await deviceTokensRepo(database).logIn({ oldTokenHash: H("b"), newTokenHash: H("c"), accountId: account.id });
@@ -79,7 +85,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("a device already on another FULL account just switches (no merge, both accounts untouched)", async () => {
-    const database = fresh();
+    const database = await fresh();
     const a = await setup(database, H("a"), { supplies: 10 }, "ana");
     const b = await setup(database, H("b"), { supplies: 20 }, "bo");
     const r = await deviceTokensRepo(database).logIn({ oldTokenHash: H("b"), newTokenHash: H("c"), accountId: a.id });
@@ -89,7 +95,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("a guest is merged once: two logins of one guest device at once → one merge, Supplies added once", async () => {
-    const database = fresh();
+    const database = await fresh();
     const a = await setup(database, H("a"), { supplies: 100 }, "ana");
     await setup(database, H("b"), { supplies: 50 });
     const devices = deviceTokensRepo(database);
@@ -103,7 +109,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("a reset's credentials are written only if the recovery hash is still the verified one (two resets, one code: one wins)", async () => {
-    const database = fresh();
+    const database = await fresh();
     const a = await setup(database, H("a"), {}, "ana");
     const devices = deviceTokensRepo(database);
     const one = await devices.logIn({ oldTokenHash: null, newTokenHash: H("c"), accountId: a.id, credentials: { expectRecoveryHash: "$argon2id$r", passwordHash: "p2", recoveryCodeHash: "r2" } });
@@ -115,7 +121,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("review M2: a reset deletes every device row of the account (other phones logged out) and keeps only the resetting phone", async () => {
-    const database = fresh();
+    const database = await fresh();
     const a = await setup(database, H("a"), {}, "ana");
     const devices = deviceTokensRepo(database);
     await devices.logIn({ oldTokenHash: null, newTokenHash: H("b"), accountId: a.id });
@@ -127,7 +133,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("a login whose verified password hash changed meanwhile (a reset won) is stale: nothing written, the old password no longer logs in", async () => {
-    const database = fresh();
+    const database = await fresh();
     const a = await setup(database, H("a"), {}, "ana");
     const devices = deviceTokensRepo(database);
     expect(await devices.logIn({ oldTokenHash: null, newTokenHash: H("b"), accountId: a.id, expectPasswordHash: "old-hash" })).toEqual({ outcome: "stale_credentials" });
@@ -136,7 +142,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("A5 / AC 7: logging out makes the device a new empty guest; the account and its other device are untouched; a guest can't log out", async () => {
-    const database = fresh();
+    const database = await fresh();
     const a = await setup(database, H("a"), { supplies: 77 }, "ana");
     const devices = deviceTokensRepo(database);
     await devices.logIn({ oldTokenHash: null, newTokenHash: H("b"), accountId: a.id }); // a second phone
@@ -153,7 +159,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("beat the rule 4: a run that ends after its guest was merged pays the ACCOUNT, once, keyed by (run, guest)", async () => {
-    const database = fresh();
+    const database = await fresh();
     const a = await setup(database, H("a"), { supplies: 400, lifetime: 900 }, "ana");
     const g = await setup(database, H("b"), { supplies: 10, lifetime: 10 });
     await deviceTokensRepo(database).logIn({ oldTokenHash: H("b"), newTokenHash: H("c"), accountId: a.id });
@@ -169,7 +175,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
 
   it("a bank and a merge of the same guest at once: the Supplies land on the account exactly once, whichever goes first", async () => {
     for (let i = 0; i < 4; i++) {
-      const database = fresh();
+      const database = await fresh();
       const a = await setup(database, H("a"), { supplies: 100 }, "ana");
       const g = await setup(database, H("b"), { supplies: 5 });
       const devices = deviceTokensRepo(database);
@@ -184,7 +190,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("AC 10: a guest's first bank of ≥ 200 nudges once; a smaller one, a second one and a full account's never", async () => {
-    const database = fresh();
+    const database = await fresh();
     const g = await setup(database, H("a"), {});
     const full = await setup(database, H("b"), {}, "ana");
     const repo = progressRepo(database);
@@ -196,7 +202,7 @@ describe("Story 7.6: accounts and devices (PGlite)", () => {
   });
 
   it("review N2: a device row is marked used at most once a day (so spare rows can be cleaned)", async () => {
-    const database = fresh();
+    const database = await fresh();
     await setup(database, H("a"), {}, "ana");
     const db = await database.db();
     await db.execute(sql`update device_tokens set last_seen_at = now() - interval '3 days' where token_hash = ${H("a")}`);

@@ -37,25 +37,25 @@ import nowWave568 from "./bg/now-wave-568.jpg";
 import nowBuild800 from "./bg/now-build-800.jpg";
 import nowBuild568 from "./bg/now-build-568.jpg";
 
-type G = CanvasRenderingContext2D;
-type Take = "now" | "H1" | "H2" | "H3";
-type Mode = "wave" | "build";
+export type G = CanvasRenderingContext2D;
+export type Take = "now" | "H1" | "H2" | "H3";
+export type Mode = "wave" | "build";
 
-interface Weapon { id: string; name: string; lvl: number; ammo: number; mag: number }
-interface State {
+export interface Weapon { id: string; name: string; lvl: number; ammo: number; mag: number }
+export interface State {
   mode: Mode; hp: number; maxHp: number; status: "" | "Burning"; money: number; wave: number; zombies: number; buildSecs: number;
   weapons: [Weapon, Weapon]; reload: number | null; gear: string[]; consumable: { id: string; n: number } | null; online: boolean;
   tiles: { type: string; price: number }[]; count: string;
 }
-const SMG: Weapon = { id: "smg", name: "SMG", lvl: 2, ammo: 40, mag: 40 };
-const SHOTGUN: Weapon = { id: "shotgun", name: "Shotgun", lvl: 1, ammo: 6, mag: 6 };
-const BASE: State = {
+export const SMG: Weapon = { id: "smg", name: "SMG", lvl: 2, ammo: 40, mag: 40 };
+export const SHOTGUN: Weapon = { id: "shotgun", name: "Shotgun", lvl: 1, ammo: 6, mag: 6 };
+export const BASE: State = {
   mode: "wave", hp: 60, maxHp: 100, status: "", money: 3000, wave: 1, zombies: 14, buildSecs: 29,
   weapons: [SMG, SHOTGUN], reload: null, gear: [], consumable: null, online: false,
   tiles: [{ type: "wood_barricade", price: 40 }, { type: "auto_turret", price: 250 }], count: "0/6",
 };
 /** The three states on the page. "wave" and "build" match the Now screenshots exactly; "hard" adds what they don't show. */
-const STATES: Record<string, State> = {
+export const STATES: Record<string, State> = {
   wave: BASE,
   build: { ...BASE, mode: "build", hp: 100 },
   hard: {
@@ -65,19 +65,19 @@ const STATES: Record<string, State> = {
 };
 
 // ---------------------------------------------------------------------------------------------- assets
-const IMG: Record<string, HTMLImageElement> = {};
-function loadImg(key: string, src: string): Promise<void> {
+export const IMG: Record<string, HTMLImageElement> = {};
+export function loadImg(key: string, src: string): Promise<void> {
   return new Promise((ok) => { const i = new Image(); i.onload = () => ok(); i.onerror = () => ok(); i.src = src; IMG[key] = i; });
 }
-const icons = new Map<string, HTMLImageElement>();
-function iconImg(url: string | null): HTMLImageElement | null {
+export const icons = new Map<string, HTMLImageElement>();
+export function iconImg(url: string | null): HTMLImageElement | null {
   if (!url) return null;
   let i = icons.get(url);
   if (!i) { i = new Image(); i.src = url; icons.set(url, i); }
   return i;
 }
-const buildIconCache = new Map<string, HTMLCanvasElement>();
-function buildIcon(type: string): HTMLCanvasElement | null {
+export const buildIconCache = new Map<string, HTMLCanvasElement>();
+export function buildIcon(type: string): HTMLCanvasElement | null {
   const hit = buildIconCache.get(type);
   if (hit) return hit;
   const frame = buildIconFrame(type);
@@ -90,7 +90,7 @@ function buildIcon(type: string): HTMLCanvasElement | null {
   buildIconCache.set(type, cv);
   return cv;
 }
-function drawIconFit(g: G, img: CanvasImageSource | null, x: number, y: number, w: number, h: number, alpha = 1, filter = "none"): void {
+export function drawIconFit(g: G, img: CanvasImageSource | null, x: number, y: number, w: number, h: number, alpha = 1, filter = "none"): void {
   if (!img) return;
   const iw = (img as HTMLImageElement).naturalWidth || (img as HTMLCanvasElement).width;
   const ih = (img as HTMLImageElement).naturalHeight || (img as HTMLCanvasElement).height;
@@ -104,17 +104,17 @@ function drawIconFit(g: G, img: CanvasImageSource | null, x: number, y: number, 
 }
 
 // Deterministic textures (no Math.random: mulberry32).
-function rng(seed: number): () => number {
+export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-function makeTex(w: number, h: number, paint: (g: G, r: () => number) => void, seed: number): HTMLCanvasElement {
+export function makeTex(w: number, h: number, paint: (g: G, r: () => number) => void, seed: number): HTMLCanvasElement {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   paint(c.getContext("2d") as G, rng(seed));
   return c;
 }
-let GRAIN: HTMLCanvasElement, BRUSHED: HTMLCanvasElement, TAPE: HTMLCanvasElement, PAPER: HTMLCanvasElement;
-function makeTextures(): void {
+export let GRAIN: HTMLCanvasElement, BRUSHED: HTMLCanvasElement, TAPE: HTMLCanvasElement, PAPER: HTMLCanvasElement;
+export function makeTextures(): void {
   GRAIN = makeTex(96, 96, (g, r) => {
     const d = g.createImageData(96, 96);
     for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
@@ -137,7 +137,7 @@ function makeTextures(): void {
   }, 17);
 }
 /** Fills the current path with `color`, then overlays a texture in overlay mode at `amount`. */
-function texFill(g: G, color: string, tex: HTMLCanvasElement, amount: number, scale = 0.5): void {
+export function texFill(g: G, color: string, tex: HTMLCanvasElement, amount: number, scale = 0.5): void {
   g.fillStyle = color; g.fill();
   g.save(); g.clip();
   const p = g.createPattern(tex, "repeat") as CanvasPattern;
@@ -145,12 +145,12 @@ function texFill(g: G, color: string, tex: HTMLCanvasElement, amount: number, sc
   g.globalAlpha = amount; g.globalCompositeOperation = "overlay"; g.fillStyle = p; g.fill();
   g.restore();
 }
-function rr(g: G, x: number, y: number, w: number, h: number, r: number): void {
+export function rr(g: G, x: number, y: number, w: number, h: number, r: number): void {
   g.beginPath(); g.roundRect(x, y, w, h, r);
 }
-const F = (px: number, weight = 600): string => `${weight} ${px}px Oswald, system-ui, sans-serif`;
-const SYS = (px: number, weight = 400): string => `${weight} ${px}px system-ui, sans-serif`;
-function text(g: G, s: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = "left", spacing = 0, base: CanvasTextBaseline = "middle"): number {
+export const F = (px: number, weight = 600): string => `${weight} ${px}px Oswald, system-ui, sans-serif`;
+export const SYS = (px: number, weight = 400): string => `${weight} ${px}px system-ui, sans-serif`;
+export function text(g: G, s: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = "left", spacing = 0, base: CanvasTextBaseline = "middle"): number {
   g.font = font; g.textAlign = align; g.textBaseline = base; g.fillStyle = color;
   (g as unknown as { letterSpacing: string }).letterSpacing = `${spacing}px`;
   g.fillText(s, x, y);
@@ -158,29 +158,29 @@ function text(g: G, s: string, x: number, y: number, font: string, color: string
   (g as unknown as { letterSpacing: string }).letterSpacing = "0px";
   return w;
 }
-function measure(g: G, s: string, font: string, spacing = 0): number {
+export function measure(g: G, s: string, font: string, spacing = 0): number {
   g.font = font; (g as unknown as { letterSpacing: string }).letterSpacing = `${spacing}px`;
   const w = g.measureText(s).width; (g as unknown as { letterSpacing: string }).letterSpacing = "0px"; return w;
 }
 /** The game's HP colour rule (HudScene: mix HP_LOW → HP_HIGH by fraction), muted per take. */
-function hpColor(frac: number, mute = 0): string {
+export function hpColor(frac: number, mute = 0): string {
   const lo = [0xe5, 0x39, 0x35], hi = [0x4c, 0xaf, 0x50];
   const c = lo.map((l, i) => l + ((hi[i] as number) - l) * Math.max(0, Math.min(1, frac)));
   const grey = (c[0]! + c[1]! + c[2]!) / 3;
   return `rgb(${c.map((v) => Math.round(v + (grey - v) * mute)).join(",")})`;
 }
 /** The weapon icons are dark silhouettes made for the light shop cards; on a dark HUD they get lifted. */
-const WPN_LIGHT = "brightness(2.4) contrast(1.1)";
-const roman = (n: number): string => ["", "I", "II", "III", "IV"][n] ?? "";
+export const WPN_LIGHT = "brightness(2.4) contrast(1.1)";
+export const roman = (n: number): string => ["", "I", "II", "III", "IV"][n] ?? "";
 
 // ---------------------------------------------------------------------------------------------- layout (CSS px)
-interface Layout {
+export interface Layout {
   w: number; h: number; hp: { x: number; y: number; w: number }; menu: { x: number; y: number; s: number }; ping: { x: number; y: number; s: number };
   swap: { x: number; y: number; r: number }; cons: { x: number; y: number; r: number }; wpnRight: number; wpnCur: number; wpnOther: number;
   ready: { x: number; y: number; w: number; h: number }; tiles: { x: number; y: number; s: number }[]; shop: { x: number; y: number; r: number };
 }
 /** Today's zones, measured on the game's own screenshots (568 × 320 and 800 × 360, no insets). */
-function layout(w: number, h: number, mode: Mode): Layout {
+export function layout(w: number, h: number, mode: Mode): Layout {
   return {
     w, h,
     hp: { x: 10, y: 8, w: w < 700 ? 200 : 216 },
@@ -194,13 +194,13 @@ function layout(w: number, h: number, mode: Mode): Layout {
     shop: { x: w - 44, y: h - 112, r: 24 },
   };
 }
-const waveText = (s: State): [string, string] => (s.mode === "build" ? [`Wave ${s.wave}`, `in ${s.buildSecs} s`] : [`Wave ${s.wave}`, `Zombies ${s.zombies}`]);
+export const waveText = (s: State): [string, string] => (s.mode === "build" ? [`Wave ${s.wave}`, `in ${s.buildSecs} s`] : [`Wave ${s.wave}`, `Zombies ${s.zombies}`]);
 
 // ---------------------------------------------------------------------------------------------- H1 Lumen field plates
-const H1 = {
+export const H1 = {
   face: "rgba(17,19,22,0.80)", frameA: "#6b727b", frameB: "#262a2f", tick: "#a7aeb6", label: "#9ba4ae", white: "#f2f4f6", amber: "#f0a640",
 };
-function h1Plate(g: G, x: number, y: number, w: number, h: number, r = 3, ticks = true): void {
+export function h1Plate(g: G, x: number, y: number, w: number, h: number, r = 3, ticks = true): void {
   g.save();
   // soft shadow down-right (key light upper left)
   g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = 6; g.shadowOffsetX = 1.5; g.shadowOffsetY = 2;
@@ -221,7 +221,7 @@ function h1Plate(g: G, x: number, y: number, w: number, h: number, r = 3, ticks 
     g.beginPath(); g.moveTo(x + w - 1, y + h - 8); g.lineTo(x + w - 1, y + h - 1); g.lineTo(x + w - 8, y + h - 1); g.stroke();
   }
 }
-function h1Disc(g: G, cx: number, cy: number, r: number, accent?: string): void {
+export function h1Disc(g: G, cx: number, cy: number, r: number, accent?: string): void {
   g.save(); g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = 6; g.shadowOffsetX = 1.5; g.shadowOffsetY = 2;
   g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = H1.face; g.fill(); g.restore();
   const sh = g.createLinearGradient(cx - r, cy - r, cx + r * 0.3, cy + r); sh.addColorStop(0, "rgba(255,255,255,0.08)"); sh.addColorStop(0.6, "rgba(255,255,255,0)");
@@ -232,7 +232,7 @@ function h1Disc(g: G, cx: number, cy: number, r: number, accent?: string): void 
   g.strokeStyle = H1.tick; g.lineWidth = 1.5;
   for (const a of [-2.36, 0.79]) { g.beginPath(); g.arc(cx, cy, r - 0.7, a - 0.18, a + 0.18); g.stroke(); }
 }
-function drawH1(g: G, L: Layout, s: State): void {
+export function drawH1(g: G, L: Layout, s: State, parts: "all" | "top" = "all"): void {
   // HP plate: label + numerals, status, gear, segmented bar (25 HP a segment)
   const P0 = L.hp, ph = 50;
   const numW = measure(g, "HP", F(14, 500), 1) + 6 + measure(g, `${Math.ceil(s.hp)}`, F(19, 600)) + measure(g, ` / ${s.maxHp}`, F(14, 500));
@@ -275,6 +275,7 @@ function drawH1(g: G, L: Layout, s: State): void {
   h1Plate(g, L.menu.x, L.menu.y, L.menu.s, L.menu.s);
   g.fillStyle = H1.white; for (let i = 0; i < 3; i++) g.fillRect(L.menu.x + 13, L.menu.y + 15 + i * 7.5, 20, 2.5);
   if (s.online) { h1Plate(g, L.ping.x, L.ping.y, L.ping.s, L.ping.s); pingGlyph(g, L.ping.x + 23, L.ping.y + 23, H1.white); }
+  if (parts === "top") return;
   // swap
   h1Disc(g, L.swap.x, L.swap.y, L.swap.r); swapGlyph(g, L.swap.x, L.swap.y, H1.white, 1);
   if (s.consumable) {
@@ -285,7 +286,7 @@ function drawH1(g: G, L: Layout, s: State): void {
   if (s.mode === "wave") h1Weapons(g, L, s);
   else h1Build(g, L, s);
 }
-function h1Weapons(g: G, L: Layout, s: State): void {
+export function h1Weapons(g: G, L: Layout, s: State): void {
   const [cur, other] = s.weapons;
   const W = 206, H = 46, x = L.wpnRight - W, y = L.wpnCur - 26;
   // other weapon: one dim line above, no plate of its own
@@ -306,7 +307,7 @@ function h1Weapons(g: G, L: Layout, s: State): void {
   if (s.reload !== null) { rr(g, bx, by, bw * s.reload, bh, 1); g.fillStyle = "rgba(255,255,255,0.9)"; g.fill(); text(g, "RELOAD", x + W - 10, by + 2, F(14, 500), H1.white, "right", 1); }
   else { rr(g, bx, by, bw * (cur.ammo / cur.mag), bh, 1); g.fillStyle = "#c9ced4"; g.fill(); }
 }
-function h1Build(g: G, L: Layout, s: State): void {
+export function h1Build(g: G, L: Layout, s: State): void {
   const R = L.ready;
   h1Plate(g, R.x, R.y, R.w, R.h, 4);
   g.fillStyle = H1.amber; g.fillRect(R.x + 16, R.y + R.h - 9, R.w - 32, 2.5);
@@ -323,7 +324,7 @@ function h1Build(g: G, L: Layout, s: State): void {
 }
 
 // ---------------------------------------------------------------------------------------------- H2 Survivor's kit
-function h2Metal(g: G, x: number, y: number, w: number, h: number, r = 3, screws = true): void {
+export function h2Metal(g: G, x: number, y: number, w: number, h: number, r = 3, screws = true): void {
   g.save(); g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 5; g.shadowOffsetX = 2; g.shadowOffsetY = 2.5;
   rr(g, x, y, w, h, r); g.fillStyle = "#2c3034"; g.fill(); g.restore();
   g.save(); rr(g, x, y, w, h, r); texFill(g, "rgba(44,48,52,0.95)", BRUSHED, 0.5, 0.6); g.restore();
@@ -336,12 +337,12 @@ function h2Metal(g: G, x: number, y: number, w: number, h: number, r = 3, screws
   rr(g, x, y, w, h, r); g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 1; g.stroke();
   if (screws) for (const [sx, sy] of [[x + 5, y + 5], [x + w - 5, y + 5], [x + 5, y + h - 5], [x + w - 5, y + h - 5]] as const) screw(g, sx, sy);
 }
-function screw(g: G, x: number, y: number): void {
+export function screw(g: G, x: number, y: number): void {
   const gr = g.createRadialGradient(x - 0.6, y - 0.6, 0.2, x, y, 2.2); gr.addColorStop(0, "#9aa1a8"); gr.addColorStop(1, "#3a3f44");
   g.beginPath(); g.arc(x, y, 2, 0, 7); g.fillStyle = gr; g.fill();
   g.strokeStyle = "rgba(0,0,0,0.6)"; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x - 1.3, y + 0.6); g.lineTo(x + 1.3, y - 0.6); g.stroke();
 }
-function h2Rubber(g: G, cx: number, cy: number, r: number, rim = "#8d949b"): void {
+export function h2Rubber(g: G, cx: number, cy: number, r: number, rim = "#8d949b"): void {
   g.save(); g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 5; g.shadowOffsetX = 2; g.shadowOffsetY = 2.5;
   g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = "#1c1f22"; g.fill(); g.restore();
   // machined steel rim
@@ -353,7 +354,7 @@ function h2Rubber(g: G, cx: number, cy: number, r: number, rim = "#8d949b"): voi
   g.save(); g.beginPath(); g.arc(cx, cy, r - 3, 0, 7); texFill(g, "rgba(0,0,0,0)", GRAIN, 0.08, 0.4); g.restore();
 }
 /** A strip of tape with torn ends (deterministic jag), its colour and texture from `tex`. */
-function tapeStrip(g: G, x: number, y: number, w: number, h: number, color: string, tex: HTMLCanvasElement, seed: number, tilt = 0): void {
+export function tapeStrip(g: G, x: number, y: number, w: number, h: number, color: string, tex: HTMLCanvasElement, seed: number, tilt = 0): void {
   const r = rng(seed);
   g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(tilt); g.translate(-w / 2, -h / 2);
   g.beginPath(); g.moveTo(0, 0);
@@ -367,8 +368,8 @@ function tapeStrip(g: G, x: number, y: number, w: number, h: number, color: stri
   g.fillStyle = sh; g.fill();
   g.restore();
 }
-const H2 = { ink: "#eef0f2", dim: "#a9b0b7", amberInk: "#f4b24a", tapeGrey: "#7c8187", masking: "#cdbf9c", markerDark: "#2a2622", brass: "#c9a24f" };
-function drawH2(g: G, L: Layout, s: State): void {
+export const H2 = { ink: "#eef0f2", dim: "#a9b0b7", amberInk: "#f4b24a", tapeGrey: "#7c8187", masking: "#cdbf9c", markerDark: "#2a2622", brass: "#c9a24f" };
+export function drawH2(g: G, L: Layout, s: State): void {
   const P0 = L.hp, ph = 50;
   const numW = measure(g, "HP", F(14, 500), 1) + 6 + measure(g, `${Math.ceil(s.hp)}`, F(19, 600)) + measure(g, ` / ${s.maxHp}`, F(14, 500));
   const chipW = s.status ? measure(g, s.status.toUpperCase(), F(14, 600), 1) + 12 : 0;
@@ -423,7 +424,7 @@ function drawH2(g: G, L: Layout, s: State): void {
   if (s.mode === "wave") h2Weapons(g, L, s);
   else h2Build(g, L, s);
 }
-function round(g: G, x: number, y: number, kind: "pistol" | "shell", spent: boolean): void {
+export function round(g: G, x: number, y: number, kind: "pistol" | "shell", spent: boolean): void {
   if (kind === "shell") {
     g.fillStyle = spent ? "rgba(60,64,58,0.6)" : "#4d5a3e"; rr(g, x, y + 3, 5, 11, 1); g.fill();
     g.fillStyle = spent ? "rgba(90,80,60,0.5)" : H2.brass; g.fillRect(x, y + 11, 5, 3);
@@ -433,7 +434,7 @@ function round(g: G, x: number, y: number, kind: "pistol" | "shell", spent: bool
     if (!spent) { g.fillStyle = "rgba(255,240,200,0.5)"; g.fillRect(x + 0.4, y + 5, 0.8, 7); }
   }
 }
-function h2Weapons(g: G, L: Layout, s: State): void {
+export function h2Weapons(g: G, L: Layout, s: State): void {
   const [cur, other] = s.weapons;
   const W = 206, H = 44, x = L.wpnRight - W, y = L.wpnCur - 25;
   const ot = `${other.name.toUpperCase()}  ${other.ammo} / ${other.mag}`;
@@ -449,7 +450,7 @@ function h2Weapons(g: G, L: Layout, s: State): void {
   for (let i = 0; i < n; i++) round(g, rx + i * 5.6, ry, "pistol", (i + 1) * per > cur.ammo);
   if (s.reload !== null) { g.fillStyle = "rgba(10,12,14,0.6)"; g.fillRect(rx - 2, ry + 2, n * 5.6 + 2, 14); text(g, "RELOADING", rx + (n * 5.6) / 2, ry + 9, F(14, 600), H2.ink, "center", 1.5); }
 }
-function h2Build(g: G, L: Layout, s: State): void {
+export function h2Build(g: G, L: Layout, s: State): void {
   const R = L.ready;
   h2Metal(g, R.x, R.y, R.w, R.h, 4);
   tapeStrip(g, R.x + 20, R.y + 10, R.w - 40, R.h - 20, "#d8cfb4", PAPER, 21, -0.015);
@@ -466,25 +467,25 @@ function h2Build(g: G, L: Layout, s: State): void {
 }
 
 // ---------------------------------------------------------------------------------------------- H3 Night glass
-function scrim(g: G, cx: number, cy: number, rx: number, ry: number, a: number): void {
+export function scrim(g: G, cx: number, cy: number, rx: number, ry: number, a: number): void {
   g.save(); g.translate(cx, cy); g.scale(rx, ry);
   const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(6,8,10,${a})`); gr.addColorStop(0.6, `rgba(6,8,10,${a * 0.6})`); gr.addColorStop(1, "rgba(6,8,10,0)");
   g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
 }
-function halo(g: G, fn: () => void): void {
+export function halo(g: G, fn: () => void): void {
   g.save(); g.shadowColor = "rgba(0,0,0,0.85)"; g.shadowBlur = 5; g.shadowOffsetY = 1; fn(); g.restore();
 }
-function frost(g: G, cx: number, cy: number, r: number, ring = "rgba(255,255,255,0.28)"): void {
+export function frost(g: G, cx: number, cy: number, r: number, ring = "rgba(255,255,255,0.28)"): void {
   g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = "rgba(14,17,20,0.42)"; g.fill();
   const fg = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); fg.addColorStop(0, "rgba(255,255,255,0.10)"); fg.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = fg; g.fill();
   g.beginPath(); g.arc(cx, cy, r - 0.5, 0, 7); g.strokeStyle = ring; g.lineWidth = 1; g.stroke();
 }
-function frostRect(g: G, x: number, y: number, w: number, h: number, r: number, ring = "rgba(255,255,255,0.28)"): void {
+export function frostRect(g: G, x: number, y: number, w: number, h: number, r: number, ring = "rgba(255,255,255,0.28)"): void {
   rr(g, x, y, w, h, r); g.fillStyle = "rgba(14,17,20,0.42)"; g.fill();
   rr(g, x + 0.5, y + 0.5, w - 1, h - 1, r); g.strokeStyle = ring; g.lineWidth = 1; g.stroke();
 }
-function drawH3(g: G, L: Layout, s: State): void {
+export function drawH3(g: G, L: Layout, s: State): void {
   scrim(g, 40, 20, 260, 110, 0.55);
   scrim(g, L.w / 2, 0, 190, 50, 0.4);
   if (s.mode === "wave") scrim(g, L.w - 20, L.h - 10, 260, 110, 0.55);
@@ -550,7 +551,7 @@ function drawH3(g: G, L: Layout, s: State): void {
 }
 
 // ---------------------------------------------------------------------------------------------- shared glyphs
-function swapGlyph(g: G, cx: number, cy: number, c: string, a: number): void {
+export function swapGlyph(g: G, cx: number, cy: number, c: string, a: number): void {
   g.save(); g.globalAlpha = a; g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 2.6; g.lineCap = "round";
   g.beginPath(); g.moveTo(cx - 10, cy - 5); g.lineTo(cx + 8, cy - 5); g.stroke();
   g.beginPath(); g.moveTo(cx + 11, cy - 5); g.lineTo(cx + 5, cy - 10); g.lineTo(cx + 5, cy); g.closePath(); g.fill();
@@ -558,26 +559,26 @@ function swapGlyph(g: G, cx: number, cy: number, c: string, a: number): void {
   g.beginPath(); g.moveTo(cx - 11, cy + 5); g.lineTo(cx - 5, cy); g.lineTo(cx - 5, cy + 10); g.closePath(); g.fill();
   g.restore();
 }
-function cartGlyph(g: G, cx: number, cy: number, c: string): void {
+export function cartGlyph(g: G, cx: number, cy: number, c: string): void {
   g.save(); g.strokeStyle = c; g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round";
   g.beginPath(); g.moveTo(cx - 11, cy - 8); g.lineTo(cx - 7, cy - 8); g.lineTo(cx - 4, cy + 4); g.lineTo(cx + 8, cy + 4); g.lineTo(cx + 10, cy - 4); g.lineTo(cx - 5.5, cy - 4); g.stroke();
   g.fillStyle = c; for (const x of [cx - 3, cx + 7]) { g.beginPath(); g.arc(x, cy + 8, 1.8, 0, 7); g.fill(); }
   g.restore();
 }
-function pingGlyph(g: G, cx: number, cy: number, c: string): void {
+export function pingGlyph(g: G, cx: number, cy: number, c: string): void {
   g.save(); g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - 11); g.lineTo(cx + 9, cy - 2); g.lineTo(cx, cy + 11); g.lineTo(cx - 9, cy - 2); g.closePath(); g.stroke();
   g.fillStyle = c; g.fillRect(cx - 1.2, cy - 6, 2.4, 6); g.beginPath(); g.arc(cx, cy + 3.5, 1.4, 0, 7); g.fill(); g.restore();
 }
-function badge(g: G, cx: number, cy: number, t: string, bg: string, fg: string, edge: string): void {
+export function badge(g: G, cx: number, cy: number, t: string, bg: string, fg: string, edge: string): void {
   const w = Math.max(22, measure(g, t, F(14, 600)) + 12);
   rr(g, cx - w / 2, cy - 10, w, 20, 10); g.fillStyle = bg; g.fill(); g.strokeStyle = edge; g.lineWidth = 1; g.stroke();
   text(g, t, cx, cy + 0.5, F(14, 600), fg, "center");
 }
 
 // ---------------------------------------------------------------------------------------------- frames
-const DRAW: Record<Exclude<Take, "now">, (g: G, L: Layout, s: State) => void> = { H1: drawH1, H2: drawH2, H3: drawH3 };
+export const DRAW: Record<Exclude<Take, "now">, (g: G, L: Layout, s: State) => void> = { H1: drawH1, H2: drawH2, H3: drawH3 };
 /** One phone frame. "now" = the game's own screenshot; a take = the HUD-less frame + the take's HUD. */
-function frame(take: Take, state: string, w: number, h: number, scale = 2): HTMLCanvasElement {
+export function frame(take: Take, state: string, w: number, h: number, scale = 2): HTMLCanvasElement {
   const s = STATES[state] as State;
   const c = document.createElement("canvas"); c.width = w * scale; c.height = h * scale;
   const g = c.getContext("2d") as G;
@@ -588,7 +589,7 @@ function frame(take: Take, state: string, w: number, h: number, scale = 2): HTML
   return c;
 }
 /** A zoomed crop (CSS-px rect of a 2× frame) shown at `zoom`. */
-function crop(src: HTMLCanvasElement, x: number, y: number, w: number, h: number, zoom: number): HTMLCanvasElement {
+export function crop(src: HTMLCanvasElement, x: number, y: number, w: number, h: number, zoom: number): HTMLCanvasElement {
   const c = document.createElement("canvas"); c.width = w * zoom * 2; c.height = h * zoom * 2;
   const g = c.getContext("2d") as G; g.imageSmoothingQuality = "high";
   g.drawImage(src, x * 4, y * 4, w * 4, h * 4, 0, 0, c.width, c.height);
@@ -597,13 +598,13 @@ function crop(src: HTMLCanvasElement, x: number, y: number, w: number, h: number
 }
 
 // ---------------------------------------------------------------------------------------------- page
-const TAKES: Take[] = ["now", "H1", "H2", "H3"];
-const NAMES: Record<Take, string> = { now: "Now (the game today)", H1: "H1 · Lumen field plates", H2: "H2 · Survivor's kit", H3: "H3 · Night glass" };
-function el(tag: string, cls?: string, html?: string): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
-function figure(c: HTMLCanvasElement, cap: string, cssW: number): HTMLElement {
+export const TAKES: Take[] = ["now", "H1", "H2", "H3"];
+export const NAMES: Record<Take, string> = { now: "Now (the game today)", H1: "H1 · Lumen field plates", H2: "H2 · Survivor's kit", H3: "H3 · Night glass" };
+export function el(tag: string, cls?: string, html?: string): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
+export function figure(c: HTMLCanvasElement, cap: string, cssW: number): HTMLElement {
   const f = el("figure"); c.style.width = `${cssW}px`; c.style.maxWidth = "100%"; f.append(c, el("figcaption", "", cap)); return f;
 }
-function section(id: string, title: string, intro: string): HTMLElement {
+export function section(id: string, title: string, intro: string): HTMLElement {
   const s = el("section"); s.id = id; s.append(el("h2", "", title), el("p", "intro", intro)); document.getElementById("main")!.append(s); return s;
 }
 async function main(): Promise<void> {
@@ -645,4 +646,4 @@ async function main(): Promise<void> {
   }
   document.getElementById("loading")?.remove();
 }
-void main();
+if (document.querySelector('[data-page="hud"]')) void main();

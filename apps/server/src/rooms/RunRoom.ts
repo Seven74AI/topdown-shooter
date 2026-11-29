@@ -424,6 +424,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private readonly memberProgress = new Map<string, { readonly districts: readonly string[]; readonly cosmetics: readonly string[] }>();
   /** Stories 7.10 + 7.11: the look each member last asked for (join, then `lobby.set_look`), re-checked once its owned parts load. */
   private readonly askedLook = new WeakMap<Member, unknown>();
+  /**
+   * Story 7.13 (W6): members that sent `lobby.set_look` since the last `lobby.return`. The post-run progress reload
+   * (`relook` false) re-checks their asked look with the new parts: a look sent right at Back to lobby (Results' Wear it)
+   * was decoded against the parts loaded before this run's banks.
+   */
+  private readonly lookAskedThisLobby = new WeakSet<Member>();
   /** Review M3: the run end's banks (settled), so the lobby reloads progress after this run's grants are written. */
   private runBanked: Promise<unknown> = Promise.resolve();
   /** Story 10.7: the run stats writes, in order (start/resumed, then finish; tests await it). Never awaited by a tick. */
@@ -1354,7 +1360,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (this.state.phase === "lobby") {
       // 7.10: a `lobby.set_look` sent before this load wins over the join's look; never once Start began (7.10 review L1)
       const asked = this.askedLook.has(member) ? this.askedLook.get(member) : rawLook;
-      const look = !relook || this.starting || this.controller !== null ? member.look : encodeLook(decodeLook(asked, ownedParts(row.cosmetics)).look);
+      const recheck = relook || this.lookAskedThisLobby.has(member); // Story 7.13 (W6)
+      const look = !recheck || this.starting || this.controller !== null ? member.look : encodeLook(decodeLook(asked, ownedParts(row.cosmetics)).look);
       if (look !== member.look) {
         member.look = look;
         const player = this.state.players.get(member.playerId);
@@ -1440,6 +1447,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     times.push(now);
     this.lookTimes.set(member, times);
     this.askedLook.set(member, code);
+    this.lookAskedThisLobby.add(member);
     // Story 7.11 / 7.12: the member's owned milestone and loot parts once loaded (starter parts until then; the load re-checks)
     const look = decodeLook(code, ownedParts(this.memberProgress.get(member.playerId)?.cosmetics));
     if (look.replaced > 0) authLog.info({ fields: look.replaced }, "look_replaced");
@@ -2253,7 +2261,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.pingDue = false;
     this.pingTimer = null;
     this.clearHolds();
-    for (const m of this.members.values()) m.waiting = false; // Story 8.2: a late joiner still waiting is a lobby member now
+    for (const m of this.members.values()) {
+      m.waiting = false; // Story 8.2: a late joiner still waiting is a lobby member now
+      this.lookAskedThisLobby.delete(m); // Story 7.13 (W6)
+    }
     this.waitingIds.clear();
     this.lateInits.clear();
     this.moveHostIfGone("lobby"); // review H3: a run that ended with only waiting joiners left the role with nobody

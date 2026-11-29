@@ -189,7 +189,7 @@ Light review (one checker) of PR #59 on the merged tree, 2026-11-29: **APPROVE**
   the icons at 1.5 or on demand).
 - Open question 1 (the HP plate at 568 × 320 with Burning + 4–5 gear): the reviewer measured the wave line at 11.6–12.5 px
   (never under 11) with no overlap. Still with the designer; unchanged.
-- **Designer change, Ready centred** (`docs/art/photoreal-decisions.md` › "Ready button centred", 2026-11-29: "plz
+- **Designer change, Ready centred** (`docs/art/photoreal-decisions.md` › "Ready button centred on the screen", 2026-11-29: "M1 and plz
   center the ready button"): `READY_SHIFT_LEFT_CSS_PX` 40 → 0, so `readyLeftX` centres Ready. It keeps the 10.10 B4 rule
   (≥ 12 px left of the open panel's card, never jumping when the panel opens), which still shifts it by the smallest
   amount at 568 × 320 (20 px; 46 px with insets 44 / 21), 640 × 360 + insets (28 px) and 667 × 375 + insets (14.5 px).

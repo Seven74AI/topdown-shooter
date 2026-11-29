@@ -262,12 +262,28 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   name + roman upgrade tag, ammo numerals (amber when < 25 %), a magazine bar that refills white with "RELOAD"; the
   other weapon as one dim line above. Wave line on its own plate ("WAVE 1 | ZOMBIES 14", build: "IN 29 S" in amber).
   No changes asked.
-- **Ready button centred** (designer 2026-11-29, "plz center the ready button", during the 9.7a review): Ready moves from
-  40 px left of the screen centre to the centre (`READY_SHIFT_LEFT_CSS_PX` 40 → 0). Where centred would come within 12 px
-  of the open build panel's card it keeps the smallest shift that clears it, the same at all times (it never jumps when
-  the panel opens): 568 × 320 (20 px; 46 px with 44 / 21 px insets), 640 × 360 and 667 × 375 with those insets (28 /
-  14.5 px). Centred everywhere else from 568 × 320 to 1920 × 1080. Built in Story 9.7a.
-- **Next pages** (same H1 language): 2 build mode (action bar, build panel and I1 icons, repair panel, undo chip);
+- **Page 2, build mode: B1 Meaning edge** (designer 2026-11-29, "B1"; page claude.ai/artifact/7k8jKuHCHkepvsxgjYyBa4,
+  version 1). Over B2 One accent and B3 Commit disc. Every build-mode button is a neutral H1 plate (or disc) whose meaning
+  colour is a thin band at its foot and tints its icon: Place #6fbf73 (a green ring on the Place disc), Move #4fc3b4,
+  Upgrade / Sell / Take back amber #f0a640 (money; amounts in amber text), Repair #8fc9a0 (dimmed at full HP, as today).
+  Icons over Oswald labels (✥ move, double chevron upgrade, spanner repair, return arrow sell / take back, check on Place,
+  rotate arrow). ✕ becomes steel instead of red (in play red = danger; the page's default, not changed by the designer).
+  The info lines sit on one H1 plate (glass ~0.78 so the selected building shows through) right-aligned above the bar,
+  Oswald 15 / 14 px, so they fit in two lines at 568 × 320. The placement title is a plate "WOOD BARRICADE  $40" (price
+  amber) with a "×6 LEFT" chip; the undo disc keeps its amber time ring. Positions and sizes unchanged. No changes asked.
+- **Page 3, messages and warnings: M1 Plate banner** (designer 2026-11-29, "M1 and plz center the ready button"; page
+  claude.ai/artifact/D2Rv6ZJtDs68hkb2k9nNwB, version 1). Over M2 Title card and M3 Top ribbon. A centre message is one H1
+  plate: a kicker in steel caps ("STAGE 2 OF 5", "EVENT", 14 px tracked), the title in Oswald 26 px (white; amber for an
+  event you can use), one plain line of what it means (15 px), an amber accent line at the foot for events. Never wraps
+  badly at 568 × 320. The loot line and notices use small H1 plates. The Behemoth's P1 banner and DANGER marker stay as
+  they are. Layout rules R1 (DANGER steps inward past the HUD buttons), R2 (loot line under a centre banner) and
+  R3 (one bottom-centre lane for notices): proposed, **not yet confirmed** by the designer.
+- **Ready button centred on the screen** (designer 2026-11-29, same message): today and on page 1 it sits centred left of
+  the build cluster (`READY_SHIFT_LEFT`); it moves to the screen's centre (`READY_SHIFT_LEFT_CSS_PX` 40 → 0). Built in
+  Story 9.7a: where centred would come within 12 px of the open build panel's card it keeps the smallest shift that
+  clears it, the same at all times (it never jumps when the panel opens): 568 × 320 (20 px; 46 px with 44 / 21 px
+  insets), 640 × 360 and 667 × 375 with those insets (28 / 14.5 px). Centred everywhere else up to 1920 × 1080.
+- **Next pages** (same H1 language): ~~2 build mode~~; ~~3 messages and warnings~~ (action bar, build panel and I1 icons, repair panel, undo chip);
   3 messages and warnings (banners, toasts, loot line, boss bar, edge markers; owns the two HUD overlaps in
   deferred-work); 4 shop cards C3, gear and consumable icons; 5 menus (lobby, vote, editor, unlocks, training);
   6 Results in its fixed order with a layout test (also owns 7.13 L2: the item name clamped at 568 × 320, and the
