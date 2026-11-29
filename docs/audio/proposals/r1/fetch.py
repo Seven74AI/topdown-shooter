@@ -42,6 +42,9 @@ def pick(slot, s):
     cands.sort(key=lambda x: -x[0])
     if slot in OVERRIDE:  # hand-checked ids (after looking at names, tags and the spectra)
         byid = {r["id"]: r for _, r in cands}
+        for f in os.listdir(CACHE):  # any cached search result (the API may be unreachable later)
+            if f.startswith("q_"):
+                for r in json.load(open(os.path.join(CACHE, f)))["results"]: byid.setdefault(r["id"], r)
         out = []
         for i in OVERRIDE[slot]:
             r = byid.get(i) or json.loads(get(f"https://freesound.org/apiv2/sounds/{i}/?fields={FIELDS}", os.path.join(CACHE, f"s_{i}.json")))
@@ -98,7 +101,7 @@ def spectrum(x):
     lo = float(np.sum(X[f < 250] ** 2) / (np.sum(X ** 2) or 1))
     return round(c), round(lo, 3)
 
-manifest, credits = {}, []
+manifest = {}
 only = set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None
 old = json.load(open(os.path.join(HERE, "manifest.json"))) if os.path.exists(os.path.join(HERE, "manifest.json")) else {}
 for slot, s in SLOTS.items():
@@ -120,3 +123,8 @@ for slot, s in SLOTS.items():
 json.dump(manifest, open(os.path.join(HERE, "manifest.json"), "w"), indent=1)
 total = sum(os.path.getsize(os.path.join(HERE, c["file"])) for v in manifest.values() for c in v)
 print("total", round(total / 1024), "KB in", sum(len(v) for v in manifest.values()), "clips")
+with open(os.path.join(HERE, "..", "credits.md"), "w") as f:
+    f.write("# Sound credits (R1 proposal page)\n\nEvery recording on `sounds-r1.html`. All are Creative Commons 0 (public domain dedication, any use, no attribution required); credited anyway. Previews downloaded from Freesound, trimmed and re-encoded (MP3 mono 48–56 kbps) by `r1/fetch.py`.\n\n| Clip | Freesound id | Name | Author | Licence | URL |\n| --- | --- | --- | --- | --- | --- |\n")
+    for slot, v in manifest.items():
+        for i, c in enumerate(v):
+            f.write(f"| {slot} {'AB'[i]} | {c['id']} | {c['name'].replace('|', '/')} | {c['author']} | CC0 1.0 | {c['url']} |\n")
