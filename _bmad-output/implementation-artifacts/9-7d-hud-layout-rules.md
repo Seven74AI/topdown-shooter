@@ -1,6 +1,6 @@
 # Story 9.7d: HUD layout rules R1–R3 and Q1 (gear row under the HP bar)
 
-Status: review
+Status: done
 
 Fourth slice of Story 9.7 (UI art). It adds the three layout rules the designer confirmed with page 3
 (`docs/art/photoreal-decisions.md` › "Page 3", 2026-11-29, "Page 3 ok"; the page's `msg.ts` `drawTake` shows them) and
@@ -472,3 +472,43 @@ jitter** (`dangerPanel.ts` › `placeDangerPanel`, the `now |= 1 << i` line).
   - The D4 sweep now counts any jump over 12 px, so a ~24 px side flip counts.
   - Without the hold, 3 cases fail, including 568 × 320 at 321.02° (39 jumps).
 - `hudLayout.test.ts`: 273 tests pass; the slowest test takes 5.5 s.
+
+### Re-review 2 (narrow, last round, 2026-11-29)
+
+Head 3a3d008. Only 6b98f46 (RR1-M1: separate `stepped` / `plateStepped` masks) and 9549e63 (RR1-L1: the plate keeps its
+side until 8 px past the diagonal; `AttackPlace.vertical` carried). No fresh gate. The touched tests pass: `hudLayout` +
+`toastQueue`, 279 tests.
+
+**Verdict: APPROVE.** No new findings above a nit.
+
+**Threshold probe** (my own scratch copy of the test file, deleted afterwards):
+- Stateful sweeps 0…360° in 0.05° steps, both ways.
+- 9 sizes: 568×320, 640×360, 667×375, 800×360, 844×390, 932×430, 1024×600, 1280×720, 1920×1080.
+- 5 inset sets: 44/0/21, none, 44/20/21, 44/47/21, 0/0/21.
+- Plates: none, SLAM, SLAM + bar, CHARGE + bar, THROW, THROW + bar.
+- Every jump over 12 px was bisected, then jittered ±0.005° across the threshold from the real state.
+- Result: 3 449 jumps, **0 alternations** (panel or plate), and 0 frames with the panel or plate inside 6 px of
+  ☰ / ping / swap / quick-use.
+- The round-1 repro (640×360, 336.6123° / 336.6023°) no longer alternates.
+
+**Transitions**, checked at every 0.1° at the same 9 × 5 sizes and insets:
+- **Plate appears, goes, or changes** (none → SLAM, SLAM → none, SLAM → CHARGE, CHARGE → THROW, THROW → none), starting
+  from a settled state:
+  - After 3 frames the state equals a fresh settled one: x, plate place, `stepped`, `plateStepped` and `vertical` all match.
+  - No overlap on the first frame after the change.
+  - When the plate goes, `plateStepped` clears (no plate hits) and `vertical` resets to −1. No stale state.
+- **Resize** (settled at 844×390, then the same `out` at 568×320): it matches a fresh state after 3 frames.
+- **Boss off, then back on at the opposite bearing** (stale state from 180° away): the only difference from a fresh
+  state is the plate's side (1 316 cases, all of them "side"; none in x or in the hold masks, no overlaps). By the rule's
+  construction, this can only happen inside the ±8 px band around the diagonal, where either side is valid.
+
+**N1 (nit):** while the marker is hidden, BossHud does not call `placeDangerPanel`. So `vertical` / `stepped` survive
+until the boss returns, and inside the 8 px band the returning plate takes the old side. That is harmless (both sides are
+legal and stay off the buttons). If it should be clean: reset `place.stepped`, `plateStepped` and `plate.vertical` where
+BossHud hides the panel.
+
+### Main session close-out (2026-11-29)
+
+- Designer answers during the build: open questions → D1 b (loot line waits for the banner), D2 b (notice waits), D3 a (gear beside while the boss bar shows), D4 a (attack plate in the R1 footprint); L4 interpretation by the main session (boss "end" = when its bar fades).
+- Review: CHANGES (M1 + 3 lows) → fixed; re-review 1: CHANGES (RR1-M1 new, from D4 + the M1 hold; RR1-L1) → fixed; re-review 2: APPROVE (N1 nit, not taken: harmless carried state while the marker is hidden). Two narrow rounds, the cap.
+- Merged PR #64 with a merge commit (13227b2).
