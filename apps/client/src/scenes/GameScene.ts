@@ -1562,7 +1562,10 @@ export class GameScene extends Phaser.Scene {
     const crate = cratePrompt(host.world, host.localPlayerId);
     // Story 7.12 (BF2): a loot find shows in the toast line for `loot.cue.toastS` (the queue waits meanwhile).
     const loot = crate === "" && this.lootLine.text !== "" && this.time.now < this.lootLine.untilMs;
-    this.hudModel.toastText = crate !== "" ? crate : loot ? this.lootLine.text : this.toasts.current(this.time.now);
+    // Story 9.7d D1 / D2: the HUD held last frame's line back for a centre banner: its time starts again when it shows
+    const waiting = this.hudModel.toastWaiting;
+    if (loot && waiting && this.hudModel.toastLoot) this.lootLine.untilMs = this.time.now + host.world.balance.loot.cue.toastS * 1000;
+    this.hudModel.toastText = crate !== "" ? crate : loot ? this.lootLine.text : this.toasts.current(this.time.now, waiting && !this.hudModel.toastLoot && crate === "");
     this.hudModel.toastLoot = loot;
     this.hudModel.toastSlot = loot ? this.lootLine.slot : -1;
   }

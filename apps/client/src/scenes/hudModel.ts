@@ -76,6 +76,11 @@ export interface HudModel {
    */
   toastLoot: boolean;
   toastSlot: number;
+  /**
+   * Story 9.7d D1 / D2 (written by HudScene, read by GameScene next frame): the toast line is held back by a centre
+   * banner — a loot line with no room under it, or a notice that would touch it. GameScene restarts its timer meanwhile.
+   */
+  toastWaiting: boolean;
   /** Current wave number (0 before wave 1) and zombies remaining (alive + queued). */
   wave: number;
   remaining: number;
@@ -378,6 +383,7 @@ export const createHudModel = (): HudModel => ({
   toastText: "",
   toastLoot: false,
   toastSlot: -1,
+  toastWaiting: false, // Story 9.7d D1 / D2
   wave: 0,
   remaining: 0,
   buildSecs: -1,

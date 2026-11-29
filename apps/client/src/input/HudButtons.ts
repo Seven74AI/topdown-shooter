@@ -24,6 +24,15 @@ export class HudButtons {
     }
   }
 
+  /** Story 9.7d R3: how many buttons there are, and the i-th (for layouts that keep clear of them; no allocation). */
+  get count(): number {
+    return this.rects.length;
+  }
+
+  at(i: number): Readonly<ButtonRect> {
+    return this.rects[i] as ButtonRect;
+  }
+
   get(id: string): ButtonRect | undefined {
     return this.rects.find((b) => b.id === id);
   }
