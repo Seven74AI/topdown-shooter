@@ -246,3 +246,24 @@ and the asset review in `docs/art/asset-review.md`.
   disc and the bake's extra warm disc were removed first; the designer then saw the remaining thin orange ring and
   chose B over A (keep) and C (no ring). In the game, the heat glow alpha becomes 0.12 + 0.03 × flicker and the heat
   line 0.11 + 0.09 × pulse (half of the page's 0.24 + 0.06 and 0.22 + 0.18); the page follows.
+
+## UI art (Story 9.7), 2026-11-29
+
+Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node docs/art/9-7-hud/src/build.mjs`).
+
+- **Page 1, in-play HUD: H1 Lumen field plates** (designer 2026-11-29, "H1"; page claude.ai/artifact/1dq1ATkgh85xGEnQKDWzNh,
+  version 1). Over H2 Survivor's kit and H3 Night glass. One driving idea: "the menus' Field Ops kit, carried into the
+  street". Every HUD block sits on one kind of plate (matte charcoal glass ~0.80, thin gunmetal bevel #6b727b → #262a2f
+  lit from the upper left, two corner ticks; round buttons = the same plate as a disc with two ring notches). White
+  Oswald numerals, steel-grey labels; ≥ 14 px text, ≥ 44 px buttons, today's positions. HP bar in 25 HP segments keeping
+  the game's green → red rule and a red-ish number under 25 %; status (Burning / Acid) as an orange chip after the
+  numbers; gear icons at the plate's right end; the HP plate grows to fit. Money and build prices amber; Ready carries
+  the one amber accent line; shop disc with an amber ring. Weapon block: one plate with the (lightened) weapon icon,
+  name + roman upgrade tag, ammo numerals (amber when < 25 %), a magazine bar that refills white with "RELOAD"; the
+  other weapon as one dim line above. Wave line on its own plate ("WAVE 1 | ZOMBIES 14", build: "IN 29 S" in amber).
+  No changes asked.
+- **Next pages** (same H1 language): 2 build mode (action bar, build panel and I1 icons, repair panel, undo chip);
+  3 messages and warnings (banners, toasts, loot line, boss bar, edge markers; owns the two HUD overlaps in
+  deferred-work); 4 shop cards C3, gear and consumable icons; 5 menus (lobby, vote, editor, unlocks, training);
+  6 Results in its fixed order with a layout test (also owns 7.13 L2: the item name clamped at 568 × 320, and the
+  "Rookie bonus × 2" badge over a 7-digit TOTAL).
