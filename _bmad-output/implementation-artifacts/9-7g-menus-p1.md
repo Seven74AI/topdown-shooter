@@ -102,7 +102,7 @@ Claude (builder session, Story 9.7g).
     with the key light's drop shadow.
   - **B3 Start's rows are 44 px** (the page drew 48): with the account line (14 px now, MF3) and a saved game, 48 px rows
     left the bottom row 9 px off a 568 × 320 phone with the 44 / 21 insets (MF1). All tap targets stay ≥ 44 px.
-  - **B4 The vote's head sits at 92 px from the top** (was 36): over the live game the HUD's HP and money plates and the
+  - **B4 The vote's head sits at 86 px from the top** (was 36; 92 before review L4 showed it touching the chips at 568 × 320 with a 21 px inset): over the live game the HUD's HP and money plates and the
     wave plate fill the top band (checked in the game, `verify/p1-vote-ingame-*.jpg`); the head now clears them. The
     vote's buttons, ring and their rects are unchanged (`layoutEvacVote`, `evacVoteCss.test.ts`).
   - **B5 The account line is 14 px** (MF3: it is on Start and in the hub header), on every screen that shows it.
