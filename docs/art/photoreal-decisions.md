@@ -262,7 +262,16 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   name + roman upgrade tag, ammo numerals (amber when < 25 %), a magazine bar that refills white with "RELOAD"; the
   other weapon as one dim line above. Wave line on its own plate ("WAVE 1 | ZOMBIES 14", build: "IN 29 S" in amber).
   No changes asked.
-- **Next pages** (same H1 language): 2 build mode (action bar, build panel and I1 icons, repair panel, undo chip);
+- **Page 2, build mode: B1 Meaning edge** (designer 2026-11-29, "B1"; page claude.ai/artifact/7k8jKuHCHkepvsxgjYyBa4,
+  version 1). Over B2 One accent and B3 Commit disc. Every build-mode button is a neutral H1 plate (or disc) whose meaning
+  colour is a thin band at its foot and tints its icon: Place #6fbf73 (a green ring on the Place disc), Move #4fc3b4,
+  Upgrade / Sell / Take back amber #f0a640 (money; amounts in amber text), Repair #8fc9a0 (dimmed at full HP, as today).
+  Icons over Oswald labels (✥ move, double chevron upgrade, spanner repair, return arrow sell / take back, check on Place,
+  rotate arrow). ✕ becomes steel instead of red (in play red = danger; the page's default, not changed by the designer).
+  The info lines sit on one H1 plate (glass ~0.78 so the selected building shows through) right-aligned above the bar,
+  Oswald 15 / 14 px, so they fit in two lines at 568 × 320. The placement title is a plate "WOOD BARRICADE  $40" (price
+  amber) with a "×6 LEFT" chip; the undo disc keeps its amber time ring. Positions and sizes unchanged. No changes asked.
+- **Next pages** (same H1 language): ~~2 build mode~~ (action bar, build panel and I1 icons, repair panel, undo chip);
   3 messages and warnings (banners, toasts, loot line, boss bar, edge markers; owns the two HUD overlaps in
   deferred-work); 4 shop cards C3, gear and consumable icons; 5 menus (lobby, vote, editor, unlocks, training);
   6 Results in its fixed order with a layout test (also owns 7.13 L2: the item name clamped at 568 × 320, and the
