@@ -1,6 +1,7 @@
 import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
-import { LOOT_ATLAS, LOOT_BADGE_FRAME } from "../render/city/lootBagAtlas";
-import { BANNER_TEXT_PX, HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
+import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
+import { bannerParts, lootParts, newBannerParts } from "./bannerPlate";
+import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
 import { DISC_CONS, DISC_SHOP, DISC_SWAP, FIXED_FRAME_PAD, FIXED_MENU, FIXED_READY, FIXED_READY_ON, FRAME_PX, H1, H1_FONT, HUD_PLATES, PlateView, SLICE_ACID, SLICE_BADGE, SLICE_BURN, SLICE_PLATE, SLICE_PLATE_PLAIN, SLICE_TAG, WEAPON_ICON_FRAME_H, WEAPON_ICON_FRAME_W, ensureHudPlates, hudWeaponFrame } from "../render/city/hudPlates";
 import { layoutBossBar } from "./bossBar";
@@ -128,6 +129,24 @@ const WPN_TEXT_X = 72;
 const MAG_BAR_COLOR = 0xc9ced4;
 const SWAP_BAR_COLOR = 0xf5c542;
 const H1_WHITE_TINT = 0xffffff;
+/** Story 9.7c (M1 Plate banner): the centre message — kicker 14, title 26, line 15 px (Oswald); its rows and pads (CSS px). */
+const BANNER_KICKER_PX = 14;
+const BANNER_TITLE_PX = 26;
+const BANNER_SUB_PX = 15;
+const BANNER_SUB_COLOR = "#d5dade";
+const BANNER_PAD_X = 22;
+const BANNER_PAD_TOP = 6;
+const BANNER_KICKER_ROW = 18;
+const BANNER_TITLE_ROW = 30;
+const BANNER_PAD_BOTTOM = 8;
+const BANNER_PAD_BOTTOM_EVENT = 12;
+/** Story 9.7c (M1): a toast on its small plate (Oswald 15 px, 12 / 4 px pads) and the loot line (14 px). */
+const TOAST_H1_PX = 15;
+const TOAST_PAD_X = 12;
+const TOAST_PAD_Y = 4;
+const LOOT_H1_PX = 14;
+/** The loot plate's room after its text (the page's 34 px = the 22 + 6 icon spot + 6). */
+const LOOT_TEXT_PAD_CSS_PX = 6;
 /** Story 9.7b (B1): the action buttons' Oswald labels / amounts, the info plate's two line sizes, its pads and glass. */
 const ACTION_LABEL_H1_PX = 14;
 const INFO_LINE1_PX = 15;
@@ -195,8 +214,6 @@ const NAME_COLOR = "#ffffff";
 /** Story 5.24 (D7): a teammate ghost's label ("Bo · Auto-turret"), CSS px × dpr, in the sender's colour. */
 const GHOST_LABEL_PX = 12;
 const GHOST_LABEL_STROKE_PX = 3;
-/** The toast line under the status line (Story 2.11; 9.7a: ☰ is a baked H1 plate, `hudPlates.ts`). */
-const TOAST_TEXT_PX = 18;
 /** The toast line's colour (Story 7.12: a loot find takes the finder's slot colour instead). */
 const TOAST_COLOR = "#ffffff";
 /** Story 3.1: Ready (9.7a: the H1 plate, `hudPlates.ts`; its accent line green with ✓ when Ready); the colours below serve the tiles left in the old look (↻, the long-press ring). */
@@ -523,6 +540,19 @@ export class HudScene extends Phaser.Scene {
   private reloadBar!: Phaser.GameObjects.Graphics;
   private waveText!: Phaser.GameObjects.Text;
   private bannerText!: Phaser.GameObjects.Text;
+  /** Story 9.7c (M1 Plate banner): the centre message's plate, kicker, line of what it means and the events' amber foot line. */
+  private bannerPlate!: PlateView;
+  private bannerKicker!: Phaser.GameObjects.Text;
+  private bannerSub!: Phaser.GameObjects.Text;
+  private bannerFoot!: Phaser.GameObjects.Image;
+  private readonly bannerLines = newBannerParts();
+  private shownBannerKicker = "";
+  private shownBannerSub = "";
+  private shownBannerAlpha = -1;
+  /** Story 9.7c (M1): the toast's small plate, and the loot line's "BAG FOUND" and slot-colour dot. */
+  private toastPlate!: PlateView;
+  private lootHead!: Phaser.GameObjects.Text;
+  private lootDot!: Phaser.GameObjects.Graphics;
   private readonly arrows: Phaser.GameObjects.Triangle[] = [];
   private readonly arrowOut = { x: 0, y: 0, angle: 0 };
   /** dpr() when the arrows were built; they are rescaled on resize. */
@@ -814,10 +844,14 @@ export class HudScene extends Phaser.Scene {
     this.waveTail = this.h1Text(WAVE_TEXT_PX, "500", H1.label, 1).setOrigin(0, 0.5);
     this.waveSep = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0.5).setTint(0xa7aeb6).setVisible(false);
     this.shownWavePlate = "";
-    this.bannerText = this.add
-      .text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(BANNER_TEXT_PX * dpr())}px`, color: "#ffffff", fontStyle: "bold", align: "center" }) // Story 4.5: a second line (the decay stage)
-      .setOrigin(0.5)
-      .setVisible(false);
+    // Story 9.7c (M1 Plate banner): the centre message on one H1 plate — kicker (steel caps), title (Oswald 26 px), one
+    // line of what it means, and an amber foot line for events.
+    this.bannerPlate = new PlateView(this, SLICE_PLATE, PLATE_DEPTH);
+    this.bannerKicker = this.h1Text(BANNER_KICKER_PX, "500", H1.label, 2).setOrigin(0.5, 0.5).setVisible(false);
+    this.bannerText = this.h1Text(BANNER_TITLE_PX, "600", H1.white, 3).setOrigin(0.5, 0.5).setVisible(false);
+    this.bannerSub = this.h1Text(BANNER_SUB_PX, "400", BANNER_SUB_COLOR, 0).setAlign("center").setOrigin(0.5, 0).setVisible(false);
+    this.bannerFoot = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0).setVisible(false);
+    this.shownBannerAlpha = -1;
     this.bossHud = new BossHud(this); // Story 6.5 (objects made once per create)
     this.arrows.length = 0;
     this.arrowDpr = dpr();
@@ -838,7 +872,11 @@ export class HudScene extends Phaser.Scene {
       );
     }
     this.statusText = this.add.text(0, 0, "", this.outlinedStyle(STATUS_TEXT_PX)).setOrigin(0.5, 0).setVisible(false);
-    this.toastText = this.add.text(0, 0, "", this.outlinedStyle(TOAST_TEXT_PX)).setOrigin(0.5, 0).setVisible(false);
+    // Story 9.7c (M1): toasts and the loot line on small H1 plates (Oswald 15 / 14 px).
+    this.toastPlate = new PlateView(this, SLICE_PLATE_PLAIN, PLATE_DEPTH);
+    this.toastText = this.h1Text(TOAST_H1_PX, "500", TOAST_COLOR, 0).setOrigin(0.5, 0).setVisible(false);
+    this.lootHead = this.h1Text(LOOT_H1_PX, "600", H1.white, 1.5).setOrigin(0, 0.5).setText("BAG FOUND").setVisible(false);
+    this.lootDot = this.add.graphics().setVisible(false);
     this.names.length = 0;
     this.ghostLabels.length = 0;
     this.shownGhostLabels.fill("");
@@ -2118,7 +2156,6 @@ export class HudScene extends Phaser.Scene {
     }
     this.layoutButtons();
     this.shownOther = "";
-    this.bannerText.setFontSize(Math.round(BANNER_TEXT_PX * dpr()));
     this.shownWave = -1;
     this.shownBanner = ""; // re-center the banner
     for (const a of this.arrows) a.setScale(dpr() / this.arrowDpr);
@@ -2136,7 +2173,6 @@ export class HudScene extends Phaser.Scene {
     for (const t of this.countdowns) t.setFontSize(Math.round(COUNTDOWN_TEXT_PX * dpr())).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * dpr()));
     this.statusText.setFontSize(Math.round(STATUS_TEXT_PX * dpr())).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * dpr()));
     this.shownStatus = "\u0000"; // re-place the status line
-    this.toastText.setFontSize(Math.round(TOAST_TEXT_PX * dpr())).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * dpr()));
     this.shownToast = "\u0000";
   }
 
@@ -2365,31 +2401,53 @@ export class HudScene extends Phaser.Scene {
       this.shownToast = m.toastText;
       this.shownToastLoot = m.toastLoot;
       this.shownToastSlot = m.toastSlot;
-      const y = (WAVE_TOP_PX + hudBandTop(this.insets.top) + WAVE_TEXT_PX + LINE_GAP_PX + STATUS_TEXT_PX + LINE_GAP_PX) * dpr();
-      // Story 7.12 (BF2): a loot find in the finder's slot colour, with the bag icon left of it.
+      const k = dpr();
+      const y = (WAVE_TOP_PX + hudBandTop(this.insets.top) + WAVE_TEXT_PX + LINE_GAP_PX + STATUS_TEXT_PX + LINE_GAP_PX) * k;
+      // Story 7.12 (BF2): a loot find in the finder's slot colour. Story 9.7c (M1): "BAG FOUND · Ana" on a small plate with
+      // a dot in the finder's colour; any other toast on its own small plate.
+      const loot = m.toastLoot && m.toastText !== "";
       const colour = m.toastLoot && m.toastSlot >= 0 ? (SLOT_COLOR_CSS[m.toastSlot] ?? TOAST_COLOR) : TOAST_COLOR;
-      this.toastText.setText(m.toastText).setColor(colour).setScale(1).setPosition(this.scale.width / 2, y).setVisible(m.toastText !== "");
-      this.drawLootIcon(m.toastLoot && m.toastText !== "");
+      const [, tail] = loot ? lootParts(m.toastText, LOOT_FOUND_MINE) : ["", ""];
+      this.toastText
+        .setText(loot ? tail : m.toastText)
+        .setFontSize(Math.round((loot ? LOOT_H1_PX : TOAST_H1_PX) * k))
+        .setColor(colour)
+        .setScale(1)
+        .setOrigin(loot ? 0 : 0.5, loot ? 0.5 : 0)
+        .setPosition(this.scale.width / 2, y)
+        .setVisible(m.toastText !== "");
+      const show = m.toastText !== "";
+      if (show && !loot) this.toastPlate.place(this.scale.width / 2 - this.toastText.width / 2 - TOAST_PAD_X * k, y - TOAST_PAD_Y * k, this.toastText.width + 2 * TOAST_PAD_X * k, this.toastText.height + 2 * TOAST_PAD_Y * k, k);
+      this.toastPlate.setVisible(show);
+      this.drawLootIcon(loot);
     }
   }
 
   /** Story 7.12 (BF2): the bag icon left of the loot line (`layoutLootLine`), made on first use. */
   private drawLootIcon(show: boolean): void {
-    if (!show) {
-      this.lootIcon?.setVisible(false);
-      return;
-    }
-    if (!this.lootIcon) {
-      if (!this.textures.exists(LOOT_ATLAS)) return; // the Game scene makes the atlas; never a missing-texture box
-      this.lootIcon = this.add.image(0, 0, LOOT_ATLAS, LOOT_BADGE_FRAME).setOrigin(0.5, 0.5);
-    }
+    this.lootHead.setVisible(show);
+    this.lootDot.setVisible(show);
+    if (!show) return;
+    // Story 9.7c (M1): the loot line's rect (`layoutLootLine`: icon spot + gap + text) is the plate — the slot-colour dot
+    // in the icon spot, "BAG FOUND" white and " · Ana" in the finder's colour (both shrink together with the rect).
     const k = dpr();
     const boss = this.model.bossVisible ? layoutBossBar(this.scale.width, this.insets.left, this.insets.top, this.insets.right, k, this.lootBoss) : null;
-    const r = layoutLootLine(this.scale.width, this.insets, k, this.toastText.width, this.lootLineRect, boss, this.scale.height);
-    const iconPx = LOOT_ICON_CSS_PX * k * Math.min(1, r.h / (LOOT_ICON_CSS_PX * k));
-    const icon = iconPx + LOOT_ICON_GAP_CSS_PX * k * (iconPx / (LOOT_ICON_CSS_PX * k));
-    this.toastText.setScale(r.scale).setPosition(r.x + icon + (r.w - icon) / 2, r.y);
-    this.lootIcon.setDisplaySize(iconPx, iconPx).setPosition(r.x + iconPx / 2, r.y + r.h / 2).setVisible(true);
+    const textW = this.lootHead.width + this.toastText.width + LOOT_TEXT_PAD_CSS_PX * k;
+    const r = layoutLootLine(this.scale.width, this.insets, k, textW, this.lootLineRect, boss, this.scale.height);
+    const cy = r.y + r.h / 2;
+    this.toastPlate.place(r.x, r.y, r.w, r.h, k).setVisible(true);
+    const dotX = r.x + 13 * k * r.scale;
+    const rad = 4.5 * k * r.scale;
+    const slot = this.model.toastSlot;
+    this.lootDot
+      .clear()
+      .fillStyle(slot >= 0 ? (SLOT_COLORS[slot] ?? 0xffffff) : 0xffffff, 1)
+      .fillCircle(dotX, cy, rad)
+      .lineStyle(k, 0x111111, 1)
+      .strokeCircle(dotX, cy, rad);
+    const tx = r.x + (LOOT_ICON_CSS_PX + LOOT_ICON_GAP_CSS_PX - 4) * k * r.scale;
+    this.lootHead.setScale(r.scale).setPosition(tx, cy);
+    this.toastText.setScale(r.scale).setPosition(tx + this.lootHead.width * r.scale, cy);
   }
 
   /**
@@ -2558,29 +2616,64 @@ export class HudScene extends Phaser.Scene {
         .setPosition(sepX + 8 * k * sc, cy)
         .setVisible(tail);
     }
-    if (m.bannerText !== this.shownBanner || m.bannerColor !== this.shownBannerColor || m.bossVisible !== this.shownBannerBoss) {
+    if (m.bannerText !== this.shownBanner || m.bannerColor !== this.shownBannerColor || m.bossVisible !== this.shownBannerBoss || m.bannerKicker !== this.shownBannerKicker || m.bannerSub !== this.shownBannerSub) {
       this.shownBanner = m.bannerText;
       this.shownBannerColor = m.bannerColor; // Stories 6.6 / 6.7: CRASH! / EVAC INBOUND amber, ENRAGED red
       this.shownBannerBoss = m.bossVisible;
-      // Stories 6.6 / 6.7: a long line (a player's name) wraps inside the screen instead of running off it
-      // (Story 6.14: inside the safe area), and sits below the HP block, wave line and boss bar.
-      const k = dpr();
-      this.bannerText
-        .setWordWrapWidth(bannerWrapWidth(this.scale.width, this.insets, k))
-        .setText(m.bannerText)
-        .setColor(m.bannerColor || "#ffffff");
-      const boss = m.bossVisible ? layoutBossBar(this.scale.width, this.insets.left, this.insets.top, this.insets.right, k, this.bannerBoss) : null;
-      const r = layoutBanner(this.scale.width, this.scale.height, this.insets, k, this.bannerText.width, this.bannerText.height, boss, this.bannerAt);
-      this.bannerText.setPosition(this.scale.width / 2, r.y + r.h / 2);
+      this.shownBannerKicker = m.bannerKicker;
+      this.shownBannerSub = m.bannerSub;
+      this.layoutBannerPlate();
     }
     const age = this.time.now - m.bannerAtMs;
     const showMs = m.bannerShowMs > 0 ? m.bannerShowMs : BANNER_SHOW_MS;
-    if (!m.bannerText || age > showMs) {
-      this.bannerText.setVisible(false);
-    } else {
-      const fadeStart = showMs - Math.min(BANNER_FADE_MS, showMs / 2);
-      this.bannerText.setVisible(true).setAlpha(age < fadeStart ? 1 : 1 - (age - fadeStart) / (showMs - fadeStart));
-    }
+    const fadeStart = showMs - Math.min(BANNER_FADE_MS, showMs / 2);
+    // the whole plate fades together; its objects are touched only when the shown alpha changes (no work while it holds)
+    const a = !m.bannerText || age > showMs ? 0 : age < fadeStart ? 1 : 1 - (age - fadeStart) / (showMs - fadeStart);
+    if (a === this.shownBannerAlpha) return;
+    this.shownBannerAlpha = a;
+    const on = a > 0;
+    const L = this.bannerLines;
+    this.bannerPlate.setVisible(on).setAlpha(a);
+    this.bannerText.setVisible(on).setAlpha(a);
+    this.bannerKicker.setVisible(on && L.kicker !== "").setAlpha(a);
+    this.bannerSub.setVisible(on && L.sub !== "").setAlpha(a);
+    this.bannerFoot.setVisible(on && L.event).setAlpha(a);
+  }
+
+  /**
+   * Story 9.7c (M1 Plate banner): lays the centre message out on its plate (on a change only). The title stays on one line
+   * (it shrinks to the plate, never under 14 px); the line under it wraps inside the plate. The plate is at most the
+   * banner's wrap width (inside the safe area, Story 6.14) and goes where `layoutBanner` puts it (below the top band and
+   * the boss bar, 6.14).
+   */
+  private layoutBannerPlate(): void {
+    const m = this.model;
+    const k = dpr();
+    const w = this.scale.width;
+    const L = bannerParts(m.bannerText, m.bannerKicker, m.bannerSub, this.bannerLines);
+    const maxW = bannerWrapWidth(w, this.insets, k);
+    const inner = Math.max(0, maxW - 2 * BANNER_PAD_X * k);
+    this.bannerKicker.setText(L.kicker);
+    this.bannerText.setScale(1).setText(L.title).setColor(m.bannerColor || H1.white);
+    if (this.bannerText.width > inner && this.bannerText.width > 0) this.bannerText.setScale(Math.max(MIN_TEXT_CSS_PX / BANNER_TITLE_PX, inner / this.bannerText.width));
+    this.bannerSub.setWordWrapWidth(inner, true).setText(L.sub);
+    const contentW = Math.max(L.kicker ? this.bannerKicker.width : 0, this.bannerText.displayWidth, L.sub ? this.bannerSub.width : 0);
+    const pw = Math.min(maxW, contentW + 2 * BANNER_PAD_X * k);
+    const kickH = L.kicker ? BANNER_KICKER_ROW * k : 0;
+    const titleH = BANNER_TITLE_ROW * k;
+    const subH = L.sub ? this.bannerSub.height + 2 * k : 0;
+    const ph = BANNER_PAD_TOP * k + kickH + titleH + subH + (L.event ? BANNER_PAD_BOTTOM_EVENT : BANNER_PAD_BOTTOM) * k;
+    const boss = m.bossVisible ? layoutBossBar(w, this.insets.left, this.insets.top, this.insets.right, k, this.bannerBoss) : null;
+    const r = layoutBanner(w, this.scale.height, this.insets, k, pw, ph, boss, this.bannerAt);
+    this.bannerPlate.place(r.x, r.y, pw, ph, k);
+    let y = r.y + BANNER_PAD_TOP * k;
+    if (L.kicker) this.bannerKicker.setPosition(w / 2, y + kickH / 2);
+    y += kickH;
+    this.bannerText.setPosition(w / 2, y + titleH / 2);
+    y += titleH;
+    this.bannerSub.setPosition(w / 2, y);
+    this.bannerFoot.setTint(Phaser.Display.Color.HexStringToColor(m.bannerColor || H1.amber).color).setPosition(r.x + 14 * k, r.y + ph - 7 * k).setDisplaySize(Math.max(0, pw - 28 * k), 2.5 * k);
+    this.shownBannerAlpha = -1; // re-apply the visibility with the new lines
   }
 
   /** Red arrows on the screen edge pointing at rushing zombies that are off screen (FR30). */

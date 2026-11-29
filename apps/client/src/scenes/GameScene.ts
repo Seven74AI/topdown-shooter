@@ -182,6 +182,7 @@ import { ReadyRequest } from "./readyRequest";
 import { activeRun } from "../net/activeRun";
 import type { NetSession } from "../net/session";
 import type { HudSceneData } from "./HudScene";
+import { DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
 import type { BootSceneData } from "./BootScene";
 import { parseBossWaves, urlOptions } from "../debug/urlOptions";
 import { SurvivorLayerPool } from "../render/SurvivorLayerPool";
@@ -1196,11 +1197,13 @@ export class GameScene extends Phaser.Scene {
     this.scene.start("Boot", { start: true } satisfies BootSceneData); // stops Game, which stops Hud
   }
 
-  private showBanner(text: string, color = "", showMs = 0): void {
+  private showBanner(text: string, color = "", showMs = 0, kicker = "", sub = ""): void {
     this.hudModel.bannerText = text;
     this.hudModel.bannerAtMs = this.time.now;
     this.hudModel.bannerColor = color; // Stories 6.6 / 6.7 (colour rule: red boss danger, amber something you can use)
     this.hudModel.bannerShowMs = showMs;
+    this.hudModel.bannerKicker = kicker; // Story 9.7c (M1): the plate's kicker ("STAGE 2 OF 5", "EVENT") and its line of what it means
+    this.hudModel.bannerSub = sub;
   }
 
   /**
@@ -1208,10 +1211,12 @@ export class GameScene extends Phaser.Scene {
    * replacing it. A build start ends a wave and changes the decay stage in the same tick ("Wave 2
    * cleared" + "Panic"); a dev stage table can change it at the run's first build ("Panic" + "Build phase").
    */
-  private stackBanner(text: string): void {
+  private stackBanner(text: string, kicker = "", sub = ""): void {
     const m = this.hudModel;
-    if (m.bannerText !== "" && m.bannerAtMs === this.time.now && !m.bannerText.includes("\n")) this.showBanner(`${m.bannerText}\n${text}`);
-    else this.showBanner(text);
+    // Story 9.7c (M1): a stacked banner with a kicker of its own keeps the first banner as the start of its kicker
+    // ("WAVE 2 CLEARED · STAGE 2 OF 5" over "PANIC").
+    if (m.bannerText !== "" && m.bannerAtMs === this.time.now && !m.bannerText.includes("\n")) this.showBanner(`${m.bannerText}\n${text}`, "", 0, kicker === "" ? "" : `${m.bannerText} · ${kicker}`, sub);
+    else this.showBanner(text, "", 0, kicker, sub);
   }
 
   /** Red chevrons above rushing zombies, and their positions for the HUD's edge arrows (FR30). */
@@ -2383,7 +2388,7 @@ export class GameScene extends Phaser.Scene {
       } else if (e.type === "event.triggered" || e.type === "event.phase_changed" || e.type === "event.ended") {
         // Story 6.8 (F1): the banner and the sound (none for a woken tab's backlog); the marker follows the state.
         const cue = eventCue(e, host.world.balance, this.eventCueOut);
-        if (cue.banner) this.showBanner(cue.banner, cue.bannerColor); // the colour rule: amber = an event you can use, yellow-green = gas, white = pick-ups and people
+        if (cue.banner) this.showBanner(cue.banner, cue.bannerColor, 0, EVENT_KICKER); // the colour rule: amber = an event you can use, yellow-green = gas, white = pick-ups and people
         if (cue.sound) playSfx(cue.sound);
       } else if (e.type === "loot.found" || e.type === "loot.dropped") {
         // Story 7.12 (AC 7, BF2): "Bag found!" / "Ana found a bag!" in the toast line and the sounds (none for a woken tab's backlog).
@@ -2404,7 +2409,9 @@ export class GameScene extends Phaser.Scene {
         // Story 2.10: measured only with the overlay on (the 1.11 rule: no measuring cost otherwise).
         if (perf.net && perf.overlayOn) netSummary.start(performance.now(), e.number, perf.net, netMeter);
       } else if (e.type === "decay.stage_changed") {
-        this.stackBanner(host.world.balance.decay.stageNames[e.stage - 1] ?? `Stage ${e.stage}`); // Story 4.5: "Panic"
+        // Story 4.5: "Panic"; Story 9.7c (M1): the plate's kicker "STAGE 2 OF 5" and the stage's line of what it means
+        const names = host.world.balance.decay.stageNames;
+        this.stackBanner(names[e.stage - 1] ?? `Stage ${e.stage}`, stageKicker(e.stage, names.length), DECAY_STAGE_LINES[e.stage - 1] ?? "");
         // Story 6.2 (D9): the collapse moment — a rumble and a dust burst, live only (a tab that slept
         // across the build start wakes with a long frame: it shows the stage without the one-off cue).
         if (e.stage === 4 && deltaMs < LIVE_FRAME_MAX_MS && !document.hidden) this.dustView?.burst(host.world, host.world.balance.decay.ruins.collapseBurstS);
