@@ -292,8 +292,10 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   painters relit with the static relight (9.14 atlas way); gear and consumables redrawn as real objects with the same
   silhouettes and colours, relit; the Pistol gets an upgrade-row icon (F5). Fixes, all yes: F1 the shop panel no longer
   clipped at the top and bottom; F2 stat lines fit at 568 (Oswald); F3 the tape text and tier numerals ≥ 14 px; F4 the
-  always-available column shows that it scrolls / shows Grenades and Molotovs at 568. Open: F6 (the Tactical flashlight
-  card's empty stat line) needs wording.
+  always-available column shows that it scrolls / shows Grenades and Molotovs at 568. **F6 = A** (designer 2026-11-29,
+  "All ok"): the Tactical flashlight card's stat line reads "80° beam · 12 m" (gear.json coneDeg / rangeM, same form as
+  the weapon lines). **W1** (same message): the in-play HUD weapon plate keeps page 1's lifted silhouette drawing; the
+  shop's relit weapon pictures stay in the shop.
 - **Ready button centred on the screen** (designer 2026-11-29, same message): today and on page 1 it sits centred left of
   the build cluster (`READY_SHIFT_LEFT`); it moves to the screen's centre (`READY_SHIFT_LEFT_CSS_PX` 40 → 0). Built in
   Story 9.7a: where centred would come within 12 px of the open build panel's card it keeps the smallest shift that
