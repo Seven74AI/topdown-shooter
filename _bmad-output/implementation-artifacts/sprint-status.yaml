@@ -222,7 +222,7 @@ development_status:
   9-7d-hud-layout-rules: done  # 2026-11-29: PR #64 merged (13227b2) after review + 2 narrow re-reviews; R1-R3 + Q1 A + D1 b / D2 b / D3 a / D4 a (designer)
   9-7e-shop-s1: done  # 2026-11-29: PR #62 merged (441f06b) after light review + 1 narrow re-review; L4/N3 checked by the main session; S1 Field plates + F1-F6 (designer)
   9-7f-results-rs2: done  # 2026-11-29: PR #63 merged (d70e8da) after review + 1 narrow re-review; N3 revert checked by the main session; RS1 Debrief sheet team first + F1-F5 (designer)
-  9-7g-menus-p1: in-progress  # P1 Field plates on all menus + MF1-MF7 (designer 2026-11-29); story file + build in session story-9-7g; PR #65
+  9-7g-menus-p1: done  # 2026-11-29: PR #65 merged (c5aa965) after review + 2 narrow re-reviews; P1 + MF1-MF7 + G1 a + G3 HUD hidden in the vote (designer)
   9-8-ambience-and-audio-buses: backlog  # shrunk (readiness Q2): 3 buses, Breakdown loop, rain beds, 10.1 volumes; depends on 10.1
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: backlog

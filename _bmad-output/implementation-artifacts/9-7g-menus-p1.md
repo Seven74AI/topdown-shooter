@@ -1,6 +1,6 @@
 # Story 9.7g: Menus in P1 (Field plates)
 
-Status: review
+Status: done
 
 Fifth slice of Story 9.7 (UI art): the **menu screens**, in the designer's pick **P1 Field plates** on every screen
 (`docs/art/photoreal-decisions.md` › "Page 5, menus: P1 Field plates on every screen + MF1–MF7", 2026-11-29, "For page 5,
@@ -349,3 +349,10 @@ Probes and reads:
 - **RR2-N1 [nit, no change]** HUD notices that start and expire during the vote (e.g. a teammate leaving) are never
   seen: they are hidden like the rest of the HUD, which is G3 as picked. The vote chip shows "not voting" for that
   player anyway.
+
+### Main session close-out (2026-11-29)
+
+- Designer answers during the build: G1 a (one amber action per lobby state: READY while not ready, then Start); G2 a then G3 ("Ok to hide everything"): the in-play HUD hides during the evac vote except ☰ and teammates' name tags, banner back at the page's top (B4 replaced). The READY "show-through" in the first in-game crop was staging (a vote opened in the build phase), not a real overlap.
+- Review: CHANGES (M1 + L1–L4, L5/L6 → designer) → fixed; re-review 1 APPROVE + RR1-L1 (Start cue covered a visible row) → checked by the main session (4cc0f93; `.menu__row` is unique on Start); re-review 2 (G3) APPROVE + RR2-L1 (banner over ☰ at 568 with insets) → checked by the main session (e130e5b, a width cap + an assert). CI also caught a real overflow (hub Offline note, 844a1dd).
+- c415686 adds `docs/audio/**` to the eslint ignores: the main session's docs-only push of the sound proposal page (63e5fa4) put .mjs build scripts there and broke lint for every PR (AGENTS §2 updated).
+- Merged PR #65 with a merge commit (c5aa965).

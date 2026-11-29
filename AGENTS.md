@@ -16,7 +16,7 @@ Standing rules for every agent working in this repo: the main session, builders 
 
 ## 2. Getting changes onto master
 
-**Docs / BMAD-only changes** (`docs/**`, `_bmad/**`, `_bmad-output/**`, `.claude/**`, `*.md`) skip CI and are **pushed straight to master with no PR**. Nothing there is linted, typechecked or tested (`docs/art/**` is ignored by eslint). A change that also touches code is not docs-only.
+**Docs / BMAD-only changes** (`docs/**`, `_bmad/**`, `_bmad-output/**`, `.claude/**`, `*.md`) skip CI and are **pushed straight to master with no PR**. Nothing there is linted, typechecked or tested (`docs/art/**` and `docs/audio/**` are ignored by eslint). A change that also touches code is not docs-only. **But PR CI lints the tree merged with master:** a docs push that adds `.js`/`.mjs`/`.ts` files outside the eslint ignores (e.g. a new `docs/<topic>/` page kit) breaks lint for every open PR (2026-11-29: the sound page's build scripts). Put proposal-page scripts under an ignored folder, or add the folder to `eslint.config.js` ignores through a PR first.
 
 **Code reaches master only through a PR** (designer 2026-11-25, "switch to PRs and apply that CI change"):
 - The PR's GitHub Actions run is the gate: it tests the PR merged with current master, including the docker stack smoke test, which the local gate never runs.
