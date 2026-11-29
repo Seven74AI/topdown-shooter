@@ -38,8 +38,6 @@ export function rowsBelow(
   for (let i = 0; i < rows.length; i++) if ((rows[i] as { getBoundingClientRect(): { bottom: number } }).getBoundingClientRect().bottom > foot + 1) n++;
   return n;
 }
-/** The F4 cue's height (CSS px; `.shop__more`). */
-const MORE_CUE_PX = 26;
 
 const send = (action: ShopAction) => uiStore.request("shop", action);
 const price = (n: number) => (n === 0 ? SHOP_TEXT.free : `$${n}`);
@@ -69,7 +67,7 @@ export function ShopScreen() {
   useLayoutEffect(() => {
     const c = col.current;
     if (!c) return;
-    const count = () => setMore(rowsBelow(c, MORE_CUE_PX));
+    const count = () => setMore(rowsBelow(c, 0));
     count();
     c.addEventListener("scroll", count, { passive: true });
     window.addEventListener("resize", count);
@@ -133,58 +131,61 @@ export function ShopScreen() {
         ) : (
           <div class="shop__body">
             <CardGrid s={s} busy={busy} />
-            <div class="shop__always" ref={col}>
-              <p class={`shop__message${s.refused ? " shop__message--refused" : ""}`} role="status" aria-live="polite">
-                {status}
-              </p>
-              {upgrades.length > 0 && (
-                <>
-                  {/* Story 5.1: always available; one row per weapon I hold, slot 0 first. */}
-                  <h3 class="shop__section">{SHOP_TEXT.upgrades}</h3>
-                  <div class="shop__items">
-                    {upgrades.map((u) => {
-                      const max = u.price === null;
-                      const short = !max && (u.price as number) > s.wallet;
-                      // The weapon as it looks at its current level (G1 → G3, R2 → R1 from III).
-                      // Story 9.7e: the relit object (F5: the Pistol has one too).
-                      const icon = artFor(shopWeaponFrame(u.weapon, u.level), () => weaponIconUrl(u.weapon, u.level));
-                      return (
-                        <button
-                          key={`${u.slot}:${u.weapon}`}
-                          type="button"
-                          class={`shop__item shop__item--upgrade${max ? " shop__item--owned" : ""}${short ? " shop__item--short" : ""}${icon ? " shop__item--icon" : ""}`}
-                          disabled={max || busy}
-                          aria-label={max ? `${weaponNameOf(s, u.weapon)} ${romanLevel(u.level)}, ${SHOP_TEXT.max}` : `Upgrade ${weaponNameOf(s, u.weapon)} ${romanLevel(u.level)} to ${romanLevel(u.level + 1)}, ${price(u.price as number)}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            send({ type: "upgrade", weapon: u.weapon });
-                          }}
-                        >
-                          {icon ? <img class="shop__icon" src={icon} alt="" width={64} height={29} /> : null}
-                          <span class="shop__text">
-                            <span class="shop__name shop__name--upgrade">
-                              {weaponNameOf(s, u.weapon)}{" "}
-                              <span class="shop__tiers">
-                                <TierMark level={u.level} />
-                                {max ? null : (
-                                  <>
-                                    <span class="shop__tier-arrow">→</span>
-                                    <TierMark level={u.level + 1} />
-                                  </>
-                                )}
+            <div class="shop__side">
+              <div class="shop__always" ref={col}>
+                <p class={`shop__message${s.refused ? " shop__message--refused" : ""}`} role="status" aria-live="polite">
+                  {status}
+                </p>
+                {upgrades.length > 0 && (
+                  <>
+                    {/* Story 5.1: always available; one row per weapon I hold, slot 0 first. */}
+                    <h3 class="shop__section">{SHOP_TEXT.upgrades}</h3>
+                    <div class="shop__items">
+                      {upgrades.map((u) => {
+                        const max = u.price === null;
+                        const short = !max && (u.price as number) > s.wallet;
+                        // The weapon as it looks at its current level (G1 → G3, R2 → R1 from III).
+                        // Story 9.7e: the relit object (F5: the Pistol has one too).
+                        const icon = artFor(shopWeaponFrame(u.weapon, u.level), () => weaponIconUrl(u.weapon, u.level));
+                        return (
+                          <button
+                            key={`${u.slot}:${u.weapon}`}
+                            type="button"
+                            class={`shop__item shop__item--upgrade${max ? " shop__item--owned" : ""}${short ? " shop__item--short" : ""}${icon ? " shop__item--icon" : ""}`}
+                            disabled={max || busy}
+                            aria-label={max ? `${weaponNameOf(s, u.weapon)} ${romanLevel(u.level)}, ${SHOP_TEXT.max}` : `Upgrade ${weaponNameOf(s, u.weapon)} ${romanLevel(u.level)} to ${romanLevel(u.level + 1)}, ${price(u.price as number)}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              send({ type: "upgrade", weapon: u.weapon });
+                            }}
+                          >
+                            {icon ? <img class="shop__icon" src={icon} alt="" width={64} height={29} /> : null}
+                            <span class="shop__text">
+                              <span class="shop__name shop__name--upgrade">
+                                {weaponNameOf(s, u.weapon)}{" "}
+                                <span class="shop__tiers">
+                                  <TierMark level={u.level} />
+                                  {max ? null : (
+                                    <>
+                                      <span class="shop__tier-arrow">→</span>
+                                      <TierMark level={u.level + 1} />
+                                    </>
+                                  )}
+                                </span>
                               </span>
+                              <span class="shop__price">{max ? SHOP_TEXT.max : price(u.price as number)}</span>
                             </span>
-                            <span class="shop__price">{max ? SHOP_TEXT.max : price(u.price as number)}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-              <ConsumableSection s={s} busy={busy} />
-              <p class="shop__hint">{SHOP_TEXT.repairHint}</p>
-              <p class="shop__hint">{SHOP_TEXT.barricadeHint}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+                <ConsumableSection s={s} busy={busy} />
+                <p class="shop__hint">{SHOP_TEXT.repairHint}</p>
+                <p class="shop__hint">{SHOP_TEXT.barricadeHint}</p>
+              </div>
+              {/* review N2: the cue is a strip under the column (not over it), so no row's price sits under it */}
               {more > 0 ? (
                 <div class="shop__more" aria-hidden="true" data-testid="shop-more">
                   ▾ {SHOP_TEXT.more(more)}

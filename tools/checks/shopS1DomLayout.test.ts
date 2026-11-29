@@ -8,8 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
  *  - F1: the panel is inside the screen and the safe area (never clipped at the top or bottom);
  *  - F2: every card's stat line and name fit their box (no ellipsis, no clipped second line);
  *  - F3: every shop text ≥ 14 px (the tape, the tier numerals, the slot chip included);
- *  - F4: the always-available column shows Grenades and Molotovs, or a visible "▾ N more" cue while rows are hidden;
- *    scrolled to the bottom, Molotovs is in view and the cue is gone;
+ *  - F4: the always-available column shows Grenades and Molotovs, or a visible "▾ N more" cue while rows are hidden
+ *    (review N2: a strip right under the column, never over a row); scrolled to the bottom, Molotovs is in view and the
+ *    cue is gone;
  *  - every button ≥ 44 × 44 px; every card inside the card grid; the relit pictures (the `shop` atlas) are drawn.
  * Skipped (never failed) where Chromium + Playwright are not installed.
  */
@@ -172,7 +173,9 @@ describe.skipIf(!pw)("Story 9.7e: the S1 shop in a real browser (F1–F4, 14 px,
               if (!cueEl) out.push("F4 rows hidden below and no cue");
               else {
                 const q = cueEl.getBoundingClientRect();
-                if (q.bottom > cr.bottom + 0.5 || q.top < cr.top) out.push("F4 cue not at the column's foot");
+                // review N2: the cue is a strip under the column, never over a row (its top at or below the column's foot)
+                if (q.top < cr.bottom - 0.5 || q.top > cr.bottom + 2) out.push("F4 cue not right under the column: " + q.top.toFixed(1) + " vs " + cr.bottom.toFixed(1));
+                if (q.bottom > document.querySelector(".shop__panel").getBoundingClientRect().bottom + 0.5) out.push("F4 cue under the panel's foot");
                 if (!/\\d+ more/i.test(cueEl.textContent)) out.push("F4 cue text: " + cueEl.textContent);
                 cue = cueEl.textContent;
               }
@@ -181,7 +184,7 @@ describe.skipIf(!pw)("Story 9.7e: the S1 shop in a real browser (F1–F4, 14 px,
               const mol = rows[1].getBoundingClientRect();
               if (mol.bottom > col.getBoundingClientRect().bottom + 0.5) out.push("F4 Molotovs not reachable");
               if (document.querySelector("[data-testid=shop-more]")) out.push("F4 cue still shown at the bottom");
-            } else if (cueEl && ![...col.querySelectorAll(".shop__item, .shop__hint")].some((x) => x.getBoundingClientRect().bottom > cr.bottom - 26)) out.push("F4 cue shown with nothing hidden");
+            } else if (cueEl && ![...col.querySelectorAll(".shop__item, .shop__hint")].some((x) => x.getBoundingClientRect().bottom > cr.bottom + 1)) out.push("F4 cue shown with nothing hidden");
           }
           sh.shopStore.set(sh.shopStep(sh.shopStore.get(), { type: "close" }).state);
           return { out, minFont, cards, photos, cue, stats };

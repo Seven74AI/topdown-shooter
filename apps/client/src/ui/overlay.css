@@ -1016,17 +1016,23 @@ p.in-run-menu__title {
   color: var(--h1-label);
 }
 
-/* F4: the column scrolls — while rows are hidden below, its foot fades and says how many ("▾ 3 MORE") */
+/* F4: the column scrolls — while rows are hidden below, a strip under it says how many ("▾ 3 MORE"). Review N2: the
+   strip is beside the column (the column ends above it), so it never covers a row's name, price or button. */
+.shop__side {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .shop__more {
-  position: sticky;
-  bottom: 0;
   flex: none;
-  height: 26px;
-  margin-top: -26px;
+  height: 22px;
   padding: 0 4px;
-  background: linear-gradient(rgba(15, 17, 20, 0), rgba(15, 17, 20, 0.92) 45%, rgba(15, 17, 20, 0.98));
+  border-top: 1px solid rgba(155, 164, 174, 0.25);
   color: var(--h1-label);
-  font: 500 14px/34px var(--h1-font);
+  font: 500 14px/22px var(--h1-font);
   letter-spacing: 1px;
   text-align: right;
   text-transform: uppercase;
@@ -1271,6 +1277,21 @@ p.in-run-menu__title {
 
   .shop__panel--cards .shop__title {
     font-size: 20px;
+  }
+
+  /* review N2: the column's first consumable row shows whole above the "▾ N MORE" strip at 568 × 320 */
+  .shop__always {
+    gap: 4px;
+  }
+
+  .shop__always .shop__item {
+    min-height: 50px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .shop__panel--cards .shop__section {
+    margin-top: 2px;
   }
 }
 
