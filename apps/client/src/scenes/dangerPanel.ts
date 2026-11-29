@@ -16,6 +16,42 @@ export const DANGER_BUTTON_GAP_CSS_PX = 6;
  * further clear of it (CSS px, on every side), so a bearing at the threshold can't flip it between its two places.
  */
 export const DANGER_HOLD_CSS_PX = 8;
+/** The attack plate's gap to the panel when it sits beside it (CSS px; BossHud's number). */
+export const PLATE_GAP_CSS_PX = 4;
+
+/** Story 9.7d D4: the SLAM / CHARGE / THROW plate beside the panel (its centre) and its rect with the time bar under it. */
+export interface AttackPlace {
+  qx: number;
+  qy: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Where the attack plate (`lw` × `lh`, plus `below` px of time bar under it) sits next to the panel at (`x`, `y`)
+ * (`pw` × `ph`): on the side toward the screen centre — above / below it when the centre is more that way (relative to
+ * the screen's shape), else beside it — kept on screen horizontally. The side is judged from (`ax`, `ay`): the panel's
+ * place before R1 stepped it (default: where it is), so a panel stepped past the middle keeps its plate on the same side.
+ * BossHud draws it here; R1 keeps it off the buttons.
+ */
+export function placeAttackPlate(x: number, y: number, pw: number, ph: number, lw: number, lh: number, below: number, w: number, h: number, k: number, out: AttackPlace, ax = x, ay = y): AttackPlace {
+  const towardX = w / 2 - ax;
+  const towardY = h / 2 - ay;
+  let qx = x;
+  let qy = y;
+  if (Math.abs(towardY) * w >= Math.abs(towardX) * h) qy = y + Math.sign(towardY || 1) * ((ph + lh) / 2 - 8 * k);
+  else qx = x + Math.sign(towardX) * ((pw + lw) / 2 + PLATE_GAP_CSS_PX * k);
+  qx = Math.max(lw / 2, Math.min(w - lw / 2, qx));
+  out.qx = qx;
+  out.qy = qy;
+  out.x = qx - lw / 2;
+  out.y = qy - lh / 2;
+  out.w = lw;
+  out.h = lh + below;
+  return out;
+}
 
 export interface DangerPlace {
   /** The panel's centre (canvas px). */
@@ -28,10 +64,12 @@ export interface DangerPlace {
   fh: number;
   /** Review M1: bit i set = the panel stepped past `keep[i]` (the last call; HudScene keeps one slot per button). */
   stepped: number;
+  /** Story 9.7d D4: the attack plate's place (w = 0: no plate this call). */
+  plate: AttackPlace;
 }
 
 export function newDangerPlace(): DangerPlace {
-  return { x: 0, y: 0, fx: 0, fy: 0, fw: 0, fh: 0, stepped: 0 };
+  return { x: 0, y: 0, fx: 0, fy: 0, fw: 0, fh: 0, stepped: 0, plate: { qx: 0, qy: 0, x: 0, y: 0, w: 0, h: 0 } };
 }
 
 function footprint(out: DangerPlace, pw: number, ph: number, ca: number, sa: number, room: number): void {
@@ -50,7 +88,8 @@ function footprint(out: DangerPlace, pw: number, ph: number, ca: number, sa: num
  * screen's width past every rect of `keep[0..n)` its footprint would touch (`gap` px clear). A rect it stepped past
  * on the last call (`out.stepped`, so pass the same `out` every frame and keep each button in its own slot) counts
  * `DANGER_HOLD_CSS_PX` wider (review M1). `pw` × `ph` = the panel's size, `insets` in CSS px, `k` = canvas px per CSS px.
- * No allocation.
+ * Story 9.7d D4 (designer 2026-11-29, "a"): with an attack plate (`lw` × `lh` + `below`, `placeAttackPlate`) its rect
+ * steps past the buttons too, with the panel (same hold). No allocation.
  */
 export function placeDangerPanel(
   mx: number,
@@ -65,6 +104,9 @@ export function placeDangerPanel(
   keep: readonly HudRect[],
   n: number,
   out: DangerPlace,
+  lw = 0,
+  lh = 0,
+  below = 0,
 ): DangerPlace {
   const room = CHEVRON_ROOM_CSS_PX * k;
   const margin = MARKER_MARGIN_CSS_PX * k;
@@ -75,6 +117,12 @@ export function placeDangerPanel(
   out.x = Math.max(minX, Math.min(maxX, mx - ca * (room + pw / 2 - margin)));
   out.y = Math.max(ph / 2 + insets.top * k + 4 * k, Math.min(h - ph / 2 - (insets.bottom + 4) * k, my - sa * (room + ph / 2 - margin)));
   footprint(out, pw, ph, ca, sa, room);
+  const pl = out.plate;
+  const plate = lw > 0 && lh > 0;
+  const ax = out.x; // the plate's side is judged from here (before any step)
+  const ay = out.y;
+  if (plate) placeAttackPlate(out.x, out.y, pw, ph, lw, lh, below, w, h, k, pl, ax, ay);
+  else pl.w = 0;
   const gap = DANGER_BUTTON_GAP_CSS_PX * k;
   const hold = DANGER_HOLD_CSS_PX * k;
   const was = out.stepped;
@@ -87,15 +135,24 @@ export function placeDangerPanel(
       const r = keep[i] as HudRect;
       if (r.w <= 0 || r.h <= 0) continue;
       const g = (was >> i) & 1 ? gap + hold : gap; // review M1: held a little longer once stepped past
-      const hit = out.fx < r.x + r.w + g && r.x - g < out.fx + out.fw && out.fy < r.y + r.h + g && r.y - g < out.fy + out.fh;
-      if (!hit) continue;
+      const hitPanel = out.fx < r.x + r.w + g && r.x - g < out.fx + out.fw && out.fy < r.y + r.h + g && r.y - g < out.fy + out.fh;
+      const hitPlate = plate && pl.x < r.x + r.w + g && r.x - g < pl.x + pl.w && pl.y < r.y + r.h + g && r.y - g < pl.y + pl.h;
+      if (!hitPanel && !hitPlate) continue;
       now |= 1 << i;
       const rightSide = out.x >= w / 2;
-      // inward only (a hit inside the hold margin alone never pushes it back out)
-      const dx = rightSide ? Math.min(0, r.x - gap - (out.fx + out.fw)) : Math.max(0, r.x + r.w + gap - out.fx);
+      // inward only (a hit inside the hold margin alone never pushes it back out); the more inward of the two rects' steps
+      let dx = 0;
+      if (rightSide) {
+        if (hitPanel) dx = Math.min(dx, r.x - gap - (out.fx + out.fw));
+        if (hitPlate) dx = Math.min(dx, r.x - gap - (pl.x + pl.w));
+      } else {
+        if (hitPanel) dx = Math.max(dx, r.x + r.w + gap - out.fx);
+        if (hitPlate) dx = Math.max(dx, r.x + r.w + gap - pl.x);
+      }
       if (dx === 0) continue;
       out.x += dx;
       out.fx += dx;
+      if (plate) placeAttackPlate(out.x, out.y, pw, ph, lw, lh, below, w, h, k, pl, ax, ay); // (same side as before the step)
       moved = true;
     }
     if (!moved) break;

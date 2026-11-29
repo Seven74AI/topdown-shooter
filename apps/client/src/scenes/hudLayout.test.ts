@@ -6,7 +6,7 @@ import { layoutHandCluster, newHandLayout } from "./handCluster";
 import { layoutUndoChip } from "./undoChip";
 import { bossBarHidden, layoutBossBanner, layoutBossBar } from "./bossBar";
 import { hudFrameCssSize } from "../render/city/hudWarnArt";
-import { DANGER_BUTTON_GAP_CSS_PX, MARKER_MARGIN_CSS_PX, PANEL_SCALE, newDangerPlace, placeDangerPanel } from "./dangerPanel";
+import { DANGER_BUTTON_GAP_CSS_PX, MARKER_MARGIN_CSS_PX, PANEL_SCALE, newDangerPlace, placeAttackPlate, placeDangerPanel } from "./dangerPanel";
 import { bossMarker } from "../render/bossMarker";
 import { AMMO_MARGIN, NOTICE_WRAP_FRAC, noticeWaits, NOTICE_GAP_CSS_PX, NOTICE_MIN_SCALE, NOTICE_TEXT_CSS_PX, WPN_PLATE_H, WPN_PLATE_W, WPN_RIGHT_CSS, layoutNoticeLane, newNoticePlace } from "./noticeLane";
 import { BOSS_STATE } from "@topdown/shared";
@@ -1636,5 +1636,99 @@ describe("Story 9.7d D1: the loot line waits when there is no room under a banne
     const b2 = layoutBanner(1280, 720, BASE_INSET, 1, 600, 102, null, { x: 0, y: 0, w: 0, h: 0 });
     expect(lootLineWaits(1280, BASE_INSET, 1, 150, null, 720, b2)).toBe(false);
     expect(waited).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * Story 9.7d D4 (designer 2026-11-29, "a"; reviewer L1): the boss's SLAM / CHARGE / THROW plate and its time bar step
+ * past ☰ / ping / swap / quick-use with the DANGER panel. Every 0.1° bearing (state kept, as BossHud), every plate, the
+ * R1 sizes × insets: neither the panel nor the plate (+ bar) touches a button; and the threshold sweep (0.01° both ways,
+ * ±0.005° jitter) jumps at most once, as for M1.
+ */
+describe("Story 9.7d D4: the attack plate steps past the buttons with the DANGER panel", () => {
+  const sizes: readonly [number, number][] = [[568, 320], [640, 360], [800, 360], [844, 390], [1280, 720], [1920, 1080]];
+  const insets: readonly Inset[] = [BASE_INSET, { left: 0, right: 0, top: 0, bottom: 0 }, ...TOP_CASES.map((c) => c.inset)];
+  const BELOW = 5; // the time bar under the plate: P1_BAR gap 2 + 3 px
+  for (const [w, h] of sizes)
+    for (const ins of insets)
+      it(`${w} × ${h}, insets ${ins.left}/${ins.right}/${ins.top}/${ins.bottom}`, () =>
+        withInset(ins, () => {
+          const keep = (modes(w, h).wave ?? []).filter((b) => b.id === "menu" || b.id === "ping" || b.id === "swap" || b.id === "consumable");
+          const ps = hudFrameCssSize("danger");
+          const pw = ps.w * PANEL_SCALE * K;
+          const ph = ps.h * PANEL_SCALE * K;
+          const mk = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
+          const gap = DANGER_BUTTON_GAP_CSS_PX * K - 1e-6;
+          const apart = (a: { x: number; y: number; w: number; h: number }, b: Box): boolean => a.x + a.w <= b.x - gap || b.x + b.w + gap <= a.x || a.y + a.h <= b.y - gap || b.y + b.h + gap <= a.y;
+          const place = (deg: number, out: ReturnType<typeof newDangerPlace>, lw: number, lh: number): ReturnType<typeof newDangerPlace> => {
+            const a = (deg * Math.PI) / 180;
+            bossMarker(BOSS_STATE.WARNING, 0, w / 2 + Math.cos(a) * w * 3, h / 2 + Math.sin(a) * h * 3, w, h, MARKER_MARGIN_CSS_PX * K, mk);
+            return placeDangerPanel(mk.x, mk.y, mk.angle, w, h, INSET, K, pw, ph, keep, keep.length, out, lw, lh, BELOW * K);
+          };
+          for (const kind of ["slam", "charge", "throw"] as const) {
+            const ls = hudFrameCssSize(kind);
+            const lw = ls.w * PANEL_SCALE * K;
+            const lh = ls.h * PANEL_SCALE * K;
+            const out = newDangerPlace();
+            for (let c = 0; c < 3600; c++) {
+              const p = place(c / 10, out, lw, lh);
+              expect(p.plate.w, "the plate is laid out").toBeGreaterThan(0);
+              for (const b of keep) {
+                expect(apart({ x: p.fx, y: p.fy, w: p.fw, h: p.fh }, b), `${kind} ${c / 10}°: the panel touches ${b.id}`).toBe(true);
+                expect(apart(p.plate, b), `${kind} ${c / 10}°: the ${kind} plate touches ${b.id}`).toBe(true);
+              }
+            }
+          }
+          // no flip-flop with the plate (the M1 sweep)
+          const ls = hudFrameCssSize("slam");
+          const lw = ls.w * PANEL_SCALE * K;
+          const lh = ls.h * PANEL_SCALE * K;
+          const JUMP = 40 * K;
+          const thresholds: number[] = [];
+          let prev = place(0, newDangerPlace(), lw, lh).x;
+          for (let c = 1; c <= 36000; c++) {
+            const x = place(c / 100, newDangerPlace(), lw, lh).x;
+            if (Math.abs(x - prev) > JUMP) thresholds.push(c / 100);
+            prev = x;
+          }
+          // a flip-flop is a jump back: every jump in one sweep (or one jitter run) must go the same way (two buttons
+          // stepped past on neighbouring 0.01° bearings make two jumps the same way, a 2-frame slide)
+          const reversals = (xs: number[]): number => {
+            let sign = 0;
+            let n = 0;
+            for (let i = 1; i < xs.length; i++) {
+              const dx = (xs[i] as number) - (xs[i - 1] as number);
+              if (Math.abs(dx) <= JUMP) continue;
+              const sg = Math.sign(dx);
+              if (sign !== 0 && sg !== sign) n++;
+              sign = sg;
+            }
+            return n;
+          };
+          for (const t of thresholds) {
+            for (const dir of [1, -1]) {
+              const out = newDangerPlace();
+              const xs: number[] = [place(t - dir * 0.5, out, lw, lh).x];
+              for (let c = -50; c <= 50; c++) xs.push(place(t + (dir * c) / 100, out, lw, lh).x);
+              expect(reversals(xs), `slam ${t}° swept ${dir > 0 ? "up" : "down"}: never jumps back`).toBe(0);
+            }
+            const out = newDangerPlace();
+            const xs: number[] = [place(t, out, lw, lh).x];
+            for (let f = 0; f < 40; f++) xs.push(place(t + (f % 2 ? 0.005 : -0.005), out, lw, lh).x);
+            expect(reversals(xs), `slam ${t}° ±0.005° for 40 frames: never jumps back`).toBe(0);
+          }
+          expect(thresholds.length, "the sweep finds the thresholds (the check bites)").toBeGreaterThan(0);
+        }));
+  it("the plate rule matches BossHud's: beside the panel toward the centre, above / below when the centre is more that way", () => {
+    const o = newDangerPlace().plate;
+    // a panel at the right edge, mid-height: the plate to its left
+    placeAttackPlate(500, 160, 100, 30, 80, 24, 5, 568, 320, 1, o);
+    expect(o.qx).toBeCloseTo(500 - (100 + 80) / 2 - 4, 9);
+    expect(o.qy).toBe(160);
+    // a panel at the top centre: the plate under it
+    placeAttackPlate(284, 30, 100, 30, 80, 24, 5, 568, 320, 1, o);
+    expect(o.qx).toBe(284);
+    expect(o.qy).toBeCloseTo(30 + (30 + 24) / 2 - 8, 9);
+    expect(o.h).toBe(24 + 5); // the time bar under it counts
   });
 });

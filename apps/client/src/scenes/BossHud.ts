@@ -10,7 +10,7 @@ import { fxAtlasReady, fxTextureKey } from "../render/fx/fxAtlases";
 import { bwFrame, type BwFrame } from "../render/bossWarnFx";
 import { BOSS_FX_FAMILY, BW_FRAME, P1_BAR, displayLevel } from "../render/bossWarnLook";
 import { guardTextures } from "../render/city/canvasTexture";
-import { MARKER_MARGIN_CSS_PX, PANEL_SCALE, newDangerPlace, placeDangerPanel } from "./dangerPanel";
+import { MARKER_MARGIN_CSS_PX, PANEL_SCALE, PLATE_GAP_CSS_PX, newDangerPlace, placeDangerPanel } from "./dangerPanel";
 import type { HudRect } from "./hudTopLayout";
 
 /**
@@ -34,9 +34,7 @@ const STUN_FLASH_HZ = 4;
 const BANNER_HOLD_MS = 1500;
 /** How long the HUD's text banner shows (HudScene `BANNER_SHOW_MS`): the warning banner waits for it (e.g. "Wave 10"). */
 const TEXT_BANNER_MS = 1500;
-/** Gap between the panel and the attack plate / chevrons (CSS px). */
-const PLATE_GAP_CSS_PX = 4;
-/** The marker margin, the panel scale and the chevrons' room live in `dangerPanel.ts` (Story 9.7d R1). */
+/** The marker margin, the panel scale, the chevrons' room and the plate gap live in `dangerPanel.ts` (Story 9.7d R1 / D4). */
 
 const PLATES: Readonly<Record<number, HudPlate>> = { [BOSS_ATTACK.SLAM]: "slam", [BOSS_ATTACK.CHARGE]: "charge", [BOSS_ATTACK.THROW]: "throw" };
 
@@ -189,7 +187,14 @@ export class BossHud {
     const ph = ps.h * PANEL_SCALE * k;
     // step in from the edge toward the centre so the chevrons fit on the boss's side, and keep the panel on screen
     // (review L5: inside the safe area); Story 9.7d R1: then inward past the HUD buttons at its height (`keep`)
-    const place = placeDangerPanel(mk.x, mk.y, mk.angle, w, h, insets, k, pw, ph, keep, keepCount, this.place);
+    // review M1 (P1-G): the THROW plate stays through the flight, its bar filling to the impact (marker: TELEGRAPH only)
+    const plate = PLATES[mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0];
+    const ls = plate === undefined ? null : hudFrameCssSize(plate);
+    const lw = ls ? ls.w * PANEL_SCALE * k : 0;
+    const lh = ls ? ls.h * PANEL_SCALE * k : 0;
+    const timeBar = this.screen !== null && m.bossAtkProgress >= 0;
+    // Story 9.7d D4: the attack plate and its time bar step past the buttons with the panel (`placeDangerPanel`)
+    const place = placeDangerPanel(mk.x, mk.y, mk.angle, w, h, insets, k, pw, ph, keep, keepCount, this.place, lw, lh, timeBar ? (P1_BAR.gapCss + P1_BAR.hCss) * k : 0);
     const x = place.x;
     const y = place.y;
     this.show(this.panel, "danger", pw, ph).setPosition(x, y).setAlpha(lv).setVisible(true);
@@ -212,28 +217,18 @@ export class BossHud {
       g.lineBetween(cx - ca * 4 * k + sa * a, cy - sa * 4 * k - ca * a, tipX, tipY);
     }
     g.setVisible(true);
-    // review M1 (P1-G): the THROW plate stays through the flight, its bar filling to the impact (marker: TELEGRAPH only)
-    const plate = PLATES[mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0];
     if (plate === undefined) {
       if (this.plate.visible) this.plate.setVisible(false);
       if (this.timeBar.visible) this.timeBar.clear().setVisible(false);
       return;
     }
-    const ls = hudFrameCssSize(plate);
-    const lw = ls.w * PANEL_SCALE * k;
-    const lh = ls.h * PANEL_SCALE * k;
-    // the plate sits next to the panel on the side toward the screen centre
-    const towardX = w / 2 - x;
-    const towardY = h / 2 - y;
-    let qx = x;
-    let qy = y;
-    if (Math.abs(towardY) * w >= Math.abs(towardX) * h) qy = y + Math.sign(towardY || 1) * ((ph + lh) / 2 - 8 * k);
-    else qx = x + Math.sign(towardX) * ((pw + lw) / 2 + PLATE_GAP_CSS_PX * k);
-    qx = Math.max(lw / 2, Math.min(w - lw / 2, qx));
+    // the plate sits next to the panel on the side toward the screen centre (`placeAttackPlate`, laid out with the panel)
+    const qx = place.plate.qx;
+    const qy = place.plate.qy;
     const plv = this.screen ? displayLevel(m.bossAtkProgress, hudFlicker(t + 0.3)) : hudFlicker(t + 0.3);
     this.show(this.plate, plate, lw, lh).setPosition(qx, qy).setAlpha(plv).setVisible(true);
     // P1-G (B5): the time left, under the plate: a thin red bar filling to the hit on the plate's progress
-    if (this.screen && m.bossAtkProgress >= 0) {
+    if (timeBar) {
       const bx = qx - lw / 2 + P1_BAR.insetCss * k;
       const bw = lw - 2 * P1_BAR.insetCss * k;
       const by = qy + lh / 2 + P1_BAR.gapCss * k;
