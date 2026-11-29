@@ -234,6 +234,9 @@ export interface HudModel {
   bannerAtMs: number;
   /** Stories 6.6 / 6.7: the banner's colour (CSS; "" = white) and how long it shows (ms; 0 = the default). */
   bannerColor: string;
+  /** Story 9.7c (M1 Plate banner): the plate's kicker ("STAGE 2 OF 5", "EVENT"; "" none) and its line of what it means ("" none). */
+  bannerKicker: string;
+  bannerSub: string;
   bannerShowMs: number;
   /** World positions of rushing zombies (x0, y0, x1, y1, …) and how many are valid. */
   readonly rushers: Float32Array;
@@ -466,6 +469,8 @@ export const createHudModel = (): HudModel => ({
   bannerText: "",
   bannerAtMs: 0,
   bannerColor: "",
+  bannerKicker: "",
+  bannerSub: "",
   bannerShowMs: 0,
   rushers: new Float32Array(MAX_RUSH_MARKERS * 2),
   rusherCount: 0,
