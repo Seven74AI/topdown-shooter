@@ -72,8 +72,11 @@ function play(): void {
   try {
     const p = a.play();
     if (p && typeof p.catch === "function") {
-      p.catch(() => {
-        // data: refused (some WebKit builds): try the blob: URL once, then give up quietly.
+      p.catch((e: unknown) => {
+        // data: refused (some WebKit builds): try the blob: URL once, then give up quietly. Review M1: only for an
+        // unsupported source, never for AbortError (a pause() while hidden) or NotAllowedError (no gesture), and
+        // never while hidden.
+        if ((e as { name?: string } | null)?.name !== "NotSupportedError" || deps?.doc?.hidden) return;
         if (el && urls?.blob && el.src !== urls.blob) {
           el.src = urls.blob;
           void el.play()?.catch(() => {});

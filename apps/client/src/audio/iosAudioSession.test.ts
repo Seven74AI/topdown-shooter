@@ -11,12 +11,14 @@ class FakeAudio {
   src = "";
   attrs: Record<string, string> = {};
   refuse = false;
+  /** The DOMException name play() rejects with while `refuse` (default: an unsupported source). */
+  refuseWith = "NotSupportedError";
   setAttribute(k: string, v: string) {
     this.attrs[k] = v;
   }
   play() {
     this.plays++;
-    if (this.refuse) return Promise.reject(new Error("NotAllowed"));
+    if (this.refuse) return Promise.reject(Object.assign(new Error(this.refuseWith), { name: this.refuseWith }));
     this.paused = false;
     return Promise.resolve();
   }
@@ -130,6 +132,50 @@ describe("primeIosAudioSession", () => {
     const el = d.made[0] as FakeAudio;
     expect(el.src).toBe("blob:silent");
     expect(el.plays).toBe(2);
+  });
+
+  it("review M1: AbortError (paused while hidden) and NotAllowedError (no gesture) never swap to the blob or play hidden", async () => {
+    for (const name of ["AbortError", "NotAllowedError"]) {
+      resetIosAudioSessionForTest();
+      const a = deps(IPHONE, false);
+      const orig = a.d.doc.createElement.bind(a.d.doc);
+      (a.d.doc as unknown as { createElement: (t: string) => FakeAudio }).createElement = (t: string) => {
+        const el = orig(t) as unknown as FakeAudio;
+        el.refuse = true;
+        el.refuseWith = name;
+        return el;
+      };
+      primeIosAudioSession(a.deps);
+      a.d.setHidden(true); // the pending play() is rejected after the tab went hidden
+      await Promise.resolve();
+      await Promise.resolve();
+      const el = a.d.made[0] as FakeAudio;
+      expect(el.src.startsWith("data:"), name).toBe(true);
+      expect(el.plays, name).toBe(1);
+      expect(el.paused, name).toBe(true);
+      a.d.setHidden(false); // back: one non-gesture play, rejected, still no swap
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(el.src.startsWith("data:"), name).toBe(true);
+      expect(el.plays, name).toBe(2);
+    }
+  });
+
+  it("a NotSupportedError while hidden does not swap either", async () => {
+    const a = deps(IPHONE, false);
+    const orig = a.d.doc.createElement.bind(a.d.doc);
+    (a.d.doc as unknown as { createElement: (t: string) => FakeAudio }).createElement = (t: string) => {
+      const el = orig(t) as unknown as FakeAudio;
+      el.refuse = true;
+      return el;
+    };
+    primeIosAudioSession(a.deps);
+    a.d.setHidden(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    const el = a.d.made[0] as FakeAudio;
+    expect(el.src.startsWith("data:")).toBe(true);
+    expect(el.plays).toBe(1);
   });
 
   it("detects iPhone and iPadOS (Mac with touch), not desktop Mac or Android", () => {
