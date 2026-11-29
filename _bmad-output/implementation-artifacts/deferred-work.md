@@ -106,6 +106,11 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   mid-wave test already did), in this case and in the sibling "B16: downed and back within the 3 s" (same race when the
   reconnect takes ≥ 3 s). With the fix both pass with the drop forced 5, 20 and 40 ticks late.
 
+- **2026-11-29 · PR #58 landed (main session):** the three red-once items above (lagLine, deviceTokens A1, D11) merged as
+  571a0f3 after a fresh light review (APPROVE; L1 ceiling line fixed in b136ee8, N1 logged). The L1 fix was a one-line
+  test addition, checked by the main session (diff read; `lagLine.test.ts` 9/9 locally) under the re-review cap rule.
+  Master CI run 46213318637 green (all 9 jobs, `gate` success).
+
 ## From Story 7.13 (review of PR #57, 2026-11-29)
 
 - **7.13 L2 (low) · Results "Wear it" rows at 568 × 320:** with the button on the row, the item line is clamped to two lines, and a long name can lose its end ("Found in wave 9: Cat in…"). Not changed in 7.13. Goes to the designer with **Story 9.7** (Results page art), which redraws this panel. Owner: Story 9.7.
