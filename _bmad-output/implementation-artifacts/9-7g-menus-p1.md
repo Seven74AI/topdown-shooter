@@ -107,7 +107,7 @@ Claude (builder session, Story 9.7g).
     vote's buttons, ring and their rects are unchanged (`layoutEvacVote`, `evacVoteCss.test.ts`).
   - **B5 The account line is 14 px** (MF3: it is on Start and in the hub header), on every screen that shows it.
   - **B6 The shared `.ph-btn` keeps its LF5 look** (Account, Report and Results use it) with 13 → 14 px text; the hub's
-    own Unlock / Train get the P1 plate through `.ph-row .ph-btn`. Account headers keep their 20 px title.
+    own Unlock / Train get the P1 plate through `.ph-row .ph-btn`. Account headers keep master's rendered 28 px title (review L1).
 - MF1–MF7 as the AC; MF6's chip counts rows not fully shown (`scrollCue.ts › rowsBelow`), measured on mount, scroll,
   resize and data changes only.
 - Tests: new `tools/checks/menusP1DomLayout.test.ts` (Start ± saved game with the insets, lobby host / guest, vote voting /
@@ -151,7 +151,7 @@ Claude (builder session, Story 9.7g).
     `:root` block; nothing here reads 9.7e's scope.
   - Changed shared rules: `.ph-btn` (font 13 → 14 px; look unchanged), `.ph-btn__main` / `__sub` (14 px), `.ac-line`
     and `.ac-link` (12 → 14 px), `.ph-head` (2 px plate border; Account headers use it), `.ph-title` (Oswald 24 px; new
-    `.menu.ph.ac .ph-title` keeps Account's 20 px).
+    `.menu.ph.ac .ph-title` keeps Account's rendered 28 px, review L1).
   - Not touched: `.menu`, `.btn` (Start's look is under `.start-screen`), the shop, Results and HUD sections.
 - `PH_RULE_H` 16 → 18 and `PH_TEXT_PX` raised (hub layout moves down 2 px); the hub's list rows may grow past 56 px when
   a "need N more" line shows (they already used `min-height`).

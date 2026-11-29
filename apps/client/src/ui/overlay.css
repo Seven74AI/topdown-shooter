@@ -2314,7 +2314,7 @@ button.lobby__district::after {
 }
 
 .menu.ph.ac .ph-title {
-  font: 800 20px/1 system-ui, sans-serif; /* Story 7.6's account headers keep their size (Story 9.7g restyles the hub) */
+  font: 800 28px/1 system-ui, sans-serif; /* Story 7.6's account headers keep master's rendered 28 px (.menu h1) */
   letter-spacing: 0.1em;
 }
 
