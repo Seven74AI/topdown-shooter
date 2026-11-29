@@ -4,7 +4,6 @@
  * user gesture: call `unlockAudio()` from the first touch.
  */
 import { getSettings, subscribeSettings } from "../settings/settings";
-import { primeIosAudioSession } from "./iosAudioSession";
 export type SfxName =
   | "weapon_pistol_fire"
   | "weapon_shotgun_fire"
@@ -146,7 +145,6 @@ export function audioContextIfRunning(): AudioContext | null {
  * "suspended" — iOS reports "interrupted" after a call or Siri) and not closed.
  */
 export function unlockAudio(): void {
-  primeIosAudioSession(); // Story 9.8a: the iPhone silent switch must not mute the game (inside the gesture)
   const c = context();
   if (!c || c.state === "running" || c.state === "closed") return;
   void c.resume().catch(() => {});
@@ -164,7 +162,7 @@ export function unlockAudio(): void {
 
 /**
  * Story 9.8a: hidden (the lock screen, an app switch) → the context is suspended, so nothing (ambience, the boss loop)
- * keeps playing under iOS's "playback" session (review L1); visible again → resumed, which also resumes a context iOS
+ * keeps playing on the lock screen (review L1); visible again → resumed, which also resumes a context iOS
  * interrupted (a call, Siri). Leaving the page (pagehide) suspends it too.
  */
 function onPageVisibility(): void {

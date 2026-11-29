@@ -1,70 +1,67 @@
-# Story 9.8a: Game sound plays with the iPhone silent switch on
+# Story 9.8a: Game sound pauses on lock and comes back after a call
 
 Status: review
 
-Small fix ahead of Story 9.8 (designer 2026-11-29: "Fix the silent switch now, before game night").
+Small fix ahead of Story 9.8. It started as "game sound plays with the iPhone silent switch on" (designer 2026-11-29: "Fix
+the silent switch now, before game night"). The scope changed after the first review (designer 2026-11-29: "we shouldn't
+say we are a media app. No sound when in silent mode is normal on iPhone.").
+
+**Dropped scope:** no `navigator.audioSession`, and no silent helper `<audio>` element. `audio/iosAudioSession.ts` and its
+tests were deleted. With the switch on, an iPhone stays silent, as it does for other games. So the review's M1, M2 and N2
+are moot, and N1 went with the deps object.
 
 ## Story
 
-As a player on an iPhone with the ring/silent switch on,
-I want to hear the game,
-so that game night has sound on every phone.
-
-## The bug
-
-WebKit counts Web Audio as "ambient" sound, which the ring/silent switch mutes. `unlockAudio()`
-(`apps/client/src/audio/placeholderSfx.ts`, called from the HUD's pointer down / up) only created and resumed the
-AudioContext, so on an iPhone with the switch on every game sound (effects, ambience, boss loop) was silent.
-The sound proposal page (`docs/audio/proposals/src/page.ts`) already has the working pattern.
+As a player on a phone,
+I want game sound to stop when I lock the phone or switch apps, and to come back after a call or Siri,
+so that the game never plays in my pocket and never stays silent after an interruption.
 
 ## Acceptance Criteria
 
-1. Inside the user's tap, `unlockAudio()` first calls ONE helper, `audio/iosAudioSession.ts` › `primeIosAudioSession()`:
-   - sets `navigator.audioSession.type = "playback"` when the API exists (Safari 17+); skipped quietly when absent;
-   - on iOS / iPadOS only, starts a looping silent `<audio playsinline>` made in code (data: WAV, blob: fallback once).
-     Not on desktop or Android (no switch there; a playing element would show a tab "playing" icon / media notification).
-2. Then the context is created / resumed ("suspended" or iOS "interrupted") and, only while not running, a 1-sample
-   silent buffer is played (the classic WebKit unlock). A tap on a running context allocates nothing.
-3. The silent element is created once (one visibility listener), never per tap; it has no media-session metadata;
-   it pauses while the tab is hidden and plays again when the tab is visible or on the next tap. Coming back to the
-   tab also resumes an interrupted context.
-4. Every API is guarded; a missing one is a no-op (NR-2: desktop Chrome/Firefox, Android, the Capacitor app later).
-5. No change to volumes, buses or sounds (9.8). The element is silent, so the Effects volume at 0 still silences
-   everything; Battery saver has no audio rule today and is unchanged.
-6. Unit tests with fakes: session set when present / skipped when absent; element started once in the gesture and
-   paused when hidden; interrupted → playing again on the next gesture; idempotent; blob fallback; iOS detection;
-   the 1-sample buffer only while not running.
+1. Tab hidden (lock screen, app switch) or `pagehide` → the shared AudioContext is suspended, and with it the effects, the
+   ambience and the boss loop (review L1). This happens only when it is running.
+2. Tab visible again → the context resumes from "suspended" or iOS's "interrupted" (a call, Siri). Never when closed, and
+   never while hidden.
+3. Every user gesture (`unlockAudio()`, HudScene pointer down/up) resumes a context that isn't running. Only then does
+   it also play a 1-sample silent buffer (the classic WebKit unlock). A tap on a running context allocates nothing.
+4. The listeners are added once, when the context is created. Every API is guarded (NR-2: a missing
+   `window.addEventListener` is a no-op).
+5. Volumes, buses, sounds and the silent-switch behaviour are unchanged.
+6. Unit tests with a fake context and document cover:
+   - resume from suspended or interrupted; nothing from running or closed;
+   - the 1-sample buffer only while not running;
+   - hidden → suspend once; visible → resume;
+   - pagehide → suspend; closed → nothing.
 
 ## Tasks / Subtasks
 
-- [x] `apps/client/src/audio/iosAudioSession.ts` (new) + `iosAudioSession.test.ts`
-- [x] `unlockAudio()` calls it, plays the 1-sample buffer, and a visibility listener resumes an interrupted context
-- [x] `placeholderSfx.test.ts`: the 1-sample buffer only while not running
-- [x] gate:fast, Chromium check (first tap still unlocks; no helper element on desktop)
+- [x] `unlockAudio()`: resume plus a 1-sample buffer while not running (`apps/client/src/audio/placeholderSfx.ts`)
+- [x] `context()`: one `visibilitychange` listener and one `pagehide` listener (suspend while hidden, resume on return)
+- [x] `placeholderSfx.test.ts`: the cases in AC 6
+- [x] Removed the silent-switch helper (scope change)
+- [x] gate:fast; Chromium check
 
 ## Dev Notes
 
-- Files: `apps/client/src/audio/iosAudioSession.ts` (new), `apps/client/src/audio/placeholderSfx.ts` (`unlockAudio`,
-  `context()`), tests next to them. HudScene unchanged (it already calls `unlockAudio()` on down and up).
-- Not verified on a real iPhone (no WebKit / device here): the designer should check on an iPhone with the switch on.
+- Files: `apps/client/src/audio/placeholderSfx.ts` and `placeholderSfx.test.ts`. HudScene is unchanged (it already
+  calls `unlockAudio()` on down and up). The ambience ducks its own bus on hidden (`ambience.ts`), which stays as is.
+- Not verified on a real iPhone (no WebKit here): lock mid-game → silence; take a call or invoke Siri, come back →
+  sound returns.
 
 ## Dev Agent Record
 
 ### File List
 
-- apps/client/src/audio/iosAudioSession.ts (new)
-- apps/client/src/audio/iosAudioSession.test.ts (new)
 - apps/client/src/audio/placeholderSfx.ts
 - apps/client/src/audio/placeholderSfx.test.ts
 - _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/implementation-artifacts/9-8a-ios-silent-switch.md
 
 ### Completion Notes
 
-- gate:fast green (typecheck, lint, 600 unit files / 5844 tests, release:check); test:changed 8 files / 304 tests green.
-- Chromium (Playwright, a page bundling the real `placeholderSfx` + `iosAudioSession`, autoplay needs a gesture):
-  desktop UA: context running after the first click, no helper element; iPhone UA: context running and the silent
-  data: WAV really plays, pauses on `visibilitychange` hidden, plays again on visible.
-- NOT verified: the iPhone itself (silent switch, `audioSession`, lock screen "Now Playing"). Needs a device check.
+- First build (1263984): the silent-switch helper. Review fixes 4422363 (M1), ccf9599 (L1) and 726ffa3 (N1/N2) were
+  then superseded by the scope change. The kept code is L1 plus the unlock buffer and the resume on return.
+- See "Scope change" below for the gate and browser results.
 
 ## Senior Developer Review (AI)
 
@@ -142,3 +139,9 @@ Reviewer: fresh agent, light `gds-code-review` (Acceptance Auditor + Edge Case H
 A real iPhone/iPad (WebKit isn't installed): the silent switch itself, `navigator.audioSession`, Now Playing on the lock screen,
 whether other apps' audio is interrupted (M2), background audio (L1), and the real AbortError timing in WebKit (M1 was
 proven with a spec-faithful fake). The PR's CI run was not checked by the reviewer.
+
+### Scope change (builder, 2026-11-29)
+
+After the designer's "we shouldn't say we are a media app", the silent-switch part (`iosAudioSession.ts`, its tests and the
+`primeIosAudioSession()` call) was removed. Kept: L1 (suspend on hidden and on pagehide, resume on visible), the resume of
+an interrupted context on the next gesture and on return, and the 1-sample unlock buffer while not running.
