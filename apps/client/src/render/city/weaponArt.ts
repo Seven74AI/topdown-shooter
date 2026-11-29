@@ -2071,14 +2071,9 @@ const ICON_X_SHIFT: Readonly<Record<string, number>> = { chainsaw: -2, flamethro
  * for a weapon without art. Browser only (a canvas).
  */
 export function weaponIconUrl(weapon: string, level = 1): string | null {
-  const held = WEAPON_ART[weapon];
-  const iconOnly = WEAPON_ICON_ART[weapon];
-  if ((!held && !iconOnly) || typeof document === "undefined") return null;
-  const draw = iconOnly ?? ((c: G, size: number) => held?.(c, "icon", size));
-  // Story 5.1: from level III the weapon's upgrade-tier look (G3, R1), when it has one.
-  const top = level >= 4 ? WEAPON_TOP_TIER_ICON[weapon] : undefined;
-  const tier = top ?? (level >= UPGRADE_LOOK_LEVEL ? WEAPON_TIER_ICON[weapon] : undefined);
-  const key = top ? `${weapon}:top` : tier ? `${weapon}:tier` : weapon;
+  if (typeof document === "undefined") return null;
+  const key = weaponIconKey(weapon, level);
+  if (key === null) return null;
   const cached = iconUrls.get(key);
   if (cached) return cached;
   const cv = document.createElement("canvas");
@@ -2087,10 +2082,34 @@ export function weaponIconUrl(weapon: string, level = 1): string | null {
   const g = cv.getContext("2d");
   if (!g) return null;
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  g.translate(ICON_W / 2 + (ICON_X_SHIFT[weapon] ?? 0), ICON_H * (ICON_Y_LOOK[key] ?? ICON_Y[weapon] ?? 0.42));
-  if (tier) tier(g, ICON_W * 0.92);
-  else draw(g, ICON_W * 0.92);
+  paintWeaponIcon(g, weapon, level);
   const url = cv.toDataURL("image/png");
   iconUrls.set(key, url);
   return url;
+}
+
+/**
+ * Story 9.7a: the icon look `weapon` shows at `level` (`weapon`, `weapon:tier` from level III, `weapon:top` at IV), or
+ * null for a weapon without art. The shop icon and the HUD's weapon plate share it.
+ */
+export function weaponIconKey(weapon: string, level = 1): string | null {
+  if (!WEAPON_ART[weapon] && !WEAPON_ICON_ART[weapon]) return null;
+  if (level >= 4 && WEAPON_TOP_TIER_ICON[weapon]) return `${weapon}:top`;
+  if (level >= UPGRADE_LOOK_LEVEL && WEAPON_TIER_ICON[weapon]) return `${weapon}:tier`;
+  return weapon;
+}
+
+/** Story 9.7a: paints `weapon`'s icon at `level` into an `ICON_W` × `ICON_H` box at the context's origin (CSS px units). */
+export function paintWeaponIcon(g: G, weapon: string, level = 1): void {
+  const key = weaponIconKey(weapon, level);
+  if (key === null) return;
+  const held = WEAPON_ART[weapon];
+  const iconOnly = WEAPON_ICON_ART[weapon];
+  const draw = iconOnly ?? ((c: G, size: number) => held?.(c, "icon", size));
+  const look = key.endsWith(":top") ? WEAPON_TOP_TIER_ICON[weapon] : key.endsWith(":tier") ? WEAPON_TIER_ICON[weapon] : undefined;
+  g.save();
+  g.translate(ICON_W / 2 + (ICON_X_SHIFT[weapon] ?? 0), ICON_H * (ICON_Y_LOOK[key] ?? ICON_Y[weapon] ?? 0.42));
+  if (look) look(g, ICON_W * 0.92);
+  else draw(g, ICON_W * 0.92);
+  g.restore();
 }

@@ -46,19 +46,66 @@ export const GEAR_ICON_STEP_CSS_PX = 24 + 4;
  * 16 / 14 px system-ui measured "Wave 99 · Endless · Zombies 9999" 261.5 px and "HP 175 / 175
  * Burning" 143.4 px (re-review 2 RR2 / RR3), with margins; the money line "$999999" ≈ 60 px.
  */
-export const WAVE_LINE_RESERVE_CSS_PX = 280;
+export const WAVE_LINE_RESERVE_CSS_PX = 296; // Story 9.7a: the widest H1 wave plate, 291.5 px in Oswald
 export const HP_TEXT_RESERVE_CSS_PX = 166;
 export const MONEY_RESERVE_CSS_PX = 72;
 /** The widest HP row: HP text, 8 px, then the gear icons. */
 export const HP_ROW_RESERVE_CSS_PX = HP_TEXT_RESERVE_CSS_PX + 8 + MAX_GEAR_ICONS * GEAR_ICON_STEP_CSS_PX;
 
-/** What HudScene measured (CSS px; 0 = not yet). */
+/**
+ * What HudScene measured (CSS px; 0 = not yet). Story 9.7a (H1 plates): `waveLine` = the widest wave PLATE (text +
+ * its pads and separator), `hpText` = the widest HP row content (numbers + status chip, no pads, no gear), `money` =
+ * the widest money text; measured in Oswald once the face has loaded (HudScene re-reports then).
+ */
 export const hudTextWidths = { waveLine: 0, hpText: 0, money: 0 };
 
 /**
- * HudScene, at create only: the measured widths of the widest strings, in CSS px. Once is enough
- * (Story 6.14, 6.8 re-review 4 nit): these HUD texts are `system-ui` (no web-font swap), and the widths
- * are stored in CSS px, so a resize or DPR change moves them by < 1 px (inside the reserves' margins).
+ * Story 9.7a (H1): the HP plate as drawn now (CSS px; 0 = not drawn yet). It grows to fit the status chip and the gear
+ * icons (the pick: "the HP plate grows to fit"), so the wave line beside it starts a band gap right of its CURRENT
+ * width (`layoutHpBar`); the keep-off rects of arrows and banners keep using the widest reserve (`layoutHpBlock`).
+ */
+export const hudLive = { hpPlateW: 0 };
+export function reportHpPlateWidth(css: number): void {
+  hudLive.hpPlateW = css;
+}
+
+/** Story 9.7a (H1): the plates' numbers (CSS px). The HP plate fills the HP block (`layoutHpBlock`). */
+export const HP_PLATE_PAD_X = 10;
+/** The gear icons on the HP plate (20 px, 24 px apart; the page's `h1` HP row). */
+export const HP_GEAR_ICON_CSS_PX = 20;
+export const HP_GEAR_STEP_CSS_PX = 24;
+/** The money plate under the HP plate: 25 px tall, the text 11 px in from its left. */
+export const MONEY_PLATE_H_CSS_PX = 25;
+export const MONEY_PLATE_PAD_X = 11;
+/** The wave plate reaches 3 px above and below the wave text's line. */
+export const WAVE_PLATE_PAD_Y = 3;
+export const WAVE_PLATE_PAD_X = 12;
+/** Between the wave plate's two parts: 6 px, a 1.5 px tick, 6.5 px. */
+export const WAVE_SEP_W = 14;
+
+/**
+ * Story 9.7a (H1): a wave line in the plate's two parts, upper case — the head in white ("WAVE 1") and the tail in grey
+ * or amber ("ZOMBIES 14", "IN 29 S"), split at the first " · " or " in "; a line with neither has no tail ("GET READY").
+ */
+export function splitWaveLine(line: string): [string, string] {
+  const dot = line.indexOf("·");
+  const at = line.indexOf(" in ");
+  let head = line;
+  let tail = "";
+  if (dot >= 0 && (at < 0 || dot < at)) {
+    head = line.slice(0, dot);
+    tail = line.slice(dot + 1);
+  } else if (at >= 0) {
+    head = line.slice(0, at);
+    tail = line.slice(at + 1);
+  }
+  return [head.trim().toUpperCase(), tail.trim().replace(/\s+·\s+/g, " · ").toUpperCase()];
+}
+
+/**
+ * HudScene: the measured widths of the widest strings, in CSS px — at create, and again once Oswald has loaded
+ * (Story 9.7a: the HUD's face is a web font; a fallback measurement never stays the reserve). Stored in CSS px, so a
+ * resize or DPR change moves them by < 1 px (inside the reserves' margins).
  */
 export function reportHudTextWidths(waveLineCss: number, hpTextCss: number, moneyCss: number): void {
   hudTextWidths.waveLine = waveLineCss;
@@ -68,7 +115,7 @@ export function reportHudTextWidths(waveLineCss: number, hpTextCss: number, mone
 
 const waveLineW = (): number => Math.max(WAVE_LINE_RESERVE_CSS_PX, hudTextWidths.waveLine + 8);
 const hpRowW = (): number => Math.max(HP_BAR_W + 4, Math.max(HP_TEXT_RESERVE_CSS_PX, hudTextWidths.hpText + 4) + 8 + MAX_GEAR_ICONS * GEAR_ICON_STEP_CSS_PX);
-const moneyW = (): number => Math.max(MONEY_RESERVE_CSS_PX, hudTextWidths.money + 8);
+const moneyW = (): number => Math.max(MONEY_RESERVE_CSS_PX, hudTextWidths.money + 2 * MONEY_PLATE_PAD_X + 2);
 
 /** The HP text exactly as HudScene draws it (Story 4.8: Burning / Acid). */
 export function hpRowText(hp: number, maxHp: number, burning: boolean, inAcid: boolean): string {
@@ -105,7 +152,7 @@ export function layoutMoneyLine(insets: HudInsets, k: number, out: HudRect): Hud
   out.x = (HP_MARGIN + insets.left - 2) * k;
   out.y = (HP_MARGIN + hudBandTop(insets.top) + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT) * k;
   out.w = (moneyW() + 2) * k;
-  out.h = (MONEY_GAP_PX + MONEY_TEXT_PX * LINE_HEIGHT) * k;
+  out.h = (MONEY_GAP_PX + MONEY_PLATE_H_CSS_PX) * k; // Story 9.7a: the money plate (4 px under the HP plate)
   return out;
 }
 
@@ -117,12 +164,15 @@ export const BANNER_Y_FRAC = 0.32;
 /** The banner's side margin inside the safe area (CSS px; it wraps there, Story 6.14). */
 export const BANNER_SIDE_CSS_PX = 8;
 
-/** The HP bar with its 2 px backing (top left). */
+/**
+ * The HP bar with its 2 px backing (top left). Story 9.7a (H1): the HP plate as drawn NOW — the HP block's height,
+ * at least the old bar's 204 px wide, wider while it holds the status chip and the gear icons (`hudLive`).
+ */
 export function layoutHpBar(insets: HudInsets, k: number, out: HudRect): HudRect {
   out.x = (HP_MARGIN + insets.left - 2) * k;
   out.y = (HP_MARGIN + hudBandTop(insets.top) - 2) * k;
-  out.w = (HP_BAR_W + 4) * k;
-  out.h = (HP_BAR_H + 4) * k;
+  out.w = Math.max(HP_BAR_W + 4, hudLive.hpPlateW) * k;
+  out.h = (2 + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT) * k;
   return out;
 }
 
@@ -167,8 +217,8 @@ export function layoutWaveLine(width: number, insets: HudInsets, k: number, out:
   const pingLeft = pingButtonLeft(width, insets, k);
   out.x = left;
   out.w = Math.max(0, Math.min(reserve, pingLeft - gap - left));
-  out.y = (WAVE_TOP_PX + hudBandTop(insets.top)) * k;
-  out.h = WAVE_TEXT_PX * LINE_HEIGHT * k;
+  out.y = (WAVE_TOP_PX - WAVE_PLATE_PAD_Y + hudBandTop(insets.top)) * k; // Story 9.7a: the wave plate
+  out.h = (WAVE_TEXT_PX * LINE_HEIGHT + 2 * WAVE_PLATE_PAD_Y) * k;
   return out;
 }
 

@@ -215,7 +215,8 @@ development_status:
   9-4-zombie-and-behemoth-animations: backlog  # attack + death animations of the zombies; proposal pick first (its Behemoth part moved to 9.15, 2026-11-26)
   9-5-gore-and-dismemberment: backlog  # photoreal via proposal pick; depends on 10.1 (gore setting)
   9-6-effects: done  # RE-BASED 2026-11-28 (correct-course photoreal FX): the effects FOUNDATION (FX atlases, loader/fallback, fxKit, one ?fx=low source, perf harness); first of the group-5 stories
-  9-7-ui-art: backlog  # photoreal via proposal pick, from Lumen LF5
+  9-7-ui-art: in-progress  # photoreal via proposal pick, from Lumen LF5; page 1 (in-play HUD) = 9-7a
+  9-7a-in-play-hud-h1: in-progress  # H1 Lumen field plates (designer 2026-11-29)
   9-8-ambience-and-audio-buses: backlog  # shrunk (readiness Q2): 3 buses, Breakdown loop, rain beds, 10.1 volumes; depends on 10.1
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: backlog

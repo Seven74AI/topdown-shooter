@@ -1,6 +1,7 @@
 import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
 import { LOOT_ATLAS, LOOT_BADGE_FRAME } from "../render/city/lootBagAtlas";
-import { BANNER_TEXT_PX, HP_BAR_H, HP_BAR_W, HP_MARGIN, HP_TEXT_PX, LINE_HEIGHT, MONEY_GAP_PX, MONEY_TEXT_PX, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_HP_TEXT, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, hpRowText, layoutBanner, reportHudTextWidths } from "./hudTopLayout";
+import { BANNER_TEXT_PX, HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
+import { DISC_CONS, DISC_SHOP, DISC_SWAP, FIXED_FRAME_PAD, FIXED_MENU, FIXED_READY, FIXED_READY_ON, FRAME_PX, H1, H1_FONT, HUD_PLATES, PlateView, SLICE_ACID, SLICE_BADGE, SLICE_BURN, SLICE_PLATE, SLICE_PLATE_PLAIN, SLICE_TAG, WEAPON_ICON_FRAME_H, WEAPON_ICON_FRAME_W, ensureHudPlates, hudWeaponFrame } from "../render/city/hudPlates";
 import { layoutBossBar } from "./bossBar";
 import { PingHud } from "./PingHud"; // Story 8.7
 import * as Phaser from "phaser";
@@ -19,6 +20,7 @@ import {
   READY_BUTTON_H_CSS_PX,
   READY_BUTTON_W_CSS_PX,
   BUILD_COUNT_TEXT_CSS_PX,
+  SHOP_CHIP_CSS_PX,
   BUILD_PANEL_PAD_CSS_PX,
   BUILD_PRICE_TEXT_CSS_PX,
   BUILD_TILE_CSS_PX,
@@ -58,8 +60,8 @@ import { MATE_ARROW_CSS_PX, MATE_ARROW_MARGIN_CSS_PX, MATE_ARROW_OUTLINE_CSS_PX,
 import { pulseAlpha, pulseScale } from "../render/pulse";
 import { PerfOverlay } from "../debug/PerfOverlay";
 import { FIRE_POP_POOL, FIRE_POP_RISE_PX, PopPool, fireDamageLabel } from "../render/burnCue";
-import { ATLAS_FX, FX_EDGE, FX_TIER_MARKS, FX_TIER_SCALE, ensureAtlases } from "../render/city/spriteAtlas";
-import { GEAR_ICON_CSS_PX, GEAR_ICON_FRAME_PX, GEAR_ICON_TEXTURE, ensureGearIcons, gearIconFramesFor } from "../render/city/gearIcons";
+import { ATLAS_FX, FX_EDGE, ensureAtlases } from "../render/city/spriteAtlas";
+import { GEAR_ICON_FRAME_PX, GEAR_ICON_TEXTURE, ensureGearIcons, gearIconFramesFor } from "../render/city/gearIcons";
 import { RIGHT_BUTTON_CSS_PX, layoutRightButtons, layoutRowAboveCluster, newRightButtonsLayout } from "./consumableButton";
 import { CONSUMABLE_ICON_CSS_PX, CONSUMABLE_ICON_FRAMES, CONSUMABLE_ICON_TEXTURE, ensureConsumableIcons } from "../render/city/consumableIcons";
 import { barPx, cinemaTapPasses, filterHud, type CameraFiltered } from "./cinemaHud";
@@ -84,10 +86,7 @@ const MENU_DEPTH = 1001;
 const HP_BG = 0x000000;
 const HP_HIGH = 0x4caf50;
 const HP_LOW = 0xe53935;
-/** Story 4.8: the HP line's colour while burning. */
-const BURNING_TEXT = "#ffa060";
-/** Story 5.6: the HP line's colour and the screen-edge glow while in acid (green, never the fire orange). */
-const ACID_TEXT = "#b6ff5a";
+/** Story 5.6: the screen-edge glow while in acid (green, never the fire orange; 9.7a: the HP plate shows an Acid chip). */
 const ACID_GLOW_COLOR = 0x7cff28;
 /** Story 5.8: the gas slow's edge tint (lighter, yellower than acid: slowed, not hurt). */
 const GAS_GLOW_COLOR = 0xd8ec7a;
@@ -104,16 +103,38 @@ const EDGE_GLOW_COLOR = 0xff5a14;
 const EDGE_GLOW_BAND = 0.16;
 const EDGE_GLOW_DEPTH = -1;
 /** Weapon panel (bottom-right), CSS px × dpr. */
-const AMMO_TEXT_PX = 18;
+/** Story 9.7a (H1): plates under depth-0 HUD objects (above the burning edge glow at -1). */
+const PLATE_DEPTH = -0.5;
+/** The H1 texts (CSS px; ≥ 14, AC 4): HP label / number, money, weapon name, ammo numerals, other line. */
+const HP_LABEL_PX = 14;
+const HP_NUM_PX = 19;
+const MONEY_H1_PX = 18;
+const WPN_NAME_PX = 14;
+const AMMO_TEXT_PX = 24;
 const OTHER_TEXT_PX = MIN_TEXT_CSS_PX;
+const TILE_PRICE_H1_PX = 15;
+/** The HP plate (CSS px): its height fills the HP block (`layoutHpBlock`), the number row's centre, the 9 px bar's top. */
+const HP_PLATE_H = 40;
+const HP_ROW_Y = 13;
+const HP_BAR_Y = 26;
+const HP_BAR_H1 = 9;
+/** HP per bar segment (the pick: "HP bar in 25 HP segments"). */
+const HP_SEGMENT = 25;
+/** The weapon plate (CSS px): 206 × 46 at least, its right edge 16 px and bottom 24 px inside the safe area. */
+const WPN_PLATE_W = 206;
+const WPN_PLATE_H = 46;
+const WPN_RIGHT_CSS = 16;
+const WPN_ICON_W = 58;
+const WPN_TEXT_X = 72;
+const MAG_BAR_COLOR = 0xc9ced4;
+const SWAP_BAR_COLOR = 0xf5c542;
+const H1_WHITE_TINT = 0xffffff;
 const AMMO_MARGIN = 24;
-/** Swap (FR5) and Story 5.12's consumable button: 64 × 64 CSS px, placed by `layoutRightButtons` (consumableButton.ts). */
+
 /** Story 5.12: the consumable button's count badge (CSS px) and its pending / greyed looks. */
-const CONS_COUNT_PX = 16;
+const CONS_COUNT_PX = 14;
 const CONS_PENDING_ALPHA = 0.5;
 const CONS_GREY_ALPHA = 0.4;
-const RELOAD_BAR_W = 120;
-const RELOAD_BAR_H = 6;
 /** Story 5.4: the fuel bar of a flame weapon (orange, under the fuel percent). */
 const FUEL_BAR_COLOR = 0xff8a2a;
 /** Wave panel (top-center) and banner. */
@@ -153,23 +174,15 @@ const NAME_COLOR = "#ffffff";
 /** Story 5.24 (D7): a teammate ghost's label ("Bo · Auto-turret"), CSS px × dpr, in the sender's colour. */
 const GHOST_LABEL_PX = 12;
 const GHOST_LABEL_STROKE_PX = 3;
-/** Story 2.11: ☰ (three white bars on a dark square), and the toast line under the status line. */
-const MENU_BAR_W_FRAC = 0.5;
-const MENU_BAR_H_PX = 3;
-const MENU_BAR_GAP_PX = 6;
-const MENU_BG = 0x000000;
-const MENU_BG_ALPHA = 0.35;
-const MENU_RADIUS_PX = 8;
-const MENU_BAR_COLOR = 0xffffff;
+/** The toast line under the status line (Story 2.11; 9.7a: ☰ is a baked H1 plate, `hudPlates.ts`). */
 const TOAST_TEXT_PX = 18;
 /** The toast line's colour (Story 7.12: a loot find takes the finder's slot colour instead). */
 const TOAST_COLOR = "#ffffff";
-/** Story 3.1: the Ready button (dark when not Ready, green with ✓ when Ready). */
-const READY_TEXT_PX = 20;
+/** Story 3.1: Ready (9.7a: the H1 plate, `hudPlates.ts`; its accent line green with ✓ when Ready); the radius / colours below serve the hand cluster and tiles. */
+const READY_TEXT_PX = 22;
 const READY_RADIUS_PX = 12;
 const READY_BG = 0x000000;
 const READY_BG_ALPHA = 0.5;
-const READY_ON = 0x2e7d32;
 const READY_BORDER = 0xffffff;
 const READY_BORDER_PX = 2;
 /** Story 3.4 / 5.15: the hand cluster (⟳, Place, ✕: round, bottom right) and the hint line. */
@@ -247,8 +260,7 @@ const BAR_CLOSED = 2;
 const BAR_OPEN = 3;
 /** Story 10.10: Build / Close's icon box (centred `TILE_ICON_Y_PX` down), label size; the Shop chip's glyph; the ↻ "again" mark. */
 const BUILD_ICON_PX = 11;
-const BUILD_LABEL_PX = 13;
-const SHOP_CHIP_GLYPH_PX = 22;
+const BUILD_LABEL_PX = 14;
 const AGAIN_R_PX = 10;
 const AGAIN_GLYPH_PX = 13;
 const BADGE_PAD_X_PX = 6;
@@ -311,7 +323,22 @@ export class HudScene extends Phaser.Scene {
   private router!: InputRouter;
   private stickRadiusCss = STICK_RADIUS_CSS_PX;
   private hpBar!: Phaser.GameObjects.Graphics;
+  /** Story 9.7a (H1): the HP plate's "HP", number and "/ max", and its status chip (Burning / Acid). */
+  private hpLabel!: Phaser.GameObjects.Text;
   private hpText!: Phaser.GameObjects.Text;
+  private hpMaxText!: Phaser.GameObjects.Text;
+  private hpChipText!: Phaser.GameObjects.Text;
+  private hpPlate!: PlateView;
+  private burnChip!: PlateView;
+  private acidChip!: PlateView;
+  private moneyPlate!: PlateView;
+  private wavePlate!: PlateView;
+  private waveTail!: Phaser.GameObjects.Text;
+  private waveSep!: Phaser.GameObjects.Image;
+  private shownWavePlate = "";
+  /** Every Oswald text with its CSS size and letter spacing (re-sized on resize, redrawn once the face loads). */
+  private readonly h1Texts: { t: Phaser.GameObjects.Text; px: number; ls: number }[] = [];
+  private createGen = 0;
   /** Story 5.11: pooled gear icons beside the HP text (one per gear item; redrawn on a change only). */
   private readonly gearIcons: Phaser.GameObjects.Image[] = [];
   private readonly gearFrames: string[] = [];
@@ -329,14 +356,22 @@ export class HudScene extends Phaser.Scene {
   /** Story 5.1: "▶ NAME" / "NAME" left of the U1 tier plate; `ammoText` / `otherText` hold the counts. */
   private ammoNameText!: Phaser.GameObjects.Text;
   private otherNameText!: Phaser.GameObjects.Text;
-  private ammoMark!: Phaser.GameObjects.Image;
-  private otherMark!: Phaser.GameObjects.Image;
+  /** Story 9.7a (H1): the weapon plate (icon, name + roman tag, ammo, magazine bar, RELOAD) and the other weapon's icon. */
+  private wpnPlate!: PlateView;
+  private wpnIcon!: Phaser.GameObjects.Image;
+  private otherIcon!: Phaser.GameObjects.Image;
+  private tagPlate!: PlateView;
+  private tagText!: Phaser.GameObjects.Text;
+  private magText!: Phaser.GameObjects.Text;
+  private barTrack!: Phaser.GameObjects.Image;
+  private barFill!: Phaser.GameObjects.Image;
+  private reloadLabel!: Phaser.GameObjects.Text;
   private shownLevel = -1;
   private shownOtherLevel = -1;
-  private swapBtn!: Phaser.GameObjects.Arc;
-  private swapLabel!: Phaser.GameObjects.Text;
+  private swapBtn!: Phaser.GameObjects.Image;
   /** Story 5.12 (AC 1): the consumable button (pooled circle + CI4 icon + count badge; redrawn on change only). */
-  private consBtn!: Phaser.GameObjects.Arc;
+  private consBtn!: Phaser.GameObjects.Image;
+  private consBadge!: PlateView;
   private consIcon!: Phaser.GameObjects.Image;
   private consCount!: Phaser.GameObjects.Text;
   /** Story 5.12 review L7: what the button shows (compared field by field: no string built per frame). */
@@ -345,7 +380,7 @@ export class HudScene extends Phaser.Scene {
   private shownConsLook = -1;
   /** The build bar was up at the last layout (the button then sits above the grid). */
   private consAboveBar = false;
-  private menuBtn!: Phaser.GameObjects.Graphics;
+  private menuBtn!: Phaser.GameObjects.Image;
   /** Story 8.7: the ping button and its wheel. */
   private pingHud!: PingHud;
   private readonly waveFit = { x: 0, scale: 1, compact: false };
@@ -361,7 +396,7 @@ export class HudScene extends Phaser.Scene {
   private shownToastBoss = false;
   private shownToast = "";
   /** Story 3.1: the Ready button (a Graphics redrawn on change only) and its label. */
-  private readyBtn!: Phaser.GameObjects.Graphics;
+  private readyBtn!: Phaser.GameObjects.Image;
   private readyLabel!: Phaser.GameObjects.Text;
   private shownReadyVisible: boolean | null = null;
   /** `readyOn`, count and total folded into one key (redraw only when it changes). */
@@ -378,12 +413,14 @@ export class HudScene extends Phaser.Scene {
   private barPrices: Phaser.GameObjects.Text[] = [];
   private barGlyphs: Phaser.GameObjects.Text[] = [];
   private barCount!: Phaser.GameObjects.Text;
-  private barBadge!: Phaser.GameObjects.Graphics;
+  private barBadge!: PlateView;
+  /** Story 9.7a (H1): the closed cluster's plates — the quick / short-list tiles (T_QUICK, T_SHORT2) and Build. */
+  private readonly tilePlates: PlateView[] = [];
+  private buildPlate!: PlateView;
   private buildBtn!: Phaser.GameObjects.Graphics;
   private buildIcon!: Phaser.GameObjects.Graphics;
   private buildLabel!: Phaser.GameObjects.Text;
-  private shopChip!: Phaser.GameObjects.Graphics;
-  private shopChipGlyph!: Phaser.GameObjects.Text;
+  private shopChip!: Phaser.GameObjects.Image;
   private panelCard!: Phaser.GameObjects.Graphics;
   private panelTitle!: Phaser.GameObjects.Text;
   private againMark!: Phaser.GameObjects.Graphics;
@@ -501,6 +538,8 @@ export class HudScene extends Phaser.Scene {
   private readonly bannerAt = { x: 0, y: 0, w: 0, h: 0 };
   private readonly bannerBoss = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
   private shownWeapon = "";
+  private shownWeaponId = "";
+  private shownOtherId = "";
   private shownAmmo = Number.NaN;
   private shownMag = Number.NaN;
   private shownReloadStep = Number.NaN;
@@ -621,29 +660,26 @@ export class HudScene extends Phaser.Scene {
       .setStrokeStyle(2 * dpr(), STICK_FILL, STICK_RING_ALPHA)
       .setVisible(false);
     this.aimKnob = this.add.circle(0, 0, KNOB_RADIUS_CSS_PX * dpr(), STICK_FILL, KNOB_ALPHA).setVisible(false);
-    this.ammoText = this.add
-      .text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(AMMO_TEXT_PX * dpr())}px`, color: "#ffffff" })
-      .setOrigin(1, 1);
-    this.otherText = this.add
-      .text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(OTHER_TEXT_PX * dpr())}px`, color: "#9aa0a6" })
-      .setOrigin(1, 1);
-    this.ammoNameText = this.add
-      .text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(AMMO_TEXT_PX * dpr())}px`, color: "#ffffff" })
-      .setOrigin(1, 1);
-    this.otherNameText = this.add
-      .text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(OTHER_TEXT_PX * dpr())}px`, color: "#9aa0a6" })
-      .setOrigin(1, 1);
-    // Story 5.1: the U1 plates come from the FX atlas (ensured above for the edge glow); hidden at level I.
-    this.ammoMark = this.add.image(0, 0, ATLAS_FX, FX_TIER_MARKS[2]).setOrigin(1, 0.5).setVisible(false);
-    this.otherMark = this.add.image(0, 0, ATLAS_FX, FX_TIER_MARKS[2]).setOrigin(1, 0.5).setVisible(false);
-    this.swapBtn = this.add
-      .circle(0, 0, (RIGHT_BUTTON_CSS_PX / 2) * dpr(), 0xffffff, 0.14)
-      .setStrokeStyle(2 * dpr(), 0xffffff, 0.5)
-      .setVisible(false);
-    this.swapLabel = this.add
-      .text(0, 0, "⇄", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(28 * dpr())}px`, color: "#ffffff" })
-      .setOrigin(0.5)
-      .setVisible(false);
+    // Story 9.7a (H1 Lumen field plates): the plates atlas and the HUD's Oswald texts (re-registered per create).
+    guardTextures("ensureHudPlates", () => ensureHudPlates(this));
+    this.h1Texts.length = 0;
+    this.tilePlates.length = 0;
+    // The weapon block: one plate (icon, name + roman tag, ammo, magazine bar / RELOAD), the other weapon one dim line above.
+    this.wpnPlate = new PlateView(this, SLICE_PLATE, PLATE_DEPTH);
+    this.wpnIcon = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0.5).setVisible(false);
+    this.otherIcon = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(1, 0.5).setAlpha(0.7).setVisible(false);
+    this.tagPlate = new PlateView(this, SLICE_TAG, 0);
+    this.ammoNameText = this.h1Text(WPN_NAME_PX, "600", H1.white, 1).setOrigin(0, 0.5);
+    this.tagText = this.h1Text(WPN_NAME_PX, "600", H1.white, 0).setOrigin(0.5);
+    this.ammoText = this.h1Text(AMMO_TEXT_PX, "600", H1.white, 0).setOrigin(1, 0.5);
+    this.magText = this.h1Text(MIN_TEXT_CSS_PX, "500", H1.label, 0).setOrigin(1, 0.5);
+    this.otherText = this.h1Text(OTHER_TEXT_PX, "500", H1.label, 0).setOrigin(1, 0.5);
+    this.otherNameText = this.h1Text(OTHER_TEXT_PX, "500", H1.label, 1).setOrigin(1, 0.5);
+    this.barTrack = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0).setTint(0x000000).setAlpha(0.6).setVisible(false);
+    this.barFill = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0).setVisible(false);
+    this.reloadLabel = this.h1Text(MIN_TEXT_CSS_PX, "500", H1.white, 1).setOrigin(1, 0.5);
+    this.shownWeaponHidden = false;
+    this.swapBtn = this.add.image(0, 0, HUD_PLATES, DISC_SWAP).setVisible(false);
     this.buttons = new HudButtons();
     this.insets = { ...safeArea() };
     this.shownSwapVisible = null;
@@ -652,12 +688,10 @@ export class HudScene extends Phaser.Scene {
     });
     // Story 5.12 (AC 1, D5): the consumable button, 16 px left of swap at the same height.
     guardTextures("ensureConsumableIcons", () => ensureConsumableIcons(this));
-    this.consBtn = this.add
-      .circle(0, 0, (RIGHT_BUTTON_CSS_PX / 2) * dpr(), 0xffffff, 0.14)
-      .setStrokeStyle(2 * dpr(), 0xffffff, 0.5)
-      .setVisible(false);
+    this.consBtn = this.add.image(0, 0, HUD_PLATES, DISC_CONS).setVisible(false);
     this.consIcon = this.add.image(0, 0, CONSUMABLE_ICON_TEXTURE, CONSUMABLE_ICON_FRAMES.medkit).setVisible(false);
-    this.consCount = this.add.text(0, 0, "", this.outlinedStyle(CONS_COUNT_PX)).setOrigin(1, 1).setVisible(false);
+    this.consBadge = new PlateView(this, SLICE_BADGE, 0);
+    this.consCount = this.h1Text(CONS_COUNT_PX, "600", H1.white, 0).setOrigin(0.5).setVisible(false);
     this.shownConsFrame = "";
     this.shownConsCount = -1;
     this.shownConsLook = -1;
@@ -666,14 +700,14 @@ export class HudScene extends Phaser.Scene {
       this.model.consumablePressed = true;
     });
     // Story 2.11: ☰ top-right, away from both thumbs (the sticks live in the lower halves).
-    this.menuBtn = this.add.graphics().setDepth(MENU_DEPTH).setVisible(false);
+    this.menuBtn = this.add.image(0, 0, HUD_PLATES, FIXED_MENU).setOrigin(0, 0).setDepth(MENU_DEPTH).setVisible(false);
     this.buttons.set({ id: "menu", x: 0, y: 0, w: 0, h: 0, visible: false }, () => {
       this.model.menuPressed = true;
     });
     this.pingHud = new PingHud(this, this.buttons, this.model); // Story 8.7: left of ☰
     // Story 3.1: Ready, bottom centre (a touch on it never starts a stick). Story 5.16: Shop is a build-bar tile.
-    this.readyBtn = this.add.graphics().setDepth(1001).setVisible(false);
-    this.readyLabel = this.add.text(0, 0, "", this.outlinedStyle(READY_TEXT_PX)).setOrigin(0.5).setDepth(1002).setVisible(false);
+    this.readyBtn = this.add.image(0, 0, HUD_PLATES, FIXED_READY).setOrigin(0, 0).setDepth(1001).setVisible(false);
+    this.readyLabel = this.h1Text(READY_TEXT_PX, "600", H1.white, 3).setOrigin(0.5).setDepth(1002).setVisible(false);
     this.buttons.set({ id: "ready", x: 0, y: 0, w: 0, h: 0, visible: false }, () => {
       this.model.readyPressed = true;
     });
@@ -712,25 +746,28 @@ export class HudScene extends Phaser.Scene {
       this.barIcons.push(this.add.image(0, 0, textureOfFrame(FRAME_WOOD), FRAME_WOOD).setDepth(1002).setVisible(false));
       this.barIconGfx.push(this.add.graphics().setDepth(1002).setVisible(false));
       this.barGlyphs.push(this.add.text(0, 0, "", this.outlinedStyle(TILE_GLYPH_PX)).setOrigin(0.5).setDepth(1002).setVisible(false));
-      this.barPrices.push(this.add.text(0, 0, "", { ...this.outlinedStyle(BUILD_PRICE_TEXT_CSS_PX), fontStyle: "bold" }).setOrigin(0.5).setDepth(1002).setVisible(false));
+      // Story 9.7a (H1): the closed cluster's two tiles (quick, short-list 2nd) are plates with amber Oswald prices; the open panel's cells keep their look (a later 9.7 page).
+      const cluster = s === T_QUICK || s === T_SHORT2;
+      this.barPrices.push((cluster ? this.h1Text(TILE_PRICE_H1_PX, "600", H1.amber, 0) : this.add.text(0, 0, "", { ...this.outlinedStyle(BUILD_PRICE_TEXT_CSS_PX), fontStyle: "bold" })).setOrigin(0.5).setDepth(1002).setVisible(false));
+      if (cluster) this.tilePlates[s - T_QUICK] = new PlateView(this, SLICE_PLATE, 1000.5);
       this.buttons.set({ id: TILE_IDS[s] as string, x: 0, y: 0, w: 0, h: 0, visible: false }, () => this.pressTile(s));
     }
     // Story 10.10: Build (Close while the panel is open), the Shop chip above it, the quick tile's ↻ and the count badge.
     this.buildBtn = this.add.graphics().setDepth(1001).setVisible(false);
     this.buildIcon = this.add.graphics().setDepth(1002).setVisible(false);
-    this.buildLabel = this.add.text(0, 0, "Build", { ...this.outlinedStyle(BUILD_LABEL_PX), fontStyle: "bold" }).setOrigin(0.5).setDepth(1002).setVisible(false);
+    this.buildPlate = new PlateView(this, SLICE_PLATE, 1000.5);
+    this.buildLabel = this.h1Text(BUILD_LABEL_PX, "600", H1.white, 1).setText("BUILD").setOrigin(0.5).setDepth(1002).setVisible(false);
     this.buttons.set({ id: "build", x: 0, y: 0, w: 0, h: 0, visible: false }, () => {
       this.model.buildPanelPressed = true; // the GameScene toggles the panel (review 1: not in 5.18's quiet window)
     });
-    this.shopChip = this.add.graphics().setDepth(1001).setVisible(false);
-    this.shopChipGlyph = this.add.text(0, 0, "🛒", this.outlinedStyle(SHOP_CHIP_GLYPH_PX)).setOrigin(0.5).setDepth(1002).setVisible(false);
+    this.shopChip = this.add.image(0, 0, HUD_PLATES, DISC_SHOP).setDepth(1001).setVisible(false);
     this.buttons.set({ id: "shopchip", x: 0, y: 0, w: 0, h: 0, visible: false }, () => {
       if (this.model.buildPick === "") this.model.shopPressed = true; // review L3 (5.16): a building picked this frame wins
     });
     this.againMark = this.add.graphics().setDepth(1003).setVisible(false);
     this.againGlyph = this.add.text(0, 0, "↻", { ...this.outlinedStyle(AGAIN_GLYPH_PX), fontStyle: "bold" }).setOrigin(0.5).setDepth(1004).setVisible(false);
-    this.barBadge = this.add.graphics().setDepth(1003).setVisible(false);
-    this.barCount = this.add.text(0, 0, "", { ...this.outlinedStyle(BUILD_COUNT_TEXT_CSS_PX), fontStyle: "bold" }).setOrigin(1, 0).setDepth(1004).setVisible(false);
+    this.barBadge = new PlateView(this, SLICE_BADGE, 1003);
+    this.barCount = this.h1Text(BUILD_COUNT_TEXT_CSS_PX, "600", H1.white, 0).setOrigin(1, 0).setDepth(1004).setVisible(false);
     // Story 5.21: the action bar (Move · Upgrade · Repair · Sell · ✕; a touch on its buttons never starts a stick).
     this.actBtns.length = 0;
     this.actTexts.length = 0;
@@ -755,10 +792,11 @@ export class HudScene extends Phaser.Scene {
       this.model.undoPressed = true;
     });
     this.layoutButtons();
-    this.reloadBar = this.add.graphics();
-    this.waveText = this.add
-      .text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(WAVE_TEXT_PX * dpr())}px`, color: "#ffffff", align: "center" })
-      .setOrigin(0.5, 0);
+    this.wavePlate = new PlateView(this, SLICE_PLATE, PLATE_DEPTH);
+    this.waveText = this.h1Text(WAVE_TEXT_PX, "600", H1.white, 1.5).setOrigin(0, 0.5);
+    this.waveTail = this.h1Text(WAVE_TEXT_PX, "500", H1.label, 1).setOrigin(0, 0.5);
+    this.waveSep = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0.5).setTint(0xa7aeb6).setVisible(false);
+    this.shownWavePlate = "";
     this.bannerText = this.add
       .text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(BANNER_TEXT_PX * dpr())}px`, color: "#ffffff", fontStyle: "bold", align: "center" }) // Story 4.5: a second line (the decay stage)
       .setOrigin(0.5)
@@ -802,6 +840,10 @@ export class HudScene extends Phaser.Scene {
       );
       this.crosses.push(this.drawCross(this.add.graphics().setVisible(false)));
     }
+    this.hpPlate = new PlateView(this, SLICE_PLATE, PLATE_DEPTH);
+    this.burnChip = new PlateView(this, SLICE_BURN, 0);
+    this.acidChip = new PlateView(this, SLICE_ACID, 0);
+    this.moneyPlate = new PlateView(this, SLICE_PLATE_PLAIN, PLATE_DEPTH);
     this.hpBar = this.add.graphics();
     this.perfOverlay = new PerfOverlay(this); // Story 1.11 (top-right, toggled by ?debug=1 / three-finger tap)
     // Story 12.3: the letterbox and fade above every HUD object; the debug overlay raised above them (AC 12's measure).
@@ -809,28 +851,19 @@ export class HudScene extends Phaser.Scene {
     this.cinemaFade = this.add.rectangle(0, 0, 1, 1, 0x000000, 1).setOrigin(0, 0).setDepth(CINEMA_FADE_DEPTH).setVisible(false);
     this.perfOverlay.gameObject.setDepth(CINEMA_FADE_DEPTH + 1);
     this.cinemaKeep.length = 0;
-    this.cinemaKeep.push(this.cinemaBars, this.cinemaFade, this.perfOverlay.gameObject, this.menuBtn); // review L1: ☰ stays
+    this.cinemaKeep.push(this.cinemaBars, this.cinemaFade, this.perfOverlay.gameObject, this.menuBtn); // review L1: ☰ stays (9.7a: its plate is the one Image)
     this.cinemaHidden = false;
     this.shownBarPx = this.shownBarW = this.shownBarH = -1;
-    this.hpText = this.add.text(0, 0, "", {
-      fontFamily: "system-ui, sans-serif",
-      fontSize: `${Math.round(HP_TEXT_PX * dpr())}px`,
-      color: "#ffffff",
-    });
+    this.hpLabel = this.h1Text(HP_LABEL_PX, "500", H1.label, 1).setOrigin(0, 0.5).setText("HP");
+    this.hpText = this.h1Text(HP_NUM_PX, "600", H1.white, 0).setOrigin(0, 0.5);
+    this.hpMaxText = this.h1Text(HP_LABEL_PX, "500", H1.label, 0).setOrigin(0, 0.5);
+    this.hpChipText = this.h1Text(HP_LABEL_PX, "600", H1.burn, 1).setOrigin(0.5).setVisible(false);
     // Story 3.2: wallet and "+N" pops (Phaser reuses this scene: the old objects died at shutdown).
-    this.moneyText = this.add.text(0, 0, "", this.moneyStyle(MONEY_TEXT_PX)).setVisible(false);
+    this.moneyText = this.h1Text(MONEY_H1_PX, "600", H1.amber, 0).setOrigin(0, 0.5).setVisible(false);
     // Story 6.8 re-review 3 RR3-3: measure the widest wave line / HP text / money line with these very
-    // styles (once per create, before the first frame), so the event arrow's keep-off rects match.
-    {
-      const k = dpr();
-      const wave = this.waveText.setText(WIDEST_WAVE_LINE).width / k;
-      const hp = this.hpText.setText(WIDEST_HP_TEXT).width / k;
-      const money = this.moneyText.setText(WIDEST_MONEY_TEXT).width / k;
-      this.waveText.setText("");
-      this.hpText.setText("");
-      this.moneyText.setText("");
-      reportHudTextWidths(wave, hp, money);
-    }
+    // styles (now, and again once Oswald has loaded: Story 9.7a), so the event arrow's keep-off rects match.
+    this.measureHudText();
+    this.waitForFont();
     this.moneyPops.length = 0;
     for (let i = 0; i < MONEY_POPS; i++) {
       const text = this.add.text(0, 0, "", this.moneyStyle(MONEY_POP_TEXT_PX)).setOrigin(0, 1).setVisible(false);
@@ -996,6 +1029,66 @@ export class HudScene extends Phaser.Scene {
     m.dragDyPx += this.dragOut.dy;
     m.dragged = true;
     if (this.dragOut.began) m.dragBegan = true; // review M2: a new gesture
+  }
+
+  /** Story 9.7a (H1): an Oswald text (`weight` 500 / 600), registered for resize and the font-load redraw. */
+  private h1Text(px: number, weight: string, color: string, ls: number): Phaser.GameObjects.Text {
+    const k = dpr();
+    const t = this.add.text(0, 0, "", { fontFamily: H1_FONT, fontSize: `${Math.round(px * k)}px`, fontStyle: weight, color, letterSpacing: ls * k });
+    this.h1Texts.push({ t, px, ls });
+    return t;
+  }
+
+  /**
+   * Story 6.8 RR3-3 / 9.7a: measures the widest wave plate, HP row content and money text with the HUD's own texts and
+   * reports them (the keep-off reserves), then forces the top band's redraw. Called at create and once Oswald loaded.
+   */
+  private measureHudText(): void {
+    const k = dpr();
+    const wave = this.wavePlateW(WIDEST_WAVE_LINE);
+    this.hpText.setText("9999");
+    this.hpMaxText.setText(" / 9999");
+    this.hpChipText.setText("BURNING");
+    const hp = this.hpLabel.width + 6 * k + this.hpText.width + this.hpMaxText.width + 8 * k + this.hpChipText.width + 12 * k;
+    const money = this.moneyText.setText(WIDEST_MONEY_TEXT).width;
+    this.waveText.setText("");
+    this.waveTail.setText("");
+    this.hpText.setText("");
+    this.hpMaxText.setText("");
+    this.hpChipText.setText("");
+    this.moneyText.setText("");
+    reportHudTextWidths(wave / k, hp / k, money / k);
+    this.shownHp = -1;
+    this.shownMoney = -1;
+    this.shownWave = -1;
+  }
+
+  /**
+   * AC 5: the HUD texts wait for Oswald — kick its load; when it is in, every H1 text is redrawn in it and the reserves
+   * re-measured (the first measure may be the fallback face). A restarted scene's older promise does nothing.
+   */
+  private waitForFont(): void {
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    if (!fonts) return;
+    const gen = ++this.createGen;
+    void Promise.all([fonts.load(`600 16px Oswald`), fonts.load(`500 16px Oswald`)])
+      .catch(() => undefined)
+      .then(() => {
+        if (gen !== this.createGen || !this.sys.isActive()) return;
+        for (const { t } of this.h1Texts) t.updateText();
+        this.measureHudText();
+        this.onResize();
+      });
+  }
+
+  /** The wave plate's width (canvas px, unscaled) for `line`, with its head / tail set on the wave texts. */
+  private wavePlateW(line: string): number {
+    const [head, tail] = splitWaveLine(line);
+    const k = dpr();
+    const hw = this.waveText.setText(head).width;
+    const tw = tail === "" ? 0 : this.waveTail.setText(tail).width;
+    if (tail === "") this.waveTail.setText("");
+    return 2 * WAVE_PLATE_PAD_X * k + hw + (tail === "" ? 0 : WAVE_SEP_W * k + tw);
   }
 
   /** White text with a dark outline, readable over the street at any zoom (Story 2.8). */
@@ -1167,8 +1260,8 @@ export class HudScene extends Phaser.Scene {
     const y = l.swapY;
     const rect = this.buttons.get("swap");
     if (rect) Object.assign(rect, { x, y, w: size, h: size });
-    this.swapBtn.setRadius(size / 2).setPosition(x + size / 2, y + size / 2);
-    this.swapLabel.setFontSize(Math.round(28 * k)).setPosition(x + size / 2, y + size / 2);
+    const disc = size * (1 + (2 * FIXED_FRAME_PAD) / RIGHT_BUTTON_CSS_PX); // the baked disc + its shadow pad
+    this.swapBtn.setPosition(x + size / 2, y + size / 2).setDisplaySize(disc, disc);
     this.layoutConsumableButton();
     this.layoutMenuButton();
     this.pingHud.layout(this.scale.width, this.insets, k, this.scale.height); // Story 8.7 (10.5: the height fits the column)
@@ -1281,10 +1374,11 @@ export class HudScene extends Phaser.Scene {
     const y = l.consY;
     const rect = this.buttons.get("consumable");
     if (rect) Object.assign(rect, { x, y, w: size, h: size });
-    this.consBtn.setRadius(size / 2).setPosition(x + size / 2, y + size / 2);
+    const disc = size * (1 + (2 * FIXED_FRAME_PAD) / RIGHT_BUTTON_CSS_PX);
+    this.consBtn.setPosition(x + size / 2, y + size / 2).setDisplaySize(disc, disc);
     const icon = CONSUMABLE_ICON_CSS_PX * k;
     this.consIcon.setDisplaySize(icon, icon).setPosition(x + size / 2, y + size / 2);
-    this.consCount.setFontSize(Math.round(CONS_COUNT_PX * k)).setPosition(x + size - 2 * k, y + size - 1 * k);
+    this.shownConsCount = -1; // the count badge is re-placed on the next draw
   }
 
   /** Story 5.12 (AC 1, 7): the button's visibility, icon, count and greyed / pending look (touched on change only). */
@@ -1307,14 +1401,23 @@ export class HudScene extends Phaser.Scene {
     this.consBtn.setVisible(show);
     this.consIcon.setVisible(show);
     this.consCount.setVisible(show);
+    this.consBadge.setVisible(show);
     if (!show) return;
     this.consIcon.setFrame(frame as string);
-    this.consCount.setText(`${m.consumableCount}`);
+    // Story 9.7a (H1): the count on a dark pill at the disc's lower right (the page's badge).
+    const k = dpr();
+    const r = this.consBtn.displayWidth / (2 * (1 + (2 * FIXED_FRAME_PAD) / RIGHT_BUTTON_CSS_PX));
+    const bw = Math.max(22 * k, this.consCount.setText(`${m.consumableCount}`).width + 12 * k);
+    const bx = this.consBtn.x + r * 0.69;
+    const by = this.consBtn.y + r * 0.62;
+    this.consBadge.place(bx - bw / 2, by - 10 * k, bw, 20 * k, k);
+    this.consCount.setPosition(bx, by);
     // usable: full; pending: dimmed (AC 7); not usable now (full HP, a throwable in a build phase): greyed.
     const a = look === 1 ? 1 : look === 2 ? CONS_PENDING_ALPHA : CONS_GREY_ALPHA;
     this.consIcon.setAlpha(a);
     this.consCount.setAlpha(a);
-    this.consBtn.setFillStyle(0xffffff, look === 1 ? 0.14 : 0.07).setStrokeStyle(2 * dpr(), 0xffffff, look === 1 ? 0.5 : 0.25);
+    this.consBadge.setAlpha(a);
+    this.consBtn.setAlpha(look === 1 ? 1 : 0.6);
     if (look === 3) this.consIcon.setTint(0x9a9a9a);
     else this.consIcon.clearTint();
   }
@@ -1628,8 +1731,9 @@ export class HudScene extends Phaser.Scene {
     const y = this.scale.height - (READY_BUTTON_BOTTOM_CSS_PX + this.insets.bottom) * k - h;
     const rect = this.buttons.get("ready");
     if (rect) Object.assign(rect, { x, y, w, h });
-    this.readyBtn.setPosition(x, y);
-    this.readyLabel.setFontSize(Math.round(READY_TEXT_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k)).setPosition(x + w / 2, y + h / 2);
+    const pad = FIXED_FRAME_PAD * k; // Story 9.7a: the baked H1 plate (+ its shadow pad)
+    this.readyBtn.setPosition(x - pad, y - pad).setDisplaySize(w + 2 * pad, h + 2 * pad);
+    this.readyLabel.setPosition(x + w / 2, y + h / 2 - 2 * k);
     this.shownReadyKey = -1; // redraw at the new size
   }
 
@@ -1644,18 +1748,11 @@ export class HudScene extends Phaser.Scene {
     const h = this.scale.height;
     const c = layoutBuildCluster(w, h, this.insets.right, this.insets.bottom, k, this.cluster);
     const p = layoutBuildPanel(w, h, this.insets.right, this.insets.bottom, k, this.panel, this.insets.top);
-    this.buildLabel.setFontSize(Math.round(BUILD_LABEL_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.75));
     const chipRect = this.buttons.get("shopchip");
     if (chipRect) Object.assign(chipRect, { x: c.chipX, y: c.chipY, w: c.chip, h: c.chip });
     const r = c.chip / 2;
-    this.shopChip
-      .clear()
-      .fillStyle(READY_BG, READY_BG_ALPHA)
-      .fillCircle(r, r, r)
-      .lineStyle(TILE_BORDER_PX * 1.4 * k, SHOP_BORDER, 1)
-      .strokeCircle(r, r, r - TILE_BORDER_PX * 0.7 * k)
-      .setPosition(c.chipX, c.chipY);
-    this.shopChipGlyph.setFontSize(Math.round(SHOP_CHIP_GLYPH_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.5)).setPosition(c.chipX + r, c.chipY + r);
+    const disc = c.chip * (1 + (2 * FIXED_FRAME_PAD) / SHOP_CHIP_CSS_PX); // Story 9.7a: the amber-ringed H1 disc with the cart
+    this.shopChip.setPosition(c.chipX + r, c.chipY + r).setDisplaySize(disc, disc);
     const ar = AGAIN_R_PX * k;
     this.againMark
       .clear()
@@ -1676,10 +1773,9 @@ export class HudScene extends Phaser.Scene {
       .setFontSize(Math.round(PANEL_TITLE_PX * k))
       .setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.75))
       .setPosition(p.cardX + (BUILD_PANEL_PAD_CSS_PX + 2) * k, p.headerY);
-    this.barCount.setFontSize(Math.round(BUILD_COUNT_TEXT_CSS_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.75));
     for (let s = 0; s < TILE_COUNT; s++) {
       (this.barGlyphs[s] as Phaser.GameObjects.Text).setFontSize(Math.round(TILE_GLYPH_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k));
-      (this.barPrices[s] as Phaser.GameObjects.Text).setFontSize(Math.round(BUILD_PRICE_TEXT_CSS_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.75));
+      if (s !== T_QUICK && s !== T_SHORT2) (this.barPrices[s] as Phaser.GameObjects.Text).setFontSize(Math.round(BUILD_PRICE_TEXT_CSS_PX * k)).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * k * 0.75)); // 9.7a: the cluster's two are H1 texts (resized with them)
     }
     this.barSlotsDirty = true; // tiles re-placed and icons re-fitted at the new size
     this.shownBarKey = -1;
@@ -1734,7 +1830,9 @@ export class HudScene extends Phaser.Scene {
         const slot = this.tileSlot[s] as number;
         const on = slot !== SLOT_EMPTY;
         this.buttons.setVisible(TILE_IDS[s] as string, on);
-        (this.barTiles[s] as Phaser.GameObjects.Graphics).setVisible(on);
+        const plate = s >= T_QUICK ? this.tilePlates[s - T_QUICK] : undefined; // Story 9.7a: the cluster's tiles are H1 plates
+        (this.barTiles[s] as Phaser.GameObjects.Graphics).setVisible(on && !plate);
+        plate?.setVisible(on);
         (this.barPrices[s] as Phaser.GameObjects.Text).setVisible(on);
         (this.barGlyphs[s] as Phaser.GameObjects.Text).setVisible(on && slot < 0);
         const framed = slot >= 0 && hasBarImage((m.buildItems[slot] as BuildTile).id);
@@ -1749,7 +1847,7 @@ export class HudScene extends Phaser.Scene {
       this.buildLabel.setVisible(build);
       this.buttons.setVisible("shopchip", chip);
       this.shopChip.setVisible(chip);
-      this.shopChipGlyph.setVisible(chip);
+      if (!build) this.buildPlate.setVisible(false);
       const again = mode === BAR_CLOSED && (this.tileSlot[T_QUICK] as number) >= 0;
       this.againMark.setVisible(again);
       this.againGlyph.setVisible(again);
@@ -1777,6 +1875,16 @@ export class HudScene extends Phaser.Scene {
       if (slot === SLOT_EMPTY) continue;
       const st = slot >= 0 ? tileState(m.buildOwned, m.buildCap, m.money, (m.buildItems[slot] as BuildTile).price) : 0;
       const a = st !== 0 ? TILE_DIM_ALPHA : 1;
+      const plate = s >= T_QUICK ? this.tilePlates[s - T_QUICK] : undefined;
+      if (plate) {
+        // Story 9.7a (H1): the plate dims like the old tile; the price is amber (red-ish when I can't pay it).
+        plate.setAlpha(a);
+        (this.barPrices[s] as Phaser.GameObjects.Text).setAlpha(a);
+        (this.barIcons[s] as Phaser.GameObjects.Image).setAlpha(a);
+        (this.barIconGfx[s] as Phaser.GameObjects.Graphics).setAlpha(a);
+        if (slot >= 0) (this.barPrices[s] as Phaser.GameObjects.Text).setColor(st & TILE_SHORT ? TILE_PRICE_SHORT : H1.amber);
+        continue;
+      }
       const g = (this.barTiles[s] as Phaser.GameObjects.Graphics).clear();
       g.fillStyle(READY_BG, slot === SLOT_SHOP ? READY_BG_ALPHA : TILE_BG_ALPHA).fillRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
       g.lineStyle(TILE_BORDER_PX * k, slot === SLOT_SHOP ? SHOP_BORDER : READY_BORDER, TILE_BORDER_ALPHA).strokeRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
@@ -1793,15 +1901,9 @@ export class HudScene extends Phaser.Scene {
     }
     // The badge on Build's top-right corner (BU-3: on the corner tile): a dark pill behind the count.
     const c = this.cluster;
-    const bw = count.width + 2 * BADGE_PAD_X_PX * k;
     const bh = BADGE_H_PX * k;
-    this.barBadge
-      .clear()
-      .fillStyle(READY_BG, 0.85)
-      .fillRoundedRect(0, 0, bw, bh, bh / 2)
-      .lineStyle(TILE_BORDER_PX * k, READY_BORDER, TILE_BORDER_ALPHA)
-      .strokeRoundedRect(0, 0, bw, bh, bh / 2)
-      .setPosition(c.badgeX - bw, c.badgeY);
+    const bw = Math.max(bh, count.width + 2 * BADGE_PAD_X_PX * k);
+    this.barBadge.place(c.badgeX - bw, c.badgeY, bw, bh, k); // Story 9.7a: the H1 count pill
     count.setOrigin(1, 0.5).setPosition(c.badgeX - BADGE_PAD_X_PX * k, c.badgeY + bh / 2);
   }
 
@@ -1823,8 +1925,12 @@ export class HudScene extends Phaser.Scene {
     this.buildIcon.setPosition(x + t / 2, y + TILE_ICON_Y_PX * k * f);
     this.buildLabel.setPosition(x + t / 2, y + TILE_PRICE_Y_PX * k * f);
     const g = this.buildBtn.clear();
-    g.fillStyle(READY_BG, READY_BG_ALPHA).fillRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
-    g.lineStyle(TILE_BORDER_PX * 1.4 * k, READY_BORDER, 0.95).strokeRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
+    // Story 9.7a (H1): Build on the closed cluster is a plate; Close (the open panel's 9th cell, a later 9.7 page) keeps its tile.
+    this.buildPlate.setVisible(!close);
+    if (close) {
+      g.fillStyle(READY_BG, READY_BG_ALPHA).fillRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
+      g.lineStyle(TILE_BORDER_PX * 1.4 * k, READY_BORDER, 0.95).strokeRoundedRect(0, 0, t, t, TILE_RADIUS_PX * k);
+    } else this.buildPlate.place(x, y, t, t, k);
     const s = BUILD_ICON_PX * k;
     const ic = this.buildIcon.clear().lineStyle(3 * k, 0xf4f4f2, 1);
     if (close) {
@@ -1847,7 +1953,7 @@ export class HudScene extends Phaser.Scene {
       const dy = hy - u * L + u * W;
       ic.fillStyle(0xf4f4f2, 1).fillTriangle(ax, ay, bx, by, cx, cy).fillTriangle(ax, ay, cx, cy, dx, dy);
     }
-    this.buildLabel.setText(close ? "Close" : "Build");
+    this.buildLabel.setText(close ? "CLOSE" : "BUILD");
   }
 
   /**
@@ -1892,6 +1998,7 @@ export class HudScene extends Phaser.Scene {
       const rect = this.buttons.get(TILE_IDS[s] as string);
       if (rect) Object.assign(rect, { x, y, w: t, h: t });
       (this.barTiles[s] as Phaser.GameObjects.Graphics).setPosition(x, y);
+      if (s >= T_QUICK) this.tilePlates[s - T_QUICK]?.place(x, y, t, t, k);
       const cx = x + t / 2;
       const cy = y + TILE_ICON_Y_PX * k * f;
       const price = (this.barPrices[s] as Phaser.GameObjects.Text).setPosition(cx, y + TILE_PRICE_Y_PX * k * f);
@@ -1944,17 +2051,10 @@ export class HudScene extends Phaser.Scene {
     const key = (m.readyOn ? 1 : 0) + m.readyCount * 2 + m.readyTotal * 64;
     if (key === this.shownReadyKey) return;
     this.shownReadyKey = key;
-    const k = dpr();
-    const w = READY_BUTTON_W_CSS_PX * k;
-    const h = READY_BUTTON_H_CSS_PX * k;
-    const g = this.readyBtn;
-    g.clear();
-    if (m.readyOn) g.fillStyle(READY_ON, 1);
-    else g.fillStyle(READY_BG, READY_BG_ALPHA);
-    g.fillRoundedRect(0, 0, w, h, READY_RADIUS_PX * k);
-    g.lineStyle(READY_BORDER_PX * k, READY_BORDER, 0.9).strokeRoundedRect(0, 0, w, h, READY_RADIUS_PX * k);
+    // Story 9.7a (H1): the plate with its amber accent line (green while I'm ready: the old green "on").
+    this.readyBtn.setFrame(m.readyOn ? FIXED_READY_ON : FIXED_READY);
     const count = m.readyTotal > 1 ? `  ${m.readyCount}/${m.readyTotal}` : "";
-    this.readyLabel.setText(`${m.readyOn ? "Ready ✓" : "Ready"}${count}`);
+    this.readyLabel.setText(`${m.readyOn ? "READY ✓" : "READY"}${count}`);
   }
 
   /** ☰: 48 × 48 CSS px, 12 px inside the safe area at the top-right; redrawn on layout only. */
@@ -1966,17 +2066,9 @@ export class HudScene extends Phaser.Scene {
     const y = (MENU_BUTTON_INSET_CSS_PX + hudBandTop(safe.top)) * k;
     const rect = this.buttons.get("menu");
     if (rect) Object.assign(rect, { x, y, w: size, h: size });
-    const g = this.menuBtn;
-    g.clear();
-    g.fillStyle(MENU_BG, MENU_BG_ALPHA).fillRoundedRect(0, 0, size, size, MENU_RADIUS_PX * k);
-    const barW = size * MENU_BAR_W_FRAC;
-    const barH = MENU_BAR_H_PX * k;
-    const gap = MENU_BAR_GAP_PX * k;
-    const bx = (size - barW) / 2;
-    const by = size / 2 - barH / 2;
-    g.fillStyle(MENU_BAR_COLOR, 1);
-    for (let i = -1; i <= 1; i++) g.fillRect(bx, by + i * (gap + barH), barW, barH);
-    g.setPosition(x, y);
+    // Story 9.7a (H1): the baked plate with its three bars (+ the shadow pad round the 48 px rect).
+    const pad = FIXED_FRAME_PAD * k;
+    this.menuBtn.setPosition(x - pad, y - pad).setDisplaySize(size + 2 * pad, size + 2 * pad);
   }
 
   private onResize(): void {
@@ -1987,13 +2079,13 @@ export class HudScene extends Phaser.Scene {
     this.moveKnob.setRadius(KNOB_RADIUS_CSS_PX * dpr());
     this.aimBase.setRadius(r);
     this.aimKnob.setRadius(KNOB_RADIUS_CSS_PX * dpr());
-    this.ammoText.setFontSize(Math.round(AMMO_TEXT_PX * dpr()));
-    this.otherText.setFontSize(Math.round(OTHER_TEXT_PX * dpr()));
-    this.ammoNameText.setFontSize(Math.round(AMMO_TEXT_PX * dpr()));
-    this.otherNameText.setFontSize(Math.round(OTHER_TEXT_PX * dpr()));
+    // Story 9.7a: every H1 text at the new scale (size and letter spacing).
+    {
+      const k = dpr();
+      for (const { t, px, ls } of this.h1Texts) t.setFontSize(Math.round(px * k)).setLetterSpacing(ls * k);
+    }
     this.layoutButtons();
     this.shownOther = "";
-    this.waveText.setFontSize(Math.round(WAVE_TEXT_PX * dpr()));
     this.bannerText.setFontSize(Math.round(BANNER_TEXT_PX * dpr()));
     this.shownWave = -1;
     this.shownBanner = ""; // re-center the banner
@@ -2002,10 +2094,8 @@ export class HudScene extends Phaser.Scene {
     for (const t of this.names) t.setFontSize(Math.round(NAME_TEXT_PX * dpr())).setStroke(NAME_STROKE, Math.round(NAME_STROKE_PX * dpr()));
     for (const t of this.ghostLabels) t.setFontSize(Math.round(GHOST_LABEL_PX * dpr())).setStroke(NAME_STROKE, Math.round(GHOST_LABEL_STROKE_PX * dpr())); // Story 5.24
     this.shownWeapon = "";
-    this.hpText.setFontSize(Math.round(HP_TEXT_PX * dpr()));
     this.shownHp = -1; // force a redraw at the new scale
     this.shownGearMask = -1;
-    this.moneyText.setFontSize(Math.round(MONEY_TEXT_PX * dpr())).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * dpr() * 0.75));
     this.shownMoney = -1;
     for (const pop of this.moneyPops) {
       pop.text.setFontSize(Math.round(MONEY_POP_TEXT_PX * dpr())).setStroke(TEXT_STROKE, Math.round(TEXT_STROKE_PX * dpr() * 0.75));
@@ -2018,7 +2108,11 @@ export class HudScene extends Phaser.Scene {
     this.shownToast = "\u0000";
   }
 
-  /** Redraws the health bar only when HP changes (top-left, inside the safe area from Story 1.8 on). */
+  /**
+   * Story 9.7a (H1): the HP plate, redrawn only when what it shows changes — "HP", the number (red-ish under 25 %),
+   * "/ max", the status chip (Burning / Acid), the gear icons at its right end and the bar in 25 HP segments (the HP
+   * colour rule unchanged). The plate grows to fit (min the old bar's 204 px); its width goes to the wave line's fit.
+   */
   private drawHealth(): void {
     const { hp, maxHp, burning, inAcid, gearMask } = this.model;
     // Story 8.2 (AC 4, B11): a waiting late joiner has no survivor yet: no HP row (it would read "0 / 0").
@@ -2026,6 +2120,10 @@ export class HudScene extends Phaser.Scene {
     if (this.hpBar.visible === watching) {
       this.hpBar.setVisible(!watching);
       this.hpText.setVisible(!watching);
+      this.hpLabel.setVisible(!watching);
+      this.hpMaxText.setVisible(!watching);
+      this.hpPlate.setVisible(!watching);
+      this.shownHp = -1; // the chip and the gear follow on the redraw
     }
     if (hp === this.shownHp && maxHp === this.shownMaxHp && burning === this.shownBurning && inAcid === this.shownAcid && gearMask === this.shownGearMask) return;
     this.shownGearMask = gearMask;
@@ -2035,35 +2133,75 @@ export class HudScene extends Phaser.Scene {
     this.shownAcid = inAcid;
     const k = dpr();
     const safe = this.insets;
-    const x = (HP_MARGIN + safe.left) * k;
-    const y = (HP_MARGIN + hudBandTop(safe.top)) * k;
-    const w = HP_BAR_W * k;
-    const h = HP_BAR_H * k;
+    const x = (HP_MARGIN + safe.left - 2) * k;
+    const y = (HP_MARGIN + hudBandTop(safe.top) - 2) * k;
+    const pad = HP_PLATE_PAD_X * k;
+    const rowY = y + HP_ROW_Y * k;
     const frac = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
-    this.hpBar.clear();
-    this.hpBar.fillStyle(HP_BG, 0.6).fillRect(x - 2 * k, y - 2 * k, w + 4 * k, h + 4 * k);
-    this.hpBar.fillStyle(mixColor(HP_LOW, HP_HIGH, frac), 1).fillRect(x, y, w * frac, h);
-    // Story 4.8: "Burning" while the server's fire damage keeps arriving (HP stays the server's, ceil).
-    this.hpText
-      .setText(hpRowText(hp, maxHp, burning, inAcid))
-      .setColor(burning ? BURNING_TEXT : inAcid ? ACID_TEXT : "#ffffff")
-      .setPosition(x, y + h + 4 * k);
-    this.drawGear(this.hpText.x + this.hpText.width + 8 * k, this.hpText.y + this.hpText.height / 2);
+    this.hpLabel.setPosition(x + pad, rowY);
+    let cx = x + pad + this.hpLabel.width + 6 * k;
+    this.hpText.setText(`${Math.ceil(hp)}`).setColor(frac < 0.25 ? H1.lowHp : H1.white).setPosition(cx, rowY);
+    cx += this.hpText.width;
+    this.hpMaxText.setText(` / ${maxHp}`).setPosition(cx, rowY + 0.5 * k);
+    cx += this.hpMaxText.width;
+    // Story 4.8: "Burning" while the server's fire damage keeps arriving; "Acid" in a puddle (HP stays the server's, ceil).
+    const chip = burning ? this.burnChip : this.acidChip;
+    const showChip = (burning || inAcid) && !watching;
+    (burning ? this.acidChip : this.burnChip).setVisible(false);
+    chip.setVisible(showChip);
+    this.hpChipText.setVisible(showChip);
+    if (showChip) {
+      const cw = this.hpChipText.setText(burning ? "BURNING" : "ACID").setColor(burning ? H1.burn : H1.acid).width + 12 * k;
+      chip.place(cx + 8 * k, y + 4 * k, cw, 18 * k, k);
+      this.hpChipText.setPosition(cx + 8 * k + cw / 2, rowY);
+      cx += 8 * k + cw;
+    }
+    const frames = gearIconFramesFor(this.model.gearIds, this.model.gearMask, this.gearFrames);
+    let n = 0;
+    while (!watching && n < this.gearIcons.length && frames[n] !== undefined) n++;
+    const step = HP_GEAR_STEP_CSS_PX * k;
+    const w = Math.max((HP_BAR_W + 4) * k, cx + (n > 0 ? 8 * k + n * step - (step - HP_GEAR_ICON_CSS_PX * k) : 0) + pad - x);
+    const h = HP_PLATE_H * k;
+    this.hpPlate.place(x, y, w, h, k).setVisible(!watching);
+    this.drawGear(x + w - pad, rowY, n);
+    // the bar: dark track, the fill (the HP rule's colour, a shade down its height), a sheen, 25 HP segments
+    const bx = x + pad;
+    const by = y + HP_BAR_Y * k;
+    const bw = w - 2 * pad;
+    const bh = HP_BAR_H1 * k;
+    const col = mixColor(HP_LOW, HP_HIGH, frac);
+    const top = muteColor(col, 0.1);
+    const bot = muteColor(col, 0.35);
+    const g = this.hpBar.clear();
+    g.fillStyle(HP_BG, 0.55).fillRect(bx, by, bw, bh);
+    if (frac > 0) {
+      g.fillGradientStyle(top, top, bot, bot, 1).fillRect(bx, by, bw * frac, bh);
+      g.fillStyle(0xffffff, 0.22).fillRect(bx, by, bw * frac, 2 * k);
+    }
+    if (maxHp > HP_SEGMENT && (bw * HP_SEGMENT) / maxHp >= 4 * k) {
+      g.fillStyle(0x111316, 0.9);
+      for (let s = HP_SEGMENT; s < maxHp; s += HP_SEGMENT) g.fillRect(bx + (bw * s) / maxHp - k, by, 2 * k, bh);
+    }
+    g.lineStyle(k, 0xffffff, 0.12).strokeRect(bx, by, bw, bh);
+    if (Math.abs(w / k - hudLive.hpPlateW) > 0.01) {
+      reportHpPlateWidth(w / k);
+      this.shownWave = -1; // the wave line keeps a band gap right of the plate (`layoutHpBar`)
+    }
   }
 
-  /** Story 5.11 (AC 3, D7): one icon per owned gear item, fixed order, beside the HP text. */
-  private drawGear(x0: number, cy: number): void {
+  /** Story 5.11 (AC 3, D7) / 9.7a: one icon per owned gear item, fixed order, at the HP plate's right end (`right` = the last icon's right edge). */
+  private drawGear(right: number, cy: number, n: number): void {
     const k = dpr();
-    const frames = gearIconFramesFor(this.model.gearIds, this.model.gearMask, this.gearFrames);
-    const size = GEAR_ICON_CSS_PX * k;
+    const size = HP_GEAR_ICON_CSS_PX * k;
+    const step = HP_GEAR_STEP_CSS_PX * k;
     for (let i = 0; i < this.gearIcons.length; i++) {
       const icon = this.gearIcons[i] as Phaser.GameObjects.Image;
-      const frame = frames[i];
-      if (frame === undefined) {
+      const frame = this.gearFrames[i];
+      if (i >= n || frame === undefined) {
         icon.setVisible(false);
         continue;
       }
-      icon.setFrame(frame).setScale(size / GEAR_ICON_FRAME_PX).setPosition(x0 + i * (size + 4 * k), cy).setVisible(true);
+      icon.setFrame(frame).setScale(size / GEAR_ICON_FRAME_PX).setPosition(right - size - (n - 1 - i) * step, cy).setVisible(true);
     }
   }
 
@@ -2074,12 +2212,19 @@ export class HudScene extends Phaser.Scene {
   private drawMoney(): void {
     const m = this.model;
     const k = dpr();
-    if (this.moneyText.text !== "" && this.moneyText.visible === m.watching) this.moneyText.setVisible(!m.watching); // Story 8.2: no "$0" while waiting
+    if (this.moneyText.text !== "" && this.moneyText.visible === m.watching) {
+      this.moneyText.setVisible(!m.watching); // Story 8.2: no "$0" while waiting
+      this.moneyPlate.setVisible(!m.watching);
+    }
     if (m.money !== this.shownMoney) {
       this.shownMoney = m.money;
+      // Story 9.7a (H1): amber on its own plate, 4 px under the HP plate (`layoutMoneyLine`).
       const safe = this.insets;
-      const y = (HP_MARGIN + hudBandTop(safe.top) + HP_BAR_H + 4 + HP_TEXT_PX * LINE_HEIGHT + MONEY_GAP_PX) * k;
-      this.moneyText.setText(`$${m.money}`).setPosition((HP_MARGIN + safe.left) * k, y).setVisible(true);
+      const x = (HP_MARGIN + safe.left - 2) * k;
+      const y = (HP_MARGIN + hudBandTop(safe.top) - 2 + HP_PLATE_H + MONEY_GAP_PX) * k;
+      const h = MONEY_PLATE_H_CSS_PX * k;
+      this.moneyText.setText(`$${m.money}`).setPosition(x + MONEY_PLATE_PAD_X * k, y + h / 2).setVisible(!m.watching);
+      this.moneyPlate.place(x, y, this.moneyText.width + 2 * MONEY_PLATE_PAD_X * k, h, k).setVisible(!m.watching);
     }
     if (m.moneyGain > 0) {
       const pop = this.moneyPops[this.nextMoneyPop] as MoneyPop;
@@ -2356,12 +2501,30 @@ export class HudScene extends Phaser.Scene {
       // Story 3.1: during a build the top line counts down to the next wave.
       // Story 6.14: off the HP bar on small screens (shifted right, shrunk only if it can't fit). Story 8.7 (B3): beside
       // the ping button a line that would drop under 11 px is drawn compact ("Wave 12 · 350 left").
+      // Story 9.7a (H1): the line on its plate in two parts, "WAVE 1 | ZOMBIES 14" (the build countdown's part amber);
+      // the plate is what `fitWaveText` shifts and shrinks.
+      const k = dpr();
       const compact = waveLine(m, true);
-      const compactW = this.waveText.setText(compact).width;
-      const fullW = this.waveText.setText(waveLine(m)).width;
-      const at = fitWaveText(this.scale.width, this.insets, dpr(), fullW, compactW, this.waveFit);
-      if (at.compact) this.waveText.setText(compact);
-      this.waveText.setScale(at.scale).setPosition(at.x, (WAVE_TOP_PX + hudBandTop(this.insets.top)) * dpr());
+      const full = waveLine(m);
+      const compactW = this.wavePlateW(compact);
+      const fullW = this.wavePlateW(full);
+      const at = fitWaveText(this.scale.width, this.insets, k, fullW, compactW, this.waveFit);
+      const pw = (at.compact ? this.wavePlateW(compact) : fullW) * at.scale;
+      const sc = at.scale;
+      const left = at.x - pw / 2;
+      const top = (WAVE_TOP_PX - WAVE_PLATE_PAD_Y + hudBandTop(this.insets.top)) * k;
+      const cy = (WAVE_TOP_PX + hudBandTop(this.insets.top) + (WAVE_TEXT_PX * LINE_HEIGHT) / 2) * k;
+      const hx = left + WAVE_PLATE_PAD_X * k * sc;
+      this.wavePlate.place(left, top, pw, (WAVE_TEXT_PX * LINE_HEIGHT + 2 * WAVE_PLATE_PAD_Y) * k, k).setVisible(true);
+      this.waveText.setScale(sc).setPosition(hx, cy);
+      const tail = this.waveTail.text !== "";
+      const sepX = hx + this.waveText.width * sc + 6 * k * sc;
+      this.waveSep.setPosition(sepX, cy).setDisplaySize(1.5 * k, 14 * k * sc).setVisible(tail);
+      this.waveTail
+        .setScale(sc)
+        .setColor(m.buildSecs >= 0 && !m.voting ? H1.amber : H1.label)
+        .setPosition(sepX + 8 * k * sc, cy)
+        .setVisible(tail);
     }
     if (m.bannerText !== this.shownBanner || m.bannerColor !== this.shownBannerColor || m.bossVisible !== this.shownBannerBoss) {
       this.shownBanner = m.bannerText;
@@ -2420,11 +2583,17 @@ export class HudScene extends Phaser.Scene {
       const a = hidden ? 0 : 1;
       this.ammoText.setAlpha(a);
       this.ammoNameText.setAlpha(a);
-      this.ammoMark.setAlpha(a);
+      this.magText.setAlpha(a);
+      this.tagText.setAlpha(a);
+      this.tagPlate.setAlpha(a);
+      this.wpnPlate.setAlpha(a);
+      this.wpnIcon.setAlpha(a);
+      this.otherIcon.setAlpha(a * 0.7);
       this.otherText.setAlpha(a);
       this.otherNameText.setAlpha(a);
-      this.otherMark.setAlpha(a);
-      this.reloadBar.setAlpha(a);
+      this.barTrack.setAlpha(a * 0.6);
+      this.barFill.setAlpha(a);
+      this.reloadLabel.setAlpha(a);
     }
     // Story 5.12 (main-session decision 2026-11-23): in a build phase the swap sits above the build bar; hidden only while holding.
     const hasOther = m.otherWeaponName !== "" && !m.placementActive && !m.repairOpen && !m.voting && !m.watching && !this.pingHud.wheelOpen && this.barMode() !== BAR_OPEN; // Story 10.10: under the open Build panel; Story 8.2: nor while waiting; Story 8.7: not under the open ping wheel; Story 5.21 (D3): not under the action bar either; Story 6.11: nor in the vote
@@ -2432,7 +2601,6 @@ export class HudScene extends Phaser.Scene {
       this.shownSwapVisible = hasOther; // only touch the registry and objects when it changes
       this.buttons.setVisible("swap", hasOther);
       this.swapBtn.setVisible(hasOther);
-      this.swapLabel.setVisible(hasOther);
     }
     const reloading = m.reloadFrac >= 0;
     const swapping = m.swapFrac >= 0;
@@ -2444,6 +2612,8 @@ export class HudScene extends Phaser.Scene {
       m.otherAmmo === this.shownOtherAmmo &&
       swapStep === this.shownSwapStep &&
       m.weaponName === this.shownWeapon &&
+      m.weaponId === this.shownWeaponId &&
+      m.otherWeaponId === this.shownOtherId &&
       m.weaponLevel === this.shownLevel &&
       m.otherWeaponLevel === this.shownOtherLevel &&
       m.ammo === this.shownAmmo &&
@@ -2455,6 +2625,8 @@ export class HudScene extends Phaser.Scene {
       return; // nothing changed: no string building, no redraw
     }
     this.shownWeapon = m.weaponName;
+    this.shownWeaponId = m.weaponId;
+    this.shownOtherId = m.otherWeaponId;
     this.shownLevel = m.weaponLevel;
     this.shownOtherLevel = m.otherWeaponLevel;
     this.shownOther = m.otherWeaponName;
@@ -2465,51 +2637,77 @@ export class HudScene extends Phaser.Scene {
     this.shownReloadStep = reloadStep;
     this.shownW = this.scale.width;
     this.shownH = this.scale.height;
-    const k = dpr();
-    const safe = this.insets;
-    const x = this.scale.width - (AMMO_MARGIN + safe.right) * k;
-    const y = this.scale.height - (AMMO_MARGIN + safe.bottom) * k - RELOAD_BAR_H * k - 6 * k;
-    // Story 5.4: a flame weapon shows its fuel (percent + an orange bar) instead of a round count.
-    const count = m.ammo < 0 ? "—" : m.fuel ? `Fuel ${m.ammo}%` : `${m.ammo} / ${m.magazine}`;
-    const status = swapping ? "Swapping" : reloading ? "Reloading" : count;
-    this.ammoText.setText(`  ${status}`).setPosition(x, y);
-    this.placeNameAndMark(this.ammoNameText, this.ammoMark, this.ammoText, `▶ ${m.weaponName}`, m.weaponLevel, x, y);
-    const otherCount = m.otherAmmo < 0 ? "—" : m.otherFuel ? `Fuel ${m.otherAmmo}%` : `${m.otherAmmo} / ${m.otherMag}`;
-    const oy = y - this.ammoText.height - 2 * k;
-    this.otherText.setText(hasOther ? `  ${otherCount}` : "").setPosition(x, oy);
-    this.placeNameAndMark(this.otherNameText, this.otherMark, this.otherText, hasOther ? m.otherWeaponName : "", hasOther ? m.otherWeaponLevel : 1, x, oy);
-    this.reloadBar.clear();
-    if (reloading || swapping) {
-      const w = RELOAD_BAR_W * k;
-      const h = RELOAD_BAR_H * k;
-      const by = y + 6 * k;
-      this.reloadBar.fillStyle(0x000000, 0.6).fillRect(x - w, by, w, h);
-      this.reloadBar.fillStyle(swapping ? 0xf5c542 : 0xffffff, 0.9).fillRect(x - w, by, w * progress, h);
-    } else if (m.fuel && m.ammo >= 0) {
-      const w = RELOAD_BAR_W * k;
-      const h = RELOAD_BAR_H * k;
-      const by = y + 6 * k;
-      this.reloadBar.fillStyle(0x000000, 0.6).fillRect(x - w, by, w, h);
-      this.reloadBar.fillStyle(FUEL_BAR_COLOR, 0.95).fillRect(x - w, by, (w * m.ammo) / 100, h);
-    }
+    this.drawWeaponPlate(hasOther, reloading, swapping, progress);
   }
 
   /**
-   * Story 5.1: lays one weapon line out right to left: the count (already at `x`), the U1 tier
-   * plate for `level` (none at I: `hudTierMark`), then the name. Only called when something changed.
+   * Story 9.7a (H1): the weapon block, laid out on change only — one plate at the bottom right (≥ 206 × 46 px, wider for
+   * a long name): the lightened icon, the name and its roman upgrade tag, the ammo numerals (amber under 25 %) over
+   * "/ magazine", and a magazine bar that refills white with RELOAD (amber with SWAP; a flame weapon's fuel in orange).
+   * The other weapon is one dim line above it: icon, name (+ tag), count.
    */
-  private placeNameAndMark(nameText: Phaser.GameObjects.Text, mark: Phaser.GameObjects.Image, count: Phaser.GameObjects.Text, name: string, level: number, x: number, y: number): void {
+  private drawWeaponPlate(hasOther: boolean, reloading: boolean, swapping: boolean, progress: number): void {
+    const m = this.model;
     const k = dpr();
-    let right = x - count.width;
-    const frame = hudTierMark(level) !== "" && name !== "" ? FX_TIER_MARKS[level] : undefined;
-    if (frame) {
-      const h = count.height * 0.72; // the plate sits inside the line height
-      mark.setFrame(frame).setVisible(true);
-      mark.setScale(h / (mark.frame.realHeight || FX_TIER_SCALE));
-      mark.setPosition(right - 2 * k, y - count.height / 2);
-      right -= mark.displayWidth + 6 * k;
-    } else mark.setVisible(false);
-    nameText.setText(name).setPosition(right, y);
+    const safe = this.insets;
+    const right = this.scale.width - (WPN_RIGHT_CSS + safe.right) * k;
+    const bottom = this.scale.height - (AMMO_MARGIN + safe.bottom) * k;
+    const H = WPN_PLATE_H * k;
+    const top = bottom - H;
+    const frame = hudWeaponFrame(m.weaponId, m.weaponLevel);
+    const textX = (frame ? WPN_TEXT_X : HP_PLATE_PAD_X) * k;
+    const nameW = this.ammoNameText.setText(m.weaponName).width;
+    const tier = hudTierMark(m.weaponLevel);
+    const tagW = tier === "" ? 0 : this.tagText.setText(tier).width + 8 * k;
+    const melee = m.ammo < 0;
+    this.ammoText.setText(melee ? "" : `${m.ammo}`);
+    this.magText.setText(melee ? "" : m.fuel ? "% FUEL" : `/ ${m.magazine}`);
+    const ammoW = melee ? 0 : this.ammoText.width + 4 * k + this.magText.width;
+    const W = Math.max(WPN_PLATE_W * k, textX + nameW + (tagW > 0 ? 6 * k + tagW : 0) + 12 * k + ammoW + 10 * k);
+    const x = right - W;
+    this.wpnPlate.place(x, top, W, H, k).setVisible(true);
+    if (frame) this.wpnIcon.setFrame(frame).setPosition(x + 8 * k, top + 23 * k).setDisplaySize(WPN_ICON_W * k, (WPN_ICON_W * k * WEAPON_ICON_FRAME_H) / WEAPON_ICON_FRAME_W);
+    this.wpnIcon.setVisible(frame !== null);
+    this.ammoNameText.setPosition(x + textX, top + 14 * k);
+    this.tagPlate.setVisible(tagW > 0);
+    this.tagText.setVisible(tagW > 0);
+    if (tagW > 0) {
+      const tx = x + textX + nameW + 6 * k;
+      this.tagPlate.place(tx, top + 6 * k, tagW, 16 * k, k);
+      this.tagText.setPosition(tx + tagW / 2, top + 14 * k);
+    }
+    const low = !melee && (m.fuel ? m.ammo < 25 : m.magazine > 0 && m.ammo / m.magazine < 0.25);
+    this.magText.setPosition(x + W - 10 * k, top + 16 * k);
+    this.ammoText.setColor(low ? H1.amber : H1.white).setPosition(x + W - 14 * k - this.magText.width, top + 15 * k);
+    // the bar under the name: the magazine (or fuel), or the reload / swap progress with its word at the right
+    const status = swapping ? "SWAP" : reloading ? "RELOAD" : "";
+    this.reloadLabel.setText(status).setPosition(x + W - 10 * k, top + 35 * k).setVisible(status !== "");
+    const bx = x + textX;
+    const by = top + 33 * k;
+    const bw = Math.max(0, W - textX - (status !== "" ? this.reloadLabel.width + 16 * k : 10 * k));
+    const bh = 4 * k;
+    const bar = status !== "" || !melee;
+    this.barTrack.setVisible(bar);
+    this.barFill.setVisible(bar);
+    if (bar) {
+      const fill = swapping || reloading ? progress : m.fuel ? m.ammo / 100 : m.magazine > 0 ? m.ammo / m.magazine : 0;
+      const colour = swapping ? SWAP_BAR_COLOR : reloading ? H1_WHITE_TINT : m.fuel ? FUEL_BAR_COLOR : MAG_BAR_COLOR;
+      this.barTrack.setPosition(bx, by).setDisplaySize(bw, bh);
+      this.barFill
+        .setTint(colour)
+        .setPosition(bx, by)
+        .setDisplaySize(Math.max(0, Math.min(1, fill)) * bw, bh);
+    }
+    // the other weapon: one dim line above the plate (right-aligned: count, name + tag, icon)
+    const otherCount = m.otherAmmo < 0 ? "" : m.otherFuel ? `${m.otherAmmo}%` : `${m.otherAmmo} / ${m.otherMag}`;
+    const oy = top - 12 * k;
+    this.otherText.setText(hasOther ? otherCount : "").setPosition(right - 6 * k, oy);
+    const otier = hudTierMark(m.otherWeaponLevel);
+    const nameRight = right - 6 * k - (this.otherText.width > 0 ? this.otherText.width + 8 * k : 0);
+    this.otherNameText.setText(hasOther ? (otier === "" ? m.otherWeaponName : `${m.otherWeaponName} ${otier}`) : "").setPosition(nameRight, oy);
+    const oframe = hasOther ? hudWeaponFrame(m.otherWeaponId, m.otherWeaponLevel) : null;
+    if (oframe) this.otherIcon.setFrame(oframe).setPosition(nameRight - this.otherNameText.width - 8 * k, oy).setDisplaySize(36 * k, (36 * k * WEAPON_ICON_FRAME_H) / WEAPON_ICON_FRAME_W);
+    this.otherIcon.setVisible(oframe !== null);
   }
 
   private drawStick(touch: StickTouch | null, base: Phaser.GameObjects.Arc, knob: Phaser.GameObjects.Arc): void {
@@ -2529,6 +2727,16 @@ export class HudScene extends Phaser.Scene {
     base.setPosition(touch.originX, touch.originY).setVisible(true);
     knob.setPosition(touch.originX + dx, touch.originY + dy).setVisible(true);
   }
+}
+
+/** Story 9.7a: `c` moved `m` of the way to its own grey (the page's `hpColor(frac, mute)`). */
+function muteColor(c: number, m: number): number {
+  const r = (c >> 16) & 0xff;
+  const g = (c >> 8) & 0xff;
+  const b = c & 0xff;
+  const grey = (r + g + b) / 3;
+  const f = (v: number): number => Math.round(v + (grey - v) * m);
+  return (f(r) << 16) | (f(g) << 8) | f(b);
 }
 
 /** Story 5.26: a building tile shows an Image (its build icon, else its world-art frame), not the turret/plank Graphics. */

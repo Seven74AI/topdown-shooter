@@ -57,7 +57,7 @@ describe("Story 8.7: pings are wired end to end", () => {
     expect(src).toMatch(/this\.pingHud\.draw\(this\.time\.now, this\.model\.pingSlot\)/);
     expect(src).toMatch(/this\.pingHud\.pointerDown\(this\.buttons\.hit\(p\.x, p\.y, this\.scale\.width\)\)/);
     expect(src.match(/!this\.pingHud\.wheelOpen/g)?.length).toBe(2); // swap + build bar (B5 amended: quick-use stays)
-    expect(src).toMatch(/fitWaveText\(this\.scale\.width, this\.insets, dpr\(\), fullW, compactW, this\.waveFit\)/);
+    expect(src).toMatch(/fitWaveText\(this\.scale\.width, this\.insets, k, fullW, compactW, this\.waveFit\)/);
     expect(src).toMatch(/if \(\(m\.pingArrowSlots & \(1 << slot\)\) !== 0\) \{\s*if \(arrow\.visible\) arrow\.setVisible\(false\);/); // review M2
   });
 

@@ -2531,6 +2531,7 @@ export class GameScene extends Phaser.Scene {
       if (slot.weapon !== this.hudWeaponId) {
         this.hudWeaponId = slot.weapon; // rebuild the label only when the weapon changes
         this.hudModel.weaponName = slot.weapon.replace(/_/g, " ").toUpperCase();
+        this.hudModel.weaponId = slot.weapon; // Story 9.7a: the HUD plate's icon
       }
       this.hudModel.weaponLevel = slot.level; // Story 5.1 (online: the state's level0/level1 via the mirror)
       this.hudModel.fuel = isFlame(stats); // Story 5.4: a fuel bar instead of a round count
@@ -2549,6 +2550,7 @@ export class GameScene extends Phaser.Scene {
         if (other.weapon !== this.hudOtherId) {
           this.hudOtherId = other.weapon;
           this.hudModel.otherWeaponName = other.weapon.replace(/_/g, " ").toUpperCase();
+          this.hudModel.otherWeaponId = other.weapon;
         }
         const otherStats = weaponStats(host.world.balance, other.weapon);
         this.hudModel.otherAmmo = hasMagazine(otherStats) ? other.ammo : isFlame(otherStats) ? fuelPercent(other.ammo, otherStats) : -1;
@@ -2558,6 +2560,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         this.hudOtherId = "";
         this.hudModel.otherWeaponName = "";
+        this.hudModel.otherWeaponId = "";
         this.hudModel.otherWeaponLevel = 1;
       }
       const swapTicks = ticksFor(host.world.balance.player.swapS);
