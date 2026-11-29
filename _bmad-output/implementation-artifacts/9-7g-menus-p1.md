@@ -184,7 +184,7 @@ out ("shows it scrolls").
 | Lobby guest, not ready | Ready amber | Ready amber | yes |
 | Lobby host, a player not ready | Not ready plain, Start disabled ("Waiting for Ready"): no amber | the same (this is `p1-lobby-568`) | yes |
 | Lobby host, can start | (not drawn) | Start amber | yes (AC 1) |
-| Lobby host, not ready himself | (not drawn) | Ready plain, Start disabled: no amber | see L5 |
+| Lobby host, the host not ready | (not drawn) | Ready plain, Start disabled: no amber | see L5 |
 | Evac vote | EXTRACT green / STAY red plates, no amber | the same | yes |
 | Editor | Done amber | Done amber | yes |
 | Progress | Unlock / Train plates with an amber ring, no filled amber | the same (confirm step filled amber; offline greyed) | yes |
