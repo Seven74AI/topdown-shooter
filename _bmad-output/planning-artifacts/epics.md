@@ -3401,7 +3401,7 @@ So that the game feels finished.
 
 **Given** the Results screen, which collects lines from many stories (3.10, 4.4 seed, 6.11, 6.12, 7.2 rewards and rookie bonus, 7.5 Training, 7.6 "Save my progress", 7.7 unlock, 7.11 milestone, 7.12 loot, 10.6 Report a problem, 11.7 city code)
 **When** it is laid out
-**Then** it has one fixed order (outcome and wave → Run rewards → new items and unlocks → per-player kills and money → seed / city code → Report a problem), fits 568 × 320 without overlap (scrolls if needed), and has a layout test like the HUD's
+**Then** it has one fixed order (outcome and wave → per-player kills and money → Run rewards → new items and unlocks → seed / city code → Report a problem; *changed 2026-11-29 by the designer's RS1 team-first pick*), fits 568 × 320 without overlap (scrolls if needed), and has a layout test like the HUD's
 
 ### Story 9.8: Ambience and audio buses
 
