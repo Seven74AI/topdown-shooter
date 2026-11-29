@@ -74,5 +74,15 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   server code. Suspected (unconfirmed): the 2 s PGlite timeout firing under load. NOT labelled flaky (E8-A1). Owner: main
   session (photoreal FX orchestration). Next: force it (an artificially slowed PGlite, or the file run beside CPU burners) to
   get a deterministic repro before any label or timeout change.
+  **Resolved 2026-11-29 (branch `c-red-once-repros`): not flaky, a test-harness race; test-only fix, no timeout change.**
+  Cause: every test calls `openPglite()` and goes straight to a repository call, so the first `db()` (module import, WASM
+  boot, every migration) runs inside that call's 2 s `withDbTimeout`. Measured open + migrate: 1.0–1.5 s idle, 4.5–8.6 s on
+  one core shared with 3 busy loops. The open is mostly synchronous after its imports, so the 2 s timer can only fire at an
+  I/O turn after the 2 s mark (on a loaded box: the cold imports of the file's first test, which is A1). Deterministic
+  repro: the file with `./migrate`'s `migrateDb` delayed 2.1 s by a real timer (`vi.mock`, an I/O turn past the deadline, as
+  a slow cold import gives) → A1 fails with exactly `DbUnavailableError: db accounts.createGuest: timeout`, every time; with
+  the fix all 14 cases pass under the same delay. Not a product bug: production uses PostgreSQL (`db()` resolves at once);
+  in dev a first call during the PGlite open plays unsaved once (P3), as designed. Fix (`deviceTokens.test.ts`): `fresh()`
+  awaits `db()` (opened and migrated) before the test's first repository call.
 
 - **2026-11-28 · D11 sighting again (E8-A1, not labelled flaky):** `RunRoom.reconnect.test.ts` › "downed when dropped → out after the return (F1), mid-wave" red once in the 9.17 builder's gate:fast (branch story-9-17, no server change). 3/3 alone, green in CI. Same owner and rule as D11.
