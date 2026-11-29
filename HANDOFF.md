@@ -86,29 +86,24 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 
 > Please don't implement stories; only deploy and report. On the VPS, read `docs/deploy.md` (the "What runs there right now" part includes what you found), do First-time setup step 2 (back up and freeze the current site) **before** pulling, then `git fetch && git checkout master && git pull --ff-only` in `/root/topdown-shooter`, and follow the doc from the top (it backs up the current setup first, replaces the old `topdown-shooter.service` static site with the Docker Compose stack via `deploy/deploy.sh`, and lists the checks: `https://hordes.sevend.io/api/health` 200, cache headers, `/j/ABCD` 200, a foreign-origin WebSocket refused with 403, two browsers creating and joining a game). If anything fails, use the rollback in the doc. Report every check's result back.
 
-## 7. Next steps for the new session (updated 2026-11-29 06:05 UTC, end of the 9.7 UI art + tidy-up session)
+## 7. Next steps for the new session (updated 2026-11-29 08:30 UTC, handover mid-9.7)
 
-Master CI green at 13f9a8f (PR #61). No PR open. One idle builder session may still be open (session_01CgLgPXGQ9gumxMe7jtv513, "Story 9.7a…", it built 9.7a–c): reuse it for the next HUD story or archive it.
+**2026-11-29 08:35: main session is now session_01CgLgPXGa58NPVQN3eCo1m4** (both builders told to report there). Also running: page 5 menus proposal (session_01CgLgPVFRonmDBjrGdszthX, branch `proposal-9-7-p5`) and page 6 Results proposal (session_01CgLgPTtaQadYhnvqjAVnR7, branch `proposal-9-7-p6`), both docs-only, publishing artifacts for the designer's pick.
 
-**Done in this session (2026-11-29):**
-- **C, tidy-up:** 7.13 Epic 7 leftovers (PR #57: B18/B19 tests, "Wear it" on Results; full review + 2 narrow re-reviews) → **Epic 7 done 13/13**. Red-once tests lagLine, deviceTokens A1, D11 reconnect: deterministic repros, all test-side fixes (PR #58).
-- **B, Story 9.7 UI art** (proposal pages under `docs/art/9-7-hud/`, picks in `docs/art/photoreal-decisions.md` › "UI art (Story 9.7)"):
-  - page 1 in-play HUD → **H1 Lumen field plates** → built 9.7a (PR #59), plus **Ready centred** (designer);
-  - page 2 build mode → **B1 Meaning edge**, steel ✕ → built 9.7b (PR #60);
-  - page 3 messages → **M1 Plate banner** → built 9.7c (PR #61);
-  - page 4 shop cards + gear/consumable icons → proposal S1/S2/S3 published (claude.ai/artifact/CRaHznEVMKo4evv146bezE), **pick pending**.
+**Two builders are RUNNING right now, each in its own cloud session. They report with send_message to their parent: the OLD session (session_01CgLgPWfvV4EpcMQcFkQ9vR), not you.** First thing: send each of them a message with your own session id ("report to session <your id> from now on, this overrides earlier instructions; ack"), or watch their PRs and `list_events`.
+- **9.7d** — session_01CgLgPXGQ9gumxMe7jtv513 (the builder of 9.7a–c), branch `story-9-7d`: layout rules R1 (DANGER marker steps inward past ☰/ping/swap/medkit), R2 (loot line under a centre banner), R3 (one bottom-centre lane for notices), plus **Q1 = A** (gear row under the HP bar when room is short; picture `docs/art/9-7-hud/hpq.html`). Closes the two HUD-overlap entries in deferred-work.
+- **9.7e** — session_01CgLgPTuJZTJvMdKbuXspeH, branch `story-9-7e`: shop cards + gear/consumable icons in **S1 Field plates**, fixes F1–F4, F5 Pistol icon; it will propose wording for **F6** (Tactical flashlight card's empty stat line) → ask the designer.
+When each hands back: fresh light review in its own session → fixes → narrow re-review (max 2 rounds) → merge with a merge commit → mark the story done (docs commit) → check master CI → archive the sessions.
 
-**Waiting on the designer (ask first):**
-1. Page 4 pick: S1 / S2 / S3 (+ yes/no on fixes F1–F4; F6 flashlight card has no stat text; F5 Pistol upgrade icon).
-2. Page 3 layout rules R1 (DANGER marker steps inward past ☰/ping/swap/medkit), R2 (loot line under a centre banner), R3 (one bottom-centre lane for notices): OK?
-3. Q1: HP plate at 568 × 320 with Burning + 4–5 gear (wave line drops to 11.6–12.5 px): A = gear moves under the bar when short (recommended), B = accept.
-4. The five decay-stage lines shipped in 9.7c (builder's wording): OK or edits.
+**Done in the 2026-11-29 session:**
+- **C, tidy-up:** 7.13 (PR #57) → **Epic 7 done 13/13**; red-once tests lagLine / deviceTokens A1 / D11 fixed with deterministic repros (PR #58).
+- **B, Story 9.7 UI art** (pages under `docs/art/9-7-hud/`, every pick in `docs/art/photoreal-decisions.md` › "UI art (Story 9.7)"): page 1 HUD **H1** → 9.7a (PR #59) with **Ready centred**; page 2 build mode **B1**, steel ✕ → 9.7b (PR #60); page 3 messages **M1** → 9.7c (PR #61), rules **R1–R3 OK**, the five decay-stage lines OK; page 4 shop **S1 + F1–F4** → 9.7e (running); Q1 **A** → 9.7d (running).
 
-**Then:** remaining 9.7 pages 5 menus (lobby, vote, editor, unlocks, training) and 6 Results (fixed order + layout test; owns 7.13 L2 and the Rookie-badge overlap); then 9.8 / 9.10 / 9.9 audio pages; then **A: deploy** (overdue: migrations 0008–0010, Epics 9/12/13a, FX, 9.7a–c) and a game night (10.9), then 10.8.
+**Next (B):** 9.7 page 5 menus (lobby, vote, survivor editor, unlocks, training: already Lumen LF5; photoreal pictures/icons) and page 6 Results (one fixed order + layout test; owns deferred 7.13 L2 item name clamped at 568 and the "Rookie bonus × 2" badge over a 7-digit TOTAL). Make each as a proposal page drawn in code (the page kit: `docs/art/9-7-hud/src/hud.ts` + `build.mjs`; real game frames via Playwright with the HUD camera hidden: `window.__game.scene.getScene('Hud').cameras.main.setVisible(false)`; dev cheats panel `button.dev-gear`), ask the designer for a code, then build. Then the audio groups 9.8 / 9.10 / 9.9 (a page of sounds to listen to). **Then A:** deploy (overdue: migrations 0008–0010, Epics 9 / 12 / 13a, FX, 9.7) and a game night (10.9), then 10.8.
 
-Open items with owners: `_bmad-output/implementation-artifacts/deferred-work.md` (new sections "From Story 7.13", "From Story 9.7b", "From Story 9.7c"; RunRoom.ping P4 second sighting).
+Open items with owners: `_bmad-output/implementation-artifacts/deferred-work.md` (new: "From Story 7.13", "From Story 9.7b", "From Story 9.7c", RunRoom.ping P4 second sighting).
 
-Process reminders (AGENTS.md): PRs + CI gate; docs-only straight to master; builders/reviewers in their own cloud sessions with send_message to @parent; fresh review per story, max 2 narrow re-review rounds; check master CI after every merge; archive finished sessions; show visual changes as zoomed side-by-side crops of the same frame.
+Process (AGENTS.md): PRs + CI gate; docs-only straight to master; builders/reviewers in their own cloud sessions; fresh review per story, max 2 narrow re-review rounds (past that the main session checks the fix itself); check master CI after every merge; archive finished sessions; show visual changes as zoomed side-by-side crops of the same frame (send them with SendUserFile).
 
 ## 8–9. Designer preferences and environment gotchas
 
