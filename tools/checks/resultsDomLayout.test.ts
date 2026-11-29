@@ -4,17 +4,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RESULTS_ORDER } from "../../apps/client/src/ui/rewardsModel";
 
 /**
- * Story 7.2 (R9, review L2) → Story 9.7f (RS2, Story 9.7 AC 3: "a layout test like the HUD's"): the Results screen
+ * Story 7.2 (R9, review L2) → Story 9.7f (RS1 team first, Story 9.7 AC 3: "a layout test like the HUD's"): the Results screen
  * measured in a REAL browser at 568×320, 640×360, 800×360, 844×390 and 1920×1080, with and without the 44/21 insets,
  * for the plainest Results (practice solo, wipe in wave 2), the busiest (4 long names, 7-digit money and totals, the
  * rookie bonus, 2 new items + a find with a long name, the unlock hint, District 2, Save my progress, a city code) and
  * the older Story 7.2 cases. Checked on every frame:
- *  - both plates inside the safe area; every element inside its plate (the scrolling regions only horizontally);
+ *  - the plate inside the safe area; every element inside it (the scrolling region only horizontally);
  *  - no two visible texts / buttons / pictures overlap (text boxes from the text itself, clipped to their scroll);
  *  - text ≥ 14 px (F2), every button ≥ 44 × 44;
- *  - the fixed order (left plate top to bottom, then the right plate), and an empty group takes no space;
+ *  - the fixed order (outcome → team → Run rewards → items → seed → Report), and an empty group takes no space;
  *  - 7.13 L2: no item name is clamped or cut; the 7-digit TOTAL is not covered (owned bug: the rookie badge);
- *  - F1: names show ≥ 9 characters on a plate ≥ 270 px wide (568 × 320 without insets).
+ *  - F1: names show ≥ 9 characters.
  *
  * Needs Chromium + Playwright (pre-installed in the cloud sessions, reached through NODE_PATH); without them the test
  * is skipped, never failed. The page is the real client served by Vite in-process; the screen is set through its own
@@ -200,10 +200,14 @@ const MEASURE = `
     const texts = [...document.querySelectorAll(".results.rw *")].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim() !== "") && e.getClientRects().length > 0);
     const minFont = Math.min(...texts.map((e) => parseFloat(getComputedStyle(e).fontSize)));
     const smallButtons = [...document.querySelectorAll(".results.rw button")].map((b) => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5)).map(([b, r]) => b.className + " " + r.width.toFixed(1) + "×" + r.height.toFixed(1));
-    // the fixed order: (plate, y in its content) for each [data-order]
+    // the fixed order: (plate, reading position) for each [data-order] — inside the scroll, its y in the content; a
+    // pinned part under the scroll (the foot) comes after the whole content
     const order = [...document.querySelectorAll(".results.rw [data-order]")].map((el) => {
-      const s = el.closest(".rw-scroll"); const r = el.getBoundingClientRect();
-      return { key: el.dataset.order, col: cards.indexOf(el.closest(".rw-card")), y: r.top + (s ? s.scrollTop : 0) };
+      const card = el.closest(".rw-card"), sc = card.querySelector(".rw-scroll"), r = el.getBoundingClientRect();
+      const inScroll = el.closest(".rw-scroll");
+      const below = !inScroll && sc && r.top >= sc.getBoundingClientRect().bottom - 0.5;
+      const y = r.top + (inScroll ? inScroll.scrollTop : 0) + (below ? sc.scrollHeight - sc.clientHeight : 0);
+      return { key: el.dataset.order, col: cards.indexOf(card), y };
     }).sort((a, b) => a.col - b.col || a.y - b.y).map((o) => o.key).filter((k, i, a) => a.indexOf(k) === i);
     // 7.13 L2: no item name clamped or cut
     const clamped = [...document.querySelectorAll(".rw-item__name, .rw-item__kicker, .rw-unlock, .rw-item__sub")].filter((e) => {
@@ -224,11 +228,11 @@ const MEASURE = `
       if (hit !== tn && !tn.contains(hit)) totalCovered = hit ? hit.className || hit.tagName : "nothing";
       const b = document.querySelector(".rw-body"); if (b) b.scrollTop = 0;
     }
-    // F1: a name cut on a plate ≥ 270 px wide still shows ≥ 9 characters
+    // F1: a cut name still shows ≥ 9 characters
     const shortNames = [];
     const cv = document.createElement("canvas").getContext("2d");
     for (const e of document.querySelectorAll(".rw-name__text")) {
-      if (/^(W+|M+|Q+)$/.test(e.textContent) || e.closest(".rw-card").getBoundingClientRect().width < 270 || e.scrollWidth <= e.clientWidth + 0.5) continue; // the all-W stress names are not F1's names
+      if (/^(W+|M+|Q+)$/.test(e.textContent) || e.scrollWidth <= e.clientWidth + 0.5) continue; // the all-W stress names are not F1's names
       const cs = getComputedStyle(e); cv.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
       if (cv.measureText(e.textContent.slice(0, 9) + "…").width > e.clientWidth + 0.5) shortNames.push(e.textContent + " (" + e.clientWidth.toFixed(0) + " px)");
     }
@@ -252,7 +256,7 @@ const MEASURE = `
   };
 `;
 
-describe.skipIf(!pw)("Story 9.7f (RS2, Story 9.7 AC 3): the Results layout test in a real browser", () => {
+describe.skipIf(!pw)("Story 9.7f (RS1 team first, Story 9.7 AC 3): the Results layout test in a real browser", () => {
   beforeAll(async () => {
     const { createServer } = await import("vite");
     server = (await createServer({ root: CLIENT, configFile: join(CLIENT, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false } })) as unknown as typeof server;
@@ -284,7 +288,7 @@ describe.skipIf(!pw)("Story 9.7f (RS2, Story 9.7 AC 3): the Results layout test 
           await page.setViewportSize({ width: w, height: h });
           const m = (await page.evaluate(`(async (k, insets) => { ${SHOW} ${MEASURE} await show(k, insets); return measure(); })(${JSON.stringify(c)}, ${insets})`, undefined)) as Measure;
           const L = insets ? INSET.left : 8, R = insets ? INSET.right : 8, B = insets ? INSET.bottom : 8;
-          expect(m.nCards).toBe(2);
+          expect(m.nCards).toBe(1); // one plate (RS1)
           expect(m.out, m.out.join("\n")).toEqual([]);
           expect(m.overlaps, m.overlaps.join("\n")).toEqual([]);
           expect(m.minFont).toBeGreaterThanOrEqual(14); // F2

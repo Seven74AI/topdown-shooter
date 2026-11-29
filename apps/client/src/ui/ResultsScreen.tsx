@@ -78,8 +78,9 @@ export function ResultsScreen() {
   const sub = resultsSub(screen);
   const cls = `game-over results rw${screen.ending === "extracted" ? " results--held" : screen.ending === "lost" ? " results--lost" : ""}`;
   const view = rewardsView(rewards, screen.online, screen.seed, undefined, (slot, seatId) => resultName(screen.rows, slot, seatId));
-  // Story 9.7f (RS2, Story 9.7 AC 3): the fixed order reads LEFT plate (outcome → Run rewards → items / unlocks → Save my
-  // progress) then RIGHT plate (team → seed / city code → Report a problem + the primary, pinned).
+  // Story 9.7f (designer: "RS1 but move the team stat between the header and run reward"): ONE plate, read top to
+  // bottom — outcome (pinned) → team → Run rewards → items / unlocks / Save my progress → seed / city code → Report a
+  // problem + the primary (pinned foot).
   const head = (
     <>
       <div class="rw-head__main" data-order="outcome">
@@ -95,82 +96,83 @@ export function ResultsScreen() {
       ) : null}
     </>
   );
+  const team = (
+    <table class="results__table" data-order="team" aria-label="Team">
+      <colgroup>
+        <col />
+        <col class="rw-col--kills" />
+        <col class="rw-col--earned" />
+        <col class="rw-col--train" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Player</th>
+          <th scope="col">Kills</th>
+          <th scope="col">Earned</th>
+          <th scope="col" class="rw-th--train">
+            Train
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {screen.rows.map((r) => (
+          <tr key={r.slot} class={r.slot === screen.mySlot ? "rw-row--me" : undefined}>
+            <td class="results__name">
+              <span class="rw-slot" style={{ background: SLOT_COLOR_CSS[r.slot] }} role="img" aria-label={SLOT_COLOR_NAMES[r.slot]}>
+                {r.slot + 1}
+              </span>
+              <span class="rw-name">
+                <span class="rw-name__text">{r.name}</span>
+                {r.slot === screen.mySlot ? <span class="rw-you">You</span> : null}
+              </span>
+            </td>
+            <td class="results__kills">{r.kills}</td>
+            <td class="results__earned">${formatSupplies(r.earned)}</td>
+            <TrainCell r={r} />
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  const tail = (
+    <p class="rw-seedrow" data-order="seed">
+      <span class="results__seed">Run seed {screen.seed}</span>
+      {screen.cityCode ? (
+        <span class="rw-city" data-testid="city-code">
+          City {screen.cityCode}
+        </span>
+      ) : null}
+    </p>
+  );
+  const foot = (
+    <div class="rw-card__foot" data-order="report">
+      <button type="button" class="rw-report" aria-label={REPORT_TEXT.open} onClick={() => setReporting(true)} data-testid="results-report">
+        <span class="rw-report__flag" aria-hidden="true" />
+        {REPORT_TEXT.open}
+      </button>
+      {screen.online ? (
+        <button
+          type="button"
+          class="btn rw-btn"
+          disabled={sent}
+          onClick={() => {
+            setSent(true);
+            uiStore.request("lobbyReturn");
+          }}
+        >
+          Back to lobby
+        </button>
+      ) : (
+        <button type="button" class="btn rw-btn" onClick={() => uiStore.request("restart")}>
+          Restart
+        </button>
+      )}
+    </div>
+  );
   return (
     <div class={look !== "none" ? `results-backdrop results-backdrop--${look}` : undefined}>
       <div class={cls} role="dialog" aria-labelledby="results-title">
-        <RunRewardsCard view={view} head={head} nudge={screen.online && rewards?.seed === screen.seed && showNudge(rewards, account) ? screen : null} install={install} onInstallDone={() => setInstall(null)} />
-        <section class="rw-card rw-card--team" aria-label="Team">
-          <Scroller class="rw-table-wrap" deps={[screen]}>
-          <table class="results__table" data-order="team">
-            <colgroup>
-              <col />
-              <col class="rw-col--kills" />
-              <col class="rw-col--earned" />
-              <col class="rw-col--train" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">Player</th>
-                <th scope="col">Kills</th>
-                <th scope="col">Earned</th>
-                <th scope="col" class="rw-th--train">
-                  Train
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {screen.rows.map((r) => (
-                <tr key={r.slot} class={r.slot === screen.mySlot ? "rw-row--me" : undefined}>
-                  <td class="results__name">
-                    <span class="rw-slot" style={{ background: SLOT_COLOR_CSS[r.slot] }} role="img" aria-label={SLOT_COLOR_NAMES[r.slot]}>
-                      {r.slot + 1}
-                    </span>
-                    <span class="rw-name">
-                      <span class="rw-name__text">{r.name}</span>
-                      {r.slot === screen.mySlot ? <span class="rw-you">You</span> : null}
-                    </span>
-                  </td>
-                  <td class="results__kills">{r.kills}</td>
-                  <td class="results__earned">${formatSupplies(r.earned)}</td>
-                  <TrainCell r={r} />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p class="rw-seedrow" data-order="seed">
-            <span class="results__seed">Run seed {screen.seed}</span>
-            {screen.cityCode ? (
-              <span class="rw-city" data-testid="city-code">
-                City {screen.cityCode}
-              </span>
-            ) : null}
-          </p>
-          </Scroller>
-          <div class="rw-card__foot" data-order="report">
-            <button type="button" class="rw-report" aria-label={REPORT_TEXT.open} onClick={() => setReporting(true)} data-testid="results-report">
-              <span class="rw-report__flag" aria-hidden="true" />
-              <span class="rw-report__short">Report</span>
-              <span class="rw-report__full">{REPORT_TEXT.open}</span>
-            </button>
-            {screen.online ? (
-              <button
-                type="button"
-                class="btn rw-btn"
-                disabled={sent}
-                onClick={() => {
-                  setSent(true);
-                  uiStore.request("lobbyReturn");
-                }}
-              >
-                Back to lobby
-              </button>
-            ) : (
-              <button type="button" class="btn rw-btn" onClick={() => uiStore.request("restart")}>
-                Restart
-              </button>
-            )}
-          </div>
-        </section>
+        <RunRewardsCard view={view} head={head} team={team} tail={tail} foot={foot} nudge={screen.online && rewards?.seed === screen.seed && showNudge(rewards, account) ? screen : null} install={install} onInstallDone={() => setInstall(null)} />
       </div>
       {reporting ? (
         // Story 9.7f (F5; Story 10.6 names Results): 10.6's card over Results; Cancel / Esc / Close come back here.
@@ -248,20 +250,29 @@ function ItemPicture({ partKey }: { partKey: string | null }) {
 }
 
 /**
- * Story 7.2 (AC 5) → Story 9.7f (RS2): the left plate — `head` (the outcome, pinned), then one scrolling column in the
- * fixed order: Run rewards (headline, breakdown with the Rookie bonus line, TOTAL alone on its row), new items and
- * unlocks, Save my progress, the install hint.
+ * Story 7.2 (AC 5) → Story 9.7f (RS1, team first): the one plate — `head` (the outcome, pinned), then one scrolling
+ * column in the fixed order: `team`, Run rewards (headline, breakdown with the Rookie bonus line, TOTAL alone on its
+ * row), new items and unlocks, Save my progress, the install hint, `tail` (seed / city code); then `foot` (pinned).
  */
 export function RunRewardsCard({
   view,
   head = null,
+  team = null,
+  tail = null,
+  foot = null,
   nudge = null,
   install = null,
   onInstallDone,
 }: {
   view: RewardsView;
-  /** Story 9.7f (RS2): the pinned outcome head (kicker, title, wave). */
+  /** Story 9.7f (RS1): the pinned outcome head (kicker, title, wave)… */
   head?: ComponentChildren;
+  /** …the team table, first in the scroll (before Run rewards)… */
+  team?: ComponentChildren;
+  /** …the seed / city code row, last in the scroll… */
+  tail?: ComponentChildren;
+  /** …and the pinned foot (Report a problem, the primary). */
+  foot?: ComponentChildren;
   /** Story 7.6 (AC 10): the Results screen to come back to, when the nudge shows. */
   nudge?: UiScreen | null;
   /** Story 10.5 (Q3 = C): the install hint's kind, when it shows (last row). */
@@ -279,6 +290,7 @@ export function RunRewardsCard({
     <section class={`rw-card rw-card--rewards rw--${view.state}`} aria-labelledby="rw-title" data-testid="run-rewards" data-state={view.state}>
       {head ? <header class="rw-card__head rw-card__head--outcome">{head}</header> : null}
       <Scroller class="rw-body" deps={[view, nudge, install]}>
+        {team}
         <div class="rw-group rw-group--supplies" data-group="supplies" data-order="rewards">
           <h2 id="rw-title" class="rw-sec">
             <span class="rw-crate" aria-hidden="true" />
@@ -402,7 +414,9 @@ export function RunRewardsCard({
             ) : null}
           </p>
         ) : null}
+        {tail}
       </Scroller>
+      {foot}
     </section>
   );
 }

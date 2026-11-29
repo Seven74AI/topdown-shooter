@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunRewards } from "@topdown/shared";
-import { RESULTS_ORDER, REWARD_GROUPS, REWARDS_TEXT, RW_BTN_H, RW_CUE_H, RW_REPORT_FULL_MIN, RW_REPORT_SHORT_MIN, RW_REPORT_W, RW_REPORT_W_FULL, RW_REPORT_W_ICON, RW_TEXT_PX, layoutResults, rewardsView, scrollCue, splitItemLine, type Box } from "./rewardsModel";
+import { RESULTS_ORDER, REWARD_GROUPS, REWARDS_TEXT, RW_BTN_H, RW_BTN_W, RW_CUE_H, RW_MAX_W, RW_REPORT_W, RW_TEXT_PX, layoutResults, rewardsView, scrollCue, splitItemLine, type Box } from "./rewardsModel";
 
 /** Story 7.2 (AC 5, brief 26, R9): the Run rewards panel's content and the Results layout. */
 const msg = (over: Partial<RunRewards> = {}): RunRewards => ({
@@ -76,7 +76,7 @@ describe("Story 7.2: rewardsView", () => {
   });
 });
 
-describe("Story 9.7f (RS2, Story 9.7 AC 3): the Results layout at 568×320 … 1920×1080, with and without the 44/21 insets", () => {
+describe("Story 9.7f (RS1 team first, Story 9.7 AC 3): the Results layout at 568×320 … 1920×1080, with and without the 44/21 insets", () => {
   const SIZES = [
     [568, 320],
     [640, 360],
@@ -93,42 +93,38 @@ describe("Story 9.7f (RS2, Story 9.7 AC 3): the Results layout at 568×320 … 1
 
   for (const inset of INSETS) {
     for (const [w, h] of SIZES) {
-      it(`${w}×${h}, insets ${inset.left}/${inset.bottom}: plates inside the safe area, rewards left / team right; head, scrolls and the foot inside their plate without overlap; buttons ≥ 44 px`, () => {
+      it(`${w}×${h}, insets ${inset.left}/${inset.bottom}: one plate inside the safe area; head, scroll and the foot inside it without overlap; buttons ≥ 44 px`, () => {
         const l = layoutResults(w, h, inset);
         const safe = { x: Math.max(8, inset.left), y: 8, w: w - Math.max(8, inset.left) - Math.max(8, inset.right), h: h - 8 - Math.max(8, inset.bottom) };
-        expect(contains(safe, l.rewards) && contains(safe, l.team)).toBe(true);
-        expect(overlaps(l.rewards, l.team)).toBe(false);
-        expect(l.rewards.x).toBeLessThan(l.team.x); // the fixed order reads left plate, then right plate
-        for (const b of [l.head, l.rewardsScroll]) expect(contains(l.rewards, b)).toBe(true);
-        for (const b of [l.teamScroll, l.report, l.button]) expect(contains(l.team, b)).toBe(true);
-        expect(overlaps(l.head, l.rewardsScroll)).toBe(false);
-        expect(overlaps(l.teamScroll, l.report) || overlaps(l.teamScroll, l.button) || overlaps(l.report, l.button)).toBe(false);
-        expect(l.report.x).toBeLessThan(l.button.x); // Report a problem is the last section; the primary sits at the end
+        expect(contains(safe, l.plate)).toBe(true);
+        for (const b of [l.head, l.scroll, l.report, l.button]) expect(contains(l.plate, b)).toBe(true);
+        const all = [l.head, l.scroll, l.report, l.button];
+        for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(overlaps(all[i]!, all[j]!)).toBe(false);
+        expect(l.head.y).toBeLessThan(l.scroll.y); // head → scroll → foot, top to bottom
+        expect(l.scroll.y + l.scroll.h).toBeLessThanOrEqual(l.report.y);
+        expect(l.report.x).toBeLessThan(l.button.x); // Report a problem left, the primary right
         for (const b of [l.report, l.button]) expect(Math.min(b.w, b.h)).toBeGreaterThanOrEqual(44);
-        expect(l.rewardsScroll.h).toBeGreaterThanOrEqual(RW_CUE_H + 100); // room for content above the cue strip
-        expect(l.rewards.w).toBeGreaterThanOrEqual(230); // 568 with 44 px side insets: 236
-        expect(l.button.w).toBeGreaterThanOrEqual(120); // "BACK TO LOBBY" fits
+        expect(l.button.w).toBe(RW_BTN_W);
+        expect(l.report.w).toBe(RW_REPORT_W);
+        expect(l.scroll.h).toBeGreaterThanOrEqual(RW_CUE_H + 120); // room for content above the cue strip
       });
     }
   }
 
-  it("a fine width sweep (1 px, 568 → 1400) keeps every rule; the plates stay centred and capped at 760; Report's label switches at RW_REPORT_FULL_MIN", () => {
+  it("a fine width sweep (1 px, 568 → 1400) keeps every rule; the plate stays centred and capped at 720", () => {
     const INSET = { left: 44, right: 44, bottom: 21 };
     for (let w = 568; w <= 1400; w++) {
       const l = layoutResults(w, 320, INSET);
-      expect(overlaps(l.rewards, l.team) || overlaps(l.report, l.button)).toBe(false);
-      expect(l.team.x + l.team.w - l.rewards.x).toBeLessThanOrEqual(760 + 1e-6);
-      expect(Math.abs(l.rewards.x - (w - (l.team.x + l.team.w)))).toBeLessThan(1e-6); // centred
-      const cw = l.team.w - 2 * 12;
-      expect(l.report.w).toBe(cw >= RW_REPORT_FULL_MIN ? RW_REPORT_W_FULL : cw >= RW_REPORT_SHORT_MIN ? RW_REPORT_W : RW_REPORT_W_ICON);
-      expect(l.button.w).toBeGreaterThanOrEqual(120); // "BACK TO LOBBY" fits
+      expect(overlaps(l.report, l.button)).toBe(false);
+      expect(l.plate.w).toBeLessThanOrEqual(RW_MAX_W + 1e-6);
+      expect(Math.abs(l.plate.x - (w - (l.plate.x + l.plate.w)))).toBeLessThan(1e-6); // centred
     }
   });
 
-  it("F2: text ≥ 14 px everywhere; the buttons are RW_BTN_H (44); the fixed order", () => {
+  it("F2: text ≥ 14 px everywhere; the buttons are RW_BTN_H (44); the fixed order puts the team right after the header", () => {
     expect(Math.min(...Object.values(RW_TEXT_PX))).toBeGreaterThanOrEqual(14);
     expect(RW_BTN_H).toBe(44);
-    expect(RESULTS_ORDER).toEqual(["outcome", "rewards", "items", "team", "seed", "report"]);
+    expect(RESULTS_ORDER).toEqual(["outcome", "team", "rewards", "items", "seed", "report"]);
   });
 });
 

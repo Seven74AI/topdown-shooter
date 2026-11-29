@@ -158,45 +158,40 @@ export function rewardsView(rewards: RunRewards | null, online: boolean, seed: n
 export const lineAmount = (n: number): string => `+${formatSupplies(n)}`;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Layout. Story 9.7f (designer pick RS2 Two plates, Story 9.7 AC 3): 568×320 … 1920×1080, with and without the 44/21
-// insets: no overlap, inside the safe area, text ≥ 14 px, buttons ≥ 44 px. The CSS uses exactly these numbers
-// (tools/checks/resultsLayoutCss.test.ts); the real-browser test is tools/checks/resultsDomLayout.test.ts.
+// Layout. Story 9.7f (designer pick 2026-11-29: "RS1 but move the team stat between the header and run reward"):
+// 568×320 … 1920×1080, with and without the 44/21 insets: no overlap, inside the safe area, text ≥ 14 px, buttons
+// ≥ 44 px. The CSS uses exactly these numbers (tools/checks/resultsLayoutCss.test.ts); the real-browser test is
+// tools/checks/resultsDomLayout.test.ts.
 //
-// FIXED ORDER (Story 9.7 AC 3), read left plate then right plate:
-//   LEFT  (the run):  outcome and wave (pinned head) → Run rewards → new items and unlocks → Save my progress → install hint
-//   RIGHT (the team): per-player kills and money (TL3 Train) → run seed / city code → Report a problem + the primary (pinned foot)
+// ONE plate (the Debrief sheet). FIXED ORDER, top to bottom:
+//   outcome and wave (pinned head) → team kills and money (TL3 Train) → Run rewards → new items and unlocks → Save my
+//   progress → install hint → run seed / city code → Report a problem (pinned foot, left; the primary right)
 // ---------------------------------------------------------------------------------------------------------------
 
 /** The Results sections in reading order (the layout test checks the drawn order against this). */
-export const RESULTS_ORDER = ["outcome", "rewards", "items", "team", "seed", "report"] as const;
+export const RESULTS_ORDER = ["outcome", "team", "rewards", "items", "seed", "report"] as const;
 
-/** Space around the plates (px), on top of the safe-area insets. */
+/** Space around the plate (px), on top of the safe-area insets. */
 export const RW_PAD = 8;
-/** Between the two plates. */
+/** Between the foot's two buttons. */
 export const RW_GAP = 8;
-/** The two plates together are never wider than this (centred on wide screens). */
-export const RW_MAX_W = 760;
-/** Inside a plate. */
+/** The plate is never wider than this (centred on wide screens). */
+export const RW_MAX_W = 720;
+/** Inside the plate. */
 export const RW_PLATE_PAD = 12;
-/** The left plate's pinned head (kicker, title, wave) incl. its amber rule. */
+/** The pinned head (kicker, title, wave) incl. its amber rule. */
 export const RW_HEAD_H = 64;
-/** The Back to lobby / Restart button and Report a problem. */
+/** The Back to lobby / Restart button and Report a problem: both 200 × 44 (Report left, the primary right). */
 export const RW_BTN_H = 44;
-/**
- * Report a problem's width by the team plate's content width: the flag alone (44 × 44, its name in aria-label) below
- * RW_REPORT_SHORT_MIN (568 × 320 with 44 px side insets), "Report" up to RW_REPORT_FULL_MIN, the full label above.
- */
-export const RW_REPORT_W_ICON = 44;
-export const RW_REPORT_W = 100;
-export const RW_REPORT_W_FULL = 168;
-/** A narrow plate (content < 240 px: 568 × 320 with 44 px side insets): Report shows its flag alone, and Wear it goes under its item's text. */
-export const RW_NARROW_MIN = 240;
-export const RW_REPORT_SHORT_MIN = RW_NARROW_MIN;
-export const RW_REPORT_FULL_MIN = 330;
-/** F3: the scroll cue's own strip under a scrolling region ("More ▾" / "End"). */
+export const RW_BTN_W = 200;
+export const RW_REPORT_W = 200;
+/** F3: the scroll cue's own strip at the bottom of the scrolling region ("More ▾" / "End"). */
 export const RW_CUE_H = 24;
-/** Between the right plate's scroll and its pinned foot (a rule sits in it). */
+/** Between the scroll and the pinned foot. */
 export const RW_FOOT_GAP = 8;
+/** Run rewards in two columns (headline + TOTAL left, breakdown right) from this plate content width. */
+export const RW_TWO_COL_MIN = 480;
+export const RW_TWO_COL_LEFT = 196;
 /** Text sizes (px): F2, the smallest is the label size (Story 1.8 / 9.7: ≥ 14). */
 export const RW_TEXT_PX = { label: 14, line: 15, name: 16, item: 17, head: 26, wave: 30, big: 40, total: 24 } as const;
 /** Item rows: the picture and the Wear it button. */
@@ -210,46 +205,38 @@ export interface Box {
   h: number;
 }
 export interface ResultsLayout {
-  /** The left plate (the run: outcome, rewards, items). */
-  rewards: Box;
-  /** The right plate (the team: table, seed, Report, primary). */
-  team: Box;
-  /** The left plate's pinned head and its scroll region (the cue strip, when shown, is the region's last RW_CUE_H). */
+  /** The one plate. */
+  plate: Box;
+  /** Its pinned head and the scrolling region (the cue strip, when shown, is the region's last RW_CUE_H). */
   head: Box;
-  rewardsScroll: Box;
-  /** The right plate's scroll region (table + seed) and its pinned foot buttons. */
-  teamScroll: Box;
+  scroll: Box;
+  /** The pinned foot: Report a problem left, the primary right. */
   report: Box;
   button: Box;
 }
 
 /**
- * RS2: the two plates side by side, each half the safe area (minus the gap), at most RW_MAX_W together, full height
- * minus RW_PAD; the rewards (run) plate LEFT, the team plate RIGHT. Report a problem and the primary share the team
- * plate's pinned foot (Report left, the primary fills the rest).
+ * RS1: one plate, the safe area's width up to RW_MAX_W (centred), full height minus RW_PAD; the head pinned on top, the
+ * foot (Report a problem, the primary) pinned at the bottom, everything else scrolls between them.
  */
 export function layoutResults(w: number, h: number, inset: { left: number; right: number; bottom: number; top?: number }): ResultsLayout {
   const left = Math.max(RW_PAD, inset.left);
   const right = Math.max(RW_PAD, inset.right);
   const top = Math.max(RW_PAD, inset.top ?? 0);
   const bottom = Math.max(RW_PAD, inset.bottom);
-  const availW = Math.min(RW_MAX_W, w - left - right);
-  const x0 = left + (w - left - right - availW) / 2;
-  const cardW = (availW - RW_GAP) / 2;
-  const cardH = h - top - bottom;
-  const rewards = { x: x0, y: top, w: cardW, h: cardH };
-  const team = { x: x0 + cardW + RW_GAP, y: top, w: cardW, h: cardH };
+  const W = Math.min(RW_MAX_W, w - left - right);
+  const x0 = left + (w - left - right - W) / 2;
+  const H = h - top - bottom;
   const P = RW_PLATE_PAD;
-  const inner = (b: Box) => ({ x: b.x + P, w: b.w - 2 * P });
-  const li = inner(rewards), ri = inner(team);
-  const head = { x: li.x, y: top + P, w: li.w, h: RW_HEAD_H - P };
-  const rewardsScroll = { x: li.x, y: top + RW_HEAD_H, w: li.w, h: cardH - RW_HEAD_H - P };
-  const footY = top + cardH - P - RW_BTN_H;
-  const reportW = ri.w >= RW_REPORT_FULL_MIN ? RW_REPORT_W_FULL : ri.w >= RW_REPORT_SHORT_MIN ? RW_REPORT_W : RW_REPORT_W_ICON;
-  const report = { x: ri.x, y: footY, w: reportW, h: RW_BTN_H };
-  const button = { x: ri.x + reportW + RW_GAP, y: footY, w: ri.w - reportW - RW_GAP, h: RW_BTN_H };
-  const teamScroll = { x: ri.x, y: top + P, w: ri.w, h: footY - RW_FOOT_GAP - (top + P) };
-  return { rewards, team, head, rewardsScroll, teamScroll, report, button };
+  const plate = { x: x0, y: top, w: W, h: H };
+  const ix = x0 + P, iw = W - 2 * P;
+  const head = { x: ix, y: top + P, w: iw, h: RW_HEAD_H - P };
+  const footY = top + H - P - RW_BTN_H;
+  const scroll = { x: ix, y: top + RW_HEAD_H, w: iw, h: footY - RW_FOOT_GAP - (top + RW_HEAD_H) };
+  const report = { x: ix, y: footY, w: Math.min(RW_REPORT_W, (iw - RW_GAP) / 2), h: RW_BTN_H };
+  const bw = Math.min(RW_BTN_W, (iw - RW_GAP) / 2);
+  const button = { x: ix + iw - bw, y: footY, w: bw, h: RW_BTN_H };
+  return { plate, head, scroll, report, button };
 }
 
 /** F3: the cue under a scrolling region: "more" while more is below, "end" at the bottom, "none" when it all fits. */

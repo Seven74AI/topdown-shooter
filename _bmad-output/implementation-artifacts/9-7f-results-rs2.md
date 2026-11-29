@@ -1,4 +1,12 @@
-# Story 9.7f: Results in RS2 (Two plates)
+# Story 9.7f: Results in RS1 Debrief sheet, team first
+
+> **Pick changed 2026-11-29 (designer, in the builder session): "RS1 but move the team stat between the header and run
+> reward".** Built as RS1 (one plate, outcome pinned on top, Report a problem + the primary pinned at the foot, one
+> scrolling column) with the team table first in the scroll. This changes Story 9.7 AC 3's fixed order to: outcome and
+> wave → **team kills and money** → Run rewards → new items and unlocks → seed / city code → Report a problem. The first
+> build (RS2 two plates, commit 2277b89) was replaced on the same branch. The ACs below are the RS2 ones as first
+> written; where they say "left / right plate", read "one plate, in the order above". F1–F5 and the two owned bugs are
+> unchanged.
 
 Status: review
 
@@ -46,7 +54,7 @@ so that I see the important numbers at once and nothing overlaps or is cut off.
    texts / buttons / pictures overlap, everything inside its plate and the safe area, text ≥ 14 px, buttons ≥ 44 px, the
    fixed order, an empty group takes no space, the long item name not clamped, the 7-digit total not covered.
 8. Verified in Chromium: before / after crops of the same frames at 568 × 320 and 800 × 360 (busiest + plainest) in
-   `docs/art/9-7-hud/verify/rs2-*.jpg`.
+   `docs/art/9-7-hud/verify/rs1-*.jpg`.
 
 ## Tasks / Subtasks
 
@@ -84,41 +92,36 @@ Claude (builder session, Story 9.7f).
 
 ### Build choices (B-codes, builder's pick; for the designer / reviewer)
 
-- **B1 Narrow plates (content < 240 px, `RW_NARROW_MIN`: only 568 × 320 with 44 px side insets, no real phone):** Report
-  a problem shows its flag alone (44 × 44, its name in `aria-label`) and Wear it moves under its item's text. Picked
-  (alternatives: a 52 px text column, or "Report" and "Back to lobby" not fitting). F1's "≥ 9 letters" holds on plates
-  ≥ 270 px (568 × 320 without insets and up); on a narrow plate a long name shows ~4 letters, as today.
-- **B2 Team kicker colour:** a teammate's find keeps its slot colour, now on the kicker ("ANA FOUND"), the name stays
-  white. Picked (alternative: whole line in the slot colour, as before).
-- **B3 Cue strip is not a button** (20 px tall, `aria-hidden`): tapping it does nothing; the region scrolls as before.
-- **B4 Item sub-lines keep the game's parentheses** ("(survived wave 5)"); the page showed them without. Picked: no text
-  change in this story.
-- **B5 Report on Results** opens 10.6's `ReportCard` in the Settings modal wrapper (`menu ph ac--modal st-modal`) at
-  z-index 6 over Results; Cancel / Esc / Close return to Results; a new Results closes it.
+- **B1 Seed / city code stays after the rewards** (just before Report a problem): only the team moved, as asked.
+- **B2 Run rewards in two columns** (headline + TOTAL left 196 px, breakdown right) when the plate's content is ≥ 480 px
+  (568 × 320 without insets and up), as on the RS1 page; one column below that (568 with 44 px side insets).
+- **B3 Team kicker colour:** a teammate's find keeps its slot colour, now on the kicker ("ANA FOUND"); the name stays white.
+- **B4 Cue strip is not a button** (20 px tall, `aria-hidden`).
+- **B5 Item sub-lines keep the game's parentheses** ("(survived wave 5)").
+- **B6 Report on Results** opens 10.6's `ReportCard` in the Settings modal wrapper at z-index 6; Cancel / Esc / Close
+  return to Results; a new Results closes it.
 
 ### Completion Notes List
 
-- RS2 built in Preact / CSS: the rewards card (left) gets the outcome as its pinned head; the team card (right) holds the
-  table, the seed row (+ city code when `cityCode` is set, `uiState` results screen), and the pinned foot (Report +
-  primary). One `Scroller` component gives both regions the F3 cue (`scrollCue`, pure, tested).
-- Model: `splitItemLine` (kicker / name), `rookieAmount` (F4), RS2 `layoutResults` + RW_* constants, `RESULTS_ORDER`.
-- CSS: all Results rules now live in ONE section ("Story 9.7f: Results in RS2" … "End of Story 9.7f's Results section");
-  the old RW1 block, the nudge / install block and the items / unlocks blocks were folded into it (no shop rules touched).
-- Tests: `rewardsModel.test.ts` (RS2 layout at 5 sizes × 2 inset sets, a 1 px sweep, F2 / F3 / F4 / 7.13 L2),
+- RS1 team first, in Preact / CSS: `RunRewardsCard` is the one plate (`rw-card--rewards`, `run-rewards`): `head` pinned,
+  then a `Scroller` (F3 cue) holding `team` → Run rewards → items / unlocks → nudge → install hint → `tail` (seed / city
+  code, `cityCode` on the results screen), then `foot` pinned (Report a problem 200 × 44 left, the primary 200 × 44 right).
+- Model: `splitItemLine`, `rookieAmount` (F4), `scrollCue`, RS1 `layoutResults` (plate, head, scroll, report, button) +
+  RW_* constants, `RESULTS_ORDER` = outcome, team, rewards, items, seed, report.
+- CSS: all Results rules in ONE section ("Story 9.7f: Results in RS1" … "End of Story 9.7f's Results section"); the old
+  RW1, nudge / install and items / unlocks blocks were folded in. No shop rules touched.
+- Tests: `rewardsModel.test.ts` (layout at 5 sizes × 2 inset sets, 1 px sweep, F2 / F3 / F4 / 7.13 L2),
   `resultsLayoutCss.test.ts` (CSS = model numbers, no text < 14 px, no line clamp, old badge rules gone),
-  `resultsDomLayout.test.ts` rewritten as the Story 9.7 AC 3 layout test: 4 cases (plainest, busiest, short names, worst
-  endless) × 5 sizes × with / without insets: no overlap (text em boxes, clipped by their scroll / cell), inside plates and
-  the safe area, text ≥ 14 px, buttons ≥ 44, fixed order, empty groups take no space, no clamp, TOTAL not covered, F1; plus
-  Report opens / Esc closes. Mutation-checked: a line clamp on item names and a TOTAL row pulled 30 px up both fail it.
-- Kept green unchanged: `wearItDomLayout`, `installHintDomLayout`; wiring tests (one regex in `accountUpgradeWiring`
-  widened for the new `head` prop).
-- Verified in Chromium (Playwright, DPR 2, a throwaway Vite harness rendering the real `ResultsScreen` + CSS with store
-  data): before / after crops `docs/art/9-7-hud/verify/rs2-{busy,short}-{568,800}.jpg` and `rs2-busy-*-end.jpg`. Not
-  verified: real phones; the Report card's own layout over Results beyond the open / close test.
+  `resultsDomLayout.test.ts` (the Story 9.7 AC 3 layout test: plainest, busiest, short names, worst endless × 5 sizes ×
+  with / without insets: no overlap, inside, text ≥ 14 px, buttons ≥ 44, fixed order, empty groups take no space, no
+  clamp, TOTAL not covered, F1; Report opens / Esc closes). Mutation-checked on the RS2 build (line clamp, TOTAL row
+  pulled up: both fail). `wearItDomLayout`, `installHintDomLayout` unchanged and green.
+- Verified in Chromium: before / after crops `docs/art/9-7-hud/verify/rs1-{busy,short}-{568,800}.jpg`,
+  `rs1-busy-*-end.jpg`. Not verified: real phones.
 
 ### File List
 
 - apps/client/src/ui/ResultsScreen.tsx, rewardsModel.ts, uiState.ts, overlay.css (Results section only)
 - apps/client/src/ui/rewardsModel.test.ts, rewardsMeta.test.ts
 - tools/checks/resultsDomLayout.test.ts, resultsLayoutCss.test.ts, accountUpgradeWiring.test.ts
-- docs/art/9-7-hud/verify/rs2-*.jpg; _bmad-output/implementation-artifacts/9-7f-results-rs2.md, sprint-status.yaml
+- docs/art/9-7-hud/verify/rs1-*.jpg; _bmad-output/implementation-artifacts/9-7f-results-rs2.md, sprint-status.yaml

@@ -1575,12 +1575,13 @@ p.in-run-menu__title {
 }
 
 /*
- * Story 9.7f: Results in RS2 Two plates (designer pick 2026-11-29; docs/art/9-7-hud/src/results.ts › rs2), the H1 language
- * of 9.7a–c on RW1's two cards. Story 9.7 AC 3's FIXED ORDER reads the LEFT plate (outcome → Run rewards → items /
- * unlocks → Save my progress → install hint) then the RIGHT plate (team → seed / city code → Report a problem + the
- * primary). Every number here is `ui/rewardsModel.ts`'s (RW_PAD, RW_GAP, RW_MAX_W, RW_PLATE_PAD, RW_HEAD_H, RW_BTN_H,
- * RW_REPORT_*, RW_CUE_H, RW_TEXT_PX, RW_ITEM_PIC, RW_WEAR_W), checked by tools/checks/resultsLayoutCss.test.ts; F2: no
- * text under 14 px. Red is allowed in menu screens (7-UI-3): the wipe title, "Couldn't save".
+ * Story 9.7f: Results in RS1 Debrief sheet, team first (designer 2026-11-29: "RS1 but move the team stat between the
+ * header and run reward"; docs/art/9-7-hud/src/results.ts › rs1), the H1 language of 9.7a–c. ONE plate, read top to
+ * bottom: outcome (pinned head) → team → Run rewards → items / unlocks → Save my progress → install hint → seed / city
+ * code → Report a problem + the primary (pinned foot). Every number here is `ui/rewardsModel.ts`'s (RW_PAD, RW_GAP,
+ * RW_MAX_W, RW_PLATE_PAD, RW_HEAD_H, RW_BTN_H, RW_BTN_W, RW_REPORT_W, RW_CUE_H, RW_TWO_COL_*, RW_TEXT_PX, RW_ITEM_PIC,
+ * RW_WEAR_W), checked by tools/checks/resultsLayoutCss.test.ts; F2: no text under 14 px. Red is allowed in menu screens
+ * (7-UI-3): the wipe title, "Couldn't save".
  */
 .results.rw {
   --rw-face: rgba(17, 19, 22, 0.88);
@@ -1595,7 +1596,6 @@ p.in-run-menu__title {
   flex-direction: row;
   align-items: stretch;
   justify-content: center;
-  gap: 8px; /* RW_GAP */
   padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
     max(8px, env(safe-area-inset-left));
   box-sizing: border-box;
@@ -1606,9 +1606,9 @@ p.in-run-menu__title {
 /* An H1 plate: matte charcoal glass, a gunmetal bevel lit from the upper left, two corner ticks. */
 .rw-card {
   position: relative;
-  flex: 0 1 376px; /* (RW_MAX_W − RW_GAP) / 2 */
+  flex: 0 1 720px; /* RW_MAX_W */
   min-width: 0;
-  max-width: 376px;
+  max-width: 720px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1643,7 +1643,7 @@ p.in-run-menu__title {
   border-bottom: 1.5px solid var(--rw-tick);
 }
 
-/* LEFT plate's pinned head: kicker, title, wave (RW_HEAD_H − RW_PLATE_PAD = 52 px; "Lost in the city" adds its line). */
+/* The pinned head: kicker, title, wave (RW_HEAD_H − RW_PLATE_PAD = 52 px; "Lost in the city" adds its line). */
 .rw-card__head--outcome {
   flex: none;
   min-height: 52px;
@@ -1729,9 +1729,41 @@ p.in-run-menu__title {
   color: var(--rw-dim);
 }
 
-/* LEFT plate: Run rewards. */
+/* The scroll: the team first, then Run rewards. */
 .rw-body {
   padding-right: 4px;
+}
+.rw-card--rewards {
+  container: rw-sheet / inline-size; /* Run rewards in two columns from RW_TWO_COL_MIN of content width */
+}
+.rw-group--supplies {
+  margin-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+@container rw-sheet (min-width: 480px) {
+  /* RW_TWO_COL_MIN: headline + TOTAL left (RW_TWO_COL_LEFT), the breakdown right */
+  .rw--saved .rw-group--supplies {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-areas: "sec sec" "big lines" "total lines" "note note";
+    align-items: start;
+    column-gap: 16px;
+  }
+  .rw--saved .rw-sec {
+    grid-area: sec;
+  }
+  .rw--saved .rw-big {
+    grid-area: big;
+  }
+  .rw--saved .rw-lines {
+    grid-area: lines;
+  }
+  .rw--saved .rw-totalrow {
+    grid-area: total;
+  }
+  .rw--saved .rw-note {
+    grid-area: note;
+  }
 }
 .rw-sec {
   display: flex;
@@ -1874,7 +1906,7 @@ p.in-run-menu__title {
   }
 }
 
-/* LEFT plate: new items (7.11 / 7.12) and unlocks (7.4 / 7.7). 7.13 L2: kicker + name on their own lines, never clamped. */
+/* New items (7.11 / 7.12) and unlocks (7.4 / 7.7). 7.13 L2: kicker + name on their own lines, never clamped. */
 .rw-group--items,
 .rw-group--unlocks {
   list-style: none;
@@ -1914,19 +1946,7 @@ p.in-run-menu__title {
   flex: 1 1 0; /* the Wear it button sits at the row's right end */
   overflow-wrap: anywhere;
 }
-.rw-card--rewards {
-  container: rw-run / inline-size;
-}
-@container rw-run (max-width: 239.98px) {
-  /* RW_NARROW_MIN: Wear it goes under its item's text (the text keeps the row's width) */
-  .rw-item {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-  .ph-btn.rw-item__wear {
-    margin-left: 58px; /* RW_ITEM_PIC + the row gap */
-  }
-}
+
 .rw-item__line {
   display: flex;
   flex-direction: column;
@@ -1992,7 +2012,7 @@ p.in-run-menu__title {
   font: 500 15px/1.3 var(--rw-font);
 }
 
-/* LEFT plate: Story 7.6 (AC 10) the Save my progress nudge, then Story 10.5 (Q3 = C) the install hint (once ever). */
+/* Story 7.6 (AC 10) the Save my progress nudge, then Story 10.5 (Q3 = C) the install hint (once ever). */
 .rw-nudge {
   display: flex;
   flex-wrap: wrap;
@@ -2077,10 +2097,7 @@ p.in-run-menu__title {
   cursor: pointer;
 }
 
-/* RIGHT plate: the team (TL3 one Train column), seed / city code, then the pinned foot. */
-.rw-card--team {
-  container: rw-team / inline-size; /* Report a problem's full label from RW_REPORT_FULL_MIN of content width */
-}
+/* The team (TL3 one Train column) first in the scroll; the seed / city code row last; then the pinned foot. */
 .results.rw .results__table {
   width: 100%;
   min-width: 0;
@@ -2113,13 +2130,13 @@ p.in-run-menu__title {
   text-align: right;
 }
 .results.rw .rw-col--kills {
-  width: 38px;
+  width: 64px;
 }
 .results.rw .rw-col--earned {
-  width: 66px;
+  width: 96px;
 }
 .results.rw .rw-col--train {
-  width: 42px;
+  width: 64px;
 }
 .results.rw .results__table td.results__name {
   display: table-cell; /* a flex cell breaks the row borders; the chip and the name sit inline */
@@ -2232,14 +2249,14 @@ p.in-run-menu__title {
 .rw-card__foot {
   flex: none;
   display: flex;
+  justify-content: space-between; /* Report a problem left, the primary right */
   gap: 8px; /* RW_GAP */
   margin-top: 8px; /* RW_FOOT_GAP */
-  padding-top: 0;
 }
 .rw-report {
   flex: none;
   box-sizing: border-box;
-  width: 100px; /* RW_REPORT_W */
+  width: 200px; /* RW_REPORT_W */
   min-height: 44px; /* RW_BTN_H */
   display: inline-flex;
   align-items: center;
@@ -2265,31 +2282,10 @@ p.in-run-menu__title {
   background: var(--rw-dim);
   clip-path: polygon(0 0, 100% 25%, 2px 50%, 2px 100%, 0 100%);
 }
-.rw-report__full {
-  display: none;
-}
-@container rw-team (max-width: 239.98px) {
-  .rw-report {
-    width: 44px; /* RW_REPORT_W_ICON: the flag alone below RW_REPORT_SHORT_MIN */
-    padding: 0;
-  }
-  .rw-report__short {
-    display: none;
-  }
-}
-@container rw-team (min-width: 330px) {
-  .rw-report {
-    width: 168px; /* RW_REPORT_W_FULL */
-  }
-  .rw-report__short {
-    display: none;
-  }
-  .rw-report__full {
-    display: inline;
-  }
-}
+
 .btn.rw-btn {
-  flex: 1 1 auto;
+  flex: none;
+  width: 200px; /* RW_BTN_W */
   min-width: 44px;
   min-height: 44px; /* RW_BTN_H */
   margin: 0;
