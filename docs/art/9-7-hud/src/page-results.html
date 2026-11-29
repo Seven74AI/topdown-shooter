@@ -1,0 +1,106 @@
+<title>Hordes Results Looks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column of phone frames on the game's own night street; briefs and the pick table around them.
+   Deliberately single-theme dark: the HUD is judged on a night street, so the page stays night too. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1214; --panel: #171b1f; --line: #2a3036; --fg: #e8ebee; --dim: #9aa3ad; --amber: #f0a640; --steel: #6b727b;
+  --display: Oswald, "Arial Narrow", system-ui, sans-serif; --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+main { max-width: 1720px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 6px; text-wrap: balance; }
+h2 { font: 600 22px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; margin: 40px 0 4px; padding-top: 16px; border-top: 1px solid var(--line); }
+h3 { font: 500 15px/1.2 var(--display); letter-spacing: 1px; color: var(--dim); margin: 18px 0 8px; text-transform: uppercase; }
+p { max-width: 68ch; margin: 6px 0; }
+.intro { color: var(--dim); }
+.lede { color: var(--dim); max-width: 80ch; }
+.grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+figure { margin: 0; min-width: 0; max-width: 100%; }
+figure canvas { display: block; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+figcaption { font: 500 14px/1.3 var(--display); letter-spacing: 0.6px; color: var(--dim); margin-top: 5px; }
+.takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0; }
+.take { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.take h4 { font: 600 18px/1.2 var(--display); letter-spacing: 1px; margin: 0 0 4px; }
+.take .idea { color: var(--amber); font-style: italic; margin: 0 0 8px; }
+.take ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.take li { margin: 3px 0; }
+.rec { border-color: var(--amber); }
+.tag { display: inline-block; font: 600 12px/1 var(--display); letter-spacing: 1px; color: #111; background: var(--amber); padding: 3px 6px; border-radius: 2px; vertical-align: 3px; margin-left: 6px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 12px 0; min-width: 560px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 14px var(--display); letter-spacing: 0.8px; color: var(--dim); text-transform: uppercase; }
+code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+.kept { color: var(--dim); }
+#loading { color: var(--dim); }
+.pass { color: #8fc9a0; } .fail { color: #ef6a5f; }
+figure img { display: block; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+.fix td:first-child { white-space: nowrap; font-weight: 600; }
+</style>
+<main id="main" data-page="results">
+  <h1>Story 9.7 · Results screen</h1>
+  <p class="lede">Page 6 of the UI art group, in your picks <b>H1</b> (plates), <b>M1</b> and <b>S1</b> (field-plate cards). Results must show one fixed order: <b>outcome and wave → Run rewards → new items and unlocks → each player's kills and money → seed / city code → Report a problem</b>, fit 568 × 320 with no overlap (scrolling where needed), and get a layout test. <b>Now</b> is the game's own Results screen (its real code and CSS, screenshotted). Each take is drawn in code. Pick one take by its code (RS1, RS2 or RS3) and answer yes / no to the fixes F1–F5.</p>
+  <p class="kept"><b>Kept in every take:</b> TL3 one "Train" column (10/20 or MAX over four bars), slot-colour chips with a dark keyline, "YOU" in white, the amber Back to lobby / Restart button (pinned: always on screen), red for a wipe title (red is fine in menus), the DW1 sunrise backdrop after an extract. BT1 (the borrowed tag) is not on this screen.</p>
+  <div class="takes">
+    <div class="take">
+      <h4>RS1 · Debrief sheet</h4>
+      <p class="idea">"One report you read top to bottom."</p>
+      <ul>
+        <li>One H1 plate (up to 720 px wide). Pinned on top: outcome and wave (64 px). Pinned at the foot: Report a problem (200 × 44) and the amber button (200 × 44).</li>
+        <li>Everything else in one scrolling column, in the fixed order: about 170 px tall at 568 × 320, 210 px at 800 × 360.</li>
+        <li>Run rewards in two columns (headline and TOTAL left, breakdown right). Item rows are 524 px wide at 568, so a name fits on one line.</li>
+        <li>Downside: at 568 × 320 the team table is three scrolls down. This replaces your RW1 two cards.</li>
+      </ul>
+    </div>
+    <div class="take rec">
+      <h4>RS2 · Two plates, left then right <span class="tag">RECOMMENDED</span></h4>
+      <p class="idea">"The run on the left, the team on the right."</p>
+      <ul>
+        <li>Your <b>RW1</b> two cards stay, but their contents swap so the fixed order reads left plate, then right plate. Each plate is half the width (272 px at 568).</li>
+        <li>Left: outcome pinned (64 px). Run rewards are fully visible when the screen opens, TOTAL included. Items, unlocks and Save my progress are under the MORE cue (the plate scrolls).</li>
+        <li>Right: the team table (rows 34 px, 42 px for YOU), then seed and city code. Report (100 × 44; "Report a problem" once the plate is 330 px wide) and the amber button (44 px) are pinned at the foot. With 4 players it never needs to scroll at 568 × 320.</li>
+        <li>At 568 × 320 the outcome, the Supplies, the team and the button are all on screen at once.</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>RS3 · Scoreboard band</h4>
+      <p class="idea">"The headline numbers stay on top, the details scroll under them."</p>
+      <ul>
+        <li>Pinned band (62 px): outcome, WAVE 10, SUPPLIES +4,000 (28 px numerals), and the amber button (150–190 × 44).</li>
+        <li>Under it, one scroll: the breakdown, then new items as S1 field-plate cards (tape 14 px, picture, name in 16 px, Wear it as the card's 44 px foot), unlocks, the team, seed / code, and Report a problem last.</li>
+        <li>The best place to show off new items, but at 568 × 320 it takes 3–4 scrolls to see the team.</li>
+      </ul>
+    </div>
+  </div>
+  <h2>The two owned bugs</h2>
+  <div class="takes">
+    <div class="take"><h4>7.13 L2 · long item names cut</h4><p>Today at 568 × 320 the item line is clamped to two lines next to Wear it: "Found in wave 9: Cat…". In every take the line is split into a small kicker ("FOUND IN WAVE 9", amber for a find, steel for a new item) and the name on its own line(s) in 17 px; the name wraps and is <b>never clamped</b> (the row grows). RS1: the row is 524 px wide at 568, so the name stays on one line. RS2: the name gets 88 px at 568, so it wraps to two lines next to Wear it. RS3: the card's name wraps under the picture, Wear it on the card's foot.</p></div>
+    <div class="take"><h4>Rookie bonus badge over a 7-digit TOTAL</h4><p>Today the badge and the total share one row: at 568 × 320 the crate icon sits on the first digit of "1,234,567" and the badge is squeezed. In every take the Rookie bonus becomes <b>its own breakdown line</b> ("Rookie bonus ×2 +2,000"): the ×2 chip sits where the bar would be, and the lines now add up to the headline (+4,000). The TOTAL row is alone: crate and label left, the number right (24 px), with the whole row for itself.</p></div>
+  </div>
+  <p id="loading">Drawing the frames…</p>
+</main>
+<section style="max-width:1720px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0 64px">
+  <h2>Other fixes (yes / no each)</h2>
+  <div class="scroll"><table class="fix"><thead><tr><th>Code</th><th>Today</th><th>Fix (all takes)</th></tr></thead><tbody>
+    <tr><td>F1</td><td>At 568 × 320, player names are cut to 4 letters ("Maxi…", "Kowa…").</td><td>Names get the room the Oswald numbers free up: 9 or more letters in RS2 at 568, full names in RS1 and RS3.</td></tr>
+    <tr><td>F2</td><td>Labels, kicker, seed and the "Wear it" sub-lines are 11 px, and the breakdown lines 13 px.</td><td>All text is at least 14 px (the Story 1.8 rule, which the 9.7 AC repeats). Lines are 15 px, names 16–17 px.</td></tr>
+    <tr><td>F3</td><td>The rewards card cuts a row off at the bottom and nothing says there is more.</td><td>A "MORE ▾" chip in its own 24 px strip (it never covers a row or a button), "END" at the bottom, and a thin amber scroll bar.</td></tr>
+    <tr><td>F4</td><td>The breakdown (1,000 + 400 + 600) doesn't add up to the +4,000 above it. The ×2 is only a badge.</td><td>The Rookie bonus line shows its amount (+2,000), so the lines add up to the headline.</td></tr>
+    <tr><td>F5</td><td>Report a problem is only in Settings (Story 10.6 also names Results). Nothing shows the city code yet (Story 11.7).</td><td>Report a problem goes on Results, last in the order. The city code ("CITY K7QX") gets its place next to the run seed, shown only after a Random-city run.</td></tr>
+  </tbody></table></div>
+  <h2>What to pick</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Code</th><th>What it decides</th><th>Recommended</th></tr></thead>
+      <tbody>
+        <tr><td><b>RS1 / RS2 / RS3</b></td><td>How Results is laid out in the fixed order.</td><td><b>RS2</b>: keeps your RW1 two cards; at 568 × 320 the outcome, the Supplies, the team and the button are on screen at once.</td></tr>
+        <tr><td><b>F1–F5</b></td><td>The other fixes, yes / no each.</td><td>All yes</td></tr>
+        <tr><td>+ changes</td><td>Anything to change, including wording.</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="intro">Built later with the pick (layout test included): the build story turns the picked layout into a pure layout model (like <code>hudLayout.ts</code>) and one test at 568 × 320, 640 × 360, 800 × 360, 844 × 390 (insets 44 / 21) and 1920 × 1080, for the busiest and the plainest Results: no overlap, inside the safe area, text ≥ 14 px, buttons ≥ 44 px, the fixed order, and the long-name and 7-digit cases above. The install hint (10.5, shown once on a phone) goes after Save my progress, as today.</p>
+</section>
+<script>/*@JS@*/</script>
