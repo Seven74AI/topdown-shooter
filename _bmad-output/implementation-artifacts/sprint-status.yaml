@@ -224,6 +224,7 @@ development_status:
   9-7f-results-rs2: done  # 2026-11-29: PR #63 merged (d70e8da) after review + 1 narrow re-review; N3 revert checked by the main session; RS1 Debrief sheet team first + F1-F5 (designer)
   9-7g-menus-p1: done  # 2026-11-29: PR #65 merged (c5aa965) after review + 2 narrow re-reviews; P1 + MF1-MF7 + G1 a + G3 HUD hidden in the vote (designer)
   9-8-ambience-and-audio-buses: backlog  # shrunk (readiness Q2): 3 buses, Breakdown loop, rain beds, 10.1 volumes; depends on 10.1
+  9-8a-ios-silent-switch: in-progress  # designer 2026-11-29: "Fix the silent switch now, before game night"
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: backlog
   9-11-photoreal-things-you-build: done  # 2026-11-25 asset session: relit traps/lights/med station + animations, standing barricades (4 rotations, variants, corners), worker bake; on master after review + 3 narrow re-reviews

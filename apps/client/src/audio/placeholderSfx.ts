@@ -4,6 +4,7 @@
  * user gesture: call `unlockAudio()` from the first touch.
  */
 import { getSettings, subscribeSettings } from "../settings/settings";
+import { primeIosAudioSession } from "./iosAudioSession";
 export type SfxName =
   | "weapon_pistol_fire"
   | "weapon_shotgun_fire"
@@ -109,6 +110,7 @@ function context(): AudioContext | null {
   const Ctor = (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
   if (!Ctor) return null;
   ctx = new Ctor();
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibleResume);
   master = ctx.createGain();
   master.gain.value = sfxMasterGain(getSettings().sfxVolume);
   master.connect(ctx.destination);
@@ -141,8 +143,27 @@ export function audioContextIfRunning(): AudioContext | null {
  * "suspended" — iOS reports "interrupted" after a call or Siri) and not closed.
  */
 export function unlockAudio(): void {
+  primeIosAudioSession(); // Story 9.8a: the iPhone silent switch must not mute the game (inside the gesture)
   const c = context();
-  if (c && c.state !== "running" && c.state !== "closed") void c.resume();
+  if (!c || c.state === "running" || c.state === "closed") return;
+  void c.resume().catch(() => {});
+  // Story 9.8a: the classic WebKit unlock, a 1-sample silent buffer played inside the gesture (only
+  // while not yet running, so a normal tap allocates nothing).
+  try {
+    const src = c.createBufferSource();
+    src.buffer = c.createBuffer(1, 1, c.sampleRate);
+    src.connect(c.destination);
+    src.start(0);
+  } catch {
+    /* only a helper */
+  }
+}
+
+/** Story 9.8a: coming back to the tab resumes a context iOS interrupted (a call, Siri, the lock screen). */
+function onVisibleResume(): void {
+  if (ctx && typeof document !== "undefined" && !document.hidden && ctx.state !== "running" && ctx.state !== "closed") {
+    void ctx.resume().catch(() => {});
+  }
 }
 
 function burst(c: AudioContext, at: number, durS: number, gain: number, filterHz: number): void {

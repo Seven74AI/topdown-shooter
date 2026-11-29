@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 describe("unlockAudio", () => {
   it("resumes when suspended or interrupted, never when running or closed; audioContextIfRunning follows the state", async () => {
     let resumes = 0;
+    let silentStarts = 0; // Story 9.8a: the 1-sample unlock buffer, only while not running
     class FakeCtx {
       static last: FakeCtx | null = null;
       state = "suspended";
@@ -18,6 +19,9 @@ describe("unlockAudio", () => {
       createBuffer(_c: number, len: number) {
         const d = new Float32Array(len);
         return { getChannelData: () => d };
+      }
+      createBufferSource() {
+        return { buffer: null, connect: (t: unknown) => t, start: () => silentStarts++ };
       }
       resume() {
         resumes++;
@@ -40,8 +44,10 @@ describe("unlockAudio", () => {
     ] as const) {
       c.state = state;
       const before = resumes;
+      const startsBefore = silentStarts;
       unlockAudio();
       expect(resumes - before, state).toBe(expected);
+      expect(silentStarts - startsBefore, state).toBe(expected);
       expect(audioContextIfRunning() !== null, state).toBe(state === "running");
     }
     delete (globalThis as { window?: unknown }).window;
