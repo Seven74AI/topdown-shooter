@@ -2,6 +2,7 @@
 import "./debug/clientLogBoot";
 import * as Phaser from "phaser";
 // The condensed HUD face (asset fixes round 5: the boss warning display; also the boss bar and painted labels).
+import "@fontsource/oswald/500.css"; // Story 9.7a: the H1 HUD labels
 import "@fontsource/oswald/600.css";
 import "@fontsource/oswald/700.css";
 import { h, render } from "preact";
@@ -41,6 +42,10 @@ import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/sh
 import { signalBootLoader } from "./ui/bootLoaderSignal";
 import { installHintStore } from "./install/installHint";
 import "./ui/overlay.css";
+
+// Story 9.7a (AC 5): start fetching the HUD's Oswald faces now (the start screen shows first), so a run's HUD text is
+// drawn in Oswald, not a fallback face; HudScene still waits for them before it measures its reserves.
+void Promise.all(["500", "600"].map((wt) => document.fonts?.load(`${wt} 16px Oswald`))).catch(() => undefined);
 
 // Story 10.5 (Q3 = C): keep the browser's install prompt for the Results hint's Install button.
 installHintStore.capture(window);

@@ -8,6 +8,7 @@ import type { HudModel } from "./hudModel";
 import { layoutPingButton, type HudInsets, type HudRect } from "./hudTopLayout";
 import { closePingWheel, layoutPingWheel, newPingChipRects, pickPing, pingCooldownFrac, pingWheelColumn, stepPingWheel, togglePingWheel } from "./pingWheel";
 import { guardTextures } from "../render/city/canvasTexture";
+import { FIXED_FRAME_PAD, FIXED_PING, HUD_PLATES, ensureHudPlates } from "../render/city/hudPlates";
 
 /** HudButtons ids: the ping button and the wheel's chips (in `PING_KINDS` order). */
 export const PING_BUTTON_ID = "ping";
@@ -16,7 +17,6 @@ export const PING_CHIP_IDS: readonly string[] = PING_KINDS.map((_, i) => `ping_c
 export const PING_CHIP_TEXT_CSS_PX = 11;
 
 const BG = 0x11151c;
-const BG_ALPHA = 0.72;
 const RING = 0xffffff;
 
 /**
@@ -26,7 +26,7 @@ const RING = 0xffffff;
  * (`pointerDown`). The wheel's state lives in the HUD model (`m.ping`); the GameScene sends `m.ping.pick`.
  */
 export class PingHud {
-  private readonly btn: Phaser.GameObjects.Graphics;
+  private readonly btn: Phaser.GameObjects.Image;
   private readonly glyph: Phaser.GameObjects.Image;
   private readonly ring: Phaser.GameObjects.Graphics;
   private readonly chipBg: Phaser.GameObjects.Graphics[] = [];
@@ -51,7 +51,8 @@ export class PingHud {
     private readonly model: HudModel,
   ) {
     guardTextures("ensurePingAtlas", () => ensurePingAtlas(scene));
-    this.btn = scene.add.graphics().setDepth(1001).setVisible(false);
+    guardTextures("ensureHudPlates", () => ensureHudPlates(scene));
+    this.btn = scene.add.image(0, 0, HUD_PLATES, FIXED_PING).setOrigin(0, 0).setDepth(1001).setVisible(false); // Story 9.7a: the H1 plate
     this.glyph = scene.add.image(0, 0, ATLAS_PING, PING_BUTTON_GLYPH).setDepth(1002).setVisible(false);
     this.ring = scene.add.graphics().setDepth(1002).setVisible(false);
     buttons.set({ id: PING_BUTTON_ID, x: 0, y: 0, w: 0, h: 0, visible: false }, () => togglePingWheel(this.model.ping, this.scene.time.now));
@@ -76,11 +77,8 @@ export class PingHud {
     const b = layoutPingButton(width, insets, k, this.btnRect);
     const rect = this.buttons.get(PING_BUTTON_ID);
     if (rect) Object.assign(rect, { x: b.x, y: b.y, w: b.w, h: b.h });
-    const g = this.btn;
-    g.clear();
-    g.fillStyle(BG, BG_ALPHA).fillCircle(b.w / 2, b.h / 2, b.w / 2);
-    g.lineStyle(2 * k, 0xffffff, 0.5).strokeCircle(b.w / 2, b.h / 2, b.w / 2 - k);
-    g.setPosition(b.x, b.y);
+    const pad = FIXED_FRAME_PAD * k;
+    this.btn.setPosition(b.x - pad, b.y - pad).setDisplaySize(b.w + 2 * pad, b.h + 2 * pad);
     this.glyph.setPosition(b.x + b.w / 2, b.y + b.h / 2).setDisplaySize(b.w * 0.72, b.h * 0.72);
     layoutPingWheel(width, insets, k, this.chipsGrid);
     layoutPingWheel(width, insets, k, this.chipsColumn, true, height);

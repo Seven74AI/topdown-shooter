@@ -15,6 +15,7 @@ import { ensureGearIcons, GEAR_ICON_FRAMES, gearIconUrl } from "../render/city/g
 import { ensureThrowFxAtlas } from "../render/city/throwArt";
 import { ensurePingAtlas } from "../render/pingArt";
 import { ensureHudWarnTextures } from "../render/city/hudWarnArt";
+import { ensureHudPlates } from "../render/city/hudPlates";
 import { ensureHeliAtlas } from "../render/city/heliArt";
 import { ensureEventTextures } from "../render/city/eventArt";
 import { ensureLootBagTextures } from "../render/city/lootBagAtlas";
@@ -67,6 +68,7 @@ export async function collectAssets(): Promise<Asset[]> {
           ensureThrowFxAtlas(this);
           ensurePingAtlas(this); // Story 8.7: the four ping icons, their words, the button glyph, the edge arrow tip
           ensureHudWarnTextures(this);
+          ensureHudPlates(this); // Story 9.7a: the in-play HUD's H1 plates, discs, Ready and the lifted weapon icons
           ensureHeliAtlas(this);
           ensureEventTextures(this);
           ensureLootBagTextures(this, loadBalance().loot.glint.rimAlpha); // Story 7.12: the five loot bags, ring, glint, badge

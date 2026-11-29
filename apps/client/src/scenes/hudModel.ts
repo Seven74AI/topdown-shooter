@@ -19,6 +19,9 @@ export interface HudModel {
   gearIds: readonly string[];
   /** Active weapon's display name. */
   weaponName: string;
+  /** Story 9.7a: the active and the other weapon's balance id (the HUD plate's icon; "" = none). */
+  weaponId: string;
+  otherWeaponId: string;
   /** Story 5.1: the active and the other weapon's upgrade level (1 = I: no mark). */
   weaponLevel: number;
   otherWeaponLevel: number;
@@ -343,6 +346,8 @@ export const createHudModel = (): HudModel => ({
   gearMask: 0, // Story 5.11
   gearIds: [],
   weaponName: "",
+  weaponId: "",
+  otherWeaponId: "",
   weaponLevel: 1,
   otherWeaponLevel: 1,
   ammo: 0,

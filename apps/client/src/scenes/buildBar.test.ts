@@ -172,12 +172,23 @@ describe("Story 10.10: layoutBuildPanel (BU-4, AC 3, 5)", () => {
     expect(layoutBuildPanel(568 * 3, 320 * 3, 44, 21, 3, newBuildPanelLayout()).tile).toBe(152); // whole canvas px (50.67 CSS px × 3)
   });
 
-  it("Ready: 40 px left of centre where it fits, else ≥ 12 px left of the open card (it never jumps when the panel opens)", () => {
+  it("Ready: centred where it fits (designer 2026-11-29, Story 9.7a), else ≥ 12 px left of the open card (it never jumps when the panel opens)", () => {
     const w = READY_BUTTON_W_CSS_PX;
-    const at = (W: number) => readyLeftX(W, w, readyClearLeft(layoutBuildPanel(W, 320, 0, 0, 1, newBuildPanelLayout())), 1);
-    expect(at(800)).toBe(276);
-    expect(at(1024)).toBe(388);
-    expect(at(568) + w / 2).toBe(244); // back to 40 px left of centre (5.16's grid pushed it to 208)
+    const at = (W: number, H = 320, r = 0, b = 0) => readyLeftX(W, w, readyClearLeft(layoutBuildPanel(W, H, r, b, 1, newBuildPanelLayout())), 1);
+    expect(at(800) + w / 2).toBe(400);
+    expect(at(1024) + w / 2).toBe(512);
+    expect(at(640, 360) + w / 2).toBe(320);
+    expect(at(736, 414, 44, 21) + w / 2).toBe(368); // centred with the usual insets from 736 px wide on
+    // the smallest shift that keeps 12 px from the open card where centred can't: 568 × 320 (20 px; 46 with insets),
+    // 640 × 360 and 667 × 375 with the usual insets (28 / 14.5 px)
+    expect(at(568) + w / 2).toBe(264);
+    expect(at(568, 320, 44, 21) + w / 2).toBe(238);
+    expect(at(640, 360, 44, 21) + w / 2).toBe(292);
+    expect(at(667, 375, 44, 21) + w / 2).toBeCloseTo(319, 6);
+    for (const [W, H, r, b] of [[568, 320, 44, 21], [640, 360, 44, 21], [667, 375, 44, 21], [568, 320, 0, 0]] as const) {
+      const card = layoutBuildPanel(W, H, r, b, 1, newBuildPanelLayout()).cardX;
+      expect(card - (at(W, H, r, b) + w)).toBeCloseTo(12, 6); // exactly the 12 px gap: no more shift than needed
+    }
   });
 });
 

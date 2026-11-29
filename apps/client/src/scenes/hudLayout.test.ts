@@ -10,7 +10,7 @@ import { EVENT_ARROW_MAX_BEARING_ERR_RAD, eventArrowDrawnRect, newWaveControlRec
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { WIDEST_LOOT_LINE, hudBandTop, layoutLootLine, layoutPingButton } from "./hudTopLayout";
 import { layoutPingWheel, newPingChipRects } from "./pingWheel";
-import { BANNER_TEXT_PX, LINE_HEIGHT, WIDEST_WAVE_LINE, WIDEST_WAVE_LINE_COMPACT, fitWaveText, bannerWrapWidth, layoutBanner, layoutHpBar, layoutHpBlock, layoutHpRow, layoutMoneyLine, layoutWaveLine, placeWaveText } from "./hudTopLayout";
+import { BANNER_TEXT_PX, HP_ROW_RESERVE_CSS_PX, LINE_HEIGHT, WAVE_PLATE_PAD_Y, WIDEST_WAVE_LINE, WIDEST_WAVE_LINE_COMPACT, fitWaveText, bannerWrapWidth, hudLive, layoutBanner, layoutHpBar, layoutHpBlock, layoutMoneyLine, layoutWaveLine, placeWaveText, reportHpPlateWidth } from "./hudTopLayout";
 import { waveLine } from "./hudModel";
 import { EVENT_ARROW_CSS_PX } from "../render/EventView";
 import { PAIR_GAP_CSS_PX, createPairHold, placeSecondEventArrow } from "../render/eventArrowPair";
@@ -29,7 +29,7 @@ import { BOSS_BAR_GAP_CSS_PX, BOSS_BAR_NAME_CSS_PX, MENU_BUTTON_CSS_PX, MENU_BUT
  * 6.11 vote panel, 8.7 pings): add a rect to the mode it shows in. Don't check layout story by story.
  *
  * Baseline (Stories 5.15–5.21 as built and approved, kept by brief 27): on these small screens Ready
- * (40 px left of centre), the build bar's first tiles, the hand cluster's ⟳ / item chip / ↶ and the
+ * (centred since Story 9.7a; 40 px left of centre before), the build bar's first tiles, the hand cluster's ⟳ / item chip / ↶ and the
  * action bar's Move / Upgrade come within 48 px of the centre or sit in the left half. 6.3 lists
  * them exactly (`KNOWN_LIST`) and marked them OPEN FOR DESIGNER; no overlap, nothing off the safe area.
  */
@@ -252,16 +252,40 @@ function checkModes(w: number, h: number): void {
   expect([...KNOWN_AS_BUILT.keys()].filter((x) => x.startsWith(`${w}x${h} `) && !v.has(x)), "a baseline line no longer happens: delete it").toEqual([]);
 }
 
-/** Story 6.14: the top band (HP bar, HP row, money, wave line, boss bar, ☰, banners, the boss arrival banner) at one size. */
+/**
+ * Story 9.7a (H1): the HP plate grows (status chip, gear icons) and the wave plate keeps a band gap right of it as drawn
+ * now: at every plate width from the 204 px minimum to the widest reserve the two never overlap and stay in the safe
+ * area. Returns the wave line's fit scale for a `textW` px plate at that width (callers log / check it).
+ */
+function checkLivePlate(w: number, liveW: number, textW: number): number {
+  const before = hudLive.hpPlateW;
+  try {
+    reportHpPlateWidth(liveW);
+    const hp: Box = { ...layoutHpBar(INSET, K, { x: 0, y: 0, w: 0, h: 0 }), id: `hp_plate ${liveW}px` };
+    const wave: Box = { ...layoutWaveLine(w, INSET, K, { x: 0, y: 0, w: 0, h: 0 }), id: "wave_line" };
+    if (wave.w > 0) expect(overlaps(hp, wave), `${w}: ${hp.id} overlaps the wave plate`).toBe(false);
+    expect(wave.x + wave.w, "the wave plate ends before ping").toBeLessThanOrEqual(w - INSET.right * K + 1e-6);
+    const at = fitWaveText(w, INSET, K, textW, textW * 0.7, { x: 0, scale: 1, compact: false });
+    const drawnW = (at.compact ? textW * 0.7 : textW) * at.scale;
+    expect(at.x - drawnW / 2, "the drawn wave plate starts right of the HP plate").toBeGreaterThanOrEqual(hp.x + hp.w - 1e-6);
+    return at.scale;
+  } finally {
+    reportHpPlateWidth(before);
+  }
+}
+
+/** Story 6.14: the top band (HP plate, money, wave line, boss bar, ☰, banners, the boss arrival banner) at one size. */
 function checkTopBand(w: number, h: number): void {
   const r0 = (): Box => ({ id: "", x: 0, y: 0, w: 0, h: 0 });
+  // Story 9.7a (H1): one HP plate (the old bar + HP row: the gear icons now sit at its right end), at its usual width;
+  // `checkLivePlate` sweeps its growth.
   const top: Box[] = [
     menu(w),
-    { ...layoutHpBar(INSET, K, r0()), id: "hp_bar" },
-    { ...layoutHpRow(INSET, K, r0()), id: "hp_row" },
+    { ...layoutHpBar(INSET, K, r0()), id: "hp_plate" },
     { ...layoutMoneyLine(INSET, K, r0()), id: "money_line" },
     { ...layoutWaveLine(w, INSET, K, r0()), id: "wave_line" },
   ];
+  for (let live = 0; live <= HP_ROW_RESERVE_CSS_PX + 2; live += 2) for (const textW of [180, 300]) checkLivePlate(w, live, textW);
   const boss = bossBar(w);
   const inSafe = (b: Box): void => {
     expect(b.x, `${b.id} left`).toBeGreaterThanOrEqual(INSET.left * K - 1e-6);
@@ -276,11 +300,13 @@ function checkTopBand(w: number, h: number): void {
   apart([...top, boss]);
   expect(boss.y + boss.h, "the boss bar stays in the upper third").toBeLessThan(h / 3);
   // The drawn wave text (a 10-wave line, an endless line, the widest one) stays inside its rect.
-  const wave = top[4]!;
+  // Story 9.7a: widths are the H1 wave PLATE (Oswald text + 24 px pads + the 14 px separator): a usual wave line ~190 px,
+  // the widest ("WAVE 999 | ENDLESS · ZOMBIES 9999") 291.5 px measured in Chromium (Oswald 600 / 500, 2026-11-29).
+  const wave = top[3]!;
   // Story 8.7 (B3): beside the ping button a line that would drop under 11 px is drawn compact ("Wave 12 · 350 left").
   // Its width here: the full width × the compact/full length ratio of the widest strings (same font, same digits).
   const ratio = WIDEST_WAVE_LINE_COMPACT.length / WIDEST_WAVE_LINE.length;
-  for (const textW of [150, 200, 261.5]) {
+  for (const textW of [150, 200, 292]) {
     const at = fitWaveText(w, INSET, K, textW, textW * ratio, { x: 0, scale: 1, compact: false });
     const drawnW = at.compact ? textW * ratio : textW;
     expect(at.x - (drawnW * at.scale) / 2, `wave text ${textW} px: left`).toBeGreaterThanOrEqual(wave.x - 1e-6);
@@ -1215,7 +1241,7 @@ describe("Story 10.5 (AC 4): a top inset — 20 px at 568 × 320, 47 px at 844 �
   it("B5: the top band overlaps the inset — the first row (☰, wave line) sits max(12, inset + 4) px down; no inset: unchanged", () => {
     for (const t of [0, 4, 8, 20, 47]) {
       const ins = { left: 0, right: 0, top: t, bottom: 0 };
-      expect(layoutWaveLine(844, ins, K, { x: 0, y: 0, w: 0, h: 0 }).y).toBe(Math.max(12, t + 4));
+      expect(layoutWaveLine(844, ins, K, { x: 0, y: 0, w: 0, h: 0 }).y + WAVE_PLATE_PAD_Y).toBe(Math.max(12, t + 4)); // Story 9.7a: its plate reaches 3 px above the line
       expect(layoutPingButton(844, ins, K, { x: 0, y: 0, w: 0, h: 0 }).y).toBe(Math.max(12, t + 4));
       expect(layoutHpBar(ins, K, { x: 0, y: 0, w: 0, h: 0 }).y).toBeGreaterThanOrEqual(t); // the HP bar's backing stays out of the inset
     }
