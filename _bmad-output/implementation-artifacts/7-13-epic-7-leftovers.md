@@ -4,7 +4,7 @@ baseline_commit: a7725f3
 
 # Story 7.13: Epic 7 leftovers (B18/B19, Wear it)
 
-Status: in-progress
+Status: review
 
 <!-- Created 2026-11-29 by gds-create-story from the real code (master a7725f3). -->
 
@@ -26,14 +26,14 @@ Source: `_bmad-output/planning-artifacts/epics.md` › Story 7.13 (added 2026-11
 
 ## Tasks / Subtasks
 
-- [ ] T1 B18 check (AC 1, 2): server `accountAuth.ts:116,120` answers 409 `name_taken`. `nameCheckIpLimiter` (`rateLimit.ts:243`, `MAX_NAME_CHECKS_PER_IP_PER_MIN` = 10) is applied before the name lookup, and `accountAuth.test.ts` › "Story 7.6 review L6 (B18)" already covers the 11th check → 429. Client: `net/account.ts` maps the code through `ACCOUNT_ERRORS.name_taken` ("That name is taken"), and `AccountScreen` shows `r.text` as `.ac-error`. The missing piece was a test of the real form: added a browser test that types a name, taps Save with the server answering 409 `name_taken`, and reads the line.
-- [ ] T2 B19 check (AC 1, 2): `showMergeWarning` (`accountModel.ts`) is wired into the Log in form (`AccountScreen.tsx`, `data-testid=ac-merge-warning`), and the model test covers the rule. Added the browser test: a guest with progress sees the warning on the form before any request (zero calls to `/account/login`), and a guest without progress doesn't.
-- [ ] T3 Wear it model (AC 3, 4): `ui/wearItModel.ts` (pure). It decides which rows get a button (W1), whether an item is already worn (W2), the new look code (the base look with the one slot replaced, colours kept; W4), and the texts.
-- [ ] T4 Wear it call + state (AC 3; NR-1, NR-2): `net/wearItStore.ts`. It calls the existing `saveLookCall` (URL from `serverUrl()`) and adopts the server's stored look the way 7.10's Done does (`deviceLook.markSynced` + the hub's progress). It keeps in memory which key is busy or failed. No new saved data: the look copy stays in `deviceLook`.
-- [ ] T5 Results button (AC 3, 4): `ResultsScreen.tsx › RunRewardsCard` shows the button on each eligible row. CSS `.rw-item__wear` in `overlay.css`, ≥ 44 × 44.
-- [ ] T6 Lobby card (AC 3): `lobbyStore.setLookOnLobby(code)` sends `lobby.set_look` as soon as the room is back in the lobby (Results is phase `results`, where the room ignores a look). Server `RunRoom`: a look asked in this lobby is re-checked once the post-run progress reload has the new parts (W6).
-- [ ] T7 Tests: model + store unit tests, a server room test for W6, the wiring check, and the browser layout test from 568×320 to 1920×1080, with and without insets.
-- [ ] T8 Verified in a real browser (Playwright + Chromium): see Dev Agent Record.
+- [x] T1 B18 check (AC 1, 2): server `accountAuth.ts:116,120` answers 409 `name_taken`. `nameCheckIpLimiter` (`rateLimit.ts:243`, `MAX_NAME_CHECKS_PER_IP_PER_MIN` = 10) is applied before the name lookup, and `accountAuth.test.ts` › "Story 7.6 review L6 (B18)" already covers the 11th check → 429. Client: `net/account.ts` maps the code through `ACCOUNT_ERRORS.name_taken` ("That name is taken"), and `AccountScreen` shows `r.text` as `.ac-error`. The missing piece was a test of the real form: added a browser test that types a name, taps Save with the server answering 409 `name_taken`, and reads the line.
+- [x] T2 B19 check (AC 1, 2): `showMergeWarning` (`accountModel.ts`) is wired into the Log in form (`AccountScreen.tsx`, `data-testid=ac-merge-warning`), and the model test covers the rule. Added the browser test: a guest with progress sees the warning on the form before any request (zero calls to `/account/login`), and a guest without progress doesn't.
+- [x] T3 Wear it model (AC 3, 4): `ui/wearItModel.ts` (pure). It decides which rows get a button (W1), whether an item is already worn (W2), the new look code (the base look with the one slot replaced, colours kept; W4), and the texts.
+- [x] T4 Wear it call + state (AC 3; NR-1, NR-2): `net/wearItStore.ts`. It calls the existing `saveLookCall` (URL from `serverUrl()`) and adopts the server's stored look the way 7.10's Done does (`deviceLook.markSynced` + the hub's progress). It keeps in memory which key is busy or failed. No new saved data: the look copy stays in `deviceLook`.
+- [x] T5 Results button (AC 3, 4): `ResultsScreen.tsx › RunRewardsCard` shows the button on each eligible row. CSS `.rw-item__wear` in `overlay.css`, ≥ 44 × 44.
+- [x] T6 Lobby card (AC 3): `lobbyStore.setLookOnLobby(code)` sends `lobby.set_look` as soon as the room is back in the lobby (Results is phase `results`, where the room ignores a look). Server `RunRoom`: a look asked in this lobby is re-checked once the post-run progress reload has the new parts (W6).
+- [x] T7 Tests: model + store unit tests, a server room test for W6, the wiring check, and the browser layout test from 568×320 to 1920×1080, with and without insets.
+- [x] T8 Verified in a real browser (Playwright + Chromium): see Dev Agent Record.
 
 ## Builder decisions (W-codes; small, inside the AC — for the reviewer and the designer to confirm)
 
@@ -71,11 +71,36 @@ Source: `_bmad-output/planning-artifacts/epics.md` › Story 7.13 (added 2026-11
 
 ### Completion Notes
 
-(filled at hand-back)
+- **B18 (AC 1, 2): already built, now tested end to end.** Server: `accountAuth.ts` answers 409 `name_taken`, and `nameCheckIpLimiter` (10 per minute per IP) runs before the name lookup; the 11th check → 429 is covered by `accountAuth.test.ts › Story 7.6 review L6 (B18)`, unchanged and green. Client: new `tools/checks/accountWarningsDomLayout.test.ts` drives the real Save form in Chromium with a stubbed fetch. A 409 `name_taken` → exactly one `/account/upgrade` call and "That name is taken" in the error line; a 429 → "Too many attempts, try again in a minute" (it never says the name is taken).
+- **B19 (AC 1, 2): already built, now tested.** The same browser test: a guest with Supplies, or with an unlock only, sees "This phone's guest progress will be added to that account." above the fields, with zero `/account/login` calls; a guest with no progress, and a logged-in phone, don't. Nothing needed building for B18/B19.
+- **Wear it (AC 3, 4):** `ui/wearItModel.ts` (rules) + `net/wearItStore.ts` (one call to the existing `saveLookCall` → `POST ${serverUrl()}/account/look`) + `WearButton` in `RunRewardsCard`. W1–W5 as listed above. Failure: any non-saved answer (offline, timeout, 401, 403, 408, 413, 429, 5xx) or a stored look without the part → "Couldn't save · try in the editor" on that row; the phone's look copy, the pending slot, the hub and the lobby are untouched (unit test over 8 statuses + a browser flow test).
+- **Lobby card and next run (AC 3):** the next run in a new room joins with the server's look (`joinAccount`, 7.9). In the same room the look reaches my card at Back to lobby through `lobbyStore.setLookOnLobby` (held while the room is in `results`, sent once at the phase change to `lobby`, dropped on leave). **W6 server fix:** `RunRoom` re-checks a look asked in this lobby when the post-run progress reload lands. Without it the just-earned part was swapped for the default. Measured: the new room test fails with the fix reverted (`RunRoom.districts.test.ts › Story 7.13 (W6)`), and a second test checks that 7.12 M3's "no relook" still holds without a set_look.
+- **Layout (AC 4):** `tools/checks/wearItDomLayout.test.ts` at 568×320, 640×360, 800×360, 844×390, 1280×720 and 1920×1080, with the 44/21 insets and without, in three states (Wear it, Wearing, failure line): 36 layout cases + 5 flow cases, all pass. Buttons ≥ 44 × 44, inside the card and the safe area, no tap overlap, text ≥ 11 px, nothing cut without an ellipsis. On a narrow card the row's line takes up to two lines (`.rw-item--wear`) so "New item: Firefighter helmet" isn't cut to "New it…" (seen in the first screenshots, fixed). The 7.2 Results test (16 cases) stays green.
+- **AC 5:** no gameplay, balance, schema, message or protocol change (no `NET_PROTOCOL_VERSION` bump, so NR-3 doesn't apply). One client call to an existing route. NR-1: no new storage (only the existing `deviceLook` copy). NR-2: the URL comes from `serverUrl()`. The 7.10/7.11/7.12 tests are in the green `test:fast` run.
+- **Seen in a real browser** (Playwright + Chromium, screenshots in the scratchpad): the button at 568×320 (insets) and 640×360, 1280×720 (failure line), Wearing in green.
+- **Not verified:** a real game server end to end (the browser tests stub `fetch`; the server half is covered by the room and route tests); a real phone (touch, real safe-area `env()` insets: the insets are simulated with padding, like the 7.2 test); the look of "Wearing" / the failure line was not picked by the designer (it follows the existing Lumen button and the menu red of the lost-bag line).
+- **Seen, not mine (pre-existing, 7.2):** at 568×320 in the worst case (7-digit totals), the "Rookie bonus × 2" badge overlaps the "TOTAL 1,234,567" number in the rewards card. Not touched here.
 
 ### File List
 
-(filled at hand-back)
+- `_bmad-output/implementation-artifacts/7-13-epic-7-leftovers.md` (new)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `apps/client/src/ui/wearItModel.ts` (new), `apps/client/src/ui/wearItModel.test.ts` (new)
+- `apps/client/src/net/wearItStore.ts` (new), `apps/client/src/net/wearItStore.test.ts` (new)
+- `apps/client/src/net/lobbyStore.ts`, `apps/client/src/net/lobbyStore.test.ts`
+- `apps/client/src/ui/ResultsScreen.tsx`, `apps/client/src/ui/overlay.css`
+- `apps/server/src/rooms/RunRoom.ts`, `apps/server/src/rooms/RunRoom.districts.test.ts`
+- `tools/checks/accountWarningsDomLayout.test.ts` (new), `tools/checks/wearItDomLayout.test.ts` (new), `tools/checks/wearItWiring.test.ts` (new)
+
+### Change Log
+
+- 2026-11-29: Story built (B18/B19 tests, Wear it, W6 lobby re-check).
+
+### Gate
+
+- `npm run gate:fast` on the story tree (base master a7725f3): typecheck ✔, lint ✔, test:fast ✔ (588 files passed, 8 skipped; 5,622 tests passed, 58 skipped), release:check ✔ (build + cheat scan, 5 tests). VITEST_MAX_WORKERS=3, one test:changed run beside it.
+- `npm run test:changed` (vs origin/master, 2 workers): 65 files, 583 tests, all pass (including the three new browser tests: account warnings 6, Wear it 41, Results 16).
+- PR CI: see the PR (recorded at hand-back).
 
 ## Senior Developer Review (AI)
 

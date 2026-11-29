@@ -184,7 +184,7 @@ development_status:
   7-10-survivor-editor: done  # landed 2026-11-25 after light review; built 2026-11-25 on story-7-10 (layout ED1+LK2+LS1; D1–D7 + B1–B14 auto-accepted, docs/epic-7-story-decisions-looks.md); awaiting light review + beat-the-rule on POST /account/look
   7-11-milestone-items: done  # landed 2026-11-25 after 2 narrow re-reviews; MERGED into 7.7+7.11+7.12 (story-7-12)
   7-12-surprise-loot-bag: done  # landed 2026-11-25 after 2 narrow re-reviews; merged 7.7+7.11+7.12 built on story-7-12 (one review)
-  7-13-epic-7-leftovers: in-progress  # added 2026-11-26 (designer "ok" to E7-A6): 7.6 B18/B19 (already in code: verify + tests) and 7.11 D8 "Wear it" on Results; F12 kept as built, B11 dropped, 7.10 AC 12 runs in 10.9
+  7-13-epic-7-leftovers: review  # added 2026-11-26 (designer "ok" to E7-A6): 7.6 B18/B19 (already in code: verify + tests) and 7.11 D8 "Wear it" on Results; F12 kept as built, B11 dropped, 7.10 AC 12 runs in 10.9
   epic-7-retrospective: done  # 2026-11-26, headless; epic-7-retro-2026-11-26.md, actions E7-A1–A8
 
   # Epic 8: Real-life resilience
