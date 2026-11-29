@@ -1,0 +1,156 @@
+<title>Hordes Menu Looks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Same page kit as pages 1–4: one column of phone frames, briefs and the pick table around them. Night only on
+   purpose: the menus are judged on the game's own dark screens. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1214; --panel: #171b1f; --line: #2a3036; --fg: #e8ebee; --dim: #9aa3ad; --amber: #f0a640; --steel: #6b727b;
+  --display: Oswald, "Arial Narrow", system-ui, sans-serif; --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); margin: 0; }
+main, #pick-section { max-width: 1720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { padding-block: 24px 24px; }
+#pick-section { padding-block: 0 64px; }
+h1 { font: 600 30px/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 6px; text-wrap: balance; }
+h2 { font: 600 22px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; margin: 40px 0 4px; padding-top: 16px; border-top: 1px solid var(--line); }
+h3 { font: 500 15px/1.2 var(--display); letter-spacing: 1px; color: var(--dim); margin: 18px 0 8px; text-transform: uppercase; }
+p { max-width: 72ch; margin: 6px 0; }
+.intro, .lede { color: var(--dim); max-width: 80ch; }
+.grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+figure { margin: 0; min-width: 0; max-width: 100%; }
+figure img { display: block; border: 1px solid var(--line); border-radius: 6px; }
+figcaption { font: 500 14px/1.3 var(--display); letter-spacing: 0.6px; color: var(--dim); margin-top: 5px; }
+.takes, .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0; }
+.take, .note { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.take h4, .note h4 { font: 600 18px/1.2 var(--display); letter-spacing: 1px; margin: 0 0 4px; }
+.note h4 { font-size: 16px; }
+.take .idea { color: var(--amber); font-style: italic; margin: 0 0 8px; }
+.take ul, .note ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.take li, .note li { margin: 3px 0; }
+.rec { border-color: var(--amber); }
+.recline { color: var(--fg); }
+.tag { display: inline-block; font: 600 12px/1 var(--display); letter-spacing: 1px; color: #111; background: var(--amber); padding: 3px 6px; border-radius: 2px; vertical-align: 3px; margin-left: 6px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 12px 0; min-width: 560px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 14px var(--display); letter-spacing: 0.8px; color: var(--dim); text-transform: uppercase; }
+code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+.kept { color: var(--dim); max-width: 80ch; }
+ul.plain { max-width: 84ch; color: var(--dim); padding-left: 18px; }
+ul.plain li { margin: 4px 0; }
+ul.plain b { color: var(--fg); }
+#loading { color: var(--dim); }
+</style>
+<main id="main" data-page="menus">
+  <h1>Story 9.7 · Menus</h1>
+  <p class="lede">Page 5 of the UI art group: the menu screens (Start, Lobby, the evac vote, the Survivor editor, Progress with Unlocks and Training) in the language you picked on pages 1–4 (H1 plates, B1 meaning edge, M1 plate banner, S1 field plates). <b>Now</b> is the game's own screenshot; each take redraws the screen in code at today's layout. Pick one take per screen by its code (P1, P2 or P3), or one for all, with changes if you like.</p>
+  <p class="kept"><b>Kept in every take:</b> your layout picks and their positions (PH1 hub, SC3 line-up cards with the DP2 district line, TR1 training, ED1 + LK2 + LS1 editor), all ids, texts and button sizes, the slot colours, the white "You" tag and keyline (never the orange accent), the vote's green EXTRACT / red STAY and their exact button places. All text 14 px or more at 568 × 320, buttons 44 px or more. Red is used only where it means leave or lose (menus may use red). Stills only.</p>
+  <p class="kept"><b>The pictures are the same in all three takes:</b> the lobby survivors are the game's own survivor painter in the 7.9 portrait pose, relit with the game's static relight (the 9.14 atlas way); the unlock icons are page 4's S1 objects (relit weapons, gear, consumables) and the game's build icons; the editor's previews and tiles are the game's own (7.10 already relights them). The takes differ in what the pictures lie on.</p>
+
+  <div class="takes">
+    <div class="take rec">
+      <h4>P1 · Field plates <span class="tag">RECOMMENDED</span></h4>
+      <p class="idea">"The menus are the same kit as the HUD and the shop."</p>
+      <ul>
+        <li>Every panel, card, tab and button is the H1 plate: charcoal glass 0.88, gunmetal bevel #6b727b → #262a2f lit from the upper left, two corner ticks, radius 3.</li>
+        <li>Meaning is a band at the foot (B1): the screen's one main action is a filled amber plate (#f6b450 → #d8892c, dark text); Leave has a red band; a player is their slot colour.</li>
+        <li>Pictures lie in a dark asphalt well cut into the plate (a crop of the real street, dark rim top-left, light edge bottom-right), like S1's objects on the shop card.</li>
+        <li>Oswald 600 for titles, labels and buttons (15–26 px, tracked); system 14–15 px for sentences; amber for Supplies and prices.</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>P2 · Street glass</h4>
+      <p class="idea">"The run never stops: every menu is glass over the night street."</p>
+      <ul>
+        <li>Behind every menu: the game's street, blurred (10 px) and dimmed (to ~45 %).</li>
+        <li>Panels are frosted glass (0.58) with a thin white rim (0.16) and 9 px corners; no bevel, no ticks. Main action amber glass; Leave and STAY get a red ring.</li>
+        <li>Survivors stand on the street itself in the lobby (no well).</li>
+        <li>The most "in the world", but it is H3's language (not picked on page 1), the busiest ground under text, and a live blur costs frame time on phones (a still frame rendered once would avoid that).</li>
+      </ul>
+    </div>
+    <div class="take">
+      <h4>P3 · Ops board</h4>
+      <p class="idea">"The survivors' briefing board in a back room."</p>
+      <ul>
+        <li>The backdrop is a painted steel board with a row of screws; the plates are bolted on (four screws instead of the corner ticks).</li>
+        <li>Every label is a strip of masking tape written in marker (#26221d on #cdbf9c, S1's tape); the selected tab is taped.</li>
+        <li>The lobby survivors are ID photos (asphalt print, off-white border, taped at the top); the title is sprayed on the board.</li>
+        <li>The most character; the busiest at 568 × 320 (tape on every label) and the furthest from the HUD.</li>
+      </ul>
+    </div>
+  </div>
+  <p id="loading">Drawing the frames…</p>
+  <div id="draw"></div>
+</main>
+<section id="pick-section">
+  <h2>What to pick</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Code</th><th>What it decides</th><th>Recommended</th></tr></thead>
+      <tbody>
+        <tr><td><b>P1 / P2 / P3</b><br>(one for all, or per screen)</td><td>The look of Start, Lobby, the evac vote, the Survivor editor and Progress (Unlocks, Training).</td><td><b>P1 on every screen</b>: the same plates as the HUD (H1), build mode (B1), messages (M1) and the shop (S1), so the whole game is one kit; the most readable at 568 × 320. P2 is H3's look; P3 is busy on small phones.</td></tr>
+        <tr><td><b>F1–F7</b> (yes / no each)</td><td>The fixes below; the takes already show them.</td><td>Yes to all.</td></tr>
+        <tr><td>+ changes</td><td>Anything to change ("P1 with P2's street behind the Start screen", "P1 but keep today's vote banner"…).</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>What I found in today's menus</h3>
+  <ul class="plain">
+    <li><b>F1 · The Start screen does not fit 568 × 320.</b> The Practice solo / Progress / Settings row starts at y = 281 and ends 9 px below the screen, and with a saved game the Saved games list and that whole row are below the fold. Nothing shows that the screen scrolls. The takes put the name and Create game on one row and the code and Join on the next (labels inside the fields), so everything fits with a saved game too.</li>
+    <li><b>F2 · The canvas title shows through the Start screen.</b> The menu backdrop is 88 % black, so the boot scene's "Hordes" title shows as a ghost behind "Or join with a code" (visible in both Now frames). The takes use an opaque backdrop.</li>
+    <li><b>F3 · Text under 14 px on every menu.</b> Lobby: GAME CODE and DISTRICT 11 px, HOST / YOU 12 px, slot numbers 13 px, "Waiting for Ready" 11 px. Vote: the line under the title and the stakes line 12 px, the chips 11 px. Progress: both rule lines, every item description, "Now / Next" lines 12 px, section heads and "Supplies" 11 px, Unlock / Train buttons 13 px, "Good next pick" and "Starter" 11 px. Start: "Saved games" and "saved" 13 px. (The DOM layout checks only test ≥ 11 px; Story 9.7 asks ≥ 14.) Everything is ≥ 14 px in the takes; text still cut in the takes: <span id="clipped">…</span>. Text under 14 px in the takes: <span id="small-take">…</span>.</li>
+    <li><b>F4 · The lobby's share link is squashed to 2 px.</b> At 800 × 360 the code panel shows the link line ("…/j/KX4P") 1.9 px tall, so it is invisible; at 568 it is hidden. The takes drop it at every size: Copy and Share already carry the link.</li>
+    <li><b>F5 · The editor's lists run past their panel with no sign.</b> The colour row has 12 swatches of 44 px: at 568 the 5th is cut at the panel's edge and the rest are off the panel; on the Head tab the third tile row is cut under the info line. The takes add a fade and a "›" where the swatches go on, and a fade under the tiles.</li>
+    <li><b>F6 · The Progress list shows 2½ rows at 568 with no sign it scrolls.</b> 168 px for 27 rows; the third row is cut mid-text. The takes add a fade and a "▾ 25 more" chip (like the shop's F4).</li>
+    <li><b>F7 · The Start screen and the vote are not in the Lumen kit.</b> Start uses plain system buttons (white Create game, grey Join) and the vote its own flat pills (EX1). All three takes bring them into the same kit as the other menus; the vote keeps EX1's colours and its button places.</li>
+  </ul>
+  <h3>What I did not draw or check</h3>
+  <ul class="plain">
+    <li>Settings, Account, Report a problem, the district sheet (DP2), the players menu and the confirm dialogs were not drawn: they take the chosen take's plates, buttons and labels with their layouts unchanged.</li>
+    <li>Ping icons: they are drawn in the game world (Phaser, <code>render/pingArt.ts</code>), not in the menus, so they are not on this page.</li>
+    <li>The lobby survivors are four starter looks I made up for the page (the game shows each player's own look); the lobby, vote and Progress data are set by hand (no game server): wallet 340 Supplies, wave-6 save, a 3-player lobby.</li>
+    <li>The editor previews, tiles and colour picker are crops of today's screenshot (the game's own drawings); their new mount is drawn, the drawings are not.</li>
+    <li>Pressed / hover states, the keyboard open over the Start screen and the Account line (logged in) were not drawn. Stills only; Chromium at the two sizes only, not checked on a phone.</li>
+  </ul>
+</section>
+<script>
+window.MENU_SCREENS = [
+  { id: "start", title: "Start", intro: "The first screen: your name, Create game, join with a code, Practice solo / Progress / Settings; a saved game (8.6) adds a row. Not part of a layout pick, so the takes tighten it to fit 568 × 320 (F1).",
+    shots: ["start", "start-saved"], rec: "P1: the same plates as the hub; one amber button (Create game); the code field and Join sit under the name, so the whole screen fits 568 × 320 with a saved game.",
+    notes: {
+      P1: ["Title HORDES, Oswald 34 px, tracked 4, with a 40 × 2 px amber rule.", "Fields 270 × 48 px, inset plates (dark top edge), label inside in 14 px caps, value 19 px.", "Create game 170 × 48 amber; Join grey until there is a code; bottom row 3 × 144 × 48 plates.", "Saved game: one plate, 448 × 56, amber edge, Resume 124 × 44 with an amber ring."],
+      P2: ["The blurred street behind the whole screen; fields and buttons frosted glass 0.66, 9 px corners.", "Same rows and sizes as P1; the title has a soft dark halo instead of the rule."],
+      P3: ["Title sprayed on the board (36 px); fields and buttons bolted plates.", "SAVED GAME on a tape strip; the board's screws along the top and bottom edges."],
+    } },
+  { id: "lobby", title: "Lobby (SC3 line-up cards, DP2 district line)", intro: "Host view with 3 players (Sam not ready yet), and a guest view with 2. Cards, buttons and the header keep today's places and sizes.",
+    shots: ["lobby", "lobby-guest"], rec: "P1: each card is a plate with the survivor standing in a cut-in asphalt well, the slot ring painted on the ground; the clearest at 568.",
+    notes: {
+      P1: ["Code panel: GAME CODE 14 px caps, the code Oswald 24 px tracked 2.5; the link line dropped (F4).", "District: a street thumbnail, DISTRICT in amber 14 px, Downtown 19 px, a › to say it opens the sheet.", "Cards: plate 0.88; asphalt well (the card width, down to the bar); slot ring 3 px at 85 %; survivor relit with a soft shadow down-right; slot band 3 px; chip 20 × 20 with a 14 px numeral; name 18 px; ✓ READY 14 px light green, NOT READY steel.", "HOST: small plate tag, YOU: white tag + white keyline (as today). Open seat: dashed inner line, OPEN 18 px, \"Share the code\" 14 px.", "Leave: plate with a red band. Start (waiting): grey plate, \"Waiting for Ready\" 14 px; Ready (guest): amber."],
+      P2: ["Survivors stand on the blurred street inside a faint glass card (0.32), ring 3.5 px.", "Tags are pills; Leave has a red ring; open seats a dashed outline only."],
+      P3: ["Each survivor is an ID photo taped on a bolted plate; HOST / YOU on tape (YOU on white tape).", "GAME CODE and DISTRICT on tape strips."],
+    } },
+  { id: "vote", title: "Evac vote (over the live game)", intro: "In play, so the street stays behind. Voting (my EXTRACT on, 9 s left, one player down = not voting) and the 1 s result beat. EXTRACT / STAY keep EX1's green and red and their exact 140 × 56 places.",
+    shots: ["vote", "vote-result"], rec: "P1: the M1 plate banner (you picked it for messages) over the same chips and buttons; the stakes line becomes readable (14 px, amounts in amber).",
+    notes: {
+      P1: ["Banner 372 × 84: kicker EVACUATION · 9 S (14 px steel), title 26 px, one line 15 px, amber foot line (an event you can use). Result: the title in amber.", "Chips 28 px tall, 14 px text, the slot colour as a 4–7 px edge (7 px when voted); mine has a white keyline; NOT VOTING at 55 %.", "Stakes on one plate, 14 px, +100 and +20 in amber.", "EXTRACT / STAY: filled green #3fa25a / red #c8382e plates with the gunmetal bevel, 22 px labels; my choice = white 2 px keyline; the lost side at 38 %. Ring timer = an H1 disc, r 24."],
+      P2: ["No banner plate: a soft dark pool behind the title (28 px, halo); glass pills in the slot colour; glass buttons."],
+      P3: ["Banner bolted, its kicker on tape; buttons as painted steel with four screws."],
+    } },
+  { id: "editor", title: "Survivor editor (ED1 + LK2 + LS1)", intro: "The Top tab, and the Head tab with a locked milestone tile tapped (its line in the info row). Previews, tiles and the colour picker are the game's own drawings.",
+    shots: ["editor", "editor-locked"], rec: "P1: previews and tiles in cut-in wells, the worn tile with an amber bevel, the lock line in amber; the swatch row shows that it scrolls (F5).",
+    notes: {
+      P1: ["Left and right panels: plates 0.8; Back 44 × 44 with an amber chevron.", "Big and game-size previews in asphalt wells (the survivor under the street's light).", "Tiles: dark wells; worn = 2 px amber edge, tapped = 2 px white, locked keeps LK2's lock, loot keeps LS1's \"?\".", "Info line 16 px; a locked line in amber with the lock. Swatches r 17 with a soft dome; chosen = 3 px amber ring; a fade + › at the panel's edge.", "Done amber 132 × 44, Random a plate."],
+      P2: ["Glass panels over the blurred street; tiles as soft dark squares with 7 px corners."],
+      P3: ["Bolted panels; the selected tab taped; previews as taped ID photos."],
+    } },
+  { id: "progress", title: "Progress (PH1 hub: Unlocks and Training TR1)", intro: "Wallet 340 Supplies, offline (as without a server). The Unlocks tab and the Training tab. The list keeps today's rows; what the frame cannot show is counted in the \"▾ more\" chip.",
+    shots: ["unlocks", "training"], rec: "P1: header, tabs and list as plates, the S1 objects in small wells, Unlock buttons with the crate and an amber price; everything 14 px or more.",
+    notes: {
+      P1: ["Header plate: amber ‹ back, PROGRESS 26 px, SUPPLIES 14 px + crate + 340 in amber 21 px.", "Rule lines 14 px (the Offline note in red); tabs 128 × 44 plates, selected with an amber band.", "Rows: icon well 58 × 38 with the relit object; name 17 px; description 14 px; \"need 10 more\" 14 px red; Unlock = plate with an amber ring, UNLOCK 16 px + crate + price in amber; owned = UNLOCKED outline chip + STARTER 14 px.", "Section heads 14 px amber caps with a thin amber rule. Training: 5 amber pips 9.5 × 12, Now / Next 14 px, TRAIN plate."],
+      P2: ["Glass header, tabs and list over the blurred street; icons on soft dark squares."],
+      P3: ["Section heads and SUPPLIES on tape; the selected tab taped; bolted rows."],
+    } },
+];
+</script>
+<script>/*@JS@*/</script>
