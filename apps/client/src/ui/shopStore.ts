@@ -174,6 +174,8 @@ export const SHOP_TEXT = {
   weapons: "Weapons",
   owned: "Owned",
   free: "Free",
+  /** Story 9.7e (F4): the scrolling column's foot while rows are hidden below ("▾ 3 MORE": upper case in CSS). */
+  more: (n: number) => `${n} more`,
   close: "Close",
   replace: "Replace which weapon?",
   lost: "The replaced weapon is lost.",

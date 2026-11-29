@@ -1,0 +1,311 @@
+{
+ "note": "Story 9.6: written by `npm run art:fx` (tools/art/fx.ts); do not edit.",
+ "family": "shop",
+ "page": "docs/art/photoreal-5/src/atlas/shop.atlas.ts",
+ "image": "shop.webp",
+ "imageSha": "4a14b94776947540",
+ "chromium": "158.0.8127.36",
+ "sourcesHash": "23a3d8806a905db7",
+ "sources": [
+  "apps/client/src/render/city/groundDamageArt.ts",
+  "apps/client/src/render/city/relight.ts",
+  "apps/client/src/render/city/shopArtFrames.ts",
+  "apps/client/src/render/city/weaponArt.ts",
+  "docs/art/9-7-hud/src/shopObjects.ts",
+  "docs/art/photoreal-5/src/atlas/shop.atlas.ts"
+ ],
+ "width": 2030,
+ "height": 291,
+ "frames": {
+  "fx_shop_item_body_armor_1_a": {
+   "x": 158,
+   "y": 2,
+   "w": 88,
+   "h": 95,
+   "ox": 2,
+   "oy": 2,
+   "sw": 92,
+   "sh": 99
+  },
+  "fx_shop_item_body_armor_2_a": {
+   "x": 248,
+   "y": 2,
+   "w": 88,
+   "h": 95,
+   "ox": 2,
+   "oy": 2,
+   "sw": 92,
+   "sh": 99
+  },
+  "fx_shop_item_grenades_a": {
+   "x": 940,
+   "y": 2,
+   "w": 72,
+   "h": 93,
+   "ox": 2,
+   "oy": 2,
+   "sw": 76,
+   "sh": 97
+  },
+  "fx_shop_item_medkit_a": {
+   "x": 1681,
+   "y": 2,
+   "w": 98,
+   "h": 86,
+   "ox": 2,
+   "oy": 2,
+   "sw": 102,
+   "sh": 90
+  },
+  "fx_shop_item_molotovs_a": {
+   "x": 2,
+   "y": 2,
+   "w": 48,
+   "h": 111,
+   "ox": 0,
+   "oy": 2,
+   "sw": 48,
+   "sh": 115
+  },
+  "fx_shop_item_revive_kit_a": {
+   "x": 842,
+   "y": 2,
+   "w": 96,
+   "h": 94,
+   "ox": 2,
+   "oy": 2,
+   "sw": 100,
+   "sh": 98
+  },
+  "fx_shop_item_running_shoes_a": {
+   "x": 1579,
+   "y": 115,
+   "w": 103,
+   "h": 61,
+   "ox": 2,
+   "oy": 1,
+   "sw": 107,
+   "sh": 64
+  },
+  "fx_shop_item_tactical_flashlight_a": {
+   "x": 52,
+   "y": 2,
+   "w": 104,
+   "h": 108,
+   "ox": 2,
+   "oy": 0,
+   "sw": 108,
+   "sh": 110
+  },
+  "fx_shop_wpn_assault_rifle_i": {
+   "x": 523,
+   "y": 115,
+   "w": 239,
+   "h": 74,
+   "ox": 2,
+   "oy": 2,
+   "sw": 243,
+   "sh": 78
+  },
+  "fx_shop_wpn_assault_rifle_iii": {
+   "x": 1781,
+   "y": 2,
+   "w": 247,
+   "h": 85,
+   "ox": 2,
+   "oy": 2,
+   "sw": 251,
+   "sh": 89
+  },
+  "fx_shop_wpn_chainsaw_i": {
+   "x": 2,
+   "y": 115,
+   "w": 249,
+   "h": 82,
+   "ox": 2,
+   "oy": 2,
+   "sw": 253,
+   "sh": 86
+  },
+  "fx_shop_wpn_fire_axe_i": {
+   "x": 600,
+   "y": 2,
+   "w": 240,
+   "h": 94,
+   "ox": 2,
+   "oy": 2,
+   "sw": 244,
+   "sh": 98
+  },
+  "fx_shop_wpn_flamethrower_i": {
+   "x": 764,
+   "y": 115,
+   "w": 271,
+   "h": 71,
+   "ox": 2,
+   "oy": 2,
+   "sw": 275,
+   "sh": 75
+  },
+  "fx_shop_wpn_gas_torch_i": {
+   "x": 736,
+   "y": 199,
+   "w": 254,
+   "h": 53,
+   "ox": 2,
+   "oy": 2,
+   "sw": 258,
+   "sh": 57
+  },
+  "fx_shop_wpn_grenade_launcher_i": {
+   "x": 246,
+   "y": 199,
+   "w": 218,
+   "h": 57,
+   "ox": 2,
+   "oy": 2,
+   "sw": 222,
+   "sh": 61
+  },
+  "fx_shop_wpn_grenade_launcher_iii": {
+   "x": 1684,
+   "y": 115,
+   "w": 212,
+   "h": 59,
+   "ox": 2,
+   "oy": 2,
+   "sw": 216,
+   "sh": 63
+  },
+  "fx_shop_wpn_grenade_launcher_iv": {
+   "x": 2,
+   "y": 199,
+   "w": 242,
+   "h": 57,
+   "ox": 2,
+   "oy": 2,
+   "sw": 245,
+   "sh": 61
+  },
+  "fx_shop_wpn_hunting_rifle_i": {
+   "x": 466,
+   "y": 199,
+   "w": 268,
+   "h": 55,
+   "ox": 2,
+   "oy": 2,
+   "sw": 272,
+   "sh": 59
+  },
+  "fx_shop_wpn_hunting_rifle_iii": {
+   "x": 1311,
+   "y": 115,
+   "w": 266,
+   "h": 70,
+   "ox": 2,
+   "oy": 2,
+   "sw": 270,
+   "sh": 74
+  },
+  "fx_shop_wpn_hunting_rifle_iv": {
+   "x": 1037,
+   "y": 115,
+   "w": 272,
+   "h": 70,
+   "ox": 2,
+   "oy": 2,
+   "sw": 276,
+   "sh": 74
+  },
+  "fx_shop_wpn_machete_i": {
+   "x": 992,
+   "y": 199,
+   "w": 268,
+   "h": 50,
+   "ox": 2,
+   "oy": 2,
+   "sw": 272,
+   "sh": 54
+  },
+  "fx_shop_wpn_machete_iii": {
+   "x": 2,
+   "y": 258,
+   "w": 267,
+   "h": 31,
+   "ox": 2,
+   "oy": 2,
+   "sw": 271,
+   "sh": 35
+  },
+  "fx_shop_wpn_machete_iv": {
+   "x": 1262,
+   "y": 199,
+   "w": 270,
+   "h": 43,
+   "ox": 2,
+   "oy": 2,
+   "sw": 274,
+   "sh": 47
+  },
+  "fx_shop_wpn_pistol_i": {
+   "x": 1014,
+   "y": 2,
+   "w": 131,
+   "h": 87,
+   "ox": 1,
+   "oy": 2,
+   "sw": 134,
+   "sh": 91
+  },
+  "fx_shop_wpn_shotgun_i": {
+   "x": 1534,
+   "y": 199,
+   "w": 271,
+   "h": 42,
+   "ox": 2,
+   "oy": 2,
+   "sw": 275,
+   "sh": 46
+  },
+  "fx_shop_wpn_shotgun_iii": {
+   "x": 253,
+   "y": 115,
+   "w": 268,
+   "h": 75,
+   "ox": 2,
+   "oy": 2,
+   "sw": 272,
+   "sh": 79
+  },
+  "fx_shop_wpn_smg_i": {
+   "x": 1416,
+   "y": 2,
+   "w": 263,
+   "h": 86,
+   "ox": 2,
+   "oy": 2,
+   "sw": 267,
+   "sh": 90
+  },
+  "fx_shop_wpn_smg_iii": {
+   "x": 1147,
+   "y": 2,
+   "w": 267,
+   "h": 86,
+   "ox": 2,
+   "oy": 2,
+   "sw": 271,
+   "sh": 90
+  },
+  "fx_shop_wpn_smg_iv": {
+   "x": 338,
+   "y": 2,
+   "w": 260,
+   "h": 94,
+   "ox": 2,
+   "oy": 2,
+   "sw": 264,
+   "sh": 98
+  }
+ }
+}

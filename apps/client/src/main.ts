@@ -2,6 +2,7 @@
 import "./debug/clientLogBoot";
 import * as Phaser from "phaser";
 // The condensed HUD face (asset fixes round 5: the boss warning display; also the boss bar and painted labels).
+import "@fontsource/oswald/400.css"; // Story 9.7e: the shop's stat lines and hints (S1)
 import "@fontsource/oswald/500.css"; // Story 9.7a: the H1 HUD labels
 import "@fontsource/oswald/600.css";
 import "@fontsource/oswald/700.css";
