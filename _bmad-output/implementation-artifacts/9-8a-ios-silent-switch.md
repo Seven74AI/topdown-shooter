@@ -178,3 +178,23 @@ an interrupted context on the next gesture and on return, and the 1-sample unloc
   - Volumes and Battery saver are untouched. NR-2: `window.addEventListener` is guarded.
 - **Run:** audio unit tests 4 files / 13 tests green; eslint on the touched files green; Chromium probes as above.
   **Not verified:** WebKit/iPhone (lock, call, Siri, real bfcache).
+
+### Re-review 2 (fresh reviewer, 2026-11-29, head 53bab5f merged with master; last round)
+
+**Verdict: clean, land.** No new findings. R1 and R2 are fixed.
+
+- **R1 (last call wins):** `onPageVisibility` keeps only the `closed` guard (`placeholderSfx.ts:172-177`). Chromium probe
+  with the real module bundled and `document.hidden` overridden:
+  - show→hide and hide→show→hide end suspended;
+  - show→hide→show ends running;
+  - a 50-step hide/show oscillation ending visible ends running.
+- **R2 (bfcache restore):** `onPageShow` only resumes, and only when `!document.hidden` and not closed.
+  - Probe: `pageshow` while hidden stays suspended; `pagehide` then `pageshow{persisted}` while visible resumes.
+  - It is added at context creation, after load, so the initial `pageshow` never reaches it.
+- **Closed:** all three handlers return on `closed` (unit test: no suspend after close).
+- **Listeners added once:** the three `addEventListener` calls are inside `context()`, after the `if (ctx) return ctx`
+  early exit. Ambience is unchanged: its own hidden duck ramps a suspended clock, and the ramp back up on visible runs
+  once the context resumes. They don't fight.
+- **Run:** audio unit tests 4 files / 13 tests green; eslint on the touched files green. I didn't look at the CI shard 1 red
+  (voteHidesHud hook time, unrelated) or its re-run.
+- **Not verified:** WebKit/iPhone (lock, call, Siri, real bfcache).
