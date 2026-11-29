@@ -277,7 +277,19 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   event you can use), one plain line of what it means (15 px), an amber accent line at the foot for events. Never wraps
   badly at 568 × 320. The loot line and notices use small H1 plates. The Behemoth's P1 banner and DANGER marker stay as
   they are. Layout rules R1 (DANGER steps inward past the HUD buttons), R2 (loot line under a centre banner) and
-  R3 (one bottom-centre lane for notices): proposed, **not yet confirmed** by the designer.
+  R3 (one bottom-centre lane for notices): **confirmed** (designer 2026-11-29, "Page 3 ok").
+- **Decay-stage lines** (shipped in 9.7c): **OK as written** (designer 2026-11-29, "Five decay ok"): Evening "Dusk falls ·
+  the streets are still open"; Panic "Cars pull into the road · police lines"; Breakdown "Car fires and heavy rain ·
+  sandbags for cover"; Ruins "Rubble blocks an alley · new ways in"; Collapse "The power is out · stay near the light".
+- **Page 4, shop cards + gear / consumable icons: S1 Field plates** (designer 2026-11-29, "S1", "F1-f4 yes all"; page
+  claude.ai/artifact/CRaHznEVMKo4evv146bezE). Over S2 Evidence tag and S3 Kit case. A card is an H1 plate with the item
+  lying on it; rarity is a real tape strip across the top (14 px text), white names, amber prices, the bevel turns amber
+  when selected; HUD-size gear / consumable icons have no tag. The objects (same in every take): the game's weapon
+  painters relit with the static relight (9.14 atlas way); gear and consumables redrawn as real objects with the same
+  silhouettes and colours, relit; the Pistol gets an upgrade-row icon (F5). Fixes, all yes: F1 the shop panel no longer
+  clipped at the top and bottom; F2 stat lines fit at 568 (Oswald); F3 the tape text and tier numerals ≥ 14 px; F4 the
+  always-available column shows that it scrolls / shows Grenades and Molotovs at 568. Open: F6 (the Tactical flashlight
+  card's empty stat line) needs wording.
 - **Ready button centred on the screen** (designer 2026-11-29, same message): today and on page 1 it sits centred left of
   the build cluster (`READY_SHIFT_LEFT`); it moves to the screen's centre (`READY_SHIFT_LEFT_CSS_PX` 40 → 0). Built in
   Story 9.7a: where centred would come within 12 px of the open build panel's card it keeps the smallest shift that
