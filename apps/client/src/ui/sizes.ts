@@ -15,8 +15,12 @@ export const PING_CHIP_GAP_CSS_PX = 6;
 export const READY_BUTTON_W_CSS_PX = 168;
 export const READY_BUTTON_H_CSS_PX = 52;
 export const READY_BUTTON_BOTTOM_CSS_PX = 24;
-/** Story 3.1 / 5.15: Ready sits this far left of the screen centre, clear of the hand cluster (CSS px; 5.16: Shop moved into the build bar). */
-export const READY_SHIFT_LEFT_CSS_PX = 40;
+/**
+ * Story 3.1 / 5.15: how far left of the screen centre Ready sits (CSS px). Designer 2026-11-29 (Story 9.7a, "plz center
+ * the ready button"): 0, centred; `readyLeftX` still slides it left where it would come within 12 px of the open
+ * build panel's card.
+ */
+export const READY_SHIFT_LEFT_CSS_PX = 0;
 /**
  * Story 5.15 (ux-spec §4): the hand cluster while holding a building, circles measured from the
  * bottom-right safe-area corner: diameter, centre from the right, centre from the bottom (CSS px).

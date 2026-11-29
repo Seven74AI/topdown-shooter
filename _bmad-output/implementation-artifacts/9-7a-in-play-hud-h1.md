@@ -189,7 +189,15 @@ Light review (one checker) of PR #59 on the merged tree, 2026-11-29: **APPROVE**
   the icons at 1.5 or on demand).
 - Open question 1 (the HP plate at 568 × 320 with Burning + 4–5 gear): the reviewer measured the wave line at 11.6–12.5 px
   (never under 11) with no overlap. Still with the designer; unchanged.
-- Fixes checked by the main session per the re-review cap (lows, minimal).
+- **Designer change, Ready centred** (`docs/art/photoreal-decisions.md` › "Ready button centred", 2026-11-29: "plz
+  center the ready button"): `READY_SHIFT_LEFT_CSS_PX` 40 → 0, so `readyLeftX` centres Ready. It keeps the 10.10 B4 rule
+  (≥ 12 px left of the open panel's card, never jumping when the panel opens), which still shifts it by the smallest
+  amount at 568 × 320 (20 px; 46 px with insets 44 / 21), 640 × 360 + insets (28 px) and 667 × 375 + insets (14.5 px).
+  Centred at every other size from 568 × 320 to 1920 × 1080, with and without insets. The gap to the closed cluster is
+  ≥ 66 px everywhere. `buildBar.test.ts` pins the centre and the exact 12 px gap where it shifts; `hudLayout.test.ts`
+  (every mode, every size, the as-built baseline) passes unchanged. Crops:
+  ![](../../docs/art/9-7-hud/verify/ready-centred-568.jpg) ![](../../docs/art/9-7-hud/verify/ready-centred-800.jpg)
+- L1 / L2 / Ready get one narrow re-review (Ready is a layout change).
 
 ### File List
 
@@ -200,5 +208,8 @@ Light review (one checker) of PR #59 on the merged tree, 2026-11-29: **APPROVE**
 - apps/client/src/scenes/hudLayout.test.ts, hudTopLayout.test.ts
 - apps/client/src/gallery/collect.ts, apps/client/src/main.ts
 - tools/checks/pingWiring.test.ts
-- docs/art/9-7-hud/verify/*.jpg (+ weapons-melee-568.jpg, review L1)
+- docs/art/9-7-hud/verify/*.jpg (+ weapons-melee-568.jpg, review L1; ready-centred-568/800.jpg)
+- apps/client/src/ui/sizes.ts, apps/client/src/scenes/buildBar.ts, buildBar.test.ts (Ready centred)
+- tools/checks/hudPlatesWiring.test.ts (new, review L2)
+- docs/art/photoreal-decisions.md (Ready centred)
 - _bmad-output/implementation-artifacts/sprint-status.yaml, 9-7a-in-play-hud-h1.md

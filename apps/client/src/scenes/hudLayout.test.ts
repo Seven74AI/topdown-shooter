@@ -29,7 +29,7 @@ import { BOSS_BAR_GAP_CSS_PX, BOSS_BAR_NAME_CSS_PX, MENU_BUTTON_CSS_PX, MENU_BUT
  * 6.11 vote panel, 8.7 pings): add a rect to the mode it shows in. Don't check layout story by story.
  *
  * Baseline (Stories 5.15–5.21 as built and approved, kept by brief 27): on these small screens Ready
- * (40 px left of centre), the build bar's first tiles, the hand cluster's ⟳ / item chip / ↶ and the
+ * (centred since Story 9.7a; 40 px left of centre before), the build bar's first tiles, the hand cluster's ⟳ / item chip / ↶ and the
  * action bar's Move / Upgrade come within 48 px of the centre or sit in the left half. 6.3 lists
  * them exactly (`KNOWN_LIST`) and marked them OPEN FOR DESIGNER; no overlap, nothing off the safe area.
  */

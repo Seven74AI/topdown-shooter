@@ -1721,8 +1721,8 @@ export class HudScene extends Phaser.Scene {
 
   /**
    * Story 3.1: the Ready button's hit rect and position (bottom, inside the safe area). Story 5.15:
-   * 40 px left of centre; Story 5.16: Shop moved into the build bar, and Ready slides further left
-   * when it would come within 12 px of the grid (`readyLeftX`).
+   * centred (designer 2026-11-29, Story 9.7a; it was 40 px left of centre); Ready slides left only where it would come
+   * within 12 px of the open build panel's card (`readyLeftX`).
    */
   private layoutReadyButton(): void {
     const k = dpr();

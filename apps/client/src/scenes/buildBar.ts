@@ -265,8 +265,9 @@ export function layoutBuildPanel(width: number, height: number, insetRight: numb
 }
 
 /**
- * Ready's left edge (canvas px): centred 40 px left of the screen centre (5.15), or further left when
- * that would bring its right edge within 12 px of `gridLeft` (D4: below ~640 px wide). Story 10.10:
+ * Ready's left edge (canvas px): centred on the screen (designer 2026-11-29, Story 9.7a; 5.15 had it 40 px left of
+ * centre: `READY_SHIFT_LEFT_CSS_PX`), or further left when that would bring its right edge within 12 px of `gridLeft`
+ * (568 × 320, and 640 / 667 px wide with the usual insets). Story 10.10:
  * `gridLeft` = the open panel's card (`layoutBuildPanel().cardX`), so Ready never moves when the panel opens.
  */
 export function readyLeftX(width: number, readyW: number, gridLeft: number, k: number): number {
