@@ -145,3 +145,36 @@ proven with a spec-faithful fake). The PR's CI run was not checked by the review
 After the designer's "we shouldn't say we are a media app", the silent-switch part (`iosAudioSession.ts`, its tests and the
 `primeIosAudioSession()` call) was removed. Kept: L1 (suspend on hidden and on pagehide, resume on visible), the resume of
 an interrupted context on the next gesture and on return, and the 1-sample unlock buffer while not running.
+
+### Re-review 1 (fresh reviewer, 2026-11-29, head edce696 merged with master)
+
+**Verdict: one low fix, then land** (no medium/high). Scope: `placeholderSfx.ts` + its test only. Nothing is left from
+`iosAudioSession` (grep: no import or file; sprint-status and the ACs match the new scope).
+
+- **R1 (low, race, confirmed in Chromium): a show→hide flick leaves the context running while hidden.**
+  `placeholderSfx.ts:168-178`. The state guards read `ctx.state`, which lags behind a pending `resume()` (in Chromium
+  `suspend()` sets "suspended" at once, but `resume()` keeps "suspended" until it resolves). So: visible → `resume()`, then
+  hidden at once → state still reads "suspended" → no `suspend()` → the resume completes → sound plays while hidden/locked
+  until the next visibility change. WebKit's timing is unknown, so the mirror flick (hide→show) may stick silent there
+  until the next tap.
+  Probe: the real module bundled, with `document.hidden` overridden. `fire(false); fire(true)` → running while hidden. Raw AudioContext:
+  unguarded `resume(); suspend()` → "suspended", `resume(); suspend(); resume()` → "running", so the last call wins.
+  Minimal fix: drop the running/not-running guards (keep only `closed`). Hidden or pagehide → `suspend()`; visible →
+  `resume()`. The context queues the calls in order. Update the test's "already suspended: no second suspend" line.
+- **R2 (low/nit): a back/forward-cache restore with no `visibilitychange` stays suspended until the next tap.** A synthetic
+  `pagehide` then `pageshow{persisted}` left the context suspended; the next click resumed it. Browsers normally also fire
+  `visibilitychange` on restore, and an open WebSocket makes the page ineligible for that cache anyway. Optional: a
+  `pageshow` listener that resumes when `!document.hidden`.
+- **Checked, OK:**
+  - A visible-resume without a gesture that fails (iOS "interrupted") is retried: the next tap's `unlockAudio()` sees
+    "not running" and resumes again.
+  - Listeners are added once: `context()` returns early once `ctx` exists. Scene restarts, Back to lobby and reconnects
+    don't re-add them.
+  - Ambience: it caches the context and ducks its own bus on hidden. The suspend freezes that ramp, and on visible it
+    ramps back up, so nothing is doubled. A new Ambience while suspended waits (`audioContextIfRunning()` is null) until
+    the resume.
+  - The boss loop, `playSfx` and the alarm/flame loops already return early unless "running", and GameScene retries the
+    boss loop each frame.
+  - Volumes and Battery saver are untouched. NR-2: `window.addEventListener` is guarded.
+- **Run:** audio unit tests 4 files / 13 tests green; eslint on the touched files green; Chromium probes as above.
+  **Not verified:** WebKit/iPhone (lock, call, Siri, real bfcache).
