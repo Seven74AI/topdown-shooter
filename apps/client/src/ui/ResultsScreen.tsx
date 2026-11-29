@@ -1,11 +1,13 @@
-import { useEffect, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { resultsSub, resultsTitle, uiStore, type UiScreen } from "./uiState";
 import { dawnLookFor, dawnProgress } from "./dawnModel";
 import { clientBalance } from "../debug/clientBalance";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
 import { formatSupplies, rewardsStore } from "../net/rewardsStore";
 import type { RunRewards } from "@topdown/shared";
-import { lineAmount, rewardsView, trainingCell, type RewardsView } from "./rewardsModel";
+import { CUE_TEXT, lineAmount, rewardsView, scrollCue, trainingCell, type RewardsView, type ScrollCue } from "./rewardsModel";
+import { REPORT_TEXT, ReportCard } from "./ReportScreen";
 import { itemPortraitUrl } from "../render/city/survivorPortrait";
 import { ACCOUNT_TEXT, showNudge } from "./accountModel";
 import { accountStore, type AccountSnapshot } from "../net/accountStore";
@@ -32,6 +34,21 @@ export function ResultsScreen() {
   const [skipped, setSkipped] = useState(false);
   const [now, setNow] = useState(() => performance.now());
   const [rewards, setRewards] = useState<RunRewards | null>(rewardsStore.get());
+  const [reporting, setReporting] = useState(false);
+  // Review L4: the Report card holds the keyboard — the note gets focus on open, Results is inert behind the card, and
+  // focus comes back to Report a problem on close.
+  const reportBtn = useRef<HTMLButtonElement>(null);
+  const reportCard = useRef<HTMLDivElement>(null);
+  const wasReporting = useRef(false);
+  useEffect(() => {
+    if (reporting) {
+      wasReporting.current = true;
+      reportCard.current?.querySelector<HTMLElement>("textarea, button")?.focus({ preventScroll: true });
+    } else if (wasReporting.current) {
+      wasReporting.current = false;
+      reportBtn.current?.focus({ preventScroll: true });
+    }
+  }, [reporting]);
   useEffect(() => uiStore.subscribe(setScreen), []);
   useEffect(() => rewardsStore.subscribe(setRewards), []);
   const [account, setAccount] = useState<AccountSnapshot>(accountStore.get());
@@ -39,6 +56,7 @@ export function ResultsScreen() {
   useEffect(() => {
     setSent(false);
     setSkipped(false);
+    setReporting(false);
     setNow(performance.now());
     if (screen.kind === "results") wearItStore.reset(); // Story 7.13: a new Results reads my look again
   }, [screen]);
@@ -74,85 +92,146 @@ export function ResultsScreen() {
   const sub = resultsSub(screen);
   const cls = `game-over results rw${screen.ending === "extracted" ? " results--held" : screen.ending === "lost" ? " results--lost" : ""}`;
   const view = rewardsView(rewards, screen.online, screen.seed, undefined, (slot, seatId) => resultName(screen.rows, slot, seatId));
+  // Story 9.7f (designer: "RS1 but move the team stat between the header and run reward"): ONE plate, read top to
+  // bottom — outcome (pinned) → team → Run rewards → items / unlocks / Save my progress → seed / city code → Report a
+  // problem + the primary (pinned foot).
+  const head = (
+    <>
+      <div class="rw-head__main" data-order="outcome">
+        <p class="rw-kicker">{screen.ending === "extracted" ? "Run complete · Downtown" : "Run over · Downtown"}</p>
+        <h1 id="results-title">{resultsTitle(screen)}</h1>
+        {screen.ending === "lost" ? <p class="results__sub">Rewards after wave 10 lost</p> : null}
+      </div>
+      {screen.ending !== "wiped" ? (
+        <p class="rw-wave" aria-label={sub}>
+          <span class="rw-wave__label">Wave</span>
+          <span class="rw-wave__n">{screen.wave}</span>
+        </p>
+      ) : null}
+    </>
+  );
+  const team = (
+    <table class="results__table" data-order="team" aria-label="Team">
+      <colgroup>
+        <col />
+        <col class="rw-col--kills" />
+        <col class="rw-col--earned" />
+        <col class="rw-col--train" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Player</th>
+          <th scope="col">Kills</th>
+          <th scope="col">Earned</th>
+          <th scope="col" class="rw-th--train">
+            Train
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {screen.rows.map((r) => (
+          <tr key={r.slot} class={r.slot === screen.mySlot ? "rw-row--me" : undefined}>
+            <td class="results__name">
+              <span class="rw-slot" style={{ background: SLOT_COLOR_CSS[r.slot] }} role="img" aria-label={SLOT_COLOR_NAMES[r.slot]}>
+                {r.slot + 1}
+              </span>
+              <span class="rw-name">
+                <span class="rw-name__text">{r.name}</span>
+                {r.slot === screen.mySlot ? <span class="rw-you">You</span> : null}
+              </span>
+            </td>
+            <td class="results__kills">{r.kills}</td>
+            <td class="results__earned">${formatSupplies(r.earned)}</td>
+            <TrainCell r={r} />
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  const tail = (
+    <p class="rw-seedrow" data-order="seed">
+      <span class="results__seed">Run seed {screen.seed}</span>
+      {screen.cityCode ? (
+        <span class="rw-city" data-testid="city-code">
+          City {screen.cityCode}
+        </span>
+      ) : null}
+    </p>
+  );
+  const foot = (
+    <div class="rw-card__foot" data-order="report">
+      <button ref={reportBtn} type="button" class="rw-report" aria-label={REPORT_TEXT.open} onClick={() => setReporting(true)} data-testid="results-report">
+        <span class="rw-report__flag" aria-hidden="true" />
+        {REPORT_TEXT.open}
+      </button>
+      {screen.online ? (
+        <button
+          type="button"
+          class="btn rw-btn"
+          disabled={sent}
+          onClick={() => {
+            setSent(true);
+            uiStore.request("lobbyReturn");
+          }}
+        >
+          Back to lobby
+        </button>
+      ) : (
+        <button type="button" class="btn rw-btn" onClick={() => uiStore.request("restart")}>
+          Restart
+        </button>
+      )}
+    </div>
+  );
   return (
     <div class={look !== "none" ? `results-backdrop results-backdrop--${look}` : undefined}>
-      <div class={cls} role="dialog" aria-labelledby="results-title">
-        <section class="rw-card rw-card--team">
-          <header class="rw-card__head rw-card__head--team">
-            <div class="rw-head__main">
-              <p class="rw-kicker">{screen.ending === "extracted" ? "Run complete · Downtown" : "Run over · Downtown"}</p>
-              <h1 id="results-title">{resultsTitle(screen)}</h1>
-              {screen.ending === "lost" ? <p class="results__sub">Rewards after wave 10 lost</p> : null}
-            </div>
-            {screen.ending !== "wiped" ? (
-              <p class="rw-wave" aria-label={sub}>
-                <span class="rw-wave__label">Wave</span>
-                <span class="rw-wave__n">{screen.wave}</span>
-              </p>
-            ) : null}
-          </header>
-          <div class="rw-table-wrap">
-          <table class="results__table">
-            <colgroup>
-              <col />
-              <col class="rw-col--kills" />
-              <col class="rw-col--earned" />
-              <col class="rw-col--train" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">Player</th>
-                <th scope="col">Kills</th>
-                <th scope="col">Earned</th>
-                <th scope="col" class="rw-th--train">
-                  Train
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {screen.rows.map((r) => (
-                <tr key={r.slot} class={r.slot === screen.mySlot ? "rw-row--me" : undefined}>
-                  <td class="results__name">
-                    <span class="rw-slot" style={{ background: SLOT_COLOR_CSS[r.slot] }} role="img" aria-label={SLOT_COLOR_NAMES[r.slot]}>
-                      {r.slot + 1}
-                    </span>
-                    <span class="rw-name">
-                      <span class="rw-name__text">{r.name}</span>
-                      {r.slot === screen.mySlot ? <span class="rw-you">You</span> : null}
-                    </span>
-                  </td>
-                  <td class="results__kills">{r.kills}</td>
-                  <td class="results__earned">${formatSupplies(r.earned)}</td>
-                  <TrainCell r={r} />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-          <div class="rw-card__foot">
-            <p class="results__seed">Run seed {screen.seed}</p>
-            {screen.online ? (
-              <button
-                type="button"
-                class="btn rw-btn"
-                disabled={sent}
-                onClick={() => {
-                  setSent(true);
-                  uiStore.request("lobbyReturn");
-                }}
-              >
-                Back to lobby
-              </button>
-            ) : (
-              <button type="button" class="btn rw-btn" onClick={() => uiStore.request("restart")}>
-                Restart
-              </button>
-            )}
-          </div>
-        </section>
-        <RunRewardsCard view={view} nudge={screen.online && rewards?.seed === screen.seed && showNudge(rewards, account) ? screen : null} install={install} onInstallDone={() => setInstall(null)} />
+      <div class={cls} role="dialog" aria-labelledby="results-title" inert={reporting}>
+        <RunRewardsCard view={view} head={head} team={team} tail={tail} foot={foot} nudge={screen.online && rewards?.seed === screen.seed && showNudge(rewards, account) ? screen : null} install={install} onInstallDone={() => setInstall(null)} />
       </div>
+      {reporting ? (
+        // Story 9.7f (F5; Story 10.6 names Results): 10.6's card over Results; Cancel / Esc / Close come back here.
+        <div ref={reportCard} class="menu ph ac--modal st-modal rw-report-modal" role="dialog" aria-modal="true" aria-labelledby="rp-title" data-testid="results-report-card">
+          <ReportCard onClose={() => setReporting(false)} />
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * Story 9.7f (F3): a scrolling region with its cue strip under it — "More ▾" while more is below, "End" at the bottom,
+ * nothing when it all fits. The strip is its own RW_CUE_H row (never over a row or a button).
+ */
+function Scroller({ class: cls, children, deps }: { class: string; children: ComponentChildren; deps: readonly unknown[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [cue, setCue] = useState<ScrollCue>("none");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const up = () => setCue(scrollCue(el.scrollTop, el.clientHeight, el.scrollHeight));
+    up();
+    el.addEventListener("scroll", up, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(up);
+    ro?.observe(el);
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(up);
+    mo?.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => {
+      el.removeEventListener("scroll", up);
+      ro?.disconnect();
+      mo?.disconnect();
+    };
+  }, deps);
+  return (
+    <>
+      <div ref={ref} class={`rw-scroll ${cls}`}>
+        {children}
+      </div>
+      {cue !== "none" ? (
+        <p class={`rw-cue rw-cue--${cue}`} data-testid="scroll-cue" data-cue={cue} aria-hidden="true">
+          {CUE_TEXT[cue]}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -184,14 +263,30 @@ function ItemPicture({ partKey }: { partKey: string | null }) {
   return url ? <img class="rw-item__pic" src={url} alt="" /> : <span class="rw-item__pic rw-item__pic--bag" aria-hidden="true" />;
 }
 
-/** Story 7.2 (AC 5, RW1): the "Run rewards" card. One scrolling column; rows in the fixed order of brief 26. */
+/**
+ * Story 7.2 (AC 5) → Story 9.7f (RS1, team first): the one plate — `head` (the outcome, pinned), then one scrolling
+ * column in the fixed order: `team`, Run rewards (headline, breakdown with the Rookie bonus line, TOTAL alone on its
+ * row), new items and unlocks, Save my progress, the install hint, `tail` (seed / city code); then `foot` (pinned).
+ */
 export function RunRewardsCard({
   view,
+  head = null,
+  team = null,
+  tail = null,
+  foot = null,
   nudge = null,
   install = null,
   onInstallDone,
 }: {
   view: RewardsView;
+  /** Story 9.7f (RS1): the pinned outcome head (kicker, title, wave)… */
+  head?: ComponentChildren;
+  /** …the team table, first in the scroll (before Run rewards)… */
+  team?: ComponentChildren;
+  /** …the seed / city code row, last in the scroll… */
+  tail?: ComponentChildren;
+  /** …and the pinned foot (Report a problem, the primary). */
+  foot?: ComponentChildren;
   /** Story 7.6 (AC 10): the Results screen to come back to, when the nudge shows. */
   nudge?: UiScreen | null;
   /** Story 10.5 (Q3 = C): the install hint's kind, when it shows (last row). */
@@ -207,21 +302,22 @@ export function RunRewardsCard({
   }, [view.state]);
   return (
     <section class={`rw-card rw-card--rewards rw--${view.state}`} aria-labelledby="rw-title" data-testid="run-rewards" data-state={view.state}>
-      <header class="rw-card__head rw-card__head--rewards">
-        <span class="rw-crate" aria-hidden="true" />
-        <div>
-          <p class="rw-kicker">Run report</p>
-          <h2 id="rw-title">Run rewards</h2>
-        </div>
-      </header>
-      <div class="rw-body">
-        <div class="rw-group rw-group--supplies" data-group="supplies">
+      {head ? <header class="rw-card__head rw-card__head--outcome">{head}</header> : null}
+      <Scroller class="rw-body" deps={[view, nudge, install]}>
+        {team}
+        <div class="rw-group rw-group--supplies" data-group="supplies" data-order="rewards">
+          <h2 id="rw-title" class="rw-sec">
+            <span class="rw-crate" aria-hidden="true" />
+            Run rewards
+          </h2>
           {view.state === "saved" ? (
             <>
-              <p class="rw-earned">Supplies earned</p>
               <p class="rw-big">
-                <span class={`rw-big__n${view.headline.length > 6 ? " rw-big__n--long" : ""}`}>{view.headline}</span>
-                <span class="rw-big__unit">Supplies</span>
+                <span class="rw-big__n">{view.headline}</span>
+                <span class="rw-big__unit">
+                  <span class="rw-big__earned">Earned</span>
+                  <span>Supplies</span>
+                </span>
               </p>
               <ul class="rw-lines">
                 {view.lines.map((l) => (
@@ -233,22 +329,20 @@ export function RunRewardsCard({
                     <span class="rw-line__amount">{lineAmount(l.amount)}</span>
                   </li>
                 ))}
-              </ul>
-              <div class="rw-totalrow">
                 {view.rookie ? (
-                  <span class="rw-rookie" data-testid="rookie-badge">
-                    <span class="rw-rookie__text">Rookie bonus</span>
-                    <span class="rw-rookie__x">× 2</span>
-                  </span>
-                ) : (
-                  <span />
-                )}
-                <span class="rw-total" aria-label={`Total: ${view.total} Supplies`}>
-                  <span class="rw-total__label">Total</span>
-                  <span class="rw-crate" aria-hidden="true" />
-                  <span class={`rw-total__n${view.total.length > 7 ? " rw-total__n--long" : ""}`}>{view.total}</span>
-                </span>
-              </div>
+                  // Story 9.7f (owned bug + F4): the Rookie bonus is its own line — never on the TOTAL row
+                  <li class="rw-line rw-line--rookie" data-testid="rookie-badge">
+                    <span class="rw-line__label">Rookie bonus</span>
+                    <span class="rw-rookie__x">{view.rookieX}</span>
+                    <span class="rw-line__amount">{view.rookieAmount}</span>
+                  </li>
+                ) : null}
+              </ul>
+              <p class="rw-totalrow" aria-label={`Total: ${view.total} Supplies`}>
+                <span class="rw-crate" aria-hidden="true" />
+                <span class="rw-total__label">Total</span>
+                <span class="rw-total__n">{view.total}</span>
+              </p>
               {view.note ? (
                 <p class="rw-note" data-testid="rewards-note">
                   {view.note}
@@ -262,13 +356,20 @@ export function RunRewardsCard({
           )}
         </div>
         {view.items.length > 0 ? (
-          <ul class="rw-group rw-group--items" data-group="items" data-testid="rewards-items">
+          <ul class="rw-group rw-group--items" data-group="items" data-testid="rewards-items" data-order="items">
             {view.items.map((it, i) => (
               <li key={`${it.kind}${i}`} class={`rw-item rw-item--${it.kind}${it.big ? " rw-item--big" : ""}${wear && it.key !== null && canWear(it, view.state) ? " rw-item--wear" : ""}`}>
                 <ItemPicture partKey={it.key} />
                 <span class="rw-item__text">
-                  <span class="rw-item__line" style={it.slot >= 0 ? { color: SLOT_COLOR_CSS[it.slot] } : undefined}>
-                    {it.text}
+                  {/* Story 9.7f (7.13 L2): kicker + name on their own lines; the text stays the whole game line */}
+                  <span class="rw-item__line">
+                    {it.kicker ? (
+                      <span class="rw-item__kicker" style={it.slot >= 0 ? { color: SLOT_COLOR_CSS[it.slot] } : undefined}>
+                        {it.kicker}
+                        <span class="rw-item__sep">: </span>
+                      </span>
+                    ) : null}
+                    <span class="rw-item__name">{it.name}</span>
                   </span>
                   {it.sub ? <span class="rw-item__sub">{it.sub}</span> : null}
                   {it.key !== null && wear?.failed === it.key ? (
@@ -283,7 +384,7 @@ export function RunRewardsCard({
           </ul>
         ) : null}
         {view.unlockLine || view.unlocks.length > 0 ? (
-          <div class="rw-group rw-group--unlocks" data-group="unlocks" data-testid="rewards-unlocks">
+          <div class="rw-group rw-group--unlocks" data-group="unlocks" data-testid="rewards-unlocks" data-order="items">
             {/* Story 7.4's line first, then 7.7's districts (brief 26 group 3). */}
             {view.unlockLine ? (
               <p class="rw-unlock" data-testid="unlock-line">
@@ -327,7 +428,9 @@ export function RunRewardsCard({
             ) : null}
           </p>
         ) : null}
-      </div>
+        {tail}
+      </Scroller>
+      {foot}
     </section>
   );
 }

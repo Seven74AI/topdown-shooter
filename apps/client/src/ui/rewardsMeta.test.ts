@@ -55,7 +55,7 @@ describe("Run rewards: items (7.11, 7.12) and unlocks (7.7)", () => {
     const failed = { ...base, status: "failed" as const, loot: { wave: 6, key: "head:cone", name: "Traffic cone" } };
     const v = rewardsView(failed, true, 7, undefined, names);
     expect(v.status).toBe("Couldn't save this run");
-    expect(v.items).toEqual([{ kind: "lost", text: "Couldn't save the bag's item", sub: "(found in wave 6)", key: null, big: true, slot: -1 }]);
+    expect(v.items).toEqual([{ kind: "lost", text: "Couldn't save the bag's item", kicker: "", name: "Couldn't save the bag's item", sub: "(found in wave 6)", key: null, big: true, slot: -1 }]);
     expect(rewardsView({ ...failed, status: "not_saved" }, true, 7, undefined, names).items[0]?.text).toBe("Found in wave 6: Traffic cone"); // B23: an unsaved guest still sees it
   });
 
