@@ -160,7 +160,8 @@ export function ProgressScreen() {
           <AccountLineView line={accountLine(account)} from={screen} compact />
         </header>
         <p class="ph-rule">
-          {HUB_TEXT.rule}
+          {/* Story 9.7g (CI): the rule text shortens with "…" so the Offline note always fits beside it */}
+          <span class="ph-rule__text">{HUB_TEXT.rule}</span>
           {offline && !snap.loading ? (
             <span class="ph-offline" role="status" data-testid="hub-offline">
               {" "}

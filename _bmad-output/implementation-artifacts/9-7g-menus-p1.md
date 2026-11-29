@@ -123,6 +123,14 @@ Claude (builder session, Story 9.7g).
   lobby-guest, vote, vote-result, unlocks, training, editor, editor-locked) and the vote over the running game with the
   HUD, `p1-vote-ingame-<w>.jpg`. Not checked on a phone.
 
+- **CI fix (a781543 run, shard 1):** `hubDomLayout` "568×320, new player, 340" failed with "ph-offline outside the frame
+  x": at 568 × 320 with the 44 / 21 insets, the 14 px rule line plus the red "· Offline · can't unlock now" note is wider
+  than the frame with a slightly wider font (CI's), and the note's box ran past it. Deterministic repro: force
+  `progressStore.markOffline()` and add 0.6 px letter-spacing: the note ended at 558 px for a 524 px frame. Fix: the rule
+  line is a flex row; its text (`.ph-rule__text`, new span) shortens with "…" and the Offline note never shrinks (now ends
+  at 524). Whether the note shows in that test depends on when the refresh fails (it does in CI): noted for whoever owns
+  the hub test.
+
 ### File List
 
 - `apps/client/src/ui/overlay.css` (shared P1 block; Start, lobby, vote, hub, training, editor, saved games sections;

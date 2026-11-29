@@ -2345,6 +2345,7 @@ button.lobby__district::after {
 }
 
 .ph-rule {
+  display: flex;
   flex: 0 0 auto;
   height: 18px; /* PH_RULE_H */
   margin: 0;
@@ -2356,7 +2357,17 @@ button.lobby__district::after {
   text-overflow: ellipsis;
 }
 
+/* the rule line is a row: its text shortens with "…", the Offline note never does (a wider font ran it past the frame) */
+.ph-rule__text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ph-offline {
+  flex: 0 0 auto;
+  white-space: pre;
   color: #ff7a6e; /* a warning in a menu: red is fine (7-UI-3) */
   font-weight: 600;
 }
