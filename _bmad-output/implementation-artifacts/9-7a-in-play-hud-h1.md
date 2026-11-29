@@ -174,6 +174,23 @@ plate, 168 × 52 Ready, discs 64 / 48).
 - Build (closed cluster) is an H1 plate too, for one cluster look; its open-panel twin Close keeps today's tile until
   page 2.
 
+### Senior Developer Review (AI)
+
+Light review (one checker) of PR #59 on the merged tree, 2026-11-29: **APPROVE**, no high or medium findings.
+
+- **L1 (cosmetic), fixed:** `drawWeaponPlate`. A melee weapon (no ammo, no status) left the plate's lower half empty.
+  Its name row (and roman tag) now sit centred (top + 23 px) when there is no ammo, reload or swap bar. Crop of
+  Chainsaw IV at 568 × 320: ![](../../docs/art/9-7-hud/verify/weapons-melee-568.jpg)
+- **L2, fixed:** `hudLive.hpPlateW` is module state and outlived a scene restart, so a new run drew its first frame
+  with the last run's plate width. `HudScene.create` now calls `reportHpPlateWidth(0)` before the first measure /
+  draw. Source check in `tools/checks/hudPlatesWiring.test.ts`.
+- **L3 (note, no change):** the `hud_h1_plates` atlas is 1024 × 1220 px, about 5 MB GPU + 5 MB canvas. Most of it is
+  the 30 weapon looks at ICON_BAKE 2. It is under the 8 MB cap; watch it on low-end phones (a later page could bake
+  the icons at 1.5 or on demand).
+- Open question 1 (the HP plate at 568 × 320 with Burning + 4–5 gear): the reviewer measured the wave line at 11.6–12.5 px
+  (never under 11) with no overlap. Still with the designer; unchanged.
+- Fixes checked by the main session per the re-review cap (lows, minimal).
+
 ### File List
 
 - apps/client/src/render/city/hudPlates.ts (new), hudPlates.test.ts (new)
@@ -183,5 +200,5 @@ plate, 168 × 52 Ready, discs 64 / 48).
 - apps/client/src/scenes/hudLayout.test.ts, hudTopLayout.test.ts
 - apps/client/src/gallery/collect.ts, apps/client/src/main.ts
 - tools/checks/pingWiring.test.ts
-- docs/art/9-7-hud/verify/*.jpg
+- docs/art/9-7-hud/verify/*.jpg (+ weapons-melee-568.jpg, review L1)
 - _bmad-output/implementation-artifacts/sprint-status.yaml, 9-7a-in-play-hud-h1.md

@@ -862,6 +862,7 @@ export class HudScene extends Phaser.Scene {
     this.moneyText = this.h1Text(MONEY_H1_PX, "600", H1.amber, 0).setOrigin(0, 0.5).setVisible(false);
     // Story 6.8 re-review 3 RR3-3: measure the widest wave line / HP text / money line with these very
     // styles (now, and again once Oswald has loaded: Story 9.7a), so the event arrow's keep-off rects match.
+    reportHpPlateWidth(0); // review L2: a restarted run doesn't start with the last run's HP plate width (module state)
     this.measureHudText();
     this.waitForFont();
     this.moneyPops.length = 0;
@@ -2668,13 +2669,15 @@ export class HudScene extends Phaser.Scene {
     this.wpnPlate.place(x, top, W, H, k).setVisible(true);
     if (frame) this.wpnIcon.setFrame(frame).setPosition(x + 8 * k, top + 23 * k).setDisplaySize(WPN_ICON_W * k, (WPN_ICON_W * k * WEAPON_ICON_FRAME_H) / WEAPON_ICON_FRAME_W);
     this.wpnIcon.setVisible(frame !== null);
-    this.ammoNameText.setPosition(x + textX, top + 14 * k);
+    // review L1: a melee weapon (no ammo, no bar) centres its name row in the plate
+    const nameY = top + (melee && !swapping && !reloading ? 23 : 14) * k;
+    this.ammoNameText.setPosition(x + textX, nameY);
     this.tagPlate.setVisible(tagW > 0);
     this.tagText.setVisible(tagW > 0);
     if (tagW > 0) {
       const tx = x + textX + nameW + 6 * k;
-      this.tagPlate.place(tx, top + 6 * k, tagW, 16 * k, k);
-      this.tagText.setPosition(tx + tagW / 2, top + 14 * k);
+      this.tagPlate.place(tx, nameY - 8 * k, tagW, 16 * k, k);
+      this.tagText.setPosition(tx + tagW / 2, nameY);
     }
     const low = !melee && (m.fuel ? m.ammo < 25 : m.magazine > 0 && m.ammo / m.magazine < 0.25);
     this.magText.setPosition(x + W - 10 * k, top + 16 * k);
