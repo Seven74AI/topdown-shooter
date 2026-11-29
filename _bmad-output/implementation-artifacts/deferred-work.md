@@ -110,3 +110,9 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   571a0f3 after a fresh light review (APPROVE; L1 ceiling line fixed in b136ee8, N1 logged). The L1 fix was a one-line
   test addition, checked by the main session (diff read; `lagLine.test.ts` 9/9 locally) under the re-review cap rule.
   Master CI run 46213318637 green (all 9 jobs, `gate` success).
+
+## From Story 7.13 (review of PR #57, 2026-11-29)
+
+- **7.13 L2 (low) · Results "Wear it" rows at 568 × 320:** with the button on the row, the item line is clamped to two lines, and a long name can lose its end ("Found in wave 9: Cat in…"). Not changed in 7.13. Goes to the designer with **Story 9.7** (Results page art), which redraws this panel. Owner: Story 9.7.
+
+- **7.13 RR2-L2 (low, existed before this PR) · `apps/client/src/net/wearItStore.ts` (the adoption after `deps.call`):** a late Wear it answer can overwrite a look the editor sent in the meantime (the last answer wins: `markSynced` + the hub's progress take whichever answer lands last). Not fixed in 7.13. Owner: whoever next touches `wearItStore`. Suggested fix: a save seq counter shared with the editor's Done, adopting only the newest request's answer.
