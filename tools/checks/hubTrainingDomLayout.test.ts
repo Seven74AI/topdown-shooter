@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 /**
  * Story 7.5 (R9, AC 8; the hubDomLayout pattern): the Progress hub's Training tab (TR1) in a REAL browser at 568×320,
  * 640×360, 800×360 and 844×390 with the 44/21 insets: four rows, every part inside its column (five pips, "Now / Next ·
- * ▣ 250", "Confirm 250", "need 250 more", MAXED), no text under 11 px, every button ≥ 44 px. Skipped (never failed)
+ * ▣ 250", "Confirm 250", "need 250 more", MAXED), no text under 14 px (Story 9.7g, MF3), every button ≥ 44 px. Skipped (never failed)
  * where Chromium + Playwright are not installed.
  */
 const CLIENT = join(__dirname, "..", "..", "apps", "client");
@@ -128,7 +128,7 @@ describe.skipIf(!pw)("Story 7.5 (R9): the Training tab in a real browser", () =>
           return { out, minFont, smallButtons, frame: { x: frame.left, y: frame.top, right: frame.right, bottom: frame.bottom }, rows: document.querySelectorAll(".tr-row").length, maxed: document.querySelectorAll(".tr-maxed").length, confirm, pipsOn: document.querySelectorAll(".tr-pip--on").length };
 })(${JSON.stringify(c)})`, undefined)) as Measure;
         expect(m.out, m.out.join("\n")).toEqual([]);
-        expect(m.minFont).toBeGreaterThanOrEqual(11);
+        expect(m.minFont).toBeGreaterThanOrEqual(14); // Story 9.7g (MF3)
         expect(m.smallButtons).toEqual([]);
         expect(m.frame.x).toBeGreaterThanOrEqual(INSET.left - 0.5);
         expect(m.frame.right).toBeLessThanOrEqual(w - INSET.right + 0.5);

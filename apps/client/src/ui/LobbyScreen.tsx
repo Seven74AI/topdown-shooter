@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { STARTING_MS, startButton } from "./startButton";
 import { openProgress, openSurvivor, uiStore, type UiScreen } from "./uiState";
 import { EDITOR_TEXT } from "./survivorEditorStore";
-import { copyLink, share, shareLink } from "./share";
+import { copyLink, share } from "./share";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
 import { survivorPortraitUrl } from "../render/city/survivorPortrait";
@@ -48,7 +48,7 @@ function useViewport(): { w: number; h: number; inset: Insets } {
 
 /**
  * Online lobby (Stories 2.1/2.3; Story 7.9: SC3 line-up cards with DP2's district line, Lumen LF5). Header: the
- * game code (and link when there is room), the district line, Leave. Four cards: each player's survivor drawn big on
+ * game code (Story 9.7g MF4: no link line; Copy / Share carry it), the district line, Leave. Four cards: each player's survivor drawn big on
  * asphalt inside the slot ring, the slot colour as a bar under the picture, slot chip + name, Ready / Not ready, the
  * Host and You tags ("You" is a white tag and a white keyline, never the orange accent); an open slot is a dashed card.
  * Buttons: Copy, Share, Ready, Start (host) — or "The host starts the game" for guests.
@@ -101,7 +101,6 @@ export function LobbyScreen() {
   const L = lobbyLayout(vp.w, vp.h, vp.inset);
   const pickedName = districtName(lobby.district);
   const cards = districtCards(lobby.district, lobby.districtsOpen, view.isHost);
-  const showLink = L.code.w >= 200;
 
   return (
     <div class="menu lobby" role="dialog" aria-labelledby="lobby-title">
@@ -112,7 +111,6 @@ export function LobbyScreen() {
         <p class="lobby__code" aria-label={`Game code ${code.split("").join(" ")}`}>
           {code}
         </p>
-        {showLink && <p class="lobby__link">{shareLink(code)}</p>}
       </section>
       {/* Story 7.7 (DP2): the district line opens the sheet; the host picks there, everyone sees the pick. */}
       {lobby.resumeWave > 0 ? (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { openProgress, uiStore, type SurvivorBack, type UiScreen } from "./uiState";
+import { measureMoreX, measureMoreY, useScrollCue } from "./scrollCue";
 import {
   EDITOR_TABS,
   EDITOR_TEXT,
@@ -172,6 +173,11 @@ export function SurvivorEditor() {
     };
   }, [open, slot]);
 
+  // Story 9.7g (MF5): the tile grid and the swatch row fade at their edge while more is hidden (measured on scroll / resize).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cueKey = `${screen.kind}:${st?.tab ?? ""}:${st ? 1 : 0}`;
+  const tilesMore = useScrollCue(rootRef, ".se-tiles", cueKey, measureMoreY, false);
+  const swatchesMore = useScrollCue(rootRef, ".se-swatches", cueKey, measureMoreX, false);
   if (screen.kind !== "survivor" || !st) return null;
 
   const tiles = tilesFor(st.tab, st.owned);
@@ -230,7 +236,7 @@ export function SurvivorEditor() {
   };
 
   return (
-    <div class="menu se" role="dialog" aria-labelledby="se-title" data-testid="survivor-editor">
+    <div class="menu se" role="dialog" aria-labelledby="se-title" data-testid="survivor-editor" ref={rootRef}>
       <h1 id="se-title" class="se-sr">
         {EDITOR_TEXT.title}
       </h1>
@@ -279,7 +285,7 @@ export function SurvivorEditor() {
             ))}
           </div>
           <div class="se-panel" role="tabpanel">
-            <div class="se-tiles" data-testid="se-tiles">
+            <div class={`se-tiles${tilesMore ? " se-tiles--more" : ""}`} data-testid="se-tiles">
               {tiles.map((t) => {
                 const url = tileDraft ? partTileUrl(t.slot, t.id, tileDraft, t.state) : null;
                 const worn = st.draft[t.slot] === t.id;
@@ -311,7 +317,7 @@ export function SurvivorEditor() {
               <span class="se-info__text">{info}</span>
             </p>
             {pickers.map((k) => (
-              <div class="se-colours" key={k}>
+              <div class={`se-colours${swatchesMore ? " se-colours--more" : ""}`} key={k}>
                 <span class="se-colours__label">{PICKER_LABEL[k]}</span>
                 <label class="se-picker" aria-label={`${PICKER_LABEL[k]}: ${EDITOR_TEXT.pickColour}`}>
                   <input type="color" value={st.draft.colours[k]} onInput={(e) => onColour(k, (e.currentTarget as HTMLInputElement).value)} />

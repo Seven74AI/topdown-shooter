@@ -290,7 +290,7 @@ export function rowAction(row: HubRow, state: BuyState, offline: boolean): RowAc
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Layout (R9: 568×320, 640×360, 800×360, 844×390 with insets 44/21: no overlap, inside the safe area, text ≥ 11 px)
+// Layout (R9: 568×320, 640×360, 800×360, 844×390 with insets 44/21: no overlap, inside the safe area, text ≥ 14 px)
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Space around the hub frame (px), on top of the safe-area insets. */
@@ -304,16 +304,16 @@ export const PH_TAB_W = 128;
 export const PH_GAP = 4;
 /** "SUPPLIES" + crate + "10,000" in the header. */
 export const PH_SUPPLIES_W = 160;
-/** The rule line under the header. */
-export const PH_RULE_H = 16;
+/** The rule line under the header (Story 9.7g: 18 px for the 14 px line, MF3). */
+export const PH_RULE_H = 18;
 /** One list row: icon box, action column, height. */
 export const PH_ROW_H = 56;
 export const PH_ICON_W = 56;
 export const PH_ICON_H = 36;
 export const PH_ACTION_W = 144;
 export const PH_BTN_H = 44;
-/** Text sizes (px): the smallest is the label size; R9 asks ≥ 11. */
-export const PH_TEXT_PX = { label: 11, line: 12, name: 15, title: 20, supplies: 20, button: 13 } as const;
+/** Text sizes (px): the smallest is the label size; Story 9.7g (P1, MF3) asks ≥ 14 (R9 asked ≥ 11). */
+export const PH_TEXT_PX = { label: 14, line: 14, name: 17, title: 24, supplies: 21, button: 16 } as const;
 
 export interface Box {
   x: number;

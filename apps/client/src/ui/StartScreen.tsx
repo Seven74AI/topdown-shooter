@@ -150,7 +150,9 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
   };
 
   return (
-    <div class="menu" role="dialog" aria-labelledby="start-title">
+    // Story 9.7g (P1 Field plates, MF1 / MF2 / MF7): the start-screen class carries the opaque backdrop and the
+    // compact rows (name + Create game, code + Join, Saved games, then Practice solo / Progress / Settings).
+    <div class="menu start-screen" role="dialog" aria-labelledby="start-title">
       {/* Story 7.6 (AC 9, AC1): the thin account line, top right. */}
       <AccountLineView line={accountLine(account)} from={screen} />
       <h1 id="start-title">{GAME_TITLE}</h1>
@@ -169,54 +171,54 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
         </p>
       ) : null}
       <form class="menu__form" onSubmit={onNameSubmit}>
-        <label class="menu__label" for="start-name">
-          Your name
+        <label class="start-field" for="start-name">
+          <span class="menu__label">Your name</span>
+          <input
+            id="start-name"
+            ref={nameRef}
+            class="menu__input"
+            type="text"
+            value={name}
+            maxLength={NAME_MAX}
+            autocomplete="off"
+            autocapitalize="words"
+            inputMode="text"
+            enterkeyhint="go"
+            spellcheck={false}
+            placeholder="Name"
+            onFocus={reveal}
+            onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)}
+          />
         </label>
-        <input
-          id="start-name"
-          ref={nameRef}
-          class="menu__input"
-          type="text"
-          value={name}
-          maxLength={NAME_MAX}
-          autocomplete="off"
-          autocapitalize="words"
-          inputMode="text"
-          enterkeyhint="go"
-          spellcheck={false}
-          placeholder="Name"
-          onFocus={reveal}
-          onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)}
-        />
+        <button type="button" class="btn start-main" disabled={!parsed.success || busy !== ""} onClick={create}>
+          {busy === "create" ? "Creating…" : "Create game"}
+        </button>
         {name.trim() !== "" && !parsed.success && (
           <p class="menu__hint" role="status">
             Use 1–16 visible letters, numbers or emoji
           </p>
         )}
-        <button type="button" class="btn" disabled={!parsed.success || busy !== ""} onClick={create}>
-          {busy === "create" ? "Creating…" : "Create game"}
-        </button>
       </form>
       <form class="menu__form" onSubmit={onCodeSubmit}>
-        <label class="menu__label" for="start-code">
-          Or join with a code
+        <label class="start-field" for="start-code">
+          <span class="menu__label">Or join with a code</span>
+          <input
+            id="start-code"
+            class="menu__input menu__input--code"
+            type="text"
+            value={code}
+            maxLength={ROOM_CODE_LENGTH}
+            autocomplete="off"
+            autocapitalize="characters"
+            inputMode="text"
+            enterkeyhint="go"
+            spellcheck={false}
+            placeholder="CODE"
+            aria-label="Game code"
+            onFocus={reveal}
+            onInput={onCodeInput}
+          />
         </label>
-        <input
-          id="start-code"
-          class="menu__input menu__input--code"
-          type="text"
-          value={code}
-          maxLength={ROOM_CODE_LENGTH}
-          autocomplete="off"
-          autocapitalize="characters"
-          inputMode="text"
-          enterkeyhint="go"
-          spellcheck={false}
-          placeholder="CODE"
-          aria-label="Game code"
-          onFocus={reveal}
-          onInput={onCodeInput}
-        />
         <button type="submit" class="btn" disabled={!parsed.success || code.length === 0 || busy !== ""}>
           {busy === "join" ? "Joining…" : "Join"}
         </button>

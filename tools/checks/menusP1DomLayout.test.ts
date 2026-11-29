@@ -1,0 +1,221 @@
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { layoutEvacVote } from "../../apps/client/src/ui/voteModel";
+
+/**
+ * Story 9.7g (designer pick P1 Field plates, MF1 / MF3 / MF4 / MF7; Epic 7 R9): Start, the lobby and the evac vote measured
+ * in a REAL browser at 568×320, 640×360, 800×360 and 844×390. Start (with the 44/21 insets forced on its padding, as the
+ * hub check does): every control on screen with a saved game (MF1). The lobby (placed by `lobbyLayout`, which reads the
+ * real safe area: none here) and the vote: every part inside the screen, the vote's head clear of its chips, its buttons
+ * exactly at `layoutEvacVote`. Everywhere: text ≥ 14 px (MF3), buttons ≥ 44 px, no share-link line (MF4).
+ * Skipped (never failed) where Chromium + Playwright are not installed.
+ */
+const CLIENT = join(__dirname, "..", "..", "apps", "client");
+const SIZES = [
+  [568, 320],
+  [640, 360],
+  [800, 360],
+  [844, 390],
+] as const;
+const INSET = { left: 44, right: 44, bottom: 21 };
+
+type Pw = { chromium: { launch(): Promise<Browser> } };
+type Browser = { newPage(o: object): Promise<Page>; close(): Promise<void> };
+type Page = {
+  goto(u: string): Promise<unknown>;
+  waitForSelector(s: string, o?: object): Promise<unknown>;
+  waitForTimeout(ms: number): Promise<void>;
+  setViewportSize(s: { width: number; height: number }): Promise<void>;
+  addStyleTag(o: { content: string }): Promise<unknown>;
+  evaluate(src: string, arg: undefined): Promise<unknown>;
+  close(): Promise<void>;
+};
+interface Box {
+  x: number;
+  y: number;
+  right: number;
+  bottom: number;
+}
+interface Measure {
+  out: string[];
+  minFont: number;
+  smallButtons: string[];
+  texts: number;
+  buttons?: { extract: Box; stay: Box };
+  link?: number;
+}
+
+let pw: Pw | null = null;
+try {
+  pw = createRequire(__filename)("playwright") as Pw;
+} catch {
+  pw = null;
+}
+
+/** Shared page-side helpers: the out-of-bounds list, the smallest text, the small buttons, under `root`. */
+const MEASURE = `
+  const R = (el) => el.getBoundingClientRect();
+  const visible = (el) => { const r = R(el); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none"; };
+  const textEls = (root) => [...root.querySelectorAll("*")].filter((e) => visible(e) && [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim() !== ""));
+  const minFontOf = (els) => Math.min(...els.map((e) => parseFloat(getComputedStyle(e).fontSize)));
+  const smallOf = (root) => [...root.querySelectorAll("button")].filter((b) => { const r = R(b); return visible(b) && (r.width < 43.5 || r.height < 43.5); }).map((b) => (b.className + ":" + b.textContent).slice(0, 60));
+  const outside = (el, area) => { const r = R(el); return r.left < area.left - 0.5 || r.right > area.right + 0.5 || r.top < area.top - 0.5 || r.bottom > area.bottom + 0.5; };
+  const box = (r) => ({ x: r.left, y: r.top, right: r.right, bottom: r.bottom });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+`;
+
+let server: {
+  listen(): Promise<unknown>;
+  close(): Promise<void>;
+  resolvedUrls: { local: string[] } | null;
+} | null = null;
+let browser: Browser | null = null;
+let page: Page | null = null;
+
+describe.skipIf(!pw)(
+  "Story 9.7g (P1, R9): Start, lobby and vote in a real browser",
+  () => {
+    beforeAll(async () => {
+      const { createServer } = await import("vite");
+      server = (await createServer({
+        root: CLIENT,
+        configFile: join(CLIENT, "vite.config.ts"),
+        logLevel: "silent",
+        server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false },
+      })) as unknown as typeof server;
+      await server!.listen();
+      try {
+        browser = await pw!.chromium.launch();
+      } catch {
+        browser = null;
+        return;
+      }
+      page = await browser.newPage({ viewport: { width: 568, height: 320 } });
+      await page.goto(server!.resolvedUrls!.local[0] as string);
+      await page.waitForSelector("#start-name", { timeout: 60_000 });
+      await page.waitForTimeout(1500);
+      await page.waitForSelector("#start-name", { timeout: 60_000 }); // Vite may reload once after pre-bundling
+      await page.addStyleTag({
+        content: `.menu.start-screen{padding:8px ${INSET.right}px ${INSET.bottom}px ${INSET.left}px !important}.start-screen .ac-line{right:${INSET.right}px!important}.dev-cheats,.dev-gear{display:none!important}`,
+      });
+    }, 90_000);
+    afterAll(async () => {
+      await page?.close();
+      await browser?.close();
+      await server?.close();
+    });
+
+    for (const saved of [0, 1])
+      for (const [w, h] of SIZES)
+        it(`${w}×${h}, Start${saved ? " with a saved game" : ""}: every control on screen inside the safe area (MF1), text ≥ 14, buttons ≥ 44`, async (ctx) => {
+          if (!page) return ctx.skip();
+          await page.setViewportSize({ width: w, height: h });
+          const m = (await page.evaluate(
+            `(async (k) => {
+          ${MEASURE}
+          const ui = await import("/src/ui/uiState.ts");
+          const real = window.__realFetch || (window.__realFetch = window.fetch);
+          const rows = k.saved ? [{ id: "r1", district: "downtown", wave: 6, players: 2, savedAt: Date.now() - 3 * 3600000, names: ["Mo", "Lea"] }] : [];
+          window.fetch = (u, o) => (String(u).endsWith("/saved-runs") ? Promise.resolve(new Response(JSON.stringify(rows), { status: 200, headers: { "content-type": "application/json" } })) : real(u, o));
+          ui.uiStore.set({ kind: "settings", view: "main" });
+          await wait(50);
+          ui.uiStore.set({ kind: "start" });
+          for (let i = 0; i < 60 && (k.saved ? !document.querySelector("[data-testid=saved-games]") : false); i++) await wait(50);
+          await wait(250);
+          const root = document.querySelector(".start-screen");
+          const area = { left: k.inset.left - 0.5, right: innerWidth - k.inset.right + 0.5, top: 0, bottom: innerHeight - k.inset.bottom + 0.5 };
+          const out = [];
+          for (const el of root.querySelectorAll("button, input, #start-title, .start-field, .saved-games")) if (visible(el) && outside(el, area)) out.push((el.id || el.className || el.tagName) + " off screen " + JSON.stringify(box(R(el))));
+          if (k.saved && !root.querySelector("[data-testid=saved-games]")) out.push("no saved games row");
+          const t = textEls(root);
+          return { out, minFont: minFontOf(t), smallButtons: smallOf(root), texts: t.length };
+        })(${JSON.stringify({ saved, inset: INSET })})`,
+            undefined,
+          )) as Measure;
+          expect(m.out, m.out.join("\n")).toEqual([]);
+          expect(m.texts).toBeGreaterThan(6); // liveness
+          expect(m.minFont).toBeGreaterThanOrEqual(14);
+          expect(m.smallButtons).toEqual([]);
+        });
+
+    for (const guest of [false, true])
+      for (const [w, h] of SIZES)
+        it(`${w}×${h}, lobby (${guest ? "guest, 2 players" : "host, 3 players"}): parts inside the screen, no link line (MF4), text ≥ 14, buttons ≥ 44`, async (ctx) => {
+          if (!page) return ctx.skip();
+          await page.setViewportSize({ width: w, height: h });
+          const m = (await page.evaluate(
+            `(async (k) => {
+          ${MEASURE}
+          const ui = await import("/src/ui/uiState.ts");
+          const ls = await import("/src/net/lobbyStore.ts");
+          const names = ["Mo", "Anastasia-Bérénic", "WWWWWWWWWWWWWWWW"];
+          const players = (k.guest ? names.slice(0, 2) : names).map((n, i) => ({ playerId: "p" + i, slot: i, name: n, ready: i !== 1, look: "" }));
+          ls.lobbyStore["set"]({ code: "KX4P", phase: "lobby", hostSlot: 0, players, localPlayerId: k.guest ? "p1" : "p0", district: "downtown", districtsOpen: 3, districtReset: "", districtResetSeq: 0, left: [], resumeWave: 0 });
+          ui.uiStore.set({ kind: "lobby", code: "KX4P" });
+          await wait(250);
+          const root = document.querySelector(".lobby");
+          const area = { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
+          const out = [];
+          for (const el of root.querySelectorAll(":scope > *, .lobby-card > *:not(.lobby-card__ring), .lobby-card__ring")) if (visible(el) && !el.classList.contains("lobby__notice") && outside(el, area)) out.push(el.className + " off screen");
+          for (const card of root.querySelectorAll(".lobby-card")) for (const el of card.querySelectorAll(".lobby-card__name *, .lobby-card__tags *")) if (visible(el) && outside(el, R(card))) out.push(el.className + " past its card");
+          const t = textEls(root).filter((e) => !e.classList.contains("lobby__notice"));
+          return { out, minFont: minFontOf(t), smallButtons: smallOf(root), texts: t.length, link: root.querySelectorAll(".lobby__link").length };
+        })(${JSON.stringify({ guest })})`,
+            undefined,
+          )) as Measure;
+          expect(m.out, m.out.join("\n")).toEqual([]);
+          expect(m.texts).toBeGreaterThan(8);
+          expect(m.minFont).toBeGreaterThanOrEqual(14);
+          expect(m.smallButtons).toEqual([]);
+          expect(m.link).toBe(0);
+        });
+
+    for (const result of [false, true])
+      for (const [w, h] of SIZES)
+        it(`${w}×${h}, evac vote (${result ? "result beat" : "voting"}): head clear of the chips, buttons at layoutEvacVote, text ≥ 14`, async (ctx) => {
+          if (!page) return ctx.skip();
+          await page.setViewportSize({ width: w, height: h });
+          const m = (await page.evaluate(
+            `(async (k) => {
+          ${MEASURE}
+          const ui = await import("/src/ui/uiState.ts");
+          const vm = await import("/src/ui/voteModel.ts");
+          ui.uiStore.set({ kind: "playing", menu: "closed", online: true });
+          vm.voteStore.set({ open: true, ringFrac: k.result ? 0 : 0.6, secondsLeft: k.result ? 0 : 9, mine: 1, pending: false, result: k.result ? "EXTRACT · 3 – 1" : "", canVote: true,
+            chips: [{ slot: 0, vote: 1, mine: true, dimmed: false }, { slot: 1, vote: 2, mine: false, dimmed: false }, { slot: 2, vote: k.result ? 1 : 0, mine: false, dimmed: false }, { slot: 3, vote: k.result ? 1 : 0, mine: false, dimmed: !k.result }] });
+          await wait(200);
+          const root = document.querySelector("[data-testid=evac-vote]");
+          const area = { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
+          const out = [];
+          for (const el of root.querySelectorAll("*")) if (visible(el) && outside(el, area)) out.push(el.className.baseVal ?? el.className + " off screen");
+          const head = R(root.querySelector(".evac__head"));
+          const chips = R(root.querySelector(".evac__chips"));
+          if (head.bottom > chips.top - 2) out.push("head runs into the chips");
+          if (head.top < 90) out.push("head under the HUD's top plates: " + head.top);
+          const t = textEls(root);
+          const btn = (sel) => box(R(root.querySelector(sel)));
+          const res = { out, minFont: minFontOf(t), smallButtons: smallOf(root), texts: t.length, buttons: { extract: btn(".evac__btn--extract"), stay: btn(".evac__btn--stay") } };
+          vm.voteStore.set(vm.CLOSED_VOTE);
+          return res;
+        })(${JSON.stringify({ result })})`,
+            undefined,
+          )) as Measure;
+          expect(m.out, m.out.join("\n")).toEqual([]);
+          expect(m.texts).toBeGreaterThan(6);
+          expect(m.minFont).toBeGreaterThanOrEqual(14);
+          expect(m.smallButtons).toEqual([]);
+          const L = layoutEvacVote(w, h, 0);
+          for (const [k, b] of [
+            ["extract", m.buttons!.extract],
+            ["stay", m.buttons!.stay],
+          ] as const) {
+            const want = L[k];
+            expect(b.x, k).toBeCloseTo(want.x, 0);
+            expect(b.y, k).toBeCloseTo(want.y, 0);
+            expect(b.right - b.x, k).toBeCloseTo(want.w, 0);
+            expect(b.bottom - b.y, k).toBeCloseTo(want.h, 0);
+          }
+        });
+  },
+);

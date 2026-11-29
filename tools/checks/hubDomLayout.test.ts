@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 /**
  * Story 7.3 (R9; the 7.2 resultsDomLayout pattern): the Progress hub measured in a REAL browser at 568×320, 640×360,
  * 800×360 and 844×390 with the 44/21 insets: the frame inside the safe area, every row part inside its column (the
- * "Good next pick" tag beside the longest names, "need 500 more", a 7-digit Supplies total), no text under 11 px,
+ * "Good next pick" tag beside the longest names, "need 500 more", a 7-digit Supplies total), no text under 14 px (Story 9.7g, MF3),
  * every button ≥ 44 px. Skipped (never failed) where Chromium + Playwright are not installed.
  */
 const CLIENT = join(__dirname, "..", "..", "apps", "client");
@@ -142,7 +142,7 @@ describe.skipIf(!pw)("Story 7.3 (R9): the Progress hub in a real browser", () =>
           return { districts, out, minFont, smallButtons, frame: { x: frame.left, y: frame.top, right: frame.right, bottom: frame.bottom }, gearShown, pick: pickRow ? pickRow.querySelector(".ph-name__text").textContent : "", supplies: document.querySelector("[data-testid=hub-supplies]").textContent };
 })(${JSON.stringify(c)})`, undefined)) as Measure;
         expect(m.out, m.out.join("\n")).toEqual([]);
-        expect(m.minFont).toBeGreaterThanOrEqual(11);
+        expect(m.minFont).toBeGreaterThanOrEqual(14); // Story 9.7g (MF3)
         expect(m.smallButtons).toEqual([]);
         expect(m.frame.x).toBeGreaterThanOrEqual(INSET.left - 0.5);
         expect(m.frame.right).toBeLessThanOrEqual(w - INSET.right + 0.5);
@@ -154,7 +154,7 @@ describe.skipIf(!pw)("Story 7.3 (R9): the Progress hub in a real browser", () =>
         // review M4: the Districts line, in full (never cut), at ≥ 12 px, under the rule and outside the tablist
         expect(m.districts.text).toBe(c.progress.districts?.includes("district_2") ? "District 2: unlocked · coming soon" : "District 2: extract from Downtown to unlock");
         expect(m.districts).toMatchObject({ cut: false, overTabs: false, inTablist: false });
-        expect(m.districts.font).toBeGreaterThanOrEqual(12);
+        expect(m.districts.font).toBeGreaterThanOrEqual(14); // Story 9.7g (MF3)
       }, 30_000);
     }
   }

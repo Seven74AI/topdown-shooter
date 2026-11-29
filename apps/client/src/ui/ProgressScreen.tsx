@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { openSurvivor, uiStore, type UiScreen } from "./uiState";
+import { measureRowsBelow, moreText, useScrollCue } from "./scrollCue";
 import {
   HUB_TABS,
   HUB_TEXT,
@@ -91,6 +92,9 @@ export function ProgressScreen() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+  // Story 9.7g (MF6): rows below the list's visible bottom, for the fade and the "▾ N more" chip.
+  const hubRef = useRef<HTMLDivElement>(null);
+  const below = useScrollCue(hubRef, ".ph-list", `${open}:${tab}:${snap.loading}:${snap.source}:${snap.progress?.unlocks.length ?? -1}:${snap.progress?.supplies ?? -1}`, measureRowsBelow, 0);
   if (screen.kind !== "progress") return null;
 
   const offline = snap.source !== "server";
@@ -138,7 +142,7 @@ export function ProgressScreen() {
   };
 
   return (
-    <div class="menu ph" role="dialog" aria-labelledby="ph-title" data-testid="progress-hub">
+    <div class="menu ph" role="dialog" aria-labelledby="ph-title" data-testid="progress-hub" ref={hubRef}>
       <div class="ph-frame">
         <header class="ph-head">
           <button type="button" class="ph-back" aria-label={HUB_TEXT.back} onClick={goBack}>
@@ -214,6 +218,13 @@ export function ProgressScreen() {
           ))}
         </div>
         )}
+        {below > 0 ? (
+          <div class="ph-more" aria-hidden="true">
+            <span class="ph-more__chip" data-testid="hub-more">
+              {moreText(below)}
+            </span>
+          </div>
+        ) : null}
       </div>
     </div>
   );
