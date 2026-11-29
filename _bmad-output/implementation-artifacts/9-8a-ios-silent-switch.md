@@ -1,6 +1,6 @@
 # Story 9.8a: Game sound pauses on lock and comes back after a call
 
-Status: review
+Status: done
 
 Small fix ahead of Story 9.8. It started as "game sound plays with the iPhone silent switch on" (designer 2026-11-29: "Fix
 the silent switch now, before game night"). The scope changed after the first review (designer 2026-11-29: "we shouldn't
@@ -178,3 +178,30 @@ an interrupted context on the next gesture and on return, and the 1-sample unloc
   - Volumes and Battery saver are untouched. NR-2: `window.addEventListener` is guarded.
 - **Run:** audio unit tests 4 files / 13 tests green; eslint on the touched files green; Chromium probes as above.
   **Not verified:** WebKit/iPhone (lock, call, Siri, real bfcache).
+
+### Re-review 2 (fresh reviewer, 2026-11-29, head 53bab5f merged with master; last round)
+
+**Verdict: clean, land.** No new findings. R1 and R2 are fixed.
+
+- **R1 (last call wins):** `onPageVisibility` keeps only the `closed` guard (`placeholderSfx.ts:172-177`). Chromium probe
+  with the real module bundled and `document.hidden` overridden:
+  - show→hide and hide→show→hide end suspended;
+  - show→hide→show ends running;
+  - a 50-step hide/show oscillation ending visible ends running.
+- **R2 (bfcache restore):** `onPageShow` only resumes, and only when `!document.hidden` and not closed.
+  - Probe: `pageshow` while hidden stays suspended; `pagehide` then `pageshow{persisted}` while visible resumes.
+  - It is added at context creation, after load, so the initial `pageshow` never reaches it.
+- **Closed:** all three handlers return on `closed` (unit test: no suspend after close).
+- **Listeners added once:** the three `addEventListener` calls are inside `context()`, after the `if (ctx) return ctx`
+  early exit. Ambience is unchanged: its own hidden duck ramps a suspended clock, and the ramp back up on visible runs
+  once the context resumes. They don't fight.
+- **Run:** audio unit tests 4 files / 13 tests green; eslint on the touched files green. I didn't look at the CI shard 1 red
+  (voteHidesHud hook time, unrelated) or its re-run.
+- **Not verified:** WebKit/iPhone (lock, call, Siri, real bfcache).
+
+### Main session close-out (2026-11-29)
+
+- Scope cut by the designer mid-review ("we shouldn't say we are a media app lol. No sound when in silent mode is normal on iPhone"): the silent-switch bypass was removed; the story ships only resume-after-call/Siri and suspend-on-hide/lock (+ pageshow resume). Recorded in `docs/audio/audio-decisions.md`.
+- Review: CHANGES (M1/M2/L1/L2/N1/N2 on the bypass) → scope change; re-review 1: R1 (state-guard race) + R2 (bfcache) → fixed; re-review 2: clean. Two narrow rounds.
+- PR CI shard 1 once failed on an unrelated E8-A8 hook-time limit (voteHidesHud.test.ts 30.1 s, all tests passed); one re-run green. Margin item logged in deferred-work (owner: main session).
+- Merged PR #66 with a merge commit (38b3128).
