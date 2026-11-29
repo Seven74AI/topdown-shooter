@@ -123,7 +123,7 @@ export interface HudModel {
   cancelPressed: boolean;
   /** Story 5.19: the ghost is pinned (the chip reads "↩ carry" with an orange border). */
   placementPinned: boolean;
-  /** Story 5.19: the item chip's text ("Wood barricade · $40 · ×6 left" / "↩ carry · Wood barricade"), cached by the GameScene. */
+  /** Story 5.19: the item chip's text ("×6 left" since Story 9.7b / "↩ carry · Wood barricade"), cached by the GameScene. */
   placementChip: string;
   /** Story 5.19: the right-thumb drag since the last frame (canvas px) and whether one started or moved; the GameScene consumes them. */
   dragDxPx: number;

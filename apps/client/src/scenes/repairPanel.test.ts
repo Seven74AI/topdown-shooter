@@ -122,7 +122,7 @@ describe("RepairPanel upgrade line (Story 5.9)", () => {
     expect(p.pressUpgrade(world)).toBe(b.id);
     expect(p.pressUpgrade(world)).toBe(0); // a second tap while pending sends nothing
     p.update(world, "p1", true, names);
-    expect([p.open, p.upgradePending, p.upgradeLabel]).toEqual([true, true, "Upgrading…"]);
+    expect([p.open, p.upgradePending, p.upgradeLabel]).toEqual([true, true, "Upgrade…"]);
     expect(p.info).toBe("Wood barricade · Yours · HP 200/200"); // still the old tier: server truth
     upgradeBuilding(world, "p1", b.id); // what the next state patch carries
     p.update(world, "p1", true, names);

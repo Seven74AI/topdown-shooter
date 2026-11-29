@@ -146,7 +146,7 @@ export class RepairPanel {
   upgradeLabel = "";
   upgradeReason = "";
   upgradeErrorNow: UpgradeError | null = null;
-  /** Story 5.9 (brief 14): the type I asked to upgrade FROM; "Upgrading…" until the World's type differs (or a refusal clears it). */
+  /** Story 5.9 (brief 14): the type I asked to upgrade FROM; "Upgrade…" (Story 9.7b: it was "Upgrading…", wider than its 78 px plate in Oswald) until the World's type differs (or a refusal clears it). */
   private pendingFrom: string | null = null;
   private shownPending = false;
   private shownType = "";
@@ -327,7 +327,7 @@ export class RepairPanel {
       this.reason = this.error === null ? "" : repairRefusalText(this.error);
       const next = step ? buildingStats(world.balance, step.type) : undefined;
       if (next && step && !pending) this.info += `\n→ ${next.name} · ${next.hp} HP`;
-      this.upgradeLabel = pending ? "Upgrading…" : step ? `Upgrade $${step.price}` : "";
+      this.upgradeLabel = pending ? "Upgrade…" : step ? `Upgrade $${step.price}` : "";
       this.upgradeReason = pending || this.upgradeErrorNow === null ? "" : upgradeRefusalText(this.upgradeErrorNow);
     }
     const repairWhy = this.error === null || this.error === "full_hp" ? "" : this.reason;

@@ -165,6 +165,21 @@ export const FIXED_MENU = "btn_menu";
 export const FIXED_PING = "btn_ping";
 export const FIXED_READY = "btn_ready";
 export const FIXED_READY_ON = "btn_ready_on";
+/** Story 9.7b (B1): the hand cluster's discs (Place 76 / ⟳ 60 / ✕ 48 px) and the undo disc (48 px). */
+export const DISC_PLACE = "disc_place";
+export const DISC_PLACE_BLOCKED = "disc_place_blocked";
+export const DISC_ROTATE = "disc_rotate";
+export const DISC_CLOSE = "disc_close";
+export const DISC_UNDO = "disc_undo";
+/** Story 9.7b (B1): the meaning-tinted action icons (28 px boxes) and the panel's Shop / More icons (white). */
+export const ICON_BOX_CSS_PX = 28;
+export const ICON_MOVE = "ic_move";
+export const ICON_UPGRADE = "ic_upgrade";
+export const ICON_REPAIR = "ic_repair";
+export const ICON_SELL = "ic_sell";
+export const ICON_CLOSE = "ic_close";
+export const ICON_CART = "ic_cart";
+export const ICON_MORE = "ic_more";
 /** A white 4 × 4 px frame for bars, rules and the separator tick (tinted / sized per use). */
 export const FRAME_PX = "px";
 /** The stretched glass sheen (upper-left light), laid over a plate's face. */
@@ -275,6 +290,119 @@ function cartGlyph(g: CanvasRenderingContext2D, cx: number, cy: number): void {
   g.restore();
 }
 
+/**
+ * Story 9.7b (B1 Meaning edge, designer 2026-11-29): the build-mode meaning colours — a thin band at a button's foot and
+ * its icon's tint. Place green, Move teal, money amber (Upgrade, Sell / Take back), Repair steel-green; ✕ steel (in
+ * play red = danger). The page's `MEANING` (`docs/art/9-7-hud/src/build.ts`).
+ */
+export const MEANING = { place: "#6fbf73", move: "#4fc3b4", upgrade: "#f0a640", repair: "#8fc9a0", sell: "#f0a640", close: "#aeb6bf" } as const;
+export const MEANING_HEX = { place: 0x6fbf73, move: 0x4fc3b4, upgrade: 0xf0a640, repair: 0x8fc9a0, sell: 0xf0a640, close: 0xaeb6bf } as const;
+type GlyphKind = "move" | "upgrade" | "repair" | "sell" | "close" | "rotate" | "undo" | "check" | "cart" | "more";
+
+/** The page's `glyph` (build.ts): white line icons at ~20 px, one stroke weight, round caps. */
+function glyph(g: CanvasRenderingContext2D, kind: GlyphKind, cx: number, cy: number, c: string, s = 1): void {
+  if (kind === "cart") {
+    cartGlyph(g, cx, cy);
+    return;
+  }
+  g.save();
+  g.translate(cx, cy);
+  g.scale(s, s);
+  g.strokeStyle = c;
+  g.fillStyle = c;
+  g.lineWidth = 2.2;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  const arrowHead = (x: number, y: number, a: number): void => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(-5, -3.5);
+    g.lineTo(-5, 3.5);
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+  switch (kind) {
+    case "move":
+      for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(Math.cos(a) * 7, Math.sin(a) * 7);
+        g.stroke();
+        arrowHead(Math.cos(a) * 10, Math.sin(a) * 10, a);
+      }
+      break;
+    case "upgrade":
+      for (const dy of [3, -3]) {
+        g.beginPath();
+        g.moveTo(-7, dy + 3);
+        g.lineTo(0, dy - 4);
+        g.lineTo(7, dy + 3);
+        g.stroke();
+      }
+      break;
+    case "repair":
+      // a spanner: thick handle, open jaw facing up-right
+      g.lineWidth = 3.2;
+      g.beginPath();
+      g.moveTo(-7, 7);
+      g.lineTo(1.5, -1.5);
+      g.stroke();
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.arc(4.2, -4.2, 4.6, -Math.PI / 4 + 0.75, -Math.PI / 4 - 0.75 + Math.PI * 2);
+      g.stroke();
+      break;
+    case "sell":
+      g.beginPath();
+      g.arc(1, 1, 6.5, -Math.PI * 0.9, Math.PI * 0.6);
+      g.stroke();
+      arrowHead(-5.5, -2.5, -Math.PI * 0.55);
+      break;
+    case "close":
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(-6, -6);
+      g.lineTo(6, 6);
+      g.moveTo(6, -6);
+      g.lineTo(-6, 6);
+      g.stroke();
+      break;
+    case "rotate":
+      g.beginPath();
+      g.arc(0, 0, 8, -Math.PI * 0.35, Math.PI * 1.35);
+      g.stroke();
+      arrowHead(4.8, -6.6, Math.PI * 0.12);
+      break;
+    case "undo":
+      g.beginPath();
+      g.arc(1, 2, 6.5, -Math.PI * 1.0, Math.PI * 0.55);
+      g.stroke();
+      arrowHead(-5.5, 0.5, Math.PI * 0.5);
+      break;
+    case "check":
+      g.lineWidth = 2.8;
+      g.beginPath();
+      g.moveTo(-7, 0);
+      g.lineTo(-2, 5);
+      g.lineTo(7, -5);
+      g.stroke();
+      break;
+    case "more":
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(-3, -7);
+      g.lineTo(4, 0);
+      g.lineTo(-3, 7);
+      g.stroke();
+      break;
+  }
+  g.restore();
+}
+
 /** Ready (168 × 52): the plate, and the one amber accent line (green while I'm ready: the old green "on" meaning). */
 function ready(on: boolean): (g: CanvasRenderingContext2D) => void {
   return (g) => {
@@ -306,6 +434,24 @@ const FIXED: readonly FixedKind[] = [
   { id: FIXED_PING, w: BTN, h: BTN, pad: FIXED_PAD, draw: (g) => plate(g, BTN, BTN, true) },
   { id: FIXED_READY, w: READY_W, h: READY_H, pad: FIXED_PAD, draw: ready(false) },
   { id: FIXED_READY_ON, w: READY_W, h: READY_H, pad: FIXED_PAD, draw: ready(true) },
+  // Story 9.7b (B1): Place = the disc with the green ring and a green check ("PLACE" / "MOVE" is a text under it); blocked
+  // keeps today's meaning (a red ring: this spot is refused) with a grey check; ⟳ and ✕ white on steel; undo amber.
+  { id: DISC_PLACE, w: 76, h: 76, pad: DISC_PAD, draw: disc(38, MEANING.place, (g, cx, cy) => glyph(g, "check", cx, cy - 9, MEANING.place)) },
+  { id: DISC_PLACE_BLOCKED, w: 76, h: 76, pad: DISC_PAD, draw: disc(38, "#e53935", (g, cx, cy) => glyph(g, "check", cx, cy - 9, "#8d949b")) },
+  { id: DISC_ROTATE, w: 60, h: 60, pad: DISC_PAD, draw: disc(30, null, (g, cx, cy) => glyph(g, "rotate", cx, cy, H1.white, 1.1)) },
+  { id: DISC_CLOSE, w: 48, h: 48, pad: DISC_PAD, draw: disc(24, null, (g, cx, cy) => glyph(g, "close", cx, cy, H1.white)) },
+  { id: DISC_UNDO, w: 48, h: 48, pad: DISC_PAD, draw: disc(24, null, (g, cx, cy) => glyph(g, "undo", cx, cy, H1.amber)) },
+  ...(
+    [
+      [ICON_MOVE, "move", MEANING.move],
+      [ICON_UPGRADE, "upgrade", MEANING.upgrade],
+      [ICON_REPAIR, "repair", MEANING.repair],
+      [ICON_SELL, "sell", MEANING.sell],
+      [ICON_CLOSE, "close", H1.white],
+      [ICON_CART, "cart", H1.white],
+      [ICON_MORE, "more", H1.white],
+    ] as const
+  ).map(([id, kind, c]) => ({ id, w: 28, h: 28, pad: 0, draw: (g: CanvasRenderingContext2D) => glyph(g, kind, 14, 14, c) })),
 ];
 /** Display size (CSS px) of a fixed frame's pad round its button rect. */
 export const FIXED_FRAME_PAD = FIXED_PAD;
