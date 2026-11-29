@@ -39,6 +39,7 @@ interface Box {
   bottom: number;
 }
 interface Measure {
+  rowBelow?: boolean;
   out: string[];
   minFont: number;
   smallButtons: string[];
@@ -131,22 +132,33 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
           const cue = () => document.querySelector("[data-testid=start-more]");
           if (k.saved && root.querySelectorAll(".saved-games__row").length !== k.saved) out.push("saved rows: " + root.querySelectorAll(".saved-games__row").length);
           if (k.saved <= 1 && overflow) out.push("MF1: with " + k.saved + " saved game(s) the screen must fit");
+          // re-review RR1-L1: the cue follows the bottom row, not the overflow: shown while the row's top is below the
+          // visible bottom (the safe area's edge), hidden once the row is (mostly) on screen
+          const row = root.querySelector(".menu__row");
+          const rowBelow = R(row).top > safe.bottom + 0.5;
+          if (rowBelow) {
+            if (!cue()) out.push("bottom row below the fold but no ▾ More cue");
+            else {
+              if (outside(cue(), safe)) out.push("the cue is outside the safe area " + JSON.stringify(box(R(cue()))));
+              // never over a button label
+              for (const b of root.querySelectorAll("button")) {
+                if (!visible(b)) continue;
+                const rg = document.createRange(); rg.selectNodeContents(b); const tr = rg.getBoundingClientRect(); const c = R(cue());
+                if (tr.width > 0 && tr.left < c.right && c.left < tr.right && tr.top < c.bottom && c.top < tr.bottom) out.push("the cue covers the label of " + b.textContent.trim());
+              }
+            }
+          } else if (cue()) out.push("a ▾ More cue while the bottom row's top is on screen " + JSON.stringify(box(R(row))));
           if (overflow) {
-            // review M1: taller than the screen: the cue shows, inside the safe area; scrolled to the end, the bottom row
-            // is on screen and the cue is gone
-            if (!cue()) out.push("taller than the screen but no ▾ More cue");
-            else if (outside(cue(), safe)) out.push("the cue is outside the safe area " + JSON.stringify(box(R(cue()))));
             root.scrollTop = root.scrollHeight;
             root.dispatchEvent(new Event("scroll"));
             await wait(150);
             if (cue()) out.push("the cue stays after scrolling to the end");
             for (const el of root.querySelectorAll(".menu__row button")) if (visible(el) && outside(el, safe)) out.push("bottom row not reachable " + JSON.stringify(box(R(el))));
           } else {
-            if (cue()) out.push("a ▾ More cue on a screen that fits");
             for (const el of root.querySelectorAll("button, input, #start-title, .start-field, .saved-games")) if (visible(el) && outside(el, safe)) out.push((el.id || el.className || el.tagName) + " off screen " + JSON.stringify(box(R(el))));
           }
           const t = textEls(root);
-          const res = { out, minFont: minFontOf(t), smallButtons: smallOf(root), texts: t.length };
+          const res = { out, minFont: minFontOf(t), smallButtons: smallOf(root), texts: t.length, rowBelow };
           root.scrollTop = 0;
           return res;
         })(${JSON.stringify({ saved })})`,
@@ -154,6 +166,10 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
         )) as Measure;
         expect(m.out, m.out.join("\n")).toEqual([]);
         expect(m.texts).toBeGreaterThan(6); // liveness
+        // re-review RR1-L1's cases: a mostly visible bottom row gets no cue; a row below the fold gets it (both paths run)
+        if (w === 568 && saved === 2) expect(m.rowBelow).toBe(false);
+        if (w === 844 && saved === 3) expect(m.rowBelow).toBe(false);
+        if (w === 568 && saved === 3) expect(m.rowBelow).toBe(true);
         expect(m.minFont).toBeGreaterThanOrEqual(14);
         expect(m.smallButtons).toEqual([]);
       });

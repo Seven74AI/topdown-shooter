@@ -10,7 +10,7 @@ import { accountStore, type AccountSnapshot } from "../net/accountStore";
 import { accountLine } from "./accountModel";
 import { AccountLineView } from "./AccountScreen";
 import { loadSavedRuns, savedAgo, savedRunTitle } from "../net/savedRuns";
-import { measureMoreY, useScrollCue } from "./scrollCue";
+import { measureRowBelowFold, useScrollCue } from "./scrollCue";
 import type { SavedRunSummary } from "@topdown/shared";
 
 const NAME_KEY = "topdown.name";
@@ -110,10 +110,10 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
     focused.current = true;
     nameRef.current?.focus();
   }, [screen.kind, joinCode]);
-  // Story 9.7g (MF1 review M1): with 2–3 saved games the column is taller than a small phone: a foot fade and a
-  // "▾ More" chip while the bottom row is below the fold (measured on scroll / resize / when the list changes).
+  // Story 9.7g (MF1 review M1, RR1-L1): with 2–3 saved games the column is taller than a small phone: a foot fade and a
+  // "▾ More" chip while the bottom row's top is below the fold (measured on scroll / resize / when the list changes).
   const rootRef = useRef<HTMLDivElement>(null);
-  const moreBelow = useScrollCue(rootRef, "", `${screen.kind}:${saved === undefined ? "-" : saved === null ? "x" : saved.length}:${account.gone}:${banked ?? ""}:${screen.kind === "start" ? (screen.error ?? "") : ""}`, measureMoreY, false);
+  const moreBelow = useScrollCue(rootRef, "", `${screen.kind}:${saved === undefined ? "-" : saved === null ? "x" : saved.length}:${account.gone}:${banked ?? ""}:${screen.kind === "start" ? (screen.error ?? "") : ""}`, measureRowBelowFold, false);
   if (screen.kind !== "start") return null;
 
   const parsed = playerNameSchema.safeParse(name);
