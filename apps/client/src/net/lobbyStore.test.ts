@@ -125,7 +125,7 @@ describe("lobbyView", () => {
 /** A fake SDK room: just what lobbyStore uses. */
 function fakeRoom(roomId = "ABCD") {
   const handlers = new Map<string, (m: unknown) => void>();
-  let onLeave: (() => void) | undefined;
+  let onLeave: ((code?: number) => void) | undefined;
   const players = new Map<string, PlayerStateView>([["p0", player(0, "Ana")]]);
   const state = { phase: "lobby" as RunPhase, hostSlot: 0, players };
   const room = {
@@ -137,14 +137,14 @@ function fakeRoom(roomId = "ABCD") {
       handlers.set(type, cb);
       return () => handlers.delete(type); // the SDK returns an unsubscribe
     },
-    onLeave: (cb: () => void) => (onLeave = cb),
+    onLeave: (cb: (code?: number) => void) => (onLeave = cb),
   };
   return {
     room: room as unknown as RunConnection,
     raw: room,
     state,
     message: (type: string, m: unknown) => handlers.get(type)?.(m),
-    drop: () => onLeave?.(),
+    drop: (code?: number) => onLeave?.(code),
   };
 }
 
@@ -319,6 +319,65 @@ describe("lobbyStore", () => {
       lobbyStore.leave();
     }
   });
+
+  /** Story 7.13 RR1-L1 helpers: join `id` with my seat; move the room to `phase` (one snapshot). */
+  const join = async (id = "ABCD", phase: RunPhase = "lobby") => {
+    const f = fakeRoom(id);
+    f.state.phase = phase;
+    let changed: () => void = () => {};
+    lobbyStore.attach(f.room, { watch: (_r, on) => ((changed = on), () => {}), onLost: vi.fn(), onPhase: vi.fn() });
+    f.message(S2C.RUN_JOINED, { playerId: "p0", slot: 0, tickRateHz: 20 });
+    changed();
+    await tick();
+    const to = async (p: RunPhase) => {
+      f.state.phase = p;
+      changed();
+      await tick();
+    };
+    const looks = () => f.raw.send.mock.calls.filter((c) => c[0] === C2S.LOBBY_SET_LOOK).map((c) => (c[1] as { look: string }).look);
+    return { f, to, looks };
+  };
+
+  it("Story 7.13 RR1-L1: the reviewer's scenario — Wear it A, drop, re-join the room already in the lobby, pick B, run 2 → A is never sent after B", async () => {
+    const a = await join("ABCD", "results");
+    lobbyStore.setLookOnLobby("A");
+    a.f.drop(); // connection_lost on Results: the look is kept for the re-join
+    const b = await join("ABCD", "lobby"); // re-join by code: the room went Back to lobby meanwhile
+    expect(b.looks()).toEqual(["A"]); // (b) the first snapshot already in the lobby sends it once
+    lobbyStore.setLook("B"); // the editor's pick
+    await b.to("build");
+    await b.to("results");
+    await b.to("lobby");
+    expect(b.looks()).toEqual(["A", "B"]); // B is the last word: nothing stale after run 2
+    lobbyStore.leave();
+  });
+
+  it("Story 7.13 RR1-L1 (a): a newer explicit look (the editor) clears a held one", async () => {
+    const r = await join("ABCD", "results");
+    lobbyStore.setLookOnLobby("A");
+    lobbyStore.setLook("B"); // the newer choice (a room in results ignores it, so it isn't sent now)
+    await r.to("lobby");
+    expect(r.looks()).toEqual([]); // the held A is dropped: never sent over the newer choice
+    lobbyStore.leave();
+  });
+
+  for (const end of [
+    { id: "taken_over", code: 4021 },
+    { id: "removed", code: 4022 },
+    { id: "saved", code: 4023 },
+    { id: "server shutdown", code: 4001 },
+  ] as const) {
+    it(`Story 7.13 RR1-L1 (c): ${end.id} (${end.code}) drops a held look; a later room with the same code sends nothing`, async () => {
+      const r = await join("ABCD", "results");
+      lobbyStore.setLookOnLobby("A");
+      r.f.drop(end.code);
+      const again = await join("ABCD", "lobby");
+      await again.to("build");
+      await again.to("lobby");
+      expect(again.looks()).toEqual([]);
+      lobbyStore.leave();
+    });
+  }
 
   it("waits for the first full state and reports a lost connection", async () => {
     const f = fakeRoom();

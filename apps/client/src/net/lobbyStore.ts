@@ -256,12 +256,13 @@ class LobbyStore {
         runContext.phase = phase;
         clientLog.note("phase", { phase, room: room.roomId });
         onPhase(phase);
-        // Story 7.13 (W6): a look worn from Results reaches my lobby card as soon as the room is back in the lobby
-        if (phase === "lobby" && this.lookOnLobby?.roomId === room.roomId) {
-          const { look } = this.lookOnLobby;
-          this.lookOnLobby = null;
-          room.send(C2S.LOBBY_SET_LOOK, { look });
-        }
+      }
+      // Story 7.13 (W6): a look worn from Results reaches my lobby card as soon as the room is in the lobby — the change
+      // back to it, or (re-review RR1-L1) the first snapshot of a re-join that finds the room already there.
+      if (room.state.phase === "lobby" && this.lookOnLobby?.roomId === room.roomId) {
+        const { look } = this.lookOnLobby;
+        this.lookOnLobby = null;
+        room.send(C2S.LOBBY_SET_LOOK, { look });
       }
     };
     // Several callbacks fire per patch; snapshot once.
@@ -305,6 +306,7 @@ class LobbyStore {
           onRecovered: (r) => onRecovered?.(r),
           onGone: (removed) => {
             if (this.room !== room) return;
+            this.lookOnLobby = null; // Story 7.13 RR1-L1: the seat is gone
             this.detach();
             this.set(EMPTY);
             seatStore.clear();
@@ -356,6 +358,7 @@ class LobbyStore {
       if (this.room !== room) return; // we left on purpose
       // Story 8.3 (AC 12): removed by the host: never a reconnect or a takeover (4022 is terminal, never like 4000).
       if (removed || code === CLOSE_REMOVED) {
+        this.lookOnLobby = null; // Story 7.13 RR1-L1: a terminal end drops a held look
         this.detach();
         this.set(EMPTY);
         seatStore.clear();
@@ -363,6 +366,7 @@ class LobbyStore {
       }
       // Story 8.5 (AC 9): the run was saved (4023): never a reconnect, never a takeover (no hold on the server either).
       if (saved || code === CLOSE_RUN_SAVED) {
+        this.lookOnLobby = null; // Story 7.13 RR1-L1
         this.detach();
         this.set(EMPTY);
         seatStore.clear();
@@ -383,6 +387,8 @@ class LobbyStore {
         link.sdkGaveUp();
         return;
       }
+      // Story 7.13 RR1-L1: only a plain lost connection keeps a held look (a re-join by code sends it); every other end drops it
+      if (code === CLOSE_TAKEN_OVER || lostReason(code, shuttingDown) !== "connection_lost") this.lookOnLobby = null;
       this.detach();
       this.set(EMPTY);
       if (code === CLOSE_TAKEN_OVER) return onLost("taken_over"); // the seat is open in another tab now (D5)
@@ -399,6 +405,7 @@ class LobbyStore {
 
   /** Story 7.10 (D3): my new look, shown on my card for everyone before Start (the server ignores it outside the lobby). */
   setLook(look: string): void {
+    this.lookOnLobby = null; // Story 7.13 RR1-L1: a newer explicit choice wins over a look held from Results
     if (this.get().phase === "lobby") this.room?.send(C2S.LOBBY_SET_LOOK, { look });
   }
 
