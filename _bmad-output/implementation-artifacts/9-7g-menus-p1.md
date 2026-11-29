@@ -150,10 +150,13 @@ Claude (builder session, Story 9.7g).
     .menu.se, .evac` (the new block right before the lobby section). When 9.7e lands, both sets can be hoisted to one
     `:root` block; nothing here reads 9.7e's scope.
   - Changed shared rules: `.ph-btn` (font 13 → 14 px; look unchanged), `.ph-btn__main` / `__sub` (14 px), `.ac-line`
-    and `.ac-link` (12 → 14 px), `.ph-head` (2 px plate border; Account headers use it), `.ph-title` (Oswald 24 px; new
-    `.menu.ph.ac .ph-title` keeps Account's rendered 28 px, review L1).
+    and `.ac-link` (12 → 14 px), `.ph-head` (2 px plate border; Account headers use it), `.ph-title` (layout only) + new
+    `.menu .ph-title` (Oswald 26 px, the size the hub renders; review L2) and `.menu.ph.ac .ph-title` (Account keeps its
+    rendered 28 px, review L1).
+  - **Settings** (`.menu.ph.st`, not on the page) picks up the P1 header plate, the Oswald 26 px title and the amber ‹ Back
+    through the shared `.ph-head` / `.ph-title` / `.ph-back` (review L2; `settingsDomLayout` green).
   - Not touched: `.menu`, `.btn` (Start's look is under `.start-screen`), the shop, Results and HUD sections.
-- `PH_RULE_H` 16 → 18 and `PH_TEXT_PX` raised (hub layout moves down 2 px); the hub's list rows may grow past 56 px when
+- `PH_RULE_H` 16 → 18 and `PH_TEXT_PX` raised (title 26, the rendered size, checked in `hubDomLayout`; hub layout moves down 2 px); the hub's list rows may grow past 56 px when
   a "need N more" line shows (they already used `min-height`).
 - No HudScene change; no protocol, storage or origin change (NR-1 / NR-2 / NR-3 not concerned).
 

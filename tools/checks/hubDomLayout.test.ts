@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PH_TEXT_PX } from "../../apps/client/src/ui/hubModel";
 
 /**
  * Story 7.3 (R9; the 7.2 resultsDomLayout pattern): the Progress hub measured in a REAL browser at 568×320, 640×360,
@@ -30,6 +31,7 @@ type Page = {
 };
 
 interface Measure {
+  titlePx: number;
   out: string[];
   minFont: number;
   smallButtons: string[];
@@ -139,10 +141,12 @@ describe.skipIf(!pw)("Story 7.3 (R9): the Progress hub in a real browser", () =>
           const dr = dl ? dl.getBoundingClientRect() : null;
           const tabTop = document.querySelector(".ph-tabs").getBoundingClientRect().top;
           const districts = dl ? { text: dl.textContent, cut: dl.scrollWidth > dl.clientWidth + 0.5 || dl.scrollHeight > dl.clientHeight + 0.5, font: parseFloat(getComputedStyle(dl).fontSize), overTabs: dr.bottom > tabTop + 0.5, inTablist: !!dl.closest("[role=tablist]") } : { text: "", cut: false, font: 0, overTabs: false, inTablist: false };
-          return { districts, out, minFont, smallButtons, frame: { x: frame.left, y: frame.top, right: frame.right, bottom: frame.bottom }, gearShown, pick: pickRow ? pickRow.querySelector(".ph-name__text").textContent : "", supplies: document.querySelector("[data-testid=hub-supplies]").textContent };
+          const titlePx = parseFloat(getComputedStyle(document.querySelector(".ph-title")).fontSize);
+          return { titlePx, districts, out, minFont, smallButtons, frame: { x: frame.left, y: frame.top, right: frame.right, bottom: frame.bottom }, gearShown, pick: pickRow ? pickRow.querySelector(".ph-name__text").textContent : "", supplies: document.querySelector("[data-testid=hub-supplies]").textContent };
 })(${JSON.stringify(c)})`, undefined)) as Measure;
         expect(m.out, m.out.join("\n")).toEqual([]);
         expect(m.minFont).toBeGreaterThanOrEqual(14); // Story 9.7g (MF3)
+        expect(m.titlePx).toBe(PH_TEXT_PX.title); // Story 9.7g review L2: the RENDERED title size (.menu h1 once won)
         expect(m.smallButtons).toEqual([]);
         expect(m.frame.x).toBeGreaterThanOrEqual(INSET.left - 0.5);
         expect(m.frame.right).toBeLessThanOrEqual(w - INSET.right + 0.5);

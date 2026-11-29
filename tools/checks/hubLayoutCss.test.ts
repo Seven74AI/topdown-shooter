@@ -48,7 +48,7 @@ describe("Progress hub PH1 CSS matches hubModel (Story 7.3)", () => {
     const sizes = [...block.matchAll(/font(?:-size)?:[^;]*?(\d+)px/g)].map((m) => Number(m[1]));
     expect(sizes.length).toBeGreaterThan(15);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(PH_TEXT_PX.label);
-    expect(rule(".ph-title")).toContain(`${PH_TEXT_PX.title}px`);
+    expect(rule(".menu .ph-title")).toContain(`${PH_TEXT_PX.title}px`); // the rendered size: hubDomLayout (review L2)
     expect(rule(".ph-name")).toContain(`${PH_TEXT_PX.name}px`);
     expect(rule(".ph-line")).toContain(`${PH_TEXT_PX.line}px`);
     expect(rule(".ph-row .ph-btn")).toContain(`${PH_TEXT_PX.button}px`); // Story 9.7g: the hub's own Unlock / Train

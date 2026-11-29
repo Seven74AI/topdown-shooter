@@ -313,7 +313,7 @@ export const PH_ICON_H = 36;
 export const PH_ACTION_W = 144;
 export const PH_BTN_H = 44;
 /** Text sizes (px): the smallest is the label size; Story 9.7g (P1, MF3) asks ≥ 14 (R9 asked ≥ 11). */
-export const PH_TEXT_PX = { label: 14, line: 14, name: 17, title: 24, supplies: 21, button: 16 } as const;
+export const PH_TEXT_PX = { label: 14, line: 14, name: 17, title: 26, supplies: 21, button: 16 } as const;
 
 export interface Box {
   x: number;

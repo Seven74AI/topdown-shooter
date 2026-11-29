@@ -2308,9 +2308,14 @@ button.lobby__district::after {
   flex: 0 0 auto;
   margin: 0;
   color: var(--h1-white);
-  font: 600 24px/1 var(--h1-font);
-  letter-spacing: 3px;
   text-transform: uppercase;
+}
+
+/* only the type here: `.menu .ph-title` beats `.menu h1` (28 px), so the hub renders the approved page's 26 px (review L2);
+   layout stays on `.ph-title` so the account header's `.ac-title` still shrinks */
+.menu .ph-title {
+  font: 600 26px/1 var(--h1-font);
+  letter-spacing: 3px;
 }
 
 .menu.ph.ac .ph-title {
