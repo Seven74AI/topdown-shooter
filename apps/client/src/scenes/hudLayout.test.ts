@@ -1681,7 +1681,8 @@ describe("Story 9.7d D4: the attack plate steps past the buttons with the DANGER
           }
           // no flip-flop with the plate (the M1 sweep; re-review RR1-M1: every plate, and a stateful ±0.005° jitter at
           // every jump a stateless or a stateful 0.01° sweep finds — a jump back is a flip-flop, at most one jump allowed)
-          const JUMP = 40 * K;
+          // 12 px: a step past a button moves it ≥ 64 px, a plate side flip (RR1-L1) ~24 px; the marker glides < 1 px per 0.01°
+          const JUMP = 12 * K;
           const reversals = (xs: number[]): number => {
             let sign = 0;
             let n = 0;

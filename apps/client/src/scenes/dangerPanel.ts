@@ -27,21 +27,32 @@ export interface AttackPlace {
   y: number;
   w: number;
   h: number;
+  /** Re-review RR1-L1: the side it took — 1 above / below the panel, 0 beside it, −1 not placed yet. */
+  vertical: number;
 }
+
+/** Re-review RR1-L1: the plate keeps its side until the panel is this far past the screen's diagonal (CSS px). */
+export const PLATE_SIDE_HOLD_CSS_PX = 8;
 
 /**
  * Where the attack plate (`lw` × `lh`, plus `below` px of time bar under it) sits next to the panel at (`x`, `y`)
  * (`pw` × `ph`): on the side toward the screen centre — above / below it when the centre is more that way (relative to
  * the screen's shape), else beside it — kept on screen horizontally. The side is judged from (`ax`, `ay`): the panel's
  * place before R1 stepped it (default: where it is), so a panel stepped past the middle keeps its plate on the same side.
- * BossHud draws it here; R1 keeps it off the buttons.
+ * Near the diagonal it keeps the side it had (`prev`, the last frame's `vertical`) until the anchor is
+ * PLATE_SIDE_HOLD_CSS_PX past it (re-review RR1-L1). BossHud draws it here; R1 keeps it off the buttons.
  */
-export function placeAttackPlate(x: number, y: number, pw: number, ph: number, lw: number, lh: number, below: number, w: number, h: number, k: number, out: AttackPlace, ax = x, ay = y): AttackPlace {
+export function placeAttackPlate(x: number, y: number, pw: number, ph: number, lw: number, lh: number, below: number, w: number, h: number, k: number, out: AttackPlace, ax = x, ay = y, prev = -1): AttackPlace {
   const towardX = w / 2 - ax;
   const towardY = h / 2 - ay;
   let qx = x;
   let qy = y;
-  if (Math.abs(towardY) * w >= Math.abs(towardX) * h) qy = y + Math.sign(towardY || 1) * ((ph + lh) / 2 - 8 * k);
+  // the diagonal test as a distance (px) from the screen's diagonal through the centre
+  const d = (Math.abs(towardY) * w - Math.abs(towardX) * h) / Math.hypot(w, h);
+  const m = PLATE_SIDE_HOLD_CSS_PX * k;
+  const vertical = prev === 1 ? d >= -m : prev === 0 ? d > m : d >= 0;
+  out.vertical = vertical ? 1 : 0;
+  if (vertical) qy = y + Math.sign(towardY || 1) * ((ph + lh) / 2 - 8 * k);
   else qx = x + Math.sign(towardX) * ((pw + lw) / 2 + PLATE_GAP_CSS_PX * k);
   qx = Math.max(lw / 2, Math.min(w - lw / 2, qx));
   out.qx = qx;
@@ -71,7 +82,7 @@ export interface DangerPlace {
 }
 
 export function newDangerPlace(): DangerPlace {
-  return { x: 0, y: 0, fx: 0, fy: 0, fw: 0, fh: 0, stepped: 0, plateStepped: 0, plate: { qx: 0, qy: 0, x: 0, y: 0, w: 0, h: 0 } };
+  return { x: 0, y: 0, fx: 0, fy: 0, fw: 0, fh: 0, stepped: 0, plateStepped: 0, plate: { qx: 0, qy: 0, x: 0, y: 0, w: 0, h: 0, vertical: -1 } };
 }
 
 function footprint(out: DangerPlace, pw: number, ph: number, ca: number, sa: number, room: number): void {
@@ -123,8 +134,12 @@ export function placeDangerPanel(
   const plate = lw > 0 && lh > 0;
   const ax = out.x; // the plate's side is judged from here (before any step)
   const ay = out.y;
-  if (plate) placeAttackPlate(out.x, out.y, pw, ph, lw, lh, below, w, h, k, pl, ax, ay);
-  else pl.w = 0;
+  const side = pl.vertical; // RR1-L1: the side it had last frame
+  if (plate) placeAttackPlate(out.x, out.y, pw, ph, lw, lh, below, w, h, k, pl, ax, ay, side);
+  else {
+    pl.w = 0;
+    pl.vertical = -1;
+  }
   const gap = DANGER_BUTTON_GAP_CSS_PX * k;
   const hold = DANGER_HOLD_CSS_PX * k;
   // re-review RR1-M1: one memory per rect — the panel's hold follows only the panel's hits, the plate's only the plate's
@@ -160,7 +175,7 @@ export function placeDangerPanel(
       if (dx === 0) continue;
       out.x += dx;
       out.fx += dx;
-      if (plate) placeAttackPlate(out.x, out.y, pw, ph, lw, lh, below, w, h, k, pl, ax, ay); // (same side as before the step)
+      if (plate) placeAttackPlate(out.x, out.y, pw, ph, lw, lh, below, w, h, k, pl, ax, ay, side); // (same side as before the step)
       moved = true;
     }
     if (!moved) break;
