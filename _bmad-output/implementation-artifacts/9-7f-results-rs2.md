@@ -125,3 +125,80 @@ Claude (builder session, Story 9.7f).
 - apps/client/src/ui/rewardsModel.test.ts, rewardsMeta.test.ts
 - tools/checks/resultsDomLayout.test.ts, resultsLayoutCss.test.ts, accountUpgradeWiring.test.ts
 - docs/art/9-7-hud/verify/rs1-*.jpg; _bmad-output/implementation-artifacts/9-7f-results-rs2.md, sprint-status.yaml
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh review session, 2026-11-29, light `gds-code-review` (one checker: Acceptance Auditor + Edge Case Hunter) on
+PR #63 head 20d1e42 merged with master (merge was a no-op: the branch already contains master). Reviewed against **RS1 team
+first** as built (header note), Story 9.7 AC 3's new order (outcome → team → Run rewards → items / unlocks → seed / city →
+Report), the owned 7.13 L2 + rookie-over-TOTAL items and F1–F5.
+
+**Verdict: CHANGES (lows only; no high or medium).** Every existing Results feature still works and the layout tests do test what
+they claim. Four lows to fix (L1 to L4); the nits are optional.
+
+### Findings
+
+- **L1 (low, AGENTS §5 no inline gameplay numbers): the Rookie chip is a hard-coded "× 2".** `ResultsScreen.tsx:322`
+  `<span class="rw-rookie__x">× 2</span>`, but the multiplier lives in balance config (`PROGRESSION.supplies.rookieLift.multiplier`,
+  `packages/shared/src/meta/supplies.ts:53`). *Failure:* the balance moves to × 3 → the chip still says × 2 while the line's
+  amount (F4: total − other lines) shows the × 3 bonus. *Fix:* add `rookieX: \`× ${cfg.rookieLift.multiplier}\`` (or the number)
+  to `RewardsView` in `rewardsView` (it already gets `cfg`) and draw that; one model test.
+- **L2 (low, edge case): a player name with ": " splits a teammate's find wrong.** `rewardsModel.ts:84–89` splits every row's
+  `text` at the first ": ", and `playerNameSchema` allows ':' (`messages.ts:228`). *Failure:* teammate "Bo: K" finds the Teddy
+  bear → text "Bo: K found: Teddy bear" → kicker "BO", name "K found: Teddy bear". *Fix:* in `metaRows` set `kicker` / `name`
+  per row from the parts (`${who} found` / `t.name`, `Found in wave ${l.wave}` / `l.name`, `New item` / `n.name`); keep
+  `text` as the whole line; add the "Bo: K" case to the 7.13 L2 test.
+- **L3 (low, regression vs master): a teammate's Collector row lost its slot colour.** "Ana found the bag" has no ": ", so no
+  kicker, and the slot colour is now only on the kicker (`ResultsScreen.tsx:352–355`); master coloured the whole line. B3 says a
+  teammate's find keeps its slot colour. *Fix:* give that row a kicker (e.g. kicker `${who} found`, name "the bag") or colour the
+  name when `kind === "team"` and there is no kicker.
+- **L4 (low, keyboard): the Report card is not keyboard-modal.** Probe (800 × 360, busiest): after clicking Report a problem,
+  focus stays on the Report button behind the card; Tab goes OUT: Back to lobby → IN: textarea / Send / Cancel → OUT: outcome,
+  Wear it ×3. A keyboard player can press Back to lobby or Wear it behind the open card. Esc does close it and Results comes
+  back (also tested). *Fix:* focus the note on open, set `inert` on the `.results.rw` dialog while `reporting`, and on close put
+  focus back on the Report button.
+- **N1 (nit, test gap):** "an empty group takes no space" is checked only via the practice case's `groups == ["supplies"]`;
+  every online case has `lockedUsed`, so an online run with no items / unlocks is never measured. Add one online case without
+  meta or lockedUsed.
+- **N2 (nit, for the designer, not a defect):** at 568 × 320 with four players the first view is the head + about 3.5 team rows
+  + MORE; Run rewards and the TOTAL are reached only by scrolling (same in the builder's `rs1-busy-568.jpg`). This is what the
+  picked order does at that height.
+- **N3 (nit):** at 1920 × 1080 the plate fills the full height, which leaves about 200 px of empty plate above the foot (busiest)
+  and more for the plainest. Matches the model (`layoutResults` H = full height); fine if the RS1 take does the same.
+- **N4 (nit):** the own Collector row splits as kicker "COLLECTOR" + name "you have every surprise item" (lower-case start).
+
+### E8-A3 claim check
+
+| Claim (task line / Dev Notes / Completion Notes) | Evidence |
+|---|---|
+| `RunRewardsCard` stays exported, gets optional head (+ team / tail / foot) | `ResultsScreen.tsx` `export function RunRewardsCard({ view, head = null, team = null, tail = null, foot = null, … })` |
+| `wearItStore.reset` on a new Results kept | `if (screen.kind === "results") wearItStore.reset();` in the `[screen]` effect |
+| metaWiring string kept | `rewardsView(rewards, screen.online, screen.seed, undefined, (slot, seatId) => resultName(screen.rows, slot, seatId))` present; wiring tests green |
+| install-hint effect and dawn rAF kept | both effects unchanged in the diff; `installHintDomLayout` green |
+| Oswald 500 / 600 / 700 loaded by `main.ts` | `main.ts:5–7` imports `@fontsource/oswald/{500,600,700}.css` |
+| `cityCode` optional; nothing sets it yet | `uiState.ts:48`; grep: only `ResultsScreen.tsx:140–142` reads it, no writer |
+| B6: Report opens 10.6's `ReportCard`; Cancel / Esc / Close return; a new Results closes it | `setReporting(false)` in the `[screen]` effect; `onClose={() => setReporting(false)}`; DOM test + my probe: Esc → card gone, Results there |
+| B4: cue strip `aria-hidden`, 20 px (+4 margin = 24) | `Scroller` `aria-hidden="true"`; `resultsLayoutCss` asserts height + margin = RW_CUE_H |
+| B2: two columns from 480 px (left 196) | `@container rw-sheet (min-width: 480px)` + `grid-template-columns: 196px …` asserted; seen at 1920 |
+| `RESULTS_ORDER` = outcome, team, rewards, items, seed, report | `rewardsModel.ts` constant; DOM test compares drawn `data-order` to it |
+| CSS: one Results section; old RW1, nudge / install, items / unlocks blocks folded in; no shop rules touched | overlay.css hunks: 1578–2309 (the section) + three deletions at old 2746 (`.rw-nudge`…), 2910 (`.rw-group--items/unlocks`), 3020 (`.rw-group--unlocks`, `.rw-unlock`): all `rw-*` only; no non-Results selector added or removed (grep of the diff) |
+| Mutation-checked (line clamp, TOTAL covered both fail) | Re-probed on this RS1 build: appended `-webkit-line-clamp:1` on `.rw-item__name` → busiest 568 fails "Firefighter helmet" clamped; a `::after` over `.rw-totalrow` → fails `expected 'rw-totalrow' to be ''`. Reverted. |
+| `wearItDomLayout`, `installHintDomLayout` unchanged and green | not in the diff stat; ran: green |
+| "Rookie bonus never shares the TOTAL row; TOTAL alone" | markup: `rw-line--rookie` in `ul.rw-lines`, `p.rw-totalrow` holds crate + label + number only; CSS test bans `.rw-rookie {` / `.rw-total {` |
+| No storage / `location.origin` (NR-1 / NR-2) | grep of the diff: none |
+
+### What I ran
+
+- `VITEST_MAX_WORKERS=3 npm run gate:fast`: typecheck, lint OK; unit 591 files / 5655 tests passed (58 skipped); release:check OK.
+- Slow: `resultsDomLayout`, `wearItDomLayout`, `installHintDomLayout`: 3 files, 87 tests passed, none skipped (Chromium ran).
+- My own Playwright pass (own Vite on port 5391): busiest (4 long names, 7-digit money / TOTAL, rookie, 2 new items + a long
+  find + a **teammate's find**, Wear it, unlock line, District 2, nudge, city code), plainest (practice wipe), **online wipe**
+  and **failed save on a lost run**, at 568 × 320, 640 × 360, 800 × 360, 844 × 390 (each with and without 44 / 21 insets) and
+  1920 × 1080, top and scrolled to the end. No overlap or clipping seen; Wear it 92 × 44; cue MORE → END and none when it fits;
+  failed shows "Couldn't save this run" with the items; matches `verify/rs1-*.jpg`.
+
+### Not verified
+
+Real phones (iOS safe-area env values, Android Chrome); the actual Report send (network); a Results with `cityCode` set by
+Story 11.7 (no writer yet); the designer's confirmation of RS1-team-first (main session owns it); PR #63's CI run (not checked
+by me).
