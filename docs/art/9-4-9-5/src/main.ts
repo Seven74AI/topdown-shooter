@@ -293,56 +293,79 @@ function closeCam(type: ZT, action: ActionId, take: "now" | "A" | "B", W: number
   return c;
 }
 
-function drawScene(g: G, W: number, H: number, pxm0: number, sc: Scene, opts: { bg?: boolean; ox?: number; oy?: number; survivor?: boolean; cam?: Cam } = {}): PlanState {
+/**
+ * The scene's layers, bottom to top, with the game depth each maps to (the "Layer order" section explains each):
+ * street · scorch · ground marks (pools 1, drops 1.1, smears 1.15–1.25, soot, dead drool, bile) · ground dust under a
+ * falling body (proposed 4.35) · the dying body (proposed 4.4: under every living zombie) · landed pieces (4.42) ·
+ * [living zombies 4.5–5.8 in the crowd] · flying pieces (6.1, with the 9.16 bits) · airborne matter: mist, spurts
+ * (6.3), smoke (8.5) · light: flash, glow (9) · survivors (10).
+ */
+export type Layer = "ground" | "dust" | "dead" | "rest" | "fly" | "air" | "light" | "survivor";
+export const LAYERS: readonly Layer[] = ["ground", "dust", "dead", "rest", "fly", "air", "light", "survivor"];
+const AIR_KINDS = new Set<Mark["kind"]>(["mist", "spurt", "smoke"]);
+const LIGHT_KINDS = new Set<Mark["kind"]>(["flash", "glow"]);
+function markLayer(k: Mark["kind"]): Layer {
+  return k === "dust" ? "dust" : AIR_KINDS.has(k) ? "air" : LIGHT_KINDS.has(k) ? "light" : "ground";
+}
+
+function drawScene(g: G, W: number, H: number, pxm0: number, sc: Scene, opts: { bg?: boolean; ox?: number; oy?: number; survivor?: boolean; cam?: Cam; only?: readonly Layer[] } = {}): PlanState {
   const td = TYPEDEFS[sc.type];
   const st = planAt(td, sc.action, sc.take, sc.t, { corpse: S.corpse, gore: S.gore, low: S.low, seed: sc.seed });
   const pxm = opts.cam ? opts.cam.pxm : pxm0;
   const cx = opts.cam ? W / 2 - opts.cam.fx * pxm : W / 2 + (opts.ox ?? 0.25) * pxm;
   const cy = opts.cam ? H / 2 - opts.cam.fy * pxm : H / 2 + (opts.oy ?? 0) * pxm;
-  if (opts.bg !== false) g.drawImage(street(W, H, pxm), 0, 0);
+  if (opts.bg !== false && !opts.only) g.drawImage(street(W, H, pxm), 0, 0);
   const X = (x: number): number => cx + x * pxm;
   const Y = (y: number): number => cy + y * pxm;
-  if (opts.survivor !== false) {
-    const sv = relitSurvivor(sc.action === "axe" ? "fire_axe" : sc.action === "saw" ? "chainsaw" : sc.action === "shotgun" ? "shotgun" : sc.action === "fire" ? "flamethrower" : sc.action === "blast" ? "grenade_launcher" : "plain");
-    const svT: Tex = { c: sv, mpp: 0.35 / CHAR_PX_PER_R };
-    const dist = sc.action === "attack" || sc.action === "axe" || sc.action === "saw" ? 0.95 + RADIUS_M[sc.type] : sc.action === "shotgun" ? 2.6 : 3.4;
-    drawTex(g, svT, X(-dist), Y(0), 0, 1, pxm);
-  }
-  if (sc.action === "blast" && sc.take !== "now" ? true : sc.action === "blast") {
-    // the blast centre 1.6 m to the zombie's lower left (its scorch only; EX1-G is the fire family's)
-    const bx = X(-1.0);
-    const by = Y(1.25);
-    const r = 1.0 * pxm;
-    const gr = g.createRadialGradient(bx, by, 0, bx, by, r);
-    gr.addColorStop(0, "rgba(8,7,6,0.7)");
-    gr.addColorStop(1, "rgba(8,7,6,0)");
-    g.fillStyle = gr;
-    g.fillRect(bx - r, by - r, 2 * r, 2 * r);
-  }
-  for (const m of st.marks) if (m.kind !== "flash" && m.kind !== "glow" && m.kind !== "dust" && m.kind !== "smoke") drawMark(g, m, X, Y, pxm);
+  const on = (l: Layer): boolean => !opts.only || opts.only.includes(l);
   const drawSpr = (s: Spr): void => {
     const t = tex(sc.type, sc.v, s.frame);
     if (!t) return;
     drawTex(g, t, X(s.x), Y(s.y), s.rot, s.a, pxm, { z: s.z, dark: s.dark, sc: s.sc, flip: s.flip, glow: st.glow });
   };
-  // the dead below, the pieces above the bodies (they fly)
-  for (const s of st.body) drawSpr(s);
-  if (sc.type === "bloater" && st.swell > 0 && st.body.length) {
-    // the swell's green pulse (bloaterLook swellTint: quickening) as a multiply-ish overlay on the body picture
-    const pulse = 0.5 + 0.5 * Math.sin(sc.t * (6 + 14 * st.swell) * Math.PI);
-    g.save();
-    g.globalAlpha = 0.18 * st.swell * pulse;
-    g.globalCompositeOperation = "lighter";
-    const r = 0.9 * pxm;
-    const gr = g.createRadialGradient(X(0), Y(0), 0, X(0), Y(0), r);
-    gr.addColorStop(0, "rgba(170,220,90,0.9)");
-    gr.addColorStop(1, "rgba(170,220,90,0)");
-    g.fillStyle = gr;
-    g.fillRect(X(0) - r, Y(0) - r, 2 * r, 2 * r);
-    g.restore();
+  if (on("ground")) {
+    if (sc.action === "blast") {
+      // the blast centre 1.6 m to the zombie's lower left (its scorch only; EX1-G is the fire family's)
+      const bx = X(-1.0);
+      const by = Y(1.25);
+      const r = 1.0 * pxm;
+      const gr = g.createRadialGradient(bx, by, 0, bx, by, r);
+      gr.addColorStop(0, "rgba(8,7,6,0.7)");
+      gr.addColorStop(1, "rgba(8,7,6,0)");
+      g.fillStyle = gr;
+      g.fillRect(bx - r, by - r, 2 * r, 2 * r);
+    }
   }
-  for (const s of st.pieces) drawSpr(s);
-  for (const m of st.marks) if (m.kind === "flash" || m.kind === "glow" || m.kind === "dust" || m.kind === "smoke") drawMark(g, m, X, Y, pxm);
+  for (const m of st.marks) if (markLayer(m.kind) === "ground" && on("ground")) drawMark(g, m, X, Y, pxm);
+  for (const m of st.marks) if (markLayer(m.kind) === "dust" && on("dust")) drawMark(g, m, X, Y, pxm);
+  if (on("dead")) {
+    for (const s of st.body) drawSpr(s);
+    if (sc.type === "bloater" && st.swell > 0 && st.body.length) {
+      // the swell's green pulse (bloaterLook swellTint: quickening), on the body
+      const pulse = 0.5 + 0.5 * Math.sin(sc.t * (6 + 14 * st.swell) * Math.PI);
+      g.save();
+      g.globalAlpha = 0.18 * st.swell * pulse;
+      g.globalCompositeOperation = "lighter";
+      const r = 0.9 * pxm;
+      const gr = g.createRadialGradient(X(0), Y(0), 0, X(0), Y(0), r);
+      gr.addColorStop(0, "rgba(170,220,90,0.9)");
+      gr.addColorStop(1, "rgba(170,220,90,0)");
+      g.fillStyle = gr;
+      g.fillRect(X(0) - r, Y(0) - r, 2 * r, 2 * r);
+      g.restore();
+    }
+  }
+  if (on("rest")) for (const s of st.pieces) if ((s.z ?? 0) <= 0.02) drawSpr(s);
+  if (on("fly")) for (const s of st.pieces) if ((s.z ?? 0) > 0.02) drawSpr(s);
+  for (const m of st.marks) if (markLayer(m.kind) === "air" && on("air")) drawMark(g, m, X, Y, pxm);
+  for (const m of st.marks) if (markLayer(m.kind) === "light" && on("light")) drawMark(g, m, X, Y, pxm);
+  if (opts.survivor !== false && on("survivor")) {
+    // survivors are drawn above every zombie and FX in the game (PlayerView BODY_DEPTH 10)
+    const sv = relitSurvivor(sc.action === "axe" ? "fire_axe" : sc.action === "saw" ? "chainsaw" : sc.action === "shotgun" ? "shotgun" : sc.action === "fire" ? "flamethrower" : sc.action === "blast" ? "grenade_launcher" : "plain");
+    const svT: Tex = { c: sv, mpp: 0.35 / CHAR_PX_PER_R };
+    const dist = sc.action === "attack" || sc.action === "axe" || sc.action === "saw" ? 0.95 + RADIUS_M[sc.type] : sc.action === "shotgun" ? 2.6 : 3.4;
+    drawTex(g, svT, X(-dist), Y(0), 0, 1, pxm);
+  }
   return st;
 }
 
@@ -934,38 +957,46 @@ function crowd(stage: 3 | 5): HTMLElement {
   const c = make(W, H);
   const g = c.getContext("2d")!;
   g.drawImage(street(W, H, pxm), 0, 0);
-  const put = (type: ZT, v: number, action: ActionId, t: number, x: number, y: number, rot = 0, take: "A" | "now" = "A"): void => {
-    g.save();
-    g.translate(x * pxm, y * pxm);
-    g.rotate(rot);
-    g.translate(-W / 2, -H / 2);
-    drawScene(g, W, H, pxm, { type, v, action, take, t, seed: 31 + Math.round(x * 7) }, { bg: false, ox: 0, oy: 0, survivor: false });
-    g.restore();
+  const scenes: [ZT, number, ActionId, number, number, number, number][] = [
+    ["walker", 0, "death", 0.35, 7.2, 4.0, 0.2],
+    ["runner", 1, "death", 0.55, 8.0, 6.4, -0.3],
+    ["brute", 0, "death", 0.7, 11.2, 5.0, 0.1],
+    ["spitter", 0, "death", 0.3, 9.4, 2.4, 0.4],
+    ["crawler", 1, "death", 0.4, 6.6, 7.6, -0.1],
+    ["walker", 2, "blast", 0.25, 9.6, 8.0, 0],
+    ["walker", 3, "saw", 0.6, 5.9, 5.6, 0],
+    ["bloater", 1, "death", 0.12, 13.6, 2.6, 0],
+    ["walker", 1, "axe", 0.3, 7.0, 2.2, -0.5],
+  ];
+  const pass = (only: readonly Layer[]): void => {
+    for (const [type, v, action, t, x, y, rot] of scenes) {
+      g.save();
+      g.translate(x * pxm, y * pxm);
+      g.rotate(rot);
+      g.translate(-W / 2, -H / 2);
+      drawScene(g, W, H, pxm, { type, v, action, take: "A", t, seed: 31 + Math.round(x * 7) }, { bg: false, ox: 0, oy: 0, survivor: false, only });
+      g.restore();
+    }
   };
-  // the living (walk frames) and the dying, all at once, survivors at the left
   const alive = (type: ZT, v: number, x: number, y: number, rot: number): void => {
     const t = tex(type, v, "stand");
     if (t) drawTex(g, t, x * pxm, y * pxm, rot, 1, pxm, { glow: type === "spitter" ? 1 : 0 });
   };
-  for (const [w, x, y] of [["plain", 2.2, 4.4], ["shotgun", 2.6, 6.2], ["fire_axe", 4.6, 5.3]] as const) {
-    const sv = relitSurvivor(w);
-    drawTex(g, { c: sv, mpp: 0.35 / CHAR_PX_PER_R }, x * pxm, y * pxm, 0, 1, pxm);
-  }
-  put("walker", 0, "death", 0.35, 7.2, 4.0, 0.2);
-  put("runner", 1, "death", 0.55, 8.0, 6.4, -0.3);
-  put("brute", 0, "death", 0.7, 11.2, 5.0, 0.1);
-  put("spitter", 0, "death", 0.3, 9.4, 2.4, 0.4);
-  put("crawler", 1, "death", 0.4, 6.6, 7.6, -0.1);
-  put("walker", 2, "blast", 0.25, 9.6, 8.0, 0);
-  put("walker", 3, "saw", 0.6, 5.9, 5.6, 0);
-  put("bloater", 1, "death", 0.12, 13.6, 2.6, 0);
-  put("walker", 1, "axe", 0.3, 7.0, 2.2, -0.5);
+  // the game's depth order across every zombie: all marks, all the dying, then the living, then what flies
+  pass(["ground", "dust"]);
+  pass(["dead", "rest"]);
   alive("walker", 1, 12.2, 7.6, Math.PI + 0.2);
   alive("walker", 3, 10.6, 3.8, Math.PI - 0.3);
   alive("runner", 0, 13.4, 5.6, Math.PI);
   alive("spitter", 1, 15.2, 4.2, Math.PI + 0.1);
   alive("brute", 3, 15.6, 7.6, Math.PI - 0.1);
   alive("crawler", 0, 11.6, 9.0, Math.PI);
+  alive("walker", 0, 10.0, 7.4, Math.PI + 0.4);
+  pass(["fly", "air", "light"]);
+  for (const [w, x, y] of [["plain", 2.2, 4.4], ["shotgun", 2.6, 6.2], ["fire_axe", 4.6, 5.3]] as const) {
+    const sv = relitSurvivor(w);
+    drawTex(g, { c: sv, mpp: 0.35 / CHAR_PX_PER_R }, x * pxm, y * pxm, 0, 1, pxm);
+  }
   if (stage === 3) {
     // stage 3 heavy rain (CityView: 0.4 drops/m², 0.035 × 0.45 m slanted 0.22, alpha 0.28) and the wet street darkening
     g.fillStyle = "rgba(10,14,20,0.18)";
@@ -1133,6 +1164,267 @@ function memoryTable(): HTMLElement {
   return w;
 }
 
+/* ------------------------------------------------------------------ layer order (skill §6 step 6) and facing (step 7) */
+const GAME_DEPTHS: [string, string, string][] = [
+  ["1 / 1.05", "9.16 blood pools / gloss", "GunfireFx D.pools, D.gloss"],
+  ["1.1 / 1.15", "kill drops / hit drops", "GunfireFx D.killDrops, D.hitDrops"],
+  ["1.2 / 1.25", "saw smear / saw splats", "GunfireFx D.sawSmear, D.sawSplats"],
+  ["4.5", "Crawler", "ZombieView LOOKS"],
+  ["5", "Walker", "ZombieView LOOKS"],
+  ["5.2", "Spitter", "ZombieView LOOKS"],
+  ["5.5", "Runner", "ZombieView LOOKS"],
+  ["5.6", "Bloater (veins, sacs: its depth + small dz)", "ZombieView LOOKS, CharacterFxView"],
+  ["5.8", "Brute", "ZombieView LOOKS"],
+  ["5.9", "every zombie's glow + sheen (additive, one batch)", "ZombieView ZOMBIE_FX_DEPTH"],
+  ["6 / 6.1 / 6.2", "shot dust / bits / splinters", "GunfireFx D.dust, D.bits, D.splinters"],
+  ["6.3", "blood mist", "GunfireFx D.mist"],
+  ["8.5", "gun smoke; survivor ring", "GunfireFx D.smoke; PlayerView RING_DEPTH"],
+  ["9", "muzzle light, rings", "GunfireFx D.light"],
+  ["10", "survivors (gun just under the body)", "PlayerView BODY_DEPTH"],
+];
+
+/** The layer table of a type: bottom → top, each with why it sits there (seen from straight above). */
+function layerRows(td: TypeDef): [string, string][] {
+  const ty = td.type;
+  const rows: [string, string][] = [];
+  const add = (a: string, b: string): void => {
+    rows.push([a, b]);
+  };
+  add("Ground marks: BL-G pool, drops, landing smears" + (ty === "crawler" ? ", BT-G drag smear and hand prints" : "") + (ty === "spitter" ? ", the dead drool" : "") + ", burnt soot", "Paint on the asphalt: the lowest thing there is (game depth 1–1.25).");
+  if (ty === "brute") add("Ground dust of the fall (proposed 4.35)", "Pushed out along the ground from UNDER the chest as it lands (FX 5 BD-R: dust under the body).");
+  add("Shadows of flying pieces", "On the ground, offset down-right from the piece by its height.");
+  if (ty === "brute") add("BR1 riot shield, once slid off (≥ 0.6)", "Lies flat on the street beside the body: under the arm that falls across it.");
+  if (td.frames.down || td.frames.pLower) add("Lying legs (new)", "The hips carry the trunk: the trunk's back edge covers the top of the thighs.");
+  add("Arms", ty === "brute" || ty === "bloater" ? "Under the clothes and the trunk in every pose (designer's round-B rule, the windup too)." : "Hang from the shoulders: the shoulder covers the top of the arm; lying, they rest on the ground beside the trunk.");
+  if (td.frames.heap || td.frames.sag) add("Head, when it hangs (heap / curled)", "Lower than the shoulders when slumped on its knees: the shoulders roll forward over the back of the head.");
+  add("Trunk with its clothes (the game's drawing)", ty === "spitter" ? "Bare back with the pustules: the top of the hunched body." : "The clothes are part of the trunk picture: nothing of the body's skin is drawn on them.");
+  if (ty === "brute") add("BR1 riot shield, still on the back (< 0.6)", "Slung across the back: over the trunk until it has slid off.");
+  if (ty === "bloater") add("Veins and sacs (CharacterFxView, its depth + dz)", "On the skin of that Bloater only; never over another zombie.");
+  add("Cut faces (new)", "The stump's surface: on top of the trunk where the part was; on a piece, at its own end.");
+  add("Head (standing, lying)", "The highest point of a standing body; lying face down, the back of the head is level with the shoulder blades and drawn over the collar.");
+  if (ty === "spitter") add("Glow layer (alive only)", "Additive light on its mouth and pustules; dies first, so a dying Spitter carries none.");
+  add("— the dying body (proposed depth 4.4)", "Lower than any living zombie (Crawler 4.5): the living walk over the dead.");
+  add("Landed pieces (proposed 4.42)", "On the ground, on top of the blood they land in and of a body that fell first.");
+  add("— living zombies 4.5–5.8 (game)", "");
+  add("Flying pieces (with the 9.16 bits, 6.1)", "In the air: over every body, living or dead, until they land.");
+  add("Mist, stump spurts (6.3), smoke (8.5)", "Airborne matter: over the bodies.");
+  add("Flash, gas glow (9)", "Light, added on top.");
+  add("Survivors (10)", "The game draws them over every zombie: a strike's hands reach under the survivor.");
+  return rows;
+}
+const PER_ACTION = [
+  "<b>Attack:</b> the striking arms stay UNDER the trunk at the shoulder (round-B rule) and pass AHEAD of the head, never over it (Walker hands meet 0.3 m in front of the face; the Runner's swipe crosses at chest height under the head; the Brute's fists drive forward under the clothes). The survivor (depth 10) is over the zombie's reaching hands.",
+  "<b>Falling over its pool:</b> the pool (depth 1) is laid 20 ms after the kill and the body falls onto it: body over pool always. A crumple slides back onto it; a pitch falls forward off it.",
+  "<b>Severed arm:</b> flies over everything (z > 0, its shadow on the ground), then lies on the ground on top of its own landing smear and of the pool; a stump spurt is in the air above the body.",
+  "<b>Pieces vs other corpses:</b> landed pieces sit over the dying bodies (they stay 15 s, the bodies fade at 1.2 s) and under every living zombie; flying pieces pass over living zombies.",
+  "<b>Chainsaw halves:</b> the upper half is drawn over the lower one (it topples off the top); they part within 0.2 s.",
+  "<b>Burnt:</b> the soot is on the ground under the charred body; the smoke rises above it.",
+  "<b>Bloater:</b> the bile lands on the ground first; the empty skin lies on it; the flash and the gas glow are added on top.",
+];
+
+function cyanOver(g: G, draw: (g2: G) => void, W: number, H: number): void {
+  const c = make(W, H);
+  const g2 = c.getContext("2d")!;
+  draw(g2);
+  g2.globalCompositeOperation = "source-in";
+  g2.fillStyle = "rgba(0,240,255,1)";
+  g2.fillRect(0, 0, W, H);
+  g.save();
+  g.globalAlpha = 0.72;
+  g.drawImage(c, 0, 0);
+  g.restore();
+}
+function pairScene(type: ZT, action: ActionId, t: number, upper: Layer[], cap: string, living = false): HTMLElement {
+  const W = 230;
+  const H = 172;
+  const c = make(W, H);
+  const g = c.getContext("2d")!;
+  const sc: Scene = { type, v: 0, action, take: "A", t, seed: 11 };
+  const cam = closeCam(type, action, "A", W, H, 220);
+  const keep = S.gore;
+  S.gore = true;
+  const live = (gg: G): void => {
+    if (!living) return;
+    const tx = tex("walker", 1, "stand");
+    if (tx) drawTex(gg, tx, W / 2 + (0.55 - cam.fx) * cam.pxm, H / 2 + (-0.35 - cam.fy) * cam.pxm, Math.PI + 0.3, 1, cam.pxm);
+  };
+  if (living) {
+    drawScene(g, W, H, 72, sc, { cam, only: ["ground", "dust", "dead", "rest"], survivor: false, bg: true });
+    g.drawImage(street(W, H, cam.pxm), 0, 0);
+    drawScene(g, W, H, 72, sc, { cam, only: ["ground", "dust", "dead", "rest"], survivor: false });
+    live(g);
+    drawScene(g, W, H, 72, sc, { cam, only: ["fly", "air", "light", "survivor"], survivor: false });
+  } else drawScene(g, W, H, 72, sc, { cam, survivor: false });
+  cyanOver(g, (g2) => drawScene(g2, W, H, 72, sc, { cam, only: upper, survivor: false }), W, H);
+  S.gore = keep;
+  const f = $<HTMLElement>("figure");
+  f.append(c, $("figcaption", {}, `<small>${cap}</small>`));
+  return f;
+}
+function pairFrame(type: ZT, key: string, hl: string, cap: string): HTMLElement {
+  const def = TYPEDEFS[type].frames[key];
+  const f = $<HTMLElement>("figure");
+  if (!def) return f;
+  const b = bakePose(`${key}/hl/${hl}`, type, 0, { ...def.pose, hl }, def.ext, false);
+  const c = make(230, 172);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#23282d";
+  g.fillRect(0, 0, 230, 172);
+  // zoomed on the body (the frame's middle 70 %)
+  const k = 0.7;
+  const sw = b.c.width * k;
+  const sh = sw * (172 / 230);
+  g.drawImage(b.c, (b.c.width - sw) / 2, (b.c.height - sh) / 2, sw, sh, 0, 0, 230, 172);
+  f.append(c, $("figcaption", {}, `<small>${cap}</small>`));
+  return f;
+}
+
+/** Facing and direction (step 7), computed from the plans: the body's travel and each piece's flight vs its cause. */
+function facingTable(): HTMLElement {
+  const t = $<HTMLTableElement>("table");
+  let html = "<tr><th>Type</th><th>Action</th><th>Body: facing, travel</th><th>Pieces: travel vs cause</th><th>Verdict</th></tr>";
+  const cause = (a: ActionId, ty: ZT): [number, number] => (a === "blast" ? [-1.0, 1.25] : a === "attack" || a === "axe" || a === "saw" ? [-(0.95 + RADIUS_M[ty]), 0] : a === "shotgun" ? [-2.6, 0] : [-3.4, 0]);
+  for (const ty of TYPES) {
+    const td = TYPEDEFS[ty];
+    for (const a of ["attack", "death", "axe", "saw", "shotgun", "blast"] as ActionId[]) {
+      if (ty === "bloater" && a !== "attack" && a !== "death") continue;
+      const o = { corpse: "B" as const, gore: true, low: false, seed: 11 };
+      const s0 = planAt(td, a, "A", a === "attack" ? (ty === "spitter" ? 0.62 : ty === "brute" ? 0.52 : 0.02) : 0.001, o);
+      const s1 = planAt(td, a, "A", a === "attack" ? (ty === "spitter" ? 0.7 : ty === "brute" ? 0.6 : 0.1) : 1.0, o);
+      const [cx, cy] = cause(a, ty);
+      const b0 = s0.body[0];
+      const b1 = s1.body[s1.body.length - 1];
+      // a frame may carry the body forward inside itself (the pitch frames' pose dy): count it along the facing
+      const shift = (b: Spr): [number, number] => {
+        const dyRef = td.frames[b.frame]?.pose.dy ?? 0;
+        const m = dyRef * (ty === "spitter" ? 1 / 1.7 : 1);
+        return [b.x + Math.cos(b.rot) * m, b.y + Math.sin(b.rot) * m];
+      };
+      let bodyTxt = "—";
+      let ok = true;
+      const why: string[] = [];
+      if (b0 && b1) {
+        const fx = Math.cos(b0.rot);
+        const fy = Math.sin(b0.rot);
+        const toC = Math.hypot(cx, cy);
+        const facesCause = (fx * cx + fy * cy) / toC > 0.3;
+        const [x0, y0] = shift(b0);
+        const [x1, y1] = shift(b1);
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const d = Math.hypot(dx, dy);
+        const away = d < 0.02 ? 0 : (dx * -cx + dy * -cy) / (d * toC);
+        const turn = b1.rot - b0.rot;
+        bodyTxt = `faces ${facesCause ? "the survivor / shooter" : "away"}; ${d < 0.02 ? "stays" : `moves ${d.toFixed(2)} m ${away > 0.5 ? "away from the cause" : away < -0.5 ? "TOWARD the cause" : "sideways"}`}${Math.abs(turn) > 0.1 ? `, turns ${turn.toFixed(2)} rad` : ""}`;
+        if (a === "attack" && !facesCause) {
+          ok = false;
+          why.push("an attack must face its target");
+        }
+        if (a !== "attack" && away < -0.5) {
+          if (td.deathA === "pitch") why.push("pitch: it falls along its own run/heading (momentum), not the kill direction: designer question");
+          else ok = false;
+        }
+      }
+      let pTxt = "—";
+      if (s1.pieces.length) {
+        const parts: string[] = [];
+        for (const p1 of s1.pieces) {
+          const p0 = s0.pieces.find((q) => q.frame === p1.frame) ?? { x: 0, y: 0 };
+          const dx = p1.x - p0.x;
+          const dy = p1.y - p0.y;
+          const ax = p0.x - cx;
+          const ay = p0.y - cy;
+          const dot = (dx * ax + dy * ay) / (Math.hypot(dx, dy) * Math.hypot(ax, ay) || 1);
+          parts.push(`${p1.frame.replace(/^p/, "")} ${dot > 0.1 ? "away ✓" : "TOWARD ✗"}`);
+          if (dot <= 0.1) ok = false;
+        }
+        pTxt = parts.join(", ");
+      }
+      html += `<tr><td><b>${td.name}</b></td><td>${a}</td><td>${bodyTxt}</td><td>${pTxt}</td><td>${ok ? (why.length ? "⚠ " + why.join("; ") : "✓") : "✗ " + why.join("; ")}</td></tr>`;
+    }
+  }
+  t.innerHTML = html;
+  const w = $<HTMLDivElement>("div", { class: "tw" });
+  w.append(t);
+  return w;
+}
+
+function layerSection(box: HTMLElement): void {
+  box.append($("p", {}, "Skill §6 step 6 (designer 2026-11-30: “check if each element has the right z axis”). Every element in draw order, bottom to top, with the reason seen from straight above; how it changes per action; the touching pairs zoomed with the inspector's cyan on the UPPER element; and step 7, facing and direction."));
+  box.append($("h4", {}, "The game's depths today (Now)"));
+  const gt = $<HTMLTableElement>("table");
+  gt.innerHTML = "<tr><th>Depth</th><th>What</th><th>Where</th></tr>" + GAME_DEPTHS.map((r) => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><code>${r[2]}</code></td></tr>`).join("");
+  const gw = $<HTMLDivElement>("div", { class: "tw" });
+  gw.append(gt);
+  box.append(gw);
+  box.append($("h4", {}, "Layer table per type (bottom → top) in the takes"));
+  const tabs = $<HTMLDivElement>("div", { class: "tabs" });
+  const holder = $<HTMLDivElement>("div", { class: "tw" });
+  const show = (ty: ZT): void => {
+    const t = $<HTMLTableElement>("table");
+    t.innerHTML = "<tr><th>#</th><th>Element</th><th>Why there (seen from above)</th></tr>" + layerRows(TYPEDEFS[ty]).map((r, i) => `<tr><td>${i + 1}</td><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join("");
+    holder.innerHTML = "";
+    holder.append(t);
+  };
+  const bs: HTMLButtonElement[] = [];
+  for (const ty of TYPES) {
+    const b = $<HTMLButtonElement>("button", { "aria-pressed": String(ty === "walker") }, TYPEDEFS[ty].name);
+    b.onclick = () => {
+      bs.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      show(ty);
+    };
+    bs.push(b);
+    tabs.append(b);
+  }
+  box.append(tabs, holder);
+  show("walker");
+  box.append($("h4", {}, "How the order changes per action"));
+  const ul = $<HTMLUListElement>("ul", { class: "finds" });
+  for (const x of PER_ACTION) ul.append($("li", {}, x));
+  box.append(ul);
+  box.append($("h4", {}, "Touching pairs, zoomed (cyan = the element that must be ON TOP)"));
+  const grid = $<HTMLDivElement>("div", { class: "stills" });
+  box.append(grid);
+  const jobs: (() => HTMLElement)[] = [
+    () => pairFrame("walker", "strike", "trunk", "Walker strike: the trunk (cyan) over the arms at the shoulders; the hands meet ahead of the head."),
+    () => pairFrame("runner", "strike", "head", "Runner swipe: the head (cyan) over the arm crossing at chest height."),
+    () => pairFrame("walker", "heap", "trunk", "Walker heap: the shoulders (cyan, rolled forward) over the hanging head. FIXED: the head was drawn over the trunk."),
+    () => pairFrame("walker", "down", "head", "Walker down: the head (cyan) over the collar, level with the shoulder blades."),
+    () => pairFrame("walker", "down", "trunk", "Walker down: the trunk (cyan) over the hips of the lying legs."),
+    () => pairFrame("walker", "downNoArm", "cuts", "Arm off: the stump's cut face (cyan) on top of the shoulder."),
+    () => pairFrame("brute", "down", "armR", "BR1 down: the arm (cyan) over the shield that slid onto the street. FIXED: the shield slid along the legs and lay over them."),
+    () => pairFrame("brute", "fall", "shield", "BR1 falling: the shield (cyan) still on the back, over the trunk."),
+    () => pairFrame("spitter", "heap", "trunk", "Spitter curled: the bare shoulders (cyan) over the hanging head."),
+    () => pairScene("walker", "death", 0.7, ["dead"], "The body (cyan) over its own BL-G pool and drops."),
+    () => pairScene("walker", "axe", 0.9, ["rest"], "The severed arm (cyan) lying on top of its landing smear and the pool."),
+    () => pairScene("walker", "blast", 0.2, ["fly"], "Flying pieces (cyan) over a living Walker. FIXED in the crowd still: the living were drawn over flying pieces.", true),
+    () => pairScene("brute", "death", 0.72, ["dead"], "Brute down: the body (cyan) over the dust pushed out from under it. FIXED: the dust was drawn over the body."),
+    () => pairScene("walker", "axe", 0.12, ["air"], "Stump spurt and mist (cyan) in the air over the falling body. FIXED: drawn under it (the game's mist is 6.3, over every zombie)."),
+    () => pairScene("walker", "fire", 0.7, ["air"], "Burnt: the smoke (cyan) over the charred body, the soot under it."),
+    () => pairScene("bloater", "death", 0.4, ["rest"], "Bloater: the empty skin (cyan) on top of the bile."),
+  ];
+  const step = (): void => {
+    const j = jobs.shift();
+    if (!j) return;
+    grid.append(j());
+    setTimeout(step, 0);
+  };
+  step();
+  box.append($("h4", {}, "Facing and direction (step 7), computed from the plans"));
+  box.append(facingTable());
+  box.append($("h4", {}, "Findings"));
+  const fu = $<HTMLUListElement>("ul", { class: "finds" });
+  for (const x of [
+    "<b>Fixed in the takes:</b> the survivor was drawn under the blood (now over everything, as PlayerView's depth 10); mist and stump spurts were under the bodies (now over them, like the game's 6.3); the Brute's fall dust was over its body (now under it, FX 5 BD-R); flying pieces were under the living zombies in the crowd still (now over them; landed pieces under them); a slumped head was drawn over the shoulders (now under, the shoulders roll over it); BR1's shield slid along the legs and lay over them (now it slides off the back to the side and lies on the street under the arm); an axe- or saw-killed body turned TOWARD the blade (now it falls away from it, and the Brute's dust follows the body). Found by the facing check: the Chainsaw's upper half drifted 0.22 m toward the survivor (now it topples straight off to the side of the sweep); the Crawler's saw-cut head flew back at the survivor (now off to the side); a blade-killed Runner still skidded toward the survivor after turning (the skid now follows the way it falls).",
+    "<b>Game (Now) finding: the glow and sheen of every zombie are one additive batch at depth 5.9, above every zombie body.</b> Where bodies overlap in a crowd, a covered Spitter's mouth glow or a covered zombie's sheen shows ON TOP of the Brute or Runner standing over it. Fix for the build (game-side, visual only): put each zombie's glow / sheen just above its own body (its type depth + 0.001, as the Bloater's veins already are), at the cost of the single batch.",
+    "<b>Game (Now), checked and fine:</b> blood (1–1.25) under every body; zombie types layered by type for readability (Crawler 4.5 lowest, Brute 5.8 highest), not by position; mist 6.3 and shot bits 6.1 over the bodies; survivors (10) over every zombie, so a zombie's strike hands go under the survivor.",
+    "<b>New depths proposed for the build:</b> dying bodies 4.4 (under every living zombie, even the Crawler at 4.5), landed pieces 4.42, the Brute's fall dust 4.35, flying pieces 6.1 (with the bits). A dying body leaves its type's depth the frame it dies.",
+    "<b>Facing:</b> attacks face and push toward the target; every piece flies away from its cause (shot, blade, blast centre); crumples and flattened bodies go along the kill direction. <b>Question for the designer:</b> the pitch falls (Runner A, Brute A, Walker B) go forward along the zombie's own heading, toward the shooter, because they carry their run (momentum); falling along the kill direction (backward) would need face-up drawings of every look (new art: faces and chests the top-down pictures don't have).",
+  ])
+    fu.append($("li", {}, x));
+  box.append(fu);
+}
+
 async function boot(): Promise<void> {
   await Promise.all([loadAtlas("gunfire", gunfireWebp, gunfireJson as never), loadAtlas("matter", matterWebp, matterJson as never), loadAtlas("fire", fireWebp, fireJson as never)]);
   relitZombie("walker", 0, 0);
@@ -1141,7 +1433,7 @@ async function boot(): Promise<void> {
   app.append($("p", {}, `Stories <b>9.4 + 9.5</b> on one page (designer 2026-11-30: attack, death and gore are one body's ending). For each type: one driving idea, then its attack, its death and how it comes apart, all from the same body. <b>Now</b> is the game's own picture; the takes are drawn from the game's own art code and relit with the game's 9.13 relight (grey see-through outline kept). Every look, every action, real time, at 92 px/m and at game size. Pick by code (★ = recommended).`));
   const bar = $<HTMLDivElement>("div", { class: "bar" });
   const nav = $<HTMLElement>("nav");
-  for (const [id, n] of [["today", "Today"], ["choices", "Shared choices"], ...TYPES.map((t) => [t, TYPEDEFS[t].name]), ["crowd", "Crowd at night"], ["numbers", "Numbers"], ["codes", "Codes"]] as const) nav.append($("a", { href: `#${id}` }, n));
+  for (const [id, n] of [["today", "Today"], ["choices", "Shared choices"], ...TYPES.map((t) => [t, TYPEDEFS[t].name]), ["layers", "Layer order"], ["crowd", "Crowd at night"], ["numbers", "Numbers"], ["codes", "Codes"]] as const) nav.append($("a", { href: `#${id}` }, n));
   bar.append(nav);
   const pp = $<HTMLButtonElement>("button", { class: "btn" }, S.playing ? "Pause" : "Play");
   pp.onclick = () => {
@@ -1165,6 +1457,17 @@ async function boot(): Promise<void> {
   app.append(choiceCards());
 
   for (const ty of TYPES) app.append(typeCard(TYPEDEFS[ty]));
+
+  app.append($("h2", { id: "layers" }, "Layer order (z) and facing"));
+  const lb = $<HTMLDivElement>("div", { class: "card" });
+  app.append(lb);
+  const lio = new IntersectionObserver((es) => {
+    if (es.some((e) => e.isIntersecting)) {
+      lio.disconnect();
+      layerSection(lb);
+    }
+  });
+  lio.observe(lb);
 
   app.append($("h2", { id: "crowd" }, "Seen in a crowd at night"));
   app.append($("p", {}, "Several types dying at once on the game's night street, at game size (stills). Check: the living still read on top of the dying; the Crawler (alive, bottom right) is not confused with the dead; the Spitter's dead glow is out; nothing dying reads as a hazard zone."));

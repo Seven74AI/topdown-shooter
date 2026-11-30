@@ -137,6 +137,8 @@ export interface Pose {
   only?: "head" | "armL" | "armR" | "upper" | "lower" | "chunk" | "shield" | "skin";
   /** BR1: the riot shield slid off the back by this far (m); 0 = on. */
   shield?: number;
+  /** The head hangs lower than the shoulders (slumped on its knees, curled): the trunk covers it (drawn under the trunk). */
+  headUnder?: boolean;
   /** Mouth / acid of the Spitter (1 = the game's own; 0 = dead and dark). */
   acid?: number;
   /** Highlight one element in the inspector (cyan): "head", "armL", "armR", "trunk", "legs", "cuts". */
@@ -213,7 +215,17 @@ function armBox(R: Rig, s: number): [number, number, number, number] {
  * A cut face (stump or piece end): ragged skin / cloth edge, the meat, a rim of fat and the bone. Drawn flat; the
  * relight makes it a volume. `ang` turns its long axis; `bone` is the bone's size (0: none, e.g. a belly).
  */
+/** Inspector switch: paint the cut faces cyan (set per drawing). */
+const HL = { cuts: false };
 function cutFace(g: G, x: number, y: number, rx: number, ry: number, ang: number, seed: number, edge: string, bone = 0.3, spine = false): void {
+  if (HL.cuts) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    fillP(g, (q) => blobPath(q, 0, 0, rx, ry, seed, 0.28, 30), "rgba(0,240,255,0.95)");
+    g.restore();
+    return;
+  }
   g.save();
   g.translate(x, y);
   g.rotate(ang);
@@ -335,6 +347,7 @@ function killAcid(g: G): void {
 
 function drawPoseInner(g: G, type: ZT, r: number, v: number, p: Pose): void {
   const R = RIG[type];
+  HL.cuts = p.hl === "cuts";
   g.save();
   const ppm = toRef(g, type, r);
   const P = 1 / ppm;
@@ -410,6 +423,47 @@ function drawPoseInner(g: G, type: ZT, r: number, v: number, p: Pose): void {
   const sep = only === "lower" ? 0 : 0;
   void sep;
 
+  /** BR1's shield: on the back (slides toward the side as the body tips) or on the ground beside it (flat, untipped). */
+  const drawShield = (ground: boolean): void => {
+    const q = tg;
+    const k = p.shield ?? 0;
+    q.save();
+    if (ground) {
+      q.translate(-0.55 - k * 0.25, -0.05 - (R.yS - R.yB) * (tip - 1) * 0.5);
+      q.rotate(0.45 + k * 0.3);
+    } else {
+      q.translate(-k * 0.45, -k * 0.15);
+      q.rotate(k * 0.4);
+      trunkT(q);
+    }
+    piece((qq) => {
+      qq.save();
+      qq.translate(0.02, 0);
+      qq.rotate(-0.08);
+      qq.beginPath();
+      qq.rect(-0.31, -0.35, 0.62, 0.48);
+      qq.restore();
+      qq.clip();
+    }, undefined, [0, 0]);
+    q.restore();
+  };
+  const drawHead = (): void => {
+    if (!showHead) return;
+    const [hx, hy, hr] = R.head;
+    const t = only === "upper" ? undefined : p.head;
+    layer("head", () =>
+      piece(
+        (q) => {
+          q.beginPath();
+          q.arc(hx, hy, hr, 0, Math.PI * 2);
+          q.clip();
+        },
+        t,
+        [hx, hy - hr * 0.6],
+        only === "head" ? () => cutFace(tg, hx, hy - hr * 0.55, hr * 0.6, hr * 0.42, 0, seed + 41, skinOf(type, v), 0.35, true) : undefined,
+      ),
+    );
+  };
   // 1. legs (a lying body) — part of the lower half
   if ((p.legs ?? 0) > 0 && (!only || only === "lower")) {
     layer("legs", () => {
@@ -420,6 +474,8 @@ function drawPoseInner(g: G, type: ZT, r: number, v: number, p: Pose): void {
       q.restore();
     });
   }
+  // 1b. the shield once it lies on the ground (under the arms and the trunk)
+  if (type === "brute" && v === 0 && (p.shield ?? 0) >= 0.6 && !only) layer("shield", () => drawShield(true));
   // 2. arms (under the trunk)
   for (const s of [-1, 1]) {
     if (!showArm(s)) continue;
@@ -443,6 +499,8 @@ function drawPoseInner(g: G, type: ZT, r: number, v: number, p: Pose): void {
       ),
     );
   }
+  // 2b. a head hanging lower than the shoulders goes under the trunk
+  if (p.headUnder) drawHead();
   // 3. the trunk (everything but the arms and the head), tipped
   if (showTrunk) {
     layer("trunk", () => {
@@ -481,11 +539,12 @@ function drawPoseInner(g: G, type: ZT, r: number, v: number, p: Pose): void {
       };
       piece(pieceClip, undefined, [0, 0]);
       q.restore();
-      // BR1's riot shield slung across the back: in armour, the Brute sheds plates, not skin
+      // BR1's riot shield slung across the back: in armour, the Brute sheds plates, not skin. While it is still on the
+      // back it lies over the trunk; once it has slid off (≥ 0.6) it lies on the ground beside the body, under the arm.
       if (type === "brute" && v === 0 && (p.shield ?? 0) > 0) {
         q.save();
         trunkT(q);
-        // the back under the shield: the navy uniform, torn straps
+        // the back under the shield: the navy uniform
         part(q, (qq) => {
           qq.save();
           qq.translate(0.02, 0);
@@ -494,21 +553,15 @@ function drawPoseInner(g: G, type: ZT, r: number, v: number, p: Pose): void {
           qq.restore();
         }, { base: "#20242c", lit: "radial", box: [-0.3, -0.34, 0.3, 0.12], hi: 0.3, lo: 0.5, tex: clothTex(611, "70,20,15"), line: 0.8 });
         q.restore();
-        // the shield itself, slid off along −y (it falls off the back as the body tips)
-        q.save();
-        q.translate(-(p.shield ?? 0) * 0.3, -(p.shield ?? 0));
-        q.rotate((p.shield ?? 0) * 0.5);
-        trunkT(q);
-        piece((qq) => {
-          qq.save();
-          qq.translate(0.02, 0);
-          qq.rotate(-0.08);
-          qq.beginPath();
-          qq.rect(-0.31, -0.35, 0.62, 0.48);
-          qq.restore();
-          qq.clip();
-        }, undefined, [0, 0]);
-        q.restore();
+        if ((p.shield ?? 0) < 0.6) layer("shield", () => drawShield(false));
+      }
+      // a hanging head: the shoulders roll forward over the back of it (the trunk's own cloth, or bare skin for the
+      // Spitter's bare back), so the trunk covers what lies below it
+      if (p.headUnder && !only) {
+        const [hx, hy, hr] = R.head;
+        const col = type === "spitter" ? skinOf(type, v) : type === "brute" && v === 0 ? "#20242c" : clothOf(type, v);
+        const yy = hy - hr * 0.62;
+        part(q, (qq) => blobPath(qq, hx, yy, hr * 1.2, hr * 0.42, seed + 77, 0.12, 36), { base: col, lit: "radial", box: [hx - hr * 1.2, yy - hr * 0.42, hx + hr * 1.2, yy + hr * 0.42], hi: 0.3, lo: 0.5, tex: type === "spitter" ? skinTex(seed + 78, 1) : clothTex(seed + 78, "60,20,15"), rim: 0.25, line: 1.1 });
       }
       // stump faces on the body
       if (!only) {
@@ -532,32 +585,11 @@ function drawPoseInner(g: G, type: ZT, r: number, v: number, p: Pose): void {
       q.restore();
     });
   }
-  // 4. the head
-  if (showHead) {
-    const [hx, hy, hr] = R.head;
-    const t = only === "upper" ? undefined : p.head;
-    // the head rides the trunk's tip (it stays at the shoulders' front)
-    layer("head", () =>
-      piece(
-        (q) => {
-          q.beginPath();
-          q.arc(hx, hy, hr, 0, Math.PI * 2);
-          q.clip();
-        },
-        t,
-        [hx, hy - hr * 0.6],
-        only === "head" ? () => cutFace(tg, hx, hy - hr * 0.55, hr * 0.6, hr * 0.42, 0, seed + 41, skinOf(type, v), 0.35, true) : undefined,
-      ),
-    );
-  }
+  // 4. the head (over the trunk: standing or lying, the head is the top of the body seen from above)
+  if (!p.headUnder) drawHead();
   if (only === "chunk") chunk(g, clothOf(type, v), seed + 70, 0.09 * (R.refR / 0.35));
   if (only === "lower" && (p.legs ?? 0) <= 0 && R.legs) void 0;
-  if (p.hl === "cuts") {
-    // re-draw the cut faces in cyan
-    g.save();
-    g.globalCompositeOperation = "source-over";
-    g.restore();
-  }
+  HL.cuts = false;
   g.restore();
   setArtPixel(1);
 }

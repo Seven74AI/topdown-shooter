@@ -60,7 +60,7 @@ function crumpleFrames(ext: number): Record<string, FrameDef> {
   const sag: Pose = { s: 0.95, tip: 1.14, head: { dy: -0.03, s: 0.92, rot: 0.12 }, ...SIDE(1, 0.25, 0.88) };
   // on its knees, slumped forward: the back seen longer, the head tucked down (smaller, lower), the arms hanging to the
   // ground in front (foreshortened: pointing down)
-  const heap: Pose = { s: 0.9, tip: 1.32, head: { dy: -0.055, s: 0.82, rot: 0.25 }, armL: { rot: 0.38, len: 0.72, dy: -0.03 }, armR: { rot: -0.3, len: 0.75, dy: -0.03 } };
+  const heap: Pose = { s: 0.9, tip: 1.32, headUnder: true, head: { dy: -0.055, s: 0.82, rot: 0.25 }, armL: { rot: 0.38, len: 0.72, dy: -0.03 }, armR: { rot: -0.3, len: 0.75, dy: -0.03 } };
   return {
     sag: { pose: sag, ext, when: "crumple: 0–0.2 s, the legs give" },
     heap: { pose: heap, ext, when: "crumple: from 0.25 s, folded on its knees (held until the fade)" },
@@ -192,8 +192,8 @@ export const TYPEDEFS: Readonly<Record<ZT, TypeDef>> = {
     frames: {
       strike: { pose: { dy: 0.035, head: { dy: 0.06, s: 1.06 }, armL: { rot: 0.35 }, armR: { rot: -0.35 } }, ext: 2.6, when: "attack: on spitter.spat, 0–0.06 s, held to 0.15 s, out by 0.4 s" },
       sag: { pose: { acid: 0, s: 0.95, head: { dy: -0.02, s: 0.94 }, armL: { rot: 0.4, len: 0.9 }, armR: { rot: -0.4, len: 0.9 } }, ext: 2.6, when: "death: 0.15–0.35 s, folding" },
-      heap: { pose: { acid: 0, s: 0.88, head: { dy: -0.04, s: 0.85, rot: 0.3 }, armL: { rot: 0.95, len: 0.78 }, armR: { rot: -0.85, len: 0.78 } }, ext: 2.6, when: "death: from 0.35 s, curled (held until the fade)" },
-      heapNoArm: { pose: { acid: 0, s: 0.88, head: { dy: -0.04, s: 0.85, rot: 0.3 }, armL: { rot: 0.95, len: 0.78 }, cut: { armR: true } }, ext: 2.6, when: "axe: arm off" },
+      heap: { pose: { acid: 0, headUnder: true, s: 0.88, head: { dy: -0.04, s: 0.85, rot: 0.3 }, armL: { rot: 0.95, len: 0.78 }, armR: { rot: -0.85, len: 0.78 } }, ext: 2.6, when: "death: from 0.35 s, curled (held until the fade)" },
+      heapNoArm: { pose: { acid: 0, headUnder: true, s: 0.88, head: { dy: -0.04, s: 0.85, rot: 0.3 }, armL: { rot: 0.95, len: 0.78 }, cut: { armR: true } }, ext: 2.6, when: "axe: arm off" },
       heapNoHead: { pose: { acid: 0, s: 0.88, armL: { rot: 0.95, len: 0.78 }, armR: { rot: -0.85, len: 0.78 }, cut: { neck: true } }, ext: 2.6, when: "head off (shotgun)" },
       ...deadAcid(pieceFrames("spitter", 2.6, true)),
     },
@@ -400,20 +400,24 @@ function deathBody(c: Ctx, path: TypeDef["deathA"] | "crumple" | "pitch", cut: "
     const fallF = cut ? `fall${cut}` : "fall";
     const downF = cut ? `down${cut}` : "down";
     const skid = td.type === "runner" ? 0.35 * easeOut((t - 0.3) / 0.3) * (t > 0.3 ? 1 : 0) : 0;
-    const x = -skid;
-    // a heavy blow at close range (axe, saw, shotgun) turns the body: it falls to its side, away from the blow, instead
+    const x = skid;
+    // a heavy blow at close range (axe, saw, shotgun) turns the body: it falls to its side, away from the blade (the blow
+    // comes in on its right, −y on the page, so it falls toward +y), instead
     // of onto the survivor who dealt it
-    const turn = c.action === "axe" || c.action === "saw" || c.action === "shotgun" ? 1.25 * easeOut((t - 0.05) / 0.4) * (t > 0.05 ? 1 : 0) : 0;
+    const turn = c.action === "axe" || c.action === "saw" || c.action === "shotgun" ? -1.25 * easeOut((t - 0.05) / 0.4) * (t > 0.05 ? 1 : 0) : 0;
     const R = H + turn;
-    if (t < kE) xfade(st, STAND, first, t / kE, x, 0, R, ex);
-    else if (t < tE) xfade(st, first, fallF, (t - kE) / (tE - kE), x, 0, R, ex);
-    else xfade(st, fallF, downF, (t - tE) / 0.12, x, 0, R, ex);
+    // the Runner's skid follows the way it falls (its heading, turned away from a blade)
+    const sx = skid * Math.cos(R);
+    const sy = skid * Math.sin(R);
+    if (t < kE) xfade(st, STAND, first, t / kE, sx, sy, R, ex);
+    else if (t < tE) xfade(st, first, fallF, (t - kE) / (tE - kE), sx, sy, R, ex);
+    else xfade(st, fallF, downF, (t - tE) / 0.12, sx, sy, R, ex);
     if (td.type === "brute" && t > 0.6 && t < 1.4) {
       // dust pushed out from under the chest along the ground
       const k = clamp01((t - 0.62) / 0.6);
       for (let j = 0; j < 6; j++) {
         const a = Math.PI + (j - 2.5) * 0.45;
-        st.marks.push({ kind: "dust", x: -0.9 * Math.cos(turn) + Math.cos(a) * (0.3 + 0.8 * easeOut(k)), y: 0.9 * Math.sin(turn) + Math.sin(a) * (0.3 + 0.8 * easeOut(k)), w: 0.5 + 0.7 * k, rot: j, a: 0.42 * (1 - k) * clamp01((t - 0.6) / 0.05), v: j % 3 });
+        st.marks.push({ kind: "dust", x: -0.9 * Math.cos(turn) + Math.cos(a) * (0.3 + 0.8 * easeOut(k)), y: -0.9 * Math.sin(turn) + Math.sin(a) * (0.3 + 0.8 * easeOut(k)), w: 0.5 + 0.7 * k, rot: j, a: 0.42 * (1 - k) * clamp01((t - 0.6) / 0.05), v: j % 3 });
       }
     }
   } else if (path === "crumple" || path === "fold") {
@@ -563,7 +567,7 @@ export function planAt(td: TypeDef, action: ActionId, take: "now" | "A" | "B", t
     if (brute || td.type === "crawler") {
       deathBody(c, path, td.type === "crawler" ? "NoHead" : "NoArm", t);
       bloodBLG(st, t, k, seed, opts.low, 1.5);
-      if (td.type === "crawler") flyPiece(st, "pHead", t, 0, -0.14, 0, Math.PI - 0.6, 0.55, 0.25, 0.35, 5, H);
+      if (td.type === "crawler") flyPiece(st, "pHead", t, 0, -0.14, 0, -Math.PI / 2 + 0.35, 0.55, 0.25, 0.35, 5, H); // thrown off to the side of the sweep, never back at the survivor
       else flyPiece(st, "pArmR", t, 0, 0.3, -0.5, -Math.PI / 2 + 0.3, 0.7, 0.3, 0.4, 5, H);
       st.note = td.type === "crawler" ? "Chainsaw: across the shoulders, the head goes; the trunk stays with its smear" : "Chainsaw: too big to halve: the saw takes the arm";
       return st;
@@ -574,7 +578,7 @@ export function planAt(td: TypeDef, action: ActionId, take: "now" | "A" | "B", t
     st.body.push({ frame: "pLower", x: 0.05 * u, y: 0, rot: H, a: fade * ramp(t, 0, 0.12), dark: 0.15 * ramp(t, 0.3, 0.8) });
     if (t < 0.12) st.body.push({ frame: STAND, x: 0, y: 0, rot: H, a: 1 - t / 0.12 });
     // the saw sweeps across: the top topples off to the side of the sweep, on its side, head still toward the survivor
-    st.body.push({ frame: "pUpper", x: -0.12 - 0.1 * u, y: 0.5 * u, rot: H + 0.3 * u, a: fade * ramp(t, 0, 0.12), dark: 0.15 * ramp(t, 0.3, 0.8) });
+    st.body.push({ frame: "pUpper", x: 0.04 * u, y: 0.5 * u, rot: H + 0.3 * u, a: fade * ramp(t, 0, 0.12), dark: 0.15 * ramp(t, 0.3, 0.8) });
     bloodBLG(st, t, k, seed, opts.low, 1.5);
     // CS-A: 6 heavy drops thrown out of the cut, landing 0.5–1.2 m behind
     st.note = "Chainsaw: through the waist: the top topples off along the sweep, hips and legs fold where they stood (CS-A blood)";
