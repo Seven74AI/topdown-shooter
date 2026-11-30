@@ -371,3 +371,6 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   each weapon by grip; shoulder vs hip weapons; strafe; new Q6 left-side reach, Q7 muzzle FX above the survivor), 9.4 + 9.5
   version 2 (game depths table, layer table per type, fixes; finding: zombie glow/sheen batch at 5.9 shows through
   overlapping zombies; question: pitch falls go forward along the zombie's heading, not the kill direction).
+- **9.3 Q6: add, Q7: yes** (designer 2026-11-30, "Q6: add / Q7: yes", answering the survivor page's two new questions):
+  Q6 a mirrored reach toward a reviver on the left (one more arms picture per look); Q7 the gunfire light, smoke and sparks
+  drawn above the survivor (about depth 10.2, visual only). The rest of the 9.3 codes and Q1–Q5 still open.
