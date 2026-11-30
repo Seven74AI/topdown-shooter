@@ -349,3 +349,7 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   body's ending: one model per zombie type); then **9.3** survivor poses; then **9.2** Downtown in five decay states.
   Each page's build runs while the designer looks at the next page.
 - **Helicopter and crew (X9): on the 9.2 city page** (designer 2026-11-30, "With 9.2 city (Recommended)").
+- **9.4 + 9.5 proposal page published** (2026-11-30): `docs/art/9-4-9-5/compare.html` (Artifact
+  https://claude.ai/artifact/KjfjZyxhY2uqdHNsXbttQF; build `node docs/art/9-4-9-5/src/build.mjs`). Per type one driving
+  idea; codes AT-* (attacks), DE-*-A/B (deaths), GO-* (dismemberment), shared AN, ZC, GL, DC, GB, FD, CAP. Frames are cut
+  from the game's own drawings, relit with the 9.13 relight. **Waiting for the designer's codes.**

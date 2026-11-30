@@ -95,7 +95,7 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 ## 7b. Art main session (Epic 9 art, from 2026-11-30)
 
 - Order **A** (designer): 9.1 art half (`docs/art/asset-spec.md`, background) → 9.4 + 9.5 one page (zombie attack / death / gore) → 9.3 survivor poses → 9.2 Downtown (+ helicopter and crew, X9). Picks in `docs/art/photoreal-decisions.md` › "Epic 9 art stories 9.1–9.5".
-- Status: 9.1 art half done (`docs/art/asset-spec.md`; the story line stays until the audio half is done, then whoever finishes last marks 9.1 done); 9.4 + 9.5 proposal page being made (session_01CgLgPUnanPmX5AyZg5neRJ, branch `proposal-9-4-9-5`). 9.3 proposal page being made in parallel (designer "Yes you can", session_01CgLgPVPjsxx8Yy2ww1odQX, branch `proposal-9-3`).
+- Status: 9.1 art half done (`docs/art/asset-spec.md`; the story line stays until the audio half is done, then whoever finishes last marks 9.1 done); 9.4 + 9.5 page published (claude.ai/artifact/KjfjZyxhY2uqdHNsXbttQF), waiting for the designer's codes. 9.3 proposal page being made in parallel (designer "Yes you can", session_01CgLgPVPjsxx8Yy2ww1odQX, branch `proposal-9-3`).
 
 ## 7. Next steps for the new session (updated 2026-11-29 11:40 UTC)
 
