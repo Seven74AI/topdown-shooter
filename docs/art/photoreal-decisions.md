@@ -341,3 +341,11 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   deferred-work); 4 shop cards C3, gear and consumable icons; 5 menus (lobby, vote, editor, unlocks, training);
   6 Results in its fixed order with a layout test (also owns 7.13 L2: the item name clamped at 568 × 320, and the
   "Rookie bonus × 2" badge over a 7-digit TOTAL).
+
+## Epic 9 art stories 9.1–9.5 (art main session), 2026-11-30
+
+- **Order: A** (designer 2026-11-30, "A (Recommended)"): the art half of 9.1 (`docs/art/asset-spec.md`) is written in
+  the background now (no pick needed); then **one proposal page for 9.4 + 9.5** (attack, death and dismemberment are one
+  body's ending: one model per zombie type); then **9.3** survivor poses; then **9.2** Downtown in five decay states.
+  Each page's build runs while the designer looks at the next page.
+- **Helicopter and crew (X9): on the 9.2 city page** (designer 2026-11-30, "With 9.2 city (Recommended)").

@@ -92,6 +92,11 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 - **Art main session** (new): owns 9.2 Downtown in five decay states, 9.3 survivor animations, 9.4 zombie and Behemoth animations, 9.5 gore and dismemberment, and the art half of 9.1; `docs/art/**` and `docs/art/photoreal-decisions.md`.
 - Shared files, edit with care: `sprint-status.yaml` (edit only your own stories' lines, in small docs commits, after `git pull`; never while your builders run if avoidable), `HANDOFF.md` (each session edits only its own §7 block), `deferred-work.md` (append only), `AGENTS.md` (rule changes only with the designer's words). If a story needs files the other session owns (e.g. a sound for a new animation), send_message the other main session first.
 
+## 7b. Art main session (Epic 9 art, from 2026-11-30)
+
+- Order **A** (designer): 9.1 art half (`docs/art/asset-spec.md`, background) → 9.4 + 9.5 one page (zombie attack / death / gore) → 9.3 survivor poses → 9.2 Downtown (+ helicopter and crew, X9). Picks in `docs/art/photoreal-decisions.md` › "Epic 9 art stories 9.1–9.5".
+- Status: 9.1 art spec being written; 9.4 + 9.5 proposal page being made.
+
 ## 7. Next steps for the new session (updated 2026-11-29 11:40 UTC)
 
 **Story 9.7 UI art: 9.7a–g all merged** (master green). This session: 9.7e shop S1 (#62), 9.7f Results RS1 team first (#63, replaced RS2 at the designer's word), 9.7d HUD rules R1–R3 + Q1 + D1–D4 (#64), 9.7g menus P1 + MF1–MF7 + G1 + G3 HUD hidden during the vote (#65). Every pick is in `docs/art/photoreal-decisions.md` › "UI art (Story 9.7)". Comparison page for G1/G2: claude.ai/artifact/1cFxsNKSjkAqP9eJtGqahK.
