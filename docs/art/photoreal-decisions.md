@@ -356,3 +356,8 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
 - **9.3 proposal page published** (2026-11-30): `docs/art/9-3/compare.html` (Artifact
   https://claude.ai/artifact/39E4RBxTtDpY7qDzrpcJ73; build `node docs/art/9-3/src/build.mjs`). Brief: "a scared civilian
   who taught themself to fight". Codes SP, PS, LG, DN, WA, WK, SL, MF, BK; questions Q1–Q5. **Waiting for the designer's codes.**
+- **9.2 + X9 proposal page published** (2026-11-30): `docs/art/9-2/compare.html` (Artifact
+  https://claude.ai/artifact/Y4nDC6YHoswBJRqyqqBxqC; build `node docs/art/9-2/src/build.mjs`). District idea: "an old
+  downtown that the rain takes apart; fire only finishes what water started". Codes DT, BD, VG, HE, CR, PL; game bugs
+  found (burnt cars clean again at stages 4–5, burning car keeps its headlights, beam sweep 12.6 s instead of 2 s, heli
+  shadow baked into the body); questions Q1–Q7. **Waiting for the designer's codes.**
