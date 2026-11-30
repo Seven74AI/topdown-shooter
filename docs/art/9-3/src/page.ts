@@ -17,13 +17,18 @@ import {
   WEAPONS,
   WEAPON_NAME,
   drawArms,
+  handAt,
   wpt,
+  zOf,
+  weaponZ,
+  LAYER_TABLE,
+  Z_WHY,
   type Elem,
   type Family,
   type Key,
 } from "./model";
 import { ACTION_NAME, BAL, DOWNED_S, LANES, PULSE_S, REVIVE_S, SWAP_S, downPlan, familyKeys, planFor, poseAt, type ActionId, type Plan, type PoseNow } from "./plan";
-import { LOOKS, N, PXR, armsPic, bootNow, downPictures, drawSurvivor, headPic, lookOf, lookPictures, timing, torsoPic, weaponPic, backPic, itemPic, shoePic, type Opts } from "./bake";
+import { LOOKS, N, PXR, armsPic, armsPics, bootNow, downPictures, drawSurvivor, headPic, lookOf, lookPictures, timing, torsoPic, weaponPic, backPic, itemPic, shoePic, type Opts } from "./bake";
 import { SLOT_COLORS } from "../../../../apps/client/src/render/playerColors";
 import { RING_ALPHA, RING_GAP_M, RING_WIDTH_M } from "../../../../apps/client/src/render/playerRing";
 import { pulseAlpha, pulseScale } from "../../../../apps/client/src/render/pulse";
@@ -297,10 +302,26 @@ function reviveZone(g: CanvasRenderingContext2D, x: number, y: number, pxr: numb
   }
   g.restore();
 }
+/** Where the reviver stands in the revive demo (m, from the downed body), and the head turn toward them (facing check). */
+const REVIVER_AT: readonly [number, number] = [1.05, 0.3];
+function reviverTurn(face: number): number {
+  const a = Math.atan2(REVIVER_AT[1], REVIVER_AT[0]) - face;
+  return Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(a), Math.cos(a))));
+}
 function drawOne(g: CanvasRenderingContext2D, x: number, y: number, pxr: number, face: number, s: Stage, t: number): void {
   const p = s.plan;
   const down = p?.fam === "down";
   const tMs = t * 1000;
+  if (down && p?.action === "revive") {
+    // a teammate kneels in the revive zone, facing the downed survivor
+    const pxm = pxr / R_M;
+    const rx = x + REVIVER_AT[0] * pxm;
+    const ry = y + REVIVER_AT[1] * pxm;
+    const tf = Math.atan2(-REVIVER_AT[1], -REVIVER_AT[0]);
+    ring(g, rx, ry, pxr, (s.slot + 1) % 4, false, tMs);
+    const hp = planFor("pistol", "hold", "A");
+    drawSurvivor(g, rx, ry, tf, s.take === "Now" || !hp ? null : poseAt(hp, 0), { pxr, li: (s.li + 1) % 4, weapon: "pistol", take: s.take === "Now" ? "Now" : "A", t });
+  }
   if (down) {
     const rev = p?.action === "revive";
     reviveZone(g, x, y, pxr, t, rev, rev ? Math.min(1, t / REVIVE_S) : 0);
@@ -313,7 +334,7 @@ function drawOne(g: CanvasRenderingContext2D, x: number, y: number, pxr: number,
   } else if (down && !standUp && p) {
     const pose = poseAt(p, t);
     if (p.action === "downedLate") pose.hd -= 0.1 * Math.min(1, t / 3);
-    if (p.action === "revive") pose.hd += 0.5;
+    if (p.action === "revive") pose.hd += reviverTurn(face);
     drawSurvivor(g, x, y, face, pose, o);
   } else if (standUp) {
     const hp = planFor(s.weapon, "hold", s.take === "B" ? "B" : "A");
@@ -331,22 +352,25 @@ function renderStage(s: Stage): void {
   g.drawImage(street(s.cv.width, s.cv.height, pxm * DPR), 0, 0, s.w, s.h);
   const t = s.frozen ?? s.t;
   const down = s.plan?.fam === "down";
-  drawOne(g, s.w * (down ? 0.5 : 0.36), s.h * 0.52, s.pxr, 0, s, t);
+  const rev = s.plan?.action === "revive";
+  drawOne(g, s.w * (down ? (rev ? 0.3 : 0.5) : 0.36), s.h * (rev ? 0.45 : 0.52), s.pxr, 0, s, t);
   if (s.inset) {
     // the same, at game size, in the corner
     const iw = 96;
     const ih = 72;
+    // the revive demo has the reviver bottom right: its inset goes top right
+    const iy = rev ? 6 : s.h - ih - 6;
     g.fillStyle = "rgba(0,0,0,0.35)";
-    g.fillRect(s.w - iw - 6, s.h - ih - 6, iw, ih);
+    g.fillRect(s.w - iw - 6, iy, iw, ih);
     g.save();
     g.beginPath();
-    g.rect(s.w - iw - 6, s.h - ih - 6, iw, ih);
+    g.rect(s.w - iw - 6, iy, iw, ih);
     g.clip();
-    drawOne(g, s.w - iw / 2 - 12, s.h - ih / 2 - 6, GAME_PXR, 0, s, t);
+    drawOne(g, s.w - iw / 2 - (rev ? 26 : 12), iy + ih / 2 - (rev ? 4 : 0), GAME_PXR, 0, s, t);
     g.restore();
     g.fillStyle = "rgba(220,225,230,0.6)";
     g.font = "10px Inter, sans-serif";
-    g.fillText("game size", s.w - iw - 2, s.h - ih + 6);
+    g.fillText("game size", s.w - iw - 2, iy + 12);
   }
   if (s.label) {
     g.fillStyle = "rgba(230,232,234,0.85)";
@@ -495,7 +519,7 @@ function familyCard(d: CardDef): HTMLElement {
       s.li = st.li;
       s.plan = planFor(st.weapon, st.action, s.take === "B" ? "B" : "A");
       s.t = 0;
-      s.feet = st.action === "walk";
+      s.feet = st.action === "walk" || st.action === "strafe";
     }
     planBox.replaceChildren();
     momBox.replaceChildren();
@@ -506,7 +530,7 @@ function familyCard(d: CardDef): HTMLElement {
     }
   };
   if (d.weapons.length > 1) ctrl.append(seg("Weapon", d.weapons.map((w) => [w, WEAPON_NAME[w as keyof typeof WEAPON_NAME]] as const), st.weapon, (v) => { st.weapon = v; if (st.action === "reload" && !BAL[v]?.reloadS) st.action = "fire"; refresh(); }));
-  const acts: ActionId[] = ["hold", "walk", "fire", "reload", "swap"].filter((a) => a !== "reload" || d.weapons.some((w) => BAL[w]?.reloadS)) as ActionId[];
+  const acts: ActionId[] = ["hold", "walk", "strafe", "fire", "reload", "swap"].filter((a) => a !== "reload" || d.weapons.some((w) => BAL[w]?.reloadS)) as ActionId[];
   ctrl.append(seg("Action", acts.map((a) => [a, ACTION_NAME[a]] as const), st.action, (v) => { st.action = v; refresh(); }));
   ctrl.append(lookButtons((i) => { st.li = i; refresh(); }, () => st.li));
   refresh();
@@ -589,7 +613,7 @@ function player(): HTMLElement {
       s.downV = take;
       s.plan = isDown(st.action) ? downPlan(st.action, take) : planFor(st.weapon, st.action, take) ?? planFor(st.weapon, "fire", take);
       s.t = 0;
-      s.feet = st.action === "walk";
+      s.feet = st.action === "walk" || st.action === "strafe";
     }
   };
   const ws = el("select", { "aria-label": "Weapon" }) as HTMLSelectElement;
@@ -600,7 +624,7 @@ function player(): HTMLElement {
     refresh();
   };
   const as = el("select", { "aria-label": "Action" }) as HTMLSelectElement;
-  for (const a of ["hold", "walk", "fire", "reload", "swap", "downed", "downedLate", "revive"] as const) as.append(el("option", { value: a }, ACTION_NAME[a]));
+  for (const a of ["hold", "walk", "strafe", "fire", "reload", "swap", "downed", "downedLate", "revive"] as const) as.append(el("option", { value: a }, ACTION_NAME[a]));
   as.value = st.action;
   as.onchange = (): void => {
     st.action = as.value as ActionId;
@@ -729,7 +753,7 @@ function keyStill(fam: Family | "down", key: Key, li: number, take: "A" | "B", h
   g.scale(DPR, DPR);
   g.fillStyle = "#1a1f24";
   g.fillRect(0, 0, W, H);
-  const pose: PoseNow = { a: key, b: null, mix: 0, tw: key.tw, lean: key.lean, hd: key.hd, hx: key.hx, w: key.w, kick: 0, item: null, noCan: key.noCan === true, running: false, walkM: null };
+  const pose: PoseNow = { a: key, b: null, mix: 0, tw: key.tw, lean: key.lean, hd: key.hd, hx: key.hx, w: key.w, kick: 0, item: null, noCan: key.noCan === true, running: false, walkM: null, walkDir: 0 };
   drawSurvivor(g, fam === "down" ? W * 0.5 : W * 0.37, H / 2, 0, pose, { pxr: 60, li, weapon, take, t: 0, plain, hl, status: fam === "down" ? "downed" : "alive", downV: take });
   return cv;
 }
@@ -809,6 +833,111 @@ function drawer(): HTMLElement {
   return box;
 }
 
+
+/* ================================================================================================
+ * Layer order (z): the table, per pose, Now, and zoomed contact pairs with cyan on the upper element
+ * ================================================================================================ */
+const ZWORD: Readonly<Record<string, string>> = { under: "under the weapon", over: "over the weapon", top: "over the torso" };
+function layerSection(): HTMLElement {
+  const box = el("section", { class: "card", id: "layers" });
+  box.append(el("h3", {}, "Layer order <small>bottom → top, seen from straight above</small>"));
+  const t1 = el("div", { class: "tblw" });
+  t1.innerHTML = `<table class="tbl"><tr><th>#</th><th>Layer</th><th>Place</th><th>Why (what physically lies on what)</th></tr>${LAYER_TABLE.map((r, i) => `<tr><td>${i + 1}</td><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table>`;
+  box.append(t1);
+  box.append(el("h4", {}, "Per family and pose key (take A; B keys share their family's rule)"));
+  const rows: string[] = [];
+  const fams: (Family | "down")[] = ["pistol", "smg", "rifle", "machete", "axe", "chainsaw", "flame_ft", "flame_gt", "launcher", "down"];
+  for (const f of fams) {
+    const keys = f === "down" ? DOWN_KEYS : KEYS[f];
+    const cells = keys.map((k) => `<b>${k.id}</b>: weapon ${weaponZ(f, k) === "over" ? "over" : "under"} the torso · L ${ZWORD[zOf(f, k, "L")]} · R ${ZWORD[zOf(f, k, "R")]}`).join("<br>");
+    rows.push(`<tr><td><b>${f === "down" ? "Downed" : CARDS.find((c) => c.fam === f)?.title ?? f}</b></td><td>${cells}</td><td>${Z_WHY[f]}</td></tr>`);
+  }
+  const t2 = el("div", { class: "tblw" });
+  t2.innerHTML = `<table class="tbl"><tr><th>Pose set</th><th>Order per key</th><th>Reason</th></tr>${rows.join("")}</table>`;
+  box.append(t2);
+  box.append(el("p", {}, "<b>Build effect:</b> a key whose two arms sit on different sides of the weapon bakes two arms pictures (under / over); the view draws torso → arms under → weapon → arms over → arms over the torso → head (shoulder weapons), or arms under → weapon → arms over → torso → … (hip weapons). The weapon picture stays one shared sprite between them."));
+  return box;
+}
+/** One zoomed crop around a body point (r), from a composed still with the inspector on `hl`. */
+function pairCrop(fam: Family | "down", key: Key, li: number, weapon: string, hl: Elem, at: readonly [number, number], label: string, upper: string): HTMLElement {
+  const PX = 90;
+  const W = 120;
+  const big = make(PX * 6 * DPR, PX * 6 * DPR);
+  const g = big.getContext("2d")!;
+  g.scale(DPR, DPR);
+  g.fillStyle = "#1a1f24";
+  g.fillRect(0, 0, PX * 6, PX * 6);
+  const pose: PoseNow = { a: key, b: null, mix: 0, tw: key.tw, lean: key.lean, hd: key.hd, hx: key.hx, w: key.w, kick: 0, item: null, noCan: key.noCan === true, running: false, walkM: null, walkDir: 0 };
+  const cx = PX * 3;
+  const cy = PX * 3;
+  drawSurvivor(g, cx, cy, 0, pose, { pxr: PX, li, weapon, take: "A", t: 0, plain: true, hl, status: fam === "down" ? "downed" : "alive", downV: "A" });
+  const cv = make(W * DPR, W * DPR);
+  cv.style.width = `${W}px`;
+  const cg = cv.getContext("2d")!;
+  const sx = (cx + at[0] * PX - W / 2) * DPR;
+  const sy = (cy + at[1] * PX - W / 2) * DPR;
+  cg.drawImage(big, sx, sy, W * DPR, W * DPR, 0, 0, W * DPR, W * DPR);
+  const f = el("figure", { class: "pair" });
+  f.append(cv, el("figcaption", {}, `${label}<br><span>cyan = ${upper} (upper)</span>`));
+  return f;
+}
+function pairsDrawer(): HTMLElement {
+  const box = el("details", { class: "card", id: "pairs" });
+  box.append(el("summary", {}, "<b>Contact pairs, zoomed</b>: hand / weapon, weapon / torso, arm / torso, raised arm / head for every pose key; the upper element in cyan"));
+  const st = { fam: "rifle" as Family | "down", li: 0 };
+  const ctrl = el("div", { class: "ctrl" });
+  const body = el("div");
+  box.append(ctrl, body);
+  const famSel = el("select", { "aria-label": "Pose set" }) as HTMLSelectElement;
+  for (const c of CARDS) famSel.append(el("option", { value: c.fam }, c.title));
+  famSel.append(el("option", { value: "down" }, "Downed"));
+  famSel.value = st.fam;
+  const draw = (): void => {
+    body.replaceChildren();
+    const fam = st.fam;
+    const weapon = fam === "down" ? "assault_rifle" : ((CARDS.find((c) => c.fam === fam)?.weapons[0] as string) ?? "pistol");
+    const keys = fam === "down" ? DOWN_KEYS : KEYS[fam];
+    for (const k of keys) {
+      const row = el("div", { class: "pairs" });
+      row.append(el("div", { class: "pk" }, `<b>${k.id}</b><br>${k.note}`));
+      if (fam === "down") {
+        const hL = handAt(k, k.L);
+        const hR = handAt(k, k.R);
+        row.append(pairCrop(fam, k, st.li, weapon, "handL", [hL[0] - 0.28, hL[1]], "wound hand / body", "hand"));
+        row.append(pairCrop(fam, k, st.li, weapon, "handR", [hR[0] - 0.28, hR[1]], "raised hand / body", "hand"));
+        row.append(pairCrop(fam, k, st.li, weapon, "head", [-0.5, 0], "head / body", "head"));
+        row.append(pairCrop(fam, k, st.li, weapon, "torso", [-0.2, 0.95], "body / weapon on the ground", "body"));
+      } else {
+        const wOver = weaponZ(fam, k) === "over";
+        for (const side of ["R", "L"] as const) {
+          const h = handAt(k, side === "L" ? k.L : k.R);
+          const z = zOf(fam, k, side);
+          const upHand = z !== "under";
+          row.append(pairCrop(fam, k, st.li, weapon, upHand ? (side === "L" ? "handL" : "handR") : "weapon", h, `${side === "L" ? "support" : "trigger / firing"} hand / weapon: ${ZWORD[z]}`, upHand ? "hand" : "weapon"));
+        }
+        row.append(pairCrop(fam, k, st.li, weapon, wOver ? "weapon" : "torso", [0.62 + k.lean, 0.1], `weapon / torso: weapon ${wOver ? "over" : "under"}`, wOver ? "weapon" : "torso"));
+        const sR: [number, number] = [-0.02 * Math.cos(k.tw) - 0.58 * Math.sin(k.tw) + k.lean, -0.02 * Math.sin(k.tw) + 0.58 * Math.cos(k.tw)];
+        row.append(pairCrop(fam, k, st.li, weapon, "torso", sR, "arm / torso at the shoulder: under the jacket", "torso"));
+        row.append(pairCrop(fam, k, st.li, weapon, "head", [0.12 + k.lean + k.hx, 0], "head / weapon and arms", "head"));
+      }
+      body.append(row);
+    }
+  };
+  famSel.onchange = (): void => {
+    st.fam = famSel.value as Family | "down";
+    draw();
+  };
+  ctrl.append(famSel, lookButtons((i) => { st.li = i; draw(); }, () => st.li));
+  let built = false;
+  box.addEventListener("toggle", () => {
+    if (box.open && !built) {
+      built = true;
+      draw();
+    }
+  });
+  return box;
+}
+
 /* ================================================================================================
  * Numbers
  * ================================================================================================ */
@@ -862,15 +991,15 @@ function numbers(): HTMLElement {
     rows.push(`<tr><td>Shared (once): ${shared.length} pictures (11 weapons + running saw + torch without canister + tanks + 6 items + shoe)</td><td>—</td><td>${sms.toFixed(0)}</td><td>—</td></tr></table>`);
     const mb = (sheetW * sheetH * 4) / 1048576;
     rows.push(`<ul class="finds">
-<li><b>Per look:</b> ${lookFrames} pictures if every family were baked; <b>${body.length + KEYS.pistol.length + dp.length}</b> at the start (body, the pistol's ${KEYS.pistol.length} keys, the downed set); a buy adds its family (2–6 keys). Relight measured here: <b>${(all / lookFrames).toFixed(1)} ms</b> per picture on average (main thread, 1×); in the game this runs in the worker, so it costs no frame time.</li>
+<li><b>Per look:</b> ${lookFrames} pictures if every family were baked; <b>${body.length + (famStats[0]?.frames ?? 0) + dp.length}</b> at the start (body, the pistol's ${famStats[0]?.frames ?? 0} arms pictures, the downed set); a buy adds its family (2–6 keys). Relight measured here: <b>${(all / lookFrames).toFixed(1)} ms</b> per picture on average (main thread, 1×); in the game this runs in the worker, so it costs no frame time.</li>
 <li><b>Landing</b> (the main-thread part, 9.13's B18 path): one picture's pixels into the player's sheet + one texture upload of that sheet. A ${sheetW} × ${sheetH} sheet is ${mb.toFixed(1)} MB per upload; measured below. One picture per frame, as 7.9 / 9.13.</li>
-<li><b>Memory, 4 players:</b> ${(4 * mb).toFixed(1)} MB of sheets (RGBA) if all families were baked for all 4; realistic (pistol + 1 bought family + downed): ≈ ${((4 * mb * (body.length + 4 + dp.length + 6)) / lookFrames).toFixed(1)} MB. Today's two body frames: 4 × 2 × 184² × 4 = ${((4 * 2 * 184 * 184 * 4) / 1048576).toFixed(1)} MB.</li>
-<li><b>Full bake of the group:</b> 4 players × the start set ≈ ${((4 * (body.length + KEYS.pistol.length + dp.length) * all) / lookFrames / 1000).toFixed(1)} s at 1× in the worker (× ≈ 2–3 at 4×), on top of 9.13's 13.7 s at 4×: the bodies already jump the queue; poses land after them.</li>
+<li><b>Memory, 4 players:</b> ${(4 * mb).toFixed(1)} MB of sheets (RGBA) if all families were baked for all 4; realistic (pistol + 1 bought family + downed): ≈ ${((4 * mb * (body.length + (famStats[0]?.frames ?? 0) + dp.length + (famStats[1]?.frames ?? 0))) / lookFrames).toFixed(1)} MB. Today's two body frames: 4 × 2 × 184² × 4 = ${((4 * 2 * 184 * 184 * 4) / 1048576).toFixed(1)} MB.</li>
+<li><b>Full bake of the group:</b> 4 players × the start set ≈ ${((4 * (body.length + (famStats[0]?.frames ?? 0) + dp.length) * all) / lookFrames / 1000).toFixed(1)} s at 1× in the worker (× ≈ 2–3 at 4×), on top of 9.13's 13.7 s at 4×: the bodies already jump the queue; poses land after them.</li>
 <li><b>Relight times by kind</b> (this machine): ${allTimes.join(" · ")}.</li></ul>`);
     // landing proxy: putImageData of one arms picture into a sheet + a WebGL upload of the sheet
     const sheet = make(sheetW, sheetH);
     const sg = sheet.getContext("2d")!;
-    const one = armsPic(0, "rifle", "A", KEYS.rifle[0] as Key).base;
+    const one = (armsPics(0, "rifle", "A", KEYS.rifle[0] as Key)[0] as { base: HTMLCanvasElement }).base;
     const px = one.getContext("2d")!.getImageData(0, 0, one.width, one.height);
     const glc = make(4, 4).getContext("webgl");
     const lands: number[] = [];
@@ -918,6 +1047,7 @@ function boot(): void {
     f.append(nightStill(3, take, 2), el("figcaption", {}, `Stage 3 · ${take === "Now" ? "Now" : "Take A"} · 2× (game size × 2)`));
     nz.append(f);
   }
+  $("layers-slot").append(layerSection(), pairsDrawer());
   $("drawer-slot").append(drawer());
   $("numbers-slot").append(numbers());
   const pp = $("pause");
