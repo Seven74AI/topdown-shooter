@@ -71,7 +71,7 @@ per metre (police 96). Boss: 36 px per metre (252 px = 7 m).
 **Plain atlas `atlas_characters`** (code, 2048 × 728, 60 frames; fallback and Story 7.8's digest pin):
 
 | Frames | Count | Size (px) |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | `zombie_walker_a`–`d` | 4 | 106 × 106 |
 | `zombie_runner_a`–`b` | 2 | 102 × 102 |
 | `zombie_crawler_a`–`b` | 2 | 119 × 119 |
@@ -105,7 +105,7 @@ Pipeline: bake worker (`charactersBakeWorker.ts`, `charRelight.ts`), caps `maxCh
 ### 3.2 Behemoth (group 5)
 
 | Atlas | Pipeline | Frames |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | `boss_atlas` (plain, 2036 × 2036) | code | 4 looks × 16 body frames `boss_bh<1–4>_<pose>` = 64; 4 looks × 2 outline frames `boss_bh<n>_outline_a/b` (2036 × 256); each 252 × 252 |
 | `boss_fx` (848 × 260) | code | `boss_decal_crack_a` 256, `boss_chunk_road_a` / `rubble_a` / `car_a` 64, `boss_decal_crater_a` 128, `boss_mark_crash_a` 256 |
 | `boss_eyes` | code | `boss_eye_calm`, `boss_eye_enraged` |
@@ -121,7 +121,7 @@ Generators: `behemothArt.ts` (take C), `bossFrames.ts`, `bossAtlas.ts`, `bossRel
 `atlas_buildings` and three wall sheets (`atlas_buildings_wood`, `_reinforced`, `_metal`), worker relight, 96 px/m. Sheet sizes (computed): 736 × 196, 3 × 1716 × 276 (6.0 MB RGBA computed).
 
 | Frames | Count | Size (px) |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | `building_wall_<wood\|reinforced\|metal>out<0\|1>`, `...in<0\|1>` (front outside / inside, 2 × 1 m) | 12 | 192 × 96 |
 | `building_wall_<style>sidee<0\|1>`, `...sidew<0\|1>` (side, braces east / west, 1 × 2.8 m) | 12 | 96 × 269 |
 | `building_wall_<style>cnw0`, `cne0`, `csw0`, `cse0` (corner pieces, 1.4 × 2 m) | 12 | 134 × 192 |
@@ -141,7 +141,7 @@ Decay layer groups: wear is tint + bar; no per-stage frames.
 `streetProps.webp`, 2032 × 536, 26 frames, lossless; `pxPerM` props 64, police 96; `lamps` lists lamp spots per police frame.
 
 | Frames | Count | Size (px) |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | `vehicle_car_a`–`e` (real sedan body, 5 colours) | 5 | 288 × 128 |
 | `vehicle_carburnt_a`–`e` (burnt, no rust) | 5 | 288 × 128 |
 | `vehicle_bus_a` | 1 | 640 × 160 |
@@ -237,7 +237,7 @@ Pipeline for 9.2: static art as a pre-rendered atlas (9.14 way), animated or lit
 Rule: first pick = base look, second = upgrade / skin look; kept variants stay in the code.
 
 | Id | What | Where in code |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | **P4** | Spitter (gaunt, pustules, acid trail) | `city/spitterArt.ts`, `spriteArt.ts › drawZombie`, `charactersFrames.ts` |
 | **BR1–BR5** | Brute, five looks as random per-Brute variants | `city/bruteArt.ts`, frames `zombie_brute_a–e` |
 | **BL1–BL5** | Bloater, five looks | `city/bloaterArt.ts`, `bloaterFxArt.ts`, `charBloaterFx.ts` (veins, sacs: every look) |
