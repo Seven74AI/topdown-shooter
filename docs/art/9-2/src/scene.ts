@@ -113,7 +113,10 @@ function drawFires(g: CanvasRenderingContext2D, stage: number, r: Region, ppm: n
 export function shot(stage: number, which: "now" | "A", s: Shot, opts: TakeOpts, ppm = GAME_PPM, layers = true, collision = false): HTMLCanvasElement {
   const wM = SCREEN.w / ppm;
   const hM = SCREEN.h / ppm;
-  const r: Region = { x0: s.cx - wM / 2, y0: s.cy - hM / 2, w: wM, h: hM };
+  // the game camera stays inside the map (its bounds are the map's)
+  const cx = Math.min(48 - wM / 2, Math.max(wM / 2, s.cx));
+  const cy = Math.min(32 - hM / 2, Math.max(hM / 2, s.cy));
+  const r: Region = { x0: cx - wM / 2, y0: cy - hM / 2, w: wM, h: hM };
   // the game bakes at 42 px/m and the camera scales it (≥ 1 m of margin so the scale has edges)
   const bakeR: Region = { x0: Math.floor(r.x0) - 1, y0: Math.floor(r.y0) - 1, w: Math.ceil(wM) + 3, h: Math.ceil(hM) + 3 };
   const bppm = Math.min(BAKE_PPM, Math.max(ppm, 21));

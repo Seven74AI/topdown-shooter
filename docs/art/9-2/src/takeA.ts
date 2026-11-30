@@ -122,8 +122,8 @@ function crack(g: G, pts: readonly number[], w0: number, opts: { sealed?: boolea
     // crack sealant: a glossy black band ~4–6 cm wide over the crack, with a soft sheen on its upper-left edge
     // overband sealant: a flat squeegeed band, wider and softer than the crack, matte dry / glossy wet
     for (let i = 1; i < n; i++) {
-      const wv = 0.045 + 0.025 * Math.sin(i * 1.7 + pts[0]!) + w0;
-      g.strokeStyle = opts.wet ? "rgba(7,8,10,0.62)" : "rgba(10,10,12,0.42)";
+      const wv = 0.05 + 0.03 * Math.sin(i * 1.7 + pts[0]!) + w0;
+      g.strokeStyle = opts.wet ? "rgba(7,8,10,0.72)" : "rgba(10,10,12,0.58)";
       g.lineWidth = Math.max(PX, wv);
       g.beginPath();
       g.moveTo(pts[(i - 1) * 2]!, pts[(i - 1) * 2 + 1]!);
@@ -140,15 +140,33 @@ function crack(g: G, pts: readonly number[], w0: number, opts: { sealed?: boolea
     }
     if (open <= 0) return;
   }
-  const W = w0 * (1 + open * 1.6);
+  const W = w0 * (1 + open * 1.8);
+  const R = mulberry(((pts[0]! * 1000) | 0) ^ ((pts[1]! * 777) | 0));
+  if (open > 0) {
+    // raveling: the aggregate loosened along an open crack, a lighter rough band 3× its width
+    g.strokeStyle = opts.wet ? "rgba(70,72,74,0.28)" : "rgba(98,95,89,0.24)";
+    for (let i = 1; i < n; i++) {
+      g.lineWidth = Math.max(PX, W * (2.4 + 1.6 * R()));
+      g.beginPath();
+      g.moveTo(pts[(i - 1) * 2]!, pts[(i - 1) * 2 + 1]!);
+      g.lineTo(pts[i * 2]!, pts[i * 2 + 1]!);
+      g.stroke();
+    }
+  }
+  // the lit lip (upper-left wall catches the key light), then the dark core, its width wandering
+  const widths: number[] = [];
+  for (let i = 1; i < n; i++) {
+    const t = i / (n - 1);
+    const taper = 1 - Math.pow(Math.abs(t - 0.45) * 1.7, 2) * 0.8;
+    widths.push(Math.max(PX * 0.7, W * Math.max(0.25, taper) * (0.6 + 0.8 * R())));
+  }
   for (const [ox, oy, col, k] of [
-    [-1.1, -1.1, "rgba(170,166,158,0.20)", 1.15],
-    [0, 0, opts.wet ? "rgba(3,4,6,0.95)" : "rgba(5,5,6,0.9)", 1],
+    [-1, -1, open > 0 ? "rgba(178,172,162,0.22)" : "rgba(170,166,158,0.12)", 0.9],
+    [0, 0, opts.wet ? "rgba(3,4,6,0.95)" : open > 0 ? "rgba(5,5,6,0.92)" : "rgba(8,8,9,0.6)", 1],
   ] as const) {
     g.strokeStyle = col;
     for (let i = 1; i < n; i++) {
-      const t = i / (n - 1);
-      g.lineWidth = Math.max(PX * 0.7, W * k * (1 - 0.75 * Math.abs(t - 0.45) * 1.5));
+      g.lineWidth = widths[i - 1]! * k;
       g.beginPath();
       g.moveTo(pts[(i - 1) * 2]! + ox * PX, pts[(i - 1) * 2 + 1]! + oy * PX);
       g.lineTo(pts[i * 2]! + ox * PX, pts[i * 2 + 1]! + oy * PX);
@@ -156,18 +174,22 @@ function crack(g: G, pts: readonly number[], w0: number, opts: { sealed?: boolea
     }
   }
   if (open > 0.4) {
-    // spalled edges: a few chipped flakes along the open crack, gravel inside
-    const R = mulberry((pts[0]! * 1000) | 0);
-    for (let i = 0; i < n; i += 2) {
+    // spalled flakes along the edges and loose chips in and beside the crack
+    for (let i = 0; i < n; i++) {
+      if (R() > 0.55) continue;
       const x = pts[i * 2]!;
       const y = pts[i * 2 + 1]!;
-      g.fillStyle = "rgba(0,0,0,0.5)";
+      const side = R() < 0.5 ? -1 : 1;
+      const fx = x + side * W * 1.2;
+      const fy = y - side * W * 0.8;
+      g.fillStyle = "rgba(0,0,0,0.45)";
       g.beginPath();
-      g.ellipse(x + 0.01, y + 0.012, W * 1.2, W * 0.7, R() * 3, 0, TAU);
+      g.ellipse(fx + 0.008, fy + 0.01, W * 1.4, W * 0.8, R() * 3, 0, TAU);
       g.fill();
-      const v = 70 + R() * 40;
-      g.fillStyle = rgba(v, v - 2, v - 5, 0.7);
-      g.fillRect(x + (R() - 0.5) * W * 2, y + (R() - 0.5) * W * 2, Math.max(PX, 0.02), Math.max(PX, 0.016));
+      const v = 62 + R() * 38;
+      g.fillStyle = rgba(v, v - 2, v - 6, 0.8);
+      const s2 = Math.max(PX, 0.012 + R() * 0.02);
+      g.fillRect(x + (R() - 0.5) * W * 3, y + (R() - 0.5) * W * 3, s2, s2 * 0.8);
     }
   }
 }
@@ -1547,25 +1569,55 @@ function litter(g: G, x: number, y: number, w: number, h: number, seed: number, 
   }
 }
 
+/** Ruins (stage 4+): masonry fallen flat on the ground (a spill prop): chunks of the run's material, its mud. */
+function masonry(g: G, x: number, y: number, w: number, h: number, seed: number, mat: number, k: number): void {
+  const R = mulberry(seed);
+  const cols = mat === 1 ? ["#7b3f2c", "#8a4a33", "#6a3424", "#94553a"] : mat === 3 ? ["#2b2725", "#36302c", "#3e3631"] : ["#8f8b82", "#7d7a72", "#a09b90", "#6c6962"];
+  softBlob(g, x + w / 2, y + h / 2, w * 0.8, h * 0.8, "118,112,102", 0.22 * k, 0);
+  const n = Math.round(w * h * 60 * k);
+  for (let i = 0; i < n; i++) {
+    const px = x + w / 2 + (R() - 0.5) * w * (0.6 + R() * 0.8);
+    const py = y + h / 2 + (R() - 0.5) * h * (0.6 + R() * 0.8);
+    const s2 = 0.04 + Math.pow(R(), 2) * 0.16;
+    g.save();
+    g.translate(px, py);
+    g.rotate(R() * TAU);
+    g.fillStyle = "rgba(0,0,0,0.5)";
+    g.fillRect(-s2 / 2 + 0.025, -s2 * 0.35 + 0.035, s2, s2 * 0.7);
+    g.fillStyle = cols[(R() * cols.length) | 0]!;
+    g.fillRect(-s2 / 2, -s2 * 0.35, s2, s2 * 0.7);
+    g.fillStyle = "rgba(255,255,255,0.14)";
+    g.fillRect(-s2 / 2, -s2 * 0.35, s2, s2 * 0.14);
+    g.restore();
+  }
+}
+
 /** Ruins (stage 4+): where masonry hit the street: star cracks from the impact, chips, mud fanning downhill (rain). */
 function impact(g: G, x: number, y: number, rad: number, seed: number): void {
   const R = mulberry(seed);
-  softBlob(g, x, y, rad * 1.3, rad * 1.0, "120,114,104", 0.22, R() * 3);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * TAU + R() * 0.5;
-    crack(g, crackPath(R, x + Math.cos(a) * rad * 0.3, y + Math.sin(a) * rad * 0.3, a, rad * (0.8 + R() * 1.2), 0.1), 0.02, { open: 0.8, wet: true });
+  // masonry dust turned to mud by the rain, fanning downhill (toward the nearest gutter)
+  softBlob(g, x, y, rad * 1.4, rad * 1.0, "118,112,102", 0.24, R() * 3);
+  // the crushed zone where the blocks landed: a rough darker patch, broken into plates
+  noisyBlob(g, x, y, rad * 0.55, rad * 0.42, seed, 0.35);
+  g.fillStyle = "rgba(10,10,11,0.35)";
+  g.fill();
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + R() * 0.6;
+    crack(g, crackPath(R, x + Math.cos(a) * rad * 0.45, y + Math.sin(a) * rad * 0.35, a + (R() - 0.5) * 0.6, rad * (0.35 + R() * 0.7), 0.08), 0.016, { open: 0.8, wet: true });
   }
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 46; i++) {
     const a = R() * TAU;
-    const d = rad * (0.4 + Math.pow(R(), 0.7) * 1.5);
-    const s = 0.02 + R() * 0.05;
+    const d = rad * (0.2 + Math.pow(R(), 0.8) * 1.3);
+    const s2 = 0.02 + R() * (d < rad * 0.6 ? 0.07 : 0.035);
     const px = x + Math.cos(a) * d;
-    const py = y + Math.sin(a) * d;
+    const py = y + Math.sin(a) * d * 0.8;
     g.fillStyle = "rgba(0,0,0,0.5)";
-    g.fillRect(px + 0.015, py + 0.015, s, s * 0.8);
-    const v = 75 + R() * 50;
+    g.fillRect(px + 0.015, py + 0.018, s2, s2 * 0.8);
+    const v = 70 + R() * 50;
     g.fillStyle = rgba(v, v - 3, v - 8, 0.95);
-    g.fillRect(px, py, s, s * 0.8);
+    g.fillRect(px, py, s2, s2 * 0.8);
+    g.fillStyle = "rgba(255,255,255,0.12)";
+    g.fillRect(px, py, s2, s2 * 0.2);
   }
 }
 
@@ -1768,7 +1820,13 @@ export function renderTake(stage: number, r: Region, ppm: number, o: TakeOpts = 
     }
     for (const p of stageProps(stage)) {
       if (p.kind === "fallen_lamp") continue;
-      litter(g, p.minX, p.minY, p.maxX - p.minX, p.maxY - p.minY, nameSeed(p.name), stage >= 3);
+      const w = p.maxX - p.minX;
+      const hh = p.maxY - p.minY;
+      if (stage >= 4 && p.kind === "spill") masonry(g, p.minX, p.minY, w, hh, nameSeed(p.name), view.ruinsLook, 1);
+      else if (stage >= 4) {
+        masonry(g, p.minX, p.minY, w, hh, nameSeed(p.name), view.ruinsLook, 0.5);
+        litter(g, p.minX + w * 0.2, p.minY + hh * 0.2, w * 0.6, hh * 0.6, nameSeed(p.name) + 1, true);
+      } else litter(g, p.minX, p.minY, w, hh, nameSeed(p.name), stage >= 3);
     }
     if (stage >= 5 && view.collapseStyle === 3) for (const [x, y, rx, ry] of D.floodPuddles) flood(g, x, y, rx, ry);
     if (stage >= 5 && view.collapseStyle === 2) ashFilm(g, r);

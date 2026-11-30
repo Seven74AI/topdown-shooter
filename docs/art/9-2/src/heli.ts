@@ -344,28 +344,29 @@ function drawRotorTake(g: G): void {
   g.fill();
   for (let i = 0; i < 4; i++) {
     const a0 = (i * Math.PI) / 2;
-    // the blur wedge trails 40° behind the blade (spin is clockwise on screen = +angle)
-    const steps = 14;
+    // the blade smeared over the last 1/60 s and more: a sector fading 55° behind it (clockwise spin = +angle)
+    const steps = 22;
     for (let k = steps; k >= 0; k--) {
-      const a = a0 - (k / steps) * 0.7;
-      const al = 0.55 * Math.pow(1 - k / steps, 2.2) + 0.03;
+      const a = a0 - (k / steps) * 0.95;
+      const al = 0.3 * Math.pow(1 - k / steps, 1.8) + 0.018;
       g.save();
       g.rotate(a);
-      g.fillStyle = `rgba(22,24,26,${al.toFixed(3)})`;
+      g.fillStyle = `rgba(20,22,24,${al.toFixed(3)})`;
       g.beginPath();
-      g.moveTo(0.2, -0.06);
-      g.lineTo(R - 0.06, -0.09);
-      g.lineTo(R - 0.06, 0.09);
-      g.lineTo(0.2, 0.06);
+      g.moveTo(0.22, -0.05);
+      g.lineTo(R - 0.06, -0.085);
+      g.lineTo(R - 0.06, 0.085);
+      g.lineTo(0.22, 0.05);
       g.closePath();
       g.fill();
       g.restore();
     }
-    g.save();
-    g.rotate(a0);
-    g.fillStyle = "rgba(225,228,232,0.35)"; // the painted tip (seen as a faint ring when spinning)
-    g.fillRect(R - 0.3, -0.09, 0.24, 0.18);
-    g.restore();
+    // the painted tip trails into an arc of the tip ring
+    g.strokeStyle = "rgba(225,228,232,0.16)";
+    g.lineWidth = 0.14;
+    g.beginPath();
+    g.arc(0, 0, R - 0.16, a0 - 0.8, a0);
+    g.stroke();
   }
   const hg = g.createRadialGradient(-0.06, -0.08, 0.02, 0, 0, 0.26);
   hg.addColorStop(0, "#5a5d60");
@@ -607,8 +608,8 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
       g.drawImage(nf!.beam, bx - R, by - R, 2 * R, 2 * R);
     } else {
       const gr = g.createRadialGradient(bx, by, 0, bx, by, R);
-      gr.addColorStop(0, `rgba(235,242,255,${(0.2 * h.alpha).toFixed(3)})`);
-      gr.addColorStop(0.62, `rgba(235,242,255,${(0.16 * h.alpha).toFixed(3)})`);
+      gr.addColorStop(0, `rgba(235,242,255,${(0.19 * h.alpha).toFixed(3)})`);
+      gr.addColorStop(0.62, `rgba(235,242,255,${(0.15 * h.alpha).toFixed(3)})`);
       gr.addColorStop(1, "rgba(235,242,255,0)");
       g.fillStyle = gr;
       g.fillRect(bx - R, by - R, 2 * R, 2 * R);
@@ -620,22 +621,22 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
       g.translate(nx, ny);
       g.rotate(ang);
       const bg = g.createLinearGradient(0, 0, len, 0);
-      bg.addColorStop(0, `rgba(235,242,255,${(0.16 * h.alpha).toFixed(3)})`);
-      bg.addColorStop(1, `rgba(235,242,255,${(0.04 * h.alpha).toFixed(3)})`);
+      bg.addColorStop(0, `rgba(235,242,255,${(0.07 * h.alpha).toFixed(3)})`);
+      bg.addColorStop(1, `rgba(235,242,255,${(0.015 * h.alpha).toFixed(3)})`);
       g.fillStyle = bg;
       g.beginPath();
       g.moveTo(0, -0.08 * ppm);
-      g.lineTo(len, -R * 0.75);
-      g.lineTo(len, R * 0.75);
+      g.lineTo(len, -R * 0.55);
+      g.lineTo(len, R * 0.55);
       g.lineTo(0, 0.08 * ppm);
       g.closePath();
       g.fill();
       if (wet) {
         // rain streaks catching the beam
-        for (let i = 0; i < 26; i++) {
+        for (let i = 0; i < 16; i++) {
           const u = ((i * 0.618 + m.t * 0.9) % 1) * len;
-          const v = ((i * 0.37) % 1 - 0.5) * (0.16 * ppm + (R * 1.5 * u) / len);
-          g.fillStyle = `rgba(230,238,250,${(0.35 * h.alpha).toFixed(3)})`;
+          const v = ((i * 0.37) % 1 - 0.5) * (0.16 * ppm + (R * 1.0 * u) / len);
+          g.fillStyle = `rgba(230,238,250,${(0.22 * h.alpha).toFixed(3)})`;
           g.fillRect(u, v, Math.max(1, 0.02 * ppm), Math.max(2, 0.22 * ppm));
         }
       }
@@ -826,8 +827,8 @@ function poseStill(t: number, take: HeliTake, crew: CrewTake, ppm = 64, w = 520,
   const m = momentAt(t);
   const g = cv.getContext("2d")!;
   const st = street(take, 64);
-  const cx = PAD.x + m.heli.dx * 0.6;
-  const cy = PAD.y + 0.9 + m.heli.dy * 0.5;
+  const cx = PAD.x + m.heli.dx;
+  const cy = PAD.y + 0.9 + m.heli.dy;
   const x0 = cx - w / ppm / 2;
   const y0 = cy - hgt / ppm / 2;
   g.drawImage(st, -x0 * ppm, -y0 * ppm, MAP.widthM * ppm, MAP.heightM * ppm);

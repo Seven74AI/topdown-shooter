@@ -148,7 +148,7 @@ export function asphalt(seed = 1, base = GROUND.asphalt, m = 6): Tile {
       const stone = sstep(0.56, 0.78, st);
       const sand = h2(Math.floor(u * m * TILE_PPM), Math.floor(v * m * TILE_PPM), seed + 99);
       o[0] = und * 0.004 + stone * 0.0035 + sand * 0.0006;
-      const lift = (mott - 0.5) * 10 + stone * 9 + (sand - 0.5) * 4;
+      const lift = (mott - 0.5) * 12 + (und - 0.5) * 12 + stone * 10 + (sand - 0.5) * 4;
       o[1] = r0 + lift;
       o[2] = g0 + lift;
       o[3] = b0 + lift * 1.04;

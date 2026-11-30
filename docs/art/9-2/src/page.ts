@@ -105,8 +105,8 @@ export const SHOTS: Shot[] = [
     ],
   },
   {
-    cx: 35,
-    cy: 24.2,
+    cx: 34,
+    cy: 22.6,
     actors: [
       { kind: "survivor", x: 33.4, y: 19.6, a: Math.PI / 2 },
       { kind: "survivor", x: 36.2, y: 19.2, a: Math.PI * 0.4 },
@@ -214,7 +214,7 @@ function closeCard(c: Close): HTMLElement {
   const wrap = h("div", { class: "card" }, h("h4", {}, c.title));
   const row = h("div", { class: "pair" });
   const lightSel = h("div", { class: "seg small" });
-  let lit = true;
+  let lit = false;
   let A: HTMLCanvasElement | null = null;
   let N: HTMLCanvasElement | null = null;
   const holderN = h("div", { class: "cell" }, h("div", { class: "tag" }, "Now"));
@@ -230,10 +230,10 @@ function closeCard(c: Close): HTMLElement {
     holderA.append(A);
   };
   for (const [k, label] of [
-    [true, "Night of the stage"],
     [false, "Material only (no night)"],
+    [true, "Night of the stage"],
   ] as const) {
-    const b = h("button", { class: k ? "on" : "" }, label);
+    const b = h("button", { class: k === lit ? "on" : "" }, label);
     b.onclick = (): void => {
       lit = k;
       lightSel.querySelectorAll("button").forEach((x) => x.classList.remove("on"));
