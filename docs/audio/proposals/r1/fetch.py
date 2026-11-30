@@ -110,7 +110,7 @@ for slot, s in SLOTS.items():
     chosen, cands = pick(slot, s)
     print(f"{slot}: {len(cands)} usable")
     manifest[slot] = []
-    for tag, r in zip("AB", chosen):
+    for tag, r in zip("AB", chosen[:2] if len(chosen) > 1 and chosen[0]["id"] != chosen[1]["id"] else chosen[:1] if len(chosen) == 1 else chosen[:2]):
         src = os.path.join(CACHE, f"{r['id']}.mp3")
         get(r["previews"]["preview-hq-mp3"], src)
         x = decode(src)

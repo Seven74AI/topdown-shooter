@@ -116,3 +116,39 @@ Every recording on `sounds-r1.html`. All are Creative Commons 0 (public domain d
 | survivor_help B | 422689 | help me!.wav | niamhd00145229 | CC0 1.0 | https://freesound.org/people/niamhd00145229/sounds/422689/ |
 | survivor_saved A | 618526 | Gasp of Relief | Jarebear1223 | CC0 1.0 | https://freesound.org/people/Jarebear1223/sounds/618526/ |
 | survivor_saved B | 429036 | Thank you (NPC, British Male) | theuncertainman | CC0 1.0 | https://freesound.org/people/theuncertainman/sounds/429036/ |
+| amb_collapse2 A | 686762 | abandoned building ext [smoketown] | cyntrix | CC0 1.0 | https://freesound.org/people/cyntrix/sounds/686762/ |
+| amb_collapse2 B | 112296 | desertwind1FINAL.wav | slugzilla | CC0 1.0 | https://freesound.org/people/slugzilla/sounds/112296/ |
+| flame2 A | 243763 | gas vuur dakwerken gasbrander luchtballon.wav | NickPeeters | CC0 1.0 | https://freesound.org/people/NickPeeters/sounds/243763/ |
+| flame2 B | 739475 | WD-40 quarter Full - Flame thrower jets | Sadiquecat | CC0 1.0 | https://freesound.org/people/Sadiquecat/sounds/739475/ |
+| torch2 A | 453408 | blowtorch light and run flame good detail on off2.flac | kyles | CC0 1.0 | https://freesound.org/people/kyles/sounds/453408/ |
+| torch2 B | 668375 | Blow Torch | adh.dreaming | CC0 1.0 | https://freesound.org/people/adh.dreaming/sounds/668375/ |
+| crawler2 A | 535762 | Repositioning a Body on Gritty Concrete | PostProdDog | CC0 1.0 | https://freesound.org/people/PostProdDog/sounds/535762/ |
+| crawler2 B | 481863 | R18-35-Drag Body Across Floor.wav | craigsmith | CC0 1.0 | https://freesound.org/people/craigsmith/sounds/481863/ |
+| rasp2 A | 276577 | Dragons Dying Breath | MickBoere | CC0 1.0 | https://freesound.org/people/MickBoere/sounds/276577/ |
+| rasp2 B | 169318 | Radiator Beast | scorpion67890 | CC0 1.0 | https://freesound.org/people/scorpion67890/sounds/169318/ |
+| brute_roar2 A | 315772 | dragon roar big angry.aiff | bevibeldesign | CC0 1.0 | https://freesound.org/people/bevibeldesign/sounds/315772/ |
+| brute_roar2 B | 144005 | Zombie Roar 5 | ArriGD | CC0 1.0 | https://freesound.org/people/ArriGD/sounds/144005/ |
+| brute_windup2 A | 442817 | Goblin Growl | qubodup | CC0 1.0 | https://freesound.org/people/qubodup/sounds/442817/ |
+| brute_windup2 B | 77636 | growl5.wav | lendrick | CC0 1.0 | https://freesound.org/people/lendrick/sounds/77636/ |
+| enrage2 A | 85568 | DRAGON_ROAR.wav | JoelAudio | CC0 1.0 | https://freesound.org/people/JoelAudio/sounds/85568/ |
+| enrage2 B | 429083 | Big Roar.wav | AnusProductions | CC0 1.0 | https://freesound.org/people/AnusProductions/sounds/429083/ |
+| heavy_step2 A | 458051 | Giant Walking Fast.wav | facklere | CC0 1.0 | https://freesound.org/people/facklere/sounds/458051/ |
+| heavy_step2 B | 719353 | Giant Monster Stomp | JoelEleven | CC0 1.0 | https://freesound.org/people/JoelEleven/sounds/719353/ |
+| slam2 A | 513694 | impact-stone-heavy.wav | kasparsj | CC0 1.0 | https://freesound.org/people/kasparsj/sounds/513694/ |
+| slam2 B | 825790 | DEEP UNDERGROUND BOOM | ROHHSADOTCOM | CC0 1.0 | https://freesound.org/people/ROHHSADOTCOM/sounds/825790/ |
+| crack2 A | 222521 | Cracking Earthquake (cracking soil, cracking stone) | uagadugu | CC0 1.0 | https://freesound.org/people/uagadugu/sounds/222521/ |
+| crack2 B | 391919 | PiedraDesmoronandose.wav | Trancox | CC0 1.0 | https://freesound.org/people/Trancox/sounds/391919/ |
+| rumble2 A | 258341 | Rumble · fade in 10s | unfa | CC0 1.0 | https://freesound.org/people/unfa/sounds/258341/ |
+| rumble2 B | 51097 | Sounds For Earthquakes - Radiator Metal Rumbling.wav | RutgerMuller | CC0 1.0 | https://freesound.org/people/RutgerMuller/sounds/51097/ |
+| stampede2 A | 210826 | Zombie Horde.mp3 | thegreatperson | CC0 1.0 | https://freesound.org/people/thegreatperson/sounds/210826/ |
+| stampede2 B | 669845 | Horde of Dragonkin or Zombies | SnowFightStudios | CC0 1.0 | https://freesound.org/people/SnowFightStudios/sounds/669845/ |
+| feet2 A | 612143 | Running.wav | kasjura | CC0 1.0 | https://freesound.org/people/kasjura/sounds/612143/ |
+| feet2 B | 612143 | Running.wav | kasjura | CC0 1.0 | https://freesound.org/people/kasjura/sounds/612143/ |
+| crate_land2 A | 500283 | Box Falling Down | danlucaz | CC0 1.0 | https://freesound.org/people/danlucaz/sounds/500283/ |
+| crate_land2 B | 339363 | drop07.wav | newagesoup | CC0 1.0 | https://freesound.org/people/newagesoup/sounds/339363/ |
+| survivor_help2 A | 529115 | help me | Feed_ | CC0 1.0 | https://freesound.org/people/Feed_/sounds/529115/ |
+| survivor_help2 B | 539276 | HELP HELP ME. | Legnalegna55 | CC0 1.0 | https://freesound.org/people/Legnalegna55/sounds/539276/ |
+| survivor_help3 A | 316648 | yell kid male help help.aiff | bevibeldesign | CC0 1.0 | https://freesound.org/people/bevibeldesign/sounds/316648/ |
+| survivor_saved2 A | 429036 | Thank you (NPC, British Male) | theuncertainman | CC0 1.0 | https://freesound.org/people/theuncertainman/sounds/429036/ |
+| survivor_saved2 B | 624079 | THANK YOU (ANNE).mp3 | DjHamSammich | CC0 1.0 | https://freesound.org/people/DjHamSammich/sounds/624079/ |
+| survivor_saved3 A | 564943 | Why, thank you!.wav | Anzbot | CC0 1.0 | https://freesound.org/people/Anzbot/sounds/564943/ |

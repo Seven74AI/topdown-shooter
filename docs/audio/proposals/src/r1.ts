@@ -7,7 +7,7 @@ import { ZOMBIE_SOUNDS } from "./zombies";
 import { NOW } from "./now";
 import { gain, type Ctx } from "./dsp";
 import { SR, rainFor, takeLoop, rainLoop, type Loop, type Stage } from "./ambienceTakes";
-import { MAN, R1, STAGE_PARTS, allFiles, load, loadAll, stageAmbience, walkerVoice, type Cand } from "./r1sounds";
+import { MAN, PICKED, R1, R2, STAGE_PARTS, allFiles, load, loadAll, pickClip, recFor, rowCodes, stageAmbience, walkerVoice, type Cand } from "./r1sounds";
 import LEVELS_R1 from "../levels-r1.json";
 
 const LR = LEVELS_R1 as { gain: Record<string, number>; stats: Record<string, { peak: number; rms: number }>; amb?: Record<string, { peak: number; rms: number }>; busy?: Record<string, BusyStats>; bytes?: number };
@@ -19,9 +19,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&
 
 // ---------------- R1 cues (normalized to the v1 targets) ----------------
 function r1cue(c: Ctx, into: AudioNode, k: Cand, id: string, t: number, seed: number): boolean {
-  const r = R1[id];
-  if (!r) return false;
-  r.rec(c, gain(c, into, LR.gain["R" + k + ":" + id] ?? 0.5), t, k, seed);
+  const rec = recFor(id, k);
+  if (!rec) return false;
+  rec(c, gain(c, into, LR.gain["R" + k + ":" + id] ?? 0.5), t, k, seed);
   return true;
 }
 const walkerGain = (k: Cand) => (LR.gain["R" + k + ":walker"] ?? 0.5) * 1.6;
@@ -162,12 +162,13 @@ function stopAmbience(fadeS: number): void {
   amb = null;
   document.querySelectorAll("[data-amb].on").forEach((b) => b.classList.remove("on"));
 }
-type AmbTake = "Now" | "v1" | "RA" | "RB";
+type AmbTake = "Now" | "v1" | "RA" | "RB" | "RC" | "RD";
+const AMB_REDO: Record<string, boolean> = { collapse: true, collapse_ash: true };
 function stageFill(take: AmbTake, stage: Stage): (c: Ctx, into: AudioNode, t: number) => AudioBufferSourceNode[] {
   return (c, into, t) => {
     if (take === "Now") return [loopSource(c, nowLoop(stage), gain(c, into, NOW_AMB_GAIN), t, AMBIENCE_SYNTH_RATE)];
     if (take === "v1") { const out = [loopSource(c, takeLoop("AM1", stage), into, t, SR)]; const r = rainFor(stage); if (r) out.push(loopSource(c, rainLoop("RN2", r === "heavy"), into, t, SR)); return out; }
-    return stageAmbience(c, into, stage, take === "RA" ? "A" : "B", rainFor(stage), t);
+    return stageAmbience(c, into, stage, take.slice(1) as Cand, rainFor(stage), t);
   };
 }
 const stageFiles = (stage: Stage) => filesFor([...STAGE_PARTS[stage]!.parts.map((p) => p[0]), "rain_drizzle", "rain_heavy"]);
@@ -194,13 +195,20 @@ function sfxRow(id: string, title: string, what: string, v1: string): HTMLElemen
   const vb = playBtn("v1", false, v1);
   vb.addEventListener("click", () => { const g = engine(); const { g: n, t } = track(g.sfx, cueDur(id), vb); cue(g.c, n, v1, id, t, 1); setNow(`v1 ${v1} · ${title}`); });
   cells.push(cell(vb, measLine(v1 + ":" + id, LEVEL_DATA.stats)));
-  for (const k of ["A", "B"] as Cand[]) {
-    const b = playBtn("R" + k, false);
-    b.addEventListener("click", () => whenReady(filesFor(R1[id]!.slots), () => { const g = G as Graph; const { g: n, t } = track(g.sfx, cueDur(id) + 0.3, b); r1cue(g.c, n, k, id, t, Math.floor(Math.random() * 1e6)); setNow(`R${k} · ${title}`); }));
+  const codes = rowCodes(id);
+  for (const k of codes) {
+    const voice = id.startsWith("survivor_") && (k === "C" || k === "D" || k === "E") ? ({ C: "man", D: "woman", E: "child" } as Record<string, string>)[k] : "";
+    const b = playBtn("R" + k, false, voice);
+    b.addEventListener("click", () => whenReady(allFiles(), () => { const g = G as Graph; const { g: n, t } = track(g.sfx, cueDur(id) + 0.6, b); r1cue(g.c, n, k, id, t, Math.floor(Math.random() * 1e6)); setNow(`R${k} · ${title}`); }));
     cells.push(cell(b, measLine("R" + k + ":" + id, LR.stats)));
   }
-  const src = R1[id]!.slots.map((s) => MAN[s]!.map((x, i) => `${"AB"[i]}: “${esc(x.name.slice(0, 38))}”`).join(" · ")).join(" | ");
-  return row(title, `${what}<br><i>${esc(R1[id]!.how)}</i><br>${src}`, cells);
+  const names = (k: Cand, slots: string[]) => [...new Set(slots.map((sl) => pickClip(sl, k)?.name).filter(Boolean))].map((n) => "“" + esc((n as string).slice(0, 34)) + "”").join(" + ");
+  const r2 = R2[id];
+  const picked = PICKED[id] ? `<em class="pick">picked: ${PICKED[id]}</em>` : r2 ? `<em class="pick redo">round 2: find better</em>` : "";
+  const src = codes.map((k) => `R${k}: ${names(k, (k === "A" || k === "B" ? R1[id]!.slots : [...new Set(r2!.slots.map((x) => x.replace(/[23]$/, "")))]))}`).join(" · ");
+  const how = r2 ? `<i>R1: ${esc(R1[id]!.how)}</i><br><i>Round 2: ${esc(r2.how)}</i>` : `<i>${esc(R1[id]!.how)}</i>`;
+  const note = r2?.note ? `<br><b class="hear">What you should hear:</b> ${esc(r2.note)}` : "";
+  return row(title + picked, `${what}${note}<br>${how}<br>${src}`, cells);
 }
 const STAGES: { id: Stage; name: string }[] = [
   { id: "evening", name: "1 · Evening" }, { id: "panic", name: "2 · Panic" }, { id: "breakdown", name: "3 · Breakdown (new)" },
@@ -212,7 +220,7 @@ function ambBtn(take: AmbTake, stage: Stage, label: string): HTMLElement {
   b.addEventListener("click", () => {
     if (b.classList.contains("on")) { stopAmbience(1); setNow(""); return; }
     const go = () => { startAmb(stageFill(take, stage), `${take} · ${label} (loops; tap again to stop)`); document.querySelectorAll("[data-amb].on").forEach((x) => x.classList.remove("on")); b.classList.add("on"); };
-    if (take === "RA" || take === "RB") whenReady(stageFiles(stage), go); else { engine(); go(); }
+    if (take.startsWith("R")) whenReady(allFiles(), go); else { engine(); go(); }
   });
   return cell(b, measLine(take + ":" + stage, take === "Now" || take === "v1" ? LR.amb : LR.amb));
 }
@@ -251,7 +259,12 @@ function build(): void {
   for (const s of STAGES) {
     const parts = STAGE_PARTS[s.id]!;
     const names = parts.parts.map(([slot]) => MAN[slot]!.map((x, i) => `${"AB"[i]}: “${esc(x.name.slice(0, 34))}”`).join(" · ")).join(" | ");
-    at.append(row(s.name, `${esc(parts.how)}<br>${names}`, (["Now", "v1", "RA", "RB"] as AmbTake[]).map((t) => ambBtn(t, s.id, s.name))));
+    const redo = AMB_REDO[s.id];
+    const takes: AmbTake[] = redo ? ["Now", "v1", "RC", "RD"] : ["Now", "v1", "RA", "RB"];
+    const names2 = redo ? (["C", "D"] as Cand[]).map((k) => `R${k}: “${esc(pickClip("amb_collapse", k)?.name.slice(0, 40) ?? "")}”`).join(" · ") : names;
+    const tag = PICKED[s.id] ? `<em class="pick">picked: ${PICKED[s.id]}</em>` : redo ? `<em class="pick redo">round 2: find better</em>` : "";
+    const note = redo ? `<br><b class="hear">What you should hear:</b> a dead city: wind through empty streets, far creaks, no traffic, no hum${s.id === "collapse_ash" ? ", embers instead of rain" : ""}` : "";
+    at.append(row(s.name + tag, `${esc(parts.how)}${note}<br>${names2}`, takes.map((t) => ambBtn(t, s.id, s.name))));
   }
   const wr = $("#walk-btns");
   for (const t of ["v1", "RA", "RB"] as const) { const b = playBtn(t, false, "5 stages · 35 s"); b.addEventListener("click", () => walk(t, b)); wr.append(cell(b, "")); }
@@ -298,7 +311,7 @@ const api = {
   async load(): Promise<number> { const c = new OfflineAudioContext(1, 1, RATE); await loadAll(c); return allFiles().length; },
   async raw(): Promise<Record<string, number>> {
     const out: Record<string, number> = {};
-    for (const id of ids()) for (const k of ["A", "B"] as Cand[]) {
+    for (const id of ids()) for (const k of rowCodes(id)) {
       const b = await render(cueDur(id) + 0.6 + T0, (c, g) => { const n = c.createGain(); n.gain.value = 1 / (LR.gain["R" + k + ":" + id] ?? 0.5); n.connect(g.sfx); r1cue(c, n, k, id, T0, 1); }, false);
       out["R" + k + ":" + id] = stats(b).peak;
     }
@@ -307,12 +320,12 @@ const api = {
   targets(): Record<string, number> { const o: Record<string, number> = {}; for (const id of ids()) o[id] = targetDb(id); return o; },
   async verify(): Promise<Record<string, { peak: number; rms: number }>> {
     const out: Record<string, { peak: number; rms: number }> = {};
-    for (const id of ids()) for (const k of ["A", "B"] as Cand[]) out["R" + k + ":" + id] = stats(await render(cueDur(id) + 0.6 + T0, (c, g) => { r1cue(c, g.sfx, k, id, T0, 1); }));
+    for (const id of ids()) for (const k of rowCodes(id)) out["R" + k + ":" + id] = stats(await render(cueDur(id) + 0.6 + T0, (c, g) => { r1cue(c, g.sfx, k, id, T0, 1); }));
     return out;
   },
   async ambience(): Promise<Record<string, { peak: number; rms: number }>> {
     const out: Record<string, { peak: number; rms: number }> = {};
-    for (const s of STAGES) for (const t of ["Now", "v1", "RA", "RB"] as AmbTake[]) out[t + ":" + s.id] = stats(await render(12 + T0, (c, g) => { stageFill(t, s.id)(c, g.amb, T0); }));
+    for (const s of STAGES) for (const t of (AMB_REDO[s.id] ? ["Now", "v1", "RC", "RD"] : ["Now", "v1", "RA", "RB"]) as AmbTake[]) out[t + ":" + s.id] = stats(await render(12 + T0, (c, g) => { stageFill(t, s.id)(c, g.amb, T0); }));
     for (const k of ["A", "B"] as Cand[]) for (const slot of ["rain_drizzle", "rain_heavy"]) out["R" + k + ":" + slot] = stats(await render(12 + T0, (c, g) => { stageAmbience(c, g.amb, "evening", k, slot === "rain_heavy" ? "heavy" : "drizzle", T0).slice(0, -1).forEach((s) => s.stop(0)); }));
     return out;
   },

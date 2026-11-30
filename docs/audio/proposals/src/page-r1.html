@@ -71,10 +71,15 @@ code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padd
 .loading { color: var(--live); }
 .credits td { font-size: 13px; }
 .credits a { color: var(--live); }
+.rowhead b { line-height: 1.6; }
+.pick { display: inline-block; font: 600 11px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; color: #111; background: var(--amber); border-radius: 2px; padding: 2px 5px; margin-left: 6px; font-style: normal; vertical-align: middle; }
+.pick.redo { background: transparent; color: var(--live); border: 1px solid var(--live); }
+.rowhead b.hear { font: 600 13px/1.4 var(--body); color: var(--fg); display: inline; letter-spacing: 0; }
 </style>
 <main>
   <h1>Dead City · Sound R1</h1>
   <p class="lede">Your R1 pick: real recordings instead of sounds made from scratch. Every clip is a free CC0 recording from Freesound (anyone may use it for anything; each is credited at the bottom). The game's code then shapes them: a little different pitch and loudness every time, layers (a low thump under the guns, a pitched-down copy under the Behemoth), distance and left/right placement, a darker filter as the city decays, and a street echo made in code. So no two plays are exactly the same.</p>
+  <p class="lede"><b>Round 2</b> (your round-1 picks are marked in amber): the rows you asked to "find better" now have two new recordings, <b>RC</b> and <b>RD</b> (the call for help and the thank-you have <b>RC</b> man, <b>RD</b> woman, <b>RE</b> child: clean recordings, no pitch change), kept beside the RA/RB you picked where there was one. Each round-2 row says what you should hear. Also fixed: the shotgun and grenade-launcher reloads now play once per shell/round, the machete hit plays alone, and the molotov throw has a swoosh after the lighter flick.</p>
   <p class="lede">Each row: <b>Now</b> (today's game), <b>v1</b> (the recommended made-from-scratch take: AM1, WS1 or ZS2) and two recordings, <b>RA</b> and <b>RB</b>. Pick per section by code (RA or RB), or per row if you like one recording better. The two grey numbers: the loudest instant / the loudest 0.4 s in dB (0 = maximum). Every RA/RB sound is set to the same loudness targets as v1.</p>
 
   <div class="panel">

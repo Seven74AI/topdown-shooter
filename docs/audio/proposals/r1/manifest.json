@@ -1678,5 +1678,547 @@
    "centroid_hz": 2454,
    "low_share": 0.24
   }
+ ],
+ "amb_collapse2": [
+  {
+   "file": "clips/amb_collapse2_A.mp3",
+   "id": 686762,
+   "name": "abandoned building ext [smoketown]",
+   "author": "cyntrix",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/cyntrix/sounds/686762/",
+   "src_dur": 301.32,
+   "dur": 12.0,
+   "downloads": 457,
+   "rating": 5.0,
+   "centroid_hz": 4773,
+   "low_share": 0.661
+  },
+  {
+   "file": "clips/amb_collapse2_B.mp3",
+   "id": 112296,
+   "name": "desertwind1FINAL.wav",
+   "author": "slugzilla",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/slugzilla/sounds/112296/",
+   "src_dur": 19.97,
+   "dur": 12.0,
+   "downloads": 10113,
+   "rating": 4.47,
+   "centroid_hz": 580,
+   "low_share": 0.876
+  }
+ ],
+ "flame2": [
+  {
+   "file": "clips/flame2_A.mp3",
+   "id": 243763,
+   "name": "gas vuur dakwerken gasbrander luchtballon.wav",
+   "author": "NickPeeters",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/NickPeeters/sounds/243763/",
+   "src_dur": 29.52,
+   "dur": 2.4,
+   "downloads": 2568,
+   "rating": 4.44,
+   "centroid_hz": 2138,
+   "low_share": 0.766
+  },
+  {
+   "file": "clips/flame2_B.mp3",
+   "id": 739475,
+   "name": "WD-40 quarter Full - Flame thrower jets",
+   "author": "Sadiquecat",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Sadiquecat/sounds/739475/",
+   "src_dur": 9.16,
+   "dur": 2.4,
+   "downloads": 128,
+   "rating": 5.0,
+   "centroid_hz": 4200,
+   "low_share": 0.352
+  }
+ ],
+ "torch2": [
+  {
+   "file": "clips/torch2_A.mp3",
+   "id": 453408,
+   "name": "blowtorch light and run flame good detail on off2.flac",
+   "author": "kyles",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/kyles/sounds/453408/",
+   "src_dur": 45.43,
+   "dur": 2.4,
+   "downloads": 538,
+   "rating": 5.0,
+   "centroid_hz": 6747,
+   "low_share": 0.013
+  },
+  {
+   "file": "clips/torch2_B.mp3",
+   "id": 668375,
+   "name": "Blow Torch",
+   "author": "adh.dreaming",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/adh.dreaming/sounds/668375/",
+   "src_dur": 3.42,
+   "dur": 2.4,
+   "downloads": 744,
+   "rating": 5.0,
+   "centroid_hz": 3350,
+   "low_share": 0.944
+  }
+ ],
+ "crawler2": [
+  {
+   "file": "clips/crawler2_A.mp3",
+   "id": 535762,
+   "name": "Repositioning a Body on Gritty Concrete",
+   "author": "PostProdDog",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/PostProdDog/sounds/535762/",
+   "src_dur": 7.69,
+   "dur": 1.3,
+   "downloads": 331,
+   "rating": 4.33,
+   "centroid_hz": 3060,
+   "low_share": 0.765
+  },
+  {
+   "file": "clips/crawler2_B.mp3",
+   "id": 481863,
+   "name": "R18-35-Drag Body Across Floor.wav",
+   "author": "craigsmith",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/craigsmith/sounds/481863/",
+   "src_dur": 3.25,
+   "dur": 1.3,
+   "downloads": 199,
+   "rating": 3.0,
+   "centroid_hz": 2938,
+   "low_share": 0.214
+  }
+ ],
+ "rasp2": [
+  {
+   "file": "clips/rasp2_A.mp3",
+   "id": 276577,
+   "name": "Dragons Dying Breath",
+   "author": "MickBoere",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/MickBoere/sounds/276577/",
+   "src_dur": 5.86,
+   "dur": 1.3,
+   "downloads": 2410,
+   "rating": 4.04,
+   "centroid_hz": 3412,
+   "low_share": 0.941
+  },
+  {
+   "file": "clips/rasp2_B.mp3",
+   "id": 169318,
+   "name": "Radiator Beast",
+   "author": "scorpion67890",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/scorpion67890/sounds/169318/",
+   "src_dur": 2.62,
+   "dur": 1.3,
+   "downloads": 1656,
+   "rating": 4.56,
+   "centroid_hz": 1387,
+   "low_share": 0.448
+  }
+ ],
+ "brute_roar2": [
+  {
+   "file": "clips/brute_roar2_A.mp3",
+   "id": 315772,
+   "name": "dragon roar big angry.aiff",
+   "author": "bevibeldesign",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/bevibeldesign/sounds/315772/",
+   "src_dur": 3.27,
+   "dur": 1.6,
+   "downloads": 432,
+   "rating": 4.85,
+   "centroid_hz": 2182,
+   "low_share": 0.007
+  },
+  {
+   "file": "clips/brute_roar2_B.mp3",
+   "id": 144005,
+   "name": "Zombie Roar 5",
+   "author": "ArriGD",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ArriGD/sounds/144005/",
+   "src_dur": 1.07,
+   "dur": 1.05,
+   "downloads": 2403,
+   "rating": 4.73,
+   "centroid_hz": 1215,
+   "low_share": 0.6
+  }
+ ],
+ "brute_windup2": [
+  {
+   "file": "clips/brute_windup2_A.mp3",
+   "id": 442817,
+   "name": "Goblin Growl",
+   "author": "qubodup",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/442817/",
+   "src_dur": 0.78,
+   "dur": 0.7,
+   "downloads": 1872,
+   "rating": 4.88,
+   "centroid_hz": 1204,
+   "low_share": 0.532
+  },
+  {
+   "file": "clips/brute_windup2_B.mp3",
+   "id": 77636,
+   "name": "growl5.wav",
+   "author": "lendrick",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/lendrick/sounds/77636/",
+   "src_dur": 1.25,
+   "dur": 0.7,
+   "downloads": 1035,
+   "rating": 4.44,
+   "centroid_hz": 1205,
+   "low_share": 0.013
+  }
+ ],
+ "enrage2": [
+  {
+   "file": "clips/enrage2_A.mp3",
+   "id": 85568,
+   "name": "DRAGON_ROAR.wav",
+   "author": "JoelAudio",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/JoelAudio/sounds/85568/",
+   "src_dur": 2.47,
+   "dur": 1.67,
+   "downloads": 27311,
+   "rating": 4.59,
+   "centroid_hz": 1471,
+   "low_share": 0.891
+  },
+  {
+   "file": "clips/enrage2_B.mp3",
+   "id": 429083,
+   "name": "Big Roar.wav",
+   "author": "AnusProductions",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/AnusProductions/sounds/429083/",
+   "src_dur": 2.98,
+   "dur": 2.0,
+   "downloads": 661,
+   "rating": 4.0,
+   "centroid_hz": 2582,
+   "low_share": 0.433
+  }
+ ],
+ "heavy_step2": [
+  {
+   "file": "clips/heavy_step2_A.mp3",
+   "id": 458051,
+   "name": "Giant Walking Fast.wav",
+   "author": "facklere",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/facklere/sounds/458051/",
+   "src_dur": 5.37,
+   "dur": 0.9,
+   "downloads": 2687,
+   "rating": 4.79,
+   "centroid_hz": 83,
+   "low_share": 1.0
+  },
+  {
+   "file": "clips/heavy_step2_B.mp3",
+   "id": 719353,
+   "name": "Giant Monster Stomp",
+   "author": "JoelEleven",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/JoelEleven/sounds/719353/",
+   "src_dur": 2.23,
+   "dur": 0.9,
+   "downloads": 111,
+   "rating": 3.67,
+   "centroid_hz": 5166,
+   "low_share": 0.124
+  }
+ ],
+ "slam2": [
+  {
+   "file": "clips/slam2_A.mp3",
+   "id": 513694,
+   "name": "impact-stone-heavy.wav",
+   "author": "kasparsj",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/kasparsj/sounds/513694/",
+   "src_dur": 1.1,
+   "dur": 0.67,
+   "downloads": 1070,
+   "rating": 4.81,
+   "centroid_hz": 5380,
+   "low_share": 0.267
+  },
+  {
+   "file": "clips/slam2_B.mp3",
+   "id": 825790,
+   "name": "DEEP UNDERGROUND BOOM",
+   "author": "ROHHSADOTCOM",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ROHHSADOTCOM/sounds/825790/",
+   "src_dur": 3.87,
+   "dur": 1.6,
+   "downloads": 53,
+   "rating": 5.0,
+   "centroid_hz": 340,
+   "low_share": 0.981
+  }
+ ],
+ "crack2": [
+  {
+   "file": "clips/crack2_A.mp3",
+   "id": 222521,
+   "name": "Cracking Earthquake (cracking soil, cracking stone)",
+   "author": "uagadugu",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/uagadugu/sounds/222521/",
+   "src_dur": 11.94,
+   "dur": 1.6,
+   "downloads": 32721,
+   "rating": 4.85,
+   "centroid_hz": 68,
+   "low_share": 1.0
+  },
+  {
+   "file": "clips/crack2_B.mp3",
+   "id": 391919,
+   "name": "PiedraDesmoronandose.wav",
+   "author": "Trancox",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Trancox/sounds/391919/",
+   "src_dur": 3.28,
+   "dur": 1.6,
+   "downloads": 489,
+   "rating": 4.4,
+   "centroid_hz": 6033,
+   "low_share": 0.006
+  }
+ ],
+ "rumble2": [
+  {
+   "file": "clips/rumble2_A.mp3",
+   "id": 258341,
+   "name": "Rumble \u00b7 fade in 10s",
+   "author": "unfa",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/unfa/sounds/258341/",
+   "src_dur": 10.0,
+   "dur": 4.0,
+   "downloads": 8397,
+   "rating": 4.66,
+   "centroid_hz": 90,
+   "low_share": 1.0
+  },
+  {
+   "file": "clips/rumble2_B.mp3",
+   "id": 51097,
+   "name": "Sounds For Earthquakes - Radiator Metal Rumbling.wav",
+   "author": "RutgerMuller",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/RutgerMuller/sounds/51097/",
+   "src_dur": 7.42,
+   "dur": 4.0,
+   "downloads": 3256,
+   "rating": 4.49,
+   "centroid_hz": 1999,
+   "low_share": 0.465
+  }
+ ],
+ "stampede2": [
+  {
+   "file": "clips/stampede2_A.mp3",
+   "id": 210826,
+   "name": "Zombie Horde.mp3",
+   "author": "thegreatperson",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/thegreatperson/sounds/210826/",
+   "src_dur": 6.17,
+   "dur": 3.0,
+   "downloads": 2864,
+   "rating": 4.45,
+   "centroid_hz": 3978,
+   "low_share": 0.034
+  },
+  {
+   "file": "clips/stampede2_B.mp3",
+   "id": 669845,
+   "name": "Horde of Dragonkin or Zombies",
+   "author": "SnowFightStudios",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/SnowFightStudios/sounds/669845/",
+   "src_dur": 30.48,
+   "dur": 3.0,
+   "downloads": 523,
+   "rating": 4.33,
+   "centroid_hz": 1966,
+   "low_share": 0.281
+  }
+ ],
+ "feet2": [
+  {
+   "file": "clips/feet2_A.mp3",
+   "id": 612143,
+   "name": "Running.wav",
+   "author": "kasjura",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/kasjura/sounds/612143/",
+   "src_dur": 4.99,
+   "dur": 3.0,
+   "downloads": 3455,
+   "rating": 4.64,
+   "centroid_hz": 1344,
+   "low_share": 0.922
+  },
+  {
+   "file": "clips/feet2_B.mp3",
+   "id": 612143,
+   "name": "Running.wav",
+   "author": "kasjura",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/kasjura/sounds/612143/",
+   "src_dur": 4.99,
+   "dur": 3.0,
+   "downloads": 3455,
+   "rating": 4.64,
+   "centroid_hz": 1344,
+   "low_share": 0.922
+  }
+ ],
+ "crate_land2": [
+  {
+   "file": "clips/crate_land2_A.mp3",
+   "id": 500283,
+   "name": "Box Falling Down",
+   "author": "danlucaz",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/danlucaz/sounds/500283/",
+   "src_dur": 1.05,
+   "dur": 0.4,
+   "downloads": 2525,
+   "rating": 4.66,
+   "centroid_hz": 3049,
+   "low_share": 0.499
+  },
+  {
+   "file": "clips/crate_land2_B.mp3",
+   "id": 339363,
+   "name": "drop07.wav",
+   "author": "newagesoup",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/newagesoup/sounds/339363/",
+   "src_dur": 0.61,
+   "dur": 0.16,
+   "downloads": 2168,
+   "rating": 4.85,
+   "centroid_hz": 1443,
+   "low_share": 0.983
+  }
+ ],
+ "survivor_help2": [
+  {
+   "file": "clips/survivor_help2_A.mp3",
+   "id": 529115,
+   "name": "help me",
+   "author": "Feed_",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Feed_/sounds/529115/",
+   "src_dur": 1.48,
+   "dur": 1.07,
+   "downloads": 1226,
+   "rating": 3.84,
+   "centroid_hz": 2364,
+   "low_share": 0.015
+  },
+  {
+   "file": "clips/survivor_help2_B.mp3",
+   "id": 539276,
+   "name": "HELP HELP ME.",
+   "author": "Legnalegna55",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Legnalegna55/sounds/539276/",
+   "src_dur": 1.83,
+   "dur": 1.62,
+   "downloads": 231,
+   "rating": 4.4,
+   "centroid_hz": 2719,
+   "low_share": 0.0
+  }
+ ],
+ "survivor_help3": [
+  {
+   "file": "clips/survivor_help3_A.mp3",
+   "id": 316648,
+   "name": "yell kid male help help.aiff",
+   "author": "bevibeldesign",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/bevibeldesign/sounds/316648/",
+   "src_dur": 1.94,
+   "dur": 1.36,
+   "downloads": 5150,
+   "rating": 4.44,
+   "centroid_hz": 1966,
+   "low_share": 0.002
+  }
+ ],
+ "survivor_saved2": [
+  {
+   "file": "clips/survivor_saved2_A.mp3",
+   "id": 429036,
+   "name": "Thank you (NPC, British Male)",
+   "author": "theuncertainman",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/theuncertainman/sounds/429036/",
+   "src_dur": 1.16,
+   "dur": 0.6,
+   "downloads": 1662,
+   "rating": 4.83,
+   "centroid_hz": 2454,
+   "low_share": 0.24
+  },
+  {
+   "file": "clips/survivor_saved2_B.mp3",
+   "id": 624079,
+   "name": "THANK YOU (ANNE).mp3",
+   "author": "DjHamSammich",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/DjHamSammich/sounds/624079/",
+   "src_dur": 0.64,
+   "dur": 0.64,
+   "downloads": 844,
+   "rating": 4.77,
+   "centroid_hz": 2649,
+   "low_share": 0.631
+  }
+ ],
+ "survivor_saved3": [
+  {
+   "file": "clips/survivor_saved3_A.mp3",
+   "id": 564943,
+   "name": "Why, thank you!.wav",
+   "author": "Anzbot",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Anzbot/sounds/564943/",
+   "src_dur": 2.13,
+   "dur": 1.84,
+   "downloads": 879,
+   "rating": 4.5,
+   "centroid_hz": 3044,
+   "low_share": 0.1
+  }
  ]
 }
