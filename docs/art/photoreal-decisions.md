@@ -361,3 +361,8 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   downtown that the rain takes apart; fire only finishes what water started". Codes DT, BD, VG, HE, CR, PL; game bugs
   found (burnt cars clean again at stages 4–5, burning car keeps its headlights, beam sweep 12.6 s instead of 2 s, heli
   shadow baked into the body); questions Q1–Q7. **Waiting for the designer's codes.**
+- **New skill rules** (designer 2026-11-30): a layer-order (z) check per model and pose ("some elements are above
+  elements whereas they should be below … survivors hands cover their weapon"), and a facing check for anything that
+  moves; added to `dead-city-model` §6 steps 6–7 and §8. The three open pages are being re-checked with them.
+- **Helicopter bug** (designer 2026-11-30): "it's not facing where it goes … it is going backward to exit the map". The
+  game draws the body unrotated (`HeliView`, `heliPose` moves it east); the 9.2 page's take turns it to face its flight.

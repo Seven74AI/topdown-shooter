@@ -164,9 +164,23 @@ section "Actions and animation, decomposed", code in `src/boss4.ts › decompose
 5. **Element inspector**: draw each element alone in flat cyan, the rest greyed, in every frame and every look
    (a `setHighlight(element)` switch in the drawing). Check each element: sits where the brief says, moves with
    its part, is covered by what lies on it, never floats, never lands on clothes or armour.
-6. **Rhythm step by step**: lay out the glow / pulse cycle in steps with its values (the Behemoth: 8 steps of
+6. **Layer order (z) check** (designer 2026-11-30: "we need to add a step to check if each element has the right z
+   axis … some elements are above elements whereas they should be below. For example survivors hands cover their
+   weapon because they are placed above the weapons, which can be wrong"). Write a **layer table** per model: every
+   element in draw order, bottom to top (shadow, legs, body, clothes, arms, hands, weapon, head, hat, glow …), with
+   the real-world reason for its place: what physically lies on what, seen from straight above. Then check it per
+   pose and frame, because the order can change with the pose (a hand wraps OVER a grip but sits UNDER a strap; the
+   support hand goes under the handguard when it holds from below; a raised arm passes over the head, a lowered one
+   under the shoulder). Show each pair that touches (hand/weapon, arm/torso, head/hat, piece/blood, body/shadow,
+   prop/ground, character/vehicle) zoomed in, with the inspector's cyan on the upper element. Flag any element that
+   covers something that should cover it. The same applies to the game's own layers (sprite depths in the views:
+   a ring, marker or FX drawn over a body it should sit under). Put the table and the findings on the page.
+7. **Facing and direction**: anything that moves (character, vehicle, thrown piece) faces where it goes, in every
+   action (the extraction helicopter flew out tail first, designer 2026-11-30). Check the heading against the motion
+   at the start, the middle and the end of each move.
+8. **Rhythm step by step**: lay out the glow / pulse cycle in steps with its values (the Behemoth: 8 steps of
    0.15 s, eye brightness per step).
-7. Write the findings on the page (game bugs found, fixed in the take, checked and fine) and in the decisions
+9. Write the findings on the page (game bugs found, fixed in the take, checked and fine) and in the decisions
    doc; ask the designer about game-side changes (they change what the game shows).
 
 Lessons:
@@ -204,6 +218,8 @@ Lessons:
 
 - [ ] Brief written: one idea, each element's reason and place.
 - [ ] Nothing on clothes/armour that belongs to skin; nothing floating; nothing duplicated by another system.
+- [ ] Layer table written and checked per pose (section 6 step 6): nothing above what should cover it (hands, weapon, head layer, pieces, rings).
+- [ ] Everything that moves faces where it goes, in every action (section 6 step 7).
 - [ ] One light; one glow system and rhythm; colours keep their meanings.
 - [ ] Frame, poses, outline frames, warnings unchanged.
 - [ ] All looks × calm/active × every pose checked at 2×, frozen and animated; no console errors.
