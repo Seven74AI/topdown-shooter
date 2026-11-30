@@ -484,7 +484,7 @@ function familyCard(d: CardDef): HTMLElement {
   const takes: ("Now" | "A" | "B")[] = d.hasB ? ["Now", "A", "B"] : ["Now", "A"];
   const ss = takes.map((tk) => {
     const f = el("figure", { class: tk === "Now" ? "now" : "" });
-    const s = newStage(320, 220, { take: tk, li: 0, weapon: st.weapon, inset: true, pxr: 44 });
+    const s = newStage(320, 220, { take: tk, li: 0, weapon: st.weapon, inset: true, pxr: 56 });
     f.append(s.cv, el("figcaption", {}, tk === "Now" ? "Now (the game today)" : `Take ${tk}`));
     sides.append(f);
     return s;
@@ -526,7 +526,7 @@ function downedCard(): HTMLElement {
   const defs: [("Now" | "A"), "A" | "B", string][] = [["Now", "A", "Now (dark tint)"], ["A", "A", "DN-A sit and wave"], ["A", "B", "DN-B lie, arm up"]];
   const ss = defs.map(([tk, v, name]) => {
     const f = el("figure", { class: tk === "Now" ? "now" : "" });
-    const s = newStage(320, 220, { take: tk, li: 0, weapon: st.weapon, inset: true, pxr: 40, downV: v });
+    const s = newStage(320, 220, { take: tk, li: 0, weapon: st.weapon, inset: true, pxr: 52, downV: v });
     f.append(s.cv, el("figcaption", {}, name));
     sides.append(f);
     return s;
