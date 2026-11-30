@@ -18,3 +18,23 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   `audioSession = "playback"`, no helper media element). Story 9.8a keeps only two general fixes: the sound comes back
   after a call / Siri (interrupted context resumed), and locking the phone or hiding the tab suspends game audio. The
   sound-test pages keep their iOS unlock (they are listening pages, not the game).
+- **R1 page picks, round 1** (designer 2026-11-30, on claude.ai/artifact/6Vmc5GwRvfUbNuPYdMr8kt v2; RA / RB = the two real
+  recordings per row; "both" = keep both and alternate at random):
+  - **Ambience:** Evening RA, Panic RA, Breakdown RA, Ruins RA; **Collapse: find better** (the Collapse-ash variant was not
+    commented: follows Collapse). **Rain:** drizzle RA, heavy RA.
+  - **Weapons:** Pistol fire RB / reload RA. SMG fire RA / reload RA; *idea:* keep SMG fire RB for a new SMG variant with a
+    "PSSH" sound (designer: "we should keep RB and add a smg variant PSSH since we have the good sound"; to define with the
+    designer later, logged in deferred-work). Hunting Rifle fire RB / reload RB. Machete swing RA or RB (both), hit RA, and
+    the hit clip already contains a swing, so play the hit alone on a hit. Shotgun fire RB / reload RB, played once per
+    shell loaded. Assault Rifle fire RB / reload RA. Fire Axe swing RB / hit RB. Chainsaw cut RB / start RB.
+    **Flamethrower and Gas torch: find better.** Grenade Launcher fire RB / reload RA, played once per round loaded.
+    Grenade throw RB / blast RA. Molotov throw RA, plus a swoosh after the lighter flick; smash RA or RB (both).
+  - **Zombies:** Walker groan both. Runner shriek both. **Crawler: find better.** Spitter gurgle RA. Bloater swelling RA.
+    Bloater blast RB, RA kept as an alternate. **Brute roar: RB for now, find a better one and an alternative. Brute
+    wind-up: not good (a human voice); needs a monster / zombie sound.**
+  - **Behemoth: arrival, slam: find better. Charge, throw: hard to understand (make the warning read clearly). Enrage
+    roar: must be a zombie or monster sound.**
+  - **Events:** Car alarm both (different car models have different alarms: pick one per car). Stampede RA, plus find 2
+    others. Gas leak RA (a real leak hisses: a pressurised line is loud). Supply flare RA. Crate land RA, find better.
+    Power failure RA. **Survivor call for help: not good (voices sound weird); survivor saved RB is OK; both need male,
+    female and child versions.**
