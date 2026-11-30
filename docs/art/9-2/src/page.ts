@@ -3,7 +3,7 @@
  * Sections are rendered lazily (when scrolled into view); `window.__renderAll()` renders everything (page checks).
  */
 import { loadStreetAtlas, renderNow, drawCollision, make, WHOLE, type Region } from "./render";
-import { renderTake, DEFAULT_OPTS, ELEMENTS, GLASS_BREAK, type TakeOpts } from "./takeA";
+import { renderTake, DEFAULT_OPTS, ELEMENTS, GLASS_BREAK, profileTake, lastStats, type TakeOpts } from "./takeA";
 import { shot, loadFire, GAME_PPM, SCREEN, ZOOM_OUT, type Shot } from "./scene";
 import { STAGE_NAMES, STAGE_LIGHT, SEED, stageWorld, view } from "./world";
 import { allTiles } from "./mat";
@@ -54,6 +54,12 @@ function redrawAll(filter?: (p: Panel) => boolean): void {
     io.observe(p.el);
   }
 }
+(window as unknown as { __prof: (s: number) => unknown }).__prof = (s: number) => {
+  profileTake(true);
+  renderTake(s, WHOLE, 42, DEFAULT_OPTS);
+  profileTake(false);
+  return { ...lastStats };
+};
 (window as unknown as { __renderAll: () => Promise<number> }).__renderAll = async (): Promise<number> => {
   let n = 0;
   for (const p of panels) {

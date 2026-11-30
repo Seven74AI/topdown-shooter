@@ -233,8 +233,10 @@ export function drawBlackout(g: G, r: Region, ppm: number, srcs: readonly DarkSr
     const y = (s.y - r.y0) * ppm;
     const R = s.r * ppm;
     const gr = g.createRadialGradient(x, y, 0, x, y, R);
-    gr.addColorStop(0, "rgba(255,120,45,0.1)");
-    gr.addColorStop(1, "rgba(255,120,45,0)");
+    // palette BEAM_TINT (a beam, 0.06–0.08) or FIRE_TINT (a fire, 0.1)
+    const col = s.cone ? "255,240,210" : "255,120,45";
+    gr.addColorStop(0, `rgba(${col},${s.cone ? 0.07 : 0.1})`);
+    gr.addColorStop(1, `rgba(${col},0)`);
     g.fillStyle = gr;
     g.fillRect(x - R, y - R, 2 * R, 2 * R);
   }

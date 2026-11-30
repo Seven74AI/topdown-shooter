@@ -6,7 +6,6 @@
 <title>Downtown Decay Looks</title>
 <style>
 :root{--bg:#0f1012;--panel:#17191c;--line:#2a2d32;--ink:#e6e3dc;--dim:#9a9a94;--amber:#ffb648;--green:#7fd18b;--cyan:#4fd8ff}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#0f1012;--panel:#17191c}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
 a{color:var(--amber)}
@@ -38,6 +37,7 @@ canvas.game{width:100%;max-width:844px;height:auto;display:block;border-radius:3
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px}
 .pose{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px}
 table{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:14px}
+@media (max-width:820px){table{display:block;overflow-x:auto;font-size:13px}}
 th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
 th{background:#1d2024;font-weight:600}
 td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
@@ -48,7 +48,7 @@ td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 .wipe canvas{cursor:ew-resize;touch-action:pan-y}
 .player canvas{background:#000}
 .err{color:#ff8a80;white-space:pre-wrap}
-@media (max-width:820px){.pair{grid-template-columns:1fr}.pair.three{grid-template-columns:1fr 1fr 1fr}h1{font-size:24px}.grid{grid-template-columns:1fr}nav #controls{margin-left:0}}
+@media (max-width:820px){nav{position:static}.pair{grid-template-columns:1fr}.pair.three{grid-template-columns:1fr 1fr 1fr}h1{font-size:24px}.grid{grid-template-columns:1fr}nav #controls{margin-left:0}}
 </style>
 </head>
 <body>
@@ -129,6 +129,15 @@ td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 <li><b>Q6 Crew colours</b>: amber reflective tape (the extraction is the event you can use) as today's placeholder vest, or white-grey (people)?</li>
 <li><b>Q7 Bug 3</b>: keep the 12.6 s sweep, or make it the 2 s the name says?</li>
 </ol>
+<h3>Checklist (dead-city-model §8)</h3>
+<ul>
+<li>Briefs written: the district (one idea, each element's reason and place, per stage), the helicopter, the crew.</li>
+<li>One light (upper left) for every hand-drawn highlight and shadow; the game's night per stage on top; colours keep their meanings (red only on the helicopter's tail beacon and the diner's neon, as today; amber on the crew tape = the event you can use).</li>
+<li>Footprints, heights, roof units, signs, collision, cover, spawns, the approved props and the pad ring unchanged (overlay switch); helicopter frames and crew poses / timings unchanged.</li>
+<li>Every stage × BD × VG × Ruins material × Collapse style switchable; checked at game size and 0.6×, 2× close-ups; no console errors in Chromium at 1400 and 390 px wide.</li>
+<li>Action plan for the helicopter and crew: today's poses and timeline played as is (goal: "walk to the light, get pulled in, leave at dawn"); the only new parts are the motion blur, the beam and the separate ground shadow (no new timing). Decomposed: frames and when they show, consecutive-frame diffs, element inspector, rhythms.</li>
+<li>Waiting: the designer's codes; the decisions doc is updated by the art main session.</li>
+</ul>
 <h3>Not verified</h3>
 <ul>
 <li>The layers over the bake (rain, fire, blackout, fog, dawn, lamp drop-outs, the 12.3 camera path) are page approximations of the game's GL / Phaser views; the bake itself (base + overlay + light) is the game's own code for "Now" and the same light for take A.</li>

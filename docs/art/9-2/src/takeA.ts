@@ -333,6 +333,7 @@ function ground(g: G, stage: number, r: Region, o: TakeOpts): void {
     // crown: the gutters (0.6 m along every road curb) are darker, and wet from the first stage (rain 0.5)
     gutters(g, stage);
   });
+  mark("g:asphalt+gutters");
   el(g, "alley", () => {
     for (const [ax, ay, aw, ah] of D.alleys) {
       const x = ax / P;
@@ -355,8 +356,10 @@ function ground(g: G, stage: number, r: Region, o: TakeOpts): void {
       if (stage >= 3) for (let k = 0; k < h; k += 0.7) softBlob(g, x + w / 2, y + k, 0.18, 0.4, "120,140,170", 0.06, 0);
     }
   });
+  mark("g:alley");
   el(g, "lot", () => lot(g, stage));
   el(g, "forecourt", () => fore(g, stage));
+  mark("g:lot+fore");
   el(g, "sidewalk", () => {
     for (const s of DOWNTOWN_MAP.stages[0] ?? []) {
       if (s.kind !== "sidewalk") continue;
@@ -371,8 +374,11 @@ function ground(g: G, stage: number, r: Region, o: TakeOpts): void {
     }
     curbs(g, stage);
   });
+  mark("g:sidewalk+curbs");
   el(g, "markings", () => markings(g, stage));
+  mark("g:markings");
   el(g, "furniture", () => furniture(g, stage));
+  mark("g:furniture");
   el(g, "cracks", () => {
     for (const c of pl.cracks) {
       const sealed = c.road && stage <= 3;
@@ -380,6 +386,7 @@ function ground(g: G, stage: number, r: Region, o: TakeOpts): void {
       crack(g, c.pts, c.w, { sealed, open, wet: stage >= 3 });
     }
   });
+  mark("g:cracks");
   el(g, "potholes", () => {
     for (const p of pl.potholes) pothole(g, p.x, p.y, p.r * (stage >= 4 ? 1.45 : 1), p.seed, stage >= 3, stage >= 4);
   });
@@ -802,23 +809,36 @@ function pothole(g: G, x: number, y: number, r: number, seed: number, water: boo
 
 /* ------------------------------------------------------------------------------------------------ buildings */
 const HEIGHT: Readonly<Record<string, number>> = D.heightByName as Record<string, number>;
-function buildingShadow(g: G, b: { x: number; y: number; w: number; h: number }, hM: number, alpha: number): void {
-  const len = shadowLenPx(hM) / P;
+/**
+ * A box's cast shadow along the light (`castBoxShadow`'s lengths): no blur filter (costly on a whole-map bake); a soft
+ * edge from three nested extrusions (umbra + two penumbra steps), then the contact line at the footprint.
+ */
+function extrudePath(g: G, x: number, y: number, w: number, h: number, len: number, grow: number): void {
   const dx = LIGHT_DIR.x * len;
   const dy = LIGHT_DIR.y * len;
-  g.save();
-  g.filter = `blur(${Math.max(1, len * 0.22 * (1 / PX) * 0.5)}px)`;
-  g.fillStyle = `rgba(0,0,0,${alpha})`;
   g.beginPath();
-  g.moveTo(b.x, b.y);
-  g.lineTo(b.x + b.w, b.y);
-  g.lineTo(b.x + b.w + dx, b.y + dy);
-  g.lineTo(b.x + b.w + dx, b.y + b.h + dy);
-  g.lineTo(b.x + dx, b.y + b.h + dy);
-  g.lineTo(b.x, b.y + b.h);
+  g.moveTo(x - grow, y - grow);
+  g.lineTo(x + w + grow, y - grow);
+  g.lineTo(x + w + dx + grow, y + dy - grow);
+  g.lineTo(x + w + dx + grow, y + h + dy + grow);
+  g.lineTo(x + dx - grow, y + h + dy + grow);
+  g.lineTo(x - grow, y + h + grow);
   g.closePath();
-  g.fill();
-  g.restore();
+}
+function softBoxShadow(g: G, x: number, y: number, w: number, h: number, len: number, alpha: number): void {
+  const pen = Math.max(0.03, len * 0.22);
+  for (const [k, a] of [
+    [1, 0.3],
+    [0.55, 0.35],
+    [0, 0.45],
+  ] as const) {
+    g.fillStyle = `rgba(0,0,0,${(alpha * a).toFixed(3)})`;
+    extrudePath(g, x, y, w, h, len * (1 + 0.25 * k), pen * k);
+    g.fill();
+  }
+}
+function buildingShadow(g: G, b: { x: number; y: number; w: number; h: number }, hM: number, alpha: number): void {
+  softBoxShadow(g, b.x, b.y, b.w, b.h, shadowLenPx(hM) / P, alpha);
   g.fillStyle = "rgba(0,0,0,0.5)";
   g.fillRect(b.x - 0.03, b.y - 0.03, b.w + 0.06, b.h + 0.06);
 }
@@ -845,20 +865,7 @@ function placeAll(R: () => number, ix: number, iy: number, iw: number, ih: numbe
 
 /** A raised box on a roof (HVAC, plant room): shadow along the light, body lit top-left, louvres and a fan. */
 function roofUnit(g: G, x: number, y: number, w: number, h: number, hM: number, col: string, fan: boolean, stage: number): void {
-  const len = shadowLenPx(hM) / P;
-  g.save();
-  g.filter = `blur(${Math.max(0.5, 0.06 / PX)}px)`;
-  g.fillStyle = "rgba(0,0,0,0.5)";
-  g.beginPath();
-  g.moveTo(x, y);
-  g.lineTo(x + w, y);
-  g.lineTo(x + w + LIGHT_DIR.x * len, y + LIGHT_DIR.y * len);
-  g.lineTo(x + w + LIGHT_DIR.x * len, y + h + LIGHT_DIR.y * len);
-  g.lineTo(x + LIGHT_DIR.x * len, y + h + LIGHT_DIR.y * len);
-  g.lineTo(x, y + h);
-  g.closePath();
-  g.fill();
-  g.restore();
+  softBoxShadow(g, x, y, w, h, shadowLenPx(hM) / P, 0.55);
   const gr = g.createLinearGradient(x, y, x + w, y + h);
   gr.addColorStop(0, col);
   gr.addColorStop(1, shadeHex(col, -0.25));
@@ -1087,15 +1094,12 @@ function roofFurniture(g: G, b: { x: number; y: number; w: number; h: number; na
 }
 function waterTank(g: G, x: number, y: number, r: number, stage: number): void {
   // a wooden water tank on a steel frame (New York style): its shadow, the staves, the conical lid, hoops
-  g.save();
-  g.filter = `blur(${Math.max(0.5, 0.1 / PX)}px)`;
-  g.fillStyle = "rgba(0,0,0,0.55)";
   for (let q = 0; q <= 8; q++) {
+    g.fillStyle = `rgba(0,0,0,${(0.09 + 0.02 * (8 - q) / 8).toFixed(3)})`;
     g.beginPath();
-    g.arc(x + LIGHT_DIR.x * q * 0.06, y + LIGHT_DIR.y * q * 0.06, r, 0, TAU);
+    g.arc(x + LIGHT_DIR.x * q * 0.06, y + LIGHT_DIR.y * q * 0.06, r * (1 + q * 0.012), 0, TAU);
     g.fill();
   }
-  g.restore();
   const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r);
   gr.addColorStop(0, "#9a8a76");
   gr.addColorStop(0.7, "#6e5f4f");
@@ -1775,8 +1779,25 @@ function strippedScene(cs: CityScene): CityScene {
 
 export interface TakeStats {
   ms: number;
+  phases: Record<string, number>;
 }
-export const lastStats: TakeStats = { ms: 0 };
+export const lastStats: TakeStats = { ms: 0, phases: {} };
+let PROF: CanvasRenderingContext2D | null = null;
+let profT = 0;
+function mark(name: string): void {
+  if (!PROF) return;
+  PROF.getImageData(0, 0, 1, 1);
+  const t = performance.now();
+  lastStats.phases[name] = (lastStats.phases[name] ?? 0) + (t - profT);
+  profT = t;
+}
+/** Page checks: time every phase of the next bakes (flushing the canvas between them). */
+export function profileTake(on: boolean): void {
+  PROF = on ? (null as unknown as CanvasRenderingContext2D) : null;
+  profOn = on;
+  if (on) lastStats.phases = {};
+}
+let profOn = false;
 
 /** Take A at `stage`: region `r` at `ppm` device px per metre, lit with the game's night of the stage. */
 export function renderTake(stage: number, r: Region, ppm: number, o: TakeOpts = DEFAULT_OPTS, light = true): HTMLCanvasElement {
@@ -1788,19 +1809,27 @@ export function renderTake(stage: number, r: Region, ppm: number, o: TakeOpts = 
   g.setTransform(ppm, 0, 0, ppm, -r.x0 * ppm, -r.y0 * ppm);
   const cs = takeScene(stage);
   const sw = stageWorld(stage);
+  if (profOn) {
+    PROF = g;
+    profT = performance.now();
+  }
   ground(g, stage, r, o);
+  mark("ground");
   el(g, "decay props", () => {
     panicSkids(g, stage);
     sootRunoff(g, stage, sw.burnt);
   });
   // buildings: shadows first (all), then roofs
   const buildings = sw.world.obstacles.walls.filter((w) => HEIGHT[w.name] !== undefined && !["gas_pump_a", "gas_pump_b", "city_bus", "bus_hull", "parking_wall"].includes(w.name));
+  mark("decay props 1");
   for (const w of buildings) buildingShadow(g, boxOf(w), HEIGHT[w.name] ?? 8, 0.55);
+  mark("building shadows");
   const pw = sw.world.obstacles.walls.find((w) => w.name === "parking_wall");
   if (pw) buildingShadow(g, boxOf(pw), 1.1, 0.6);
   el(g, "roofs", () => {
     for (const w of buildings) building(g, boxOf(w), stage, o);
   });
+  mark("roofs");
   if (pw) parkingWall(g, boxOf(pw), stage);
   pumps(g, cs);
   el(g, "roofs", () => {
@@ -1831,6 +1860,7 @@ export function renderTake(stage: number, r: Region, ppm: number, o: TakeOpts = 
     if (stage >= 5 && view.collapseStyle === 3) for (const [x, y, rx, ry] of D.floodPuddles) flood(g, x, y, rx, ry);
     if (stage >= 5 && view.collapseStyle === 2) ashFilm(g, r);
   });
+  mark("shop fronts + decay props");
   // the game's overlay (approved props, unchanged): cover + shadows, rubble boxes, hazards, car soot
   const st = strippedScene(cs);
   const bd = { x0: r.x0 * P - 96, y0: r.y0 * P - 96, x1: (r.x0 + r.w) * P + 96, y1: (r.y0 + r.h) * P + 96 };
@@ -1839,14 +1869,19 @@ export function renderTake(stage: number, r: Region, ppm: number, o: TakeOpts = 
   if (HI && HI !== "approved props") g.globalAlpha = 0.25;
   drawOverlay(g, ppm / P, st, bd);
   g.restore();
+  mark("game overlay (props)");
   el(g, "vegetation", () => vegetation(g, stage, o));
+  mark("vegetation");
   const fallen = stageProps(stage).find((p) => p.kind === "fallen_lamp");
   el(g, "lamps", () => {
     canopy(g, stage, !!cs.powerOut);
     if (fallen) fallenLampProp(g, fallen.minX, (fallen.minY + fallen.maxY) / 2, 0.45, fallen.maxX - fallen.minX);
     lampHeads(g, stage, !!cs.powerOut, fallen ? [fallen.minX, (fallen.minY + fallen.maxY) / 2] : null);
   });
+  mark("lamps");
   if (light && !HI) applyLight(g, lightScene(stage, cs), `takeA${stage}/${view.ruinsLook}/${view.collapseStyle}`, r, cv);
+  mark("light");
+  PROF = null;
   lastStats.ms = performance.now() - t0;
   HI = null;
   return cv;
@@ -1891,11 +1926,7 @@ function pumps(g: G, cs: CityScene): void {
   for (const w of cs.walls) {
     if (!w.name.startsWith("gas_pump")) continue;
     const b = boxOf(w);
-    g.save();
-    g.filter = `blur(${Math.max(1, 0.12 / PX)}px)`;
-    g.globalAlpha = 0.55;
-    for (let k = 1; k <= 4; k++) g.drawImage(at.canvas, f.x, f.y, f.w, f.h, b.x + LIGHT_DIR.x * k * 0.08, b.y + LIGHT_DIR.y * k * 0.08, b.w, b.h);
-    g.restore();
+    softBoxShadow(g, b.x + 0.1, b.y + 0.05, b.w - 0.2, b.h - 0.1, shadowLenPx(1.8) / P, 0.6);
     g.drawImage(at.canvas, f.x, f.y, f.w, f.h, b.x, b.y, b.w, b.h);
   }
 }

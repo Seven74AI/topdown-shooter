@@ -101,7 +101,7 @@ export function pipelineSection(root: HTMLElement): void {
         h("tr", {}, h("td", {}, "…as WebP (Chromium toBlob q 1) / PNG"), h("td", {}, `${(webp / 1024).toFixed(0)} KB / ${(png / 1024).toFixed(0)} KB`), h("td", {}, "≤ 2 MB each; first load < 15 MB (today 9.1 MB raw dist)")),
         h("tr", {}, h("td", {}, "Making those tiles in code (what pre-rendering saves at load)"), h("td", {}, `${tileGenMs.toFixed(0)} ms`), h("td", {}, "a bake long task ≤ 6 ms at 1×: too long as one task → pre-render")),
         h("tr", {}, h("td", {}, "Whole-map stage bake at 42 px/m, Now (the game's drawBase + drawOverlay + light), stages 1–5"), h("td", {}, now.map((x) => x.toFixed(0)).join(" / ") + " ms"), h("td", {}, "")),
-        h("tr", {}, h("td", {}, "Same, take A (tiles cached, as with the atlas), stages 1–5"), h("td", {}, ta.map((x) => x.toFixed(0)).join(" / ") + " ms"), h("td", {}, "one bake per stage change (not per frame); needs slicing over frames in the game")),
+        h("tr", {}, h("td", {}, "Same, take A (tiles cached, as with the atlas), stages 1–5"), h("td", {}, ta.map((x) => x.toFixed(0)).join(" / ") + " ms"), h("td", {}, "one bake per stage change, never per frame: the same class as today (9.14 measured 41–68 ms at 1×)")),
         h("tr", {}, h("td", {}, "Bake tile memory"), h("td", {}, "2016 × 1344 RGBA = 10.8 MB + its base cache 10.8 MB (unchanged); atlas decoded ≈ " + ((sheet.width * sheet.height * 4) / 1048576).toFixed(1) + " MiB"), h("td", {}, "")),
         h("tr", {}, h("td", {}, "Crew CR-A relight (2 pictures)"), h("td", {}, `${cp.ms.toFixed(0)} ms`), h("td", {}, "≤ 15 s full bake at 4×")),
       ),
