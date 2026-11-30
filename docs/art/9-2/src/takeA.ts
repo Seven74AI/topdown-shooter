@@ -330,8 +330,6 @@ function ground(g: G, stage: number, r: Region, o: TakeOpts): void {
     const Ro = rng("dt_a_oil");
     for (const ly of [14, 18]) for (let x = 0.5; x < 47.5; x += 0.3 + Ro() * 0.9) if (x < 19.5 || x > 28.5) softBlob(g, x, ly + (Ro() - 0.5) * 0.25, 0.1 + Ro() * 0.18, 0.06 + Ro() * 0.08, "4,4,6", 0.35 * Ro(), Ro());
     for (const lx of [22, 26]) for (let y = 0.5; y < 31.5; y += 0.3 + Ro() * 0.9) if (y < 10 || y > 22) softBlob(g, lx + (Ro() - 0.5) * 0.25, y, 0.06 + Ro() * 0.08, 0.1 + Ro() * 0.18, "4,4,6", 0.35 * Ro(), Ro());
-    // crown: the gutters (0.6 m along every road curb) are darker, and wet from the first stage (rain 0.5)
-    gutters(g, stage);
   });
   mark("g:asphalt+gutters");
   el(g, "alley", () => {
@@ -386,6 +384,9 @@ function ground(g: G, stage: number, r: Region, o: TakeOpts): void {
       crack(g, c.pts, c.w, { sealed, open, wet: stage >= 3 });
     }
   });
+  // crown: the gutters (0.6 m along every road curb) are darker, wet from the first stage (rain 0.5): the water film
+  // lies OVER the paint and the cracks (layer order), under the potholes' own water
+  el(g, "asphalt", () => gutters(g, stage));
   mark("g:cracks");
   el(g, "potholes", () => {
     for (const p of pl.potholes) pothole(g, p.x, p.y, p.r * (stage >= 4 ? 1.45 : 1), p.seed, stage >= 3, stage >= 4);
@@ -1860,6 +1861,7 @@ export function renderTake(stage: number, r: Region, ppm: number, o: TakeOpts = 
     if (stage >= 5 && view.collapseStyle === 3) for (const [x, y, rx, ry] of D.floodPuddles) flood(g, x, y, rx, ry);
     if (stage >= 5 && view.collapseStyle === 2) ashFilm(g, r);
   });
+  el(g, "vegetation", () => vegetation(g, stage, o));
   mark("shop fronts + decay props");
   // the game's overlay (approved props, unchanged): cover + shadows, rubble boxes, hazards, car soot
   const st = strippedScene(cs);
@@ -1870,8 +1872,6 @@ export function renderTake(stage: number, r: Region, ppm: number, o: TakeOpts = 
   drawOverlay(g, ppm / P, st, bd);
   g.restore();
   mark("game overlay (props)");
-  el(g, "vegetation", () => vegetation(g, stage, o));
-  mark("vegetation");
   const fallen = stageProps(stage).find((p) => p.kind === "fallen_lamp");
   el(g, "lamps", () => {
     canopy(g, stage, !!cs.powerOut);
