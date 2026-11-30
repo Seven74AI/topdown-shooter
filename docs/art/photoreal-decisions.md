@@ -366,3 +366,8 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   moves; added to `dead-city-model` §6 steps 6–7 and §8. The three open pages are being re-checked with them.
 - **Helicopter bug** (designer 2026-11-30): "it's not facing where it goes … it is going backward to exit the map". The
   game draws the body unrotated (`HeliView`, `heliPose` moves it east); the 9.2 page's take turns it to face its flight.
+- **Pages re-checked with the layer-order and facing rules** (2026-11-30): 9.2 version 2 (helicopter turns to face its
+  flight; layer table; new Q8 heading, Q9 pad ring / heli shadow / fire smoke depths), 9.3 version 2 (hands under or over
+  each weapon by grip; shoulder vs hip weapons; strafe; new Q6 left-side reach, Q7 muzzle FX above the survivor), 9.4 + 9.5
+  version 2 (game depths table, layer table per type, fixes; finding: zombie glow/sheen batch at 5.9 shows through
+  overlapping zombies; question: pitch falls go forward along the zombie's heading, not the kill direction).
