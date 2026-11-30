@@ -809,7 +809,36 @@
    "low_share": 0.681
   }
  ],
- "torch_reload": [],
+ "torch_reload": [
+  {
+   "file": "clips/torch_reload_A.mp3",
+   "id": 650573,
+   "name": "Metal Canister Impact Hard",
+   "author": "h2p34",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/h2p34/sounds/650573/",
+   "src_dur": 1.31,
+   "dur": 1.27,
+   "downloads": 1057,
+   "rating": 4.63,
+   "centroid_hz": 2890,
+   "low_share": 0.71
+  },
+  {
+   "file": "clips/torch_reload_B.mp3",
+   "id": 245974,
+   "name": "Air Canister Short Blasts .wav",
+   "author": "Paul368",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Paul368/sounds/245974/",
+   "src_dur": 4.91,
+   "dur": 2.5,
+   "downloads": 414,
+   "rating": 4.75,
+   "centroid_hz": 10505,
+   "low_share": 0.032
+  }
+ ],
  "gl_fire": [
   {
    "file": "clips/gl_fire_A.mp3",
@@ -873,6 +902,20 @@
  "grenade_throw": [
   {
    "file": "clips/grenade_throw_A.mp3",
+   "id": 611613,
+   "name": "ThrowGrenadeCloth.ogg",
+   "author": "Avreliy",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Avreliy/sounds/611613/",
+   "src_dur": 1.28,
+   "dur": 1.0,
+   "downloads": 960,
+   "rating": 4.7,
+   "centroid_hz": 3637,
+   "low_share": 0.77
+  },
+  {
+   "file": "clips/grenade_throw_B.mp3",
    "id": 457454,
    "name": "Karabiner_Click_04.wav",
    "author": "Rudmer_Rotteveel",
@@ -884,20 +927,6 @@
    "rating": 4.77,
    "centroid_hz": 8433,
    "low_share": 0.026
-  },
-  {
-   "file": "clips/grenade_throw_B.mp3",
-   "id": 457455,
-   "name": "Karabiner_Click_03.wav",
-   "author": "Rudmer_Rotteveel",
-   "license": "CC0 1.0",
-   "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/457455/",
-   "src_dur": 0.77,
-   "dur": 0.76,
-   "downloads": 1074,
-   "rating": 4.82,
-   "centroid_hz": 8234,
-   "low_share": 0.032
   }
  ],
  "explosion": [
@@ -1097,17 +1126,47 @@
   },
   {
    "file": "clips/spitter_B.mp3",
-   "id": 196722,
-   "name": "SZ_Zombies_06.wav",
-   "author": "PaulMorek",
+   "id": 446001,
+   "name": "Gagging / Vomit / Throwing up",
+   "author": "Breviceps",
    "license": "CC0 1.0",
-   "url": "https://freesound.org/people/PaulMorek/sounds/196722/",
-   "src_dur": 4.55,
+   "url": "https://freesound.org/people/Breviceps/sounds/446001/",
+   "src_dur": 1.95,
    "dur": 0.9,
-   "downloads": 1561,
-   "rating": 4.47,
-   "centroid_hz": 4969,
-   "low_share": 0.004
+   "downloads": 1845,
+   "rating": 4.11,
+   "centroid_hz": 1631,
+   "low_share": 0.071
+  }
+ ],
+ "spit": [
+  {
+   "file": "clips/spit_A.mp3",
+   "id": 452171,
+   "name": "Spit 3 - The Ridge - Spanker",
+   "author": "bananplyte",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/bananplyte/sounds/452171/",
+   "src_dur": 0.57,
+   "dur": 0.39,
+   "downloads": 307,
+   "rating": 4.67,
+   "centroid_hz": 3012,
+   "low_share": 0.157
+  },
+  {
+   "file": "clips/spit_B.mp3",
+   "id": 237387,
+   "name": "Spitting Blood 02.wav",
+   "author": "squareal",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/squareal/sounds/237387/",
+   "src_dur": 2.4,
+   "dur": 0.5,
+   "downloads": 1638,
+   "rating": 4.16,
+   "centroid_hz": 8324,
+   "low_share": 0.006
   }
  ],
  "bloater_swell": [
@@ -1503,31 +1562,31 @@
  "crate_land": [
   {
    "file": "clips/crate_land_A.mp3",
-   "id": 339365,
-   "name": "drop05.wav",
-   "author": "newagesoup",
+   "id": 667654,
+   "name": "wooden-crate-impact2.wav",
+   "author": "DeltaCode",
    "license": "CC0 1.0",
-   "url": "https://freesound.org/people/newagesoup/sounds/339365/",
-   "src_dur": 2.38,
-   "dur": 0.26,
-   "downloads": 3070,
-   "rating": 4.57,
-   "centroid_hz": 1939,
-   "low_share": 0.964
+   "url": "https://freesound.org/people/DeltaCode/sounds/667654/",
+   "src_dur": 0.39,
+   "dur": 0.39,
+   "downloads": 326,
+   "rating": 4.75,
+   "centroid_hz": 2824,
+   "low_share": 0.665
   },
   {
    "file": "clips/crate_land_B.mp3",
-   "id": 321482,
-   "name": "Metal Hit 2 ",
-   "author": "dslrguide",
+   "id": 667655,
+   "name": "wooden-crate-impact1.wav",
+   "author": "DeltaCode",
    "license": "CC0 1.0",
-   "url": "https://freesound.org/people/dslrguide/sounds/321482/",
-   "src_dur": 1.55,
-   "dur": 1.0,
-   "downloads": 3440,
-   "rating": 4.69,
-   "centroid_hz": 3059,
-   "low_share": 0.266
+   "url": "https://freesound.org/people/DeltaCode/sounds/667655/",
+   "src_dur": 0.39,
+   "dur": 0.39,
+   "downloads": 280,
+   "rating": 4.67,
+   "centroid_hz": 3377,
+   "low_share": 0.786
   }
  ],
  "power_down": [
@@ -1577,17 +1636,17 @@
   },
   {
    "file": "clips/survivor_help_B.mp3",
-   "id": 457961,
-   "name": "Screaming \"Help\"",
-   "author": "Fabrizio84",
+   "id": 422689,
+   "name": "help me!.wav",
+   "author": "niamhd00145229",
    "license": "CC0 1.0",
-   "url": "https://freesound.org/people/Fabrizio84/sounds/457961/",
-   "src_dur": 2.39,
-   "dur": 1.5,
-   "downloads": 2593,
-   "rating": 2.52,
-   "centroid_hz": 3640,
-   "low_share": 0.003
+   "url": "https://freesound.org/people/niamhd00145229/sounds/422689/",
+   "src_dur": 2.1,
+   "dur": 0.99,
+   "downloads": 124,
+   "rating": 3.67,
+   "centroid_hz": 2178,
+   "low_share": 0.0
   }
  ],
  "survivor_saved": [

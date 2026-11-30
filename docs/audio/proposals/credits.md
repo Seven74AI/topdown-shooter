@@ -58,12 +58,14 @@ Every recording on `sounds-r1.html`. All are Creative Commons 0 (public domain d
 | flame_reload B | 533883 | air blowing 4.wav | lowdjinn | CC0 1.0 | https://freesound.org/people/lowdjinn/sounds/533883/ |
 | torch A | 243763 | gas vuur dakwerken gasbrander luchtballon.wav | NickPeeters | CC0 1.0 | https://freesound.org/people/NickPeeters/sounds/243763/ |
 | torch B | 490166 | Flamethrower | SamsterBirdies | CC0 1.0 | https://freesound.org/people/SamsterBirdies/sounds/490166/ |
+| torch_reload A | 650573 | Metal Canister Impact Hard | h2p34 | CC0 1.0 | https://freesound.org/people/h2p34/sounds/650573/ |
+| torch_reload B | 245974 | Air Canister Short Blasts .wav | Paul368 | CC0 1.0 | https://freesound.org/people/Paul368/sounds/245974/ |
 | gl_fire A | 520044 | Grenade_Fire_02.wav | xFromarge1 | CC0 1.0 | https://freesound.org/people/xFromarge1/sounds/520044/ |
 | gl_fire B | 187542 | M-327 Mortar Shots.flac | qubodup | CC0 1.0 | https://freesound.org/people/qubodup/sounds/187542/ |
 | gl_reload A | 108793 | shell load.ogg | CeebFrack | CC0 1.0 | https://freesound.org/people/CeebFrack/sounds/108793/ |
 | gl_reload B | 520046 | Grenade_Cycle_Reload_03.wav | xFromarge1 | CC0 1.0 | https://freesound.org/people/xFromarge1/sounds/520046/ |
-| grenade_throw A | 457454 | Karabiner_Click_04.wav | Rudmer_Rotteveel | CC0 1.0 | https://freesound.org/people/Rudmer_Rotteveel/sounds/457454/ |
-| grenade_throw B | 457455 | Karabiner_Click_03.wav | Rudmer_Rotteveel | CC0 1.0 | https://freesound.org/people/Rudmer_Rotteveel/sounds/457455/ |
+| grenade_throw A | 611613 | ThrowGrenadeCloth.ogg | Avreliy | CC0 1.0 | https://freesound.org/people/Avreliy/sounds/611613/ |
+| grenade_throw B | 457454 | Karabiner_Click_04.wav | Rudmer_Rotteveel | CC0 1.0 | https://freesound.org/people/Rudmer_Rotteveel/sounds/457454/ |
 | explosion A | 609587 | Grenade Explosion SFX (medium-sized, meaty, realistic) | unfa | CC0 1.0 | https://freesound.org/people/unfa/sounds/609587/ |
 | explosion B | 563010 | Explosion.mp3 | florianreichelt | CC0 1.0 | https://freesound.org/people/florianreichelt/sounds/563010/ |
 | molotov_throw A | 398977 | lighter flick | SamsterBirdies | CC0 1.0 | https://freesound.org/people/SamsterBirdies/sounds/398977/ |
@@ -77,7 +79,9 @@ Every recording on `sounds-r1.html`. All are Creative Commons 0 (public domain d
 | crawler A | 473526 | bones.mp3 | Kneeling | CC0 1.0 | https://freesound.org/people/Kneeling/sounds/473526/ |
 | crawler B | 426637 | Zombie Choking.wav | mrh4hn | CC0 1.0 | https://freesound.org/people/mrh4hn/sounds/426637/ |
 | spitter A | 476437 | ThroatCutGurgle.mp3 | shelbyshark | CC0 1.0 | https://freesound.org/people/shelbyshark/sounds/476437/ |
-| spitter B | 196722 | SZ_Zombies_06.wav | PaulMorek | CC0 1.0 | https://freesound.org/people/PaulMorek/sounds/196722/ |
+| spitter B | 446001 | Gagging / Vomit / Throwing up | Breviceps | CC0 1.0 | https://freesound.org/people/Breviceps/sounds/446001/ |
+| spit A | 452171 | Spit 3 - The Ridge - Spanker | bananplyte | CC0 1.0 | https://freesound.org/people/bananplyte/sounds/452171/ |
+| spit B | 237387 | Spitting Blood 02.wav | squareal | CC0 1.0 | https://freesound.org/people/squareal/sounds/237387/ |
 | bloater_swell A | 720820 | Stomach Gurgle 9 | R1nkata | CC0 1.0 | https://freesound.org/people/R1nkata/sounds/720820/ |
 | bloater_swell B | 613620 | stomach gurgle gastric juice squirt.wav | martian | CC0 1.0 | https://freesound.org/people/martian/sounds/613620/ |
 | bloater_blast A | 414296 | goreSplat.wav | ThefitzyG | CC0 1.0 | https://freesound.org/people/ThefitzyG/sounds/414296/ |
@@ -104,11 +108,11 @@ Every recording on `sounds-r1.html`. All are Creative Commons 0 (public domain d
 | gas_leak B | 367125 | Air Hiss | Jofae | CC0 1.0 | https://freesound.org/people/Jofae/sounds/367125/ |
 | flare A | 348767 | road flare ignite burns.wav | frankelmedico | CC0 1.0 | https://freesound.org/people/frankelmedico/sounds/348767/ |
 | flare B | 348766 | ROAD FLARE.wav | frankelmedico | CC0 1.0 | https://freesound.org/people/frankelmedico/sounds/348766/ |
-| crate_land A | 339365 | drop05.wav | newagesoup | CC0 1.0 | https://freesound.org/people/newagesoup/sounds/339365/ |
-| crate_land B | 321482 | Metal Hit 2  | dslrguide | CC0 1.0 | https://freesound.org/people/dslrguide/sounds/321482/ |
+| crate_land A | 667654 | wooden-crate-impact2.wav | DeltaCode | CC0 1.0 | https://freesound.org/people/DeltaCode/sounds/667654/ |
+| crate_land B | 667655 | wooden-crate-impact1.wav | DeltaCode | CC0 1.0 | https://freesound.org/people/DeltaCode/sounds/667655/ |
 | power_down A | 636578 | Cutting Power | swag1773 | CC0 1.0 | https://freesound.org/people/swag1773/sounds/636578/ |
 | power_down B | 400194 | power cut | ninjatrappeur | CC0 1.0 | https://freesound.org/people/ninjatrappeur/sounds/400194/ |
 | survivor_help A | 316648 | yell kid male help help.aiff | bevibeldesign | CC0 1.0 | https://freesound.org/people/bevibeldesign/sounds/316648/ |
-| survivor_help B | 457961 | Screaming "Help" | Fabrizio84 | CC0 1.0 | https://freesound.org/people/Fabrizio84/sounds/457961/ |
+| survivor_help B | 422689 | help me!.wav | niamhd00145229 | CC0 1.0 | https://freesound.org/people/niamhd00145229/sounds/422689/ |
 | survivor_saved A | 618526 | Gasp of Relief | Jarebear1223 | CC0 1.0 | https://freesound.org/people/Jarebear1223/sounds/618526/ |
 | survivor_saved B | 429036 | Thank you (NPC, British Male) | theuncertainman | CC0 1.0 | https://freesound.org/people/theuncertainman/sounds/429036/ |
