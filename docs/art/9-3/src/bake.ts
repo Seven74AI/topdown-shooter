@@ -30,6 +30,9 @@ import {
   drawShoe,
   drawTorso,
   drawWeapon,
+  weaponZ,
+  zOf,
+  type Z,
   handAt,
   type Elem,
   type Family,
@@ -128,7 +131,13 @@ export function pic(id: string, kind: string, draw: (g: CanvasRenderingContext2D
 export const hasPic = (id: string): boolean => pics.has(id);
 export const torsoPic = (li: number, pack: boolean, st = 1): Pic => pic(`torso/${li}/${st}/${pack}`, "torso", (g, r) => drawTorso(g, r, lookOf(li, st), pack));
 export const headPic = (li: number, st = 1): Pic => pic(`head/${li}/${st}`, "head", (g, r) => drawHeadLayer(g, r, lookOf(li, st)));
-export const armsPic = (li: number, fam: Family, take: "A" | "B", key: Key, st = 1): Pic => pic(`arms/${li}/${st}/${fam}/${take}/${key.id}`, "arms", (g, r) => drawArms(g, r, lookOf(li, st), key));
+export const armsPic = (li: number, fam: Family, take: "A" | "B", key: Key, st = 1, z?: Z): Pic =>
+  pic(`arms/${li}/${st}/${fam}/${take}/${key.id}/${z ?? "all"}`, "arms", (g, r) => drawArms(g, r, lookOf(li, st), key, undefined, z ? [z] : undefined, fam));
+/** The arms pictures of one key, split by z group (what the game would bake: one picture per group present). */
+export function armsPics(li: number, fam: Family, take: "A" | "B", key: Key, st = 1): Pic[] {
+  const zs = new Set<Z>([zOf(fam, key, "L"), zOf(fam, key, "R")]);
+  return [...zs].map((z) => armsPic(li, fam, take, key, st, z));
+}
 export const downBodyPic = (li: number, v: "A" | "B", st = 1): Pic => pic(`downbody/${li}/${st}/${v}`, "downed body", (g, r) => drawDownedBody(g, r, lookOf(li, st), v));
 export const downArmsPic = (li: number, v: "A" | "B", key: Key, st = 1): Pic => pic(`downarms/${li}/${st}/${v}/${key.id}`, "arms", (g, r) => drawDownArms(g, r, lookOf(li, st), key, v));
 export const weaponPic = (w: string, o: { running?: boolean; noCan?: boolean; wa?: "A" | "B" } = {}): Pic =>
@@ -266,22 +275,23 @@ function view(p: Pic, el: Elem, o: Opts): HTMLCanvasElement {
 }
 /** For a layer holding several elements (the arms: arm L/R, hands): a filtered plain drawing. */
 const elemPics = new Map<string, HTMLCanvasElement>();
-function armsView(li: number, st: number, fam: Family | "down", take: string, key: Key, o: Opts, v: "A" | "B"): HTMLCanvasElement | null {
+function armsView(li: number, st: number, fam: Family | "down", take: string, key: Key, o: Opts, v: "A" | "B", z?: Z): HTMLCanvasElement | null {
   if (!o.hl) return null;
-  const k = `${li}/${st}/${fam}/${take}/${key.id}/${o.hl}`;
+  const zs = z ? [z] : undefined;
+  const k = `${li}/${st}/${fam}/${take}/${key.id}/${o.hl}/${z ?? "all"}`;
   let c = elemPics.get(k);
   if (!c) {
     const all = make(N, N);
     const ag = all.getContext("2d")!;
     ag.translate(C, C);
     if (fam === "down") drawDownArms(ag, PXR, lookOf(li, st), key, v);
-    else drawArms(ag, PXR, lookOf(li, st), key);
+    else drawArms(ag, PXR, lookOf(li, st), key, undefined, zs, fam);
     const one = make(N, N);
     const og = one.getContext("2d")!;
     og.translate(C, C);
     if (o.hl === "armL" || o.hl === "armR" || o.hl === "handL" || o.hl === "handR" || o.hl === "item") {
       if (fam === "down") drawDownArms(og, PXR, lookOf(li, st), key, v, o.hl);
-      else drawArms(og, PXR, lookOf(li, st), key, o.hl);
+      else drawArms(og, PXR, lookOf(li, st), key, o.hl, zs, fam);
     }
     c = make(N, N);
     const g = c.getContext("2d")!;
@@ -354,16 +364,6 @@ export function drawSurvivor(g: CanvasRenderingContext2D, x: number, y: number, 
     g.restore();
     const body = downBodyPic(o.li, v, st);
     sprite(g, view(body, "torso", o), s);
-    {
-      const hv = armsView(o.li, st, "down", v, p.a, o, v);
-      const ap = downArmsPic(o.li, v, p.a, st);
-      sprite(g, hv ?? (o.plain ? ap.plain : ap.base), s);
-    }
-    if (p.b && p.mix > 0) {
-      const hv = armsView(o.li, st, "down", v, p.b, o, v);
-      const ap = downArmsPic(o.li, v, p.b, st);
-      sprite(g, hv ?? (o.plain ? ap.plain : ap.base), s, false, p.mix);
-    }
     g.save();
     g.translate(R * (DOWN_HEAD[v].x + HEAD_C[0]), 0);
     g.rotate(p.hd);
@@ -376,6 +376,17 @@ export function drawSurvivor(g: CanvasRenderingContext2D, x: number, y: number, 
       sprite(g, o.hl ? tinted(propPic(), o.hl === "head" ? HL_ON : HL_OFF, true) : propPic(), s);
     }
     g.restore();
+    // the arms last: the wound hand lies on the body, the raised arm is the highest thing (over the head)
+    {
+      const hv = armsView(o.li, st, "down", v, p.a, o, v);
+      const ap = downArmsPic(o.li, v, p.a, st);
+      sprite(g, hv ?? (o.plain ? ap.plain : ap.base), s);
+    }
+    if (p.b && p.mix > 0) {
+      const hv = armsView(o.li, st, "down", v, p.b, o, v);
+      const ap = downArmsPic(o.li, v, p.b, st);
+      sprite(g, hv ?? (o.plain ? ap.plain : ap.base), s, false, p.mix);
+    }
     g.restore();
     return;
   }
@@ -392,58 +403,73 @@ export function drawSurvivor(g: CanvasRenderingContext2D, x: number, y: number, 
     bob = 1 + 0.01 * Math.abs(Math.sin(ph));
     if (o.feet) {
       const sh = shoePic();
+      // the feet step toward where the body goes (facing check: strafing steps sideways, the body faces the aim)
+      const d = p.walkDir;
       for (const side of [-1, 1]) {
-        const fx = 0.42 * Math.sin(ph) * side;
+        const st2 = 0.42 * Math.sin(ph) * side;
         g.save();
-        g.translate(R * fx, R * side * 0.24);
+        g.translate(R * st2 * Math.cos(d), R * (side * 0.24 + st2 * Math.sin(d)));
+        g.rotate(d * 0.5);
         sprite(g, view(sh, "feet", o), s);
         g.restore();
       }
     }
   }
   const kick = p.kick;
-  // back piece (flamethrower tanks): with the torso
-  if (isFt) {
+  // z (dead-city-model §6 step 6): the leading key decides the order this frame
+  const lead = !p.b || p.mix < 0.5 ? p.a : p.b;
+  const other = !p.b ? null : lead === p.a ? p.b : p.a;
+  const oa = !p.b ? 0 : p.mix < 0.5 ? 2 * p.mix : 2 * (1 - p.mix);
+  const wz = weaponZ(fam, lead);
+  const torsoAt = (fn: () => void): void => {
     g.save();
     g.translate(R * p.lean, 0);
     g.rotate(p.tw + roll);
-    sprite(g, view(backPic("flamethrower"), "back", o), s);
+    fn();
     g.restore();
-  }
-  // SL-B: the second weapon slung on the back, under the pack (long guns only)
-  if (o.sling) {
-    g.save();
-    g.translate(R * p.lean, 0);
-    g.rotate(p.tw + roll);
-    g.translate(-R * 0.62, 0);
-    g.rotate(-2.45);
-    g.translate(-R * 1.1, 0);
-    sprite(g, view(weaponPic(o.sling, { wa: o.wa }), "weapon", o), s * 0.92);
-    g.restore();
-  }
-  // weapon (shared picture), placed by the key and kicked along the aim
+  };
+  const torsoPart = (part: "pack" | "top"): void => {
+    // the torso picture (pack + top), or its two halves when something goes between them (SL-B)
+    const look2 = look;
+    const withPack = !isFt;
+    if (part === "pack" && (!o.sling || !withPack)) return;
+    const tp = part === "top" && !o.sling ? torsoPic(o.li, withPack, st) : pic(`torso-${part}/${o.li}/${st}`, "torso half", (gg, r) => drawTorso(gg, r, look2, part === "pack" ? withPack : false, part === "pack" ? "pack" : "torso"));
+    if (o.hl) {
+      const el: Elem = part === "pack" ? "pack" : o.sling ? "torso" : "torso";
+      if (part === "top" && !o.sling && (o.hl === "pack" || o.hl === "torso")) {
+        sprite(g, tinted(tp.plain, HL_OFF, true), s);
+        const one = pic(`torso-only/${o.li}/${st}/${o.hl}/${withPack}`, "inspector", (gg, r) => drawTorso(gg, r, look2, withPack, o.hl as Elem));
+        sprite(g, tinted(one.plain, HL_ON, true), s);
+      } else sprite(g, tinted(tp.plain, o.hl === el ? HL_ON : HL_OFF, true), s);
+    } else sprite(g, o.plain ? tp.plain : tp.base, s);
+  };
+  const drawTorsoAll = (): void => {
+    // back piece (flamethrower tanks): with the torso, under its top
+    torsoAt(() => {
+      if (isFt) sprite(g, view(backPic("flamethrower"), "back", o), s);
+      torsoPart("pack");
+      if (o.sling) {
+        // SL-B: over the pack, under the top
+        g.save();
+        g.translate(-R * 0.62, 0);
+        g.rotate(-2.45);
+        g.translate(-R * 1.1, 0);
+        sprite(g, view(weaponPic(o.sling, { wa: o.wa }), "weapon", o), s * 0.92);
+        g.restore();
+      }
+      torsoPart("top");
+    });
+  };
   const wpic = weaponPic(o.weapon, { running: p.running, noCan: p.noCan, wa: o.wa });
-  g.save();
-  g.translate(R * (p.w.x - kick), R * p.w.y);
-  g.rotate(p.w.a);
-  sprite(g, view(wpic, "weapon", o), s);
-  g.restore();
-  // torso
-  const torso = torsoPic(o.li, !isFt, st);
-  g.save();
-  g.translate(R * p.lean, 0);
-  g.rotate(p.tw + roll);
-  if (o.hl) {
-    if (o.hl === "pack" || o.hl === "torso") {
-      const both = tinted(torso.plain, HL_OFF, true);
-      sprite(g, both, s);
-      const one = pic(`torso-only/${o.li}/${st}/${o.hl}/${!isFt}`, "inspector", (gg, r) => drawTorso(gg, r, look, !isFt, o.hl as Elem));
-      sprite(g, tinted(one.plain, HL_ON, true), s);
-    } else sprite(g, tinted(torso.plain, HL_OFF, true), s);
-  } else sprite(g, o.plain ? torso.plain : torso.base, s);
-  g.restore();
-  // the item in the support hand (a shared picture under the hand)
-  if (p.item) {
+  const drawWeaponNow = (): void => {
+    g.save();
+    g.translate(R * (p.w.x - kick), R * p.w.y);
+    g.rotate(p.w.a);
+    sprite(g, view(wpic, "weapon", o), s);
+    g.restore();
+  };
+  const drawItemNow = (): void => {
+    if (!p.item) return;
     const ha = handAt(p.a, p.a.L);
     const hb = p.b ? handAt(p.b, p.b.L) : ha;
     const hand = [ha[0] + (hb[0] - ha[0]) * p.mix, ha[1] + (hb[1] - ha[1]) * p.mix];
@@ -453,21 +479,36 @@ export function drawSurvivor(g: CanvasRenderingContext2D, x: number, y: number, 
     const ip = itemPic(p.item);
     sprite(g, o.hl ? tinted(ip.plain, o.hl === "item" ? HL_ON : HL_OFF, true) : o.plain ? ip.plain : ip.base, s);
     g.restore();
+  };
+  /** The arms of one z group (baked pictures, dissolved between keys), moved with the kick; the item under its hand. */
+  const drawArmsZ = (z: Z): void => {
+    if (zOf(fam, lead, "L") === z) drawItemNow();
+    g.save();
+    g.translate(-R * kick, 0);
+    for (const [k, a] of [[lead, 1], [other, Math.min(1, oa)]] as [Key | null, number][]) {
+      if (!k || a <= 0.001) continue;
+      if (zOf(fam, k, "L") !== z && zOf(fam, k, "R") !== z) continue;
+      const hv = armsView(o.li, st, fam, take, k, o, "A", z);
+      const ap = armsPic(o.li, fam, take, k, st, z);
+      sprite(g, hv ?? (o.plain ? ap.plain : ap.base), s, false, a);
+    }
+    g.restore();
+  };
+  if (wz === "over") {
+    // shoulder weapons: torso, arms holding from below, the weapon, arms wrapping over it, arms over all
+    drawTorsoAll();
+    drawArmsZ("under");
+    drawWeaponNow();
+    drawArmsZ("over");
+    drawArmsZ("top");
+  } else {
+    // hip weapons: the chest overhangs the weapon and the hands on it
+    drawArmsZ("under");
+    drawWeaponNow();
+    drawArmsZ("over");
+    drawTorsoAll();
+    drawArmsZ("top");
   }
-  // arms (baked key pictures, crossfaded), moved with the kick
-  g.save();
-  g.translate(-R * kick, 0);
-  // dissolve without a see-through dip: the leading key under at full, the other over it, fading
-  const lead = !p.b || p.mix < 0.5 ? p.a : p.b;
-  const other = !p.b ? null : lead === p.a ? p.b : p.a;
-  const oa = !p.b ? 0 : p.mix < 0.5 ? p.mix * 2 * 0.5 + p.mix : 1 - p.mix + (1 - p.mix);
-  for (const [k, a] of [[lead, 1], [other, Math.min(1, oa)]] as [Key | null, number][]) {
-    if (!k || a <= 0.001) continue;
-    const hv = armsView(o.li, st, fam, take, k, o, "A");
-    const ap = armsPic(o.li, fam, take, k, st);
-    sprite(g, hv ?? (o.plain ? ap.plain : ap.base), s, false, a);
-  }
-  g.restore();
   // head: its own picture, turned round its centre
   g.save();
   g.translate(R * (HEAD_C[0] + p.lean + p.hx), 0);
@@ -496,7 +537,7 @@ export function drawSurvivor(g: CanvasRenderingContext2D, x: number, y: number, 
 /** Every picture a look needs for a family (A and B), the downed set, and the shared pictures: the bake list. */
 export function lookPictures(li: number, fam: Family, take: "A" | "B"): Pic[] {
   const out: Pic[] = [torsoPic(li, true), torsoPic(li, false), headPic(li)];
-  for (const k of familyKeys(fam, take)) out.push(armsPic(li, fam, take, k));
+  for (const k of familyKeys(fam, take)) out.push(...armsPics(li, fam, take, k));
   return out;
 }
 export function downPictures(li: number, v: "A" | "B"): Pic[] {

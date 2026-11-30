@@ -534,7 +534,7 @@ function drawArm(c: G, r: number, look: ResolvedLook, S: V, H: V, side: -1 | 1, 
  * The arms picture of one key (both arms and hands; the item under its hand), in the body's frame with the key's
  * torso twist / lean (the game turns the torso picture by the same amounts).
  */
-export function drawArms(c: G, r: number, look: ResolvedLook, key: Key, only?: Elem): void {
+export function drawArms(c: G, r: number, look: ResolvedLook, key: Key, only?: Elem, zs?: readonly Z[], fam?: Family | "down"): void {
   lineState(c, r);
   const SL = rot(SHOULDER.L, key.tw);
   const SR = rot(SHOULDER.R, key.tw);
@@ -552,6 +552,7 @@ export function drawArms(c: G, r: number, look: ResolvedLook, key: Key, only?: E
     c.restore();
   }
   for (const [S, H, side] of [[SR, HR, 1], [SL, HL, -1]] as const) {
+    if (zs && fam && !zs.includes(zOf(fam, key, side < 0 ? "L" : "R"))) continue;
     drawArmClipped(c, r, look, S, H, side, key, only);
   }
 }
@@ -657,3 +658,71 @@ export const DOWN_TWIST: Readonly<Record<"A" | "B", { lean: number }>> = { A: { 
 export function drawDownArms(c: G, r: number, look: ResolvedLook, key: Key, variant: "A" | "B", only?: Elem): void {
   drawArms(c, r, look, { ...key, lean: DOWN_TWIST[variant].lean }, only);
 }
+
+
+/* ================================================================================================
+ * Layer order (z), seen from straight above (dead-city-model §6 step 6)
+ * ================================================================================================ */
+
+/**
+ * Where an arm (and its hand) sits: "under" the weapon (the hand holds it from below: a pistol grip under the slide,
+ * a palm cupping a handguard), "over" the weapon (the hand wraps it from above: a haft, a chainsaw handle, a slide
+ * racked from the top), or "top": over the torso and everything else (a hand reaching over the shoulder, a raised arm).
+ */
+export type Z = "under" | "over" | "top";
+/** Per key: [weapon vs torso, left arm, right arm]. "over" torso = the weapon is held at shoulder / chest height in front
+ * of the body (its stock lies on the jacket, under the cheek); "under" = held at the hip, below the chest's outline. */
+type ZRow = readonly ["over" | "under", Z, Z];
+const ZT: Readonly<Record<Family | "down", Readonly<Record<string, ZRow>>>> = {
+  pistol: { hold: ["over", "under", "under"], chest: ["over", "under", "under"], belt: ["over", "under", "under"], rack: ["over", "over", "under"] },
+  smg: { hold: ["over", "under", "under"], cant: ["over", "under", "under"], belt: ["over", "under", "under"], charge: ["over", "over", "under"] },
+  rifle: { hold: ["over", "under", "under"], cant: ["over", "under", "under"], belt: ["over", "under", "under"], charge: ["over", "over", "under"], pump: ["over", "under", "under"], lever: ["over", "under", "under"] },
+  machete: { guard: ["over", "under", "over"], mid: ["over", "under", "over"], end: ["over", "under", "over"] },
+  axe: { guard: ["over", "over", "over"], mid: ["over", "over", "over"], end: ["over", "over", "over"] },
+  chainsaw: { hold: ["under", "over", "over"], cut: ["under", "over", "over"] },
+  flame_ft: { hold: ["under", "under", "under"], valveA: ["under", "top", "under"], valveB: ["under", "top", "under"] },
+  flame_gt: { hold: ["under", "under", "over"], twistA: ["over", "over", "over"], twistB: ["over", "over", "over"], belt: ["over", "under", "over"] },
+  launcher: { hold: ["over", "under", "under"], open: ["over", "over", "under"], belt: ["over", "under", "under"] },
+  down: { waveA: ["under", "top", "top"], waveB: ["under", "top", "top"], slump: ["under", "top", "top"], reach: ["under", "top", "top"] },
+};
+export function zOf(fam: Family | "down", key: Key, side: "L" | "R"): Z {
+  const row = ZT[fam]?.[key.id];
+  return row ? (side === "L" ? row[1] : row[2]) : "over";
+}
+export function weaponZ(fam: Family | "down", key: Key): "over" | "under" {
+  return ZT[fam]?.[key.id]?.[0] ?? "over";
+}
+/** The reason for each hand's place, per family (the page's per-pose table). */
+export const Z_WHY: Readonly<Record<Family | "down", string>> = {
+  pistol: "Both hands hold the grip from below and the sides: the slide lies OVER them (only the knuckles and thumbs show beside it). The rack: the support hand grips the slide from above (over).",
+  smg: "Trigger hand on the pistol grip under the receiver (under); the support hand cups the barrel jacket from below (under, a beginner's grip). Reload: the hand at the mag well is under the gun; the cocking handle is on top (over).",
+  rifle: "Trigger hand on the pistol grip / stock wrist below the receiver (under); support hand cupping the handguard from below (under). The pump hand cups the forend (under); the lever hand is in the loop under the receiver (under); the charging handle is on top (over). The stock lies on the jacket in the shoulder pocket, under the cheek: the weapon is OVER the torso, UNDER the head.",
+  machete: "The firing hand wraps the grip (back of the hand up: over). The free hand is pulled in at chest height while the blade sweeps across in front at arm height: the blade passes over it (under).",
+  axe: "Both hands wrap the haft, backs of the hands up (over). The axe is raised to the shoulder: over the jacket.",
+  chainsaw: "Held at the hip, below the chest: the saw is UNDER the torso's outline. The hands wrap the rear handle and the top loop from above (over the saw).",
+  flame_ft: "The wand is held at the hip (under the torso's outline); both hands hold it from below (pistol grip, tube cradled: under). Reload: the support hand reaches over the left shoulder to the valve on top of the tanks (top: over the torso and tanks).",
+  flame_gt: "At the hip (under the torso). The firing hand wraps the wooden handle like a hammer (over); the support hand cradles the tube (under). Reload: the torch is raised to the chest to work on (over the torso); the hand wraps the canister (over).",
+  launcher: "Shouldered like a rifle (over the torso, under the head). Grip and barrel held from below (under). Reload: the support hand works the drum from above (over).",
+  down: "The weapon lies on the ground (the lowest layer), the body sits on it, the head is tipped back; the arms come last: the hand pressed on the wound lies on the body, the raised arm is the highest thing in the picture (over the head when they cross).",
+};
+/** The survivor's layer table, bottom → top, with the physical reason (seen from straight above). */
+export const LAYER_TABLE: readonly (readonly [string, string, string])[] = [
+  ["Ground ring, revive zone, revive arc", "game depths 4.4 / 8.5 / 9 (body 10)", "Painted on the ground: under everything that stands. Correct today."],
+  ["Shadow", "none (characters cast none today)", "The relight shades the body itself; no cast shadow sprite. Unchanged."],
+  ["Weapon on the ground (downed)", "under the downed body", "It fell; the body sits beside / on it."],
+  ["Shoes (WK-B)", "under the torso", "The feet are the lowest part of a standing body; only the toes peek out in front / behind."],
+  ["Flamethrower tanks", "with the torso, under its top", "Strapped to the back; their tops reach about shoulder height, behind the shoulders (as today)."],
+  ["Pack (backpack, golf bag …)", "under the top (today's part order)", "On the back, below the shoulder line."],
+  ["Slung second weapon (SL-B)", "over the pack, under the top", "Its sling crosses the chest; the gun lies on the outside of the pack, below the shoulders."],
+  ["Hip weapon (chainsaw, flame wand / torch)", "under the torso", "Held at the hip, below the chest's outline: the chest overhangs its rear end and the rear hand."],
+  ["Torso (top: jacket, camo, puffer …)", "the body's middle", "Shoulders and chest: the widest, highest part of the body after the head."],
+  ["Upper arms", "under the torso at the shoulder", "The arm hangs from the shoulder joint under the sleeve's top; clipped by the torso's own outline."],
+  ["Arms and hands holding from below", "under the weapon", "A grip is under the slide / receiver; a cupping palm is under the handguard."],
+  ["Item in a hand (mag, shell, round, canister)", "under its hand", "Held in the fingers, the back of the hand above it."],
+  ["Shoulder weapon (pistol, long guns, launcher, melee)", "over the torso, under the head", "Held in front of the chest at shoulder height: the stock lies on the jacket in the shoulder pocket; the cheek rests on it."],
+  ["Arms and hands wrapping from above", "over the weapon", "A haft, a handle, a slide racked from the top: the back of the hand is up."],
+  ["Arms over the torso (top)", "over the torso and the tanks", "A hand reaching over the shoulder; the downed survivor's raised arm."],
+  ["Head (skin, hair, headgear)", "over the arms and weapon", "The highest part of a standing body; hat over hair (the game's part order)."],
+  ["Head layer (propeller)", "over the head", "On top of the cap."],
+  ["Muzzle flash, flame stream, sparks", "game depths: flash / smoke / sparks 8.5–9 (under the body!), flame 10.25 (over)", "Light at the muzzle, in front of the barrel: it should be over the weapon. Today the gunfire light is UNDER the gun frame (finding Z1)."],
+];

@@ -50,7 +50,7 @@ figure.now figcaption { color: var(--muted); }
 .seg, .looks { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .seg > span { font: 600 11px var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
 button, select { font: 500 13px var(--font-body); background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; cursor: pointer; min-height: 30px; }
-select { background: #12161a; }
+select { background: #12161a; max-width: 100%; }
 button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #241703; }
 button.play { border-color: var(--accent); color: var(--accent); }
 input[type=range] { flex: 1 1 200px; min-width: 120px; accent-color: var(--accent); }
@@ -80,6 +80,11 @@ details summary { cursor: pointer; color: var(--fg); }
 .rec { color: #7fd38a; font-weight: 600; }
 #loading { color: var(--muted); font-size: 14px; }
 .brief li { margin-bottom: 2px; }
+.pairs { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; padding: 8px 0; border-bottom: 1px solid #20262c; }
+.pairs .pk { flex: 0 0 170px; font-size: 12px; color: var(--muted); }
+.pair { flex: 0 0 120px; }
+.pair figcaption { font: 500 11px var(--font-body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+.pair figcaption span { color: #3ff0ff; }
 </style>
 </head>
 <body>
@@ -149,6 +154,43 @@ details summary { cursor: pointer; color: var(--fg); }
 <div class="sides" id="night" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
 <div class="sides" id="night-zoom" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
 
+<h2>Layer order (z) and facing</h2>
+<p>Designer rule (2026-11-30): every element at the right height. Seen from straight above, what physically lies on what decides the order, and it changes with the pose. In the zoomed pairs, the upper element is cyan: if grey covers the cyan, the order is wrong.</p>
+<div id="layers-slot" style="display:flex;flex-direction:column;gap:14px"></div>
+<div class="card">
+  <h3>What was wrong, and is fixed in take A / B</h3>
+  <ul class="finds">
+    <li><b>Hands over every weapon</b> (the designer's example): the first take drew both arms over the weapon. Now a hand that holds from below (pistol grip under the slide, a palm cupping a handguard, the trigger hand of every gun and launcher, the flame wand's grips) is <b>under</b> the weapon; only hands that wrap from above (machete grip, axe haft, chainsaw handles, gas-torch handle, pistol slide rack, charging handle, launcher drum, canister) are <b>over</b> it.</li>
+    <li><b>Long guns under the jacket</b>: the stock disappeared under the torso. A shouldered stock lies on the jacket in the shoulder pocket, under the cheek: the weapon is now over the torso and under the head (pistol, long guns, launcher, melee).</li>
+    <li><b>Hip weapons over the chest</b>: the chainsaw and both flame weapons are held at the hip; the chest now overhangs their rear end and the rear hand (the gas torch comes up over the chest only while its canister is changed).</li>
+    <li><b>Item over the weapon</b>: the mag / shell / round now sits under its hand, with that hand's layer (under the gun at the mag well, over it at the drum).</li>
+    <li><b>Downed head over the raised arm</b>: the raised arm is the highest thing; the arms are now drawn after the head.</li>
+    <li><b>Slung weapon (SL-B) under the pack</b>: it now lies over the pack and under the jacket (the torso picture splits into pack + top only when SL-B is on).</li>
+    <li><b>Strafing feet</b>: the shoes stepped along the facing even when moving sideways; they now step toward the travel direction while the body keeps facing the aim.</li>
+  </ul>
+  <h3>What the game does today (Now)</h3>
+  <ul class="finds">
+    <li><b>Z1 · Gunfire light under the gun:</b> the muzzle light, smoke and sparks (<code>GunfireFx</code> depths 8.5–9, <code>FxView</code> flash depth 9) are below the survivor (body 10, gun 9.9995). On a long gun the flash point (1.25 r) lies on the barrel, so the barrel covers its own muzzle flash. Fix: gunfire light just above the body (e.g. 10.2, as the flame stream's 10.25). Wrong.</li>
+    <li><b>Z2 · Arms over the gun, no hands:</b> the arms are in the body picture, drawn over the shared gun frame; the sleeve ends sit on top of every weapon, including grips held from below. Wrong (fixed by the take).</li>
+    <li><b>Z3 · Stock under the jacket:</b> the gun frame is under the whole body, so a shouldered stock vanishes under the torso. Wrong for shoulder weapons, right for hip weapons.</li>
+    <li><b>Z4 · Tanks under the top, pack under the top, hat over hair, propeller over the head, ring / revive arc / zone under the body, flame stream over the body:</b> correct.</li>
+    <li><b>Z5 · Downed tint:</b> no order change (the same picture darkened). The propeller keeps spinning over the tinted head: correct.</li>
+  </ul>
+  <h3>Facing check (start, middle, end of each action)</h3>
+  <div class="tblw"><table class="tbl">
+    <tr><th>Action</th><th>Body</th><th>Head</th><th>Weapon</th><th>Verdict</th></tr>
+    <tr><td><b>Walk</b></td><td>faces the aim (twin-stick: the game's rule, kept)</td><td>with the body, bobs</td><td>muzzle on the aim line</td><td>OK; shoes step forward</td></tr>
+    <tr><td><b>Strafe / backpedal</b></td><td>faces the aim</td><td>with the body</td><td>on the aim line</td><td>fixed: the shoes now step toward the travel direction (were along the facing)</td></tr>
+    <tr><td><b>Aim / fire</b></td><td>faces the aim; kick straight back along it</td><td>down the sights; flinches back with the kick; turns from the flame heat</td><td>muzzle on the aim line at start, peak and end of the kick</td><td>OK</td></tr>
+    <tr><td><b>Swing</b></td><td>winds back, throws through, follow-through left</td><td>on the target</td><td>blade sweeps +55° → 0 → −57° (machete), +66° → 0 → −72° (axe), the hit frame straight ahead, matching the arc FX</td><td>OK</td></tr>
+    <tr><td><b>Reload</b></td><td>faces the aim</td><td>down to the hands (left, toward the mag well / pouch), back on target in the last 0.12 s</td><td>canted 17–29° left, muzzle still forward (down-range); flame wand dipped 20° right</td><td>OK</td></tr>
+    <tr><td><b>Swap</b></td><td>faces the aim</td><td>glances down</td><td>old weapon lowered, new one up on the aim at the end</td><td>OK</td></tr>
+    <tr><td><b>Downed</b></td><td>keeps its last facing (frozen in the sim): legs forward, head tipped back</td><td>back; drops 0.1 rad in the last 5 s</td><td>on the ground at the right hand</td><td>OK</td></tr>
+    <tr><td><b>Revived</b></td><td>keeps the facing</td><td>turns toward the reviver (computed from the reviver's position, clamped ±1.2 rad: shown with a teammate in the demo)</td><td>back in the hands on the frame the revive ends, on the aim</td><td>OK, with Q6: the reaching arm is the right arm only; a reviver on the left gets the head turn and the wave, not the reach</td></tr>
+    <tr><td><b>Shells, mags, canister</b></td><td colspan="3">brass ejects right (the ejection side of a right-handed gun); mags and the canister fall under the gun</td><td>OK</td></tr>
+  </table></div>
+</div>
+
 <h2>Decomposition</h2>
 <div id="drawer-slot"></div>
 
@@ -173,6 +215,8 @@ details summary { cursor: pointer; color: var(--fg); }
     <li><b>Q2 · Walking.</b> The step clock uses the drawn (interpolated) position: distance walked, no sim change. OK?</li>
     <li><b>Q3 · Downed legs.</b> The editor has no trousers: DN-A draws fixed dark work trousers and shoes (stage-dimmed). Keep, or tie them to a look colour?</li>
     <li><b>Q4 · Second weapon.</b> Should a teammate's second slot be visible (SL-B)? It helps "read roles", but covers the pack the player chose.</li>
+    <li><b>Q6 · Reviver on the left.</b> One reach key (right arm). A mirrored left-arm reach is one more arms picture per look; worth it?</li>
+    <li><b>Q7 · Gunfire depth (Z1).</b> Raise the muzzle light / smoke / sparks above the survivor (visual only, GunfireFx depths)?</li>
     <li><b>Q5 · Revive stand-up.</b> The story says revive returns to the holding pose on the next frame (a cut). A 0.3 s stand-up would read nicer but delays the readable "they're back up". Keep the cut?</li>
   </ul>
 </div>

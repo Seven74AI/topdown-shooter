@@ -18,10 +18,11 @@ export const PULSE_S = PULSE_PERIOD_MS / 1000;
 /** One step per 1.1 m walked (distance-locked: no foot sliding at any speed). */
 export const STEP_M = 1.1;
 
-export type ActionId = "hold" | "walk" | "fire" | "reload" | "swap" | "downed" | "downedLate" | "revive";
+export type ActionId = "hold" | "walk" | "strafe" | "fire" | "reload" | "swap" | "downed" | "downedLate" | "revive";
 export const ACTION_NAME: Readonly<Record<ActionId, string>> = {
   hold: "Hold (idle)",
   walk: "Walk",
+  strafe: "Strafe (move left, aim ahead)",
   fire: "Fire / swing",
   reload: "Reload",
   swap: "Swap / buy",
@@ -68,6 +69,8 @@ export interface Plan {
   /** Composed key moments (s) and what each shows. */
   readonly moments: readonly (readonly [number, string])[];
   readonly walking?: boolean;
+  /** Direction of travel relative to the facing (rad): 0 forward, −π/2 to the left. The body keeps facing the aim. */
+  readonly walkDir?: number;
   readonly running?: boolean;
   /** Chainsaw shake on (take 4's 1.2 page px). */
   readonly shake?: boolean;
@@ -366,8 +369,9 @@ export function planFor(weapon: string, action: ActionId, take: "A" | "B" = "A")
   const fam = FAMILY_OF[weapon] as Family;
   const hold = HOLD_KEY(fam);
   const base = { weapon, action, take, fam } as const;
-  if (action === "hold" || action === "walk") {
-    const walk = action === "walk";
+  if (action === "hold" || action === "walk" || action === "strafe") {
+    const walk = action !== "hold";
+    const dir = action === "strafe" ? -Math.PI / 2 : 0;
     const D = walk ? 2.2 : 3.6;
     return {
       ...base,
@@ -379,8 +383,9 @@ export function planFor(weapon: string, action: ActionId, take: "A" | "B" = "A")
       fx: [],
       moments: walk ? [[0, "left foot"], [STEP_M / SPEED_MPS / 2, "passing"], [STEP_M / SPEED_MPS, "right foot"]] : [[0, "rest"], [1.8, "breath out"]],
       walking: walk,
+      walkDir: dir,
       lanes: walk
-        ? { arms: "hold key", hands: "on the weapon", weapon: "follows the arms (no swing: the aim is the facing)", torso: "rolls ±0.05 rad with each step (the arms and weapon don't)", head: "bobs 1 % with each step", fx: "WK-B: two shoes step under the torso" }
+        ? { arms: "hold key", hands: "on the weapon", weapon: "follows the arms (no swing: the aim is the facing)", torso: "rolls ±0.05 rad with each step (the arms and weapon don't)", head: "bobs 1 % with each step", fx: dir ? "WK-B: the shoes step toward the travel direction (sideways), the body keeps facing the aim" : "WK-B: two shoes step under the torso" }
         : { arms: "hold key", hands: "on the weapon", weapon: "still", torso: "take 4 breathing (0.8 %, 0.28 Hz) and sway", head: "still", fx: "the flame weapons' pilot flicker (today's glow)" },
     };
   }
@@ -460,6 +465,7 @@ export interface PoseNow {
   running: boolean;
   /** Distance walked (m) for the step clock; null = standing. */
   walkM: number | null;
+  walkDir: number;
 }
 const smooth = (x: number): number => {
   const t = Math.max(0, Math.min(1, x));
@@ -503,8 +509,9 @@ export function poseAt(p: Plan, tIn: number, out?: PoseNow): PoseNow {
   o.noCan = (m < 0.5 ? ka : (kb ?? ka)).noCan === true;
   o.running = p.running === true;
   o.walkM = p.walking ? t * SPEED_MPS : null;
+  o.walkDir = p.walkDir ?? 0;
   return o;
 }
 /** Every weapon × action that has a plan (for the player's menus and the numbers). */
-export const W_ACTIONS: readonly ActionId[] = ["hold", "walk", "fire", "reload", "swap"];
+export const W_ACTIONS: readonly ActionId[] = ["hold", "walk", "strafe", "fire", "reload", "swap"];
 export { W0 };
