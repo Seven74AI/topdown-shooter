@@ -587,8 +587,8 @@ export function planAt(td: TypeDef, action: ActionId, take: "now" | "A" | "B", t
     if (brute) flyPiece(st, "pArmR", t, 0, 0.3, -0.5, 0.35, 1.3, 0.4, 0.45, 6, H);
     else {
       const hy = td.type === "spitter" ? 0.2 : 0.12;
-      flyPiece(st, "pHead", t, 0, -hy, 0, 0.18, 1.6, 0.6, 0.45, 9, H);
-      flyPiece(st, "pChunk", t, 0, -0.05, 0.1, -0.25, 1.9, 0.4, 0.4, 6, 0.4);
+      flyPiece(st, "pHead", t, 0, -hy, 0, 0.18, 1.25, 0.55, 0.45, 9, H);
+      flyPiece(st, "pChunk", t, 0, -0.05, 0.1, -0.25, 1.4, 0.4, 0.4, 6, 0.4);
     }
     st.note = brute ? "Shotgun: the Brute loses an arm" : "Shotgun: the blast takes the head and a lump of shoulder downrange";
     return st;
@@ -596,8 +596,8 @@ export function planAt(td: TypeDef, action: ActionId, take: "now" | "A" | "B", t
   // blast: the body is gone at once, the pieces fly from the blast centre (here 1.6 m to the zombie's left-front)
   if (brute) {
     deathBody(c, "pitch", "NoArm", t);
-    flyPiece(st, "pArmR", t, 0, 0.3, -0.5, -0.6, 2.0, 1.0, 0.5, 8, H);
-    flyPiece(st, "pArmL", t, 0, 0.3, 0.5, 0.7, 1.7, 0.8, 0.5, -7, H, true);
+    flyPiece(st, "pArmR", t, 0, 0.3, -0.5, -0.6, 1.4, 0.9, 0.5, 8, H);
+    flyPiece(st, "pArmL", t, 0, 0.3, 0.5, 0.7, 1.2, 0.8, 0.5, -7, H, true);
     bloodBLG(st, t, k, seed, opts.low, 1.3);
     st.note = "Explosion: too big to burst: both arms torn off, it falls";
     return st;
@@ -605,12 +605,12 @@ export function planAt(td: TypeDef, action: ActionId, take: "now" | "A" | "B", t
   if (t < 0.03) st.body.push({ frame: STAND, x: 0, y: 0, rot: H, a: 1 });
   const out = -0.9; // away from the blast (the blast centre is at the lower left on the page: pieces fly up and right)
   const list: [string, number, number, number, number, boolean][] = [
-    ["pHead", -0.12, 0, out - 0.5, 2.6, false],
-    ["pArmR", 0, -0.22, out - 1.0, 2.2, false],
-    ["pArmL", 0, 0.22, out + 0.4, 2.0, true],
-    ["pChunk", 0.02, 0, out, 1.6, false],
-    ["pLower", 0.1, 0, out + 0.9, 1.0, false],
-    ["pChunk", 0.05, 0.05, out - 0.2, 2.9, false],
+    ["pHead", -0.12, 0, out - 0.5, 1.8, false],
+    ["pArmR", 0, -0.22, out - 1.0, 1.5, false],
+    ["pArmL", 0, 0.22, out + 0.4, 1.4, true],
+    ["pChunk", 0.02, 0, out, 1.1, false],
+    ["pLower", 0.1, 0, out + 0.9, 0.7, false],
+    ["pChunk", 0.05, 0.05, out - 0.2, 2.0, false],
   ];
   const n = opts.low ? 3 : list.length;
   for (let i = 0; i < n; i++) {

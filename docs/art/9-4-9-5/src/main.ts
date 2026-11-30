@@ -251,11 +251,54 @@ interface Scene {
   seed: number;
 }
 /** Draws one scene: street, the survivor (left, facing the zombie), the blast mark, then marks, bodies, pieces. */
-function drawScene(g: G, W: number, H: number, pxm: number, sc: Scene, opts: { bg?: boolean; ox?: number; oy?: number; survivor?: boolean } = {}): PlanState {
+/** A close-up camera (fixed for the whole action): framing the body and where its pieces land. */
+interface Cam {
+  pxm: number;
+  fx: number;
+  fy: number;
+}
+const camCache = new Map<string, Cam>();
+function closeCam(type: ZT, action: ActionId, take: "now" | "A" | "B", W: number, H: number, maxPxm = 210): Cam {
+  const key = `${type}/${action}/${take}/${W}x${H}/${maxPxm}/${S.gore}/${S.low}`;
+  const hit = camCache.get(key);
+  if (hit) return hit;
+  const td = TYPEDEFS[type];
+  const k = RADIUS_M[type] / 0.35;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  const add = (x: number, y: number, r: number): void => {
+    x0 = Math.min(x0, x - r);
+    x1 = Math.max(x1, x + r);
+    y0 = Math.min(y0, y - r);
+    y1 = Math.max(y1, y + r);
+  };
+  // the A take frames the B take too, so the columns compare at one scale
+  for (const tk of take === "now" ? (["A"] as const) : ([take] as const)) {
+    for (const t of [0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8]) {
+      const st = planAt(td, action, tk, t, { corpse: "A", gore: S.gore, low: S.low, seed: 11 });
+      for (const b of st.body) add(b.x, b.y, (/down|fall|Upper|Lower/.test(b.frame) ? 0.75 : 0.42) * k);
+      for (const p of st.pieces) add(p.x, p.y, 0.22 * k);
+    }
+  }
+  if (!Number.isFinite(x0)) add(0, 0, 0.5 * k);
+  if (type === "bloater") add(0, 0, 0.75);
+  const m = 0.12;
+  const bw = x1 - x0 + 2 * m;
+  const bh = y1 - y0 + 2 * m;
+  const pxm = Math.max(64, Math.min(maxPxm, W / bw, H / bh));
+  const c = { pxm, fx: (x0 + x1) / 2, fy: (y0 + y1) / 2 };
+  camCache.set(key, c);
+  return c;
+}
+
+function drawScene(g: G, W: number, H: number, pxm0: number, sc: Scene, opts: { bg?: boolean; ox?: number; oy?: number; survivor?: boolean; cam?: Cam } = {}): PlanState {
   const td = TYPEDEFS[sc.type];
   const st = planAt(td, sc.action, sc.take, sc.t, { corpse: S.corpse, gore: S.gore, low: S.low, seed: sc.seed });
-  const cx = W / 2 + (opts.ox ?? 0.25) * pxm;
-  const cy = H / 2 + (opts.oy ?? 0) * pxm;
+  const pxm = opts.cam ? opts.cam.pxm : pxm0;
+  const cx = opts.cam ? W / 2 - opts.cam.fx * pxm : W / 2 + (opts.ox ?? 0.25) * pxm;
+  const cy = opts.cam ? H / 2 - opts.cam.fy * pxm : H / 2 + (opts.oy ?? 0) * pxm;
   if (opts.bg !== false) g.drawImage(street(W, H, pxm), 0, 0);
   const X = (x: number): number => cx + x * pxm;
   const Y = (y: number): number => cy + y * pxm;
@@ -564,13 +607,13 @@ function typeCard(td: TypeDef): HTMLElement {
     myPlayers.length = 0;
     cols.innerHTML = "";
     const seed = 11 + v * 5;
-    const ZW = 340;
-    const ZH = 230;
-    const ZP = 92; // zoomed px per m
+    const ZW = 400;
+    const ZH = 300;
+    const ZP = 92; // the game-size panel keeps the earlier wide framing (its size below)
     for (const take of takesFor()) {
       const f = $<HTMLElement>("figure", { class: take === "now" ? "now" : "" });
       const cz = make(ZW, ZH);
-      const gs = make(Math.round(ZW * (36 / ZP)), Math.round(ZH * (36 / ZP)));
+      const gs = make(Math.round(340 * (36 / ZP)), Math.round(230 * (36 / ZP)));
       const row = $<HTMLDivElement>("div", { class: "gs" });
       row.append(gs, $("span", {}, "game size, 36 px/m"));
       const rec = take === "A" && action !== "attack";
@@ -601,7 +644,7 @@ function typeCard(td: TypeDef): HTMLElement {
         draw: (t) => {
           const sc: Scene = { type, v, action, take, t, seed };
           const kill = action !== "attack";
-          drawScene(gz, ZW, ZH, kill ? 64 : ZP, sc, { ox: kill ? -0.8 : 0.25 });
+          drawScene(gz, ZW, ZH, ZP, sc, { cam: closeCam(type, action, take, ZW, ZH) });
           drawScene(gg, gs.width, gs.height, 36, sc, { ox: kill ? -0.8 : 0.25 });
           if (take === "A") dope?.head(t);
         },
@@ -613,7 +656,7 @@ function typeCard(td: TypeDef): HTMLElement {
     planBox.innerHTML = "";
     planBox.append($("h4", {}, "Action plan"), $("p", { class: "goal" }, `<b>Goal.</b> ${goalOf(td, action)}`));
     const dur = action === "attack" ? { walker: "0.42 s, inside the 1.0 s bite interval", runner: "0.35 s (1.0 s interval)", crawler: "0.45 s (1.0 s interval)", spitter: "windup 0.6 s (kept) + 0.4 s release (3 s interval)", brute: "windup 0.5 s (kept) + 0.45 s blow (1.5 s interval)", bloater: "swell 1.0 s (kept), then the burst" }[type] : `${td.deathS} s to the ground (≤ 0.8 s), corpse ${S.corpse === "A" ? `fades ${ZC.fadeFrom}–${ZC.fadeTo} s (ZC-A)` : "stays to the wave's end (ZC-B)"}`;
-    planBox.append($("p", { style: "font-size:13px" }, `<b>Real duration:</b> ${dur}. Green bars are new; amber edges are the key moments (release together).`));
+    planBox.append($("p", { style: "font-size:13px" }, `<b>Real duration:</b> ${dur}. Big panels and stills are close-ups (a fixed camera per action framing the body and where its pieces land, up to 210 px/m); the small panel is game size. Green bars are new; amber edges are the key moments (release together).`));
     const dope = action === "attack" || action === "death" || action === "fire" || action === "axe" || action === "saw" || action === "shotgun" || action === "blast" ? dopeSheet(td, action, "A") : null;
     if (dope) planBox.append(dope.el);
     // key moments (composed): take A at 4 times
@@ -623,9 +666,8 @@ function typeCard(td: TypeDef): HTMLElement {
     const L = lanesFor(td, action, "A").len;
     const times = (action === "attack" ? keyTimesAttack(td) : [0.05, 0.2, td.deathS * 0.75, td.deathS, 1.0, L - 0.1]).sort((a, b) => a - b);
     for (const t of times) {
-      const c = make(240, 170);
-      const kill = action !== "attack";
-      const st = drawScene(c.getContext("2d")!, 240, 170, kill ? 44 : 72, { type, v, action, take: "A", t, seed }, { ox: kill ? -0.9 : 0.25 });
+      const c = make(260, 196);
+      const st = drawScene(c.getContext("2d")!, 260, 196, 72, { type, v, action, take: "A", t, seed }, { cam: closeCam(type, action, "A", 260, 196, 200) });
       const f = $<HTMLElement>("figure");
       f.append(c, $("figcaption", {}, `<b>${t.toFixed(2)} s</b> · ${st.note}`));
       grid.append(f);
@@ -644,6 +686,18 @@ function typeCard(td: TypeDef): HTMLElement {
     numBox.innerHTML = "";
     numBox.append(numbersOf(td, v));
   }
+  // the gore contact sheet: every kill at its end moment, close-up, every look in one grid (no tabs to press)
+  const sheet = $<HTMLDivElement>("div", { class: "card" });
+  sec.append(sheet);
+  sheet.append($("h4", {}, `Gore contact sheet: ${td.name}, every look × every kill at its end moment (0.75 s: pieces landed, body not yet faded), close-up, Gore Full`));
+  const sheetGrid = $<HTMLDivElement>("div", { class: "tw" });
+  sheet.append(sheetGrid);
+  const sio = new IntersectionObserver((es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    sio.disconnect();
+    contactSheet(td, sheetGrid);
+  });
+  sio.observe(sheet);
   // build when first seen (the bake runs then)
   const lazy = new IntersectionObserver((es) => {
     if (es.some((e) => e.isIntersecting) && !built) {
@@ -655,6 +709,57 @@ function typeCard(td: TypeDef): HTMLElement {
   lazy.observe(card);
   return sec;
 }
+function contactSheet(td: TypeDef, box: HTMLElement): void {
+  const type = td.type;
+  const acts: { a: ActionId; t: number; label: string }[] =
+    type === "bloater"
+      ? [
+          { a: "death", t: 0.35, label: "any kill: burst + empty skin" },
+          { a: "fire", t: 0.35, label: "burnt: burst, skin charred" },
+        ]
+      : [
+          { a: "axe", t: 0.75, label: "Fire Axe" },
+          { a: "saw", t: 0.75, label: "Chainsaw" },
+          { a: "shotgun", t: 0.75, label: "Shotgun" },
+          { a: "blast", t: 0.75, label: "Explosive" },
+          { a: "fire", t: 0.75, label: "Burnt" },
+        ];
+  const t = $<HTMLTableElement>("table");
+  const head = $<HTMLTableRowElement>("tr");
+  head.innerHTML = `<th>Look</th>${acts.map((x) => `<th>${x.label}</th>`).join("")}`;
+  t.append(head);
+  const jobs: (() => void)[] = [];
+  for (let v = 0; v < VARIANTS[type]; v++) {
+    const tr = $<HTMLTableRowElement>("tr");
+    tr.append($("td", {}, `<b>${LOOK_NAMES[type][v]}</b>`));
+    for (const x of acts) {
+      const td2 = $<HTMLTableCellElement>("td");
+      const c = make(200, 150);
+      c.style.cssText = "width:200px;height:150px;display:block;border-radius:4px;background:#23282d";
+      td2.append(c);
+      tr.append(td2);
+      jobs.push(() => {
+        const keep = S.gore;
+        const keepC = S.corpse;
+        S.gore = true;
+        S.corpse = "A";
+        drawScene(c.getContext("2d")!, 200, 150, 72, { type, v, action: x.a, take: "A", t: x.t, seed: 11 + v * 5 }, { cam: closeCam(type, x.a, "A", 200, 150, 200), survivor: false });
+        S.gore = keep;
+        S.corpse = keepC;
+      });
+    }
+    t.append(tr);
+  }
+  box.append(t);
+  const step = (): void => {
+    const j = jobs.shift();
+    if (!j) return;
+    j();
+    setTimeout(step, 0);
+  };
+  step();
+}
+
 function keyTimesAttack(td: TypeDef): number[] {
   const lead = td.type === "spitter" ? 0.6 : td.type === "brute" ? 0.5 : td.type === "bloater" ? 0 : 0;
   if (td.type === "bloater") return [0.2, 0.55, 0.9, 1.03, 1.12, 1.6];
