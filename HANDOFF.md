@@ -86,6 +86,12 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 
 > Please don't implement stories; only deploy and report. On the VPS, read `docs/deploy.md` (the "What runs there right now" part includes what you found), do First-time setup step 2 (back up and freeze the current site) **before** pulling, then `git fetch && git checkout master && git pull --ff-only` in `/root/topdown-shooter`, and follow the doc from the top (it backs up the current setup first, replaces the old `topdown-shooter.service` static site with the Docker Compose stack via `deploy/deploy.sh`, and lists the checks: `https://hordes.sevend.io/api/health` 200, cache headers, `/j/ABCD` 200, a foreign-origin WebSocket refused with 403, two browsers creating and joining a game). If anything fails, use the rollback in the doc. Report every check's result back.
 
+## 7a. Two main sessions in parallel (from 2026-11-30)
+
+- **Audio main session** (session_01CgLgPXGa58NPVQN3eCo1m4): owns 9.8, 9.9, 9.10 and the audio half of 9.1; `docs/audio/**` and `docs/audio/audio-decisions.md`; `apps/client/src/audio/**`. Waiting on the designer's picks on the real-recording page (claude.ai/artifact/6Vmc5GwRvfUbNuPYdMr8kt).
+- **Art main session** (new): owns 9.2 Downtown in five decay states, 9.3 survivor animations, 9.4 zombie and Behemoth animations, 9.5 gore and dismemberment, and the art half of 9.1; `docs/art/**` and `docs/art/photoreal-decisions.md`.
+- Shared files, edit with care: `sprint-status.yaml` (edit only your own stories' lines, in small docs commits, after `git pull`; never while your builders run if avoidable), `HANDOFF.md` (each session edits only its own §7 block), `deferred-work.md` (append only), `AGENTS.md` (rule changes only with the designer's words). If a story needs files the other session owns (e.g. a sound for a new animation), send_message the other main session first.
+
 ## 7. Next steps for the new session (updated 2026-11-29 11:40 UTC)
 
 **Story 9.7 UI art: 9.7a–g all merged** (master green). This session: 9.7e shop S1 (#62), 9.7f Results RS1 team first (#63, replaced RS2 at the designer's word), 9.7d HUD rules R1–R3 + Q1 + D1–D4 (#64), 9.7g menus P1 + MF1–MF7 + G1 + G3 HUD hidden during the vote (#65). Every pick is in `docs/art/photoreal-decisions.md` › "UI art (Story 9.7)". Comparison page for G1/G2: claude.ai/artifact/1cFxsNKSjkAqP9eJtGqahK.
