@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtown Decay Looks</title>
+<style>
+:root{--bg:#0f1012;--panel:#17191c;--line:#2a2d32;--ink:#e6e3dc;--dim:#9a9a94;--amber:#ffb648;--green:#7fd18b;--cyan:#4fd8ff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--amber)}
+header{padding:24px 16px 8px;max-width:1720px;margin:0 auto}
+h1{font:700 30px/1.15 Oswald,system-ui;letter-spacing:.02em;margin:0 0 6px}
+h2{font:700 22px/1.2 Oswald,system-ui;letter-spacing:.02em;margin:34px 0 10px;border-top:1px solid var(--line);padding-top:18px}
+h3{font:600 18px/1.25 Oswald,system-ui;margin:18px 0 8px}
+h3 .sub{font:400 14px system-ui;color:var(--dim)}
+h4{margin:10px 0 6px;font-size:15px}
+main{max-width:1720px;margin:0 auto;padding:0 16px 80px}
+nav{position:sticky;top:0;z-index:5;background:rgba(15,16,18,.94);backdrop-filter:blur(4px);border-bottom:1px solid var(--line);padding:6px 16px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+nav a{font-size:13px;text-decoration:none}
+nav #controls{display:flex;flex-wrap:wrap;gap:6px 12px;margin-left:auto;font-size:13px}
+select,button,input{font:inherit;font-size:13px;background:#22252a;color:var(--ink);border:1px solid #3a3e45;border-radius:4px;padding:3px 7px}
+button.on{background:#3b3220;border-color:var(--amber);color:#fff}
+.seg{display:flex;gap:4px;margin:6px 0}
+.seg.small button{font-size:12px}
+.fit{width:100%;height:auto;display:block;image-rendering:auto;border-radius:3px}
+canvas.game{width:100%;max-width:844px;height:auto;display:block;border-radius:3px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.pair.tight{gap:4px}
+.pair.three{grid-template-columns:1fr 1fr 1fr}
+.cell{position:relative;min-width:0}
+.tag{font-size:12px;color:var(--dim);margin:2px 0 3px}
+.cap{font-size:13px;color:var(--dim);margin:4px 0 10px}
+.what{max-width:1100px}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;margin:14px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px}
+.pose{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px}
+table{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:14px}
+@media (max-width:820px){table{display:block;overflow-x:auto;font-size:13px}}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+th{background:#1d2024;font-weight:600}
+td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.rec{color:var(--green);font-weight:600}
+.brief{background:#14161a;border-left:3px solid var(--amber);padding:8px 14px;margin:10px 0;border-radius:0 6px 6px 0}
+.brief ul{margin:4px 0 6px;padding-left:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.wipe canvas{cursor:ew-resize;touch-action:pan-y}
+.player canvas{background:#000}
+.err{color:#ff8a80;white-space:pre-wrap}
+@media (max-width:820px){nav{position:static}.pair{grid-template-columns:1fr}.pair.three{grid-template-columns:1fr 1fr 1fr}h1{font-size:24px}.grid{grid-template-columns:1fr}nav #controls{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+<h1>Downtown in five decay states · helicopter and crew</h1>
+<div class="cap">Story 9.2 proposal (photoreal group 8) and X9 (group 13). Drawn in code; "Now" is the game's own drawing through a texture shim. Stills and a live player, no videos. Pick by code.</div>
+</header>
+<nav>
+<a href="#codes">Codes</a><a href="#brief">Brief</a><a href="#stage1">1 Evening</a><a href="#stage2">2 Panic</a><a href="#stage3">3 Breakdown</a><a href="#stage4">4 Ruins</a><a href="#stage5">5 Collapse</a><a href="#materials-h">Materials 2×</a><a href="#inspect-h">Inspector</a><a href="#collision-h">Collision</a><a href="#heli-h">Helicopter + crew</a><a href="#pipeline-h">Pipeline</a><a href="#findings">Findings</a>
+<div id="controls"></div>
+</nav>
+<main>
+<div id="app"></div>
+<h2 id="codes">Choices to pick (codes)</h2>
+<table>
+<tr><th>Code</th><th>What it is</th><th>Choice</th></tr>
+<tr><td class="code">DT-A</td><td>The district's look (ground, roofs, shop fronts, decay props) in all 5 states, from one idea: <i>the rain takes the city apart</i>.</td><td class="rec">Recommended (the only district take: one coherent model)</td></tr>
+<tr><td class="code">BD-A / BD-B</td><td>Buildings. A: strictly top-down like everything else; the shop front is the lit sign band along the roof's street edge, inside the footprint. B: the street face drawn as from the barricades' raised camera, inside the footprint. Only south faces can show (corner shop, apartments, kiosk); the diner's and offices' fronts face north, away from that camera, so they stay roofs.</td><td><span class="rec">BD-A recommended</span> (B shows 3 of 5 shop fronts and leans the city one way while cars and ground are top-down)</td></tr>
+<tr><td class="code">VG-A / VG-B</td><td>Vegetation at stages 4–5 in a run that is ONE night. A: the plants were always there (an old downtown: weeds in the lot, alleys, gutters from stage 1, barely seen at night; more read at 4–5 on bare cracks, moss on wet roofs). B: time-lapse: weeds sprout at 4 and spread at 5, moss in the roof ponds.</td><td><span class="rec">VG-A recommended</span> (nothing grows in one night)</td></tr>
+<tr><td class="code">HE-A / HE-B</td><td>Helicopter: a light Guard helicopter of today's size and layout (OH-6 / MH-6 class). A: olive drab Guard. B: civil air rescue, navy and white.</td><td><span class="rec">HE-A recommended</span> (keeps today's design and story; B's white reads near "people / pick-ups" white)</td></tr>
+<tr><td class="code">CR-A</td><td>Crew chief in the survivors' take-4 style with the grey outline, today's poses and timings.</td><td class="rec">Recommended</td></tr>
+<tr><td class="code">PL-A</td><td>Pipeline (section below): materials and decals pre-rendered into one atlas (9.14 way), line work at the stage bake, flicker / fire / rotor in code, crew worker-relit.</td><td class="rec">Recommended</td></tr>
+</table>
+
+<h2 id="brief">Design brief: the district (one idea)</h2>
+<div class="brief">
+<p><b>"An old downtown that the rain takes apart. Every crack, stain, collapse and weed is where the water ran, pooled or got in; fire only finishes what the water started."</b></p>
+<p>A mid-size American downtown: 1920s brick walk-up, a 1950s corner shop and diner on tar and gravel, a 1970s office block on pale single-ply with skylights, a corrugated warehouse, a gas kiosk; flat roofs with HVAC and a wooden water tank; granite curbs, 1 m concrete slabs, an old patched asphalt crossing. Each building keeps its footprint, height (shadow length) and role. One key light from the upper left; the game's own night per stage on top (dusk → before dawn); the approved 9.14 props unchanged.</p>
+</div>
+<table>
+<tr><th>Element</th><th>Why it is there, and where (because of the others)</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+<tr><td>Road asphalt</td><td>Crowned: water runs from the centre to the curbs, so the gutters are the wettest band; polished wheel paths, oil line mid-lane, patches over old trenches.</td><td>sealed cracks, wet gutters</td><td>+ skids from the slewed cars</td><td>wet, potholes full</td><td>sealant torn, spalled, star cracks at the rubble</td><td>standing water, weeds</td></tr>
+<tr><td>Markings</td><td>Thermoplastic, worn exactly where tyres run (two bands per lane); double yellow centre line; stop bars on the right-hand approach.</td><td colspan="5">wear grows only with the cracks under them</td></tr>
+<tr><td>Sidewalk</td><td>1 m slabs on the game's joints; cracks start at slab corners; the curb and its gutter.</td><td>hairlines</td><td>glass outside the broken fronts</td><td>wet</td><td>slabs broken by the rubble</td><td>weeds in joints</td></tr>
+<tr><td>Roofs</td><td>Real decks per building (gravel, rolled, single-ply, steel); water goes to two drains, so the tide lines sit round them; the parapet's grime runs down from its joints; units where the game puts them.</td><td>tide lines</td><td>tide lines</td><td>ponds shine</td><td>diner corner caves into its pond</td><td>apartments corner caves, moss</td></tr>
+<tr><td>Shop fronts</td><td>The lit sign band along the street edge; the glass breaks where the map's window spawn opens (the horde comes out through it), so the glass lies outside.</td><td>all lit</td><td>shop, diner, offices broken</td><td>+ apartments, kiosk</td><td>glow 30 % (Ruins)</td><td>dark (power out)</td></tr>
+<tr><td>Fire</td><td>FI-R car fires (stage 3, 2 waves); the car stays burnt and its soot washes to the gutter.</td><td></td><td></td><td>2 cars burn</td><td>burnt, soot runs</td><td>burnt</td></tr>
+<tr><td>Decay props</td><td>From the run's own events: skids, litter at the stage-2/3 debris spots, bus crash glass and rubber, breach spill and mud, the fallen streetlight.</td><td>bus crash</td><td>skids, litter</td><td>litter wet, drains backed up</td><td>breaches, mud</td><td>fallen lamp, flood (CO4) / ash (CO3)</td></tr>
+</table>
+
+<h2 id="stages-h">The five stages: whole map, game camera, 0.6× zoom-out</h2>
+<div class="cap">Switches at the top re-render every panel (BD, VG, Ruins material, Collapse style, collision layers).</div>
+<div id="stages"></div>
+
+<h2 id="materials-h">Materials at 2× (70 px/m)</h2>
+<div class="cap">Each with the stage's night, or the material alone. Now on the left.</div>
+<div id="materials"></div>
+
+<h2 id="inspect-h">Element inspector (take A)</h2>
+<div id="inspect"></div>
+
+<h2 id="collision-h">Collision, cover and spawns: nothing moved</h2>
+<p>Take A draws every building from its collision box and keeps the props where the game puts them (the game's own overlay code draws them). Tick <b>collision / cover / spawns</b> at the top: every panel gets the stage's collision boxes (red), cover (amber), spawn points (cyan, from their stage) and the fire reach (dashed). The shop's sign band, the BD-B face and the caved corners lie inside the roofs; the glass, litter, mud and weeds are flat on the ground (walkable, no gameplay). No map, decay or digest data is changed by this take.</p>
+
+<h2 id="heli-h">Helicopter and crew (X9)</h2>
+<div id="heli"></div>
+
+<h2 id="pipeline-h">Pipeline proposal (PL-A) and numbers</h2>
+<div id="pipeline"></div>
+
+<h2 id="findings">Findings and game-side questions</h2>
+<h3>Game bugs noticed (seen on this page in "Now")</h3>
+<ol>
+<li><b>A car that burned at Breakdown is a clean car again at Ruins.</b> The fires go out after 2 waves (at the build start of wave 7 = stage 4); `drawCity.ts › coverFrame` picks the burnt picture and `carSoot` the soot only while the fire burns, so stage 4–5 show the car undamaged and its soot gone (stage 4 panels, Now). Take A keeps it burnt from the client's own data (`decay.fireSlots` + `firesOut`), no net change.</li>
+<li><b>The running car keeps its headlights on while it burns, and after.</b> `street_car_west` is the dressing's `runningCar`; in this run it burns at stage 3 and its headlight cone stays on at stages 3–4 (stage 3/4 panels, Now).</li>
+<li><b>The searchlight's sweep is 6× slower than its name says.</b> `heliPose.ts › BEAM_SWEEP_HZ` = 0.5 is used as rad/s (`sin(t × 0.5)`): one sweep every 12.6 s, not every 2 s. Kept as played today; say if 2 s was meant.</li>
+<li><b>The helicopter's ground shadow climbs with it.</b> `heliArt.ts` bakes the shadow ellipse into the body picture, so in the fly-out the shadow grows and flies with the body instead of staying on the ground and drifting down-right. The takes draw it apart, on the ground.</li>
+<li><b>The pad ring draws over the survivors walking onto it</b> (to check in the game): the pad is in the `marker` slot (11.76), above the `teammate` slot (11.74).</li>
+<li>The ground cracks today are 70 random 6-step squiggles across the whole map (cracks run through roofs' shadows, crosswalk bars and kerbs alike): the "cartoony cracks" the designer rejected elsewhere; take A replaces them.</li>
+</ol>
+<h3>Questions (game-side; they change what the game shows)</h3>
+<ol>
+<li><b>Q1 Burnt cars stay burnt</b> at stages 4–5 (bug 1): fix in the build story? (Recommended: yes.)</li>
+<li><b>Q2 Headlights off</b> once the running car burns (bug 2)? (Recommended: yes.)</li>
+<li><b>Q3 Broken shop fronts dim to 35 % of their glow</b> from their break stage (stage 2 for the corner shop, diner and offices; 3 for the apartments and kiosk) and flicker. Today all five stay fully lit until Ruins. The lit shop front is Story 4.6's "good build spot" cue (FR59, an Evening feature): dimming three of them at stage 2 weakens that cue in Panic. Recommended: dim + flicker (the story's logic), or keep them lit until 4 (the cue)?</li>
+<li><b>Q4 VG-A or VG-B</b> (vegetation in a one-night run).</li>
+<li><b>Q5 The searchlight beam</b>: a faint beam joining the nose light to today's pool (in the rain) is a new layer over the street; OK?</li>
+<li><b>Q6 Crew colours</b>: amber reflective tape (the extraction is the event you can use) as today's placeholder vest, or white-grey (people)?</li>
+<li><b>Q7 Bug 3</b>: keep the 12.6 s sweep, or make it the 2 s the name says?</li>
+</ol>
+<h3>Checklist (dead-city-model §8)</h3>
+<ul>
+<li>Briefs written: the district (one idea, each element's reason and place, per stage), the helicopter, the crew.</li>
+<li>One light (upper left) for every hand-drawn highlight and shadow; the game's night per stage on top; colours keep their meanings (red only on the helicopter's tail beacon and the diner's neon, as today; amber on the crew tape = the event you can use).</li>
+<li>Footprints, heights, roof units, signs, collision, cover, spawns, the approved props and the pad ring unchanged (overlay switch); helicopter frames and crew poses / timings unchanged.</li>
+<li>Every stage × BD × VG × Ruins material × Collapse style switchable; checked at game size and 0.6×, 2× close-ups; no console errors in Chromium at 1400 and 390 px wide.</li>
+<li>Action plan for the helicopter and crew: today's poses and timeline played as is (goal: "walk to the light, get pulled in, leave at dawn"); the only new parts are the motion blur, the beam and the separate ground shadow (no new timing). Decomposed: frames and when they show, consecutive-frame diffs, element inspector, rhythms.</li>
+<li>Waiting: the designer's codes; the decisions doc is updated by the art main session.</li>
+</ul>
+<h3>Not verified</h3>
+<ul>
+<li>The layers over the bake (rain, fire, blackout, fog, dawn, lamp drop-outs, the 12.3 camera path) are page approximations of the game's GL / Phaser views; the bake itself (base + overlay + light) is the game's own code for "Now" and the same light for take A.</li>
+<li>No phone, no GPU: page timings are desktop/headless Chromium 2D canvas, one run.</li>
+<li>The materials' mean colours are pulled to today's palette, but the roof-over-sidewalk contrast test (`ROOF_MARGIN`) was not run on take A.</li>
+</ul>
+</main>
+<script>/*@JS@*/</script>
+</body>
+</html>
