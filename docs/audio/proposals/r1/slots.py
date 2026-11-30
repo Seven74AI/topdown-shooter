@@ -62,6 +62,26 @@ SLOTS = {
   "power_down":    dict(kind="sfx", max=2.0, dur=(0.6, 10), q=["power down electrical", "electricity shut down hum", "power outage"]),
   "survivor_help": dict(kind="sfx", max=1.5, dur=(0.4, 6), q=["man shouting help", "help scream", "shout help"]),
   "survivor_saved":dict(kind="sfx", max=1.2, dur=(0.3, 5), q=["relief sigh", "sigh of relief", "thank you male voice"]),
+  # ---- round 2 (designer 2026-11-30): RC/RD (and RE) candidates, hand-picked ids in picks.json ----
+  "amb_collapse2": dict(kind="loop", max=12, dur=(0.1, 900), q=[]),
+  "flame2": dict(kind="sfx", max=2.4, dur=(0.1, 900), q=[]),
+  "torch2": dict(kind="sfx", max=2.4, dur=(0.1, 900), q=[]),
+  "crawler2": dict(kind="sfx", max=1.3, dur=(0.1, 900), q=[]),
+  "rasp2": dict(kind="sfx", max=1.3, dur=(0.1, 900), q=[]),
+  "brute_roar2": dict(kind="sfx", max=1.6, dur=(0.1, 900), q=[]),
+  "brute_windup2": dict(kind="sfx", max=0.7, dur=(0.1, 900), q=[]),
+  "enrage2": dict(kind="sfx", max=2.0, dur=(0.1, 900), q=[]),
+  "heavy_step2": dict(kind="sfx", max=0.9, dur=(0.1, 900), q=[]),
+  "slam2": dict(kind="sfx", max=1.6, dur=(0.1, 900), q=[]),
+  "crack2": dict(kind="sfx", max=1.6, dur=(0.1, 900), q=[]),
+  "rumble2": dict(kind="sfx", max=4.0, dur=(0.1, 900), q=[]),
+  "stampede2": dict(kind="sfx", max=3.0, dur=(0.1, 900), q=[]),
+  "feet2": dict(kind="sfx", max=3.0, dur=(0.1, 900), q=[]),
+  "crate_land2": dict(kind="sfx", max=1.0, dur=(0.1, 900), q=[]),
+  "survivor_help2": dict(kind="sfx", max=2.0, dur=(0.1, 900), q=[]),
+  "survivor_help3": dict(kind="sfx", max=2.0, dur=(0.1, 900), q=[]),
+  "survivor_saved2": dict(kind="sfx", max=1.6, dur=(0.1, 900), q=[]),
+  "survivor_saved3": dict(kind="sfx", max=2.2, dur=(0.1, 900), q=[]),
 }
 # words that usually mean a cartoon, synth, game-UI or music clip
 EXCLUDE = ["8bit", "8-bit", "chiptune", "retro", "arcade", "cartoon", "laser", "music", "synth", "beep", "ui", "toy", "kids", "funny", "comedy", "scifi", "sci-fi", "voice over", "loop", "nerf", "airsoft", "cap gun", "bb gun"]

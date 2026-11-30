@@ -7,7 +7,14 @@ import MANIFEST from "../r1/manifest.json";
 
 export interface ClipInfo { file: string; id: number; name: string; author: string; license: string; url: string; dur: number; src_dur: number; downloads: number; rating: number; centroid_hz: number; low_share: number }
 export const MAN = MANIFEST as unknown as Record<string, ClipInfo[]>;
-export type Cand = "A" | "B";
+/** RA/RB = round 1 (slot clips A, B); RC/RD = round 2 (slot+"2" clips A, B); RE = slot+"3" clip A (the child voices). */
+export type Cand = "A" | "B" | "C" | "D" | "E";
+/** The clip a candidate uses for a slot; round-2 codes fall back to the slot's first clip when the slot has no round-2 clip. */
+export function pickClip(slot: string, k: Cand): ClipInfo | undefined {
+  if (k === "A" || k === "B") return MAN[slot]?.[k === "A" ? 0 : 1] ?? MAN[slot]?.[0];
+  const s2 = MAN[slot + (k === "E" ? "3" : "2")];
+  return s2?.[k === "D" ? 1 : 0] ?? s2?.[0] ?? MAN[slot]?.[0];
+}
 
 interface Buf { b: AudioBuffer; ls: number; le: number }
 const bufs = new Map<string, Buf>();
@@ -34,12 +41,12 @@ export function allFiles(): string[] { return Object.values(MAN).flatMap((v) => 
 export function loadAll(c: BaseAudioContext, base = "r1/", onEach?: () => void): Promise<void> {
   return Promise.all(allFiles().map((f) => load(c, f, base).then(() => onEach?.()))).then(() => undefined);
 }
-export function ready(slot: string, cand: Cand): boolean { const f = MAN[slot]?.[cand === "A" ? 0 : 1]?.file; return !!f && bufs.has(f); }
+export function ready(slot: string, cand: Cand): boolean { const f = pickClip(slot, cand)?.file; return !!f && bufs.has(f); }
 
 interface PlayOpts { rate?: number; gain?: number; pan?: number; lp?: number; hp?: number; offset?: number; dur?: number; fade?: number; rateTo?: number; loop?: boolean }
 /** Plays slot's clip (A/B) at t into out with shaping; returns the source. */
 export function clip(c: Ctx, out: AudioNode, slot: string, cand: Cand, t: number, o: PlayOpts = {}): AudioBufferSourceNode | null {
-  const info = MAN[slot]?.[cand === "A" ? 0 : 1] ?? MAN[slot]?.[0];
+  const info = pickClip(slot, cand);
   const B = info && bufs.get(info.file);
   if (!B) return null;
   let head: AudioNode = out;
@@ -105,9 +112,9 @@ export const R1: Record<string, { rec: Rec; slots: string[]; how: string }> = {
   hunting_rifle_fire: { rec: shot("rifle_fire", 95, 0.45, 0.4), slots: ["rifle_fire"], how: "+ sub 95 Hz, longer slap" },
   hunting_rifle_reload: { rec: one("rifle_reload", () => ({ dur: 2.6 }), 0.12), slots: ["rifle_reload"], how: "trimmed to 2.6 s" },
   machete_fire: { rec: one("machete_swing", (r) => ({ rate: jit(r, 0.06) }), 0), slots: ["machete_swing"], how: "pitch ±6 %, dry" },
-  machete_hit: { rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "machete_swing", k, t, { rate: jit(r, 0.05), gain: 0.6, dur: 0.12 }); clip(c, o, "machete_hit", k, t + 0.1, { rate: jit(r, 0.05) }); }, slots: ["machete_swing", "machete_hit"], how: "swing (0.12 s) layered into the flesh hit" },
+  machete_hit: { rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "machete_hit", k, t, { rate: jit(r, 0.05) }); }, slots: ["machete_hit"], how: "the hit alone (the recording already contains the swing)" },
   shotgun_fire: { rec: shot("shotgun_fire", 72, 0.5, 0.35), slots: ["shotgun_fire"], how: "+ sub 72 Hz, slap" },
-  shotgun_reload: { rec: one("shotgun_reload", () => ({ dur: 2.6 }), 0.12), slots: ["shotgun_reload"], how: "trimmed to 2.6 s" },
+  shotgun_reload: { rec: (c, o, t, k, s) => { const r = rng(s); for (let i = 0; i < 6; i++) clip(c, o, "shotgun_reload", k, t + 0.1 + i * 0.38, { rate: jit(r, 0.04), gain: jit(r, 0.1), dur: 0.36, fade: 0.05 }); }, slots: ["shotgun_reload"], how: "a full reload: the clip once per shell (6 shells, every 0.38 s), each a little different" },
   assault_rifle_fire: { rec: burst("ar_fire", 6, 6, 120), slots: ["ar_fire"], how: "one shot ×6 at 6/s, jittered, + sub" },
   assault_rifle_reload: { rec: one("ar_reload", () => ({ dur: 2.2 }), 0.12), slots: ["ar_reload"], how: "trimmed to 2.2 s" },
   fire_axe_fire: { rec: one("axe_swing", (r) => ({ rate: 0.9 * jit(r, 0.05) }), 0), slots: ["axe_swing"], how: "pitched down 10 % (heavier), ±5 %" },
@@ -119,10 +126,10 @@ export const R1: Record<string, { rec: Rec; slots: string[]; how: string }> = {
   gas_torch_fire: { rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "torch", k, t, { rate: 1.06 * jit(r, 0.03), dur: 2.0, fade: 0.3, hp: 900 }); }, slots: ["torch"], how: "pitched up 6 %, high-passed 900 Hz (a hiss, no roar): distinct from the Flamethrower" },
   gas_torch_reload: { rec: (c, o, t, k) => { clip(c, o, "torch_reload", k, t, { dur: 1.2, fade: 0.15 }); clip(c, o, "torch_reload", k, t + 1.6, { rate: 1.1, dur: 1.0, fade: 0.2 }); }, slots: ["torch_reload"], how: "the old canister out (0 s) and the new one in (1.6 s): the same recording twice, the second pitched up 10 %" },
   grenade_launcher_fire: { rec: shot("gl_fire", 80, 0.4, 0.25), slots: ["gl_fire"], how: "+ sub 80 Hz" },
-  grenade_launcher_reload: { rec: one("gl_reload", () => ({ dur: 2.8 }), 0.1), slots: ["gl_reload"], how: "2.8 s" },
+  grenade_launcher_reload: { rec: (c, o, t, k, s) => { const r = rng(s); for (let i = 0; i < 4; i++) clip(c, o, "gl_reload", k, t + 0.2 + i * 0.66, { rate: jit(r, 0.04), gain: jit(r, 0.1), dur: 0.6, fade: 0.05 }); }, slots: ["gl_reload"], how: "a full reload: the clip once per round (4 rounds, every 0.66 s)" },
   grenade_throw: { rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "grenade_throw", k, t, { rate: jit(r, 0.04) }); if (k === "B") clip(c, o, "machete_swing", k, t + 0.3, { rate: 0.8, gain: 0.7, lp: 3000 }); }, slots: ["grenade_throw", "machete_swing"], how: "A: a recorded grenade throw; B: a metal click (the pin) + a slower whoosh (the throw)" },
   explosion: { rec: (c, o, t, k, s) => { const r = rng(s); const st = street(c, o, t, 1.6, 0.35, 0.12, 0.35); clip(c, st, "explosion", k, t, { rate: jit(r, 0.05) }); sub(c, st, t, 60, 0.5, 0.6); }, slots: ["explosion"], how: "pitch ±5 %, + sub, a longer city echo" },
-  molotov_throw: { rec: one("molotov_throw", () => ({}), 0), slots: ["molotov_throw"], how: "as recorded" },
+  molotov_throw: { rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "molotov_throw", k, t, { rate: jit(r, 0.03) }); clip(c, o, "machete_swing", "B", t + 0.55, { rate: 0.75, gain: 0.8, lp: 3500 }); }, slots: ["molotov_throw", "machete_swing"], how: "the lighter flick, then a swoosh (the throw: the machete swoosh slowed 25 %)" },
   molotov_land: { rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "molotov_land", k, t, { rate: jit(r, 0.04) }); clip(c, o, "flame", k, t + 0.05, { gain: 0.4, dur: 1.4, fade: 0.6, lp: 2500 }); }, slots: ["molotov_land", "flame"], how: "smash + the flame clip low-passed as the fire catches" },
   // zombies
   walker: { rec: (c, o, t, k, s) => { const r = rng(s); [0, 0.5, 1.0].forEach((d, i) => clip(c, o, "walker", k, t + d, { rate: [0.86, 1.0, 1.12][i]! * jit(r, 0.04), pan: [-0.5, 0.4, 0][i], lp: 2600 })); }, slots: ["walker"], how: "3 walkers from one clip: pitch 0.86 / 1.0 / 1.12 ±4 %, panned, cut above 2.6 kHz (crowd slot)" },
@@ -147,6 +154,36 @@ export const R1: Record<string, { rec: Rec; slots: string[]; how: string }> = {
   survivor_help: { rec: (c, o, t, k) => { const st = street(c, o, t, 1.5, 0.35, 0.12, 0.3); clip(c, st, "survivor_help", k, t, { lp: 3500, gain: 0.9 }); }, slots: ["survivor_help"], how: "a far voice: cut above 3.5 kHz, a long street echo" },
   survivor_saved: { rec: (c, o, t, k) => { clip(c, o, "survivor_saved", k, t); osc(c, o, t + 0.15, 0.5, { type: "triangle", f: 784, g: 0.12 }); osc(c, o, t + 0.33, 0.6, { type: "triangle", f: 1046, g: 0.12 }); }, slots: ["survivor_saved"], how: "the voice + a soft two-note chime (code)" },
 };
+
+/** Round 2 (designer 2026-11-30): recipes for the RC / RD / RE candidates of the "find better" rows. `note` = what you should hear. */
+export const R2: Record<string, { rec: Rec; slots: string[]; how: string; codes: Cand[]; note?: string }> = {
+  flamethrower_fire: { codes: ["C", "D"], rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "flame", k, t, { rate: jit(r, 0.02), dur: 2.0, fade: 0.3 }); sub(c, o, t, 60, 0.35, 0.35); }, slots: ["flame2"], how: "a real flame-jet roar (RC: a propane burner, RD: flamethrower jets), 2 s, + an ignition thump", note: "a deep, steady roar of burning gas" },
+  gas_torch_fire: { codes: ["C", "D"], rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "torch", k, t, { rate: 1.05 * jit(r, 0.02), dur: 2.0, fade: 0.3, hp: 1500 }); }, slots: ["torch2"], how: "a real blowtorch, high-passed 1.5 kHz and pitched up 5 %: a sharp, thin hiss", note: "a sharp, high hiss, no roar: clearly smaller than the Flamethrower" },
+  crawler: { codes: ["C", "D"], rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "crawler", k, t, { rate: jit(r, 0.04), lp: 3500, gain: 0.9 }); clip(c, o, "rasp", k, t + 0.15, { rate: 0.9 * jit(r, 0.04), lp: 2600, gain: 0.8, dur: 1.1, fade: 0.2 }); }, slots: ["crawler2", "rasp2"], how: "a body dragged on concrete + a low rasping creature breath (pitched down 10 %)", note: "a wet drag along the ground and a slow rasping breath, no groan" },
+  brute_roar: { codes: ["B", "C", "D"], rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "brute_roar", k, t, { rate: 0.85 * jit(r, 0.03) }); }, slots: ["brute_roar2"], how: "RC: a big angry creature roar, RD: a zombie roar; both pitched down 15 % (a bigger chest)", note: "one big, chesty roar" },
+  brute_windup: { codes: ["C", "D"], rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "brute_windup", k, t, { rate: 0.8 * jit(r, 0.03), dur: 0.5, fade: 0.04 }); clip(c, o, "heavy_step", k, t + 0.5, { rate: 1.1 }); }, slots: ["brute_windup2", "heavy_step2"], how: "a short creature growl (pitched down 20 %) cut to 0.5 s, then the hit lands", note: "a short rising creature growl, then the thud of the hit at 0.5 s" },
+  boss_warning: { codes: ["C", "D"], rec: (c, o, t, k) => { const g = c.createGain(); g.connect(o); g.gain.setValueAtTime(0.15, t); g.gain.linearRampToValueAtTime(0.9, t + 3.8); clip(c, g, "rumble", k, t, { dur: 4.0, fade: 0.3 }); [0, 0.9, 1.7, 2.4, 3.0, 3.5].forEach((d, i) => clip(c, o, "heavy_step", k, t + d, { rate: 0.8, gain: 0.3 + i * 0.14, lp: 1000 + i * 400 })); clip(c, o, "enrage", k, t + 3.3, { rate: 0.75, gain: 0.8, dur: 1.2, fade: 0.4 }); }, slots: ["rumble2", "heavy_step2", "enrage2"], how: "a ground rumble building over 4 s, six giant steps coming nearer (louder, brighter), a roar at the end", note: "the ground starts to rumble, giant steps come closer, then a huge roar: it has arrived" },
+  boss_slam: { codes: ["C", "D"], rec: (c, o, t, k) => { clip(c, o, "enrage", k, t, { rate: 0.6, rateTo: 0.78, dur: 1.2, fade: 0.06, gain: 0.75 }); clip(c, o, "slam", k, t + 1.2); clip(c, o, "crack", k, t + 1.22, { gain: 0.6, dur: 1.2, fade: 0.4 }); sub(c, o, t + 1.2, 50, 0.7, 0.7); }, slots: ["enrage2", "slam2", "crack2"], how: "a straining roar rising for the 1.2 s telegraph, then a heavy ground impact + cracking stone + a sub", note: "a roar that rises for 1.2 s (move now!), then BOOM and the ground cracks" },
+  boss_charge: { codes: ["C", "D"], rec: (c, o, t, k) => { [0, 0.32, 0.56, 0.74, 0.88, 0.98].forEach((d, i) => clip(c, o, "heavy_step", k, t + d, { rate: 0.85 + i * 0.04, gain: 0.35 + i * 0.13 })); clip(c, o, "enrage", k, t + 0.55, { rate: 0.9, dur: 1.1, fade: 0.3, gain: 0.8 }); for (let i = 0; i < 6; i++) clip(c, o, "heavy_step", k, t + 1.05 + i * 0.11, { rate: 1.05, gain: 0.9 }); clip(c, o, "crash", "A", t + 1.75); }, slots: ["heavy_step2", "enrage2", "crash"], how: "stomps that speed up and get louder for the 1.0 s telegraph, a roar, a fast run, the crash", note: "stomp… stomp-stomp-stomp-stomp faster and louder with a roar (it is coming at you), then the crash" },
+  boss_throw: { codes: ["C", "D"], rec: (c, o, t, k) => { clip(c, o, "brute_windup", k, t, { rate: 0.55, dur: 1.0, fade: 0.1, gain: 0.8 }); clip(c, o, "crack", k, t + 0.1, { dur: 0.95, fade: 0.15, gain: 0.9 }); clip(c, o, "machete_swing", "B", t + 1.0, { rate: 0.45, lp: 1500, gain: 0.9 }); clip(c, o, "slam", k, t + 1.6, { rate: 1.15, gain: 0.85 }); }, slots: ["brute_windup2", "crack2", "slam2"], how: "a deep straining growl + stone ripping loose (1.0 s lift), a heavy whoosh, the chunk lands at 1.6 s", note: "a heavy strain and stone ripping out of the ground (something is being lifted), a whoosh, the impact" },
+  boss_enrage: { codes: ["C", "D"], rec: (c, o, t, k) => { clip(c, o, "enrage", k, t, { rate: 0.85 }); clip(c, o, "enrage", k, t + 0.04, { rate: 0.66, gain: 0.7 }); }, slots: ["enrage2"], how: "a monster roar twice at once (0.85 and 0.66 pitch): one huge throat", note: "a huge monster roar, longer and angrier than the Brute" },
+  stampede: { codes: ["A", "C", "D"], rec: (c, o, t, k) => { const g = c.createGain(); g.connect(o); g.gain.setValueAtTime(0.3, t); g.gain.linearRampToValueAtTime(1, t + 3); clip(c, g, "stampede", k, t, { dur: 3.0, fade: 0.25, lp: 3000 }); clip(c, g, "feet", "C", t, { dur: 3.0, fade: 0.25, gain: 0.7 }); }, slots: ["stampede2", "feet2"], how: "a zombie horde (RC) or a horde of creatures (RD) + many running feet, swelling in over 3 s", note: "a crowd of running feet and groans coming nearer" },
+  crate_land: { codes: ["A", "C", "D"], rec: (c, o, t, k) => { clip(c, street(c, o, t, 1, 0.2), "crate_land", k, t); }, slots: ["crate_land2"], how: "a real box dropped (RC), a heavy drop (RD), + street slap", note: "a heavy wooden box hitting the ground" },
+  survivor_help: { codes: ["C", "D", "E"], rec: (c, o, t, k) => { clip(c, street(c, o, t, 1.5, 0.12, 0.09, 0.2), "survivor_help", k, t); }, slots: ["survivor_help2", "survivor_help3"], how: "clean voice, no pitch change, a light street echo. RC man, RD woman, RE child", note: "a person shouting for help" },
+  survivor_saved: { codes: ["B", "C", "D", "E"], rec: (c, o, t, k) => { clip(c, o, "survivor_saved", k, t); osc(c, o, t + 0.15, 0.5, { type: "triangle", f: 784, g: 0.12 }); osc(c, o, t + 0.33, 0.6, { type: "triangle", f: 1046, g: 0.12 }); }, slots: ["survivor_saved2", "survivor_saved3"], how: "clean voice, no pitch change, + the soft two-note chime. RC man, RD woman, RE child", note: "a thank-you and a soft chime" },
+};
+/** Round-1 picks (docs/audio/audio-decisions.md, 2026-11-30). */
+export const PICKED: Record<string, string> = {
+  pistol_fire: "RB", pistol_reload: "RA", smg_fire: "RA", smg_reload: "RA", hunting_rifle_fire: "RB", hunting_rifle_reload: "RB", machete_fire: "RA + RB", machete_hit: "RA",
+  shotgun_fire: "RB", shotgun_reload: "RB", assault_rifle_fire: "RB", assault_rifle_reload: "RA", fire_axe_fire: "RB", fire_axe_hit: "RB", chainsaw_fire: "RB", chainsaw_start: "RB",
+  grenade_launcher_fire: "RB", grenade_launcher_reload: "RA", grenade_throw: "RB", explosion: "RA", molotov_throw: "RA", molotov_land: "RA + RB",
+  walker: "RA + RB", runner: "RA + RB", spitter: "RA", bloater_swell: "RA", bloater_blast: "RB (RA alternate)", brute_roar: "RB for now",
+  car_alarm: "RA + RB", stampede: "RA", gas_leak: "RA", flare: "RA", crate_land: "RA", power_down: "RA", survivor_saved: "RB",
+  evening: "RA", panic: "RA", breakdown: "RA", ruins: "RA", rain_drizzle: "RA", rain_heavy: "RA",
+};
+/** The candidates a row shows: round-2 rows show their R2 codes (round-1 picks kept), the others RA/RB. */
+export function rowCodes(id: string): Cand[] { return R2[id]?.codes ?? ["A", "B"]; }
+export function recFor(id: string, k: Cand): Rec | undefined { return k === "A" || k === "B" ? R1[id]?.rec : R2[id]?.rec; }
 
 /** Busy-wave walker: one of the two walker clips (or a crawler 1 time in 8), pitch 0.8–1.2, its own start offset. */
 export function walkerVoice(c: Ctx, into: AudioNode, t: number, seed: number, k: Cand, g: number): void {
