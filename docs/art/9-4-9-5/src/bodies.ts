@@ -63,11 +63,11 @@ interface Rig {
   waist: number;
 }
 export const RIG: Readonly<Record<ZT, Rig>> = {
-  walker: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.06, 0.275, 0.15], head: [0, 0.12, 0.112], arm: [0.1, 0.0, 0.36, 0.52], shoulder: [0.21, 0.06], yS: 0.08, yB: -0.2, legs: { hip: 0.1, len: 0.56, w: [0.15, 0.125, 0.1] }, waist: 0.55 },
-  runner: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.02, 0.225, 0.125], head: [0, 0.13, 0.108], arm: [0.12, -0.2, 0.36, 0.42], shoulder: [0.2, 0.04], yS: 0.1, yB: -0.14, legs: { hip: 0.085, len: 0.56, w: [0.13, 0.105, 0.085] }, waist: 0.55 },
-  crawler: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.06, 0.205, 0.175], head: [0, 0.14, 0.108], arm: [0.12, 0.02, 0.4, 0.52], shoulder: [0.17, 0.06], yS: 0.11, yB: -0.23, legs: null, waist: 0.6 },
-  spitter: { refR: 0.35, scale: 1.7, cy: 0.02, trunk: [0, 0.005, 0.14, 0.17], head: [0, 0.225, 0.062], arm: [0.1, 0.09, 0.28, 0.34], shoulder: [0.11, 0.12], yS: 0.17, yB: -0.17, legs: null, waist: 0.55 },
-  brute: { refR: 0.6, scale: 1, cy: 0, trunk: [0, -0.13, 0.58, 0.33], head: [0, 0.205, 0.16], arm: [0.28, -0.05, 0.8, 0.82], shoulder: [0.43, 0.07], yS: 0.17, yB: -0.43, legs: { hip: 0.22, len: 0.72, w: [0.3, 0.25, 0.2] }, waist: 0.55 },
+  walker: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.06, 0.275, 0.15], head: [0, 0.12, 0.112], arm: [0.1, 0.0, 0.42, 0.62], shoulder: [0.21, 0.06], yS: 0.08, yB: -0.2, legs: { hip: 0.1, len: 0.56, w: [0.15, 0.125, 0.1] }, waist: 0.55 },
+  runner: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.02, 0.225, 0.125], head: [0, 0.13, 0.108], arm: [0.12, -0.26, 0.42, 0.5], shoulder: [0.2, 0.04], yS: 0.1, yB: -0.14, legs: { hip: 0.085, len: 0.56, w: [0.13, 0.105, 0.085] }, waist: 0.55 },
+  crawler: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.06, 0.205, 0.175], head: [0, 0.14, 0.108], arm: [0.12, 0.02, 0.46, 0.62], shoulder: [0.17, 0.06], yS: 0.11, yB: -0.23, legs: null, waist: 0.6 },
+  spitter: { refR: 0.35, scale: 1.7, cy: 0.02, trunk: [0, 0.005, 0.14, 0.17], head: [0, 0.225, 0.062], arm: [0.1, 0.09, 0.33, 0.4], shoulder: [0.11, 0.12], yS: 0.17, yB: -0.17, legs: null, waist: 0.55 },
+  brute: { refR: 0.6, scale: 1, cy: 0, trunk: [0, -0.13, 0.58, 0.33], head: [0, 0.235, 0.2], arm: [0.28, -0.05, 0.86, 0.9], shoulder: [0.43, 0.07], yS: 0.17, yB: -0.43, legs: { hip: 0.22, len: 0.72, w: [0.3, 0.25, 0.2] }, waist: 0.55 },
   bloater: { refR: 0.5, scale: 1, cy: 0, trunk: [0, -0.02, 0.56, 0.5], head: [0, 0.3, 0.12], arm: [0.45, -0.1, 0.9, 0.6], shoulder: [0.5, 0.15], yS: 0.3, yB: -0.5, legs: null, waist: 0.5 },
 };
 
@@ -97,8 +97,8 @@ const LEGS: Readonly<Record<ZT, readonly { pants: string; shoe: string; bare?: s
 
 /** The blood palette (9.16 › fxKitCore BLOOD: deep / mid / thin) and the cut's own colours (dark: never emissive). */
 export const BLOOD = { deep: "#340906", mid: "#56120b", thin: "#702214" };
-const MEAT = "#5a1a14";
-const FAT = "#8a7a5e";
+const MEAT = "#46140f";
+const FAT = "#6f6450";
 const BONE = "#c9c2ad";
 
 /** One part's move (reference units, radians, scale). */
@@ -289,9 +289,10 @@ export function skinOf(type: ZT, v: number): string {
 function hlPaint(g: G, on: boolean): void {
   if (!on) return;
   g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = "source-atop";
   g.fillStyle = "rgba(0,240,255,0.85)";
-  g.fillRect(-BIG, -BIG, 2 * BIG, 2 * BIG);
+  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
   g.restore();
 }
 
@@ -302,6 +303,38 @@ function hlPaint(g: G, on: boolean): void {
 export function drawPose(g: G, type: ZT, r: number, v: number, p: Pose): void {
   const R = RIG[type];
   if (type === "bloater") return drawBloaterPose(g, r, v, p);
+  drawPoseInner(g, type, r, v, p);
+  if (p.acid === 0) killAcid(g);
+}
+
+/**
+ * The Spitter dead: its acid is spent. Every saturated acid-green pixel of the drawing (mouth, pustules, drips: hue
+ * 70–140, the relight's emissive band) turns a dark, matte olive, so nothing on a dead Spitter glows or reads as the
+ * AC-N acid zone. A pass over the plain drawing before the relight (the bake's own canvas).
+ */
+function killAcid(g: G): void {
+  const c = g.canvas;
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] as number;
+    const gg = d[i + 1] as number;
+    const b = d[i + 2] as number;
+    const mx = Math.max(r, gg, b);
+    const mn = Math.min(r, gg, b);
+    if (mx < 60 || mx - mn < 40 || gg !== mx) continue;
+    const h = ((b - r) / (mx - mn)) * 60 + 120;
+    if (h < 70 || h > 140) continue;
+    const k = 0.42;
+    d[i] = Math.round(48 + (r - 48) * 0.15);
+    d[i + 1] = Math.round(gg * k * 0.6 + 26);
+    d[i + 2] = Math.round(26 + b * 0.1);
+  }
+  g.putImageData(img, 0, 0);
+}
+
+function drawPoseInner(g: G, type: ZT, r: number, v: number, p: Pose): void {
+  const R = RIG[type];
   g.save();
   const ppm = toRef(g, type, r);
   const P = 1 / ppm;
@@ -493,8 +526,8 @@ export function drawPose(g: G, type: ZT, r: number, v: number, p: Pose): void {
         // the waist cut faces, at the tipped waist line
         const y = R.yS - (R.yS - wY) * tip;
         const w = R.trunk[2] * 0.85;
-        if (!only || only === "upper") cutFace(q, 0, y + 0.015, w, Math.min(0.06, w * 0.28), 0, seed + 50, clothOf(type, v), 0.3, true);
-        if (only === "lower") cutFace(q, 0, y - 0.015, w, Math.min(0.06, w * 0.28), Math.PI, seed + 51, clothOf(type, v), 0.3, true);
+        if (!only || only === "upper") cutFace(q, 0, y + 0.012, w, Math.min(0.045, w * 0.2), 0, seed + 50, clothOf(type, v), 0.3, true);
+        if (only === "lower") cutFace(q, 0, y - 0.012, w, Math.min(0.045, w * 0.2), Math.PI, seed + 51, clothOf(type, v), 0.3, true);
       }
       q.restore();
     });
@@ -591,6 +624,8 @@ function drawBloaterPose(g: G, r: number, v: number, p: Pose): void {
 export interface Baked {
   /** The relit picture (the game's density: 34 px per radius). */
   c: HTMLCanvasElement;
+  /** Its glow layer (only when asked: an alive Spitter's new strike frame keeps its glowing mouth and pustules). */
+  glow?: HTMLCanvasElement | null;
   /** px per radius of `c`. */
   pxr: number;
   /** Opaque bounds (for the memory count): w × h px. */
@@ -607,7 +642,7 @@ export let bakedFrames = 0;
 export let bakeMs = 0;
 
 /** Bakes pose `p` relit like the game (charBakeSteps, ss 2). `extent` = frame half-size in radii. */
-export function bakePose(key: string, type: ZT, v: number, p: Pose, extent = CHAR_EXTENT_R[type], relit = true): Baked {
+export function bakePose(key: string, type: ZT, v: number, p: Pose, extent = CHAR_EXTENT_R[type], relit = true, withGlow = false): Baked {
   const k = `${type}/${v}/${key}/${relit ? 1 : 0}`;
   const hit = bakeCache.get(k);
   if (hit) return hit;
@@ -615,7 +650,12 @@ export function bakePose(key: string, type: ZT, v: number, p: Pose, extent = CHA
   const seed = gameSeed(type, v, p);
   const draw = (g: G, r: number): void => drawPose(g, type, r, v, p);
   let c: HTMLCanvasElement;
-  if (relit) c = run(charBakeSteps(draw, extent, seed, false, undefined, make)).base;
+  let glow: HTMLCanvasElement | null = null;
+  if (relit) {
+    const res = run(charBakeSteps(draw, extent, seed, withGlow, undefined, make));
+    c = res.base;
+    glow = withGlow ? res.glow : null;
+  }
   else {
     const n = Math.ceil(2 * extent * CHAR_PX_PER_R);
     c = make(n, n);
@@ -624,7 +664,7 @@ export function bakePose(key: string, type: ZT, v: number, p: Pose, extent = CHA
     draw(g, CHAR_PX_PER_R);
   }
   const [bw, bh] = opaqueBox(c);
-  const b = { c, pxr: CHAR_PX_PER_R, bw, bh };
+  const b = { c, pxr: CHAR_PX_PER_R, bw, bh, glow };
   bakeCache.set(k, b);
   bakedFrames++;
   bakeMs += performance.now() - t0;

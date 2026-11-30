@@ -106,7 +106,11 @@ function tex(type: ZT, v: number, key: string): Tex | null {
     else if (def.mirror) {
       const src = tex(type, v, def.mirror);
       if (src) t = { ...src, flip: true };
-    } else t = { c: bakePose(key, type, v, def.pose, def.ext).c, mpp };
+    } else {
+      const glow = type === "spitter" && key === "strike";
+      const b = bakePose(key, type, v, def.pose, def.ext, true, glow);
+      t = { c: b.c, mpp, glow: b.glow ?? null };
+    }
   }
   if (t) texCache.set(id, t);
   return t;
@@ -187,9 +191,9 @@ const MARK_FX: Record<Mark["kind"], (v: number) => [string, string] | null> = {
   dust: (v) => ["fire", `fx_fire_dust0_${v % 3}`],
   bile: (v) => ["matter", `fx_matter_bile_${v % 4}`],
   flash: () => ["matter", "fx_matter_flash_0"],
-  smoke: (v) => ["matter", `fx_matter_puff0_${v % 3}`],
+  smoke: (v) => ["fire", `fx_fire_soot0_${v % 3}`],
   glow: () => null,
-  soot: () => null,
+  soot: () => ["fire", "fx_fire_scorch_0"],
   drool: () => null,
 };
 function drawMark(g: G, m: Mark, X: (x: number) => number, Y: (y: number) => number, pxm: number): void {
@@ -596,8 +600,9 @@ function typeCard(td: TypeDef): HTMLElement {
         len: () => actionLen(td, action),
         draw: (t) => {
           const sc: Scene = { type, v, action, take, t, seed };
-          drawScene(gz, ZW, ZH, ZP, sc);
-          drawScene(gg, gs.width, gs.height, 36, sc);
+          const kill = action !== "attack";
+          drawScene(gz, ZW, ZH, kill ? 64 : ZP, sc, { ox: kill ? -0.8 : 0.25 });
+          drawScene(gg, gs.width, gs.height, 36, sc, { ox: kill ? -0.8 : 0.25 });
           if (take === "A") dope?.head(t);
         },
       };
@@ -616,10 +621,11 @@ function typeCard(td: TypeDef): HTMLElement {
     stillBox.append($("h4", {}, `Composed key moments (${codeOf("A")})`));
     const grid = $<HTMLDivElement>("div", { class: "stills" });
     const L = lanesFor(td, action, "A").len;
-    const times = action === "attack" ? keyTimesAttack(td) : [0.05, 0.2, td.deathS * 0.75, td.deathS, 1.0, L - 0.1];
+    const times = (action === "attack" ? keyTimesAttack(td) : [0.05, 0.2, td.deathS * 0.75, td.deathS, 1.0, L - 0.1]).sort((a, b) => a - b);
     for (const t of times) {
-      const c = make(220, 160);
-      const st = drawScene(c.getContext("2d")!, 220, 160, 72, { type, v, action, take: "A", t, seed });
+      const c = make(240, 170);
+      const kill = action !== "attack";
+      const st = drawScene(c.getContext("2d")!, 240, 170, kill ? 44 : 72, { type, v, action, take: "A", t, seed }, { ox: kill ? -0.9 : 0.25 });
       const f = $<HTMLElement>("figure");
       f.append(c, $("figcaption", {}, `<b>${t.toFixed(2)} s</b> · ${st.note}`));
       grid.append(f);
@@ -970,6 +976,7 @@ function findings(): HTMLElement {
     "<b>The standing pictures have no legs</b> (top-down: hidden under the trunk). A body lying down needs them: drawn new, in each look's own trousers (the only new body element besides the cut faces).",
     "<b>Fire Axe vs machete:</b> only the axe is \"heavy\" in 9.5's list; the machete keeps the plain death (could take an arm too: say if you want it).",
     "<b>The Bloater can't be dismembered</b>: the sim bursts every dying Bloater. Its gore is the burst; new is the empty skin left behind.",
+    "<b>Inspector findings (fixed / open on the page):</b> fixed: fingertips outside the arm boxes stayed on the trunk layer (they would float after an arm is cut): boxes widened; BR1's visor tip stayed behind when the head moved: head region widened. Open: BR5's wrist chain and a small BR1 detail lie outside every part box, so they ride with the trunk instead of the arm; the build cuts parts from the art's own limb paths (no boxes), which removes this.",
     "<b>Page limits:</b> the Bloater burst is sketched from BX-G's pictures and numbers (not its exact view code); the stage-5 darkness and the rain are page approximations (alpha 0.86 with light cones; CityView's rain numbers). Frames are mirrored for left arms (the relit light flips with them, as the game already rotates relit bodies with their heading).",
   ];
   for (const f of F) ul.append($("li", {}, f));
