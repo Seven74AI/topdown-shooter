@@ -353,3 +353,6 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
   https://claude.ai/artifact/KjfjZyxhY2uqdHNsXbttQF; build `node docs/art/9-4-9-5/src/build.mjs`). Per type one driving
   idea; codes AT-* (attacks), DE-*-A/B (deaths), GO-* (dismemberment), shared AN, ZC, GL, DC, GB, FD, CAP. Frames are cut
   from the game's own drawings, relit with the 9.13 relight. **Waiting for the designer's codes.**
+- **9.3 proposal page published** (2026-11-30): `docs/art/9-3/compare.html` (Artifact
+  https://claude.ai/artifact/39E4RBxTtDpY7qDzrpcJ73; build `node docs/art/9-3/src/build.mjs`). Brief: "a scared civilian
+  who taught themself to fight". Codes SP, PS, LG, DN, WA, WK, SL, MF, BK; questions Q1–Q5. **Waiting for the designer's codes.**
