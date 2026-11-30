@@ -57,7 +57,7 @@ td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 <div class="cap">Story 9.2 proposal (photoreal group 8) and X9 (group 13). Drawn in code; "Now" is the game's own drawing through a texture shim. Stills and a live player, no videos. Pick by code.</div>
 </header>
 <nav>
-<a href="#codes">Codes</a><a href="#brief">Brief</a><a href="#stage1">1 Evening</a><a href="#stage2">2 Panic</a><a href="#stage3">3 Breakdown</a><a href="#stage4">4 Ruins</a><a href="#stage5">5 Collapse</a><a href="#materials-h">Materials 2×</a><a href="#inspect-h">Inspector</a><a href="#collision-h">Collision</a><a href="#heli-h">Helicopter + crew</a><a href="#pipeline-h">Pipeline</a><a href="#findings">Findings</a>
+<a href="#codes">Codes</a><a href="#brief">Brief</a><a href="#stage1">1 Evening</a><a href="#stage2">2 Panic</a><a href="#stage3">3 Breakdown</a><a href="#stage4">4 Ruins</a><a href="#stage5">5 Collapse</a><a href="#materials-h">Materials 2×</a><a href="#inspect-h">Inspector</a><a href="#collision-h">Collision</a><a href="#layers-h">Layers</a><a href="#facing">Facing</a><a href="#heli-h">Helicopter + crew</a><a href="#pipeline-h">Pipeline</a><a href="#findings">Findings</a>
 <div id="controls"></div>
 </nav>
 <main>
@@ -103,6 +103,35 @@ td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 <h2 id="collision-h">Collision, cover and spawns: nothing moved</h2>
 <p>Take A draws every building from its collision box and keeps the props where the game puts them (the game's own overlay code draws them). Tick <b>collision / cover / spawns</b> at the top: every panel gets the stage's collision boxes (red), cover (amber), spawn points (cyan, from their stage) and the fire reach (dashed). The shop's sign band, the BD-B face and the caved corners lie inside the roofs; the glass, litter, mud and weeds are flat on the ground (walkable, no gameplay). No map, decay or digest data is changed by this take.</p>
 
+<h2 id="layers-h">Layer order (z): what lies on what, seen from above</h2>
+<p>Designer 2026-11-30: "check if each element has the right z axis … some elements are above elements whereas they should be below." Bottom to top. "Game" is today's depth from the code (the static bake is depth 0, drawn in the order of <code>drawBase</code> then <code>drawOverlay</code>; sprites above it by depth). ✗ = wrong today; take A's order is the reason column.</p>
+<table>
+<tr><th>#</th><th>Layer</th><th>Reason from above</th><th>Game today</th><th>Take A</th></tr>
+<tr><td>1</td><td>Ground: asphalt, alleys, lot, forecourt, sidewalks</td><td>the lowest surface</td><td>bake 0, first</td><td>same</td></tr>
+<tr><td>2</td><td>Markings</td><td>paint on the asphalt</td><td>bake, after the ground</td><td>same</td></tr>
+<tr><td>3</td><td>Cracks, patches, potholes, skids, soot, litter, glass, mud, weeds</td><td>in or on the asphalt; cracks cut the paint</td><td>bake: cracks after the paint ✓; the stage debris after the props' shadows ✗ (unshaded in a car's shadow)</td><td>after the paint, before every shadow</td></tr>
+<tr><td>4</td><td>Water: gutter film, puddles, flood</td><td>water lies over paint and cracks</td><td>bake: <code>wetGround</code> after the ground ✓</td><td>gutters after paint and cracks (fixed), pothole water on top</td></tr>
+<tr><td>5</td><td>Curbs</td><td>a raised edge with its face's shadow on the gutter</td><td>bake, before the lanes and cracks (the 70 random cracks cross curbs) ✗</td><td>curb, then only road cracks off the curb</td></tr>
+<tr><td>6</td><td>Shadows (buildings, units, cars, props)</td><td>fall on the ground and everything on it</td><td>bake: building shadows before roofs ✓; car soot drawn after the car's shadow ✗ (minor)</td><td>after all ground decals</td></tr>
+<tr><td>7</td><td>Cover: cars, bus, sandbags, barriers, rubble boxes</td><td>stand on the ground</td><td>bake (9.14 pictures)</td><td>same (game code)</td></tr>
+<tr><td>8</td><td>Buildings: roofs, parapets, units, tank, sign band, caved corners</td><td>5–18 m tall; nothing walks there</td><td>bake 0 (characters can't overlap a roof: collision)</td><td>same; the BD-B face and the sign band inside the footprint</td></tr>
+<tr><td>9</td><td>Lamp heads, gas canopy</td><td>overhead (6 m), over cars and pumps</td><td>bake, last ✓</td><td>same</td></tr>
+<tr><td>10</td><td>Rain on the street</td><td>hits the street (Story 9.20 B1: street level, decided)</td><td>1.45</td><td>same</td></tr>
+<tr><td>11</td><td>Fire: light 4.32, smoke 4.36 / 4.39, flames 4.38</td><td>smoke rises metres high: it should drift over the people near it</td><td>under zombies (4.5–5.8) and survivors (10) ✗ (smoke)</td><td>question for the fire build (FI-R is approved)</td></tr>
+<tr><td>12</td><td>Zombies 4.5–5.8, survivors 10</td><td>standing people</td><td>✓ (heavier types over lighter, Story 3.9)</td><td>same</td></tr>
+<tr><td>13</td><td>Standing police lines, barricades 10.45–10.6</td><td>stand 0.9–1 m tall, raised camera: over a body behind them (with the C silhouette)</td><td>✓ by design (the picture rises north of its footprint)</td><td>same</td></tr>
+<tr><td>14</td><td>Embers 11.6, fog 11.65, darkness 11.7</td><td>night and fog cover the street and bodies</td><td>✓</td><td>same</td></tr>
+<tr><td>15</td><td>Survivors in a blackout 11.74, crew 11.75</td><td>read in the dark</td><td>✓</td><td>same</td></tr>
+<tr><td>16</td><td>Pad ring 11.76</td><td>a marker painted on the ground: under the people walking onto it</td><td>✗ over the survivors and the crew (same depth as the body, made before it)</td><td>on the ground, under the people (a marker read kept in the dark: its own slot under <code>teammate</code>)</td></tr>
+<tr><td>17</td><td>Helicopter shadow</td><td>on the ground, drifting down-right with height</td><td>✗ baked into the body (11.76): over the people, flies with the body</td><td>its own ground sprite under the people</td></tr>
+<tr><td>18</td><td>Searchlight pool + beam (ADD)</td><td>a light: it lights the people in it</td><td>11.76 over survivors and crew ✓</td><td>same, after the people, under the body</td></tr>
+<tr><td>19</td><td>Helicopter: skids → searchlight pod → cabin → door, engine, roof panel, canopy → boom, tail, tail rotor → main rotor → beacon</td><td>skids and the pod hang under the cabin; the rotor turns above everything; the beacon is a light</td><td>body picture (skids under the cabin ✓), rotor over body ✓, beacon on top ✓</td><td>same order; the pod moved under the nose (first build drew it over the canopy: fixed)</td></tr>
+<tr><td>20</td><td>Crew chief vs the helicopter</td><td>in the door: under the cabin roof; outside: under the rotor</td><td>11.75 under the body ✓</td><td>same</td></tr>
+</table>
+<p class="cap">Also noticed outside 9.2: explosion flames (9.55) and chunks (9.54) draw under the survivors (10).</p>
+<h3>Touching pairs, zoomed (Now left, take A right)</h3>
+<div class="grid" id="layers"></div>
+
 <h2 id="heli-h">Helicopter and crew (X9)</h2>
 <div id="heli"></div>
 
@@ -116,7 +145,10 @@ td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 <li><b>The running car keeps its headlights on while it burns, and after.</b> `street_car_west` is the dressing's `runningCar`; in this run it burns at stage 3 and its headlight cone stays on at stages 3–4 (stage 3/4 panels, Now).</li>
 <li><b>The searchlight's sweep is 6× slower than its name says.</b> `heliPose.ts › BEAM_SWEEP_HZ` = 0.5 is used as rad/s (`sin(t × 0.5)`): one sweep every 12.6 s, not every 2 s. Kept as played today; say if 2 s was meant.</li>
 <li><b>The helicopter's ground shadow climbs with it.</b> `heliArt.ts` bakes the shadow ellipse into the body picture, so in the fly-out the shadow grows and flies with the body instead of staying on the ground and drifting down-right. The takes draw it apart, on the ground.</li>
-<li><b>The pad ring draws over the survivors walking onto it</b> (to check in the game): the pad is in the `marker` slot (11.76), above the `teammate` slot (11.74).</li>
+<li><b>The helicopter flies out tail first</b> (designer 2026-11-30): the body is never rotated (nose west) and 12.2's fly-out moves it east and north. The take turns it (section "Facing"): settle 200° → 180° in the descent, a 160° hover turn to the right in the first 1.4 s of the fly-out, then nose first; 12.2's path, timing, camera and crew unchanged.</li>
+<li><b>The pad ring draws over the survivors and the crew</b> (confirmed in the code): survivors draw at 10 (`PlayerView.BODY_DEPTH`; 11.74 only in a blackout), the crew at 11.75 (`pickup`), and the pad, beam, body, rotor and beacon all at 11.76 (`marker`, in that creation order).</li>
+<li><b>The helicopter's baked shadow draws over the people at the door</b> (same depth as the body).</li>
+<li><b>Fire smoke draws under the people</b> (4.36 / 4.39 vs zombies 4.5–5.8, survivors 10); the stage debris sits unshaded in the cars' shadows; the car soot is drawn over the car's shadow.</li>
 <li>The ground cracks today are 70 random 6-step squiggles across the whole map (cracks run through roofs' shadows, crosswalk bars and kerbs alike): the "cartoony cracks" the designer rejected elsewhere; take A replaces them.</li>
 </ol>
 <h3>Questions (game-side; they change what the game shows)</h3>
@@ -128,6 +160,8 @@ td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 <li><b>Q5 The searchlight beam</b>: a faint beam joining the nose light to today's pool (in the rain) is a new layer over the street; OK?</li>
 <li><b>Q6 Crew colours</b>: amber reflective tape (the extraction is the event you can use) as today's placeholder vest, or white-grey (people)?</li>
 <li><b>Q7 Bug 3</b>: keep the 12.6 s sweep, or make it the 2 s the name says?</li>
+<li><b>Q8 Helicopter heading</b> (game-side, visual only): `heliPose` gains a heading (the numbers in "Facing") and `HeliView` rotates the body and moves the beacon and the beam's source with it. No change to 12.2's path or timing, the camera (it follows the position) or the crew (the door stays south on the pad). Optional: arrive along a path from the east instead of straight down (a change to the descent path).</li>
+<li><b>Q9 Layer fixes</b> for the build: the pad ring under the people (its own slot below `teammate`), the helicopter shadow as its own ground sprite; and for the fire build, smoke over the people near it.</li>
 </ol>
 <h3>Checklist (dead-city-model §8)</h3>
 <ul>
@@ -136,6 +170,7 @@ td.code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 <li>Footprints, heights, roof units, signs, collision, cover, spawns, the approved props and the pad ring unchanged (overlay switch); helicopter frames and crew poses / timings unchanged.</li>
 <li>Every stage × BD × VG × Ruins material × Collapse style switchable; checked at game size and 0.6×, 2× close-ups; no console errors in Chromium at 1400 and 390 px wide.</li>
 <li>Action plan for the helicopter and crew: today's poses and timeline played as is (goal: "walk to the light, get pulled in, leave at dawn"); the only new parts are the motion blur, the beam and the separate ground shadow (no new timing). Decomposed: frames and when they show, consecutive-frame diffs, element inspector, rhythms.</li>
+<li>Layer table written and checked (section "Layer order"), touching pairs zoomed; everything that moves faces where it goes (section "Facing": start, middle and end of each move).</li>
 <li>Waiting: the designer's codes; the decisions doc is updated by the art main session.</li>
 </ul>
 <h3>Not verified</h3>

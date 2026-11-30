@@ -266,6 +266,16 @@ function nowUnlit(stage: number, r: Region, ppm: number): HTMLCanvasElement {
   return cv;
 }
 
+/* ---------------------------------------------------------------- layer order checks */
+const LAYER_CASES: { title: string; stage: number; r: Region; note: string }[] = [
+  { title: "Weeds and a car at the curb", stage: 5, r: { x0: 41.2, y0: 17.2, w: 5.6, h: 3.2 }, note: "Weeds grow on the ground: under the car and under its shadow. (Take A's first build drew them over both: fixed.)" },
+  { title: "Litter in a car's shadow", stage: 3, r: { x0: 13.6, y0: 13.0, w: 5.4, h: 3.8 }, note: "Litter lies on the asphalt: the car's shadow falls over it (take A: decay props before the props' shadows). Now: the stage debris is drawn after the shadows, so it stays unshaded inside the car's shadow." },
+  { title: "Shop glass, fascia, curb", stage: 2, r: { x0: 1.6, y0: 9.4, w: 4.6, h: 2.8 }, note: "The sign band is part of the roof's edge (inside the footprint); the glass lies on the slabs below it, outside; the curb's lip over the gutter." },
+  { title: "Soot, car, shadow (burnt car)", stage: 4, r: { x0: 3.4, y0: 12.4, w: 6.2, h: 3.6 }, note: "Order from above: asphalt → soot stain → the car's shadow → the car. The game's overlay draws the soot after the car's shadow (soot over shadow, a dark-on-dark miss); take A keeps the game's overlay for the approved props, so this is listed for the build story." },
+  { title: "Rubble box over its impact cracks", stage: 4, r: { x0: 9.2, y0: 11.2, w: 4.4, h: 3.2 }, note: "The cracks and the mud are in the asphalt, under the 9.14 rubble box and its shadow (take A: impacts before the game's overlay)." },
+  { title: "Gutter water over the paint", stage: 3, r: { x0: 17.2, y0: 18.4, w: 3.4, h: 2.4 }, note: "The wet film in the gutter lies over the stop bar and the cracks, under the potholes' own water. (Take A's first build drew it under the paint: fixed.)" },
+];
+
 /* ---------------------------------------------------------------- element inspector */
 function inspector(): HTMLElement {
   const wrap = h("div", { class: "card" });
@@ -352,6 +362,19 @@ async function main(): Promise<void> {
   const mats = $("#materials");
   for (const c of CLOSE) mats.append(closeCard(c));
   $("#inspect").append(inspector());
+  // layer order: the city's touching pairs, zoomed, material only (so the order is what you see)
+  const lc = $("#layers");
+  for (const c of LAYER_CASES) {
+    const wrap = h("div", { class: "pose" }, h("div", { class: "tag" }, `${c.title} · stage ${c.stage} · 100 px/m, no night`));
+    const row = h("div", { class: "pair tight" });
+    wrap.append(row, h("div", { class: "cap" }, c.note));
+    lc.append(
+      lazy(wrap, () => {
+        row.innerHTML = "";
+        row.append(fit(nowUnlit(c.stage, c.r, 100)), fit(renderTake(c.stage, c.r, 100, opts, false)));
+      }),
+    );
+  }
   // helicopter + crew
   heliSection($("#heli"));
   pipelineSection($("#pipeline"));

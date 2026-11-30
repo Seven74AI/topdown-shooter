@@ -174,6 +174,17 @@ function drawBodyTake(g: G, take: "A" | "B", wet: boolean): void {
     rr(g, 4.68, -0.46, 0.16, 0.92, 0.06);
     g.fill();
   });
+  // the searchlight pod hangs UNDER the nose on the left (door-side) mount: drawn before the cabin, only its edge and lens show
+  part(g, "searchlight", () => {
+    g.fillStyle = "#151617";
+    g.beginPath();
+    g.ellipse(-1.75, 0.66, 0.15, 0.12, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = "rgba(240,246,255,0.85)";
+    g.beginPath();
+    g.ellipse(-1.84, 0.7, 0.06, 0.07, 0, 0, TAU);
+    g.fill();
+  });
   part(g, "fuselage", () => {
     // the egg cabin: lit from the upper left (the map's light), olive matte, a soft rim shadow
     const gr = g.createRadialGradient(-0.55, -0.45, 0.1, -0.05, 0.05, 1.95);
@@ -297,16 +308,6 @@ function drawBodyTake(g: G, take: "A" | "B", wet: boolean): void {
       }
     }
     g.restore();
-  });
-  part(g, "searchlight", () => {
-    g.fillStyle = "#151617";
-    g.beginPath();
-    g.ellipse(-1.85, 0.42, 0.14, 0.11, 0, 0, TAU);
-    g.fill();
-    g.fillStyle = "rgba(240,246,255,0.85)";
-    g.beginPath();
-    g.ellipse(-1.92, 0.42, 0.06, 0.07, 0, 0, TAU);
-    g.fill();
   });
 }
 function egg(g: G): void {
@@ -529,6 +530,47 @@ export interface Moment {
   zoom: number;
   dawnX: number;
   white: number;
+  /** the takes' heading: the nose's screen angle (rad; π = west, today's fixed picture), its rate (rad/s), the bank (rad) */
+  yaw: number;
+  yawRate: number;
+  bank: number;
+}
+
+/**
+ * HEADING (designer 2026-11-30: "it's not facing where it goes … going backward to exit the map"). The game draws the
+ * body unrotated (nose west) and flies it EAST in the fly-out: tail first. The takes turn it, keeping 12.2's path
+ * and timing exactly (`heliPose`):
+ * - arrival: it comes in nose first from the east and settles onto the pad heading: yaw 200° → 180° (nose west) over
+ *   the 2 s descent (smoothstep), so the door (left side) faces south where the crew steps out and the walkers come;
+ * - on the pad: 180° (today's picture);
+ * - lift-off: a hover turn to the right (through north, away from the door side) onto the exit track
+ *   atan2(−11, 30 m) = −20°: 160° in the first 1.4 s of the fly-out (smoothstep; mean 114°/s, peak 171°/s), while
+ *   12.2's smoothstep has moved it only 2.4 m; from then on it flies nose first;
+ * - bank: into the turn, 0.06 s per rad/s of yaw rate, capped at 12° (drawn as the body narrowing across and its
+ *   ground shadow sliding to the outside of the turn).
+ */
+export const YAW = { approachDeg: 200, padDeg: 180, turnS: 1.4, bankK: 0.06, bankMaxDeg: 12 } as const;
+const D2R = Math.PI / 180;
+function sm(u: number): number {
+  const x = Math.min(1, Math.max(0, u));
+  return x * x * (3 - 2 * x);
+}
+function smD(u: number): number {
+  const x = Math.min(1, Math.max(0, u));
+  return u < 0 || u > 1 ? 0 : 6 * x * (1 - x);
+}
+export const EXIT_HEADING = (): number => Math.atan2(-11, flyOutDxM(MAP, 24));
+export function yawAt(t: number): { yaw: number; rate: number } {
+  const pad = YAW.padDeg * D2R;
+  if (t < DESCEND_S) {
+    const a = YAW.approachDeg * D2R;
+    return { yaw: a + (pad - a) * sm(t / DESCEND_S), rate: ((pad - a) * smD(t / DESCEND_S)) / DESCEND_S };
+  }
+  if (t < T_LIFT) return { yaw: pad, rate: 0 };
+  let target = EXIT_HEADING();
+  while (target < pad) target += Math.PI * 2; // turn to the right (increasing screen angle: via north)
+  const u = (t - T_LIFT) / YAW.turnS;
+  return { yaw: pad + (target - pad) * sm(u), rate: ((target - pad) * smD(u)) / YAW.turnS };
 }
 /**
  * The extraction timeline the page plays (seconds from the vote opening), from the game's numbers and pure poses:
@@ -554,7 +596,7 @@ export const T_LIFT = T_ABOARD + Math.max(CREW_CLIMB_S, evac.liftBeatS);
 export const T_END = T_LIFT + evac.flyOutS;
 const FLY_DX = flyOutDxM(MAP, PAD.x);
 export function momentAt(t: number, out?: Moment): Moment {
-  const m: Moment = out ?? { t, heli: { phase: "gone", dx: 0, dy: 0, scale: 1, alpha: 0 }, crew: createCrewPose(), walkers: [], beaconOn: false, rotorA: 0, beam: { x: 0, y: 0, on: false }, phase: "", zoom: 1, dawnX: -1, white: 0 };
+  const m: Moment = out ?? { t, heli: { phase: "gone", dx: 0, dy: 0, scale: 1, alpha: 0 }, crew: createCrewPose(), walkers: [], beaconOn: false, rotorA: 0, beam: { x: 0, y: 0, on: false }, phase: "", zoom: 1, dawnX: -1, white: 0, yaw: Math.PI, yawRate: 0, bank: 0 };
   m.t = t;
   heliPose(t, 0, t >= T_LIFT ? T_LIFT : -1, true, m.heli, evac.flyOutS, FLY_DX);
   const outS = t >= T_START && m.heli.phase === "landed" ? Math.min(t - Math.max(T_START, DESCEND_S), 99) : -1;
@@ -571,6 +613,10 @@ export function momentAt(t: number, out?: Moment): Moment {
   });
   m.beaconOn = Math.floor(t * 2) % 2 === 0;
   m.rotorA = t * ROTOR_RAD_S;
+  const yw = yawAt(t);
+  m.yaw = yw.yaw;
+  m.yawRate = yw.rate;
+  m.bank = Math.max(-YAW.bankMaxDeg * D2R, Math.min(YAW.bankMaxDeg * D2R, yw.rate * YAW.bankK));
   const f = Math.sin(t * BEAM_SWEEP_HZ) * 0.8 + 0.4;
   m.beam = { x: PAD.x + Math.cos(f) * BEAM_RX_M, y: PAD.y + Math.sin(f) * BEAM_RY_M, on: m.heli.phase !== "gone" && m.heli.phase !== "extracting" };
   const fly = t - T_LIFT;
@@ -588,61 +634,12 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
   const h = m.heli;
   const on = h.phase !== "gone";
   const nf = take === "now" ? nowFrames() : null;
-  // pad ring (descending + landed, alpha 0.55): kept as today in every take (a gameplay marker)
-  if (on && (h.phase === "descending" || h.phase === "landed")) {
-    const pf = nf?.pad ?? nowFrames().pad;
-    const side = (evac.padRadiusM * PAD_FRAME_PX) / PAD_RING_PX;
-    const [x, y] = P(PAD.x, PAD.y);
-    g.globalAlpha = 0.55;
-    g.drawImage(pf, x - (side * ppm) / 2, y - (side * ppm) / 2, side * ppm, side * ppm);
-    g.globalAlpha = 1;
-  }
-  // the searchlight pool (ADD, 0.35 × alpha), and in the takes the beam joining it to the nose in the rain
-  if (on && m.beam.on) {
-    const [bx, by] = P(m.beam.x, m.beam.y);
-    const R = BEAM_R_M * ppm;
-    g.save();
-    g.globalCompositeOperation = "lighter";
-    if (take === "now") {
-      g.globalAlpha = 0.35 * h.alpha;
-      g.drawImage(nf!.beam, bx - R, by - R, 2 * R, 2 * R);
-    } else {
-      const gr = g.createRadialGradient(bx, by, 0, bx, by, R);
-      gr.addColorStop(0, `rgba(235,242,255,${(0.19 * h.alpha).toFixed(3)})`);
-      gr.addColorStop(0.62, `rgba(235,242,255,${(0.15 * h.alpha).toFixed(3)})`);
-      gr.addColorStop(1, "rgba(235,242,255,0)");
-      g.fillStyle = gr;
-      g.fillRect(bx - R, by - R, 2 * R, 2 * R);
-      // the beam: from the nose light to the pool, a faint cone lit by the rain
-      const nose = rot(-1.92 * h.scale, 0.42 * h.scale, 0);
-      const [nx, ny] = P(PAD.x + h.dx + nose[0], PAD.y + h.dy + nose[1]);
-      const ang = Math.atan2(by - ny, bx - nx);
-      const len = Math.hypot(bx - nx, by - ny);
-      g.translate(nx, ny);
-      g.rotate(ang);
-      const bg = g.createLinearGradient(0, 0, len, 0);
-      bg.addColorStop(0, `rgba(235,242,255,${(0.07 * h.alpha).toFixed(3)})`);
-      bg.addColorStop(1, `rgba(235,242,255,${(0.015 * h.alpha).toFixed(3)})`);
-      g.fillStyle = bg;
-      g.beginPath();
-      g.moveTo(0, -0.08 * ppm);
-      g.lineTo(len, -R * 0.55);
-      g.lineTo(len, R * 0.55);
-      g.lineTo(0, 0.08 * ppm);
-      g.closePath();
-      g.fill();
-      if (wet) {
-        // rain streaks catching the beam
-        for (let i = 0; i < 16; i++) {
-          const u = ((i * 0.618 + m.t * 0.9) % 1) * len;
-          const v = ((i * 0.37) % 1 - 0.5) * (0.16 * ppm + (R * 1.0 * u) / len);
-          g.fillStyle = `rgba(230,238,250,${(0.22 * h.alpha).toFixed(3)})`;
-          g.fillRect(u, v, Math.max(1, 0.02 * ppm), Math.max(2, 0.22 * ppm));
-        }
-      }
-    }
-    g.restore();
-  }
+  const [hx, hy] = P(PAD.x + h.dx, PAD.y + h.dy);
+  const height = (h.scale - 1) * 12;
+  if (take === "now") {
+    // the game's depths (HeliView / CrewView / PlayerView): survivors 10 (11.74 in a blackout), crew 11.75, then pad,
+    // beam, body (its shadow baked in), rotor, beacon all at 11.76 in that order: the pad ring and the beam draw OVER
+    // the walkers and the crew chief
   // walkers (survivors) under the crew and the helicopter
   for (const w of m.walkers) if (!w.aboard) drawWalker(g, P(w.x, w.y), w.a, ppm);
   // crew (pickup slot: under the helicopter's body, so it vanishes into the door)
@@ -676,21 +673,172 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
     }
     g.restore();
   }
-  if (!on) return;
-  const [hx, hy] = P(PAD.x + h.dx, PAD.y + h.dy);
+  // pad ring (descending + landed, alpha 0.55): kept as today in every take (a gameplay marker)
+  if (on && (h.phase === "descending" || h.phase === "landed")) {
+    const pf = nf?.pad ?? nowFrames().pad;
+    const side = (evac.padRadiusM * PAD_FRAME_PX) / PAD_RING_PX;
+    const [x, y] = P(PAD.x, PAD.y);
+    g.globalAlpha = 0.55;
+    g.drawImage(pf, x - (side * ppm) / 2, y - (side * ppm) / 2, side * ppm, side * ppm);
+    g.globalAlpha = 1;
+  }
+  // the searchlight pool (ADD, 0.35 × alpha), and in the takes the beam joining it to the nose in the rain
+  if (on && m.beam.on) {
+    const [bx, by] = P(m.beam.x, m.beam.y);
+    const R = BEAM_R_M * ppm;
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    if (take === "now") {
+      g.globalAlpha = 0.35 * h.alpha;
+      g.drawImage(nf!.beam, bx - R, by - R, 2 * R, 2 * R);
+    } else {
+      const gr = g.createRadialGradient(bx, by, 0, bx, by, R);
+      gr.addColorStop(0, `rgba(235,242,255,${(0.19 * h.alpha).toFixed(3)})`);
+      gr.addColorStop(0.62, `rgba(235,242,255,${(0.15 * h.alpha).toFixed(3)})`);
+      gr.addColorStop(1, "rgba(235,242,255,0)");
+      g.fillStyle = gr;
+      g.fillRect(bx - R, by - R, 2 * R, 2 * R);
+      // the beam: from the nose light to the pool, a faint cone lit by the rain
+      const nose = rot(-1.84 * h.scale, 0.7 * h.scale, m.yaw - Math.PI);
+      const [nx, ny] = P(PAD.x + h.dx + nose[0], PAD.y + h.dy + nose[1]);
+      const ang = Math.atan2(by - ny, bx - nx);
+      const len = Math.hypot(bx - nx, by - ny);
+      g.translate(nx, ny);
+      g.rotate(ang);
+      const bg = g.createLinearGradient(0, 0, len, 0);
+      bg.addColorStop(0, `rgba(235,242,255,${(0.07 * h.alpha).toFixed(3)})`);
+      bg.addColorStop(1, `rgba(235,242,255,${(0.015 * h.alpha).toFixed(3)})`);
+      g.fillStyle = bg;
+      g.beginPath();
+      g.moveTo(0, -0.08 * ppm);
+      g.lineTo(len, -R * 0.55);
+      g.lineTo(len, R * 0.55);
+      g.lineTo(0, 0.08 * ppm);
+      g.closePath();
+      g.fill();
+      if (wet) {
+        // rain streaks catching the beam
+        for (let i = 0; i < 16; i++) {
+          const u = ((i * 0.618 + m.t * 0.9) % 1) * len;
+          const v = ((i * 0.37) % 1 - 0.5) * (0.16 * ppm + (R * 1.0 * u) / len);
+          g.fillStyle = `rgba(230,238,250,${(0.22 * h.alpha).toFixed(3)})`;
+          g.fillRect(u, v, Math.max(1, 0.02 * ppm), Math.max(2, 0.22 * ppm));
+        }
+      }
+    }
+    g.restore();
+  }
+    if (!on) return;
+  } else {
+    // the takes' order, bottom to top, from above: the pad paint and the shadow on the ground, the people standing on
+    // it, the searchlight lighting them, the body over the crew in the door, the rotor over the body, the beacon on top
+  // pad ring (descending + landed, alpha 0.55): kept as today in every take (a gameplay marker)
+  if (on && (h.phase === "descending" || h.phase === "landed")) {
+    const pf = nf?.pad ?? nowFrames().pad;
+    const side = (evac.padRadiusM * PAD_FRAME_PX) / PAD_RING_PX;
+    const [x, y] = P(PAD.x, PAD.y);
+    g.globalAlpha = 0.55;
+    g.drawImage(pf, x - (side * ppm) / 2, y - (side * ppm) / 2, side * ppm, side * ppm);
+    g.globalAlpha = 1;
+  }
+    if (on) {
   // the body's shadow on the ground: down-right along the light, further and softer the higher it is
-  const height = (h.scale - 1) * 12;
   if (take !== "now") {
     g.save();
     g.globalAlpha = h.alpha * Math.max(0.15, 0.5 - height * 0.02);
     g.filter = `blur(${Math.max(1, (0.08 + height * 0.04) * ppm)}px)`;
     g.translate(hx + (0.35 + height * 0.55) * 0.55 * ppm, hy + (0.35 + height * 0.55) * 0.83 * ppm);
+    // the bank slides the shadow to the outside of the turn
+    g.translate(-Math.sin(m.yaw) * m.bank * 0.8 * ppm, Math.cos(m.yaw) * m.bank * 0.8 * ppm);
     g.scale(ppm, ppm);
+    g.rotate(m.yaw - Math.PI);
     g.fillStyle = "#000";
     egg(g);
     g.fill();
     g.fillRect(1.3, -0.15, 3.4, 0.3);
     g.restore();
+  }
+    }
+  // walkers (survivors) under the crew and the helicopter
+  for (const w of m.walkers) if (!w.aboard) drawWalker(g, P(w.x, w.y), w.a, ppm);
+  // crew (pickup slot: under the helicopter's body, so it vanishes into the door)
+  if (m.crew.visible) {
+    const [cx, cy] = P(PAD.x + m.crew.dx, PAD.y + m.crew.dy);
+    g.save();
+    g.globalAlpha = m.crew.alpha;
+    if (crew === "now") {
+      g.translate(cx, cy);
+      g.scale(ppm, ppm);
+      g.save();
+      g.translate(0.3 * 0.8, 0);
+      g.rotate(m.crew.armRad);
+      crewNowArm(g);
+      g.restore();
+      crewNowBody(g);
+    } else {
+      const pics = crewA();
+      const k = (CREW_R_M / PXR) * ppm; // px per pic px
+      // shadow
+      g.fillStyle = "rgba(0,0,0,0.35)";
+      g.beginPath();
+      g.ellipse(cx + 0.1 * ppm, cy + 0.13 * ppm, 0.32 * ppm, 0.24 * ppm, 0, 0, TAU);
+      g.fill();
+      g.save();
+      g.translate(cx + 0.3 * 0.8 * ppm, cy - 0.02 * ppm);
+      g.rotate(m.crew.armRad);
+      g.drawImage(pics.arm, -6 * k, (-pics.arm.height / 2) * k, pics.arm.width * k, pics.arm.height * k);
+      g.restore();
+      g.drawImage(pics.body, cx - (pics.body.width / 2) * k, cy - (pics.body.height / 2) * k, pics.body.width * k, pics.body.height * k);
+    }
+    g.restore();
+  }
+  // the searchlight pool (ADD, 0.35 × alpha), and in the takes the beam joining it to the nose in the rain
+  if (on && m.beam.on) {
+    const [bx, by] = P(m.beam.x, m.beam.y);
+    const R = BEAM_R_M * ppm;
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    if (take === "now") {
+      g.globalAlpha = 0.35 * h.alpha;
+      g.drawImage(nf!.beam, bx - R, by - R, 2 * R, 2 * R);
+    } else {
+      const gr = g.createRadialGradient(bx, by, 0, bx, by, R);
+      gr.addColorStop(0, `rgba(235,242,255,${(0.19 * h.alpha).toFixed(3)})`);
+      gr.addColorStop(0.62, `rgba(235,242,255,${(0.15 * h.alpha).toFixed(3)})`);
+      gr.addColorStop(1, "rgba(235,242,255,0)");
+      g.fillStyle = gr;
+      g.fillRect(bx - R, by - R, 2 * R, 2 * R);
+      // the beam: from the nose light to the pool, a faint cone lit by the rain
+      const nose = rot(-1.84 * h.scale, 0.7 * h.scale, m.yaw - Math.PI);
+      const [nx, ny] = P(PAD.x + h.dx + nose[0], PAD.y + h.dy + nose[1]);
+      const ang = Math.atan2(by - ny, bx - nx);
+      const len = Math.hypot(bx - nx, by - ny);
+      g.translate(nx, ny);
+      g.rotate(ang);
+      const bg = g.createLinearGradient(0, 0, len, 0);
+      bg.addColorStop(0, `rgba(235,242,255,${(0.07 * h.alpha).toFixed(3)})`);
+      bg.addColorStop(1, `rgba(235,242,255,${(0.015 * h.alpha).toFixed(3)})`);
+      g.fillStyle = bg;
+      g.beginPath();
+      g.moveTo(0, -0.08 * ppm);
+      g.lineTo(len, -R * 0.55);
+      g.lineTo(len, R * 0.55);
+      g.lineTo(0, 0.08 * ppm);
+      g.closePath();
+      g.fill();
+      if (wet) {
+        // rain streaks catching the beam
+        for (let i = 0; i < 16; i++) {
+          const u = ((i * 0.618 + m.t * 0.9) % 1) * len;
+          const v = ((i * 0.37) % 1 - 0.5) * (0.16 * ppm + (R * 1.0 * u) / len);
+          g.fillStyle = `rgba(230,238,250,${(0.22 * h.alpha).toFixed(3)})`;
+          g.fillRect(u, v, Math.max(1, 0.02 * ppm), Math.max(2, 0.22 * ppm));
+        }
+      }
+    }
+    g.restore();
+  }
+    if (!on) return;
   }
   g.save();
   g.translate(hx, hy);
@@ -700,7 +848,8 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
     const k = s / HELI_PX_PER_M;
     g.drawImage(nf!.body, HELI_BODY_M.x0 * HELI_PX_PER_M * k, HELI_BODY_M.y0 * HELI_PX_PER_M * k, nf!.body.width * k, nf!.body.height * k);
   } else {
-    g.scale(s, s);
+    g.rotate(m.yaw - Math.PI);
+    g.scale(s, s * Math.cos(m.bank * 2.2));
     drawBodyTake(g, take, wet);
   }
   g.restore();
@@ -718,7 +867,8 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
   }
   g.restore();
   if (m.beaconOn) {
-    const [bx, by] = [hx + HELI_BEACON_AT_M.x * s, hy + HELI_BEACON_AT_M.y * s];
+    const by0 = take === "now" ? [HELI_BEACON_AT_M.x, HELI_BEACON_AT_M.y] : rot(HELI_BEACON_AT_M.x, HELI_BEACON_AT_M.y, m.yaw - Math.PI);
+    const [bx, by] = [hx + by0[0]! * s, hy + by0[1]! * s];
     g.save();
     g.globalAlpha = h.alpha;
     if (take === "now") g.drawImage(nf!.beacon, bx - 0.09 * ppm, by - 0.09 * ppm, 0.18 * ppm, 0.18 * ppm);
@@ -880,8 +1030,12 @@ export function heliSection(root: HTMLElement): void {
   // player
   const player = h("div", { class: "player" });
   root.append(h("h3", {}, "Action player (real time; the game's own heliPose / crewPose, 12.3's camera roughly)"), player);
+  const facing = h("div", {});
+  root.append(facing);
   const deco = h("div", {});
   root.append(h("h3", {}, "Decomposed"), deco);
+  const layers = h("div", { id: "heli-layers" });
+  root.append(layers);
   const KEY = [
     { t: 0.4, label: "descent 0.4 s: high (scale 1.6), fading in" },
     { t: 1.2, label: "descent 1.2 s" },
@@ -914,6 +1068,10 @@ export function heliSection(root: HTMLElement): void {
       grid.append(pair);
     }
     playerBuild();
+    facing.innerHTML = "";
+    facingSection(facing, sel.heli);
+    layers.innerHTML = "";
+    heliLayerChecks(layers, sel.heli, sel.crew);
     decomp();
   }
   // ---------------- player
@@ -1096,3 +1254,103 @@ function diffCard(title: string, a: HTMLCanvasElement, b: HTMLCanvasElement): HT
 }
 
 export const HELI_NUMBERS = { T_START, T_ABOARD, T_LIFT, T_END, FLY_DX };
+
+/* ================================================================ facing (skill §6 step 7) and layer checks (step 6) */
+function stillAt(m: Moment, take: HeliTake, crew: CrewTake, cx: number, cy: number, ppm: number, w: number, hgt: number, arrows: boolean): HTMLCanvasElement {
+  const cv = make(w, hgt);
+  const g = cv.getContext("2d")!;
+  const x0 = cx - w / ppm / 2;
+  const y0 = cy - hgt / ppm / 2;
+  g.drawImage(street(take, 64), -x0 * ppm, -y0 * ppm, MAP.widthM * ppm, MAP.heightM * ppm);
+  g.fillStyle = "rgba(4,6,12,0.45)";
+  g.fillRect(0, 0, w, hgt);
+  drawMoment(g, m, take, crew, x0, y0, ppm);
+  if (arrows && m.heli.phase !== "gone") {
+    const hx = (PAD.x + m.heli.dx - x0) * ppm;
+    const hy = (PAD.y + m.heli.dy - y0) * ppm;
+    const nose = take === "now" ? Math.PI : m.yaw;
+    const travel = m.heli.phase === "extracting" ? EXIT_HEADING() : null;
+    const arrow = (a: number, len: number, col: string, label: string): void => {
+      g.strokeStyle = col;
+      g.fillStyle = col;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(hx, hy);
+      const ex = hx + Math.cos(a) * len;
+      const ey = hy + Math.sin(a) * len;
+      g.lineTo(ex, ey);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(ex + Math.cos(a) * 10, ey + Math.sin(a) * 10);
+      g.lineTo(ex + Math.cos(a + 2.5) * 10, ey + Math.sin(a + 2.5) * 10);
+      g.lineTo(ex + Math.cos(a - 2.5) * 10, ey + Math.sin(a - 2.5) * 10);
+      g.closePath();
+      g.fill();
+      g.font = "600 13px system-ui";
+      g.fillText(label, ex + Math.cos(a) * 16 - 14, ey + Math.sin(a) * 16 + 4);
+    };
+    arrow(nose, 60, "#4fd8ff", "nose");
+    if (travel !== null) arrow(travel, 90, "#ffb648", "going");
+  }
+  return cv;
+}
+
+function el2(tag: string, attrs: Record<string, string> = {}, ...kids: (Node | string)[]): HTMLElement {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  for (const k of kids) e.append(k);
+  return e;
+}
+
+/** Now (tail first) vs the take (turned), at the start, middle and end of each move, with nose / travel arrows. */
+export function facingSection(root: HTMLElement, take: HeliTake): void {
+  const times: [number, string][] = [
+    [0.3, "descent start (arriving from the east)"],
+    [DESCEND_S - 0.2, "descent end (settled on the pad heading)"],
+    [T_LIFT + 0.35, "lift-off 0.35 s: the hover turn starts"],
+    [T_LIFT + 0.8, "lift-off 0.8 s: half-way through the turn"],
+    [T_LIFT + YAW.turnS + 0.3, "turn done 1.7 s: nose first on the exit track"],
+    [T_LIFT + 4.5, "fly-out 4.5 s (middle)"],
+    [T_LIFT + 6.5, "fly-out 6.5 s (end, fading)"],
+  ];
+  const grid = el2("div", { class: "grid" });
+  for (const [t, label] of times) {
+    const m = momentAt(t);
+    const cx = PAD.x + m.heli.dx;
+    const cy = PAD.y + m.heli.dy;
+    const a = stillAt(m, "now", "now", cx, cy, 36, 360, 240, true);
+    const b = stillAt(momentAt(t), take === "now" ? "A" : take, "A", cx, cy, 36, 360, 240, true);
+    a.className = b.className = "fit";
+    const deg = ((m.yaw * 180) / Math.PI + 360) % 360;
+    grid.append(el2("div", { class: "pose" }, el2("div", { class: "tag" }, `t ${t.toFixed(2)} s · ${label} · take nose ${deg.toFixed(0)}°, yaw rate ${((m.yawRate * 180) / Math.PI).toFixed(0)}°/s, bank ${((m.bank * 180) / Math.PI).toFixed(1)}°`), el2("div", { class: "pair tight" }, a, b)));
+  }
+  const ex = (EXIT_HEADING() * 180) / Math.PI;
+  root.append(
+    el2("h3", { id: "facing" }, "Facing: the helicopter faces where it goes (designer 2026-11-30)"),
+    el2("p", {}, `Now (left in each pair): the game draws the body unrotated, nose west, and 12.2's fly-out moves it east (${FLY_DX.toFixed(0)} m) and north (11 m): it leaves the map TAIL FIRST. The take (right) keeps 12.2's path and timing exactly and turns the body: arrival nose first from the east, settling ${YAW.approachDeg}° → ${YAW.padDeg}° over the ${DESCEND_S} s descent (door on the left = south, toward the crew and the walkers); on the pad ${YAW.padDeg}°; at lift-off a hover turn to the right (through north, away from the door) onto the exit track ${ex.toFixed(0)}° (= ${(ex + 360).toFixed(0)}°): 160° in ${YAW.turnS} s (smoothstep; mean 114°/s, peak 171°/s), while 12.2's smoothstep has moved it only 2.4 m; then nose first to the edge; bank into the turn ${YAW.bankK} s per rad/s, capped at ${YAW.bankMaxDeg}°. Cyan = nose, amber = travel.`),
+    grid,
+  );
+}
+
+/** Zoomed checks of the helicopter's touching pairs, Now (the game's depths) vs the take. */
+export function heliLayerChecks(root: HTMLElement, take: HeliTake, crew: CrewTake): void {
+  const tk = take === "now" ? "A" : take;
+  const cases: [string, number, number, number, string][] = [
+    ["Pad ring vs a survivor walking onto the pad", T_START + walkT(1) * 0.62, 0, 0, "Now: the ring (marker 11.76) draws OVER the survivor (10). Take: the ring is paint on the asphalt, under the people."],
+    ["Crew chief in the door vs the body", T_START + 0.18, 0, 0, "Both: the crew (11.75) is under the body (11.76): it steps out of the cabin from under the fuselage, and the rotor (above the head) passes over it. Correct."],
+    ["Helicopter shadow vs the walkers at the door", T_START + walkT(0) - 0.15, 0, 0, "Now: the shadow is baked into the body picture (11.76), so it lies OVER the survivor at the door and flies off with the body. Take: on the ground, under the people, sliding away with height."],
+    ["Shadow at lift-off + 1.5 s", T_LIFT + 1.5, 1, 0, "Now: the shadow rises with the body. Take: it stays on the ground and drifts down-right as the helicopter climbs."],
+  ];
+  const grid = el2("div", { class: "grid" });
+  for (const [title, t, follow] of cases) {
+    const m = momentAt(t);
+    const w = m.walkers.find((x) => !x.aboard);
+    const cx = follow ? PAD.x + m.heli.dx : w && t < T_ABOARD && title.startsWith("Pad") ? w.x : PAD.x - 0.3;
+    const cy = follow ? PAD.y + m.heli.dy + 1 : w && title.startsWith("Pad") ? w.y : PAD.y + 1.1;
+    const a = stillAt(m, "now", "now", cx, cy, 110, 360, 240, false);
+    const b = stillAt(momentAt(t), tk, crew === "now" ? "A" : crew, cx, cy, 110, 360, 240, false);
+    a.className = b.className = "fit";
+    grid.append(el2("div", { class: "pose" }, el2("div", { class: "tag" }, `${title} · t ${t.toFixed(2)} s · 110 px/m`), el2("div", { class: "pair tight" }, a, b), el2("div", { class: "cap" }, cases.find((c) => c[0] === title)![4])));
+  }
+  root.append(el2("h4", {}, "Helicopter and crew: touching pairs zoomed (Now left, take right)"), grid);
+}
