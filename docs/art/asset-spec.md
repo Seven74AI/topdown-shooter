@@ -14,7 +14,7 @@ Contents: 1 Pipelines and naming · 2 Art groups at a glance · 3 Atlases and fr
 Three ways art gets into the game (epic 9 intro, `epics.md`), plus the HTML/CSS overlays:
 
 | Pipeline | What it is | Used for | Safety net |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | **code only** | Canvas 2D drawn at load or at a decay-stage change, registered with `addGeneratedTexture` (`tools/checks/noUnregisteredTextures.test.ts` enforces it; a lost context repaints) | the city bake, plain atlases, HUD plates, icons, ping art, loot bag, event pins, heli | — |
 | **worker relight** | The same code drawing, relit at load in a Web Worker (`render/city/relight.ts`, `charRelight.ts`; `buildingsBakeWorker.ts`, `charactersBakeWorker.ts`, `bossBakeWorker.ts`), pictures land one per frame into small sheets; kept cache, graphics-restore re-bake, main-thread sliced fallback | animated or per-player art: things you build, survivors and zombies, the Behemoth | plain code drawing shows until the relit picture lands |
 | **pre-rendered atlas** | Rendered offline from the approved code in headless Chromium into a lossless WebP + frame JSON (`x, y, w, h, ox, oy, sw, sh`), with `sourcesHash` (sha256 of every source file, first 16 hex) and `imageSha`; a check test fails when sources change and the atlas was not rebuilt | static art: street props (9.14), the eight effect families (9.6, 9.16–9.22), the shop pictures (9.7e), the home-screen icons (10.5) | the code drawing stays the fallback; a view picks atlas or code once per run (`fxAtlasReady`, `ensureAtlases`) |
