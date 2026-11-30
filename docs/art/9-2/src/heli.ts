@@ -29,7 +29,7 @@ import { crewPose, createCrewPose, CREW_STEP_S, CREW_CLIMB_S, CREW_PULL_S, CREW_
 import { relightCharSteps } from "../../../../apps/client/src/render/city/charRelight";
 import { make, type G } from "./render";
 import { renderTake } from "./takeA";
-import { renderNow } from "./render";
+import { renderNow, drawRain } from "./render";
 import { MAP, balanceNow } from "./world";
 
 const TAU = Math.PI * 2;
@@ -524,7 +524,9 @@ export interface Moment {
   walkers: { x: number; y: number; a: number; aboard: boolean }[];
   beaconOn: boolean;
   rotorA: number;
-  beam: { x: number; y: number; on: boolean };
+  /** the takes' searchlight (pool centre, radius m, strength 0–1) and the game's own (Now) */
+  beam: { x: number; y: number; on: boolean; r: number; a: number };
+  beamNow: { x: number; y: number; on: boolean; r: number; a: number };
   phase: string;
   /** camera zoom × and dawn x (m, −1 none), white fade 0–1 */
   zoom: number;
@@ -595,8 +597,56 @@ export const T_ABOARD = T_START + Math.max(walkT(0), walkT(1));
 export const T_LIFT = T_ABOARD + Math.max(CREW_CLIMB_S, evac.liftBeatS);
 export const T_END = T_LIFT + evac.flyOutS;
 const FLY_DX = flyOutDxM(MAP, PAD.x);
+/**
+ * SEARCHLIGHT (designer 2026-11-30: "makes sense when flying but when landed its orientation is a bit strange"). Today
+ * the pool sweeps a 7 × 5 m ellipse round the PAD (sin(0.5 t)), tied to nothing, also on the pad. In the takes the
+ * light comes from the pod under the nose in every phase. Flying (the descent, a Stay lift-off): it sweeps ±40° round
+ * the heading at today's rhythm, its pool 6 m out (today's ellipse's mean reach), radius 3.2 m. On the pad, by the
+ * choice `LS`:
+ * - LS-A: it swings down to a steady pool on the boarding area just outside the door (south, 1.5 m radius = 3 m
+ *   across), easing there over the last 0.5 s of the descent, back to the sweep at lift-off (0.5 s);
+ * - LS-B: off on the pad (eases out over 0.3 s after touchdown, back on at lift-off): the beacon and pad ring guide;
+ * - LS-C: a fixed landing light straight ahead of the nose, pool centre 4 m ahead, 2 m radius, no sweep.
+ * The game hides the light during the Extract fly-out (the dawn); the takes keep that.
+ */
+export type LsMode = "A" | "B" | "C";
+export const LS = { mode: "A" as LsMode };
+export const LS_NUM = { sweepDeg: 40, reachM: 6, flyR: BEAM_R_M, doorR: 1.5, aheadM: 4, aheadR: 2, easeInS: 0.5, offS: 0.3, liftS: 0.5 } as const;
+function searchlightAt(t: number, m: Moment, on: boolean): Moment["beam"] {
+  const hx = PAD.x + m.heli.dx;
+  const hy = PAD.y + m.heli.dy;
+  const sweep = m.yaw + Math.sin(t * BEAM_SWEEP_HZ) * LS_NUM.sweepDeg * D2R;
+  const fx = hx + Math.cos(sweep) * LS_NUM.reachM;
+  const fy = hy + Math.sin(sweep) * LS_NUM.reachM;
+  // how far into the pad mode: 0 flying … 1 settled on the pad
+  let k = 0;
+  if (t >= DESCEND_S - LS_NUM.easeInS && t < T_LIFT) k = sm((t - (DESCEND_S - LS_NUM.easeInS)) / LS_NUM.easeInS);
+  else if (t >= T_LIFT) k = 1 - sm((t - T_LIFT) / LS_NUM.liftS);
+  const mode = LS.mode;
+  let px = fx;
+  let py = fy;
+  let r: number = LS_NUM.flyR;
+  let a = 1;
+  if (mode === "A") {
+    const d = rot(-0.4, 2.4, m.yaw - Math.PI); // the boarding area just outside the door
+    px = fx + (hx + d[0] - fx) * k;
+    py = fy + (hy + d[1] - fy) * k;
+    r = LS_NUM.flyR + (LS_NUM.doorR - LS_NUM.flyR) * k;
+  } else if (mode === "C") {
+    const d = rot(-LS_NUM.aheadM - 1.2, 0, m.yaw - Math.PI);
+    px = fx + (hx + d[0] - fx) * k;
+    py = fy + (hy + d[1] - fy) * k;
+    r = LS_NUM.flyR + (LS_NUM.aheadR - LS_NUM.flyR) * k;
+  } else {
+    // B: off after touchdown
+    const off = t >= DESCEND_S && t < T_LIFT ? sm((t - DESCEND_S) / LS_NUM.offS) : t >= T_LIFT ? 1 - sm((t - T_LIFT) / LS_NUM.liftS) : 0;
+    a = 1 - off;
+  }
+  return { x: px, y: py, on: on && a > 0.01, r, a };
+}
+
 export function momentAt(t: number, out?: Moment): Moment {
-  const m: Moment = out ?? { t, heli: { phase: "gone", dx: 0, dy: 0, scale: 1, alpha: 0 }, crew: createCrewPose(), walkers: [], beaconOn: false, rotorA: 0, beam: { x: 0, y: 0, on: false }, phase: "", zoom: 1, dawnX: -1, white: 0, yaw: Math.PI, yawRate: 0, bank: 0 };
+  const m: Moment = out ?? { t, heli: { phase: "gone", dx: 0, dy: 0, scale: 1, alpha: 0 }, crew: createCrewPose(), walkers: [], beaconOn: false, rotorA: 0, beam: { x: 0, y: 0, on: false, r: BEAM_R_M, a: 1 }, beamNow: { x: 0, y: 0, on: false, r: BEAM_R_M, a: 1 }, phase: "", zoom: 1, dawnX: -1, white: 0, yaw: Math.PI, yawRate: 0, bank: 0 };
   m.t = t;
   heliPose(t, 0, t >= T_LIFT ? T_LIFT : -1, true, m.heli, evac.flyOutS, FLY_DX);
   const outS = t >= T_START && m.heli.phase === "landed" ? Math.min(t - Math.max(T_START, DESCEND_S), 99) : -1;
@@ -618,7 +668,9 @@ export function momentAt(t: number, out?: Moment): Moment {
   m.yawRate = yw.rate;
   m.bank = Math.max(-YAW.bankMaxDeg * D2R, Math.min(YAW.bankMaxDeg * D2R, yw.rate * YAW.bankK));
   const f = Math.sin(t * BEAM_SWEEP_HZ) * 0.8 + 0.4;
-  m.beam = { x: PAD.x + Math.cos(f) * BEAM_RX_M, y: PAD.y + Math.sin(f) * BEAM_RY_M, on: m.heli.phase !== "gone" && m.heli.phase !== "extracting" };
+  const beamOn = m.heli.phase !== "gone" && m.heli.phase !== "extracting";
+  m.beamNow = { x: PAD.x + Math.cos(f) * BEAM_RX_M, y: PAD.y + Math.sin(f) * BEAM_RY_M, on: beamOn, r: BEAM_R_M, a: 1 };
+  m.beam = searchlightAt(t, m, beamOn);
   const fly = t - T_LIFT;
   m.zoom = fly < 0 ? 1 : 1 - (1 - 0.6) * Math.min(1, fly / 3);
   m.dawnX = fly < 0 ? -1 : MAP.widthM - (MAP.widthM + 8) * Math.min(1, fly / 6);
@@ -631,6 +683,7 @@ export function momentAt(t: number, out?: Moment): Moment {
 /** Draws the helicopter, its pad, beam and crew of a moment, `ppm` px per metre, camera region origin (x0, y0). */
 export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: number, y0: number, ppm: number, wet = true): void {
   const P = (x: number, y: number): [number, number] => [(x - x0) * ppm, (y - y0) * ppm];
+  const B = take === "now" ? m.beamNow : m.beam;
   const h = m.heli;
   const on = h.phase !== "gone";
   const nf = take === "now" ? nowFrames() : null;
@@ -683,9 +736,9 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
     g.globalAlpha = 1;
   }
   // the searchlight pool (ADD, 0.35 × alpha), and in the takes the beam joining it to the nose in the rain
-  if (on && m.beam.on) {
-    const [bx, by] = P(m.beam.x, m.beam.y);
-    const R = BEAM_R_M * ppm;
+  if (on && B.on) {
+    const [bx, by] = P(B.x, B.y);
+    const R = B.r * ppm;
     g.save();
     g.globalCompositeOperation = "lighter";
     if (take === "now") {
@@ -693,8 +746,8 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
       g.drawImage(nf!.beam, bx - R, by - R, 2 * R, 2 * R);
     } else {
       const gr = g.createRadialGradient(bx, by, 0, bx, by, R);
-      gr.addColorStop(0, `rgba(235,242,255,${(0.19 * h.alpha).toFixed(3)})`);
-      gr.addColorStop(0.62, `rgba(235,242,255,${(0.15 * h.alpha).toFixed(3)})`);
+      gr.addColorStop(0, `rgba(235,242,255,${(0.19 * h.alpha * B.a * (B.r < 2.5 ? 1.25 : 1)).toFixed(3)})`);
+      gr.addColorStop(0.62, `rgba(235,242,255,${(0.15 * h.alpha * B.a * (B.r < 2.5 ? 1.25 : 1)).toFixed(3)})`);
       gr.addColorStop(1, "rgba(235,242,255,0)");
       g.fillStyle = gr;
       g.fillRect(bx - R, by - R, 2 * R, 2 * R);
@@ -706,8 +759,8 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
       g.translate(nx, ny);
       g.rotate(ang);
       const bg = g.createLinearGradient(0, 0, len, 0);
-      bg.addColorStop(0, `rgba(235,242,255,${(0.07 * h.alpha).toFixed(3)})`);
-      bg.addColorStop(1, `rgba(235,242,255,${(0.015 * h.alpha).toFixed(3)})`);
+      bg.addColorStop(0, `rgba(235,242,255,${(0.07 * h.alpha * B.a).toFixed(3)})`);
+      bg.addColorStop(1, `rgba(235,242,255,${(0.015 * h.alpha * B.a).toFixed(3)})`);
       g.fillStyle = bg;
       g.beginPath();
       g.moveTo(0, -0.08 * ppm);
@@ -721,7 +774,7 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
         for (let i = 0; i < 16; i++) {
           const u = ((i * 0.618 + m.t * 0.9) % 1) * len;
           const v = ((i * 0.37) % 1 - 0.5) * (0.16 * ppm + (R * 1.0 * u) / len);
-          g.fillStyle = `rgba(230,238,250,${(0.22 * h.alpha).toFixed(3)})`;
+          g.fillStyle = `rgba(230,238,250,${(0.22 * h.alpha * B.a).toFixed(3)})`;
           g.fillRect(u, v, Math.max(1, 0.02 * ppm), Math.max(2, 0.22 * ppm));
         }
       }
@@ -793,9 +846,9 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
     g.restore();
   }
   // the searchlight pool (ADD, 0.35 × alpha), and in the takes the beam joining it to the nose in the rain
-  if (on && m.beam.on) {
-    const [bx, by] = P(m.beam.x, m.beam.y);
-    const R = BEAM_R_M * ppm;
+  if (on && B.on) {
+    const [bx, by] = P(B.x, B.y);
+    const R = B.r * ppm;
     g.save();
     g.globalCompositeOperation = "lighter";
     if (take === "now") {
@@ -803,8 +856,8 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
       g.drawImage(nf!.beam, bx - R, by - R, 2 * R, 2 * R);
     } else {
       const gr = g.createRadialGradient(bx, by, 0, bx, by, R);
-      gr.addColorStop(0, `rgba(235,242,255,${(0.19 * h.alpha).toFixed(3)})`);
-      gr.addColorStop(0.62, `rgba(235,242,255,${(0.15 * h.alpha).toFixed(3)})`);
+      gr.addColorStop(0, `rgba(235,242,255,${(0.19 * h.alpha * B.a * (B.r < 2.5 ? 1.25 : 1)).toFixed(3)})`);
+      gr.addColorStop(0.62, `rgba(235,242,255,${(0.15 * h.alpha * B.a * (B.r < 2.5 ? 1.25 : 1)).toFixed(3)})`);
       gr.addColorStop(1, "rgba(235,242,255,0)");
       g.fillStyle = gr;
       g.fillRect(bx - R, by - R, 2 * R, 2 * R);
@@ -816,8 +869,8 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
       g.translate(nx, ny);
       g.rotate(ang);
       const bg = g.createLinearGradient(0, 0, len, 0);
-      bg.addColorStop(0, `rgba(235,242,255,${(0.07 * h.alpha).toFixed(3)})`);
-      bg.addColorStop(1, `rgba(235,242,255,${(0.015 * h.alpha).toFixed(3)})`);
+      bg.addColorStop(0, `rgba(235,242,255,${(0.07 * h.alpha * B.a).toFixed(3)})`);
+      bg.addColorStop(1, `rgba(235,242,255,${(0.015 * h.alpha * B.a).toFixed(3)})`);
       g.fillStyle = bg;
       g.beginPath();
       g.moveTo(0, -0.08 * ppm);
@@ -831,7 +884,7 @@ export function drawMoment(g: G, m: Moment, take: HeliTake, crew: CrewTake, x0: 
         for (let i = 0; i < 16; i++) {
           const u = ((i * 0.618 + m.t * 0.9) % 1) * len;
           const v = ((i * 0.37) % 1 - 0.5) * (0.16 * ppm + (R * 1.0 * u) / len);
-          g.fillStyle = `rgba(230,238,250,${(0.22 * h.alpha).toFixed(3)})`;
+          g.fillStyle = `rgba(230,238,250,${(0.22 * h.alpha * B.a).toFixed(3)})`;
           g.fillRect(u, v, Math.max(1, 0.02 * ppm), Math.max(2, 0.22 * ppm));
         }
       }
@@ -912,12 +965,12 @@ function h(tag: string, attrs: Record<string, string> = {}, ...kids: (Node | str
 
 /** The street under the extraction: stage 5 (wave 10's Extract), Now or take A, baked once at `ppm`. */
 const streetCache = new Map<string, HTMLCanvasElement>();
-function street(take: HeliTake, ppm: number): HTMLCanvasElement {
-  const k = `${take === "now" ? "now" : "A"}/${ppm}`;
+function street(take: HeliTake, ppm: number, stage = 5): HTMLCanvasElement {
+  const k = `${take === "now" ? "now" : "A"}/${ppm}/${stage}`;
   let c = streetCache.get(k);
   if (!c) {
     const r = { x0: 0, y0: 0, w: MAP.widthM, h: MAP.heightM };
-    c = take === "now" ? renderNow(5, r, ppm) : renderTake(5, r, ppm);
+    c = take === "now" ? renderNow(stage, r, ppm) : renderTake(stage, r, ppm);
     streetCache.set(k, c);
   }
   return c;
@@ -989,7 +1042,7 @@ function poseStill(t: number, take: HeliTake, crew: CrewTake, ppm = 64, w = 520,
 }
 
 export function heliSection(root: HTMLElement): void {
-  const sel = { heli: "A" as HeliTake, crew: "A" as CrewTake };
+  const sel = { heli: "A" as HeliTake, crew: "A" as CrewTake, ls: "A" as LsMode };
   root.append(
     h("div", { class: "brief" },
       h("h3", {}, "Helicopter brief (one model)"),
@@ -1019,6 +1072,7 @@ export function heliSection(root: HTMLElement): void {
   bar.append(
     mk("Helicopter", [["now", "Now"], ["A", "HE-A Guard (recommended)"], ["B", "HE-B civil rescue"]], () => sel.heli, (v) => (sel.heli = v as HeliTake)),
     mk("Crew", [["now", "Now"], ["A", "CR-A (recommended)"]], () => sel.crew, (v) => (sel.crew = v as CrewTake)),
+    mk("Searchlight on the pad", [["A", "LS-A door pool (recommended)"], ["B", "LS-B off"], ["C", "LS-C landing light"]], () => sel.ls, (v) => (sel.ls = v as LsMode)),
   );
   root.append(bar);
   // side by side: Now vs the selected take, landed with the crew waving
@@ -1030,6 +1084,8 @@ export function heliSection(root: HTMLElement): void {
   // player
   const player = h("div", { class: "player" });
   root.append(h("h3", {}, "Action player (real time; the game's own heliPose / crewPose, 12.3's camera roughly)"), player);
+  const lsBox = h("div", {});
+  root.append(lsBox);
   const facing = h("div", {});
   root.append(facing);
   const deco = h("div", {});
@@ -1067,7 +1123,11 @@ export function heliSection(root: HTMLElement): void {
       pair.append(h("div", { class: "tag" }, `t ${k.t.toFixed(2)} s · ${k.label}`), h("div", { class: "pair tight" }, a, b));
       grid.append(pair);
     }
+    LS.mode = sel.ls;
     playerBuild();
+    lsBox.innerHTML = "";
+    lsSection(lsBox, sel.heli, sel.crew);
+    LS.mode = sel.ls;
     facing.innerHTML = "";
     facingSection(facing, sel.heli);
     layers.innerHTML = "";
@@ -1225,6 +1285,7 @@ function crewPic(crew: CrewTake, armRad: number): HTMLCanvasElement {
   m.heli.phase = "gone";
   m.walkers = [];
   m.beam.on = false;
+  m.beamNow.on = false;
   drawMoment(g, m, "now", crew, PAD.x - n / ppm / 2, PAD.y - n / ppm / 2, ppm);
   return c;
 }
@@ -1353,4 +1414,56 @@ export function heliLayerChecks(root: HTMLElement, take: HeliTake, crew: CrewTak
     grid.append(el2("div", { class: "pose" }, el2("div", { class: "tag" }, `${title} · t ${t.toFixed(2)} s · 110 px/m`), el2("div", { class: "pair tight" }, a, b), el2("div", { class: "cap" }, cases.find((c) => c[0] === title)![4])));
   }
   root.append(el2("h4", {}, "Helicopter and crew: touching pairs zoomed (Now left, take right)"), grid);
+}
+
+/** "Searchlight on the pad": Now vs LS-A / LS-B / LS-C, on the pad while the survivors board, stage 5 night and 3 rain. */
+export function lsSection(root: HTMLElement, take: HeliTake, crew: CrewTake): void {
+  const tk: HeliTake = take === "now" ? "A" : take;
+  const cr: CrewTake = crew === "now" ? "A" : crew;
+  const t = T_START + 1.3;
+  const keep = LS.mode;
+  const one = (stage: number, which: "now" | LsMode, ppm: number, w: number, hgt: number): HTMLCanvasElement => {
+    if (which !== "now") LS.mode = which;
+    const m = momentAt(t);
+    const cv = make(w, hgt);
+    const g = cv.getContext("2d")!;
+    const cx = PAD.x - 0.4;
+    const cy = PAD.y + (ppm > 50 ? 1.4 : 2.2);
+    const x0 = cx - w / ppm / 2;
+    const y0 = cy - hgt / ppm / 2;
+    g.drawImage(street(which === "now" ? "now" : tk, ppm > 50 ? 64 : 32, stage), -x0 * ppm, -y0 * ppm, MAP.widthM * ppm, MAP.heightM * ppm);
+    g.fillStyle = stage === 5 ? "rgba(4,6,12,0.45)" : "rgba(4,6,12,0.12)";
+    g.fillRect(0, 0, w, hgt);
+    drawMoment(g, m, which === "now" ? "now" : tk, which === "now" ? "now" : cr, x0, y0, ppm, stage >= 3);
+    if (stage === 3) drawRain(g, 3, { x0, y0, w: w / ppm, h: hgt / ppm }, ppm, t);
+    cv.className = "fit";
+    return cv;
+  };
+  const NOTE: Record<string, string> = {
+    now: "Now: the pool sweeps a 7 × 5 m ellipse round the pad, tied to nothing; on the pad it wanders over empty street.",
+    A: "LS-A: the pod swings the light down onto the boarding area outside the door (3 m across, steady): it lights the walkers' last metres and the crew chief.",
+    B: "LS-B: the light is off on the pad; the beacon and the pad ring do the guiding (the walkers are lit only by the street).",
+    C: "LS-C: a landing light straight ahead of the nose, pool 4 m ahead (4 m across): reads as 'it just landed', but it lights the street west of the pad, not the people.",
+  };
+  const wrap = el2("div", {});
+  wrap.append(
+    el2("h3", { id: "searchlight" }, "Searchlight on the pad (LS) · designer 2026-11-30"),
+    el2("p", {}, `In every take the light comes from the pod under the nose (left, door side) and the faint beam joins pod and pool, so its direction reads. Flying (descent, a Stay lift-off) it sweeps ±${LS_NUM.sweepDeg}° round the heading at today's rhythm (sin 0.5 t), pool ${LS_NUM.reachM} m out, ${LS_NUM.flyR} m radius; the Extract fly-out keeps today's rule (light off, the dawn takes over). On the pad, three choices. Moment: t ${t.toFixed(2)} s, the survivors walking in, the crew chief out.`),
+  );
+  for (const stage of [5, 3]) {
+    const grid = el2("div", { class: "grid" });
+    for (const which of ["now", "A", "B", "C"] as const) {
+      grid.append(
+        el2("div", { class: "pose" },
+          el2("div", { class: "tag" }, `${which === "now" ? "Now" : "LS-" + which}${which === "A" ? " (recommended)" : ""} · stage ${stage}`),
+          el2("div", { class: "pair tight" }, one(stage, which, 36, 420, 260), one(stage, which, 80, 420, 260)),
+          el2("div", { class: "cap" }, NOTE[which]!),
+        ),
+      );
+    }
+    wrap.append(el2("h4", {}, stage === 5 ? "Stage 5 night (Extract after wave 10): game size 36 px/m | zoom 80 px/m" : "Stage 3 heavy rain (the wave-5 evacuation): game size | zoom"), grid);
+  }
+  wrap.append(el2("p", { class: "cap" }, "Recommendation LS-A: on the pad the light's only job is to show the people where to go and that someone is there for them. A steady pool on the door's boarding area does that, agrees with the nose (the pod points down and left, toward the door), and lights the crew chief's wave. LS-B loses the strongest cue at night (stage 5 is a blackout: the pool is the brightest thing on screen); LS-C lights empty street ahead of the nose. Timing: LS-A eases into place over the last 0.5 s of the descent and back to the sweep in 0.5 s at a Stay lift-off; no change to the game's phases."));
+  LS.mode = keep;
+  root.append(wrap);
 }
