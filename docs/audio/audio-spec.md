@@ -54,11 +54,17 @@ walkers and crawlers (silent before 9.10) stay silent without their recordings.
 - **Events:** car alarm A / B (one per car), stampede, gas leak, supply flare, crate landing, power failure, the survivor's
   call and thanks in one voice per survivor (man / woman / child, clean recordings).
 
-**Positional:** zombie, Behemoth and event cues take their volume and pan from the listening player: full within 2 m,
-silent at 24 m (curve ^1.6), pan = side offset / 12 m (at most ±0.85). The Behemoth's and the events' cues never drop below
-50 % (team warnings).
+**Positional:** zombie, Behemoth and event cues (the car alarm loop too, following the car every frame) take their volume
+and pan from the listener: full within 2 m, silent at 24 m (curve ^1.6), pan = side offset / 12 m (at most ±0.85). The
+listener is my survivor while alive or downed, else the camera (spectating a teammate, aboard, the extraction shot). The
+Behemoth's and the events' one-shot cues never drop below 50 % (team warnings; designer answer pending).
 
-**Voice limits** (at once, per type): my gun 6 (a new shot cuts the oldest), melee 2, reload 1, throws 2, walker 6 (starts
+**Reloads** end exactly at the weapon's `reloadS` (a longer clip is cut there, a shorter one starts late), so the last
+sound is the moment the weapon is ready; Shotgun / Grenade Launcher play once per round over it. A swap, going down or out
+cuts the reload sound. The Machete / Fire Axe hit clip plays alone on a hit (online: predicted from the drawn zombies in the
+swing's arc). Walker groans play at the R1 page's horde level (normalization × 1.6, as `r1.ts › walkerGain`).
+
+**Voice limits** (at once, per type): my gun 6 (a new shot cuts the oldest), melee 2, reload 1, throws 2, blasts 2, walker 6 (starts
 ≥ 80 ms apart), crawler 2, runner 3, spitter 3, bloater 2, brute 2, the Behemoth 1 per cue, each event 1, survivor voice 1.
 A nearer sound replaces the farthest of its type; a farther one is skipped.
 
