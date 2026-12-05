@@ -1,7 +1,7 @@
 import * as Phaser from "phaser";
 import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, shopfrontsOf, type DistrictMap, type World } from "@topdown/shared";
 import { takeCityMaterials, type CityMaterials } from "./cityMaterialsAtlas";
-import { burntCarsOf, SHOP_FLICKER } from "./cityLook";
+import { burntCarsOf, shopFlickerOn, SHOP_FLICKER } from "./cityLook";
 import { GLASS_BREAK, downtownBaseKey, downtownBaseSteps, resetTakeCache, takeApplies } from "./downtownTake";
 import { SlicedBake } from "./slicedBake";
 import { CULL_MARGIN_PX } from "./drawCity";
@@ -374,7 +374,7 @@ export class CityView {
     const spots = blinkerSpots(cs);
     this.placeBlinkers(this.busBlink, spots.bus);
     this.placeBlinkers(this.barrierBlink, spots.barrier);
-    for (const s of this.shopFlicker) s.img.setVisible(stage >= s.stage && stage < SHOP_FLICKER.untilStage && !this.powerOut);
+    for (const s of this.shopFlicker) s.img.setVisible(shopFlickerOn(stage, s.stage, this.powerOut, takeApplies(cs)));
     // Story 9.14 (AC 4): a standing line's blinkers glow on its drums' lamps, just over the drum pictures
     for (let i = 0; i < this.barrierBlink.length; i++) {
       const y = spots.barrierStand[i] ?? -1;

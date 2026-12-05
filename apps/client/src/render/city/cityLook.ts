@@ -37,3 +37,11 @@ export const SHOP_FLICKER = {
   /** Flicker from the front's break stage until this stage (exclusive). */
   untilStage: 4,
 } as const;
+
+/**
+ * Q3: a broken shop front's flicker glow shows from its break stage until stage 4 while the power is on, and only with
+ * the approved look (review L6: the fallback is today's look, whose fronts don't break).
+ */
+export function shopFlickerOn(stage: number, breakStage: number, powerOut: boolean, approvedLook: boolean): boolean {
+  return approvedLook && !powerOut && stage >= breakStage && stage < SHOP_FLICKER.untilStage;
+}
