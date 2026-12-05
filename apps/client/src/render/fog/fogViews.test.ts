@@ -3,7 +3,7 @@ import { DOWNTOWN_MAP, addPlayer, createWorld, loadBalance, setForcedBlackout, s
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1 } }));
 vi.mock("../city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("../city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
-vi.mock("../../audio/placeholderSfx", () => ({ playSfx: () => {} }));
+vi.mock("../../audio/placeholderSfx", () => ({ playSfx: () => {}, playSfxAt: () => {}, playWeaponReload: () => false }));
 
 import { ZombieView } from "../ZombieView";
 import { EyesView } from "../darkness/EyesView";

@@ -26,10 +26,10 @@ describe("Story 6.5 boss cues", () => {
 
 describe("Stories 6.6 + 6.7 boss cues", () => {
   const tele = (kind: number, ageS?: number) => ({ type: "boss.telegraph" as const, attackId: 1, kind, startTick: 0, hitTick: 20, cx: 0, cy: 0, radiusM: 0, endX: 0, endY: 0, crash: false, src: 0, srcX: 0, srcY: 0, ...(ageS ? { ageS } : {}) });
-  it("charge scrape, throw lift, nothing for a slam's telegraph; none when stale", () => {
+  it("charge scrape, throw lift, Story 9.10: the slam's strained roar; none when stale", () => {
     expect(bossCue(tele(2), "p0", 0, 0, out).sound).toBe("boss_charge_scrape");
     expect(bossCue(tele(3), "p0", 0, 0, out).sound).toBe("boss_throw_lift");
-    expect(bossCue(tele(1), "p0", 0, 0, out).sound).toBe("");
+    expect(bossCue(tele(1), "p0", 0, 0, out).sound).toBe("boss_slam_telegraph");
     expect(bossCue(tele(2, 5), "p0", 0, 0, out).sound).toBe("");
   });
   it("D6: CRASH! in amber for 1.2 s + the crash sound + a shake near it", () => {

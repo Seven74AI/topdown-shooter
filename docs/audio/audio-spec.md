@@ -35,6 +35,41 @@ Clip voices play at ×2.1 (the recordings are normalized to −20 dB RMS; this m
 siren) start first and stay the fallback: a recording that is missing, late or fails to decode never gives silence. When
 the recordings arrive, the player moves onto them once with the 3 s crossfade. A failed rain bed is simply absent.
 
+## Weapon, zombie, Behemoth and event cues (Story 9.10)
+
+The picked recordings (R1 rounds 1 + 2), shaped in code as on the R1 page: pitch / gain / start-offset jitter on every
+play (so repeats never sound identical), a code street slap and sub thump under the guns, layering and filters
+(`apps/client/src/audio/recordedSfx.ts`). Each cue's level is the R1 page's measured normalization. Every recorded cue plays
+on the SFX bus and falls back to its procedural sound (`placeholderSfx.ts`) while a clip is missing, loading or failed;
+walkers and crawlers (silent before 9.10) stay silent without their recordings.
+
+- **Weapons:** one fire sound per gun, one reload per weapon lasting its reload time (Shotgun and Grenade Launcher: the clip
+  once per round), Machete / Fire Axe swing or hit (a hit plays the hit alone), Chainsaw rev loop + start on taking it out,
+  Flamethrower and Gas torch loops (distinct), grenade / molotov throws (the molotov's swoosh after the lighter flick), the
+  molotov smash where it lands, the grenade blast.
+- **Zombies:** walker and crawler groans (each now and then), Runner shriek, Spitter gurgle (windup) + spit, Bloater swelling
+  and blast, Brute roar on spawn, Brute wind-up growl (balance `windupS`) and its hit as it leaves the windup.
+- **Behemoth:** arrival (balance `warningS`), slam / charge / throw telegraphs filling the telegraph (the event's ticks), their
+  impacts on their events, the enrage roar.
+- **Events:** car alarm A / B (one per car), stampede, gas leak, supply flare, crate landing, power failure, the survivor's
+  call and thanks in one voice per survivor (man / woman / child, clean recordings).
+
+**Positional:** zombie, Behemoth and event cues (the car alarm loop too, following the car every frame) take their volume
+and pan from the listener: full within 2 m, silent at 24 m (curve ^1.6), pan = side offset / 12 m (at most ±0.85). The
+listener is my survivor while alive or downed, else the camera (spectating a teammate, aboard, the extraction shot). The
+Behemoth's and the events' cues, the car alarm loop included, never drop below 50 % (team warnings; designer S1 a).
+
+**Reloads** start with the reload. A clip longer than the weapon's `reloadS` skips its head, so its last sound lands at
+`reloadS`; a shorter one (Hunting Rifle, AR, flamethrower) plays from the start and the "reloaded" click marks `reloadS`
+(designer S4 b); Shotgun / Grenade Launcher play once per round over it. A swap cuts the reload
+sound (going down or out doesn't: the sim keeps the reload going). The Machete / Fire Axe hit clip plays alone on a hit (online: predicted from the drawn zombies in the
+swing's arc). Walkers and crawlers hidden by the fog or a blackout are still heard within 12 m (`UNSEEN_HEARING_M`, designer S2 a), on
+the same positional curve. Walker groans play at the R1 page's horde level (normalization × 1.6, as `r1.ts › walkerGain`).
+
+**Voice limits** (at once, per type): my gun 6 (a new shot cuts the oldest), melee 2, reload 1, throws 2, blasts 2, walker 6 (starts
+≥ 80 ms apart), crawler 2, runner 3, spitter 3, bloater 2, brute 2, the Behemoth 1 per cue, each event 1, survivor voice 1.
+A nearer sound replaces the farthest of its type; a farther one is skipped.
+
 ## Loading and size
 
 The clips are MP3 mono 44.1 kHz (one format Safari decodes), hashed static assets imported with `?url`
@@ -43,7 +78,7 @@ The clips are MP3 mono 44.1 kHz (one format Safari decodes), hashed static asset
 (`tools/checks/audioClips.test.ts`). Built offline by `tools/audio/clips.py` from the Freesound HQ previews, cut exactly as on the R1
 proposal page (`docs/audio/proposals/`).
 
-Story 9.8 clips: 8 files, 943 KB.
+Clips: 73 files, 1645 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB).
 
 ## Recordings (credits)
 
@@ -52,13 +87,76 @@ Source: Freesound (freesound.org).
 
 | Clip | Used for | Bus | Freesound recording | Author | Licence | File |
 | --- | --- | --- | --- | --- | --- | --- |
-| `amb_evening` | Stage 1 Evening loop; also under Panic at 0.3 | ambience | [332783](https://freesound.org/people/be_a_hero_not_a_patriot/sounds/332783/) city ambience, pedestrian subway, outside, night, distant traffic, trains and railway station announcements - Stereo preview.wav | be_a_hero_not_a_patriot | CC0 1.0 | 12 s, 80 kbps, 118 KB |
-| `amb_panic` | Stage 2 Panic loop; also under Breakdown at 0.25 | ambience | [658724](https://freesound.org/people/tlabrant1/sounds/658724/) Sirens.wav | tlabrant1 | CC0 1.0 | 12 s, 80 kbps, 118 KB |
-| `amb_breakdown` | Stage 3 Breakdown loop (new in 9.8) | ambience | [563765](https://freesound.org/people/florianreichelt/sounds/563765/) Fire Auto - car on fire | florianreichelt | CC0 1.0 | 12 s, 80 kbps, 118 KB |
-| `amb_ruins` | Stage 4 Ruins loop | ambience | [113174](https://freesound.org/people/Fasolt/sounds/113174/) wind_howling_02.wav | Fasolt | CC0 1.0 | 12 s, 80 kbps, 118 KB |
-| `amb_collapse` | Stage 5 Collapse loop; under the embers in the ash style at 0.6 | ambience | [112296](https://freesound.org/people/slugzilla/sounds/112296/) desertwind1FINAL.wav | slugzilla | CC0 1.0 | 12 s, 80 kbps, 118 KB |
-| `amb_embers` | Stage 5 Collapse ash style (embers at 0.8, no rain) | ambience | [484338](https://freesound.org/people/BonnyOrbit/sounds/484338/) Fireplace crackling wood little flame.wav | BonnyOrbit | CC0 1.0 | 12 s, 80 kbps, 118 KB |
-| `rain_drizzle` | Rain bed, stages 1–2 (gain 0.3) | ambience | [380651](https://freesound.org/people/BonnyOrbit/sounds/380651/) Light rain on street.wav | BonnyOrbit | CC0 1.0 | 12 s, 80 kbps, 118 KB |
-| `rain_heavy` | Rain bed, stages 3–5, none for ash (gain 0.55) | ambience | [200272](https://freesound.org/people/jmbphilmes/sounds/200272/) Rain heavy 2 (rural) | jmbphilmes | CC0 1.0 | 12 s, 80 kbps, 118 KB |
-
-Story 9.10 adds the weapon, zombie, Behemoth and event recordings here.
+| `amb_evening` | Stage 1 Evening loop; also under Panic at 0.3 | ambience | [332783](https://freesound.org/people/be_a_hero_not_a_patriot/sounds/332783/) city ambience, pedestrian subway, outside, night, distant traffic, trains and railway station announcements - Stereo preview.wav | be_a_hero_not_a_patriot | CC0 1.0 | 12.0 s, 80 kbps, 118 KB |
+| `amb_panic` | Stage 2 Panic loop; also under Breakdown at 0.25 | ambience | [658724](https://freesound.org/people/tlabrant1/sounds/658724/) Sirens.wav | tlabrant1 | CC0 1.0 | 12.0 s, 80 kbps, 118 KB |
+| `amb_breakdown` | Stage 3 Breakdown loop | ambience | [563765](https://freesound.org/people/florianreichelt/sounds/563765/) Fire Auto - car on fire | florianreichelt | CC0 1.0 | 12.0 s, 80 kbps, 118 KB |
+| `amb_ruins` | Stage 4 Ruins loop | ambience | [113174](https://freesound.org/people/Fasolt/sounds/113174/) wind_howling_02.wav | Fasolt | CC0 1.0 | 12.0 s, 80 kbps, 118 KB |
+| `amb_collapse` | Stage 5 Collapse loop; under the embers in the ash style | ambience | [112296](https://freesound.org/people/slugzilla/sounds/112296/) desertwind1FINAL.wav | slugzilla | CC0 1.0 | 12.0 s, 80 kbps, 118 KB |
+| `amb_embers` | Stage 5 Collapse ash style (embers) | ambience | [484338](https://freesound.org/people/BonnyOrbit/sounds/484338/) Fireplace crackling wood little flame.wav | BonnyOrbit | CC0 1.0 | 12.0 s, 80 kbps, 118 KB |
+| `rain_drizzle` | Rain bed, stages 1–2 | ambience | [380651](https://freesound.org/people/BonnyOrbit/sounds/380651/) Light rain on street.wav | BonnyOrbit | CC0 1.0 | 12.0 s, 80 kbps, 118 KB |
+| `rain_heavy` | Rain bed, stages 3–5 (none for ash) | ambience | [200272](https://freesound.org/people/jmbphilmes/sounds/200272/) Rain heavy 2 (rural) | jmbphilmes | CC0 1.0 | 12.0 s, 80 kbps, 118 KB |
+| `w_pistol_fire` | Pistol fire (RB) | SFX | [427592](https://freesound.org/people/michorvath/sounds/427592/) 9mm pistol shot | michorvath | CC0 1.0 | 1.0 s, 64 kbps, 8 KB |
+| `w_pistol_reload` | Pistol reload (RA) | SFX | [276959](https://freesound.org/people/GFL7/sounds/276959/) pistol reload sound.mp3 | GFL7 | CC0 1.0 | 1.4 s, 64 kbps, 11 KB |
+| `w_smg_fire` | SMG fire (RA) | SFX | [258198](https://freesound.org/people/wadaltmon/sounds/258198/) Thompson SMG Shot | wadaltmon | CC0 1.0 | 0.2 s, 64 kbps, 2 KB |
+| `w_smg_reload` | SMG reload (RA) | SFX | [677160](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677160/) Uzi submachine gun being reloaded while empty. Full sequence | serøutōnin--deprivəd | CC0 1.0 | 2.0 s, 64 kbps, 16 KB |
+| `w_rifle_fire` | Hunting Rifle fire (RB) | SFX | [524738](https://freesound.org/people/LilMati/sounds/524738/) Sniper Rifle Instant Kill Shots 02 | LilMati | CC0 1.0 | 1.6 s, 64 kbps, 13 KB |
+| `w_rifle_reload` | Hunting Rifle reload (RB) | SFX | [204204](https://freesound.org/people/Danwardvs/sounds/204204/) 22 Bolt.wav | Danwardvs | CC0 1.0 | 1.13 s, 64 kbps, 9 KB |
+| `w_machete_swing_a` | Machete swing (RA, alternating) | SFX | [507466](https://freesound.org/people/Danjocross/sounds/507466/) Clean fast Swoosh.aiff | Danjocross | CC0 1.0 | 0.45 s, 64 kbps, 4 KB |
+| `w_machete_swing_b` | Machete swing (RB, alternating); the throws' whoosh | SFX | [427823](https://freesound.org/people/Kinoton/sounds/427823/) Whoosh #1 | Kinoton | CC0 1.0 | 0.34 s, 64 kbps, 3 KB |
+| `w_machete_hit` | Machete hit, played alone (RA) | SFX | [385966](https://freesound.org/people/minituffy/sounds/385966/) Large Swede Stab with Whoosh.wav | minituffy | CC0 1.0 | 0.3 s, 64 kbps, 3 KB |
+| `w_shotgun_fire` | Shotgun fire (RB) | SFX | [163455](https://freesound.org/people/LeMudCrab/sounds/163455/) Shotgun Shot | LeMudCrab | CC0 1.0 | 0.47 s, 64 kbps, 4 KB |
+| `w_shotgun_reload` | Shotgun reload, once per shell (RB) | SFX | [200966](https://freesound.org/people/Paul368/sounds/200966/) Shotgun Cock Reload Layered (Powerful) | Paul368 | CC0 1.0 | 0.69 s, 64 kbps, 6 KB |
+| `w_ar_fire` | Assault Rifle fire (RB) | SFX | [427598](https://freesound.org/people/michorvath/sounds/427598/) AR15 pistol shot | michorvath | CC0 1.0 | 0.6 s, 64 kbps, 5 KB |
+| `w_ar_reload` | Assault Rifle reload (RA) | SFX | [674742](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674742/) AK-47 Assault Rifle being unloaded and reloaded | serøutōnin--deprivəd | CC0 1.0 | 1.39 s, 64 kbps, 11 KB |
+| `w_axe_swing` | Fire Axe swing (RB) | SFX | [514162](https://freesound.org/people/ZHR%C3%98/sounds/514162/) Swinging axe.mp3 | ZHRØ | CC0 1.0 | 0.18 s, 64 kbps, 2 KB |
+| `w_axe_hit` | Fire Axe hit (RB) | SFX | [431019](https://freesound.org/people/CamoMano/sounds/431019/) Stone hit | CamoMano | CC0 1.0 | 0.15 s, 64 kbps, 2 KB |
+| `w_chainsaw` | Chainsaw rev loop (RB) | SFX | [396464](https://freesound.org/people/Jedo/sounds/396464/) Chainsaw_cutting trees.wav | Jedo | CC0 1.0 | 2.2 s, 64 kbps, 18 KB |
+| `w_chainsaw_start` | Chainsaw start, on taking it out (RB) | SFX | [431740](https://freesound.org/people/Stefan021/sounds/431740/) 8 Chainsaw Pulls.wav | Stefan021 | CC0 1.0 | 1.8 s, 64 kbps, 15 KB |
+| `w_flame` | Flamethrower loop (RC); the molotov's fire | SFX | [243763](https://freesound.org/people/NickPeeters/sounds/243763/) gas vuur dakwerken gasbrander luchtballon.wav | NickPeeters | CC0 1.0 | 2.4 s, 64 kbps, 19 KB |
+| `w_torch` | Gas torch loop, high-passed (RC) | SFX | [453408](https://freesound.org/people/kyles/sounds/453408/) blowtorch light and run flame good detail on off2.flac | kyles | CC0 1.0 | 2.4 s, 64 kbps, 19 KB |
+| `w_flame_reload` | Flamethrower reload; Gas torch reload pitched up | SFX | [494918](https://freesound.org/people/stib/sounds/494918/) grotelue_valve-edit.wav | stib | CC0 1.0 | 1.22 s, 64 kbps, 10 KB |
+| `w_gl_fire` | Grenade Launcher fire (RB) | SFX | [187542](https://freesound.org/people/qubodup/sounds/187542/) M-327 Mortar Shots.flac | qubodup | CC0 1.0 | 1.0 s, 64 kbps, 8 KB |
+| `w_gl_reload` | Grenade Launcher reload, once per round (RA) | SFX | [108793](https://freesound.org/people/CeebFrack/sounds/108793/) shell load.ogg | CeebFrack | CC0 1.0 | 0.31 s, 64 kbps, 3 KB |
+| `w_grenade_throw` | Grenade throw (RB): the pin click; Gas torch reload clicks | SFX | [457454](https://freesound.org/people/Rudmer_Rotteveel/sounds/457454/) Karabiner_Click_04.wav | Rudmer_Rotteveel | CC0 1.0 | 0.3 s, 64 kbps, 3 KB |
+| `w_explosion` | Grenade / launcher blast (RA) | SFX | [609587](https://freesound.org/people/unfa/sounds/609587/) Grenade Explosion SFX (medium-sized, meaty, realistic) | unfa | CC0 1.0 | 1.48 s, 64 kbps, 12 KB |
+| `w_molotov_throw` | Molotov throw (RA) + the swoosh | SFX | [398977](https://freesound.org/people/SamsterBirdies/sounds/398977/) lighter flick | SamsterBirdies | CC0 1.0 | 0.53 s, 64 kbps, 5 KB |
+| `w_molotov_land_a` | Molotov smash (RA, alternating) | SFX | [212698](https://freesound.org/people/dasebr/sounds/212698/) Breaking a glass bottle | dasebr | CC0 1.0 | 0.63 s, 64 kbps, 5 KB |
+| `w_molotov_land_b` | Molotov smash (RB, alternating) | SFX | [450780](https://freesound.org/people/kyles/sounds/450780/) bottle beer glass drop fall smash on floor or concrete.wav | kyles | CC0 1.0 | 0.72 s, 64 kbps, 6 KB |
+| `z_walker_a` | Walker groan (RA) | SFX | [445983](https://freesound.org/people/Breviceps/sounds/445983/) Zombie gargles | Breviceps | CC0 1.0 | 0.87 s, 64 kbps, 7 KB |
+| `z_walker_b` | Walker groan (RB) | SFX | [133974](https://freesound.org/people/MrPokephile/sounds/133974/) Horrific Zombie Growl | MrPokephile | CC0 1.0 | 1.6 s, 64 kbps, 13 KB |
+| `z_runner_a` | Runner shriek (RA) | SFX | [435651](https://freesound.org/people/Wakerone/sounds/435651/) Zombie Demon Scream | Wakerone | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
+| `z_runner_b` | Runner shriek (RB) | SFX | [179345](https://freesound.org/people/lolamadeus/sounds/179345/) Monster Zombie Scream.wav | lolamadeus | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
+| `z_crawler` | Crawler drag (RC) | SFX | [535762](https://freesound.org/people/PostProdDog/sounds/535762/) Repositioning a Body on Gritty Concrete | PostProdDog | CC0 1.0 | 1.3 s, 64 kbps, 11 KB |
+| `z_rasp` | Crawler breath (RC) | SFX | [276577](https://freesound.org/people/MickBoere/sounds/276577/) Dragons Dying Breath | MickBoere | CC0 1.0 | 1.3 s, 64 kbps, 11 KB |
+| `z_spitter` | Spitter windup gurgle (RA) | SFX | [476437](https://freesound.org/people/shelbyshark/sounds/476437/) ThroatCutGurgle.mp3 | shelbyshark | CC0 1.0 | 0.9 s, 64 kbps, 8 KB |
+| `z_spit` | Spitter spit | SFX | [452171](https://freesound.org/people/bananplyte/sounds/452171/) Spit 3 - The Ridge - Spanker | bananplyte | CC0 1.0 | 0.39 s, 64 kbps, 4 KB |
+| `z_bloater_swell` | Bloater swelling (RA) | SFX | [720820](https://freesound.org/people/R1nkata/sounds/720820/) Stomach Gurgle 9 | R1nkata | CC0 1.0 | 1.1 s, 64 kbps, 9 KB |
+| `z_bloater_blast` | Bloater blast (RB) | SFX | [641046](https://freesound.org/people/magnuswaker/sounds/641046/) Gore Impact - "LOT OF HEART" | magnuswaker | CC0 1.0 | 1.0 s, 64 kbps, 8 KB |
+| `z_bloater_blast_alt` | Bloater blast alternate (RA) | SFX | [414296](https://freesound.org/people/ThefitzyG/sounds/414296/) goreSplat.wav | ThefitzyG | CC0 1.0 | 1.0 s, 64 kbps, 8 KB |
+| `z_brute_roar` | Brute roar (RC) | SFX | [315772](https://freesound.org/people/bevibeldesign/sounds/315772/) dragon roar big angry.aiff | bevibeldesign | CC0 1.0 | 1.6 s, 64 kbps, 13 KB |
+| `z_brute_roar_alt` | Brute roar alternate (RB) | SFX | [489901](https://freesound.org/people/NicknameLarry/sounds/489901/) Scary Monster Roar #2 | NicknameLarry | CC0 1.0 | 1.4 s, 64 kbps, 11 KB |
+| `z_brute_windup` | Brute wind-up growl (RC); the Behemoth's throw strain | SFX | [442817](https://freesound.org/people/qubodup/sounds/442817/) Goblin Growl | qubodup | CC0 1.0 | 0.7 s, 64 kbps, 6 KB |
+| `z_heavy_step` | Brute hit; the Behemoth's steps | SFX | [458051](https://freesound.org/people/facklere/sounds/458051/) Giant Walking Fast.wav | facklere | CC0 1.0 | 0.9 s, 64 kbps, 8 KB |
+| `b_rumble` | Behemoth arrival rumble (RC) | SFX | [258341](https://freesound.org/people/unfa/sounds/258341/) Rumble · fade in 10s | unfa | CC0 1.0 | 4.0 s, 64 kbps, 32 KB |
+| `b_roar` | Behemoth arrival / charge / enrage roar (RC) | SFX | [85568](https://freesound.org/people/JoelAudio/sounds/85568/) DRAGON_ROAR.wav | JoelAudio | CC0 1.0 | 1.67 s, 64 kbps, 14 KB |
+| `b_roar_d` | Behemoth slam telegraph roar (RD) | SFX | [429083](https://freesound.org/people/AnusProductions/sounds/429083/) Big Roar.wav | AnusProductions | CC0 1.0 | 2.0 s, 64 kbps, 16 KB |
+| `b_slam_d` | Behemoth slam impact (RD) | SFX | [825790](https://freesound.org/people/ROHHSADOTCOM/sounds/825790/) DEEP UNDERGROUND BOOM | ROHHSADOTCOM | CC0 1.0 | 1.6 s, 64 kbps, 13 KB |
+| `b_crack_d` | Behemoth slam cracking ground (RD) | SFX | [391919](https://freesound.org/people/Trancox/sounds/391919/) PiedraDesmoronandose.wav | Trancox | CC0 1.0 | 1.6 s, 64 kbps, 13 KB |
+| `b_slam` | Behemoth throw impact (RC) | SFX | [513694](https://freesound.org/people/kasparsj/sounds/513694/) impact-stone-heavy.wav | kasparsj | CC0 1.0 | 0.67 s, 64 kbps, 6 KB |
+| `b_crack` | Behemoth throw stone rip (RC) | SFX | [222521](https://freesound.org/people/uagadugu/sounds/222521/) Cracking Earthquake (cracking soil, cracking stone) | uagadugu | CC0 1.0 | 1.6 s, 64 kbps, 13 KB |
+| `b_crash` | Behemoth charge crash (RC) | SFX | [237375](https://freesound.org/people/squareal/sounds/237375/) Car Crash | squareal | CC0 1.0 | 1.2 s, 64 kbps, 10 KB |
+| `e_car_alarm_a` | Car alarm A (one per car) | SFX | [150981](https://freesound.org/people/soundingoffagain/sounds/150981/) caralarm.wav | soundingoffagain | CC0 1.0 | 2.6 s, 64 kbps, 21 KB |
+| `e_car_alarm_b` | Car alarm B (one per car) | SFX | [51747](https://freesound.org/people/erkanozan/sounds/51747/) Car Alarm in Parking Structure.wav | erkanozan | CC0 1.0 | 2.6 s, 64 kbps, 21 KB |
+| `e_stampede` | Stampede warning (RC) | SFX | [210826](https://freesound.org/people/thegreatperson/sounds/210826/) Zombie Horde.mp3 | thegreatperson | CC0 1.0 | 3.0 s, 64 kbps, 24 KB |
+| `e_stampede_alt` | Stampede alternate (RA) | SFX | [350425](https://freesound.org/people/bevibeldesign/sounds/350425/) Stampede | bevibeldesign | CC0 1.0 | 3.0 s, 64 kbps, 24 KB |
+| `e_feet` | Stampede running feet (RC) | SFX | [612143](https://freesound.org/people/kasjura/sounds/612143/) Running.wav | kasjura | CC0 1.0 | 3.0 s, 64 kbps, 24 KB |
+| `e_gas_leak` | Gas leak (RA) | SFX | [457294](https://freesound.org/people/brunoboselli/sounds/457294/) Air (or steam) pressure release | brunoboselli | CC0 1.0 | 2.8 s, 64 kbps, 22 KB |
+| `e_flare` | Supply flare (RA) | SFX | [348767](https://freesound.org/people/frankelmedico/sounds/348767/) road flare ignite burns.wav | frankelmedico | CC0 1.0 | 1.8 s, 64 kbps, 15 KB |
+| `e_crate` | Crate lands (RC) | SFX | [500283](https://freesound.org/people/danlucaz/sounds/500283/) Box Falling Down | danlucaz | CC0 1.0 | 0.4 s, 64 kbps, 4 KB |
+| `e_power_down` | Power failure (RA) | SFX | [636578](https://freesound.org/people/swag1773/sounds/636578/) Cutting Power | swag1773 | CC0 1.0 | 2.0 s, 64 kbps, 16 KB |
+| `v_help_man` | Survivor call for help, man | SFX | [529115](https://freesound.org/people/Feed_/sounds/529115/) help me | Feed_ | CC0 1.0 | 1.07 s, 64 kbps, 9 KB |
+| `v_help_woman` | Survivor call for help, woman | SFX | [539276](https://freesound.org/people/Legnalegna55/sounds/539276/) HELP HELP ME. | Legnalegna55 | CC0 1.0 | 1.62 s, 64 kbps, 13 KB |
+| `v_help_child` | Survivor call for help, child | SFX | [316648](https://freesound.org/people/bevibeldesign/sounds/316648/) yell kid male help help.aiff | bevibeldesign | CC0 1.0 | 1.36 s, 64 kbps, 11 KB |
+| `v_thanks_man` | Survivor saved, man | SFX | [429036](https://freesound.org/people/theuncertainman/sounds/429036/) Thank you (NPC, British Male) | theuncertainman | CC0 1.0 | 0.6 s, 64 kbps, 5 KB |
+| `v_thanks_woman` | Survivor saved, woman | SFX | [624079](https://freesound.org/people/DjHamSammich/sounds/624079/) THANK YOU (ANNE).mp3 | DjHamSammich | CC0 1.0 | 0.64 s, 64 kbps, 6 KB |
+| `v_thanks_child` | Survivor saved, child | SFX | [564943](https://freesound.org/people/Anzbot/sounds/564943/) Why, thank you!.wav | Anzbot | CC0 1.0 | 1.84 s, 64 kbps, 15 KB |
