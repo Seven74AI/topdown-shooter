@@ -120,3 +120,99 @@ Builder cloud session (Claude Code), 2026-12-05.
   `handlePhoto`, two helpers, one field, `update`'s flush).
 - `voiceStats` now also counts teammate voices (played / stolen / skipped).
 - sprint-status left to the main session (9-10a stays `backlog` there until it sets it).
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh review session, 2026-12-05. Light review (one checker: Acceptance Auditor + Edge Case Hunter) of PR #75
+head `5b24950`, on the tree merged with `origin/master` (`713255d`), not pushed.
+
+**Verdict: APPROVE.** No high or medium findings. One low (optional), three notes for the designer.
+
+### Runs
+
+- `npm run gate:fast` (VITEST_MAX_WORKERS=3) on the merged tree: exit 0; unit 615 files, 5976 passed / 58 skipped;
+  typecheck, lint, release:check ✓.
+- `vitest run apps/client/src/audio render/gunfireViews render/meleeSound`: 11 files, 69 tests ✓.
+- Real Chromium, online, two tabs (own server on 2795 + Vite on 5795 via a temporary merged config, stopped by PID,
+  config deleted), started sources counted by patching `AudioBufferSourceNode.start`, both pistols, ~3 m apart, build
+  phase: idle 3 s → 0 / 0. B fires 3 s (9 shots) → A 9, B 9. A fires 3 s → A 9 (no double), B 9. B fires 5.2 s (3 shots,
+  auto-reload, 11 shots) → A 15 = 14 one-second fire clips + one 1.4 s clip (the pistol reload) in the same order as B's
+  own 15: a teammate's reload is heard.
+
+### Findings
+
+- **L1 (low, optional):** `FxView.audibleMate` (`apps/client/src/render/FxView.ts:160-164`) reads the mirror's status and
+  presence, which follow the **latest patch** (`NetSimHost.applyPlayer` `p.status = s.status`, `NetSimHost.ts:1081`; held
+  removal `NetSimHost.ts:312-320`), while a teammate's events drain at the **render tick**, ≥ 100 ms behind
+  (`RENDER_DELAY_MIN_MS`, `drainEvents` `NetSimHost.ts:718`). Scenario: a teammate fires, swings or starts a reload in the
+  last ~100–200 ms before going downed / out / held: the flash draws, the sound is skipped. The status gate is redundant
+  for these events: the sim emits fire / swing only from an alive player (`combat/firing.ts:163`). Minimal fix: drop the
+  `status === "alive"` test and keep "not me, on the drawn world" (or accept: the loss is one or two shots at the moment
+  a teammate goes down). Not a regression (teammates were silent before).
+- **N1 (note, acceptable):** a teammate's reload that is playing when they go downed / out / held plays out (≤ 3 s; the
+  longest reloads: flame weapons). Same as my own reload since 9.10 re-review RR1-2 (the sim doesn't cancel a reload on
+  downed: `firing.ts:155` counts reload ticks before the status test at `:163`). Acceptable; matches the Completion Note.
+- **N2 (note):** a teammate's reload is placed where they stood when it started (`FxView.ts:236-238`) and doesn't follow
+  them while they move for its 1–3 s. Fire and swing use the event's muzzle / swing point (server muzzle at `p + dir ×
+  (radius + MUZZLE_OFFSET_M)`, `firing.ts:206-212`), which is ≤ ~0.6 m from the drawn body that drains in the same frame:
+  consistent for 9.10's 2 m / 24 m curve.
+- **N3 (note for the designer):** a teammate's Chainsaw and flame weapons make no sound at all (their loops stay mine
+  only; documented in Dev Notes as out of scope), and their throws are silent. Worth a line to the designer, since S3 a
+  says "teammates' guns audible".
+
+### Checklist (the brief's points)
+
+1. **No double sound for my shots.** Player ids are slot ids `p0`–`p3` (`netEvents.ts:130-142`), so reconnect / seat
+   takeover (8.1) keeps the id; `NetSimHost.localPlayerId = session.playerId` (`:343`) and `FxView` takes it in
+   `GameScene.create` (`GameScene.ts:808, 922`), so a new session is a new scene. My server `weapon.fired` /
+   `melee.swung` are dropped on arrival once predicted (`NetSimHost.ts:1244-1252`); the unpredicted safety-net shot keeps
+   my id → `playSfx` (mine), never `mateFired` (`FxView.ts:205-206`). My reload / swap events go to `arrival` with my id
+   (`:1257-1260`). Host migration (8.3) changes no player id. A waiting late joiner (8.2) or a spectator keeps my id (no
+   events of mine). Browser: A fires 9 → A 9.
+2. **Caps.** `mate` limit 2 per key (player id) via `PER_CUE_TYPES`, pool `2 × (MAX_PLAYERS − 1) = 6`
+   (`recordedSfx.ts:84-91`); a teammate's newest steals their oldest by `start` (`:138-140`), never another key; a 5th
+   key with a full pool is skipped (test). Own types (`gun` 6, `melee` 2, `reload` 1, `throw` 2) and every other pool are
+   untouched (`playCue` uses `q.type` for mine, `"mate"` only for teammates, `:599`). `stopVoices("reload")` (my swap)
+   doesn't touch `mate`; `stopMateReload(id)` touches only that key's `reload_*` cue (`:172-177`). Tests cover both.
+3. **Downed / out / held / disconnected.** `audibleMate` needs the player on the mirror (held and waiting players are
+   removed, `NetSimHost.ts:312-320`) with status `alive`; a disconnected player is held (8.1). Unit-tested for downed,
+   out and absent; see L1 and N1.
+4. **Positional.** `playTeammateSfxAt` uses `positionalGain` / `positionalPan` (9.10's listener: survivor, else camera)
+   and skips at gain 0 (24 m) (`placeholderSfx.ts:837-843`); the volume is the gain × cue gain and the pan reaches a
+   StereoPanner (test). Muzzle vs drawn: N2.
+5. **Reload per round / swap / melee.** Rounds = the weapon's magazine, the same as my reload (`FxView.ts:229-238`), and
+   `reload_shotgun` / `reload_grenade_launcher` play `perRound` (test: 6 shotgun sources). Swap: `stopTeammateReload(id)`
+   per player (test "review L1" updated). Melee: the server emits `melee.swung` before the hits (`combat/melee.ts:56`, then
+   `damage.ts:102-104`), all player events are global and in emit order (`eventInterest.ts` doc), and they share the
+   server tick, so `MateMeleeSounds.hitBy(sourceId, weapon)` marks only that teammate's waiting swing of that weapon
+   (`meleeSound.ts:88-90`); my hits never match a teammate slot and the reverse (my gate checks `localId`). A second
+   swing in one frame flushes the first.
+6. **Allocation.** Per shot: only the cue's audio nodes; `RELOAD_CUES` built once (`recordedSfx.ts:538-542`),
+   `MateMeleeSounds` fixed arrays (`meleeSound.ts:58-64`), the `play` closure built once in the field initializer.
+   `voiceStats` now also counts teammates' voices; its only other user (`busRouting.test.ts:162`) plays mine only.
+7. **FxView minimal.** Sound-only lines: `else this.mateFired(e)` / `else this.mateSwung(e)` after the unchanged
+   visuals in `handle` and `handlePhoto`, `mateMelee.hitBy` next to `melee.hitBy`, the reload `else` branch, the swap
+   `else`, one field, two private helpers, one `flush` in `update`. No visual call changed.
+
+### E8-A3 (claims checked)
+
+| Claim | Evidence |
+| --- | --- |
+| Needed events are global | `eventInterest.ts:18-42`: only turret / mine / trap / spit / acid / bloater / boss.hit / crawler-drop are local |
+| Others' events drain at the render tick | `NetSimHost.ts:718` (`queue.drain(renderTickNow)`), not mine (`arrival` `:1257`) |
+| My server shots / swings dropped once predicted | `NetSimHost.ts:1244-1252`; safety net keeps my slot id |
+| Held players removed from the drawn world | `NetSimHost.ts:312-320` |
+| Downed / out can't fire | `combat/firing.ts:163` |
+| Swing and its hits same tick, swing first | `combat/melee.ts:56` before the damage loop |
+| 2 per teammate, pool 6, newest cuts oldest | `recordedSfx.ts:84-91, 138-146`; test "at most 2 voices per teammate" |
+| Own pools untouched, swap isolation | `recordedSfx.ts:599, 172-177`; test "my own weapon keeps priority" |
+| Reload per round | test: 6 × `w_shotgun_reload` |
+| No "ready" click / no fallback for teammates | `FxView.ts:242` (mine only); `playTeammateSfxAt` has no procedural path |
+| Both looks covered | `gunfireViews.test.ts` loops `["fx_gunfire"]` and `[]` |
+| No protocol change | no file under `packages/shared/src/net` in the diff |
+| Two-tab check (builder's numbers) | reproduced: 9 / 9 per 3 s, no double; reload heard |
+
+### Not verified
+
+- By ear: I can't hear (levels, pan, how 2 voices sound for a teammate's AR / SMG where each shot cuts the previous tail).
+- A held / downed / out teammate online, spectating, a 3–4 player room under heavy fire (unit-tested only), phones.
