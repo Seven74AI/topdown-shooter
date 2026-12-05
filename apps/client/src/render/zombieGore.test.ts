@@ -123,7 +123,7 @@ function scene() {
   sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, right: 48, bottom: 32 } } };
   return fs;
 }
-const kill = (type: ZombieTypeId, weapon: string, opts: Partial<DeathStart> = {}): DeathStart => ({ type, variant: 0, x: 20, y: 16, rot: Math.PI, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: null, weapon, burning: false, gore: true, ...opts });
+const kill = (type: ZombieTypeId, weapon: string, opts: Partial<DeathStart> = {}): DeathStart => ({ type, variant: 0, x: 20, y: 16, rot: Math.PI, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: null, weapon, burning: false, inFire: false, gore: true, ...opts });
 const piecesAt = (fs: ReturnType<typeof fakeScene>, depth: number): FakeObject[] => fs.objects.filter((o) => o.visible && !o.destroyed && o.depth === depth && o.frame.includes("_p"));
 
 describe("Story 9.5: the gore in the death view", () => {
@@ -167,6 +167,18 @@ describe("Story 9.5: the gore in the death view", () => {
     expect(fs.objects.find((o) => o.visible && o.depth === 4.4)?.frame).toBe(animFrame("walker", 0, "heap"));
     expect(blood).toEqual(["saw"]);
     expect(fs.objects.some((o) => o.visible && o.frame === animFrame("bloater", 0, "skin"))).toBe(true);
+  });
+
+  it("re-review RR1-L1: online, a nameless kill inside a fire is burnt, unless this frame's explosion reaches it (the blast wins)", () => {
+    const fs = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    dv.start(1, kill("walker", "", { inFire: true }), 1000); // a grenade in a molotov zone
+    dv.start(2, kill("walker", "", { inFire: true, x: 40, y: 10 }), 1000); // the molotov zone alone
+    dv.explosion(21.5, 16, 2.5); // announced after its kills, the same frame
+    dv.update(1016);
+    expect(dv.kindOf(1)).toBe("blast");
+    expect(dv.flyingCount).toBe(6); // its pieces
+    expect(dv.kindOf(2)).toBe("fire");
   });
 
   it("review M1: pieces still in the air when the next frame comes after their landing window (a hidden tab, a hitch) land at once", () => {

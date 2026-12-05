@@ -195,9 +195,11 @@ export class ZombieView {
   private readonly smp = newSample();
   /** The death animations (DE-*, ZC-A, CAP-A). */
   readonly deaths: ZombieDeathView;
-  private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null, weapon: "", burning: false, gore: true };
+  private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null, weapon: "", burning: false, inFire: false, gore: true };
   /** Story 9.5: per slot, the zombie was burning the last frame it was drawn (FD-A for a nameless kill). */
   private readonly burning: Uint8Array;
+  /** Story 9.5 re-review RR1-L1: per slot, its nameless kill was inside a live fire (`fireKill`): burnt unless a blast wins. */
+  private readonly inFire: Uint8Array;
   /** Strikes played (tests). */
   strikes = 0;
   /** The frame each slot's image was hidden because its zombie was gone (a kill event may drain a few frames later). */
@@ -260,6 +262,7 @@ export class ZombieView {
     this.strikeSince = new Float64Array(capacity);
     this.goneFrame = new Int32Array(capacity).fill(-9);
     this.burning = new Uint8Array(capacity);
+    this.inFire = new Uint8Array(capacity);
     this.strikeOn = new Uint8Array(capacity);
     this.strikeWanted = new Uint8Array(capacity);
     this.strikeSheet = new Array<string>(capacity).fill("");
@@ -373,6 +376,7 @@ export class ZombieView {
       }
       const gen = z.generation[id] as number;
       this.burning[id] = (z.igniteTicks[id] as number) > 0 ? 1 : 0;
+      this.inFire[id] = 0;
       const px = z.prevX[id] as number;
       const py = z.prevY[id] as number;
       const cx = z.x[id] as number;
@@ -903,6 +907,7 @@ export class ZombieView {
     d.glowFrame = type === "spitter" && charFx(d.standFrame)?.glow ? layerNames(d.standFrame).glow : null;
     d.weapon = weapon;
     d.burning = this.burning[id] === 1;
+    d.inFire = this.inFire[id] === 1;
     d.gore = getSettings().gore !== "bloodOnly";
     if (!this.deaths.start(id, d, this.scene.time.now)) return null;
     // the dying body takes over at once
@@ -922,11 +927,11 @@ export class ZombieView {
   fireKill(id: number, weapon: string, x: number, y: number, fireAt: ((x: number, y: number, r: number) => boolean) | null): void {
     if (weapon !== "" || fireAt === null || this.burning[id] === 1) return;
     const r = this.balance.zombies.types[ZOMBIE_TYPES[this.typeIx[id] as number] as ZombieTypeId]?.radiusM ?? DEFAULT_RADIUS_M;
-    if (fireAt(x, y, r)) this.burning[id] = 1;
+    if (fireAt(x, y, r)) this.inFire[id] = 1; // re-review RR1-L1: the death decides (a same-frame blast wins over the fire)
   }
 
   burnt(id: number, weapon: string): boolean {
-    return killKindOfSlot(weapon, this.burning[id] === 1) === "fire";
+    return killKindOfSlot(weapon, this.burning[id] === 1 || this.inFire[id] === 1) === "fire";
   }
 
   /** Story 9.5: an explosion this frame (a nameless kill inside it bursts). */

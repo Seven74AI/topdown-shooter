@@ -36,7 +36,7 @@ function scene() {
   sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, right: 48, bottom: 32 } } };
   return { fs, time };
 }
-const start = (type: ZombieTypeId, x: number, y: number, rot = 0): DeathStart => ({ type, variant: 0, x, y, rot, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: type === "spitter" ? "stand_glow" : null, weapon: "pistol", burning: false, gore: true });
+const start = (type: ZombieTypeId, x: number, y: number, rot = 0): DeathStart => ({ type, variant: 0, x, y, rot, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: type === "spitter" ? "stand_glow" : null, weapon: "pistol", burning: false, inFire: false, gore: true });
 const shown = (fs: ReturnType<typeof fakeScene>, depth: number): FakeObject[] => fs.objects.filter((o) => o.visible && !o.destroyed && Math.abs(o.depth - depth) < 0.00051);
 
 describe("Story 9.4: the death animations (ZombieDeathView)", () => {
@@ -279,7 +279,7 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
 
   it("Story 9.5 review L1: online, a nameless kill inside a live fire (molotov zone, street fire) is burnt; outside one, or named, it is not", () => {
     allReady();
-    const { fs } = scene();
+    const { fs, time } = scene();
     const zv = new ZombieView(fs.scene as never, balance, 256);
     const { w, id } = world("walker");
     zv.update(w, 1);
@@ -296,7 +296,10 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     zv.fireKill(id, "", zx, zy, fireAt);
     expect(radii.at(-1)).toBe(balance.zombies.types.walker?.radiusM);
     expect(zv.burnt(id, "")).toBe(true);
-    expect(zv.killed(id, "")).toBe("fire"); // FD-A: charred, no blood
+    zv.killed(id, "");
+    time.now += 16; // its first update settles the kind (re-review RR1-L1: a same-frame blast would win)
+    zv.update(w, 1);
+    expect(zv.deaths.kindOf(id)).toBe("fire"); // FD-A: charred, no blood
   });
 
   it("the Brute strikes the tick its WINDUP ends", () => {
