@@ -271,6 +271,12 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     zv.update(w, 1);
     const body = fs.objects.find((o) => o.depth === 5.2 && o.visible) as FakeObject;
     expect(body.frame).toMatch(/^zx_spitter_[ab]_strike$/);
+    // review M1: its glow (additive) is drawn at the strike picture's size, over the body
+    setCharFxForTests(body.frame, { glow: true, sheen: false, bloater: null });
+    time.now += 16;
+    zv.update(w, 1);
+    const glow = fs.objects.find((o) => o.visible && o.blend === 1 && o.depth > 5.2 && o.depth < 5.21) as FakeObject;
+    expect(glow.displayWidth).toBeCloseTo(body.displayWidth, 5);
   });
 
   it("a kill hands the zombie to the death view (its slot's picture hidden at once); glow sits on its own body", () => {

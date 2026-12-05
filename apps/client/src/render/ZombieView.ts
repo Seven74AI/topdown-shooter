@@ -472,7 +472,9 @@ export class ZombieView {
         if (full) animated++;
         if (!striking) this.walk(id, type, img, drawX, drawY, full, vis, sx, sy, rot);
         // a walking type's glow / sheen belong to its walk picture: off while it strikes (the Spitter's strike has its own glow)
-        if (full && !(striking && isLoopType(type))) this.layers(id, type, img, vis, sx, sy, rot, t, anim, drawX, drawY);
+        // review M1: while the body shows its strike picture (bigger frame) its glow and sheen are drawn at that size
+        const lk = this.strikeOn[id] === 1 ? (STRIKE_K[ti] as number) : 1;
+        if (full && !(striking && isLoopType(type))) this.layers(id, type, img, vis, sx * lk, sy * lk, rot, t, anim, drawX, drawY);
         else if (striking) this.releaseFx(id);
         else this.hideLayers(id);
       }
@@ -554,10 +556,13 @@ export class ZombieView {
 
   /** Story 9.13: the glow (pulsing, additive), the sheen (B5) and a Bloater's / Spitter's FX, for a zombie within the cap. */
   private layers(id: number, type: ZombieTypeId, img: Phaser.GameObjects.Image, vis: number, sx: number, sy: number, rot: number, t: number, anim: ReturnType<typeof zombieAnim>, x: number, y: number): void {
-    const primary = isLoopType(type) ? ((walkFrames(type, this.variant[id] as number) as readonly string[])[0] as string) : img.frame.name;
+    // the picture the body shows, from the view's own bookkeeping (review M1: a Spitter's strike picture has its own glow)
+    const v = this.variant[id] as number;
+    const striking = this.strikeOn[id] === 1;
+    const primary = isLoopType(type) ? ((walkFrames(type, v) as readonly string[])[0] as string) : striking ? (STRIKE_NAMES[this.typeIx[id] as number]?.[v] as string) : this.shownPicture(id, type);
     const fx = charFx(primary);
     const names: LayerNames | null = fx ? layerNames(primary) : null;
-    const sheet = img.texture.key;
+    const sheet = striking && !isLoopType(type) ? (ANIM_SHEETS[this.typeIx[id] as number]?.[v] as string) : zombieSheet(type, v);
     if (fx?.glow && names) {
       let g = this.glow[id];
       if (!g) {
