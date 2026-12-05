@@ -277,6 +277,28 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     expect(dying.frame).toMatch(/^zx_walker_[a-d]_strike$/);
   });
 
+  it("Story 9.5 review L1: online, a nameless kill inside a live fire (molotov zone, street fire) is burnt; outside one, or named, it is not", () => {
+    allReady();
+    const { fs } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("walker");
+    zv.update(w, 1);
+    const zx = w.zombies.x[id] as number;
+    const zy = w.zombies.y[id] as number;
+    const radii: number[] = [];
+    const fireAt = (x: number, y: number, r: number): boolean => (radii.push(r), Math.hypot(x - zx, y - zy) < 1); // a fire on the zombie
+    zv.fireKill(id, "pistol", zx, zy, fireAt); // a named gun: not burnt by the fire
+    expect(zv.burnt(id, "pistol")).toBe(false);
+    zv.fireKill(id, "", zx + 5, zy, fireAt); // nameless, away from the fire
+    expect(zv.burnt(id, "")).toBe(false);
+    zv.fireKill(id, "", zx, zy, null); // offline: no zone test (the names are there)
+    expect(zv.burnt(id, "")).toBe(false);
+    zv.fireKill(id, "", zx, zy, fireAt);
+    expect(radii.at(-1)).toBe(balance.zombies.types.walker?.radiusM);
+    expect(zv.burnt(id, "")).toBe(true);
+    expect(zv.killed(id, "")).toBe("fire"); // FD-A: charred, no blood
+  });
+
   it("the Brute strikes the tick its WINDUP ends", () => {
     allReady();
     const { fs, time } = scene();

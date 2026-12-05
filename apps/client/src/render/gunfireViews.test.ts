@@ -37,8 +37,9 @@ function scene(keys: string[] = []) {
 function zombies() {
   const lit: [number, number, number][] = [];
   const plain: number[] = [];
-  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]), killed: () => null, killDir: () => {}, strike: () => {}, burnt: () => false, explosion: () => {}, deaths: { goreBlood: null, smear: null } };
-  return { zv: zv as unknown as ZombieView, lit, plain };
+  const fireKills: [number, string, unknown][] = [];
+  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]), killed: () => null, killDir: () => {}, strike: () => {}, burnt: () => false, explosion: () => {}, fireKill: (id: number, w: string, _x: number, _y: number, at: unknown) => fireKills.push([id, w, at]), deaths: { goreBlood: null, smear: null } };
+  return { zv: zv as unknown as ZombieView, lit, plain, fireKills };
 }
 
 const gunfireFrames = (fs: { objects: FakeObject[] }) => fs.objects.filter((o) => o.texture === "fx_gunfire");
@@ -113,6 +114,16 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
     expect(fx.photo!.counts().mist).toBe(0);
     fx.update(300);
     expect(fx.photo!.counts().hitDrops).toBe(0);
+  });
+
+  it("Story 9.5 review L1: every kill asks the zombie view for a fire kill first, with the scene's zone test (both looks)", () => {
+    for (const keys of [["fx_gunfire"], []]) {
+      const { fx, z } = fxView(keys);
+      const at = (): boolean => true;
+      fx.fireAt = at;
+      fx.handle({ type: "zombie.killed", zombieId: 4, killerId: null, x: 3, y: 4, weapon: "" });
+      expect(z.fireKills).toEqual([[4, "", at]]);
+    }
   });
 
   it("BL-G: a kill after its hit (same frame) throws the pool downrange; a pool per kill, kept until the wave ends (9.5 DC-200)", () => {

@@ -176,7 +176,11 @@ export function deathAt(type: ZombieTypeId, t: number, s: AnimSample): boolean {
  * (Fire Axe, Chainsaw, Shotgun), an explosion, or fire (FD-A: charred, no blood).
  */
 export type KillKind = "plain" | "axe" | "saw" | "shotgun" | "blast" | "fire";
-/** Weapons whose kills burn (FD-A). Molotov zones and street fires reach the client with no weapon name: a burning zombie. */
+/**
+ * Weapons whose kills burn (FD-A). Online, molotov zones and street fires reach the client with no weapon name, and
+ * the record's burning bit covers the flame weapons' ignites only: `ZombieView.fireKill` marks a nameless kill inside a
+ * live fire burning first (review L1).
+ */
 const FIRE_WEAPONS: ReadonlySet<string> = new Set(["flamethrower", "gas_torch", "molotovs", "molotov", "fire"]);
 /** Weapons whose kills burst (explosions also match by place: `explosion.happened` / `bloater.burst`, online names are lost). */
 const BLAST_WEAPONS: ReadonlySet<string> = new Set(["grenade_launcher", "grenades", "hand_grenade", "mine", "gas_leak", "bloater_blast"]);

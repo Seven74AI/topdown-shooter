@@ -903,6 +903,17 @@ export class ZombieView {
   }
 
   /** Story 9.5 (FD-A): slot `id`'s kill by `weapon` burnt it (no blood), whether or not its death plays. */
+  /**
+   * Story 9.5 review L1: online a molotov zone's or a street fire's kill comes with no weapon name, and the record's
+   * burning bit is set by the flame weapons only: a nameless kill inside a live fire (`fireAt`: the client's copies of
+   * the zones, null offline where the names are there) burnt. Call before `burnt` / `killed`.
+   */
+  fireKill(id: number, weapon: string, x: number, y: number, fireAt: ((x: number, y: number, r: number) => boolean) | null): void {
+    if (weapon !== "" || fireAt === null || this.burning[id] === 1) return;
+    const r = this.balance.zombies.types[ZOMBIE_TYPES[this.typeIx[id] as number] as ZombieTypeId]?.radiusM ?? DEFAULT_RADIUS_M;
+    if (fireAt(x, y, r)) this.burning[id] = 1;
+  }
+
   burnt(id: number, weapon: string): boolean {
     return killKindOfSlot(weapon, this.burning[id] === 1) === "fire";
   }

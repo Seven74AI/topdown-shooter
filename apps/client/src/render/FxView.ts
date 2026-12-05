@@ -115,6 +115,8 @@ export class FxView {
   world: Readonly<World> | null = null;
   /** Story 9.3 (MF-A, review L1): whether a player is drawn from the pose pictures now (set by GameScene). */
   posing: (playerId: string) => boolean = () => false;
+  /** Story 9.5 review L1: online, whether a body circle is inside a live fire (molotov zone, street fire); null offline. */
+  fireAt: ((x: number, y: number, r: number) => boolean) | null = null;
   /** Story 5.2 review M1: Chainsaw cuts flash the zombies in the arc and play the hit sound (no zombie.hit). */
   private readonly sawFx = new ChainsawCutFx(
     ZOMBIE_POOL_CAPACITY,
@@ -140,6 +142,7 @@ export class FxView {
         playSfx("zombie_hit");
         break;
       case "zombie.killed": {
+        this.zombies.fireKill(e.zombieId, e.weapon, e.x, e.y, this.fireAt); // review L1: online fire kills have no name
         const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): a burnt kill sheds no blood
         this.zombies.killed(e.zombieId, e.weapon); // Story 9.4: its death animation (before its blood: the blood gives the direction)
         if (!burnt) this.splat(e.x, e.y);
@@ -228,6 +231,7 @@ export class FxView {
         playSfx("zombie_hit");
         return true;
       case "zombie.killed": {
+        this.zombies.fireKill(e.zombieId, e.weapon, e.x, e.y, this.fireAt); // review L1: online fire kills have no name
         const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): the flame cauterises: no blood
         this.zombies.killed(e.zombieId, e.weapon); // Story 9.4: before the blood (it gives the death its direction)
         if (!burnt) p.killed(e.zombieId, e.x, e.y, e.weapon, this.world);
