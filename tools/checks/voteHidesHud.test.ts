@@ -80,7 +80,13 @@ describe.skipIf(!pw)("Story 9.7g (G3): the evac vote hides the in-play HUD excep
     page = await browser.newPage({ viewport: { width: 800, height: 360 } });
     await page.goto((server!.resolvedUrls!.local[0] as string) + "?solo");
     await page.waitForFunction(`window.__game && window.__game.scene.isActive("Game") && window.__game.scene.isActive("Hud")`, undefined, { timeout: 60_000 });
-    await page.waitForTimeout(2500);
+    // Ready signal instead of a fixed 2.5 s wait (shard 1 brushed the 30 s hook limit): the real HUD is built (its keep
+    // list and 30+ objects, as the tests' liveness checks need) and the game has drawn some frames.
+    await page.waitForFunction(
+      `(() => { const h = window.__game.scene.getScene("Hud"); return !!(h && h.model && h.menuBtn && h.voteKeep && h.voteKeep.length > 0 && h.children.list.length > 30) && window.__game.loop.frame > 30; })()`,
+      undefined,
+      { timeout: 60_000 },
+    );
     await page.evaluate(`window.__game.scene.pause("Game")`, undefined); // the test owns the HUD model from here
   }, 90_000);
   afterAll(async () => {
