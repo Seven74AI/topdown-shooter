@@ -234,3 +234,25 @@ player contact; inside the 3-voice pool and arguably right. Rescued NPC survivor
 - Crawler grab, Spitter acid hit and burnt / explosion kills were not exercised in the browser (code reading: burnt and
   blast kills go through `killZombie` → `zombie.killed`, so they get a fall like any kill).
 - Phones (Android Chrome, iOS Safari).
+
+### Review fixes (builder, 2026-12-05)
+
+One commit each (L1 + L2 share one function: one commit), each with a test:
+
+- **M1** (15a7f90): `tools/audio/clips.py --impacts` writes `apps/client/src/audio/clipImpacts.ts` (the loudest 10 ms of
+  each timed clip, decoded from the shipped file: z_fall_a 0.674, z_fall_b 0.386, z_fall_heavy 0.368, z_bite_a 0.31,
+  z_bite_b 0.227, z_grab_b 0.684, z_skid 0.15 s…). Cues skip the pre-roll (`offset = impact − 30 ms`) and start 30 ms
+  before their moment (`landAt`), so the impact lands on it; durations now reach the impact (the Crawler's included). The
+  R1 page's round-3 recipes use the same table and timing; re-measured there: Walker fall 2.46 → 0.60, Crawler fall
+  1.17 → 0.42, Spitter fall 1.69 → 0.60, Brute fall 1.04 → 0.70, Walker bite 0.86 → 0.66, Runner 0.76 → 0.50 (× 3.6 as all
+  cues). The acid hit keeps its start (the splash comes first; its loudest part is the fizz). Test: every impact lands on
+  its moment (fall at DEATH_S, Brute knees 0.3 / chest 0.62, bite at +0.06; the Crawler's reaches its impact).
+- **M2** (see the commit after 15a7f90): `VARIANT_GAIN` (RB / RA from the page): z_bite_b × 1.595, z_grab_b × 1.004,
+  z_fall_b × 1.009. Test: the two bites' clip gains differ by exactly that ratio.
+- **M3**: `ZombieView.shownRecently(id)` (killed()'s rule, beside it; killed() untouched); GameScene plays the attack /
+  fall only when it holds. Test (zombieDeath.test.ts): never drawn → no; drawn → yes; gone 1 frame → yes; 5 → no.
+- **L1 + L2**: `stopZombieMomentSounds()` (attack, fall, gore pools: 15 ms fade, slots freed) at the scene's shutdown and in
+  9.8a's hide / pagehide handlers before the suspend. Test (busRouting): after each stop the pool is free (mutation-checked).
+- **N1** (0dc370d): `RUNNER_SKID_FROM_S`, `RUNNER_SKID_S`, `BRUTE_KNEES_S` exported by `zombieAnimPlan` (used there too);
+  the audio reads them (the skid is now 0.3 s, the plan's, not 0.35).
+- **N2**: spec notes (a stampede plays a Runner swipe; bites on rescued NPCs stay silent).
