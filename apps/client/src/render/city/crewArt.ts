@@ -51,7 +51,7 @@ export function crewABody(g: G, r: number): void {
   ell(-0.9, 0.55, 0.13, 0.13, "#2a2622"); // glove
   // shoulders in the flight suit
   ell(0, 0, 1.0, 0.68, "#4c5541");
-  // the survival vest over them, its pouches, the amber reflective tape across the back (the shoulders seen above)
+  // the survival vest over them, its pouches, the white-grey reflective tape across the back (Q6; the shoulders seen above)
   g.beginPath();
   g.ellipse(0, 0.02, 0.78, 0.55, 0, 0, TAU);
   g.fillStyle = "#6a6648";

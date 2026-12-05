@@ -339,7 +339,6 @@ function egg(g: G): void {
   g.bezierCurveTo(-1.2, 0.95, -2.15, 0.75, -2.15, 0);
   g.closePath();
 }
-/** The cabin's outline (also the shadow's shape). */
 /** The rotor (HE-A): 4 motion-blurred blades + the tip-path ring + hub, at the game's 7.5 m disc. */
 function drawRotor(g: G): void {
   const R = HELI_ROTOR_M;

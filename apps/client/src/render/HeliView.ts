@@ -35,11 +35,12 @@ export const PAD_DEPTH = 1.42;
 export const SHADOW_DEPTH = 1.43;
 export const DARK_SHADOW_DZ = 0.0005;
 /** The ground shadow (the page's numbers): offset along the light (0.55, 0.83) by 0.35 m + 0.55 × height, alpha
- * max(0.15, 0.5 − 0.02 × height), the bank slides it 0.8 m per rad to the outside of the turn; height = (scale − 1) × 12 m. */
+ * max(0.15, 0.5 − 0.02 × height), the bank slides it 0.8 m per rad to the inside of the turn (the
+ * page's math, whose note says "outside"); height = (scale − 1) × 12 m. */
 const SHADOW = { baseM: 0.35, perHeightM: 0.55, lx: 0.55, ly: 0.83, alpha: 0.5, alphaPerM: 0.02, alphaMin: 0.15, bankSlideM: 0.8, heightPerScale: 12 } as const;
 /** The bank narrows the body across: cos(bank × 2.2) (the page). */
 const BANK_NARROW = 2.2;
-/** The beam cone's near width (m) at the nose (the page's 0.16 m) and its far half-width as a share of the pool radius. */
+/** The beam cone's far half-width as a share of the pool radius (its near end is `CONE_NEAR` of that: the frame's shape). */
 const CONE_FAR_K = 0.55;
 
 /**
