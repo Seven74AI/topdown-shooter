@@ -171,3 +171,191 @@ builds, they are not phone numbers. **Not verified:** a real phone, iOS Safari /
 - `apps/client/src/render/fx/atlas/fire.json`, `matter.json`, `molotov.json` (source hash re-stamp)
 - `docs/playtests/milestone-1/readability-sheet.md`, `docs/art/9-3/game/*.png`, `docs/art/asset-spec.md`,
   `docs/art/photoreal-decisions.md`
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh independent review session (gds-code-review, three layers: Blind Hunter, Edge Case Hunter, Acceptance
+Auditor; plus the reviewer's own code read, tests, budgets and browser checks), 2026-12-05.
+**Reviewed:** PR #69, `story-9-3` head `a8444892`, merged with `origin/master` (`b51459b`) on branch `review-9-3`. The
+merge was clean (no conflicts).
+**Verdict: CHANGES.** One high (H1) and two mediums (M1, M2) to fix. The port itself is faithful: the auditor compared
+`model.ts` and `survivorPose.ts` value by value with a tsx script and found KEYS, DOWN_KEYS, ZT, MUZZLE_R, HEAD_C,
+DOWN_HEAD and DOWN_TWIST identical. The drawing code matches the page under `diff -w`. Every `plan.ts` timeline number
+matches except the SMG kick (L8).
+
+### Findings
+
+**HIGH**
+
+- **H1. Every survivor's pose layers use the same depth slots. With 2 or more survivors holding a hip weapon, the
+  torso renders with flickering rectangular holes.** `SurvivorPoseView.ts:36-38` (`DZ`, `D0`), `:330` (`setDepth(depth
+  + D0 + i * DZ)`), with `PlayerView` passing every survivor the same `BODY_DEPTH`.
+  - *Repro* (headless Chromium, dev build, `?stress=1&devlooks=4`, zoomed in, weapon set to `chainsaw` or `gas_torch`):
+    rectangular, screen-aligned pieces of the torso are missing, and they change from frame to frame, even when the
+    survivor is standing still. Stills: `docs/art/9-3/review/r1-torso-holes-4-survivors-chainsaw.png` and
+    `r1-gas-torch-4-survivors-holes.png`.
+  - The same scene with **one** survivor is clean (`r1-gas-torch-1-survivor-clean.png`). Pistol and fire axe (shoulder
+    weapons) are clean with 4 survivors.
+  - Giving each survivor its own depth band (+0.001 × survivor index, patched in from the page) removes the holes
+    (`r1-gas-torch-4-survivors-depth-bias-clean.png`).
+  - The holes persist with the fallback body, the torso sheen and the weapon sheen/glow each hidden, so the cause is
+    cross-survivor interleaving at equal depths, not one layer.
+  - Even if the holes turn out to be a SwiftShader batching quirk, the interleaving is wrong on any GPU when two
+    survivors overlap. There is no player–player separation in the sim, and a reviver stands close. A's head then goes
+    over B's torso but under B's arms: two models mixed layer by layer (dead-city-model "one coherent model").
+  - *Fix:* add a per-view depth bias larger than the 16-layer span, e.g. slot or view index × 0.001, kept under the FX
+    at 10.15. Re-check in a real browser with 4 survivors holding chainsaws or gas torches.
+
+**MEDIUM**
+
+- **M1. The shoes point backwards when the aim and the movement fall on either side of ±π.** `PlayerView.ts:421`
+  (`walkDir = atan2(dy,dx) − atan2(facing)`, not wrapped) feeds `SurvivorPoseView.ts:203` (shoe rotation `d * 0.5`).
+  - *Scenario:* face 170° and walk at −170° (almost straight ahead). d = −5.93 rad, so the shoes turn −170° instead of
+    +10°. This is common for anyone facing west.
+  - The reviver angle is already wrapped (`PlayerView.ts:463`); do the same here. No test covers it. Add a sweep test
+    across the seam.
+- **M2. Allocations every frame on the view path (AGENTS §5).** These break the module headers' "no string per frame"
+  and "no allocation per frame once warm" claims:
+  - `armsName` builds its memo key `` `${fam}/${keyId}/${z}` `` on every call (`survivorPose.ts:217`): up to 6 calls per
+    survivor per frame.
+  - `kitWeapon` (`:233`) builds a new string every frame, which then keys `sheenNames` and `glowName`.
+  - `downArmsName` (`:213`, `toLowerCase` + template) runs twice per frame for a downed survivor.
+  - `keyOf` uses `list.find((x) => …)` (`:201`): a new closure 1–2 times per frame from `setKeys`.
+  - `cachedSwing`'s key (`survivorPosePlan.ts:269`) is built every frame for every melee holder, even idle: `poseAt`
+    calls it before the `tShot` check (`:332`).
+  - `cachedReload`'s key (`:260`) is built on every reload frame.
+  - `handAt` returns new arrays 2–4 times per frame while an item shows (`SurvivorPoseView.ts:236-237`).
+  - The plan test "allocates nothing per frame" only checks that the output object is the same one.
+  - *Fix:* memoise by the inputs (nested maps or precomputed names per family/key/z and per weapon), cache `Key`s per
+    family, look up the swing only when `tShot` is in range, and write `handAt` into a scratch array.
+
+**LOW**
+
+- **L1. MF-A moves the flash even while the fallback body + gun is drawn.** `FxView.ts:270` (`muzzleAheadM`) always
+  moves the flash, light and smoke to the new held art's muzzle. Before a player's family lands (e.g. a bought weapon,
+  until its group bakes) the flash floats up to 1.1 r ahead of the old gun. Gate it on `PlayerView.posing`, or accept it
+  and note it.
+- **L2. A downed posed survivor's propeller stays dark-tinted.** `PlayerView.ts:354` still tints the 7.8 layer with
+  `DOWNED_TINT`, while the pose head is untinted (DN-A "no dark tint"). Reset the layer tint on the posed path.
+- **L3. The pose clock runs on scene time while solo is paused.** The pose uses `this.time.now`, and the in-run menu
+  pauses the sim but not the views. A reload, swap or swing started before the pause has finished animating when play
+  resumes, while the sim is still reloading.
+- **L4. Revive mid-reload shows the hold while the sim is still reloading.** `PlayerView.ts:450` (`clockReset`). The sim
+  keeps counting `reloadTicks` while downed (`firing.ts:155-161`). Q5 says "straight to the hold", so this is a designer
+  note. Alternatively, resume the reload pose if `reloadAt + reloadS > now`.
+- **L5. The reviver side has no hysteresis and mixes positions.** `PlayerView.ts:462-464` uses the reviver's drawn
+  position minus the downed player's *sim* position (`p.x`, not `this.x`), and switches on `a < 0`. A reviver straight
+  in front or behind can flip `reach` ↔ `reachL` with no crossfade.
+- **L6. A pose request made with no bake is lost for good.** `SurvivorPoseTextures.ts:80, :116`: `requestPoseGroup`
+  returning false is ignored after `kitAsked` / `asked` were already set, and nothing retries. This is the same pattern
+  as 7.9's body relight, and it only matters if `syncLook` can run before the bake exists. Make it retry, or assert the
+  order.
+- **L7. Cancelled pose groups are still baked in the worker.** `cancelPoseGroup` (`charactersAtlas.ts:724`) clears only
+  main-thread state, so after `remove()` or a stage change the worker bakes and posts groups that are then thrown away.
+  Each one takes that frame's single pose-landing slot.
+- **L8. The SMG kick differs from the page.** `survivorPoseAnim.ts:52` uses `fall 0.1`; the page uses
+  `min(0.1, 0.9 / rateHz)` = 0.075. The game also samples only the last shot's kick, while the page takes the max over
+  the kicks still running (a sawtooth at 12 Hz).
+- **L9. E8-A3: record claims that don't match the diff.**
+  - "Notes for the merge" lists NEW `survivorPoseClock.ts`, which doesn't exist (the clock is in `survivorPosePlan.ts`),
+    and `charactersFrames.ts`, which is untouched. It leaves out the new `survivorPoseBake.ts` and `SurvivorPoseView.ts`.
+    The File List is right.
+  - T3's event list names `player.downed`, `player.revived` and `weapon.swapped`. `GameScene.poseEvent`
+    (`GameScene.ts:389`) does not route the first two; downed and revive come from the status change. `weapon.swapped`
+    passes the filter but does nothing.
+  - Deviation (a) overstates the change: the page already scales the SMG / AR reload (`T/2`). Only the pistol (`T/1`)
+    and gas torch (`T/3`) are real deviations. The flamethrower's fixed 2.62 s cut-off becoming `T − 0.38` is not
+    declared.
+  - The torso and tanks sheen strips are additions to the approved page (which had no sheen) and are not declared.
+    Only the weapon sheen is.
+
+**NIT**
+
+- An unknown weapon falls back to the rifle family, but `kit_w_<unknown>` doesn't exist (Phaser shows `__BASE`, and
+  `setTexture` runs again every frame). MUZZLE_R `plain` was dropped.
+- The reload cache key ignores `magazine`. It is fixed per weapon, so this only bites when `stats` is undefined
+  (defaults to 4).
+- The propeller anchor ignores the breathing scale (`PlayerView.ts:396`).
+- On a blackout's first frame the pose uses the old depth, because `setAboveDark` runs after `update`
+  (`GameScene.ts:317`).
+- On a posed → fallback switch there is one frame of body without the gun.
+- The downed crossfade uses the standing dissolve, not the page's "a full + b × mix". The relight seed is `BODY_SEED`
+  instead of the page's per-picture seed. Breathing scales the sprite uniformly (the page scales y by
+  `1 + (br−1)·0.6`).
+- The arms are placed without the torso's per-frame twist (kick jolt, walk roll). Check this against `bake.ts`.
+- `fire/matter/molotov.json` carry a Chromium version bump (the notes say the other atlases' bump was reverted;
+  `imageSha` is unchanged).
+
+### Deviations (builder's three)
+
+- **(a) Reloads scaled to the event's reload time: acceptable.** At the untrained time they equal the page exactly.
+  Training cuts reload by at most 5 %. Correct the record per L9.
+- **(b) Q6, the left arm reaches and the right hand crosses to the wound: acceptable.** The wound is baked on the left
+  side of the downed body, so a strict mirror would press on a spot with no wound. Show the designer still 314.
+- **(c) Weapon sheen kept on the kit weapons: acceptable** as continuity with 9.13. Tell the designer, together with
+  the undeclared torso and tanks sheen.
+
+### E8-A3 claim checks
+
+- "No net, sim, balance, digest change": the diff touches nothing under `packages/` or `apps/server` (✓). No netEvents
+  kinds (✓).
+- "GunfireFx: the D depths line only": a one-line diff at `GunfireFx.ts:35` (✓). FxView: MF-A only (✓).
+- Every pose texture goes through `addGeneratedTexture` (`SurvivorPoseTextures.ts:154`). `noUnregisteredTextures` is
+  green (✓).
+- No `Math.random` in the pose files (✓).
+- Gallery: `collect.ts` makes `SurvivorPoseTextures` and pumps the base and every family. `galleryCoversAllArt` is
+  green. Not opened in a browser.
+- Worker fallback: `workerFailed` re-queues pose tasks, and `setPoseBakeSteps` is installed on import (code read).
+- Lost context: kept `ImageData` repaints, and `rebakeCharsAfterCacheLoss` re-queues pose tasks (code read).
+- Wall silhouette: the body stays visible at alpha 0. `wallSilhouetteWiring` is green.
+- AC3, reload = the event's `reloadS`: in the browser, the reload poses (SMG, AR, shotgun, flamethrower, gas torch)
+  ended on the frame the sim's `reloadTicks` reached 0–1, and a shot or swap ends it early (unit tests).
+
+### Tests run (no full gate)
+
+- `npm run test:changed`: 26 files / 548 tests passed.
+- Also passed:
+  - `noUnregisteredTextures`, `survivorParts.raster`, `survivorPoseBake.raster`, `SurvivorPoseView`,
+    `survivorPosePlan`: 421 tests.
+  - `galleryCoversAllArt`, `wallSilhouetteWiring`, `charactersBakeWiring`, `textureFailureDomLayout`,
+    `SurvivorLookTextures`, `survivorLayers`, `stressScenario`, `lookWiring`: 60 tests.
+
+### Budgets (re-measured, this 4-core container, headless Chromium / SwiftShader)
+
+- `?stress=150&stressfx=gun`, 844 × 390, DPR 2, `tools/perf/fps.cjs`, 2 rounds, base = `origin/master` release build,
+  load 1.0–3.8:
+
+  | CPU | base FPS | branch FPS | base p95 | branch p95 |
+  | --- | --- | --- | --- | --- |
+  | 1× | 14.3 / 14.8 | 14.6 / 15.5 | 83.4 / 83.3 | 83.4 / 83.3 |
+  | 4× | 9.5 / 9.5 | 10.6 / 10.4 | 133.3 / 133.3 | 116.7 / 116.7 |
+
+  Within budget (the branch is not slower).
+- Pose landing long task (`__charBake.maxPoseMs`, release build, load 0.5–1.8):
+  - 1×: 2.3 ms (`?stress=1`), 3.5 ms (stress 150). Budget ≤ 6 ms ✓.
+  - 4×: 8.4 / 10.1 ms (9.13's body landing: 11.3 / 7.6 ms).
+
+### Browser checks (dev server on its own port 4811, stopped by PID)
+
+- Every family's hold pose, with the layer order read from the sprites, matches page v2:
+  - Shoulder weapons: torso → arms under → weapon → arms over → head.
+  - Chainsaw and gas torch: weapon or arms → torso → head.
+  - Flamethrower: arms under → weapon → tanks → torso (no pack) → head → glow.
+- Fire poses: kick, machete strike, axe strike, saw cut, flame head turn.
+- Reload sequences: SMG, AR, shotgun (shells, then pump), flamethrower valves, gas torch twist / canister.
+- Downed: body with knees up, waving arm, pistol on the ground at the right hand, pulsing ring, no dark tint; the last-5-s
+  slump; revive straight back to the hold.
+- Four dev looks render in their own colours.
+- No page errors.
+
+### Not verified
+
+- A real phone or GPU, and iOS Safari. H1 was seen on SwiftShader.
+- A teammate's pose timing online (NetSimHost drained events): code read only.
+- The Q6 left reach in the browser (unit test and builder still only).
+- A look or stage change re-bake in the browser.
+- The lost-context repaint and the worker-failure fallback in the browser (code read only).
+- The gallery page in a browser.
+- The propeller look while downed (L2 is from the code).
+- The hunting rifle and launcher reloads in the browser: the test didn't trigger them (cooldown / lob), so these rely
+  on the unit tests.
