@@ -39,10 +39,21 @@ unchanged by the take (the bake is a static texture).
 | 5 | 1× | 226, 212 / 195–254 | 300, 275 / 212–258 |
 | 5 | 4× | 1152, 1285 / 785–1249 | 1368, 1433 / 858–1237 |
 
-A full re-bake (base + overlay + light) is in master's class. A **stage change** costs more than on master: master keeps
-its cached base and redraws only the overlay (9.14: 41–68 ms at 1×), the take redraws the whole tile because its ground
-changes every stage (B10): ~130–230 ms at 1× once per build-phase start (no combat then). The run-start bake is
-+40–75 ms at 1× (patterns made on the first bake).
+A full re-bake (base + overlay + light) is in master's class. The run-start bake is +40–75 ms at 1× (patterns made on
+the first bake).
+
+**Stage change, sliced (review M3, B13; `docs/art/9-2/game/sliceBake.cjs`, dev build, load 1.1–2.6).** The take's new
+base is baked in ~100–125 steps over frames (2 ms a frame + at most one step) into a back buffer; the old tile stays
+shown until the last step, then the overlay + light run in one frame, as on master's stage change.
+
+| CPU | slice median | slice p90 | slices over 6 ms / change | longest slice | swap frame (overlay + light) | whole switch |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1× | 2.5–3.3 ms | 3.7–6.8 ms | 0–5 of 25–40 | 5.5–13 ms | 46–119 ms | 1.3–2.2 s (headless ~30 fps) |
+| 4× | 3.0–7.3 ms | 13–21 ms | 17–45 of 41–84 | 22–48 ms | 221–717 ms | 4.0–8.6 s (headless ~10 fps) |
+
+Before slicing a stage change was one 100–210 ms task at 1× (440–1200 ms at 4×). The stage-4 collapse dust burst (2 s)
+starts in the change frame, which is now light; the swap lands near its end at 1× and after it at 4×. A sliced change is
+pixel-identical to a one-shot bake (stages 2–5). Memory: +10.8 MB (the 2016 × 1344 back buffer, allocated at run start).
 
 ## Download and memory
 
@@ -60,12 +71,14 @@ changes every stage (B10): ~130–230 ms at 1× once per build-phase start (no c
 | --- | --- | --- | --- | --- |
 | master | 7349 ms | 1643 ms | 10211 ms | 33187 ms |
 | branch (materials in the first batch) | 7451 ms | 1642 ms | 10312 ms | **54426 ms** |
-| branch (final, B12: after the first batch) | 7520 ms | 1659 ms | 10755 ms | 33686 ms |
+| branch (B12: after the first batch, Boot's loader) | 7520 ms | 1659 ms | 10755 ms | 33686 ms |
+| branch (review M1: page timer + plain Image) | 7448 ms | 1641 ms | 10308 ms | 32987 ms (master 32783 in that run) |
 
 Page-load-to-title (first visit → playable) +0.17 s: within +1 s. The first branch build delayed the characters' bake by
 21 s: the extra image in Boot's first batch kept the bake worker's request waiting for a connection until its timeout,
 and the bake fell back to the main thread (`docs/art/9-2/game/loadTimeline.cjs` shows the resource timeline). The final
-build starts the materials download when Boot's first batch has settled (B12). With Fast 4G the image is in about
+build starts the materials download when Boot's first batch has settled (B12); since review M1 from a page timer (Boot's
+loader lost the start when a run began first), and on Slow 4G `?solo` the image now downloads during the run (27→38 s). With Fast 4G the image is in about
 6.5 s after the page opens; a run started before draws today's Downtown (B1).
 
 Noticed (not this story): on Slow 4G every background image times out at 12 s and is fetched again (each appears twice

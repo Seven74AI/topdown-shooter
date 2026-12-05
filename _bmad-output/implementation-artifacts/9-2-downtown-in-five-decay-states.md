@@ -1,6 +1,6 @@
 # Story 9.2: Downtown in five decay states, plus the helicopter and crew (X9)
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -94,11 +94,12 @@ Claude (builder session for Story 9.2, gds-dev-story flow).
 ### Decisions taken while building (B6+)
 
 - **B6 Crew relight in main-thread slices, not the bake worker.** Two 96 px pictures; `pumpCrewRelight` runs `relightCharSteps` ≤ 4 ms a frame from `CrewView.update` (each run, from its start), the plain drawing shows until each lands; kept as `ImageData` so a lost context repaints the relit look. A worker job for two pictures was more code than it saves.
-- **B7 Two new frames in `atlas_heli`:** `heli_shadow_0` (the ground shadow is its own sprite, Q9; pre-blurred with `shadowBlur`, no canvas filter: iOS Safari lacks `ctx.filter`) and `heli_cone_0` (the beam in the rain, Q5). The 5 original frames keep their names and sizes. The page's shadow blur grows with height; the game's is fixed (its offset and alpha follow the height as on the page).
+- **B7 (for the designer at the pick)** Two new frames in `atlas_heli`: `heli_shadow_0` (the ground shadow is its own sprite, Q9; pre-blurred with `shadowBlur`, no canvas filter: iOS Safari lacks `ctx.filter`) and `heli_cone_0` (the beam in the rain, Q5). The 5 original frames keep their names and sizes. The page's shadow blur grows with height; the game's is fixed (its offset and alpha follow the height as on the page).
 - **B8 The page's rain streaks inside the beam are not drawn** (the game's `RainView` already rains there); the cone itself is drawn.
 - **B9 The beam cone shows only while it rains** (`nightAt(stage).rain > 0`, not in CO3 ash): GameScene sets `heliView.wet`.
-- **B10 The take's base is keyed per stage** (`downtownBaseKey`: stage, Ruins look, Collapse style, burnt cars, walls, cover): the take's ground changes every stage, so a stage change redraws the whole tile (see the perf numbers); the Light glow setting still re-bakes only the overlay.
-- **B12 The materials download starts after Boot's first batch settles** (street props + FX atlases: `this.load.once("complete")`), or at once on a later Boot. Measured on Slow 4G (`?solo`, 1×): with it in the first batch the characters' bake worker waited for a free connection until its timeout and fell back to the main thread (bake done 55 s vs master 33 s); now 33.7 s. On Fast 4G the image is in about 6.5 s after the page opens (a run started earlier draws today's Downtown, B1).
+- **B10 The take's base is keyed per stage** (since review M3 the stage change bakes it in slices: B13) (`downtownBaseKey`: stage, Ruins look, Collapse style, burnt cars, walls, cover): the take's ground changes every stage, so a stage change redraws the whole tile (see the perf numbers); the Light glow setting still re-bakes only the overlay.
+- **B12 The materials download starts after Boot's first batch settles** (street props + FX atlases). Since review M1 it is a plain `Image` started from a page timer (`scheduleCityMaterials`, polled every 250 ms, at most 25 s, 60 s settle timeout), not Boot's loader, whose listeners go when a run starts. Measured on Slow 4G (`?solo`, 1×): with it in the first batch the characters' bake worker waited for a free connection until its timeout and fell back to the main thread (bake done 55 s vs master 33 s); now 33.7 s. On Fast 4G the image is in about 6.5 s after the page opens (a run started earlier draws today's Downtown, B1).
+- **B13 (review M3, main session: fix it) Sliced stage bake.** `downtownBaseSteps` is the same drawing in the same order as ~100–125 steps (the asphalt fill in 6 m bands, 60 soft blobs, 3 cracks, one mark, one building or one prop per step; one `save` for the whole base so canvas state carries between elements as on the page). `SlicedBake` runs steps for 2 ms a frame (+ at most one step), a 1-px read after each so the slice pays for its own raster, into a back buffer; the old tile stays shown until the last step, then the buffers swap and the overlay + light run in that frame as on master. The run's first bake, today's look, a lost context and a glow-only change still bake at once. +10.8 MB (the 2016 × 1344 back buffer, allocated at run start). A sliced change is pixel-identical to a one-shot bake (stages 2–5, diff 0).
 - **B11 Downtown only** (`takeApplies`: the map's name and the tiles): other maps keep today's drawing.
 
 ### Debug Log References
@@ -245,3 +246,20 @@ Changed: `apps/client/src/render/city/CityView.ts`, `bakeTiles.ts`, `drawCity.ts
   - the 2 s sweep and the bank were read from code and tests, not watched in motion;
   - the stills compared against the page only by eye;
   - I did not rerun the builder's page-vs-bake pixel diff.
+
+### Review fixes (builder, on c5bf892 → story-9-2)
+
+| Finding | Commit | Fix | Check |
+| --- | --- | --- | --- |
+| M1 | 7f5f31c | the materials download is a plain `Image` from a page timer (B12), settle timeout; street props get a settle timer (no stuck "loading" after a Boot shutdown, late image dropped) | `cityMaterialsAtlas.test.ts` (start after the first batch, max wait, timeout/error), `bootStreetProps.test.ts` (not on Boot's loader; street-props settle timer); Slow 4G `?solo` resource timeline: the image fetched 27→38 s in the run; `load.cjs` median of 3: characters baked 33.0 s vs master 32.8 s, first visit → playable 7.45 vs 7.38 s |
+| M2 | 5a17aa6 | patterns made fresh at every base bake; `resetTakeCache` on lost context and destroy (frees the last canvas) | raster test: a recut tile's new pixels show in the next bake (fails without the fix) |
+| M3 | ce81612, 1de9be0 | sliced stage bake (B13) | `slicedBake.test.ts` (order, budget, no swap before the last step, replaced/cancelled jobs); browser (`docs/art/9-2/game/sliceBake.cjs`, load 1.1–2.6): at 1× slices median 2.5–3.3 ms, p90 3.7–6.8 ms, 0–5 of ~30 per change over 6 ms (max 5.5–13 ms); the swap frame (overlay + light) 46–119 ms at 1×, 221–717 ms at 4× (master's stage change is the same work); the whole switch 1.3–2.2 s (1×, headless ~30 fps), 4–8.6 s (4×, ~10 fps); the stage-4 dust burst (2 s from the change frame) plays in light frames, the swap lands near its end at 1× and after it at 4×; sliced = one-shot pixels |
+| L1+L2 | 998b662 | crew shadow at the ground shadow depth (1.43 / `ABOVE_DARK.pad`+); `ABOVE_DARK.pad` 11.703 (lowest above-dark slot: under eyes, boss, telegraphs, survivors) | `heliLayers.test.ts` |
+| L3 | 9fdbc9c | beam cone: rain level > 0 (drizzle from stage 1, heavy from 3) and not CO3, and the Rain setting on (`rainK`); shared `COLLAPSE_STYLES` index; worked out once per stage, only while the heli is out | tsc / lint; seen in the heli stills |
+| L4 | 623cc3b | a burnt-out car keeps its burning soot shape (round scorch unless `cs.carSoot`); `CityScene.burnt` carries the fire records | raster test |
+| L5 | faad98f | the take's sign bands dark in a power-out (`powerOut` in the base key) | raster test (key) |
+| L6+L7 | 3b68204 | Q3 flicker only with the approved look (Q3 in the decisions doc says nothing of the fallback); `shopFlickerOn` | `cityLook.test.ts` (window, power, look; break stages) |
+| Nits | b4d0208 | comments: the heli shadow slides to the inside of the turn (the page's math), the cone's near end, white-grey tape, a loose doc comment. MolotovView's smoke-depth comment left as is: the file is in three FX atlases' source hash | — |
+| M1 follow-up | 5a7dc9d | `npm run art:fx`: fire, matter, molotov JSON source hashes (they hash `streetPropsAtlas.ts`); images byte-identical | `fxAtlases.test.ts` |
+
+Left as the review said: the tile seams from the approved `mat.ts`, the visual constants in the views, the pool alpha step at r 2.5 m (the page's own).
