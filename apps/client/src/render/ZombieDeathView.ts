@@ -569,6 +569,8 @@ class PiecePool {
   /** In flight: 1 until it lands; its flight (kill frame), the kill's origin, direction and side. */
   private readonly air: Uint8Array;
   private readonly thrown: Uint8Array;
+  /** The fog visibility a resting piece was last drawn with (−1: not resting). */
+  private readonly restVis: Float32Array;
   private readonly flight: PieceFlight[];
   private readonly ox: Float32Array;
   private readonly oy: Float32Array;
@@ -598,6 +600,7 @@ class PiecePool {
     this.alive = new Uint8Array(cap);
     this.air = new Uint8Array(cap);
     this.thrown = new Uint8Array(cap);
+    this.restVis = new Float32Array(cap).fill(-1);
     this.flight = Array.from({ length: cap }, newFlight);
     this.ox = new Float32Array(cap);
     this.oy = new Float32Array(cap);
@@ -636,6 +639,7 @@ class PiecePool {
     this.alive[k] = 1;
     this.air[k] = 0;
     this.thrown[k] = 0;
+    this.restVis[k] = -1;
     this.at[k] = nowMs;
     this.inMs[k] = inMs;
     this.fadeAt[k] = nowMs + PIECE_REST_MS;
@@ -662,6 +666,7 @@ class PiecePool {
     this.alive[k] = 1;
     this.air[k] = 1;
     this.thrown[k] = 1;
+    this.restVis[k] = -1;
     this.at[k] = startMs;
     this.inMs[k] = 0;
     this.fadeAt[k] = startMs + p.fly * 1000 + PIECE_REST_MS;
@@ -722,13 +727,18 @@ class PiecePool {
       // a thrown piece moves through its flight and its landing slide
       if (this.thrown[k] === 1 && t < ((this.flight[k] as PieceFlight).fly + PIECE_SLIDE_S) * 1000 + 20) this.place(k, nowMs);
       if (this.air[k] === 1) flying++;
+      const g = this.growMs[k] as number;
+      // a resting piece (landed, settled, not fading yet) only follows the fog
+      const settled = this.air[k] === 0 && f <= 0 && t >= Math.max(this.inMs[k] as number, g, this.thrown[k] === 1 ? ((this.flight[k] as PieceFlight).fly + PIECE_SLIDE_S) * 1000 + 20 : 0);
+      const vis = fog ? fog.visibility(this.px[k] as number, this.py[k] as number) : 1;
+      if (settled && this.restVis[k] === vis) continue;
+      if (settled) this.restVis[k] = vis;
+      else this.restVis[k] = -1;
       const inA = (this.inMs[k] as number) > 0 ? Math.min(1, Math.max(0, t / (this.inMs[k] as number))) : 1;
       const outA = f > 0 ? 1 - f / PIECE_FADE_MS : 1;
       const sink = f > 0 ? 1 - 0.15 * (f / PIECE_FADE_MS) : 1;
-      const g = this.growMs[k] as number;
       const grow = g > 0 ? Math.min(1, Math.max(0.02, t / g)) : 1;
       const side = (this.side[k] as number) * sink * grow;
-      const vis = fog ? fog.visibility(this.px[k] as number, this.py[k] as number) : 1;
       img.setDisplaySize(side, side * (this.aspect[k] as number)).setAlpha(inA * outA * vis * (this.peak[k] as number)).setVisible(vis > 0);
       if (this.air[k] === 1) this.shadows[k]?.setVisible(vis > 0);
     }
