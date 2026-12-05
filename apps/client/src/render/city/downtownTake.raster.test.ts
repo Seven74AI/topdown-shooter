@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DOWNTOWN_MAP, applyDecayStage, createWorld, loadBalance, type World } from "@topdown/shared";
 import { burntCarsOf } from "./cityLook";
 import { MATERIAL_KEYS, makeMaterialTile, setMaterialCanvas, type Tile } from "./cityMaterials";
-import { downtownBase, downtownBaseKey, downtownOverlay, takeApplies } from "./downtownTake";
+import { downtownBase, downtownBaseKey, downtownOverlay, resetTakeCache, takeApplies } from "./downtownTake";
 import { drawLightmap, hasBurned, mapBounds, type CityScene } from "./drawCity";
 import { DOWNTOWN_DRESSING, MAP_PX_PER_M } from "./dressing";
 import type { AtlasCanvas } from "./spriteAtlas";
@@ -77,6 +77,35 @@ describe("Story 9.2: Downtown in five decay states (DT-A)", () => {
       expect(lit / (a.length / 4), `stage ${st} covered`).toBeGreaterThan(0.99);
       if (prev) expect(differs(a, prev), `stage ${st} vs ${st - 1}`).toBeGreaterThan(0.005);
       prev = a;
+    }
+  });
+
+  it("review M2: after a lost context the recut tiles make fresh patterns (no pattern kept from the lost tiles)", () => {
+    const cs = sceneOf(worldAt(1));
+    const c = make(DOWNTOWN_MAP.widthM * 4, DOWNTOWN_MAP.heightM * 4);
+    const g = c.getContext("2d") as CanvasRenderingContext2D;
+    const s = 4 / MAP_PX_PER_M;
+    const bakeOnce = (): number => {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, c.width, c.height);
+      g.setTransform(s, 0, 0, s, 0, 0);
+      downtownBase(g, s, cs, mapBounds(cs.map));
+      // the open asphalt mid-crossing (24, 16 m)
+      return g.getImageData(24 * 4, 16 * 4 + 2, 1, 1).data[0] as number;
+    };
+    const before = bakeOnce();
+    // the tiles come back from the image changed (a recut after the browser emptied them): here, all red
+    const asphalt = tiles.get("asphalt")?.canvas;
+    const old = asphalt?.getContext("2d")?.getImageData(0, 0, asphalt.width, asphalt.height);
+    if (!asphalt || !old) throw new Error("no asphalt tile");
+    const ag = asphalt.getContext("2d") as CanvasRenderingContext2D;
+    ag.fillStyle = "#ff0000";
+    ag.fillRect(0, 0, asphalt.width, asphalt.height);
+    try {
+      expect(bakeOnce()).toBeGreaterThan(before + 60); // the same context, new patterns: the red shows
+    } finally {
+      ag.putImageData(old, 0, 0);
+      resetTakeCache();
     }
   });
 

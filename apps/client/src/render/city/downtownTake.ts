@@ -88,7 +88,11 @@ const TAU = Math.PI * 2;
 let PX = 1 / 64; // one device pixel in metres (set per render)
 
 /* ------------------------------------------------------------------------------------------------ helpers */
-/** The patterns of the bake under way (a pattern belongs to the context that made it: emptied at each bake). */
+/**
+ * The patterns of the bake under way (a pattern belongs to the context that made it). Review M2: emptied at every base
+ * bake (`downtownBase`): a pattern is a copy of its tile taken when it was made, so after a lost graphics context the
+ * recut tiles must make new ones; `resetTakeCache` also lets the last run's canvas go (`CityView.destroy`).
+ */
 const patCache = new Map<string, CanvasPattern | string>();
 let patCtx: G | null = null;
 /** The tile as a pattern on the world grid (metres); a missing tile falls back to its mean colour. */
@@ -1747,6 +1751,13 @@ function strippedScene(cs: CityScene): CityScene {
   return out;
 }
 
+/** Review M2: drops the patterns and the last bake's state (its canvas, scene and tiles). */
+export function resetTakeCache(): void {
+  patCache.clear();
+  patCtx = null;
+  S = undefined as unknown as TakeState; // set again by the next bake's `setState`
+}
+
 /** Whether a scene is drawn by the take: Downtown, with the material tiles in. */
 export function takeApplies(cs: CityScene): boolean {
   return cs.map.name === DOWNTOWN_MAP.name && !!cs.materials;
@@ -1783,6 +1794,7 @@ export function downtownBaseKey(cs: CityScene): string {
  * `g`'s transform maps map px to the bake; `s` = bake px per map px; `bd` (map px) is the tile's area.
  */
 export function downtownBase(g: G, s: number, cs: CityScene, bd: Bounds): void {
+  resetTakeCache(); // review M2: fresh patterns from the (maybe recut) tiles
   setState(cs, s);
   const stage = cs.stage;
   const o = DEFAULT_OPTS;

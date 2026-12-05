@@ -2,7 +2,7 @@ import * as Phaser from "phaser";
 import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, shopfrontsOf, type DistrictMap, type World } from "@topdown/shared";
 import { takeCityMaterials, type CityMaterials } from "./cityMaterialsAtlas";
 import { burntCarsOf, SHOP_FLICKER } from "./cityLook";
-import { GLASS_BREAK } from "./downtownTake";
+import { GLASS_BREAK, resetTakeCache } from "./downtownTake";
 import { lampOutAt } from "./lampFlicker";
 import { RainView } from "./RainView";
 import { fxSettings, glowK } from "../fx/fxQuality";
@@ -234,6 +234,7 @@ export class CityView {
   invalidateBake(): void {
     resetPatternTiles();
     this.materials?.recut(); // Story 9.2: the material tiles from the kept image
+    resetTakeCache(); // review M2: and no pattern made from the lost tiles
     this.shownBaseKey = null;
     this.shownKey = -1;
   }
@@ -431,6 +432,7 @@ export class CityView {
     this.fireView.destroy();
     this.policeLines.destroy();
     releaseShadowStamps(); // review L1
+    resetTakeCache(); // Story 9.2 review M2: the take's patterns and last canvas go with the view
     for (const img of [this.flickerPool, this.flickerCore, ...this.lampDark, ...this.busBlink, ...this.barrierBlink, ...this.vignette, ...this.shopFlicker.map((s) => s.img)]) img.destroy();
     this.rainView.destroy();
   }
