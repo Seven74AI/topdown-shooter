@@ -139,3 +139,11 @@ export function mateLoopFor(flaming: string, sawRunning: boolean): MateLoopId | 
   if (flaming !== "") return "flamethrower";
   return sawRunning ? "chainsaw" : "";
 }
+
+/**
+ * Story 9.10c review L2: teammates' loops are off while the tab is hidden or, online, while MY link isn't ok (no patch
+ * comes then, so the flame's fuel-staleness guard can't stop a roar whose flame_stopped was lost).
+ */
+export function mateLoopsMuted(hidden: boolean, online: boolean, linkStatus: string): boolean {
+  return hidden || (online && linkStatus !== "ok");
+}

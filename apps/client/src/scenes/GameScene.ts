@@ -88,7 +88,7 @@ import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
 import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
 import { startTeammateLoop } from "../audio/placeholderSfx";
-import { MateLoops, mateLoopFor, type MateLoopId } from "../audio/mateLoops";
+import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
@@ -2528,7 +2528,8 @@ export class GameScene extends Phaser.Scene {
       stopFlameLoop();
       this.flameLooping = false;
     }
-    this.mateLoops?.update(host.world.players, localId, this.mateLoopOf, document.hidden === true); // Story 9.10c
+    // Story 9.10c (review L2: with MY link down no patch comes, so a lost flame_stopped would keep a teammate's roar on)
+    this.mateLoops?.update(host.world.players, localId, this.mateLoopOf, mateLoopsMuted(document.hidden === true, this.isOnline, linkStore.get().status));
     this.updateScreenFog(host, localId);
     this.zombieView?.update(host.world, host.alpha);
     this.updateBoss(host, deltaMs / 1000); // Story 6.5

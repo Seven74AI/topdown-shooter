@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PLAYERS } from "@topdown/shared";
-import { MateLoops, mateLoopFor, type MateLoopId, type MatePlayer } from "./mateLoops";
+import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId, type MatePlayer } from "./mateLoops";
 
 /** Story 9.10c: teammates' Chainsaw rev and flame loops: one per teammate, started / moved / stopped from their state. */
 
@@ -34,6 +34,14 @@ describe("Story 9.10c: teammates' loops (designer 2026-12-05 \"a\")", () => {
     expect(mateLoopFor("gas_torch", true)).toBe("gas_torch");
     expect(mateLoopFor("", true)).toBe("chainsaw");
     expect(mateLoopFor("", false)).toBe("");
+  });
+
+  it("review L2: muted while hidden or, online, while my link isn't ok (solo has no link)", () => {
+    expect(mateLoopsMuted(false, true, "ok")).toBe(false);
+    expect(mateLoopsMuted(true, true, "ok")).toBe(true);
+    expect(mateLoopsMuted(false, true, "reconnecting")).toBe(true);
+    expect(mateLoopsMuted(false, true, "seat_kept")).toBe(true);
+    expect(mateLoopsMuted(false, false, "reconnecting")).toBe(false);
   });
 
   it("starts one loop per teammate from their state, follows them each frame, stops when their weapon stops; never mine", () => {
