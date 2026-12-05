@@ -18,7 +18,7 @@ export class FxPartsView {
   /** Tint per slot (0xffffff = none). */
   private readonly tint: Int32Array;
   /**
-   * Story 9.5 (DC-300 perf): 1 once a part was drawn in its still phase (nothing left to move, grow, fade in or dry):
+   * Story 9.5 (DC-200 perf): 1 once a part was drawn in its still phase (nothing left to move, grow, fade in or dry):
    * it is not drawn again until it starts to fade out (the blood that stays until the wave ends: 900 parts).
    */
   private readonly still: Uint8Array;

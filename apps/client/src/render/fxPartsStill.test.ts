@@ -7,7 +7,7 @@ import { PartSpec } from "./fxParts";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
 
 /**
- * Story 9.5 (DC-300 perf): a part with nothing left to move, grow, fade in or dry is drawn once in that still phase and
+ * Story 9.5 (DC-200 perf): a part with nothing left to move, grow, fade in or dry is drawn once in that still phase and
  * then skipped every frame until it fades out (the kill blood that now stays until the wave ends); a fade brings it back.
  */
 describe("Story 9.5: FxPartsView skips still parts", () => {

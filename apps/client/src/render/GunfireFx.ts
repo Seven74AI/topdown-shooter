@@ -51,7 +51,7 @@ const DEG = Math.PI / 180;
  * tween, no `Array.find`, no allocation per event or per frame. Caps from `controls.json › fx` (halved by `?fx=low`),
  * per-event counts halved by `?fx=low` too.
  */
-/** Story 9.5 (DC-300): kill blood stays until the wave ends (then fades over `BLOOD_CLEAR_MS`). */
+/** Story 9.5 (DC-200): kill blood stays until the wave ends (then fades over `BLOOD_CLEAR_MS`). */
 const BLOOD_STAY_MS = 3_600_000;
 const BLOOD_CLEAR_MS = 1_000;
 
@@ -474,7 +474,7 @@ export class GunfireFx {
   }
 
   /**
-   * Story 9.5 (DC-300): the wave ended: every kill pool, gloss and drop fades out over `BLOOD_CLEAR_MS` (they stay
+   * Story 9.5 (DC-200): the wave ended: every kill pool, gloss and drop fades out over `BLOOD_CLEAR_MS` (they stay
    * until then, capped at `controls.fx.maxBloodPools`: the oldest gives way when full).
    */
   waveEnded(): void {

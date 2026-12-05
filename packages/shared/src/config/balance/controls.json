@@ -26,7 +26,7 @@
     "maxGunSmoke": 24,
     "maxShotDust": 32,
     "maxHitDrops": 64,
-    "maxBloodPools": 300,
+    "maxBloodPools": 200,
     "maxSawSplats": 24,
     "maxSplinters": 48,
     "maxZombieStatusIcons": 24,

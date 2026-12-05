@@ -150,7 +150,7 @@ export class FxView {
         this.zombies.explosion(e.x, e.y, this.bal?.zombies.types.bloater?.explodes?.blastRadiusM ?? 2.5);
         break;
       case "wave.ended":
-        this.photo?.waveEnded(); // Story 9.5 (DC-300): the blood stays until the wave ends
+        this.photo?.waveEnded(); // Story 9.5 (DC-200): the blood stays until the wave ends
         break;
       case "player.damaged":
         // Story 9.4 (AN-A): the biting zombie strikes when its bite lands (client only)

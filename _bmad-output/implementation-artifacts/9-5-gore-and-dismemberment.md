@@ -25,7 +25,7 @@ so that the fight feels as brutal as Dead City should.
 - **FD-A** burnt kills: no blood, the body chars to near black over 0.5 s as it crumples, smoke wisps 1.4 s, a soot mark.
 - **GL-A**: pieces lie 15 s, then sink and fade 1.5 s; `fx.maxGorePieces` 64 (low 32; 9.4 added the key); landed 4.42,
   flying 6.1.
-- **DC-300**: blood decals until the wave ends, capped at 300 if the stress test holds (else 200 with the reason).
+- **DC-300**: blood decals until the wave ends, capped at 300 if the stress test holds (else 200 with the reason). Built: DC-200, with the reason (B7).
 - **GB-A**: "Blood only" (the Settings row the 10.1 field waits for): no pieces, the plain death, blood still shows;
   applies without a reload; Q1 (main session): the Bloater's empty skin still shows.
 - Q2 (main session): the Machete keeps the plain death.
@@ -50,8 +50,8 @@ so that the fight feels as brutal as Dead City should.
 - [x] T3 Death view (`ZombieDeathView.ts`): kinds settled after the frame's events (explosions match by place), pieces
       thrown into the piece pool (shadow, 6.1 → 4.42, landing smear, slide, GL-A), the halves, a blast's body gone at
       once, FD-A's char / soot / smoke, the Bloater's skin thrown further (heavy) or charred (fire).
-- [x] T4 Blood: DC-300 (`GunfireFx`: kill pools, gloss, drops stay until `wave.ended`, then fade 1 s; `maxBloodPools`
-      300); gore's extra drops and the axe's stump spurts (`goreBlood`); landing smears; FD-A: no blood.
+- [x] T4 Blood: DC-200 (`GunfireFx`: kill pools, gloss, drops stay until `wave.ended`, then fade 1 s; 300 measured too
+      slow, `maxBloodPools` stays 200); gore's extra drops and the axe's stump spurts (`goreBlood`); landing smears; FD-A: no blood.
 - [x] T5 GB-A: the Settings › Screen › Gore row (Full / Blood only), read per kill.
 - [x] T6 Tests, stills + readability 326–329, perf, browser check.
 
@@ -65,11 +65,13 @@ so that the fight feels as brutal as Dead City should.
   constants above the class. `render/FxPartsView.ts`: `fadeOutAll()`.
 - `render/FxView.ts`: `zombie.killed` asks `zombies.burnt()` first (FD-A: no blood), passes the weapon to
   `zombies.killed`; new cases `explosion.happened`, `bloater.burst`, `wave.ended`; the gore callbacks where `photo` is made.
-- `controls.json › fx.maxBloodPools` 200 → 300: `carCorner.test.ts` re-pinned again.
+- No balance change in 9.5 (`maxBloodPools` stays 200: DC-200); `carCorner.test.ts` keeps 9.4's digest.
+- `render/FxPartsView.ts`: still parts skipped (B10).
+- `ui/settingsRows.ts`: merged with 9.8's Music volume row (#67): both rows kept.
 - `ui/settingsRows.ts`: the Gore row; `settingsRows.test.ts` updated (B2 list).
 - `render/darkness/fakeScene.testkit.ts`: `setFlipY` (tests).
 - FX atlases fire / matter / molotov: `sourcesHash` re-made (images identical).
-- `gunfireViews.test.ts`: the 9.16 "faded by 10 s" check now checks DC-300 (stays, then 1 s after `wave.ended`).
+- `gunfireViews.test.ts`: the 9.16 "faded by 10 s" check now checks DC-200 (stays, then 1 s after `wave.ended`).
 - Readability sheet / key 326–329. No netEvents kind, no protocol bump.
 
 ### Hooks for audio (Story 9.10; client side, no sim / net event)
@@ -128,8 +130,14 @@ Claude (builder session for 9.4 + 9.5).
   crumples like a Walker, the Crawler flattens) and darkens 0.25 → 0.85 by 0.5 s; soot (BD-R's soft disc tinted near
   black, 1.1 m × radius / 0.35, ground 1.3, GL-A) and 3 smoke wisps (the same disc in dark grey, 8.5); a burnt
   Bloater's skin is darkened 0.6. No Brute dust for a burnt Brute (it folds).
-- **B7 DC-300**: pools, gloss and kill drops live until `wave.ended` (then fade 1 s); `maxBloodPools` 300 (pools and
-  gloss); kill drops stay in their 300 ring (6 a kill: older pools lose their drops first). Perf: see the perf section.
+- **B7 DC-200 (the pick's fallback, measured)**: pools, gloss and kill drops live until `wave.ended` (then fade 1 s),
+  capped at 200 (`maxBloodPools`, master's value: no `balance.version` change). 300 was tried and measured: the
+  dying-horde scene lost 1.8 FPS at 1× and its p95 rose two frame steps at 4×; 200 stays within 2 FPS in every row
+  (`docs/perf/epic-9-fx.md` › Story 9.5). Kill drops stay in their 300 ring (6 a kill). Lasting parts are drawn once
+  when still (`FxPartsView` skips them until they fade: B10), resting pieces only follow the fog.
+- **B10 `FxPartsView` still parts**: a part with nothing left to move, grow, fade in or dry (and no flip-book) is drawn
+  once in that phase and skipped until it starts to fade (9.16's other parts are short-lived: unaffected in practice);
+  the lasting blood has no slow fade over its 1 h life (it holds until `waveEnded`).
 - **B8 GB-A**: the row is under Screen after Light glow; `ZombieView.killed` reads `getSettings().gore` per kill (no
   reload); Blood only: no cut pictures, no pieces, the plain death (a heavy pitch still turns away), extra blood kept,
   the Bloater's skin kept (Q1).

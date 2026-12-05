@@ -115,7 +115,7 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
     expect(fx.photo!.counts().hitDrops).toBe(0);
   });
 
-  it("BL-G: a kill after its hit (same frame) throws the pool downrange; a pool per kill, kept until the wave ends (9.5 DC-300)", () => {
+  it("BL-G: a kill after its hit (same frame) throws the pool downrange; a pool per kill, kept until the wave ends (9.5 DC-200)", () => {
     const { fs, fx } = fxView(["fx_gunfire"]);
     fx.handle({ type: "zombie.hit", zombieId: 7, x: 10, y: 10, dirX: 1, dirY: 0, damage: 50, weapon: "pistol", sourceId: "me" });
     fx.handle({ type: "zombie.killed", zombieId: 7, killerId: "me", x: 10, y: 10, weapon: "pistol" });
@@ -126,7 +126,7 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
     expect(pool.x).toBeCloseTo(10.12, 5); // 0.12 m past the centre, downrange
     const c = fx.photo!.counts();
     expect([c.pools, c.gloss, c.killDrops, c.mist]).toEqual([1, 1, 6, 2 + 4]); // the hit's 2 jet puffs + the kill's 4 mist
-    // Story 9.5 (DC-300): the blood stays until the wave ends (was: faded by 10 s), then fades out over 1 s
+    // Story 9.5 (DC-200): the blood stays until the wave ends (was: faded by 10 s), then fades out over 1 s
     fx.update(60_000);
     expect([fx.photo!.counts().pools, fx.photo!.counts().gloss, fx.photo!.counts().killDrops]).toEqual([1, 1, 6]);
     fx.handle({ type: "wave.ended", number: 1 });
