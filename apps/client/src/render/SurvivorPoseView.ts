@@ -18,6 +18,7 @@ import {
   downArmsName,
   familyOf,
   handAtInto,
+  intern,
   kitItem,
   kitWeapon,
   weaponZ,
@@ -29,7 +30,7 @@ import {
 } from "./city/survivorPose";
 import { POSE_PX_PER_R } from "./city/survivorPoseBake";
 import { SURV_POSE } from "./survivorPoseAnim";
-import type { PoseNow } from "./survivorPosePlan";
+import { shoeTurn, type PoseNow } from "./survivorPosePlan";
 import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
 
 const TAU = Math.PI * 2;
@@ -50,16 +51,18 @@ const SHEEN_NAMES = new Map<string, readonly string[]>();
 function sheenNames(name: string): readonly string[] {
   let s = SHEEN_NAMES.get(name);
   if (!s) {
-    s = Array.from({ length: SHEEN_STEPS }, (_, k) => `${name}_sheen${k}`);
+    s = Array.from({ length: SHEEN_STEPS }, (_, k) => intern(`${name}_sheen${k}`));
     SHEEN_NAMES.set(name, s);
   }
   return s;
 }
+const TORSO_SHEEN_PACK = sheenNames(POSE_TORSO_PACK);
+const TORSO_SHEEN_NOPACK = sheenNames(POSE_TORSO_NOPACK);
 const GLOW_NAMES = new Map<string, string>();
 function glowName(name: string): string {
   let s = GLOW_NAMES.get(name);
   if (!s) {
-    s = `${name}_glow`;
+    s = intern(`${name}_glow`);
     GLOW_NAMES.set(name, s);
   }
   return s;
@@ -115,6 +118,10 @@ export class SurvivorPoseView {
   /** Head picture's origin and turn this frame (the propeller rides on it). */
   readonly headAt = { x: 0, y: 0, rotation: 0, scale: 1 };
   private readonly scale: number;
+  /** The held weapon's picture name and its sheen / glow names (refreshed when it changes). */
+  private wName = "";
+  private wSheen: readonly string[] = [];
+  private wGlow = "";
   /** Review M2: scratch hand points (no array per frame). */
   private readonly hA: [number, number] = [0, 0];
   private readonly hB: [number, number] = [0, 0];
@@ -213,12 +220,12 @@ export class SurvivorPoseView {
       const sg = side === 0 ? -1 : 1;
       const st = SURV_POSE.stride * Math.sin(ph) * sg;
       const d = f.walkDir;
-      this.place(this.shoes[side] as Phaser.GameObjects.Image, tex, kit, KIT_SHOE, f, st * Math.cos(d), sg * SURV_POSE.shoeSide + st * Math.sin(d), d * 0.5, a * f.walk);
+      this.place(this.shoes[side] as Phaser.GameObjects.Image, tex, kit, KIT_SHOE, f, st * Math.cos(d), sg * SURV_POSE.shoeSide + st * Math.sin(d), shoeTurn(d), a * f.walk);
     }
     const isFt = weapon === "flamethrower";
     const torsoRot = p.tw + roll;
     this.place(this.torso, tex, base, isFt ? POSE_TORSO_NOPACK : POSE_TORSO_PACK, f, p.lean, 0, torsoRot, a);
-    const sn = sheenNames(isFt ? POSE_TORSO_NOPACK : POSE_TORSO_PACK)[f.sheenStep] as string;
+    const sn = (isFt ? TORSO_SHEEN_NOPACK : TORSO_SHEEN_PACK)[f.sheenStep] as string;
     if (tex.frameInfo(base, sn)) this.place(this.torsoSheen, tex, base, sn, f, p.lean, 0, torsoRot, a, 2); // half-size pictures
     else this.torsoSheen.setVisible(false);
     if (isFt) this.place(this.tanks, tex, kit, KIT_TANKS, f, p.lean, 0, torsoRot, a);
@@ -227,10 +234,16 @@ export class SurvivorPoseView {
     const wName = weapon === "chainsaw" && p.running ? KIT_SAW_RUNNING : weapon === "gas_torch" && p.noCan ? KIT_TORCH_NOCAN : kitWeapon(weapon);
     const kick = p.kick;
     this.place(this.weapon, tex, kit, wName, f, p.wx - kick, p.wy, p.wa, a);
-    const ws = sheenNames(wName)[f.sheenStep] as string;
+    if (wName !== this.wName) {
+      // the weapon's layer names, looked up only when the weapon picture changes (review R1-L1)
+      this.wName = wName;
+      this.wSheen = sheenNames(wName);
+      this.wGlow = glowName(wName);
+    }
+    const ws = this.wSheen[f.sheenStep] as string;
     if (tex.frameInfo(kit, ws)) this.place(this.weaponSheen, tex, kit, ws, f, p.wx - kick, p.wy, p.wa, a, 2);
     else this.weaponSheen.setVisible(false);
-    const wg = glowName(wName);
+    const wg = this.wGlow;
     if (tex.frameInfo(kit, wg)) this.place(this.weaponGlow, tex, kit, wg, f, p.wx - kick, p.wy, p.wa, a * f.glow);
     else this.weaponGlow.setVisible(false);
     // arms: the leading key decides the order this frame; the other key dissolves over it (the page's crossfade)

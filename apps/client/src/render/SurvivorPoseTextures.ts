@@ -9,7 +9,7 @@ import { SHEEN_STEPS } from "./city/charRelight";
 import { poseGroupSteps, type PoseBakeGroup } from "./city/survivorPoseBake";
 
 setPoseBakeSteps(poseGroupSteps); // the main-thread fallback bakes pose groups too
-import type { Family, PoseGroup } from "./city/survivorPose";
+import { intern, type Family, type PoseGroup } from "./city/survivorPose";
 
 /** Story 9.3: texture key prefix of the pose groups (`survivorpose_<player>_<group>_<n>`, the kit `survivorpose_kit_a`). */
 export const SURVIVOR_POSE_PREFIX = "survivorpose_";
@@ -116,7 +116,7 @@ export class SurvivorPoseTextures {
     const taken = requestPoseGroup(`pose:${playerId}:${g}`, g as PoseBakeGroup, e.look, (d) => {
       if (this.players.get(playerId) !== e || e.gen !== gen) return; // a newer look is on its way
       const old = e.landed.get(g);
-      const t = this.land(`${SURVIVOR_POSE_PREFIX}${playerId}_${g}_${this.seq++}`, d);
+      const t = this.land(intern(`${SURVIVOR_POSE_PREFIX}${playerId}_${g}_${this.seq++}`), d); // flat key: the views look it up every frame
       if (!t) return;
       e.landed.set(g, t);
       if (old) this.dropNext.push(old.key); // the views switch this frame; the old sheet goes next frame

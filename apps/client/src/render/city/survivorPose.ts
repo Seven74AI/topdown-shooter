@@ -227,11 +227,20 @@ export const POSE_TORSO_PACK = "pose_torso_pack";
 export const POSE_TORSO_NOPACK = "pose_torso_nopack";
 export const POSE_HEAD = "pose_head_a";
 export const POSE_DOWN_BODY = "pose_down_body";
+/**
+ * A name built from parts, as one flat internalised string (review R1-L1: a concatenated string is flattened again by
+ * each map lookup and frame compare, which allocates every frame; a property key is always flat and internalised).
+ */
+export function intern(s: string): string {
+  const o: Record<string, 0> = {};
+  o[s] = 0;
+  return Object.keys(o)[0] as string;
+}
 /** Review M2: every picture name is built once at load; the view's per-frame calls are map reads. */
-const DOWN_ARMS_NAMES = new Map(DOWN_KEY_IDS.map((id) => [id, `pose_down_${id.toLowerCase()}`]));
+const DOWN_ARMS_NAMES = new Map(DOWN_KEY_IDS.map((id) => [id, intern(`pose_down_${id.toLowerCase()}`)]));
 export const downArmsName = (id: string): string => DOWN_ARMS_NAMES.get(id) ?? `pose_down_${id.toLowerCase()}`;
 const ARMS_NAMES = new Map<Family, Map<string, Readonly<Record<Z, string>>>>(
-  FAMILIES.map((f) => [f, new Map(KEYS[f].map((k) => [k.id, { under: `arms_${f}_${k.id.toLowerCase()}_under`, over: `arms_${f}_${k.id.toLowerCase()}_over`, top: `arms_${f}_${k.id.toLowerCase()}_top` }]))]),
+  FAMILIES.map((f) => [f, new Map(KEYS[f].map((k) => [k.id, { under: intern(`arms_${f}_${k.id.toLowerCase()}_under`), over: intern(`arms_${f}_${k.id.toLowerCase()}_over`), top: intern(`arms_${f}_${k.id.toLowerCase()}_top`) }]))]),
 );
 /** The arms picture of a key's z group. */
 export function armsName(fam: Family, keyId: string, z: Z): string {
@@ -250,7 +259,7 @@ const KIT_WEAPON_NAMES = new Map<string, string>();
 export function kitWeapon(weapon: string): string {
   let n = KIT_WEAPON_NAMES.get(weapon);
   if (n === undefined) {
-    n = `kit_w_${weapon}`;
+    n = intern(`kit_w_${weapon}`);
     KIT_WEAPON_NAMES.set(weapon, n);
   }
   return n;
@@ -259,7 +268,7 @@ export const KIT_SAW_RUNNING = "kit_w_chainsaw_running";
 export const KIT_TORCH_NOCAN = "kit_w_gas_torch_nocan";
 export const KIT_TANKS = "kit_tanks_a";
 export const KIT_SHOE = "kit_shoe_a";
-const KIT_ITEM_NAMES = new Map(ITEMS.map((it) => [it, `kit_i_${it}`]));
+const KIT_ITEM_NAMES = new Map(ITEMS.map((it) => [it, intern(`kit_i_${it}`)]));
 export const kitItem = (it: Item): string => KIT_ITEM_NAMES.get(it) ?? `kit_i_${it}`;
 export const KIT_PICTURES: readonly string[] = [...POSE_WEAPONS.map(kitWeapon), KIT_SAW_RUNNING, KIT_TORCH_NOCAN, KIT_TANKS, KIT_SHOE, ...ITEMS.map(kitItem)];
 /** Kit pictures whose drawing glows (the pilot flames): a glow picture is kept for them. */
