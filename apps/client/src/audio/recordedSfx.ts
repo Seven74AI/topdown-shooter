@@ -49,6 +49,15 @@ export function positionalGain(x: number, y: number): number {
   const k = Math.max(0, Math.min(1, 1 - (d - POS_FULL_M) / (POS_SILENT_M - POS_FULL_M)));
   return Math.pow(k, 1.6);
 }
+/** Designer S2 a: a walker or crawler you can't see (fog, blackout) is still heard within this distance of the listener. */
+export const UNSEEN_HEARING_M = 12;
+/** True when (x, y) is within `m` of the listener (false while no listener is known). */
+export function withinHearing(x: number, y: number, m: number): boolean {
+  if (!listener.set) return false;
+  const dx = x - listener.x;
+  const dy = y - listener.y;
+  return dx * dx + dy * dy <= m * m;
+}
 /**
  * Story 9.10: the Behemoth's and the special events' cues (the car alarm loop included, designer S1 a) never drop below
  * this volume: team warnings, audible anywhere.

@@ -55,3 +55,18 @@ describe("Story 9.10: walker / crawler groans", () => {
     expect(c.check(0, 2, next + 0.01, CRAWLER_GROAN)).toBe(false); // a new zombie: rescheduled, not instant
   });
 });
+
+describe("Story 9.10 designer S2 a: groans heard while hidden", () => {
+  it("a drawn zombie always; a hidden one (fog / blackout) only within 12 m of the listener; never without a listener", async () => {
+    const { setListener, clearListener, UNSEEN_HEARING_M } = await import("../audio/recordedSfx");
+    const { groanHeard } = await import("./groanCue");
+    clearListener();
+    expect(groanHeard(0, 1, 0)).toBe(false);
+    setListener(0, 0);
+    expect(UNSEEN_HEARING_M).toBe(12);
+    expect(groanHeard(0.3, 40, 0)).toBe(true);
+    expect(groanHeard(0, 11.9, 0)).toBe(true);
+    expect(groanHeard(0, 12.1, 0)).toBe(false);
+    clearListener();
+  });
+});

@@ -5,6 +5,15 @@
  *
  * Pure logic on typed arrays (no Phaser, no allocation per frame); ZombieView feeds it.
  */
+import { UNSEEN_HEARING_M, withinHearing } from "../audio/recordedSfx";
+
+/**
+ * Designer S2 a: a groan is heard when the zombie is drawn (vis > 0), or, hidden by the fog or a blackout, when it is
+ * within `UNSEEN_HEARING_M` of the listener (its volume then follows the same positional curve).
+ */
+export function groanHeard(vis: number, x: number, y: number): boolean {
+  return vis > 0 || withinHearing(x, y, UNSEEN_HEARING_M);
+}
 export interface GroanTiming {
   readonly firstMaxS: number;
   readonly minS: number;

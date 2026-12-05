@@ -62,7 +62,8 @@ Behemoth's and the events' cues, the car alarm loop included, never drop below 5
 **Reloads** end exactly at the weapon's `reloadS` (a longer clip is cut there, a shorter one starts late), so the last
 sound is the moment the weapon is ready; Shotgun / Grenade Launcher play once per round over it. A swap cuts the reload
 sound (going down or out doesn't: the sim keeps the reload going). The Machete / Fire Axe hit clip plays alone on a hit (online: predicted from the drawn zombies in the
-swing's arc). Walker groans play at the R1 page's horde level (normalization × 1.6, as `r1.ts › walkerGain`).
+swing's arc). Walkers and crawlers hidden by the fog or a blackout are still heard within 12 m (`UNSEEN_HEARING_M`, designer S2 a), on
+the same positional curve. Walker groans play at the R1 page's horde level (normalization × 1.6, as `r1.ts › walkerGain`).
 
 **Voice limits** (at once, per type): my gun 6 (a new shot cuts the oldest), melee 2, reload 1, throws 2, blasts 2, walker 6 (starts
 ≥ 80 ms apart), crawler 2, runner 3, spitter 3, bloater 2, brute 2, the Behemoth 1 per cue, each event 1, survivor voice 1.

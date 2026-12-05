@@ -11,7 +11,7 @@ import { fxLow } from "./fx/fxQuality";
 import { HT, litCorners } from "./gunFx";
 import { ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, isSwellState, isWindupState, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
 import { playSfxAt, type SfxName } from "../audio/placeholderSfx";
-import { CRAWLER_GROAN, GroanCues, WALKER_GROAN } from "./groanCue";
+import { CRAWLER_GROAN, GroanCues, WALKER_GROAN, groanHeard } from "./groanCue";
 import { ShriekCues } from "./shriekCue";
 import { guardTextures } from "./city/canvasTexture";
 
@@ -389,8 +389,8 @@ export class ZombieView {
         const pan = this.cues.check(id, gen, drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
         if (!Number.isNaN(pan)) playSfxAt(cue, drawX, drawY); // Story 9.10: positional (volume + pan from my survivor)
       }
-      // Story 9.10: walkers and crawlers groan now and then (positional, voice-limited), when not hidden by the fog
-      if ((type === "walker" || type === "crawler") && vis > 0 && this.groans.check(id, gen, now / 1000, type === "walker" ? WALKER_GROAN : CRAWLER_GROAN)) {
+      // Story 9.10: walkers and crawlers groan now and then (positional, voice-limited); hidden ones within 12 m too (S2 a)
+      if ((type === "walker" || type === "crawler") && groanHeard(vis, drawX, drawY) && this.groans.check(id, gen, now / 1000, type === "walker" ? WALKER_GROAN : CRAWLER_GROAN)) {
         playSfxAt(type === "walker" ? "zombie_walker_groan" : "zombie_crawler", drawX, drawY);
       }
       // Story 5.6: the windup telegraph — the rearing-back frame, pulsing, and the gurgle once per windup.
