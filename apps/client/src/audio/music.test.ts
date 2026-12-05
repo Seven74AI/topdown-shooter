@@ -8,7 +8,7 @@ vi.mock("./clipLoader", () => ({
   clipsSettled: () => env.settled,
   loadClips: () => { env.loads++; return Promise.resolve(); },
 }));
-import { LAYER_EASE_S, MUSIC_CLIP_IDS, MusicEngine, layerLevel, musicReady, stopMusic, trackFor, updateMusic } from "./music";
+import { LAYER_EASE_S, MUSIC_CLIP_IDS, MusicEngine, holdFadeIn, layerLevel, musicReady, stopMusic, trackFor, updateMusic } from "./music";
 
 /** Story 9.9: the adaptive music (MU1): tracks by phase, wave layers by zombies alive, bar-line changes, silent fallback. */
 type Node = { kind: string; to: unknown[]; buffer: { id?: string } | null; startAt: number; loop: boolean; targets: number[]; [k: string]: unknown };
@@ -124,6 +124,38 @@ describe("Story 9.9: adaptive music (MU1 Rust & Rain)", () => {
     expect(e.current).toBe("wave");
     expect(e.liveTracks).toEqual(["wave"]);
     expect(beds()).toBe(1);
+  });
+
+  it("review L3: a track still fading in fades out from where it is (cancelAndHoldAtTime; older Safari: the same line re-scheduled)", () => {
+    const calls: string[] = [];
+    const rec = (hold: boolean) => {
+      const p: Record<string, unknown> = { value: 0.3 };
+      for (const m of ["setValueAtTime", "linearRampToValueAtTime", "cancelScheduledValues", ...(hold ? ["cancelAndHoldAtTime"] : [])])
+        p[m] = (...a: number[]) => { calls.push(`${m}(${a.map((v) => +v.toFixed(3)).join(",")})`); return p; };
+      return p as unknown as AudioParam;
+    };
+    holdFadeIn(rec(true), 3, 2.8, 2, 6); // fading in 2 → 6, held at 3
+    expect(calls).toEqual(["cancelAndHoldAtTime(3)"]);
+    calls.length = 0;
+    holdFadeIn(rec(false), 3, 2.8, 2, 6);
+    expect(calls).toEqual(["cancelScheduledValues(2.8)", "setValueAtTime(0.2,2.8)", "linearRampToValueAtTime(0.25,3)"]);
+    expect(calls.some((c) => c.startsWith("setValueAtTime(1,"))).toBe(false); // never jumps to full
+    calls.length = 0;
+    holdFadeIn(rec(false), 7, 6.9, 2, 6); // already in: holds full
+    expect(calls).toEqual(["cancelScheduledValues(6.9)", "setValueAtTime(1,6.9)", "linearRampToValueAtTime(1,7)"]);
+    const f = fakeContext();
+    const e = new MusicEngine(f.ctx, f.ctx.destination as unknown as AudioNode, (id) => buf(id));
+    e.go("wave"); // fades in over 2 bars
+    e.pump();
+    const waveOut = f.nodes.find((n) => n.kind === "gain" && n.to.length === 2) as Node;
+    const g = waveOut.gain as Record<string, unknown>;
+    const seen: string[] = [];
+    g.cancelAndHoldAtTime = (at: number) => { seen.push("hold"); return at; };
+    g.setValueAtTime = (v: number) => { seen.push(`set ${v}`); return g; };
+    e.go("build"); // one bar in: the wave is half in
+    f.ctx.currentTime += e.barS;
+    e.pump();
+    expect(seen).toEqual(["hold"]);
   });
 
   it("review L1: hysteresis of 2 zombies mid-range (25 ↔ 26 schedules nothing), and the exact 0 / 1 targets are still reached", () => {

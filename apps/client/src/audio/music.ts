@@ -63,6 +63,26 @@ const L3_DRUMS = [0, 1.75, 2] as const;
 const BOSS_BASS = [38, 38, 39, 38, 38, 38, 39, 41] as const;
 const EXTRACT_PAD = [38, 45, 50, 54] as const;
 
+/** A fade-in's level at `at` (linear 0.0001 → 1 over [from, to]). */
+function fadeInAt(at: number, from: number, to: number): number {
+  if (at >= to) return 1;
+  if (at <= from) return 0.0001;
+  return 0.0001 + (1 - 0.0001) * ((at - from) / (to - from));
+}
+/**
+ * Review L3: keeps a track's fade-in up to `t` and holds its level there (a fade-out starts from it, no jump to full).
+ * Where `cancelAndHoldAtTime` is missing (older Safari), re-schedules the same line from `now` to `t`.
+ */
+export function holdFadeIn(p: AudioParam, t: number, now: number, from: number, to: number): void {
+  if (typeof p.cancelAndHoldAtTime === "function") {
+    p.cancelAndHoldAtTime(t);
+    return;
+  }
+  p.cancelScheduledValues(now);
+  p.setValueAtTime(fadeInAt(now, from, to), now);
+  p.linearRampToValueAtTime(fadeInAt(t, from, to), t);
+}
+
 /** The take on one context: schedule bars by calling `pump()` often (each frame); switch with `go()`. */
 export class MusicEngine {
   readonly beat = 60 / MUSIC_BPM;
@@ -72,7 +92,7 @@ export class MusicEngine {
   private readonly noise: AudioBuffer;
   private nextBar = 0;
   private barIx = 0;
-  private live: { track: MusicTrack; out: GainNode; layers: GainNode[]; beds: AudioBufferSourceNode[]; startBar: number; until: number }[] = [];
+  private live: { track: MusicTrack; out: GainNode; layers: GainNode[]; beds: AudioBufferSourceNode[]; startBar: number; until: number; inFrom: number; inTo: number }[] = [];
   private pending: MusicTrack | null = null;
   private readonly shown = new Float32Array(4);
   /** Review L1: the zombie count each layer last eased to (a change under 2 zombies mid-range schedules nothing). */
@@ -161,7 +181,7 @@ export class MusicEngine {
       const x = to === "boss" ? this.barS * 0.5 : to === "wave" ? this.barS * 2 : to === "none" ? this.barS * 1.5 : this.barS;
       for (const L of this.live) {
         if (L.until !== Infinity) continue;
-        L.out.gain.setValueAtTime(1, t);
+        holdFadeIn(L.out.gain, t, this.c.currentTime, L.inFrom, L.inTo); // review L3: a track still fading in fades out from where it is
         L.out.gain.linearRampToValueAtTime(0.0001, t + x);
         L.until = t + x;
         for (const s of L.beds) s.stop(t + x + 0.05);
@@ -215,7 +235,7 @@ export class MusicEngine {
       s.start(t);
       beds.push(s);
     }
-    this.live.push({ track, out, layers, beds, startBar: this.barIx, until: Infinity });
+    this.live.push({ track, out, layers, beds, startBar: this.barIx, until: Infinity, inFrom: t, inTo: t + fadeS });
   }
 
   // ---------------- the patterns (one bar each) ----------------
