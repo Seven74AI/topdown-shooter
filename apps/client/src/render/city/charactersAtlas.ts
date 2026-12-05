@@ -15,7 +15,7 @@ import {
   charSheetSpecs,
   charSheets,
   drawCentred,
-  frameSide,
+  artSide,
   glowFrame,
   isLoopType,
   isWaveOneFrame,
@@ -79,6 +79,12 @@ export interface CharFx {
 }
 const kept = new Map<string, Kept>();
 const FX = new Map<string, CharFx>();
+/** Story 9.4: relit pictures whose sheet is uploaded (a strike or a fall plays only once its pictures are in). */
+const READY = new Set<string>();
+/** Story 9.4: the relit picture `frame` is on the GPU (published with its sheet's upload, like `charFx`). */
+export function charReady(frame: string): boolean {
+  return READY.has(frame);
+}
 /** Relit walk pictures landed per look (`sheet`): the loop plays once all `LOOP_FRAMES` are in (B10). */
 const loopLanded = new Map<string, Set<number>>();
 /** The animation data of a landed (relit) primary frame, or undefined (plain: no layers yet). */
@@ -261,7 +267,7 @@ function keep(b: CharBake, d: Done): void {
   const sheet = a ? b.sheets.get(a.sheet) : undefined;
   if (!a || !sheet) return;
   if (d.plain && kept.get(d.frame)?.plain === false) return; // a relit picture is already in
-  const n = frameSide(a.extent);
+  const n = artSide(a);
   const h = sheenSide(n);
   const base = toPixels(d.base, n, n, b.make);
   const glow = d.glow && a.glows ? toPixels(d.glow, n, n, b.make) : null; // a glow the frame list doesn't expect is dropped (a test keeps them in step)
@@ -278,6 +284,7 @@ function keep(b: CharBake, d: Done): void {
   const fx: CharFx | null = a.primary ? { glow: glow !== null, sheen: sheen !== null, bloater: d.bloater } : null;
   const m = /^zombie_(walker|runner|crawler)_[a-z]_w(\d)$/.exec(d.frame);
   const publish = (): void => {
+    READY.add(d.frame);
     if (fx) FX.set(d.frame, fx);
     if (m) {
       const set = loopLanded.get(a.sheet) ?? new Set<number>();
@@ -599,6 +606,7 @@ export function rebakeCharsAfterCacheLoss(b: CharBake | null = bake): number {
   }
   kept.clear();
   FX.clear();
+  READY.clear();
   loopLanded.clear();
   if (!b) return 0;
   const interrupted = b.job && b.job.task.kind !== "frame" ? [b.job.task] : [];
@@ -637,6 +645,7 @@ export function newSheet(key: string, canvas: HTMLCanvasElement): Sheet {
 export function clearCharCacheForTests(): void {
   kept.clear();
   FX.clear();
+  READY.clear();
   loopLanded.clear();
   bake = null;
   lastPumpFrame = -1;
@@ -646,6 +655,10 @@ export function clearCharCacheForTests(): void {
 /** Tests (views without a bake): a frame's animation data as if its relit picture had landed; a loop look as fully landed. */
 export function setCharFxForTests(frame: string, fx: CharFx): void {
   FX.set(frame, fx);
+}
+/** Tests: relit picture `frame` as landed and uploaded. */
+export function setCharReadyForTests(frame: string): void {
+  READY.add(frame);
 }
 export function setLoopReadyForTests(type: LoopType, v: number): void {
   loopLanded.set(sheetOf(type, v), new Set(Array.from({ length: LOOP_FRAMES }, (_, k) => k)));
@@ -831,7 +844,7 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
           g.drawImage(atlasImg, af.cutX, af.cutY, af.cutWidth, af.cutHeight, f.x, f.y, f.w, f.h);
         } else if (!first && (a.primary || a.plainFirst)) {
           // a graphics restore before the picture landed: drawn plain (rare)
-          const c = drawCentred(makeCanvas, f.w, CHAR_PX_PER_R, a.draw);
+          const c = drawCentred(makeCanvas, f.w, a.pxPerR ?? CHAR_PX_PER_R, a.draw);
           g.drawImage(c, f.x, f.y);
           c.width = 0;
         }

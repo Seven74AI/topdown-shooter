@@ -76,6 +76,8 @@ export class GunfireFx {
   private readonly splinters: FxPartsView;
   private readonly ghosts: FxPartsView;
   private readonly all: readonly FxPartsView[];
+  /** Story 9.4: told the direction of every kill's blood once it is known (the dying body falls onto its pool). */
+  onKillDir: ((id: number, dx: number, dy: number) => void) | null = null;
   /** The Chainsaw's sparks drawn as streaks (steel, ADD) and drops (blood), one image per spark slot. */
   private readonly sparkImgs: Phaser.GameObjects.Image[] = [];
   private readonly sparkBlood: Phaser.GameObjects.Image[] = [];
@@ -389,6 +391,7 @@ export class GunfireFx {
   }
 
   private blood(id: number, x: number, y: number, radiusM: number, dx: number, dy: number): void {
+    this.onKillDir?.(id, dx, dy);
     const now = this.clock;
     const k = this.kills++;
     const th = Math.atan2(dy, dx);

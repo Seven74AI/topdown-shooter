@@ -76,7 +76,14 @@ export class FxView {
   }
   set balance(b: Balance | null) {
     this.bal = b;
-    if (b && this.atlasReady && !this.photo) this.photo = GunfireFx.create(this.scene, b, ZOMBIE_POOL_CAPACITY, fxLow());
+    if (b && this.atlasReady && !this.photo) {
+      this.photo = GunfireFx.create(this.scene, b, ZOMBIE_POOL_CAPACITY, fxLow());
+      const p = this.photo;
+      if (p) {
+        // Story 9.4: a dying body falls along its blood's direction
+        p.onKillDir = (id, dx, dy) => this.zombies.killDir(id, dx, dy);
+      }
+    }
   }
   /**
    * Story 9.16 (9.6 B2): the `gunfire` atlas was ready when this view was made for the run (asked once). True → the
@@ -131,8 +138,16 @@ export class FxView {
         playSfx("zombie_hit");
         break;
       case "zombie.killed":
+        this.zombies.killed(e.zombieId); // Story 9.4: its death animation (before its blood: the blood gives the direction)
         this.splat(e.x, e.y);
         this.puff(e.x, e.y);
+        break;
+      case "player.damaged":
+        // Story 9.4 (AN-A): the biting zombie strikes when its bite lands (client only)
+        if (e.tag === "zombie" && e.sourceZombieId >= 0) this.zombies.strike(e.sourceZombieId);
+        break;
+      case "spitter.spat":
+        this.zombies.strike(e.zombieId); // Story 9.4 (AT-P): the release after the windup
         break;
       case "building.destroyed":
         this.debris(e.buildingId, e.buildingType, e.gx, e.gy, e.rot);
@@ -200,6 +215,7 @@ export class FxView {
         playSfx("zombie_hit");
         return true;
       case "zombie.killed":
+        this.zombies.killed(e.zombieId); // Story 9.4: before the blood (it gives the death its direction)
         p.killed(e.zombieId, e.x, e.y, e.weapon, this.world);
         return true;
       case "building.destroyed":

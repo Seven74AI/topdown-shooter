@@ -29,7 +29,9 @@
     "maxBloodPools": 200,
     "maxSawSplats": 24,
     "maxSplinters": 48,
-    "maxZombieStatusIcons": 24
+    "maxZombieStatusIcons": 24,
+    "maxDeathAnims": 16,
+    "maxGorePieces": 64
   },
   "build": {
     "carryGapM": 1.0,

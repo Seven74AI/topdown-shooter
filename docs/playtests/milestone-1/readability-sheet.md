@@ -612,3 +612,27 @@ Player:
 ## 319: does each look still read as its player? (Story 9.3, BK-A: four looks, each posed with its weapon; slot colour only on the ring)
 ![319](../../art/9-3/game/9-3-844x390-looks.png)
 ![319 small phone](../../art/9-3/game/9-3-568x320-looks.png)
+
+## 320: which zombies are dying, and which are still coming? (Story 9.4: five types shot dead, 0.3 s later)
+![320](../../art/9-4/readability/320-phone.png)
+![320 small phone](../../art/9-4/readability/320-small.png)
+
+## 321: which of these can still hurt you? (Story 9.4: the same five 0.7 s later, with a Walker and a Crawler still alive)
+![321](../../art/9-4/readability/321-phone.png)
+![321 small phone](../../art/9-4/readability/321-small.png)
+
+## 322: what happened here? (Story 9.4: the same street 1.5 s after the kills)
+![322](../../art/9-4/readability/322-phone.png)
+![322 small phone](../../art/9-4/readability/322-small.png)
+
+## 323: who is hitting you right now? (Story 9.4: four zombies round a survivor, a Spitter further off)
+![323](../../art/9-4/readability/323-phone.png)
+![323 small phone](../../art/9-4/readability/323-small.png)
+
+## 324: what was here, and is it still dangerous? (Story 9.4: what a Bloater leaves, 4.5 s after it was shot)
+![324](../../art/9-4/readability/324-phone.png)
+![324 small phone](../../art/9-4/readability/324-small.png)
+
+## 325: which Spitter is about to spit? (Story 9.4: two Spitters)
+![325](../../art/9-4/readability/325-phone.png)
+![325 small phone](../../art/9-4/readability/325-small.png)
