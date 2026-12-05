@@ -57,10 +57,10 @@ export function positionalPan(x: number): number {
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
-  gun: 6, melee: 2, reload: 1, throw: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1,
+  gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1,
 });
 /** The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for this type. */
 const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event"]);
@@ -303,7 +303,8 @@ export const CUES: Readonly<Record<string, Cue>> = {
   weapon_grenade_throw: { type: "throw", clips: ["w_grenade_throw", "w_machete_swing_b"], gain: 0.6817, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "w_grenade_throw", t, { rate: jit(0.04) }); clip(c, o, "w_machete_swing_b", t + 0.3, { rate: 0.8, gain: 0.7, lp: 3000 }); } },
   weapon_molotov_throw: { type: "throw", clips: ["w_molotov_throw", "w_machete_swing_b"], gain: 0.5938, holdS: hold(1), play: (c, o, t) => { clip(c, o, "w_molotov_throw", t, { rate: jit(0.03) }); clip(c, o, "w_machete_swing_b", t + 0.55, { rate: 0.75, gain: 0.8, lp: 3500 }); } },
   fx_molotov_smash: { type: "throw", clips: ["w_molotov_land_a", "w_molotov_land_b", "w_flame"], gain: 0.9317, holdS: hold(1.5), play: (c, o, t) => { clip(c, o, rnd() < 0.5 ? "w_molotov_land_a" : "w_molotov_land_b", t, { rate: jit(0.04) }); clip(c, o, "w_flame", t + 0.05, { gain: 0.4, dur: 1.4, fade: 0.6, lp: 2500 }); } },
-  fx_explosion: { type: "throw", clips: ["w_explosion"], gain: 1.1459, holdS: hold(1.6), play: (c, o, t) => { const s = street(c, o, t, 1.6, 0.35, 0.12, 0.35); clip(c, s, "w_explosion", t, { rate: jit(0.05) }); sub(c, s, t, 60, 0.5, 0.6); } },
+  // review L2: blasts have their own pool (positional: the 2 nearest), so my throws never silence a grenade going off
+  fx_explosion: { type: "blast", clips: ["w_explosion"], gain: 1.1459, holdS: hold(1.6), play: (c, o, t) => { const s = street(c, o, t, 1.6, 0.35, 0.12, 0.35); clip(c, s, "w_explosion", t, { rate: jit(0.05) }); sub(c, s, t, 60, 0.5, 0.6); } },
   // reloads (one per weapon, lasting its reload; Shotgun / Grenade Launcher once per round)
   reload_pistol: { type: "reload", clips: ["w_pistol_reload"], gain: 0.6251, holdS: (a) => a.durS, play: reloadOne("w_pistol_reload", 3.2, 0.12 * 0.35) },
   reload_smg: { type: "reload", clips: ["w_smg_reload"], gain: 0.6789, holdS: (a) => a.durS, play: reloadOne("w_smg_reload", 3.2, 0.12 * 0.35) },

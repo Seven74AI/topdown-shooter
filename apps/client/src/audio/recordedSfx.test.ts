@@ -228,4 +228,16 @@ describe("recorded cues", () => {
     playRecorded(f.ctx, bus, "reload_smg", 0, 1, 1.6, 0); // the slot is free again: no steal
     expect(voiceStats).toMatchObject({ played: 2, stolen: 0, skipped: 0 });
   });
+
+  it("review L2: a nearby blast plays while my throw and molotov smash hold the throw pool", async () => {
+    const f = fakeContext();
+    await loadAll();
+    expect(VOICE_LIMITS.blast).toBe(2);
+    playRecorded(f.ctx, bus, "weapon_molotov_throw");
+    playRecorded(f.ctx, bus, "fx_molotov_smash");
+    const since = f.nodes.length;
+    expect(playRecorded(f.ctx, bus, "fx_explosion", 0.2, 0.75)).toBe(true);
+    expect(sourcesOf(f.nodes, since).map((n) => n.buffer?.id)).toEqual(["w_explosion"]);
+    expect(voiceStats).toMatchObject({ played: 3, skipped: 0, stolen: 0 });
+  });
 });
