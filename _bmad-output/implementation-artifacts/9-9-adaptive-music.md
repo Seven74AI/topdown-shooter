@@ -160,3 +160,14 @@ release:check ✓, exit 0 (box shared with two Chromium probes: load ≈ 8 on 4 
 - Online paths in a browser (no server here): reconnect mid-wave, late joiner, spectating, the mirror's alive count. Code reading only.
 - Boss enrage / death → wave crossfade, vote / extract / endless, the Music slider and a real hidden tab (only `loop.sleep()`) in the
   browser. A 25-minute run (2 min observed + code reasoning). The private listening artifact (AC 7) was not opened.
+
+### Review fixes (builder, 2026-12-05)
+
+- **L1** (213d11a): each wave layer keeps the zombie count it last eased to; mid-range it eases only on a change of 2 or
+  more, and always reaches its exact 0 / 1. Test: 25 ↔ 26 schedules nothing, 27 does; 11 → 10 reaches 0.
+- **L2** (1394f03): `go(track)` with the playing track clears a pending change. Test: go(boss) + go(wave) within one bar:
+  the wave goes on, one drone bed.
+- **L3** (25c7332): `holdFadeIn` uses `cancelAndHoldAtTime(t)`; without it (older Safari) it re-schedules the same
+  fade-in line from now to t. Test: both paths, and the engine's crossfade holds instead of setting 1.
+- **N1** (ee79fac): sizes (97 files, 2,065 KB), the header's ease (0.6 s), the budget test title (+ 9.9), T6 ticked; the
+  spec notes the 2-zombie rule and that a solo pause keeps the music (main session's call).
