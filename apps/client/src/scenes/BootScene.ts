@@ -8,7 +8,7 @@ import { accountSession } from "../net/account";
 import { prewarmAmbience } from "../audio/ambience";
 import type { GameSceneData } from "./GameScene";
 import type { NetSession } from "../net/session";
-import { loadStreetProps } from "../render/city/streetPropsAtlas";
+import { loadStreetProps, streetPropsState } from "../render/city/streetPropsAtlas";
 import { loadCityMaterials } from "../render/city/cityMaterialsAtlas";
 import { loadFxAtlases } from "../render/fx/fxAtlases";
 
@@ -44,12 +44,15 @@ export class BootScene extends Phaser.Scene {
     // Story 9.14 (B1, B26): the street props atlas image (~0.5 MB) downloads in the background; nothing waits for it. A
     // run that starts before it is in draws its street props from code; the next run uses the image.
     loadStreetProps(this);
-    // Story 9.2 (PL-A, B1): Downtown's materials atlas (~0.8 MB), likewise: a run whose city is built before it is in
-    // draws today's Downtown; the next run uses it.
-    loadCityMaterials(this);
     // Story 9.6 (B1, B2): the photoreal effect atlases, likewise in the background; a run uses a family only if its
     // image had landed when the run's views were made (else today's effects for that whole run).
     loadFxAtlases(this);
+    // Story 9.2 (PL-A, B1, B12): Downtown's materials atlas (~0.8 MB), likewise in the background, but only once the
+    // street props and the FX atlases have settled: on a slow line an extra image in that first batch kept the
+    // characters' bake worker waiting for a connection until its timeout (+21 s to the bake on Slow 4G). A run whose
+    // city is built before it is in draws today's Downtown; the next run uses it.
+    if (streetPropsState() === "loading") this.load.once("complete", () => loadCityMaterials(this));
+    else loadCityMaterials(this);
     prewarmAmbience(); // Stories 4.6/4.7 review M: synthesize the ambience loops in idle time on the start screen / lobby (once per page)
     const error = data?.error;
     if (data?.lobby || data?.start) {

@@ -1,3 +1,4 @@
+import { CITY_MATERIALS_KEY, resetCityMaterialsForTests } from "../render/city/cityMaterialsAtlas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -13,6 +14,7 @@ vi.mock("../audio/ambience", () => ({ prewarmAmbience: () => undefined }));
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({}), skipsStartScreen: () => opts.skips }));
 vi.mock("../display", () => ({ dpr: () => 1 }));
 vi.mock("../render/city/streetProps.webp?url", () => ({ default: "/streetProps.webp" }));
+vi.mock("../render/city/cityMaterials.webp?url", () => ({ default: "/cityMaterials.webp" }));
 
 import { BootScene } from "./BootScene";
 import { uiStore, type UiScreen } from "../ui/uiState";
@@ -97,6 +99,9 @@ function makeBoot(textures: Textures, boot = new BootScene()): Fake {
   };
 }
 
+/** The street props' warnings (Story 9.2: the city materials download beside it and warn on their own). */
+const streetWarns = (): number => (console.warn as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter((c) => String(c[0]).includes("street props")).length;
+
 /** The title's delayed step fires (unless it was removed). */
 const fireTitle = (f: Fake): void => {
   for (const t of f.timers) if (!t.removed) t.fn();
@@ -108,6 +113,7 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
   let unsub: () => void;
   beforeEach(() => {
     resetStreetPropsForTests();
+    resetCityMaterialsForTests();
     setFxCatalogueForTests([]); // the street props alone (the FX atlases' own downloads: fxAtlases.test.ts)
     opts.skips = false;
     textures = new Textures();
@@ -170,7 +176,7 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     expect(textures.keys.has(STREET_PROPS_KEY)).toBe(true); // not dropped: the next run's
     const f2 = makeBoot(textures, boot); // Leave → Boot again (Phaser reuses the scene object)
     f2.boot.create({ start: true });
-    expect(f2.queued).toEqual([]);
+    expect(f2.queued.filter((k) => k !== CITY_MATERIALS_KEY)).toEqual([]); // Story 9.2 (B12): a later Boot asks for the city materials
     uiStore.request("startSolo");
     expect(f2.started).toEqual([["Game", { mode: "solo" }]]);
   });
@@ -180,10 +186,10 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     f.boot.create();
     f.fail();
     expect(streetPropsState()).toBe("failed");
-    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(streetWarns()).toBe(1); // Story 9.2: the city materials' own failure warns apart
     const again = makeBoot(textures);
     again.boot.create({ start: true });
-    expect(again.queued).toEqual([]);
+    expect(again.queued.filter((k) => k !== CITY_MATERIALS_KEY)).toEqual([]); // Story 9.2 (B12): a later Boot asks for the city materials
   });
 
   it("re-review B: an image that downloads but doesn't decode (no loaderror, no texture) fails as soon as the load ends", () => {
@@ -191,10 +197,23 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     f.boot.create();
     f.complete();
     expect(streetPropsState()).toBe("failed");
-    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(streetWarns()).toBe(1); // Story 9.2: the city materials' own failure warns apart
     textures.add(STREET_PROPS_KEY); // nothing more happens after a failure
     expect(streetPropsState()).toBe("failed");
     expect(takeStreetProps(f.boot)).toBeNull();
+  });
+
+  it("Story 9.2 (B12): the city materials start once the first batch (street props, FX) has settled, never in it", () => {
+    const f = makeBoot(textures);
+    f.boot.create();
+    expect(f.queued).not.toContain(CITY_MATERIALS_KEY);
+    textures.add(STREET_PROPS_KEY);
+    f.complete();
+    expect(f.queued.filter((k) => k === CITY_MATERIALS_KEY)).toEqual([CITY_MATERIALS_KEY]);
+    // a later Boot (back to the lobby) with the street props settled asks at once, and only once per page
+    const again = makeBoot(textures);
+    again.boot.create();
+    expect(again.queued).not.toContain(CITY_MATERIALS_KEY);
   });
 
   it("the load ending with the texture in is a success (not a failure)", () => {
@@ -203,6 +222,6 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     textures.add(STREET_PROPS_KEY);
     f.complete();
     expect(streetPropsState()).toBe("ready");
-    expect(console.warn).not.toHaveBeenCalled();
+    expect(streetWarns()).toBe(0);
   });
 });
