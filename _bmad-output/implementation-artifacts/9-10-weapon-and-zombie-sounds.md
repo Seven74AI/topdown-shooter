@@ -1,6 +1,6 @@
 # Story 9.10: Weapon and zombie sounds (real recordings)
 
-Status: review
+Status: done
 
 <!-- Created 2026-12-05 by gds-create-story (builder session, stacked on story-9-8) from epics.md › Story 9.10,
 docs/audio/audio-decisions.md (R1 rounds 1 + 2: the full set is picked; "Animation timings for 9.10's cues"), the R1 page
@@ -389,3 +389,57 @@ browser (code + unit test only).
   `weapon.reloaded` comes (flag cleared). Tests: per weapon (start at the reload, plays to the clip's end, longer ones end at
   `reloadS`, the click list = the designer's three); FxView (click for the rifle only, none after a swap). The Gas Torch
   keeps its own sequence (its last click lands at the reload's end), Shotgun / GL fill the reload per round.
+
+### Re-review 2 (narrow, last round: fc3a1d5, 486a9a6, cdb6331, 177b253, b082217, e41948c, 90b1aa0; head 90b1aa0), 2026-12-05
+
+Fresh reviewer session, read-only on `90b1aa0` (master with 9.4 + #74 merged in). **Verdict: APPROVED.** No new high,
+medium or low finding; two nits and one report for the designer.
+
+**Checked**
+- **RR1-1 ✓** `reloadOne`: `offset = max(0, len − durS) × rate` (buffer seconds, added to `loopStart` in `clip()`) with
+  `dur = min(len, durS)`: a longer clip ends on its own last sound at `reloadS` (the SMG slap at ~1.85 s now lands at 1.6 s).
+  A Training-shortened `reloadS` takes the same path (no click: the clip fills it).
+- **RR1-2 ✓** the leaving-alive stop is gone (`GameScene.ts`, no `stopWeaponReload` / `reloadEarAlive` left); only my
+  `weapon.swap_started` stops the reload, matching the sim (`firing.ts:155-163`).
+- **RR1-4 ✓** step / chime literals hoisted.
+- **S4 b ✓** (`FxView.ts:185-205`, `recordedSfx.reloadNeedsReadyClick`): Chromium, Hunting Rifle: the clip starts with the
+  reload and the "ready" click (`weapon_reloaded`) plays 2.53 s later (reloadS 2.5 + frame); a swap at 0.8 s: the clip
+  fades and **no click** follows. Down / out: the flag isn't touched and the sim still sends `weapon.reloaded`, so the
+  click plays (code). Shotgun / GL (`perRound`) and the Gas torch are not in `ONE_CLIP_RELOADS`: no extra click, no double.
+  A hold (disconnect) reset sends no `weapon.reloaded`; the next `reload_started` resets both flags.
+- **S2 a ✓** `groanHeard(vis, x, y)` = `vis > 0 ||` a squared-distance test (`withinHearing`): no allocation, short-
+  circuits for drawn zombies, false without a listener. Chromium, `?stress=150`, 12 s standing: lit 47 played / 163
+  skipped / 25 stolen, max 28 live sources; forced 5 % blackout 55 / 175 / 29, max 29 live: still bounded by the walker
+  pool (6) and the 80 ms spacing. (The stress crowd stands within 12 m, so this proves the bound, not the 12 m edge,
+  which `meleeSound.test.ts` covers.) A hidden walker coming back within 12 m with an elapsed timer groans at once: a
+  horde closing in the dark gives a few starts, capped by the 80 ms rule; fine.
+- **S1 a ✓** one shared `TEAM_CUE_MIN_VOLUME` (recordedSfx), car alarm loop `max(0.5, positionalGain)` at start and
+  per frame.
+- **TODO hooks** (`animationSoundHooks.ts`) unchanged since 9.10 and still inert after 9.4: bodies only fill
+  `lastHookCall`; 9.4's views call no audio (grep: no `playSfx` in `zombieDeath*.ts`); hooks are called from
+  `GameScene.ts:2389-2390` on `player.damaged` / `zombie.killed` only.
+
+**Nits**
+- **RR2-1:** `reloadNeedsReadyClick` compares the raw clip length with `reloadS`, `reloadOne` the jittered length
+  (`/ rate`, ±3 %). Within 3 % of equality (e.g. a Training-shortened AR near 1.39 s) the clip can end at `reloadS` and
+  the click play too (or the reverse). Only with that coincidence; harmless.
+- **RR2-2:** while a stolen walker voice fades (15 ms), its source runs to its end: 8 live walker sources were seen for
+  6 voices. Bounded, by design.
+
+**Report for the designer (S1 floor, no change asked):** at the floor, a far car alarm loops at 0.752 × 0.5 ≈ 0.38 for
+the whole `alarmS` (15 s) anywhere on the map, and a stampede at 1.21 × 0.5 ≈ 0.61 for 3 s. A walker groan at 10 m is about
+0.49 × 0.42 ≈ 0.21 and a runner at 10 m about 0.45, so a far event can sit over nearby zombie cues for its length.
+This was the designer's pick (a); worth one listen in a playtest.
+
+**Runs:** touched tests: audio/*, meleeSound, gunfireViews, eventMarkers, listenerEar, zombieDeath, zombieCaps,
+fog/*, bossCue, audioClips: 20 files, 112 tests ✓. Chromium (own Vite on 5791): 150 walkers lit / blackout, rifle
+reload click and the swap cancel. **Not verified:** by ear; online timing of the click (it comes with my server
+`weapon.reloaded`, ~RTT/2 late); the click after a real down / out (code only).
+
+### Main session close-out (2026-12-05)
+
+- Built from the designer's R1 picks (rounds 1–2) and the art session's animation timings (`docs/audio/audio-decisions.md`).
+- Review: CHANGES (M1 online melee hit, M2 spectating listener, M3 reload length, L1–L4, N1–N3) → fixed; re-review 1: approved with lows (RR1-1 skip the head, RR1-2 no stop on down/out, RR1-4 arrays) → checked by the main session (diffs read: fc3a1d5, 486a9a6); designer answers S1 a / S2 a / S3 a (→ 9.10a backlog) / S4 b built; re-review 2: APPROVED (nits RR2-1 jitter edge, RR2-2 stolen walker source runs silent: accepted).
+- Designer report to hear in a playtest (S1): at the 50 % floor a far car alarm (≈0.38 for 15 s) or stampede (≈0.61) can sit over nearby zombie cues (walker at 10 m ≈0.21).
+- Notes for the merge (builder's 305c8c3, not pushed; recorded here): the three TODO hooks in `apps/client/src/audio/animationSoundHooks.ts` stay silent until the designer picks zombie attack / death / gore sounds (deferred-work), then move onto `ZombieView.strike` / `zombieAnimPlan.DEATH_S` (`BRUTE_DUST_S`) / `ZombieDeathView.smear`.
+- Merged PR #70 with a merge commit.
