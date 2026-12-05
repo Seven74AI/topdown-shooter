@@ -38,3 +38,13 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
     others. Gas leak RA (a real leak hisses: a pressurised line is loud). Supply flare RA. Crate land RA, find better.
     Power failure RA. **Survivor call for help: not good (voices sound weird); survivor saved RB is OK; both need male,
     female and child versions.**
+- **R1 page picks, round 2** (designer 2026-12-05, "Ok" to every round-2 recommendation on v3 of the page): Collapse and
+  Collapse ash **RD** (desert wind; ash keeps the embers on top). Flamethrower **RC** (propane burner roar). Gas torch **RC**
+  (high-passed blowtorch hiss). Crawler **RC** (drag on gritty concrete + rasping creature breath). Brute roar **RC**, RB
+  kept as the alternative. Brute wind-up **RC** (creature growl, hit at 0.5 s). Behemoth arrival **RC**, slam **RD**, charge
+  **RC**, throw **RC**, enrage **RC**. Stampede **RC**, RA kept as an alternate. Crate land **RC**. Survivor call for help
+  and survivor saved: **all three voices** (man RC, woman RD, child RE), one voice per survivor, clean recordings (no pitch
+  shift). Also built into the page and to keep in the game: the molotov swoosh after the lighter flick, shotgun / grenade
+  launcher reloads played once per round loaded, the machete hit played alone. **The full sound set is now picked**: build
+  9.8 (buses, ambience, rain) and 9.10 (weapons, zombies, Behemoth, events) from these clips (`docs/audio/proposals/r1/`,
+  credits in `docs/audio/proposals/credits.md`).
