@@ -374,3 +374,30 @@ Proposal pages under `docs/art/9-7-hud/` (one page per UI group; build: `node do
 - **9.3 Q6: add, Q7: yes** (designer 2026-11-30, "Q6: add / Q7: yes", answering the survivor page's two new questions):
   Q6 a mirrored reach toward a reviver on the left (one more arms picture per look); Q7 the gunfire light, smoke and sparks
   drawn above the survivor (about depth 10.2, visual only). The rest of the 9.3 codes and Q1–Q5 still open.
+
+### Picks for 9.2, 9.3, 9.4 + 9.5 (designer 2026-12-05)
+
+Designer, answering "what choices do I still need to make": "1. Ok with all go with reco · 2. Ok with all go with reco ·
+3. Ok with all your reco". So every recommendation on the three pages is picked. Questions the pages left without a
+recommendation were then settled by the main session's recommendation (listed as "main session" below; the designer may
+still change them).
+
+- **9.4 + 9.5 zombies** (claude.ai/artifact/KjfjZyxhY2uqdHNsXbttQF, version 2): AT-W, AT-R, AT-C, AT-P, AT-B, Bloater swell
+  as is; DE-W-A, DE-R-A, DE-C-A, DE-P-A, DE-B-A, DE-X; GO-W/R/P, GO-C, GO-B; AN-A; ZC-A; GL-A; DC-300 (else DC-200 with the
+  reason); GB-A; FD-A; CAP-A (fx.maxDeathAnims 16 / low 8, fx.maxGorePieces 64 / low 32); pitch falls go forward along
+  the zombie's heading (no face-up art); the layer-order fixes and the proposed depths (dying 4.4, landed pieces 4.42,
+  Brute dust 4.35, flying pieces 6.1); zombie glow/sheen at each body's own depth (visual fix). Main session: Q1 the
+  Bloater's empty skin also shows with "Blood only" (clothes and skin, no meat); Q2 the Machete keeps the plain death
+  (only the Fire Axe, Chainsaw, Shotgun and explosions dismember, as the story says).
+- **9.3 survivors** (claude.ai/artifact/39E4RBxTtDpY7qDzrpcJ73, version 2): SP-A, PS-A, LG-A, DN-A, WA-A, WK-B, SL-A, MF-A,
+  BK-A; the layer-order fixes (hands under or over the weapon by grip, shoulder vs hip weapons, strafe); Q6 mirrored
+  reach (designer "add"); Q7 gunfire light/smoke/sparks above the survivor (designer "yes"). Main session: Q1 the head
+  holds 0.3 s after the last flame pulse; Q2 the step clock uses the interpolated position; Q3 downed legs in the fixed
+  dark trousers; Q4 no slung second weapon (= SL-A); Q5 revive cuts straight to the holding pose (the pose follows
+  control).
+- **9.2 Downtown + X9** (claude.ai/artifact/Y4nDC6YHoswBJRqyqqBxqC, version 3): DT-A, BD-A, VG-A, HE-A, CR-A, PL-A, LS-A;
+  Q1 burnt cars stay burnt; Q2 headlights off once the running car burns; Q7 sweep fixed to the intended 2 s; Q8 the
+  helicopter faces its travel; Q9 pad ring and helicopter shadow under the people, car-fire smoke over people near it;
+  Q10 the searchlight from the nose pod, LS-A on the pad. Main session: Q3 broken shop fronts flicker but stay lit until
+  stage 4 (keeps 4.6's "lit shop front = good build spot" cue through Panic and Breakdown); Q5 the faint nose beam in the
+  rain, yes (part of the searchlight fix); Q6 crew vest tape white-grey (people), not amber (amber = an event you can use).
