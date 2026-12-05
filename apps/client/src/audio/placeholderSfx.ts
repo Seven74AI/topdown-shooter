@@ -899,7 +899,10 @@ export function startTeammateLoop(loop: MateLoopId, x: number, y: number): MateL
       }
     },
     stop() {
-      h.stop(c.currentTime);
+      h.stop(c.currentTime, () => {
+        dist.disconnect(); // review N2: the distance gain and panner go with the loop
+        panner.disconnect();
+      });
     },
   };
 }

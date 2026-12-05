@@ -614,7 +614,8 @@ function playCue(c: Ctx, out: AudioNode, name: string, mate: string | null, pan:
 }
 
 /** A running recorded loop (Chainsaw, flames, car alarm), or null when its clip is not loaded. */
-export function startRecordedLoop(c: Ctx, out: AudioNode, id: LoopId, pan = 0, fadeS = 0.08): { stop(at: number): void; pan: StereoPannerNode | null } | null {
+/** Story 9.10c review N2: `stop`'s `ended` runs when the source has ended (after its gain and panner are disconnected). */
+export function startRecordedLoop(c: Ctx, out: AudioNode, id: LoopId, pan = 0, fadeS = 0.08): { stop(at: number, ended?: () => void): void; pan: StereoPannerNode | null } | null {
   const spec = LOOPS[id];
   const L = getClip(spec.clip);
   if (!L) return null;
@@ -642,10 +643,16 @@ export function startRecordedLoop(c: Ctx, out: AudioNode, id: LoopId, pan = 0, f
   s.start(t, L.loopStart);
   return {
     pan: panner,
-    stop(at: number) {
+    stop(at: number, ended?: () => void) {
       g.gain.cancelScheduledValues(at);
       g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), at);
       g.gain.linearRampToValueAtTime(0.0001, at + fadeS);
+      // review N2 (9.10c): the finished graph is disconnected (WebKit is the least forgiving about lingering nodes)
+      s.onended = () => {
+        g.disconnect();
+        panner?.disconnect();
+        ended?.();
+      };
       s.stop(at + fadeS + 0.02);
     },
   };

@@ -91,6 +91,12 @@ describe("Story 9.10c: startTeammateLoop", () => {
       h?.stop();
       expect(src[0]?.stopAt as number).toBeGreaterThan(f.ctx.currentTime);
       expect(src[0]?.stopAt as number).toBeLessThan(f.ctx.currentTime + 0.2);
+      // review N2: once the source has ended, its gain, the distance gain and the panner are disconnected
+      expect(panner.to).toEqual([bus]);
+      (src[0]?.onended as () => void)();
+      expect(panner.to).toEqual([]);
+      expect(dist.to).toEqual([]);
+      expect(made.filter((n) => n.kind === "gain" && n !== dist).every((n) => n.to.length === 0)).toBe(true);
     }
     clearListener();
   });
