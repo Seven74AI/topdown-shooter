@@ -2,7 +2,7 @@
 
 # Story 9.5: Gore and dismemberment
 
-Status: review
+Status: done
 
 Epic 9 (photoreal art). Branch `story-9-5`, cut from `story-9-4` (PR #68): this branch's PR holds 9.4's commits until
 #68 merges. Depends on Story 10.1 (the gore setting: done) and 9.16 (the blood: done).
@@ -384,6 +384,9 @@ session's call. M1, L2 and N1–N3 hold.)
 - Seen but not a finding: about 4 s into a run, the first gore kills threw no pieces, and after 15 s they did. This
   looks like the gore sheets not being baked yet (the `_g` sheets are made after the run starts). It existed before
   these fixes and is outside this re-review.
+
+### Re-review 1 fixes (builder)
+
 - **RR1-L1** (1b8a4e7, re-review 1): an explosion wins over the fire. `fireKill` now marks the slot `inFire` instead of
   setting the burning bit. The death gets `DeathStart.inFire` and stays plain until its first update, where this
   frame's explosion check runs first; it becomes "fire" only if no blast reaches it. Tests (`zombieGore.test.ts`):
@@ -397,3 +400,66 @@ session's call. M1, L2 and N1–N3 hold.)
   skipped as before 9.4: the body vanishes, and FxView's kill blood (pool and drops) still shows. The sheets bake in
   the background at boot (9.13 order: the anim and gore pictures come after the walk loops), so it lasts only for the
   first seconds of a run. It is not the "Blood only" setting: no plain death plays either.
+
+### Re-review 2 (narrow, last round under the cap, 2026-12-05)
+
+Scope: only 1b8a4e7 (RR1-L1) and the notes in d44c12f. Tree: `story-9-5` @ d44c12f merged into `rereview-9-5`
+(master is already in it). No full gate was run.
+
+**Verdict: APPROVE.** RR1-L1 is fixed. Three leftovers remain, all nits, small enough for the main session's own check
+(§3 cap).
+
+#### What held (E8-A3: a probe or a diff citation per claim)
+
+- **"fireKill no longer sets burning; it marks inFire → DeathStart.inFire"** (`ZombieView.ts:930`, `:910`,
+  `ZombieDeathView.ts:287`).
+  - ZombieView clears its `inFire` every frame for each alive zombie, next to `burning` (`ZombieView.ts:379`, before
+    any culling), so a reused zombie slot can't inherit a stale flag. `start` writes `inFire[e]` on every entry,
+    including one taken from the cap.
+- **"stays plain until the first update, where the explosion check runs first; fire only if no blast reaches it"**
+  (`ZombieDeathView.ts:359–373`). The frame's explosion list resets only after the death update (`:479`).
+  `explosion.happened` comes after its kills in the same drain, so it is in the list when `begin` runs. Probes on
+  `ZombieDeathView`, all with `inFire`:
+  - a blast reaching only the edge (2.5 m radius plus 0.35 m body, and +0.5 m past that, inside the 0.7 m slack)
+    → blast, 6 pieces;
+  - a Brute at the edge (0.6 m) → blast;
+  - a 3 s sleep between the kill and the first update → the blast wins (the entry ends at once, 6 pieces landed,
+    6 smears);
+  - the explosion arriving one frame after the kill → fire. This is the same same-frame rule that the plain → blast
+    match already has (9.5's design), so it is not new. Online, a tick's events arrive in one drain;
+  - cap 1, the entry taken by a later kill that is not in a fire → plain.
+- Offline: `fireAt` is null, so `inFire` is never set; nothing changes there. A named weapon is unaffected
+  (`fireKill` returns early).
+- Allocation: two `Uint8Array`s made at construction; nothing per frame or per kill.
+- The new test covers grenade-in-zone → blast (6 pieces) and the zone alone → fire. The L1 test reads the kind after
+  the first update. Tests: `zombieGore`, `zombieDeath`, `gunfireViews` 49/49; client `tsc` is clean.
+- **Side note** (d44c12f) checked against the code: `start` returns `skip()` until `ready(ti, v)` finds every picture
+  of the look `charReady` (`ZombieDeathView.ts:221–226`). The kill then gets no death (the body vanishes), and
+  FxView's blood still shows, as in 9.4. That matches what I saw in the browser in round 1.
+
+#### Leftovers (nits, for the main session's own check)
+
+- **RR2-N1 The noted gap** (`FxView.ts:167–169, 285–287`): `burnt()` decides at the kill event, so online a blast kill
+  inside a fire skips the base pool and the kill's own 6 drops. It keeps the blast's 2 extra drops
+  (`round(6 × 1.4) − 6`) and the 6 piece smears. The same kill outside a fire shows a pool and 8 drops; offline, a
+  named grenade kill of a burning zombie also gets them (`killKindOf` matches `grenades` before the burning check).
+  It is visible only inside a molotov zone or by a burning car, under flames, and the pieces still smear. **Not worth
+  more code:** log it in `deferred-work.md` next to L3.
+- **RR2-N2 L3 is wider than accepted:** online, a turret or trap kill of any zombie standing in a molotov zone or a
+  street fire now chars (`inFire`), not only one that was already burning. Offline the turret's kill stays plain. It
+  is cosmetic, but update L3's accepted text and deferred-work to say "in a fire".
+- **RR2-N3 Doc comments** (`ZombieView.ts:921`): the `/** Story 9.5 (FD-A): slot id's kill … burnt it */` comment for
+  `burnt()` now sits above `fireKill`'s doc block, so it documents the wrong method. `killed()`'s doc (`:872`) says it
+  "returns the kill's kind": for an `inFire` kill that is `"plain"` until the first update (no caller reads it). This
+  is a one-line move plus a few words.
+
+#### Not verified
+
+- Online in a browser (no server here): the zone test against a live server, and how the event drain splits across
+  frames under lag.
+- A real phone or GPU.
+
+### Main-session check after re-review 2 (re-review cap), 2026-12-05
+
+- Re-review 2 APPROVED RR1-L1 (1b8a4e7). The three nits left go to deferred-work, not code, to land without another CI cycle: RR2-N1 (online, a blast kill inside a fire loses FxView's pool and its 6 base drops), RR2-N2 (L3 is wider: online, a turret or trap kill of any zombie standing in a fire chars, not only a burning one; accepted as cosmetic), RR2-N3 (doc comments in ZombieView.ts:872/921).
+- PR #72 CI `gate` green on d44c12f (master incl. 9.10 merged). Merged with a merge commit as 8ba8616.
