@@ -1,6 +1,6 @@
 # Story 9.10c: Teammates' loops and throws
 
-Status: review
+Status: done
 
 <!-- Created 2026-12-05 by the builder session (gds-create-story format) from docs/audio/audio-decisions.md › "Teammates'
 chainsaw, flame weapons and throws" (designer "a"), Story 9.10a's file (as built) and the real client code (FxView,
@@ -259,3 +259,11 @@ run. The lows are edge cases next to the AC; land them now or log them in deferr
 | "Held / leaving stops" | `update`'s unseen-slot pass; P8 |
 | "My id skipped" | `visit` first line; `mateLoops.test.ts` "never mine" |
 | Builder's browser numbers (2.40 s r1 / 2.40 s r1.05 / 2.20 s, one loop each) | reproduced exactly in P1–P3 |
+
+### Main session close-out (2026-12-05)
+
+- Designer "a" (after the 9.10a review noted teammates' chainsaw / flame / throws were silent). No protocol change.
+- Review: APPROVED with L1 (stale throws / saw on wake), L2 (flame loop while my link is down), N1, N2 → fixed; narrow re-review 1: CLEAN.
+- CI: attempt 1 of run 47545959294 failed shard 2 only on the 30 s per-test limit (four whole-run sims 33–40 s, every test passed, whole runner ~2.5× slow; this PR touches none of them); the one allowed re-run was green; logged as a CI-margin item in deferred-work (not a flaky label). Merged master (9.9) after, CI green on 76dfaf5.
+- Info (older behaviour): after a scene restart mid-flame a teammate already flaming isn't heard until their next flame_started.
+- Merged PR #78 with a merge commit (06dca5c).
