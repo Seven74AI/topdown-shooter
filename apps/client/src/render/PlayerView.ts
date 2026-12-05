@@ -1,7 +1,7 @@
 import { protectBlinkAlpha } from "./protectBlink";
 import { RING_ALPHA, RING_GAP_M, RING_WIDTH_M } from "./playerRing";
 import * as Phaser from "phaser";
-import type { PlayerState } from "@topdown/shared";
+import { TICK_RATE_HZ, type PlayerState } from "@topdown/shared";
 import { SLOT_COLORS } from "./playerColors";
 import { pulseAlpha, pulseScale } from "./pulse";
 import { ATLAS_CHARACTERS, SURVIVOR_FRAME, SURVIVOR_GUN_PLAIN, ensureAtlases, survivorFrameFor, survivorGunFrameFor, weaponHidesPack } from "./city/spriteAtlas";
@@ -15,6 +15,12 @@ import type { AnimatedLayerId } from "@topdown/shared";
 import { SURVIVOR_LAYERS, layerPose, type LayerPose } from "./city/survivorLayers";
 import type { SurvivorLayerPool } from "./SurvivorLayerPool";
 import { guardTextures } from "./city/canvasTexture";
+import { familyOf } from "./city/survivorPose";
+import { POSE_BAND, SurvivorPoseView, type PoseFrame } from "./SurvivorPoseView";
+import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
+import { SURV_POSE } from "./survivorPoseAnim";
+import { PULSE_PERIOD_MS } from "./pulse";
+import { reviverSideOf, wrapAngle, clockFlame, clockReset, clockRevive, clockSaw, newPoseClock, newPoseNow, poseAt, type PoseClock, type PoseInput, type PoseWeaponStats } from "./survivorPosePlan";
 
 /** Story 4.9: the survivor sprite (`survivor_body_a`), tinted for states (MULTIPLY). */
 const BODY_TINT = 0xffffff;
@@ -51,6 +57,21 @@ const shakeNoise = (n: number): number => {
   const h = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d);
   return (((h ^ (h >>> 15)) >>> 0) / 4294967296) - 0.5;
 };
+
+/**
+ * Story 9.3: what GameScene tells a view each frame for its pose (a reused object): the weapons' numbers, the swap
+ * time, whether this player's flame burns, and where their reviver is (NaN: none).
+ */
+export interface PoseContext {
+  weapons: Readonly<Record<string, PoseWeaponStats | undefined>> | null;
+  swapS: number;
+  flaming: boolean;
+  reviverX: number;
+  reviverY: number;
+  /** Review L3: the pose clock (ms): the scene clock minus the time spent paused (solo menu). */
+  poseMs: number;
+}
+const NO_POSE_CONTEXT: PoseContext = { weapons: null, swapS: 0.3, flaming: false, reviverX: Number.NaN, reviverY: Number.NaN, poseMs: 0 };
 
 /** Survivor seen from above (Story 4.9 sprite, facing its aim) on a slot-coloured ground ring. Units are meters. */
 export class PlayerView {
@@ -94,6 +115,30 @@ export class PlayerView {
   private readonly side: number;
   private readonly t0: number;
   private shakeN = 0;
+  /** Story 9.3: the pose pictures (null: today's body + gun only), this player's id, the event clock and the pose now. */
+  private poseTex: SurvivorPoseTextures | null = null;
+  private poseId = "";
+  readonly poseClock: PoseClock = newPoseClock();
+  private readonly poseNow = newPoseNow();
+  private readonly pose: SurvivorPoseView;
+  private posed = false;
+  private readonly poseFrame: PoseFrame = { playerId: "", x: 0, y: 0, face: 0, sway: 0, breath: 1, timeMs: 0, alpha: 1, tint: 0xffffff, depth: BODY_DEPTH, glow: 1, sheenStep: 0, walkM: 0, walkDir: 0, walk: 0 };
+  private readonly poseIn: { -readonly [K in keyof PoseInput]: PoseInput[K] } = { weapon: "", status: "alive", nowS: 0, timeMs: 0, stats: undefined, swapS: 0.3, downedLeftS: 99, reviverSide: 0, reviverAngle: 0, pulsePeriodS: PULSE_PERIOD_MS / 1000 };
+  /** WK-B: the drawn position last frame, the smoothed speed, distance walked, travel angle and the walk's fade. */
+  private lastX = Number.NaN;
+  private lastY = Number.NaN;
+  private lastT = 0;
+  private speed = 0;
+  private walkM = 0;
+  private walkDir = 0;
+  private walk = 0;
+  private lastStatus: PlayerState["status"] | null = null;
+  private needW0 = "";
+  private needW1 = "";
+  /** Review H1: this view's depth band (0–7, GameScene gives each view the lowest free one). */
+  poseBand = 0;
+  /** Review L2: the propeller's tint on the posed path (−1: the status block set it). */
+  private layerTint = -1;
 
   constructor(scene: Phaser.Scene, radiusM: number) {
     this.radiusM = radiusM;
@@ -119,6 +164,30 @@ export class PlayerView {
     this.plus.fillStyle(0x0b1a10, 0.8).fillRect(-h - 0.03, -t - 0.03, 2 * h + 0.06, 2 * t + 0.06).fillRect(-t - 0.03, -h - 0.03, 2 * t + 0.06, 2 * h + 0.06);
     this.plus.fillStyle(HEAL_PLUS_COLOR, 1).fillRect(-h, -t, 2 * h, 2 * t).fillRect(-t, -h, 2 * t, 2 * h);
     this.plusOffM = radiusM + RING_GAP_M + h;
+    this.pose = new SurvivorPoseView(scene, radiusM);
+  }
+
+  /** Story 9.3: draw this survivor from its pose pictures (player `id`) once they landed. */
+  setPoseTextures(tex: SurvivorPoseTextures | null, id: string): void {
+    this.poseTex = tex;
+    this.poseId = id;
+    this.poseFrame.playerId = id;
+    this.needW0 = "";
+    this.needW1 = "";
+  }
+
+  /** Story 9.3: the same, only when it changed (GameScene calls it every frame). */
+  setPoseTexturesOnce(tex: SurvivorPoseTextures, id: string): void {
+    if (tex !== this.poseTex || id !== this.poseId) this.setPoseTextures(tex, id);
+  }
+
+  /** Story 9.3 (tests): the pose sprites. */
+  get poseView(): SurvivorPoseView {
+    return this.pose;
+  }
+  /** Story 9.3: the pose pictures are drawn this frame (not today's body + gun). */
+  get posing(): boolean {
+    return this.posed;
   }
 
   /**
@@ -233,7 +302,7 @@ export class PlayerView {
   }
 
   /** Reads the player (never writes it) and draws it at the interpolated position; `timeMs` drives the downed pulse. */
-  update(p: PlayerState, alpha: number, timeMs: number, sawRunning = false): void {
+  update(p: PlayerState, alpha: number, timeMs: number, sawRunning = false, ctx: PoseContext = NO_POSE_CONTEXT): void {
     this.x = lerp(p.prevX, p.x, alpha);
     this.y = lerp(p.prevY, p.y, alpha);
     this.ring.setPosition(this.x, this.y);
@@ -289,6 +358,7 @@ export class PlayerView {
       this.body.setTint(tint).setVisible(shown);
       this.gun.setTint(tint).setVisible(shown && this.bodyKey !== null);
       this.layer?.img.setTint(tint).setVisible(shown);
+      this.layerTint = -1;
       this.ring.setVisible(shown).setScale(1).setAlpha(1);
     }
     if (this.layer) {
@@ -308,7 +378,125 @@ export class PlayerView {
       this.gun.setAlpha(blink); // Story 7.9 review M1: the gun blinks with the body
       this.layer?.img.setAlpha(blink);
     }
+    // Story 9.3: the pose pictures, once landed, replace today's body + gun (which stay as the fallback)
+    const posed = this.updatePose(p, weapon, bx, by, br, t, anim, timeMs, running, slowed, ctx);
+    if (posed !== this.posed) {
+      this.posed = posed;
+      this.shownStatus = null; // the fallback's tint / visibility are put back at the next update
+      this.layerTint = -1;
+      if (!posed) {
+        this.body.setAlpha(this.shownBlink);
+        this.layer?.img.setDepth(this.body.depth + LAYER_DEPTH_STEP);
+      }
+    }
+    if (posed) {
+      // the body stays (alpha 0) for the wall silhouette (designer pick C copies its picture); the gun goes
+      this.body.setAlpha(0);
+      if (this.gun.visible) this.gun.setVisible(false);
+      if (this.bodySheen.visible) this.bodySheen.setVisible(false);
+      if (this.gunSheen.visible) this.gunSheen.setVisible(false);
+      if (this.gunGlow.visible) this.gunGlow.setVisible(false);
+      if (this.layer) {
+        // review L2: the pose replaces the downed tint on the head, so its propeller too (slowed keeps its green)
+        const lt = slowed ? SLOWED_TINT : BODY_TINT;
+        if (this.layerTint !== lt) {
+          this.layerTint = lt;
+          this.layer.img.setTint(lt);
+        }
+        const h = this.pose.headAt;
+        const [ax, ay] = SURVIVOR_LAYERS[this.layer.id].anchorR;
+        const c = Math.cos(h.rotation);
+        const sn = Math.sin(h.rotation);
+        const sc = this.radiusM * h.scale;
+        this.layer.img.setPosition(h.x + (ax * c - ay * sn) * sc, h.y + (ax * sn + ay * c) * sc).setRotation(h.rotation - Math.atan2(p.facingY, p.facingX) + this.layerAt.rotation);
+        const ld = this.pose.headDepth + LAYER_DEPTH_STEP * 0.01; // between the head and the glow above it (DZ apart)
+        if (this.layer.img.depth !== ld) this.layer.img.setDepth(ld);
+      }
+      return;
+    }
     this.relit(p, bx, by, rotation, sx, sy, t, anim); // review L4: after the blink, so the sheen and glow take this frame's alpha
+  }
+
+  /** Story 9.3: the pose this frame (event clock + state → `poseAt`), drawn by the pose view. False: not ready / out. */
+  private updatePose(p: PlayerState, weapon: string, bx: number, by: number, br: number, t: number, anim: typeof SURV_ANIM, timeMs: number, running: boolean, slowed: boolean, ctx: PoseContext): boolean {
+    const tex = this.poseTex;
+    // WK-B: the step clock on the drawn (interpolated) position
+    const dt = this.lastT > 0 ? Math.min(0.1, Math.max(0, (timeMs - this.lastT) / 1000)) : 0;
+    this.lastT = timeMs;
+    if (!Number.isNaN(this.lastX) && dt > 0) {
+      const dx = this.x - this.lastX;
+      const dy = this.y - this.lastY;
+      const d = Math.hypot(dx, dy);
+      if (d < 2) {
+        // (a jump: a respawn or a correction, not a step)
+        const v = d / dt;
+        this.speed += (v - this.speed) * Math.min(1, dt * SURV_POSE.speedSmooth);
+        this.walkM += d;
+        if (d > 1e-4) this.walkDir = wrapAngle(Math.atan2(dy, dx) - Math.atan2(p.facingY, p.facingX)); // review M1: across ±π
+      }
+    }
+    this.lastX = this.x;
+    this.lastY = this.y;
+    const moving = p.status === "alive" && this.speed > SURV_POSE.walkMinMps ? 1 : 0;
+    this.walk += (moving - this.walk) * Math.min(1, dt * SURV_POSE.walkFade);
+    if (!tex || p.status === "out") {
+      this.pose.hide();
+      return false;
+    }
+    // the families this player owns are baked (once per look)
+    const w0 = p.loadout.slots[0]?.weapon ?? "";
+    const w1 = p.loadout.slots[1]?.weapon ?? "";
+    if (w0 !== this.needW0) {
+      this.needW0 = w0;
+      if (w0) tex.need(this.poseId, familyOf(w0));
+    }
+    if (w1 !== this.needW1) {
+      this.needW1 = w1;
+      if (w1) tex.need(this.poseId, familyOf(w1));
+    }
+    const nowS = ctx.poseMs / 1000; // review L3: the pose clock stops while solo is paused
+    const c = this.poseClock;
+    if (p.status !== this.lastStatus) {
+      if (this.lastStatus === "downed" && p.status === "alive") clockReset(c); // Q5: revive cuts straight to the hold (a running reload resumes, review L4)
+      this.lastStatus = p.status;
+    }
+    clockFlame(c, ctx.flaming && p.status === "alive", nowS);
+    clockSaw(c, running, nowS);
+    const hasReviver = p.status === "downed" && !Number.isNaN(ctx.reviverX);
+    clockRevive(c, hasReviver, nowS);
+    const i = this.poseIn;
+    i.weapon = weapon;
+    i.status = p.status;
+    i.nowS = nowS;
+    i.timeMs = timeMs;
+    i.stats = ctx.weapons?.[weapon];
+    i.swapS = ctx.swapS;
+    i.downedLeftS = p.downedTicksLeft / TICK_RATE_HZ;
+    if (hasReviver) {
+      // review L5: drawn positions on both sides, and a side that only switches past the hysteresis
+      const a = wrapAngle(Math.atan2(ctx.reviverY - this.y, ctx.reviverX - this.x) - Math.atan2(p.facingY, p.facingX));
+      i.reviverSide = reviverSideOf(i.reviverSide, a);
+      i.reviverAngle = a;
+    } else {
+      i.reviverSide = 0;
+      i.reviverAngle = 0;
+    }
+    const pose = poseAt(c, i, this.poseNow);
+    const f = this.poseFrame;
+    f.x = bx;
+    f.y = by;
+    f.face = Math.atan2(p.facingY, p.facingX) + sway(anim, t) * (1 + (SURV_POSE.walkSwayK - 1) * this.walk);
+    f.breath = br;
+    f.timeMs = timeMs;
+    f.alpha = this.shownBlink;
+    f.tint = slowed ? SLOWED_TINT : BODY_TINT;
+    f.depth = this.body.depth + POSE_BAND * this.poseBand; // review H1: one band per survivor view
+    f.glow = glowPulse(anim, t);
+    f.sheenStep = sheenStep(t);
+    f.walkM = this.walkM;
+    f.walkDir = this.walkDir;
+    f.walk = this.walk;
+    return this.pose.update(tex, p, weapon, pose, f);
   }
 
   /**
@@ -354,6 +542,7 @@ export class PlayerView {
     this.gunSheen.destroy();
     this.gunGlow.destroy();
     this.plus.destroy();
+    this.pose.destroy();
     if (this.layer) this.layer.pool.release(this.layer.id, this.layer.img);
     this.layer = null;
   }

@@ -21,6 +21,8 @@ import { ensureEventTextures } from "../render/city/eventArt";
 import { ensureLootBagTextures } from "../render/city/lootBagAtlas";
 import { loadBalance } from "@topdown/shared";
 import { SurvivorLayerPool } from "../render/SurvivorLayerPool";
+import { SurvivorPoseTextures } from "../render/SurvivorPoseTextures";
+import { FAMILIES } from "../render/city/survivorPose";
 import { WEAPON_ART, WEAPON_ICON_ART, tierMarkUrl, weaponIconUrl } from "../render/city/weaponArt";
 
 /** One reviewable picture: where it lives in the game and its pixels as a PNG data URL. */
@@ -55,6 +57,11 @@ export async function collectAssets(): Promise<Asset[]> {
           pumpBuildingsAtlas(Infinity, Infinity); // the relit pictures, all of them, before the frames are cut
           ensureCharacterSheets(this, { worker: false }); // Story 9.13: the relit characters (walk loops, glow, sheen, veins), baked on the spot
           pumpCharacters(Infinity, Infinity);
+          // Story 9.3: the pose pictures (the shared kit, the default look's base and every family), baked on the spot
+          const poses = new SurvivorPoseTextures(this);
+          poses.setLook("gallery", "", 1);
+          for (const fam of FAMILIES) poses.need("gallery", fam);
+          for (let i = 0; i < 40 && pumpCharacters(Infinity, Infinity); i++);
           ensureBuildIcons(this);
           ensureBlastFxAtlas(this);
           ensureBossTextures(this);
