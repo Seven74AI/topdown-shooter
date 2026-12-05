@@ -283,3 +283,30 @@ duplicated arm.
 - A real phone or GPU.
 - Online play in a browser (L1 / L3 are from reading the code).
 - Blood clearing at a real wave end in the browser (only the unit test).
+
+### Review fixes (builder, 2026-12-05)
+
+One minimal commit per finding on `story-9-5`:
+
+- **M1** (9206bc5): `PiecePool.update` also places a thrown piece while it is still in the air (`air === 1`), so after a
+  frame gap it lands on the next frame: depth 4.42, shadow hidden, smear, landing hook. New unit test
+  (`zombieGore.test.ts`): 6 blast pieces mid-flight, then `nowMs` jumps 3 s; 0 flying, 6 landed, 6 smears, no
+  shadow. It fails before the fix (6 still flying). Browser (Chromium, solo dev build on port 5397, stopped by PID):
+  axe, shotgun, launcher and Brute kills; 12 flying at 120 ms; `loop.sleep()` 3 s, `wake()`, 1.5 s later
+  `flyingCount` 0. Before the fix it stayed at 12.
+- **L1** (73f9857): online, a nameless kill inside a live fire dies burnt. `ZombieView.fireKill` sets the slot's
+  burning flag before `burnt` / `killed`, using `FxView.fireAt`: `circleInFire` on the mirrored street fires or
+  `ClientStatusSources.inMolotov` on the client's molotov zones. The test runs on the zombie's own radius. `GameScene`
+  makes the closure once at scene start; it is null offline, where the names are there. Tests: `zombieDeath.test.ts`
+  (named / away / offline → not burnt; inside → `"fire"`) and `gunfireViews.test.ts` (FxView asks first, with both
+  looks). Not tried online in a browser.
+- **L2** (13c2409): the texture-failure injection records each failure's canvas size. The kept notes' `w×h` must equal
+  the last thrown sizes in order, with a liveness check of more than 5 distinct sizes. Dropping the 210th note now
+  fails the test; the count check alone passed it.
+- **L3**: accepted as is, per the main session. Online, a burning zombie killed by a turret or a trap shows burnt;
+  it is cosmetic.
+- **N1** (6f0ae77): the dead `|| isBlastWeapon(...)` clause and the unused export are gone.
+- **N2** (e1a1b04): `goreBlood` throws `round(killDrops × more) − killDrops` extra drops: 9 / 8 / 8 in all for
+  saw / shotgun / blast, as the page does. With Blood only: shotgun × 1 and blast × 1.3, and no axe stump spurts.
+  `gore` is passed through `GoreBlood`. Test in `gunfireViews.test.ts`: [9, 8, 8, 9] with gore, [9, 6, 8, 6] without.
+- **N3** (a50e0b9): the `playerSettings.ts` comment lists only `filmGrain` as not shown.
