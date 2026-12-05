@@ -2706,6 +2706,7 @@ export class GameScene extends Phaser.Scene {
       this.blackoutNow = on;
       for (const v of this.playerViews.values()) v.setAboveDark(on);
       this.heliView?.setAboveDark(on); // Story 9.2 (Q9): the pad ring and the heli shadow under the survivors in the dark
+      this.crewView?.setAboveDark(on); // review L1: and the crew chief's shadow
       if (!on) this.flashLights?.clear();
     }
     const plan = this.darknessPlan;

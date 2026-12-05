@@ -1,5 +1,6 @@
 import type * as Phaser from "phaser";
-import { aboveDarkness } from "./darkness/aboveDark";
+import { ABOVE_DARK, aboveDarkness } from "./darkness/aboveDark";
+import { DARK_SHADOW_DZ, SHADOW_DEPTH } from "./HeliView";
 import { createCrewPose, crewPose, type CrewPose } from "./crewPose";
 import { ATLAS_CREW, CREW_ARM, CREW_ARM_ORIGIN_PX, CREW_BODY, CREW_PX, CREW_PX_PER_R, CREW_R_M, ensureCrewAtlas, pumpCrewRelight } from "./city/crewArt";
 import { guardTextures } from "./city/canvasTexture";
@@ -28,10 +29,16 @@ export class CrewView {
   constructor(scene: Phaser.Scene, private readonly padX: number, private readonly padY: number) {
     guardTextures("ensureCrewAtlas", () => ensureCrewAtlas(scene));
     const side = (CREW_PX / CREW_PX_PER_R) * CREW_R_M;
-    this.shadow = aboveDarkness(scene.add.graphics(), "pickup").setVisible(false);
+    // review L1 (Q9): the contact shadow lies on the ground, under the people (with the heli's shadow)
+    this.shadow = scene.add.graphics().setDepth(SHADOW_DEPTH).setVisible(false);
     this.shadow.fillStyle(0x000000, SHADOW.a).fillEllipse(SHADOW.dx, SHADOW.dy, SHADOW.rx * 2, SHADOW.ry * 2);
     this.arm = aboveDarkness(scene.add.image(0, 0, ATLAS_CREW, CREW_ARM).setOrigin(CREW_ARM_ORIGIN_PX / CREW_PX, 0.5).setDisplaySize(side, side), "pickup").setVisible(false);
     this.body = aboveDarkness(scene.add.image(0, 0, ATLAS_CREW, CREW_BODY).setDisplaySize(side, side), "pickup").setVisible(false);
+  }
+
+  /** Story 9.2 review L1: in a blackout the shadow moves above the darkness, still under the survivors. */
+  setAboveDark(on: boolean): void {
+    this.shadow.setDepth(on ? ABOVE_DARK.pad + DARK_SHADOW_DZ : SHADOW_DEPTH);
   }
 
   /** See `crewPose` for the inputs. */

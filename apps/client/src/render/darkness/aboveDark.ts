@@ -9,6 +9,12 @@ export const DARKNESS_DEPTH = 11.7;
 
 /** Named depth slots above the darkness, below the rain (11.8), vignette (11.9) and build UI (≥ 12). */
 export const ABOVE_DARK = {
+  /**
+   * Story 9.2 (Q9, review L2): the helicopter pad ring and, just over it, the helicopter's and the crew chief's ground
+   * shadows: markers on the ground, so the lowest slot, under everything standing on it in the dark (eyes, the boss and
+   * its telegraphs, the survivors).
+   */
+  pad: 11.703,
   /** Rain sparkles inside beams and floodlight pools (6.3). */
   sparkle: 11.705,
   /**
@@ -22,11 +28,6 @@ export const ABOVE_DARK = {
   boss: 11.72,
   /** Every boss telegraph (6.5–6.7). */
   telegraph: 11.73,
-  /**
-   * Story 9.2 (Q9): the helicopter pad ring and, just over it, the helicopter's ground shadow: markers on the ground,
-   * under the survivors in the dark.
-   */
-  pad: 11.735,
   /** Survivors: body, slot ring, name (6.3). */
   teammate: 11.74,
   /** Pick-ups: the supply crate, the survivor NPC (6.9, 6.10). */
