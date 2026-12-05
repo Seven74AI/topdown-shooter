@@ -16,7 +16,6 @@ import {
   goreDeathAt,
   goreFlights,
   halvesAt,
-  isBlastWeapon,
   isHeavy,
   killKindOf,
   newFlight,
@@ -352,7 +351,7 @@ export class ZombieDeathView {
     const x = this.x[e] as number;
     const y = this.y[e] as number;
     const r = this.r[e] as number;
-    if (kind === "plain" && (this.weapon[e] === "" || isBlastWeapon(this.weapon[e] as string))) {
+    if (kind === "plain" && this.weapon[e] === "") {
       for (let k = 0; k < this.blasts; k++) {
         const dx = x - (this.blastX[k] as number);
         const dy = y - (this.blastY[k] as number);

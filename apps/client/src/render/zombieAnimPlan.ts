@@ -186,8 +186,6 @@ const FIRE_WEAPONS: ReadonlySet<string> = new Set(["flamethrower", "gas_torch", 
 const BLAST_WEAPONS: ReadonlySet<string> = new Set(["grenade_launcher", "grenades", "hand_grenade", "mine", "gas_leak", "bloater_blast"]);
 /** Guns and blades: a burning zombie they finish dies by them, not by the fire. */
 const HAND_WEAPONS: ReadonlySet<string> = new Set(["pistol", "smg", "hunting_rifle", "assault_rifle", "machete", "turret"]);
-/** Weapons with a known plain death (a gun's or a light blade's kill near a blast stays plain). */
-export const isBlastWeapon = (w: string): boolean => BLAST_WEAPONS.has(w);
 /** The kill kind of `weapon` (`burning`: the zombie was on fire when it died). `""` = no name (online consumables, hazards). */
 export function killKindOf(weapon: string, burning: boolean): KillKind {
   if (weapon === "fire_axe") return "axe";
