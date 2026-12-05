@@ -41,6 +41,8 @@ try {
 let server: { listen(): Promise<unknown>; close(): Promise<void>; resolvedUrls: { local: string[] } | null } | null = null;
 let browser: Browser | null = null;
 let page: Page | null = null;
+/** Re-review 2 N1: set by the second boot step; every later test checks it first, so a failed boot reads as one. */
+let booted = false;
 
 const STEP = (state: { voting: boolean; extracting: boolean }) => `(async (st) => {
   const hud = window.__game.scene.getScene("Hud");
@@ -78,10 +80,6 @@ describe.skipIf(!pw)("Story 9.7g (G3): the evac vote hides the in-play HUD excep
       return;
     }
     page = await browser.newPage({ viewport: { width: 800, height: 360 } });
-    await page.goto((server!.resolvedUrls!.local[0] as string) + "?solo");
-    await page.waitForFunction(`window.__game && window.__game.scene.isActive("Game") && window.__game.scene.isActive("Hud")`, undefined, { timeout: 60_000 });
-    await page.waitForTimeout(2500);
-    await page.evaluate(`window.__game.scene.pause("Game")`, undefined); // the test owns the HUD model from here
   }, 90_000);
   afterAll(async () => {
     await page?.close();
@@ -89,8 +87,27 @@ describe.skipIf(!pw)("Story 9.7g (G3): the evac vote hides the in-play HUD excep
     await server?.close();
   });
 
+  // The solo boot is two steps of its own, not a hook: on a loaded CI shard it took ~30 s inside beforeAll, over the
+  // 30 s limit on time outside the tests (docs/ci.md: "move that setup into the steps it serves"); as one step it
+  // still took 27.9 s (re-review 2 M1), so the page load and the HUD settling are separate steps.
+  it("boot 1: a solo run opens and its Game scene runs", async (ctx) => {
+    if (!page) return ctx.skip();
+    await page.goto((server!.resolvedUrls!.local[0] as string) + "?solo");
+    await page.waitForFunction(`!!(window.__game && window.__game.scene.isActive("Game"))`, undefined, { timeout: 60_000 });
+  }, 90_000);
+  it("boot 2: the HUD is up and has drawn its frames; Game paused (the test owns the HUD model from here)", async (ctx) => {
+    if (!page) return ctx.skip();
+    await page.waitForFunction(`(() => { const g = window.__game; const h = g && g.scene.isActive("Hud") && g.scene.getScene("Hud"); return !!h && h.voteKeep.length > 0 && h.names.length > 0; })()`, undefined, { timeout: 60_000 });
+    // the HUD's own update has run: 5 game frames after it came up (replaces a fixed 2.5 s wait; on CI this step took 17.0 s with 30 frames, 9.5 s with 5)
+    const from = (await page.evaluate(`window.__game.loop.frame`, undefined)) as number;
+    await page.waitForFunction(`window.__game.loop.frame >= ${from + 5}`, undefined, { timeout: 30_000 });
+    await page.evaluate(`window.__game.scene.pause("Game")`, undefined);
+    expect(await page.evaluate(`window.__game.scene.isActive("Hud")`, undefined)).toBe(true);
+    booted = true;
+  }, 60_000);
   it("vote: every HUD object but ☰ and the name tags is hidden; Stay brings them all back", async (ctx) => {
     if (!page) return ctx.skip();
+    expect(booted, "the solo run never booted: see the two boot steps above").toBe(true);
     const before = (await page.evaluate(STEP({ voting: false, extracting: false }), undefined)) as Step;
     expect(before.hidden).toEqual([]);
     const vote = (await page.evaluate(STEP({ voting: true, extracting: false }), undefined)) as Step;
@@ -106,6 +123,7 @@ describe.skipIf(!pw)("Story 9.7g (G3): the evac vote hides the in-play HUD excep
 
   it("vote → Extract: the extraction brings the HUD back (its own 6.11 / 12.2 rules apply from there)", async (ctx) => {
     if (!page) return ctx.skip();
+    expect(booted, "the solo run never booted: see the two boot steps above").toBe(true);
     const vote = (await page.evaluate(STEP({ voting: true, extracting: false }), undefined)) as Step;
     expect(vote.shown).toEqual([]);
     const extract = (await page.evaluate(STEP({ voting: true, extracting: true }), undefined)) as Step;
