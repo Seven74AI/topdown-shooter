@@ -42,6 +42,11 @@ unchanged by the take (the bake is a static texture).
 A full re-bake (base + overlay + light) is in master's class. The run-start bake is +40–75 ms at 1× (patterns made on
 the first bake).
 
+**Since re-review R1-M1 (commit 86a0622):** the change frame composites the old base with the new stage's overlay, light
+and dynamic parts and uploads it (master's stage-change work: 53–92 ms at 1×, 396–485 ms at 4×), so every new solid is on
+screen at once; the new ground then bakes in slices (median ~3 ms at 1×, the composite's overlay step up to ~55 ms), and
+the upload runs alone (14–17 ms at 1×, 68–81 ms at 4×). The table below is the M3 version (before R1-M1).
+
 **Stage change, sliced (review M3, B13; `docs/art/9-2/game/sliceBake.cjs`, dev build, load 1.1–2.6).** The take's new
 base is baked in ~100–125 steps over frames (2 ms a frame + at most one step) into a back buffer; the old tile stays
 shown until the last step, then the overlay + light run in one frame, as on master's stage change.

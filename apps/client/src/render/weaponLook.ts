@@ -9,6 +9,8 @@ const FIRE_SFX: Readonly<Record<string, SfxName>> = {
   shotgun: "weapon_shotgun_fire",
   assault_rifle: "weapon_assault_rifle_fire",
   grenade_launcher: "weapon_grenade_launch", // Story 5.5
+  smg: "weapon_smg_fire", // Story 9.10: every gun its own shot (the procedural fallback is the Pistol's)
+  hunting_rifle: "weapon_hunting_rifle_fire",
 };
 /** Muzzle flash size (× the plain flash): the Shotgun's blast is big, the rifle's a little bigger than a pistol's. */
 const MUZZLE_SCALE: Readonly<Record<string, number>> = { shotgun: 1.6, assault_rifle: 1.25, grenade_launcher: 1.4 };
@@ -46,3 +48,6 @@ export const swingLookFor = (weapon: string): SwingLook => SWING_LOOK[weapon] ??
 const SWING_SFX: Readonly<Record<string, SfxName | null>> = { fire_axe: "weapon_axe_swing", chainsaw: null };
 /** The local swing sound (null: the Chainsaw's rev loop instead). */
 export const swingSfxFor = (weapon: string): SfxName | null => (weapon in SWING_SFX ? (SWING_SFX[weapon] ?? null) : "weapon_machete_swing");
+/** Story 9.10: the sound of a swing that hit (played alone: the Machete's hit recording contains its swing). */
+const HIT_SFX: Readonly<Record<string, SfxName>> = { machete: "weapon_machete_hit", fire_axe: "weapon_axe_hit" };
+export const meleeHitSfxFor = (weapon: string): SfxName | null => HIT_SFX[weapon] ?? null;

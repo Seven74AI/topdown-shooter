@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOWNTOWN_MAP, EVENT_KINDS, EVENT_PHASE, createWorld, loadBalance, type SimEvent } from "@topdown/shared";
-import { createEventCue, createEventMarkerLook, eventCue, eventMarkerLook } from "./eventMarkers";
+import { createEventCue, createEventMarkerLook, eventCue, eventMarkerLook, eventSoundAt } from "./eventMarkers";
 import { mirrorSpecialEvent } from "../net/mirrorEvent";
 import { fakeState } from "../net/fakeRoom";
 
@@ -70,5 +70,19 @@ describe("Story 6.8 event markers (AC 12, F1, D10)", () => {
     expect(eventCue(tr("stampede", 2.9), balance, cue)).toMatchObject({ banner: "STAMPEDE!", sound: "event_stampede_rumble", alarm: null });
     expect(eventCue(tr("stampede", 3.5), balance, cue)).toMatchObject({ banner: null, sound: null, alarm: null });
     expect(eventCue({ type: "event.ended", kind: "car_alarm", outcome: "done" }, balance, cue).alarm).toBe("stop");
+  });
+});
+
+describe("Story 9.10 review L3: a phase change's sound has a place", () => {
+  it("the survivor's thank-you where the survivor stands; the crate at the event's place", () => {
+    const w = createWorld({ balance: loadBalance(), seed: 1, map: DOWNTOWN_MAP, systems: { waves: () => {} } });
+    const sp = w.special as unknown as { active: { x: number; y: number }; survivor: { x: number; y: number } };
+    sp.active.x = 40;
+    sp.active.y = 12;
+    sp.survivor.x = 7;
+    sp.survivor.y = 30;
+    const out = { x: 0, y: 0 };
+    expect(eventSoundAt("survivor", w.special, out)).toEqual({ x: 7, y: 30 });
+    expect(eventSoundAt("supply_drop", w.special, out)).toEqual({ x: 40, y: 12 });
   });
 });

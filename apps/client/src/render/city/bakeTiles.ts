@@ -42,8 +42,6 @@ export function bakeTiles(
   glowK = 1,
 ): { baseKey: string; baseRedrawn: boolean } {
   const s = bakePxPerM / MAP_PX_PER_M;
-  const mapW = cs.map.widthM * MAP_PX_PER_M;
-  const mapH = cs.map.heightM * MAP_PX_PER_M;
   const take = paint === REAL && takeApplies(cs);
   if (take) paint = TAKE;
   const bk = take ? downtownBaseKey(cs) : baseKey(cs);
@@ -60,21 +58,55 @@ export function bakeTiles(
       b.setTransform(s, 0, 0, s, -t.x * bakePxPerM, -t.y * bakePxPerM);
       paint.base(b, s, cs, bd);
     }
-    const g = t.canvas.getContext("2d") as Ctx;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, t.canvas.width, t.canvas.height);
-    g.drawImage(t.base as unknown as CanvasImageSource, 0, 0);
-    g.setTransform(s, 0, 0, s, -t.x * bakePxPerM, -t.y * bakePxPerM);
-    paint.overlay(g, s, cs, bd);
-    g.globalCompositeOperation = "multiply";
-    g.drawImage(light, 0, 0, mapW, mapH);
-    if (glowK > 0) {
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = Math.min(1, glowK);
-      g.drawImage(glow, 0, 0, mapW, mapH);
-      g.globalAlpha = 1;
-    }
-    g.globalCompositeOperation = "source-over";
+    const it = compositeSteps(t, cs, bakePxPerM, light, glow, paint.overlay, glowK);
+    while (!it.next().done);
   }
   return { baseKey: bk, baseRedrawn: redrawBase };
+}
+
+/** The overlay painter `bakeTiles` uses for a scene (the take's on Downtown with its materials, else today's). */
+export function overlayPainterOf(cs: CityScene): Draw {
+  return takeApplies(cs) ? TAKE.overlay : REAL.overlay;
+}
+
+/**
+ * One tile's composite onto its texture canvas (the base, the overlay, the lightmap multiplied, the glow added), as
+ * resumable steps: Story 9.2 re-review (the sliced stage change composites over frames, the old texture still shown,
+ * then uploads in a frame of its own). `bakeTiles` runs it to the end in one go.
+ */
+export function* compositeSteps(
+  t: BakeTile,
+  cs: CityScene,
+  bakePxPerM: number,
+  light: CanvasImageSource,
+  glow: CanvasImageSource,
+  overlay: Draw,
+  glowK = 1,
+): Generator<void, void, void> {
+  const s = bakePxPerM / MAP_PX_PER_M;
+  const mapW = cs.map.widthM * MAP_PX_PER_M;
+  const mapH = cs.map.heightM * MAP_PX_PER_M;
+  const x0 = t.x * MAP_PX_PER_M;
+  const y0 = t.y * MAP_PX_PER_M;
+  const bd = { x0: x0 - CULL_MARGIN_PX, y0: y0 - CULL_MARGIN_PX, x1: x0 + t.canvas.width / s + CULL_MARGIN_PX, y1: y0 + t.canvas.height / s + CULL_MARGIN_PX };
+  const g = t.canvas.getContext("2d") as Ctx;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = "source-over";
+  g.globalAlpha = 1;
+  g.clearRect(0, 0, t.canvas.width, t.canvas.height);
+  g.drawImage(t.base as unknown as CanvasImageSource, 0, 0);
+  yield;
+  g.setTransform(s, 0, 0, s, -t.x * bakePxPerM, -t.y * bakePxPerM);
+  overlay(g, s, cs, bd);
+  yield;
+  g.globalCompositeOperation = "multiply";
+  g.drawImage(light, 0, 0, mapW, mapH);
+  yield;
+  if (glowK > 0) {
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = Math.min(1, glowK);
+    g.drawImage(glow, 0, 0, mapW, mapH);
+    g.globalAlpha = 1;
+  }
+  g.globalCompositeOperation = "source-over";
 }

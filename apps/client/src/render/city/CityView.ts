@@ -23,7 +23,7 @@ import { BARRIER_LAMPS, blinkerSpots, drawGlow, drawLightmap, policePieces, rele
 import { PoliceLineView } from "./PoliceLineView";
 import { POLICE_DRUM, type PolicePiece } from "./streetPropsFrames";
 import { standDepth } from "../barricadeLook";
-import { bakeTiles } from "./bakeTiles";
+import { bakeTiles, compositeSteps, overlayPainterOf } from "./bakeTiles";
 import { LAMP, LAMP_GLOW, nightAt } from "./palette";
 import { ATLAS_FX, FX_GLOW, FX_LAMP_DARK, FX_VIGNETTE, ensureAtlases, type AtlasCanvas } from "./spriteAtlas";
 import { hash } from "./spriteArt";
@@ -142,6 +142,9 @@ export class CityView {
   /** Story 9.2 review M3: the sliced stage bake, and the base key it is baking. */
   readonly slicer = new SlicedBake();
   private pendingBaseKey: string | null = null;
+  /** Re-review: the scene a sliced change bakes, and the key waiting for its upload frame (−1: none). */
+  private pendingScene: CityScene | null = null;
+  private uploadKey = -1;
   /** A sliced job was cut short: its back buffers' canvas state is unknown (`backSteps` resets it). */
   private backDirty = false;
   private stage = 1;
@@ -253,6 +256,8 @@ export class CityView {
     resetTakeCache(); // review M2: and no pattern made from the lost tiles
     if (this.slicer.active) this.backDirty = true;
     this.slicer.cancel(); // review M3: a half-baked back buffer is dropped; the next update bakes it all at once
+    this.uploadKey = -1;
+    this.pendingScene = null;
     this.shownBaseKey = null;
     this.shownKey = -1;
   }
@@ -316,8 +321,48 @@ export class CityView {
     const bk = downtownBaseKey(cs);
     if (bk === this.shownBaseKey) return false;
     this.pendingBaseKey = bk;
-    this.slicer.start({ key, steps: this.backSteps(cs) });
+    // re-review R1-M1 (A): the new walls and cover are solid now, so they go on screen now: the old base with the new
+    // stage's overlay (cars, rubble, cover, police lines), light and dynamic parts, composited and uploaded in this
+    // frame (exactly master's stage-change work); only the new ground then bakes over the next frames
+    const t0 = performance.now();
+    this.drawLights(cs);
+    const overlay = overlayPainterOf(cs);
+    const gk = glowK();
+    for (const t of this.tiles) {
+      const it = compositeSteps(t, cs, this.bakePxPerM, this.light, this.glow, overlay, gk);
+      while (!it.next().done);
+    }
+    this.finishStage(cs, t0);
+    this.shownKey = key;
+    this.slicer.start({ key, steps: this.stageSteps(cs) });
+    this.pendingScene = cs;
     return true;
+  }
+
+  /**
+   * A sliced stage change as steps: the new base into the back buffers, the swap, the light, then each tile's composite
+   * onto its texture canvas (re-review: sliced too; one step under Phaser's canvas renderer, which would draw a half
+   * composite). The texture keeps showing the old picture until `finishStage` uploads, in the next frame.
+   */
+  private *stageSteps(cs: CityScene): Generator<void, void, void> {
+    yield* this.backSteps(cs);
+    for (const t of this.tiles) {
+      const b = t.base;
+      t.base = t.back as HTMLCanvasElement;
+      t.back = b;
+    }
+    this.shownBaseKey = this.pendingBaseKey;
+    this.drawLights(cs);
+    yield;
+    const overlay = overlayPainterOf(cs);
+    const gk = glowK();
+    const whole = this.scene.sys.game.config.renderType === Phaser.CANVAS;
+    for (const t of this.tiles) {
+      const it = compositeSteps(t, cs, this.bakePxPerM, this.light, this.glow, overlay, gk);
+      if (whole) while (!it.next().done);
+      else yield* it;
+      yield;
+    }
   }
 
   /** The new base of every tile, into its back buffer, as steps (the transform and bounds `bakeTiles` uses). */
@@ -345,21 +390,26 @@ export class CityView {
 
   private readonly nowMs = (): number => performance.now();
 
-  /** Makes the back buffers draw what they hold so far (a 1-pixel read), so the slice pays for its own raster. */
+  /** Makes the canvases a sliced change draws on draw what they hold so far (a 1-pixel read), so the slice pays for
+   * its own raster. */
   private readonly flushBacks = (): void => {
-    for (const t of this.tiles) t.back?.getContext("2d")?.getImageData(0, 0, 1, 1);
+    for (const t of this.tiles) {
+      t.back?.getContext("2d")?.getImageData(0, 0, 1, 1);
+      t.base.getContext("2d")?.getImageData(0, 0, 1, 1);
+      t.canvas.getContext("2d")?.getImageData(0, 0, 1, 1);
+    }
   };
 
   showStage(world: Readonly<World>): void {
     const t0 = performance.now();
-    const o = world.obstacles;
-    const stage = o.stage;
-    this.stage = stage;
-    // Stories 6.2 / 6.4: the run's material and weather style, the power (all derived from synced state).
-    this.ruinsLook = ruinsLookAt(world);
-    this.collapseStyle = collapseStyleAt(world);
-    this.powerOut = isPowerOut(world);
     const cs = this.sceneOf(world);
+    this.drawLights(cs);
+    this.shownBaseKey = bakeTiles(this.tiles, cs, this.bakePxPerM, this.shownBaseKey, this.light, this.glow, undefined, glowK()).baseKey;
+    this.finishStage(cs, t0);
+  }
+
+  /** The lightmap and glow of a scene (8 px/m canvases, composited into the tiles). */
+  private drawLights(cs: CityScene): void {
     const ls = LIGHT_PX_PER_M / MAP_PX_PER_M;
     for (const [canvas, draw] of [
       [this.light, drawLightmap],
@@ -369,7 +419,20 @@ export class CityView {
       g.setTransform(ls, 0, 0, ls, 0, 0);
       draw(g, cs);
     }
-    this.shownBaseKey = bakeTiles(this.tiles, cs, this.bakePxPerM, this.shownBaseKey, this.light, this.glow, undefined, glowK()).baseKey;
+  }
+
+  /**
+   * The baked tiles are ready: upload them and set the stage's dynamic parts (blinkers, flicker glows, standing police
+   * lines, fires) and state. Story 9.2 re-review: the sliced stage change calls it in a frame of its own (the upload).
+   */
+  private finishStage(cs: CityScene, t0: number): void {
+    const stage = cs.stage;
+    this.stage = stage;
+    // Stories 6.2 / 6.4: the run's material and weather style, the power (all derived from synced state).
+    this.ruinsLook = cs.ruinsLook ?? 0;
+    this.collapseStyle = cs.collapseStyle ?? -1;
+    this.powerOut = !!cs.powerOut;
+    const o = { cover: cs.cover };
     for (const t of this.tiles) t.tex.refresh();
     const spots = blinkerSpots(cs);
     this.placeBlinkers(this.busBlink, spots.bus);
@@ -429,6 +492,18 @@ export class CityView {
     // Story 10.1 (B5): the Light glow setting re-bakes the overlay once on change (the cached tile base is kept).
     const fx = fxSettings(); // Story 9.6: the effects read their settings through fxQuality
     const key = staticKey(o.stage, o.version, world.decay.fires.length, lookKey(ruinsLookAt(world), collapseStyleAt(world))) * 4 + GLOW_KEY[fx.glow];
+    // re-review: a finished sliced change uploads in a frame of its own (no other bake work in it)
+    const nowMs = performance.now();
+    if (this.uploadKey >= 0 && this.pendingScene) {
+      // the new ground is composited: upload it (the stage's dynamic parts are already set since the change frame)
+      if (this.uploadKey === this.shownKey) {
+        for (const t of this.tiles) t.tex.refresh();
+        this.bakeMs = performance.now() - nowMs;
+        this.bakeCount++;
+      }
+      this.uploadKey = -1;
+      this.pendingScene = null;
+    }
     if (key !== this.shownKey && key !== this.slicer.key) {
       // Story 9.2 review M3: the take's stage change bakes over the next frames; anything else at once (as on master)
       if (this.slicer.active) this.backDirty = true; // replaced (below) or dropped
@@ -439,16 +514,7 @@ export class CityView {
       }
     }
     if (this.slicer.active && this.slicer.pump(SLICE_BUDGET_MS, this.nowMs, this.flushBacks)) {
-      // the last step landed: the new base becomes the tile's base (the old one the next back buffer), then the
-      // overlay, light and dynamic parts of the stage, in this frame, as on master
-      for (const t of this.tiles) {
-        const b = t.base;
-        t.base = t.back as HTMLCanvasElement;
-        t.back = b;
-      }
-      this.shownBaseKey = this.pendingBaseKey;
-      this.shownKey = key;
-      this.showStage(world);
+      this.uploadKey = this.slicer.lastKey; // the last step landed: the upload is next frame's first thing
     }
     this.clockS += dtS;
     const t = this.clockS;

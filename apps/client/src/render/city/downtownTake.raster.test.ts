@@ -9,6 +9,7 @@ import { burntCarsOf } from "./cityLook";
 import { MATERIAL_KEYS, makeMaterialTile, setMaterialCanvas, type Tile } from "./cityMaterials";
 import { downtownBase, downtownBaseKey, downtownOverlay, resetTakeCache, takeApplies } from "./downtownTake";
 import { drawLightmap, drawOverlay, hasBurned, mapBounds, type CityScene } from "./drawCity";
+import { compositeSteps, overlayPainterOf } from "./bakeTiles";
 import { DOWNTOWN_DRESSING, MAP_PX_PER_M } from "./dressing";
 import type { AtlasCanvas } from "./spriteAtlas";
 
@@ -106,6 +107,55 @@ describe("Story 9.2: Downtown in five decay states (DT-A)", () => {
     } finally {
       ag.putImageData(old, 0, 0);
       resetTakeCache();
+    }
+  });
+
+  it("re-review R1-M1: the change-frame picture (the old base + the new stage's overlay) draws every new collider", () => {
+    // what CityView composites and uploads in the frame the stage changes, before the new ground has baked
+    const ppm = 8;
+    const s = ppm / MAP_PX_PER_M;
+    const W = DOWNTOWN_MAP.widthM * ppm;
+    const H = DOWNTOWN_MAP.heightM * ppm;
+    const blank = make(W, H); // no light: the lightmap multiplied as white, no glow
+    const lg = blank.getContext("2d") as CanvasRenderingContext2D;
+    lg.fillStyle = "#fff";
+    lg.fillRect(0, 0, W, H);
+    const black = make(W, H);
+    for (const [from, to] of [
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+    ] as const) {
+      const oldCs = sceneOf(worldAt(from));
+      const newCs = sceneOf(worldAt(to));
+      const base = make(W, H);
+      const bg = base.getContext("2d") as CanvasRenderingContext2D;
+      bg.setTransform(s, 0, 0, s, 0, 0);
+      downtownBase(bg, s, oldCs, mapBounds(oldCs.map)); // the old stage's ground, still shown
+      const shot = (cs: CityScene): Uint8ClampedArray => {
+        const tile = { canvas: make(W, H), base, x: 0, y: 0 };
+        const it = compositeSteps(tile, cs, ppm, blank, black, overlayPainterOf(cs), 0);
+        while (!it.next().done);
+        return (tile.canvas.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, W, H).data;
+      };
+      const before = shot(oldCs);
+      const after = shot(newCs);
+      const had = new Set([...oldCs.walls, ...oldCs.cover].map((b) => `${b.name}@${b.minX},${b.minY}`));
+      const fresh = [...newCs.walls, ...newCs.cover].filter((b) => !had.has(`${b.name}@${b.minX},${b.minY}`));
+      for (const b of fresh) {
+        // the box's pixels changed: something new is drawn where the new collider is
+        let changed = 0;
+        let n = 0;
+        for (let y = Math.floor(b.minY * ppm); y < Math.ceil(b.maxY * ppm); y++)
+          for (let x = Math.floor(b.minX * ppm); x < Math.ceil(b.maxX * ppm); x++) {
+            const i = (y * W + x) * 4;
+            n++;
+            if (Math.abs((after[i] as number) - (before[i] as number)) + Math.abs((after[i + 1] as number) - (before[i + 1] as number)) > 12) changed++;
+          }
+        expect(changed / Math.max(1, n), `${from}→${to}: ${b.name} drawn in the change frame`).toBeGreaterThan(0.25);
+      }
+      if (to === 2 || to === 4) expect(fresh.length, `${from}→${to}: new colliders exist`).toBeGreaterThan(0);
     }
   });
 

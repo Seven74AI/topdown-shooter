@@ -22,7 +22,7 @@ vi.mock("../audio/placeholderSfx", () => ({
   carAlarmLoopPlaying: () => false,
   startCarAlarmLoop: () => {},
   stopCarAlarmLoop: () => {},
-  setCarAlarmPan: () => {},
+  setCarAlarmAt: () => {},
 }));
 
 import { createWorld, loadBalance, type World } from "@topdown/shared";

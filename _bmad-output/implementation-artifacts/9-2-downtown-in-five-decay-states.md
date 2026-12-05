@@ -348,3 +348,12 @@ Left as the review said: the tile seams from the approved `mat.ts`, the visual c
 - Real offline mid-download (see M1).
 - Master's absolute Slow 4G numbers on this box.
 - Motion (sweep, bank) not watched.
+
+### Re-review 1 fixes (builder, round 2 narrow)
+
+| Finding | Commit | Fix | Check |
+| --- | --- | --- | --- |
+| R1-M1 + the composite cut | 86a0622 | Plan A (main session's preferred): in the change frame the old base is composited with the NEW stage's overlay (cars, rubble, cover, police lines), light and dynamic parts and uploaded — master's stage-change work — so every new collider is drawn the frame it becomes solid. The new ground then bakes in 2 ms slices into the back buffer, the composite onto the texture canvas is sliced too (`bakeTiles › compositeSteps`; one step under Phaser's canvas renderer, which would draw a half composite), and the upload runs alone in the next frame. | raster test: the change-frame picture draws every new collider (stages 1→2 … 4→5); `sliceBake.cjs` (dev, load 0.9–1.3): change frame 53–92 ms at 1× / 396–485 ms at 4× (= master's stage change), new solids on screen with it; ground slices median 2.9–3.4 ms at 1× (p90 5.3–10.5, max 11–55: the composite's overlay step), 3.3–7.6 at 4× (max 47–311); the upload frame alone 14–17 ms at 1×, 68–81 ms at 4× (one 457 ms outlier at stage 5); the ground switch 1.8–2.6 s at 1×, 6.6–11 s at 4× (cosmetic only now); sliced = one-shot pixels (stages 2–5, diff 0) |
+| R1-L1 + nit | d5fc0fd | `HeliWet` (keyed on stage × wave: endless rotates the Collapse style per wave), no closure per frame; the members moved above `updateDarkness`'s doc comment | `heliWet.test.ts` (waves 10 / 11 / 15 at stage 5, Rain off, reset) |
+
+The deadline-bound option (B) was tried first and dropped: at 4× the base + composite work (~1 s) cannot fit in 0.5 s, so it made one 0.5–0.85 s frame (longer than master's) and still showed the solids 0.8–1.5 s late; A shows them in the change frame with no frame longer than master's.

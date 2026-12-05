@@ -63,3 +63,16 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
     mag in 1.08, charging handle 1.55, on target 1.95. Swap 0.3 s; revive cuts straight to the holding pose.
   - Helicopter (9.2): on the pad the searchlight holds on the boarding area; at lift-off a 160° hover turn in 1.4 s, then nose
     first (12.2's path and timing unchanged).
+- **9.10 review calls** (designer 2026-12-05, "ok" to the recommendations): **S1 a** Behemoth and special-event sounds keep a
+  50 % floor with distance (always heard, even across the map; the car alarm loop included). **S2 a** walkers and crawlers
+  you cannot see (fog, blackout) are heard within 12 m, quieter with distance (fight by ear in the dark). **S3 a**
+  teammates' gun sounds (≤ 2 voices per teammate, from where they stand) come as a small follow-up story (9.10a). **S4 b**
+  one-clip reloads that are longer than their clip (Hunting Rifle, flame weapons, AR) play the clip from the reload's start
+  and a short "ready" click when the reload ends; clips longer than the reload skip their head so the last sound lands at
+  the end (re-review RR1-1).
+- **Zombie attack / body-fall / gore sounds** (designer 2026-12-05, "you can use the sound you recommend"): no pick page;
+  the sound builder chooses its recommended CC0 recordings and builds them as Story 9.10b on the 9.4 / 9.5 moments. Music
+  (9.9) still gets a listening page.
+- **Adaptive music (9.9)** (designer 2026-12-05, "just build your recommendation"): no proposal page; the sound builder
+  chooses one Dead City style from CC0 / public-domain sources and builds it (build track, wave layers following zombies
+  alive 0 → 150, boss takeover, crossfades), then publishes a listening page of the result as a reference.
