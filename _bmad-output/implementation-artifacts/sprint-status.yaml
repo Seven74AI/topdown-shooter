@@ -225,7 +225,7 @@ development_status:
   9-7g-menus-p1: done  # 2026-11-29: PR #65 merged (c5aa965) after review + 2 narrow re-reviews; P1 + MF1-MF7 + G1 a + G3 HUD hidden in the vote (designer)
   9-8-ambience-and-audio-buses: done  # 2026-12-05: PR #67 merged (f02bff6) after review + 1 narrow re-review; real CC0 recordings (R1), 3 buses, Breakdown loop, rain beds, Music volume row
   9-8a-ios-silent-switch: done  # pauses on lock, back after a call; silent-switch part dropped (designer 2026-11-29: "we shouldn't say we are a media app")  # 2026-11-29: PR #66 merged (38b3128); scope cut by the designer to resume-after-call + suspend-on-lock (silent switch respected)
-  9-9-adaptive-music: backlog
+  9-9-adaptive-music: in-progress  # 2026-12-05: MU1 "Rust & Rain" built (designer: "just build your recommendation")
   9-10-weapon-and-zombie-sounds: done  # 2026-12-05: PR #70 merged after review + 2 narrow re-reviews; real CC0 recordings, voice limits, positional; S1 a S2 a S4 b (designer)
   9-10a-teammate-gun-sounds: done  # 2026-12-05: PR #75 merged after review (APPROVE) + L1 checked by the main session
   9-10b-attack-death-gore-sounds: done  # 2026-12-05: PR #76 merged after review + 2 narrow re-reviews (incl. a high) + main-session check; builder's recommended sounds (designer delegated)
