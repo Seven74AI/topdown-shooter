@@ -6,16 +6,21 @@ import { menuStep } from "./uiState";
 import { inRoom } from "./accountModel";
 
 describe("Story 10.1: the Settings rows (AC 1–3; B2, B16, B18)", () => {
-  it("AC 1: aim assist, screen shake, vibration, full speed, show performance, rain, fog detail, light glow and three volumes (Story 9.8: music) are shown", () => {
-    expect(shownKeys().sort()).toEqual(["aimAssist", "alwaysFullSpeed", "ambienceVolume", "batterySaver", "fog", "glow", "haptics", "musicVolume", "rain", "resolution", "screenShake", "sfxVolume", "showPerformance"].sort());
+  it("AC 1: aim assist, screen shake, vibration, full speed, show performance, rain, fog detail, light glow, gore (Story 9.5) and three volumes (Story 9.8: music) are shown", () => {
+    expect(shownKeys().sort()).toEqual(["aimAssist", "alwaysFullSpeed", "ambienceVolume", "batterySaver", "fog", "glow", "gore", "haptics", "musicVolume", "rain", "resolution", "screenShake", "sfxVolume", "showPerformance"].sort());
     for (const k of shownKeys()) expect(PLAYER_SETTINGS_DEFAULTS).toHaveProperty(k);
   });
-  it("B2: gore and film grain are stored fields but have no row yet (Story 9.8 gave music volume its row)", () => {
+  it("B2: film grain is a stored field but has no row yet (Story 9.8 gave music volume its row, Story 9.5 gore)", () => {
     expect(SETTINGS_GROUPS.find((g) => g.id === "sound")?.rows.map((r) => r.key)).toEqual(["sfxVolume", "ambienceVolume", "musicVolume"]);
-    for (const k of ["gore", "filmGrain"]) {
+    for (const k of ["filmGrain"]) {
       expect(PLAYER_SETTINGS_DEFAULTS).toHaveProperty(k);
       expect(shownKeys()).not.toContain(k);
     }
+  });
+  it("Story 9.5 (GB-A): the Gore row offers Full and Blood only", () => {
+    const row = SETTINGS_GROUPS.flatMap((g) => g.rows).find((r) => r.key === "gore");
+    expect(row?.kind).toBe("choice");
+    expect(row && row.kind === "choice" ? row.options.map((o) => o.value) : []).toEqual(["full", "bloodOnly"]);
   });
   it("AC 2: nothing for blackout darkness or the fog vision limit", () => {
     const text = JSON.stringify(SETTINGS_GROUPS).toLowerCase();

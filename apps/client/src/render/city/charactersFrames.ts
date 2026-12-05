@@ -21,7 +21,7 @@ import { CHAR_EXTENT_R, drawSurvivorBody, drawSurvivorGun, drawZombie } from "./
 import type { ResolvedLook } from "./survivorLook";
 import { WEAPON_ART, WEAPON_BACK_ART, drawChainsawRunning } from "./weaponArt";
 import { drawPose } from "./zombieAnimArt";
-import { ANIM_FRAMES, animFrame, animSheetOf } from "./zombieAnimFrames";
+import { ANIM_FRAMES, animFrame, animSheetFor } from "./zombieAnimFrames";
 
 /** Frame px per collision radius (`spriteAtlas.ts › CHAR_RX`; repeated: this module must not pull in Phaser). */
 export const CHAR_PX_PER_R = 34;
@@ -147,7 +147,7 @@ function build(): CharArt[] {
   for (const type of ["walker", "runner", "crawler", "spitter", "brute", "bloater"] as const) {
     for (let v = 0; v < VARIANTS[type]; v++) {
       for (const f of ANIM_FRAMES[type]) {
-        out.push({ frame: animFrame(type, v, f.key), sheet: animSheetOf(type, v), extent: f.ext, pxPerR: f.pxPerR, seed: lookSeed[type](v), draw: (g, r) => drawPose(g, type, r, v, f.pose), primary: f.glows === true, ...(f.glows ? { glows: true } : {}) });
+        out.push({ frame: animFrame(type, v, f.key), sheet: animSheetFor(type, v, f.key), extent: f.ext, pxPerR: f.pxPerR, seed: lookSeed[type](v), draw: (g, r) => drawPose(g, type, r, v, f.pose), primary: f.glows === true, ...(f.glows ? { glows: true } : {}) });
       }
     }
   }

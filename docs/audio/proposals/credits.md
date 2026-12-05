@@ -152,3 +152,27 @@ Every recording on `sounds-r1.html`. All are Creative Commons 0 (public domain d
 | survivor_saved2 A | 429036 | Thank you (NPC, British Male) | theuncertainman | CC0 1.0 | https://freesound.org/people/theuncertainman/sounds/429036/ |
 | survivor_saved2 B | 624079 | THANK YOU (ANNE).mp3 | DjHamSammich | CC0 1.0 | https://freesound.org/people/DjHamSammich/sounds/624079/ |
 | survivor_saved3 A | 564943 | Why, thank you!.wav | Anzbot | CC0 1.0 | https://freesound.org/people/Anzbot/sounds/564943/ |
+| atk_bite A | 445987 | Horror / Zombie - Biting on bones | Breviceps | CC0 1.0 | https://freesound.org/people/Breviceps/sounds/445987/ |
+| atk_bite B | 563491 | Gore Rend | magnuswaker | CC0 1.0 | https://freesound.org/people/magnuswaker/sounds/563491/ |
+| atk_swipe A | 515625 | Throw/Swipe | mrickey13 | CC0 1.0 | https://freesound.org/people/mrickey13/sounds/515625/ |
+| atk_swipe B | 30240 | swoop1.flac | Streety | CC0 1.0 | https://freesound.org/people/Streety/sounds/30240/ |
+| hit_flesh A | 276600 | body_hit.wav | insanity54 | CC0 1.0 | https://freesound.org/people/insanity54/sounds/276600/ |
+| hit_flesh B | 539163 | Slap hit on the face or shoulder | khenshom | CC0 1.0 | https://freesound.org/people/khenshom/sounds/539163/ |
+| atk_grab A | 652661 | Grab1.wav | sound_and_fury | CC0 1.0 | https://freesound.org/people/sound_and_fury/sounds/652661/ |
+| atk_grab B | 667271 | Cloth Grab | alegemaate | CC0 1.0 | https://freesound.org/people/alegemaate/sounds/667271/ |
+| atk_spit A | 758633 | Acid_Splash | Andrastos87 | CC0 1.0 | https://freesound.org/people/Andrastos87/sounds/758633/ |
+| atk_spit B | 202094 | Acid Bubbling.wav | spookymodem | CC0 1.0 | https://freesound.org/people/spookymodem/sounds/202094/ |
+| atk_brute A | 503277 | Face Punch, Body Impact, 4x | Kinoton | CC0 1.0 | https://freesound.org/people/Kinoton/sounds/503277/ |
+| atk_brute B | 490769 | Punch 2 - Heavy.ogg | steveuk87 | CC0 1.0 | https://freesound.org/people/steveuk87/sounds/490769/ |
+| fall_body A | 325270 | Body fall 1.wav | deleted_user_2104797 | CC0 1.0 | https://freesound.org/people/deleted_user_2104797/sounds/325270/ |
+| fall_body B | 673424 | Falling body hits the floor | courtneyeck | CC0 1.0 | https://freesound.org/people/courtneyeck/sounds/673424/ |
+| fall_skid A | 735421 | BF_slide the wall | maatre | CC0 1.0 | https://freesound.org/people/maatre/sounds/735421/ |
+| fall_skid B | 514299 | body falling on rug | Futuretechman | CC0 1.0 | https://freesound.org/people/Futuretechman/sounds/514299/ |
+| fall_heavy A | 504626 | BODY FALL - V HVY - DIRT | leonelmail | CC0 1.0 | https://freesound.org/people/leonelmail/sounds/504626/ |
+| fall_heavy B | 734629 | Body - Fall, heavy dangerous | Vrymaa | CC0 1.0 | https://freesound.org/people/Vrymaa/sounds/734629/ |
+| gore_land A | 495118 | Wet Splat 1.mp3 | nebulasnails | CC0 1.0 | https://freesound.org/people/nebulasnails/sounds/495118/ |
+| gore_land B | 522159 | Gutsy Spillage 1 | magnuswaker | CC0 1.0 | https://freesound.org/people/magnuswaker/sounds/522159/ |
+| limb_off A | 30928 | rip_tear FLESH!!!!.wav | aust_paul | CC0 1.0 | https://freesound.org/people/aust_paul/sounds/30928/ |
+| limb_off B | 641046 | Gore Impact - "LOT OF HEART" | magnuswaker | CC0 1.0 | https://freesound.org/people/magnuswaker/sounds/641046/ |
+| saw_half A | 414296 | goreSplat.wav | ThefitzyG | CC0 1.0 | https://freesound.org/people/ThefitzyG/sounds/414296/ |
+| saw_half B | 234236 | Ripping Apart Carcass.wav | ProductionNow | CC0 1.0 | https://freesound.org/people/ProductionNow/sounds/234236/ |
