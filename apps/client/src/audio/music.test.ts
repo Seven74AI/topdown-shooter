@@ -110,6 +110,28 @@ describe("Story 9.9: adaptive music (MU1 Rust & Rain)", () => {
     expect(LAYER_EASE_S).toBeGreaterThan(0.3);
   });
 
+  it("review L1: hysteresis of 2 zombies mid-range (25 ↔ 26 schedules nothing), and the exact 0 / 1 targets are still reached", () => {
+    const f = fakeContext();
+    const e = new MusicEngine(f.ctx, f.ctx.destination as unknown as AudioNode, (id) => buf(id));
+    e.go("wave");
+    e.pump();
+    const trackOut = f.nodes.find((n) => n.kind === "gain" && n.to.length === 2) as Node;
+    const l2 = f.nodes.filter((n) => n.kind === "gain" && n.to[0] === trackOut)[1] as Node;
+    e.setAlive(25);
+    expect(l2.targets).toHaveLength(1);
+    for (const n of [26, 25, 26, 25]) e.setAlive(n);
+    expect(l2.targets).toHaveLength(1);
+    e.setAlive(27);
+    expect(l2.targets).toHaveLength(2);
+    e.setAlive(40); // full
+    e.setAlive(39);
+    e.setAlive(40);
+    expect(l2.targets.at(-1)).toBe(l2.targets[2]);
+    e.setAlive(11);
+    e.setAlive(10); // exactly off, though only 1 zombie away
+    expect(l2.targets.at(-1)).toBe(0);
+  });
+
   it("no nodes per frame: pumping between bar lines makes nothing; a hidden tab's missed bars are skipped (no burst)", () => {
     const f = fakeContext();
     const e = new MusicEngine(f.ctx, f.ctx.destination as unknown as AudioNode, (id) => buf(id));

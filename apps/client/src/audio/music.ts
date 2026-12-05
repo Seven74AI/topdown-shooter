@@ -75,6 +75,8 @@ export class MusicEngine {
   private live: { track: MusicTrack; out: GainNode; layers: GainNode[]; beds: AudioBufferSourceNode[]; startBar: number; until: number }[] = [];
   private pending: MusicTrack | null = null;
   private readonly shown = new Float32Array(4);
+  /** Review L1: the zombie count each layer last eased to (a change under 2 zombies mid-range schedules nothing). */
+  private readonly heardN = new Float32Array(4);
   private seed = 0x1f2e3d4c;
   alive = 0;
   current: MusicTrack = "none";
@@ -113,9 +115,10 @@ export class MusicEngine {
       for (let i = 0; i < 4; i++) {
         const k = layerLevel(i, n);
         const was = this.shown[i] as number;
-        // ease only on a real change (and always reach 0 and 1): a slider wiggle schedules nothing
-        if (k === was || (Math.abs(k - was) < 0.02 && k !== 0 && k !== 1)) continue;
+        // ease only on a real change (and always reach 0 and 1): a 1-zombie wiggle schedules nothing
+        if (k === was || (k !== 0 && k !== 1 && Math.abs(n - (this.heardN[i] as number)) < 2)) continue;
         this.shown[i] = k;
+        this.heardN[i] = n;
         (L.layers[i] as GainNode).gain.setTargetAtTime(k * WAVE_GAINS[i]!, now, LAYER_EASE_S);
       }
     }
@@ -182,7 +185,10 @@ export class MusicEngine {
       const g = this.c.createGain();
       const base = (track === "wave" ? WAVE_GAINS : track === "boss" ? BOSS_GAINS : track === "build" ? BUILD_GAINS : EXTRACT_GAINS)[i] as number;
       const k = track === "wave" ? layerLevel(i, this.alive) : 1;
-      if (track === "wave") this.shown[i] = k;
+      if (track === "wave") {
+        this.shown[i] = k;
+        this.heardN[i] = this.alive;
+      }
       g.gain.value = base * k;
       g.connect(out);
       layers.push(g);
