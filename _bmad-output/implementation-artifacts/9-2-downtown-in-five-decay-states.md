@@ -221,7 +221,16 @@ Changed: `apps/client/src/render/city/CityView.ts`, `bakeTiles.ts`, `drawCity.ts
   - A probe confirmed the branch's stress runs draw the take (no fallback log).
 - **Stage bake:** see M3.
 - **Atlas sizes:** `cityMaterials.webp` 787 924 B, 1930 × 642 (≤ 2 MB, ≤ 2048²); `atlas_heli` and `atlas_crew` per the auditor's frame check (≤ 2048²).
-- **Slow 4G:** see the load row below.
+- **Slow 4G** (`tools/perf/load.cjs --profiles slow4g --cpu 1 --runs 1`, release builds, load 1.1–1.7):
+
+  | build | first visit → playable | return visit → playable | `?solo` → run | `?solo` → characters baked | `?solo` bytes |
+  | --- | --- | --- | --- | --- | --- |
+  | master | 7445 ms | 1560 ms | 10210 ms | 33048 ms | 1.54 MB |
+  | branch | 7641 ms | 1561 ms | 10560 ms | 33397 ms | 1.56 MB |
+
+  - Page-load-to-title +0.2 s, within the +1 s budget.
+  - The characters' bake is not delayed (+0.35 s).
+  - The `?solo` bytes are only +18 KB, so **the 788 KB materials image was never fetched during that run**. That is M1 on Slow 4G, with the builder's own tool: the run's Boot shuts down before its first batch completes, so B12's start never fires.
 
 ### Browser checks (dev build on my own port, stopped by PID)
 
