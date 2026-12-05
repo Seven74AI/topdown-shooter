@@ -219,3 +219,5 @@ Touched tests (`music.test.ts`, `clipLoader.test.ts`, `audioClips.test.ts`, VITE
   equals the fade-in's own, and half-way down the fade-out is half of it. With the old native path the two finished cases
   fail (checked).
 - **RR1-N1** (2f06186): the hold starts at `max(now, from)`; unit + browser case (a fade starting ahead of now).
+- CI typecheck fix: `fadeInAt` / `holdFadeIn` moved to `audio/musicFade.ts` (no DOM types; `music.ts` re-exports them) so the
+  `tools/` check can import them under the tools tsconfig.

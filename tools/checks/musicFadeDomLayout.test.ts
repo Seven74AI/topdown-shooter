@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fadeInAt, holdFadeIn } from "../../apps/client/src/audio/music";
+import { fadeInAt, holdFadeIn } from "../../apps/client/src/audio/musicFade";
 
 /**
  * Story 9.9 re-review RR1-H1: the music's track change in REAL WebAudio (Chromium's OfflineAudioContext). A track
