@@ -347,6 +347,9 @@ const voices3 = ["man", "woman", "child"] as const;
 const HELP_IDS = voices3.map((v) => `v_help_${v}`);
 const THANKS_IDS = voices3.map((v) => `v_thanks_${v}`);
 const RUMBLE_STEPS_S = [0, 0.9, 1.7, 2.4, 3.0, 3.5] as const;
+const SCRAPE_STEPS_S = [0, 0.32, 0.56, 0.74, 0.88, 0.98] as const;
+/** The thank-you chime: (start s, Hz) pairs. */
+const CHIME = [0.15, 784, 0.33, 1046] as const;
 
 export const CUES: Readonly<Record<string, Cue>> = {
   // weapons: fire (one shot per `weapon.fired`; bursts come from the fire rate)
@@ -413,7 +416,7 @@ export const CUES: Readonly<Record<string, Cue>> = {
     type: "behemoth", clips: ["z_heavy_step", "b_roar"], gain: 0.852, holdS: (a) => a.durS,
     play: (c, o, t, a) => {
       const k = a.durS; // the page's 1.0 s run-up, fitted to the telegraph
-      [0, 0.32, 0.56, 0.74, 0.88, 0.98].forEach((d, i) => clip(c, o, "z_heavy_step", t + d * k, opts().rate_(0.85 + i * 0.04).gain_(0.35 + i * 0.13)));
+      for (let i = 0; i < SCRAPE_STEPS_S.length; i++) clip(c, o, "z_heavy_step", t + (SCRAPE_STEPS_S[i] as number) * k, opts().rate_(0.85 + i * 0.04).gain_(0.35 + i * 0.13));
       clip(c, o, "b_roar", t + 0.55 * k, opts().rate_(0.9).dur_(1.1).fade_(0.3).gain_(0.8));
     },
   },
@@ -450,7 +453,9 @@ export const CUES: Readonly<Record<string, Cue>> = {
     type: "voice", clips: THANKS_IDS, gain: 0.5236, holdS: hold(2),
     play: (c, o, t, a) => {
       clip(c, o, THANKS_IDS[a.variant % 3] as string, t);
-      for (const [at, hz] of [[0.15, 784], [0.33, 1046]] as const) { // the soft two-note chime (code), as picked
+      for (let n = 0; n < CHIME.length; n += 2) { // the soft two-note chime (code), as picked
+        const at = CHIME[n] as number;
+        const hz = CHIME[n + 1] as number;
         const osc = c.createOscillator();
         osc.type = "triangle";
         osc.frequency.value = hz;
