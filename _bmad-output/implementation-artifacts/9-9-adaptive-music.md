@@ -198,3 +198,38 @@ go(extraction) on the playing extraction clears pending (null) and nothing chang
 Touched tests (`music.test.ts`, `clipLoader.test.ts`, `audioClips.test.ts`, VITEST_MAX_WORKERS=3): 18 / 18 pass. No full gate
 (narrow re-review). Not verified: listening (I can't hear); the engine's own crossfade in a real context (the probe drove
 `holdFadeIn` on the same automation line the engine schedules: `setValueAtTime(0.0001, inFrom)` + `linearRamp(1, inTo)`).
+
+### Re-review 2 (2026-12-05, narrow, fresh look for RR1-H1: 548d8dc, 2f06186, ccc67c7; PR head ccc67c7)
+
+**Verdict: APPROVED. RR1-H1 and RR1-N1 are fixed; no new finding.**
+
+- **RR1-H1 fixed** (548d8dc): `holdFadeIn` (`audio/musicFade.ts`) re-schedules the fade-in line on every browser
+  (`cancelScheduledValues(at)`, `setValueAtTime(fadeInAt(at), at)`, `linearRampToValueAtTime(fadeInAt(t), t)`, with
+  `at = max(now, from)`); no `cancelAndHoldAtTime`.
+  - **A real engine run in real WebAudio** (Chromium, OfflineAudioContext at 4 kHz). The game's `MusicEngine` is imported from
+    the dev server, and the render is suspended every 6 render quanta (≈ 0.19 s) to call `go` / `setAlive` / `pump` as frames
+    would. Each track's output-gain automation is mirrored onto its own channel through a ConstantSource. Timeline: build 0–60 s,
+    then wave (120 alive from 75 s), boss 95 s, wave 110 s, vote 122 s, Results 134 s. Each change was scheduled 0.20–0.33 s
+    ahead of its bar line. Every old track stayed on its own level until its bar line: it first leaves its line 8–17 ms after the
+    bar line, which is the fade-out starting, with no early drop. Largest per-sample step 0.0002, except the boss's designed
+    20 ms entrance (0.0125 per sample at 4 kHz).
+  - **A change mid-fade-in:** wave at 21.6 s (2-bar fade-in), boss on the next bar line (24.2 s). The wave is held on its line
+    (≈ 0.5) up to the bar line and fades from there, with steps ≤ 0.0001: no jump, no click.
+  - **Quick succession / L2 path:** go(boss) → go(wave) inside a bar while the wave plays leaves no change. go(boss) → go(wave)
+    → go(vote) inside a bar gives one change to the extraction. go(build) → go(extraction) while the extraction plays gives
+    none. Boss → (wave asked) → boss asked back → wave later gives exactly boss, then wave, each on its bar line.
+  - **holdFadeIn twice on one track** can't happen: `bar()` holds only tracks with `until === Infinity`, and a held track gets
+    `until` set at once. A track "brought back" is a new instance with its own `inFrom` / `inTo`, which the run above covered.
+- **The new browser check catches the regression:** with the old native `cancelAndHoldAtTime` path put back temporarily (then
+  restored; the tree is clean), `tools/checks/musicFadeDomLayout.test.ts` fails 2 of 4 cases. Fade-in finished long before:
+  0.425 instead of 1. Just before: 0.973 instead of 1. On ccc67c7 it passes 4 / 4. It skips without Chromium like the other
+  `*DomLayout` checks; CI routes it to shard 1 (`tools/ci/shard.mjs`), and `check-browser-ran.mjs` fails CI if a browser
+  check did not run there.
+- **RR1-N1 fixed** (2f06186): `at = max(now, from)` keeps 0.0001 up to the fade's start. The check's "starts ahead of now" case
+  passes.
+- **ccc67c7:** a pure move of `fadeInAt` / `holdFadeIn` into `musicFade.ts` (a DOM-free `FadeParam` type), re-exported from
+  `music.ts`. The removed and added bodies are identical (diff read).
+- Touched tests: `music.test.ts`, `clipLoader.test.ts`, `audioClips.test.ts` 18 / 18; `musicFadeDomLayout.test.ts` 4 / 4; eslint
+  on the three touched files clean. No full gate (narrow re-review; the main session reports the PR's CI as green).
+- Not verified: listening (I can't hear). Real-time contexts in Safari / Firefox (the hold now uses only methods every browser
+  has, and Firefox took this same line before).
