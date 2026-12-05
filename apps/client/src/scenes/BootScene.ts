@@ -9,6 +9,7 @@ import { prewarmAmbience } from "../audio/ambience";
 import type { GameSceneData } from "./GameScene";
 import type { NetSession } from "../net/session";
 import { loadStreetProps } from "../render/city/streetPropsAtlas";
+import { loadCityMaterials } from "../render/city/cityMaterialsAtlas";
 import { loadFxAtlases } from "../render/fx/fxAtlases";
 
 /** `scene.start("Boot", data)`: back from an online run, maybe with an error for the start screen. */
@@ -43,6 +44,9 @@ export class BootScene extends Phaser.Scene {
     // Story 9.14 (B1, B26): the street props atlas image (~0.5 MB) downloads in the background; nothing waits for it. A
     // run that starts before it is in draws its street props from code; the next run uses the image.
     loadStreetProps(this);
+    // Story 9.2 (PL-A, B1): Downtown's materials atlas (~0.8 MB), likewise: a run whose city is built before it is in
+    // draws today's Downtown; the next run uses it.
+    loadCityMaterials(this);
     // Story 9.6 (B1, B2): the photoreal effect atlases, likewise in the background; a run uses a family only if its
     // image had landed when the run's views were made (else today's effects for that whole run).
     loadFxAtlases(this);

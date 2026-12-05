@@ -1,3 +1,4 @@
+import { nightAt } from "../render/city/palette";
 import { linkStore } from "../net/linkMonitor";
 import * as Phaser from "phaser";
 import { MolotovView } from "../render/MolotovView";
@@ -206,6 +207,9 @@ import { PING_FADE_MS, PingView } from "../render/PingView"; // Story 8.7
 import { MATE_ARROW_MARGIN_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateArrowRect, teammateLabelRect, teammateLabelWidthGuess, teammateMarkers, type TeammateMarker } from "../render/teammateMarkers"; // Story 10.2 B4
 import { PING_SFX_VOLUME, pingFrame, pingPan } from "./pingFrame"; // Story 8.7
 import { eventArrowDrawnRect, type ScreenRect } from "../render/eventArrow";
+
+/** `COLLAPSE_STYLES` index of CO3 ash (shared `decay/collapse.ts`). */
+const COLLAPSE_ASH = 2;
 
 /** `scene.restart(data)` / `scene.start(data)` options. Phaser keeps the last data when given none: always pass an object. */
 export type GameSceneData =
@@ -1296,6 +1300,7 @@ export class GameScene extends Phaser.Scene {
     // Story 12.2: a build clears it (a skipped lift-off, review L4: one already flown off); the extraction's fly-out.
     const ex = host.world.extract;
     if (this.heliView) syncHeliToRun(this.heliView, run.phase, ex.started, ex.liftedAtTick, host.world.tick, nowS, host.world.balance.waves.evac.flyOutS);
+    if (this.heliView) this.heliView.wet = nightAt(host.world.obstacles.stage).rain > 0 && collapseStyleAt(host.world) !== COLLAPSE_ASH; // Story 9.2 (Q5): the beam in the rain (not in CO3's ash)
     this.heliView?.update(nowS);
     if (!open) {
       if (this.voteKey !== -1) voteStore.set(CLOSED_VOTE);
@@ -2700,6 +2705,7 @@ export class GameScene extends Phaser.Scene {
     if (on !== this.blackoutNow) {
       this.blackoutNow = on;
       for (const v of this.playerViews.values()) v.setAboveDark(on);
+      this.heliView?.setAboveDark(on); // Story 9.2 (Q9): the pad ring and the heli shadow under the survivors in the dark
       if (!on) this.flashLights?.clear();
     }
     const plan = this.darknessPlan;

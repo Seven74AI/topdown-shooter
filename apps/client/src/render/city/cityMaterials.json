@@ -1,0 +1,100 @@
+{
+ "note": "Story 9.2: written by `npm run art:city` (tools/art/cityMaterials.ts); do not edit.",
+ "image": "cityMaterials.webp",
+ "imageSha": "68bbff2b894b1736",
+ "chromium": "158.0.8127.88",
+ "sourcesHash": "cc28e066bfc2dccb",
+ "sources": [
+  "apps/client/src/render/city/cityMaterials.ts",
+  "apps/client/src/render/city/palette.ts",
+  "docs/art/9-2/src/atlas.ts"
+ ],
+ "width": 1930,
+ "height": 642,
+ "frames": {
+  "asphalt": {
+   "x": 0,
+   "y": 0,
+   "w": 384,
+   "h": 384,
+   "m": 6
+  },
+  "forecourt": {
+   "x": 386,
+   "y": 0,
+   "w": 384,
+   "h": 384,
+   "m": 6
+  },
+  "lot": {
+   "x": 772,
+   "y": 0,
+   "w": 384,
+   "h": 384,
+   "m": 6
+  },
+  "alley": {
+   "x": 1158,
+   "y": 0,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  },
+  "patch": {
+   "x": 1416,
+   "y": 0,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  },
+  "roof_gas_kiosk": {
+   "x": 1674,
+   "y": 0,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  },
+  "roof_nw_apartments": {
+   "x": 0,
+   "y": 386,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  },
+  "roof_nw_corner_shop": {
+   "x": 258,
+   "y": 386,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  },
+  "roof_se_offices": {
+   "x": 516,
+   "y": 386,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  },
+  "roof_se_warehouse": {
+   "x": 774,
+   "y": 386,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  },
+  "roof_sw_diner": {
+   "x": 1032,
+   "y": 386,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  },
+  "sidewalk": {
+   "x": 1290,
+   "y": 386,
+   "w": 256,
+   "h": 256,
+   "m": 4
+  }
+ }
+}
