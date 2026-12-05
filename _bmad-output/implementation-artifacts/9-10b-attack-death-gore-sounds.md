@@ -113,3 +113,124 @@ the R1 page's Round 3 rows (section D, https://claude.ai/artifact/6Vmc5GwRvfUbNu
 - apps/client/src/audio/clips/z_*.mp3 (12 new), clips/clips.json
 - apps/client/src/render/ZombieView.ts (getter), apps/client/src/scenes/GameScene.ts
 - tools/audio/clips.py; docs/audio/audio-spec.md, docs/audio/audio-decisions.md
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh review session, 2026-12-05. One checker (Acceptance Auditor + Edge Case Hunter) on PR #76 head
+`a7f6f22`, merged locally with `origin/master` (`713255d`; not pushed). **Verdict: CHANGES REQUESTED** (2 medium, 1 medium
+online-only, 3 low, 2 nits). The wiring, voice pools, clip budget, credits and the 9.10a overlap are sound; the problems
+are in when and how loud the recordings play.
+
+### Gate and checks run
+
+- `VITEST_MAX_WORKERS=3 npm run gate:fast` on the merged tree: **pass** (typecheck, lint, unit 616 files / 5974 tests
+  passed, 58 skipped; release:check build + cheat scan pass).
+- Touched tests: `apps/client/src/audio/**` + `tools/checks/audioClips.test.ts`: 11 files / 50 tests pass.
+- 9.10a overlap (PR #75 head `5b24950`) test-merged onto the merged tree: conflicts in `recordedSfx.ts`
+  (`VOICE_TYPES` / `VOICE_LIMITS`) and `docs/audio/audio-spec.md` (voice-limit line, the new sections) are **keep-both**
+  only (`VOICE_TYPES` = …, "voice", "mate", "attack", "fall"; limits `mate: 2` + `attack: 3, fall: 3`). `placeholderSfx.ts` and
+  `recordedSfx.test.ts` auto-merged. With that resolution the audio tests (50) and `tsc -p apps/client` pass.
+- Real Chromium (own Vite config on port 5391, `?solo&wavemix=…`; every `AudioBufferSourceNode.start` logged with its clip
+  and lead): Runner hits → `z_swipe` at +0 and a slap at +0.08 (13 hits); Walker hits → `z_bite_a`/`z_bite_b` at +0.06
+  (8 / 2) + `z_flesh_hit_a` at +0.05 (10 hits); killing 12 zombies through the shared `killZombie` → `z_fall_a`/`z_fall_b` at
+  +0.67 (Walker, Spitter), +0.42 (Crawler), `z_skid` at +0.25 (Runner), Brute knee `z_fall_a` at +0.30 and `z_fall_heavy`
+  at +0.59; no page errors. Crawler grabs were not reached (Walkers downed the survivor first).
+- Clip onsets and peaks measured by decoding the shipped MP3s (ffmpeg → numpy; first sample within 12 dB of the clip's peak).
+- Licences: all 12 Freesound ids queried on the Freesound API: CC0 1.0 (`publicdomain/zero/1.0`).
+
+### Findings
+
+**M1 (medium) — the landings and the main Walker bite play 0.2–0.65 s late; the Crawler's fall and the Brute's knees are
+cut before their impact.** `recordedSfx.ts:386` assumes "its transient is a few ms in" (`FALL_LEAD_S` 0.03), but the clips
+keep the R1 page's cut (onset at −36 dB, so a quiet pre-roll stays in). Measured impact (first −12 dB sample / peak):
+`z_fall_a` 0.557 / 0.681 s, `z_fall_b` 0.208 / 0.395 s, `z_fall_heavy` 0.332 / 0.378 s, `z_bite_a` 0.225 / 0.313 s
+(`z_bite_b`, `z_flesh_hit_*`, `z_grab_*`, `z_swipe` start within 0.06 s: fine). Effects (`recordedSfx.ts:515–524`):
+- Walker (65 %, `z_fall_a`) and Spitter: the thud lands at ≈ 1.23–1.35 s instead of 0.7 s (the body is already fading,
+  `ZC` 0.8–1.2 s), and it sits inside the `dur 0.7 / fade 0.2` tail, so it is 30–90 % faded (in-window peak −13 dB vs
+  −1.5 dB for the clip). Walker `z_fall_b`: ≈ 0.88–1.06 s.
+- Crawler: `z_fall_a` at rate 0.85 for 0.5 s plays only 0.425 s of buffer → the impact (0.557 s) never plays; what is
+  left is pre-roll at −35…−40 dBFS × 1.17 ≈ inaudible. (The page's RB crawler also layered `gore_land`, which carried
+  its peak; it is not shipped.)
+- Brute knees: `z_fall_a` at rate 0.8 for 0.3 s = 0.24 s of pre-roll × 0.45 → inaudible. Brute chest: `z_fall_heavy`
+  impact at 0.59 + 0.33 / 0.85 ≈ 0.98 s, after the dust (0.62 s) and after the fall ends (`DEATH_S.brute` 0.8). Only the
+  sub at 0.62 s is on time.
+- Walker bite (60 %, `z_bite_a`): the crunch at ≈ 0.29–0.37 s, not at the strike picture (0.06–0.16 s; out by 0.42 s).
+AC 1 / AC 3 ("at its strike picture", "the landing at `DEATH_S`") are not met for these. **Minimal fix:** skip each
+clip's pre-roll with `offset_()` so its impact is at ≈ +0.03 s (z_fall_a ≈ 0.52, z_fall_b ≈ 0.18, z_fall_heavy ≈ 0.30,
+z_bite_a ≈ 0.20), or schedule `t + landS − impactS / rate`; keep `dur` long enough to include the impact. Pin it with a
+test: a per-clip `IMPACT_S` table (or `onsetS` written into `clips.json` by `clips.py`) checked against the decoded clip,
+so a re-cut can't drift. Then re-level (M2).
+
+**M2 (medium) — the Walker's 35 % fall variant plays ≈ 12 dB louder than the main one.** `zombie_fall_walker`
+(`recordedSfx.ts:519`) uses one cue gain, 2.4566 = the page's **RB** normalization (`RB:r3_fall_walker` 0.6824 × 3.6) for
+both `z_fall_a` (the RB recording) and `z_fall_b` (the **RA** recording, whose page gain was 0.1673 × 3.6 = 0.6023).
+In the cue's 0.7 s window `z_fall_b` peaks at −1.4 dBFS and `z_fall_a` at −13 dBFS → one Walker death in three (the most
+common zombie) is ≈ 11.6 dB (≈ 4×) louder; pre-bus ≈ +6 dBFS. **Minimal fix:** a per-variant gain inside `play`
+(`opts().gain_(0.6023 / 2.4566)` for `z_fall_b`, or the cue gain at RA's and a boost for `z_fall_a`); after M1 changes the
+window, re-measure both (the other cues' variants were checked: bites 0.859 / 0.888, grabs 0.665 / 0.667: within 0.3 dB).
+
+**M3 (medium, online only) — a teammate's bite off my horde view plays at a stale position and type, possibly next to
+me.** `GameScene.ts:2390–2393` reads `zombieView.drawnTypeIx(zid)` / `drawnXs[zid]` for every `player.damaged` (global
+on the wire, `eventInterest.ts:31`) and every `zombie.killed` (global). Online, the mirror only holds zombies in my horde
+view (`viewRect`: 24 × 13.5 m + 4 m margin) while the positional curve reaches `POS_SILENT_M` 24 m, and the ZombieView
+slot (`netId & 0xff`) keeps the last zombie drawn there. Scenario: I killed a Walker at my feet in slot 17; the server
+reuses slot 17 for a Runner that bites my teammate 15 m north (off my view vertically, inside 24 m) → a full-volume Walker
+bite plays where the old Walker died, at my feet. For kills off-view the position is right (e.x/e.y) but the type is
+stale (a stale Bloater type mutes it; a stale Walker on a Bloater adds a fall). Solo is not affected (every alive zombie is
+drawn each frame, fog-hidden ones included). **Minimal fix:** a ZombieView predicate `shownRecently(id)` (the same rule
+`killed()` uses: `shownFrame[id] === frame`, or gone within 3 frames) and skip the attack / fall sound when it is false
+(or, for attacks, fall back to the bitten player's position and skip when the type is unknown). Not reproduced in a
+browser (needs a server + two clients); code reading only.
+
+**L1 (low) — pending falls play after Back to lobby / restart.** A fall is scheduled up to 0.67 s ahead (Brute sub at
+0.62 s, tail to ~1.8 s); `GameScene`'s SHUTDOWN handler (`GameScene.ts:1044`) stops no SFX voices, so a body lands in
+the lobby. Same pre-existing class as 9.10's Brute windup. Fix: on shutdown `stopVoices("fall", now)` and
+`stopVoices("attack", now)` through a small `placeholderSfx` export (the gain ramps to 0, so not-yet-started sources stay
+silent).
+
+**L2 (low) — a woken tab or a hidden-tab suspend.** Attacks / falls have no `ageS` gate: a backlog drains as up to 3 bites
++ 3 falls at once on wake (the story accepts this, Dev Notes). Under 9.8a's suspend, a fall scheduled just before hiding
+starts on resume (context time is frozen), so ≤ 3 thuds play a moment after the tab returns. Optional fix: gate both on
+`ageS` like acid (NetSimHost sets it for the kinds it lists) and stop the two pools on hide.
+
+**L3 (low) — the kill sound plays when no death animation does.** `ZombieView.killed()` (`ZombieView.ts:865`) skips the
+animation for a slot not drawn this frame / just gone and when the death cap is full; the fall sound still plays. Fine
+inside the voice limit; M3's predicate would also align the two.
+
+**N1 (nit)** — AC 3 "timings come from the art plan": `SKID_S` 0.35 and `BRUTE_KNEE_S` 0.3 (`recordedSfx.ts:389, 391`)
+are inline copies of art values (zombieAnimPlan has only `RUNNER_SKID_M`, a distance, and a comment for the knees). Export
+them from `zombieAnimPlan` when 9.5 next touches it, or note them as audio constants.
+
+**N2 (nit)** — stampede contact damage (`stampede.ts:349`, tag "zombie", the Runner's id) now plays a Runner swipe per
+player contact; inside the 3-voice pool and arguably right. Rescued NPC survivors (6.10 `damageSurvivor`) emit no
+`player.damaged`, so their bites stay silent: "any survivor" means players. Worth one line in the spec.
+
+### What is correct (E8-A3: each claim with its evidence)
+
+| Claim (task / notes) | Evidence | Result |
+|---|---|---|
+| Attacks on any survivor, at the drawn zombie | `GameScene.ts:2390–2392` (no `localId` filter, `tag === "zombie"`, `drawnXs/Ys`); Chromium: 13 Runner + 10 Walker hits → cues | ✓ (solo); online stale case = M3 |
+| Never for barricade bites | only `damagePlayerBy` emits `player.damaged` (`damage.ts:48`); barricades take building damage | ✓ |
+| Brute blow / Spitter release / Bloater not doubled | `attackCueFor` → null for brute/spitter/bloater (test); acid is tag "acid" src −3 (`spit.ts:220`); Bloater is "explosion" | ✓ |
+| Fall at `DEATH_S` / `BRUTE_DUST_S`, clip 30 ms before | code `recordedSfx.ts:386–387`; probe leads 0.67 / 0.42 / 0.59 / skid 0.25 / knee 0.30 | ✓ scheduling; ✗ "transient a few ms in" (M1) |
+| Levels = page normalization × 3.6 | each cue's gain = `levels-r1.json` RA/RB × 3.6 (checked all 9) | ✓, except the Walker fall variant (M2) |
+| Voice pools attack 3 / fall 3, bounded | `VOICE_LIMITS`, `recordedSfx.test.ts` (4th bite skipped); `takeVoice` returns null before any node is made; 12 kills at once → 7 fall cues started, older ones faded by stealing | ✓ |
+| No per-frame / per-tick allocation | hooks run per event; `FALLS` / `ATTACKS` built once at module load; `drawnTypeIx` is one arrow per ZombieView | ✓ (Web Audio nodes per played cue, as every 9.10 cue; not disconnected explicitly, same as 9.10) |
+| Recordings only, silent fallback | `RECORDED_ONLY` + the `break` cases in `placeholderSfx.ts`; `busRouting.test.ts:117` skips them | ✓ |
+| Art files: one getter only | diff: `ZombieView.ts:119–120` only; `ZombieDeathView.ts`, `zombieAnimPlan.ts` untouched | ✓ minimal and safe (reads `typeIx`, which `killed()` also reads; never written) |
+| Gore hook inert until 9.5 | `gorePieceLandedSound` has no caller (grep); body writes two numbers only | ✓ |
+| `lastHookCall` removed safely | no reference left in `apps/client`, `tools` (grep) | ✓ |
+| 12 clips 79 KB; 85 files 1,724 KB ≤ 3 MB, tested | `clips.json` sums: 12 / 78.7 KB, 85 / 1,723.6 KB; `audioClips.test.ts` passes | ✓ |
+| Credits for the 12 (CC0 only) | `audio-spec.md` rows; Freesound API licence for all 12 ids = CC0 1.0 | ✓ |
+| clips.py keeps existing files byte-identical | PR diff: 12 new MP3s only, `clips.json` appends only; the `only` path copies old credits | ✓ (the tool was not re-run) |
+| 9.10a overlap is keep-both | test merge above | ✓ |
+
+### Not verified
+
+- **Hearing:** I can't hear; loudness and timing come from decoded-sample measurements and the logged schedule, not
+  listening. The designer (or a session that can listen) should check the fixed M1/M2 cues.
+- Online: M3 and teammates' bites from a second client; kills during the extraction cinematic / Results; Back to lobby
+  with a fall pending (L1 from code reading); a real hidden tab with 9.8a's suspend (L2 from code reading).
+- Crawler grab, Spitter acid hit and burnt / explosion kills were not exercised in the browser (code reading: burnt and
+  blast kills go through `killZombie` → `zombie.killed`, so they get a fall like any kill).
+- Phones (Android Chrome, iOS Safari).
