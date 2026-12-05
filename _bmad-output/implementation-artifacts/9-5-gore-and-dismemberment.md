@@ -384,3 +384,16 @@ session's call. M1, L2 and N1–N3 hold.)
 - Seen but not a finding: about 4 s into a run, the first gore kills threw no pieces, and after 15 s they did. This
   looks like the gore sheets not being baked yet (the `_g` sheets are made after the run starts). It existed before
   these fixes and is outside this re-review.
+- **RR1-L1** (1b8a4e7, re-review 1): an explosion wins over the fire. `fireKill` now marks the slot `inFire` instead of
+  setting the burning bit. The death gets `DeathStart.inFire` and stays plain until its first update, where this
+  frame's explosion check runs first; it becomes "fire" only if no blast reaches it. Tests (`zombieGore.test.ts`):
+  a nameless kill in a molotov zone with this frame's explosion → blast with 6 pieces; the zone alone → fire. The
+  L1 test now reads the kind after that first update. One gap: `burnt()` is decided at the kill event, before the
+  explosion arrives, so a blast kill inside a fire still skips the base pool splat. Its gore blood (the blast's
+  extra drops) still comes from the death.
+- **Reviewer's side note (first gore kills ~4 s into a solo run throw 0 pieces):** this is the intended fallback from
+  9.4, not a bug. `ZombieDeathView.start` plays a death only once every picture of that look has been relit and
+  uploaded (`ready()`: its attack/death sheet and, since 9.5, its `_g` gore sheet). Until then the kill is
+  skipped as before 9.4: the body vanishes, and FxView's kill blood (pool and drops) still shows. The sheets bake in
+  the background at boot (9.13 order: the anim and gore pictures come after the walk loops), so it lasts only for the
+  first seconds of a run. It is not the "Blood only" setting: no plain death plays either.
