@@ -409,3 +409,63 @@ medium; one low and two nits, all fit for the main session's check under the re-
 - The bake and GPU numbers (not re-measured: docs only).
 - A Brute killed mid-strike in the browser (unit-level only; the same code path as the Spitter's).
 - A real phone or GPU.
+
+### Re-review 2 (narrow: 15472c4, c29a505, 0e3f878)
+
+Reviewer: the same fresh agent, 2026-12-05. Tree: `rereview-9-4` merged with `origin/story-9-4` at 07bdbd3, the
+builder's merge of master 036c577 (Story 9.3). The merge left all four touched files byte-identical to their state at
+0e3f878 (`git diff 0e3f878 07bdbd3` is empty for each), so the merge did not change the fix commits.
+**Verdict: APPROVE for RR1-L1 and RR1-N1; CHANGES for 0e3f878 (RR2-M1).**
+
+#### Findings
+
+- **RR2-M1 (medium; CI gate, not story code): `voteHidesHud`'s boot now takes 27.9 s as one test, 2.1 s under the
+  30 s per-test limit.**
+  - Where: `tools/checks/voteHidesHud.test.ts`, "boots a solo run with the HUD up".
+  - Evidence: the CI run on 0e3f878 (shard 1) is green but warns: "27.9 s (limit 30 s) … boots a solo run with the
+    HUD up". Alone on an idle box (load 0.7) it takes 13.5 s.
+  - So the commit moved the near-limit time from the hook check (30.0–30.5 s) into the per-test check (27.9 s). The
+    margin is about 2 s, and the 2.5 s fixed wait inside the test is larger than that margin. One busier shard turns
+    the gate red, which is the failure this commit set out to fix.
+  - `docs/ci.md` asks to split a test once it passes 20 s (the warning) and to aim at about 8 s or less per test run
+    alone.
+  - Fix:
+    - split the boot into two steps on the same page: step 1 opens `?solo` and waits for the Game scene; step 2 waits
+      for the HUD, settles and pauses Game;
+    - replace `waitForTimeout(2500)` with a condition where possible;
+    - set a `booted` flag that the later tests check first, so a missed boot fails with a clear message (see RR2-N1).
+- **RR2-N1 (nit): the error message when the boot didn't run is unclear.** Run alone with `-t "vote → Extract"`, the
+  test fails, so it doesn't pass vacuously, but the error is `page.evaluate: TypeError: Cannot read properties of
+  undefined (reading 'scene')`. A `booted` flag with `expect(booted, "the boot step must run first").toBe(true)` would
+  name the cause.
+
+#### What held
+
+- **RR1-L1 (15472c4):** `ZombieDeathView.ts:190` skips a Bloater whose skin isn't laid yet. Probes (scratch tests,
+  removed afterwards):
+  - a kill swept in 1 ms steps from 0.06 to 0.13 s against a full pool of 1: refused for every kill before the skin
+    lands, taken right after it, and the skin is always laid;
+  - frozen frames (hidden tab, `start` drained before the waking `update` at t ≫ 0.1 s): refused that one frame,
+    taken on the next once the skin is laid;
+  - piece cap 0 and full fog: `skin[e]` is still set at 0.1 s (`lay` returns early for cap 0 and ignores fog), so the
+    entry still counts as down;
+  - a slot id reused mid-death: entries are per entry, not per slot, so the two deaths don't interfere and the skin
+    is laid;
+  - off-screen kills and looks without pictures never get an entry (`start` refuses them), so they can't hold a slot
+    forever.
+
+  The builder's test passes. `zombieDeath` and `zombieCaps`: 23 tests passed, including the probes.
+- **RR1-N1 (c29a505):** the wording matches the measured numbers: a maximum, one 9.4 run at 6.3 ms (0.3 over),
+  9.5's worst 5.8 ms, master's worst 7.9 ms, medians 3.9 vs 5.2, and noise rather than a regression.
+- **0e3f878, except the timing:**
+  - Story 9.7g's checks are unchanged (the same assertions in the two vote tests); the boot step adds an assertion
+    that the HUD is active.
+  - The run order holds: vitest runs a file's tests in order, and there is no `shuffle` or `concurrent` setting.
+  - A failed boot (forced throw): all three tests fail, so nothing passes vacuously.
+  - Without Chromium the skip path is the same as before (`if (!page) ctx.skip()`).
+- CI on 07bdbd3: `static` and `release` were green, and the other jobs were still running when this was written.
+
+#### Not verified
+
+- CI on 07bdbd3 (still running when this was written).
+- The boot test's time on a CI shard after the master merge.
