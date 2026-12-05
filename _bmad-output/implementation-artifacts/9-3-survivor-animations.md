@@ -60,7 +60,7 @@ The page code is the approved look and the spec: it is **ported**, not redrawn. 
   - [x] Main thread: `SurvivorPoseTextures`: packs a landed group into its own texture (`addGeneratedTexture`, repaint from kept pixels), one group per frame, frame names + origins; lazy request per owned family; drop on leave / look / stage change.
 - [x] T3 View (AC 2–7)
   - [x] `PlayerView`: pooled pose sprites (shoes, tanks, arms ×(z × 2 for crossfade), weapon + glow, item, torso + sheen, head, ground weapon, downed body), depths by z per frame, transforms from `poseAt`; fallback to today's body + gun until the pose group for the current family landed.
-  - [x] Per-player pose clock fed from drained events in GameScene (`weapon.fired`, `melee.swung`, `weapon.reload_started`, `weapon.reloaded`, `weapon.swap_started`, `weapon.swapped`, `player.downed`, `player.revived`), flame state from `host.flames`.
+  - [x] Per-player pose clock fed from drained events in GameScene (`weapon.fired`, `melee.swung`, `weapon.reload_started`, `weapon.reloaded`, `weapon.swap_started`); downed and revive come from the player's status change (no event routed); flame state from `host.flames`. (Corrected after review L9.)
   - [x] Walk clock from the drawn position; shoes toward the travel direction.
 - [x] T4 FX (AC 6): MF-A muzzle offset in `FxView` / `GunfireFx` (flash + light at the drawn muzzle); Q7 `GunfireFx` depths of light / smoke / sparks to ≈ 10.2.
 - [x] T5 Tests: pose keys / z table / plan durations (reload = event reloadS), poseAt continuity, view depth order per family, fallback, no per-frame allocation, bake crop + pack, raster checks of the new art; gallery entries.
@@ -94,9 +94,9 @@ Vitest `unit` project (`npm run test:fast`); raster tests use the node canvas; `
 
 ### Notes for the merge (files this story touches)
 
-- NEW `apps/client/src/render/city/survivorPose.ts`, `survivorPoseArt.ts`, `apps/client/src/render/survivorPosePlan.ts`, `survivorPoseAnim.ts`, `SurvivorPoseTextures.ts`, `survivorPoseClock.ts` (+ tests)
+- NEW `apps/client/src/render/city/survivorPose.ts`, `survivorPoseArt.ts`, `survivorPoseBake.ts`, `apps/client/src/render/survivorPosePlan.ts` (the pose clock lives here), `survivorPoseAnim.ts`, `SurvivorPoseTextures.ts`, `SurvivorPoseView.ts` (+ tests) (corrected after review L9)
 - `apps/client/src/render/PlayerView.ts` (pose sprites, fallback), `SurvivorLookTextures.ts` (sync hook only, if needed)
-- `apps/client/src/render/city/charactersAtlas.ts`, `charactersBakeWorker.ts`, `charactersFrames.ts` (a "pose" task kind beside "body")
+- `apps/client/src/render/city/charactersAtlas.ts`, `charactersBakeWorker.ts` (a "pose" task kind beside "body"; `charactersFrames.ts` untouched)
 - `apps/client/src/scenes/GameScene.ts` (route weapon / revive events to the views; pass the pose textures)
 - `apps/client/src/render/GunfireFx.ts` (**only** the depths of light / smoke / sparks + the MF-A muzzle offset; story 9-4 / 9-5 also edits this file for blood lifetime), `apps/client/src/render/FxView.ts` (MF-A muzzle offset)
 - `apps/client/src/gallery/collect.ts` (new builders)
@@ -152,9 +152,14 @@ builds, they are not phone numbers. **Not verified:** a real phone, iOS Safari /
 - Pose clock fed from drained events (`weapon.fired`, `melee.swung`, `weapon.reload_started` with its trained
   `reloadS`, `weapon.reloaded`, `weapon.swap_started`); flame from `host.flames`, the saw from the saw cue; reviver
   side from the reviver's drawn position. No net, sim, balance or digest change; no netEvents kinds.
-- Deviations from the page: the pistol, gas torch and SMG / AR reload timelines are scaled to the event's reload time
-  (the page timed them for the untrained times; a trained reload is shorter). Q6's mirrored reach: the left arm
-  reaches, the right hand crosses to the wound. Weapon sheen kept on the kit weapons (as 9.13's gun sheen).
+- Deviations from the page (corrected after review L9):
+  - Reload timing: the page already scales the SMG / AR plan to `T / 2`. Real changes: the pistol (`T / 1`) and the gas
+    torch (`T / 3`) plans are scaled to the event's reload time (the page timed them in absolute seconds for the
+    untrained times), and the flamethrower's valve cranking stops at `T − 0.38` (the page: a fixed 2.62 s); at the
+    untrained times all three equal the page.
+  - Q6's mirrored reach: the left arm reaches, the right hand crosses to the wound (the wound is baked on the left).
+  - Sheen added where the page had none: the torso (pack / no pack) and the flamethrower tanks carry 9.13's drifting
+    sheen strip, and the kit weapons keep 9.13's gun sheen.
 - `charactersAtlas.ts` takes the pose bake by injection (`setPoseBakeSteps`) so the FX atlas pages don't import the
   pose drawing.
 
@@ -359,3 +364,33 @@ matches except the SMG kick (L8).
 - The propeller look while downed (L2 is from the code).
 - The hunting rifle and launcher reloads in the browser: the test didn't trigger them (cooldown / lob), so these rely
   on the unit tests.
+
+### Review fixes (builder, 2026-12-05)
+
+Each fix is minimal; every behaviour change has a test. Gates after the fixes are listed in the hand-back.
+
+| Finding | Commit(s) | What changed | Test / check |
+| --- | --- | --- | --- |
+| H1 shared pose depths | `6503b85`, `cd6f0d9` | Each survivor view gets its own depth band (`POSE_BAND` 0.0002 × band 0–7). GameScene hands each new view the lowest free band; it is not the lobby slot, because every solo bot reports slot 0. Layers are `DZ` 0.00001 apart, and all 8 bands fit within ±0.001 of the body. | `SurvivorPoseView.test.ts` checks 8 bands never overlap. Browser: `?stress=1&stressfx=gun`, 5 survivors all on chainsaw, then all on gas torch, zoom 3, two frames each: no holes, overlapping survivors stack whole. |
+| M1 shoe angle wrap | `d3de221` | `wrapAngle` to (−π, π] on the travel angle. | 170° / −170° and a 0.01° sweep across the seam (`survivorPosePlan.test.ts`). |
+| M2 per-frame allocations | `0167146` | All names are built at load (arms, downed arms, kit weapons, items). Keys are looked up through maps (no `find` closure). Plan caches use numeric nested maps, and the swing plan is looked up only while a swing can still play. Hands go into scratch arrays (`handAtInto`). The depth order is written without building a list or closures. | `survivorPoseAlloc.test.ts`: V8 sampling heap profiler, 4000 warm frames across every state, attributed to the pose modules. Measured 605 B/frame before the fix, 213–229 B/frame after (15 runs, 3 in parallel). The remainder is V8 boxing doubles (`lerp` shows up). Budget 300. Optimisation runs on the main thread (`--no-concurrent-recompilation`) so the result is deterministic (E8-A1: 1 run in 12 under load hit 300 with background compilation). |
+| L1 MF-A on the fallback | `8180bb2` | The flash moves to the drawn muzzle only while the shooter is posed (`FxView.posing`). | Code; `gunfire*` tests green. |
+| L2 propeller tint | `61ada0b` | On the posed path the propeller takes the pose's tint (none, or the slowed green). | Code read. |
+| L3 pause | `61ada0b` | Pose clock (`GameScene.poseMs`) stops while solo is paused; events and poses use it. The downed wave keeps the ring's scene clock. | Code read. |
+| L4 revive mid-reload | `4ceab37` | Revive keeps a running reload, which resumes for the sim's remaining time (`firing.ts` keeps counting `reloadTicks` while downed). | `survivorPosePlan.test.ts`. |
+| L5 reviver side | `4ceab37` | Uses drawn positions only, with ±0.15 rad hysteresis round straight ahead and straight behind. | `reviverSideOf` test. |
+| L6 request before the bake | `b6dcbdf` | A refused request is retried on the next frame (the kit and player groups). | `SurvivorPoseTextures.test.ts`. |
+| L7 cancelled groups | `b6dcbdf` | The worker drops cancelled keys before baking. At landing, groups with no callback are discarded without using the frame's landing. | `SurvivorPoseTextures.test.ts`: the kit lands on the same frame as a dropped group. |
+| L8 SMG kick | `f4bd18a` | Fall 0.075 s. The kick is the max of this shot's and the previous shot's (the page's max over running kicks). | `survivorPosePlan.test.ts`. |
+| L9 record | this commit | Merge notes, T3 event list and the deviations text corrected above. | — |
+| Nit: unknown weapon | `5764a6a` | No kit picture → today's body + gun (no `__BASE`, no `setTexture` every frame). | `SurvivorPoseView.test.ts`. |
+| FX atlas hash | the re-stamp commit | `charactersAtlas.ts` changed again for L7; `fire` / `matter` / `molotov` `.json` re-stamped (images unchanged). | `fxAtlases.test.ts`. |
+
+Nits left as they are:
+- Arms placed without the torso's per-frame twist: matches the page (`bake.ts` translates the arms by the kick only).
+- The downed crossfade uses the standing dissolve: an equal-or-better read, and it changes no picture.
+- The relight seed is `BODY_SEED` (9.13's survivor seed), not the page's per-picture seed.
+- Breathing scales the sprites uniformly (0.8 %: invisible).
+- The first blackout frame uses the old depth, for one frame.
+- The posed → fallback switch shows one frame of body without the gun.
+- The reload cache key now includes `magazine` (nit fixed with M2).
