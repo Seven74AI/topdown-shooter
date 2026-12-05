@@ -341,3 +341,69 @@ code reading + unit tests); online (M3's stale-slot case needs a server + two cl
 - **RR1-N2** (1ff7aa3): `VARIANT_GAIN` + z_flesh_hit_b × 1.547, z_gore_b × 1.38 (page RB / RA). Test (the two slaps).
 - **RR1-N3** (8da7396): `clips.py --impacts` uses the onset (first 10 ms within −12 dB of the loudest) for z_bite_b (0.0)
   and z_grab_b (0.049): their starts are kept; the others keep the loudest 10 ms. Levels unchanged (no duration cut).
+
+### Re-review 2 (narrow, 2026-12-05)
+
+Scope: `146a584` (RR1-H1), `d84656f` (RR1-L1), `a551853` (N1 docs), `1ff7aa3` (N2), `8da7396` (N3), at head `57bd0c4`. No
+fresh full gate. Touched tests (`apps/client/src/audio/**`, `zombieDeath.test.ts`, `zombieAnimPlan.test.ts`,
+`audioClips.test.ts`): 13 files / 81 tests pass. Real Chromium (port 5391, buffer starts logged, `shownRecently` /
+`killed` wrapped). **Verdict: APPROVED for the high (RR1-H1 fixed); 2 lows + 1 note left for the main session.**
+
+**RR1-H1: fixed.** Probe, 10 kills per run (two of each type), every kill logged:
+- in-frame kills (`preupdate`, like a sim kill): 10 / 10 exactly one fall each (Walker / Spitter `z_fall_*`@0.67,
+  Runner `z_skid`@0.3, Crawler `z_fall_a`@0.42, Brute knee @0.27 + chest @0.59), `shownRecently` true after `killed()`
+  hid the image (`vis false`);
+- kills between frames: 10 / 10 one fall each;
+- `?blackout=5`: 10 / 10 one fall each;
+- forced fog (the screen fog's `visibility` → 0, 9 zombies fog-hidden): 11 Runner hits played swipe + slap (fog-hidden
+  attacks are heard again); fog-hidden kills drained in the same frame play their fall (2 / 2).
+- Stale off-view slot (online): still blocked. `drawn` = the slot was drawn this frame; `justGone` = it left within 3
+  frames. A different net id in the same slot needs the slot freed and reused, which waits `ZOMBIE_SLOT_HOLD_TICKS`
+  (20 ticks) server-side, and the kill / spawn events drain at the same render tick as the mirror (`killAt`), so a
+  stranger can't hit the 3-frame window. Residual: a woken tab's backlog (one frame drains many ticks while
+  `this.frame` is the last pre-sleep frame) could let a reused slot's backlog bite through with the old occupant's
+  type / place, inside the attack pool of 3 (note RR2-N1).
+
+**RR1-L1: fixed for named blasts.** Probe with `grenade_launcher` kills, gore full: Runner / Spitter (`blast`) → piece
+landings (`z_gore_*`, 3–4) and no fall; Brute → knee + chest fall (it keeps its body); Walker / Crawler whose death didn't
+play → nothing. Unit test covers Blood-only (body kept → fall).
+
+**N1 / N2 / N3: fine.** Comments now say the halves fall in place. `VARIANT_GAIN` z_flesh_hit_b 1.547 (= 0.7723 / 0.4994)
+and z_gore_b 1.38 (= 0.599 / 0.4342) match the page. `IMPACT_S` z_bite_b 0.0 / z_grab_b 0.049 recomputed from the
+shipped files with the new onset rule (identical); the bite B starts at +0.03 (onset 0.009 → lands +0.039), the grab B
+keeps its tug.
+
+**RR2-L1 (low): a fog-hidden zombie whose kill drains one frame late gets no fall.** Forced-fog probe: Runner, Spitter,
+Brute kills drained at `frame = shown + 1` → `shownRecently` false (`goneFrame` stayed −9), no fall. The image-hide loop
+at the end of `ZombieView.update` writes `goneFrame` only for a *visible* image (`if (img?.visible && shownFrame !== f)`),
+so a fog-hidden slot never gets `justGone`. (Visible zombies drained late work: `goneFrame` is written.) In normal play
+sim kills drain in the frame of their tick, so this is the edge `killed()` describes ("a kill made between two ticks");
+`killed()` skips the death animation there too, as before. Minimal fix: in that loop, write `goneFrame[id] = f` for any
+image whose `shownFrame[id] === f − 1`, visible or not (hide it only when visible), plus a test (fog-hidden, kill, update,
+then `shownRecently` true).
+
+**RR2-L2 (low): online, a consumable blast still plays a fall for a body that is gone.** The fix reads the kind from
+the weapon name (`killKindOf(weapon, false)`), but online kills by hand grenades, mines, gas leaks and Bloater blasts come
+with `weapon` "" (`weaponOf` maps only weapon ids), and `ZombieDeathView.begin` makes such a nameless kill a `blast` by
+the blast's reach on its first update, after the sound was scheduled. Fix options: schedule the fall from
+`ZombieDeathView.begin` (the kind is settled there), cancel it when `begin` finds `gone`, or accept it.
+
+**RR2-N1 (note): woken-tab backlog** (see above): a reused slot's backlog bite can use the previous occupant's type and
+place. Bounded by the attack pool of 3; an `ageS` gate on attacks (as acid) would close it with L2 of the first review.
+
+| Claim | Evidence | Result |
+|---|---|---|
+| shownRecently without the visibility term | `ZombieView.shownRecently` diff; unit test (`killed()` then `shownRecently`, fog-hidden); probes above | ✓ (late-drain fog edge: RR2-L1) |
+| Stale off-view slot still blocked | 3-frame window vs 20-tick slot hold; same-render-tick events and mirror | ✓ (backlog note) |
+| No fall when a gore blast left no body | `zombieDeathSound` + `goreBody(...).gone`; probe | ✓ for named blasts (RR2-L2 online) |
+| Variant gains = page RB / RA | levels-r1.json r3 gains | ✓ |
+| Onset rule for z_bite_b / z_grab_b | `clips.py` `ONSET_IDS`; recomputed 0.0 / 0.049 | ✓ |
+
+**Not verified:** listening; online (two clients); a real hidden tab and its backlog.
+
+### Re-review 2 fix (builder, 2026-12-05)
+
+- **RR2-L1** (95f9bee): `ZombieView.update`'s image-hide loop writes `goneFrame[id] = f` for any slot drawn last frame
+  (`shownFrame === f − 1`), visible or not; it hides only visible images. Test: fog-hidden Runner, kill, update →
+  `shownRecently` true; 4 frames later → false (fails without the fix).
+- RR2-L2 and RR2-N1: accepted by the main session, logged in deferred-work.

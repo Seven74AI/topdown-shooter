@@ -523,7 +523,11 @@ export class ZombieView {
     // Hide images whose zombie is gone.
     for (let id = 0; id < this.images.length; id++) {
       const img = this.images[id];
-      if (img?.visible && this.shownFrame[id] !== f) {
+      if (!img) continue;
+      // Re-review RR2-L1: a fog-hidden zombie (drawn, not visible) that left this frame is "just gone" too, so a kill
+      // drained a frame late still plays its fall.
+      if (this.shownFrame[id] === f - 1) this.goneFrame[id] = f;
+      if (img.visible && this.shownFrame[id] !== f) {
         img.setVisible(false);
         this.dropLayers(id);
         this.goneFrame[id] = f;
