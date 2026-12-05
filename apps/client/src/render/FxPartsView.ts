@@ -17,6 +17,11 @@ export class FxPartsView {
   private readonly blend: Phaser.BlendModes;
   /** Tint per slot (0xffffff = none). */
   private readonly tint: Int32Array;
+  /**
+   * Story 9.5 (DC-300 perf): 1 once a part was drawn in its still phase (nothing left to move, grow, fade in or dry):
+   * it is not drawn again until it starts to fade out (the blood that stays until the wave ends: 900 parts).
+   */
+  private readonly still: Uint8Array;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -29,6 +34,7 @@ export class FxPartsView {
     this.core = new PartsCore(Math.max(1, cap));
     this.shown = new Int32Array(this.core.cap).fill(-1);
     this.tint = new Int32Array(this.core.cap).fill(0xffffff);
+    this.still = new Uint8Array(this.core.cap);
     this.blend = add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL;
   }
 
@@ -66,6 +72,7 @@ export class FxPartsView {
       else img.setTint(tint);
     }
     this.shown[i] = -1;
+    this.still[i] = 0;
     this.draw(i, now);
     return i;
   }
@@ -105,7 +112,16 @@ export class FxPartsView {
         (this.images[i] as Phaser.GameObjects.Image).setVisible(false);
         continue;
       }
+      // a still part (drawn once in its still phase) is skipped until it fades out
+      const o = i * PartsCore.N;
+      const f = c.f;
+      const t = now - (c.born[i] as number);
+      const outFrom = (f[o + 20] as number) > (f[o + 19] as number) ? (f[o + 19] as number) : (f[o + 2] as number);
+      if (this.still[i] === 1 && t < outFrom) continue;
       this.draw(i, now);
+      if ((f[o] as number) > 0 || t >= outFrom) continue; // a flip-book part or a fading one is never still
+      const settle = Math.max((f[o + 1] as number) + (f[o + 18] as number), f[o + 7] as number, f[o + 14] as number, (f[o + 22] as number) > (f[o + 21] as number) ? (f[o + 22] as number) : 0);
+      if (t >= settle) this.still[i] = 1;
     }
   }
 

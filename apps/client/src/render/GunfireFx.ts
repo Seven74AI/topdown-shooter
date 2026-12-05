@@ -415,6 +415,7 @@ export class GunfireFx {
     s.rot = th;
     s.alpha = BL.poolAlpha;
     s.inMs = BL.poolInMs;
+    s.outFrom = BLOOD_STAY_MS; // no fade until the wave ends (then `waveEnded`)
     s.outTo = BLOOD_STAY_MS;
     this.pools.spawn(s, now);
     s.alpha = BL.glossAlpha;
@@ -441,6 +442,7 @@ export class GunfireFx {
       s.growMs = BL.dropFlyMs;
       s.rot = a;
       s.alpha = BL.dropAlpha;
+      s.outFrom = BLOOD_STAY_MS; // no fade until the wave ends (then `waveEnded`)
       s.outTo = BLOOD_STAY_MS;
       this.killDrops.spawn(s, now);
     }
@@ -515,6 +517,7 @@ export class GunfireFx {
     s.growMs = delayMs + BL.dropFlyMs;
     s.rot = a;
     s.alpha = BL.dropAlpha;
+    s.outFrom = BLOOD_STAY_MS; // no fade until the wave ends (then `waveEnded`)
     s.outTo = BLOOD_STAY_MS;
     this.killDrops.spawn(s, this.clock);
   }
