@@ -93,6 +93,17 @@ Builder cloud session (Claude Code), 2026-12-05.
 - `apps/client/src/render/gunfireViews.test.ts` › "Story 9.10a" (3 tests); "review L1" updated: a teammate's swap now
   calls `stopTeammateReload` (theirs), still never my `stopWeaponReload`.
 
+### Runs
+
+- `npm run gate:fast` (VITEST_MAX_WORKERS=3): typecheck ✓, lint ✓, unit 5976 passed / 58 skipped, release:check ✓ (exit 0).
+- `vitest run apps/client/src/audio render/gunfireViews render/meleeSound`: 11 files, 69 tests ✓.
+- Chromium, online, two tabs (real server on 2794 + Vite on 5794, own ports, stopped by PID; started sources counted by
+  patching `AudioBufferSourceNode.start`): both pistols, 3 m apart. Idle 3 s: 0 sources in tab A. Tab B fires 3 s (9
+  shots): tab A starts 8 one-second clips (`w_pistol_fire`; the 9th shot was still behind the render tick when counting
+  stopped), tab B its own 9. Tab A fires 3 s (9 shots): tab A starts exactly 9 (no double), tab B 9.
+- **Not verified:** by ear (levels, pan); a held / out teammate online (unit-tested only); a 3–4 player room under heavy
+  fire (the 6-voice cap is unit-tested); phones.
+
 ### File List
 
 - apps/client/src/audio/recordedSfx.ts, recordedSfx.test.ts
