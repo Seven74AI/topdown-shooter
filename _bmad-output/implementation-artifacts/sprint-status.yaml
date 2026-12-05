@@ -212,7 +212,7 @@ development_status:
   9-1-art-and-audio-asset-spec: backlog  # spec: look ids kept + pipeline per group + budgets
   9-2-downtown-in-five-decay-states: in-progress  # 2026-12-05: picks DT-A BD-A VG-A HE-A CR-A PL-A LS-A + Q1-Q10 (photoreal-decisions.md); builder session story-9-2;  # buildings, ground, decay props only (cars/barriers/sandbags done in 9.14); proposal pick first
   9-3-survivor-animations: done  # 2026-12-05: PR #69 merged 80dda33 (review + 2 narrow re-reviews + main-session check)
-  9-4-zombie-and-behemoth-animations: in-progress  # 2026-12-05: picks AT-* DE-*-A AN-A ZC-A CAP-A; one builder with 9.5 (story-9-4, then story-9-5);  # attack + death animations of the zombies; proposal pick first (its Behemoth part moved to 9.15, 2026-11-26)
+  9-4-zombie-and-behemoth-animations: done  # 2026-12-05: PR #68 merged 423c6a1 (review + 2 narrow re-reviews + main-session check)
   9-5-gore-and-dismemberment: in-progress  # 2026-12-05: picks GO-* GL-A DC-300 GB-A FD-A; after 9.4 in the same builder;  # photoreal via proposal pick; depends on 10.1 (gore setting)
   9-6-effects: done  # RE-BASED 2026-11-28 (correct-course photoreal FX): the effects FOUNDATION (FX atlases, loader/fallback, fxKit, one ?fx=low source, perf harness); first of the group-5 stories
   9-7-ui-art: done  # 2026-11-29: 9.7a-g merged (#59-#65); designer "9.7 is good": ping icons, Settings / Account / Report / district sheet stay as they are (P1 header via shared .ph-*)
@@ -227,6 +227,7 @@ development_status:
   9-8a-ios-silent-switch: done  # pauses on lock, back after a call; silent-switch part dropped (designer 2026-11-29: "we shouldn't say we are a media app")  # 2026-11-29: PR #66 merged (38b3128); scope cut by the designer to resume-after-call + suspend-on-lock (silent switch respected)
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: backlog
+  9-10a-teammate-gun-sounds: backlog  # designer 2026-12-05 S3 a: teammates' guns audible (<= 2 voices per teammate, positional); after 9.10
   9-11-photoreal-things-you-build: done  # 2026-11-25 asset session: relit traps/lights/med station + animations, standing barricades (4 rotations, variants, corners), worker bake; on master after review + 3 narrow re-reviews
   9-12-bodies-behind-walls: done  # 2026-11-25: silhouettes (designer pick C, red zombies / slot-colour survivors), crop not mask; on master db0beb7 after review
   9-13-photoreal-characters-in-game: done  # 2026-11-25: PR #16 merged d559705e; take 4 relit + animated, worker bake, caps 12/6; review 3M fixed, re-review 1 clean, 2L+nit checked by main session; Mi 11i / iOS Safari not verified

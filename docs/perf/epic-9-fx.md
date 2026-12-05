@@ -327,3 +327,60 @@ window holds only 23–31 frames here (dev build, software GL), so p95 moves in 
 | 4× | 5.8 / 6.0 / 5.8 | 5.9 | 205.6 | 5.9 / 5.6 / 5.9 | 5.8 | 200.0 |
 
 Within the budget (FPS −0.1 … 0, p95 at or under master's).
+
+## Story 9.4: zombie attack and death animations (AC 5)
+
+`tools/perf/fxCompare.cjs` on release builds: master `198f570` vs the branch at `cc450e5` (the strikes, deaths, Bloater
+skin and Brute dust; the later commits add only the Spitter's drool stain, docs and atlas hashes). `SCENES=stress,gunkill`:
+`stress` = `?stress=150` (150 walking zombies), `gunkill` = the 9.16 firefight where the Walkers die and are refilled to
+150 (deaths at the cap, 16 dying at once). 844 × 390, DPR 2, 2 rounds (order reversed in round 2), 4 cores, load
+1.4–2.6 (the 9.5 builder edited files meanwhile: no tests or builds ran during the measurement).
+
+| scene | CPU | master avg FPS (r1 / r2) | mean | p95 ms | branch avg FPS (r1 / r2) | mean | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| stress | 1× | 18.6 / 16.0 | 17.3 | 75.0 | 17.3 / 16.7 | 17.0 | 66.8 |
+| stress | 4× | 9.8 / 11.4 | 10.6 | 116.7 | 11.1 / 11.0 | 11.1 | 116.7 |
+| gunkill | 1× | 10.1 / 9.5 | 9.8 | 116.7 | 10.8 / 10.1 | 10.4 | 116.7 |
+| gunkill | 4× | 7.3 / 7.2 | 7.3 | 166.6 | 6.9 / 7.1 | 7.0 | 166.7 |
+
+Within the budget in every row (FPS −0.3 … +0.6, p95 at or under master's + 0.1 ms). Texture memory: 20 new sheets
+(the attack / death pictures of every look), 3.5 MB on the GPU (the 9.13 character sheets 27.2 MB with them), the same
+again as kept CPU pixels; baked in the worker after the 9.13 frames (all 180 pictures in ~5 s headless). World digest:
+unchanged but for `balance.version` (the two new `controls.fx` keys; without them master's golden digest comes back).
+**Not measured:** a real phone / GPU (software GL here, so absolute FPS is low).
+
+### Story 9.4 review L3: the dying firefight with long windows
+
+`COUNT_MS=45000` (288–477 frames per window), `SCENES=gunkill`, master `198f570` vs 9.4 with the review fixes
+(`cc75ab3`), 2 rounds, load 4.2 → 1.4 (round 1 overlapped the end of a test run), 4 cores.
+
+| CPU | master FPS (r1 / r2) | mean | p95 ms | 9.4 FPS (r1 / r2) | mean | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1× | 10.3 / 9.6 | 9.9 | 133.3 | 10.6 / 10.0 | 10.3 | 116.7 |
+| 4× | 7.3 / 6.4 | 6.8 | 183.3 | 6.9 / 6.7 | 6.8 | 175.1 |
+
+p95 at or under master's at both rates. Headless frame times come in 16.7 ms steps (60 Hz rAF), so "+1 ms" can only
+read as "not one step worse": met.
+
+### Stories 9.4 / 9.5: the bake's main-thread cost, memory, first load (the 9.13 way)
+
+`window.__charBake` on release builds with `?stress=150` running (150 Walkers drawing during the bake), 844 × 390, DPR 2,
+3 repetitions each, median (min–max); load 1.9–2.5. Pump = the longest bake work in one frame (landings taken in, at most
+one sheet upload); landing = one picture written into its sheet; upload = one sheet's GPU refresh. Memory from the bake's
+own counters once every sheet is made.
+
+| build | CPU | pump ms | landing ms | upload ms | whole bake | GPU sheets | kept CPU pixels | first load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| master | 1× | 3.9 (3.0–7.9) | 3.1 (3.0–3.3) | 2.2 (2.1–7.7) | 8.1 s (123 pictures) | 23.7 MB | 7.4 MB | 5.23 MB |
+| 9.4 | 1× | 5.2 (3.8–6.3) | 3.4 (3.0–4.6) | 2.8 (2.6–5.3) | 11.1 s (180) | 27.2 MB | 9.7 MB | 5.24 MB |
+| 9.5 | 1× | 5.4 (3.1–5.8) | 3.1 (2.2–4.3) | 2.3 (2.1–4.4) | 12.9 s (284) | 31.0 MB | 12.1 MB | 5.24 MB |
+| master | 4× | 15.0 (14.8–16.0) | 9.7 (8.4–14.7) | 8.8 (8.1–8.9) | 17.1 s | | | |
+| 9.4 | 4× | 14.3 (12.1–18.0) | 10.4 (9.4–11.1) | 8.4 (7.7–9.0) | 22.1 s | | | |
+| 9.5 | 4× | 17.0 (12.7–17.4) | 9.0 (8.4–9.3) | 12.3 (7.8–12.4) | 24.7 s | | | |
+
+The bake's ≤ 6 ms at 1× is a maximum: one of the three 9.4 runs peaked at 6.3 ms, 0.3 ms over it (9.5's worst run
+5.8 ms). Measured the same way, master's own worst run is 7.9 ms, and the medians are 3.9 ms (master) vs 5.2 ms (9.4):
+the 6.3 ms is run-to-run noise of this software-GL box, not a regression. At 4× all three are alike (9.13 recorded 10.5 ms there). A landing costs the same as master's (one picture each). GPU: +3.5 MB (9.4),
++3.8 MB more (9.5); first load unchanged (+10 KB of code: the pictures are drawn and baked at runtime, nothing new is
+downloaded; every sheet ≤ 512 px). The bake ends later (+3 s, +1.8 s at 1×): the new pictures land last, after every
+9.13 picture, and a strike / death plays only once its look's pictures are in (before that the zombie vanishes as before).

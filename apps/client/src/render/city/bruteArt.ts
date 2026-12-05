@@ -882,14 +882,17 @@ const LOOKS: readonly Look[] = [BR1, BR2, BR3, BR4, BR5];
 /** One Brute in reference units, facing +y. */
 function brute(c: G, V: Look, pose: Pose): void {
   const T = V.T;
+  const only = PART;
+  const trunk = only === null || only === "trunk";
   c.save();
   c.scale(pose.sw, 1);
   c.translate(0, pose.lean);
-  V.under?.(c, pose);
+  if (trunk) V.under?.(c, pose);
   const drop = T.drop ?? 0.03;
   // Designer FIX (round B): the arms are always drawn UNDER the clothes/torso, the raised windup
   // arms too (the reference drew them over the clothes in the windup).
   for (const s of [1, -1]) {
+    if (only !== null && only !== (s > 0 ? "armR" : "armL")) continue;
     const A = s > 0 ? pose.R : pose.L;
     const d = s < 0 ? drop : 0;
     const S: Pt = [s * (T.w - 0.13), T.f - 0.1 - d];
@@ -909,8 +912,22 @@ function brute(c: G, V: Look, pose: Pose): void {
     V.wrist?.(c, F[0], F[1], a);
     fist(c, F[0] + Math.cos(a) * 0.05, F[1] + Math.sin(a) * 0.05, a, 0.1 * pose.fs * (V.fistK ?? 1), V.handCol ?? V.skin, 340 + s, pose.over);
   }
-  V.hands?.(c, pose);
+  // Story 9.4: BR5's wrist chain goes with the right arm (a severed arm takes it along: page finding)
+  if (only === null || only === "armR") V.hands?.(c, pose);
+  if (!trunk && only !== "head") {
+    c.restore();
+    return;
+  }
   const tp = smoothClosed(torsoPts(T));
+  if (only === "head") {
+    c.save();
+    c.translate(pose.head, T.f + 0.035);
+    c.rotate(-pose.head * 2);
+    V.head(c, 0, 0);
+    c.restore();
+    c.restore();
+    return;
+  }
   part(c, tp, { base: V.back, lit: "radial", box: [-T.w, T.b - 0.07, T.w, T.f + 0.07], hi: 0.36, lo: 0.62, tex: V.backTex, rim: 0.3 });
   c.save();
   c.beginPath();
@@ -942,12 +959,22 @@ function brute(c: G, V: Look, pose: Pose): void {
     V.shoulderDetail?.(c, dx, dy, sc, s);
   }
   V.trap?.(c, T);
-  c.save();
-  c.translate(pose.head, T.f + 0.035);
-  c.rotate(-pose.head * 2);
-  V.head(c, 0, 0);
+  if (only === null) {
+    c.save();
+    c.translate(pose.head, T.f + 0.035);
+    c.rotate(-pose.head * 2);
+    V.head(c, 0, 0);
+    c.restore();
+  }
   c.restore();
-  c.restore();
+}
+
+/** Story 9.4: one part of the Brute drawing (its own limb paths, not a clip box), or the whole Brute (null). */
+export type BrutePart = "armL" | "armR" | "trunk" | "head";
+let PART: BrutePart | null = null;
+/** Story 9.4 (the cut-outs of `zombieAnimArt.ts`): the next `drawBrute` calls draw only `part` (null: all of it). */
+export function setBrutePart(part: BrutePart | null): void {
+  PART = part;
 }
 
 /**

@@ -20,6 +20,8 @@ import { freeCanvas } from "./canvasRecycle";
 import { CHAR_EXTENT_R, drawSurvivorBody, drawSurvivorGun, drawZombie } from "./spriteArt";
 import type { ResolvedLook } from "./survivorLook";
 import { WEAPON_ART, WEAPON_BACK_ART, drawChainsawRunning } from "./weaponArt";
+import { drawPose } from "./zombieAnimArt";
+import { ANIM_FRAMES, animFrame, animSheetOf } from "./zombieAnimFrames";
 
 /** Frame px per collision radius (`spriteAtlas.ts › CHAR_RX`; repeated: this module must not pull in Phaser). */
 export const CHAR_PX_PER_R = 34;
@@ -56,7 +58,11 @@ export interface CharArt {
   readonly bloater?: { readonly look: number; readonly s: number; readonly seed: number };
   /** The walk loop's first picture: also baked plain first (B10: the new design shows before its relit picture lands). */
   readonly plainFirst?: boolean;
+  /** Story 9.4: the picture's density (px per radius; default `CHAR_PX_PER_R`): the death pictures bake at half. */
+  readonly pxPerR?: number;
 }
+/** Story 9.4: a frame's side in px at its own density. */
+export const artSide = (a: Pick<CharArt, "extent" | "pxPerR">): number => Math.ceil(2 * a.extent * (a.pxPerR ?? CHAR_PX_PER_R));
 
 export const walkFrame = (type: LoopType, v: number, k: number): string => `${frameName("zombie", type, variantLetter(v))}_w${k}`;
 export const sheetOf = (type: ZombieTypeId, v: number): string => `chars_${type}_${variantLetter(v)}`;
@@ -134,6 +140,17 @@ function build(): CharArt[] {
       out.push({ frame: name, sheet: sheetOf("bloater", v), extent: CHAR_EXTENT_R.bloater, seed: rowSeed(row), draw: (g, r) => drawBloater(g, r, v, st / SWELL_STAGES), primary: true, bloater: { look: v, s: st / SWELL_STAGES, seed: 1300 + row * 17 } });
     }
   }
+  // Story 9.4: the attack and death pictures of every look, last (a strike or a fall shows only once its picture is
+  // in: `charReady`); each look's on its own sheet. The seed is the look's own (its walk / plain row): the relit noise
+  // matches the picture it animates.
+  const lookSeed: Readonly<Record<ZombieTypeId, (v: number) => number>> = { walker: (v) => rowSeed(ROW.walker + v), runner: (v) => rowSeed(ROW.runner + v), crawler: (v) => rowSeed(ROW.crawler + v), spitter: (v) => rowSeed(ROW.spitter + v * 2), brute: (v) => rowSeed(ROW.brute + v * 2), bloater: (v) => rowSeed(ROW.bloater + v * 4) };
+  for (const type of ["walker", "runner", "crawler", "spitter", "brute", "bloater"] as const) {
+    for (let v = 0; v < VARIANTS[type]; v++) {
+      for (const f of ANIM_FRAMES[type]) {
+        out.push({ frame: animFrame(type, v, f.key), sheet: animSheetOf(type, v), extent: f.ext, pxPerR: f.pxPerR, seed: lookSeed[type](v), draw: (g, r) => drawPose(g, type, r, v, f.pose), primary: f.glows === true, ...(f.glows ? { glows: true } : {}) });
+      }
+    }
+  }
   return out;
 }
 
@@ -166,7 +183,7 @@ export const frameSide = (extent: number): number => Math.ceil(2 * extent * CHAR
 export function charSheetSpecs(sheet: string): FrameSpec[] {
   const out: FrameSpec[] = [];
   for (const a of charArts()) {
-    const n = frameSide(a.extent);
+    const n = artSide(a);
     if (a.bloater && veinSheetOf(a.bloater.look) === sheet) for (let k = 0; k < VEIN_STEPS; k++) out.push({ name: veinFrame(a.frame, k), w: n, h: n });
     if (a.sheet !== sheet) continue;
     out.push({ name: a.frame, w: n, h: n });
@@ -204,18 +221,18 @@ export function drawCentred(make: MakeCanvas, side: number, pxPerR: number, draw
  * One picture's bake, resumable: draws the source at `CHAR_SS`×, relights it (yields per band / row), then the glow,
  * the sheen strip and a Bloater's veins and sacs. `plain`: only the drawing at the frame's size (B10).
  */
-export function* charBakeSteps(draw: (g: G, r: number) => void, extent: number, seed: number, primary: boolean, bloater: CharArt["bloater"], make: MakeCanvas, plain = false): Generator<number, CharBaked, void> {
-  const n = frameSide(extent);
+export function* charBakeSteps(draw: (g: G, r: number) => void, extent: number, seed: number, primary: boolean, bloater: CharArt["bloater"], make: MakeCanvas, plain = false, pxPerR = CHAR_PX_PER_R): Generator<number, CharBaked, void> {
+  const n = Math.ceil(2 * extent * pxPerR);
   if (plain) {
-    const base = drawCentred(make, n, CHAR_PX_PER_R, draw);
+    const base = drawCentred(make, n, pxPerR, draw);
     yield n * n;
     return { base, glow: null, sheen: null, veins: null, bloater: null, plain: true };
   }
   const W = n * CHAR_SS;
-  const src = drawCentred(make, W, CHAR_PX_PER_R * CHAR_SS, draw);
+  const src = drawCentred(make, W, pxPerR * CHAR_SS, draw);
   try {
     yield (W * W) >> 3;
-    const lit = yield* relightCharSteps(src, n, CHAR_SS, CHAR_PX_PER_R * CHAR_SS, seed, make);
+    const lit = yield* relightCharSteps(src, n, CHAR_SS, pxPerR * CHAR_SS, seed, make);
     let veins: HTMLCanvasElement | null = null;
     let bfx: BloaterFxData | null = null;
     if (bloater) {
@@ -236,7 +253,7 @@ export function* charBakeSteps(draw: (g: G, r: number) => void, extent: number, 
 
 /** A frame's bake (`charArt(frame)`); `plain` for B10's first picture. */
 export function* charFrameSteps(a: CharArt, make: MakeCanvas, plain = false): Generator<number, CharBaked, void> {
-  return yield* charBakeSteps(a.draw, a.extent, a.seed, a.primary, a.bloater, make, plain);
+  return yield* charBakeSteps(a.draw, a.extent, a.seed, a.primary, a.bloater, make, plain, a.pxPerR ?? CHAR_PX_PER_R);
 }
 
 /** take 4's survivor row seed (the Pistol row: the body the page relit with the default gun). */
