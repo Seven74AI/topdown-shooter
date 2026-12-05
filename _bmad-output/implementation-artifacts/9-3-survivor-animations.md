@@ -1,6 +1,6 @@
 # Story 9.3: Survivor animations
 
-Status: review
+Status: done
 
 <!-- Created 2026-12-05 by the 9.3 builder (gds-create-story, re-based on the designer picks of 2026-12-05 and the
 approved proposal page code `docs/art/9-3/src/`). -->
@@ -634,3 +634,9 @@ neither needs another re-review.
 | --- | --- | --- | --- |
 | R2-L1 | `bcdfb4b` | `cachedSwing` and `cachedReload` are exported. The allocation test's lookup loop also calls them, and `handAtInto` with its scratch array; the hand sum goes into a `Float64Array`, because a module-level number would box on each write. `cachedSwing` is added to the lookup list. | Fixed code passes: Node 22 145–147 B/frame, Node 26 306–309. Each put back alone fails on both Node 22 and Node 26 (2 runs each): the old swing string key (~515 KB attributed to the loop in the window), and `handAtInto` returning fresh arrays (~80 KB). V8 does not drop those arrays. |
 | R2-N1 | this commit | The R1-N1 row above now says natives syntax stays on after the call on Node 26 (harmless: one process per test file). The "fails on each old M2 item alone" claim now holds for the swing key and the hand arrays too (R2-L1). | — |
+
+### Main-session check after re-review 2 (re-review cap), 2026-12-05
+
+- R2-L1 `bcdfb4b`: diff read. It's test-only plus two `export` keywords in `survivorPosePlan.ts` (`cachedReload`, `cachedSwing`); no behaviour change. `npx vitest run apps/client/src/render/survivorPose` on 8304c61, Node 22.23: 4 files / 56 tests passed.
+- R2-N1 `8304c61`: docs only, wording matches re-review 2.
+- PR #69 CI `gate` green on 8304c61 (shard 1 re-run once for `voteHidesHud.test.ts` setup at 32.4 s, pre-existing; see deferred-work). Merged with a merge commit as 80dda33.
