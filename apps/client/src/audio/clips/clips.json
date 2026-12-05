@@ -1,0 +1,82 @@
+{
+ "amb_evening": {
+  "freesoundId": 332783,
+  "name": "city ambience, pedestrian subway, outside, night, distant traffic, trains and railway station announcements - Stereo preview.wav",
+  "author": "be_a_hero_not_a_patriot",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/be_a_hero_not_a_patriot/sounds/332783/",
+  "seconds": 12,
+  "kbps": 80,
+  "bytes": 120731
+ },
+ "amb_panic": {
+  "freesoundId": 658724,
+  "name": "Sirens.wav",
+  "author": "tlabrant1",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/tlabrant1/sounds/658724/",
+  "seconds": 12,
+  "kbps": 80,
+  "bytes": 120731
+ },
+ "amb_breakdown": {
+  "freesoundId": 563765,
+  "name": "Fire Auto - car on fire",
+  "author": "florianreichelt",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/florianreichelt/sounds/563765/",
+  "seconds": 12,
+  "kbps": 80,
+  "bytes": 120731
+ },
+ "amb_ruins": {
+  "freesoundId": 113174,
+  "name": "wind_howling_02.wav",
+  "author": "Fasolt",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Fasolt/sounds/113174/",
+  "seconds": 12,
+  "kbps": 80,
+  "bytes": 120731
+ },
+ "amb_collapse": {
+  "freesoundId": 112296,
+  "name": "desertwind1FINAL.wav",
+  "author": "slugzilla",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/slugzilla/sounds/112296/",
+  "seconds": 12,
+  "kbps": 80,
+  "bytes": 120731
+ },
+ "amb_embers": {
+  "freesoundId": 484338,
+  "name": "Fireplace crackling wood little flame.wav",
+  "author": "BonnyOrbit",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/BonnyOrbit/sounds/484338/",
+  "seconds": 12,
+  "kbps": 80,
+  "bytes": 120731
+ },
+ "rain_drizzle": {
+  "freesoundId": 380651,
+  "name": "Light rain on street.wav",
+  "author": "BonnyOrbit",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/BonnyOrbit/sounds/380651/",
+  "seconds": 12,
+  "kbps": 80,
+  "bytes": 120731
+ },
+ "rain_heavy": {
+  "freesoundId": 200272,
+  "name": "Rain heavy 2 (rural)",
+  "author": "jmbphilmes",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/jmbphilmes/sounds/200272/",
+  "seconds": 12,
+  "kbps": 80,
+  "bytes": 120731
+ }
+}
