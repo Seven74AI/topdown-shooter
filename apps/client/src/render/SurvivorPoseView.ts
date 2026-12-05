@@ -153,7 +153,9 @@ export class SurvivorPoseView {
 
   /** Pose pictures ready for this player and weapon (else PlayerView keeps its fallback). */
   ready(tex: SurvivorPoseTextures, playerId: string, weapon: string, downed: boolean): boolean {
-    if (tex.kitKey === null || tex.keyOf(playerId, "base") === null) return false;
+    const kit = tex.kitKey;
+    if (kit === null || tex.keyOf(playerId, "base") === null) return false;
+    if (tex.frameInfo(kit, kitWeapon(weapon)) === undefined) return false; // a weapon with no held picture: today's body + gun
     return downed || tex.keyOf(playerId, familyOf(weapon)) !== null;
   }
 

@@ -68,7 +68,7 @@ const scene = { add: { image: (_x: number, _y: number, k: string, f: string) => 
 const tex = {
   kitKey: "kit",
   keyOf: (_id: string, g: string) => `t_${g}`,
-  frameInfo: () => ({ ox: 0.5, oy: 0.5 }),
+  frameInfo: (_k: string, f: string) => (f === "kit_w_unknown_gun" ? undefined : { ox: 0.5, oy: 0.5 }),
 } as unknown as SurvivorPoseTextures;
 const frame = (walk = 0): PoseFrame => ({ playerId: "p", x: 0, y: 0, face: 0, sway: 0, breath: 1, timeMs: 0, alpha: 1, tint: 0xffffff, depth: 10, glow: 1, sheenStep: 0, walkM: 0.3, walkDir: 0, walk });
 const player = (status: PlayerState["status"] = "alive"): PlayerState => ({ status }) as PlayerState;
@@ -152,5 +152,12 @@ describe("Story 9.3 review H1: one depth band per survivor", () => {
     for (let i = 1; i < 4; i++) expect((bands[i] as [number, number])[0]).toBeGreaterThan((bands[i - 1] as [number, number])[1]);
     expect((bands[0] as [number, number])[0]).toBeGreaterThan(10 - 0.001);
     expect((bands[3] as [number, number])[1]).toBeLessThan(10 + 0.001);
+  });
+});
+
+describe("Story 9.3: a weapon with no held picture", () => {
+  it("keeps today's body + gun (not ready)", () => {
+    const v = new SurvivorPoseView(scene, 0.4);
+    expect(v.update(tex, player(), "unknown_gun", pose("rifle", "hold"), frame())).toBe(false);
   });
 });
