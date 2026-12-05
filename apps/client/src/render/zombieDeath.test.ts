@@ -249,6 +249,30 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     expect(body.frame).toMatch(/^zx_brute_[a-e]_strike$/);
   });
 
+  it("review H1 (AT-P): a Spitter's spat, drained before the update that ends its windup, plays the strike", () => {
+    allReady();
+    const { fs, time } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("spitter");
+    zv.update(w, 1);
+    w.zombies.state[id] = ZOMBIE_STATE.WINDUP;
+    for (let k = 0; k < 10; k++) {
+      time.now += 16;
+      zv.update(w, 1);
+    }
+    // the sim's tick: the state leaves WINDUP and `spitter.spat` is emitted; the game drains the event first
+    w.zombies.state[id] = ZOMBIE_STATE.CHASE;
+    zv.strike(id);
+    expect(zv.strikes).toBe(0); // still showing the windup: it waits for this frame's update
+    time.now += 16;
+    zv.update(w, 1);
+    expect(zv.strikes).toBe(1);
+    time.now += 100;
+    zv.update(w, 1);
+    const body = fs.objects.find((o) => o.depth === 5.2 && o.visible) as FakeObject;
+    expect(body.frame).toMatch(/^zx_spitter_[ab]_strike$/);
+  });
+
   it("a kill hands the zombie to the death view (its slot's picture hidden at once); glow sits on its own body", () => {
     allReady();
     const { fs, time } = scene();
