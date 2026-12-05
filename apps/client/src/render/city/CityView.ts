@@ -1,8 +1,19 @@
 import * as Phaser from "phaser";
-import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, type DistrictMap, type World } from "@topdown/shared";
+import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, shopfrontsOf, type DistrictMap, type World } from "@topdown/shared";
+import { takeCityMaterials, type CityMaterials } from "./cityMaterialsAtlas";
+import { burntCarsOf, shopFlickerOn, SHOP_FLICKER } from "./cityLook";
+import { GLASS_BREAK, downtownBaseKey, downtownBaseSteps, resetTakeCache, takeApplies } from "./downtownTake";
+import { SlicedBake } from "./slicedBake";
+import { CULL_MARGIN_PX } from "./drawCity";
 import { lampOutAt } from "./lampFlicker";
 import { RainView } from "./RainView";
 import { fxSettings, glowK } from "../fx/fxQuality";
+
+/**
+ * Story 9.2 review M3: a frame's budget for the sliced stage bake (ms of steps + their raster; a slice can overrun it by one step, ≤ ~3 ms at 1× CPU; the
+ * old tile stays shown until the last step lands).
+ */
+const SLICE_BUDGET_MS = 2;
 
 /** Story 10.1 (B5): the Light glow level's part of the static key (a change re-bakes once). */
 const GLOW_KEY = { full: 0, low: 1, off: 2 } as const;
@@ -88,8 +99,11 @@ const rgbNum = (s: string): number => {
 interface Layer {
   readonly key: string;
   readonly canvas: HTMLCanvasElement;
-  /** The stage-independent part of this tile (`drawBase`), cached between stage changes. */
-  readonly base: HTMLCanvasElement;
+  /** The stage-independent part of this tile (`drawBase`), cached between stage changes. Story 9.2 (M3): swapped with
+   * `back` when a sliced stage bake lands. */
+  base: HTMLCanvasElement;
+  /** Story 9.2 review M3: the take's back buffer (the next stage's base, baked over several frames), or null. */
+  back: HTMLCanvasElement | null;
   readonly tex: GeneratedTexture;
   readonly img: Phaser.GameObjects.Image;
   readonly x: number;
@@ -110,6 +124,10 @@ export class CityView {
   private readonly flickerCore: Phaser.GameObjects.Image;
   private readonly busBlink: Phaser.GameObjects.Image[] = [];
   private readonly barrierBlink: Phaser.GameObjects.Image[] = [];
+  /** Story 9.2 (Q3): one flicker glow per breakable shop front, and the stage it breaks at. */
+  private readonly shopFlicker: { img: Phaser.GameObjects.Image; stage: number }[] = [];
+  /** Story 9.2 (PL-A): Downtown's material tiles (the pre-rendered atlas), or null: today's look this run (B1). */
+  private readonly materials: CityMaterials | null;
   /** Story 9.14 (AC 4): the standing sawhorse police lines (pooled images, placed per bake). */
   readonly policeLines: PoliceLineView;
   private readonly policeScratch: PolicePiece[] = [];
@@ -121,6 +139,11 @@ export class CityView {
   private readonly vignette: Phaser.GameObjects.Image[] = [];
   private shownKey = -1;
   private shownBaseKey: string | null = null;
+  /** Story 9.2 review M3: the sliced stage bake, and the base key it is baking. */
+  readonly slicer = new SlicedBake();
+  private pendingBaseKey: string | null = null;
+  /** A sliced job was cut short: its back buffers' canvas state is unknown (`backSteps` resets it). */
+  private backDirty = false;
   private stage = 1;
   private clockS = 0;
   /** Last bake time (ms) and how many bakes ran (browser checks: a late join bakes once). */
@@ -149,6 +172,9 @@ export class CityView {
   ) {
     this.dressing = dressingFor(map.name);
     this.atlas = ensureAtlases(scene, true); // Story 9.14 (B26): the run start, where the photoreal image may replace the code atlas
+    // Story 9.2 (B1): the run start decides the Downtown look for the whole run (the materials image is in, or not)
+    this.materials = takeCityMaterials();
+    if (!this.materials) console.info("city materials: this run draws today's Downtown (the materials image is not loaded yet)");
     // B26: the image wasn't in when this run built its city: this run draws the street props from code (flat police lines)
     if (!this.atlas.frames.has(POLICE_DRUM)) console.info("street props: this run uses the code drawings (the photoreal image is not loaded yet)");
     const oneTile = Math.floor(MAX_ATLAS_PX / Math.max(map.widthM, map.heightM));
@@ -190,6 +216,18 @@ export class CityView {
     });
     for (let i = 0; i < 2; i++) this.busBlink.push(glowImg(BLINK_BUS_M, BLINK_COLOR));
     for (let i = 0; i < BARRIER_LAMPS; i++) this.barrierBlink.push(glowImg(BLINK_BARRIER_M, BLINK_COLOR));
+    // Story 9.2 (Q3): a broken shop front flickers (still lit) from its break stage until the Ruins light takes over
+    for (const f of shopfrontsOf(map)) {
+      const br = GLASS_BREAK[f.name];
+      if (!br || (f.face !== "n" && f.face !== "s")) continue;
+      const lineY = f.face === "n" ? f.minY : f.maxY;
+      const out = f.face === "n" ? 1 : -1; // the street side of the facade
+      const col = this.dressing.shopLight[f.name]?.[0] ?? "255,190,120";
+      const img = glowImg(1, rgbNum(col))
+        .setPosition(br.x, lineY + (out * SHOP_FLICKER.depthM) / 2)
+        .setDisplaySize(SHOP_FLICKER.widthM, SHOP_FLICKER.depthM);
+      this.shopFlicker.push({ img, stage: br.stage });
+    }
     this.policeLines = new PoliceLineView(scene);
     this.fireView = new FireView(scene, FIRE_LIGHTS, this.lowFx);
     this.rainView = new RainView(scene, this.lowFx);
@@ -204,13 +242,17 @@ export class CityView {
       `city_static_${id}`,
       RebuildPhase.bake,
       () => this.invalidateBake(),
-      this.tiles.flatMap((t) => [t.canvas, t.base]),
+      [...this.tiles.flatMap((t) => (t.back ? [t.canvas, t.base, t.back] : [t.canvas, t.base])), ...(this.materials?.canvases() ?? [])],
     );
   }
 
   /** Story 4.13: the next `update` bakes the whole city again (base layer included). */
   invalidateBake(): void {
     resetPatternTiles();
+    this.materials?.recut(); // Story 9.2: the material tiles from the kept image
+    resetTakeCache(); // review M2: and no pattern made from the lost tiles
+    if (this.slicer.active) this.backDirty = true;
+    this.slicer.cancel(); // review M3: a half-baked back buffer is dropped; the next update bakes it all at once
     this.shownBaseKey = null;
     this.shownKey = -1;
   }
@@ -225,7 +267,15 @@ export class CityView {
     const base = document.createElement("canvas");
     base.width = wPx;
     base.height = hPx;
-    return { key, canvas, base, tex, img, x: xM, y: yM };
+    let back: HTMLCanvasElement | null = null;
+    if (this.materials) {
+      back = document.createElement("canvas"); // Story 9.2 review M3: the sliced stage bake's back buffer
+      back.width = wPx;
+      back.height = hPx;
+      // its backing store is made now (run start), not in the first stage change's first slice
+      back.getContext("2d")?.getImageData(0, 0, 1, 1);
+    }
+    return { key, canvas, base, back, tex, img, x: xM, y: yM };
   }
 
   /**
@@ -233,6 +283,73 @@ export class CityView {
    * (`world.obstacles` stage, walls and cover, `world.decay.fires`). Costs one bake (tens of ms):
    * on a stage change only, never per frame (`update` does it on its own).
    */
+  /** The CityScene one bake of `world` reads (allocates: bake time only). */
+  private sceneOf(world: Readonly<World>): CityScene {
+    const o = world.obstacles;
+    return {
+      map: this.map,
+      dressing: this.dressing,
+      stage: o.stage,
+      cover: o.cover,
+      walls: o.walls,
+      fires: world.decay.fires,
+      atlas: this.atlas,
+      ruinsLook: ruinsLookAt(world),
+      collapseStyle: collapseStyleAt(world),
+      powerOut: isPowerOut(world),
+      lowFx: this.lowFx,
+      carSoot: this.fireView.atlas, // Story 9.17 review H1: car-shaped soot under FI-R's burning cars
+      burnt: burntCarsOf(world.decay), // Story 9.2 (Q1, Q2)
+      materials: this.materials, // Story 9.2 (PL-A): the approved Downtown when the atlas is in
+    };
+  }
+
+  /**
+   * Story 9.2 review M3: a stage change on the take starts baking the new base into the back buffers over the next
+   * frames (`SlicedBake`), the old tile shown meanwhile; false when this change bakes at once instead (the run's
+   * first bake, today's look, a lost context, or a change that keeps the base: the glow setting).
+   */
+  private startSlicedBake(world: Readonly<World>, key: number): boolean {
+    if (!this.materials || this.shownKey < 0 || this.shownBaseKey === null) return false;
+    const cs = this.sceneOf(world);
+    if (!takeApplies(cs)) return false;
+    const bk = downtownBaseKey(cs);
+    if (bk === this.shownBaseKey) return false;
+    this.pendingBaseKey = bk;
+    this.slicer.start({ key, steps: this.backSteps(cs) });
+    return true;
+  }
+
+  /** The new base of every tile, into its back buffer, as steps (the transform and bounds `bakeTiles` uses). */
+  private *backSteps(cs: CityScene): Generator<void, void, void> {
+    const s = this.bakePxPerM / MAP_PX_PER_M;
+    for (const t of this.tiles) {
+      const back = t.back as HTMLCanvasElement;
+      const g = back.getContext("2d") as CanvasRenderingContext2D;
+      // a job cut short (a newer stage, a lost context) left its canvas state behind: start from a clean context
+      if (this.backDirty) {
+        if (typeof g.reset === "function") g.reset();
+        else back.width = back.width; // eslint-disable-line no-self-assign -- resets the canvas state where reset() is missing
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, back.width, back.height);
+      g.setTransform(s, 0, 0, s, -t.x * this.bakePxPerM, -t.y * this.bakePxPerM);
+      const x0 = t.x * MAP_PX_PER_M;
+      const y0 = t.y * MAP_PX_PER_M;
+      const bd = { x0: x0 - CULL_MARGIN_PX, y0: y0 - CULL_MARGIN_PX, x1: x0 + back.width / s + CULL_MARGIN_PX, y1: y0 + back.height / s + CULL_MARGIN_PX };
+      yield* downtownBaseSteps(g, s, cs, bd);
+      yield;
+    }
+    this.backDirty = false;
+  }
+
+  private readonly nowMs = (): number => performance.now();
+
+  /** Makes the back buffers draw what they hold so far (a 1-pixel read), so the slice pays for its own raster. */
+  private readonly flushBacks = (): void => {
+    for (const t of this.tiles) t.back?.getContext("2d")?.getImageData(0, 0, 1, 1);
+  };
+
   showStage(world: Readonly<World>): void {
     const t0 = performance.now();
     const o = world.obstacles;
@@ -242,20 +359,7 @@ export class CityView {
     this.ruinsLook = ruinsLookAt(world);
     this.collapseStyle = collapseStyleAt(world);
     this.powerOut = isPowerOut(world);
-    const cs: CityScene = {
-      map: this.map,
-      dressing: this.dressing,
-      stage,
-      cover: o.cover,
-      walls: o.walls,
-      fires: world.decay.fires,
-      atlas: this.atlas,
-      ruinsLook: this.ruinsLook,
-      collapseStyle: this.collapseStyle,
-      powerOut: this.powerOut,
-      lowFx: this.lowFx,
-      carSoot: this.fireView.atlas, // Story 9.17 review H1: car-shaped soot under FI-R's burning cars
-    };
+    const cs = this.sceneOf(world);
     const ls = LIGHT_PX_PER_M / MAP_PX_PER_M;
     for (const [canvas, draw] of [
       [this.light, drawLightmap],
@@ -270,6 +374,7 @@ export class CityView {
     const spots = blinkerSpots(cs);
     this.placeBlinkers(this.busBlink, spots.bus);
     this.placeBlinkers(this.barrierBlink, spots.barrier);
+    for (const s of this.shopFlicker) s.img.setVisible(shopFlickerOn(stage, s.stage, this.powerOut, takeApplies(cs)));
     // Story 9.14 (AC 4): a standing line's blinkers glow on its drums' lamps, just over the drum pictures
     for (let i = 0; i < this.barrierBlink.length; i++) {
       const y = spots.barrierStand[i] ?? -1;
@@ -324,7 +429,24 @@ export class CityView {
     // Story 10.1 (B5): the Light glow setting re-bakes the overlay once on change (the cached tile base is kept).
     const fx = fxSettings(); // Story 9.6: the effects read their settings through fxQuality
     const key = staticKey(o.stage, o.version, world.decay.fires.length, lookKey(ruinsLookAt(world), collapseStyleAt(world))) * 4 + GLOW_KEY[fx.glow];
-    if (key !== this.shownKey) {
+    if (key !== this.shownKey && key !== this.slicer.key) {
+      // Story 9.2 review M3: the take's stage change bakes over the next frames; anything else at once (as on master)
+      if (this.slicer.active) this.backDirty = true; // replaced (below) or dropped
+      if (!this.startSlicedBake(world, key)) {
+        this.slicer.cancel();
+        this.shownKey = key;
+        this.showStage(world);
+      }
+    }
+    if (this.slicer.active && this.slicer.pump(SLICE_BUDGET_MS, this.nowMs, this.flushBacks)) {
+      // the last step landed: the new base becomes the tile's base (the old one the next back buffer), then the
+      // overlay, light and dynamic parts of the stage, in this frame, as on master
+      for (const t of this.tiles) {
+        const b = t.base;
+        t.base = t.back as HTMLCanvasElement;
+        t.back = b;
+      }
+      this.shownBaseKey = this.pendingBaseKey;
       this.shownKey = key;
       this.showStage(world);
     }
@@ -344,6 +466,12 @@ export class CityView {
     this.updateLampFlicker(world);
     const bus = gk * (Math.sin(t * 2 * Math.PI * BLINK_BUS_HZ) > 0 ? 0.55 : 0);
     for (const b of this.busBlink) b.setAlpha(bus);
+    for (let i = 0; i < this.shopFlicker.length; i++) {
+      const sf = this.shopFlicker[i] as { img: Phaser.GameObjects.Image };
+      if (!sf.img.visible) continue;
+      const lit = pf === 1 ? false : hash(Math.floor(t * SHOP_FLICKER.hz) * 7 + i * 131) > SHOP_FLICKER.onAbove;
+      sf.img.setAlpha(gk * (lit ? SHOP_FLICKER.alphaOn : SHOP_FLICKER.alphaOff));
+    }
     const bar = Math.sin(t * 4 + 1) > 0 ? 0.45 : 0.1;
     // Each barrier's two lamps alternate (spots come in pairs per barrier).
     for (let i = 0; i < this.barrierBlink.length; i++) (this.barrierBlink[i] as Phaser.GameObjects.Image).setAlpha(gk * (i % 2 === 0 ? bar : 0.55 - bar));
@@ -392,14 +520,17 @@ export class CityView {
       this.scene.textures.remove(l.key);
       releaseCanvas(l.canvas);
       releaseCanvas(l.base);
+      if (l.back) releaseCanvas(l.back);
     }
     releaseCanvas(this.light);
     releaseCanvas(this.glow);
     this.tiles.length = 0;
+    this.slicer.cancel();
     this.fireView.destroy();
     this.policeLines.destroy();
     releaseShadowStamps(); // review L1
-    for (const img of [this.flickerPool, this.flickerCore, ...this.lampDark, ...this.busBlink, ...this.barrierBlink, ...this.vignette]) img.destroy();
+    resetTakeCache(); // Story 9.2 review M2: the take's patterns and last canvas go with the view
+    for (const img of [this.flickerPool, this.flickerCore, ...this.lampDark, ...this.busBlink, ...this.barrierBlink, ...this.vignette, ...this.shopFlicker.map((s) => s.img)]) img.destroy();
     this.rainView.destroy();
   }
 }

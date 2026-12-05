@@ -543,6 +543,36 @@ Player:
 ## 183: in a blackout, where are the acid and the gas? (Story 9.19: the acid's net and the gas's rim above the darkness)
 ![183](../../art/9-19/blackout-acid-gas.png)
 
+## 300: road, sidewalk, gutter or roof: where can you walk, and where is the curb? (Story 9.2, DT-A: stage 1 Evening)
+![300](../../art/9-2/game/300-stage1-street.png)
+
+## 301: which shop front is broken, and is it still lit (a good build spot)? (Story 9.2, Q3: the corner shop's glass on the sidewalk at stage 2; it flickers but stays lit until stage 4)
+![301](../../art/9-2/game/301-stage2-broken-shopfront.png)
+
+## 302: where does the fire hurt you, and does its smoke hide the people next to it? (Story 9.2, Q9: car-fire smoke over the people near it, stage 3 rain)
+![302](../../art/9-2/game/302-stage3-car-fire-smoke.png)
+
+## 303: which car burned earlier? (Story 9.2, Q1: the car that burned at stage 3 stays charred at stage 4, its soot on the asphalt; rubble on the street)
+![303](../../art/9-2/game/303-stage4-burnt-car.png)
+
+## 304: in the blackout, what can you still read of the street? (Story 9.2: stage 5 Collapse, power out)
+![304](../../art/9-2/game/304-stage5-blackout.png)
+
+## 305: where do you go to board? (Story 9.2, HE-A + LS-A + Q9: the helicopter on the pad, the searchlight's steady pool at the door, the pad ring under the people, the crew chief waving)
+![305](../../art/9-2/game/305-heli-landed-pad.png)
+
+## 306: which way is the helicopter going? (Story 9.2, Q8: 0.8 s into the fly-out, mid right turn, nose leading)
+![306](../../art/9-2/game/306-heli-flyout-turn.png)
+
+## 307: at the cinematic's 0.6× zoom-out, do the helicopter, pad and people still read? (Story 9.2, X9 at 12.3's zoom)
+![307](../../art/9-2/game/307-heli-landed-zoomout.png)
+
+## 308: on a small phone, road vs sidewalk vs roof in the rain? (Story 9.2: stage 3, 568 × 320)
+![308](../../art/9-2/game/308-stage3-small-phone.png)
+
+## 309: on a desktop, the Ruins street: rubble, caved roofs, breaches? (Story 9.2: stage 4, 1280 × 720)
+![309](../../art/9-2/game/309-stage4-desktop.png)
+
 ## 310: which teammate carries what? (Story 9.3, SP-A / PS-A / LG-A / WA-A: Pistol in two hands arms out; Assault Rifle shouldered, torso bladed; Shotgun; Chainsaw at the hip; Fire Axe cocked at the guard)
 ![310](../../art/9-3/game/9-3-844x390-roles.png)
 ![310 small phone](../../art/9-3/game/9-3-568x320-roles.png)

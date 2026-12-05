@@ -1,3 +1,4 @@
+import { nightAt } from "../render/city/palette";
 import { earOnMySurvivor } from "../render/listenerEar";
 import { linkStore } from "../net/linkMonitor";
 import * as Phaser from "phaser";
@@ -65,6 +66,7 @@ import {
   playerIdOfSlot,
   type ShopOfferView,
   isBlackout as isBlackoutNow,
+  COLLAPSE_STYLES,
   setForcedBlackout,
   MAX_PLAYERS,
   PING_SHOW_MS,
@@ -197,7 +199,7 @@ import { DevLooks } from "../render/devLooks";
 import { deviceLook } from "../net/deviceLook";
 import { clientBalance, soloBalance } from "../debug/clientBalance";
 import { soloDevAllowed, soloUrlOptions } from "../debug/soloDevSwitches";
-import { fxLow, halfCap } from "../render/fx/fxQuality";
+import { fxLow, halfCap, rainK } from "../render/fx/fxQuality";
 import { getTuning, tunedBalance } from "../debug/tuning";
 import { validLoadout } from "./validLoadout";
 import { recordSimFrame } from "../debug/perfProbe";
@@ -212,6 +214,9 @@ import { PING_FADE_MS, PingView } from "../render/PingView"; // Story 8.7
 import { MATE_ARROW_MARGIN_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateArrowRect, teammateLabelRect, teammateLabelWidthGuess, teammateMarkers, type TeammateMarker } from "../render/teammateMarkers"; // Story 10.2 B4
 import { PING_SFX_VOLUME, pingFrame, pingPan } from "./pingFrame"; // Story 8.7
 import { eventArrowDrawnRect, type ScreenRect } from "../render/eventArrow";
+
+/** Story 9.2 review L3: CO3's index (ash falls instead of rain: no beam in the rain). */
+const COLLAPSE_ASH = COLLAPSE_STYLES.indexOf("ash");
 
 /** `scene.restart(data)` / `scene.start(data)` options. Phaser keeps the last data when given none: always pass an object. */
 export type GameSceneData =
@@ -952,6 +957,7 @@ export class GameScene extends Phaser.Scene {
     this.darkInputs.flashes = this.flashLights;
     this.darkInputs.molotovs = [];
     this.blackoutNow = false;
+    this.heliWetStage = -1; // Story 9.2 review L3: a new run (the scene is reused) works the rain out again
     // Story 6.4: the fog (rule on my screen + its look, painted into the darkness when it is drawn).
     this.screenFog = new ScreenFog();
     this.fogView = new FogView(this, this.screenFog, lowFx);
@@ -1358,6 +1364,7 @@ export class GameScene extends Phaser.Scene {
     // Story 12.2: a build clears it (a skipped lift-off, review L4: one already flown off); the extraction's fly-out.
     const ex = host.world.extract;
     if (this.heliView) syncHeliToRun(this.heliView, run.phase, ex.started, ex.liftedAtTick, host.world.tick, nowS, host.world.balance.waves.evac.flyOutS);
+    if (this.heliView && this.heliView.phase !== "gone") this.heliView.wet = this.heliWet(host.world); // Story 9.2 (Q5): the beam in the rain
     this.heliView?.update(nowS);
     if (!open) {
       if (this.voteKey !== -1) voteStore.set(CLOSED_VOTE);
@@ -2780,12 +2787,30 @@ export class GameScene extends Phaser.Scene {
    * is known: the stamp plan, the darkness, the eyes within `eyesM` of my (or my spectated) survivor
    * and the beam sparkles. All hidden and idle while no blackout (F9).
    */
+  /** Story 9.2 review L3: the decay stage the rain/ash answer below is for (the style is fixed within a stage). */
+  private heliWetStage = -1;
+  private heliRainsAtStage = false;
+  /**
+   * Story 9.2 (Q5, review L3): rain falls where the helicopter is: the stage's rain (drizzle from stage 1, heavy from 3),
+   * not CO3's ash, and the player's Rain setting on. The stage part is worked out once per stage.
+   */
+  private heliWet(world: Readonly<World>): boolean {
+    const stage = world.obstacles.stage;
+    if (stage !== this.heliWetStage) {
+      this.heliWetStage = stage;
+      this.heliRainsAtStage = nightAt(stage).rain > 0 && collapseStyleAt(world) !== COLLAPSE_ASH;
+    }
+    return this.heliRainsAtStage && rainK() > 0;
+  }
+
   private updateDarkness(host: SceneHost, zoom: number, dtS: number): void {
     const world = host.world;
     const on = isBlackoutNow(world);
     if (on !== this.blackoutNow) {
       this.blackoutNow = on;
       for (const v of this.playerViews.values()) v.setAboveDark(on);
+      this.heliView?.setAboveDark(on); // Story 9.2 (Q9): the pad ring and the heli shadow under the survivors in the dark
+      this.crewView?.setAboveDark(on); // review L1: and the crew chief's shadow
       if (!on) this.flashLights?.clear();
     }
     const plan = this.darknessPlan;
