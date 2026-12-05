@@ -263,3 +263,97 @@ Changed: `apps/client/src/render/city/CityView.ts`, `bakeTiles.ts`, `drawCity.ts
 | M1 follow-up | 5a7dc9d | `npm run art:fx`: fire, matter, molotov JSON source hashes (they hash `streetPropsAtlas.ts`); images byte-identical | `fxAtlases.test.ts` |
 
 Left as the review said: the tile seams from the approved `mat.ts`, the visual constants in the views, the pool alpha step at r 2.5 m (the page's own).
+
+### Re-review 1 (narrow, fix commits only)
+
+**Reviewer:** fresh re-review session, 2026-12-05. **Tree:** `rereview-9-2` = `story-9-2` 5d9bc22 merged with origin/master 036c577 (Stories 9.3, 9.4). One conflict: the FX atlas source hashes in `fire`/`matter`/`molotov.json`, re-stamped with `npm run art:fx -- fire matter molotov` (images byte-identical, `imageSha` unchanged). **Scope:** 7f5f31c, 5a7dc9d (M1); 5a17aa6 (M2); ce81612, 1de9be0 (M3); 998b662 (L1+L2); 9fdbc9c (L3); 623cc3b (L4); faad98f (L5); 3b68204 (L6+L7); b4d0208 (nits); 328d5c8 (docs). No full gate run (as instructed).
+
+**Verdict: CHANGES.** One medium created by the M3 fix (R1-M1) and one low created by the L3 fix (R1-L1). Everything else held.
+
+#### Findings
+
+**Medium**
+
+- **R1-M1: during a sliced stage bake, the new stage's walls and cover are solid but not drawn, for 2–12 s.** `apps/client/src/render/city/CityView.ts:16` (`SLICE_BUDGET_MS = 2`) and `:441`.
+  - The job has a fixed time per frame, so its length grows as the frame rate drops.
+  - Measured (dev build, 844 × 390 DPR 2, load 1.2–1.6):
+    - 1×: the switch takes 1.9–2.4 s (28–37 frames).
+    - 4×: it takes 5.7–6.4 s at stages 2–4, and 12.3 s at stage 5 (151 frames).
+  - `applyDecayStage` changes collision in the change frame: walls 11→16 at stage 4 (rubble piles and alleys), cover 11→13 at stage 2. The rubble boxes and moved cars are drawn only by the overlay, which waits for the swap.
+  - **Seen**: at 4×, 600 ms after the stage-4 change, `rubble_pile_1` (10–12, 12–13.5 m) is missing from the screen while it already blocks. After the swap (~5 s later; the build timer went 22 → 17 s) the piles show.
+  - On master the same work is one long frame, so there was no mismatch.
+  - What the player sees: at a build start they bump into invisible rubble and cars. It can also make barricade placement fail on ground that looks free, for up to half of a slow phone's build timer.
+  - Fix options (pick one, small):
+    - (a) Make the job's length frame-bound, not time-bound: budget = max(2 ms, the time left ÷ the frames left), so it ends in ≤ ~10 frames. That is ≈ 6–10 ms slices at 1×; at 4× the slices grow, but the switch stays under ~1 s.
+    - (b) Draw the new overlay's collision pieces (rubble boxes, moved cover) at once on the old base. This is costlier: the overlay is the swap's expensive part.
+  - (a) is ~5 lines plus a `slicedBake.test.ts` case. Its trade-off (longer slices vs. a shorter mismatch) is the main session's call.
+
+**Low**
+
+- **R1-L1: the beam-in-the-rain answer is cached per stage, but the collapse style changes per wave in endless.** `apps/client/src/scenes/GameScene.ts:2770` (`heliWet`).
+  - `collapseStyleAt` rotates the style every endless wave while the stage stays 5 (`packages/shared/src/decay/collapse.ts:99-102`, 4 styles).
+  - The evac comes back every 5 waves (`waves.json evac.everyWaves`), so wave 15's helicopter reuses wave 10's answer. That gives a beam in CO3's ash, or no beam in the rain, where the pre-fix per-frame line was right.
+  - Fix: key the cache on the stage **and** `world.waves.number` (or on `collapseStyleAt`'s inputs). One line.
+
+**Nit**
+
+- `GameScene.ts:2758-2779`: `heliWetStage` / `heliRainsAtStage` / `heliWet` were inserted between `updateDarkness`'s doc comment ("…is known: the stamp plan, the darkness…") and `updateDarkness`. That doc now sits on `heliWetStage`. Move the three members above that comment.
+
+#### What held (probes)
+
+| Fix | Claim | Check |
+| --- | --- | --- |
+| M1 | the download is a plain `Image` from a page timer, outliving Boot; street props get a settle timer | Diff: `cityMaterialsAtlas.ts` `scheduleCityMaterials` (`env.setTimeout`), `BootScene.ts` `firstBatchSettled`, `streetPropsAtlas.ts` `STREET_PROPS_SETTLE_MS` (late `addtexture` after a fail → texture removed). A late `onload`/`onerror` after a fail is ignored (`image === img` / `state` guards); `src = ""` on timeout. NR-2: the URL is Vite's `?url` import (no `location.origin`, base-relative, same origin, so the tile canvases are not tainted). **Probes (dev build, request interception):** a cold `?solo` → `ready` and the take in run 1 on localhost; street props aborted → street props `failed`, materials still `ready`, run 1 draws the take; materials aborted → one warning, `failed`, both runs today's look, a run-2 stage change bakes at once (no slicer); materials held 3 s → run 1 today's look, run 2 the take. Offline mid-load: Playwright's route kept serving after `setOffline`, so not a real offline test (the error path is the abort case). |
+| M1 Slow 4G | the image is fetched during the run; the characters' bake is not delayed | **Release build**, `loadTimeline.cjs` (Slow 4G, 1×, load 1.1–1.6): `cityMaterials.webp` 27.3 → 37.7 s (the 25 s cap fired; fire/matter/molotov retries still loading until 31–36 s). A/B on the same tree with `scheduleCityMaterials` disabled: characters baked 39.3 / 40.3 s with vs 39.7 / 39.2 s without, so no delay. The absolute ~39 s (the builder had 33 s) is the merged tree with 9.3/9.4 and this box, not this story; I didn't measure master. |
+| M2 | patterns fresh at every base bake; `resetTakeCache` on invalidate and destroy | Diff: `downtownBaseSteps` begins with `resetTakeCache()`, `downtownOverlay` calls `setState` itself (so `S = undefined` after a destroy or loss can't reach the overlay), `pat()` re-keys on the context. A loss mid-job: below. |
+| M3 | ~100–125 steps, 2 ms + one step, back buffer, old tile until the last step, swap | Steps 103–125 (measured). **Probes (dev, 1×):** sliced vs one-shot pixels differ on ≤ 58 of 7.5 M bytes, by ≤ 2/255 (stage 2, a replaced job 3→4, after sleep/wake, after a loss, after a restart). A stage change mid-job replaces it (`backDirty` resets the context). `loop.sleep()` mid-job: no steps while asleep (10 → 10), finishes after `wake()`. `invalidateBake()` mid-job: cancelled, one full bake, next sliced change clean. A real `WEBGL_lose_context` lose/restore mid-job: no error, the next pixels exact. A scene restart mid-job: the old slicer cancelled, the new run clean. Fallback look: no back buffer, one-shot bake (matAbort run). No page errors in any run. |
+| M3 hitch | judge the swap frame | See below. |
+| L1+L2 | crew shadow at 1.43 / `ABOVE_DARK.pad + 0.0005`; `pad` 11.703 | Diff and grep of every above-dark depth: pad 11.703 and shadows 11.7035 are under sparkle 11.705, hazard 11.707, eyes 11.71, boss 11.72, telegraphs 11.73–11.732 (`BossView.ts:307`, `bossWarnFx.ts:167-169`), survivors 11.739–11.741 (`PlayerView.ts:44-46`), 9.3's layers on `body.depth` + 0.0005 steps (still ≈ 11.74), pickup 11.75, status 11.767. `crewView` is made (`GameScene.ts:903`) before `blackoutNow = false` (`:952`), so a crew made in a blackout gets the hook. **Seen**: the landed-heli still, crew shadow under the chief. `heliLayers.test.ts` green. |
+| L3 | rain level, `rainK`, shared CO3 index, per stage, only while the heli is out | Diff matches; R1-L1 for endless. |
+| L4 | burnt-out car keeps its burning soot shape | Diff `drawCity.ts:1064-1066`; `fires.includes(f)` holds by identity (`applyDecayStage.ts:54` pushes the `fireSlots` record). |
+| L5 | `powerOut` in the base key, bands dark | Diff matches. Today a no-op: `powerOutFromStage` is 5 (`decay.json:42`), where the bands are already dark; it is future-proof. |
+| L6+L7 | Q3 flicker only with the approved look | `shopFlickerOn` + `cityLook.test.ts`. |
+| Nits / docs | as the table says | `MolotovView.ts` changed in b4d0208 and restored in 5a7dc9d (net no change), as the table says. |
+
+#### M3: where the swap frame goes, and the cheapest further cut
+
+- Measured on the swap's own pieces, re-run at the final stage (dev build, SwiftShader, one 2016 × 1344 tile, median of 3, load 1.5–1.8):
+
+  | | 1× stage 3 | 1× stage 4 | 4× stage 3 | 4× stage 4 |
+  | --- | --- | --- | --- | --- |
+  | light + glow canvases | 2 | 2 | 12 | 8 |
+  | overlay JS (`drawOverlay` + take overlay) | 1 | 32 | 7 | 141 |
+  | composite raster (base copy, overlay, ×light, +glow; forced by a 1-px read) | 29 | 74 | 174 | 261 |
+  | texture upload (`tex.refresh` + 2 frames − 2 plain frames) | ~28 | ~31 | ~61 | ~84 |
+
+  - `showStage` in the real swap frame: 67–112 ms at 1×, 273–676 ms at 4×. Slices: median 2.7–3.5 ms at 1× (p90 5.3–7.7, max 6.9–21.1); at 4×, median 3.6–6.0 (p90 16–19, max 26–54).
+- **My call:** the swap frame is the same work master does at every stage change (overlay + light + upload), so it is not a regression. It is acceptable at 1×. At 4× it is a 0.3–0.7 s hitch, as on master.
+- **The cheapest further cut:** the GPU texture changes only on `tex.refresh()`. The composite into `t.canvas` (base copy, overlay, multiply, glow) can therefore become more sliced steps, each flushed, with the old texture still on screen. The swap frame is then the upload alone (~30 ms at 1×, ~60–85 ms at 4× here).
+  - About 20–30 lines (bakeTiles' composite as steps + the refresh in its own frame).
+  - Not required for this story. Do it together with R1-M1 if the main session wants the 4× hitch gone.
+
+#### Tests and checks run (4 cores)
+
+- `npx vitest run` on `cityLook`, `cityMaterialsAtlas`, `downtownTake.raster`, `slicedBake`, `heliLayers`, `bootStreetProps`, `fxAtlases`, `noUnregisteredTextures`, `tools/checks/cityMaterialsAtlas`: **9 files, 45 tests passed**.
+- `npm run typecheck` on the merged tree: green.
+- Browser (Playwright Chromium, dev server on my own port 5399 with `/api` proxied to a dead port, stopped by PID; release builds served by `serveDist.cjs`):
+  - stills of stage 2–5 and the landed heli, all drawing the take;
+  - the stage-change and edge-case probes above.
+- Probe scripts are not committed (scratchpad).
+
+#### Not verified
+
+- No phone, GPU or iOS Safari.
+- Swap/slice numbers are SwiftShader in a dev build; I did not re-measure the slice timings on a release build (the stage-change probe needs the dev build's module imports).
+- Real offline mid-download (see M1).
+- Master's absolute Slow 4G numbers on this box.
+- Motion (sweep, bank) not watched.
+
+### Re-review 1 fixes (builder, round 2 narrow)
+
+| Finding | Commit | Fix | Check |
+| --- | --- | --- | --- |
+| R1-M1 + the composite cut | 86a0622 | Plan A (main session's preferred): in the change frame the old base is composited with the NEW stage's overlay (cars, rubble, cover, police lines), light and dynamic parts and uploaded — master's stage-change work — so every new collider is drawn the frame it becomes solid. The new ground then bakes in 2 ms slices into the back buffer, the composite onto the texture canvas is sliced too (`bakeTiles › compositeSteps`; one step under Phaser's canvas renderer, which would draw a half composite), and the upload runs alone in the next frame. | raster test: the change-frame picture draws every new collider (stages 1→2 … 4→5); `sliceBake.cjs` (dev, load 0.9–1.3): change frame 53–92 ms at 1× / 396–485 ms at 4× (= master's stage change), new solids on screen with it; ground slices median 2.9–3.4 ms at 1× (p90 5.3–10.5, max 11–55: the composite's overlay step), 3.3–7.6 at 4× (max 47–311); the upload frame alone 14–17 ms at 1×, 68–81 ms at 4× (one 457 ms outlier at stage 5); the ground switch 1.8–2.6 s at 1×, 6.6–11 s at 4× (cosmetic only now); sliced = one-shot pixels (stages 2–5, diff 0) |
+| R1-L1 + nit | d5fc0fd | `HeliWet` (keyed on stage × wave: endless rotates the Collapse style per wave), no closure per frame; the members moved above `updateDarkness`'s doc comment | `heliWet.test.ts` (waves 10 / 11 / 15 at stage 5, Rain off, reset) |
+
+The deadline-bound option (B) was tried first and dropped: at 4× the base + composite work (~1 s) cannot fit in 0.5 s, so it made one 0.5–0.85 s frame (longer than master's) and still showed the solids 0.8–1.5 s late; A shows them in the change frame with no frame longer than master's.
