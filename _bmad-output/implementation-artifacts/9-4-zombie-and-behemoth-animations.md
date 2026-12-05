@@ -170,7 +170,17 @@ Claude (builder session for 9.4 + 9.5).
 
 ### Completion Notes List
 
-(see below, filled at hand-back)
+- AC 1–4 built as picked; stills `docs/art/9-4/readability/320–325-{phone,small}.png` checked one by one in the browser
+  (real kills, real bite events): every type falls its way, the dying lie under the living, the Spitter's glow is out
+  before it folds, the Bloater leaves its skin, the strikes read as blows. Not shown as a still: the Brute's dust in
+  motion (seen in 321 to its left).
+- AC 5: `docs/perf/epic-9-fx.md` › "Story 9.4": within 2 FPS and p95 at or under master's in all four rows (1× / 4×,
+  `?stress=150` and the dying firefight). The simulation is unchanged: removing the two new keys brings master's golden
+  digest back (591920093).
+- Tests: `zombieAnimPlan.test.ts` (9), `zombieDeath.test.ts` (11), `city/zombieAnimArt.raster.test.ts` (4); `gate:fast`
+  green; `zombieCaps.test.ts` / `gunfireViews.test.ts` updated for the new caps and calls.
+- Not verified: a real phone / GPU; the online path in a browser (the hand-over relies on NetSimHost hiding a killed
+  zombie the frame its event drains, read from its code; a late event within 3 frames is covered, B9).
 
 ### File List
 

@@ -327,3 +327,24 @@ window holds only 23–31 frames here (dev build, software GL), so p95 moves in 
 | 4× | 5.8 / 6.0 / 5.8 | 5.9 | 205.6 | 5.9 / 5.6 / 5.9 | 5.8 | 200.0 |
 
 Within the budget (FPS −0.1 … 0, p95 at or under master's).
+
+## Story 9.4: zombie attack and death animations (AC 5)
+
+`tools/perf/fxCompare.cjs` on release builds: master `198f570` vs the branch at `cc450e5` (the strikes, deaths, Bloater
+skin and Brute dust; the later commits add only the Spitter's drool stain, docs and atlas hashes). `SCENES=stress,gunkill`:
+`stress` = `?stress=150` (150 walking zombies), `gunkill` = the 9.16 firefight where the Walkers die and are refilled to
+150 (deaths at the cap, 16 dying at once). 844 × 390, DPR 2, 2 rounds (order reversed in round 2), 4 cores, load
+1.4–2.6 (the 9.5 builder edited files meanwhile: no tests or builds ran during the measurement).
+
+| scene | CPU | master avg FPS (r1 / r2) | mean | p95 ms | branch avg FPS (r1 / r2) | mean | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| stress | 1× | 18.6 / 16.0 | 17.3 | 75.0 | 17.3 / 16.7 | 17.0 | 66.8 |
+| stress | 4× | 9.8 / 11.4 | 10.6 | 116.7 | 11.1 / 11.0 | 11.1 | 116.7 |
+| gunkill | 1× | 10.1 / 9.5 | 9.8 | 116.7 | 10.8 / 10.1 | 10.4 | 116.7 |
+| gunkill | 4× | 7.3 / 7.2 | 7.3 | 166.6 | 6.9 / 7.1 | 7.0 | 166.7 |
+
+Within the budget in every row (FPS −0.3 … +0.6, p95 at or under master's + 0.1 ms). Texture memory: 20 new sheets
+(the attack / death pictures of every look), 3.5 MB on the GPU (the 9.13 character sheets 27.2 MB with them), the same
+again as kept CPU pixels; baked in the worker after the 9.13 frames (all 180 pictures in ~5 s headless). World digest:
+unchanged but for `balance.version` (the two new `controls.fx` keys; without them master's golden digest comes back).
+**Not measured:** a real phone / GPU (software GL here, so absolute FPS is low).
