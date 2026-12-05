@@ -209,3 +209,13 @@ go(extraction) on the playing extraction clears pending (null) and nothing chang
 Touched tests (`music.test.ts`, `clipLoader.test.ts`, `audioClips.test.ts`, VITEST_MAX_WORKERS=3): 18 / 18 pass. No full gate
 (narrow re-review). Not verified: listening (I can't hear); the engine's own crossfade in a real context (the probe drove
 `holdFadeIn` on the same automation line the engine schedules: `setValueAtTime(0.0001, inFrom)` + `linearRamp(1, inTo)`).
+
+### Re-review 1 fixes (builder, 2026-12-05)
+
+- **RR1-H1** (548d8dc): `holdFadeIn` re-schedules the fade-in line (`cancelScheduledValues(now)`, `setValueAtTime(fadeIn(now))`,
+  `linearRamp` to `fadeIn(t)` at t) on every browser; no `cancelAndHoldAtTime`. New real-WebAudio check
+  `tools/checks/musicFadeDomLayout.test.ts` (Chromium `OfflineAudioContext`, suspended at `now`, the real `holdFadeIn`):
+  fade-in finished long before / just before the bar line and mid-ramp: the level at now + 10 ms, t − 20 ms, t − 1 ms, t
+  equals the fade-in's own, and half-way down the fade-out is half of it. With the old native path the two finished cases
+  fail (checked).
+- **RR1-N1** (2f06186): the hold starts at `max(now, from)`; unit + browser case (a fade starting ahead of now).
