@@ -1,20 +1,29 @@
-import type * as Phaser from "phaser";
 import imageUrl from "./cityMaterials.webp?url";
 import meta from "./cityMaterials.json";
 import type { Tile } from "./cityMaterials";
 
 /**
  * Story 9.2 (PL-A): Downtown's materials (asphalt ×4, sidewalk, forecourt, the roof decks: `cityMaterials.ts`) ship as
- * one pre-rendered image (`npm run art:city`, the 9.14 way). The Boot scene starts its download (`loadCityMaterials`)
- * and never waits for it; a run uses it if it is in when the run builds its city (`takeCityMaterials`, from
- * `CityView`), else that run draws today's Downtown (B1, as 9.14 B26). The bake lays each tile as a pattern, so each
- * frame is cut once into its own small canvas (a pattern can't repeat part of an image). Those canvases are CPU-side
- * bake inputs, not textures: a lost graphics context (Story 4.13) recuts them from the kept image (`recut`, called by
- * `CityView.invalidateBake`).
+ * one pre-rendered image (`npm run art:city`, the 9.14 way). It downloads in the background and nothing waits for it;
+ * a run uses it if it is in when the run builds its city (`takeCityMaterials`, from `CityView`), else that run draws
+ * today's Downtown (B1, as 9.14 B26). The bake lays each tile as a pattern, so each frame is cut once into its own
+ * small canvas (a pattern can't repeat part of an image). Those canvases are CPU-side bake inputs, not textures: a lost
+ * graphics context (Story 4.13) recuts them from the kept image (`recut`, called by `CityView.invalidateBake`).
+ *
+ * B12 (review M1): the download is a plain `Image`, not a scene loader file (a Boot scene that shuts down when a run
+ * starts drops its loader's listeners), and it starts only once the first batch of background images (the street
+ * props and the FX atlases) has settled, so on a slow line it never holds a connection the characters' bake worker
+ * needs. `scheduleCityMaterials` checks on a page timer (not a scene clock), at most `CITY_MATERIALS_MAX_WAIT_MS`;
+ * a download still unsettled after `CITY_MATERIALS_SETTLE_MS` fails (one warning; today's look for the page).
  */
+/** The gallery's texture key for the image (the game never makes a texture of it). */
 export const CITY_MATERIALS_KEY = "city_materials_src";
-/** The download's XHR timeout (a hung request ends as a failure; nothing waits for it). */
-export const CITY_MATERIALS_TIMEOUT_MS = 12_000;
+export const CITY_MATERIALS_URL: string = imageUrl;
+/** How often the start condition is checked, and the longest wait for the first batch before starting anyway. */
+export const CITY_MATERIALS_POLL_MS = 250;
+export const CITY_MATERIALS_MAX_WAIT_MS = 25_000;
+/** A download still unsettled this long after it started fails (the image never came or never decoded). */
+export const CITY_MATERIALS_SETTLE_MS = 60_000;
 
 export interface CityMaterialFrame {
   readonly x: number;
@@ -31,32 +40,63 @@ export const CITY_MATERIALS_FRAMES: Readonly<Record<string, CityMaterialFrame>> 
 export type CityMaterialsState = "idle" | "loading" | "ready" | "failed";
 let state: CityMaterialsState = "idle";
 let image: HTMLImageElement | null = null;
+let scheduled = false;
 
 export function cityMaterialsState(): CityMaterialsState {
   return state;
 }
 
-function settle(textures: Phaser.Textures.TextureManager, ok: boolean): void {
+/** The page's timers and image maker (tests swap them). */
+export interface CityMaterialsEnv {
+  setTimeout(fn: () => void, ms: number): unknown;
+  now(): number;
+  makeImage(): HTMLImageElement;
+}
+const DOM_ENV: CityMaterialsEnv = { setTimeout: (fn, ms) => setTimeout(fn, ms), now: () => performance.now(), makeImage: () => new Image() };
+let env: CityMaterialsEnv = DOM_ENV;
+
+function fail(why: string): void {
   if (state !== "loading") return;
-  state = ok ? "ready" : "failed";
-  if (!ok) {
-    if (textures.exists(CITY_MATERIALS_KEY)) textures.remove(CITY_MATERIALS_KEY);
-    console.warn("city materials atlas did not load: Downtown is drawn with today's look (Story 9.2 B1)");
-  }
+  state = "failed";
+  if (image) image.src = ""; // stop a hung download
+  image = null;
+  console.warn(`city materials atlas did not load (${why}): Downtown is drawn with today's look (Story 9.2 B1)`);
 }
 
-/** Starts the image's download once per page (as `loadStreetProps`: `start` false from a `preload`). */
-export function loadCityMaterials(scene: Phaser.Scene, start = true): void {
+/** Starts the image's download now, once per page (nothing when it is under way, done or failed). */
+export function loadCityMaterials(): void {
   if (state !== "idle") return;
-  const textures = scene.textures;
   state = "loading";
-  textures.once(`addtexture-${CITY_MATERIALS_KEY}`, () => settle(textures, true));
-  scene.load.on("loaderror", (file: { key?: string }) => {
-    if (file.key === CITY_MATERIALS_KEY) settle(textures, false);
-  });
-  scene.load.once("complete", () => settle(textures, textures.exists(CITY_MATERIALS_KEY)));
-  scene.load.image(CITY_MATERIALS_KEY, imageUrl, { responseType: "blob", timeout: CITY_MATERIALS_TIMEOUT_MS });
-  if (start) scene.load.start();
+  const img = env.makeImage();
+  image = img;
+  img.onload = () => {
+    if (state !== "loading" || image !== img) return;
+    if (img.naturalWidth === CITY_MATERIALS_WIDTH && img.naturalHeight === CITY_MATERIALS_HEIGHT) state = "ready";
+    else fail("wrong size");
+  };
+  img.onerror = () => {
+    if (image === img) fail("download failed");
+  };
+  img.src = imageUrl;
+  env.setTimeout(() => {
+    if (image === img) fail("timed out");
+  }, CITY_MATERIALS_SETTLE_MS);
+}
+
+/**
+ * B12: starts the download once `firstBatchSettled()` (the street props and FX atlases are no longer loading), or after
+ * `CITY_MATERIALS_MAX_WAIT_MS` whatever they do. Once per page; a page timer, so it outlives the Boot scene.
+ */
+export function scheduleCityMaterials(firstBatchSettled: () => boolean): void {
+  if (scheduled || state !== "idle") return;
+  scheduled = true;
+  const t0 = env.now();
+  const check = (): void => {
+    if (state !== "idle") return;
+    if (firstBatchSettled() || env.now() - t0 >= CITY_MATERIALS_MAX_WAIT_MS) loadCityMaterials();
+    else env.setTimeout(check, CITY_MATERIALS_POLL_MS);
+  };
+  check();
 }
 
 /** The material tiles cut from the image (one canvas per frame), what `CityScene.materials` carries. */
@@ -98,26 +138,21 @@ export class CityMaterials {
 let materials: CityMaterials | null = null;
 
 /**
- * The material tiles if the image is in, else null (this run draws today's Downtown). The first call takes the image
- * from the loader's texture and removes that texture (one copy: the image, kept for recuts); later runs reuse it.
+ * The material tiles if the image is in, else null (this run draws today's Downtown, B1). The tiles are cut once and
+ * kept for later runs (the image too, for recuts).
  */
-export function takeCityMaterials(scene: Phaser.Scene): CityMaterials | null {
+export function takeCityMaterials(): CityMaterials | null {
   if (materials) return materials;
-  if (state !== "ready" || !scene.textures.exists(CITY_MATERIALS_KEY)) return null;
-  const src = scene.textures.get(CITY_MATERIALS_KEY).getSourceImage();
-  if (typeof HTMLImageElement !== "undefined" && src instanceof HTMLImageElement && src.naturalWidth === CITY_MATERIALS_WIDTH && src.naturalHeight === CITY_MATERIALS_HEIGHT) image = src;
-  scene.textures.remove(CITY_MATERIALS_KEY);
-  if (!image) {
-    state = "failed";
-    return null;
-  }
+  if (state !== "ready" || !image) return null;
   materials = new CityMaterials(image);
   return materials;
 }
 
 /** Tests: back to a fresh page. */
-export function resetCityMaterialsForTests(): void {
+export function resetCityMaterialsForTests(e: CityMaterialsEnv = DOM_ENV): void {
   state = "idle";
   image = null;
   materials = null;
+  scheduled = false;
+  env = e;
 }

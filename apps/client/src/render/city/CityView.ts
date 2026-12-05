@@ -157,7 +157,7 @@ export class CityView {
     this.dressing = dressingFor(map.name);
     this.atlas = ensureAtlases(scene, true); // Story 9.14 (B26): the run start, where the photoreal image may replace the code atlas
     // Story 9.2 (B1): the run start decides the Downtown look for the whole run (the materials image is in, or not)
-    this.materials = takeCityMaterials(scene);
+    this.materials = takeCityMaterials();
     if (!this.materials) console.info("city materials: this run draws today's Downtown (the materials image is not loaded yet)");
     // B26: the image wasn't in when this run built its city: this run draws the street props from code (flat police lines)
     if (!this.atlas.frames.has(POLICE_DRUM)) console.info("street props: this run uses the code drawings (the photoreal image is not loaded yet)");

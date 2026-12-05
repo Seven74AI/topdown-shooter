@@ -18,7 +18,7 @@ import { ensureHudWarnTextures } from "../render/city/hudWarnArt";
 import { ensureHudPlates } from "../render/city/hudPlates";
 import { ensureHeliAtlas } from "../render/city/heliArt";
 import { ensureCrewAtlas, pumpCrewRelight } from "../render/city/crewArt";
-import { CITY_MATERIALS_FRAMES, CITY_MATERIALS_KEY, loadCityMaterials } from "../render/city/cityMaterialsAtlas";
+import { CITY_MATERIALS_FRAMES, CITY_MATERIALS_KEY, CITY_MATERIALS_URL } from "../render/city/cityMaterialsAtlas";
 import { ensureEventTextures } from "../render/city/eventArt";
 import { ensureLootBagTextures } from "../render/city/lootBagAtlas";
 import { loadBalance } from "@topdown/shared";
@@ -47,7 +47,7 @@ export async function collectAssets(): Promise<Asset[]> {
       // Story 9.14: the street props atlas image, loaded before the downtown atlas is cut (as the game's Boot scene)
       preload(): void {
         loadStreetProps(this, false);
-        loadCityMaterials(this, false); // Story 9.2 (PL-A): Downtown's materials atlas, shown with its tiles as frames
+        this.load.image(CITY_MATERIALS_KEY, CITY_MATERIALS_URL); // Story 9.2 (PL-A): Downtown's materials atlas, shown with its tiles as frames
         loadFxAtlases(this, false); // Story 9.6: every photoreal FX atlas found (one per family), cut below like the rest
       }
       create(): void {

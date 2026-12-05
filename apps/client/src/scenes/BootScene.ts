@@ -9,8 +9,8 @@ import { prewarmAmbience } from "../audio/ambience";
 import type { GameSceneData } from "./GameScene";
 import type { NetSession } from "../net/session";
 import { loadStreetProps, streetPropsState } from "../render/city/streetPropsAtlas";
-import { loadCityMaterials } from "../render/city/cityMaterialsAtlas";
-import { loadFxAtlases } from "../render/fx/fxAtlases";
+import { scheduleCityMaterials } from "../render/city/cityMaterialsAtlas";
+import { fxAtlasState, fxFamilies, loadFxAtlases } from "../render/fx/fxAtlases";
 
 /** `scene.start("Boot", data)`: back from an online run, maybe with an error for the start screen. */
 export interface BootSceneData {
@@ -23,6 +23,9 @@ export interface BootSceneData {
 
 const TITLE_SHOW_MS = 500; // how long the title shows before the start screen (or a ?solo run)
 const TITLE_FONT_PX = 32; // CSS pixels; scaled by dpr() so it reads the same on every phone
+
+/** Story 9.2 (B12): the street props and every FX atlas are no longer downloading (done or failed). */
+const firstBatchSettled = (): boolean => streetPropsState() !== "loading" && fxFamilies().every((f) => fxAtlasState(f) !== "loading");
 
 export class BootScene extends Phaser.Scene {
   /**
@@ -49,10 +52,10 @@ export class BootScene extends Phaser.Scene {
     loadFxAtlases(this);
     // Story 9.2 (PL-A, B1, B12): Downtown's materials atlas (~0.8 MB), likewise in the background, but only once the
     // street props and the FX atlases have settled: on a slow line an extra image in that first batch kept the
-    // characters' bake worker waiting for a connection until its timeout (+21 s to the bake on Slow 4G). A run whose
-    // city is built before it is in draws today's Downtown; the next run uses it.
-    if (streetPropsState() === "loading") this.load.once("complete", () => loadCityMaterials(this));
-    else loadCityMaterials(this);
+    // characters' bake worker waiting for a connection until its timeout (+21 s to the bake on Slow 4G). A page timer
+    // (review M1: not this scene's loader, whose listeners go when a run starts). A run whose city is built before it
+    // is in draws today's Downtown; the next run uses it.
+    scheduleCityMaterials(firstBatchSettled);
     prewarmAmbience(); // Stories 4.6/4.7 review M: synthesize the ambience loops in idle time on the start screen / lobby (once per page)
     const error = data?.error;
     if (data?.lobby || data?.start) {

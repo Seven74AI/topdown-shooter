@@ -1,4 +1,4 @@
-import { CITY_MATERIALS_KEY, resetCityMaterialsForTests } from "../render/city/cityMaterialsAtlas";
+import { CITY_MATERIALS_KEY, cityMaterialsState, resetCityMaterialsForTests } from "../render/city/cityMaterialsAtlas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -18,7 +18,7 @@ vi.mock("../render/city/cityMaterials.webp?url", () => ({ default: "/cityMateria
 
 import { BootScene } from "./BootScene";
 import { uiStore, type UiScreen } from "../ui/uiState";
-import { STREET_PROPS_KEY, resetStreetPropsForTests, streetPropsState, takeStreetProps } from "../render/city/streetPropsAtlas";
+import { STREET_PROPS_KEY, STREET_PROPS_SETTLE_MS, resetStreetPropsForTests, streetPropsState, takeStreetProps } from "../render/city/streetPropsAtlas";
 import { setFxCatalogueForTests } from "../render/fx/fxAtlases";
 import type { NetSession } from "../net/session";
 
@@ -113,7 +113,8 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
   let unsub: () => void;
   beforeEach(() => {
     resetStreetPropsForTests();
-    resetCityMaterialsForTests();
+    // Story 9.2: the city materials' page timer (and an image stand-in: node has no Image)
+    resetCityMaterialsForTests({ setTimeout: (fn, ms) => setTimeout(fn, ms), now: () => Date.now(), makeImage: () => ({}) as HTMLImageElement });
     setFxCatalogueForTests([]); // the street props alone (the FX atlases' own downloads: fxAtlases.test.ts)
     opts.skips = false;
     textures = new Textures();
@@ -176,7 +177,7 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     expect(textures.keys.has(STREET_PROPS_KEY)).toBe(true); // not dropped: the next run's
     const f2 = makeBoot(textures, boot); // Leave → Boot again (Phaser reuses the scene object)
     f2.boot.create({ start: true });
-    expect(f2.queued.filter((k) => k !== CITY_MATERIALS_KEY)).toEqual([]); // Story 9.2 (B12): a later Boot asks for the city materials
+    expect(f2.queued).toEqual([]);
     uiStore.request("startSolo");
     expect(f2.started).toEqual([["Game", { mode: "solo" }]]);
   });
@@ -189,7 +190,7 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     expect(streetWarns()).toBe(1); // Story 9.2: the city materials' own failure warns apart
     const again = makeBoot(textures);
     again.boot.create({ start: true });
-    expect(again.queued.filter((k) => k !== CITY_MATERIALS_KEY)).toEqual([]); // Story 9.2 (B12): a later Boot asks for the city materials
+    expect(again.queued).toEqual([]);
   });
 
   it("re-review B: an image that downloads but doesn't decode (no loaderror, no texture) fails as soon as the load ends", () => {
@@ -203,17 +204,27 @@ describe("Story 9.14 (B26): Boot never waits for the street props image", () => 
     expect(takeStreetProps(f.boot)).toBeNull();
   });
 
-  it("Story 9.2 (B12): the city materials start once the first batch (street props, FX) has settled, never in it", () => {
+  it("Story 9.2 (B12, review M1): the city materials never ride Boot's loader; they wait for the first batch on a page timer", () => {
     const f = makeBoot(textures);
     f.boot.create();
     expect(f.queued).not.toContain(CITY_MATERIALS_KEY);
-    textures.add(STREET_PROPS_KEY);
-    f.complete();
-    expect(f.queued.filter((k) => k === CITY_MATERIALS_KEY)).toEqual([CITY_MATERIALS_KEY]);
-    // a later Boot (back to the lobby) with the street props settled asks at once, and only once per page
-    const again = makeBoot(textures);
-    again.boot.create();
-    expect(again.queued).not.toContain(CITY_MATERIALS_KEY);
+    expect(cityMaterialsState()).toBe("idle"); // the street props still loading
+  });
+
+  it("Story 9.2 review M1: a download unsettled after the settle time fails even with Boot gone (no stuck \"loading\"); a late image is dropped", () => {
+    vi.useFakeTimers();
+    try {
+      const f = makeBoot(textures);
+      f.boot.create();
+      expect(streetPropsState()).toBe("loading");
+      vi.advanceTimersByTime(STREET_PROPS_SETTLE_MS);
+      expect(streetPropsState()).toBe("failed");
+      textures.add(STREET_PROPS_KEY); // it lands after all
+      expect(textures.exists(STREET_PROPS_KEY)).toBe(false);
+      expect(takeStreetProps(f.boot)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("the load ending with the texture in is a success (not a failure)", () => {
