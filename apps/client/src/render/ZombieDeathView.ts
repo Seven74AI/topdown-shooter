@@ -745,8 +745,9 @@ class PiecePool {
         continue;
       }
       live++;
-      // a thrown piece moves through its flight and its landing slide
-      if (this.thrown[k] === 1 && t < ((this.flight[k] as PieceFlight).fly + PIECE_SLIDE_S) * 1000 + 20) this.place(k, nowMs);
+      // a thrown piece moves through its flight and its landing slide; one still in the air past that window (no frame
+      // fell inside it: a hidden-tab wake, an app switch, a long hitch) lands at once (review M1)
+      if (this.thrown[k] === 1 && (this.air[k] === 1 || t < ((this.flight[k] as PieceFlight).fly + PIECE_SLIDE_S) * 1000 + 20)) this.place(k, nowMs);
       if (this.air[k] === 1) flying++;
       const g = this.growMs[k] as number;
       // a resting piece (landed, settled, not fading yet) only follows the fog

@@ -169,6 +169,25 @@ describe("Story 9.5: the gore in the death view", () => {
     expect(fs.objects.some((o) => o.visible && o.frame === animFrame("bloater", 0, "skin"))).toBe(true);
   });
 
+  it("review M1: pieces still in the air when the next frame comes after their landing window (a hidden tab, a hitch) land at once", () => {
+    const fs = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    const smears: number[] = [];
+    dv.smear = (x) => smears.push(x);
+    dv.start(1, kill("walker", ""), 1000);
+    dv.explosion(21.5, 16, 2.5);
+    dv.update(1016);
+    expect(dv.flyingCount).toBe(6);
+    dv.update(1120); // mid-flight
+    expect(dv.flyingCount).toBe(6);
+    dv.update(4120); // the tab was hidden for 3 s: no frame inside any piece's window
+    expect(dv.flyingCount).toBe(0);
+    expect(piecesAt(fs, FLYING_PIECE_DEPTH).length).toBe(0);
+    expect(piecesAt(fs, LANDED_PIECE_DEPTH).length).toBe(6);
+    expect(smears.length).toBe(6); // each landed with its smear
+    expect(fs.objects.filter((o) => o.visible && o.tint === 0 && o.depth < FLYING_PIECE_DEPTH && o.depth > 6).length).toBe(0); // no shadow left
+  });
+
   it("a nameless kill inside this frame's explosion bursts apart (6 pieces, the body gone at once); outside one it dies plainly", () => {
     const fs = scene();
     const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
