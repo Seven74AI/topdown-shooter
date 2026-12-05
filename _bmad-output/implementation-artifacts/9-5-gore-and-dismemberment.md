@@ -72,6 +72,16 @@ so that the fight feels as brutal as Dead City should.
 - `gunfireViews.test.ts`: the 9.16 "faded by 10 s" check now checks DC-300 (stays, then 1 s after `wave.ended`).
 - Readability sheet / key 326–329. No netEvents kind, no protocol bump.
 
+### Hooks for audio (Story 9.10; client side, no sim / net event)
+
+- **Strike lands** (9.4): `ZombieView.strike(id)`: called on `player.damaged` (zombie bites), `spitter.spat` and the
+  Brute's swing tick; the strike picture is reached and held 0.05–0.06 s later (`zombieAnimPlan.STRIKE`).
+- **Body hits the ground** (9.4): `zombieAnimPlan.DEATH_S[type]` after the kill (Walker 0.7, Runner 0.6, Crawler 0.45,
+  Spitter 0.7, Brute 0.8; the Brute's chest at `BRUTE_DUST_S` 0.62 s, where `ZombieDeathView` starts its dust).
+- **A gore piece lands** (9.5): `ZombieDeathView.smear(x, y, rot)`, called once per landing (today wired to
+  `GunfireFx.pieceSmear`); a listener can wrap it.
+- **Burnt kill** (9.5): `ZombieView.burnt(id, weapon)` / the death's kind `"fire"` (`ZombieDeathView.kindOf`).
+
 ### References
 
 Page `docs/art/9-4-9-5/src/plan.ts › planAt` (axe / saw / shotgun / blast / fire branches, `flyPiece`, `bloodBLG`),
