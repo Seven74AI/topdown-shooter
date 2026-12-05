@@ -203,3 +203,105 @@ Claude (builder session for 9.4 + 9.5).
 - docs/art/9-4/ (shots.cjs, README.md, readability stills)
 - docs/playtests/milestone-1/readability-sheet.md, readability-key.md (320–325)
 - docs/perf/epic-9-fx.md (9.4 rows)
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh agent (cloud session), 2026-12-05. Full three-layer `gds-code-review` (Blind Hunter, Edge Case Hunter,
+Acceptance Auditor) on branch `review-9-4` = `origin/master` (9d62238) merged with `origin/story-9-4` (707b125): clean
+merge, no conflict. **Verdict: CHANGES** (1 high, 1 medium tied to it, 3 low, 2 nits, 1 pre-existing).
+
+### Findings
+
+- **H1 (high): AT-P never plays: a Spitter's strike is refused every time.** `FxView.ts:147` calls
+  `zombies.strike(id)` on `spitter.spat`, and `ZombieView.strike` returns at once while `windupSince[id] !== 0`
+  (`ZombieView.ts:749`). The sim emits `spitter.spat` on the same tick the Spitter's state leaves WINDUP
+  (`spit.ts` `spitterStep`: `z.state = CHASE` then `spawnSpit` → emit). The client drains events
+  (`GameScene.ts:2311–2315`) **before** `zombieView.update` (`GameScene.ts:2441`), and only that update clears
+  `windupSince`. So at every real spit the slot still reads as winding up and the strike is dropped. Probes:
+  (a) unit test, a Spitter in WINDUP for 10 frames, then state → CHASE and `strike(id)` before `update`:
+  `strikes` stays 0; (b) browser, solo dev build, a real Spitter spitting at the survivor through its own AI:
+  `{"spats":1,"strikes":0}`. Bites (`{"bites":3,"strikes":3}`) and the Brute's real swing (`strikes: 1`) do play.
+  Not caught because no test covers the Spitter strike (the Brute test sets state by hand inside `update`), still
+  323 shows no Spitter, and 325 shows only the windup. Fix idea (builder's call): start the Spitter's strike like the
+  Brute's, in `update` the tick its WINDUP ends (or let `strike` accept a Spitter whose windup the World already left),
+  plus a test that drains `spitter.spat` before `update`, as the game does.
+- **M1 (medium, latent until H1 is fixed): the Spitter's strike glow and sheen are drawn at the walk picture's size,
+  not the strike picture's.** During a Spitter strike `layers()` runs (`ZombieView.ts:469`: only loop types skip it)
+  and takes `img.frame.name` = `zx_spitter_?_strike`, then draws its glow and sheen with `setDisplaySize(sx, sy)`
+  (`ZombieView.ts:564`, `:579`). `strikeStep` showed the body at `sx * k`, with `k = 2.6 / 2.35 ≈ 1.106` for the
+  Spitter. So the glowing mouth (AT-P's whole cue) sits about 10 % inward of the drawn mouth for the 0.15 s hold. Draw
+  both at the body's display size while it strikes.
+- **L1 (low; matters for 9.5): the piece pool doesn't reuse the oldest piece and doesn't fade it early.**
+  `PiecePool.lay` (`ZombieDeathView.ts:440`) takes `this.next` round-robin when full, which is not the oldest once
+  slots have freed out of order. The reused piece also pops off at once: there is no early fade, despite the comment
+  and GL-A ("the oldest fades early"). With only Bloater skins it's rare; with 9.5's 64 gore pieces, pieces will vanish
+  in mid-view.
+- **L2 (low): CAP-A replacement makes a farther body vanish mid-fall.** At the cap a nearer kill calls
+  `this.end(far)` (`ZombieDeathView.ts:193`): the farther dying body disappears in one frame wherever it is in its
+  fall. Not wrong by the pick ("nearest first"), but a fade (or taking the entry nearest its end) would avoid the pop.
+  Worth the designer's eye in a dense firefight.
+- **L3 (low): AC 5's p95 could not be confirmed for the dying firefight.** My rerun (below) is within 2 FPS in every
+  row. `gunkill` p95, though, is one frame step (16.7 ms) above master at both 1× and 4×. With ~70–95 frames per
+  window, p95 can't resolve +1 ms either way, and the builder's own table has equal p95. Not a blocker; a longer count
+  window (`COUNT_MS`) would settle it.
+- **N1 (nit):** the `DROOL` comment (`ZombieDeathView.ts:26`) says the stain grows to 0.32 × 0.18 m, but the constants
+  (and B12) make 0.45 × 0.26 m.
+- **N2 (nit):** a zombie killed mid-strike starts its death from the walk picture it struck from
+  (`ZombieView.ts:861`): one frame snaps from the strike picture back to the walk picture. Hardly visible within 0.06 s.
+- **P1 (pre-existing, not 9.4):** in still 323 (the builder's and my rerun) the Brute is cut by straight horizontal and
+  vertical edges. The same scene **without** the strike cuts the walking Brute the same way, so it comes from the
+  existing lighting / darkness, not from this story. In isolation all five Brute strike pictures draw whole (in the
+  browser, and read back from the `_x` sheets: 75 frames, none touching its frame edge). It still makes 323 a poor
+  AT-B still. Suggest a `deferred-work.md` entry with an owner.
+
+### Verified (E8-A3: a diff citation or a probe per claim)
+
+- Picks in the code: AT-W/R/C/B timings = page `plan.ts` (`STRIKE` in `zombieAnimPlan.ts`); AN-A on
+  `player.damaged` (tag zombie, source ≥ 0); the Brute's strike on leaving WINDUP (`ZombieView.ts` near the windup
+  block; browser probe); DE-W-A / DE-P-A crumple/fold with 0.22 m push-back, DE-R-A pitch + 0.35 m skid along the
+  heading (ignores the kill direction; unit test), DE-C-A flatten, DE-B-A knees 0.3 s → tree by 0.65 s, dust at
+  0.62 s, 0.9 m ahead, depth 4.35, DE-X swell3 0.06 s then the skin at 0.1 s, 0.15 m, 4.42, 15 s + 1.5 s;
+  ZC-A 0.8 → 1.2 s; deaths reach the ground by ≤ 0.8 s (Brute `down` done at 0.77 s); depths 4.4 / 4.42 / 4.35
+  (constants + tests); glow / sheen at `img.depth + FX_DZ` (`ZombieView.ts:563`, `:578`), the 5.9 band gone (no
+  `ZOMBIE_FX_DEPTH` left); the Spitter's dying glow fades in 0.15 s before it moves. Telegraphs unchanged: no change to
+  the windup/swell code paths, `strike` refused during a windup, a strike is cut when a windup starts.
+- CAP-A: `fx.maxDeathAnims` 16 / `maxGorePieces` 64 in `controls.json` + schema; `?fx=low` halves both
+  (`zombieCaps.test.ts`); beyond the cap, before the bake, or off view, `killed` leaves the slot alone and it vanishes
+  with today's blood as before.
+- Gameplay unchanged: the diff touches only client files plus `controls.json` / `balanceSchema.ts` / the golden pin.
+  No sim, net, netEvents or protocol change. **Golden digest probe:** with both keys removed from the JSON **and** the
+  schema, `carCorner` gives master's 591920093 again (JSON alone isn't enough: the schema defaults fill them in), so the
+  re-pin to 3740404631 is legitimate.
+- Online (read from code, not run in a browser): kill events and the horde kill queue both apply at the render tick
+  (`hordeBuffer.killAt/sample`). `killed()` sees the zombie drawn last frame and plays from its pose, including a pose
+  held past the interest filter (`pendingKillNetId`). A zombie dying out of view or under fog isn't drawn, so it's
+  skipped. Slot reuse brings a new generation (`mirrorZombies` sets `generation` from the net id), so the new-zombie
+  branch re-shows the slot. `player.damaged` / `spitter.spat` carry the slot (`zombieSlotOfNetId`), and H1 applies
+  online too.
+- §5: new sheets go through `makeSheet` (`noUnregisteredTextures` in the green run); typed arrays and pooled images,
+  no per-frame allocation in `update` (one options object per Spitter death, at event time); `setBrutePart` is reset in
+  a `finally`; `READY` is cleared on a lost-context re-bake (`rebakeCharsAfterCacheLoss`); the fallback/worker path
+  uses the same `charFrameSteps` with `pxPerR`. Atlas JSONs: only `sourcesHash`/chromium change (images unchanged).
+  timings.json: 3 measured entries for the new files is the documented fix for round-robin shard placement; sound.
+- Browser (Playwright + preinstalled Chromium, own Vite port 5397 from a temp config under `.claude/worktrees/`, stopped
+  by PID): all 20 `_x` sheets present, 75 frames whole; Walker/Runner/Crawler bites strike; the Brute's real swing
+  strikes; five Brute looks strike whole; still 323 rerun; the Spitter's real spit doesn't strike (H1).
+- Tests: `npm run test:changed` (vs origin/master, 3 workers): **531 files / 5855 tests passed**, 6 files / 52 tests
+  skipped, 912 s.
+- Perf rerun (`fxCompare.cjs`, release builds of master 9d62238 and the merge, `SCENES=stress,gunkill`, 2 rounds,
+  4 cores, load 1.3–3.4: my idle Vite server was still up during round 1):
+
+  | scene | CPU | master FPS / p95 | branch FPS / p95 |
+  | --- | --- | --- | --- |
+  | stress | 1× | 12.4 / 100.0 | 12.6 / 91.7 |
+  | stress | 4× | 8.3 / 150.0 | 8.3 / 141.7 |
+  | gunkill | 1× | 8.0 / 141.7 | 7.7 / 158.3 |
+  | gunkill | 4× | 5.7 / 200.1 | 5.7 / 216.7 |
+
+### Not verified
+
+- The online path in a real browser (no server/docker stack run). The bake-landing long task ≤ 6 ms: on this
+  software-GL box every frame is a long task (about 500 in 30 s in both builds, top 80–106 ms in both), so the bake
+  can't be isolated. The 3.5 MB GPU claim (frame sizes match: 57 frames, the Spitter strike's glow and 8 sheen frames
+  extra, but not measured). A real phone/GPU. `?fx=low` in the browser (unit tests only). Brute dust in motion
+  (code + unit test only).
