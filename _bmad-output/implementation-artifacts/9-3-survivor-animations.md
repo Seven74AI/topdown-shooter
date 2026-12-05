@@ -1,6 +1,6 @@
 # Story 9.3: Survivor animations
 
-Status: in-progress
+Status: review
 
 <!-- Created 2026-12-05 by the 9.3 builder (gds-create-story, re-based on the designer picks of 2026-12-05 and the
 approved proposal page code `docs/art/9-3/src/`). -->
@@ -49,23 +49,23 @@ The page code is the approved look and the spec: it is **ported**, not redrawn. 
 
 ## Tasks / Subtasks
 
-- [ ] T1 Pure pose modules (AC 1, 2, 4, 7)
-  - [ ] `render/city/survivorPose.ts`: families, keys (take A + downed + mirrored reach), z table, geometry helpers, muzzle table (port of `model.ts`).
-  - [ ] `render/city/survivorPoseArt.ts`: held art WA-A, items, shoe, gas torch without canister, tanks, torso, head, arms (z split), downed body + arms (port).
-  - [ ] `render/survivorPosePlan.ts`: reload / fire / swing / swap / downed timelines and `poseAt` (port of `plan.ts`), driven by game state + event clock.
-  - [ ] `render/survivorPoseAnim.ts`: client config (step 1.1 m, roll 0.05, bob 1 %, flame hold 0.3 s, crossfade, kicks…).
-- [ ] T2 Bake (AC 7, 8)
-  - [ ] Worker task "pose group": one player's group (base = torso ×2 + head + downed set; or one family's arms) relit with the 9.13 relight, each picture cropped to its drawn box (+ offset), torso sheen strips; posted as pixels.
-  - [ ] Shared "kit" group once (11 weapons, running saw, torch without canister, tanks, 6 items, shoe; weapon glow for the flame weapons).
-  - [ ] Main thread: `SurvivorPoseTextures`: packs a landed group into its own texture (`addGeneratedTexture`, repaint from kept pixels), one group per frame, frame names + origins; lazy request per owned family; drop on leave / look / stage change.
-- [ ] T3 View (AC 2–7)
-  - [ ] `PlayerView`: pooled pose sprites (shoes, tanks, arms ×(z × 2 for crossfade), weapon + glow, item, torso + sheen, head, ground weapon, downed body), depths by z per frame, transforms from `poseAt`; fallback to today's body + gun until the pose group for the current family landed.
-  - [ ] Per-player pose clock fed from drained events in GameScene (`weapon.fired`, `melee.swung`, `weapon.reload_started`, `weapon.reloaded`, `weapon.swap_started`, `weapon.swapped`, `player.downed`, `player.revived`), flame state from `host.flames`.
-  - [ ] Walk clock from the drawn position; shoes toward the travel direction.
-- [ ] T4 FX (AC 6): MF-A muzzle offset in `FxView` / `GunfireFx` (flash + light at the drawn muzzle); Q7 `GunfireFx` depths of light / smoke / sparks to ≈ 10.2.
-- [ ] T5 Tests: pose keys / z table / plan durations (reload = event reloadS), poseAt continuity, view depth order per family, fallback, no per-frame allocation, bake crop + pack, raster checks of the new art; gallery entries.
-- [ ] T6 Browser verification (Playwright, own ports): every family × action, downed, revive, 4 looks; stress budgets; screenshots for readability items 310–319 in `docs/art/9-3/game/`.
-- [ ] T7 gate:fast, test:slow / test:changed, PR "Story 9.3: …", CI green, report to the art main session.
+- [x] T1 Pure pose modules (AC 1, 2, 4, 7)
+  - [x] `render/city/survivorPose.ts`: families, keys (take A + downed + mirrored reach), z table, geometry helpers, muzzle table (port of `model.ts`).
+  - [x] `render/city/survivorPoseArt.ts`: held art WA-A, items, shoe, gas torch without canister, tanks, torso, head, arms (z split), downed body + arms (port).
+  - [x] `render/survivorPosePlan.ts`: reload / fire / swing / swap / downed timelines and `poseAt` (port of `plan.ts`), driven by game state + event clock.
+  - [x] `render/survivorPoseAnim.ts`: client config (step 1.1 m, roll 0.05, bob 1 %, flame hold 0.3 s, crossfade, kicks…).
+- [x] T2 Bake (AC 7, 8)
+  - [x] Worker task "pose group": one player's group (base = torso ×2 + head + downed set; or one family's arms) relit with the 9.13 relight, each picture cropped to its drawn box (+ offset), torso sheen strips; posted as pixels.
+  - [x] Shared "kit" group once (11 weapons, running saw, torch without canister, tanks, 6 items, shoe; weapon glow for the flame weapons).
+  - [x] Main thread: `SurvivorPoseTextures`: packs a landed group into its own texture (`addGeneratedTexture`, repaint from kept pixels), one group per frame, frame names + origins; lazy request per owned family; drop on leave / look / stage change.
+- [x] T3 View (AC 2–7)
+  - [x] `PlayerView`: pooled pose sprites (shoes, tanks, arms ×(z × 2 for crossfade), weapon + glow, item, torso + sheen, head, ground weapon, downed body), depths by z per frame, transforms from `poseAt`; fallback to today's body + gun until the pose group for the current family landed.
+  - [x] Per-player pose clock fed from drained events in GameScene (`weapon.fired`, `melee.swung`, `weapon.reload_started`, `weapon.reloaded`, `weapon.swap_started`, `weapon.swapped`, `player.downed`, `player.revived`), flame state from `host.flames`.
+  - [x] Walk clock from the drawn position; shoes toward the travel direction.
+- [x] T4 FX (AC 6): MF-A muzzle offset in `FxView` / `GunfireFx` (flash + light at the drawn muzzle); Q7 `GunfireFx` depths of light / smoke / sparks to ≈ 10.2.
+- [x] T5 Tests: pose keys / z table / plan durations (reload = event reloadS), poseAt continuity, view depth order per family, fallback, no per-frame allocation, bake crop + pack, raster checks of the new art; gallery entries.
+- [x] T6 Browser verification (Playwright, own ports): every family × action, downed, revive, 4 looks; stress budgets; screenshots for readability items 310–319 in `docs/art/9-3/game/`.
+- [x] T7 gate:fast, test:slow / test:changed, PR "Story 9.3: …", CI green, report to the art main session.
 
 ## Dev Notes
 
@@ -100,6 +100,8 @@ Vitest `unit` project (`npm run test:fast`); raster tests use the node canvas; `
 - `apps/client/src/scenes/GameScene.ts` (route weapon / revive events to the views; pass the pose textures)
 - `apps/client/src/render/GunfireFx.ts` (**only** the depths of light / smoke / sparks + the MF-A muzzle offset; story 9-4 / 9-5 also edits this file for blood lifetime), `apps/client/src/render/FxView.ts` (MF-A muzzle offset)
 - `apps/client/src/gallery/collect.ts` (new builders)
+- `apps/client/src/render/fx/atlas/fire.json`, `matter.json`, `molotov.json`: source-hash re-stamp (any story that edits
+  `charactersAtlas.ts` re-stamps these: on a conflict take either side and rerun `npm run art:fx`)
 - `docs/playtests/milestone-1/readability-sheet.md` (310–319), `docs/art/9-3/game/*.png`, `docs/art/asset-spec.md` (spend), `docs/art/photoreal-decisions.md` (in game note)
 - No netEvents kinds, no balance / sim / schema change.
 
@@ -115,8 +117,57 @@ Vitest `unit` project (`npm run test:fast`); raster tests use the node canvas; `
 
 ### Agent Model Used
 
+Claude (Claude Code builder session for Story 9.3).
+
 ### Debug Log References
+
+- Browser checks (Playwright, preinstalled Chromium, dev server on its own port 4732, release build served by
+  `tools/perf/serveDist.cjs` on 4731; both stopped by PID): every family's hold key, rifle reload (cant / belt /
+  charge), shotgun pump, machete strike / follow-through, flamethrower valve reach, downed wave / last-5-s slump /
+  revive reach, four looks (hoodie + school bag, camo + riot + golf bag, puffer + propeller + planks, default).
+  Readability stills in `docs/art/9-3/game/` (items 310–319). No page errors.
+- `npm run art:fx`: the FX atlas pages list `charactersAtlas.ts` among their sources; its edit moved their source hash.
+  Images byte-identical; only `fire.json`, `matter.json`, `molotov.json` re-stamped (the others' only change was the
+  Chromium version, reverted).
+
+### Budgets (measured 2026-12-05, this 4-core container)
+
+| What | Budget | Measured |
+| --- | --- | --- |
+| `?stress=150&stressfx=gun` (5 survivors), 844 × 390 DPR 2, 1× (2 rounds, load 1.1–1.6) | within 2 FPS / +1 ms p95 of master | master 13.2 / 14.0 FPS, branch 14.9 / 15.2; p95 83.4 / 83.4 vs 83.3 / 83.3 ms |
+| same at 4× CPU | same | master 9.1 / 9.3, branch 9.9 / 9.4; p95 133.3 / 133.3 vs 116.7 / 133.4 ms (update 17.3–17.4 vs 16.7–19.2 ms) |
+| Pose group landing (main-thread long task) | ≤ 6 ms at 1× | 2.9 ms max at 1× (`__charBake.maxPoseMs`); 9.5 ms at 4× (9.13's body landing: 9 ms there) |
+| Pictures per look at start | ≈ 12 (page) | 14 (base 9 + pistol 5) |
+| Pose sheets, 4 players at start | ≈ 0.9 MB | 0.89 MB (base 187 KB + pistol 41 KB each) + shared kit 559 KB once; a bought family 25–82 KB; CPU copies kept for a lost context (same again, as 9.13's B18) |
+| Sheets ≤ 2048², ≤ 2 MB | | largest 504 × 284 (kit) |
+| First load < 15 MB | | unchanged assets (no new files; code only) |
+
+Headless Chromium here renders on a software GPU (bottleneck "rendering/GPU"): the FPS numbers compare the two
+builds, they are not phone numbers. **Not verified:** a real phone, iOS Safari / the Capacitor shell.
 
 ### Completion Notes List
 
+- BK-A as designed: today's 7.9 body + gun stay as the fallback (and the wall silhouette's source, alpha 0) until a
+  player's pose groups land; the pose sprites replace them. A family is baked when the player owns it (either slot).
+- Pose clock fed from drained events (`weapon.fired`, `melee.swung`, `weapon.reload_started` with its trained
+  `reloadS`, `weapon.reloaded`, `weapon.swap_started`); flame from `host.flames`, the saw from the saw cue; reviver
+  side from the reviver's drawn position. No net, sim, balance or digest change; no netEvents kinds.
+- Deviations from the page: the pistol, gas torch and SMG / AR reload timelines are scaled to the event's reload time
+  (the page timed them for the untrained times; a trained reload is shorter). Q6's mirrored reach: the left arm
+  reaches, the right hand crosses to the wound. Weapon sheen kept on the kit weapons (as 9.13's gun sheen).
+- `charactersAtlas.ts` takes the pose bake by injection (`setPoseBakeSteps`) so the FX atlas pages don't import the
+  pose drawing.
+
 ### File List
+
+- NEW `apps/client/src/render/city/survivorPose.ts`, `survivorPoseArt.ts`, `survivorPoseBake.ts`,
+  `survivorPoseBake.raster.test.ts`
+- NEW `apps/client/src/render/survivorPosePlan.ts`, `survivorPosePlan.test.ts`, `survivorPoseAnim.ts`,
+  `SurvivorPoseTextures.ts`, `SurvivorPoseView.ts`, `SurvivorPoseView.test.ts`
+- `apps/client/src/render/PlayerView.ts`, `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/render/city/charactersAtlas.ts`, `charactersBakeWorker.ts`
+- `apps/client/src/render/FxView.ts` (MF-A), `apps/client/src/render/GunfireFx.ts` (Q7: the `D` depths line only)
+- `apps/client/src/gallery/collect.ts`
+- `apps/client/src/render/fx/atlas/fire.json`, `matter.json`, `molotov.json` (source hash re-stamp)
+- `docs/playtests/milestone-1/readability-sheet.md`, `docs/art/9-3/game/*.png`, `docs/art/asset-spec.md`,
+  `docs/art/photoreal-decisions.md`
