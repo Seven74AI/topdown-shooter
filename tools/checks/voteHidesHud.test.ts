@@ -98,9 +98,9 @@ describe.skipIf(!pw)("Story 9.7g (G3): the evac vote hides the in-play HUD excep
   it("boot 2: the HUD is up and has drawn its frames; Game paused (the test owns the HUD model from here)", async (ctx) => {
     if (!page) return ctx.skip();
     await page.waitForFunction(`(() => { const g = window.__game; const h = g && g.scene.isActive("Hud") && g.scene.getScene("Hud"); return !!h && h.voteKeep.length > 0 && h.names.length > 0; })()`, undefined, { timeout: 60_000 });
-    // the HUD's own update has run: 30 game frames after it came up (replaces a fixed 2.5 s wait)
+    // the HUD's own update has run: 5 game frames after it came up (replaces a fixed 2.5 s wait; 30 frames took ~15 s on a loaded CI shard)
     const from = (await page.evaluate(`window.__game.loop.frame`, undefined)) as number;
-    await page.waitForFunction(`window.__game.loop.frame >= ${from + 30}`, undefined, { timeout: 30_000 });
+    await page.waitForFunction(`window.__game.loop.frame >= ${from + 5}`, undefined, { timeout: 30_000 });
     await page.evaluate(`window.__game.scene.pause("Game")`, undefined);
     expect(await page.evaluate(`window.__game.scene.isActive("Hud")`, undefined)).toBe(true);
     booted = true;
