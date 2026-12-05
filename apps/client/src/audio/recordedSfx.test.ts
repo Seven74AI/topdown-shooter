@@ -106,6 +106,7 @@ describe("recorded cues", () => {
       // Story 9.10b
       "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
       "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
+      "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
@@ -268,7 +269,7 @@ describe("recorded cues", () => {
   it("Story 9.10b: a body lands at its ground time (the clip starts 30 ms before it); the Brute's knees at 0.3 s, its chest at durS; the 3 nearest each", async () => {
     const f = fakeContext();
     await loadAll();
-    expect([VOICE_LIMITS.attack, VOICE_LIMITS.fall]).toEqual([3, 3]);
+    expect([VOICE_LIMITS.attack, VOICE_LIMITS.fall, VOICE_LIMITS.gore]).toEqual([3, 3, 3]);
     const t0 = f.ctx.currentTime;
     playRecorded(f.ctx, bus, "zombie_fall_walker", 0, 1, 0.7);
     const [w] = sourcesOf(f.nodes, 0);

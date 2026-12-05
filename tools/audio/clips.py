@@ -112,6 +112,11 @@ CLIPS = {
     "z_fall_b": ("fall_body", 0, "sfx", 1.2, 64),
     "z_skid": ("fall_skid", 0, "sfx", 1.2, 64),
     "z_fall_heavy": ("fall_heavy", 1, "sfx", 1.4, 64),
+    # Story 9.10b, after 9.5: gore (piece landings, two recordings; the Fire Axe arm; the Chainsaw halves)
+    "z_gore_a": ("gore_land", 0, "sfx", 0.6, 64),
+    "z_gore_b": ("gore_land", 1, "sfx", 0.6, 64),
+    "z_limb_off": ("limb_off", 1, "sfx", 1.2, 64),
+    "z_saw_half": ("saw_half", 0, "sfx", 1.4, 64),
 }
 
 def get(url, path):

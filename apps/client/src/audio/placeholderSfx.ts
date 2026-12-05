@@ -105,6 +105,9 @@ export const SFX_NAMES = [
   "zombie_fall_crawler",
   "zombie_fall_spitter",
   "zombie_fall_brute",
+  "zombie_gore_land",
+  "zombie_gore_axe",
+  "zombie_gore_saw",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -117,6 +120,7 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   // Story 9.10b: these moments were silent before; they stay silent without their recordings
   "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
   "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
+  "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -819,6 +823,9 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_fall_crawler":
     case "zombie_fall_spitter":
     case "zombie_fall_brute":
+    case "zombie_gore_land":
+    case "zombie_gore_axe":
+    case "zombie_gore_saw":
       break;
     case "zombie_hit":
       if (t - lastHitAt < HIT_MIN_INTERVAL_S) return;

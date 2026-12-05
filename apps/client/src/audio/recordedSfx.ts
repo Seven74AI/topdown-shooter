@@ -71,12 +71,12 @@ export function positionalPan(x: number): number {
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "attack", "fall"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "attack", "fall", "gore"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1,
   // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits) and bodies hitting the ground, the 3 nearest each
-  attack: 3, fall: 3,
+  attack: 3, fall: 3, gore: 3,
 });
 /** The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for this type. */
 const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event"]);
@@ -389,6 +389,8 @@ const fallLead = (landS: number): number => Math.max(0, landS - FALL_LEAD_S);
 const SKID_S = 0.35;
 /** The Brute's knees hit the ground (zombieAnimPlan: knees 0–0.3 s). */
 const BRUTE_KNEE_S = 0.3;
+/** The Fire Axe's three stump spurts after the arm comes off (9.5: "1 arm + 3 stump spurts"). */
+const SPURTS_S = [0.15, 0.35, 0.6] as const;
 
 export const CUES: Readonly<Record<string, Cue>> = {
   // weapons: fire (one shot per `weapon.fired`; bursts come from the fire rate)
@@ -522,6 +524,12 @@ export const CUES: Readonly<Record<string, Cue>> = {
   zombie_fall_spitter: { type: "fall", clips: ["z_spitter", "z_fall_a"], gain: 1.6856, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { clip(c, o, "z_spitter", t, opts().rate_(0.8).gain_(0.5).dur_(0.3).fade_(0.2)); clip(c, o, "z_fall_a", t + fallLead(a.durS), opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)); } },
   /** The Brute: a knee thud as it drops (0.3 s), the chest hitting the ground at `durS` (BRUTE_DUST_S, with the dust). */
   zombie_fall_brute: { type: "fall", clips: ["z_fall_heavy", "z_fall_a"], gain: 1.0366, holdS: (a) => a.durS + 1.2, play: (c, o, t, a) => { clip(c, o, "z_fall_a", t + BRUTE_KNEE_S, opts().rate_(0.8).gain_(0.45).dur_(0.3).fade_(0.1).lp_(1500)); clip(c, o, "z_fall_heavy", t + fallLead(a.durS), opts().rate_(0.85 * jit(0.03))); sub(c, o, t + a.durS, 55, 0.6, 0.45); } },
+  // Story 9.10b after 9.5: a gore piece landing (each landing; two recordings, pitch / level jitter so repeats differ), the
+  // Fire Axe taking an arm off (a wet tear + three stump spurts), the Chainsaw cutting a zombie in two (the wet tear; the
+  // halves' landings are piece landings)
+  zombie_gore_land: { type: "gore", clips: ["z_gore_a", "z_gore_b"], gain: 0.4342, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, rnd() < 0.7 ? "z_gore_a" : "z_gore_b", t, opts().rate_(0.8 + rnd() * 0.45).gain_(0.7 + rnd() * 0.3).offset_(rnd() * 0.03).lp_(6000)) },
+  zombie_gore_axe: { type: "gore", clips: ["z_limb_off", "z_gore_a"], gain: 0.8558, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "z_limb_off", t, opts().rate_(jit(0.04)).dur_(0.6).fade_(0.2)); for (let i = 0; i < 3; i++) clip(c, o, "z_gore_a", t + (SPURTS_S[i] as number), opts().rate_(1.3 + i * 0.1).gain_(0.5 - i * 0.1).hp_(900)); } },
+  zombie_gore_saw: { type: "gore", clips: ["z_saw_half"], gain: 0.8119, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_saw_half", t, opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)) },
 };
 
 /** The looping recordings (Chainsaw rev, the two flame weapons, the car alarm A / B per car). */

@@ -33,8 +33,9 @@ the R1 page's Round 3 rows (section D, https://claude.ai/artifact/6Vmc5GwRvfUbNu
    low-passed, Spitter 0.7 s after a last gurgle); the Brute's knees at 0.3 s and its chest at `BRUTE_DUST_S` (0.62 s, where
    `ZombieDeathView` starts the dust) + a sub. Bloater: none (its burst already sounds). Timings come from the art plan,
    never inline in the hook.
-4. **Gore landings:** `gorePieceLandedSound` stays a named TODO(9.5) until 9.5's `ZombieDeathView.smear` callback lands
-   (recommendations recorded: 6-piece burst RA, single piece RA, Fire Axe arm RB, Chainsaw halves RA).
+4. **Gore** (9.5 merged 2026-12-05, master 8ba8616): each piece landing on `ZombieDeathView.smear` (once per landing;
+   two recordings 70 / 30 % + jitter), and with the gore setting on, the Fire Axe's arm (tear + 3 stump spurts) and the
+   Chainsaw's cut at the kill (`goreBlood` with the kill kind). Pool of 3. Set in FxView next to 9.5's own callbacks.
 5. **Mixing:** SFX bus; voice limits attacks 3, falls 3 (the nearest; a farther one is skipped); levels = the R1 page's
    normalization × 3.6 (as every 9.10 cue). Recordings only: while a clip is missing these moments stay silent (they made
    no sound before) — `RECORDED_ONLY`.
@@ -57,6 +58,8 @@ the R1 page's Round 3 rows (section D, https://claude.ai/artifact/6Vmc5GwRvfUbNu
 - [x] T6 Tests: `animationSoundHooks.test.ts` (mapping, timings, positions), `recordedSfx.test.ts` (fall / knee placement,
       voice limits, the cue list), `busRouting.test.ts` (covers the new names automatically: SFX bus, recording played).
 - [x] T7 Docs: `audio-spec.md` (section + 12 credit rows + sizes), `audio-decisions.md` (picks + the designer's words).
+- [x] T7b Gore after 9.5: 4 clips (`z_gore_a/b`, `z_limb_off`, `z_saw_half`), cues `zombie_gore_land/axe/saw`, pool `gore` 3,
+      `gorePieceLandedSound` / `goreKillSound`, FxView's two callback lines; ZombieView doc comments fixed (deferred RR2-N3).
 - [ ] T8 gate:fast; PR "Story 9.10b: zombie attack, death and gore sounds"; CI green.
 
 ## Dev Notes
@@ -90,8 +93,9 @@ the R1 page's Round 3 rows (section D, https://claude.ai/artifact/6Vmc5GwRvfUbNu
   keep-both. `placeholderSfx.ts` › `SFX_NAMES` / `RECORDED_ONLY` likewise.
 - **Art files:** `ZombieView.ts` gains `drawnTypeIx` (one getter, next to `drawnXs`); nothing in `ZombieDeathView.ts` or
   `zombieAnimPlan.ts`.
-- **9.5 (gore):** when it lands, wire `gorePieceLandedSound` into the `ZombieDeathView.smear` callback (once per landing,
-  pool of 3) with the recommended clips (R1 round-3 `gore_land` RA, `limb_off` RB, `saw_half` RA).
+- **9.5 (gore):** wired after it merged: FxView's `goreBlood` / `smear` callbacks call the gore sounds (two lines, nothing in
+  ZombieDeathView). ZombieView: also the RR2-N3 doc-comment fix (killed() returns "plain" for an in-fire kill until its
+  first update; burnt()'s doc moved back above burnt()).
 - The branch carries `docs/audio/proposals/**` from `proposal-9-9-music` (the R1 round-3 manifest the clip tool reads, and
   the music proposal page): docs only.
 
@@ -99,7 +103,7 @@ the R1 page's Round 3 rows (section D, https://claude.ai/artifact/6Vmc5GwRvfUbNu
 
 ### Completion Notes List
 
-- 12 clips, 79 KB; all clips 85 files, 1,724 KB of 3 MB.
+- 16 clips, 108 KB; all clips 89 files, 1,753 KB of 3 MB.
 - Ultimate context engine analysis completed - comprehensive developer guide created (written alongside the build).
 
 ### File List

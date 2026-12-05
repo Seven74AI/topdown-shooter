@@ -8,10 +8,11 @@
  *   `spitHitSound` (`acid.splashed` with a hit player).
  * - Deaths (9.4 DE-*): on `zombie.killed`, the body's landing at the animation's ground time (`zombieAnimPlan.DEATH_S`;
  *   the Brute's chest at `BRUTE_DUST_S`, where `ZombieDeathView` starts the dust). The Bloater's burst already sounds.
- * - TODO(9.5): gore piece landings (the `ZombieDeathView.smear` callback, once per landing): no recording wired yet;
- *   `gorePieceLandedSound` stays silent until 9.5 lands.
+ * - Gore (9.5, after it merged): each piece landing (the `ZombieDeathView.smear` callback, once per landing, set by
+ *   FxView); at a gore kill (the `goreBlood` callback, gore setting on) the Fire Axe's arm coming off and the Chainsaw's
+ *   cut. A blast's 6 pieces and the halves' landings are piece landings (the 3 nearest play).
  *
- * Positional (volume and pan from the listener), voice-limited (the 3 nearest attacks and falls), SFX bus; silent while
+ * Positional (volume and pan from the listener), voice-limited (the 3 nearest attacks, falls and gore sounds), SFX bus; silent while
  * a recording is missing (these moments made no sound before).
  */
 import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
@@ -62,10 +63,13 @@ export function spitHitSound(x: number, y: number): void {
   playSfxAt("zombie_spit_hit", x, y);
 }
 
-/** A gore piece landed at (x, y). TODO(9.5): wire to `ZombieDeathView.smear` (once per landing) with a picked recording. */
+/** A gore piece landed at (x, y) (9.5's smear: once per landing). */
 export function gorePieceLandedSound(x: number, y: number): void {
-  lastGoreLanding.x = x; // TODO(9.5): no recording wired yet; intentionally silent.
-  lastGoreLanding.y = y;
+  playSfxAt("zombie_gore_land", x, y);
 }
-/** Tests: the last gore landing reported (mutated in place). */
-export const lastGoreLanding = { x: 0, y: 0 };
+
+/** A gore kill of `kind` at (x, y) (9.5's kill kinds): the Fire Axe takes an arm off, the Chainsaw cuts in two. */
+export function goreKillSound(kind: string, x: number, y: number): void {
+  if (kind === "axe") playSfxAt("zombie_gore_axe", x, y);
+  else if (kind === "saw") playSfxAt("zombie_gore_saw", x, y);
+}

@@ -871,8 +871,9 @@ export class ZombieView {
   /**
    * Story 9.4 (DE-*, DE-X): zombie slot `id` was killed (`zombie.killed`, before its blood): its death plays from the
    * picture it showed this frame (if it was drawn, the cap allows and its pictures are in). Story 9.5: by `weapon`
-   * (GO-*, FD-A; the gore setting read now: GB-A applies without a reload). Returns the kill's kind when its death
-   * plays, else null (a burnt kill sheds no blood either way: `burnt`).
+   * (GO-*, FD-A; the gore setting read now: GB-A applies without a reload). Returns the kill's kind as known now when its
+   * death plays, else null (a burnt kill sheds no blood either way: `burnt`); a nameless kill inside a fire (`fireKill`)
+   * returns "plain" here and becomes "fire" at its first update, unless a same-frame blast wins (deferred RR2-N3).
    */
   killed(id: number, weapon = ""): KillKind | null {
     const img = this.images[id];
@@ -920,7 +921,6 @@ export class ZombieView {
     return this.deaths.kindOf(id);
   }
 
-  /** Story 9.5 (FD-A): slot `id`'s kill by `weapon` burnt it (no blood), whether or not its death plays. */
   /**
    * Story 9.5 review L1: online a molotov zone's or a street fire's kill comes with no weapon name, and the record's
    * burning bit is set by the flame weapons only: a nameless kill inside a live fire (`fireAt`: the client's copies of
@@ -932,6 +932,7 @@ export class ZombieView {
     if (fireAt(x, y, r)) this.inFire[id] = 1; // re-review RR1-L1: the death decides (a same-frame blast wins over the fire)
   }
 
+  /** Story 9.5 (FD-A): slot `id`'s kill by `weapon` burnt it (no blood), whether or not its death plays. */
   burnt(id: number, weapon: string): boolean {
     return killKindOfSlot(weapon, this.burning[id] === 1 || this.inFire[id] === 1) === "fire";
   }

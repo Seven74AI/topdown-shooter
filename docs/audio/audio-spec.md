@@ -68,7 +68,7 @@ the same positional curve. Walker groans play at the R1 page's horde level (norm
 
 **Voice limits** (at once, per type): my gun 6 (a new shot cuts the oldest), melee 2, reload 1, throws 2, blasts 2, walker 6 (starts
 ≥ 80 ms apart), crawler 2, runner 3, spitter 3, bloater 2, brute 2, the Behemoth 1 per cue, each event 1, survivor voice 1, zombie attacks 3,
-bodies landing 3 (9.10b).
+bodies landing 3, gore 3 (9.10b).
 A nearer sound replaces the farthest of its type; a farther one is skipped.
 
 ## Attack, death and gore moments (Story 9.10b)
@@ -83,8 +83,11 @@ hooks are in `audio/animationSoundHooks.ts`, called from GameScene's event loop;
 - **Bodies hitting the ground** (on `zombie.killed`): the landing at `DEATH_S` per type (Walker 0.7 s, Runner 0.6 s with a
   0.35 s skid before it, Crawler 0.45 s soft and low-passed, Spitter 0.7 s after a last gurgle) and the Brute's knees at
   0.3 s and its chest at `BRUTE_DUST_S` (0.62 s, with the dust) + a sub. The Bloater's burst is unchanged.
-- **Gore landings:** TODO(9.5): `gorePieceLandedSound` is silent until 9.5's `ZombieDeathView.smear` lands.
-- Voice limits: attacks 3, falls 3 (the nearest). Recordings only: these moments stay silent while a clip is missing (they
+- **Gore** (after 9.5): each piece landing (`ZombieDeathView.smear`, once per landing; two recordings 70 / 30 %, pitch
+  0.8–1.25, level and start jitter, so a blast's 6 landings never sound alike); with the gore setting on, the Fire Axe's
+  arm coming off (a wet tear + three stump spurts at 0.15 / 0.35 / 0.6 s) and the Chainsaw's cut (the halves' landings are
+  piece landings). Set in FxView with 9.5's other gore callbacks (the photoreal effects; without them, no gore pieces fly).
+- Voice limits: attacks 3, falls 3, gore 3 (the nearest). Recordings only: these moments stay silent while a clip is missing (they
   made no sound before).
 
 ## Loading and size
@@ -95,7 +98,7 @@ The clips are MP3 mono 44.1 kHz (one format Safari decodes), hashed static asset
 (`tools/checks/audioClips.test.ts`). Built offline by `tools/audio/clips.py` from the Freesound HQ previews, cut exactly as on the R1
 proposal page (`docs/audio/proposals/`).
 
-Clips: 85 files, 1724 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB; Story 9.10b: 12 files, 79 KB).
+Clips: 89 files, 1753 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB; Story 9.10b: 16 files, 108 KB).
 
 ## Recordings (credits)
 
@@ -189,3 +192,7 @@ Source: Freesound (freesound.org).
 | `z_fall_b` | Body landing: Walker (variant) | SFX | [325270](https://freesound.org/people/deleted_user_2104797/sounds/325270/) Body fall 1.wav | deleted_user_2104797 | CC0 1.0 | 0.65 s, 64 kbps, 6 KB |
 | `z_skid` | Runner skid | SFX | [735421](https://freesound.org/people/maatre/sounds/735421/) BF_slide the wall | maatre | CC0 1.0 | 1.2 s, 64 kbps, 10 KB |
 | `z_fall_heavy` | Brute chest hitting the ground | SFX | [734629](https://freesound.org/people/Vrymaa/sounds/734629/) Body - Fall, heavy dangerous | Vrymaa | CC0 1.0 | 1.4 s, 64 kbps, 11 KB |
+| `z_gore_a` | Gore piece landing (most landings) | SFX | [495118](https://freesound.org/people/nebulasnails/sounds/495118/) Wet Splat 1.mp3 | nebulasnails | CC0 1.0 | 0.4 s, 64 kbps, 4 KB |
+| `z_gore_b` | Gore piece landing (variant) | SFX | [522159](https://freesound.org/people/magnuswaker/sounds/522159/) Gutsy Spillage 1 | magnuswaker | CC0 1.0 | 0.6 s, 64 kbps, 5 KB |
+| `z_limb_off` | Fire Axe: the arm comes off | SFX | [641046](https://freesound.org/people/magnuswaker/sounds/641046/) Gore Impact - "LOT OF HEART" | magnuswaker | CC0 1.0 | 1.1 s, 64 kbps, 9 KB |
+| `z_saw_half` | Chainsaw: the cut in two | SFX | [414296](https://freesound.org/people/ThefitzyG/sounds/414296/) goreSplat.wav | ThefitzyG | CC0 1.0 | 1.4 s, 64 kbps, 11 KB |
