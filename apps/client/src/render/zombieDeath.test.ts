@@ -164,6 +164,24 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
     expect(skin.visible).toBe(false);
   });
 
+  it("review L1 (GL-A): a nearly full piece pool fades its oldest piece early; a full one reuses the oldest", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 4, 256);
+    const skins = (): FakeObject[] => fs.objects.filter((o) => o.frame === animFrame("bloater", 0, "skin"));
+    for (let k = 0; k < 3; k++) {
+      dv.start(k, start("bloater", 10 + k * 3, 16), 1000 + k * 200);
+      dv.update(1000 + k * 200 + 110);
+    }
+    // 3 lying in a pool of 4: one free slot (≤ 2): the oldest (laid first) started fading at the third
+    const first = skins()[0] as FakeObject;
+    dv.update(1000 + 400 + 110 + 750);
+    expect(first.alpha).toBeLessThan(0.6);
+    dv.update(1000 + 400 + 110 + 1600);
+    expect(first.visible).toBe(false);
+    expect(dv.pieceCount).toBeLessThan(3);
+  });
+
   it("a dead Spitter leaves its dark drool (no glow, ground depth) from 0.4 s, grown by 0.9 s, still there after the body faded", () => {
     allReady();
     const { fs } = scene();

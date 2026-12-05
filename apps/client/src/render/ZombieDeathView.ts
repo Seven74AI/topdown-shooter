@@ -9,6 +9,8 @@ import { BRUTE_DUST_S, SKIN_AT_S, SKIN_FRAME, SKIN_IN_S, SKIN_THROW_M, deathAt, 
 export const DYING_DEPTH = 4.4;
 /** Pieces lying on the street: over the blood and a body that fell first, under the living (9.5's flying ones: 6.1). */
 export const LANDED_PIECE_DEPTH = 4.42;
+/** GL-A: when no more than this many slots are free, the oldest piece starts fading early (review L1). */
+const EARLY_FADE_FREE = 2;
 /** GL-A: a piece lies this long, then sinks and fades over `PIECE_FADE_MS`. */
 export const PIECE_REST_MS = 15_000;
 export const PIECE_FADE_MS = 1_500;
@@ -406,7 +408,6 @@ class PiecePool {
   private readonly peak: Float32Array;
   private readonly growMs: Float32Array;
   private readonly alive: Uint8Array;
-  private next = 0;
   live = 0;
 
   constructor(
@@ -428,17 +429,22 @@ class PiecePool {
 
   lay(sheet: string, frame: string, side: number, x: number, y: number, rot: number, nowMs: number, inMs: number, opt?: { aspect?: number; alpha?: number; growMs?: number; tint?: number }): void {
     if (this.cap === 0) return;
+    // review L1 (GL-A "the oldest fades early"): a free slot, else the oldest piece gives way; and while the pool is
+    // nearly full the oldest piece that isn't fading yet starts its 1.5 s fade now, so a slot frees softly
     let k = -1;
+    let free = 0;
+    let oldest = -1;
     for (let j = 0; j < this.cap; j++) {
       if (this.alive[j] === 0) {
-        k = j;
-        break;
-      }
+        if (k < 0) k = j;
+        free++;
+      } else if (oldest < 0 || (this.at[j] as number) < (this.at[oldest] as number)) oldest = j;
     }
-    if (k < 0) {
-      // full: the oldest gives way (it fades out quickly, GL-A "the oldest fades early")
-      k = this.next;
-      this.next = (this.next + 1) % this.cap;
+    if (k < 0) k = oldest;
+    if (free <= EARLY_FADE_FREE) {
+      let o = -1;
+      for (let j = 0; j < this.cap; j++) if (j !== k && this.alive[j] === 1 && (this.fadeAt[j] as number) > nowMs && (o < 0 || (this.at[j] as number) < (this.at[o] as number))) o = j;
+      if (o >= 0) this.fadeAt[o] = nowMs;
     }
     let img = this.imgs[k];
     if (!img) {
