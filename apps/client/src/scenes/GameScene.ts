@@ -1,3 +1,4 @@
+import { earOnMySurvivor } from "../render/listenerEar";
 import { linkStore } from "../net/linkMonitor";
 import * as Phaser from "phaser";
 import { MolotovView } from "../render/MolotovView";
@@ -2488,10 +2489,6 @@ export class GameScene extends Phaser.Scene {
     }
     this.downedView?.update(host.world, this.time.now);
     this.ambience?.update(host.world.decay.stage, collapseStyleAt(host.world)); // Story 6.4: the ash style mutes the rain bed
-    // Story 9.10: the listening player for positional cues (my survivor; none in a spectator-less gap)
-    const ear = host.world.players.get(localId);
-    if (ear) setListener(ear.x, ear.y);
-    else clearListener();
     // Story 5.23 (AC 1): a fresh pick pops the ghost (0.8 → 1 in 120 ms) with a soft click
     if (this.placement.picks !== this.seenPicks) {
       this.seenPicks = this.placement.picks;
@@ -2527,6 +2524,7 @@ export class GameScene extends Phaser.Scene {
     // (framing, zoom, letterbox, fades: `render/cameraDirector.ts`); it never touches the World.
     const aboard = player !== undefined && host.world.extract.boarded.has(localId);
     const shot = this.directCamera(host, deltaMs / 1000);
+    let heard = false;
     if (player && (playerView || aboard)) {
       // Out (Story 2.8): the camera spectates the lowest-slot standing teammate (the server streams that view).
       const target = player.status === "out" && !aboard ? spectateTarget(host.world, localId) : null;
@@ -2534,6 +2532,10 @@ export class GameScene extends Phaser.Scene {
       const camX = shot.active ? shot.centreX : viewOf.x;
       const camY = shot.active ? shot.centreY : viewOf.y;
       this.cameras.main.centerOn(camX, camY);
+      // Story 9.10: the ear for positional cues (review M2: the camera while spectating / in a shot)
+      if (earOnMySurvivor(player.status, aboard, shot.active)) setListener(player.x, player.y);
+      else setListener(camX, camY);
+      heard = true;
       this.updateRushMarkers(host.alpha, camX, camY);
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);
@@ -2595,6 +2597,7 @@ export class GameScene extends Phaser.Scene {
       const swapTicks = ticksFor(host.world.balance.player.swapS);
       this.hudModel.swapFrac = player.loadout.swapTicks > 0 ? (swapTicks - player.loadout.swapTicks + 1) / swapTicks : -1;
     }
+    if (!heard) clearListener(); // no survivor of mine yet: cues play unattenuated
     // Story 8.7; Story 10.2 review L1: after this frame's camera and teammates (hudModel), so the teammate arrows the ping
     // arrows keep off are the ones HudScene draws this frame
     if (this.pingView && host.pings && this.eventView) this.updatePings(host.pings, ev.x, ev.y, ev.width);
