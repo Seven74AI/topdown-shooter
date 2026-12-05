@@ -400,3 +400,10 @@ place. Bounded by the attack pool of 3; an `ageS` gate on attacks (as acid) woul
 | Onset rule for z_bite_b / z_grab_b | `clips.py` `ONSET_IDS`; recomputed 0.0 / 0.049 | ✓ |
 
 **Not verified:** listening; online (two clients); a real hidden tab and its backlog.
+
+### Re-review 2 fix (builder, 2026-12-05)
+
+- **RR2-L1** (95f9bee): `ZombieView.update`'s image-hide loop writes `goneFrame[id] = f` for any slot drawn last frame
+  (`shownFrame === f − 1`), visible or not; it hides only visible images. Test: fog-hidden Runner, kill, update →
+  `shownRecently` true; 4 frames later → false (fails without the fix).
+- RR2-L2 and RR2-N1: accepted by the main session, logged in deferred-work.
