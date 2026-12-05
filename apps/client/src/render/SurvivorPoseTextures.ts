@@ -77,8 +77,8 @@ export class SurvivorPoseTextures {
   /** The shared kit is asked for once (on the first player). */
   private askKit(): void {
     if (this.kitAsked) return;
-    this.kitAsked = true;
-    requestPoseGroup("pose:kit", "kit", null, (d) => {
+    // review L6: asked only once the bake took it (no bake yet: asked again next frame)
+    this.kitAsked = requestPoseGroup("pose:kit", "kit", null, (d) => {
       this.kit = this.land(POSE_KIT_KEY, d);
     });
   }
@@ -113,7 +113,7 @@ export class SurvivorPoseTextures {
   private ask(playerId: string, e: PlayerPose, g: PoseGroup): void {
     e.asked.add(g);
     const gen = e.gen;
-    requestPoseGroup(`pose:${playerId}:${g}`, g as PoseBakeGroup, e.look, (d) => {
+    const taken = requestPoseGroup(`pose:${playerId}:${g}`, g as PoseBakeGroup, e.look, (d) => {
       if (this.players.get(playerId) !== e || e.gen !== gen) return; // a newer look is on its way
       const old = e.landed.get(g);
       const t = this.land(`${SURVIVOR_POSE_PREFIX}${playerId}_${g}_${this.seq++}`, d);
@@ -121,7 +121,10 @@ export class SurvivorPoseTextures {
       e.landed.set(g, t);
       if (old) this.dropNext.push(old.key); // the views switch this frame; the old sheet goes next frame
     });
+    if (!taken) this.retry.push(playerId, g); // review L6: no bake yet: asked again at the next frame
   }
+  /** Review L6: requests the bake could not take yet (player id, group pairs). */
+  private readonly retry: string[] = [];
 
   /** A landed group → one texture (frames: each picture, its glow and sheen steps). */
   private land(key: string, d: PoseDone): GroupTex | null {
@@ -177,6 +180,14 @@ export class SurvivorPoseTextures {
   /** Once per frame, before the views: the sheets replaced last frame go. */
   beginFrame(): void {
     while (this.dropNext.length > 0) this.drop(this.dropNext.pop() as string);
+    if (!this.kitAsked && this.players.size > 0) this.askKit();
+    if (this.retry.length > 0) {
+      const again = this.retry.splice(0);
+      for (let i = 0; i < again.length; i += 2) {
+        const e = this.players.get(again[i] as string);
+        if (e) this.ask(again[i] as string, e, again[i + 1] as PoseGroup);
+      }
+    }
   }
 
   /** The kit's texture once landed, else null. */

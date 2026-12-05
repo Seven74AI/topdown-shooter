@@ -100,7 +100,12 @@ function next(): void {
 }
 
 scope.onmessage = (e) => {
-  const { gen, frames, bodies, poses } = e.data;
+  const { gen, frames, bodies, poses, cancelPoses } = e.data;
+  // Story 9.3 review L7: pose groups no longer wanted are dropped before they are baked
+  if (cancelPoses) for (let j = tasks.length - 1; j >= 0; j--) {
+    const t = tasks[j] as Task;
+    if ("pose" in t && cancelPoses.includes(t.pose.key)) tasks.splice(j, 1);
+  }
   // a newer generation (a re-bake after a lost cache) drops what's left of the older one
   for (let i = tasks.length - 1; i >= 0; i--) if ((tasks[i] as Task).gen < gen) tasks.splice(i, 1);
   for (let i = bodies.length - 1; i >= 0; i--) {

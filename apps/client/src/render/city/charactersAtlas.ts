@@ -370,7 +370,12 @@ export function pumpCharBake(b: CharBake, budgetUnits: number, budgetMs: number,
     closeAll(r.d.pack, r.d.nopack, r.d.sheenPack, r.d.sheenNopack);
     landedNow++;
   }
-  // Story 9.3: a pose group lands whole (its pictures + one upload of its own texture), at most one a frame
+  // Story 9.3: a pose group lands whole (its pictures + one upload of its own texture), at most one a frame; review L7:
+  // groups cancelled meanwhile are dropped without using the frame's landing
+  while (b.posesArrived.length > 0 && !b.poseCbs.has((b.posesArrived[0] as { readonly id: number }).id)) {
+    const r = b.posesArrived.shift() as { readonly id: number };
+    b.inFlight = b.inFlight.filter((t) => t.kind !== "pose" || t.pose.id !== r.id);
+  }
   if (b.posesArrived.length > 0 && landedNow === 0) {
     const r = b.posesArrived.shift() as { readonly id: number; readonly d: PoseDone };
     b.inFlight = b.inFlight.filter((t) => t.kind !== "pose" || t.pose.id !== r.id);
@@ -496,6 +501,8 @@ export interface CharWorkerJob {
   readonly bodies: readonly BodyJob[];
   /** Story 9.3: pose groups (after the bodies, before the frames). */
   readonly poses: readonly PoseJob[];
+  /** Story 9.3 review L7: pose group keys no longer wanted (the worker drops them if not baked yet). */
+  readonly cancelPoses?: readonly string[];
 }
 
 function sendToWorker(b: CharBake): void {
@@ -729,6 +736,8 @@ export function cancelPoseGroup(key: string): void {
   b.poseCbs.delete(id);
   const mine = (t: Task): boolean => t.kind === "pose" && t.pose.id === id;
   b.queue = b.queue.filter((t) => !mine(t));
+  // review L7: one already sent is dropped by the worker too, if it hasn't baked it yet
+  if (b.worker && b.inFlight.some(mine)) b.worker.postMessage({ gen: b.gen, frames: [], bodies: [], poses: [], cancelPoses: [key] } satisfies CharWorkerJob);
   b.inFlight = b.inFlight.filter((t) => !mine(t));
   if (b.job && mine(b.job.task)) {
     b.job.steps.return(undefined);
