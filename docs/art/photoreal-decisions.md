@@ -407,3 +407,8 @@ still change them).
   Q10 the searchlight from the nose pod, LS-A on the pad. Main session: Q3 broken shop fronts flicker but stay lit until
   stage 4 (keeps 4.6's "lit shop front = good build spot" cue through Panic and Breakdown); Q5 the faint nose beam in the
   rain, yes (part of the searchlight fix); Q6 crew vest tape white-grey (people), not amber (amber = an event you can use).
+
+### 9.3 in-game checks (designer 2026-12-05)
+
+- **R-A** (still 314): keep the revive reach as built. On a left-side reach, the right hand crosses to press the wound, because the wound is baked on the body's left side.
+- **SH-A** (still 319): keep the torso and air-tank shine strips added by the builder (not on the picked page); weapons keep their 9.13 sheen.
