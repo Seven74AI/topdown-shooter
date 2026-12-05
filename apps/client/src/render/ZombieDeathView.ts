@@ -1,6 +1,7 @@
 import * as Phaser from "phaser";
 import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { charReady, needSheet } from "./city/charactersAtlas";
+import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { ANIM_FRAMES, animFrame, animSheetOf } from "./city/zombieAnimFrames";
 import { BRUTE_DUST_S, SKIN_AT_S, SKIN_FRAME, SKIN_IN_S, SKIN_THROW_M, deathAt, newSample } from "./zombieAnimPlan";
 
@@ -13,6 +14,14 @@ export const PIECE_REST_MS = 15_000;
 export const PIECE_FADE_MS = 1_500;
 /** The Brute's chest lands this far ahead of where it stood (m): its fall dust starts there. */
 const BRUTE_CHEST_M = 0.9;
+/** Under the dying body (4.4), over the blood: dust pushed out along the ground (FX 5 BD-R). */
+export const FALL_DUST_DEPTH = 4.35;
+/**
+ * The Brute's fall dust (the page's numbers): `n` soft puffs fanned ±1.1 rad ahead, pushed 0.3 → 1.1 m out, 0.5 → 1.2 m
+ * wide, alpha 0.42 fading to 0 over 0.6 s; drawn with the Behemoth's dust texture (`FX_DUST`, BD-R's soft disc) in its
+ * grey. `?fx=low`: half the puffs.
+ */
+export const FALL_DUST = Object.freeze({ n: 6, fan: 0.45, d0: 0.3, d1: 1.1, w0: 0.5, w1: 1.2, alpha: 0.42, inMs: 50, ms: 600, tint: 0x8a8580 });
 /** A kill this far outside the camera's view (m) plays no death (it is not seen). */
 const VIEW_MARGIN_M = 2;
 
@@ -81,8 +90,17 @@ export class ZombieDeathView {
   /** Deaths playing now (tests, the perf overlay) and kills that vanished at the cap. */
   playing = 0;
   skipped = 0;
-  /** Story 9.4: a Brute's chest hits the ground at (x, y), facing (hx, hy) (`GunfireFx.fallDust`). */
-  fallDust: ((x: number, y: number, hx: number, hy: number) => void) | null = null;
+  /** The fall dust's pooled puffs: up to 4 Brutes' at once (the oldest burst reused). */
+  private readonly dustImgs: Phaser.GameObjects.Image[] = [];
+  private readonly dustAt: Float64Array;
+  private readonly dustX: Float32Array;
+  private readonly dustY: Float32Array;
+  private readonly dustDx: Float32Array;
+  private readonly dustDy: Float32Array;
+  private dustNext = 0;
+  private readonly dustN: number;
+  /** Fall-dust bursts started (tests). */
+  dustBursts = 0;
   /** My screen's fog (as ZombieView's). */
   fog: { visibility(x: number, y: number): number } | null = null;
 
@@ -91,6 +109,7 @@ export class ZombieDeathView {
     cap: number,
     pieceCap: number,
     capacity: number,
+    low = false,
   ) {
     this.n = cap;
     this.on = new Uint8Array(cap);
@@ -112,6 +131,13 @@ export class ZombieDeathView {
     this.slotEntry = new Int16Array(capacity).fill(-1);
     this.slotFrame = new Int32Array(capacity).fill(-1);
     this.pieces = new PiecePool(scene, pieceCap);
+    this.dustN = low ? FALL_DUST.n >> 1 : FALL_DUST.n;
+    const nd = this.dustN * 4;
+    this.dustAt = new Float64Array(nd).fill(-1e9);
+    this.dustX = new Float32Array(nd);
+    this.dustY = new Float32Array(nd);
+    this.dustDx = new Float32Array(nd);
+    this.dustDy = new Float32Array(nd);
   }
 
   /** The look's death pictures are all relit and uploaded (else the zombie vanishes as before). */
@@ -231,7 +257,7 @@ export class ZombieDeathView {
       }
       if (type === "brute" && this.dust[e] === 0 && t >= BRUTE_DUST_S) {
         this.dust[e] = 1;
-        this.fallDust?.((this.x[e] as number) + hx * BRUTE_CHEST_M, (this.y[e] as number) + hy * BRUTE_CHEST_M, hx, hy);
+        this.fallDust((this.x[e] as number) + hx * BRUTE_CHEST_M, (this.y[e] as number) + hy * BRUTE_CHEST_M, hx, hy, nowMs);
       }
       if (!deathAt(type, t, s)) {
         if (type !== "bloater" || this.skin[e] === 1) {
@@ -260,6 +286,48 @@ export class ZombieDeathView {
     }
     this.playing = playing;
     this.pieces.update(nowMs, this.fog);
+    this.updateDust(nowMs);
+  }
+
+  /** A Brute's chest hits the ground at (x, y), facing (hx, hy): its dust puffs start (fanned ahead along the street). */
+  private fallDust(x: number, y: number, hx: number, hy: number, nowMs: number): void {
+    this.dustBursts++;
+    const th = Math.atan2(hy, hx);
+    const n = this.dustN;
+    const base = this.dustNext * n;
+    this.dustNext = (this.dustNext + 1) % 4;
+    for (let j = 0; j < n; j++) {
+      const a = th + (j - (n - 1) / 2) * FALL_DUST.fan * (FALL_DUST.n / n);
+      const k = base + j;
+      this.dustAt[k] = nowMs;
+      this.dustX[k] = x;
+      this.dustY[k] = y;
+      this.dustDx[k] = Math.cos(a);
+      this.dustDy[k] = Math.sin(a);
+    }
+  }
+  private updateDust(nowMs: number): void {
+    for (let k = 0; k < this.dustAt.length; k++) {
+      const t = nowMs - (this.dustAt[k] as number);
+      let img = this.dustImgs[k];
+      if (t < 0 || t >= FALL_DUST.ms) {
+        if (img?.visible) img.setVisible(false);
+        continue;
+      }
+      if (!img) {
+        img = this.scene.add.image(0, 0, ATLAS_FX, FX_DUST).setDepth(FALL_DUST_DEPTH).setTint(FALL_DUST.tint);
+        this.dustImgs[k] = img;
+      }
+      const f = t / FALL_DUST.ms;
+      const e = 1 - (1 - f) * (1 - f) * (1 - f);
+      const d = FALL_DUST.d0 + (FALL_DUST.d1 - FALL_DUST.d0) * e;
+      const x = (this.dustX[k] as number) + (this.dustDx[k] as number) * d;
+      const y = (this.dustY[k] as number) + (this.dustDy[k] as number) * d;
+      const w = FALL_DUST.w0 + (FALL_DUST.w1 - FALL_DUST.w0) * f;
+      const vis = this.fog ? this.fog.visibility(x, y) : 1;
+      const a = FALL_DUST.alpha * (1 - f) * Math.min(1, t / FALL_DUST.inMs) * vis;
+      img.setPosition(x, y).setDisplaySize(w, w).setAlpha(a).setVisible(a > 0.003);
+    }
   }
   private hide(e: number): void {
     this.imgA[e]?.setVisible(false);
@@ -295,7 +363,7 @@ export class ZombieDeathView {
   }
 
   destroy(): void {
-    for (const list of [this.imgA, this.imgB, this.imgG]) {
+    for (const list of [this.imgA, this.imgB, this.imgG, this.dustImgs]) {
       for (const i of list) i?.destroy();
       list.length = 0;
     }

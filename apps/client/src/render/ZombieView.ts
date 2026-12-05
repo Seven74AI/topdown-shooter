@@ -191,6 +191,8 @@ export class ZombieView {
   private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null };
   /** Strikes played (tests). */
   strikes = 0;
+  /** The frame each slot's image was hidden because its zombie was gone (a kill event may drain a few frames later). */
+  private readonly goneFrame: Int32Array;
   /** Scratch for `nearestPlayer` (module-free callback, no closure per frame). */
   private readonly near = { x: 0, y: 0, px: 0, py: 0, d2: Infinity };
   private readonly nearestPlayer = (p: PlayerState): void => {
@@ -246,10 +248,11 @@ export class ZombieView {
     const k = fxLow() ? 0.5 : 1; // Story 9.6: the one ?fx=low reader
     this.caps = { anim: Math.floor(fxc.maxCharacterAnim * k), sheen: Math.floor(fxc.maxCharacterSheen * k), bloater: Math.floor(fxc.maxBloaterFx * k), spitter: Math.floor(fxc.maxSpitterDrips * k), deaths: Math.floor(fxc.maxDeathAnims * k), pieces: Math.floor(fxc.maxGorePieces * k) };
     this.strikeSince = new Float64Array(capacity);
+    this.goneFrame = new Int32Array(capacity).fill(-9);
     this.strikeOn = new Uint8Array(capacity);
     this.strikeSheet = new Array<string>(capacity).fill("");
     this.strikeFrom = new Array<string>(capacity).fill("");
-    this.deaths = new ZombieDeathView(scene, this.caps.deaths, this.caps.pieces, capacity);
+    this.deaths = new ZombieDeathView(scene, this.caps.deaths, this.caps.pieces, capacity, k < 1);
     this.bloaterOwner = new Int32Array(this.caps.bloater).fill(-1);
     this.spitterOwner = new Int32Array(this.caps.spitter).fill(-1);
     this.fx = new CharacterFxView(scene, this.caps.bloater, this.caps.spitter);
@@ -481,6 +484,7 @@ export class ZombieView {
       if (img?.visible && this.shownFrame[id] !== f) {
         img.setVisible(false);
         this.dropLayers(id);
+        this.goneFrame[id] = f;
       }
     }
   }
@@ -831,7 +835,12 @@ export class ZombieView {
    */
   killed(id: number): void {
     const img = this.images[id];
-    if (!img?.visible || this.shownFrame[id] !== this.frame) return;
+    if (!img) return;
+    // drawn this frame (the usual order: the kill drains before the draw), or gone from the World within the last 3
+    // frames (a kill made between two ticks drains with the next tick)
+    const drawn = img.visible && this.shownFrame[id] === this.frame;
+    const justGone = !img.visible && this.goneFrame[id] === (this.shownFrame[id] as number) + 1 && this.frame - (this.goneFrame[id] as number) <= 3;
+    if (!drawn && !justGone) return;
     const ti = this.typeIx[id] as number;
     const type = ZOMBIE_TYPES[ti] as ZombieTypeId;
     const d = this.death;
@@ -867,11 +876,6 @@ export class ZombieView {
   /** Story 9.4: the direction of slot `id`'s kill (9.16's blood): a crumple is pushed back along it onto its pool. */
   killDir(id: number, dx: number, dy: number): void {
     this.deaths.killDir(id, dx, dy);
-  }
-
-  /** Story 9.4: a falling Brute's dust (`GunfireFx.fallDust`; none without the photoreal effects). */
-  set deathFallDust(fn: ((x: number, y: number, hx: number, hy: number) => void) | null) {
-    this.deaths.fallDust = fn;
   }
 
   /**

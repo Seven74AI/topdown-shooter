@@ -37,7 +37,7 @@ function scene(keys: string[] = []) {
 function zombies() {
   const lit: [number, number, number][] = [];
   const plain: number[] = [];
-  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]), killed: () => {}, killDir: () => {}, strike: () => {}, set deathFallDust(_f: unknown) {} };
+  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]), killed: () => {}, killDir: () => {}, strike: () => {} };
   return { zv: zv as unknown as ZombieView, lit, plain };
 }
 

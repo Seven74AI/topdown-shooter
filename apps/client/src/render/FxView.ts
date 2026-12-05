@@ -79,9 +79,8 @@ export class FxView {
       this.photo = GunfireFx.create(this.scene, b, ZOMBIE_POOL_CAPACITY, fxLow());
       const p = this.photo;
       if (p) {
-        // Story 9.4: a dying body falls along its blood's direction; a falling Brute raises the photoreal dust
+        // Story 9.4: a dying body falls along its blood's direction
         p.onKillDir = (id, dx, dy) => this.zombies.killDir(id, dx, dy);
-        this.zombies.deathFallDust = (x, y, hx, hy) => p.fallDust(x, y, hx, hy);
       }
     }
   }

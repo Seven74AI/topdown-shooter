@@ -8,7 +8,8 @@ vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {} }));
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => opts }));
 
 import { FX_DZ, ZombieView } from "./ZombieView";
-import { DYING_DEPTH, LANDED_PIECE_DEPTH, PIECE_FADE_MS, PIECE_REST_MS, ZombieDeathView, type DeathStart } from "./ZombieDeathView";
+import { DYING_DEPTH, FALL_DUST, FALL_DUST_DEPTH, LANDED_PIECE_DEPTH, PIECE_FADE_MS, PIECE_REST_MS, ZombieDeathView, type DeathStart } from "./ZombieDeathView";
+import { FX_DUST } from "./city/spriteAtlas";
 import { setCharFxForTests, setCharReadyForTests, setLoopReadyForTests, walkFrames } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { BRUTE_DUST_S } from "./zombieAnimPlan";
@@ -114,18 +115,28 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
     expect(r.rotation).toBe(0);
   });
 
-  it("the Brute's fall raises its dust once, at the chest's landing, ahead of it", () => {
+  it("the Brute's fall raises its dust once, at the chest's landing, ahead of it, under its body (4.35)", () => {
     allReady();
     const { fs } = scene();
     const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
-    const dust: number[][] = [];
-    dv.fallDust = (x, y, hx, hy) => dust.push([x, y, hx, hy]);
     dv.start(1, start("brute", 20, 16, 0), 1000);
-    for (let t = 0; t < 1300; t += 16) dv.update(1000 + t);
-    expect(dust.length).toBe(1);
-    expect(dust[0]?.[0]).toBeCloseTo(20.9, 3);
-    expect(dust[0]?.[2]).toBeCloseTo(1, 5);
-    expect(BRUTE_DUST_S).toBeLessThan(0.8);
+    let maxPuffs = 0;
+    for (let t = 0; t < 1400; t += 16) {
+      dv.update(1000 + t);
+      const puffs = shown(fs, FALL_DUST_DEPTH).filter((o) => o.frame === FX_DUST);
+      if (t < BRUTE_DUST_S * 1000 - 16) expect(puffs.length, `t ${t}`).toBe(0);
+      maxPuffs = Math.max(maxPuffs, puffs.length);
+      // pushed out ahead of the chest (0.9 m along its heading +x), never behind where it stood
+      for (const o of puffs) expect(o.x).toBeGreaterThan(20.9);
+    }
+    expect(dv.dustBursts).toBe(1);
+    expect(maxPuffs).toBe(FALL_DUST.n);
+    expect(FALL_DUST_DEPTH).toBeLessThan(DYING_DEPTH);
+    expect(shown(fs, FALL_DUST_DEPTH).filter((o) => o.frame === FX_DUST).length).toBe(0); // gone after 0.6 s
+    const low = new ZombieDeathView(fs.scene as never, 8, 32, 256, true);
+    low.start(1, start("brute", 20, 16, 0), 5000);
+    for (let t = 0; t < 900; t += 16) low.update(5000 + t);
+    expect(low.dustBursts).toBe(1);
   });
 
   it("DE-X: the Bloater's last swell picture, then its empty skin lies 15 s and fades over 1.5 s (4.42)", () => {
