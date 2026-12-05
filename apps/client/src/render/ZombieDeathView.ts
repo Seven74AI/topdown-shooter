@@ -21,6 +21,11 @@ export const FALL_DUST_DEPTH = 4.35;
  * wide, alpha 0.42 fading to 0 over 0.6 s; drawn with the Behemoth's dust texture (`FX_DUST`, BD-R's soft disc) in its
  * grey. `?fx=low`: half the puffs.
  */
+/**
+ * DE-P-A: a dead Spitter's last drool, a dark wet olive stain with no glow (dead acid: never the AC-N zone), growing
+ * to 0.32 × 0.18 m from 0.4 s to 0.9 s just downrange of its head; it lies like the pieces (GL-A). Ground: with the blood.
+ */
+export const DROOL = Object.freeze({ atS: 0.4, growMs: 500, w: 0.45, aspect: 0.57, alpha: 0.8, tint: 0x242816, ahead: 0.17, depth: 1.3 });
 export const FALL_DUST = Object.freeze({ n: 6, fan: 0.45, d0: 0.3, d1: 1.1, w0: 0.5, w1: 1.2, alpha: 0.42, inMs: 50, ms: 600, tint: 0x8a8580 });
 /** A kill this far outside the camera's view (m) plays no death (it is not seen). */
 const VIEW_MARGIN_M = 2;
@@ -72,6 +77,9 @@ export class ZombieDeathView {
   private readonly standSide: Float32Array;
   private readonly since: Float64Array;
   private readonly dust: Uint8Array;
+  private readonly drool: Uint8Array;
+  /** Ground marks (the Spitter's drool). */
+  private readonly marks: PiecePool;
   private readonly skin: Uint8Array;
   private readonly standSheet: string[];
   private readonly standFrame: string[];
@@ -125,12 +133,14 @@ export class ZombieDeathView {
     this.since = new Float64Array(cap);
     this.dust = new Uint8Array(cap);
     this.skin = new Uint8Array(cap);
+    this.drool = new Uint8Array(cap);
     this.standSheet = new Array<string>(cap).fill("");
     this.standFrame = new Array<string>(cap).fill("");
     this.glowFrame = new Array<string | null>(cap).fill(null);
     this.slotEntry = new Int16Array(capacity).fill(-1);
     this.slotFrame = new Int32Array(capacity).fill(-1);
     this.pieces = new PiecePool(scene, pieceCap);
+    this.marks = new PiecePool(scene, cap, DROOL.depth);
     this.dustN = low ? FALL_DUST.n >> 1 : FALL_DUST.n;
     const nd = this.dustN * 4;
     this.dustAt = new Float64Array(nd).fill(-1e9);
@@ -199,6 +209,7 @@ export class ZombieDeathView {
     this.since[e] = nowMs;
     this.dust[e] = 0;
     this.skin[e] = 0;
+    this.drool[e] = 0;
     needSheet(SHEETS[ti]?.[d.variant] as string);
     if (slot >= 0 && slot < this.slotEntry.length) {
       this.slotEntry[slot] = e;
@@ -255,6 +266,10 @@ export class ZombieDeathView {
         this.skin[e] = 1;
         this.pieces.lay(SHEETS[ti]?.[v] as string, FRAMES[ti]?.[v]?.[SKIN_FRAME] as string, this.picSide(ti, SKIN_FRAME, this.r[e] as number), (this.x[e] as number) + (this.kdx[e] as number) * SKIN_THROW_M, (this.y[e] as number) + (this.kdy[e] as number) * SKIN_THROW_M, (this.rot[e] as number) + 0.2, nowMs, SKIN_IN_S * 1000);
       }
+      if (type === "spitter" && this.drool[e] === 0 && t >= DROOL.atS) {
+        this.drool[e] = 1;
+        this.marks.lay(ATLAS_FX, FX_DUST, DROOL.w, (this.x[e] as number) + (this.kdx[e] as number) * DROOL.ahead, (this.y[e] as number) + (this.kdy[e] as number) * DROOL.ahead, Math.atan2(this.kdy[e] as number, this.kdx[e] as number) + 0.3, nowMs, 0, { aspect: DROOL.aspect, alpha: DROOL.alpha, growMs: DROOL.growMs, tint: DROOL.tint });
+      }
       if (type === "brute" && this.dust[e] === 0 && t >= BRUTE_DUST_S) {
         this.dust[e] = 1;
         this.fallDust((this.x[e] as number) + hx * BRUTE_CHEST_M, (this.y[e] as number) + hy * BRUTE_CHEST_M, hx, hy, nowMs);
@@ -286,6 +301,7 @@ export class ZombieDeathView {
     }
     this.playing = playing;
     this.pieces.update(nowMs, this.fog);
+    this.marks.update(nowMs, this.fog);
     this.updateDust(nowMs);
   }
 
@@ -368,6 +384,7 @@ export class ZombieDeathView {
       list.length = 0;
     }
     this.pieces.destroy();
+    this.marks.destroy();
   }
 }
 
@@ -384,6 +401,10 @@ class PiecePool {
   private readonly px: Float32Array;
   private readonly py: Float32Array;
   private readonly side: Float32Array;
+  /** Height ÷ width of each piece's picture (1: square), its peak alpha and its growth time (ms; 0: none). */
+  private readonly aspect: Float32Array;
+  private readonly peak: Float32Array;
+  private readonly growMs: Float32Array;
   private readonly alive: Uint8Array;
   private next = 0;
   live = 0;
@@ -391,7 +412,11 @@ class PiecePool {
   constructor(
     private readonly scene: Phaser.Scene,
     readonly cap: number,
+    private readonly depth = LANDED_PIECE_DEPTH,
   ) {
+    this.aspect = new Float32Array(cap).fill(1);
+    this.peak = new Float32Array(cap).fill(1);
+    this.growMs = new Float32Array(cap);
     this.at = new Float64Array(cap);
     this.inMs = new Float32Array(cap);
     this.fadeAt = new Float64Array(cap);
@@ -401,7 +426,7 @@ class PiecePool {
     this.alive = new Uint8Array(cap);
   }
 
-  lay(sheet: string, frame: string, side: number, x: number, y: number, rot: number, nowMs: number, inMs: number): void {
+  lay(sheet: string, frame: string, side: number, x: number, y: number, rot: number, nowMs: number, inMs: number, opt?: { aspect?: number; alpha?: number; growMs?: number; tint?: number }): void {
     if (this.cap === 0) return;
     let k = -1;
     for (let j = 0; j < this.cap; j++) {
@@ -417,9 +442,14 @@ class PiecePool {
     }
     let img = this.imgs[k];
     if (!img) {
-      img = this.scene.add.image(0, 0, sheet, frame).setDepth(LANDED_PIECE_DEPTH);
+      img = this.scene.add.image(0, 0, sheet, frame).setDepth(this.depth);
       this.imgs[k] = img;
     }
+    if (opt?.tint !== undefined) img.setTint(opt.tint);
+    else img.clearTint();
+    this.aspect[k] = opt?.aspect ?? 1;
+    this.peak[k] = opt?.alpha ?? 1;
+    this.growMs[k] = opt?.growMs ?? 0;
     img.setTexture(sheet, frame).setPosition(x, y).setRotation(rot).setDisplaySize(side, side).setAlpha(0).setVisible(true);
     this.alive[k] = 1;
     this.at[k] = nowMs;
@@ -447,9 +477,11 @@ class PiecePool {
       const outA = f > 0 ? 1 - f / PIECE_FADE_MS : 1;
       // sinks as it fades: shrinks to 85 %
       const sink = f > 0 ? 1 - 0.15 * (f / PIECE_FADE_MS) : 1;
-      const side = (this.side[k] as number) * sink;
+      const g = this.growMs[k] as number;
+      const grow = g > 0 ? Math.min(1, Math.max(0.02, t / g)) : 1;
+      const side = (this.side[k] as number) * sink * grow;
       const vis = fog ? fog.visibility(this.px[k] as number, this.py[k] as number) : 1;
-      img.setDisplaySize(side, side).setAlpha(inA * outA * vis).setVisible(vis > 0);
+      img.setDisplaySize(side, side * (this.aspect[k] as number)).setAlpha(inA * outA * vis * (this.peak[k] as number)).setVisible(vis > 0);
     }
     this.live = live;
   }

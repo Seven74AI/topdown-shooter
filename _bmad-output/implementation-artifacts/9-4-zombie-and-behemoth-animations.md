@@ -162,6 +162,9 @@ Claude (builder session for 9.4 + 9.5).
 - **B10 The Bloater** (DE-X) holds its look's `swell3` 0.06 s, then BX-G (unchanged) and its empty skin lies 0.15 m
   downrange from 0.1 s (fade in 0.06 s), in the piece pool (GL-A: 15 s, then sinks and fades 1.5 s; full pool: the
   oldest is reused).
+- **B12 The dead Spitter's drool** (DE-P-A, the page's `drool` mark): a dark olive stain (BD-R's soft disc tinted, not
+  additive: it never glows, never the AC-N zone), 0.17 m downrange of the body, growing 0.4 → 0.9 s to 0.45 × 0.26 m,
+  at ground depth 1.3 (with the blood); it lies like the pieces (15 s + 1.5 s).
 - **B11 Glow / sheen depth:** each zombie's additive layers sit at its body's depth + 0.002 (`FX_DZ`), above the
   crossfade picture (+0.001); the single 5.9 batch is gone (accepted cost: measured in the perf rows).
 

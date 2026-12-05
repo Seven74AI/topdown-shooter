@@ -8,7 +8,7 @@ vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {} }));
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => opts }));
 
 import { FX_DZ, ZombieView } from "./ZombieView";
-import { DYING_DEPTH, FALL_DUST, FALL_DUST_DEPTH, LANDED_PIECE_DEPTH, PIECE_FADE_MS, PIECE_REST_MS, ZombieDeathView, type DeathStart } from "./ZombieDeathView";
+import { DROOL, DYING_DEPTH, FALL_DUST, FALL_DUST_DEPTH, LANDED_PIECE_DEPTH, PIECE_FADE_MS, PIECE_REST_MS, ZombieDeathView, type DeathStart } from "./ZombieDeathView";
 import { FX_DUST } from "./city/spriteAtlas";
 import { setCharFxForTests, setCharReadyForTests, setLoopReadyForTests, walkFrames } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
@@ -162,6 +162,26 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
     dv.update(1000 + 100 + PIECE_REST_MS + PIECE_FADE_MS + 20);
     expect(dv.pieceCount).toBe(0);
     expect(skin.visible).toBe(false);
+  });
+
+  it("a dead Spitter leaves its dark drool (no glow, ground depth) from 0.4 s, grown by 0.9 s, still there after the body faded", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    dv.start(1, start("spitter", 20, 16), 1000);
+    dv.killDir(1, 1, 0);
+    dv.update(1000 + 390);
+    expect(fs.objects.filter((o) => o.visible && o.frame === FX_DUST && o.depth === DROOL.depth).length).toBe(0);
+    dv.update(1000 + 410);
+    const d = fs.objects.find((o) => o.frame === FX_DUST && o.depth === DROOL.depth) as FakeObject;
+    expect(d.visible).toBe(true);
+    expect(d.blend).toBe(0); // not additive: it never glows
+    expect(d.x).toBeCloseTo(20 + DROOL.ahead, 3);
+    dv.update(1000 + 950);
+    expect(d.displayWidth).toBeCloseTo(DROOL.w, 3);
+    dv.update(1000 + 2000);
+    expect(d.visible).toBe(true);
+    expect(d.alpha).toBeCloseTo(DROOL.alpha, 3);
   });
 
   it("the Spitter's glow (additive) fades out within 0.15 s on its standing picture", () => {
