@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CLIP_URLS } from "./clipUrls";
-import { clipState, clipsSettled, getClip, loadClips, loopBounds, resetClipsForTests, type ClipDeps } from "./clipLoader";
+import { clipState, clipsSettled, decodeClip, getClip, loadClips, loopBounds, resetClipsForTests, type ClipDeps } from "./clipLoader";
 
 /** Story 9.8 (AC 6, 9): the clip loader shared with 9.10, the shipped files and their budget. */
 
@@ -66,3 +66,26 @@ describe("clipLoader", () => {
   });
 });
 
+
+describe("decodeClip (review M1)", () => {
+  it("bad data (an HTML page served as 200): rejects once through the error callback, and the browser's own rejected promise gets a handler", async () => {
+    const browserPromise = Promise.reject(new Error("EncodingError"));
+    let handled = false;
+    const realCatch = browserPromise.catch.bind(browserPromise);
+    browserPromise.catch = ((f: (e: unknown) => unknown) => { handled = true; return realCatch(f); }) as typeof browserPromise.catch;
+    const ctx = {
+      decodeAudioData: (_d: ArrayBuffer, _ok: (b: AudioBuffer) => void, fail: (e: Error) => void) => {
+        fail(new Error("EncodingError"));
+        return browserPromise;
+      },
+    } as unknown as BaseAudioContext;
+    await expect(decodeClip(ctx, new ArrayBuffer(4))).rejects.toThrow("EncodingError");
+    expect(handled).toBe(true); // no unhandledrejection per bad clip
+  });
+
+  it("older Safari (callback form, no promise returned) still decodes", async () => {
+    const buf = { duration: 1 } as AudioBuffer;
+    const ctx = { decodeAudioData: (_d: ArrayBuffer, ok: (b: AudioBuffer) => void) => { ok(buf); return undefined; } } as unknown as BaseAudioContext;
+    await expect(decodeClip(ctx, new ArrayBuffer(4))).resolves.toBe(buf);
+  });
+});

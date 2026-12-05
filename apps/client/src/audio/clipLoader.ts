@@ -53,9 +53,20 @@ export function loopBounds(b: Pick<AudioBuffer, "getChannelData" | "length" | "s
 function defaultDeps(ctx: BaseAudioContext): ClipDeps {
   return {
     fetch: (url) => fetch(url),
-    // the callback form: older Safari has no promise-returning decodeAudioData
-    decode: (data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)),
+    decode: (data) => decodeClip(ctx, data),
   };
+}
+
+/**
+ * Decodes with the callback form (older Safari has no promise-returning decodeAudioData). Newer browsers also
+ * return a promise that rejects on bad data (an HTML page served as 200): it is caught here, the error callback
+ * already settled ours, so a bad clip is no unhandled rejection.
+ */
+export function decodeClip(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+  return new Promise<AudioBuffer>((res, rej) => {
+    const p = ctx.decodeAudioData(data, res, rej) as Promise<AudioBuffer> | undefined;
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  });
 }
 
 async function loadOne(id: string, deps: ClipDeps, e: Entry): Promise<void> {
