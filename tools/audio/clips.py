@@ -114,6 +114,14 @@ CLIPS = {
     "z_fall_heavy": ("fall_heavy", 1, "sfx", 1.4, 64),
 }
 
+# Story 9.9: the music samples (take MU1 "Rust & Rain"), copied as cut and encoded by the music proposal page
+# (docs/audio/proposals/music/fetch_music.py; credits from its manifest): game id -> the page's slot
+MUSIC_MANIFEST = os.path.join(ROOT, "docs/audio/proposals/music/manifest.json")
+MUSIC = {
+    "m_drone_rust": "drone_rust", "m_cymbal_drone": "cymbal_drone", "m_metal_small": "metal_small", "m_metal_med": "metal_med",
+    "m_anvil": "anvil", "m_oil_drum": "oil_drum", "m_drum_big": "drum_big", "m_hit_dark": "hit_dark",
+}
+
 def get(url, path):
     if not os.path.exists(path):
         req = urllib.request.Request(url, headers={"User-Agent": "clip-tool"})
@@ -179,6 +187,18 @@ def main():
         total += size
         credits[gid] = {"freesoundId": sid, "name": c["name"], "author": c["author"], "license": "CC0 1.0", "url": c["url"], "seconds": round(len(y) / SR, 2), "kbps": kbps, "bytes": size}
         print(f"{gid:14s} {sid:>7} {size/1024:6.0f} KB  {c['name'][:60]}")
+    mus = json.load(open(MUSIC_MANIFEST))
+    for gid, slot in MUSIC.items():
+        if only and gid not in only and gid in old:
+            credits[gid] = old[gid]
+            total += old[gid]["bytes"]
+            continue
+        c = mus[slot]
+        data = open(os.path.join(os.path.dirname(MUSIC_MANIFEST), c["file"]), "rb").read()
+        open(os.path.join(OUT, f"{gid}.mp3"), "wb").write(data)
+        total += len(data)
+        credits[gid] = {"freesoundId": c["id"], "name": c["name"], "author": c["author"], "license": "CC0 1.0", "url": c["url"], "seconds": c["dur"], "kbps": 80 if slot == "drone_rust" else 64, "bytes": len(data)}
+        print(f"{gid:14s} {c['id']:>7} {len(data)/1024:6.0f} KB  {c['name'][:60]}")
     json.dump(credits, open(os.path.join(OUT, "clips.json"), "w"), indent=1)
     print(f"total {total/1024:.0f} KB in {len(credits)} clips")
 

@@ -87,15 +87,36 @@ hooks are in `audio/animationSoundHooks.ts`, called from GameScene's event loop;
 - Voice limits: attacks 3, falls 3 (the nearest). Recordings only: these moments stay silent while a clip is missing (they
   made no sound before).
 
+## Adaptive music (Story 9.9)
+
+Take MU1 "Rust & Rain" (designer 2026-12-05: "just build your recommendation"): dark ambient drones and industrial
+percussion, the city itself is the band. `audio/music.ts` on the music bus (9.8's Music volume), 90 BPM, D minor; every
+layer is scheduled bar by bar (the CC0 samples below + code bass, pads and hats), so the layers stay on the beat.
+
+| Track | When | What plays |
+| --- | --- | --- |
+| Build | the build phase | the drone, a low pad on the chords, far metal hits, a bowed-metal swell every 4 bars |
+| Wave L1 | always in a wave | the drone + a quarter-note bass pulse on the chord root |
+| Wave L2 | zombies alive 10 → 40 | the metal pulse (8ths, accented) + the oil-drum backbeat |
+| Wave L3 | 50 → 100 | big drums + an 8th-note driven bass |
+| Wave L4 | 100 → 150 | bar accents, anvil offbeats, 16th hats, a rising swell every 2 bars |
+| Boss | the Behemoth walks (until it dies) | an entrance hit, then drums, a D – E-flat distorted bass, anvil fills, swells |
+| Extraction | the vote and the extraction | the drone under a D-major pad, an anvil ring every 4 bars |
+
+Each wave layer eases to its level (time constant 0.6 s) when the zombies alive change; a 1-zombie change schedules
+nothing. A track change waits for the next bar line: into the wave a 2-bar crossfade, into the boss half a bar, otherwise
+one bar; the lobby and the Results fade it out. While any music sample is missing or failed there is no music, and the
+boss keeps 9.8's procedural loop (it also plays whenever the music is off). Nodes per note only, none per frame.
+
 ## Loading and size
 
 The clips are MP3 mono 44.1 kHz (one format Safari decodes), hashed static assets imported with `?url`
 (`apps/client/src/audio/clips/`). Nothing preloads them: they are fetched and decoded once, after the game starts
-(`clipLoader.ts`), so they are outside the first-load budget (Story 10.4). Budget: Stories 9.8 + 9.10 (+ 9.10b) together ≤ 3 MB
+(`clipLoader.ts`), so they are outside the first-load budget (Story 10.4). Budget: Stories 9.8 + 9.10 (+ 9.10b) + the 9.9 music together ≤ 3 MB
 (`tools/checks/audioClips.test.ts`). Built offline by `tools/audio/clips.py` from the Freesound HQ previews, cut exactly as on the R1
 proposal page (`docs/audio/proposals/`).
 
-Clips: 85 files, 1724 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB; Story 9.10b: 12 files, 79 KB).
+Clips: 93 files, 2036 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB; Story 9.10b: 12 files, 79 KB; Story 9.9 music: 8 files, 312 KB).
 
 ## Recordings (credits)
 
@@ -189,3 +210,11 @@ Source: Freesound (freesound.org).
 | `z_fall_b` | Body landing: Walker (variant) | SFX | [325270](https://freesound.org/people/deleted_user_2104797/sounds/325270/) Body fall 1.wav | deleted_user_2104797 | CC0 1.0 | 0.65 s, 64 kbps, 6 KB |
 | `z_skid` | Runner skid | SFX | [735421](https://freesound.org/people/maatre/sounds/735421/) BF_slide the wall | maatre | CC0 1.0 | 1.2 s, 64 kbps, 10 KB |
 | `z_fall_heavy` | Brute chest hitting the ground | SFX | [734629](https://freesound.org/people/Vrymaa/sounds/734629/) Body - Fall, heavy dangerous | Vrymaa | CC0 1.0 | 1.4 s, 64 kbps, 11 KB |
+| `m_drone_rust` | Music: the drone bed under every track (pitched to D) | music | [799333](https://freesound.org/people/CVLTIV8R/sounds/799333/) Ambient Drone - dgjk--j-l-u-k--d by CVLTIV8R.wav | CVLTIV8R | CC0 1.0 | 16.0 s, 80 kbps, 157 KB |
+| `m_cymbal_drone` | Music: bowed-metal swells (build, wave L4, boss) | music | [372202](https://freesound.org/people/decembered/sounds/372202/) drone6_bowed_cymbal1.wav | decembered | CC0 1.0 | 8.0 s, 64 kbps, 63 KB |
+| `m_metal_small` | Music: the metal pulse (build, wave L2) | music | [337875](https://freesound.org/people/newagesoup/sounds/337875/) small-metal-hit-12.wav | newagesoup | CC0 1.0 | 1.5 s, 64 kbps, 12 KB |
+| `m_metal_med` | Music: bar accents (wave L4, boss, boss entrance) | music | [337838](https://freesound.org/people/newagesoup/sounds/337838/) med-metal-hit-02.wav | newagesoup | CC0 1.0 | 2.0 s, 64 kbps, 16 KB |
+| `m_anvil` | Music: anvil offbeats (wave L4), boss fills, the extraction's ring | music | [270588](https://freesound.org/people/michorvath/sounds/270588/) Anvil Hit 2 | michorvath | CC0 1.0 | 0.95 s, 64 kbps, 8 KB |
+| `m_oil_drum` | Music: oil-drum backbeat (wave L2) | music | [506274](https://freesound.org/people/f-r-a-g-i-l-e/sounds/506274/) Percussion on an Old Empty Oil Drum | f-r-a-g-i-l-e | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
+| `m_drum_big` | Music: big drum (wave L3, boss) | music | [139507](https://freesound.org/people/robertmcdonald/sounds/139507/) Drum Hit 3.wav | robertmcdonald | CC0 1.0 | 1.5 s, 64 kbps, 12 KB |
+| `m_hit_dark` | Music: the boss entrance hit | music | [701308](https://freesound.org/people/xkeril/sounds/701308/) Hit reverb (dark) | xkeril | CC0 1.0 | 4.6 s, 64 kbps, 37 KB |

@@ -83,3 +83,11 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   Kept as in 9.10: the Brute's blow (round-2 thud), the Spitter's release, the Bloater's burst. Gore landings (6-piece
   burst RA, single piece RA), the Fire Axe arm (RB) and the Chainsaw halves (RA) are recommended too, and wait for 9.5's
   smear hook.
+- **9.9 built: MU1 "Rust & Rain"** (2026-12-05, designer: "just build your recommendation"): dark ambient drones and
+  sparse industrial percussion, the city as the band (rust, oil drums, metal, a drone under the rain). Chosen over MU2
+  (synth score) and MU3 (orchestral) because it fits Dead City best and its recordings play mostly at their own pitch (the
+  least artificial). Listen in game: **build phase** = the drone + a low pad + far metal; **wave** = add the bass pulse
+  (always), the metal pulse and oil drums from 10 zombies (full at 40), big drums + driven bass from 50 (full at 100), anvil
+  offbeats + hats + swells from 100 (full at 150); **Behemoth** = a dark hit, then pounding drums and a D – E-flat bass;
+  **vote / extraction** = the drone under a D-major pad. Reference listening page (not a pick):
+  `docs/audio/proposals/music-final.html`.
