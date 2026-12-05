@@ -1,6 +1,6 @@
 # Story 9.8: Ambience and audio buses (real recordings)
 
-Status: review
+Status: done
 
 <!-- Created 2026-12-05 by gds-create-story (builder session) from epics.md › Story 9.8, docs/audio/audio-decisions.md
 (R1 rounds 1 + 2, all picked 2026-12-05) and the real code on master 198f570. -->
@@ -307,18 +307,42 @@ and release:check passed). The touched slow and DOM tests (`audio/*`, `audioClip
   `ambience` and `clipLoader` modules in Chromium, not the whole game. The GameScene wiring itself is unchanged.
 - The docker and postgres CI jobs.
 
-### Review fixes (builder, 2026-12-05)
+### Re-review 1 (narrow, 2026-12-05)
 
-One commit each on `story-9-8`, each new test mutation-checked (it fails with the fix reverted):
+Scope: only the fix commits on `story-9-8` head fd97a4d: 6e307e6 (M1), 41ca737 (L1), 36016d7 (L2), f06d799 (N1).
+**Verdict: APPROVED.** All four fixes hold, and I found no new issue. One optional note is below, with no fix asked.
 
-- **M1 fixed** (6e307e6): `decodeClip(ctx, data)` in `clipLoader.ts` keeps the promise `decodeAudioData` returns and
-  attaches a no-op `catch`; the callback still settles ours. Tests: a fake context that calls the error callback AND
-  returns a rejected promise (the promise gets a handler, the decode rejects once), and the older-Safari callback form
-  (returns nothing) still resolves.
-- **L1 fixed** (41ca737): `fadeTo` brings a recorded rain bed up only when the wanted loop plays its recordings
-  (`clip !== undefined`). Test: `amb_panic` failed → stage 2 (procedural Panic) and stage 3 (procedural Breakdown) get no
-  recorded rain; stage 4 (recorded Ruins) gets the heavy bed.
-- **L2 fixed** (36016d7): the routing test's fake context starts `"suspended"`; `unlockAudio()` plays the 1-sample buffer,
-  asserted to reach the output through exactly the SFX bus; then the context runs.
-- **N1 fixed** (f06d799): the spec names `tools/checks/audioClips.test.ts`.
-- I1, I2: no change (info). I2's decoded-memory note is carried into 9.10's hand-back.
+- **M1 (`decodeClip`):** fixed. Our promise is settled only by the callbacks, so it cannot settle twice. The browser's
+  own promise only gets a no-op `catch`, so a success is never hidden: the success callback still resolves ours.
+  - A context that returns `undefined` (older Safari's callback-only form) still decodes (unit test).
+  - A synchronous throw inside the executor rejects ours.
+  - Chromium probe of `decodeClip`: real MP3 → 529,200 samples; HTML bytes → rejects `EncodingError`; closed context →
+    rejects `TypeError`. **0 page errors** in all three.
+  - Full load with every clip served as an HTML "portal" page: all loops play procedural and there are **0 page errors**
+    (before the fix: 8).
+  - "Never settles" would need a browser that calls neither callback. The spec requires one, and none is known.
+- **L1 (recorded rain only under a recorded loop):** fixed. Chromium sweep, failing each of the 8 clips alone (404) and
+  checking stages 1–5 and ash after each 3 s crossfade:
+  - **Doubled rain: none in any combination.** Each procedural fallback plays with no recorded bed. The `amb_panic` failure
+    takes stages 2 and 3 to procedural, with no recorded bed under either.
+  - A failed rain clip leaves only its own bed out (`rain_drizzle`: stages 1–2 dry; `rain_heavy`: stages 3–5 dry).
+  - Ash never has rain. All clips OK: drizzle at stages 1–2, heavy at 3–5, none for ash.
+  - Clips arriving mid-crossfade: `buildClips` runs and then `fadeTo` restarts every ramp from its current value. I saw no
+    jump. One probe run showed Evening still on its procedural loop; that came from my harness calling `update()` before
+    the late clips had settled, not from the code. A re-run with a proper wait was correct.
+- **L2:** fixed. The routing test now starts the fake context suspended and checks that the 1-sample unlock buffer reaches
+  the output through exactly the SFX bus.
+- **N1:** fixed. The spec now names `tools/checks/audioClips.test.ts`.
+- **Optional note, no fix asked:** when `amb_evening` or `amb_ruins` fails, stages 1–2 or stage 4 play with no rain at
+  all, because the procedural Evening, Panic and Ruins loops never had rain. That is exactly the fallback the game had
+  before 9.8 (AC 6). Giving those three fallbacks the recorded bed would be a later polish, if the designer wants it.
+
+Tests: `apps/client/src/audio/*` + `tools/checks/audioClips.test.ts`, 9 files / 31 tests green (VITEST_MAX_WORKERS=3).
+As asked, I ran no fresh full gate; CI is green on fd97a4d according to the main session.
+Not verified: how it sounds (I can't hear), Safari/WebKit, real phones.
+
+### Main session close-out (2026-12-05)
+
+- Re-based on the designer's R1 decision (real CC0 recordings shaped in code; `docs/audio/audio-decisions.md`). Music volume row added in Settings (overlap with the art session's 9.5 Gore row: keep-both).
+- Review: CHANGES (M1 decode rejection, L1 doubled rain, L2 routing test, N1 doc) → fixed; narrow re-review 1: APPROVED. Optional polish noted (a recorded rain bed under the procedural Evening / Panic / Ruins fallbacks): not taken.
+- Merged PR #67 with a merge commit (f02bff6). The audio half of Story 9.1 is `docs/audio/audio-spec.md`; 9.1's line stays for the art session (whoever finishes last).
