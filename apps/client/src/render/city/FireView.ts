@@ -11,13 +11,13 @@ import { flameCoreFracOf, flameReachUpOf } from "./fireSprites";
 import { guardTextures } from "./canvasTexture";
 
 /**
- * Depths (4.11 review L3 kept): the ground light with the other animated lights; the smoke above the
- * car but BELOW zombies (4.5–5.5) and survivors (10), so it never hides an approaching zombie; the
- * flames over the smoke (still under the zombies: they avoid fire); sparks above the characters,
- * below the rain.
+ * Depths (4.11 review L3): the ground light with the other animated lights; the flames on the car (under the zombies:
+ * they avoid fire); sparks above the characters, below the rain. Story 9.2 (Q9, designer pick): the smoke rises metres
+ * high, so it drifts OVER the people near it (zombies 4.5–5.8, survivors 10, the standing police lines and barricades
+ * ≤ 10.6), under the embers (11.6) and the night.
  */
 const LIGHT_DEPTH = 4.32;
-const SMOKE_DEPTH = 4.36;
+const SMOKE_DEPTH = 10.65;
 const FLAME_DEPTH = 4.38;
 const EMBER_DEPTH = 11.6;
 /** Lab panel D's ground light: 2R wide (it ends at the zone edge), additive, flickering. */
@@ -29,8 +29,8 @@ const MIN_SMOKE_ALPHA = 0.04;
 const FIRE_RING_DEPTH = 1.5;
 /** Story 9.17 (FI-R): the soot marks on the asphalt and in the burnt cabin (over the baked car, under blood). */
 const MARK_DEPTH = 0.96;
-/** FI-R's smoke rises over its flames (page order), still under the zombies (4.5). */
-const ATLAS_SMOKE_DEPTH = 4.39;
+/** FI-R's smoke rises over its flames (page order); Story 9.2 (Q9): over the people near it, like the code smoke. */
+const ATLAS_SMOKE_DEPTH = 10.655;
 
 /** The burning car's box (CityView fills it at a bake). */
 export interface CarShape {

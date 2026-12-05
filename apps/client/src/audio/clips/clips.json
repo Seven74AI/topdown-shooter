@@ -849,6 +849,46 @@
   "kbps": 64,
   "bytes": 11746
  },
+ "z_gore_a": {
+  "freesoundId": 495118,
+  "name": "Wet Splat 1.mp3",
+  "author": "nebulasnails",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/nebulasnails/sounds/495118/",
+  "seconds": 0.4,
+  "kbps": 64,
+  "bytes": 3805
+ },
+ "z_gore_b": {
+  "freesoundId": 522159,
+  "name": "Gutsy Spillage 1",
+  "author": "magnuswaker",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/magnuswaker/sounds/522159/",
+  "seconds": 0.6,
+  "kbps": 64,
+  "bytes": 5268
+ },
+ "z_limb_off": {
+  "freesoundId": 641046,
+  "name": "Gore Impact - \"LOT OF HEART\"",
+  "author": "magnuswaker",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/magnuswaker/sounds/641046/",
+  "seconds": 1.1,
+  "kbps": 64,
+  "bytes": 9448
+ },
+ "z_saw_half": {
+  "freesoundId": 414296,
+  "name": "goreSplat.wav",
+  "author": "ThefitzyG",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ThefitzyG/sounds/414296/",
+  "seconds": 1.4,
+  "kbps": 64,
+  "bytes": 11746
+ },
  "m_drone_rust": {
   "freesoundId": 799333,
   "name": "Ambient Drone - dgjk--j-l-u-k--d by CVLTIV8R.wav",

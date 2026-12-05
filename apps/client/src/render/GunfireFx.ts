@@ -51,6 +51,10 @@ const DEG = Math.PI / 180;
  * tween, no `Array.find`, no allocation per event or per frame. Caps from `controls.json › fx` (halved by `?fx=low`),
  * per-event counts halved by `?fx=low` too.
  */
+/** Story 9.5 (DC-200): kill blood stays until the wave ends (then fades over `BLOOD_CLEAR_MS`). */
+const BLOOD_STAY_MS = 3_600_000;
+const BLOOD_CLEAR_MS = 1_000;
+
 export class GunfireFx {
   private clock = 0;
   /** Frames drained so far (a kill and its hit arrive in the same one). */
@@ -400,7 +404,7 @@ export class GunfireFx {
     s.set = 0;
     s.frame = (id + k) % 3;
     s.delayMs = BL.poolDelayMs;
-    s.lifeMs = BL.fadeMs;
+    s.lifeMs = BLOOD_STAY_MS;
     s.x = p.x;
     s.y = p.y;
     s.w0 = p.along * 0.3;
@@ -411,7 +415,8 @@ export class GunfireFx {
     s.rot = th;
     s.alpha = BL.poolAlpha;
     s.inMs = BL.poolInMs;
-    s.outTo = BL.fadeMs;
+    s.outFrom = BLOOD_STAY_MS; // no fade until the wave ends (then `waveEnded`)
+    s.outTo = BLOOD_STAY_MS;
     this.pools.spawn(s, now);
     s.alpha = BL.glossAlpha;
     s.out2From = BL.glossDryFrom;
@@ -425,7 +430,7 @@ export class GunfireFx {
       s = this.s();
       s.set = 0;
       s.frame = j & 1;
-      s.lifeMs = BL.fadeMs;
+      s.lifeMs = BLOOD_STAY_MS;
       s.x = x;
       s.y = y;
       s.dx = Math.cos(a) * d;
@@ -437,7 +442,8 @@ export class GunfireFx {
       s.growMs = BL.dropFlyMs;
       s.rot = a;
       s.alpha = BL.dropAlpha;
-      s.outTo = BL.fadeMs;
+      s.outFrom = BLOOD_STAY_MS; // no fade until the wave ends (then `waveEnded`)
+      s.outTo = BLOOD_STAY_MS;
       this.killDrops.spawn(s, now);
     }
     for (let j = 0; j < this.n.mist; j++) {
@@ -465,6 +471,57 @@ export class GunfireFx {
       s.outTo = delay + BL.mistMs;
       this.mist.spawn(s, now);
     }
+  }
+
+  /**
+   * Story 9.5 (DC-200): the wave ended: every kill pool, gloss and drop fades out over `BLOOD_CLEAR_MS` (they stay
+   * until then, capped at `controls.fx.maxBloodPools`: the oldest gives way when full).
+   */
+  waveEnded(): void {
+    for (const v of [this.pools, this.gloss, this.killDrops]) v.fadeOutAll(this.clock, BLOOD_CLEAR_MS);
+  }
+
+  /**
+   * Story 9.5 (GO-*): a gore kill's extra blood at (x, y), thrown along (dx, dy): more drops, further (the page's
+   * `bloodBLG` × 1.5 for the Chainsaw, × 1.3 for the Shotgun, × 1.4 for a blast), and the Fire Axe's stump spurting 3
+   * times to the side. Stays with the pools.
+   */
+  goreBlood(x: number, y: number, dx: number, dy: number, kind: string, radiusM: number, gore = true): void {
+    // the page's `bloodBLG(more)`: round(6 × more) drops in all (saw 9, shotgun 8, blast 8); with Blood only the shotgun
+    // throws a plain kill's and the blast × 1.3 (review N2)
+    const more = kind === "saw" ? 1.5 : kind === "blast" ? (gore ? 1.4 : 1.3) : kind === "shotgun" && gore ? 1.3 : 1;
+    const th = Math.atan2(dy, dx);
+    const k = radiusM / 0.35;
+    const r = this.rnd;
+    r.seed(0x90e + this.kills * 131);
+    const extra = Math.round(this.n.killDrops * more) - this.n.killDrops; // on top of the kill's own drops
+    for (let j = 0; j < extra; j++) this.goreDrop(x, y, th + (r.next() - 0.5) * 2 * BL.dropHalf * more, (BL.dropD0 + r.next() * (BL.dropD1 - BL.dropD0) * more) * k, BL.dropW + 0.04 * (more - 1), j * 15);
+    if (kind === "axe" && gore) for (let j = 0; j < 3; j++) this.goreDrop(x, y, th - Math.PI / 2 + (r.next() - 0.5) * 0.5, (0.25 + 0.12 * j) * k, BL.dropW * 1.4, j * 100);
+  }
+  /** Story 9.5: a piece landed at (x, y): a smear under it. */
+  pieceSmear(x: number, y: number, rot: number): void {
+    this.goreDrop(x, y, rot, 0, BL.dropW * 2.3, 0);
+  }
+  private goreDrop(x: number, y: number, a: number, d: number, w: number, delayMs: number): void {
+    const s = this.s();
+    s.set = 0;
+    s.frame = (this.cuts + this.kills) & 1;
+    s.delayMs = delayMs;
+    s.lifeMs = BLOOD_STAY_MS;
+    s.x = x;
+    s.y = y;
+    s.dx = Math.cos(a) * d;
+    s.dy = Math.sin(a) * d;
+    s.moveMs = d > 0 ? delayMs + BL.dropFlyMs : 0;
+    s.arcM = d > 0 ? BL.dropArcM : 0;
+    s.w0 = s.h0 = d > 0 ? 0.05 : w;
+    s.w1 = s.h1 = w;
+    s.growMs = delayMs + BL.dropFlyMs;
+    s.rot = a;
+    s.alpha = BL.dropAlpha;
+    s.outFrom = BLOOD_STAY_MS; // no fade until the wave ends (then `waveEnded`)
+    s.outTo = BLOOD_STAY_MS;
+    this.killDrops.spawn(s, this.clock);
   }
 
   /* ------------------------------------------------------------------ ML-A */

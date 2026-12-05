@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadBalance } from "@topdown/shared";
+import { IMPACT_S } from "./clipImpacts";
 import { CLIP_URLS } from "./clipUrls";
 import { loadClips, resetClipsForTests } from "./clipLoader";
 import {
@@ -11,6 +12,11 @@ import {
   VOICE_LIMITS,
   cueReady,
   playRecorded,
+  playRecordedMate,
+  activeVoices,
+  stopMateReload,
+  reloadCueFor,
+  MATE_POOL_SIZE,
   positionalGain,
   positionalPan,
   resetVoicesForTests,
@@ -106,6 +112,7 @@ describe("recorded cues", () => {
       // Story 9.10b
       "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
       "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
+      "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
@@ -265,20 +272,118 @@ describe("recorded cues", () => {
     expect(shot?.stopAt).toBe(-1); // played whole, no stop
   });
 
-  it("Story 9.10b: a body lands at its ground time (the clip starts 30 ms before it); the Brute's knees at 0.3 s, its chest at durS; the 3 nearest each", async () => {
+  it("Story 9.10b (review M1): each impact lands on its moment: the clip's pre-roll is skipped (IMPACT_S, from the shipped files); the 3 nearest each", async () => {
     const f = fakeContext();
-    await loadAll();
-    expect([VOICE_LIMITS.attack, VOICE_LIMITS.fall]).toEqual([3, 3]);
+    await loadAll([], Object.fromEntries(Object.keys(IMPACT_S).map((id) => [id, 2]))); // no leading silence: loopStart 0
+    expect([VOICE_LIMITS.attack, VOICE_LIMITS.fall, VOICE_LIMITS.gore]).toEqual([3, 3, 3]);
+    // where the impact sounds: start + (impact − skipped) / rate ≈ start + 30 ms
+    const impactAt = (n: Node) => n.startAt + (IMPACT_S[n.buffer?.id as string] as number) - (n.offset as number);
     const t0 = f.ctx.currentTime;
     playRecorded(f.ctx, bus, "zombie_fall_walker", 0, 1, 0.7);
-    const [w] = sourcesOf(f.nodes, 0);
-    expect((w as Node).startAt - t0).toBeCloseTo(0.67, 6);
-    const since = f.nodes.length;
+    const [w] = sourcesOf(f.nodes, 0) as Node[];
+    expect(impactAt(w as Node) - t0).toBeCloseTo(0.7, 2); // the body hits the ground at DEATH_S (rate jitter ±4 % aside)
+    expect(w?.offset as number).toBeGreaterThan(0.3); // both falls have ≥ 0.35 s of pre-roll
+    let since = f.nodes.length;
     f.ctx.currentTime += 5;
     playRecorded(f.ctx, bus, "zombie_fall_brute", 0, 1, 0.62);
-    expect(sourcesOf(f.nodes, since).map((n) => [n.buffer?.id, +(n.startAt - f.ctx.currentTime).toFixed(3)])).toEqual([["z_fall_a", 0.3], ["z_fall_heavy", 0.59]]);
+    const brute = sourcesOf(f.nodes, since) as Node[];
+    expect(brute.map((n) => [n.buffer?.id, +(impactAt(n) - f.ctx.currentTime).toFixed(2)])).toEqual([["z_fall_a", 0.3], ["z_fall_heavy", 0.62]]);
+    since = f.nodes.length;
     f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "zombie_attack_walker");
+    const bite = sourcesOf(f.nodes, since) as Node[];
+    for (const n of bite) expect(impactAt(n) - f.ctx.currentTime, n.buffer?.id).toBeCloseTo(0.06, 2); // the strike picture
+    since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "zombie_fall_crawler", 0, 1, 0.45);
+    const [cr] = sourcesOf(f.nodes, since) as Node[];
+    expect(((cr?.stopAt as number) - (cr?.startAt as number))).toBeGreaterThan(impactAt(cr as Node) - (cr?.startAt as number)); // reaches its impact
+    f.ctx.currentTime += 5;
+    voiceStats.played = voiceStats.skipped = 0;
     for (let i = 0; i < 4; i++) playRecorded(f.ctx, bus, "zombie_attack_walker", 0, 0.9 - i * 0.2);
-    expect(voiceStats).toMatchObject({ played: 5, skipped: 1 }); // the 4th, farthest bite is skipped
+    expect(voiceStats).toMatchObject({ played: 3, skipped: 1 }); // the 4th, farthest bite is skipped
+  });
+});
+
+describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
+  it("at most 2 voices per teammate: a teammate's new sound cuts their own oldest, never another teammate's", async () => {
+    const f = fakeContext();
+    await loadAll();
+    expect(VOICE_LIMITS.mate).toBe(2);
+    expect(MATE_POOL_SIZE).toBe(6); // 2 × 3 teammates (MAX_PLAYERS 4)
+    playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p1", 0, 0.8);
+    f.ctx.currentTime += 0.01;
+    playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p2", 0, 0.8);
+    f.ctx.currentTime += 0.01;
+    for (let i = 0; i < 5; i++) {
+      expect(playRecordedMate(f.ctx, bus, "weapon_assault_rifle_fire", "p1", 0, 0.5 - i * 0.05)).toBe(true); // even farther ones: same teammate
+      f.ctx.currentTime += 0.01;
+    }
+    const now = f.ctx.currentTime;
+    expect(activeVoices("mate", now, "p1")).toBe(2);
+    expect(activeVoices("mate", now, "p2")).toBe(1); // untouched
+    expect(voiceStats).toMatchObject({ played: 7, stolen: 4, skipped: 0 });
+  });
+
+  it("my own weapon keeps priority: teammates never take a slot of my gun, melee, reload or throw sounds, nor do mine take theirs", async () => {
+    const f = fakeContext();
+    await loadAll();
+    for (let i = 0; i < VOICE_LIMITS.gun; i++) playRecorded(f.ctx, bus, "weapon_smg_fire");
+    playRecorded(f.ctx, bus, "reload_pistol", 0, 1, 1.0, 0);
+    for (const id of ["p1", "p2", "p3"]) for (let i = 0; i < 3; i++) playRecordedMate(f.ctx, bus, "weapon_hunting_rifle_fire", id, 0, 1);
+    const now = f.ctx.currentTime;
+    expect(activeVoices("gun", now)).toBe(VOICE_LIMITS.gun);
+    expect(activeVoices("reload", now)).toBe(1);
+    expect(activeVoices("mate", now)).toBe(6);
+    // the global limits still hold: a 4th teammate key finds no free slot (the pool is full) and is skipped
+    const skipped = voiceStats.skipped;
+    playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p4", 0, 1);
+    expect(voiceStats.skipped).toBe(skipped + 1);
+    expect(activeVoices("mate", now)).toBe(6);
+    // my swap cancelling my reload leaves a teammate's reload alone, and their swap leaves mine alone
+    resetVoicesForTests();
+    playRecorded(f.ctx, bus, "reload_pistol", 0, 1, 1.0, 0);
+    playRecordedMate(f.ctx, bus, reloadCueFor("pistol") as string, "p1", 0, 1, 1.0, 0);
+    playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p1", 0, 1);
+    stopMateReload("p1", f.ctx.currentTime);
+    expect(activeVoices("reload", f.ctx.currentTime)).toBe(1);
+    expect(activeVoices("mate", f.ctx.currentTime, "p1")).toBe(1); // their shot goes on, their reload stopped
+    stopVoices("reload", f.ctx.currentTime);
+    expect(activeVoices("mate", f.ctx.currentTime, "p1")).toBe(1);
+  });
+
+  it("plays the cue's recording at the given positional volume and pan (the caller's listener rule) and the teammate's reload over its reload time", async () => {
+    const f = fakeContext();
+    await loadAll();
+    let since = f.nodes.length;
+    playRecordedMate(f.ctx, bus, "weapon_shotgun_fire", "p1", -0.4, 0.3);
+    const made = f.nodes.slice(since);
+    expect(sourcesOf(made, 0).map((n) => n.buffer?.id)).toEqual(["w_shotgun_fire"]);
+    const top = made.find((n) => n.kind === "gain") as Node;
+    expect((top.gain as { value: number }).value).toBeCloseTo(CUES.weapon_shotgun_fire!.gain * 0.3, 6);
+    expect((made.find((n) => n.kind === "panner")?.pan as { value: number }).value).toBeCloseTo(-0.4, 6);
+    since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecordedMate(f.ctx, bus, reloadCueFor("shotgun") as string, "p1", 0, 1, 2.5, 6);
+    expect(sourcesOf(f.nodes, since).map((n) => n.buffer?.id)).toEqual(Array(6).fill("w_shotgun_reload"));
+    expect(reloadCueFor("machete")).toBe(null);
+    expect(playRecordedMate(f.ctx, bus, "no_such_cue", "p1", 0, 1)).toBe(false);
+  });
+
+  it("Story 9.10b review M2: a cue's two recordings play equally loud (the second at the page's RB / RA ratio)", async () => {
+    const f = fakeContext();
+    await loadAll();
+    const levels: Record<string, number> = {};
+    for (let i = 0; i < 40 && Object.keys(levels).length < 3; i++) {
+      f.ctx.currentTime += 5;
+      const since = f.nodes.length;
+      playRecorded(f.ctx, bus, "zombie_attack_walker");
+      for (const n of sourcesOf(f.nodes, since)) {
+        const id = n.buffer?.id as string;
+        if (id.startsWith("z_bite")) levels[id] = ((n.to[0] as Node).gain as { value: number }).value; // the clip's own gain
+      }
+      if (levels.z_bite_a && levels.z_bite_b) break;
+    }
+    expect((levels.z_bite_b as number) / (levels.z_bite_a as number)).toBeCloseTo(1.595, 3);
   });
 });

@@ -4,7 +4,7 @@
  * user gesture: call `unlockAudio()` from the first touch.
  */
 import { busGain, createBuses, getBuses } from "./buses";
-import { loadRecordedSfx, playRecorded, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
+import { loadRecordedSfx, playRecorded, playRecordedMate, reloadCueFor, stopMateReload, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
 /** Every cue name (Story 9.8: a list, so the bus-routing test covers every cue). */
 export const SFX_NAMES = [
   "weapon_pistol_fire",
@@ -105,6 +105,9 @@ export const SFX_NAMES = [
   "zombie_fall_crawler",
   "zombie_fall_spitter",
   "zombie_fall_brute",
+  "zombie_gore_land",
+  "zombie_gore_axe",
+  "zombie_gore_saw",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -117,6 +120,7 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   // Story 9.10b: these moments were silent before; they stay silent without their recordings
   "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
   "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
+  "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -205,13 +209,16 @@ function onPageVisibility(): void {
   if (!ctx || typeof document === "undefined" || ctx.state === "closed") return;
   // Re-review R1: no `state` guard: it lags a pending resume()/suspend(), so a quick show → hide would keep sound
   // running while hidden. Both calls are cheap no-ops in the matching state; the last one wins.
-  if (document.hidden) void ctx.suspend().catch(() => {});
-  else void ctx.resume().catch(() => {});
+  if (document.hidden) {
+    stopZombieMomentSounds(); // review L2
+    void ctx.suspend().catch(() => {});
+  } else void ctx.resume().catch(() => {});
 }
 function onPageShow(): void {
   if (ctx && typeof document !== "undefined" && !document.hidden && ctx.state !== "closed") void ctx.resume().catch(() => {});
 }
 function onPageHide(): void {
+  stopZombieMomentSounds();
   if (ctx && ctx.state !== "closed") void ctx.suspend().catch(() => {});
 }
 
@@ -819,6 +826,9 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_fall_crawler":
     case "zombie_fall_spitter":
     case "zombie_fall_brute":
+    case "zombie_gore_land":
+    case "zombie_gore_axe":
+    case "zombie_gore_saw":
       break;
     case "zombie_hit":
       if (t - lastHitAt < HIT_MIN_INTERVAL_S) return;
@@ -853,10 +863,47 @@ export function reloadNeedsReadyClick(weapon: string, reloadS: number): boolean 
   return recordedReloadEndsEarly(weapon, reloadS);
 }
 
+/**
+ * Story 9.10a (designer S3 a): a teammate's weapon cue (fire / melee `name`, or `reload_<weapon>` with its `reloadS` and
+ * `rounds`) from where they stand: volume and pan from the listener (`playSfxAt`'s rule), in that teammate's 2 voices.
+ * Recordings only: no procedural fallback (teammates were silent before 9.10a), nothing beyond 24 m.
+ */
+export function playTeammateSfxAt(name: SfxName | string, playerId: string, x: number, y: number, durS = 0, rounds = 0): void {
+  const c = context();
+  if (!c || c.state !== "running" || !master) return;
+  const v = positionalGain(x, y);
+  if (v <= 0) return;
+  playRecordedMate(c, master, name, playerId, positionalPan(x), v, durS, rounds);
+}
+
+/** Story 9.10a: a teammate's recorded reload (lasting `reloadS`; Shotgun / Grenade Launcher once per round) at (x, y). */
+export function playTeammateReload(weapon: string, playerId: string, x: number, y: number, reloadS: number, rounds: number): void {
+  const cue = reloadCueFor(weapon);
+  if (cue !== null) playTeammateSfxAt(cue, playerId, x, y, reloadS, rounds);
+}
+
+/** Story 9.10a: a teammate's swap cancelled their reload: its recording fades out. */
+export function stopTeammateReload(playerId: string): void {
+  const c = context();
+  if (c) stopMateReload(playerId, c.currentTime);
+}
+
 /** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */
 export function stopWeaponReload(): void {
   const c = context();
   if (c) stopVoices("reload", c.currentTime);
+}
+
+/**
+ * Story 9.10b review L1 / L2: the zombie attack, body-fall and gore sounds stop (15 ms fade), including a fall scheduled
+ * for later: at the scene's end (back to the lobby, a restart) and when the page hides, so none plays after a resume.
+ */
+export function stopZombieMomentSounds(): void {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  stopVoices("attack", now);
+  stopVoices("fall", now);
+  stopVoices("gore", now);
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */

@@ -7,6 +7,8 @@ import { charFx, charReady, needSheet, veinSheetOf, ensureCharacterSheets, frame
 import { ANIM_FRAMES, animFrame, animSheetOf } from "./city/zombieAnimFrames";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
 import { ZombieDeathView, type DeathStart } from "./ZombieDeathView";
+import { killKindOf as killKindOfSlot, type KillKind } from "./zombieAnimPlan";
+import { getSettings } from "../settings/settings";
 import { sheenStep } from "./city/charRelight";
 import { breath, glowPulse, loopSeconds, phaseOffset, sway, zombieAnim } from "./charAnim";
 import { CharacterFxView } from "./CharacterFxView";
@@ -116,6 +118,17 @@ export class ZombieView {
   get drawnYs(): Float32Array {
     return this.lastY;
   }
+  /**
+   * Story 9.10b review M3: slot `id` was drawn this frame or left the World within the last 3 frames (the rule `killed()`
+   * uses), so its drawn type and place are this zombie's (an off-view slot holds the last zombie drawn there).
+   */
+  shownRecently(id: number): boolean {
+    const img = this.images[id];
+    if (!img) return false;
+    const drawn = img.visible && this.shownFrame[id] === this.frame;
+    const justGone = !img.visible && this.goneFrame[id] === (this.shownFrame[id] as number) + 1 && this.frame - (this.goneFrame[id] as number) <= 3;
+    return drawn || justGone;
+  }
   /** Story 9.10b: the type (ZOMBIE_TYPES index) slot `id` was last drawn as (kept after the zombie is gone: its death). */
   readonly drawnTypeIx = (id: number): number => this.typeIx[id] as number;
   private readonly shownFrame: Int32Array;
@@ -195,7 +208,11 @@ export class ZombieView {
   private readonly smp = newSample();
   /** The death animations (DE-*, ZC-A, CAP-A). */
   readonly deaths: ZombieDeathView;
-  private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null };
+  private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null, weapon: "", burning: false, inFire: false, gore: true };
+  /** Story 9.5: per slot, the zombie was burning the last frame it was drawn (FD-A for a nameless kill). */
+  private readonly burning: Uint8Array;
+  /** Story 9.5 re-review RR1-L1: per slot, its nameless kill was inside a live fire (`fireKill`): burnt unless a blast wins. */
+  private readonly inFire: Uint8Array;
   /** Strikes played (tests). */
   strikes = 0;
   /** The frame each slot's image was hidden because its zombie was gone (a kill event may drain a few frames later). */
@@ -257,6 +274,8 @@ export class ZombieView {
     this.caps = { anim: Math.floor(fxc.maxCharacterAnim * k), sheen: Math.floor(fxc.maxCharacterSheen * k), bloater: Math.floor(fxc.maxBloaterFx * k), spitter: Math.floor(fxc.maxSpitterDrips * k), deaths: Math.floor(fxc.maxDeathAnims * k), pieces: Math.floor(fxc.maxGorePieces * k) };
     this.strikeSince = new Float64Array(capacity);
     this.goneFrame = new Int32Array(capacity).fill(-9);
+    this.burning = new Uint8Array(capacity);
+    this.inFire = new Uint8Array(capacity);
     this.strikeOn = new Uint8Array(capacity);
     this.strikeWanted = new Uint8Array(capacity);
     this.strikeSheet = new Array<string>(capacity).fill("");
@@ -369,6 +388,8 @@ export class ZombieView {
         this.images[id] = img;
       }
       const gen = z.generation[id] as number;
+      this.burning[id] = (z.igniteTicks[id] as number) > 0 ? 1 : 0;
+      this.inFire[id] = 0;
       const px = z.prevX[id] as number;
       const py = z.prevY[id] as number;
       const cx = z.x[id] as number;
@@ -860,16 +881,19 @@ export class ZombieView {
 
   /**
    * Story 9.4 (DE-*, DE-X): zombie slot `id` was killed (`zombie.killed`, before its blood): its death plays from the
-   * picture it showed this frame (if it was drawn, the cap allows and its pictures are in).
+   * picture it showed this frame (if it was drawn, the cap allows and its pictures are in). Story 9.5: by `weapon`
+   * (GO-*, FD-A; the gore setting read now: GB-A applies without a reload). Returns the kill's kind as known now when its
+   * death plays, else null (a burnt kill sheds no blood either way: `burnt`); a nameless kill inside a fire (`fireKill`)
+   * returns "plain" here and becomes "fire" at its first update, unless a same-frame blast wins (deferred RR2-N3).
    */
-  killed(id: number): void {
+  killed(id: number, weapon = ""): KillKind | null {
     const img = this.images[id];
-    if (!img) return;
+    if (!img) return null;
     // drawn this frame (the usual order: the kill drains before the draw), or gone from the World within the last 3
     // frames (a kill made between two ticks drains with the next tick)
     const drawn = img.visible && this.shownFrame[id] === this.frame;
     const justGone = !img.visible && this.goneFrame[id] === (this.shownFrame[id] as number) + 1 && this.frame - (this.goneFrame[id] as number) <= 3;
-    if (!drawn && !justGone) return;
+    if (!drawn && !justGone) return null;
     const ti = this.typeIx[id] as number;
     const type = ZOMBIE_TYPES[ti] as ZombieTypeId;
     const d = this.death;
@@ -895,13 +919,38 @@ export class ZombieView {
       d.standFrame = this.shownPicture(id, type);
     }
     d.glowFrame = type === "spitter" && charFx(d.standFrame)?.glow ? layerNames(d.standFrame).glow : null;
-    if (this.deaths.start(id, d, this.scene.time.now)) {
-      // the dying body takes over at once
-      img.setVisible(false);
-      this.dropLayers(id);
-      this.strikeSince[id] = 0;
-      this.strikeOn[id] = 0;
-    }
+    d.weapon = weapon;
+    d.burning = this.burning[id] === 1;
+    d.inFire = this.inFire[id] === 1;
+    d.gore = getSettings().gore !== "bloodOnly";
+    if (!this.deaths.start(id, d, this.scene.time.now)) return null;
+    // the dying body takes over at once
+    img.setVisible(false);
+    this.dropLayers(id);
+    this.strikeSince[id] = 0;
+    this.strikeOn[id] = 0;
+    return this.deaths.kindOf(id);
+  }
+
+  /**
+   * Story 9.5 review L1: online a molotov zone's or a street fire's kill comes with no weapon name, and the record's
+   * burning bit is set by the flame weapons only: a nameless kill inside a live fire (`fireAt`: the client's copies of
+   * the zones, null offline where the names are there) burnt. Call before `burnt` / `killed`.
+   */
+  fireKill(id: number, weapon: string, x: number, y: number, fireAt: ((x: number, y: number, r: number) => boolean) | null): void {
+    if (weapon !== "" || fireAt === null || this.burning[id] === 1) return;
+    const r = this.balance.zombies.types[ZOMBIE_TYPES[this.typeIx[id] as number] as ZombieTypeId]?.radiusM ?? DEFAULT_RADIUS_M;
+    if (fireAt(x, y, r)) this.inFire[id] = 1; // re-review RR1-L1: the death decides (a same-frame blast wins over the fire)
+  }
+
+  /** Story 9.5 (FD-A): slot `id`'s kill by `weapon` burnt it (no blood), whether or not its death plays. */
+  burnt(id: number, weapon: string): boolean {
+    return killKindOfSlot(weapon, this.burning[id] === 1 || this.inFire[id] === 1) === "fire";
+  }
+
+  /** Story 9.5: an explosion this frame (a nameless kill inside it bursts). */
+  explosion(x: number, y: number, radiusM: number): void {
+    this.deaths.explosion(x, y, radiusM);
   }
 
   /** Story 9.4: the direction of slot `id`'s kill (9.16's blood): a crumple is pushed back along it onto its pool. */

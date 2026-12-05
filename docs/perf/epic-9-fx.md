@@ -349,6 +349,31 @@ again as kept CPU pixels; baked in the worker after the 9.13 frames (all 180 pic
 unchanged but for `balance.version` (the two new `controls.fx` keys; without them master's golden digest comes back).
 **Not measured:** a real phone / GPU (software GL here, so absolute FPS is low).
 
+## Story 9.5: gore and dismemberment, blood until the wave ends (AC 4)
+
+`tools/perf/fxCompare.cjs` on release builds, 844 × 390, DPR 2, 2 rounds (order reversed in round 2), 4 cores, nothing
+else running (load 1.2–2.5). `gunkill` = the 9.16 firefight where the Walkers die and are refilled to 150 (SMG, Shotgun,
+Assault Rifle and Chainsaw bots: gore pieces at the cap, blood piling up until the cap); `stress` = `?stress=150`.
+Targets: master `198f570`; 9.4 `cc450e5`; 9.5 at `20d668c` (still blood parts drawn once, resting pieces skipped) with
+`maxBloodPools` 300 (DC-300) and with 200 (DC-200).
+
+| scene | CPU | master | 9.4 | 9.5 DC-300 | 9.5 DC-200 |
+| --- | --- | --- | --- | --- | --- |
+| gunkill | 1× | 10.9 fps, p95 100.0 | 10.3, 116.7 | 9.1, 133.3 | 9.6, 116.7 |
+| gunkill | 4× | 7.7, 158.3 | 7.4, 158.4 | 6.5, 191.6 | 6.9, 166.7 |
+| stress | 1× | 18.1, 66.7 | 17.3, 66.7 | 16.2, 75.0 | 16.5, 75.0 |
+| stress | 4× | 10.5, 116.7 | 10.8, 108.4 | 11.1, 108.3 | 11.0, 100.1 |
+
+**Decision: DC-200** (the pick's fallback): with 300 lasting pools the dying-horde scene loses 1.8 FPS at 1× and its
+p95 goes two frame steps up at 4× (+33 ms); with 200 it stays within 2 FPS of master in every row (−1.3 … +0.5) and its
+p95 within one frame step (+8.4 … +16.7 ms). Blood still stays until the wave ends (pools, gloss and kill drops,
+then a 1 s fade); the 200 cap is master's value, so `balance.version` is unchanged by 9.5. Before the two optimizations
+(every lasting part redrawn every frame) DC-300 measured 9.0 FPS at 1× (9.1 after: the saving is small in this scene,
+which is dominated by drawing the parts).
+**The +1 ms p95 bar cannot be resolved here**: at 7–18 FPS (software GL, no GPU) a frame is 55–140 ms, so p95 moves in
+whole frame steps. The rounds also vary by up to ±1.5 FPS (`stress` 1× 9.5: 17.4 / 15.0). **Not measured:** a real
+phone / GPU, where the sprite drawing these scenes are bound by moves off the CPU.
+
 ### Story 9.4 review L3: the dying firefight with long windows
 
 `COUNT_MS=45000` (288–477 frames per window), `SCENES=gunkill`, master `198f570` vs 9.4 with the review fixes

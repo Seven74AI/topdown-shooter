@@ -13,6 +13,9 @@
  * Levels: each cue's gain is the R1 page's measured normalization (docs/audio/proposals/levels-r1.json) × 0.9 / 0.25 (the
  * page's SFX bus over the game's), so the game plays the picked recordings as loud as they were heard on the page.
  */
+import { MAX_PLAYERS } from "@topdown/shared";
+import { BRUTE_KNEES_S, RUNNER_SKID_S } from "../render/zombieAnimPlan";
+import { IMPACT_S } from "./clipImpacts";
 import { getClip, loadClips } from "./clipLoader";
 
 type Ctx = BaseAudioContext;
@@ -71,27 +74,40 @@ export function positionalPan(x: number): number {
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "attack", "fall"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
-  gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1,
-  // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits) and bodies hitting the ground, the 3 nearest each
-  attack: 3, fall: 3,
+  gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
+  // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits), bodies hitting the ground and gore, the 3 nearest each
+  attack: 3, fall: 3, gore: 3,
 });
-/** The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for this type. */
-const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event"]);
+/**
+ * The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for
+ * this type. Story 9.10a: the teammates' pool ("mate") applies its limit per teammate (the key is the player id).
+ */
+const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event", "mate"]);
+/**
+ * Story 9.10a (designer S3 a): a teammate's gun, reload and melee sounds share that teammate's 2 voices (a new one cuts
+ * that teammate's oldest); all teammates together hold at most 2 × (MAX_PLAYERS − 1) voices, in their own pool, so they
+ * never take a slot of my own weapon's sounds (gun / melee / reload / throw) nor of any other type.
+ */
+export const MATE_POOL_SIZE = VOICE_LIMITS.mate * (MAX_PLAYERS - 1);
 export const WALKER_RETRIGGER_S = 0.08;
 /** My own weapon's sounds (not positional, all the same priority): a new one cuts the oldest (the R1 page's rule). */
 const OLDEST_GOES: ReadonlySet<VoiceType> = new Set(["gun", "melee", "reload", "throw"]);
 
 interface Voice {
+  start: number;
   end: number;
   prio: number;
   key: string;
+  /** The cue playing in this slot (Story 9.10a: a teammate's reload is stopped by its swap). */
+  cue: string;
   gain: GainNode | null;
 }
+const poolSize = (t: VoiceType): number => (t === "mate" ? MATE_POOL_SIZE : VOICE_LIMITS[t] * (PER_CUE_TYPES.has(t) ? 12 : 1));
 const voices: Record<VoiceType, Voice[]> = Object.fromEntries(
-  VOICE_TYPES.map((t) => [t, Array.from({ length: VOICE_LIMITS[t] * (PER_CUE_TYPES.has(t) ? 12 : 1) }, () => ({ end: 0, prio: 0, key: "", gain: null }))]),
+  VOICE_TYPES.map((t) => [t, Array.from({ length: poolSize(t) }, () => ({ start: 0, end: 0, prio: 0, key: "", cue: "", gain: null }))]),
 ) as Record<VoiceType, Voice[]>;
 let lastWalkerAt = -1;
 /** Counters for tests and the browser check. */
@@ -101,9 +117,10 @@ export const voiceStats = { played: 0, skipped: 0, stolen: 0 };
  * Takes a voice slot of `type` for a sound of priority `prio` (its positional volume) lasting `durS` from `now`; returns
  * the slot, or null when the type is full of nearer sounds. A slot taken from a farther sound fades that one out (15 ms).
  */
-function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS: number): Voice | null {
+function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS: number, cue: string = key): Voice | null {
   const pool = voices[type];
   const perCue = PER_CUE_TYPES.has(type);
+  const mate = type === "mate";
   const limit = VOICE_LIMITS[type];
   if (type === "walker") {
     if (now - lastWalkerAt < WALKER_RETRIGGER_S) {
@@ -122,11 +139,13 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
     }
     if (perCue && v.key !== key) continue;
     active++;
-    if (weakest === null || v.prio < weakest.prio || (v.prio === weakest.prio && v.end < weakest.end)) weakest = v;
+    if (mate) {
+      if (weakest === null || v.start < weakest.start) weakest = v; // a teammate's newest sound cuts their oldest
+    } else if (weakest === null || v.prio < weakest.prio || (v.prio === weakest.prio && v.end < weakest.end)) weakest = v;
   }
   let slot: Voice | null = null;
   if (active < limit) slot = free;
-  else if (weakest !== null && (weakest.prio < prio || (weakest.prio === prio && OLDEST_GOES.has(type)))) {
+  else if (weakest !== null && (mate || weakest.prio < prio || (weakest.prio === prio && OLDEST_GOES.has(type)))) {
     weakest.gain?.gain.setTargetAtTime(0, now, 0.015);
     voiceStats.stolen++;
     slot = weakest;
@@ -135,9 +154,11 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
     voiceStats.skipped++;
     return null;
   }
+  slot.start = now;
   slot.end = now + durS;
   slot.prio = prio;
   slot.key = key;
+  slot.cue = cue;
   if (type === "walker") lastWalkerAt = now;
   return slot;
 }
@@ -151,9 +172,25 @@ export function stopVoices(type: VoiceType, now: number): void {
   }
 }
 
+/** Story 9.10a: a teammate's swap cancels their reload: its recording fades out (15 ms), their other sounds go on. */
+export function stopMateReload(playerId: string, now: number): void {
+  for (const v of voices.mate) {
+    if (v.end <= now || v.key !== playerId || !v.cue.startsWith("reload_")) continue;
+    v.gain?.gain.setTargetAtTime(0, now, 0.015);
+    v.end = now;
+  }
+}
+
+/** Tests: how many voices of `type` (for `key`, when given) are playing at `now`. */
+export function activeVoices(type: VoiceType, now: number, key?: string): number {
+  let n = 0;
+  for (const v of voices[type]) if (v.end > now && (key === undefined || v.key === key)) n++;
+  return n;
+}
+
 /** Tests: empty every voice pool and the counters. */
 export function resetVoicesForTests(): void {
-  for (const t of VOICE_TYPES) for (const v of voices[t]) Object.assign(v, { end: 0, prio: 0, key: "", gain: null });
+  for (const t of VOICE_TYPES) for (const v of voices[t]) Object.assign(v, { start: 0, end: 0, prio: 0, key: "", cue: "", gain: null });
   lastWalkerAt = -1;
   voiceStats.played = voiceStats.skipped = voiceStats.stolen = 0;
 }
@@ -382,13 +419,31 @@ const SCRAPE_STEPS_S = [0, 0.32, 0.56, 0.74, 0.88, 0.98] as const;
 /** The thank-you chime: (start s, Hz) pairs. */
 const CHIME = [0.15, 784, 0.33, 1046] as const;
 
-/** Story 9.10b: a body-fall clip starts this much before the ground hit (its transient is a few ms in, the thump builds). */
-const FALL_LEAD_S = 0.03;
-const fallLead = (landS: number): number => Math.max(0, landS - FALL_LEAD_S);
-/** The Runner's skid: the slide that ends at its ground time (it pitches forward first). */
-const SKID_S = 0.35;
-/** The Brute's knees hit the ground (zombieAnimPlan: knees 0–0.3 s). */
-const BRUTE_KNEE_S = 0.3;
+/**
+ * Story 9.10b review M1: a timed clip keeps this much of its sound before its impact; the rest of its pre-roll is skipped
+ * (`IMPACT_S`, measured from the shipped files), so the impact lands on its moment (a bite on its strike picture, a body
+ * on its ground time).
+ */
+const PRE_S = 0.03;
+/** Buffer seconds to skip so `id`'s impact comes `PRE_S` after its start. */
+const preroll = (id: string): number => Math.max(0, (IMPACT_S[id] ?? 0) - PRE_S);
+/**
+ * Story 9.10b review M2: where a cue picks one of two recordings, the second one's level relative to the first (the R1
+ * page's normalization of each: RB / RA), so both play equally loud.
+ */
+const VARIANT_GAIN: Readonly<Record<string, number>> = { z_bite_b: 1.595, z_grab_b: 1.004, z_fall_b: 1.009 };
+const variantGain = (id: string): number => VARIANT_GAIN[id] ?? 1;
+/** When to start a clip whose impact must land at t + `atS`. */
+const landAt = (t: number, atS: number): number => t + Math.max(0, atS - PRE_S);
+/** The Runner's skid (the art plan's: from 0.3 s, for 0.3 s; the slide sound starts with it). */
+const SKID_S = RUNNER_SKID_S;
+/** The Brute's knees hit the ground (the art plan's `BRUTE_KNEES_S`). */
+const BRUTE_KNEE_S = BRUTE_KNEES_S;
+/** The Walker's bite lands with its strike picture (+0.06 s); the Runner's slap ends its swipe (+0.08 s). */
+const BITE_AT_S = 0.06;
+const SLAP_AT_S = 0.08;
+/** The Fire Axe's three stump spurts after the arm comes off (9.5: "1 arm + 3 stump spurts"). */
+const SPURTS_S = [0.15, 0.35, 0.6] as const;
 
 export const CUES: Readonly<Record<string, Cue>> = {
   // weapons: fire (one shot per `weapon.fired`; bursts come from the fire rate)
@@ -512,17 +567,26 @@ export const CUES: Readonly<Record<string, Cue>> = {
   // Attacks play on the hit (player.damaged from a zombie, any survivor), at the zombie, as its strike picture shows
   // (+0.05–0.06 s); deaths place the body's landing at the animation's ground-hit time, given as `durS`
   // (zombieAnimPlan.DEATH_S / BRUTE_DUST_S, from the hook). Two recordings where repeats matter.
-  zombie_attack_walker: { type: "attack", clips: ["z_bite_a", "z_bite_b", "z_flesh_hit_a"], gain: 0.859, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, rnd() < 0.6 ? "z_bite_a" : "z_bite_b", t + 0.06, opts().rate_(jit(0.05))); clip(c, o, "z_flesh_hit_a", t + 0.05, opts().gain_(0.5).lp_(2500)); } },
-  zombie_attack_runner: { type: "attack", clips: ["z_swipe", "z_flesh_hit_a", "z_flesh_hit_b"], gain: 0.7634, holdS: hold(0.5), play: (c, o, t) => { clip(c, o, "z_swipe", t, opts().rate_(1.15 * jit(0.05)).dur_(0.2).fade_(0.05)); clip(c, o, rnd() < 0.5 ? "z_flesh_hit_a" : "z_flesh_hit_b", t + 0.08, opts().rate_(jit(0.05))); } },
-  zombie_attack_crawler: { type: "attack", clips: ["z_grab_a", "z_grab_b"], gain: 0.6651, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, rnd() < 0.5 ? "z_grab_a" : "z_grab_b", t, opts().rate_(0.9 * jit(0.04)).lp_(3000)); sub(c, o, t, 90, 0.2, 0.1); } },
+  zombie_attack_walker: { type: "attack", clips: ["z_bite_a", "z_bite_b", "z_flesh_hit_a"], gain: 0.6566, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.6 ? "z_bite_a" : "z_bite_b"; clip(c, o, id, landAt(t, BITE_AT_S), opts().rate_(jit(0.05)).gain_(variantGain(id)).offset_(preroll(id))); clip(c, o, "z_flesh_hit_a", landAt(t, BITE_AT_S), opts().gain_(0.5).lp_(2500).offset_(preroll("z_flesh_hit_a"))); } },
+  zombie_attack_runner: { type: "attack", clips: ["z_swipe", "z_flesh_hit_a", "z_flesh_hit_b"], gain: 0.4994, holdS: hold(0.5), play: (c, o, t) => { clip(c, o, "z_swipe", t, opts().rate_(1.15 * jit(0.05)).dur_(0.2).fade_(0.05)); const id = rnd() < 0.5 ? "z_flesh_hit_a" : "z_flesh_hit_b"; clip(c, o, id, landAt(t, SLAP_AT_S), opts().rate_(jit(0.05)).offset_(preroll(id))); } },
+  zombie_attack_crawler: { type: "attack", clips: ["z_grab_a", "z_grab_b"], gain: 0.5994, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.5 ? "z_grab_a" : "z_grab_b"; clip(c, o, id, t, opts().rate_(0.9 * jit(0.04)).gain_(variantGain(id)).lp_(3000).offset_(preroll(id))); sub(c, o, t + PRE_S, 90, 0.2, 0.1); } },
   zombie_spit_hit: { type: "attack", clips: ["z_spit_hit"], gain: 0.7026, holdS: hold(0.9), play: (c, o, t) => void clip(c, o, "z_spit_hit", t, opts().rate_(jit(0.04)).dur_(0.9).fade_(0.3)) },
-  zombie_fall_walker: { type: "fall", clips: ["z_fall_a", "z_fall_b"], gain: 2.4566, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => void clip(c, o, rnd() < 0.65 ? "z_fall_a" : "z_fall_b", t + fallLead(a.durS), opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)) },
-  zombie_fall_runner: { type: "fall", clips: ["z_skid"], gain: 0.5914, holdS: (a) => a.durS + 0.2, play: (c, o, t, a) => void clip(c, o, "z_skid", t + Math.max(0, a.durS - SKID_S), opts().rate_(1.1 * jit(0.04)).dur_(SKID_S + 0.15).fade_(0.15)) },
-  zombie_fall_crawler: { type: "fall", clips: ["z_fall_a"], gain: 1.1675, holdS: (a) => a.durS + 0.5, play: (c, o, t, a) => void clip(c, o, "z_fall_a", t + fallLead(a.durS), opts().rate_(0.85 * jit(0.04)).lp_(1800).dur_(0.5).fade_(0.2)) },
-  zombie_fall_spitter: { type: "fall", clips: ["z_spitter", "z_fall_a"], gain: 1.6856, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { clip(c, o, "z_spitter", t, opts().rate_(0.8).gain_(0.5).dur_(0.3).fade_(0.2)); clip(c, o, "z_fall_a", t + fallLead(a.durS), opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)); } },
+  zombie_fall_walker: { type: "fall", clips: ["z_fall_a", "z_fall_b"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { const id = rnd() < 0.65 ? "z_fall_a" : "z_fall_b"; clip(c, o, id, landAt(t, a.durS), opts().rate_(jit(0.04)).gain_(variantGain(id)).offset_(preroll(id)).dur_(0.7).fade_(0.2)); } },
+  zombie_fall_runner: { type: "fall", clips: ["z_skid"], gain: 0.5915, holdS: (a) => a.durS + 0.2, play: (c, o, t, a) => void clip(c, o, "z_skid", t + Math.max(0, a.durS - SKID_S), opts().rate_(1.1 * jit(0.04)).offset_(preroll("z_skid")).dur_(SKID_S + 0.15).fade_(0.15)) }, // a.durS = DEATH_S.runner: from RUNNER_SKID_FROM_S
+  zombie_fall_crawler: { type: "fall", clips: ["z_fall_a"], gain: 0.4224, holdS: (a) => a.durS + 0.5, play: (c, o, t, a) => void clip(c, o, "z_fall_a", landAt(t, a.durS), opts().rate_(0.85 * jit(0.04)).lp_(1800).offset_(preroll("z_fall_a")).dur_(0.5).fade_(0.2)) },
+  zombie_fall_spitter: { type: "fall", clips: ["z_spitter", "z_fall_a"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { clip(c, o, "z_spitter", t, opts().rate_(0.8).gain_(0.5).dur_(0.3).fade_(0.2)); clip(c, o, "z_fall_a", landAt(t, a.durS), opts().rate_(jit(0.04)).offset_(preroll("z_fall_a")).dur_(0.7).fade_(0.2)); } },
   /** The Brute: a knee thud as it drops (0.3 s), the chest hitting the ground at `durS` (BRUTE_DUST_S, with the dust). */
-  zombie_fall_brute: { type: "fall", clips: ["z_fall_heavy", "z_fall_a"], gain: 1.0366, holdS: (a) => a.durS + 1.2, play: (c, o, t, a) => { clip(c, o, "z_fall_a", t + BRUTE_KNEE_S, opts().rate_(0.8).gain_(0.45).dur_(0.3).fade_(0.1).lp_(1500)); clip(c, o, "z_fall_heavy", t + fallLead(a.durS), opts().rate_(0.85 * jit(0.03))); sub(c, o, t + a.durS, 55, 0.6, 0.45); } },
+  zombie_fall_brute: { type: "fall", clips: ["z_fall_heavy", "z_fall_a"], gain: 0.7027, holdS: (a) => a.durS + 1.2, play: (c, o, t, a) => { clip(c, o, "z_fall_a", landAt(t, BRUTE_KNEE_S), opts().rate_(0.8).gain_(0.45).offset_(preroll("z_fall_a")).dur_(0.3).fade_(0.1).lp_(1500)); clip(c, o, "z_fall_heavy", landAt(t, a.durS), opts().rate_(0.85 * jit(0.03)).offset_(preroll("z_fall_heavy"))); sub(c, o, t + a.durS, 55, 0.6, 0.45); } },
+  zombie_gore_land: { type: "gore", clips: ["z_gore_a", "z_gore_b"], gain: 0.4342, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, rnd() < 0.7 ? "z_gore_a" : "z_gore_b", t, opts().rate_(0.8 + rnd() * 0.45).gain_(0.7 + rnd() * 0.3).offset_(rnd() * 0.03).lp_(6000)) },
+  zombie_gore_axe: { type: "gore", clips: ["z_limb_off", "z_gore_a"], gain: 0.8558, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "z_limb_off", t, opts().rate_(jit(0.04)).dur_(0.6).fade_(0.2)); for (let i = 0; i < 3; i++) clip(c, o, "z_gore_a", t + (SPURTS_S[i] as number), opts().rate_(1.3 + i * 0.1).gain_(0.5 - i * 0.1).hp_(900)); } },
+  zombie_gore_saw: { type: "gore", clips: ["z_saw_half"], gain: 0.8119, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_saw_half", t, opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)) },
 };
+
+/** Story 9.10a: weapon → its reload cue name (built once: no string per reload). */
+const RELOAD_CUES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CUES).filter((k) => k.startsWith("reload_")).map((k) => [k.slice("reload_".length), k]),
+);
+export const reloadCueFor = (weapon: string): string | null => RELOAD_CUES[weapon] ?? null;
 
 /** The looping recordings (Chainsaw rev, the two flame weapons, the car alarm A / B per car). */
 export const LOOPS = {
@@ -559,13 +623,26 @@ export function cueReady(name: string): boolean {
  * caller plays the procedural fallback) — and true when the voice limit skipped it (a skipped cue is meant to be silent).
  */
 export function playRecorded(c: Ctx, out: AudioNode, name: string, pan = 0, volume = 1, durS = 0, rounds = 0, variant = 0): boolean {
+  return playCue(c, out, name, null, pan, volume, durS, rounds, variant);
+}
+
+/**
+ * Story 9.10a: a teammate's weapon cue (`name`: a fire, reload or melee cue), in that teammate's 2 voices of the "mate"
+ * pool instead of the cue's own type (mine), at its positional `volume` and `pan`. Same return as `playRecorded`.
+ */
+export function playRecordedMate(c: Ctx, out: AudioNode, name: string, playerId: string, pan: number, volume: number, durS = 0, rounds = 0): boolean {
+  return playCue(c, out, name, playerId, pan, volume, durS, rounds, 0);
+}
+
+function playCue(c: Ctx, out: AudioNode, name: string, mate: string | null, pan: number, volume: number, durS: number, rounds: number, variant: number): boolean {
   const q = CUES[name];
   if (!q || !cueReady(name)) return false;
   ARGS.durS = durS;
   ARGS.rounds = rounds;
   ARGS.variant = variant;
   const t = c.currentTime;
-  const v = takeVoice(q.type, name, volume, t, Math.max(0.05, q.holdS(ARGS)));
+  const holdS = Math.max(0.05, q.holdS(ARGS));
+  const v = mate === null ? takeVoice(q.type, name, volume, t, holdS) : takeVoice("mate", mate, volume, t, holdS, name);
   if (v === null) return true;
   const g = c.createGain();
   g.gain.value = q.gain * Math.max(0, Math.min(1, volume));

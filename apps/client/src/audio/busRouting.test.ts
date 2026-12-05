@@ -84,7 +84,8 @@ function busesOnPaths(from: Node, dest: Node, busOf: Map<unknown, string>): stri
 describe("Story 9.8: bus routing", () => {
   it("every placeholderSfx cue and loop → SFX bus, the boss loop → music bus, the ambience → ambience bus: exactly one bus each", async () => {
     const f = fakeContext();
-    (globalThis as { document?: unknown }).document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+    const docListeners: Record<string, () => void> = {};
+    (globalThis as { document?: unknown }).document = { hidden: false, addEventListener: (ev: string, fn: () => void) => (docListeners[ev] = fn), removeEventListener() {} };
     (globalThis as { window?: unknown }).window = { AudioContext: function () { return f.ctx; }, addEventListener() {} };
     const sfx = await import("./placeholderSfx");
     const { getBuses } = await import("./buses");
@@ -160,6 +161,21 @@ describe("Story 9.8: bus routing", () => {
       check(`recorded reload ${w}`, since, "sfx");
     }
     expect(voiceStats.played).toBe(Object.keys(CUES).length); // every one really played its recording (no fallback)
+    // Story 9.10b review L1 / L2: the scene's end and a hidden page stop the attack / fall / gore sounds (a fall scheduled
+    // for later included): their pools are free at once
+    for (const [label, stop] of [
+      ["scene end", () => sfx.stopZombieMomentSounds()],
+      ["page hidden", () => { (globalThis as { document: { hidden: boolean } }).document.hidden = true; docListeners.visibilitychange?.(); (globalThis as { document: { hidden: boolean } }).document.hidden = false; }],
+    ] as const) {
+      f.ctx.currentTime += 5;
+      for (let i = 0; i < 3; i++) sfx.playSfx("zombie_fall_walker", 0, 1, 0.7);
+      stop();
+      const before = { ...voiceStats };
+      for (let i = 0; i < 3; i++) sfx.playSfx("zombie_fall_walker", 0, 1, 0.7);
+      expect(voiceStats.played - before.played, label).toBe(3);
+      expect(voiceStats.stolen - before.stolen + voiceStats.skipped - before.skipped, label).toBe(0);
+    }
+    resetVoicesForTests();
     expect(Object.keys(LOOPS).length).toBe(5);
     for (const [label, start, stop] of [
       ["recorded chainsaw", sfx.startChainsawRev, sfx.stopChainsawRev],

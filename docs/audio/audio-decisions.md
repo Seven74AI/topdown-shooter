@@ -80,9 +80,10 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   sound you recommend"): Walker bite **RA** (+ RB as a 40 % variant) over a flesh thump; Runner swipe **RA** (both slaps as
   variants); Crawler ankle grab **RA** (+ RB variant); Spitter acid hit **RA**; body falls **RB** for the Walker (+ RA as a
   35 % variant), Crawler and Spitter, **RA** skid for the Runner, **RB** heavy fall for the Brute (knees + chest at 0.62 s).
-  Kept as in 9.10: the Brute's blow (round-2 thud), the Spitter's release, the Bloater's burst. Gore landings (6-piece
-  burst RA, single piece RA), the Fire Axe arm (RB) and the Chainsaw halves (RA) are recommended too, and wait for 9.5's
-  smear hook.
+  Kept as in 9.10: the Brute's blow (round-2 thud), the Spitter's release, the Bloater's burst. After 9.5 merged: gore
+  landings RA (+ RB as a 30 % variant) on each piece's smear, the Fire Axe arm RB and the Chainsaw cut RA at their kill.
+- **Teammates' chainsaw, flame weapons and throws** (designer 2026-12-05, "a", after the 9.10a review noted they were
+  silent): add them as Story 9.10c (positional, within the per-teammate voice rules of 9.10a).
 - **9.9 built: MU1 "Rust & Rain"** (2026-12-05, designer: "just build your recommendation"): dark ambient drones and
   sparse industrial percussion, the city as the band (rust, oil drums, metal, a drone under the rain). Chosen over MU2
   (synth score) and MU3 (orchestral) because it fits Dead City best and its recordings play mostly at their own pitch (the

@@ -1,4 +1,6 @@
 import { stopMusic, updateMusic } from "../audio/music";
+import { HeliWet } from "../render/heliWet";
+import { nightAt } from "../render/city/palette";
 import { earOnMySurvivor } from "../render/listenerEar";
 import { linkStore } from "../net/linkMonitor";
 import * as Phaser from "phaser";
@@ -66,10 +68,12 @@ import {
   playerIdOfSlot,
   type ShopOfferView,
   isBlackout as isBlackoutNow,
+  COLLAPSE_STYLES,
   setForcedBlackout,
   MAX_PLAYERS,
   PING_SHOW_MS,
   type AdminCheat,
+  circleInFire,
 } from "@topdown/shared";
 import { dpr, safeArea, type SafeArea } from "../display";
 import { STICK_RADIUS_CSS_PX, TouchSticks } from "../input/TouchSticks";
@@ -86,7 +90,7 @@ import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
-import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
+import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop, stopZombieMomentSounds } from "../audio/placeholderSfx";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
@@ -198,7 +202,7 @@ import { DevLooks } from "../render/devLooks";
 import { deviceLook } from "../net/deviceLook";
 import { clientBalance, soloBalance } from "../debug/clientBalance";
 import { soloDevAllowed, soloUrlOptions } from "../debug/soloDevSwitches";
-import { fxLow, halfCap } from "../render/fx/fxQuality";
+import { fxLow, halfCap, rainK } from "../render/fx/fxQuality";
 import { getTuning, tunedBalance } from "../debug/tuning";
 import { validLoadout } from "./validLoadout";
 import { recordSimFrame } from "../debug/perfProbe";
@@ -213,6 +217,12 @@ import { PING_FADE_MS, PingView } from "../render/PingView"; // Story 8.7
 import { MATE_ARROW_MARGIN_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateArrowRect, teammateLabelRect, teammateLabelWidthGuess, teammateMarkers, type TeammateMarker } from "../render/teammateMarkers"; // Story 10.2 B4
 import { PING_SFX_VOLUME, pingFrame, pingPan } from "./pingFrame"; // Story 8.7
 import { eventArrowDrawnRect, type ScreenRect } from "../render/eventArrow";
+
+/** Story 9.2 review L3: CO3's index (ash falls instead of rain: no beam in the rain). */
+const COLLAPSE_ASH = COLLAPSE_STYLES.indexOf("ash");
+/** Story 9.2 (Q5): the stage's rain level (`HeliWet` asks it once per stage and wave). */
+const heliRainLevel = (stage: number): number => nightAt(stage).rain;
+const isAshFall = (world: Readonly<World>): boolean => collapseStyleAt(world) === COLLAPSE_ASH;
 
 /** `scene.restart(data)` / `scene.start(data)` options. Phaser keeps the last data when given none: always pass an object. */
 export type GameSceneData =
@@ -953,6 +963,7 @@ export class GameScene extends Phaser.Scene {
     this.darkInputs.flashes = this.flashLights;
     this.darkInputs.molotovs = [];
     this.blackoutNow = false;
+    this.heliRain.reset(); // Story 9.2 review L3: a new run (the scene is reused) works the rain out again
     // Story 6.4: the fog (rule on my screen + its look, painted into the darkness when it is drawn).
     this.screenFog = new ScreenFog();
     this.fogView = new FogView(this, this.screenFog, lowFx);
@@ -988,11 +999,14 @@ export class GameScene extends Phaser.Scene {
     this.molotovView = new MolotovView(this, balance); // Story 5.12
     // Story 9.22: status icons (online: the client's copies of the Molotov and acid zones, and the flame cones).
     this.statusIcons?.destroy();
+    const zoneSources = host.online ? new ClientStatusSources(balance, this.molotovView.fires.live, this.acidFx) : worldStatusSources;
+    // Story 9.5 review L1: online, a nameless kill inside a live fire dies burnt (FD-A)
+    if (this.fxView) this.fxView.fireAt = host.online ? (x, y, r) => circleInFire(host.world.decay.fires, x, y, r) || zoneSources.inMolotov(host.world, x, y, r) : null;
     this.statusIcons = new StatusIconView(
       this,
       balance,
       ZOMBIE_POOL_CAPACITY,
-      host.online ? new ClientStatusSources(balance, this.molotovView.fires.live, this.acidFx) : worldStatusSources,
+      zoneSources,
       Float32Array.from(ZOMBIE_TYPES, (t) => balance.zombies.types[t]?.radiusM ?? 0.3),
     );
     // Story 5.8: pools sized by the balance caps (gas clouds = the server's pool, particles by controls.json › fx).
@@ -1129,6 +1143,7 @@ export class GameScene extends Phaser.Scene {
       if (this.bossMusic) stopBossLoop();
       this.bossMusic = false;
       stopMusic(); // Story 9.9
+      stopZombieMomentSounds(); // Story 9.10b review L1
       this.trailView?.destroy();
       this.trailView = null;
       for (const v of this.playerViews.values()) v.destroy();
@@ -1360,6 +1375,7 @@ export class GameScene extends Phaser.Scene {
     // Story 12.2: a build clears it (a skipped lift-off, review L4: one already flown off); the extraction's fly-out.
     const ex = host.world.extract;
     if (this.heliView) syncHeliToRun(this.heliView, run.phase, ex.started, ex.liftedAtTick, host.world.tick, nowS, host.world.balance.waves.evac.flyOutS);
+    if (this.heliView && this.heliView.phase !== "gone") this.heliView.wet = this.heliWet(host.world); // Story 9.2 (Q5): the beam in the rain
     this.heliView?.update(nowS);
     if (!open) {
       if (this.voteKey !== -1) voteStore.set(CLOSED_VOTE);
@@ -2392,10 +2408,11 @@ export class GameScene extends Phaser.Scene {
       if (e.type === "building.sold") this.onSold(e, localId);
       // Story 9.10b: the animation moments' sounds (audio/animationSoundHooks.ts): a zombie's hit on any survivor, at the
       // zombie as drawn; a body landing after a kill; the Spitter's glob hitting a survivor
-      if (e.type === "player.damaged" && e.tag === "zombie" && e.sourceZombieId >= 0 && this.zombieView) {
+      // (review M3: only for a zombie drawn just now: an off-view slot holds the last zombie drawn there)
+      if (e.type === "player.damaged" && e.tag === "zombie" && e.sourceZombieId >= 0 && this.zombieView?.shownRecently(e.sourceZombieId)) {
         const zid = e.sourceZombieId;
         zombieAttackSound(this.zombieView.drawnTypeIx(zid), this.zombieView.drawnXs[zid] ?? 0, this.zombieView.drawnYs[zid] ?? 0);
-      } else if (e.type === "zombie.killed" && this.zombieView) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y);
+      } else if (e.type === "zombie.killed" && this.zombieView?.shownRecently(e.zombieId)) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y);
       else if (e.type === "acid.splashed" && e.hitPlayerId !== null && (e.ageS ?? 0) <= ACID_SOUND_MAX_AGE_S) spitHitSound(e.x, e.y);
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);
@@ -2784,6 +2801,12 @@ export class GameScene extends Phaser.Scene {
     return t;
   }
 
+  /** Story 9.2 (Q5, review L3, re-review R1-L1): rain falls where the helicopter is (per stage and wave: `HeliWet`). */
+  private readonly heliRain = new HeliWet();
+  private heliWet(world: Readonly<World>): boolean {
+    return this.heliRain.get(world.obstacles.stage, world.waves.number, world, heliRainLevel, isAshFall, rainK() > 0);
+  }
+
   /**
    * Story 6.3 (AC 5–9): after every view has its drawn pose (players, zombies) and the camera view
    * is known: the stamp plan, the darkness, the eyes within `eyesM` of my (or my spectated) survivor
@@ -2795,6 +2818,8 @@ export class GameScene extends Phaser.Scene {
     if (on !== this.blackoutNow) {
       this.blackoutNow = on;
       for (const v of this.playerViews.values()) v.setAboveDark(on);
+      this.heliView?.setAboveDark(on); // Story 9.2 (Q9): the pad ring and the heli shadow under the survivors in the dark
+      this.crewView?.setAboveDark(on); // review L1: and the crew chief's shadow
       if (!on) this.flashLights?.clear();
     }
     const plan = this.darknessPlan;

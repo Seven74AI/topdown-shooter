@@ -13,6 +13,12 @@ import meta from "./streetProps.json";
 export const STREET_PROPS_KEY = "street_props_src";
 /** The download's XHR timeout (a hung request ends as a failure; nothing waits for it). */
 export const STREET_PROPS_TIMEOUT_MS = 12_000;
+/**
+ * Story 9.2 review M1 (as `FX_ATLAS_SETTLE_MS`): a download still unsettled this long after it started fails. The Boot
+ * scene's loader drops its listeners when a run starts, so a later error would never be heard and the state would stay
+ * "loading" for the page (Story 9.14 FU1); the grace after the XHR timeout covers the image's decode.
+ */
+export const STREET_PROPS_SETTLE_MS = STREET_PROPS_TIMEOUT_MS + 8_000;
 
 export interface StreetPropsFrame {
   readonly x: number;
@@ -55,12 +61,17 @@ export function loadStreetProps(scene: Phaser.Scene, start = true): void {
   if (state !== "idle") return;
   const textures = scene.textures;
   state = "loading";
-  textures.once(`addtexture-${STREET_PROPS_KEY}`, () => settle(textures, true));
+  textures.once(`addtexture-${STREET_PROPS_KEY}`, () => {
+    // landed after the settle timer failed it: drop the loader's copy (the code drawings stay for the page)
+    if (state === "failed") textures.remove(STREET_PROPS_KEY);
+    else settle(textures, true);
+  });
   scene.load.on("loaderror", (file: { key?: string }) => {
     if (file.key === STREET_PROPS_KEY) settle(textures, false);
   });
   scene.load.once("complete", () => settle(textures, textures.exists(STREET_PROPS_KEY)));
   scene.load.image(STREET_PROPS_KEY, imageUrl, { responseType: "blob", timeout: STREET_PROPS_TIMEOUT_MS });
+  setTimeout(() => settle(textures, false), STREET_PROPS_SETTLE_MS); // review M1: settles even when Boot is gone
   if (start) scene.load.start();
 }
 
