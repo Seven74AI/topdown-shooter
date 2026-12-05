@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0 } }));
 import { loadBalance, type PlayerState } from "@topdown/shared";
 import { SurvivorPoseView, type PoseFrame } from "./SurvivorPoseView";
+import { armsName, downArmsName, keyOf, kitItem, kitWeapon, KEYS, FAMILIES, DOWN_KEY_IDS, ITEMS, POSE_WEAPONS, ZS } from "./city/survivorPose";
 import { clockFlame, clockReload, clockShot, newPoseClock, newPoseNow, poseAt, type PoseInput } from "./survivorPosePlan";
 import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
 
@@ -67,6 +68,31 @@ const INFO = { ox: 0.5, oy: 0.5 };
 const tex = { kitKey: "kit", keyOf: (_id: string, g: string) => (g === "base" ? "t_base" : "t_fam"), frameInfo: () => INFO } as unknown as SurvivorPoseTextures;
 
 const POSE_FILES = /survivorPose\.ts|survivorPosePlan\.ts|SurvivorPoseView\.ts|survivorPoseAnim\.ts/;
+/**
+ * Review R1-L1: the lookups called on their own in a tight loop inside the measured window. Inlined into this loop,
+ * anything they allocate is counted here, whichever Node inlines what (in the frame loop an inlined lookup is counted
+ * in its caller, among the double boxing). Results go into a fixed sink so nothing is optimised away.
+ */
+const SINK: unknown[] = new Array(8).fill(null);
+const ARMS_ARGS = FAMILIES.flatMap((f) => KEYS[f].map((k) => [f, k.id] as const));
+function lookupLoop(i: number): void {
+  const a = ARMS_ARGS[i % ARMS_ARGS.length] as (typeof ARMS_ARGS)[number];
+  SINK[0] = armsName(a[0], a[1], ZS[i % 3] as (typeof ZS)[number]);
+  SINK[1] = keyOf(a[0], a[1]);
+  SINK[2] = kitWeapon(POSE_WEAPONS[i % POSE_WEAPONS.length] as string);
+  SINK[3] = kitItem(ITEMS[i % ITEMS.length] as (typeof ITEMS)[number]);
+  SINK[4] = downArmsName(DOWN_KEY_IDS[i % DOWN_KEY_IDS.length] as string);
+  SINK[5] = keyOf("down", DOWN_KEY_IDS[i % DOWN_KEY_IDS.length] as string);
+}
+/**
+ * The frame loop's total, per Node major (measured 2026-12-05, 3 runs each; the fixed code / each old M2 item alone):
+ * Node 22: 153–156 / keyOf find() 200–202, kitWeapon template 231–237, armsName memo key 315–318 → 180.
+ * Node 26 (CI): 314–320 / keyOf 333–337 (caught by the lookup loop, not here), kitWeapon (lookup loop), armsName
+ * 478–481 → 360.
+ */
+const proc0 = (globalThis as { process?: { versions: { node: string } } }).process;
+const nodeMajor = Number(proc0?.versions.node.split(".")[0] ?? 0);
+const budgetFor = (major: number): number => (major <= 22 ? 180 : 360);
 /** The per-frame lookups (names, keys, plans): they must not allocate at all once warm (review R1-L1). */
 const LOOKUPS: ReadonlySet<string> = new Set(["armsName", "kitWeapon", "kitItem", "downArmsName", "keyOf", "glowName", "cachedReload", "frameInfo", "zOf", "weaponZ", "familyOf"]);
 interface ProfNode {
@@ -132,11 +158,18 @@ describe("Story 9.3 review M2: the pose path allocates nothing per frame once wa
         f.sheenStep = i % 8;
         v.update(tex, player, w, poseAt(c, input, o), f);
       };
-      for (let i = 0; i < 40000; i++) frame(i); // warm: every plan, name and sprite made, every function optimised
+      for (let i = 0; i < 40000; i++) {
+        frame(i);
+        lookupLoop(i);
+      }
+      // (warm: every plan, name and sprite made, every function optimised
       s.connect();
       await s.post("HeapProfiler.enable");
       await s.post("HeapProfiler.startSampling", { samplingInterval: 64, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
-      for (let i = 40000; i < 44000; i++) frame(i);
+      for (let i = 40000; i < 44000; i++) {
+        frame(i);
+        lookupLoop(i);
+      }
       profile = ((await s.post("HeapProfiler.stopSampling")) as { profile: { head: ProfNode } }).profile;
     } finally {
       s.disconnect();
@@ -153,6 +186,7 @@ describe("Story 9.3 review M2: the pose path allocates nothing per frame once wa
         hits.push(h);
         if (LOOKUPS.has(n.callFrame.functionName)) lookupHits.push(h);
       }
+      if (n.selfSize > 0 && n.callFrame.functionName === "lookupLoop") lookupHits.push(`lookupLoop (an inlined lookup) ${n.selfSize} B`);
       for (const ch of n.children) walk(ch);
     };
     walk((profile as { head: ProfNode }).head);
@@ -161,13 +195,13 @@ describe("Story 9.3 review M2: the pose path allocates nothing per frame once wa
     // (1) Review R1-L1: the per-frame lookups allocate nothing at all, on any Node (a template name, a memo-key string or
     // a find() closure put back shows up here by itself, however small).
     expect(lookupHits).toEqual([]);
-    // (2) Everything per frame. Measured 2026-12-05 (Node 22, 3 runs each): 605 B/frame before review M2; 153–156 after
+    // (2) Everything per frame (budget per Node major: V8 versions box doubles differently). Measured 2026-12-05 (Node 22, 3 runs each): 605 B/frame before review M2; 153–156 after
     // the R1-L1 fix (per-view weapon layer names, flat internalised names). What is left is V8 boxing doubles passed to
     // or returned from calls (`lerp`, a pure arithmetic function, showed up): no string, array or closure. Each old M2
     // item put back alone (inlined lookups are counted in their caller, so (1) misses them): `keyOf` with a find()
     // closure 200–202, `kitWeapon` building its template every call 231–237, `armsName`'s memo-key string 315–318.
     // The budget sits between, ~25 B from each side; the value is logged so another Node's floor shows in CI's log.
     console.log(`[pose alloc] ${perFrame.toFixed(1)} B/frame`);
-    expect(perFrame, hits.join("\n")).toBeLessThan(180);
+    expect(perFrame, hits.join("\n")).toBeLessThan(budgetFor(nodeMajor));
   });
 });
