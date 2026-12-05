@@ -123,7 +123,7 @@ describe("Story 9.8: bus routing", () => {
     for (const [label, start, stop] of [
       ["chainsaw rev", sfx.startChainsawRev, sfx.stopChainsawRev],
       ["flame loop", sfx.startFlameLoop, sfx.stopFlameLoop],
-      ["car alarm loop", () => sfx.startCarAlarmLoop(0.3), sfx.stopCarAlarmLoop],
+      ["car alarm loop", () => sfx.startCarAlarmLoop(5, 0), sfx.stopCarAlarmLoop],
     ] as const) {
       const since = f.nodes.length;
       expect(start()).toBe(true);
@@ -137,7 +137,7 @@ describe("Story 9.8: bus routing", () => {
 
     // Story 9.10: with every recording loaded, each recorded cue and loop plays on the SFX bus too
     const { loadClips, resetClipsForTests } = await import("./clipLoader");
-    const { CUES, LOOPS, RECORDED_CLIP_IDS, cueReady, resetVoicesForTests, voiceStats } = await import("./recordedSfx");
+    const { CUES, LOOPS, RECORDED_CLIP_IDS, cueReady, resetVoicesForTests, voiceStats, setListener, clearListener, POS_PAN_M } = await import("./recordedSfx");
     resetClipsForTests(); // the first gesture asked for the real files (no network here: failed); load fakes instead
     const fakeBuf = { duration: 2, length: 16000, sampleRate: 8000, getChannelData: () => new Float32Array([0, 0.5, 0.2, 0]) };
     await loadClips(f.ctx as unknown as BaseAudioContext, RECORDED_CLIP_IDS, {
@@ -165,13 +165,28 @@ describe("Story 9.8: bus routing", () => {
       ["recorded chainsaw", sfx.startChainsawRev, sfx.stopChainsawRev],
       ["recorded flamethrower", () => sfx.startFlameLoop("flamethrower"), sfx.stopFlameLoop],
       ["recorded gas torch", () => sfx.startFlameLoop("gas_torch"), sfx.stopFlameLoop],
-      ["recorded car alarm B", () => sfx.startCarAlarmLoop(0.3, 1), sfx.stopCarAlarmLoop],
+      ["recorded car alarm B", () => sfx.startCarAlarmLoop(5, 0, 1), sfx.stopCarAlarmLoop],
     ] as const) {
       const since2 = f.nodes.length;
       expect(start()).toBe(true);
       check(label, since2, "sfx");
       stop();
     }
+
+    // review L4: the car alarm is positional: silent from 30 m, full and panned once the listener is 1 m from the car
+    setListener(0, 0);
+    const alarmSince = f.nodes.length;
+    expect(sfx.startCarAlarmLoop(30, 0, 0)).toBe(true);
+    const dist = f.nodes.slice(alarmSince).find((n) => n.kind === "gain" && n.to.includes(b.sfx)) as Node;
+    const panner = f.nodes.slice(alarmSince).find((n) => n.kind === "panner") as Node;
+    expect((dist.gain as { value: number }).value).toBe(0);
+    const follow: number[] = [];
+    (dist.gain as Record<string, unknown>).setTargetAtTime = (v: number) => void follow.push(v);
+    (panner.pan as Record<string, unknown>).setTargetAtTime = (v: number) => void follow.push(v);
+    sfx.setCarAlarmAt(1, 0);
+    expect(follow).toEqual([1, 1 / POS_PAN_M]);
+    sfx.stopCarAlarmLoop();
+    clearListener();
 
     while (!ambienceSynthWork(() => true));
     const ambSince = f.nodes.length;

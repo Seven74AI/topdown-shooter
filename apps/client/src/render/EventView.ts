@@ -7,7 +7,7 @@ import { EventPickupsView } from "./EventPickupsView";
 import { createPairHold, placeSecondEventArrow } from "./eventArrowPair";
 import { layoutBossBar } from "../scenes/bossBar";
 import { EVENT_ARROW_DISC_FRAC, EVENT_ARROW_TIP_FRAC, EVENT_ARROW_TIP_OFFSET, newWaveControlRects, placeEventArrow, waveControlRects, type EventArrowPlace, type Insets, type ScreenRect } from "./eventArrow";
-import { carAlarmLoopPlaying, setCarAlarmPan, startCarAlarmLoop, stopCarAlarmLoop } from "../audio/placeholderSfx";
+import { carAlarmLoopPlaying, setCarAlarmAt, startCarAlarmLoop, stopCarAlarmLoop } from "../audio/placeholderSfx";
 import { guardTextures } from "./city/canvasTexture";
 import { fxAtlasReady } from "./fx/fxAtlases";
 import { fxLow, halfCap } from "./fx/fxQuality";
@@ -213,7 +213,7 @@ export class EventView {
         .setPosition(ex + Math.cos(e.angle) * discM * EVENT_ARROW_TIP_OFFSET, ey + Math.sin(e.angle) * discM * EVENT_ARROW_TIP_OFFSET)
         .setRotation(e.angle);
     }
-    this.updateCar(look.visible && kind === "car_alarm" && look.blinkOn, vx, vw);
+    this.updateCar(look.visible && kind === "car_alarm" && look.blinkOn);
     this.updateStampede(dtS, look.chevrons ? look.lane : -1);
     if (this.photo) this.updateArrow(look.lane, look.stampedeS);
     // Story 6.10 (S1): the survivor's flag gets its own edge arrow, placed by the same rule (screen
@@ -263,7 +263,7 @@ export class EventView {
     return this.look.flicker ? 1 : 0;
   }
 
-  private updateCar(blink: boolean, vx: number, vw: number): void {
+  private updateCar(blink: boolean): void {
     const a = this.world.special.active;
     const car = this.world.special.carAlarm;
     const lit = blink && car.car !== "";
@@ -275,9 +275,9 @@ export class EventView {
     // The alarm loop follows the state (a woken tab or late join hears it only while it really sounds).
     const sounding = EVENT_KINDS[a.kind] === "car_alarm" && a.phase === EVENT_PHASE.ALARM;
     if (sounding) {
-      const pan = vw > 0 ? Math.max(-1, Math.min(1, (a.x - (vx + vw / 2)) / (vw / 2))) : 0;
-      if (!carAlarmLoopPlaying()) startCarAlarmLoop(pan, a.startTick); // Story 9.10: alarm A or B, fixed per car (its event's start tick)
-      else setCarAlarmPan(pan);
+      // Story 9.10: alarm A or B, fixed per car (its event's start tick); review L4: volume and pan from the car's place
+      if (!carAlarmLoopPlaying()) startCarAlarmLoop(a.x, a.y, a.startTick);
+      else setCarAlarmAt(a.x, a.y);
     } else if (carAlarmLoopPlaying()) stopCarAlarmLoop();
   }
 

@@ -1015,19 +1015,27 @@ export function bossLoopPlaying(): boolean {
 }
 
 /**
- * Story 6.8 (AC 12): the car alarm's placeholder loop — a two-tone siren panned to the car's side of
- * the screen, from the alarm's start until its end (or the event's end for any reason). Idempotent;
- * `setCarAlarmPan` follows the camera; `stopCarAlarmLoop` cuts it.
+ * Story 6.8 (AC 12): the car alarm's loop, from the alarm's start until its end (or the event's end for any reason).
+ * Idempotent; `stopCarAlarmLoop` cuts it. Story 9.10 review L4: positional like the other world cues: its volume and pan
+ * come from the car's place and the listener (`setCarAlarmAt` each frame, smoothed), through one distance gain.
  */
 let alarmLoop: { pan: StereoPannerNode | null; stop(at: number): void } | null = null;
+let alarmDistance: GainNode | null = null;
 const ALARM_GAIN = 0.18;
+/** Smoothing of the alarm's distance gain and pan as the listener moves (s, time constant). */
+const ALARM_FOLLOW_S = 0.05;
 
-export function startCarAlarmLoop(pan: number, variant = 0): boolean {
+export function startCarAlarmLoop(x: number, y: number, variant = 0): boolean {
   if (alarmLoop) return true;
   const c = context();
   if (!c || c.state !== "running" || !master) return false;
+  const dist = c.createGain();
+  dist.gain.value = positionalGain(x, y);
+  dist.connect(master);
+  alarmDistance = dist;
+  const pan = positionalPan(x);
   // Story 9.10: car alarm RA or RB, one per car (`variant`), looped and panned
-  alarmLoop = startRecordedLoop(c, master, (variant % 2 === 0 ? "car_alarm_a" : "car_alarm_b") as LoopId, pan, 0.02);
+  alarmLoop = startRecordedLoop(c, dist, (variant % 2 === 0 ? "car_alarm_a" : "car_alarm_b") as LoopId, pan, 0.02);
   if (alarmLoop) return true;
   const t = c.currentTime;
   const out = c.createGain();
@@ -1035,8 +1043,8 @@ export function startCarAlarmLoop(pan: number, variant = 0): boolean {
   const panner = typeof c.createStereoPanner === "function" ? c.createStereoPanner() : null;
   if (panner) {
     panner.pan.value = Math.max(-1, Math.min(1, pan));
-    out.connect(panner).connect(master);
-  } else out.connect(master);
+    out.connect(panner).connect(dist);
+  } else out.connect(dist);
   const osc = c.createOscillator();
   osc.type = "square";
   osc.frequency.value = 900;
@@ -1060,8 +1068,12 @@ export function startCarAlarmLoop(pan: number, variant = 0): boolean {
   return true;
 }
 
-export function setCarAlarmPan(pan: number): void {
-  if (alarmLoop?.pan) alarmLoop.pan.pan.value = Math.max(-1, Math.min(1, pan));
+/** Story 9.10 review L4: the sounding car's place this frame (volume and pan from the listener, smoothed). */
+export function setCarAlarmAt(x: number, y: number): void {
+  const c = context();
+  if (!c || !alarmLoop) return;
+  alarmDistance?.gain.setTargetAtTime(positionalGain(x, y), c.currentTime, ALARM_FOLLOW_S);
+  alarmLoop.pan?.pan.setTargetAtTime(positionalPan(x), c.currentTime, ALARM_FOLLOW_S);
 }
 
 export function stopCarAlarmLoop(): void {
@@ -1069,6 +1081,7 @@ export function stopCarAlarmLoop(): void {
   const c = context();
   alarmLoop.stop(c ? c.currentTime : 0);
   alarmLoop = null;
+  alarmDistance = null; // its sources stop and disconnect with the loop
 }
 
 export function carAlarmLoopPlaying(): boolean {
