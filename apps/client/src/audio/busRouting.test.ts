@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+
+/**
+ * Story 9.8 (AC 1): every sound goes through exactly one bus. A fake AudioContext records every `connect`; from each
+ * source (oscillator, buffer source) every path to the destination must cross exactly one of the three buses: the
+ * ambience player → ambience, the boss loop → music, everything else in placeholderSfx → SFX.
+ */
+
+type Node = { id: number; kind: string; to: unknown[]; [k: string]: unknown };
+function param(): Record<string, unknown> {
+  const p: Record<string, unknown> = { value: 0 };
+  for (const m of ["setValueAtTime", "linearRampToValueAtTime", "exponentialRampToValueAtTime", "setTargetAtTime", "cancelScheduledValues"]) p[m] = () => p;
+  return p;
+}
+function fakeContext() {
+  const nodes: Node[] = [];
+  const destination: Node = { id: -1, kind: "destination", to: [] };
+  const make = (kind: string) => (): Node => {
+    const n: Node = {
+      id: nodes.length,
+      kind,
+      to: [],
+      gain: param(),
+      frequency: param(),
+      detune: param(),
+      Q: param(),
+      pan: param(),
+      playbackRate: param(),
+      type: "",
+      buffer: null,
+      loop: false,
+      connect(t: unknown) {
+        (this.to as unknown[]).push(t);
+        return t;
+      },
+      disconnect() {},
+      start() {},
+      stop() {},
+    };
+    nodes.push(n);
+    return n;
+  };
+  const ctx = {
+    state: "running",
+    sampleRate: 8000,
+    currentTime: 1,
+    destination,
+    createGain: make("gain"),
+    createOscillator: make("osc"),
+    createBufferSource: make("source"),
+    createBiquadFilter: make("filter"),
+    createStereoPanner: make("panner"),
+    createBuffer: (_c: number, len: number) => {
+      const d = new Float32Array(len);
+      return { getChannelData: () => d, length: len, sampleRate: 8000 };
+    },
+    resume: () => Promise.resolve(),
+    suspend: () => Promise.resolve(),
+  };
+  return { ctx, nodes, destination };
+}
+
+/** Every path from `from` to the destination, as the list of bus names crossed (params are modulation, not output). */
+function busesOnPaths(from: Node, dest: Node, busOf: Map<unknown, string>): string[][] {
+  const out: string[][] = [];
+  const walk = (n: Node, seen: string[], depth: number): void => {
+    if (depth > 40) throw new Error("cycle");
+    const here = busOf.has(n) ? [...seen, busOf.get(n) as string] : seen;
+    if (n === dest) {
+      out.push(here);
+      return;
+    }
+    for (const t of n.to) if (t && typeof t === "object" && "to" in (t as object)) walk(t as Node, here, depth + 1);
+  };
+  walk(from, [], 0);
+  return out;
+}
+
+describe("Story 9.8: bus routing", () => {
+  it("every placeholderSfx cue and loop → SFX bus, the boss loop → music bus, the ambience → ambience bus: exactly one bus each", async () => {
+    const f = fakeContext();
+    (globalThis as { document?: unknown }).document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+    (globalThis as { window?: unknown }).window = { AudioContext: function () { return f.ctx; }, addEventListener() {} };
+    const sfx = await import("./placeholderSfx");
+    const { getBuses } = await import("./buses");
+    const { AmbiencePlayer, ambienceSynthWork } = await import("./ambience");
+    sfx.unlockAudio(); // creates the shared context and the buses
+    const b = getBuses();
+    if (!b) throw new Error("no buses");
+    const busOf = new Map<unknown, string>([[b.music, "music"], [b.sfx, "sfx"], [b.ambience, "ambience"]]);
+
+    const sources = () => f.nodes.filter((n) => n.kind === "osc" || n.kind === "source");
+    const check = (label: string, since: number, want: string) => {
+      const made = sources().filter((n) => n.id >= since);
+      expect(made.length, `${label}: plays something`).toBeGreaterThan(0);
+      for (const s of made) {
+        const paths = busesOnPaths(s, f.destination, busOf);
+        // an LFO only modulates a param: no path to the output (its carrier is checked instead)
+        for (const p of paths) expect(p, `${label}: source ${s.id} (${s.kind})`).toEqual([want]);
+      }
+      expect(made.some((s) => busesOnPaths(s, f.destination, busOf).length > 0), `${label}: reaches the output`).toBe(true);
+    };
+
+    // every SfxName (the list the type comes from, so a new cue is covered automatically)
+    const names = sfx.SFX_NAMES;
+    expect(names.length).toBeGreaterThan(40);
+    for (const name of names) {
+      const since = f.nodes.length;
+      f.ctx.currentTime += 1; // past every rate limit
+      sfx.playSfx(name as Parameters<typeof sfx.playSfx>[0], 0.4, 1);
+      check(name, since, "sfx");
+    }
+    for (const [label, start, stop] of [
+      ["chainsaw rev", sfx.startChainsawRev, sfx.stopChainsawRev],
+      ["flame loop", sfx.startFlameLoop, sfx.stopFlameLoop],
+      ["car alarm loop", () => sfx.startCarAlarmLoop(0.3), sfx.stopCarAlarmLoop],
+    ] as const) {
+      const since = f.nodes.length;
+      expect(start()).toBe(true);
+      check(label, since, "sfx");
+      stop();
+    }
+    const since = f.nodes.length;
+    expect(sfx.startBossLoop()).toBe(true);
+    check("boss loop", since, "music");
+    sfx.stopBossLoop();
+
+    while (!ambienceSynthWork(() => true));
+    const ambSince = f.nodes.length;
+    const p = new AmbiencePlayer(() => f.ctx as unknown as AudioContext, () => false, null, { load() {}, settled: () => true, get: (id) => ({ buffer: { id } as unknown as AudioBuffer, loopStart: 0, loopEnd: 1 }) });
+    p.update(3);
+    check("ambience (procedural + recordings + rain)", ambSince, "ambience");
+    p.dispose();
+  });
+});

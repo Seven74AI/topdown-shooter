@@ -2,14 +2,14 @@ import type { PlayerSettingKey, PlayerSettings } from "@topdown/shared";
 
 /**
  * Story 10.1 (AC 1, 3; decisions 10.1-B2, B16–B18): the rows of the Settings panel, top to bottom, one place for
- * wording. Stories 9.5 (gore), 9.6 (film grain) and 9.8 (music) add their row here; their fields already exist in the
+ * wording. Stories 9.5 (gore) and 9.6 (film grain) add their row here (9.8 added Music volume: the music bus); their fields already exist in the
  * shared schema (stored, synced) and are NOT listed until then (B2). Blackout darkness and the 10 m fog vision limit
  * have no row (AC 2).
  */
 export type SettingsRow =
   | { readonly kind: "switch"; readonly key: Extract<PlayerSettingKey, "aimAssist" | "screenShake" | "haptics" | "alwaysFullSpeed" | "showPerformance" | "batterySaver">; readonly label: string; readonly hint?: string; readonly needsVibrate?: boolean }
   | { readonly kind: "choice"; readonly key: "resolution" | "rain" | "fog" | "glow"; readonly label: string; readonly options: readonly { readonly value: string; readonly label: string }[]; readonly hint?: string }
-  | { readonly kind: "volume"; readonly key: "sfxVolume" | "ambienceVolume"; readonly label: string };
+  | { readonly kind: "volume"; readonly key: "sfxVolume" | "ambienceVolume" | "musicVolume"; readonly label: string };
 
 export interface SettingsGroup {
   readonly id: "controls" | "screen" | "sound";
@@ -48,6 +48,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = Object.freeze([
     rows: [
       { kind: "volume", key: "sfxVolume", label: "Effects volume" },
       { kind: "volume", key: "ambienceVolume", label: "Ambience volume" },
+      // Story 9.8 (AC 2): the music bus (the Behemoth's boss music today; 9.9's adaptive music later)
+      { kind: "volume", key: "musicVolume", label: "Music volume" },
     ],
   },
 ]);

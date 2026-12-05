@@ -3,87 +3,89 @@
  * (`weapon_pistol_fire` …) so Story 9.10 swaps in real recordings. iOS keeps audio locked until a
  * user gesture: call `unlockAudio()` from the first touch.
  */
-import { getSettings, subscribeSettings } from "../settings/settings";
-export type SfxName =
-  | "weapon_pistol_fire"
-  | "weapon_shotgun_fire"
-  | "weapon_assault_rifle_fire"
-  | "weapon_machete_swing"
+import { busGain, createBuses, getBuses } from "./buses";
+/** Every cue name (Story 9.8: a list, so the bus-routing test covers every cue). */
+export const SFX_NAMES = [
+  "weapon_pistol_fire",
+  "weapon_shotgun_fire",
+  "weapon_assault_rifle_fire",
+  "weapon_machete_swing",
   // Story 5.2: the Fire Axe's heavy whoosh and thunk (the Chainsaw's rev is a loop: `startChainsawRev`).
-  | "weapon_axe_swing"
-  | "weapon_reload_start"
-  | "weapon_reloaded"
-  | "zombie_hit"
-  | "building_repaired"
-  | "turret_fire"
-  | "zombie_runner_shriek"
-  | "building_mine_blast"
-  | "building_upgraded"
+  "weapon_axe_swing",
+  "weapon_reload_start",
+  "weapon_reloaded",
+  "zombie_hit",
+  "building_repaired",
+  "turret_fire",
+  "zombie_runner_shriek",
+  "building_mine_blast",
+  "building_upgraded",
   // Story 5.20: a sell / take back (two bright coin pings).
-  | "building_sold"
+  "building_sold",
   // Story 5.14: a bear trap's jaws snapping shut (a hard metallic clack, rate-limited like the blast).
-  | "building_bear_trap_snap"
+  "building_bear_trap_snap",
 
   // Story 5.6: the Spitter's windup gurgle (positional), its spit, and the acid's hiss.
-  | "zombie_spitter_gurgle"
-  | "zombie_spitter_spit"
-  | "fx_acid_hiss"
+  "zombie_spitter_gurgle",
+  "zombie_spitter_spit",
+  "fx_acid_hiss",
   // Story 5.7: the Brute's roar (positional; on every Brute's spawn).
-  | "zombie_brute_roar"
+  "zombie_brute_roar",
   // Story 5.5: the Grenade Launcher's hollow "thoonk" and a blast (positional, rate-limited).
-  | "weapon_grenade_launch"
-  | "fx_explosion"
-  | "zombie_bloater_gurgle"
-  | "zombie_bloater_swell"
-  | "zombie_bloater_burst"
+  "weapon_grenade_launch",
+  "fx_explosion",
+  "zombie_bloater_gurgle",
+  "zombie_bloater_swell",
+  "zombie_bloater_burst",
   // A teammate went down: a two-note falling alert (not positional: the edge arrow shows where).
-  | "player_teammate_downed"
+  "player_teammate_downed",
   // Story 5.23 (ux-spec §10): a building into my hands (soft click); placed: a wooden "thunk", a metal
   // "clank", a floor trap's "click"; my placement refused: a dull buzz. Placed sounds take a pan and a volume.
-  | "ui_build_pick"
+  "ui_build_pick",
   // Story 8.7 (AC 8, E8-P3): the ping chirp, panned toward the ping; "Help!" plays it twice, 80 ms apart.
-  | "ping"
-  | "ping_double"
-  | "building_placed_thunk"
-  | "building_placed_clank"
-  | "building_placed_click"
-  | "building_place_refused"
+  "ping",
+  "ping_double",
+  "building_placed_thunk",
+  "building_placed_clank",
+  "building_placed_click",
+  "building_place_refused",
   // Story 6.5: the Behemoth's warning rumble, arrival roar and slam (not positional: team cues).
-  | "boss_rumble"
-  | "boss_roar"
-  | "boss_slam"
+  "boss_rumble",
+  "boss_roar",
+  "boss_slam",
   // Story 6.2: the Ruins collapse rumble (stage 4 starts: D9) and a falling-debris patter (panned ambience, D10).
-  | "ruins_rumble"
-  | "debris_fall"
+  "ruins_rumble",
+  "debris_fall",
   // Stories 6.6 / 6.7
-  | "boss_charge_scrape"
-  | "boss_charge_rush"
-  | "boss_crash"
-  | "boss_throw_lift"
-  | "boss_throw_impact"
-  | "boss_roar_enrage"
-  | "boss_crawler_drop"
-  | "boss_death"
+  "boss_charge_scrape",
+  "boss_charge_rush",
+  "boss_crash",
+  "boss_throw_lift",
+  "boss_throw_impact",
+  "boss_roar_enrage",
+  "boss_crawler_drop",
+  "boss_death",
   // Story 6.8: the car alarm's arming chirp and the stampede's warning rumble (team cues; the alarm
   // itself is the positional loop `startCarAlarmLoop`).
-  | "event_car_alarm_armed"
-  | "event_stampede_rumble"
+  "event_car_alarm_armed",
+  "event_stampede_rumble",
   // Stories 6.9 / 6.10: gas hiss, flare pop, crate land / taken, power down, the survivor's call and save.
-  | "event_gas_hiss"
-  | "event_flare_pop"
-  | "event_crate_land"
-  | "event_crate_taken"
-  | "event_power_down"
-  | "event_survivor_help"
-  | "event_survivor_saved"
+  "event_gas_hiss",
+  "event_flare_pop",
+  "event_crate_land",
+  "event_crate_taken",
+  "event_power_down",
+  "event_survivor_help",
+  "event_survivor_saved",
   // Story 7.12: the loot bag lands (soft, where it fell) / someone takes it.
-  | "loot_drop"
-  | "loot_found";
+  "loot_drop",
+  "loot_found",
+] as const;
+export type SfxName = (typeof SFX_NAMES)[number];
 
-const MASTER_GAIN = 0.25;
-/** Story 10.1 (B8): the SFX master for an Effects volume setting of 0–100. */
+/** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
 export function sfxMasterGain(volume: number): number {
-  return (MASTER_GAIN * Math.max(0, Math.min(100, volume))) / 100;
+  return busGain("sfx", volume);
 }
 const HIT_MIN_INTERVAL_S = 0.03;
 /** Story 5.9: mines going off in the same instant make one blast sound. */
@@ -96,8 +98,8 @@ let lastSnapAt = -1;
 const BLOATER_SWELL_SFX_S = 1.0;
 
 let ctx: AudioContext | null = null;
+/** Story 9.8: the SFX bus (`buses.ts`); every cue and loop here connects to it, the boss loop to the music bus. */
 let master: GainNode | null = null;
-let unsubVolume: (() => void) | null = null;
 let noise: AudioBuffer | null = null;
 let lastHitAt = -1;
 let lastTurretAt = -1;
@@ -116,15 +118,8 @@ function context(): AudioContext | null {
       window.addEventListener("pageshow", onPageShow); // re-review R2: a back/forward-cache restore
     }
   }
-  master = ctx.createGain();
-  master.gain.value = sfxMasterGain(getSettings().sfxVolume);
-  master.connect(ctx.destination);
-  // Story 10.1 (B8): the Effects volume applies at once (the boss loop rides this master too until 9.8's music bus).
-  // Review nit: the unsubscribe is kept (one listener per page; a second context replaces it).
-  unsubVolume?.();
-  unsubVolume = subscribeSettings((s) => {
-    if (master) master.gain.value = sfxMasterGain(s.sfxVolume);
-  });
+  // Story 9.8: master + music / SFX / ambience buses, each following its Story 10.1 volume (one listener per page).
+  master = createBuses(ctx).sfx;
   noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.2), ctx.sampleRate);
   const data = noise.getChannelData(0);
   let seed = 1; // tiny LCG: deterministic noise, no Math.random needed
@@ -156,7 +151,7 @@ export function unlockAudio(): void {
   try {
     const src = c.createBufferSource();
     src.buffer = c.createBuffer(1, 1, c.sampleRate);
-    src.connect(c.destination);
+    src.connect(master ?? c.destination); // Story 9.8: even the silent unlock buffer goes through a bus (the SFX bus)
     src.start(0);
   } catch {
     /* only a helper */
@@ -870,7 +865,7 @@ export function stopFlameLoop(): void {
 }
 
 /**
- * Story 6.5 (AC 14): the placeholder boss loop on the music bus: a low drone with a slow drum pulse,
+ * Story 6.5 (AC 14): the placeholder boss loop on the music bus (Story 9.8: `buses.ts`): a low drone with a slow drum pulse,
  * from `boss.arrived` until the boss dies or the run ends (6.7 owns the death; D8 of 6.7: it stops).
  * Idempotent; `stopBossLoop` fades it out.
  */
@@ -886,7 +881,7 @@ export function startBossLoop(): boolean {
   const out = c.createGain();
   out.gain.setValueAtTime(0.001, t);
   out.gain.exponentialRampToValueAtTime(BOSS_LOOP_GAIN, t + BOSS_LOOP_FADE_S);
-  out.connect(master);
+  out.connect(getBuses()?.music ?? master); // Story 9.8 (AC 1): the boss loop is music: the music bus, not the SFX bus
   const drone = c.createOscillator();
   drone.type = "sawtooth";
   drone.frequency.value = 41;

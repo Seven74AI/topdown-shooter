@@ -21,12 +21,12 @@ import {
 /** Stories 4.6 / 4.7: the ambience follows the decay stage (pure part + the player on a fake WebAudio). */
 
 describe("ambience state (pure)", () => {
-  it("stage 1 → evening, 2–3 → panic, Story 6.2: 4 → ruins, Story 6.4: 5 → collapse (ash style: no rain bed)", () => {
-    expect([1, 2, 3, 4, 5].map((st) => ambienceLoopForStage(st))).toEqual(["evening", "panic", "panic", "ruins", "collapse"]);
+  it("stage 1 → evening, 2 → panic, Story 9.8: 3 → breakdown, Story 6.2: 4 → ruins, Story 6.4: 5 → collapse (ash style: no rain bed)", () => {
+    expect([1, 2, 3, 4, 5].map((st) => ambienceLoopForStage(st))).toEqual(["evening", "panic", "breakdown", "ruins", "collapse"]);
     expect([0, 1, 2, 3].map((style) => ambienceLoopForStage(5, style))).toEqual(["collapse", "collapse", "collapse_ash", "collapse"]);
   });
 
-  it("Story 6.2 / 6.4: crossfades panic → ruins at stage 4 and ruins → collapse at stage 5 (once each)", () => {
+  it("Story 6.2 / 6.4: crossfades breakdown → ruins at stage 4 and ruins → collapse at stage 5 (once each)", () => {
     const s = createAmbienceState();
     expect(ambienceStep(s, 3, true, false)).toBe("start");
     expect(ambienceStep(s, 4, true, false)).toBe("crossfade");
@@ -36,7 +36,7 @@ describe("ambience state (pure)", () => {
     expect(s.playing).toBe("collapse");
     expect(ambienceStep(s, 5, true, false, 2)).toBe("crossfade"); // endless rotates into ash: the rain bed goes
     expect(s.playing).toBe("collapse_ash");
-    for (const id of ["ruins", "collapse", "collapse_ash"] as const) expect(synthAmbienceLoop(id).some((v) => v !== 0)).toBe(true);
+    for (const id of ["ruins", "collapse", "collapse_ash", "breakdown"] as const) expect(synthAmbienceLoop(id).some((v) => v !== 0)).toBe(true);
   });
 
   it("waits for unlocked audio, starts on the stage's loop, crossfades once per change, never per frame", () => {
@@ -49,7 +49,8 @@ describe("ambience state (pure)", () => {
     expect(ambienceStep(s, 2, true, false)).toBe("crossfade");
     expect(s.playing).toBe("panic");
     expect(ambienceStep(s, 2, true, false)).toBe("none");
-    expect(ambienceStep(s, 3, true, false)).toBe("none"); // same loop at stage 3 for now
+    expect(ambienceStep(s, 3, true, false)).toBe("crossfade"); // Story 9.8: stage 3 has its own Breakdown loop
+    expect(s.playing).toBe("breakdown");
     expect(ambienceStep(s, 1, true, false)).toBe("crossfade"); // dev cheat back to stage 1
   });
 
@@ -100,6 +101,9 @@ describe("placeholder loops (pure synthesis)", () => {
   });
 });
 
+/** Story 9.8: no recordings (the procedural loops alone), for the tests written before the clips. */
+const NO_CLIPS = { load() {}, settled: () => false, get: () => null };
+
 /** A fake AudioContext that records gain automation. */
 function fakeContext() {
   const ramps: { node: number; value: number; at: number }[] = [];
@@ -133,6 +137,7 @@ function fakeContext() {
     destination: {},
     createGain: node,
     createBufferSource: node,
+    createBiquadFilter: () => Object.assign(node(), { type: "", frequency: { value: 0 } }),
     createBuffer: (_c: number, len: number) => {
       const data = new Float32Array(len);
       buffers.push(data);
@@ -145,7 +150,7 @@ function fakeContext() {
 describe("AmbiencePlayer (fake WebAudio)", () => {
   it("review M: the loops are synthesized in idle slices once per page; the player waits for them (never synthesizes at the first tap)", () => {
     const f = fakeContext();
-    const waiting = new AmbiencePlayer(() => f.ctx, () => false, null);
+    const waiting = new AmbiencePlayer(() => f.ctx, () => false, null, NO_CLIPS);
     const queued: ((d: { timeRemaining(): number }) => void)[] = [];
     prewarmAmbience((cb) => queued.push(cb)); // the Boot scene's call (start screen)
     for (let i = 0; i < 5; i++) waiting.update(1);
@@ -165,7 +170,7 @@ describe("AmbiencePlayer (fake WebAudio)", () => {
     waiting.dispose();
     // A second run / restart (new player, even a new context) reuses the cached data: no synthesis.
     const g = fakeContext();
-    const second = new AmbiencePlayer(() => g.ctx, () => false, null);
+    const second = new AmbiencePlayer(() => g.ctx, () => false, null, NO_CLIPS);
     second.update(2);
     expect(second.playing).toBe("panic");
     expect(ambienceSynthStats.loops).toBe(synthesized); // nothing synthesized for the second run
@@ -180,23 +185,23 @@ describe("AmbiencePlayer (fake WebAudio)", () => {
 
   it("review L: dispose stops both sources and disconnects every node (bus, voice gains, sources)", () => {
     const f = fakeContext();
-    const p = new AmbiencePlayer(() => f.ctx, () => false, null);
+    const p = new AmbiencePlayer(() => f.ctx, () => false, null, NO_CLIPS);
     p.update(1);
-    expect(f.made).toHaveLength(2 + 2 * AMBIENCE_LOOPS.length); // the bus + Story 10.1's volume gain + a gain and a source per loop
+    expect(f.made).toHaveLength(1 + 2 * AMBIENCE_LOOPS.length); // the duck + a gain and a source per loop (Story 9.8: the volume is the shared bus's)
     p.dispose();
     const sources = f.made.filter((n) => n.started > 0);
     expect(sources).toHaveLength(AMBIENCE_LOOPS.length);
     for (const s of sources) expect(s.stopped).toBeGreaterThanOrEqual(0);
     for (const n of f.made) expect(n.disconnected, `node ${n.id}`).toBe(1);
     p.update(1); // after dispose a new start would build fresh nodes, never touch the old ones
-    expect(f.made.slice(0, 2 + 2 * AMBIENCE_LOOPS.length).every((n) => n.disconnected === 1)).toBe(true);
+    expect(f.made.slice(0, 1 + 2 * AMBIENCE_LOOPS.length).every((n) => n.disconnected === 1)).toBe(true);
   });
 
   it("nothing before the gesture; then fades the evening loop in; crossfades to panic over 3 s on stage 2; no nodes per frame; mutes while hidden", () => {
     const f = fakeContext();
     let unlocked = false;
     let hidden = false;
-    const p = new AmbiencePlayer(() => (unlocked ? f.ctx : null), () => hidden, null);
+    const p = new AmbiencePlayer(() => (unlocked ? f.ctx : null), () => hidden, null, NO_CLIPS);
     for (let i = 0; i < 10; i++) p.update(1);
     expect(f.count()).toBe(0);
     expect(p.playing).toBe(null);
@@ -204,7 +209,7 @@ describe("AmbiencePlayer (fake WebAudio)", () => {
     p.update(1);
     expect(p.playing).toBe("evening");
     const built = f.count();
-    expect(built).toBe(2 + 2 * AMBIENCE_LOOPS.length); // bus + 10.1 volume gain + (source, gain) per loop, once
+    expect(built).toBe(1 + 2 * AMBIENCE_LOOPS.length); // duck + (source, gain) per loop, once
     expect(f.ramps.map((r) => [r.value, r.at])).toEqual(AMBIENCE_LOOPS.map((id) => [id === "evening" ? 1 : 0, 10 + AMBIENCE_CROSSFADE_S]));
     f.ramps.length = 0;
     for (let i = 0; i < 600; i++) p.update(1); // 10 s of frames
@@ -228,23 +233,10 @@ describe("AmbiencePlayer (fake WebAudio)", () => {
   });
 });
 
-describe("Story 10.1 (B8): the Ambience volume setting", () => {
-  it("a gain after the bus follows the setting at once (0–100 → 0–1); dispose stops listening", async () => {
-    const { resetSettingsCache, saveSettings } = await import("../settings/settings");
-    resetSettingsCache();
-    saveSettings({ ambienceVolume: 60 });
-    const f = fakeContext();
-    const p = new AmbiencePlayer(() => f.ctx, () => false, null);
-    p.update(1);
-    const vol = f.made[1] as unknown as { gain: { value: number } };
-    expect(vol.gain.value).toBeCloseTo(0.6);
-    saveSettings({ ambienceVolume: 0 });
-    expect(vol.gain.value).toBe(0);
-    p.dispose();
-    saveSettings({ ambienceVolume: 100 });
-    expect(vol.gain.value).toBe(0); // not listening any more
+describe("Story 10.1 (B8): the Ambience volume factor", () => {
+  it("0–100 → 0–1, clamped (Story 9.8: the shared ambience bus applies it: buses.test.ts)", () => {
+    expect(ambienceVolumeGain(60)).toBeCloseTo(0.6);
     expect(ambienceVolumeGain(150)).toBe(1);
     expect(ambienceVolumeGain(-5)).toBe(0);
-    resetSettingsCache();
   });
 });

@@ -18,17 +18,24 @@
  * start. It starts only once the shared AudioContext runs (after a user gesture: mobile autoplay).
  */
 import { audioContextIfRunning } from "./placeholderSfx";
-import { getSettings, subscribeSettings } from "../settings/settings";
+import { getBuses } from "./buses";
+import { clipsSettled, getClip, loadClips } from "./clipLoader";
 
-/** Story 6.2 adds `ruins` (stage 4); Story 6.4 adds `collapse` and its ash-style twin without the rain bed (stage 5). Append-only. */
-export const AMBIENCE_LOOPS = ["evening", "panic", "ruins", "collapse", "collapse_ash"] as const;
+/**
+ * Story 6.2 adds `ruins` (stage 4); Story 6.4 adds `collapse` and its ash-style twin without the rain bed (stage 5);
+ * Story 9.8 adds `breakdown` (stage 3: heavy rain, crackling fire). Append-only.
+ */
+export const AMBIENCE_LOOPS = ["evening", "panic", "ruins", "collapse", "collapse_ash", "breakdown"] as const;
 export type AmbienceLoopId = (typeof AMBIENCE_LOOPS)[number];
 
 /** Story 4.7: seconds for one loop to hand over to the next on a stage change (or to fade in). */
 export const AMBIENCE_CROSSFADE_S = 3;
-/** Bus level (the SFX master is 0.25; ambience sits under it). Story 10.1: the player's Ambience volume scales it (a gain after the bus). */
+/**
+ * The ambience bus level at 100 % (Story 9.8: `buses.ts` › `BUS_BASE.ambience`, which applies the player's Ambience
+ * volume). Kept here for the no-bus fallback (a context without the shared buses: tests).
+ */
 export const AMBIENCE_GAIN = 0.16;
-/** Story 10.1 (B8): the Ambience volume setting (0–100) as a gain after the bus. */
+/** Story 10.1 (B8): the Ambience volume setting (0–100) as a 0–1 factor (the bus multiplies `AMBIENCE_GAIN` by it). */
 export function ambienceVolumeGain(volume: number): number {
   return Math.max(0, Math.min(100, volume)) / 100;
 }
@@ -39,14 +46,14 @@ export const AMBIENCE_LOOP_S = 8;
 export const AMBIENCE_SYNTH_RATE = 22050;
 
 /**
- * Stage → loop. Stages 2–3 keep Panic (Story 4.8's stage-3 rain loop was never added: not in scope
- * here). Story 6.2: stage 4 → `ruins` (wind, creaks, distant falls). Story 6.4 (D9): stage 5 →
- * `collapse` (near silence: low wind, rain, a distant growl), or `collapse_ash` with the CO3 ash
- * style (`collapseStyle` 2: no rain bed).
+ * Stage → loop. Story 9.8: stage 3 → its own `breakdown` loop (FR85). Story 6.2: stage 4 → `ruins` (wind, creaks,
+ * distant falls). Story 6.4 (D9): stage 5 → `collapse` (near silence: low wind, rain, a distant growl), or
+ * `collapse_ash` with the CO3 ash style (`collapseStyle` 2: no rain bed).
  */
 export function ambienceLoopForStage(stage: number, collapseStyle = -1): AmbienceLoopId {
   if (stage <= 1) return "evening";
-  if (stage <= 3) return "panic";
+  if (stage === 2) return "panic";
+  if (stage === 3) return "breakdown";
   if (stage === 4) return "ruins";
   return collapseStyle === ASH_STYLE ? "collapse_ash" : "collapse";
 }
@@ -210,6 +217,31 @@ function* collapse(out: Float32Array, rate: number, rain: boolean): Generator<vo
   }
 }
 
+/** Story 9.8 Breakdown (the fallback when its recording is missing): heavy rain, a burning car's roar and crackle, a far siren. */
+function* breakdown(out: Float32Array, rate: number): Generator<void, void, void> {
+  const n = out.length;
+  const noise = lcg(41);
+  let rainHp = 0;
+  let prev = 0;
+  let roar = 0;
+  let crackle = 0;
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    if (i % SYNTH_SLICE === SYNTH_SLICE - 1) yield;
+    const t = i / rate;
+    const w = noise();
+    rainHp = 0.7 * (rainHp + w - prev); // a one-pole high-pass: the rain's hiss
+    prev = w;
+    roar = roar * 0.996 + w * 0.04; // the fire's low roar
+    const pop = noise();
+    if (pop > 0.9985) crackle = 0.6 + 0.4 * noise(); // a crackle every few ms on average
+    crackle *= 0.985;
+    const fA = 900 - 250 * Math.cos((TAU * t) / 4); // a far wailing siren, two cycles per loop
+    ph += (TAU * fA) / rate;
+    out[i] = rainHp * 0.22 + roar * 0.5 * (0.8 + 0.2 * Math.sin((TAU * t) / AMBIENCE_LOOP_S)) + crackle * w * 0.35 + 0.025 * Math.sin(ph);
+  }
+}
+
 /** Counts loops synthesized (tests: the game synthesizes each loop once per page, whatever the runs). */
 export const ambienceSynthStats = { loops: 0 };
 
@@ -229,6 +261,7 @@ export function* synthAmbienceSteps(id: AmbienceLoopId, rate = AMBIENCE_SYNTH_RA
   if (id === "evening") yield* evening(raw, rate);
   else if (id === "panic") yield* panic(raw, rate);
   else if (id === "ruins") yield* ruins(raw, rate);
+  else if (id === "breakdown") yield* breakdown(raw, rate);
   else yield* collapse(raw, rate, id === "collapse");
   const out = new Float32Array(n);
   let peak = 0;
@@ -319,14 +352,50 @@ export function prewarmAmbience(idle: IdleScheduler = defaultIdle): void {
   idle(tick);
 }
 
+// ---- the recordings (Story 9.8, R1) -------------------------------------------------------------
+
+/**
+ * Story 9.8 (R1, docs/audio/audio-decisions.md): each loop as the picked CC0 recordings, layered and filtered as on the
+ * R1 page (`docs/audio/proposals/src/r1sounds.ts` › `STAGE_PARTS`): [clip id, gain] parts through a low-pass that darkens
+ * as the city decays.
+ */
+export const AMBIENCE_CLIP_PARTS: Readonly<Record<AmbienceLoopId, { readonly parts: readonly (readonly [string, number])[]; readonly lowpassHz: number }>> = {
+  evening: { parts: [["amb_evening", 1]], lowpassHz: 9000 },
+  panic: { parts: [["amb_panic", 1], ["amb_evening", 0.3]], lowpassHz: 7000 },
+  breakdown: { parts: [["amb_breakdown", 1], ["amb_panic", 0.25]], lowpassHz: 6000 },
+  ruins: { parts: [["amb_ruins", 1]], lowpassHz: 4500 },
+  collapse: { parts: [["amb_collapse", 1]], lowpassHz: 3000 },
+  collapse_ash: { parts: [["amb_embers", 0.8], ["amb_collapse", 0.6]], lowpassHz: 3500 },
+};
+export const RAIN_BEDS = ["drizzle", "heavy"] as const;
+export type RainBed = (typeof RAIN_BEDS)[number];
+/** The rain bed recordings and their gains (R1 page). */
+export const RAIN_CLIPS: Readonly<Record<RainBed, readonly [string, number]>> = { drizzle: ["rain_drizzle", 0.3], heavy: ["rain_heavy", 0.55] };
+/** Story 9.8 (AC 5): drizzle from stage 1, heavy rain from stage 3, none for the ash style. */
+export function rainForLoop(loop: AmbienceLoopId): RainBed | null {
+  if (loop === "evening" || loop === "panic") return "drizzle";
+  if (loop === "collapse_ash") return null;
+  return "heavy";
+}
+/**
+ * The recordings are normalized to −20 dB RMS; the R1 page played them at 0.56 × an ambience bus of 0.6 (≈ 0.34). The
+ * game's ambience bus is 0.16, so the clip voices get ×2.1 to sound as on the page (cosmetic mix).
+ */
+export const AMBIENCE_CLIP_GAIN = 2.1;
+/** Every clip the ambience uses (asked for once, after the game starts). */
+export const AMBIENCE_CLIP_IDS: readonly string[] = [
+  ...new Set([...Object.values(AMBIENCE_CLIP_PARTS).flatMap((v) => v.parts.map((p) => p[0])), ...RAIN_BEDS.map((r) => RAIN_CLIPS[r][0])]),
+];
+
 // ---- WebAudio player -----------------------------------------------------------------------------
 
 /** The slice of the WebAudio API the player uses (a fake in tests). */
-export type AmbienceContext = Pick<AudioContext, "currentTime" | "destination" | "createGain" | "createBuffer" | "createBufferSource">;
+export type AmbienceContext = Pick<AudioContext, "currentTime" | "destination" | "createGain" | "createBuffer" | "createBufferSource" | "createBiquadFilter">;
 
 interface Voice {
   readonly gain: GainNode;
-  readonly source: AudioBufferSourceNode;
+  readonly sources: AudioBufferSourceNode[];
+  readonly extra: AudioNode[];
 }
 
 function rampTo(g: GainNode, value: number, now: number, durS: number): void {
@@ -336,20 +405,43 @@ function rampTo(g: GainNode, value: number, now: number, durS: number): void {
   p.linearRampToValueAtTime(value, now + durS);
 }
 
+/** What the player asks the clip loader (fakes in tests). */
+export interface AmbienceClips {
+  /** Starts loading (once; called when a context first runs). */
+  load(c: AmbienceContext): void;
+  /** Every ambience clip has settled (loaded or failed). Called per frame: no allocation. */
+  settled(): boolean;
+  get(id: string): { buffer: AudioBuffer; loopStart: number; loopEnd: number } | null;
+}
+const defaultClips: AmbienceClips = {
+  load: (c) => void loadClips(c as unknown as BaseAudioContext, AMBIENCE_CLIP_IDS),
+  settled: () => clipsSettled(AMBIENCE_CLIP_IDS),
+  get: getClip,
+};
+
 /**
- * Plays the ambience for the stage it is given each frame. `getContext` defaults to the shared SFX
- * context (unlocked by the HUD's first touch/click); `getHidden` to `document.hidden`, and a
- * `visibilitychange` listener ducks the bus at once (rendering stops while hidden, so `update` would
- * not run). `dispose()` fades out and stops everything (scene shutdown).
+ * Plays the ambience for the stage it is given each frame. `getContext` defaults to the shared SFX context (unlocked by
+ * the HUD's first touch/click); `getHidden` to `document.hidden`, and a `visibilitychange` listener ducks the output at
+ * once (rendering stops while hidden, so `update` would not run). `getBus` is Story 9.8's ambience bus (it applies the
+ * player's Ambience volume). `dispose()` stops everything (scene shutdown).
+ *
+ * Story 9.8: two sets of voices on one duck node. The procedural loops (`synthAmbienceSteps`, prewarmed) start first and
+ * stay the fallback; once the recordings have settled, the clip voices are built once (stage loops + the two rain beds)
+ * and the player crossfades onto them over `AMBIENCE_CROSSFADE_S`. A loop whose recordings failed keeps its procedural
+ * voice; a failed rain bed is simply absent. Per frame: the pure step, one settled check, integer compares.
  */
 export class AmbiencePlayer {
   private readonly state = createAmbienceState();
   private ctx: AmbienceContext | null = null;
+  /** The hide/show duck (0 / `duckOn`), into the ambience bus. */
   private bus: GainNode | null = null;
-  /** Story 10.1 (B8): the player's Ambience volume, after the bus (the bus keeps its own hide / show ramps). */
-  private vol: GainNode | null = null;
-  private unsubVolume: (() => void) | null = null;
+  private duckOn = 1;
   private readonly voices = new Map<AmbienceLoopId, Voice>();
+  /** Story 9.8: the recordings' voices, built once when the clips settle. */
+  private readonly clipVoices = new Map<AmbienceLoopId, Voice>();
+  private readonly rainVoices = new Map<RainBed, Voice>();
+  private clipsBuilt = false;
+  private loadAsked = false;
   private lastStage = 1;
   private lastStyle = -1;
   private readonly onVisibility = (): void => this.update(this.lastStage, this.lastStyle);
@@ -360,6 +452,8 @@ export class AmbiencePlayer {
     private readonly getContext: () => AmbienceContext | null = audioContextIfRunning,
     private readonly getHidden: () => boolean = () => typeof document !== "undefined" && document.hidden,
     private readonly doc: Pick<Document, "addEventListener" | "removeEventListener"> | null = typeof document !== "undefined" ? document : null,
+    private readonly clips: AmbienceClips = defaultClips,
+    private readonly getBus: () => AudioNode | null = () => getBuses()?.ambience ?? null,
   ) {
     this.doc?.addEventListener("visibilitychange", this.onVisibility);
   }
@@ -367,6 +461,11 @@ export class AmbiencePlayer {
   /** The loop that is playing or fading in (tests, browser checks). */
   get playing(): AmbienceLoopId | null {
     return this.state.playing;
+  }
+
+  /** True once the recordings play (tests, browser checks). */
+  get onRecordings(): boolean {
+    return this.clipsBuilt && this.clipVoices.size > 0;
   }
 
   /** Once per frame: the decay stage and (Story 6.4) the Collapse style (`collapseStyleAt`, −1 below stage 5). */
@@ -378,7 +477,16 @@ export class AmbiencePlayer {
     // are ready the ambience simply waits (like before the first gesture).
     const ready = ambienceLoopsReady();
     if (!ready && c !== null) prewarmAmbience();
-    const action = ambienceStep(this.state, stage, c !== null && ready, this.getHidden(), collapseStyle);
+    if (c !== null && !this.loadAsked) {
+      this.loadAsked = true;
+      this.clips.load(c); // Story 9.8: the recordings load after the game starts (never in the first-load budget)
+    }
+    let action = ambienceStep(this.state, stage, c !== null && ready, this.getHidden(), collapseStyle);
+    // Story 9.8: the recordings arrived after the procedural loops started: move onto them once (a crossfade).
+    if (action === "none" && this.ctx !== null && !this.clipsBuilt && !this.state.muted && this.state.playing !== null && this.clips.settled()) {
+      this.buildClips(this.ctx);
+      action = "crossfade";
+    }
     if (action === "none" || c === null) return;
     if (this.ctx === null) this.build(c);
     const now = c.currentTime;
@@ -388,26 +496,31 @@ export class AmbiencePlayer {
         rampTo(bus, 0, now, AMBIENCE_HIDE_FADE_S);
         return;
       case "unmute":
-        rampTo(bus, AMBIENCE_GAIN, now, AMBIENCE_HIDE_FADE_S);
+        rampTo(bus, this.duckOn, now, AMBIENCE_HIDE_FADE_S);
         return;
       default:
-        // start (fade in from silence) or crossfade: the wanted loop up, every other one down.
-        for (const [id, v] of this.voices) rampTo(v.gain, id === this.state.playing ? 1 : 0, now, AMBIENCE_CROSSFADE_S);
+        this.fadeTo(now);
     }
+  }
+
+  /** Start (fade in from silence) or crossfade: the wanted loop's voice (recording, else procedural) and rain bed up, every other one down. */
+  private fadeTo(now: number): void {
+    const want = this.state.playing;
+    const clip = want !== null ? this.clipVoices.get(want) : undefined;
+    for (const [id, v] of this.voices) rampTo(v.gain, id === want && clip === undefined ? 1 : 0, now, AMBIENCE_CROSSFADE_S);
+    for (const [id, v] of this.clipVoices) rampTo(v.gain, id === want ? 1 : 0, now, AMBIENCE_CROSSFADE_S);
+    const rain = want !== null && this.clipsBuilt ? rainForLoop(want) : null;
+    for (const [bed, v] of this.rainVoices) rampTo(v.gain, bed === rain ? 1 : 0, now, AMBIENCE_CROSSFADE_S);
   }
 
   private build(c: AmbienceContext): void {
     this.ctx = c;
     const bus = c.createGain();
-    bus.gain.value = AMBIENCE_GAIN;
-    const vol = c.createGain();
-    vol.gain.value = ambienceVolumeGain(getSettings().ambienceVolume);
-    bus.connect(vol);
-    vol.connect(c.destination);
-    this.vol = vol;
-    this.unsubVolume = subscribeSettings((s) => {
-      if (this.vol) this.vol.gain.value = ambienceVolumeGain(s.ambienceVolume);
-    });
+    const out = this.getBus();
+    // Story 9.8: the ambience bus applies the level and the player's volume; without it (tests), the old level.
+    this.duckOn = out ? 1 : AMBIENCE_GAIN;
+    bus.gain.value = this.duckOn;
+    bus.connect(out ?? c.destination);
     this.bus = bus;
     this.nodesCreated++;
     for (const id of AMBIENCE_LOOPS) {
@@ -421,27 +534,83 @@ export class AmbiencePlayer {
       gain.gain.value = 0;
       source.connect(gain).connect(bus);
       source.start();
-      this.voices.set(id, { gain, source });
+      this.voices.set(id, { gain, sources: [source], extra: [] });
       this.nodesCreated += 2;
+    }
+    if (this.clips.settled()) this.buildClips(c); // the recordings were already there (a second run, a restart)
+  }
+
+  /** Story 9.8: the clip voices, once: each loop whose recordings all loaded, and each loaded rain bed. */
+  private buildClips(c: AmbienceContext): void {
+    this.clipsBuilt = true;
+    const bus = this.bus as GainNode;
+    const looping = (src: { buffer: AudioBuffer; loopStart: number; loopEnd: number }, into: AudioNode): AudioBufferSourceNode => {
+      const s = c.createBufferSource();
+      s.buffer = src.buffer;
+      s.loop = true;
+      s.loopStart = src.loopStart;
+      s.loopEnd = src.loopEnd;
+      s.connect(into);
+      s.start(0, src.loopStart);
+      this.nodesCreated++;
+      return s;
+    };
+    for (const id of AMBIENCE_LOOPS) {
+      const spec = AMBIENCE_CLIP_PARTS[id];
+      const loaded = spec.parts.map(([clip]) => this.clips.get(clip));
+      if (loaded.some((x) => x === null)) continue; // a recording failed: this loop keeps its procedural voice
+      const gain = c.createGain();
+      gain.gain.value = 0;
+      gain.connect(bus);
+      const lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = spec.lowpassHz;
+      lp.connect(gain);
+      const extra: AudioNode[] = [lp];
+      const sources = spec.parts.map(([, partGain], i) => {
+        const pg = c.createGain();
+        pg.gain.value = partGain * AMBIENCE_CLIP_GAIN;
+        pg.connect(lp);
+        extra.push(pg);
+        this.nodesCreated++;
+        return looping(loaded[i] as { buffer: AudioBuffer; loopStart: number; loopEnd: number }, pg);
+      });
+      this.nodesCreated += 2;
+      this.clipVoices.set(id, { gain, sources, extra });
+    }
+    for (const bed of RAIN_BEDS) {
+      const [clip, bedGain] = RAIN_CLIPS[bed];
+      const src = this.clips.get(clip);
+      if (!src) continue; // a failed rain bed is simply absent
+      const gain = c.createGain();
+      gain.gain.value = 0;
+      gain.connect(bus);
+      const pg = c.createGain();
+      pg.gain.value = bedGain * AMBIENCE_CLIP_GAIN;
+      pg.connect(gain);
+      this.nodesCreated += 2;
+      this.rainVoices.set(bed, { gain, sources: [looping(src, pg)], extra: [pg] });
     }
   }
 
   /** Review L: stops the sources and disconnects every node (scene shutdown, restart). */
   dispose(): void {
     this.doc?.removeEventListener("visibilitychange", this.onVisibility);
-    for (const v of this.voices.values()) {
-      v.source.stop();
-      v.source.disconnect();
-      v.gain.disconnect();
+    for (const set of [this.voices, this.clipVoices, this.rainVoices] as Map<unknown, Voice>[]) {
+      for (const v of set.values()) {
+        for (const s of v.sources) {
+          s.stop();
+          s.disconnect();
+        }
+        for (const n of v.extra) n.disconnect();
+        v.gain.disconnect();
+      }
+      set.clear();
     }
     this.bus?.disconnect();
-    this.vol?.disconnect();
-    this.unsubVolume?.();
-    this.unsubVolume = null;
-    this.vol = null;
-    this.voices.clear();
     this.ctx = null;
     this.bus = null;
+    this.clipsBuilt = false;
     this.state.playing = null;
     this.state.muted = false;
   }
