@@ -276,6 +276,22 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     expect(zv.shownRecently(id)).toBe(false); // gone for 5 frames: the slot holds a stale zombie
   });
 
+  it("re-review RR1-H1: shownRecently holds after killed() hid the image (FxView runs it first) and for a fog-hidden zombie", () => {
+    allReady();
+    const { fs } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const a = world("walker");
+    zv.update(a.w, 1);
+    expect(zv.killed(a.id)).not.toBe(null); // its death plays and its body image is hidden now
+    expect(zv.drawn(a.id)).toBe(false);
+    expect(zv.shownRecently(a.id)).toBe(true); // the same frame: the fall sound still plays
+    const b = world("runner");
+    zv.fog = { visibility: () => 0 }; // in the dark: drawn, but not shown
+    zv.update(b.w, 1);
+    expect(zv.drawn(b.id)).toBe(false);
+    expect(zv.shownRecently(b.id)).toBe(true); // heard in the dark
+  });
+
   it("review N2: a zombie killed mid-strike starts its death from the strike picture", () => {
     allReady();
     const { fs, time } = scene();
