@@ -251,9 +251,23 @@ const shot = (id: string, subHz: number, subG: number, wet = 0.3) => (c: Ctx, o:
   clip(c, s, id, t, { rate: jit(0.035), gain: jit(0.12) });
   sub(c, s, t, subHz * jit(0.05), subG);
 };
-const reloadOne = (id: string, dur: number) => (c: Ctx, o: AudioNode, t: number): void => {
-  clip(c, street(c, o, t, 3.2, 0.12 * 0.35), id, t, { rate: jit(0.03), dur });
+const RELOAD_OPTS: ClipOpts = { rate: 1, dur: 0 };
+/**
+ * Story 9.10 review M3: a one-clip reload ends exactly at the weapon's reload time (`durS`), so its last sound (the mag
+ * seated, the bolt closed) is the moment the weapon is ready: a longer clip is cut there, a shorter one starts late.
+ */
+const reloadOne = (id: string, echoS: number, wet: number) => (c: Ctx, o: AudioNode, t: number, a: CueArgs): void => {
+  const L = getClip(id);
+  if (!L) return;
+  const rate = jit(0.03);
+  const len = (L.loopEnd - L.loopStart) / rate;
+  const durS = a.durS > 0 ? a.durS : len;
+  RELOAD_OPTS.rate = rate;
+  RELOAD_OPTS.dur = Math.min(len, durS);
+  const at = t + Math.max(0, durS - len);
+  clip(c, street(c, o, at, echoS, wet), id, at, RELOAD_OPTS);
 };
+
 /** Story 9.10: a reload played once per round loaded, spread over the reload time (R1 page: 6 shells / 4 rounds). */
 const perRound = (id: string, startS: number, clipS: number) => (c: Ctx, o: AudioNode, t: number, a: CueArgs): void => {
   const n = Math.max(1, a.rounds);
@@ -282,13 +296,13 @@ export const CUES: Readonly<Record<string, Cue>> = {
   fx_molotov_smash: { type: "throw", clips: ["w_molotov_land_a", "w_molotov_land_b", "w_flame"], gain: 0.9317, holdS: hold(1.5), play: (c, o, t) => { clip(c, o, rnd() < 0.5 ? "w_molotov_land_a" : "w_molotov_land_b", t, { rate: jit(0.04) }); clip(c, o, "w_flame", t + 0.05, { gain: 0.4, dur: 1.4, fade: 0.6, lp: 2500 }); } },
   fx_explosion: { type: "throw", clips: ["w_explosion"], gain: 1.1459, holdS: hold(1.6), play: (c, o, t) => { const s = street(c, o, t, 1.6, 0.35, 0.12, 0.35); clip(c, s, "w_explosion", t, { rate: jit(0.05) }); sub(c, s, t, 60, 0.5, 0.6); } },
   // reloads (one per weapon, lasting its reload; Shotgun / Grenade Launcher once per round)
-  reload_pistol: { type: "reload", clips: ["w_pistol_reload"], gain: 0.6251, holdS: (a) => a.durS, play: reloadOne("w_pistol_reload", 1.3) },
-  reload_smg: { type: "reload", clips: ["w_smg_reload"], gain: 0.6789, holdS: (a) => a.durS, play: reloadOne("w_smg_reload", 1.9) },
-  reload_hunting_rifle: { type: "reload", clips: ["w_rifle_reload"], gain: 0.6624, holdS: (a) => a.durS, play: reloadOne("w_rifle_reload", 2.6) },
-  reload_assault_rifle: { type: "reload", clips: ["w_ar_reload"], gain: 0.6611, holdS: (a) => a.durS, play: reloadOne("w_ar_reload", 2.2) },
+  reload_pistol: { type: "reload", clips: ["w_pistol_reload"], gain: 0.6251, holdS: (a) => a.durS, play: reloadOne("w_pistol_reload", 3.2, 0.12 * 0.35) },
+  reload_smg: { type: "reload", clips: ["w_smg_reload"], gain: 0.6789, holdS: (a) => a.durS, play: reloadOne("w_smg_reload", 3.2, 0.12 * 0.35) },
+  reload_hunting_rifle: { type: "reload", clips: ["w_rifle_reload"], gain: 0.6624, holdS: (a) => a.durS, play: reloadOne("w_rifle_reload", 3.2, 0.12 * 0.35) },
+  reload_assault_rifle: { type: "reload", clips: ["w_ar_reload"], gain: 0.6611, holdS: (a) => a.durS, play: reloadOne("w_ar_reload", 3.2, 0.12 * 0.35) },
   reload_shotgun: { type: "reload", clips: ["w_shotgun_reload"], gain: 0.6041, holdS: (a) => a.durS, play: perRound("w_shotgun_reload", 0.1, 0.36) },
   reload_grenade_launcher: { type: "reload", clips: ["w_gl_reload"], gain: 0.6128, holdS: (a) => a.durS, play: perRound("w_gl_reload", 0.2, 0.6) },
-  reload_flamethrower: { type: "reload", clips: ["w_flame_reload"], gain: 0.8779, holdS: (a) => a.durS, play: (c, o, t) => void clip(c, street(c, o, t, 3, 0.1 * 0.35), "w_flame_reload", t, { rate: jit(0.03), dur: 2.5 }) },
+  reload_flamethrower: { type: "reload", clips: ["w_flame_reload"], gain: 0.8779, holdS: (a) => a.durS, play: reloadOne("w_flame_reload", 3, 0.1 * 0.35) },
   reload_gas_torch: { type: "reload", clips: ["w_flame_reload", "w_grenade_throw"], gain: 0.5693, holdS: (a) => a.durS, play: (c, o, t) => { clip(c, o, "w_flame_reload", t, { rate: 1.3, dur: 1.6, fade: 0.2, hp: 1200 }); clip(c, o, "w_grenade_throw", t + 1.9, { rate: 1.2 }); clip(c, o, "w_grenade_throw", t + 2.5, { rate: 1.35, gain: 0.8 }); } },
   // zombies
   zombie_walker_groan: { type: "walker", clips: ["z_walker_a", "z_walker_b"], gain: 0.3062 * 1.6, holdS: hold(1.6), play: (c, o, t) => { const r = rnd(); clip(c, o, r < 0.5 ? "z_walker_a" : "z_walker_b", t, { rate: 0.8 + rnd() * 0.4, offset: rnd() * 0.15, lp: 2600 }); } },

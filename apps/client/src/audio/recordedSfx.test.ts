@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { loadBalance } from "@topdown/shared";
 import { CLIP_URLS } from "./clipUrls";
 import { loadClips, resetClipsForTests } from "./clipLoader";
 import {
@@ -21,7 +22,7 @@ import {
 
 /** Story 9.10: the picked recordings as game cues: fallback, voice limits, positional rule, per-round reloads, variants. */
 
-type Node = { kind: string; to: unknown[]; buffer: { id?: string } | null; startAt: number; [k: string]: unknown };
+type Node = { kind: string; to: unknown[]; buffer: { id?: string } | null; startAt: number; stopAt: number; [k: string]: unknown };
 function param() {
   const p: Record<string, unknown> = { value: 0 };
   for (const m of ["setValueAtTime", "linearRampToValueAtTime", "exponentialRampToValueAtTime", "setTargetAtTime", "cancelScheduledValues"]) p[m] = () => p;
@@ -31,11 +32,11 @@ function fakeContext() {
   const nodes: Node[] = [];
   const make = (kind: string) => (): Node => {
     const n: Node = {
-      kind, to: [], buffer: null, startAt: -1, gain: param(), frequency: param(), pan: param(), playbackRate: param(), delayTime: param(), type: "", loop: false,
+      kind, to: [], buffer: null, startAt: -1, stopAt: -1, gain: param(), frequency: param(), pan: param(), playbackRate: param(), delayTime: param(), type: "", loop: false,
       connect(t: unknown) { (this.to as unknown[]).push(t); return t; },
       disconnect() {},
       start(at = 0) { this.startAt = at; },
-      stop() {},
+      stop(at = 0) { this.stopAt = at; },
     };
     nodes.push(n);
     return n;
@@ -51,7 +52,7 @@ function fakeContext() {
 const sourcesOf = (nodes: Node[], since: number) => nodes.slice(since).filter((n) => n.kind === "source");
 const bus = { kind: "sfxBus", to: [] } as unknown as AudioNode;
 
-async function loadAll(except: string[] = []) {
+async function loadAll(except: string[] = [], seconds: Record<string, number> = {}) {
   await loadClips({} as BaseAudioContext, RECORDED_CLIP_IDS, {
     fetch: async (url) => {
       const id = [...CLIP_URLS].find(([, u]) => u === url)?.[0] ?? "";
@@ -59,6 +60,11 @@ async function loadAll(except: string[] = []) {
     },
     decode: async (data) => {
       const id = new TextDecoder().decode(data);
+      const len = seconds[id];
+      if (len !== undefined) {
+        const pcm = new Float32Array(Math.round(len * 100)).fill(0.5); // no padding: loopStart 0, loopEnd = len
+        return { id, duration: len, length: pcm.length, sampleRate: 100, getChannelData: () => pcm } as unknown as AudioBuffer;
+      }
       return { id, duration: 2, length: 4, sampleRate: 2, getChannelData: () => new Float32Array([0, 0.4, 0.3, 0]) } as unknown as AudioBuffer;
     },
   });
@@ -183,5 +189,27 @@ describe("recorded cues", () => {
     expect(sourcesOf(f.nodes, 0).map((n) => n.buffer?.id)).toEqual(["z_brute_windup"]);
     expect(CUES.zombie_brute_windup!.holdS({ durS: 0.5, rounds: 0, variant: 0 })).toBe(0.5);
     expect(CUES.boss_slam_telegraph!.holdS({ durS: 1.2, rounds: 0, variant: 0 })).toBe(1.2);
+  });
+
+  it("review M3: a one-clip reload ends exactly at the weapon's reload time (longer clips cut, shorter ones start late)", async () => {
+    const f = fakeContext();
+    // the shipped clips' lengths (clips.json)
+    const clips: Record<string, [string, number]> = {
+      pistol: ["w_pistol_reload", 1.4], smg: ["w_smg_reload", 2.0], hunting_rifle: ["w_rifle_reload", 1.13], assault_rifle: ["w_ar_reload", 1.39], flamethrower: ["w_flame_reload", 1.22],
+    };
+    await loadAll([], Object.fromEntries(Object.values(clips)));
+    const weapons = loadBalance().weapons as Record<string, { reloadS: number }>;
+    for (const [w, [id]] of Object.entries(clips)) {
+      const reloadS = (weapons[w] as { reloadS: number }).reloadS;
+      f.ctx.currentTime += 10;
+      const t0 = f.ctx.currentTime;
+      const since = f.nodes.length;
+      expect(playRecorded(f.ctx, bus, `reload_${w}`, 0, 1, reloadS, 0)).toBe(true);
+      const [src] = sourcesOf(f.nodes, since) as Node[];
+      expect(src?.buffer?.id).toBe(id);
+      const playS = (src as Node).stopAt - 0.02 - (src as Node).startAt; // clip() stops 20 ms after its fade
+      expect((src as Node).startAt + playS - t0, w).toBeCloseTo(reloadS, 6);
+      expect((src as Node).startAt).toBeGreaterThanOrEqual(t0);
+    }
   });
 });
