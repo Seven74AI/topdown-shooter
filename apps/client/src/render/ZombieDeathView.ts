@@ -25,7 +25,7 @@ export const FALL_DUST_DEPTH = 4.35;
  */
 /**
  * DE-P-A: a dead Spitter's last drool, a dark wet olive stain with no glow (dead acid: never the AC-N zone), growing
- * to 0.32 × 0.18 m from 0.4 s to 0.9 s just downrange of its head; it lies like the pieces (GL-A). Ground: with the blood.
+ * to 0.45 × 0.26 m from 0.4 s to 0.9 s just downrange of its head; it lies like the pieces (GL-A). Ground: with the blood.
  */
 export const DROOL = Object.freeze({ atS: 0.4, growMs: 500, w: 0.45, aspect: 0.57, alpha: 0.8, tint: 0x242816, ahead: 0.17, depth: 1.3 });
 export const FALL_DUST = Object.freeze({ n: 6, fan: 0.45, d0: 0.3, d1: 1.1, w0: 0.5, w1: 1.2, alpha: 0.42, inMs: 50, ms: 600, tint: 0x8a8580 });
