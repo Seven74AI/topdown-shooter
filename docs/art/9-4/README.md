@@ -12,7 +12,7 @@ Readability sheet 320–325 (`docs/playtests/milestone-1/readability-sheet.md`, 
 | 320 | DE-W-A, DE-R-A, DE-C-A, DE-P-A, DE-B-A | five types shot dead, 0.3 s: Walker folding, Runner pitching, Crawler going flat, Spitter (glow out) curling, Brute on its knees |
 | 321 | ZC-A, layer order | the same at 0.7 s: down, darkened, on their pools, under a living Walker and Crawler |
 | 322 | ZC-A | 1.5 s: the bodies have faded, the pools stay |
-| 323 | AT-W, AT-R, AT-C, AT-B, AN-A | a Walker, a Runner, a Crawler biting (strike held) and a Brute's blow |
+| 323 | AT-W, AT-R, AT-C, AT-B, AT-P, AN-A | a Walker, a Runner, a Crawler biting (strike held), a Brute's blow, and a Spitter's release after its own AI's real windup and spit (review H1) |
 | 324 | DE-X | a Bloater 4.5 s after it was shot: its empty skin in the bile (the gas cleared) |
 | 325 | DE-P-A, AT-P | a Spitter dying (glow out, folding, 0.2 s) beside one winding up |
 
