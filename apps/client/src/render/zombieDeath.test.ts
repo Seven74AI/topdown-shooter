@@ -66,9 +66,12 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
     for (let i = 0; i < 4; i++) expect(dv.start(i, start("walker", 4 + i, 4), 1000)).toBe(true); // far from the centre (24, 16)
     dv.update(1016);
     expect(dv.playing).toBe(4);
-    expect(dv.start(10, start("walker", 2, 2), 1020)).toBe(false); // farther than all: vanishes as before
-    expect(dv.start(11, start("walker", 24, 16), 1020)).toBe(true); // at the centre: replaces the farthest
-    dv.update(1036);
+    // review L2: all four still falling: none is cut, the new kill vanishes with its blood as before
+    expect(dv.start(12, start("walker", 24, 16), 1300)).toBe(false);
+    dv.update(1000 + 750); // all four on the ground now (Walker 0.7 s)
+    expect(dv.start(10, start("walker", 2, 2), 1750)).toBe(false); // farther than all: vanishes as before
+    expect(dv.start(11, start("walker", 24, 16), 1750)).toBe(true); // at the centre: takes the farthest one down
+    dv.update(1766);
     expect(dv.playing).toBe(4);
     const xs = shown(fs, DYING_DEPTH).map((o) => Math.round(o.x));
     expect(xs).toContain(24);

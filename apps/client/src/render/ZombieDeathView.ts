@@ -3,7 +3,7 @@ import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { charReady, needSheet } from "./city/charactersAtlas";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { ANIM_FRAMES, animFrame, animSheetOf } from "./city/zombieAnimFrames";
-import { BRUTE_DUST_S, SKIN_AT_S, SKIN_FRAME, SKIN_IN_S, SKIN_THROW_M, deathAt, newSample } from "./zombieAnimPlan";
+import { BRUTE_DUST_S, DEATH_S, SKIN_AT_S, SKIN_FRAME, SKIN_IN_S, SKIN_THROW_M, deathAt, newSample } from "./zombieAnimPlan";
 
 /** Story 9.4 (layer order, page): a dying body is drawn under every living zombie (the Crawler, lowest, is 4.5). */
 export const DYING_DEPTH = 4.4;
@@ -181,10 +181,12 @@ export class ZombieDeathView {
       }
     }
     if (e < 0) {
-      // full: the farthest from the camera's centre gives way to a nearer one (CAP-A, nearest first)
+      // full (CAP-A, nearest first): a nearer kill takes the entry of the farthest body already on the ground; a body
+      // still falling is never cut (review L2): with none down, the new kill vanishes with its blood as before
       let far = -1;
       let farD = (d.x - cx) * (d.x - cx) + (d.y - cy) * (d.y - cy);
       for (let k = 0; k < this.n; k++) {
+        if ((nowMs - (this.since[k] as number)) / 1000 < (DEATH_S[ZOMBIE_TYPES[this.typeIx[k] as number] as ZombieTypeId] as number)) continue;
         const dd = ((this.x[k] as number) - cx) ** 2 + ((this.y[k] as number) - cy) ** 2;
         if (dd > farD) {
           farD = dd;
