@@ -357,3 +357,73 @@ Left as the review said: the tile seams from the approved `mat.ts`, the visual c
 | R1-L1 + nit | d5fc0fd | `HeliWet` (keyed on stage × wave: endless rotates the Collapse style per wave), no closure per frame; the members moved above `updateDarkness`'s doc comment | `heliWet.test.ts` (waves 10 / 11 / 15 at stage 5, Rain off, reset) |
 
 The deadline-bound option (B) was tried first and dropped: at 4× the base + composite work (~1 s) cannot fit in 0.5 s, so it made one 0.5–0.85 s frame (longer than master's) and still showed the solids 0.8–1.5 s late; A shows them in the change frame with no frame longer than master's.
+
+### Re-review 2 (narrow, last round under the cap)
+
+**Reviewer:** the re-review 1 session, 2026-12-05. **Tree:** `rereview-9-2` = re-review 1 + `story-9-2` cc771a2 + origin/master 713255d. The only conflict was this file: both the builder's fix table and my re-review 1 kept. **Scope:** 86a0622 (R1-M1 + the composite cut), d5fc0fd (R1-L1 + nit), d7fbc5c (docs).
+
+**Verdict: APPROVE.** R1-M1 and R1-L1 are fixed. Two lows are left, neither a merge blocker; both are small enough for the main session's own check or for `deferred-work.md`.
+
+#### Findings
+
+**Low**
+
+- **R2-L1: at 4× the sliced stage change now costs more in total than master's, though no single frame is much longer.**
+  - The new overlay is drawn twice: once in the change frame (correct: the solids show), then again in the composite's one overlay step (`bakeTiles.ts compositeSteps`, the step after `drawImage(base)`).
+  - Measured (dev build, 844 × 390 DPR 2; frame times from rAF, quantised to the headless frame clock):
+
+    | | change frame | frames longer than ~1.8× typical afterwards | extra time after the change frame | new solids visible |
+    | --- | --- | --- | --- | --- |
+    | take, sliced, 1× (load 0.6–0.8) | 117–250 ms | 0–1 (100–133 ms) | 68–817 ms over 2–3 s | in the change frame |
+    | take, sliced, 4× (load 1.2–1.4) | 417–967 ms | 3–6 (150–700 ms) | 0.9–1.55 s over 6–9 s | in the change frame |
+    | master path (fallback look, same build), 1× (load 1.5) | 117–183 ms | 0 | 0–100 ms | — |
+    | master path, 4× (load 1.7–2.8) | 367–750 ms | 0–1 (150 ms) | 34–134 ms | — |
+
+    - The longest slice is the composite's overlay step: 11–83 ms at 1×, 49–374 ms at 4×.
+    - The upload frame alone: 12–16 ms at 1×, 65–105 ms at 4×. I did not see the builder's 457 ms upload outlier.
+    - The master path draws today's lighter look, so its change frame is a slight underestimate of a one-shot take bake.
+  - At 1× this is fine (at most one extra ~0.1 s frame, at a build start with no zombies). At 4× a slow phone gets the change-frame hitch plus a few 0.2–0.7 s frames during the next 6–9 s of the build phase.
+  - **Cheapest cut (~15–25 lines):**
+    - In the change frame, draw the new overlay into a transparent overlay layer canvas (+10.8 MB, allocated with the back buffer).
+    - Composite that layer onto the tile, and have `compositeSteps` `drawImage` the same layer instead of running the overlay again.
+    - This removes the second overlay draw and its raster: the 49–374 ms step becomes a ~10–30 ms `drawImage`.
+    - Pixels stay equal within rounding: source-over is associative. `drawOverlay` and the take's overlay set no other composite op; only `drawLightmap`/`drawGlow` do (`drawCity.ts:1294-1350`).
+  - Not needed before merge, in my view. Either do it now (the main session can check it: the diff plus the sliced = one-shot probe), or log it in `deferred-work.md` with an owner (Epic 13's slow-phone pass).
+- **R2-L2: an intermittent sliced ≠ one-shot pixel difference under Phaser's canvas renderer only. No deterministic repro yet (E8-A1: not "flaky" until there is one).**
+  - Setup: Chromium with `--disable-webgl --disable-3d-apis` (`renderType` 1; the composite runs in one step there, as built).
+  - Probe: the first sliced change of a run (stage 1→2) left `t.canvas` differing from a forced one-shot bake.
+    - It happened in 5 of 9 probe runs: about 50 k bytes, mean 0.08, max 147/255.
+    - It was always in the same box, x 2.4–45.5 m by y 9.9–22.1 m (the main street band).
+    - After my `invalidateBake()` probe sequence (with a sleep/wake and an artificial 5→4→5) it happened every time, with 166–316 k bytes over the whole map.
+  - It did not happen:
+    - under WebGL (6 runs, ≤ 57 bytes ≤ 2/255);
+    - in a standalone script doing the same stage change (0 of 4);
+    - in a forward 2→3→4 → invalidate → 5 sequence or the 5→4→5 one (3 runs each, both renderers: 0 bytes).
+  - One-shot vs one-shot is always identical, and nothing in the bake reads the clock (`lampOutAt` is not used by the bake).
+  - Cosmetic, and the canvas fallback is rare (no-WebGL devices), so low. It needs a repro before anyone calls it flaky: log it in `deferred-work.md`. My probe is `edge2.cjs` (canvas arg); it is not committed, but its steps are above.
+
+**Note (cosmetic, by design):** the old base stays under the new overlay until the ground lands (2–3 s at 1×, 6–9 s at 4×). The cars move at once, but their Panic skid marks, the caved roofs and the breaches arrive with the ground, and the skids point at the old car spots until then. Nothing that stopped being solid stays drawn: see below.
+
+#### Checks (E8-A3: claims vs the diff)
+
+| Claim | Check |
+| --- | --- |
+| Change frame = the old base + the new overlay, light, dynamic parts, upload | `CityView.ts startSlicedBake`: `drawLights(cs)`, `compositeSteps` run to the end per tile, `finishStage` (`tex.refresh`, blinkers, flicker, police lines, fires), `shownKey = key`, then the job. `showStage` = `drawLights` + `bakeTiles` + `finishStage` (same work as before the refactor). |
+| Every new collider visible from its first solid frame | **Collider diff per stage on 4 seeds:** every added collider is a car moved into the road, a police barrier/line, sandbags, `dumpster_alley_3`, rubble alleys/piles. All are drawn by the overlay; none is a take-base building (`HEIGHT` names: shops, apartments, kiosk, diner, offices, warehouse, pumps, bus, parking wall), and none is in `map.stages` (which the take moves into the base). **Seen at 4×** (stills before / 2 frames after the change / done, camera on the west half): 1→2 the cars in the road and the lot's police line are on screen in the change frame; 3→4 `rubble_pile_1` is on screen in the change frame. **Seen at 1× under the canvas renderer:** the same. The builder's raster test checks the same thing per collider box (> 25 % of its pixels change). |
+| Reverse case: nothing gone but still drawn | Removed colliders (the cars that move, `parked_car_3`, `dumpster_alley_3` at stage 4) are all overlay-drawn, so they vanish in the change frame. The old base only keeps ground marks (skids, soot, as in the note), never a car or wall picture. Not a gameplay problem. |
+| Ground and composite sliced; one composite step under the canvas renderer; upload in its own frame | `stageSteps` (back buffer → swap → `drawLights` → `compositeSteps` yielded per op, whole under `Phaser.CANVAS`); `uploadKey` set when the job ends, refreshed first thing the next `update`, and only if `uploadKey === shownKey`. `invalidateBake` clears `uploadKey` / `pendingScene`. |
+| Sliced = one-shot pixels | WebGL: ≤ 57 of 7.5 M bytes, ≤ 2/255. Covered: stage 2, a job replaced mid-way (3 → 4), after sleep/wake, after `invalidateBake` mid-job, after a real `WEBGL_lose_context` lose/restore (0 bytes), after a scene restart mid-job. Canvas renderer: R2-L2. |
+| `HeliWet` keyed on stage × wave, reset per run, no closure per frame | `heliWet.ts` (key `stage × 100 000 + wave`), `GameScene.ts` module-level `heliRainLevel` / `isAshFall`, `heliRain.reset()` in `create`. **Probe on a real Downtown world at stage 5** (seed 11): waves 10 ash → no beam, 11 flood → beam, 14 ash → no beam, 15 flood → beam; Rain off → never. `heliWet.test.ts` green. The nit: the members now sit above `updateDarkness`'s doc comment. |
+
+#### Tests and checks run (4 cores)
+
+- `npx vitest run` on `heliWet`, `slicedBake`, `downtownTake.raster`, `bakeTiles`, `cityLook`, `heliLayers`, `noUnregisteredTextures`: **7 files, 26 tests passed**.
+- `npm run typecheck` on the merged tree: green.
+- Browser: Playwright Chromium, dev server on my own port 5399 with `/api` proxied to a dead port, stopped by PID; WebGL and canvas renderers; probe scripts in my scratchpad, not committed.
+
+#### Not verified
+
+- No phone, GPU or iOS.
+- Timings are SwiftShader in a dev build, not a release build.
+- R2-L2's cause.
+- Online (two-client) stage changes.
