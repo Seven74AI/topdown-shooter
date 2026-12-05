@@ -43,7 +43,7 @@ try {
 /** The init script: `failFirst` texture creations throw (Infinity = all), and every getImageData call is sized. */
 const inject = (failFirst: number): string => `(() => {
   Error.stackTraceLimit = 60; // texImage2D sits ~12 calls under makeTexture
-  const s = (window.__tex13 = { failFirst: ${failFirst === Infinity ? "Infinity" : failFirst}, thrown: 0, bigReads: [], probeReads: 0 });
+  const s = (window.__tex13 = { failFirst: ${failFirst === Infinity ? "Infinity" : failFirst}, thrown: 0, sizes: [], bigReads: [], probeReads: 0 });
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!C) continue;
     const orig = C.prototype.texImage2D;
@@ -51,6 +51,7 @@ const inject = (failFirst: number): string => `(() => {
       const src = a[a.length - 1];
       if (src instanceof HTMLCanvasElement && src.width * src.height > 1 && s.thrown < s.failFirst && (new Error().stack || "").includes("makeTexture")) {
         s.thrown++;
+        s.sizes.push(src.width + "x" + src.height); // which failure, in order (its note names w and h)
         throw new DOMException("injected: the 13.1 spike's texture fault", "InvalidStateError");
       }
       return orig.apply(this, a);
@@ -74,10 +75,12 @@ interface Seen {
   alive: number;
   fps: number;
   thrown: number;
+  sizes: string[];
   bigReads: string[];
   probeReads: number;
   withCopy: string[];
   notes: string[];
+  otherLines: number;
   genNotes: string[];
   quality: Record<string, unknown>;
   placeholders: number;
@@ -104,11 +107,13 @@ const SEEN = `(async () => {
     alive: p.alive,
     fps: p.fps,
     thrown: window.__tex13.thrown,
+    sizes: window.__tex13.sizes,
     bigReads: window.__tex13.bigReads,
     probeReads: window.__tex13.probeReads,
     withCopy: keys.filter((k) => "imageData" in tex[k] && tex[k].source[0] && tex[k].source[0].isCanvas),
     notes: lines.filter((l) => l.includes(" note texture_failed ")),
     genNotes: lines.filter((l) => l.includes(" note texture_gen_failed ")),
+    otherLines: lines.filter((l) => !l.includes(" note texture_failed ")).length,
     quality: rep.collectDevice().quality,
     placeholders: keys.filter((k) => tex[k].source[0] && tex[k].source[0].image.width === 1 && tex[k].source[0].image.height === 1 && tex[k].get("__BASE").cutWidth > 1).length,
   };
@@ -206,7 +211,14 @@ describe.skipIf(!pw)("Story 13.10a: a failed texture never blacks out the game (
     expect(seen.hudActive).toBe(true);
     expect(seen.alive).toBeGreaterThan(0);
     expect(seen.thrown).toBeGreaterThan(40); // liveness: the code-drawn textures really failed (two tries each)
-    expect(seen.notes.length).toBe(seen.thrown);
+    // the client log keeps its last 200 lines (Story 10.6): with more failures than that, the oldest notes roll out
+    // (Story 9.5's gore sheets took the count past 200); the quality counter below still counts every one. The notes
+    // kept are the newest failures, one each, in order: their sizes are the last thrown ones (review L2: a missing or
+    // an extra note shifts them; the count alone held whenever the log was full)
+    const noteSizes = seen.notes.map((l) => /w=(\d+) h=(\d+)/.exec(l)?.slice(1, 3).join("x") ?? "?");
+    expect(noteSizes).toEqual(seen.sizes.slice(seen.sizes.length - noteSizes.length));
+    expect(new Set(seen.sizes).size, "liveness: the sizes tell the failures apart").toBeGreaterThan(5);
+    expect(seen.notes.length).toBe(Math.min(seen.thrown, 200 - seen.otherLines));
     expect(seen.quality.textureFailures).toBe(seen.thrown);
     expect(seen.placeholders).toBeGreaterThan(20);
     expect(seen.notes.every((l) => !/fallback=true/.test(l) || /attempt=2/.test(l))).toBe(true);

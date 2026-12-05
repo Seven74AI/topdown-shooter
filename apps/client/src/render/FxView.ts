@@ -84,8 +84,10 @@ export class FxView {
       this.photo = GunfireFx.create(this.scene, b, ZOMBIE_POOL_CAPACITY, fxLow());
       const p = this.photo;
       if (p) {
-        // Story 9.4: a dying body falls along its blood's direction
+        // Story 9.4: a dying body falls along its blood's direction; 9.5: gore's extra blood and the pieces' smears
         p.onKillDir = (id, dx, dy) => this.zombies.killDir(id, dx, dy);
+        this.zombies.deaths.goreBlood = (x, y, dx, dy, kind, r, gore) => p.goreBlood(x, y, dx, dy, kind, r, gore);
+        this.zombies.deaths.smear = (x, y, rot) => p.pieceSmear(x, y, rot);
       }
     }
   }
@@ -117,6 +119,8 @@ export class FxView {
   world: Readonly<World> | null = null;
   /** Story 9.3 (MF-A, review L1): whether a player is drawn from the pose pictures now (set by GameScene). */
   posing: (playerId: string) => boolean = () => false;
+  /** Story 9.5 review L1: online, whether a body circle is inside a live fire (molotov zone, street fire); null offline. */
+  fireAt: ((x: number, y: number, r: number) => boolean) | null = null;
   /** Story 5.2 review M1: Chainsaw cuts flash the zombies in the arc and play the hit sound (no zombie.hit). */
   private readonly sawFx = new ChainsawCutFx(
     ZOMBIE_POOL_CAPACITY,
@@ -158,10 +162,22 @@ export class FxView {
         playSfx("zombie_hit");
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         break;
-      case "zombie.killed":
-        this.zombies.killed(e.zombieId); // Story 9.4: its death animation (before its blood: the blood gives the direction)
-        this.splat(e.x, e.y);
+      case "zombie.killed": {
+        this.zombies.fireKill(e.zombieId, e.weapon, e.x, e.y, this.fireAt); // review L1: online fire kills have no name
+        const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): a burnt kill sheds no blood
+        this.zombies.killed(e.zombieId, e.weapon); // Story 9.4: its death animation (before its blood: the blood gives the direction)
+        if (!burnt) this.splat(e.x, e.y);
         this.puff(e.x, e.y);
+        break;
+      }
+      case "explosion.happened":
+        this.zombies.explosion(e.x, e.y, e.radiusM); // Story 9.5: its nameless kills burst apart
+        break;
+      case "bloater.burst":
+        this.zombies.explosion(e.x, e.y, this.bal?.zombies.types.bloater?.explodes?.blastRadiusM ?? 2.5);
+        break;
+      case "wave.ended":
+        this.photo?.waveEnded(); // Story 9.5 (DC-200): the blood stays until the wave ends
         break;
       case "player.damaged":
         // Story 9.4 (AN-A): the biting zombie strikes when its bite lands (client only)
@@ -264,10 +280,13 @@ export class FxView {
         playSfx("zombie_hit");
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         return true;
-      case "zombie.killed":
-        this.zombies.killed(e.zombieId); // Story 9.4: before the blood (it gives the death its direction)
-        p.killed(e.zombieId, e.x, e.y, e.weapon, this.world);
+      case "zombie.killed": {
+        this.zombies.fireKill(e.zombieId, e.weapon, e.x, e.y, this.fireAt); // review L1: online fire kills have no name
+        const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): the flame cauterises: no blood
+        this.zombies.killed(e.zombieId, e.weapon); // Story 9.4: before the blood (it gives the death its direction)
+        if (!burnt) p.killed(e.zombieId, e.x, e.y, e.weapon, this.world);
         return true;
+      }
       case "building.destroyed":
         p.destroyed(e.buildingId, e.buildingType, e.gx, e.gy, e.rot);
         playSfx("zombie_hit");

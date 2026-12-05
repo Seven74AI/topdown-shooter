@@ -38,8 +38,9 @@ function scene(keys: string[] = []) {
 function zombies() {
   const lit: [number, number, number][] = [];
   const plain: number[] = [];
-  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]), killed: () => {}, killDir: () => {}, strike: () => {} };
-  return { zv: zv as unknown as ZombieView, lit, plain };
+  const fireKills: [number, string, unknown][] = [];
+  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]), killed: () => null, killDir: () => {}, strike: () => {}, burnt: () => false, explosion: () => {}, fireKill: (id: number, w: string, _x: number, _y: number, at: unknown) => fireKills.push([id, w, at]), deaths: { goreBlood: null, smear: null } };
+  return { zv: zv as unknown as ZombieView, lit, plain, fireKills };
 }
 
 const gunfireFrames = (fs: { objects: FakeObject[] }) => fs.objects.filter((o) => o.texture === "fx_gunfire");
@@ -101,6 +102,18 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
     expect(fx.photo!.counts().dust).toBe(8);
   });
 
+  it("Story 9.5 review N2: a gore kill's drops in all match the page (saw 9, shotgun 8, blast 8, axe 6 + 3 stump); Blood only: shotgun 6, blast 8, axe 6", () => {
+    const drops = (kind: string, gore: boolean): number => {
+      const { fx } = fxView(["fx_gunfire"]);
+      fx.handle({ type: "zombie.killed", zombieId: 3, killerId: "me", x: 10, y: 10, weapon: "pistol" }); // the kill's own 6
+      fx.photo!.goreBlood(10, 10, 1, 0, kind, 0.35, gore);
+      fx.update(1);
+      return fx.photo!.counts().killDrops;
+    };
+    expect([drops("saw", true), drops("shotgun", true), drops("blast", true), drops("axe", true)]).toEqual([9, 8, 8, 9]);
+    expect([drops("saw", false), drops("shotgun", false), drops("blast", false), drops("axe", false)]).toEqual([9, 6, 8, 6]);
+  });
+
   it("HT-G: the lit flash with the hit's direction, an exit jet and 4 drops that stay 3 s", () => {
     const { fx, z } = fxView(["fx_gunfire"]);
     fx.handle({ type: "zombie.hit", zombieId: 4, x: 10, y: 10, dirX: 0, dirY: -1, damage: 5, weapon: "pistol", sourceId: "me" });
@@ -116,7 +129,17 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
     expect(fx.photo!.counts().hitDrops).toBe(0);
   });
 
-  it("BL-G: a kill after its hit (same frame) throws the pool downrange; a pool per kill, faded by 10 s", () => {
+  it("Story 9.5 review L1: every kill asks the zombie view for a fire kill first, with the scene's zone test (both looks)", () => {
+    for (const keys of [["fx_gunfire"], []]) {
+      const { fx, z } = fxView(keys);
+      const at = (): boolean => true;
+      fx.fireAt = at;
+      fx.handle({ type: "zombie.killed", zombieId: 4, killerId: null, x: 3, y: 4, weapon: "" });
+      expect(z.fireKills).toEqual([[4, "", at]]);
+    }
+  });
+
+  it("BL-G: a kill after its hit (same frame) throws the pool downrange; a pool per kill, kept until the wave ends (9.5 DC-200)", () => {
     const { fs, fx } = fxView(["fx_gunfire"]);
     fx.handle({ type: "zombie.hit", zombieId: 7, x: 10, y: 10, dirX: 1, dirY: 0, damage: 50, weapon: "pistol", sourceId: "me" });
     fx.handle({ type: "zombie.killed", zombieId: 7, killerId: "me", x: 10, y: 10, weapon: "pistol" });
@@ -127,8 +150,14 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
     expect(pool.x).toBeCloseTo(10.12, 5); // 0.12 m past the centre, downrange
     const c = fx.photo!.counts();
     expect([c.pools, c.gloss, c.killDrops, c.mist]).toEqual([1, 1, 6, 2 + 4]); // the hit's 2 jet puffs + the kill's 4 mist
-    fx.update(10_000);
-    expect(fx.photo!.counts().pools).toBe(0);
+    // Story 9.5 (DC-200): the blood stays until the wave ends (was: faded by 10 s), then fades out over 1 s
+    fx.update(60_000);
+    expect([fx.photo!.counts().pools, fx.photo!.counts().gloss, fx.photo!.counts().killDrops]).toEqual([1, 1, 6]);
+    fx.handle({ type: "wave.ended", number: 1 });
+    fx.update(500);
+    expect(fx.photo!.counts().pools).toBe(1);
+    fx.update(600);
+    expect([fx.photo!.counts().pools, fx.photo!.counts().gloss, fx.photo!.counts().killDrops]).toEqual([0, 0, 0]);
   });
 
   it("BL-G: a quiet Chainsaw kill takes the swing's direction (its swing comes after it); a trap kill a seeded turn", () => {

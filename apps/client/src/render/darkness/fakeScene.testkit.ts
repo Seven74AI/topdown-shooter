@@ -38,6 +38,11 @@ export class FakeObject {
     this.rotation = r;
     return this;
   }
+  flipY = false;
+  setFlipY(v: boolean): this {
+    this.flipY = v;
+    return this;
+  }
   setFrame(f: string): this {
     this.frame = f;
     return this;
