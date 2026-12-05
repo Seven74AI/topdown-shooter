@@ -8,7 +8,7 @@ import { DOWNTOWN_MAP, applyDecayStage, createWorld, loadBalance, type World } f
 import { burntCarsOf } from "./cityLook";
 import { MATERIAL_KEYS, makeMaterialTile, setMaterialCanvas, type Tile } from "./cityMaterials";
 import { downtownBase, downtownBaseKey, downtownOverlay, resetTakeCache, takeApplies } from "./downtownTake";
-import { drawLightmap, hasBurned, mapBounds, type CityScene } from "./drawCity";
+import { drawLightmap, drawOverlay, hasBurned, mapBounds, type CityScene } from "./drawCity";
 import { DOWNTOWN_DRESSING, MAP_PX_PER_M } from "./dressing";
 import type { AtlasCanvas } from "./spriteAtlas";
 
@@ -126,10 +126,34 @@ describe("Story 9.2 game-side fixes", () => {
       const w = worldAt(st);
       expect(w.decay.fires.length, `stage ${st}: fires out`).toBe(0);
       const cs = sceneOf(w);
-      expect(burntCarsOf(w.decay).sort()).toEqual([...burning].sort());
+      expect(burntCarsOf(w.decay).map((f) => f.target).sort()).toEqual([...burning].sort());
       for (const n of burning) expect(hasBurned(cs, n)).toBe(true);
     }
     expect(burntCarsOf(worldAt(2).decay)).toEqual([]);
+  });
+
+  it("review L4: a burnt-out car keeps the soot shape it had while burning (round scorch without the FI-R look)", () => {
+    const w = worldAt(4);
+    const f = burntCarsOf(w.decay)[0];
+    expect(f).toBeDefined();
+    if (!f) return;
+    const dark = (sc: CityScene): number => {
+      const c = make(DOWNTOWN_MAP.widthM * 8, DOWNTOWN_MAP.heightM * 8);
+      const g = c.getContext("2d") as CanvasRenderingContext2D;
+      g.fillStyle = "#808080";
+      g.fillRect(0, 0, c.width, c.height);
+      g.setTransform(8 / MAP_PX_PER_M, 0, 0, 8 / MAP_PX_PER_M, 0, 0);
+      drawOverlay(g, 8 / MAP_PX_PER_M, sc, mapBounds(sc.map));
+      // 1.6 m from the car's centre across its long side: inside the 2 m scorch, outside the car-shaped soot
+      const car = sc.cover.find((x) => x.name === f.target);
+      const along = car ? car.maxX - car.minX >= car.maxY - car.minY : true;
+      const x = Math.round((f.x + (along ? 0 : 1.6)) * 8);
+      const y = Math.round((f.y + (along ? 1.6 : 0)) * 8);
+      return g.getImageData(x, y, 1, 1).data[0] as number;
+    };
+    const plain = { ...sceneOf(w), carSoot: false };
+    expect(dark(plain)).toBeLessThan(dark({ ...plain, burnt: [] }) - 5); // the round scorch
+    expect(dark({ ...plain, carSoot: true })).toBeGreaterThan(dark(plain)); // the FI-R look: car-shaped, not round
   });
 
   it("Q2: the running car's headlights are off once it burned", () => {
@@ -137,7 +161,7 @@ describe("Story 9.2 game-side fixes", () => {
     let w: World | null = null;
     for (let seed = 1; seed < 60 && !w; seed++) {
       const c = worldAt(4, seed);
-      if (burntCarsOf(c.decay).includes(DOWNTOWN_DRESSING.runningCar)) w = c;
+      if (burntCarsOf(c.decay).some((f) => f.target === DOWNTOWN_DRESSING.runningCar)) w = c;
     }
     expect(w).not.toBeNull();
     const cs = sceneOf(w as World);

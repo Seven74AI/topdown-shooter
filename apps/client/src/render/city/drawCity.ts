@@ -67,7 +67,7 @@ export interface CityScene {
    * Story 9.2 (Q1): every car that has burned this run (burning now or burnt out: `burntCars`), so a car stays burnt at
    * stages 4–5 after its fire is out, and the running car's headlights go out once it burned (Q2).
    */
-  readonly burnt?: readonly string[];
+  readonly burnt?: readonly FireRecord[];
   /**
    * Story 9.2 (PL-A): the material tiles of the approved Downtown look (the pre-rendered atlas). Set: the bake draws
    * Downtown with `downtownTake.ts`; unset (the image not in yet, another map): today's drawing (B1).
@@ -988,7 +988,7 @@ function carSoot(g: G, cs: CityScene, target: string): boolean {
 
 /** Story 9.2 (Q1, Q2): the car burns now or burned earlier this run. */
 export function hasBurned(cs: CityScene, name: string): boolean {
-  return cs.fires.some((f) => f.target === name) || (cs.burnt?.includes(name) ?? false);
+  return cs.fires.some((f) => f.target === name) || (cs.burnt?.some((f) => f.target === name) ?? false);
 }
 
 /** The map's whole area in map px (a bounds that culls nothing). */
@@ -1061,8 +1061,9 @@ export function drawOverlay(g: G, s: number, cs: CityScene, bd: Bounds): void {
   }
   hazards(g, cs);
   for (const f of cs.fires) if (!(cs.carSoot && carSoot(g, cs, f.target))) scorch(g, f);
-  // Story 9.2 (Q1): a car whose fire is out stays burnt, its soot stays on the asphalt
-  if (cs.burnt) for (const n of cs.burnt) if (!cs.fires.some((f) => f.target === n)) carSoot(g, cs, n);
+  // Story 9.2 (Q1): a car whose fire is out stays burnt, its soot stays on the asphalt, in the same shape as while it
+  // burned (review L4: car-shaped with the FI-R look, else the round scorch)
+  if (cs.burnt) for (const f of cs.burnt) if (!cs.fires.includes(f) && !(cs.carSoot && carSoot(g, cs, f.target))) scorch(g, f);
   ruinsUnder(g, cs, k, bd);
   for (const o of k.stageProps) if (boxIn(bd, o)) stageProp(g, cs, o);
   for (const o of k.blocks) {

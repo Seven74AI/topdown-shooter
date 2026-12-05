@@ -1811,7 +1811,7 @@ function setState(cs: CityScene, s: number): void {
     stage: cs.stage,
     cover: cs.cover,
     walls: cs.walls,
-    burnt: cs.burnt ?? [],
+    burnt: cs.burnt ? cs.burnt.map((f) => f.target) : [],
     ruinsLook: cs.ruinsLook ?? 0,
     collapseStyle: cs.collapseStyle ?? -1,
     atlas: cs.atlas,
@@ -1827,7 +1827,7 @@ function setState(cs: CityScene, s: number): void {
 export function downtownBaseKey(cs: CityScene): string {
   const walls = cs.walls.map((w) => w.name).join("|");
   const cover = cs.cover.map((c) => `${c.name}@${c.minX},${c.minY}`).join("|");
-  return `take:${cs.stage}:${cs.ruinsLook ?? 0}:${cs.collapseStyle ?? -1}:${(cs.burnt ?? []).join(",")}#${walls}#${cover}`;
+  return `take:${cs.stage}:${cs.ruinsLook ?? 0}:${cs.collapseStyle ?? -1}:${(cs.burnt ?? []).map((f) => f.target).join(",")}#${walls}#${cover}`;
 }
 
 /**
