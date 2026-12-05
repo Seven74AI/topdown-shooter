@@ -227,7 +227,7 @@ development_status:
   9-8a-ios-silent-switch: done  # pauses on lock, back after a call; silent-switch part dropped (designer 2026-11-29: "we shouldn't say we are a media app")  # 2026-11-29: PR #66 merged (38b3128); scope cut by the designer to resume-after-call + suspend-on-lock (silent switch respected)
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: done  # 2026-12-05: PR #70 merged after review + 2 narrow re-reviews; real CC0 recordings, voice limits, positional; S1 a S2 a S4 b (designer)
-  9-10a-teammate-gun-sounds: backlog  # designer 2026-12-05 S3 a: teammates' guns audible (<= 2 voices per teammate, positional); after 9.10
+  9-10a-teammate-gun-sounds: done  # 2026-12-05: PR #75 merged after review (APPROVE) + L1 checked by the main session
   9-10b-attack-death-gore-sounds: backlog  # designer 2026-12-05 "you can use the sound you recommend": attack / body-fall / gore sounds on the 9.4/9.5 hooks; builder session picks
   9-11-photoreal-things-you-build: done  # 2026-11-25 asset session: relit traps/lights/med station + animations, standing barricades (4 rotations, variants, corners), worker bake; on master after review + 3 narrow re-reviews
   9-12-bodies-behind-walls: done  # 2026-11-25: silhouettes (designer pick C, red zombies / slot-colour survivors), crop not mask; on master db0beb7 after review
