@@ -87,7 +87,7 @@ import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
 import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
-import { zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
+import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
 import { warnProgress } from "../render/bossWarnLook";
 import { EVENT_ARROW_CSS_PX, EventView } from "../render/EventView";
@@ -2385,9 +2385,13 @@ export class GameScene extends Phaser.Scene {
       this.poseEvent(host, e); // Story 9.3: shots, swings, reloads and swaps time the survivors' poses
       this.buildSpend.handle(e, localId, host.world.balance); // Story 5.20: the panel's Take back / Sell label
       if (e.type === "building.sold") this.onSold(e, localId);
-      // Story 9.10 hook points for the art stories' animation sounds (empty: TODO 9.4 / 9.5, audio/animationSoundHooks.ts)
-      if (e.type === "player.damaged" && e.playerId === localId && e.sourceZombieId >= 0) zombieAttackSound(e.sourceZombieId, host.world.players.get(localId)?.x ?? 0, host.world.players.get(localId)?.y ?? 0);
-      else if (e.type === "zombie.killed") zombieDeathSound(e.zombieId, e.x, e.y);
+      // Story 9.10b: the animation moments' sounds (audio/animationSoundHooks.ts): a zombie's hit on any survivor, at the
+      // zombie as drawn; a body landing after a kill; the Spitter's glob hitting a survivor
+      if (e.type === "player.damaged" && e.tag === "zombie" && e.sourceZombieId >= 0 && this.zombieView) {
+        const zid = e.sourceZombieId;
+        zombieAttackSound(this.zombieView.drawnTypeIx(zid), this.zombieView.drawnXs[zid] ?? 0, this.zombieView.drawnYs[zid] ?? 0);
+      } else if (e.type === "zombie.killed" && this.zombieView) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y);
+      else if (e.type === "acid.splashed" && e.hitPlayerId !== null && (e.ageS ?? 0) <= ACID_SOUND_MAX_AGE_S) spitHitSound(e.x, e.y);
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);
       // Story 5.4: the flame cones (burst edges) and the flamer's own friendly-fire cue.

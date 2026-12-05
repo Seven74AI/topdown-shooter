@@ -76,3 +76,10 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
 - **Adaptive music (9.9)** (designer 2026-12-05, "just build your recommendation"): no proposal page; the sound builder
   chooses one Dead City style from CC0 / public-domain sources and builds it (build track, wave layers following zombies
   alive 0 → 150, boss takeover, crossfades), then publishes a listening page of the result as a reference.
+- **9.10b built from the builder's recommendations** (2026-12-05, R1 page section D "Round 3", designer: "you can use the
+  sound you recommend"): Walker bite **RA** (+ RB as a 40 % variant) over a flesh thump; Runner swipe **RA** (both slaps as
+  variants); Crawler ankle grab **RA** (+ RB variant); Spitter acid hit **RA**; body falls **RB** for the Walker (+ RA as a
+  35 % variant), Crawler and Spitter, **RA** skid for the Runner, **RB** heavy fall for the Brute (knees + chest at 0.62 s).
+  Kept as in 9.10: the Brute's blow (round-2 thud), the Spitter's release, the Bloater's burst. Gore landings (6-piece
+  burst RA, single piece RA), the Fire Axe arm (RB) and the Chainsaw halves (RA) are recommended too, and wait for 9.5's
+  smear hook.

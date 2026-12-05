@@ -71,10 +71,12 @@ export function positionalPan(x: number): number {
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "attack", "fall"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1,
+  // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits) and bodies hitting the ground, the 3 nearest each
+  attack: 3, fall: 3,
 });
 /** The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for this type. */
 const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event"]);
@@ -380,6 +382,14 @@ const SCRAPE_STEPS_S = [0, 0.32, 0.56, 0.74, 0.88, 0.98] as const;
 /** The thank-you chime: (start s, Hz) pairs. */
 const CHIME = [0.15, 784, 0.33, 1046] as const;
 
+/** Story 9.10b: a body-fall clip starts this much before the ground hit (its transient is a few ms in, the thump builds). */
+const FALL_LEAD_S = 0.03;
+const fallLead = (landS: number): number => Math.max(0, landS - FALL_LEAD_S);
+/** The Runner's skid: the slide that ends at its ground time (it pitches forward first). */
+const SKID_S = 0.35;
+/** The Brute's knees hit the ground (zombieAnimPlan: knees 0–0.3 s). */
+const BRUTE_KNEE_S = 0.3;
+
 export const CUES: Readonly<Record<string, Cue>> = {
   // weapons: fire (one shot per `weapon.fired`; bursts come from the fire rate)
   weapon_pistol_fire: { type: "gun", clips: ["w_pistol_fire"], gain: 0.9084, holdS: hold(0.6), play: shot("w_pistol_fire", 150, 0.35) },
@@ -498,6 +508,20 @@ export const CUES: Readonly<Record<string, Cue>> = {
       }
     },
   },
+  // Story 9.10b (designer 2026-12-05 "you can use the sound you recommend"): the R1 page's round-3 recommendations.
+  // Attacks play on the hit (player.damaged from a zombie, any survivor), at the zombie, as its strike picture shows
+  // (+0.05–0.06 s); deaths place the body's landing at the animation's ground-hit time, given as `durS`
+  // (zombieAnimPlan.DEATH_S / BRUTE_DUST_S, from the hook). Two recordings where repeats matter.
+  zombie_attack_walker: { type: "attack", clips: ["z_bite_a", "z_bite_b", "z_flesh_hit_a"], gain: 0.859, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, rnd() < 0.6 ? "z_bite_a" : "z_bite_b", t + 0.06, opts().rate_(jit(0.05))); clip(c, o, "z_flesh_hit_a", t + 0.05, opts().gain_(0.5).lp_(2500)); } },
+  zombie_attack_runner: { type: "attack", clips: ["z_swipe", "z_flesh_hit_a", "z_flesh_hit_b"], gain: 0.7634, holdS: hold(0.5), play: (c, o, t) => { clip(c, o, "z_swipe", t, opts().rate_(1.15 * jit(0.05)).dur_(0.2).fade_(0.05)); clip(c, o, rnd() < 0.5 ? "z_flesh_hit_a" : "z_flesh_hit_b", t + 0.08, opts().rate_(jit(0.05))); } },
+  zombie_attack_crawler: { type: "attack", clips: ["z_grab_a", "z_grab_b"], gain: 0.6651, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, rnd() < 0.5 ? "z_grab_a" : "z_grab_b", t, opts().rate_(0.9 * jit(0.04)).lp_(3000)); sub(c, o, t, 90, 0.2, 0.1); } },
+  zombie_spit_hit: { type: "attack", clips: ["z_spit_hit"], gain: 0.7026, holdS: hold(0.9), play: (c, o, t) => void clip(c, o, "z_spit_hit", t, opts().rate_(jit(0.04)).dur_(0.9).fade_(0.3)) },
+  zombie_fall_walker: { type: "fall", clips: ["z_fall_a", "z_fall_b"], gain: 2.4566, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => void clip(c, o, rnd() < 0.65 ? "z_fall_a" : "z_fall_b", t + fallLead(a.durS), opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)) },
+  zombie_fall_runner: { type: "fall", clips: ["z_skid"], gain: 0.5914, holdS: (a) => a.durS + 0.2, play: (c, o, t, a) => void clip(c, o, "z_skid", t + Math.max(0, a.durS - SKID_S), opts().rate_(1.1 * jit(0.04)).dur_(SKID_S + 0.15).fade_(0.15)) },
+  zombie_fall_crawler: { type: "fall", clips: ["z_fall_a"], gain: 1.1675, holdS: (a) => a.durS + 0.5, play: (c, o, t, a) => void clip(c, o, "z_fall_a", t + fallLead(a.durS), opts().rate_(0.85 * jit(0.04)).lp_(1800).dur_(0.5).fade_(0.2)) },
+  zombie_fall_spitter: { type: "fall", clips: ["z_spitter", "z_fall_a"], gain: 1.6856, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { clip(c, o, "z_spitter", t, opts().rate_(0.8).gain_(0.5).dur_(0.3).fade_(0.2)); clip(c, o, "z_fall_a", t + fallLead(a.durS), opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)); } },
+  /** The Brute: a knee thud as it drops (0.3 s), the chest hitting the ground at `durS` (BRUTE_DUST_S, with the dust). */
+  zombie_fall_brute: { type: "fall", clips: ["z_fall_heavy", "z_fall_a"], gain: 1.0366, holdS: (a) => a.durS + 1.2, play: (c, o, t, a) => { clip(c, o, "z_fall_a", t + BRUTE_KNEE_S, opts().rate_(0.8).gain_(0.45).dur_(0.3).fade_(0.1).lp_(1500)); clip(c, o, "z_fall_heavy", t + fallLead(a.durS), opts().rate_(0.85 * jit(0.03))); sub(c, o, t + a.durS, 55, 0.6, 0.45); } },
 };
 
 /** The looping recordings (Chainsaw rev, the two flame weapons, the car alarm A / B per car). */

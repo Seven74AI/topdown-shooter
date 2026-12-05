@@ -116,6 +116,8 @@ export class ZombieView {
   get drawnYs(): Float32Array {
     return this.lastY;
   }
+  /** Story 9.10b: the type (ZOMBIE_TYPES index) slot `id` was last drawn as (kept after the zombie is gone: its death). */
+  readonly drawnTypeIx = (id: number): number => this.typeIx[id] as number;
   private readonly shownFrame: Int32Array;
   private readonly lastAngle: Float32Array;
   private readonly shownGeneration: Int16Array;

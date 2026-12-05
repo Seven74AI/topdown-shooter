@@ -103,6 +103,9 @@ describe("recorded cues", () => {
       "zombie_bloater_swell", "zombie_bloater_burst", "zombie_brute_roar", "zombie_brute_windup", "zombie_brute_hit", "boss_rumble", "boss_roar", "boss_roar_enrage",
       "boss_slam_telegraph", "boss_slam", "boss_charge_scrape", "boss_charge_rush", "boss_crash", "boss_throw_lift", "boss_throw_impact",
       "event_stampede_rumble", "event_gas_hiss", "event_flare_pop", "event_crate_land", "event_power_down", "event_survivor_help", "event_survivor_saved",
+      // Story 9.10b
+      "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
+      "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
@@ -260,5 +263,22 @@ describe("recorded cues", () => {
     const [shot] = sourcesOf(f.nodes, since) as Node[];
     expect(shot?.buffer?.id).toBe("w_pistol_fire");
     expect(shot?.stopAt).toBe(-1); // played whole, no stop
+  });
+
+  it("Story 9.10b: a body lands at its ground time (the clip starts 30 ms before it); the Brute's knees at 0.3 s, its chest at durS; the 3 nearest each", async () => {
+    const f = fakeContext();
+    await loadAll();
+    expect([VOICE_LIMITS.attack, VOICE_LIMITS.fall]).toEqual([3, 3]);
+    const t0 = f.ctx.currentTime;
+    playRecorded(f.ctx, bus, "zombie_fall_walker", 0, 1, 0.7);
+    const [w] = sourcesOf(f.nodes, 0);
+    expect((w as Node).startAt - t0).toBeCloseTo(0.67, 6);
+    const since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "zombie_fall_brute", 0, 1, 0.62);
+    expect(sourcesOf(f.nodes, since).map((n) => [n.buffer?.id, +(n.startAt - f.ctx.currentTime).toFixed(3)])).toEqual([["z_fall_a", 0.3], ["z_fall_heavy", 0.59]]);
+    f.ctx.currentTime += 5;
+    for (let i = 0; i < 4; i++) playRecorded(f.ctx, bus, "zombie_attack_walker", 0, 0.9 - i * 0.2);
+    expect(voiceStats).toMatchObject({ played: 5, skipped: 1 }); // the 4th, farthest bite is skipped
   });
 });

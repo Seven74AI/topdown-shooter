@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Story 9.8 (R1): builds the game's sound clips from the picked CC0 Freesound recordings (offline tool, not run in CI).
 
-    python3 tools/audio/clips.py [cache_dir]
+    python3 tools/audio/clips.py [cache_dir] [only_ids_comma_separated]
 
 For each clip below: downloads the Freesound HQ preview (cached), cuts it exactly as the R1 proposal page did (so the game
 plays what the designer picked), re-encodes it as MP3 mono 44.1 kHz (one format Safari decodes), and writes
@@ -98,6 +98,20 @@ CLIPS = {
     "v_thanks_man": ("survivor_saved2", 0, "sfx", 1.6, 64),
     "v_thanks_woman": ("survivor_saved2", 1, "sfx", 1.6, 64),
     "v_thanks_child": ("survivor_saved3", 0, "sfx", 2.2, 64),
+    # Story 9.10b (designer 2026-12-05 "you can use the sound you recommend"): the R1 page's round-3 recommendations;
+    # two recordings where repeats matter (bites, grabs, flesh hits, body falls)
+    "z_bite_a": ("atk_bite", 0, "sfx", 0.8, 64),
+    "z_bite_b": ("atk_bite", 1, "sfx", 0.8, 64),
+    "z_swipe": ("atk_swipe", 0, "sfx", 0.6, 64),
+    "z_flesh_hit_a": ("hit_flesh", 0, "sfx", 0.6, 64),
+    "z_flesh_hit_b": ("hit_flesh", 1, "sfx", 0.6, 64),
+    "z_grab_a": ("atk_grab", 0, "sfx", 0.9, 64),
+    "z_grab_b": ("atk_grab", 1, "sfx", 0.9, 64),
+    "z_spit_hit": ("atk_spit", 0, "sfx", 1.2, 64),
+    "z_fall_a": ("fall_body", 1, "sfx", 1.2, 64),
+    "z_fall_b": ("fall_body", 0, "sfx", 1.2, 64),
+    "z_skid": ("fall_skid", 0, "sfx", 1.2, 64),
+    "z_fall_heavy": ("fall_heavy", 1, "sfx", 1.4, 64),
 }
 
 def get(url, path):
@@ -144,8 +158,15 @@ def trim_sfx(x, mx):
 def main():
     os.makedirs(CACHE, exist_ok=True)
     man = json.load(open(MANIFEST))
+    # optional: only these game ids (comma list); every other clip and its credits stay as they are
+    only = set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None
+    old = json.load(open(os.path.join(OUT, "clips.json"))) if only and os.path.exists(os.path.join(OUT, "clips.json")) else {}
     credits, total = {}, 0
     for gid, (slot, idx, kind, secs, kbps) in CLIPS.items():
+        if only and gid not in only and gid in old:
+            credits[gid] = old[gid]
+            total += old[gid]["bytes"]
+            continue
         c = man[slot][idx]
         sid = c["id"]
         # the preview URL needs the uploader's numeric id: read it from the cached Freesound record if present, else ask the CDN index

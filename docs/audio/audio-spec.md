@@ -67,18 +67,35 @@ swing's arc). Walkers and crawlers hidden by the fog or a blackout are still hea
 the same positional curve. Walker groans play at the R1 page's horde level (normalization × 1.6, as `r1.ts › walkerGain`).
 
 **Voice limits** (at once, per type): my gun 6 (a new shot cuts the oldest), melee 2, reload 1, throws 2, blasts 2, walker 6 (starts
-≥ 80 ms apart), crawler 2, runner 3, spitter 3, bloater 2, brute 2, the Behemoth 1 per cue, each event 1, survivor voice 1.
+≥ 80 ms apart), crawler 2, runner 3, spitter 3, bloater 2, brute 2, the Behemoth 1 per cue, each event 1, survivor voice 1, zombie attacks 3,
+bodies landing 3 (9.10b).
 A nearer sound replaces the farthest of its type; a farther one is skipped.
+
+## Attack, death and gore moments (Story 9.10b)
+
+Designer 2026-12-05: "you can use the sound you recommend": the builder's round-3 recommendations (R1 page, section D). The
+hooks are in `audio/animationSoundHooks.ts`, called from GameScene's event loop; the timings are 9.4's (`zombieAnimPlan`).
+
+- **Attacks** (on `player.damaged` from a zombie, any survivor, at the zombie as drawn): Walker bite at +0.06 s (its strike
+  picture) over a soft flesh thump (two bite recordings, 60 / 40 %); Runner swipe with the slap at +0.08 s (two slaps);
+  Crawler ankle grab (two grabs, low-passed 3 kHz, + a small thump). The Spitter's glob hitting a survivor (`acid.splashed`
+  with a hit player) splashes and fizzes for 0.9 s. The Brute's blow and the Spitter's release keep their 9.10 sounds.
+- **Bodies hitting the ground** (on `zombie.killed`): the landing at `DEATH_S` per type (Walker 0.7 s, Runner 0.6 s with a
+  0.35 s skid before it, Crawler 0.45 s soft and low-passed, Spitter 0.7 s after a last gurgle) and the Brute's knees at
+  0.3 s and its chest at `BRUTE_DUST_S` (0.62 s, with the dust) + a sub. The Bloater's burst is unchanged.
+- **Gore landings:** TODO(9.5): `gorePieceLandedSound` is silent until 9.5's `ZombieDeathView.smear` lands.
+- Voice limits: attacks 3, falls 3 (the nearest). Recordings only: these moments stay silent while a clip is missing (they
+  made no sound before).
 
 ## Loading and size
 
 The clips are MP3 mono 44.1 kHz (one format Safari decodes), hashed static assets imported with `?url`
 (`apps/client/src/audio/clips/`). Nothing preloads them: they are fetched and decoded once, after the game starts
-(`clipLoader.ts`), so they are outside the first-load budget (Story 10.4). Budget: Stories 9.8 + 9.10 together ≤ 3 MB
+(`clipLoader.ts`), so they are outside the first-load budget (Story 10.4). Budget: Stories 9.8 + 9.10 (+ 9.10b) together ≤ 3 MB
 (`tools/checks/audioClips.test.ts`). Built offline by `tools/audio/clips.py` from the Freesound HQ previews, cut exactly as on the R1
 proposal page (`docs/audio/proposals/`).
 
-Clips: 73 files, 1645 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB).
+Clips: 85 files, 1724 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB; Story 9.10b: 12 files, 79 KB).
 
 ## Recordings (credits)
 
@@ -160,3 +177,15 @@ Source: Freesound (freesound.org).
 | `v_thanks_man` | Survivor saved, man | SFX | [429036](https://freesound.org/people/theuncertainman/sounds/429036/) Thank you (NPC, British Male) | theuncertainman | CC0 1.0 | 0.6 s, 64 kbps, 5 KB |
 | `v_thanks_woman` | Survivor saved, woman | SFX | [624079](https://freesound.org/people/DjHamSammich/sounds/624079/) THANK YOU (ANNE).mp3 | DjHamSammich | CC0 1.0 | 0.64 s, 64 kbps, 6 KB |
 | `v_thanks_child` | Survivor saved, child | SFX | [564943](https://freesound.org/people/Anzbot/sounds/564943/) Why, thank you!.wav | Anzbot | CC0 1.0 | 1.84 s, 64 kbps, 15 KB |
+| `z_bite_a` | Walker bite (most bites) | SFX | [445987](https://freesound.org/people/Breviceps/sounds/445987/) Horror / Zombie - Biting on bones | Breviceps | CC0 1.0 | 0.51 s, 64 kbps, 5 KB |
+| `z_bite_b` | Walker bite (variant) | SFX | [563491](https://freesound.org/people/magnuswaker/sounds/563491/) Gore Rend | magnuswaker | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
+| `z_swipe` | Runner swipe | SFX | [515625](https://freesound.org/people/mrickey13/sounds/515625/) Throw/Swipe | mrickey13 | CC0 1.0 | 0.22 s, 64 kbps, 2 KB |
+| `z_flesh_hit_a` | Flesh hit under the Walker bite / Runner swipe | SFX | [276600](https://freesound.org/people/insanity54/sounds/276600/) body_hit.wav | insanity54 | CC0 1.0 | 0.5 s, 64 kbps, 5 KB |
+| `z_flesh_hit_b` | Runner swipe hit (variant) | SFX | [539163](https://freesound.org/people/khenshom/sounds/539163/) Slap hit on the face or shoulder | khenshom | CC0 1.0 | 0.28 s, 64 kbps, 3 KB |
+| `z_grab_a` | Crawler ankle grab | SFX | [652661](https://freesound.org/people/sound_and_fury/sounds/652661/) Grab1.wav | sound_and_fury | CC0 1.0 | 0.42 s, 64 kbps, 4 KB |
+| `z_grab_b` | Crawler ankle grab (variant) | SFX | [667271](https://freesound.org/people/alegemaate/sounds/667271/) Cloth Grab | alegemaate | CC0 1.0 | 0.9 s, 64 kbps, 8 KB |
+| `z_spit_hit` | Spitter glob hitting a survivor | SFX | [758633](https://freesound.org/people/Andrastos87/sounds/758633/) Acid_Splash | Andrastos87 | CC0 1.0 | 1.2 s, 64 kbps, 10 KB |
+| `z_fall_a` | Body landing: Walker (most), Crawler, Spitter; the Brute's knees | SFX | [673424](https://freesound.org/people/courtneyeck/sounds/673424/) Falling body hits the floor | courtneyeck | CC0 1.0 | 1.2 s, 64 kbps, 10 KB |
+| `z_fall_b` | Body landing: Walker (variant) | SFX | [325270](https://freesound.org/people/deleted_user_2104797/sounds/325270/) Body fall 1.wav | deleted_user_2104797 | CC0 1.0 | 0.65 s, 64 kbps, 6 KB |
+| `z_skid` | Runner skid | SFX | [735421](https://freesound.org/people/maatre/sounds/735421/) BF_slide the wall | maatre | CC0 1.0 | 1.2 s, 64 kbps, 10 KB |
+| `z_fall_heavy` | Brute chest hitting the ground | SFX | [734629](https://freesound.org/people/Vrymaa/sounds/734629/) Body - Fall, heavy dangerous | Vrymaa | CC0 1.0 | 1.4 s, 64 kbps, 11 KB |

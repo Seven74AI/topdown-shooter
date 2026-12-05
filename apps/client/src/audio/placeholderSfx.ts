@@ -95,6 +95,16 @@ export const SFX_NAMES = [
   "zombie_brute_windup",
   "zombie_brute_hit",
   "boss_slam_telegraph",
+  // Story 9.10b: zombie attacks landing and bodies hitting the ground (recordings only: silent without them)
+  "zombie_attack_walker",
+  "zombie_attack_runner",
+  "zombie_attack_crawler",
+  "zombie_spit_hit",
+  "zombie_fall_walker",
+  "zombie_fall_runner",
+  "zombie_fall_crawler",
+  "zombie_fall_spitter",
+  "zombie_fall_brute",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -102,7 +112,12 @@ export type SfxName = (typeof SFX_NAMES)[number];
  * are missing they stay silent as before (a procedural groan for 40 walkers without the recordings' voice limit would be
  * new noise, not a fallback).
  */
-export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set(["zombie_walker_groan", "zombie_crawler"]);
+export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
+  "zombie_walker_groan", "zombie_crawler",
+  // Story 9.10b: these moments were silent before; they stay silent without their recordings
+  "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
+  "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
+]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
 export function sfxMasterGain(volume: number): number {
@@ -795,6 +810,15 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
       break;
     case "zombie_walker_groan":
     case "zombie_crawler":
+    case "zombie_attack_walker":
+    case "zombie_attack_runner":
+    case "zombie_attack_crawler":
+    case "zombie_spit_hit":
+    case "zombie_fall_walker":
+    case "zombie_fall_runner":
+    case "zombie_fall_crawler":
+    case "zombie_fall_spitter":
+    case "zombie_fall_brute":
       break;
     case "zombie_hit":
       if (t - lastHitAt < HIT_MIN_INTERVAL_S) return;
