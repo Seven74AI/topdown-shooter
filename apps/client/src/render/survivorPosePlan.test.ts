@@ -1,0 +1,159 @@
+/**
+ * Story 9.3 (AC 3, 4): the pose timeline on the game's state. The reload pose lasts exactly the event's reload time
+ * (and follows the trained time), the swap lowers the weapon for swapS, swings and kicks play from the event, the
+ * flame head turn holds 0.3 s (Q1), downed waves / slumps / reaches toward the reviver's side (Q6), revive cuts to
+ * the hold (Q5). Every key a plan names exists in the family, and every arms picture name is a valid atlas name.
+ */
+import { describe, expect, it } from "vitest";
+import { loadBalance } from "@topdown/shared";
+import { isFrameName } from "./city/atlasLayout";
+import { FAMILIES, KEYS, POSE_WEAPONS, familyOf, groupPictures, zGroups, weaponZ, zOf } from "./city/survivorPose";
+import { SURV_POSE } from "./survivorPoseAnim";
+import { clockFlame, clockReload, clockReset, clockShot, clockSwap, holdKey, newPoseClock, newPoseNow, poseAt, reloadSegs, type PoseInput } from "./survivorPosePlan";
+
+const B = loadBalance();
+const input = (weapon: string, nowS: number, o: Partial<PoseInput> = {}): PoseInput => ({
+  weapon,
+  status: "alive",
+  nowS,
+  timeMs: nowS * 1000,
+  stats: B.weapons[weapon] as PoseInput["stats"],
+  swapS: B.player.swapS,
+  downedLeftS: 20,
+  reviverSide: 0,
+  reviverAngle: 0,
+  pulsePeriodS: 0.8,
+  ...o,
+});
+
+describe("Story 9.3: pose keys", () => {
+  it("every weapon has a family; every key's arms pictures have atlas names; z rows exist for every key", () => {
+    for (const w of POSE_WEAPONS) expect(FAMILIES).toContain(familyOf(w));
+    for (const fam of FAMILIES) {
+      for (const name of groupPictures(fam)) expect(isFrameName(name), name).toBe(true);
+      for (const k of KEYS[fam]) {
+        expect(zGroups(fam, k.id).length).toBeGreaterThan(0);
+        expect(["over", "under"]).toContain(weaponZ(fam, k.id));
+      }
+    }
+    for (const name of groupPictures("base")) expect(isFrameName(name), name).toBe(true);
+  });
+
+  it("layer order (page v2): pistol hands under the slide, rack over; axe and chainsaw hands over; hip weapons under the torso", () => {
+    expect([zOf("pistol", "hold", "L"), zOf("pistol", "hold", "R")]).toEqual(["under", "under"]);
+    expect(zOf("pistol", "rack", "L")).toBe("over");
+    expect([zOf("axe", "guard", "L"), zOf("axe", "guard", "R")]).toEqual(["over", "over"]);
+    expect(weaponZ("chainsaw", "hold")).toBe("under");
+    expect(weaponZ("flame_ft", "hold")).toBe("under");
+    expect(zOf("flame_ft", "valveA", "L")).toBe("top");
+    expect(weaponZ("rifle", "hold")).toBe("over");
+  });
+});
+
+describe("Story 9.3: pose timeline", () => {
+  it("every reload plan names keys of its family and ends on the hold exactly at the reload time", () => {
+    for (const w of POSE_WEAPONS) {
+      const st = B.weapons[w] as { reloadS?: number; magazine?: number };
+      if (!st.reloadS) continue;
+      for (const T of [st.reloadS, st.reloadS * 0.8]) {
+        const segs = reloadSegs(w, T, st);
+        const ids = new Set(KEYS[familyOf(w)].map((k) => k.id));
+        for (const s of segs) {
+          expect(ids.has(s.a), `${w} ${s.a}`).toBe(true);
+          if (s.b) expect(ids.has(s.b), `${w} ${s.b}`).toBe(true);
+          expect(s.t1).toBeGreaterThanOrEqual(s.t0);
+        }
+        expect((segs[segs.length - 1] as { t1: number }).t1).toBeCloseTo(T, 6);
+      }
+    }
+  });
+
+  it("the reload pose lasts exactly the event's reloadS (trained time too), then the hold", () => {
+    for (const [w, T] of [["assault_rifle", 2], ["assault_rifle", 1.6], ["shotgun", 2.5], ["gas_torch", 3]] as const) {
+      const c = newPoseClock();
+      const o = newPoseNow();
+      clockReload(c, w, T, 10);
+      poseAt(c, input(w, 10.05), o);
+      expect(o.a.id).not.toBe("hold");
+      poseAt(c, input(w, 10 + T - SURV_POSE.reloadEndS - 0.02), o);
+      expect(o.a.id).not.toBe("hold");
+      poseAt(c, input(w, 10 + T - 0.01), o);
+      expect(o.a.id).toBe("hold");
+      poseAt(c, input(w, 10 + T + 0.01), o);
+      expect(o.a.id).toBe("hold");
+      expect(o.hd).toBe(0);
+    }
+  });
+
+  it("a swap lowers the weapon for swapS; a shot or a swap ends a reload's pose", () => {
+    const c = newPoseClock();
+    const o = newPoseNow();
+    clockSwap(c, 5);
+    expect(poseAt(c, input("pistol", 5.1), o).a.id).toBe("chest");
+    expect(poseAt(c, input("pistol", 5 + B.player.swapS + 0.01), o).a.id).toBe("hold");
+    clockReload(c, "pistol", 1, 6);
+    clockShot(c, "pistol", 6.5, 3);
+    expect(poseAt(c, input("pistol", 6.6), o).a.id).toBe("hold");
+  });
+
+  it("gun kicks peak on the shot's rise and settle; shotgun pumps between shots", () => {
+    const c = newPoseClock();
+    const o = newPoseNow();
+    clockShot(c, "shotgun", 1, 1.2);
+    expect(poseAt(c, input("shotgun", 1.035), o).kick).toBeCloseTo(0.22, 3);
+    expect(poseAt(c, input("shotgun", 1.3), o).a.id).toBe("pump");
+    expect(poseAt(c, input("shotgun", 1.6), o).kick).toBe(0);
+  });
+
+  it("melee: guard → strike → follow-through; a chained machete swing is the backhand", () => {
+    const c = newPoseClock();
+    const o = newPoseNow();
+    expect(poseAt(c, input("fire_axe", 0.5), o).a.id).toBe(holdKey("axe"));
+    clockShot(c, "fire_axe", 1, 1.4);
+    expect(poseAt(c, input("fire_axe", 1.02), o).a.id).toBe("mid");
+    expect(poseAt(c, input("fire_axe", 1.2), o).a.id).toBe("end");
+    expect(poseAt(c, input("fire_axe", 1.6), o).a.id).toBe("guard");
+    clockShot(c, "machete", 2, 2.5);
+    expect(c.backhand).toBe(false);
+    clockShot(c, "machete", 2.4, 2.5);
+    expect(c.backhand).toBe(true);
+    clockShot(c, "machete", 2.8, 2.5);
+    expect(c.backhand).toBe(false);
+  });
+
+  it("Q1: the flame head turn holds 0.3 s after the flame stops", () => {
+    const c = newPoseClock();
+    const o = newPoseNow();
+    clockFlame(c, true, 1);
+    expect(poseAt(c, input("flamethrower", 1.5), o).hd).toBeCloseTo(SURV_POSE.flameHead, 6);
+    clockFlame(c, false, 2);
+    expect(poseAt(c, input("flamethrower", 2.25), o).hd).toBeCloseTo(SURV_POSE.flameHead, 6);
+    expect(poseAt(c, input("flamethrower", 2.35), o).hd).toBe(0);
+  });
+
+  it("downed: waves on the ring's beat, slumps in the last 5 s, reaches toward the reviver's side (Q6); revive cuts to the hold (Q5)", () => {
+    const c = newPoseClock();
+    const o = newPoseNow();
+    poseAt(c, input("pistol", 3, { status: "downed", timeMs: 0 }), o);
+    expect(o.fam).toBe("down");
+    expect([o.a.id, o.b?.id]).toEqual(["waveA", "waveB"]);
+    poseAt(c, input("pistol", 3, { status: "downed", timeMs: 1700 }), o);
+    expect(o.a.id).toBe("waveB");
+    expect(poseAt(c, input("pistol", 3, { status: "downed", downedLeftS: 0.5 }), o).a.id).toBe("slump");
+    c.reviveAt = 3;
+    expect(poseAt(c, input("pistol", 4, { status: "downed", reviverSide: 1, reviverAngle: 0.5 }), o).a.id).toBe("reach");
+    expect(o.hd).toBeCloseTo(0.5, 6);
+    expect(poseAt(c, input("pistol", 4, { status: "downed", reviverSide: -1, reviverAngle: -2 }), o).a.id).toBe("reachL");
+    expect(o.hd).toBeCloseTo(-SURV_POSE.reviveHeadMax, 6);
+    clockReset(c);
+    expect(poseAt(c, input("pistol", 4.1), o).a.id).toBe("hold");
+  });
+
+  it("allocates nothing per frame once warm (the same output object, cached plans)", () => {
+    const c = newPoseClock();
+    const o = newPoseNow();
+    clockReload(c, "assault_rifle", 2, 0);
+    const r = poseAt(c, input("assault_rifle", 0.5), o);
+    expect(r).toBe(o);
+  });
+});
