@@ -85,6 +85,11 @@ const DEFAULT_OPTS: TakeOpts = { bd: "A", vg: "A" };
 const P = MAP_PX_PER_M;
 const D: Dressing = DOWNTOWN_DRESSING;
 const TAU = Math.PI * 2;
+/** Cracks drawn per bake step (review M3: the stage bake runs in slices). */
+const CRACKS_PER_STEP = 3;
+/** Soft blobs (oil drips, CO3 ash) drawn per bake step, and the asphalt fill's band height (m). */
+const BLOBS_PER_STEP = 60;
+const FILL_BAND_M = 6;
 let PX = 1 / 64; // one device pixel in metres (set per render)
 
 /* ------------------------------------------------------------------------------------------------ helpers */
@@ -325,15 +330,20 @@ export const GLASS_BREAK: Readonly<Record<string, { stage: number; x: number }>>
 };
 
 /* ------------------------------------------------------------------------------------------------ ground */
-function ground(g: G, stage: number, r: Region): void {
+/** The ground, as resumable steps (review M3: the stage bake runs in slices; a step is one element or a few cracks). */
+function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, void> {
   const pl = plan();
   const x0 = Math.max(0, r.x0 - 2);
   const y0 = Math.max(0, r.y0 - 2);
   const x1 = Math.min(MAP.widthM, r.x0 + r.w + 2);
   const y1 = Math.min(MAP.heightM, r.y0 + r.h + 2);
-  el(g, "asphalt", () => {
+  // "asphalt": the fill in bands (review M3: one band per step), then the patches, polish and oil
+  for (let by = y0; by < y1; by += FILL_BAND_M) {
     g.fillStyle = T.asphalt(g);
-    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.fillRect(x0, by, x1 - x0, Math.min(FILL_BAND_M, y1 - by));
+    yield;
+  }
+  {
     // utility patches: newer, blacker asphalt with a sealed rim
     for (const p of pl.patches) {
       g.fillStyle = T.patch(g);
@@ -368,10 +378,23 @@ function ground(g: G, stage: number, r: Region): void {
       g.fillStyle = gr;
       g.fillRect(wx - 0.4, 0, 0.8, 32);
     }
-    const Ro = rng("dt_a_oil");
-    for (const ly of [14, 18]) for (let x = 0.5; x < 47.5; x += 0.3 + Ro() * 0.9) if (x < 19.5 || x > 28.5) softBlob(g, x, ly + (Ro() - 0.5) * 0.25, 0.1 + Ro() * 0.18, 0.06 + Ro() * 0.08, "4,4,6", 0.35 * Ro(), Ro());
-    for (const lx of [22, 26]) for (let y = 0.5; y < 31.5; y += 0.3 + Ro() * 0.9) if (y < 10 || y > 22) softBlob(g, lx + (Ro() - 0.5) * 0.25, y, 0.06 + Ro() * 0.08, 0.1 + Ro() * 0.18, "4,4,6", 0.35 * Ro(), Ro());
-  });
+  }
+  yield;
+  const Ro = rng("dt_a_oil");
+  let blobs = 0;
+  for (const ly of [14, 18])
+    for (let x = 0.5; x < 47.5; x += 0.3 + Ro() * 0.9)
+      if (x < 19.5 || x > 28.5) {
+        softBlob(g, x, ly + (Ro() - 0.5) * 0.25, 0.1 + Ro() * 0.18, 0.06 + Ro() * 0.08, "4,4,6", 0.35 * Ro(), Ro());
+        if (++blobs % BLOBS_PER_STEP === 0) yield;
+      }
+  for (const lx of [22, 26])
+    for (let y = 0.5; y < 31.5; y += 0.3 + Ro() * 0.9)
+      if (y < 10 || y > 22) {
+        softBlob(g, lx + (Ro() - 0.5) * 0.25, y, 0.06 + Ro() * 0.08, 0.1 + Ro() * 0.18, "4,4,6", 0.35 * Ro(), Ro());
+        if (++blobs % BLOBS_PER_STEP === 0) yield;
+      }
+  yield;
   el(g, "alley", () => {
     for (const [ax, ay, aw, ah] of D.alleys) {
       const x = ax / P;
@@ -394,8 +417,11 @@ function ground(g: G, stage: number, r: Region): void {
       if (stage >= 3) for (let k = 0; k < h; k += 0.7) softBlob(g, x + w / 2, y + k, 0.18, 0.4, "120,140,170", 0.06, 0);
     }
   });
+  yield;
   el(g, "lot", () => lot(g, stage));
+  yield;
   el(g, "forecourt", () => fore(g, stage));
+  yield;
   el(g, "sidewalk", () => {
     for (const s of DOWNTOWN_MAP.stages[0] ?? []) {
       if (s.kind !== "sidewalk") continue;
@@ -410,21 +436,27 @@ function ground(g: G, stage: number, r: Region): void {
     }
     curbs(g, stage);
   });
-  el(g, "markings", () => markings(g, stage));
+  yield;
+  yield* markingsSteps(g, stage); // "markings"
   el(g, "furniture", () => furniture(g, stage));
-  el(g, "cracks", () => {
-    for (const c of pl.cracks) {
-      const sealed = c.road && stage <= 3;
-      const open = c.road ? (stage >= 4 ? 1 : 0) : stage >= 4 ? 0.5 : 0;
-      crack(g, c.pts, c.w, { sealed, open, wet: stage >= 3 });
-    }
-  });
+  yield;
+  // "cracks" (in steps of CRACKS_PER_STEP)
+  for (let i = 0; i < pl.cracks.length; i++) {
+    const c = pl.cracks[i] as Plan["cracks"][number];
+    const sealed = c.road && stage <= 3;
+    const open = c.road ? (stage >= 4 ? 1 : 0) : stage >= 4 ? 0.5 : 0;
+    crack(g, c.pts, c.w, { sealed, open, wet: stage >= 3 });
+    if (i % CRACKS_PER_STEP === CRACKS_PER_STEP - 1) yield;
+  }
+  yield;
   // crown: the gutters (0.6 m along every road curb) are darker, wet from the first stage (rain 0.5): the water film
   // lies OVER the paint and the cracks (layer order), under the potholes' own water
   el(g, "asphalt", () => gutters(g, stage));
+  yield;
   el(g, "potholes", () => {
     for (const p of pl.potholes) pothole(g, p.x, p.y, p.r * (stage >= 4 ? 1.45 : 1), p.seed, stage >= 3, stage >= 4);
   });
+  yield;
 }
 
 function gutters(g: G, stage: number): void {
@@ -554,7 +586,8 @@ function curbs(g: G, stage: number): void {
 }
 
 /** Thermoplastic markings, worn where tyres run (two bands per lane), cracked with the asphalt under them. */
-function markings(g: G, stage: number): void {
+/** Markings as steps (review M3): one painted mark per step. */
+function* markingsSteps(g: G, stage: number): Generator<void, void, void> {
   const wear = (x: number, y: number): number => {
     // 0 (fresh) … 1 (worn off): wheel paths of both streets
     let w = 0;
@@ -581,25 +614,34 @@ function markings(g: G, stage: number): void {
       for (let p = 0.25; p + 0.375 <= L; p += 0.75) {
         if (horiz) paint(z.minX + p, z.minY + 0.125, 0.375, z.maxY - z.minY - 0.25, [205, 205, 195], 0.32);
         else paint(z.minX + 0.125, z.minY + p, z.maxX - z.minX - 0.25, 0.375, [205, 205, 195], 0.32);
+        yield;
       }
     } else if (z.kind === "lane") {
       const horiz = z.maxX - z.minX > z.maxY - z.minY;
       // double yellow centre line (US): two 0.1 m lines 0.1 m apart, continuous, worn
       if (horiz) {
         paint(z.minX, 15.85, z.maxX - z.minX, 0.1, [190, 160, 60], 0.5);
+        yield;
         paint(z.minX, 16.05, z.maxX - z.minX, 0.1, [190, 160, 60], 0.5);
+        yield;
       } else {
         paint(23.85, z.minY, 0.1, z.maxY - z.minY, [190, 160, 60], 0.5);
+        yield;
         paint(24.05, z.minY, 0.1, z.maxY - z.minY, [190, 160, 60], 0.5);
+        yield;
       }
     }
   }
   // stop bars before each crosswalk
   // (right-hand traffic: eastbound in the south half stops at the west crosswalk, and so on)
   paint(18.05, 16.15, 0.3, 3.7, [205, 205, 195], 0.3);
+  yield;
   paint(29.65, 12.15, 0.3, 3.7, [205, 205, 195], 0.3);
+  yield;
   paint(20.15, 10.05, 3.7, 0.3, [205, 205, 195], 0.3);
+  yield;
   paint(24.15, 21.65, 3.7, 0.3, [205, 205, 195], 0.3);
+  yield;
   void stage;
 }
 
@@ -1794,34 +1836,73 @@ export function downtownBaseKey(cs: CityScene): string {
  * `g`'s transform maps map px to the bake; `s` = bake px per map px; `bd` (map px) is the tile's area.
  */
 export function downtownBase(g: G, s: number, cs: CityScene, bd: Bounds): void {
+  const it = downtownBaseSteps(g, s, cs, bd);
+  while (!it.next().done);
+}
+
+/**
+ * Review M3: `downtownBase` as resumable steps, so a stage change can bake the new base over several frames into a back
+ * buffer (`CityView`, `slicedBake.ts`). The same drawing in the same order; a step is one element, one building, a few
+ * cracks or a few props. The context's transform is restored after every step (the take draws in metres in between).
+ */
+export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): Generator<void, void, void> {
   resetTakeCache(); // review M2: fresh patterns from the (maybe recut) tiles
-  setState(cs, s);
   const stage = cs.stage;
   const o = DEFAULT_OPTS;
   const r: Region = { x0: bd.x0 / P, y0: bd.y0 / P, w: (bd.x1 - bd.x0) / P, h: (bd.y1 - bd.y0) / P };
+  /** Runs `fn` in metres with this bake's state (another bake may have run between two steps). */
+  const step = (fn: () => void): void => {
+    setState(cs, s);
+    g.save();
+    g.scale(P, P);
+    fn();
+    g.restore();
+  };
+  setState(cs, s);
   g.save();
   g.scale(P, P);
-  ground(g, stage, r);
-  el(g, "decay props", () => {
-    panicSkids(g, stage);
-    sootRunoff(g, stage, S.burnt);
-  });
+  const ground = groundSteps(g, stage, r);
+  for (;;) {
+    const d = ground.next();
+    g.restore();
+    if (d.done) break;
+    yield;
+    setState(cs, s);
+    g.save();
+    g.scale(P, P);
+  }
+  step(() =>
+    el(g, "decay props", () => {
+      panicSkids(g, stage);
+      sootRunoff(g, stage, S.burnt);
+    }),
+  );
+  yield;
   // buildings: shadows first (all), then roofs
-  const buildings = S.walls.filter((w) => HEIGHT[w.name] !== undefined && !NOT_BUILDINGS.includes(w.name));
-  for (const w of buildings) buildingShadow(g, boxOf(w), HEIGHT[w.name] ?? 8, 0.55);
-  const pw = S.walls.find((w) => w.name === "parking_wall");
-  if (pw) buildingShadow(g, boxOf(pw), 1.1, 0.6);
-  el(g, "roofs", () => {
-    for (const w of buildings) building(g, boxOf(w), stage, o);
+  const buildings = cs.walls.filter((w) => HEIGHT[w.name] !== undefined && !NOT_BUILDINGS.includes(w.name));
+  const pw = cs.walls.find((w) => w.name === "parking_wall");
+  step(() => {
+    for (const w of buildings) buildingShadow(g, boxOf(w), HEIGHT[w.name] ?? 8, 0.55);
+    if (pw) buildingShadow(g, boxOf(pw), 1.1, 0.6);
   });
-  if (pw) parkingWall(g, boxOf(pw), stage);
-  pumps(g);
-  el(g, "roofs", () => {
-    if (stage >= 4) for (const rr of D.ruinedRoofs) if (rr.stage <= stage) cavedRoof(g, rr.poly, rr.seed, stage);
+  yield;
+  for (const w of buildings) {
+    step(() => el(g, "roofs", () => building(g, boxOf(w), stage, o)));
+    yield;
+  }
+  step(() => {
+    if (pw) parkingWall(g, boxOf(pw), stage);
+    pumps(g);
+    el(g, "roofs", () => {
+      if (stage >= 4) for (const rr of D.ruinedRoofs) if (rr.stage <= stage) cavedRoof(g, rr.poly, rr.seed, stage);
+    });
   });
-  el(g, "shop fronts", () => shopFronts(g, stage));
-  el(g, "decay props", () => {
-    if (stage >= 4) {
+  yield;
+  step(() => el(g, "shop fronts", () => shopFronts(g, stage)));
+  yield;
+  step(() =>
+    el(g, "decay props", () => {
+      if (stage < 4) return;
       for (const sp of MAP.spawnPoints) {
         if (sp.kind !== "breach" || sp.minStage > stage) continue;
         const out = sp.jitterAxis === "x" ? ([0, 1] as const) : ([-1, 0] as const);
@@ -1830,22 +1911,43 @@ export function downtownBase(g: G, s: number, cs: CityScene, bd: Bounds): void {
       // the rubble boxes (9.14 keeps their art) hit the street: impacts round each pile / the alley's street end
       for (const w of S.walls) if (w.name.startsWith("rubble_pile")) impact(g, (w.minX + w.maxX) / 2 + 0.6, (w.minY + w.maxY) / 2 + 0.8, 0.9, nameSeed(w.name));
       for (const w of S.walls) if (w.name.startsWith("rubble_alley") && w.maxY - w.minY > 5) impact(g, (w.minX + w.maxX) / 2, w.minY < 5 ? w.maxY + 0.6 : w.minY - 0.6, 1.1, nameSeed(w.name));
+    }),
+  );
+  yield;
+  for (const p of stageProps(stage)) {
+    if (p.kind === "fallen_lamp") continue;
+    step(() =>
+      el(g, "decay props", () => {
+        const w = p.maxX - p.minX;
+        const hh = p.maxY - p.minY;
+        if (stage >= 4 && p.kind === "spill") masonry(g, p.minX, p.minY, w, hh, nameSeed(p.name), S.ruinsLook, 1);
+        else if (stage >= 4) {
+          masonry(g, p.minX, p.minY, w, hh, nameSeed(p.name), S.ruinsLook, 0.5);
+          litter(g, p.minX + w * 0.2, p.minY + hh * 0.2, w * 0.6, hh * 0.6, nameSeed(p.name) + 1, true);
+        } else litter(g, p.minX, p.minY, w, hh, nameSeed(p.name), stage >= 3);
+      }),
+    );
+    yield;
+  }
+  step(() =>
+    el(g, "decay props", () => {
+      if (stage >= 5 && S.collapseStyle === 3) for (const [x, y, rx, ry] of D.floodPuddles) flood(g, x, y, rx, ry);
+    }),
+  );
+  yield;
+  if (stage >= 5 && S.collapseStyle === 2) {
+    const ash = ashFilmSteps(g, { x0: 0, y0: 0, w: MAP.widthM, h: MAP.heightM });
+    for (;;) {
+      setState(cs, s);
+      g.save();
+      g.scale(P, P);
+      const d = ash.next();
+      g.restore();
+      if (d.done) break;
+      yield;
     }
-    for (const p of stageProps(stage)) {
-      if (p.kind === "fallen_lamp") continue;
-      const w = p.maxX - p.minX;
-      const hh = p.maxY - p.minY;
-      if (stage >= 4 && p.kind === "spill") masonry(g, p.minX, p.minY, w, hh, nameSeed(p.name), S.ruinsLook, 1);
-      else if (stage >= 4) {
-        masonry(g, p.minX, p.minY, w, hh, nameSeed(p.name), S.ruinsLook, 0.5);
-        litter(g, p.minX + w * 0.2, p.minY + hh * 0.2, w * 0.6, hh * 0.6, nameSeed(p.name) + 1, true);
-      } else litter(g, p.minX, p.minY, w, hh, nameSeed(p.name), stage >= 3);
-    }
-    if (stage >= 5 && S.collapseStyle === 3) for (const [x, y, rx, ry] of D.floodPuddles) flood(g, x, y, rx, ry);
-    if (stage >= 5 && S.collapseStyle === 2) ashFilm(g, { x0: 0, y0: 0, w: MAP.widthM, h: MAP.heightM });
-  });
-  el(g, "vegetation", () => vegetation(g, stage, o));
-  g.restore();
+  }
+  step(() => el(g, "vegetation", () => vegetation(g, stage, o)));
 }
 
 /**
@@ -1916,7 +2018,11 @@ function flood(g: G, x: number, y: number, rx: number, ry: number): void {
   g.restore();
   softBlob(g, x + rx * 0.2, y, rx * 0.6, ry * 0.2, "170,190,215", 0.18, 0);
 }
-function ashFilm(g: G, r: Region): void {
+/** The CO3 ash film as steps (review M3: `BLOBS_PER_STEP` patches a step). */
+function* ashFilmSteps(g: G, r: Region): Generator<void, void, void> {
   const R = rng("dt_a_ash");
-  for (let i = 0; i < r.w * r.h * 0.6; i++) softBlob(g, r.x0 + R() * r.w, r.y0 + R() * r.h, 0.3 + R() * 0.6, 0.2 + R() * 0.4, "120,112,104", 0.08, R() * 3);
+  for (let i = 0; i < r.w * r.h * 0.6; i++) {
+    softBlob(g, r.x0 + R() * r.w, r.y0 + R() * r.h, 0.3 + R() * 0.6, 0.2 + R() * 0.4, "120,112,104", 0.08, R() * 3);
+    if (i % BLOBS_PER_STEP === BLOBS_PER_STEP - 1) yield;
+  }
 }

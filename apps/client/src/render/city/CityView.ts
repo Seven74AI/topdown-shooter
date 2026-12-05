@@ -2,10 +2,18 @@ import * as Phaser from "phaser";
 import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, shopfrontsOf, type DistrictMap, type World } from "@topdown/shared";
 import { takeCityMaterials, type CityMaterials } from "./cityMaterialsAtlas";
 import { burntCarsOf, SHOP_FLICKER } from "./cityLook";
-import { GLASS_BREAK, resetTakeCache } from "./downtownTake";
+import { GLASS_BREAK, downtownBaseKey, downtownBaseSteps, resetTakeCache, takeApplies } from "./downtownTake";
+import { SlicedBake } from "./slicedBake";
+import { CULL_MARGIN_PX } from "./drawCity";
 import { lampOutAt } from "./lampFlicker";
 import { RainView } from "./RainView";
 import { fxSettings, glowK } from "../fx/fxQuality";
+
+/**
+ * Story 9.2 review M3: a frame's budget for the sliced stage bake (ms of steps + their raster; a slice can overrun it by one step, ≤ ~3 ms at 1× CPU; the
+ * old tile stays shown until the last step lands).
+ */
+const SLICE_BUDGET_MS = 2;
 
 /** Story 10.1 (B5): the Light glow level's part of the static key (a change re-bakes once). */
 const GLOW_KEY = { full: 0, low: 1, off: 2 } as const;
@@ -91,8 +99,11 @@ const rgbNum = (s: string): number => {
 interface Layer {
   readonly key: string;
   readonly canvas: HTMLCanvasElement;
-  /** The stage-independent part of this tile (`drawBase`), cached between stage changes. */
-  readonly base: HTMLCanvasElement;
+  /** The stage-independent part of this tile (`drawBase`), cached between stage changes. Story 9.2 (M3): swapped with
+   * `back` when a sliced stage bake lands. */
+  base: HTMLCanvasElement;
+  /** Story 9.2 review M3: the take's back buffer (the next stage's base, baked over several frames), or null. */
+  back: HTMLCanvasElement | null;
   readonly tex: GeneratedTexture;
   readonly img: Phaser.GameObjects.Image;
   readonly x: number;
@@ -128,6 +139,9 @@ export class CityView {
   private readonly vignette: Phaser.GameObjects.Image[] = [];
   private shownKey = -1;
   private shownBaseKey: string | null = null;
+  /** Story 9.2 review M3: the sliced stage bake, and the base key it is baking. */
+  readonly slicer = new SlicedBake();
+  private pendingBaseKey: string | null = null;
   private stage = 1;
   private clockS = 0;
   /** Last bake time (ms) and how many bakes ran (browser checks: a late join bakes once). */
@@ -226,7 +240,7 @@ export class CityView {
       `city_static_${id}`,
       RebuildPhase.bake,
       () => this.invalidateBake(),
-      [...this.tiles.flatMap((t) => [t.canvas, t.base]), ...(this.materials?.canvases() ?? [])],
+      [...this.tiles.flatMap((t) => (t.back ? [t.canvas, t.base, t.back] : [t.canvas, t.base])), ...(this.materials?.canvases() ?? [])],
     );
   }
 
@@ -235,6 +249,7 @@ export class CityView {
     resetPatternTiles();
     this.materials?.recut(); // Story 9.2: the material tiles from the kept image
     resetTakeCache(); // review M2: and no pattern made from the lost tiles
+    this.slicer.cancel(); // review M3: a half-baked back buffer is dropped; the next update bakes it all at once
     this.shownBaseKey = null;
     this.shownKey = -1;
   }
@@ -249,7 +264,15 @@ export class CityView {
     const base = document.createElement("canvas");
     base.width = wPx;
     base.height = hPx;
-    return { key, canvas, base, tex, img, x: xM, y: yM };
+    let back: HTMLCanvasElement | null = null;
+    if (this.materials) {
+      back = document.createElement("canvas"); // Story 9.2 review M3: the sliced stage bake's back buffer
+      back.width = wPx;
+      back.height = hPx;
+      // its backing store is made now (run start), not in the first stage change's first slice
+      back.getContext("2d")?.getImageData(0, 0, 1, 1);
+    }
+    return { key, canvas, base, back, tex, img, x: xM, y: yM };
   }
 
   /**
@@ -257,6 +280,67 @@ export class CityView {
    * (`world.obstacles` stage, walls and cover, `world.decay.fires`). Costs one bake (tens of ms):
    * on a stage change only, never per frame (`update` does it on its own).
    */
+  /** The CityScene one bake of `world` reads (allocates: bake time only). */
+  private sceneOf(world: Readonly<World>): CityScene {
+    const o = world.obstacles;
+    return {
+      map: this.map,
+      dressing: this.dressing,
+      stage: o.stage,
+      cover: o.cover,
+      walls: o.walls,
+      fires: world.decay.fires,
+      atlas: this.atlas,
+      ruinsLook: ruinsLookAt(world),
+      collapseStyle: collapseStyleAt(world),
+      powerOut: isPowerOut(world),
+      lowFx: this.lowFx,
+      carSoot: this.fireView.atlas, // Story 9.17 review H1: car-shaped soot under FI-R's burning cars
+      burnt: burntCarsOf(world.decay), // Story 9.2 (Q1, Q2)
+      materials: this.materials, // Story 9.2 (PL-A): the approved Downtown when the atlas is in
+    };
+  }
+
+  /**
+   * Story 9.2 review M3: a stage change on the take starts baking the new base into the back buffers over the next
+   * frames (`SlicedBake`), the old tile shown meanwhile; false when this change bakes at once instead (the run's
+   * first bake, today's look, a lost context, or a change that keeps the base: the glow setting).
+   */
+  private startSlicedBake(world: Readonly<World>, key: number): boolean {
+    if (!this.materials || this.shownKey < 0 || this.shownBaseKey === null) return false;
+    const cs = this.sceneOf(world);
+    if (!takeApplies(cs)) return false;
+    const bk = downtownBaseKey(cs);
+    if (bk === this.shownBaseKey) return false;
+    this.pendingBaseKey = bk;
+    this.slicer.start({ key, steps: this.backSteps(cs) });
+    return true;
+  }
+
+  /** The new base of every tile, into its back buffer, as steps (the transform and bounds `bakeTiles` uses). */
+  private *backSteps(cs: CityScene): Generator<void, void, void> {
+    const s = this.bakePxPerM / MAP_PX_PER_M;
+    for (const t of this.tiles) {
+      const back = t.back as HTMLCanvasElement;
+      const g = back.getContext("2d") as CanvasRenderingContext2D;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, back.width, back.height);
+      g.setTransform(s, 0, 0, s, -t.x * this.bakePxPerM, -t.y * this.bakePxPerM);
+      const x0 = t.x * MAP_PX_PER_M;
+      const y0 = t.y * MAP_PX_PER_M;
+      const bd = { x0: x0 - CULL_MARGIN_PX, y0: y0 - CULL_MARGIN_PX, x1: x0 + back.width / s + CULL_MARGIN_PX, y1: y0 + back.height / s + CULL_MARGIN_PX };
+      yield* downtownBaseSteps(g, s, cs, bd);
+      yield;
+    }
+  }
+
+  private readonly nowMs = (): number => performance.now();
+
+  /** Makes the back buffers draw what they hold so far (a 1-pixel read), so the slice pays for its own raster. */
+  private readonly flushBacks = (): void => {
+    for (const t of this.tiles) t.back?.getContext("2d")?.getImageData(0, 0, 1, 1);
+  };
+
   showStage(world: Readonly<World>): void {
     const t0 = performance.now();
     const o = world.obstacles;
@@ -266,22 +350,7 @@ export class CityView {
     this.ruinsLook = ruinsLookAt(world);
     this.collapseStyle = collapseStyleAt(world);
     this.powerOut = isPowerOut(world);
-    const cs: CityScene = {
-      map: this.map,
-      dressing: this.dressing,
-      stage,
-      cover: o.cover,
-      walls: o.walls,
-      fires: world.decay.fires,
-      atlas: this.atlas,
-      ruinsLook: this.ruinsLook,
-      collapseStyle: this.collapseStyle,
-      powerOut: this.powerOut,
-      lowFx: this.lowFx,
-      carSoot: this.fireView.atlas, // Story 9.17 review H1: car-shaped soot under FI-R's burning cars
-      burnt: burntCarsOf(world.decay), // Story 9.2 (Q1, Q2)
-      materials: this.materials, // Story 9.2 (PL-A): the approved Downtown when the atlas is in
-    };
+    const cs = this.sceneOf(world);
     const ls = LIGHT_PX_PER_M / MAP_PX_PER_M;
     for (const [canvas, draw] of [
       [this.light, drawLightmap],
@@ -351,7 +420,23 @@ export class CityView {
     // Story 10.1 (B5): the Light glow setting re-bakes the overlay once on change (the cached tile base is kept).
     const fx = fxSettings(); // Story 9.6: the effects read their settings through fxQuality
     const key = staticKey(o.stage, o.version, world.decay.fires.length, lookKey(ruinsLookAt(world), collapseStyleAt(world))) * 4 + GLOW_KEY[fx.glow];
-    if (key !== this.shownKey) {
+    if (key !== this.shownKey && key !== this.slicer.key) {
+      // Story 9.2 review M3: the take's stage change bakes over the next frames; anything else at once (as on master)
+      if (!this.startSlicedBake(world, key)) {
+        this.slicer.cancel();
+        this.shownKey = key;
+        this.showStage(world);
+      }
+    }
+    if (this.slicer.active && this.slicer.pump(SLICE_BUDGET_MS, this.nowMs, this.flushBacks)) {
+      // the last step landed: the new base becomes the tile's base (the old one the next back buffer), then the
+      // overlay, light and dynamic parts of the stage, in this frame, as on master
+      for (const t of this.tiles) {
+        const b = t.base;
+        t.base = t.back as HTMLCanvasElement;
+        t.back = b;
+      }
+      this.shownBaseKey = this.pendingBaseKey;
       this.shownKey = key;
       this.showStage(world);
     }
@@ -425,10 +510,12 @@ export class CityView {
       this.scene.textures.remove(l.key);
       releaseCanvas(l.canvas);
       releaseCanvas(l.base);
+      if (l.back) releaseCanvas(l.back);
     }
     releaseCanvas(this.light);
     releaseCanvas(this.glow);
     this.tiles.length = 0;
+    this.slicer.cancel();
     this.fireView.destroy();
     this.policeLines.destroy();
     releaseShadowStamps(); // review L1
