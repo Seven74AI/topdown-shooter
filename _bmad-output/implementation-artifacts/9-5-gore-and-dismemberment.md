@@ -172,3 +172,114 @@ Claude (builder session for 9.4 + 9.5).
 - apps/client/src/render/fx/atlas/{fire,matter,molotov}.json (sources hash)
 - docs/art/9-5/ (shots.cjs, README.md, readability stills), docs/playtests/milestone-1/readability-{sheet,key}.md,
   docs/perf/epic-9-fx.md
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh independent session (gds-code-review, three layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor),
+2026-12-05. Tree: `story-9-5` @ e247e3a merged with `origin/master` (review branch `review-9-5`, e958b12). The later head
+c0a4188 adds only master's `survivorPoseAlloc.test.ts` (#74), so this review still applies.
+
+**Verdict: CHANGES** (one medium: a one-line fix, then a narrow re-review).
+
+### Findings
+
+- **M1 Pieces stay in the air for good after a frame gap** (`ZombieDeathView.ts:749`, `PiecePool.update`). A thrown piece
+  is placed only while `t < (fly + PIECE_SLIDE_S) * 1000 + 20` (≈ 0.6–0.8 s), and it lands (`air = 0`: depth 4.42,
+  shadow hidden, smear, the audio hook) only inside `place()`. If no frame falls between `fly` and the end of that
+  window (a hidden-tab wake, an app switch, a hitch longer than ≈ 0.27 s, such as a bake long task on a slow phone),
+  the piece never lands. It hangs frozen mid-air at FLYING_PIECE_DEPTH 6.1, over every living zombie, with its shadow
+  showing, no landing smear and no "piece lands" hook, for the full 15 s + 1.5 s. **Repro (real loop, Chromium):** solo,
+  a Fire Axe, Shotgun and Grenade Launcher kill (9 pieces flying at 120 ms), `loop.sleep()` for 3 s, `wake()`, then
+  1.5 s later `flyingCount` is still 9. They are still flying after a further context loss / restore and a second batch
+  of kills (16 = 9 stale + 7 new). Fix: also place a piece while it is still airborne, e.g.
+  `if (this.thrown[k] === 1 && (this.air[k] === 1 || t < …)) this.place(k, nowMs);`. Add a unit test that jumps
+  `nowMs` from mid-flight to past the window.
+- **L1 Online molotov and street-fire kills are not FD-A** (`zombieAnimPlan.ts:180–181`, `killKindOf`). The comment says
+  "Molotov zones and street fires reach the client with no weapon name: a burning zombie", but only the flame weapons set
+  `igniteTicks` (`packages/shared/src/combat/flame.ts:211`), and the horde record's burning bit is `igniteTicks > 0`
+  (`apps/server/src/net/hordeEncoder.ts:447`, mirrored in `net/mirrorZombies.ts:40`). Online, a molotov kill or a
+  street-fire kill (nameless, not burning) therefore gets the plain death and its blood. Offline it works (the names
+  `molotovs` / `fire` are there). Online Flamethrower and Gas Torch kills are named weapons, so they work. Either match
+  the kill position against the mirrored molotov zones / fires, or fix the comment and log it in `deferred-work.md`
+  (B1 already says online is unverified).
+- **L2 The texture-failure check became a tautology when the log is full** (`tools/checks/textureFailureDomLayout.test.ts:213`).
+  Measured: thrown 220, notes 199, otherLines 1. Once the 200-line client log is full, `notes + otherLines = 200`, so
+  `notes === min(thrown, 200 − otherLines)` always holds. It now catches only extra notes, never a missing one. The
+  quality counter (`textureFailures === thrown`) still counts every failure, but "every failure writes a note" is no
+  longer tested. Better: assert that the kept notes are the newest failures (the last kept note names the last failing
+  key, and the notes run in order), or read a total note count from the log module.
+- **L3 Online, a nameless turret or trap kill of a burning zombie is burnt (no blood), offline it is plain**
+  (`killKindOf`: `turret` is in `HAND_WEAPONS`, but online a building kill's weapon is `NET_NONE` → `""`). It only shows
+  on a burning zombie, so it is cosmetic.
+- **N1** `ZombieDeathView.ts:355`: `|| isBlastWeapon(weapon)` can never apply (a named blast weapon is already `"blast"`
+  from `killKindOf`), so a named blast kill takes its direction from 9.16's `killDir`, not from the blast centre. That
+  looked right in the browser. Drop the clause or the comment.
+- **N2** `GunfireFx.goreBlood`: the extra drops are `n.killDrops × (more − 1) × 2`, about twice the page's extra (page
+  `bloodBLG`: `round(6 × more)` in all: saw 9, shotgun 8, blast 8; built: 12, 10, 11). With Blood only, the page uses
+  shotgun × 1 and blast × 1.3; the build keeps the gore multipliers. A small art drift: tune it or note it.
+- **N3** `packages/shared/src/config/playerSettings.ts:7` still lists `gore` (and 9.8's `musicVolume`) as "not shown".
+
+Observation, not a defect: a Brute's blast kill shows the one-arm body (`NoArm`) while both arms fly. The page does the
+same (`docs/art/9-4-9-5/src/plan.ts:602`), so it is as approved. Worth a look from the designer only if it reads as a
+duplicated arm.
+
+### What held (E8-A3: a diff citation or a probe per claim)
+
+- **Picks** (`photoreal-decisions.md` › Picks for 9.2–9.5):
+  - GO-W/R/P/C/B: `goreBody` / `goreFlights` match `plan.ts` 548–627 line for line (axe arm; saw halves the Walker, Runner
+    and Spitter, takes the Crawler's head and the Brute's arm; shotgun head + chunk, Brute arm; blast 6 pieces, low 3,
+    Crawler without `pLower`; Brute both arms).
+  - Pieces are cut from each look's own drawing (`pieceFrames`, `only:` poses; the Brute's from its own limbs).
+  - FD-A: `burntDark` 0.25 → 0.85 by 0.5 s; SOOT and SMOKE 3 × 1.4 s; no blood (`FxView.ts:143, 231`).
+  - GL-A: 15 s + 1.5 s sink and fade; depths 4.42 / 6.1.
+  - CAP-A: 16/8 deaths and 64/32 pieces, measured in the browser (`caps`).
+  - Q1: the Bloater's skin shows with Blood only (browser: +1 piece, no flight).
+  - Q2: Machete → plain (`killKindOf`, test and browser).
+- **GB-A row** (`settingsRows.ts:43`): under Screen after Light glow (B8). Music volume stays in Sound (both rows kept in
+  the merge). The test moves `gore` to shown (`settingsRows.test.ts:10, 14`).
+  - NR-1: it goes through the settings store (`getSettings().gore`, read per kill: `ZombieView.ts:895`), with no direct
+    storage call.
+  - Browser: Blood only gives 0 pieces, no cuts and the plain death, with blood shown. Switching back to Full without a
+    reload gives the axe's arm again.
+- **DC-200** (B7): pools, gloss and drops have `outFrom = BLOOD_STAY_MS`; `waveEnded` fades them over 1 s (`wave.ended` is
+  a net event, so this works online too); the cap is master's 200. No balance, sim, net or digest change: the
+  `balanceSchema.ts` diff is a doc comment only; no netEvents kind; no protocol bump (NR-3 n/a).
+- **PiecePool**: oldest-first reuse plus the early fade (L1 port, `ZombieDeathView.ts:622–638`); 9.4's L2 (`:252`) and
+  RR1-L1 (`:253`) ports are in place.
+  - Code textures: no new path (the `_g` sheets go through the character pipeline; `noUnregisteredTextures` passes).
+  - Determinism: no `Math.random` in the diff (hash01 / seeded `rnd`).
+  - Allocation: none per frame. Per kill: `put` closure, the blast list, `LOOK_SHEETS` iteration. Per wave end: one
+    3-element array.
+- **FxPartsView still parts** (B10): the settle covers delay + in, move, grow and dry. `extend` (wave end, saw) moves
+  `outFrom` to now, so the part is drawn again. `spawn` resets the flag.
+- **Browser** (Playwright + Chromium, solo dev build on port 5395, stopped by PID):
+  - Gun / SMG / Machete kills → plain, 0 pieces.
+  - Heavy kills → 6 pieces (axe 1 + Runner shotgun 2 + saw halves 0 + Spitter shotgun 2 + Brute axe 1).
+  - Named blasts (launcher / grenades / mine / gas_leak) → 19 (6 + 6 + 5 + 2).
+  - Nameless kills with an `explosion.happened` in the same drain → blast (12 pieces); one 6 m away stays plain.
+  - Flamethrower / molotov / nameless-burning kills → fire, 0 pieces. A pistol on a burning zombie → plain.
+  - `?fx=low` → caps 8 / 32, 32 pieces at most.
+  - WebGL context lost and restored → bodies, pieces and blood redraw (screenshot checked).
+  - Hidden-tab wake → M1.
+  - No page errors (one 502 from the absent API).
+- **Tests**: `vitest --changed origin/master`: 542 files, 5946 tests passed, 52 skipped (538 s, load ≈ 1–3 on 4 cores).
+  `textureFailureDomLayout.test.ts` passes (3/3).
+- **Budgets** (`tools/perf/fxCompare.cjs`, release builds of master de89e3f… `origin/master` and this merged tree,
+  844 × 390, DPR 2, 2 rounds, order reversed, 4 cores, load 1.2–2.2):
+
+  | scene | CPU | master | branch |
+  | --- | --- | --- | --- |
+  | stress | 1× | 16.3 fps, p95 75.0 | 16.1, 66.8 |
+  | stress | 4× | 11.2, 100.1 | 10.9, 108.3 |
+  | gunkill | 1× | 10.6, 108.4 | 9.6, 116.7 |
+  | gunkill | 4× | 7.3, 158.3 | 6.6, 183.3 |
+
+  Within 2 FPS in every row (−0.2 … −1.0). The p95 at 4× gunkill is +25 ms (1.5 frame steps). As the builder says, the
+  +1 ms bar can't be resolved on software GL. The release `dist` is +15 KB (main.js +11.7 KB), with images unchanged.
+
+### Not verified
+
+- The bake's max long task, the GPU sheet total (31.0 MB) and the atlas sizes: taken from the builder; not re-measured.
+- A real phone or GPU.
+- Online play in a browser (L1 / L3 are from reading the code).
+- Blood clearing at a real wave end in the browser (only the unit test).
