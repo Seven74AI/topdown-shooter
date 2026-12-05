@@ -2,7 +2,7 @@
 
 # Story 9.4: Zombie attack and death animations
 
-Status: review
+Status: done
 
 Epic 9 (photoreal art). Branch `story-9-4`. Same builder then does 9.5 (gore) on `story-9-5`.
 Re-based 2026-11-26: the Behemoth part moved to 9.15 (done). Walk loops, breathing, glow, veins and drips are 9.13's.
@@ -469,3 +469,8 @@ builder's merge of master 036c577 (Story 9.3). The merge left all four touched f
 
 - CI on 07bdbd3 (still running when this was written).
 - The boot test's time on a CI shard after the master merge.
+
+### Main-session check after re-review 2 (re-review cap), 2026-12-05
+
+- RR2-M1 (voteHidesHud boot inside the 30 s hook limit): landed on its own as PR #73 (938ba96), because master went red on it after the 9.3 merge. Diff read: test-only. The boot is split into two tests (6.8 s + 11.5 s on CI), uses the audio session's HUD-ready signal (d6dc20d) instead of the fixed 2.5 s wait, and the vote tests check a `booted` flag first (RR2-N1). story-9-4 took master's version of the file (no diff against master).
+- PR #68 CI `gate` green on 3957df1 (master 938ba96 merged). Merged with a merge commit as 423c6a1.
