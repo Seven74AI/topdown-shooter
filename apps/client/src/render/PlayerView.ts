@@ -20,7 +20,7 @@ import { POSE_BAND, SurvivorPoseView, type PoseFrame } from "./SurvivorPoseView"
 import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
 import { SURV_POSE } from "./survivorPoseAnim";
 import { PULSE_PERIOD_MS } from "./pulse";
-import { clockFlame, clockReset, clockRevive, clockSaw, newPoseClock, newPoseNow, poseAt, type PoseClock, type PoseInput, type PoseWeaponStats } from "./survivorPosePlan";
+import { wrapAngle, clockFlame, clockReset, clockRevive, clockSaw, newPoseClock, newPoseNow, poseAt, type PoseClock, type PoseInput, type PoseWeaponStats } from "./survivorPosePlan";
 
 /** Story 4.9: the survivor sprite (`survivor_body_a`), tinted for states (MULTIPLY). */
 const BODY_TINT = 0xffffff;
@@ -418,7 +418,7 @@ export class PlayerView {
         const v = d / dt;
         this.speed += (v - this.speed) * Math.min(1, dt * SURV_POSE.speedSmooth);
         this.walkM += d;
-        if (d > 1e-4) this.walkDir = Math.atan2(dy, dx) - Math.atan2(p.facingY, p.facingX);
+        if (d > 1e-4) this.walkDir = wrapAngle(Math.atan2(dy, dx) - Math.atan2(p.facingY, p.facingX)); // review M1: across ±π
       }
     }
     this.lastX = this.x;

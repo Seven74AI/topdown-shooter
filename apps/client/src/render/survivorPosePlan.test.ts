@@ -9,7 +9,7 @@ import { loadBalance } from "@topdown/shared";
 import { isFrameName } from "./city/atlasLayout";
 import { FAMILIES, KEYS, POSE_WEAPONS, familyOf, groupPictures, zGroups, weaponZ, zOf } from "./city/survivorPose";
 import { SURV_POSE } from "./survivorPoseAnim";
-import { clockFlame, clockReload, clockReset, clockShot, clockSwap, holdKey, newPoseClock, newPoseNow, poseAt, reloadSegs, type PoseInput } from "./survivorPosePlan";
+import { wrapAngle, clockFlame, clockReload, clockReset, clockShot, clockSwap, holdKey, newPoseClock, newPoseNow, poseAt, reloadSegs, type PoseInput } from "./survivorPosePlan";
 
 const B = loadBalance();
 const input = (weapon: string, nowS: number, o: Partial<PoseInput> = {}): PoseInput => ({
@@ -155,5 +155,22 @@ describe("Story 9.3: pose timeline", () => {
     clockReload(c, "assault_rifle", 2, 0);
     const r = poseAt(c, input("assault_rifle", 0.5), o);
     expect(r).toBe(o);
+  });
+});
+
+describe("Story 9.3 review M1: the shoes' travel angle wraps across ±π", () => {
+  it("facing 170°, walking −170° is +20° off the facing (not −340°); a sweep across the seam stays within (−π, π]", () => {
+    const d = (deg: number): number => (deg * Math.PI) / 180;
+    expect(wrapAngle(d(-170) - d(170))).toBeCloseTo(d(20), 9);
+    expect(wrapAngle(d(170) - d(-170))).toBeCloseTo(d(-20), 9);
+    for (let f = -180; f <= 180; f += 0.01) {
+      const w = wrapAngle(d(f + 5) - d(f)); // walking 5° left of wherever we face (wrapped facing)
+      expect(w).toBeCloseTo(d(5), 6);
+      const raw = Math.atan2(Math.sin(d(f + 5)), Math.cos(d(f + 5))) - Math.atan2(Math.sin(d(f)), Math.cos(d(f)));
+      const v = wrapAngle(raw);
+      expect(v).toBeGreaterThan(-Math.PI);
+      expect(v).toBeLessThanOrEqual(Math.PI);
+      expect(v).toBeCloseTo(d(5), 6);
+    }
   });
 });

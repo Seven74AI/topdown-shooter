@@ -19,6 +19,11 @@ export interface Seg {
   readonly item?: Item;
 }
 const r3 = (x: number): number => Math.round(x * 1000) / 1000;
+/** An angle difference wrapped to (−π, π] (review M1: facing 170°, walking −170° is 20° off, not −340°). */
+export function wrapAngle(a: number): number {
+  const t = a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
+  return t === -Math.PI ? Math.PI : t;
+}
 
 /** The weapons' numbers the plans need (from the balance: never inlined). */
 export interface PoseWeaponStats {
