@@ -310,3 +310,77 @@ One minimal commit per finding on `story-9-5`:
   saw / shotgun / blast, as the page does. With Blood only: shotgun × 1 and blast × 1.3, and no axe stump spurts.
   `gore` is passed through `GoreBlood`. Test in `gunfireViews.test.ts`: [9, 8, 8, 9] with gore, [9, 6, 8, 6] without.
 - **N3** (a50e0b9): the `playerSettings.ts` comment lists only `filmGrain` as not shown.
+
+### Re-review 1 (narrow, fresh session, 2026-12-05)
+
+Scope: only the fix commits 9206bc5, 73f9857, 13c2409, 6f0ae77, e1a1b04, 6e01733, a50e0b9 and 21b86ee, with "try to exploit
+this". Tree: `story-9-5` @ 6e01733 merged with `origin/master` (branch `rereview-9-5`). No full gate was run.
+
+**Verdict: CHANGES** (one low that the L1 fix created. Fixing it or accepting it and logging it is the main
+session's call. M1, L2 and N1–N3 hold.)
+
+#### Findings
+
+- **RR1-L1 Online, a nameless explosion kill inside a fire now dies burnt instead of bursting**
+  (`FxView.ts:166, 284` → `ZombieView.fireKill`; `ZombieDeathView.ts:354`; `zombieAnimPlan.ts:197`). Online, hand
+  grenades, mines, gas leaks and Bloater bursts are not weapons, so their kills arrive nameless (`weaponIndex` → NET_NONE
+  → `""`). `fireKill` runs at event time. `explosion.happened` is emitted after the blast's kills
+  (`combat/explosion.ts:232`), so the zone test can't know that an explosion did the kill. It sets `burning`, and
+  `killKindOf("", true)` returns `"fire"`. `begin` then skips the "nameless kill inside this frame's explosion" check
+  (it runs only for `"plain"`). Result: a grenade thrown into a molotov zone, or a gas leak or Bloater burst next to a
+  burning car, chars the zombies (no blood, no pieces). Offline the same kill is named `grenades` / `mine` / … and
+  bursts. Before the fix, online also burst (plain, then blast by place). **Probe** (unit, `ZombieDeathView`): a nameless kill with
+  `burning: true` plus `explosion()` at 1.5 m in the same frame → `kindOf` `"fire"`, 0 pieces (without `burning`:
+  `"blast"`, 6). The same path widens L3: online, any turret or trap kill of a zombie standing in a molotov zone or a
+  street fire now chars, not only a burning one (offline `turret` is a hand weapon: plain). Options: let a same-frame
+  explosion win for a nameless kill whose burning bit came only from `fireKill` (the blood is decided at event time,
+  so the burnt / no-blood choice would have to wait for the frame's explosions); or accept it and log it in
+  `deferred-work.md` next to L3.
+
+#### What held (E8-A3: a probe or a diff citation per claim)
+
+- **M1** (9206bc5, `ZombieDeathView.ts` `PiecePool.update`): `place` lands a piece only on `f.landed && air === 1`, and
+  `air` drops to 0 there, so a piece can land and smear only once. `flightAt` clamps (`clamp01` / `easeOut`), so a
+  very late `place` puts the piece at its slide end, not past it. Unit sweep (from mid-flight, gaps of 0, 50, 200,
+  600, 900, 3000, 14 500, 15 400 and 17 000 ms, then 16 ms frames): there are never more than 6 smears, and each gap
+  gives 6 landings with 6 smears and 0 flying. A wake during the fade (15.4 s) lands them with their smears. A wake after the fade ended
+  (17 s) frees them with no smear and no hook (they were never seen landing). Pool cap 8 with 24 pieces (reuse while
+  in flight plus the early fade), then a 4 s gap: 0 flying, 1 smear (the early-faded pieces expired unseen). The new
+  test fails with the fix reverted (`expected 6 to be +0`).
+  - **Browser** (Chromium, Vite dev client on port 5411, solo `?stress=30`, stopped by PID). Kills injected through
+    `fxView.handle`: axe, shotgun, launcher and shotgun, 11 pieces.
+    - Mid-flight (120 ms) → `loop.sleep()` 3 s → `wake()` → 1.5 s later 0 flying, 11 live. With the fix reverted
+      (HMR) it stays 11 flying.
+    - Kill then sleep in the same task (no frame between) → after wake 0 flying, 11 landed.
+    - After landing → unchanged.
+    - A 16 s sleep from mid-flight → all expired.
+    - Context lost and then restored (300 ms) with pieces in the air → they keep flying and landing.
+    - No page errors.
+  - Allocation: none added. A landing calls the existing `pieceSmear` → `goreDrop` (pooled spec).
+- **L1** (73f9857): `fireKill` returns early for a named weapon (a named gun kill inside a fire keeps its death), for
+  offline (`fireAt` null) and for a slot that is already burning. It reads the type's radius from the balance (Brute and
+  Bloater use their own `radiusM`). It allocates nothing per frame and runs per kill only. `circleInFire` and
+  `inMolotov` loop without allocating. The closure is made once in `create` (`GameScene.ts:993`) on that scene's
+  `fxView`, which `create` replaces on restart, so a dead scene's world is only reachable from the discarded FxView
+  (the same pattern as the existing `fxView.world`). The edge of a zone uses circle overlap (`r + radius`, the
+  `sdMolotovZone` distance under `r`) plus the line of sight, as the status icons do. A zone that just expired is gone
+  from the client's `fires.live`. **Not tried online in a browser** (needs a server; see RR1-L1).
+- **L2** (13c2409): mutations of `canvasTexture.ts`'s `texture_failed` note (dropping the 210th, doubling the 210th,
+  holding the 207th until after the 210th) each make `textureFailureDomLayout.test.ts` fail on the new `noteSizes`
+  check. Unmutated, it passes 3/3 (≈ 20 s). Two attempts of one key share a size, so swapping those two would pass. That
+  is harmless.
+- **N1** (6f0ae77): no `isBlastWeapon` is left anywhere; typecheck passes.
+- **N2** (e1a1b04, 6e01733): `round(6 × more) − 6` extra gives saw 9, shotgun 8 (7.8), blast 8 (8.4) with gore. With
+  Blood only, shotgun 6 and blast 8 (7.8). The axe stump spurts are gated on `gore`. `gore` is passed from
+  `this.gore[e]` (`getSettings().gore !== "bloodOnly"` at the kill). The test covers both rows.
+- **N3** (a50e0b9) and the docs (21b86ee): comment and story text match the diff.
+- Tests: `zombieGore`, `zombieDeath`, `gunfireViews` 48/48. `textureFailureDomLayout` 3/3. `npm run typecheck` passes.
+  eslint on the touched files is clean.
+
+#### Not verified
+
+- Online play in a browser (L1's zone test against a live server, and RR1-L1 seen in a real online run).
+- A real phone or GPU.
+- Seen but not a finding: about 4 s into a run, the first gore kills threw no pieces, and after 15 s they did. This
+  looks like the gore sheets not being baked yet (the `_g` sheets are made after the run starts). It existed before
+  these fixes and is outside this re-review.
