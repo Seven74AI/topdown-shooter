@@ -30,7 +30,7 @@ import {
 } from "./city/survivorPose";
 import { POSE_PX_PER_R } from "./city/survivorPoseBake";
 import { SURV_POSE } from "./survivorPoseAnim";
-import type { PoseNow } from "./survivorPosePlan";
+import { shoeTurn, type PoseNow } from "./survivorPosePlan";
 import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
 
 const TAU = Math.PI * 2;
@@ -220,7 +220,7 @@ export class SurvivorPoseView {
       const sg = side === 0 ? -1 : 1;
       const st = SURV_POSE.stride * Math.sin(ph) * sg;
       const d = f.walkDir;
-      this.place(this.shoes[side] as Phaser.GameObjects.Image, tex, kit, KIT_SHOE, f, st * Math.cos(d), sg * SURV_POSE.shoeSide + st * Math.sin(d), d * 0.5, a * f.walk);
+      this.place(this.shoes[side] as Phaser.GameObjects.Image, tex, kit, KIT_SHOE, f, st * Math.cos(d), sg * SURV_POSE.shoeSide + st * Math.sin(d), shoeTurn(d), a * f.walk);
     }
     const isFt = weapon === "flamethrower";
     const torsoRot = p.tw + roll;

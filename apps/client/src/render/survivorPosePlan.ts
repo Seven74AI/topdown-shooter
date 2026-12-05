@@ -177,6 +177,16 @@ export function clockSwap(c: PoseClock, nowS: number): void {
   c.swapAt = nowS;
   c.reloadS = 0; // swapping away cancels the reload
 }
+/**
+ * WK-B: how far the shoes turn from the facing for travel angle `d` (rad, wrapped). Half the travel angle up to a
+ * sideways step; past it the backwards half folds back (re-review R1-L2), so a backpedal keeps the toes on the facing
+ * instead of flipping +90° ↔ −90° each time the aim crosses straight behind. `asin(sin d)` is the continuous fold:
+ * equal to `d` for |d| ≤ π/2, `±π − d` beyond, 0 straight back — no jump at a strafe (±π/2) or a backpedal (±π).
+ */
+export function shoeTurn(d: number): number {
+  return 0.5 * Math.asin(Math.max(-1, Math.min(1, Math.sin(d))));
+}
+
 /** Review L5: switch the reach side only once the reviver is clearly on the other side (±`SURV_POSE.reviveSideHyst` rad
  * past straight ahead or straight behind), so a reviver in front or behind never flips reach ↔ reachL. */
 export function reviverSideOf(prev: number, a: number): number {

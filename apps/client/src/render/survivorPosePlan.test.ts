@@ -9,7 +9,7 @@ import { loadBalance } from "@topdown/shared";
 import { isFrameName } from "./city/atlasLayout";
 import { FAMILIES, KEYS, POSE_WEAPONS, familyOf, groupPictures, zGroups, weaponZ, zOf } from "./city/survivorPose";
 import { SURV_POSE } from "./survivorPoseAnim";
-import { reviverSideOf, wrapAngle, clockFlame, clockReload, clockReset, clockShot, clockSwap, holdKey, newPoseClock, newPoseNow, poseAt, reloadSegs, type PoseInput } from "./survivorPosePlan";
+import { shoeTurn, reviverSideOf, wrapAngle, clockFlame, clockReload, clockReset, clockShot, clockSwap, holdKey, newPoseClock, newPoseNow, poseAt, reloadSegs, type PoseInput } from "./survivorPosePlan";
 
 const B = loadBalance();
 const input = (weapon: string, nowS: number, o: Partial<PoseInput> = {}): PoseInput => ({
@@ -211,5 +211,37 @@ describe("Story 9.3 review L8: kicks as the page", () => {
     const first = 0.1 * (1 - (0.06 - 0.03) / 0.15) ** 2; // the first shot's kick at 2.06
     const second = 0.1 * (0.01 / 0.03); // the second's, still rising
     expect(poseAt(c, input("pistol", 2.06), o).kick).toBeCloseTo(Math.max(first, second), 6);
+  });
+});
+
+describe("Story 9.3 re-review R1-L2: the shoes don't flip when backpedalling", () => {
+  const d = (deg: number): number => (deg * Math.PI) / 180;
+  it("forward and strafe as before (half the travel angle); straight back keeps the toes on the facing", () => {
+    expect(shoeTurn(0)).toBe(0);
+    expect(shoeTurn(d(-90))).toBeCloseTo(d(-45), 9); // the page's strafe
+    expect(shoeTurn(d(40))).toBeCloseTo(d(20), 9);
+    expect(shoeTurn(Math.PI)).toBeCloseTo(0, 9);
+    expect(shoeTurn(-Math.PI)).toBeCloseTo(0, 9);
+  });
+
+  it("stateful 0.01° sweep with oscillation across ±π and ±π/2: the shoes never turn more than half the step", () => {
+    // the aim jitters round straight behind / straight sideways while the survivor moves: the travel angle d (wrapped as
+    // PlayerView does) oscillates ±3° round each seam, advancing 0.01° per frame; each frame's shoe turn is compared
+    // with the frame before (the stateful check: a flip is a jump between consecutive frames)
+    for (const seam of [180, -180, 90, -90, 0]) {
+      let prevTurn = Number.NaN;
+      let prevD = Number.NaN;
+      for (let k = 0; k <= 6000; k++) {
+        const raw = seam + 3 * Math.sin(k / 150) + (k % 600) * 0.01 - 3; // oscillation + a slow 0.01° drift
+        const dd = wrapAngle(d(raw));
+        const turn = shoeTurn(dd);
+        if (!Number.isNaN(prevTurn)) {
+          const step = Math.abs(wrapAngle(dd - prevD));
+          expect(Math.abs(turn - prevTurn), `seam ${seam}° at ${raw.toFixed(2)}°`).toBeLessThanOrEqual(0.5 * step + 1e-9);
+        }
+        prevTurn = turn;
+        prevD = dd;
+      }
+    }
   });
 });
