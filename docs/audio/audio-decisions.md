@@ -48,3 +48,18 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   launcher reloads played once per round loaded, the machete hit played alone. **The full sound set is now picked**: build
   9.8 (buses, ambience, rain) and 9.10 (weapons, zombies, Behemoth, events) from these clips (`docs/audio/proposals/r1/`,
   credits in `docs/audio/proposals/credits.md`).
+- **Animation timings for 9.10's cues** (from the art main session, 2026-12-05, designer picks in `docs/art/photoreal-decisions.md`
+  › "Picks for 9.2, 9.3, 9.4 + 9.5"; exact keyframes in the art pages' code, e.g. `docs/art/9-3/src/plan.ts`):
+  - Zombie attacks (9.4) play on `player.damaged.sourceZombieId` (a reaction, no lead-in): Walker clamp + head dart 0.06 s,
+    held to 0.16, out by 0.42; Runner swipe out by 0.35; Crawler ankle grab out by 0.45; Spitter release on `spitter.spat`
+    (0.6 s windup kept); Brute hammer blow when it leaves WINDUP (0.5 s windup kept), out by 0.45. No event for barricade bites.
+  - Deaths (9.4, on `zombie.killed`): Walker crumple 0.7 s; Runner pitch + skid 0.6 s; Crawler flatten 0.45 s; Spitter glow
+    out 0.15 s, folds by 0.7 s; Brute knees 0–0.3 s, ground hit 0.62–0.65 s (dust), done 0.8 s; Bloater burst after 0.06 s.
+    Burnt kills char over 0.5 s, smoke 1.4 s.
+  - Gore (9.5): pieces fly 0.35–0.55 s then land (one landing moment per piece); Fire Axe 1 arm + 3 stump spurts, Chainsaw 2
+    halves (top topples sideways), Shotgun head + lump, explosions 6 pieces (low quality 3); Machete keeps the plain death.
+  - Survivor reloads (9.3) last exactly `reloadS` (Pistol 1.0, SMG 1.6, AR 2.0, Shotgun 2.5 / 6 shells, Hunting Rifle 2.5 /
+    5 rounds, GL 3.0 / 4 rounds, flame 3.0 s), back on target in the last 0.12 s. AR keys: mag drops 0.1, hand at pouch 0.6,
+    mag in 1.08, charging handle 1.55, on target 1.95. Swap 0.3 s; revive cuts straight to the holding pose.
+  - Helicopter (9.2): on the pad the searchlight holds on the boarding area; at lift-off a 160° hover turn in 1.4 s, then nose
+    first (12.2's path and timing unchanged).
