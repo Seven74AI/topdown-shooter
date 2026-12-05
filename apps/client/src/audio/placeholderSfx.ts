@@ -4,6 +4,7 @@
  * user gesture: call `unlockAudio()` from the first touch.
  */
 import { busGain, createBuses, getBuses } from "./buses";
+import { loadRecordedSfx, playRecorded, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
 /** Every cue name (Story 9.8: a list, so the bus-routing test covers every cue). */
 export const SFX_NAMES = [
   "weapon_pistol_fire",
@@ -80,8 +81,28 @@ export const SFX_NAMES = [
   // Story 7.12: the loot bag lands (soft, where it fell) / someone takes it.
   "loot_drop",
   "loot_found",
+  // Story 9.10: cues the recordings brought (each also has a procedural fallback below, except the two in RECORDED_ONLY)
+  "weapon_smg_fire",
+  "weapon_hunting_rifle_fire",
+  "weapon_machete_hit",
+  "weapon_axe_hit",
+  "weapon_chainsaw_start",
+  "weapon_grenade_throw",
+  "weapon_molotov_throw",
+  "fx_molotov_smash",
+  "zombie_walker_groan",
+  "zombie_crawler",
+  "zombie_brute_windup",
+  "zombie_brute_hit",
+  "boss_slam_telegraph",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
+/**
+ * Story 9.10: cues that only exist as recordings: walkers and crawlers made no sound before 9.10, so while their clips
+ * are missing they stay silent as before (a procedural groan for 40 walkers without the recordings' voice limit would be
+ * new noise, not a fallback).
+ */
+export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set(["zombie_walker_groan", "zombie_crawler"]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
 export function sfxMasterGain(volume: number): number {
@@ -120,6 +141,7 @@ function context(): AudioContext | null {
   }
   // Story 9.8: master + music / SFX / ambience buses, each following its Story 10.1 volume (one listener per page).
   master = createBuses(ctx).sfx;
+  loadRecordedSfx(ctx); // Story 9.10: the recordings load once the game has a context (after the first gesture)
   noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.2), ctx.sampleRate);
   const data = noise.getChannelData(0);
   let seed = 1; // tiny LCG: deterministic noise, no Math.random needed
@@ -508,13 +530,24 @@ function placeSfx(c: AudioContext, name: SfxName, t: number, pan: number, volume
 
 /**
  * `pan` (-1 left … +1 right) is used by positional cues (the Runner's shriek); the others ignore it.
- * Story 5.23: `volume` (0–1) scales the placement sounds only (a teammate's beyond 12 m is quieter).
+ * Story 5.23: `volume` (0–1) scales the placement sounds (a teammate's beyond 12 m is quieter) and, Story 9.10, every
+ * recorded cue (its positional volume: `playSfxAt`). Story 9.10: `durS` (a Behemoth telegraph, the Brute's windup),
+ * `rounds` and `variant` (car / survivor) shape the recorded cue; the procedural fallback ignores them except `durS`.
  */
-export function playSfx(name: SfxName, pan = 0, volume = 1): void {
+export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0, variant = 0): void {
   const c = context();
-  if (!c || c.state !== "running") return;
+  if (!c || c.state !== "running" || !master) return;
   const t = c.currentTime;
+  // Story 9.10: the picked recording when its clips are loaded (on the SFX bus, voice-limited), else today's sound.
+  const blast = name === "fx_explosion" || name === "zombie_bloater_burst";
+  if (blast && t - lastBlastAt < BLAST_MIN_INTERVAL_S) return;
+  if (playRecorded(c, master, name, pan, volume, durS, rounds, variant)) {
+    if (blast) lastBlastAt = t;
+    return;
+  }
   switch (name) {
+    case "weapon_smg_fire": // Story 9.10 fallbacks: today's Pistol shot (the sound these guns had)
+    case "weapon_hunting_rifle_fire":
     case "weapon_pistol_fire":
       burst(c, t, 0.06, 0.9, 3500);
       click(c, t, 200, 0.5);
@@ -527,9 +560,11 @@ export function playSfx(name: SfxName, pan = 0, volume = 1): void {
       burst(c, t, 0.045, 0.8, 4200);
       click(c, t, 260, 0.4);
       break;
+    case "weapon_machete_hit": // Story 9.10 fallback: the swing it replaces
     case "weapon_machete_swing":
       sweep(c, t, 0.12, 0.5, 900, 3200); // whoosh: noise through a rising band-pass
       break;
+    case "weapon_axe_hit": // Story 9.10 fallback: the swing it replaces
     case "weapon_axe_swing": // Story 5.2: a slower, deeper whoosh with a low thunk at its end
       sweep(c, t, 0.2, 0.6, 400, 1600);
       burst(c, t + 0.12, 0.08, 0.6, 300);
@@ -735,12 +770,69 @@ export function playSfx(name: SfxName, pan = 0, volume = 1): void {
     case "building_place_refused":
       placeSfx(c, name, t, pan, volume);
       break;
+    // Story 9.10 fallbacks for the new cues (short procedural stand-ins; walker / crawler: RECORDED_ONLY, silent)
+    case "weapon_chainsaw_start":
+      sweep(c, t, 0.25, 0.4, 600, 2200);
+      sweep(c, t + 0.45, 0.25, 0.45, 600, 2400);
+      break;
+    case "weapon_grenade_throw":
+    case "weapon_molotov_throw":
+      click(c, t, 2600, 0.3);
+      sweep(c, t + 0.3, 0.22, 0.4, 600, 2400);
+      break;
+    case "fx_molotov_smash":
+      burst(c, t, 0.12, 0.5, 6000);
+      burst(c, t + 0.03, 0.9, 0.5, 600);
+      break;
+    case "zombie_brute_windup":
+      sweep(c, t, Math.max(0.1, durS || 0.5), 0.4, 400, 1400);
+      break;
+    case "zombie_brute_hit":
+      burst(c, t, 0.2, 0.9, 160);
+      break;
+    case "boss_slam_telegraph":
+      sweep(c, t, Math.max(0.2, durS || 1.2), 0.5, 90, 220);
+      break;
+    case "zombie_walker_groan":
+    case "zombie_crawler":
+      break;
     case "zombie_hit":
       if (t - lastHitAt < HIT_MIN_INTERVAL_S) return;
       lastHitAt = t;
       burst(c, t, 0.05, 0.4, 500);
       break;
   }
+}
+
+/**
+ * Story 9.10 (AC 5): a cue at world (x, y): stereo pan and volume from the listening player (`recordedSfx.setListener`).
+ * `minVolume` keeps a team warning (the Behemoth, events) audible from anywhere on the map.
+ */
+export function playSfxAt(name: SfxName, x: number, y: number, minVolume = 0, durS = 0, rounds = 0, variant = 0): void {
+  const v = Math.max(minVolume, positionalGain(x, y));
+  if (v <= 0) return;
+  playSfx(name, positionalPan(x), v, durS, rounds, variant);
+}
+
+/**
+ * Story 9.10: my weapon's recorded reload (lasting `reloadS`; the Shotgun / Grenade Launcher once per round of
+ * `rounds`). Returns false when it has no recording or its clip is not loaded: the caller plays today's two clicks.
+ */
+export function playWeaponReload(weapon: string, reloadS: number, rounds: number): boolean {
+  const c = context();
+  if (!c || c.state !== "running" || !master) return false;
+  return playRecorded(c, master, `reload_${weapon}`, 0, 1, reloadS, rounds);
+}
+
+/** Designer S4 b: my recorded reload ends before the reload does: the "ready" click (`weapon_reloaded`) marks the end. */
+export function reloadNeedsReadyClick(weapon: string, reloadS: number): boolean {
+  return recordedReloadEndsEarly(weapon, reloadS);
+}
+
+/** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */
+export function stopWeaponReload(): void {
+  const c = context();
+  if (c) stopVoices("reload", c.currentTime);
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */
@@ -756,6 +848,8 @@ export function startChainsawRev(): boolean {
   if (rev) return true;
   const c = context();
   if (!c || c.state !== "running" || !master || !noise) return false; // review L3: not started (the caller retries)
+  rev = startRecordedLoop(c, master, "chainsaw", 0, REV_FADE_S); // Story 9.10: the picked recording, looped
+  if (rev) return true;
   const t = c.currentTime;
   const out = c.createGain();
   out.gain.setValueAtTime(0.001, t);
@@ -814,10 +908,13 @@ const FLAME_FADE_S = 0.1;
  * Starts the looping roar when MY flame starts (the burst edge, never per tick or frame). Returns
  * false when audio is not running yet (the caller retries next frame).
  */
-export function startFlameLoop(): boolean {
+export function startFlameLoop(weapon = "flamethrower"): boolean {
   if (flameLoop) return true;
   const c = context();
   if (!c || c.state !== "running" || !master || !noise) return false;
+  // Story 9.10: the Flamethrower's propane roar or the Gas torch's blowtorch hiss (distinct recordings), looped
+  flameLoop = startRecordedLoop(c, master, weapon === "gas_torch" ? "gas_torch" : "flamethrower", 0, FLAME_FADE_S);
+  if (flameLoop) return true;
   const t = c.currentTime;
   const out = c.createGain();
   out.gain.setValueAtTime(0.001, t);
@@ -923,25 +1020,36 @@ export function bossLoopPlaying(): boolean {
 }
 
 /**
- * Story 6.8 (AC 12): the car alarm's placeholder loop — a two-tone siren panned to the car's side of
- * the screen, from the alarm's start until its end (or the event's end for any reason). Idempotent;
- * `setCarAlarmPan` follows the camera; `stopCarAlarmLoop` cuts it.
+ * Story 6.8 (AC 12): the car alarm's loop, from the alarm's start until its end (or the event's end for any reason).
+ * Idempotent; `stopCarAlarmLoop` cuts it. Story 9.10 review L4: positional like the other world cues: its volume and pan
+ * come from the car's place and the listener (`setCarAlarmAt` each frame, smoothed), through one distance gain.
  */
 let alarmLoop: { pan: StereoPannerNode | null; stop(at: number): void } | null = null;
+let alarmDistance: GainNode | null = null;
 const ALARM_GAIN = 0.18;
+/** Smoothing of the alarm's distance gain and pan as the listener moves (s, time constant). */
+const ALARM_FOLLOW_S = 0.05;
 
-export function startCarAlarmLoop(pan: number): boolean {
+export function startCarAlarmLoop(x: number, y: number, variant = 0): boolean {
   if (alarmLoop) return true;
   const c = context();
   if (!c || c.state !== "running" || !master) return false;
+  const dist = c.createGain();
+  dist.gain.value = Math.max(TEAM_CUE_MIN_VOLUME, positionalGain(x, y)); // designer S1 a: the team floor (an event)
+  dist.connect(master);
+  alarmDistance = dist;
+  const pan = positionalPan(x);
+  // Story 9.10: car alarm RA or RB, one per car (`variant`), looped and panned
+  alarmLoop = startRecordedLoop(c, dist, (variant % 2 === 0 ? "car_alarm_a" : "car_alarm_b") as LoopId, pan, 0.02);
+  if (alarmLoop) return true;
   const t = c.currentTime;
   const out = c.createGain();
   out.gain.value = ALARM_GAIN;
   const panner = typeof c.createStereoPanner === "function" ? c.createStereoPanner() : null;
   if (panner) {
     panner.pan.value = Math.max(-1, Math.min(1, pan));
-    out.connect(panner).connect(master);
-  } else out.connect(master);
+    out.connect(panner).connect(dist);
+  } else out.connect(dist);
   const osc = c.createOscillator();
   osc.type = "square";
   osc.frequency.value = 900;
@@ -965,8 +1073,12 @@ export function startCarAlarmLoop(pan: number): boolean {
   return true;
 }
 
-export function setCarAlarmPan(pan: number): void {
-  if (alarmLoop?.pan) alarmLoop.pan.pan.value = Math.max(-1, Math.min(1, pan));
+/** Story 9.10 review L4: the sounding car's place this frame (volume and pan from the listener, smoothed). */
+export function setCarAlarmAt(x: number, y: number): void {
+  const c = context();
+  if (!c || !alarmLoop) return;
+  alarmDistance?.gain.setTargetAtTime(Math.max(TEAM_CUE_MIN_VOLUME, positionalGain(x, y)), c.currentTime, ALARM_FOLLOW_S);
+  alarmLoop.pan?.pan.setTargetAtTime(positionalPan(x), c.currentTime, ALARM_FOLLOW_S);
 }
 
 export function stopCarAlarmLoop(): void {
@@ -974,6 +1086,7 @@ export function stopCarAlarmLoop(): void {
   const c = context();
   alarmLoop.stop(c ? c.currentTime : 0);
   alarmLoop = null;
+  alarmDistance = null; // its sources stop and disconnect with the loop
 }
 
 export function carAlarmLoopPlaying(): boolean {
