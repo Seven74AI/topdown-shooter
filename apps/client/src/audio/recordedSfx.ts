@@ -335,8 +335,22 @@ const shot = (id: string, subHz: number, subG: number, wet = 0.3) => (c: Ctx, o:
 };
 /**
  * Story 9.10 review M3: a one-clip reload ends exactly at the weapon's reload time (`durS`), so its last sound (the mag
- * seated, the bolt closed) is the moment the weapon is ready: a longer clip skips its head, a shorter one starts late.
+ * seated, the bolt closed) is the moment the weapon is ready: a longer clip skips its head. A shorter one (Hunting Rifle,
+ * AR, flamethrower) plays from the reload's start, and the "ready" click marks reloadS (designer S4 b).
  */
+/** Designer S4 b: the reloads made of one clip (weapon → clip), whose clip may be shorter than the reload. */
+const ONE_CLIP_RELOADS: Readonly<Record<string, string>> = {
+  pistol: "w_pistol_reload", smg: "w_smg_reload", hunting_rifle: "w_rifle_reload", assault_rifle: "w_ar_reload", flamethrower: "w_flame_reload",
+};
+/**
+ * Designer S4 b: true when `weapon`'s recorded reload is one clip that ends before `reloadS` (it starts with the reload),
+ * so the "ready" click must mark the end; false for the others (they fill the reload) or when the clip isn't loaded.
+ */
+export function reloadNeedsReadyClick(weapon: string, reloadS: number): boolean {
+  const id = ONE_CLIP_RELOADS[weapon];
+  const L = id === undefined ? null : getClip(id);
+  return L !== null && L.loopEnd - L.loopStart < reloadS;
+}
 const reloadOne = (id: string, echoS: number, wet: number) => (c: Ctx, o: AudioNode, t: number, a: CueArgs): void => {
   const L = getClip(id);
   if (!L) return;
@@ -344,8 +358,9 @@ const reloadOne = (id: string, echoS: number, wet: number) => (c: Ctx, o: AudioN
   const len = (L.loopEnd - L.loopStart) / rate;
   const durS = a.durS > 0 ? a.durS : len;
   // re-review RR1-1: a longer clip skips its head (not its tail), so its last sound (the SMG's charging-handle slap) still
-  // lands at reloadS; a shorter one starts late
-  const at = t + Math.max(0, durS - len);
+  // lands at reloadS; designer S4 b: a shorter one plays from the reload's start (the "ready" click at reloadS is the
+  // caller's: `reloadNeedsReadyClick`)
+  const at = t;
   const skipS = Math.max(0, len - durS) * rate; // buffer seconds
   clip(c, street(c, o, at, echoS, wet), id, at, opts().rate_(rate).offset_(skipS).dur_(Math.min(len, durS)));
 };

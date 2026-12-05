@@ -18,6 +18,7 @@ import {
   clearListener,
   startRecordedLoop,
   stopVoices,
+  reloadNeedsReadyClick,
   voiceStats,
 } from "./recordedSfx";
 
@@ -193,7 +194,7 @@ describe("recorded cues", () => {
     expect(CUES.boss_slam_telegraph!.holdS({ durS: 1.2, rounds: 0, variant: 0 })).toBe(1.2);
   });
 
-  it("review M3: a one-clip reload ends exactly at the weapon's reload time (longer clips skip their head, shorter ones start late)", async () => {
+  it("review M3 / RR1-1 / designer S4 b: a one-clip reload longer than its clip starts with the reload (ready click needed); a shorter one skips its head and ends at reloadS", async () => {
     const f = fakeContext();
     // the shipped clips' lengths (clips.json)
     const clips: Record<string, [string, number]> = {
@@ -201,7 +202,8 @@ describe("recorded cues", () => {
     };
     await loadAll([], Object.fromEntries(Object.values(clips)));
     const weapons = loadBalance().weapons as Record<string, { reloadS: number }>;
-    for (const [w, [id]] of Object.entries(clips)) {
+    const needsClick: string[] = [];
+    for (const [w, [id, len]] of Object.entries(clips)) {
       const reloadS = (weapons[w] as { reloadS: number }).reloadS;
       f.ctx.currentTime += 10;
       const t0 = f.ctx.currentTime;
@@ -209,14 +211,16 @@ describe("recorded cues", () => {
       expect(playRecorded(f.ctx, bus, `reload_${w}`, 0, 1, reloadS, 0)).toBe(true);
       const [src] = sourcesOf(f.nodes, since) as Node[];
       expect(src?.buffer?.id).toBe(id);
+      expect((src as Node).startAt, `${w}: starts with the reload`).toBe(t0);
       const playS = (src as Node).stopAt - 0.02 - (src as Node).startAt; // clip() stops 20 ms after its fade
-      expect((src as Node).startAt + playS - t0, w).toBeCloseTo(reloadS, 6);
-      expect((src as Node).startAt).toBeGreaterThanOrEqual(t0);
-      // re-review RR1-1: the played part reaches the clip's end (its last sound) exactly at reloadS: a longer clip skips its head
       const rate = ((src as Node).playbackRate as { set: number }).set;
-      const len = (clips[w] as [string, number])[1];
-      expect((src as Node).offset as number + playS * rate, `${w}: clip end at reloadS`).toBeCloseTo(len, 6);
+      // the played part always reaches the clip's end (its last sound)
+      expect(((src as Node).offset as number) + playS * rate, `${w}: plays to the clip's end`).toBeCloseTo(len, 6);
+      if (len * 1.04 > reloadS) expect(playS, `${w}: a longer clip ends at reloadS`).toBeCloseTo(reloadS, 6);
+      if (reloadNeedsReadyClick(w, reloadS)) needsClick.push(w);
     }
+    expect(needsClick.sort()).toEqual(["assault_rifle", "flamethrower", "hunting_rifle"]); // the designer's S4 list
+    expect(reloadNeedsReadyClick("shotgun", 2.5)).toBe(false); // once per shell: fills the reload
   });
 
   it("review L1: stopVoices fades a cancelled reload (15 ms) and frees its slot", async () => {

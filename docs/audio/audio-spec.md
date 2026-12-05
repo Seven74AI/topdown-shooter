@@ -59,8 +59,9 @@ and pan from the listener: full within 2 m, silent at 24 m (curve ^1.6), pan = s
 listener is my survivor while alive or downed, else the camera (spectating a teammate, aboard, the extraction shot). The
 Behemoth's and the events' cues, the car alarm loop included, never drop below 50 % (team warnings; designer S1 a).
 
-**Reloads** end exactly at the weapon's `reloadS` (a longer clip is cut there, a shorter one starts late), so the last
-sound is the moment the weapon is ready; Shotgun / Grenade Launcher play once per round over it. A swap cuts the reload
+**Reloads** start with the reload. A clip longer than the weapon's `reloadS` skips its head, so its last sound lands at
+`reloadS`; a shorter one (Hunting Rifle, AR, flamethrower) plays from the start and the "reloaded" click marks `reloadS`
+(designer S4 b); Shotgun / Grenade Launcher play once per round over it. A swap cuts the reload
 sound (going down or out doesn't: the sim keeps the reload going). The Machete / Fire Axe hit clip plays alone on a hit (online: predicted from the drawn zombies in the
 swing's arc). Walkers and crawlers hidden by the fog or a blackout are still heard within 12 m (`UNSEEN_HEARING_M`, designer S2 a), on
 the same positional curve. Walker groans play at the R1 page's horde level (normalization × 1.6, as `r1.ts › walkerGain`).

@@ -1,6 +1,6 @@
 import type * as Phaser from "phaser";
 import { ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
-import { playSfx, playSfxAt, playWeaponReload, stopWeaponReload } from "../audio/placeholderSfx";
+import { playSfx, playSfxAt, playWeaponReload, reloadNeedsReadyClick, stopWeaponReload } from "../audio/placeholderSfx";
 import type { ZombieView } from "./ZombieView";
 import { GAME_MUZZLE_R, MUZZLE_R } from "./city/survivorPose";
 import { blastLengthFor, fireSfxFor, meleeHitSfxFor, muzzleScaleFor, swingLookFor } from "./weaponLook";
@@ -119,6 +119,8 @@ export class FxView {
 
   /** Story 9.10: my last reload played its recording (its "reloaded" click is then part of it). */
   private reloadRecorded = false;
+  /** Designer S4 b: my recorded reload ends before the reload: play the "reloaded" click at its end. */
+  private reloadReadyClick = false;
   /** Story 9.10: my Machete / Fire Axe swing waits for this frame's hits (the hit clip plays alone). */
   private readonly melee = new MeleeSoundGate((name) => playSfx(name));
 
@@ -186,14 +188,20 @@ export class FxView {
           const stats = this.world?.balance.weapons[e.weapon];
           this.reloadRecorded = playWeaponReload(e.weapon, e.reloadS, stats && "magazine" in stats ? stats.magazine : 0);
           if (!this.reloadRecorded) playSfx("weapon_reload_start");
+          // designer S4 b: a recording shorter than the reload gets the "ready" click when the reload ends
+          this.reloadReadyClick = this.reloadRecorded && reloadNeedsReadyClick(e.weapon, e.reloadS);
         }
         break;
       case "weapon.reloaded":
-        if (e.playerId === this.localPlayerId && !this.reloadRecorded) playSfx("weapon_reloaded");
+        if (e.playerId === this.localPlayerId && (!this.reloadRecorded || this.reloadReadyClick)) playSfx("weapon_reloaded");
         this.reloadRecorded = false;
+        this.reloadReadyClick = false;
         break;
       case "weapon.swap_started": // Story 9.10 review L1: a swap cancels my reload: its recording stops with it
-        if (e.playerId === this.localPlayerId) stopWeaponReload();
+        if (e.playerId === this.localPlayerId) {
+          stopWeaponReload();
+          this.reloadReadyClick = false; // no "ready" click for a cancelled reload (its weapon.reloaded never comes)
+        }
         break;
       case "weapon.swapped": // Story 9.10: pulling the Chainsaw's cord when I take it out
         if (e.playerId === this.localPlayerId && e.weapon === "chainsaw") playSfx("weapon_chainsaw_start");
