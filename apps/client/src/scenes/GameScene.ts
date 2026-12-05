@@ -90,7 +90,7 @@ import { warnProgress } from "../render/bossWarnLook";
 import { EVENT_ARROW_CSS_PX, EventView } from "../render/EventView";
 import { LootBagView } from "../render/LootBagView";
 import { createLootCue, lootCue } from "../render/lootBagCue";
-import { cratePrompt, createEventCue, eventCue } from "../render/eventMarkers";
+import { cratePrompt, createEventCue, eventCue, eventSoundAt } from "../render/eventMarkers";
 import { BOSS_TARGET_BUZZ, bossCue, type BossCue } from "../render/bossCue";
 import { BloaterFx } from "../render/bloaterFx";
 import { BloaterView } from "../render/BloaterView";
@@ -566,6 +566,8 @@ export class GameScene extends Phaser.Scene {
   /** Story 5.23 (BX-9): dust, owner tabs (and the art drops), owner dots. */
   private placeFxView: PlaceFxView | null = null;
   /** Story 5.23 (AC 1): the last pick seen (`Placement.picks`) and when it popped. */
+  /** Story 9.10 review L3: the place of a phase change's sound (reused, no allocation). */
+  private readonly eventSoundOut = { x: 0, y: 0 };
   /** Story 9.10 review L1: my survivor was alive last frame (leaving "alive" stops my reload sound). */
   private reloadEarAlive = false;
   private seenPicks = 0;
@@ -2410,7 +2412,10 @@ export class GameScene extends Phaser.Scene {
         // call and the thanks); a cue with a place is positional (with the team floor).
         if (e.type === "event.triggered" && e.kind === "survivor") this.survivorVoice = e.startTick % 3;
         if (cue.sound && e.type === "event.triggered") playSfxAt(cue.sound, e.x, e.y, TEAM_CUE_MIN_VOLUME, 0, 0, this.survivorVoice);
-        else if (cue.sound) playSfx(cue.sound, 0, 1, 0, 0, this.survivorVoice);
+        else if (cue.sound) {
+          const at = eventSoundAt(e.kind, host.world.special, this.eventSoundOut); // review L3: positional too
+          playSfxAt(cue.sound, at.x, at.y, TEAM_CUE_MIN_VOLUME, 0, 0, this.survivorVoice);
+        }
       } else if (e.type === "loot.found" || e.type === "loot.dropped") {
         // Story 7.12 (AC 7, BF2): "Bag found!" / "Ana found a bag!" in the toast line and the sounds (none for a woken tab's backlog).
         const cue = lootCue(e, localId, this.lootNameOf, this.slotOfPlayer, host.world.balance.loot.cue.toastS, this.lootCueOut);
