@@ -16,7 +16,8 @@
  * a recording is missing (these moments made no sound before).
  */
 import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
-import { BRUTE_DUST_S, DEATH_S } from "../render/zombieAnimPlan";
+import { BRUTE_DUST_S, DEATH_S, goreBody, killKindOf, type GoreBody } from "../render/zombieAnimPlan";
+import { getSettings } from "../settings/settings";
 import { playSfxAt, type SfxName } from "./placeholderSfx";
 
 /** The attack cue of a zombie type (null: its attack sounds elsewhere, or it has none). */
@@ -52,10 +53,17 @@ export function zombieAttackSound(typeIx: number, x: number, y: number): void {
   if (cue) playSfxAt(cue, x, y);
 }
 
-/** A zombie of type index `typeIx` died at (x, y): its body lands at the animation's ground time. */
-export function zombieDeathSound(typeIx: number, x: number, y: number): void {
+const BODY: GoreBody = { cut: "", halves: false, gone: false };
+/**
+ * A zombie of type index `typeIx` died at (x, y) by `weapon`: its body lands at the animation's ground time; none when a
+ * gore blast left no body (re-review RR1-L1: 9.5's `goreBody`, the kill kind `killed()` takes from the weapon).
+ */
+export function zombieDeathSound(typeIx: number, x: number, y: number, weapon = ""): void {
   const f = FALLS[typeIx];
-  if (f) playSfxAt(f.cue, x, y, 0, f.landS);
+  if (!f) return;
+  const type = ZOMBIE_TYPES[typeIx];
+  if (type && goreBody(type, killKindOf(weapon, false), getSettings().gore !== "bloodOnly", BODY).gone) return;
+  playSfxAt(f.cue, x, y, 0, f.landS);
 }
 
 /** The Spitter's glob hit a survivor at (x, y). */
