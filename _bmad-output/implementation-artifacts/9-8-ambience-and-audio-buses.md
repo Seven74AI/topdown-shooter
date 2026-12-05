@@ -306,3 +306,19 @@ and release:check passed). The touched slow and DOM tests (`audio/*`, `audioClip
 - **The full lobby → game flow.** The browser check used a harness page that loads the real `placeholderSfx`, `buses`,
   `ambience` and `clipLoader` modules in Chromium, not the whole game. The GameScene wiring itself is unchanged.
 - The docker and postgres CI jobs.
+
+### Review fixes (builder, 2026-12-05)
+
+One commit each on `story-9-8`, each new test mutation-checked (it fails with the fix reverted):
+
+- **M1 fixed** (6e307e6): `decodeClip(ctx, data)` in `clipLoader.ts` keeps the promise `decodeAudioData` returns and
+  attaches a no-op `catch`; the callback still settles ours. Tests: a fake context that calls the error callback AND
+  returns a rejected promise (the promise gets a handler, the decode rejects once), and the older-Safari callback form
+  (returns nothing) still resolves.
+- **L1 fixed** (41ca737): `fadeTo` brings a recorded rain bed up only when the wanted loop plays its recordings
+  (`clip !== undefined`). Test: `amb_panic` failed → stage 2 (procedural Panic) and stage 3 (procedural Breakdown) get no
+  recorded rain; stage 4 (recorded Ruins) gets the heavy bed.
+- **L2 fixed** (36016d7): the routing test's fake context starts `"suspended"`; `unlockAudio()` plays the 1-sample buffer,
+  asserted to reach the output through exactly the SFX bus; then the context runs.
+- **N1 fixed** (f06d799): the spec names `tools/checks/audioClips.test.ts`.
+- I1, I2: no change (info). I2's decoded-memory note is carried into 9.10's hand-back.
