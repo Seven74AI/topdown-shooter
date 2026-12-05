@@ -228,6 +228,7 @@ development_status:
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: done  # 2026-12-05: PR #70 merged after review + 2 narrow re-reviews; real CC0 recordings, voice limits, positional; S1 a S2 a S4 b (designer)
   9-10a-teammate-gun-sounds: backlog  # designer 2026-12-05 S3 a: teammates' guns audible (<= 2 voices per teammate, positional); after 9.10
+  9-10b-attack-death-gore-sounds: backlog  # designer 2026-12-05 "you can use the sound you recommend": attack / body-fall / gore sounds on the 9.4/9.5 hooks; builder session picks
   9-11-photoreal-things-you-build: done  # 2026-11-25 asset session: relit traps/lights/med station + animations, standing barricades (4 rotations, variants, corners), worker bake; on master after review + 3 narrow re-reviews
   9-12-bodies-behind-walls: done  # 2026-11-25: silhouettes (designer pick C, red zombies / slot-colour survivors), crop not mask; on master db0beb7 after review
   9-13-photoreal-characters-in-game: done  # 2026-11-25: PR #16 merged d559705e; take 4 relit + animated, worker bake, caps 12/6; review 3M fixed, re-review 1 clean, 2L+nit checked by main session; Mi 11i / iOS Safari not verified
