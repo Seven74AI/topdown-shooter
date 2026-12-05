@@ -1,0 +1,132 @@
+<meta charset="utf-8">
+<title>Dead City Music</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&display=swap">
+<style>
+/* Layout: one listening column; each sound is a row of big play buttons (Now + takes) with its measured level under each.
+   Deliberately single-theme dark (a rainy city at night), like the other Dead City proposal pages.
+   R1 page: real CC0 recordings shaped in code; same kit as sounds.html. */
+:root {
+  color-scheme: dark;
+  --bg: #0e1113; --panel: #161a1e; --raise: #1e2328; --line: #2b3138; --fg: #e7eaed; --dim: #98a1ab; --amber: #f0a640; --steel: #6b737c; --warn: #e9d27a; --live: #7fc8ff;
+  --display: Oswald, "Arial Narrow", system-ui, sans-serif; --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+main { max-width: 980px; margin: 0 auto; padding-block: 24px 120px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 22px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; margin: 44px 0 6px; padding-top: 18px; border-top: 1px solid var(--line); text-wrap: balance; }
+h3 { font: 500 15px/1.2 var(--display); letter-spacing: 1.2px; color: var(--dim); margin: 22px 0 6px; text-transform: uppercase; }
+p { max-width: 70ch; margin: 6px 0; }
+.lede { color: var(--dim); }
+.takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 16px 0; }
+.take { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.take h4 { font: 600 18px/1.2 var(--display); letter-spacing: 1px; margin: 0 0 4px; }
+.take .idea { color: var(--amber); font-style: italic; margin: 0 0 8px; }
+.take ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.take li { margin: 3px 0; }
+.take.rec { border-color: var(--amber); }
+.tag { display: inline-block; font: 600 12px/1 var(--display); letter-spacing: 1px; color: #111; background: var(--amber); padding: 3px 6px; border-radius: 2px; vertical-align: 3px; margin-left: 6px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rowhead { min-width: 0; }
+.rowhead b { font: 500 16px/1.25 var(--display); letter-spacing: 0.5px; display: block; }
+.rowhead span { color: var(--dim); font-size: 13px; display: block; }
+.rowhead i { color: var(--live); font-style: normal; }
+.warn { font: 600 11px/1 var(--display); letter-spacing: 1px; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 2px; padding: 2px 4px; margin-left: 4px; font-style: normal; vertical-align: 2px; }
+.btns { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
+.cell { min-width: 0; }
+button.play { width: 100%; min-height: 52px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); color: var(--fg); font: 600 17px/1.1 var(--display); letter-spacing: 1px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; touch-action: manipulation; }
+button.play .sub { font: 400 11px/1.1 var(--body); letter-spacing: 0; color: var(--dim); }
+button.play.now { background: transparent; color: var(--dim); border-style: dashed; }
+button.play.big { min-height: 64px; }
+button.play.on { border-color: var(--live); box-shadow: inset 0 0 0 2px var(--live); color: var(--live); }
+button.play:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+.meas { font: 11px/1.3 ui-monospace, Menlo, monospace; color: var(--steel); text-align: center; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin: 14px 0; }
+.panel h3 { margin-top: 0; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.seg label { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); cursor: pointer; }
+.slider { display: grid; grid-template-columns: 90px minmax(0, 1fr) 52px; gap: 10px; align-items: center; min-height: 48px; }
+.slider input { width: 100%; height: 32px; accent-color: var(--amber); }
+.slider output { font-variant-numeric: tabular-nums; color: var(--dim); text-align: right; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 10px 0; min-width: 480px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 13px var(--display); letter-spacing: 0.8px; color: var(--dim); text-transform: uppercase; }
+code { font: 13px ui-monospace, Menlo, monospace; background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+#busylive { color: var(--live); min-height: 1.5em; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(14, 17, 19, 0.96); border-top: 1px solid var(--line);
+  padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar .in { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: center; }
+#stopall { min-height: 56px; border-radius: 6px; border: 1px solid var(--amber); background: var(--amber); color: #111; font: 600 18px/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
+.meter { height: 8px; background: var(--raise); border-radius: 4px; overflow: hidden; }
+#meterbar { height: 100%; width: 0; background: var(--live); transition: width 60ms linear; }
+#meterbar[data-hot="1"] { background: var(--amber); }
+.status { font-size: 13px; color: var(--dim); display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; min-width: 0; }
+.status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { #meterbar { transition: none; } }
+.loading { color: var(--live); }
+.credits td { font-size: 13px; }
+.credits a { color: var(--live); }
+.rowhead b { line-height: 1.6; }
+.pick { display: inline-block; font: 600 11px/1.2 var(--display); letter-spacing: 1px; text-transform: uppercase; color: #111; background: var(--amber); border-radius: 2px; padding: 2px 5px; margin-left: 6px; font-style: normal; vertical-align: middle; }
+.pick.redo { background: transparent; color: var(--live); border: 1px solid var(--live); }
+.rowhead b.hear { font: 600 13px/1.4 var(--body); color: var(--fg); display: inline; letter-spacing: 0; }
+.chip { min-height: 44px; min-width: 56px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); color: var(--fg); font: 600 16px/1 var(--display); letter-spacing: 1px; cursor: pointer; touch-action: manipulation; }
+.chip.sel { border-color: var(--amber); color: var(--amber); box-shadow: inset 0 0 0 2px var(--amber); }
+.trk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+@media (max-width: 480px) { .trk { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 64px; gap: 10px; align-items: center; min-height: 30px; font-size: 14px; }
+.lrow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow b { font: 12px ui-monospace, Menlo, monospace; color: var(--steel); text-align: right; font-weight: 400; }
+.lbar { height: 10px; background: var(--raise); border-radius: 5px; overflow: hidden; }
+.lbar i { display: block; height: 100%; background: var(--amber); transition: width 200ms linear; }
+#runinfo { color: var(--live); min-height: 1.5em; font-variant-numeric: tabular-nums; }
+.take .play { margin-top: 12px; }
+</style>
+<main>
+  <h1>Dead City · Music</h1>
+  <p class="lede">Story 9.9 proposals. Three takes, each a <b>build</b> track (calm, between waves), a <b>wave</b> track whose layers come in as the horde grows (0 → 150 zombies alive), a <b>boss</b> track for the Behemoth and an <b>extraction</b> track. Every layer is played in time by the page (CC0 recordings + sounds made in code), so the layers always stay on the beat. Start with a <b>60 s run</b>: it plays a whole wave in one minute. Pick one take by code (MU1, MU2 or MU3).</p>
+  <div class="panel">
+    <h3>Before you listen</h3>
+    <div class="seg"><button class="play" id="soundtest" style="max-width:220px">Sound test</button></div>
+    <p class="lede" id="testinfo">On an iPhone: turn the ring/silent switch off if you hear nothing.</p>
+    <p class="loading" id="loadinfo"></p>
+  </div>
+
+  <h2>The three takes</h2>
+  <div class="takes" id="cards"></div>
+  <p id="runinfo"></p>
+  <p class="lede">The run: build 0–8 s · the wave starts at 8 s and the horde grows 0 → 40 (8–18 s), → 100 (18–30 s), → 150 (30–40 s) · the Behemoth at 40 s · extraction at 52 s · fade at 60 s. A change always waits for the next bar so it lands on the beat.</p>
+
+  <h2>Try it yourself</h2>
+  <div class="panel">
+    <h3>Take</h3>
+    <div class="seg" id="takesel"></div>
+    <h3>Track</h3>
+    <div class="trk" id="tracks"></div>
+    <h3>Zombies alive (wave track)</h3>
+    <div class="slider"><span>Alive</span><input type="range" id="alive" min="0" max="150" step="1" value="0" aria-label="Zombies alive"><output id="aliveout">0</output></div>
+    <div class="seg" id="stops"></div>
+    <h3>Wave layers</h3>
+    <div id="layers"></div>
+  </div>
+
+  <h2>How it would work in the game</h2>
+  <ul class="lede">
+    <li>The music bus from Story 9.8 (its own volume slider).</li>
+    <li>The samples are fetched after the game starts, like the sound clips (outside the first-load budget); the patterns are code, so a take costs only its samples.</li>
+    <li>Zombies alive come from the game each frame; each layer eases to its level over about a second, so the music never jumps.</li>
+    <li>Build → wave on the wave's start, wave → boss when the Behemoth appears, boss → extraction when it dies; each on the next bar line.</li>
+  </ul>
+
+  <h2>Credits</h2>
+  <p class="lede">All recordings are Creative Commons 0 (public domain), from Freesound; credited anyway.</p>
+  <div class="scroll"><table class="credits"><thead><tr><th>Sample</th><th>Freesound</th><th>Name</th><th>Author</th><th>Licence</th><th>Used for</th></tr></thead><tbody id="credits"></tbody></table></div>
+</main>
+<div class="bar"><div class="in"><button id="stopall">Stop all</button><div><div class="meter"><div id="meterbar"></div></div><div class="status"><span id="nowplaying">Nothing playing</span><span id="metertxt">silent</span></div></div></div></div>
+<script>/*@JS@*/</script>
