@@ -2,9 +2,9 @@ import type * as Phaser from "phaser";
 import { ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
 import { playSfx, playSfxAt, playWeaponReload } from "../audio/placeholderSfx";
 import type { ZombieView } from "./ZombieView";
-import { blastLengthFor, fireSfxFor, muzzleScaleFor, swingLookFor } from "./weaponLook";
+import { blastLengthFor, fireSfxFor, meleeHitSfxFor, muzzleScaleFor, swingLookFor } from "./weaponLook";
 import { MeleeSoundGate } from "./meleeSound";
-import { ChainsawCutFx, SPARK_BLOOD, SPARK_STEEL, SawClock, SparkPool } from "./meleeFx";
+import { ChainsawCutFx, SPARK_BLOOD, SPARK_STEEL, SawClock, SparkPool, countInArc } from "./meleeFx";
 import { fxAtlasReady } from "./fx/fxAtlases";
 import { fxLow } from "./fx/fxQuality";
 import { GunfireFx } from "./GunfireFx";
@@ -129,6 +129,15 @@ export class FxView {
     this.atlasReady = fxAtlasReady(scene, GUNFIRE_FAMILY);
   }
 
+  /**
+   * Story 9.10 review M1: my Machete / Fire Axe swing hits a zombie on the drawn world (the mirror online, where my
+   * server `zombie.hit` arrives RTT later than my local swing). Only for the weapons whose hit clip plays alone.
+   */
+  private swingHits(e: Extract<SimEvent, { type: "melee.swung" }>): boolean {
+    if (this.world === null || meleeHitSfxFor(e.weapon) === null) return false;
+    return countInArc(this.world, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM) > 0;
+  }
+
   handle(e: SimEvent): void {
     if (this.photo && this.handlePhoto(this.photo, e)) return;
     switch (e.type) {
@@ -162,7 +171,7 @@ export class FxView {
         const look = swingLookFor(e.weapon);
         if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
         else this.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
-        if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon);
+        if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon, this.swingHits(e));
         break;
       }
       case "weapon.reload_started":
@@ -245,7 +254,7 @@ export class FxView {
         const look = swingLookFor(e.weapon);
         if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
         else p.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
-        if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon);
+        if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon, this.swingHits(e));
         return true;
       }
       case "building.upgraded":

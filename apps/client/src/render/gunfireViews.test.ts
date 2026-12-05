@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
-vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {}, playSfxAt: () => {}, playWeaponReload: () => false }));
+const sfx = vi.hoisted(() => ({ played: [] as string[] }));
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: (n: string) => void sfx.played.push(n), playSfxAt: () => {}, playWeaponReload: () => false }));
 vi.mock("./fx/fxQuality", () => ({ fxLow: () => false, halfCap: (c: number) => c }));
 import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
@@ -330,4 +331,23 @@ describe("13.10a L3: an fx_gunfire atlas that became the 13.10a placeholder (1 Ã
       vi.unstubAllGlobals();
     }
   });
+});
+
+describe("Story 9.10 review M1: my Machete / Fire Axe hit sound online (the server's zombie.hit arrives later)", () => {
+  {
+    it("a local swing with a zombie in its arc plays the hit alone; an empty arc the swing (today's look: the same call, meleeSound.test.ts)", () => {
+      const { fx } = fxView(["fx_gunfire"]);
+      const w = fx.world as ReturnType<typeof createWorld>;
+      spawnZombie(w, "walker", 11, 10);
+      sfx.played.length = 0;
+      // the online local swing: no hits, no zombie.hit in this frame
+      fx.handle({ type: "melee.swung", playerId: "me", weapon: "machete", x: 10, y: 10, dirX: 1, dirY: 0, arcDeg: 110, rangeM: 1.8 });
+      fx.update(16);
+      fx.handle({ type: "melee.swung", playerId: "me", weapon: "fire_axe", x: 10, y: 10, dirX: -1, dirY: 0, arcDeg: 140, rangeM: 2.2 });
+      fx.update(16);
+      fx.handle({ type: "melee.swung", playerId: "mate", weapon: "machete", x: 10, y: 10, dirX: 1, dirY: 0, arcDeg: 110, rangeM: 1.8 });
+      fx.update(16);
+      expect(sfx.played.filter((n) => n.startsWith("weapon_"))).toEqual(["weapon_machete_hit", "weapon_axe_swing"]);
+    });
+  }
 });

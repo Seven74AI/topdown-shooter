@@ -19,6 +19,17 @@ describe("Story 9.10: a Machete / Fire Axe hit plays alone", () => {
     g.flush();
     expect(played).toEqual(["weapon_machete_hit", "weapon_machete_swing", "weapon_axe_hit"]);
   });
+  it("review M1: a predicted hit (a zombie in the arc, online before my server zombie.hit arrives) plays the hit alone", () => {
+    const played: string[] = [];
+    const g = new MeleeSoundGate((n) => played.push(n));
+    g.swung("machete", true);
+    g.flush();
+    g.hitBy("p0", "p0", "machete"); // the server's hit, frames later: nothing more
+    g.flush();
+    g.swung("fire_axe", false);
+    g.flush();
+    expect(played).toEqual(["weapon_machete_hit", "weapon_axe_swing"]);
+  });
   it("two swings in one frame: the first sounds when the second starts", () => {
     const played: string[] = [];
     const g = new MeleeSoundGate((n) => played.push(n));
