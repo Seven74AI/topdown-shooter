@@ -11,7 +11,7 @@ import type { ZombieTypeId } from "@topdown/shared";
 import { artSide, charArt, charArts, charFrameSteps, charSheetSpecs } from "./charactersFrames";
 import { drawZombie } from "./spriteArt";
 import { setBrutePart, type BrutePart } from "./bruteArt";
-import { ANIM_FRAMES, DEATH_PX_PER_R, STRIKE_PX_PER_R, animFrame, animSheetOf } from "./zombieAnimFrames";
+import { ANIM_FRAMES, DEATH_PX_PER_R, STRIKE_PX_PER_R, animFrame, animSheetFor } from "./zombieAnimFrames";
 
 const make = (w: number, h: number): HTMLCanvasElement => createCanvas(Math.max(1, w), Math.max(1, h)) as unknown as HTMLCanvasElement;
 function run<T>(g: Generator<number, T, void>): T {
@@ -47,17 +47,17 @@ describe("Story 9.4: the attack and death pictures", () => {
     expect(arts.slice(firstAnim).every((a) => a.frame.startsWith("zx_"))).toBe(true); // after every 9.13 frame
     for (const t of TYPES) {
       for (let v = 0; v < LOOKS[t]; v++) {
-        const specs = charSheetSpecs(animSheetOf(t, v)).map((s) => s.name);
         for (const f of ANIM_FRAMES[t]) {
+          const specs = charSheetSpecs(animSheetFor(t, v, f.key)).map((s) => s.name);
           const a = charArt(animFrame(t, v, f.key));
           expect(a, `${t} ${v} ${f.key}`).toBeDefined();
-          expect(a?.sheet).toBe(animSheetOf(t, v));
+          expect(a?.sheet).toBe(animSheetFor(t, v, f.key));
           expect(specs).toContain(a?.frame);
           expect(a?.pxPerR).toBe(f.key === "strike" ? STRIKE_PX_PER_R : DEATH_PX_PER_R);
         }
       }
     }
-    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(57);
+    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(161); // 9.4's 57 + 9.5's cut pictures and pieces
   });
 
   it("each picture of every look bakes to a real picture inside its frame (edges clear)", () => {

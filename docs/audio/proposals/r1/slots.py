@@ -82,6 +82,19 @@ SLOTS = {
   "survivor_help3": dict(kind="sfx", max=2.0, dur=(0.1, 900), q=[]),
   "survivor_saved2": dict(kind="sfx", max=1.6, dur=(0.1, 900), q=[]),
   "survivor_saved3": dict(kind="sfx", max=2.2, dur=(0.1, 900), q=[]),
+  # ---- round 3 (main session 2026-12-05, M3): the moments with silent hooks (attacks, body falls, gore); RA/RB, ids in picks.json ----
+  "atk_bite": dict(kind="sfx", max=0.8, dur=(0.1, 900), q=[]),
+  "atk_swipe": dict(kind="sfx", max=0.6, dur=(0.1, 900), q=[]),
+  "hit_flesh": dict(kind="sfx", max=0.6, dur=(0.1, 900), q=[]),
+  "atk_grab": dict(kind="sfx", max=0.9, dur=(0.1, 900), q=[]),
+  "atk_spit": dict(kind="sfx", max=1.2, dur=(0.1, 900), q=[]),
+  "atk_brute": dict(kind="sfx", max=0.8, dur=(0.1, 900), q=[]),
+  "fall_body": dict(kind="sfx", max=1.2, dur=(0.1, 900), q=[]),
+  "fall_skid": dict(kind="sfx", max=1.2, dur=(0.1, 900), q=[]),
+  "fall_heavy": dict(kind="sfx", max=1.4, dur=(0.1, 900), q=[]),
+  "gore_land": dict(kind="sfx", max=0.6, dur=(0.1, 900), q=[]),
+  "limb_off": dict(kind="sfx", max=1.2, dur=(0.1, 900), q=[]),
+  "saw_half": dict(kind="sfx", max=1.4, dur=(0.1, 900), q=[]),
 }
 # words that usually mean a cartoon, synth, game-UI or music clip
 EXCLUDE = ["8bit", "8-bit", "chiptune", "retro", "arcade", "cartoon", "laser", "music", "synth", "beep", "ui", "toy", "kids", "funny", "comedy", "scifi", "sci-fi", "voice over", "loop", "nerf", "airsoft", "cap gun", "bb gun"]

@@ -213,7 +213,7 @@ development_status:
   9-2-downtown-in-five-decay-states: in-progress  # 2026-12-05: picks DT-A BD-A VG-A HE-A CR-A PL-A LS-A + Q1-Q10 (photoreal-decisions.md); builder session story-9-2;  # buildings, ground, decay props only (cars/barriers/sandbags done in 9.14); proposal pick first
   9-3-survivor-animations: done  # 2026-12-05: PR #69 merged 80dda33 (review + 2 narrow re-reviews + main-session check)
   9-4-zombie-and-behemoth-animations: done  # 2026-12-05: PR #68 merged 423c6a1 (review + 2 narrow re-reviews + main-session check)
-  9-5-gore-and-dismemberment: in-progress  # 2026-12-05: picks GO-* GL-A DC-300 GB-A FD-A; after 9.4 in the same builder;  # photoreal via proposal pick; depends on 10.1 (gore setting)
+  9-5-gore-and-dismemberment: done  # 2026-12-05: PR #72 merged 8ba8616 (review + 2 narrow re-reviews + main-session check)
   9-6-effects: done  # RE-BASED 2026-11-28 (correct-course photoreal FX): the effects FOUNDATION (FX atlases, loader/fallback, fxKit, one ?fx=low source, perf harness); first of the group-5 stories
   9-7-ui-art: done  # 2026-11-29: 9.7a-g merged (#59-#65); designer "9.7 is good": ping icons, Settings / Account / Report / district sheet stay as they are (P1 header via shared .ph-*)
   9-7a-in-play-hud-h1: done  # 2026-11-29: PR #59 merged (b5f9397) after light review + 1 narrow re-review; Ready centred (designer); H1 Lumen field plates (designer 2026-11-29)
@@ -228,6 +228,7 @@ development_status:
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: done  # 2026-12-05: PR #70 merged after review + 2 narrow re-reviews; real CC0 recordings, voice limits, positional; S1 a S2 a S4 b (designer)
   9-10a-teammate-gun-sounds: backlog  # designer 2026-12-05 S3 a: teammates' guns audible (<= 2 voices per teammate, positional); after 9.10
+  9-10b-attack-death-gore-sounds: backlog  # designer 2026-12-05 "you can use the sound you recommend": attack / body-fall / gore sounds on the 9.4/9.5 hooks; builder session picks
   9-11-photoreal-things-you-build: done  # 2026-11-25 asset session: relit traps/lights/med station + animations, standing barricades (4 rotations, variants, corners), worker bake; on master after review + 3 narrow re-reviews
   9-12-bodies-behind-walls: done  # 2026-11-25: silhouettes (designer pick C, red zombies / slot-colour survivors), crop not mask; on master db0beb7 after review
   9-13-photoreal-characters-in-game: done  # 2026-11-25: PR #16 merged d559705e; take 4 relit + animated, worker bake, caps 12/6; review 3M fixed, re-review 1 clean, 2L+nit checked by main session; Mi 11i / iOS Safari not verified
@@ -256,6 +257,7 @@ development_status:
   10-10-build-button: done  # PR #20 merged 2026-11-25 (6861275e) after review (1 important) + 2 narrow re-reviews + main-session check; layout B; added 2026-11-25 (designer: hybrid Build button); BU-1 = B (designer 2026-11-25); built on branch story-10-10 (PR), B-codes 10.10-B1…B12 in the story file
   10-11-admin-players: done  # PR #35 merged 2026-11-26 (78433ca) after review APPROVED (2 lows + 1 nit, test-only fixes checked by main session); added 2026-11-26 (designer); AD-1..AD-4 = A
   10-12-admin-cheats-online: done  # PR #44 merged efb31a1c 2026-11-27 (full review → 1 re-review → main-session check); designer 2026-11-27: every cheat online incl. Restart with seed; AD-3 REVERSED (cheats cost no rewards, teammates not told); stats mark + leave out; god mode admin only; no confirm. Story file has the superseding block.
+  10-13-playtest-feedback-page: backlog  # designer 2026-12-05: after everything is done and tested with friends, a page where each friend can file reports of what needs rework, all readable in one place (build on 10.6 Report a problem); options to propose then
   epic-10-retrospective: optional
 
   # Epic 11: Random city (post-v1; sprint-change-proposal-2026-11-24-random-city.md)

@@ -2220,5 +2220,365 @@
    "centroid_hz": 3044,
    "low_share": 0.1
   }
+ ],
+ "atk_bite": [
+  {
+   "file": "clips/atk_bite_A.mp3",
+   "id": 445987,
+   "name": "Horror / Zombie - Biting on bones",
+   "author": "Breviceps",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Breviceps/sounds/445987/",
+   "src_dur": 0.59,
+   "dur": 0.51,
+   "downloads": 2092,
+   "rating": 4.47,
+   "centroid_hz": 6233,
+   "low_share": 0.239
+  },
+  {
+   "file": "clips/atk_bite_B.mp3",
+   "id": 563491,
+   "name": "Gore Rend",
+   "author": "magnuswaker",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/magnuswaker/sounds/563491/",
+   "src_dur": 1.7,
+   "dur": 0.8,
+   "downloads": 1254,
+   "rating": 4.72,
+   "centroid_hz": 2999,
+   "low_share": 0.9
+  }
+ ],
+ "atk_swipe": [
+  {
+   "file": "clips/atk_swipe_A.mp3",
+   "id": 515625,
+   "name": "Throw/Swipe",
+   "author": "mrickey13",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/mrickey13/sounds/515625/",
+   "src_dur": 0.6,
+   "dur": 0.22,
+   "downloads": 9522,
+   "rating": 4.67,
+   "centroid_hz": 2976,
+   "low_share": 0.0
+  },
+  {
+   "file": "clips/atk_swipe_B.mp3",
+   "id": 30240,
+   "name": "swoop1.flac",
+   "author": "Streety",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Streety/sounds/30240/",
+   "src_dur": 0.51,
+   "dur": 0.51,
+   "downloads": 5052,
+   "rating": 4.05,
+   "centroid_hz": 1554,
+   "low_share": 0.858
+  }
+ ],
+ "hit_flesh": [
+  {
+   "file": "clips/hit_flesh_A.mp3",
+   "id": 276600,
+   "name": "body_hit.wav",
+   "author": "insanity54",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/insanity54/sounds/276600/",
+   "src_dur": 0.84,
+   "dur": 0.5,
+   "downloads": 6211,
+   "rating": 3.81,
+   "centroid_hz": 1778,
+   "low_share": 0.977
+  },
+  {
+   "file": "clips/hit_flesh_B.mp3",
+   "id": 539163,
+   "name": "Slap hit on the face or shoulder",
+   "author": "khenshom",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/khenshom/sounds/539163/",
+   "src_dur": 1.42,
+   "dur": 0.28,
+   "downloads": 4335,
+   "rating": 4.75,
+   "centroid_hz": 5908,
+   "low_share": 0.358
+  }
+ ],
+ "atk_grab": [
+  {
+   "file": "clips/atk_grab_A.mp3",
+   "id": 652661,
+   "name": "Grab1.wav",
+   "author": "sound_and_fury",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/sound_and_fury/sounds/652661/",
+   "src_dur": 1.37,
+   "dur": 0.42,
+   "downloads": 1258,
+   "rating": 4.72,
+   "centroid_hz": 1074,
+   "low_share": 0.999
+  },
+  {
+   "file": "clips/atk_grab_B.mp3",
+   "id": 667271,
+   "name": "Cloth Grab",
+   "author": "alegemaate",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/alegemaate/sounds/667271/",
+   "src_dur": 1.19,
+   "dur": 0.9,
+   "downloads": 1533,
+   "rating": 4.65,
+   "centroid_hz": 1143,
+   "low_share": 0.999
+  }
+ ],
+ "atk_spit": [
+  {
+   "file": "clips/atk_spit_A.mp3",
+   "id": 758633,
+   "name": "Acid_Splash",
+   "author": "Andrastos87",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Andrastos87/sounds/758633/",
+   "src_dur": 4.07,
+   "dur": 1.2,
+   "downloads": 742,
+   "rating": 4.93,
+   "centroid_hz": 7162,
+   "low_share": 0.002
+  },
+  {
+   "file": "clips/atk_spit_B.mp3",
+   "id": 202094,
+   "name": "Acid Bubbling.wav",
+   "author": "spookymodem",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/spookymodem/sounds/202094/",
+   "src_dur": 2.19,
+   "dur": 1.2,
+   "downloads": 5024,
+   "rating": 4.91,
+   "centroid_hz": 2095,
+   "low_share": 0.215
+  }
+ ],
+ "atk_brute": [
+  {
+   "file": "clips/atk_brute_A.mp3",
+   "id": 503277,
+   "name": "Face Punch, Body Impact, 4x",
+   "author": "Kinoton",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Kinoton/sounds/503277/",
+   "src_dur": 5.87,
+   "dur": 0.8,
+   "downloads": 5008,
+   "rating": 4.68,
+   "centroid_hz": 3013,
+   "low_share": 0.924
+  },
+  {
+   "file": "clips/atk_brute_B.mp3",
+   "id": 490769,
+   "name": "Punch 2 - Heavy.ogg",
+   "author": "steveuk87",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/steveuk87/sounds/490769/",
+   "src_dur": 0.27,
+   "dur": 0.27,
+   "downloads": 5486,
+   "rating": 4.16,
+   "centroid_hz": 862,
+   "low_share": 0.971
+  }
+ ],
+ "fall_body": [
+  {
+   "file": "clips/fall_body_A.mp3",
+   "id": 325270,
+   "name": "Body fall 1.wav",
+   "author": "deleted_user_2104797",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/deleted_user_2104797/sounds/325270/",
+   "src_dur": 2.54,
+   "dur": 0.65,
+   "downloads": 16207,
+   "rating": 4.56,
+   "centroid_hz": 1702,
+   "low_share": 0.387
+  },
+  {
+   "file": "clips/fall_body_B.mp3",
+   "id": 673424,
+   "name": "Falling body hits the floor",
+   "author": "courtneyeck",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/courtneyeck/sounds/673424/",
+   "src_dur": 2.05,
+   "dur": 1.2,
+   "downloads": 2219,
+   "rating": 4.78,
+   "centroid_hz": 1487,
+   "low_share": 0.95
+  }
+ ],
+ "fall_skid": [
+  {
+   "file": "clips/fall_skid_A.mp3",
+   "id": 735421,
+   "name": "BF_slide the wall",
+   "author": "maatre",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/maatre/sounds/735421/",
+   "src_dur": 1.86,
+   "dur": 1.2,
+   "downloads": 316,
+   "rating": 5.0,
+   "centroid_hz": 3906,
+   "low_share": 0.961
+  },
+  {
+   "file": "clips/fall_skid_B.mp3",
+   "id": 514299,
+   "name": "body falling on rug",
+   "author": "Futuretechman",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Futuretechman/sounds/514299/",
+   "src_dur": 1.47,
+   "dur": 1.2,
+   "downloads": 1949,
+   "rating": 4.52,
+   "centroid_hz": 3316,
+   "low_share": 0.965
+  }
+ ],
+ "fall_heavy": [
+  {
+   "file": "clips/fall_heavy_A.mp3",
+   "id": 504626,
+   "name": "BODY FALL - V HVY - DIRT",
+   "author": "leonelmail",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/leonelmail/sounds/504626/",
+   "src_dur": 1.63,
+   "dur": 1.33,
+   "downloads": 16769,
+   "rating": 4.66,
+   "centroid_hz": 2647,
+   "low_share": 0.204
+  },
+  {
+   "file": "clips/fall_heavy_B.mp3",
+   "id": 734629,
+   "name": "Body - Fall, heavy dangerous",
+   "author": "Vrymaa",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Vrymaa/sounds/734629/",
+   "src_dur": 9.43,
+   "dur": 1.4,
+   "downloads": 6540,
+   "rating": 4.75,
+   "centroid_hz": 1699,
+   "low_share": 0.888
+  }
+ ],
+ "gore_land": [
+  {
+   "file": "clips/gore_land_A.mp3",
+   "id": 495118,
+   "name": "Wet Splat 1.mp3",
+   "author": "nebulasnails",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/nebulasnails/sounds/495118/",
+   "src_dur": 0.66,
+   "dur": 0.4,
+   "downloads": 4434,
+   "rating": 4.68,
+   "centroid_hz": 5040,
+   "low_share": 0.639
+  },
+  {
+   "file": "clips/gore_land_B.mp3",
+   "id": 522159,
+   "name": "Gutsy Spillage 1",
+   "author": "magnuswaker",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/magnuswaker/sounds/522159/",
+   "src_dur": 1.24,
+   "dur": 0.6,
+   "downloads": 1563,
+   "rating": 4.64,
+   "centroid_hz": 5711,
+   "low_share": 0.065
+  }
+ ],
+ "limb_off": [
+  {
+   "file": "clips/limb_off_A.mp3",
+   "id": 30928,
+   "name": "rip_tear FLESH!!!!.wav",
+   "author": "aust_paul",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/aust_paul/sounds/30928/",
+   "src_dur": 1.32,
+   "dur": 1.2,
+   "downloads": 8829,
+   "rating": 4.08,
+   "centroid_hz": 6154,
+   "low_share": 0.002
+  },
+  {
+   "file": "clips/limb_off_B.mp3",
+   "id": 641046,
+   "name": "Gore Impact - \"LOT OF HEART\"",
+   "author": "magnuswaker",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/magnuswaker/sounds/641046/",
+   "src_dur": 1.15,
+   "dur": 1.1,
+   "downloads": 1890,
+   "rating": 4.98,
+   "centroid_hz": 3345,
+   "low_share": 0.186
+  }
+ ],
+ "saw_half": [
+  {
+   "file": "clips/saw_half_A.mp3",
+   "id": 414296,
+   "name": "goreSplat.wav",
+   "author": "ThefitzyG",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ThefitzyG/sounds/414296/",
+   "src_dur": 2.86,
+   "dur": 1.4,
+   "downloads": 5515,
+   "rating": 4.77,
+   "centroid_hz": 5110,
+   "low_share": 0.031
+  },
+  {
+   "file": "clips/saw_half_B.mp3",
+   "id": 234236,
+   "name": "Ripping Apart Carcass.wav",
+   "author": "ProductionNow",
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ProductionNow/sounds/234236/",
+   "src_dur": 60.01,
+   "dur": 1.4,
+   "downloads": 7896,
+   "rating": 4.74,
+   "centroid_hz": 5456,
+   "low_share": 0.005
+  }
  ]
 }
