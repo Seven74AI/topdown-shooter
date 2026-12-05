@@ -29,6 +29,7 @@ import {
   type LoopType,
 } from "./charactersFrames";
 import type { ResolvedLook } from "./survivorLook";
+import { poseGroupSteps, type PoseBakeGroup, type PoseBaked } from "./survivorPoseBake";
 
 export * from "./charactersFrames";
 
@@ -155,6 +156,16 @@ export interface BodyDone {
   readonly sheenNopack: Pic | null;
 }
 type BodyCb = (d: BodyDone) => void;
+/** Story 9.3 (BK-A): a pose group bake (a player's base or one family's arms, or the shared kit with `look` null). */
+export interface PoseJob {
+  readonly id: number;
+  /** The caller's group key (one request per key: a newer one replaces the older). */
+  readonly key: string;
+  readonly group: PoseBakeGroup;
+  readonly look: ResolvedLook | null;
+}
+export type PoseDone = readonly PoseBaked<Pic>[];
+type PoseCb = (d: PoseDone) => void;
 
 /** A finished picture (worker or main thread) on its way into its sheet. */
 interface Done {
@@ -179,7 +190,7 @@ interface Sheet {
    */
   readonly pending: (() => void)[];
 }
-type Task = { readonly kind: "frame"; readonly frame: string; readonly plain: boolean } | { readonly kind: "body"; readonly body: BodyJob };
+type Task = { readonly kind: "frame"; readonly frame: string; readonly plain: boolean } | { readonly kind: "body"; readonly body: BodyJob } | { readonly kind: "pose"; readonly pose: PoseJob };
 
 export interface CharBake {
   queue: Task[];
@@ -192,6 +203,9 @@ export interface CharBake {
   readonly arrived: Done[];
   readonly bodiesArrived: { readonly id: number; readonly d: BodyDone }[];
   readonly bodyCbs: Map<number, BodyCb>;
+  /** Story 9.3: pose groups back from the worker, and their callbacks. */
+  readonly posesArrived: { readonly id: number; readonly d: PoseDone }[];
+  readonly poseCbs: Map<number, PoseCb>;
   gen: number;
   useWorker: boolean;
   workerDeadline: number;
@@ -209,7 +223,7 @@ export interface CharBake {
   /** Nothing in progress after the last pump (the next pump returns at once unless something new came in). */
   idle: boolean;
   /** Stats for the perf note (`window.__charBake`): main-thread max per pump, when the last picture landed. */
-  readonly stats: { startMs: number; doneMs: number; maxPumpMs: number; landed: number; worker: boolean; fromWorker: number; onMain: number; waveOneMs: number; maxLandMs: number; maxRefreshMs: number; maxBodyMs: number; maxKeepMs: number; setupMs: number; keptBytes: number; sheetBytes: number; maxSheetMs: number; sheetsDoneMs: number; setupFrames: number; maxSetupFrameMs: number };
+  readonly stats: { startMs: number; doneMs: number; maxPumpMs: number; landed: number; worker: boolean; fromWorker: number; onMain: number; waveOneMs: number; maxLandMs: number; maxRefreshMs: number; maxBodyMs: number; maxPoseMs: number; maxKeepMs: number; setupMs: number; keptBytes: number; sheetBytes: number; maxSheetMs: number; sheetsDoneMs: number; setupFrames: number; maxSetupFrameMs: number };
 }
 let bake: CharBake | null = null;
 
@@ -297,6 +311,7 @@ function closeAll(...s: (Pic | null)[]): void {
 
 function startSteps(b: CharBake, t: Task): Generator<number, unknown, void> {
   if (t.kind === "body") return bodySteps(t.body.look, b.make);
+  if (t.kind === "pose") return poseGroupSteps(t.pose.group, t.pose.look, b.make);
   return charFrameSteps(charArt(t.frame) as CharArt, b.make, t.plain);
 }
 function* bodySteps(look: ResolvedLook, make: (w: number, h: number) => HTMLCanvasElement): Generator<number, BodyDone, void> {
@@ -311,7 +326,7 @@ function* bodySteps(look: ResolvedLook, make: (w: number, h: number) => HTMLCanv
  */
 export function pumpCharBake(b: CharBake, budgetUnits: number, budgetMs: number, now: () => number = () => performance.now()): boolean {
   // finished and nothing new asked for: nothing to do (no sheet walk per frame once the bake is over)
-  if (b.idle && (b.makeSheet === undefined || b.sheetsLeft === 0) && b.queue.length === 0 && b.arrived.length === 0 && b.bodiesArrived.length === 0 && b.inFlight.length === 0 && b.job === null && b.worker === null) {
+  if (b.idle && (b.makeSheet === undefined || b.sheetsLeft === 0) && b.queue.length === 0 && b.arrived.length === 0 && b.bodiesArrived.length === 0 && b.posesArrived.length === 0 && b.inFlight.length === 0 && b.job === null && b.worker === null) {
     b.lastPump = 0; // review M2: an idle gap is not a frozen tab (a later request must not push the worker deadline out by it)
     return false;
   }
@@ -355,6 +370,17 @@ export function pumpCharBake(b: CharBake, budgetUnits: number, budgetMs: number,
     closeAll(r.d.pack, r.d.nopack, r.d.sheenPack, r.d.sheenNopack);
     landedNow++;
   }
+  // Story 9.3: a pose group lands whole (its pictures + one upload of its own texture), at most one a frame
+  if (b.posesArrived.length > 0 && landedNow === 0) {
+    const r = b.posesArrived.shift() as { readonly id: number; readonly d: PoseDone };
+    b.inFlight = b.inFlight.filter((t) => t.kind !== "pose" || t.pose.id !== r.id);
+    const cb = b.poseCbs.get(r.id);
+    b.poseCbs.delete(r.id);
+    const t0 = now();
+    cb?.(r.d);
+    b.stats.maxPoseMs = Math.max(b.stats.maxPoseMs, now() - t0);
+    landedNow++;
+  }
   while (b.arrived.length > 0 && (landedNow === 0 || now() - tLand < landMs)) {
     // review M3: one GPU upload a frame — a picture whose sheet isn't made yet waits if this frame's upload is spent
     if (b.uploads > 0 && sheetsMissing(b, (b.arrived[0] as Done).frame)) break;
@@ -396,6 +422,12 @@ export function pumpCharBake(b: CharBake, budgetUnits: number, budgetMs: number,
           b.bodyCbs.delete(t.body.id);
           cb?.(r);
           for (const c of [r.pack, r.nopack, r.sheenPack, r.sheenNopack]) if (c) (c as HTMLCanvasElement).width = 0;
+        } else if (t.kind === "pose") {
+          const r = st.value as PoseBaked<HTMLCanvasElement>[];
+          const cb = b.poseCbs.get(t.pose.id);
+          b.poseCbs.delete(t.pose.id);
+          cb?.(r);
+          for (const p of r) for (const c of [p.base, p.glow, p.sheen]) if (c) c.width = 0;
         } else {
           const r = st.value as CharBaked;
           keep(b, { frame: t.frame, base: r.base, glow: r.glow, sheen: r.sheen, veins: r.veins, bloater: r.bloater, plain: r.plain });
@@ -427,7 +459,7 @@ export function pumpCharBake(b: CharBake, budgetUnits: number, budgetMs: number,
   b.stats.maxRefreshMs = Math.max(b.stats.maxRefreshMs, now() - tRef);
   let anyDirty = false;
   for (const sh of b.sheets.values()) if (sh.dirty) anyDirty = true;
-  const busy = (b.makeSheet !== undefined && b.sheetsLeft !== 0) || anyDirty || b.job !== null || b.queue.length > 0 || b.worker !== null || b.inFlight.length > 0 || b.arrived.length > 0 || b.bodiesArrived.length > 0;
+  const busy = (b.makeSheet !== undefined && b.sheetsLeft !== 0) || anyDirty || b.job !== null || b.queue.length > 0 || b.worker !== null || b.inFlight.length > 0 || b.arrived.length > 0 || b.bodiesArrived.length > 0 || b.posesArrived.length > 0;
   if (!busy && b.stats.doneMs === 0 && b.stats.landed > 0) b.stats.doneMs = now();
   b.idle = !busy;
   return busy;
@@ -455,12 +487,15 @@ function workerBakeAvailable(): boolean {
 /** What the worker posts back. */
 export type CharWorkerResult =
   | { readonly gen: number; readonly kind: "frame"; readonly frame: string; readonly plain: boolean; readonly base: ImageData; readonly glow: ImageData | null; readonly sheen: ImageData | null; readonly veins: ImageData | null; readonly bloater: BloaterFxData | null }
-  | { readonly gen: number; readonly kind: "body"; readonly id: number; readonly pack: ImageData; readonly nopack: ImageData; readonly sheenPack: ImageData | null; readonly sheenNopack: ImageData | null };
+  | { readonly gen: number; readonly kind: "body"; readonly id: number; readonly pack: ImageData; readonly nopack: ImageData; readonly sheenPack: ImageData | null; readonly sheenNopack: ImageData | null }
+  | { readonly gen: number; readonly kind: "pose"; readonly id: number; readonly pics: readonly PoseBaked<ImageData>[] };
 /** What the main thread posts: frames to bake (in order), bodies first. */
 export interface CharWorkerJob {
   readonly gen: number;
   readonly frames: readonly { readonly frame: string; readonly plain: boolean }[];
   readonly bodies: readonly BodyJob[];
+  /** Story 9.3: pose groups (after the bodies, before the frames). */
+  readonly poses: readonly PoseJob[];
 }
 
 function sendToWorker(b: CharBake): void {
@@ -485,6 +520,7 @@ function sendToWorker(b: CharBake): void {
     gen: b.gen,
     frames: tasks.flatMap((t) => (t.kind === "frame" ? [{ frame: t.frame, plain: t.plain }] : [])),
     bodies: tasks.flatMap((t) => (t.kind === "body" ? [t.body] : [])),
+    poses: tasks.flatMap((t) => (t.kind === "pose" ? [t.pose] : [])),
   };
   b.worker.postMessage(job);
 }
@@ -495,10 +531,11 @@ export function receiveCharWorkerResult(b: CharBake, r: CharWorkerResult, now = 
   b.stats.fromWorker++;
   if (r.gen !== b.gen) {
     if (r.kind === "frame") closeAll(r.base, r.glow, r.sheen, r.veins);
-    else closeAll(r.pack, r.nopack, r.sheenPack, r.sheenNopack);
+    else if (r.kind === "body") closeAll(r.pack, r.nopack, r.sheenPack, r.sheenNopack);
     return;
   }
   if (r.kind === "frame") b.arrived.push({ frame: r.frame, base: r.base, glow: r.glow, sheen: r.sheen, veins: r.veins, bloater: r.bloater, plain: r.plain });
+  else if (r.kind === "pose") b.posesArrived.push({ id: r.id, d: r.pics });
   else b.bodiesArrived.push({ id: r.id, d: { pack: r.pack, nopack: r.nopack, sheenPack: r.sheenPack, sheenNopack: r.sheenNopack } });
 }
 
@@ -514,9 +551,10 @@ export function workerFailed(b: CharBake): void {
   b.stats.worker = false;
   // bodies first, as the worker would have; plain pictures already landed, and answers already received (review L2), are
   // not baked again
-  const answered = (t: Task): boolean => (t.kind === "body" ? b.bodiesArrived.some((r) => r.id === t.body.id) : b.arrived.some((d) => d.frame === t.frame && d.plain === t.plain));
+  const answered = (t: Task): boolean =>
+    t.kind === "body" ? b.bodiesArrived.some((r) => r.id === t.body.id) : t.kind === "pose" ? b.posesArrived.some((r) => r.id === t.pose.id) : b.arrived.some((d) => d.frame === t.frame && d.plain === t.plain);
   const back = b.inFlight.filter((t) => !(t.kind === "frame" && t.plain && kept.has(t.frame)) && !answered(t));
-  b.queue = [...back.filter((t) => t.kind === "body"), ...back.filter((t) => t.kind !== "body"), ...b.queue];
+  b.queue = [...back.filter((t) => t.kind === "body"), ...back.filter((t) => t.kind === "pose"), ...back.filter((t) => t.kind === "frame"), ...b.queue];
   b.inFlight = [];
 }
 
@@ -556,14 +594,15 @@ export function rebakeCharsAfterCacheLoss(b: CharBake | null = bake): number {
   FX.clear();
   loopLanded.clear();
   if (!b) return 0;
-  const interrupted = b.job?.task.kind === "body" ? [b.job.task] : [];
+  const interrupted = b.job && b.job.task.kind !== "frame" ? [b.job.task] : [];
   b.job?.steps.return(undefined);
   b.job = null;
   b.gen++;
-  const bodies = [...interrupted, ...b.inFlight, ...b.queue].filter((t) => t.kind === "body");
+  const bodies = [...interrupted, ...b.inFlight, ...b.queue].filter((t) => t.kind !== "frame"); // bodies and pose groups
   b.inFlight = [];
   b.arrived.length = 0;
   b.bodiesArrived.length = 0;
+  b.posesArrived.length = 0;
   for (const sh of b.sheets.values()) sh.pending.length = 0; // re-review NEW-1: no readiness of a wiped picture comes back
   b.stats.doneMs = 0;
   b.queue = [...bodies, ...allTasks()];
@@ -579,7 +618,7 @@ export function rebakeCharsAfterCacheLoss(b: CharBake | null = bake): number {
 
 /** A bake over `sheets` (tests make them with a node canvas); main-thread until `useWorker`. */
 export function newCharBake(sheets: Map<string, Sheet>, make: (w: number, h: number) => HTMLCanvasElement, queue: Task[] = allTasks()): CharBake {
-  return { queue, job: null, make, lastUnits: 0, sheets, worker: null, inFlight: [], arrived: [], bodiesArrived: [], bodyCbs: new Map(), gen: 0, useWorker: false, workerDeadline: 0, lastPump: 0, uploads: 0, setupFrame: false, sheetsLeft: -1, idle: false, stats: { startMs: 0, doneMs: 0, maxPumpMs: 0, landed: 0, worker: false, fromWorker: 0, onMain: 0, waveOneMs: 0, maxLandMs: 0, maxRefreshMs: 0, maxBodyMs: 0, maxKeepMs: 0, setupMs: 0, keptBytes: 0, sheetBytes: 0, maxSheetMs: 0, sheetsDoneMs: 0, setupFrames: 0, maxSetupFrameMs: 0 } };
+  return { queue, job: null, make, lastUnits: 0, sheets, worker: null, inFlight: [], arrived: [], bodiesArrived: [], bodyCbs: new Map(), posesArrived: [], poseCbs: new Map(), gen: 0, useWorker: false, workerDeadline: 0, lastPump: 0, uploads: 0, setupFrame: false, sheetsLeft: -1, idle: false, stats: { startMs: 0, doneMs: 0, maxPumpMs: 0, landed: 0, worker: false, fromWorker: 0, onMain: 0, waveOneMs: 0, maxLandMs: 0, maxRefreshMs: 0, maxBodyMs: 0, maxPoseMs: 0, maxKeepMs: 0, setupMs: 0, keptBytes: 0, sheetBytes: 0, maxSheetMs: 0, sheetsDoneMs: 0, setupFrames: 0, maxSetupFrameMs: 0 } };
 }
 /** A sheet over a canvas (tests). */
 export function newSheet(key: string, canvas: HTMLCanvasElement): Sheet {
@@ -595,6 +634,7 @@ export function clearCharCacheForTests(): void {
   bake = null;
   lastPumpFrame = -1;
   bodyIdOf.clear();
+  poseIdOf.clear();
 }
 /** Tests (views without a bake): a frame's animation data as if its relit picture had landed; a loop look as fully landed. */
 export function setCharFxForTests(frame: string, fx: CharFx): void {
@@ -643,6 +683,41 @@ export function cancelBodyRelight(key: string): void {
   const mine = (t: Task): boolean => t.kind === "body" && t.body.id === id;
   b.queue = b.queue.filter((t) => !mine(t));
   b.inFlight = b.inFlight.filter((t) => !mine(t)); // the worker drops it too (same key), or its late answer is ignored
+  if (b.job && mine(b.job.task)) {
+    b.job.steps.return(undefined);
+    b.job = null;
+  }
+}
+
+const poseIdOf = new Map<string, number>();
+/**
+ * Story 9.3 (BK-A): asks for pose group `group` (of `look`; the kit: null) under the caller's `key` (a newer request for
+ * the same key replaces the older). Queued after the bodies, before the frames; `cb` runs from a pump with the
+ * pictures (valid only during the call). Returns false when there is no bake (the caller keeps today's body + gun).
+ */
+export function requestPoseGroup(key: string, group: PoseBakeGroup, look: ResolvedLook | null, cb: PoseCb): boolean {
+  const b = bake;
+  if (!b) return false;
+  cancelPoseGroup(key);
+  const id = nextBodyId++;
+  poseIdOf.set(key, id);
+  b.poseCbs.set(id, cb);
+  let at = 0;
+  while (at < b.queue.length && (b.queue[at] as Task).kind !== "frame") at++;
+  b.queue.splice(at, 0, { kind: "pose", pose: { id, key, group, look } });
+  b.idle = false;
+  if (b.useWorker) sendToWorker(b);
+  return true;
+}
+export function cancelPoseGroup(key: string): void {
+  const b = bake;
+  const id = poseIdOf.get(key);
+  if (!b || id === undefined) return;
+  poseIdOf.delete(key);
+  b.poseCbs.delete(id);
+  const mine = (t: Task): boolean => t.kind === "pose" && t.pose.id === id;
+  b.queue = b.queue.filter((t) => !mine(t));
+  b.inFlight = b.inFlight.filter((t) => !mine(t));
   if (b.job && mine(b.job.task)) {
     b.job.steps.return(undefined);
     b.job = null;
