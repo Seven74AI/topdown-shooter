@@ -187,6 +187,7 @@ export class ZombieDeathView {
       let farD = (d.x - cx) * (d.x - cx) + (d.y - cy) * (d.y - cy);
       for (let k = 0; k < this.n; k++) {
         if ((nowMs - (this.since[k] as number)) / 1000 < (DEATH_S[ZOMBIE_TYPES[this.typeIx[k] as number] as ZombieTypeId] as number)) continue;
+        if (ZOMBIE_TYPES[this.typeIx[k] as number] === "bloater" && this.skin[k] === 0) continue; // re-review RR1-L1: down once its skin lies
         const dd = ((this.x[k] as number) - cx) ** 2 + ((this.y[k] as number) - cy) ** 2;
         if (dd > farD) {
           farD = dd;

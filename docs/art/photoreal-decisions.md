@@ -395,6 +395,12 @@ still change them).
   holds 0.3 s after the last flame pulse; Q2 the step clock uses the interpolated position; Q3 downed legs in the fixed
   dark trousers; Q4 no slung second weapon (= SL-A); Q5 revive cuts straight to the holding pose (the pose follows
   control).
+  **Built in Story 9.3** (2026-12-05, PR "Story 9.3: survivor animations"): the page code ported to
+  `render/city/survivorPose.ts` (keys, z table), `survivorPoseArt.ts` (drawing), `survivorPoseBake.ts` (worker bake,
+  pictures cropped to their drawn box), `render/survivorPosePlan.ts` + `survivorPoseAnim.ts` (timeline, visual numbers),
+  `SurvivorPoseTextures.ts` (one small sheet per group: a player's base, each owned family, the shared kit) and
+  `SurvivorPoseView.ts` (the composed sprites). Today's body + gun frame stay as the fallback until a player's pictures
+  land.
 - **9.2 Downtown + X9** (claude.ai/artifact/Y4nDC6YHoswBJRqyqqBxqC, version 3): DT-A, BD-A, VG-A, HE-A, CR-A, PL-A, LS-A;
   Q1 burnt cars stay burnt; Q2 headlights off once the running car burns; Q7 sweep fixed to the intended 2 s; Q8 the
   helicopter faces its travel; Q9 pad ring and helicopter shadow under the people, car-fire smoke over people near it;

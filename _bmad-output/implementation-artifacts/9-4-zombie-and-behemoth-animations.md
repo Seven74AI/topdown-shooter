@@ -184,7 +184,7 @@ Claude (builder session for 9.4 + 9.5).
   windows. P1 (the Brute cut by straight edges in 323) is the Brute art's own flat back at that angle plus the scene's
   darkness, pre-existing; the retaken 323 shows the Brute whole.
 - Bake (the 9.13 way, `docs/perf/epic-9-fx.md` › "Stories 9.4 / 9.5: the bake's main-thread cost"): pump 5.2 ms
-  (3.8–6.3) at 1×, 14.3 ms at 4× (master 3.9 / 15.0); one landing 3.4 ms; GPU sheets 27.2 MB (+3.5 MB on master's
+  (3.8–6.3) at 1×, one run 0.3 ms over the ≤ 6 ms max (noise: master's worst run 7.9 ms), 14.3 ms at 4× (master 3.9 / 15.0); one landing 3.4 ms; GPU sheets 27.2 MB (+3.5 MB on master's
   23.7, measured in the browser); first load 5.24 MB (unchanged).
 - Tests: `zombieAnimPlan.test.ts` (9), `zombieDeath.test.ts` (14), `city/zombieAnimArt.raster.test.ts` (4); `gate:fast`
   green; `zombieCaps.test.ts` / `gunfireViews.test.ts` updated for the new caps and calls.
