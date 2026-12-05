@@ -139,6 +139,9 @@ describe("Story 9.9: adaptive music (MU1 Rust & Rain)", () => {
     calls.length = 0;
     holdFadeIn(rec(), 7, 6.9, 2, 6); // already in: holds full until the bar line (Chromium's cancelAndHold would not)
     expect(calls).toEqual(["cancelScheduledValues(6.9)", "setValueAtTime(1,6.9)", "linearRampToValueAtTime(1,7)"]);
+    calls.length = 0;
+    holdFadeIn(rec(), 3, 1.5, 2, 6); // RR1-N1: the fade starts ahead: kept silent until it starts
+    expect(calls).toEqual(["cancelScheduledValues(2)", "setValueAtTime(0,2)", "linearRampToValueAtTime(0.25,3)"]);
     const f = fakeContext();
     const e = new MusicEngine(f.ctx, f.ctx.destination as unknown as AudioNode, (id) => buf(id));
     e.go("wave"); // fades in over 2 bars

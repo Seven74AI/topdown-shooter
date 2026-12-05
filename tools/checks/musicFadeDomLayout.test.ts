@@ -47,6 +47,7 @@ const CASES: Case[] = [
   { name: "fade-in finished long before the bar line", from: 0.1, to: 0.6, now: 1.7, t: 2 },
   { name: "fade-in finished just before the bar line", from: 0.1, to: 1.9, now: 1.92, t: 2 },
   { name: "mid-ramp", from: 0.1, to: 3, now: 1.7, t: 2 },
+  { name: "the fade starts ahead of now (RR1-N1)", from: 1.8, to: 3.8, now: 1.6, t: 2 },
 ];
 const SR = 8000;
 const FADE_OUT_S = 1;

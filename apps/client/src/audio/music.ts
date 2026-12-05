@@ -71,11 +71,12 @@ export function fadeInAt(at: number, from: number, to: number): number {
 }
 /**
  * Review L3 / RR1-H1: keeps a track's fade-in up to `t` and holds its level there, so a fade-out scheduled from `t`
- * starts where the track is (no jump to full, no early drop). Re-schedules the same fade-in line from now to `t` on every browser: Chromium's `cancelAndHoldAtTime` adds no hold point
+ * starts where the track is (no jump to full, no early drop). Re-schedules the same fade-in line from now (or from the
+ * fade's start when it lies ahead, RR1-N1) to `t` on every browser: Chromium's `cancelAndHoldAtTime` adds no hold point
  * once the fade-in has finished, so the next ramp would start from the fade-in's end, long before `t`.
  */
 export function holdFadeIn(p: AudioParam, t: number, now: number, from: number, to: number): void {
-  const at = now;
+  const at = Math.max(now, from);
   p.cancelScheduledValues(at);
   p.setValueAtTime(fadeInAt(at, from, to), at);
   p.linearRampToValueAtTime(fadeInAt(t, from, to), t);
