@@ -171,3 +171,41 @@ release:check ✓, exit 0 (box shared with two Chromium probes: load ≈ 8 on 4 
   fade-in line from now to t. Test: both paths, and the engine's crossfade holds instead of setting 1.
 - **N1** (ee79fac): sizes (97 files, 2,065 KB), the header's ease (0.6 s), the budget test title (+ 9.9), T6 ticked; the
   spec notes the 2-zombie rule and that a solo pause keeps the music (main session's call).
+
+### Re-review 1 (2026-12-05, narrow: 213d11a L1, 1394f03 L2, 25c7332 L3, ee79fac N1; PR head bb8cf23)
+
+**Verdict: CHANGES REQUESTED: one new HIGH from the L3 fix (RR1-H1).** L1, L2 and N1 are fixed. Under §3, a new high needs
+a fresh re-review after its fix.
+
+- **RR1-H1 (high, new; `music.ts` `holdFadeIn`, native path): a normal crossfade's fade-out now starts at the old fade-in's end,
+  so the old track drops almost to silence at once.** Chromium's `cancelAndHoldAtTime(t)` adds no hold point when no automation
+  event spans `t`. The track's fade-in ended long ago, so the following `linearRampToValueAtTime(0.0001, t + x)` ramps from
+  (`inTo`, 1), not from (`t`, 1). Probe (Chromium 1.63 Playwright, OfflineAudioContext, the real `holdFadeIn` imported from the dev
+  server; constant source → gain; values just before / just after the call, at t−0.01, t and halfway through the fade):
+  - fade-in ended 4.5 s before: native 1 → **0.396** at the call, 0.357 at the bar line; fallback 1, 1, 1, 1, 0.50 (correct);
+  - fade-in ended 0.4 s before: native 1 → **0.784** at the call, 0.526 at t; fallback 1 → 1 (correct);
+  - mid-ramp (the L3 case): native = fallback exactly (max diff 0), 0.5001 at t (ideal 0.5).
+  In game, the wave has usually been at full for tens of seconds. After 60 s, wave → boss (x = ½ bar) gives a level of ≈ 1 − 60/61.7
+  ≈ **0.03 (−30 dB)** about 0.35 s before the bar line (the look-ahead). Every normal change does this in Chrome and new Safari
+  (build → wave, wave ↔ boss, wave → vote, → none at Results): the old track cuts out early (a click), and the new one fades in
+  from the bar line (2 bars for the wave), so there is a dip or gap instead of a crossfade. Firefox has no `cancelAndHoldAtTime` and
+  takes the fallback, which is right. The unit test mocks the native call, so it can't see this.
+  **Minimal fix:** use the fallback line on every browser (`cancelScheduledValues(now)`, `setValueAtTime(fadeInAt(now), now)`,
+  `linearRampToValueAtTime(fadeInAt(t), t)`). It matched the native path exactly mid-ramp and is right at full. Or keep
+  `cancelAndHoldAtTime(t)` and add `setValueAtTime(fadeInAt(t, from, to), t)` after it. Add a real-audio check (OfflineAudioContext
+  in the browser checks, or a param model that applies the spec's cancelAndHold rule) with the fade-in finished before `t`.
+- **RR1-N1 (nit): the fallback's shape when `now < inFrom`.** It ramps from `now` instead of holding 0.0001 until `inFrom`. That
+  can't happen in game (a change lands at least one bar after a track begins; the look-ahead is 0.35 s). It can happen on the listening
+  page (`renderUntil`, `currentTime` 0) in a browser that takes the fallback. Docs page only; optional `Math.max(now, from)`.
+
+**L1 fixed** (213d11a): a temporary test ran threshold sequences 12…9↔10↔11, 36…39↔40↔41, 140…149↔150 and a 20,000-step random
+walk (±1 steps, 5 % jumps of up to ±40, 0…170). Every level stays within 1 zombie of its target (max error exactly 1.000), 0 and 1
+are always exact, nothing gets stuck further off, and a ±1 wiggle at the band edge schedules nothing. A layer can rest one zombie
+off after a +1 / −1 step: that is the 2-zombie hysteresis, inaudible.
+**L2 fixed** (1394f03): with the wave playing, go(wave) → go(boss) → go(wave) → go(extraction) in one bar leaves pending
+"extraction", and the bar line gives `["wave", "extraction"]` with one new bed (the extraction's), no wave restart. go(boss) →
+go(extraction) on the playing extraction clears pending (null) and nothing changes at the bar line.
+**N1 fixed** (ee79fac): header "time constant 0.6 s", budget test title, sizes, T6.
+Touched tests (`music.test.ts`, `clipLoader.test.ts`, `audioClips.test.ts`, VITEST_MAX_WORKERS=3): 18 / 18 pass. No full gate
+(narrow re-review). Not verified: listening (I can't hear); the engine's own crossfade in a real context (the probe drove
+`holdFadeIn` on the same automation line the engine schedules: `setValueAtTime(0.0001, inFrom)` + `linearRamp(1, inTo)`).
