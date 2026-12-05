@@ -69,6 +69,7 @@ import {
   MAX_PLAYERS,
   PING_SHOW_MS,
   type AdminCheat,
+  circleInFire,
 } from "@topdown/shared";
 import { dpr, safeArea, type SafeArea } from "../display";
 import { STICK_RADIUS_CSS_PX, TouchSticks } from "../input/TouchSticks";
@@ -987,11 +988,14 @@ export class GameScene extends Phaser.Scene {
     this.molotovView = new MolotovView(this, balance); // Story 5.12
     // Story 9.22: status icons (online: the client's copies of the Molotov and acid zones, and the flame cones).
     this.statusIcons?.destroy();
+    const zoneSources = host.online ? new ClientStatusSources(balance, this.molotovView.fires.live, this.acidFx) : worldStatusSources;
+    // Story 9.5 review L1: online, a nameless kill inside a live fire dies burnt (FD-A)
+    if (this.fxView) this.fxView.fireAt = host.online ? (x, y, r) => circleInFire(host.world.decay.fires, x, y, r) || zoneSources.inMolotov(host.world, x, y, r) : null;
     this.statusIcons = new StatusIconView(
       this,
       balance,
       ZOMBIE_POOL_CAPACITY,
-      host.online ? new ClientStatusSources(balance, this.molotovView.fires.live, this.acidFx) : worldStatusSources,
+      zoneSources,
       Float32Array.from(ZOMBIE_TYPES, (t) => balance.zombies.types[t]?.radiusM ?? 0.3),
     );
     // Story 5.8: pools sized by the balance caps (gas clouds = the server's pool, particles by controls.json › fx).
