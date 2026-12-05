@@ -296,7 +296,7 @@ function evalSegs(o: PoseNow, fam: Family | "down", segs: readonly Seg[], t: num
 /** Review M2: plans cached by numbers in nested maps (no key string per frame). */
 const reloadCache = new Map<string, Map<number, Seg[]>>();
 const swingCache = new Map<number, Seg[]>();
-function cachedReload(w: string, T: number, st: PoseWeaponStats | undefined): Seg[] {
+export function cachedReload(w: string, T: number, st: PoseWeaponStats | undefined): Seg[] {
   let byT = reloadCache.get(w);
   if (!byT) {
     byT = new Map();
@@ -310,7 +310,7 @@ function cachedReload(w: string, T: number, st: PoseWeaponStats | undefined): Se
   }
   return s;
 }
-function cachedSwing(fam: "machete" | "axe", back: boolean, cyc: number): Seg[] {
+export function cachedSwing(fam: "machete" | "axe", back: boolean, cyc: number): Seg[] {
   const k = Math.round(cyc * 1000) * 4 + (fam === "axe" ? 2 : 0) + (back ? 1 : 0);
   let s = swingCache.get(k);
   if (!s) {

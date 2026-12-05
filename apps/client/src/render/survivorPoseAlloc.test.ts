@@ -10,8 +10,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0 } }));
 import { loadBalance, type PlayerState } from "@topdown/shared";
 import { SurvivorPoseView, type PoseFrame } from "./SurvivorPoseView";
-import { armsName, downArmsName, keyOf, kitItem, kitWeapon, KEYS, FAMILIES, DOWN_KEY_IDS, ITEMS, POSE_WEAPONS, ZS } from "./city/survivorPose";
-import { clockFlame, clockReload, clockShot, newPoseClock, newPoseNow, poseAt, type PoseInput } from "./survivorPosePlan";
+import { armsName, downArmsName, handAtInto, keyOf, kitItem, kitWeapon, KEYS, FAMILIES, DOWN_KEY_IDS, ITEMS, POSE_WEAPONS, ZS } from "./city/survivorPose";
+import { cachedReload, cachedSwing, clockFlame, clockReload, clockShot, newPoseClock, newPoseNow, poseAt, type PoseInput } from "./survivorPosePlan";
 import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
 
 class Img {
@@ -83,7 +83,17 @@ function lookupLoop(i: number): void {
   SINK[3] = kitItem(ITEMS[i % ITEMS.length] as (typeof ITEMS)[number]);
   SINK[4] = downArmsName(DOWN_KEY_IDS[i % DOWN_KEY_IDS.length] as string);
   SINK[5] = keyOf("down", DOWN_KEY_IDS[i % DOWN_KEY_IDS.length] as string);
+  // review R2-L1: the plan caches (a machete holder looks its swing up every frame of a swing) and the hand point
+  SINK[6] = cachedSwing(i % 2 ? "machete" : "axe", (i & 2) !== 0, i % 3 ? 0.4 : 1 / 1.4);
+  SINK[7] = cachedReload(i % 2 ? "assault_rifle" : "shotgun", i % 3 ? 2 : 2.5, i % 2 ? AR_STATS : SG_STATS);
+  const k = SINK[1] as ReturnType<typeof keyOf>;
+  const h = handAtInto(k, k.L, HAND);
+  HAND_ACC[0] = (HAND_ACC[0] as number) + h[0]; // a typed slot: a module-level number would box on each write
 }
+const AR_STATS = { rateHz: 6, magazine: 30 };
+const SG_STATS = { rateHz: 1.2, magazine: 6 };
+const HAND: [number, number] = [0, 0];
+const HAND_ACC = new Float64Array(1);
 /**
  * The frame loop's total, per Node major (measured 2026-12-05, 3 runs each; the fixed code / each old M2 item alone):
  * Node 22: 153–156 / keyOf find() 200–202, kitWeapon template 231–237, armsName memo key 315–318 → 180.
@@ -94,7 +104,7 @@ const proc0 = (globalThis as { process?: { versions: { node: string } } }).proce
 const nodeMajor = Number(proc0?.versions.node.split(".")[0] ?? 0);
 const budgetFor = (major: number): number => (major <= 22 ? 180 : 360);
 /** The per-frame lookups (names, keys, plans): they must not allocate at all once warm (review R1-L1). */
-const LOOKUPS: ReadonlySet<string> = new Set(["armsName", "kitWeapon", "kitItem", "downArmsName", "keyOf", "glowName", "cachedReload", "frameInfo", "zOf", "weaponZ", "familyOf"]);
+const LOOKUPS: ReadonlySet<string> = new Set(["armsName", "kitWeapon", "kitItem", "downArmsName", "keyOf", "glowName", "cachedReload", "cachedSwing", "frameInfo", "zOf", "weaponZ", "familyOf"]);
 interface ProfNode {
   callFrame: { url: string; functionName: string; lineNumber: number };
   selfSize: number;
@@ -192,6 +202,7 @@ describe("Story 9.3 review M2: the pose path allocates nothing per frame once wa
     walk((profile as { head: ProfNode }).head);
     const perFrame = hits.reduce((a, h) => a + Number(/ (\d+) B$/.exec(h)?.[1] ?? 0), 0) / 4000;
     expect(total).toBeGreaterThan(0); // the profiler ran
+    expect(Number.isFinite(HAND_ACC[0] as number)).toBe(true); // the hand points were used (not optimised away)
     // (1) Review R1-L1: the per-frame lookups allocate nothing at all, on any Node (a template name, a memo-key string or
     // a find() closure put back shows up here by itself, however small).
     expect(lookupHits).toEqual([]);
