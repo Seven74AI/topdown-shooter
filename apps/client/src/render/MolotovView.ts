@@ -12,8 +12,7 @@ export const MOLOTOV_FX_FAMILY = "molotov";
 
 /**
  * Depths, in the card's draw order (`moR().draw`): the marks on the ground, the ground light, the glass, the flames
- * and soot over them (the car fires' FireView light and flames sit at 4.32 / 4.38: the zone's flames share theirs;
- * since Story 9.2 the car-fire smoke rises over the people at 10.65).
+ * and soot over them (the car fires' FireView layers sit at 4.32 / 4.36 / 4.38: the zone's flames share theirs).
  */
 const DEPTH: Readonly<Record<ConeLayer, number>> = {
   [ConeLayer.Scorch]: 4.3,
