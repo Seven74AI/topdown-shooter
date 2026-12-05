@@ -4,8 +4,8 @@
  *
  * Every field is optional: a stored value holds only what the player CHANGED (B1); `PLAYER_SETTINGS_DEFAULTS` fills the
  * rest at read time, so Story 10.2 can lower the defaults per device class without overwriting a choice. Fields whose
- * feature does not exist yet are defined and stored but not shown (B2): `gore` (Story 9.5), `filmGrain` (9.6),
- * `musicVolume` (9.8). A later story adds its row to the client's `SETTINGS_ROWS`.
+ * feature does not exist yet are defined and stored but not shown (B2): `filmGrain` (9.6); `gore` (Story 9.5) and
+ * `musicVolume` (9.8) have their rows now. A later story adds its row to the client's `SETTINGS_ROWS`.
  *
  * Not strict: an unknown key (a newer client) is dropped, never a refused save.
  */
