@@ -70,6 +70,8 @@ interface TakeState {
   burnt: readonly string[];
   ruinsLook: number;
   collapseStyle: number;
+  /** Review L5: the power is out (`isPowerOut`): the sign bands are dark, like the lamps and shop glow. */
+  powerOut: boolean;
   atlas: AtlasCanvas;
   tiles: MaterialTiles;
   map: DistrictMap;
@@ -1370,7 +1372,7 @@ function shopFronts(g: G, stage: number): void {
   for (const f of shopfrontsOf(DOWNTOWN_MAP)) {
     const br = GLASS_BREAK[f.name];
     const broken = br && stage >= br.stage;
-    const lit = stage < 5;
+    const lit = stage < 5 && !S.powerOut; // review L5: dark in a power-out too
     const [col] = D.shopLight[f.name] ?? ["255,190,120", 0.5];
     const horiz = f.face === "n" || f.face === "s";
     const lineY = f.face === "n" ? f.minY : f.maxY; // the facade line
@@ -1814,6 +1816,7 @@ function setState(cs: CityScene, s: number): void {
     burnt: cs.burnt ? cs.burnt.map((f) => f.target) : [],
     ruinsLook: cs.ruinsLook ?? 0,
     collapseStyle: cs.collapseStyle ?? -1,
+    powerOut: !!cs.powerOut,
     atlas: cs.atlas,
     tiles: cs.materials as MaterialTiles,
     map: cs.map,
@@ -1821,13 +1824,13 @@ function setState(cs: CityScene, s: number): void {
 }
 
 /**
- * The take's key of what `downtownBase` shows (the bake's base cache): stage, Ruins material, Collapse style, the
+ * The take's key of what `downtownBase` shows (the bake's base cache): stage, Ruins material, Collapse style, power, the
  * burnt cars, the walls and the cover (the Panic skids end at the slewed cars; the soot sits under the burnt ones).
  */
 export function downtownBaseKey(cs: CityScene): string {
   const walls = cs.walls.map((w) => w.name).join("|");
   const cover = cs.cover.map((c) => `${c.name}@${c.minX},${c.minY}`).join("|");
-  return `take:${cs.stage}:${cs.ruinsLook ?? 0}:${cs.collapseStyle ?? -1}:${(cs.burnt ?? []).map((f) => f.target).join(",")}#${walls}#${cover}`;
+  return `take:${cs.stage}:${cs.ruinsLook ?? 0}:${cs.collapseStyle ?? -1}:${cs.powerOut ? 1 : 0}:${(cs.burnt ?? []).map((f) => f.target).join(",")}#${walls}#${cover}`;
 }
 
 /**

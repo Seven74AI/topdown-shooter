@@ -114,6 +114,7 @@ describe("Story 9.2: Downtown in five decay states (DT-A)", () => {
     const k4 = downtownBaseKey(sceneOf(worldAt(4)));
     expect(k3).not.toBe(k4);
     expect(downtownBaseKey({ ...sceneOf(worldAt(4)), burnt: [] })).not.toBe(k4);
+    expect(downtownBaseKey({ ...sceneOf(worldAt(4)), powerOut: true })).not.toBe(k4); // review L5
   });
 });
 
