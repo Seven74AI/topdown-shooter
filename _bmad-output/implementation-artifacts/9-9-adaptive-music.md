@@ -77,3 +77,86 @@ so that I feel the tension build.
 - apps/client/src/audio/clips/m_*.mp3 (8 new), clips/clips.json
 - apps/client/src/scenes/GameScene.ts; tools/audio/clips.py
 - docs/audio/audio-spec.md, docs/audio/audio-decisions.md; docs/audio/proposals/{music-final.html, src/musicFinal.ts, src/page-music-final.html}
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh agent, 2026-12-05, one checker (Acceptance Auditor + Edge Case Hunter). Scope: `origin/story-9-10b...origin/story-9-9`
+(head 4481dbe), on a local merge with origin/master (master 7138c2c is already in the branch, so the merge was a no-op).
+
+**Verdict: APPROVED with 3 lows and nits** (no high, no medium). L2 and L3 change behaviour: a narrow re-review of their fix.
+
+### Findings
+
+- **L1 (low): "a 1-zombie wiggle schedules nothing" is false mid-range** (`music.ts:117`). The dead band is 0.02 of a layer's level,
+  but one zombie is 1/30 = 0.033 of L2 (10 → 40) and exactly 0.02 of L3/L4. Probe (temporary test, fake context): 10 × (25 ↔ 26)
+  alive → 10 `setTargetAtTime` on L2; (75 ↔ 76) → 1 on L3 (float rounding). The test (`music.test.ts`, "a 1-zombie wiggle") only
+  wiggles 149.9 ↔ 150, where the level is clamped. Effect in game: each ramp eases ≈ 0.3 dB of one layer (tc 0.6 s), so no audible
+  pumping; the claim and test are wrong, not the sound. Fix (minimal): a hysteresis in zombies (e.g. apply only when |alive −
+  last applied| ≥ 2 or at 0/1), or reword AC 1 + the spec and test with integers mid-range.
+- **L2 (low): re-asking the current track while another is pending restarts it** (`music.ts:103-106`). `go("boss"); go("wave")` inside
+  one bar, while the wave plays: pending becomes "wave" (≠ pending "boss"), and at the bar line the wave crossfades over 2 bars into a
+  new copy of itself (probe: liveTracks `["wave","wave"]`, a second drone bed started). Any one-bar flicker of phase / walking does it.
+  Fix: in `go`, `if (track === this.current) { this.pending = null; return; }` before the pending check.
+- **L3 (low): crossfading out a track that is still fading in jumps it to full** (`music.ts:158`: `L.out.gain.setValueAtTime(1, t)`).
+  Build → wave starts a 2-bar fade-in; a change on the next bar line (seen in Chromium with `?bosswave=1`: wave at t 44 s, boss + hit
+  at t 46 s) sets the half-faded wave to 1 (+6 dB step), then fades it over half a bar (mostly under the entrance hit). In normal play the
+  Behemoth arrives at 50 % of its wave spawned (`boss.json` arriveAtFraction), so it is rare (a quick wipe after a wave start does it too).
+  Fix: `cancelAndHoldAtTime(t)` (or `cancelScheduledValues(t)` + the computed current value) instead of `setValueAtTime(1, t)`.
+- **N1 (nit): stale numbers / words.** Completion notes say "93 files, 2,036 KB" (actual 97 files, 2,065 KB, as audio-spec.md says);
+  the module header says the layers ease "~1 s" (the code: time constant 0.6 s); `audioClips.test.ts` is still titled "Story 9.8 + 9.10
+  stay within 3 MB" (it sums every clip, so the budget test does cover the music); T6 is unchecked.
+- **Observation (not a finding):** solo pause keeps the current track playing (the phase does not change); the first build's music
+  starts only after the first gesture unlocks the context (9.8's rule, same as the ambience). Designer's call if either should change.
+
+### Checked and fine
+
+- Phase → track (`trackFor`, `music.ts:48`): lobby / results → none (1.5-bar fade); build; wave; boss while WALK…ROAR (STUN, RUSH,
+  TELEGRAPH, RECOVER inside; DEAD → back to the wave, 2-bar crossfade); vote and extract → extraction; stay → endless goes through
+  build/wave again. `updateBoss` runs every frame of `update` (no early return before line 2546), so the phase reaches the engine in
+  every phase. Scene end (restart, Back to lobby, reconnect = a new scene) → `stopMusic()` (1 s fade), the next scene builds a new engine.
+- 9.8's boss loop vs the boss track (`GameScene.ts:2157-2158`): the loop needs `!musicOn`; `musicOn` = `engine.current !== "none"`,
+  so while the wave plays and the boss change waits for the bar line, neither doubles nor leaves a gap of boss music beyond 1 bar of
+  wave; the loop plays whenever the samples are missing / failed or the context is replaced. No doubling path found.
+- Layers: 0 → 150 levels as claimed (`layerLevel`), eased with tc 0.6 s, a stampede spike just eases faster; a layer's notes start on
+  the next bar line (gains ease at once, by design: AC 1).
+- Scheduling: nodes per note only, none per frame (pump makes nothing between bars: unit test + Chromium); 2-min solo run: live voices
+  (all game audio) flat 17–66, no build-up; old engines are released (no JS refs, sources stopped). Missed bars skipped: after a 12 s
+  `loop.sleep()` mid-wave (context kept running, i.e. the frame-hitch case) the wake made 58 nodes in 0.3 s (one bar, no burst); a real
+  hidden tab suspends the context (9.8a), so `currentTime` freezes and nothing is missed.
+- Loader: `loadClips` once per page after the context runs (`asked`), `musicReady` allocation-free per frame (`clipsSettled` + a loop),
+  no music while any sample is missing / failed (test). 97 files, 2,114,876 B ≤ 3 MB (`audioClips.test.ts` sums `clips.json`); the 8
+  `m_*` files are 319,618 B = 312 KB; credits CC0 1.0 match `docs/audio/proposals/music/manifest.json` (ids, authors).
+- Mix: the engine's dry output goes to `getBuses().music` (test), so the Music volume slider and 9.8a suspend apply.
+- GameScene: one import, three lines in `updateBoss`, one line at shutdown: minimal (the art session's GameScene work is untouched).
+- §5 / §7: no inline gameplay numbers (audio constants only), no new saved data, no new browser API, no package change.
+
+### E8-A3 (claims → evidence)
+
+| Claim | Evidence |
+| --- | --- |
+| tracks by phase, none in lobby / Results | `music.ts:48-53`; test "the track follows the run"; Chromium: results at t 62 s → music nodes stop by t 67 s |
+| wave layers 10→40 / 50→100 / 100→150 | `music.ts:36, 42-46`; test |
+| ease tc 0.6 s, a 1-zombie wiggle schedules nothing | 0.6 s ✓ (`music.ts:38,119`); "schedules nothing" ✗ (L1 probe) |
+| changes on the next bar line; wave 2 bars, boss ½ bar + hit, otherwise 1 bar, none 1.5 bars | `music.ts:149-166` (x per target); test; Chromium: one `m_hit_dark` (4.60 s buffer) at the boss entrance |
+| boss loop only the fallback | `GameScene.ts:2157-2158` |
+| loads once after start; silent while missing / failed | `music.ts:395, 411-415`; test |
+| ≤ 3 MB, music 312 KB, 97 files 2,065 KB | `du`: 97 files, 2,114,876 B; m_* 319,618 B; "93 files, 2,036 KB" in the notes ✗ (N1) |
+| music bus | `music.ts:416-419`; test (`dry.to == [bus]`) |
+| no per-frame allocation, nodes per note | `pump` (`music.ts:124-128`), `setAlive` only on a change (`music.ts:422`); test; Chromium node counts |
+| hidden tab skips missed bars | `music.ts:126`; test; Chromium sleep / wake (58 nodes) |
+| reverb made once per context | `irs` WeakMap (`music.ts:370-389`) |
+| CC0 credits | `clips.json` m_* license "CC0 1.0"; manifest ids / authors match `audio-spec.md` rows |
+| clipLoader test knows the music clips | `clipLoader.test.ts` diff |
+| GameScene changes minimal | diff: 7 lines |
+
+### Gate
+
+`npm run gate:fast` (VITEST_MAX_WORKERS=3) on the merged tree: typecheck ✓, lint ✓, test:fast 628 files passed (8 skipped),
+release:check ✓, exit 0 (box shared with two Chromium probes: load ≈ 8 on 4 cores).
+
+### Not verified
+
+- **Listening: I can't hear.** Mix, level under the effects, groove, the crossfades' feel, and whether L3's pops / pumping are audible.
+- Online paths in a browser (no server here): reconnect mid-wave, late joiner, spectating, the mirror's alive count. Code reading only.
+- Boss enrage / death → wave crossfade, vote / extract / endless, the Music slider and a real hidden tab (only `loop.sleep()`) in the
+  browser. A 25-minute run (2 min observed + code reasoning). The private listening artifact (AC 7) was not opened.
