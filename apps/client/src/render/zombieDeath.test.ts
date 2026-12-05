@@ -250,6 +250,22 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     expect(body.frame).toMatch(/^zombie_walker_[a-d]_w\d$/);
   });
 
+  it("review N2: a zombie killed mid-strike starts its death from the strike picture", () => {
+    allReady();
+    const { fs, time } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("walker");
+    zv.update(w, 1);
+    zv.strike(id);
+    time.now += 100; // held
+    zv.update(w, 1);
+    zv.killed(id);
+    time.now += 16;
+    zv.update(w, 1);
+    const dying = fs.objects.find((o) => o.visible && o.depth === 4.4) as FakeObject;
+    expect(dying.frame).toMatch(/^zx_walker_[a-d]_strike$/);
+  });
+
   it("the Brute strikes the tick its WINDUP ends", () => {
     allReady();
     const { fs, time } = scene();

@@ -873,8 +873,10 @@ export class ZombieView {
       d.standSheet = zombieSheet(type, d.variant);
       d.standFrame = frames[(this.look[id] as number) % frames.length] as string;
     } else if (this.strikeOn[id] === 1) {
-      d.standSheet = this.strikeSheet[id] as string;
-      d.standFrame = this.strikeFrom[id] as string;
+      // review N2: killed mid-strike: the death starts from the strike picture it shows (no snap back to the walk)
+      d.standSheet = ANIM_SHEETS[ti]?.[d.variant] as string;
+      d.standFrame = STRIKE_NAMES[ti]?.[d.variant] as string;
+      d.standSide = (this.side[id] as number) * (STRIKE_K[ti] as number);
     } else {
       d.standSheet = zombieSheet(type, d.variant);
       d.standFrame = this.shownPicture(id, type);
