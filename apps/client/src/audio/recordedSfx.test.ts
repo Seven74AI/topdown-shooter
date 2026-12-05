@@ -276,6 +276,8 @@ describe("recorded cues", () => {
     const f = fakeContext();
     await loadAll([], Object.fromEntries(Object.keys(IMPACT_S).map((id) => [id, 2]))); // no leading silence: loopStart 0
     expect([VOICE_LIMITS.attack, VOICE_LIMITS.fall, VOICE_LIMITS.gore]).toEqual([3, 3, 3]);
+    // re-review RR1-N3: the second bite and grab keep their start (their impact is their onset, not a late peak)
+    expect([IMPACT_S.z_bite_b, IMPACT_S.z_grab_b].every((v) => (v as number) < 0.1)).toBe(true);
     // where the impact sounds: start + (impact − skipped) / rate ≈ start + 30 ms
     const impactAt = (n: Node) => n.startAt + (IMPACT_S[n.buffer?.id as string] as number) - (n.offset as number);
     const t0 = f.ctx.currentTime;

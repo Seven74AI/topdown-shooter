@@ -5,12 +5,12 @@
  */
 export const IMPACT_S: Readonly<Record<string, number>> = {
   z_bite_a: 0.31,
-  z_bite_b: 0.227,
+  z_bite_b: 0.0,
   z_swipe: 0.053,
   z_flesh_hit_a: 0.036,
   z_flesh_hit_b: 0.008,
   z_grab_a: 0.058,
-  z_grab_b: 0.684,
+  z_grab_b: 0.049,
   z_spit_hit: 0.435,
   z_fall_a: 0.674,
   z_fall_b: 0.386,
