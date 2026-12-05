@@ -486,15 +486,17 @@ export class GunfireFx {
    * `bloodBLG` × 1.5 for the Chainsaw, × 1.3 for the Shotgun, × 1.4 for a blast), and the Fire Axe's stump spurting 3
    * times to the side. Stays with the pools.
    */
-  goreBlood(x: number, y: number, dx: number, dy: number, kind: string, radiusM: number): void {
-    const more = kind === "saw" ? 1.5 : kind === "blast" ? 1.4 : kind === "shotgun" ? 1.3 : 1;
+  goreBlood(x: number, y: number, dx: number, dy: number, kind: string, radiusM: number, gore = true): void {
+    // the page's `bloodBLG(more)`: round(6 × more) drops in all (saw 9, shotgun 8, blast 8); with Blood only the shotgun
+    // throws a plain kill's and the blast × 1.3 (review N2)
+    const more = kind === "saw" ? 1.5 : kind === "blast" ? (gore ? 1.4 : 1.3) : kind === "shotgun" && gore ? 1.3 : 1;
     const th = Math.atan2(dy, dx);
     const k = radiusM / 0.35;
     const r = this.rnd;
     r.seed(0x90e + this.kills * 131);
-    const extra = Math.round(this.n.killDrops * (more - 1) * 2);
+    const extra = Math.round(this.n.killDrops * more) - this.n.killDrops; // on top of the kill's own drops
     for (let j = 0; j < extra; j++) this.goreDrop(x, y, th + (r.next() - 0.5) * 2 * BL.dropHalf * more, (BL.dropD0 + r.next() * (BL.dropD1 - BL.dropD0) * more) * k, BL.dropW + 0.04 * (more - 1), j * 15);
-    if (kind === "axe") for (let j = 0; j < 3; j++) this.goreDrop(x, y, th - Math.PI / 2 + (r.next() - 0.5) * 0.5, (0.25 + 0.12 * j) * k, BL.dropW * 1.4, j * 100);
+    if (kind === "axe" && gore) for (let j = 0; j < 3; j++) this.goreDrop(x, y, th - Math.PI / 2 + (r.next() - 0.5) * 0.5, (0.25 + 0.12 * j) * k, BL.dropW * 1.4, j * 100);
   }
   /** Story 9.5: a piece landed at (x, y): a smear under it. */
   pieceSmear(x: number, y: number, rot: number): void {

@@ -101,6 +101,18 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
     expect(fx.photo!.counts().dust).toBe(8);
   });
 
+  it("Story 9.5 review N2: a gore kill's drops in all match the page (saw 9, shotgun 8, blast 8, axe 6 + 3 stump); Blood only: shotgun 6, blast 8, axe 6", () => {
+    const drops = (kind: string, gore: boolean): number => {
+      const { fx } = fxView(["fx_gunfire"]);
+      fx.handle({ type: "zombie.killed", zombieId: 3, killerId: "me", x: 10, y: 10, weapon: "pistol" }); // the kill's own 6
+      fx.photo!.goreBlood(10, 10, 1, 0, kind, 0.35, gore);
+      fx.update(1);
+      return fx.photo!.counts().killDrops;
+    };
+    expect([drops("saw", true), drops("shotgun", true), drops("blast", true), drops("axe", true)]).toEqual([9, 8, 8, 9]);
+    expect([drops("saw", false), drops("shotgun", false), drops("blast", false), drops("axe", false)]).toEqual([9, 6, 8, 6]);
+  });
+
   it("HT-G: the lit flash with the hit's direction, an exit jet and 4 drops that stay 3 s", () => {
     const { fx, z } = fxView(["fx_gunfire"]);
     fx.handle({ type: "zombie.hit", zombieId: 4, x: 10, y: 10, dirX: 0, dirY: -1, damage: 5, weapon: "pistol", sourceId: "me" });

@@ -82,7 +82,7 @@ export class FxView {
       if (p) {
         // Story 9.4: a dying body falls along its blood's direction; 9.5: gore's extra blood and the pieces' smears
         p.onKillDir = (id, dx, dy) => this.zombies.killDir(id, dx, dy);
-        this.zombies.deaths.goreBlood = (x, y, dx, dy, kind, r) => p.goreBlood(x, y, dx, dy, kind, r);
+        this.zombies.deaths.goreBlood = (x, y, dx, dy, kind, r, gore) => p.goreBlood(x, y, dx, dy, kind, r, gore);
         this.zombies.deaths.smear = (x, y, rot) => p.pieceSmear(x, y, rot);
       }
     }

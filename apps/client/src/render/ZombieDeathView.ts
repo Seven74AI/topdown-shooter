@@ -100,7 +100,7 @@ const PIECE_IX: Readonly<Record<string, readonly number[]>> = Object.fromEntries
 const UPPER_IX: readonly number[] = ZOMBIE_TYPES.map((t) => pieceIndex(t, "pUpper"));
 const LOWER_IX: readonly number[] = ZOMBIE_TYPES.map((t) => pieceIndex(t, "pLower"));
 /** A gore kill's extra blood (9.16's drops), in the kill's frame. */
-export type GoreBlood = (x: number, y: number, dx: number, dy: number, kind: KillKind, radiusM: number) => void;
+export type GoreBlood = (x: number, y: number, dx: number, dy: number, kind: KillKind, radiusM: number, gore: boolean) => void;
 
 /**
  * Story 9.4 (DE-W-A, DE-R-A, DE-C-A, DE-P-A, DE-B-A, DE-X, ZC-A, CAP-A) and 9.5 (GO-*, FD-A, GB-A, GL-A): the zombies'
@@ -384,7 +384,7 @@ export class ZombieDeathView {
       this.pieces.fly(SHEETS[ti]?.[v]?.[k] as string, FRAMES[ti]?.[v]?.[k] as string, this.picSide(ti, k, r), p, x, y, ux, uy, this.side[e] as number, this.since[e] as number, nowMs, this.smear);
     }
     // the bigger blood of a heavy or explosive kill (with Blood only too); a Bloater bursts in its own bile (BX-G)
-    if (type !== "bloater" && (isHeavy(kind) || kind === "blast")) this.goreBlood?.(x, y, ux, uy, kind, r);
+    if (type !== "bloater" && (isHeavy(kind) || kind === "blast")) this.goreBlood?.(x, y, ux, uy, kind, r, this.gore[e] === 1);
     if (kind === "fire" && type !== "bloater") {
       // FD-A: a soot mark where it lay, smoke wisps rising off the charred body
       const k = r / 0.35;
