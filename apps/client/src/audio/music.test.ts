@@ -110,6 +110,22 @@ describe("Story 9.9: adaptive music (MU1 Rust & Rain)", () => {
     expect(LAYER_EASE_S).toBeGreaterThan(0.3);
   });
 
+  it("review L2: go(boss) then go(wave) within one bar while the wave plays: the wave goes on (no restart, one bed)", () => {
+    const f = fakeContext();
+    const e = new MusicEngine(f.ctx, f.ctx.destination as unknown as AudioNode, (id) => buf(id));
+    e.go("wave");
+    e.pump();
+    const beds = () => sources(f.nodes).filter((n) => n.buffer?.id === "m_drone_rust").length;
+    expect(beds()).toBe(1);
+    e.go("boss");
+    e.go("wave");
+    f.ctx.currentTime += e.barS;
+    e.pump();
+    expect(e.current).toBe("wave");
+    expect(e.liveTracks).toEqual(["wave"]);
+    expect(beds()).toBe(1);
+  });
+
   it("review L1: hysteresis of 2 zombies mid-range (25 ↔ 26 schedules nothing), and the exact 0 / 1 targets are still reached", () => {
     const f = fakeContext();
     const e = new MusicEngine(f.ctx, f.ctx.destination as unknown as AudioNode, (id) => buf(id));

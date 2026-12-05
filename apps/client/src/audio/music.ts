@@ -103,7 +103,10 @@ export class MusicEngine {
 
   /** Asks for `track` (applied on the next bar line; "none" fades out). */
   go(track: MusicTrack): void {
-    if (track === (this.pending ?? this.current)) return;
+    if (track === this.current) {
+      this.pending = null; // review L2: back to what plays before the bar line (no restart, no second bed)
+      return;
+    }
     this.pending = track;
   }
   /** The zombies alive (the wave layers ease to their levels). */
