@@ -97,7 +97,20 @@ Builder cloud session (Claude Code), 2026-12-05.
 
 ### Runs
 
-- See the hand-back (gate:fast, test:changed, PR CI).
+- `npm run gate:fast` (VITEST_MAX_WORKERS=3) on `fc567c2`: typecheck ✓, lint ✓, unit 619 files, 6003 passed / 58 skipped,
+  release:check ✓ (exit 0).
+- `vitest run apps/client/src/scenes apps/client/src/render apps/client/src/audio apps/client/src/debug` (the touched
+  areas, incl. the slow DOM-free view tests): 184 files, 2063 tests ✓.
+- Chromium, online, two tabs (real server on 2797 with `DEV_ADMIN_CHEATS=1` + Vite dev on 5797 through a script's own
+  proxy, stopped by handle; looped sources logged by patching `AudioBufferSourceNode.start/stop` with clip length and
+  rate), players 3 m apart, build phase. Tab B takes each weapon with the loadout cheat and holds fire 3 s: in tab A the
+  Flamethrower (2.40 s clip, rate 1), the Gas torch (2.40 s, rate 1.05) and the Chainsaw (2.20 s) each start exactly one
+  loop and stop it ~0.1–0.3 s after B releases; tab B's own log shows exactly one loop per weapon (its own path, no
+  teammate loop for itself). Tab A flames 2.5 s: A starts 1 / stops 1 (own), B starts 1 / stops 1 (teammate). The other
+  looped sources in both logs are the ambience (8 s / 12 s clips).
+- **Not verified:** by ear (levels, pan, how a teammate's loop sits under mine); teammates' throws in the browser (needs
+  bought grenades; unit-tested in both looks); downed / held / leave / hidden tab online (unit-tested); a 3–4 player
+  room; phones.
 
 ### File List
 
