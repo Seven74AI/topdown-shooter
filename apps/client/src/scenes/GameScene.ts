@@ -76,6 +76,7 @@ import { attachDesktopInput } from "../input/desktopInput";
 import { pixelsPerMeter, shakeIntensityFor } from "../render/camera";
 import { PlayerView, type PoseContext } from "../render/PlayerView";
 import { SurvivorPoseTextures } from "../render/SurvivorPoseTextures";
+import { POSE_BANDS } from "../render/SurvivorPoseView";
 import { clockReload, clockReloadEnd, clockShot, clockSwap } from "../render/survivorPosePlan";
 import { ACID_CUE_MS, FireCue } from "../render/fireCue";
 import { StatusIconView } from "../render/StatusIconView";
@@ -299,6 +300,7 @@ export class GameScene extends Phaser.Scene {
     let view = this.playerViews.get(id);
     if (!view) {
       view = new PlayerView(this, this.playerRadiusM);
+      view.poseBand = this.freePoseBand(); // Story 9.3 review H1: each survivor's pose layers in their own depth band
       view.setSlot(this.host?.playerInfo(id).slot ?? 0); // Story 2.9: ring colour by slot (E8-A2: set once: a player id's slot never changes, `p${slot}`)
       this.playerViews.set(id, view);
     }
@@ -382,6 +384,15 @@ export class GameScene extends Phaser.Scene {
   };
   /** `?devlayer` for this run (Story 10.11: solo reads it for admins too; set at each create). */
   private devLayerOpt: ReturnType<typeof urlOptions>["devLayer"] = null;
+  /** Story 9.3 review H1: the lowest pose depth band no current view uses (bands repeat past 8 views). */
+  private freePoseBand(): number {
+    for (let b = 0; b < POSE_BANDS; b++) {
+      let used = false;
+      for (const v of this.playerViews.values()) if (v.poseBand === b) used = true;
+      if (!used) return b;
+    }
+    return this.playerViews.size % POSE_BANDS;
+  }
   private readonly layerPoolOf = (): SurvivorLayerPool => (this.layerPool ??= new SurvivorLayerPool(this));
   /**
    * Story 9.3 (F5): an event times its player's pose. Others' events are drained on the render tick (the interpolation

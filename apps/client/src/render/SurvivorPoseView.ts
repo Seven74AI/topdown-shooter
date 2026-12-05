@@ -34,14 +34,16 @@ import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
 
 const TAU = Math.PI * 2;
 /**
- * Depth step between one survivor's pose layers (at most 18: 0.00036), and review H1: each survivor gets its own band
- * (`POSE_BAND` × its lobby slot), so two survivors never interleave layer by layer (equal depths flickered with holes
- * on hip weapons). Slots 0–3 span −0.0008 … +0.00076 round the body depth: inside the ring (−0.001 above the
- * darkness), the heal "+" (+0.001) and far from the gunfire FX (10.15).
+ * Depth step between one survivor's pose layers (at most 18: 0.00018), and review H1: each survivor view gets its own
+ * band (`POSE_BAND` × its band index 0–7, GameScene: the lowest free one; solo bots all share lobby slot 0, so not the
+ * slot), so two survivors never interleave layer by layer (equal depths flickered with holes on hip weapons). Bands
+ * 0–7 span −0.0008 … +0.00078 round the body depth: inside the ring (−0.001 above the darkness), the heal "+" (+0.001)
+ * and far from the gunfire FX (10.15).
  */
-const DZ = 0.00002;
+const DZ = 0.00001;
 const D0 = -0.0008;
-export const POSE_BAND = 0.0004;
+export const POSE_BAND = 0.0002;
+export const POSE_BANDS = 8;
 
 /** Memoised frame names (no string per frame). */
 const SHEEN_NAMES = new Map<string, readonly string[]>();

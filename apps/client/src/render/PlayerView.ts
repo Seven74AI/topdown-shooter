@@ -135,6 +135,8 @@ export class PlayerView {
   private lastStatus: PlayerState["status"] | null = null;
   private needW0 = "";
   private needW1 = "";
+  /** Review H1: this view's depth band (0–7, GameScene gives each view the lowest free one). */
+  poseBand = 0;
   /** Review L2: the propeller's tint on the posed path (−1: the status block set it). */
   private layerTint = -1;
 
@@ -407,7 +409,7 @@ export class PlayerView {
         const sn = Math.sin(h.rotation);
         const sc = this.radiusM * h.scale;
         this.layer.img.setPosition(h.x + (ax * c - ay * sn) * sc, h.y + (ax * sn + ay * c) * sc).setRotation(h.rotation - Math.atan2(p.facingY, p.facingX) + this.layerAt.rotation);
-        const ld = this.pose.headDepth + LAYER_DEPTH_STEP * 0.02; // between the head and the glow above it
+        const ld = this.pose.headDepth + LAYER_DEPTH_STEP * 0.01; // between the head and the glow above it (DZ apart)
         if (this.layer.img.depth !== ld) this.layer.img.setDepth(ld);
       }
       return;
@@ -488,7 +490,7 @@ export class PlayerView {
     f.timeMs = timeMs;
     f.alpha = this.shownBlink;
     f.tint = slowed ? SLOWED_TINT : BODY_TINT;
-    f.depth = this.body.depth + POSE_BAND * Math.max(0, Math.min(3, this.slot)); // review H1: one band per survivor
+    f.depth = this.body.depth + POSE_BAND * this.poseBand; // review H1: one band per survivor view
     f.glow = glowPulse(anim, t);
     f.sheenStep = sheenStep(t);
     f.walkM = this.walkM;
