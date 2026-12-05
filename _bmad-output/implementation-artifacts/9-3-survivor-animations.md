@@ -529,3 +529,101 @@ R1-L1 follow-up (`ee3080f`): CI runs Node 26 (`.nvmrc`), where V8 boxes more. On
 - The frame-loop budget is per Node major: 22 → 180, 26+ → 360. The fixed code passes on both: Node 22 153, Node 26 314–317 under load.
 
 Nits R1-N2 (devlooks views get no band or pose context), R1-N3 (the pose clock lags after a hitch) and R1-N4 (L6 retries allocate while there is no bake) are left as they are. R1-N2 is dev-only, and those views use today's body + gun. R1-N3 is at most one smoothed frame. R1-N4 only happens before the bake exists.
+
+## Re-review 2 (narrow, last round under the cap)
+
+**Reviewer:** the same re-review session, 2026-12-05.
+**Scope:** `7a9fb10` + `ee3080f` (R1-L1 + N1), `e1468fe` (R1-L2), and the docs commits `deb534a` + `a8be1d1` (E8-A3).
+**Base:** `rereview-9-3` merged with `story-9-3` head `a8be1d1`. The story file conflicted; I took story-9-3's copy, which
+already holds Re-review 1.
+**Node:** each check ran on Node 22.23 (this container) and Node 26.14 (`.nvmrc`, CI; installed into the scratchpad).
+**Verdict: APPROVE.** One low (test coverage only, no code defect) and one nit. Both are for the main session to check;
+neither needs another re-review.
+
+### Findings
+
+**LOW**
+
+- **R2-L1. The allocation test still misses two of the original M2 items.** `survivorPoseAlloc.test.ts:97` (`LOOKUPS`
+  lacks `cachedSwing`), `survivorPosePlan.ts:313`. Each was put back alone and reverted afterwards:
+  - **The old swing lookup** (a string key built every frame for a machete holder, before the `tShot` guard) passes on
+    both Nodes: 170.9 B/frame on Node 22 (budget 180) and 307.6 on Node 26 (budget 360). Two reasons:
+    - `cachedSwing` is neither in `LOOKUPS` nor in the lookup loop.
+    - The frame loop holds a machete for only 50 of every 450 frames, which dilutes the cost about 9×. For one machete
+      holder the real cost is ~170 B/frame.
+  - **`handAtInto` given fresh `[0, 0]` arrays** passes at 158 / 316.5. This one may be benign: V8 can drop
+    non-escaping arrays (escape analysis).
+  - **The old reload memo key** fails (`cachedReload` is in `LOOKUPS`, ✓).
+  - *Fix:* export `cachedSwing` (a test-only export is fine) and call it in `lookupLoop`, or add it to `LOOKUPS`.
+
+**NIT**
+
+- **R2-N1. On Node 26 (CI) natives syntax stays on after the test.** `survivorPoseAlloc.test.ts:119`.
+  - `--no-allow-natives-syntax` no longer turns it off in Node 26's V8. A plain node script shows it: on → off → still
+    on. Node 22 does turn it off.
+  - The fix log's "natives syntax switched on only for that call" is therefore true on Node 22 only.
+  - It's harmless: Vitest forks give each test file its own process. I checked with 3 files and `--maxWorkers 1`: 3
+    different PIDs.
+  - Maglev is restored to its real prior state on both Nodes, including when the test throws (checked).
+  - *Fix:* reword the claim, or read Maglev another way. For example, Maglev defaults are fixed per Node major, so it
+    could be set from the major rather than read.
+
+### Exploit attempts (what held)
+
+- **R1-L1, each lookup item put back alone** (lookup-loop check). All fail, on both Nodes:
+
+  | Item put back | Node 22 | Node 26 |
+  | --- | --- | --- |
+  | `armsName` memo-key string | fails, 619 KB in the loop | fails |
+  | `kitWeapon` template | fails, 127 KB | fails; `kitWeapon` also flagged |
+  | `keyOf` `find` closure | fails, 771 KB | fails |
+  | `downArmsName` template | fails, 227 KB | fails; also flagged by name |
+
+- **Fixed code, 6 runs each under load (6 busy loops):**
+  - Node 22: 150.2–154.9 B/frame (budget 180).
+  - Node 26: 314.1–320.8 B/frame (budget 360; CI's shard measured 316).
+  - Each run takes ~1.5 s, well under 30 s.
+- **`intern()`** allocates only at load (names, and once per landed texture key).
+- **Per-view weapon names** refresh only when the picture changes (saw running, torch with no can, a swap). No change in
+  behaviour: the same names as before.
+- **R1-N1, flags:**
+  - Restored in `finally`. An injected throw before the warm-up leaves Maglev at its prior state on both Nodes (off on
+    22, on on 26). The original error is reported, not masked by the `disconnect`.
+  - Concurrent recompilation is restored unless `--no-concurrent-recompilation` is in `execArgv` or `NODE_OPTIONS`.
+- **R1-L2, `shoeTurn = 0.5·asin(sin d)`** (`survivorPosePlan.ts:186`):
+  - I reran the builder's stateful sweep independently: 6000 frames per seam, ±3° oscillation plus a 0.01° drift, at
+    seams 180, −180, 90, −90 and 0. The new turn never jumps more than half the step.
+  - The old `d·0.5` jumps 180° at ±180 (26 times per seam). My suggested `|d| > π/2` fold jumps 90° at ±90. The
+    builder's choice is better than my suggestion: a strafe is as common as a backpedal.
+  - The look:
+    - 0 → 0 and the page's strafe −90° → −45° are both unchanged from the picked page (`bake.ts` uses `d·0.5`, and the
+      page shows only 0 and −π/2).
+    - Diagonal forward 45° → 22.5°. Diagonal back 135° → 22.5°. Straight back → 0: toes on the facing.
+    - The step offsets still follow the travel direction (`st·cos d`, `st·sin d`), so the feet move backwards with the
+      toes forward. That is how a survivor backpedalling while aiming should read: people step back without turning
+      their feet round.
+    - Designer note only: the diagonal-back angles reduce the turn (22.5° at 135°), never flip it.
+  - The shoes are cosmetic: the sim is unchanged.
+- **E8-A3, docs `deb534a` / `a8be1d1`:**
+  - Checked against the diff and confirmed by probe:
+    - flat names and texture keys (`SurvivorPoseTextures` `intern` on the landed key);
+    - the per-view sheen / glow cache;
+    - fixed 151–156 on Node 22 and 314–320 on Node 26;
+    - each old item failing on both Nodes;
+    - the per-major budgets 180 / 360;
+    - the sweep failing for the old turn and for my fold.
+  - Overstated: "natives syntax switched on only for that call" (R2-N1), and "the test fails on each old M2 item alone"
+    (true for the lookups, not for the swing key: R2-L1).
+  - The nits left as they are (R1-N2, N3, N4) are recorded with reasons.
+
+### Tests run (touched only)
+
+- `survivorPosePlan`, `SurvivorPoseView`, `SurvivorPoseTextures`, `survivorPoseAlloc`, `noUnregisteredTextures`,
+  `fxAtlases`: **6 files / 72 tests passed** (Node 22).
+- `survivorPoseAlloc`: 12 runs under load, on Node 22 and Node 26, all passed. Plus the put-back runs above.
+
+### Not verified
+
+- The browser. No visual check of the new shoe turn: the change is one function with a pure unit sweep, and the strafe
+  and forward angles are unchanged.
+- The CI log of this head. I relied on the main session's "CI green".
