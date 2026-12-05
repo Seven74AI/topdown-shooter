@@ -427,3 +427,11 @@ The deadline-bound option (B) was tried first and dropped: at 4× the base + com
 - Timings are SwiftShader in a dev build, not a release build.
 - R2-L2's cause.
 - Online (two-client) stage changes.
+
+#### Re-review 2 fixes (builder; checked by the main session under the cap)
+
+| Finding | Commit | Fix | Proof |
+| --- | --- | --- | --- |
+| R2-L1 | 47f99f3 | The change frame draws the new overlay once into a transparent overlay layer per tile (`Layer.over`, allocated at run start with the back buffer, registered for lost-context repaint, freed on destroy) and composites from it; `compositeSteps(…, fromLayer)` lays the same layer in the sliced composite instead of drawing the overlay again. `bakeTiles` uses the layer on the take too, so one-shot and sliced composite the same way. | raster test: the overlay laid from its layer = drawn on the tile (stages 2–5, mean < 0.1, < 0.1 % pixels off by > 3); `sliceCheck.cjs` (WebGL + canvas renderer): sliced vs one-shot ≤ 58 of 7.5 M bytes, ≤ 2/255 (the same before the fix: per-step rasterization of the base); `sliceBake.cjs` before/after, 2 rounds × stages 2–5: longest slice 1× 11–98 → 11–20 ms, 4× 49–400 → 49–67 ms; extra time per change 1× 705 → 528 ms mean, 4× 2.11 → 1.60 s mean; upload frame unchanged except 543 / 744 ms at 4× stage 4 after the fix (longest frame of that change no worse). Details: `docs/perf/epic-9-downtown.md`. |
+| R2-L2 | — | Logged by the main session in `deferred-work.md`. | — |
+

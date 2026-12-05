@@ -47,6 +47,24 @@ and dynamic parts and uploads it (master's stage-change work: 53–92 ms at 1×,
 screen at once; the new ground then bakes in slices (median ~3 ms at 1×, the composite's overlay step up to ~55 ms), and
 the upload runs alone (14–17 ms at 1×, 68–81 ms at 4×). The table below is the M3 version (before R1-M1).
 
+**Since re-review R2-L1 (commit 47f99f3):** the change frame draws the new overlay once, into a transparent overlay
+layer per tile (+10.8 MB, allocated at run start), and the sliced composite lays that layer instead of drawing the
+overlay again. `docs/art/9-2/game/sliceBake.cjs`, dev build, stages 2–5 per run, 2 rounds each, 8 changes per row (load
+1.2–2.3); "extra" = the frame time above the median frame before the change, summed until the new ground is shown.
+
+| CPU | build | longest slice | upload frame | change frame | extra time per change (mean) | frames > 100 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1× | before (9b4a782) | 11–98 ms (stages 4–5: 40–98) | 13–21 ms | 49–103 ms | 167–1450 ms (705) | 1–7 |
+| 1× | after (47f99f3) | 11–20 ms | 12–18 ms | 50–102 ms | 284–800 ms (528) | 1–3 |
+| 4× | before | 49–400 ms (stages 4–5: 299–400) | 63–91 ms | 223–887 ms | 0.9–3.9 s (2.11 s) | 11–52 |
+| 4× | after | 49–67 ms | 59–77 ms, but 543 / 744 ms at stage 4 (both rounds) | 230–682 ms | 1.1–2.2 s (1.60 s) | 1–31 |
+
+The overlay step is gone from the slices (4× longest slice 49–67 ms, was up to 400), and the total extra time drops by a
+quarter at both rates. At 4× the stage-4 upload frame was long in both rounds after the fix (not before); the longest
+frame of that change is no worse (783 / 1100 ms vs 1000 / 1067 ms before). Headless frame times are quantised (16.7 ms).
+Pixels with the layer: sliced vs one-shot ≤ 58 of 7.5 M bytes, ≤ 2/255, stages 2–5, WebGL and canvas renderer
+(`docs/art/9-2/game/sliceCheck.cjs`; the same before the fix).
+
 **Stage change, sliced (review M3, B13; `docs/art/9-2/game/sliceBake.cjs`, dev build, load 1.1–2.6).** The take's new
 base is baked in ~100–125 steps over frames (2 ms a frame + at most one step) into a back buffer; the old tile stays
 shown until the last step, then the overlay + light run in one frame, as on master's stage change.
