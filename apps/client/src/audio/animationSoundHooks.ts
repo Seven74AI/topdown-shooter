@@ -1,36 +1,84 @@
 /**
- * Story 9.10 (AC 8): the sound hook points for the art stories' animation moments (docs/audio/audio-decisions.md ›
- * "Animation timings for 9.10's cues"). They are called where the events exist today; their bodies are empty on purpose:
- * no recording was picked for these moments, and the death / gore animations (Stories 9.4, 9.5) are not in the game yet.
- * The 9.4 / 9.5 builder (or a later sound pick) fills them in; nothing else needs to change.
+ * Story 9.10 (AC 8) / 9.10b: the sounds of the art stories' animation moments (docs/audio/audio-decisions.md ›
+ * "Animation timings for 9.10's cues"; the recordings: › "9.10b"). Called from GameScene's event loop.
  *
- * TODO(9.4): zombie attack sounds, on `player.damaged.sourceZombieId` (no lead-in): Walker clamp 0.06 s, Runner swipe,
- *   Crawler ankle grab. (The Brute's hit as it leaves WINDUP and the Spitter's spit on `spitter.spat` already play.)
- * TODO(9.4): death sounds, on `zombie.killed`: Brute ground hit at 0.62–0.65 s, Walker crumple 0.7 s, Runner skid 0.6 s…
- * TODO(9.5): gore piece landings (one landing moment per piece, 0.35–0.55 s after the hit).
+ * - Attacks (9.4 AN-A): on `player.damaged` from a zombie (any survivor), at the zombie: the Walker's bite, the Runner's
+ *   swipe, the Crawler's ankle grab (each timed to its strike picture inside the cue). The Brute's blow (it leaves
+ *   WINDUP) and the Spitter's release (`spitter.spat`) already sound; the Spitter's glob hitting a survivor is
+ *   `spitHitSound` (`acid.splashed` with a hit player).
+ * - Deaths (9.4 DE-*): on `zombie.killed`, the body's landing at the animation's ground time (`zombieAnimPlan.DEATH_S`;
+ *   the Brute's chest at `BRUTE_DUST_S`, where `ZombieDeathView` starts the dust). The Bloater's burst already sounds.
+ * - Gore (9.5, after it merged): each piece landing (the `ZombieDeathView.smear` callback, once per landing, set by
+ *   FxView); at a gore kill (the `goreBlood` callback, gore setting on) the Fire Axe's arm coming off and the Chainsaw's
+ *   cut. A blast's 6 pieces are piece landings (the 3 nearest play); a Walker / Runner / Spitter cut in two by the
+ *   Chainsaw falls in place (its halves don't fly: no landing), so its cut is its gore sound (re-review RR1-N1).
+ *
+ * Positional (volume and pan from the listener), voice-limited (the 3 nearest attacks, falls and gore sounds), SFX bus; silent while
+ * a recording is missing (these moments made no sound before).
  */
+import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
+import { BRUTE_DUST_S, DEATH_S, goreBody, killKindOf, type GoreBody } from "../render/zombieAnimPlan";
+import { getSettings } from "../settings/settings";
+import { playSfxAt, type SfxName } from "./placeholderSfx";
 
-/** The last hook call (tests and browser checks see that the hook points fire; mutated in place, no allocation). */
-export const lastHookCall = { hook: "", zombieId: -1, x: 0, y: 0, count: 0 };
-function record(hook: string, zombieId: number, x: number, y: number): void {
-  lastHookCall.hook = hook;
-  lastHookCall.zombieId = zombieId;
-  lastHookCall.x = x;
-  lastHookCall.y = y;
-  lastHookCall.count++;
+/** The attack cue of a zombie type (null: its attack sounds elsewhere, or it has none). */
+export function attackCueFor(type: ZombieTypeId | undefined): SfxName | null {
+  if (type === "walker") return "zombie_attack_walker";
+  if (type === "runner") return "zombie_attack_runner";
+  if (type === "crawler") return "zombie_attack_crawler";
+  return null;
+}
+/** The body-fall cue of a zombie type and when its body hits the ground (s after the kill); null for the Bloater. */
+export function fallCueFor(type: ZombieTypeId | undefined): { cue: SfxName; landS: number } | null {
+  switch (type) {
+    case "walker":
+      return { cue: "zombie_fall_walker", landS: DEATH_S.walker };
+    case "runner":
+      return { cue: "zombie_fall_runner", landS: DEATH_S.runner };
+    case "crawler":
+      return { cue: "zombie_fall_crawler", landS: DEATH_S.crawler };
+    case "spitter":
+      return { cue: "zombie_fall_spitter", landS: DEATH_S.spitter };
+    case "brute":
+      return { cue: "zombie_fall_brute", landS: BRUTE_DUST_S };
+    default:
+      return null;
+  }
+}
+const FALLS: readonly ({ cue: SfxName; landS: number } | null)[] = ZOMBIE_TYPES.map((t) => fallCueFor(t));
+const ATTACKS: readonly (SfxName | null)[] = ZOMBIE_TYPES.map((t) => attackCueFor(t));
+
+/** A zombie of type index `typeIx` (ZOMBIE_TYPES) at (x, y) landed a hit on a survivor. */
+export function zombieAttackSound(typeIx: number, x: number, y: number): void {
+  const cue = ATTACKS[typeIx];
+  if (cue) playSfxAt(cue, x, y);
 }
 
-/** A zombie in slot `zombieId` hit my survivor (its attack animation starts now). TODO(9.4): its attack sound. */
-export function zombieAttackSound(zombieId: number, x: number, y: number): void {
-  record("attack", zombieId, x, y); // TODO(9.4): no picked recording yet; intentionally silent.
+const BODY: GoreBody = { cut: "", halves: false, gone: false };
+/**
+ * A zombie of type index `typeIx` died at (x, y) by `weapon`: its body lands at the animation's ground time; none when a
+ * gore blast left no body (re-review RR1-L1: 9.5's `goreBody`, the kill kind `killed()` takes from the weapon).
+ */
+export function zombieDeathSound(typeIx: number, x: number, y: number, weapon = ""): void {
+  const f = FALLS[typeIx];
+  if (!f) return;
+  const type = ZOMBIE_TYPES[typeIx];
+  if (type && goreBody(type, killKindOf(weapon, false), getSettings().gore !== "bloodOnly", BODY).gone) return;
+  playSfxAt(f.cue, x, y, 0, f.landS);
 }
 
-/** A zombie died at (x, y) (its death animation starts now). TODO(9.4): its death sound (e.g. the Brute's ground hit at 0.62 s). */
-export function zombieDeathSound(zombieId: number, x: number, y: number): void {
-  record("death", zombieId, x, y); // TODO(9.4): no picked recording yet; intentionally silent.
+/** The Spitter's glob hit a survivor at (x, y). */
+export function spitHitSound(x: number, y: number): void {
+  playSfxAt("zombie_spit_hit", x, y);
 }
 
-/** A gore piece landed at (x, y). TODO(9.5): called by 9.5's gore pieces when they land; intentionally silent until then. */
+/** A gore piece landed at (x, y) (9.5's smear: once per landing). */
 export function gorePieceLandedSound(x: number, y: number): void {
-  record("gore", -1, x, y); // TODO(9.5): no picked recording yet; intentionally silent.
+  playSfxAt("zombie_gore_land", x, y);
+}
+
+/** A gore kill of `kind` at (x, y) (9.5's kill kinds): the Fire Axe takes an arm off, the Chainsaw cuts in two. */
+export function goreKillSound(kind: string, x: number, y: number): void {
+  if (kind === "axe") playSfxAt("zombie_gore_axe", x, y);
+  else if (kind === "saw") playSfxAt("zombie_gore_saw", x, y);
 }

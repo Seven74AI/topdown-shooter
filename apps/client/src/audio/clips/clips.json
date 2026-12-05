@@ -728,5 +728,165 @@
   "seconds": 1.84,
   "kbps": 64,
   "bytes": 15299
+ },
+ "z_bite_a": {
+  "freesoundId": 445987,
+  "name": "Horror / Zombie - Biting on bones",
+  "author": "Breviceps",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Breviceps/sounds/445987/",
+  "seconds": 0.51,
+  "kbps": 64,
+  "bytes": 4641
+ },
+ "z_bite_b": {
+  "freesoundId": 563491,
+  "name": "Gore Rend",
+  "author": "magnuswaker",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/magnuswaker/sounds/563491/",
+  "seconds": 0.8,
+  "kbps": 64,
+  "bytes": 6940
+ },
+ "z_swipe": {
+  "freesoundId": 515625,
+  "name": "Throw/Swipe",
+  "author": "mrickey13",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mrickey13/sounds/515625/",
+  "seconds": 0.22,
+  "kbps": 64,
+  "bytes": 2342
+ },
+ "z_flesh_hit_a": {
+  "freesoundId": 276600,
+  "name": "body_hit.wav",
+  "author": "insanity54",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/insanity54/sounds/276600/",
+  "seconds": 0.5,
+  "kbps": 64,
+  "bytes": 4641
+ },
+ "z_flesh_hit_b": {
+  "freesoundId": 539163,
+  "name": "Slap hit on the face or shoulder",
+  "author": "khenshom",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/khenshom/sounds/539163/",
+  "seconds": 0.28,
+  "kbps": 64,
+  "bytes": 2760
+ },
+ "z_grab_a": {
+  "freesoundId": 652661,
+  "name": "Grab1.wav",
+  "author": "sound_and_fury",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/sound_and_fury/sounds/652661/",
+  "seconds": 0.42,
+  "kbps": 64,
+  "bytes": 3805
+ },
+ "z_grab_b": {
+  "freesoundId": 667271,
+  "name": "Cloth Grab",
+  "author": "alegemaate",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/alegemaate/sounds/667271/",
+  "seconds": 0.9,
+  "kbps": 64,
+  "bytes": 7776
+ },
+ "z_spit_hit": {
+  "freesoundId": 758633,
+  "name": "Acid_Splash",
+  "author": "Andrastos87",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Andrastos87/sounds/758633/",
+  "seconds": 1.2,
+  "kbps": 64,
+  "bytes": 10075
+ },
+ "z_fall_a": {
+  "freesoundId": 673424,
+  "name": "Falling body hits the floor",
+  "author": "courtneyeck",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/courtneyeck/sounds/673424/",
+  "seconds": 1.2,
+  "kbps": 64,
+  "bytes": 10075
+ },
+ "z_fall_b": {
+  "freesoundId": 325270,
+  "name": "Body fall 1.wav",
+  "author": "deleted_user_2104797",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/deleted_user_2104797/sounds/325270/",
+  "seconds": 0.65,
+  "kbps": 64,
+  "bytes": 5686
+ },
+ "z_skid": {
+  "freesoundId": 735421,
+  "name": "BF_slide the wall",
+  "author": "maatre",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/maatre/sounds/735421/",
+  "seconds": 1.2,
+  "kbps": 64,
+  "bytes": 10075
+ },
+ "z_fall_heavy": {
+  "freesoundId": 734629,
+  "name": "Body - Fall, heavy dangerous",
+  "author": "Vrymaa",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Vrymaa/sounds/734629/",
+  "seconds": 1.4,
+  "kbps": 64,
+  "bytes": 11746
+ },
+ "z_gore_a": {
+  "freesoundId": 495118,
+  "name": "Wet Splat 1.mp3",
+  "author": "nebulasnails",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/nebulasnails/sounds/495118/",
+  "seconds": 0.4,
+  "kbps": 64,
+  "bytes": 3805
+ },
+ "z_gore_b": {
+  "freesoundId": 522159,
+  "name": "Gutsy Spillage 1",
+  "author": "magnuswaker",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/magnuswaker/sounds/522159/",
+  "seconds": 0.6,
+  "kbps": 64,
+  "bytes": 5268
+ },
+ "z_limb_off": {
+  "freesoundId": 641046,
+  "name": "Gore Impact - \"LOT OF HEART\"",
+  "author": "magnuswaker",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/magnuswaker/sounds/641046/",
+  "seconds": 1.1,
+  "kbps": 64,
+  "bytes": 9448
+ },
+ "z_saw_half": {
+  "freesoundId": 414296,
+  "name": "goreSplat.wav",
+  "author": "ThefitzyG",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ThefitzyG/sounds/414296/",
+  "seconds": 1.4,
+  "kbps": 64,
+  "bytes": 11746
  }
 }

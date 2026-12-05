@@ -1,3 +1,4 @@
+import { goreKillSound, gorePieceLandedSound } from "../audio/animationSoundHooks";
 import type * as Phaser from "phaser";
 import { MAX_PLAYERS, ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
 import { playSfx, playSfxAt, playTeammateReload, playTeammateSfxAt, playWeaponReload, reloadNeedsReadyClick, stopTeammateReload, stopWeaponReload } from "../audio/placeholderSfx";
@@ -86,8 +87,9 @@ export class FxView {
       if (p) {
         // Story 9.4: a dying body falls along its blood's direction; 9.5: gore's extra blood and the pieces' smears
         p.onKillDir = (id, dx, dy) => this.zombies.killDir(id, dx, dy);
-        this.zombies.deaths.goreBlood = (x, y, dx, dy, kind, r, gore) => p.goreBlood(x, y, dx, dy, kind, r, gore);
-        this.zombies.deaths.smear = (x, y, rot) => p.pieceSmear(x, y, rot);
+        // Story 9.10b: and their sounds (the Axe's arm / the Chainsaw's cut with gore on; each piece landing)
+        this.zombies.deaths.goreBlood = (x, y, dx, dy, kind, r, gore) => { p.goreBlood(x, y, dx, dy, kind, r, gore); if (gore) goreKillSound(kind, x, y); };
+        this.zombies.deaths.smear = (x, y, rot) => { p.pieceSmear(x, y, rot); gorePieceLandedSound(x, y); };
       }
     }
   }
