@@ -199,3 +199,17 @@ describe("Story 9.3 review L4 + L5", () => {
     expect(reviverSideOf(-1, Math.PI - 0.1)).toBe(-1);
   });
 });
+
+describe("Story 9.3 review L8: kicks as the page", () => {
+  it("SMG falls in 0.075 s and the kick is the max of the running kicks (the previous shot's tail counts)", () => {
+    const c = newPoseClock();
+    const o = newPoseNow();
+    clockShot(c, "smg", 1, 12);
+    expect(poseAt(c, input("smg", 1 + 0.02 + 0.075 + 0.001), o).kick).toBe(0); // done after rise + 0.075
+    clockShot(c, "pistol", 2, 3);
+    clockShot(c, "pistol", 2.05, 3); // a second shot 50 ms later: the first is still falling
+    const first = 0.1 * (1 - (0.06 - 0.03) / 0.15) ** 2; // the first shot's kick at 2.06
+    const second = 0.1 * (0.01 / 0.03); // the second's, still rising
+    expect(poseAt(c, input("pistol", 2.06), o).kick).toBeCloseTo(Math.max(first, second), 6);
+  });
+});

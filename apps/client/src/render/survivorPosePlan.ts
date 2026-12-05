@@ -132,6 +132,9 @@ export interface PoseClock {
   /** Last shot / swing (s, the scene clock), its weapon, and whether that swing was a machete backhand. */
   shotAt: number;
   shotWeapon: string;
+  /** Review L8: the shot before (its kick may still be running). */
+  prevShotAt: number;
+  prevShotWeapon: string;
   backhand: boolean;
   /** Reload start (s) and its length (the event's `reloadS`: the training-adjusted time); 0 = none. */
   reloadAt: number;
@@ -150,12 +153,14 @@ export interface PoseClock {
   reviveAt: number;
 }
 export function newPoseClock(): PoseClock {
-  return { shotAt: -1e9, shotWeapon: "", backhand: false, reloadAt: -1e9, reloadS: 0, reloadWeapon: "", swapAt: -1e9, flameOn: false, flameAt: -1e9, flameOffAt: -1e9, sawOn: false, sawAt: -1e9, reviveAt: -1e9 };
+  return { shotAt: -1e9, shotWeapon: "", prevShotAt: -1e9, prevShotWeapon: "", backhand: false, reloadAt: -1e9, reloadS: 0, reloadWeapon: "", swapAt: -1e9, flameOn: false, flameAt: -1e9, flameOffAt: -1e9, sawOn: false, sawAt: -1e9, reviveAt: -1e9 };
 }
 /** A shot / swing event: a machete swing within its cycle of a forehand is the backhand (page: chained swings). */
 export function clockShot(c: PoseClock, weapon: string, nowS: number, rateHz: number): void {
   const cyc = 1 / Math.max(0.1, rateHz);
   c.backhand = weapon === "machete" && c.shotWeapon === "machete" && !c.backhand && nowS - c.shotAt < cyc + 0.05;
+  c.prevShotAt = c.shotAt;
+  c.prevShotWeapon = c.shotWeapon;
   c.shotAt = nowS;
   c.shotWeapon = weapon;
   if (c.reloadS > 0 && nowS > c.reloadAt) c.reloadS = 0; // firing ends a reload's pose
@@ -228,6 +233,13 @@ export interface PoseNow {
 export function newPoseNow(): PoseNow {
   const a = keyOf("pistol", "hold");
   return { fam: "pistol", a, b: null, mix: 0, tw: 0, lean: 0, hd: 0, hx: 0, wx: 0, wy: 0, wa: 0, kick: 0, item: null, noCan: false, running: false };
+}
+/** A kick's envelope `d` s after its shot (0–1): linear rise, quadratic fall (the page's `poseAt`). */
+function kickEnv(rise: number, fall: number, d: number): number {
+  if (d < 0) return 0;
+  if (d < rise) return d / rise;
+  const v = Math.max(0, 1 - (d - rise) / fall);
+  return v * v;
 }
 const smooth = (x: number): number => {
   const t = Math.max(0, Math.min(1, x));
@@ -373,8 +385,8 @@ export function poseAt(c: PoseClock, i: PoseInput, o: PoseNow): PoseNow {
   else setKeys(o, fam, hold, null, 0);
   const kd = KICKS[w];
   if (kd && tShot >= 0) {
-    const v = tShot < kd.rise ? tShot / kd.rise : Math.max(0, 1 - (tShot - kd.rise) / kd.fall);
-    const e = tShot < kd.rise ? v : v * v;
+    // review L8: the largest of the kicks still running (the page's max): this shot's and the one before it
+    const e = Math.max(kickEnv(kd.rise, kd.fall, tShot), c.prevShotWeapon === w ? kickEnv(kd.rise, kd.fall, i.nowS - c.prevShotAt) : 0);
     o.kick = kd.amp * e;
     o.tw += kd.tw * e;
   }

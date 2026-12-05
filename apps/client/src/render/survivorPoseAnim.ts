@@ -51,7 +51,7 @@ export interface KickDef {
 }
 export const KICKS: Readonly<Record<string, KickDef>> = {
   pistol: { amp: 0.1, rise: 0.03, fall: 0.15, tw: 0 },
-  smg: { amp: 0.05, rise: 0.02, fall: 0.1, tw: 0.02 },
+  smg: { amp: 0.05, rise: 0.02, fall: 0.075, tw: 0.02 }, // review L8: the page's min(0.1, 0.9 / 12 Hz)
   assault_rifle: { amp: 0.08, rise: 0.02, fall: 0.1, tw: 0.02 },
   shotgun: { amp: 0.22, rise: 0.035, fall: 0.22, tw: 0.06 },
   hunting_rifle: { amp: 0.24, rise: 0.035, fall: 0.22, tw: 0.06 },
