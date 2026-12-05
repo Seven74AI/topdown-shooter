@@ -7,7 +7,7 @@ import { ZOMBIE_SOUNDS } from "./zombies";
 import { NOW } from "./now";
 import { gain, type Ctx } from "./dsp";
 import { SR, rainFor, takeLoop, rainLoop, type Loop, type Stage } from "./ambienceTakes";
-import { MAN, PICKED, R1, R2, STAGE_PARTS, allFiles, load, loadAll, pickClip, recFor, rowCodes, stageAmbience, walkerVoice, type Cand } from "./r1sounds";
+import { MAN, PICKED, R1, R2, R3, STAGE_PARTS, allFiles, load, loadAll, pickClip, recFor, rowCodes, stageAmbience, walkerVoice, type Cand } from "./r1sounds";
 import LEVELS_R1 from "../levels-r1.json";
 
 const LR = LEVELS_R1 as { gain: Record<string, number>; stats: Record<string, { peak: number; rms: number }>; amb?: Record<string, { peak: number; rms: number }>; busy?: Record<string, BusyStats>; bytes?: number };
@@ -18,6 +18,8 @@ const fmt = (x: number) => (x < -100 ? "silent" : x.toFixed(1));
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch] as string);
 
 // ---------------- R1 cues (normalized to the v1 targets) ----------------
+/** A row's length: the v1 rows' own, or the Round 3 row's. */
+const durOf = (id: string): number => R3[id]?.durS ?? cueDur(id);
 function r1cue(c: Ctx, into: AudioNode, k: Cand, id: string, t: number, seed: number): boolean {
   const rec = recFor(id, k);
   if (!rec) return false;
@@ -279,6 +281,17 @@ function build(): void {
   for (const w of WEAPON_SOUNDS) { if (w.weapon !== last) { wt.append(el("h3", "", w.weapon)); last = w.weapon; } wt.append(sfxRow(w.id, w.label, w.what, "WS1")); }
   const zt = $("#zmb-rows"); let lastG = "";
   for (const z of ZOMBIE_SOUNDS) { if (z.group !== lastG) { zt.append(el("h3", "", z.group === "Events" ? "Special events" : z.group)); lastG = z.group; } zt.append(sfxRow(z.id, z.label, z.what, "ZS2")); }
+  const r3t = $("#r3-rows"); let lastR3 = "";
+  for (const [id, r] of Object.entries(R3)) {
+    if (r.group !== lastR3) { r3t.append(el("h3", "", r.group)); lastR3 = r.group; }
+    const cells = (["A", "B"] as Cand[]).map((k) => {
+      const b = playBtn("R" + k, false, "");
+      b.addEventListener("click", () => whenReady(allFiles(), () => { const g = G as Graph; const { g: n, t } = track(g.sfx, r.durS + 0.6, b); r1cue(g.c, n, k, id, t, Math.floor(Math.random() * 1e6)); setNow(`R${k} · ${r.title}`); }));
+      return cell(b, measLine("R" + k + ":" + id, LR.stats));
+    });
+    const src = (["A", "B"] as Cand[]).map((k) => `R${k}: ${[...new Set(r.slots.map((sl) => pickClip(sl, k)?.name).filter(Boolean))].map((n) => "“" + esc((n as string).slice(0, 34)) + "”").join(" + ")}`).join(" · ");
+    r3t.append(row(r.title + `<em class="pick redo">round 3</em>`, `${esc(r.what)}<br><b class="hear">What you should hear:</b> ${esc(r.note)}<br><i>${esc(r.how)}</i><br>${src}`, cells));
+  }
   const bb = $("#busy-btns"); for (const m of ["v1", "RA", "RB"] as const) bb.append(busyBtn(m));
   const bm = LR.busy;
   if (bm?.RA?.warnOverCrowdDb) {
@@ -305,22 +318,22 @@ function stats(b: AudioBuffer): { peak: number; rms: number } {
 async function render(dur: number, fn: (c: OfflineAudioContext, g: Graph) => void, limiterOn = true): Promise<AudioBuffer> {
   const c = new OfflineAudioContext(2, Math.ceil(dur * RATE), RATE); const g = buildGraph(c, c.destination, limiterOn); fn(c, g); return c.startRendering();
 }
-const ids = () => [...WEAPON_SOUNDS.map((w) => w.id), ...ZOMBIE_SOUNDS.map((z) => z.id)];
+const ids = () => [...WEAPON_SOUNDS.map((w) => w.id), ...ZOMBIE_SOUNDS.map((z) => z.id), ...Object.keys(R3)];
 const seeded = (s: number) => { let x = s; return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; }; };
 const api = {
   async load(): Promise<number> { const c = new OfflineAudioContext(1, 1, RATE); await loadAll(c); return allFiles().length; },
   async raw(): Promise<Record<string, number>> {
     const out: Record<string, number> = {};
     for (const id of ids()) for (const k of rowCodes(id)) {
-      const b = await render(cueDur(id) + 0.6 + T0, (c, g) => { const n = c.createGain(); n.gain.value = 1 / (LR.gain["R" + k + ":" + id] ?? 0.5); n.connect(g.sfx); r1cue(c, n, k, id, T0, 1); }, false);
+      const b = await render(durOf(id) + 0.6 + T0, (c, g) => { const n = c.createGain(); n.gain.value = 1 / (LR.gain["R" + k + ":" + id] ?? 0.5); n.connect(g.sfx); r1cue(c, n, k, id, T0, 1); }, false);
       out["R" + k + ":" + id] = stats(b).peak;
     }
     return out;
   },
-  targets(): Record<string, number> { const o: Record<string, number> = {}; for (const id of ids()) o[id] = targetDb(id); return o; },
+  targets(): Record<string, number> { const o: Record<string, number> = {}; for (const id of ids()) o[id] = R3[id] ? R3[id]!.target - 3 : targetDb(id); return o; },
   async verify(): Promise<Record<string, { peak: number; rms: number }>> {
     const out: Record<string, { peak: number; rms: number }> = {};
-    for (const id of ids()) for (const k of rowCodes(id)) out["R" + k + ":" + id] = stats(await render(cueDur(id) + 0.6 + T0, (c, g) => { r1cue(c, g.sfx, k, id, T0, 1); }));
+    for (const id of ids()) for (const k of rowCodes(id)) out["R" + k + ":" + id] = stats(await render(durOf(id) + 0.6 + T0, (c, g) => { r1cue(c, g.sfx, k, id, T0, 1); }));
     return out;
   },
   async ambience(): Promise<Record<string, { peak: number; rms: number }>> {
