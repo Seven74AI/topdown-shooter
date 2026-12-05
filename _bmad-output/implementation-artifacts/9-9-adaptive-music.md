@@ -1,6 +1,6 @@
 # Story 9.9: Adaptive music
 
-Status: review
+Status: done
 
 <!-- Created 2026-12-05 by gds-create-story (builder session) from epics.md › Story 9.9, the designer's call ("just build
 your recommendation", docs/audio/audio-decisions.md), the music proposal page (docs/audio/proposals/music.html, take MU1),
@@ -221,3 +221,9 @@ Touched tests (`music.test.ts`, `clipLoader.test.ts`, `audioClips.test.ts`, VITE
 - **RR1-N1** (2f06186): the hold starts at `max(now, from)`; unit + browser case (a fade starting ahead of now).
 - CI typecheck fix: `fadeInAt` / `holdFadeIn` moved to `audio/musicFade.ts` (no DOM types; `music.ts` re-exports them) so the
   `tools/` check can import them under the tools tsconfig.
+
+### Main session close-out (2026-12-05)
+
+- Designer: "just build your recommendation" → MU1 "Rust & Rain" (no proposal pick; the comparison page and the final listening page are references).
+- Review: APPROVED with lows (L1 hysteresis, L2 go(current), L3 fade hold) → fixed; re-review 1: NEW HIGH RR1-H1 (cancelAndHoldAtTime early drop in Chromium on every bar-line change) → fixed by always re-scheduling the fade-in line, with a real-audio browser check that fails on the old path; re-review 2: APPROVED (real engine run in OfflineAudioContext: no early drop, no click). A solo pause keeps the music (main session's call).
+- Merged PR #77 with a merge commit.
