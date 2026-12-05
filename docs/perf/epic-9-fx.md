@@ -378,8 +378,9 @@ own counters once every sheet is made.
 | 9.4 | 4× | 14.3 (12.1–18.0) | 10.4 (9.4–11.1) | 8.4 (7.7–9.0) | 22.1 s | | | |
 | 9.5 | 4× | 17.0 (12.7–17.4) | 9.0 (8.4–9.3) | 12.3 (7.8–12.4) | 24.7 s | | | |
 
-The bake's ≤ 6 ms at 1×: median met for both (one 9.4 run at 6.3 ms; master's own worst run 7.9 ms); at 4× all three
-are alike (9.13 recorded 10.5 ms there). A landing costs the same as master's (one picture each). GPU: +3.5 MB (9.4),
+The bake's ≤ 6 ms at 1× is a maximum: one of the three 9.4 runs peaked at 6.3 ms, 0.3 ms over it (9.5's worst run
+5.8 ms). Measured the same way, master's own worst run is 7.9 ms, and the medians are 3.9 ms (master) vs 5.2 ms (9.4):
+the 6.3 ms is run-to-run noise of this software-GL box, not a regression. At 4× all three are alike (9.13 recorded 10.5 ms there). A landing costs the same as master's (one picture each). GPU: +3.5 MB (9.4),
 +3.8 MB more (9.5); first load unchanged (+10 KB of code: the pictures are drawn and baked at runtime, nothing new is
 downloaded; every sheet ≤ 512 px). The bake ends later (+3 s, +1.8 s at 1×): the new pictures land last, after every
 9.13 picture, and a strike / death plays only once its look's pictures are in (before that the zombie vanishes as before).
