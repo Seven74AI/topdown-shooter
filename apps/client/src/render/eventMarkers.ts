@@ -322,3 +322,18 @@ export function cratePrompt(world: Readonly<World>, localId: string): string {
   }
   return s;
 }
+
+/**
+ * Story 9.10 review L3: where a phase change's sound comes from (`event.phase_changed` has no x / y; the protocol stays
+ * as is): the survivor's thank-you where the survivor stands, the crate landing / taken at the event's place.
+ */
+export function eventSoundAt(kind: string, special: World["special"], out: { x: number; y: number }): { x: number; y: number } {
+  if (kind === "survivor") {
+    out.x = special.survivor.x;
+    out.y = special.survivor.y;
+  } else {
+    out.x = special.active.x;
+    out.y = special.active.y;
+  }
+  return out;
+}

@@ -4,7 +4,7 @@ import { DOWNTOWN_MAP, ZOMBIE_STATE, createWorld, loadBalance, spawnZombie, type
 const opts = vi.hoisted(() => ({ lowFx: false }));
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
-vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {} }));
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {}, playSfxAt: () => {} })); // Story 9.10: ZombieView's cues are positional
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => opts }));
 
 import { FX_DZ, ZombieView } from "./ZombieView";

@@ -29,6 +29,75 @@ CLIPS = {
     "amb_embers": ("amb_ash", 0, "loop", 12, 80),
     "rain_drizzle": ("rain_drizzle", 0, "loop", 12, 80),
     "rain_heavy": ("rain_heavy", 0, "loop", 12, 80),
+    # Story 9.10: weapons (one-shots, cut as on the R1 page: onset at −36 dB, tail at −45 dB, the slot's max length)
+    "w_pistol_fire": ("pistol_fire", 1, "sfx", 1.0, 64),
+    "w_pistol_reload": ("pistol_reload", 0, "sfx", 1.4, 64),
+    "w_smg_fire": ("smg_fire", 0, "sfx", 0.6, 64),
+    "w_smg_reload": ("smg_reload", 0, "sfx", 2.0, 64),
+    "w_rifle_fire": ("rifle_fire", 1, "sfx", 1.6, 64),
+    "w_rifle_reload": ("rifle_reload", 1, "sfx", 2.6, 64),
+    "w_machete_swing_a": ("machete_swing", 0, "sfx", 0.5, 64),
+    "w_machete_swing_b": ("machete_swing", 1, "sfx", 0.5, 64),
+    "w_machete_hit": ("machete_hit", 0, "sfx", 0.6, 64),
+    "w_shotgun_fire": ("shotgun_fire", 1, "sfx", 1.5, 64),
+    "w_shotgun_reload": ("shotgun_reload", 1, "sfx", 2.6, 64),
+    "w_ar_fire": ("ar_fire", 1, "sfx", 0.6, 64),
+    "w_ar_reload": ("ar_reload", 0, "sfx", 2.2, 64),
+    "w_axe_swing": ("axe_swing", 1, "sfx", 0.6, 64),
+    "w_axe_hit": ("axe_hit", 1, "sfx", 0.8, 64),
+    "w_chainsaw": ("chainsaw", 1, "sfx", 2.2, 64),
+    "w_chainsaw_start": ("chainsaw_start", 1, "sfx", 1.8, 64),
+    "w_flame": ("flame2", 0, "sfx", 2.4, 64),
+    "w_torch": ("torch2", 0, "sfx", 2.4, 64),
+    "w_flame_reload": ("flame_reload", 0, "sfx", 2.5, 64),
+    "w_gl_fire": ("gl_fire", 1, "sfx", 1.0, 64),
+    "w_gl_reload": ("gl_reload", 0, "sfx", 2.8, 64),
+    "w_grenade_throw": ("grenade_throw", 1, "sfx", 1.0, 64),
+    "w_explosion": ("explosion", 0, "sfx", 2.2, 64),
+    "w_molotov_throw": ("molotov_throw", 0, "sfx", 1.0, 64),
+    "w_molotov_land_a": ("molotov_land", 0, "sfx", 1.8, 64),
+    "w_molotov_land_b": ("molotov_land", 1, "sfx", 1.8, 64),
+    # Story 9.10: zombies
+    "z_walker_a": ("walker", 0, "sfx", 1.6, 64),
+    "z_walker_b": ("walker", 1, "sfx", 1.6, 64),
+    "z_runner_a": ("runner", 0, "sfx", 0.8, 64),
+    "z_runner_b": ("runner", 1, "sfx", 0.8, 64),
+    "z_crawler": ("crawler2", 0, "sfx", 1.3, 64),
+    "z_rasp": ("rasp2", 0, "sfx", 1.3, 64),
+    "z_spitter": ("spitter", 0, "sfx", 0.9, 64),
+    "z_spit": ("spit", 0, "sfx", 0.5, 64),
+    "z_bloater_swell": ("bloater_swell", 0, "sfx", 1.1, 64),
+    "z_bloater_blast": ("bloater_blast", 1, "sfx", 1.0, 64),
+    "z_bloater_blast_alt": ("bloater_blast", 0, "sfx", 1.0, 64),
+    "z_brute_roar": ("brute_roar2", 0, "sfx", 1.6, 64),
+    "z_brute_roar_alt": ("brute_roar", 1, "sfx", 1.4, 64),
+    "z_brute_windup": ("brute_windup2", 0, "sfx", 0.7, 64),
+    "z_heavy_step": ("heavy_step2", 0, "sfx", 0.9, 64),
+    # Story 9.10: the Behemoth
+    "b_rumble": ("rumble2", 0, "sfx", 4.0, 64),
+    "b_roar": ("enrage2", 0, "sfx", 2.0, 64),
+    "b_roar_d": ("enrage2", 1, "sfx", 2.0, 64),
+    "b_slam_d": ("slam2", 1, "sfx", 1.6, 64),
+    "b_crack_d": ("crack2", 1, "sfx", 1.6, 64),
+    "b_slam": ("slam2", 0, "sfx", 1.6, 64),
+    "b_crack": ("crack2", 0, "sfx", 1.6, 64),
+    "b_crash": ("crash", 0, "sfx", 1.2, 64),
+    # Story 9.10: events and survivors
+    "e_car_alarm_a": ("car_alarm", 0, "sfx", 2.6, 64),
+    "e_car_alarm_b": ("car_alarm", 1, "sfx", 2.6, 64),
+    "e_stampede": ("stampede2", 0, "sfx", 3.0, 64),
+    "e_stampede_alt": ("stampede", 0, "sfx", 3.0, 64),
+    "e_feet": ("feet2", 0, "sfx", 3.0, 64),
+    "e_gas_leak": ("gas_leak", 0, "sfx", 2.8, 64),
+    "e_flare": ("flare", 0, "sfx", 1.8, 64),
+    "e_crate": ("crate_land2", 0, "sfx", 1.0, 64),
+    "e_power_down": ("power_down", 0, "sfx", 2.0, 64),
+    "v_help_man": ("survivor_help2", 0, "sfx", 2.0, 64),
+    "v_help_woman": ("survivor_help2", 1, "sfx", 2.0, 64),
+    "v_help_child": ("survivor_help3", 0, "sfx", 2.0, 64),
+    "v_thanks_man": ("survivor_saved2", 0, "sfx", 1.6, 64),
+    "v_thanks_woman": ("survivor_saved2", 1, "sfx", 1.6, 64),
+    "v_thanks_child": ("survivor_saved3", 0, "sfx", 2.2, 64),
 }
 
 def get(url, path):
@@ -58,6 +127,20 @@ def make_loop(x, seconds):
     rms = np.sqrt(np.mean(out ** 2)) or 1
     return np.clip(out * (10 ** (-20 / 20) / rms), -0.95, 0.95)
 
+def trim_sfx(x, mx):
+    # identical to the R1 page's cut (docs/audio/proposals/r1/fetch.py › trim_sfx)
+    pk = np.max(np.abs(x)) or 1
+    on = int(np.argmax(np.abs(x) > pk * 10 ** (-36 / 20)))
+    x = x[max(0, on - int(0.004 * SR)):]
+    env = np.convolve(np.abs(x), np.ones(441) / 441, mode="same")
+    above = np.where(env > pk * 10 ** (-45 / 20))[0]
+    end = min(len(x), int(mx * SR), (above[-1] + int(0.05 * SR)) if len(above) else len(x))
+    x = x[:end].copy()
+    f = min(len(x) // 4, int(0.06 * SR))
+    if f > 0: x[-f:] *= np.linspace(1, 0, f) ** 2
+    x[: int(0.002 * SR)] *= np.linspace(0, 1, int(0.002 * SR))
+    return x / (np.max(np.abs(x)) or 1) * 0.89
+
 def main():
     os.makedirs(CACHE, exist_ok=True)
     man = json.load(open(MANIFEST))
@@ -66,14 +149,14 @@ def main():
         c = man[slot][idx]
         sid = c["id"]
         # the preview URL needs the uploader's numeric id: read it from the cached Freesound record if present, else ask the CDN index
-        url = c.get("preview") or preview_url(sid)
-        src = get(url, os.path.join(CACHE, f"{sid}.mp3"))
-        y = make_loop(decode(src), secs)
+        cached = os.path.join(CACHE, f"{sid}.mp3")
+        src = cached if os.path.exists(cached) else get(c.get("preview") or preview_url(sid), cached)
+        y = make_loop(decode(src), secs) if kind == "loop" else trim_sfx(decode(src), secs)
         path = os.path.join(OUT, f"{gid}.mp3")
         encode(y, path, kbps)
         size = os.path.getsize(path)
         total += size
-        credits[gid] = {"freesoundId": sid, "name": c["name"], "author": c["author"], "license": "CC0 1.0", "url": c["url"], "seconds": secs, "kbps": kbps, "bytes": size}
+        credits[gid] = {"freesoundId": sid, "name": c["name"], "author": c["author"], "license": "CC0 1.0", "url": c["url"], "seconds": round(len(y) / SR, 2), "kbps": kbps, "bytes": size}
         print(f"{gid:14s} {sid:>7} {size/1024:6.0f} KB  {c['name'][:60]}")
     json.dump(credits, open(os.path.join(OUT, "clips.json"), "w"), indent=1)
     print(f"total {total/1024:.0f} KB in {len(credits)} clips")

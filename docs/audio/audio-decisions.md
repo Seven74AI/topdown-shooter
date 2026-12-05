@@ -70,3 +70,9 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   one-clip reloads that are longer than their clip (Hunting Rifle, flame weapons, AR) play the clip from the reload's start
   and a short "ready" click when the reload ends; clips longer than the reload skip their head so the last sound lands at
   the end (re-review RR1-1).
+- **Zombie attack / body-fall / gore sounds** (designer 2026-12-05, "you can use the sound you recommend"): no pick page;
+  the sound builder chooses its recommended CC0 recordings and builds them as Story 9.10b on the 9.4 / 9.5 moments. Music
+  (9.9) still gets a listening page.
+- **Adaptive music (9.9)** (designer 2026-12-05, "just build your recommendation"): no proposal page; the sound builder
+  chooses one Dead City style from CC0 / public-domain sources and builds it (build track, wave layers following zombies
+  alive 0 → 150, boss takeover, crossfades), then publishes a listening page of the result as a reference.

@@ -1,0 +1,264 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { loadBalance } from "@topdown/shared";
+import { CLIP_URLS } from "./clipUrls";
+import { loadClips, resetClipsForTests } from "./clipLoader";
+import {
+  CUES,
+  LOOPS,
+  POS_FULL_M,
+  POS_SILENT_M,
+  RECORDED_CLIP_IDS,
+  VOICE_LIMITS,
+  cueReady,
+  playRecorded,
+  positionalGain,
+  positionalPan,
+  resetVoicesForTests,
+  setListener,
+  clearListener,
+  startRecordedLoop,
+  stopVoices,
+  reloadNeedsReadyClick,
+  voiceStats,
+} from "./recordedSfx";
+
+/** Story 9.10: the picked recordings as game cues: fallback, voice limits, positional rule, per-round reloads, variants. */
+
+type Node = { kind: string; to: unknown[]; buffer: { id?: string } | null; startAt: number; stopAt: number; [k: string]: unknown };
+function param() {
+  const p: Record<string, unknown> = { value: 0 };
+  for (const m of ["linearRampToValueAtTime", "exponentialRampToValueAtTime", "setTargetAtTime", "cancelScheduledValues"]) p[m] = () => p;
+  p.setValueAtTime = (v: number) => ((p.set = v), p); // the last value set (a source's playback rate)
+  return p;
+}
+function fakeContext() {
+  const nodes: Node[] = [];
+  const make = (kind: string) => (): Node => {
+    const n: Node = {
+      kind, to: [], buffer: null, startAt: -1, stopAt: -1, gain: param(), frequency: param(), pan: param(), playbackRate: param(), delayTime: param(), type: "", loop: false,
+      connect(t: unknown) { (this.to as unknown[]).push(t); return t; },
+      disconnect() {},
+      start(at = 0, off = 0) { this.startAt = at; this.offset = off; },
+      stop(at = 0) { this.stopAt = at; },
+    };
+    nodes.push(n);
+    return n;
+  };
+  const ctx = {
+    currentTime: 10,
+    destination: { kind: "destination" },
+    createGain: make("gain"), createOscillator: make("osc"), createBufferSource: make("source"), createBiquadFilter: make("filter"),
+    createStereoPanner: make("panner"), createDelay: make("delay"),
+  };
+  return { ctx: ctx as unknown as BaseAudioContext & { currentTime: number }, nodes };
+}
+const sourcesOf = (nodes: Node[], since: number) => nodes.slice(since).filter((n) => n.kind === "source");
+const bus = { kind: "sfxBus", to: [] } as unknown as AudioNode;
+
+async function loadAll(except: string[] = [], seconds: Record<string, number> = {}) {
+  await loadClips({} as BaseAudioContext, RECORDED_CLIP_IDS, {
+    fetch: async (url) => {
+      const id = [...CLIP_URLS].find(([, u]) => u === url)?.[0] ?? "";
+      return { ok: !except.includes(id), arrayBuffer: async () => new TextEncoder().encode(id).buffer as ArrayBuffer };
+    },
+    decode: async (data) => {
+      const id = new TextDecoder().decode(data);
+      const len = seconds[id];
+      if (len !== undefined) {
+        const pcm = new Float32Array(Math.round(len * 100)).fill(0.5); // no padding: loopStart 0, loopEnd = len
+        return { id, duration: len, length: pcm.length, sampleRate: 100, getChannelData: () => pcm } as unknown as AudioBuffer;
+      }
+      return { id, duration: 2, length: 4, sampleRate: 2, getChannelData: () => new Float32Array([0, 0.4, 0.3, 0]) } as unknown as AudioBuffer;
+    },
+  });
+}
+
+beforeEach(() => {
+  resetClipsForTests();
+  resetVoicesForTests();
+  clearListener();
+});
+
+describe("positional rule (AC 5)", () => {
+  it("full within 2 m, silent at 24 m (curve ^1.6), pan = side offset / 12 m capped at ±0.85; neutral without a listener", () => {
+    expect(positionalGain(30, 0)).toBe(1); // no listener yet
+    expect(positionalPan(30)).toBe(0);
+    setListener(0, 0);
+    expect(positionalGain(1, 0)).toBe(1);
+    expect(positionalGain(POS_FULL_M, 0)).toBe(1);
+    expect(positionalGain(13, 0)).toBeCloseTo(Math.pow(0.5, 1.6), 6);
+    expect(positionalGain(0, POS_SILENT_M)).toBe(0);
+    expect(positionalPan(6)).toBeCloseTo(0.5);
+    expect(positionalPan(-20)).toBe(-0.85);
+  });
+});
+
+describe("recorded cues", () => {
+  it("cover every pick of the R1 rounds (weapons, zombies, Behemoth, events) and every clip they use ships", () => {
+    const want = [
+      "weapon_pistol_fire", "weapon_smg_fire", "weapon_hunting_rifle_fire", "weapon_shotgun_fire", "weapon_assault_rifle_fire", "weapon_grenade_launch",
+      "weapon_machete_swing", "weapon_machete_hit", "weapon_axe_swing", "weapon_axe_hit", "weapon_chainsaw_start", "weapon_grenade_throw", "weapon_molotov_throw",
+      "fx_molotov_smash", "fx_explosion", "reload_pistol", "reload_smg", "reload_hunting_rifle", "reload_assault_rifle", "reload_shotgun", "reload_grenade_launcher",
+      "reload_flamethrower", "reload_gas_torch", "zombie_walker_groan", "zombie_crawler", "zombie_runner_shriek", "zombie_spitter_gurgle", "zombie_spitter_spit",
+      "zombie_bloater_swell", "zombie_bloater_burst", "zombie_brute_roar", "zombie_brute_windup", "zombie_brute_hit", "boss_rumble", "boss_roar", "boss_roar_enrage",
+      "boss_slam_telegraph", "boss_slam", "boss_charge_scrape", "boss_charge_rush", "boss_crash", "boss_throw_lift", "boss_throw_impact",
+      "event_stampede_rumble", "event_gas_hiss", "event_flare_pop", "event_crate_land", "event_power_down", "event_survivor_help", "event_survivor_saved",
+    ];
+    expect(Object.keys(CUES).sort()).toEqual([...want].sort());
+    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
+    for (const id of RECORDED_CLIP_IDS) expect(CLIP_URLS.has(id), id).toBe(true);
+  });
+
+  it("fallback: not ready (false) while a clip is missing or failed; plays (true) once loaded, on the given output", async () => {
+    const f = fakeContext();
+    expect(playRecorded(f.ctx, bus, "weapon_pistol_fire")).toBe(false);
+    await loadAll(["w_pistol_fire", "z_walker_b"]);
+    expect(cueReady("weapon_pistol_fire")).toBe(false); // its clip failed: the procedural shot plays instead
+    expect(playRecorded(f.ctx, bus, "weapon_pistol_fire")).toBe(false);
+    expect(cueReady("zombie_walker_groan")).toBe(false); // one of its two recordings failed
+    expect(playRecorded(f.ctx, bus, "weapon_shotgun_fire", 0.4, 0.7)).toBe(true);
+    const top = f.nodes.find((n) => n.kind === "gain") as Node;
+    expect((top.gain as { value: number }).value).toBeCloseTo(CUES.weapon_shotgun_fire!.gain * 0.7);
+    const panner = f.nodes.find((n) => n.kind === "panner") as Node;
+    expect(panner.to).toEqual([bus]);
+    expect(sourcesOf(f.nodes, 0).map((n) => n.buffer?.id)).toEqual(["w_shotgun_fire"]);
+  });
+
+  it("voice limits: 6 walkers; a nearer 7th replaces the farthest, a farther one is skipped; walkers start ≥ 80 ms apart", async () => {
+    const f = fakeContext();
+    await loadAll();
+    expect(VOICE_LIMITS.walker).toBe(6);
+    for (let i = 0; i < 6; i++) {
+      f.ctx.currentTime += 0.1;
+      expect(playRecorded(f.ctx, bus, "zombie_walker_groan", 0, 0.9 - i * 0.1)).toBe(true);
+    }
+    expect(voiceStats.played).toBe(6);
+    f.ctx.currentTime += 0.1;
+    playRecorded(f.ctx, bus, "zombie_walker_groan", 0, 0.1); // farther than all six
+    expect(voiceStats).toMatchObject({ played: 6, skipped: 1, stolen: 0 });
+    f.ctx.currentTime += 0.1;
+    playRecorded(f.ctx, bus, "zombie_walker_groan", 0, 0.95); // nearer: takes the farthest one's voice
+    expect(voiceStats).toMatchObject({ played: 7, stolen: 1 });
+    f.ctx.currentTime += 0.03; // too soon after the last walker
+    playRecorded(f.ctx, bus, "zombie_walker_groan", 0, 1);
+    expect(voiceStats).toMatchObject({ played: 7, skipped: 2 });
+  });
+
+  it("my gun: 6 shots ring at once, the 7th cuts the oldest (same priority)", async () => {
+    const f = fakeContext();
+    await loadAll();
+    for (let i = 0; i < 7; i++) {
+      f.ctx.currentTime += 0.02;
+      playRecorded(f.ctx, bus, "weapon_hunting_rifle_fire");
+    }
+    expect(voiceStats).toMatchObject({ played: 7, stolen: 1, skipped: 0 });
+  });
+
+  it("reloads once per round over the reload time (Shotgun 6 shells in 2.5 s, Grenade Launcher 4 rounds in 3 s)", async () => {
+    const f = fakeContext();
+    await loadAll();
+    const t0 = f.ctx.currentTime;
+    playRecorded(f.ctx, bus, "reload_shotgun", 0, 1, 2.5, 6);
+    const shells = sourcesOf(f.nodes, 0);
+    expect(shells.map((n) => n.buffer?.id)).toEqual(Array(6).fill("w_shotgun_reload"));
+    const at = shells.map((n) => n.startAt - t0);
+    for (let i = 1; i < 6; i++) expect((at[i] as number) - (at[i - 1] as number)).toBeGreaterThan(0.3);
+    expect(at[5] as number).toBeLessThan(2.5);
+    const since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "reload_grenade_launcher", 0, 1, 3, 4);
+    expect(sourcesOf(f.nodes, since)).toHaveLength(4);
+  });
+
+  it("variants: the survivor's voice (0 man / 1 woman / 2 child, the same for the call and the thanks); car alarm A / B per car", async () => {
+    const f = fakeContext();
+    await loadAll();
+    playRecorded(f.ctx, bus, "event_survivor_help", 0, 1, 0, 0, 2);
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "event_survivor_saved", 0, 1, 0, 0, 2);
+    expect(sourcesOf(f.nodes, 0).map((n) => n.buffer?.id)).toEqual(["v_help_child", "v_thanks_child"]);
+    const since = f.nodes.length;
+    const loop = startRecordedLoop(f.ctx, bus, "car_alarm_b", 0.4);
+    expect(loop?.pan).not.toBe(null);
+    const src = sourcesOf(f.nodes, since)[0] as Node;
+    expect(src.buffer?.id).toBe("e_car_alarm_b");
+    expect(src.loop).toBe(true);
+  });
+
+  it("the Brute's wind-up growl fills the windup it is given; the Behemoth's slam telegraph its telegraph", async () => {
+    const f = fakeContext();
+    await loadAll();
+    playRecorded(f.ctx, bus, "zombie_brute_windup", 0, 1, 0.5);
+    expect(sourcesOf(f.nodes, 0).map((n) => n.buffer?.id)).toEqual(["z_brute_windup"]);
+    expect(CUES.zombie_brute_windup!.holdS({ durS: 0.5, rounds: 0, variant: 0 })).toBe(0.5);
+    expect(CUES.boss_slam_telegraph!.holdS({ durS: 1.2, rounds: 0, variant: 0 })).toBe(1.2);
+  });
+
+  it("review M3 / RR1-1 / designer S4 b: a one-clip reload longer than its clip starts with the reload (ready click needed); a shorter one skips its head and ends at reloadS", async () => {
+    const f = fakeContext();
+    // the shipped clips' lengths (clips.json)
+    const clips: Record<string, [string, number]> = {
+      pistol: ["w_pistol_reload", 1.4], smg: ["w_smg_reload", 2.0], hunting_rifle: ["w_rifle_reload", 1.13], assault_rifle: ["w_ar_reload", 1.39], flamethrower: ["w_flame_reload", 1.22],
+    };
+    await loadAll([], Object.fromEntries(Object.values(clips)));
+    const weapons = loadBalance().weapons as Record<string, { reloadS: number }>;
+    const needsClick: string[] = [];
+    for (const [w, [id, len]] of Object.entries(clips)) {
+      const reloadS = (weapons[w] as { reloadS: number }).reloadS;
+      f.ctx.currentTime += 10;
+      const t0 = f.ctx.currentTime;
+      const since = f.nodes.length;
+      expect(playRecorded(f.ctx, bus, `reload_${w}`, 0, 1, reloadS, 0)).toBe(true);
+      const [src] = sourcesOf(f.nodes, since) as Node[];
+      expect(src?.buffer?.id).toBe(id);
+      expect((src as Node).startAt, `${w}: starts with the reload`).toBe(t0);
+      const playS = (src as Node).stopAt - 0.02 - (src as Node).startAt; // clip() stops 20 ms after its fade
+      const rate = ((src as Node).playbackRate as { set: number }).set;
+      // the played part always reaches the clip's end (its last sound)
+      expect(((src as Node).offset as number) + playS * rate, `${w}: plays to the clip's end`).toBeCloseTo(len, 6);
+      if (len * 1.04 > reloadS) expect(playS, `${w}: a longer clip ends at reloadS`).toBeCloseTo(reloadS, 6);
+      if (reloadNeedsReadyClick(w, reloadS)) needsClick.push(w);
+    }
+    expect(needsClick.sort()).toEqual(["assault_rifle", "flamethrower", "hunting_rifle"]); // the designer's S4 list
+    expect(reloadNeedsReadyClick("shotgun", 2.5)).toBe(false); // once per shell: fills the reload
+  });
+
+  it("review L1: stopVoices fades a cancelled reload (15 ms) and frees its slot", async () => {
+    const f = fakeContext();
+    await loadAll();
+    const since = f.nodes.length;
+    playRecorded(f.ctx, bus, "reload_pistol", 0, 1, 1.0, 0);
+    const top = f.nodes.slice(since).find((n) => n.kind === "gain") as Node;
+    const targets: unknown[][] = [];
+    (top.gain as Record<string, unknown>).setTargetAtTime = (...a: unknown[]) => void targets.push(a);
+    f.ctx.currentTime += 0.3;
+    stopVoices("reload", f.ctx.currentTime);
+    expect(targets).toEqual([[0, f.ctx.currentTime, 0.015]]);
+    playRecorded(f.ctx, bus, "reload_smg", 0, 1, 1.6, 0); // the slot is free again: no steal
+    expect(voiceStats).toMatchObject({ played: 2, stolen: 0, skipped: 0 });
+  });
+
+  it("review L2: a nearby blast plays while my throw and molotov smash hold the throw pool", async () => {
+    const f = fakeContext();
+    await loadAll();
+    expect(VOICE_LIMITS.blast).toBe(2);
+    playRecorded(f.ctx, bus, "weapon_molotov_throw");
+    playRecorded(f.ctx, bus, "fx_molotov_smash");
+    const since = f.nodes.length;
+    expect(playRecorded(f.ctx, bus, "fx_explosion", 0.2, 0.75)).toBe(true);
+    expect(sourcesOf(f.nodes, since).map((n) => n.buffer?.id)).toEqual(["w_explosion"]);
+    expect(voiceStats).toMatchObject({ played: 3, skipped: 0, stolen: 0 });
+  });
+
+  it("review N1: the shared per-play options are reset for every clip (a cut reload's length never leaks into the next shot)", async () => {
+    const f = fakeContext();
+    await loadAll();
+    playRecorded(f.ctx, bus, "reload_shotgun", 0, 1, 2.5, 6); // every shell has a length (stop scheduled)
+    const since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "weapon_pistol_fire");
+    const [shot] = sourcesOf(f.nodes, since) as Node[];
+    expect(shot?.buffer?.id).toBe("w_pistol_fire");
+    expect(shot?.stopAt).toBe(-1); // played whole, no stop
+  });
+});

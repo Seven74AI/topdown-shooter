@@ -32,6 +32,7 @@ export type BossSound =
   | "boss_rumble"
   | "boss_roar"
   | "boss_slam"
+  | "boss_slam_telegraph"
   | "boss_charge_scrape"
   | "boss_charge_rush"
   | "boss_crash"
@@ -83,9 +84,9 @@ export function bossCue(e: SimEvent, localId: string, meX: number, meY: number, 
       out.sound = "boss_slam";
       out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M;
       break;
-    case "boss.telegraph": // Story 6.6: the charge's scrape, the throw's lift
+    case "boss.telegraph": // Story 6.6: the charge's scrape, the throw's lift; Story 9.10: the slam's strained roar
       if (stale) break;
-      out.sound = e.kind === 2 ? "boss_charge_scrape" : e.kind === 3 ? "boss_throw_lift" : "";
+      out.sound = e.kind === 1 ? "boss_slam_telegraph" : e.kind === 2 ? "boss_charge_scrape" : e.kind === 3 ? "boss_throw_lift" : "";
       break;
     case "boss.crashed":
       if (stale) break;
