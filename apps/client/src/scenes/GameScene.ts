@@ -357,7 +357,9 @@ export class GameScene extends Phaser.Scene {
   private layerPool: SurvivorLayerPool | null = null;
   /** Story 9.3: the pose pictures (per player groups + the shared kit), and the reused pose context. */
   private poseTextures: SurvivorPoseTextures | null = null;
-  private readonly poseCtx: PoseContext = { weapons: null, swapS: 0.3, flaming: false, reviverX: Number.NaN, reviverY: Number.NaN };
+  private readonly poseCtx: PoseContext = { weapons: null, swapS: 0.3, flaming: false, reviverX: Number.NaN, reviverY: Number.NaN, poseMs: 0 };
+  /** Story 9.3 review L3: the pose clock (ms), which does not run while solo is paused. */
+  private poseMs = 0;
   /** Story 7.9: each player's own body texture (from their look, dimmed by the decay stage, D1). */
   private lookTextures: SurvivorLookTextures | null = null;
   /** Story 7.9 (AC 14): `?devlooks=N` extra survivors next to mine (dev builds, views only). */
@@ -389,7 +391,7 @@ export class GameScene extends Phaser.Scene {
     if (e.type !== "weapon.fired" && e.type !== "melee.swung" && e.type !== "weapon.reload_started" && e.type !== "weapon.reloaded" && e.type !== "weapon.swap_started" && e.type !== "weapon.swapped") return;
     const v = this.playerViews.get(e.playerId);
     if (!v) return;
-    const nowS = this.time.now / 1000;
+    const nowS = this.poseMs / 1000; // review L3: the pose clock
     const c = v.poseClock;
     if (e.type === "weapon.fired" || e.type === "melee.swung") {
       const lo = e.weapon ? null : host.world.players.get(e.playerId)?.loadout;
@@ -2509,6 +2511,8 @@ export class GameScene extends Phaser.Scene {
     this.updateLobMarker(host);
     this.bloaterView?.update(host.world, this.acidClockS, ev.centerX, ev.centerY, ev.width / 2, ev.height / 2); // Story 5.8 (the same paused-aware clock)
     this.projectileView?.update(host.world.projectiles, host.alpha);
+    if (this.localHost?.paused !== true) this.poseMs += deltaMs; // review L3: poses freeze with the solo pause
+    this.poseCtx.poseMs = this.poseMs;
     this.syncPlayerViews(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
     // Story 9.22: the status icons (after the zombies, the boss and the survivors are placed this frame).
     if (this.statusIcons && this.zombieView) {

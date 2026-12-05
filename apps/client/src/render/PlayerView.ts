@@ -68,8 +68,10 @@ export interface PoseContext {
   flaming: boolean;
   reviverX: number;
   reviverY: number;
+  /** Review L3: the pose clock (ms): the scene clock minus the time spent paused (solo menu). */
+  poseMs: number;
 }
-const NO_POSE_CONTEXT: PoseContext = { weapons: null, swapS: 0.3, flaming: false, reviverX: Number.NaN, reviverY: Number.NaN };
+const NO_POSE_CONTEXT: PoseContext = { weapons: null, swapS: 0.3, flaming: false, reviverX: Number.NaN, reviverY: Number.NaN, poseMs: 0 };
 
 /** Survivor seen from above (Story 4.9 sprite, facing its aim) on a slot-coloured ground ring. Units are meters. */
 export class PlayerView {
@@ -133,6 +135,8 @@ export class PlayerView {
   private lastStatus: PlayerState["status"] | null = null;
   private needW0 = "";
   private needW1 = "";
+  /** Review L2: the propeller's tint on the posed path (−1: the status block set it). */
+  private layerTint = -1;
 
   constructor(scene: Phaser.Scene, radiusM: number) {
     this.radiusM = radiusM;
@@ -352,6 +356,7 @@ export class PlayerView {
       this.body.setTint(tint).setVisible(shown);
       this.gun.setTint(tint).setVisible(shown && this.bodyKey !== null);
       this.layer?.img.setTint(tint).setVisible(shown);
+      this.layerTint = -1;
       this.ring.setVisible(shown).setScale(1).setAlpha(1);
     }
     if (this.layer) {
@@ -376,6 +381,7 @@ export class PlayerView {
     if (posed !== this.posed) {
       this.posed = posed;
       this.shownStatus = null; // the fallback's tint / visibility are put back at the next update
+      this.layerTint = -1;
       if (!posed) {
         this.body.setAlpha(this.shownBlink);
         this.layer?.img.setDepth(this.body.depth + LAYER_DEPTH_STEP);
@@ -389,6 +395,12 @@ export class PlayerView {
       if (this.gunSheen.visible) this.gunSheen.setVisible(false);
       if (this.gunGlow.visible) this.gunGlow.setVisible(false);
       if (this.layer) {
+        // review L2: the pose replaces the downed tint on the head, so its propeller too (slowed keeps its green)
+        const lt = slowed ? SLOWED_TINT : BODY_TINT;
+        if (this.layerTint !== lt) {
+          this.layerTint = lt;
+          this.layer.img.setTint(lt);
+        }
         const h = this.pose.headAt;
         const [ax, ay] = SURVIVOR_LAYERS[this.layer.id].anchorR;
         const c = Math.cos(h.rotation);
@@ -440,7 +452,7 @@ export class PlayerView {
       this.needW1 = w1;
       if (w1) tex.need(this.poseId, familyOf(w1));
     }
-    const nowS = timeMs / 1000;
+    const nowS = ctx.poseMs / 1000; // review L3: the pose clock stops while solo is paused
     const c = this.poseClock;
     if (p.status !== this.lastStatus) {
       if (this.lastStatus === "downed" && p.status === "alive") clockReset(c); // Q5: revive cuts straight to the hold
