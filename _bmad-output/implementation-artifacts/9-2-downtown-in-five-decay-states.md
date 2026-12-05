@@ -1,6 +1,6 @@
 # Story 9.2: Downtown in five decay states, plus the helicopter and crew (X9)
 
-Status: review
+Status: done
 
 ## Story
 
@@ -435,3 +435,10 @@ The deadline-bound option (B) was tried first and dropped: at 4× the base + com
 | R2-L1 | 47f99f3 | The change frame draws the new overlay once into a transparent overlay layer per tile (`Layer.over`, allocated at run start with the back buffer, registered for lost-context repaint, freed on destroy) and composites from it; `compositeSteps(…, fromLayer)` lays the same layer in the sliced composite instead of drawing the overlay again. `bakeTiles` uses the layer on the take too, so one-shot and sliced composite the same way. | raster test: the overlay laid from its layer = drawn on the tile (stages 2–5, mean < 0.1, < 0.1 % pixels off by > 3); `sliceCheck.cjs` (WebGL + canvas renderer): sliced vs one-shot ≤ 58 of 7.5 M bytes, ≤ 2/255 (the same before the fix: per-step rasterization of the base); `sliceBake.cjs` before/after, 2 rounds × stages 2–5: longest slice 1× 11–98 → 11–20 ms, 4× 49–400 → 49–67 ms; extra time per change 1× 705 → 528 ms mean, 4× 2.11 → 1.60 s mean; upload frame unchanged except 543 / 744 ms at 4× stage 4 after the fix (longest frame of that change no worse). Details: `docs/perf/epic-9-downtown.md`. |
 | R2-L2 | — | Logged by the main session in `deferred-work.md`. | — |
 
+
+### Main-session check after re-review 2 (re-review cap), 2026-12-05
+
+- R2-L1 `47f99f3`: diff read. The overlay is drawn once into a per-tile transparent layer (`Layer.over`, allocated at run start, registered, freed on destroy); `compositeSteps(..., fromLayer)` lays the layer instead of re-drawing the overlay; one-shot (`bakeTiles`) uses the same path on the take. `npx vitest run` on the city bake tests at f0cca31 (Node 22): 3 files / 19 tests passed, incl. the new layer = direct-draw raster test (stages 2–5).
+- Builder's proof (7ed4f32, f0cca31): Chromium sliced vs one-shot ≤ 58 of 7.5 M bytes, ≤ 2/255, unchanged by the fix (pre-existing per-step rasterization; accepted, invisible). Timings: longest slice 1× 11–98 → 11–20 ms, 4× 49–400 → 49–67 ms; extra time per change 1× 705 → 528 ms, 4× 2.11 → 1.60 s; change frame unchanged. One open item, logged in deferred-work: at 4× stage 4 the upload frame was 543/744 ms after the fix (63/71 before).
+- R2-L2 logged in deferred-work (canvas renderer only, no repro).
+- PR #71 CI `gate` green on f0cca31 (master incl. 9.5 and 9.10a merged). Merged with a merge commit as e4f7b11.
