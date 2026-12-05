@@ -385,5 +385,14 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
       if (levels.z_bite_a && levels.z_bite_b) break;
     }
     expect((levels.z_bite_b as number) / (levels.z_bite_a as number)).toBeCloseTo(1.595, 3);
+    // re-review RR1-N2: the Runner's two slaps too
+    const slaps: Record<string, number> = {};
+    for (let i = 0; i < 40 && !(slaps.z_flesh_hit_a && slaps.z_flesh_hit_b); i++) {
+      f.ctx.currentTime += 5;
+      const since = f.nodes.length;
+      playRecorded(f.ctx, bus, "zombie_attack_runner");
+      for (const n of sourcesOf(f.nodes, since)) if ((n.buffer?.id as string).startsWith("z_flesh_hit")) slaps[n.buffer?.id as string] = ((n.to[0] as Node).gain as { value: number }).value;
+    }
+    expect((slaps.z_flesh_hit_b as number) / (slaps.z_flesh_hit_a as number)).toBeCloseTo(1.547, 3);
   });
 });
