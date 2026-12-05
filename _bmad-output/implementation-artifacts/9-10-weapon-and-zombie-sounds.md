@@ -271,3 +271,35 @@ survivor voices share the man's gain (0.6037; woman −0.2 dB, child −0.6 dB o
 - Online play (M1, N3 by code), spectating (M2 by code), hidden-tab suspend (`loop.sleep()` doesn't fire
   `visibilitychange`, so 9.8a's suspend wasn't exercised), real phones / iOS.
 - The real event flow (car alarm armed → ALARM → loop) end to end; only the loop variants and the cue routing were probed.
+
+### Review fixes (builder, 2026-12-05)
+
+One commit each on `story-9-10`; each new test fails with its fix reverted (checked for M1, M3, L1, L2, N1; L3 / L4 / M2
+are pure helpers or graph checks that the old code cannot satisfy).
+
+- **M1 fixed** (a9fc270): FxView passes a predicted hit to the gate: `countInArc` on the drawn world (the mirror online)
+  with the swing's own sector, for the weapons whose hit clip plays alone. Offline the same-frame `zombie.hit` still
+  counts. Chosen over holding the swing ~250 ms: no added delay on a miss. Tests: the gate with a predicted hit (a late
+  server hit adds nothing) and FxView with a local swing (no hits, no `zombie.hit`): zombie in the arc → `weapon_machete_hit`
+  alone; empty arc → `weapon_axe_swing`; a teammate's swing → nothing.
+- **M2 fixed** (ea1a5ed): `setListener` moved after the camera is placed: my survivor while alive or downed, else the
+  camera centre (`earOnMySurvivor(status, aboard, shot.active)`, `render/listenerEar.ts`, tested); no survivor → cleared.
+- **M3 fixed** (9f0ef1d): `reloadOne` places the clip so it ends at `durS` (cut with its fade when longer; starts
+  `durS − len` late when shorter, its street echo with it); the flamethrower uses it too. Test per weapon with the shipped
+  lengths and the balance `reloadS` (Pistol, SMG, Hunting Rifle, AR, Flamethrower): end = `reloadS` to 1e-6. Effect: the
+  Hunting Rifle (1.13 s in 2.5 s) and the flamethrower (1.22 s in 3.0 s) are silent for their first 1.4–1.8 s.
+- **L1 fixed** (e85a000): `stopVoices(type, now)` (15 ms fade, slot freed); `stopWeaponReload()` on my
+  `weapon.swap_started` (FxView) and when my status leaves "alive" (GameScene). Tests: stopVoices, FxView swap (mine only).
+- **L2 fixed** (1042db0): `fx_explosion` has its own `blast` pool (limit 2, positional priority). Test: a blast plays while
+  my molotov throw + smash hold the throw pool. A skipped blast stays silent (only when 2 nearer blasts play).
+- **L3 fixed** (07b490e): phase-change sounds (crate landing / taken, survivor thank-you) go through `playSfxAt` at
+  `eventSoundAt(kind, world.special)` (the survivor's place, else the event's), with the same 50 % floor; no protocol change.
+- **L4 fixed** (0693309): the car alarm loop goes through a distance gain: `startCarAlarmLoop(x, y, variant)`,
+  `setCarAlarmAt(x, y)` each frame (gain `positionalGain`, pan `positionalPan`, smoothed 50 ms). No floor on the loop
+  (silent beyond 24 m); the designer's floor answer would apply here too. Test in busRouting: silent from 30 m, full and
+  panned at 1 m.
+- **N1 fixed** (57f9174): one shared, reset options builder (`opts().rate_(…)…`, read at once by `clip()`), survivor ids and
+  the rumble steps hoisted. Test: a cut reload's length never leaks into the next shot.
+- **N2** (10b186c): documented: × 1.6 is the R1 page's own walker level (`r1.ts › walkerGain`), what the designer picked.
+- **N3:** unchanged (noted in the spec's online behaviour: the throw sound waits for the server).
+- **Held for the designer** (main session): the 50 % floor, L5 groans in the fog, teammate gun sounds.
