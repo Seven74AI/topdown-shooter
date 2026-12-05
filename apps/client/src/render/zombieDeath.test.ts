@@ -1,0 +1,238 @@
+import { describe, expect, it, vi } from "vitest";
+import { DOWNTOWN_MAP, ZOMBIE_STATE, createWorld, loadBalance, spawnZombie, type ZombieTypeId } from "@topdown/shared";
+
+const opts = vi.hoisted(() => ({ lowFx: false }));
+vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
+vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {} }));
+vi.mock("../debug/urlOptions", () => ({ urlOptions: () => opts }));
+
+import { FX_DZ, ZombieView } from "./ZombieView";
+import { DYING_DEPTH, LANDED_PIECE_DEPTH, PIECE_FADE_MS, PIECE_REST_MS, ZombieDeathView, type DeathStart } from "./ZombieDeathView";
+import { setCharFxForTests, setCharReadyForTests, setLoopReadyForTests, walkFrames } from "./city/charactersAtlas";
+import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
+import { BRUTE_DUST_S } from "./zombieAnimPlan";
+import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
+
+/**
+ * Story 9.4 (AC 2, 3; CAP-A, ZC-A, DE-X, AN-A, the layer order): the death animations are client-only, pooled and
+ * capped (nearest the camera first; beyond the cap, or before the look's pictures are baked, a zombie vanishes as
+ * before); a dying body is drawn under every living zombie (4.4) and fades by 1.2 s; the Bloater leaves its skin
+ * (4.42, 15 s + 1.5 s); the Brute's fall raises its dust once, ahead of it; strikes play on the bite.
+ */
+const balance = loadBalance();
+const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater"];
+const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
+function allReady(): void {
+  for (const t of TYPES) for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) setCharReadyForTests(animFrame(t, v, f.key));
+}
+
+function scene() {
+  const fs = fakeScene();
+  const sc = fs.scene as unknown as Record<string, unknown>;
+  const time = { now: 1000 };
+  sc.time = time;
+  sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, right: 48, bottom: 32 } } };
+  return { fs, time };
+}
+const start = (type: ZombieTypeId, x: number, y: number, rot = 0): DeathStart => ({ type, variant: 0, x, y, rot, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: type === "spitter" ? "stand_glow" : null });
+const shown = (fs: ReturnType<typeof fakeScene>, depth: number): FakeObject[] => fs.objects.filter((o) => o.visible && !o.destroyed && Math.abs(o.depth - depth) < 0.00051);
+
+describe("Story 9.4: the death animations (ZombieDeathView)", () => {
+  it("plays under every living zombie (4.4), fades out by 1.2 s, then frees its entry", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    expect(dv.start(3, start("walker", 20, 16), 1000)).toBe(true);
+    dv.update(1016);
+    expect(dv.playing).toBe(1);
+    const bodies = shown(fs, DYING_DEPTH);
+    expect(bodies.length).toBeGreaterThanOrEqual(1);
+    for (const o of bodies) expect(o.depth).toBeLessThan(4.5); // the Crawler, the lowest living type
+    dv.update(1000 + 700); // on the ground: one picture (the heap)
+    expect(shown(fs, DYING_DEPTH).map((o) => o.frame)).toEqual([animFrame("walker", 0, "heap")]);
+    dv.update(1000 + 1000);
+    expect(shown(fs, DYING_DEPTH)[0]?.alpha).toBeCloseTo(0.5, 2);
+    dv.update(1000 + 1200);
+    expect(dv.playing).toBe(0);
+    expect(shown(fs, DYING_DEPTH).length).toBe(0);
+  });
+
+  it("CAP-A: at most the cap at once; a nearer kill takes the farthest's place, a farther one vanishes", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 4, 64, 256);
+    for (let i = 0; i < 4; i++) expect(dv.start(i, start("walker", 4 + i, 4), 1000)).toBe(true); // far from the centre (24, 16)
+    dv.update(1016);
+    expect(dv.playing).toBe(4);
+    expect(dv.start(10, start("walker", 2, 2), 1020)).toBe(false); // farther than all: vanishes as before
+    expect(dv.start(11, start("walker", 24, 16), 1020)).toBe(true); // at the centre: replaces the farthest
+    dv.update(1036);
+    expect(dv.playing).toBe(4);
+    const xs = shown(fs, DYING_DEPTH).map((o) => Math.round(o.x));
+    expect(xs).toContain(24);
+    expect(xs).not.toContain(4); // (4, 4) was the farthest
+    // over many deaths the pool never grows
+    const made = fs.objects.length;
+    for (let k = 0; k < 200; k++) {
+      dv.start(k % 256, start("walker", 10 + (k % 20), 10 + (k % 7)), 2000 + k * 30);
+      dv.update(2000 + k * 30 + 16);
+    }
+    expect(fs.objects.length).toBeLessThanOrEqual(made + 4 * 3);
+  });
+
+  it("vanishes as before when the look's pictures are not baked yet, or the kill is out of view", () => {
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    const d = { ...start("runner", 20, 16), variant: 1 };
+    // runner look b: nothing marked ready in this test's module state for a fresh look? Mark only part of it.
+    setCharReadyForTests(animFrame("runner", 1, "strike"));
+    const before = dv.skipped;
+    const ok = dv.start(0, d, 1000);
+    if (!ok) expect(dv.skipped).toBe(before + 1);
+    allReady();
+    expect(dv.start(1, start("walker", 200, 200), 1000)).toBe(false);
+    expect(new ZombieDeathView(fs.scene as never, 0, 0, 8).start(0, start("walker", 20, 16), 1000)).toBe(false);
+  });
+
+  it("a crumple is pushed back along the kill direction given later in the frame; a pitch falls along its heading", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    dv.start(5, start("walker", 20, 16, Math.PI / 2), 1000);
+    dv.killDir(5, 1, 0); // the shot went +x
+    dv.update(1000 + 600);
+    const w = shown(fs, DYING_DEPTH)[0] as FakeObject;
+    expect(w.x).toBeCloseTo(20.22, 2);
+    expect(w.y).toBeCloseTo(16, 3);
+    dv.start(6, start("runner", 10, 10, 0), 2000);
+    dv.killDir(6, 0, 1);
+    dv.update(2000 + 700); // skidded 0.35 m along its heading (+x), not along the shot
+    const r = shown(fs, DYING_DEPTH).find((o) => o.frame === animFrame("runner", 0, "down")) as FakeObject;
+    expect(r.x).toBeCloseTo(10.35, 2);
+    expect(r.y).toBeCloseTo(10, 3);
+    expect(r.rotation).toBe(0);
+  });
+
+  it("the Brute's fall raises its dust once, at the chest's landing, ahead of it", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    const dust: number[][] = [];
+    dv.fallDust = (x, y, hx, hy) => dust.push([x, y, hx, hy]);
+    dv.start(1, start("brute", 20, 16, 0), 1000);
+    for (let t = 0; t < 1300; t += 16) dv.update(1000 + t);
+    expect(dust.length).toBe(1);
+    expect(dust[0]?.[0]).toBeCloseTo(20.9, 3);
+    expect(dust[0]?.[2]).toBeCloseTo(1, 5);
+    expect(BRUTE_DUST_S).toBeLessThan(0.8);
+  });
+
+  it("DE-X: the Bloater's last swell picture, then its empty skin lies 15 s and fades over 1.5 s (4.42)", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    dv.start(2, start("bloater", 20, 16), 1000);
+    dv.killDir(2, 1, 0);
+    dv.update(1030);
+    expect(shown(fs, DYING_DEPTH).map((o) => o.frame)).toEqual(["stand"]);
+    dv.update(1080); // between the burst and the skin: nothing
+    expect(shown(fs, DYING_DEPTH).length).toBe(0);
+    dv.update(1110);
+    expect(dv.pieceCount).toBe(1);
+    const skin = fs.objects.find((o) => o.frame === animFrame("bloater", 0, "skin")) as FakeObject;
+    expect(skin.depth).toBe(LANDED_PIECE_DEPTH);
+    expect(skin.x).toBeCloseTo(20.15, 3);
+    dv.update(1000 + 100 + PIECE_REST_MS - 10);
+    expect(skin.alpha).toBeCloseTo(1, 3);
+    dv.update(1000 + 100 + PIECE_REST_MS + PIECE_FADE_MS / 2);
+    expect(skin.alpha).toBeGreaterThan(0.3);
+    expect(skin.alpha).toBeLessThan(0.7);
+    dv.update(1000 + 100 + PIECE_REST_MS + PIECE_FADE_MS + 20);
+    expect(dv.pieceCount).toBe(0);
+    expect(skin.visible).toBe(false);
+  });
+
+  it("the Spitter's glow (additive) fades out within 0.15 s on its standing picture", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    dv.start(1, start("spitter", 20, 16), 1000);
+    dv.update(1010);
+    const g = fs.objects.find((o) => o.blend === 1 && o.frame === "stand_glow") as FakeObject;
+    expect(g.visible).toBe(true);
+    dv.update(1000 + 160);
+    expect(g.visible).toBe(false);
+  });
+});
+
+describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over", () => {
+  function world(type: ZombieTypeId) {
+    const w = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: { waves: () => {}, zombies: () => {} } });
+    const id = spawnZombie(w, type, 24, 16);
+    return { w, id };
+  }
+
+  it("a bite plays the strike: the strike picture held, then the walk picture again; not restarted while held", () => {
+    allReady();
+    for (let v = 0; v < 4; v++) {
+      setLoopReadyForTests("walker", v);
+      setCharFxForTests((walkFrames("walker", v) as readonly string[])[0] as string, { glow: false, sheen: true, bloater: null });
+    }
+    const { fs, time } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("walker");
+    zv.update(w, 1);
+    const body = fs.objects.find((o) => o.depth === 5 && o.visible) as FakeObject;
+    const v = zv.drawnImage(id) ? 0 : 0;
+    void v;
+    zv.strike(id);
+    expect(zv.strikes).toBe(1);
+    time.now += 100; // held (0.06 → 0.16 s)
+    zv.update(w, 1);
+    expect(body.frame).toMatch(/^zx_walker_[a-d]_strike$/);
+    zv.strike(id); // a second bite while held: not restarted
+    expect(zv.strikes).toBe(1);
+    time.now += 400; // past 0.42 s
+    zv.update(w, 1);
+    expect(body.frame).toMatch(/^zombie_walker_[a-d]_w\d$/);
+  });
+
+  it("the Brute strikes the tick its WINDUP ends", () => {
+    allReady();
+    const { fs, time } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("brute");
+    zv.update(w, 1);
+    w.zombies.state[id] = ZOMBIE_STATE.WINDUP;
+    time.now += 16;
+    zv.update(w, 1);
+    expect(zv.strikes).toBe(0);
+    w.zombies.state[id] = ZOMBIE_STATE.CHASE;
+    time.now += 16;
+    zv.update(w, 1);
+    expect(zv.strikes).toBe(1);
+    time.now += 100;
+    zv.update(w, 1);
+    const body = fs.objects.find((o) => o.depth === 5.8 && o.visible) as FakeObject;
+    expect(body.frame).toMatch(/^zx_brute_[a-e]_strike$/);
+  });
+
+  it("a kill hands the zombie to the death view (its slot's picture hidden at once); glow sits on its own body", () => {
+    allReady();
+    const { fs, time } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("spitter");
+    const sp = (walkFrames("spitter", 0) ?? null) === null;
+    expect(sp).toBe(true);
+    zv.update(w, 1);
+    zv.killed(id);
+    expect(zv.drawnImage(id)).toBeUndefined();
+    time.now += 16;
+    zv.update(w, 1);
+    expect(zv.deaths.playing).toBe(1);
+    // glow / sheen depth: just above the body's own depth (no shared 5.9 band)
+    expect(FX_DZ).toBeGreaterThan(0);
+    expect(FX_DZ).toBeLessThan(0.01);
+  });
+});

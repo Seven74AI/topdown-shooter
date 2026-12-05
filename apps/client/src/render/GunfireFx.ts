@@ -32,7 +32,7 @@ const B_SAWDUST = 3;
 const SP_WOOD = 0;
 const SP_METAL = 1;
 /** Depths: marks under the bodies (splats were 1), matter over them, light on top (muzzle / rings were 9). */
-const D = Object.freeze({ pools: 1, gloss: 1.05, killDrops: 1.1, hitDrops: 1.15, sawSmear: 1.2, sawSplats: 1.25, dust: 6, bits: 6.1, splinters: 6.2, mist: 6.3, sweeps: 7, smoke: 8.5, sparks: 8.8, light: 9, rings: 9 });
+const D = Object.freeze({ fallDust: 4.35, pools: 1, gloss: 1.05, killDrops: 1.1, hitDrops: 1.15, sawSmear: 1.2, sawSplats: 1.25, dust: 6, bits: 6.1, splinters: 6.2, mist: 6.3, sweeps: 7, smoke: 8.5, sparks: 8.8, light: 9, rings: 9 });
 /** Fixed pool sizes of the parts without a cap of their own in `controls.json` (rare or short-lived). */
 const LIGHT_CAP = 64;
 const RING_CAP = 16;
@@ -51,6 +51,11 @@ const DEG = Math.PI / 180;
  * tween, no `Array.find`, no allocation per event or per frame. Caps from `controls.json › fx` (halved by `?fx=low`),
  * per-event counts halved by `?fx=low` too.
  */
+/** Story 9.4: the Brute's fall dust (the page's numbers: 6 puffs fanned ±1.1 rad ahead, 0.3 → 1.1 m out, 0.5 → 1.2 m wide, alpha 0.42, 0.6 s). */
+const FALL_DUST = Object.freeze({ n: 6, fan: 0.45, d0: 0.3, d1: 0.8, w0: 0.5, w1: 1.2, alpha: 0.42, inMs: 50, ms: 600 });
+/** Up to four falling Brutes' dust at once (low: two). */
+const FALL_DUST_CAP = 24;
+
 export class GunfireFx {
   private clock = 0;
   /** Frames drained so far (a kill and its hit arrive in the same one). */
@@ -75,7 +80,11 @@ export class GunfireFx {
   private readonly bits: FxPartsView;
   private readonly splinters: FxPartsView;
   private readonly ghosts: FxPartsView;
+  /** Story 9.4: a falling Brute's dust, pushed out along the ground from under its chest (under its body: 4.35). */
+  private readonly fallDustV: FxPartsView;
   private readonly all: readonly FxPartsView[];
+  /** Story 9.4: told the direction of every kill's blood once it is known (the dying body falls along it). */
+  onKillDir: ((id: number, dx: number, dy: number) => void) | null = null;
   /** The Chainsaw's sparks drawn as streaks (steel, ADD) and drops (blood), one image per spark slot. */
   private readonly sparkImgs: Phaser.GameObjects.Image[] = [];
   private readonly sparkBlood: Phaser.GameObjects.Image[] = [];
@@ -130,7 +139,8 @@ export class GunfireFx {
     this.bits = mk(BITS_CAP, D.bits, false, sets.bits);
     this.splinters = mk(halfCap(caps.maxSplinters, low), D.splinters, false, sets.splinters);
     this.ghosts = mk(GHOST_CAP, D.bits, false, [WHITE_SET], "__WHITE");
-    this.all = [this.light, this.smoke, this.dust, this.mist, this.hitDrops, this.pools, this.gloss, this.killDrops, this.sawSplats, this.sawSmear, this.sweeps, this.rings, this.bits, this.splinters, this.ghosts];
+    this.fallDustV = mk(low ? FALL_DUST_CAP / 2 : FALL_DUST_CAP, D.fallDust, false, sets.dust);
+    this.all = [this.light, this.smoke, this.dust, this.mist, this.hitDrops, this.pools, this.gloss, this.killDrops, this.sawSplats, this.sawSmear, this.sweeps, this.rings, this.bits, this.splinters, this.ghosts, this.fallDustV];
     this.killDirs = new KillDirs(capacity);
     const h = (k: number): number => (low ? Math.max(1, k >> 1) : k);
     this.n = { smoke: low ? 1 : 2, sgSmoke: low ? 1 : 2, jet: low ? 1 : 2, hitDrops: h(4), mist: h(4), killDrops: h(6), sawDrops: low ? 3 : CS.dropsPerCut, motes: h(BF.motes), snapDust: h(BF.snapDust), splinters: h(BF.splinters), dust: low ? 2 : BF.dust };
@@ -389,6 +399,7 @@ export class GunfireFx {
   }
 
   private blood(id: number, x: number, y: number, radiusM: number, dx: number, dy: number): void {
+    this.onKillDir?.(id, dx, dy);
     const now = this.clock;
     const k = this.kills++;
     const th = Math.atan2(dy, dx);
@@ -461,6 +472,36 @@ export class GunfireFx {
       s.outFrom = delay;
       s.outTo = delay + BL.mistMs;
       this.mist.spawn(s, now);
+    }
+  }
+
+  /**
+   * Story 9.4 (DE-B-A, FX 5: dust comes from where the force meets the ground): a Brute's chest hits the ground at
+   * (x, y), its heading (hx, hy): `FALL_DUST.n` puffs pushed out along the street from under it, fanned ahead.
+   */
+  fallDust(x: number, y: number, hx: number, hy: number): void {
+    const now = this.clock;
+    const th = Math.atan2(hy, hx);
+    const n = this.low ? FALL_DUST.n >> 1 : FALL_DUST.n;
+    for (let j = 0; j < n; j++) {
+      const a = th + (j - (n - 1) / 2) * FALL_DUST.fan;
+      const s = this.s();
+      s.set = 0;
+      s.frame = j % 3;
+      s.lifeMs = FALL_DUST.ms;
+      s.x = x + Math.cos(a) * FALL_DUST.d0;
+      s.y = y + Math.sin(a) * FALL_DUST.d0;
+      s.dx = Math.cos(a) * FALL_DUST.d1;
+      s.dy = Math.sin(a) * FALL_DUST.d1;
+      s.moveMs = FALL_DUST.ms;
+      s.w0 = s.h0 = FALL_DUST.w0;
+      s.w1 = s.h1 = FALL_DUST.w1;
+      s.growMs = FALL_DUST.ms;
+      s.rot = j;
+      s.alpha = FALL_DUST.alpha;
+      s.inMs = FALL_DUST.inMs;
+      s.outTo = FALL_DUST.ms;
+      this.fallDustV.spawn(s, now);
     }
   }
 

@@ -77,7 +77,7 @@ describe("Story 9.13: the zombies' animated extras are capped and pooled", () =>
     const s = setup(10);
     const zv = new ZombieView(s.fs.scene, balance, 64);
     const fx = balance.controls.fx;
-    expect(zv.caps).toEqual({ anim: Math.floor(fx.maxCharacterAnim / 2), sheen: Math.floor(fx.maxCharacterSheen / 2), bloater: Math.floor(fx.maxBloaterFx / 2), spitter: Math.floor(fx.maxSpitterDrips / 2) });
+    expect(zv.caps).toEqual({ anim: Math.floor(fx.maxCharacterAnim / 2), sheen: Math.floor(fx.maxCharacterSheen / 2), bloater: Math.floor(fx.maxBloaterFx / 2), spitter: Math.floor(fx.maxSpitterDrips / 2), deaths: Math.floor(fx.maxDeathAnims / 2), pieces: Math.floor(fx.maxGorePieces / 2) });
     opts.lowFx = false;
   });
 
