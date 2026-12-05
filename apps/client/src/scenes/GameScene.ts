@@ -82,7 +82,7 @@ import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
-import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop, stopWeaponReload } from "../audio/placeholderSfx";
+import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
 import { clearListener, setListener } from "../audio/recordedSfx";
 import { zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
@@ -568,8 +568,6 @@ export class GameScene extends Phaser.Scene {
   /** Story 5.23 (AC 1): the last pick seen (`Placement.picks`) and when it popped. */
   /** Story 9.10 review L3: the place of a phase change's sound (reused, no allocation). */
   private readonly eventSoundOut = { x: 0, y: 0 };
-  /** Story 9.10 review L1: my survivor was alive last frame (leaving "alive" stops my reload sound). */
-  private reloadEarAlive = false;
   private seenPicks = 0;
   private pickAtMs = Number.NEGATIVE_INFINITY;
   /** Story 5.23 (D12): the router's mouse-move count at the last pick / Place (the cursor follows once it changes), and the Places seen. */
@@ -2543,10 +2541,6 @@ export class GameScene extends Phaser.Scene {
       if (earOnMySurvivor(player.status, aboard, shot.active)) setListener(player.x, player.y);
       else setListener(camX, camY);
       heard = true;
-      // Story 9.10 review L1: going down or out cancels my reload: its recording stops with it
-      const alive = player.status === "alive";
-      if (this.reloadEarAlive && !alive) stopWeaponReload();
-      this.reloadEarAlive = alive;
       this.updateRushMarkers(host.alpha, camX, camY);
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);

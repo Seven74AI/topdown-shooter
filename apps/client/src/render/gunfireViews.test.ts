@@ -356,5 +356,9 @@ describe("Story 9.10 review M1: my Machete / Fire Axe hit sound online (the serv
     fx.handle({ type: "weapon.swap_started", playerId: "mate" });
     fx.handle({ type: "weapon.swap_started", playerId: "me" });
     expect(sfx.played).toEqual(["stop:reload"]);
+    // re-review RR1-2: going down or out doesn't cancel a reload in the sim (firing.ts), so its sound keeps going
+    fx.handle({ type: "player.downed", playerId: "me" });
+    fx.handle({ type: "player.out", playerId: "me" });
+    expect(sfx.played).toEqual(["stop:reload"]);
   });
 });

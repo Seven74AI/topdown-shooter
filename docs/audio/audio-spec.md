@@ -60,8 +60,8 @@ listener is my survivor while alive or downed, else the camera (spectating a tea
 Behemoth's and the events' one-shot cues never drop below 50 % (team warnings; designer answer pending).
 
 **Reloads** end exactly at the weapon's `reloadS` (a longer clip is cut there, a shorter one starts late), so the last
-sound is the moment the weapon is ready; Shotgun / Grenade Launcher play once per round over it. A swap, going down or out
-cuts the reload sound. The Machete / Fire Axe hit clip plays alone on a hit (online: predicted from the drawn zombies in the
+sound is the moment the weapon is ready; Shotgun / Grenade Launcher play once per round over it. A swap cuts the reload
+sound (going down or out doesn't: the sim keeps the reload going). The Machete / Fire Axe hit clip plays alone on a hit (online: predicted from the drawn zombies in the
 swing's arc). Walker groans play at the R1 page's horde level (normalization × 1.6, as `r1.ts › walkerGain`).
 
 **Voice limits** (at once, per type): my gun 6 (a new shot cuts the oldest), melee 2, reload 1, throws 2, blasts 2, walker 6 (starts
