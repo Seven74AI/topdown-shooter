@@ -239,7 +239,7 @@ export class FxView {
       case "melee.swung": {
         // Story 5.2: the swing's look by weapon; every look draws exactly the sim's sector (F1).
         const look = swingLookFor(e.weapon);
-        if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
+        if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits, e.ageS ?? 0);
         else this.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
         if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon, this.swingHits(e));
         else this.mateSwung(e);
@@ -281,7 +281,7 @@ export class FxView {
         const cue = id === "grenades" ? "weapon_grenade_throw" : id === "molotovs" ? "weapon_molotov_throw" : null;
         if (cue === null) break;
         if (e.playerId === this.localPlayerId) playSfx(cue);
-        else this.mateThrew(e.playerId, cue); // Story 9.10c
+        else if ((e.ageS ?? 0) <= STALE_SOUND_S) this.mateThrew(e.playerId, cue); // Story 9.10c (review L1: not a woken tab's backlog)
         break;
       }
       case "molotov.ignited": // Story 9.10: the bottle smashes where it lands (positional; none for a woken tab's backlog)
@@ -347,7 +347,7 @@ export class FxView {
         return true;
       case "melee.swung": {
         const look = swingLookFor(e.weapon);
-        if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
+        if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits, e.ageS ?? 0);
         else p.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
         if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon, this.swingHits(e));
         else this.mateSwung(e);
@@ -561,9 +561,9 @@ export class FxView {
    * Story 5.2: one Chainsaw tick: the faint 60° wedge (the sim's sector), sparks at the blade tip and
    * blood when it cut someone (`hits` from the server; my own online swings count the drawn zombies).
    */
-  private sawCut(playerId: string, x: number, y: number, dirX: number, dirY: number, arcDeg: number, rangeM: number, hits: number | undefined): void {
+  private sawCut(playerId: string, x: number, y: number, dirX: number, dirY: number, arcDeg: number, rangeM: number, hits: number | undefined, ageS = 0): void {
     if (!this.photo) this.swing(x, y, dirX, dirY, arcDeg, rangeM, false, SAW_FILL, SAW_FILL_ALPHA, SAW_SWING_MS);
-    this.saw?.swung(playerId, this.scene.time.now);
+    if (ageS <= STALE_SOUND_S) this.saw?.swung(playerId, this.scene.time.now); // 9.10c review L1: no rev blip from a woken tab's backlog
     const fx = this.balance?.controls.fx;
     if (!fx) return;
     if (!this.sparks) this.sparks = new SparkPool(fx.maxChainsawSparks, fx.chainsawSparkMs);

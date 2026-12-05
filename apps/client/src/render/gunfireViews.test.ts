@@ -7,6 +7,7 @@ vi.mock("./fx/fxQuality", () => ({ fxLow: () => false, halfCap: (c: number) => c
 import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, addPlayer, consumableIds, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
 import { FxView } from "./FxView";
+import { SawClock } from "./meleeFx";
 import { GunfireFx } from "./GunfireFx";
 import { ProjectileView } from "./ProjectileView";
 import { BloodTrailView } from "./BloodTrailView";
@@ -494,4 +495,20 @@ describe("Story 9.10c: teammates' throws (designer 2026-12-05 \"a\")", () => {
       expect(sfx.played).toEqual(["mate:mate:weapon_grenade_throw@20,12", "mate:mate:weapon_molotov_throw@20,12", "weapon_grenade_throw", "weapon_molotov_throw"]);
     });
   }
+  it("review L1: a woken tab's stale teammate throw stays silent and a stale saw swing doesn't run their saw", () => {
+    const { fx } = fxView(["fx_gunfire"]);
+    const w = fx.world as ReturnType<typeof createWorld>;
+    addPlayer(w, "mate", 20, 12);
+    fx.saw = new SawClock(150);
+    const ids = consumableIds(w.balance);
+    sfx.played.length = 0;
+    fx.handle({ type: "consumable.used", playerId: "mate", item: ids.indexOf("grenades" as (typeof ids)[number]), ageS: 20 });
+    fx.handle({ type: "consumable.used", playerId: "mate", item: ids.indexOf("grenades" as (typeof ids)[number]), ageS: 0.15 });
+    expect(sfx.played).toEqual(["mate:mate:weapon_grenade_throw@20,12"]);
+    const now = (fx as unknown as { scene: { time: { now: number } } }).scene.time.now;
+    fx.handle({ type: "melee.swung", playerId: "mate", weapon: "chainsaw", x: 20, y: 12, dirX: 1, dirY: 0, arcDeg: 60, rangeM: 1.5, ageS: 20 });
+    expect(fx.saw.running("mate", now)).toBe(false);
+    fx.handle({ type: "melee.swung", playerId: "mate", weapon: "chainsaw", x: 20, y: 12, dirX: 1, dirY: 0, arcDeg: 60, rangeM: 1.5, ageS: 0.15 });
+    expect(fx.saw.running("mate", now)).toBe(true);
+  });
 });

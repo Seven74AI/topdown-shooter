@@ -775,6 +775,9 @@ export class NetSimHost implements SimHost {
       } else if (e.type === "loot.dropped" || e.type === "loot.found") {
         // Story 7.12 (brief 14): its age, so a woken tab's backlog shows no late "Bag found!" nor drop sound (the bag follows the room record).
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
+      } else if (e.type === "consumable.used" || e.type === "melee.swung") {
+        // Story 9.10c review L1: its age, so a woken tab's backlog plays no teammate's late throw nor restamps their saw rev.
+        e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
       } else if (e.type === "bloater.burst" || e.type === "bloater.swell_started") {
         // Story 5.8: its age: BloaterFx back-dates a burst's cloud (and drops one older than gasS: no
         // ghost cloud after a woken tab), GameScene plays no burst sound for a stale one.
