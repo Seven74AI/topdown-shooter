@@ -10,7 +10,8 @@
  *   the Brute's chest at `BRUTE_DUST_S`, where `ZombieDeathView` starts the dust). The Bloater's burst already sounds.
  * - Gore (9.5, after it merged): each piece landing (the `ZombieDeathView.smear` callback, once per landing, set by
  *   FxView); at a gore kill (the `goreBlood` callback, gore setting on) the Fire Axe's arm coming off and the Chainsaw's
- *   cut. A blast's 6 pieces and the halves' landings are piece landings (the 3 nearest play).
+ *   cut. A blast's 6 pieces are piece landings (the 3 nearest play); a Walker / Runner / Spitter cut in two by the
+ *   Chainsaw falls in place (its halves don't fly: no landing), so its cut is its gore sound (re-review RR1-N1).
  *
  * Positional (volume and pan from the listener), voice-limited (the 3 nearest attacks, falls and gore sounds), SFX bus; silent while
  * a recording is missing (these moments made no sound before).
