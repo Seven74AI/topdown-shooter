@@ -91,6 +91,8 @@ import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
 import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop, stopZombieMomentSounds } from "../audio/placeholderSfx";
+import { startTeammateLoop } from "../audio/placeholderSfx";
+import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
@@ -428,6 +430,9 @@ export class GameScene extends Phaser.Scene {
   }
   private readonly ffFlashMs = new Map<string, number>();
   private flameLooping = false;
+  /** Story 9.10c: teammates' Chainsaw rev and flame loops (positional, one per teammate). */
+  private mateLoops: MateLoops | null = null;
+  private readonly mateLoopOf = (id: string): MateLoopId | "" => mateLoopFor(this.host?.flames.flaming(id) ?? "", this.fxView?.saw?.running(id, this.time.now) === true);
   private readonly slotOfPlayer = (id: string): number => this.host?.playerInfo(id).slot ?? -1;
   /** Story 7.12: a finder's display name ("" solo / unknown: the line says "Bag found!"). */
   private readonly lootNameOf = (id: string): string => this.host?.playerInfo(id).name ?? "";
@@ -937,6 +942,8 @@ export class GameScene extends Phaser.Scene {
     // Review M2/L3: the rev loop stops when the tab hides; it counts as playing only once really started.
     this.fxView.saw = new SawClock(balance.controls.fx.chainsawRevHoldMs, { start: startChainsawRev, stop: stopChainsawRev }, typeof document !== "undefined" ? document : null);
     this.fxView.world = host.world;
+    this.mateLoops?.dispose();
+    this.mateLoops = new MateLoops(startTeammateLoop, typeof document !== "undefined" ? document : null); // Story 9.10c
     this.downedView = new DownedView(this, world);
     this.buildingView = new BuildingView(this, balance);
     this.wallSilhouettes = new WallSilhouetteView(this, balance.controls.fx.maxWallSilhouettes);
@@ -1122,6 +1129,8 @@ export class GameScene extends Phaser.Scene {
       this.chevrons.length = 0;
       this.fxView?.destroy();
       stopChainsawRev(); // Story 5.2: never a rev left running after the scene
+      this.mateLoops?.dispose(); // Story 9.10c: nor a teammate's loop
+      this.mateLoops = null;
       this.downedView?.destroy();
       this.downedView = null;
       this.projectileView?.destroy();
@@ -2541,6 +2550,8 @@ export class GameScene extends Phaser.Scene {
       stopFlameLoop();
       this.flameLooping = false;
     }
+    // Story 9.10c (review L2: with MY link down no patch comes, so a lost flame_stopped would keep a teammate's roar on)
+    this.mateLoops?.update(host.world.players, localId, this.mateLoopOf, mateLoopsMuted(document.hidden === true, this.isOnline, linkStore.get().status));
     this.updateScreenFog(host, localId);
     this.zombieView?.update(host.world, host.alpha);
     this.updateBoss(host, deltaMs / 1000); // Story 6.5

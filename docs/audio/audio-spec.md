@@ -75,8 +75,16 @@ A nearer sound replaces the farthest of its type; a farther one is skipped.
 Fire Axe swing or hit play the same recordings as mine, from where they stand (the shot's muzzle, their drawn place) on the
 positional curve above. Each teammate has 2 voices of their own (a new sound cuts their oldest), in a pool apart from mine,
 so they never cut my weapon's sounds. Recordings only (no procedural fallback, no "ready" click); nothing for held (8.1)
-teammates (off the drawn world; only alive players can fire, so no status check: review L1); their flame loops, Chainsaw rev and throws stay silent. No protocol change: these events already
+teammates (off the drawn world; only alive players can fire, so no status check: review L1). No protocol change: these events already
 reach every client.
+
+**Teammates' loops and throws** (Story 9.10c, designer 2026-12-05 "a"): a teammate's Chainsaw rev (while their saw cuts,
+the same 150 ms hold as mine), Flamethrower roar or Gas torch hiss (while they flame) plays the same looped recording as
+mine from where they stand, following them each frame (volume and pan smoothed over 50 ms, re-aimed only past a 0.01
+change), silent from 24 m. One loop per teammate in a slot of its own (at most 3 at once), so a long loop is never cut by
+their next shot and never takes one of their 2 voices; it stops when their weapon stops, on a swap, downed / out, held
+(8.1) or leaving, on a hidden tab (at once) and with the scene (Back to lobby). Their grenade / molotov throw (the flick,
+then the swoosh) plays at their drawn place in their 2 voices. Recordings only. My own loops and throws are unchanged.
 
 ## Attack, death and gore moments (Story 9.10b)
 

@@ -70,7 +70,7 @@ export type SimEvent =
   | { type: "weapon.swap_started"; playerId: string }
   | { type: "weapon.swapped"; playerId: string; active: 0 | 1; weapon: string }
   /** Story 5.2: `hits` (zombies cut) only for a `quietHits` weapon (the Chainsaw), which sends no `zombie.hit` each. */
-  | { type: "melee.swung"; playerId: string; weapon: string; x: number; y: number; dirX: number; dirY: number; arcDeg: number; rangeM: number; hits?: number }
+  | { type: "melee.swung"; playerId: string; weapon: string; x: number; y: number; dirX: number; dirY: number; arcDeg: number; rangeM: number; hits?: number; /** Story 9.10c review L1: client only (never on the wire): seconds since it happened, set by NetSimHost on drain. */ ageS?: number }
   /**
    * Story 5.4: `tag` = what hurt (`DAMAGE_TAGS`), `sourcePlayerId` = the player whose fire or blast
    * it was (friendly fire; null for zombies, car fire, acid). `sourceZombieId` keeps its 4.8/5.6/5.9
@@ -202,7 +202,7 @@ export type SimEvent =
    * Story 5.12: `playerId` used one consumable `item` (its `consumables.json` index): HUD and sound
    * only (the count comes from schema; a throw also sends `grenade.launched`).
    */
-  | { type: "consumable.used"; playerId: string; item: number }
+  | { type: "consumable.used"; playerId: string; item: number; /** Story 9.10c review L1: client only, as above. */ ageS?: number }
   /**
    * Story 5.12: a molotov (consumable `item`) lit fire zone `zoneId` (u16) at (x, y), thrown by
    * `playerId` (null: nobody / left). Shape and lifetime come from balance; the client draws the

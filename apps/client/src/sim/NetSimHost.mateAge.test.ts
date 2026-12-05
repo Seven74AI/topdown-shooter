@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { PLACEHOLDER_MAP, S2C, encodeNetEvent, loadBalance, type SimEvent, type SimEventsFlushed } from "@topdown/shared";
+import { NetSession } from "../net/session";
+import { FakeRoom, fakePlayer, fakeState } from "../net/fakeRoom";
+import { NetSimHost, RENDER_DELAY_TICKS } from "./NetSimHost";
+
+/** Story 9.10c review L1: a teammate's throw and swing carry their age, so a woken tab's backlog plays no late throw / rev. */
+const balance = loadBalance();
+
+function setup() {
+  const room = new FakeRoom(fakeState([fakePlayer(0, { x: 10, y: 10 }), fakePlayer(1, { x: 20, y: 10 })]));
+  room.state.phase = "wave";
+  let now = 0;
+  const session = new NetSession(room, { playerId: "p1", slot: 1, tickRateHz: 20 }, () => {});
+  const host = new NetSimHost({ balance, session, now: () => now, map: PLACEHOLDER_MAP });
+  now = 500;
+  room.state.tick = 10;
+  room.patch();
+  host.update(0);
+  return { room, host, setNow: (ms: number) => (now = ms) };
+}
+function playTo(room: FakeRoom, host: NetSimHost, setNow: (ms: number) => void, from: number, to: number, drain: boolean): SimEvent[] {
+  const out: SimEvent[] = [];
+  for (let t = from; t <= to; t++) {
+    setNow(500 + (t - 10) * 50);
+    room.state.tick = t;
+    room.patch();
+    if (drain) {
+      host.update(0.05);
+      out.push(...(host.drainEvents() as SimEvent[]).map((e) => ({ ...e })));
+    }
+  }
+  if (!drain) {
+    host.update(0);
+    out.push(...(host.drainEvents() as SimEvent[]).map((e) => ({ ...e })));
+  }
+  return out;
+}
+const wire = (e: SimEvent) => encodeNetEvent(e, { balance }) as NonNullable<ReturnType<typeof encodeNetEvent>>;
+const used: SimEvent = { type: "consumable.used", playerId: "p0", item: 1 };
+const swung: SimEvent = { type: "melee.swung", playerId: "p0", weapon: "chainsaw", x: 10, y: 10, dirX: 1, dirY: 0, arcDeg: 60, rangeM: 1.5 };
+const age = (evs: SimEvent[], type: string) => evs.filter((e) => e.type === type).map((e) => (e as { ageS?: number }).ageS ?? 99);
+
+describe("Story 9.10c review L1: a teammate's consumable.used / melee.swung carry their age", () => {
+  it("live: fresh (within a few ticks); a tab hidden across them wakes with them stale", () => {
+    const live = setup();
+    live.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 12, events: [wire(used), wire(swung)] } satisfies SimEventsFlushed);
+    const now = playTo(live.room, live.host, live.setNow, 11, 12 + RENDER_DELAY_TICKS + 2, true);
+    expect(age(now, "consumable.used")).toHaveLength(1);
+    expect(age(now, "consumable.used")[0]).toBeLessThanOrEqual(0.2);
+    expect(age(now, "melee.swung")[0]).toBeLessThanOrEqual(0.2);
+    const slept = setup();
+    slept.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 20, events: [wire(used), wire(swung)] } satisfies SimEventsFlushed);
+    const late = playTo(slept.room, slept.host, slept.setNow, 11, 200 + RENDER_DELAY_TICKS, false);
+    expect(age(late, "consumable.used")[0]).toBeGreaterThan(5);
+    expect(age(late, "melee.swung")[0]).toBeGreaterThan(5);
+  });
+});
