@@ -1,3 +1,4 @@
+import { HeliWet } from "../render/heliWet";
 import { nightAt } from "../render/city/palette";
 import { earOnMySurvivor } from "../render/listenerEar";
 import { linkStore } from "../net/linkMonitor";
@@ -217,6 +218,9 @@ import { eventArrowDrawnRect, type ScreenRect } from "../render/eventArrow";
 
 /** Story 9.2 review L3: CO3's index (ash falls instead of rain: no beam in the rain). */
 const COLLAPSE_ASH = COLLAPSE_STYLES.indexOf("ash");
+/** Story 9.2 (Q5): the stage's rain level (`HeliWet` asks it once per stage and wave). */
+const heliRainLevel = (stage: number): number => nightAt(stage).rain;
+const isAshFall = (world: Readonly<World>): boolean => collapseStyleAt(world) === COLLAPSE_ASH;
 
 /** `scene.restart(data)` / `scene.start(data)` options. Phaser keeps the last data when given none: always pass an object. */
 export type GameSceneData =
@@ -957,7 +961,7 @@ export class GameScene extends Phaser.Scene {
     this.darkInputs.flashes = this.flashLights;
     this.darkInputs.molotovs = [];
     this.blackoutNow = false;
-    this.heliWetStage = -1; // Story 9.2 review L3: a new run (the scene is reused) works the rain out again
+    this.heliRain.reset(); // Story 9.2 review L3: a new run (the scene is reused) works the rain out again
     // Story 6.4: the fog (rule on my screen + its look, painted into the darkness when it is drawn).
     this.screenFog = new ScreenFog();
     this.fogView = new FogView(this, this.screenFog, lowFx);
@@ -2782,27 +2786,17 @@ export class GameScene extends Phaser.Scene {
     return t;
   }
 
+  /** Story 9.2 (Q5, review L3, re-review R1-L1): rain falls where the helicopter is (per stage and wave: `HeliWet`). */
+  private readonly heliRain = new HeliWet();
+  private heliWet(world: Readonly<World>): boolean {
+    return this.heliRain.get(world.obstacles.stage, world.waves.number, world, heliRainLevel, isAshFall, rainK() > 0);
+  }
+
   /**
    * Story 6.3 (AC 5–9): after every view has its drawn pose (players, zombies) and the camera view
    * is known: the stamp plan, the darkness, the eyes within `eyesM` of my (or my spectated) survivor
    * and the beam sparkles. All hidden and idle while no blackout (F9).
    */
-  /** Story 9.2 review L3: the decay stage the rain/ash answer below is for (the style is fixed within a stage). */
-  private heliWetStage = -1;
-  private heliRainsAtStage = false;
-  /**
-   * Story 9.2 (Q5, review L3): rain falls where the helicopter is: the stage's rain (drizzle from stage 1, heavy from 3),
-   * not CO3's ash, and the player's Rain setting on. The stage part is worked out once per stage.
-   */
-  private heliWet(world: Readonly<World>): boolean {
-    const stage = world.obstacles.stage;
-    if (stage !== this.heliWetStage) {
-      this.heliWetStage = stage;
-      this.heliRainsAtStage = nightAt(stage).rain > 0 && collapseStyleAt(world) !== COLLAPSE_ASH;
-    }
-    return this.heliRainsAtStage && rainK() > 0;
-  }
-
   private updateDarkness(host: SceneHost, zoom: number, dtS: number): void {
     const world = host.world;
     const on = isBlackoutNow(world);
