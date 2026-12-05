@@ -66,9 +66,12 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
     for (let i = 0; i < 4; i++) expect(dv.start(i, start("walker", 4 + i, 4), 1000)).toBe(true); // far from the centre (24, 16)
     dv.update(1016);
     expect(dv.playing).toBe(4);
-    expect(dv.start(10, start("walker", 2, 2), 1020)).toBe(false); // farther than all: vanishes as before
-    expect(dv.start(11, start("walker", 24, 16), 1020)).toBe(true); // at the centre: replaces the farthest
-    dv.update(1036);
+    // review L2: all four still falling: none is cut, the new kill vanishes with its blood as before
+    expect(dv.start(12, start("walker", 24, 16), 1300)).toBe(false);
+    dv.update(1000 + 750); // all four on the ground now (Walker 0.7 s)
+    expect(dv.start(10, start("walker", 2, 2), 1750)).toBe(false); // farther than all: vanishes as before
+    expect(dv.start(11, start("walker", 24, 16), 1750)).toBe(true); // at the centre: takes the farthest one down
+    dv.update(1766);
     expect(dv.playing).toBe(4);
     const xs = shown(fs, DYING_DEPTH).map((o) => Math.round(o.x));
     expect(xs).toContain(24);
@@ -164,6 +167,24 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
     expect(skin.visible).toBe(false);
   });
 
+  it("review L1 (GL-A): a nearly full piece pool fades its oldest piece early; a full one reuses the oldest", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 4, 256);
+    const skins = (): FakeObject[] => fs.objects.filter((o) => o.frame === animFrame("bloater", 0, "skin"));
+    for (let k = 0; k < 3; k++) {
+      dv.start(k, start("bloater", 10 + k * 3, 16), 1000 + k * 200);
+      dv.update(1000 + k * 200 + 110);
+    }
+    // 3 lying in a pool of 4: one free slot (≤ 2): the oldest (laid first) started fading at the third
+    const first = skins()[0] as FakeObject;
+    dv.update(1000 + 400 + 110 + 750);
+    expect(first.alpha).toBeLessThan(0.6);
+    dv.update(1000 + 400 + 110 + 1600);
+    expect(first.visible).toBe(false);
+    expect(dv.pieceCount).toBeLessThan(3);
+  });
+
   it("a dead Spitter leaves its dark drool (no glow, ground depth) from 0.4 s, grown by 0.9 s, still there after the body faded", () => {
     allReady();
     const { fs } = scene();
@@ -229,6 +250,22 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     expect(body.frame).toMatch(/^zombie_walker_[a-d]_w\d$/);
   });
 
+  it("review N2: a zombie killed mid-strike starts its death from the strike picture", () => {
+    allReady();
+    const { fs, time } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("walker");
+    zv.update(w, 1);
+    zv.strike(id);
+    time.now += 100; // held
+    zv.update(w, 1);
+    zv.killed(id);
+    time.now += 16;
+    zv.update(w, 1);
+    const dying = fs.objects.find((o) => o.visible && o.depth === 4.4) as FakeObject;
+    expect(dying.frame).toMatch(/^zx_walker_[a-d]_strike$/);
+  });
+
   it("the Brute strikes the tick its WINDUP ends", () => {
     allReady();
     const { fs, time } = scene();
@@ -247,6 +284,36 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     zv.update(w, 1);
     const body = fs.objects.find((o) => o.depth === 5.8 && o.visible) as FakeObject;
     expect(body.frame).toMatch(/^zx_brute_[a-e]_strike$/);
+  });
+
+  it("review H1 (AT-P): a Spitter's spat, drained before the update that ends its windup, plays the strike", () => {
+    allReady();
+    const { fs, time } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("spitter");
+    zv.update(w, 1);
+    w.zombies.state[id] = ZOMBIE_STATE.WINDUP;
+    for (let k = 0; k < 10; k++) {
+      time.now += 16;
+      zv.update(w, 1);
+    }
+    // the sim's tick: the state leaves WINDUP and `spitter.spat` is emitted; the game drains the event first
+    w.zombies.state[id] = ZOMBIE_STATE.CHASE;
+    zv.strike(id);
+    expect(zv.strikes).toBe(0); // still showing the windup: it waits for this frame's update
+    time.now += 16;
+    zv.update(w, 1);
+    expect(zv.strikes).toBe(1);
+    time.now += 100;
+    zv.update(w, 1);
+    const body = fs.objects.find((o) => o.depth === 5.2 && o.visible) as FakeObject;
+    expect(body.frame).toMatch(/^zx_spitter_[ab]_strike$/);
+    // review M1: its glow (additive) is drawn at the strike picture's size, over the body
+    setCharFxForTests(body.frame, { glow: true, sheen: false, bloater: null });
+    time.now += 16;
+    zv.update(w, 1);
+    const glow = fs.objects.find((o) => o.visible && o.blend === 1 && o.depth > 5.2 && o.depth < 5.21) as FakeObject;
+    expect(glow.displayWidth).toBeCloseTo(body.displayWidth, 5);
   });
 
   it("a kill hands the zombie to the death view (its slot's picture hidden at once); glow sits on its own body", () => {

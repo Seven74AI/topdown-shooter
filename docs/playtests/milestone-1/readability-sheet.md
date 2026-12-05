@@ -555,7 +555,7 @@ Player:
 ![322](../../art/9-4/readability/322-phone.png)
 ![322 small phone](../../art/9-4/readability/322-small.png)
 
-## 323: who is hitting you right now? (Story 9.4: four zombies round a survivor)
+## 323: who is hitting you right now? (Story 9.4: four zombies round a survivor, a Spitter further off)
 ![323](../../art/9-4/readability/323-phone.png)
 ![323 small phone](../../art/9-4/readability/323-small.png)
 

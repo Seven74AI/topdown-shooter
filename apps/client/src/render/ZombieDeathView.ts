@@ -5,6 +5,7 @@ import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { ANIM_FRAMES, animFrame, animSheetFor } from "./city/zombieAnimFrames";
 import {
   BRUTE_DUST_S,
+  DEATH_S,
   SKIN_AT_S,
   SKIN_FRAME,
   SKIN_IN_S,
@@ -32,6 +33,8 @@ export const DYING_DEPTH = 4.4;
 export const LANDED_PIECE_DEPTH = 4.42;
 /** Story 9.5: pieces in the air, with 9.16's bits: over every body, living or dead, until they land. */
 export const FLYING_PIECE_DEPTH = 6.1;
+/** GL-A: when no more than this many slots are free, the oldest piece starts fading early (review L1). */
+const EARLY_FADE_FREE = 2;
 /** GL-A: a piece lies this long, then sinks and fades over `PIECE_FADE_MS`. */
 export const PIECE_REST_MS = 15_000;
 export const PIECE_FADE_MS = 1_500;
@@ -47,7 +50,7 @@ export const FALL_DUST_DEPTH = 4.35;
 export const FALL_DUST = Object.freeze({ n: 6, fan: 0.45, d0: 0.3, d1: 1.1, w0: 0.5, w1: 1.2, alpha: 0.42, inMs: 50, ms: 600, tint: 0x8a8580 });
 /**
  * DE-P-A: a dead Spitter's last drool, a dark wet olive stain with no glow (dead acid: never the AC-N zone), growing
- * from 0.4 s to 0.9 s just downrange of its head; it lies like the pieces (GL-A). Ground: with the blood.
+ * to 0.45 × 0.26 m from 0.4 s to 0.9 s just downrange of its head; it lies like the pieces (GL-A). Ground: with the blood.
  */
 export const DROOL = Object.freeze({ atS: 0.4, growMs: 500, w: 0.45, aspect: 0.57, alpha: 0.8, tint: 0x242816, ahead: 0.17, depth: 1.3 });
 /** Story 9.5 (FD-A): the soot mark where a burnt body lay (1.1 m for a Walker, × radius / 0.35), grown over 0.6 s. */
@@ -241,10 +244,12 @@ export class ZombieDeathView {
       }
     }
     if (e < 0) {
-      // full: the farthest from the camera's centre gives way to a nearer one (CAP-A, nearest first)
+      // full (CAP-A, nearest first): a nearer kill takes the entry of the farthest body already on the ground; a body
+      // still falling is never cut (review L2): with none down, the new kill vanishes with its blood as before
       let far = -1;
       let farD = (d.x - cx) * (d.x - cx) + (d.y - cy) * (d.y - cy);
       for (let k = 0; k < this.n; k++) {
+        if ((nowMs - (this.since[k] as number)) / 1000 < (DEATH_S[ZOMBIE_TYPES[this.typeIx[k] as number] as ZombieTypeId] as number)) continue;
         const dd = ((this.x[k] as number) - cx) ** 2 + ((this.y[k] as number) - cy) ** 2;
         if (dd > farD) {
           farD = dd;
@@ -579,7 +584,6 @@ class PiecePool {
   private readonly sd: Float32Array;
   private readonly landCb: (((x: number, y: number, rot: number) => void) | null)[];
   private readonly f = { x: 0, y: 0, z: 0, rot: 0, landed: false };
-  private next = 0;
   live = 0;
   flying = 0;
 
@@ -610,10 +614,26 @@ class PiecePool {
     this.landCb = new Array<((x: number, y: number, rot: number) => void) | null>(cap).fill(null);
   }
 
-  private slot(): number {
-    for (let j = 0; j < this.cap; j++) if (this.alive[j] === 0) return j;
-    const k = this.next; // full: the oldest gives way
-    this.next = (this.next + 1) % this.cap;
+  /**
+   * Review L1 (GL-A "the oldest fades early"): a free slot, else the oldest piece gives way; and while the pool is nearly
+   * full the oldest piece that isn't fading yet starts its 1.5 s fade now, so a slot frees softly.
+   */
+  private slot(nowMs: number): number {
+    let k = -1;
+    let free = 0;
+    let oldest = -1;
+    for (let j = 0; j < this.cap; j++) {
+      if (this.alive[j] === 0) {
+        if (k < 0) k = j;
+        free++;
+      } else if (oldest < 0 || (this.at[j] as number) < (this.at[oldest] as number)) oldest = j;
+    }
+    if (k < 0) k = oldest;
+    if (free <= EARLY_FADE_FREE) {
+      let o = -1;
+      for (let j = 0; j < this.cap; j++) if (j !== k && this.alive[j] === 1 && (this.fadeAt[j] as number) > nowMs && (o < 0 || (this.at[j] as number) < (this.at[o] as number))) o = j;
+      if (o >= 0) this.fadeAt[o] = nowMs;
+    }
     return k;
   }
   private image(k: number, sheet: string, frame: string): Phaser.GameObjects.Image {
@@ -627,7 +647,7 @@ class PiecePool {
 
   lay(sheet: string, frame: string, side: number, x: number, y: number, rot: number, nowMs: number, inMs: number, opt?: { aspect?: number; alpha?: number; growMs?: number; tint?: number }): void {
     if (this.cap === 0) return;
-    const k = this.slot();
+    const k = this.slot(nowMs);
     const img = this.image(k, sheet, frame);
     if (opt?.tint !== undefined) img.setTint(opt.tint);
     else img.clearTint();
@@ -651,7 +671,7 @@ class PiecePool {
   /** A piece thrown from (x, y) along `p` (kill frame: +x = (ux, uy), +y its side × the left normal). */
   fly(sheet: string, frame: string, side: number, p: PieceFlight, x: number, y: number, ux: number, uy: number, sd: number, startMs: number, nowMs: number, land: ((x: number, y: number, rot: number) => void) | null): void {
     if (this.cap === 0) return;
-    const k = this.slot();
+    const k = this.slot(nowMs);
     const img = this.image(k, sheet, frame);
     img.clearTint();
     img.setTexture(sheet, frame).setFlipY(p.flip !== sd < 0).setDepth(FLYING_PIECE_DEPTH).setDisplaySize(side, side).setAlpha(1).setVisible(false);

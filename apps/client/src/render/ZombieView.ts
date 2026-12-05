@@ -185,6 +185,8 @@ export class ZombieView {
   /** Per slot: the strike's start (scene ms; 0 = none), whether its body shows the strike picture, and the picture it struck from. */
   private readonly strikeSince: Float64Array;
   private readonly strikeOn: Uint8Array;
+  /** Review H1: a strike asked for while the slot still shows its windup (a Spitter's `spitter.spat` drains before this frame's update clears it): played when the windup ends. */
+  private readonly strikeWanted: Uint8Array;
   private readonly strikeSheet: string[];
   private readonly strikeFrom: string[];
   private readonly smp = newSample();
@@ -255,6 +257,7 @@ export class ZombieView {
     this.goneFrame = new Int32Array(capacity).fill(-9);
     this.burning = new Uint8Array(capacity);
     this.strikeOn = new Uint8Array(capacity);
+    this.strikeWanted = new Uint8Array(capacity);
     this.strikeSheet = new Array<string>(capacity).fill("");
     this.strikeFrom = new Array<string>(capacity).fill("");
     this.deaths = new ZombieDeathView(scene, this.caps.deaths, this.caps.pieces, capacity, k < 1);
@@ -395,6 +398,7 @@ export class ZombieView {
         img.setTexture(sheet, this.baseFrame(type, id)).setDisplaySize(side, side).setDepth(look.depth).setVisible(true);
         this.flashUntil[id] = 0; // a new zombie in this slot never inherits a flash
         this.strikeSince[id] = 0; // nor a strike (its texture is set just above)
+        this.strikeWanted[id] = 0;
         this.strikeOn[id] = 0;
         img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
         this.hideLayers(id); // review L8: the layer images go back to the pools; the cap and FX slot (this frame's cap pass) stay
@@ -443,8 +447,10 @@ export class ZombieView {
       } else if (!winding && since !== 0) {
         this.windupSince[id] = 0;
         img.setFrame(this.baseFrame(type, id));
-        // Story 9.4 (AT-B): the Brute's blow, the tick its state leaves WINDUP (the swing lands or misses)
-        if (type === "brute") this.strike(id);
+        // Story 9.4 (AT-B): the Brute's blow, the tick its state leaves WINDUP (the swing lands or misses); review H1
+        // (AT-P): a Spitter's `spitter.spat` came this frame, before this update ended its windup
+        if (type === "brute" || this.strikeWanted[id] === 1) this.strike(id);
+        this.strikeWanted[id] = 0;
       }
       const ws = winding ? windupScale((now - (this.windupSince[id] as number)) / 1000) : 1;
       if (type === "bloater") this.swell(id, img, isSwellState(z.state[id] as number), drawX, drawY);
@@ -472,7 +478,9 @@ export class ZombieView {
         if (full) animated++;
         if (!striking) this.walk(id, type, img, drawX, drawY, full, vis, sx, sy, rot);
         // a walking type's glow / sheen belong to its walk picture: off while it strikes (the Spitter's strike has its own glow)
-        if (full && !(striking && isLoopType(type))) this.layers(id, type, img, vis, sx, sy, rot, t, anim, drawX, drawY);
+        // review M1: while the body shows its strike picture (bigger frame) its glow and sheen are drawn at that size
+        const lk = this.strikeOn[id] === 1 ? (STRIKE_K[ti] as number) : 1;
+        if (full && !(striking && isLoopType(type))) this.layers(id, type, img, vis, sx * lk, sy * lk, rot, t, anim, drawX, drawY);
         else if (striking) this.releaseFx(id);
         else this.hideLayers(id);
       }
@@ -554,10 +562,13 @@ export class ZombieView {
 
   /** Story 9.13: the glow (pulsing, additive), the sheen (B5) and a Bloater's / Spitter's FX, for a zombie within the cap. */
   private layers(id: number, type: ZombieTypeId, img: Phaser.GameObjects.Image, vis: number, sx: number, sy: number, rot: number, t: number, anim: ReturnType<typeof zombieAnim>, x: number, y: number): void {
-    const primary = isLoopType(type) ? ((walkFrames(type, this.variant[id] as number) as readonly string[])[0] as string) : img.frame.name;
+    // the picture the body shows, from the view's own bookkeeping (review M1: a Spitter's strike picture has its own glow)
+    const v = this.variant[id] as number;
+    const striking = this.strikeOn[id] === 1;
+    const primary = isLoopType(type) ? ((walkFrames(type, v) as readonly string[])[0] as string) : striking ? (STRIKE_NAMES[this.typeIx[id] as number]?.[v] as string) : this.shownPicture(id, type);
     const fx = charFx(primary);
     const names: LayerNames | null = fx ? layerNames(primary) : null;
-    const sheet = img.texture.key;
+    const sheet = striking && !isLoopType(type) ? (ANIM_SHEETS[this.typeIx[id] as number]?.[v] as string) : zombieSheet(type, v);
     if (fx?.glow && names) {
       let g = this.glow[id];
       if (!g) {
@@ -752,7 +763,12 @@ export class ZombieView {
    */
   strike(id: number): void {
     const img = this.images[id];
-    if (!img?.visible || this.windupSince[id] !== 0) return;
+    if (!img?.visible) return;
+    if (this.windupSince[id] !== 0) {
+      // review H1: the spit is out but this frame's update hasn't ended the windup yet: the strike follows it
+      this.strikeWanted[id] = 1;
+      return;
+    }
     const ti = this.typeIx[id] as number;
     const type = ZOMBIE_TYPES[ti] as ZombieTypeId;
     const name = STRIKE_NAMES[ti]?.[this.variant[id] as number];
@@ -865,8 +881,10 @@ export class ZombieView {
       d.standSheet = zombieSheet(type, d.variant);
       d.standFrame = frames[(this.look[id] as number) % frames.length] as string;
     } else if (this.strikeOn[id] === 1) {
-      d.standSheet = this.strikeSheet[id] as string;
-      d.standFrame = this.strikeFrom[id] as string;
+      // review N2: killed mid-strike: the death starts from the strike picture it shows (no snap back to the walk)
+      d.standSheet = ANIM_SHEETS[ti]?.[d.variant] as string;
+      d.standFrame = STRIKE_NAMES[ti]?.[d.variant] as string;
+      d.standSide = (this.side[id] as number) * (STRIKE_K[ti] as number);
     } else {
       d.standSheet = zombieSheet(type, d.variant);
       d.standFrame = this.shownPicture(id, type);

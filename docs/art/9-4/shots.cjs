@@ -55,17 +55,27 @@ const SCENES = {
   },
   // 322: 1.5 s after: the bodies are gone (ZC-A), the pools stay
   322: killFive(1500),
-  // 323: strikes on the bite: a Walker, a Runner and a Crawler biting the survivor (held), a Brute's blow
+  // 323: strikes on the bite: a Walker, a Runner and a Crawler biting the survivor (held), a Brute's blow, and a
+  // Spitter's release after its own AI's windup and spit (review H1: the real `spitter.spat`, in the game's order)
   323: async (p) => {
-    await p.evaluate(() => {
+    const r = await p.evaluate(() => {
       const { sh, w, me, fx, zv, step, zoom } = window.__k;
       zoom(2.3, me.x + 0.7, me.y + 0.3);
+      const sp = sh.spawnZombie(w, "spitter", me.x + 3.4, me.y - 0.6);
+      const spats = { n: 0 };
+      const orig = fx.handle.bind(fx);
+      fx.handle = (e) => { if (e.type === "spitter.spat") spats.n++; orig(e); };
+      let t = 0;
+      while (t < 6000 && zv.strikes === 0) { step(17); t += 17; }
+      const spitterStruck = zv.strikes;
       const spots = [["walker", 0.75, -0.75], ["runner", 0.95, 0.35], ["crawler", -0.2, 0.95], ["brute", 1.9, 1.3]];
-      const ids = spots.map(([t, dx, dy]) => sh.spawnZombie(w, t, me.x + dx, me.y + dy));
-      step(50);
+      const ids = spots.map(([ty, dx, dy]) => sh.spawnZombie(w, ty, me.x + dx, me.y + dy));
+      step(17);
       ids.forEach((id, k) => { if (k < 3) fx.handle({ type: "player.damaged", playerId: me.id, amount: 1, sourceZombieId: id, tag: "zombie", sourcePlayerId: null }); else zv.strike(id); });
-      step(110);
+      step(100);
+      return { spats: spats.n, spitterStruck, strikes: zv.strikes, spitter: sp };
     });
+    console.log("323", JSON.stringify(r));
   },
   // 324: a Bloater killed by a shot: its empty skin lying in the bile once the gas has cleared (4.5 s)
   324: async (p) => {
