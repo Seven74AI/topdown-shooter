@@ -630,6 +630,10 @@ export const fxSchema = z
     maxSplinters: z.number().int().min(2).max(512).default(48),
     /** Story 9.22 (B4, designer 2026-11-28): zombies showing status icons at once (most important, then nearest); `?fx=low` halves it. Survivors' and the Behemoth's always show. */
     maxZombieStatusIcons: z.number().int().min(0).max(64).default(24),
+    /** Story 9.4 (CAP-A): zombie death animations playing at once (nearest the camera first); beyond it a zombie vanishes with its blood as before. `?fx=low` halves it. */
+    maxDeathAnims: z.number().int().min(0).max(64).default(16),
+    /** Story 9.4 / 9.5 (CAP-A, GL-A): body pieces lying or flying at once (the Bloater's empty skin, 9.5's gore); the oldest fades early when full. `?fx=low` halves it. */
+    maxGorePieces: z.number().int().min(0).max(256).default(64),
   })
   .strict();
 
