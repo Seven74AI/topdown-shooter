@@ -104,6 +104,8 @@ const proc0 = (globalThis as { process?: { versions: { node: string } } }).proce
 const nodeMajor = Number(proc0?.versions.node.split(".")[0] ?? 0);
 const budgetFor = (major: number): number => (major <= 22 ? 180 : 360);
 /** The per-frame lookups (names, keys, plans): they must not allocate at all once warm (review R1-L1). */
+/** The most the lookups may allocate in the whole measured window (see (1) below: noise ≤ 1.3 KB, regressions ≥ 125 KB). */
+const LOOKUP_BOUND_B = 8 * 1024;
 const LOOKUPS: ReadonlySet<string> = new Set(["armsName", "kitWeapon", "kitItem", "downArmsName", "keyOf", "glowName", "cachedReload", "cachedSwing", "frameInfo", "zOf", "weaponZ", "familyOf"]);
 interface ProfNode {
   callFrame: { url: string; functionName: string; lineNumber: number };
@@ -203,9 +205,19 @@ describe("Story 9.3 review M2: the pose path allocates nothing per frame once wa
     const perFrame = hits.reduce((a, h) => a + Number(/ (\d+) B$/.exec(h)?.[1] ?? 0), 0) / 4000;
     expect(total).toBeGreaterThan(0); // the profiler ran
     expect(Number.isFinite(HAND_ACC[0] as number)).toBe(true); // the hand points were used (not optimised away)
-    // (1) Review R1-L1: the per-frame lookups allocate nothing at all, on any Node (a template name, a memo-key string or
-    // a find() closure put back shows up here by itself, however small).
-    expect(lookupHits).toEqual([]);
+    // (1) Review R1-L1: the per-frame lookups allocate nothing per call, on any Node. A byte bound, not "no sample":
+    // the measured window is 4,000 frames plus 4,000 lookup-loop rounds (8 lookups each), and the profiler takes a
+    // sample about every 64 B allocated (a random interval around that mean, so a sample stands for that many bytes).
+    // Something allocated once in the window (V8 recompiling, an inline cache or feedback growing, a deopt) can land one
+    // or two samples on an inlined lookup: CI saw 576, 672 and 1312 B on runs whose code allocates nothing per call,
+    // never reproduced locally (Node 22 and 26, under load). Anything a lookup allocates PER CALL is multiplied by
+    // the 4,000 rounds: each old M2 item put back alone measured, on Node 22 / 26 (2026-12-05), `kitWeapon` building
+    // its template 126 / 156 KB, fresh hand arrays 128 / 129 KB, `armsName`'s memo-key string 632 / 621 KB, the swing
+    // string key 619 / 611 KB, `keyOf` with a find() closure 775 / 779 KB; even 2 B per round would be 8 KB. So the bound
+    // sits at 8 KB: 6× the worst noise seen, 15× under the smallest regression.
+    const lookupBytes = lookupHits.reduce((a, h) => a + Number(/ (\d+) B$/.exec(h)?.[1] ?? 0), 0);
+    console.log(`[pose alloc] lookups ${lookupBytes} B in the window (bound ${LOOKUP_BOUND_B} B)`);
+    expect(lookupBytes, lookupHits.join("\n")).toBeLessThanOrEqual(LOOKUP_BOUND_B);
     // (2) Everything per frame (budget per Node major: V8 versions box doubles differently). Measured 2026-12-05 (Node 22, 3 runs each): 605 B/frame before review M2; 153–156 after
     // the R1-L1 fix (per-view weapon layer names, flat internalised names). What is left is V8 boxing doubles passed to
     // or returned from calls (`lerp`, a pure arithmetic function, showed up): no string, array or closure. Each old M2
