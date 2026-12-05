@@ -292,6 +292,21 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     expect(zv.shownRecently(b.id)).toBe(true); // heard in the dark
   });
 
+  it("re-review RR2-L1: a fog-hidden zombie whose kill drains one frame late still counts as just gone", () => {
+    allReady();
+    const { fs } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("runner");
+    zv.fog = { visibility: () => 0 };
+    zv.update(w, 1);
+    expect(zv.drawn(id)).toBe(false);
+    killZombie(w, id, null, "pistol");
+    zv.update(w, 1); // gone this frame, its kill event drains after
+    expect(zv.shownRecently(id)).toBe(true);
+    for (let i = 0; i < 4; i++) zv.update(w, 1);
+    expect(zv.shownRecently(id)).toBe(false);
+  });
+
   it("review N2: a zombie killed mid-strike starts its death from the strike picture", () => {
     allReady();
     const { fs, time } = scene();
