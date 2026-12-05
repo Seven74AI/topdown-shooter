@@ -20,9 +20,13 @@ and grenade / molotov throws audible, positional, within 9.10a's per-teammate vo
 ## What already reaches the client (no protocol change)
 
 - **Flames:** `weapon.flame_started` / `weapon.flame_stopped` of every player are global net events (burst edges,
-  `combat/firing.ts:84-91`; stop is emitted the first tick the player doesn't flame: release, swap, downed, out). The
-  client already tracks them per player in `FlameCues` (`render/flameCues.ts`, `host.flames.flaming(id)`), with a
-  fuel-staleness guard against lost stop events and the patch's `alive`; `FlameView` draws teammates' cones from it.
+  `combat/firing.ts:84-91`; stop is emitted the first weapon tick the player doesn't flame: release, swap, downed,
+  out). Review N1: no stop comes when the combat system doesn't run (vote, extraction: `core/world.ts:302-322`), while a
+  player is weapons-paused / spawn-protected (`combat/firing.ts:416`), or when `holdPlayer` clears `flaming` silently
+  (`player/hold.ts:46`); online the fuel-staleness guard ends those within 3 patches (solo has no teammates but
+  `?stress` bots). The client already tracks them per player in `FlameCues` (`render/flameCues.ts`,
+  `host.flames.flaming(id)`), with a fuel-staleness guard against lost stop events and the patch's `alive`; `FlameView`
+  draws teammates' cones from it.
 - **Chainsaw:** every player's Chainsaw `melee.swung` is global; `FxView.sawCut` stamps `SawClock.swung(playerId)` for
   every player, and `SawClock.running(id, now)` (150 ms hold, `controls.fx.chainsawRevHoldMs`) already drives the running
   saw frame of teammates (`GameScene` › `view.update`).
@@ -120,6 +124,20 @@ Builder cloud session (Claude Code), 2026-12-05.
 - apps/client/src/render/FxView.ts, gunfireViews.test.ts
 - docs/audio/audio-spec.md
 - _bmad-output/implementation-artifacts/9-10c-teammate-loops-and-throws.md
+
+### Review fixes (builder, 2026-12-05)
+
+- **L1:** `consumable.used` and `melee.swung` get their age on drain (`NetSimHost.drainEvents`, client only, never on the
+  wire: `ageS?` in `simEvents.ts`); `FxView` skips a teammate's throw older than `STALE_SOUND_S` and doesn't stamp
+  `SawClock` for a swing older than that. Tests: `sim/NetSimHost.mateAge.test.ts` (live fresh, slept stale),
+  `render/gunfireViews.test.ts` › "review L1: a woken tab's stale teammate throw …".
+- **L2:** `mateLoopsMuted(hidden, online, linkStatus)` (`audio/mateLoops.ts`): teammates' loops are off while hidden or,
+  online, while my link isn't ok; `GameScene` passes it as `hidden`. Test: `mateLoops.test.ts` › "review L2".
+- **N1:** the flame_stopped claim above corrected.
+- **N2:** `startRecordedLoop`'s `stop(at, ended?)` disconnects its gain and panner on the source's `onended` and then
+  calls `ended`; `startTeammateLoop` disconnects its distance gain and panner there (my own loops get the gain / panner
+  disconnect too). Test: `mateLoopAudio.test.ts` (after `onended`, every gain and the panner have no outputs).
+- N3: no change (dev-only, as the review says).
 
 ### Notes for the merge
 
