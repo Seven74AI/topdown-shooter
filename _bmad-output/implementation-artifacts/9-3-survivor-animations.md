@@ -515,3 +515,13 @@ them.
 - Node 26 (CI) flag defaults for R1-N1.
 - Screen-aligned cut-outs on some *zombies* in the stress scene look like wall/ruin occlusion. I didn't investigate them;
   they aren't on survivors.
+
+### Re-review 1 fixes (builder, 2026-12-05)
+
+| Finding | Commit | What changed | Test / check |
+| --- | --- | --- | --- |
+| R1-L1 | `7a9fb10` | Lookups made allocation-free first. The weapon's sheen and glow names are cached per view and refreshed only when the weapon picture changes; `sheenNames` alone was ~62 B/frame. Every built name (arms, downed arms, kit weapons, items, sheen and glow, texture keys) is now one flat, internalised string, because a concatenated string is flattened again on each lookup. The fixed code drops from ~217 to 151–156 B/frame. The test then has two checks: (1) no sample at all in the lookup functions; (2) at most 180 B/frame in total. | Each old M2 item put back alone, 3 runs each: `keyOf` with a `find` closure 200–202 (fails), `kitWeapon` building its template every call 231–237 (fails), `armsName`'s memo-key string 315–318 (fails). Inlined lookups are counted in their caller, so check (2) is the one that catches them. Fixed code under heavy load (6 busy loops, 9 runs 3 at a time): 150.7–154.8. The value is logged (`[pose alloc]`) so CI's Node 26 floor shows in its log. |
+| R1-N1 | `7a9fb10` | Flags are set and restored in `try/finally`, and the inspector is disconnected in `finally`. The prior state is read rather than assumed: Maglev via `%IsMaglevEnabled()` (natives syntax switched on only for that call), concurrent recompilation from `execArgv` / `NODE_OPTIONS` (on by default). Only flags that were on before are turned back on. | Code read; on this Node 22, Maglev stays off after the test. |
+| R1-L2 | `e1468fe` | Shoe turn = `0.5 · asin(sin d)`. This equals `d / 2` up to a sideways step, and past that the backwards half folds back, giving 0 straight back. I didn't use the suggested `|d| > π/2 → wrapAngle(d − π)`: it jumps ±45° → ∓45° at exactly sideways (a strafe), which is as common as a backpedal. | A stateful sweep, 6000 frames per seam, with ±3° oscillation and a 0.01° drift across ±π, ±π/2 and 0: the shoes never turn more than half the step between consecutive frames. The old `d · 0.5` fails it at ±π, and the suggested fold fails it at +90°. |
+
+Nits R1-N2 (devlooks views get no band or pose context), R1-N3 (the pose clock lags after a hitch) and R1-N4 (L6 retries allocate while there is no bake) are left as they are. R1-N2 is dev-only, and those views use today's body + gun. R1-N3 is at most one smoothed frame. R1-N4 only happens before the bake exists.
