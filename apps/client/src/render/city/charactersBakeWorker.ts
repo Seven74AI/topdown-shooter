@@ -9,6 +9,7 @@ import { bodyBakeSteps, charArt, charFrameSteps } from "./charactersFrames";
 import { freeCanvas, setCanvasRecycler } from "./canvasRecycle";
 import type { CharWorkerJob } from "./charactersAtlas";
 import type { ResolvedLook } from "./survivorLook";
+import { poseGroupSteps, type PoseBakeGroup } from "./survivorPoseBake";
 
 interface WorkerScope {
   onmessage: ((e: MessageEvent<CharWorkerJob>) => void) | null;
@@ -51,7 +52,8 @@ function pixels(c: HTMLCanvasElement | null, tr: Transferable[]): ImageData | nu
   return d;
 }
 
-type Task = { gen: number; frame: string; plain: boolean } | { gen: number; body: { id: number; key: string; look: ResolvedLook } };
+type PoseT = { id: number; key: string; group: PoseBakeGroup; look: ResolvedLook | null };
+type Task = { gen: number; frame: string; plain: boolean } | { gen: number; body: { id: number; key: string; look: ResolvedLook } } | { gen: number; pose: PoseT };
 const tasks: Task[] = [];
 let running = false;
 
@@ -67,7 +69,13 @@ function next(): void {
     running = false;
     return;
   }
-  if ("body" in t) {
+  if ("pose" in t) {
+    // Story 9.3 (BK-A): a whole pose group, cropped pictures as pixels
+    const pics = run(poseGroupSteps(t.pose.group, t.pose.look, make));
+    const tr: Transferable[] = [];
+    const out = pics.map((p) => ({ ...p, base: pixels(p.base, tr) as ImageData, glow: pixels(p.glow, tr), sheen: pixels(p.sheen, tr) }));
+    scope.postMessage({ gen: t.gen, kind: "pose", id: t.pose.id, pics: out }, tr);
+  } else if ("body" in t) {
     const p = run(bodyBakeSteps(t.body.look, true, make));
     const q = run(bodyBakeSteps(t.body.look, false, make));
     const tr: Transferable[] = [];
@@ -92,7 +100,12 @@ function next(): void {
 }
 
 scope.onmessage = (e) => {
-  const { gen, frames, bodies } = e.data;
+  const { gen, frames, bodies, poses, cancelPoses } = e.data;
+  // Story 9.3 review L7: pose groups no longer wanted are dropped before they are baked
+  if (cancelPoses) for (let j = tasks.length - 1; j >= 0; j--) {
+    const t = tasks[j] as Task;
+    if ("pose" in t && cancelPoses.includes(t.pose.key)) tasks.splice(j, 1);
+  }
   // a newer generation (a re-bake after a lost cache) drops what's left of the older one
   for (let i = tasks.length - 1; i >= 0; i--) if ((tasks[i] as Task).gen < gen) tasks.splice(i, 1);
   for (let i = bodies.length - 1; i >= 0; i--) {
@@ -102,6 +115,19 @@ scope.onmessage = (e) => {
       if ("body" in t && t.body.key === b.key) tasks.splice(j, 1); // an older request for the same body
     }
     tasks.unshift({ gen, body: b });
+  }
+  // Story 9.3: pose groups after the bodies, before the frames (an older request under the same key is dropped)
+  let at = 0;
+  while (at < tasks.length && !("frame" in (tasks[at] as Task))) at++;
+  for (const p of poses ?? []) {
+    for (let j = tasks.length - 1; j >= 0; j--) {
+      const t = tasks[j] as Task;
+      if ("pose" in t && t.pose.key === p.key) {
+        tasks.splice(j, 1);
+        if (j < at) at--;
+      }
+    }
+    tasks.splice(at++, 0, { gen, pose: p });
   }
   for (const f of frames) tasks.push({ gen, frame: f.frame, plain: f.plain });
   if (!running) {
