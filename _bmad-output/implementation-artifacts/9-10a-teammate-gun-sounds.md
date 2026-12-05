@@ -216,3 +216,11 @@ head `5b24950`, on the tree merged with `origin/master` (`713255d`), not pushed.
 
 - By ear: I can't hear (levels, pan, how 2 voices sound for a teammate's AR / SMG where each shot cuts the previous tail).
 - A held / downed / out teammate online, spectating, a 3–4 player room under heavy fire (unit-tested only), phones.
+
+### Review fix (builder, 2026-12-05)
+
+- **L1 fixed:** `FxView.audibleMate` no longer checks the teammate's status (the latest patch is ≥ 100 ms newer than the
+  event drained at the render tick, so their last shots before going down / out lost their sound); it keeps "not me + on
+  the drawn world" (held players are off it). The sim only lets alive players fire (`combat/firing.ts:163`). Test:
+  `gunfireViews.test.ts` › "review L1: a shot fired just before the teammate went down still sounds" (fails with the old
+  check); the held / absent test is kept. AC 5 now reads: nothing for held / disconnected teammates (downed / out can't fire).

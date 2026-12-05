@@ -153,14 +153,15 @@ export class FxView {
   }
 
   /**
-   * Story 9.10a (designer S3 a): a teammate whose weapon sounds are heard: another player on the drawn world, alive. Held
-   * players (8.1: dropped / quiet) are not on the drawn world; downed and out ones can't fire. My own shots never come
-   * back as a teammate's (online my server shots are dropped: `NetSimHost.receiveEvents`).
+   * Story 9.10a (designer S3 a): a teammate whose weapon sounds are heard: another player on the drawn world. Held players
+   * (8.1: dropped / quiet) are not on the drawn world. No status check (review L1): the status is the latest patch while
+   * events drain at the render tick (≥ 100 ms later), so a shot fired just before going down would lose its sound; the sim
+   * only lets alive players fire (`combat/firing.ts`). My own shots never come back as a teammate's (online my server shots
+   * are dropped: `NetSimHost.receiveEvents`).
    */
   private audibleMate(playerId: string): Readonly<{ x: number; y: number }> | null {
     if (playerId === this.localPlayerId || this.world === null) return null;
-    const p = this.world.players.get(playerId);
-    return p !== undefined && p.status === "alive" ? p : null;
+    return this.world.players.get(playerId) ?? null;
   }
 
   /** Story 9.10a: a teammate's shot, from their muzzle (positional). */

@@ -420,20 +420,26 @@ describe("Story 9.10a: teammates' gun sounds (designer S3 a)", () => {
       expect(sfx.played.filter((n) => n.startsWith("mate:"))).toEqual(["mate:mate:weapon_machete_hit@20,12", "mate:mate:weapon_axe_swing@20,12"]);
     });
   }
-  it("nothing for a teammate who is downed, out, or not on the drawn world (held: dropped / quiet, 8.1; or gone)", () => {
+  it("nothing for a teammate not on the drawn world (held: dropped / quiet, 8.1; or gone)", () => {
+    const { fx } = fxView(["fx_gunfire"]);
+    sfx.played.length = 0;
+    fx.handle({ type: "weapon.fired", playerId: "held", weapon: "pistol", x: 20, y: 12, dirX: 1, dirY: 0 });
+    fx.handle({ type: "weapon.reload_started", playerId: "held", weapon: "pistol", reloadS: 1 });
+    fx.handle({ type: "melee.swung", playerId: "held", weapon: "machete", x: 20, y: 12, dirX: 1, dirY: 0, arcDeg: 110, rangeM: 1.8 });
+    fx.update(16);
+    expect(sfx.played.filter((n) => n.startsWith("mate:"))).toEqual([]);
+  });
+  it("review L1: a shot fired just before the teammate went down still sounds (the patch's status is newer than the drained event)", () => {
     const { fx } = fxView(["fx_gunfire"]);
     const w = fx.world as ReturnType<typeof createWorld>;
     const down = addPlayer(w, "down", 20, 12);
-    down.status = "downed";
+    down.status = "downed"; // the latest patch; the shot drains at the render tick, fired while still alive
     const out = addPlayer(w, "out", 22, 12);
     out.status = "out";
     sfx.played.length = 0;
-    for (const id of ["down", "out", "held"]) {
-      fx.handle({ type: "weapon.fired", playerId: id, weapon: "pistol", x: 20, y: 12, dirX: 1, dirY: 0 });
-      fx.handle({ type: "weapon.reload_started", playerId: id, weapon: "pistol", reloadS: 1 });
-      fx.handle({ type: "melee.swung", playerId: id, weapon: "machete", x: 20, y: 12, dirX: 1, dirY: 0, arcDeg: 110, rangeM: 1.8 });
-      fx.update(16);
-    }
-    expect(sfx.played.filter((n) => n.startsWith("mate:"))).toEqual([]);
+    fx.handle({ type: "weapon.fired", playerId: "down", weapon: "pistol", x: 20, y: 12, dirX: 1, dirY: 0 });
+    fx.handle({ type: "melee.swung", playerId: "out", weapon: "fire_axe", x: 22, y: 12, dirX: 1, dirY: 0, arcDeg: 140, rangeM: 2.2 });
+    fx.update(16);
+    expect(sfx.played.filter((n) => n.startsWith("mate:"))).toEqual(["mate:down:weapon_pistol_fire@20,12", "mate:out:weapon_axe_swing@22,12"]);
   });
 });
