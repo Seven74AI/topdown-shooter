@@ -20,7 +20,7 @@ import { POSE_BAND, SurvivorPoseView, type PoseFrame } from "./SurvivorPoseView"
 import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
 import { SURV_POSE } from "./survivorPoseAnim";
 import { PULSE_PERIOD_MS } from "./pulse";
-import { wrapAngle, clockFlame, clockReset, clockRevive, clockSaw, newPoseClock, newPoseNow, poseAt, type PoseClock, type PoseInput, type PoseWeaponStats } from "./survivorPosePlan";
+import { reviverSideOf, wrapAngle, clockFlame, clockReset, clockRevive, clockSaw, newPoseClock, newPoseNow, poseAt, type PoseClock, type PoseInput, type PoseWeaponStats } from "./survivorPosePlan";
 
 /** Story 4.9: the survivor sprite (`survivor_body_a`), tinted for states (MULTIPLY). */
 const BODY_TINT = 0xffffff;
@@ -455,7 +455,7 @@ export class PlayerView {
     const nowS = ctx.poseMs / 1000; // review L3: the pose clock stops while solo is paused
     const c = this.poseClock;
     if (p.status !== this.lastStatus) {
-      if (this.lastStatus === "downed" && p.status === "alive") clockReset(c); // Q5: revive cuts straight to the hold
+      if (this.lastStatus === "downed" && p.status === "alive") clockReset(c); // Q5: revive cuts straight to the hold (a running reload resumes, review L4)
       this.lastStatus = p.status;
     }
     clockFlame(c, ctx.flaming && p.status === "alive", nowS);
@@ -471,9 +471,9 @@ export class PlayerView {
     i.swapS = ctx.swapS;
     i.downedLeftS = p.downedTicksLeft / TICK_RATE_HZ;
     if (hasReviver) {
-      const ang = Math.atan2(ctx.reviverY - p.y, ctx.reviverX - p.x) - Math.atan2(p.facingY, p.facingX);
-      const a = Math.atan2(Math.sin(ang), Math.cos(ang));
-      i.reviverSide = a < 0 ? -1 : 1;
+      // review L5: drawn positions on both sides, and a side that only switches past the hysteresis
+      const a = wrapAngle(Math.atan2(ctx.reviverY - this.y, ctx.reviverX - this.x) - Math.atan2(p.facingY, p.facingX));
+      i.reviverSide = reviverSideOf(i.reviverSide, a);
       i.reviverAngle = a;
     } else {
       i.reviverSide = 0;

@@ -172,6 +172,15 @@ export function clockSwap(c: PoseClock, nowS: number): void {
   c.swapAt = nowS;
   c.reloadS = 0; // swapping away cancels the reload
 }
+/** Review L5: switch the reach side only once the reviver is clearly on the other side (±`SURV_POSE.reviveSideHyst` rad
+ * past straight ahead or straight behind), so a reviver in front or behind never flips reach ↔ reachL. */
+export function reviverSideOf(prev: number, a: number): number {
+  const h = SURV_POSE.reviveSideHyst;
+  if (prev > 0) return a < -h && a > -(Math.PI - h) ? -1 : 1;
+  if (prev < 0) return a > h && a < Math.PI - h ? 1 : -1;
+  return a < 0 ? -1 : 1;
+}
+
 /** The flame / the chainsaw state this frame (from `host.flames` / the saw cue): transitions are timed. */
 export function clockFlame(c: PoseClock, on: boolean, nowS: number): void {
   if (on === c.flameOn) return;
@@ -188,8 +197,11 @@ export function clockRevive(c: PoseClock, reviving: boolean, nowS: number): void
   if (!reviving) c.reviveAt = -1e9;
   else if (c.reviveAt < -1e8) c.reviveAt = nowS;
 }
+/**
+ * Revived (Q5: straight to the holding pose). Review L4: a reload that began before going down keeps its pose for the
+ * time it has left, as the sim keeps counting it while downed (the pose follows control).
+ */
 export function clockReset(c: PoseClock): void {
-  c.reloadS = 0;
   c.swapAt = -1e9;
   c.shotAt = -1e9;
   c.backhand = false;

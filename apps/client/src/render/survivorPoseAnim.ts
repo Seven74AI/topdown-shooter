@@ -37,6 +37,8 @@ export const SURV_POSE = {
   /** Revive: the wave → reach crossfade, the head's turn toward the reviver (clamped). */
   reachInS: 0.25,
   reviveHeadMax: 1.2,
+  /** Review L5: the reach side's hysteresis (rad) round straight ahead and straight behind. */
+  reviveSideHyst: 0.15,
   /** A crossfade between two arms pictures: the second picture's alpha is `min(1, 2 × mix)` (the page's dissolve). */
 } as const;
 

@@ -9,7 +9,7 @@ import { loadBalance } from "@topdown/shared";
 import { isFrameName } from "./city/atlasLayout";
 import { FAMILIES, KEYS, POSE_WEAPONS, familyOf, groupPictures, zGroups, weaponZ, zOf } from "./city/survivorPose";
 import { SURV_POSE } from "./survivorPoseAnim";
-import { wrapAngle, clockFlame, clockReload, clockReset, clockShot, clockSwap, holdKey, newPoseClock, newPoseNow, poseAt, reloadSegs, type PoseInput } from "./survivorPosePlan";
+import { reviverSideOf, wrapAngle, clockFlame, clockReload, clockReset, clockShot, clockSwap, holdKey, newPoseClock, newPoseNow, poseAt, reloadSegs, type PoseInput } from "./survivorPosePlan";
 
 const B = loadBalance();
 const input = (weapon: string, nowS: number, o: Partial<PoseInput> = {}): PoseInput => ({
@@ -172,5 +172,30 @@ describe("Story 9.3 review M1: the shoes' travel angle wraps across ±π", () =>
       expect(v).toBeLessThanOrEqual(Math.PI);
       expect(v).toBeCloseTo(d(5), 6);
     }
+  });
+});
+
+describe("Story 9.3 review L4 + L5", () => {
+  it("L4: revived mid-reload, the reload pose resumes for the time the sim still counts; with none running, the hold", () => {
+    const c = newPoseClock();
+    const o = newPoseNow();
+    clockReload(c, "assault_rifle", 2, 10);
+    expect(poseAt(c, input("assault_rifle", 10.5, { status: "downed" }), o).fam).toBe("down"); // downed shows the downed pose
+    clockReset(c); // revived at 11 s: 1 s of reload left
+    expect(poseAt(c, input("assault_rifle", 11), o).a.id).not.toBe("hold");
+    expect(poseAt(c, input("assault_rifle", 12.01), o).a.id).toBe("hold");
+  });
+
+  it("L5: the reach side switches only past ±0.15 rad of straight ahead / behind (no flicker in front or behind)", () => {
+    let side = reviverSideOf(0, 0.01);
+    expect(side).toBe(1);
+    for (const a of [-0.1, 0.1, -0.14, Math.PI - 0.1, -Math.PI + 0.1]) {
+      side = reviverSideOf(side, a);
+      expect(side, `${a}`).toBe(1);
+    }
+    expect(reviverSideOf(1, -0.2)).toBe(-1);
+    expect(reviverSideOf(-1, 0.1)).toBe(-1);
+    expect(reviverSideOf(-1, 0.2)).toBe(1);
+    expect(reviverSideOf(-1, Math.PI - 0.1)).toBe(-1);
   });
 });
