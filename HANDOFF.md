@@ -95,7 +95,7 @@ Moved to **`AGENTS.md`** (2026-11-26): designer preferences, getting changes ont
 ## 7b. Art main session (Epic 9 art, from 2026-11-30)
 
 - Order **A** (designer): 9.1 art half (`docs/art/asset-spec.md`, background) → 9.4 + 9.5 one page (zombie attack / death / gore) → 9.3 survivor poses → 9.2 Downtown (+ helicopter and crew, X9). Picks in `docs/art/photoreal-decisions.md` › "Epic 9 art stories 9.1–9.5".
-- Status (2026-12-05): 9.1 art half done (`docs/art/asset-spec.md`; whoever finishes the 9.1 halves last marks 9.1 done). All three pages picked (designer "Ok with all go with reco"; `photoreal-decisions.md` › "Picks for 9.2, 9.3, 9.4 + 9.5"). Builders: 9.2 (story-9-2), 9.3 (story-9-3), 9.4 then 9.5 (story-9-4, story-9-5). Readability numbers: 9.2 300–309, 9.3 310–319, 9.4/9.5 320–329.
+- Status (2026-12-05): 9.1 art half done (`docs/art/asset-spec.md`; whoever finishes the 9.1 halves last marks 9.1 done). All three pages picked (designer "Ok with all go with reco"; `photoreal-decisions.md` › "Picks for 9.2, 9.3, 9.4 + 9.5"). **9.3 done** (PR #69, 80dda33). Builders: 9.2 (story-9-2), 9.4 then 9.5 (story-9-4, story-9-5). Readability numbers: 9.2 300–309, 9.3 310–319, 9.4/9.5 320–329.
 
 ## 7. Next steps for the new session (updated 2026-11-29 11:40 UTC)
 
