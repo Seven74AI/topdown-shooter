@@ -1,6 +1,6 @@
 # Story 9.10b: Zombie attack, death and gore sounds
 
-Status: review
+Status: done
 
 <!-- Created 2026-12-05 by gds-create-story (builder session) from the designer's call ("you can use the sound you
 recommend", docs/audio/audio-decisions.md), the R1 page's Round 3 section (docs/audio/proposals/src/r1sounds.ts › R3,
@@ -407,3 +407,9 @@ place. Bounded by the attack pool of 3; an `ageS` gate on attacks (as acid) woul
   (`shownFrame === f − 1`), visible or not; it hides only visible images. Test: fog-hidden Runner, kill, update →
   `shownRecently` true; 4 frames later → false (fails without the fix).
 - RR2-L2 and RR2-N1: accepted by the main session, logged in deferred-work.
+
+### Main session close-out (2026-12-05)
+
+- Designer delegated the picks ("you can use the sound you recommend"); built from the builder's round-3 recommendations; gore wired after art 9.5 merged.
+- Review: CHANGES (M1 pre-roll, M2 variant gain, M3 stale slot online, L1/L2, N1/N2) → fixed; re-review 1: HIGH RR1-H1 (M3's gate muted on-screen and fog falls) + lows → fixed; re-review 2 (cap exception for the high): APPROVED. RR2-L1 (fog-hidden late drain) fixed in 95f9bee and checked by the main session (diff read, test added, PR CI green on 0737531). RR2-L2 / RR2-N1 accepted, in deferred-work.
+- Merged PR #76 with a merge commit.
