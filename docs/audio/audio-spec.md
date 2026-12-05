@@ -67,7 +67,7 @@ A nearer sound replaces the farthest of its type; a farther one is skipped.
 The clips are MP3 mono 44.1 kHz (one format Safari decodes), hashed static assets imported with `?url`
 (`apps/client/src/audio/clips/`). Nothing preloads them: they are fetched and decoded once, after the game starts
 (`clipLoader.ts`), so they are outside the first-load budget (Story 10.4). Budget: Stories 9.8 + 9.10 together ≤ 3 MB
-(`clipLoader.test.ts`). Built offline by `tools/audio/clips.py` from the Freesound HQ previews, cut exactly as on the R1
+(`tools/checks/audioClips.test.ts`). Built offline by `tools/audio/clips.py` from the Freesound HQ previews, cut exactly as on the R1
 proposal page (`docs/audio/proposals/`).
 
 Clips: 73 files, 1645 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB).

@@ -201,4 +201,20 @@ describe("Story 9.8: picked recordings, layered and filtered as on the R1 page",
     expect(voiceOf(f.made, "amb_ruins").gain.ramps.at(-1)).toBe(1);
     p.dispose();
   });
+
+  it("review L1: a loop on its procedural fallback gets no recorded rain bed (its own synth carries the rain, never doubled)", () => {
+    const f = fakeContext();
+    const p = new AmbiencePlayer(() => f.ctx, () => false, null, fakeClips({ settled: true, failed: ["amb_panic"] }).clips, () => ({}) as AudioNode);
+    const rainGain = (tag: string) => ((f.made.find((n) => (n.buffer as { tag?: string } | null)?.tag === tag) as FakeNode).to[0] as FakeNode).to[0] as FakeNode;
+    p.update(1); // Evening recorded: its drizzle bed plays
+    expect(rainGain("rain_drizzle").gain.ramps.at(-1)).toBe(1);
+    p.update(2); // Panic: amb_panic failed, procedural
+    expect(rainGain("rain_drizzle").gain.ramps.at(-1)).toBe(0);
+    p.update(3); // Breakdown needs amb_panic too: procedural, so no heavy bed either
+    expect(p.playing).toBe("breakdown");
+    expect(rainGain("rain_heavy").gain.ramps.at(-1) ?? 0).toBe(0);
+    p.update(4); // Ruins recorded: the heavy bed comes in
+    expect(rainGain("rain_heavy").gain.ramps.at(-1)).toBe(1);
+    p.dispose();
+  });
 });

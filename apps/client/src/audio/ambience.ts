@@ -509,7 +509,8 @@ export class AmbiencePlayer {
     const clip = want !== null ? this.clipVoices.get(want) : undefined;
     for (const [id, v] of this.voices) rampTo(v.gain, id === want && clip === undefined ? 1 : 0, now, AMBIENCE_CROSSFADE_S);
     for (const [id, v] of this.clipVoices) rampTo(v.gain, id === want ? 1 : 0, now, AMBIENCE_CROSSFADE_S);
-    const rain = want !== null && this.clipsBuilt ? rainForLoop(want) : null;
+    // a recorded rain bed only under a recorded loop: the procedural loops (breakdown, collapse) carry their own rain (review L1)
+    const rain = want !== null && clip !== undefined ? rainForLoop(want) : null;
     for (const [bed, v] of this.rainVoices) rampTo(v.gain, bed === rain ? 1 : 0, now, AMBIENCE_CROSSFADE_S);
   }
 

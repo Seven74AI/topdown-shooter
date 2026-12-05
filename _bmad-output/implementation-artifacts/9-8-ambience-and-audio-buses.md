@@ -202,3 +202,123 @@ Builder cloud session (Claude Code), 2026-12-05.
   filmGrain). A conflict with 9.5 is keep-both (Gore goes in its own group/row; Music stays in Sound).
 - Touches `placeholderSfx.ts` (the 9.8a file): only `context()`'s master lines, the unlock buffer's target, the boss loop's
   target and the `SfxName` declaration.
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh independent cloud session, 2026-12-05. `gds-code-review` with one checker (Acceptance Auditor + Edge Case
+Hunter), on `story-9-8` a68c423 merged with origin/master (that merge brings in a docs-only change; nothing overlaps).
+
+**Verdict: CHANGES REQUESTED (1 medium, 2 low, 1 nit).** All small. M1 changes behaviour, so it needs a narrow re-review.
+
+### Findings
+
+- **M1 (medium) — a clip that fails to decode raises an unhandled promise error.** `apps/client/src/audio/clipLoader.ts:67`
+  (`defaultDeps().decode`): `void ctx.decodeAudioData(data, res, rej)` throws away the promise that current browsers
+  return. On a decode failure the callback rejects our promise, which `loadOne` catches, but the browser's own promise
+  also rejects and nothing handles it. Reproduced in Chromium: serving a 200 response whose body is not an MP3 (a captive
+  portal, or an HTML fallback page served for a missing asset) gives **8 `pageerror` "Unable to decode audio data"**,
+  one per clip. Each one lands in the client log as `unhandledrejection` (`debug/clientLog.ts:119`). The game still falls
+  back to the procedural loops, but AC 6 says "never an exception", and the task line says "never throws".
+  Minimal fix: `const p = ctx.decodeAudioData(data, res, rej); if (p && typeof (p as Promise<unknown>).catch === "function") (p as Promise<unknown>).catch(() => {});`,
+  plus a unit test for `defaultDeps` with a fake context whose `decodeAudioData` both calls the error callback and returns a
+  rejected promise (assert no unhandled rejection, state "failed").
+- **L1 (low) — a partly failed load can give two rain beds, or recorded rain over the fallback.** `ambience.ts`, `fadeTo`
+  (`const rain = want !== null && this.clipsBuilt ? rainForLoop(want) : null`). When a loop's recordings failed but its
+  rain bed loaded, the procedural loop plays together with the recorded rain. The procedural `breakdown` and `collapse`
+  loops already contain rain, so stages 3 and 5 get double rain. If `amb_panic` alone fails, Breakdown drops back to
+  procedural too, because Breakdown uses Panic as a layer. Verified in Chromium with `amb_panic` returning 404: stage 2 played
+  the procedural panic loop plus the recorded drizzle. This only affects how a partial failure sounds. Fix: bring the
+  recorded rain up only when the wanted loop plays its recordings: `const rain = clip !== undefined ? rainForLoop(want) : null`.
+- **L2 (low, test gap) — the 9.8a unlock buffer is not covered by the routing test.** `busRouting.test.ts`: the fake
+  context starts in state `"running"`, so `unlockAudio()` returns before it creates the 1-sample buffer. That
+  `src.connect(master ?? c.destination)` path (`placeholderSfx.ts:154`) is never walked. Fix: create the fake context
+  `"suspended"`, call `unlockAudio()`, then set it to `"running"`.
+- **N1 (nit) — the audio spec names the wrong test file.** `docs/audio/audio-spec.md` › Loading and size says the 3 MB
+  budget is checked in `clipLoader.test.ts`; the check is in `tools/checks/audioClips.test.ts`.
+- **I1 (info, no fix asked) — a failed clip is never retried while the page stays open.** A short offline moment at the
+  first game start leaves the procedural loops for the whole session, until a reload. This matches "no fetch storms" and
+  the AC. A single retry of network failures at the next Game scene `create` is a possible later improvement; that call
+  belongs to the designer or PM.
+- **I2 (info) — memory.** The decoded clips hold about 17–18 MB of PCM (8 × 12 s × 44.1 or 48 kHz × 4 B), on top of the
+  ≈ 8.5 MB of procedural loops kept as the fallback. Fine for v1. Watch iOS memory when 9.10 adds its clips.
+
+### Checked and OK
+
+- **Routing.** Only `placeholderSfx.ts` and `ambience.ts` make sound: there is no `new Audio`, `<audio>` or other
+  `AudioContext` in `apps/client/src`. Every `connect(c.destination)` path is gone except `buses.ts`' master. The routing
+  test plays every `SFX_NAMES` cue (the list is the same as master's `SfxName` union: diffed), the rev, flame and
+  car-alarm loops, the boss loop and every ambience voice (procedural, recordings, rain). Mutation probe: changing
+  `placeholderSfx.ts:884` to `out.connect(master)` makes the test fail.
+- **Volumes (Chromium, real `GainNode` values).** The buses start at 0.25, 0.25 and 0.16, and master at 1. Saving
+  music 50 / SFX 0 / ambience 30 % gives 0.1252 / 0.0003 / 0.0482 after 100 ms (targets 0.125 / 0 / 0.048), using
+  `cancelScheduledValues` + `setTargetAtTime`, so the gain glides with no jump. At 0 % the bus heads to 0.
+  The Music volume row is rendered by the generic `volume` row in `SettingsPanel.tsx`. There is no master mute or audio
+  Battery-saver setting in `playerSettings.ts`, so nothing to check there. **9.8a still works:** a hidden page suspends
+  the context and showing it resumes it (`audioContextIfRunning` returns null, then running).
+- **Loader (Chromium).** No MP3 request happens before the first gesture. The 8 clips load after the player's first
+  update with a running context (≈ 210 ms locally). Disposing the player and creating a new one (restart) makes
+  0 new requests and starts directly on the recordings. 404, network abort and decode error all end "failed", with the
+  procedural loop playing and no crash (apart from M1's log noise). Release build: `dist/index.html` names no MP3; the
+  four modulepreloads are `src`, `consumableIcons`, `vendor-phaser` and `urlOptions`; the URLs are only in the lazy
+  `clipUrls-*.js` chunk. `noEagerAudio` and `bootLoader` checks are green.
+- **Ambience (Chromium).** Late clips cause one 3 s crossfade: at 1.5 s the procedural loop is at 0.04 and the recording
+  plus drizzle at 0.50; at 3.2 s they are at 0 / 1 / 1. Stage 3 goes to breakdown + heavy rain (both 0.5 at mid-fade,
+  1.0 at the end). Ash goes to collapse_ash with no rain. The 1,000-frames test sees no node creations, and the
+  per-frame path (`clipsSettled`) loops with no allocation.
+- **Clips.** `tools/audio/clips.py` rebuilt all 8 MP3s and `clips.json` **byte-identically** from Freesound. The Freesound
+  API reports CC0 (`publicdomain/zero/1.0`) for all 8 ids, and the authors and names match `clips.json` and audio-spec.md.
+  Files are MP3 mono 44.1 kHz 80 kbps; Chromium decodes exactly 529,200 samples (12.000 s), because the decoder already
+  strips the LAME padding, so `loopBounds` trims nothing (0 to 12 s). Total 965,848 B (943 KB), within 3 MB.
+
+### E8-A3 (each claim checked against the diff or by a probe)
+
+1. Buses use `setTargetAtTime(v, now, 0.015)`, about 70 ms to 99 %: `buses.ts:21,45`; Chromium probe shows 0.1252 of 0.125 at 100 ms. ✓
+2. The `master` in placeholderSfx is now the SFX bus and its own volume listener is gone: `placeholderSfx.ts:122`; diff removes `unsubVolume` and `subscribeSettings`. ✓
+3. `sfxMasterGain` equals `busGain("sfx", …)` with the same values: diff at `placeholderSfx.ts:87`; `buses.test` checks the levels. ✓
+4. The boss loop is on the music bus: `placeholderSfx.ts:884`; routing test plus the mutation probe. ✓
+5. The unlock buffer goes through the SFX bus: `placeholderSfx.ts:154` ✓ in the code, but no test walks it (L2).
+6. 9.8a's suspend/resume code is untouched: the diff only touches the master lines in `context()`; Chromium hide/show probe passes. ✓
+7. `SfxName` comes from `SFX_NAMES`, with the same names in the same order: diffed against master's union. ✓
+8. `breakdown` is appended and stage 3 maps to it: `ambience.ts:29,55`; tests and Chromium. ✓
+9. The player's old `vol` node is gone and the bus applies the level: `ambience.ts` `build()`; `duckOn` is 1 with the bus and 0.16 without it. ✓
+10. Clips load only after the first update with a running context: `ambience.ts` `update()` sets `loadAsked`; Chromium shows 0 requests before the gesture. ✓
+11. "decodeAudioData (callback form) once; any failure → failed, never throws": ✗ partly. The state does become "failed", but the error escapes as an unhandled rejection (M1).
+12. "8 files, 943 KB": 965,848 B. ✓ "Budget left for 9.10 ≈ 2.1 MB": 3 MiB − 943 KB = 2,129 KB. ✓
+13. Notes for the merge on `settingsRows.ts` (one row, the key type gains `musicVolume`, the header comment) and on `settingsRows.test.ts`: all match the diff. ✓
+14. Notes for the merge on `placeholderSfx.ts` (only `context()`, the unlock target, the boss target, `SfxName`): ✓. The diff also removes the settings import and `MASTER_GAIN` and changes `sfxMasterGain`'s body; all of that follows from the same change.
+15. The routing test "is mutation-checked": re-run with the boss loop on SFX; it fails. ✓
+16. The spec says the budget is checked in `clipLoader.test.ts`: ✗ wrong file (N1).
+
+### Gate
+
+`VITEST_MAX_WORKERS=3 npm run gate:fast` on the merged tree: **green** (604 files / 5,853 tests passed; typecheck, lint
+and release:check passed). The touched slow and DOM tests (`audio/*`, `audioClips`, `noEagerAudio`, `settingsDomLayout`,
+`bootLoader`): 12 files / 66 tests green.
+
+### Not verified
+
+- **How it sounds.** I can't hear: not the mix, the loudness against the old mix, the loop seams by ear, or clicks.
+  Seams were checked numerically: the sample jump at the loop point is 0.002–0.08, and the largest jumps are on the
+  noise-like rain beds.
+- **Safari / WebKit** (no WebKit in this container). Whether Safari strips the MP3 padding when it decodes is unverified;
+  if it doesn't, `loopBounds` only trims samples below −80 dBFS, so the loop could be a few ms off.
+- **Real phones**, including memory (I2).
+- **The full lobby → game flow.** The browser check used a harness page that loads the real `placeholderSfx`, `buses`,
+  `ambience` and `clipLoader` modules in Chromium, not the whole game. The GameScene wiring itself is unchanged.
+- The docker and postgres CI jobs.
+
+### Review fixes (builder, 2026-12-05)
+
+One commit each on `story-9-8`, each new test mutation-checked (it fails with the fix reverted):
+
+- **M1 fixed** (6e307e6): `decodeClip(ctx, data)` in `clipLoader.ts` keeps the promise `decodeAudioData` returns and
+  attaches a no-op `catch`; the callback still settles ours. Tests: a fake context that calls the error callback AND
+  returns a rejected promise (the promise gets a handler, the decode rejects once), and the older-Safari callback form
+  (returns nothing) still resolves.
+- **L1 fixed** (41ca737): `fadeTo` brings a recorded rain bed up only when the wanted loop plays its recordings
+  (`clip !== undefined`). Test: `amb_panic` failed → stage 2 (procedural Panic) and stage 3 (procedural Breakdown) get no
+  recorded rain; stage 4 (recorded Ruins) gets the heavy bed.
+- **L2 fixed** (36016d7): the routing test's fake context starts `"suspended"`; `unlockAudio()` plays the 1-sample buffer,
+  asserted to reach the output through exactly the SFX bus; then the context runs.
+- **N1 fixed** (f06d799): the spec names `tools/checks/audioClips.test.ts`.
+- I1, I2: no change (info). I2's decoded-memory note is carried into 9.10's hand-back.

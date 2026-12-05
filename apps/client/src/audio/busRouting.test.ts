@@ -42,7 +42,7 @@ function fakeContext() {
     return n;
   };
   const ctx = {
-    state: "running",
+    state: "suspended" as string,
     sampleRate: 8000,
     currentTime: 1,
     destination,
@@ -89,10 +89,14 @@ describe("Story 9.8: bus routing", () => {
     const sfx = await import("./placeholderSfx");
     const { getBuses } = await import("./buses");
     const { AmbiencePlayer, ambienceSynthWork } = await import("./ambience");
-    sfx.unlockAudio(); // creates the shared context and the buses
+    sfx.unlockAudio(); // creates the shared context and the buses; suspended, so the 9.8a 1-sample unlock buffer plays (review L2)
     const b = getBuses();
     if (!b) throw new Error("no buses");
     const busOf = new Map<unknown, string>([[b.music, "music"], [b.sfx, "sfx"], [b.ambience, "ambience"]]);
+    const unlock = f.nodes.filter((n) => n.kind === "source");
+    expect(unlock, "the unlock buffer").toHaveLength(1);
+    expect(busesOnPaths(unlock[0] as Node, f.destination, busOf)).toEqual([["sfx"]]);
+    f.ctx.state = "running";
 
     const sources = () => f.nodes.filter((n) => n.kind === "osc" || n.kind === "source");
     const check = (label: string, since: number, want: string) => {
