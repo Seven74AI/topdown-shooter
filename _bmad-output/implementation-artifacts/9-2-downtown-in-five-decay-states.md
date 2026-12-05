@@ -116,3 +116,123 @@ Claude (builder session for Story 9.2, gds-dev-story flow).
 
 New: `apps/client/src/render/city/cityMaterials.ts`, `cityMaterials.webp`, `cityMaterials.json`, `cityMaterialsAtlas.ts`, `cityMaterialsAtlas.test.ts`, `cityLook.ts`, `downtownTake.ts`, `downtownTake.raster.test.ts`, `crewArt.ts`, `crewArt.raster.test.ts`; `apps/client/src/render/heliFacing.test.ts`; `tools/art/cityMaterials.ts`; `tools/checks/cityMaterialsAtlas.test.ts`; `docs/art/9-2/src/atlas.ts`.
 Changed: `apps/client/src/render/city/CityView.ts`, `bakeTiles.ts`, `drawCity.ts`, `FireView.ts`, `heliArt.ts`; `apps/client/src/render/heliPose.ts`, `HeliView.ts`, `CrewView.ts`, `darkness/aboveDark.ts`; `apps/client/src/scenes/BootScene.ts`, `GameScene.ts`, `bootStreetProps.test.ts`; `apps/client/src/gallery/collect.ts`; `package.json`; `docs/art/asset-spec.md`; `_bmad-output/implementation-artifacts/9-2-downtown-in-five-decay-states.md`.
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh review session, 2026-12-05, full three-layer `gds-code-review` (Blind Hunter, Edge Case Hunter, Acceptance Auditor) plus my own probes. **Tree:** `review-9-2` = origin/master 0143c38 (Story 9.8 audio in) merged with `story-9-2` c5bf892. The merge was clean, with no conflicts.
+
+**Verdict: CHANGES.** Two medium bugs need small fixes: M1 (the deferred materials download is lost) and M2 (lost-context patterns). M3 (the stage-bake hitch) is a budget call for the main session or the designer. Everything else is low or nit. The picks, the port and the gameplay isolation all check out.
+
+### Findings
+
+**Medium**
+
+- **M1: B12's deferred start is lost when Boot shuts down before its first batch completes.** `apps/client/src/scenes/BootScene.ts:54` (`this.load.once("complete", () => loadCityMaterials(this))`).
+  - Phaser's `LoaderPlugin.shutdown()` calls `reset()` and `removeAllListeners()` (`node_modules/phaser/src/loader/LoaderPlugin.js:1261`), and `scene.start("Game")` shuts Boot down. So a `?solo` / `?stress` link, which starts after the 500 ms title, or a player who taps Practice/Online before the street props and FX atlases land, never starts the materials download.
+  - **Reproduced** in the dev build: the street-props image held back 8 s, then `?solo`. `cityMaterialsState()` was still `"idle"` 30 s later, and so was the run (`cityView.materials` null), even after the street props were `"ready"`.
+  - The download starts only at the next Boot, so on a real line the first one or two runs draw today's Downtown.
+  - Worse: if the street-props request fails after that shutdown, its own `loaderror`/`complete` listeners are gone too, and `streetPropsState()` stays `"loading"` for the page. Every later Boot then hangs its start on a loader that never runs, so the materials never load on that page.
+  - B12 also waits only on the street props, not on the FX atlases (the comment says both).
+  - Same family: `cityMaterialsAtlas.ts:52-57` has no settle timeout (`loadFxAtlases` has one, `fxAtlases.ts:149`). A Boot shutdown during the materials download leaves the state `"loading"` forever. That is harmless (a null take) but never reported.
+  - Fix (~20 lines + a test): start on the texture manager's `addtexture-<street props key>`, or on the street-props settle, plus a timer fallback as in `loadFxAtlases`. Also re-try from a later Boot / `CityView` when the state is still `"idle"`.
+- **M2: the take's pattern cache survives a lost graphics context, so `recut()` has no effect.** `apps/client/src/render/city/downtownTake.ts:92-99`.
+  - `patCache` is cleared only when the drawing context changes. Downtown is one tile (48 m × 42 px/m = 2016 ≤ 2048), so `patCtx === g` all run.
+  - `CityView.invalidateBake()` calls `materials.recut()` and drawCity's `resetPatternTiles()`, but not the take's cache. After an Android app switch, the next stage bake lays the patterns made from the pre-loss tile canvases. That is the Story 4.13 failure the registry exists to prevent; master's `resetPatternTiles` (`drawCity.ts:182`, `:302`) drops its patterns for exactly this reason.
+  - The module-level `S` / `patCtx` / `patCache` also keep the last run's 2016 × 1344 canvas and its patterns alive after `CityView.destroy` (~11 MB, matters on iOS).
+  - Fix: one line (clear `patCache` and `patCtx` from `invalidateBake`, or at the start of `downtownBase`), plus nulling them on destroy.
+  - Not verified on a device: no GPU or phone here.
+- **M3 (AC 14, budget): a stage change re-bakes the whole tile, at 2–2.5× master's cost.** `bakeTiles.ts:47-61`, B10, `downtownBaseKey` at `downtownTake.ts:1774`.
+  - Measured (dev build, 844 × 390 DPR 2, 5 stage changes × 2, load 0.1–1.0; "fallback" = the same build with the materials image blocked = master's code path):
+    - 1×: take **100–210 ms**, fallback 45–113 ms.
+    - 4×: take **440–1200 ms**, fallback 190–500 ms.
+    - The longest frame equals the bake (+5–30 ms).
+  - So the extra cost is about +60–100 ms at 1× and +250–700 ms at 4×, once per build-phase start (fires and decay change only at a build start, `applyDecayStage` being the only `obstacles.version++`, so nothing re-bakes mid-wave). The cover and wall parts of the key never change except at a stage change; the Blind Hunter's "every build re-bakes" was checked and is not real.
+  - **What the player sees:** the freeze lands in the frame that pops the "WAVE N CLEARED · STAGE N OF 5" banner. No zombies are alive and the build timer is long, but the player's movement stops for that time. At 4× that is 0.5–1.2 s instead of master's 0.2–0.5 s. At stage 4 the collapse rumble and dust burst start in that same frame, so most of the burst is skipped on a slow phone.
+  - A CDP profile of four stage changes at 1×: 460 ms in `bakeTiles`, of which ~275 ms is `drawImage` (Chrome's deferred 2D raster, mostly the base flushed when it is composited), ~100 ms the base's JS (`ground` and the rest) and ~80 ms the 9.14 overlay.
+  - **My call:** acceptable at 1× (one ~0.1–0.2 s hitch under a banner, no combat). Not good at 4× (a visible ~1 s stop every build start on mid phones). Not a blocker for this story if the main session accepts it as a recorded AC 14 deviation, but it needs a follow-up.
+  - Options and sizes:
+    - (a) **Slice the base across frames** (my recommendation): bake the new base into a second canvas in 4–6 horizontal strips, one per frame. The painters already cull by `bd`, so a strip is just a smaller `bd`. Force a flush per strip with a 1-px `getImageData`, keep showing the old tile until the last strip, then composite. About half a day plus a test. Costs +10.8 MB for the back buffer and ~15–20 % overdraw at strip edges (CULL_MARGIN). The final overlay + light (~45–110 ms at 1×) stays one frame, as on master.
+    - (b) **Split a static layer** (material fills, roof decks, curbs and markings that never change) out of the stage base. Bigger: the take interleaves static and stage drawing (ground → decals → shadows → roofs → roof decay), so it needs two cached layers and careful order checks against the page. About 1–2 days, with port-fidelity risk.
+    - (c) Pre-bake the next stage during the wave. The next stage's fires/`firesOut` are only known at the build start, so it doesn't fit.
+
+**Low**
+
+- **L1: the crew chief's new contact shadow draws over the survivors.** `apps/client/src/render/CrewView.ts:31`: the shadow is at `"pickup"` 11.75, above survivors (10) and teammates in the dark (11.74). A boarding survivor at the door gets a 35 % black ellipse over their body, against Q9's "shadows under the people". Put it at `PAD_DEPTH`/`ABOVE_DARK.pad`, like the heli shadow.
+- **L2: in a blackout the pad ring and heli shadow draw over the boss.** `apps/client/src/render/darkness/aboveDark.ts:29`: `pad` 11.735 is above the Behemoth's above-dark body (`telegraph + 0.002` = 11.732) and its telegraphs. This only shows if the boss is alive at an evac in the dark (endless). Check whether the slot should sit under `boss`.
+- **L3: the beam cone ignores the Rain setting.** `apps/client/src/scenes/GameScene.ts:1303`: `wet` reads only `nightAt(stage).rain > 0` and ash, not `rainK()` (Story 10.1), so a player with Rain off still sees the "beam in the rain". `nightAt(stage).rain` is also 0.5 at stages 1–2 (`palette.ts:64-65`), so AC 11's "stages ≥ 3" is not what the code tests; that doesn't matter in play, since the heli comes in the last wave. `COLLAPSE_ASH = 2` is a local copy; use `COLLAPSE_STYLES.indexOf("ash")` from shared. The line runs every frame even with the heli gone, and from the fog stage `collapseStyleAt` → `lookPick` builds a template string per call (§5; `ambience.update` already does the same per frame, so this is a minor addition).
+- **L4: the fallback look's soot changes shape when a fire goes out.** `apps/client/src/render/city/drawCity.ts:1065`: burnt-out cars get the car-shaped soot even when `cs.carSoot` is false (code FX atlas), while the same car burning got the round scorch (`:1063`). Gate it on `cs.carSoot`, or draw the round scorch when it is false.
+- **L5: the take's sign bands ignore a power-out before stage 5.** `downtownTake.ts:1327` uses `lit = stage < 5` (page parity), with no `powerOut` in the base key. During a power failure before stage 5 the lamp pools and flicker glows go dark, but the baked sign strips stay lit. Check whether a power-out can happen before stage 5 on Downtown; if it can, add `powerOut` to the base key.
+- **L6: the Q3 flicker glows also show in fallback runs** (`CityView.ts:203-214`, `:298`), at the take's broken-bay x positions over today's fronts. AC 7 ("keep today's light and flicker") may intend this; confirm it is wanted for both looks. They are only built for Downtown's front names, so other maps are unaffected.
+- **L7: test gaps.** No test covers the Q3 visibility window (break stage ≤ stage < 4, power on), the Q9 depths or `HeliView.setAboveDark` (`HeliView.test.ts` untouched), or B12's start order after a Boot shutdown (M1's regression test).
+
+**Nit**
+
+- `heliPose.ts:184`: the pool alpha jumps ×1.25 when r crosses 2.5 m, mid-ease. This is the page's own (`docs/art/9-2/src/heli.ts:749`). Interpolate with `k` if anyone touches it.
+- `HeliView.ts:46`, `:201`: the comment says the bank slides the shadow "to the outside of the turn"; the math slides it to the inside (`(-sin yaw, cos yaw)` is the right-hand side on a y-down screen, and bank > 0 in a right turn). This is a faithful port of the page (`heli.ts:804-805`), so the comment and the page note are wrong, not the port.
+- Stale comments:
+  - `HeliView.ts:42` says "the page's 0.16 m" near width, but the cone uses `CONE_NEAR` 0.15 × the far width (`heliArt.ts:51`, ~0.5 m at r 3.2).
+  - `crewArt.ts:54` still says "amber reflective tape".
+  - `heliArt.ts:342` has a loose doc comment.
+  - `MolotovView.ts:15` still says the car smoke is at 4.36.
+- `cityMaterials.ts` tile seams (forecourt `pfbm` period 4.8, sidewalk broom `u * 0.25`, warehouse streak `v * 0.6`) come straight from the approved `mat.ts`. They are not port bugs; the designer can judge them on the stills.
+- AC 13: some visual numbers are named constants in the views (`HeliView.ts:34-43`, `CrewView.ts:9-11`, `heliArt.ts:47,51`, the `7`/`131` hash multipliers at `CityView.ts:376`) rather than in `cityLook.ts`/`heliPose.ts`. Harmless.
+- B7 (the heli shadow has a fixed blur where the page's grows with height, plus a tail stabiliser the page's shadow outline lacks) is a builder decision visible to the designer. Mention it at the pick.
+- `burntCarsOf` (`cityLook.ts:17`) uses `1 << i` (aliases from slot 32; Downtown has 6, the same limit as shared) and `fires.includes(f)` by identity. That holds because `applyDecayStage` derives `fires` from `fireSlots`, and `hasBurned` covers it anyway.
+
+### E8-A3: claims checked (diff citation or probe)
+
+| Claim | Check |
+| --- | --- |
+| Port `mat.ts` → `cityMaterials.ts`, `takeA.ts` → `downtownTake.ts`, only page-only parts dropped | Acceptance Auditor diffed them file to file: same draw order and seeds. Undeclared small changes: skid start cover from `S.map.cover` (`:1452`), ash over the whole map (`:1833`), soot loop moved to `drawOverlay` (L4). Entry `drawDowntownTake(...)` became the `downtownBase`/`downtownOverlay` painters (equivalent). |
+| `npm run art:city` → webp + JSON + drift test | **Probe:** reran `npm run art:city`; the webp and JSON are byte-identical (no git diff), 1930 × 642, 787 924 B. `tools/checks/cityMaterialsAtlas.test.ts` green. |
+| Code fallback; look fixed for the whole run (B1) | `CityView.ts:160` `readonly materials` set once in the constructor; **probe:** a blocked image gives `take:false`, and every later stage bakes today's look (10 stage changes). |
+| B12: after Boot's first batch; characters' bake not delayed | `BootScene.ts:54`. Works when Boot lives long enough; **lost when Boot shuts down first (M1, reproduced)**. Slow 4G: see Budgets. |
+| Q1 burnt cars stay burnt at 4–5 | `drawCity.ts:801,844` (`hasBurned`), `cityLook.ts burntCarsOf`; raster test; **seen** in the stage-4 still (burnt black frame in the lot, no headlights). |
+| Q2 headlights off once burned | `drawCity.ts:1312,1379`; raster test. |
+| Q3 flicker until 4, dynamic-light depth, pooled | `CityView.ts:203-214,298,373-378` (`glowImg` at `DYN_LIGHT_DEPTH`); no test (L7). |
+| Q5 beam only in rain (not ash) | `GameScene.ts:1303`, `HeliView.ts` `cone.setVisible(l.on && this.wet)`; **seen** in the stage-5 rain stills (L3 for the setting). |
+| Q7 2 s sweep | `heliPose.ts heliLight` `sin(nowS·2π·0.5)`; `heliFacing.test.ts`. |
+| Q8 heading 200→180, right turn via north onto atan2(−11, flyDx) over 1.4 s, bank ≤ 12°, Stay 180° | `heliPose.ts heliFacing` (target + 2π ∈ (3π/2, 2π): increasing screen angle = clockwise = right from west); tests; **seen**: landed nose west, door south; in the fly-out still the nose points north-east, nose first. 12.2's `heliPose` untouched. |
+| Q9 pad 1.42 / shadow 1.43, blackout `ABOVE_DARK.pad`, smoke 10.65/10.655 | `HeliView.ts:34-36,116-120`, `aboveDark.ts:29`, `GameScene.ts:2708` (`blackoutNow` reset after the HeliView is made at `:844`/`:899`, so the first blackout reaches it), `FireView.ts:20,33`; **seen**: smoke over the player at the stage-3 fire. L1, L2. |
+| Q10 + LS-A searchlight | `heliLight`: door pool (−0.4, 2.4) rotated by yaw − π, r 1.5, ease 0.5 s; off in `extracting`; **seen**: the steady pool on the boarding area with the crew in it; no pool in the fly-out (the wedge in that still is the player's blackout flashlight). |
+| HE-A: same 5 frames and sizes, shadow not baked, `addGeneratedTexture`, gallery | Auditor: `heliArt.ts` frames and `HELI_*` unchanged, + `heli_shadow_0` / `heli_cone_0`; `galleryCoversAllArt` / `noUnregisteredTextures` green in the run. |
+| CR-A: white-grey tape, relight ss 2 / 34 px / 96 px, ≤ 6 ms slices | `crewArt.ts` TAPE `#c9ccc8`, `relightCharSteps(src, 96, 2, 68, seed)`; **probe:** a `relightCharSteps` step is ≤ 0.7 ms at 1×, ≤ 1.8 ms at 4× (2053 steps, 11–19 ms per picture at 1×), so a 4 ms slice overruns by at most one step: within 6 ms. |
+| No shared / net / balance / collision / cover / spawn / digest change | `git diff --stat origin/master...origin/story-9-2`: client, tools and docs only; every map/decay/digest test in the run passed. |
+
+### Tests run (machine: 4 cores)
+
+- `npx vitest run --changed origin/master --maxWorkers=3`: **692 files passed, 8 skipped; 6782 tests passed, 58 skipped**, 880 s, load 3–6 (it picked up nearly the whole suite: the change touches `GameScene`). One expected colyseus "Max payload size exceeded" log from a payload-limit test.
+- Not run: the full `gate` (as instructed).
+
+### Budgets re-measured (Playwright Chromium, SwiftShader, 844 × 390 DPR 2)
+
+- **`?stress=150`, release builds of master (0143c38 worktree) and the branch, 2 rounds, 8 s warm-up + 12 s count** (`tools/perf/fxCompare.cjs`, `fps.cjs`; load 0.6–1.9):
+
+  | scene | CPU | master FPS (rounds) | branch FPS (rounds) | Δ mean | p95 master / branch (ms) |
+  | --- | --- | --- | --- | --- | --- |
+  | stage 3 rain | 1× | 16.4 / 13.9 | 15.2 / 13.4 | −0.8 | 75 / 92 |
+  | stage 3 rain | 4× | 9.9 / 9.2 | 9.2 / 8.1 | −1.0 | 133 / 142 |
+  | stage 5 blackout (wave9) | 1× | 10.2 / 10.3 | 8.8 / 10.6 | −0.6 | 125 / 133 |
+  | stage 5 blackout (wave9) | 4× | 6.3 / 6.5 | 7.2 / 7.1 | +0.75 | 200 / 167 |
+
+  - FPS is within 2 everywhere.
+  - p95 is quantized to the rAF clock (16.7 ms buckets at these rates). The stage-3 1× +17 ms is one bucket, which this box's round-to-round noise matches (e.g. the branch's own rounds range 117–150 at wave9 1×). "+1 ms p95" is not measurable here, as the builder noted.
+  - The per-frame work is unchanged by the take (a static texture); new per-frame work is ≤ 5 flicker glows and the heli sprites.
+  - A probe confirmed the branch's stress runs draw the take (no fallback log).
+- **Stage bake:** see M3.
+- **Atlas sizes:** `cityMaterials.webp` 787 924 B, 1930 × 642 (≤ 2 MB, ≤ 2048²); `atlas_heli` and `atlas_crew` per the auditor's frame check (≤ 2048²).
+- **Slow 4G:** see the load row below.
+
+### Browser checks (dev build on my own port, stopped by PID)
+
+- Stills at 844 × 390 DPR 2 for stages 1–5, the landed heli, the fly-out turn, the 0.6× zoom-out, 568 × 320 and 1280 × 720, all drawing the take:
+  - stage 1: weeds, worn markings;
+  - stage 3: two FI-R car fires with smoke over the player;
+  - stage 4: burnt car in the lot stays burnt, no headlights;
+  - stage 5: blackout with flashlights;
+  - heli: nose west, door south, pad ring under the player and crew, steady pool on the boarding area, crew chief with grey tape, cone in the rain, nose-first north-east fly-out with the pool off.
+- Not verified:
+  - no phone, GPU, iOS Safari or real lost-context test (M2 is from code);
+  - the 2 s sweep and the bank were read from code and tests, not watched in motion;
+  - the stills compared against the page only by eye;
+  - I did not rerun the builder's page-vs-bake pixel diff.
