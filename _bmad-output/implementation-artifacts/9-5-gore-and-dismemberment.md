@@ -1,0 +1,143 @@
+<!-- Story file written by the 9.4 + 9.5 builder (session_01CgLgPVss3vPLwxC29QFdB2) from the real code and the approved page. -->
+
+# Story 9.5: Gore and dismemberment
+
+Status: review
+
+Epic 9 (photoreal art). Branch `story-9-5`, cut from `story-9-4` (PR #68): this branch's PR holds 9.4's commits until
+#68 merges. Depends on Story 10.1 (the gore setting: done) and 9.16 (the blood: done).
+
+## Story
+
+As a player,
+I want heavy hits to tear zombies apart,
+so that the fight feels as brutal as Dead City should.
+
+## Designer decisions — the source of truth
+
+`docs/art/photoreal-decisions.md` › "Picks for 9.2, 9.3, 9.4 + 9.5 (designer 2026-12-05)" (every recommendation of the
+9.4 + 9.5 page, claude.ai/artifact/KjfjZyxhY2uqdHNsXbttQF v2, code `docs/art/9-4-9-5/src/`):
+
+- **GO-W, GO-R, GO-P, GO-C, GO-B**: per weapon and type as the page shows (axe: the arm on the blade's side; Chainsaw:
+  Walkers / Runners / Spitters halved at the waist, the Brute loses an arm, the Crawler its head; Shotgun: the head and a
+  lump of shoulder, the Brute an arm; explosion: burst apart into 6 pieces (low 3), the Brute loses both arms and
+  falls). Pieces cut from each look's own drawing (the Brute's from its own limb paths: the page's BR5 finding).
+- **FD-A** burnt kills: no blood, the body chars to near black over 0.5 s as it crumples, smoke wisps 1.4 s, a soot mark.
+- **GL-A**: pieces lie 15 s, then sink and fade 1.5 s; `fx.maxGorePieces` 64 (low 32; 9.4 added the key); landed 4.42,
+  flying 6.1.
+- **DC-300**: blood decals until the wave ends, capped at 300 if the stress test holds (else 200 with the reason).
+- **GB-A**: "Blood only" (the Settings row the 10.1 field waits for): no pieces, the plain death, blood still shows;
+  applies without a reload; Q1 (main session): the Bloater's empty skin still shows.
+- Q2 (main session): the Machete keeps the plain death.
+
+## Acceptance Criteria
+
+1. Picks recorded, only the approved looks built.
+2. On `zombie.killed` with its weapon: heavy hits (Fire Axe, Chainsaw, Shotgun) spawn the approved pieces (worker-relit,
+   frames per look); explosive kills burst the zombie apart (FR83).
+3. Gore is client-only and never affects the simulation or the digest.
+4. Blood decals stay until the wave ends, pooled and capped at 300 (else 200 + why); memory flat; with the cap full and
+   150 zombies in view `?stress=150` stays within 2 FPS / +1 ms p95 of master at 1× and 4×.
+5. Gore "Blood only": no pieces; blood still shows; applies without a reload.
+
+## Tasks / Subtasks
+
+- [x] T1 Frames: the cut bodies (`…NoArm`, `…NoHead`), the pieces (`pArmR` (left = mirrored), `pHead`, `pChunk`,
+      `pUpper`, `pLower`) and the Runner's / Brute's crumple (for FD-A) per look (`zombieAnimFrames.ts`), on a second
+      sheet per look (`chars_<type>_<v>_g`: a 512 px sheet holds only so much).
+- [x] T2 Timelines (`zombieAnimPlan.ts`): `killKindOf`, `goreBody`, `goreFlights` / `flightAt` (the page's `flyPiece`),
+      `heavyTurn`, `halvesAt`, `burntDark`, `goreDeathAt`.
+- [x] T3 Death view (`ZombieDeathView.ts`): kinds settled after the frame's events (explosions match by place), pieces
+      thrown into the piece pool (shadow, 6.1 → 4.42, landing smear, slide, GL-A), the halves, a blast's body gone at
+      once, FD-A's char / soot / smoke, the Bloater's skin thrown further (heavy) or charred (fire).
+- [x] T4 Blood: DC-300 (`GunfireFx`: kill pools, gloss, drops stay until `wave.ended`, then fade 1 s; `maxBloodPools`
+      300); gore's extra drops and the axe's stump spurts (`goreBlood`); landing smears; FD-A: no blood.
+- [x] T5 GB-A: the Settings › Screen › Gore row (Full / Blood only), read per kill.
+- [x] T6 Tests, stills + readability 326–329, perf, browser check.
+
+## Dev Notes
+
+### Notes for the merge
+
+- Contains 9.4 (PR #68): merge #68 first, then this PR shows only 9.5.
+- `render/GunfireFx.ts` (overlap with 9.3's light / smoke / sparks depths: different lines): the four `BL.fadeMs` uses
+  in `blood()` become `BLOOD_STAY_MS`; new `waveEnded()`, `goreBlood()`, `pieceSmear()`, `goreDrop()` and two
+  constants above the class. `render/FxPartsView.ts`: `fadeOutAll()`.
+- `render/FxView.ts`: `zombie.killed` asks `zombies.burnt()` first (FD-A: no blood), passes the weapon to
+  `zombies.killed`; new cases `explosion.happened`, `bloater.burst`, `wave.ended`; the gore callbacks where `photo` is made.
+- `controls.json › fx.maxBloodPools` 200 → 300: `carCorner.test.ts` re-pinned again.
+- `ui/settingsRows.ts`: the Gore row; `settingsRows.test.ts` updated (B2 list).
+- `render/darkness/fakeScene.testkit.ts`: `setFlipY` (tests).
+- FX atlases fire / matter / molotov: `sourcesHash` re-made (images identical).
+- `gunfireViews.test.ts`: the 9.16 "faded by 10 s" check now checks DC-300 (stays, then 1 s after `wave.ended`).
+- Readability sheet / key 326–329. No netEvents kind, no protocol bump.
+
+### References
+
+Page `docs/art/9-4-9-5/src/plan.ts › planAt` (axe / saw / shotgun / blast / fire branches, `flyPiece`, `bloodBLG`),
+`bodies.ts` (cut faces, `only` pieces). 9.4's story for the pipeline.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+Claude (builder session for 9.4 + 9.5).
+
+### Debug Log References
+
+- Frame names must be lowercase snake case (`atlasLayout.isFrameName`): `animFrame` lowercases the key
+  (`zx_walker_a_heapnoarm`, `zx_walker_a_parmr`).
+- One look's sheet passed 512 px with the gore pictures: they moved to a second sheet per look (`…_g`).
+- The raster test caught pieces reaching their frame's edge (Walker / Runner / Spitter lower halves, the Spitter's
+  upper half: their legs and trail lie flat): those pieces use bigger frames (3.3–4.4 r).
+- Stills: zombies spawned for a still face away until they walk; the script lets them walk 0.3 s first so each faces
+  the survivor as in play (otherwise the halves and falls look reversed).
+
+### Builder decisions (for the reviewer)
+
+- **B1 Kill kind** (`killKindOf`): fire_axe → axe, chainsaw → saw, shotgun → shotgun; flamethrower / gas_torch /
+  molotovs → fire; grenade_launcher / grenades / mine / gas_leak / bloater_blast → blast; Machete, guns, turret →
+  plain. Online, consumables and hazards arrive with no weapon name (`weaponIds` only knows the weapons): a nameless
+  kill inside this frame's `explosion.happened` / `bloater.burst` (reach + body radius + 0.7 m) bursts (settled on the
+  death's first update, after the frame's events: an explosion is announced after its kills); a nameless kill of a
+  zombie that was burning (`igniteTicks`, recorded per slot each frame) is burnt. A gun or blade that finishes a
+  burning zombie keeps its own kind.
+- **B2 The blow's side**: the page's blow comes from the zombie's right and the body falls away from it; in the game
+  the side is the sign of heading × kill direction, and every page offset / angle is mapped into the kill's frame
+  (+x = kill direction, +y = that side's normal), pieces mirrored (`flipY`) when the side flips.
+- **B3 Pieces** rotate about the zombie's centre like the page's (each piece picture is the body's frame with only that
+  part drawn): their start offsets are the page's. They fly over every body (6.1) with a black copy as the shadow,
+  offset (z × 0.45, z × 0.6) m, alpha 0.32 × max(0.3, 1 − z); land (4.42), slide 0.08 m over 0.25 s, leave a smear
+  (one 9.16 drop, 0.14 m); GL-A after landing. They start at the kill time (not the first update).
+- **B4 The halves** are drawn by the view (`halvesAt`): the hips at 0.05 m downrange, the top 0.5 m to the sweep's
+  side turned 0.3 rad, both fading in over 0.12 s while the standing picture fades out; they fade with ZC-A.
+- **B5 Blood**: gore kills keep 9.16's BL-G pool; `goreBlood` adds the page's extra (× 1.5 Chainsaw, × 1.3 Shotgun,
+  × 1.4 blast: more drops, further) and the axe's 3 stump spurts to the side; with Blood only too (the page:
+  "blood as the action's own"); none for a Bloater (its bile is BX-G's).
+- **B6 FD-A**: no BL-G (FxView skips `photo.killed` / the old splat when `zombies.burnt()`), the body folds (every type
+  crumples like a Walker, the Crawler flattens) and darkens 0.25 → 0.85 by 0.5 s; soot (BD-R's soft disc tinted near
+  black, 1.1 m × radius / 0.35, ground 1.3, GL-A) and 3 smoke wisps (the same disc in dark grey, 8.5); a burnt
+  Bloater's skin is darkened 0.6. No Brute dust for a burnt Brute (it folds).
+- **B7 DC-300**: pools, gloss and kill drops live until `wave.ended` (then fade 1 s); `maxBloodPools` 300 (pools and
+  gloss); kill drops stay in their 300 ring (6 a kill: older pools lose their drops first). Perf: see the perf section.
+- **B8 GB-A**: the row is under Screen after Light glow; `ZombieView.killed` reads `getSettings().gore` per kill (no
+  reload); Blood only: no cut pictures, no pieces, the plain death (a heavy pitch still turns away), extra blood kept,
+  the Bloater's skin kept (Q1).
+- **B9 Memory**: 9.5 adds 104 pictures (161 attack / death / gore pictures in all) on 15 more sheets: 7.3 MB of GPU
+  sheets for 9.4 + 9.5 together (+3.8 MB for 9.5; the character sheets 31 MB in all), the same as kept CPU pixels.
+
+### Completion Notes List
+
+(at hand-back)
+
+### File List
+
+- apps/client/src/render/city/zombieAnimFrames.ts, zombieAnimPlan.ts, ZombieDeathView.ts, ZombieView.ts, FxView.ts,
+  GunfireFx.ts, FxPartsView.ts, city/charactersFrames.ts
+- apps/client/src/ui/settingsRows.ts (+ test)
+- packages/shared/src/config/balance/controls.json, balanceSchema.ts, zombies/carCorner.test.ts
+- apps/client/src/render/zombieGore.test.ts (new), zombieDeath.test.ts, city/zombieAnimArt.raster.test.ts,
+  gunfireViews.test.ts, darkness/fakeScene.testkit.ts
+- apps/client/src/render/fx/atlas/{fire,matter,molotov}.json (sources hash)
+- docs/art/9-5/ (shots.cjs, README.md, readability stills), docs/playtests/milestone-1/readability-{sheet,key}.md,
+  docs/perf/epic-9-fx.md

@@ -566,3 +566,19 @@ Player:
 ## 325: which Spitter is about to spit? (Story 9.4: two Spitters)
 ![325](../../art/9-4/readability/325-phone.png)
 ![325 small phone](../../art/9-4/readability/325-small.png)
+
+## 326: what killed each of these? (Story 9.5: five kills, 0.25 s later)
+![326](../../art/9-5/readability/326-phone.png)
+![326 small phone](../../art/9-5/readability/326-small.png)
+
+## 327: the same street 1 s later: is anything here still a danger? (Story 9.5)
+![327](../../art/9-5/readability/327-phone.png)
+![327 small phone](../../art/9-5/readability/327-small.png)
+
+## 328: what happened to this group? (Story 9.5)
+![328](../../art/9-5/readability/328-phone.png)
+![328 small phone](../../art/9-5/readability/328-small.png)
+
+## 329: what killed these, and which one burned? (Story 9.5: Settings › Gore set to "Blood only")
+![329](../../art/9-5/readability/329-phone.png)
+![329 small phone](../../art/9-5/readability/329-small.png)
