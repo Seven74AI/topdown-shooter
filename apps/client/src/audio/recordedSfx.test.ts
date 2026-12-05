@@ -17,6 +17,7 @@ import {
   setListener,
   clearListener,
   startRecordedLoop,
+  stopVoices,
   voiceStats,
 } from "./recordedSfx";
 
@@ -211,5 +212,20 @@ describe("recorded cues", () => {
       expect((src as Node).startAt + playS - t0, w).toBeCloseTo(reloadS, 6);
       expect((src as Node).startAt).toBeGreaterThanOrEqual(t0);
     }
+  });
+
+  it("review L1: stopVoices fades a cancelled reload (15 ms) and frees its slot", async () => {
+    const f = fakeContext();
+    await loadAll();
+    const since = f.nodes.length;
+    playRecorded(f.ctx, bus, "reload_pistol", 0, 1, 1.0, 0);
+    const top = f.nodes.slice(since).find((n) => n.kind === "gain") as Node;
+    const targets: unknown[][] = [];
+    (top.gain as Record<string, unknown>).setTargetAtTime = (...a: unknown[]) => void targets.push(a);
+    f.ctx.currentTime += 0.3;
+    stopVoices("reload", f.ctx.currentTime);
+    expect(targets).toEqual([[0, f.ctx.currentTime, 0.015]]);
+    playRecorded(f.ctx, bus, "reload_smg", 0, 1, 1.6, 0); // the slot is free again: no steal
+    expect(voiceStats).toMatchObject({ played: 2, stolen: 0, skipped: 0 });
   });
 });

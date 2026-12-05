@@ -4,7 +4,7 @@
  * user gesture: call `unlockAudio()` from the first touch.
  */
 import { busGain, createBuses, getBuses } from "./buses";
-import { loadRecordedSfx, playRecorded, positionalGain, positionalPan, startRecordedLoop, type LoopId } from "./recordedSfx";
+import { loadRecordedSfx, playRecorded, positionalGain, positionalPan, startRecordedLoop, stopVoices, type LoopId } from "./recordedSfx";
 /** Every cue name (Story 9.8: a list, so the bus-routing test covers every cue). */
 export const SFX_NAMES = [
   "weapon_pistol_fire",
@@ -822,6 +822,12 @@ export function playWeaponReload(weapon: string, reloadS: number, rounds: number
   const c = context();
   if (!c || c.state !== "running" || !master) return false;
   return playRecorded(c, master, `reload_${weapon}`, 0, 1, reloadS, rounds);
+}
+
+/** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */
+export function stopWeaponReload(): void {
+  const c = context();
+  if (c) stopVoices("reload", c.currentTime);
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */

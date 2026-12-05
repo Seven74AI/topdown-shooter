@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 const sfx = vi.hoisted(() => ({ played: [] as string[] }));
-vi.mock("../audio/placeholderSfx", () => ({ playSfx: (n: string) => void sfx.played.push(n), playSfxAt: () => {}, playWeaponReload: () => false }));
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: (n: string) => void sfx.played.push(n), playSfxAt: () => {}, playWeaponReload: () => false, stopWeaponReload: () => void sfx.played.push("stop:reload") }));
 vi.mock("./fx/fxQuality", () => ({ fxLow: () => false, halfCap: (c: number) => c }));
 import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
@@ -350,4 +350,11 @@ describe("Story 9.10 review M1: my Machete / Fire Axe hit sound online (the serv
       expect(sfx.played.filter((n) => n.startsWith("weapon_"))).toEqual(["weapon_machete_hit", "weapon_axe_swing"]);
     });
   }
+  it("review L1: my swap starting stops my reload's recording; a teammate's doesn't", () => {
+    const { fx } = fxView(["fx_gunfire"]);
+    sfx.played.length = 0;
+    fx.handle({ type: "weapon.swap_started", playerId: "mate" });
+    fx.handle({ type: "weapon.swap_started", playerId: "me" });
+    expect(sfx.played).toEqual(["stop:reload"]);
+  });
 });

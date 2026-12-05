@@ -1,6 +1,6 @@
 import type * as Phaser from "phaser";
 import { ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
-import { playSfx, playSfxAt, playWeaponReload } from "../audio/placeholderSfx";
+import { playSfx, playSfxAt, playWeaponReload, stopWeaponReload } from "../audio/placeholderSfx";
 import type { ZombieView } from "./ZombieView";
 import { blastLengthFor, fireSfxFor, meleeHitSfxFor, muzzleScaleFor, swingLookFor } from "./weaponLook";
 import { MeleeSoundGate } from "./meleeSound";
@@ -186,6 +186,9 @@ export class FxView {
       case "weapon.reloaded":
         if (e.playerId === this.localPlayerId && !this.reloadRecorded) playSfx("weapon_reloaded");
         this.reloadRecorded = false;
+        break;
+      case "weapon.swap_started": // Story 9.10 review L1: a swap cancels my reload: its recording stops with it
+        if (e.playerId === this.localPlayerId) stopWeaponReload();
         break;
       case "weapon.swapped": // Story 9.10: pulling the Chainsaw's cord when I take it out
         if (e.playerId === this.localPlayerId && e.weapon === "chainsaw") playSfx("weapon_chainsaw_start");

@@ -126,6 +126,15 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
   return slot;
 }
 
+/** Story 9.10 review L1: fades out (15 ms) every sound of `type` still playing (a cancelled reload). */
+export function stopVoices(type: VoiceType, now: number): void {
+  for (const v of voices[type]) {
+    if (v.end <= now) continue;
+    v.gain?.gain.setTargetAtTime(0, now, 0.015);
+    v.end = now;
+  }
+}
+
 /** Tests: empty every voice pool and the counters. */
 export function resetVoicesForTests(): void {
   for (const t of VOICE_TYPES) for (const v of voices[t]) Object.assign(v, { end: 0, prio: 0, key: "", gain: null });
