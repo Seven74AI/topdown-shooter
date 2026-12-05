@@ -14,6 +14,7 @@
  * page's SFX bus over the game's), so the game plays the picked recordings as loud as they were heard on the page.
  */
 import { MAX_PLAYERS } from "@topdown/shared";
+import { BRUTE_KNEES_S, RUNNER_SKID_S } from "../render/zombieAnimPlan";
 import { IMPACT_S } from "./clipImpacts";
 import { getClip, loadClips } from "./clipLoader";
 
@@ -434,10 +435,10 @@ const VARIANT_GAIN: Readonly<Record<string, number>> = { z_bite_b: 1.595, z_grab
 const variantGain = (id: string): number => VARIANT_GAIN[id] ?? 1;
 /** When to start a clip whose impact must land at t + `atS`. */
 const landAt = (t: number, atS: number): number => t + Math.max(0, atS - PRE_S);
-/** The Runner's skid: the slide that ends at its ground time (it pitches forward first). */
-const SKID_S = 0.35;
-/** The Brute's knees hit the ground (zombieAnimPlan: knees 0–0.3 s). */
-const BRUTE_KNEE_S = 0.3;
+/** The Runner's skid (the art plan's: from 0.3 s, for 0.3 s; the slide sound starts with it). */
+const SKID_S = RUNNER_SKID_S;
+/** The Brute's knees hit the ground (the art plan's `BRUTE_KNEES_S`). */
+const BRUTE_KNEE_S = BRUTE_KNEES_S;
 /** The Walker's bite lands with its strike picture (+0.06 s); the Runner's slap ends its swipe (+0.08 s). */
 const BITE_AT_S = 0.06;
 const SLAP_AT_S = 0.08;
@@ -571,7 +572,7 @@ export const CUES: Readonly<Record<string, Cue>> = {
   zombie_attack_crawler: { type: "attack", clips: ["z_grab_a", "z_grab_b"], gain: 0.5994, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.5 ? "z_grab_a" : "z_grab_b"; clip(c, o, id, t, opts().rate_(0.9 * jit(0.04)).gain_(variantGain(id)).lp_(3000).offset_(preroll(id))); sub(c, o, t + PRE_S, 90, 0.2, 0.1); } },
   zombie_spit_hit: { type: "attack", clips: ["z_spit_hit"], gain: 0.7026, holdS: hold(0.9), play: (c, o, t) => void clip(c, o, "z_spit_hit", t, opts().rate_(jit(0.04)).dur_(0.9).fade_(0.3)) },
   zombie_fall_walker: { type: "fall", clips: ["z_fall_a", "z_fall_b"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { const id = rnd() < 0.65 ? "z_fall_a" : "z_fall_b"; clip(c, o, id, landAt(t, a.durS), opts().rate_(jit(0.04)).gain_(variantGain(id)).offset_(preroll(id)).dur_(0.7).fade_(0.2)); } },
-  zombie_fall_runner: { type: "fall", clips: ["z_skid"], gain: 0.5915, holdS: (a) => a.durS + 0.2, play: (c, o, t, a) => void clip(c, o, "z_skid", t + Math.max(0, a.durS - SKID_S), opts().rate_(1.1 * jit(0.04)).offset_(preroll("z_skid")).dur_(SKID_S + 0.15).fade_(0.15)) },
+  zombie_fall_runner: { type: "fall", clips: ["z_skid"], gain: 0.5915, holdS: (a) => a.durS + 0.2, play: (c, o, t, a) => void clip(c, o, "z_skid", t + Math.max(0, a.durS - SKID_S), opts().rate_(1.1 * jit(0.04)).offset_(preroll("z_skid")).dur_(SKID_S + 0.15).fade_(0.15)) }, // a.durS = DEATH_S.runner: from RUNNER_SKID_FROM_S
   zombie_fall_crawler: { type: "fall", clips: ["z_fall_a"], gain: 0.4224, holdS: (a) => a.durS + 0.5, play: (c, o, t, a) => void clip(c, o, "z_fall_a", landAt(t, a.durS), opts().rate_(0.85 * jit(0.04)).lp_(1800).offset_(preroll("z_fall_a")).dur_(0.5).fade_(0.2)) },
   zombie_fall_spitter: { type: "fall", clips: ["z_spitter", "z_fall_a"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { clip(c, o, "z_spitter", t, opts().rate_(0.8).gain_(0.5).dur_(0.3).fade_(0.2)); clip(c, o, "z_fall_a", landAt(t, a.durS), opts().rate_(jit(0.04)).offset_(preroll("z_fall_a")).dur_(0.7).fade_(0.2)); } },
   /** The Brute: a knee thud as it drops (0.3 s), the chest hitting the ground at `durS` (BRUTE_DUST_S, with the dust). */

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls = vi.hoisted(() => [] as unknown[][]);
 vi.mock("./placeholderSfx", () => ({ playSfxAt: (...a: unknown[]) => void calls.push(a) }));
 import { ZOMBIE_TYPES } from "@topdown/shared";
-import { BRUTE_DUST_S, DEATH_S } from "../render/zombieAnimPlan";
+import { BRUTE_DUST_S, BRUTE_KNEES_S, DEATH_S, RUNNER_SKID_FROM_S, RUNNER_SKID_S } from "../render/zombieAnimPlan";
 import { attackCueFor, fallCueFor, goreKillSound, gorePieceLandedSound, spitHitSound, zombieAttackSound, zombieDeathSound } from "./animationSoundHooks";
 
 /** Story 9.10b: the animation moments' sounds on 9.4's timings. */
@@ -41,5 +41,10 @@ describe("Story 9.10b: attack, death and acid-hit sounds", () => {
     goreKillSound("shotgun", 9, 9);
     goreKillSound("blast", 9, 9);
     expect(calls).toEqual([["zombie_gore_land", 4, 5], ["zombie_gore_axe", 1, 2], ["zombie_gore_saw", 3, 3]]);
+  });
+
+  it("review N1: the skid and the knees come from the art plan (the Runner's skid ends at its ground time)", () => {
+    expect(RUNNER_SKID_FROM_S + RUNNER_SKID_S).toBeCloseTo(DEATH_S.runner, 6);
+    expect(BRUTE_KNEES_S).toBeLessThan(BRUTE_DUST_S);
   });
 });

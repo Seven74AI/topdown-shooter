@@ -112,6 +112,10 @@ export const DEATH_S: Readonly<Record<ZombieTypeId, number>> = { walker: 0.7, ru
 export const CRUMPLE_BACK_M = 0.22;
 /** The Runner's skid along its run (m, 0.3 → 0.6 s). */
 export const RUNNER_SKID_M = 0.35;
+/** The Runner's skid starts (s after the kill) and lasts (s); the Brute is on its knees (s) (Story 9.10b: the sounds' times). */
+export const RUNNER_SKID_FROM_S = 0.3;
+export const RUNNER_SKID_S = 0.3;
+export const BRUTE_KNEES_S = 0.3;
 /** The Brute's chest hits the ground at this time (s): the fall dust (FX 5) starts there. */
 export const BRUTE_DUST_S = 0.62;
 /** The Bloater's empty skin appears this long after the kill (s), thrown this far downrange (m). */
@@ -149,10 +153,10 @@ export function deathAt(type: ZombieTypeId, t: number, s: AnimSample): boolean {
     case "brute": {
       // pitch: knees, tipping forward along its heading, face down (the Brute: knees first, then like a tree)
       const brute = type === "brute";
-      const kE = brute ? 0.3 : 0.18;
+      const kE = brute ? BRUTE_KNEES_S : 0.18;
       const tE = brute ? 0.65 : 0.45;
       const first = brute ? IX.kneel : IX.buckle;
-      if (!brute && t > 0.3) s.fwd = RUNNER_SKID_M * easeOut((t - 0.3) / 0.3);
+      if (!brute && t > RUNNER_SKID_FROM_S) s.fwd = RUNNER_SKID_M * easeOut((t - RUNNER_SKID_FROM_S) / RUNNER_SKID_S);
       if (t < kE) xfade(s, -1, first, t / kE);
       else if (t < tE) xfade(s, first, IX.fall[type], (t - kE) / (tE - kE));
       else xfade(s, IX.fall[type], IX.down[type], (t - tE) / 0.12);
