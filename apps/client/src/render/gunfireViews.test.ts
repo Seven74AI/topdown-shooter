@@ -107,7 +107,7 @@ describe("Story 9.16: FxView picks its look once per run (9.6 B2)", () => {
       fx.handle({ type: "zombie.killed", zombieId: 3, killerId: "me", x: 10, y: 10, weapon: "pistol" }); // the kill's own 6
       fx.photo!.goreBlood(10, 10, 1, 0, kind, 0.35, gore);
       fx.update(1);
-      return fx.photo!.counts().killDrops;
+      return fx.photo!.counts().killDrops ?? 0;
     };
     expect([drops("saw", true), drops("shotgun", true), drops("blast", true), drops("axe", true)]).toEqual([9, 8, 8, 9]);
     expect([drops("saw", false), drops("shotgun", false), drops("blast", false), drops("axe", false)]).toEqual([9, 6, 8, 6]);
