@@ -57,8 +57,8 @@ shown until the last step, then the overlay + light run in one frame, as on mast
 | 4× | 3.0–7.3 ms | 13–21 ms | 17–45 of 41–84 | 22–48 ms | 221–717 ms | 4.0–8.6 s (headless ~10 fps) |
 
 Before slicing a stage change was one 100–210 ms task at 1× (440–1200 ms at 4×). The stage-4 collapse dust burst (2 s)
-starts in the change frame, which is now light; the swap lands near its end at 1× and after it at 4×. A sliced change is
-pixel-identical to a one-shot bake (stages 2–5). Memory: +10.8 MB (the 2016 × 1344 back buffer, allocated at run start).
+starts in the change frame, which is now light; the swap lands near its end at 1× and after it at 4×. A sliced change matches
+a one-shot bake (stages 2–5; in Chromium ≤ 58 of 7.5 M bytes differ by ≤ 2/255, from the base drawn step by step). Memory: +10.8 MB (the 2016 × 1344 back buffer, allocated at run start).
 
 ## Download and memory
 

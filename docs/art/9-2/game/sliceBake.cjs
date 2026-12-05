@@ -25,8 +25,16 @@ const BASE = process.env.BASE || "http://127.0.0.1:5392";
         const take = !!cv.materials;
         let out = 0;
         if (stage === 4) { sh.applyDecayStage(w, 3, w.decay.variants, 0); w.decay.fireSlots.forEach((f, i) => (out |= w.decay.fires.includes(f) ? 1 << i : 0)); }
+        // re-review R2-L1: the frame time before the change (median of 40), so the hitch after it is measured as extra time
+        const pre = [];
+        await new Promise((res) => { let l = performance.now(); const f = (now) => { pre.push(now - l); l = now; if (pre.length < 41) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+        pre.shift();
+        pre.sort((a, b) => a - b);
+        const baseFrame = pre[20];
         const bakes0 = cv.bakeCount;
         const frames = [];
+        let extraMs = 0;
+        let over100 = 0;
         const t0 = performance.now();
         sh.applyDecayStage(w, stage, w.decay.variants, stage >= 4 ? out : 0);
         let shownAt = -1;
@@ -36,6 +44,7 @@ const BASE = process.env.BASE || "http://127.0.0.1:5392";
         await new Promise((res) => {
           const f = (now) => {
             frames.push(now - last);
+            if (shownAt < 0) { extraMs += Math.max(0, now - last - baseFrame); if (now - last > 100) over100++; }
             last = now;
             if (solidsAt < 0 && cv.bakeCount > bakes0) {
               solidsAt = now - t0;
@@ -49,7 +58,7 @@ const BASE = process.env.BASE || "http://127.0.0.1:5392";
         });
         const sl = Array.from(cv.slicer.sliceMs.slice(0, Math.min(cv.slicer.slices, 256))).sort((a, b) => a - b);
         const q = (f) => +(sl[Math.min(sl.length - 1, Math.floor(sl.length * f))] || 0).toFixed(1);
-        return { stage, take, slices: cv.slicer.slices, sliceMedian: q(0.5), sliceP90: q(0.9), over6: sl.filter((x) => x > 6).length, steps: cv.slicer.stepsRun, maxSliceMs: +cv.slicer.maxSliceMs.toFixed(1), uploadFrameMs: Math.round(cv.bakeMs), changeFrameMs, solidsOnScreenMs: Math.round(solidsAt), groundSwitchMs: Math.round(shownAt), maxFrameMs: Math.round(Math.max(...frames)), frames: frames.length };
+        return { stage, take, slices: cv.slicer.slices, sliceMedian: q(0.5), sliceP90: q(0.9), over6: sl.filter((x) => x > 6).length, steps: cv.slicer.stepsRun, maxSliceMs: +cv.slicer.maxSliceMs.toFixed(1), uploadFrameMs: Math.round(cv.bakeMs), changeFrameMs, solidsOnScreenMs: Math.round(solidsAt), groundSwitchMs: Math.round(shownAt), maxFrameMs: Math.round(Math.max(...frames)), frames: frames.length, baseFrameMs: Math.round(baseFrame), extraMs: Math.round(extraMs), framesOver100: over100 };
       }, stage);
       const load = require("os").loadavg()[0].toFixed(2);
       console.log(JSON.stringify({ rate, ...r, load }));
