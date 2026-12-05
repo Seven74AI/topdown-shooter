@@ -369,4 +369,21 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
     expect(reloadCueFor("machete")).toBe(null);
     expect(playRecordedMate(f.ctx, bus, "no_such_cue", "p1", 0, 1)).toBe(false);
   });
+
+  it("Story 9.10b review M2: a cue's two recordings play equally loud (the second at the page's RB / RA ratio)", async () => {
+    const f = fakeContext();
+    await loadAll();
+    const levels: Record<string, number> = {};
+    for (let i = 0; i < 40 && Object.keys(levels).length < 3; i++) {
+      f.ctx.currentTime += 5;
+      const since = f.nodes.length;
+      playRecorded(f.ctx, bus, "zombie_attack_walker");
+      for (const n of sourcesOf(f.nodes, since)) {
+        const id = n.buffer?.id as string;
+        if (id.startsWith("z_bite")) levels[id] = ((n.to[0] as Node).gain as { value: number }).value; // the clip's own gain
+      }
+      if (levels.z_bite_a && levels.z_bite_b) break;
+    }
+    expect((levels.z_bite_b as number) / (levels.z_bite_a as number)).toBeCloseTo(1.595, 3);
+  });
 });

@@ -426,6 +426,12 @@ const CHIME = [0.15, 784, 0.33, 1046] as const;
 const PRE_S = 0.03;
 /** Buffer seconds to skip so `id`'s impact comes `PRE_S` after its start. */
 const preroll = (id: string): number => Math.max(0, (IMPACT_S[id] ?? 0) - PRE_S);
+/**
+ * Story 9.10b review M2: where a cue picks one of two recordings, the second one's level relative to the first (the R1
+ * page's normalization of each: RB / RA), so both play equally loud.
+ */
+const VARIANT_GAIN: Readonly<Record<string, number>> = { z_bite_b: 1.595, z_grab_b: 1.004, z_fall_b: 1.009 };
+const variantGain = (id: string): number => VARIANT_GAIN[id] ?? 1;
 /** When to start a clip whose impact must land at t + `atS`. */
 const landAt = (t: number, atS: number): number => t + Math.max(0, atS - PRE_S);
 /** The Runner's skid: the slide that ends at its ground time (it pitches forward first). */
@@ -560,11 +566,11 @@ export const CUES: Readonly<Record<string, Cue>> = {
   // Attacks play on the hit (player.damaged from a zombie, any survivor), at the zombie, as its strike picture shows
   // (+0.05–0.06 s); deaths place the body's landing at the animation's ground-hit time, given as `durS`
   // (zombieAnimPlan.DEATH_S / BRUTE_DUST_S, from the hook). Two recordings where repeats matter.
-  zombie_attack_walker: { type: "attack", clips: ["z_bite_a", "z_bite_b", "z_flesh_hit_a"], gain: 0.6566, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.6 ? "z_bite_a" : "z_bite_b"; clip(c, o, id, landAt(t, BITE_AT_S), opts().rate_(jit(0.05)).offset_(preroll(id))); clip(c, o, "z_flesh_hit_a", landAt(t, BITE_AT_S), opts().gain_(0.5).lp_(2500).offset_(preroll("z_flesh_hit_a"))); } },
+  zombie_attack_walker: { type: "attack", clips: ["z_bite_a", "z_bite_b", "z_flesh_hit_a"], gain: 0.6566, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.6 ? "z_bite_a" : "z_bite_b"; clip(c, o, id, landAt(t, BITE_AT_S), opts().rate_(jit(0.05)).gain_(variantGain(id)).offset_(preroll(id))); clip(c, o, "z_flesh_hit_a", landAt(t, BITE_AT_S), opts().gain_(0.5).lp_(2500).offset_(preroll("z_flesh_hit_a"))); } },
   zombie_attack_runner: { type: "attack", clips: ["z_swipe", "z_flesh_hit_a", "z_flesh_hit_b"], gain: 0.4994, holdS: hold(0.5), play: (c, o, t) => { clip(c, o, "z_swipe", t, opts().rate_(1.15 * jit(0.05)).dur_(0.2).fade_(0.05)); const id = rnd() < 0.5 ? "z_flesh_hit_a" : "z_flesh_hit_b"; clip(c, o, id, landAt(t, SLAP_AT_S), opts().rate_(jit(0.05)).offset_(preroll(id))); } },
-  zombie_attack_crawler: { type: "attack", clips: ["z_grab_a", "z_grab_b"], gain: 0.5994, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.5 ? "z_grab_a" : "z_grab_b"; clip(c, o, id, t, opts().rate_(0.9 * jit(0.04)).lp_(3000).offset_(preroll(id))); sub(c, o, t + PRE_S, 90, 0.2, 0.1); } },
+  zombie_attack_crawler: { type: "attack", clips: ["z_grab_a", "z_grab_b"], gain: 0.5994, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.5 ? "z_grab_a" : "z_grab_b"; clip(c, o, id, t, opts().rate_(0.9 * jit(0.04)).gain_(variantGain(id)).lp_(3000).offset_(preroll(id))); sub(c, o, t + PRE_S, 90, 0.2, 0.1); } },
   zombie_spit_hit: { type: "attack", clips: ["z_spit_hit"], gain: 0.7026, holdS: hold(0.9), play: (c, o, t) => void clip(c, o, "z_spit_hit", t, opts().rate_(jit(0.04)).dur_(0.9).fade_(0.3)) },
-  zombie_fall_walker: { type: "fall", clips: ["z_fall_a", "z_fall_b"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { const id = rnd() < 0.65 ? "z_fall_a" : "z_fall_b"; clip(c, o, id, landAt(t, a.durS), opts().rate_(jit(0.04)).offset_(preroll(id)).dur_(0.7).fade_(0.2)); } },
+  zombie_fall_walker: { type: "fall", clips: ["z_fall_a", "z_fall_b"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { const id = rnd() < 0.65 ? "z_fall_a" : "z_fall_b"; clip(c, o, id, landAt(t, a.durS), opts().rate_(jit(0.04)).gain_(variantGain(id)).offset_(preroll(id)).dur_(0.7).fade_(0.2)); } },
   zombie_fall_runner: { type: "fall", clips: ["z_skid"], gain: 0.5915, holdS: (a) => a.durS + 0.2, play: (c, o, t, a) => void clip(c, o, "z_skid", t + Math.max(0, a.durS - SKID_S), opts().rate_(1.1 * jit(0.04)).offset_(preroll("z_skid")).dur_(SKID_S + 0.15).fade_(0.15)) },
   zombie_fall_crawler: { type: "fall", clips: ["z_fall_a"], gain: 0.4224, holdS: (a) => a.durS + 0.5, play: (c, o, t, a) => void clip(c, o, "z_fall_a", landAt(t, a.durS), opts().rate_(0.85 * jit(0.04)).lp_(1800).offset_(preroll("z_fall_a")).dur_(0.5).fade_(0.2)) },
   zombie_fall_spitter: { type: "fall", clips: ["z_spitter", "z_fall_a"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { clip(c, o, "z_spitter", t, opts().rate_(0.8).gain_(0.5).dur_(0.3).fade_(0.2)); clip(c, o, "z_fall_a", landAt(t, a.durS), opts().rate_(jit(0.04)).offset_(preroll("z_fall_a")).dur_(0.7).fade_(0.2)); } },
