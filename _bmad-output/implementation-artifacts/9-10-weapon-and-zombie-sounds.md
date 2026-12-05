@@ -303,3 +303,64 @@ are pure helpers or graph checks that the old code cannot satisfy).
 - **N2** (10b186c): documented: × 1.6 is the R1 page's own walker level (`r1.ts › walkerGain`), what the designer picked.
 - **N3:** unchanged (noted in the spec's online behaviour: the throw sound waits for the server).
 - **Held for the designer** (main session): the 50 % floor, L5 groans in the fog, teammate gun sounds.
+
+### Re-review 1 (narrow: fix commits a9fc270 … 10b186c, head 12f2430), 2026-12-05
+
+Fresh reviewer session, read-only on `12f2430`. **Verdict: APPROVED WITH LOWS.** All 3 mediums are fixed, with no high or
+medium regression. Two fixes bring in new lows (RR1-1, RR1-2), both small; RR1-3 and RR1-4 are minor.
+
+**Fixes checked**
+- **M1 ✓** (`FxView.ts:136-139`, `meleeSound.ts:17-23`): the predicted hit reuses `countInArc` (the Chainsaw's existing
+  prediction: body-overlap sector + `meleeLineClear`) on the drawn world. Exploit tries: (a) no double sound: the gate
+  plays once per swing, and a late server `zombie.hit` finds `pending === ""`; (b) mis-feedback: the server rewinds melee
+  to the shooter's view (`combat/melee.ts` uses `rewind`), so the mirror ≈ what the server tests; at 150 ms RTT while kiting,
+  wrong calls only at the arc edge or when a teammate kills the zombie in between: acceptable (it's only the sound);
+  (c) a late server hit for swing N landing in the same frame as swing N+1 marks N+1 as a hit (a ~16 ms window): negligible.
+- **M2 ✓** (`GameScene.ts:2542-2545`, `listenerEar.ts`): the ear is my survivor while alive / downed, the camera centre
+  when out, aboard or in a shot; set once per frame after the camera, `clearListener` only when the block didn't run.
+  Downed → out → spectate → revive → shot: one source of truth, jumps happen with the camera (one-shots aren't moved; the
+  alarm loop is smoothed). Every frame with my player and its view gets a listener; with no view yet (first join frame)
+  cues play unattenuated for that frame: fine.
+- **M3 ✓ with RR1-1** (`recordedSfx.ts reloadOne`): Chromium: rifle reload scheduled +1.368 s after the event (2.5 − 1.13
+  ✓). Unit test checks every weapon ends at `reloadS`.
+- **L1 ✓ with RR1-2**: `stopVoices` fades the cue's own gain node, so a reload only *scheduled* (a late start) is
+  silenced too (its source later plays into a gain held at 0) and its slot is freed. Online my `weapon.swap_started`
+  comes on arrival (`NetSimHost.isOwnWeaponState`).
+- **L2 ✓** (own `blast` pool, test). **L3 ✓** (`eventSoundAt`: survivor / event place, reused object). **L4 ✓**
+  (`setCarAlarmAt`: two `setTargetAtTime` per frame, no JS allocation; stop paths unchanged; the distance gain is dropped
+  with the loop). **N1 ✓** builder is re-entrancy safe: `clip()` reads every field before any call that could call `opts()`,
+  and argument order puts `street()` before `opts()`; the reset is tested. **N2 ✓** documented.
+
+**New findings**
+
+**RR1-1 (low). A longer clip cut at `reloadS` loses its last ("ready") sound** (`recordedSfx.ts` `reloadOne`:
+`dur = min(len, durS)` from the clip start). Measured in 50 ms peaks: `w_smg_reload` (2.0 s) has its loudest transient,
+the charging-handle slap, at ~1.85 s (peak 0.80). Cut at 1.6 s it's gone, so the SMG reload ends on silence, the
+opposite of the fix's own comment ("its last sound is the moment the weapon is ready"). The Pistol (1.4 s, clicks at
+0.05-0.1 and 0.7-0.8 s) survives at 1.0 s, but a Training-shortened reload (`trainedReloadS`) would cut its second click
+too. Minimal fix: for a longer clip, skip its head instead of its tail (`offset = len − durS`, play to the end), so the
+last sound still lands at `reloadS`.
+
+**RR1-2 (low; my L1 was too broad). Going down or out does not cancel a reload in the sim.** `tryFire` counts
+`reloadTicks` down before the status check (`combat/firing.ts:155-163`) and runs for every player
+(`firing.ts:413-416`), so a downed / out survivor's reload still completes with `weapon.reloaded`. `holdPlayer`
+(`player/hold.ts:41`) is the disconnect hold, not death. The new `reloadEarAlive` stop (`GameScene.ts:2547-2549`) silences
+a reload that still finishes, and `reloadRecorded` (still true) drops the `weapon_reloaded` click too: the reload
+completes in silence. Minimal fix: drop the leaving-alive stop and keep only the swap stop.
+
+**RR1-3 (low / designer). A late-start reload is silent at first:** rifle 1.37 s, AR ~0.6 s, flame ~1.8 s of silence after
+the mag runs dry, because `reloadRecorded` also skips the `weapon_reload_start` click. Optional: play the start click when
+the clip starts ≥ 0.3 s late. (AR art keys: the mag drops at 0.1 s.)
+
+**RR1-4 (nit).** Two per-play literals remain (the `boss_charge_scrape` step array + `forEach` closure,
+`recordedSfx.ts:413`; the chime's `[[0.15, 784], [0.33, 1046]]`, `:450`), despite N1's "no step arrays". Also the car
+alarm loop now has no 50 % floor while the other event cues do: decide it together with the designer's floor answer.
+
+**E8-A3:** M1 `countInArc` = `zombiesInArc` with `meleeLineClear` (`meleeFx.ts:28-41`) ✓; M2 `earOnMySurvivor` call site
+after `centerOn` ✓; M3 Chromium +1.368 s ✓; "cut at the ready sound" ✗ for the SMG (RR1-1); L1 "going down or out
+cancels my reload" ✗ vs the sim (RR1-2); swap ✓; L2/L3/L4/N1 diffs and tests ✓; N1 "no step arrays" partly ✗ (RR1-4).
+
+**Runs:** touched tests: audio/*, meleeSound, gunfireViews, eventMarkers, listenerEar, ambientViews, bossCue, audioClips,
+noEagerAudio: 17 files, 98 tests ✓. Chromium (own Vite on 5791): rifle late start probed. **Not verified:** by ear (I
+can't hear); online / spectating behaviour, which I checked by reading the code; that the gain of a cancelled *scheduled* reload stays at 0 in a real
+browser (code + unit test only).
