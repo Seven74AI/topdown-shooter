@@ -147,3 +147,127 @@ Builder cloud session (Claude Code), 2026-12-05, stacked on story-9-8.
   hammer blow in the sim); the Chainsaw start plays when I swap to it.
 - Shared files with the art session: `ZombieView.ts` (cue lines and the windup branch only), `FxView.ts` (sound lines only),
   `GameScene.ts` (sound lines + the hook calls).
+
+## Senior Developer Review (AI)
+
+Reviewer: fresh cloud session (one checker: Acceptance Auditor + Edge Case Hunter), 2026-12-05. Scope: what 9.10 adds
+(`git diff origin/master...origin/story-9-10`; #67 merged at 11:59, so the base is master). Tree reviewed: PR #70 head
+`2e2d9f9` (= cb543f5 + master merged), local, nothing pushed but this file.
+
+**Verdict: CHANGES REQUESTED** (3 medium, 5 low, 3 nits). The recordings, mapping, voice limiter, fallback, loops and
+budget are sound; the mediums are about what the player hears online, while spectating, and at the end of a reload.
+
+### Findings
+
+**M1. The Machete / Fire Axe hit clip never plays online** (`render/meleeSound.ts:9-40`, `FxView.ts:165,248,467`).
+`MeleeSoundGate` needs my `zombie.hit` in the same frame as my `melee.swung`. Online my swing is the local immediate event
+(`sim/NetSimHost.ts:946-956`: no hits on it) and my server `zombie.hit` is drained when the render tick reaches it (RTT +
+interpolation later; `NetSimHost.ts:174-177`); `flush()` runs every frame, so the swing always sounds and the late hit finds
+`pending === ""`. Offline it works (Chromium, `?loadout=machete`: 12 × `w_machete_hit`, 0 swings; Fire Axe 7 swing + 7 hit
+clips = 7 `weapon_axe_hit`). AC 1 ("played alone on a hit") fails in online play. Minimal fix: predict the hit locally in
+`NetSimHost.localAttack` (any mirror zombie inside `arcDeg` / `rangeM` from the predicted position, the same test the
+sim uses) and pass it to the gate, or hold the pending swing until my server hit arrives, capped (~250 ms); add a NetSimHost
+test.
+
+**M2. While out (spectating), the listener is my body, not the camera** (`scenes/GameScene.ts:2491-2494` vs `2531-2535`).
+`setListener` takes `host.world.players.get(localId)`; when out, the camera follows `spectateTarget` (and during the
+extraction cinematic the director's shot). The zombie cues are still gated to the camera's view (`ShriekCues`, the
+gurgle, the swell, the bursts), but their volume and pan come from my corpse: spectating a teammate more than 24 m away,
+every zombie cue on screen is silent, and the pan is from the wrong point. Minimal fix: after the camera is placed, call
+`setListener(camX, camY)` (the spectated survivor / shot centre); keep my survivor when alive or downed.
+
+**M3. Reloads don't last the weapon's `reloadS`** (AC 1; `audio/recordedSfx.ts:258-261, 282-291`; `FxView.ts:173-183`).
+`reloadOne` ignores `a.durS` (it only sets the voice hold); the clips are Pistol 1.40 s (reload 1.0), SMG 2.00 (1.6),
+Hunting Rifle 1.13 (2.5), AR 1.39 (2.0), Flamethrower 1.22 (3.0) (`clips/clips.json`). The pistol / SMG sound runs into
+the next shots; the rifle / AR / flame sound stops 0.6-1.8 s before the gun is ready, and `reloadRecorded` drops the
+"reloaded" click, so nothing tells the ear when the weapon is ready. The completion note "recorded reload over the
+event's `reloadS`" holds only for the Shotgun / Grenade Launcher (`perRound`). The art session's timing
+(`audio-decisions.md`: reloads last exactly `reloadS`) is the target. Minimal fix: place each one-clip reload so it ends at
+`durS` (start at `t + max(0, durS - len)`, or cut it with `dur = min(len, durS)`), or keep the `weapon_reloaded` click at
+the end when the clip is shorter; add a test per weapon.
+
+**L1. A cancelled reload keeps sounding** (`combat/firing.ts:141` swap cancels it, `player/hold.ts:41` out / hold resets
+it). Nothing stops the reload voice: after a swap, going down or out, the Pistol / SMG reload keeps playing for up to
+1.4-2.0 s. Chromium: Hunting Rifle reload, swap at ~0.5 s, the clip ran to its end. Fix: on my `weapon.swap_started` (and
+when my status leaves "alive"), fade the `reload` pool (a `stopVoices("reload")` in recordedSfx).
+
+**L2. Blasts share the `throw` pool with my throws** (`recordedSfx.ts:75, 233-238`). `fx_explosion` is type "throw" (limit
+2) at its positional volume, but my throws / smash are priority 1. With my molotov throw + smash (or two throws) holding
+both slots, a blast 6 m away (priority ~0.75) is skipped, and `playRecorded` returns true, so no fallback plays either
+(`placeholderSfx.ts:544-547`). A grenade going off silently is a gameplay cue lost. Fix: give blasts their own type
+(limit 2) or priority 1.
+
+**L3. Crate landing and the survivor's thank-you aren't positional** (`GameScene.ts:2408-2410`). `event.phase_changed` has
+no x / y, so these go through `playSfx` at full volume with no pan (AC 5: world-event cues positional). Fix: take the
+position from `world.special` (the active event / crate), or record it as intended (the thank-you is "my" reward).
+
+**L4. The car alarm loop has no positional volume** (`EventView.ts:276-281`, `placeholderSfx.ts:1019-1025`): constant gain,
+pan from the camera view (unchanged from 6.8). AC 5 lists world events. Fix: drive its gain from `positionalGain` and its
+pan from `positionalPan` each frame (`setCarAlarmPan` already runs per frame).
+
+**L5. Walkers / crawlers groan only when fog-visible** (`ZombieView.ts:393`, `vis > 0`). The story's goal is "fight by
+ear in the dark", yet a walker beyond the fog edge is silent (the Brute wind-up and the Spitter gurgle do play in the fog).
+Designer call: keep (less noise) or let groans play in the fog (the voice limit already caps them).
+
+**N1. Small per-sound allocations** (`recordedSfx.ts`): option object literals in every `clip()` call (≈12 per second
+with the SMG), an array literal inside `boss_rumble`'s step loop (`[0, 0.9, …][i]`, 6 per warning), template strings for
+the survivor ids. Bounded and tiny next to the nodes, but AC 6 says "nodes only per played sound". Hoist the constants.
+
+**N2. `zombie_walker_groan` gain is `0.3062 * 1.6`** (`recordedSfx.ts:298`): every other cue is exactly the page's
+normalization × 3.6; this extra ×1.6 (+4 dB) is undocumented. Say why (positional attenuation?) or drop it. The three
+survivor voices share the man's gain (0.6037; woman −0.2 dB, child −0.6 dB on the page): negligible.
+
+**N3. Online, the throw sounds wait for the server's `consumable.used`** (`FxView.ts:183-189`; drained at the render tick,
+~RTT + interpolation after pressing E). Acceptable (the clips have a 0.3-0.55 s swoosh offset), noted.
+
+### Judgement calls in the story
+
+- **Flame reloads RA:** no conflict (round 1 "find better" was about the flame loops; round 2 picked RC loops only).
+- **50 % floor for the Behemoth and events** (`TEAM_CUE_MIN_VOLUME`, `GameScene.ts:2759`): not a designer pick, and it
+  contradicts AC 5's literal "silent at 24 m". Before 9.10 these cues played at full volume everywhere, so the floor is a
+  softening, not a loss. **Ask the designer** (recommend keeping it: team warnings).
+- **Teammate guns 2 each:** teammates' guns make no sound at all (only mine, `FxView.ts:151,236`, unchanged). The AC's
+  limit assumes they sound; that is new scope. **Designer decision / deferred-work**, not a 9.10 blocker.
+- **Brute hit whenever WINDUP ends:** matches the picks ("hammer blow when it leaves WINDUP"). Verified: the sim always
+  resolves the swing when the windup ends (`zombies/zombieAi.ts › resolveSwing`, hit or miss), so the blow sounds even on
+  a miss (a ground thud): fine. A Brute killed mid-windup plays no hit (slot not drawn), fine.
+- **Chainsaw start on swap:** matches AC 1. Chromium: swap to the Chainsaw → `w_chainsaw_start` ×1.
+
+### E8-A3 (claims checked)
+
+| Claim | Evidence |
+|---|---|
+| Every pick maps to its clip (RA idx 0, RB idx 1; RC/RD = slot2 0/1; RE = slot3 0) | `tools/audio/clips.py` rows vs `audio-decisions.md` rounds 1-2 and `r1sounds.ts:10`; row by row: Pistol fire RB / reload RA, SMG fire RA / reload RA, Rifle RB/RB, Machete swing A+B / hit RA, Shotgun RB/RB, AR RB/RA, Axe RB/RB, Chainsaw RB/RB, flames RC, GL RB/RA, grenade throw RB, blast RA, molotov throw RA, smash A+B, walker A+B, runner A+B, crawler RC, spitter RA, swell RA, bloater blast RB (+RA alt 25 %), Brute roar RC (+RB alt 25 %), wind-up RC, Behemoth arrival / charge / throw / enrage RC, slam RD (`b_roar_d`, `b_slam_d`, `b_crack_d`), car alarm A+B, stampede RC (+RA alt), gas / flare / power RA, crate RC, voices man RC / woman RD / child RE ✓ |
+| Levels = page normalization × 0.9 / 0.25 | `levels-r1.json`: RB:pistol_fire 0.2523 × 3.6 = 0.9084 ✓; RC:brute_windup 0.2942 × 3.6 = 1.0591 ✓; RA:machete_hit 1.0476 ✓; walker: see N2 |
+| Machete hit alone on a hit | offline ✓ (Chromium); online ✗ (M1) |
+| Molotov swoosh after the flick | `weapon_molotov_throw` plays `w_machete_swing_b` at +0.55 s ✓ (`recordedSfx.ts:234`) |
+| Shotgun once per shell (6), GL per round (4) | Chromium: `w_shotgun_reload` ×6, `w_gl_reload` ×4 per reload ✓ |
+| Reloads last `reloadS` | ✗ for one-clip reloads (M3) |
+| Car alarm A / B per car | `EventView.ts:279` `a.startTick` → `variant % 2`; Chromium: variant 4 → `e_car_alarm_a`, 5 → `e_car_alarm_b` ✓ |
+| One voice per survivor (call = thanks) | injected `event.triggered` survivor `startTick 7` → `v_help_woman`, then SAVED → `v_thanks_woman` ✓ |
+| Brute wind-up from balance, hit on leaving WINDUP | `ZombieView.ts:404` `zombies.types.brute.windupS` (0.5), `:413` hit on the falling edge ✓ |
+| Behemoth telegraphs from the event / balance | `GameScene.ts:2036` `(hitTick − startTick) / TICK_RATE_HZ`, warning `boss.warningS`; injected warning + telegraph kinds 1/2/3 → rumble + 6 steps + roar; `b_roar_d`; steps + roar; growl + crack + whoosh ✓ |
+| Positional rule (2 m / 24 m / ^1.6 / 12 m / ±0.85) | in-page: gain at 1 m = 1, 13 m = 0.330 (= 0.5^1.6), 24 m = 0; pan +6 m = 0.5, −30 m = −0.85 ✓ |
+| Voice limits, nearer steals, farther skipped, 80 ms | `recordedSfx.ts:93-135` + unit test; Chromium `?stress=150&stressfire=1&loadout=smg` 15 s: 180 played / 215 skipped / 43 stolen, live sources max 36, back to 29 ✓ (bounded) |
+| Loops start / stop | Chromium: Flamethrower held → `w_flame` 1 live, released → 0; swap to Chainsaw → start; saw → `w_chainsaw` 1 live, released → 0; scene shutdown stops rev / flame (`GameScene.ts:1053,1086`), alarm (`EventView.ts:423`) — unchanged paths ✓ |
+| Fallback while clips are missing; walker / crawler silent | `recordedSfx.test.ts` "fallback", `placeholderSfx.ts` `RECORDED_ONLY` + `case` break ✓ (acceptable: they were silent before) |
+| TODO hooks inert, clearly named | `animationSoundHooks.ts`: bodies only record into `lastHookCall`; called from `GameScene.ts:2329-2330`; `gorePieceLandedSound` not called ✓ |
+| Clips load after the game starts | `loadRecordedSfx` in `context()`; only GameScene / HudScene / FxView / DustView call audio ✓; Chromium: 65 / 65 ready |
+| Budget 1,645 KB ≤ 3 MB | `clips.json` sum 1,684,429 B ✓ (`audioClips.test.ts`) |
+| d6dc20d keeps voteHidesHud meaningful | Chromium: the ready signal fires after 454 ms with 542 HUD objects / keep 8; 2.5 s later still 542 / 8 → no object is built after it; asserts unchanged ✓ |
+
+### Runs
+
+- `npm run gate:fast` (VITEST_MAX_WORKERS=3): typecheck ✓, lint ✓, unit 5868 passed / 58 skipped, release:check ✓ (exit 0).
+- `vitest run` voteHidesHud, audioClips, noEagerAudio, `apps/client/src/audio`, meleeSound, bossCue: 14 files, 54 tests ✓.
+- Chromium (own Vite on 5791): all 11 weapons via `?stress=40&stressfire=1&loadout=…`; 150 walkers + SMG; specials via the
+  shared spawn cheat; events and Behemoth cues by injected sim events (forced events only trigger next wave). Sources and
+  live counts read by patching `AudioBufferSourceNode.start`.
+
+### Not verified
+
+- **I can't hear**: levels, mix over the music, clipping, the feel of 15 ms steals in a big horde, and whether the reload
+  peaks reach the v1 targets are unverified by ear.
+- Online play (M1, N3 by code), spectating (M2 by code), hidden-tab suspend (`loop.sleep()` doesn't fire
+  `visibilitychange`, so 9.8a's suspend wasn't exercised), real phones / iOS.
+- The real event flow (car alarm armed → ALARM → loop) end to end; only the loop variants and the cue routing were probed.
