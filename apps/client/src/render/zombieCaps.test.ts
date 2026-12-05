@@ -4,7 +4,7 @@ import { DOWNTOWN_MAP, createWorld, loadBalance, spawnZombie } from "@topdown/sh
 const opts = vi.hoisted(() => ({ lowFx: false }));
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1 } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
-vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {} }));
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {}, playSfxAt: () => {}, playWeaponReload: () => false }));
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => opts }));
 
 import { CAP_EVERY_FRAMES, ZombieView } from "./ZombieView";
