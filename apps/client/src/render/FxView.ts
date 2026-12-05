@@ -2,6 +2,7 @@ import type * as Phaser from "phaser";
 import { ZOMBIE_POOL_CAPACITY, buildingStats, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
 import { playSfx } from "../audio/placeholderSfx";
 import type { ZombieView } from "./ZombieView";
+import { GAME_MUZZLE_R, MUZZLE_R } from "./city/survivorPose";
 import { blastLengthFor, fireSfxFor, muzzleScaleFor, swingLookFor, swingSfxFor } from "./weaponLook";
 import { ChainsawCutFx, SPARK_BLOOD, SPARK_STEEL, SawClock, SparkPool } from "./meleeFx";
 import { fxAtlasReady } from "./fx/fxAtlases";
@@ -135,11 +136,13 @@ export class FxView {
         this.debris(e.buildingId, e.buildingType, e.gx, e.gy, e.rot);
         playSfx("zombie_hit"); // placeholder thud until Story 9's sounds
         break;
-      case "weapon.fired":
-        this.muzzle(e.x, e.y, muzzleScaleFor(e.weapon)); // Story 5.3: flash size and sound by weapon
-        if (blastLengthFor(e.weapon) > 0) this.blast(e.x, e.y, e.dirX, e.dirY, e.weapon);
+      case "weapon.fired": {
+        const ahead = this.muzzleAheadM(e.weapon); // Story 9.3 (MF-A): at the drawn muzzle
+        this.muzzle(e.x + e.dirX * ahead, e.y + e.dirY * ahead, muzzleScaleFor(e.weapon)); // Story 5.3: flash size and sound by weapon
+        if (blastLengthFor(e.weapon) > 0) this.blast(e.x + e.dirX * ahead, e.y + e.dirY * ahead, e.dirX, e.dirY, e.weapon);
         if (e.playerId === this.localPlayerId) playSfx(fireSfxFor(e.weapon));
         break;
+      }
       case "turret.fired": // Story 3.6 (online the host put the muzzle at its building; NaN = no building)
         if (Number.isFinite(e.x) && Number.isFinite(e.y)) {
           this.muzzle(e.x, e.y);
@@ -201,10 +204,12 @@ export class FxView {
         p.destroyed(e.buildingId, e.buildingType, e.gx, e.gy, e.rot);
         playSfx("zombie_hit");
         return true;
-      case "weapon.fired":
-        p.fired(e.x, e.y, e.dirX, e.dirY, e.weapon, muzzleScaleFor(e.weapon)); // SG-G: the shotgun's bloom replaces flash + cone
+      case "weapon.fired": {
+        const ahead = this.muzzleAheadM(e.weapon); // Story 9.3 (MF-A): flash, light and smoke at the drawn muzzle
+        p.fired(e.x + e.dirX * ahead, e.y + e.dirY * ahead, e.dirX, e.dirY, e.weapon, muzzleScaleFor(e.weapon)); // SG-G: the shotgun's bloom replaces flash + cone
         if (e.playerId === this.localPlayerId) playSfx(fireSfxFor(e.weapon));
         return true;
+      }
       case "turret.fired":
         if (Number.isFinite(e.x) && Number.isFinite(e.y)) {
           p.turret(e.x, e.y, e.dirX, e.dirY);
@@ -256,6 +261,16 @@ export class FxView {
     this.scene.tweens.killTweensOf(s);
     s.setPosition(x, y).setAlpha(0.85).setVisible(true);
     this.scene.tweens.add({ targets: s, alpha: 0, duration: SPLAT_FADE_MS, onComplete: () => s.setVisible(false) });
+  }
+
+  /**
+   * Story 9.3 (MF-A, designer 2026-12-05): how far ahead of the sim's shot point (radius + 0.1 m = 1.25 r) the held
+   * weapon's drawn muzzle is (m). Visual only: the shot itself keeps the sim's origin.
+   */
+  private muzzleAheadM(weapon: string): number {
+    const m = MUZZLE_R[weapon];
+    const r = this.balance?.player.radiusM ?? 0;
+    return m === undefined ? 0 : (m - GAME_MUZZLE_R) * r;
   }
 
   private take(pool: Phaser.GameObjects.Arc[], radius: number, color: number, depth: number): Phaser.GameObjects.Arc {

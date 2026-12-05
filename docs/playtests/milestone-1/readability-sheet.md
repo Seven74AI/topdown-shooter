@@ -542,3 +542,43 @@ Player:
 
 ## 183: in a blackout, where are the acid and the gas? (Story 9.19: the acid's net and the gas's rim above the darkness)
 ![183](../../art/9-19/blackout-acid-gas.png)
+
+## 310: which teammate carries what? (Story 9.3, SP-A / PS-A / LG-A / WA-A: Pistol in two hands arms out; Assault Rifle shouldered, torso bladed; Shotgun; Chainsaw at the hip; Fire Axe cocked at the guard)
+![310](../../art/9-3/game/9-3-844x390-roles.png)
+![310 small phone](../../art/9-3/game/9-3-568x320-roles.png)
+
+## 311: who is reloading? (Story 9.3: weapon canted, the head down at the hands, the support hand at the pouch with a magazine / shell; lasts exactly the reload time)
+![311](../../art/9-3/game/9-3-844x390-reload.png)
+![311 small phone](../../art/9-3/game/9-3-568x320-reload.png)
+
+## 312: who needs help? (Story 9.3, DN-A: sitting slumped, knees up, a hand on the wound, the other arm waving on the ring's beat; the weapon on the ground)
+![312](../../art/9-3/game/9-3-844x390-downed.png)
+![312 small phone](../../art/9-3/game/9-3-568x320-downed.png)
+
+## 313: who is running out of time? (Story 9.3, DN-A: the last 5 s, the waving arm has fallen to the lap)
+![313](../../art/9-3/game/9-3-844x390-downed-late.png)
+![313 small phone](../../art/9-3/game/9-3-568x320-downed-late.png)
+
+## 314: is someone being helped? (Story 9.3, Q6: the downed survivor reaches toward the reviver, left or right)
+![314](../../art/9-3/game/9-3-844x390-revive.png)
+![314 small phone](../../art/9-3/game/9-3-568x320-revive.png)
+
+## 315: who is swinging, and how far round? (Story 9.3: machete strike and follow-through, the free hand up)
+![315](../../art/9-3/game/9-3-844x390-swing.png)
+![315 small phone](../../art/9-3/game/9-3-568x320-swing.png)
+
+## 316: who is burning a flame, and who is changing the tank? (Story 9.3: the head turned from the heat; the hand over the shoulder on the tank valve)
+![316](../../art/9-3/game/9-3-844x390-flame.png)
+![316 small phone](../../art/9-3/game/9-3-568x320-flame.png)
+
+## 317: who is moving? (Story 9.3, WK-B: two shoes stepping toward the travel direction, the shoulders rolling)
+![317](../../art/9-3/game/9-3-844x390-walk.png)
+![317 small phone](../../art/9-3/game/9-3-568x320-walk.png)
+
+## 318: where is the shot coming from? (Story 9.3, MF-A / Q7: the flash and its light at the end of the barrel, over the survivor)
+![318](../../art/9-3/game/9-3-844x390-muzzle.png)
+![318 small phone](../../art/9-3/game/9-3-568x320-muzzle.png)
+
+## 319: does each look still read as its player? (Story 9.3, BK-A: four looks, each posed with its weapon; slot colour only on the ring)
+![319](../../art/9-3/game/9-3-844x390-looks.png)
+![319 small phone](../../art/9-3/game/9-3-568x320-looks.png)
