@@ -1,0 +1,167 @@
+{
+ "drone_rust": {
+  "file": "clips/drone_rust.mp3",
+  "id": 799333,
+  "name": "Ambient Drone - dgjk--j-l-u-k--d by CVLTIV8R.wav",
+  "author": "CVLTIV8R",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/CVLTIV8R/sounds/799333/",
+  "dur": 16.0,
+  "what": "MU1 base drone",
+  "bytes": 160698
+ },
+ "cymbal_drone": {
+  "file": "clips/cymbal_drone.mp3",
+  "id": 372202,
+  "name": "drone6_bowed_cymbal1.wav",
+  "author": "decembered",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/decembered/sounds/372202/",
+  "dur": 8.0,
+  "what": "MU1/MU2 bowed-metal swell",
+  "bytes": 64618
+ },
+ "metal_med": {
+  "file": "clips/metal_med.mp3",
+  "id": 337838,
+  "name": "med-metal-hit-02.wav",
+  "author": "newagesoup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/newagesoup/sounds/337838/",
+  "dur": 2.0,
+  "what": "MU1 metal hit",
+  "bytes": 16553
+ },
+ "metal_small": {
+  "file": "clips/metal_small.mp3",
+  "id": 337875,
+  "name": "small-metal-hit-12.wav",
+  "author": "newagesoup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/newagesoup/sounds/337875/",
+  "dur": 1.5,
+  "what": "MU1 small metal hit",
+  "bytes": 12582
+ },
+ "anvil": {
+  "file": "clips/anvil.mp3",
+  "id": 270588,
+  "name": "Anvil Hit 2",
+  "author": "michorvath",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/michorvath/sounds/270588/",
+  "dur": 0.95,
+  "what": "MU1 anvil accent",
+  "bytes": 8194
+ },
+ "drum_big": {
+  "file": "clips/drum_big.mp3",
+  "id": 139507,
+  "name": "Drum Hit 3.wav",
+  "author": "robertmcdonald",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/robertmcdonald/sounds/139507/",
+  "dur": 1.5,
+  "what": "MU1/MU3 big drum",
+  "bytes": 12582
+ },
+ "oil_drum": {
+  "file": "clips/oil_drum.mp3",
+  "id": 506274,
+  "name": "Percussion on an Old Empty Oil Drum",
+  "author": "f-r-a-g-i-l-e",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/f-r-a-g-i-l-e/sounds/506274/",
+  "dur": 0.8,
+  "what": "MU1 oil-drum hit",
+  "bytes": 6940
+ },
+ "drum_hit2": {
+  "file": "clips/drum_hit2.mp3",
+  "id": 139506,
+  "name": "Drum Hit 2.wav",
+  "author": "robertmcdonald",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/robertmcdonald/sounds/139506/",
+  "dur": 1.2,
+  "what": "MU2 kick",
+  "bytes": 10075
+ },
+ "timp_massive": {
+  "file": "clips/timp_massive.mp3",
+  "id": 573255,
+  "name": "Massive Timpani 5.wav",
+  "author": "Sorinious_Genious",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Sorinious_Genious/sounds/573255/",
+  "dur": 4.0,
+  "what": "MU3 boss timpani",
+  "bytes": 32644
+ },
+ "timp_dark": {
+  "file": "clips/timp_dark.mp3",
+  "id": 573245,
+  "name": "Dark Timpani 1.wav",
+  "author": "Sorinious_Genious",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Sorinious_Genious/sounds/573245/",
+  "dur": 3.5,
+  "what": "MU3 timpani",
+  "bytes": 28465
+ },
+ "cello": {
+  "file": "clips/cello.mp3",
+  "id": 329777,
+  "name": "Cello_mono.wav",
+  "author": "speedyrce",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/speedyrce/sounds/329777/",
+  "dur": 4.17,
+  "what": "MU3 strings (pitched in code)",
+  "bytes": 33898
+ },
+ "choir_dark": {
+  "file": "clips/choir_dark.mp3",
+  "id": 413713,
+  "name": "Voice Choir OOOH.wav",
+  "author": "Uzbazur",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Uzbazur/sounds/413713/",
+  "dur": 8.0,
+  "what": "MU3 dark male choir",
+  "bytes": 64618
+ },
+ "choir_short": {
+  "file": "clips/choir_short.mp3",
+  "id": 444491,
+  "name": "Short Choir",
+  "author": "Breviceps",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Breviceps/sounds/444491/",
+  "dur": 2.32,
+  "what": "MU3 short choir",
+  "bytes": 19061
+ },
+ "rev_cymbal": {
+  "file": "clips/rev_cymbal.mp3",
+  "id": 240712,
+  "name": "Reverse Mapex Ride.mp3",
+  "author": "MarcusGraham325",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/MarcusGraham325/sounds/240712/",
+  "dur": 4.01,
+  "what": "transitions: reverse cymbal swell",
+  "bytes": 32644
+ },
+ "hit_dark": {
+  "file": "clips/hit_dark.mp3",
+  "id": 701308,
+  "name": "Hit reverb (dark)",
+  "author": "xkeril",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/xkeril/sounds/701308/",
+  "dur": 4.6,
+  "what": "boss entrance: dark cinematic hit",
+  "bytes": 37451
+ }
+}
