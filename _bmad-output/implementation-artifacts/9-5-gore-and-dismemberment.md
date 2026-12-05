@@ -146,7 +146,20 @@ Claude (builder session for 9.4 + 9.5).
 
 ### Completion Notes List
 
-(at hand-back)
+- Story file written by hand from the page code and the real code (the content `gds-create-story` asks for); accepted by
+  the main session (2026-12-05) without a re-run. Contains 9.4 with its review fixes (merged from `story-9-4`; L1, L2,
+  N1 ported into this story's rewritten death view).
+- AC 2–5 built as picked; DC-200 with the measured reason (B7). Stills `docs/art/9-5/readability/326–329` checked in the
+  browser (real kills with the weapon named, zombies walking toward the survivor first).
+- AC 4 perf: `docs/perf/epic-9-fx.md` › Story 9.5 (within 2 FPS of master in every row with DC-200; p95 within one
+  16.7 ms frame step; the +1 ms bar can't be resolved on software GL).
+- Bake (the 9.13 way, `docs/perf/epic-9-fx.md` › "Stories 9.4 / 9.5"): pump 5.4 ms (3.1–5.8) at 1×, 17.0 ms at 4×
+  (master 3.9 / 15.0); one landing 3.1 ms; GPU sheets 31.0 MB (+7.3 MB on master's 23.7 for 9.4 + 9.5, measured in the
+  browser); kept CPU pixels 12.1 MB; first load 5.24 MB (unchanged); whole bake 12.9 s at 1× under `?stress=150`.
+- Tests: `zombieGore.test.ts` (11), `fxPartsStill.test.ts` (2), `zombieDeath.test.ts`, `zombieAnimPlan.test.ts`,
+  `city/zombieAnimArt.raster.test.ts` (all 161 pictures inside their frames), `gunfireViews.test.ts`, `settingsRows.test.ts`.
+- Not verified: a real phone / GPU; online in a browser (nameless consumable / hazard kills read from code: B1); the
+  wave's end clearing the blood in the browser (unit test only).
 
 ### File List
 
