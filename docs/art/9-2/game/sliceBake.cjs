@@ -1,7 +1,7 @@
 // Story 9.2 review M3: the sliced stage bake in a dev build. Forces each stage change 1→2→3→4→5 (shared
 // applyDecayStage, as a build start does) and records, per change: the slices, the longest slice (steps + raster),
 // the whole switch (change → new tile shown), the frames in it, the longest frame (incl. the final overlay + light),
-// and the longest frame in the 2 s after the change (the stage-4 collapse dust burst plays in it).
+// (re-review: the upload frame alone; the change → on screen time = switchMs), and the longest frame in the 2 s after the change (the stage-4 collapse dust burst plays in it).
 //   BASE=http://127.0.0.1:5392 NODE_PATH=$(npm root -g) node docs/art/9-2/game/sliceBake.cjs
 const { chromium } = require("playwright");
 const BASE = process.env.BASE || "http://127.0.0.1:5392";
@@ -30,12 +30,18 @@ const BASE = process.env.BASE || "http://127.0.0.1:5392";
         const t0 = performance.now();
         sh.applyDecayStage(w, stage, w.decay.variants, stage >= 4 ? out : 0);
         let shownAt = -1;
+        let solidsAt = -1;
+        let changeFrameMs = -1;
         let last = t0;
         await new Promise((res) => {
           const f = (now) => {
             frames.push(now - last);
             last = now;
-            if (shownAt < 0 && cv.bakeCount > bakes0 && !cv.slicer.active) shownAt = now - t0;
+            if (solidsAt < 0 && cv.bakeCount > bakes0) {
+              solidsAt = now - t0;
+              changeFrameMs = Math.round(cv.bakeMs); // the change frame's work (old base + new overlay + light + upload)
+            }
+            if (shownAt < 0 && cv.bakeCount > bakes0 + 1 && !cv.slicer.active) shownAt = now - t0;
             if (now - t0 < 2000 || shownAt < 0) requestAnimationFrame(f);
             else res();
           };
@@ -43,7 +49,7 @@ const BASE = process.env.BASE || "http://127.0.0.1:5392";
         });
         const sl = Array.from(cv.slicer.sliceMs.slice(0, Math.min(cv.slicer.slices, 256))).sort((a, b) => a - b);
         const q = (f) => +(sl[Math.min(sl.length - 1, Math.floor(sl.length * f))] || 0).toFixed(1);
-        return { stage, take, slices: cv.slicer.slices, sliceMedian: q(0.5), sliceP90: q(0.9), over6: sl.filter((x) => x > 6).length, steps: cv.slicer.stepsRun, maxSliceMs: +cv.slicer.maxSliceMs.toFixed(1), finalBakeMs: Math.round(cv.bakeMs), switchMs: Math.round(shownAt), maxFrameMs: Math.round(Math.max(...frames)), frames: frames.length };
+        return { stage, take, slices: cv.slicer.slices, sliceMedian: q(0.5), sliceP90: q(0.9), over6: sl.filter((x) => x > 6).length, steps: cv.slicer.stepsRun, maxSliceMs: +cv.slicer.maxSliceMs.toFixed(1), uploadFrameMs: Math.round(cv.bakeMs), changeFrameMs, solidsOnScreenMs: Math.round(solidsAt), groundSwitchMs: Math.round(shownAt), maxFrameMs: Math.round(Math.max(...frames)), frames: frames.length };
       }, stage);
       const load = require("os").loadavg()[0].toFixed(2);
       console.log(JSON.stringify({ rate, ...r, load }));

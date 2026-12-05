@@ -23,6 +23,8 @@ export class SlicedBake {
   stepsRun = 0;
   slices = 0;
   maxSliceMs = 0;
+  /** The key of the last job that finished (the caller uploads it). */
+  lastKey = -1;
   /** The last job's slice times (ms), the first `SLICE_LOG` of them (checks; no allocation per frame). */
   readonly sliceMs = new Float32Array(SLICE_LOG);
 
@@ -60,6 +62,7 @@ export class SlicedBake {
       const r = job.steps.next();
       flush();
       if (r.done) {
+        this.lastKey = job.key;
         this.job = null;
         this.note(now() - t0);
         return true;
