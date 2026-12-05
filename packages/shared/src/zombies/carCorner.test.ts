@@ -266,5 +266,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * (checked: without the key 9.18's digest 259652790 comes back); the simulation is unchanged.
  * Story 9.19 (B4, B13): re-pinned (was 3587660913, which master passes) only because `controls.json › fx.maxAcidFroth`
  * and `fx.maxGasFull` change `balance.version`; the simulation is unchanged.
+ * Story 9.4 (CAP-A): re-pinned (was 591920093, which master passes) only because `controls.json › fx.maxDeathAnims`
+ * and `fx.maxGorePieces` change `balance.version`; the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 591920093;
+const GOLDEN_DIGEST = 3740404631;

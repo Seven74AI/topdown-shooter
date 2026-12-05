@@ -5,7 +5,7 @@
  "image": "molotov.webp",
  "imageSha": "384d4f4fa0f9d18a",
  "chromium": "158.0.8127.88",
- "sourcesHash": "7c1d3f9aa7fa60da",
+ "sourcesHash": "7fa0dbab754ad50e",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",
@@ -44,6 +44,8 @@
   "apps/client/src/render/city/survivorParts.ts",
   "apps/client/src/render/city/throwArt.ts",
   "apps/client/src/render/city/weaponArt.ts",
+  "apps/client/src/render/city/zombieAnimArt.ts",
+  "apps/client/src/render/city/zombieAnimFrames.ts",
   "apps/client/src/render/fx/fxKitCore.ts",
   "apps/client/src/render/gfx/textureRegistry.ts",
   "apps/client/src/render/molotovArt.ts",
