@@ -230,3 +230,73 @@ player contact; inside the 3-voice pool and arguably right. Rescued NPC survivor
 - Crawler grab, Spitter acid hit and burnt / explosion kills were not exercised in the browser (code reading: burnt and
   blast kills go through `killZombie` → `zombie.killed`, so they get a fall like any kill).
 - Phones (Android Chrome, iOS Safari).
+
+### Re-review 1 (narrow, 2026-12-05)
+
+Scope: `12d34e6` (gore sounds after 9.5), `15a7f90` (M1), `bff9f27` (M2), `e89bee1` (M3), `bbaa2bf` (L1 + L2),
+`0dc370d` (N1), `ece42e0` (N2 docs), at head `be0aa57`. No fresh full gate. Touched tests (`apps/client/src/audio/**`,
+`zombieDeath.test.ts`, `zombieAnimPlan.test.ts`, `audioClips.test.ts`): 13 files / 79 tests pass. Real Chromium (own Vite
+config on port 5391, `?solo&wavemix=…`, every buffer start logged, `ZombieView.shownRecently` / `killed` wrapped to log
+their results). **Verdict: CHANGES REQUESTED, 1 high (a regression from the M3 fix).**
+
+**RR1-H1 (high): the M3 gate mutes most on-screen body falls (and every fog-hidden attack and fall).** In GameScene's drain
+loop `this.fxView?.handle(e)` runs first; for `zombie.killed`, FxView calls `ZombieView.killed()`, which on a started
+death does `img.setVisible(false)` (`ZombieView.ts` › `killed`, "the dying body takes over at once"). Then the hook asks
+`shownRecently(id)` (`GameScene.ts`, the 9.10b block): `drawn` needs `img.visible` (now false), and `justGone` needs
+`goneFrame === shownFrame + 1`, which only the next update writes (stale, e.g. −9) → **false → no fall**. The result is
+the reverse of what's wanted: the fall plays only when the death animation did not start (`killed()` returned null:
+pictures not ready, or the cap is full), or when the kill drained a frame after the World dropped the zombie.
+Chromium probe (kills one at a time, logged per kill):
+- kill outside the frame loop: Walker `killed→"plain"`, `shownRecently→false`, **no fall**; Spitter the same; Crawler /
+  Brute `killed→null`, `shownRecently→true`, fall plays; Runner / Crawler drained a frame late (`gone = frame`) → plays.
+- kill inside the frame (`preupdate`, like a sim kill): Walker, Runner, Spitter `"plain"` → `false` → **silent**;
+  Crawler, Brute `null` → fall plays.
+Also, a fog-hidden zombie (vis ≤ 0 → `img.setVisible(false)` in `update`, `shownFrame` still set) fails `drawn`, so in fog
+and blackouts (6.3) a zombie biting you, or dying, is silent; before M3 they sounded, and hidden walkers' groans are heard
+by design (S2 a). The unit test (`zombieDeath.test.ts`, "shownRecently") never calls `killed()` before asking, so it
+misses this.
+**Minimal fix:** drop the visibility term: `drawn = shownFrame[id] === frame`, `justGone = goneFrame[id] === shownFrame[id] + 1
+&& frame − goneFrame[id] ≤ 3` (the slot's type and place are the zombie's whether or not its image is visible). Or
+read `shownRecently` before `fxView.handle(e)`, but that still misses fog-hidden zombies. Test: `update` → `killed(id)` →
+`shownRecently(id)` is true; a fog-hidden drawn zombie is true; the stale off-view case stays false.
+
+**RR1-L1 (low): a blast that leaves no body still plays a body fall.** With gore on, a non-Brute `blast` kill is
+`goreBody.gone` (`zombieAnimPlan.ts` › `goreBody`): 6 pieces (3 on `?fx=low`) fly and land (each a `zombie_gore_land`),
+and no body is drawn, but `zombieDeathSound` still schedules the type's fall at `DEATH_S`. Fix: skip the fall when the
+kill's kind is "blast" with gore on and the type is not a Brute (FxView knows the kind: `killed()` returns it), or
+accept it as the torso landing.
+
+**RR1-N1 (nit): "the halves' landings are piece landings" is not true.** `animationSoundHooks.ts` (header) and the
+`recordedSfx.ts` comment above the gore cues say so, but a Chainsaw kill of a Walker / Runner / Spitter draws the halves in
+`drawHalves` with no flights (`goreFlights` puts no piece for those), so no `smear` fires: the saw kill is the tear +
+the normal body fall (fine by ear; fix the comments). Crawler (head) and Brute (arm) saw kills do fly a piece.
+
+**RR1-N2 (nit): two variant levels not matched.** `zombie_attack_runner` plays `z_flesh_hit_b` at the RA gain (0.4994),
+while the page's RB recipe (the B slap) normalises to 0.7723 (≈ −3.8 dB); `zombie_gore_land` plays `z_gore_b` (30 %) at the
+RA gain 0.4342 vs RB 0.599 (≈ −2.8 dB, inside its 0.7–1.0 level jitter). Add them to `VARIANT_GAIN` if wanted.
+
+**RR1-N3 (nit): "loudest 10 ms" is not always the onset.** `IMPACT_S` matches the shipped files exactly (recomputed for
+all 16 from the decoded MP3s), and the falls / bite A / Brute now land at ≈ +0.03 s (z_fall_a 0.674, z_fall_b 0.386,
+z_fall_heavy 0.368, z_bite_a 0.310: their −12 dB onsets are 0.06–0.18 s earlier, inside the swell, fine). But for
+`z_bite_b` (onset 0.009 s, flat −16…−21 dB to 0.35 s) the skip of 0.197 s drops the bite's start, and for `z_grab_b`
+(the grab at 0.05–0.35 s, a louder rustle at 0.6–0.7 s) the skip of 0.654 s plays only the last ≈ 0.25 s. Consider an
+onset rule (first 10 ms within 6 dB of the loudest) for those two, or leave them (still on time).
+
+**Checked and fine (E8-A3):**
+
+| Claim | Evidence | Result |
+|---|---|---|
+| IMPACT_S generated from the shipped files | `clips.py` › `impact_s` (loudest 10 ms RMS); recomputed for all 16 clips: identical to `clipImpacts.ts` | ✓ |
+| Impact lands ≈ +0.03 s after the moment, `dur` includes it | `landAt(t, atS)` + `offset_(IMPACT − 0.03)`; at rate r the impact comes 0.03 / r later (≤ 0.035 s); dur 0.5–0.7 s after the offset covers it (Crawler: 0.425 s of buffer from 0.644 contains 0.674); Brute knee now plays the impact at 0.45 × lp 1.5 kHz | ✓ |
+| Re-levelled on the R1 page; per-variant gains (M2) | `levels-r1.json` r3 gains × 3.6 = each cue gain (walker attack 0.6566, falls 0.5963 / 0.4224 / 0.7027, gore 0.4342 / 0.8558 / 0.8119); `VARIANT_GAIN` = RB/RA (bite 1.595, grab 1.004, fall 1.009); in-window peaks of z_fall_a / z_fall_b now −1.5 / −1.4 dB | ✓ (two nits: N2) |
+| Gore piece sound once per landing, bounded | `GorePieces.place`: `landCb` once when `air` goes 1 → 0; pieces capped by `maxGorePieces` (`?fx=low` halves it; low blast = 3 pieces); `gore` pool 3 (nearest), hold 0.5 s | ✓ |
+| Gore gated like M3, positional | smear / goreBlood fire only from a started death (drawn zombie); world coordinates of the landing / kill | ✓ |
+| Axe / Chainsaw moment only with gore on, not doubled | FxView: `goreKillSound` only `if (gore)`; `goreBlood` once per death start; axe/saw cues are different moments from the fall | ✓ (blast case: RR1-L1) |
+| L1 / L2: stop on scene end and page hide | `stopZombieMomentSounds()` in SHUTDOWN and in `onPageVisibility` (hidden) / `onPageHide`: fades only the attack / fall / gore pools (loops, ambience, boss untouched); a fall scheduled later starts into a gain ramping to 0 (the ramp runs on resume, ≈ 50 ms) | ✓ (no new node kinds; same per-play nodes as before) |
+| N1 art plan's times | `RUNNER_SKID_FROM_S`, `RUNNER_SKID_S`, `BRUTE_KNEES_S` exported and used by both `deathAt` and the cues | ✓ |
+| Budget ≤ 3 MB with the 4 gore clips | `clips.json`: 89 files, 1,753 KB; `audioClips.test.ts` passes | ✓ |
+| Credits CC0 (4 new) | Freesound API: 495118, 522159, 641046, 414296 are CC0 1.0; ids = R1 manifest gore_land A/B, limb_off B, saw_half A; rows in `audio-spec.md` | ✓ |
+| Attacks after M3 | probe: 11 Runner hits → swipe + slap at +0.05 (lead) | ✓ (fog case: RR1-H1) |
+
+**Not verified:** listening (I can't hear); gore piece landings and the Axe / Chainsaw cues in a browser (not triggered:
+code reading + unit tests); online (M3's stale-slot case needs a server + two clients); a real hidden tab.
