@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DOWNTOWN_MAP, ZOMBIE_STATE, createWorld, loadBalance, spawnZombie, type ZombieTypeId } from "@topdown/shared";
+import { DOWNTOWN_MAP, ZOMBIE_STATE, createWorld, loadBalance, killZombie, spawnZombie, type ZombieTypeId } from "@topdown/shared";
 
 const opts = vi.hoisted(() => ({ lowFx: false }));
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
@@ -259,6 +259,21 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     time.now += 400; // past 0.42 s
     zv.update(w, 1);
     expect(body.frame).toMatch(/^zombie_walker_[a-d]_w\d$/);
+  });
+
+  it("Story 9.10b review M3: shownRecently: drawn this frame or gone within 3 frames (killed()'s rule); never drawn or long gone: no", () => {
+    allReady();
+    const { fs } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("walker");
+    expect(zv.shownRecently(id)).toBe(false); // never drawn
+    zv.update(w, 1);
+    expect(zv.shownRecently(id)).toBe(true);
+    killZombie(w, id, null, "pistol");
+    zv.update(w, 1);
+    expect(zv.shownRecently(id)).toBe(true); // just gone (a kill drained a tick late)
+    for (let i = 0; i < 4; i++) zv.update(w, 1);
+    expect(zv.shownRecently(id)).toBe(false); // gone for 5 frames: the slot holds a stale zombie
   });
 
   it("review N2: a zombie killed mid-strike starts its death from the strike picture", () => {
