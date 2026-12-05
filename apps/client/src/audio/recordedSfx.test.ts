@@ -11,6 +11,11 @@ import {
   VOICE_LIMITS,
   cueReady,
   playRecorded,
+  playRecordedMate,
+  activeVoices,
+  stopMateReload,
+  reloadCueFor,
+  MATE_POOL_SIZE,
   positionalGain,
   positionalPan,
   resetVoicesForTests,
@@ -281,5 +286,71 @@ describe("recorded cues", () => {
     f.ctx.currentTime += 5;
     for (let i = 0; i < 4; i++) playRecorded(f.ctx, bus, "zombie_attack_walker", 0, 0.9 - i * 0.2);
     expect(voiceStats).toMatchObject({ played: 5, skipped: 1 }); // the 4th, farthest bite is skipped
+  });
+});
+
+describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
+  it("at most 2 voices per teammate: a teammate's new sound cuts their own oldest, never another teammate's", async () => {
+    const f = fakeContext();
+    await loadAll();
+    expect(VOICE_LIMITS.mate).toBe(2);
+    expect(MATE_POOL_SIZE).toBe(6); // 2 × 3 teammates (MAX_PLAYERS 4)
+    playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p1", 0, 0.8);
+    f.ctx.currentTime += 0.01;
+    playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p2", 0, 0.8);
+    f.ctx.currentTime += 0.01;
+    for (let i = 0; i < 5; i++) {
+      expect(playRecordedMate(f.ctx, bus, "weapon_assault_rifle_fire", "p1", 0, 0.5 - i * 0.05)).toBe(true); // even farther ones: same teammate
+      f.ctx.currentTime += 0.01;
+    }
+    const now = f.ctx.currentTime;
+    expect(activeVoices("mate", now, "p1")).toBe(2);
+    expect(activeVoices("mate", now, "p2")).toBe(1); // untouched
+    expect(voiceStats).toMatchObject({ played: 7, stolen: 4, skipped: 0 });
+  });
+
+  it("my own weapon keeps priority: teammates never take a slot of my gun, melee, reload or throw sounds, nor do mine take theirs", async () => {
+    const f = fakeContext();
+    await loadAll();
+    for (let i = 0; i < VOICE_LIMITS.gun; i++) playRecorded(f.ctx, bus, "weapon_smg_fire");
+    playRecorded(f.ctx, bus, "reload_pistol", 0, 1, 1.0, 0);
+    for (const id of ["p1", "p2", "p3"]) for (let i = 0; i < 3; i++) playRecordedMate(f.ctx, bus, "weapon_hunting_rifle_fire", id, 0, 1);
+    const now = f.ctx.currentTime;
+    expect(activeVoices("gun", now)).toBe(VOICE_LIMITS.gun);
+    expect(activeVoices("reload", now)).toBe(1);
+    expect(activeVoices("mate", now)).toBe(6);
+    // the global limits still hold: a 4th teammate key finds no free slot (the pool is full) and is skipped
+    const skipped = voiceStats.skipped;
+    playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p4", 0, 1);
+    expect(voiceStats.skipped).toBe(skipped + 1);
+    expect(activeVoices("mate", now)).toBe(6);
+    // my swap cancelling my reload leaves a teammate's reload alone, and their swap leaves mine alone
+    resetVoicesForTests();
+    playRecorded(f.ctx, bus, "reload_pistol", 0, 1, 1.0, 0);
+    playRecordedMate(f.ctx, bus, reloadCueFor("pistol") as string, "p1", 0, 1, 1.0, 0);
+    playRecordedMate(f.ctx, bus, "weapon_pistol_fire", "p1", 0, 1);
+    stopMateReload("p1", f.ctx.currentTime);
+    expect(activeVoices("reload", f.ctx.currentTime)).toBe(1);
+    expect(activeVoices("mate", f.ctx.currentTime, "p1")).toBe(1); // their shot goes on, their reload stopped
+    stopVoices("reload", f.ctx.currentTime);
+    expect(activeVoices("mate", f.ctx.currentTime, "p1")).toBe(1);
+  });
+
+  it("plays the cue's recording at the given positional volume and pan (the caller's listener rule) and the teammate's reload over its reload time", async () => {
+    const f = fakeContext();
+    await loadAll();
+    let since = f.nodes.length;
+    playRecordedMate(f.ctx, bus, "weapon_shotgun_fire", "p1", -0.4, 0.3);
+    const made = f.nodes.slice(since);
+    expect(sourcesOf(made, 0).map((n) => n.buffer?.id)).toEqual(["w_shotgun_fire"]);
+    const top = made.find((n) => n.kind === "gain") as Node;
+    expect((top.gain as { value: number }).value).toBeCloseTo(CUES.weapon_shotgun_fire!.gain * 0.3, 6);
+    expect((made.find((n) => n.kind === "panner")?.pan as { value: number }).value).toBeCloseTo(-0.4, 6);
+    since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecordedMate(f.ctx, bus, reloadCueFor("shotgun") as string, "p1", 0, 1, 2.5, 6);
+    expect(sourcesOf(f.nodes, since).map((n) => n.buffer?.id)).toEqual(Array(6).fill("w_shotgun_reload"));
+    expect(reloadCueFor("machete")).toBe(null);
+    expect(playRecordedMate(f.ctx, bus, "no_such_cue", "p1", 0, 1)).toBe(false);
   });
 });

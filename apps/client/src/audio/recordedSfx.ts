@@ -13,6 +13,7 @@
  * Levels: each cue's gain is the R1 page's measured normalization (docs/audio/proposals/levels-r1.json) × 0.9 / 0.25 (the
  * page's SFX bus over the game's), so the game plays the picked recordings as loud as they were heard on the page.
  */
+import { MAX_PLAYERS } from "@topdown/shared";
 import { getClip, loadClips } from "./clipLoader";
 
 type Ctx = BaseAudioContext;
@@ -71,27 +72,40 @@ export function positionalPan(x: number): number {
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "attack", "fall", "gore"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
-  gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1,
-  // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits) and bodies hitting the ground, the 3 nearest each
+  gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
+  // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits), bodies hitting the ground and gore, the 3 nearest each
   attack: 3, fall: 3, gore: 3,
 });
-/** The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for this type. */
-const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event"]);
+/**
+ * The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for
+ * this type. Story 9.10a: the teammates' pool ("mate") applies its limit per teammate (the key is the player id).
+ */
+const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event", "mate"]);
+/**
+ * Story 9.10a (designer S3 a): a teammate's gun, reload and melee sounds share that teammate's 2 voices (a new one cuts
+ * that teammate's oldest); all teammates together hold at most 2 × (MAX_PLAYERS − 1) voices, in their own pool, so they
+ * never take a slot of my own weapon's sounds (gun / melee / reload / throw) nor of any other type.
+ */
+export const MATE_POOL_SIZE = VOICE_LIMITS.mate * (MAX_PLAYERS - 1);
 export const WALKER_RETRIGGER_S = 0.08;
 /** My own weapon's sounds (not positional, all the same priority): a new one cuts the oldest (the R1 page's rule). */
 const OLDEST_GOES: ReadonlySet<VoiceType> = new Set(["gun", "melee", "reload", "throw"]);
 
 interface Voice {
+  start: number;
   end: number;
   prio: number;
   key: string;
+  /** The cue playing in this slot (Story 9.10a: a teammate's reload is stopped by its swap). */
+  cue: string;
   gain: GainNode | null;
 }
+const poolSize = (t: VoiceType): number => (t === "mate" ? MATE_POOL_SIZE : VOICE_LIMITS[t] * (PER_CUE_TYPES.has(t) ? 12 : 1));
 const voices: Record<VoiceType, Voice[]> = Object.fromEntries(
-  VOICE_TYPES.map((t) => [t, Array.from({ length: VOICE_LIMITS[t] * (PER_CUE_TYPES.has(t) ? 12 : 1) }, () => ({ end: 0, prio: 0, key: "", gain: null }))]),
+  VOICE_TYPES.map((t) => [t, Array.from({ length: poolSize(t) }, () => ({ start: 0, end: 0, prio: 0, key: "", cue: "", gain: null }))]),
 ) as Record<VoiceType, Voice[]>;
 let lastWalkerAt = -1;
 /** Counters for tests and the browser check. */
@@ -101,9 +115,10 @@ export const voiceStats = { played: 0, skipped: 0, stolen: 0 };
  * Takes a voice slot of `type` for a sound of priority `prio` (its positional volume) lasting `durS` from `now`; returns
  * the slot, or null when the type is full of nearer sounds. A slot taken from a farther sound fades that one out (15 ms).
  */
-function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS: number): Voice | null {
+function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS: number, cue: string = key): Voice | null {
   const pool = voices[type];
   const perCue = PER_CUE_TYPES.has(type);
+  const mate = type === "mate";
   const limit = VOICE_LIMITS[type];
   if (type === "walker") {
     if (now - lastWalkerAt < WALKER_RETRIGGER_S) {
@@ -122,11 +137,13 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
     }
     if (perCue && v.key !== key) continue;
     active++;
-    if (weakest === null || v.prio < weakest.prio || (v.prio === weakest.prio && v.end < weakest.end)) weakest = v;
+    if (mate) {
+      if (weakest === null || v.start < weakest.start) weakest = v; // a teammate's newest sound cuts their oldest
+    } else if (weakest === null || v.prio < weakest.prio || (v.prio === weakest.prio && v.end < weakest.end)) weakest = v;
   }
   let slot: Voice | null = null;
   if (active < limit) slot = free;
-  else if (weakest !== null && (weakest.prio < prio || (weakest.prio === prio && OLDEST_GOES.has(type)))) {
+  else if (weakest !== null && (mate || weakest.prio < prio || (weakest.prio === prio && OLDEST_GOES.has(type)))) {
     weakest.gain?.gain.setTargetAtTime(0, now, 0.015);
     voiceStats.stolen++;
     slot = weakest;
@@ -135,9 +152,11 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
     voiceStats.skipped++;
     return null;
   }
+  slot.start = now;
   slot.end = now + durS;
   slot.prio = prio;
   slot.key = key;
+  slot.cue = cue;
   if (type === "walker") lastWalkerAt = now;
   return slot;
 }
@@ -151,9 +170,25 @@ export function stopVoices(type: VoiceType, now: number): void {
   }
 }
 
+/** Story 9.10a: a teammate's swap cancels their reload: its recording fades out (15 ms), their other sounds go on. */
+export function stopMateReload(playerId: string, now: number): void {
+  for (const v of voices.mate) {
+    if (v.end <= now || v.key !== playerId || !v.cue.startsWith("reload_")) continue;
+    v.gain?.gain.setTargetAtTime(0, now, 0.015);
+    v.end = now;
+  }
+}
+
+/** Tests: how many voices of `type` (for `key`, when given) are playing at `now`. */
+export function activeVoices(type: VoiceType, now: number, key?: string): number {
+  let n = 0;
+  for (const v of voices[type]) if (v.end > now && (key === undefined || v.key === key)) n++;
+  return n;
+}
+
 /** Tests: empty every voice pool and the counters. */
 export function resetVoicesForTests(): void {
-  for (const t of VOICE_TYPES) for (const v of voices[t]) Object.assign(v, { end: 0, prio: 0, key: "", gain: null });
+  for (const t of VOICE_TYPES) for (const v of voices[t]) Object.assign(v, { start: 0, end: 0, prio: 0, key: "", cue: "", gain: null });
   lastWalkerAt = -1;
   voiceStats.played = voiceStats.skipped = voiceStats.stolen = 0;
 }
@@ -532,6 +567,12 @@ export const CUES: Readonly<Record<string, Cue>> = {
   zombie_gore_saw: { type: "gore", clips: ["z_saw_half"], gain: 0.8119, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_saw_half", t, opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)) },
 };
 
+/** Story 9.10a: weapon → its reload cue name (built once: no string per reload). */
+const RELOAD_CUES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CUES).filter((k) => k.startsWith("reload_")).map((k) => [k.slice("reload_".length), k]),
+);
+export const reloadCueFor = (weapon: string): string | null => RELOAD_CUES[weapon] ?? null;
+
 /** The looping recordings (Chainsaw rev, the two flame weapons, the car alarm A / B per car). */
 export const LOOPS = {
   chainsaw: { clip: "w_chainsaw", gain: 0.8372, rate: 1, hp: 0 },
@@ -567,13 +608,26 @@ export function cueReady(name: string): boolean {
  * caller plays the procedural fallback) — and true when the voice limit skipped it (a skipped cue is meant to be silent).
  */
 export function playRecorded(c: Ctx, out: AudioNode, name: string, pan = 0, volume = 1, durS = 0, rounds = 0, variant = 0): boolean {
+  return playCue(c, out, name, null, pan, volume, durS, rounds, variant);
+}
+
+/**
+ * Story 9.10a: a teammate's weapon cue (`name`: a fire, reload or melee cue), in that teammate's 2 voices of the "mate"
+ * pool instead of the cue's own type (mine), at its positional `volume` and `pan`. Same return as `playRecorded`.
+ */
+export function playRecordedMate(c: Ctx, out: AudioNode, name: string, playerId: string, pan: number, volume: number, durS = 0, rounds = 0): boolean {
+  return playCue(c, out, name, playerId, pan, volume, durS, rounds, 0);
+}
+
+function playCue(c: Ctx, out: AudioNode, name: string, mate: string | null, pan: number, volume: number, durS: number, rounds: number, variant: number): boolean {
   const q = CUES[name];
   if (!q || !cueReady(name)) return false;
   ARGS.durS = durS;
   ARGS.rounds = rounds;
   ARGS.variant = variant;
   const t = c.currentTime;
-  const v = takeVoice(q.type, name, volume, t, Math.max(0.05, q.holdS(ARGS)));
+  const holdS = Math.max(0.05, q.holdS(ARGS));
+  const v = mate === null ? takeVoice(q.type, name, volume, t, holdS) : takeVoice("mate", mate, volume, t, holdS, name);
   if (v === null) return true;
   const g = c.createGain();
   g.gain.value = q.gain * Math.max(0, Math.min(1, volume));

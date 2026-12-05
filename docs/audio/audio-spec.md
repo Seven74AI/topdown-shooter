@@ -67,9 +67,16 @@ swing's arc). Walkers and crawlers hidden by the fog or a blackout are still hea
 the same positional curve. Walker groans play at the R1 page's horde level (normalization × 1.6, as `r1.ts › walkerGain`).
 
 **Voice limits** (at once, per type): my gun 6 (a new shot cuts the oldest), melee 2, reload 1, throws 2, blasts 2, walker 6 (starts
-≥ 80 ms apart), crawler 2, runner 3, spitter 3, bloater 2, brute 2, the Behemoth 1 per cue, each event 1, survivor voice 1, zombie attacks 3,
-bodies landing 3, gore 3 (9.10b).
+≥ 80 ms apart), crawler 2, runner 3, spitter 3, bloater 2, brute 2, the Behemoth 1 per cue, each event 1, survivor voice 1,
+each teammate 2 (all teammates ≤ 6), zombie attacks 3, bodies landing 3, gore 3 (9.10b).
 A nearer sound replaces the farthest of its type; a farther one is skipped.
+
+**Teammates' weapons** (Story 9.10a, designer S3 a): a living teammate's shots, reloads (their swap cuts it) and Machete /
+Fire Axe swing or hit play the same recordings as mine, from where they stand (the shot's muzzle, their drawn place) on the
+positional curve above. Each teammate has 2 voices of their own (a new sound cuts their oldest), in a pool apart from mine,
+so they never cut my weapon's sounds. Recordings only (no procedural fallback, no "ready" click); nothing for held (8.1)
+teammates (off the drawn world; only alive players can fire, so no status check: review L1); their flame loops, Chainsaw rev and throws stay silent. No protocol change: these events already
+reach every client.
 
 ## Attack, death and gore moments (Story 9.10b)
 

@@ -4,7 +4,7 @@
  * user gesture: call `unlockAudio()` from the first touch.
  */
 import { busGain, createBuses, getBuses } from "./buses";
-import { loadRecordedSfx, playRecorded, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
+import { loadRecordedSfx, playRecorded, playRecordedMate, reloadCueFor, stopMateReload, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
 /** Every cue name (Story 9.8: a list, so the bus-routing test covers every cue). */
 export const SFX_NAMES = [
   "weapon_pistol_fire",
@@ -858,6 +858,31 @@ export function playWeaponReload(weapon: string, reloadS: number, rounds: number
 /** Designer S4 b: my recorded reload ends before the reload does: the "ready" click (`weapon_reloaded`) marks the end. */
 export function reloadNeedsReadyClick(weapon: string, reloadS: number): boolean {
   return recordedReloadEndsEarly(weapon, reloadS);
+}
+
+/**
+ * Story 9.10a (designer S3 a): a teammate's weapon cue (fire / melee `name`, or `reload_<weapon>` with its `reloadS` and
+ * `rounds`) from where they stand: volume and pan from the listener (`playSfxAt`'s rule), in that teammate's 2 voices.
+ * Recordings only: no procedural fallback (teammates were silent before 9.10a), nothing beyond 24 m.
+ */
+export function playTeammateSfxAt(name: SfxName | string, playerId: string, x: number, y: number, durS = 0, rounds = 0): void {
+  const c = context();
+  if (!c || c.state !== "running" || !master) return;
+  const v = positionalGain(x, y);
+  if (v <= 0) return;
+  playRecordedMate(c, master, name, playerId, positionalPan(x), v, durS, rounds);
+}
+
+/** Story 9.10a: a teammate's recorded reload (lasting `reloadS`; Shotgun / Grenade Launcher once per round) at (x, y). */
+export function playTeammateReload(weapon: string, playerId: string, x: number, y: number, reloadS: number, rounds: number): void {
+  const cue = reloadCueFor(weapon);
+  if (cue !== null) playTeammateSfxAt(cue, playerId, x, y, reloadS, rounds);
+}
+
+/** Story 9.10a: a teammate's swap cancelled their reload: its recording fades out. */
+export function stopTeammateReload(playerId: string): void {
+  const c = context();
+  if (c) stopMateReload(playerId, c.currentTime);
 }
 
 /** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */
