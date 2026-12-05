@@ -86,7 +86,7 @@ import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
-import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
+import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop, stopZombieMomentSounds } from "../audio/placeholderSfx";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
@@ -1131,6 +1131,7 @@ export class GameScene extends Phaser.Scene {
       voteStore.set(CLOSED_VOTE);
       if (this.bossMusic) stopBossLoop();
       this.bossMusic = false;
+      stopZombieMomentSounds(); // Story 9.10b review L1
       this.trailView?.destroy();
       this.trailView = null;
       for (const v of this.playerViews.values()) v.destroy();

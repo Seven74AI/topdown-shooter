@@ -209,13 +209,16 @@ function onPageVisibility(): void {
   if (!ctx || typeof document === "undefined" || ctx.state === "closed") return;
   // Re-review R1: no `state` guard: it lags a pending resume()/suspend(), so a quick show → hide would keep sound
   // running while hidden. Both calls are cheap no-ops in the matching state; the last one wins.
-  if (document.hidden) void ctx.suspend().catch(() => {});
-  else void ctx.resume().catch(() => {});
+  if (document.hidden) {
+    stopZombieMomentSounds(); // review L2
+    void ctx.suspend().catch(() => {});
+  } else void ctx.resume().catch(() => {});
 }
 function onPageShow(): void {
   if (ctx && typeof document !== "undefined" && !document.hidden && ctx.state !== "closed") void ctx.resume().catch(() => {});
 }
 function onPageHide(): void {
+  stopZombieMomentSounds();
   if (ctx && ctx.state !== "closed") void ctx.suspend().catch(() => {});
 }
 
@@ -889,6 +892,18 @@ export function stopTeammateReload(playerId: string): void {
 export function stopWeaponReload(): void {
   const c = context();
   if (c) stopVoices("reload", c.currentTime);
+}
+
+/**
+ * Story 9.10b review L1 / L2: the zombie attack, body-fall and gore sounds stop (15 ms fade), including a fall scheduled
+ * for later: at the scene's end (back to the lobby, a restart) and when the page hides, so none plays after a resume.
+ */
+export function stopZombieMomentSounds(): void {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  stopVoices("attack", now);
+  stopVoices("fall", now);
+  stopVoices("gore", now);
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */
