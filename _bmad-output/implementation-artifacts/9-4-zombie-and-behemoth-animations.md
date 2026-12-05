@@ -177,7 +177,16 @@ Claude (builder session for 9.4 + 9.5).
 - AC 5: `docs/perf/epic-9-fx.md` › "Story 9.4": within 2 FPS and p95 at or under master's in all four rows (1× / 4×,
   `?stress=150` and the dying firefight). The simulation is unchanged: removing the two new keys brings master's golden
   digest back (591920093).
-- Tests: `zombieAnimPlan.test.ts` (9), `zombieDeath.test.ts` (11), `city/zombieAnimArt.raster.test.ts` (4); `gate:fast`
+- Story files written by hand from the page code and the real code (the content `gds-create-story` asks for);
+  accepted by the main session (2026-12-05) without a re-run.
+- Review fixes (2026-12-05): H1 e9588d6 (+ stills cc75ab3), M1 cdca7bb, L1 6ccccc9, L2 c2a2319, N1 fb174f4, N2 2975c8a;
+  L3 measured (`docs/perf/epic-9-fx.md` › "Story 9.4 review L3"): p95 at or under master's at 1× and 4× with 45 s
+  windows. P1 (the Brute cut by straight edges in 323) is the Brute art's own flat back at that angle plus the scene's
+  darkness, pre-existing; the retaken 323 shows the Brute whole.
+- Bake (the 9.13 way, `docs/perf/epic-9-fx.md` › "Stories 9.4 / 9.5: the bake's main-thread cost"): pump 5.2 ms
+  (3.8–6.3) at 1×, 14.3 ms at 4× (master 3.9 / 15.0); one landing 3.4 ms; GPU sheets 27.2 MB (+3.5 MB on master's
+  23.7, measured in the browser); first load 5.24 MB (unchanged).
+- Tests: `zombieAnimPlan.test.ts` (9), `zombieDeath.test.ts` (14), `city/zombieAnimArt.raster.test.ts` (4); `gate:fast`
   green; `zombieCaps.test.ts` / `gunfireViews.test.ts` updated for the new caps and calls.
 - Not verified: a real phone / GPU; the online path in a browser (the hand-over relies on NetSimHost hiding a killed
   zombie the frame its event drains, read from its code; a late event within 3 frames is covered, B9).

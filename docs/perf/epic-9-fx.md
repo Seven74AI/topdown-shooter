@@ -348,3 +348,38 @@ Within the budget in every row (FPS −0.3 … +0.6, p95 at or under master's + 
 again as kept CPU pixels; baked in the worker after the 9.13 frames (all 180 pictures in ~5 s headless). World digest:
 unchanged but for `balance.version` (the two new `controls.fx` keys; without them master's golden digest comes back).
 **Not measured:** a real phone / GPU (software GL here, so absolute FPS is low).
+
+### Story 9.4 review L3: the dying firefight with long windows
+
+`COUNT_MS=45000` (288–477 frames per window), `SCENES=gunkill`, master `198f570` vs 9.4 with the review fixes
+(`cc75ab3`), 2 rounds, load 4.2 → 1.4 (round 1 overlapped the end of a test run), 4 cores.
+
+| CPU | master FPS (r1 / r2) | mean | p95 ms | 9.4 FPS (r1 / r2) | mean | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1× | 10.3 / 9.6 | 9.9 | 133.3 | 10.6 / 10.0 | 10.3 | 116.7 |
+| 4× | 7.3 / 6.4 | 6.8 | 183.3 | 6.9 / 6.7 | 6.8 | 175.1 |
+
+p95 at or under master's at both rates. Headless frame times come in 16.7 ms steps (60 Hz rAF), so "+1 ms" can only
+read as "not one step worse": met.
+
+### Stories 9.4 / 9.5: the bake's main-thread cost, memory, first load (the 9.13 way)
+
+`window.__charBake` on release builds with `?stress=150` running (150 Walkers drawing during the bake), 844 × 390, DPR 2,
+3 repetitions each, median (min–max); load 1.9–2.5. Pump = the longest bake work in one frame (landings taken in, at most
+one sheet upload); landing = one picture written into its sheet; upload = one sheet's GPU refresh. Memory from the bake's
+own counters once every sheet is made.
+
+| build | CPU | pump ms | landing ms | upload ms | whole bake | GPU sheets | kept CPU pixels | first load |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| master | 1× | 3.9 (3.0–7.9) | 3.1 (3.0–3.3) | 2.2 (2.1–7.7) | 8.1 s (123 pictures) | 23.7 MB | 7.4 MB | 5.23 MB |
+| 9.4 | 1× | 5.2 (3.8–6.3) | 3.4 (3.0–4.6) | 2.8 (2.6–5.3) | 11.1 s (180) | 27.2 MB | 9.7 MB | 5.24 MB |
+| 9.5 | 1× | 5.4 (3.1–5.8) | 3.1 (2.2–4.3) | 2.3 (2.1–4.4) | 12.9 s (284) | 31.0 MB | 12.1 MB | 5.24 MB |
+| master | 4× | 15.0 (14.8–16.0) | 9.7 (8.4–14.7) | 8.8 (8.1–8.9) | 17.1 s | | | |
+| 9.4 | 4× | 14.3 (12.1–18.0) | 10.4 (9.4–11.1) | 8.4 (7.7–9.0) | 22.1 s | | | |
+| 9.5 | 4× | 17.0 (12.7–17.4) | 9.0 (8.4–9.3) | 12.3 (7.8–12.4) | 24.7 s | | | |
+
+The bake's ≤ 6 ms at 1×: median met for both (one 9.4 run at 6.3 ms; master's own worst run 7.9 ms); at 4× all three
+are alike (9.13 recorded 10.5 ms there). A landing costs the same as master's (one picture each). GPU: +3.5 MB (9.4),
++3.8 MB more (9.5); first load unchanged (+10 KB of code: the pictures are drawn and baked at runtime, nothing new is
+downloaded; every sheet ≤ 512 px). The bake ends later (+3 s, +1.8 s at 1×): the new pictures land last, after every
+9.13 picture, and a strike / death plays only once its look's pictures are in (before that the zombie vanishes as before).
