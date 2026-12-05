@@ -1,5 +1,8 @@
 import * as Phaser from "phaser";
-import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, type DistrictMap, type World } from "@topdown/shared";
+import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, shopfrontsOf, type DistrictMap, type World } from "@topdown/shared";
+import { takeCityMaterials, type CityMaterials } from "./cityMaterialsAtlas";
+import { burntCarsOf, SHOP_FLICKER } from "./cityLook";
+import { GLASS_BREAK } from "./downtownTake";
 import { lampOutAt } from "./lampFlicker";
 import { RainView } from "./RainView";
 import { fxSettings, glowK } from "../fx/fxQuality";
@@ -110,6 +113,10 @@ export class CityView {
   private readonly flickerCore: Phaser.GameObjects.Image;
   private readonly busBlink: Phaser.GameObjects.Image[] = [];
   private readonly barrierBlink: Phaser.GameObjects.Image[] = [];
+  /** Story 9.2 (Q3): one flicker glow per breakable shop front, and the stage it breaks at. */
+  private readonly shopFlicker: { img: Phaser.GameObjects.Image; stage: number }[] = [];
+  /** Story 9.2 (PL-A): Downtown's material tiles (the pre-rendered atlas), or null: today's look this run (B1). */
+  private readonly materials: CityMaterials | null;
   /** Story 9.14 (AC 4): the standing sawhorse police lines (pooled images, placed per bake). */
   readonly policeLines: PoliceLineView;
   private readonly policeScratch: PolicePiece[] = [];
@@ -149,6 +156,9 @@ export class CityView {
   ) {
     this.dressing = dressingFor(map.name);
     this.atlas = ensureAtlases(scene, true); // Story 9.14 (B26): the run start, where the photoreal image may replace the code atlas
+    // Story 9.2 (B1): the run start decides the Downtown look for the whole run (the materials image is in, or not)
+    this.materials = takeCityMaterials(scene);
+    if (!this.materials) console.info("city materials: this run draws today's Downtown (the materials image is not loaded yet)");
     // B26: the image wasn't in when this run built its city: this run draws the street props from code (flat police lines)
     if (!this.atlas.frames.has(POLICE_DRUM)) console.info("street props: this run uses the code drawings (the photoreal image is not loaded yet)");
     const oneTile = Math.floor(MAX_ATLAS_PX / Math.max(map.widthM, map.heightM));
@@ -190,6 +200,18 @@ export class CityView {
     });
     for (let i = 0; i < 2; i++) this.busBlink.push(glowImg(BLINK_BUS_M, BLINK_COLOR));
     for (let i = 0; i < BARRIER_LAMPS; i++) this.barrierBlink.push(glowImg(BLINK_BARRIER_M, BLINK_COLOR));
+    // Story 9.2 (Q3): a broken shop front flickers (still lit) from its break stage until the Ruins light takes over
+    for (const f of shopfrontsOf(map)) {
+      const br = GLASS_BREAK[f.name];
+      if (!br || (f.face !== "n" && f.face !== "s")) continue;
+      const lineY = f.face === "n" ? f.minY : f.maxY;
+      const out = f.face === "n" ? 1 : -1; // the street side of the facade
+      const col = this.dressing.shopLight[f.name]?.[0] ?? "255,190,120";
+      const img = glowImg(1, rgbNum(col))
+        .setPosition(br.x, lineY + (out * SHOP_FLICKER.depthM) / 2)
+        .setDisplaySize(SHOP_FLICKER.widthM, SHOP_FLICKER.depthM);
+      this.shopFlicker.push({ img, stage: br.stage });
+    }
     this.policeLines = new PoliceLineView(scene);
     this.fireView = new FireView(scene, FIRE_LIGHTS, this.lowFx);
     this.rainView = new RainView(scene, this.lowFx);
@@ -204,13 +226,14 @@ export class CityView {
       `city_static_${id}`,
       RebuildPhase.bake,
       () => this.invalidateBake(),
-      this.tiles.flatMap((t) => [t.canvas, t.base]),
+      [...this.tiles.flatMap((t) => [t.canvas, t.base]), ...(this.materials?.canvases() ?? [])],
     );
   }
 
   /** Story 4.13: the next `update` bakes the whole city again (base layer included). */
   invalidateBake(): void {
     resetPatternTiles();
+    this.materials?.recut(); // Story 9.2: the material tiles from the kept image
     this.shownBaseKey = null;
     this.shownKey = -1;
   }
@@ -255,6 +278,8 @@ export class CityView {
       powerOut: this.powerOut,
       lowFx: this.lowFx,
       carSoot: this.fireView.atlas, // Story 9.17 review H1: car-shaped soot under FI-R's burning cars
+      burnt: burntCarsOf(world.decay), // Story 9.2 (Q1, Q2)
+      materials: this.materials, // Story 9.2 (PL-A): the approved Downtown when the atlas is in
     };
     const ls = LIGHT_PX_PER_M / MAP_PX_PER_M;
     for (const [canvas, draw] of [
@@ -270,6 +295,7 @@ export class CityView {
     const spots = blinkerSpots(cs);
     this.placeBlinkers(this.busBlink, spots.bus);
     this.placeBlinkers(this.barrierBlink, spots.barrier);
+    for (const s of this.shopFlicker) s.img.setVisible(stage >= s.stage && stage < SHOP_FLICKER.untilStage && !this.powerOut);
     // Story 9.14 (AC 4): a standing line's blinkers glow on its drums' lamps, just over the drum pictures
     for (let i = 0; i < this.barrierBlink.length; i++) {
       const y = spots.barrierStand[i] ?? -1;
@@ -344,6 +370,12 @@ export class CityView {
     this.updateLampFlicker(world);
     const bus = gk * (Math.sin(t * 2 * Math.PI * BLINK_BUS_HZ) > 0 ? 0.55 : 0);
     for (const b of this.busBlink) b.setAlpha(bus);
+    for (let i = 0; i < this.shopFlicker.length; i++) {
+      const sf = this.shopFlicker[i] as { img: Phaser.GameObjects.Image };
+      if (!sf.img.visible) continue;
+      const lit = pf === 1 ? false : hash(Math.floor(t * SHOP_FLICKER.hz) * 7 + i * 131) > SHOP_FLICKER.onAbove;
+      sf.img.setAlpha(gk * (lit ? SHOP_FLICKER.alphaOn : SHOP_FLICKER.alphaOff));
+    }
     const bar = Math.sin(t * 4 + 1) > 0 ? 0.45 : 0.1;
     // Each barrier's two lamps alternate (spots come in pairs per barrier).
     for (let i = 0; i < this.barrierBlink.length; i++) (this.barrierBlink[i] as Phaser.GameObjects.Image).setAlpha(gk * (i % 2 === 0 ? bar : 0.55 - bar));
@@ -399,7 +431,7 @@ export class CityView {
     this.fireView.destroy();
     this.policeLines.destroy();
     releaseShadowStamps(); // review L1
-    for (const img of [this.flickerPool, this.flickerCore, ...this.lampDark, ...this.busBlink, ...this.barrierBlink, ...this.vignette]) img.destroy();
+    for (const img of [this.flickerPool, this.flickerCore, ...this.lampDark, ...this.busBlink, ...this.barrierBlink, ...this.vignette, ...this.shopFlicker.map((s) => s.img)]) img.destroy();
     this.rainView.destroy();
   }
 }

@@ -17,6 +17,8 @@ import { ensurePingAtlas } from "../render/pingArt";
 import { ensureHudWarnTextures } from "../render/city/hudWarnArt";
 import { ensureHudPlates } from "../render/city/hudPlates";
 import { ensureHeliAtlas } from "../render/city/heliArt";
+import { ensureCrewAtlas, pumpCrewRelight } from "../render/city/crewArt";
+import { CITY_MATERIALS_FRAMES, CITY_MATERIALS_KEY, loadCityMaterials } from "../render/city/cityMaterialsAtlas";
 import { ensureEventTextures } from "../render/city/eventArt";
 import { ensureLootBagTextures } from "../render/city/lootBagAtlas";
 import { loadBalance } from "@topdown/shared";
@@ -45,6 +47,7 @@ export async function collectAssets(): Promise<Asset[]> {
       // Story 9.14: the street props atlas image, loaded before the downtown atlas is cut (as the game's Boot scene)
       preload(): void {
         loadStreetProps(this, false);
+        loadCityMaterials(this, false); // Story 9.2 (PL-A): Downtown's materials atlas, shown with its tiles as frames
         loadFxAtlases(this, false); // Story 9.6: every photoreal FX atlas found (one per family), cut below like the rest
       }
       create(): void {
@@ -70,6 +73,12 @@ export async function collectAssets(): Promise<Asset[]> {
           ensureHudWarnTextures(this);
           ensureHudPlates(this); // Story 9.7a: the in-play HUD's H1 plates, discs, Ready and the lifted weapon icons
           ensureHeliAtlas(this);
+          ensureCrewAtlas(this); // Story 9.2 (CR-A): the crew chief, relit on the spot below
+          pumpCrewRelight(Number.POSITIVE_INFINITY);
+          if (this.textures.exists(CITY_MATERIALS_KEY)) {
+            const tex = this.textures.get(CITY_MATERIALS_KEY);
+            for (const [name, f] of Object.entries(CITY_MATERIALS_FRAMES)) tex.add(name, 0, f.x, f.y, f.w, f.h);
+          }
           ensureEventTextures(this);
           ensureLootBagTextures(this, loadBalance().loot.glint.rimAlpha); // Story 7.12: the five loot bags, ring, glint, badge
           new SurvivorLayerPool(this);

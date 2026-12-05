@@ -1,5 +1,6 @@
 import { CULL_MARGIN_PX, baseKey, drawBase, drawOverlay, type Bounds, type CityScene } from "./drawCity";
 import { MAP_PX_PER_M } from "./dressing";
+import { downtownBase, downtownBaseKey, downtownOverlay, takeApplies } from "./downtownTake";
 
 /**
  * Story 4.9 re-review: the per-stage tile bake of `CityView.showStage`, without Phaser (so a test can
@@ -22,6 +23,8 @@ export interface BakePainters {
   readonly overlay: Draw;
 }
 const REAL: BakePainters = { base: drawBase, overlay: drawOverlay };
+/** Story 9.2 (DT-A, PL-A): Downtown in the approved look, when its material atlas is in (`CityScene.materials`). */
+const TAKE: BakePainters = { base: downtownBase, overlay: downtownOverlay };
 
 /**
  * Bakes every tile at `bakePxPerM`, the lightmap multiplied and the glow added on top. Returns the
@@ -41,7 +44,9 @@ export function bakeTiles(
   const s = bakePxPerM / MAP_PX_PER_M;
   const mapW = cs.map.widthM * MAP_PX_PER_M;
   const mapH = cs.map.heightM * MAP_PX_PER_M;
-  const bk = baseKey(cs);
+  const take = paint === REAL && takeApplies(cs);
+  if (take) paint = TAKE;
+  const bk = take ? downtownBaseKey(cs) : baseKey(cs);
   const redrawBase = bk !== shownBaseKey;
   for (const t of tiles) {
     // the tile's area in map px, grown so shadows and blur from outside still land on it

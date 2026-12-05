@@ -22,6 +22,11 @@ export const ABOVE_DARK = {
   boss: 11.72,
   /** Every boss telegraph (6.5–6.7). */
   telegraph: 11.73,
+  /**
+   * Story 9.2 (Q9): the helicopter pad ring and, just over it, the helicopter's ground shadow: markers on the ground,
+   * under the survivors in the dark.
+   */
+  pad: 11.735,
   /** Survivors: body, slot ring, name (6.3). */
   teammate: 11.74,
   /** Pick-ups: the supply crate, the survivor NPC (6.9, 6.10). */
