@@ -394,3 +394,124 @@ Nits left as they are:
 - The first blackout frame uses the old depth, for one frame.
 - The posed → fallback switch shows one frame of body without the gun.
 - The reload cache key now includes `magazine` (nit fixed with M2).
+
+## Re-review 1 (narrow, fix commits only)
+
+**Reviewer:** fresh re-review session, 2026-12-05. **Scope:** PR #69 fix commits `6503b85`, `cd6f0d9` (H1), `d3de221` (M1),
+`0167146`, `9c12eb2` (M2), `8180bb2` (L1), `61ada0b` (L2 + L3), `4ceab37` (L4 + L5), `b6dcbdf` (L6 + L7), `f4bd18a` (L8),
+`83fa2cd` (L9), `5764a6a` (nit), `7426aa6` (atlas re-stamp). Each was diffed against its parent, on branch `rereview-9-3`
+= `story-9-3` (`f682e99`) merged with `origin/master` (`f595178`, audio 9.8; clean merge).
+**Verdict: APPROVE.** No high or medium. Two lows and four nits below. Under the re-review cap the main session can check
+them.
+
+### Findings
+
+**LOW**
+
+- **R1-L1. The 400 B/frame allocation budget doesn't catch any single M2 regression.** `survivorPoseAlloc.test.ts:140`.
+  The fix log says "a regression to the old object churn crosses it", but that only holds for all of the old churn
+  together. I re-introduced one M2 item at a time on this branch and measured (reverted afterwards):
+  - `armsName`'s old `${fam}/${keyId}/${z}` memo key: **382 B/frame, passes**.
+  - `kitWeapon` as a template every call: **299, passes**.
+  - `keyOf` via `list.find(closure)`: **266, passes**.
+  - The fixed code is very stable: 215.0–219.1 B/frame over 12 serial runs under load 5–6 (6 busy loops), plus 12 runs 3
+    at a time. Each run takes ~1.5 s.
+  - *Fix:* lower the budget to ~260, which catches each of the three above with ~40 B of headroom over the measured
+    noise. Or keep 400 and also fail on any hit whose function isn't on a short allow-list of arithmetic helpers
+    (`lerp` and similar).
+- **R1-L2. M1 moved the shoes' ±π seam to straight backwards, where backpedalling is common.** `PlayerView.ts:435` →
+  `SurvivorPoseView.ts:216` (shoe rotation `d * 0.5`).
+  - Walking directly away from the aim puts `walkDir` at ±π after the wrap. Each time the aim crosses straight behind
+    the travel direction (mouse jitter while backpedalling and shooting), the shoes jump between +90° and −90°: the toes
+    flip left ↔ right in one frame.
+  - This existed before the fix: the unwrapped difference flipped at the same place when facing east. The page only shows
+    0 (walk) and −π/2 (strafe), so backpedalling has no reference.
+  - *Fix (designer note):* fold the backwards half before rotating, e.g. `rot = 0.5 * (|d| > π/2 ? wrapAngle(d − π) : d)`,
+    so a backwards step keeps the toes near the facing. Or accept it.
+
+**NIT**
+
+- **R1-N1. The test can leave V8 flags set.** `survivorPoseAlloc.test.ts:81-82, 138-139`.
+  - The flags are restored without `try/finally`, so a throw in between leaves them set, along with a connected,
+    sampling inspector session.
+  - `--maglev` is not the default everywhere. On this container's Node 22.23 the default is `--no-maglev`, so the restore
+    switches Maglev *on*. CI uses `.nvmrc` 26.
+  - It's harmless today: Vitest 5 `forks` + isolate runs each test file in its own process, and the file has one test.
+    Still worth a `finally`.
+- **R1-N2. `?devlooks=N` survivors get no band and no pose context.** `GameScene.ts:967` / `devLooks.ts:68`.
+  - These views are created outside `syncPlayerView`, so all of them stay on band 0 (the same as the first real view) and
+    use `NO_POSE_CONTEXT` (`poseMs` 0, a frozen pose clock).
+  - In the browser, 4 dev looks on the gas torch overlap: the spacing is shorter than the weapon. They interleave by
+    creation order. No holes were seen.
+  - Dev-only, but it is the original H1 repro tool.
+- **R1-N3. The L3 pose clock lags real time after a hitch.** `GameScene.ts:2525` sums Phaser's *smoothed* delta:
+  - A frame over 200 ms counts as the last sane delta.
+  - Deltas are capped at 1/60 s during the 120-frame cool-down after focus / visibility changes, and while unfocused.
+  - Online, the pose clock therefore falls behind real time after a hitch. All pose times are relative, so only an
+    animation in flight stretches, and a reload is still cut by `weapon.reloaded`. Accept.
+- **R1-N4. L6 retries allocate while there is no bake.** `SurvivorPoseTextures.ts:185` (`splice(0)`) allocates every
+  frame while a retry is pending, and it retries forever if the bake never exists. In the game the bake exists after
+  `ensureCharacterSheets`, so this only happens in tests.
+
+### Exploit attempts per fix (what held)
+
+- **H1:**
+  - Bands 0–7 × 0.0002, 16 layers × 0.00001. The top of band 7 is +0.00075 and the propeller sits 0.000005 above the head
+    (between head and glow). That stays clear of the ring (−0.001 in the dark, 8.5 otherwise), the heal "+" (11 /
+    teammate + 0.001), the gunfire / burn FX (10.15+) and `STAND_DEPTH` 10.45. A blackout moves everything to 11.74 +
+    band (between telegraph 11.73 and pickup 11.75).
+  - Browser (Vite on its own port 4813, stopped by PID): `?stress=20&stressfx=gun`, 5 survivors stacked 0.35 m apart, all
+    on chainsaw, then all on gas torch, zoom ×3. The live depth ranges were disjoint (bands 0–4) and both frames were
+    clean, with no holes.
+  - Churn: two bots removed from the world, then re-added in the other order → they took the lowest free bands (1, then
+    3). Ten views → bands 0–7, then repeating as designed (`MAX_PLAYERS` = 4).
+  - No page errors.
+- **M1:** `wrapAngle(±π)` gives π, and the 0.01° sweep test is correct. The backwards seam is R1-L2.
+- **M2:**
+  - The new order writer matches the old list order in all three layouts, including down: no item, the top arms.
+  - The swing guard `cyc + SWING.axe.back` bounds both families' last `t1`: machete `max(0.03, cyc + 0.03)`, axe 0.45.
+  - The reload key now includes `magazine`.
+  - `handAtInto` is algebraically identical to `wpt`.
+  - The allocation test is deterministic (215–219) under load and takes ~1.5 s. Its budget is R1-L1.
+- **L1:** the posing check reads `PlayerView.posed` when the event happens. A fallback shooter keeps offset 0.
+- **L2:** the tint is reset to −1 on every status/posed change, so it isn't stale after leaving the posed path.
+- **L3:** events and poses both use `poseMs`, and nothing compares it with `time.now`. The heli/crew clocks are untouched.
+- **L4:**
+  - The sim keeps counting `reloadTicks` while downed (`weaponTick` → `tryFire` runs the reload before the status check).
+  - A reload that ends while downed sends `weapon.reloaded` → `clockReloadEnd`.
+  - A swap during the resumed reload clears it in both the sim (`firing.ts:141`) and the pose (`clockSwap`).
+  - A held/away player is removed from the world, so the view and its clock go with them.
+- **L5:** sweeps across ±0.15 and π ± 0.15 with oscillation: the side stays put inside the 0.3 rad band, and the first
+  frame uses the sign. Both positions are drawn positions.
+- **L6 / L7:**
+  - A retry for a player who left is skipped.
+  - `requestPoseGroup` itself cancels and then re-requests the same key. The worker gets the cancel before the new job
+    (one ordered port) and drops only the old task. The worker already dropped older same-key tasks.
+  - A cancelled result is dropped from the head of `posesArrived` without using the landing slot.
+  - No retry storm in the game (the bake always exists).
+- **L8:** with the balance rates, at most 2 kicks overlap (SMG 12 Hz: 0.095 s per kick, 0.083 s between shots; the rest
+  overlap at most 1). "This shot and the one before" therefore equals the page's max. The AR fall
+  `min(0.1, 0.9 / 6) = 0.1` is unchanged.
+- **Nit (unknown weapon):** the check runs every frame through a memoised name and a map read (no allocation).
+- **Sim:** nothing under `packages/` or `apps/server` changed in the fix range. The atlas re-stamp changes only
+  `sourcesHash`.
+- **E8-A3 (L9 record):**
+  - Merge notes, T3 events and deviations now match the diff.
+  - The fix-log claim about the allocation budget is overstated (R1-L1).
+  - The browser claim for H1 was reproduced.
+
+### Tests run (touched only)
+
+- `SurvivorPoseView`, `survivorPosePlan`, `SurvivorPoseTextures`, `survivorPoseAlloc`, `survivorPoseBake.raster`,
+  `survivorParts.raster`, `noUnregisteredTextures`, `fxAtlases`, `charactersBakeWiring`, `wallSilhouetteWiring`,
+  `galleryCoversAllArt`: **10 files / 473 tests passed**.
+- `survivorPoseAlloc` 24 more times, measured per frame (12 under load 5–6): all passed.
+
+### Not verified
+
+- A real GPU: browser checks were headless Chromium / SwiftShader only.
+- Online play with real remote teammates (L4 "a teammate seen online", L3 drift) and the worker cancel path in a real
+  browser worker. I only read the code and ran the unit test for these.
+- Node 26 (CI) flag defaults for R1-N1.
+- Screen-aligned cut-outs on some *zombies* in the stress scene look like wall/ruin occlusion. I didn't investigate them;
+  they aren't on survivors.
