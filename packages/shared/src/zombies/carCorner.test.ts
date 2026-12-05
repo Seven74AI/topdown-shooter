@@ -268,5 +268,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * and `fx.maxGasFull` change `balance.version`; the simulation is unchanged.
  * Story 9.4 (CAP-A): re-pinned (was 591920093, which master passes) only because `controls.json › fx.maxDeathAnims`
  * and `fx.maxGorePieces` change `balance.version`; the simulation is unchanged.
+ * Story 9.5 (DC-300): re-pinned (was 3740404631, 9.4's) only because `controls.json › fx.maxBloodPools` 200 → 300
+ * changes `balance.version`; the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 3740404631;
+const GOLDEN_DIGEST = 1907259353;

@@ -2,13 +2,13 @@ import type { PlayerSettingKey, PlayerSettings } from "@topdown/shared";
 
 /**
  * Story 10.1 (AC 1, 3; decisions 10.1-B2, B16–B18): the rows of the Settings panel, top to bottom, one place for
- * wording. Stories 9.5 (gore), 9.6 (film grain) and 9.8 (music) add their row here; their fields already exist in the
+ * wording. Stories 9.5 (gore: added), 9.6 (film grain) and 9.8 (music) add their row here; their fields already exist in the
  * shared schema (stored, synced) and are NOT listed until then (B2). Blackout darkness and the 10 m fog vision limit
  * have no row (AC 2).
  */
 export type SettingsRow =
   | { readonly kind: "switch"; readonly key: Extract<PlayerSettingKey, "aimAssist" | "screenShake" | "haptics" | "alwaysFullSpeed" | "showPerformance" | "batterySaver">; readonly label: string; readonly hint?: string; readonly needsVibrate?: boolean }
-  | { readonly kind: "choice"; readonly key: "resolution" | "rain" | "fog" | "glow"; readonly label: string; readonly options: readonly { readonly value: string; readonly label: string }[]; readonly hint?: string }
+  | { readonly kind: "choice"; readonly key: "resolution" | "rain" | "fog" | "glow" | "gore"; readonly label: string; readonly options: readonly { readonly value: string; readonly label: string }[]; readonly hint?: string }
   | { readonly kind: "volume"; readonly key: "sfxVolume" | "ambienceVolume"; readonly label: string };
 
 export interface SettingsGroup {
@@ -39,6 +39,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = Object.freeze([
       { kind: "choice", key: "rain", label: "Rain", options: [{ value: "full", label: "Full" }, { value: "light", label: "Light" }, { value: "off", label: "Off" }] },
       { kind: "choice", key: "fog", label: "Fog detail", options: [{ value: "full", label: "Full" }, { value: "plain", label: "Plain" }], hint: "The fog still hides what it hides" },
       { kind: "choice", key: "glow", label: "Light glow", options: [{ value: "full", label: "Full" }, { value: "low", label: "Low" }, { value: "off", label: "Off" }] },
+      // Story 9.5 (GB-A): no body parts fly off with "Blood only" (blood, and a Bloater's empty skin, still show); applies at once
+      { kind: "choice", key: "gore", label: "Gore", options: [{ value: "full", label: "Full" }, { value: "bloodOnly", label: "Blood only" }], hint: "Blood only: no body parts come off" },
       { kind: "switch", key: "showPerformance", label: "Show performance", hint: "Frame rate and network numbers, top right" },
     ],
   },

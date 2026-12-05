@@ -116,6 +116,12 @@ export class FxPartsView {
     return n;
   }
 
+  /** Story 9.5: every live part fades out over the next `ms` from `now` (the blood at a wave's end). */
+  fadeOutAll(now: number, ms: number): void {
+    const c = this.core;
+    for (let i = 0; i < c.created; i++) if (c.isLive(i)) c.extend(i, now, ms);
+  }
+
   releaseAll(): void {
     this.core.releaseAll();
     for (const img of this.images) img.setVisible(false);

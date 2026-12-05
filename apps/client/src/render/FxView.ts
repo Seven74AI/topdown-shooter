@@ -79,8 +79,10 @@ export class FxView {
       this.photo = GunfireFx.create(this.scene, b, ZOMBIE_POOL_CAPACITY, fxLow());
       const p = this.photo;
       if (p) {
-        // Story 9.4: a dying body falls along its blood's direction
+        // Story 9.4: a dying body falls along its blood's direction; 9.5: gore's extra blood and the pieces' smears
         p.onKillDir = (id, dx, dy) => this.zombies.killDir(id, dx, dy);
+        this.zombies.deaths.goreBlood = (x, y, dx, dy, kind, r) => p.goreBlood(x, y, dx, dy, kind, r);
+        this.zombies.deaths.smear = (x, y, rot) => p.pieceSmear(x, y, rot);
       }
     }
   }
@@ -134,10 +136,21 @@ export class FxView {
         this.zombies.flash(e.zombieId);
         playSfx("zombie_hit");
         break;
-      case "zombie.killed":
-        this.zombies.killed(e.zombieId); // Story 9.4: its death animation (before its blood: the blood gives the direction)
-        this.splat(e.x, e.y);
+      case "zombie.killed": {
+        const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): a burnt kill sheds no blood
+        this.zombies.killed(e.zombieId, e.weapon); // Story 9.4: its death animation (before its blood: the blood gives the direction)
+        if (!burnt) this.splat(e.x, e.y);
         this.puff(e.x, e.y);
+        break;
+      }
+      case "explosion.happened":
+        this.zombies.explosion(e.x, e.y, e.radiusM); // Story 9.5: its nameless kills burst apart
+        break;
+      case "bloater.burst":
+        this.zombies.explosion(e.x, e.y, this.bal?.zombies.types.bloater?.explodes?.blastRadiusM ?? 2.5);
+        break;
+      case "wave.ended":
+        this.photo?.waveEnded(); // Story 9.5 (DC-300): the blood stays until the wave ends
         break;
       case "player.damaged":
         // Story 9.4 (AN-A): the biting zombie strikes when its bite lands (client only)
@@ -209,10 +222,12 @@ export class FxView {
         p.hit(e.zombieId, e.x, e.y, e.dirX, e.dirY);
         playSfx("zombie_hit");
         return true;
-      case "zombie.killed":
-        this.zombies.killed(e.zombieId); // Story 9.4: before the blood (it gives the death its direction)
-        p.killed(e.zombieId, e.x, e.y, e.weapon, this.world);
+      case "zombie.killed": {
+        const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): the flame cauterises: no blood
+        this.zombies.killed(e.zombieId, e.weapon); // Story 9.4: before the blood (it gives the death its direction)
+        if (!burnt) p.killed(e.zombieId, e.x, e.y, e.weapon, this.world);
         return true;
+      }
       case "building.destroyed":
         p.destroyed(e.buildingId, e.buildingType, e.gx, e.gy, e.rot);
         playSfx("zombie_hit");

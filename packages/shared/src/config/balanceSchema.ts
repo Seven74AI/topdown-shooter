@@ -622,7 +622,7 @@ export const fxSchema = z
     maxShotDust: z.number().int().min(2).max(256).default(32),
     /** Story 9.16 (HT-G): blood drops on the line of fire (they stay 3 s). */
     maxHitDrops: z.number().int().min(2).max(512).default(64),
-    /** Story 9.16 (BL-G): kill blood pools kept (each fades over 10 s; was the splat ring's 200). */
+    /** Story 9.16 (BL-G): kill blood pools kept. Story 9.5 (DC-300): they stay until the wave ends; 300 (was 200), the oldest gives way. */
     maxBloodPools: z.number().int().min(2).max(1024).default(200),
     /** Story 9.16 (CS-A): the Chainsaw's blood splats that stay (the last N). */
     maxSawSplats: z.number().int().min(2).max(256).default(24),

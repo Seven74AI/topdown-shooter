@@ -7,14 +7,19 @@ import { inRoom } from "./accountModel";
 
 describe("Story 10.1: the Settings rows (AC 1–3; B2, B16, B18)", () => {
   it("AC 1: aim assist, screen shake, vibration, full speed, show performance, rain, fog detail, light glow and two volumes are shown", () => {
-    expect(shownKeys().sort()).toEqual(["aimAssist", "alwaysFullSpeed", "ambienceVolume", "batterySaver", "fog", "glow", "haptics", "rain", "resolution", "screenShake", "sfxVolume", "showPerformance"].sort());
+    expect(shownKeys().sort()).toEqual(["aimAssist", "alwaysFullSpeed", "ambienceVolume", "batterySaver", "fog", "glow", "gore", "haptics", "rain", "resolution", "screenShake", "sfxVolume", "showPerformance"].sort());
     for (const k of shownKeys()) expect(PLAYER_SETTINGS_DEFAULTS).toHaveProperty(k);
   });
-  it("B2: gore, film grain and music volume are stored fields but have no row yet", () => {
-    for (const k of ["gore", "filmGrain", "musicVolume"]) {
+  it("B2: film grain and music volume are stored fields but have no row yet (gore's row came with Story 9.5)", () => {
+    for (const k of ["filmGrain", "musicVolume"]) {
       expect(PLAYER_SETTINGS_DEFAULTS).toHaveProperty(k);
       expect(shownKeys()).not.toContain(k);
     }
+  });
+  it("Story 9.5 (GB-A): the Gore row offers Full and Blood only", () => {
+    const row = SETTINGS_GROUPS.flatMap((g) => g.rows).find((r) => r.key === "gore");
+    expect(row?.kind).toBe("choice");
+    expect(row && row.kind === "choice" ? row.options.map((o) => o.value) : []).toEqual(["full", "bloodOnly"]);
   });
   it("AC 2: nothing for blackout darkness or the fog vision limit", () => {
     const text = JSON.stringify(SETTINGS_GROUPS).toLowerCase();
