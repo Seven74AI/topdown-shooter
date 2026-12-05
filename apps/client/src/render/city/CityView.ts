@@ -142,6 +142,8 @@ export class CityView {
   /** Story 9.2 review M3: the sliced stage bake, and the base key it is baking. */
   readonly slicer = new SlicedBake();
   private pendingBaseKey: string | null = null;
+  /** A sliced job was cut short: its back buffers' canvas state is unknown (`backSteps` resets it). */
+  private backDirty = false;
   private stage = 1;
   private clockS = 0;
   /** Last bake time (ms) and how many bakes ran (browser checks: a late join bakes once). */
@@ -249,6 +251,7 @@ export class CityView {
     resetPatternTiles();
     this.materials?.recut(); // Story 9.2: the material tiles from the kept image
     resetTakeCache(); // review M2: and no pattern made from the lost tiles
+    if (this.slicer.active) this.backDirty = true;
     this.slicer.cancel(); // review M3: a half-baked back buffer is dropped; the next update bakes it all at once
     this.shownBaseKey = null;
     this.shownKey = -1;
@@ -323,6 +326,11 @@ export class CityView {
     for (const t of this.tiles) {
       const back = t.back as HTMLCanvasElement;
       const g = back.getContext("2d") as CanvasRenderingContext2D;
+      // a job cut short (a newer stage, a lost context) left its canvas state behind: start from a clean context
+      if (this.backDirty) {
+        if (typeof g.reset === "function") g.reset();
+        else back.width = back.width; // eslint-disable-line no-self-assign -- resets the canvas state where reset() is missing
+      }
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, back.width, back.height);
       g.setTransform(s, 0, 0, s, -t.x * this.bakePxPerM, -t.y * this.bakePxPerM);
@@ -332,6 +340,7 @@ export class CityView {
       yield* downtownBaseSteps(g, s, cs, bd);
       yield;
     }
+    this.backDirty = false;
   }
 
   private readonly nowMs = (): number => performance.now();
@@ -422,6 +431,7 @@ export class CityView {
     const key = staticKey(o.stage, o.version, world.decay.fires.length, lookKey(ruinsLookAt(world), collapseStyleAt(world))) * 4 + GLOW_KEY[fx.glow];
     if (key !== this.shownKey && key !== this.slicer.key) {
       // Story 9.2 review M3: the take's stage change bakes over the next frames; anything else at once (as on master)
+      if (this.slicer.active) this.backDirty = true; // replaced (below) or dropped
       if (!this.startSlicedBake(world, key)) {
         this.slicer.cancel();
         this.shownKey = key;

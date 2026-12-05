@@ -1843,33 +1843,26 @@ export function downtownBase(g: G, s: number, cs: CityScene, bd: Bounds): void {
 /**
  * Review M3: `downtownBase` as resumable steps, so a stage change can bake the new base over several frames into a back
  * buffer (`CityView`, `slicedBake.ts`). The same drawing in the same order; a step is one element, one building, a few
- * cracks or a few props. The context's transform is restored after every step (the take draws in metres in between).
+ * cracks or a few props. The context stays as the drawing left it between steps (one save for the whole base, as the
+ * page draws: canvas state carries from one element to the next), so nothing else may draw on it until the last step.
  */
 export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): Generator<void, void, void> {
   resetTakeCache(); // review M2: fresh patterns from the (maybe recut) tiles
   const stage = cs.stage;
   const o = DEFAULT_OPTS;
   const r: Region = { x0: bd.x0 / P, y0: bd.y0 / P, w: (bd.x1 - bd.x0) / P, h: (bd.y1 - bd.y0) / P };
-  /** Runs `fn` in metres with this bake's state (another bake may have run between two steps). */
+  /** Runs `fn` with this bake's state (another bake may have run between two steps). */
   const step = (fn: () => void): void => {
     setState(cs, s);
-    g.save();
-    g.scale(P, P);
     fn();
-    g.restore();
   };
   setState(cs, s);
   g.save();
   g.scale(P, P);
   const ground = groundSteps(g, stage, r);
-  for (;;) {
-    const d = ground.next();
-    g.restore();
-    if (d.done) break;
+  while (!ground.next().done) {
     yield;
     setState(cs, s);
-    g.save();
-    g.scale(P, P);
   }
   step(() =>
     el(g, "decay props", () => {
@@ -1937,17 +1930,13 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
   yield;
   if (stage >= 5 && S.collapseStyle === 2) {
     const ash = ashFilmSteps(g, { x0: 0, y0: 0, w: MAP.widthM, h: MAP.heightM });
-    for (;;) {
-      setState(cs, s);
-      g.save();
-      g.scale(P, P);
-      const d = ash.next();
-      g.restore();
-      if (d.done) break;
+    while (!ash.next().done) {
       yield;
+      setState(cs, s);
     }
   }
   step(() => el(g, "vegetation", () => vegetation(g, stage, o)));
+  g.restore();
 }
 
 /**
