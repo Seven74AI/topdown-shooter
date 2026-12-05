@@ -6,12 +6,13 @@ import { menuStep } from "./uiState";
 import { inRoom } from "./accountModel";
 
 describe("Story 10.1: the Settings rows (AC 1–3; B2, B16, B18)", () => {
-  it("AC 1: aim assist, screen shake, vibration, full speed, show performance, rain, fog detail, light glow and two volumes are shown", () => {
-    expect(shownKeys().sort()).toEqual(["aimAssist", "alwaysFullSpeed", "ambienceVolume", "batterySaver", "fog", "glow", "gore", "haptics", "rain", "resolution", "screenShake", "sfxVolume", "showPerformance"].sort());
+  it("AC 1: aim assist, screen shake, vibration, full speed, show performance, rain, fog detail, light glow, gore (Story 9.5) and three volumes (Story 9.8: music) are shown", () => {
+    expect(shownKeys().sort()).toEqual(["aimAssist", "alwaysFullSpeed", "ambienceVolume", "batterySaver", "fog", "glow", "gore", "haptics", "musicVolume", "rain", "resolution", "screenShake", "sfxVolume", "showPerformance"].sort());
     for (const k of shownKeys()) expect(PLAYER_SETTINGS_DEFAULTS).toHaveProperty(k);
   });
-  it("B2: film grain and music volume are stored fields but have no row yet (gore's row came with Story 9.5)", () => {
-    for (const k of ["filmGrain", "musicVolume"]) {
+  it("B2: film grain is a stored field but has no row yet (Story 9.8 gave music volume its row, Story 9.5 gore)", () => {
+    expect(SETTINGS_GROUPS.find((g) => g.id === "sound")?.rows.map((r) => r.key)).toEqual(["sfxVolume", "ambienceVolume", "musicVolume"]);
+    for (const k of ["filmGrain"]) {
       expect(PLAYER_SETTINGS_DEFAULTS).toHaveProperty(k);
       expect(shownKeys()).not.toContain(k);
     }
