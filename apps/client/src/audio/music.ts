@@ -64,22 +64,20 @@ const BOSS_BASS = [38, 38, 39, 38, 38, 38, 39, 41] as const;
 const EXTRACT_PAD = [38, 45, 50, 54] as const;
 
 /** A fade-in's level at `at` (linear 0.0001 → 1 over [from, to]). */
-function fadeInAt(at: number, from: number, to: number): number {
+export function fadeInAt(at: number, from: number, to: number): number {
   if (at >= to) return 1;
   if (at <= from) return 0.0001;
   return 0.0001 + (1 - 0.0001) * ((at - from) / (to - from));
 }
 /**
- * Review L3: keeps a track's fade-in up to `t` and holds its level there (a fade-out starts from it, no jump to full).
- * Where `cancelAndHoldAtTime` is missing (older Safari), re-schedules the same line from `now` to `t`.
+ * Review L3 / RR1-H1: keeps a track's fade-in up to `t` and holds its level there, so a fade-out scheduled from `t`
+ * starts where the track is (no jump to full, no early drop). Re-schedules the same fade-in line from now to `t` on every browser: Chromium's `cancelAndHoldAtTime` adds no hold point
+ * once the fade-in has finished, so the next ramp would start from the fade-in's end, long before `t`.
  */
 export function holdFadeIn(p: AudioParam, t: number, now: number, from: number, to: number): void {
-  if (typeof p.cancelAndHoldAtTime === "function") {
-    p.cancelAndHoldAtTime(t);
-    return;
-  }
-  p.cancelScheduledValues(now);
-  p.setValueAtTime(fadeInAt(now, from, to), now);
+  const at = now;
+  p.cancelScheduledValues(at);
+  p.setValueAtTime(fadeInAt(at, from, to), at);
   p.linearRampToValueAtTime(fadeInAt(t, from, to), t);
 }
 
