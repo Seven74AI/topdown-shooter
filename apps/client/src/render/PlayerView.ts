@@ -16,7 +16,7 @@ import { SURVIVOR_LAYERS, layerPose, type LayerPose } from "./city/survivorLayer
 import type { SurvivorLayerPool } from "./SurvivorLayerPool";
 import { guardTextures } from "./city/canvasTexture";
 import { familyOf } from "./city/survivorPose";
-import { SurvivorPoseView, type PoseFrame } from "./SurvivorPoseView";
+import { POSE_BAND, SurvivorPoseView, type PoseFrame } from "./SurvivorPoseView";
 import type { SurvivorPoseTextures } from "./SurvivorPoseTextures";
 import { SURV_POSE } from "./survivorPoseAnim";
 import { PULSE_PERIOD_MS } from "./pulse";
@@ -395,7 +395,7 @@ export class PlayerView {
         const sn = Math.sin(h.rotation);
         const sc = this.radiusM * h.scale;
         this.layer.img.setPosition(h.x + (ax * c - ay * sn) * sc, h.y + (ax * sn + ay * c) * sc).setRotation(h.rotation - Math.atan2(p.facingY, p.facingX) + this.layerAt.rotation);
-        const ld = this.pose.headDepth + LAYER_DEPTH_STEP * 0.04;
+        const ld = this.pose.headDepth + LAYER_DEPTH_STEP * 0.02; // between the head and the glow above it
         if (this.layer.img.depth !== ld) this.layer.img.setDepth(ld);
       }
       return;
@@ -476,7 +476,7 @@ export class PlayerView {
     f.timeMs = timeMs;
     f.alpha = this.shownBlink;
     f.tint = slowed ? SLOWED_TINT : BODY_TINT;
-    f.depth = this.body.depth;
+    f.depth = this.body.depth + POSE_BAND * Math.max(0, Math.min(3, this.slot)); // review H1: one band per survivor
     f.glow = glowPulse(anim, t);
     f.sheenStep = sheenStep(t);
     f.walkM = this.walkM;

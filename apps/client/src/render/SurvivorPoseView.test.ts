@@ -138,3 +138,19 @@ describe("Story 9.3: pose view layer order", () => {
     expect(v.update(noFam, player("downed"), "pistol", pose("down", "waveA"), frame())).toBe(true); // downed needs only the base
   });
 });
+
+describe("Story 9.3 review H1: one depth band per survivor", () => {
+  it("two survivors' layers never interleave (slot bands), and stay within ±0.001 of the body depth", () => {
+    const bands: [number, number][] = [];
+    for (let slot = 0; slot < 4; slot++) {
+      const v = new SurvivorPoseView(scene, 0.4);
+      const f = { ...frame(1), depth: 10 + 0.0004 * slot };
+      v.update(tex, player(), "flamethrower", pose("flame_ft", "valveA"), f);
+      const ds = (v as unknown as { all: Img[] }).all.filter((i) => i.visible).map((i) => i.depth);
+      bands.push([Math.min(...ds), Math.max(...ds)]);
+    }
+    for (let i = 1; i < 4; i++) expect((bands[i] as [number, number])[0]).toBeGreaterThan((bands[i - 1] as [number, number])[1]);
+    expect((bands[0] as [number, number])[0]).toBeGreaterThan(10 - 0.001);
+    expect((bands[3] as [number, number])[1]).toBeLessThan(10 + 0.001);
+  });
+});
