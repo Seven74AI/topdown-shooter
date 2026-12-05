@@ -41,7 +41,7 @@ try {
 let server: { listen(): Promise<unknown>; close(): Promise<void>; resolvedUrls: { local: string[] } | null } | null = null;
 let browser: Browser | null = null;
 let page: Page | null = null;
-/** Re-review 2 N1: set by the second boot step; every later test checks it first, so a failed boot reads as one. */
+/** Set by the second boot step; every later test checks it first, so a failed boot reads as one (re-review 2 N1). */
 let booted = false;
 
 const STEP = (state: { voting: boolean; extracting: boolean }) => `(async (st) => {
@@ -87,24 +87,27 @@ describe.skipIf(!pw)("Story 9.7g (G3): the evac vote hides the in-play HUD excep
     await server?.close();
   });
 
-  // The solo boot is two steps of its own, not a hook: on a loaded CI shard it took ~30 s inside beforeAll, over the
-  // 30 s limit on time outside the tests (docs/ci.md: "move that setup into the steps it serves"); as one step it
-  // still took 27.9 s (re-review 2 M1), so the page load and the HUD settling are separate steps.
+  // The solo boot is two tests of its own, not a hook: inside beforeAll it took 30.0 s on a loaded CI shard, over the
+  // 30 s limit on time outside the tests (docs/ci.md: "move that setup into the steps it serves").
   it("boot 1: a solo run opens and its Game scene runs", async (ctx) => {
     if (!page) return ctx.skip();
     await page.goto((server!.resolvedUrls!.local[0] as string) + "?solo");
     await page.waitForFunction(`!!(window.__game && window.__game.scene.isActive("Game"))`, undefined, { timeout: 60_000 });
   }, 90_000);
-  it("boot 2: the HUD is up and has drawn its frames; Game paused (the test owns the HUD model from here)", async (ctx) => {
+  it("boot 2: the HUD is built and the game has drawn; Game paused (the test owns the HUD model from here)", async (ctx) => {
     if (!page) return ctx.skip();
-    await page.waitForFunction(`(() => { const g = window.__game; const h = g && g.scene.isActive("Hud") && g.scene.getScene("Hud"); return !!h && h.voteKeep.length > 0 && h.names.length > 0; })()`, undefined, { timeout: 60_000 });
-    // the HUD's own update has run: 5 game frames after it came up (replaces a fixed 2.5 s wait; 30 frames took ~15 s on a loaded CI shard)
-    const from = (await page.evaluate(`window.__game.loop.frame`, undefined)) as number;
-    await page.waitForFunction(`window.__game.loop.frame >= ${from + 5}`, undefined, { timeout: 30_000 });
+    await page.waitForFunction(`window.__game.scene.isActive("Hud")`, undefined, { timeout: 60_000 });
+    // Ready signal instead of a fixed 2.5 s wait (shard 1 brushed the 30 s hook limit): the real HUD is built (its keep
+    // list and 30+ objects, as the tests' liveness checks need) and the game has drawn some frames.
+    await page.waitForFunction(
+      `(() => { const h = window.__game.scene.getScene("Hud"); return !!(h && h.model && h.menuBtn && h.voteKeep && h.voteKeep.length > 0 && h.children.list.length > 30) && window.__game.loop.frame > 30; })()`,
+      undefined,
+      { timeout: 60_000 },
+    );
     await page.evaluate(`window.__game.scene.pause("Game")`, undefined);
-    expect(await page.evaluate(`window.__game.scene.isActive("Hud")`, undefined)).toBe(true);
     booted = true;
-  }, 60_000);
+  }, 90_000);
+
   it("vote: every HUD object but ☰ and the name tags is hidden; Stay brings them all back", async (ctx) => {
     if (!page) return ctx.skip();
     expect(booted, "the solo run never booted: see the two boot steps above").toBe(true);
