@@ -145,18 +145,77 @@ export function resetVoicesForTests(): void {
 // ---- building blocks ----------------------------------------------------------------------------
 
 interface ClipOpts {
-  rate?: number;
-  rateTo?: number;
-  gain?: number;
-  pan?: number;
-  lp?: number;
-  hp?: number;
-  offset?: number;
-  dur?: number;
-  fade?: number;
+  rate?: number | undefined;
+  rateTo?: number | undefined;
+  gain?: number | undefined;
+  pan?: number | undefined;
+  lp?: number | undefined;
+  hp?: number | undefined;
+  offset?: number | undefined;
+  dur?: number | undefined;
+  fade?: number | undefined;
 }
+/**
+ * Review N1: the per-play options without an object per sound: `opts()` resets and returns one shared builder, filled by
+ * chained setters and read at once by `clip()` (never kept).
+ */
+class ClipOptsBuilder implements ClipOpts {
+  rate: number | undefined = undefined;
+  rateTo: number | undefined = undefined;
+  gain: number | undefined = undefined;
+  pan: number | undefined = undefined;
+  lp: number | undefined = undefined;
+  hp: number | undefined = undefined;
+  offset: number | undefined = undefined;
+  dur: number | undefined = undefined;
+  fade: number | undefined = undefined;
+  reset(): this {
+    this.rate = this.rateTo = this.gain = this.pan = this.lp = this.hp = this.offset = this.dur = this.fade = undefined;
+    return this;
+  }
+  rate_(v: number): this {
+    this.rate = v;
+    return this;
+  }
+  rateTo_(v: number): this {
+    this.rateTo = v;
+    return this;
+  }
+  gain_(v: number): this {
+    this.gain = v;
+    return this;
+  }
+  pan_(v: number): this {
+    this.pan = v;
+    return this;
+  }
+  lp_(v: number): this {
+    this.lp = v;
+    return this;
+  }
+  hp_(v: number): this {
+    this.hp = v;
+    return this;
+  }
+  offset_(v: number): this {
+    this.offset = v;
+    return this;
+  }
+  dur_(v: number): this {
+    this.dur = v;
+    return this;
+  }
+  fade_(v: number): this {
+    this.fade = v;
+    return this;
+  }
+}
+const OPTS = new ClipOptsBuilder();
+const opts = (): ClipOptsBuilder => OPTS.reset();
+const NO_OPTS: ClipOpts = {};
+
 /** Plays clip `id` at `t` into `out` (shaped); false when it is not loaded. */
-function clip(c: Ctx, out: AudioNode, id: string, t: number, o: ClipOpts = {}): boolean {
+function clip(c: Ctx, out: AudioNode, id: string, t: number, o: ClipOpts = NO_OPTS): boolean {
   const L = getClip(id);
   if (!L) return false;
   let head: AudioNode = out;
@@ -257,10 +316,9 @@ interface Cue {
 const hold = (s: number) => () => s;
 const shot = (id: string, subHz: number, subG: number, wet = 0.3) => (c: Ctx, o: AudioNode, t: number): void => {
   const s = street(c, o, t, 1, wet);
-  clip(c, s, id, t, { rate: jit(0.035), gain: jit(0.12) });
+  clip(c, s, id, t, opts().rate_(jit(0.035)).gain_(jit(0.12)));
   sub(c, s, t, subHz * jit(0.05), subG);
 };
-const RELOAD_OPTS: ClipOpts = { rate: 1, dur: 0 };
 /**
  * Story 9.10 review M3: a one-clip reload ends exactly at the weapon's reload time (`durS`), so its last sound (the mag
  * seated, the bolt closed) is the moment the weapon is ready: a longer clip is cut there, a shorter one starts late.
@@ -271,40 +329,42 @@ const reloadOne = (id: string, echoS: number, wet: number) => (c: Ctx, o: AudioN
   const rate = jit(0.03);
   const len = (L.loopEnd - L.loopStart) / rate;
   const durS = a.durS > 0 ? a.durS : len;
-  RELOAD_OPTS.rate = rate;
-  RELOAD_OPTS.dur = Math.min(len, durS);
   const at = t + Math.max(0, durS - len);
-  clip(c, street(c, o, at, echoS, wet), id, at, RELOAD_OPTS);
+  clip(c, street(c, o, at, echoS, wet), id, at, opts().rate_(rate).dur_(Math.min(len, durS)));
 };
 
 /** Story 9.10: a reload played once per round loaded, spread over the reload time (R1 page: 6 shells / 4 rounds). */
 const perRound = (id: string, startS: number, clipS: number) => (c: Ctx, o: AudioNode, t: number, a: CueArgs): void => {
   const n = Math.max(1, a.rounds);
   const step = Math.max(clipS, (a.durS - startS - 0.2) / n);
-  for (let i = 0; i < n; i++) clip(c, o, id, t + startS + i * step, { rate: jit(0.04), gain: jit(0.1), dur: Math.min(clipS, step), fade: 0.05 });
+  for (let i = 0; i < n; i++) clip(c, o, id, t + startS + i * step, opts().rate_(jit(0.04)).gain_(jit(0.1)).dur_(Math.min(clipS, step)).fade_(0.05));
 };
 const voices3 = ["man", "woman", "child"] as const;
+/** Review N1: ids and steps built once, not per play. */
+const HELP_IDS = voices3.map((v) => `v_help_${v}`);
+const THANKS_IDS = voices3.map((v) => `v_thanks_${v}`);
+const RUMBLE_STEPS_S = [0, 0.9, 1.7, 2.4, 3.0, 3.5] as const;
 
 export const CUES: Readonly<Record<string, Cue>> = {
   // weapons: fire (one shot per `weapon.fired`; bursts come from the fire rate)
   weapon_pistol_fire: { type: "gun", clips: ["w_pistol_fire"], gain: 0.9084, holdS: hold(0.6), play: shot("w_pistol_fire", 150, 0.35) },
-  weapon_smg_fire: { type: "gun", clips: ["w_smg_fire"], gain: 0.8537, holdS: hold(0.15), play: (c, o, t) => { const s = street(c, o, t, 0.4, 0.22); clip(c, s, "w_smg_fire", t, { rate: jit(0.045), gain: jit(0.15), dur: 0.133, fade: 0.05 }); sub(c, s, t, 190 * jit(0.06), 0.25, 0.1); } },
+  weapon_smg_fire: { type: "gun", clips: ["w_smg_fire"], gain: 0.8537, holdS: hold(0.15), play: (c, o, t) => { const s = street(c, o, t, 0.4, 0.22); clip(c, s, "w_smg_fire", t, opts().rate_(jit(0.045)).gain_(jit(0.15)).dur_(0.133).fade_(0.05)); sub(c, s, t, 190 * jit(0.06), 0.25, 0.1); } },
   weapon_hunting_rifle_fire: { type: "gun", clips: ["w_rifle_fire"], gain: 1.4967, holdS: hold(1.2), play: shot("w_rifle_fire", 95, 0.45, 0.4) },
   weapon_shotgun_fire: { type: "gun", clips: ["w_shotgun_fire"], gain: 1.5421, holdS: hold(1.2), play: shot("w_shotgun_fire", 72, 0.5, 0.35) },
-  weapon_assault_rifle_fire: { type: "gun", clips: ["w_ar_fire"], gain: 0.8262, holdS: hold(0.27), play: (c, o, t) => { const s = street(c, o, t, 0.6, 0.22); clip(c, s, "w_ar_fire", t, { rate: jit(0.045), gain: jit(0.15), dur: 0.267, fade: 0.05 }); sub(c, s, t, 120 * jit(0.06), 0.25, 0.1); } },
+  weapon_assault_rifle_fire: { type: "gun", clips: ["w_ar_fire"], gain: 0.8262, holdS: hold(0.27), play: (c, o, t) => { const s = street(c, o, t, 0.6, 0.22); clip(c, s, "w_ar_fire", t, opts().rate_(jit(0.045)).gain_(jit(0.15)).dur_(0.267).fade_(0.05)); sub(c, s, t, 120 * jit(0.06), 0.25, 0.1); } },
   weapon_grenade_launch: { type: "gun", clips: ["w_gl_fire"], gain: 0.9893, holdS: hold(0.8), play: shot("w_gl_fire", 80, 0.4, 0.25) },
   // melee: Machete swing RA or RB at random; a hit plays the hit clip alone (it contains the swing)
-  weapon_machete_swing: { type: "melee", clips: ["w_machete_swing_a", "w_machete_swing_b"], gain: 0.5652, holdS: hold(0.4), play: (c, o, t) => void clip(c, o, rnd() < 0.5 ? "w_machete_swing_a" : "w_machete_swing_b", t, { rate: jit(0.06) }) },
-  weapon_machete_hit: { type: "melee", clips: ["w_machete_hit"], gain: 1.0476, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "w_machete_hit", t, { rate: jit(0.05) }) },
-  weapon_axe_swing: { type: "melee", clips: ["w_axe_swing"], gain: 0.6863, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "w_axe_swing", t, { rate: 0.9 * jit(0.05) }) },
-  weapon_axe_hit: { type: "melee", clips: ["w_axe_swing", "w_axe_hit"], gain: 0.9231, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "w_axe_swing", t, { rate: 0.9, gain: 0.6, dur: 0.17 }); clip(c, o, "w_axe_hit", t + 0.16, { rate: jit(0.05) }); sub(c, o, t + 0.16, 110, 0.3); } },
-  weapon_chainsaw_start: { type: "melee", clips: ["w_chainsaw_start"], gain: 0.8517, holdS: hold(1.6), play: (c, o, t) => void clip(c, o, "w_chainsaw_start", t, { rate: jit(0.03), dur: 1.6, fade: 0.2 }) },
+  weapon_machete_swing: { type: "melee", clips: ["w_machete_swing_a", "w_machete_swing_b"], gain: 0.5652, holdS: hold(0.4), play: (c, o, t) => void clip(c, o, rnd() < 0.5 ? "w_machete_swing_a" : "w_machete_swing_b", t, opts().rate_(jit(0.06))) },
+  weapon_machete_hit: { type: "melee", clips: ["w_machete_hit"], gain: 1.0476, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "w_machete_hit", t, opts().rate_(jit(0.05))) },
+  weapon_axe_swing: { type: "melee", clips: ["w_axe_swing"], gain: 0.6863, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "w_axe_swing", t, opts().rate_(0.9 * jit(0.05))) },
+  weapon_axe_hit: { type: "melee", clips: ["w_axe_swing", "w_axe_hit"], gain: 0.9231, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "w_axe_swing", t, opts().rate_(0.9).gain_(0.6).dur_(0.17)); clip(c, o, "w_axe_hit", t + 0.16, opts().rate_(jit(0.05))); sub(c, o, t + 0.16, 110, 0.3); } },
+  weapon_chainsaw_start: { type: "melee", clips: ["w_chainsaw_start"], gain: 0.8517, holdS: hold(1.6), play: (c, o, t) => void clip(c, o, "w_chainsaw_start", t, opts().rate_(jit(0.03)).dur_(1.6).fade_(0.2)) },
   // throws
-  weapon_grenade_throw: { type: "throw", clips: ["w_grenade_throw", "w_machete_swing_b"], gain: 0.6817, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "w_grenade_throw", t, { rate: jit(0.04) }); clip(c, o, "w_machete_swing_b", t + 0.3, { rate: 0.8, gain: 0.7, lp: 3000 }); } },
-  weapon_molotov_throw: { type: "throw", clips: ["w_molotov_throw", "w_machete_swing_b"], gain: 0.5938, holdS: hold(1), play: (c, o, t) => { clip(c, o, "w_molotov_throw", t, { rate: jit(0.03) }); clip(c, o, "w_machete_swing_b", t + 0.55, { rate: 0.75, gain: 0.8, lp: 3500 }); } },
-  fx_molotov_smash: { type: "throw", clips: ["w_molotov_land_a", "w_molotov_land_b", "w_flame"], gain: 0.9317, holdS: hold(1.5), play: (c, o, t) => { clip(c, o, rnd() < 0.5 ? "w_molotov_land_a" : "w_molotov_land_b", t, { rate: jit(0.04) }); clip(c, o, "w_flame", t + 0.05, { gain: 0.4, dur: 1.4, fade: 0.6, lp: 2500 }); } },
+  weapon_grenade_throw: { type: "throw", clips: ["w_grenade_throw", "w_machete_swing_b"], gain: 0.6817, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "w_grenade_throw", t, opts().rate_(jit(0.04))); clip(c, o, "w_machete_swing_b", t + 0.3, opts().rate_(0.8).gain_(0.7).lp_(3000)); } },
+  weapon_molotov_throw: { type: "throw", clips: ["w_molotov_throw", "w_machete_swing_b"], gain: 0.5938, holdS: hold(1), play: (c, o, t) => { clip(c, o, "w_molotov_throw", t, opts().rate_(jit(0.03))); clip(c, o, "w_machete_swing_b", t + 0.55, opts().rate_(0.75).gain_(0.8).lp_(3500)); } },
+  fx_molotov_smash: { type: "throw", clips: ["w_molotov_land_a", "w_molotov_land_b", "w_flame"], gain: 0.9317, holdS: hold(1.5), play: (c, o, t) => { clip(c, o, rnd() < 0.5 ? "w_molotov_land_a" : "w_molotov_land_b", t, opts().rate_(jit(0.04))); clip(c, o, "w_flame", t + 0.05, opts().gain_(0.4).dur_(1.4).fade_(0.6).lp_(2500)); } },
   // review L2: blasts have their own pool (positional: the 2 nearest), so my throws never silence a grenade going off
-  fx_explosion: { type: "blast", clips: ["w_explosion"], gain: 1.1459, holdS: hold(1.6), play: (c, o, t) => { const s = street(c, o, t, 1.6, 0.35, 0.12, 0.35); clip(c, s, "w_explosion", t, { rate: jit(0.05) }); sub(c, s, t, 60, 0.5, 0.6); } },
+  fx_explosion: { type: "blast", clips: ["w_explosion"], gain: 1.1459, holdS: hold(1.6), play: (c, o, t) => { const s = street(c, o, t, 1.6, 0.35, 0.12, 0.35); clip(c, s, "w_explosion", t, opts().rate_(jit(0.05))); sub(c, s, t, 60, 0.5, 0.6); } },
   // reloads (one per weapon, lasting its reload; Shotgun / Grenade Launcher once per round)
   reload_pistol: { type: "reload", clips: ["w_pistol_reload"], gain: 0.6251, holdS: (a) => a.durS, play: reloadOne("w_pistol_reload", 3.2, 0.12 * 0.35) },
   reload_smg: { type: "reload", clips: ["w_smg_reload"], gain: 0.6789, holdS: (a) => a.durS, play: reloadOne("w_smg_reload", 3.2, 0.12 * 0.35) },
@@ -313,19 +373,19 @@ export const CUES: Readonly<Record<string, Cue>> = {
   reload_shotgun: { type: "reload", clips: ["w_shotgun_reload"], gain: 0.6041, holdS: (a) => a.durS, play: perRound("w_shotgun_reload", 0.1, 0.36) },
   reload_grenade_launcher: { type: "reload", clips: ["w_gl_reload"], gain: 0.6128, holdS: (a) => a.durS, play: perRound("w_gl_reload", 0.2, 0.6) },
   reload_flamethrower: { type: "reload", clips: ["w_flame_reload"], gain: 0.8779, holdS: (a) => a.durS, play: reloadOne("w_flame_reload", 3, 0.1 * 0.35) },
-  reload_gas_torch: { type: "reload", clips: ["w_flame_reload", "w_grenade_throw"], gain: 0.5693, holdS: (a) => a.durS, play: (c, o, t) => { clip(c, o, "w_flame_reload", t, { rate: 1.3, dur: 1.6, fade: 0.2, hp: 1200 }); clip(c, o, "w_grenade_throw", t + 1.9, { rate: 1.2 }); clip(c, o, "w_grenade_throw", t + 2.5, { rate: 1.35, gain: 0.8 }); } },
+  reload_gas_torch: { type: "reload", clips: ["w_flame_reload", "w_grenade_throw"], gain: 0.5693, holdS: (a) => a.durS, play: (c, o, t) => { clip(c, o, "w_flame_reload", t, opts().rate_(1.3).dur_(1.6).fade_(0.2).hp_(1200)); clip(c, o, "w_grenade_throw", t + 1.9, opts().rate_(1.2)); clip(c, o, "w_grenade_throw", t + 2.5, opts().rate_(1.35).gain_(0.8)); } },
   // zombies
-  zombie_walker_groan: { type: "walker", clips: ["z_walker_a", "z_walker_b"], gain: 0.3062 * 1.6, holdS: hold(1.6), play: (c, o, t) => { const r = rnd(); clip(c, o, r < 0.5 ? "z_walker_a" : "z_walker_b", t, { rate: 0.8 + rnd() * 0.4, offset: rnd() * 0.15, lp: 2600 }); } },
-  zombie_crawler: { type: "crawler", clips: ["z_crawler", "z_rasp"], gain: 0.4522, holdS: hold(1.3), play: (c, o, t) => { clip(c, o, "z_crawler", t, { rate: jit(0.04), lp: 3500, gain: 0.9 }); clip(c, o, "z_rasp", t + 0.15, { rate: 0.9 * jit(0.04), lp: 2600, gain: 0.8, dur: 1.1, fade: 0.2 }); } },
-  zombie_runner_shriek: { type: "runner", clips: ["z_runner_a", "z_runner_b"], gain: 1.0702, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, rnd() < 0.5 ? "z_runner_a" : "z_runner_b", t, { rate: jit(0.05) }) },
-  zombie_spitter_gurgle: { type: "spitter", clips: ["z_spitter"], gain: 0.8383, holdS: hold(0.62), play: (c, o, t) => void clip(c, o, "z_spitter", t, { rate: jit(0.04), dur: 0.62, fade: 0.08 }) },
-  zombie_spitter_spit: { type: "spitter", clips: ["z_spit"], gain: 0.8383, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "z_spit", t, { rate: jit(0.05), gain: 0.45 }) },
-  zombie_bloater_swell: { type: "bloater", clips: ["z_bloater_swell"], gain: 0.8455, holdS: hold(1), play: (c, o, t) => void clip(c, o, "z_bloater_swell", t, { rate: 0.85, rateTo: 1.2, dur: 1.0, fade: 0.08 }) },
-  zombie_bloater_burst: { type: "bloater", clips: ["z_bloater_blast", "z_bloater_blast_alt"], gain: 0.7565, holdS: hold(1), play: (c, o, t) => { clip(c, o, rnd() < 0.75 ? "z_bloater_blast" : "z_bloater_blast_alt", t, { rate: jit(0.05) }); sub(c, o, t, 70, 0.4, 0.3); } },
-  zombie_brute_roar: { type: "brute", clips: ["z_brute_roar", "z_brute_roar_alt"], gain: 1.1255, holdS: hold(1.4), play: (c, o, t) => void clip(c, o, rnd() < 0.75 ? "z_brute_roar" : "z_brute_roar_alt", t, { rate: 0.85 * jit(0.03) }) },
+  zombie_walker_groan: { type: "walker", clips: ["z_walker_a", "z_walker_b"], gain: 0.3062 * 1.6, holdS: hold(1.6), play: (c, o, t) => { const r = rnd(); clip(c, o, r < 0.5 ? "z_walker_a" : "z_walker_b", t, opts().rate_(0.8 + rnd() * 0.4).offset_(rnd() * 0.15).lp_(2600)); } },
+  zombie_crawler: { type: "crawler", clips: ["z_crawler", "z_rasp"], gain: 0.4522, holdS: hold(1.3), play: (c, o, t) => { clip(c, o, "z_crawler", t, opts().rate_(jit(0.04)).lp_(3500).gain_(0.9)); clip(c, o, "z_rasp", t + 0.15, opts().rate_(0.9 * jit(0.04)).lp_(2600).gain_(0.8).dur_(1.1).fade_(0.2)); } },
+  zombie_runner_shriek: { type: "runner", clips: ["z_runner_a", "z_runner_b"], gain: 1.0702, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, rnd() < 0.5 ? "z_runner_a" : "z_runner_b", t, opts().rate_(jit(0.05))) },
+  zombie_spitter_gurgle: { type: "spitter", clips: ["z_spitter"], gain: 0.8383, holdS: hold(0.62), play: (c, o, t) => void clip(c, o, "z_spitter", t, opts().rate_(jit(0.04)).dur_(0.62).fade_(0.08)) },
+  zombie_spitter_spit: { type: "spitter", clips: ["z_spit"], gain: 0.8383, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "z_spit", t, opts().rate_(jit(0.05)).gain_(0.45)) },
+  zombie_bloater_swell: { type: "bloater", clips: ["z_bloater_swell"], gain: 0.8455, holdS: hold(1), play: (c, o, t) => void clip(c, o, "z_bloater_swell", t, opts().rate_(0.85).rateTo_(1.2).dur_(1.0).fade_(0.08)) },
+  zombie_bloater_burst: { type: "bloater", clips: ["z_bloater_blast", "z_bloater_blast_alt"], gain: 0.7565, holdS: hold(1), play: (c, o, t) => { clip(c, o, rnd() < 0.75 ? "z_bloater_blast" : "z_bloater_blast_alt", t, opts().rate_(jit(0.05))); sub(c, o, t, 70, 0.4, 0.3); } },
+  zombie_brute_roar: { type: "brute", clips: ["z_brute_roar", "z_brute_roar_alt"], gain: 1.1255, holdS: hold(1.4), play: (c, o, t) => void clip(c, o, rnd() < 0.75 ? "z_brute_roar" : "z_brute_roar_alt", t, opts().rate_(0.85 * jit(0.03))) },
   /** The wind-up growl fills the windup (`durS`: balance `windupS`); the hit is `zombie_brute_hit`, when it leaves WINDUP. */
-  zombie_brute_windup: { type: "brute", clips: ["z_brute_windup"], gain: 1.0591, holdS: (a) => a.durS, play: (c, o, t, a) => void clip(c, o, "z_brute_windup", t, { rate: 0.8 * jit(0.03), dur: Math.max(0.1, a.durS), fade: 0.04 }) },
-  zombie_brute_hit: { type: "brute", clips: ["z_heavy_step"], gain: 1.0591, holdS: hold(0.6), play: (c, o, t) => void clip(c, o, "z_heavy_step", t, { rate: 1.1 }) },
+  zombie_brute_windup: { type: "brute", clips: ["z_brute_windup"], gain: 1.0591, holdS: (a) => a.durS, play: (c, o, t, a) => void clip(c, o, "z_brute_windup", t, opts().rate_(0.8 * jit(0.03)).dur_(Math.max(0.1, a.durS)).fade_(0.04)) },
+  zombie_brute_hit: { type: "brute", clips: ["z_heavy_step"], gain: 1.0591, holdS: hold(0.6), play: (c, o, t) => void clip(c, o, "z_heavy_step", t, opts().rate_(1.1)) },
   // the Behemoth: telegraphs fill the telegraph (`durS` from the event's ticks / balance); impacts on their events
   boss_rumble: {
     type: "behemoth", clips: ["b_rumble", "z_heavy_step", "b_roar"], gain: 1.025, holdS: (a) => a.durS,
@@ -335,34 +395,34 @@ export const CUES: Readonly<Record<string, Cue>> = {
       g.connect(o);
       g.gain.setValueAtTime(0.15, t);
       g.gain.linearRampToValueAtTime(0.9, t + 3.8 * k);
-      clip(c, g, "b_rumble", t, { dur: a.durS, fade: 0.3 });
-      for (let i = 0; i < 6; i++) clip(c, o, "z_heavy_step", t + [0, 0.9, 1.7, 2.4, 3.0, 3.5][i]! * k, { rate: 0.8, gain: 0.3 + i * 0.14, lp: 1000 + i * 400 });
-      clip(c, o, "b_roar", t + 3.3 * k, { rate: 0.75, gain: 0.8, dur: 1.2, fade: 0.4 });
+      clip(c, g, "b_rumble", t, opts().dur_(a.durS).fade_(0.3));
+      for (let i = 0; i < 6; i++) clip(c, o, "z_heavy_step", t + (RUMBLE_STEPS_S[i] as number) * k, opts().rate_(0.8).gain_(0.3 + i * 0.14).lp_(1000 + i * 400));
+      clip(c, o, "b_roar", t + 3.3 * k, opts().rate_(0.75).gain_(0.8).dur_(1.2).fade_(0.4));
     },
   },
-  boss_roar: { type: "behemoth", clips: ["b_roar"], gain: 1.2158, holdS: hold(2), play: (c, o, t) => { clip(c, o, "b_roar", t, { rate: 0.85 }); clip(c, o, "b_roar", t + 0.04, { rate: 0.66, gain: 0.7 }); } },
-  boss_roar_enrage: { type: "behemoth", clips: ["b_roar"], gain: 1.2158, holdS: hold(2), play: (c, o, t) => { clip(c, o, "b_roar", t, { rate: 0.85 }); clip(c, o, "b_roar", t + 0.04, { rate: 0.66, gain: 0.7 }); } },
-  boss_slam_telegraph: { type: "behemoth", clips: ["b_roar_d"], gain: 1.2603, holdS: (a) => a.durS, play: (c, o, t, a) => void clip(c, o, "b_roar_d", t, { rate: 0.6, rateTo: 0.78, dur: a.durS, fade: 0.06, gain: 0.75 }) },
-  boss_slam: { type: "behemoth", clips: ["b_slam_d", "b_crack_d"], gain: 1.2603, holdS: hold(1.2), play: (c, o, t) => { clip(c, o, "b_slam_d", t); clip(c, o, "b_crack_d", t + 0.02, { gain: 0.6, dur: 1.2, fade: 0.4 }); sub(c, o, t, 50, 0.7, 0.7); } },
+  boss_roar: { type: "behemoth", clips: ["b_roar"], gain: 1.2158, holdS: hold(2), play: (c, o, t) => { clip(c, o, "b_roar", t, opts().rate_(0.85)); clip(c, o, "b_roar", t + 0.04, opts().rate_(0.66).gain_(0.7)); } },
+  boss_roar_enrage: { type: "behemoth", clips: ["b_roar"], gain: 1.2158, holdS: hold(2), play: (c, o, t) => { clip(c, o, "b_roar", t, opts().rate_(0.85)); clip(c, o, "b_roar", t + 0.04, opts().rate_(0.66).gain_(0.7)); } },
+  boss_slam_telegraph: { type: "behemoth", clips: ["b_roar_d"], gain: 1.2603, holdS: (a) => a.durS, play: (c, o, t, a) => void clip(c, o, "b_roar_d", t, opts().rate_(0.6).rateTo_(0.78).dur_(a.durS).fade_(0.06).gain_(0.75)) },
+  boss_slam: { type: "behemoth", clips: ["b_slam_d", "b_crack_d"], gain: 1.2603, holdS: hold(1.2), play: (c, o, t) => { clip(c, o, "b_slam_d", t); clip(c, o, "b_crack_d", t + 0.02, opts().gain_(0.6).dur_(1.2).fade_(0.4)); sub(c, o, t, 50, 0.7, 0.7); } },
   boss_charge_scrape: {
     type: "behemoth", clips: ["z_heavy_step", "b_roar"], gain: 0.852, holdS: (a) => a.durS,
     play: (c, o, t, a) => {
       const k = a.durS; // the page's 1.0 s run-up, fitted to the telegraph
-      [0, 0.32, 0.56, 0.74, 0.88, 0.98].forEach((d, i) => clip(c, o, "z_heavy_step", t + d * k, { rate: 0.85 + i * 0.04, gain: 0.35 + i * 0.13 }));
-      clip(c, o, "b_roar", t + 0.55 * k, { rate: 0.9, dur: 1.1, fade: 0.3, gain: 0.8 });
+      [0, 0.32, 0.56, 0.74, 0.88, 0.98].forEach((d, i) => clip(c, o, "z_heavy_step", t + d * k, opts().rate_(0.85 + i * 0.04).gain_(0.35 + i * 0.13)));
+      clip(c, o, "b_roar", t + 0.55 * k, opts().rate_(0.9).dur_(1.1).fade_(0.3).gain_(0.8));
     },
   },
-  boss_charge_rush: { type: "behemoth", clips: ["z_heavy_step"], gain: 0.852, holdS: hold(0.7), play: (c, o, t) => { for (let i = 0; i < 6; i++) clip(c, o, "z_heavy_step", t + i * 0.11, { rate: 1.05, gain: 0.9 }); } },
+  boss_charge_rush: { type: "behemoth", clips: ["z_heavy_step"], gain: 0.852, holdS: hold(0.7), play: (c, o, t) => { for (let i = 0; i < 6; i++) clip(c, o, "z_heavy_step", t + i * 0.11, opts().rate_(1.05).gain_(0.9)); } },
   boss_crash: { type: "behemoth", clips: ["b_crash"], gain: 0.852, holdS: hold(1.2), play: (c, o, t) => void clip(c, o, "b_crash", t) },
   boss_throw_lift: {
     type: "behemoth", clips: ["z_brute_windup", "b_crack", "w_machete_swing_b"], gain: 1.5979, holdS: (a) => a.durS + 0.6,
     play: (c, o, t, a) => {
-      clip(c, o, "z_brute_windup", t, { rate: 0.55, dur: a.durS, fade: 0.1, gain: 0.8 });
-      clip(c, o, "b_crack", t + 0.1, { dur: Math.max(0.2, a.durS - 0.05), fade: 0.15, gain: 0.9 });
-      clip(c, o, "w_machete_swing_b", t + a.durS, { rate: 0.45, lp: 1500, gain: 0.9 });
+      clip(c, o, "z_brute_windup", t, opts().rate_(0.55).dur_(a.durS).fade_(0.1).gain_(0.8));
+      clip(c, o, "b_crack", t + 0.1, opts().dur_(Math.max(0.2, a.durS - 0.05)).fade_(0.15).gain_(0.9));
+      clip(c, o, "w_machete_swing_b", t + a.durS, opts().rate_(0.45).lp_(1500).gain_(0.9));
     },
   },
-  boss_throw_impact: { type: "behemoth", clips: ["b_slam"], gain: 1.5979, holdS: hold(1), play: (c, o, t) => void clip(c, o, "b_slam", t, { rate: 1.15, gain: 0.85 }) },
+  boss_throw_impact: { type: "behemoth", clips: ["b_slam"], gain: 1.5979, holdS: hold(1), play: (c, o, t) => void clip(c, o, "b_slam", t, opts().rate_(1.15).gain_(0.85)) },
   // events
   event_stampede_rumble: {
     type: "event", clips: ["e_stampede", "e_feet", "e_stampede_alt"], gain: 1.2126, holdS: hold(3),
@@ -371,20 +431,20 @@ export const CUES: Readonly<Record<string, Cue>> = {
       g.connect(o);
       g.gain.setValueAtTime(0.3, t);
       g.gain.linearRampToValueAtTime(1, t + 3);
-      clip(c, g, rnd() < 0.8 ? "e_stampede" : "e_stampede_alt", t, { dur: 3.0, fade: 0.25, lp: 3000 });
-      clip(c, g, "e_feet", t, { dur: 3.0, fade: 0.25, gain: 0.7 });
+      clip(c, g, rnd() < 0.8 ? "e_stampede" : "e_stampede_alt", t, opts().dur_(3.0).fade_(0.25).lp_(3000));
+      clip(c, g, "e_feet", t, opts().dur_(3.0).fade_(0.25).gain_(0.7));
     },
   },
-  event_gas_hiss: { type: "event", clips: ["e_gas_leak"], gain: 0.7179, holdS: hold(2.8), play: (c, o, t) => void clip(c, o, "e_gas_leak", t, { rate: jit(0.03), dur: 2.8, fade: 0.3 }) },
-  event_flare_pop: { type: "event", clips: ["e_flare"], gain: 0.8205, holdS: hold(1.8), play: (c, o, t) => void clip(c, o, "e_flare", t, { rate: jit(0.03), dur: 1.8, fade: 0.3 }) },
+  event_gas_hiss: { type: "event", clips: ["e_gas_leak"], gain: 0.7179, holdS: hold(2.8), play: (c, o, t) => void clip(c, o, "e_gas_leak", t, opts().rate_(jit(0.03)).dur_(2.8).fade_(0.3)) },
+  event_flare_pop: { type: "event", clips: ["e_flare"], gain: 0.8205, holdS: hold(1.8), play: (c, o, t) => void clip(c, o, "e_flare", t, opts().rate_(jit(0.03)).dur_(1.8).fade_(0.3)) },
   event_crate_land: { type: "event", clips: ["e_crate"], gain: 0.8015, holdS: hold(1), play: (c, o, t) => void clip(c, street(c, o, t, 1, 0.2), "e_crate", t) },
-  event_power_down: { type: "event", clips: ["e_power_down"], gain: 0.8415, holdS: hold(2), play: (c, o, t) => void clip(c, o, "e_power_down", t, { rate: jit(0.03), dur: 2.0, fade: 0.4 }) },
+  event_power_down: { type: "event", clips: ["e_power_down"], gain: 0.8415, holdS: hold(2), play: (c, o, t) => void clip(c, o, "e_power_down", t, opts().rate_(jit(0.03)).dur_(2.0).fade_(0.4)) },
   /** One voice per survivor (`variant` 0 man / 1 woman / 2 child), the same for the call and the thanks; clean (no pitch change). */
-  event_survivor_help: { type: "voice", clips: voices3.map((v) => `v_help_${v}`), gain: 0.6037, holdS: hold(2), play: (c, o, t, a) => void clip(c, street(c, o, t, 1.5, 0.12, 0.09, 0.2), `v_help_${voices3[a.variant % 3]}`, t) },
+  event_survivor_help: { type: "voice", clips: HELP_IDS, gain: 0.6037, holdS: hold(2), play: (c, o, t, a) => void clip(c, street(c, o, t, 1.5, 0.12, 0.09, 0.2), HELP_IDS[a.variant % 3] as string, t) },
   event_survivor_saved: {
-    type: "voice", clips: voices3.map((v) => `v_thanks_${v}`), gain: 0.5236, holdS: hold(2),
+    type: "voice", clips: THANKS_IDS, gain: 0.5236, holdS: hold(2),
     play: (c, o, t, a) => {
-      clip(c, o, `v_thanks_${voices3[a.variant % 3]}`, t);
+      clip(c, o, THANKS_IDS[a.variant % 3] as string, t);
       for (const [at, hz] of [[0.15, 784], [0.33, 1046]] as const) { // the soft two-note chime (code), as picked
         const osc = c.createOscillator();
         osc.type = "triangle";

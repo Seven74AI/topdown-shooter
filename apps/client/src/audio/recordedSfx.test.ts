@@ -240,4 +240,16 @@ describe("recorded cues", () => {
     expect(sourcesOf(f.nodes, since).map((n) => n.buffer?.id)).toEqual(["w_explosion"]);
     expect(voiceStats).toMatchObject({ played: 3, skipped: 0, stolen: 0 });
   });
+
+  it("review N1: the shared per-play options are reset for every clip (a cut reload's length never leaks into the next shot)", async () => {
+    const f = fakeContext();
+    await loadAll();
+    playRecorded(f.ctx, bus, "reload_shotgun", 0, 1, 2.5, 6); // every shell has a length (stop scheduled)
+    const since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "weapon_pistol_fire");
+    const [shot] = sourcesOf(f.nodes, since) as Node[];
+    expect(shot?.buffer?.id).toBe("w_pistol_fire");
+    expect(shot?.stopAt).toBe(-1); // played whole, no stop
+  });
 });
