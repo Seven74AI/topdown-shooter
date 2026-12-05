@@ -374,3 +374,18 @@ browser (code + unit test only).
   FxView test: my `player.downed` / `player.out` stop nothing. Spec updated.
 - **RR1-4** (cdb6331): the charge scrape's step array and the chime pairs are module constants (no per-play literal).
 - RR1-3, the 50 % floor (car alarm included), fog groans, teammate guns: held for the designer.
+
+### Designer answers (2026-12-05, `docs/audio/audio-decisions.md`) built
+
+- **S1 a** (177b253): the 50 % floor stays on the Behemoth and event cues and now also holds the car alarm loop
+  (`TEAM_CUE_MIN_VOLUME` moved to `recordedSfx.ts`, shared by GameScene and the loop). busRouting test: 50 % from 30 m.
+- **S2 a** (b082217): walkers and crawlers hidden by fog or a blackout (vis 0) groan within `UNSEEN_HEARING_M` = 12 m of
+  the listener (`groanHeard(vis, x, y)`, same positional curve, voice limits unchanged). Test: drawn → always; hidden →
+  11.9 m yes, 12.1 m no; no listener → no.
+- **S3 a:** teammates' gun sounds → follow-up story 9.10a (backlog); nothing built here.
+- **S4 b** (e41948c): a one-clip reload whose clip is shorter than the reload (Hunting Rifle, AR, flamethrower) plays from
+  the reload's start, and the existing `weapon_reloaded` click plays on my `weapon.reloaded` (= `reloadS`;
+  `reloadNeedsReadyClick`); longer clips keep skipping their head (RR1-1). A swap cancels both: the recording fades and no
+  `weapon.reloaded` comes (flag cleared). Tests: per weapon (start at the reload, plays to the clip's end, longer ones end at
+  `reloadS`, the click list = the designer's three); FxView (click for the rifle only, none after a swap). The Gas Torch
+  keeps its own sequence (its last click lands at the reload's end), Shotgun / GL fill the reload per round.
