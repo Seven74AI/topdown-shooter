@@ -78,6 +78,7 @@ interface Seen {
   probeReads: number;
   withCopy: string[];
   notes: string[];
+  otherLines: number;
   genNotes: string[];
   quality: Record<string, unknown>;
   placeholders: number;
@@ -109,6 +110,7 @@ const SEEN = `(async () => {
     withCopy: keys.filter((k) => "imageData" in tex[k] && tex[k].source[0] && tex[k].source[0].isCanvas),
     notes: lines.filter((l) => l.includes(" note texture_failed ")),
     genNotes: lines.filter((l) => l.includes(" note texture_gen_failed ")),
+    otherLines: lines.filter((l) => !l.includes(" note texture_failed ")).length,
     quality: rep.collectDevice().quality,
     placeholders: keys.filter((k) => tex[k].source[0] && tex[k].source[0].image.width === 1 && tex[k].source[0].image.height === 1 && tex[k].get("__BASE").cutWidth > 1).length,
   };
@@ -206,7 +208,9 @@ describe.skipIf(!pw)("Story 13.10a: a failed texture never blacks out the game (
     expect(seen.hudActive).toBe(true);
     expect(seen.alive).toBeGreaterThan(0);
     expect(seen.thrown).toBeGreaterThan(40); // liveness: the code-drawn textures really failed (two tries each)
-    expect(seen.notes.length).toBe(seen.thrown);
+    // the client log keeps its last 200 lines (Story 10.6): with more failures than that, the oldest notes roll out;
+    // the quality counter below still counts every one (Story 9.5's gore sheets took the count past 200)
+    expect(seen.notes.length).toBe(Math.min(seen.thrown, 200 - seen.otherLines));
     expect(seen.quality.textureFailures).toBe(seen.thrown);
     expect(seen.placeholders).toBeGreaterThan(20);
     expect(seen.notes.every((l) => !/fallback=true/.test(l) || /attempt=2/.test(l))).toBe(true);
