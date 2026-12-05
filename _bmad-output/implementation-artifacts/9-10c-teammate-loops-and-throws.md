@@ -241,3 +241,53 @@ run. The lows are edge cases next to the AC; land them now or log them in deferr
 | "Held / leaving stops" | `update`'s unseen-slot pass; P8 |
 | "My id skipped" | `visit` first line; `mateLoops.test.ts` "never mine" |
 | Builder's browser numbers (2.40 s r1 / 2.40 s r1.05 / 2.20 s, one loop each) | reproduced exactly in P1–P3 |
+
+### Re-review 1 (narrow, fix commits only)
+
+**Reviewer:** the same review session, 2026-12-05, on head `b6f8ad5` (CI green). Scope: `fdb77f4` (L1), `0a61096` (L2),
+`1037069` (N2), `9479476` (N1 docs). No fresh full gate.
+
+**Verdict: CLEAN.** All four fixes hold; I found no new issue. One older behaviour is noted below (info, not a finding).
+
+**Runs:** `vitest run apps/client/src/audio apps/client/src/render/gunfireViews.test.ts apps/client/src/render/meleeFx*
+apps/client/src/sim packages/shared/src/net`: 57 files, 371 tests ✓. Client `tsc --noEmit` ✓. Chromium two tabs online
+(own ports 2731 / 5731, `DEV_ADMIN_CHEATS=1`, stopped by PID), tab A logging every audio source:
+- R1 B Chainsaw held 3 s: one teammate loop (2.20 s clip). Fresh swings still stamp the saw.
+- R2 B flames; A goes offline (`context.setOffline`) 1.5 s in: A's teammate loop stops within 0.5 s and stays off
+  (`playing=0` every 0.5 s for 4 s). Back online: the loop starts again once, with no restart storm. Then the
+  reconnect restarted A's Game scene (all loops, ambience included, stopped and restarted). After that, B's ongoing
+  flame wasn't heard until B pressed again (see info below).
+- R3 B throws a grenade with A awake: A plays the throw (0.30 s + 0.34 s, then 0.2 s ×2), as before. With A hidden
+  (sleep), B throws (B's own log shows the throw), A wakes 4 s later: no throw clip in A's log after wake.
+
+**Exploit attempts (E8-A3: each with a citation or a probe):**
+- *`ageS` on the wire or in a server compare:* `encodeNetEvent` writes explicit tuples (`netEvents.ts:192-196`
+  melee.swung, `:317-318` consumable.used), so `ageS` is never encoded. The decoder builds fresh objects without it
+  (`:442`, `:577`). Only `NetSimHost.drainEvents` sets it (`NetSimHost.ts:778-780`), on the client, after the decode.
+  The server and solo / replays (4.4: `LocalSimHost` runs the sim, no drain) never see it. Same pattern as the existing
+  `ageS` kinds (`loot.*`, `boss.*`, `explosion.happened`).
+- *My own Chainsaw / melee:* my server `melee.swung` echo is dropped on arrival (`NetSimHost.ts:1250`). My local swings
+  are the reused `localSwung` objects pushed to `immediate` (`:950-959`), before the aged range (`from`), so they never
+  carry `ageS`. Only `sawCut`'s stamp is gated; `this.melee.swung` / `mateSwung` and the wedge / sparks visuals run as
+  before. A live teammate swing is aged ≤ one frame (render-tick drain), far under `STALE_SOUND_S` = 1 s
+  (`FxView.ts:63`); the probe's saw (R1) and the unit test confirm it.
+- *SawClock visuals:* a stale swing no longer marks their saw as running, so a woken tab no longer shows a 150 ms running
+  frame for a saw that stopped long ago. That is correct.
+- *L2 mute:* `mateLoopsMuted(hidden, online, status)` (`mateLoops.ts`) uses `this.isOnline` (mode "online") and
+  `linkStore` (`net/linkMonitor.ts`, the same store as Story 8.1's input gate). Solo: `online=false`, never muted (unit
+  test + code). `reconnecting → ok` unmutes the next frame: each slot starts one loop (R2). A status stuck off "ok" would
+  also block my input (8.1), so it's no new way to get stuck.
+- *N2 disconnect:* each `startRecordedLoop` builds its own `g` (and `panner` only for car alarms). `onended`
+  disconnects only that instance, so a stop → start within the fade tail (my rev, my flame, a teammate's saw taps)
+  builds a fresh graph and nothing shared (`master`, `dist` of another loop) is cut. Each caller drops its handle right
+  after `stop` (`stopChainsawRev`, `stopFlameLoop`, the car alarm, `MateLoops.silence`), so no handle is stopped twice.
+  `disconnect()` with no argument never throws on a node with no outputs. The highpass `head` is left connected only
+  from the source, which is isolated once `g` is disconnected.
+- *Doc (N1):* `9479476` adds the vote / extraction / pause cases; it matches `world.ts:302-322` and `firing.ts:416`.
+
+**Info (older behaviour, not from this story's fixes):** after a scene restart mid-flame (a reconnect into a new Game
+scene, or a late join), a teammate who is already flaming isn't heard and their cone isn't drawn until their next
+`flame_started`. The new `FlameCues` starts empty, and the patch fallback can only turn flames off. That's at most one
+burst; no change needed for 9.10c.
+
+**Not verified:** anything by ear (I can't hear); a WebKit browser for the N2 node release; a lossy line.
