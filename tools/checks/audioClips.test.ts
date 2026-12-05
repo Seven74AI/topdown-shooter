@@ -18,7 +18,7 @@ describe("the shipped clips (AC 6, 8, 9)", () => {
       expect(statSync(resolve(dir, `${id}.mp3`)).size, id).toBe(c.bytes);
     }
   });
-  it("Story 9.8 + 9.10 stay within 3 MB of clips together", () => {
+  it("Story 9.8 + 9.9 + 9.10 stay within 3 MB of clips together", () => {
     const total = Object.values(credits).reduce((s, c) => s + c.bytes, 0);
     expect(total).toBeLessThanOrEqual(3 * 1024 * 1024);
   });

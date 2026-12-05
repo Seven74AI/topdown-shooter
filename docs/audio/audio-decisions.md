@@ -84,3 +84,11 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   landings RA (+ RB as a 30 % variant) on each piece's smear, the Fire Axe arm RB and the Chainsaw cut RA at their kill.
 - **Teammates' chainsaw, flame weapons and throws** (designer 2026-12-05, "a", after the 9.10a review noted they were
   silent): add them as Story 9.10c (positional, within the per-teammate voice rules of 9.10a).
+- **9.9 built: MU1 "Rust & Rain"** (2026-12-05, designer: "just build your recommendation"): dark ambient drones and
+  sparse industrial percussion, the city as the band (rust, oil drums, metal, a drone under the rain). Chosen over MU2
+  (synth score) and MU3 (orchestral) because it fits Dead City best and its recordings play mostly at their own pitch (the
+  least artificial). Listen in game: **build phase** = the drone + a low pad + far metal; **wave** = add the bass pulse
+  (always), the metal pulse and oil drums from 10 zombies (full at 40), big drums + driven bass from 50 (full at 100), anvil
+  offbeats + hats + swells from 100 (full at 150); **Behemoth** = a dark hit, then pounding drums and a D – E-flat bass;
+  **vote / extraction** = the drone under a D-major pad. Reference listening page (not a pick):
+  `docs/audio/proposals/music-final.html`.

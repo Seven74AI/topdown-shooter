@@ -1,3 +1,4 @@
+import { stopMusic, updateMusic } from "../audio/music";
 import { HeliWet } from "../render/heliWet";
 import { nightAt } from "../render/city/palette";
 import { earOnMySurvivor } from "../render/listenerEar";
@@ -1150,6 +1151,7 @@ export class GameScene extends Phaser.Scene {
       voteStore.set(CLOSED_VOTE);
       if (this.bossMusic) stopBossLoop();
       this.bossMusic = false;
+      stopMusic(); // Story 9.9
       stopZombieMomentSounds(); // Story 9.10b review L1
       this.trailView?.destroy();
       this.trailView = null;
@@ -2159,7 +2161,10 @@ export class GameScene extends Phaser.Scene {
     m.bossAtkProgress = warnProgress(b.state, b.attack.kind, host.serverTick, b.attack.startTick, b.attack.hitTick); // Story 9.21 (P1-G; review M1: a throw through its flight)
     m.bossX = walking ? this.bossAt.x : b.x;
     m.bossY = walking ? this.bossAt.y : b.y;
-    const music = walking && host.world.run.phase === "wave" && document.hidden !== true;
+    // Story 9.9: the adaptive music (audio/music.ts): build, wave layers by zombies alive, the boss track, extraction.
+    // While it plays, it is the boss music; 9.8's procedural boss loop stays the fallback (music samples missing).
+    const musicOn = updateMusic(host.world.run.phase, host.world.zombies.aliveCount, walking);
+    const music = walking && host.world.run.phase === "wave" && document.hidden !== true && !musicOn;
     if (music && !this.bossMusic) this.bossMusic = startBossLoop();
     else if (!music && this.bossMusic) {
       stopBossLoop();

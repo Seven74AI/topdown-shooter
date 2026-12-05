@@ -888,5 +888,85 @@
   "seconds": 1.4,
   "kbps": 64,
   "bytes": 11746
+ },
+ "m_drone_rust": {
+  "freesoundId": 799333,
+  "name": "Ambient Drone - dgjk--j-l-u-k--d by CVLTIV8R.wav",
+  "author": "CVLTIV8R",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/CVLTIV8R/sounds/799333/",
+  "seconds": 16.0,
+  "kbps": 80,
+  "bytes": 160698
+ },
+ "m_cymbal_drone": {
+  "freesoundId": 372202,
+  "name": "drone6_bowed_cymbal1.wav",
+  "author": "decembered",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/decembered/sounds/372202/",
+  "seconds": 8.0,
+  "kbps": 64,
+  "bytes": 64618
+ },
+ "m_metal_small": {
+  "freesoundId": 337875,
+  "name": "small-metal-hit-12.wav",
+  "author": "newagesoup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/newagesoup/sounds/337875/",
+  "seconds": 1.5,
+  "kbps": 64,
+  "bytes": 12582
+ },
+ "m_metal_med": {
+  "freesoundId": 337838,
+  "name": "med-metal-hit-02.wav",
+  "author": "newagesoup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/newagesoup/sounds/337838/",
+  "seconds": 2.0,
+  "kbps": 64,
+  "bytes": 16553
+ },
+ "m_anvil": {
+  "freesoundId": 270588,
+  "name": "Anvil Hit 2",
+  "author": "michorvath",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/michorvath/sounds/270588/",
+  "seconds": 0.95,
+  "kbps": 64,
+  "bytes": 8194
+ },
+ "m_oil_drum": {
+  "freesoundId": 506274,
+  "name": "Percussion on an Old Empty Oil Drum",
+  "author": "f-r-a-g-i-l-e",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/f-r-a-g-i-l-e/sounds/506274/",
+  "seconds": 0.8,
+  "kbps": 64,
+  "bytes": 6940
+ },
+ "m_drum_big": {
+  "freesoundId": 139507,
+  "name": "Drum Hit 3.wav",
+  "author": "robertmcdonald",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/robertmcdonald/sounds/139507/",
+  "seconds": 1.5,
+  "kbps": 64,
+  "bytes": 12582
+ },
+ "m_hit_dark": {
+  "freesoundId": 701308,
+  "name": "Hit reverb (dark)",
+  "author": "xkeril",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/xkeril/sounds/701308/",
+  "seconds": 4.6,
+  "kbps": 64,
+  "bytes": 37451
  }
 }
