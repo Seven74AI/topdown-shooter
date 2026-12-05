@@ -9,7 +9,7 @@ import { burntCarsOf } from "./cityLook";
 import { MATERIAL_KEYS, makeMaterialTile, setMaterialCanvas, type Tile } from "./cityMaterials";
 import { downtownBase, downtownBaseKey, downtownOverlay, resetTakeCache, takeApplies } from "./downtownTake";
 import { drawLightmap, drawOverlay, hasBurned, mapBounds, type CityScene } from "./drawCity";
-import { compositeSteps, overlayPainterOf } from "./bakeTiles";
+import { compositeSteps, overlayPainterOf, paintOverLayer } from "./bakeTiles";
 import { DOWNTOWN_DRESSING, MAP_PX_PER_M } from "./dressing";
 import type { AtlasCanvas } from "./spriteAtlas";
 
@@ -156,6 +156,47 @@ describe("Story 9.2: Downtown in five decay states (DT-A)", () => {
         expect(changed / Math.max(1, n), `${from}→${to}: ${b.name} drawn in the change frame`).toBeGreaterThan(0.25);
       }
       if (to === 2 || to === 4) expect(fresh.length, `${from}→${to}: new colliders exist`).toBeGreaterThan(0);
+    }
+  });
+
+  it("re-review R2-L1: the overlay laid from its layer matches the overlay drawn on the tile (stages 2-5)", () => {
+    const ppm = 8;
+    const s = ppm / MAP_PX_PER_M;
+    const W = DOWNTOWN_MAP.widthM * ppm;
+    const H = DOWNTOWN_MAP.heightM * ppm;
+    const light = make(W, H);
+    const lg = light.getContext("2d") as CanvasRenderingContext2D;
+    lg.fillStyle = "#c8c0b0"; // a lightmap that darkens, so a missing map transform after the layer would show
+    lg.fillRect(0, 0, W, H);
+    const glow = make(W, H);
+    const gg = glow.getContext("2d") as CanvasRenderingContext2D;
+    gg.fillStyle = "rgba(60,40,10,1)";
+    gg.fillRect(W / 4, H / 4, W / 2, H / 2);
+    for (const st of [2, 3, 4, 5]) {
+      const cs = sceneOf(worldAt(st));
+      const base = make(W, H);
+      const bg = base.getContext("2d") as CanvasRenderingContext2D;
+      bg.setTransform(s, 0, 0, s, 0, 0);
+      downtownBase(bg, s, cs, mapBounds(cs.map));
+      const shot = (layer: boolean): Uint8ClampedArray => {
+        const tile = { canvas: make(W, H), base, over: layer ? make(W, H) : null, x: 0, y: 0 };
+        if (layer) paintOverLayer(tile, cs, ppm, overlayPainterOf(cs));
+        const it = compositeSteps(tile, cs, ppm, light, glow, overlayPainterOf(cs), 1, layer);
+        while (!it.next().done);
+        return (tile.canvas.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, W, H).data;
+      };
+      const a = shot(false);
+      const b = shot(true);
+      let sum = 0;
+      let big = 0;
+      for (let i = 0; i < a.length; i++) {
+        const d = Math.abs((a[i] as number) - (b[i] as number));
+        sum += d;
+        if (d > 3) big++;
+      }
+      // the same picture: only 8-bit rounding of the semi-transparent marks differs
+      expect(sum / a.length, `stage ${st}: mean difference`).toBeLessThan(0.1);
+      expect(big / a.length, `stage ${st}: pixels off by more than 3`).toBeLessThan(0.001);
     }
   });
 

@@ -23,7 +23,7 @@ import { BARRIER_LAMPS, blinkerSpots, drawGlow, drawLightmap, policePieces, rele
 import { PoliceLineView } from "./PoliceLineView";
 import { POLICE_DRUM, type PolicePiece } from "./streetPropsFrames";
 import { standDepth } from "../barricadeLook";
-import { bakeTiles, compositeSteps, overlayPainterOf } from "./bakeTiles";
+import { bakeTiles, compositeSteps, overlayPainterOf, paintOverLayer } from "./bakeTiles";
 import { LAMP, LAMP_GLOW, nightAt } from "./palette";
 import { ATLAS_FX, FX_GLOW, FX_LAMP_DARK, FX_VIGNETTE, ensureAtlases, type AtlasCanvas } from "./spriteAtlas";
 import { hash } from "./spriteArt";
@@ -104,6 +104,8 @@ interface Layer {
   base: HTMLCanvasElement;
   /** Story 9.2 review M3: the take's back buffer (the next stage's base, baked over several frames), or null. */
   back: HTMLCanvasElement | null;
+  /** Re-review R2-L1: the take's overlay layer (the stage's overlay, drawn once per stage), or null. */
+  readonly over: HTMLCanvasElement | null;
   readonly tex: GeneratedTexture;
   readonly img: Phaser.GameObjects.Image;
   readonly x: number;
@@ -245,7 +247,7 @@ export class CityView {
       `city_static_${id}`,
       RebuildPhase.bake,
       () => this.invalidateBake(),
-      [...this.tiles.flatMap((t) => (t.back ? [t.canvas, t.base, t.back] : [t.canvas, t.base])), ...(this.materials?.canvases() ?? [])],
+      [...this.tiles.flatMap((t) => (t.back && t.over ? [t.canvas, t.base, t.back, t.over] : [t.canvas, t.base])), ...(this.materials?.canvases() ?? [])],
     );
   }
 
@@ -273,14 +275,19 @@ export class CityView {
     base.width = wPx;
     base.height = hPx;
     let back: HTMLCanvasElement | null = null;
+    let over: HTMLCanvasElement | null = null;
     if (this.materials) {
-      back = document.createElement("canvas"); // Story 9.2 review M3: the sliced stage bake's back buffer
-      back.width = wPx;
-      back.height = hPx;
-      // its backing store is made now (run start), not in the first stage change's first slice
-      back.getContext("2d")?.getImageData(0, 0, 1, 1);
+      // Story 9.2 review M3: the sliced stage bake's back buffer; re-review R2-L1: the overlay layer. Their backing
+      // stores are made now (run start), not in the first stage change.
+      back = document.createElement("canvas");
+      over = document.createElement("canvas");
+      for (const c of [back, over]) {
+        c.width = wPx;
+        c.height = hPx;
+        c.getContext("2d")?.getImageData(0, 0, 1, 1);
+      }
     }
-    return { key, canvas, base, back, tex, img, x: xM, y: yM };
+    return { key, canvas, base, back, over, tex, img, x: xM, y: yM };
   }
 
   /**
@@ -329,7 +336,8 @@ export class CityView {
     const overlay = overlayPainterOf(cs);
     const gk = glowK();
     for (const t of this.tiles) {
-      const it = compositeSteps(t, cs, this.bakePxPerM, this.light, this.glow, overlay, gk);
+      paintOverLayer(t, cs, this.bakePxPerM, overlay); // R2-L1: the new overlay, drawn once, reused by the composite
+      const it = compositeSteps(t, cs, this.bakePxPerM, this.light, this.glow, overlay, gk, true);
       while (!it.next().done);
     }
     this.finishStage(cs, t0);
@@ -358,7 +366,7 @@ export class CityView {
     const gk = glowK();
     const whole = this.scene.sys.game.config.renderType === Phaser.CANVAS;
     for (const t of this.tiles) {
-      const it = compositeSteps(t, cs, this.bakePxPerM, this.light, this.glow, overlay, gk);
+      const it = compositeSteps(t, cs, this.bakePxPerM, this.light, this.glow, overlay, gk, true); // R2-L1: the layer
       if (whole) while (!it.next().done);
       else yield* it;
       yield;
@@ -587,6 +595,7 @@ export class CityView {
       releaseCanvas(l.canvas);
       releaseCanvas(l.base);
       if (l.back) releaseCanvas(l.back);
+      if (l.over) releaseCanvas(l.over);
     }
     releaseCanvas(this.light);
     releaseCanvas(this.glow);
