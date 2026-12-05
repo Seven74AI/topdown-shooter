@@ -120,9 +120,10 @@ layer is scheduled bar by bar (the CC0 samples below + code bass, pads and hats)
 | Extraction | the vote and the extraction | the drone under a D-major pad, an anvil ring every 4 bars |
 
 Each wave layer eases to its level (time constant 0.6 s) when the zombies alive change; a 1-zombie change schedules
-nothing. A track change waits for the next bar line: into the wave a 2-bar crossfade, into the boss half a bar, otherwise
+nothing (a layer moves mid-range only on a change of 2 zombies or more; it always reaches its 0 and 1). A track change waits for the next bar line: into the wave a 2-bar crossfade, into the boss half a bar, otherwise
 one bar; the lobby and the Results fade it out. While any music sample is missing or failed there is no music, and the
 boss keeps 9.8's procedural loop (it also plays whenever the music is off). Nodes per note only, none per frame.
+A solo pause keeps the music playing (the phase does not change; main session's call, 9.9 review).
 
 ## Loading and size
 

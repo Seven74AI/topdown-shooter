@@ -45,7 +45,7 @@ so that I feel the tension build.
       without pumping, no nodes between bars, hidden-tab skip, silent while loading / after a failure, music bus);
       `clipLoader.test.ts` knows the music clips; `audioClips.test.ts` credits and budget.
 - [x] T5 Docs + listening page `docs/audio/proposals/music-final.html` (runs the game's `MusicEngine`).
-- [ ] T6 gate:fast; PR "Story 9.9: adaptive music"; CI green.
+- [x] T6 gate:fast; PR "Story 9.9: adaptive music"; CI green.
 
 ## Dev Notes
 
@@ -66,7 +66,7 @@ so that I feel the tension build.
 
 ### Completion Notes List
 
-- 8 music clips, 312 KB; all clips 93 files, 2,036 KB ≤ 3 MB.
+- 8 music clips, 312 KB; all clips 97 files, 2,065 KB ≤ 3 MB.
 - Real Chromium (`?solo`): the build track from the start (drone, far metal, swells), the wave from ~33 s (metal pulse,
   oil drums); listening page: the 60 s run through build → wave → boss → extraction → fade, no errors.
 - Ultimate context engine analysis completed - comprehensive developer guide created (written alongside the build).

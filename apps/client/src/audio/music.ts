@@ -5,7 +5,7 @@
  * Four tracks on one bar clock (90 BPM, D minor; build and wave walk Dm – Bb – Gm – A, one chord per bar):
  * - build: the drone, a low pad, far metal hits (calm, between waves);
  * - wave: four layers whose mix follows the zombies alive (L1 always; L2 10 → 40; L3 50 → 100; L4 100 → 150), each layer
- *   easing to its level (~1 s), never pumping;
+ *   easing to its level (time constant 0.6 s), never pumping;
  * - boss: drums, a D – E-flat distorted bass, anvil fills (the Behemoth, until it dies), with an entrance hit;
  * - extraction: the drone under a D-major pad (the vote, the extraction).
  * A track change waits for the next bar line: into the wave a 2-bar crossfade, into the boss half a bar, otherwise 1 bar;
