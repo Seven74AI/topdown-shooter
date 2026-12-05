@@ -26,7 +26,8 @@ import {
 type Node = { kind: string; to: unknown[]; buffer: { id?: string } | null; startAt: number; stopAt: number; [k: string]: unknown };
 function param() {
   const p: Record<string, unknown> = { value: 0 };
-  for (const m of ["setValueAtTime", "linearRampToValueAtTime", "exponentialRampToValueAtTime", "setTargetAtTime", "cancelScheduledValues"]) p[m] = () => p;
+  for (const m of ["linearRampToValueAtTime", "exponentialRampToValueAtTime", "setTargetAtTime", "cancelScheduledValues"]) p[m] = () => p;
+  p.setValueAtTime = (v: number) => ((p.set = v), p); // the last value set (a source's playback rate)
   return p;
 }
 function fakeContext() {
@@ -36,7 +37,7 @@ function fakeContext() {
       kind, to: [], buffer: null, startAt: -1, stopAt: -1, gain: param(), frequency: param(), pan: param(), playbackRate: param(), delayTime: param(), type: "", loop: false,
       connect(t: unknown) { (this.to as unknown[]).push(t); return t; },
       disconnect() {},
-      start(at = 0) { this.startAt = at; },
+      start(at = 0, off = 0) { this.startAt = at; this.offset = off; },
       stop(at = 0) { this.stopAt = at; },
     };
     nodes.push(n);
@@ -192,7 +193,7 @@ describe("recorded cues", () => {
     expect(CUES.boss_slam_telegraph!.holdS({ durS: 1.2, rounds: 0, variant: 0 })).toBe(1.2);
   });
 
-  it("review M3: a one-clip reload ends exactly at the weapon's reload time (longer clips cut, shorter ones start late)", async () => {
+  it("review M3: a one-clip reload ends exactly at the weapon's reload time (longer clips skip their head, shorter ones start late)", async () => {
     const f = fakeContext();
     // the shipped clips' lengths (clips.json)
     const clips: Record<string, [string, number]> = {
@@ -211,6 +212,10 @@ describe("recorded cues", () => {
       const playS = (src as Node).stopAt - 0.02 - (src as Node).startAt; // clip() stops 20 ms after its fade
       expect((src as Node).startAt + playS - t0, w).toBeCloseTo(reloadS, 6);
       expect((src as Node).startAt).toBeGreaterThanOrEqual(t0);
+      // re-review RR1-1: the played part reaches the clip's end (its last sound) exactly at reloadS: a longer clip skips its head
+      const rate = ((src as Node).playbackRate as { set: number }).set;
+      const len = (clips[w] as [string, number])[1];
+      expect((src as Node).offset as number + playS * rate, `${w}: clip end at reloadS`).toBeCloseTo(len, 6);
     }
   });
 

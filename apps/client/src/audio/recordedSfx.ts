@@ -321,7 +321,7 @@ const shot = (id: string, subHz: number, subG: number, wet = 0.3) => (c: Ctx, o:
 };
 /**
  * Story 9.10 review M3: a one-clip reload ends exactly at the weapon's reload time (`durS`), so its last sound (the mag
- * seated, the bolt closed) is the moment the weapon is ready: a longer clip is cut there, a shorter one starts late.
+ * seated, the bolt closed) is the moment the weapon is ready: a longer clip skips its head, a shorter one starts late.
  */
 const reloadOne = (id: string, echoS: number, wet: number) => (c: Ctx, o: AudioNode, t: number, a: CueArgs): void => {
   const L = getClip(id);
@@ -329,8 +329,11 @@ const reloadOne = (id: string, echoS: number, wet: number) => (c: Ctx, o: AudioN
   const rate = jit(0.03);
   const len = (L.loopEnd - L.loopStart) / rate;
   const durS = a.durS > 0 ? a.durS : len;
+  // re-review RR1-1: a longer clip skips its head (not its tail), so its last sound (the SMG's charging-handle slap) still
+  // lands at reloadS; a shorter one starts late
   const at = t + Math.max(0, durS - len);
-  clip(c, street(c, o, at, echoS, wet), id, at, opts().rate_(rate).dur_(Math.min(len, durS)));
+  const skipS = Math.max(0, len - durS) * rate; // buffer seconds
+  clip(c, street(c, o, at, echoS, wet), id, at, opts().rate_(rate).offset_(skipS).dur_(Math.min(len, durS)));
 };
 
 /** Story 9.10: a reload played once per round loaded, spread over the reload time (R1 page: 6 shells / 4 rounds). */
