@@ -900,6 +900,7 @@ export class GameScene extends Phaser.Scene {
     // Story 5.3: short pellet streaks. Story 9.16: photoreal rounds when the gunfire atlas is in; a pellet's end kicks dust
     this.projectileView = new ProjectileView(this, PROJECTILE_POOL_CAPACITY, streakScales(balance), (x, y) => this.fxView?.pelletEnded(x, y));
     this.fxView = new FxView(this, this.zombieView, localId, (id) => buildingById(host.world, id)?.ownerId);
+    this.fxView.posing = (id) => this.playerViews.get(id)?.posing === true; // Story 9.3 (MF-A): the flash at the drawn muzzle only when it is drawn
     this.fxView.balance = balance; // Story 3.5: building footprints for the debris
     // Story 5.2: Chainsaw running state (survivor frame, my rev loop) and the drawn-arc count for my own cuts.
     // Review M2/L3: the rev loop stops when the tab hides; it counts as playing only once really started.

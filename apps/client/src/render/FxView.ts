@@ -104,6 +104,8 @@ export class FxView {
   saw: SawClock | null = null;
   /** Story 5.2: the drawn World (the mirror online): the zombies a Chainsaw cut flashes; set by GameScene. */
   world: Readonly<World> | null = null;
+  /** Story 9.3 (MF-A, review L1): whether a player is drawn from the pose pictures now (set by GameScene). */
+  posing: (playerId: string) => boolean = () => false;
   /** Story 5.2 review M1: Chainsaw cuts flash the zombies in the arc and play the hit sound (no zombie.hit). */
   private readonly sawFx = new ChainsawCutFx(
     ZOMBIE_POOL_CAPACITY,
@@ -137,7 +139,7 @@ export class FxView {
         playSfx("zombie_hit"); // placeholder thud until Story 9's sounds
         break;
       case "weapon.fired": {
-        const ahead = this.muzzleAheadM(e.weapon); // Story 9.3 (MF-A): at the drawn muzzle
+        const ahead = this.muzzleAheadM(e.weapon, e.playerId); // Story 9.3 (MF-A): at the drawn muzzle
         this.muzzle(e.x + e.dirX * ahead, e.y + e.dirY * ahead, muzzleScaleFor(e.weapon)); // Story 5.3: flash size and sound by weapon
         if (blastLengthFor(e.weapon) > 0) this.blast(e.x + e.dirX * ahead, e.y + e.dirY * ahead, e.dirX, e.dirY, e.weapon);
         if (e.playerId === this.localPlayerId) playSfx(fireSfxFor(e.weapon));
@@ -205,7 +207,7 @@ export class FxView {
         playSfx("zombie_hit");
         return true;
       case "weapon.fired": {
-        const ahead = this.muzzleAheadM(e.weapon); // Story 9.3 (MF-A): flash, light and smoke at the drawn muzzle
+        const ahead = this.muzzleAheadM(e.weapon, e.playerId); // Story 9.3 (MF-A): flash, light and smoke at the drawn muzzle
         p.fired(e.x + e.dirX * ahead, e.y + e.dirY * ahead, e.dirX, e.dirY, e.weapon, muzzleScaleFor(e.weapon)); // SG-G: the shotgun's bloom replaces flash + cone
         if (e.playerId === this.localPlayerId) playSfx(fireSfxFor(e.weapon));
         return true;
@@ -267,7 +269,8 @@ export class FxView {
    * Story 9.3 (MF-A, designer 2026-12-05): how far ahead of the sim's shot point (radius + 0.1 m = 1.25 r) the held
    * weapon's drawn muzzle is (m). Visual only: the shot itself keeps the sim's origin.
    */
-  private muzzleAheadM(weapon: string): number {
+  private muzzleAheadM(weapon: string, playerId: string): number {
+    if (!this.posing(playerId)) return 0; // review L1: today's body + gun (the fallback) keeps today's flash point
     const m = MUZZLE_R[weapon];
     const r = this.balance?.player.radiusM ?? 0;
     return m === undefined ? 0 : (m - GAME_MUZZLE_R) * r;
