@@ -1,10 +1,10 @@
 import type * as Phaser from "phaser";
-import { ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
-import { playSfx, playSfxAt, playWeaponReload, reloadNeedsReadyClick, stopWeaponReload } from "../audio/placeholderSfx";
+import { MAX_PLAYERS, ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
+import { playSfx, playSfxAt, playTeammateReload, playTeammateSfxAt, playWeaponReload, reloadNeedsReadyClick, stopTeammateReload, stopWeaponReload } from "../audio/placeholderSfx";
 import type { ZombieView } from "./ZombieView";
 import { GAME_MUZZLE_R, MUZZLE_R } from "./city/survivorPose";
 import { blastLengthFor, fireSfxFor, meleeHitSfxFor, muzzleScaleFor, swingLookFor } from "./weaponLook";
-import { MeleeSoundGate } from "./meleeSound";
+import { MateMeleeSounds, MeleeSoundGate } from "./meleeSound";
 import { ChainsawCutFx, SPARK_BLOOD, SPARK_STEEL, SawClock, SparkPool, countInArc } from "./meleeFx";
 import { fxAtlasReady } from "./fx/fxAtlases";
 import { fxLow } from "./fx/fxQuality";
@@ -130,6 +130,8 @@ export class FxView {
   private reloadReadyClick = false;
   /** Story 9.10: my Machete / Fire Axe swing waits for this frame's hits (the hit clip plays alone). */
   private readonly melee = new MeleeSoundGate((name) => playSfx(name));
+  /** Story 9.10a: teammates' Machete / Fire Axe swings wait for their frame's hits too (positional, their own voices). */
+  private readonly mateMelee = new MateMeleeSounds(MAX_PLAYERS, (name, id, x, y) => playTeammateSfxAt(name, id, x, y));
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -150,6 +152,27 @@ export class FxView {
     return countInArc(this.world, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM) > 0;
   }
 
+  /**
+   * Story 9.10a (designer S3 a): a teammate whose weapon sounds are heard: another player on the drawn world, alive. Held
+   * players (8.1: dropped / quiet) are not on the drawn world; downed and out ones can't fire. My own shots never come
+   * back as a teammate's (online my server shots are dropped: `NetSimHost.receiveEvents`).
+   */
+  private audibleMate(playerId: string): Readonly<{ x: number; y: number }> | null {
+    if (playerId === this.localPlayerId || this.world === null) return null;
+    const p = this.world.players.get(playerId);
+    return p !== undefined && p.status === "alive" ? p : null;
+  }
+
+  /** Story 9.10a: a teammate's shot, from their muzzle (positional). */
+  private mateFired(e: Extract<SimEvent, { type: "weapon.fired" }>): void {
+    if (this.audibleMate(e.playerId) !== null) playTeammateSfxAt(fireSfxFor(e.weapon), e.playerId, e.x, e.y);
+  }
+
+  /** Story 9.10a: a teammate's swing (Machete / Fire Axe wait for their hits; the Chainsaw has no swing sound). */
+  private mateSwung(e: Extract<SimEvent, { type: "melee.swung" }>): void {
+    if (this.audibleMate(e.playerId) !== null) this.mateMelee.swung(e.playerId, e.weapon, e.x, e.y);
+  }
+
   handle(e: SimEvent): void {
     if (this.photo && this.handlePhoto(this.photo, e)) return;
     switch (e.type) {
@@ -157,6 +180,7 @@ export class FxView {
         this.zombies.flash(e.zombieId);
         playSfx("zombie_hit");
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
+        this.mateMelee.hitBy(e.sourceId, e.weapon);
         break;
       case "zombie.killed":
         this.zombies.killed(e.zombieId); // Story 9.4: its death animation (before its blood: the blood gives the direction)
@@ -179,6 +203,7 @@ export class FxView {
         this.muzzle(e.x + e.dirX * ahead, e.y + e.dirY * ahead, muzzleScaleFor(e.weapon)); // Story 5.3: flash size and sound by weapon
         if (blastLengthFor(e.weapon) > 0) this.blast(e.x + e.dirX * ahead, e.y + e.dirY * ahead, e.dirX, e.dirY, e.weapon);
         if (e.playerId === this.localPlayerId) playSfx(fireSfxFor(e.weapon));
+        else this.mateFired(e);
         break;
       }
       case "turret.fired": // Story 3.6 (online the host put the muzzle at its building; NaN = no building)
@@ -194,6 +219,7 @@ export class FxView {
         if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
         else this.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
         if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon, this.swingHits(e));
+        else this.mateSwung(e);
         break;
       }
       case "weapon.reload_started":
@@ -205,6 +231,11 @@ export class FxView {
           if (!this.reloadRecorded) playSfx("weapon_reload_start");
           // designer S4 b: a recording shorter than the reload gets the "ready" click when the reload ends
           this.reloadReadyClick = this.reloadRecorded && reloadNeedsReadyClick(e.weapon, e.reloadS);
+        } else {
+          // Story 9.10a: a teammate's recorded reload where they stand (no procedural clicks, no "ready" click)
+          const mate = this.audibleMate(e.playerId);
+          const stats = this.world?.balance.weapons[e.weapon];
+          if (mate !== null) playTeammateReload(e.weapon, e.playerId, mate.x, mate.y, e.reloadS, stats && "magazine" in stats ? stats.magazine : 0);
         }
         break;
       case "weapon.reloaded":
@@ -216,7 +247,7 @@ export class FxView {
         if (e.playerId === this.localPlayerId) {
           stopWeaponReload();
           this.reloadReadyClick = false; // no "ready" click for a cancelled reload (its weapon.reloaded never comes)
-        }
+        } else stopTeammateReload(e.playerId); // Story 9.10a: a teammate's swap cuts their reload sound
         break;
       case "weapon.swapped": // Story 9.10: pulling the Chainsaw's cord when I take it out
         if (e.playerId === this.localPlayerId && e.weapon === "chainsaw") playSfx("weapon_chainsaw_start");
@@ -263,6 +294,7 @@ export class FxView {
         p.hit(e.zombieId, e.x, e.y, e.dirX, e.dirY);
         playSfx("zombie_hit");
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
+        this.mateMelee.hitBy(e.sourceId, e.weapon);
         return true;
       case "zombie.killed":
         this.zombies.killed(e.zombieId); // Story 9.4: before the blood (it gives the death its direction)
@@ -276,6 +308,7 @@ export class FxView {
         const ahead = this.muzzleAheadM(e.weapon, e.playerId); // Story 9.3 (MF-A): flash, light and smoke at the drawn muzzle
         p.fired(e.x + e.dirX * ahead, e.y + e.dirY * ahead, e.dirX, e.dirY, e.weapon, muzzleScaleFor(e.weapon)); // SG-G: the shotgun's bloom replaces flash + cone
         if (e.playerId === this.localPlayerId) playSfx(fireSfxFor(e.weapon));
+        else this.mateFired(e);
         return true;
       }
       case "turret.fired":
@@ -289,6 +322,7 @@ export class FxView {
         if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
         else p.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
         if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon, this.swingHits(e));
+        else this.mateSwung(e);
         return true;
       }
       case "building.upgraded":
@@ -518,6 +552,7 @@ export class FxView {
 
   /** Story 5.2: once per frame: moves the sparks and redraws them into one Graphics (no objects per spark). */
   update(deltaMs: number): void {
+    this.mateMelee.flush(); // Story 9.10a
     this.melee.flush(); // after this frame's events (GameScene calls update once the event batch is handled)
     const sp = this.sparks;
     const photo = this.photo;

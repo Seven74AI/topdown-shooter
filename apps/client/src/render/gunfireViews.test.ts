@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 const sfx = vi.hoisted(() => ({ played: [] as string[], recorded: false, short: [] as string[] }));
-vi.mock("../audio/placeholderSfx", () => ({ playSfx: (n: string) => void sfx.played.push(n), playSfxAt: () => {}, playWeaponReload: () => sfx.recorded, reloadNeedsReadyClick: (w: string) => sfx.short.includes(w), stopWeaponReload: () => void sfx.played.push("stop:reload") }));
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: (n: string) => void sfx.played.push(n), playSfxAt: () => {}, playWeaponReload: () => sfx.recorded, reloadNeedsReadyClick: (w: string) => sfx.short.includes(w), stopWeaponReload: () => void sfx.played.push("stop:reload"), playTeammateSfxAt: (n: string, id: string, x: number, y: number) => void sfx.played.push(`mate:${id}:${n}@${x},${y}`), playTeammateReload: (w: string, id: string, x: number, y: number, s: number, r: number) => void sfx.played.push(`mate:${id}:reload_${w}@${x},${y}:${s}/${r}`), stopTeammateReload: (id: string) => void sfx.played.push(`stop:mate:${id}`) }));
 vi.mock("./fx/fxQuality", () => ({ fxLow: () => false, halfCap: (c: number) => c }));
-import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
+import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, addPlayer, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
 import { FxView } from "./FxView";
 import { GunfireFx } from "./GunfireFx";
@@ -376,10 +376,64 @@ describe("Story 9.10 review M1: my Machete / Fire Axe hit sound online (the serv
     sfx.played.length = 0;
     fx.handle({ type: "weapon.swap_started", playerId: "mate" });
     fx.handle({ type: "weapon.swap_started", playerId: "me" });
-    expect(sfx.played).toEqual(["stop:reload"]);
+    expect(sfx.played).toEqual(["stop:mate:mate", "stop:reload"]); // Story 9.10a: the teammate's swap stops only their reload
+    sfx.played.length = 0;
     // re-review RR1-2: going down or out doesn't cancel a reload in the sim (firing.ts), so its sound keeps going
     fx.handle({ type: "player.downed", playerId: "me" });
     fx.handle({ type: "player.out", playerId: "me" });
-    expect(sfx.played).toEqual(["stop:reload"]);
+    expect(sfx.played).toEqual([]);
+  });
+});
+
+describe("Story 9.10a: teammates' gun sounds (designer S3 a)", () => {
+  for (const keys of [["fx_gunfire"], []]) {
+    const look = keys.length > 0 ? "photoreal" : "today's look";
+    it(`${look}: a living teammate's shot, swing and reload play as theirs, from where they stand; mine stay mine (no double)`, () => {
+      const { fs, fx } = fxView(keys);
+      // today's swing wedge draws slices: give the fake Graphics the path calls it uses
+      const add = (fs.scene as unknown as { add: Record<string, (...a: unknown[]) => Record<string, unknown>> }).add;
+      const graphics = add.graphics!.bind(add);
+      add.graphics = (...a: unknown[]) => {
+        const g = graphics(...a);
+        for (const m of ["slice", "fillPath", "strokePath", "beginPath", "lineStyle", "arc"]) g[m] ??= () => g;
+        return g;
+      };
+      const w = fx.world as ReturnType<typeof createWorld>;
+      addPlayer(w, "me", 10, 10);
+      addPlayer(w, "mate", 20, 12);
+      sfx.played.length = 0;
+      fx.handle({ type: "weapon.fired", playerId: "mate", weapon: "assault_rifle", x: 20.5, y: 12, dirX: 1, dirY: 0 }); // (no shotgun: the fake scene has no blast cone)
+      fx.handle({ type: "weapon.fired", playerId: "me", weapon: "pistol", x: 10.5, y: 10, dirX: 1, dirY: 0 });
+      expect(sfx.played).toEqual(["mate:mate:weapon_assault_rifle_fire@20.5,12", "weapon_pistol_fire"]);
+      sfx.played.length = 0;
+      fx.handle({ type: "weapon.reload_started", playerId: "mate", weapon: "shotgun", reloadS: 2.5 });
+      fx.handle({ type: "weapon.reloaded", playerId: "mate", weapon: "shotgun" }); // no "ready" click for a teammate
+      expect(sfx.played).toEqual([`mate:mate:reload_shotgun@20,12:2.5/${(balance.weapons.shotgun as { magazine: number }).magazine}`]);
+      sfx.played.length = 0;
+      // a Machete swing that hit (its zombie.hit drains in the same frame): the hit alone; a miss: the swing
+      fx.handle({ type: "melee.swung", playerId: "mate", weapon: "machete", x: 20, y: 12, dirX: 1, dirY: 0, arcDeg: 110, rangeM: 1.8 });
+      fx.handle({ type: "zombie.hit", zombieId: 0, x: 21, y: 12, dirX: 1, dirY: 0, damage: 1, weapon: "machete", sourceId: "mate" } as SimEvent);
+      fx.update(16);
+      fx.handle({ type: "melee.swung", playerId: "mate", weapon: "fire_axe", x: 20, y: 12, dirX: -1, dirY: 0, arcDeg: 140, rangeM: 2.2 });
+      fx.handle({ type: "melee.swung", playerId: "mate", weapon: "chainsaw", x: 20, y: 12, dirX: -1, dirY: 0, arcDeg: 60, rangeM: 1.5 });
+      fx.update(16);
+      expect(sfx.played.filter((n) => n.startsWith("mate:"))).toEqual(["mate:mate:weapon_machete_hit@20,12", "mate:mate:weapon_axe_swing@20,12"]);
+    });
+  }
+  it("nothing for a teammate who is downed, out, or not on the drawn world (held: dropped / quiet, 8.1; or gone)", () => {
+    const { fx } = fxView(["fx_gunfire"]);
+    const w = fx.world as ReturnType<typeof createWorld>;
+    const down = addPlayer(w, "down", 20, 12);
+    down.status = "downed";
+    const out = addPlayer(w, "out", 22, 12);
+    out.status = "out";
+    sfx.played.length = 0;
+    for (const id of ["down", "out", "held"]) {
+      fx.handle({ type: "weapon.fired", playerId: id, weapon: "pistol", x: 20, y: 12, dirX: 1, dirY: 0 });
+      fx.handle({ type: "weapon.reload_started", playerId: id, weapon: "pistol", reloadS: 1 });
+      fx.handle({ type: "melee.swung", playerId: id, weapon: "machete", x: 20, y: 12, dirX: 1, dirY: 0, arcDeg: 110, rangeM: 1.8 });
+      fx.update(16);
+    }
+    expect(sfx.played.filter((n) => n.startsWith("mate:"))).toEqual([]);
   });
 });
