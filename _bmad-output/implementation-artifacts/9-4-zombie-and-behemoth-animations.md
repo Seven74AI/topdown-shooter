@@ -184,7 +184,7 @@ Claude (builder session for 9.4 + 9.5).
   windows. P1 (the Brute cut by straight edges in 323) is the Brute art's own flat back at that angle plus the scene's
   darkness, pre-existing; the retaken 323 shows the Brute whole.
 - Bake (the 9.13 way, `docs/perf/epic-9-fx.md` › "Stories 9.4 / 9.5: the bake's main-thread cost"): pump 5.2 ms
-  (3.8–6.3) at 1×, 14.3 ms at 4× (master 3.9 / 15.0); one landing 3.4 ms; GPU sheets 27.2 MB (+3.5 MB on master's
+  (3.8–6.3) at 1×, one run 0.3 ms over the ≤ 6 ms max (noise: master's worst run 7.9 ms), 14.3 ms at 4× (master 3.9 / 15.0); one landing 3.4 ms; GPU sheets 27.2 MB (+3.5 MB on master's
   23.7, measured in the browser); first load 5.24 MB (unchanged).
 - Tests: `zombieAnimPlan.test.ts` (9), `zombieDeath.test.ts` (14), `city/zombieAnimArt.raster.test.ts` (4); `gate:fast`
   green; `zombieCaps.test.ts` / `gunfireViews.test.ts` updated for the new caps and calls.
@@ -314,3 +314,98 @@ merge, no conflict. **Verdict: CHANGES** (1 high, 1 medium tied to it, 3 low, 2 
   can't be isolated. The 3.5 MB GPU claim (frame sizes match: 57 frames, the Spitter strike's glow and 8 sheen frames
   extra, but not measured). A real phone/GPU. `?fx=low` in the browser (unit tests only). Brute dust in motion
   (code + unit test only).
+
+### Re-review 1 (narrow, fix commits only)
+
+Reviewer: fresh agent (cloud session), 2026-12-05. Scope: e9588d6, cdca7bb, 6ccccc9, c2a2319, fb174f4, 2975c8a,
+11f06d4 (and the stills cc75ab3), "try to exploit this"; no fresh full gate. Tree: branch `rereview-9-4` =
+`origin/story-9-4` (11f06d4) merged with `origin/master` (171cc4d), clean merge. **Verdict: APPROVE** (no high or
+medium; one low and two nits, all fit for the main session's check under the re-review cap).
+
+#### Findings
+
+- **RR1-L1 (low): the L2 guard doesn't protect a Bloater's skin.** `ZombieDeathView.ts:189` counts an entry as "on
+  the ground" once `DEATH_S[type]` has passed. The Bloater's `DEATH_S` is 0.06 s (the swell picture's hold), but its
+  DE-X skin is laid at `SKIN_AT_S` = 0.1 s. At the cap, a nearer kill between 0.06 s and 0.1 s takes the Bloater's
+  entry, and its skin is never laid. Probe (cap 1, Bloater started at 1000 ms, Walker nearer at 1080 ms):
+  `pieceCount` 0 afterwards. Nothing pops on screen (the body is already hidden after 0.06 s), but the skin is lost.
+  The problem was there before L2 too (then any entry could be taken). Fix: for a Bloater, count it as down only once
+  `skin[k] === 1` (or use `max(DEATH_S, SKIN_AT_S)`), plus one test.
+- **RR1-N1 (nit, docs): the L3 bake note softens a "max" budget.** `docs/perf/epic-9-fx.md:381` says "median met",
+  but 9.13 defines the budget as "main-thread **max** long task from the bake ≤ 6 ms at 1×". So 9.4's 6.3 ms run is,
+  strictly, a 0.3 ms breach. It is not a 9.4 regression: master's own worst run under the same method and load is
+  7.9 ms, master's median is 3.9 against 9.4's 5.2, and at 4× they are alike. At load 1.9–2.5 on software GL the run
+  to run spread (3.0–7.9 on master) is larger than the margin. Say it plainly in the note ("one run 0.3 ms over;
+  master's worst 1.9 ms over: noise at this load") rather than calling it met.
+- **RR1-N2 (nit): the early fade uses a fixed "≤ 2 free" (`ZombieDeathView.ts:446`).** With a pool of 3 or fewer, a
+  second piece starts its fade the moment it lands next to another one. The shipped values can't reach this (pieces
+  64 / `?fx=low` 32, drool marks 16 / 8). It could only happen through a `controls.json` cap of 3 or less (the schema
+  allows 0–256). No action needed. A threshold relative to the cap would remove it.
+
+#### What held (E8-A3: a probe or a diff citation per claim)
+
+- **H1 (e9588d6), "a spat during the windup is remembered and played the frame the windup ends":**
+  `ZombieView.ts:763` (remember), `:446` (play at the windup end, then clear), `:395` (cleared for a new or
+  reappearing zombie). Unit probes (scratch test, removed afterwards), all passed:
+  - spat and kill in the same frame, then the same slot reused by a new generation that winds up and ends: 0 strikes
+    (nothing stale);
+  - spat drained, then the state stays WINDUP for 5 more frames (online lag), then ends: exactly 1 strike, and no
+    second one on the next frame (two `strike()` calls in a row);
+  - two spit cycles in a row: 1 strike each; a third windup with no spat: no strike;
+  - spat, then the zombie gone for one frame (same generation) and back in WINDUP: cleared, 0 strikes;
+  - a Brute bite (`player.damaged`) during the windup plus its windup end: 1 strike, not 2.
+  
+  If the windup ends while the zombie is under fog, or before its pictures are in, `strike()` returns at its visibility
+  or ready check and the flag is cleared anyway. Online: `spitter.spat` drains at the render tick (`NetSimHost.ts:735`,
+  stale ones dropped). The state leaving WINDUP comes a frame before the event or a frame after it, and either order
+  plays one strike. A scene restart builds a new view, so a new array.
+  **Browser** (solo dev build, the Spitter's own AI, the game's drain-then-update order): `spitter.spat` came while
+  `windupSince` ≠ 0, and `strikes` went 0 → 1 that frame. Two frames later the body shows
+  `chars_spitter_a_x/zx_spitter_a_strike`.
+- **M1 (cdca7bb), "glow and sheen at the strike picture's size; layers read the view's own bookkeeping":**
+  - `:476` scales by `STRIKE_K` only while `strikeOn`. `:562`/`:565` choose the picture and sheet: the strike
+    picture on the `_x` sheet while it shows, else `shownPicture` on `zombieSheet(type, variant)`.
+  - Checked against every place that changes the body's texture or frame (`:392`, `:435`, `:437`, `:443`, `:517`,
+    `:531`, `:730`, `:748`, `:812`, `:817`, `:842`):
+    - walk types: still the first walk picture, and no layers while striking;
+    - Spitter and Brute windup frames: the same index formula (`shownGeneration` equals `generation` once shown);
+    - Bloater swell frames: the same; `:730` uses generation 0, but the Bloater's base frame ignores the generation;
+    - strike reach and recover phases: `strikeFrom` equals `shownPicture`.
+  - Nothing stale after pooling: `variant`, `strikeOn` and `strikeWanted` are reset when a new zombie shows (`:390–396`).
+  - Browser: before the strike, glow `chars_spitter_a/zombie_spitter_a_glow` at 1.662 m, the same as the body.
+    During the strike, `chars_spitter_a_x/zx_spitter_a_strike_glow` at 1.838 m, the same as the body.
+    `charFx("zx_spitter_a_strike")` = glow + sheen. Unit probe: after the strike, the glow goes back to the walk sheet's
+    `zombie_spitter_a_glow`, at the body's size.
+- **L1 (6ccccc9), "reuses the oldest; the oldest non-fading piece fades early with ≤ 2 free":**
+  - "Oldest" means the smallest lay time (`at`), not the index, so wrap-around can't confuse it. With equal times,
+    the lowest index wins.
+  - The scans run only when a piece is laid (a kill or a stain), not every frame, and allocate nothing.
+  - The piece being replaced is left out of the early fade.
+  - `update` frees a piece 1.5 s after its fade time.
+  - The builder's test passes.
+- **L2 (c2a2319), "a falling body is never cut; a nearer kill takes only a farther body already down":** `:189`.
+  The builder's test passes (all four falling → refused; at 0.75 s → the farthest is taken). See RR1-L1 for the
+  Bloater gap.
+- **N1 (fb174f4):** 0.45 × (0.45 · 0.57 = 0.26) m matches `DROOL`.
+- **N2 (2975c8a), "killed mid-strike, the death starts from the strike picture":** `:877–879` (`_x` sheet, strike
+  frame, side × `STRIKE_K`). The glow frame follows (`layerNames(strike).glow`).
+  Browser: a Spitter killed while it held its strike starts dying at `chars_spitter_a_x/zx_spitter_a_strike`
+  (1.820 m), with glow `zx_spitter_a_strike_glow` at the same size. It then reaches `zx_spitter_a_heap` and clears.
+- **L3 (11f06d4), docs:**
+  - Long-window p95 is at or under master's: 116.7 vs 133.3 at 1×, 175.1 vs 183.3 at 4×, with 288–477 frames per
+    window. The 16.7 ms step argument is sound.
+  - Bake: see RR1-N1.
+  - Still 323 (retaken) shows the Spitter's glob in flight and the Brute whole.
+- Tests run:
+  - the touched and adjacent files (`zombieDeath`, `zombieCaps`, `fxQuality`, `gunfireViews`, `fogViews`,
+    `charactersBakeWiring`, `zombieAnimPlan`, `noUnregisteredTextures`): 8 files / 55 tests passed;
+  - `npm run typecheck` clean; eslint clean on the three touched source files.
+- Browser setup: Playwright with the preinstalled Chromium, Vite on its own port 5461 (temp config merging
+  `apps/client/vite.config.ts` with an `/api` proxy, under `.claude/worktrees/`), stopped by PID.
+
+#### Not verified
+
+- The online path in a real browser (read from code only).
+- The bake and GPU numbers (not re-measured: docs only).
+- A Brute killed mid-strike in the browser (unit-level only; the same code path as the Spitter's).
+- A real phone or GPU.
