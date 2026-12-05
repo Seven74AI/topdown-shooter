@@ -364,3 +364,13 @@ cancels my reload" ✗ vs the sim (RR1-2); swap ✓; L2/L3/L4/N1 diffs and tests
 noEagerAudio: 17 files, 98 tests ✓. Chromium (own Vite on 5791): rifle late start probed. **Not verified:** by ear (I
 can't hear); online / spectating behaviour, which I checked by reading the code; that the gain of a cancelled *scheduled* reload stays at 0 in a real
 browser (code + unit test only).
+
+### Re-review 1 fixes (builder, 2026-12-05)
+
+- **RR1-1** (fc3a1d5): a one-clip reload longer than `reloadS` skips its head (start offset = (len − reloadS) × rate),
+  not its tail, so its last sound (the SMG's charging-handle slap) lands at `reloadS`. The M3 test also asserts the played
+  part reaches the clip's end at `reloadS` for every weapon (fails with the tail cut).
+- **RR1-2** (see the commit after cdb6331): the "leaving alive" reload stop is removed from GameScene; the swap stop stays.
+  FxView test: my `player.downed` / `player.out` stop nothing. Spec updated.
+- **RR1-4** (cdb6331): the charge scrape's step array and the chime pairs are module constants (no per-play literal).
+- RR1-3, the 50 % floor (car alarm included), fog groans, teammate guns: held for the designer.
