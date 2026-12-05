@@ -4,6 +4,9 @@
  * user gesture: call `unlockAudio()` from the first touch.
  */
 import { busGain, createBuses, getBuses } from "./buses";
+import { getClip } from "./clipLoader";
+import type { MateLoopHandle, MateLoopId } from "./mateLoops";
+import { LOOPS } from "./recordedSfx";
 import { loadRecordedSfx, playRecorded, playRecordedMate, reloadCueFor, stopMateReload, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
 /** Every cue name (Story 9.8: a list, so the bus-routing test covers every cue). */
 export const SFX_NAMES = [
@@ -852,6 +855,53 @@ export function playTeammateReload(weapon: string, playerId: string, x: number, 
 export function stopTeammateReload(playerId: string): void {
   const c = context();
   if (c) stopMateReload(playerId, c.currentTime);
+}
+
+/** Story 9.10c: a teammate loop's fade in / out (s) and the smoothing of its volume and pan as they move (s). */
+const MATE_LOOP_FADE_S = 0.08;
+const MATE_LOOP_FOLLOW_S = 0.05;
+/** Story 9.10c: a teammate loop's volume / pan is re-aimed only past this change (no automation event per frame). */
+const MATE_LOOP_STEP = 0.01;
+
+/**
+ * Story 9.10c (designer 2026-12-05 "a"): a teammate's Chainsaw rev or flame loop at (x, y): their recording (9.10's
+ * `LOOPS`) through a distance gain and a panner from the listener (`playSfxAt`'s rule: full within 2 m, silent at 24 m).
+ * Recordings only: null (nothing created) while audio isn't running or the clip isn't loaded; the caller retries.
+ */
+export function startTeammateLoop(loop: MateLoopId, x: number, y: number): MateLoopHandle | null {
+  const c = context();
+  if (!c || c.state !== "running" || !master || getClip(LOOPS[loop].clip) === null) return null;
+  let gain = positionalGain(x, y);
+  let pan = positionalPan(x);
+  const panner = c.createStereoPanner();
+  panner.pan.value = pan;
+  panner.connect(master);
+  const dist = c.createGain();
+  dist.gain.value = gain;
+  dist.connect(panner);
+  const h = startRecordedLoop(c, dist, loop, 0, MATE_LOOP_FADE_S);
+  if (!h) {
+    dist.disconnect();
+    panner.disconnect();
+    return null;
+  }
+  return {
+    move(nx: number, ny: number) {
+      const g = positionalGain(nx, ny);
+      const p = positionalPan(nx);
+      if (Math.abs(g - gain) >= MATE_LOOP_STEP || (g === 0) !== (gain === 0)) {
+        gain = g;
+        dist.gain.setTargetAtTime(g, c.currentTime, MATE_LOOP_FOLLOW_S);
+      }
+      if (Math.abs(p - pan) >= MATE_LOOP_STEP) {
+        pan = p;
+        panner.pan.setTargetAtTime(p, c.currentTime, MATE_LOOP_FOLLOW_S);
+      }
+    },
+    stop() {
+      h.stop(c.currentTime);
+    },
+  };
 }
 
 /** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */

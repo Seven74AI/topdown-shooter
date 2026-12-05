@@ -4,7 +4,7 @@ vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintM
 const sfx = vi.hoisted(() => ({ played: [] as string[], recorded: false, short: [] as string[] }));
 vi.mock("../audio/placeholderSfx", () => ({ playSfx: (n: string) => void sfx.played.push(n), playSfxAt: () => {}, playWeaponReload: () => sfx.recorded, reloadNeedsReadyClick: (w: string) => sfx.short.includes(w), stopWeaponReload: () => void sfx.played.push("stop:reload"), playTeammateSfxAt: (n: string, id: string, x: number, y: number) => void sfx.played.push(`mate:${id}:${n}@${x},${y}`), playTeammateReload: (w: string, id: string, x: number, y: number, s: number, r: number) => void sfx.played.push(`mate:${id}:reload_${w}@${x},${y}:${s}/${r}`), stopTeammateReload: (id: string) => void sfx.played.push(`stop:mate:${id}`) }));
 vi.mock("./fx/fxQuality", () => ({ fxLow: () => false, halfCap: (c: number) => c }));
-import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, addPlayer, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
+import { DOWNTOWN_MAP, PROJECTILE_POOL_CAPACITY, ZOMBIE_POOL_CAPACITY, addPlayer, consumableIds, createWorld, freeProjectile, loadBalance, spawnProjectile, spawnZombie, weaponIds, type SimEvent } from "@topdown/shared";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
 import { FxView } from "./FxView";
 import { GunfireFx } from "./GunfireFx";
@@ -471,4 +471,27 @@ describe("Story 9.10a: teammates' gun sounds (designer S3 a)", () => {
     fx.update(16);
     expect(sfx.played.filter((n) => n.startsWith("mate:"))).toEqual(["mate:down:weapon_pistol_fire@20,12", "mate:out:weapon_axe_swing@22,12"]);
   });
+});
+
+describe("Story 9.10c: teammates' throws (designer 2026-12-05 \"a\")", () => {
+  for (const keys of [["fx_gunfire"], []]) {
+    const look = keys.length > 0 ? "photoreal" : "today's look";
+    it(`${look}: a teammate's grenade / molotov throw plays where they stand in their voices; mine stays mine (once); nothing for a held teammate or a medkit`, () => {
+      const { fx } = fxView(keys);
+      const w = fx.world as ReturnType<typeof createWorld>;
+      addPlayer(w, "me", 10, 10);
+      addPlayer(w, "mate", 20, 12);
+      const ids = consumableIds(w.balance);
+      const item = (id: string) => ids.indexOf(id as (typeof ids)[number]);
+      expect(item("grenades")).toBeGreaterThanOrEqual(0);
+      sfx.played.length = 0;
+      fx.handle({ type: "consumable.used", playerId: "mate", item: item("grenades") });
+      fx.handle({ type: "consumable.used", playerId: "mate", item: item("molotovs") });
+      fx.handle({ type: "consumable.used", playerId: "me", item: item("grenades") });
+      fx.handle({ type: "consumable.used", playerId: "me", item: item("molotovs") });
+      fx.handle({ type: "consumable.used", playerId: "mate", item: item("medkit") });
+      fx.handle({ type: "consumable.used", playerId: "held", item: item("grenades") }); // held (8.1) / gone: off the drawn world
+      expect(sfx.played).toEqual(["mate:mate:weapon_grenade_throw@20,12", "mate:mate:weapon_molotov_throw@20,12", "weapon_grenade_throw", "weapon_molotov_throw"]);
+    });
+  }
 });

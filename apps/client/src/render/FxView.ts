@@ -178,6 +178,12 @@ export class FxView {
     if (this.audibleMate(e.playerId) !== null) this.mateMelee.swung(e.playerId, e.weapon, e.x, e.y);
   }
 
+  /** Story 9.10c: a teammate's grenade / molotov throw (the flick, then the swoosh) where they stand, in their 2 voices. */
+  private mateThrew(playerId: string, cue: "weapon_grenade_throw" | "weapon_molotov_throw"): void {
+    const mate = this.audibleMate(playerId);
+    if (mate !== null) playTeammateSfxAt(cue, playerId, mate.x, mate.y);
+  }
+
   handle(e: SimEvent): void {
     if (this.photo && this.handlePhoto(this.photo, e)) return;
     switch (e.type) {
@@ -270,10 +276,12 @@ export class FxView {
         if (e.playerId === this.localPlayerId && e.weapon === "chainsaw") playSfx("weapon_chainsaw_start");
         break;
       case "consumable.used": { // Story 9.10: my grenade / molotov leaves my hand
-        if (e.playerId !== this.localPlayerId || !this.world) break;
+        if (!this.world) break;
         const id = consumableIds(this.world.balance)[e.item];
-        if (id === "grenades") playSfx("weapon_grenade_throw");
-        else if (id === "molotovs") playSfx("weapon_molotov_throw");
+        const cue = id === "grenades" ? "weapon_grenade_throw" : id === "molotovs" ? "weapon_molotov_throw" : null;
+        if (cue === null) break;
+        if (e.playerId === this.localPlayerId) playSfx(cue);
+        else this.mateThrew(e.playerId, cue); // Story 9.10c
         break;
       }
       case "molotov.ignited": // Story 9.10: the bottle smashes where it lands (positional; none for a woken tab's backlog)
