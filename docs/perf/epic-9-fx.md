@@ -349,7 +349,6 @@ again as kept CPU pixels; baked in the worker after the 9.13 frames (all 180 pic
 unchanged but for `balance.version` (the two new `controls.fx` keys; without them master's golden digest comes back).
 **Not measured:** a real phone / GPU (software GL here, so absolute FPS is low).
 
-<<<<<<< HEAD
 ## Story 9.5: gore and dismemberment, blood until the wave ends (AC 4)
 
 `tools/perf/fxCompare.cjs` on release builds, 844 × 390, DPR 2, 2 rounds (order reversed in round 2), 4 cores, nothing
@@ -374,7 +373,7 @@ which is dominated by drawing the parts).
 **The +1 ms p95 bar cannot be resolved here**: at 7–18 FPS (software GL, no GPU) a frame is 55–140 ms, so p95 moves in
 whole frame steps. The rounds also vary by up to ±1.5 FPS (`stress` 1× 9.5: 17.4 / 15.0). **Not measured:** a real
 phone / GPU, where the sprite drawing these scenes are bound by moves off the CPU.
-=======
+
 ### Story 9.4 review L3: the dying firefight with long windows
 
 `COUNT_MS=45000` (288–477 frames per window), `SCENES=gunkill`, master `198f570` vs 9.4 with the review fixes
@@ -409,4 +408,3 @@ are alike (9.13 recorded 10.5 ms there). A landing costs the same as master's (o
 +3.8 MB more (9.5); first load unchanged (+10 KB of code: the pictures are drawn and baked at runtime, nothing new is
 downloaded; every sheet ≤ 512 px). The bake ends later (+3 s, +1.8 s at 1×): the new pictures land last, after every
 9.13 picture, and a strike / death plays only once its look's pictures are in (before that the zombie vanishes as before).
->>>>>>> story-9-4
