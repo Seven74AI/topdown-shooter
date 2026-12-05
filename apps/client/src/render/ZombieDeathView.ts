@@ -81,6 +81,8 @@ export interface DeathStart {
   weapon: string;
   /** It was burning when it died (FD-A for a kill with no gun or blade). */
   burning: boolean;
+  /** Re-review RR1-L1: a nameless kill inside a live fire (online molotov / street fire): burnt, unless this frame's explosion reaches it. */
+  inFire: boolean;
   /** The gore setting at the kill (GB-A: false = "Blood only"). */
   gore: boolean;
 }
@@ -130,6 +132,7 @@ export class ZombieDeathView {
   /** Story 9.5: the kill's kind (index in `KINDS`), the gore setting, the blow's side (±1), and "not started yet". */
   private readonly kind: Uint8Array;
   private readonly gore: Uint8Array;
+  private readonly inFire: Uint8Array;
   private readonly side: Float32Array;
   private readonly fresh: Uint8Array;
   private readonly weapon: string[];
@@ -197,6 +200,7 @@ export class ZombieDeathView {
     this.drool = new Uint8Array(cap);
     this.kind = new Uint8Array(cap);
     this.gore = new Uint8Array(cap);
+    this.inFire = new Uint8Array(cap);
     this.side = new Float32Array(cap).fill(1);
     this.fresh = new Uint8Array(cap);
     this.weapon = new Array<string>(cap).fill("");
@@ -280,6 +284,7 @@ export class ZombieDeathView {
     this.kind[e] = KINDS.indexOf(killKindOf(d.weapon, d.burning));
     this.weapon[e] = d.weapon;
     this.gore[e] = d.gore ? 1 : 0;
+    this.inFire[e] = d.inFire ? 1 : 0;
     this.fresh[e] = 1;
     goreBody(d.type, "plain", false, this.bodies[e] as GoreBody);
     for (const sh of LOOK_SHEETS[ti]?.[d.variant] ?? []) needSheet(sh);
@@ -365,6 +370,7 @@ export class ZombieDeathView {
         }
         break;
       }
+      if (kind === "plain" && this.inFire[e] === 1) kind = "fire"; // re-review RR1-L1: no blast reached it: the fire
       this.kind[e] = KINDS.indexOf(kind);
     }
     const gore = this.gore[e] === 1;

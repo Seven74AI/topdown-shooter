@@ -1,0 +1,71 @@
+{
+ "MU1": {
+  "wave150": {
+   "rms": -20,
+   "peak": -2.6
+  },
+  "wave0": {
+   "rms": -27.5,
+   "peak": -11.7
+  },
+  "build": {
+   "rms": -25.9,
+   "peak": -10.8
+  },
+  "boss": {
+   "rms": -17.6,
+   "peak": -1.7
+  },
+  "extraction": {
+   "rms": -27.2,
+   "peak": -12.1
+  },
+  "bytes": 319618
+ },
+ "MU2": {
+  "wave150": {
+   "rms": -20,
+   "peak": -1.7
+  },
+  "wave0": {
+   "rms": -26.6,
+   "peak": -10.7
+  },
+  "build": {
+   "rms": -27.4,
+   "peak": -12.8
+  },
+  "boss": {
+   "rms": -20.2,
+   "peak": -0.6
+  },
+  "extraction": {
+   "rms": -28.1,
+   "peak": -13
+  },
+  "bytes": 112144
+ },
+ "MU3": {
+  "wave150": {
+   "rms": -20,
+   "peak": -4.6
+  },
+  "wave0": {
+   "rms": -25.5,
+   "peak": -11.8
+  },
+  "build": {
+   "rms": -25,
+   "peak": -11.4
+  },
+  "boss": {
+   "rms": -18.6,
+   "peak": -3.3
+  },
+  "extraction": {
+   "rms": -24.2,
+   "peak": -9.9
+  },
+  "bytes": 261363
+ }
+}
