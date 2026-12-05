@@ -5,7 +5,7 @@
   "author": "be_a_hero_not_a_patriot",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/be_a_hero_not_a_patriot/sounds/332783/",
-  "seconds": 12,
+  "seconds": 12.0,
   "kbps": 80,
   "bytes": 120731
  },
@@ -15,7 +15,7 @@
   "author": "tlabrant1",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/tlabrant1/sounds/658724/",
-  "seconds": 12,
+  "seconds": 12.0,
   "kbps": 80,
   "bytes": 120731
  },
@@ -25,7 +25,7 @@
   "author": "florianreichelt",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/florianreichelt/sounds/563765/",
-  "seconds": 12,
+  "seconds": 12.0,
   "kbps": 80,
   "bytes": 120731
  },
@@ -35,7 +35,7 @@
   "author": "Fasolt",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/Fasolt/sounds/113174/",
-  "seconds": 12,
+  "seconds": 12.0,
   "kbps": 80,
   "bytes": 120731
  },
@@ -45,7 +45,7 @@
   "author": "slugzilla",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/slugzilla/sounds/112296/",
-  "seconds": 12,
+  "seconds": 12.0,
   "kbps": 80,
   "bytes": 120731
  },
@@ -55,7 +55,7 @@
   "author": "BonnyOrbit",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/BonnyOrbit/sounds/484338/",
-  "seconds": 12,
+  "seconds": 12.0,
   "kbps": 80,
   "bytes": 120731
  },
@@ -65,7 +65,7 @@
   "author": "BonnyOrbit",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/BonnyOrbit/sounds/380651/",
-  "seconds": 12,
+  "seconds": 12.0,
   "kbps": 80,
   "bytes": 120731
  },
@@ -75,8 +75,658 @@
   "author": "jmbphilmes",
   "license": "CC0 1.0",
   "url": "https://freesound.org/people/jmbphilmes/sounds/200272/",
-  "seconds": 12,
+  "seconds": 12.0,
   "kbps": 80,
   "bytes": 120731
+ },
+ "w_pistol_fire": {
+  "freesoundId": 427592,
+  "name": "9mm pistol shot",
+  "author": "michorvath",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/michorvath/sounds/427592/",
+  "seconds": 1.0,
+  "kbps": 64,
+  "bytes": 8612
+ },
+ "w_pistol_reload": {
+  "freesoundId": 276959,
+  "name": "pistol reload sound.mp3",
+  "author": "GFL7",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/GFL7/sounds/276959/",
+  "seconds": 1.4,
+  "kbps": 64,
+  "bytes": 11746
+ },
+ "w_smg_fire": {
+  "freesoundId": 258198,
+  "name": "Thompson SMG Shot",
+  "author": "wadaltmon",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/wadaltmon/sounds/258198/",
+  "seconds": 0.2,
+  "kbps": 64,
+  "bytes": 2133
+ },
+ "w_smg_reload": {
+  "freesoundId": 677160,
+  "name": "Uzi submachine gun being reloaded while empty. Full sequence",
+  "author": "ser\u00f8ut\u014dnin--depriv\u0259d",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677160/",
+  "seconds": 2.0,
+  "kbps": 64,
+  "bytes": 16553
+ },
+ "w_rifle_fire": {
+  "freesoundId": 524738,
+  "name": "Sniper Rifle Instant Kill Shots 02",
+  "author": "LilMati",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/LilMati/sounds/524738/",
+  "seconds": 1.6,
+  "kbps": 64,
+  "bytes": 13418
+ },
+ "w_rifle_reload": {
+  "freesoundId": 204204,
+  "name": "22 Bolt.wav",
+  "author": "Danwardvs",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Danwardvs/sounds/204204/",
+  "seconds": 1.13,
+  "kbps": 64,
+  "bytes": 9657
+ },
+ "w_machete_swing_a": {
+  "freesoundId": 507466,
+  "name": "Clean fast Swoosh.aiff",
+  "author": "Danjocross",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Danjocross/sounds/507466/",
+  "seconds": 0.45,
+  "kbps": 64,
+  "bytes": 4223
+ },
+ "w_machete_swing_b": {
+  "freesoundId": 427823,
+  "name": "Whoosh #1",
+  "author": "Kinoton",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Kinoton/sounds/427823/",
+  "seconds": 0.34,
+  "kbps": 64,
+  "bytes": 3387
+ },
+ "w_machete_hit": {
+  "freesoundId": 385966,
+  "name": "Large Swede Stab with Whoosh.wav",
+  "author": "minituffy",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/minituffy/sounds/385966/",
+  "seconds": 0.3,
+  "kbps": 64,
+  "bytes": 2969
+ },
+ "w_shotgun_fire": {
+  "freesoundId": 163455,
+  "name": "Shotgun Shot",
+  "author": "LeMudCrab",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/LeMudCrab/sounds/163455/",
+  "seconds": 0.47,
+  "kbps": 64,
+  "bytes": 4223
+ },
+ "w_shotgun_reload": {
+  "freesoundId": 200966,
+  "name": "Shotgun Cock Reload Layered (Powerful)",
+  "author": "Paul368",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Paul368/sounds/200966/",
+  "seconds": 0.69,
+  "kbps": 64,
+  "bytes": 6104
+ },
+ "w_ar_fire": {
+  "freesoundId": 427598,
+  "name": "AR15 pistol shot",
+  "author": "michorvath",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/michorvath/sounds/427598/",
+  "seconds": 0.6,
+  "kbps": 64,
+  "bytes": 5268
+ },
+ "w_ar_reload": {
+  "freesoundId": 674742,
+  "name": "AK-47 Assault Rifle being unloaded and reloaded",
+  "author": "ser\u00f8ut\u014dnin--depriv\u0259d",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674742/",
+  "seconds": 1.39,
+  "kbps": 64,
+  "bytes": 11746
+ },
+ "w_axe_swing": {
+  "freesoundId": 514162,
+  "name": "Swinging axe.mp3",
+  "author": "ZHR\u00d8",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ZHR%C3%98/sounds/514162/",
+  "seconds": 0.18,
+  "kbps": 64,
+  "bytes": 2133
+ },
+ "w_axe_hit": {
+  "freesoundId": 431019,
+  "name": "Stone hit",
+  "author": "CamoMano",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/CamoMano/sounds/431019/",
+  "seconds": 0.15,
+  "kbps": 64,
+  "bytes": 1715
+ },
+ "w_chainsaw": {
+  "freesoundId": 396464,
+  "name": "Chainsaw_cutting trees.wav",
+  "author": "Jedo",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Jedo/sounds/396464/",
+  "seconds": 2.2,
+  "kbps": 64,
+  "bytes": 18225
+ },
+ "w_chainsaw_start": {
+  "freesoundId": 431740,
+  "name": "8 Chainsaw Pulls.wav",
+  "author": "Stefan021",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Stefan021/sounds/431740/",
+  "seconds": 1.8,
+  "kbps": 64,
+  "bytes": 14881
+ },
+ "w_flame": {
+  "freesoundId": 243763,
+  "name": "gas vuur dakwerken gasbrander luchtballon.wav",
+  "author": "NickPeeters",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/NickPeeters/sounds/243763/",
+  "seconds": 2.4,
+  "kbps": 64,
+  "bytes": 19688
+ },
+ "w_torch": {
+  "freesoundId": 453408,
+  "name": "blowtorch light and run flame good detail on off2.flac",
+  "author": "kyles",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/453408/",
+  "seconds": 2.4,
+  "kbps": 64,
+  "bytes": 19688
+ },
+ "w_flame_reload": {
+  "freesoundId": 494918,
+  "name": "grotelue_valve-edit.wav",
+  "author": "stib",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/stib/sounds/494918/",
+  "seconds": 1.22,
+  "kbps": 64,
+  "bytes": 10284
+ },
+ "w_gl_fire": {
+  "freesoundId": 187542,
+  "name": "M-327 Mortar Shots.flac",
+  "author": "qubodup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/qubodup/sounds/187542/",
+  "seconds": 1.0,
+  "kbps": 64,
+  "bytes": 8612
+ },
+ "w_gl_reload": {
+  "freesoundId": 108793,
+  "name": "shell load.ogg",
+  "author": "CeebFrack",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/CeebFrack/sounds/108793/",
+  "seconds": 0.31,
+  "kbps": 64,
+  "bytes": 2969
+ },
+ "w_grenade_throw": {
+  "freesoundId": 457454,
+  "name": "Karabiner_Click_04.wav",
+  "author": "Rudmer_Rotteveel",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/457454/",
+  "seconds": 0.3,
+  "kbps": 64,
+  "bytes": 2969
+ },
+ "w_explosion": {
+  "freesoundId": 609587,
+  "name": "Grenade Explosion SFX (medium-sized, meaty, realistic)",
+  "author": "unfa",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/unfa/sounds/609587/",
+  "seconds": 1.48,
+  "kbps": 64,
+  "bytes": 12373
+ },
+ "w_molotov_throw": {
+  "freesoundId": 398977,
+  "name": "lighter flick",
+  "author": "SamsterBirdies",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/SamsterBirdies/sounds/398977/",
+  "seconds": 0.53,
+  "kbps": 64,
+  "bytes": 4850
+ },
+ "w_molotov_land_a": {
+  "freesoundId": 212698,
+  "name": "Breaking a glass bottle",
+  "author": "dasebr",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/dasebr/sounds/212698/",
+  "seconds": 0.63,
+  "kbps": 64,
+  "bytes": 5477
+ },
+ "w_molotov_land_b": {
+  "freesoundId": 450780,
+  "name": "bottle beer glass drop fall smash on floor or concrete.wav",
+  "author": "kyles",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/450780/",
+  "seconds": 0.72,
+  "kbps": 64,
+  "bytes": 6313
+ },
+ "z_walker_a": {
+  "freesoundId": 445983,
+  "name": "Zombie gargles",
+  "author": "Breviceps",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Breviceps/sounds/445983/",
+  "seconds": 0.87,
+  "kbps": 64,
+  "bytes": 7567
+ },
+ "z_walker_b": {
+  "freesoundId": 133974,
+  "name": "Horrific Zombie Growl",
+  "author": "MrPokephile",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/MrPokephile/sounds/133974/",
+  "seconds": 1.6,
+  "kbps": 64,
+  "bytes": 13418
+ },
+ "z_runner_a": {
+  "freesoundId": 435651,
+  "name": "Zombie Demon Scream",
+  "author": "Wakerone",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Wakerone/sounds/435651/",
+  "seconds": 0.8,
+  "kbps": 64,
+  "bytes": 6940
+ },
+ "z_runner_b": {
+  "freesoundId": 179345,
+  "name": "Monster Zombie Scream.wav",
+  "author": "lolamadeus",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/lolamadeus/sounds/179345/",
+  "seconds": 0.8,
+  "kbps": 64,
+  "bytes": 6940
+ },
+ "z_crawler": {
+  "freesoundId": 535762,
+  "name": "Repositioning a Body on Gritty Concrete",
+  "author": "PostProdDog",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/PostProdDog/sounds/535762/",
+  "seconds": 1.3,
+  "kbps": 64,
+  "bytes": 10910
+ },
+ "z_rasp": {
+  "freesoundId": 276577,
+  "name": "Dragons Dying Breath",
+  "author": "MickBoere",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/MickBoere/sounds/276577/",
+  "seconds": 1.3,
+  "kbps": 64,
+  "bytes": 10910
+ },
+ "z_spitter": {
+  "freesoundId": 476437,
+  "name": "ThroatCutGurgle.mp3",
+  "author": "shelbyshark",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/shelbyshark/sounds/476437/",
+  "seconds": 0.9,
+  "kbps": 64,
+  "bytes": 7776
+ },
+ "z_spit": {
+  "freesoundId": 452171,
+  "name": "Spit 3 - The Ridge - Spanker",
+  "author": "bananplyte",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/bananplyte/sounds/452171/",
+  "seconds": 0.39,
+  "kbps": 64,
+  "bytes": 3805
+ },
+ "z_bloater_swell": {
+  "freesoundId": 720820,
+  "name": "Stomach Gurgle 9",
+  "author": "R1nkata",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/R1nkata/sounds/720820/",
+  "seconds": 1.1,
+  "kbps": 64,
+  "bytes": 9448
+ },
+ "z_bloater_blast": {
+  "freesoundId": 641046,
+  "name": "Gore Impact - \"LOT OF HEART\"",
+  "author": "magnuswaker",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/magnuswaker/sounds/641046/",
+  "seconds": 1.0,
+  "kbps": 64,
+  "bytes": 8612
+ },
+ "z_bloater_blast_alt": {
+  "freesoundId": 414296,
+  "name": "goreSplat.wav",
+  "author": "ThefitzyG",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ThefitzyG/sounds/414296/",
+  "seconds": 1.0,
+  "kbps": 64,
+  "bytes": 8612
+ },
+ "z_brute_roar": {
+  "freesoundId": 315772,
+  "name": "dragon roar big angry.aiff",
+  "author": "bevibeldesign",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/bevibeldesign/sounds/315772/",
+  "seconds": 1.6,
+  "kbps": 64,
+  "bytes": 13418
+ },
+ "z_brute_roar_alt": {
+  "freesoundId": 489901,
+  "name": "Scary Monster Roar #2",
+  "author": "NicknameLarry",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/NicknameLarry/sounds/489901/",
+  "seconds": 1.4,
+  "kbps": 64,
+  "bytes": 11746
+ },
+ "z_brute_windup": {
+  "freesoundId": 442817,
+  "name": "Goblin Growl",
+  "author": "qubodup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/qubodup/sounds/442817/",
+  "seconds": 0.7,
+  "kbps": 64,
+  "bytes": 6104
+ },
+ "z_heavy_step": {
+  "freesoundId": 458051,
+  "name": "Giant Walking Fast.wav",
+  "author": "facklere",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/facklere/sounds/458051/",
+  "seconds": 0.9,
+  "kbps": 64,
+  "bytes": 7776
+ },
+ "b_rumble": {
+  "freesoundId": 258341,
+  "name": "Rumble \u00b7 fade in 10s",
+  "author": "unfa",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/unfa/sounds/258341/",
+  "seconds": 4.0,
+  "kbps": 64,
+  "bytes": 32644
+ },
+ "b_roar": {
+  "freesoundId": 85568,
+  "name": "DRAGON_ROAR.wav",
+  "author": "JoelAudio",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/JoelAudio/sounds/85568/",
+  "seconds": 1.67,
+  "kbps": 64,
+  "bytes": 14045
+ },
+ "b_roar_d": {
+  "freesoundId": 429083,
+  "name": "Big Roar.wav",
+  "author": "AnusProductions",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/AnusProductions/sounds/429083/",
+  "seconds": 2.0,
+  "kbps": 64,
+  "bytes": 16553
+ },
+ "b_slam_d": {
+  "freesoundId": 825790,
+  "name": "DEEP UNDERGROUND BOOM",
+  "author": "ROHHSADOTCOM",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ROHHSADOTCOM/sounds/825790/",
+  "seconds": 1.6,
+  "kbps": 64,
+  "bytes": 13418
+ },
+ "b_crack_d": {
+  "freesoundId": 391919,
+  "name": "PiedraDesmoronandose.wav",
+  "author": "Trancox",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Trancox/sounds/391919/",
+  "seconds": 1.6,
+  "kbps": 64,
+  "bytes": 13418
+ },
+ "b_slam": {
+  "freesoundId": 513694,
+  "name": "impact-stone-heavy.wav",
+  "author": "kasparsj",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kasparsj/sounds/513694/",
+  "seconds": 0.67,
+  "kbps": 64,
+  "bytes": 5895
+ },
+ "b_crack": {
+  "freesoundId": 222521,
+  "name": "Cracking Earthquake (cracking soil, cracking stone)",
+  "author": "uagadugu",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/uagadugu/sounds/222521/",
+  "seconds": 1.6,
+  "kbps": 64,
+  "bytes": 13418
+ },
+ "b_crash": {
+  "freesoundId": 237375,
+  "name": "Car Crash",
+  "author": "squareal",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/squareal/sounds/237375/",
+  "seconds": 1.2,
+  "kbps": 64,
+  "bytes": 10075
+ },
+ "e_car_alarm_a": {
+  "freesoundId": 150981,
+  "name": "caralarm.wav",
+  "author": "soundingoffagain",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/soundingoffagain/sounds/150981/",
+  "seconds": 2.6,
+  "kbps": 64,
+  "bytes": 21359
+ },
+ "e_car_alarm_b": {
+  "freesoundId": 51747,
+  "name": "Car Alarm in Parking Structure.wav",
+  "author": "erkanozan",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/erkanozan/sounds/51747/",
+  "seconds": 2.6,
+  "kbps": 64,
+  "bytes": 21359
+ },
+ "e_stampede": {
+  "freesoundId": 210826,
+  "name": "Zombie Horde.mp3",
+  "author": "thegreatperson",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/thegreatperson/sounds/210826/",
+  "seconds": 3.0,
+  "kbps": 64,
+  "bytes": 24494
+ },
+ "e_stampede_alt": {
+  "freesoundId": 350425,
+  "name": "Stampede",
+  "author": "bevibeldesign",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/bevibeldesign/sounds/350425/",
+  "seconds": 3.0,
+  "kbps": 64,
+  "bytes": 24494
+ },
+ "e_feet": {
+  "freesoundId": 612143,
+  "name": "Running.wav",
+  "author": "kasjura",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kasjura/sounds/612143/",
+  "seconds": 3.0,
+  "kbps": 64,
+  "bytes": 24494
+ },
+ "e_gas_leak": {
+  "freesoundId": 457294,
+  "name": "Air (or steam) pressure release",
+  "author": "brunoboselli",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/brunoboselli/sounds/457294/",
+  "seconds": 2.8,
+  "kbps": 64,
+  "bytes": 23031
+ },
+ "e_flare": {
+  "freesoundId": 348767,
+  "name": "road flare ignite burns.wav",
+  "author": "frankelmedico",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/frankelmedico/sounds/348767/",
+  "seconds": 1.8,
+  "kbps": 64,
+  "bytes": 14881
+ },
+ "e_crate": {
+  "freesoundId": 500283,
+  "name": "Box Falling Down",
+  "author": "danlucaz",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/danlucaz/sounds/500283/",
+  "seconds": 0.4,
+  "kbps": 64,
+  "bytes": 3805
+ },
+ "e_power_down": {
+  "freesoundId": 636578,
+  "name": "Cutting Power",
+  "author": "swag1773",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/swag1773/sounds/636578/",
+  "seconds": 2.0,
+  "kbps": 64,
+  "bytes": 16553
+ },
+ "v_help_man": {
+  "freesoundId": 529115,
+  "name": "help me",
+  "author": "Feed_",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Feed_/sounds/529115/",
+  "seconds": 1.07,
+  "kbps": 64,
+  "bytes": 9030
+ },
+ "v_help_woman": {
+  "freesoundId": 539276,
+  "name": "HELP HELP ME.",
+  "author": "Legnalegna55",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Legnalegna55/sounds/539276/",
+  "seconds": 1.62,
+  "kbps": 64,
+  "bytes": 13627
+ },
+ "v_help_child": {
+  "freesoundId": 316648,
+  "name": "yell kid male help help.aiff",
+  "author": "bevibeldesign",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/bevibeldesign/sounds/316648/",
+  "seconds": 1.36,
+  "kbps": 64,
+  "bytes": 11537
+ },
+ "v_thanks_man": {
+  "freesoundId": 429036,
+  "name": "Thank you (NPC, British Male)",
+  "author": "theuncertainman",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/theuncertainman/sounds/429036/",
+  "seconds": 0.6,
+  "kbps": 64,
+  "bytes": 5268
+ },
+ "v_thanks_woman": {
+  "freesoundId": 624079,
+  "name": "THANK YOU (ANNE).mp3",
+  "author": "DjHamSammich",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/DjHamSammich/sounds/624079/",
+  "seconds": 0.64,
+  "kbps": 64,
+  "bytes": 5686
+ },
+ "v_thanks_child": {
+  "freesoundId": 564943,
+  "name": "Why, thank you!.wav",
+  "author": "Anzbot",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Anzbot/sounds/564943/",
+  "seconds": 1.84,
+  "kbps": 64,
+  "bytes": 15299
  }
 }

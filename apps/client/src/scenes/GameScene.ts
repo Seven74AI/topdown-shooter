@@ -81,7 +81,9 @@ import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
-import { playSfx, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
+import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
+import { clearListener, setListener } from "../audio/recordedSfx";
+import { zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
 import { warnProgress } from "../render/bossWarnLook";
 import { EVENT_ARROW_CSS_PX, EventView } from "../render/EventView";
@@ -515,6 +517,8 @@ export class GameScene extends Phaser.Scene {
   private cityView: CityView | null = null;
   /** Stories 4.6/4.7: the stage's ambience loop (follows `world.decay.stage`; starts after a gesture). */
   ambience: AmbiencePlayer | null = null;
+  /** Story 9.10: the current survivor event's voice (0 man / 1 woman / 2 child). */
+  private survivorVoice = 0;
   /** Story 3.6: turret plates and heads (aim from the World / `turret.fired`). */
   private turretView: TurretView | null = null;
   /** Story 5.10: floodlight pools (pooled glow images) and med station rings; the heal cue from state. */
@@ -2026,7 +2030,14 @@ export class GameScene extends Phaser.Scene {
       if (cue.bannerColor || cue.bannerMs) this.showBanner(cue.banner, cue.bannerColor, cue.bannerMs);
       else this.stackBanner(cue.banner);
     }
-    if (cue.sound) playSfx(cue.sound);
+    if (cue.sound) {
+      // Story 9.10: positional (a floor keeps the team warning audible anywhere); a telegraph fills its own length
+      // (the event's ticks), the arrival warning the balance's warning time.
+      const durS = e.type === "boss.telegraph" ? (e.hitTick - e.startTick) / TICK_RATE_HZ : e.type === "boss.warning" ? host.world.balance.boss.warningS : 0;
+      const x = e.type === "boss.telegraph" ? e.srcX : "x" in e ? e.x : (me?.x ?? 0);
+      const y = e.type === "boss.telegraph" ? e.srcY : "y" in e ? e.y : (me?.y ?? 0);
+      playSfxAt(cue.sound, x, y, TEAM_CUE_MIN_VOLUME, durS);
+    }
     if (cue.shake && getSettings().screenShake) this.shake(MINE_SHAKE_MS, 1);
     if (cue.buzz) vibrate(BOSS_TARGET_BUZZ); // D10: off with vibration off (the haptics setting)
     // Story 9.21 (GD-R): the attack id picks the mark's seed (the new marks are never turned: their light is baked)
@@ -2082,7 +2093,7 @@ export class GameScene extends Phaser.Scene {
     if ((e.ageS ?? 0) > ACID_SOUND_MAX_AGE_S) return; // a woken tab's backlog: silent
     const v = this.cameras.main.worldView;
     if (e.x >= v.x && e.y >= v.y && e.x <= v.x + v.width && e.y <= v.y + v.height) {
-      playSfx("zombie_bloater_burst", Math.max(-1, Math.min(1, (e.x - (v.x + v.width / 2)) / Math.max(1e-6, v.width / 2))));
+      playSfxAt("zombie_bloater_burst", e.x, e.y); // Story 9.10: positional
     }
     const me = host.world.players.get(host.localPlayerId);
     const k = me ? mineShakeIntensity(Math.hypot(me.x - e.x, me.y - e.y)) : 0;
@@ -2156,8 +2167,7 @@ export class GameScene extends Phaser.Scene {
     if ((e.ageS ?? 0) > ACID_SOUND_MAX_AGE_S) return; // review M1: no sound burst from a woken tab's backlog
     const v = this.cameras.main.worldView;
     if (e.x < v.x || e.y < v.y || e.x > v.x + v.width || e.y > v.y + v.height) return;
-    const pan = Math.max(-1, Math.min(1, (e.x - (v.x + v.width / 2)) / Math.max(1e-6, v.width / 2)));
-    playSfx(e.type === "spitter.spat" ? "zombie_spitter_spit" : "fx_acid_hiss", pan);
+    playSfxAt(e.type === "spitter.spat" ? "zombie_spitter_spit" : "fx_acid_hiss", e.x, e.y); // Story 9.10: positional
   }
 
   private applyZoom(): void {
@@ -2315,6 +2325,9 @@ export class GameScene extends Phaser.Scene {
       this.fxView?.handle(e);
       this.buildSpend.handle(e, localId, host.world.balance); // Story 5.20: the panel's Take back / Sell label
       if (e.type === "building.sold") this.onSold(e, localId);
+      // Story 9.10 hook points for the art stories' animation sounds (empty: TODO 9.4 / 9.5, audio/animationSoundHooks.ts)
+      if (e.type === "player.damaged" && e.playerId === localId && e.sourceZombieId >= 0) zombieAttackSound(e.sourceZombieId, host.world.players.get(localId)?.x ?? 0, host.world.players.get(localId)?.y ?? 0);
+      else if (e.type === "zombie.killed") zombieDeathSound(e.zombieId, e.x, e.y);
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);
       // Story 5.4: the flame cones (burst edges) and the flamer's own friendly-fire cue.
@@ -2354,7 +2367,7 @@ export class GameScene extends Phaser.Scene {
       } else if (e.type === "zombie.brute_spawned") {
         // Story 5.7 (AC 4): a roar for every Brute, the "Brute!" banner for the run's first.
         const cue = bruteSpawnCue(e, this.cameras.main.worldView, this.bruteCue);
-        if (cue.roar) playSfx("zombie_brute_roar", cue.pan);
+        if (cue.roar) playSfxAt("zombie_brute_roar", e.x, e.y); // Story 9.10: positional
         if (cue.banner) this.stackBanner(BRUTE_BANNER);
       } else if (e.type === "explosion.happened" && (e.ageS ?? 0) <= STALE_EXPLOSION_S) {
         // Story 5.5 (Story 5.9's mine shake, for every blast): a short shake when my survivor is
@@ -2362,9 +2375,7 @@ export class GameScene extends Phaser.Scene {
         const me = host.world.players.get(localId);
         const k = me ? mineShakeIntensity(Math.hypot(me.x - e.x, me.y - e.y), host.world.balance.combat.explosion.fx.shakeWithinM) : 0;
         if (k > 0 && getSettings().screenShake) this.shake(MINE_SHAKE_MS, k);
-        const v = this.cameras.main.worldView;
-        const pan = Math.max(-1, Math.min(1, (e.x - (v.x + v.width / 2)) / Math.max(1e-6, v.width / 2)));
-        playSfx(blastLookFor(e.kind) === "fireball" ? "fx_explosion" : "building_mine_blast", pan);
+        playSfxAt(blastLookFor(e.kind) === "fireball" ? "fx_explosion" : "building_mine_blast", e.x, e.y); // Story 9.10: positional
       } else if ((e.type === "weapon.fired" || e.type === "melee.swung") && e.playerId === localId) {
         // Story 5.2: my own swing of a screenShake melee weapon (the Fire Axe) shakes too. Online it is
         // the local swing (NetSimHost drops my server echo), so it shakes once and without a round trip.
@@ -2392,7 +2403,11 @@ export class GameScene extends Phaser.Scene {
         // Story 6.8 (F1): the banner and the sound (none for a woken tab's backlog); the marker follows the state.
         const cue = eventCue(e, host.world.balance, this.eventCueOut);
         if (cue.banner) this.showBanner(cue.banner, cue.bannerColor, 0, EVENT_KICKER); // the colour rule: amber = an event you can use, yellow-green = gas, white = pick-ups and people
-        if (cue.sound) playSfx(cue.sound);
+        // Story 9.10: one voice per survivor (man / woman / child, fixed by the event's start tick: the same for the
+        // call and the thanks); a cue with a place is positional (with the team floor).
+        if (e.type === "event.triggered" && e.kind === "survivor") this.survivorVoice = e.startTick % 3;
+        if (cue.sound && e.type === "event.triggered") playSfxAt(cue.sound, e.x, e.y, TEAM_CUE_MIN_VOLUME, 0, 0, this.survivorVoice);
+        else if (cue.sound) playSfx(cue.sound, 0, 1, 0, 0, this.survivorVoice);
       } else if (e.type === "loot.found" || e.type === "loot.dropped") {
         // Story 7.12 (AC 7, BF2): "Bag found!" / "Ana found a bag!" in the toast line and the sounds (none for a woken tab's backlog).
         const cue = lootCue(e, localId, this.lootNameOf, this.slotOfPlayer, host.world.balance.loot.cue.toastS, this.lootCueOut);
@@ -2432,7 +2447,7 @@ export class GameScene extends Phaser.Scene {
     this.fxView?.saw?.revUpdate(localId, this.time.now);
     // Story 5.4: my flame's roar loop, on the burst edges (stops in a hidden tab).
     const myFlame = host.flames.flaming(localId) !== "" && host.world.players.get(localId)?.status === "alive" && document.hidden !== true;
-    if (myFlame && !this.flameLooping) this.flameLooping = startFlameLoop();
+    if (myFlame && !this.flameLooping) this.flameLooping = startFlameLoop(host.flames.flaming(localId)); // Story 9.10: its own recording
     else if (!myFlame && this.flameLooping) {
       stopFlameLoop();
       this.flameLooping = false;
@@ -2473,6 +2488,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.downedView?.update(host.world, this.time.now);
     this.ambience?.update(host.world.decay.stage, collapseStyleAt(host.world)); // Story 6.4: the ash style mutes the rain bed
+    // Story 9.10: the listening player for positional cues (my survivor; none in a spectator-less gap)
+    const ear = host.world.players.get(localId);
+    if (ear) setListener(ear.x, ear.y);
+    else clearListener();
     // Story 5.23 (AC 1): a fresh pick pops the ghost (0.8 → 1 in 120 ms) with a soft click
     if (this.placement.picks !== this.seenPicks) {
       this.seenPicks = this.placement.picks;
@@ -2736,6 +2755,8 @@ export class GameScene extends Phaser.Scene {
 
 /** Story 6.2: a frame longer than this follows a hidden tab (no one-off collapse burst on wake). */
 const LIVE_FRAME_MAX_MS = 250;
+/** Story 9.10: the Behemoth's and the events' cues never drop below this volume (team warnings: audible anywhere). */
+const TEAM_CUE_MIN_VOLUME = 0.5;
 
 /** Story 6.3: a muzzle flash lights round a point this far ahead of the shooter (looks.html: 0.8 m). */
 const MUZZLE_LIGHT_AHEAD_M = 0.8;

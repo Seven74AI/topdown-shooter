@@ -1,8 +1,9 @@
 import type * as Phaser from "phaser";
-import { ZOMBIE_POOL_CAPACITY, buildingStats, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
-import { playSfx } from "../audio/placeholderSfx";
+import { ZOMBIE_POOL_CAPACITY, buildingStats, consumableIds, footprint, type Balance, type Box, type SimEvent, type World } from "@topdown/shared";
+import { playSfx, playSfxAt, playWeaponReload } from "../audio/placeholderSfx";
 import type { ZombieView } from "./ZombieView";
-import { blastLengthFor, fireSfxFor, muzzleScaleFor, swingLookFor, swingSfxFor } from "./weaponLook";
+import { blastLengthFor, fireSfxFor, muzzleScaleFor, swingLookFor } from "./weaponLook";
+import { MeleeSoundGate } from "./meleeSound";
 import { ChainsawCutFx, SPARK_BLOOD, SPARK_STEEL, SawClock, SparkPool } from "./meleeFx";
 import { fxAtlasReady } from "./fx/fxAtlases";
 import { fxLow } from "./fx/fxQuality";
@@ -57,6 +58,9 @@ const SPARK_M = 0.1;
  * The client-side event dispatcher for effects: hit flashes, blood splats, death puffs, muzzle
  * flashes, melee swing arcs and placeholder sounds. GameScene drains events once per frame and passes each one here.
  */
+/** Story 9.10: a one-off sound older than this (a woken tab's backlog) stays silent. */
+const STALE_SOUND_S = 1;
+
 export class FxView {
   private readonly splats: Phaser.GameObjects.Arc[] = [];
   private nextSplat = 0;
@@ -110,6 +114,11 @@ export class FxView {
     () => playSfx("zombie_hit"),
   );
 
+  /** Story 9.10: my last reload played its recording (its "reloaded" click is then part of it). */
+  private reloadRecorded = false;
+  /** Story 9.10: my Machete / Fire Axe swing waits for this frame's hits (the hit clip plays alone). */
+  private readonly melee = new MeleeSoundGate((name) => playSfx(name));
+
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly zombies: ZombieView,
@@ -126,6 +135,7 @@ export class FxView {
       case "zombie.hit":
         this.zombies.flash(e.zombieId);
         playSfx("zombie_hit");
+        this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         break;
       case "zombie.killed":
         this.splat(e.x, e.y);
@@ -152,15 +162,34 @@ export class FxView {
         const look = swingLookFor(e.weapon);
         if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
         else this.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
-        const sfx = swingSfxFor(e.weapon);
-        if (sfx && e.playerId === this.localPlayerId) playSfx(sfx);
+        if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon);
         break;
       }
       case "weapon.reload_started":
-        if (e.playerId === this.localPlayerId) playSfx("weapon_reload_start");
+        // Story 9.10: the weapon's recorded reload over its reload time (Shotgun / Grenade Launcher once per round);
+        // without its clip, today's two clicks (start now, the "reloaded" click at the end).
+        if (e.playerId === this.localPlayerId) {
+          const stats = this.world?.balance.weapons[e.weapon];
+          this.reloadRecorded = playWeaponReload(e.weapon, e.reloadS, stats && "magazine" in stats ? stats.magazine : 0);
+          if (!this.reloadRecorded) playSfx("weapon_reload_start");
+        }
         break;
       case "weapon.reloaded":
-        if (e.playerId === this.localPlayerId) playSfx("weapon_reloaded");
+        if (e.playerId === this.localPlayerId && !this.reloadRecorded) playSfx("weapon_reloaded");
+        this.reloadRecorded = false;
+        break;
+      case "weapon.swapped": // Story 9.10: pulling the Chainsaw's cord when I take it out
+        if (e.playerId === this.localPlayerId && e.weapon === "chainsaw") playSfx("weapon_chainsaw_start");
+        break;
+      case "consumable.used": { // Story 9.10: my grenade / molotov leaves my hand
+        if (e.playerId !== this.localPlayerId || !this.world) break;
+        const id = consumableIds(this.world.balance)[e.item];
+        if (id === "grenades") playSfx("weapon_grenade_throw");
+        else if (id === "molotovs") playSfx("weapon_molotov_throw");
+        break;
+      }
+      case "molotov.ignited": // Story 9.10: the bottle smashes where it lands (positional; none for a woken tab's backlog)
+        if ((e.ageS ?? 0) <= STALE_SOUND_S) playSfxAt("fx_molotov_smash", e.x, e.y);
         break;
       case "building.upgraded": // Story 5.9: a steel-blue ring and a clank
         this.upgraded(e.x, e.y);
@@ -193,6 +222,7 @@ export class FxView {
         this.zombies.flashLit(e.zombieId, e.dirX, e.dirY);
         p.hit(e.zombieId, e.x, e.y, e.dirX, e.dirY);
         playSfx("zombie_hit");
+        this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         return true;
       case "zombie.killed":
         p.killed(e.zombieId, e.x, e.y, e.weapon, this.world);
@@ -215,8 +245,7 @@ export class FxView {
         const look = swingLookFor(e.weapon);
         if (look === "saw") this.sawCut(e.playerId, e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, e.hits);
         else p.swing(e.x, e.y, e.dirX, e.dirY, e.arcDeg, e.rangeM, look === "heavy");
-        const sfx = swingSfxFor(e.weapon);
-        if (sfx && e.playerId === this.localPlayerId) playSfx(sfx);
+        if (e.playerId === this.localPlayerId) this.melee.swung(e.weapon);
         return true;
       }
       case "building.upgraded":
@@ -435,6 +464,7 @@ export class FxView {
 
   /** Story 5.2: once per frame: moves the sparks and redraws them into one Graphics (no objects per spark). */
   update(deltaMs: number): void {
+    this.melee.flush(); // after this frame's events (GameScene calls update once the event batch is handled)
     const sp = this.sparks;
     const photo = this.photo;
     if (photo) {

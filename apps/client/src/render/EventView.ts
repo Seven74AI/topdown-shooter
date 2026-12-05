@@ -276,7 +276,7 @@ export class EventView {
     const sounding = EVENT_KINDS[a.kind] === "car_alarm" && a.phase === EVENT_PHASE.ALARM;
     if (sounding) {
       const pan = vw > 0 ? Math.max(-1, Math.min(1, (a.x - (vx + vw / 2)) / (vw / 2))) : 0;
-      if (!carAlarmLoopPlaying()) startCarAlarmLoop(pan);
+      if (!carAlarmLoopPlaying()) startCarAlarmLoop(pan, a.startTick); // Story 9.10: alarm A or B, fixed per car (its event's start tick)
       else setCarAlarmPan(pan);
     } else if (carAlarmLoopPlaying()) stopCarAlarmLoop();
   }

@@ -1,0 +1,475 @@
+/**
+ * Story 9.10 (R1, docs/audio/audio-decisions.md rounds 1 + 2): the weapon, zombie, Behemoth and event cues as the CC0
+ * recordings the designer picked, shaped in code exactly as on the R1 page (`docs/audio/proposals/src/r1sounds.ts`):
+ * pitch / gain / start-offset jitter, layering, a code street slap and sub thump, filters. Every cue plays on the SFX bus
+ * (the `out` the caller passes: `placeholderSfx`'s bus) and has a procedural fallback there: `playRecorded` returns false
+ * while any clip it needs is missing, loading or failed, and the caller plays today's sound instead.
+ *
+ * Voice limits per type (Story 9.10 AC 6, the R1 page's numbers): a nearer sound replaces the farthest playing one of its
+ * type, a farther one is skipped; walkers never start within 80 ms of each other. Positional volume and pan follow the
+ * listening player (`setListener`, once per frame from the Game scene): full within 2 m, silent at 24 m (curve ^1.6), pan =
+ * side offset / 12 m, at most ±0.85.
+ *
+ * Levels: each cue's gain is the R1 page's measured normalization (docs/audio/proposals/levels-r1.json) × 0.9 / 0.25 (the
+ * page's SFX bus over the game's), so the game plays the picked recordings as loud as they were heard on the page.
+ */
+import { getClip, loadClips } from "./clipLoader";
+
+type Ctx = BaseAudioContext;
+
+/** Deterministic jitter (an LCG, no `Math.random`, no allocation): one shared stream. */
+let seed = 0x9e3779b9;
+function rnd(): number {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const jit = (amt: number): number => 1 + (rnd() * 2 - 1) * amt;
+
+// ---- positional ---------------------------------------------------------------------------------
+
+/** R1 page rules (AC 5). */
+export const POS_FULL_M = 2;
+export const POS_SILENT_M = 24;
+export const POS_PAN_M = 12;
+export const POS_PAN_MAX = 0.85;
+const listener = { x: 0, y: 0, set: false };
+/** The listening player's position (once per frame, from the Game scene). */
+export function setListener(x: number, y: number): void {
+  listener.x = x;
+  listener.y = y;
+  listener.set = true;
+}
+export function clearListener(): void {
+  listener.set = false;
+}
+/** Volume (0–1) of a sound at world (x, y) for the listener; 1 when no listener is known. */
+export function positionalGain(x: number, y: number): number {
+  if (!listener.set) return 1;
+  const d = Math.hypot(x - listener.x, y - listener.y);
+  const k = Math.max(0, Math.min(1, 1 - (d - POS_FULL_M) / (POS_SILENT_M - POS_FULL_M)));
+  return Math.pow(k, 1.6);
+}
+/** Stereo pan (−0.85…0.85) of a sound at world x for the listener; 0 when no listener is known. */
+export function positionalPan(x: number): number {
+  if (!listener.set) return 0;
+  return Math.max(-POS_PAN_MAX, Math.min(POS_PAN_MAX, (x - listener.x) / POS_PAN_M));
+}
+
+// ---- voice limits -------------------------------------------------------------------------------
+
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice"] as const;
+export type VoiceType = (typeof VOICE_TYPES)[number];
+export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
+  gun: 6, melee: 2, reload: 1, throw: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1,
+});
+/** The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for this type. */
+const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event"]);
+export const WALKER_RETRIGGER_S = 0.08;
+/** My own weapon's sounds (not positional, all the same priority): a new one cuts the oldest (the R1 page's rule). */
+const OLDEST_GOES: ReadonlySet<VoiceType> = new Set(["gun", "melee", "reload", "throw"]);
+
+interface Voice {
+  end: number;
+  prio: number;
+  key: string;
+  gain: GainNode | null;
+}
+const voices: Record<VoiceType, Voice[]> = Object.fromEntries(
+  VOICE_TYPES.map((t) => [t, Array.from({ length: VOICE_LIMITS[t] * (PER_CUE_TYPES.has(t) ? 12 : 1) }, () => ({ end: 0, prio: 0, key: "", gain: null }))]),
+) as Record<VoiceType, Voice[]>;
+let lastWalkerAt = -1;
+/** Counters for tests and the browser check. */
+export const voiceStats = { played: 0, skipped: 0, stolen: 0 };
+
+/**
+ * Takes a voice slot of `type` for a sound of priority `prio` (its positional volume) lasting `durS` from `now`; returns
+ * the slot, or null when the type is full of nearer sounds. A slot taken from a farther sound fades that one out (15 ms).
+ */
+function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS: number): Voice | null {
+  const pool = voices[type];
+  const perCue = PER_CUE_TYPES.has(type);
+  const limit = VOICE_LIMITS[type];
+  if (type === "walker") {
+    if (now - lastWalkerAt < WALKER_RETRIGGER_S) {
+      voiceStats.skipped++;
+      return null;
+    }
+  }
+  let free: Voice | null = null;
+  let weakest: Voice | null = null;
+  let active = 0;
+  for (let i = 0; i < pool.length; i++) {
+    const v = pool[i] as Voice;
+    if (v.end <= now) {
+      if (free === null) free = v;
+      continue;
+    }
+    if (perCue && v.key !== key) continue;
+    active++;
+    if (weakest === null || v.prio < weakest.prio || (v.prio === weakest.prio && v.end < weakest.end)) weakest = v;
+  }
+  let slot: Voice | null = null;
+  if (active < limit) slot = free;
+  else if (weakest !== null && (weakest.prio < prio || (weakest.prio === prio && OLDEST_GOES.has(type)))) {
+    weakest.gain?.gain.setTargetAtTime(0, now, 0.015);
+    voiceStats.stolen++;
+    slot = weakest;
+  }
+  if (slot === null) {
+    voiceStats.skipped++;
+    return null;
+  }
+  slot.end = now + durS;
+  slot.prio = prio;
+  slot.key = key;
+  if (type === "walker") lastWalkerAt = now;
+  return slot;
+}
+
+/** Tests: empty every voice pool and the counters. */
+export function resetVoicesForTests(): void {
+  for (const t of VOICE_TYPES) for (const v of voices[t]) Object.assign(v, { end: 0, prio: 0, key: "", gain: null });
+  lastWalkerAt = -1;
+  voiceStats.played = voiceStats.skipped = voiceStats.stolen = 0;
+}
+
+// ---- building blocks ----------------------------------------------------------------------------
+
+interface ClipOpts {
+  rate?: number;
+  rateTo?: number;
+  gain?: number;
+  pan?: number;
+  lp?: number;
+  hp?: number;
+  offset?: number;
+  dur?: number;
+  fade?: number;
+}
+/** Plays clip `id` at `t` into `out` (shaped); false when it is not loaded. */
+function clip(c: Ctx, out: AudioNode, id: string, t: number, o: ClipOpts = {}): boolean {
+  const L = getClip(id);
+  if (!L) return false;
+  let head: AudioNode = out;
+  if (o.pan) {
+    const p = c.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, o.pan));
+    p.connect(head);
+    head = p;
+  }
+  const g = c.createGain();
+  g.gain.value = o.gain ?? 1;
+  g.connect(head);
+  head = g;
+  if (o.lp) head = filter(c, head, "lowpass", o.lp);
+  if (o.hp) head = filter(c, head, "highpass", o.hp);
+  const s = c.createBufferSource();
+  s.buffer = L.buffer;
+  s.playbackRate.setValueAtTime(o.rate ?? 1, t);
+  if (o.rateTo) s.playbackRate.linearRampToValueAtTime(o.rateTo, t + (o.dur ?? L.buffer.duration));
+  s.connect(head);
+  const start = L.loopStart + (o.offset ?? 0);
+  if (o.dur) {
+    const f = o.fade ?? 0.06;
+    g.gain.setValueAtTime(o.gain ?? 1, t + Math.max(0, o.dur - f));
+    g.gain.linearRampToValueAtTime(0.0001, t + o.dur);
+    s.start(t, start);
+    s.stop(t + o.dur + 0.02);
+  } else s.start(t, start);
+  return true;
+}
+function filter(c: Ctx, out: AudioNode, type: BiquadFilterType, hz: number): BiquadFilterNode {
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = hz;
+  f.connect(out);
+  return f;
+}
+/** The R1 page's street: one concrete slap 45 ms after the sound (a feedback delay), gone in under 0.4 s. */
+function street(c: Ctx, out: AudioNode, t: number, len: number, wet = 0.3, delayS = 0.045, fb = 0.22): AudioNode {
+  const dry = c.createGain();
+  dry.connect(out);
+  const d = c.createDelay(1);
+  d.delayTime.value = delayS;
+  const f = c.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.value = 3200;
+  const g = c.createGain();
+  g.gain.value = fb;
+  const w = c.createGain();
+  w.gain.setValueAtTime(wet, t);
+  w.gain.setValueAtTime(wet, t + len);
+  w.gain.linearRampToValueAtTime(0, t + len + 0.3);
+  dry.connect(d);
+  d.connect(f);
+  f.connect(g);
+  g.connect(d);
+  f.connect(w);
+  w.connect(out);
+  return dry;
+}
+/** A code sub thump under real shots (the weight a phone speaker loses). */
+function sub(c: Ctx, out: AudioNode, t: number, hz: number, g: number, len = 0.16): void {
+  const o = c.createOscillator();
+  o.frequency.setValueAtTime(hz, t);
+  o.frequency.exponentialRampToValueAtTime(38, t + len);
+  const e = c.createGain();
+  e.gain.setValueAtTime(0.0001, t);
+  e.gain.linearRampToValueAtTime(g, t + 0.002);
+  e.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(e).connect(out);
+  o.start(t);
+  o.stop(t + len + 0.02);
+}
+
+// ---- the cues -----------------------------------------------------------------------------------
+
+/** Per-play options a cue can read (telegraph length, the reload's time and rounds, a variant). */
+export interface CueArgs {
+  /** Seconds the cue must fill (a Behemoth telegraph, a reload). */
+  durS: number;
+  /** Rounds loaded (Shotgun 6, Grenade Launcher 4). */
+  rounds: number;
+  /** 0 / 1 / 2: which recording (car alarm per car, survivor voice). */
+  variant: number;
+}
+const ARGS: CueArgs = { durS: 0, rounds: 0, variant: 0 };
+
+interface Cue {
+  readonly type: VoiceType;
+  /** Every clip the cue may use (all must be loaded, else the fallback plays). */
+  readonly clips: readonly string[];
+  /** Level (R1 page normalization, see the file comment). */
+  readonly gain: number;
+  /** Seconds the voice is held (for the limiter). */
+  readonly holdS: (a: CueArgs) => number;
+  readonly play: (c: Ctx, out: AudioNode, t: number, a: CueArgs) => void;
+}
+const hold = (s: number) => () => s;
+const shot = (id: string, subHz: number, subG: number, wet = 0.3) => (c: Ctx, o: AudioNode, t: number): void => {
+  const s = street(c, o, t, 1, wet);
+  clip(c, s, id, t, { rate: jit(0.035), gain: jit(0.12) });
+  sub(c, s, t, subHz * jit(0.05), subG);
+};
+const reloadOne = (id: string, dur: number) => (c: Ctx, o: AudioNode, t: number): void => {
+  clip(c, street(c, o, t, 3.2, 0.12 * 0.35), id, t, { rate: jit(0.03), dur });
+};
+/** Story 9.10: a reload played once per round loaded, spread over the reload time (R1 page: 6 shells / 4 rounds). */
+const perRound = (id: string, startS: number, clipS: number) => (c: Ctx, o: AudioNode, t: number, a: CueArgs): void => {
+  const n = Math.max(1, a.rounds);
+  const step = Math.max(clipS, (a.durS - startS - 0.2) / n);
+  for (let i = 0; i < n; i++) clip(c, o, id, t + startS + i * step, { rate: jit(0.04), gain: jit(0.1), dur: Math.min(clipS, step), fade: 0.05 });
+};
+const voices3 = ["man", "woman", "child"] as const;
+
+export const CUES: Readonly<Record<string, Cue>> = {
+  // weapons: fire (one shot per `weapon.fired`; bursts come from the fire rate)
+  weapon_pistol_fire: { type: "gun", clips: ["w_pistol_fire"], gain: 0.9084, holdS: hold(0.6), play: shot("w_pistol_fire", 150, 0.35) },
+  weapon_smg_fire: { type: "gun", clips: ["w_smg_fire"], gain: 0.8537, holdS: hold(0.15), play: (c, o, t) => { const s = street(c, o, t, 0.4, 0.22); clip(c, s, "w_smg_fire", t, { rate: jit(0.045), gain: jit(0.15), dur: 0.133, fade: 0.05 }); sub(c, s, t, 190 * jit(0.06), 0.25, 0.1); } },
+  weapon_hunting_rifle_fire: { type: "gun", clips: ["w_rifle_fire"], gain: 1.4967, holdS: hold(1.2), play: shot("w_rifle_fire", 95, 0.45, 0.4) },
+  weapon_shotgun_fire: { type: "gun", clips: ["w_shotgun_fire"], gain: 1.5421, holdS: hold(1.2), play: shot("w_shotgun_fire", 72, 0.5, 0.35) },
+  weapon_assault_rifle_fire: { type: "gun", clips: ["w_ar_fire"], gain: 0.8262, holdS: hold(0.27), play: (c, o, t) => { const s = street(c, o, t, 0.6, 0.22); clip(c, s, "w_ar_fire", t, { rate: jit(0.045), gain: jit(0.15), dur: 0.267, fade: 0.05 }); sub(c, s, t, 120 * jit(0.06), 0.25, 0.1); } },
+  weapon_grenade_launch: { type: "gun", clips: ["w_gl_fire"], gain: 0.9893, holdS: hold(0.8), play: shot("w_gl_fire", 80, 0.4, 0.25) },
+  // melee: Machete swing RA or RB at random; a hit plays the hit clip alone (it contains the swing)
+  weapon_machete_swing: { type: "melee", clips: ["w_machete_swing_a", "w_machete_swing_b"], gain: 0.5652, holdS: hold(0.4), play: (c, o, t) => void clip(c, o, rnd() < 0.5 ? "w_machete_swing_a" : "w_machete_swing_b", t, { rate: jit(0.06) }) },
+  weapon_machete_hit: { type: "melee", clips: ["w_machete_hit"], gain: 1.0476, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "w_machete_hit", t, { rate: jit(0.05) }) },
+  weapon_axe_swing: { type: "melee", clips: ["w_axe_swing"], gain: 0.6863, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "w_axe_swing", t, { rate: 0.9 * jit(0.05) }) },
+  weapon_axe_hit: { type: "melee", clips: ["w_axe_swing", "w_axe_hit"], gain: 0.9231, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "w_axe_swing", t, { rate: 0.9, gain: 0.6, dur: 0.17 }); clip(c, o, "w_axe_hit", t + 0.16, { rate: jit(0.05) }); sub(c, o, t + 0.16, 110, 0.3); } },
+  weapon_chainsaw_start: { type: "melee", clips: ["w_chainsaw_start"], gain: 0.8517, holdS: hold(1.6), play: (c, o, t) => void clip(c, o, "w_chainsaw_start", t, { rate: jit(0.03), dur: 1.6, fade: 0.2 }) },
+  // throws
+  weapon_grenade_throw: { type: "throw", clips: ["w_grenade_throw", "w_machete_swing_b"], gain: 0.6817, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "w_grenade_throw", t, { rate: jit(0.04) }); clip(c, o, "w_machete_swing_b", t + 0.3, { rate: 0.8, gain: 0.7, lp: 3000 }); } },
+  weapon_molotov_throw: { type: "throw", clips: ["w_molotov_throw", "w_machete_swing_b"], gain: 0.5938, holdS: hold(1), play: (c, o, t) => { clip(c, o, "w_molotov_throw", t, { rate: jit(0.03) }); clip(c, o, "w_machete_swing_b", t + 0.55, { rate: 0.75, gain: 0.8, lp: 3500 }); } },
+  fx_molotov_smash: { type: "throw", clips: ["w_molotov_land_a", "w_molotov_land_b", "w_flame"], gain: 0.9317, holdS: hold(1.5), play: (c, o, t) => { clip(c, o, rnd() < 0.5 ? "w_molotov_land_a" : "w_molotov_land_b", t, { rate: jit(0.04) }); clip(c, o, "w_flame", t + 0.05, { gain: 0.4, dur: 1.4, fade: 0.6, lp: 2500 }); } },
+  fx_explosion: { type: "throw", clips: ["w_explosion"], gain: 1.1459, holdS: hold(1.6), play: (c, o, t) => { const s = street(c, o, t, 1.6, 0.35, 0.12, 0.35); clip(c, s, "w_explosion", t, { rate: jit(0.05) }); sub(c, s, t, 60, 0.5, 0.6); } },
+  // reloads (one per weapon, lasting its reload; Shotgun / Grenade Launcher once per round)
+  reload_pistol: { type: "reload", clips: ["w_pistol_reload"], gain: 0.6251, holdS: (a) => a.durS, play: reloadOne("w_pistol_reload", 1.3) },
+  reload_smg: { type: "reload", clips: ["w_smg_reload"], gain: 0.6789, holdS: (a) => a.durS, play: reloadOne("w_smg_reload", 1.9) },
+  reload_hunting_rifle: { type: "reload", clips: ["w_rifle_reload"], gain: 0.6624, holdS: (a) => a.durS, play: reloadOne("w_rifle_reload", 2.6) },
+  reload_assault_rifle: { type: "reload", clips: ["w_ar_reload"], gain: 0.6611, holdS: (a) => a.durS, play: reloadOne("w_ar_reload", 2.2) },
+  reload_shotgun: { type: "reload", clips: ["w_shotgun_reload"], gain: 0.6041, holdS: (a) => a.durS, play: perRound("w_shotgun_reload", 0.1, 0.36) },
+  reload_grenade_launcher: { type: "reload", clips: ["w_gl_reload"], gain: 0.6128, holdS: (a) => a.durS, play: perRound("w_gl_reload", 0.2, 0.6) },
+  reload_flamethrower: { type: "reload", clips: ["w_flame_reload"], gain: 0.8779, holdS: (a) => a.durS, play: (c, o, t) => void clip(c, street(c, o, t, 3, 0.1 * 0.35), "w_flame_reload", t, { rate: jit(0.03), dur: 2.5 }) },
+  reload_gas_torch: { type: "reload", clips: ["w_flame_reload", "w_grenade_throw"], gain: 0.5693, holdS: (a) => a.durS, play: (c, o, t) => { clip(c, o, "w_flame_reload", t, { rate: 1.3, dur: 1.6, fade: 0.2, hp: 1200 }); clip(c, o, "w_grenade_throw", t + 1.9, { rate: 1.2 }); clip(c, o, "w_grenade_throw", t + 2.5, { rate: 1.35, gain: 0.8 }); } },
+  // zombies
+  zombie_walker_groan: { type: "walker", clips: ["z_walker_a", "z_walker_b"], gain: 0.3062 * 1.6, holdS: hold(1.6), play: (c, o, t) => { const r = rnd(); clip(c, o, r < 0.5 ? "z_walker_a" : "z_walker_b", t, { rate: 0.8 + rnd() * 0.4, offset: rnd() * 0.15, lp: 2600 }); } },
+  zombie_crawler: { type: "crawler", clips: ["z_crawler", "z_rasp"], gain: 0.4522, holdS: hold(1.3), play: (c, o, t) => { clip(c, o, "z_crawler", t, { rate: jit(0.04), lp: 3500, gain: 0.9 }); clip(c, o, "z_rasp", t + 0.15, { rate: 0.9 * jit(0.04), lp: 2600, gain: 0.8, dur: 1.1, fade: 0.2 }); } },
+  zombie_runner_shriek: { type: "runner", clips: ["z_runner_a", "z_runner_b"], gain: 1.0702, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, rnd() < 0.5 ? "z_runner_a" : "z_runner_b", t, { rate: jit(0.05) }) },
+  zombie_spitter_gurgle: { type: "spitter", clips: ["z_spitter"], gain: 0.8383, holdS: hold(0.62), play: (c, o, t) => void clip(c, o, "z_spitter", t, { rate: jit(0.04), dur: 0.62, fade: 0.08 }) },
+  zombie_spitter_spit: { type: "spitter", clips: ["z_spit"], gain: 0.8383, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "z_spit", t, { rate: jit(0.05), gain: 0.45 }) },
+  zombie_bloater_swell: { type: "bloater", clips: ["z_bloater_swell"], gain: 0.8455, holdS: hold(1), play: (c, o, t) => void clip(c, o, "z_bloater_swell", t, { rate: 0.85, rateTo: 1.2, dur: 1.0, fade: 0.08 }) },
+  zombie_bloater_burst: { type: "bloater", clips: ["z_bloater_blast", "z_bloater_blast_alt"], gain: 0.7565, holdS: hold(1), play: (c, o, t) => { clip(c, o, rnd() < 0.75 ? "z_bloater_blast" : "z_bloater_blast_alt", t, { rate: jit(0.05) }); sub(c, o, t, 70, 0.4, 0.3); } },
+  zombie_brute_roar: { type: "brute", clips: ["z_brute_roar", "z_brute_roar_alt"], gain: 1.1255, holdS: hold(1.4), play: (c, o, t) => void clip(c, o, rnd() < 0.75 ? "z_brute_roar" : "z_brute_roar_alt", t, { rate: 0.85 * jit(0.03) }) },
+  /** The wind-up growl fills the windup (`durS`: balance `windupS`); the hit is `zombie_brute_hit`, when it leaves WINDUP. */
+  zombie_brute_windup: { type: "brute", clips: ["z_brute_windup"], gain: 1.0591, holdS: (a) => a.durS, play: (c, o, t, a) => void clip(c, o, "z_brute_windup", t, { rate: 0.8 * jit(0.03), dur: Math.max(0.1, a.durS), fade: 0.04 }) },
+  zombie_brute_hit: { type: "brute", clips: ["z_heavy_step"], gain: 1.0591, holdS: hold(0.6), play: (c, o, t) => void clip(c, o, "z_heavy_step", t, { rate: 1.1 }) },
+  // the Behemoth: telegraphs fill the telegraph (`durS` from the event's ticks / balance); impacts on their events
+  boss_rumble: {
+    type: "behemoth", clips: ["b_rumble", "z_heavy_step", "b_roar"], gain: 1.025, holdS: (a) => a.durS,
+    play: (c, o, t, a) => {
+      const k = a.durS / 4; // the R1 page's 4 s timeline, fitted to the warning time
+      const g = c.createGain();
+      g.connect(o);
+      g.gain.setValueAtTime(0.15, t);
+      g.gain.linearRampToValueAtTime(0.9, t + 3.8 * k);
+      clip(c, g, "b_rumble", t, { dur: a.durS, fade: 0.3 });
+      for (let i = 0; i < 6; i++) clip(c, o, "z_heavy_step", t + [0, 0.9, 1.7, 2.4, 3.0, 3.5][i]! * k, { rate: 0.8, gain: 0.3 + i * 0.14, lp: 1000 + i * 400 });
+      clip(c, o, "b_roar", t + 3.3 * k, { rate: 0.75, gain: 0.8, dur: 1.2, fade: 0.4 });
+    },
+  },
+  boss_roar: { type: "behemoth", clips: ["b_roar"], gain: 1.2158, holdS: hold(2), play: (c, o, t) => { clip(c, o, "b_roar", t, { rate: 0.85 }); clip(c, o, "b_roar", t + 0.04, { rate: 0.66, gain: 0.7 }); } },
+  boss_roar_enrage: { type: "behemoth", clips: ["b_roar"], gain: 1.2158, holdS: hold(2), play: (c, o, t) => { clip(c, o, "b_roar", t, { rate: 0.85 }); clip(c, o, "b_roar", t + 0.04, { rate: 0.66, gain: 0.7 }); } },
+  boss_slam_telegraph: { type: "behemoth", clips: ["b_roar_d"], gain: 1.2603, holdS: (a) => a.durS, play: (c, o, t, a) => void clip(c, o, "b_roar_d", t, { rate: 0.6, rateTo: 0.78, dur: a.durS, fade: 0.06, gain: 0.75 }) },
+  boss_slam: { type: "behemoth", clips: ["b_slam_d", "b_crack_d"], gain: 1.2603, holdS: hold(1.2), play: (c, o, t) => { clip(c, o, "b_slam_d", t); clip(c, o, "b_crack_d", t + 0.02, { gain: 0.6, dur: 1.2, fade: 0.4 }); sub(c, o, t, 50, 0.7, 0.7); } },
+  boss_charge_scrape: {
+    type: "behemoth", clips: ["z_heavy_step", "b_roar"], gain: 0.852, holdS: (a) => a.durS,
+    play: (c, o, t, a) => {
+      const k = a.durS; // the page's 1.0 s run-up, fitted to the telegraph
+      [0, 0.32, 0.56, 0.74, 0.88, 0.98].forEach((d, i) => clip(c, o, "z_heavy_step", t + d * k, { rate: 0.85 + i * 0.04, gain: 0.35 + i * 0.13 }));
+      clip(c, o, "b_roar", t + 0.55 * k, { rate: 0.9, dur: 1.1, fade: 0.3, gain: 0.8 });
+    },
+  },
+  boss_charge_rush: { type: "behemoth", clips: ["z_heavy_step"], gain: 0.852, holdS: hold(0.7), play: (c, o, t) => { for (let i = 0; i < 6; i++) clip(c, o, "z_heavy_step", t + i * 0.11, { rate: 1.05, gain: 0.9 }); } },
+  boss_crash: { type: "behemoth", clips: ["b_crash"], gain: 0.852, holdS: hold(1.2), play: (c, o, t) => void clip(c, o, "b_crash", t) },
+  boss_throw_lift: {
+    type: "behemoth", clips: ["z_brute_windup", "b_crack", "w_machete_swing_b"], gain: 1.5979, holdS: (a) => a.durS + 0.6,
+    play: (c, o, t, a) => {
+      clip(c, o, "z_brute_windup", t, { rate: 0.55, dur: a.durS, fade: 0.1, gain: 0.8 });
+      clip(c, o, "b_crack", t + 0.1, { dur: Math.max(0.2, a.durS - 0.05), fade: 0.15, gain: 0.9 });
+      clip(c, o, "w_machete_swing_b", t + a.durS, { rate: 0.45, lp: 1500, gain: 0.9 });
+    },
+  },
+  boss_throw_impact: { type: "behemoth", clips: ["b_slam"], gain: 1.5979, holdS: hold(1), play: (c, o, t) => void clip(c, o, "b_slam", t, { rate: 1.15, gain: 0.85 }) },
+  // events
+  event_stampede_rumble: {
+    type: "event", clips: ["e_stampede", "e_feet", "e_stampede_alt"], gain: 1.2126, holdS: hold(3),
+    play: (c, o, t) => {
+      const g = c.createGain();
+      g.connect(o);
+      g.gain.setValueAtTime(0.3, t);
+      g.gain.linearRampToValueAtTime(1, t + 3);
+      clip(c, g, rnd() < 0.8 ? "e_stampede" : "e_stampede_alt", t, { dur: 3.0, fade: 0.25, lp: 3000 });
+      clip(c, g, "e_feet", t, { dur: 3.0, fade: 0.25, gain: 0.7 });
+    },
+  },
+  event_gas_hiss: { type: "event", clips: ["e_gas_leak"], gain: 0.7179, holdS: hold(2.8), play: (c, o, t) => void clip(c, o, "e_gas_leak", t, { rate: jit(0.03), dur: 2.8, fade: 0.3 }) },
+  event_flare_pop: { type: "event", clips: ["e_flare"], gain: 0.8205, holdS: hold(1.8), play: (c, o, t) => void clip(c, o, "e_flare", t, { rate: jit(0.03), dur: 1.8, fade: 0.3 }) },
+  event_crate_land: { type: "event", clips: ["e_crate"], gain: 0.8015, holdS: hold(1), play: (c, o, t) => void clip(c, street(c, o, t, 1, 0.2), "e_crate", t) },
+  event_power_down: { type: "event", clips: ["e_power_down"], gain: 0.8415, holdS: hold(2), play: (c, o, t) => void clip(c, o, "e_power_down", t, { rate: jit(0.03), dur: 2.0, fade: 0.4 }) },
+  /** One voice per survivor (`variant` 0 man / 1 woman / 2 child), the same for the call and the thanks; clean (no pitch change). */
+  event_survivor_help: { type: "voice", clips: voices3.map((v) => `v_help_${v}`), gain: 0.6037, holdS: hold(2), play: (c, o, t, a) => void clip(c, street(c, o, t, 1.5, 0.12, 0.09, 0.2), `v_help_${voices3[a.variant % 3]}`, t) },
+  event_survivor_saved: {
+    type: "voice", clips: voices3.map((v) => `v_thanks_${v}`), gain: 0.5236, holdS: hold(2),
+    play: (c, o, t, a) => {
+      clip(c, o, `v_thanks_${voices3[a.variant % 3]}`, t);
+      for (const [at, hz] of [[0.15, 784], [0.33, 1046]] as const) { // the soft two-note chime (code), as picked
+        const osc = c.createOscillator();
+        osc.type = "triangle";
+        osc.frequency.value = hz;
+        const e = c.createGain();
+        e.gain.setValueAtTime(0.0001, t + at);
+        e.gain.linearRampToValueAtTime(0.12, t + at + 0.01);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.55);
+        osc.connect(e).connect(o);
+        osc.start(t + at);
+        osc.stop(t + at + 0.6);
+      }
+    },
+  },
+};
+
+/** The looping recordings (Chainsaw rev, the two flame weapons, the car alarm A / B per car). */
+export const LOOPS = {
+  chainsaw: { clip: "w_chainsaw", gain: 0.8372, rate: 1, hp: 0 },
+  flamethrower: { clip: "w_flame", gain: 1.1271, rate: 1, hp: 0 },
+  gas_torch: { clip: "w_torch", gain: 0.5883, rate: 1.05, hp: 1500 },
+  car_alarm_a: { clip: "e_car_alarm_a", gain: 0.752, rate: 1, hp: 0 },
+  car_alarm_b: { clip: "e_car_alarm_b", gain: 0.752, rate: 1, hp: 0 },
+} as const;
+export type LoopId = keyof typeof LOOPS;
+
+/** Every clip 9.10 uses (asked for once, after the game starts). */
+export const RECORDED_CLIP_IDS: readonly string[] = [...new Set([...Object.values(CUES).flatMap((q) => q.clips), ...Object.values(LOOPS).map((l) => l.clip)])];
+
+let loadAsked = false;
+/** Starts loading the 9.10 clips once (from the first gesture: the game has started). */
+export function loadRecordedSfx(c: Ctx): void {
+  if (loadAsked) return;
+  loadAsked = true;
+  void loadClips(c, RECORDED_CLIP_IDS);
+}
+
+/** Every clip of a cue is loaded (allocation-free). */
+export function cueReady(name: string): boolean {
+  const q = CUES[name];
+  if (!q) return false;
+  for (let i = 0; i < q.clips.length; i++) if (getClip(q.clips[i] as string) === null) return false;
+  return true;
+}
+
+/**
+ * Plays the recorded cue `name` on `out` (the SFX bus), panned and scaled by `volume` (its positional gain for zombies,
+ * the Behemoth and world events). Returns false when the cue has no recording or one of its clips is not loaded (the
+ * caller plays the procedural fallback) — and true when the voice limit skipped it (a skipped cue is meant to be silent).
+ */
+export function playRecorded(c: Ctx, out: AudioNode, name: string, pan = 0, volume = 1, durS = 0, rounds = 0, variant = 0): boolean {
+  const q = CUES[name];
+  if (!q || !cueReady(name)) return false;
+  ARGS.durS = durS;
+  ARGS.rounds = rounds;
+  ARGS.variant = variant;
+  const t = c.currentTime;
+  const v = takeVoice(q.type, name, volume, t, Math.max(0.05, q.holdS(ARGS)));
+  if (v === null) return true;
+  const g = c.createGain();
+  g.gain.value = q.gain * Math.max(0, Math.min(1, volume));
+  let into: AudioNode = out;
+  if (pan) {
+    const p = c.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    p.connect(out);
+    into = p;
+  }
+  g.connect(into);
+  v.gain = g;
+  q.play(c, g, t, ARGS);
+  voiceStats.played++;
+  return true;
+}
+
+/** A running recorded loop (Chainsaw, flames, car alarm), or null when its clip is not loaded. */
+export function startRecordedLoop(c: Ctx, out: AudioNode, id: LoopId, pan = 0, fadeS = 0.08): { stop(at: number): void; pan: StereoPannerNode | null } | null {
+  const spec = LOOPS[id];
+  const L = getClip(spec.clip);
+  if (!L) return null;
+  const t = c.currentTime;
+  let into: AudioNode = out;
+  let panner: StereoPannerNode | null = null;
+  if (id.startsWith("car_alarm")) {
+    panner = c.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    panner.connect(out);
+    into = panner;
+  }
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(spec.gain, t + fadeS);
+  g.connect(into);
+  const head: AudioNode = spec.hp ? filter(c, g, "highpass", spec.hp) : g;
+  const s = c.createBufferSource();
+  s.buffer = L.buffer;
+  s.loop = true;
+  s.loopStart = L.loopStart;
+  s.loopEnd = L.loopEnd;
+  s.playbackRate.value = spec.rate;
+  s.connect(head);
+  s.start(t, L.loopStart);
+  return {
+    pan: panner,
+    stop(at: number) {
+      g.gain.cancelScheduledValues(at);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), at);
+      g.gain.linearRampToValueAtTime(0.0001, at + fadeS);
+      s.stop(at + fadeS + 0.02);
+    },
+  };
+}

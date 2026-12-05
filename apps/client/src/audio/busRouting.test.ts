@@ -26,6 +26,7 @@ function fakeContext() {
       Q: param(),
       pan: param(),
       playbackRate: param(),
+      delayTime: param(),
       type: "",
       buffer: null,
       loop: false,
@@ -50,6 +51,7 @@ function fakeContext() {
     createBufferSource: make("source"),
     createBiquadFilter: make("filter"),
     createStereoPanner: make("panner"),
+    createDelay: make("delay"),
     createBuffer: (_c: number, len: number) => {
       const d = new Float32Array(len);
       return { getChannelData: () => d, length: len, sampleRate: 8000 };
@@ -63,16 +65,19 @@ function fakeContext() {
 /** Every path from `from` to the destination, as the list of bus names crossed (params are modulation, not output). */
 function busesOnPaths(from: Node, dest: Node, busOf: Map<unknown, string>): string[][] {
   const out: string[][] = [];
-  const walk = (n: Node, seen: string[], depth: number): void => {
-    if (depth > 40) throw new Error("cycle");
+  const onPath = new Set<Node>();
+  const walk = (n: Node, seen: string[]): void => {
+    if (onPath.has(n)) return; // a feedback loop (Story 9.10's street echo): each node once per path
     const here = busOf.has(n) ? [...seen, busOf.get(n) as string] : seen;
     if (n === dest) {
       out.push(here);
       return;
     }
-    for (const t of n.to) if (t && typeof t === "object" && "to" in (t as object)) walk(t as Node, here, depth + 1);
+    onPath.add(n);
+    for (const t of n.to) if (t && typeof t === "object" && "to" in (t as object)) walk(t as Node, here);
+    onPath.delete(n);
   };
-  walk(from, [], 0);
+  walk(from, []);
   return out;
 }
 
@@ -105,6 +110,7 @@ describe("Story 9.8: bus routing", () => {
     const names = sfx.SFX_NAMES;
     expect(names.length).toBeGreaterThan(40);
     for (const name of names) {
+      if (sfx.RECORDED_ONLY.has(name)) continue; // Story 9.10: silent without its recording (as before 9.10)
       const since = f.nodes.length;
       f.ctx.currentTime += 1; // past every rate limit
       sfx.playSfx(name as Parameters<typeof sfx.playSfx>[0], 0.4, 1);
@@ -124,6 +130,44 @@ describe("Story 9.8: bus routing", () => {
     expect(sfx.startBossLoop()).toBe(true);
     check("boss loop", since, "music");
     sfx.stopBossLoop();
+
+    // Story 9.10: with every recording loaded, each recorded cue and loop plays on the SFX bus too
+    const { loadClips, resetClipsForTests } = await import("./clipLoader");
+    const { CUES, LOOPS, RECORDED_CLIP_IDS, cueReady, resetVoicesForTests, voiceStats } = await import("./recordedSfx");
+    resetClipsForTests(); // the first gesture asked for the real files (no network here: failed); load fakes instead
+    const fakeBuf = { duration: 2, length: 16000, sampleRate: 8000, getChannelData: () => new Float32Array([0, 0.5, 0.2, 0]) };
+    await loadClips(f.ctx as unknown as BaseAudioContext, RECORDED_CLIP_IDS, {
+      fetch: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }),
+      decode: async () => fakeBuf as unknown as AudioBuffer,
+    });
+    resetVoicesForTests();
+    for (const name of Object.keys(CUES)) expect(cueReady(name), name).toBe(true);
+    for (const name of Object.keys(CUES)) {
+      if (name.startsWith("reload_")) continue; // played through playWeaponReload below
+      const since = f.nodes.length;
+      f.ctx.currentTime += 5; // past every voice and rate limit
+      sfx.playSfx(name as Parameters<typeof sfx.playSfx>[0], 0.3, 0.8, 1.2, 4, 1);
+      check(`recorded ${name}`, since, "sfx");
+    }
+    for (const w of ["pistol", "smg", "hunting_rifle", "shotgun", "assault_rifle", "grenade_launcher", "flamethrower", "gas_torch"]) {
+      const since = f.nodes.length;
+      f.ctx.currentTime += 5;
+      expect(sfx.playWeaponReload(w, 2.5, 6), w).toBe(true);
+      check(`recorded reload ${w}`, since, "sfx");
+    }
+    expect(voiceStats.played).toBe(Object.keys(CUES).length); // every one really played its recording (no fallback)
+    expect(Object.keys(LOOPS).length).toBe(5);
+    for (const [label, start, stop] of [
+      ["recorded chainsaw", sfx.startChainsawRev, sfx.stopChainsawRev],
+      ["recorded flamethrower", () => sfx.startFlameLoop("flamethrower"), sfx.stopFlameLoop],
+      ["recorded gas torch", () => sfx.startFlameLoop("gas_torch"), sfx.stopFlameLoop],
+      ["recorded car alarm B", () => sfx.startCarAlarmLoop(0.3, 1), sfx.stopCarAlarmLoop],
+    ] as const) {
+      const since2 = f.nodes.length;
+      expect(start()).toBe(true);
+      check(label, since2, "sfx");
+      stop();
+    }
 
     while (!ambienceSynthWork(() => true));
     const ambSince = f.nodes.length;

@@ -10,7 +10,8 @@ import { CharacterFxView } from "./CharacterFxView";
 import { fxLow } from "./fx/fxQuality";
 import { HT, litCorners } from "./gunFx";
 import { ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, isSwellState, isWindupState, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
-import { playSfx, type SfxName } from "../audio/placeholderSfx";
+import { playSfxAt, type SfxName } from "../audio/placeholderSfx";
+import { CRAWLER_GROAN, GroanCues, WALKER_GROAN } from "./groanCue";
 import { ShriekCues } from "./shriekCue";
 import { guardTextures } from "./city/canvasTexture";
 
@@ -129,6 +130,8 @@ export class ZombieView {
   /** Story 5.8: the fuse length (`explodes.swellS`; 0 without a Bloater type). */
   private readonly swellS: number;
   private readonly gurgles = new GurgleCues();
+  /** Story 9.10: walker and crawler groans (each slot its own timer; the recordings' voice limit caps them). */
+  private groans: GroanCues;
   // ── Story 9.13: the relit look's layers and animation ──
   /** The look (variant index: its sheet) and type index of each slot. */
   private readonly variant: Uint8Array;
@@ -199,6 +202,7 @@ export class ZombieView {
     this.flashLitOn = new Uint8Array(capacity);
     this.litTint = new Int32Array(capacity * 4);
     this.cues = new ShriekCues(capacity);
+    this.groans = new GroanCues(capacity);
     this.windupSince = new Float64Array(capacity);
     this.side = new Float32Array(capacity);
     this.look = new Uint8Array(capacity);
@@ -383,7 +387,11 @@ export class ZombieView {
       const cue = lookOf(type).cue;
       if (cue) {
         const pan = this.cues.check(id, gen, drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
-        if (!Number.isNaN(pan)) playSfx(cue, pan);
+        if (!Number.isNaN(pan)) playSfxAt(cue, drawX, drawY); // Story 9.10: positional (volume + pan from my survivor)
+      }
+      // Story 9.10: walkers and crawlers groan now and then (positional, voice-limited), when not hidden by the fog
+      if ((type === "walker" || type === "crawler") && vis > 0 && this.groans.check(id, gen, now / 1000, type === "walker" ? WALKER_GROAN : CRAWLER_GROAN)) {
+        playSfxAt(type === "walker" ? "zombie_walker_groan" : "zombie_crawler", drawX, drawY);
       }
       // Story 5.6: the windup telegraph — the rearing-back frame, pulsing, and the gurgle once per windup.
       const winding = isWindupState(z.state[id] as number);
@@ -393,13 +401,16 @@ export class ZombieView {
         if (type === "brute") {
           // Story 5.7 (F1): the raised-arms pose of its look (no gurgle: that is the Spitter's).
           img.setFrame(BRUTE_WINDUP_FRAMES[(this.look[id] as number) % BRUTE_WINDUP_FRAMES.length] as string);
+          // Story 9.10: the wind-up growl fills the windup (balance `windupS`); the hit sounds when it leaves WINDUP
+          playSfxAt("zombie_brute_windup", drawX, drawY, 0, this.balance.zombies.types.brute?.windupS ?? 0);
         } else {
           img.setFrame(SPITTER_WINDUP_FRAMES[(id * 7 + gen) % SPITTER_WINDUP_FRAMES.length] as string);
           const pan = this.gurgles.windupStarted(drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
-          if (!Number.isNaN(pan)) playSfx("zombie_spitter_gurgle", pan);
+          if (!Number.isNaN(pan)) playSfxAt("zombie_spitter_gurgle", drawX, drawY);
         }
       } else if (!winding && since !== 0) {
         this.windupSince[id] = 0;
+        if (type === "brute") playSfxAt("zombie_brute_hit", drawX, drawY); // Story 9.10: the hammer blow as it leaves WINDUP
         img.setFrame(this.baseFrame(type, id));
       }
       const ws = winding ? windupScale((now - (this.windupSince[id] as number)) / 1000) : 1;
@@ -674,7 +685,7 @@ export class ZombieView {
       this.swellSince[id] = now || 1;
       const v = this.scene.cameras.main.worldView;
       if (x >= v.x && y >= v.y && x <= v.x + v.width && y <= v.y + v.height) {
-        playSfx("zombie_bloater_swell", Math.max(-1, Math.min(1, (x - (v.x + v.width / 2)) / Math.max(1e-6, v.width / 2))));
+        playSfxAt("zombie_bloater_swell", x, y); // Story 9.10: positional
       }
     }
     const tS = (now - (this.swellSince[id] as number)) / 1000;

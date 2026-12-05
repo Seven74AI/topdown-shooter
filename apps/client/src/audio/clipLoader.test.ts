@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CLIP_URLS } from "./clipUrls";
+import { AMBIENCE_CLIP_IDS } from "./ambience";
+import { RECORDED_CLIP_IDS } from "./recordedSfx";
 import { clipState, clipsSettled, getClip, loadClips, loopBounds, resetClipsForTests, type ClipDeps } from "./clipLoader";
 
 /** Story 9.8 (AC 6, 9): the clip loader shared with 9.10, the shipped files and their budget. */
@@ -31,8 +33,10 @@ const ctx = {} as BaseAudioContext;
 beforeEach(() => resetClipsForTests());
 
 describe("clipLoader", () => {
-  it("knows every shipped clip by id (the files under audio/clips)", () => {
-    expect([...CLIP_URLS.keys()].sort()).toEqual(["amb_breakdown", "amb_collapse", "amb_embers", "amb_evening", "amb_panic", "amb_ruins", "rain_drizzle", "rain_heavy"]);
+  it("knows every clip the ambience (9.8) and the recorded cues (9.10) ask for, and nothing unused", () => {
+    const asked = new Set([...AMBIENCE_CLIP_IDS, ...RECORDED_CLIP_IDS]);
+    for (const id of asked) expect(CLIP_URLS.has(id), id).toBe(true);
+    expect([...CLIP_URLS.keys()].filter((id) => !asked.has(id))).toEqual([]);
   });
 
   it("fetches and decodes once; the loop runs between the first and last non-silent samples", async () => {

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { MeleeSoundGate } from "./meleeSound";
+import { CRAWLER_GROAN, GroanCues, WALKER_GROAN } from "./groanCue";
+
+describe("Story 9.10: a Machete / Fire Axe hit plays alone", () => {
+  it("a swing that hit → the hit sound only; a miss → the swing; another player's hit doesn't count; the Chainsaw has no swing sound", () => {
+    const played: string[] = [];
+    const g = new MeleeSoundGate((n) => played.push(n));
+    g.swung("machete");
+    g.hitBy("p0", "p0", "machete");
+    g.flush();
+    g.swung("machete");
+    g.hitBy("p1", "p0", "machete");
+    g.flush();
+    g.swung("fire_axe");
+    g.hitBy("p0", "p0", "fire_axe");
+    g.flush();
+    g.swung("chainsaw");
+    g.flush();
+    expect(played).toEqual(["weapon_machete_hit", "weapon_machete_swing", "weapon_axe_hit"]);
+  });
+  it("two swings in one frame: the first sounds when the second starts", () => {
+    const played: string[] = [];
+    const g = new MeleeSoundGate((n) => played.push(n));
+    g.swung("machete");
+    g.swung("machete");
+    g.hitBy("p0", "p0", "machete");
+    g.flush();
+    expect(played).toEqual(["weapon_machete_swing", "weapon_machete_hit"]);
+  });
+});
+
+describe("Story 9.10: walker / crawler groans", () => {
+  it("first groan within its first window, then every min–max seconds; a new zombie in the slot starts over", () => {
+    const c = new GroanCues(4);
+    expect(c.check(0, 1, 0, WALKER_GROAN)).toBe(false); // first seen: scheduled
+    let first = -1;
+    for (let t = 0; t <= WALKER_GROAN.firstMaxS + 0.01; t += 0.01) if (c.check(0, 1, t, WALKER_GROAN)) { first = t; break; }
+    expect(first).toBeGreaterThanOrEqual(0);
+    let next = -1;
+    for (let t = first + 0.01; t < first + 20; t += 0.01) if (c.check(0, 1, t, WALKER_GROAN)) { next = t; break; }
+    expect(next - first).toBeGreaterThanOrEqual(WALKER_GROAN.minS - 0.011);
+    expect(next - first).toBeLessThanOrEqual(WALKER_GROAN.maxS + 0.011);
+    expect(c.check(0, 2, next + 0.01, CRAWLER_GROAN)).toBe(false); // a new zombie: rescheduled, not instant
+  });
+});
