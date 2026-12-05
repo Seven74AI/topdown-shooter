@@ -1,6 +1,6 @@
 # Story 9.10a: Teammates' gun sounds
 
-Status: review
+Status: done
 
 <!-- Created 2026-12-05 by the builder session (gds-create-story format) from docs/audio/audio-decisions.md › "9.10 review
 calls" (designer S3 a), Story 9.10's file (as built) and the real client code (FxView, NetSimHost, recordedSfx,
@@ -224,3 +224,9 @@ head `5b24950`, on the tree merged with `origin/master` (`713255d`), not pushed.
   the drawn world" (held players are off it). The sim only lets alive players fire (`combat/firing.ts:163`). Test:
   `gunfireViews.test.ts` › "review L1: a shot fired just before the teammate went down still sounds" (fails with the old
   check); the held / absent test is kept. AC 5 now reads: nothing for held / disconnected teammates (downed / out can't fire).
+
+### Main session close-out (2026-12-05)
+
+- Designer S3 a. No protocol change (teammates' weapon events were already global).
+- Review: APPROVE (L1 optional, N1–N3 noted). L1 (drop the status gate so a teammate's last shots before going down still sound) taken and checked by the main session (diff ebd901c read, test added, PR CI green on 4464472). N3 (teammates' chainsaw / flame / throws silent) put to the designer.
+- Merged PR #75 with a merge commit.

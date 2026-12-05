@@ -63,6 +63,16 @@ export interface CityScene {
    * burning car is car-shaped (`carSoot`), not the round scorch, so no dark disc draws the damage circle.
    */
   readonly carSoot?: boolean;
+  /**
+   * Story 9.2 (Q1): every car that has burned this run (burning now or burnt out: `burntCars`), so a car stays burnt at
+   * stages 4–5 after its fire is out, and the running car's headlights go out once it burned (Q2).
+   */
+  readonly burnt?: readonly FireRecord[];
+  /**
+   * Story 9.2 (PL-A): the material tiles of the approved Downtown look (the pre-rendered atlas). Set: the bake draws
+   * Downtown with `downtownTake.ts`; unset (the image not in yet, another map): today's drawing (B1).
+   */
+  readonly materials?: { tile(key: string): { readonly canvas: HTMLCanvasElement; readonly m: number } | null } | null;
 }
 
 /** Story 6.4: the dressing whose lights the bake draws (power out: `powerOff`, floodlights and fires are not dressing). */
@@ -788,7 +798,7 @@ function coverFrame(cs: CityScene, b: Box): [string, Front] | null {
   if (b.kind === "bus") return [VEHICLE_BUS, horiz ? "right" : "down"];
   if (b.kind === "car") {
     const st = carStyle(cs.dressing, b.name, b.w, b.h);
-    const frames = cs.fires.some((f) => f.target === b.name) ? CAR_BURNT_FRAMES : CAR_FRAMES;
+    const frames = hasBurned(cs, b.name) ? CAR_BURNT_FRAMES : CAR_FRAMES; // Story 9.2 (Q1): stays burnt
     return [frames[st.variant % frames.length] as string, st.front];
   }
   if (b.kind === "sandbags") return [PROP_SANDBAGS, horiz ? "right" : "down"];
@@ -831,7 +841,7 @@ function coverPiece(g: G, cs: CityScene, b: Box): void {
   else if (b.kind === "car") {
     const st = carStyle(cs.dressing, b.name, b.w, b.h);
     // Story 4.12: a burning car is the same car, charred (fire-lab panel D)
-    const frames = cs.fires.some((f) => f.target === b.name) ? CAR_BURNT_FRAMES : CAR_FRAMES;
+    const frames = hasBurned(cs, b.name) ? CAR_BURNT_FRAMES : CAR_FRAMES; // Story 9.2 (Q1): stays burnt
     drawFrame(g, cs.atlas, frames[st.variant % frames.length] as string, b, st.front);
   } else if (b.kind === "barrier") {
     // Drawn at its real length (sawhorses / blocks repeat; a stretched picture smeared them), +x along the line.
@@ -945,8 +955,8 @@ function scorch(g: G, f: FireRecord): void {
  * at the car's centre, along its long side, at 0.9). Under the car (the bake draws the car after it). False when the
  * fire's car isn't found (the round scorch is drawn then).
  */
-function carSoot(g: G, cs: CityScene, f: FireRecord): boolean {
-  const car = cs.cover.find((c) => c.name === f.target);
+function carSoot(g: G, cs: CityScene, target: string): boolean {
+  const car = cs.cover.find((c) => c.name === target);
   if (!car) return false;
   const w = car.maxX - car.minX;
   const h = car.maxY - car.minY;
@@ -974,6 +984,11 @@ function carSoot(g: G, cs: CityScene, f: FireRecord): boolean {
   }
   g.restore();
   return true;
+}
+
+/** Story 9.2 (Q1, Q2): the car burns now or burned earlier this run. */
+export function hasBurned(cs: CityScene, name: string): boolean {
+  return cs.fires.some((f) => f.target === name) || (cs.burnt?.some((f) => f.target === name) ?? false);
 }
 
 /** The map's whole area in map px (a bounds that culls nothing). */
@@ -1045,7 +1060,10 @@ export function drawOverlay(g: G, s: number, cs: CityScene, bd: Bounds): void {
     else castBoxShadow(g, s, o, shadowLenPx(heightOf(d, o)), 0.5);
   }
   hazards(g, cs);
-  for (const f of cs.fires) if (!(cs.carSoot && carSoot(g, cs, f))) scorch(g, f);
+  for (const f of cs.fires) if (!(cs.carSoot && carSoot(g, cs, f.target))) scorch(g, f);
+  // Story 9.2 (Q1): a car whose fire is out stays burnt, its soot stays on the asphalt, in the same shape as while it
+  // burned (review L4: car-shaped with the FI-R look, else the round scorch)
+  if (cs.burnt) for (const f of cs.burnt) if (!cs.fires.includes(f) && !(cs.carSoot && carSoot(g, cs, f.target))) scorch(g, f);
   ruinsUnder(g, cs, k, bd);
   for (const o of k.stageProps) if (boxIn(bd, o)) stageProp(g, cs, o);
   for (const o of k.blocks) {
@@ -1292,7 +1310,7 @@ export function drawLightmap(g: G, cs: CityScene): void {
   }
   const cp = k.ground.find((o) => o.name === d.canopy);
   if (cp) radial(g, cp.x + cp.w / 2, cp.y + cp.h / 2, 190, "200,225,255", 0.5);
-  const sc = k.cover.find((o) => o.name === d.runningCar);
+  const sc = k.cover.find((o) => o.name === d.runningCar && !hasBurned(cs, o.name)); // Story 9.2 (Q2): off once it burned
   if (sc) {
     const st = carStyle(d, sc.name, sc.w, sc.h);
     if (st.front === "right") {
@@ -1359,7 +1377,7 @@ export function drawGlow(g: G, cs: CityScene): void {
   if (!cs.carSoot) for (const f of cs.fires) oval(g, f.x * P, f.y * P, f.radiusM * P, f.radiusM * P, "255,130,50", 0.12);
   const cp = k.ground.find((o) => o.name === d.canopy);
   if (cp) oval(g, cp.x + cp.w / 2, cp.y + cp.h / 2, 110, 120, "190,215,255", 0.12);
-  const sc = k.cover.find((o) => o.name === d.runningCar);
+  const sc = k.cover.find((o) => o.name === d.runningCar && !hasBurned(cs, o.name)); // Story 9.2 (Q2): off once it burned
   if (sc) {
     const st = carStyle(d, sc.name, sc.w, sc.h);
     if (st.front === "right") {

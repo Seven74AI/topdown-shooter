@@ -82,3 +82,5 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   35 % variant), Crawler and Spitter, **RA** skid for the Runner, **RB** heavy fall for the Brute (knees + chest at 0.62 s).
   Kept as in 9.10: the Brute's blow (round-2 thud), the Spitter's release, the Bloater's burst. After 9.5 merged: gore
   landings RA (+ RB as a 30 % variant) on each piece's smear, the Fire Axe arm RB and the Chainsaw cut RA at their kill.
+- **Teammates' chainsaw, flame weapons and throws** (designer 2026-12-05, "a", after the 9.10a review noted they were
+  silent): add them as Story 9.10c (positional, within the per-teammate voice rules of 9.10a).

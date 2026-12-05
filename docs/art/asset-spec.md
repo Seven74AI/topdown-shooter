@@ -51,15 +51,15 @@ Photoreal state is from `docs/art/photoreal-decisions.md` and the done story fil
 | 5 | Behemoth BH1–BH4 | **worker relight**: `bossBakeWorker.ts`, the look in play only (30 jobs, 12 sheets); plain atlas `boss_atlas` stays as fallback | picked take C / G2 A / G3 E2 / G4 A, **in game** | 9.15 (page: photoreal-4) |
 | 6 | Effects, 8 families: gunfire, fire, molotov, matter, ambient, boss, status (+ shop pictures, group 9) | **pre-rendered atlas**: `npm run art:fx` → `render/fx/atlas/<family>.webp` / `.json` | group 5 picks complete (all cards), **in game** | 9.6 (foundation), 9.16–9.22 |
 | 7 | Code-drawn effects not in an effect family: eyes, rain/splash, glow/vignette/edge, tier marks, event pins and arrows, thrown rounds and grenade sprites, fire-lab sprites, lamp/scorch, heli, loot bag, boss HUD plates and tele disc | **code only** (small canvas atlases, see §3) | no photoreal pick; some are superseded in play by group 6 and kept as fallback | none (9.20 / 9.21 replace parts of them) |
-| 8 | Downtown buildings, ground and decay props (facades, roofs, shop fronts, asphalt, sidewalks, markings, Ruins and Collapse ground, rubble, fires and scorch, vegetation) | **code only**: `drawCity.ts`, `dressing.ts`, `ruinsArt.ts`, `groundDamageArt.ts`; baked per decay stage into one 2016 × 1344 tile | **not started** | **9.2** |
+| 8 | Downtown buildings, ground and decay props (facades, roofs, shop fronts, asphalt, sidewalks, markings, Ruins and Collapse ground, rubble, fires and scorch, vegetation) | **pre-rendered atlas** for the materials: `npm run art:city` → `cityMaterials.webp` / `.json` (12 tiles, 1930 × 642, 787 924 B); **code** for the line work, decals and placement at the stage bake (`downtownTake.ts`, baked per decay stage into one 2016 × 1344 tile); code fallback = today's `drawCity.ts` look for a run whose city is built before the image lands | DT-A / BD-A / VG-A / PL-A approved 2026-12-05, **in game (Story 9.2, in review)** | **9.2** |
 | 9 | UI art: HUD plates (H1), build mode (B1), messages (M1), shop cards (S1) + gear / consumable / weapon pictures, menus (P1), Results (RS1); icons I1 / T1 / M1 | HUD plates and icons **code only** (baked atlases `hud_h1_plates`, `hud_build`, `hud_gear`, `hud_consumable`); shop pictures **pre-rendered** (`shop` family); screens are Preact + CSS | all pages picked, **in game** | 9.7 (a–g) |
 | 10 | Survivor poses (holding, fire/swing, reload per weapon family, downed) | **worker relight**: pose groups in `charactersBakeWorker.ts`, per-player sheets `survivorpose_<id>_<group>_<n>`, shared `survivorpose_kit_a` | picks 2026-12-05, **in game** | 9.3 |
 | 11 | Zombie attack and death animations (6 types) | planned worker relight / pre-rendered (story decides) | **not started** | **9.4** |
 | 12 | Gore and dismemberment (pieces per zombie type) | planned worker relight / pre-rendered | **not started** (blood itself is in group 6, 9.16) | **9.5** (needs 10.1) |
-| 13 | Helicopter and crew (X9) | **code only**: `heliArt.ts` (`atlas_heli`), `HeliView.ts`, `CrewView.ts` (one Graphics figure, placeholder palette) | **not started**; picked on the 9.2 city page (designer 2026-11-30) | **9.2** (city page) |
+| 13 | Helicopter and crew (X9) | **code only**: `heliArt.ts` (`atlas_heli`, HE-A); **relit** crew (`crewArt.ts`, `atlas_crew`, 9.13 relight in main-thread slices, plain drawing until it lands) | HE-A / CR-A / LS-A approved 2026-12-05, **in game (Story 9.2, in review)** | **9.2** (city page) |
 | 14 | Home-screen icons (IC3), loading screen | **pre-rendered** (`art:icons`); loading screen is inline CSS in `index.html` | picked, in game | 10.5, 10.4 |
 
-(Groups 10–13 are listed after the in-game groups. Not started: 8 (9.2), 11 (9.4), 12 (9.5), 13 (X9, picked with 9.2).)
+(Groups 10–13 are listed after the in-game groups. Not started: 11 (9.4), 12 (9.5). Groups 8 and 13 are built by Story 9.2.)
 
 ## 3. Atlases and frames per group
 
@@ -200,14 +200,15 @@ All drawn through `addGeneratedTexture`. "Replaced in play" = the pre-rendered f
 | `atlas_throwfx` | `throwArt.ts` | 1016 × 260 | 7: `fx_handgrenade_a–c` (80 × 44; HG1 pineapple, HG2, HG3), `fx_molotov_a–c` (168 × 52; MB1 wine bottle, MB2, MB3), `fx_molotovring_a` (256) |
 | `event_atlas` | `eventArt.ts` | 2028 × 152 | 34: pins (`event_pin_bell/bang/flame/gun/person/flag_a`, 64 × 96), arrows, `event_ring_pulse_a`, `event_chevron_a`, `event_dust_a–c`, `event_glow_a`, `event_tank_a`, `event_vapour_a`, `event_smoke_a`, `event_crate_a`, `event_chute_a`, `event_flare_a`, `event_shadow_a`, `event_npc_sv1–3_stand/crouch` (64) |
 | `atlas_lootbag` | `lootBagAtlas.ts` | 1024 × 256 | 8: `fx_lootbag_a–e` (LB4–LB8, 168 px cells), `_ring`, `_glint`, `_badge` |
-| `atlas_heli` | `heliArt.ts` | 562 × 476 | 5: `heli_body_0` 292 × 88, `heli_rotor_0` 304, `heli_pad_0` 256, `heli_beam_0` 128, `heli_beacon_0` 12 |
+| `atlas_heli` | `heliArt.ts` | 610 × 500 | 7 (Story 9.2 HE-A): `heli_body_0` 292 × 88, `heli_shadow_0` 316 × 112, `heli_rotor_0` 304, `heli_pad_0` 256, `heli_beam_0` 128, `heli_beacon_0` 12, `heli_cone_0` 128 × 64 |
+| `atlas_crew` | `crewArt.ts` | 194 × 96 | 2 (Story 9.2 CR-A): `crew_body_0` 96, `crew_arm_0` 96 (34 px per radius, relit) |
 | `hud_build`, `hud_gear`, `hud_consumable` | `buildIcons.ts`, `gearIcons.ts`, `consumableIcons.ts`, painters in `itemIcons.ts` | gear frame 96 px, consumable frame 120 px (372 × 120), build frame 96 × 72 | gear: `icon_gear_armor1_a`, `_armor2_a`, `_shoes_a`, `_revivekit_a`, `_flashlight_a`; consumables: `icon_consumable_medkit_a`, `_grenade_a`, `_molotov_a`; build icons see 3.3 |
 | `hud_h1_plates` | `hudPlates.ts` | not measured | H1 plates as nine-slice sources (`<kind>_0..8`: plate, plain, badge, burn, acid, tag), fixed buttons (menu, ping, ready), discs (swap, consumable, shop, place, rotate, close, undo), icons (move, upgrade, repair, sell, close, cart, more), weapon-look icons, a sheen frame; 3 px per CSS px |
 | lobby portrait, editor part tiles | `survivorPortrait.ts`, `partTiles.ts` | DOM data URLs, 128 px tiles | lobby portrait, editor part tiles (owned / milestone / loot) |
 
 Map layer note: the sprite frames above are the only image atlases; the Downtown ground is drawn into canvases (3.7).
 
-### 3.7 Downtown: buildings, ground, decay (group 8, not started, 9.2)
+### 3.7 Downtown: buildings, ground, decay (group 8, Story 9.2: DT-A, BD-A, VG-A, PL-A)
 
 Map (`tools/maps/downtown.tmj`, built by `tools/maps/buildDowntown.ts`): 48 × 32 m, 32 px per metre, 0.5 m collision grid; baked into one 2016 × 1344 tile at 844 × 390 DPR 2.
 
@@ -229,11 +230,11 @@ Decay layer groups (visual, `stage1_evening` … `stage5_collapse`; `stageFilter
 | 5 | Collapse | `stage5_props` 10 (4 debris, 5 spill, 1 fallen lamp); CO1 dead grid + haze, CO2 fog bank, CO3 ash, CO4 flood | before dawn: 62,66,88, neon 0, rain 1 |
 
 Generators (all code, per-stage bake `CityView.showStage` → `bakeTiles.ts`): `drawCity.ts`, `dressing.ts` (building dressing, windows, roofs, `ruinedRoofs`), `buildingArt.ts`, `propArt.ts`, `ruinsArt.ts` (RU1–RU4, rubble piles, chunks, rebar, beams, dust skirt, gravel, broken roofs, breach, soot, dead / fallen lamps, flood puddles), `groundDamageArt.ts`, `lampFlicker.ts`, `windowSpill`, `raisedLook.ts`, `stageFilter.ts`. Roof colours: `palette.ts ROOFS` (six named buildings). Lighting layers (`render/darkness/*`, `render/fog/*`) are code only and have no photoreal pick. A fire's art is group 6 (`fire`); a car fire stays Story 4.5's per-run pick.
-Pipeline for 9.2: static art as a pre-rendered atlas (9.14 way), animated or lit parts as worker-relit frames; the story records which part took which way (AC).
+Story 9.2 (approved page `docs/art/9-2/`, code ported to `cityMaterials.ts` + `downtownTake.ts`): the materials (asphalt ×4, sidewalk, forecourt, six roof decks) are a pre-rendered atlas (`npm run art:city`, `cityMaterials.{webp,json}`, sources hash checked by `tools/checks/cityMaterialsAtlas.test.ts`), loaded at Boot in the background like the street props; the line work (cracks, markings, curbs, skids), decals and placement are code at the stage bake (`bakeTiles` painters `downtownBase` / `downtownOverlay`); the light is unchanged except Q2 (the running car's headlights out once it burned); the broken shop fronts flicker (one pooled additive glow each, `CityView`, Q3); burnt cars stay burnt at stages 4–5 (`cityLook.ts › burntCarsOf`, Q1). The run that starts before the image lands draws today's `drawCity.ts` (B1).
 
-### 3.8 Helicopter and crew (group 13, X9, not started)
+### 3.8 Helicopter and crew (group 13, X9, Story 9.2: HE-A, CR-A, LS-A)
 
-`heliArt.ts` draws `atlas_heli` (frames above, olive body, rotor disc, red tail beacon, 6 m pad dashed ring, searchlight pool BL4, no hot core); `HeliView.ts` / `heliPose.ts` / `heliSync.ts` animate it. `CrewView.ts` is one top-down figure drawn once into two Graphics (body, waving arm), placeholder palette (suit 0x4a5240, dark suit 0x2c3127, helmet 0x1d2024, visor 0x6d7e8c, hi-vis vest 0xd9a441), poses in `crewPose.ts` (step out 0.5 s, pull-in 0.8 s, wave, climb back 0.4 s). Picked with the 9.2 city page (designer 2026-11-30); must look right at 12.3's 0.6× zoom-out (about 40 × 22.5 m).
+`heliArt.ts` draws `atlas_heli` (HE-A: the Guard olive Little Bird with the searchlight pod under the nose, motion-blurred rotor, the beacon glow, its own ground-shadow frame, the beam cone; pad ring and pool unchanged); `HeliView.ts` / `heliPose.ts` (`heliFacing`: Q8 heading; `heliLight`: Q10 / LS-A searchlight, Q7 2 s sweep) / `heliSync.ts` animate it. The pad ring and shadow draw under the people (1.42 / 1.43; `ABOVE_DARK.pad` in a blackout, Q9). `crewArt.ts` draws the CR-A crew chief (white-grey tape, Q6) into `atlas_crew`, relit with the 9.13 relight in ≤ 4 ms slices; `CrewView.ts` moves two sprites and a contact shadow; poses in `crewPose.ts` (unchanged).
 
 ## 4. Picked look ids and where they live
 
@@ -265,7 +266,7 @@ Rule: first pick = base look, second = upgrade / skin look; kept variants stay i
 | **9.7 UI codes** | H1 Lumen field plates (HUD); B1 meaning edge (build mode); M1 plate banner (+ layout rules R1–R3, D1–D4, Q1 A); S1 field plates (shop; F1–F6); P1 field plates on every screen + MF1–MF7 (menus, G1 a, G2 / G3 hide HUD in vote); RS1 debrief sheet, team first + F1–F5 (Results); decay-stage lines OK; Ready button centred | `city/hudPlates.ts`, `scenes/HudScene.ts`, `ui/*.tsx` + `overlay.css` (`.ph-*`), `city/shopArtFrames.ts`, `shopItemArt.ts` |
 | Earlier looks still in code | Events CA3 (car alarm bell), ST1 (stampede chevrons), GL1 (gas vapour), SD2 + SD3 (green smoke, crate on pallet), SV1–SV3 (survivors), loot bags LB4–LB8, OA2 badge; Ruins RU1–RU4; Collapse CO1–CO4; blackout BL3 / BL2 beams; Behemoth P1 warning display (`city/hudWarnArt.ts`); EX1 vote, DW1 / DW2 dawn; IC3 home icon | `city/eventArt.ts`, `lootBagAtlas.ts`, `ruinsArt.ts`, `render/darkness/*`, `tools/art/icons/drawIcon.ts` |
 
-Not yet decided (no id): Downtown photoreal (9.2), survivor poses (9.3), zombie attack / death (9.4), gore (9.5), helicopter and crew (X9, with 9.2).
+Picked 2026-12-05 (`photoreal-decisions.md` › Picks for 9.2, 9.3, 9.4 + 9.5): Downtown DT-A, BD-A, VG-A, PL-A; helicopter HE-A, crew CR-A, searchlight LS-A (built by 9.2); 9.3 / 9.4 / 9.5 in their stories.
 
 ## 5. The Dead City palette and mood
 
