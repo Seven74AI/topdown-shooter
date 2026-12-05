@@ -5,7 +5,7 @@
  "image": "fire.webp",
  "imageSha": "cc60eb688514b143",
  "chromium": "158.0.8127.88",
- "sourcesHash": "e287f029f0e65629",
+ "sourcesHash": "a25f6e30c00eaef2",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",

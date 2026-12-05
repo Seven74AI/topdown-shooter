@@ -211,7 +211,7 @@ development_status:
   epic-9: in-progress  # PHOTOREAL (correct-course 2026-11-26): 9.1–9.10 re-based on the 9.11–9.14 pipeline; docs/art/photoreal-decisions.md
   9-1-art-and-audio-asset-spec: backlog  # spec: look ids kept + pipeline per group + budgets
   9-2-downtown-in-five-decay-states: in-progress  # 2026-12-05: picks DT-A BD-A VG-A HE-A CR-A PL-A LS-A + Q1-Q10 (photoreal-decisions.md); builder session story-9-2;  # buildings, ground, decay props only (cars/barriers/sandbags done in 9.14); proposal pick first
-  9-3-survivor-animations: in-progress  # 2026-12-05: picks SP-A PS-A LG-A DN-A WA-A WK-B SL-A MF-A BK-A + Q1-Q7; builder session story-9-3;  # weapon-family, reload, downed poses on the 9.13 bodies; proposal pick first
+  9-3-survivor-animations: done  # 2026-12-05: PR #69 merged 80dda33 (review + 2 narrow re-reviews + main-session check)
   9-4-zombie-and-behemoth-animations: in-progress  # 2026-12-05: picks AT-* DE-*-A AN-A ZC-A CAP-A; one builder with 9.5 (story-9-4, then story-9-5);  # attack + death animations of the zombies; proposal pick first (its Behemoth part moved to 9.15, 2026-11-26)
   9-5-gore-and-dismemberment: in-progress  # 2026-12-05: picks GO-* GL-A DC-300 GB-A FD-A; after 9.4 in the same builder;  # photoreal via proposal pick; depends on 10.1 (gore setting)
   9-6-effects: done  # RE-BASED 2026-11-28 (correct-course photoreal FX): the effects FOUNDATION (FX atlases, loader/fallback, fxKit, one ?fx=low source, perf harness); first of the group-5 stories
@@ -223,7 +223,7 @@ development_status:
   9-7e-shop-s1: done  # 2026-11-29: PR #62 merged (441f06b) after light review + 1 narrow re-review; L4/N3 checked by the main session; S1 Field plates + F1-F6 (designer)
   9-7f-results-rs2: done  # 2026-11-29: PR #63 merged (d70e8da) after review + 1 narrow re-review; N3 revert checked by the main session; RS1 Debrief sheet team first + F1-F5 (designer)
   9-7g-menus-p1: done  # 2026-11-29: PR #65 merged (c5aa965) after review + 2 narrow re-reviews; P1 + MF1-MF7 + G1 a + G3 HUD hidden in the vote (designer)
-  9-8-ambience-and-audio-buses: backlog  # shrunk (readiness Q2): 3 buses, Breakdown loop, rain beds, 10.1 volumes; depends on 10.1
+  9-8-ambience-and-audio-buses: done  # 2026-12-05: PR #67 merged (f02bff6) after review + 1 narrow re-review; real CC0 recordings (R1), 3 buses, Breakdown loop, rain beds, Music volume row
   9-8a-ios-silent-switch: done  # pauses on lock, back after a call; silent-switch part dropped (designer 2026-11-29: "we shouldn't say we are a media app")  # 2026-11-29: PR #66 merged (38b3128); scope cut by the designer to resume-after-call + suspend-on-lock (silent switch respected)
   9-9-adaptive-music: backlog
   9-10-weapon-and-zombie-sounds: backlog

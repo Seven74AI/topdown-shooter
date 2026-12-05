@@ -53,13 +53,13 @@ Photoreal state is from `docs/art/photoreal-decisions.md` and the done story fil
 | 7 | Code-drawn effects not in an effect family: eyes, rain/splash, glow/vignette/edge, tier marks, event pins and arrows, thrown rounds and grenade sprites, fire-lab sprites, lamp/scorch, heli, loot bag, boss HUD plates and tele disc | **code only** (small canvas atlases, see §3) | no photoreal pick; some are superseded in play by group 6 and kept as fallback | none (9.20 / 9.21 replace parts of them) |
 | 8 | Downtown buildings, ground and decay props (facades, roofs, shop fronts, asphalt, sidewalks, markings, Ruins and Collapse ground, rubble, fires and scorch, vegetation) | **pre-rendered atlas** for the materials: `npm run art:city` → `cityMaterials.webp` / `.json` (12 tiles, 1930 × 642, 787 924 B); **code** for the line work, decals and placement at the stage bake (`downtownTake.ts`, baked per decay stage into one 2016 × 1344 tile); code fallback = today's `drawCity.ts` look for a run whose city is built before the image lands | DT-A / BD-A / VG-A / PL-A approved 2026-12-05, **in game (Story 9.2, in review)** | **9.2** |
 | 9 | UI art: HUD plates (H1), build mode (B1), messages (M1), shop cards (S1) + gear / consumable / weapon pictures, menus (P1), Results (RS1); icons I1 / T1 / M1 | HUD plates and icons **code only** (baked atlases `hud_h1_plates`, `hud_build`, `hud_gear`, `hud_consumable`); shop pictures **pre-rendered** (`shop` family); screens are Preact + CSS | all pages picked, **in game** | 9.7 (a–g) |
-| 10 | Survivor poses (holding, fire/swing, reload per weapon family, downed) | planned **worker relight** | **not started** | **9.3** |
+| 10 | Survivor poses (holding, fire/swing, reload per weapon family, downed) | **worker relight**: pose groups in `charactersBakeWorker.ts`, per-player sheets `survivorpose_<id>_<group>_<n>`, shared `survivorpose_kit_a` | picks 2026-12-05, **in game** | 9.3 |
 | 11 | Zombie attack and death animations (6 types) | planned worker relight / pre-rendered (story decides) | **not started** | **9.4** |
 | 12 | Gore and dismemberment (pieces per zombie type) | planned worker relight / pre-rendered | **not started** (blood itself is in group 6, 9.16) | **9.5** (needs 10.1) |
 | 13 | Helicopter and crew (X9) | **code only**: `heliArt.ts` (`atlas_heli`, HE-A); **relit** crew (`crewArt.ts`, `atlas_crew`, 9.13 relight in main-thread slices, plain drawing until it lands) | HE-A / CR-A / LS-A approved 2026-12-05, **in game (Story 9.2, in review)** | **9.2** (city page) |
 | 14 | Home-screen icons (IC3), loading screen | **pre-rendered** (`art:icons`); loading screen is inline CSS in `index.html` | picked, in game | 10.5, 10.4 |
 
-(Groups 10–13 are listed after the in-game groups. Not started: 10 (9.3), 11 (9.4), 12 (9.5). Groups 8 and 13 are built by Story 9.2.)
+(Groups 10–13 are listed after the in-game groups. Not started: 11 (9.4), 12 (9.5). Groups 8 and 13 are built by Story 9.2.)
 
 ## 3. Atlases and frames per group
 
@@ -95,7 +95,10 @@ SMG, Hunting Rifle and Machete have a shop icon only (`WEAPON_ICON_ART`): no hel
 | `chars_bloater_a`–`e` | 36 | 2040 × 192 | `zombie_bloater_<v>` + `swell1..3_<v>`, each with sheen |
 | `chars_bloaterveins_a`–`e` | 16 | 2004 × 128 | vein pulse pictures `_vein0..k` per swell stage |
 | `chars_survivorgun_<weapon>_a` ×8 | 9 (flamethrower, gas torch: 10) | 940 × 188 (1128 × 188) | gun frame + sheen (+ glow for the two flame weapons) |
-| `survivorlook_<id>` (per player) | 2 | not measured | body with and without the pack (Story 7.9), relit, no glow |
+| `survivorlook_<id>` (per player) | 2 | not measured | body with and without the pack (Story 7.9), relit, no glow (the fallback until the pose sheets land, Story 9.3) |
+| `survivorpose_kit_a` (shared, Story 9.3) | 21 + glows + sheen steps | 504 × 284 (559 KB) | 11 held weapons (WA-A adds Pistol, SMG, Hunting Rifle, Machete), running saw, torch without canister, tanks, shoe, 6 items |
+| `survivorpose_<id>_base_<n>` (per player) | 9 + torso sheen steps | 444 × 108 (187 KB) | torso with / without pack, head, downed body, 5 downed arms (Q6 mirrored reach) |
+| `survivorpose_<id>_<family>_<n>` (per player, per owned family) | 2–7 | 100 × 64 … 276 × 76 (25–82 KB) | arms per pose key and z group; start set 14 pictures per look, ≈ 0.89 MB for 4 players + the kit |
 
 Variants per type: Walker 4, Runner 2, Crawler 2, Spitter 2 (P4), Brute 5 (BR1–BR5), Bloater 5 (BL1–BL5). Survivor look
 parts (`cosmetics.json`): head 21, pack 9, skin 8, hair 7, top 6; drawn by `survivorParts.ts` (`drawHead/Hair/Top/Pack/Skin/Arms`), turned to portrait tiles by `partTiles.ts` (DOM data URLs, 128 px tiles).
