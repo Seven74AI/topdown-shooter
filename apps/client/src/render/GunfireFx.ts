@@ -32,7 +32,7 @@ const B_SAWDUST = 3;
 const SP_WOOD = 0;
 const SP_METAL = 1;
 /** Depths: marks under the bodies (splats were 1), matter over them, light on top (muzzle / rings were 9). */
-const D = Object.freeze({ pools: 1, gloss: 1.05, killDrops: 1.1, hitDrops: 1.15, sawSmear: 1.2, sawSplats: 1.25, dust: 6, bits: 6.1, splinters: 6.2, mist: 6.3, sweeps: 7, smoke: 8.5, sparks: 8.8, light: 9, rings: 9 });
+const D = Object.freeze({ pools: 1, gloss: 1.05, killDrops: 1.1, hitDrops: 1.15, sawSmear: 1.2, sawSplats: 1.25, dust: 6, bits: 6.1, splinters: 6.2, mist: 6.3, sweeps: 7, smoke: 10.15, sparks: 10.18, light: 10.2, rings: 9 }); // Story 9.3 (Q7): gunfire light / smoke / sparks above the survivor (body 10), under the flame stream (10.25)
 /** Fixed pool sizes of the parts without a cap of their own in `controls.json` (rare or short-lived). */
 const LIGHT_CAP = 64;
 const RING_CAP = 16;

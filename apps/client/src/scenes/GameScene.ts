@@ -74,7 +74,10 @@ import { STICK_RADIUS_CSS_PX, TouchSticks } from "../input/TouchSticks";
 import { InputRouter } from "../input/InputRouter";
 import { attachDesktopInput } from "../input/desktopInput";
 import { pixelsPerMeter, shakeIntensityFor } from "../render/camera";
-import { PlayerView } from "../render/PlayerView";
+import { PlayerView, type PoseContext } from "../render/PlayerView";
+import { SurvivorPoseTextures } from "../render/SurvivorPoseTextures";
+import { POSE_BANDS } from "../render/SurvivorPoseView";
+import { clockReload, clockReloadEnd, clockShot, clockSwap } from "../render/survivorPosePlan";
 import { ACID_CUE_MS, FireCue } from "../render/fireCue";
 import { StatusIconView } from "../render/StatusIconView";
 import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
@@ -297,12 +300,22 @@ export class GameScene extends Phaser.Scene {
     let view = this.playerViews.get(id);
     if (!view) {
       view = new PlayerView(this, this.playerRadiusM);
+      view.poseBand = this.freePoseBand(); // Story 9.3 review H1: each survivor's pose layers in their own depth band
       view.setSlot(this.host?.playerInfo(id).slot ?? 0); // Story 2.9: ring colour by slot (E8-A2: set once: a player id's slot never changes, `p${slot}`)
       this.playerViews.set(id, view);
     }
     this.syncLook(view, id, this.host?.playerInfo(id).look ?? "");
     view.noBlink = this.host?.world.run.phase === "extract"; // Story 12.2: protected, but no blink
-    view.update(p, this.host?.alpha ?? 0, this.time.now, this.fxView?.saw?.running(id, this.time.now) === true); // Story 5.2: the running Chainsaw frame
+    // Story 9.3: the pose's context (the weapons' numbers, my flame, where my reviver is drawn)
+    const pc = this.poseCtx;
+    const hw = this.host?.world;
+    pc.weapons = hw ? hw.balance.weapons : null;
+    pc.swapS = hw ? hw.balance.player.swapS : 0.3;
+    pc.flaming = p.status === "alive" && (this.host?.flames.flaming(id) ?? "") !== "";
+    const rv = p.status === "downed" && p.reviverId !== null ? this.playerViews.get(p.reviverId) : undefined;
+    pc.reviverX = rv ? rv.x : Number.NaN;
+    pc.reviverY = rv ? rv.y : Number.NaN;
+    view.update(p, this.host?.alpha ?? 0, this.time.now, this.fxView?.saw?.running(id, this.time.now) === true, pc); // Story 5.2: the running Chainsaw frame
     view.setAboveDark(this.blackoutNow); // Story 6.3 (F5): one depth change when a blackout starts or ends
     // Story 5.4 (AC 7f): my fire hurt this teammate just now: their ring flashes orange.
     view.flashRing(this.time.now - (this.ffFlashMs.get(id) ?? -1e9) < FF_FLASH_MS);
@@ -344,6 +357,11 @@ export class GameScene extends Phaser.Scene {
   private flameView: FlameView | null = null;
   /** Story 7.8: sprites of animated part layers (the propeller), made on first use; they go with the scene. */
   private layerPool: SurvivorLayerPool | null = null;
+  /** Story 9.3: the pose pictures (per player groups + the shared kit), and the reused pose context. */
+  private poseTextures: SurvivorPoseTextures | null = null;
+  private readonly poseCtx: PoseContext = { weapons: null, swapS: 0.3, flaming: false, reviverX: Number.NaN, reviverY: Number.NaN, poseMs: 0 };
+  /** Story 9.3 review L3: the pose clock (ms), which does not run while solo is paused. */
+  private poseMs = 0;
   /** Story 7.9: each player's own body texture (from their look, dimmed by the decay stage, D1). */
   private lookTextures: SurvivorLookTextures | null = null;
   /** Story 7.9 (AC 14): `?devlooks=N` extra survivors next to mine (dev builds, views only). */
@@ -358,10 +376,42 @@ export class GameScene extends Phaser.Scene {
     const host = this.host;
     if (host instanceof NetSimHost && !host.decaySynced) return;
     if (this.lookTextures) syncViewLook(view, this.lookTextures, id, code, this.host?.world.decay.stage ?? 1, this.layerPoolOf, this.layerPool !== null, this.devLayerOpt);
+    const pt = this.poseTextures;
+    if (pt && id !== "") {
+      pt.setLook(id, code, this.host?.world.decay.stage ?? 1); // Story 9.3: two compares when nothing changed
+      view.setPoseTexturesOnce(pt, id);
+    }
   };
   /** `?devlayer` for this run (Story 10.11: solo reads it for admins too; set at each create). */
   private devLayerOpt: ReturnType<typeof urlOptions>["devLayer"] = null;
+  /** Story 9.3 review H1: the lowest pose depth band no current view uses (bands repeat past 8 views). */
+  private freePoseBand(): number {
+    for (let b = 0; b < POSE_BANDS; b++) {
+      let used = false;
+      for (const v of this.playerViews.values()) if (v.poseBand === b) used = true;
+      if (!used) return b;
+    }
+    return this.playerViews.size % POSE_BANDS;
+  }
   private readonly layerPoolOf = (): SurvivorLayerPool => (this.layerPool ??= new SurvivorLayerPool(this));
+  /**
+   * Story 9.3 (F5): an event times its player's pose. Others' events are drained on the render tick (the interpolation
+   * delay their drawn position has), mine on arrival / at once (my survivor is drawn predicted): no net change.
+   */
+  private poseEvent(host: SimHost, e: SimEvent): void {
+    if (e.type !== "weapon.fired" && e.type !== "melee.swung" && e.type !== "weapon.reload_started" && e.type !== "weapon.reloaded" && e.type !== "weapon.swap_started" && e.type !== "weapon.swapped") return;
+    const v = this.playerViews.get(e.playerId);
+    if (!v) return;
+    const nowS = this.poseMs / 1000; // review L3: the pose clock
+    const c = v.poseClock;
+    if (e.type === "weapon.fired" || e.type === "melee.swung") {
+      const lo = e.weapon ? null : host.world.players.get(e.playerId)?.loadout;
+      const w = e.weapon || (lo?.slots[lo.active]?.weapon ?? ""); // NetSimHost's own local shot may carry no weapon
+      clockShot(c, w, nowS, host.world.balance.weapons[w]?.rateHz ?? 1);
+    } else if (e.type === "weapon.reload_started") clockReload(c, e.weapon, e.reloadS, nowS);
+    else if (e.type === "weapon.reloaded") clockReloadEnd(c);
+    else if (e.type === "weapon.swap_started") clockSwap(c, nowS);
+  }
   private readonly ffFlashMs = new Map<string, number>();
   private flameLooping = false;
   private readonly slotOfPlayer = (id: string): number => this.host?.playerInfo(id).slot ?? -1;
@@ -388,6 +438,7 @@ export class GameScene extends Phaser.Scene {
     view.destroy();
     this.playerViews.delete(id);
     this.lookTextures?.remove(id); // Story 7.9: a player who left takes their body texture along
+    this.poseTextures?.remove(id); // Story 9.3
   };
   /**
    * Designer pick C: hands the drawn bodies to the silhouette view. Review N1: no closure or allocation per frame once
@@ -862,6 +913,7 @@ export class GameScene extends Phaser.Scene {
     // Story 5.3: short pellet streaks. Story 9.16: photoreal rounds when the gunfire atlas is in; a pellet's end kicks dust
     this.projectileView = new ProjectileView(this, PROJECTILE_POOL_CAPACITY, streakScales(balance), (x, y) => this.fxView?.pelletEnded(x, y));
     this.fxView = new FxView(this, this.zombieView, localId, (id) => buildingById(host.world, id)?.ownerId);
+    this.fxView.posing = (id) => this.playerViews.get(id)?.posing === true; // Story 9.3 (MF-A): the flash at the drawn muzzle only when it is drawn
     this.fxView.balance = balance; // Story 3.5: building footprints for the debris
     // Story 5.2: Chainsaw running state (survivor frame, my rev loop) and the drawn-arc count for my own cuts.
     // Review M2/L3: the rev loop stops when the tab hides; it counts as playing only once really started.
@@ -909,6 +961,7 @@ export class GameScene extends Phaser.Scene {
     this.playerViews.clear(); // Phaser reuses this scene object: the old views died at shutdown
     this.layerPool = null; // Story 7.8: its sprites died with the old scene
     this.lookTextures = new SurvivorLookTextures(this); // Story 7.9: drops a previous run's leftover bodies
+    this.poseTextures = new SurvivorPoseTextures(this); // Story 9.3: drops a previous run's pose sheets
     // Story 7.9 (AC 14): ?devlooks=N — N − 1 survivors with random starter looks beside mine (views only, dev builds).
     const devLooks = (this.mode === "solo" ? soloUrlOptions() : urlOptions()).devLooks; // Story 10.11: admins in solo too
     this.devLooks = devLooks > 1 ? new DevLooks(devLooks - 1, () => new PlayerView(this, this.playerRadiusM), this.syncLook) : null;
@@ -1075,6 +1128,8 @@ export class GameScene extends Phaser.Scene {
       this.devLooks = null;
       this.lookTextures?.dispose(); // Story 7.9: the per-player bodies go with the scene
       this.lookTextures = null;
+      this.poseTextures?.dispose(); // Story 9.3
+      this.poseTextures = null;
       this.burnView?.destroy();
       this.burnView = null;
       this.flameView?.destroy(); // Story 5.4
@@ -1993,6 +2048,7 @@ export class GameScene extends Phaser.Scene {
   private syncPlayerViews(world: Readonly<World>, dtS: number): void {
     this.playerViews.forEach(this.dropPlayerView); // deleting inside forEach is safe for a Map
     this.lookTextures?.beginFrame(); // Story 7.9: one body repaint per frame (a build start's stage dim, D1)
+    this.poseTextures?.beginFrame(); // Story 9.3: sheets replaced last frame go
     this.burnView?.begin(dtS, this.time.now / 1000);
     this.statusIcons?.beginFrame(); // Story 9.22
     this.flameView?.begin(dtS, this.time.now / 1000, world);
@@ -2313,6 +2369,7 @@ export class GameScene extends Phaser.Scene {
       const e = events[i];
       if (!e) continue;
       this.fxView?.handle(e);
+      this.poseEvent(host, e); // Story 9.3: shots, swings, reloads and swaps time the survivors' poses
       this.buildSpend.handle(e, localId, host.world.balance); // Story 5.20: the panel's Take back / Sell label
       if (e.type === "building.sold") this.onSold(e, localId);
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
@@ -2465,6 +2522,8 @@ export class GameScene extends Phaser.Scene {
     this.updateLobMarker(host);
     this.bloaterView?.update(host.world, this.acidClockS, ev.centerX, ev.centerY, ev.width / 2, ev.height / 2); // Story 5.8 (the same paused-aware clock)
     this.projectileView?.update(host.world.projectiles, host.alpha);
+    if (this.localHost?.paused !== true) this.poseMs += deltaMs; // review L3: poses freeze with the solo pause
+    this.poseCtx.poseMs = this.poseMs;
     this.syncPlayerViews(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
     // Story 9.22: the status icons (after the zombies, the boss and the survivors are placed this frame).
     if (this.statusIcons && this.zombieView) {
