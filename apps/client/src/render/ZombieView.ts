@@ -123,10 +123,10 @@ export class ZombieView {
    * uses), so its drawn type and place are this zombie's (an off-view slot holds the last zombie drawn there).
    */
   shownRecently(id: number): boolean {
-    const img = this.images[id];
-    if (!img) return false;
-    const drawn = img.visible && this.shownFrame[id] === this.frame;
-    const justGone = !img.visible && this.goneFrame[id] === (this.shownFrame[id] as number) + 1 && this.frame - (this.goneFrame[id] as number) <= 3;
+    // re-review RR1-H1: no visibility term: `killed()` (run first, from FxView) hides the image, and the fog hides it too;
+    // the frame bookkeeping alone says the slot holds this zombie
+    const drawn = this.shownFrame[id] === this.frame;
+    const justGone = this.goneFrame[id] === (this.shownFrame[id] as number) + 1 && this.frame - (this.goneFrame[id] as number) <= 3;
     return drawn || justGone;
   }
   /** Story 9.10b: the type (ZOMBIE_TYPES index) slot `id` was last drawn as (kept after the zombie is gone: its death). */

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => [] as unknown[][]);
 vi.mock("./placeholderSfx", () => ({ playSfxAt: (...a: unknown[]) => void calls.push(a) }));
+const settings = vi.hoisted(() => ({ gore: "full" as string }));
+vi.mock("../settings/settings", () => ({ getSettings: () => settings }));
 import { ZOMBIE_TYPES } from "@topdown/shared";
 import { BRUTE_DUST_S, BRUTE_KNEES_S, DEATH_S, RUNNER_SKID_FROM_S, RUNNER_SKID_S } from "../render/zombieAnimPlan";
 import { attackCueFor, fallCueFor, goreKillSound, gorePieceLandedSound, spitHitSound, zombieAttackSound, zombieDeathSound } from "./animationSoundHooks";
@@ -46,5 +48,15 @@ describe("Story 9.10b: attack, death and acid-hit sounds", () => {
   it("review N1: the skid and the knees come from the art plan (the Runner's skid ends at its ground time)", () => {
     expect(RUNNER_SKID_FROM_S + RUNNER_SKID_S).toBeCloseTo(DEATH_S.runner, 6);
     expect(BRUTE_KNEES_S).toBeLessThan(BRUTE_DUST_S);
+  });
+
+  it("re-review RR1-L1: a gore blast that leaves no body plays no fall (the Brute keeps its fall; Blood only keeps the body)", () => {
+    zombieDeathSound(ix("walker"), 1, 1, "grenade_launcher");
+    zombieDeathSound(ix("brute"), 2, 2, "grenade_launcher");
+    settings.gore = "bloodOnly";
+    zombieDeathSound(ix("walker"), 3, 3, "grenade_launcher");
+    settings.gore = "full";
+    zombieDeathSound(ix("walker"), 4, 4, "pistol");
+    expect(calls.map((c) => [c[0], c[1]])).toEqual([["zombie_fall_brute", 2], ["zombie_fall_walker", 3], ["zombie_fall_walker", 4]]);
   });
 });

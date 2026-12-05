@@ -2412,7 +2412,7 @@ export class GameScene extends Phaser.Scene {
       if (e.type === "player.damaged" && e.tag === "zombie" && e.sourceZombieId >= 0 && this.zombieView?.shownRecently(e.sourceZombieId)) {
         const zid = e.sourceZombieId;
         zombieAttackSound(this.zombieView.drawnTypeIx(zid), this.zombieView.drawnXs[zid] ?? 0, this.zombieView.drawnYs[zid] ?? 0);
-      } else if (e.type === "zombie.killed" && this.zombieView?.shownRecently(e.zombieId)) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y);
+      } else if (e.type === "zombie.killed" && this.zombieView?.shownRecently(e.zombieId)) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y, e.weapon);
       else if (e.type === "acid.splashed" && e.hitPlayerId !== null && (e.ageS ?? 0) <= ACID_SOUND_MAX_AGE_S) spitHitSound(e.x, e.y);
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);

@@ -98,8 +98,8 @@ hooks are in `audio/animationSoundHooks.ts`, called from GameScene's event loop;
   0.3 s and its chest at `BRUTE_DUST_S` (0.62 s, with the dust) + a sub. The Bloater's burst is unchanged.
 - **Gore** (after 9.5): each piece landing (`ZombieDeathView.smear`, once per landing; two recordings 70 / 30 %, pitch
   0.8–1.25, level and start jitter, so a blast's 6 landings never sound alike); with the gore setting on, the Fire Axe's
-  arm coming off (a wet tear + three stump spurts at 0.15 / 0.35 / 0.6 s) and the Chainsaw's cut (the halves' landings are
-  piece landings). Set in FxView with 9.5's other gore callbacks (the photoreal effects; without them, no gore pieces fly).
+  arm coming off (a wet tear + three stump spurts at 0.15 / 0.35 / 0.6 s) and the Chainsaw's cut (a Walker / Runner / Spitter
+  cut in two falls in place: its halves don't fly, so there is no landing). Set in FxView with 9.5's other gore callbacks (the photoreal effects; without them, no gore pieces fly).
 - Voice limits: attacks 3, falls 3, gore 3 (the nearest). Recordings only: these moments stay silent while a clip is missing (they
   made no sound before).
 

@@ -431,7 +431,7 @@ const preroll = (id: string): number => Math.max(0, (IMPACT_S[id] ?? 0) - PRE_S)
  * Story 9.10b review M2: where a cue picks one of two recordings, the second one's level relative to the first (the R1
  * page's normalization of each: RB / RA), so both play equally loud.
  */
-const VARIANT_GAIN: Readonly<Record<string, number>> = { z_bite_b: 1.595, z_grab_b: 1.004, z_fall_b: 1.009 };
+const VARIANT_GAIN: Readonly<Record<string, number>> = { z_bite_b: 1.595, z_grab_b: 1.004, z_fall_b: 1.009, z_flesh_hit_b: 1.547, z_gore_b: 1.38 };
 const variantGain = (id: string): number => VARIANT_GAIN[id] ?? 1;
 /** When to start a clip whose impact must land at t + `atS`. */
 const landAt = (t: number, atS: number): number => t + Math.max(0, atS - PRE_S);
@@ -568,7 +568,7 @@ export const CUES: Readonly<Record<string, Cue>> = {
   // (+0.05–0.06 s); deaths place the body's landing at the animation's ground-hit time, given as `durS`
   // (zombieAnimPlan.DEATH_S / BRUTE_DUST_S, from the hook). Two recordings where repeats matter.
   zombie_attack_walker: { type: "attack", clips: ["z_bite_a", "z_bite_b", "z_flesh_hit_a"], gain: 0.6566, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.6 ? "z_bite_a" : "z_bite_b"; clip(c, o, id, landAt(t, BITE_AT_S), opts().rate_(jit(0.05)).gain_(variantGain(id)).offset_(preroll(id))); clip(c, o, "z_flesh_hit_a", landAt(t, BITE_AT_S), opts().gain_(0.5).lp_(2500).offset_(preroll("z_flesh_hit_a"))); } },
-  zombie_attack_runner: { type: "attack", clips: ["z_swipe", "z_flesh_hit_a", "z_flesh_hit_b"], gain: 0.4994, holdS: hold(0.5), play: (c, o, t) => { clip(c, o, "z_swipe", t, opts().rate_(1.15 * jit(0.05)).dur_(0.2).fade_(0.05)); const id = rnd() < 0.5 ? "z_flesh_hit_a" : "z_flesh_hit_b"; clip(c, o, id, landAt(t, SLAP_AT_S), opts().rate_(jit(0.05)).offset_(preroll(id))); } },
+  zombie_attack_runner: { type: "attack", clips: ["z_swipe", "z_flesh_hit_a", "z_flesh_hit_b"], gain: 0.4994, holdS: hold(0.5), play: (c, o, t) => { clip(c, o, "z_swipe", t, opts().rate_(1.15 * jit(0.05)).dur_(0.2).fade_(0.05)); const id = rnd() < 0.5 ? "z_flesh_hit_a" : "z_flesh_hit_b"; clip(c, o, id, landAt(t, SLAP_AT_S), opts().rate_(jit(0.05)).gain_(variantGain(id)).offset_(preroll(id))); } },
   zombie_attack_crawler: { type: "attack", clips: ["z_grab_a", "z_grab_b"], gain: 0.5994, holdS: hold(0.8), play: (c, o, t) => { const id = rnd() < 0.5 ? "z_grab_a" : "z_grab_b"; clip(c, o, id, t, opts().rate_(0.9 * jit(0.04)).gain_(variantGain(id)).lp_(3000).offset_(preroll(id))); sub(c, o, t + PRE_S, 90, 0.2, 0.1); } },
   zombie_spit_hit: { type: "attack", clips: ["z_spit_hit"], gain: 0.7026, holdS: hold(0.9), play: (c, o, t) => void clip(c, o, "z_spit_hit", t, opts().rate_(jit(0.04)).dur_(0.9).fade_(0.3)) },
   zombie_fall_walker: { type: "fall", clips: ["z_fall_a", "z_fall_b"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { const id = rnd() < 0.65 ? "z_fall_a" : "z_fall_b"; clip(c, o, id, landAt(t, a.durS), opts().rate_(jit(0.04)).gain_(variantGain(id)).offset_(preroll(id)).dur_(0.7).fade_(0.2)); } },
@@ -577,7 +577,10 @@ export const CUES: Readonly<Record<string, Cue>> = {
   zombie_fall_spitter: { type: "fall", clips: ["z_spitter", "z_fall_a"], gain: 0.5963, holdS: (a) => a.durS + 0.7, play: (c, o, t, a) => { clip(c, o, "z_spitter", t, opts().rate_(0.8).gain_(0.5).dur_(0.3).fade_(0.2)); clip(c, o, "z_fall_a", landAt(t, a.durS), opts().rate_(jit(0.04)).offset_(preroll("z_fall_a")).dur_(0.7).fade_(0.2)); } },
   /** The Brute: a knee thud as it drops (0.3 s), the chest hitting the ground at `durS` (BRUTE_DUST_S, with the dust). */
   zombie_fall_brute: { type: "fall", clips: ["z_fall_heavy", "z_fall_a"], gain: 0.7027, holdS: (a) => a.durS + 1.2, play: (c, o, t, a) => { clip(c, o, "z_fall_a", landAt(t, BRUTE_KNEE_S), opts().rate_(0.8).gain_(0.45).offset_(preroll("z_fall_a")).dur_(0.3).fade_(0.1).lp_(1500)); clip(c, o, "z_fall_heavy", landAt(t, a.durS), opts().rate_(0.85 * jit(0.03)).offset_(preroll("z_fall_heavy"))); sub(c, o, t + a.durS, 55, 0.6, 0.45); } },
-  zombie_gore_land: { type: "gore", clips: ["z_gore_a", "z_gore_b"], gain: 0.4342, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, rnd() < 0.7 ? "z_gore_a" : "z_gore_b", t, opts().rate_(0.8 + rnd() * 0.45).gain_(0.7 + rnd() * 0.3).offset_(rnd() * 0.03).lp_(6000)) },
+  // Story 9.10b after 9.5: a gore piece landing (each landing; two recordings, pitch / level jitter so repeats differ), the
+  // Fire Axe taking an arm off (a wet tear + three stump spurts), the Chainsaw cutting a zombie in two (the wet tear; a
+  // Walker / Runner / Spitter cut in two falls in place: its halves don't fly, so no landing: re-review RR1-N1)
+  zombie_gore_land: { type: "gore", clips: ["z_gore_a", "z_gore_b"], gain: 0.4342, holdS: hold(0.5), play: (c, o, t) => { const id = rnd() < 0.7 ? "z_gore_a" : "z_gore_b"; clip(c, o, id, t, opts().rate_(0.8 + rnd() * 0.45).gain_((0.7 + rnd() * 0.3) * variantGain(id)).offset_(rnd() * 0.03).lp_(6000)); } },
   zombie_gore_axe: { type: "gore", clips: ["z_limb_off", "z_gore_a"], gain: 0.8558, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "z_limb_off", t, opts().rate_(jit(0.04)).dur_(0.6).fade_(0.2)); for (let i = 0; i < 3; i++) clip(c, o, "z_gore_a", t + (SPURTS_S[i] as number), opts().rate_(1.3 + i * 0.1).gain_(0.5 - i * 0.1).hp_(900)); } },
   zombie_gore_saw: { type: "gore", clips: ["z_saw_half"], gain: 0.8119, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_saw_half", t, opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)) },
 };

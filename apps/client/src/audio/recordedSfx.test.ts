@@ -276,6 +276,8 @@ describe("recorded cues", () => {
     const f = fakeContext();
     await loadAll([], Object.fromEntries(Object.keys(IMPACT_S).map((id) => [id, 2]))); // no leading silence: loopStart 0
     expect([VOICE_LIMITS.attack, VOICE_LIMITS.fall, VOICE_LIMITS.gore]).toEqual([3, 3, 3]);
+    // re-review RR1-N3: the second bite and grab keep their start (their impact is their onset, not a late peak)
+    expect([IMPACT_S.z_bite_b, IMPACT_S.z_grab_b].every((v) => (v as number) < 0.1)).toBe(true);
     // where the impact sounds: start + (impact − skipped) / rate ≈ start + 30 ms
     const impactAt = (n: Node) => n.startAt + (IMPACT_S[n.buffer?.id as string] as number) - (n.offset as number);
     const t0 = f.ctx.currentTime;
@@ -385,5 +387,14 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
       if (levels.z_bite_a && levels.z_bite_b) break;
     }
     expect((levels.z_bite_b as number) / (levels.z_bite_a as number)).toBeCloseTo(1.595, 3);
+    // re-review RR1-N2: the Runner's two slaps too
+    const slaps: Record<string, number> = {};
+    for (let i = 0; i < 40 && !(slaps.z_flesh_hit_a && slaps.z_flesh_hit_b); i++) {
+      f.ctx.currentTime += 5;
+      const since = f.nodes.length;
+      playRecorded(f.ctx, bus, "zombie_attack_runner");
+      for (const n of sourcesOf(f.nodes, since)) if ((n.buffer?.id as string).startsWith("z_flesh_hit")) slaps[n.buffer?.id as string] = ((n.to[0] as Node).gain as { value: number }).value;
+    }
+    expect((slaps.z_flesh_hit_b as number) / (slaps.z_flesh_hit_a as number)).toBeCloseTo(1.547, 3);
   });
 });
