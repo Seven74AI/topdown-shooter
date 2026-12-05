@@ -196,5 +196,9 @@ Builder cloud session (Claude Code), 2026-12-05.
 
 - 9.10 builds on `clipLoader.ts` (add its clips under `audio/clips/`, run `tools/audio/clips.py` with its ids) and on the
   SFX bus (`getBuses().sfx` / `placeholderSfx`'s `master`). Budget left for 9.10: ≈ 2.1 MB.
+- Touches `apps/client/src/ui/settingsRows.ts` (overlap with the art session's 9.5 Gore row): ONE added row in the Sound
+  group (`musicVolume`, "Music volume", after Ambience volume), the `volume` row key type gains `"musicVolume"`, and the
+  header comment; `settingsRows.test.ts`: the shown-keys list gains `musicVolume`, the B2 test drops it (keeps gore,
+  filmGrain). A conflict with 9.5 is keep-both (Gore goes in its own group/row; Music stays in Sound).
 - Touches `placeholderSfx.ts` (the 9.8a file): only `context()`'s master lines, the unlock buffer's target, the boss loop's
   target and the `SfxName` declaration.
