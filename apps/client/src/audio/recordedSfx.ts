@@ -49,6 +49,11 @@ export function positionalGain(x: number, y: number): number {
   const k = Math.max(0, Math.min(1, 1 - (d - POS_FULL_M) / (POS_SILENT_M - POS_FULL_M)));
   return Math.pow(k, 1.6);
 }
+/**
+ * Story 9.10: the Behemoth's and the special events' cues (the car alarm loop included, designer S1 a) never drop below
+ * this volume: team warnings, audible anywhere.
+ */
+export const TEAM_CUE_MIN_VOLUME = 0.5;
 /** Stereo pan (−0.85…0.85) of a sound at world x for the listener; 0 when no listener is known. */
 export function positionalPan(x: number): number {
   if (!listener.set) return 0;

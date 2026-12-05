@@ -86,7 +86,7 @@ import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
 import { AcidView } from "../render/AcidView";
 import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, stopBossLoop, stopChainsawRev, stopFlameLoop } from "../audio/placeholderSfx";
-import { clearListener, setListener } from "../audio/recordedSfx";
+import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
 import { warnProgress } from "../render/bossWarnLook";
@@ -2822,8 +2822,6 @@ export class GameScene extends Phaser.Scene {
 
 /** Story 6.2: a frame longer than this follows a hidden tab (no one-off collapse burst on wake). */
 const LIVE_FRAME_MAX_MS = 250;
-/** Story 9.10: the Behemoth's and the events' cues never drop below this volume (team warnings: audible anywhere). */
-const TEAM_CUE_MIN_VOLUME = 0.5;
 
 /** Story 6.3: a muzzle flash lights round a point this far ahead of the shooter (looks.html: 0.8 m). */
 const MUZZLE_LIGHT_AHEAD_M = 0.8;

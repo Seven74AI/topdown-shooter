@@ -57,7 +57,7 @@ walkers and crawlers (silent before 9.10) stay silent without their recordings.
 **Positional:** zombie, Behemoth and event cues (the car alarm loop too, following the car every frame) take their volume
 and pan from the listener: full within 2 m, silent at 24 m (curve ^1.6), pan = side offset / 12 m (at most ±0.85). The
 listener is my survivor while alive or downed, else the camera (spectating a teammate, aboard, the extraction shot). The
-Behemoth's and the events' one-shot cues never drop below 50 % (team warnings; designer answer pending).
+Behemoth's and the events' cues, the car alarm loop included, never drop below 50 % (team warnings; designer S1 a).
 
 **Reloads** end exactly at the weapon's `reloadS` (a longer clip is cut there, a shorter one starts late), so the last
 sound is the moment the weapon is ready; Shotgun / Grenade Launcher play once per round over it. A swap cuts the reload

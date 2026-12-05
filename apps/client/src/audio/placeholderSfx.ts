@@ -4,7 +4,7 @@
  * user gesture: call `unlockAudio()` from the first touch.
  */
 import { busGain, createBuses, getBuses } from "./buses";
-import { loadRecordedSfx, playRecorded, positionalGain, positionalPan, startRecordedLoop, stopVoices, type LoopId } from "./recordedSfx";
+import { loadRecordedSfx, playRecorded, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, type LoopId } from "./recordedSfx";
 /** Every cue name (Story 9.8: a list, so the bus-routing test covers every cue). */
 export const SFX_NAMES = [
   "weapon_pistol_fire",
@@ -1030,7 +1030,7 @@ export function startCarAlarmLoop(x: number, y: number, variant = 0): boolean {
   const c = context();
   if (!c || c.state !== "running" || !master) return false;
   const dist = c.createGain();
-  dist.gain.value = positionalGain(x, y);
+  dist.gain.value = Math.max(TEAM_CUE_MIN_VOLUME, positionalGain(x, y)); // designer S1 a: the team floor (an event)
   dist.connect(master);
   alarmDistance = dist;
   const pan = positionalPan(x);
@@ -1072,7 +1072,7 @@ export function startCarAlarmLoop(x: number, y: number, variant = 0): boolean {
 export function setCarAlarmAt(x: number, y: number): void {
   const c = context();
   if (!c || !alarmLoop) return;
-  alarmDistance?.gain.setTargetAtTime(positionalGain(x, y), c.currentTime, ALARM_FOLLOW_S);
+  alarmDistance?.gain.setTargetAtTime(Math.max(TEAM_CUE_MIN_VOLUME, positionalGain(x, y)), c.currentTime, ALARM_FOLLOW_S);
   alarmLoop.pan?.pan.setTargetAtTime(positionalPan(x), c.currentTime, ALARM_FOLLOW_S);
 }
 

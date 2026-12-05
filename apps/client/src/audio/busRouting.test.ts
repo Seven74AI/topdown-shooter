@@ -173,13 +173,13 @@ describe("Story 9.8: bus routing", () => {
       stop();
     }
 
-    // review L4: the car alarm is positional: silent from 30 m, full and panned once the listener is 1 m from the car
+    // review L4: the car alarm is positional: the team floor (designer S1 a: 50 %) from 30 m, full and panned at 1 m
     setListener(0, 0);
     const alarmSince = f.nodes.length;
     expect(sfx.startCarAlarmLoop(30, 0, 0)).toBe(true);
     const dist = f.nodes.slice(alarmSince).find((n) => n.kind === "gain" && n.to.includes(b.sfx)) as Node;
     const panner = f.nodes.slice(alarmSince).find((n) => n.kind === "panner") as Node;
-    expect((dist.gain as { value: number }).value).toBe(0);
+    expect((dist.gain as { value: number }).value).toBe(0.5);
     const follow: number[] = [];
     (dist.gain as Record<string, unknown>).setTargetAtTime = (v: number) => void follow.push(v);
     (panner.pan as Record<string, unknown>).setTargetAtTime = (v: number) => void follow.push(v);
