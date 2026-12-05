@@ -326,3 +326,18 @@ onset rule (first 10 ms within 6 dB of the loudest) for those two, or leave them
 
 **Not verified:** listening (I can't hear); gore piece landings and the Axe / Chainsaw cues in a browser (not triggered:
 code reading + unit tests); online (M3's stale-slot case needs a server + two clients); a real hidden tab.
+
+### Re-review 1 fixes (builder, 2026-12-05)
+
+- **RR1-H1** (146a584): `shownRecently` drops the visibility term (`killed()` hides the image first; the fog hides it):
+  drawn = `shownFrame === frame`, justGone = `goneFrame === shownFrame + 1 && frame − goneFrame ≤ 3`. Tests: update →
+  killed() → true; a fog-hidden drawn zombie → true; never drawn / gone 5 frames → false (fails with the old rule).
+  Chromium probe (dev build, `?solo`, spawned next to my survivor, drawn, then killed in frame): Runner → `z_skid` ×1,
+  Spitter → `z_spitter` + `z_fall_a`, Walker → `z_fall_b`; no errors.
+- **RR1-L1** (d84656f): `zombieDeathSound(…, weapon)` skips the fall when 9.5's `goreBody(type, killKindOf(weapon), gore)`
+  says the body is gone (a non-Brute gore blast); Blood only and the Brute keep it. Test. (A nameless online blast kill
+  reads "plain" at kill time, as in `killed()`: it keeps its fall.)
+- **RR1-N1** (a551853): comments (and the spec): a Walker / Runner / Spitter cut in two falls in place, no landing.
+- **RR1-N2** (1ff7aa3): `VARIANT_GAIN` + z_flesh_hit_b × 1.547, z_gore_b × 1.38 (page RB / RA). Test (the two slaps).
+- **RR1-N3** (8da7396): `clips.py --impacts` uses the onset (first 10 ms within −12 dB of the loudest) for z_bite_b (0.0)
+  and z_grab_b (0.049): their starts are kept; the others keep the loudest 10 ms. Levels unchanged (no duration cut).
