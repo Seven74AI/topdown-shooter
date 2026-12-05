@@ -29,7 +29,7 @@ import {
   type LoopType,
 } from "./charactersFrames";
 import type { ResolvedLook } from "./survivorLook";
-import { poseGroupSteps, type PoseBakeGroup, type PoseBaked } from "./survivorPoseBake";
+import type { PoseBakeGroup, PoseBaked } from "./survivorPoseBake";
 
 export * from "./charactersFrames";
 
@@ -311,7 +311,7 @@ function closeAll(...s: (Pic | null)[]): void {
 
 function startSteps(b: CharBake, t: Task): Generator<number, unknown, void> {
   if (t.kind === "body") return bodySteps(t.body.look, b.make);
-  if (t.kind === "pose") return poseGroupSteps(t.pose.group, t.pose.look, b.make);
+  if (t.kind === "pose") return poseSteps(t.pose.group, t.pose.look, b.make);
   return charFrameSteps(charArt(t.frame) as CharArt, b.make, t.plain);
 }
 function* bodySteps(look: ResolvedLook, make: (w: number, h: number) => HTMLCanvasElement): Generator<number, BodyDone, void> {
@@ -690,6 +690,18 @@ export function cancelBodyRelight(key: string): void {
 }
 
 const poseIdOf = new Map<string, number>();
+/**
+ * Story 9.3: the main-thread fallback's pose bake, handed in by `SurvivorPoseTextures` (`setPoseBakeSteps`): kept out
+ * of this module's imports so the pages built from it (the FX atlases) don't pull the pose drawing in.
+ */
+type PoseSteps = (group: PoseBakeGroup, look: ResolvedLook | null, make: (w: number, h: number) => HTMLCanvasElement) => Generator<number, PoseBaked<HTMLCanvasElement>[], void>;
+let poseSteps: PoseSteps = function* () {
+  yield 0;
+  return [];
+};
+export function setPoseBakeSteps(f: PoseSteps): void {
+  poseSteps = f;
+}
 /**
  * Story 9.3 (BK-A): asks for pose group `group` (of `look`; the kit: null) under the caller's `key` (a newer request for
  * the same key replaces the older). Queued after the bodies, before the frames; `cb` runs from a pump with the

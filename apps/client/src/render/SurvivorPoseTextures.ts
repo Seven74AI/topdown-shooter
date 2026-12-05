@@ -4,9 +4,11 @@ import { addGeneratedTexture, type GeneratedTexture } from "./city/canvasTexture
 import { packAtlas } from "./city/atlasLayout";
 import { resolveLook, type ResolvedLook } from "./city/survivorLook";
 import { textureRegistry } from "./gfx/textureRegistry";
-import { cancelPoseGroup, picPixels, requestPoseGroup, type Pic, type PoseDone } from "./city/charactersAtlas";
+import { cancelPoseGroup, picPixels, requestPoseGroup, setPoseBakeSteps, type Pic, type PoseDone } from "./city/charactersAtlas";
 import { SHEEN_STEPS } from "./city/charRelight";
-import type { PoseBakeGroup } from "./city/survivorPoseBake";
+import { poseGroupSteps, type PoseBakeGroup } from "./city/survivorPoseBake";
+
+setPoseBakeSteps(poseGroupSteps); // the main-thread fallback bakes pose groups too
 import type { Family, PoseGroup } from "./city/survivorPose";
 
 /** Story 9.3: texture key prefix of the pose groups (`survivorpose_<player>_<group>_<n>`, the kit `survivorpose_kit_a`). */
