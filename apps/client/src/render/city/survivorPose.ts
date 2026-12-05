@@ -81,6 +81,19 @@ export function wpt(w: WT, p: V): [number, number] {
   return [w.x + c * p[0] - s * p[1], w.y + s * p[0] + c * p[1]];
 }
 export const handAt = (key: Key, h: Hand): [number, number] => ("w" in h ? wpt(key.w, h.w) : [h.b[0], h.b[1]]);
+/** `handAt` into `out` (review M2: the view's per-frame call allocates nothing). */
+export function handAtInto(key: Key, h: Hand, out: [number, number]): [number, number] {
+  if ("w" in h) {
+    const c = Math.cos(key.w.a);
+    const s = Math.sin(key.w.a);
+    out[0] = key.w.x + c * h.w[0] - s * h.w[1];
+    out[1] = key.w.y + s * h.w[0] + c * h.w[1];
+  } else {
+    out[0] = h.b[0];
+    out[1] = h.b[1];
+  }
+  return out;
+}
 
 const CANT_RIFLE: WT = { x: -0.18, y: 0.08, a: -0.32 };
 const CANT_SMG: WT = { x: -0.12, y: 0.06, a: -0.3 };
@@ -196,9 +209,13 @@ export function zGroups(fam: Family | "down", keyId: string): readonly Z[] {
   const r = zOf(fam, keyId, "R");
   return ZS.filter((z) => z === l || z === r);
 }
+/** Review M2: the keys by id per family, built once (no closure per frame). */
+const KEY_BY_ID = new Map<Family | "down", ReadonlyMap<string, Key>>([
+  ...FAMILIES.map((f) => [f, new Map(KEYS[f].map((k) => [k.id, k]))] as const),
+  ["down", new Map(DOWN_KEYS.map((k) => [k.id, k]))],
+]);
 export function keyOf(fam: Family | "down", id: string): Key {
-  const list = fam === "down" ? DOWN_KEYS : KEYS[fam];
-  return (list.find((x) => x.id === id) ?? list[0]) as Key;
+  return (KEY_BY_ID.get(fam)?.get(id) ?? (fam === "down" ? DOWN_KEYS[0] : KEYS[fam][0])) as Key;
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -210,17 +227,15 @@ export const POSE_TORSO_PACK = "pose_torso_pack";
 export const POSE_TORSO_NOPACK = "pose_torso_nopack";
 export const POSE_HEAD = "pose_head_a";
 export const POSE_DOWN_BODY = "pose_down_body";
-export const downArmsName = (id: string): string => `pose_down_${id.toLowerCase()}`;
-const ARMS_NAMES = new Map<string, string>();
-/** The arms picture of a key's z group (memoised: the view asks every frame). */
+/** Review M2: every picture name is built once at load; the view's per-frame calls are map reads. */
+const DOWN_ARMS_NAMES = new Map(DOWN_KEY_IDS.map((id) => [id, `pose_down_${id.toLowerCase()}`]));
+export const downArmsName = (id: string): string => DOWN_ARMS_NAMES.get(id) ?? `pose_down_${id.toLowerCase()}`;
+const ARMS_NAMES = new Map<Family, Map<string, Readonly<Record<Z, string>>>>(
+  FAMILIES.map((f) => [f, new Map(KEYS[f].map((k) => [k.id, { under: `arms_${f}_${k.id.toLowerCase()}_under`, over: `arms_${f}_${k.id.toLowerCase()}_over`, top: `arms_${f}_${k.id.toLowerCase()}_top` }]))]),
+);
+/** The arms picture of a key's z group. */
 export function armsName(fam: Family, keyId: string, z: Z): string {
-  const id = `${fam}/${keyId}/${z}`;
-  let n = ARMS_NAMES.get(id);
-  if (n === undefined) {
-    n = `arms_${fam}_${keyId.toLowerCase()}_${z}`;
-    ARMS_NAMES.set(id, n);
-  }
-  return n;
+  return ARMS_NAMES.get(fam)?.get(keyId)?.[z] ?? `arms_${fam}_${keyId.toLowerCase()}_${z}`;
 }
 /** The pictures of one group, in bake order. */
 export function groupPictures(g: PoseGroup): readonly string[] {
@@ -230,12 +245,22 @@ export function groupPictures(g: PoseGroup): readonly string[] {
   return out;
 }
 /** Shared kit picture names. */
-export const kitWeapon = (weapon: string): string => `kit_w_${weapon}`;
+const KIT_WEAPON_NAMES = new Map<string, string>();
+/** The kit picture of a weapon (memoised: no string per frame). */
+export function kitWeapon(weapon: string): string {
+  let n = KIT_WEAPON_NAMES.get(weapon);
+  if (n === undefined) {
+    n = `kit_w_${weapon}`;
+    KIT_WEAPON_NAMES.set(weapon, n);
+  }
+  return n;
+}
 export const KIT_SAW_RUNNING = "kit_w_chainsaw_running";
 export const KIT_TORCH_NOCAN = "kit_w_gas_torch_nocan";
 export const KIT_TANKS = "kit_tanks_a";
 export const KIT_SHOE = "kit_shoe_a";
-export const kitItem = (it: Item): string => `kit_i_${it}`;
+const KIT_ITEM_NAMES = new Map(ITEMS.map((it) => [it, `kit_i_${it}`]));
+export const kitItem = (it: Item): string => KIT_ITEM_NAMES.get(it) ?? `kit_i_${it}`;
 export const KIT_PICTURES: readonly string[] = [...POSE_WEAPONS.map(kitWeapon), KIT_SAW_RUNNING, KIT_TORCH_NOCAN, KIT_TANKS, KIT_SHOE, ...ITEMS.map(kitItem)];
 /** Kit pictures whose drawing glows (the pilot flames): a glow picture is kept for them. */
 export const KIT_GLOWS: ReadonlySet<string> = new Set([kitWeapon("flamethrower"), kitWeapon("gas_torch"), KIT_TORCH_NOCAN]);

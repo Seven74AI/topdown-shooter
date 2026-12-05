@@ -17,7 +17,7 @@ import {
   armsName,
   downArmsName,
   familyOf,
-  handAt,
+  handAtInto,
   kitItem,
   kitWeapon,
   weaponZ,
@@ -113,6 +113,9 @@ export class SurvivorPoseView {
   /** Head picture's origin and turn this frame (the propeller rides on it). */
   readonly headAt = { x: 0, y: 0, rotation: 0, scale: 1 };
   private readonly scale: number;
+  /** Review M2: scratch hand points (no array per frame). */
+  private readonly hA: [number, number] = [0, 0];
+  private readonly hB: [number, number] = [0, 0];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -239,8 +242,8 @@ export class SurvivorPoseView {
     // the item in the support hand (under that hand, in its layer)
     const itemZ = zOf(fam, lead.id, "L");
     if (p.item) {
-      const ha = handAt(p.a, p.a.L);
-      const hb = p.b ? handAt(p.b, p.b.L) : ha;
+      const ha = handAtInto(p.a, p.a.L, this.hA);
+      const hb = p.b ? handAtInto(p.b, p.b.L, this.hB) : ha;
       this.place(this.item, tex, kit, kitItem(p.item as Item), f, ha[0] + (hb[0] - ha[0]) * p.mix - kick, ha[1] + (hb[1] - ha[1]) * p.mix, -0.4, a);
     } else this.item.setVisible(false);
     // head: its own picture, turned round its centre
@@ -303,37 +306,53 @@ export class SurvivorPoseView {
     this.orderWz = wz;
     this.orderItem = itemZ;
     this.orderDepth = depth;
-    const [under, over, top] = this.arms as [Phaser.GameObjects.Image[], Phaser.GameObjects.Image[], Phaser.GameObjects.Image[]];
-    const list: Phaser.GameObjects.Image[] = [];
-    const armsZ = (z: Z, pair: Phaser.GameObjects.Image[]): void => {
-      if (itemZ === z) list.push(this.item);
-      list.push(...pair);
-    };
-    const torso = (): void => {
-      list.push(this.tanks, this.torso, this.torsoSheen);
-    };
-    const weapon = (): void => {
-      list.push(this.weapon, this.weaponSheen);
-    };
-    list.push(...this.shoes);
-    if (wz === "down") list.push(this.weapon, this.downBody, this.head, ...top);
-    else if (wz === "over") {
-      torso();
-      armsZ("under", under);
-      weapon();
-      armsZ("over", over);
-      armsZ("top", top);
-      list.push(this.head);
+    // review M2: depths written in order, no list or closure built
+    const arms = this.arms;
+    this.layerN = 0;
+    this.layerBase = depth + D0;
+    this.put(this.shoes[0]);
+    this.put(this.shoes[1]);
+    if (wz === "down") {
+      this.put(this.weapon);
+      this.put(this.downBody);
+      this.put(this.head);
+      this.putArms(2, arms, itemZ, false);
+    } else if (wz === "over") {
+      this.putTorso();
+      this.putArms(0, arms, itemZ);
+      this.putWeapon();
+      this.putArms(1, arms, itemZ);
+      this.putArms(2, arms, itemZ);
+      this.put(this.head);
     } else {
-      armsZ("under", under);
-      weapon();
-      armsZ("over", over);
-      torso();
-      armsZ("top", top);
-      list.push(this.head);
+      this.putArms(0, arms, itemZ);
+      this.putWeapon();
+      this.putArms(1, arms, itemZ);
+      this.putTorso();
+      this.putArms(2, arms, itemZ);
+      this.put(this.head);
     }
-    list.push(this.weaponGlow);
-    for (let i = 0; i < list.length; i++) (list[i] as Phaser.GameObjects.Image).setDepth(depth + D0 + i * DZ);
+    this.put(this.weaponGlow);
+  }
+  private layerN = 0;
+  private layerBase = 0;
+  private put(i: Phaser.GameObjects.Image | undefined): void {
+    if (i) i.setDepth(this.layerBase + this.layerN++ * DZ);
+  }
+  private putArms(zi: number, arms: Phaser.GameObjects.Image[][], itemZ: Z, withItem = true): void {
+    if (withItem && itemZ === ZS[zi]) this.put(this.item); // the item under its hand (a downed survivor holds none)
+    const pair = arms[zi] as Phaser.GameObjects.Image[];
+    this.put(pair[0]);
+    this.put(pair[1]);
+  }
+  private putTorso(): void {
+    this.put(this.tanks);
+    this.put(this.torso);
+    this.put(this.torsoSheen);
+  }
+  private putWeapon(): void {
+    this.put(this.weapon);
+    this.put(this.weaponSheen);
   }
 
   /** The depth of the head (the propeller layer goes just above it). */

@@ -259,19 +259,25 @@ function evalSegs(o: PoseNow, fam: Family | "down", segs: readonly Seg[], t: num
   return setKeys(o, fam, s.a, s.b ?? null, m, s.hd ?? 0, s.item ?? null);
 }
 
-const reloadCache = new Map<string, Seg[]>();
-const swingCache = new Map<string, Seg[]>();
+/** Review M2: plans cached by numbers in nested maps (no key string per frame). */
+const reloadCache = new Map<string, Map<number, Seg[]>>();
+const swingCache = new Map<number, Seg[]>();
 function cachedReload(w: string, T: number, st: PoseWeaponStats | undefined): Seg[] {
-  const k = `${w}/${Math.round(T * 1000)}`;
-  let s = reloadCache.get(k);
+  let byT = reloadCache.get(w);
+  if (!byT) {
+    byT = new Map();
+    reloadCache.set(w, byT);
+  }
+  const k = Math.round(T * 1000) * 1000 + Math.min(999, st?.magazine ?? 0);
+  let s = byT.get(k);
   if (!s) {
     s = reloadSegs(w, T, st);
-    reloadCache.set(k, s);
+    byT.set(k, s);
   }
   return s;
 }
 function cachedSwing(fam: "machete" | "axe", back: boolean, cyc: number): Seg[] {
-  const k = `${fam}/${back ? 1 : 0}/${Math.round(cyc * 1000)}`;
+  const k = Math.round(cyc * 1000) * 4 + (fam === "axe" ? 2 : 0) + (back ? 1 : 0);
   let s = swingCache.get(k);
   if (!s) {
     s = swingSegs(fam, back, cyc);
@@ -334,9 +340,11 @@ export function poseAt(c: PoseClock, i: PoseInput, o: PoseNow): PoseNow {
   if (c.reloadS > 0 && c.reloadWeapon === w && tRel >= 0 && tRel < c.reloadS) return evalSegs(o, fam, cachedReload(w, c.reloadS, i.stats), tRel);
   const tShot = c.shotWeapon === w ? i.nowS - c.shotAt : 1e9;
   if (fam === "machete" || fam === "axe") {
-    const segs = cachedSwing(fam, c.backhand, cyc);
-    const last = segs[segs.length - 1] as Seg;
-    if (tShot >= 0 && tShot < last.t1) return evalSegs(o, fam, segs, tShot);
+    // review M2: the swing plan is looked up only while a swing can still be playing (idle holders build nothing)
+    if (tShot >= 0 && tShot < cyc + SWING.axe.back) {
+      const segs = cachedSwing(fam, c.backhand, cyc);
+      if (tShot < (segs[segs.length - 1] as Seg).t1) return evalSegs(o, fam, segs, tShot);
+    }
     return setKeys(o, fam, hold, null, 0);
   }
   if (fam === "chainsaw") {
