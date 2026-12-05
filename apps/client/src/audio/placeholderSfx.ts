@@ -95,6 +95,19 @@ export const SFX_NAMES = [
   "zombie_brute_windup",
   "zombie_brute_hit",
   "boss_slam_telegraph",
+  // Story 9.10b: zombie attacks landing and bodies hitting the ground (recordings only: silent without them)
+  "zombie_attack_walker",
+  "zombie_attack_runner",
+  "zombie_attack_crawler",
+  "zombie_spit_hit",
+  "zombie_fall_walker",
+  "zombie_fall_runner",
+  "zombie_fall_crawler",
+  "zombie_fall_spitter",
+  "zombie_fall_brute",
+  "zombie_gore_land",
+  "zombie_gore_axe",
+  "zombie_gore_saw",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -102,7 +115,13 @@ export type SfxName = (typeof SFX_NAMES)[number];
  * are missing they stay silent as before (a procedural groan for 40 walkers without the recordings' voice limit would be
  * new noise, not a fallback).
  */
-export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set(["zombie_walker_groan", "zombie_crawler"]);
+export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
+  "zombie_walker_groan", "zombie_crawler",
+  // Story 9.10b: these moments were silent before; they stay silent without their recordings
+  "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
+  "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
+  "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
+]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
 export function sfxMasterGain(volume: number): number {
@@ -190,13 +209,16 @@ function onPageVisibility(): void {
   if (!ctx || typeof document === "undefined" || ctx.state === "closed") return;
   // Re-review R1: no `state` guard: it lags a pending resume()/suspend(), so a quick show → hide would keep sound
   // running while hidden. Both calls are cheap no-ops in the matching state; the last one wins.
-  if (document.hidden) void ctx.suspend().catch(() => {});
-  else void ctx.resume().catch(() => {});
+  if (document.hidden) {
+    stopZombieMomentSounds(); // review L2
+    void ctx.suspend().catch(() => {});
+  } else void ctx.resume().catch(() => {});
 }
 function onPageShow(): void {
   if (ctx && typeof document !== "undefined" && !document.hidden && ctx.state !== "closed") void ctx.resume().catch(() => {});
 }
 function onPageHide(): void {
+  stopZombieMomentSounds();
   if (ctx && ctx.state !== "closed") void ctx.suspend().catch(() => {});
 }
 
@@ -795,6 +817,18 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
       break;
     case "zombie_walker_groan":
     case "zombie_crawler":
+    case "zombie_attack_walker":
+    case "zombie_attack_runner":
+    case "zombie_attack_crawler":
+    case "zombie_spit_hit":
+    case "zombie_fall_walker":
+    case "zombie_fall_runner":
+    case "zombie_fall_crawler":
+    case "zombie_fall_spitter":
+    case "zombie_fall_brute":
+    case "zombie_gore_land":
+    case "zombie_gore_axe":
+    case "zombie_gore_saw":
       break;
     case "zombie_hit":
       if (t - lastHitAt < HIT_MIN_INTERVAL_S) return;
@@ -858,6 +892,18 @@ export function stopTeammateReload(playerId: string): void {
 export function stopWeaponReload(): void {
   const c = context();
   if (c) stopVoices("reload", c.currentTime);
+}
+
+/**
+ * Story 9.10b review L1 / L2: the zombie attack, body-fall and gore sounds stop (15 ms fade), including a fall scheduled
+ * for later: at the scene's end (back to the lobby, a restart) and when the page hides, so none plays after a resume.
+ */
+export function stopZombieMomentSounds(): void {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  stopVoices("attack", now);
+  stopVoices("fall", now);
+  stopVoices("gore", now);
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadBalance } from "@topdown/shared";
+import { IMPACT_S } from "./clipImpacts";
 import { CLIP_URLS } from "./clipUrls";
 import { loadClips, resetClipsForTests } from "./clipLoader";
 import {
@@ -108,6 +109,10 @@ describe("recorded cues", () => {
       "zombie_bloater_swell", "zombie_bloater_burst", "zombie_brute_roar", "zombie_brute_windup", "zombie_brute_hit", "boss_rumble", "boss_roar", "boss_roar_enrage",
       "boss_slam_telegraph", "boss_slam", "boss_charge_scrape", "boss_charge_rush", "boss_crash", "boss_throw_lift", "boss_throw_impact",
       "event_stampede_rumble", "event_gas_hiss", "event_flare_pop", "event_crate_land", "event_power_down", "event_survivor_help", "event_survivor_saved",
+      // Story 9.10b
+      "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
+      "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
+      "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
@@ -266,6 +271,40 @@ describe("recorded cues", () => {
     expect(shot?.buffer?.id).toBe("w_pistol_fire");
     expect(shot?.stopAt).toBe(-1); // played whole, no stop
   });
+
+  it("Story 9.10b (review M1): each impact lands on its moment: the clip's pre-roll is skipped (IMPACT_S, from the shipped files); the 3 nearest each", async () => {
+    const f = fakeContext();
+    await loadAll([], Object.fromEntries(Object.keys(IMPACT_S).map((id) => [id, 2]))); // no leading silence: loopStart 0
+    expect([VOICE_LIMITS.attack, VOICE_LIMITS.fall, VOICE_LIMITS.gore]).toEqual([3, 3, 3]);
+    // re-review RR1-N3: the second bite and grab keep their start (their impact is their onset, not a late peak)
+    expect([IMPACT_S.z_bite_b, IMPACT_S.z_grab_b].every((v) => (v as number) < 0.1)).toBe(true);
+    // where the impact sounds: start + (impact − skipped) / rate ≈ start + 30 ms
+    const impactAt = (n: Node) => n.startAt + (IMPACT_S[n.buffer?.id as string] as number) - (n.offset as number);
+    const t0 = f.ctx.currentTime;
+    playRecorded(f.ctx, bus, "zombie_fall_walker", 0, 1, 0.7);
+    const [w] = sourcesOf(f.nodes, 0) as Node[];
+    expect(impactAt(w as Node) - t0).toBeCloseTo(0.7, 2); // the body hits the ground at DEATH_S (rate jitter ±4 % aside)
+    expect(w?.offset as number).toBeGreaterThan(0.3); // both falls have ≥ 0.35 s of pre-roll
+    let since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "zombie_fall_brute", 0, 1, 0.62);
+    const brute = sourcesOf(f.nodes, since) as Node[];
+    expect(brute.map((n) => [n.buffer?.id, +(impactAt(n) - f.ctx.currentTime).toFixed(2)])).toEqual([["z_fall_a", 0.3], ["z_fall_heavy", 0.62]]);
+    since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "zombie_attack_walker");
+    const bite = sourcesOf(f.nodes, since) as Node[];
+    for (const n of bite) expect(impactAt(n) - f.ctx.currentTime, n.buffer?.id).toBeCloseTo(0.06, 2); // the strike picture
+    since = f.nodes.length;
+    f.ctx.currentTime += 5;
+    playRecorded(f.ctx, bus, "zombie_fall_crawler", 0, 1, 0.45);
+    const [cr] = sourcesOf(f.nodes, since) as Node[];
+    expect(((cr?.stopAt as number) - (cr?.startAt as number))).toBeGreaterThan(impactAt(cr as Node) - (cr?.startAt as number)); // reaches its impact
+    f.ctx.currentTime += 5;
+    voiceStats.played = voiceStats.skipped = 0;
+    for (let i = 0; i < 4; i++) playRecorded(f.ctx, bus, "zombie_attack_walker", 0, 0.9 - i * 0.2);
+    expect(voiceStats).toMatchObject({ played: 3, skipped: 1 }); // the 4th, farthest bite is skipped
+  });
 });
 
 describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
@@ -331,5 +370,31 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
     expect(sourcesOf(f.nodes, since).map((n) => n.buffer?.id)).toEqual(Array(6).fill("w_shotgun_reload"));
     expect(reloadCueFor("machete")).toBe(null);
     expect(playRecordedMate(f.ctx, bus, "no_such_cue", "p1", 0, 1)).toBe(false);
+  });
+
+  it("Story 9.10b review M2: a cue's two recordings play equally loud (the second at the page's RB / RA ratio)", async () => {
+    const f = fakeContext();
+    await loadAll();
+    const levels: Record<string, number> = {};
+    for (let i = 0; i < 40 && Object.keys(levels).length < 3; i++) {
+      f.ctx.currentTime += 5;
+      const since = f.nodes.length;
+      playRecorded(f.ctx, bus, "zombie_attack_walker");
+      for (const n of sourcesOf(f.nodes, since)) {
+        const id = n.buffer?.id as string;
+        if (id.startsWith("z_bite")) levels[id] = ((n.to[0] as Node).gain as { value: number }).value; // the clip's own gain
+      }
+      if (levels.z_bite_a && levels.z_bite_b) break;
+    }
+    expect((levels.z_bite_b as number) / (levels.z_bite_a as number)).toBeCloseTo(1.595, 3);
+    // re-review RR1-N2: the Runner's two slaps too
+    const slaps: Record<string, number> = {};
+    for (let i = 0; i < 40 && !(slaps.z_flesh_hit_a && slaps.z_flesh_hit_b); i++) {
+      f.ctx.currentTime += 5;
+      const since = f.nodes.length;
+      playRecorded(f.ctx, bus, "zombie_attack_runner");
+      for (const n of sourcesOf(f.nodes, since)) if ((n.buffer?.id as string).startsWith("z_flesh_hit")) slaps[n.buffer?.id as string] = ((n.to[0] as Node).gain as { value: number }).value;
+    }
+    expect((slaps.z_flesh_hit_b as number) / (slaps.z_flesh_hit_a as number)).toBeCloseTo(1.547, 3);
   });
 });

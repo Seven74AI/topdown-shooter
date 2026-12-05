@@ -118,6 +118,19 @@ export class ZombieView {
   get drawnYs(): Float32Array {
     return this.lastY;
   }
+  /**
+   * Story 9.10b review M3: slot `id` was drawn this frame or left the World within the last 3 frames (the rule `killed()`
+   * uses), so its drawn type and place are this zombie's (an off-view slot holds the last zombie drawn there).
+   */
+  shownRecently(id: number): boolean {
+    // re-review RR1-H1: no visibility term: `killed()` (run first, from FxView) hides the image, and the fog hides it too;
+    // the frame bookkeeping alone says the slot holds this zombie
+    const drawn = this.shownFrame[id] === this.frame;
+    const justGone = this.goneFrame[id] === (this.shownFrame[id] as number) + 1 && this.frame - (this.goneFrame[id] as number) <= 3;
+    return drawn || justGone;
+  }
+  /** Story 9.10b: the type (ZOMBIE_TYPES index) slot `id` was last drawn as (kept after the zombie is gone: its death). */
+  readonly drawnTypeIx = (id: number): number => this.typeIx[id] as number;
   private readonly shownFrame: Int32Array;
   private readonly lastAngle: Float32Array;
   private readonly shownGeneration: Int16Array;
@@ -510,7 +523,11 @@ export class ZombieView {
     // Hide images whose zombie is gone.
     for (let id = 0; id < this.images.length; id++) {
       const img = this.images[id];
-      if (img?.visible && this.shownFrame[id] !== f) {
+      if (!img) continue;
+      // Re-review RR2-L1: a fog-hidden zombie (drawn, not visible) that left this frame is "just gone" too, so a kill
+      // drained a frame late still plays its fall.
+      if (this.shownFrame[id] === f - 1) this.goneFrame[id] = f;
+      if (img.visible && this.shownFrame[id] !== f) {
         img.setVisible(false);
         this.dropLayers(id);
         this.goneFrame[id] = f;
@@ -869,8 +886,9 @@ export class ZombieView {
   /**
    * Story 9.4 (DE-*, DE-X): zombie slot `id` was killed (`zombie.killed`, before its blood): its death plays from the
    * picture it showed this frame (if it was drawn, the cap allows and its pictures are in). Story 9.5: by `weapon`
-   * (GO-*, FD-A; the gore setting read now: GB-A applies without a reload). Returns the kill's kind when its death
-   * plays, else null (a burnt kill sheds no blood either way: `burnt`).
+   * (GO-*, FD-A; the gore setting read now: GB-A applies without a reload). Returns the kill's kind as known now when its
+   * death plays, else null (a burnt kill sheds no blood either way: `burnt`); a nameless kill inside a fire (`fireKill`)
+   * returns "plain" here and becomes "fire" at its first update, unless a same-frame blast wins (deferred RR2-N3).
    */
   killed(id: number, weapon = ""): KillKind | null {
     const img = this.images[id];
@@ -918,7 +936,6 @@ export class ZombieView {
     return this.deaths.kindOf(id);
   }
 
-  /** Story 9.5 (FD-A): slot `id`'s kill by `weapon` burnt it (no blood), whether or not its death plays. */
   /**
    * Story 9.5 review L1: online a molotov zone's or a street fire's kill comes with no weapon name, and the record's
    * burning bit is set by the flame weapons only: a nameless kill inside a live fire (`fireAt`: the client's copies of
@@ -930,6 +947,7 @@ export class ZombieView {
     if (fireAt(x, y, r)) this.inFire[id] = 1; // re-review RR1-L1: the death decides (a same-frame blast wins over the fire)
   }
 
+  /** Story 9.5 (FD-A): slot `id`'s kill by `weapon` burnt it (no blood), whether or not its death plays. */
   burnt(id: number, weapon: string): boolean {
     return killKindOfSlot(weapon, this.burning[id] === 1 || this.inFire[id] === 1) === "fire";
   }

@@ -4,6 +4,7 @@
 // the v1 street echo made in code.
 import { echo, filter, gain, osc, rng, type Ctx } from "./dsp";
 import MANIFEST from "../r1/manifest.json";
+import { IMPACT_S } from "../../../../apps/client/src/audio/clipImpacts";
 
 export interface ClipInfo { file: string; id: number; name: string; author: string; license: string; url: string; dur: number; src_dur: number; downloads: number; rating: number; centroid_hz: number; low_share: number }
 export const MAN = MANIFEST as unknown as Record<string, ClipInfo[]>;
@@ -222,27 +223,38 @@ export function stageAmbience(c: Ctx, out: AudioNode, stage: string, k: Cand, ra
  */
 export interface R3Row { group: string; title: string; what: string; note: string; how: string; slots: string[]; durS: number; target: number; rec: Rec }
 const thud = (c: Ctx, o: AudioNode, t: number, hz: number, g: number, len = 0.2) => sub(c, o, t, hz, g, len);
+/**
+ * Story 9.10b review M1: the impact of each timed round-3 clip (s from its start), from the game's table (the same cut of
+ * the same recording), so a recipe skips the pre-roll and lands the impact on its moment, exactly as the game does.
+ */
+const R3_IMPACT: Record<string, [string, string]> = {
+  atk_bite: ["z_bite_a", "z_bite_b"], hit_flesh: ["z_flesh_hit_a", "z_flesh_hit_b"], atk_grab: ["z_grab_a", "z_grab_b"],
+  fall_body: ["z_fall_b", "z_fall_a"], fall_skid: ["z_skid", "z_skid"], fall_heavy: ["z_fall_heavy", "z_fall_heavy"],
+};
+const PRE_S = 0.03;
+const skip = (slot: string, k: Cand): number => Math.max(0, (IMPACT_S[R3_IMPACT[slot]?.[k === "B" ? 1 : 0] ?? ""] ?? 0) - PRE_S);
+const landAt = (t: number, atS: number): number => t + Math.max(0, atS - PRE_S);
 export const R3: Record<string, R3Row> = {
   r3_atk_walker: { group: "Attacks landing on you", title: "Walker clamp + bite", what: "on player.damaged from a Walker: the clamp and head dart at 0.06 s", note: "a wet bite into flesh, right as the hit lands", how: "the bite at 0.06 s, pitch ±5 %, + a flesh thump", slots: ["atk_bite", "hit_flesh"], durS: 0.9, target: -12,
-    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "atk_bite", k, t + 0.06, { rate: jit(r, 0.05) }); clip(c, o, "hit_flesh", k, t + 0.05, { gain: 0.5, lp: 2500 }); } },
+    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "atk_bite", k, landAt(t, 0.06), { rate: jit(r, 0.05), offset: skip("atk_bite", k) }); clip(c, o, "hit_flesh", "A", landAt(t, 0.06), { gain: 0.5, lp: 2500, offset: skip("hit_flesh", "A") }); } },
   r3_atk_runner: { group: "Attacks landing on you", title: "Runner swipe", what: "on player.damaged from a Runner: a fast swipe, out by 0.35 s", note: "a quick whoosh ending in a slap", how: "a short swipe whoosh, the slap at 0.08 s", slots: ["atk_swipe", "hit_flesh"], durS: 0.6, target: -12,
-    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "atk_swipe", k, t, { rate: 1.15 * jit(r, 0.05), dur: 0.2, fade: 0.05 }); clip(c, o, "hit_flesh", k, t + 0.08, { rate: jit(r, 0.05) }); } },
+    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "atk_swipe", k, t, { rate: 1.15 * jit(r, 0.05), dur: 0.2, fade: 0.05 }); clip(c, o, "hit_flesh", k, landAt(t, 0.08), { rate: jit(r, 0.05), offset: skip("hit_flesh", k) }); } },
   r3_atk_crawler: { group: "Attacks landing on you", title: "Crawler ankle grab", what: "on player.damaged from a Crawler: a grab at your ankle, out by 0.45 s", note: "a hand snatching cloth, low and close", how: "a cloth grab, low-passed 3 kHz, + a small thump", slots: ["atk_grab"], durS: 0.9, target: -14,
-    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "atk_grab", k, t, { rate: 0.9 * jit(r, 0.04), lp: 3000 }); thud(c, o, t, 90, 0.2, 0.1); } },
+    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "atk_grab", k, t, { rate: 0.9 * jit(r, 0.04), lp: 3000, offset: skip("atk_grab", k) }); thud(c, o, t + PRE_S, 90, 0.2, 0.1); } },
   r3_atk_spitter: { group: "Attacks landing on you", title: "Spitter acid hits you", what: "the spit glob landing on you (the Spitter's release is spitter.spat; this is the hit)", note: "a wet splash that keeps fizzing for a moment", how: "RA: an acid splash; RB: acid bubbling; both cut to 0.9 s", slots: ["atk_spit"], durS: 1.0, target: -13,
     rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "atk_spit", k, t, { rate: jit(r, 0.04), dur: 0.9, fade: 0.3 }); } },
   r3_atk_brute: { group: "Attacks landing on you", title: "Brute hammer blow (alternative)", what: "the Brute's blow as it leaves WINDUP (today: the heavy thud picked in round 2)", note: "a heavy body punch with weight under it", how: "a heavy punch (cut to 0.35 s) + a sub thump", slots: ["atk_brute"], durS: 0.6, target: -10,
     rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "atk_brute", k, t, { rate: 0.85 * jit(r, 0.03), dur: 0.35, fade: 0.08 }); thud(c, o, t, 70, 0.45, 0.25); } },
   r3_fall_walker: { group: "Bodies hitting the ground (from the kill)", title: "Walker crumples", what: "zombie.killed → the Walker crumples, down at 0.7 s", note: "a body folding and landing on concrete, near the end of the 0.7 s", how: "a body fall placed at 0.5 s, pitch ±4 %", slots: ["fall_body"], durS: 1.4, target: -15,
-    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "fall_body", k, t + 0.5, { rate: jit(r, 0.04), dur: 0.7, fade: 0.2 }); } },
+    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "fall_body", k, landAt(t, 0.7), { rate: jit(r, 0.04), offset: skip("fall_body", k), dur: 0.7, fade: 0.2 }); } },
   r3_fall_runner: { group: "Bodies hitting the ground (from the kill)", title: "Runner pitches forward and skids", what: "zombie.killed → the Runner pitches and skids, down by 0.6 s", note: "a fast fall, then a short skid along the ground", how: "a body slide from 0.25 s, cut at 0.6 s", slots: ["fall_skid"], durS: 1.0, target: -15,
-    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "fall_skid", k, t + 0.25, { rate: 1.1 * jit(r, 0.04), dur: 0.5, fade: 0.15 }); } },
+    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "fall_skid", k, t + 0.3, { rate: 1.1 * jit(r, 0.04), offset: skip("fall_skid", k), dur: 0.45, fade: 0.15 }); } },
   r3_fall_crawler: { group: "Bodies hitting the ground (from the kill)", title: "Crawler flattens", what: "zombie.killed → the Crawler flattens in 0.45 s", note: "a soft wet flop, already on the ground", how: "the body fall at 0.25 s, pitched down 15 %, low-passed 1.8 kHz, quieter", slots: ["fall_body", "gore_land"], durS: 1.0, target: -18,
-    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "fall_body", k, t + 0.25, { rate: 0.85 * jit(r, 0.04), lp: 1800, dur: 0.5, fade: 0.2 }); clip(c, o, "gore_land", k, t + 0.27, { gain: 0.35, rate: 0.8 }); } },
+    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "fall_body", k, landAt(t, 0.45), { rate: 0.85 * jit(r, 0.04), lp: 1800, offset: skip("fall_body", k), dur: 0.5, fade: 0.2 }); } },
   r3_fall_spitter: { group: "Bodies hitting the ground (from the kill)", title: "Spitter folds", what: "zombie.killed → its glow goes out (0.15 s), it folds by 0.7 s", note: "a last wet gurgle, then the body lands", how: "the picked Spitter gurgle (round 1 RA, 0.3 s, fading), the body fall at 0.55 s", slots: ["fall_body"], durS: 1.4, target: -15,
-    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "spitter", "A", t, { rate: 0.8, gain: 0.5, dur: 0.3, fade: 0.2 }); clip(c, o, "fall_body", k, t + 0.55, { rate: jit(r, 0.04), dur: 0.7, fade: 0.2 }); } },
+    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "spitter", "A", t, { rate: 0.8, gain: 0.5, dur: 0.3, fade: 0.2 }); clip(c, o, "fall_body", k, landAt(t, 0.7), { rate: jit(r, 0.04), offset: skip("fall_body", k), dur: 0.7, fade: 0.2 }); } },
   r3_fall_brute: { group: "Bodies hitting the ground (from the kill)", title: "Brute falls (knees, then chest + dust)", what: "zombie.killed → knees 0–0.3 s, the chest hits the ground at 0.62 s (the dust)", note: "a knee thud, then a big heavy body slam at 0.62 s that you feel", how: "a small thud at 0.3 s, the heavy body fall at 0.62 s pitched down 15 %, + a sub", slots: ["fall_heavy", "fall_body"], durS: 1.8, target: -10,
-    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "fall_body", k, t + 0.3, { rate: 0.8, gain: 0.45, dur: 0.3, fade: 0.1, lp: 1500 }); clip(c, o, "fall_heavy", k, t + 0.62, { rate: 0.85 * jit(r, 0.03) }); thud(c, o, t + 0.62, 55, 0.6, 0.45); } },
+    rec: (c, o, t, k, s) => { const r = rng(s); clip(c, o, "fall_body", "B", landAt(t, 0.3), { rate: 0.8, gain: 0.45, offset: skip("fall_body", "B"), dur: 0.3, fade: 0.1, lp: 1500 }); clip(c, o, "fall_heavy", k, landAt(t, 0.62), { rate: 0.85 * jit(r, 0.03), offset: skip("fall_heavy", k) }); thud(c, o, t + 0.62, 55, 0.6, 0.45); } },
   r3_gore_burst: { group: "Gore", title: "Gore pieces landing (an explosion: 6 pieces)", what: "pieces fly 0.35–0.55 s, then land (one landing per piece)", note: "six small wet slaps, scattered, each a little different", how: "the clip ×6 at 0.35–0.55 s: pitch 0.8–1.25, gain −6…0 dB, panned", slots: ["gore_land"], durS: 1.2, target: -14,
     rec: (c, o, t, k, s) => { const r = rng(s); for (let i = 0; i < 6; i++) clip(c, o, "gore_land", k, t + 0.35 + r() * 0.2, { rate: 0.8 + r() * 0.45, gain: 0.5 + r() * 0.5, pan: r() * 1.4 - 0.7, lp: 6000 }); } },
   r3_gore_one: { group: "Gore", title: "One piece landing (×4, for repeats)", what: "one landing, played 4 times in a row: the variation keeps repeats from sounding the same", note: "four short wet landings, never twice the same", how: "pitch 0.8–1.25, start offset, gain jitter per play", slots: ["gore_land"], durS: 2.2, target: -16,

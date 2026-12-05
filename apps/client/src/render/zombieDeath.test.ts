@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DOWNTOWN_MAP, ZOMBIE_STATE, createWorld, loadBalance, spawnZombie, type ZombieTypeId } from "@topdown/shared";
+import { DOWNTOWN_MAP, ZOMBIE_STATE, createWorld, loadBalance, killZombie, spawnZombie, type ZombieTypeId } from "@topdown/shared";
 
 const opts = vi.hoisted(() => ({ lowFx: false }));
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
@@ -259,6 +259,52 @@ describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over"
     time.now += 400; // past 0.42 s
     zv.update(w, 1);
     expect(body.frame).toMatch(/^zombie_walker_[a-d]_w\d$/);
+  });
+
+  it("Story 9.10b review M3: shownRecently: drawn this frame or gone within 3 frames (killed()'s rule); never drawn or long gone: no", () => {
+    allReady();
+    const { fs } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("walker");
+    expect(zv.shownRecently(id)).toBe(false); // never drawn
+    zv.update(w, 1);
+    expect(zv.shownRecently(id)).toBe(true);
+    killZombie(w, id, null, "pistol");
+    zv.update(w, 1);
+    expect(zv.shownRecently(id)).toBe(true); // just gone (a kill drained a tick late)
+    for (let i = 0; i < 4; i++) zv.update(w, 1);
+    expect(zv.shownRecently(id)).toBe(false); // gone for 5 frames: the slot holds a stale zombie
+  });
+
+  it("re-review RR1-H1: shownRecently holds after killed() hid the image (FxView runs it first) and for a fog-hidden zombie", () => {
+    allReady();
+    const { fs } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const a = world("walker");
+    zv.update(a.w, 1);
+    expect(zv.killed(a.id)).not.toBe(null); // its death plays and its body image is hidden now
+    expect(zv.drawn(a.id)).toBe(false);
+    expect(zv.shownRecently(a.id)).toBe(true); // the same frame: the fall sound still plays
+    const b = world("runner");
+    zv.fog = { visibility: () => 0 }; // in the dark: drawn, but not shown
+    zv.update(b.w, 1);
+    expect(zv.drawn(b.id)).toBe(false);
+    expect(zv.shownRecently(b.id)).toBe(true); // heard in the dark
+  });
+
+  it("re-review RR2-L1: a fog-hidden zombie whose kill drains one frame late still counts as just gone", () => {
+    allReady();
+    const { fs } = scene();
+    const zv = new ZombieView(fs.scene as never, balance, 256);
+    const { w, id } = world("runner");
+    zv.fog = { visibility: () => 0 };
+    zv.update(w, 1);
+    expect(zv.drawn(id)).toBe(false);
+    killZombie(w, id, null, "pistol");
+    zv.update(w, 1); // gone this frame, its kill event drains after
+    expect(zv.shownRecently(id)).toBe(true);
+    for (let i = 0; i < 4; i++) zv.update(w, 1);
+    expect(zv.shownRecently(id)).toBe(false);
   });
 
   it("review N2: a zombie killed mid-strike starts its death from the strike picture", () => {
