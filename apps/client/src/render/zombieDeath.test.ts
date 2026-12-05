@@ -85,6 +85,17 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
     expect(fs.objects.length).toBeLessThanOrEqual(made + 4 * 3);
   });
 
+  it("re-review RR1-L1: a full pool never takes a Bloater's entry before its skin is laid (the skin is not lost)", () => {
+    allReady();
+    const { fs } = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 1, 64, 256);
+    dv.start(1, start("bloater", 4, 4), 1000); // far from the centre
+    dv.update(1000 + 80); // past its 0.06 s death, before the skin (0.1 s)
+    expect(dv.start(2, start("walker", 24, 16), 1080)).toBe(false); // nearer, but the Bloater isn't down yet
+    dv.update(1000 + 120);
+    expect(dv.pieceCount).toBe(1); // its skin lies
+  });
+
   it("vanishes as before when the look's pictures are not baked yet, or the kill is out of view", () => {
     const { fs } = scene();
     const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
