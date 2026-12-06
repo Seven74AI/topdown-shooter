@@ -148,8 +148,8 @@ export class FxView {
   ) {
     this.atlasReady = fxAtlasReady(scene, GUNFIRE_FAMILY);
     // Story 9.23 (RR2-N1): a nameless kill in a fire that a same-frame blast burst gets the blood its kill event held back
-    zombies.deaths.fireBlast = (id, x, y, dx, dy) => {
-      if (this.photo) this.photo.blastKilled(id, x, y, dx, dy, this.world);
+    zombies.deaths.fireBlast = (id, x, y, dx, dy, r) => {
+      if (this.photo) this.photo.blastKilled(id, x, y, r, dx, dy);
       else this.splat(x, y);
     };
   }

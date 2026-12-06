@@ -81,9 +81,11 @@ describe("five-wave bot sim (Story 3.10: 2/3/4 bots, shopping and building, seed
         `[five-wave sim] GDD target cut to 5 waves: earned ≈ 650–790 per player\n${lines.join("\n")}\n${summary.join("\n")}`,
       );
     }
-    const parts = steps();
+    let parts: Generator<void, void, void> | null = null;
     it.each(Array.from({ length: 3 }, (_, i) => i + 1))("part %i of 3", (part) => {
-      expect(parts.next().done, "the run reached this part's end (and no further)").toBe(part === 3);
+      if (part === 1) parts = steps();
+      expect(parts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
+      expect((parts as Generator<void, void, void>).next().done, "the run reached this part's end (and no further)").toBe(part === 3);
     }, 120_000);
   });
 });
@@ -206,9 +208,11 @@ describe("six-wave bot sim with the Brute (Story 5.7, brief lines 9 and 15)", ()
     expect(killed).toBeGreaterThan(0);
     expect(pay).toBeGreaterThanOrEqual(12 * killed); // each Brute kill paid: 25 (+ assists) by a player, 50 % to a turret's owner (D6)
   }
-  const bruteParts = bruteRuns();
+  let bruteParts: Generator<void, void, void> | null = null;
   it.each(Array.from({ length: 7 }, (_, i) => i + 1))("every run ends; a Brute spawned in wave 5 (and 6), was killed, and its kill was paid (25 + assists): part %i of 7", (part) => {
-    expect(bruteParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 7);
+    if (part === 1) bruteParts = bruteRuns();
+    expect(bruteParts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
+    expect((bruteParts as Generator<void, void, void>).next().done, "the runs reached this part's end (and no further)").toBe(part === 7);
   }, 120_000);
 });
 
@@ -238,9 +242,11 @@ describe("bot sim with the Fire Axe and the Chainsaw (Story 5.2, brief lines 9 a
     }
     (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[five-wave sim 5.2]\n${lines.join("\n")}`);
   }
-  const meleeParts = meleeRuns();
+  let meleeParts: Generator<void, void, void> | null = null;
   it.each(Array.from({ length: 5 }, (_, i) => i + 1))("bots that buy them still run to Results (waves ended), and both really kill: part %i of 5", (part) => {
-    expect(meleeParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 5);
+    if (part === 1) meleeParts = meleeRuns();
+    expect(meleeParts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
+    expect((meleeParts as Generator<void, void, void>).next().done, "the runs reached this part's end (and no further)").toBe(part === 5);
   }, 120_000);
 });
 
@@ -298,9 +304,11 @@ describe("six-wave bot sim with the Grenade Launcher (Story 5.5, brief lines 9 a
     expect(explosionCounters.happened).toBeGreaterThan(0); // liveness: ≥ 1 explosion
     expect(kills).toBeGreaterThan(0);
   }
-  const launcherParts = launcherRuns();
+  let launcherParts: Generator<void, void, void> | null = null;
   it.each(Array.from({ length: 5 }, (_, i) => i + 1))("bots that buy it still run to Results (waves ended), its rounds really burst and kill; self- and friendly damage logged: part %i of 5", (part) => {
-    expect(launcherParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 5);
+    if (part === 1) launcherParts = launcherRuns();
+    expect(launcherParts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
+    expect((launcherParts as Generator<void, void, void>).next().done, "the runs reached this part's end (and no further)").toBe(part === 5);
   }, 120_000);
 });
 
@@ -418,7 +426,7 @@ describe("six-wave bot sim with consumables (Story 5.12, brief lines 9 and 15)",
   let consumableParts: Generator<void, void, void> | null = null;
   it.each(Array.from({ length: 7 }, (_, i) => i + 1))("every run ends (waves ended, never the tick limit) and each type was really used (heal / blast kill / molotov burn): part %i of 7", (part) => {
     if (part === 1) consumableParts = consumableRuns();
-    expect(consumableParts, "part 1 ran").not.toBeNull();
+    expect(consumableParts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
     expect((consumableParts as Generator<void, void, void>).next().done, "the runs reached this part's end (and no further)").toBe(part === 7);
   }, 120_000);
 });

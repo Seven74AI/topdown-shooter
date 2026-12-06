@@ -67,9 +67,11 @@ describe("Story 7.12: the bag in a real run", () => {
       if (seed !== LIVENESS_SEEDS[LIVENESS_SEEDS.length - 1]) yield; // E8-A8: one test part ends here
     }
   }
-  const livenessParts = liveness();
+  let livenessParts: Generator<void, void, void> | null = null;
   it.each([1, 2])("liveness: a forced plan drops the bag at the planned kill of wave 3 and a bot takes it: part %i of 2", (part) => {
-    expect(livenessParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 2);
+    if (part === 1) livenessParts = liveness();
+    expect(livenessParts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
+    expect((livenessParts as Generator<void, void, void>).next().done, "the runs reached this part's end (and no further)").toBe(part === 2);
   }, 120_000);
 
   function* sameFight(): Generator<void, void, void> {
@@ -101,8 +103,10 @@ describe("Story 7.12: the bag in a real run", () => {
     expect(never.state).toBe(LOOT_BAG.GONE); // …and the other really let it expire
     expect(taken.digest).toBe(never.digest);
   }
-  const fightParts = sameFight();
+  let fightParts: Generator<void, void, void> | null = null;
   it.each([1, 2])("B7: the bag changes nothing in the fight (taken at once vs never taken → the same World but `loot`): part %i of 2", (part) => {
-    expect(fightParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 2);
+    if (part === 1) fightParts = sameFight();
+    expect(fightParts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
+    expect((fightParts as Generator<void, void, void>).next().done, "the runs reached this part's end (and no further)").toBe(part === 2);
   }, 120_000);
 });

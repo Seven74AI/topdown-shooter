@@ -48,7 +48,8 @@ Each item ends as **fixed** (code + test + measurement), **measured and closed**
 - [x] 6. Slow-4G download (AC 6): **fixed** + measured
 - [x] 7. timings.json (AC 7): **done**
 - [x] 8. Sims split (AC 8): **done** (the deferred item is closed; the audio session updates deferred-work)
-- [ ] gate:fast, test:changed, PR, CI green
+- [x] gate:fast, test:changed, PR, CI green
+- [x] Review fixes (M1, L1, L2, L3, N2, N3)
 
 ## Dev Notes
 
@@ -132,7 +133,6 @@ once a second per download).
 - `packages/shared/src/economy/fiveWaveSim.test.ts`, `packages/shared/src/economy/endlessSim.test.ts`,
   `packages/shared/src/loot/lootRunSim.test.ts` (item 8)
 - `docs/art/9-23/**` (README, stills 330–331, probes), `_bmad-output/implementation-artifacts/deferred-work.md`, this file
-
 ## Senior Developer Review (AI)
 
 **Reviewer:** fresh cloud session (gds-code-review, three layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor),
@@ -231,3 +231,43 @@ view knows `d.type`; passing it would be exact.
   kept in deferred-work); 7: `timings.json` refreshed (valid JSON, 721 files).
 - **Not verified here:** a real phone GPU (none); M1 and L1/L2 in a browser (reasoned from Phaser's source, unit-level
   scenarios given above).
+
+### Review fixes (builder, 2026-12-06)
+
+| Finding | Commit | Fix | Proof |
+| --- | --- | --- | --- |
+| M1 | edac7c2 | `endDownload` tells the loader (`onError`) only while the file's request is in flight (`state === FILE_LOADING`, Phaser 4's 11). Past its download (loaded / decoding / complete) the watch only fails it, and the late-image handler drops a late landing. | `downloadWatch.test.ts` "review M1" (states 12 / 14 / 17: not told; 11: told once), failing before the fix |
+| L1 | edac7c2 | The watch wraps the file's `onProgress` (Phaser binds it to the XHR at each `load`) and reads every event's `loaded`, `lengthComputable` or not; Phaser's handler still runs. | "review L1": 90 s of chunked progress not failed, then a stall fails it; failing before the fix |
+| L2 | edac7c2 | `downloadFailed` treats fewer bytes than before as a new attempt (`attemptMs`, used by the first-byte rule); the watch also wraps `load` so a retry reads as 0 bytes at once (Phaser keeps the old `bytesLoaded` until new bytes come). | "review L2" (pure, and through a wrapped `load` + `onProgress`): a slower retry under the old high-water mark isn't failed; a stalled retry still is |
+| L3 | 125d80e | `roundedTexSelect` also rounds `GetTexRes`'s `if (texId == float(i))` → `abs(texId - float(i)) < 0.5` (tag `TEXRES`). | `tools/checks/texSelectFix.test.ts` "review L3" on Phaser's own `MakeGetTexRes` |
+| N2 | 72feb5f | Every split sim (fiveWaveSim ×5, endlessSim, lootRunSim ×2) makes its run in part 1. A part run alone fails with "run every part, in order: each part resumes the run part 1 started …". | probe: `-t "liveness.*part 2 of 2"` → that message; the three files 58/58 |
+| N3 | c150a70 | `fireBlast` passes the entry's own radius (`r[e]`, from `d.radiusM` at the kill); `GunfireFx.blastKilled(id, x, y, radiusM, dx, dy)`. | `zombieGore.test.ts` asserts the Walker's 0.35 m |
+| N1 | (main session) | Marked at the done commit. | — |
+
+Browser check after the fixes (release build, Slow 4G, `?solo`, `docs/art/9-23/probes/slow4gDownloads.cjs`): 10 image requests (one each, none aborted), the same landing times (fire 34.1 s), characters baked 43.5–43.9 s, no "did not load" warning and no page error.
+
+### Re-review 1 (narrow, fix commits 125d80e, edac7c2, c150a70, 72feb5f; head 0611eb0), 2026-12-06
+
+**Verdict: APPROVED.** No new finding above nit. Touched tests on the merged tree: 7 files / 105 tests passed
+(downloadWatch, texSelectFix, zombieGore, fxAtlases, fiveWaveSim, endlessSim, lootRunSim).
+
+Exploit attempts:
+- **M1 (state gate):** `FILE_LOADING = 11` matches Phaser 4.2.1 (`loader/const.js:79`). Probe: `endDownload` in
+  `FILE_PROCESSING` (14) and `FILE_PENDING` (10) calls no `onError`; in `FILE_LOADING` exactly once, `retryAttempts` 0.
+  A retry in progress is `FILE_LOADING` again (`File.onError` → `this.load()`, File.js:409), so it is ended and reported
+  once. An abort during decode now just fails the slot; the late image is dropped by the `addtexture` handler. A file
+  ended while still `FILE_PENDING` is not aborted: the loader downloads it later and the late image is dropped (nit:
+  wasted bytes, only after 45 s queued; nothing hangs: the loader's own queue still completes).
+- **L1/L2 wrappers:** `XHRLoader` binds `file.onProgress` / `onLoad` / `onError` at each request (XHRLoader.js:90–93), and
+  both the loader's start (`LoaderPlugin.js:1008`) and the retry call `file.load()`, so the instance wrappers are the
+  ones used. Each watch wraps once (no re-wrap on retry: the retry goes through the same wrapper). Phaser's own handler
+  still runs (`ownProgress.call(this, e)`), so its progress and totals are unchanged. `restore()` runs on settle and on
+  failure; the closures go with it (no leak).
+- **Restart rule gaming:** within an attempt the XHR's `loaded` only grows; a drop happens only at `load()`, and Phaser
+  allows 2 retries. Probe: an endless sawtooth (restart every 10 s) still fails at exactly `maxMs` 240 s (`startMs` is
+  never reset); a stall at 500 B fails at 13 s. A retry whose first attempt had 0 bytes keeps the first attempt's clock
+  (stricter, bounded).
+- **L3:** `GetTexRes-glsl.js:14` writes `if (texId == float(i))` exactly, the only variant in the pinned Phaser; the
+  test pins it (fails on an upgrade that changes it).
+- **N3 / N2:** radius now from the entry (`r`), no world lookup; split sims create their run in part 1 and a part run
+  alone fails with a clear message (diff read).

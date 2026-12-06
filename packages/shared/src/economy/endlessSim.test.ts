@@ -208,7 +208,7 @@ describe("Story 6.12: endless sims", () => {
   let flowParts: Generator<void, void, void> | null = null;
   it.each([1, 2, 3, 4])("(a) flow: Stay until wave 30, 20 endless waves, Behemoths every 5th, ≤ 6 Brutes alive, flat sizes, Extract at 30: part %i of 4", (part) => {
     if (part === 1) flowParts = flow();
-    expect(flowParts, "part 1 ran").not.toBeNull();
+    expect(flowParts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
     expect((flowParts as Generator<void, void, void>).next().done, "the run reached this part's end (and no further)").toBe(part === 4);
   }, 120_000);
 
