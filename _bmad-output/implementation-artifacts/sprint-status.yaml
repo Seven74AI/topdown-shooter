@@ -208,7 +208,7 @@ development_status:
   epic-8-retrospective: done  # 2026-11-26, headless; epic-8-retro-2026-11-26.md, actions E8-A1–A10
 
   # Epic 9: Dead City art and audio
-  epic-9: done  # PHOTOREAL (correct-course 2026-11-26): 9.1–9.10 re-based on the 9.11–9.14 pipeline; docs/art/photoreal-decisions.md
+  epic-9: in-progress  # reopened 2026-12-06 for 9.23 art tidy-up (designer pick A); PHOTOREAL (correct-course 2026-11-26): 9.1–9.10 re-based on the 9.11–9.14 pipeline; docs/art/photoreal-decisions.md
   9-1-art-and-audio-asset-spec: done  # 2026-12-05: art half docs/art/asset-spec.md (art session), audio half docs/audio/audio-spec.md (audio session; 9.9 / 9.10b / 9.10c append their credits as they land)
   9-2-downtown-in-five-decay-states: done  # 2026-12-05: PR #71 merged e4f7b11 (review + 2 narrow re-reviews + main-session check)
   9-3-survivor-animations: done  # 2026-12-05: PR #69 merged 80dda33 (review + 2 narrow re-reviews + main-session check)
@@ -242,6 +242,7 @@ development_status:
   9-20-photoreal-event-smoke-dust-and-rain: done  # 2026-11-28: EV-R RD-G PD-G RN-G; after 9.6
   9-21-photoreal-boss-warnings-and-ground-damage: done  # 2026-11-28: SD-A TH-R CL-A CR-R P1-G GD-R BD-R; after 9.6
   9-22-status-icons: done  # 2026-11-28: ST-A NEW FEATURE (statuses from the sim); model may start before 9.6; full review
+  9-23-art-tidy-up: in-progress  # 2026-12-06 designer pick A: clear the art main session's deferred-work items before game nights (Brute edge cut, stage-4 upload frame, canvas-renderer bake diff, online gore leftovers, pose-alloc CI cause, Slow-4G double download, timings.json refresh); builder session story-9-23
   epic-9-retrospective: optional
 
   # Epic 10: Performance and polish
