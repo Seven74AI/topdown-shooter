@@ -67,6 +67,17 @@ describe("Story 9.23 item 1: sprites pick their texture unit by rounding", () =>
     expect(installRoundedTexSelect(undefined)).toBe(false);
   });
 
+  it("review L3: rounds the texture-resolution lookup too (TileSprite frames, smoothPixelArt, lighting)", () => {
+    const MakeGetTexRes = phaserSrc(`${PHASER_WEBGL}/shaders/additionMakers/MakeGetTexRes.js`) as () => { name: string; additions: { fragmentHeader: string } };
+    const res = MakeGetTexRes();
+    expect(res.additions.fragmentHeader).toContain("if (texId == float(i))"); // the pinned Phaser's exact test
+    const r = roundedAddition(res);
+    expect(r).not.toBe(res);
+    expect(r.additions.fragmentHeader).not.toMatch(/texId ==/);
+    expect(r.additions.fragmentHeader).toContain("if (abs(texId - float(i)) < 0.5)");
+    expect(res.additions.fragmentHeader).toContain("if (texId == float(i))"); // the original is not mutated
+  });
+
   it("the pinned Phaser's ProgramManager (Phaser.Renderer.WebGL.ProgramManager) has the two methods main.ts wraps", () => {
     const proto = (phaserSrc(`${PHASER_WEBGL}/ProgramManager.js`) as { prototype: { addAddition?: unknown; replaceAddition?: unknown } }).prototype;
     expect(typeof proto?.addAddition).toBe("function");

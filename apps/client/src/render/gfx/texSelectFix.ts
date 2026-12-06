@@ -14,13 +14,21 @@
  * GPU are unchanged.
  */
 
-/** The texture chain's exact tests, as Phaser 4.2.1 writes them. */
+/** The texture chain's exact tests, as Phaser 4.2.1 writes them (`GetTexture-glsl.js`). */
 const FIRST_EXACT = "if (outTexDatum == 0.0)";
 const CASE_EXACT = "else if (outTexDatum == float(INDEX))";
+/**
+ * Review L3: the texture-resolution lookup's exact test (`GetTexRes-glsl.js`, tag `TEXRES`: used by TileSprite frames,
+ * `smoothPixelArt` and lighting, none of which the game uses yet; a miss gives a zero resolution).
+ */
+const RES_EXACT = "if (texId == float(i))";
 
-/** `header` with the texture chain's exact tests replaced by nearest-unit tests (unchanged if it has none). Pure. */
+/** `header` with the texture chain's and the resolution lookup's exact tests replaced by nearest-unit tests. Pure. */
 export function roundedTexSelect(header: string): string {
-  return header.replace(FIRST_EXACT, "if (outTexDatum < 0.5)").replace(CASE_EXACT, "else if (outTexDatum < float(INDEX) + 0.5)");
+  return header
+    .replace(FIRST_EXACT, "if (outTexDatum < 0.5)")
+    .replace(CASE_EXACT, "else if (outTexDatum < float(INDEX) + 0.5)")
+    .replace(RES_EXACT, "if (abs(texId - float(i)) < 0.5)");
 }
 
 interface AdditionLike {
@@ -30,7 +38,7 @@ interface AdditionLike {
 /** A shader addition with the rounded chain (the same object when it has nothing to round; a copy otherwise). */
 export function roundedAddition<T extends AdditionLike>(a: T): T {
   const head = a?.additions?.fragmentHeader;
-  if (typeof head !== "string" || !head.includes(FIRST_EXACT)) return a;
+  if (typeof head !== "string" || (!head.includes(FIRST_EXACT) && !head.includes(RES_EXACT))) return a;
   return { ...a, additions: { ...a.additions, fragmentHeader: roundedTexSelect(head) } };
 }
 
