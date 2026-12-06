@@ -20,6 +20,7 @@ import { HudScene } from "./scenes/HudScene";
 import { App } from "./ui/App";
 import { installPerfProbe } from "./debug/perfProbe";
 import { installGraphicsGuard } from "./render/gfx/graphicsGuard";
+import { installRoundedTexSelect } from "./render/gfx/texSelectFix";
 import { gfxStatus } from "./render/gfx/gfxStatus";
 import { textureRegistry } from "./render/gfx/textureRegistry";
 import { urlOptions } from "./debug/urlOptions";
@@ -68,6 +69,9 @@ const deviceSize = (): [number, number] => resolutionDeviceSize(...viewport());
 const ACTIVE_TOUCH_POINTERS = 3;
 
 const [width, height] = deviceSize();
+
+// Story 9.23 (item 1): sprites pick their texture unit by rounding, not an exact float test (before any shader compiles)
+installRoundedTexSelect(Phaser.Renderer?.WebGL?.ProgramManager?.prototype as Parameters<typeof installRoundedTexSelect>[0]);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

@@ -181,6 +181,21 @@ describe("Story 9.5: the gore in the death view", () => {
     expect(dv.kindOf(2)).toBe("fire");
   });
 
+  it("Story 9.23 (RR2-N1): the blast that wins over the fire gives back the kill's blood (the kill event held it back), once, before its gore blood", () => {
+    const fs = scene();
+    const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+    const calls: string[] = [];
+    dv.fireBlast = (slot, x, y, dx, dy) => calls.push(`pool ${slot} ${x},${y} ${Math.sign(dx)},${Math.sign(Math.round(dy * 1e6))}`);
+    dv.goreBlood = (_x, _y, _dx, _dy, k) => calls.push(`gore ${k}`);
+    dv.start(1, kill("walker", "", { inFire: true }), 1000); // a grenade in a molotov zone: bursts
+    dv.start(2, kill("walker", "", { inFire: true, x: 40, y: 10 }), 1000); // the molotov zone alone: burnt, no blood
+    dv.start(3, kill("walker", "", { x: 22, y: 16 }), 1000); // a blast kill outside any fire: its blood came with the kill event
+    dv.start(4, kill("walker", "", { burning: true, x: 21, y: 16 }), 1000); // burning: the fire wins (unchanged)
+    dv.explosion(21.5, 16, 2.5);
+    for (let t = 16; t < 400; t += 16) dv.update(1000 + t);
+    expect(calls).toEqual(["pool 1 20,16 -1,0", "gore blast", "gore blast"]);
+  });
+
   it("review M1: pieces still in the air when the next frame comes after their landing window (a hidden tab, a hitch) land at once", () => {
     const fs = scene();
     const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
