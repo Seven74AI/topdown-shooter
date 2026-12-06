@@ -5,7 +5,7 @@
  "image": "matter.webp",
  "imageSha": "ee5fea470af42b4d",
  "chromium": "158.0.8127.88",
- "sourcesHash": "83dacf4c83784ea9",
+ "sourcesHash": "318e80bb79f009e8",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",
@@ -45,6 +45,7 @@
   "apps/client/src/render/city/weaponArt.ts",
   "apps/client/src/render/city/zombieAnimArt.ts",
   "apps/client/src/render/city/zombieAnimFrames.ts",
+  "apps/client/src/render/downloadWatch.ts",
   "apps/client/src/render/gfx/textureRegistry.ts",
   "docs/art/photoreal-5/src/atlas/matter.atlas.ts",
   "docs/art/photoreal-5/src/fire-gkit.ts",
