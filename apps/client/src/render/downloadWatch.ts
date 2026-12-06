@@ -13,15 +13,31 @@
  * runs on page timers, so it still settles when the Boot scene (whose loader's listeners go with it) is gone.
  */
 
+/** Phaser 4's `Loader.FILE_LOADING`: the file's request is in flight (`File.load` sets it; `onLoad` moves it on). */
+export const FILE_LOADING = 11;
+
+/** What one XHR progress event carries (the part the watch reads). */
+interface ProgressLike {
+  readonly loaded: number;
+  readonly total: number;
+  readonly lengthComputable: boolean;
+}
+
 /** The parts of Phaser's loader `File` the watch reads (Phaser 4 `Loader.File`). */
 export interface DownloadFile {
   readonly key?: string;
+  /** Phaser's file state (`FILE_LOADING` while its request is in flight). */
+  readonly state?: number;
   /** Bytes in so far (−1 before the first progress event; Phaser sets them from the XHR's progress events). */
   readonly bytesLoaded: number;
   readonly bytesTotal: number;
   xhrLoader?: { abort(): void } | null;
   retryAttempts?: number;
   onError?: () => void;
+  /** Phaser's progress handler (bound to the XHR at each `load`, so a wrapper set on the file is the one bound). */
+  onProgress?: (event: ProgressLike) => void;
+  /** Phaser starts (and, from `onError`, retries) the request here. */
+  load?: () => void;
 }
 
 export interface DownloadTimes {
@@ -38,14 +54,17 @@ export const DOWNLOAD_TICK_MS = 1_000;
 
 /** What the watch remembers between looks. */
 export interface DownloadProgress {
+  /** The download's start (the `maxMs` rule). */
   startMs: number;
+  /** This attempt's start (the `firstByteMs` rule; review L2: a retry starts a new attempt). */
+  attemptMs: number;
   bytes: number;
   movedMs: number;
   doneMs: number;
 }
 
 export function newDownloadProgress(nowMs: number): DownloadProgress {
-  return { startMs: nowMs, bytes: -1, movedMs: nowMs, doneMs: -1 };
+  return { startMs: nowMs, attemptMs: nowMs, bytes: -1, movedMs: nowMs, doneMs: -1 };
 }
 
 /**
@@ -53,14 +72,20 @@ export function newDownloadProgress(nowMs: number): DownloadProgress {
  * the rules above. Pure.
  */
 export function downloadFailed(p: DownloadProgress, bytes: number, total: number, nowMs: number, t: DownloadTimes = DOWNLOAD_TIMES): boolean {
-  if (bytes > p.bytes) {
+  if (bytes < p.bytes) {
+    // review L2: fewer bytes than before = Phaser retried the request (it starts again from 0): a new attempt
+    p.bytes = bytes;
+    p.attemptMs = nowMs;
+    p.movedMs = nowMs;
+    p.doneMs = -1;
+  } else if (bytes > p.bytes) {
     p.bytes = bytes;
     p.movedMs = nowMs;
   }
   if (p.doneMs < 0 && total > 0 && p.bytes >= total) p.doneMs = nowMs;
   if (nowMs - p.startMs >= t.maxMs) return true;
   if (p.doneMs >= 0) return nowMs - p.doneMs >= t.decodeMs;
-  if (p.bytes <= 0) return nowMs - p.startMs >= t.firstByteMs;
+  if (p.bytes <= 0) return nowMs - p.attemptMs >= t.firstByteMs;
   return nowMs - p.movedMs >= t.stallMs;
 }
 
@@ -74,10 +99,16 @@ export function loaderFile(load: unknown, key: string): DownloadFile | undefined
   return undefined;
 }
 
-/** Ends `file`'s request without a retry and tells its loader (it reports a load error and moves on). */
+/**
+ * Ends `file`'s request without a retry and, while it is in flight, tells its loader (it reports a load error and
+ * moves on). Review M1: past its download (Phaser counted it loaded and is decoding it) the loader is NOT told again
+ * (`resetXHR` keeps `xhrLoader`, so a second `onError` would report the file twice); the caller just fails it and a
+ * late image is dropped where it lands.
+ */
 export function endDownload(file: DownloadFile | undefined): void {
   if (!file) return;
   file.retryAttempts = 0;
+  if (file.state !== FILE_LOADING) return;
   const xhr = file.xhrLoader;
   try {
     xhr?.abort();
@@ -93,9 +124,40 @@ export function endDownload(file: DownloadFile | undefined): void {
  */
 export function watchDownload(file: DownloadFile | undefined, settled: () => boolean, fail: () => void, t: DownloadTimes = DOWNLOAD_TIMES, now: () => number = () => performance.now()): void {
   const p = newDownloadProgress(now());
+  // review L1: Phaser counts bytes only when the size can be read (`lengthComputable`); the watch reads every progress
+  // event's `loaded` itself (no Content-Length: chunked, a streaming cache miss), through Phaser's own handler. Review
+  // L2: each (re)start of the request is seen too (Phaser keeps the last attempt's `bytesLoaded` until new bytes come).
+  const seen = { loaded: -1, total: 0 };
+  const ownProgress = file?.onProgress;
+  const ownLoad = file?.load;
+  const reading = !!file && typeof ownProgress === "function";
+  if (file && reading) {
+    file.onProgress = function (this: unknown, e: ProgressLike) {
+      seen.loaded = e.loaded;
+      seen.total = e.lengthComputable ? e.total : 0;
+      return (ownProgress as (e: ProgressLike) => void).call(this, e);
+    };
+    if (typeof ownLoad === "function") {
+      file.load = function (this: unknown) {
+        seen.loaded = 0; // a new attempt starts from nothing
+        return ownLoad.call(this);
+      };
+    }
+  }
+  const restore = (): void => {
+    if (!file || !reading) return;
+    file.onProgress = ownProgress;
+    if (typeof ownLoad === "function") file.load = ownLoad;
+  };
   const look = (): void => {
-    if (settled()) return;
-    if (downloadFailed(p, file ? file.bytesLoaded : -1, file ? file.bytesTotal : 0, now(), t)) {
+    if (settled()) {
+      restore();
+      return;
+    }
+    const bytes = !file ? -1 : reading ? seen.loaded : file.bytesLoaded;
+    const total = !file ? 0 : Math.max(file.bytesTotal, seen.total);
+    if (downloadFailed(p, bytes, total, now(), t)) {
+      restore();
       endDownload(file);
       fail();
       return;
