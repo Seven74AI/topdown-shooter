@@ -93,7 +93,10 @@ const heapMb = (): number => {
 };
 
 describe("Story 6.12: endless sims", () => {
-  it("(a) flow: Stay until wave 30, 20 endless waves, Behemoths every 5th, ≤ 6 Brutes alive, flat sizes, Extract at 30", () => {
+  // Story 9.23 (item 8, E8-A8): was 12 s on a CI shard and 37 s on a slow one; the run is a generator that yields at the
+  // first tick of waves 16, 21 and 26, and four parts resume it (same run and checks; the last part asserts).
+  const FLOW_PART_WAVES = new Set([16, 21, 26]);
+  function* flow(): Generator<void, void, void> {
     const { world, ids } = makeWorld(4, 1, true);
     const bossWaves: number[] = [];
     const bossHp: number[] = [];
@@ -136,6 +139,7 @@ describe("Story 6.12: endless sims", () => {
           lightRebuilds0 = world.lights.rebuilds;
         }
         if (world.waves.number === 30) at30 = sizes(world);
+        if (FLOW_PART_WAVES.has(world.waves.number)) yield; // E8-A8: one test part ends here (before this tick's step)
       }
       if (phase === "build") for (const id of ids) setBuildReady(world, id, true);
       if (phase === "vote" && lastPhase !== "vote") for (const id of ids) castVote(world, id, world.waves.number < 30 ? "stay" : "extract");
@@ -200,7 +204,13 @@ describe("Story 6.12: endless sims", () => {
       expect(l99).toBeLessThanOrEqual(e99 * 1.5 + 0.2); // flat tick cost (brief 25; timing behind PERF_ASSERT, load < 1)
       expect(heap30 - heap11).toBeLessThan(20); // flat memory (GC timing)
     }
-  }, 300_000);
+  }
+  let flowParts: Generator<void, void, void> | null = null;
+  it.each([1, 2, 3, 4])("(a) flow: Stay until wave 30, 20 endless waves, Behemoths every 5th, ≤ 6 Brutes alive, flat sizes, Extract at 30: part %i of 4", (part) => {
+    if (part === 1) flowParts = flow();
+    expect(flowParts, "run every part, in order: each part resumes the run part 1 started (a -t filter on one part alone can't run it)").not.toBeNull();
+    expect((flowParts as Generator<void, void, void>).next().done, "the run reached this part's end (and no further)").toBe(part === 4);
+  }, 120_000);
 
   it("(b) wipe: Stay at 10, then the team falls in endless → \"lost\"; earnings before + after the Stay add up", () => {
     const { world, ids } = makeWorld(2, 3, false);

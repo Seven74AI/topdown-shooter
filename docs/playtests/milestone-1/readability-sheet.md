@@ -652,3 +652,9 @@ Player:
 ## 329: what killed these, and which one burned? (Story 9.5: Settings › Gore set to "Blood only")
 ![329](../../art/9-5/readability/329-phone.png)
 ![329 small phone](../../art/9-5/readability/329-small.png)
+
+## 330: what is wrong with the big zombie on the right? (Story 9.23: before the fix)
+![330](../../art/9-23/readability/330-phone-before.png)
+
+## 331: the same moment after the fix: is the big zombie whole? (Story 9.23)
+![331](../../art/9-23/readability/331-phone-after.png)

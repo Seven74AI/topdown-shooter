@@ -133,6 +133,8 @@ export class ZombieDeathView {
   private readonly kind: Uint8Array;
   private readonly gore: Uint8Array;
   private readonly inFire: Uint8Array;
+  /** Story 9.23 (RR2-N1): the zombie slot each entry's kill came from (`fireBlast`). */
+  private readonly slotOf: Int32Array;
   private readonly side: Float32Array;
   private readonly fresh: Uint8Array;
   private readonly weapon: string[];
@@ -174,6 +176,13 @@ export class ZombieDeathView {
   /** Story 9.5: a gore kill's extra blood (`GunfireFx.goreBlood`) and a piece's landing smear (`GunfireFx.smear`). */
   goreBlood: GoreBlood | null = null;
   smear: ((x: number, y: number, rot: number) => void) | null = null;
+  /**
+   * Story 9.23 (RR2-N1): a nameless kill inside a live fire (`inFire`, online) was given no blood at its kill event
+   * (`burnt`), and this frame's explosion reached it: it bursts as a blast, so it gets the kill's base pool and drops
+   * now (zombie slot, place, the blast's push direction, its radius from its type: review N3, not the reused slot).
+   * Called before `goreBlood` (the pool lies under the extra blood).
+   */
+  fireBlast: ((slot: number, x: number, y: number, dx: number, dy: number, radiusM: number) => void) | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -201,6 +210,7 @@ export class ZombieDeathView {
     this.kind = new Uint8Array(cap);
     this.gore = new Uint8Array(cap);
     this.inFire = new Uint8Array(cap);
+    this.slotOf = new Int32Array(cap).fill(-1);
     this.side = new Float32Array(cap).fill(1);
     this.fresh = new Uint8Array(cap);
     this.weapon = new Array<string>(cap).fill("");
@@ -285,6 +295,7 @@ export class ZombieDeathView {
     this.weapon[e] = d.weapon;
     this.gore[e] = d.gore ? 1 : 0;
     this.inFire[e] = d.inFire ? 1 : 0;
+    this.slotOf[e] = slot;
     this.fresh[e] = 1;
     goreBody(d.type, "plain", false, this.bodies[e] as GoreBody);
     for (const sh of LOOK_SHEETS[ti]?.[d.variant] ?? []) needSheet(sh);
@@ -389,6 +400,8 @@ export class ZombieDeathView {
       if (k < 0) continue;
       this.pieces.fly(SHEETS[ti]?.[v]?.[k] as string, FRAMES[ti]?.[v]?.[k] as string, this.picSide(ti, k, r), p, x, y, ux, uy, this.side[e] as number, this.since[e] as number, nowMs, this.smear);
     }
+    // RR2-N1: the fire was thought to cauterise it (no blood at the kill event); the blast won
+    if (kind === "blast" && this.inFire[e] === 1) this.fireBlast?.(this.slotOf[e] as number, x, y, ux, uy, r);
     // the bigger blood of a heavy or explosive kill (with Blood only too); a Bloater bursts in its own bile (BX-G)
     if (type !== "bloater" && (isHeavy(kind) || kind === "blast")) this.goreBlood?.(x, y, ux, uy, kind, r, this.gore[e] === 1);
     if (kind === "fire" && type !== "bloater") {

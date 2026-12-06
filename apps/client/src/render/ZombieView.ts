@@ -888,7 +888,8 @@ export class ZombieView {
    * picture it showed this frame (if it was drawn, the cap allows and its pictures are in). Story 9.5: by `weapon`
    * (GO-*, FD-A; the gore setting read now: GB-A applies without a reload). Returns the kill's kind as known now when its
    * death plays, else null (a burnt kill sheds no blood either way: `burnt`); a nameless kill inside a fire (`fireKill`)
-   * returns "plain" here and becomes "fire" at its first update, unless a same-frame blast wins (deferred RR2-N3).
+   * returns "plain" here and becomes "fire" at its first update, unless a same-frame blast wins (then the blood it was
+   * not given at the kill event comes from `ZombieDeathView.fireBlast`, Story 9.23 RR2-N1).
    */
   killed(id: number, weapon = ""): KillKind | null {
     const img = this.images[id];
@@ -939,7 +940,9 @@ export class ZombieView {
   /**
    * Story 9.5 review L1: online a molotov zone's or a street fire's kill comes with no weapon name, and the record's
    * burning bit is set by the flame weapons only: a nameless kill inside a live fire (`fireAt`: the client's copies of
-   * the zones, null offline where the names are there) burnt. Call before `burnt` / `killed`.
+   * the zones, null offline where the names are there) burnt. Call before `burnt` / `killed`. Accepted difference
+   * (Story 9.5 RR2-N2, kept by 9.23): online, a turret or trap kill (also nameless) of a zombie burning or standing in a
+   * fire therefore shows the burnt death; offline, where the kill has its name, it shows the plain death.
    */
   fireKill(id: number, weapon: string, x: number, y: number, fireAt: ((x: number, y: number, r: number) => boolean) | null): void {
     if (weapon !== "" || fireAt === null || this.burning[id] === 1) return;

@@ -386,6 +386,15 @@ export class GunfireFx {
     }
   }
 
+  /**
+   * Story 9.23 (RR2-N1): the blood `killed` would have laid for zombie slot `id` (radius `radiusM`) at (x, y), thrown
+   * along (dx, dy): a nameless kill in a fire that a same-frame blast burst (`ZombieDeathView.fireBlast`; the kill event
+   * gave it none).
+   */
+  blastKilled(id: number, x: number, y: number, radiusM: number, dx: number, dy: number): void {
+    this.blood(id, x, y, radiusM, dx, dy);
+  }
+
   private radiusOf(id: number, world: Readonly<World> | null): number {
     const z = world?.zombies;
     const t = z && id >= 0 && id < z.type.length ? z.type[id] : undefined;

@@ -68,14 +68,14 @@ class Textures {
 }
 
 function makeScene(textures: Textures) {
-  const queued: { key: string; url: string }[] = [];
+  const queued: { key: string; url: string; cfg: { timeout?: number } | undefined }[] = [];
   const errors: ((f: { key?: string }) => void)[] = [];
   const completes: (() => void)[] = [];
   let starts = 0;
   const scene = {
     textures,
     load: {
-      image: (key: string, url: string) => queued.push({ key, url }),
+      image: (key: string, url: string, cfg?: { timeout?: number }) => queued.push({ key, url, cfg }),
       on: (ev: string, fn: (f: { key?: string }) => void) => {
         if (ev === "loaderror") errors.push(fn);
       },
@@ -136,9 +136,9 @@ describe("Story 9.6: FX atlas loader", () => {
     const f = makeScene(t);
     loadFxAtlases(f.scene);
     expect(f.queued).toEqual([
-      { key: "fx_fire_src", url: "/assets/fire-abc.webp" },
-      { key: "fx_gunfire_src", url: "/assets/gunfire-abc.webp" },
-    ]);
+      { key: "fx_fire_src", url: "/assets/fire-abc.webp", cfg: { responseType: "blob", timeout: 0 } },
+      { key: "fx_gunfire_src", url: "/assets/gunfire-abc.webp", cfg: { responseType: "blob", timeout: 0 } },
+    ]); // Story 9.23: no fixed XHR timeout (Phaser retried a timed-out download from zero: Slow 4G fetched each twice)
     expect(f.starts()).toBe(1);
     expect(fxAtlasState("gunfire")).toBe("loading");
     loadFxAtlases(f.scene); // a Boot restart: nothing queued again
@@ -219,7 +219,7 @@ describe("Story 9.6: FX atlas loader", () => {
       loadFxAtlases(f.scene);
       // a run starts: Boot shuts down; Phaser's LoaderPlugin.shutdown() removes all listeners (no loaderror, no complete)
       vi.advanceTimersByTime(FX_ATLAS_SETTLE_MS - 1);
-      expect(fxAtlasState("gunfire")).toBe("loading"); // the XHR's own timeout ends the request; nothing heard here
+      expect(fxAtlasState("gunfire")).toBe("loading"); // nothing heard, no progress readable (9.23: the watch's first-byte limit)
       vi.advanceTimersByTime(1);
       expect(fxAtlasState("gunfire")).toBe("failed");
       expect(fxAtlasState("fire")).toBe("failed");
