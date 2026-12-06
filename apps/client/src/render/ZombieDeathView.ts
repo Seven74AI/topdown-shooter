@@ -179,9 +179,10 @@ export class ZombieDeathView {
   /**
    * Story 9.23 (RR2-N1): a nameless kill inside a live fire (`inFire`, online) was given no blood at its kill event
    * (`burnt`), and this frame's explosion reached it: it bursts as a blast, so it gets the kill's base pool and drops
-   * now (zombie slot, place, the blast's push direction). Called before `goreBlood` (the pool lies under the extra blood).
+   * now (zombie slot, place, the blast's push direction, its radius from its type: review N3, not the reused slot).
+   * Called before `goreBlood` (the pool lies under the extra blood).
    */
-  fireBlast: ((slot: number, x: number, y: number, dx: number, dy: number) => void) | null = null;
+  fireBlast: ((slot: number, x: number, y: number, dx: number, dy: number, radiusM: number) => void) | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -400,7 +401,7 @@ export class ZombieDeathView {
       this.pieces.fly(SHEETS[ti]?.[v]?.[k] as string, FRAMES[ti]?.[v]?.[k] as string, this.picSide(ti, k, r), p, x, y, ux, uy, this.side[e] as number, this.since[e] as number, nowMs, this.smear);
     }
     // RR2-N1: the fire was thought to cauterise it (no blood at the kill event); the blast won
-    if (kind === "blast" && this.inFire[e] === 1) this.fireBlast?.(this.slotOf[e] as number, x, y, ux, uy);
+    if (kind === "blast" && this.inFire[e] === 1) this.fireBlast?.(this.slotOf[e] as number, x, y, ux, uy, r);
     // the bigger blood of a heavy or explosive kill (with Blood only too); a Bloater bursts in its own bile (BX-G)
     if (type !== "bloater" && (isHeavy(kind) || kind === "blast")) this.goreBlood?.(x, y, ux, uy, kind, r, this.gore[e] === 1);
     if (kind === "fire" && type !== "bloater") {
