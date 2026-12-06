@@ -1,6 +1,6 @@
 # Story 9.23: Art tidy-up
 
-Status: in-progress
+Status: done
 
 <!-- Written 2026-12-06 with gds-create-story from the real code and the deferred-work items marked "Owner: art main
      session" (deferred-work.md › "From Story 9.4", items from 9.2 / 9.3 / 9.4 / 9.5). Designer pick "A" (2026-12-06):
@@ -245,3 +245,33 @@ view knows `d.type`; passing it would be exact.
 | N1 | (main session) | Marked at the done commit. | — |
 
 Browser check after the fixes (release build, Slow 4G, `?solo`, `docs/art/9-23/probes/slow4gDownloads.cjs`): 10 image requests (one each, none aborted), the same landing times (fire 34.1 s), characters baked 43.5–43.9 s, no "did not load" warning and no page error.
+
+### Re-review 1 (narrow, fix commits 125d80e, edac7c2, c150a70, 72feb5f; head 0611eb0), 2026-12-06
+
+**Verdict: APPROVED.** No new finding above nit. Touched tests on the merged tree: 7 files / 105 tests passed
+(downloadWatch, texSelectFix, zombieGore, fxAtlases, fiveWaveSim, endlessSim, lootRunSim).
+
+Exploit attempts:
+- **M1 (state gate):** `FILE_LOADING = 11` matches Phaser 4.2.1 (`loader/const.js:79`). Probe: `endDownload` in
+  `FILE_PROCESSING` (14) and `FILE_PENDING` (10) calls no `onError`; in `FILE_LOADING` exactly once, `retryAttempts` 0.
+  A retry in progress is `FILE_LOADING` again (`File.onError` → `this.load()`, File.js:409), so it is ended and reported
+  once. An abort during decode now just fails the slot; the late image is dropped by the `addtexture` handler. A file
+  ended while still `FILE_PENDING` is not aborted: the loader downloads it later and the late image is dropped (nit:
+  wasted bytes, only after 45 s queued; nothing hangs: the loader's own queue still completes).
+- **L1/L2 wrappers:** `XHRLoader` binds `file.onProgress` / `onLoad` / `onError` at each request (XHRLoader.js:90–93), and
+  both the loader's start (`LoaderPlugin.js:1008`) and the retry call `file.load()`, so the instance wrappers are the
+  ones used. Each watch wraps once (no re-wrap on retry: the retry goes through the same wrapper). Phaser's own handler
+  still runs (`ownProgress.call(this, e)`), so its progress and totals are unchanged. `restore()` runs on settle and on
+  failure; the closures go with it (no leak).
+- **Restart rule gaming:** within an attempt the XHR's `loaded` only grows; a drop happens only at `load()`, and Phaser
+  allows 2 retries. Probe: an endless sawtooth (restart every 10 s) still fails at exactly `maxMs` 240 s (`startMs` is
+  never reset); a stall at 500 B fails at 13 s. A retry whose first attempt had 0 bytes keeps the first attempt's clock
+  (stricter, bounded).
+- **L3:** `GetTexRes-glsl.js:14` writes `if (texId == float(i))` exactly, the only variant in the pinned Phaser; the
+  test pins it (fails on an upgrade that changes it).
+- **N3 / N2:** radius now from the entry (`r`), no world lookup; split sims create their run in part 1 and a part run
+  alone fails with a clear message (diff read).
+
+### Main-session check and merge, 2026-12-06
+
+Re-review 1 approved with one nit (a file ended while still queued is downloaded later and dropped: wasted bytes only, nothing hangs; accepted, no action). N1 done here: the deferred-work "CI margin: whole-run sims" entry is marked resolved. PR #79 merged at head 0611eb0 (CI run 47702155696 green, master unchanged since that run) as merge commit 6c198bc.
