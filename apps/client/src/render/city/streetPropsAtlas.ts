@@ -1,6 +1,7 @@
 import type * as Phaser from "phaser";
 import imageUrl from "./streetProps.webp?url";
 import meta from "./streetProps.json";
+import { DOWNLOAD_TIMES, loaderFile, watchDownload } from "../downloadWatch";
 
 /**
  * Story 9.14 (B1): the street props and vehicles ship as one pre-rendered image (`npm run art:street-props`, which
@@ -11,14 +12,13 @@ import meta from "./streetProps.json";
  * and drops the loader's own texture (one GPU copy, not two). Frame names and sizes are the atlas's (B2).
  */
 export const STREET_PROPS_KEY = "street_props_src";
-/** The download's XHR timeout (a hung request ends as a failure; nothing waits for it). */
-export const STREET_PROPS_TIMEOUT_MS = 12_000;
 /**
- * Story 9.2 review M1 (as `FX_ATLAS_SETTLE_MS`): a download still unsettled this long after it started fails. The Boot
- * scene's loader drops its listeners when a run starts, so a later error would never be heard and the state would stay
- * "loading" for the page (Story 9.14 FU1); the grace after the XHR timeout covers the image's decode.
+ * Story 9.2 review M1 (as `FX_ATLAS_SETTLE_MS`), Story 9.23: the download has no XHR timeout (a fixed one made Slow 4G
+ * download the image twice: the loader retries a timed-out request from zero); `watchDownload` fails it when it stops
+ * moving (`DOWNLOAD_TIMES`). A download whose progress can't be read and that nothing settled fails this long after it
+ * started (the Boot scene's loader drops its listeners when a run starts, Story 9.14 FU1).
  */
-export const STREET_PROPS_SETTLE_MS = STREET_PROPS_TIMEOUT_MS + 8_000;
+export const STREET_PROPS_SETTLE_MS = DOWNLOAD_TIMES.firstByteMs;
 
 export interface StreetPropsFrame {
   readonly x: number;
@@ -70,8 +70,9 @@ export function loadStreetProps(scene: Phaser.Scene, start = true): void {
     if (file.key === STREET_PROPS_KEY) settle(textures, false);
   });
   scene.load.once("complete", () => settle(textures, textures.exists(STREET_PROPS_KEY)));
-  scene.load.image(STREET_PROPS_KEY, imageUrl, { responseType: "blob", timeout: STREET_PROPS_TIMEOUT_MS });
-  setTimeout(() => settle(textures, false), STREET_PROPS_SETTLE_MS); // review M1: settles even when Boot is gone
+  scene.load.image(STREET_PROPS_KEY, imageUrl, { responseType: "blob", timeout: 0 }); // 9.23: no fixed clock (the watch)
+  // review M1: settles even when Boot is gone; 9.23: fails only a download that stopped moving
+  watchDownload(loaderFile(scene.load, STREET_PROPS_KEY), () => state !== "loading", () => settle(textures, false));
   if (start) scene.load.start();
 }
 

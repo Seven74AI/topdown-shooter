@@ -1,6 +1,7 @@
 import type * as Phaser from "phaser";
 import { addGeneratedTexture, isPlaceholderTexture } from "../city/canvasTexture";
 import type { FxFrame } from "./fxKitCore";
+import { DOWNLOAD_TIMES, loaderFile, watchDownload } from "../downloadWatch";
 
 /**
  * Story 9.6 (AC 3, B1, B2): the photoreal effect pictures, rendered offline (`npm run art:fx`, `tools/art/fx.ts`) into
@@ -40,14 +41,13 @@ export interface FxAtlasEntry {
   readonly url: string;
 }
 
-/** The download's XHR timeout (a hung request ends as a failure; nothing waits for it). */
-export const FX_ATLAS_TIMEOUT_MS = 12_000;
 /**
- * Review L1: a download still unsettled this long after it started is failed by the loader's own timer. The Boot
- * scene's loader drops its listeners when Boot shuts down (a run started), so a later error would never be heard; the
- * XHR's own timeout (FX_ATLAS_TIMEOUT_MS) has ended the request by then, and the grace covers the image's decode.
+ * Review L1, Story 9.23: the downloads have no XHR timeout (a fixed 12 s one made Slow 4G download every atlas twice:
+ * the loader retries a timed-out request from zero); `watchDownload` fails one when it stops moving
+ * (`DOWNLOAD_TIMES`), on page timers, so it settles even when the Boot scene (and its loader's listeners) is gone. A
+ * download whose progress can't be read and that nothing settled fails this long after it started.
  */
-export const FX_ATLAS_SETTLE_MS = FX_ATLAS_TIMEOUT_MS + 8_000;
+export const FX_ATLAS_SETTLE_MS = DOWNLOAD_TIMES.firstByteMs;
 /** The atlas texture of a family. */
 export const fxTextureKey = (family: string): string => `fx_${family}`;
 /** The loader's temporary texture of a family's image (removed when the atlas texture is made). */
@@ -136,7 +136,9 @@ export function loadFxAtlases(scene: Phaser.Scene, start = true): void {
       if (slotOf(family).state === "failed") textures.remove(fxSourceKey(family));
       else settle(textures, family, true);
     });
-    scene.load.image(fxSourceKey(family), e.url, { responseType: "blob", timeout: FX_ATLAS_TIMEOUT_MS });
+    scene.load.image(fxSourceKey(family), e.url, { responseType: "blob", timeout: 0 }); // 9.23: no fixed clock (the watch)
+    // review L1: settles even when Boot is gone; 9.23: fails only a download that stopped moving
+    watchDownload(loaderFile(scene.load, fxSourceKey(family)), () => slotOf(family).state !== "loading", () => settle(textures, family, false));
   }
   if (asked.length === 0) return;
   scene.load.on("loaderror", (file: { key?: string }) => {
@@ -145,10 +147,6 @@ export function loadFxAtlases(scene: Phaser.Scene, start = true): void {
   scene.load.once("complete", () => {
     for (const f of asked) settle(textures, f, textures.exists(fxSourceKey(f)));
   });
-  // review L1: settles a failure even when the Boot scene (and its loader's listeners) is gone
-  setTimeout(() => {
-    for (const f of asked) settle(textures, f, false);
-  }, FX_ATLAS_SETTLE_MS);
   if (start) scene.load.start();
 }
 
