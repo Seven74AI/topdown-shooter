@@ -12,7 +12,8 @@ Status: in-progress
 
 As the art main session,
 I want the art leftovers from Stories 9.2–9.5 fixed or closed with evidence,
-so that the friend game nights (10.9) see whole zombies, no wasted downloads on slow phones and no open "flaky" labels.
+so that the friend game nights (10.9) see whole zombies, no wasted downloads on slow phones, no open "flaky" labels and no
+sim near CI's 30 s limit.
 
 ## Acceptance Criteria
 
@@ -33,6 +34,9 @@ Each item ends as **fixed** (code + test + measurement), **measured and closed**
 6. **Slow-4G double download** (9.2): the background images' loader timeout becomes progress-aware, with a test; Slow 4G
    first load and the characters bake re-measured (median of 3 vs master).
 7. **`tools/ci/timings.json`** refreshed from the latest master CI shards' `test-report-*` artifacts (AGENTS §2).
+8. **Whole-run sims under the 30 s limit** (added by the main session 2026-12-06; deferred-work "CI margin: whole-run sims
+   near the 30 s per-test limit"): fiveWaveSim Brute / Grenade Launcher, endlessSim, lootRunSim liveness (33–40 s on a
+   slow runner) split per case (docs/ci.md), each sim's "something actually happened" asserts kept.
 
 ## Tasks / Subtasks
 
@@ -43,6 +47,7 @@ Each item ends as **fixed** (code + test + measurement), **measured and closed**
 - [x] 5. Pose-alloc samples (AC 5): **reproduced on Node 26, cause narrowed, still open (bounded)**
 - [x] 6. Slow-4G download (AC 6): **fixed** + measured
 - [x] 7. timings.json (AC 7): **done**
+- [x] 8. Sims split (AC 8): **done** (the deferred item is closed; the audio session updates deferred-work)
 - [ ] gate:fast, test:changed, PR, CI green
 
 ## Dev Notes
@@ -105,6 +110,12 @@ All evidence and probes: `docs/art/9-23/README.md`, `docs/art/9-23/probes/`. Eac
    Slow 4G, median of 3: image requests 20 → 10; first visit → playable 7.80 → 7.78 s; characters baked 43.6 → 43.9 s
    (`load.cjs`; 43.8 → 43.1 s in the second probe).
 7. **timings.json:** refreshed from master run 47549105481 (721 files).
+8. **Sims split (E8-A8 generator pattern, docs/ci.md):** each long test's body is now a generator that yields after each
+   run (or, for the endless run, at the first tick of waves 16 / 21 / 26). `it.each` parts resume it; the last part
+   makes the old totals asserts, and every part checks the run reached exactly its own end. Same seeds, order and checks.
+   fiveWaveSim: Brute 7 parts, Fire Axe / Chainsaw 5, Grenade Launcher 5, consumables 7 (its three modules load in a
+   `beforeAll`). endlessSim (a): 4 parts. lootRunSim: liveness 2, B7 2. Locally (load 1–2) the slowest part is 6.2 s
+   (CI on master had them at 12–16 s); all pass.
 
 No sim, net, balance or digest change; no new texture; no per-frame allocation (the hook runs once per kill, the watch
 once a second per download).
@@ -118,4 +129,6 @@ once a second per download).
   `apps/client/src/render/city/streetPropsAtlas.ts`, `apps/client/src/render/fx/fxAtlases.ts`,
   `apps/client/src/render/fx/fxAtlases.test.ts`
 - `tools/ci/timings.json`
+- `packages/shared/src/economy/fiveWaveSim.test.ts`, `packages/shared/src/economy/endlessSim.test.ts`,
+  `packages/shared/src/loot/lootRunSim.test.ts` (item 8)
 - `docs/art/9-23/**` (README, stills 330–331, probes), `_bmad-output/implementation-artifacts/deferred-work.md`, this file

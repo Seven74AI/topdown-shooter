@@ -19,8 +19,11 @@ const balance = loadBalance();
 const MAX_TICKS = 8 * 60 * TICK_RATE_HZ; // past wave 3 (each wave ≈ 1–1.5 min + a 30 s build)
 
 describe("Story 7.12: the bag in a real run", () => {
-  it("liveness: a forced plan drops the bag at the planned kill of wave 3 and a bot takes it", () => {
-    for (const seed of [3, 8]) {
+  // Story 9.23 (item 8, E8-A8): each test was 15–16 s on a CI shard and 33 s on a slow one; each is a generator that
+  // yields between its two runs, and two parts resume it (same seeds, order and checks).
+  const LIVENESS_SEEDS = [3, 8] as const;
+  function* liveness(): Generator<void, void, void> {
+    for (const seed of LIVENESS_SEEDS) {
       const kills: { x: number; y: number }[] = [];
       let size = 0;
       let inWave = false;
@@ -61,10 +64,15 @@ describe("Story 7.12: the bag in a real run", () => {
       expect(found, `seed ${seed}: a bot took it`).toEqual({ type: "loot.found", playerId: "p0", wave: 3 });
       expect(w.loot.state).toBe(LOOT_BAG.FOUND);
       expect(w.loot.foundBy).toBe("p0");
+      if (seed !== LIVENESS_SEEDS[LIVENESS_SEEDS.length - 1]) yield; // E8-A8: one test part ends here
     }
-  }, 240_000);
+  }
+  const livenessParts = liveness();
+  it.each([1, 2])("liveness: a forced plan drops the bag at the planned kill of wave 3 and a bot takes it: part %i of 2", (part) => {
+    expect(livenessParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 2);
+  }, 120_000);
 
-  it("B7: the bag changes nothing in the fight (taken at once vs never taken → the same World but `loot`)", () => {
+  function* sameFight(): Generator<void, void, void> {
     const fight = (pickRadiusM: number) => {
       const b = loadBalance(withOverrides(bundledBalanceFiles(), [["loot", "pickRadiusM", pickRadiusM]]));
       let digest = 0;
@@ -87,9 +95,14 @@ describe("Story 7.12: the bag in a real run", () => {
       return { digest, state };
     };
     const taken = fight(5);
+    yield; // E8-A8: one test part ends here
     const never = fight(0.001);
     expect(taken.state).toBe(LOOT_BAG.FOUND); // liveness: one run really took it…
     expect(never.state).toBe(LOOT_BAG.GONE); // …and the other really let it expire
     expect(taken.digest).toBe(never.digest);
-  }, 240_000);
+  }
+  const fightParts = sameFight();
+  it.each([1, 2])("B7: the bag changes nothing in the fight (taken at once vs never taken → the same World but `loot`): part %i of 2", (part) => {
+    expect(fightParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 2);
+  }, 120_000);
 });

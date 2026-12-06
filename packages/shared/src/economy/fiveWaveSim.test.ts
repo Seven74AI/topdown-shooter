@@ -1,5 +1,5 @@
 import { bearTrapCounters, resetBearTrapCounters } from "../buildings/bearTrap";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { bundledBalanceFiles, loadBalance, withOverrides, type BalanceOverride } from "../config/balance";
 import { formatRunLine, runHeadless, type HeadlessRunLog } from "../bots/headlessRun";
 import { spitStats } from "../zombies/spit";
@@ -175,7 +175,9 @@ describe("five-wave bot sim with the Shotgun and the Assault Rifle (Story 5.3, b
 describe("six-wave bot sim with the Brute (Story 5.7, brief lines 9 and 15)", () => {
   // `runWaves` 6 (the run Story 5.8 makes live): waves 5 and 6 each bring one Brute.
   const six = loadBalance(withOverrides(bundledBalanceFiles(), [["waves", "runWaves", 6]]));
-  it("every run ends; a Brute spawned in wave 5 (and 6), was killed, and its kill was paid (25 + assists)", () => {
+    // Story 9.23 (item 8, E8-A8): was 12–16 s on a CI shard and 33–40 s on a slow one; the same runs as a generator that
+    // yields after each run, each part resumes it (same seeds, order and checks; the last part makes the totals asserts).
+  function* bruteRuns(): Generator<void, void, void> {
     const lines: string[] = [];
     let reached5 = 0;
     let killed = 0;
@@ -196,17 +198,24 @@ describe("six-wave bot sim with the Brute (Story 5.7, brief lines 9 and 15)", ()
         killed += r.brutes.killed;
         pay += r.brutes.killPay;
         lines.push(`${formatRunLine(r)} | Brutes spawned in waves ${r.brutes.spawnedInWave.join(",") || "-"}, killed ${r.brutes.killed}, paid ${r.brutes.killPay}`);
+        yield; // E8-A8: one test part ends here
       }
     }
     (globalThis as unknown as { console: { info(m: string): void } }).console.info(`[sim] Story 5.7 six waves:\n${lines.join("\n")}`);
     expect(reached5).toBeGreaterThan(0);
     expect(killed).toBeGreaterThan(0);
     expect(pay).toBeGreaterThanOrEqual(12 * killed); // each Brute kill paid: 25 (+ assists) by a player, 50 % to a turret's owner (D6)
-  }, 600_000);
+  }
+  const bruteParts = bruteRuns();
+  it.each(Array.from({ length: 7 }, (_, i) => i + 1))("every run ends; a Brute spawned in wave 5 (and 6), was killed, and its kill was paid (25 + assists): part %i of 7", (part) => {
+    expect(bruteParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 7);
+  }, 120_000);
 });
 
 describe("bot sim with the Fire Axe and the Chainsaw (Story 5.2, brief lines 9 and 15)", () => {
-  it("bots that buy them still run to Results (waves ended), and both really kill", () => {
+    // Story 9.23 (item 8, E8-A8): was 12–16 s on a CI shard and 33–40 s on a slow one; the same runs as a generator that
+    // yields after each run, each part resumes it (same seeds, order and checks; the last part makes the totals asserts).
+  function* meleeRuns(): Generator<void, void, void> {
     // A test-only shopping list: the bots start with 700 (enough for the Chainsaw at the first build).
     const rich = loadBalance(withOverrides(bundledBalanceFiles(), [...SIX, ["economy", "startingWallet", 700]]));
     const lists: Record<string, readonly string[]> = { fire_axe: ["fire_axe", "wood_barricade"], chainsaw: ["chainsaw", "wood_barricade"] };
@@ -222,12 +231,17 @@ describe("bot sim with the Fire Axe and the Chainsaw (Story 5.2, brief lines 9 a
         kills += r.killsByWeapon[weapon] ?? 0;
         bought += r.purchases.flat().filter((p) => p.startsWith(`${weapon}@`)).length;
         lines.push(`${weapon} seed ${seed}: ${formatRunLine(r)} kills by ${weapon} ${r.killsByWeapon[weapon] ?? 0}`);
+        yield; // E8-A8: one test part ends here
       }
       expect(bought).toBeGreaterThan(0);
       expect(kills).toBeGreaterThan(0); // liveness: the new weapon was used (bot survival is not difficulty evidence)
     }
     (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[five-wave sim 5.2]\n${lines.join("\n")}`);
-  }, 180_000);
+  }
+  const meleeParts = meleeRuns();
+  it.each(Array.from({ length: 5 }, (_, i) => i + 1))("bots that buy them still run to Results (waves ended), and both really kill: part %i of 5", (part) => {
+    expect(meleeParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 5);
+  }, 120_000);
 });
 
 describe("five-wave bot sim with weapon upgrades (Story 5.1, brief lines 9 and 15)", () => {
@@ -256,7 +270,9 @@ describe("five-wave bot sim with weapon upgrades (Story 5.1, brief lines 9 and 1
 });
 
 describe("six-wave bot sim with the Grenade Launcher (Story 5.5, brief lines 9 and 15; AC 8)", () => {
-  it("bots that buy it still run to Results (waves ended), its rounds really burst and kill; self- and friendly damage logged", () => {
+    // Story 9.23 (item 8, E8-A8): was 12–16 s on a CI shard and 33–40 s on a slow one; the same runs as a generator that
+    // yields after each run, each part resumes it (same seeds, order and checks; the last part makes the totals asserts).
+  function* launcherRuns(): Generator<void, void, void> {
     // A test-only shopping list and start money (bots.json stays untouched): 800 buys the launcher at the first build.
     const six = loadBalance(withOverrides(bundledBalanceFiles(), [["waves", "runWaves", 6], ["economy", "startingWallet", 800]]));
     const lines: string[] = [];
@@ -272,6 +288,7 @@ describe("six-wave bot sim with the Grenade Launcher (Story 5.5, brief lines 9 a
         kills += r.killsByWeapon.grenade_launcher ?? 0;
         bought += r.purchases.flat().filter((p) => p.startsWith("grenade_launcher@")).length;
         lines.push(`${players}p seed ${seed}: ${formatRunLine(r)} kills by grenade_launcher ${r.killsByWeapon.grenade_launcher ?? 0}`);
+        yield; // E8-A8: one test part ends here
       }
     }
     (globalThis as unknown as { console: { info(msg: string): void } }).console.info(
@@ -280,7 +297,11 @@ describe("six-wave bot sim with the Grenade Launcher (Story 5.5, brief lines 9 a
     expect(bought).toBeGreaterThan(0);
     expect(explosionCounters.happened).toBeGreaterThan(0); // liveness: ≥ 1 explosion
     expect(kills).toBeGreaterThan(0);
-  }, 600_000);
+  }
+  const launcherParts = launcherRuns();
+  it.each(Array.from({ length: 5 }, (_, i) => i + 1))("bots that buy it still run to Results (waves ended), its rounds really burst and kill; self- and friendly damage logged: part %i of 5", (part) => {
+    expect(launcherParts.next().done, "the runs reached this part's end (and no further)").toBe(part === 5);
+  }, 120_000);
 });
 
 describe("six-wave bot sim with Bloaters (Story 5.8, brief lines 9 and 15)", () => {
@@ -357,10 +378,15 @@ describe("six-wave bot sim with consumables (Story 5.12, brief lines 9 and 15)",
   // Bots shop one consumable type per run (one slot: a second type would replace the first) and use
   // it by `botPolicy`'s rule (medkit below 40 % HP, a throw at ≥ 5 zombies in its radius).
   const rich = loadBalance(withOverrides(bundledBalanceFiles(), [...SIX, ["economy", "startingWallet", 300]]));
-  it("every run ends (waves ended, never the tick limit) and each type was really used (heal / blast kill / molotov burn)", async () => {
-    const { consumableCounters } = await import("../combat/consumables");
-    const { grenadeCounters } = await import("../combat/grenades");
-    const { molotovStats } = await import("../hazards/molotov");
+  // Story 9.23 (item 8, E8-A8): was 13 s on a CI shard; the same runs as a generator that yields after each run, each
+  // part resumes it (same items, seeds, order and checks).
+  type Mods = [typeof import("../combat/consumables"), typeof import("../combat/grenades"), typeof import("../hazards/molotov")];
+  let mods: Mods | null = null;
+  beforeAll(async () => {
+    mods = await Promise.all([import("../combat/consumables"), import("../combat/grenades"), import("../hazards/molotov")]);
+  });
+  function* consumableRuns(): Generator<void, void, void> {
+    const [{ consumableCounters }, { grenadeCounters }, { molotovStats }] = mods as Mods;
     const lines: string[] = [];
     for (const item of ["medkit", "grenades", "molotovs"] as const) {
       const heals0 = consumableCounters.heals;
@@ -374,6 +400,7 @@ describe("six-wave bot sim with consumables (Story 5.12, brief lines 9 and 15)",
         expect((r.ending === "extracted") !== r.wiped).toBe(true);
         expect(r.wavesCleared).toBeGreaterThanOrEqual(1);
         lines.push(`${item} seed ${seed}: ${formatRunLine(r)}`);
+        yield; // E8-A8: one test part ends here
       }
       if (item === "medkit") expect(consumableCounters.heals - heals0).toBeGreaterThanOrEqual(1);
       if (item === "grenades") {
@@ -387,5 +414,11 @@ describe("six-wave bot sim with consumables (Story 5.12, brief lines 9 and 15)",
       lines.push(`${item}: heals ${consumableCounters.heals - heals0}, hand blasts ${grenadeCounters.handBlasts - blasts0}, molotovs ${molotovStats.ignited - ign0} (burns ${molotovStats.zombieHits - hits0})`);
     }
     (globalThis as unknown as { console: { info(msg: string): void } }).console.info(lines.join("\n"));
-  }, 240_000);
+  }
+  let consumableParts: Generator<void, void, void> | null = null;
+  it.each(Array.from({ length: 7 }, (_, i) => i + 1))("every run ends (waves ended, never the tick limit) and each type was really used (heal / blast kill / molotov burn): part %i of 7", (part) => {
+    if (part === 1) consumableParts = consumableRuns();
+    expect(consumableParts, "part 1 ran").not.toBeNull();
+    expect((consumableParts as Generator<void, void, void>).next().done, "the runs reached this part's end (and no further)").toBe(part === 7);
+  }, 120_000);
 });
