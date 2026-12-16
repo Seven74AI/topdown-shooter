@@ -5,10 +5,12 @@
  *   inserted or changed (one per account and asset);
  * - `POST /account/feedback/all` `{ deviceToken? }` → `{ rows }`: every answer with its friend's name, admin only.
  *
- * Identity exactly like `/saved-runs` (8.6-B2, NR-2): the `__Host-tdg` cookie names the device, else the body's
+ * Identity like `/saved-runs` (8.6-B2, NR-2): the `__Host-tdg` cookie names the device, else the body's
  * `localStorage` copy of the device token; the device row names the account (never an id from the client). Only an
  * account with a username answers (a guest gets 403 `sign_in_required`); `/all` needs the admin mark (`npm run admin`,
- * 10.11) and answers 403 `forbidden` to everyone else. A foreign `Origin` is refused (403) on all three.
+ * 10.11) and answers 403 `forbidden` to everyone else. Review N2: stricter than `/saved-runs` on the Origin: with
+ * `PUBLIC_ORIGIN` set, a foreign OR missing `Origin` is refused (403) on all three, like `/account/report` (a browser
+ * always sends it on these POSTs).
  *
  * Errors: 400 `invalid_body` (schema; a body over 2 KB), 401 `no_account` (no or unknown device), 403, 413 (Content-Length
  * over 2 KB), 429 `rate_limited` (120 / min per IP on every route; 60 answers / min per account) or `too_many_answers`
