@@ -182,3 +182,27 @@ All 34 task-line / B-code / merge-note claims checked by the Acceptance Auditor 
 - [x] **N2** `311502c`: route doc wording (stricter Origin check than `/saved-runs`, like `/account/report`).
 - L2: accepted as documented (soft cap), no change.
 - [x] **D1 / B9 = c** (designer 2026-12-16): the Menus group of screenshots, see B9 above.
+
+### Re-review round 1 (narrow, fresh agent, 2026-12-16)
+
+**Scope:** fix commits only: 6f707b3, 32d6268, 4271846, 198ae42, 8325ccf, 0279512, e856dfb, 3f7ab0f, 311502c, a964fac, on `rereview-10-13` = `story-10-13` @ 01c3bbc (already contains origin/master @ 66cbed7). **Outcome: no medium or high; 2 low, 2 nits.** M1, M2, L1, L3, L4, L6, L9 fixes hold.
+
+**What ran**
+- Touched tests (3 workers): `apps/client/src/feedback/*` (incl. `saver.test.ts`, `api.test.ts`), `feedbackRepo.test.ts`, `feedbackRoute.test.ts`, `packages/shared/src/net/*`, `feedbackMenus.test.ts`, `feedbackDomLayout.test.ts` (real Chromium, all 5 cases ran, none skipped): 21 files, 128/128 pass.
+- **Saver exploit probe** (scratch test, not committed): 3,000 seeded random sequences of taps / typing / blur / timer advances / ok-or-failed replies. Invariants held on every seed: never more than one request in flight; after draining, `confirmed` equals the server's last stored answer; `saved` ⇒ `want == confirmed`; with no failure, the server ends on the last tapped verdict and the last typed comment. Targeted probes for a failed reply while a comment timer is pending: no stale send.
+- **B9 bundle identity** (E8-A3, probe): `npm run build` on origin/master and on this branch, sha256 of every `dist/` file. Every game file (`index.html`, `main-*`, `vendor-phaser-CVN2MgQy.js`, every chunk) is **byte-identical**; the differences are `gallery-*`/`gallery.html` (collect.ts, as before), the feedback files, the second Phaser (L5, accepted) and 21 `*.webp`. The only file that references a `.webp` is `feedback-*.js`.
+- `npx eslint tools/feedback/shootMenus.mjs tools/checks/feedbackMenus.test.ts apps/client/src/feedback`: clean (`tools/**/*.mjs` is linted; the script is not in the Vite inputs).
+- **Screenshots, personal data:** all 21 looked at. Only made-up names (Mo, Lea, Sam), a made-up recovery code (`K7QX-…`), code `KX4P`, seed 4242/777; no real usernames, emails or tokens. The script stubs every `/api` call.
+- Not run: the full gate, real PostgreSQL, the shoot script itself (needs a game run; output checked instead).
+
+**Findings**
+
+**R1-L1 (low) After a failed save, a blur saves the comment under the rolled-back verdict.** `apps/client/src/feedback/saver.ts:54` (`typed`). Card on Keep (confirmed); friend taps Rework with "arms wrong" in the box (iOS: the box keeps focus); the save fails → L1 rolls `want` back to Keep and shows "Couldn't save: tap again"; the friend taps elsewhere → blur → `typed(…, true)` sends `{ keep, "arms wrong" }`, the server stores Keep + the Rework reason, and the status says "Saved". Probed (scratch test: server ends on `{keep, "arms wrong"}`, state `saved`). Visible (Keep is lit) but easy to miss. **Fix:** in `typed()`, while the state is `failed` / `limited` / `signed_out`, don't send (keep the "tap again" status) until a tap; test: fail, then blur → nothing sent.
+
+**R1-L2 (low) With "Not answered yet" ticked, the art arriving hides a card the friend just answered and is typing on.** `apps/client/src/feedback/main.ts:176-183` (`render()` calls `applyFilter()` for every card). Filter ticked, tap Keep on a sound/menu card (it stays, by design), start a comment → `fb-art` → `render()` → `applyFilter()` hides the card mid-typing (focus lost; the saver still saves, so no data loss). This is the M2 case through the filter. **Fix:** `render()` hides only the cards it just built (`c.hidden = todoOnly && answers.has(id)` on new cards + the section check); the full `applyFilter()` stays on the toggle.
+
+**R1-N1 (nit) L3 doc overstates.** `apps/server/src/db/feedbackRepo.ts:39` "made-up ids one account sends can't push the real answers out": true for one account, but ~10 registered accounts answering the SAME 2,000 made-up ids get a per-asset count above a handful of friends and fill the 20,000 rows (same cost as the original L3). The new `truncated` notice makes it visible, which is the real fix. Reword the comment ("one account's made-up ids can't…; several colluding accounts can, and `truncated` shows it").
+
+**R1-N2 (nit)** `apps/client/src/feedback/menus.ts:9` names `menus.test.ts`; the check is `tools/checks/feedbackMenus.test.ts`.
+
+**E8-A3 claims checked:** "one in flight, latest last" (fuzz), "tap cancels the comment timer" (`saver.ts` `tap` → `cancelTimer`; probe), "rolls back" (`post` → `want = confirmed`), "cards built once; filter hide/show" (`main.ts` `cards` Map, `box` change → `applyFilter` only), "a stale load never starts / failed load resets" (`playing?.token !== token` in `.then` and `.catch`), "truncated" (`limit + 1` read, schema field required, summary text), "username beside the name" (both strings), "load read doesn't mint a guest" (`fetchMine` → `makeSession=false`), "16 px" (css), "imported only by the feedback page; game files byte-identical" (build sha256 above), "no real personal data" (images looked at). All verified.
