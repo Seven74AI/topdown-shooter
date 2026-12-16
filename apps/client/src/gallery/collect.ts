@@ -48,18 +48,27 @@ export async function collectAssets(): Promise<Asset[]> {
   return collectSome(() => null);
 }
 
+/** How far the drawing got: `done` of `of` bake steps (the page yields between them). */
+export type CollectProgress = (done: number, of: number) => void;
+
 /**
  * Story 10.13: the same, but only the frames `pick` names (from the list of every frame) are encoded as PNGs (the
  * feedback page shows a few frames per item: encoding all ≈ 2,000 would cost a phone seconds and memory). Returns every
  * frame's info and the picked frames' pictures. The HTML shop's pictures (already data URLs) are always included.
  */
-export async function collectPicked(pick: (frames: readonly FrameInfo[]) => ReadonlySet<string>): Promise<{ frames: FrameInfo[]; urls: Map<string, string> }> {
-  const assets = await collectSome((all) => pick(all));
+export async function collectPicked(pick: (frames: readonly FrameInfo[]) => ReadonlySet<string>, progress?: CollectProgress): Promise<{ frames: FrameInfo[]; urls: Map<string, string> }> {
+  const assets = await collectSome((all) => pick(all), progress);
   return { frames: assets.map(({ id, group, name, w, h }) => ({ id, group, name, w, h })), urls: new Map(assets.filter((a) => a.url !== "").map((a) => [a.id, a.url])) };
 }
 
+/**
+ * Lets the browser breathe between two bake steps: a real pause (≈ 2 frames), so the page paints and its other timers run
+ * (a 0 ms timeout let the next step run first). The order of the steps is unchanged.
+ */
+const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
+
 /** `pick` null = every frame (the gallery). Unpicked frames come back with an empty `url`. */
-async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | null): Promise<Asset[]> {
+async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | null, progress?: CollectProgress): Promise<Asset[]> {
   // the HUD plates paint their labels in the bundled face: wait for it so the export shows the real look
   await Promise.all([document.fonts.load('700 20px Oswald'), document.fonts.load('600 20px Oswald')]).catch(() => undefined);
   return new Promise((resolve, reject) => {
@@ -71,43 +80,73 @@ async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | 
         loadFxAtlases(this, false); // Story 9.6: every photoreal FX atlas found (one per family), cut below like the rest
       }
       create(): void {
+        void this.bake();
+      }
+      private async bake(): Promise<void> {
         try {
-          ensureAtlases(this);
-          for (const family of fxFamilies()) fxAtlasReady(this, family); // Story 9.6: the landed FX atlas images → fx_<family> textures
-          ensureBuildingsAtlas(this, { worker: false }); // baked on the spot below, not in a worker
-          pumpBuildingsAtlas(Infinity, Infinity); // the relit pictures, all of them, before the frames are cut
-          ensureCharacterSheets(this, { worker: false }); // Story 9.13: the relit characters (walk loops, glow, sheen, veins), baked on the spot
-          pumpCharacters(Infinity, Infinity);
-          // Story 9.3: the pose pictures (the shared kit, the default look's base and every family), baked on the spot
-          const poses = new SurvivorPoseTextures(this);
-          poses.setLook("gallery", "", 1);
-          for (const fam of FAMILIES) poses.need("gallery", fam);
-          for (let i = 0; i < 40 && pumpCharacters(Infinity, Infinity); i++);
-          ensureBuildIcons(this);
-          ensureBlastFxAtlas(this);
-          ensureBossTextures(this);
-          ensureBossRelit(this, { worker: false }); // Story 9.15: the relit Behemoth (one look in the sheets: BH1), baked on the spot
-          requestBossLook(0);
-          finishBossRelitNow();
-          pumpDecalBake(this, newDecalBake(), Number.POSITIVE_INFINITY); // Story 9.21 (GD-R): the ground damage family, at once
-          ensureConsumableIcons(this);
-          ensureFireFxAtlas(this);
-          ensureGearIcons(this);
-          ensureThrowFxAtlas(this);
-          ensurePingAtlas(this); // Story 8.7: the four ping icons, their words, the button glyph, the edge arrow tip
-          ensureHudWarnTextures(this);
-          ensureHudPlates(this); // Story 9.7a: the in-play HUD's H1 plates, discs, Ready and the lifted weapon icons
-          ensureHeliAtlas(this);
-          ensureCrewAtlas(this); // Story 9.2 (CR-A): the crew chief, relit on the spot below
-          pumpCrewRelight(Number.POSITIVE_INFINITY);
-          if (this.textures.exists(CITY_MATERIALS_KEY)) {
-            const tex = this.textures.get(CITY_MATERIALS_KEY);
-            for (const [name, f] of Object.entries(CITY_MATERIALS_FRAMES)) tex.add(name, 0, f.x, f.y, f.w, f.h);
+          // the bake, in the game's order, cut into steps of a few seconds at most (a phone's main thread is never blocked
+          // for the whole bake; the feedback page's browser check waits for it step by step, each well inside CI's 30 s)
+          const steps: (() => void)[] = [
+            () => {
+              ensureAtlases(this);
+              for (const family of fxFamilies()) fxAtlasReady(this, family); // Story 9.6: the landed FX atlas images → fx_<family> textures
+            },
+            () => {
+              ensureBuildingsAtlas(this, { worker: false }); // baked on the spot below, not in a worker
+              pumpBuildingsAtlas(Infinity, Infinity); // the relit pictures, all of them, before the frames are cut
+            },
+            () => {
+              ensureCharacterSheets(this, { worker: false }); // Story 9.13: the relit characters (walk loops, glow, sheen, veins), baked on the spot
+              pumpCharacters(Infinity, Infinity);
+            },
+            () => {
+              // Story 9.3: the pose pictures (the shared kit, the default look's base and every family), baked on the spot
+              const poses = new SurvivorPoseTextures(this);
+              poses.setLook("gallery", "", 1);
+              for (const fam of FAMILIES) poses.need("gallery", fam);
+              for (let i = 0; i < 40 && pumpCharacters(Infinity, Infinity); i++);
+            },
+            () => {
+              ensureBuildIcons(this);
+              ensureBlastFxAtlas(this);
+              ensureBossTextures(this);
+            },
+            () => {
+              ensureBossRelit(this, { worker: false }); // Story 9.15: the relit Behemoth (one look in the sheets: BH1), baked on the spot
+              requestBossLook(0);
+              finishBossRelitNow();
+            },
+            () => {
+              pumpDecalBake(this, newDecalBake(), Number.POSITIVE_INFINITY); // Story 9.21 (GD-R): the ground damage family, at once
+              ensureConsumableIcons(this);
+              ensureFireFxAtlas(this);
+              ensureGearIcons(this);
+              ensureThrowFxAtlas(this);
+              ensurePingAtlas(this); // Story 8.7: the four ping icons, their words, the button glyph, the edge arrow tip
+              ensureHudWarnTextures(this);
+              ensureHudPlates(this); // Story 9.7a: the in-play HUD's H1 plates, discs, Ready and the lifted weapon icons
+            },
+            () => {
+              ensureHeliAtlas(this);
+              ensureCrewAtlas(this); // Story 9.2 (CR-A): the crew chief, relit on the spot below
+              pumpCrewRelight(Number.POSITIVE_INFINITY);
+              if (this.textures.exists(CITY_MATERIALS_KEY)) {
+                const tex = this.textures.get(CITY_MATERIALS_KEY);
+                for (const [name, f] of Object.entries(CITY_MATERIALS_FRAMES)) tex.add(name, 0, f.x, f.y, f.w, f.h);
+              }
+              ensureEventTextures(this);
+              ensureLootBagTextures(this, loadBalance().loot.glint.rimAlpha); // Story 7.12: the five loot bags, ring, glint, badge
+              new SurvivorLayerPool(this);
+            },
+          ];
+          progress?.(0, steps.length + 1);
+          for (const [i, step] of steps.entries()) {
+            step();
+            progress?.(i + 1, steps.length + 1);
+            await breathe();
           }
-          ensureEventTextures(this);
-          ensureLootBagTextures(this, loadBalance().loot.glint.rimAlpha); // Story 7.12: the five loot bags, ring, glint, badge
-          new SurvivorLayerPool(this);
           const art = textureAssets(this, pick); // before the game (and its textures) is destroyed below
+          progress?.(steps.length + 1, steps.length + 1);
           void shopAssets().then((shop) => resolve([...art, ...shop]), reject);
         } catch (e) {
           reject(e);
