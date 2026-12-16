@@ -57,6 +57,9 @@ export class CardSaver {
       this.set(comment.trim() ? "needs_verdict" : "idle");
       return;
     }
+    // re-review R1-L1: after a failed save the card waits for a tap (the status says "tap again"); a blur or the
+    // timer never re-sends on its own (a 429 would be retried in a loop, a signed-out card would keep failing)
+    if (this.state === "failed" || this.state === "limited" || this.state === "signed_out") return;
     const next = { verdict: this.want.verdict, comment };
     if (same(next, this.want) && !this.inflight && same(this.want, this.confirmed)) return;
     this.want = next;

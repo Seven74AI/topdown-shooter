@@ -97,3 +97,27 @@ describe("Story 10.13 review M1: per-card saves in order", () => {
     expect(states.at(-1)).toBe("needs_verdict");
   });
 });
+
+describe("Story 10.13 re-review R1-L1: after a failed save, only a tap sends again", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("blur and the comment timer don't re-send after failed / 429; the next tap sends with the comment", async () => {
+    for (const fail of ["failed", "limited", "sign_in"] as const) {
+      const { saver, pending, server } = setup({ verdict: "keep", comment: "" });
+      saver.tap("rework", "a");
+      pending.shift()!.resolve(fail);
+      await flush();
+      saver.typed("a, more", true); // blur
+      saver.typed("a, more and more", false); // typing: timer
+      vi.advanceTimersByTime(5000);
+      expect(pending, fail).toHaveLength(0);
+      saver.tap("rework", "a, more and more");
+      expect(pending.map((p) => p.w)).toEqual([{ verdict: "rework", comment: "a, more and more" }]);
+      pending.shift()!.resolve("ok");
+      await flush();
+      expect(server.at(-1)).toEqual({ verdict: "rework", comment: "a, more and more" });
+      expect(saver.state).toBe("saved");
+    }
+  });
+});
