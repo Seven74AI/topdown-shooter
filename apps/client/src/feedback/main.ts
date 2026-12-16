@@ -4,6 +4,7 @@ import { collectPicked } from "../gallery/collect";
 import { fetchAll, fetchMine, sendAnswer } from "./api";
 import { friendsOf, toCsv, totals, type AdminFilter } from "./admin";
 import { SECTIONS, buildArtCatalog, PREVIEW_FRAMES, type ArtItem, type SectionKey } from "./catalog";
+import { CardSaver, type SaveState } from "./saver";
 import { readyAudio, soundItems, type SoundItem } from "./sounds";
 import "./feedback.css";
 import "@fontsource/oswald/600.css";
@@ -20,6 +21,15 @@ type Item = { id: string; section: SectionKey; title: string; art?: ArtItem; sou
 type Answer = { verdict: FeedbackVerdict; comment: string };
 
 const COMMENT_SAVE_MS = 1200;
+const STATUS_TEXT: Readonly<Record<SaveState, string>> = {
+  idle: "",
+  needs_verdict: "Tap Keep or Rework to save it",
+  saving: "Saving…",
+  saved: "Saved",
+  limited: "Too fast: not saved. Wait a moment, then tap again",
+  signed_out: "Signed out: not saved. Reload the page",
+  failed: "Couldn't save: tap again",
+};
 const app = document.getElementById("app") as HTMLElement;
 const answers = new Map<string, Answer>();
 let items: Item[] = [];
@@ -241,43 +251,24 @@ function card(it: Item, changed: () => void): HTMLElement {
     rework.setAttribute("aria-pressed", String(v === "rework"));
     c.classList.toggle("fb-card--done", v !== undefined);
   };
-  let seq = 0;
-  const save = async (verdict: FeedbackVerdict): Promise<void> => {
-    const mySeq = ++seq;
-    const text = comment.value;
-    answers.set(it.id, { verdict, comment: text.trim() });
-    paint();
-    changed();
-    status.textContent = "Saving…";
-    status.className = "fb-status";
-    const r = await sendAnswer(it.id, verdict, text);
-    if (mySeq !== seq) return; // a newer tap is on its way
-    if (r.kind === "ok") {
-      status.textContent = "Saved";
-      status.className = "fb-status fb-status--ok";
-    } else {
-      status.textContent = r.kind === "limited" ? "Too fast: wait a moment, then tap again" : r.kind === "sign_in" ? "Signed out: reload the page" : "Couldn't save: tap again";
-      status.className = "fb-status fb-status--bad";
-    }
-  };
-  keep.addEventListener("click", () => void save("keep"));
-  rework.addEventListener("click", () => void save("rework"));
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const commentChanged = (now: boolean): void => {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    const v = answers.get(it.id)?.verdict;
-    if (!v) {
-      status.textContent = comment.value.trim() ? "Tap Keep or Rework to save it" : "";
-      status.className = "fb-status";
-      return;
-    }
-    if (comment.value.trim() === answers.get(it.id)?.comment) return;
-    if (now) void save(v);
-    else timer = setTimeout(() => void save(v), COMMENT_SAVE_MS);
-  };
-  comment.addEventListener("input", () => commentChanged(false));
-  comment.addEventListener("blur", () => commentChanged(true));
+  // Review M1 / L1: one request at a time per card, the latest sent last; a failure rolls back to the server's answer
+  const saver = new CardSaver(
+    a,
+    async (w) => (await sendAnswer(it.id, w.verdict, w.comment)).kind,
+    (sv) => {
+      if (sv.want) answers.set(it.id, { verdict: sv.want.verdict, comment: sv.want.comment.trim() });
+      else answers.delete(it.id);
+      paint();
+      changed();
+      status.textContent = STATUS_TEXT[sv.state];
+      status.className = sv.state === "saved" ? "fb-status fb-status--ok" : sv.state === "limited" || sv.state === "signed_out" || sv.state === "failed" ? "fb-status fb-status--bad" : "fb-status";
+    },
+    COMMENT_SAVE_MS,
+  );
+  keep.addEventListener("click", () => saver.tap("keep", comment.value));
+  rework.addEventListener("click", () => saver.tap("rework", comment.value));
+  comment.addEventListener("input", () => saver.typed(comment.value, false));
+  comment.addEventListener("blur", () => saver.typed(comment.value, true));
   row.append(keep, rework);
   c.append(row, comment, status);
   paint();
