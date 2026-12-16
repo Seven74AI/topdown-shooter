@@ -45,7 +45,7 @@ export interface ArtItem {
   readonly preview: readonly string[];
 }
 
-/** Frames shown on a card (the rest open with "All frames"). */
+/** Frames shown on a card (the card says how many the item has; every frame is on the gallery page, B8). */
 export const PREVIEW_FRAMES = 4;
 
 interface Place {
@@ -137,7 +137,7 @@ export function place(group: string, name: string): Place | null {
   if (/^survivorpose_.*_base_\d+$/.test(group)) return { section: "survivors", slug: "body", title: "Survivor: body and poses" };
   if ((m = /^survivorpose_.*?_([a-z_]+?)_\d+$/.exec(group))) return { section: "survivors", slug: `arms_${m[1]}`, title: `Survivor arms: ${humanize(m[1] as string).toLowerCase()}` };
   if (/^survivorpose_kit/.test(group)) return { section: "survivors", slug: "kit", title: "Survivor kit (pouches, tanks, shoes…)" };
-  if ((m = /^survivorlayer_(.+?)(_[a-z])?$/.exec(group))) return { section: "survivors", slug: `layer_${m[1]}`, title: `Survivor: ${humanize(m[1] as string).toLowerCase()}` };
+  if ((m = /^survivorlayer_(.+?)(_[a-z])?$/.exec(group))) return { section: "survivors", slug: `layer_${slugOf(m[1] as string)}`, title: `Survivor: ${humanize(m[1] as string).toLowerCase()}` };
   if (group === "atlas_crew") return { section: "survivors", slug: "crew_chief", title: "Helicopter crew chief" };
   if (group === "event_atlas" && /^event_npc_/.test(name)) return { section: "survivors", slug: "rescue", title: "Survivors to rescue (events)" };
   // --- the Behemoth

@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { feedbackAssetIdSchema } from "@topdown/shared/feedback";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -104,6 +105,7 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
         broken: [...document.querySelectorAll(".fb-well img")].filter((i) => i.complete && i.naturalWidth === 0).length,
         noHScroll: ${noHScroll},
         count: document.querySelector(".fb-count").textContent,
+        allIds: items.map((i) => i.id),
       };
     })()`)) as Record<string, unknown>;
     expect(s.frames as number).toBeGreaterThan(1500); // the gallery drew (≈ 1,969 frames at the time of writing)
@@ -112,6 +114,8 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
     expect(s.art as number).toBeGreaterThan(150);
     expect(s.sounds as number).toBeGreaterThan(80);
     expect(s.other).toEqual([]); // a new texture lands in "Other art": give it a rule in catalog.ts
+    // review L8: every REAL item id is a valid answer key (else every tap on it would be a 400)
+    expect((s.allIds as string[]).filter((id) => !feedbackAssetIdSchema.safeParse(id).success)).toEqual([]);
     expect(s.cards).toBe(s.items);
     expect(s.bare).toEqual([]);
     expect(s.broken).toBe(0);
