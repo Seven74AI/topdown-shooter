@@ -1,6 +1,6 @@
 # Story 10.13: Assets feedback page
 
-Status: review
+Status: done
 
 Branch `story-10-13`. Built 2026-12-16 from the designer's request (epics.md › Story 10.13, option **F2** picked 2026-12-16: the page lives on hordes.sevend.io, uses the game's own accounts, stores answers in the game database, the designer reads them on an admin page). NOT the in-game Report a problem (10.6); its patterns (repo, migration, untrusted text, limits) are reused.
 
@@ -221,3 +221,9 @@ All 34 task-line / B-code / merge-note claims checked by the Acceptance Auditor 
 - **Wording:** both comments now match the code and the file path.
 - **Ran:** `saver.test.ts`, the scratch probe and fuzz (not committed), and `feedbackDomLayout.test.ts` (real Chromium, all 5 cases ran): 14/14 pass. eslint is clean on the touched files.
 - **Noted, no action (pre-existing, harmless):** after a failed save, a comment timer still pending since before the reply can re-send the already confirmed answer, and the status then reads "Saved" for what the card shows.
+
+### Close-out (main session, 2026-12-16)
+
+- Review: full 3-layer (M1, M2, L1–L9, N1, N2 fixed; L2 accepted), re-review round 1 (R1-L1, R1-L2, R1-N1, R1-N2 fixed), round 2 clean.
+- B9 = c (designer 2026-12-16, "c"): Menus group with 21 screenshots. The designer accepted the screen list ("ok merge it").
+- CI: docker job hit Docker Hub 429 (anonymous pulls) four times on e32b42e; green on the 5th run. Merged PR #80 as 88aa2e2.
