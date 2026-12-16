@@ -105,10 +105,10 @@ export async function readAll(token: string | null | undefined, deps: Pick<Feedb
     const who = await signedIn(token, deps);
     if (!who.ok) return who.out.status === 401 ? who.out : fail(403, "forbidden");
     if (!isAdminAccount(who.account)) return fail(403, "forbidden");
-    const rows = await deps.feedback.all();
+    const { rows, truncated } = await deps.feedback.all();
     return {
       status: 200,
-      body: { rows: rows.map((r) => ({ assetId: r.assetId, verdict: r.verdict, comment: r.comment, name: r.name || r.username, username: r.username, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) })) },
+      body: { truncated, rows: rows.map((r) => ({ assetId: r.assetId, verdict: r.verdict, comment: r.comment, name: r.name || r.username, username: r.username, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) })) },
     };
   } catch {
     return fail(503, "save_unavailable");

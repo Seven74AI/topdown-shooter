@@ -336,7 +336,7 @@ async function adminView(): Promise<void> {
   const rows: readonly FeedbackRow[] = all.value.rows;
   const friends = friendsOf(rows);
   friend.append(option("", `Everyone (${friends.length})`));
-  for (const f of friends) friend.append(option(f.username, `${f.name} (${f.answers})`));
+  for (const f of friends) friend.append(option(f.username, `${f.name} @${f.username} (${f.answers})`)); // review L6: two friends may share a display name
   section.append(option("", "All groups"));
   for (const s of SECTIONS) section.append(option(s.key, s.title));
   const titles = (): Map<string, string> => new Map(items.map((i) => [i.id, i.title]));
@@ -344,6 +344,7 @@ async function adminView(): Promise<void> {
     const filter: AdminFilter = { friend: friend.value, section: section.value as AdminFilter["section"] };
     const t = totals(rows, titles(), filter);
     summary.textContent = `${rows.length} answers from ${friends.length} friends · ${t.length} assets answered · most Rework first`;
+    if (all.value.truncated) summary.textContent += ` · only the first ${rows.length} answers are shown (the assets most friends answered come first)`;
     list.replaceChildren();
     const byId = new Map(items.map((i) => [i.id, i]));
     for (const a of t) {
@@ -357,7 +358,7 @@ async function adminView(): Promise<void> {
       const ul = el("ul", "fb-comments");
       for (const cm of a.comments) {
         const li = el("li", cm.verdict === "rework" ? "fb-c--rework" : "fb-c--keep");
-        const meta = el("span", "fb-c__meta", `${cm.name} · ${cm.verdict} · ${cm.at.slice(0, 10)}`);
+        const meta = el("span", "fb-c__meta", `${cm.name} @${cm.username} · ${cm.verdict} · ${cm.at.slice(0, 10)}`);
         li.append(meta, el("span", "fb-c__text", cm.text));
         ul.append(li);
       }

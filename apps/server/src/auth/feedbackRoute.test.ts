@@ -203,7 +203,7 @@ describe("Story 10.13: POST /account/feedback/answer and /mine", () => {
     expect(await feedbackRepo(database).mine(a.id)).toHaveLength(1);
     await deleteAccountRowForTest(database, a.id);
     expect(await feedbackRepo(database).mine(a.id)).toEqual([]);
-    expect((await feedbackRepo(database).all()).some((r) => r.username === a.username)).toBe(false);
+    expect((await feedbackRepo(database).all()).rows.some((r) => r.username === a.username)).toBe(false);
   });
 
   it("503 save_unavailable when the database fails (no stack, no text in the log)", async () => {
@@ -223,6 +223,7 @@ describe("Story 10.13: POST /account/feedback/all (admin view)", () => {
     await answer(f2.token, "behemoth/walk", "keep", "love it");
     const r = await post("/account/feedback/all", {}, { cookie: boss.token });
     expect(r.status).toBe(200);
+    expect(feedbackAllResponseSchema.parse(r.body).truncated).toBe(false);
     const rows = feedbackAllResponseSchema.parse(r.body).rows.filter((x) => [f1.username, f2.username].includes(x.username));
     expect(rows).toHaveLength(3);
     expect(rows.find((x) => x.username === f1.username)).toMatchObject({ assetId: "zombies/walker_a", verdict: "rework", comment: "too bright", name: f1.username });

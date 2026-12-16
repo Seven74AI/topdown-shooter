@@ -59,7 +59,7 @@ async function open(who: "guest" | "friend" | "admin", path: string): Promise<Pa
       posts.push({ path: "answer", body });
       return json(200, { ok: true, updatedAt: new Date().toISOString() });
     }
-    if (url.endsWith("/feedback/all")) return who === "admin" ? json(200, { rows: ROWS }) : json(403, { message: "forbidden" });
+    if (url.endsWith("/feedback/all")) return who === "admin" ? json(200, { rows: ROWS, truncated: false }) : json(403, { message: "forbidden" });
     return json(404, {});
   });
   await page.goto(`${base}feedback.html${path}`);
@@ -176,6 +176,9 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
     const s = (await a.evaluate(`(() => ({
       rows: [...document.querySelectorAll(".fb-row")].map((r) => [r.querySelector(".fb-row__id").textContent, ...[...r.querySelectorAll(".fb-tag")].map((t) => t.textContent)]),
       scriptShown: document.body.innerText.includes("<script>window.__pwned=1</script>"),
+      meta: [...document.querySelectorAll(".fb-c__meta")].map((m) => m.textContent),
+      friends: [...document.querySelectorAll(".fb-filters select")][0].options.length,
+      friendOption: [...document.querySelectorAll(".fb-filters select")][0].options[1].textContent,
       scripts: document.querySelectorAll(".fb-admin script").length,
       pwned: window.__pwned === 1,
       noHScroll: ${noHScroll},
@@ -186,6 +189,8 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
       ["behemoth/walk", "Rework 0", "Keep 1"],
     ]);
     expect([s.scriptShown, s.scripts, s.pwned, s.noHScroll]).toEqual([true, 0, false, true]);
+    expect((s.meta as string[])[0]).toBe("Theo @theo · rework · 2026-12-16"); // review L6: the username beside the name
+    expect([s.friends, s.friendOption]).toEqual([3, "Mina @mina (2)"]);
     await a.evaluate(`(() => { const sel = document.querySelector(".fb-filters select"); sel.value = "theo"; sel.dispatchEvent(new Event("change")); })()`);
     expect(await a.evaluate(`[...document.querySelectorAll(".fb-row .fb-row__id")].map((e) => e.textContent)`)).toEqual(["zombies/walker_a", "behemoth/walk"]);
     await a.close();

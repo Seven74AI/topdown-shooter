@@ -34,8 +34,11 @@ export interface FeedbackRepo {
   answer(accountId: string, assetId: string, verdict: FeedbackVerdict, comment: string, opts?: { maxAnswers?: number }): Promise<FeedbackAnswerResult>;
   /** The account's answers, by asset id. */
   mine(accountId: string): Promise<FeedbackAnswerRow[]>;
-  /** Every answer of a registered account (newest change first), at most `limit`. */
-  all(limit?: number): Promise<FeedbackAdminRow[]>;
+  /**
+   * Every answer of a registered account, at most `limit` (review L3): the assets most friends answered first (made-up
+   * ids one account sends can't push the real answers out), then the newest change; `truncated` when rows were left out.
+   */
+  all(limit?: number): Promise<{ rows: FeedbackAdminRow[]; truncated: boolean }>;
 }
 
 const verdictOf = (v: string): FeedbackVerdict => (v === "rework" ? "rework" : "keep");
@@ -77,9 +80,10 @@ export function feedbackRepo(database: Database, timeoutMs = DB_TIMEOUT_MS): Fee
             .from(assetFeedback)
             .innerJoin(accounts, eq(accounts.id, assetFeedback.accountId))
             .where(isNotNull(accounts.username))
-            .orderBy(desc(assetFeedback.updatedAt))
-            .limit(limit);
-          return rows.map((r) => ({ ...r, verdict: verdictOf(r.verdict), username: r.username ?? "" }));
+            .orderBy(desc(sql`count(*) over (partition by ${assetFeedback.assetId})`), asc(assetFeedback.assetId), desc(assetFeedback.updatedAt))
+            .limit(limit + 1);
+          const truncated = rows.length > limit;
+          return { rows: rows.slice(0, limit).map((r) => ({ ...r, verdict: verdictOf(r.verdict), username: r.username ?? "" })), truncated };
         },
         timeoutMs,
       ),

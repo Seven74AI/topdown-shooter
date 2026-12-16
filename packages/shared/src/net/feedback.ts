@@ -72,7 +72,8 @@ export type FeedbackAnswerResponse = z.infer<typeof feedbackAnswerResponseSchema
 export const feedbackRowSchema = feedbackAnswerSchema.extend({ name: z.string().max(64), username: z.string().max(64), createdAt: iso });
 export type FeedbackRow = z.infer<typeof feedbackRowSchema>;
 
-export const feedbackAllResponseSchema = z.object({ rows: z.array(feedbackRowSchema).max(FEEDBACK_ALL_MAX_ROWS) });
+/** `truncated` (review L3): more answers exist than the `FEEDBACK_ALL_MAX_ROWS` sent (the most-answered assets come first). */
+export const feedbackAllResponseSchema = z.object({ rows: z.array(feedbackRowSchema).max(FEEDBACK_ALL_MAX_ROWS), truncated: z.boolean() });
 export type FeedbackAllResponse = z.infer<typeof feedbackAllResponseSchema>;
 
 /** The error codes the three routes answer with (`{ message }` in a 4xx/5xx body). */
