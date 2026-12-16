@@ -426,23 +426,27 @@ So that I can test co-op situations in production.
 **When** they use a cheat
 **Then** the server applies it, and the run is marked cheated in the run stats, which leave it out of their numbers. Rewards are paid as normal and teammates are not told (designer 2026-11-27, reversing AD-3 A).
 
-### Story 10.13: Playtest feedback page
+### Story 10.13: Assets feedback page
 
-(Added 2026-12-16 from the designer's request of 2026-12-05: "after everything is done and tested with my friends, we will build a new page for them to be able to say what needs to be reworked. Each of my friends should be able to make a report and we should be able to access those from somewhere." Backlog, after the game nights (10.9). Builds on Story 10.6 Report a problem (`problem_reports`, `reportsCli.ts`). Before any build, the main session proposes 2–3 options with a recommendation for the designer to pick, e.g. extend 10.6 in game with a "Feedback" kind, area tags and an optional screenshot plus a read-only reports page for the designer, or a separate shared feedback page outside the game.)
+(Added 2026-12-16 from the designer's request of 2026-12-05: "after everything is done and tested with my friends, we will build a new page for them to be able to say what needs to be reworked. Each of my friends should be able to make a report and we should be able to access those from somewhere." Scope clarified 2026-12-16: "i want that assets feedback page", "its probably different from the report thing" (not Story 10.6's in-game Report a problem). Design accepted ("Thats perfect"), option **F2** picked: the page lives on hordes.sevend.io (e.g. `/feedback`), uses the game's own accounts, stores answers in the game database, and the designer reads them on an admin page. Can ship before the game nights.)
 
-As one of the designer's friends who played,
-I want to tell the designer what should be reworked, as many times as I like,
-So that the game gets better from what we actually felt in play.
+As one of the designer's friends,
+I want to go through the game's assets one by one and say which to keep and which need rework,
+So that the designer knows exactly what to redo.
 
 **Acceptance Criteria:**
 
-**Given** a friend who played (signed in or guest)
-**When** they open the feedback page or screen
-**Then** they can file as many reports as they like (what, where in the game, how bad), each saved with who sent it (their name) and when
+**Given** a friend with a game account (signed in; a guest is asked to sign in or pick a name first)
+**When** they open `/feedback` on their phone or desktop
+**Then** they see every asset drawn by the game's own code (survivors, zombies, the Behemoth, weapons, buildings, street props, effects, UI screens) and every sound and music piece with a play button, grouped by kind, and for each one they can tap **Keep** or **Rework** and add an optional short comment
 
-**Given** the designer
-**When** they want to read the feedback
-**Then** every report is readable in one place without a terminal (no SSH), newest first, filterable by friend and game area, and report text is treated as untrusted input
+**Given** a friend who already answered
+**When** they come back later
+**Then** they see their earlier answers and can change them (one answer per friend per asset, saved with their name and the date)
+
+**Given** the designer (an admin account)
+**When** they open the admin view
+**Then** they see per asset how many said Rework and all comments, worst first, filterable by friend and by group, without a terminal; comment text is treated as untrusted input
 
 ## Epic 11: Random city (post-v1)
 The host can pick Random city: a new 70 × 70 m city generated from rules on every run (streets, blocks, plain buildings, cars, barriers and a gas station). It decays through all 5 stages by generic rules, always passes checks A–G and the anchor check, and can be replayed or shared by its city code. Open from the start (no unlock). Built after Epic 10.
@@ -3908,23 +3912,27 @@ So that repeat placements stay instant and the screen edge stays clear.
 **When** they run at 568 × 320 … 1920 × 1080 with and without insets
 **Then** every closed/open control is in the one HUD layout test, the 568/640 build-tile baseline breaches are gone, keys 1–7 still pick types directly, the cluster hides under the open ping wheel and while waiting (8.2), and nothing in gameplay, the server or balance changes
 
-### Story 10.13: Playtest feedback page
+### Story 10.13: Assets feedback page
 
-(Added 2026-12-16 from the designer's request of 2026-12-05: "after everything is done and tested with my friends, we will build a new page for them to be able to say what needs to be reworked. Each of my friends should be able to make a report and we should be able to access those from somewhere." Backlog, after the game nights (10.9). Builds on Story 10.6 Report a problem (`problem_reports`, `reportsCli.ts`). Before any build, the main session proposes 2–3 options with a recommendation for the designer to pick, e.g. extend 10.6 in game with a "Feedback" kind, area tags and an optional screenshot plus a read-only reports page for the designer, or a separate shared feedback page outside the game.)
+(Added 2026-12-16 from the designer's request of 2026-12-05: "after everything is done and tested with my friends, we will build a new page for them to be able to say what needs to be reworked. Each of my friends should be able to make a report and we should be able to access those from somewhere." Scope clarified 2026-12-16: "i want that assets feedback page", "its probably different from the report thing" (not Story 10.6's in-game Report a problem). Design accepted ("Thats perfect"), option **F2** picked: the page lives on hordes.sevend.io (e.g. `/feedback`), uses the game's own accounts, stores answers in the game database, and the designer reads them on an admin page. Can ship before the game nights.)
 
-As one of the designer's friends who played,
-I want to tell the designer what should be reworked, as many times as I like,
-So that the game gets better from what we actually felt in play.
+As one of the designer's friends,
+I want to go through the game's assets one by one and say which to keep and which need rework,
+So that the designer knows exactly what to redo.
 
 **Acceptance Criteria:**
 
-**Given** a friend who played (signed in or guest)
-**When** they open the feedback page or screen
-**Then** they can file as many reports as they like (what, where in the game, how bad), each saved with who sent it (their name) and when
+**Given** a friend with a game account (signed in; a guest is asked to sign in or pick a name first)
+**When** they open `/feedback` on their phone or desktop
+**Then** they see every asset drawn by the game's own code (survivors, zombies, the Behemoth, weapons, buildings, street props, effects, UI screens) and every sound and music piece with a play button, grouped by kind, and for each one they can tap **Keep** or **Rework** and add an optional short comment
 
-**Given** the designer
-**When** they want to read the feedback
-**Then** every report is readable in one place without a terminal (no SSH), newest first, filterable by friend and game area, and report text is treated as untrusted input
+**Given** a friend who already answered
+**When** they come back later
+**Then** they see their earlier answers and can change them (one answer per friend per asset, saved with their name and the date)
+
+**Given** the designer (an admin account)
+**When** they open the admin view
+**Then** they see per asset how many said Rework and all comments, worst first, filterable by friend and by group, without a terminal; comment text is treated as untrusted input
 
 ## Epic 11: Random city (post-v1)
 
