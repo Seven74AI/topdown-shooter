@@ -229,6 +229,10 @@ jobs:
           grep -qi '^cache-control: public, max-age=3600' icon-headers.txt
           grep -qi '^content-type: image/png' icon-headers.txt
           check 404 "$base/icons/nope.png"
+          # Story 10.13: /feedback is the assets feedback page (not the game), and its routes answer through Caddy (401: no cookie).
+          curl -fsS "$base/feedback" | grep -q '<title>Asset feedback</title>'
+          curl -fsS "$base/feedback.html" | grep -q '<title>Asset feedback</title>'
+          check 401 -X POST -H 'content-type: application/json' -H 'origin: https://hordes.sevend.io' --data '{}' "$base/api/account/feedback/mine"
       - name: Stack status and logs
         if: failure()
         run: |

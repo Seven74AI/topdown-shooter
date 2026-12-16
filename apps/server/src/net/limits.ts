@@ -170,3 +170,6 @@ export const MAX_REPORTS_PER_IP_PER_DAY = 30;
 /** Story 10.6 review M3 (B10): reports accepted per 24 h from everyone (counted in the database): caps storage growth. */
 export const MAX_REPORTS_GLOBAL_PER_DAY = 2000;
 export const REPORT_DAY_WINDOW_MS = 24 * 60 * 60_000;
+
+/** Story 10.13: the feedback page's reads and writes per IP per minute (before the body is parsed or the database is touched). */
+export const MAX_FEEDBACK_CALLS_PER_IP_PER_MIN = 120;

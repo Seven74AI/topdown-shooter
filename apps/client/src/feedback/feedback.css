@@ -1,0 +1,384 @@
+/*
+ * Story 10.13: the assets feedback page in the menus' P1 "Field plates" look (Story 9.7g, overlay.css › `--h1-*`,
+ * `--p1-*`: copied here, the page does not load the game's stylesheet). Dark night asphalt, charcoal glass plates in a
+ * gunmetal bevel, one amber accent; Rework is red (a menu screen: red is allowed there, AGENTS.md §1).
+ */
+:root {
+  --h1-face: rgba(17, 19, 22, 0.9);
+  --h1-frame-a: #6b727b;
+  --h1-frame-b: #262a2f;
+  --h1-tick: #a7aeb6;
+  --h1-label: #9ba4ae;
+  --h1-white: #f2f4f6;
+  --h1-amber: #f0a640;
+  --h1-font: Oswald, "Arial Narrow", system-ui, sans-serif;
+  --p1-red: #e0483e;
+  --p1-ticks:
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / 8px 1.5px no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / 1.5px 8px no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 100% 100% / 8px 1.5px no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 100% 100% / 1.5px 8px no-repeat padding-box;
+  --p1-glass:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(var(--h1-face), var(--h1-face)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+  --p1-plate: var(--p1-ticks), var(--p1-glass);
+  --p1-amber:
+    linear-gradient(180deg, #f6b450 0%, #d8892c 100%) padding-box,
+    linear-gradient(135deg, #ffd79a, #7a4a12) border-box;
+  --p1-shadow: 1.5px 2px 6px rgba(0, 0, 0, 0.55);
+  --p1-well:
+    radial-gradient(90% 80% at 28% 20%, rgba(190, 205, 220, 0.09), rgba(0, 0, 0, 0) 60%),
+    radial-gradient(120% 100% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.4) 100%),
+    linear-gradient(160deg, #31363b, #1e2124);
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(70% 50% at 35% 0%, rgba(60, 68, 76, 0.25), rgba(0, 0, 0, 0) 70%), #0e1113;
+  color: var(--h1-white);
+  font: 400 15px/1.4 system-ui, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#app {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 12px;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--h1-font);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+h1 {
+  font-size: 26px;
+  text-transform: uppercase;
+}
+h2 {
+  font-size: 20px;
+  text-transform: uppercase;
+  color: var(--h1-amber);
+  margin: 22px 0 10px;
+}
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.fb-plate {
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  padding: 14px;
+}
+.fb-message {
+  max-width: 520px;
+  margin: 15vh auto 0;
+  display: grid;
+  gap: 12px;
+}
+.fb-message p {
+  margin: 0;
+  color: var(--h1-label);
+}
+.fb-head {
+  display: grid;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.fb-who,
+.fb-help {
+  margin: 0;
+  color: var(--h1-label);
+}
+.fb-count {
+  margin: 0;
+  font: 600 18px/1.2 var(--h1-font);
+}
+.fb-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #23272c;
+  overflow: hidden;
+}
+.fb-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--h1-amber);
+  transition: width 0.2s;
+}
+.fb-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font: 600 16px/1 var(--h1-font);
+}
+.fb-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--h1-amber);
+}
+.fb-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+}
+.fb-chip {
+  padding: 6px 10px;
+  border-radius: 3px;
+  border: 1px solid #3b4048;
+  color: var(--h1-label);
+  text-decoration: none;
+  font: 600 13px/1 var(--h1-font);
+}
+.fb-chip--done {
+  color: var(--h1-amber);
+  border-color: var(--h1-amber);
+}
+.fb-note {
+  color: var(--h1-label);
+  margin: 16px 0;
+}
+.fb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.fb-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  align-content: start;
+}
+.fb-card--done {
+  outline: 1px solid rgba(240, 166, 64, 0.35);
+}
+.fb-well {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 110px;
+  padding: 8px;
+  border-radius: 2px;
+  background: var(--p1-well);
+  position: relative;
+}
+.fb-well img {
+  max-width: 108px;
+  max-height: 108px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+.fb-well--sound {
+  min-height: 64px;
+}
+.fb-well--empty {
+  min-height: 64px;
+  min-width: 64px;
+  color: var(--h1-label);
+  font-size: 22px;
+}
+.fb-more {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  color: var(--h1-label);
+  font-size: 11px;
+}
+.fb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px; /* touch target */
+  padding: 8px 14px;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+  box-shadow: var(--p1-shadow);
+  color: var(--h1-white);
+  font: 600 16px/1 var(--h1-font);
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+.fb-btn--small {
+  min-height: 40px;
+  font-size: 14px;
+  justify-self: start;
+}
+.fb-btn--amber {
+  background: var(--p1-amber);
+  color: #1a1206;
+  justify-self: start;
+}
+.fb-play {
+  min-width: 140px;
+}
+.fb-verdict {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.fb-keep.on {
+  background: var(--p1-amber);
+  color: #1a1206;
+}
+.fb-rework.on {
+  background:
+    linear-gradient(180deg, #e9574c 0%, #b8322a 100%) padding-box,
+    linear-gradient(135deg, #ffb0a8, #5e1510) border-box;
+  color: #fff;
+}
+.fb-comment {
+  width: 100%;
+  resize: vertical;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #3b4048;
+  border-radius: 3px;
+  background: #121518;
+  color: var(--h1-white);
+  font: 400 15px/1.3 system-ui, sans-serif; /* ≥ 16px on iOS would avoid the zoom; 15 + text-size-adjust is fine at 375 */
+}
+.fb-status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 13px;
+  color: var(--h1-label);
+}
+.fb-status--ok {
+  color: #9fd39a;
+}
+.fb-status--bad {
+  color: var(--p1-red);
+}
+.fb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.fb-field {
+  display: grid;
+  gap: 4px;
+  font: 600 13px/1 var(--h1-font);
+  color: var(--h1-label);
+}
+.fb-field select {
+  min-height: 40px;
+  min-width: 150px;
+  max-width: 100%;
+  background: #121518;
+  color: var(--h1-white);
+  border: 1px solid #3b4048;
+  border-radius: 3px;
+  font: 400 15px system-ui, sans-serif;
+}
+.fb-admin {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fb-row {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+  padding: 10px;
+  border: 1.4px solid transparent;
+  border-radius: 3px;
+  background: var(--p1-plate);
+}
+.fb-row .fb-well {
+  min-height: 80px;
+}
+.fb-row .fb-well img {
+  max-width: 50px;
+  max-height: 50px;
+}
+.fb-row__top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.fb-row__id {
+  margin: 2px 0 6px;
+  color: var(--h1-label);
+  font-size: 12px;
+  word-break: break-all;
+}
+.fb-tag {
+  padding: 3px 8px;
+  border-radius: 3px;
+  border: 1px solid #3b4048;
+  font: 600 13px/1.2 var(--h1-font);
+}
+.fb-tag--rework {
+  border-color: var(--p1-red);
+  color: #ff8d84;
+}
+.fb-comments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.fb-comments li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-left: 3px solid #3b4048;
+  background: rgba(0, 0, 0, 0.25);
+}
+.fb-c--rework {
+  border-left-color: var(--p1-red) !important;
+}
+.fb-c__meta {
+  color: var(--h1-label);
+  font-size: 12px;
+}
+.fb-c__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  #app {
+    padding: 8px;
+  }
+  .fb-grid {
+    grid-template-columns: 1fr;
+  }
+  .fb-head {
+    position: static;
+  }
+  .fb-row {
+    grid-template-columns: 72px 1fr;
+  }
+  .fb-row .fb-well img {
+    max-width: 30px;
+    max-height: 30px;
+  }
+}

@@ -1,4 +1,5 @@
 import { isIPv4, isIPv6 } from "node:net";
+import { FEEDBACK_WRITES_PER_MIN } from "@topdown/shared/feedback";
 import {
   ACCOUNT_SESSION_WINDOW_MS,
   MAX_ACCOUNT_SESSIONS_PER_MIN,
@@ -26,6 +27,7 @@ import {
   MAX_DELETE_CALLS_PER_IP_PER_MIN,
   MAX_REPORTS_PER_IP_PER_MIN,
   MAX_REPORTS_PER_IP_PER_DAY,
+  MAX_FEEDBACK_CALLS_PER_IP_PER_MIN,
   REPORT_DAY_WINDOW_MS,
 } from "./limits";
 
@@ -251,3 +253,6 @@ export const deleteIpLimiter = new SlidingWindowLimiter(MAX_DELETE_CALLS_PER_IP_
 export const reportIpLimiter = new SlidingWindowLimiter(MAX_REPORTS_PER_IP_PER_MIN, LOGIN_WINDOW_MS, Date.now, ipKey);
 /** Story 10.6 review M3 (B10): Report a problem, per IP per 24 h (in memory, like the minute limit). */
 export const reportIpDayLimiter = new SlidingWindowLimiter(MAX_REPORTS_PER_IP_PER_DAY, REPORT_DAY_WINDOW_MS, Date.now, ipKey);
+/** Story 10.13: the feedback page, per IP (every route) and per account (answers: `FEEDBACK_WRITES_PER_MIN`). */
+export const feedbackIpLimiter = new SlidingWindowLimiter(MAX_FEEDBACK_CALLS_PER_IP_PER_MIN, LOOK_WINDOW_MS, Date.now, ipKey);
+export const feedbackAccountLimiter = new SlidingWindowLimiter(FEEDBACK_WRITES_PER_MIN, LOOK_WINDOW_MS, Date.now, (key) => key);

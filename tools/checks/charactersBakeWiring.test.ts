@@ -25,7 +25,7 @@ describe("Story 9.13: the character bake is wired", () => {
     const e = src.indexOf("ensureCharacterSheets(this, { worker: false });");
     expect(e).toBeGreaterThan(src.indexOf("ensureAtlases(this);"));
     expect(src.indexOf("pumpCharacters(Infinity, Infinity);", e)).toBeGreaterThan(e);
-    expect(src.indexOf("pumpCharacters(Infinity, Infinity);", e)).toBeLessThan(src.indexOf("const art = textureAssets(this);"));
+    expect(src.indexOf("pumpCharacters(Infinity, Infinity);", e)).toBeLessThan(src.indexOf("const art = textureAssets(this, pick);"));
   });
 
   it("a graphics restore checks the kept pictures (cache phase), the sheets go through addGeneratedTexture, and the worker is a module worker", () => {

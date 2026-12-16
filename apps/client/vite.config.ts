@@ -73,6 +73,8 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1600,
     // The asset gallery (/gallery.html) is a second page so the designer can review every code-drawn asset.
+    // Story 10.13: the assets feedback page (/feedback.html) is built by a second pass (`vite.feedback.config.ts`), so its
+    // shared modules never re-split the game's chunks (the game's first load stays byte for byte what it was).
     rollupOptions: {
       input: { main: resolve(import.meta.dirname, "index.html"), gallery: resolve(import.meta.dirname, "gallery.html") },
       // Story 10.11 (AC 8): the admin-only cheat panel (`src/debug/adminTools.ts`) gets one fixed, neutral name,

@@ -1,0 +1,76 @@
+import { feedbackAssetIdSchema } from "@topdown/shared/feedback";
+import { describe, expect, it } from "vitest";
+import { buildArtCatalog, PREVIEW_FRAMES, place, SECTIONS, stem, type GalleryFrame } from "./catalog";
+
+/** Story 10.13: the catalog rules (the browser check runs them on the live gallery's ≈ 2,000 frames). */
+const f = (group: string, name: string): GalleryFrame => ({ id: `${group}/${name}`, group, name, w: 8, h: 8 });
+
+describe("Story 10.13: the feedback catalog", () => {
+  it("stem drops frame, layer and variant suffixes", () => {
+    expect(stem("fx_blastflame_c")).toBe("fx_blastflame");
+    expect(stem("acid_7")).toBe("acid");
+    expect(stem("zombie_walker_a_w0_sheen3")).toBe("zombie_walker");
+  });
+
+  it("folds a zombie's walk loop, sheen and veins and its flat source into one item; its deaths into another", () => {
+    const frames = [
+      f("chars_walker_a", "zombie_walker_a_w0"),
+      f("chars_walker_a", "zombie_walker_a_w0_sheen0"),
+      f("chars_walker_a", "zombie_walker_a_w1"),
+      f("atlas_characters", "zombie_walker_a"),
+      f("chars_walker_a_x", "zx_walker_a_heap"),
+      f("chars_walker_a_g", "zx_walker_a_phead"),
+      f("chars_bloaterveins_c", "zombie_bloater_c_vein0"),
+      f("chars_bloater_c_x", "zx_bloater_c_skin"),
+    ];
+    const items = buildArtCatalog(frames);
+    expect(items.map((i) => [i.id, i.title, i.frames.length])).toEqual([
+      ["zombies/bloater_c", "Bloater C", 2],
+      ["zombies/walker_a", "Walker A", 4],
+      ["zombies/walker_a_deaths", "Walker A: deaths and gore", 2],
+    ]);
+    // the card shows the relit plain frames, not the flat source or the sheen layer
+    expect(items[1]!.preview).toEqual(["chars_walker_a/zombie_walker_a_w0", "chars_walker_a/zombie_walker_a_w1"]);
+  });
+
+  it("names the other kinds (survivors, Behemoth, weapons, buildings, streets, events, effects, UI)", () => {
+    const cases: [string, string, string][] = [
+      ["chars_survivorgun_shotgun_a", "survivorgun_shotgun_a", "survivors/holding_shotgun_a"],
+      ["survivorpose_gallery_rifle_3", "arms_rifle_hold_under", "survivors/arms_rifle"],
+      ["bossr_s5", "bossr_slam_a_e", "behemoth/slam"],
+      ["bossr_s1", "bossr_slamhit_a", "behemoth/slamhit"],
+      ["shop_weapon_icons", "hunting_rifle_level3", "weapons/hunting_rifle"],
+      ["hud_gear", "icon_gear_armor1_a", "weapons/body_armor_1"],
+      ["atlas_buildings_wood", "building_wall_woodin0", "buildings/wall_wood"],
+      ["atlas_buildings", "building_beartrap_open", "buildings/beartrap"],
+      ["atlas_downtown", "prop_policefront_2b", "streets/policefront"],
+      ["event_atlas", "event_crate_a", "events/supply_drop"],
+      ["event_atlas", "event_npc_sv2_stand", "survivors/rescue"],
+      ["fx_gunfire", "fx_gunfire_mz_rifle_1", "effects/gunfire_mz"],
+      ["fx_fire", "fx_fire_bottleshadow0_crisp", "effects/fire_bottle"],
+      ["atlas_fx", "fx_glow_a", "effects/glow"],
+      ["hud_h1_plates", "wpn_smg_tier", "ui/hud_weapons"],
+      ["fx_boss", "fx_boss_plate_slam_a", "ui/boss_hud"],
+    ];
+    for (const [g, n, id] of cases) {
+      const p = place(g, n);
+      expect(p && `${p.section}/${p.slug}`, `${g}/${n}`).toBe(id);
+    }
+  });
+
+  it("every frame lands in exactly one item; an unknown texture becomes its own 'Other art' item; ids are valid answer keys", () => {
+    const frames = [f("chars_runner_b", "zombie_runner_b_w0"), f("brand_new_tex", "thing_a"), f("brand_new_tex", "thing_b"), f("atlas_heli", "heli_body_0"), f("fx_status", "fx_status_heart_a")];
+    const items = buildArtCatalog(frames);
+    expect(items.flatMap((i) => i.frames).sort()).toEqual(frames.map((x) => x.id).sort());
+    expect(items.find((i) => i.section === "other")).toMatchObject({ id: "other/brand_new_tex", frames: ["brand_new_tex/thing_a", "brand_new_tex/thing_b"] });
+    for (const i of items) {
+      expect(feedbackAssetIdSchema.safeParse(i.id).success, i.id).toBe(true);
+      expect(i.preview.length).toBeGreaterThan(0);
+      expect(i.preview.length).toBeLessThanOrEqual(PREVIEW_FRAMES);
+      expect(i.preview.every((p) => i.frames.includes(p))).toBe(true);
+    }
+    // section order, as listed
+    const order = items.map((i) => SECTIONS.findIndex((s) => s.key === i.section));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+});

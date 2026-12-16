@@ -88,6 +88,15 @@
 		file_server
 	}
 
+	# Story 10.13: the assets feedback page (its own page in the build, like /gallery.html) at /feedback too. Revalidated
+	# like index.html. Without this, /feedback would load the game (the try_files fallback below).
+	handle /feedback {
+		root * /srv/client
+		header Cache-Control "no-cache"
+		rewrite * /feedback.html
+		file_server
+	}
+
 	# Everything else: index.html and unhashed files, always revalidated. Unknown paths such as the
 	# share link /j/<code> load the app.
 	handle {
