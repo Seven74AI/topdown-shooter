@@ -36,6 +36,10 @@
 * {
   box-sizing: border-box;
 }
+/* review M2: cards and sections are hidden, not rebuilt, by the "Not answered yet" filter */
+[hidden] {
+  display: none !important;
+}
 html {
   -webkit-text-size-adjust: 100%;
 }

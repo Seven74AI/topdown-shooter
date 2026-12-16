@@ -151,24 +151,43 @@ function friendView(me: FeedbackMineResponse): void {
       toc.append(a);
     }
   };
+  // Review M2: each card is built ONCE and kept (a draft comment, its focus, a pending save and its status survive the
+  // art arriving and the filter): sections are made in page order as their items come, cards only hidden / shown.
+  const cards = new Map<string, HTMLElement>();
+  const sections = new Map<SectionKey, { sec: HTMLElement; grid: HTMLElement }>();
+  const sectionFor = (key: SectionKey): HTMLElement => {
+    const have = sections.get(key);
+    if (have) return have.grid;
+    const sec = el("section", "fb-section");
+    sec.id = `s-${key}`;
+    const s = SECTIONS.find((x) => x.key === key);
+    sec.append(el("h2", "", s?.title ?? key));
+    const grid = el("div", "fb-grid");
+    sec.append(grid);
+    sections.set(key, { sec, grid });
+    const order = SECTIONS.findIndex((x) => x.key === key);
+    const next = [...sections].filter(([k]) => SECTIONS.findIndex((x) => x.key === k) > order).sort(([a], [b]) => SECTIONS.findIndex((x) => x.key === a) - SECTIONS.findIndex((x) => x.key === b))[0];
+    list.insertBefore(sec, next ? next[1].sec : null);
+    return grid;
+  };
   const render = (): void => {
-    list.replaceChildren();
-    for (const s of SECTIONS) {
-      const of = items.filter((i) => i.section === s.key && (!todoOnly || !answers.has(i.id)));
-      if (of.length === 0) continue;
-      const sec = el("section", "fb-section");
-      sec.id = `s-${s.key}`;
-      sec.append(el("h2", "", s.title));
-      const grid = el("div", "fb-grid");
-      for (const it of of) grid.append(card(it, updateCount));
-      sec.append(grid);
-      list.append(sec);
+    for (const it of items) {
+      if (cards.has(it.id)) continue;
+      const c = card(it, updateCount);
+      cards.set(it.id, c);
+      sectionFor(it.section).append(c);
     }
+    applyFilter();
     updateCount();
+  };
+  /** "Not answered yet": hides the answered cards when it is ticked (re-applied on the toggle, not on every tap). */
+  const applyFilter = (): void => {
+    for (const [id, c] of cards) c.hidden = todoOnly && answers.has(id);
+    for (const { sec, grid } of sections.values()) sec.hidden = [...grid.children].every((c) => (c as HTMLElement).hidden);
   };
   box.addEventListener("change", () => {
     todoOnly = box.checked;
-    render();
+    applyFilter();
   });
   document.addEventListener("fb-art", () => {
     drawing.remove();

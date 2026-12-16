@@ -128,8 +128,20 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
     await friend.waitForFunction(`document.querySelector('.fb-card[data-id="zombies/walker_a"] .fb-status').textContent === "Saved"`, undefined, { timeout: 10_000 });
     expect(posts).toEqual([{ path: "answer", body: { assetId: "zombies/walker_a", verdict: "rework", comment: "arms swing too far", deviceToken: expect.stringMatching(/^[0-9a-f]{32}$/) } }]);
     expect(await friend.evaluate(`document.querySelector(".fb-count").textContent`)).toMatch(/^2 \/ \d+ answered$/);
+    // review M2: a draft (no verdict yet) and its card survive the filter and the art arriving again (no rebuild)
+    await friend.fill('.fb-card[data-id="zombies/walker_b"] textarea', "draft, not sent");
+    await friend.evaluate(`window.__draftCard = document.querySelector('.fb-card[data-id="zombies/walker_b"]')`);
     await friend.click(".fb-check input");
-    expect(await friend.evaluate(`[document.querySelectorAll('.fb-card[data-id="zombies/walker_a"]').length, document.querySelectorAll('.fb-card[data-id="zombies/walker_b"]').length]`)).toEqual([0, 1]);
+    const shown = `[...document.querySelectorAll(".fb-card")].filter((c) => !c.hidden && c.offsetParent !== null).map((c) => c.dataset.id)`;
+    const visible = (await friend.evaluate(shown)) as string[];
+    expect(visible).not.toContain("zombies/walker_a");
+    expect(visible).not.toContain("behemoth/walk");
+    expect(visible).toContain("zombies/walker_b");
+    await friend.click(".fb-check input");
+    expect(((await friend.evaluate(shown)) as string[]).includes("zombies/walker_a")).toBe(true);
+    await friend.evaluate(`document.dispatchEvent(new Event("fb-art"))`);
+    expect(await friend.evaluate(`[document.querySelector('.fb-card[data-id="zombies/walker_b"]') === window.__draftCard, window.__draftCard.querySelector("textarea").value, document.querySelectorAll('.fb-card[data-id="zombies/walker_b"]').length]`)).toEqual([true, "draft, not sent", 1]);
+    expect(posts).toHaveLength(1); // the draft was not sent (no verdict)
   });
 
   it("a guest is asked to sign in; a friend's ?admin says Admin only", async (ctx) => {
