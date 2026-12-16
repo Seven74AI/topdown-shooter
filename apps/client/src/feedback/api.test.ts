@@ -28,12 +28,19 @@ describe("Story 10.13: feedback api", () => {
     expect(d.calls).toEqual([{ url: "https://h.example/api/account/feedback/answer", body: { assetId: "zombies/walker_a", verdict: "rework", comment: "arms", deviceToken: "ab".repeat(16) } }]);
   });
 
-  it("401 → asks for a session once and tries again; still 401 or 403 sign_in_required → sign_in", async () => {
-    const ok = deps([res(401, { message: "no_account" }), res(200, { name: "Mina", admin: false, answers: [] })]);
-    expect((await fetchMine(ok)).kind).toBe("ok");
+  it("an answer: 401 → asks for a session once and tries again; still 401 or 403 sign_in_required → sign_in", async () => {
+    const ok = deps([res(401, { message: "no_account" }), res(200, { ok: true, updatedAt: "2026-12-16T10:00:00.000Z" })]);
+    expect((await sendAnswer("a/b", "keep", "", ok)).kind).toBe("ok");
     expect(ok.session).toHaveBeenCalledTimes(1);
-    expect((await fetchMine(deps([res(401, {}), res(401, {})]))).kind).toBe("sign_in");
+    expect((await sendAnswer("a/b", "keep", "", deps([res(401, {}), res(401, {})]))).kind).toBe("sign_in");
     expect((await fetchMine(deps([res(403, { message: "sign_in_required" })]))).kind).toBe("sign_in");
+  });
+
+  it("review L9: the page-load read answers sign_in on a 401 WITHOUT asking for a session (no guest made for an anonymous visit)", async () => {
+    const d = deps([res(401, { message: "no_account" })]);
+    expect((await fetchMine(d)).kind).toBe("sign_in");
+    expect(d.session).not.toHaveBeenCalled();
+    expect(d.calls).toHaveLength(1);
   });
 
   it("403 forbidden, 429, 503, a malformed reply and no network map to their kinds (never throws)", async () => {

@@ -1,8 +1,8 @@
 /**
  * Story 10.13: the feedback page's three server calls (`/api/account/feedback/{mine,answer,all}`). Same identity as
  * the game: the session cookie, else the `localStorage` copy of the device token in the body (NR-2, like `/saved-runs`).
- * A 401 (no session cookie yet on this browser) asks for a session once (`/account/session`, as Create / Join do), then
- * tries again. Never throws: every failure is a `{ kind }` the page shows.
+ * A 401 on an answer or the admin read (no session cookie yet on this browser) asks for a session once
+ * (`/account/session`, as Create / Join do), then tries again; the page-load read never does (review L9). Never throws: every failure is a `{ kind }` the page shows.
  */
 import {
   FEEDBACK_ALL_PATH,
@@ -40,7 +40,7 @@ const defaults = (): FeedbackApiDeps => ({
   timeoutMs: FEEDBACK_TIMEOUT_MS,
 });
 
-async function call<T>(path: string, body: Record<string, unknown>, schema: z.ZodType<T>, over: Partial<FeedbackApiDeps>): Promise<Call<T>> {
+async function call<T>(path: string, body: Record<string, unknown>, schema: z.ZodType<T>, over: Partial<FeedbackApiDeps>, makeSession = true): Promise<Call<T>> {
   const deps = { ...defaults(), ...over };
   const post = async (): Promise<Response> => {
     const abort = new AbortController();
@@ -59,7 +59,7 @@ async function call<T>(path: string, body: Record<string, unknown>, schema: z.Zo
   };
   try {
     let res = await post();
-    if (res.status === 401) {
+    if (res.status === 401 && makeSession) {
       await deps.session(); // no device known yet on this browser: make one, then try once more
       res = await post();
     }
@@ -77,8 +77,12 @@ async function call<T>(path: string, body: Record<string, unknown>, schema: z.Zo
   }
 }
 
+/**
+ * The page-load read. Review L9: a 401 here (this browser's device is unknown) is answered "sign in" WITHOUT asking for a
+ * session first, so an anonymous visit doesn't create a guest account just to be told to sign in.
+ */
 export function fetchMine(over: Partial<FeedbackApiDeps> = {}): Promise<Call<FeedbackMineResponse>> {
-  return call(FEEDBACK_MINE_PATH, {}, feedbackMineResponseSchema, over);
+  return call(FEEDBACK_MINE_PATH, {}, feedbackMineResponseSchema, over, false);
 }
 
 export function sendAnswer(assetId: string, verdict: FeedbackVerdict, comment: string, over: Partial<FeedbackApiDeps> = {}): Promise<Call<{ ok: true; updatedAt: string }>> {
