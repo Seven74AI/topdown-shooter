@@ -211,3 +211,13 @@ All 34 task-line / B-code / merge-note claims checked by the Acceptance Auditor 
 - [x] **R1-L1**: `CardSaver.typed` does nothing while the card is failed / limited / signed out: only a tap sends again. Test in `saver.test.ts` (failed, 429, signed out: blur and timer send nothing; the tap sends the latest comment).
 - [x] **R1-L2**: `render()` filters only the cards it just built; the toggle still filters all. Browser check: filter on, answer a visible card, art arrives again: the card stays.
 - [x] **R1-N1, R1-N2**: comment wording (`feedbackRepo.all`, `menus.ts`).
+
+### Re-review round 2 (narrow, last round, fresh agent, 2026-12-16)
+
+**Scope:** 189e0c9 (R1-L1), 71754bf (R1-L2), 5253242 (R1-N1/N2 wording), on `rereview-10-13` merged with `story-10-13` @ e32b42e. **Outcome: clean.**
+
+- **R1-L1 holds.** The round-1 probe (Rework fails, then blur) now sends nothing; the server stays on Keep and the state stays `failed`. The 3,000-seed fuzz from round 1, run again on the fix, still holds every invariant: at most one request in flight; `confirmed` equals the server's last answer; `saved` ⇒ `want == confirmed`; with no failure, the server ends on the last tap and the last comment. No stuck state: the next tap sends `{ verdict, current comment }` (`saver.test.ts` new case: failed, limited and signed out). When nothing was ever confirmed, a comment typed after a failure shows "Tap Keep or Rework", which is also correct.
+- **R1-L2 holds.** `render()` passes only the new cards to `applyFilter`. The section-hidden check still runs over every grid, and the toggle still filters every card. The browser check's new step (filter on → off, tap Keep on walker_c, `fb-art` → still visible) would fail on the old `applyFilter()`.
+- **Wording:** both comments now match the code and the file path.
+- **Ran:** `saver.test.ts`, the scratch probe and fuzz (not committed), and `feedbackDomLayout.test.ts` (real Chromium, all 5 cases ran): 14/14 pass. eslint is clean on the touched files.
+- **Noted, no action (pre-existing, harmless):** after a failed save, a comment timer still pending since before the reply can re-send the already confirmed answer, and the status then reads "Saved" for what the card shows.
