@@ -109,3 +109,55 @@ Claude (builder session, 2026-12-16)
 ### Change Log
 
 - 2026-12-16: built (create-story recorded from the real code, then dev-story).
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh agent, full three-layer `gds-code-review` (Blind Hunter, Edge Case Hunter, Acceptance Auditor), 2026-12-16, on `review-10-13` = `story-10-13` @ 3df56b5 merged with origin/master @ 66cbed7 (already up to date).
+**Outcome: Changes requested.** 2 medium, 1 designer decision, 9 low, 2 nits. Security core holds: no way found to answer as / read another account, no admin bypass, no XSS, CSV defused.
+
+### What ran (reviewer)
+- **B1/B2 bundle identity, probed:** built master (clean worktree, own `@topdown` links) and the branch (both passes); sha256 of every `dist/` file. `index.html`, `main-BVEDlcBB.js`, `src-*`, `consumableIcons-*`, `urlOptions-*`, `vendor-phaser-CVN2MgQy.js` and every other game file are **identical**. Differences: `gallery-*.js` / `gallery.html` (expected: `collect.ts`), new `feedback-*.js|css`, `feedback.html`, and a **second Phaser** `vendor-phaser-B1FvWeyx.js` (L5).
+- `REQUIRE_DIST=1 noCheatsInRelease` on the two-pass dist: 5/5. Touched tests (client feedback, shared feedback, `feedbackRoute`, `feedbackDomLayout`, `db.test`, the 4 wiring checks, `noUnregisteredTextures`): 12 files, 63/63 pass (2 workers).
+- Not run here: `realPostgresFeedback` (no PostgreSQL server in this container: CI `postgres` job), docker smoke (CI `docker` job), a real phone.
+
+### Findings
+
+**M1 (medium) Writes of one card can land out of order; a pending comment timer overwrites a newer tap.** `apps/client/src/feedback/main.ts:245-277`. (a) `save()` never clears `timer`, and the timer replays the verdict captured when it was set: verdict Rework, type a comment, tap Keep within 1.2 s without the textarea blurring (iOS Safari: tapping a button doesn't move focus) → the timer fires `save("rework")` with a newer seq: server AND card end on Rework, the friend's Keep is silently lost. (b) Blur then click (desktop) or two fast taps put two POSTs in flight on separate pool connections; nothing orders them on the server, so the older can commit last while the card says "Saved" on the newer (`seq` only hides the stale reply). The `feedbackRepo.ts:4` doc ("a late write can't overwrite the newer tap") covers only failed writes. **Fix:** `clearTimeout(timer)` at the top of `save()`; the timer reads the current verdict when it fires; one request in flight per card (queue only the latest state, send it when the previous returns). Test: a fake `sendAnswer` resolving out of order + fake timers.
+
+**M2 (medium) The art arriving rebuilds every card and drops what the friend is doing.** `main.ts:144-166` (`render()` → `list.replaceChildren()` on `fb-art`, also on the "Not answered yet" toggle). Sounds show at once, art takes seconds on a phone: a friend typing a comment on a sound card (before a verdict, so not yet saved) loses the text and focus; a pending 1.2 s timer and a "Saving…"/"Couldn't save" status belong to a detached card. **Fix:** build each card once, keep them in a `Map<id, HTMLElement>`, and on re-render re-append the existing nodes (and fill art wells in place), so drafts, timers and status survive.
+
+**D1 (designer decision) Menu screens (B9) are left out; the epic's AC 1 lists "UI screens".** epics.md:3927 vs story AC 1 ("UI") and B9 "Designer pick needed: (a)/(b)/(c)"; the code ships (a) with the pick still open. Not a code defect: the main session asks the designer for the B9 code before `done` ((b) = a few catalog entries).
+
+**L1 (low) A failed save stays counted as answered.** `main.ts:248`: `answers.set` + `paint()` + `changed()` before the POST, never rolled back on 429/503/timeout: progress counts it, "Not answered yet" hides it, `commentChanged` compares against the optimistic copy so it never retries; after reload the answer is gone. **Fix:** keep the last confirmed answer and restore it (or mark the card "not saved") on failure.
+
+**L2 (low) The 2,000 cap is soft under concurrency.** `apps/server/src/db/feedbackRepo.ts:47-58`: count-then-insert at READ COMMITTED, no lock; parallel new-asset answers at 1,999 all pass (bounded by the 60/min limiter; the real-PG test documents "a race may pass a few over"). Extra rows past 2,000 also fall out of `mine()`'s `.limit(2000)`. Accept as documented, or `pg_advisory_xact_lock(hashtext(accountId))` / `SELECT … FOR NO KEY UPDATE` on the account row first (check the lock order against 10.1's delete).
+
+**L3 (low) The admin view silently truncates at 20,000 rows.** `feedbackRepo.ts:70-81` `.orderBy(desc(updatedAt)).limit(20_000)`, no `truncated` flag in `FeedbackAllResponse`; summary in `main.ts` adminView reads as complete. Any signed-in account can fill 2,000 rows with regex-valid made-up ids (B7 accepts unknown ids), so ~10 such accounts push real friends' older answers out of the totals and CSV. **Fix:** return `truncated: rows.length === limit` and show it; optionally aggregate per asset server-side.
+
+**L4 (low) Two Play taps while audio is loading.** `main.ts:191-215`: `playingBtn` is set only after `readyAudio()` resolves; a second tap (same or other card) during "Loading…" starts a second sound; the first's stop handle is overwritten (unstoppable) and its button keeps "■ Stop". A rejected `readyAudio()` leaves "Loading…" with an unhandled rejection. **Fix:** a per-tap token, ignore stale `.then`, `.catch` resets the button.
+
+**L5 (low) The feedback pass ships a second Phaser; its comment says the opposite.** `apps/client/vite.feedback.config.ts:9` ("Files both passes make with the same content (Phaser) get the same hashed name") is false: `vendor-phaser-B1FvWeyx.js` (feedback) ≠ `vendor-phaser-CVN2MgQy.js` (game), +1.37 MB in the image and `/feedback` can't reuse the game's cached Phaser. Game unaffected (verified). **Fix:** correct the comment (accepting the copy is fine).
+
+**L6 (low) B4 "username alongside" is not in the admin UI.** `main.ts:335` shows `name · verdict · date`; the friend dropdown shows `name (n)`. Two friends with the same display name can't be told apart (only the CSV has usernames). **Fix:** show `name (@username)` in the dropdown and comment lines.
+
+**L7 (low, not verified on a device) iOS focus zoom.** `feedback.css:263` (textarea) and `:297` (select) are 15px; iOS Safari zooms on focus below 16px. **Fix:** 16px.
+
+**L8 (low) Real catalog ids are checked against the id schema only on fixture frames.** `catalog.test.ts:61-67` uses 5 hand-made frames; `feedbackDomLayout.test.ts` doesn't assert every real item id passes `feedbackAssetIdSchema` (≤ 96, lower case). A future texture key with an upper-case letter or a long group (`layer_${m[1]}` in `catalog.ts:140` is not passed through `slugOf`) would give an item whose every tap is 400. **Fix:** in the browser check, assert every built item id passes the schema; run `m[1]` through `slugOf`.
+
+**L9 (low) Every anonymous visit mints a guest account.** `api.ts:62`: a 401 on the page-load `/mine` calls `/account/session` (new guest row) only to then answer 403 `sign_in_required`. Same cost as opening the game, bounded by the session route's limit. **Fix (optional):** on the load `/mine`, a 401 shows the sign-in message without minting.
+
+**N1 (nit)** `catalog.ts:48` "(the rest open with 'All frames')" contradicts B8 (no all-frames viewer).
+**N2 (nit)** The feedback routes refuse a request with no `Origin` when `PUBLIC_ORIGIN` is set (`feedbackRoute.ts:127`), stricter than `/saved-runs` (`savedRunsRoute.ts:49`) which the doc says it copies. Fine for browsers; fix the doc wording.
+
+### Checked and fine (dismissed)
+- **Identity (B3):** cookie first, else the body token, always resolved through `device_tokens → accounts` (`findByTokenHash`); no account id from the client. `/mine` returns only `who.account.id`'s rows. Answering as someone else needs their device token (same bearer model as `/saved-runs`).
+- **Admin gate:** `readAll` → `isAdminAccount` (username AND `isAdmin === true`) before any read; every non-401 failure → 403 `forbidden`; no other path returns other accounts' rows.
+- **Untrusted text:** no `innerHTML` / `insertAdjacentHTML` / `document.write` in `src/feedback`, `feedback.html` or `collect.ts`; all text via `el()` → `textContent`. CSV `q()` prefixes `'` for leading `= + - @ \t \r` and doubles quotes; comments are trimmed server-side, so a leading space/newline before `=` can't pass. Comments are never logged (only a boolean).
+- **Limits (B5/B6/B7):** IP 120/min before parse/DB; 60 answers/min/account; 413 on Content-Length > 2 KB, 400 on parsed > 2 KB; `cleanFeedbackComment` never splits a surrogate pair (may split a ZWJ grapheme: cosmetic); id regex + ≤ 96. IP taken the same way as `savedRunsRoute` / `reportRoute` (Blind Hunter's header-spoof concern is not new to this route).
+- **Migration 0011:** FK `ON DELETE cascade`; 10.1's `deleteAccount` is a hard delete (`accountsRepo.ts:177-178`) so answers go with the account and its guests. Merge: `mergeGuest` only merges sources without a username, so a guest never has answers; "none to merge" is correct. The real-PG test asserts real row counts (cascade, upsert, race, cleaning).
+- **Build:** the feedback pass copies the game's `manualChunks`/fixed admin-tools name but overwrote no game file (sha256 check above); cheat scan passes on the combined dist.
+- **Caddy / smoke:** `handle /feedback` rewrites to `/feedback.html`, `no-cache`, before the catch-all; `/feedback.html` via the catch-all. CI greps the title on both paths and expects 401 from `/api/account/feedback/mine`.
+- **NR-1/2/3:** no direct storage (`guestTokens.get()`); `serverUrl()`, body token, `BASE_URL` game link, no `location.origin`; no protocol bump. **§5:** no new textures, no gameplay numbers inline.
+
+### E8-A3 claims
+All 34 task-line / B-code / merge-note claims checked by the Acceptance Auditor with diff citations: verified except "231 art items / 1,969 frames / 338 total" (needs a live browser; the DOM check asserts only lower bounds), B4 (partly: L6), "copied from /saved-runs" (stricter: N2), and the deploy carrying Caddyfile/migration (out of scope, plausible).
