@@ -5,6 +5,7 @@ import { fetchAll, fetchMine, sendAnswer } from "./api";
 import { friendsOf, toCsv, totals, type AdminFilter } from "./admin";
 import { SECTIONS, buildArtCatalog, PREVIEW_FRAMES, type ArtItem, type SectionKey } from "./catalog";
 import { CardSaver, type SaveState } from "./saver";
+import { MENU_IMAGES, MENU_SCREENS } from "./menus";
 import { readyAudio, soundItems, type SoundItem } from "./sounds";
 import "./feedback.css";
 import "@fontsource/oswald/600.css";
@@ -17,7 +18,7 @@ import "@fontsource/oswald/700.css";
  * designer's view: per asset how many said Rework, the comments, worst first. Every text a person typed (comments,
  * names) is set with textContent only.
  */
-type Item = { id: string; section: SectionKey; title: string; art?: ArtItem; sound?: SoundItem };
+type Item = { id: string; section: SectionKey; title: string; art?: ArtItem; sound?: SoundItem; /** B9 = c: a menu screen's screenshot URL. */ shot?: string };
 type Answer = { verdict: FeedbackVerdict; comment: string };
 
 const COMMENT_SAVE_MS = 1200;
@@ -85,7 +86,9 @@ async function start(): Promise<void> {
     message("Admin only", "This view is for the game's designer. Your own answers are on the feedback page.", { href: location.pathname, label: "Back to the feedback page" });
     return;
   }
-  items = soundItems().map((s) => ({ id: s.id, section: s.section, title: s.title, sound: s }));
+  // B9 = c: the menu screenshots (files of the feedback build) show at once; the art comes when drawn
+  const menus = MENU_SCREENS.map((m): Item => ({ id: `menus/${m.id}`, section: "menus", title: m.title, ...(MENU_IMAGES.has(m.id) ? { shot: MENU_IMAGES.get(m.id) as string } : {}) }));
+  items = [...menus, ...soundItems().map((s): Item => ({ id: s.id, section: s.section, title: s.title, sound: s }))];
   if (admin) void adminView();
   else friendView(mine.value);
   await drawArt();
@@ -97,7 +100,7 @@ async function drawArt(): Promise<void> {
     const { frames, urls } = await collectPicked((all) => new Set(buildArtCatalog(all).flatMap((i) => i.preview)));
     pictures = urls;
     const art = buildArtCatalog(frames).map((a): Item => ({ id: a.id, section: a.section, title: a.title, art: a }));
-    items = [...art, ...items.filter((i) => i.sound)];
+    items = [...art, ...items.filter((i) => !i.art)];
   } catch {
     const note = document.getElementById("fb-drawing");
     if (note) note.textContent = "Couldn't draw the pictures on this browser. Try a desktop browser; the sounds still work.";
@@ -197,6 +200,16 @@ function friendView(me: FeedbackMineResponse): void {
 }
 
 function pictureWell(it: Item): HTMLElement {
+  if (it.shot !== undefined) {
+    const well = el("div", "fb-well fb-well--shot");
+    const img = el("img");
+    img.src = it.shot;
+    img.alt = it.title;
+    img.loading = "lazy";
+    img.decoding = "async";
+    well.append(img);
+    return well;
+  }
   const well = el("div", "fb-well");
   const frames = it.art?.frames ?? [];
   const shown = [...(it.art?.preview ?? []), ...frames].filter((id, i, a) => pictures.has(id) && a.indexOf(id) === i).slice(0, PREVIEW_FRAMES);
@@ -350,7 +363,7 @@ async function adminView(): Promise<void> {
     for (const a of t) {
       const r = el("article", "fb-row");
       const it = byId.get(a.assetId);
-      r.append(it?.art ? pictureWell(it) : el("div", "fb-well fb-well--empty", it?.sound ? "♪" : ""));
+      r.append(it?.art || it?.shot ? pictureWell(it) : el("div", "fb-well fb-well--empty", it?.sound ? "♪" : ""));
       const body = el("div", "fb-row__body");
       const top = el("div", "fb-row__top");
       top.append(el("h3", "", a.title), el("span", "fb-tag fb-tag--rework", `Rework ${a.rework}`), el("span", "fb-tag", `Keep ${a.keep}`));

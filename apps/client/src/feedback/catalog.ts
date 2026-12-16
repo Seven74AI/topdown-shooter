@@ -19,7 +19,7 @@ export interface GalleryFrame {
   readonly h: number;
 }
 
-export type SectionKey = "survivors" | "zombies" | "behemoth" | "weapons" | "buildings" | "streets" | "events" | "effects" | "ui" | "sounds" | "music" | "other";
+export type SectionKey = "survivors" | "zombies" | "behemoth" | "weapons" | "buildings" | "streets" | "events" | "effects" | "ui" | "menus" | "sounds" | "music" | "other";
 
 export const SECTIONS: readonly { readonly key: SectionKey; readonly title: string }[] = [
   { key: "survivors", title: "Survivors" },
@@ -31,6 +31,7 @@ export const SECTIONS: readonly { readonly key: SectionKey; readonly title: stri
   { key: "events", title: "Events" },
   { key: "effects", title: "Effects" },
   { key: "ui", title: "UI" },
+  { key: "menus", title: "Menus" }, // B9 = c: screenshots of the menu screens (menus.ts)
   { key: "sounds", title: "Sounds" },
   { key: "music", title: "Music and ambience" },
   { key: "other", title: "Other art" },

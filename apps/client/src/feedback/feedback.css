@@ -195,6 +195,20 @@ h3 {
   height: auto;
   object-fit: contain;
 }
+/* B9 = c: a menu screen's screenshot (800 × 360 at ×2), the full card width */
+.fb-well--shot {
+  padding: 4px;
+}
+.fb-well--shot img {
+  max-width: 100%;
+  max-height: none;
+  width: 100%;
+  border-radius: 2px;
+}
+.fb-row .fb-well--shot img {
+  max-width: 100%;
+  max-height: none;
+}
 .fb-well--sound {
   min-height: 64px;
 }

@@ -93,7 +93,7 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
 
   it("every gallery frame is in exactly one item; every card has a picture or a Play button; no horizontal scroll", async (ctx) => {
     if (!friend) return ctx.skip();
-    const s = (await friend.evaluate(`(() => {
+    const s = (await friend.evaluate(`(async () => {
       const items = window.__feedback.items();
       const frames = items.flatMap((i) => (i.art ? i.art.frames : []));
       const cards = [...document.querySelectorAll(".fb-card")];
@@ -106,6 +106,9 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
         noHScroll: ${noHScroll},
         count: document.querySelector(".fb-count").textContent,
         allIds: items.map((i) => i.id),
+        // B9 = c: every menu card shows its screenshot, served (lazy images: fetched here, not waited for)
+        menus: await Promise.all([...document.querySelectorAll('.fb-card[data-id^="menus/"] img')].map(async (i) => (await fetch(i.src)).headers.get("content-type"))),
+        menuItems: items.filter((i) => i.section === "menus").length,
       };
     })()`)) as Record<string, unknown>;
     expect(s.frames as number).toBeGreaterThan(1500); // the gallery drew (≈ 1,969 frames at the time of writing)
@@ -118,6 +121,8 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
     expect((s.allIds as string[]).filter((id) => !feedbackAssetIdSchema.safeParse(id).success)).toEqual([]);
     expect(s.cards).toBe(s.items);
     expect(s.bare).toEqual([]);
+    expect(s.menuItems as number).toBeGreaterThanOrEqual(15);
+    expect(s.menus).toEqual(Array.from({ length: s.menuItems as number }, () => "image/webp"));
     expect(s.broken).toBe(0);
     expect(s.noHScroll).toBe(true);
     expect(s.count).toBe(`1 / ${s.items as number} answered`); // the stubbed earlier answer is shown
