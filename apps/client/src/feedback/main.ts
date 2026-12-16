@@ -212,36 +212,51 @@ function pictureWell(it: Item): HTMLElement {
   return well;
 }
 
-let stopSound: (() => void) | null = null;
-let playingBtn: HTMLButtonElement | null = null;
+/**
+ * Review L4: one sound at a time on the page. A tap stops whatever plays or loads (its button goes back to Play); a tap
+ * on the button that plays or loads only stops it. A tap made stale by a newer one never starts its sound.
+ */
+let playing: { btn: HTMLButtonElement; token: number; stop: () => void } | null = null;
+let playToken = 0;
+const PLAY = "▶ Play";
+function stopPlaying(): void {
+  if (!playing) return;
+  playing.stop();
+  playing.btn.textContent = PLAY;
+  playing = null;
+}
 function playButton(it: SoundItem): HTMLElement {
   const well = el("div", "fb-well fb-well--sound");
-  const btn = el("button", "fb-btn fb-play", "▶ Play");
+  const btn = el("button", "fb-btn fb-play", PLAY);
   btn.type = "button";
   btn.addEventListener("click", () => {
-    const wasMe = playingBtn === btn;
-    stopSound?.();
-    stopSound = null;
-    if (playingBtn) playingBtn.textContent = "▶ Play";
-    playingBtn = null;
+    const wasMe = playing?.btn === btn;
+    stopPlaying();
     if (wasMe) return;
+    const token = ++playToken;
+    playing = { btn, token, stop: () => {} };
     btn.textContent = "Loading…";
-    void readyAudio().then(() => {
-      const stop = it.play();
-      playingBtn = btn;
-      btn.textContent = "■ Stop";
-      const t = setTimeout(() => {
-        if (playingBtn === btn) {
-          btn.textContent = "▶ Play";
-          playingBtn = null;
-          stopSound = null;
-        }
-      }, it.seconds * 1000 + 300);
-      stopSound = () => {
-        clearTimeout(t);
-        stop();
-      };
-    });
+    readyAudio()
+      .then(() => {
+        if (playing?.token !== token) return; // stopped or replaced while loading
+        const stop = it.play();
+        btn.textContent = "■ Stop";
+        const t = setTimeout(() => {
+          if (playing?.token === token) {
+            btn.textContent = PLAY;
+            playing = null;
+          }
+        }, it.seconds * 1000 + 300);
+        playing.stop = () => {
+          clearTimeout(t);
+          stop();
+        };
+      })
+      .catch(() => {
+        if (playing?.token !== token) return;
+        btn.textContent = PLAY;
+        playing = null;
+      });
   });
   well.append(btn);
   return well;

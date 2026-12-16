@@ -144,6 +144,21 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
     expect(posts).toHaveLength(1); // the draft was not sent (no verdict)
   });
 
+  it("review L4: one sound at a time; a second tap while the first loads leaves one button busy; tapping it stops it", async (ctx) => {
+    if (!friend) return ctx.skip();
+    const a = '.fb-card[data-id="sounds/weapon_shotgun_fire"] .fb-play';
+    const b = '.fb-card[data-id="music/wave"] .fb-play';
+    const labels = `[...document.querySelectorAll(".fb-play")].map((x) => x.textContent).filter((t) => t !== "▶ Play")`;
+    await friend.click(a);
+    await friend.click(b); // while a is loading (or playing)
+    await friend.waitForFunction(`document.querySelector('${b}').textContent === "■ Stop"`, undefined, { timeout: 20_000 });
+    expect(await friend.evaluate(labels)).toEqual(["■ Stop"]);
+    await new Promise((r) => setTimeout(r, 1500)); // a stale start must not come back
+    expect(await friend.evaluate(labels)).toEqual(["■ Stop"]);
+    await friend.click(b);
+    expect(await friend.evaluate(labels)).toEqual([]);
+  });
+
   it("a guest is asked to sign in; a friend's ?admin says Admin only", async (ctx) => {
     if (!browser) return ctx.skip();
     const g = await open("guest", "");
