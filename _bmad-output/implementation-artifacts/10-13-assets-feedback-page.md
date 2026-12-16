@@ -206,3 +206,8 @@ All 34 task-line / B-code / merge-note claims checked by the Acceptance Auditor 
 **R1-N2 (nit)** `apps/client/src/feedback/menus.ts:9` names `menus.test.ts`; the check is `tools/checks/feedbackMenus.test.ts`.
 
 **E8-A3 claims checked:** "one in flight, latest last" (fuzz), "tap cancels the comment timer" (`saver.ts` `tap` → `cancelTimer`; probe), "rolls back" (`post` → `want = confirmed`), "cards built once; filter hide/show" (`main.ts` `cards` Map, `box` change → `applyFilter` only), "a stale load never starts / failed load resets" (`playing?.token !== token` in `.then` and `.catch`), "truncated" (`limit + 1` read, schema field required, summary text), "username beside the name" (both strings), "load read doesn't mint a guest" (`fetchMine` → `makeSession=false`), "16 px" (css), "imported only by the feedback page; game files byte-identical" (build sha256 above), "no real personal data" (images looked at). All verified.
+
+### Re-review round 1 fixes (builder, 2026-12-16)
+- [x] **R1-L1**: `CardSaver.typed` does nothing while the card is failed / limited / signed out: only a tap sends again. Test in `saver.test.ts` (failed, 429, signed out: blur and timer send nothing; the tap sends the latest comment).
+- [x] **R1-L2**: `render()` filters only the cards it just built; the toggle still filters all. Browser check: filter on, answer a visible card, art arrives again: the card stays.
+- [x] **R1-N1, R1-N2**: comment wording (`feedbackRepo.all`, `menus.ts`).
