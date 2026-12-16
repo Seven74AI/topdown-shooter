@@ -36,6 +36,8 @@ const answers = new Map<string, Answer>();
 let items: Item[] = [];
 let pictures = new Map<string, string>();
 let todoOnly = false;
+/** How far the drawing got (bake steps): the browser check waits for it step by step. */
+let drawn = { done: 0, of: 0 };
 
 /** A tiny element helper: text goes in with textContent, never as HTML. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
@@ -97,7 +99,7 @@ async function start(): Promise<void> {
 /** Draws every asset with the game's own code (a few seconds; longer on a phone), then shows the art sections. */
 async function drawArt(): Promise<void> {
   try {
-    const { frames, urls } = await collectPicked((all) => new Set(buildArtCatalog(all).flatMap((i) => i.preview)));
+    const { frames, urls } = await collectPicked((all) => new Set(buildArtCatalog(all).flatMap((i) => i.preview)), (done, of) => (drawn = { done, of }));
     pictures = urls;
     const art = buildArtCatalog(frames).map((a): Item => ({ id: a.id, section: a.section, title: a.title, art: a }));
     items = [...art, ...items.filter((i) => !i.art)];
@@ -413,4 +415,4 @@ function option(value: string, text: string): HTMLOptionElement {
 }
 
 /** For the browser check: what the page holds. */
-Object.assign(window, { __feedback: { items: () => items, answers: () => [...answers].map(([assetId, a]): Pick<FeedbackAnswer, "assetId" | "verdict" | "comment"> => ({ assetId, ...a })) } });
+Object.assign(window, { __feedback: { items: () => items, drawn: () => drawn, answers: () => [...answers].map(([assetId, a]): Pick<FeedbackAnswer, "assetId" | "verdict" | "comment"> => ({ assetId, ...a })) } });

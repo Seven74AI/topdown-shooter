@@ -1,141 +1,70 @@
-import { createRequire } from "node:module";
-import { join } from "node:path";
-import { feedbackAssetIdSchema } from "@topdown/shared/feedback";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { FeedbackPages, noHScroll, pw, type Page } from "./feedbackPage";
 
 /**
  * Story 10.13: the assets feedback page (`feedback.html`) in a REAL browser at 375 px, with the three server routes
- * stubbed in the page (`page.route`: no database). The page draws every asset with the game's own code (≈ 10 s in dev
- * mode, in `beforeAll`), so the checks read the real catalog: every gallery frame is in an item, every card has a
- * picture or a Play button, an answer is POSTed with its verdict and comment, the "Not answered yet" filter hides it,
- * a guest sees "Sign in", a friend's `?admin` says "Admin only", and the admin view sorts most Rework first and shows a
- * comment's `<script>` as text. Skipped (never failed) without Chromium + Playwright, like the other DOM checks.
+ * stubbed in the page (`page.route`: no database) AND the drawing stubbed: `gallery/collect.ts` is served as a tiny
+ * module whose `collectPicked` returns a few frames of the real frame names (the real catalog code folds them into
+ * Walker A/B/C and the Behemoth's walk), so these checks don't pay the ≈ 8 s bake (`feedbackArtDomLayout.test.ts`
+ * draws the real art). Checked here: an answer is POSTed with its verdict and comment, the earlier answer shows, the
+ * "Not answered yet" filter hides answered cards (a draft survives the art arriving again), one sound at a time, a
+ * guest sees "Sign in", a friend's `?admin` says "Admin only", and the admin view sorts most Rework first and shows a
+ * comment's `<script>` as text.
  */
-const CLIENT = join(__dirname, "..", "..", "apps", "client");
-
-type Route = { request(): { url(): string; postData(): string | null }; fulfill(o: { status: number; contentType: string; body: string }): Promise<void> };
-type Page = {
-  goto(u: string): Promise<unknown>;
-  route(glob: string, fn: (r: Route) => unknown): Promise<void>;
-  waitForSelector(s: string, o?: object): Promise<unknown>;
-  waitForFunction(fn: string, arg?: unknown, o?: object): Promise<unknown>;
-  evaluate(src: string): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  fill(sel: string, v: string): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: object): Promise<Page>; close(): Promise<void> };
-type Pw = { chromium: { launch(): Promise<Browser> } };
-
-let pw: Pw | null = null;
-try {
-  pw = createRequire(__filename)("playwright") as Pw;
-} catch {
-  pw = null;
-}
-
-let server: { listen(): Promise<unknown>; close(): Promise<void>; resolvedUrls: { local: string[] } | null } | null = null;
-let browser: Browser | null = null;
-let friend: Page | null = null;
-let base = "";
-const posts: { path: string; body: Record<string, unknown> }[] = [];
-const ROWS = [
-  { assetId: "zombies/walker_a", verdict: "rework", comment: "arms too long", name: "Mina", username: "mina", createdAt: "2026-12-16T10:00:00.000Z", updatedAt: "2026-12-16T10:00:00.000Z" },
-  { assetId: "zombies/walker_a", verdict: "rework", comment: "<script>window.__pwned=1</script>", name: "Theo", username: "theo", createdAt: "2026-12-16T11:00:00.000Z", updatedAt: "2026-12-16T11:00:00.000Z" },
-  { assetId: "behemoth/walk", verdict: "keep", comment: "", name: "Theo", username: "theo", createdAt: "2026-12-16T11:00:00.000Z", updatedAt: "2026-12-16T11:00:00.000Z" },
-  { assetId: "sounds/weapon_shotgun_fire", verdict: "rework", comment: "too quiet", name: "Mina", username: "mina", createdAt: "2026-12-16T10:00:00.000Z", updatedAt: "2026-12-16T10:00:00.000Z" },
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+const FRAMES: [string, string][] = [
+  ["chars_walker_a", "zombie_walker_a_w0"],
+  ["chars_walker_a", "zombie_walker_a_w1"],
+  ["chars_walker_b", "zombie_walker_b_w0"],
+  ["chars_walker_c", "zombie_walker_c_w0"],
+  ["bossr_s0", "bossr_walk_a_e"],
 ];
-
-/** A page whose `/api/account/feedback/*` answers as `who` ("guest", "friend" or "admin"). */
-async function open(who: "guest" | "friend" | "admin", path: string): Promise<Page> {
-  const page = await browser!.newPage({ viewport: { width: 375, height: 812 } });
-  await page.route("**/api/account/**", async (route) => {
-    const url = route.request().url();
-    const body = JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>;
-    const json = (status: number, b: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(b) });
-    if (url.endsWith("/account/session")) return json(503, {});
-    if (who === "guest") return json(403, { message: "sign_in_required" });
-    if (url.endsWith("/feedback/mine")) return json(200, { name: who === "admin" ? "Designer" : "Mina", admin: who === "admin", answers: [{ assetId: "behemoth/walk", verdict: "keep", comment: "heavy, good", updatedAt: "2026-12-16T09:00:00.000Z" }] });
-    if (url.endsWith("/feedback/answer")) {
-      posts.push({ path: "answer", body });
-      return json(200, { ok: true, updatedAt: new Date().toISOString() });
-    }
-    if (url.endsWith("/feedback/all")) return who === "admin" ? json(200, { rows: ROWS, truncated: false }) : json(403, { message: "forbidden" });
-    return json(404, {});
-  });
-  await page.goto(`${base}feedback.html${path}`);
-  return page;
+const STUB = `
+const FRAMES = ${JSON.stringify(FRAMES)}.map(([group, name]) => ({ id: group + "/" + name, group, name, w: 8, h: 8 }));
+export async function collectPicked(pick, progress) {
+  progress?.(1, 1);
+  const picked = pick(FRAMES);
+  return { frames: FRAMES, urls: new Map([...picked].map((id) => [id, ${JSON.stringify(PNG)}])) };
 }
+export async function collectAssets() { return []; }
+`;
+const pages = new FeedbackPages({ stubDrawing: STUB });
+let friend: Page | null = null;
 
-const noHScroll = "document.documentElement.scrollWidth <= innerWidth";
-
-describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browser, 375 px, stubbed routes)", () => {
+describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browser, 375 px, stubbed routes and drawing)", () => {
   beforeAll(async () => {
-    const { createServer } = await import("vite");
-    server = (await createServer({ root: CLIENT, configFile: join(CLIENT, "vite.config.ts"), logLevel: "silent", server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false } })) as unknown as typeof server;
-    await server!.listen();
-    base = server!.resolvedUrls!.local[0] as string;
-    try {
-      browser = await pw!.chromium.launch();
-    } catch {
-      browser = null;
-      return;
-    }
-    friend = await open("friend", "");
-    await friend.waitForSelector(".fb-head", { timeout: 60_000 });
-    await friend.waitForFunction("!document.getElementById('fb-drawing') && document.querySelectorAll('.fb-well img').length > 0", undefined, { timeout: 150_000 });
-  }, 180_000);
+    await pages.start();
+  }, 60_000);
   afterAll(async () => {
     await friend?.close();
-    await browser?.close();
-    await server?.close();
+    await pages.stop();
   });
 
-  it("every gallery frame is in exactly one item; every card has a picture or a Play button; no horizontal scroll", async (ctx) => {
-    if (!friend) return ctx.skip();
-    const s = (await friend.evaluate(`(async () => {
-      const items = window.__feedback.items();
-      const frames = items.flatMap((i) => (i.art ? i.art.frames : []));
-      const cards = [...document.querySelectorAll(".fb-card")];
-      return {
-        items: items.length, art: items.filter((i) => i.art).length, sounds: items.filter((i) => i.sound).length,
-        frames: frames.length, unique: new Set(frames).size, ids: new Set(items.map((i) => i.id)).size,
-        other: items.filter((i) => i.section === "other").map((i) => i.id),
-        cards: cards.length, bare: cards.filter((c) => !c.querySelector("img") && !c.querySelector(".fb-play")).map((c) => c.dataset.id),
-        broken: [...document.querySelectorAll(".fb-well img")].filter((i) => i.complete && i.naturalWidth === 0).length,
-        noHScroll: ${noHScroll},
-        count: document.querySelector(".fb-count").textContent,
-        allIds: items.map((i) => i.id),
-        // B9 = c: every menu card shows its screenshot, served (lazy images: fetched here, not waited for)
-        menus: await Promise.all([...document.querySelectorAll('.fb-card[data-id^="menus/"] img')].map(async (i) => (await fetch(i.src)).headers.get("content-type"))),
-        menuItems: items.filter((i) => i.section === "menus").length,
-      };
-    })()`)) as Record<string, unknown>;
-    expect(s.frames as number).toBeGreaterThan(1500); // the gallery drew (≈ 1,969 frames at the time of writing)
-    expect(s.unique).toBe(s.frames);
-    expect(s.ids).toBe(s.items);
-    expect(s.art as number).toBeGreaterThan(150);
+  it("the page opens for a friend; the stubbed art arrives as cards (with pictures) next to the menus and sounds", async (ctx) => {
+    if (!pages.browser) return ctx.skip();
+    friend = await pages.open("friend", "");
+    await friend.waitForSelector(".fb-head", { timeout: 55_000 });
+    await friend.waitForFunction("!document.getElementById('fb-drawing') && document.querySelectorAll('.fb-well img').length > 0", undefined, { timeout: 55_000 });
+    const s = (await friend.evaluate(`(() => ({
+      art: window.__feedback.items().filter((i) => i.art).map((i) => i.id).sort(),
+      sounds: window.__feedback.items().filter((i) => i.sound).length,
+      pictures: document.querySelectorAll('.fb-card[data-id^="zombies/"] img, .fb-card[data-id^="behemoth/"] img').length,
+      noHScroll: ${noHScroll},
+    }))()`)) as Record<string, unknown>;
+    expect(s.art).toEqual(["behemoth/walk", "zombies/walker_a", "zombies/walker_b", "zombies/walker_c"]); // the stub was served, folded by the real catalog
     expect(s.sounds as number).toBeGreaterThan(80);
-    expect(s.other).toEqual([]); // a new texture lands in "Other art": give it a rule in catalog.ts
-    // review L8: every REAL item id is a valid answer key (else every tap on it would be a 400)
-    expect((s.allIds as string[]).filter((id) => !feedbackAssetIdSchema.safeParse(id).success)).toEqual([]);
-    expect(s.cards).toBe(s.items);
-    expect(s.bare).toEqual([]);
-    expect(s.menuItems as number).toBeGreaterThanOrEqual(15);
-    expect(s.menus).toEqual(Array.from({ length: s.menuItems as number }, () => "image/webp"));
-    expect(s.broken).toBe(0);
+    expect(s.pictures).toBe(5);
     expect(s.noHScroll).toBe(true);
-    expect(s.count).toBe(`1 / ${s.items as number} answered`); // the stubbed earlier answer is shown
-  });
+  }, 60_000);
 
   it("an answer is sent with its verdict and comment; the earlier answer shows; the filter hides answered cards", async (ctx) => {
     if (!friend) return ctx.skip();
     expect(await friend.evaluate(`document.querySelector('.fb-card[data-id="behemoth/walk"] .fb-keep').classList.contains("on") && document.querySelector('.fb-card[data-id="behemoth/walk"] textarea').value`)).toBe("heavy, good");
-    posts.length = 0;
+    pages.posts.length = 0;
     await friend.fill('.fb-card[data-id="zombies/walker_a"] textarea', "arms swing too far");
     await friend.click('.fb-card[data-id="zombies/walker_a"] .fb-rework');
     await friend.waitForFunction(`document.querySelector('.fb-card[data-id="zombies/walker_a"] .fb-status').textContent === "Saved"`, undefined, { timeout: 10_000 });
-    expect(posts).toEqual([{ path: "answer", body: { assetId: "zombies/walker_a", verdict: "rework", comment: "arms swing too far", deviceToken: expect.stringMatching(/^[0-9a-f]{32}$/) } }]);
+    expect(pages.posts).toEqual([{ path: "answer", body: { assetId: "zombies/walker_a", verdict: "rework", comment: "arms swing too far", deviceToken: expect.stringMatching(/^[0-9a-f]{32}$/) } }]);
     expect(await friend.evaluate(`document.querySelector(".fb-count").textContent`)).toMatch(/^2 \/ \d+ answered$/);
     // review M2: a draft (no verdict yet) and its card survive the filter and the art arriving again (no rebuild)
     await friend.fill('.fb-card[data-id="zombies/walker_b"] textarea', "draft, not sent");
@@ -157,7 +86,7 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
     await friend.click(".fb-check input");
     await friend.evaluate(`document.dispatchEvent(new Event("fb-art"))`);
     expect(await friend.evaluate(`[document.querySelector('.fb-card[data-id="zombies/walker_b"]') === window.__draftCard, window.__draftCard.querySelector("textarea").value, document.querySelectorAll('.fb-card[data-id="zombies/walker_b"]').length]`)).toEqual([true, "draft, not sent", 1]);
-    expect(posts).toHaveLength(2); // walker_a and walker_c; the draft was not sent (no verdict)
+    expect(pages.posts).toHaveLength(2); // walker_a and walker_c; the draft was not sent (no verdict)
   });
 
   it("review L4: one sound at a time; a second tap while the first loads leaves one button busy; tapping it stops it", async (ctx) => {
@@ -176,18 +105,18 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
   });
 
   it("a guest is asked to sign in; a friend's ?admin says Admin only", async (ctx) => {
-    if (!browser) return ctx.skip();
-    const g = await open("guest", "");
+    if (!pages.browser) return ctx.skip();
+    const g = await pages.open("guest", "");
     await g.waitForSelector("text=Sign in to give feedback", { timeout: 30_000 });
     await g.close();
-    const f = await open("friend", "?admin");
+    const f = await pages.open("friend", "?admin");
     await f.waitForSelector("text=Admin only", { timeout: 30_000 });
     await f.close();
   });
 
   it("the admin view: most Rework first, counts per asset, comments as text (a <script> is not run), friend filter", async (ctx) => {
-    if (!browser) return ctx.skip();
-    const a = await open("admin", "?admin");
+    if (!pages.browser) return ctx.skip();
+    const a = await pages.open("admin", "?admin");
     await a.waitForSelector(".fb-row", { timeout: 30_000 });
     const s = (await a.evaluate(`(() => ({
       rows: [...document.querySelectorAll(".fb-row")].map((r) => [r.querySelector(".fb-row__id").textContent, ...[...r.querySelectorAll(".fb-tag")].map((t) => t.textContent)]),
