@@ -40,8 +40,26 @@ export interface Asset {
 /** Texture keys Phaser makes itself (not game art). */
 const PHASER_KEYS = new Set(["__DEFAULT", "__MISSING", "__WHITE", "__NORMAL"]);
 
+/** One frame without its pixels (Story 10.13: the feedback page folds these into items first). */
+export type FrameInfo = Omit<Asset, "url">;
+
 /** Every texture the game draws in code, made the same way the game makes it, then cut into its named frames. */
 export async function collectAssets(): Promise<Asset[]> {
+  return collectSome(() => null);
+}
+
+/**
+ * Story 10.13: the same, but only the frames `pick` names (from the list of every frame) are encoded as PNGs (the
+ * feedback page shows a few frames per item: encoding all ≈ 2,000 would cost a phone seconds and memory). Returns every
+ * frame's info and the picked frames' pictures. The HTML shop's pictures (already data URLs) are always included.
+ */
+export async function collectPicked(pick: (frames: readonly FrameInfo[]) => ReadonlySet<string>): Promise<{ frames: FrameInfo[]; urls: Map<string, string> }> {
+  const assets = await collectSome((all) => pick(all));
+  return { frames: assets.map(({ id, group, name, w, h }) => ({ id, group, name, w, h })), urls: new Map(assets.filter((a) => a.url !== "").map((a) => [a.id, a.url])) };
+}
+
+/** `pick` null = every frame (the gallery). Unpicked frames come back with an empty `url`. */
+async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | null): Promise<Asset[]> {
   // the HUD plates paint their labels in the bundled face: wait for it so the export shows the real look
   await Promise.all([document.fonts.load('700 20px Oswald'), document.fonts.load('600 20px Oswald')]).catch(() => undefined);
   return new Promise((resolve, reject) => {
@@ -89,7 +107,7 @@ export async function collectAssets(): Promise<Asset[]> {
           ensureEventTextures(this);
           ensureLootBagTextures(this, loadBalance().loot.glint.rimAlpha); // Story 7.12: the five loot bags, ring, glint, badge
           new SurvivorLayerPool(this);
-          const art = textureAssets(this); // before the game (and its textures) is destroyed below
+          const art = textureAssets(this, pick); // before the game (and its textures) is destroyed below
           void shopAssets().then((shop) => resolve([...art, ...shop]), reject);
         } catch (e) {
           reject(e);
@@ -101,8 +119,9 @@ export async function collectAssets(): Promise<Asset[]> {
   });
 }
 
-function textureAssets(scene: Phaser.Scene): Asset[] {
+function textureAssets(scene: Phaser.Scene, pick: (frames: FrameInfo[]) => ReadonlySet<string> | null): Asset[] {
   const out: Asset[] = [];
+  const cuts: { src: HTMLCanvasElement | HTMLImageElement; f: Phaser.Textures.Frame }[] = [];
   for (const key of scene.textures.getTextureKeys().sort()) {
     if (PHASER_KEYS.has(key) || /^[0-9a-f]{8}-/.test(key)) continue; // Phaser's own (uuid keys: its blank canvas)
     const tex = scene.textures.get(key);
@@ -113,15 +132,21 @@ function textureAssets(scene: Phaser.Scene): Asset[] {
       const w = f.cutWidth;
       const h = f.cutHeight;
       if (w <= 0 || h <= 0) continue;
-      const c = document.createElement("canvas");
-      c.width = w;
-      c.height = h;
-      c.getContext("2d")?.drawImage(src, f.cutX, f.cutY, w, h, 0, 0, w, h);
       const name = names.length ? f.name : key;
-      out.push({ id: `${key}/${name}`, group: key, name, w, h, url: c.toDataURL("image/png") });
+      out.push({ id: `${key}/${name}`, group: key, name, w, h, url: "" });
+      cuts.push({ src, f });
     }
   }
-  return out;
+  const picked = pick(out.map(({ id, group, name, w, h }) => ({ id, group, name, w, h })));
+  return out.map((a, i) => {
+    if (picked && !picked.has(a.id)) return a;
+    const { src, f } = cuts[i] as (typeof cuts)[number];
+    const c = document.createElement("canvas");
+    c.width = a.w;
+    c.height = a.h;
+    c.getContext("2d")?.drawImage(src, f.cutX, f.cutY, a.w, a.h, 0, 0, a.w, a.h);
+    return { ...a, url: c.toDataURL("image/png") };
+  });
 }
 
 /** The pictures the HTML shop draws outside Phaser (weapon side views per level, gear, consumables, tier plates). */

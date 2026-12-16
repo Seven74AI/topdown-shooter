@@ -885,3 +885,5 @@ export {
   type ReportRequest,
   type ReportResponse,
 } from "./net/report";
+// Story 10.13: the assets feedback page's protocol is NOT re-exported here: import it from "@topdown/shared/feedback"
+// (its zod schemas are module-level calls Rollup can't drop, so through this index they would land in the game's chunk).

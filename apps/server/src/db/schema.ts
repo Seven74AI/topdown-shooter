@@ -212,6 +212,31 @@ export const problemReports = pgTable(
   (t) => [index("problem_reports_created_idx").on(t.createdAt), index("problem_reports_account_created_idx").on(t.accountId, t.createdAt), index("problem_reports_code_idx").on(t.code)],
 );
 
+/**
+ * Story 10.13: the assets feedback page. One answer per (account, asset): Keep or Rework and an optional comment (plain
+ * text, ≤ 280 characters, trimmed; shown with textContent only). Only accounts with a username answer (friends signed
+ * in). Deleted with the account (10.1's delete: ON DELETE CASCADE, like its progress). The asset id is the page's
+ * catalog id (`zombies/walker_a`); the server does not know the catalog, it only checks the id's shape.
+ */
+export const assetFeedback = pgTable(
+  "asset_feedback",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    assetId: text("asset_id").notNull(),
+    verdict: text("verdict").notNull(),
+    comment: text("comment").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "asset_feedback_pk", columns: [t.accountId, t.assetId] }),
+    index("asset_feedback_updated_idx").on(t.updatedAt),
+    check("asset_feedback_verdict_check", sql`${t.verdict} in ('keep', 'rework')`),
+  ],
+);
+
 /** Story 7.11: `progress.stats`. */
 export interface LifetimeStatsRow {
   revives: number;

@@ -148,4 +148,5 @@ export const ACCOUNT_TABLE_MERGES = {
   savedRunPlayers: "re-pointed to the account (a run both played keeps one link); a resume maps the save's guest seat by mergedInto",
   runResultPlayers: "kept on the guest as history (Story 10.7 B6: the stats map it through mergedInto)",
   problemReports: "kept on the guest (its row stays, merged_into set); Story 10.6: nulled when the account (and so its merged guests) is deleted",
+  assetFeedback: "none to merge: only an account with a username answers (Story 10.13), never a guest; deleted with the account (cascade)",
 } as const;

@@ -27,7 +27,7 @@ describe("Story 9.15: the Behemoth bake is wired", () => {
     const g = read("gallery", "collect.ts");
     const e = g.indexOf("ensureBossRelit(this, { worker: false });");
     expect(e).toBeGreaterThan(0);
-    expect(g.indexOf("finishBossRelitNow();", e)).toBeLessThan(g.indexOf("const art = textureAssets(this);"));
+    expect(g.indexOf("finishBossRelitNow();", e)).toBeLessThan(g.indexOf("const art = textureAssets(this, pick);"));
     const src = read("render", "city", "bossRelit.ts");
     expect(src).toContain(": addGeneratedTexture(");
     expect(src).toContain("sheetWiped(b, spec.key);");
