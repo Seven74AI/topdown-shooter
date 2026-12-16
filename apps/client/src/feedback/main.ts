@@ -174,18 +174,23 @@ function friendView(me: FeedbackMineResponse): void {
     return grid;
   };
   const render = (): void => {
+    const added: [string, HTMLElement][] = [];
     for (const it of items) {
       if (cards.has(it.id)) continue;
       const c = card(it, updateCount);
       cards.set(it.id, c);
+      added.push([it.id, c]);
       sectionFor(it.section).append(c);
     }
-    applyFilter();
+    applyFilter(added); // re-review R1-L2: only the new cards; a card the friend just answered stays on screen
     updateCount();
   };
-  /** "Not answered yet": hides the answered cards when it is ticked (re-applied on the toggle, not on every tap). */
-  const applyFilter = (): void => {
-    for (const [id, c] of cards) c.hidden = todoOnly && answers.has(id);
+  /**
+   * "Not answered yet": hides the answered cards among `which` (every card on the toggle; only the newly built ones when
+   * the art arrives), never on a tap.
+   */
+  const applyFilter = (which: Iterable<[string, HTMLElement]> = cards): void => {
+    for (const [id, c] of which) c.hidden = todoOnly && answers.has(id);
     for (const { sec, grid } of sections.values()) sec.hidden = [...grid.children].every((c) => (c as HTMLElement).hidden);
   };
   box.addEventListener("change", () => {

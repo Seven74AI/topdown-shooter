@@ -148,9 +148,16 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page (real browse
     expect(visible).toContain("zombies/walker_b");
     await friend.click(".fb-check input");
     expect(((await friend.evaluate(shown)) as string[]).includes("zombies/walker_a")).toBe(true);
+    // re-review R1-L2: with the filter ticked, a card answered on screen stays there when the art arrives again
+    await friend.click(".fb-check input");
+    await friend.click('.fb-card[data-id="zombies/walker_c"] .fb-keep');
+    await friend.waitForFunction(`document.querySelector('.fb-card[data-id="zombies/walker_c"] .fb-status').textContent === "Saved"`, undefined, { timeout: 10_000 });
+    await friend.evaluate(`document.dispatchEvent(new Event("fb-art"))`);
+    expect(((await friend.evaluate(shown)) as string[]).includes("zombies/walker_c")).toBe(true);
+    await friend.click(".fb-check input");
     await friend.evaluate(`document.dispatchEvent(new Event("fb-art"))`);
     expect(await friend.evaluate(`[document.querySelector('.fb-card[data-id="zombies/walker_b"]') === window.__draftCard, window.__draftCard.querySelector("textarea").value, document.querySelectorAll('.fb-card[data-id="zombies/walker_b"]').length]`)).toEqual([true, "draft, not sent", 1]);
-    expect(posts).toHaveLength(1); // the draft was not sent (no verdict)
+    expect(posts).toHaveLength(2); // walker_a and walker_c; the draft was not sent (no verdict)
   });
 
   it("review L4: one sound at a time; a second tap while the first loads leaves one button busy; tapping it stops it", async (ctx) => {
