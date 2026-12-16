@@ -161,3 +161,17 @@ Claude (builder session, 2026-12-16)
 
 ### E8-A3 claims
 All 34 task-line / B-code / merge-note claims checked by the Acceptance Auditor with diff citations: verified except "231 art items / 1,969 frames / 338 total" (needs a live browser; the DOM check asserts only lower bounds), B4 (partly: L6), "copied from /saved-runs" (stricter: N2), and the deploy carrying Caddyfile/migration (out of scope, plausible).
+
+### Review fixes (builder, 2026-12-16)
+- [x] **M1** `6f707b3`: `saver.ts` (`CardSaver`): one request in flight per card, the latest wanted answer sent when the reply comes, a tap cancels the comment timer, the timer sends the verdict current when it fires. Test `saver.test.ts` (fake timers + replies resolved out of order: the reviewer's case a, three fast taps, the timer's verdict).
+- [x] **L1** `6f707b3`: a failed save (failed / 429 / signed out) rolls the card back to the server-confirmed answer (count, filter and "Not answered yet" follow; the typed comment stays for a retry). Test in `saver.test.ts`.
+- [x] **M2** `32d6268`: cards built once (`Map<id, card>`), sections inserted in page order as their items arrive; the filter hides / shows (`[hidden]`), never rebuilds. Browser check: a draft (no verdict) and its node survive the filter on/off and a second `fb-art`, and nothing is sent.
+- [x] **L4** `4271846`: one sound at a time (a token per tap; a tap stops what plays or loads; a stale load never starts; a rejected load resets the button). Browser check: two taps in a row leave exactly one Stop, still one after 1.5 s, and a tap on it stops it.
+- [x] **L3** `198ae42`: `feedbackRepo.all` orders by answers per asset (`count(*) over (partition by asset_id)`) then id then newest, reads limit + 1, returns `truncated`; `FeedbackAllResponse.truncated` (required); the admin summary says when it is cut. Test `feedbackRepo.test.ts` (6 junk ids newer than the real answers: the real ones stay in a 5-row read; truncated true/false at the edges).
+- [x] **L6** `198ae42`: `name @username` in the friend list and on every comment line (browser check asserts both).
+- [x] **L9** `8325ccf`: the page-load `/mine` shows Sign in on a 401 without calling `/account/session` (answers and the admin read still do). Test in `api.test.ts`.
+- [x] **L7** `0279512`: 16 px textarea and selects.
+- [x] **L5** `e856dfb`: comment corrected (the page ships its own Phaser copy, accepted).
+- [x] **L8, N1** `3f7ab0f`: the browser check asserts every real item id passes `feedbackAssetIdSchema`; `layer_` slug through `slugOf`; preview comment wording.
+- [x] **N2** `311502c`: route doc wording (stricter Origin check than `/saved-runs`, like `/account/report`).
+- L2: accepted as documented (soft cap), no change. D1 / B9: with the designer, (a) kept.
