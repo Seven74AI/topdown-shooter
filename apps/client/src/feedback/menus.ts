@@ -6,7 +6,7 @@
  * page's own build pass, never with the game.
  *
  * The ids are the answers' database keys (`menus/<id>`): keep them when a screen is re-shot or restyled, so answers
- * survive a regenerated image. `menus.test.ts` fails when a listed screen has no image (or an image is not listed).
+ * survive a regenerated image. `tools/checks/feedbackMenus.test.ts` fails when a listed screen has no image (or an image is not listed).
  */
 export interface MenuScreen {
   readonly id: string;

@@ -36,7 +36,8 @@ export interface FeedbackRepo {
   mine(accountId: string): Promise<FeedbackAnswerRow[]>;
   /**
    * Every answer of a registered account, at most `limit` (review L3): the assets most friends answered first (made-up
-   * ids one account sends can't push the real answers out), then the newest change; `truncated` when rows were left out.
+   * ids one account sends rank below assets several friends answered; several colluding accounts could still fill the
+   * read: re-review R1-N1), then the newest change; `truncated` when rows were left out, which the admin view shows.
    */
   all(limit?: number): Promise<{ rows: FeedbackAdminRow[]; truncated: boolean }>;
 }
