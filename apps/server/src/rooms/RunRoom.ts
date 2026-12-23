@@ -130,7 +130,7 @@ import { pickDevRunSeed } from "../run/devRunSeed";
 import { pickDevDecayStages } from "../run/devDecayStages";
 import { pickDevForceBlackout } from "../run/devForceBlackout";
 import { pickDevBossWaves } from "../run/devBossWaves";
-import { DEFAULT_DISTRICT, decodeLook, districtIndex, encodeLook, lobbyDistrictSchema, openMask, ownedParts, parseDevEvents, pickRefusal, type LobbyDistrictReset } from "@topdown/shared";
+import { CITY_GENERATOR_VERSION, CITY_SEED_COUNT, DEFAULT_DISTRICT, RANDOM_CITY, buildCheckedCitySteps, cityCode, cityProbe, generateCity, lobbyCitySchema, parseCityCode, pickCitySteps, randomDistrict, decodeLook, districtIndex, encodeLook, lobbyDistrictSchema, openMask, ownedParts, parseDevEvents, pickRefusal, type LobbyCityRefused, type LobbyDistrictReset } from "@topdown/shared";
 import { pickDevStartWave } from "../run/devStartWave";
 import { pickDevShopCards } from "../run/devShopCards";
 import { pickDevShopAll } from "../run/devShopAll";
@@ -292,6 +292,29 @@ let lastLootVariant = -1;
 const DISTRICT_MAPS: Readonly<Record<string, DistrictMap>> = { [DOWNTOWN_MAP.name]: DOWNTOWN_MAP };
 /** Story 8.4–8.6: a district's map (the boot sweep and the save banks use the same table as the rooms). */
 export const mapForDistrict = (district: string): DistrictMap => DISTRICT_MAPS[district] ?? DOWNTOWN_MAP;
+
+/** Story 11.7: a saved Random city from another generator version (this build can't make its streets). */
+export const isOldCitySave = (save: Pick<RunSave, "city">): boolean => save.city !== null && save.city.generatorVersion !== CITY_GENERATOR_VERSION;
+
+/**
+ * The map a save was played on: a Random city is generated again from its seed. One that can't be (an older generator)
+ * gives Downtown, which the restore refuses by name, so its waves are still paid from the records (8.6-B8).
+ */
+export function mapForSave(save: RunSave): DistrictMap {
+  if (save.city === null) return mapForDistrict(save.district);
+  const { seed } = save.city;
+  if (isOldCitySave(save) || !Number.isInteger(seed) || seed < 0 || seed >= CITY_SEED_COUNT) return DOWNTOWN_MAP;
+  return generateCity(seed) ?? DOWNTOWN_MAP;
+}
+
+/** Runs a generated city's work in pieces, letting the process's other rooms tick between them (Story 11.7). */
+async function inSlices<T>(steps: Generator<void, T, void>): Promise<T> {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    await new Promise<void>((done) => setImmediate(done));
+  }
+}
 /** Decision 8.6-B8: this server build (a save's digest is checked only by the same build). */
 export const SAVE_CODE_VERSION = process.env.GIT_SHA?.trim() || "dev";
 
@@ -410,6 +433,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private readonly runNames = new Map<number, string>();
   /** Stories 7.4/7.5 (AC 2): the run-start progress read is in flight (a second Start is ignored meanwhile). */
   private starting = false;
+  /** Story 11.7: a typed city code is being checked (one at a time per room). */
+  private checkingCity = false;
+  /** Story 11.7: the running (or next) run's city, or null on a built-in map. */
+  private city: { seed: number; map: DistrictMap } | null = null;
   private pingTimer: Delayed | null = null;
   /** Latest `net.pinged` id; send times of the last PING_HISTORY ids (slot `id % PING_HISTORY`). */
   private pingId = 0;
@@ -537,6 +564,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (parsed.data.balanceVersion !== serverBalance.version) throw refuse("balance_mismatch");
     // Story 4.1: a client built with another map would predict against other walls.
     if (parsed.data.mapVersion !== DOWNTOWN_MAP.version) throw refuse("balance_mismatch");
+    // Story 11.7: this phone's city generator makes other streets than ours.
+    if (parsed.data.cityVersion !== undefined && parsed.data.cityVersion !== cityProbe()) throw refuse("balance_mismatch");
     // Story 2.2 AC 3: `ctx.ip` is X-Real-IP, which Caddy sets from Cloudflare's Cf-Connecting-Ip.
     if ((parsed.data.intent === "create" || parsed.data.intent === "resume") && !roomCreateLimiter.allow(ctx.ip ?? "unknown")) {
       log.warn({ ip: ctx.ip ?? "unknown" }, "room_create_rate_limited");
@@ -607,6 +636,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.onMessage(C2S.BUILD_SET_READY, this.net.guard(buildSetReadySchema, (c, m) => this.onBuildReady(c, m.ready)));
     this.onMessage(C2S.EVAC_VOTE, this.net.guard(evacVoteSchema, (c, m) => this.onEvacVote(c, m.choice))); // Story 6.11
     this.onMessage(C2S.RUN_LEAVE, this.net.guard(runLeaveSchema, (c) => this.onRunLeave(c))); // Story 7.2 (D4)
+    this.onMessage(C2S.LOBBY_CITY, this.net.guard(lobbyCitySchema, (c, m) => void this.onLobbyCity(c, m.code))); // Story 11.7
     this.onMessage(C2S.LOBBY_DISTRICT, this.net.guard(lobbyDistrictSchema, (c, m) => this.onLobbyDistrict(c, m.id))); // Story 7.7
     this.onMessage(C2S.BUILDING_PLACE, this.net.guard(buildingPlaceSchema, (c, m) => this.onPlaceBuilding(c, m)));
     this.onMessage(C2S.SHOP_BUY, this.net.guard(shopBuySchema, (c, m) => this.onShopBuy(c, m.build, m.rev, m.card, m.item, m.slot ?? null)));
@@ -1417,6 +1447,59 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (this.state.district !== id) this.state.district = id;
   }
 
+  /**
+   * `lobby.city` (Story 11.7): the host's typed code. The city is generated and checked here (in slices, one at a time),
+   * so a wrong code is said in the lobby, never at Start. It stays for the next runs until the host clears it ("").
+   */
+  async onLobbyCity(client: RunClient, text: string): Promise<void> {
+    const isHost = (): boolean => this.members.get(client.sessionId)?.slot === this.state.hostSlot;
+    const open = (): boolean => this.state.phase === "lobby" && !this.resume && !this.starting && isHost();
+    if (!open() || this.checkingCity) return;
+    if (text.trim() === "") {
+      this.state.cityCode = "";
+      return;
+    }
+    const refuseCode = (reason: LobbyCityRefused["reason"]): void => client.send(S2C.LOBBY_CITY_REFUSED, { reason } satisfies LobbyCityRefused);
+    const parsed = parseCityCode(text);
+    if (!parsed.ok) return refuseCode(parsed.reason);
+    this.checkingCity = true;
+    try {
+      const map = await inSlices(buildCheckedCitySteps(parsed.citySeed, serverBalance));
+      if (!open()) return;
+      if (map === null) return refuseCode("no_city");
+      this.state.cityCode = cityCode(parsed.citySeed);
+    } finally {
+      this.checkingCity = false;
+    }
+  }
+
+  /** Story 11.7 (Q3): the next run's city: the typed code's, else the first fair one of the run seed's `city` stream. */
+  private async chooseCity(runSeed: number): Promise<void> {
+    this.city = null;
+    if (this.state.district !== RANDOM_CITY) return;
+    if (this.resume) {
+      this.city = this.resume.save.city === null ? null : { seed: this.resume.save.city.seed, map: mapForSave(this.resume.save) };
+      return;
+    }
+    const typed = this.state.cityCode === "" ? null : parseCityCode(this.state.cityCode);
+    if (typed?.ok) {
+      const map = generateCity(typed.citySeed); // checked when it was typed
+      if (map !== null) {
+        this.city = { seed: typed.citySeed, map };
+        return;
+      }
+    }
+    const t0 = performance.now();
+    const picked = await inSlices(pickCitySteps(runSeed, serverBalance));
+    this.city = { seed: picked.citySeed, map: picked.map };
+    this.log.info({ runSeed, city: cityCode(picked.citySeed), tries: picked.tries, ms: Math.round(performance.now() - t0) }, "city_picked");
+  }
+
+  /** What saves and run stats store as this run's district: `random:<code>` for a Random city (FR88). */
+  private storedDistrict(): string {
+    return this.city === null ? this.state.district : randomDistrict(cityCode(this.city.seed));
+  }
+
   /** `lobby.set_ready`: the sender's own flag, lobby only. */
   onSetReady(client: RunClient, ready: boolean): void {
     if (this.state.phase !== "lobby") return;
@@ -1775,8 +1858,18 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    */
   private async loadAndStart(force = false): Promise<void> {
     this.starting = true;
+    // Story 10.12 (B3): an online "Restart with seed" picks this run's seed (once).
+    const restartSeed = this.cheatRestartSeed;
+    const runSeed = restartSeed ?? this.devRunSeed ?? randomUint32();
     let inits: RunPlayerInit[];
     try {
+      try {
+        await this.chooseCity(runSeed); // Story 11.7: before the members' progress, so those reads stay fresh
+      } catch (e) {
+        this.log.error({ runSeed, err: e }, "city_failed"); // 20 unfair cities in a row: never seen; the host taps Start again
+        this.cheatRestartSeed = null;
+        return;
+      }
       inits = await loadRunInits(
         Array.from(this.members.values(), (m) => ({ playerId: m.playerId, slot: m.slot, accountId: m.accountId })),
         roomProgressRepo(),
@@ -1795,7 +1888,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       return;
     }
     for (const i of inits) if (i.source === "read_failed") this.log.warn({ playerId: i.playerId }, "run_progress_read_failed");
-    this.startRun(inits);
+    this.startRun(inits, runSeed);
     if (force) this.reholdAfterRestart(); // Story 10.12 review L3
   }
 
@@ -1803,7 +1896,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * Builds the World from the members (join order, `teamSpawnPoint` by slot) and starts the 20 Hz loop.
    * Story 3.1: the run starts in its first build phase; `syncState` writes phase "build".
    */
-  private startRun(inits: readonly RunPlayerInit[] = []): void {
+  private startRun(inits: readonly RunPlayerInit[] = [], chosenSeed: number | null = null): void {
     // Stories 7.4/7.5: each member's unlock mask and Training from the run-start read; a member who joined during the
     // read (or a test calling this directly) has none: the starter pool and Training 0 (decision 7.4 D3).
     const devUnlocks = pickDevUnlocks(process.env, devShopAll);
@@ -1818,7 +1911,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     // Story 10.12 (B3): an online "Restart with seed" picks this run's seed (once).
     const restartSeed = this.cheatRestartSeed;
     this.cheatRestartSeed = null;
-    const runSeed = restartSeed ?? this.devRunSeed ?? randomUint32();
+    const runSeed = chosenSeed ?? restartSeed ?? this.devRunSeed ?? randomUint32();
     this.runSeed = runSeed;
     if (this.devRunSeed !== null && restartSeed === null) this.log.warn({ runSeed }, "dev_run_seed");
     const devPlacedHp = devAllowed ? parseDevHpFraction(process.env.DEV_PLACED_BUILDING_HP) : null;
@@ -1838,8 +1931,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     // Story 7.12 (D3): the loot stream's secret salt (never on the room state); DEV_LOOT=3:0.1 forces a bag (dev only).
     const lootSalt = randomUint32();
     const lootPick = pickDevLoot(process.env);
-    // Story 7.7 (AC 5): the host's pick chooses the map; in v1 only Downtown has one (R5: nothing else is pickable).
-    const map = DISTRICT_MAPS[this.state.district] ?? DOWNTOWN_MAP;
+    // Story 7.7 (AC 5): the host's pick chooses the map; Story 11.7: a Random city was built by `chooseCity`.
+    const map = this.city?.map ?? mapForDistrict(this.state.district);
     const resume = this.resume;
     const resumedIds = new Set<string>();
     if (resume) for (const m of this.members.values()) if (this.savedSeatOf(m)?.playerId === m.playerId) resumedIds.add(m.playerId);
@@ -1918,6 +2011,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (devPlacedHp !== null) this.log.warn({ fraction: devPlacedHp }, "dev_placed_building_hp");
     else if (process.env.DEV_PLACED_BUILDING_HP) this.log.warn({ value: process.env.DEV_PLACED_BUILDING_HP }, "dev_placed_building_hp_ignored");
     this.controller = controller;
+    this.state.citySeed = this.city?.seed ?? 0; // Story 11.7: in the same patch as phase "build"
+    this.state.cityVersion = this.city === null ? 0 : CITY_GENERATOR_VERSION;
     if (resume) this.runSeed = resume.save.seed;
     // Story 7.2 (+ 7.7: the run's district). Story 8.6 (E8-S3): a resume keeps the run id and every bank is a top-up.
     this.bank = new RunBank(this.runSeed, { repo: roomProgressRepo, log: this.log, deliver: (id, msg) => this.deliverRewards(id, msg), retryMs: this.bankRetryMs, district: this.state.district, ...(resume ? { runId: resume.save.runId, resumed: true } : {}) });
@@ -1936,7 +2031,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.autosavePending = resume ? "resumed" : "build_start"; // Story 8.4: the run's first calm phase is saved on its first tick
     // Story 10.7 (B1): the run's stats row opens at its first Start; a resumed Start counts one more night.
     this.nightStartedAt = Date.now();
-    const started = { id: this.bank.runId, district: this.state.district, seed: this.runSeed };
+    const started = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed };
     const claimKey = randomUUID(); // re-review: one key per Start (room codes are reused); a retry of this write keeps it
     this.runResultWrites = recordRunResult(started.id, resume ? "resumed" : "start", (r) => (resume ? r.resumed(started, claimKey) : r.start(started)), this.log, this.bankRetryMs);
     // Story 10.12: every run starts clean (a resumed cheated run's row keeps its mark: B8); a restart's run is cheated.
@@ -2127,7 +2222,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
 
   /** Story 10.7: the current run's stats inputs (null outside a run). */
   private runResultRun(): RunResultRun | null {
-    return this.bank ? { bank: this.bank, district: this.state.district, seed: this.runSeed, nightStartedAt: this.nightStartedAt, cheated: this.cheated } : null;
+    return this.bank ? { bank: this.bank, district: this.storedDistrict(), seed: this.runSeed, nightStartedAt: this.nightStartedAt, cheated: this.cheated } : null;
   }
 
   /** Story 10.7 review L4: the waiting-only all-left save; when it failed, the run is lost: its stats row is finished. */
@@ -2188,7 +2283,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private markRunCheated(): void {
     if (this.cheated || !this.bank) return;
     this.cheated = true;
-    const row = { id: this.bank.runId, district: this.state.district, seed: this.runSeed };
+    const row = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed };
     this.runResultWrites = recordRunResult(row.id, "cheated", (r) => r.markCheated(row), this.log, this.bankRetryMs, this.runResultWrites);
   }
 
@@ -2490,17 +2585,22 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       await repo.deleteRun(id, code).catch(() => undefined);
       throw refuse("save_too_old");
     }
+    // Story 11.7: a city from an older generator can't be built again. The save stays (the list offers only Delete).
+    if (isOldCitySave(migrated.save)) {
+      await repo.releaseOpen(id, code).catch(() => undefined);
+      throw refuse("city_too_old");
+    }
     const save = await this.followMerges(migrated.save);
     try {
       // A trial (corrupt → refused now, not at Start). Review M3 (8.6-B8): another build restores best-effort.
-      const trial = restoreRunSave(save, { balance: serverBalance, map: mapForDistrict(save.district), codeVersion: SAVE_CODE_VERSION });
+      const trial = restoreRunSave(save, { balance: serverBalance, map: mapForSave(save), codeVersion: SAVE_CODE_VERSION });
       if (!trial.digestChecked) this.log.warn({ runId: id, from: save.codeVersion, to: SAVE_CODE_VERSION, balance: save.balanceVersion }, "save_restored_crossversion");
     } catch (e) {
       // Review M3 (8.6-B8): another map, or a save this build can't rebuild: "This saved game is too old". It is deleted
       // (never listed again) and its waves are still paid (records only).
       this.log.error({ runId: id, why: (e as Error).message }, "save_unreadable");
       await repo.deleteRun(id, code).catch(() => undefined);
-      void bankSavedRun(save, { balance: serverBalance, map: mapForDistrict(save.district), repo: roomProgressRepo, log: this.log, codeVersion: SAVE_CODE_VERSION });
+      void bankSavedRun(save, { balance: serverBalance, map: mapForSave(save), repo: roomProgressRepo, log: this.log, codeVersion: SAVE_CODE_VERSION });
       this.log.info({ runId: id, why: "too_old" }, "run_save_deleted");
       throw refuse("save_too_old");
     }
@@ -2600,7 +2700,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const bank = this.bank;
     if (!controller || !bank) return null;
     try {
-      return captureRunSave(controller.world, this.saveSeats(controller.world), { runId: bank.runId, district: this.state.district, bannedSeats: this.bannedSeats, codeVersion: SAVE_CODE_VERSION, lootFinderSeat: bank.lootFinderSeat, seatCounter: this.seatCounter });
+      return captureRunSave(controller.world, this.saveSeats(controller.world), { runId: bank.runId, district: this.state.district, citySeed: this.city?.seed ?? null, bannedSeats: this.bannedSeats, codeVersion: SAVE_CODE_VERSION, lootFinderSeat: bank.lootFinderSeat, seatCounter: this.seatCounter });
     } catch (e) {
       if (e instanceof SaveBlockedError) this.log.info({ why: e.why, kind: why }, "run_save_skipped");
       else this.log.error({ err: e, kind: why }, "run_save_failed");
@@ -2612,7 +2712,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private saveRow(save: RunSave): SaveRow {
     return {
       id: save.runId,
-      district: save.district,
+      district: save.city === null ? save.district : randomDistrict(cityCode(save.city.seed, save.city.generatorVersion)),
       seed: save.seed,
       snapshot: save as unknown as Record<string, unknown>,
       schemaVersion: save.schemaVersion,
@@ -2694,7 +2794,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
 
   /** E8-S4 then E8-S11: the save's Supplies top-up, then each linked account keeps its newest 3. Never rejects. */
   private async bankAndPrune(save: RunSave): Promise<void> {
-    await bankSavedRun(save, { balance: serverBalance, map: mapForDistrict(save.district), repo: roomProgressRepo, log: this.log, retryMs: this.bankRetryMs, codeVersion: SAVE_CODE_VERSION });
+    await bankSavedRun(save, { balance: serverBalance, map: mapForSave(save), repo: roomProgressRepo, log: this.log, retryMs: this.bankRetryMs, codeVersion: SAVE_CODE_VERSION });
     const repo = roomSavesRepo();
     if (!repo) return;
     for (const x of save.seats) {

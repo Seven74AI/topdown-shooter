@@ -14,5 +14,6 @@ Why the log exists: the iOS app (Epic 13) can't be reloaded the way a browser ta
 | 4 | 8.13 | 2026-11-26 | Tick ack in the binary input | Possible (the ack is optional for the horde skip) |
 | 5 | 12.2 | 2026-11-26/27 | `extract` phase, `boarded` / `liftedAtTick`, extraction events (X6) | No (new run phase in the room state) |
 | 6 | 10.12 | 2026-11-27 | `admin.cheat` message (B5) | Yes (only admins send it) |
+| 7 | 11.7 | not merged yet (built 2026-12-23) | `cityVersion` in the join, `lobby.city` / `lobby.city_refused`, `cityCode` / `citySeed` / `cityVersion` in the room state | Yes on Downtown, no on a Random city (it would walk through walls) |
 
-Next free number: **7** (reserved by Epic 11). **Last bump: 2026-11-27.** The 14-day gate is met on 2026-12-11 if nothing bumps before then.
+Next free number: **8**. **Last bump: Story 11.7** (its merge restarts the 14-day gate).

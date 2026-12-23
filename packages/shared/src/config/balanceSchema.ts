@@ -1353,8 +1353,6 @@ export const bossSchema = z
     /** Zombies alive at most while the boss warns or lives (D6, brief line 22). */
     aliveCap: z.number().int().positive(),
     entryMinPlayerDistanceM: z.number().min(0),
-    /** Map spawn point names it can enter from (D2: the four street ends). */
-    entryPoints: z.array(z.string().min(1)).min(1).max(8),
     /** HP per second to a player building its body overlaps (D8). */
     buildingDps: z.number().positive(),
     /** A hit lands only when the player's centre is this far inside the drawn edge (brief 21c). */
@@ -1644,6 +1642,35 @@ export const lootSchema = z
   .refine((l) => l.glint.flashTicks <= l.glint.periodTicks, { message: "glint.flashTicks must be <= glint.periodTicks" });
 
 /** One entry per balance file: file name (without .json) → schema. */
+/**
+ * Story 11.5: per-district overrides, by map name (`districtRules`). An absent key keeps the game-wide value, so
+ * Downtown's empty entry changes nothing. `waves.maxAlive` and `boss.aliveCap` are global on purpose (NFR1).
+ */
+const districtsSchema = z.record(
+  balanceId,
+  z
+    .object({
+      /** Flow-field cells settled per tick (instead of `zombies.pathing.rebuildCellsPerTick`). */
+      rebuildCellsPerTick: z.number().int().positive().max(20_000).optional(),
+      /** How long a stampede runs (instead of `events.stampede.runS`): a longer lane needs more. */
+      stampedeRunS: z.number().positive().max(60).optional(),
+      spawns: z
+        .object({
+          /** Spawns that open after stage 1 are used only this far from the group's centre (m). */
+          insideMinM: z.number().min(0),
+          insideMaxM: z.number().positive(),
+          /** Of the open stage-1 (edge) spawns, only this share, the nearest to the group's centre (1 = all). */
+          edgeNearestShare: z.number().gt(0).max(1),
+        })
+        .strict()
+        .refine((s) => s.insideMaxM > s.insideMinM, "insideMaxM must be above insideMinM")
+        .optional(),
+      /** The fly-out horde uses the open spawns within this distance of the pad, and at least the nearest `atLeast`. */
+      flyOutHorde: z.object({ withinM: z.number().positive(), atLeast: z.number().int().min(1) }).strict().optional(),
+    })
+    .strict(),
+);
+
 export const balanceFileSchemas = {
   weapons: weaponsSchema,
   zombies: zombiesSchema,
@@ -1661,6 +1688,7 @@ export const balanceFileSchemas = {
   boss: bossSchema, // Story 6.5
   events: eventsSchema, // Story 6.8
   loot: lootSchema, // Story 7.12
+  districts: districtsSchema, // Story 11.5
 } as const;
 
 export type BalanceFileName = keyof typeof balanceFileSchemas;

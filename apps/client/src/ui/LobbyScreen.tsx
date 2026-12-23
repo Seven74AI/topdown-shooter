@@ -3,12 +3,12 @@ import { STARTING_MS, startButton } from "./startButton";
 import { openProgress, openSurvivor, uiStore, type UiScreen } from "./uiState";
 import { EDITOR_TEXT } from "./survivorEditorStore";
 import { copyLink, share } from "./share";
-import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
+import { cityErrorText, lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
 import { survivorPortraitUrl } from "../render/city/survivorPortrait";
 import { lobbyLayout, type Insets, type Rect } from "./lobbyLayout";
 import { districtCards, districtResetText } from "./districtModel";
-import { districtName } from "@topdown/shared";
+import { CITY_CODE_LENGTH, RANDOM_CITY, districtName, parseCityCode } from "@topdown/shared";
 import { MENU_TEXT, removeConfirmText } from "./menuItems";
 import { HOST_TOAST_TEXT, HostToastWatch } from "./hostToast";
 
@@ -73,6 +73,10 @@ export function LobbyScreen() {
   useEffect(() => {
     if (lobby.districtResetSeq > 0 && lobby.districtReset) setNotice(districtResetText(lobby.districtReset));
   }, [lobby.districtResetSeq]);
+  // Story 11.7: "This city is from an older version", once per refusal from the server.
+  useEffect(() => {
+    if (lobby.cityErrorSeq > 0) setNotice(lobby.cityError);
+  }, [lobby.cityErrorSeq]);
   // Story 8.3 (H1, AC 9): the role moved to me (the host left): once, never on the first patch (the creator never sees it).
   useEffect(() => {
     const mine = lobby.players.find((p) => p.playerId === lobby.localPlayerId)?.slot;
@@ -99,7 +103,13 @@ export function LobbyScreen() {
   const view = lobbyView(lobby, ALLOW_SOLO_START);
   const ready = view.me?.ready === true;
   const L = lobbyLayout(vp.w, vp.h, vp.inset);
-  const pickedName = districtName(lobby.district);
+  const isRandom = lobby.district === RANDOM_CITY;
+  const pickedName = isRandom && lobby.cityCode ? `${districtName(RANDOM_CITY)} ${lobby.cityCode}` : districtName(lobby.district);
+  const sendCity = (text: string) => {
+    const p = parseCityCode(text);
+    if (text !== "" && !p.ok) return setNotice(cityErrorText(p.reason)); // said at once; the server checks again
+    lobbyStore.setCity(text);
+  };
   const cards = districtCards(lobby.district, lobby.districtsOpen, view.isHost);
 
   return (
@@ -127,7 +137,7 @@ export function LobbyScreen() {
           <span class="lobby__district-thumb" aria-hidden="true" />
           <span class="lobby__district-text">
             <span class="lobby__label lobby__label--accent">District</span>
-            <span class="lobby__district-name">{pickedName}</span>
+            <span class={`lobby__district-name${lobby.district === RANDOM_CITY ? " lobby__district-name--city" : ""}`}>{shortCityName(pickedName)}</span>
           </span>
         </button>
       )}
@@ -151,13 +161,17 @@ export function LobbyScreen() {
                     aria-pressed={d.state === "selected"}
                     onClick={() => {
                       lobbyStore.pickDistrict(d.id);
-                      setSheet(false);
+                      if (d.id !== RANDOM_CITY) setSheet(false); // Story 11.7: stay for the city code
                     }}
                   >
                     <span class="district-card__thumb" aria-hidden="true" />
                     <span class="district-card__name">{d.name}</span>
                     {d.line && <span class="district-card__line">{d.line}</span>}
                   </button>
+                  {/* Story 11.7: the host can type the code of a city they liked; empty = a new city each run. */}
+                  {d.id === RANDOM_CITY && isRandom && view.isHost ? (
+                    <CityCodeForm key={lobby.cityCode} code={lobby.cityCode} onSend={sendCity} />
+                  ) : null}
                 </li>
               );
             })}
@@ -320,3 +334,34 @@ export function lobbyMainAction(ready: boolean, isHost: boolean, canStart: boole
 
 /** Story 8.6 (E8-R1): the resumed lobby's line under "Resuming". */
 export const resumeLine = (district: string, wave: number): string => `${district} · wave ${wave}`;
+
+/** Story 11.7: "City code" + Use, or the code in use + New city. */
+function CityCodeForm({ code, onSend }: { code: string; onSend: (text: string) => void }) {
+  const [text, setText] = useState("");
+  if (code)
+    return (
+      <div class="city-code">
+        <span class="city-code__used">{code}</span>
+        <button type="button" class="lobby__btn" aria-label="New city" onClick={() => onSend("")}>
+          New
+        </button>
+      </div>
+    );
+  return (
+    <form
+      class="city-code"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim()) onSend(text.trim().toUpperCase());
+      }}
+    >
+      <input class="city-code__input" aria-label="City code" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck={false} maxLength={CITY_CODE_LENGTH} value={text} onInput={(e) => setText(e.currentTarget.value)} />
+      <button type="submit" class="lobby__btn" disabled={text.trim().length !== CITY_CODE_LENGTH}>
+        Use
+      </button>
+    </form>
+  );
+}
+
+/** The district line is narrow on small phones: "Random city K7QX3" reads "City K7QX3" there, so the code is never cut. */
+const shortCityName = (name: string): string => name.replace(/^Random city (?=\S)/, "City ");

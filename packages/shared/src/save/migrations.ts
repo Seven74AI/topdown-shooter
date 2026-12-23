@@ -13,6 +13,8 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
   // Story 10.7: version 2 adds `PlayerState.weaponsBought` (the run stats' loadout). Nothing to rewrite here: the
   // restore gives a seat without it an empty list AFTER its digest check (the v1 digest was taken without the field).
   1: (s) => s,
+  // Story 11.7: version 3 adds `city`; every older save was played on a built-in map.
+  2: (s) => ({ ...s, city: null }),
 };
 
 export type MigrateResult = { ok: true; save: RunSave; from: number } | { ok: false; reason: "not_a_save" | "newer" | "no_migration" | "broken"; version: number | null };

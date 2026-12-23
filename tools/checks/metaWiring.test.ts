@@ -26,7 +26,7 @@ describe("Stories 7.7 / 7.11 / 7.12 are wired in", () => {
     expect(room).toContain("this.onMessage(C2S.LOBBY_DISTRICT, this.net.guard(lobbyDistrictSchema");
     expect(room).toMatch(/this\.memberProgress\.delete\(playerId\);[^\n]*\n\s*if \(this\.state\.phase === "lobby"\) this\.recomputeDistricts\(\);/); // review M3: on every final leave
     expect(room).toContain("void this.reloadProgress(members);"); // review M3: after lobby.return
-    expect(room).toContain("const map = DISTRICT_MAPS[this.state.district] ?? DOWNTOWN_MAP;");
+    expect(room).toContain("const map = this.city?.map ?? mapForDistrict(this.state.district);");
     expect(read("apps", "server", "src", "db", "progressRepo.ts")).toContain("const grant = await oneBagPerRun(tx, runId, accountId, meta && statsAfter ? meta.grant(statsAfter, owned, districtsBefore) : null);"); // Story 8.4–8.6 review H1: one bag per run
   });
 

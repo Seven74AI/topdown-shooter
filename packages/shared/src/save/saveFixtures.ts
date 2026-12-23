@@ -4,6 +4,7 @@
  */
 import { createWorld, step, type World } from "../core/world";
 import { loadBalance, type Balance } from "../config/balance";
+import type { DistrictMap } from "../map/districtMap";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { addPlayer } from "../player/player";
 import { teamSpawnPoint } from "../player/spawn";
@@ -27,9 +28,10 @@ function lcg(seed: number): () => number {
 }
 
 /** Plays a run to the build phase after `waves` cleared waves, placing buildings in every build up to `buildings`. */
-export function playToBuild(opts: { players: number; waves: number; buildings: number; seed?: number; balance?: Balance }): PlayedRun {
+export function playToBuild(opts: { players: number; waves: number; buildings: number; seed?: number; balance?: Balance; map?: DistrictMap }): PlayedRun {
   const balance = opts.balance ?? loadBalance();
-  const world = createWorld({ balance, seed: opts.seed ?? 0x5eed, map: DOWNTOWN_MAP, loot: { salt: 77 } });
+  const map = opts.map ?? DOWNTOWN_MAP;
+  const world = createWorld({ balance, seed: opts.seed ?? 0x5eed, map, loot: { salt: 77 } });
   world.debug.godMode = true;
   const at = { x: 0, y: 0 };
   const seats: SeatMeta[] = [];
@@ -49,8 +51,8 @@ export function playToBuild(opts: { players: number; waves: number; buildings: n
       if (!p) continue;
       p.wallet = 100_000;
       const type = types[Math.floor(rand() * types.length)] as string;
-      const gx = Math.floor(rand() * (DOWNTOWN_MAP.widthM * 2 - 4)) + 2;
-      const gy = Math.floor(rand() * (DOWNTOWN_MAP.heightM * 2 - 4)) + 2;
+      const gx = Math.floor(rand() * (map.widthM * 2 - 4)) + 2;
+      const gy = Math.floor(rand() * (map.heightM * 2 - 4)) + 2;
       placeBuilding(world, owner, { type, gx, gy, rot: Math.floor(rand() * 4) });
     }
   };

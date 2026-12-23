@@ -1,9 +1,10 @@
 import { circleOverlapsBox } from "../buildings/collision";
 import type { Building } from "../buildings/buildings";
+import { districtRules, type DistrictRules } from "../config/districtRules";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import { currentDecayStage } from "../map/decayStage";
-import type { DistrictMap, MapBox, SpawnPoint } from "../map/districtMap";
+import type { DistrictMap, MapBox, MapSpawn, SpawnPoint } from "../map/districtMap";
 
 /**
  * Story 4.3 (FR32): which spawn point the wave director uses for the next zombie.
@@ -11,6 +12,9 @@ import type { DistrictMap, MapBox, SpawnPoint } from "../map/districtMap";
  * A point is, in this order:
  * - CLOSED: not open yet at the decay stage (`minStage > decayStage(world)`), or (Story 6.2) buried:
  *   its position lies inside an active solid (the collapsed alley's mouth);
+ *   Story 11.5, per district (`districts.json › spawns`): a point that opens after stage 1 is also CLOSED
+ *   while the group's centre is not `insideMinM`–`insideMaxM` away, and so are the open edge points beyond
+ *   the nearest `edgeNearestShare` of them;
  * - BLOCKED: a building overlaps its `buildings.spawnClearM` circle. A guard only: placement keeps
  *   that clearance from the spawns of every stage (review M), so it never happens in normal play;
  * - NEAR: closer than `waves.spawnMinPlayerDistanceM` + `spawnJitterM` to a living player (standing
@@ -61,6 +65,7 @@ export function createSpawnPickState(): SpawnPickState {
 const living: { x: number; y: number }[] = [];
 let states = new Uint8Array(32);
 let nearestD2 = new Float64Array(32);
+let groupD2 = new Float64Array(32);
 
 function collectLiving(world: Readonly<World>): void {
   living.length = 0;
@@ -153,6 +158,39 @@ function classify(world: Readonly<World>): number {
     states[i] = s;
     if (s === SPAWN_STATE.OPEN) open++;
   }
+  const bands = districtRules(world).spawns;
+  return bands && living.length > 0 ? closeFarPoints(points, bands) : open;
+}
+
+/** Story 11.5: closes the points outside the district's bands round the group's centre; returns the OPEN count. */
+function closeFarPoints(points: readonly MapSpawn[], bands: NonNullable<DistrictRules["spawns"]>): number {
+  let cx = 0;
+  let cy = 0;
+  for (let k = 0; k < living.length; k++) {
+    cx += (living[k] as SpawnPoint).x / living.length;
+    cy += (living[k] as SpawnPoint).y / living.length;
+  }
+  if (groupD2.length < points.length) groupD2 = new Float64Array(points.length);
+  let edges = 0;
+  let open = 0;
+  for (let i = 0; i < points.length; i++) {
+    const sp = points[i] as MapSpawn;
+    const d2 = (sp.x - cx) * (sp.x - cx) + (sp.y - cy) * (sp.y - cy);
+    groupD2[i] = d2;
+    if (states[i] === SPAWN_STATE.CLOSED) continue;
+    if (sp.minStage === 1) edges++;
+    else if (d2 < bands.insideMinM * bands.insideMinM || d2 > bands.insideMaxM * bands.insideMaxM) states[i] = SPAWN_STATE.CLOSED;
+  }
+  // Keep the nearest share of the edge points: close the farthest one until enough are gone.
+  for (let drop = edges - Math.ceil(edges * bands.edgeNearestShare); drop > 0; drop--) {
+    let far = -1;
+    for (let i = 0; i < points.length; i++) {
+      if (states[i] === SPAWN_STATE.CLOSED || (points[i] as MapSpawn).minStage !== 1) continue;
+      if (far < 0 || (groupD2[i] as number) > (groupD2[far] as number)) far = i;
+    }
+    if (far >= 0) states[far] = SPAWN_STATE.CLOSED;
+  }
+  for (let i = 0; i < points.length; i++) if (states[i] === SPAWN_STATE.OPEN) open++;
   return open;
 }
 

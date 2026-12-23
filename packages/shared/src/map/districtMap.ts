@@ -165,6 +165,13 @@ export interface EventSpot {
   readonly minStage: number;
 }
 
+/** Story 11.2 (`events` layer, points of `kind: boss_entry`): a main-street end the Behemoth walks in from. */
+export interface BossEntry {
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+}
+
 /** A visual prop of a `stageN_*` group (drawn by the client only; no gameplay). */
 export interface VisualProp extends MapBox {
   readonly kind: string;
@@ -200,4 +207,6 @@ export interface DistrictMap extends DistrictBounds {
   readonly eventSpots: readonly EventSpot[];
   /** Story 6.8: the `events` layer's stampede lanes (map order = the wire's `eventLane` index). */
   readonly stampedeLanes: readonly StampedeLane[];
+  /** Story 11.2: the `events` layer's Behemoth entries (map order breaks ties; empty: the street spawns). */
+  readonly bossEntries: readonly BossEntry[];
 }

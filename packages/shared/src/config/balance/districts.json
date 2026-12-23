@@ -1,0 +1,9 @@
+{
+  "downtown": {},
+  "random": {
+    "rebuildCellsPerTick": 6656,
+    "stampedeRunS": 17,
+    "spawns": { "insideMinM": 15, "insideMaxM": 35, "edgeNearestShare": 0.34 },
+    "flyOutHorde": { "withinM": 25, "atLeast": 4 }
+  }
+}

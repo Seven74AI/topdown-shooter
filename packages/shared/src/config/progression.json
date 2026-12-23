@@ -216,6 +216,12 @@
         "extractFrom": "downtown"
       },
       "playable": false
+    },
+    {
+      "id": "random",
+      "name": "Random city",
+      "unlock": null,
+      "playable": true
     }
   ]
 }

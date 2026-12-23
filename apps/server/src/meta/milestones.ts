@@ -34,7 +34,7 @@ function reached(m: Milestone, run: MilestoneRun, stats: LifetimeStats): boolean
     case "wave_cleared":
       return hadWave(run.waveMask, r.n);
     case "extracted":
-      return run.extracted && run.district === r.district;
+      return run.extracted; // Story 11.7: from any district (it was Downtown only)
     case "boss_killed":
       return run.bossKilledWhileIn;
     case "lifetime_revives":

@@ -65,6 +65,8 @@ export interface StatsRun {
   readonly extracted: boolean;
   readonly waveReached: number;
   readonly playerCount: number;
+  /** Story 11.7: the district, or `random:<city code>`. */
+  readonly district: string;
   /** Story 10.12 (Q3 A): an admin cheat was used (`npm run stats` leaves it out). */
   readonly cheated: boolean;
 }
@@ -256,7 +258,7 @@ export function runResultsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS, bo
           const db = await database.db();
           const when = since === null ? isNotNull(runResults.endedAt) : and(isNotNull(runResults.endedAt), gte(runResults.endedAt, since));
           const runs = await db
-            .select({ id: runResults.id, endedAt: runResults.endedAt, ending: runResults.ending, extracted: runResults.extracted, waveReached: runResults.waveReached, playerCount: runResults.playerCount, cheated: runResults.cheated })
+            .select({ id: runResults.id, endedAt: runResults.endedAt, ending: runResults.ending, extracted: runResults.extracted, waveReached: runResults.waveReached, playerCount: runResults.playerCount, district: runResults.district, cheated: runResults.cheated })
             .from(runResults)
             .where(when)
             .orderBy(asc(runResults.endedAt), asc(runResults.id));

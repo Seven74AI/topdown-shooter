@@ -2,15 +2,16 @@ import { describe, expect, it } from "vitest";
 import { lobbyStore } from "../net/lobbyStore";
 import { FakeRoom } from "../net/fakeRoom";
 import { C2S } from "@topdown/shared";
-import { DISTRICT_LOCKED_TEXT, DISTRICT_SELECTED_TEXT, DISTRICT_SOON_TEXT, districtCards, districtResetText } from "./districtModel";
+import { DISTRICT_LOCKED_TEXT, DISTRICT_OPEN_TEXT, DISTRICT_SELECTED_TEXT, DISTRICT_SOON_TEXT, districtCards, districtResetText } from "./districtModel";
 import { DISTRICT_SHEET_SLOTS, lobbyButtons, lobbyLayout } from "./lobbyLayout";
 
 /** Story 7.7 (R2, R4, R5, R3; DP2): the lobby's district cards and sheet. */
 describe("Story 7.7: district cards", () => {
   it("nobody has District 2: Downtown selected, District 2 locked with how to get it", () => {
-    expect(districtCards("downtown", 0b01, true).map((c) => [c.id, c.state, c.line, c.pickable])).toEqual([
+    expect(districtCards("downtown", 0b101, true).map((c) => [c.id, c.state, c.line, c.pickable])).toEqual([
       ["downtown", "selected", DISTRICT_SELECTED_TEXT, false],
       ["district_2", "locked", DISTRICT_LOCKED_TEXT, false],
+      ["random", "open", DISTRICT_OPEN_TEXT, true], // Story 11.7: never locked
     ]);
   });
 

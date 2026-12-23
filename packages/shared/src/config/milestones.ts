@@ -13,7 +13,7 @@ export type MilestoneId = (typeof MILESTONE_IDS)[number];
 
 const ruleSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("wave_cleared"), n: z.number().int().min(1).max(255) }).strict(),
-  z.object({ kind: z.literal("extracted"), district: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal("extracted") }).strict(),
   z.object({ kind: z.literal("boss_killed") }).strict(),
   z.object({ kind: z.literal("lifetime_revives"), n: z.number().int().min(1) }).strict(),
   z.object({ kind: z.literal("lifetime_kills"), n: z.number().int().min(1) }).strict(),

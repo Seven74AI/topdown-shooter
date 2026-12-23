@@ -68,6 +68,8 @@ export interface SavedRunsRepo {
   claim(id: string, accountId: string, roomCode: string): Promise<ClaimResult>;
   /** E8-S6: every 'open' row (a process that died without a clean stop) becomes resumable. Returns them. */
   releaseOpenOnBoot(): Promise<{ id: string; snapshot: Record<string, unknown> }[]>;
+  /** Story 11.7: the account drops this resumable run from its list; a run nobody is linked to any more is deleted. False: not theirs, or being played. */
+  removeForAccount(id: string, accountId: string): Promise<boolean>;
   /**
    * E8-S11: the account keeps its newest `keep` resumable (unexpired) runs; older links go, a run nobody is linked to is
    * deleted. Story 10.7 review M1: expired runs are left alone (the housekeeping step finishes them as abandoned, then deletes them).
@@ -224,6 +226,16 @@ export function savedRunsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS, bou
           .where(and(inArray(savedRuns.id, old), eq(savedRuns.status, "saved"), notExists(tx.select({ x: sql`1` }).from(savedRunPlayers).where(eq(savedRunPlayers.savedRunId, savedRuns.id)))))
           .returning({ id: savedRuns.id });
         return { unlinked: old.length, deleted: orphan.map((r) => r.id) };
+      }),
+    removeForAccount: (id, accountId) =>
+      write("savedRuns.removeForAccount", async (tx) => {
+        if (!isRunId(id) || !isRunId(accountId)) return false;
+        const mine = await tx.select({ id: savedRuns.id }).from(savedRuns).where(and(eq(savedRuns.id, id), eq(savedRuns.status, "saved"))).for("update");
+        if (mine.length === 0) return false;
+        const gone = await tx.delete(savedRunPlayers).where(and(eq(savedRunPlayers.savedRunId, id), eq(savedRunPlayers.accountId, accountId))).returning({ id: savedRunPlayers.savedRunId });
+        if (gone.length === 0) return false;
+        await tx.delete(savedRuns).where(and(eq(savedRuns.id, id), eq(savedRuns.status, "saved"), notExists(tx.select({ x: sql`1` }).from(savedRunPlayers).where(eq(savedRunPlayers.savedRunId, savedRuns.id)))));
+        return true;
       }),
     listUnbanked: () =>
       withDbTimeout(

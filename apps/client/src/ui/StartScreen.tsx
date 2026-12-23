@@ -9,7 +9,7 @@ import { rewardsStore } from "../net/rewardsStore";
 import { accountStore, type AccountSnapshot } from "../net/accountStore";
 import { accountLine } from "./accountModel";
 import { AccountLineView } from "./AccountScreen";
-import { loadSavedRuns, savedAgo, savedRunTitle } from "../net/savedRuns";
+import { deleteSavedRun, isOldCity, loadSavedRuns, savedAgo, savedRunTitle } from "../net/savedRuns";
 import { measureRowBelowFold, useScrollCue } from "./scrollCue";
 import type { SavedRunSummary } from "@topdown/shared";
 
@@ -122,6 +122,10 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
     saveName(parsed.data);
     setBusy("create");
     uiStore.request("createGame", parsed.data);
+  };
+  const removeSaved = async (id: string) => {
+    if (!(await deleteSavedRun(id))) return uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.saveUnavailable });
+    setSavedTry((n) => n + 1);
   };
   const join = () => {
     if (!parsed.success || busy || code.length === 0) return;
@@ -258,9 +262,15 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
               <li key={r.id} class="saved-games__row">
                 <span class="saved-games__text">
                   <span class="saved-games__name">{savedRunTitle(r)}</span>
-                  <span class="saved-games__ago">{savedAgo(r.savedAt)}</span>
+                  <span class="saved-games__ago">{isOldCity(r) ? JOIN_ERROR_TEXT.cityTooOld : savedAgo(r.savedAt)}</span>
                 </span>
-                <button type="button" class="btn saved-games__resume" disabled={!parsed.success || busy !== ""} onClick={() => resume(r.id)}>
+                {/* Story 11.7: a city from an older generator can't be built again: Resume is off, only Delete works. */}
+                {isOldCity(r) ? (
+                  <button type="button" class="btn btn--small btn--secondary saved-games__delete" disabled={busy !== ""} onClick={() => void removeSaved(r.id)}>
+                    Delete
+                  </button>
+                ) : null}
+                <button type="button" class="btn saved-games__resume" disabled={!parsed.success || busy !== "" || isOldCity(r)} onClick={() => resume(r.id)}>
                   {busy === "resume" ? "Resuming…" : "Resume"}
                 </button>
               </li>

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Review M5 (Story 7.7 DP2; the hubDomLayout pattern): the lobby's district sheet measured in a REAL browser at
- * 568×320 (and the other three sizes), host view, both districts open: every card inside the sheet and the sheet
+ * 568×320 (and the other three sizes), host view, all three districts open: every card inside the sheet and the sheet
  * inside the screen, each card's name and line in full (no text wider than its box), text ≥ 11 px, card buttons
  * ≥ 44 px; 7.3's Progress button and the district line both drawn, ≥ 44 px, inside the screen and apart.
  * Skipped (never failed) where Chromium + Playwright are not installed.
@@ -89,7 +89,7 @@ describe.skipIf(!pw)("Story 7.7 DP2 (review M5): the district sheet in a real br
         const ui = await import("/src/ui/uiState.ts");
         const ls = await import("/src/net/lobbyStore.ts");
         const names = ["WWWWWWWWWWWWWWWW", "MMMMMMMMMMMMMMMM", "Anastasia-Bérénic", "QQQQQQQQQQQQQQQQ"];
-        ls.lobbyStore["set"]({ code: "ABCD", phase: "lobby", hostSlot: 0, players: names.map((n, i) => ({ playerId: "p" + i, slot: i, name: n.slice(0, 16), ready: i > 0, look: "" })), localPlayerId: "p0", district: "downtown", districtsOpen: 3, districtReset: "", districtResetSeq: 0 });
+        ls.lobbyStore["set"]({ code: "ABCD", phase: "lobby", hostSlot: 0, players: names.map((n, i) => ({ playerId: "p" + i, slot: i, name: n.slice(0, 16), ready: i > 0, look: "" })), localPlayerId: "p0", district: "downtown", districtsOpen: 7, cityCode: "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0 });
         ui.uiStore.set({ kind: "lobby", code: "ABCD" });
         await new Promise((r) => setTimeout(r, 150));
         const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; };
@@ -113,9 +113,10 @@ describe.skipIf(!pw)("Story 7.7 DP2 (review M5): the district sheet in a real br
       })()`, undefined)) as Measure;
       expect(m.sheet).not.toBeNull();
       expect(m.out, m.out.join("\n")).toEqual([]);
-      expect(m.cards).toHaveLength(2); // liveness: both cards drawn (Downtown, District 2)
+      expect(m.cards).toHaveLength(3); // liveness: every card drawn (Downtown, District 2, Random city)
       expect(m.cards[0]?.text).toContain("Downtown");
       expect(m.cards[1]?.text).toContain("District 2");
+      expect(m.cards[2]?.text).toContain("Random city"); // Story 11.7
       for (const c of m.cards) {
         expect(c.box.x).toBeGreaterThanOrEqual(m.sheet!.x - 0.5);
         expect(c.box.right).toBeLessThanOrEqual(m.sheet!.right + 0.5);

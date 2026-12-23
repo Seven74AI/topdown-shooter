@@ -8,7 +8,7 @@ describe("Stories 7.10 + 7.11: milestones.json", () => {
   it("ten milestones m1…m10, each unlocking exactly one catalogue part (the 7.11 table)", () => {
     expect(MILESTONES.map((m) => m.id)).toEqual([...MILESTONE_IDS]);
     expect(MILESTONE_IDS.map((id) => milestonePartKey(id))).toEqual(["head:fire", "head:riot", "head:gas", "head:hockey", "head:band", "top:camo", "pack:planks", "head:laurel", "head:weld", "pack:golf"]);
-    expect(MILESTONES[1]).toMatchObject({ howTo: "Extract from Downtown once", resultLine: "first extraction", rule: { kind: "extracted", district: "downtown" } });
+    expect(MILESTONES[1]).toMatchObject({ howTo: "Extract once, from any city", resultLine: "first extraction", rule: { kind: "extracted" } });
     expect(MILESTONES[3]?.rule).toEqual({ kind: "wave_cleared", n: 15 }); // 7.11 D2: the 5th endless wave
     // review L8: M10's waves are the run's waves (the downs counter stops at runWaves too)
     expect(MILESTONES[9]?.rule).toEqual({ kind: "wave10_never_downed", n: loadBalance().waves.runWaves });

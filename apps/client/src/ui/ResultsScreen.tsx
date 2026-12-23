@@ -5,7 +5,7 @@ import { dawnLookFor, dawnProgress } from "./dawnModel";
 import { clientBalance } from "../debug/clientBalance";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
 import { formatSupplies, rewardsStore } from "../net/rewardsStore";
-import type { RunRewards } from "@topdown/shared";
+import { DEFAULT_DISTRICT, RANDOM_CITY, districtName, type RunRewards } from "@topdown/shared";
 import { CUE_TEXT, lineAmount, rewardsView, scrollCue, trainingCell, type RewardsView, type ScrollCue } from "./rewardsModel";
 import { REPORT_TEXT, ReportCard } from "./ReportScreen";
 import { itemPortraitUrl } from "../render/city/survivorPortrait";
@@ -98,7 +98,7 @@ export function ResultsScreen() {
   const head = (
     <>
       <div class="rw-head__main" data-order="outcome">
-        <p class="rw-kicker">{screen.ending === "extracted" ? "Run complete · Downtown" : "Run over · Downtown"}</p>
+        <p class="rw-kicker">{screen.ending === "extracted" ? "Run complete" : "Run over"} · {screen.cityCode ? districtName(RANDOM_CITY) : districtName(DEFAULT_DISTRICT)}</p>
         <h1 id="results-title">{resultsTitle(screen)}</h1>
         {screen.ending === "lost" ? <p class="results__sub">Rewards after wave 10 lost</p> : null}
       </div>

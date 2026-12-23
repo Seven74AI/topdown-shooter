@@ -3,7 +3,7 @@
  * `localStorage` device token, names the account; the server never trusts an account id from here). `null` = the
  * save server couldn't answer ("Couldn't load saved games" + Retry); `[]` = none (or no account).
  */
-import { districtName, type SavedRunSummary } from "@topdown/shared";
+import { cityCodeOf, districtName, parseCityCode, type SavedRunSummary } from "@topdown/shared";
 import { serverUrl } from "./serverUrl";
 import { guestTokens, type GuestTokenStore } from "./guestToken";
 
@@ -57,6 +57,30 @@ export function savedAgo(savedAtIso: string, nowMs = Date.now()): string {
   if (h < 24) return `saved ${h} ${h === 1 ? "hour" : "hours"} ago`;
   const d = Math.floor(h / 24);
   return `saved ${d} ${d === 1 ? "day" : "days"} ago`;
+}
+
+/** Story 11.7: a saved Random city whose code names another generator version: it can't be resumed, only deleted. */
+export function isOldCity(r: Pick<SavedRunSummary, "district">): boolean {
+  const code = cityCodeOf(r.district);
+  if (code === null) return false;
+  const p = parseCityCode(code);
+  return !p.ok && p.reason === "old_version";
+}
+
+/** Story 11.7: takes a saved run off this account's list. False: the save server couldn't do it. */
+export async function deleteSavedRun(id: string, over: Partial<SavedRunsDeps> = {}): Promise<boolean> {
+  const deps = { ...defaults(), ...over };
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), deps.timeoutMs);
+  try {
+    const token = deps.tokens.get();
+    const res = await deps.fetch(`${deps.url()}/delete`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ...(token ? { deviceToken: token } : {}) }), signal: abort.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** "Downtown · Wave 6 · Ana, Bo, Theo" (names in slot order). */

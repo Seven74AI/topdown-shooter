@@ -5,8 +5,19 @@ import { formatStats, isoWeek, parseStatsArgs } from "./statsCommand";
 /** Story 10.7 (AC 8; Q1 = C, Q2 = A, Q3 = A): the stats text on fixture rows. */
 const day = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
 let n = 0;
-const run = (endedAt: Date, waveReached: number, ending: StatsRun["ending"], over: Partial<StatsRun> = {}): StatsRun => ({ id: `r${++n}`, endedAt, ending, extracted: ending === "extracted", waveReached, playerCount: 0, cheated: false, ...over });
+const run = (endedAt: Date, waveReached: number, ending: StatsRun["ending"], over: Partial<StatsRun> = {}): StatsRun => ({ id: `r${++n}`, endedAt, ending, extracted: ending === "extracted", waveReached, playerCount: 0, district: "downtown", cheated: false, ...over });
 const seats = (r: StatsRun, members: (string | null)[], loadouts: string[] = []): StatsSeat[] => members.map((m, i) => ({ runId: r.id, member: m, loadout: loadouts[i] ?? "" }));
+
+describe("Story 11.7: runs per district", () => {
+  it("every random:<code> row is one Random city line with the codes under it; cheated and abandoned runs left out", () => {
+    const d = day(2026, 12, 20);
+    const at = (district: string, ending: StatsRun["ending"], over: Partial<StatsRun> = {}) => run(d, 10, ending, { district, ...over });
+    const out = formatStats([at("random:K7QX3", "extracted"), at("random:K7QX3", "wiped"), at("random:ABCD3", "extracted"), at("downtown", "wiped"), at("random:ZZZZ3", "extracted", { cheated: true }), at("random:YYYY3", "abandoned")], []);
+    const i = out.indexOf("Runs per district (✓ = extracted)");
+    expect(out.slice(i + 1, i + 4)).toEqual(["  Random city  3 runs · 2 ✓", "    K7QX3 ×2, ABCD3", "  Downtown  1 run · 0 ✓"]);
+    expect(out.join("\n")).not.toMatch(/ZZZZ3|YYYY3/);
+  });
+});
 
 describe("Story 10.7: npm run stats", () => {
   it("an empty database: one line, no table", () => {

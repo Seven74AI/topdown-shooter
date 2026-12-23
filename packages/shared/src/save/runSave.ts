@@ -9,6 +9,7 @@
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import { buildStartIndex } from "../player/hold";
+import { CITY_GENERATOR_VERSION } from "../map/gen/generateCity";
 import { snapshotWorld } from "../core/worldSnapshot";
 import { canonicalJson, fnv1a32 } from "../core/hash";
 import { snapshotSeedStreams } from "../core/seedStreams";
@@ -17,7 +18,7 @@ import { MAX_DAMAGERS } from "../economy/economy";
 import { MAX_PIERCE } from "../combat/projectilePool";
 
 /** Bump with a step in `SAVE_MIGRATIONS` (`migrations.ts`) whenever the saved shape changes (a test checks both). */
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
 
 /** D10 "about 50 KB": a 4-player wave-10 build with 60 buildings stays under this (test). */
 export const SAVE_MAX_BYTES = 64 * 1024;
@@ -93,6 +94,8 @@ export interface RunSave {
   balanceVersion: string;
   mapName: string;
   mapVersion: string;
+  /** Story 11.7 (v3): the city of a Random city run (null: a built-in map): `generateCity(seed, generatorVersion)` makes it again. */
+  city: { seed: number; generatorVersion: number } | null;
   /** Story 7.2's run id = the save id, kept across resumes (E8-S3). */
   runId: string;
   seed: number;
@@ -134,6 +137,8 @@ export interface SeatMeta {
 export interface SaveMeta {
   readonly runId: string;
   readonly district: string;
+  /** Story 11.7: the Random city's seed (its generator is this build's). */
+  readonly citySeed?: number | null;
   readonly bannedSeats?: readonly SavedBan[];
   /** Decision 8.6-B8: the writing code's version (default "dev"). */
   readonly codeVersion?: string;
@@ -312,6 +317,7 @@ export function captureRunSave(world: Readonly<World>, seats: readonly SeatMeta[
     balanceVersion: world.balance.version,
     mapName: world.map.name,
     mapVersion: world.map.version,
+    city: typeof meta.citySeed === "number" ? { seed: meta.citySeed, generatorVersion: CITY_GENERATOR_VERSION } : null,
     runId: meta.runId,
     seed: world.seed,
     district: meta.district,

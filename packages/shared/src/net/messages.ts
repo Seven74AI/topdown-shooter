@@ -79,6 +79,11 @@ export const C2S = {
    */
   LOBBY_DISTRICT: "lobby.district",
   /**
+   * `{ code }` (Story 11.7): the host types a city code for a Random city run ("" = a new city each run). Lobby and host
+   * only; the server checks the city and shows the code to everyone (`RunState.cityCode`) or answers `lobby.city_refused`.
+   */
+  LOBBY_CITY: "lobby.city",
+  /**
    * Story 10.12: one admin cheat (`adminCheatSchema`) in an online run. The SERVER checks that the seat's account is an
    * admin (never a client claim) and applies it in its next tick; anything else is logged and ignored (no reply).
    */
@@ -157,6 +162,8 @@ export const S2C = {
   RUN_STARTED: "run.started",
   /** `{ from }` (Story 7.7 R3): the picked district's last holder left the lobby; the pick went back to Downtown. */
   LOBBY_DISTRICT_RESET: "lobby.district_reset",
+  /** `{ reason }` (Story 11.7), to the host only: the typed city code can't be played (`LobbyCityRefused`). */
+  LOBBY_CITY_REFUSED: "lobby.city_refused",
   // Story 8.7 (pings) ↓ — kept in one block (8.2+8.3 appends its own).
   /** `PingShown` `[slot, kindIdx, x, y, tick]` to every player, the sender too (Story 8.7): a teammate's ping (never World state, P5). */
   PING_SHOWN: "ping.shown",
@@ -178,8 +185,8 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
  */
 // Story 8.11: 3 = the binary input (`BYTES.INPUT`, net/input.ts); Story 8.13: 4 = its tick ack. Story 12.2: 5 = the
 // `extract` phase, `boarded` / `liftedAtTick` and the extraction events (X6). Story 10.12: 6 = the `admin.cheat` message
-// (B5); Epic 11 takes 7.
-export const NET_PROTOCOL_VERSION = 6;
+// (B5). Story 11.7: 7 = Random city (`cityVersion` in the join, `lobby.city`, the city fields of `RunState`).
+export const NET_PROTOCOL_VERSION = 7;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →
@@ -200,7 +207,7 @@ export type { RunPhase } from "../run/runStateMachine";
  * or kept for a teammate's held or remembered seat (J3, decision E8-J3). Story 8.3: `removed` — the host removed this
  * seat from the room (H3, decision E8-H2: for the room's lifetime).
  */
-export type JoinRefusal = "invalid_options" | "balance_mismatch" | "run_started" | "rate_limited" | "already_joined" | "seat_kept" | "update_required" | "run_full" | "removed" | "save_busy" | "save_gone" | "save_unavailable" | "save_too_old";
+export type JoinRefusal = "invalid_options" | "balance_mismatch" | "run_started" | "rate_limited" | "already_joined" | "seat_kept" | "update_required" | "run_full" | "removed" | "save_busy" | "save_gone" | "save_unavailable" | "save_too_old" | "city_too_old";
 
 /** Players per run (architecture › Run Room Rules); slots are 0 to MAX_PLAYERS − 1. */
 export const MAX_PLAYERS = 4;
@@ -250,6 +257,11 @@ export const joinOptionsSchema = z
      */
     mapVersion: z.string().min(1).max(16),
     /**
+     * Story 11.7: `cityProbe()` of the client (generator version + the digest of one city it generated); another value is
+     * `balance_mismatch` ("Please refresh"). Every client of protocol 7 sends it; an older one is already refused there.
+     */
+    cityVersion: z.string().min(1).max(32).optional(),
+    /**
      * Story 8.10: `NET_PROTOCOL_VERSION` of the client. Optional in the schema so that a pre-8.10 tab
      * (none) is told `update_required`, not `invalid_options`; the room checks the value.
      */
@@ -289,6 +301,12 @@ export type ParsedJoinOptions = z.output<typeof joinOptionsSchema>;
 export const lobbySetReadySchema = z.object({ ready: z.boolean() }).strict();
 /** Story 7.7: `lobby.district`. */
 export const lobbyDistrictSchema = z.object({ id: z.string().max(32) }).strict();
+/** Story 11.7: `lobby.city`. */
+export const lobbyCitySchema = z.object({ code: z.string().max(12) }).strict();
+/** Story 11.7: `lobby.city_refused`: not a code, one from another generator version, a seed without a fair city. */
+export interface LobbyCityRefused {
+  reason: "invalid" | "old_version" | "no_city";
+}
 /** Story 7.7: `lobby.district_reset`. */
 export interface LobbyDistrictReset {
   from: string;

@@ -11,10 +11,12 @@
  * - Runs to first extraction per account, as a distribution.
  * - Story 10.12 (Q3 A): runs marked `cheated` (an admin cheat was used) are left out of every number; the line
  *   "Cheated runs left out: N" follows the title.
+ * - Story 11.7: runs per district; every `random:<code>` row is one "Random city" line with its codes under it.
  * - Weapons bought (Q1 = C): each weapon's share of RUNS (a run counts a weapon once if any seat bought it; review
  *   nit), `⚠ over half` above 50 %.
  */
 import { createHash } from "node:crypto";
+import { RANDOM_CITY, cityCodeOf, districtName } from "@topdown/shared";
 import type { StatsRun, StatsSeat } from "./runResultsRepo";
 
 export const STATS_USAGE = "usage: npm run stats -w @topdown/server -- [--since YYYY-MM-DD]";
@@ -111,6 +113,24 @@ export function formatStats(allRuns: readonly StatsRun[], seats: readonly StatsS
     const parts = [...dist.entries()].sort(([a], [b]) => a - b).map(([n, c], i) => `${plural(n, "run")}: ${i === 0 ? plural(c, "account") : c}`);
     parts.push(`not yet: ${notYet}`);
     out.push(`  ${parts.join(" · ")}`);
+  }
+
+  // Story 11.7 (E12 cross-check F9): runs per district.
+  out.push("", "Runs per district (✓ = extracted)");
+  const perDistrict = new Map<string, { runs: number; extracted: number; cities: Map<string, number> }>();
+  for (const r of played) {
+    const city = cityCodeOf(r.district);
+    const id = city === null ? r.district : RANDOM_CITY;
+    const d = perDistrict.get(id) ?? perDistrict.set(id, { runs: 0, extracted: 0, cities: new Map() }).get(id)!;
+    d.runs++;
+    if (r.extracted) d.extracted++;
+    if (city !== null) d.cities.set(city, (d.cities.get(city) ?? 0) + 1);
+  }
+  if (perDistrict.size === 0) out.push("  (none)");
+  for (const [id, d] of [...perDistrict.entries()].sort(([a, x], [b, y]) => y.runs - x.runs || (a < b ? -1 : 1))) {
+    out.push(`  ${districtName(id)}  ${plural(d.runs, "run")} · ${d.extracted} ✓`);
+    const codes = [...d.cities.entries()].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).map(([c, n]) => (n > 1 ? `${c} ×${n}` : c));
+    if (codes.length > 0) out.push(`    ${codes.join(", ")}`);
   }
 
   // 4. Weapons bought (Q1 = C): each weapon's share of runs (a run counts it once if any of its seats bought it).

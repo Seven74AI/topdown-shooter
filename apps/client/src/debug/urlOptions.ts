@@ -151,6 +151,8 @@ export interface UrlOptions {
    * or in a release build); `parseStartWave` keeps 1 … `runWaves`. Combine with `?wallet=`.
    */
   startWave: string | null;
+  /** `?city=K7QX3` (Story 11.7, dev builds only, solo): practise on that Random city. */
+  city: string | null;
   /**
    * `?devlayer=propeller` (Story 7.8, dev builds only): every survivor wears that animated part layer (the spinning
    * propeller), to check the layer sprite in a run before Story 7.9 draws per-player looks. null when absent,
@@ -253,6 +255,7 @@ export function parseUrlOptions(search: string, dev: boolean = import.meta.env.D
     shopAll: dev && parseDevShopAll(q.get("shopall")?.trim().toLowerCase()), // dev builds only (review L3); one switch for hidden buildings and gear
     blackoutPct: parseBlackoutPct(q.get("blackout")), // Story 6.3
     startWave: dev ? q.get("startwave") : null, // Story 6.1: dev builds only
+    city: dev ? q.get("city") : null, // Story 11.7: dev builds only
     devLayer: dev ? parseDevLayer(q.get("devlayer")) : null, // Story 7.8: dev builds only
     devLooks: dev ? parseDevLooks(q.get("devlooks")) : 0, // Story 7.9: dev builds only
     unlocks: dev ? parseDevUnlocks(q.get("unlocks")) : null, // Story 7.4: dev builds only

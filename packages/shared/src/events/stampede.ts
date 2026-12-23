@@ -1,3 +1,4 @@
+import { districtRules } from "../config/districtRules";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import { isGodFor } from "../core/god";
@@ -396,7 +397,7 @@ export const stampedeModule: EventModule = {
       setEventPhase(world, EVENT_PHASE.RUNNING, null);
     }
     const s = world.special.stampede;
-    if (world.tick - a.phaseTick >= ticksFor(cfg.runS)) {
+    if (world.tick - a.phaseTick >= ticksFor(districtRules(world).stampedeRunS ?? cfg.runS)) {
       tickRunners(world, l, true); // F8: the crossing is over: everyone left joins the wave
       s.alive = 0;
       return "done";

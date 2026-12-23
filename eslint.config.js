@@ -64,4 +64,22 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // Story 11.1: V8 and JavaScriptCore must build the same city from a seed, so nothing engines may round differently.
+    files: ["packages/shared/src/map/gen/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        { object: "Math", property: "random", message: "Use the city PRNG (no Math.random in shared)." },
+        { object: "Date", property: "now", message: "Use tick counters (no Date.now in shared)." },
+        ...["sin", "cos", "tan", "asin", "acos", "atan", "atan2", "exp", "log", "log2", "log10", "pow", "hypot", "sqrt", "cbrt"].map((property) => ({
+          object: "Math",
+          property,
+          message: "Integer maths only in map/gen: engines may round this differently (Story 11.1).",
+        })),
+      ],
+      "no-restricted-syntax": ["error", { selector: "BinaryExpression[operator='**']", message: "Integer maths only in map/gen (Story 11.1): multiply instead of **." }],
+    },
+  },
 );

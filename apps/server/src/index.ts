@@ -4,7 +4,7 @@ import { databaseFromEnv } from "./db/client";
 import { DEFAULT_PGLITE_DIR } from "./db/paths";
 import { parseAllowedOrigins } from "./net/origin";
 import { log } from "./ops/logger";
-import { SAVE_CODE_VERSION, mapForDistrict, serverBalance } from "./rooms/RunRoom";
+import { SAVE_CODE_VERSION, mapForSave, serverBalance } from "./rooms/RunRoom";
 import { migrateRunSave } from "@topdown/shared";
 import { bankSavedRun } from "./meta/saveBank";
 import { progressRepo } from "./db/progressRepo";
@@ -54,7 +54,7 @@ const progress = progressRepo(database);
 await releaseSavesOnBoot(server.saves, log, async (id, snapshot) => {
   const m = migrateRunSave(snapshot);
   if (!m.ok) return log.error({ runId: id, why: m.reason }, "save_unreadable");
-  return bankSavedRun(m.save, { balance: serverBalance, map: mapForDistrict(m.save.district), repo: () => progress, log, codeVersion: SAVE_CODE_VERSION });
+  return bankSavedRun(m.save, { balance: serverBalance, map: mapForSave(m.save), repo: () => progress, log, codeVersion: SAVE_CODE_VERSION });
 });
 await server.listen(port, host);
 // Story 10.6 (B5) + Story 10.7 (B3): daily housekeeping (first run 5 min after boot, then every 24 h; unref'd timers, stopped on the stop

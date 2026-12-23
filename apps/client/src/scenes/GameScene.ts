@@ -2,6 +2,7 @@ import { stopMusic, updateMusic } from "../audio/music";
 import { HeliWet } from "../render/heliWet";
 import { nightAt } from "../render/city/palette";
 import { earOnMySurvivor } from "../render/listenerEar";
+import { practiceMap, runMap } from "../net/runMap";
 import { linkStore } from "../net/linkMonitor";
 import * as Phaser from "phaser";
 import { MolotovView } from "../render/MolotovView";
@@ -800,10 +801,10 @@ export class GameScene extends Phaser.Scene {
     const soloSeed = data?.mode !== "online" && data?.seed !== undefined ? data.seed >>> 0 : undefined;
     // Story 2.7: the reversed-hit counter runs in dev builds, and in release while the overlay is on.
     // Story 8.1 (F7): no input while the link is down (`linkStore`, written by the room's LinkMonitor).
-    const netHost = session ? new NetSimHost({ balance, session, measureHits: () => import.meta.env.DEV || perf.overlayOn, linkUp: () => linkStore.get().status === "ok" }) : null;
+    const netHost = session ? new NetSimHost({ balance, session, map: runMap(session.room.state), measureHits: () => import.meta.env.DEV || perf.overlayOn, linkUp: () => linkStore.get().status === "ok" }) : null;
     // Story 6.1 dev (?startwave=7, dev builds, solo, not with ?stress): the first build leads into that wave.
     const startWave = session || opts.stress !== null ? null : parseStartWave(opts.startWave, balance);
-    const localHost = netHost ? null : new LocalSimHost({ balance, seed: soloSeed ?? newRunSeed(), startWave, look: deviceLook.get(), owned: progressStore.get().progress?.cosmetics, devLoot: opts.stress === null ? opts.loot : null });
+    const localHost = netHost ? null : new LocalSimHost({ balance, map: practiceMap(opts.city), seed: soloSeed ?? newRunSeed(), startWave, look: deviceLook.get(), owned: progressStore.get().progress?.cosmetics, devLoot: opts.stress === null ? opts.loot : null });
     const host: SceneHost = netHost ?? (localHost as LocalSimHost);
     this.localHost = localHost;
     this.leaving = false;

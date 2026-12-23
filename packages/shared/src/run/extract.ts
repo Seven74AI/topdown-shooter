@@ -1,3 +1,4 @@
+import { districtRules } from "../config/districtRules";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import type { DistrictMap } from "../map/districtMap";
@@ -315,6 +316,31 @@ export function updateExtract(world: World): boolean {
   return true;
 }
 
+const padAt = { x: 0, y: 0 };
+/**
+ * Story 11.5 (designer D3 B): in a district with `flyOutHorde` rules the horde uses the open spawns within
+ * `withinM` of the pad, and always the nearest `atLeast`; elsewhere every open spawn.
+ */
+function hordeUses(world: Readonly<World>, i: number, stage: number): boolean {
+  const rule = districtRules(world).flyOutHorde;
+  if (!rule) return true;
+  const points = world.map.spawnPoints;
+  evacPadPoint(world.map, padAt);
+  const d2 = (k: number): number => {
+    const s = points[k] as { x: number; y: number };
+    return (s.x - padAt.x) * (s.x - padAt.x) + (s.y - padAt.y) * (s.y - padAt.y);
+  };
+  const mine = d2(i);
+  if (mine <= rule.withinM * rule.withinM) return true;
+  let nearer = 0;
+  for (let k = 0; k < points.length; k++) {
+    if (k === i || (points[k] as { minStage: number }).minStage > stage || isSpawnBuried(world, k)) continue;
+    const d = d2(k);
+    if (d < mine || (d === mine && k < i)) nearer++;
+  }
+  return nearer < rule.atLeast;
+}
+
 /**
  * AC 10: the extraction horde. `perS` zombies a second from lift-off (integer tick math), up to `count`, round-robin
  * over the wave spawn points open at this decay stage. Not wave zombies: no wave events, no bounty; and nothing fires
@@ -331,7 +357,7 @@ function spawnHorde(world: World, elapsed: number): void {
   while (e.hordeSpawned < due && guard < points.length * 2) {
     const idx = (e.hordeSpawned + guard) % points.length;
     const sp = points[idx];
-    if (!sp || sp.minStage > stage || isSpawnBuried(world, idx)) {
+    if (!sp || sp.minStage > stage || isSpawnBuried(world, idx) || !hordeUses(world, idx, stage)) {
       guard++;
       continue;
     }

@@ -15,7 +15,7 @@ import v1json from "./fixtures/runSave.v1.json";
 
 const v1 = v1json as unknown as Record<string, unknown>;
 /** The shape hash of every save version (append one per bump; never change an old one). */
-const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58" }; // v2: Story 10.7 PlayerState.weaponsBought
+const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c" }; // v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
 
 /** Every key path of a JSON value (array items as `[]`) with the value types seen there, sorted: the save's shape. */
 function shape(v: unknown, path = "", out = new Map<string, Set<string>>()): Map<string, Set<string>> {
@@ -54,7 +54,7 @@ describe("Story 8.4 S6: save migrations", () => {
 
   it("review L: the saved shape (key paths AND value types) is the one recorded for SAVE_SCHEMA_VERSION — a change needs a version bump, a migration step and a new SHAPES entry", () => {
     const { world, seats } = playToBuild({ players: 2, waves: 2, buildings: 6 });
-    const now = JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", lootFinderSeat: "p0#1" })));
+    const now = JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", citySeed: 7, lootFinderSeat: "p0#1" })));
     for (let v = 1; v <= SAVE_SCHEMA_VERSION; v++) expect(SHAPES[v], `SHAPES[${v}] (the shape hash of version ${v})`).toMatch(/^[0-9a-f]{8}$/);
     expect(shapeHash(shapeList(now)), "the save's shape changed: bump SAVE_SCHEMA_VERSION, add its migration step and record the new hash in SHAPES").toBe(SHAPES[SAVE_SCHEMA_VERSION]);
   });
@@ -65,7 +65,8 @@ describe("Story 8.4 S6: save migrations", () => {
 
   it("Story 10.7: a version-1 seat restores with an empty weaponsBought", () => {
     const m = migrateRunSave(v1);
-    expect(m.ok && m.save.schemaVersion).toBe(2);
+    expect(m.ok && m.save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+    expect(m.ok && m.save.city).toBeNull(); // Story 11.7: older saves are all from built-in maps
     if (!m.ok) return;
     expect((m.save.seats[0]?.player as Record<string, unknown>).weaponsBought).toBeUndefined();
     const r = restoreRunSave(m.save, { balance: loadBalance(), map: DOWNTOWN_MAP });

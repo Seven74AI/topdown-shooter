@@ -1,4 +1,6 @@
 import { PROGRESSION, type Progression } from "../config/progression";
+import { cityCodeOf } from "../map/gen/cityCode";
+import { RANDOM_CITY } from "../map/gen/generateCity";
 
 /**
  * Story 7.7 (R1–R5, D12): the district rules, pure (server and lobby UI alike).
@@ -49,6 +51,9 @@ export function districtsUnlockedBy(extractedFrom: string, p: Readonly<Progressi
   return p.districts.filter((d) => d.unlock?.extractFrom === extractedFrom).map((d) => d.id);
 }
 
+/** The player text of a district; a stored `random:<code>` reads "Random city K7QX3" (Story 11.7). */
 export function districtName(id: string, p: Readonly<Progression> = PROGRESSION): string {
+  const code = cityCodeOf(id);
+  if (code !== null) return `${districtName(RANDOM_CITY, p)} ${code}`;
   return p.districts.find((d) => d.id === id)?.name ?? id;
 }

@@ -1,6 +1,7 @@
 import { Callbacks, Client, type Room } from "@colyseus/sdk";
 import {
   DOWNTOWN_MAP,
+  cityProbe,
   NET_PROTOCOL_VERSION,
   RUN_ROOM_NAME,
   err,
@@ -38,7 +39,7 @@ const clientBalanceVersion = (): string => (balanceVersion ??= clientBalance().v
  * each Create / Join, after which the guest token is the server's copy); none when the save server is down (P3).
  */
 const options = (intent: JoinOptions["intent"], name: string, account: { ticket?: string; look?: string } = {}): JoinOptions => {
-  const o: JoinOptions = { intent, name, balanceVersion: clientBalanceVersion(), mapVersion: DOWNTOWN_MAP.version, netProtocolVersion: NET_PROTOCOL_VERSION, guestToken: getGuestToken() };
+  const o: JoinOptions = { intent, name, balanceVersion: clientBalanceVersion(), mapVersion: DOWNTOWN_MAP.version, cityVersion: cityProbe(), netProtocolVersion: NET_PROTOCOL_VERSION, guestToken: getGuestToken() };
   if (account.ticket !== undefined) o.ticket = account.ticket;
   if (account.look !== undefined) o.look = account.look; // Story 7.9: the server checks it (L1, L2)
   // Story 2.10: `?scenario=net150` on the host's create asks for the fixed test scenario.
@@ -150,6 +151,7 @@ export function watchLobby(room: RunConnection, onChange: () => void): () => voi
     $.listen("hostSlot", onChange),
     $.listen("district", onChange), // Story 7.7
     $.listen("districtsOpen", onChange),
+    $.listen("cityCode", onChange), // Story 11.7
     $.listen("leftSeats", onChange), // Story 8.3: the host's Players list shows remembered seats
     $.onAdd("players", (player: PlayerStateView) => {
       // Story 7.9: + look (set with the name at join; 7.10 D3 changes it in the lobby).
@@ -172,7 +174,7 @@ export function watchLobby(room: RunConnection, onChange: () => void): () => voi
 
 /** The slice of the schema `StateCallbackStrategy` API `watchLobby` uses. */
 interface LobbyCallbacks {
-  listen(property: "phase" | "hostSlot" | "district" | "districtsOpen" | "leftSeats", handler: () => void): () => void;
+  listen(property: "phase" | "hostSlot" | "district" | "districtsOpen" | "cityCode" | "leftSeats", handler: () => void): () => void;
   listen(instance: PlayerStateView, property: "ready" | "name" | "look" | "waiting" | "heldUntilTick", handler: () => void): () => void;
   onAdd(property: "players", handler: (player: PlayerStateView, key: string) => void): () => void;
   onRemove(property: "players", handler: (player: PlayerStateView, key: string) => void): () => void;

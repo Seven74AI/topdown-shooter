@@ -3,6 +3,8 @@ import { snapshotWorld, worldDigest } from "../core/worldSnapshot";
 import { step } from "../core/world";
 import { TICK_DT_S } from "../config/constants";
 import { loadBalance } from "../config/balance";
+import { CITY_GENERATOR_VERSION, generateCity } from "../map/gen/generateCity";
+import { pickCity } from "../map/gen/pickCity";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
 import { holdPlayer } from "../player/hold";
@@ -36,6 +38,19 @@ describe("Story 8.4 S1: a save is the build phase, exactly", () => {
     expect(comparable(r.world)).toEqual(comparable(world));
     // and recapturing the restored World gives the same save (one format, one restore path)
     expect(json(captureRunSave(r.world, seats, meta))).toEqual(save);
+  });
+
+  it("Story 11.7: a Random city run: the save holds the city's seed and version, and restores exactly on the city they make", () => {
+    const { citySeed, map } = pickCity(5, balance);
+    const { world, seats } = playToBuild({ players: 2, waves: 3, buildings: 12, map });
+    expect(world.buildings.list.length).toBeGreaterThan(4);
+    const save = json(captureRunSave(world, seats, { ...meta, district: "random", citySeed }));
+    expect(save.city).toEqual({ seed: citySeed, generatorVersion: CITY_GENERATOR_VERSION });
+    const again = generateCity(save.city!.seed, save.city!.generatorVersion)!;
+    const r = restoreRunSave(save, { balance, map: again });
+    expect(r.digestChecked).toBe(true);
+    expect(comparable(r.world)).toEqual(comparable(world));
+    expect(() => restoreRunSave(save, { balance, map: DOWNTOWN_MAP })).toThrow(/map/);
   });
 
   it("keeps wallets, earned, weapons, gear, consumables, the card offer, every building field and the bans", () => {
