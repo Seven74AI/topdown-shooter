@@ -74,5 +74,35 @@ describe("Story 11.2: the events and spawns work on generated cities (6.8's and 
       expect(spawned).toBeGreaterThan(100);
       log(`[city stampede] city ${ci + 1}: ${exited}/${spawned} ran the whole lane`);
     });
+
+    it(`city ${ci + 1}: the gas leak hisses at the city's own station and blows between its pumps (Stories 11.3, 11.4)`, () => {
+      const w = createWorld({ balance, seed: 9, map });
+      applyDecayStage(w, 2, 0);
+      addPlayer(w, "p0", map.widthM / 2, map.heightM / 2);
+      w.debug.godMode = true;
+      w.run.phase = "wave";
+      w.waves.number = 3;
+      w.waves.size = 100;
+      w.waves.paused = true;
+      w.special.scheduled = true;
+      Object.assign(w.special.extra, { kind: EVENT_KINDS.indexOf("gas_leak"), wave: 3, startFraction: 0 });
+      let booms = 0;
+      w.events.subscribe((e) => {
+        if (e.type === "explosion.happened") booms++;
+      });
+      tickN(w, 1);
+      const at = { x: w.special.active.x, y: w.special.active.y };
+      expect(w.special.active.phase).toBe(EVENT_PHASE.HISS);
+      const zone = map.hazards.find((h) => h.kind === "gas_leak")!;
+      expect(at.x).toBeCloseTo((zone.minX + zone.maxX) / 2, 6);
+      expect(at.y).toBeCloseTo((zone.minY + zone.maxY) / 2, 6);
+      // the tank stands free, with a pump close by: the art draws it on the forecourt
+      expect(w.obstacles.solids.some((b) => at.x > b.minX && at.x < b.maxX && at.y > b.minY && at.y < b.maxY)).toBe(false);
+      expect(map.solids.some((b) => b.name.startsWith("gas_pump") && Math.hypot((b.minX + b.maxX) / 2 - at.x, (b.minY + b.maxY) / 2 - at.y) < 6)).toBe(true);
+      tickN(w, Math.round(balance.events.gasLeak.hissS * 20) + 5);
+      expect(w.special.log.gasBooms).toBe(1);
+      expect(booms).toBeGreaterThanOrEqual(1);
+      expect(w.special.active.kind).toBe(-1);
+    });
   });
 });

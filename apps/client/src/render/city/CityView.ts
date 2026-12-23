@@ -2,7 +2,7 @@ import * as Phaser from "phaser";
 import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, shopfrontsOf, type DistrictMap, type World } from "@topdown/shared";
 import { takeCityMaterials, type CityMaterials } from "./cityMaterialsAtlas";
 import { burntCarsOf, shopFlickerOn, SHOP_FLICKER } from "./cityLook";
-import { GLASS_BREAK, downtownBaseKey, downtownBaseSteps, resetTakeCache, takeApplies } from "./downtownTake";
+import { downtownBaseKey, downtownBaseSteps, resetTakeCache, takeApplies } from "./downtownTake";
 import { SlicedBake } from "./slicedBake";
 import { CULL_MARGIN_PX } from "./drawCity";
 import { lampOutAt } from "./lampFlicker";
@@ -17,13 +17,15 @@ const SLICE_BUDGET_MS = 2;
 
 /** Story 10.1 (B5): the Light glow level's part of the static key (a change re-bakes once). */
 const GLOW_KEY = { full: 0, low: 1, off: 2 } as const;
-import { MAX_ATLAS_PX, tileRects } from "./atlasLayout";
-import { MAP_PX_PER_M, carStyle, dressingFor, type Dressing } from "./dressing";
+import { tileRects } from "./atlasLayout";
+import { dressingOf } from "./cityDressing";
+import { MAP_PX_PER_M, carStyle, type Dressing } from "./dressing";
+import { takeLookOf } from "./takeLook";
 import { BARRIER_LAMPS, blinkerSpots, drawGlow, drawLightmap, policePieces, releaseShadowStamps, resetPatternTiles, type CityScene } from "./drawCity";
 import { PoliceLineView } from "./PoliceLineView";
 import { POLICE_DRUM, type PolicePiece } from "./streetPropsFrames";
 import { standDepth } from "../barricadeLook";
-import { bakeTiles, compositeSteps, overlayPainterOf, paintOverLayer } from "./bakeTiles";
+import { bakeDensity, bakeTiles, compositeSteps, overlayPainterOf, paintOverLayer } from "./bakeTiles";
 import { LAMP, LAMP_GLOW, nightAt } from "./palette";
 import { ATLAS_FX, FX_GLOW, FX_LAMP_DARK, FX_VIGNETTE, ensureAtlases, type AtlasCanvas } from "./spriteAtlas";
 import { hash } from "./spriteArt";
@@ -53,13 +55,6 @@ const STATIC_DEPTH = 0;
 const DYN_LIGHT_DEPTH = 4.32;
 const VIGNETTE_DEPTH = 11.9;
 
-/**
- * Bake density clamp (device px per metre, D2). Review perf: at most what fits the whole map in ONE
- * ≤ 2048 px tile (Downtown 48 m → 42 px/m, 2016 × 1344): phones (zoom ≈ 70) looked the same as at
- * 64 px/m in a DPR-2 side-by-side, at half the memory and bake time.
- */
-const BAKE_MIN_PX_PER_M = 32;
-const BAKE_MAX_PX_PER_M = 64;
 /** Lightmap / glow density (px per metre). */
 const LIGHT_PX_PER_M = 8;
 
@@ -175,15 +170,14 @@ export class CityView {
     /** Story 6.2: the run seed (the server's online), the lamp flicker's key: every phone agrees. */
     private readonly runSeed: () => number = () => 0,
   ) {
-    this.dressing = dressingFor(map.name);
+    this.dressing = dressingOf(map);
     this.atlas = ensureAtlases(scene, true); // Story 9.14 (B26): the run start, where the photoreal image may replace the code atlas
     // Story 9.2 (B1): the run start decides the Downtown look for the whole run (the materials image is in, or not)
     this.materials = takeCityMaterials();
     if (!this.materials) console.info("city materials: this run draws today's Downtown (the materials image is not loaded yet)");
     // B26: the image wasn't in when this run built its city: this run draws the street props from code (flat police lines)
     if (!this.atlas.frames.has(POLICE_DRUM)) console.info("street props: this run uses the code drawings (the photoreal image is not loaded yet)");
-    const oneTile = Math.floor(MAX_ATLAS_PX / Math.max(map.widthM, map.heightM));
-    this.bakePxPerM = Math.round(Math.min(BAKE_MAX_PX_PER_M, oneTile, Math.max(BAKE_MIN_PX_PER_M, zoomPxPerM)));
+    this.bakePxPerM = bakeDensity(map.widthM, map.heightM, zoomPxPerM);
     const id = instance++;
     const wPx = Math.ceil(map.widthM * this.bakePxPerM);
     const hPx = Math.ceil(map.heightM * this.bakePxPerM);
@@ -222,15 +216,16 @@ export class CityView {
     for (let i = 0; i < 2; i++) this.busBlink.push(glowImg(BLINK_BUS_M, BLINK_COLOR));
     for (let i = 0; i < BARRIER_LAMPS; i++) this.barrierBlink.push(glowImg(BLINK_BARRIER_M, BLINK_COLOR));
     // Story 9.2 (Q3): a broken shop front flickers (still lit) from its break stage until the Ruins light takes over
-    for (const f of shopfrontsOf(map)) {
-      const br = GLASS_BREAK[f.name];
-      if (!br || (f.face !== "n" && f.face !== "s")) continue;
-      const lineY = f.face === "n" ? f.minY : f.maxY;
-      const out = f.face === "n" ? 1 : -1; // the street side of the facade
+    const look = takeLookOf(map);
+    for (const f of look?.fronts ?? []) {
+      const br = look?.glassBreak[f.name];
+      if (!br || f.dark) continue;
       const col = this.dressing.shopLight[f.name]?.[0] ?? "255,190,120";
-      const img = glowImg(1, rgbNum(col))
-        .setPosition(br.x, lineY + (out * SHOP_FLICKER.depthM) / 2)
-        .setDisplaySize(SHOP_FLICKER.widthM, SHOP_FLICKER.depthM);
+      const { widthM, depthM } = SHOP_FLICKER;
+      const img = glowImg(1, rgbNum(col));
+      // on the street side of the facade: along x, or (generated cities) along y
+      if (f.face === "n" || f.face === "s") img.setPosition(br.x, f.face === "n" ? f.minY + depthM / 2 : f.maxY - depthM / 2).setDisplaySize(widthM, depthM);
+      else img.setPosition(f.face === "w" ? f.minX + depthM / 2 : f.maxX - depthM / 2, br.x).setDisplaySize(depthM, widthM);
       this.shopFlicker.push({ img, stage: br.stage });
     }
     this.policeLines = new PoliceLineView(scene);

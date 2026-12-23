@@ -137,7 +137,7 @@ export { circleInFire, fireExpiry, firePulse, firePulseDamage, lightNewFires, se
 export { changeDecayStage, clearStageSeals, decayFinish, decayMutate, destroyBlockedBuildings, moveOutOfNewFires, relocateBodies, relocated, stageForComingWave, stageSealsCleared, stageSealsUnresolved } from "./decay/decaySystem";
 export { bulletBlockT, bulletLineClear, meleeLineClear, segmentBoxEntryT, shotBlockT, shotLineClear } from "./combat/cover";
 export { DOWNTOWN_MAP } from "./map/downtown";
-export { CITY_GENERATOR_VERSION, CITY_SEED_COUNT, RANDOM_CITY, generateCity } from "./map/gen/generateCity"; // Epic 11
+export { CITY_GENERATOR_VERSION, CITY_SEED_COUNT, RANDOM_CITY, cityStreets, generateCity, type CityStreet } from "./map/gen/generateCity"; // Epic 11
 export { CITY_CODE_LENGTH, cityCode, cityCodeOf, cityProbe, parseCityCode, randomDistrict, type ParsedCityCode } from "./map/gen/cityCode";
 export { CITY_CHECKS, PAD_MIN_X_M, checkCity, cityCases, type CityCheck } from "./map/gen/checkCity";
 export { CITY_MAX_TRIES, buildCheckedCity, buildCheckedCitySteps, pickCity, pickCitySteps, type PickedCity } from "./map/gen/pickCity";

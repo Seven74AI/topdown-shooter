@@ -452,6 +452,19 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
+/** One street of a generated city, in metres: what the art draws lanes, lamps and gutters along (Story 11.6). */
+export interface CityStreet {
+  readonly kind: Street["kind"];
+  readonly axis: "x" | "y";
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+const streetsOfCity = new WeakMap<DistrictMap, readonly CityStreet[]>();
+/** The streets of a generated city (the avenue, its two arms, then side streets and alleys); null for a drawn map. */
+export const cityStreets = (map: DistrictMap): readonly CityStreet[] | null => streetsOfCity.get(map) ?? null;
+
 /**
  * The city of `citySeed`, or null when its plan has no room for a part every city needs (such a seed is
  * never accepted: `pickCity`). Not checked here: `checkCity` judges it, on the server only.
@@ -513,5 +526,9 @@ export function generateCity(citySeed: number, generatorVersion: number = CITY_G
     stampedeLanes: b.stampedeLanes,
     bossEntries,
   };
-  return deepFreeze({ ...body, version: fnv1a32(canonicalJson(body)).toString(16).padStart(8, "0") });
+  const map = deepFreeze({ ...body, version: fnv1a32(canonicalJson(body)).toString(16).padStart(8, "0") });
+  // beside the map, not in it: the art reads it, the rules and the map's version don't
+  const { main, north, south } = plan.avenues;
+  streetsOfCity.set(map, Object.freeze([main, north, south, ...plan.streets].map((s) => Object.freeze({ kind: s.kind, axis: s.axis, minX: m(s.x0), minY: m(s.y0), maxX: m(s.x1), maxY: m(s.y1) }))));
+  return map;
 }
