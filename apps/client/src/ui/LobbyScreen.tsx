@@ -81,7 +81,7 @@ export function LobbyScreen() {
   useEffect(() => setCityNote(""), [lobby.cityCode, lobby.district]);
   useEffect(() => {
     if (!cityNote) return;
-    const id = setTimeout(() => setCityNote(""), NOTICE_MS);
+    const id = setTimeout(() => setCityNote(""), cityNote === CHECKING_CITY_TEXT ? CHECKING_MAX_MS : NOTICE_MS);
     return () => clearTimeout(id);
   }, [cityNote]);
   // Story 8.3 (H1, AC 9): the role moved to me (the host left): once, never on the first patch (the creator never sees it).
@@ -351,6 +351,8 @@ export const resumeLine = (district: string, wave: number): string => `${distric
 
 /** Story 11.7: "City code" + Use, or the code in use + New city. */
 const CHECKING_CITY_TEXT = "Checking the code…";
+/** The answer normally replaces it within 2 s; this only clears it if none comes. */
+const CHECKING_MAX_MS = 10_000;
 
 function CityCodeForm({ code, onSend }: { code: string; onSend: (text: string) => void }) {
   const [text, setText] = useState("");

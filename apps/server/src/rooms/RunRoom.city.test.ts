@@ -1,5 +1,5 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, CITY_GENERATOR_VERSION, CLOSE_RUN_SAVED, NET_PROTOCOL_VERSION, RUN_ROOM_NAME, S2C, cityCode, cityProbe, generateCity, loadBalance, pickCity, skipWave, type LobbyCityRefused, type RunStateView } from "@topdown/shared";
+import { C2S, CITY_GENERATOR_VERSION, CLOSE_RUN_SAVED, NET_PROTOCOL_VERSION, RUN_ROOM_NAME, S2C, buildCheckedCity, cityCode, cityProbe, generateCity, loadBalance, pickCity, skipWave, type LobbyCityRefused, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { deleteSavedRun } from "../auth/savedRunsRoute";
 import { accountsRepo } from "../db/accountsRepo";
@@ -131,6 +131,20 @@ describe("Story 11.7: Random city", () => {
     await vi.waitFor(() => expect(l.room.state.phase).toBe("build"), SLOW);
     expect(l.room.state.cityCode).toBe(cityCode(b.citySeed));
     expect(world(l).map.version).toBe(b.map.version);
+  });
+
+  it("re-review LOW-1: a code still being checked doesn't refuse a Start on Downtown", async () => {
+    const l = await cityLobby();
+    const host = l.clients[0]!;
+    host.send(C2S.LOBBY_SET_READY, { ready: true });
+    await vi.waitFor(() => expect([...l.room.state.players.values()].every((p) => p.ready)).toBe(true));
+    let bad = 0;
+    while (buildCheckedCity(bad, balance) !== null) bad++;
+    host.send(C2S.LOBBY_CITY, { code: cityCode(bad) });
+    host.send(C2S.LOBBY_DISTRICT, { id: "downtown" });
+    host.send(C2S.RUN_START, {});
+    await vi.waitFor(() => expect(l.room.state.phase).toBe("build"), SLOW);
+    expect(world(l).map.name).toBe("downtown");
   });
 
   it("clearing the code while it is checked keeps it cleared", async () => {

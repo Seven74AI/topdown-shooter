@@ -1,3 +1,4 @@
+import { inSlices } from "./citySlices";
 import { isSwitching, registerRoomDevices } from "../auth/devicesInRooms";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
@@ -307,20 +308,6 @@ export function mapForSave(save: RunSave): DistrictMap {
   return generateCity(seed) ?? DOWNTOWN_MAP;
 }
 
-/** The city work under way in this process, one job after another (review LOW-1: rooms never add up their slices). */
-let cityQueue: Promise<unknown> = Promise.resolve();
-/** Runs a generated city's work in pieces, letting the process's rooms tick between them (Story 11.7). */
-function inSlices<T>(steps: Generator<void, T, void>): Promise<T> {
-  const job = cityQueue.then(async () => {
-    for (;;) {
-      const r = steps.next();
-      if (r.done) return r.value;
-      await new Promise<void>((done) => setImmediate(done));
-    }
-  });
-  cityQueue = job.catch(() => undefined);
-  return job;
-}
 /** Review LOW-1: a room's next typed city is checked at the earliest this long after its last check. */
 const CITY_CHECK_GAP_MS = 1000;
 
@@ -1469,13 +1456,14 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const isHost = (): boolean => this.members.get(client.sessionId)?.slot === this.state.hostSlot;
     const open = (): boolean => this.state.phase === "lobby" && !this.resume && !this.starting && this.controller === null && isHost();
     if (!open()) return;
+    const parsed = parseCityCode(text);
+    if (parsed.ok && this.wantedCity?.seed === parsed.citySeed && this.wantedCity.by === client.sessionId) return; // a double tap
     this.wantedCity = null; // the latest request wins (review MEDIUM-1), "" and a wrong code included
     if (text.trim() === "") {
       this.state.cityCode = "";
       return;
     }
     const refuseCode = (reason: LobbyCityRefused["reason"]): void => client.send(S2C.LOBBY_CITY_REFUSED, { reason } satisfies LobbyCityRefused);
-    const parsed = parseCityCode(text);
     if (!parsed.ok) return refuseCode(parsed.reason);
     if (cityCode(parsed.citySeed) === this.state.cityCode) return;
     this.wantedCity = { seed: parsed.citySeed, by: client.sessionId, refuse: () => refuseCode("no_city") };
@@ -1490,7 +1478,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       if (wait > 0) await new Promise<void>((done) => setTimeout(done, wait));
       const w = this.wantedCity;
       if (w === null) return;
-      const map = await inSlices(buildCheckedCitySteps(w.seed, serverBalance));
+      let map: DistrictMap | null = null;
+      try {
+        map = await inSlices(buildCheckedCitySteps(w.seed, serverBalance));
+      } catch (e) {
+        this.log.error({ citySeed: w.seed, err: e }, "city_check_failed"); // answered as "no city with this code"
+      }
       this.cityCheckedAt = Date.now();
       if (this.wantedCity !== w) continue;
       this.wantedCity = null;
@@ -1895,11 +1888,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     let inits: RunPlayerInit[];
     try {
       try {
-        if (this.cityCheck !== null) {
+        if (this.cityCheck !== null && this.state.district === RANDOM_CITY) {
           // the host tapped Start while the typed code was being checked: play it, or stay here if it has no city
           const wanted = this.wantedCity;
           await this.cityCheck;
-          if (wanted !== null && this.state.cityCode !== cityCode(wanted.seed)) {
+          if (wanted !== null && this.state.cityCode !== cityCode(wanted.seed) && this.members.get(wanted.by)?.slot === this.state.hostSlot) {
+            this.cheatRestartSeed = null;
             this.log.info({ reason: "city_refused" }, "run_start_refused");
             return;
           }

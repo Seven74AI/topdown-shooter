@@ -62,7 +62,15 @@ One story file for the whole epic: the seven stories share one generator and wer
 | Low: a host could keep the server busy with code checks | One city job at a time per process, one check a second per room, the same code is not checked twice |
 | Low: "Restart with seed" on a resumed run forgot its city | It keeps the resumed city |
 | Low: stampede lanes not checked | `checkAnchors` asks for a 1.5 m gap along the whole lane |
-| Low: a city's stage change baked in about 6 times as many steps | A tile skips cracks, oil and buildings that are not near it, and only the drawn tile is flushed |
+| Low: a city's stage change baked in about 6 times as many steps | A tile skips cracks and buildings that are not near it, takes no step for far oil, and only the drawn tile is flushed |
 | Low: the back buffer missing from the memory row; two reads after a `yield`; "petrol pump" for pumps c and d; second window on one front; 10.8's "7–9 squeeze" | Fixed |
 | Low: a join without `cityVersion` is accepted | Kept: protocol 7 always sends it, so only a modified client gets through |
 | Low: a friend joining while the city is picked cancels Start | Kept: older behaviour, and the lobby shows the new player as not ready |
+
+### Narrow re-review, round 1 (2026-12-23, fresh agent on 5b71698)
+
+No high or medium. 120 run seeds give the same city as before the lane check and all 150 codes that passed still pass; the
+tiles match the uncut ones exactly; the lamp pool is never exceeded. Fixed: a Start on Downtown (or by a new host) refused
+for a code that no longer matters; a refused restart kept its seed; an error inside a check was never answered; the
+"Checking" note could go before the answer; a double tap checked the code twice. The gate also refused `.then(` in the room
+file (7.1 AC 9), so the queue is now `rooms/citySlices.ts`. These are lows, checked by the main session.
