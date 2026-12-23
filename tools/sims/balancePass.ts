@@ -20,11 +20,13 @@ import {
   botViewFromWorld,
   bundledBalanceFiles,
   cardPrice,
+  castVote,
   createBotShopResult,
   createBotView,
   createHeadlessWorld,
   loadBalance,
   offerFor,
+  ownedCount,
   setInput,
   setLoadout,
   step,
@@ -91,9 +93,21 @@ const loadout = loadoutArg?.split(",").map((w) => {
   return { id: id as string, level: Number(lv ?? 1) };
 });
 
+interface Earned {
+  kill: number;
+  assist: number;
+  revive: number;
+  wave: number;
+  boss: number;
+  event: number;
+}
+/** "Close" for the pressure measure (metres): about a second of a Runner's sprint. */
+const CLOSE_M = 5;
+const noMoney = (): Earned => ({ kill: 0, assist: 0, revive: 0, wave: 0, boss: 0, event: 0 });
+const total = (b: Earned): number => b.kill + b.assist + b.revive + b.wave + b.boss + b.event;
 interface PlayerLog {
-  /** [wave-1] → { kill, assist, revive, wave } */
-  byWave: { kill: number; assist: number; revive: number; wave: number }[];
+  /** [wave-1] → money by reason (Story 10.8: with the Behemoth's pay and the survivor's event pay) */
+  byWave: Earned[];
   /** [build] wallet before shopping */
   walletAtBuild: number[];
   /** [build] cards on offer the wallet could buy (before shopping) */
@@ -103,6 +117,8 @@ interface PlayerLog {
   /** [build] items bought */
   boughtAtBuild: string[][];
   buildingsAtBuild: number[];
+  /** [build] buildings standing after shopping (Story 10.8: against `maxPerPlayer`) */
+  standingAtBuild: number[];
 }
 interface RunLog {
   players: number;
@@ -114,6 +130,10 @@ interface RunLog {
   downsByWave: number[];
   waveTicks: number[];
   waveSize: number[];
+  /** Story 10.8, the difficulty curve: [wave-1] zombies within `CLOSE_M` of a standing player, averaged over the wave's ticks. */
+  closeByWave: number[];
+  /** [wave-1] most zombies alive at once. */
+  peakAliveByWave: number[];
   killsByWeapon: Record<string, number>;
   turretKills: number;
   p: PlayerLog[];
@@ -143,9 +163,11 @@ function run(players: number, seed: number): RunLog {
     downsByWave: [],
     waveTicks: [],
     waveSize: [],
+    closeByWave: [],
+    peakAliveByWave: [],
     killsByWeapon: {},
     turretKills: 0,
-    p: ids.map(() => ({ byWave: [], walletAtBuild: [], affordableCards: [], cheapestCard: [], boughtAtBuild: [], buildingsAtBuild: [] })),
+    p: ids.map(() => ({ byWave: [], walletAtBuild: [], affordableCards: [], cheapestCard: [], boughtAtBuild: [], buildingsAtBuild: [], standingAtBuild: [] })),
   };
   let waveStart = 0;
   world.events.subscribe((e: SimEvent) => {
@@ -168,9 +190,8 @@ function run(players: number, seed: number): RunLog {
         const k = ids.indexOf(e.playerId);
         if (k < 0) break;
         const bw = (log.p[k] as PlayerLog).byWave;
-        while (bw.length <= w) bw.push({ kill: 0, assist: 0, revive: 0, wave: 0 });
-        const row = bw[w] as Record<string, number>;
-        row[e.reason] = (row[e.reason] ?? 0) + e.amount;
+        while (bw.length <= w) bw.push(noMoney());
+        (bw[w] as Earned)[e.reason] += e.amount;
         break;
       }
       case "zombie.killed": {
@@ -182,9 +203,12 @@ function run(players: number, seed: number): RunLog {
         break;
     }
   });
+  let closeWave = -1;
+  let closeSum = 0;
+  let closeN = 0;
   let lastPhase = "";
   let seq = 0;
-  const maxTicks = (tenWave ? 60 : 20) * 60 * 20;
+  const maxTicks = 60 * 60 * 20; // room for 10 waves
   while (world.tick < maxTicks && world.run.phase !== "results") {
     if (world.run.phase === "build" && lastPhase !== "build") {
       const build = world.waves.number;
@@ -208,9 +232,11 @@ function run(players: number, seed: number): RunLog {
         botBuildPhase(world, id, list, shop, true);
         L.boughtAtBuild[build] = [...shop.bought];
         L.buildingsAtBuild[build] = shop.buildings;
+        L.standingAtBuild[build] = ownedCount(world, id);
         if (shop.swap) swapNext[i] = true;
       });
     }
+    if (world.run.phase === "vote" && lastPhase !== "vote") for (const id of ids) castVote(world, id, "extract"); // Story 6.11
     lastPhase = world.run.phase;
     seq++;
     for (let i = 0; i < ids.length; i++) {
@@ -225,6 +251,26 @@ function run(players: number, seed: number): RunLog {
       setInput(world, id, input);
     }
     step(world, TICK_DT_S);
+    if (world.run.phase !== "wave") continue;
+    const w = world.waves.number - 1;
+    if (w !== closeWave) {
+      closeWave = w;
+      closeSum = 0;
+      closeN = 0;
+    }
+    const z = world.zombies;
+    for (const p of world.players.values()) {
+      if (p.status !== "alive") continue;
+      closeN++;
+      for (let i = 0; i < z.aliveCount; i++) {
+        const id = z.aliveIds[i] as number;
+        const dx = (z.x[id] as number) - p.x;
+        const dy = (z.y[id] as number) - p.y;
+        if (dx * dx + dy * dy <= CLOSE_M * CLOSE_M) closeSum++;
+      }
+    }
+    log.closeByWave[w] = closeSum / Math.max(1, closeN);
+    log.peakAliveByWave[w] = Math.max(log.peakAliveByWave[w] ?? 0, z.aliveCount);
   }
   log.heldOut = world.run.ending === "extracted"; // Story 6.11
   log.reached = world.waves.number;
@@ -252,7 +298,7 @@ for (const players of teamSizes) {
         for (const p of r.p) {
           const b = p.byWave[w];
           if (!b) continue;
-          xs.push(b.kill + b.assist + b.revive + b.wave);
+          xs.push(total(b));
           ks.push(b.kill);
           as.push(b.assist);
         }
@@ -275,7 +321,7 @@ for (const players of teamSizes) {
     afford.push(mean(as));
   }
   const held = runs.filter((r) => r.heldOut).length;
-  const totals = runs.filter((r) => r.heldOut).flatMap((r) => r.p.map((p) => p.byWave.reduce((a, b) => a + b.kill + b.assist + b.revive + b.wave, 0)));
+  const totals = runs.filter((r) => r.heldOut).flatMap((r) => r.p.map((p) => p.byWave.reduce((a, b) => a + total(b), 0)));
   console.log(`\n== ${players}p (${runs.length} seeds): held out ${held}/${runs.length}; waves cleared ${runs.map((r) => r.wavesCleared).join(",")}`);
   console.log(`  earned per player per wave:  ${fmt(perWave)}  (kill ${fmt(perWaveKill)}; assist ${fmt(perWaveAssist)})`);
   console.log(`  run total per player (held-out runs): mean ${Math.round(mean(totals))} min ${Math.min(...totals)} max ${Math.max(...totals)}`);
@@ -283,6 +329,13 @@ for (const players of teamSizes) {
   console.log(`  affordable cards of 6:       ${afford.map((a) => (Number.isFinite(a) ? a.toFixed(1) : "-")).join(" / ")}`);
   console.log(`  wave seconds (mean):         ${Array.from({ length: W }, (_, w) => mean(runs.filter((r) => r.waveTicks[w] !== undefined).map((r) => (r.waveTicks[w] as number) * TICK_DT_S)).toFixed(0)).join(" / ")}`);
   console.log(`  downs by wave (sum):         ${Array.from({ length: W }, (_, w) => runs.reduce((a, r) => a + (r.downsByWave[w] ?? 0), 0)).join(" / ")}`);
+  const reachedBy = (w: number): RunLog[] => runs.filter((r) => r.reached > w);
+  console.log(`  zombies within ${CLOSE_M} m (mean):    ${Array.from({ length: W }, (_, w) => mean(reachedBy(w).map((r) => r.closeByWave[w] ?? 0)).toFixed(1)).join(" / ")}`);
+  console.log(`  most alive at once (mean):   ${Array.from({ length: W }, (_, w) => mean(reachedBy(w).map((r) => r.peakAliveByWave[w] ?? 0)).toFixed(0)).join(" / ")}`);
+  console.log(`  downs per run that got there: ${Array.from({ length: W }, (_, w) => mean(reachedBy(w).map((r) => r.downsByWave[w] ?? 0)).toFixed(1)).join(" / ")}`);
+  const cap = balance.buildings.maxPerPlayer;
+  const standingAt = Array.from({ length: W }, (_, b) => runs.flatMap((r) => r.p.map((p) => p.standingAtBuild[b])).filter((x) => x !== undefined));
+  console.log(`  own buildings after shopping: ${standingAt.map((x) => mean(x).toFixed(1)).join(" / ")}; at the cap of ${cap}: ${standingAt.map((x) => `${Math.round(100 * mean(x.map((n) => (n >= cap ? 1 : 0))))} %`).join(" / ")}`);
   const kbw: Record<string, number> = {};
   for (const r of runs) for (const [k, v] of Object.entries(r.killsByWeapon)) kbw[k] = (kbw[k] ?? 0) + v;
   console.log(`  kills by weapon: ${Object.entries(kbw).map(([k, v]) => `${k} ${v}`).join(", ")}; turret ${runs.reduce((a, r) => a + r.turretKills, 0)}`);
