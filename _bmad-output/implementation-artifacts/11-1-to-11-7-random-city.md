@@ -1,6 +1,6 @@
 # Stories 11.1 to 11.7: Random city
 
-Status: review
+Status: done
 
 One story file for the whole epic: the seven stories share one generator and were built on one branch
 (`claude/inspiring-noether-nfiqm1`). Acceptance criteria: `epics.md` › Epic 11. Nothing is merged; no PR yet.

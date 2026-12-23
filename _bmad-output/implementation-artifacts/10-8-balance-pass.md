@@ -1,6 +1,6 @@
 # Story 10.8: Balance pass
 
-Status: review
+Status: done
 
 ## Acceptance criteria and evidence
 
