@@ -90,7 +90,8 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
   });
   // 3.10 review: the biggest wave (last wave, full party) must fit the Uint16 per-type counts.
   const wv = parsed.waves as { zombiesPerWave: number; runWaves: number; playerCountScale: readonly number[]; difficulty: readonly { sizeMult: number }[] };
-  const biggest = Math.round(wv.runWaves * wv.zombiesPerWave * Math.max(1, ...wv.playerCountScale) * Math.max(1, ...wv.difficulty.map((d) => d.sizeMult)));
+  const hardest = Math.max(1, ...wv.difficulty.map((d) => d.sizeMult)); // Story 14.2: endless waves too
+  const biggest = Math.round(wv.runWaves * wv.zombiesPerWave * Math.max(1, ...wv.playerCountScale) * hardest);
   if (biggest > 65535) issues.push(`waves.json: the last wave would hold ${biggest} zombies, more than the 65,535 a wave can count`);
   // Story 6.12: the endless size cap and Brute cap fit.
   const wx = parsed.waves as {
@@ -101,7 +102,7 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
   // Review L5: a vote after every endless Behemoth wave (6.11 F6 / 6.12 F4): the two cadences are one.
   if (wx.evac.everyWaves !== wx.endless.bossEveryWaves) issues.push(`waves.json: evac.everyWaves ${wx.evac.everyWaves} must equal endless.bossEveryWaves ${wx.endless.bossEveryWaves} (a vote opens after every endless Behemoth wave)`);
   // (No "≥ wave 10's size" check: tests shorten or lengthen the run with `runWaves` overrides; the cap only applies past runWaves.)
-  if (Math.round(wx.endless.maxZombiesPerWave * Math.max(1, ...wv.playerCountScale)) > 65535) issues.push(`waves.json: endless.maxZombiesPerWave would hold more than the 65,535 a wave can count`);
+  if (Math.round(wx.endless.maxZombiesPerWave * Math.max(1, ...wv.playerCountScale) * hardest) > 65535) issues.push(`waves.json: endless.maxZombiesPerWave would hold more than the 65,535 a wave can count`);
   for (const k of ["oddWaveMix", "evenWaveMix"] as const) {
     if (wx.endless[k] > wx.mix.length) issues.push(`waves.json: endless.${k} ${wx.endless[k]} names a wave past the ${wx.mix.length} mix entries`);
   }

@@ -55,4 +55,4 @@ Independent review of `b2aee633` (2026-12-23): no high, 1 medium, 1 low, 1 note.
 
 The first full run on `b2aee633`: slow project green (895); gate:fast failed 11 tests that pinned the old run-state shape or "extraction unlocks only District 2". The tests were updated; no product bug.
 
-Narrow re-review of the fixes: pending.
+Narrow re-review of `f045f4b2`: no high or medium, 2 lows, both fixed (checked by the main session, touched tests run): an expired save that can't be read keeps the run's stored level, and the endless size check counts the hardest level too. Full run on `f045f4b2`: gate:fast green (6,203 passed, 62 skipped), slow project green (895).

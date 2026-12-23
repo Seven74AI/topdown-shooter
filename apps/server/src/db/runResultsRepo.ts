@@ -234,7 +234,7 @@ export function runResultsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS, bo
             extracted: false,
             ending: "abandoned",
             endless: read?.endless ?? false,
-            difficulty: read?.difficulty ?? 0,
+            difficulty: read?.difficulty, // Story 14.2: an unreadable save keeps the open row's level (a new row: 0)
             startedAt: row.createdAt,
             endedAt: row.expiresAt ?? sql`now()`,
           } as unknown as typeof runResults.$inferInsert;

@@ -210,11 +210,12 @@ describe("Story 10.7 AC 5 (B3): the expiry step", () => {
     const warn = vi.fn();
     const repo = runResultsRepo(d, undefined, undefined, { warn } as never);
     await saves.saveResumable(saveRow(RUN, snapshot(RUN, [{ playerId: "p0", seatGen: 0, accountId: a.id, slot: 0, player: { wavesIn: 1, endlessWavesIn: 0, kills: 0 } }]), [a.id]), new Date());
+    await repo.start({ ...start, id: RUN2, difficulty: 2 });
     await saves.saveResumable(saveRow(RUN2, { schemaVersion: 99 }, [a.id]), new Date());
     await db.execute(sql`update saved_runs set expires_at = now() - interval '1 minute'`);
     expect(await repo.expireAbandoned(10)).toBe(2);
-    expect(await runRow(d)).toMatchObject({ ending: "abandoned", player_count: 1, nights_played: 1 });
-    expect(await runRow(d, RUN2)).toMatchObject({ ending: "abandoned", player_count: 0 });
+    expect(await runRow(d)).toMatchObject({ ending: "abandoned", player_count: 1, nights_played: 1, difficulty: 0 });
+    expect(await runRow(d, RUN2)).toMatchObject({ ending: "abandoned", player_count: 0, difficulty: 2 }); // Story 14.2: the start's level stays
     expect(warn).toHaveBeenCalledWith({ runId: RUN2 }, "run_result_unreadable_save");
   });
 
