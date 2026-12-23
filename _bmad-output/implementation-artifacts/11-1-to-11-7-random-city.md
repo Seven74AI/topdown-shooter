@@ -38,7 +38,7 @@ One story file for the whole epic: the seven stories share one generator and wer
   is 35 m from the middle, so Walkers need longer to arrive. To judge in play.
 - **11.5 build start with 100 walls:** the median is 1–2 ms over the 30 ms target; the max is under its limit.
 - **11.1 Safari / Firefox:** the "same 50 cities" smoke step passed on Chromium here; the other browsers run in CI.
-- **11.6:** the designer's pick of the look is open (page: claude.ai/artifact/YV2AT6dQGfRGNDq6pCgzbv, codes RF-A/B, LP-A/B). Built as RF-A, LP-A.
+- **11.6:** the designer picked RF-A and LP-A (2026-12-23; page: claude.ai/artifact/YV2AT6dQGfRGNDq6pCgzbv), as built.
 - No real phone was used for anything.
 
 ## Notes for the merge
