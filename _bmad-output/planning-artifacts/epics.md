@@ -4418,3 +4418,66 @@ So that shipping is my decision and everything else is done.
 **When** the release job runs
 **Then** the listing text, landscape screenshots (taken in the Simulator), privacy answers, age rating and a privacy policy page at `/privacy` are uploaded by fastlane, and the build waits in App Store Connect
 **And** **the designer clicks "Submit for Review"** (the one human gate); the Release role (like Hermes) reports the review status and any rejection, with a fix proposal
+
+## Epic 14: Fresh runs (twists, new zombies, objectives, difficulty)
+
+Designer 2026-12-23, "I would say 1, 2, 3 and 5" (run perks, option 4, not picked), then "Ok for all" on the numbers below: twists announced ahead, Hard and Nightmare unlocked by winning, objectives optional. All numbers are first values, checked with bot runs and the game nights. Zombie stats never change with difficulty (pillar 1). Order: 14.1 → 14.2 → 14.3 → 14.4 → 14.5; 14.3 to 14.5 need the designer's look picks before the build.
+
+### Story 14.1: Wave twists
+
+As a player, I want some waves to follow a different rule that I know in advance, so that no two runs feel the same and I buy for what is coming.
+
+**Acceptance Criteria:**
+
+**Given** a run on Normal
+**When** the run's first build phase starts
+**Then** 3 twists are drawn from the run's seed for 3 different waves of 3 to 8, wave 6 always being one; no twist repeats in a run; waves 1, 2, 9, 10 and the endless waves have none
+**And** the four twists are: **Fog** (players see 10 m), **Sprint** (half the zombies are Runners, 30 % fewer zombies), **Double event** (two special events in the wave), **Bounty** (one marked Brute; its death pays every player in the run $150)
+**And** the coming wave's twist is shown to everyone from the start of the build phase before it, and during the wave
+**And** the twists survive reconnect, a mid-run join, save and resume, and the same seed gives the same twists
+
+### Story 14.2: Difficulty levels
+
+As the host, I want to pick Normal, Hard or Nightmare, so that a group that wins still has something to beat.
+
+**Acceptance Criteria:**
+
+**Given** the lobby
+**When** the host picks a level
+**Then** Normal is today's game; Hard has +25 % zombies, 4 twists and Supplies × 1.5; Nightmare has +50 % zombies, a twist on every wave from 3 to 8 (twists may repeat) and Supplies × 2; zombie stats and the 150-alive cap do not change
+**And** Hard is open once someone in the lobby has extracted, Nightmare once someone has extracted on Hard (the server checks)
+**And** the level is shown in the lobby, in the run and on Results, and is kept by save and resume
+
+### Story 14.3: Screamer
+
+As a player, I want a zombie I must kill first, so that the team has to call targets.
+
+**Acceptance Criteria:**
+
+**Given** wave 4 or later
+**When** a Screamer (40 HP, at most 2 alive) is near enough to players
+**Then** it stops for 1.5 s with a clear warning, then screams: zombies within 15 m move at Runner speed for 5 s; killing it during the warning cancels the scream
+**And** its look and sound are the designer's picks
+
+### Story 14.4: Riot zombie
+
+As a player, I want a zombie that shooting head-on doesn't solve, so that we flank or use other weapons.
+
+**Acceptance Criteria:**
+
+**Given** wave 6 or later
+**When** a Riot zombie (150 HP, at most 4 alive) is shot from the front
+**Then** the shield stops the bullets; fire, explosions, melee and shots from the sides and behind hurt it as usual
+**And** its look and sound are the designer's picks
+
+### Story 14.5: Side objectives
+
+As a team, I want one optional job per run, so that we choose between safety and a reward.
+
+**Acceptance Criteria:**
+
+**Given** one wave of 4 to 8, drawn from the seed and never a wave with a special event
+**When** the objective appears
+**Then** it is one of: **Generator** (stand by it 20 s: the streetlights stay on in wave 9), **Ammo truck** (defend it 30 s: every player gets one free weapon level), **Radio** (hold it 20 s: a supply drop lands in the next wave)
+**And** ignoring or failing it costs nothing
+**And** its props are the designer's picks

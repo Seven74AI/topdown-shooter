@@ -300,3 +300,13 @@ development_status:
   13-8-from-the-browser-to-the-app: backlog
   13-9-app-store-release: backlog  # the designer clicks Submit for Review
   epic-13-retrospective: optional
+
+  # Epic 14: Fresh runs (designer 2026-12-23 "1, 2, 3 and 5", "Ok for all")
+  # Build order: 14.1 -> 14.2 -> 14.3 -> 14.4 -> 14.5; 14.3-14.5 wait for look picks
+  epic-14: in-progress
+  14-1-wave-twists: in-progress
+  14-2-difficulty-levels: backlog
+  14-3-screamer: backlog
+  14-4-riot-zombie: backlog
+  14-5-side-objectives: backlog
+  epic-14-retrospective: optional

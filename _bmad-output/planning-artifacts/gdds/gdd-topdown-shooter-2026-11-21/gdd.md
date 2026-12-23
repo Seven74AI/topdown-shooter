@@ -220,7 +220,7 @@ Placed during build phases on a 0.5 m lattice (anchored by the building's min co
 
 District-specific events are planned per district later (e.g. hospital quarantine breach).
 
-**Wave modifiers (post-v1):** blackout is the first modifier; candidates for endless and later runs: fog waves, fast-zombie waves, boss waves, double-special waves.
+**Wave twists (Epic 14, designer 2026-12-23):** 3 per run in waves 3–8 (always one on wave 6), announced from the build phase before: Fog (10 m sight), Sprint (half Runners, 30 % fewer zombies), Double event, Bounty (a marked Brute, $150 to every player). Hard has 4, Nightmare one on every wave 3–8.
 
 ## Progression and Balance
 ### Player Progression
@@ -341,6 +341,7 @@ Detailed breakdown in [epics.md](epics.md). Every epic ends in something playabl
 | 9 | Dead City art and audio | Photoreal look and polished sound (no hiring) |
 | 10 | Performance and polish | v1 for weekly game nights |
 | 11 | Random city (post-v1) | A new generated city every run, next to Downtown |
+| 14 | Fresh runs (post-v1) | Wave twists, difficulty levels, Screamer and Riot zombies, side objectives |
 | 12 | Extraction cinematic | No forts, no decay refunds, the walk to the helicopter and a fly-out film |
 
 **Sequence:** 1 → 2 → 3 → 4 (Milestone 1) → 5 → 6 → 7 → 10 (v1) → 11 (post-v1). Epic 8 can start after 3 and run alongside 5–7; Epic 9 runs alongside from Epic 4.
