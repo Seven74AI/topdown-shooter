@@ -179,6 +179,9 @@ export interface RunStateView {
    * copies them so a late join or a woken tab draws the marker and countdown from server ticks.
    */
   readonly eventKind: number;
+  /** Story 14.1: the coming or current wave's twist (`TWIST_KINDS` index + 1; 0 none) and the marked Brute's zombie id (65535 none). */
+  readonly twist: number;
+  readonly bountyZombie: number;
   readonly eventPhase: number;
   readonly eventStartTick: number;
   readonly eventPhaseTick: number;
@@ -358,6 +361,8 @@ export const RUN_STATE_FIELDS = {
   blackoutPct: true, // Story 6.3
   halfDark: true, // Story 6.3
   eventKind: true, // Story 6.8
+  twist: true, // Story 14.1
+  bountyZombie: true,
   eventPhase: true,
   eventStartTick: true,
   eventPhaseTick: true,

@@ -18,7 +18,7 @@ import { MAX_DAMAGERS } from "../economy/economy";
 import { MAX_PIERCE } from "../combat/projectilePool";
 
 /** Bump with a step in `SAVE_MIGRATIONS` (`migrations.ts`) whenever the saved shape changes (a test checks both). */
-export const SAVE_SCHEMA_VERSION = 3;
+export const SAVE_SCHEMA_VERSION = 4;
 
 /** D10 "about 50 KB": a 4-player wave-10 build with 60 buildings stays under this (test). */
 export const SAVE_MAX_BYTES = 64 * 1024;
@@ -85,6 +85,7 @@ export interface SavedWorld {
   shop: Plain;
   boss: Plain;
   special: Plain;
+  twists: Plain;
   loot: Plain;
 }
 
@@ -189,6 +190,7 @@ export const WORLD_SAVE_PLAN = {
   shop: "saved",
   boss: "saved",
   special: "saved",
+  twists: "saved", // Story 14.1
   loot: "saved",
   godPlayers: "excluded: an admin cheat (Story 10.12 B6): a resume starts without it",
   extract: "excluded: phase extract is never saved (Story 12.2; a save in the vote resumes with the helicopter landed)",
@@ -275,6 +277,7 @@ function captureWorld(world: Readonly<World>): SavedWorld {
     shop: toPlain(world.shop),
     boss: toPlain(world.boss),
     special: toPlain(world.special),
+    twists: toPlain(world.twists), // Story 14.1
     loot: toPlain(world.loot),
   };
 }

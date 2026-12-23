@@ -15,6 +15,7 @@ import { createEconomyState, type EconomyState } from "../economy/economy";
 import { createBuildingState, type BuildingState } from "../buildings/buildings";
 import { createPathingState, updatePathing, type PathingState } from "../zombies/flowField";
 import { createObstacles, type ObstacleState } from "../map/obstacles";
+import { createTwistState, type TwistState } from "../twists/twistState";
 import { FIRST_DECAY_STAGE } from "../map/decayStage";
 import { createDecayState, pickDecayVariants, type DecayState } from "../decay/decayState";
 import { createSeedStreams, type SeedStreams } from "./seedStreams";
@@ -149,6 +150,8 @@ export interface World {
    * client's mirror copies the active event from the room state.
    */
   readonly special: SpecialEventState;
+  /** Story 14.1: the run's wave twists (`twists/twists.ts`); the client's mirror has only `current` and `bountyId`. */
+  readonly twists: TwistState;
   /**
    * Story 7.12: the surprise loot bag (`loot/lootBag.ts`): the run's plan (from the salted `loot`
    * stream, made in `createWorld`; never on the wire), the kill count and the bag. Server truth, in
@@ -278,6 +281,7 @@ export function createWorld(opts: CreateWorldOptions): World {
     shop: createShopOffers(), // Story 5.13
     boss: createBossState(), // Story 6.5
     special: createSpecialEventState(), // Story 6.8
+    twists: createTwistState(), // Story 14.1
     loot: createLootState(), // Story 7.12
     extract: createExtractState(), // Story 12.2
     godPlayers: new Set(), // Story 10.12 (B6)

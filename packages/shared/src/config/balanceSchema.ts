@@ -481,6 +481,21 @@ export const wavesSchema = z
       // Story 12.2 review L2: the walk's timeout cut must come after the landing (no boarding, beat or cut before it).
       .refine((e) => e.walkTimeoutS > e.descendS, "evac.walkTimeoutS must be greater than evac.descendS")
       .default({ voteS: 15, allVotedHoldS: 1, dawnS: 4, everyWaves: 5, padRadiusM: 3, descendS: 2, walkTimeoutS: 8, liftBeatS: 0.5, flyOutS: 8, flyOutHorde: { count: 40, perS: 8, type: "walker" } }),
+    /** Story 14.1: the wave twists (`twists/twists.ts`): how many, on which waves, and each kind's numbers. */
+    twists: z
+      .object({
+        perRun: z.number().int().min(0).max(4),
+        waves: z.array(z.number().int().min(1).max(15)).min(1),
+        always: z.array(z.number().int().min(1).max(15)),
+        fog: z.object({ clearM: z.number().positive(), radiusM: z.number().positive() }).strict().refine((f) => f.radiusM > f.clearM, "twists.fog.radiusM must be greater than clearM"),
+        sprint: z.object({ runnerShare: z.number().min(0).lt(1), sizeMult: z.number().positive().max(1) }).strict(),
+        doubleEvent: z
+          .object({ firstFraction: z.number().min(0).max(1), secondFraction: z.number().min(0).max(1), firstKinds: z.array(z.enum(["car_alarm", "stampede", "gas_leak", "supply_drop", "survivor"])).min(1) })
+          .strict()
+          .refine((d) => d.secondFraction > d.firstFraction, "twists.doubleEvent.secondFraction must be greater than firstFraction"),
+        bounty: z.object({ reward: z.number().int().min(0) }).strict(),
+      })
+      .strict(),
     /**
      * Story 6.12: endless waves (past `runWaves`, after Stay). Size `min(N × zombiesPerWave,
      * maxZombiesPerWave)` × the party scale (F1); every zombie spawned in wave N > `hpGrowthFromWave`

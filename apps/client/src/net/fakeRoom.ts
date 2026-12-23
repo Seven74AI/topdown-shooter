@@ -88,6 +88,8 @@ export interface FakeState {
   halfDark: boolean;
   /** Story 6.8: the active special event. */
   eventKind: number;
+  twist: number;
+  bountyZombie: number;
   eventPhase: number;
   eventStartTick: number;
   eventPhaseTick: number;
@@ -161,6 +163,8 @@ export function fakeState(players: FakePlayer[] = []): FakeState {
     blackoutPct: 0,
     halfDark: false,
     eventKind: 255, // Story 6.8: none
+    twist: 0, // Story 14.1
+    bountyZombie: 65535,
     eventPhase: 0,
     eventStartTick: 0,
     eventPhaseTick: 0,

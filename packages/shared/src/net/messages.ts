@@ -186,7 +186,7 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // Story 8.11: 3 = the binary input (`BYTES.INPUT`, net/input.ts); Story 8.13: 4 = its tick ack. Story 12.2: 5 = the
 // `extract` phase, `boarded` / `liftedAtTick` and the extraction events (X6). Story 10.12: 6 = the `admin.cheat` message
 // (B5). Story 11.7: 7 = Random city (`cityVersion` in the join, `lobby.city`, the city fields of `RunState`).
-export const NET_PROTOCOL_VERSION = 7;
+export const NET_PROTOCOL_VERSION = 8;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →

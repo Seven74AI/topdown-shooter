@@ -270,5 +270,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * and `fx.maxGorePieces` change `balance.version`; the simulation is unchanged.
  * Epic 11 (11.2, 11.5): re-pinned (was 3740404631) only because `balance.version` (new `districts.json`, `boss.json` without
  * `entryPoints`) changed (checked: with the old version string 3740404631 comes back); the simulation is unchanged.
+ * Story 14.1: re-pinned (was 2135654657) only because `waves.json › twists` changes `balance.version` and the snapshot holds
+ * `world.twists` (checked: without both 2135654657 comes back); no twist happens here (no run phase).
  */
-const GOLDEN_DIGEST = 2135654657;
+const GOLDEN_DIGEST = 2569729702;

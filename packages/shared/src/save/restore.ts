@@ -176,6 +176,7 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
   hydrate(world.shop, sw.shop);
   hydrate(world.boss, sw.boss);
   hydrate(world.special, sw.special);
+  hydrate(world.twists, sw.twists); // Story 14.1
   hydrate(world.loot, sw.loot);
   const l = world.lights;
   l.blackoutPct = sw.lights.blackoutPct;

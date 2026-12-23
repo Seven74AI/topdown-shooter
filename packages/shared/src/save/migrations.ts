@@ -4,6 +4,7 @@
  * than the code (a rollback) or of a foreign shape is refused (never thrown into a room). A test fails when
  * `SAVE_SCHEMA_VERSION` grows without its step, or when the saved shape changes without a version bump.
  */
+import { TWIST_WAVES } from "../twists/twistState";
 import { SAVE_SCHEMA_VERSION, type RunSave } from "./runSave";
 
 export type SaveMigration = (save: Record<string, unknown>) => Record<string, unknown>;
@@ -15,6 +16,8 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
   1: (s) => s,
   // Story 11.7: version 3 adds `city`; every older save was played on a built-in map.
   2: (s) => ({ ...s, city: null }),
+  // Story 14.1: version 4 adds the wave twists; a run started before them goes on without any.
+  3: (s) => ({ ...s, world: { ...(s.world as object), twists: { drawn: true, byWave: new Array<number>(TWIST_WAVES).fill(0), current: 0, bountyId: -1, bountySpawned: false } } }),
 };
 
 export type MigrateResult = { ok: true; save: RunSave; from: number } | { ok: false; reason: "not_a_save" | "newer" | "no_migration" | "broken"; version: number | null };

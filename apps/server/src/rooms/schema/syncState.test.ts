@@ -676,6 +676,26 @@ describe("Story 6.8 syncState: the active event record", () => {
   });
 });
 
+describe("Story 14.1 syncState: the wave twist and the marked Brute", () => {
+  it("copies both (none: 0 / 65535), also with no event running, and clears them with the run", () => {
+    const { controller, state } = setup();
+    const t = controller.world.twists;
+    syncState(state, controller);
+    expect([state.twist, state.bountyZombie]).toEqual([0, 65535]);
+    t.current = 4;
+    t.bountyId = 0;
+    syncState(state, controller);
+    expect([state.twist, state.bountyZombie, state.eventKind]).toEqual([4, 0, 255]);
+    t.bountyId = -1;
+    syncState(state, controller);
+    expect(state.bountyZombie).toBe(65535);
+    t.bountyId = 12;
+    syncState(state, controller);
+    resetRunFields(state);
+    expect([state.twist, state.bountyZombie]).toEqual([0, 65535]);
+  });
+});
+
 describe("Stories 6.9 + 6.10 syncState: the crate and the survivor", () => {
   it("writes the crate's weapon / claim and the NPC's record on change only (nothing while idle); bandwidth while the NPC walks; reset clears them", () => {
     const { controller, state, encoder } = setup();

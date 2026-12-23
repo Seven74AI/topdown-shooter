@@ -34,7 +34,7 @@ import { snapshotWorld } from "../core/worldSnapshot";
  */
 function balanceWith(waves: Partial<typeof wavesJson> = {}, realScale = false) {
   const scale = realScale ? {} : { playerCountScale: [1, 1, 1, 1] };
-  return loadBalance({ weapons, zombies, waves: { ...wavesJson, buildPhaseS: 3, ...scale, ...waves }, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events: eventsJson, loot: lootJson, districts: districtsJson } as RawBalanceFiles);
+  return loadBalance({ weapons, zombies, waves: { ...wavesJson, twists: { ...wavesJson.twists, perRun: 0 }, buildPhaseS: 3, ...scale, ...waves }, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events: eventsJson, loot: lootJson, districts: districtsJson } as RawBalanceFiles);
 }
 
 /** Zombies frozen in place (tests drive kills by hand), invulnerable player; the run is in its first build phase. */

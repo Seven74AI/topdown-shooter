@@ -196,7 +196,9 @@ import { ReadyRequest } from "./readyRequest";
 import { activeRun } from "../net/activeRun";
 import type { NetSession } from "../net/session";
 import type { HudSceneData } from "./HudScene";
-import { DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
+import { TWIST_BANNER_MS, TWIST_TEXT, TwistCue, bannerShowing } from "./twistCue";
+import { BountyMarkView } from "../render/BountyMarkView";
+import { BANNER_SHOW_MS, DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
 import type { BootSceneData } from "./BootScene";
 import { parseBossWaves, urlOptions } from "../debug/urlOptions";
 import { SurvivorLayerPool } from "../render/SurvivorLayerPool";
@@ -766,6 +768,10 @@ export class GameScene extends Phaser.Scene {
   private running = false;
   private hudWeaponId = "";
   private hudOtherId = "";
+  /** Story 14.1: the wave twist's words and the marked Brute. */
+  private readonly twistCue = new TwistCue();
+  private bountyMark: BountyMarkView | null = null;
+  private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
   private readonly input_: { -readonly [K in keyof PlayerInput]: PlayerInput[K] } = { ...NEUTRAL_INPUT };
@@ -1021,6 +1027,8 @@ export class GameScene extends Phaser.Scene {
     const blEx = balance.zombies.types.bloater?.explodes;
     this.bloaterFx = new BloaterFx(balance.zombies.blasts.maxGasClouds, halfCap(balance.controls.fx.maxBloaterParticles), blEx?.gasRadiusM ?? 2.5, blEx?.gasS ?? 4);
     this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings, balance.controls.fx.maxGasFull);
+    this.twistCue.reset();
+    this.bountyMark = new BountyMarkView(this, ABOVE_DARK.rush); // Story 14.1
     this.chevrons.length = 0;
     for (let i = 0; i < MAX_RUSH_MARKERS; i++) {
       const c = CHEVRON_M;
@@ -1126,6 +1134,8 @@ export class GameScene extends Phaser.Scene {
       this.selectView = null;
       offLeft?.();
       this.toasts.clear();
+      this.bountyMark?.destroy();
+      this.bountyMark = null;
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -2070,7 +2080,7 @@ export class GameScene extends Phaser.Scene {
     this.statusSecs = -1;
     // Story 8.2 (J4): a waiting late joiner reads as "out" in the mirror; its own line says why.
     const waitingLine = this.host instanceof NetSimHost ? this.host.waitingLine : "";
-    m.statusText = waitingLine !== "" ? waitingLine : me.status === "out" ? STATUS_OUT : this.revivingSomeone ? STATUS_REVIVING : "";
+    m.statusText = waitingLine !== "" ? waitingLine : me.status === "out" ? STATUS_OUT : this.revivingSomeone ? STATUS_REVIVING : this.twistCue.line;
   }
 
   /** Story 2.9: teammates for the HUD (none once the team is wiped: Results are up). */
@@ -2459,6 +2469,7 @@ export class GameScene extends Phaser.Scene {
         if (e.ownerId === localId) this.lastPlacedType = e.buildingType; // Story 10.10 (AC 2, review 3): the quick tile repeats my last building that went down (server truth; a refused Place never counts)
         this.placedFeel(host, e);
       } else if (e.type === "money.earned" && e.playerId === localId) {
+        if (e.reason === "bounty") this.toasts.pushUnique(`Bounty paid: $${e.amount} each`); // Story 14.1
         this.hudModel.moneyGain += e.amount; // Story 3.2: one "+N" per frame
       } else if (e.type === "zombie.brute_spawned") {
         // Story 5.7 (AC 4): a roar for every Brute, the "Brute!" banner for the run's first.
@@ -2639,6 +2650,9 @@ export class GameScene extends Phaser.Scene {
       else setListener(camX, camY);
       heard = true;
       this.updateRushMarkers(host.alpha, camX, camY);
+      const twist = this.twistCue.update(host.world, bannerShowing(this.hudModel, this.time.now, BANNER_SHOW_MS)); // Story 14.1
+      if (twist) this.showBanner(TWIST_TEXT[twist].title, "", TWIST_BANNER_MS, `WAVE ${host.world.waves.number + 1} TWIST`, TWIST_TEXT[twist].rule);
+      this.bountyMark?.update(host.world, host.alpha, this.fogAt);
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);
       const m = this.hudModel;

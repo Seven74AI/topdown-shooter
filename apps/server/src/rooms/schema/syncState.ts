@@ -1,4 +1,4 @@
-import { LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bossSlotOf, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
+import { BOUNTY_NONE_WIRE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bossSlotOf, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
 import type { RunController } from "../../run/RunController";
 import { BossState, BuildingState, type PlayerState, type RunState } from "./RunState";
 
@@ -61,6 +61,10 @@ function syncLootBag(state: RunState, world: World): void {
 
 /** Story 6.8: the active event, field by field on change only (an idle record costs no bytes). */
 function syncSpecialEvent(state: RunState, world: World): void {
+  const t = world.twists; // Story 14.1
+  if (state.twist !== t.current) state.twist = t.current;
+  const bounty = t.bountyId < 0 ? BOUNTY_NONE_WIRE : t.bountyId;
+  if (state.bountyZombie !== bounty) state.bountyZombie = bounty;
   const a = world.special.active;
   const kind = a.kind === EVENT_NONE ? EVENT_KIND_NONE_WIRE : a.kind;
   if (state.eventKind !== kind) state.eventKind = kind;
@@ -322,6 +326,8 @@ export function resetRunFields(state: RunState): void {
   state.buildings.clear(); // Story 3.4: the next run starts with none
   buildingSyncs.delete(state);
   state.boss = new BossState(); // Story 6.5: no boss before the next run's wave 10
+  state.twist = 0; // Story 14.1
+  state.bountyZombie = BOUNTY_NONE_WIRE;
   state.eventKind = EVENT_KIND_NONE_WIRE; // Story 6.8: no event before the next run's
   state.eventPhase = 0;
   state.eventStartTick = 0;

@@ -2,6 +2,7 @@ import { MAX_PATHING_ZOMBIE_RADIUS_M, type Balance } from "../config/balance";
 import { MAX_FIXED_PER_WAVE } from "../config/constants";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
+import { sprintMix, waveTwist } from "../twists/twists";
 import { spawnZombie } from "../zombies/zombiePool";
 import { announceSpawn } from "../zombies/brute";
 import { bossActive } from "../boss/bossState";
@@ -177,7 +178,7 @@ export function waveTypeCounts(mix: Readonly<Record<string, number>>, size: numb
  * share, Walkers first, then the type with the largest share (ties: the earlier type). The wave size
  * is unchanged. Waves past the list have none.
  */
-export function applyFixedCounts(balance: Balance, number: number, size: number, typeTarget: Uint16Array, fixedOut: Uint16Array, endless = false): void {
+export function applyFixedCounts(balance: Balance, number: number, size: number, typeTarget: Uint16Array, fixedOut: Uint16Array, endless = false, extraBrutes = 0): void {
   fixedOut.fill(0);
   let total = 0;
   if (isEndlessNumber(balance, number, endless)) {
@@ -187,9 +188,9 @@ export function applyFixedCounts(balance: Balance, number: number, size: number,
     total = c;
   } else {
     const fixed = balance.waves.fixed[number - 1];
-    if (!fixed) return;
+    if (!fixed && extraBrutes === 0) return;
     for (let t = 0; t < ZOMBIE_TYPES.length; t++) {
-      const c = Math.min(fixed[ZOMBIE_TYPES[t] as string] ?? 0, size - total);
+      const c = Math.min((fixed?.[ZOMBIE_TYPES[t] as string] ?? 0) + (t === BRUTE_INDEX ? extraBrutes : 0), size - total); // Story 14.1: a Bounty wave's own Brute
       fixedOut[t] = c;
       total += c;
     }
@@ -358,6 +359,10 @@ function spawnWaveZombie(world: World): boolean {
     w.fixedServed++; // Story 6.1: the next fixed zombie waits for its own point
   }
   announceSpawn(world, id);
+  if (typeIndex === BRUTE_INDEX && !world.twists.bountySpawned && waveTwist(world, w.number) === "bounty") {
+    world.twists.bountySpawned = true; // Story 14.1: the wave's first Brute is the marked one
+    world.twists.bountyId = id;
+  }
   return true;
 }
 
@@ -381,9 +386,18 @@ export function beginWave(world: World): void {
   world.players.forEach(countPlayer);
   w.number += 1;
   const endless = world.run.endless; // Story 6.12: endless rules only past runWaves after Stay
+  const twist = waveTwist(world, w.number); // Story 14.1
+  const twists = world.balance.waves.twists;
+  world.twists.bountyId = -1;
+  world.twists.bountySpawned = false;
   w.size = waveSize(world.balance, w.number, Math.max(1, playerCount), endless);
-  waveTypeCounts(waveMixOf(world.balance, w.number, endless), w.size, w.typeTarget);
-  applyFixedCounts(world.balance, w.number, w.size, w.typeTarget, w.fixedTarget, endless); // Story 5.7
+  let mix = waveMixOf(world.balance, w.number, endless);
+  if (twist === "sprint") {
+    w.size = Math.max(1, Math.round(w.size * twists.sprint.sizeMult));
+    mix = sprintMix(mix, twists.sprint.runnerShare);
+  }
+  waveTypeCounts(mix, w.size, w.typeTarget);
+  applyFixedCounts(world.balance, w.number, w.size, w.typeTarget, w.fixedTarget, endless, twist === "bounty" ? 1 : 0); // Story 5.7
   w.fixedSpawned.fill(0);
   let fixedTotal = 0;
   for (let t = 0; t < ZOMBIE_TYPES.length; t++) fixedTotal += w.fixedTarget[t] as number;

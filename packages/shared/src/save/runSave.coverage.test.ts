@@ -19,6 +19,7 @@ const PLANS: Record<string, Record<string, string>> = {
   SpecialEventState: Object.fromEntries(["scheduled", "schedule", "count", "done", "extra", "extraDone", "active", "carAlarm", "stampede", "gasLeak", "supplyDrop", "survivor", "log"].map((k) => [k, S])),
   ShopOffers: Object.fromEntries(["build", "rev", "cards", "sold", "borrowed", "lender", "teamMasks", "present"].map((k) => [k, S])),
   WaveState: Object.fromEntries(["number", "size", "queued", "remaining", "spawnTimerTicks", "rushing", "spitterStallSinceTick", "paused", "typeTarget", "typeSpawned", "fixedTarget", "fixedSpawned", "fixedAtList", "fixedServed", "fixedTotal", "brutesSpawned", "hpMult", "fixedFormula", "fixedFromSpawn", "fixedToSpawn", "brutesMaxAlive", "recentSpawns", "recentSpawnCount", "recentSpawnHead", "spawnHeldSinceTick"].map((k) => [k, S])),
+  TwistState: Object.fromEntries(["drawn", "byWave", "current", "bountyId", "bountySpawned"].map((k) => [k, S])),
   LootState: Object.fromEntries(["plan", "salt", "killIndex", "killed", "counting", "state", "x", "y", "dropTick", "untilTick", "variant", "foundBy", "foundWave", "banked"].map((k) => [k, S])),
   SeedStreams: Object.fromEntries(["decay", "events", "spawns", "combat", "loot", "shop"].map((k) => [k, "saved: RNG state (getState → createRngFromState)"])),
   DecayState: {
@@ -55,6 +56,7 @@ describe("Story 8.4 AC 4: every saved record's fields are classified", () => {
     ShopOffers: world.shop,
     WaveState: world.waves,
     LootState: world.loot,
+    TwistState: world.twists,
     SeedStreams: world.streams,
     DecayState: world.decay,
     LightState: world.lights,

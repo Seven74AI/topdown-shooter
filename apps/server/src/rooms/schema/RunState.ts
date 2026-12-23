@@ -238,6 +238,8 @@ const runFields = {
   districtsOpen: t.uint8().default(1),
   // Story 11.7: the host's typed city code ("" none; lobby), and the run's city (written at Start: every phone builds it itself).
   cityCode: t.string().default(""),
+  twist: t.uint8().default(0), // Story 14.1
+  bountyZombie: t.uint16().default(65535),
   citySeed: t.uint32().default(0),
   /** The city's generator version; 0 = not a Random city run. */
   cityVersion: t.uint8().default(0),

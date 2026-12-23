@@ -42,7 +42,7 @@ import { SPAWN_SIDE_NAMES, SPAWN_STATE, spawnPointStates, spawnSide } from "./sp
  * appear, so the waves end and the next ones start. Build phases are 0.5 s.
  */
 const fast = (waves: Partial<typeof wavesJson> = {}) =>
-  loadBalance({ weapons, zombies, waves: { ...wavesJson, buildPhaseS: 0.5, ...waves }, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, events: eventsJson, loot: lootJson, districts: districtsJson, boss: { ...boss, aliveCap: Math.min(boss.aliveCap, waves.maxAlive ?? wavesJson.maxAlive) } } as RawBalanceFiles);
+  loadBalance({ weapons, zombies, waves: { ...wavesJson, twists: { ...wavesJson.twists, perRun: 0 }, buildPhaseS: 0.5, ...waves }, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, events: eventsJson, loot: lootJson, districts: districtsJson, boss: { ...boss, aliveCap: Math.min(boss.aliveCap, waves.maxAlive ?? wavesJson.maxAlive) } } as RawBalanceFiles);
 const balance = fast();
 const MIN_M = balance.waves.spawnMinPlayerDistanceM;
 const map = DOWNTOWN_MAP;

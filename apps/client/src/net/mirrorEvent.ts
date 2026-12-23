@@ -1,4 +1,4 @@
-import { LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, type RunStateView, type World } from "@topdown/shared";
+import { BOUNTY_NONE_WIRE, LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, type RunStateView, type World } from "@topdown/shared";
 
 /**
  * Story 6.8 (AC 6, brief 14): copies the room state's active-event fields into the mirror World's
@@ -8,6 +8,9 @@ import { LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NONE, EVENT_PHASE, N
  * The schedule is never on the wire (D8).
  */
 export function mirrorSpecialEvent(world: World, state: Readonly<RunStateView>): void {
+  world.twists.current = state.twist ?? 0; // Story 14.1
+  const bounty = state.bountyZombie ?? BOUNTY_NONE_WIRE;
+  world.twists.bountyId = bounty === BOUNTY_NONE_WIRE ? -1 : bounty;
   const a = world.special.active;
   const looked = lookedOf(world);
   const kind = state.eventKind ?? EVENT_KIND_NONE_WIRE;

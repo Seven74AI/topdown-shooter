@@ -7,6 +7,9 @@
 
 import { BRUTE_BANNER } from "../render/bruteCue";
 
+/** How long the centre banner shows, unless it brings its own time. */
+export const BANNER_SHOW_MS = 1500;
+
 /** The kicker of an event banner (car alarm, stampede, gas leak, supply drop, power failure, survivor). */
 export const EVENT_KICKER = "EVENT";
 
