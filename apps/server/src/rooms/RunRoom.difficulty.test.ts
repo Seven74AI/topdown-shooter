@@ -101,4 +101,32 @@ describe("Story 14.2: the difficulty pick (server)", () => {
     expect(again.room.state.difficulty).toBe(1);
     expect(Array.from(again.room.controller!.world.twists.byWave)).toEqual(Array.from(w.twists.byWave));
   });
+
+  it("review: the save's owner leaves a resumed Nightmare lobby: the lobby turns plain and the level goes down with them", async () => {
+    const acct = await account([NIGHTMARE_KEY], [PART]);
+    const { host, room } = await create(acct);
+    await vi.waitFor(() => expect(room.state.difficultyOpen).toBe(0b111));
+    host.send(C2S.LOBBY_DIFFICULTY, { level: 2 });
+    await vi.waitFor(() => expect(room.state.difficulty).toBe(2));
+    await start(host, room);
+    host.send(C2S.BUILD_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(room.controller!.world.run.phase).toBe("wave"));
+    skipWave(room.controller!.world);
+    await vi.waitFor(() => expect(room.state.phase).toBe("build"));
+    const id = room.bank!.runId;
+    const closed = new Promise<number>((r) => host.onLeave((code) => r(code)));
+    host.send(C2S.RUN_SAVE_QUIT, {});
+    expect(await closed).toBe(CLOSE_RUN_SAVED);
+
+    const again = await create(acct, id);
+    const guest = (await colyseus.sdk.joinById<RunStateView>(again.host.roomId, options("join", "New", await account()))) as RunSdkRoom;
+    for (const t of Object.values(S2C)) guest.onMessage(t, () => {});
+    await guest.waitForInitialState();
+    expect(again.room.state.difficulty).toBe(2); // still the save's
+    await again.host.leave();
+    await vi.waitFor(() => expect(again.room.state.resumeWave).toBe(0));
+    expect([again.room.state.difficulty, again.room.state.difficultyOpen]).toEqual([0, 0b001]);
+    await start(guest, again.room);
+    expect(again.room.controller!.world.run.difficulty).toBe(0);
+  });
 });

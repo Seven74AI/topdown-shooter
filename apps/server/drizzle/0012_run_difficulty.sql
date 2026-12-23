@@ -1,0 +1,1 @@
+ALTER TABLE "run_results" ADD COLUMN "difficulty" integer DEFAULT 0 NOT NULL;

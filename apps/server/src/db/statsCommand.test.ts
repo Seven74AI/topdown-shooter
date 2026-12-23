@@ -5,7 +5,7 @@ import { formatStats, isoWeek, parseStatsArgs } from "./statsCommand";
 /** Story 10.7 (AC 8; Q1 = C, Q2 = A, Q3 = A): the stats text on fixture rows. */
 const day = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
 let n = 0;
-const run = (endedAt: Date, waveReached: number, ending: StatsRun["ending"], over: Partial<StatsRun> = {}): StatsRun => ({ id: `r${++n}`, endedAt, ending, extracted: ending === "extracted", waveReached, playerCount: 0, district: "downtown", cheated: false, ...over });
+const run = (endedAt: Date, waveReached: number, ending: StatsRun["ending"], over: Partial<StatsRun> = {}): StatsRun => ({ id: `r${++n}`, endedAt, ending, extracted: ending === "extracted", waveReached, playerCount: 0, district: "downtown", cheated: false, difficulty: 0, ...over });
 const seats = (r: StatsRun, members: (string | null)[], loadouts: string[] = []): StatsSeat[] => members.map((m, i) => ({ runId: r.id, member: m, loadout: loadouts[i] ?? "" }));
 
 describe("Story 11.7: runs per district", () => {
@@ -16,6 +16,15 @@ describe("Story 11.7: runs per district", () => {
     const i = out.indexOf("Runs per district (✓ = extracted)");
     expect(out.slice(i + 1, i + 4)).toEqual(["  Random city  3 runs · 2 ✓", "    K7QX3 ×2, ABCD3", "  Downtown  1 run · 0 ✓"]);
     expect(out.join("\n")).not.toMatch(/ZZZZ3|YYYY3/);
+  });
+});
+
+describe("Story 14.2: runs per difficulty", () => {
+  it("one line per level played, cheated and abandoned runs left out", () => {
+    const d = day(2026, 12, 20);
+    const out = formatStats([run(d, 10, "extracted"), run(d, 5, "wiped"), run(d, 4, "wiped", { difficulty: 2 }), run(d, 9, "wiped", { difficulty: 1, cheated: true }), run(d, 9, "abandoned", { difficulty: 1 })], []);
+    const i = out.indexOf("Runs per difficulty (✓ = extracted)");
+    expect(out.slice(i + 1, i + 4)).toEqual(["  Normal  2 runs · 1 ✓ · wave 7.5 on average", "  Nightmare  1 run · 0 ✓ · wave 4.0 on average", ""]);
   });
 });
 

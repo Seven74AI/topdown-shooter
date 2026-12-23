@@ -47,4 +47,12 @@ From `epics.md` › Story 14.2:
 
 ## Senior Developer Review (AI)
 
-Pending.
+Independent review of `b2aee633` (2026-12-23): no high, 1 medium, 1 low, 1 note. All taken.
+
+- **Medium, fixed:** a resumed Nightmare lobby kept its level after the save's owner left, so players without the level could start a new run on it. The room now checks the level and the district again when a resumed lobby turns plain (also when a save fails to restore at Start). Room test added for the first path.
+- **Low, fixed:** the "last wave fits" balance check now counts the hardest level's multiplier.
+- **Note, done:** `run_results.difficulty` (migration `0012_run_difficulty`); `npm run stats` has a "Runs per difficulty" table.
+
+The first full run on `b2aee633`: slow project green (895); gate:fast failed 11 tests that pinned the old run-state shape or "extraction unlocks only District 2". The tests were updated; no product bug.
+
+Narrow re-review of the fixes: pending.

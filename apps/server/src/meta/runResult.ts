@@ -28,5 +28,5 @@ export function seatRow(p: Readonly<ResultPlayer>, seat: string, slot: number, a
 export function resultRow(world: Readonly<World>, run: { id: string; district: string; seed: number; nightMs: number }, waveReached: number, left: boolean): RunEndRow {
   const e = world.run.ending;
   const ending: RunEndRow["ending"] = e === "extracted" ? "extracted" : left ? "lost" : world.run.endless ? "endless" : e === "wiped" ? "wiped" : "lost";
-  return { id: run.id, district: run.district, seed: run.seed, waveReached, ending, endless: world.run.endless, nightMs: Math.max(0, run.nightMs) };
+  return { id: run.id, district: run.district, seed: run.seed, waveReached, ending, endless: world.run.endless, difficulty: world.run.difficulty, nightMs: Math.max(0, run.nightMs) };
 }

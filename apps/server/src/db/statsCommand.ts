@@ -16,7 +16,7 @@
  *   nit), `⚠ over half` above 50 %.
  */
 import { createHash } from "node:crypto";
-import { RANDOM_CITY, cityCodeOf, districtName } from "@topdown/shared";
+import { DIFFICULTIES, RANDOM_CITY, cityCodeOf, difficultyName, districtName } from "@topdown/shared";
 import type { StatsRun, StatsSeat } from "./runResultsRepo";
 
 export const STATS_USAGE = "usage: npm run stats -w @topdown/server -- [--since YYYY-MM-DD]";
@@ -131,6 +131,16 @@ export function formatStats(allRuns: readonly StatsRun[], seats: readonly StatsS
     out.push(`  ${districtName(id)}  ${plural(d.runs, "run")} · ${d.extracted} ✓`);
     const codes = [...d.cities.entries()].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).map(([c, n]) => (n > 1 ? `${c} ×${n}` : c));
     if (codes.length > 0) out.push(`    ${codes.join(", ")}`);
+  }
+
+  // Story 14.2: runs per difficulty.
+  out.push("", "Runs per difficulty (✓ = extracted)");
+  if (played.length === 0) out.push("  (none)");
+  for (let level = 0; level < DIFFICULTIES.length; level++) {
+    const of = played.filter((r) => r.difficulty === level);
+    if (of.length === 0) continue;
+    const avg = of.reduce((a, r) => a + r.waveReached, 0) / of.length;
+    out.push(`  ${difficultyName(level)}  ${plural(of.length, "run")} · ${of.filter((r) => r.extracted).length} ✓ · wave ${avg.toFixed(1)} on average`);
   }
 
   // 4. Weapons bought (Q1 = C): each weapon's share of runs (a run counts it once if any of its seats bought it).

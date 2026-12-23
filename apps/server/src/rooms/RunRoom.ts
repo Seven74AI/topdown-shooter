@@ -1314,6 +1314,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       void this.releaseResume(this.resume.save.runId);
       this.resume = null;
       this.state.resumeWave = 0;
+      this.recomputeDistricts(); // Story 14.2 review: the save's district and level need someone here who has them
     }
     const players = Array.from(this.members.values()).filter((m) => m.waiting !== true).length;
     if (players === 0 && this.members.size > 0 && controller && this.inRun()) {
@@ -2057,6 +2058,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       void roomSavesRepo()?.releaseOpen(resume.save.runId, this.roomId).catch(() => undefined);
       this.resume = null; // a plain lobby from now on
       this.state.resumeWave = 0;
+      this.recomputeDistricts(); // Story 14.2 review
       return;
     }
     if (!controller.world.zombieHistory.enabled) this.log.warn("dev_no_rewind");
@@ -2099,7 +2101,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.autosavePending = resume ? "resumed" : "build_start"; // Story 8.4: the run's first calm phase is saved on its first tick
     // Story 10.7 (B1): the run's stats row opens at its first Start; a resumed Start counts one more night.
     this.nightStartedAt = Date.now();
-    const started = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed };
+    const started = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed, difficulty: controller.world.run.difficulty };
     const claimKey = randomUUID(); // re-review: one key per Start (room codes are reused); a retry of this write keeps it
     this.runResultWrites = recordRunResult(started.id, resume ? "resumed" : "start", (r) => (resume ? r.resumed(started, claimKey) : r.start(started)), this.log, this.bankRetryMs);
     // Story 10.12: every run starts clean (a resumed cheated run's row keeps its mark: B8); a restart's run is cheated.
@@ -2351,7 +2353,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private markRunCheated(): void {
     if (this.cheated || !this.bank) return;
     this.cheated = true;
-    const row = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed };
+    const row = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed, difficulty: this.state.difficulty };
     this.runResultWrites = recordRunResult(row.id, "cheated", (r) => r.markCheated(row), this.log, this.bankRetryMs, this.runResultWrites);
   }
 

@@ -89,8 +89,8 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
     }
   });
   // 3.10 review: the biggest wave (last wave, full party) must fit the Uint16 per-type counts.
-  const wv = parsed.waves as { zombiesPerWave: number; runWaves: number; playerCountScale: readonly number[] };
-  const biggest = Math.round(wv.runWaves * wv.zombiesPerWave * Math.max(1, ...wv.playerCountScale));
+  const wv = parsed.waves as { zombiesPerWave: number; runWaves: number; playerCountScale: readonly number[]; difficulty: readonly { sizeMult: number }[] };
+  const biggest = Math.round(wv.runWaves * wv.zombiesPerWave * Math.max(1, ...wv.playerCountScale) * Math.max(1, ...wv.difficulty.map((d) => d.sizeMult)));
   if (biggest > 65535) issues.push(`waves.json: the last wave would hold ${biggest} zombies, more than the 65,535 a wave can count`);
   // Story 6.12: the endless size cap and Brute cap fit.
   const wx = parsed.waves as {

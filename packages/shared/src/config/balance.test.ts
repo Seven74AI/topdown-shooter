@@ -287,7 +287,7 @@ describe("loadBalance", () => {
     const files = raw();
     (files.waves as { zombiesPerWave: number; runWaves: number }).zombiesPerWave = 300;
     (files.waves as { zombiesPerWave: number; runWaves: number }).runWaves = 255;
-    expect(() => loadBalance(files)).toThrow(/waves\.json: the last wave would hold 76500 zombies/);
+    expect(() => loadBalance(files)).toThrow(/waves\.json: the last wave would hold 114750 zombies/); // 255 × 300 × Nightmare's 1.5 (Story 14.2)
   });
 
   it("rejects unknown keys (typos fail loudly)", () => {
