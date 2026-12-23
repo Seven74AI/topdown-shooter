@@ -1735,6 +1735,11 @@ p.in-run-menu__title {
     radial-gradient(2px 2px at 78% 60%, #ffcf6e 60%, transparent 70%),
     linear-gradient(180deg, #343a42 0%, #1c2025 55%, #14171a 100%);
 }
+.lobby__district-text .lobby__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .lobby__district-text {
   display: flex;
   flex-direction: column;
@@ -3616,6 +3621,51 @@ button.lobby__district {
   color: #c9ced6;
   text-align: center;
   padding: 0 6px;
+}
+
+/* Story 14.2: the difficulty row under the district cards (same steel plates) */
+.level-btn {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 4px;
+  font: inherit;
+  color: #fff;
+  background: linear-gradient(180deg, #23272d 0%, #16191d 100%);
+  border: 1px solid var(--lumen-frame-hi);
+  cursor: pointer;
+}
+.level-btn:disabled {
+  cursor: default;
+}
+.level-btn--selected {
+  border-color: var(--lumen-accent, #ff9a3c);
+  box-shadow: inset 0 0 0 1px var(--lumen-accent, #ff9a3c);
+}
+.level-btn--locked {
+  color: #9aa0a8;
+}
+.level-btn__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.level-btn__line {
+  font-size: 11px;
+  line-height: 1.2;
+  color: #c9ced6;
+}
+/* short phones: the cards give the row their picture */
+@media (max-height: 400px) {
+  .district-card__thumb {
+    width: 34%;
+  }
+  .district-card:has(.city-code) .district-card__thumb {
+    display: none;
+  }
 }
 
 /* Story 11.7: the city code row at the foot of the Random city card. */

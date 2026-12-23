@@ -125,6 +125,8 @@ export interface FakeState {
   district: string;
   leftSeats: string; // Story 8.3
   districtsOpen: number;
+  difficulty: number; // Story 14.2
+  difficultyOpen: number;
   /** Story 11.7. */
   cityCode: string;
   citySeed: number;
@@ -194,6 +196,8 @@ export function fakeState(players: FakePlayer[] = []): FakeState {
     lootBagVariant: 0,
     district: "downtown", // Story 7.7
     districtsOpen: 1,
+    difficulty: 0, // Story 14.2
+    difficultyOpen: 1,
     cityCode: "", // Story 11.7
     citySeed: 0,
     cityVersion: 0,

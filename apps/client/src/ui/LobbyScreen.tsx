@@ -7,8 +7,8 @@ import { cityErrorText, lobbyStore, lobbyView, type LobbySnapshot } from "../net
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
 import { survivorPortraitUrl } from "../render/city/survivorPortrait";
 import { lobbyLayout, type Insets, type Rect } from "./lobbyLayout";
-import { districtCards, districtResetText } from "./districtModel";
-import { CITY_CODE_LENGTH, RANDOM_CITY, districtName, parseCityCode } from "@topdown/shared";
+import { districtCards, districtResetText, levelButtons, levelResetText } from "./districtModel";
+import { CITY_CODE_LENGTH, RANDOM_CITY, difficultyName, districtName, loadBalance, parseCityCode } from "@topdown/shared";
 import { MENU_TEXT, removeConfirmText } from "./menuItems";
 import { HOST_TOAST_TEXT, HostToastWatch } from "./hostToast";
 
@@ -46,6 +46,9 @@ function useViewport(): { w: number; h: number; inset: Insets } {
   return vp;
 }
 
+/** Story 14.2: the levels' numbers, for their buttons. */
+const LEVELS = loadBalance().waves.difficulty;
+
 /**
  * Online lobby (Stories 2.1/2.3; Story 7.9: SC3 line-up cards with DP2's district line, Lumen LF5). Header: the
  * game code (Story 9.7g MF4: no link line; Copy / Share carry it), the district line, Leave. Four cards: each player's survivor drawn big on
@@ -74,6 +77,12 @@ export function LobbyScreen() {
   useEffect(() => {
     if (lobby.districtResetSeq > 0 && lobby.districtReset) setNotice(districtResetText(lobby.districtReset));
   }, [lobby.districtResetSeq]);
+  // Story 14.2: the picked level went down because its last holder left (a host's own pick is always an open one).
+  const [seenLevel, setSeenLevel] = useState(lobby.difficulty);
+  useEffect(() => {
+    if (lobby.difficulty < seenLevel && (lobby.difficultyOpen & (1 << seenLevel)) === 0 && lobby.phase === "lobby" && lobby.players.length > 0) setNotice(levelResetText(seenLevel, lobby.difficulty));
+    setSeenLevel(lobby.difficulty);
+  }, [lobby.difficulty]);
   // Story 11.7: "This city is from an older version", once per refusal from the server.
   useEffect(() => {
     if (lobby.cityErrorSeq > 0) setCityNote(lobby.cityError);
@@ -118,6 +127,8 @@ export function LobbyScreen() {
     setCityNote(text === "" ? "" : CHECKING_CITY_TEXT);
     lobbyStore.setCity(text);
   };
+  const levelSuffix = lobby.difficulty > 0 ? ` · ${difficultyName(lobby.difficulty)}` : ""; // Story 14.2
+  const levels = levelButtons(lobby.difficulty, lobby.difficultyOpen, view.isHost, LEVELS);
   const cards = districtCards(lobby.district, lobby.districtsOpen, view.isHost);
 
   return (
@@ -136,15 +147,15 @@ export function LobbyScreen() {
         <div class="lobby__panel lobby__district" style={place(L.district)} data-testid="resume-line">
           <span class="lobby__district-thumb" aria-hidden="true" />
           <span class="lobby__district-text">
-            <span class="lobby__label lobby__label--accent">Resuming</span>
+            <span class="lobby__label lobby__label--accent">Resuming{levelSuffix}</span>
             <span class="lobby__district-name">{resumeLine(pickedName, lobby.resumeWave)}</span>
           </span>
         </div>
       ) : (
-        <button type="button" class="lobby__panel lobby__district" style={place(L.district)} aria-label={`District ${pickedName}. ${view.isHost ? "Change" : "See"} districts`} aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+        <button type="button" class="lobby__panel lobby__district" style={place(L.district)} aria-label={`District ${pickedName}, difficulty ${difficultyName(lobby.difficulty)}. ${view.isHost ? "Change" : "See"} districts`} aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
           <span class="lobby__district-thumb" aria-hidden="true" />
           <span class="lobby__district-text">
-            <span class="lobby__label lobby__label--accent">District</span>
+            <span class="lobby__label lobby__label--accent">{difficultyName(lobby.difficulty)}</span>
             <span class={`lobby__district-name${lobby.district === RANDOM_CITY ? " lobby__district-name--city" : ""}`}>{shortCityName(pickedName)}</span>
           </span>
         </button>
@@ -190,6 +201,27 @@ export function LobbyScreen() {
               );
             })}
           </ul>
+          {/* Story 14.2: the difficulty, picked by the host like the district */}
+          <div role="group" aria-label="Difficulty" data-testid="difficulty-row">
+            {levels.map((d, i) => {
+              const at = L.sheet.levels[i];
+              if (!at) return null;
+              return (
+                <button
+                  key={d.level}
+                  type="button"
+                  class={`level-btn level-btn--${d.state}`}
+                  style={place({ x: at.x - L.sheet.panel.x, y: at.y - L.sheet.panel.y, w: at.w, h: at.h })}
+                  disabled={!d.pickable}
+                  aria-pressed={d.state === "selected"}
+                  onClick={() => lobbyStore.pickDifficulty(d.level)}
+                >
+                  <span class="level-btn__name">{d.name}</span>
+                  <span class="level-btn__line">{d.line}</span>
+                </button>
+              );
+            })}
+          </div>
         </section>
       )}
       <button type="button" class="lobby__leave" style={place(L.leave)} onClick={() => uiStore.request("leaveLobby")}>

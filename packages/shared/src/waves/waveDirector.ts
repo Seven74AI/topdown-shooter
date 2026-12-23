@@ -3,6 +3,7 @@ import { MAX_FIXED_PER_WAVE } from "../config/constants";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import { sprintMix, waveTwist } from "../twists/twists";
+import { difficultyOf } from "../meta/difficulty";
 import { spawnZombie } from "../zombies/zombiePool";
 import { announceSpawn } from "../zombies/brute";
 import { bossActive } from "../boss/bossState";
@@ -390,7 +391,7 @@ export function beginWave(world: World): void {
   const twists = world.balance.waves.twists;
   world.twists.bountyId = -1;
   world.twists.bountySpawned = false;
-  w.size = waveSize(world.balance, w.number, Math.max(1, playerCount), endless);
+  w.size = Math.round(waveSize(world.balance, w.number, Math.max(1, playerCount), endless) * difficultyOf(world.balance, world.run.difficulty).sizeMult); // Story 14.2
   let mix = waveMixOf(world.balance, w.number, endless);
   if (twist === "sprint") {
     w.size = Math.max(1, Math.round(w.size * twists.sprint.sizeMult));

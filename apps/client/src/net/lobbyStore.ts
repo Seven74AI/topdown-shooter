@@ -67,6 +67,9 @@ export interface LobbySnapshot {
   /** Story 7.7: the run's district (the host's pick) and the open districts' bitmask (bit i = list index). */
   readonly district: string;
   readonly districtsOpen: number;
+  /** Story 14.2: the difficulty (the host's pick) and the open levels' bitmask. */
+  readonly difficulty: number;
+  readonly difficultyOpen: number;
   /** Story 11.7: the city code the host typed ("" = a new city each run); the last refusal's player text and a counter that changes with each. */
   readonly cityCode: string;
   readonly cityError: string;
@@ -100,7 +103,7 @@ export function parseLeftSeats(json: string | undefined): readonly LeftSeat[] {
   }
 }
 
-const EMPTY: LobbySnapshot = { code: "", phase: "lobby", hostSlot: 0, players: [], localPlayerId: null, district: "downtown", districtsOpen: 1, cityCode: "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: [], resumeWave: 0 };
+const EMPTY: LobbySnapshot = { code: "", phase: "lobby", hostSlot: 0, players: [], localPlayerId: null, district: "downtown", districtsOpen: 1, difficulty: 0, difficultyOpen: 1, cityCode: "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: [], resumeWave: 0 };
 
 /** Story 11.7: why a typed city code can't be played. */
 export function cityErrorText(reason: unknown): string {
@@ -114,7 +117,7 @@ export function snapshotLobby(code: string, state: RunStateView, localPlayerId: 
   const players: LobbyPlayer[] = [];
   state.players.forEach((p, playerId) => players.push({ playerId, slot: p.slot, name: p.name, ready: p.ready, look: p.look, waiting: p.waiting === true, held: (p.heldUntilTick ?? 0) > 0 }));
   players.sort((a, b) => a.slot - b.slot);
-  return { code, phase: state.phase, hostSlot: state.hostSlot, players, localPlayerId, district: state.district ?? "downtown", districtsOpen: state.districtsOpen ?? 1, cityCode: state.cityCode ?? "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: parseLeftSeats(state.leftSeats), resumeWave: state.resumeWave ?? 0 };
+  return { code, phase: state.phase, hostSlot: state.hostSlot, players, localPlayerId, district: state.district ?? "downtown", districtsOpen: state.districtsOpen ?? 1, difficulty: state.difficulty ?? 0, difficultyOpen: state.difficultyOpen ?? 1, cityCode: state.cityCode ?? "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: parseLeftSeats(state.leftSeats), resumeWave: state.resumeWave ?? 0 };
 }
 
 /** Text under the host's Start button (AC 4). */
@@ -446,6 +449,11 @@ class LobbyStore {
   /** Story 7.7: the host picks the run's district (the server checks host, lobby and the open rule). */
   pickDistrict(id: string): void {
     this.room?.send(C2S.LOBBY_DISTRICT, { id });
+  }
+
+  /** Story 14.2: the host picks the difficulty (the server checks host, lobby and the open rule). */
+  pickDifficulty(level: number): void {
+    this.room?.send(C2S.LOBBY_DIFFICULTY, { level });
   }
 
   /** Story 11.7: the host types a city code ("" clears it); the server checks it and shows it to everyone. */

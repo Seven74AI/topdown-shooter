@@ -1,0 +1,50 @@
+# Story 14.2: Difficulty levels
+
+Status: in-progress
+
+## Story
+
+As the host, I want to pick Normal, Hard or Nightmare, so that a group that wins still has something to beat.
+
+Decisions: designer 2026-12-23 ("Ok for all"): the numbers below, and harder levels are unlocked by winning.
+
+## Acceptance criteria
+
+From `epics.md` › Story 14.2:
+
+1. Normal is today's game. Hard: +25 % zombies, 4 twists, Supplies × 1.5. Nightmare: +50 % zombies, a twist on every wave 3–8 (they may repeat), Supplies × 2. Zombie stats and the 150-alive cap do not change.
+2. Hard is open once someone in the lobby has extracted, Nightmare once someone has extracted on Hard; the server checks.
+3. The level shows in the lobby, in the run and on Results, and is kept by save and resume.
+
+## How it is built
+
+- Numbers: `waves.json › difficulty` (`sizeMult`, `extraTwists` on top of `twists.perRun`, `suppliesMult`). Rules: `packages/shared/src/meta/difficulty.ts`.
+- The level is `world.run.difficulty`, set before the first build start (`RunController`), never changed in a run.
+- `beginWave` multiplies the wave size (endless waves too). Fixed Brutes and the Behemoth stay the same.
+- Twists: with more twists than kinds a kind comes back, never two waves in a row, Double event at most once (a run has too few different events for two). On Hard a kind repeats only when all four don't fit the drawn waves.
+- Supplies: `runSupplies` multiplies the whole run (a loss too), then the rookie doubling. Results shows "Hard bonus" as its own line. Save banks (8.4) use the same multiplier.
+- What opens a level: Hard = the "first extraction" milestone part, so players who already extracted have it at once. Nightmare = `level:nightmare` in `progress.districts`, granted by the bank for an extraction on Hard or Nightmare. No database migration; it merges with a guest's progress like districts do.
+- Lobby: `lobby.difficulty { level }`; `RunState.difficulty` and `difficultyOpen` (bit mask of the members' levels). When the last member who has the level leaves, the pick goes down to the hardest open one, with a notice. A resumed run keeps the save's level.
+- UI: a row of three buttons under the district cards; the lobby's district line shows the level over the city; the in-run menu's note and the Results kicker name it.
+- `DEV_UNLOCKS=all` (dev only) opens every level.
+- Protocol 8 (one bump with 14.1). Save version 5: an older run resumes on Normal.
+
+## Open
+
+- **Money (designer):** more zombies also pay more kill money, so harder levels make players richer. See the bot runs.
+
+## Dev Agent Record
+
+- Whole-run bots, 6 seeds, no god mode (bots never dodge: weak evidence). Average wave reached / money earned per player:
+
+| Players | Normal | Hard | Nightmare |
+| --- | --- | --- | --- |
+| 1 | 6.0 / $978 | 3.8 / $486 | 4.5 / $744 |
+| 2 | 10.0 / $2,708 | 8.0 / $2,287 | 10.0 / $3,617 |
+| 4 | 10.0 / $2,451 | 9.0 / $2,519 | 10.0 / $3,227 |
+
+- Seen in Chromium at 844 × 390 and 568 × 320: the lobby sheet and the in-run menu, with made-up lobby data. Not checked: a real phone, a whole online run in a browser.
+
+## Senior Developer Review (AI)
+
+Pending.

@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MILESTONES, cosmeticPart, districtName, districtsUnlockedBy, hadWave, type CosmeticSlot, type PlayerState, type World } from "@topdown/shared";
+import { MAX_PLAYERS, MILESTONES, cosmeticPart, difficultyUnlocks, districtName, districtsUnlockedBy, hadWave, type CosmeticSlot, type PlayerState, type World } from "@topdown/shared";
 import type { LifetimeStatsRow, RunMetaWrites } from "../db/progressRepo";
 import { pickLootItem } from "./loot";
 import { milestonesReached, newMilestoneParts } from "./milestones";
@@ -14,6 +14,8 @@ import { milestonesReached, newMilestoneParts } from "./milestones";
 export interface RunFacts {
   /** The district the run was played in (7.7: `state.district` at Start). */
   readonly district: string;
+  /** Story 14.2: the level the run was played on (absent: Normal). */
+  readonly difficulty?: number;
   /** M8: at the extract, exactly 4 players in the World and all standing (a held seat breaks it). */
   readonly extractedAllFour: boolean;
   /** 7.12: who took the bag (null: nobody) and the wave it dropped in, and the plan's item roll. */
@@ -31,7 +33,7 @@ export function runFacts(world: Readonly<World>, district: string): RunFacts {
   // and a hold or a Leave during it changes nothing): the same answer for a leaver mid-walk and for the stayers.
   const allFour = world.extract.started ? world.extract.allFourAtStart : world.players.size === MAX_PLAYERS && world.heldPlayers.size === 0 && standing === MAX_PLAYERS; // review L8
   const extractedAllFour = world.run.ending === "extracted" && allFour;
-  return { district, extractedAllFour, lootFoundBy: world.loot.foundBy, lootWave: world.loot.foundWave, lootItemRoll: world.loot.plan.itemRoll };
+  return { district, difficulty: world.run.difficulty, extractedAllFour, lootFoundBy: world.loot.foundBy, lootWave: world.loot.foundWave, lootItemRoll: world.loot.plan.itemRoll };
 }
 
 /** One new item on Results ("New item: Riot helmet (first extraction)"). */
@@ -81,9 +83,10 @@ export function seatMeta(playerId: string, p: Readonly<PlayerState>, extracted: 
         if (key !== null) cosmetics.push(key);
       }
       const unlocked = extracted ? districtsUnlockedBy(facts.district).filter((d) => !districts.includes(d)) : [];
-      const breakdown: Record<string, unknown> = { newItems, newDistricts: unlocked.map((id) => ({ id, name: districtName(id) })) };
+      const levels = extracted ? difficultyUnlocks(facts.difficulty ?? 0, owned, districts) : { keys: [], lines: [] }; // Story 14.2
+      const breakdown: Record<string, unknown> = { newItems, newDistricts: [...unlocked.map((id) => ({ id, name: districtName(id) })), ...levels.lines] };
       if (loot) breakdown.loot = loot;
-      return { cosmetics, districts: unlocked, breakdown };
+      return { cosmetics, districts: [...unlocked, ...levels.keys], breakdown };
     },
   };
 }

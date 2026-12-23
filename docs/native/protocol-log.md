@@ -15,6 +15,6 @@ Why the log exists: the iOS app (Epic 13) can't be reloaded the way a browser ta
 | 5 | 12.2 | 2026-11-26/27 | `extract` phase, `boarded` / `liftedAtTick`, extraction events (X6) | No (new run phase in the room state) |
 | 6 | 10.12 | 2026-11-27 | `admin.cheat` message (B5) | Yes (only admins send it) |
 | 7 | 11.7 | 2026-12-23 | `cityVersion` in the join, `lobby.city` / `lobby.city_refused`, `cityCode` / `citySeed` / `cityVersion` in the room state | Yes on Downtown, no on a Random city (it would walk through walls) |
-| 8 | 14.1 | not merged yet (built 2026-12-23) | `twist` and `bountyZombie` in the room state; money reason `bounty` | Yes, but it would not see the fog, the mark or the bounty line |
+| 8 | 14.1 + 14.2 | not merged yet (built 2026-12-23) | `twist` and `bountyZombie` in the room state; money reason `bounty`; the `lobby.difficulty` message, `difficulty` and `difficultyOpen` in the room state | Yes, but it would not see the fog, the mark or the bounty line |
 
-Next free number: **9**. **Last bump: Story 14.1** (its merge restarts the 14-day gate).
+Next free number: **9**. **Last bump: Stories 14.1 and 14.2 (one bump)** (its merge restarts the 14-day gate).

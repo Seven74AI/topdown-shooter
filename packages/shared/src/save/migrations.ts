@@ -18,6 +18,8 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
   2: (s) => ({ ...s, city: null }),
   // Story 14.1: version 4 adds the wave twists; a run started before them goes on without any.
   3: (s) => ({ ...s, world: { ...(s.world as object), twists: { drawn: true, byWave: new Array<number>(TWIST_WAVES).fill(0), current: 0, bountyId: -1, bountySpawned: false } } }),
+  // Story 14.2: version 5 adds the difficulty; every older run is a Normal one.
+  4: (s) => ({ ...s, world: { ...(s.world as object), run: { ...((s.world as { run: object }).run), difficulty: 0 } } }),
 };
 
 export type MigrateResult = { ok: true; save: RunSave; from: number } | { ok: false; reason: "not_a_save" | "newer" | "no_migration" | "broken"; version: number | null };

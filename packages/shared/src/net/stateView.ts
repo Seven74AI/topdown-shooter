@@ -217,6 +217,9 @@ export interface RunStateView {
   /** Story 7.7: the run's district id (the host's lobby pick) and the open districts' bitmask (bit i = `progression.json › districts[i]`). */
   readonly district: string;
   readonly districtsOpen: number;
+  /** Story 14.2: the run's difficulty (the host's lobby pick; `DIFFICULTIES` index) and the open levels' bitmask. */
+  readonly difficulty: number;
+  readonly difficultyOpen: number;
   /** Story 11.7: the city code the host typed ("" none); the run's city: its seed and generator version (0 = not a Random city run). */
   readonly cityCode: string;
   readonly citySeed: number;
@@ -391,6 +394,8 @@ export const RUN_STATE_FIELDS = {
   lootBagVariant: true,
   district: true, // Story 7.7
   districtsOpen: true,
+  difficulty: true, // Story 14.2
+  difficultyOpen: true,
   cityCode: true, // Story 11.7
   citySeed: true,
   cityVersion: true,

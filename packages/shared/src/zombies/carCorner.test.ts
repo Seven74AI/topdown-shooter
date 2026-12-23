@@ -272,5 +272,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * `entryPoints`) changed (checked: with the old version string 3740404631 comes back); the simulation is unchanged.
  * Story 14.1: re-pinned (was 2135654657) only because `waves.json › twists` changes `balance.version` and the snapshot holds
  * `world.twists` (checked: without both 2135654657 comes back); no twist happens here (no run phase).
+ * Story 14.2: re-pinned (was 653881215) only because `waves.json › difficulty` changes `balance.version` and the snapshot holds
+ * `world.run.difficulty` (checked: without both 653881215 comes back).
  */
-const GOLDEN_DIGEST = 653881215;
+const GOLDEN_DIGEST = 851272442;

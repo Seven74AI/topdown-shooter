@@ -1,4 +1,4 @@
-import { districtList, pickRefusal } from "@topdown/shared";
+import { DIFFICULTIES, difficultyName, difficultyRefusal, districtList, pickRefusal } from "@topdown/shared";
 
 /**
  * Story 7.7 (R2, R4, R5; DP2): the district cards of the lobby's sheet, pure. One card per district in list order:
@@ -33,6 +33,30 @@ function lockedText(from: string | undefined): string {
   const name = districtList().find((x) => x.id === from)?.name ?? from;
   return `Extract from ${name} to unlock`;
 }
+
+/** Story 14.2: one difficulty button of the sheet. */
+export interface LevelButton {
+  readonly level: number;
+  readonly name: string;
+  readonly state: "selected" | "open" | "locked";
+  /** What it changes, or how to open it. */
+  readonly line: string;
+  readonly pickable: boolean;
+}
+export const LEVEL_LOCKED_TEXT = ["", "Extract once to unlock", "Extract on Hard to unlock"] as const;
+
+/** `levels` = `waves.json › difficulty`. */
+export function levelButtons(picked: number, mask: number, isHost: boolean, levels: readonly { readonly sizeMult: number; readonly suppliesMult: number }[]): LevelButton[] {
+  return DIFFICULTIES.map((d, i) => {
+    const state: LevelButton["state"] = i === picked ? "selected" : (mask & (1 << i)) === 0 ? "locked" : "open";
+    const n = levels[i];
+    const line = state === "locked" ? (LEVEL_LOCKED_TEXT[i] ?? "") : i === 0 || !n ? "Standard" : `+${Math.round((n.sizeMult - 1) * 100)}% zombies · Supplies ×${n.suppliesMult}`;
+    return { level: i, name: d.name, state, line, pickable: state === "open" && difficultyRefusal(i, mask, isHost) === null };
+  });
+}
+
+/** The pick's last holder left. */
+export const levelResetText = (from: number, to: number): string => `Back to ${difficultyName(to)}: nobody here has ${difficultyName(from)}`;
 
 /** R3's notice line. */
 export const districtResetText = (name: string): string => `Back to Downtown: nobody here has ${name}`;

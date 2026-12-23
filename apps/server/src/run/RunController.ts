@@ -289,6 +289,8 @@ export interface RunControllerOptions {
   scenario?: TestScenario | null;
   /** Story 6.1 dev (`DEV_START_WAVE=7`): the first build phase leads into this wave (and applies its decay stage). null = wave 1. */
   startWave?: number | null;
+  /** Story 14.2: the difficulty (default Normal; a resume keeps the save's). */
+  difficulty?: number;
   /**
    * Dev (`DEV_PLACED_BUILDING_HP=0.5`, Story 3.7): every newly placed building starts at this share
    * of its HP, so repairs can be checked before Story 3.5's zombies damage buildings. null = full HP.
@@ -393,6 +395,7 @@ export class RunController {
       resumeSavedRun(this.world, restored.away.map((r) => r.player)); // tonight's calm phase: a fresh timer (E8-R4), Ready cleared, no take-back
       return;
     }
+    this.world.run.difficulty = opts.difficulty ?? 0; // Story 14.2: before the first build start draws the twists
     if (opts.devLoot) forceLootPlan(this.world, opts.devLoot[0], opts.devLoot[1]); // Story 7.12 dev switch
     this.world.waves.paused = opts.pauseWaves === true;
     this.world.debug.waveMix = opts.waveMix ?? null;

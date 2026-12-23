@@ -497,6 +497,14 @@ export const wavesSchema = z
       })
       .strict(),
     /**
+     * Story 14.2: Normal, Hard, Nightmare (`meta/difficulty.ts`): the wave size's multiplier, twists on top of
+     * `twists.perRun`, and the run's Supplies multiplier.
+     */
+    difficulty: z
+      .array(z.object({ sizeMult: z.number().min(1).max(3), extraTwists: z.number().int().min(0).max(5), suppliesMult: z.number().min(1).max(5) }).strict())
+      .length(3)
+      .refine((d) => d[0]?.sizeMult === 1 && d[0].extraTwists === 0 && d[0].suppliesMult === 1, "difficulty[0] (Normal) must change nothing"),
+    /**
      * Story 6.12: endless waves (past `runWaves`, after Stay). Size `min(N × zombiesPerWave,
      * maxZombiesPerWave)` × the party scale (F1); every zombie spawned in wave N > `hpGrowthFromWave`
      * has `1 + hpGrowthPerWave × (N − hpGrowthFromWave)` × HP (F2); `N − (brutesFirstWave −

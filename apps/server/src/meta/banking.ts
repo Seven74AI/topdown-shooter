@@ -18,7 +18,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { RunRewards, RunRewardsStatus } from "@topdown/shared";
-import { loadBalance, runSupplies, suppliesEnding, unlockList, type RunEnding, type RunRecord, type RunSupplies, type SuppliesEnding, type World } from "@topdown/shared";
+import { difficultyOf, type Balance, loadBalance, runSupplies, suppliesEnding, unlockList, type RunEnding, type RunRecord, type RunSave, type RunSupplies, type SuppliesEnding, type World } from "@topdown/shared";
 import type { ProgressRepo, RunMetaWrites } from "../db/progressRepo";
 import { dbErrText } from "../db/timeout";
 import { DEFAULT_DISTRICT, type PlayerState } from "@topdown/shared";
@@ -102,6 +102,8 @@ export interface RunBankDeps {
   nowMs?(): number;
   /** Story 7.7: the district this run is played in (`state.district` at Start; default Downtown). */
   district?: string;
+  /** Story 14.2: the run's difficulty and its Supplies multiplier (absent: Normal). */
+  level?: BankLevel;
   /** Stories 8.4–8.6 (E8-S3): a resumed run keeps its run id (= the save id). Absent: a fresh UUID. */
   runId?: string;
   /**
@@ -111,10 +113,23 @@ export interface RunBankDeps {
   resumed?: boolean;
 }
 
+export interface BankLevel {
+  readonly difficulty: number;
+  readonly suppliesMult: number;
+}
+export const bankLevel = (balance: Balance, difficulty: number): BankLevel => ({ difficulty, suppliesMult: difficultyOf(balance, difficulty).suppliesMult });
+/** The difficulty a save was played on. */
+export const savedDifficulty = (save: RunSave): number => {
+  const d = (save.world.run as { difficulty?: unknown }).difficulty;
+  return typeof d === "number" ? d : 0;
+};
+
 /** What `run_rewards.breakdown` keeps: the payout, the ending and the record it came from (hand grants, later stories). */
 interface Breakdown extends RunSupplies {
   ending: SuppliesEnding;
   leftWave: number;
+  /** Story 14.2: the run's level (only in the message; `levelBonus` is what was paid for it). */
+  difficulty?: number;
   waveCount: number;
   endlessWaveCount: number;
   record: RunRecord;
@@ -142,6 +157,8 @@ function message(runId: string, seed: number, status: RunRewardsStatus, b: Omit<
     lines: { waves: b.waves, boss: b.boss, extract: b.extract, endless: b.endless, endlessBoss: b.endlessBoss },
     waveCount: b.waveCount,
     endlessWaveCount: b.endlessWaveCount,
+    ...(b.difficulty ? { difficulty: b.difficulty } : {}), // Story 14.2
+    ...(b.levelBonus ? { levelBonus: b.levelBonus } : {}),
     rookie: b.rookie,
     total: status === "saved" ? b.total : 0,
     newTotal: status === "saved" ? newTotal : 0,
@@ -179,6 +196,7 @@ function storedBreakdown(raw: Record<string, unknown>, supplies: number): Omit<B
     endless: n("endless"),
     endlessBoss: n("endlessBoss"),
     rookie: raw.rookie === true,
+    ...(n("levelBonus") > 0 ? { levelBonus: n("levelBonus") } : {}),
     total: supplies,
     waveCount: n("waveCount"),
     endlessWaveCount: n("endlessWaveCount"),
@@ -369,13 +387,13 @@ export class RunBank {
     // Unsaved / failed: nothing is written; the find still shows what it would have been (7.12: starter parts only owned).
     const preview = (): MetaLines => ({ ...team, ...(writes ? storedMeta(writes.grant(statsDelta(seat.meta?.player as PlayerState), new Set(), []).breakdown) : {}) });
     if (seat.accountId === null || repo === null) {
-      const est = runSupplies(record, seat.ending, Number.POSITIVE_INFINITY); // no rookie guess: the lifetime is unknown
-      return message(this.runId, this.seed, "not_saved", { ...est, waveCount: record.wavesIn, endlessWaveCount: record.endlessWavesIn, ending: seat.ending, leftWave }, 0, lootOnly(preview()), seat.lockedUsed);
+      const est = runSupplies(record, seat.ending, Number.POSITIVE_INFINITY, undefined, this.deps.level?.suppliesMult); // no rookie guess: the lifetime is unknown
+      return message(this.runId, this.seed, "not_saved", { ...est, difficulty: this.deps.level?.difficulty ?? 0, waveCount: record.wavesIn, endlessWaveCount: record.endlessWavesIn, ending: seat.ending, leftWave }, 0, lootOnly(preview()), seat.lockedUsed);
     }
     const accountId = seat.accountId;
     const now = this.deps.nowMs ?? (() => performance.now());
     const pay = (lifetimeBefore: number) => {
-      const s = runSupplies(record, seat.ending, lifetimeBefore);
+      const s = runSupplies(record, seat.ending, lifetimeBefore, undefined, this.deps.level?.suppliesMult);
       const breakdown: Breakdown = { ...s, ending: seat.ending, leftWave, waveCount: record.wavesIn, endlessWaveCount: record.endlessWavesIn, record };
       return { supplies: s.total, breakdown: breakdown as unknown as Record<string, unknown> };
     };
@@ -392,7 +410,7 @@ export class RunBank {
           // 7.11 / 7.12 / 7.7 log lines (keys and ids only; no names a player typed)
           this.deps.log.info({ runId: this.runId, accountId, items: meta.newItems?.map((x) => x.key) ?? [], loot: meta.loot ? { wave: meta.loot.wave, collector: meta.loot.key === null } : null, districts: meta.newDistricts?.map((x) => x.id) ?? [] }, "meta_granted");
         }
-        const m = message(this.runId, this.seed, "saved", b, r.newTotal, { ...meta, ...team }, seat.lockedUsed);
+        const m = message(this.runId, this.seed, "saved", { ...b, difficulty: this.deps.level?.difficulty ?? 0 }, r.newTotal, { ...meta, ...team }, seat.lockedUsed);
         return r.nudge ? { ...m, nudge: true } : m; // Story 7.6 (AC 10): the one-time "Save my progress" line
       } catch (e) {
         const err = dbErrText(e); // review L5: never a query's parameters
@@ -408,8 +426,8 @@ export class RunBank {
     if (this.isFinder(seat)) {
       this.deps.log.error({ playerId: seat.playerId, accountId, runId: this.runId, wave: seat.meta?.facts.lootWave, err: lastErr }, "loot_bank_failed");
     }
-    const est = runSupplies(record, seat.ending, Number.POSITIVE_INFINITY);
-    return message(this.runId, this.seed, "failed", { ...est, waveCount: record.wavesIn, endlessWaveCount: record.endlessWavesIn, ending: seat.ending, leftWave }, 0, lootOnly(preview()), seat.lockedUsed);
+    const est = runSupplies(record, seat.ending, Number.POSITIVE_INFINITY, undefined, this.deps.level?.suppliesMult);
+    return message(this.runId, this.seed, "failed", { ...est, difficulty: this.deps.level?.difficulty ?? 0, waveCount: record.wavesIn, endlessWaveCount: record.endlessWavesIn, ending: seat.ending, leftWave }, 0, lootOnly(preview()), seat.lockedUsed);
   }
 }
 

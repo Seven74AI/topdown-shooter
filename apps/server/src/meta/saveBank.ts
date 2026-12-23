@@ -8,7 +8,7 @@
  */
 import { restoreRunSave, type Balance, type DistrictMap, type PlayerState, type RunRewards, type RunSave } from "@topdown/shared";
 import type { ProgressRepo } from "../db/progressRepo";
-import { RunBank } from "./banking";
+import { RunBank, bankLevel, savedDifficulty } from "./banking";
 
 export interface SaveBankDeps {
   readonly balance: Balance;
@@ -22,7 +22,7 @@ export interface SaveBankDeps {
 
 /** Banks every seat of `save` that has an account (guests: nothing to bank). Never rejects. */
 export async function bankSavedRun(save: RunSave, deps: SaveBankDeps): Promise<RunRewards[]> {
-  const bank = new RunBank(save.seed, { repo: deps.repo, log: deps.log, deliver: () => {}, district: save.district, runId: save.runId, resumed: true, ...(deps.retryMs !== undefined ? { retryMs: deps.retryMs } : {}) });
+  const bank = new RunBank(save.seed, { repo: deps.repo, log: deps.log, deliver: () => {}, district: save.district, level: bankLevel(deps.balance, savedDifficulty(save)), runId: save.runId, resumed: true, ...(deps.retryMs !== undefined ? { retryMs: deps.retryMs } : {}) });
   if (save.lootFinderSeat) bank.noteLootFinder(save.lootFinderSeat); // review H1: the finder is a SEAT, never a reused player id
   let restored;
   try {

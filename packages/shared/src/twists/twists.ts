@@ -4,6 +4,7 @@ import { streamSeed } from "../core/seedStreams";
 import type { World } from "../core/world";
 import { EVENT_KINDS, MAX_SCHEDULE, type EventKind, type ScheduleEntry } from "../events/eventState";
 import { eventFits } from "../events/schedule";
+import { difficultyOf } from "../meta/difficulty";
 import { TWIST_KINDS, TWIST_WAVES, twistOfWave, type TwistKind } from "./twistState";
 
 /**
@@ -11,9 +12,11 @@ import { TWIST_KINDS, TWIST_WAVES, twistOfWave, type TwistKind } from "./twistSt
  *
  * Drawn once, right after the run's event schedule, from their own generator (`streamSeed(seed, "twists")`): no other
  * stream moves, so a seed keeps its decay, spawns, shops and scheduled events. `waves.json › twists`: `perRun` different
- * kinds on `perRun` different waves of `waves`, every wave of `always` among them. Never on a wave where the kind can't
+ * kinds (Story 14.2: + the level's `extraTwists`) on as many different waves of `waves`, every wave of `always` among them. Never on a wave where the kind can't
  * work: Fog not with a scheduled power failure (nothing left to see), Double event not on wave 5 (no events there) or where no
  * short event is left to go first.
+ * With more twists than kinds (Nightmare), or when the kinds don't fit the waves (Hard), a kind comes back, never two
+ * waves in a row; Double event at most once (the run has too few different events for two).
  *
  * - Fog: `fogRadiiOf` (decay/collapse.ts) gives the wave `fog.clearM` / `fog.radiusM` at any stage.
  * - Sprint: `beginWave` takes `sprint.sizeMult` of the wave and makes `sprint.runnerShare` of it Runners.
@@ -26,20 +29,22 @@ export function drawTwists(world: World): void {
   s.drawn = true;
   s.byWave.fill(0);
   const cfg = world.balance.waves.twists;
-  const count = Math.min(cfg.perRun, TWIST_KINDS.length, cfg.waves.length);
+  const count = cfg.perRun <= 0 ? 0 : Math.min(cfg.perRun + difficultyOf(world.balance, world.run.difficulty).extraTwists, cfg.waves.length);
   if (count <= 0) return;
   const rng = createRng(streamSeed(world.seed, "twists"));
   const waves = pickWaves(rng, cfg.waves, cfg.always, count);
-  // every way to give these waves different kinds that work there; one of them, evenly
+  // every way to give these waves kinds that work there, each at most `each` times; one of them, evenly
   const ways: TwistKind[][] = [];
+  let each = Math.ceil(count / TWIST_KINDS.length);
+  const mayUse = (way: readonly TwistKind[], k: TwistKind): boolean => way[way.length - 1] !== k && way.filter((x) => x === k).length < (k === "double_event" ? 1 : each);
   const build = (at: number, way: TwistKind[]): void => {
     if (at === waves.length) {
       ways.push([...way]);
       return;
     }
-    for (const k of TWIST_KINDS) if (!way.includes(k) && twistFits(world, k, waves[at] as number)) build(at + 1, [...way, k]);
+    for (const k of TWIST_KINDS) if (mayUse(way, k) && twistFits(world, k, waves[at] as number)) build(at + 1, [...way, k]);
   };
-  build(0, []);
+  for (; ways.length === 0 && each <= count; each++) build(0, []);
   if (ways.length === 0) return;
   const way = ways[rng.int(0, ways.length - 1)] as TwistKind[];
   for (let i = 0; i < waves.length; i++) {

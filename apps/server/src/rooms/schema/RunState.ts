@@ -252,6 +252,9 @@ const runFields = {
   // Story 12.2 review L6: the extraction's start tick (−1 none) and its timeout cut (12.3's timeline online). On change only.
   extractStartTick: t.int32().default(-1),
   extractCut: t.boolean().default(false),
+  // Story 14.2: the difficulty (the host's lobby pick, or a resumed save's) and the levels anyone in the lobby has opened. On change only.
+  difficulty: t.uint8().default(0),
+  difficultyOpen: t.uint8().default(1),
 };
 export const RunState = schema(runFields, "RunState");
 export type RunState = SchemaType<typeof RunState>;

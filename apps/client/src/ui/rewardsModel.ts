@@ -1,4 +1,4 @@
-import { PROGRESSION, TRAINING_BOOSTS, playerSlotOf, type RunRewards, type TrainingLevels } from "@topdown/shared";
+import { NIGHTMARE_KEY, PROGRESSION, TRAINING_BOOSTS, difficultyName, playerSlotOf, type RunRewards, type TrainingLevels } from "@topdown/shared";
 import { formatSupplies } from "../net/rewardsStore";
 
 /**
@@ -22,7 +22,7 @@ export const REWARDS_TEXT = {
 } as const;
 
 export interface RewardLine {
-  readonly key: "waves" | "boss" | "extract" | "endless" | "endlessBoss";
+  readonly key: "waves" | "boss" | "extract" | "endless" | "endlessBoss" | "level";
   readonly label: string;
   readonly amount: number;
   /** Bar fill 0–1: the line's share of the biggest line. */
@@ -99,7 +99,7 @@ export function metaRows(rewards: RunRewards, nameOf: (slot: number, seatId?: st
     items.push(t.key === null ? { kind: "team", text: `${who} found the bag`, kicker: `${who} found`, name: "The bag", sub: "(Collector: they have every surprise item)", key: null, big: false, slot: slot < 4 ? slot : -1 } : { kind: "team", text: `${who} found: ${t.name}`, kicker: `${who} found`, name: t.name, sub: `(wave ${t.wave})`, key: t.key, big: false, slot: slot < 4 ? slot : -1 });
   }
   const unlocks: UnlockRow[] = (rewards.newDistricts ?? []).map((d) => {
-    const playable = PROGRESSION.districts.find((x) => x.id === d.id)?.playable === true;
+    const playable = d.id === NIGHTMARE_KEY || d.id === "level:hard" || PROGRESSION.districts.find((x) => x.id === d.id)?.playable === true;
     return { id: d.id, text: `Unlocked: ${d.name}`, sub: playable ? "" : "coming soon" };
   });
   return { items, unlocks };
@@ -130,6 +130,7 @@ export function rewardsView(rewards: RunRewards | null, online: boolean, seed: n
     { key: "extract", label: "Extract", amount: l.extract, frac: 0 },
     { key: "endless", label: `Endless ${rewards.endlessWaveCount}×${cfg.perEndlessWave}`, amount: l.endless, frac: 0 },
     { key: "endlessBoss", label: "Endless boss", amount: l.endlessBoss, frac: 0 },
+    { key: "level", label: `${difficultyName(rewards.difficulty ?? 0)} bonus`, amount: rewards.levelBonus ?? 0, frac: 0 }, // Story 14.2
   ];
   const shown = all.filter((x) => x.key === "waves" || x.amount > 0);
   const max = Math.max(1, ...shown.map((x) => x.amount));
@@ -140,7 +141,7 @@ export function rewardsView(rewards: RunRewards | null, online: boolean, seed: n
     headline: `+${formatSupplies(rewards.total)}`,
     lines: shown.map((x) => ({ ...x, frac: x.amount / max })),
     rookie: rewards.rookie,
-    rookieAmount: rewards.rookie ? lineAmount(Math.max(0, rewards.total - (l.waves + l.boss + l.extract + l.endless + l.endlessBoss))) : "",
+    rookieAmount: rewards.rookie ? lineAmount(Math.max(0, rewards.total - (l.waves + l.boss + l.extract + l.endless + l.endlessBoss + (rewards.levelBonus ?? 0)))) : "",
     rookieX: rewards.rookie ? `× ${cfg.rookieLift.multiplier}` : "",
     total: formatSupplies(rewards.newTotal),
     status: "",

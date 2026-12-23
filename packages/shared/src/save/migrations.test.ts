@@ -15,7 +15,7 @@ import v1json from "./fixtures/runSave.v1.json";
 
 const v1 = v1json as unknown as Record<string, unknown>;
 /** The shape hash of every save version (append one per bump; never change an old one). */
-const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c", 4: "e081274f" }; // v4: Story 14.1 world.twists; v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
+const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c", 4: "e081274f", 5: "9f8981ea" }; // v5: Story 14.2 run.difficulty; v4: Story 14.1 world.twists; v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
 
 /** Every key path of a JSON value (array items as `[]`) with the value types seen there, sorted: the save's shape. */
 function shape(v: unknown, path = "", out = new Map<string, Set<string>>()): Map<string, Set<string>> {
@@ -89,6 +89,20 @@ describe("Story 8.4 S6: save migrations", () => {
     if (!m.ok) throw new Error(m.reason);
     const t = restoreRunSave(m.save, { balance: world.balance, map: DOWNTOWN_MAP }).world.twists;
     expect([t.drawn, Math.max(...t.byWave), t.current, t.bountyId]).toEqual([true, 0, 0, -1]);
+  });
+
+  it("Story 14.2: the difficulty is saved; an older save resumes on Normal", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 2, buildings: 2 });
+    world.run.difficulty = 2;
+    const save = JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", citySeed: null, lootFinderSeat: null })));
+    const level = (raw: unknown): number => {
+      const m = migrateRunSave(raw);
+      if (!m.ok) throw new Error(m.reason);
+      return restoreRunSave(m.save, { balance: world.balance, map: DOWNTOWN_MAP }).world.run.difficulty;
+    };
+    expect(level(save)).toBe(2);
+    const oldRun = Object.fromEntries(Object.entries(save.world.run as object).filter(([k]) => k !== "difficulty"));
+    expect(level({ ...save, schemaVersion: 4, balanceVersion: "before", world: { ...save.world, run: oldRun } })).toBe(0);
   });
 
   it("steps run in order, each stamped with its new version", () => {

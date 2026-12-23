@@ -38,6 +38,9 @@ See Dev Agent Record.
 
 ## Dev Agent Record
 
+- 2026-12-23: gate:fast green (6,187 passed), slow project green (895 passed). Seen in Chromium at 844 × 390 and 568 × 320 (solo). Not checked: a real phone, an online session in a browser.
+- Bot runs, waves 6 and 8, 2 and 4 bots, 6 seeds: no twist makes a wave much harder for bots; Sprint waves end 15–20 % sooner.
+
 ## Senior Developer Review (AI)
 
 Fresh-agent review of `9c70d614`: 3 high, 2 medium, 4 low. All fixed:

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { difficultyName } from "@topdown/shared";
 import { uiStore, type UiScreen } from "./uiState";
 import { MENU_TEXT, SAVE_TEXT, canRemoveIn, canSaveIn, menuRemoveTarget, removeConfirmText, visibleMenuItems } from "./menuItems";
 import { lobbyStore, saveQuitStore, type LobbySnapshot, type SaveQuitState } from "../net/lobbyStore";
@@ -181,7 +182,8 @@ export function InRunMenu() {
       <h2 id="in-run-menu-title" class="in-run-menu__title">
         {MENU_TEXT.title}
       </h2>
-      <p class="in-run-menu__note">{online ? MENU_TEXT.online : MENU_TEXT.solo}</p>
+      <p class="in-run-menu__note">{online ? `${MENU_TEXT.online} · ${difficultyName(lobby.difficulty)}` : MENU_TEXT.solo}</p>
+      {/* Story 14.2: the note ends with the level this run is played on */}
       <div class="in-run-menu__items">
         {visibleMenuItems({ online, isHost, phase: lobby.phase }).map((item, i) => {
           const enabled = item.enabled?.({ online, isHost, phase: lobby.phase }) ?? true;

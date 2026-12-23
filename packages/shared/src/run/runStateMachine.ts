@@ -55,6 +55,8 @@ export type EvacChoice = "extract" | "stay";
 
 export interface RunState {
   phase: RunPhase;
+  /** Story 14.2: the level (`meta/difficulty.ts › DIFFICULTIES` index), set before the first build start; never changes in a run. */
+  difficulty: number;
   /** Build phase: ticks until the wave starts (0 outside a build). */
   buildTicksLeft: number;
   /** Story 6.11: vote phase: ticks until the vote resolves (0 outside a vote). */
@@ -77,7 +79,7 @@ export interface RunState {
 }
 
 export function createRunState(): RunState {
-  return { phase: "lobby", buildTicksLeft: 0, voteTicksLeft: 0, ending: "none", endless: false, endlessEvent: "", lastEndlessEvent: "", joinExtendedBuild: false, joinPending: false };
+  return { phase: "lobby", difficulty: 0, buildTicksLeft: 0, voteTicksLeft: 0, ending: "none", endless: false, endlessEvent: "", lastEndlessEvent: "", joinExtendedBuild: false, joinPending: false };
 }
 
 function expectPhase(world: World, transition: string, ...from: RunPhase[]): void {

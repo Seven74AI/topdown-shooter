@@ -333,7 +333,8 @@ export {
   lobbySetLookSchema, // Story 7.10 (D3)
   type LobbySetLook,
   lobbyCitySchema, // Story 11.7
-  lobbyDistrictSchema, // Story 7.7
+  lobbyDistrictSchema,
+  lobbyDifficultySchema, // Story 7.7
   type LobbyCityRefused, type LobbyDistrictReset,
   netPongSchema,
   playerNameSchema,
@@ -895,3 +896,4 @@ export {
 // (its zod schemas are module-level calls Rollup can't drop, so through this index they would land in the game's chunk).
 export { BOUNTY_NONE_WIRE, TWIST_KINDS, twistKindOf, twistOfWave, type TwistKind, type TwistState } from "./twists/twistState";
 export { drawTwists, refreshTwist, waveTwist } from "./twists/twists";
+export { DIFFICULTIES, NIGHTMARE_KEY, difficultyMask, difficultyName, difficultyOf, difficultyRefusal, difficultyUnlocks, openDifficulty, type DifficultyRefusal } from "./meta/difficulty"; // Story 14.2
