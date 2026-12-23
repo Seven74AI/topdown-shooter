@@ -264,14 +264,14 @@ development_status:
 
   # Epic 11: Random city (post-v1; sprint-change-proposal-2026-11-24-random-city.md)
   # Build order: 11.1 -> 11.2 -> (11.3 || 11.4) -> 11.5 -> (11.6 || 11.7)
-  epic-11: backlog
-  11-1-a-new-city-from-a-seed: backlog
-  11-2-every-city-is-fair-checks-a-g-and-anchors: backlog
-  11-3-the-city-falls-apart-by-rules: backlog
-  11-4-landmark-recipes-the-gas-station: backlog
-  11-5-spawns-and-balance-for-70-by-70: backlog
-  11-6-art-drawn-by-type: backlog
-  11-7-pick-random-city-share-its-code: backlog
+  epic-11: in-progress  # built 2026-12-23 on claude/inspiring-noether-nfiqm1 (not merged, no PR); story file 11-1-to-11-7-random-city.md
+  11-1-a-new-city-from-a-seed: review
+  11-2-every-city-is-fair-checks-a-g-and-anchors: review
+  11-3-the-city-falls-apart-by-rules: review
+  11-4-landmark-recipes-the-gas-station: review
+  11-5-spawns-and-balance-for-70-by-70: review
+  11-6-art-drawn-by-type: review  # designer pick open: RF-A/B, LP-A/B (claude.ai/artifact/YV2AT6dQGfRGNDq6pCgzbv)
+  11-7-pick-random-city-share-its-code: review
   epic-11-retrospective: optional
 
   # Epic 12: Extraction cinematic (party-mode session 2026-11-25, designer decisions; quick stories)

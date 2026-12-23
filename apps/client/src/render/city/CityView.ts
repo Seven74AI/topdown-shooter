@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, shopfrontsOf, type DistrictMap, type World } from "@topdown/shared";
+import { collapseStyleAt, isBlackout, isPowerOut, ruinsLookAt, type DistrictMap, type World } from "@topdown/shared";
 import { takeCityMaterials, type CityMaterials } from "./cityMaterialsAtlas";
 import { burntCarsOf, shopFlickerOn, SHOP_FLICKER } from "./cityLook";
 import { downtownBaseKey, downtownBaseSteps, resetTakeCache, takeApplies } from "./downtownTake";

@@ -151,3 +151,13 @@ canvas → texture upload is also a known cost, so B8 should help there too; tha
 The real-phone rows are not built and not claimed: the iPhone 12 / Pixel 5 / Galaxy A52 / Mi 11i rows of
 `epic-1-stress.md` and the 1.11 AC 3 rows stay empty, marked "parked (designer 2026-11-25)". Every number above is
 headless SwiftShader in this container.
+
+## Random city next to Downtown (Story 11.6, 2026-12-23)
+
+Same script and scene (wave 9, 4× CPU, DPR 2 Sharp), two rounds, but on a **dev** build (`?city=` is a dev switch), so compare
+the two rows with each other, not with the tables above. Load 1.7–2.1.
+
+| map | avg FPS (r1 / r2) | 1 % low | p95 ms | update / render / fill ms | tick ms |
+| --- | --- | --- | --- | --- | --- |
+| Downtown | 6.2 / 6.6 | 4.6 | 200 / 183 | 29.4 / 10.3 / 120 · 24.2 / 7.3 / 120 | 3.6 / 3.0 |
+| Random city Z7BM3 | 6.1 / 6.6 | 4.6 | 200 / 200 | 39.9 / 8.0 / 117 · 31.4 / 7.8 / 113 | 6.5 / 5.7 |

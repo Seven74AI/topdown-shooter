@@ -1,4 +1,4 @@
-import { DOWNTOWN_MAP, cityStreets, shopfrontsOf, type CityStreet, type DistrictMap, type MapBox, type Shopfront, type ShopfrontFace } from "@topdown/shared";
+import { DOWNTOWN_MAP, cityStreets, shopfrontsOf, type CityStreet, type DistrictMap, type MapBox, type ShopfrontFace } from "@topdown/shared";
 import { dressingOf, isLowWall, isPump, walkOf } from "./cityDressing";
 import { rng } from "./drawCity";
 import type { Dressing } from "./dressing";
