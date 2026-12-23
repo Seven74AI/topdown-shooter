@@ -19,3 +19,9 @@ Full numbers: `docs/balance/epic-10-balance-pass.md`.
 
 - `tools/sims/balancePass.ts`: boss and event pay counted, Extract vote, cap / crowding / downs-per-run lines
 - `docs/balance/epic-10-balance-pass.md` (new), `docs/balance/changelog.md`, `deferred-work.md`
+
+## Senior Developer Review (AI)
+
+2026-12-23, fresh agent (with 11.6). One low: the difficulty wording in `docs/balance/epic-10-balance-pass.md` §4 was too
+strong (3 players: wave 7 is easier than waves 4 and 5; 4 players: wave 9 is a little easier than wave 8). Reworded; no
+number changed. Still open: the check against real runs, owed by 10.9.

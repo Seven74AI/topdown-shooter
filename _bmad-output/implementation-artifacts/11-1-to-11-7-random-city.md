@@ -74,3 +74,8 @@ tiles match the uncut ones exactly; the lamp pool is never exceeded. Fixed: a St
 for a code that no longer matters; a refused restart kept its seed; an error inside a check was never answered; the
 "Checking" note could go before the answer; a double tap checked the code twice. The gate also refused `.then(` in the room
 file (7.1 AC 9), so the queue is now `rooms/citySlices.ts`. These are lows, checked by the main session.
+
+### Gate after the fixes (2026-12-23)
+
+`gate:fast` exit 0: 6,166 passed, 62 skipped; build and cheat scan clean. The slow project (sims, fuzz, DOM checks): 895 passed.
+Not run: the CI-only jobs (PostgreSQL, docker), Safari/Firefox, real phones.
