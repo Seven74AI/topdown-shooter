@@ -1,5 +1,5 @@
 /** Story 12.1 (AC 16): the browser side of `pathOpenBench.ts` (bundled by it; exposes `window.runPathOpenBench`). */
-import { DOWNTOWN_MAP, PLACEHOLDER_MAP, addBuildingAt, addPlayer, buildingStats, changeDecayStage, createRng, createWorld, footprint, loadBalance, placeBuilding, placementError, stageSealsCleared, type Box, type BuildingRotation, type DecayMutation, type DistrictMap } from "@topdown/shared";
+import { DOWNTOWN_MAP, PLACEHOLDER_MAP, addBuildingAt, addPlayer, buildingStats, changeDecayStage, createRng, createWorld, footprint, footprintBlocked, generateCity, loadBalance, placeBuilding, placementError, stageSealsCleared, type Box, type BuildingRotation, type DecayMutation, type DistrictMap } from "@topdown/shared";
 import { resetPathOpenCache, sealsPath } from "../../packages/shared/src/buildings/pathOpen";
 
 function bench(map: DistrictMap, label: string, n: number): Record<string, number | string> {
@@ -82,4 +82,45 @@ function benchStage(n: number): Record<string, number | string> {
 }
 
 const big: DistrictMap = { ...PLACEHOLDER_MAP, widthM: 70, heightM: 70, eventSpots: [{ name: "evac_pad", kind: "evac_pad", x: 35, y: 35, minStage: 1 }] };
-(globalThis as unknown as { runPathOpenBench: () => unknown }).runPathOpenBench = () => [bench(DOWNTOWN_MAP, "Downtown 48 × 32 m", 400), bench(big, "70 × 70 m (140 × 140 cells)", 400), benchStage(30)];
+
+/** Story 11.5: a real random city: the same checks, a build start (stage 2) with 100 walls, and the phone's own build of the city. */
+const city = (): DistrictMap => generateCity(CITY_SEED) as DistrictMap;
+const CITY_SEED = 7;
+function benchCityStage(n: number): Record<string, number | string> {
+  const balance = loadBalance();
+  const stats = buildingStats(balance, "wood_barricade");
+  if (!stats) throw new Error("wood");
+  const map = city();
+  const times: number[] = [];
+  let walls = 0;
+  for (let k = 0; k < n; k++) {
+    const world = createWorld({ balance, seed: 1 + k, map, systems: { waves: () => {} } });
+    for (let i = 0; i < 4; i++) addPlayer(world, `p${i}`, 34 + i, 35).wallet = 1e6;
+    world.run.phase = "build";
+    const rng = createRng(k + 1);
+    const box: Box = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+    for (let t = 0, id = 1; t < 20_000 && id <= 100; t++) {
+      const r = { type: "wood_barricade", gx: rng.int(0, 136), gy: rng.int(0, 136), rot: rng.int(0, 1) as BuildingRotation };
+      if (footprintBlocked(world, footprint(stats, r.gx, r.gy, r.rot, box))) continue;
+      addBuildingAt(world, { id: id++, ownerId: "old", hp: stats.hp, ...r });
+    }
+    walls = world.buildings.list.length;
+    const t0 = performance.now();
+    changeDecayStage(world, 2);
+    times.push(performance.now() - t0);
+  }
+  times.sort((a, b) => a - b);
+  return { label: "random city: build start, 100 walls", walls, medianMs: +(times[Math.floor(n / 2)] as number).toFixed(3), maxMs: +(times[n - 1] as number).toFixed(3) };
+}
+function benchCityBuild(n: number): Record<string, number | string> {
+  const t: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const t0 = performance.now();
+    generateCity(k * 997);
+    t.push(performance.now() - t0);
+  }
+  const first = t[0] as number;
+  t.sort((a, b) => a - b);
+  return { label: "random city: built from its seed (phone)", firstMs: +first.toFixed(2), medianMs: +(t[Math.floor(n / 2)] as number).toFixed(2), maxMs: +(t[n - 1] as number).toFixed(2) };
+}
+(globalThis as unknown as { runPathOpenBench: () => unknown }).runPathOpenBench = () => [benchCityBuild(40), bench(DOWNTOWN_MAP, "Downtown 48 × 32 m", 400), bench(big, "70 × 70 m (140 × 140 cells)", 400), bench(city(), "random city 70 × 70 m", 400), benchStage(30), benchCityStage(30)];

@@ -42,20 +42,53 @@ export async function listSavedRuns(cookieToken: string | null | undefined, ip: 
   }
 }
 
+export type DeleteSavedRunOutcome = { status: 200; body: { deleted: boolean } } | { status: 429 | 503; error: string };
+
+/** Story 11.7: takes one saved run off the caller's list (pure of HTTP, for tests). Not theirs / gone → `deleted: false`. */
+export async function deleteSavedRun(cookieToken: string | null | undefined, ip: string, id: unknown, deps: Omit<SavedRunsRouteDeps, "allowedOrigins">): Promise<DeleteSavedRunOutcome> {
+  if (!deps.ipLimiter.allow(ip)) return { status: 429, error: "rate_limited" };
+  const token = guestTokenSchema.safeParse(cookieToken);
+  if (!token.success || typeof id !== "string") return { status: 200, body: { deleted: false } };
+  try {
+    const account = await deps.accounts.findByTokenHash(hashGuestToken(token.data));
+    if (account === null) return { status: 200, body: { deleted: false } };
+    return { status: 200, body: { deleted: await deps.saves.removeForAccount(id, account.id) } };
+  } catch {
+    return { status: 503, error: "save_unavailable" };
+  }
+}
+
+type Ctx = Parameters<Parameters<typeof createEndpoint<string, { method: "POST" }, unknown>>[2]>[0];
+
+/** Origin check, no-store, the caller's IP, token and body: the same for both routes. */
+function caller(ctx: Ctx, allowedOrigins: readonly string[]): { ip: string; token: string | undefined; body: Record<string, unknown> } {
+  const headers = ctx.request?.headers ?? (ctx.headers ? new Headers(ctx.headers) : undefined);
+  const origin = headers?.get("origin");
+  if (origin && !originAllowed(origin, allowedOrigins)) {
+    log.warn({ origin }, "account_origin_refused");
+    throw ctx.error(403, { message: "forbidden" });
+  }
+  ctx.setHeader("cache-control", "no-store");
+  // Review L: the rate key is the IP Colyseus already resolved (X-Real-IP from Caddy), never a client-set header.
+  const ip = (ctx as { ip?: string }).ip ?? headers?.get("x-real-ip")?.trim() ?? "unknown";
+  const body = (ctx.body ?? {}) as Record<string, unknown>;
+  return { ip, body, token: ctx.getCookie(GUEST_COOKIE) ?? (typeof body.deviceToken === "string" ? body.deviceToken : undefined) };
+}
+
 export function createSavedRunsRoute(deps: SavedRunsRouteDeps) {
   return createEndpoint(SAVED_RUNS_PATH, { method: "POST" }, async (ctx) => {
-    const headers = ctx.request?.headers ?? (ctx.headers ? new Headers(ctx.headers) : undefined);
-    const origin = headers?.get("origin");
-    if (origin && !originAllowed(origin, deps.allowedOrigins)) {
-      log.warn({ origin }, "account_origin_refused");
-      throw ctx.error(403, { message: "forbidden" });
-    }
-    ctx.setHeader("cache-control", "no-store");
-    // Review L: the rate key is the IP Colyseus already resolved (X-Real-IP from Caddy), never a client-set header.
-    const ip = (ctx as { ip?: string }).ip ?? headers?.get("x-real-ip")?.trim() ?? "unknown";
-    const body = (ctx.body ?? {}) as { deviceToken?: unknown };
-    const cookie = ctx.getCookie(GUEST_COOKIE);
-    const out = await listSavedRuns(cookie ?? (typeof body.deviceToken === "string" ? body.deviceToken : undefined), ip, deps);
+    const { ip, token } = caller(ctx as unknown as Ctx, deps.allowedOrigins);
+    const out = await listSavedRuns(token, ip, deps);
+    if (out.status !== 200) throw ctx.error(out.status, { message: out.error });
+    return out.body;
+  });
+}
+
+/** Story 11.7: `POST /saved-runs/delete` `{ id, deviceToken? }`, authenticated like the list. */
+export function createDeleteSavedRunRoute(deps: SavedRunsRouteDeps) {
+  return createEndpoint(`${SAVED_RUNS_PATH}/delete`, { method: "POST" }, async (ctx) => {
+    const { ip, token, body } = caller(ctx as unknown as Ctx, deps.allowedOrigins);
+    const out = await deleteSavedRun(token, ip, body.id, deps);
     if (out.status !== 200) throw ctx.error(out.status, { message: out.error });
     return out.body;
   });

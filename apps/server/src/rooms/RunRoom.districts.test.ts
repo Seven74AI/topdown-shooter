@@ -65,11 +65,11 @@ describe("Story 7.7: the lobby district picker (server)", () => {
     const resets = quiet(host);
     await host.waitForInitialState();
     const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b01));
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b101));
     const vet = await colyseus.sdk.joinById<RunStateView>(host.roomId, options("join", "Vet", await newAccount(["district_2"])));
     quiet(vet);
     await vet.waitForInitialState();
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b11));
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b111));
     // R5: in v1 District 2 is "coming soon": the host's pick is refused (logged), Downtown stays
     const info = vi.spyOn(room.log, "info");
     host.send(C2S.LOBBY_DISTRICT, { id: "district_2" });
@@ -79,7 +79,7 @@ describe("Story 7.7: the lobby district picker (server)", () => {
     room.state.district = "district_2";
     await vet.leave();
     await vi.waitFor(() => expect(room.state.district).toBe("downtown"));
-    expect(room.state.districtsOpen).toBe(0b01);
+    expect(room.state.districtsOpen).toBe(0b101);
     await vi.waitFor(() => expect(resets).toEqual(["district_2"]));
   });
 
@@ -91,7 +91,7 @@ describe("Story 7.7: the lobby district picker (server)", () => {
     quiet(guest);
     await guest.waitForInitialState();
     const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b11));
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b111));
     const info = vi.spyOn(room.log, "info");
     guest.send(C2S.LOBBY_DISTRICT, { id: "downtown" });
     await vi.waitFor(() => expect(info).toHaveBeenCalledWith(expect.objectContaining({ reason: "not_host" }), "district_pick_refused"));
@@ -118,7 +118,7 @@ describe("Story 7.7: the lobby district picker (server)", () => {
     quiet(vet);
     await vet.waitForInitialState();
     const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b11));
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b111));
     room.state.district = "district_2"; // as a playable progression's pick would set it
     for (const c of [host, vet]) c.send(C2S.LOBBY_SET_READY, { ready: true });
     await vi.waitFor(() => expect([...room.members.values()].every((m) => room.state.players.get(m.playerId)?.ready)).toBe(true));
@@ -133,12 +133,12 @@ describe("Story 7.7: the lobby district picker (server)", () => {
     await vi.waitFor(() => expect(room.state.phase).toBe("lobby"));
     await vi.waitFor(() => expect(resets).toEqual(["district_2"]));
     expect(room.state.district).toBe("downtown");
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b01));
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b101));
     // this run's grant (written by the bank) shows in the next lobby: the host now has District 2
     await setProgressListsForTest(database, hostAcct, ["district_2"], []);
     room.state.phase = "results";
     host.send(C2S.LOBBY_RETURN, {});
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b11));
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b111));
   });
 });
 
@@ -153,7 +153,7 @@ describe("review round 2 L2: a remembered seat that comes back keeps its distric
     quiet(vet);
     await vet.waitForInitialState();
     const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b11));
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b111));
     room.state.district = "district_2"; // as a playable progression's pick would set it
     for (const c of [host, vet]) c.send(C2S.LOBBY_SET_READY, { ready: true });
     await vi.waitFor(() => expect([...room.members.values()].every((m) => room.state.players.get(m.playerId)?.ready)).toBe(true));
@@ -174,7 +174,7 @@ describe("review round 2 L2: a remembered seat that comes back keeps its distric
     await new Promise((r) => setTimeout(r, 150));
     expect(resets).toEqual([]);
     expect(room.state.district).toBe("district_2");
-    expect(room.state.districtsOpen).toBe(0b11);
+    expect(room.state.districtsOpen).toBe(0b111);
   });
 });
 
@@ -201,7 +201,7 @@ describe("Stories 7.10 + 7.11 / 7.12: lobby.set_look wears the account's owned p
     quiet(host);
     await host.waitForInitialState();
     const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b01)); // progress loaded
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b101)); // progress loaded
     const worn = encodeLook({ ...DEFAULT_LOOK, head: "riot", pack: "cat" });
     host.send(C2S.LOBBY_SET_LOOK, { look: worn });
     await vi.waitFor(() => expect(room.state.players.get("p0")?.look).toBe(worn));
@@ -249,7 +249,7 @@ describe("Story 7.13 (W6): a look worn from Results reaches the lobby card with 
     host.onMessage("*", () => {});
     await host.waitForInitialState();
     const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b01)); // the join's progress load is done (owns nothing)
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b101)); // the join's progress load is done (owns nothing)
     host.send(C2S.LOBBY_SET_READY, { ready: true });
     await vi.waitFor(() => expect(room.state.players.get("p0")?.ready).toBe(true));
     host.send(C2S.RUN_START, {});
@@ -279,7 +279,7 @@ describe("Story 7.13 (W6): a look worn from Results reaches the lobby card with 
     host.onMessage("*", () => {});
     await host.waitForInitialState();
     const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b01));
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b101));
     expect(room.state.players.get("p0")?.look).toBe(encodeLook(DEFAULT_LOOK));
     host.send(C2S.LOBBY_SET_READY, { ready: true });
     await vi.waitFor(() => expect(room.state.players.get("p0")?.ready).toBe(true));
@@ -290,7 +290,7 @@ describe("Story 7.13 (W6): a look worn from Results reaches the lobby card with 
     await vi.waitFor(() => expect(room.state.phase).toBe("results"));
     await setProgressListsForTest(database, acct, ["district_2"], ["head:riot"]);
     host.send(C2S.LOBBY_RETURN, {});
-    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b11)); // the reload landed
+    await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b111)); // the reload landed
     expect(room.state.players.get("p0")?.look).toBe(encodeLook(DEFAULT_LOOK)); // 7.12 M3 unchanged: relook false
   });
 });
@@ -313,7 +313,7 @@ describe("review L9 (7.11 M-F6): milestone parts are cosmetic only", () => {
       host.onMessage("*", () => {});
       await host.waitForInitialState();
       const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
-      await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b01)); // progress loaded (the look re-checked)
+      await vi.waitFor(() => expect(room.state.districtsOpen).toBe(0b101)); // progress loaded (the look re-checked)
       host.send(C2S.LOBBY_SET_READY, { ready: true });
       await vi.waitFor(() => expect(room.state.players.get("p0")?.ready).toBe(true));
       host.send(C2S.RUN_START, {});

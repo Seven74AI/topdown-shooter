@@ -1,3 +1,4 @@
+import { MAX_ATLAS_PX } from "./atlasLayout";
 import { CULL_MARGIN_PX, baseKey, drawBase, drawOverlay, type Bounds, type CityScene } from "./drawCity";
 import { MAP_PX_PER_M } from "./dressing";
 import { downtownBase, downtownBaseKey, downtownOverlay, takeApplies } from "./downtownTake";
@@ -134,3 +135,19 @@ export function* compositeSteps(
   }
   g.globalCompositeOperation = "source-over";
 }
+
+/**
+ * Bake density clamp (device px per metre, D2). Review perf: at most what fits the whole map in ONE
+ * ≤ 2048 px tile (Downtown 48 m → 42 px/m, 2016 × 1344): phones (zoom ≈ 70) looked the same as at
+ * 64 px/m in a DPR-2 side-by-side, at half the memory and bake time.
+ */
+const BAKE_MIN_PX_PER_M = 32;
+const BAKE_MAX_PX_PER_M = 64;
+/**
+ * The bake density (px per metre): the zoom's, within what one 2048² texture holds. Story 11.6: a generated city is too
+ * big for that at a sharp density, so it is cut into tiles (`tileRects`) at the least density the look allows (32).
+ */
+export const bakeDensity = (widthM: number, heightM: number, zoomPxPerM: number): number => {
+  const oneTile = Math.floor(MAX_ATLAS_PX / Math.max(widthM, heightM));
+  return Math.round(Math.min(BAKE_MAX_PX_PER_M, Math.max(BAKE_MIN_PX_PER_M, Math.min(oneTile, Math.max(BAKE_MIN_PX_PER_M, zoomPxPerM)))));
+};

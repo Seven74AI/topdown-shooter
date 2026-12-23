@@ -5,5 +5,5 @@
     "types": ["node"]
   },
   "include": ["tools", "vitest.config.ts"],
-  "exclude": ["tools/art/fx/fixture"]
+  "exclude": ["tools/art/fx/fixture", "tools/art/cityPixels.entry.ts"]
 }

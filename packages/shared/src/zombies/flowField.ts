@@ -1,3 +1,4 @@
+import { districtRules } from "../config/districtRules";
 import { FLOW_CELL_M } from "../config/constants";
 import { bossBodyOn } from "../boss/bossState";
 import { ticksFor } from "../core/time";
@@ -1066,7 +1067,7 @@ export function updatePathing(world: World): void {
   const pathing = world.pathing;
   const { nav, chase, flank, wide, wideChase } = pathing;
   if (nav.version !== world.buildings.wallVersion) rasterizeBuildings(nav, world);
-  const budget = world.balance.zombies.pathing.rebuildCellsPerTick;
+  const budget = districtRules(world).rebuildCellsPerTick ?? world.balance.zombies.pathing.rebuildCellsPerTick; // Story 11.5: per district
   const flankOn = flankerAlive(world);
   const wideOn = wideBodyAlive(world); // Story 5.7
   if (wideOn && wide.version !== world.buildings.wallVersion) rasterizeBuildings(wide, world);

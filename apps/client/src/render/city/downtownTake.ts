@@ -37,9 +37,10 @@
  *   front is the lit sign band along the roof's street edge, inside the footprint. BD-B: the street face drawn as
  *   from the barricades' raised camera, inside the footprint (only south faces can show: see the page).
  */
-import { DOWNTOWN_MAP, shopfrontsOf, type CoverObject, type DistrictMap, type MapBox, type VisualProp } from "@topdown/shared";
-import { drawOverlay, mulberry, rng, type Bounds, type CityScene } from "./drawCity";
-import { DOWNTOWN_DRESSING, MAP_PX_PER_M, type Dressing } from "./dressing";
+import type { CoverObject, DistrictMap, MapBox, VisualProp } from "@topdown/shared";
+import { drawFrame, drawOverlay, mulberry, rng, type Bounds, type CityScene } from "./drawCity";
+import { MAP_PX_PER_M, type Dressing } from "./dressing";
+import { crackPath, takeLookOf, type TakeFront, type TakeLook } from "./takeLook";
 import { GROUND, LIGHT_DIR, ROOFS, shadowLenPx } from "./palette";
 import { PROP_PUMP, type AtlasCanvas } from "./spriteAtlas";
 import { ROOF_KIND, pfbm, roofKey, TILE_PPM, type Tile } from "./cityMaterials";
@@ -52,7 +53,6 @@ interface Region {
   w: number;
   h: number;
 }
-const MAP = DOWNTOWN_MAP;
 
 /** The material tiles the bake lays as patterns (the atlas's pictures, or code-made ones in tests and the tool). */
 export interface MaterialTiles {
@@ -77,6 +77,9 @@ interface TakeState {
   map: DistrictMap;
 }
 let S: TakeState;
+/** Story 11.6: the look of the map being drawn and its dressing (Downtown's, or a generated city's). */
+let L: TakeLook;
+let D: Dressing;
 /** The picks: BD-A (strictly top-down buildings), VG-A (weeds from stage 1). */
 interface TakeOpts {
   bd: "A";
@@ -85,12 +88,13 @@ interface TakeOpts {
 const DEFAULT_OPTS: TakeOpts = { bd: "A", vg: "A" };
 
 const P = MAP_PX_PER_M;
-const D: Dressing = DOWNTOWN_DRESSING;
 const TAU = Math.PI * 2;
 /** Cracks drawn per bake step (review M3: the stage bake runs in slices). */
 const CRACKS_PER_STEP = 3;
 /** Soft blobs (oil drips, CO3 ash) drawn per bake step, and the asphalt fill's band height (m). */
 const BLOBS_PER_STEP = 60;
+/** No crack runs further than this from its first point (m). */
+const CRACK_REACH_M = 9;
 const FILL_BAND_M = 6;
 let PX = 1 / 64; // one device pixel in metres (set per render)
 
@@ -125,8 +129,10 @@ const T = {
   lot: (g: G) => pat(g, "lot", GROUND.lot),
   sidewalk: (g: G) => pat(g, "sidewalk", GROUND.sidewalk),
   forecourt: (g: G) => pat(g, "forecourt", GROUND.forecourt),
-  roof: (g: G, name: string) => pat(g, roofKey(name), ROOFS[name] ?? "#7e7b75"),
+  roof: (g: G, name: string) => pat(g, roofKey(roofOf(name)), ROOFS[roofOf(name)] ?? "#7e7b75"),
 };
+/** The Downtown building whose approved deck and colour a building wears (its own name in Downtown). */
+const roofOf = (name: string): string => D.roofLike?.[name] ?? name;
 const boxOf = (b: MapBox): { x: number; y: number; w: number; h: number; name: string } => ({ x: b.minX, y: b.minY, w: b.maxX - b.minX, h: b.maxY - b.minY, name: b.name });
 const rgba = (r: number, g: number, b: number, a: number): string => `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
 function softBlob(g: G, x: number, y: number, rx: number, ry: number, col: string, a: number, rot = 0): void {
@@ -241,104 +247,14 @@ function crack(g: G, pts: readonly number[], w0: number, opts: { sealed?: boolea
     }
   }
 }
-/** A crack polyline from a start, wandering with straight runs and sharp kinks (GD style). */
-function crackPath(R: () => number, x: number, y: number, ang: number, len: number, step = 0.12): number[] {
-  const pts = [x, y];
-  let a = ang;
-  for (let t = 0; t < len; t += step) {
-    a += (R() - 0.5) * 0.3 + (R() < 0.08 ? (R() - 0.5) * 1.2 : 0);
-    x += Math.cos(a) * step;
-    y += Math.sin(a) * step;
-    pts.push(x, y);
-  }
-  return pts;
-}
-
-/* ------------------------------------------------------------------------------------------------ the run's plan */
-interface Plan {
-  cracks: { pts: number[]; w: number; road: boolean }[];
-  potholes: { x: number; y: number; r: number; seed: number }[];
-  patches: { x: number; y: number; w: number; h: number }[];
-}
-let planCache: Plan | null = null;
-/**
- * The cracks, potholes and patches of the street, decided once from fixed seeds (a crack is the same crack at every
- * stage; it only opens). Along the wheel paths and the centre joint (longitudinal), across lanes (transverse), and a
- * few on the sidewalks' slab corners.
- */
-function plan(): Plan {
-  if (planCache) return planCache;
-  const R = rng("dt_a_cracks");
-  const cracks: Plan["cracks"] = [];
-  // main street (y 12–20): wheel paths y 13.2, 14.8, 17.2, 18.8; centre joint y 16
-  for (const wy of [13.2, 14.8, 16, 17.2, 18.8]) {
-    for (let x = 0.5; x < 47; ) {
-      const len = 1.2 + R() * 3.2;
-      if (R() < 0.55) cracks.push({ pts: crackPath(R, x, wy + (R() - 0.5) * 0.2, (R() - 0.5) * 0.15, len, 0.14), w: 0.012 + R() * 0.01, road: true });
-      x += len + 0.8 + R() * 3;
-    }
-  }
-  // cross street (x 20–28): wheel paths x 21.2, 22.8, 25.2, 26.8; centre x 24
-  for (const wx of [21.2, 22.8, 24, 25.2, 26.8]) {
-    for (let y = 0.5; y < 31.5; ) {
-      const len = 1.2 + R() * 3;
-      if ((y < 10.5 || y > 21.5) && R() < 0.55) cracks.push({ pts: crackPath(R, wx + (R() - 0.5) * 0.2, y, Math.PI / 2 + (R() - 0.5) * 0.15, len, 0.14), w: 0.012 + R() * 0.01, road: true });
-      y += len + 0.8 + R() * 3;
-    }
-  }
-  // transverse cracks every 5–9 m, curb to curb (they start at a gutter: water)
-  for (let x = 2; x < 47; x += 5 + R() * 4) if (x < 18.5 || x > 29.5) cracks.push({ pts: crackPath(R, x, 12.2, Math.PI / 2 + (R() - 0.5) * 0.3, 2.5 + R() * 5.2, 0.15), w: 0.01 + R() * 0.012, road: true });
-  for (let y = 2; y < 31; y += 5 + R() * 4) if (y < 10 || y > 22) cracks.push({ pts: crackPath(R, 20.2, y, (R() - 0.5) * 0.3, 2.5 + R() * 5.2, 0.15), w: 0.01 + R() * 0.012, road: true });
-  // sidewalk slab corners
-  for (const s of DOWNTOWN_MAP.stages[0] ?? []) {
-    if (s.kind !== "sidewalk") continue;
-    const n = Math.round(((s.maxX - s.minX) * (s.maxY - s.minY)) / 9);
-    for (let i = 0; i < n; i++) {
-      const cx = Math.floor(s.minX + R() * (s.maxX - s.minX)) + (R() < 0.5 ? 0 : 1);
-      const cy = Math.floor(s.minY + R() * (s.maxY - s.minY)) + (R() < 0.5 ? 0 : 1);
-      if (cx <= s.minX || cx >= s.maxX || cy <= s.minY || cy >= s.maxY) continue;
-      cracks.push({ pts: crackPath(R, cx, cy, R() * TAU, 0.35 + R() * 0.5, 0.07), w: 0.006, road: false });
-    }
-  }
-  // potholes where a gutter meets a crack / a wheel path (old, small; water fills them at Breakdown)
-  const potholes: Plan["potholes"] = [
-    { x: 6.8, y: 12.55, r: 0.28, seed: 1 },
-    { x: 16.4, y: 19.45, r: 0.34, seed: 2 },
-    { x: 33.5, y: 19.4, r: 0.26, seed: 3 },
-    { x: 44.6, y: 12.6, r: 0.3, seed: 4 },
-    { x: 20.6, y: 25.4, r: 0.26, seed: 5 },
-    { x: 27.4, y: 6.4, r: 0.3, seed: 6 },
-    { x: 22.8, y: 14.6, r: 0.22, seed: 7 },
-    { x: 11.6, y: 14.8, r: 0.2, seed: 8 },
-  ];
-  const patches: Plan["patches"] = [
-    { x: 3.2, y: 15.2, w: 2.6, h: 1.1 },
-    { x: 23.4, y: 23.5, w: 1.2, h: 4.2 },
-    { x: 37.5, y: 12.4, w: 1.4, h: 3.4 },
-    { x: 13.5, y: 18.6, w: 3.4, h: 1.0 },
-    { x: 20.8, y: 3.2, w: 2.2, h: 2.2 },
-  ];
-  planCache = { cracks, potholes, patches };
-  return planCache;
-}
-
-/** When each shop front's glass breaks: the stage its window spawn opens (map `spawns`, Story 4.3). */
-export const GLASS_BREAK: Readonly<Record<string, { stage: number; x: number }>> = {
-  shopfront_corner_shop: { stage: 2, x: 4 },
-  shopfront_diner: { stage: 2, x: 3.5 },
-  shopfront_offices: { stage: 2, x: 34 },
-  shopfront_gas_kiosk: { stage: 3, x: 44.5 },
-  shopfront_apartments: { stage: 3, x: 14.5 },
-};
-
 /* ------------------------------------------------------------------------------------------------ ground */
 /** The ground, as resumable steps (review M3: the stage bake runs in slices; a step is one element or a few cracks). */
 function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, void> {
-  const pl = plan();
+  const pl = L.plan;
   const x0 = Math.max(0, r.x0 - 2);
   const y0 = Math.max(0, r.y0 - 2);
-  const x1 = Math.min(MAP.widthM, r.x0 + r.w + 2);
-  const y1 = Math.min(MAP.heightM, r.y0 + r.h + 2);
+  const x1 = Math.min(L.map.widthM, r.x0 + r.w + 2);
+  const y1 = Math.min(L.map.heightM, r.y0 + r.h + 2);
   // "asphalt": the fill in bands (review M3: one band per step), then the patches, polish and oil
   for (let by = y0; by < y1; by += FILL_BAND_M) {
     g.fillStyle = T.asphalt(g);
@@ -359,42 +275,28 @@ function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, voi
     }
     // wheel-path polish (lighter) and the oil line down each lane's middle
     const wet = stage >= 3;
-    for (const wy of [13.2, 14.8, 17.2, 18.8]) {
-      for (const [a, b] of [
-        [0, 20],
-        [28, 48],
-      ] as const) {
-        const gr = g.createLinearGradient(0, wy - 0.4, 0, wy + 0.4);
-        gr.addColorStop(0, "rgba(150,150,150,0)");
-        gr.addColorStop(0.5, wet ? "rgba(160,175,200,0.07)" : "rgba(150,150,150,0.045)");
-        gr.addColorStop(1, "rgba(150,150,150,0)");
-        g.fillStyle = gr;
-        g.fillRect(a, wy - 0.4, b - a, 0.8);
-      }
-    }
-    for (const wx of [21.2, 22.8, 25.2, 26.8]) {
-      const gr = g.createLinearGradient(wx - 0.4, 0, wx + 0.4, 0);
+    for (const p of L.polish) {
+      const h = p.axis === "h";
+      const gr = h ? g.createLinearGradient(0, p.at - 0.4, 0, p.at + 0.4) : g.createLinearGradient(p.at - 0.4, 0, p.at + 0.4, 0);
       gr.addColorStop(0, "rgba(150,150,150,0)");
       gr.addColorStop(0.5, wet ? "rgba(160,175,200,0.07)" : "rgba(150,150,150,0.045)");
       gr.addColorStop(1, "rgba(150,150,150,0)");
       g.fillStyle = gr;
-      g.fillRect(wx - 0.4, 0, 0.8, 32);
+      if (h) g.fillRect(p.a, p.at - 0.4, p.b - p.a, 0.8);
+      else g.fillRect(p.at - 0.4, p.a, 0.8, p.b - p.a);
     }
   }
   yield;
+  // Story 11.6 review L1: a city's tiles draw only what lies near them (Downtown is one tile: everything)
+  const near = (x: number, y: number, m: number): boolean => x > r.x0 - m && x < r.x0 + r.w + m && y > r.y0 - m && y < r.y0 + r.h + m;
   const Ro = rng("dt_a_oil");
   let blobs = 0;
-  for (const ly of [14, 18])
-    for (let x = 0.5; x < 47.5; x += 0.3 + Ro() * 0.9)
-      if (x < 19.5 || x > 28.5) {
-        softBlob(g, x, ly + (Ro() - 0.5) * 0.25, 0.1 + Ro() * 0.18, 0.06 + Ro() * 0.08, "4,4,6", 0.35 * Ro(), Ro());
-        if (++blobs % BLOBS_PER_STEP === 0) yield;
-      }
-  for (const lx of [22, 26])
-    for (let y = 0.5; y < 31.5; y += 0.3 + Ro() * 0.9)
-      if (y < 10 || y > 22) {
-        softBlob(g, lx + (Ro() - 0.5) * 0.25, y, 0.06 + Ro() * 0.08, 0.1 + Ro() * 0.18, "4,4,6", 0.35 * Ro(), Ro());
-        if (++blobs % BLOBS_PER_STEP === 0) yield;
+  for (const o of L.oil)
+    for (let t = o.a; t < o.b; t += 0.3 + Ro() * 0.9)
+      if (t < o.skip[0] || t > o.skip[1]) {
+        if (o.axis === "h") softBlob(g, t, o.at + (Ro() - 0.5) * 0.25, 0.1 + Ro() * 0.18, 0.06 + Ro() * 0.08, "4,4,6", 0.35 * Ro(), Ro());
+        else softBlob(g, o.at + (Ro() - 0.5) * 0.25, t, 0.06 + Ro() * 0.08, 0.1 + Ro() * 0.18, "4,4,6", 0.35 * Ro(), Ro());
+        if (near(o.axis === "h" ? t : o.at, o.axis === "h" ? o.at : t, 1) && ++blobs % BLOBS_PER_STEP === 0) yield;
       }
   yield;
   el(g, "alley", () => {
@@ -406,7 +308,8 @@ function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, voi
       g.fillStyle = T.alley(g);
       g.fillRect(x, y, w, h);
       // centre V-channel: where the alley's water runs; grime and a wet streak along it
-      const gr = g.createLinearGradient(x, 0, x + w, 0);
+      const flat = w > h; // it runs along x (generated cities)
+      const gr = flat ? g.createLinearGradient(0, y, 0, y + h) : g.createLinearGradient(x, 0, x + w, 0);
       gr.addColorStop(0, "rgba(0,0,0,0.35)");
       gr.addColorStop(0.12, "rgba(0,0,0,0)");
       gr.addColorStop(0.42, "rgba(0,0,0,0)");
@@ -416,7 +319,10 @@ function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, voi
       gr.addColorStop(1, "rgba(0,0,0,0.35)");
       g.fillStyle = gr;
       g.fillRect(x, y, w, h);
-      if (stage >= 3) for (let k = 0; k < h; k += 0.7) softBlob(g, x + w / 2, y + k, 0.18, 0.4, "120,140,170", 0.06, 0);
+      if (stage >= 3) {
+        if (flat) for (let k = 0; k < w; k += 0.7) softBlob(g, x + k, y + h / 2, 0.4, 0.18, "120,140,170", 0.06, 0);
+        else for (let k = 0; k < h; k += 0.7) softBlob(g, x + w / 2, y + k, 0.18, 0.4, "120,140,170", 0.06, 0);
+      }
     }
   });
   yield;
@@ -425,7 +331,7 @@ function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, voi
   el(g, "forecourt", () => fore(g, stage));
   yield;
   el(g, "sidewalk", () => {
-    for (const s of DOWNTOWN_MAP.stages[0] ?? []) {
+    for (const s of L.map.stages[0] ?? []) {
       if (s.kind !== "sidewalk") continue;
       const b = boxOf(s);
       g.fillStyle = T.sidewalk(g);
@@ -443,12 +349,13 @@ function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, voi
   el(g, "furniture", () => furniture(g, stage));
   yield;
   // "cracks" (in steps of CRACKS_PER_STEP)
-  for (let i = 0; i < pl.cracks.length; i++) {
-    const c = pl.cracks[i] as Plan["cracks"][number];
+  let i = 0;
+  for (const c of pl.cracks) {
+    if (!near(c.pts[0] as number, c.pts[1] as number, CRACK_REACH_M)) continue;
     const sealed = c.road && stage <= 3;
     const open = c.road ? (stage >= 4 ? 1 : 0) : stage >= 4 ? 0.5 : 0;
     crack(g, c.pts, c.w, { sealed, open, wet: stage >= 3 });
-    if (i % CRACKS_PER_STEP === CRACKS_PER_STEP - 1) yield;
+    if (i++ % CRACKS_PER_STEP === CRACKS_PER_STEP - 1) yield;
   }
   yield;
   // crown: the gutters (0.6 m along every road curb) are darker, wet from the first stage (rain 0.5): the water film
@@ -502,11 +409,10 @@ interface Edge {
   /** +1: the road is on the +x / +y side of the line */
   side: number;
 }
-let edgeCache: Edge[] | null = null;
 function curbEdges(): Edge[] {
-  if (edgeCache) return edgeCache;
-  const sw = (DOWNTOWN_MAP.stages[0] ?? []).filter((o) => o.kind === "sidewalk");
-  const blockers = [...sw, ...DOWNTOWN_MAP.solids.filter((s) => !["gas_pump_a", "gas_pump_b", "city_bus", "parking_wall"].includes(s.name))];
+  if (L.edges) return L.edges as Edge[];
+  const sw = (L.map.stages[0] ?? []).filter((o) => o.kind === "sidewalk");
+  const blockers = [...sw, ...L.map.solids.filter((s) => ![...D.pumps, ...D.walls, "city_bus"].includes(s.name))];
   const out: Edge[] = [];
   const sub = (iv: [number, number][], a: number, b: number): [number, number][] => {
     const r: [number, number][] = [];
@@ -527,7 +433,7 @@ function curbEdges(): Edge[] {
       { o: "v" as const, c: s.maxX, a: s.minY, b: s.maxY, side: 1 },
     ];
     for (const e of edges) {
-      if (e.c <= 0 || e.c >= (e.o === "h" ? MAP.heightM : MAP.widthM)) continue;
+      if (e.c <= 0 || e.c >= (e.o === "h" ? L.map.heightM : L.map.widthM)) continue;
       let iv: [number, number][] = [[e.a, e.b]];
       for (const q of blockers) {
         if (q === s) continue;
@@ -538,7 +444,7 @@ function curbEdges(): Edge[] {
       for (const [a, b] of iv) if (b - a > 0.06) out.push({ o: e.o, c: e.c, a, b, side: e.side });
     }
   }
-  edgeCache = out;
+  L.edges = out;
   return out;
 }
 
@@ -593,8 +499,11 @@ function* markingsSteps(g: G, stage: number): Generator<void, void, void> {
   const wear = (x: number, y: number): number => {
     // 0 (fresh) … 1 (worn off): wheel paths of both streets
     let w = 0;
-    for (const wy of [13.2, 14.8, 17.2, 18.8]) w = Math.max(w, 1 - Math.abs(y - wy) / 0.45);
-    for (const wx of [21.2, 22.8, 25.2, 26.8]) w = Math.max(w, 1 - Math.abs(x - wx) / 0.45);
+    for (const l of L.wear) {
+      const h = l.axis === "h";
+      const t = h ? x : y;
+      if (t >= l.a && t <= l.b) w = Math.max(w, 1 - Math.abs((h ? y : x) - l.at) / 0.45);
+    }
     return Math.max(0, w) * 0.85 + pfbm(x / 6, y / 6, 4, 77, 3) * 0.35;
   };
   const paint = (x: number, y: number, w: number, h: number, col: [number, number, number], a: number): void => {
@@ -609,7 +518,7 @@ function* markingsSteps(g: G, stage: number): Generator<void, void, void> {
       }
     }
   };
-  for (const z of DOWNTOWN_MAP.stages[0] ?? []) {
+  for (const z of L.map.stages[0] ?? []) {
     if (z.kind === "crosswalk") {
       const horiz = z.maxX - z.minX > z.maxY - z.minY;
       const L = horiz ? z.maxX - z.minX : z.maxY - z.minY;
@@ -621,38 +530,38 @@ function* markingsSteps(g: G, stage: number): Generator<void, void, void> {
     } else if (z.kind === "lane") {
       const horiz = z.maxX - z.minX > z.maxY - z.minY;
       // double yellow centre line (US): two 0.1 m lines 0.1 m apart, continuous, worn
+      const c = Math.round((horiz ? z.minY + z.maxY : z.minX + z.maxX) * 50) / 100; // the lane's middle
       if (horiz) {
-        paint(z.minX, 15.85, z.maxX - z.minX, 0.1, [190, 160, 60], 0.5);
+        paint(z.minX, c - 0.15, z.maxX - z.minX, 0.1, [190, 160, 60], 0.5);
         yield;
-        paint(z.minX, 16.05, z.maxX - z.minX, 0.1, [190, 160, 60], 0.5);
+        paint(z.minX, c + 0.05, z.maxX - z.minX, 0.1, [190, 160, 60], 0.5);
         yield;
       } else {
-        paint(23.85, z.minY, 0.1, z.maxY - z.minY, [190, 160, 60], 0.5);
+        paint(c - 0.15, z.minY, 0.1, z.maxY - z.minY, [190, 160, 60], 0.5);
         yield;
-        paint(24.05, z.minY, 0.1, z.maxY - z.minY, [190, 160, 60], 0.5);
+        paint(c + 0.05, z.minY, 0.1, z.maxY - z.minY, [190, 160, 60], 0.5);
         yield;
       }
     }
   }
   // stop bars before each crosswalk
-  // (right-hand traffic: eastbound in the south half stops at the west crosswalk, and so on)
-  paint(18.05, 16.15, 0.3, 3.7, [205, 205, 195], 0.3);
-  yield;
-  paint(29.65, 12.15, 0.3, 3.7, [205, 205, 195], 0.3);
-  yield;
-  paint(20.15, 10.05, 3.7, 0.3, [205, 205, 195], 0.3);
-  yield;
-  paint(24.15, 21.65, 3.7, 0.3, [205, 205, 195], 0.3);
-  yield;
+  for (const [x, y, w, h] of L.stopBars) {
+    paint(x, y, w, h, [205, 205, 195], 0.3);
+    yield;
+  }
   void stage;
 }
 
 function lot(g: G, stage: number): void {
-  for (const l of DOWNTOWN_MAP.stages[0] ?? []) {
+  for (const l of L.map.stages[0] ?? []) {
     if (l.kind !== "lot") continue;
     const b = boxOf(l);
     g.fillStyle = T.lot(g);
     g.fillRect(b.x, b.y, b.w, b.h);
+    if (l.name !== "parking_lot") {
+      cityLot(g, b);
+      continue;
+    }
     // bay lines every 3 m (the game's), their back line, a concrete wheel stop and an oil stain per bay
     const top = b.y + 3;
     const bottom = b.y + b.h - 1;
@@ -689,25 +598,66 @@ function lot(g: G, stage: number): void {
   }
 }
 
+/** A generated city's lot (`parking_lot_<n>`): its bays stand along the side its cars are parked at, 4 m apart. */
+function cityLot(g: G, b: { x: number; y: number; w: number; h: number; name: string }): void {
+  const no = b.name.slice("parking_lot_".length);
+  const car = L.map.cover.find((c) => c.name.startsWith(`lot_${no}_car_`));
+  const wall = L.map.solids.find((s) => s.name === `lot_wall_${no}`);
+  const box = car ?? wall;
+  if (!box) return;
+  // cars stand across their side; the low wall runs along it
+  const alongX = car ? car.maxY - car.minY > car.maxX - car.minX : box.maxX - box.minX > box.maxY - box.minY;
+  const far = car ? (alongX ? car.minY > b.y + 1 : car.minX > b.x + 1) : alongX ? box.minY < b.y + b.h / 2 : box.minX < b.x + b.w / 2;
+  const len = alongX ? b.w : b.h;
+  const depth = alongX ? b.h : b.w;
+  // drawn with u along the side and v away from it
+  const rect = (u: number, v: number, w: number, h: number): void => {
+    const vv = far ? depth - v - h : v;
+    if (alongX) g.fillRect(b.x + u, b.y + vv, w, h);
+    else g.fillRect(b.x + vv, b.y + u, h, w);
+  };
+  const R = rng(`lot_${L.map.version}_${b.name}`);
+  for (let u = 0; u <= len; u += 4) {
+    g.fillStyle = "rgba(205,205,195,0.26)";
+    rect(Math.min(u, len - 0.1), 0.1, 0.1, 4.9);
+    if (u + 4 > len) break;
+    const stain = (v: number, r: number, a: number): void => {
+      const vv = far ? depth - v : v;
+      const uu = u + 2 + (R() - 0.5) * 0.4;
+      softBlob(g, b.x + (alongX ? uu : vv), b.y + (alongX ? vv : uu), r, r * 1.2, "4,4,6", a, 0);
+    };
+    stain(1.6, 0.5, 0.5);
+    stain(3, 0.3, 0.3);
+    g.fillStyle = "rgba(0,0,0,0.5)";
+    rect(u + 1.23, 0.28, 1.6, 0.18);
+    g.fillStyle = "#5a5955";
+    rect(u + 1.2, 0.24, 1.6, 0.18);
+  }
+}
+
 function fore(g: G, stage: number): void {
-  for (const f of DOWNTOWN_MAP.stages[0] ?? []) {
+  for (const f of L.map.stages[0] ?? []) {
     if (f.kind !== "forecourt") continue;
     const b = boxOf(f);
     g.fillStyle = T.forecourt(g);
     g.fillRect(b.x, b.y, b.w, b.h);
     // fuel and oil stains round the pump island, a drain grate, worn tyre paths in and out
     const R = rng("dt_a_forecourt");
-    for (let i = 0; i < 14; i++) softBlob(g, 32 + R() * 4, 2.5 + R() * 6, 0.3 + R() * 0.6, 0.2 + R() * 0.4, "4,4,6", 0.3 + R() * 0.25, R() * 3);
-    for (let i = 0; i < 8; i++) softBlob(g, 29 + R() * 18, 1 + R() * 10.5, 0.4 + R() * 0.8, 0.3 + R() * 0.5, "6,6,8", 0.18, R() * 3);
+    const [fx, fy, fw, fh] = L.fuelStains;
+    const [dx, dy, dw, dh] = L.dirtStains;
+    for (let i = 0; i < 14; i++) softBlob(g, fx + R() * fw, fy + R() * fh, 0.3 + R() * 0.6, 0.2 + R() * 0.4, "4,4,6", 0.3 + R() * 0.25, R() * 3);
+    for (let i = 0; i < 8; i++) softBlob(g, dx + R() * dw, dy + R() * dh, 0.4 + R() * 0.8, 0.3 + R() * 0.5, "6,6,8", 0.18, R() * 3);
     // pump island kerb (a raised concrete pad under the pumps, 3 × 6.5 m)
-    g.fillStyle = "rgba(0,0,0,0.5)";
-    g.fillRect(32.05 + 0.06, 2.6 + 0.08, 3, 6.3);
-    g.fillStyle = "#353634";
-    g.fillRect(32.05, 2.6, 3, 6.3);
-    g.fillStyle = "rgba(255,255,255,0.1)";
-    g.fillRect(32.05, 2.6, 3, 0.05);
-    g.fillRect(32.05, 2.6, 0.05, 6.3);
-    if (stage >= 3) softBlob(g, 33.5, 9.6, 1.2, 0.5, "120,140,170", 0.08, 0);
+    for (const [ix, iy, iw, ih] of L.islands) {
+      g.fillStyle = "rgba(0,0,0,0.5)";
+      g.fillRect(ix + 0.06, iy + 0.08, iw, ih);
+      g.fillStyle = "#353634";
+      g.fillRect(ix, iy, iw, ih);
+      g.fillStyle = "rgba(255,255,255,0.1)";
+      g.fillRect(ix, iy, iw, 0.05);
+      g.fillRect(ix, iy, 0.05, ih);
+    }
+    if (stage >= 3) softBlob(g, L.forecourtPuddle[0], L.forecourtPuddle[1], 1.2, 0.5, "120,140,170", 0.08, 0);
   }
 }
 
@@ -887,7 +837,6 @@ function pothole(g: G, x: number, y: number, r: number, seed: number, water: boo
 }
 
 /* ------------------------------------------------------------------------------------------------ buildings */
-const HEIGHT: Readonly<Record<string, number>> = D.heightByName as Record<string, number>;
 /**
  * A box's cast shadow along the light (`castBoxShadow`'s lengths): no blur filter (costly on a whole-map bake); a soft
  * edge from three nested extrusions (umbra + two penumbra steps), then the contact line at the footprint.
@@ -997,8 +946,8 @@ function roofDrains(b: { x: number; y: number; w: number; h: number }): [number,
 }
 
 function building(g: G, b: { x: number; y: number; w: number; h: number; name: string }, stage: number, o: TakeOpts): void {
-  const kind = ROOF_KIND[b.name] ?? "membrane";
-  const col = ROOFS[b.name] ?? "#7e7b75";
+  const kind = ROOF_KIND[roofOf(b.name)] ?? "membrane";
+  const col = ROOFS[roofOf(b.name)] ?? "#7e7b75";
   const parapet = Math.min(0.32, b.w / 12);
   // the roof deck
   g.fillStyle = T.roof(g, b.name);
@@ -1369,17 +1318,29 @@ function breach(g: G, x: number, y: number, ox: number, oy: number, mat: number)
 
 /** Shop fronts (BD-A): the lit sign band along the roof's street edge, inside the footprint; broken at its stage. */
 function shopFronts(g: G, stage: number): void {
-  for (const f of shopfrontsOf(DOWNTOWN_MAP)) {
-    const br = GLASS_BREAK[f.name];
-    const broken = br && stage >= br.stage;
-    const lit = stage < 5 && !S.powerOut; // review L5: dark in a power-out too
+  for (const f of L.fronts) {
+    if (f.face === "n" || f.face === "s") {
+      shopFront(g, stage, f);
+      continue;
+    }
+    // Story 11.6: a front facing a north–south street is the same front with x and y swapped (west = north, east = south)
+    g.save();
+    g.transform(0, 1, 1, 0, 0, 0);
+    shopFront(g, stage, { ...f, face: f.face === "w" ? "n" : "s", minX: f.minY, maxX: f.maxY, minY: f.minX, maxY: f.maxX });
+    g.restore();
+  }
+}
+/** One front facing north or south. */
+function shopFront(g: G, stage: number, f: TakeFront): void {
+  {
+    const br = L.glassBreak[f.name];
+    const breaks = br ? [br, ...(br.more ?? [])].filter((k) => stage >= k.stage) : [];
+    const lit = stage < 5 && !S.powerOut && !f.dark; // review L5: dark in a power-out too
     const [col] = D.shopLight[f.name] ?? ["255,190,120", 0.5];
-    const horiz = f.face === "n" || f.face === "s";
     const lineY = f.face === "n" ? f.minY : f.maxY; // the facade line
     const inward = f.face === "n" ? -1 : 1; // toward the building
     const a = f.minX + 0.2;
     const b = f.maxX - 0.2;
-    if (!horiz) continue;
     const band = 0.42;
     const y0 = inward < 0 ? lineY - band : lineY;
     // the fascia (sign band): painted sheet metal, a lightbox strip at its street edge
@@ -1391,7 +1352,7 @@ function shopFronts(g: G, stage: number): void {
     g.fillRect(a, y0 + band - 0.03, b - a, 0.03);
     const stripY = inward < 0 ? lineY - 0.12 : lineY + 0.02;
     for (let x = a + 0.1; x < b - 0.1; x += 0.05) {
-      const dead = broken && Math.abs(x - br!.x) < 1.1;
+      const dead = breaks.some((k) => Math.abs(x - k.x) < 1.1);
       const k = dead ? 0 : lit ? (stage >= 4 ? 0.35 : stage >= 3 ? 0.75 : 1) : 0;
       g.fillStyle = k > 0 ? `rgba(${col},${0.55 * k})` : "rgba(30,30,32,0.9)";
       g.fillRect(x, stripY, 0.05, 0.1);
@@ -1399,9 +1360,8 @@ function shopFronts(g: G, stage: number): void {
     // mullions every 1.5 m (the glass wall's frames seen end-on along the facade line)
     g.fillStyle = "rgba(10,10,12,0.9)";
     for (let x = a; x <= b; x += 1.5) g.fillRect(x - 0.03, stripY - 0.02, 0.06, 0.14);
-    if (broken) {
+    for (const { x: bx } of breaks) {
       // the broken bay: the lightbox torn, hanging, the glass outside on the sidewalk
-      const bx = br!.x;
       g.fillStyle = "#0a0a0a";
       g.fillRect(bx - 1.1, stripY - 0.03, 2.2, 0.16);
       g.save();
@@ -1464,7 +1424,7 @@ function vegetation(g: G, stage: number, o: TakeOpts): void {
   const R = rng("dt_a_weeds_" + o.vg);
   const wet = stage >= 3;
   // in the open cracks (only where the crack is open, or old enough in VG-A: the lot and gutters)
-  const pl = plan();
+  const pl = L.plan;
   for (const c of pl.cracks) {
     if (R() > k * (c.road ? 0.6 : 0.9)) continue;
     const i = (((R() * (c.pts.length / 2)) | 0) * 2) % c.pts.length;
@@ -1484,9 +1444,9 @@ function vegetation(g: G, stage: number, o: TakeOpts): void {
     const n = Math.round(14 * k);
     for (let i = 0; i < n; i++) weed(g, ax / P + (R() < 0.5 ? 0.15 : aw / P - 0.15) + (R() - 0.5) * 0.1, ay / P + R() * (ah / P), 0.18 + R() * 0.25, (R() * 1e6) | 0, wet);
   }
-  for (let i = 0; i < 18 * k; i++) weed(g, 10.6 + R() * 9.2, 22.15 + R() * 0.3, 0.16 + R() * 0.2, (R() * 1e6) | 0, wet);
+  for (const [wx, ww, wy] of L.lotWeeds) for (let i = 0; i < 18 * k; i++) weed(g, wx + R() * ww, wy + R() * 0.3, 0.16 + R() * 0.2, (R() * 1e6) | 0, wet);
   // sidewalk joints
-  for (const s of DOWNTOWN_MAP.stages[0] ?? []) {
+  for (const s of L.map.stages[0] ?? []) {
     if (s.kind !== "sidewalk") continue;
     const n = Math.round(((s.maxX - s.minX) * (s.maxY - s.minY) * k) / 5);
     for (let i = 0; i < n; i++) weed(g, Math.round(s.minX + R() * (s.maxX - s.minX)), s.minY + R() * (s.maxY - s.minY), 0.1 + R() * 0.12, (R() * 1e6) | 0, wet);
@@ -1659,7 +1619,7 @@ function sootRunoff(g: G, stage: number, burnt: readonly string[]): void {
     const cx = (c.minX + c.maxX) / 2;
     const cy = (c.minY + c.maxY) / 2;
     // runoff: toward the nearest road gutter (the crown), dark streaks a couple of metres long
-    const toY = cy < 16 ? -1 : 1;
+    const toY = cy < L.map.heightM / 2 ? -1 : 1;
     for (let i = 0; i < 6; i++) softBlob(g, cx - 1.6 + i * 0.6, cy + toY * (1.4 + (i % 2) * 0.3), 0.4, 0.9, "6,5,4", 0.22, 0);
   }
 }
@@ -1670,7 +1630,7 @@ function lampHeads(g: G, stage: number, powerOut: boolean, fallenAt: [number, nu
     const x = lx / P;
     const y = ly / P;
     if (fallenAt && Math.hypot(fallenAt[0] - x, fallenAt[1] - y) < 0.9) return;
-    const toRoad = ly > 300 && ly < 512 ? [0, 1] : ly > 512 && ly < 700 ? [0, -1] : lx < (MAP.widthM * P) / 2 ? [1, 0] : [-1, 0];
+    const toRoad = D.lampDirs?.[i] ?? (ly > 300 && ly < 512 ? [0, 1] : ly > 512 && ly < 700 ? [0, -1] : lx < (L.map.widthM * P) / 2 ? [1, 0] : [-1, 0]);
     const [tx, ty] = toRoad as [number, number];
     // pole foot on the sidewalk (0.5 m behind the head), arm, cobra head
     const px = x - tx * 0.55;
@@ -1715,7 +1675,7 @@ function lampHeads(g: G, stage: number, powerOut: boolean, fallenAt: [number, nu
   void stage;
 }
 function canopy(g: G, stage: number, powerOut: boolean): void {
-  const c = (DOWNTOWN_MAP.stages[0] ?? []).find((o) => o.kind === "canopy");
+  const c = (L.map.stages[0] ?? []).find((o) => o.kind === "canopy");
   if (!c) return;
   const b = boxOf(c);
   // an overhead steel canopy, walkable under: a see-through deck (the pumps show), its fascia, the lights under it
@@ -1802,13 +1762,15 @@ export function resetTakeCache(): void {
   S = undefined as unknown as TakeState; // set again by the next bake's `setState`
 }
 
-/** Whether a scene is drawn by the take: Downtown, with the material tiles in. */
+/** Whether a scene is drawn by the take: Downtown or a generated city (Story 11.6), with the material tiles in. */
 export function takeApplies(cs: CityScene): boolean {
-  return cs.map.name === DOWNTOWN_MAP.name && !!cs.materials;
+  return !!cs.materials && takeLookOf(cs.map) !== null;
 }
 
 function setState(cs: CityScene, s: number): void {
   PX = 1 / (s * P);
+  L = takeLookOf(cs.map) as TakeLook;
+  D = L.dressing;
   S = {
     stage: cs.stage,
     cover: cs.cover,
@@ -1874,20 +1836,25 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
     }),
   );
   yield;
+  setState(cs, s);
   // buildings: shadows first (all), then roofs
-  const buildings = cs.walls.filter((w) => HEIGHT[w.name] !== undefined && !NOT_BUILDINGS.includes(w.name));
-  const pw = cs.walls.find((w) => w.name === "parking_wall");
+  // (a wall with a height in the dressing that is not a pump, the bus or a low wall)
+  const heights = D.heightByName;
+  const notBuildings = [...D.pumps, ...D.walls, "city_bus", "bus_hull"];
+  const buildings = cs.walls.filter((w) => heights[w.name] !== undefined && !notBuildings.includes(w.name));
+  const lowWalls = cs.walls.filter((w) => L.dressing.walls.includes(w.name));
   step(() => {
-    for (const w of buildings) buildingShadow(g, boxOf(w), HEIGHT[w.name] ?? 8, 0.55);
-    if (pw) buildingShadow(g, boxOf(pw), 1.1, 0.6);
+    for (const w of buildings) buildingShadow(g, boxOf(w), heights[w.name] ?? 8, 0.55);
+    for (const w of lowWalls) buildingShadow(g, boxOf(w), 1.1, 0.6);
   });
   yield;
   for (const w of buildings) {
+    if (w.maxX < r.x0 - 1 || w.minX > r.x0 + r.w + 1 || w.maxY < r.y0 - 1 || w.minY > r.y0 + r.h + 1) continue;
     step(() => el(g, "roofs", () => building(g, boxOf(w), stage, o)));
     yield;
   }
   step(() => {
-    if (pw) parkingWall(g, boxOf(pw), stage);
+    for (const w of lowWalls) parkingWall(g, boxOf(w), stage);
     pumps(g);
     el(g, "roofs", () => {
       if (stage >= 4) for (const rr of D.ruinedRoofs) if (rr.stage <= stage) cavedRoof(g, rr.poly, rr.seed, stage);
@@ -1899,17 +1866,24 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
   step(() =>
     el(g, "decay props", () => {
       if (stage < 4) return;
-      for (const sp of MAP.spawnPoints) {
+      for (const sp of L.map.spawnPoints) {
         if (sp.kind !== "breach" || sp.minStage > stage) continue;
-        const out = sp.jitterAxis === "x" ? ([0, 1] as const) : ([-1, 0] as const);
+        const out = L.breachOut(sp);
         breach(g, sp.x, sp.y, out[0], out[1], S.ruinsLook);
       }
       // the rubble boxes (9.14 keeps their art) hit the street: impacts round each pile / the alley's street end
       for (const w of S.walls) if (w.name.startsWith("rubble_pile")) impact(g, (w.minX + w.maxX) / 2 + 0.6, (w.minY + w.maxY) / 2 + 0.8, 0.9, nameSeed(w.name));
-      for (const w of S.walls) if (w.name.startsWith("rubble_alley") && w.maxY - w.minY > 5) impact(g, (w.minX + w.maxX) / 2, w.minY < 5 ? w.maxY + 0.6 : w.minY - 0.6, 1.1, nameSeed(w.name));
+      for (const w of S.walls) {
+        if (!w.name.startsWith("rubble_alley")) continue;
+        if (w.maxX - w.minX > w.maxY - w.minY) {
+          // an alley along x (generated cities): both its mouths
+          for (const x of [w.minX - 0.6, w.maxX + 0.6]) if (x > 0 && x < L.map.widthM) impact(g, x, (w.minY + w.maxY) / 2, 1.1, nameSeed(w.name));
+        } else if (w.maxY - w.minY > 5) impact(g, (w.minX + w.maxX) / 2, w.minY < 5 ? w.maxY + 0.6 : w.minY - 0.6, 1.1, nameSeed(w.name));
+      }
     }),
   );
   yield;
+  setState(cs, s);
   for (const p of stageProps(stage)) {
     if (p.kind === "fallen_lamp") continue;
     step(() =>
@@ -1932,7 +1906,7 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
   );
   yield;
   if (stage >= 5 && S.collapseStyle === 2) {
-    const ash = ashFilmSteps(g, { x0: 0, y0: 0, w: MAP.widthM, h: MAP.heightM });
+    const ash = ashFilmSteps(g, { x0: 0, y0: 0, w: L.map.widthM, h: L.map.heightM });
     while (!ash.next().done) {
       yield;
       setState(cs, s);
@@ -1961,11 +1935,8 @@ export function downtownOverlay(g: G, s: number, cs: CityScene, bd: Bounds): voi
   });
   g.restore();
 }
-/** Walls with a height that are not buildings (the take draws them apart). */
-const NOT_BUILDINGS = ["gas_pump_a", "gas_pump_b", "city_bus", "bus_hull", "parking_wall"];
-
 function stageProps(stage: number): readonly VisualProp[] {
-  return stage >= 2 ? (MAP.stages[stage - 1] ?? []) : [];
+  return stage >= 2 ? (L.map.stages[stage - 1] ?? []) : [];
 }
 
 function parkingWall(g: G, b: { x: number; y: number; w: number; h: number }, stage: number): void {
@@ -1973,12 +1944,13 @@ function parkingWall(g: G, b: { x: number; y: number; w: number; h: number }, st
   g.fillStyle = "#5c5b57";
   g.fillRect(b.x, b.y, b.w, b.h);
   g.fillStyle = "rgba(0,0,0,0.3)";
-  for (let y = b.y + 0.4; y < b.y + b.h; y += 0.4) g.fillRect(b.x, y, b.w, 0.015);
+  if (b.w > b.h) for (let x = b.x + 0.4; x < b.x + b.w; x += 0.4) g.fillRect(x, b.y, 0.015, b.h);
+  else for (let y = b.y + 0.4; y < b.y + b.h; y += 0.4) g.fillRect(b.x, y, b.w, 0.015);
   g.fillStyle = "rgba(255,255,255,0.2)";
   g.fillRect(b.x, b.y, 0.05, b.h);
   g.fillStyle = "rgba(0,0,0,0.45)";
   g.fillRect(b.x + b.w - 0.05, b.y, 0.05, b.h);
-  if (stage >= 4) {
+  if (stage >= 4 && b.h > 5.6) {
     g.fillStyle = "#151515";
     g.fillRect(b.x, b.y + 5.2, b.w, 0.35);
   }
@@ -1991,7 +1963,8 @@ function pumps(g: G): void {
     if (!w.name.startsWith("gas_pump")) continue;
     const b = boxOf(w);
     softBoxShadow(g, b.x + 0.1, b.y + 0.05, b.w - 0.2, b.h - 0.1, shadowLenPx(1.8) / P, 0.6);
-    g.drawImage(at.canvas, f.x, f.y, f.w, f.h, b.x, b.y, b.w, b.h);
+    if (b.h > b.w) drawFrame(g, at, PROP_PUMP, { ...b, kind: "" }, "down"); // Story 11.6 review M1: turned, never squashed
+    else g.drawImage(at.canvas, f.x, f.y, f.w, f.h, b.x, b.y, b.w, b.h);
   }
 }
 function flood(g: G, x: number, y: number, rx: number, ry: number): void {

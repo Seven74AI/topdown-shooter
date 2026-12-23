@@ -3,6 +3,7 @@ import { TICK_DT_S } from "../config/constants";
 import { streamSeed } from "../core/seedStreams";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
+import type { BossEntry } from "../map/districtMap";
 import { queryRadius } from "../core/spatialGrid";
 import { type Building, damageBuilding } from "../buildings/buildings";
 import { circleOverlapsBox, pushOutOfBuildings, pushed } from "../buildings/collision";
@@ -60,24 +61,22 @@ function nearestStandingDistance(world: Readonly<World>, x: number, y: number): 
 }
 
 /**
- * D2 (F1): one of `boss.entryPoints` (the four street ends; a map without them: its street spawns,
+ * D2 (F1): one of the map's `bossEntries` (Story 11.2: map data; a map without them: its street spawns,
  * else every spawn) — the one farthest from every standing player (the largest nearest-player
  * distance; ties: list order). That is ≥ `entryMinPlayerDistanceM` from everyone whenever any entry
  * is; else the farthest. Its centre is clamped `radiusM` inside the map and out of map solids.
  */
 export function pickBossEntry(world: Readonly<World>): void {
-  const names = world.balance.boss.entryPoints;
-  const spawns = world.map.spawnPoints;
-  let pool = 0; // 0: named entries, 1: street spawns, 2: every spawn
-  if (!spawns.some((s) => names.includes(s.name))) pool = spawns.some((s) => s.kind === "street") ? 1 : 2;
+  const { bossEntries, spawnPoints } = world.map;
+  const streetOnly = bossEntries.length === 0 && spawnPoints.some((s) => s.kind === "street");
+  const entries: readonly BossEntry[] = bossEntries.length > 0 ? bossEntries : streetOnly ? spawnPoints.filter((s) => s.kind === "street") : spawnPoints;
   let best = -1;
   let bestD = -1;
   // An entry whose street opens only into a pocket its 4 m body can't leave (Downtown stage 1: the
   // west street's parked cars leave gaps under 4 m) is skipped while another entry is open.
   for (let pass = 0; pass < 2 && best < 0; pass++) {
-    for (let i = 0; i < spawns.length; i++) {
-      const s = spawns[i] as (typeof spawns)[number];
-      if (pool === 0 ? !names.includes(s.name) : pool === 1 ? s.kind !== "street" : false) continue;
+    for (let i = 0; i < entries.length; i++) {
+      const s = entries[i] as BossEntry;
       if (pass === 0 && !bossEntryOpen(world, s.x, s.y)) continue;
       const d = nearestStandingDistance(world, s.x, s.y);
       if (d > bestD) {
@@ -88,7 +87,7 @@ export function pickBossEntry(world: Readonly<World>): void {
   }
   const r = world.balance.boss.radiusM;
   const { widthM, heightM } = world.map;
-  const s = best >= 0 ? spawns[best] : undefined;
+  const s = best >= 0 ? entries[best] : undefined;
   const x = Math.min(widthM - r, Math.max(r, s ? s.x : widthM / 2));
   const y = Math.min(heightM - r, Math.max(r, s ? s.y : r));
   pushOutOfBuildings(world, x, y, r, x, y, false);

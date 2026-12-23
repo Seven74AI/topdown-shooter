@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { shopFlickerOn } from "./cityLook";
-import { GLASS_BREAK } from "./downtownTake";
+import { GLASS_BREAK } from "./takeLook";
 
 /** Story 9.2 (Q3, review L6, L7): when a broken shop front flickers. */
 describe("shopFlickerOn (Q3)", () => {

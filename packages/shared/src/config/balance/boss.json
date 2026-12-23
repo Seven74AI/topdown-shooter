@@ -8,7 +8,6 @@
   "soloHpScale": 0.4,
   "aliveCap": 110,
   "entryMinPlayerDistanceM": 14,
-  "entryPoints": ["street_west", "street_east", "street_north", "street_south"],
   "buildingDps": 100,
   "edgeGraceM": 0.25,
   "gapS": [2.8, 2.2, 1.8, 1.5],

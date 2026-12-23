@@ -29,6 +29,8 @@ export const JOIN_ERROR_TEXT = {
   invalid: "Check your name and try again",
   /** Same guest token already in the room: this device joined in another tab (Story 2.3). */
   alreadyJoined: "You're already in this game",
+  /** Story 11.7: a saved Random city from an older generator. */
+  cityTooOld: "This city is from an older version",
   unknown: "Something went wrong, try again",
 } as const;
 
@@ -63,6 +65,8 @@ export function joinErrorText(err: unknown): string {
       return JOIN_ERROR_TEXT.saveUnavailable;
     case "save_too_old":
       return JOIN_ERROR_TEXT.saveTooOld;
+    case "city_too_old":
+      return JOIN_ERROR_TEXT.cityTooOld;
     case "rate_limited":
       return JOIN_ERROR_TEXT.rateLimited;
     case "invalid_options":

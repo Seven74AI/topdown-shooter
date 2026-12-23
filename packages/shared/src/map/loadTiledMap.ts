@@ -21,6 +21,7 @@ import {
   type VisualProp,
   EVENT_SPOT_KINDS,
   LANE_DIRS,
+  type BossEntry,
   type EventSpot,
   type EventSpotKind,
   type LaneDir,
@@ -297,12 +298,14 @@ export function loadTiledMap(raw: unknown, name: string): DistrictMap {
 
   const { decay, decayVariants } = loadDecayLayer(top.get(MAP_LAYERS.decay), solids, cover, boxOf, fail, mPerPx);
 
-  const { eventSpots, stampedeLanes } = loadEventsLayer(top.get(MAP_LAYERS.events), solids, widthM, heightM, mPerPx, boxOf, fail); // Story 6.8
+  const { eventSpots, stampedeLanes, bossEntries } = loadEventsLayer(top.get(MAP_LAYERS.events), solids, widthM, heightM, mPerPx, boxOf, fail); // Story 6.8
 
   if (issues.length > 0) throw new MapError(issues);
   const body = { name, widthM, heightM, spawnPoints, solids, cover, hazards, stages, decay, decayVariants, eventSpots, stampedeLanes };
+  // Story 11.2: `bossEntries` stay out of the version: only the server's simulation reads them, and a new Downtown version
+  // would refuse every saved run (8.6-B8, "Updates never kill a save").
   const version = fnv1a32(canonicalJson(body)).toString(16).padStart(8, "0");
-  return deepFreeze({ ...body, version });
+  return deepFreeze({ ...body, bossEntries, version });
 }
 
 /**
@@ -453,7 +456,7 @@ function loadDecayLayer(
 /**
  * Story 6.8: the optional `events` object layer. Rects of `kind: stampede_lane` (lattice edges,
  * `dir` e/w/s/n, `minStage` ≤ `maxStage`, spanning the map along `dir`); points of an
- * `EVENT_SPOT_KINDS` kind (`minStage`), inside the map and outside every collision box.
+ * `EVENT_SPOT_KINDS` kind (`minStage`) or `boss_entry` (Story 11.2), inside the map and outside every collision box.
  */
 function loadEventsLayer(
   layer: TiledLayer | undefined,
@@ -463,14 +466,15 @@ function loadEventsLayer(
   mPerPx: number,
   boxOf: (layer: string, o: TiledObject, lattice: boolean) => MapBox | null,
   fail: (msg: string) => void,
-): { eventSpots: EventSpot[]; stampedeLanes: StampedeLane[] } {
+): { eventSpots: EventSpot[]; stampedeLanes: StampedeLane[]; bossEntries: BossEntry[] } {
   const eventSpots: EventSpot[] = [];
   const stampedeLanes: StampedeLane[] = [];
-  if (!layer) return { eventSpots, stampedeLanes };
+  const bossEntries: BossEntry[] = [];
+  if (!layer) return { eventSpots, stampedeLanes, bossEntries };
   const L = MAP_LAYERS.events;
   if (layer.type !== "objectgroup") {
     fail(`layer ${L} must be an object layer, got ${layer.type}`);
-    return { eventSpots, stampedeLanes };
+    return { eventSpots, stampedeLanes, bossEntries };
   }
   const seen = new Set<string>();
   const stageProp = (label: string, v: TiledProperty["value"] | undefined, dflt: number): number => {
@@ -504,8 +508,8 @@ function loadEventsLayer(
       stampedeLanes.push({ ...b, dir: dir as LaneDir, minStage, maxStage });
       continue;
     }
-    if (!(EVENT_SPOT_KINDS as readonly unknown[]).includes(kind)) {
-      fail(`${label}: kind must be stampede_lane or one of ${EVENT_SPOT_KINDS.join(", ")}, got ${String(kind)}`);
+    if (kind !== "boss_entry" && !(EVENT_SPOT_KINDS as readonly unknown[]).includes(kind)) {
+      fail(`${label}: kind must be stampede_lane, boss_entry or one of ${EVENT_SPOT_KINDS.join(", ")}, got ${String(kind)}`);
       continue;
     }
     if (!o.point) {
@@ -523,7 +527,11 @@ function loadEventsLayer(
       fail(`${label}: inside collision box ${inside.name}`);
       continue;
     }
+    if (kind === "boss_entry") {
+      bossEntries.push({ name: o.name, x, y }); // Story 11.2
+      continue;
+    }
     eventSpots.push({ name: o.name, kind: kind as EventSpotKind, x, y, minStage });
   }
-  return { eventSpots, stampedeLanes };
+  return { eventSpots, stampedeLanes, bossEntries };
 }

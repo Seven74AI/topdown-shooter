@@ -123,6 +123,10 @@ export interface FakeState {
   district: string;
   leftSeats: string; // Story 8.3
   districtsOpen: number;
+  /** Story 11.7. */
+  cityCode: string;
+  citySeed: number;
+  cityVersion: number;
   /** Story 12.2: the extraction's lift-off tick (−1 = none). */
   liftedAtTick: number;
   extractStartTick: number;
@@ -186,6 +190,9 @@ export function fakeState(players: FakePlayer[] = []): FakeState {
     lootBagVariant: 0,
     district: "downtown", // Story 7.7
     districtsOpen: 1,
+    cityCode: "", // Story 11.7
+    citySeed: 0,
+    cityVersion: 0,
     leftSeats: "", // Story 8.3
     liftedAtTick: -1, // Story 12.2
     extractStartTick: -1,

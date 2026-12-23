@@ -412,3 +412,9 @@ still change them).
 
 - **R-A** (still 314): keep the revive reach as built. On a left-side reach, the right hand crosses to press the wound, because the wound is baked on the body's left side.
 - **SH-A** (still 319): keep the torso and air-tank shine strips added by the builder (not on the picked page); weapons keep their 9.13 sheen.
+
+### 11.6 Random city look (picked 2026-12-23: RF-A, LP-A)
+
+Page: claude.ai/artifact/YV2AT6dQGfRGNDq6pCgzbv (3 cities × 5 stages, the ending on each). Codes: **RF-A** mixed roofs /
+**RF-B** one roof type per block; **LP-A** a lamp about every 11 m on avenues / **LP-B** about every 6.5 m. The designer
+picked **RF-A + LP-A** (the recommendation, as built).

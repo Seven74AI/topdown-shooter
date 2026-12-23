@@ -15,9 +15,9 @@ describe("Story 7.11: milestonesReached (pure, table-driven)", () => {
     expect(milestonesReached(run({ waveMask: waves(1, 15), downsWaves1to10: 1 }), stats())).toContain("m4");
   });
 
-  it("M2 only extracting from Downtown; M3 the Behemoth died while in; M8 only all four standing", () => {
+  it("M2 extracting from any district (Story 11.7); M3 the Behemoth died while in; M8 only all four standing", () => {
     expect(milestonesReached(run({ extracted: true }), stats())).toContain("m2");
-    expect(milestonesReached(run({ extracted: true, district: "harbor" }), stats())).not.toContain("m2");
+    expect(milestonesReached(run({ extracted: true, district: "random" }), stats())).toContain("m2");
     expect(milestonesReached(run({ extracted: false, district: "downtown" }), stats())).not.toContain("m2");
     expect(milestonesReached(run({ bossKilledWhileIn: true }), stats())).toContain("m3");
     expect(milestonesReached(run({ extracted: true, extractedAllFour: true }), stats())).toContain("m8");

@@ -312,6 +312,11 @@ const eventSpots: Point[] = [
   ...spot("safe", [[8.5, 17], [41.5, 12], [26, 11], [22, 18], [25, 13.5], [25, 18.5]]),
   // 6.11: the helicopter pad's centre (the intersection; looks `HELI = [24, 15.9]`), named `evac_pad`.
   { name: "evac_pad", x: 24, y: 15.9, props: { kind: "evac_pad", minStage: 1 } },
+  // 11.2: the four street ends the Behemoth walks in from (were names in `boss.json › entryPoints`).
+  { name: "street_west", x: 0.5, y: 16, props: { kind: "boss_entry" } },
+  { name: "street_east", x: 47.5, y: 16, props: { kind: "boss_entry" } },
+  { name: "street_north", x: 24, y: 0.5, props: { kind: "boss_entry" } },
+  { name: "street_south", x: 24, y: 31.5, props: { kind: "boss_entry" } },
 ];
 
 const groups: Group[] = [

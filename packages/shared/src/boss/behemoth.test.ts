@@ -38,7 +38,6 @@ describe("Story 6.5 boss.json (AC 1)", () => {
       soloHpScale: 0.4,
       aliveCap: 110,
       entryMinPlayerDistanceM: 14,
-      entryPoints: ["street_west", "street_east", "street_north", "street_south"],
       buildingDps: 100,
       edgeGraceM: 0.25,
       gapS: [2.8, 2.2, 1.8, 1.5],
@@ -52,9 +51,10 @@ describe("Story 6.5 boss.json (AC 1)", () => {
     expect(B.aliveCap).toBeLessThanOrEqual(balance.waves.maxAlive);
   });
 
-  it("every entry point names a real Downtown spawn point", () => {
-    const names = DOWNTOWN_MAP.spawnPoints.map((s) => s.name);
-    for (const e of B.entryPoints) expect(names).toContain(e);
+  it("Story 11.2: Downtown's four entries are map data, exactly on its four street-end spawns, in the old order", () => {
+    const ends = DOWNTOWN_MAP.spawnPoints.filter((s) => /^street_(west|east|north|south)$/.test(s.name)).map(({ name, x, y }) => ({ name, x, y }));
+    expect(DOWNTOWN_MAP.bossEntries).toEqual(ends);
+    expect(ends.map((e) => e.name)).toEqual(["street_west", "street_east", "street_north", "street_south"]);
   });
 
   it("isBossWave: wave 10 only; the dev override replaces the list", () => {
@@ -128,7 +128,7 @@ describe("Story 6.5 F1: you always see it coming", () => {
 
   it("D2: the street end farthest from the team, ≥ 14 m from every standing player whenever one is (every team position)", () => {
     const w = world({ map: DOWNTOWN_MAP });
-    const entries = DOWNTOWN_MAP.spawnPoints.filter((s) => B.entryPoints.includes(s.name));
+    const entries = DOWNTOWN_MAP.bossEntries;
     expect(entries).toHaveLength(4);
     let checked = 0;
     for (let x = 2; x < DOWNTOWN_MAP.widthM; x += 3) {
@@ -169,7 +169,7 @@ describe("Story 6.5 F1: you always see it coming", () => {
 
   it("Downtown stage 1: the west street is a pocket for a 4 m body (its parked cars); the other three ends are open", () => {
     const w = world({ map: DOWNTOWN_MAP });
-    const open = DOWNTOWN_MAP.spawnPoints.filter((s) => B.entryPoints.includes(s.name)).map((s) => [s.name, bossEntryOpen(w, s.x, s.y)]);
+    const open = DOWNTOWN_MAP.bossEntries.map((s) => [s.name, bossEntryOpen(w, s.x, s.y)]);
     expect(Object.fromEntries(open)).toEqual({ street_west: false, street_east: true, street_north: true, street_south: true });
   });
 });

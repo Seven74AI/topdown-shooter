@@ -4,6 +4,7 @@ import { bulletBoxes, fillWireShot, type WireBuilding } from "./wireCover";
 import { WireMeter, wireRates, type WireCounts } from "./wireMeter";
 import {
   DOWNTOWN_MAP,
+  cityProbe,
   MUZZLE_OFFSET_M,
   BYTES,
   ByteRate,
@@ -488,6 +489,7 @@ export class BotClient {
       name: opts.name,
       balanceVersion: balance.version,
       mapVersion: DOWNTOWN_MAP.version,
+      cityVersion: cityProbe(),
       netProtocolVersion: NET_PROTOCOL_VERSION, // Story 8.10
       guestToken: session?.deviceToken ?? opts.deviceToken ?? guestToken(),
       ...(session ? { ticket: session.ticket } : {}),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOWNTOWN_MAP, loadBalance } from "@topdown/shared";
+import { DOWNTOWN_MAP, PAD_MIN_X_M, loadBalance } from "@topdown/shared";
 import { DESCEND_S, EXTRACT_FLY_S, FLY_OUT_PAST_EDGE_M, LIFT_S, evacPadOf, flyOutDxM, heliPose, type HeliPose } from "./heliPose";
 
 /** Story 6.11 (AC 9): the helicopter's pose, pure; the pad from the map. */
@@ -35,6 +35,13 @@ describe("heliPose", () => {
     expect(heliPose(10 + fly, 0, 10, true, p, fly, dx).phase).toBe("gone");
     // a phone that wakes mid-fly-out: left at the server's lift-off time, it lands in the right moment
     expect(heliPose(100, 0, 100 - fly / 2, true, p, fly, dx).dx).toBeCloseTo(dx / 2, 5);
+  });
+
+  it("Story 11.2: from a random city's westmost pad the helicopter crosses the east edge at least 1 s before the fly-out ends", () => {
+    const CITY_WIDTH_M = 70;
+    const fly = loadBalance().waves.evac.flyOutS;
+    const dx = flyOutDxM({ widthM: CITY_WIDTH_M } as typeof DOWNTOWN_MAP, PAD_MIN_X_M);
+    expect(PAD_MIN_X_M + heliPose(10 + fly - 1, 0, 10, true, pose(), fly, dx).dx).toBeGreaterThanOrEqual(CITY_WIDTH_M);
   });
 
   it("a late wake (opened long ago) sees it landed, no replayed descent", () => {

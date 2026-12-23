@@ -59,6 +59,10 @@ export interface Dressing {
    * and the art seed.
    */
   readonly ruinedRoofs: readonly { readonly poly: readonly number[]; readonly stage: number; readonly seed: number }[];
+  /** Story 11.6: the road side of each lamp (a unit step), by index; without it Downtown's rule decides. */
+  readonly lampDirs?: readonly (readonly [number, number])[];
+  /** Story 11.6: the Downtown building whose roof (colour and material) a building wears. */
+  readonly roofLike?: Readonly<Record<string, string>>;
   /** Story 6.4 CO4: flooded-gutter puddles (visual only, D11), metres: x, y, rx, ry. */
   readonly floodPuddles: readonly (readonly [number, number, number, number])[];
 }

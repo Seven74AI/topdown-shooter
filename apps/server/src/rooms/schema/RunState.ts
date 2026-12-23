@@ -236,6 +236,11 @@ const runFields = {
   // Story 7.7: the run's district (the host's pick in the lobby) and the districts anyone in the lobby has (bit i = list index).
   district: t.string().default("downtown"),
   districtsOpen: t.uint8().default(1),
+  // Story 11.7: the host's typed city code ("" none; lobby), and the run's city (written at Start: every phone builds it itself).
+  cityCode: t.string().default(""),
+  citySeed: t.uint32().default(0),
+  /** The city's generator version; 0 = not a Random city run. */
+  cityVersion: t.uint8().default(0),
   // Story 8.3 (AC 11): the remembered seats as JSON [[playerId, name], …] ("" none), for the host's Players list. On change only.
   leftSeats: t.string().default(""),
   // Story 8.6 (E8-R1): a resumed run's lobby shows "Resuming · <district> · wave N" (0 = not a resume). On change only.

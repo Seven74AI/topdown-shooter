@@ -4,7 +4,9 @@ import { createRequire } from "node:module";
 import { createServer as netServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { build } from "esbuild";
 import type { PlayerStateView, RunStateView } from "@topdown/shared";
+import cityDigests from "../../packages/shared/src/map/gen/cityDigests.json" with { type: "json" };
 import { BotClient } from "../bots/botClient";
 import { layoutBuildCluster, layoutBuildPanel, newBuildClusterLayout, newBuildPanelLayout, readyClearLeft, readyLeftX } from "../../apps/client/src/scenes/buildBar";
 import { READY_BUTTON_BOTTOM_CSS_PX, READY_BUTTON_H_CSS_PX, READY_BUTTON_W_CSS_PX } from "../../apps/client/src/ui/sizes";
@@ -17,7 +19,7 @@ import { READY_BUTTON_BOTTOM_CSS_PX, READY_BUTTON_H_CSS_PX, READY_BUTTON_W_CSS_P
  * It builds the client for release (`vite build`, temp dir) and serves it with `vite preview` (its `/api` proxied to the
  * server, as Caddy does), starts a test server (`apps/server`, temp PGlite) on its own free ports, then drives the
  * release client in the chosen browser with keyboard and mouse (a desktop window, 1280 × 720):
- *   start screen → Create game → lobby → Start → build → wave 1 cleared → build → shop: buy one item → place one
+ *   start screen → 50 random cities built in the page (Story 11.1) → Create game → lobby → Start → build → wave 1 cleared → build → shop: buy one item → place one
  *   barricade → wave 2 starts; and the rotate overlay in a portrait window.
  * A headless bot (`tools/bots/botClient.ts`, in-process) joins as the second player: a release client can't start a
  * game alone (`LobbyScreen` allows that only in dev builds, decision 10.5-B8) and it fights wave 1 with the browser's
@@ -30,6 +32,7 @@ const ROOT = join(import.meta.dirname, "..", "..");
 const CLIENT = join(ROOT, "apps", "client");
 const STEP_MS = 30_000;
 const RUN_MS = 180_000;
+const STEPS = 10;
 const W = 1280;
 const H = 720;
 const NAME = "Smoke";
@@ -178,6 +181,17 @@ async function main(): Promise<void> {
     }, page);
 
     let code = "";
+    // Story 11.1: this browser's engine builds the very same 50 cities the server does (`cityDigests.json`).
+    await step("50 random cities = the server's", async () => {
+      const js = await build({ stdin: { contents: 'export { generateCity } from "./packages/shared/src/map/gen/generateCity";', resolveDir: ROOT, loader: "ts" }, bundle: true, format: "iife", globalName: "CITY", platform: "browser", write: false, logLevel: "warning" });
+      const src = js.outputFiles[0]?.text ?? "";
+      const seeds = Object.keys(cityDigests.maps);
+      const got = (await page.evaluate(`(() => { ${src}; const t = performance.now(); const maps = ${JSON.stringify(seeds)}.map((s) => { const m = CITY.generateCity(Number(s)); return m === null ? "none" : m.version; }); return { maps, ms: (performance.now() - t) / maps.length }; })()`)) as { maps: string[]; ms: number };
+      const wrong = seeds.filter((s, k) => got.maps[k] !== (cityDigests.maps as Record<string, string>)[s]);
+      if (seeds.length !== 50 || wrong.length > 0) throw new Error(`${wrong.length} of ${seeds.length} cities differ: seeds ${wrong.slice(0, 5).join(", ")}`);
+      return `${got.ms.toFixed(1)} ms per city`;
+    });
+
     await step("create game → lobby", async () => {
       await page.fill("#start-name", NAME);
       await page.click("button:has-text('Create game')");
@@ -309,10 +323,10 @@ async function main(): Promise<void> {
     if (total > RUN_MS / 1000) throw new Error(`the whole run took ${total.toFixed(0)} s (> ${RUN_MS / 1000} s)`);
   } finally {
     const total = (Date.now() - t0) / 1000;
-    const pass = results.length === 9 && results.every((r) => r.pass) && total <= RUN_MS / 1000;
+    const pass = results.length === STEPS && results.every((r) => r.pass) && total <= RUN_MS / 1000;
     const report = { browser: browserName, version, os: `${process.platform} ${process.arch}`, date: new Date().toISOString(), commit: process.env.GITHUB_SHA ?? "", seconds: total, pass, steps: results, pageErrors: errors.slice(0, 20) };
     writeFileSync(join(OUT, `smoke-${browserName}.json`), `${JSON.stringify(report, null, 2)}\n`);
-    console.log(`${pass ? "PASS" : "FAIL"} ${browserName} ${version}: ${results.filter((r) => r.pass).length}/9 steps in ${total.toFixed(1)} s`);
+    console.log(`${pass ? "PASS" : "FAIL"} ${browserName} ${version}: ${results.filter((r) => r.pass).length}/${STEPS} steps in ${total.toFixed(1)} s`);
     await (bot as BotClient | null)?.stop().catch(() => {});
     await browser?.close().catch(() => {});
     await preview?.close().catch(() => {});

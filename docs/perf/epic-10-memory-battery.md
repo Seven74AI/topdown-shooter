@@ -168,3 +168,15 @@ Measured with `tools/perf/heapAlloc.cjs` (CDP sampling of every allocation in 10
 | --- | --- |
 | iPhone 12 Safari < 300 MB (NFR2) | parked (designer 2026-11-25) |
 | 20-minute session uses < 15 % battery (NFR7) | parked (designer 2026-11-25) |
+
+## Random city next to Downtown (Story 11.6, 2026-12-23)
+
+Solo dev build, 844 × 390, DPR 2, 6 s into the build phase after a GC. "City canvases" = tile + base + overlay canvases;
+the back buffer of a stage change is a fourth one (about 77 MB in all for a city, 41 MB for Downtown).
+
+| map | wave (stage) | textures | texture estimate MB | canvases | city canvases MB | bake ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Downtown (1 tile, 42 px/m) | 1 (1) | 230 | 130.3 | 152 | 31.0 | 180 |
+| Downtown | 9 (5) | 237 | 132.7 | 152 | 31.0 | 389 |
+| Random city (4 tiles, 32 px/m) | 1 (1) | 233 | 139.1 | 164 | 57.4 | 336–481 |
+| Random city | 9 (5) | 240 | 141.5 | 164 | 57.4 | 481–552 |

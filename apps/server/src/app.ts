@@ -22,7 +22,7 @@ import { savedRunsRepo, type SavedRunsRepo } from "./db/savedRunsRepo";
 import { setRoomSaves } from "./run/roomSaves";
 import { runResultsRepo } from "./db/runResultsRepo";
 import { setRoomRunResults } from "./run/roomRunResults";
-import { createSavedRunsRoute } from "./auth/savedRunsRoute";
+import { createDeleteSavedRunRoute, createSavedRunsRoute } from "./auth/savedRunsRoute";
 import { reportIpDayLimiter, reportIpLimiter, savedRunsIpLimiter } from "./net/rateLimit";
 import { reportsRepo } from "./db/reportsRepo";
 import { createReportRoute } from "./auth/reportRoute";
@@ -96,13 +96,14 @@ export function createGameServer({
   setRoomSaves(saves); // Stories 8.4–8.6: autosaves, Save and quit, resume
   setRoomRunResults(recordRunStats ? runResultsRepo(database) : null); // Story 10.7: the run stats rows
   const savedRuns = createSavedRunsRoute({ accounts, saves, allowedOrigins, ipLimiter: savedRunsIpLimiter }); // Story 8.6
+  const savedRunDelete = createDeleteSavedRunRoute({ accounts, saves, allowedOrigins, ipLimiter: savedRunsIpLimiter }); // Story 11.7
   // Story 10.6: Report a problem (the one 64 KB body path, B2)
   const accountReport = createReportRoute({ reports: reportsRepo(database), allowedOrigins, ipLimiter: reportIpLimiter, ipDayLimiter: reportIpDayLimiter, logGate: rateLimitLogGate });
   // Story 10.13: the assets feedback page (friends signed in answer; admins read everything)
   const { feedbackMine, feedbackAnswer, feedbackAll } = createFeedbackRoutes({ accounts, feedback: feedbackRepo(database), allowedOrigins, ipLimiter: feedbackIpLimiter, accountLimiter: feedbackAccountLimiter, logGate: rateLimitLogGate });
   const server = defineServer({
     rooms: { [RUN_ROOM_NAME]: defineRoom(RunRoom, { allowSoloStart, allowTestScenarios }) },
-    routes: createRouter({ health, accountSession, accountUnlock, accountTraining, accountUpgrade, accountLogin, accountRecover, accountLogout, accountLook, accountSettings, accountDelete, savedRuns, accountReport, feedbackMine, feedbackAnswer, feedbackAll }),
+    routes: createRouter({ health, accountSession, accountUnlock, accountTraining, accountUpgrade, accountLogin, accountRecover, accountLogout, accountLook, accountSettings, accountDelete, savedRuns, savedRunDelete, accountReport, feedbackMine, feedbackAnswer, feedbackAll }),
     transport: new WebSocketTransport({
       server: createGuardedHttpServer(),
       maxPayload: MAX_CLIENT_MESSAGE_BYTES,

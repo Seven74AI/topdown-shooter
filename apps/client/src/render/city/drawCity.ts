@@ -641,7 +641,7 @@ function placeAll(R: () => number, ix: number, iy: number, iw: number, ih: numbe
 function building(g: G, s: number, o: Box, d: Dressing): void {
   const R = rng(o.name);
   const { x, y, w, h } = o;
-  const col = ROOFS[o.name] ?? ROOF_DEFAULT;
+  const col = ROOFS[d.roofLike?.[o.name] ?? o.name] ?? ROOF_DEFAULT;
   const pad = Math.min(6, w / 6, h / 6);
   g.fillStyle = shade(col, 0.16);
   g.fillRect(x, y, w, h);
@@ -778,7 +778,7 @@ function wall(g: G, o: Box): void {
 }
 
 /** Draws atlas frame `name` into box `b`, rotated so the frame's +x points to `front`. */
-function drawFrame(g: G, atlas: AtlasCanvas, name: string, b: Box, front: Front): void {
+export function drawFrame(g: G, atlas: AtlasCanvas, name: string, b: Box, front: Front): void {
   const f = atlas.frames.get(name);
   if (!f) return;
   const ang = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[front];
@@ -917,7 +917,7 @@ function debris(g: G, o: Box): void {
 
 function lampHeads(g: G, d: Dressing, mapW: number): void {
   d.lamps.forEach(([x, y], i) => {
-    const toRoad = y > 300 && y < 512 ? [0, 1] : y > 512 && y < 700 ? [0, -1] : x < mapW / 2 ? [1, 0] : [-1, 0];
+    const toRoad = d.lampDirs?.[i] ?? (y > 300 && y < 512 ? [0, 1] : y > 512 && y < 700 ? [0, -1] : x < mapW / 2 ? [1, 0] : [-1, 0]);
     g.fillStyle = "rgba(0,0,0,0.4)";
     g.fillRect(x + 1, y + 2, 6, 6);
     g.strokeStyle = "#2a2b2d";
@@ -1193,6 +1193,12 @@ export function drawStatic(g: G, s: number, cs: CityScene): void {
 
 /** Story 4.7 review: the view's pool of barrier lamps — two on every police barrier (Downtown stage 2: 3 barriers; room for 4). */
 export const BARRIER_LAMPS = 8;
+/** The barrier lamps a map can need at once: two per barrier it has or gets as it decays (Story 11.6 review M2). */
+export const barrierLampsOf = (map: DistrictMap): number => {
+  let n = map.cover.filter((c) => c.kind === "barrier").length;
+  for (const d of map.decay) if (d.action === "add" && d.kind === "barrier") n++;
+  return Math.max(BARRIER_LAMPS, 2 * n);
+};
 
 /**
  * Bus hazard blinkers and barrier lamps (the view animates them): positions in map px. Story 9.14 (AC 4): a standing
@@ -1356,7 +1362,9 @@ export function drawGlow(g: G, cs: CityScene): void {
   d.lamps.forEach(([x, y], i) => {
     if (i === d.flickerLamp) return;
     oval(g, x, y, LAMP_GLOW_R_PX, LAMP_GLOW_R_PX, LAMP_GLOW, LAMP_GLOW_A);
-    oval(g, x, y + (y < H / 2 ? 40 : -40), 18, 60, LAMP_TAIL, LAMP_TAIL_A);
+    const dir = d.lampDirs?.[i];
+    if (dir && dir[0] !== 0) oval(g, x + dir[0] * 40, y, 60, 18, LAMP_TAIL, LAMP_TAIL_A);
+    else oval(g, x, y + (dir ? dir[1] * 40 : y < H / 2 ? 40 : -40), 18, 60, LAMP_TAIL, LAMP_TAIL_A);
     oval(g, x, y, LAMP_HALO_R_PX, LAMP_HALO_R_PX, LAMP_TAIL, LAMP_HALO_A);
   });
   for (const [x1, y1, x2, y2, nx, ny, col, a0] of windowSpill(cs.map, d)) {

@@ -90,7 +90,8 @@ export async function start(l: Lobby): Promise<void> {
   for (const c of l.clients) c.send(C2S.LOBBY_SET_READY, { ready: true });
   await vi.waitFor(() => expect([...l.room.members.values()].every((m) => l.room.state.players.get(m.playerId)?.ready)).toBe(true));
   l.clients[0]!.send(C2S.RUN_START, {});
-  await vi.waitFor(() => expect(l.room.controller?.world.run.phase === "build" || l.room.controller?.world.run.phase === "vote").toBe(true));
+  // a Random city is built and checked first (a few 200 ms tries, more on a busy box): longer than waitFor's 1 s
+  await vi.waitFor(() => expect(l.room.controller?.world.run.phase === "build" || l.room.controller?.world.run.phase === "vote").toBe(true), { timeout: 15_000 });
 }
 
 export const supplies = async (database: Database, accountId: string): Promise<number> => (await progressRepo(database).get(accountId))?.supplies ?? 0;

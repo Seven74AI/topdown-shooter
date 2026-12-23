@@ -10,6 +10,7 @@ import { buyCard, reroll } from "../economy/shopCards";
 import { disownBuildings, placeBuilding } from "../buildings/buildings";
 import type { DistrictMap } from "../map/districtMap";
 import { DOWNTOWN_MAP } from "../map/downtown";
+import { buildCheckedCity } from "../map/gen/pickCity";
 import { holdPlayer, returnPlayer } from "../player/hold";
 import { addLatePlayer } from "../player/lateJoin";
 import { castVote, setBuildReady, startBuild, type EvacChoice } from "../run/runStateMachine";
@@ -57,6 +58,8 @@ export interface InputLog {
    * needs to reach the same digest. Absent = every unlock and Training 0 (the default of tests, bots and sims).
    */
   inits?: PlayerInit[];
+  /** Epic 11: the generated city the run was played on (its city seed). Absent = Downtown. */
+  citySeed?: number;
 }
 
 export function createInputLog(seed: number, players: number): InputLog {
@@ -133,7 +136,9 @@ export interface ReplayOptions {
 
 /** Replays `log` from its seed until `log.endTick`; returns the World. */
 export function replayRun(balance: Balance, log: InputLog, opts: ReplayOptions = {}): World {
-  const { world } = createHeadlessWorld(balance, log.seed, log.players, DOWNTOWN_MAP, log.inits);
+  const map = log.citySeed === undefined ? DOWNTOWN_MAP : buildCheckedCity(log.citySeed, balance);
+  if (!map) throw new Error(`replayRun: no city for seed ${log.citySeed}`);
+  const { world } = createHeadlessWorld(balance, log.seed, log.players, map, log.inits);
   opts.afterStart?.(world);
   let next = 0;
   const cmds = log.commands;

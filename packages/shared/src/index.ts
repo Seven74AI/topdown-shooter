@@ -137,6 +137,10 @@ export { circleInFire, fireExpiry, firePulse, firePulseDamage, lightNewFires, se
 export { changeDecayStage, clearStageSeals, decayFinish, decayMutate, destroyBlockedBuildings, moveOutOfNewFires, relocateBodies, relocated, stageForComingWave, stageSealsCleared, stageSealsUnresolved } from "./decay/decaySystem";
 export { bulletBlockT, bulletLineClear, meleeLineClear, segmentBoxEntryT, shotBlockT, shotLineClear } from "./combat/cover";
 export { DOWNTOWN_MAP } from "./map/downtown";
+export { CITY_GENERATOR_VERSION, CITY_SEED_COUNT, RANDOM_CITY, cityStreets, generateCity, type CityStreet } from "./map/gen/generateCity"; // Epic 11
+export { CITY_CODE_LENGTH, cityCode, cityCodeOf, cityProbe, parseCityCode, randomDistrict, type ParsedCityCode } from "./map/gen/cityCode";
+export { CITY_CHECKS, PAD_MIN_X_M, checkCity, cityCases, type CityCheck } from "./map/gen/checkCity";
+export { CITY_MAX_TRIES, buildCheckedCity, buildCheckedCitySteps, pickCity, pickCitySteps, type PickedCity } from "./map/gen/pickCity";
 export { SHOPFRONT_KIND, shopfrontsOf, type Shopfront, type ShopfrontFace } from "./map/shopfronts";
 export { addPlayer, removePlayer, type PlayerInit, type PlayerState, type PlayerStatus } from "./player/player";
 export { teamSpawnPoint } from "./player/spawn";
@@ -328,8 +332,9 @@ export {
   lobbySetReadySchema,
   lobbySetLookSchema, // Story 7.10 (D3)
   type LobbySetLook,
+  lobbyCitySchema, // Story 11.7
   lobbyDistrictSchema, // Story 7.7
-  type LobbyDistrictReset,
+  type LobbyCityRefused, type LobbyDistrictReset,
   netPongSchema,
   playerNameSchema,
   runStartSchema,
@@ -814,7 +819,7 @@ export { pickCrateSpot } from "./events/supplyDrop";
 export { powerFailureWave } from "./events/powerFailure";
 export { damageSurvivor, survivorFits, survivorTarget } from "./events/survivor";
 export { crateOutcome, crateRefusal, giveCrateWeapon, type CrateOutcome } from "./economy/shop";
-export { EVENT_SPOT_KINDS, LANE_DIRS, type EventSpot, type EventSpotKind, type LaneDir, type StampedeLane } from "./map/districtMap";
+export { EVENT_SPOT_KINDS, LANE_DIRS, type EventSpot, type EventSpotKind, type BossEntry, type LaneDir, type StampedeLane } from "./map/districtMap";
 
 export { CLOSE_SEAT_KEPT, CLOSE_TAKEN_OVER, RECONNECT, SeatRecovery, Watchdog, configureReconnection, shouldRescueReload, type RecoveryDeps, type RecoveryJoin, type ReconnectionLike } from "./net/reconnect"; // Story 8.1
 // Story 7.12: the surprise loot bag (plan, bag, dev switch)

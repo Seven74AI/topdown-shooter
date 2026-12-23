@@ -67,6 +67,10 @@ export interface LobbySnapshot {
   /** Story 7.7: the run's district (the host's pick) and the open districts' bitmask (bit i = list index). */
   readonly district: string;
   readonly districtsOpen: number;
+  /** Story 11.7: the city code the host typed ("" = a new city each run); the last refusal's player text and a counter that changes with each. */
+  readonly cityCode: string;
+  readonly cityError: string;
+  readonly cityErrorSeq: number;
   /** Story 7.7 R3: the last "back to Downtown" notice (its district's name; "" none) and a counter that changes with each. */
   readonly districtReset: string;
   readonly districtResetSeq: number;
@@ -96,14 +100,21 @@ export function parseLeftSeats(json: string | undefined): readonly LeftSeat[] {
   }
 }
 
-const EMPTY: LobbySnapshot = { code: "", phase: "lobby", hostSlot: 0, players: [], localPlayerId: null, district: "downtown", districtsOpen: 1, districtReset: "", districtResetSeq: 0, left: [], resumeWave: 0 };
+const EMPTY: LobbySnapshot = { code: "", phase: "lobby", hostSlot: 0, players: [], localPlayerId: null, district: "downtown", districtsOpen: 1, cityCode: "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: [], resumeWave: 0 };
+
+/** Story 11.7: why a typed city code can't be played. */
+export function cityErrorText(reason: unknown): string {
+  if (reason === "old_version") return "This city is from an older version";
+  if (reason === "no_city") return "There's no city with this code";
+  return "That isn't a city code";
+}
 
 /** Copies the lobby part of the room state, players in slot order. */
 export function snapshotLobby(code: string, state: RunStateView, localPlayerId: string | null = null): LobbySnapshot {
   const players: LobbyPlayer[] = [];
   state.players.forEach((p, playerId) => players.push({ playerId, slot: p.slot, name: p.name, ready: p.ready, look: p.look, waiting: p.waiting === true, held: (p.heldUntilTick ?? 0) > 0 }));
   players.sort((a, b) => a.slot - b.slot);
-  return { code, phase: state.phase, hostSlot: state.hostSlot, players, localPlayerId, district: state.district ?? "downtown", districtsOpen: state.districtsOpen ?? 1, districtReset: "", districtResetSeq: 0, left: parseLeftSeats(state.leftSeats), resumeWave: state.resumeWave ?? 0 };
+  return { code, phase: state.phase, hostSlot: state.hostSlot, players, localPlayerId, district: state.district ?? "downtown", districtsOpen: state.districtsOpen ?? 1, cityCode: state.cityCode ?? "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: parseLeftSeats(state.leftSeats), resumeWave: state.resumeWave ?? 0 };
 }
 
 /** Text under the host's Start button (AC 4). */
@@ -250,7 +261,7 @@ class LobbyStore {
       queued = false;
       // The SDK decodes state by reflection: until the first full state arrives, `state` is empty.
       if (this.room !== room || !room.state?.players) return;
-      this.set({ ...snapshotLobby(room.roomId, room.state, this.joined?.playerId ?? null), districtReset: resetName, districtResetSeq: resetSeq });
+      this.set({ ...snapshotLobby(room.roomId, room.state, this.joined?.playerId ?? null), districtReset: resetName, districtResetSeq: resetSeq, cityError, cityErrorSeq });
       // Story 8.1: a room joined mid-run (a recovered seat) reports its run phase only once `run.joined`
       // is here (the session needs my player id); the full state arrives just before it.
       if (room.state.phase !== phase && (this.joined !== null || !inRunPhase(room.state.phase))) {
@@ -278,6 +289,14 @@ class LobbyStore {
     // Story 7.7 R3: "Back to Downtown: nobody here has District 2" (shown in the lobby's notice line).
     let resetName = "";
     let resetSeq = 0;
+    let cityError = "";
+    let cityErrorSeq = 0;
+    room.onMessage(S2C.LOBBY_CITY_REFUSED, (m: { reason?: unknown }) => {
+      if (this.room !== room) return;
+      cityError = cityErrorText(m?.reason);
+      cityErrorSeq++;
+      schedule();
+    });
     room.onMessage(S2C.LOBBY_DISTRICT_RESET, (m: { from?: unknown }) => {
       if (this.room !== room) return;
       resetName = typeof m?.from === "string" ? districtName(m.from.slice(0, 32)) : "";
@@ -427,6 +446,11 @@ class LobbyStore {
   /** Story 7.7: the host picks the run's district (the server checks host, lobby and the open rule). */
   pickDistrict(id: string): void {
     this.room?.send(C2S.LOBBY_DISTRICT, { id });
+  }
+
+  /** Story 11.7: the host types a city code ("" clears it); the server checks it and shows it to everyone. */
+  setCity(code: string): void {
+    this.room?.send(C2S.LOBBY_CITY, { code });
   }
 
   /** Story 8.5 (AC 9, 10): the host's Save and quit (one request: the button shows "Saving…" until the answer). */
