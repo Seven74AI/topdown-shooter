@@ -778,7 +778,7 @@ function wall(g: G, o: Box): void {
 }
 
 /** Draws atlas frame `name` into box `b`, rotated so the frame's +x points to `front`. */
-function drawFrame(g: G, atlas: AtlasCanvas, name: string, b: Box, front: Front): void {
+export function drawFrame(g: G, atlas: AtlasCanvas, name: string, b: Box, front: Front): void {
   const f = atlas.frames.get(name);
   if (!f) return;
   const ang = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[front];
@@ -1193,6 +1193,12 @@ export function drawStatic(g: G, s: number, cs: CityScene): void {
 
 /** Story 4.7 review: the view's pool of barrier lamps — two on every police barrier (Downtown stage 2: 3 barriers; room for 4). */
 export const BARRIER_LAMPS = 8;
+/** The barrier lamps a map can need at once: two per barrier it has or gets as it decays (Story 11.6 review M2). */
+export const barrierLampsOf = (map: DistrictMap): number => {
+  let n = map.cover.filter((c) => c.kind === "barrier").length;
+  for (const d of map.decay) if (d.action === "add" && d.kind === "barrier") n++;
+  return Math.max(BARRIER_LAMPS, 2 * n);
+};
 
 /**
  * Bus hazard blinkers and barrier lamps (the view animates them): positions in map px. Story 9.14 (AC 4): a standing

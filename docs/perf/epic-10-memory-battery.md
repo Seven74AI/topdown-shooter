@@ -171,7 +171,8 @@ Measured with `tools/perf/heapAlloc.cjs` (CDP sampling of every allocation in 10
 
 ## Random city next to Downtown (Story 11.6, 2026-12-23)
 
-Solo dev build, 844 × 390, DPR 2, 6 s into the build phase after a GC. "City canvases" = tile + base + overlay canvases.
+Solo dev build, 844 × 390, DPR 2, 6 s into the build phase after a GC. "City canvases" = tile + base + overlay canvases;
+the back buffer of a stage change is a fourth one (about 77 MB in all for a city, 41 MB for Downtown).
 
 | map | wave (stage) | textures | texture estimate MB | canvases | city canvases MB | bake ms |
 | --- | --- | --- | --- | --- | --- | --- |

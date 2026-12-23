@@ -3658,6 +3658,13 @@ button.lobby__district {
 .district-card:has(.city-code) .district-card__thumb {
   width: 40%;
 }
+.district-card__line--note {
+  color: #ffb45c;
+  font-size: 13px;
+}
+.district-card:has(.district-card__line--note) .district-card__thumb {
+  display: none;
+}
 
 /* Story 7.7 (AC 7, D2; review M4): the hub's Districts line under the rule line: its own block, wraps, never cut. */
 .ph-districts {

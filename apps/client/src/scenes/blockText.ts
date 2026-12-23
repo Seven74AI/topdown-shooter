@@ -12,6 +12,9 @@ export const SOLID_NAMES: Readonly<Record<string, string>> = Object.freeze({
   bus_hull: "the bus",
   gas_pump_a: "a petrol pump",
   gas_pump_b: "a petrol pump",
+  // Random city (Epic 11): a station has up to four
+  gas_pump_c: "a petrol pump",
+  gas_pump_d: "a petrol pump",
   parking_wall: "a wall",
   dumpster_alley_3: "a dumpster",
 });

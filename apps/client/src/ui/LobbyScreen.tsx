@@ -57,6 +57,7 @@ export function LobbyScreen() {
   const [screen, setScreen] = useState<UiScreen>(uiStore.get());
   const [lobby, setLobby] = useState<LobbySnapshot>(lobbyStore.get());
   const [notice, setNotice] = useState("");
+  const [cityNote, setCityNote] = useState(""); // Story 11.7: said on the Random city card (the notice lies under the sheet)
   const [sheet, setSheet] = useState(false); // Story 7.7: the DP2 district sheet
   const vp = useViewport();
   const [startTap, setStartTap] = useState<number | null>(null); // Stories 7.4/7.5: "Starting…" while the server reads progress
@@ -75,8 +76,14 @@ export function LobbyScreen() {
   }, [lobby.districtResetSeq]);
   // Story 11.7: "This city is from an older version", once per refusal from the server.
   useEffect(() => {
-    if (lobby.cityErrorSeq > 0) setNotice(lobby.cityError);
+    if (lobby.cityErrorSeq > 0) setCityNote(lobby.cityError);
   }, [lobby.cityErrorSeq]);
+  useEffect(() => setCityNote(""), [lobby.cityCode, lobby.district]);
+  useEffect(() => {
+    if (!cityNote) return;
+    const id = setTimeout(() => setCityNote(""), NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [cityNote]);
   // Story 8.3 (H1, AC 9): the role moved to me (the host left): once, never on the first patch (the creator never sees it).
   useEffect(() => {
     const mine = lobby.players.find((p) => p.playerId === lobby.localPlayerId)?.slot;
@@ -107,7 +114,8 @@ export function LobbyScreen() {
   const pickedName = isRandom && lobby.cityCode ? `${districtName(RANDOM_CITY)} ${lobby.cityCode}` : districtName(lobby.district);
   const sendCity = (text: string) => {
     const p = parseCityCode(text);
-    if (text !== "" && !p.ok) return setNotice(cityErrorText(p.reason)); // said at once; the server checks again
+    if (text !== "" && !p.ok) return setCityNote(cityErrorText(p.reason)); // said at once; the server checks again
+    setCityNote(text === "" ? "" : CHECKING_CITY_TEXT);
     lobbyStore.setCity(text);
   };
   const cards = districtCards(lobby.district, lobby.districtsOpen, view.isHost);
@@ -166,7 +174,13 @@ export function LobbyScreen() {
                   >
                     <span class="district-card__thumb" aria-hidden="true" />
                     <span class="district-card__name">{d.name}</span>
-                    {d.line && <span class="district-card__line">{d.line}</span>}
+                    {d.id === RANDOM_CITY && cityNote ? (
+                      <span class="district-card__line district-card__line--note" role="status">
+                        {cityNote}
+                      </span>
+                    ) : (
+                      d.line && <span class="district-card__line">{d.line}</span>
+                    )}
                   </button>
                   {/* Story 11.7: the host can type the code of a city they liked; empty = a new city each run. */}
                   {d.id === RANDOM_CITY && isRandom && view.isHost ? (
@@ -336,6 +350,8 @@ export function lobbyMainAction(ready: boolean, isHost: boolean, canStart: boole
 export const resumeLine = (district: string, wave: number): string => `${district} · wave ${wave}`;
 
 /** Story 11.7: "City code" + Use, or the code in use + New city. */
+const CHECKING_CITY_TEXT = "Checking the code…";
+
 function CityCodeForm({ code, onSend }: { code: string; onSend: (text: string) => void }) {
   const [text, setText] = useState("");
   if (code)

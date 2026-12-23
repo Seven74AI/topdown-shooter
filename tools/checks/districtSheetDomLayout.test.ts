@@ -138,5 +138,31 @@ describe.skipIf(!pw)("Story 7.7 DP2 (review M5): the district sheet in a real br
       expect(overlap(m.progress!, m.district!)).toBe(false);
       expect(overlap(m.progress!, m.sheet!)).toBe(false);
     }, 30_000);
+
+    it(`${w}×${h}: Story 11.7: a refused city code is said on the Random city card, on top and in full`, async (ctx) => {
+      if (!page) return ctx.skip();
+      await page.setViewportSize({ width: w, height: h });
+      const r = (await page.evaluate(`(async () => {
+        const ui = await import("/src/ui/uiState.ts");
+        const ls = await import("/src/net/lobbyStore.ts");
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const lobby = (seq) => ({ code: "ABCD", phase: "lobby", hostSlot: 0, players: [{ playerId: "p0", slot: 0, name: "Ana", ready: false, look: "" }], localPlayerId: "p0", district: "random", districtsOpen: 7, cityCode: "", cityError: "This city is from an older version", cityErrorSeq: seq, districtReset: "", districtResetSeq: 0 });
+        ls.lobbyStore["set"](lobby(0));
+        ui.uiStore.set({ kind: "lobby", code: "ABCD" });
+        await wait(150);
+        if (!document.querySelector("[data-testid=district-sheet]")) document.querySelector("button.lobby__district").click();
+        await wait(100);
+        ls.lobbyStore["set"](lobby(${w}));
+        await wait(200);
+        const e = document.querySelector(".district-card__line--note");
+        if (!e) return { text: "", top: false, apart: false, inside: false };
+        const b = e.getBoundingClientRect();
+        const f = document.querySelector(".city-code").getBoundingClientRect();
+        const c = e.closest(".district-card").getBoundingClientRect();
+        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return { text: e.textContent, top: !!hit && (hit === e || e.contains(hit) || hit.contains(e)), apart: b.bottom <= f.top + 0.5, inside: b.left >= c.left && b.right <= c.right && b.top >= c.top };
+      })()`, undefined)) as { text: string; top: boolean; apart: boolean; inside: boolean };
+      expect(r).toEqual({ text: "This city is from an older version", top: true, apart: true, inside: true });
+    }, 30_000);
   }
 });

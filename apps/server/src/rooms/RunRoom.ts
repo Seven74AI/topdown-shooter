@@ -307,14 +307,23 @@ export function mapForSave(save: RunSave): DistrictMap {
   return generateCity(seed) ?? DOWNTOWN_MAP;
 }
 
-/** Runs a generated city's work in pieces, letting the process's other rooms tick between them (Story 11.7). */
-async function inSlices<T>(steps: Generator<void, T, void>): Promise<T> {
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-    await new Promise<void>((done) => setImmediate(done));
-  }
+/** The city work under way in this process, one job after another (review LOW-1: rooms never add up their slices). */
+let cityQueue: Promise<unknown> = Promise.resolve();
+/** Runs a generated city's work in pieces, letting the process's rooms tick between them (Story 11.7). */
+function inSlices<T>(steps: Generator<void, T, void>): Promise<T> {
+  const job = cityQueue.then(async () => {
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return r.value;
+      await new Promise<void>((done) => setImmediate(done));
+    }
+  });
+  cityQueue = job.catch(() => undefined);
+  return job;
 }
+/** Review LOW-1: a room's next typed city is checked at the earliest this long after its last check. */
+const CITY_CHECK_GAP_MS = 1000;
+
 /** Decision 8.6-B8: this server build (a save's digest is checked only by the same build). */
 export const SAVE_CODE_VERSION = process.env.GIT_SHA?.trim() || "dev";
 
@@ -433,8 +442,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private readonly runNames = new Map<number, string>();
   /** Stories 7.4/7.5 (AC 2): the run-start progress read is in flight (a second Start is ignored meanwhile). */
   private starting = false;
-  /** Story 11.7: a typed city code is being checked (one at a time per room). */
-  private checkingCity = false;
+  /** Story 11.7: the typed city still to be checked (the latest one), its check (one at a time) and when the last ended. */
+  private wantedCity: { seed: number; by: string; refuse: () => void } | null = null;
+  private cityCheck: Promise<void> | null = null;
+  private cityCheckedAt = 0;
+  /** The city seed of a resumed run: its "Restart with seed" stays there (review LOW-3; the save doesn't say who chose it). */
+  private resumedCity: number | null = null;
   /** Story 11.7: the running (or next) run's city, or null on a built-in map. */
   private city: { seed: number; map: DistrictMap } | null = null;
   private pingTimer: Delayed | null = null;
@@ -1439,6 +1452,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   onLobbyDistrict(client: RunClient, id: string): void {
     const member = this.members.get(client.sessionId);
     if (!member || this.state.phase !== "lobby" || this.resume) return; // Story 8.6: a resumed run keeps its district
+    if (this.starting || this.controller !== null) return; // review HIGH-1: Start has already chosen this run's map
     const refusal = pickRefusal(id, this.state.districtsOpen, member.slot === this.state.hostSlot);
     if (refusal !== null) {
       this.log.info({ playerId: member.playerId, reason: refusal }, "district_pick_refused");
@@ -1453,8 +1467,9 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    */
   async onLobbyCity(client: RunClient, text: string): Promise<void> {
     const isHost = (): boolean => this.members.get(client.sessionId)?.slot === this.state.hostSlot;
-    const open = (): boolean => this.state.phase === "lobby" && !this.resume && !this.starting && isHost();
-    if (!open() || this.checkingCity) return;
+    const open = (): boolean => this.state.phase === "lobby" && !this.resume && !this.starting && this.controller === null && isHost();
+    if (!open()) return;
+    this.wantedCity = null; // the latest request wins (review MEDIUM-1), "" and a wrong code included
     if (text.trim() === "") {
       this.state.cityCode = "";
       return;
@@ -1462,30 +1477,46 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const refuseCode = (reason: LobbyCityRefused["reason"]): void => client.send(S2C.LOBBY_CITY_REFUSED, { reason } satisfies LobbyCityRefused);
     const parsed = parseCityCode(text);
     if (!parsed.ok) return refuseCode(parsed.reason);
-    this.checkingCity = true;
-    try {
-      const map = await inSlices(buildCheckedCitySteps(parsed.citySeed, serverBalance));
-      if (!open()) return;
-      if (map === null) return refuseCode("no_city");
-      this.state.cityCode = cityCode(parsed.citySeed);
-    } finally {
-      this.checkingCity = false;
+    if (cityCode(parsed.citySeed) === this.state.cityCode) return;
+    this.wantedCity = { seed: parsed.citySeed, by: client.sessionId, refuse: () => refuseCode("no_city") };
+    this.cityCheck ??= this.checkWantedCity().finally(() => (this.cityCheck = null));
+    await this.cityCheck;
+  }
+
+  /** Checks the wanted city, and the newer one if the host typed again meanwhile. Start waits for it. */
+  private async checkWantedCity(): Promise<void> {
+    while (this.wantedCity !== null) {
+      const wait = this.cityCheckedAt + CITY_CHECK_GAP_MS - Date.now();
+      if (wait > 0) await new Promise<void>((done) => setTimeout(done, wait));
+      const w = this.wantedCity;
+      if (w === null) return;
+      const map = await inSlices(buildCheckedCitySteps(w.seed, serverBalance));
+      this.cityCheckedAt = Date.now();
+      if (this.wantedCity !== w) continue;
+      this.wantedCity = null;
+      if (this.state.phase !== "lobby" || this.members.get(w.by)?.slot !== this.state.hostSlot) return;
+      if (map === null) w.refuse();
+      else this.state.cityCode = cityCode(w.seed);
     }
   }
 
   /** Story 11.7 (Q3): the next run's city: the typed code's, else the first fair one of the run seed's `city` stream. */
-  private async chooseCity(runSeed: number): Promise<void> {
+  private async chooseCity(runSeed: number, restart: boolean): Promise<void> {
     this.city = null;
-    if (this.state.district !== RANDOM_CITY) return;
+    if (!restart) this.resumedCity = null;
     if (this.resume) {
-      this.city = this.resume.save.city === null ? null : { seed: this.resume.save.city.seed, map: mapForSave(this.resume.save) };
+      const saved = this.resume.save.city;
+      this.city = saved === null ? null : { seed: saved.seed, map: mapForSave(this.resume.save) };
+      this.resumedCity = saved?.seed ?? null;
       return;
     }
+    if (this.state.district !== RANDOM_CITY) return;
     const typed = this.state.cityCode === "" ? null : parseCityCode(this.state.cityCode);
-    if (typed?.ok) {
-      const map = generateCity(typed.citySeed); // checked when it was typed
+    const kept = typed?.ok ? typed.citySeed : this.resumedCity;
+    if (kept !== null) {
+      const map = generateCity(kept); // checked when it was typed (or first played)
       if (map !== null) {
-        this.city = { seed: typed.citySeed, map };
+        this.city = { seed: kept, map };
         return;
       }
     }
@@ -1864,7 +1895,16 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     let inits: RunPlayerInit[];
     try {
       try {
-        await this.chooseCity(runSeed); // Story 11.7: before the members' progress, so those reads stay fresh
+        if (this.cityCheck !== null) {
+          // the host tapped Start while the typed code was being checked: play it, or stay here if it has no city
+          const wanted = this.wantedCity;
+          await this.cityCheck;
+          if (wanted !== null && this.state.cityCode !== cityCode(wanted.seed)) {
+            this.log.info({ reason: "city_refused" }, "run_start_refused");
+            return;
+          }
+        }
+        await this.chooseCity(runSeed, force); // Story 11.7: before the members' progress, so those reads stay fresh
       } catch (e) {
         this.log.error({ runSeed, err: e }, "city_failed"); // 20 unfair cities in a row: never seen; the host taps Start again
         this.cheatRestartSeed = null;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DOWNTOWN_MAP, cityStreets, loadBalance, pickCity, shopfrontsOf, type DistrictMap } from "@topdown/shared";
 import { bakeDensity } from "./bakeTiles";
+import { BARRIER_LAMPS, barrierLampsOf } from "./drawCity";
 import { dressingOf, isLowWall, isPump } from "./cityDressing";
 import { DOWNTOWN_DRESSING, MAP_PX_PER_M as P } from "./dressing";
 import { takeLookOf } from "./takeLook";
@@ -68,7 +69,9 @@ describe("the dressing of a map", () => {
       for (const sp of windows) {
         const f = look.fronts.find((q) => sp.x >= q.minX && sp.x <= q.maxX && sp.y >= q.minY && sp.y <= q.maxY && look.glassBreak[q.name] !== undefined);
         expect(f, `${m.version} ${sp.name}`).toBeTruthy();
-        expect(look.glassBreak[f!.name]!.stage).toBeLessThanOrEqual(sp.minStage);
+        const br = look.glassBreak[f!.name]!;
+        const at = sp.jitterAxis === "x" ? sp.x : sp.y;
+        expect([br, ...(br.more ?? [])].some((k) => k.x === at && k.stage === sp.minStage), `${m.version} ${sp.name}`).toBe(true);
       }
       dark += look.fronts.filter((f) => f.dark).length;
     }
@@ -81,6 +84,19 @@ describe("the dressing of a map", () => {
     expect(a).not.toBe(b);
     expect(dressingOf(a)).toEqual(dressingOf(b));
     expect(takeLookOf(a)?.plan).toEqual(takeLookOf(b)?.plan);
+  });
+});
+
+describe("barrierLampsOf (review M2)", () => {
+  it("has a lamp for both ends of every barrier a map can have; Downtown keeps its 8", () => {
+    expect(barrierLampsOf(DOWNTOWN_MAP)).toBe(BARRIER_LAMPS);
+    let more = 0;
+    for (const m of cities) {
+      const n = m.cover.filter((c) => c.kind === "barrier").length;
+      expect(barrierLampsOf(m)).toBeGreaterThanOrEqual(2 * n);
+      if (barrierLampsOf(m) > BARRIER_LAMPS) more++;
+    }
+    expect(more).toBeGreaterThan(0);
   });
 });
 

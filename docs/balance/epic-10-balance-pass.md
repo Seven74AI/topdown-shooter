@@ -42,8 +42,8 @@ Mortal bots, 24 seeds per team size. Downs per run, counting only runs that reac
 | 3 players | 0 | 0 | 0.1 | 0.8 | 0.8 | **0.1** | 0.6 | 3.0 | 3.8 | 6.1 | 3/24 |
 | 4 players | 0 | 0 | 0.2 | 1.4 | 0.4 | **0.1** | 1.5 | 3.9 | 3.4 | 10.6 | 3/24 |
 
-- **Matches:** waves 1–2 are relaxed, pressure starts at 3–4, 7–9 squeeze and 10 is the climax.
-- **Does not match:** wave 6 ("chaos") is easier than wave 5 at every team size, and with 4 players wave 5 is easier than wave 4.
+- **Matches:** waves 1–2 are relaxed, pressure starts at 3–4, 8–9 squeeze and 10 is the climax.
+- **Does not match:** wave 6 ("chaos") is easier than wave 5 at every team size, and with 4 players wave 5 is easier than wave 4. With 3 players wave 7 is easier than waves 4 and 5, and with 4 players wave 9 (the "tension peak") is a little easier than wave 8.
 - Three wave-6 variants (24 seeds each) did not fix it:
 
 | Wave 6 variant | Downs in wave 6 (2 / 3 / 4 players) |

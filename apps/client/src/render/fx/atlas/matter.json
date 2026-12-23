@@ -4,8 +4,8 @@
  "page": "docs/art/photoreal-5/src/atlas/matter.atlas.ts",
  "image": "matter.webp",
  "imageSha": "ee5fea470af42b4d",
- "chromium": "158.0.8127.88",
- "sourcesHash": "2c27fccebdc8779f",
+ "chromium": "159.0.8154.112",
+ "sourcesHash": "5e4b0cd4890f42e5",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",

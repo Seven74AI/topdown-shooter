@@ -2,8 +2,8 @@
  "note": "Story 9.14: written by `npm run art:street-props` (tools/art/streetProps.ts); do not edit.",
  "image": "streetProps.webp",
  "imageSha": "751fd14e55334692",
- "chromium": "158.0.8127.88",
- "sourcesHash": "07028bd39050ae46",
+ "chromium": "159.0.8154.112",
+ "sourcesHash": "12b0f45f2e862b50",
  "sources": [
   "apps/client/src/render/city/atlasLayout.ts",
   "apps/client/src/render/city/barricadeArt.ts",

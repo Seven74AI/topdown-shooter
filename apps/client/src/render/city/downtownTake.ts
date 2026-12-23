@@ -38,9 +38,9 @@
  *   from the barricades' raised camera, inside the footprint (only south faces can show: see the page).
  */
 import type { CoverObject, DistrictMap, MapBox, VisualProp } from "@topdown/shared";
-import { drawOverlay, mulberry, rng, type Bounds, type CityScene } from "./drawCity";
+import { drawFrame, drawOverlay, mulberry, rng, type Bounds, type CityScene } from "./drawCity";
 import { MAP_PX_PER_M, type Dressing } from "./dressing";
-import { crackPath, takeLookOf, type Plan, type TakeFront, type TakeLook } from "./takeLook";
+import { crackPath, takeLookOf, type TakeFront, type TakeLook } from "./takeLook";
 import { GROUND, LIGHT_DIR, ROOFS, shadowLenPx } from "./palette";
 import { PROP_PUMP, type AtlasCanvas } from "./spriteAtlas";
 import { ROOF_KIND, pfbm, roofKey, TILE_PPM, type Tile } from "./cityMaterials";
@@ -93,6 +93,8 @@ const TAU = Math.PI * 2;
 const CRACKS_PER_STEP = 3;
 /** Soft blobs (oil drips, CO3 ash) drawn per bake step, and the asphalt fill's band height (m). */
 const BLOBS_PER_STEP = 60;
+/** No crack runs further than this from its first point (m). */
+const CRACK_REACH_M = 9;
 const FILL_BAND_M = 6;
 let PX = 1 / 64; // one device pixel in metres (set per render)
 
@@ -285,6 +287,8 @@ function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, voi
     }
   }
   yield;
+  // Story 11.6 review L1: a city's tiles draw only what lies near them (Downtown is one tile: everything)
+  const near = (x: number, y: number, m: number): boolean => x > r.x0 - m && x < r.x0 + r.w + m && y > r.y0 - m && y < r.y0 + r.h + m;
   const Ro = rng("dt_a_oil");
   let blobs = 0;
   for (const o of L.oil)
@@ -292,7 +296,7 @@ function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, voi
       if (t < o.skip[0] || t > o.skip[1]) {
         if (o.axis === "h") softBlob(g, t, o.at + (Ro() - 0.5) * 0.25, 0.1 + Ro() * 0.18, 0.06 + Ro() * 0.08, "4,4,6", 0.35 * Ro(), Ro());
         else softBlob(g, o.at + (Ro() - 0.5) * 0.25, t, 0.06 + Ro() * 0.08, 0.1 + Ro() * 0.18, "4,4,6", 0.35 * Ro(), Ro());
-        if (++blobs % BLOBS_PER_STEP === 0) yield;
+        if (near(o.axis === "h" ? t : o.at, o.axis === "h" ? o.at : t, 1) && ++blobs % BLOBS_PER_STEP === 0) yield;
       }
   yield;
   el(g, "alley", () => {
@@ -345,12 +349,13 @@ function* groundSteps(g: G, stage: number, r: Region): Generator<void, void, voi
   el(g, "furniture", () => furniture(g, stage));
   yield;
   // "cracks" (in steps of CRACKS_PER_STEP)
-  for (let i = 0; i < pl.cracks.length; i++) {
-    const c = pl.cracks[i] as Plan["cracks"][number];
+  let i = 0;
+  for (const c of pl.cracks) {
+    if (!near(c.pts[0] as number, c.pts[1] as number, CRACK_REACH_M)) continue;
     const sealed = c.road && stage <= 3;
     const open = c.road ? (stage >= 4 ? 1 : 0) : stage >= 4 ? 0.5 : 0;
     crack(g, c.pts, c.w, { sealed, open, wet: stage >= 3 });
-    if (i % CRACKS_PER_STEP === CRACKS_PER_STEP - 1) yield;
+    if (i++ % CRACKS_PER_STEP === CRACKS_PER_STEP - 1) yield;
   }
   yield;
   // crown: the gutters (0.6 m along every road curb) are darker, wet from the first stage (rain 0.5): the water film
@@ -1329,7 +1334,7 @@ function shopFronts(g: G, stage: number): void {
 function shopFront(g: G, stage: number, f: TakeFront): void {
   {
     const br = L.glassBreak[f.name];
-    const broken = br && stage >= br.stage;
+    const breaks = br ? [br, ...(br.more ?? [])].filter((k) => stage >= k.stage) : [];
     const lit = stage < 5 && !S.powerOut && !f.dark; // review L5: dark in a power-out too
     const [col] = D.shopLight[f.name] ?? ["255,190,120", 0.5];
     const lineY = f.face === "n" ? f.minY : f.maxY; // the facade line
@@ -1347,7 +1352,7 @@ function shopFront(g: G, stage: number, f: TakeFront): void {
     g.fillRect(a, y0 + band - 0.03, b - a, 0.03);
     const stripY = inward < 0 ? lineY - 0.12 : lineY + 0.02;
     for (let x = a + 0.1; x < b - 0.1; x += 0.05) {
-      const dead = broken && Math.abs(x - br!.x) < 1.1;
+      const dead = breaks.some((k) => Math.abs(x - k.x) < 1.1);
       const k = dead ? 0 : lit ? (stage >= 4 ? 0.35 : stage >= 3 ? 0.75 : 1) : 0;
       g.fillStyle = k > 0 ? `rgba(${col},${0.55 * k})` : "rgba(30,30,32,0.9)";
       g.fillRect(x, stripY, 0.05, 0.1);
@@ -1355,9 +1360,8 @@ function shopFront(g: G, stage: number, f: TakeFront): void {
     // mullions every 1.5 m (the glass wall's frames seen end-on along the facade line)
     g.fillStyle = "rgba(10,10,12,0.9)";
     for (let x = a; x <= b; x += 1.5) g.fillRect(x - 0.03, stripY - 0.02, 0.06, 0.14);
-    if (broken) {
+    for (const { x: bx } of breaks) {
       // the broken bay: the lightbox torn, hanging, the glass outside on the sidewalk
-      const bx = br!.x;
       g.fillStyle = "#0a0a0a";
       g.fillRect(bx - 1.1, stripY - 0.03, 2.2, 0.16);
       g.save();
@@ -1832,6 +1836,7 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
     }),
   );
   yield;
+  setState(cs, s);
   // buildings: shadows first (all), then roofs
   // (a wall with a height in the dressing that is not a pump, the bus or a low wall)
   const heights = D.heightByName;
@@ -1844,6 +1849,7 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
   });
   yield;
   for (const w of buildings) {
+    if (w.maxX < r.x0 - 1 || w.minX > r.x0 + r.w + 1 || w.maxY < r.y0 - 1 || w.minY > r.y0 + r.h + 1) continue;
     step(() => el(g, "roofs", () => building(g, boxOf(w), stage, o)));
     yield;
   }
@@ -1877,6 +1883,7 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
     }),
   );
   yield;
+  setState(cs, s);
   for (const p of stageProps(stage)) {
     if (p.kind === "fallen_lamp") continue;
     step(() =>
@@ -1956,7 +1963,8 @@ function pumps(g: G): void {
     if (!w.name.startsWith("gas_pump")) continue;
     const b = boxOf(w);
     softBoxShadow(g, b.x + 0.1, b.y + 0.05, b.w - 0.2, b.h - 0.1, shadowLenPx(1.8) / P, 0.6);
-    g.drawImage(at.canvas, f.x, f.y, f.w, f.h, b.x, b.y, b.w, b.h);
+    if (b.h > b.w) drawFrame(g, at, PROP_PUMP, { ...b, kind: "" }, "down"); // Story 11.6 review M1: turned, never squashed
+    else g.drawImage(at.canvas, f.x, f.y, f.w, f.h, b.x, b.y, b.w, b.h);
   }
 }
 function flood(g: G, x: number, y: number, rx: number, ry: number): void {

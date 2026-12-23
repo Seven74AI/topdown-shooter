@@ -32,6 +32,8 @@ afterAll(async () => {
 });
 
 const balance = loadBalance();
+/** A city check is real work (about 0.2 s, more on a busy box), and a room starts one a second at most. */
+const SLOW = { timeout: 15_000 };
 const world = (l: Lobby) => l.room.controller!.world;
 const refusal = (p: Promise<unknown>): Promise<string> => p.then(() => "joined", (e: Error) => e.message);
 /** A lobby whose host picked Random city; the refusals of typed codes land in `refused`. */
@@ -81,11 +83,11 @@ describe("Story 11.7: Random city", () => {
     let empty = 0;
     while (generateCity(empty) !== null) empty++; // a seed the generator has no city for
     l.clients[0]!.send(C2S.LOBBY_CITY, { code: cityCode(empty) });
-    await vi.waitFor(() => expect(l.refused).toHaveLength(3));
+    await vi.waitFor(() => expect(l.refused).toHaveLength(3), SLOW);
     expect(l.refused[2]).toBe("no_city");
     expect(l.room.state.cityCode).toBe("");
     l.clients[0]!.send(C2S.LOBBY_CITY, { code: ` ${code.toLowerCase()}` });
-    await vi.waitFor(() => expect(l.room.state.cityCode).toBe(code));
+    await vi.waitFor(() => expect(l.room.state.cityCode).toBe(code), SLOW);
     await start(l);
     expect(world(l).map.version).toBe(map.version);
     expect(pickCity(world(l).seed, balance).citySeed).not.toBe(citySeed); // not the run seed's own city
@@ -96,13 +98,48 @@ describe("Story 11.7: Random city", () => {
     const l = await cityLobby();
     const { citySeed, map } = pickCity(7, balance);
     l.clients[0]!.send(C2S.LOBBY_CITY, { code: cityCode(citySeed) });
-    await vi.waitFor(() => expect(l.room.state.cityCode).not.toBe(""));
+    await vi.waitFor(() => expect(l.room.state.cityCode).not.toBe(""), SLOW);
     await start(l);
     const first = l.room.bank!.runId;
     l.clients[0]!.send(C2S.ADMIN_CHEAT, { cheat: "restart", seed: 4242 });
     await vi.waitFor(() => expect(l.room.bank?.runId).not.toBe(first));
-    await vi.waitFor(() => expect(l.room.controller?.world.seed).toBe(4242));
+    await vi.waitFor(() => expect(l.room.controller?.world.seed).toBe(4242), SLOW);
     expect(world(l).map.version).toBe(map.version);
+  });
+
+  it("review HIGH-1: once Start has begun, the district can't change under the city being picked", async () => {
+    const l = await cityLobby();
+    l.clients[0]!.send(C2S.LOBBY_SET_READY, { ready: true });
+    await vi.waitFor(() => expect([...l.room.state.players.values()].every((p) => p.ready)).toBe(true));
+    l.clients[0]!.send(C2S.RUN_START, {});
+    l.clients[0]!.send(C2S.LOBBY_DISTRICT, { id: "downtown" });
+    await vi.waitFor(() => expect(l.room.state.phase).toBe("build"), SLOW);
+    expect(l.room.state.district).toBe("random");
+    expect(world(l).map.name).toBe("random");
+  });
+
+  it("review MEDIUM-1: the latest typed code wins, and Start right after typing plays it", async () => {
+    const l = await cityLobby();
+    const [a, b] = [pickCity(11, balance), pickCity(12, balance)];
+    const host = l.clients[0]!;
+    host.send(C2S.LOBBY_CITY, { code: cityCode(a.citySeed) });
+    host.send(C2S.LOBBY_CITY, { code: "" });
+    host.send(C2S.LOBBY_SET_READY, { ready: true });
+    host.send(C2S.LOBBY_CITY, { code: cityCode(a.citySeed) });
+    host.send(C2S.LOBBY_CITY, { code: cityCode(b.citySeed) });
+    host.send(C2S.RUN_START, {});
+    await vi.waitFor(() => expect(l.room.state.phase).toBe("build"), SLOW);
+    expect(l.room.state.cityCode).toBe(cityCode(b.citySeed));
+    expect(world(l).map.version).toBe(b.map.version);
+  });
+
+  it("clearing the code while it is checked keeps it cleared", async () => {
+    const l = await cityLobby();
+    const host = l.clients[0]!;
+    host.send(C2S.LOBBY_CITY, { code: cityCode(pickCity(11, balance).citySeed) });
+    host.send(C2S.LOBBY_CITY, { code: "" });
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(l.room.state.cityCode).toBe("");
   });
 
   it("a join whose generator makes other cities is told to refresh", async () => {

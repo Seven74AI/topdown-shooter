@@ -28,7 +28,7 @@ One story file for the whole epic: the seven stories share one generator and wer
 | Build start with 100 walls at 4× CPU | median **30.6–31.7 ms**, max 34–38 ms | median < 30, max < 50 |
 | Wave 9 stress at 4× CPU (load 1.7–2.1) | city 6.1 / 6.6 FPS, Downtown 6.2 / 6.6 | next to Downtown |
 | Textures, solo dev build, wave 9 | city 141.5 MB, Downtown 132.7 MB | next to Downtown |
-| City canvases (tile, base, overlay) | city 57.4 MB (4 tiles, 32 px/m), Downtown 31 MB (42 px/m) | NFR2 |
+| City canvases (tile, base, overlay, back buffer) | city about 77 MB (4 tiles, 32 px/m), Downtown about 41 MB (42 px/m) | NFR2 (< 300 MB); not proven on a phone |
 | Full bot runs, seeds 1–8 | all extracted, 10.2–11.2 min, 0 money lost to decay | reach the ending |
 
 ## Acceptance criteria that are not fully met
@@ -49,4 +49,20 @@ One story file for the whole epic: the seven stories share one generator and wer
 
 ## Senior Developer Review (AI)
 
-See below; filled in by the independent reviews of 2026-12-23.
+2026-12-23, two fresh agents on ebb4601: one on the rules, server and sims (11.1–11.5, 11.7), one on the art and the client
+(11.6, 11.7) and Story 10.8. Downtown's 15 pictures were re-checked against master by the second one: identical.
+
+| Finding | Fix |
+|---|---|
+| **High** Changing district while Start was picking the city gave a run on one map saved under another name: never resumable, and it could unlock District 2 | The district is locked once Start has begun; a resumed run takes its city from the save first; test |
+| **High** A refused city code was said behind the district sheet, never visible | Said on the Random city card itself, with "Checking the code…" before it; browser test at 4 sizes |
+| **Medium** Typing a code and tapping Start, retyping or clearing during the check lost the request | The latest request wins and Start waits for its check; tests |
+| **Medium** Pumps squashed in cities whose station faces east or west | The picture is turned |
+| **Medium** About half of the police lines had no blinking lamps | The lamp pool is sized from the map; test |
+| Low: a host could keep the server busy with code checks | One city job at a time per process, one check a second per room, the same code is not checked twice |
+| Low: "Restart with seed" on a resumed run forgot its city | It keeps the resumed city |
+| Low: stampede lanes not checked | `checkAnchors` asks for a 1.5 m gap along the whole lane |
+| Low: a city's stage change baked in about 6 times as many steps | A tile skips cracks, oil and buildings that are not near it, and only the drawn tile is flushed |
+| Low: the back buffer missing from the memory row; two reads after a `yield`; "petrol pump" for pumps c and d; second window on one front; 10.8's "7–9 squeeze" | Fixed |
+| Low: a join without `cityVersion` is accepted | Kept: protocol 7 always sends it, so only a modified client gets through |
+| Low: a friend joining while the city is picked cancels Start | Kept: older behaviour, and the lobby shows the new player as not ready |

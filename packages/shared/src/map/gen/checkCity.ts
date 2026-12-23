@@ -9,7 +9,7 @@ import { teamSpawnPoint } from "../../player/spawn";
 import { isSpawnBuried } from "../../waves/spawnPick";
 import { flowCellAt, type NavGrid } from "../../zombies/flowField";
 import { mapCollisionCells } from "../collisionCells";
-import { MAP_STAGE_COUNT, type DistrictMap, type MapBox } from "../districtMap";
+import { MAP_STAGE_COUNT, type DistrictMap, type MapBox, type StampedeLane } from "../districtMap";
 import { mutationApplies } from "../obstacles";
 
 /**
@@ -32,6 +32,8 @@ export const STREET_MIN_M = 3;
 /** Anchors: clear width and depth of each Behemoth entry, distances of event spots, the pad's westmost x. */
 export const ENTRY_CLEAR_M = 4;
 export const SPOT_CLEAR_M = 1;
+/** The narrowest gap a stampede lane may have (a Runner is under 1 m wide). */
+export const LANE_GAP_M = 1.5;
 /**
  * The helicopter must cross the east edge ≥ 1 s before its 4 s fly-out ends (`heliPose.ts`: it eases in
  * over 4 s, 6 m past the edge at the end). `HeliView.test.ts` checks this x against the real path.
@@ -220,6 +222,18 @@ export function checkAnchorPlan(map: DistrictMap): boolean {
   return (["crate", "survivor", "safe"] as const).every((k) => map.eventSpots.some((s) => s.kind === k));
 }
 
+/** Whether a pack can run the whole lane: at every half metre of its length some part of its width is `LANE_GAP_M` wide open. */
+function laneOpen(l: StampedeLane, solids: readonly MapBox[]): boolean {
+  const alongX = l.maxX - l.minX >= l.maxY - l.minY;
+  const [a0, a1, c0, c1] = alongX ? [l.minX, l.maxX, l.minY, l.maxY] : [l.minY, l.maxY, l.minX, l.maxX];
+  for (let a = a0; a + 0.5 <= a1; a += 0.5) {
+    let open = false;
+    for (let c = c0; c + LANE_GAP_M <= c1 && !open; c += 0.25) open = !solids.some((b) => (alongX ? hits(b, a, c, a + 0.5, c + LANE_GAP_M) : hits(b, c, a, c + LANE_GAP_M, a + 0.5)));
+    if (!open) return false;
+  }
+  return true;
+}
+
 /** Anchors at one stage × mask: entries wide open and joined to the pad for a 4 m body; pad and spots clear. */
 export function checkAnchors(w: World): boolean {
   const { map, balance } = w;
@@ -230,6 +244,7 @@ export function checkAnchors(w: World): boolean {
     const y0 = Math.min(map.heightM - ENTRY_CLEAR_M, Math.max(0, e.y - half));
     if (solids.some((b) => hits(b, x0, y0, x0 + ENTRY_CLEAR_M, y0 + ENTRY_CLEAR_M)) || !bossEntryOpen(w, e.x, e.y)) return false;
   }
+  for (const l of map.stampedeLanes) if (w.decay.stage >= l.minStage && w.decay.stage <= l.maxStage && !laneOpen(l, solids)) return false;
   const boss = w.pathing.boss;
   const r = balance.boss.radiusM;
   flood(boss, map.widthM / 2, map.heightM / 2);
@@ -289,7 +304,7 @@ export function checkCity(map: DistrictMap, balance: Balance): CityCheck[] {
   }
 }
 
-/** The same check in pieces (one decay layout each, about 5 ms): the server lets its other rooms tick in between (11.7). */
+/** The same check in pieces (one decay layout each, about 5–15 ms): the server lets its other rooms tick in between (11.7). */
 export function* checkCitySteps(map: DistrictMap, balance: Balance): Generator<void, CityCheck[], void> {
   const failed = new Set<CityCheck>();
   const need = (c: CityCheck, ok: boolean): void => {

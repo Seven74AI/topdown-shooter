@@ -23,6 +23,12 @@ export interface Plan {
   potholes: { x: number; y: number; r: number; seed: number }[];
   patches: { x: number; y: number; w: number; h: number }[];
 }
+/** Where a front breaks, and where else (generated cities: two windows on one long front). */
+export interface GlassBreak {
+  readonly stage: number;
+  readonly x: number;
+  readonly more?: readonly { readonly stage: number; readonly x: number }[];
+}
 /** A front the painter draws: a lit shop, or (generated cities) a dark one round a window the horde comes out of. */
 export interface TakeFront extends MapBox {
   readonly face: ShopfrontFace;
@@ -49,7 +55,7 @@ export interface TakeLook {
   readonly lotWeeds: readonly (readonly [number, number, number])[];
   readonly fronts: readonly TakeFront[];
   /** When each front's glass breaks and where along it (x on a front facing north or south, y on the others). */
-  readonly glassBreak: Readonly<Record<string, { stage: number; x: number }>>;
+  readonly glassBreak: Readonly<Record<string, GlassBreak>>;
   /** The way a breach's rubble falls (the wall's outward normal). */
   readonly breachOut: (sp: { readonly x: number; readonly y: number; readonly jitterAxis: string }) => readonly [number, number];
   /** Cached by the painter: the kerb lines. */
@@ -126,7 +132,7 @@ function downtownPlan(): Plan {
 }
 
 /** When each shop front's glass breaks: the stage its window spawn opens (map `spawns`, Story 4.3). */
-export const GLASS_BREAK: Readonly<Record<string, { stage: number; x: number }>> = {
+export const GLASS_BREAK: Readonly<Record<string, GlassBreak>> = {
   shopfront_corner_shop: { stage: 2, x: 4 },
   shopfront_diner: { stage: 2, x: 3.5 },
   shopfront_offices: { stage: 2, x: 34 },
@@ -214,7 +220,7 @@ function cityLook(map: DistrictMap, streets: readonly CityStreet[]): TakeLook {
   const fronts: TakeFront[] = [...shopfrontsOf(map)];
   const buildings = map.solids.filter((s) => !isPump(s.name) && !isLowWall(s.name));
   const inside = (x: number, y: number): boolean => buildings.some((b) => x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY);
-  const glassBreak: Record<string, { stage: number; x: number }> = {};
+  const glassBreak: Record<string, GlassBreak> = {};
   for (const sp of map.spawnPoints) {
     if (sp.kind !== "window") continue;
     const alongX = sp.jitterAxis === "x";
@@ -235,7 +241,13 @@ function cityLook(map: DistrictMap, streets: readonly CityStreet[]): TakeLook {
       fronts.push(f);
     }
     const was = glassBreak[f.name];
-    if (!was || sp.minStage < was.stage) glassBreak[f.name] = { stage: sp.minStage, x: t };
+    const now = { stage: sp.minStage, x: t };
+    if (!was) glassBreak[f.name] = now;
+    else {
+      const all = [{ stage: was.stage, x: was.x }, ...(was.more ?? []), now].sort((p, q) => p.stage - q.stage);
+      const [first, ...more] = all as [typeof now, ...(typeof now)[]];
+      glassBreak[f.name] = { ...first, more };
+    }
   }
 
   return {

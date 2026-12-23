@@ -21,7 +21,7 @@ import { tileRects } from "./atlasLayout";
 import { dressingOf } from "./cityDressing";
 import { MAP_PX_PER_M, carStyle, type Dressing } from "./dressing";
 import { takeLookOf } from "./takeLook";
-import { BARRIER_LAMPS, blinkerSpots, drawGlow, drawLightmap, policePieces, releaseShadowStamps, resetPatternTiles, type CityScene } from "./drawCity";
+import { barrierLampsOf, blinkerSpots, drawGlow, drawLightmap, policePieces, releaseShadowStamps, resetPatternTiles, type CityScene } from "./drawCity";
 import { PoliceLineView } from "./PoliceLineView";
 import { POLICE_DRUM, type PolicePiece } from "./streetPropsFrames";
 import { standDepth } from "../barricadeLook";
@@ -144,6 +144,8 @@ export class CityView {
   private uploadKey = -1;
   /** A sliced job was cut short: its back buffers' canvas state is unknown (`backSteps` resets it). */
   private backDirty = false;
+  /** The tile the sliced job is drawing. */
+  private stepTile: Layer | null = null;
   private stage = 1;
   private clockS = 0;
   /** Last bake time (ms) and how many bakes ran (browser checks: a late join bakes once). */
@@ -214,7 +216,7 @@ export class CityView {
       );
     });
     for (let i = 0; i < 2; i++) this.busBlink.push(glowImg(BLINK_BUS_M, BLINK_COLOR));
-    for (let i = 0; i < BARRIER_LAMPS; i++) this.barrierBlink.push(glowImg(BLINK_BARRIER_M, BLINK_COLOR));
+    for (let i = 0, n = barrierLampsOf(map); i < n; i++) this.barrierBlink.push(glowImg(BLINK_BARRIER_M, BLINK_COLOR));
     // Story 9.2 (Q3): a broken shop front flickers (still lit) from its break stage until the Ruins light takes over
     const look = takeLookOf(map);
     for (const f of look?.fronts ?? []) {
@@ -361,6 +363,7 @@ export class CityView {
     const gk = glowK();
     const whole = this.scene.sys.game.config.renderType === Phaser.CANVAS;
     for (const t of this.tiles) {
+      this.stepTile = t;
       const it = compositeSteps(t, cs, this.bakePxPerM, this.light, this.glow, overlay, gk, true); // R2-L1: the layer
       if (whole) while (!it.next().done);
       else yield* it;
@@ -372,6 +375,7 @@ export class CityView {
   private *backSteps(cs: CityScene): Generator<void, void, void> {
     const s = this.bakePxPerM / MAP_PX_PER_M;
     for (const t of this.tiles) {
+      this.stepTile = t;
       const back = t.back as HTMLCanvasElement;
       const g = back.getContext("2d") as CanvasRenderingContext2D;
       // a job cut short (a newer stage, a lost context) left its canvas state behind: start from a clean context
@@ -396,11 +400,11 @@ export class CityView {
   /** Makes the canvases a sliced change draws on draw what they hold so far (a 1-pixel read), so the slice pays for
    * its own raster. */
   private readonly flushBacks = (): void => {
-    for (const t of this.tiles) {
-      t.back?.getContext("2d")?.getImageData(0, 0, 1, 1);
-      t.base.getContext("2d")?.getImageData(0, 0, 1, 1);
-      t.canvas.getContext("2d")?.getImageData(0, 0, 1, 1);
-    }
+    const t = this.stepTile; // only the tile being drawn (Story 11.6 review L1: a city has four)
+    if (!t) return;
+    t.back?.getContext("2d")?.getImageData(0, 0, 1, 1);
+    t.base.getContext("2d")?.getImageData(0, 0, 1, 1);
+    t.canvas.getContext("2d")?.getImageData(0, 0, 1, 1);
   };
 
   showStage(world: Readonly<World>): void {
