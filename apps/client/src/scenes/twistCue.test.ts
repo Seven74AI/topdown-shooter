@@ -9,7 +9,7 @@ describe("Story 14.1: the twist's words", () => {
     const c = new TwistCue();
     const T = TWIST_HOLD_MS;
     expect(c.update(world("build", 3, 1), false, 0)).toBeNull(); // too early: "Wave 3 cleared" is still on its way
-    expect(c.line).toBe("Next wave: FOG");
+    expect(c.line).toBe("Next: FOG");
     expect(c.update(world("build", 3, 1), true, T)).toBeNull();
     expect(c.update(world("build", 3, 1), false, T + 1500)).toBe("fog");
     expect(c.update(world("build", 3, 1), false, T + 1600)).toBeNull();
@@ -40,6 +40,15 @@ describe("Story 14.1: the twist's words", () => {
       }
     }
     expect(shown).toEqual(["sprint"]);
+  });
+
+  it("in the wave: shown once to who missed it in the build phase", () => {
+    const c = new TwistCue();
+    c.update(world("build", 5, 2), true, 0); // "Wave 5 cleared" still shows when everyone is Ready
+    expect(c.update(world("wave", 6, 2), true, 900)).toBeNull(); // "Wave 6"
+    expect(c.update(world("wave", 6, 2), false, 2500)).toBe("sprint");
+    expect(c.wave).toBe(6);
+    expect(c.update(world("wave", 6, 2), false, 9000)).toBeNull();
   });
 
   it("the words give the balance's numbers", () => {

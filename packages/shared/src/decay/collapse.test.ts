@@ -125,6 +125,13 @@ describe("Story 6.4 F4: touch aim assist never snaps to a zombie your fog hides"
     expect(assist(near.w, near.p)).toBe(near.id);
   });
 
+  it("Story 14.1: in a Fog twist not even the Tactical beam helps (no beam is drawn); without the twist nothing changes", () => {
+    const fog = setup(2, gearBit(balance, "tactical_flashlight"));
+    expect(assist(fog.w, fog.p)).toBe(fog.id);
+    fog.w.twists.current = 1;
+    expect(assist(fog.w, fog.p)).toBe(-1);
+  });
+
   it("through the full step: a touch Hunting Rifle shot at stage 5 keeps its raw aim toward the hidden zombie; at stage 4 it bends to it", () => {
     const shotAngle = (stage: number) => {
       const { w, p } = setup(stage);

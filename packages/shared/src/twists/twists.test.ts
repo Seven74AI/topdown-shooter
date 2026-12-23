@@ -60,7 +60,6 @@ describe("Story 14.1: the draw", () => {
 
   it("300 seeds: Fog never meets a power failure; Double event has two events, a short one first, no kind twice in the run", () => {
     let doubles = 0;
-    let fallbacks = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const w = run(seed, 1);
       const all = w.special.schedule.slice(0, w.special.count);
@@ -72,17 +71,11 @@ describe("Story 14.1: the draw", () => {
         if (kind !== "double_event") continue;
         doubles++;
         expect(names, `seed ${seed}`).toHaveLength(2);
-        const short = TW.doubleEvent.firstKinds as readonly string[];
-        const elsewhere = all.filter((e) => e.wave !== n).map((e) => EVENT_KINDS[e.kind] as string);
-        // the car alarm (up to 35 s) goes first only when both short events are used in other waves or can't run here
-        if (names[0] === TW.doubleEvent.firstFallback) fallbacks++;
-        else expect(short, `seed ${seed}`).toContain(names[0]);
-        if (short.every((k) => !elsewhere.includes(k)) && n >= 4) expect(short).toContain(names[0]);
+        expect(TW.doubleEvent.firstKinds as readonly string[], `seed ${seed}`).toContain(names[0]); // never the 35 s car alarm
         expect(eventsIn(w, n).map((e) => e.startFraction)).toEqual([TW.doubleEvent.firstFraction, TW.doubleEvent.secondFraction]);
       }
     }
     expect(doubles).toBeGreaterThan(50);
-    expect(fallbacks).toBeLessThan(doubles / 5);
   });
 
   it("the scheduled events of a seed are the ones it had before the twists", () => {

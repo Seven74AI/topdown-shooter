@@ -31,10 +31,12 @@ export const TWIST_BANNER_MS = 2500;
 /**
  * Story 14.1: the twist's words on the HUD, read from the World every frame (solo, online, a late join, a resumed run and
  * a woken tab alike, no event needed). `line`: the status line while nothing more urgent uses it. `update` says when to
- * show the banner: once per build phase, as soon as no other banner shows. Texts are rebuilt on a change only.
+ * show the banner: once per twist, as soon as no other banner shows: in the build phase before it, or in its wave for who
+ * had no time to see it (everyone Ready at once, a late join). `wave`: the announced twist's wave. Texts are rebuilt on a change only.
  */
 export class TwistCue {
   line = "";
+  wave = 0;
   private kind = 0;
   private phase = "";
   private announcedWave = -1;
@@ -49,12 +51,13 @@ export class TwistCue {
       if (phase !== this.phase) this.phaseSinceMs = nowMs;
       this.kind = current;
       this.phase = phase;
-      this.line = !kind ? "" : `${phase === "build" ? "Next wave: " : ""}${TWIST_TITLE[kind]}`;
+      this.line = !kind ? "" : `${phase === "build" ? "Next: " : ""}${TWIST_TITLE[kind]}`;
     }
-    if (!kind || phase !== "build" || otherBanner || nowMs - this.phaseSinceMs < TWIST_HOLD_MS) return null;
-    const wave = world.waves.number + 1;
+    if (!kind || otherBanner || nowMs - this.phaseSinceMs < TWIST_HOLD_MS) return null;
+    const wave = world.waves.number + (phase === "build" ? 1 : 0);
     if (this.announcedWave === wave) return null;
     this.announcedWave = wave;
+    this.wave = wave;
     return kind;
   }
 

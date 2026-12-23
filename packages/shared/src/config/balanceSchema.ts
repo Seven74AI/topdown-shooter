@@ -490,7 +490,7 @@ export const wavesSchema = z
         fog: z.object({ clearM: z.number().positive(), radiusM: z.number().positive() }).strict().refine((f) => f.radiusM > f.clearM, "twists.fog.radiusM must be greater than clearM"),
         sprint: z.object({ runnerShare: z.number().min(0).lt(1), sizeMult: z.number().positive().max(1) }).strict(),
         doubleEvent: z
-          .object({ firstFraction: z.number().min(0).max(1), secondFraction: z.number().min(0).max(1), firstKinds: z.array(z.enum(["car_alarm", "stampede", "gas_leak", "supply_drop", "survivor"])).min(1), firstFallback: z.enum(["car_alarm", "stampede", "gas_leak", "supply_drop", "survivor"]) })
+          .object({ firstFraction: z.number().min(0).max(1), secondFraction: z.number().min(0).max(1), firstKinds: z.array(z.enum(["car_alarm", "stampede", "gas_leak", "supply_drop", "survivor"])).min(1) })
           .strict()
           .refine((d) => d.secondFraction > d.firstFraction, "twists.doubleEvent.secondFraction must be greater than firstFraction"),
         bounty: z.object({ reward: z.number().int().min(0) }).strict(),

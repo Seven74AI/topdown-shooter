@@ -12,7 +12,8 @@ import { TWIST_KINDS, TWIST_WAVES, twistOfWave, type TwistKind } from "./twistSt
  * Drawn once, right after the run's event schedule, from their own generator (`streamSeed(seed, "twists")`): no other
  * stream moves, so a seed keeps its decay, spawns, shops and scheduled events. `waves.json › twists`: `perRun` different
  * kinds on `perRun` different waves of `waves`, every wave of `always` among them. Never on a wave where the kind can't
- * work: Fog not with a scheduled power failure (nothing left to see), Double event not on wave 5 (no events there).
+ * work: Fog not with a scheduled power failure (nothing left to see), Double event not on wave 5 (no events there) or where no
+ * short event is left to go first.
  *
  * - Fog: `fogRadiiOf` (decay/collapse.ts) gives the wave `fog.clearM` / `fog.radiusM` at any stage.
  * - Sprint: `beginWave` takes `sprint.sizeMult` of the wave and makes `sprint.runnerShare` of it Runners.
@@ -61,26 +62,29 @@ function pickWaves(rng: Rng, from: readonly number[], always: readonly number[],
 export function twistFits(world: Readonly<World>, kind: TwistKind, wave: number): boolean {
   if (wave >= TWIST_WAVES) return false;
   if (kind === "fog") return !scheduled(world, wave, "power_failure");
-  if (kind === "double_event") return wave !== EVENT_FORBIDDEN_WAVE && world.debug.events === null; // a dev list of events is played as given
+  if (kind === "double_event") {
+    if (wave === EVENT_FORBIDDEN_WAVE || world.debug.events !== null) return false; // a dev list of events is played as given
+    return world.balance.waves.twists.doubleEvent.firstKinds.some((k) => scheduled(world, wave, k) || (!scheduled(world, 0, k) && eventFits(world, EVENT_KINDS.indexOf(k), wave)));
+  }
   return true;
 }
 
+/** `kind` is scheduled in `wave` (0: in any wave). */
 function scheduled(world: Readonly<World>, wave: number, kind: EventKind): boolean {
   const s = world.special;
   for (let i = 0; i < s.count; i++) {
     const e = s.schedule[i] as ScheduleEntry;
-    if (e.wave === wave && EVENT_KINDS[e.kind] === kind) return true;
+    if ((wave === 0 || e.wave === wave) && EVENT_KINDS[e.kind] === kind) return true;
   }
   return false;
 }
 
-/** Fills wave `wave` up to two events: a short one first (`firstKinds`, else
- * `firstFallback`: it ends in time for the other), then any other. */
+/** Fills wave `wave` up to two events: a short one first (`firstKinds`: it ends in time
+ * for the other; `twistFits` made sure there is one), then any other. */
 function addSecondEvent(world: World, wave: number, rng: Rng): void {
   const s = world.special;
   const cfg = world.balance.waves.twists.doubleEvent;
   const first = cfg.firstKinds.map((k) => EVENT_KINDS.indexOf(k));
-  const fallback = EVENT_KINDS.indexOf(cfg.firstFallback);
   const here: number[] = [];
   const used = new Set<number>();
   for (let i = 0; i < s.count; i++) {
@@ -88,25 +92,20 @@ function addSecondEvent(world: World, wave: number, rng: Rng): void {
     used.add(e.kind);
     if (e.wave === wave) here.push(i);
   }
-  const add = (kinds: readonly number[]): boolean => {
+  const add = (kinds: readonly number[]): void => {
     const free = kinds.filter((k) => !used.has(k) && eventFits(world, k, wave));
-    if (free.length === 0 || s.count >= MAX_SCHEDULE) return false;
+    if (free.length === 0 || s.count >= MAX_SCHEDULE) return;
     const kind = free[rng.int(0, free.length - 1)] as number;
     used.add(kind);
     const slot = s.schedule[s.count] as ScheduleEntry;
     slot.kind = kind;
     slot.wave = wave;
     here.push(s.count++);
-    return true;
   };
-  /** 0: runs first; 1: the fallback; 2: runs second. */
-  const rank = (i: number): number => {
-    const kind = (s.schedule[i] as ScheduleEntry).kind;
-    return first.includes(kind) ? 0 : kind === fallback ? 1 : 2;
-  };
-  if (!here.some((i) => rank(i) === 0) && !add(first) && !here.some((i) => rank(i) === 1)) add([fallback]);
-  while (here.length < 2) if (!add(EVENT_KINDS.map((_, i) => i))) break;
-  here.sort((a, b) => rank(a) - rank(b));
+  const isFirst = (i: number): boolean => first.includes((s.schedule[i] as ScheduleEntry).kind);
+  if (!here.some(isFirst)) add(first);
+  if (here.length < 2) add(EVENT_KINDS.map((_, i) => i));
+  here.sort((a, b) => Number(isFirst(b)) - Number(isFirst(a)));
   here.forEach((i, k) => ((s.schedule[i] as ScheduleEntry).startFraction = k === 0 && here.length > 1 ? cfg.firstFraction : cfg.secondFraction));
   // the trigger takes a wave's first undone entry: keep the run's list in wave, then start order
   const list = s.schedule.slice(0, s.count).map((e) => ({ ...e }));

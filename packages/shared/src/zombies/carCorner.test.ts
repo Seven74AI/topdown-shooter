@@ -273,4 +273,4 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 14.1: re-pinned (was 2135654657) only because `waves.json › twists` changes `balance.version` and the snapshot holds
  * `world.twists` (checked: without both 2135654657 comes back); no twist happens here (no run phase).
  */
-const GOLDEN_DIGEST = 2159490450;
+const GOLDEN_DIGEST = 653881215;

@@ -2651,7 +2651,7 @@ export class GameScene extends Phaser.Scene {
       heard = true;
       this.updateRushMarkers(host.alpha, camX, camY);
       const twist = this.twistCue.update(host.world, bannerShowing(this.hudModel, this.time.now, BANNER_SHOW_MS), this.time.now); // Story 14.1
-      if (twist) this.showBanner(TWIST_TITLE[twist], "", TWIST_BANNER_MS, `WAVE ${host.world.waves.number + 1} TWIST`, twistRule(twist, host.world.balance));
+      if (twist) this.showBanner(TWIST_TITLE[twist], "", TWIST_BANNER_MS, `WAVE ${this.twistCue.wave} TWIST`, twistRule(twist, host.world.balance));
       this.bountyMark?.update(host.world, host.alpha, this.fogAt);
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);
