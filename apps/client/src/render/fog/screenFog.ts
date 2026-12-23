@@ -1,4 +1,4 @@
-import { createFogBeam, createFogRadii, flashlightOf, fogRadiiOf, fogVisibility, type FogBeam, type FogRadii, type PlayerState, type World } from "@topdown/shared";
+import { createFogBeam, createFogRadii, flashlightOf, fogBeamsOn, fogRadiiOf, fogVisibility, type FogBeam, type FogRadii, type PlayerState, type World } from "@topdown/shared";
 
 /** The drawn pose of a survivor (PlayerView: predicted for me, interpolated for teammates). */
 export interface FogPose {
@@ -41,7 +41,7 @@ export class ScreenFog {
     this.viewerX = viewerX;
     this.viewerY = viewerY;
     this.beamCount = 0;
-    if (!this.on) return;
+    if (!this.on || !fogBeamsOn(world)) return;
     this.world = world;
     this.drawnOf = drawnOf;
     world.players.forEach(this.addBeam);

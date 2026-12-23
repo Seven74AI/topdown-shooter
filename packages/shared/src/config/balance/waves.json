@@ -44,7 +44,7 @@
     "always": [6],
     "fog": { "clearM": 9, "radiusM": 10 },
     "sprint": { "runnerShare": 0.5, "sizeMult": 0.7 },
-    "doubleEvent": { "firstFraction": 0.1, "secondFraction": 0.5, "firstKinds": ["car_alarm", "stampede", "gas_leak"] },
+    "doubleEvent": { "firstFraction": 0.1, "secondFraction": 0.5, "firstKinds": ["stampede", "gas_leak"], "firstFallback": "car_alarm" },
     "bounty": { "reward": 150 }
   },
   "endless": {

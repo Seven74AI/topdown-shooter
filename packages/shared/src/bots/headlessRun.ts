@@ -1,3 +1,5 @@
+import type { TwistKind } from "../twists/twistState";
+import { waveTwist } from "../twists/twists";
 import type { Balance } from "../config/balance";
 import { TICK_DT_S, TICK_RATE_HZ } from "../config/constants";
 import type { SimEvent } from "../core/simEvents";
@@ -77,6 +79,8 @@ export interface HeadlessWaveLog {
   revives: number;
   /** Players standing when the wave ended (or 0 for the wiped wave). */
   standing: number;
+  /** Story 14.1: the wave's twist (null: none). */
+  twist: TwistKind | null;
 }
 
 export interface HeadlessRunLog {
@@ -216,7 +220,7 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
   world.events.subscribe((e: SimEvent) => {
     switch (e.type) {
       case "wave.started":
-        current = { wave: e.number, size: e.size, ticks: 0, downs: 0, revives: 0, standing: 0 };
+        current = { wave: e.number, size: e.size, ticks: 0, downs: 0, revives: 0, standing: 0, twist: waveTwist(world, e.number) };
         waveStart = world.tick;
         log.waves.push(current);
         break;

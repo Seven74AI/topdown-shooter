@@ -3,11 +3,14 @@ import { TICK_DT_S } from "../config/constants";
 import { createWorld, step, type World } from "../core/world";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { addPlayer } from "../player/player";
+import { holdPlayer } from "../player/hold";
+import { igniteMolotov } from "../hazards/molotov";
+import { consumableIndex } from "../economy/consumables";
 import { killZombie } from "../zombies/zombiePool";
 import { zombieTypeIndex } from "../zombies/zombieTypes";
 import { createFogRadii, fogRadiiOf } from "../decay/collapse";
 import { EVENT_KINDS } from "../events/eventState";
-import { startBuild, startWave } from "../run/runStateMachine";
+import { skipWave, startBuild, startWave } from "../run/runStateMachine";
 import { waveMixOf, waveSize } from "../waves/waveDirector";
 import { balance } from "../events/testEvents";
 import { TWIST_KINDS, twistOfWave, type TwistKind } from "./twistState";
@@ -57,6 +60,7 @@ describe("Story 14.1: the draw", () => {
 
   it("300 seeds: Fog never meets a power failure; Double event has two events, a short one first, no kind twice in the run", () => {
     let doubles = 0;
+    let fallbacks = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const w = run(seed, 1);
       const all = w.special.schedule.slice(0, w.special.count);
@@ -68,11 +72,17 @@ describe("Story 14.1: the draw", () => {
         if (kind !== "double_event") continue;
         doubles++;
         expect(names, `seed ${seed}`).toHaveLength(2);
-        expect(TW.doubleEvent.firstKinds as readonly string[]).toContain(names[0]);
+        const short = TW.doubleEvent.firstKinds as readonly string[];
+        const elsewhere = all.filter((e) => e.wave !== n).map((e) => EVENT_KINDS[e.kind] as string);
+        // the car alarm (up to 35 s) goes first only when both short events are used in other waves or can't run here
+        if (names[0] === TW.doubleEvent.firstFallback) fallbacks++;
+        else expect(short, `seed ${seed}`).toContain(names[0]);
+        if (short.every((k) => !elsewhere.includes(k)) && n >= 4) expect(short).toContain(names[0]);
         expect(eventsIn(w, n).map((e) => e.startFraction)).toEqual([TW.doubleEvent.firstFraction, TW.doubleEvent.secondFraction]);
       }
     }
     expect(doubles).toBeGreaterThan(50);
+    expect(fallbacks).toBeLessThan(doubles / 5);
   });
 
   it("the scheduled events of a seed are the ones it had before the twists", () => {
@@ -169,6 +179,61 @@ describe("Story 14.1: the four twists", () => {
       expect(paid.sort()).toEqual([`p0:${TW.bounty.reward}`, `p1:${TW.bounty.reward}`]);
       expect(w.twists.bountyId).toBe(-1);
     }
+  });
+
+  it("Bounty: fire pays it too (a molotov's or a car fire's), and the mark never moves to another zombie", () => {
+    for (const by of ["molotov", "car"] as const) {
+      const w = atWave(3, "bounty");
+      const paid: string[] = [];
+      const marked = new Set<number>();
+      w.events.subscribe((e) => {
+        if (e.type === "money.earned" && e.reason === "bounty") paid.push(e.playerId);
+      });
+      let lit = false;
+      for (let t = 0; t < 20 * 60 && !(lit && w.twists.bountyId < 0); t++) {
+        step(w, TICK_DT_S);
+        const id = w.twists.bountyId;
+        if (id < 0) continue;
+        marked.add(id);
+        const z = w.zombies;
+        z.hp[id] = 1;
+        if (by === "molotov") {
+          z.x[id] = z.prevX[id] = 24; // held in the open, in one fire at a time
+          z.y[id] = z.prevY[id] = 20;
+        }
+        if (by === "molotov" && t % 40 === 0) igniteMolotov(w, consumableIndex(balance, "molotovs"), z.x[id] as number, z.y[id] as number, "p0");
+        if (by === "car") (w.decay.fires as { x: number; y: number; radiusM: number }[]).splice(0, 1, { x: z.x[id] as number, y: z.y[id] as number, radiusM: 3 } as never);
+        lit = true;
+      }
+      expect(marked.size, by).toBe(1);
+      expect(w.twists.bountyId, by).toBe(-1);
+      expect(paid.sort(), by).toEqual(["p0", "p1"]);
+      for (let t = 0; t < 60; t++) step(w, TICK_DT_S);
+      expect(w.twists.bountyId, by).toBe(-1);
+    }
+  });
+
+  it("Bounty: a held player is paid too; the dev skip-wave pays nothing", () => {
+    const w = atWave(3, "bounty");
+    for (let t = 0; t < 20 * 60 && w.twists.bountyId < 0; t++) step(w, TICK_DT_S);
+    const id = w.twists.bountyId;
+    expect(id).toBeGreaterThanOrEqual(0);
+    const held = w.players.get("p1")!;
+    holdPlayer(w, "p1");
+    const before = held.earned;
+    killZombie(w, id, null, "pistol");
+    step(w, TICK_DT_S);
+    expect(held.earned - before).toBe(TW.bounty.reward);
+
+    const s = atWave(3, "bounty");
+    for (let t = 0; t < 20 * 60 && s.twists.bountyId < 0; t++) step(s, TICK_DT_S);
+    let paid = 0;
+    s.events.subscribe((e) => {
+      if (e.type === "money.earned" && e.reason === "bounty") paid++;
+    });
+    skipWave(s);
+    step(s, TICK_DT_S);
+    expect([paid, s.twists.bountyId]).toEqual([0, -1]);
   });
 
   it("Double event: both events run in the wave, one after the other", () => {

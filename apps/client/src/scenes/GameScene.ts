@@ -196,7 +196,7 @@ import { ReadyRequest } from "./readyRequest";
 import { activeRun } from "../net/activeRun";
 import type { NetSession } from "../net/session";
 import type { HudSceneData } from "./HudScene";
-import { TWIST_BANNER_MS, TWIST_TEXT, TwistCue, bannerShowing } from "./twistCue";
+import { TWIST_BANNER_MS, TWIST_TITLE, TwistCue, bannerShowing, twistRule } from "./twistCue";
 import { BountyMarkView } from "../render/BountyMarkView";
 import { BANNER_SHOW_MS, DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
 import type { BootSceneData } from "./BootScene";
@@ -2650,8 +2650,8 @@ export class GameScene extends Phaser.Scene {
       else setListener(camX, camY);
       heard = true;
       this.updateRushMarkers(host.alpha, camX, camY);
-      const twist = this.twistCue.update(host.world, bannerShowing(this.hudModel, this.time.now, BANNER_SHOW_MS)); // Story 14.1
-      if (twist) this.showBanner(TWIST_TEXT[twist].title, "", TWIST_BANNER_MS, `WAVE ${host.world.waves.number + 1} TWIST`, TWIST_TEXT[twist].rule);
+      const twist = this.twistCue.update(host.world, bannerShowing(this.hudModel, this.time.now, BANNER_SHOW_MS), this.time.now); // Story 14.1
+      if (twist) this.showBanner(TWIST_TITLE[twist], "", TWIST_BANNER_MS, `WAVE ${host.world.waves.number + 1} TWIST`, twistRule(twist, host.world.balance));
       this.bountyMark?.update(host.world, host.alpha, this.fogAt);
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);

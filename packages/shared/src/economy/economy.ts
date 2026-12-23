@@ -145,10 +145,15 @@ function waveBonus(world: World, number: number): void {
   for (const id of world.players.keys()) earn(world, id, amount, "wave"); // once per wave: an iterator is fine
 }
 
-/** Story 14.1: the marked Brute died: every player in the run (downed, out and held too) gets the bounty. */
-function payBounty(world: World, cheat: boolean): void {
+/**
+ * Story 14.1: zombie `id` died. The marked Brute: every player in the run (downed, out and held too) gets the bounty and
+ * the mark is gone. Called for every kill: by this system from the events, and by `updateFires` (which runs after it, so
+ * its kills never reach the events read here).
+ */
+export function bountyKilled(world: World, id: number, weapon: string): void {
+  if (id !== world.twists.bountyId) return;
   world.twists.bountyId = -1;
-  if (cheat) return; // the dev "skip wave"
+  if (weapon === "cheat") return; // the dev "skip wave"
   const reward = world.balance.waves.twists.bounty.reward;
   for (const id of world.players.keys()) earn(world, id, reward, "bounty");
   for (const id of world.heldPlayers.keys()) earn(world, id, reward, "bounty");
@@ -160,7 +165,7 @@ function apply(world: World, e: SimEvent): void {
       if (e.sourceId !== null) recordDamager(world, e.zombieId, e.sourceId);
       break;
     case "zombie.killed":
-      if (e.zombieId === world.twists.bountyId) payBounty(world, e.weapon === "cheat");
+      bountyKilled(world, e.zombieId, e.weapon);
       if (e.buildingId !== undefined) {
         // Story 3.6 review M1 (main session decision): a turret never steals its owner's kill. If
         // the owner damaged this zombie, the kill becomes theirs (full reward, counted as their

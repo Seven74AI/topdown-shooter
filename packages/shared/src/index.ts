@@ -784,6 +784,7 @@ export {
   collapseStyleAt,
   createFogBeam,
   createFogRadii,
+  fogBeamsOn,
   fogRadiiOf,
   fogVisibility,
   isPowerOut,

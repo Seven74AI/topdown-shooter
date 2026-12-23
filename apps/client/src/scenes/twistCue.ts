@@ -1,13 +1,29 @@
-import { twistKindOf, type TwistKind, type World } from "@topdown/shared";
+import { twistKindOf, type Balance, type TwistKind, type World } from "@topdown/shared";
 import type { HudModel } from "./hudModel";
 
-/** Story 14.1: what the player reads about a wave twist (banner title and line, and the line under the wave plate). */
-export const TWIST_TEXT: Readonly<Record<TwistKind, { title: string; rule: string }>> = {
-  fog: { title: "FOG", rule: "You can only see 10 m" },
-  sprint: { title: "SPRINT", rule: "Half of them run, but there are fewer" },
-  double_event: { title: "DOUBLE EVENT", rule: "Two events in one wave" },
-  bounty: { title: "BOUNTY", rule: "Kill the marked Brute: $150 each" },
-};
+/** Story 14.1: a twist's name (the banner's title and the line under the wave plate). */
+export const TWIST_TITLE: Readonly<Record<TwistKind, string>> = { fog: "FOG", sprint: "SPRINT", double_event: "DOUBLE EVENT", bounty: "BOUNTY" };
+
+/** What the twist does, with the balance's numbers (the banner's line). */
+export function twistRule(kind: TwistKind, balance: Balance): string {
+  const t = balance.waves.twists;
+  switch (kind) {
+    case "fog":
+      return `You can only see ${t.fog.radiusM} m`;
+    case "sprint":
+      return `${Math.round(t.sprint.runnerShare * 100)}% are Runners · ${Math.round((1 - t.sprint.sizeMult) * 100)}% fewer zombies`;
+    case "double_event":
+      return "Two events in one wave";
+    case "bounty":
+      return `Kill the marked Brute: $${t.bounty.reward} each`;
+  }
+}
+
+/**
+ * The build phase must have run this long before the banner: online the phase comes with the newest state, but "Wave N
+ * cleared" and the stage banner come 100-250 ms later (the render delay) and would replace it.
+ */
+export const TWIST_HOLD_MS = 600;
 
 /** How long a coming twist's banner shows (it has two lines to read). */
 export const TWIST_BANNER_MS = 2500;
@@ -22,19 +38,20 @@ export class TwistCue {
   private kind = 0;
   private phase = "";
   private announcedWave = -1;
+  private phaseSinceMs = 0;
 
   /** Returns the kind to announce now, or null. */
-  update(world: Readonly<World>, otherBanner: boolean): TwistKind | null {
+  update(world: Readonly<World>, otherBanner: boolean, nowMs: number): TwistKind | null {
     const current = world.twists.current;
     const phase = world.run.phase;
     const kind = phase === "build" || phase === "wave" ? twistKindOf(current) : null;
     if (current !== this.kind || phase !== this.phase) {
+      if (phase !== this.phase) this.phaseSinceMs = nowMs;
       this.kind = current;
       this.phase = phase;
-      const t = kind ? TWIST_TEXT[kind] : null;
-      this.line = !t ? "" : `${phase === "build" ? "Next wave: " : ""}${t.title} · ${t.rule}`;
+      this.line = !kind ? "" : `${phase === "build" ? "Next wave: " : ""}${TWIST_TITLE[kind]}`;
     }
-    if (!kind || phase !== "build" || otherBanner) return null;
+    if (!kind || phase !== "build" || otherBanner || nowMs - this.phaseSinceMs < TWIST_HOLD_MS) return null;
     const wave = world.waves.number + 1;
     if (this.announcedWave === wave) return null;
     this.announcedWave = wave;
@@ -46,6 +63,7 @@ export class TwistCue {
     this.kind = 0;
     this.phase = "";
     this.announcedWave = -1;
+    this.phaseSinceMs = 0;
   }
 }
 

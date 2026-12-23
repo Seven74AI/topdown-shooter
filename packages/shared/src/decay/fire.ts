@@ -11,7 +11,7 @@ import type { PlayerState } from "../player/player";
 import { killZombie, zombieTypeOf } from "../zombies/zombiePool";
 import { circleInFire, type FireRecord } from "./decayState";
 import { DAMAGE_SOURCE_FIRE } from "../core/simEvents";
-import { payKill } from "../economy/economy";
+import { bountyKilled, payKill } from "../economy/economy";
 import { ageMolotovZones, molotovStats, molotovZoneAt } from "../hazards/molotov";
 import { consumableAt, consumableStatsAt, molotovTicksAt } from "../economy/consumables";
 
@@ -183,6 +183,7 @@ export function updateFires(world: World): void {
       if (applyZombieDamageQuiet(world, id, dmg, 0, 0, 0, credit, consumableAt(world.balance, world.molotovs.item[mol] as number) ?? "")) {
         // D9: paid here (the economy system ran earlier this tick and never sees this kill's event).
         payKill(world, id, credit, 1);
+        bountyKilled(world, id, "fire"); // Story 14.1
         firePulse.zombiesKilled++;
         molotovStats.kills++;
       }
@@ -191,6 +192,7 @@ export function updateFires(world: World): void {
     z.hp[id] = (z.hp[id] as number) - amount;
     if ((z.hp[id] as number) <= 0) {
       killZombie(world, id, null, "fire"); // D5: credits nobody
+      bountyKilled(world, id, "fire"); // Story 14.1: the bounty is the team's, whoever or whatever kills
       firePulse.zombiesKilled++;
     }
   }

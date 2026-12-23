@@ -22,11 +22,11 @@ From `epics.md` › Story 14.1:
 - `packages/shared/src/twists/twistState.ts` (record, kinds) and `twists.ts` (draw, `refreshTwist`, `waveTwist`, `sprintMix`). Numbers: `waves.json › twists`.
 - The draw has its own generator (`streamSeed(seed, "twists")`), used once. Decay, spawns, shops, loot and the scheduled events of a seed do not move; Double event only adds entries to the schedule and re-times the ones of its own wave.
 - All valid ways to give the three waves different kinds are listed and one is drawn evenly. Never Fog on a wave with a power failure (nothing left to see); never Double event on wave 5 (no events there, 6.8).
-- Double event: a short event first (car alarm, stampede or gas leak) at 10 % of the spawns, the other at 50 %. Events still run one at a time (6.8 DD1), so a long first event delays the second.
-- Fog uses the collapse's fog (6.4): the flashlight still shows zombies through it. No fog in the build phase.
-- Bounty: one more Brute than the wave has, in a Walker's slot (the wave size stays). The first Brute of the wave is the marked one. Held players are paid too. The dev "skip wave" pays nothing.
+- Double event: a short event first (stampede or gas leak; the car alarm, up to 35 s, only when both are used elsewhere) at 10 % of the spawns, the other at 50 %. Events still run one at a time (6.8 DD1), so a long first event delays the second.
+- Fog uses the collapse's fog (6.4) in the wave only. Its distance is strict: with no blackout there is no beam on screen, so flashlights reveal nothing (`fogBeamsOn`), for aim assist too.
+- Bounty: one more Brute than the wave has, in a Walker's slot (the wave size stays). The first Brute of the wave is the marked one. Held players are paid too. Fire pays too (`bountyKilled` from `updateFires`). The dev "skip wave" pays nothing.
 - Wire: `RunState.twist`, `RunState.bountyZombie`, money reason `bounty`; `NET_PROTOCOL_VERSION` 8. Save: version 4 (`world.twists`); an older save resumes without twists.
-- Client: `scenes/twistCue.ts` (banner once per build phase after the other banners, then the status line), `render/BountyMarkView.ts`, a toast when the bounty pays.
+- Client: `scenes/twistCue.ts` (banner once per build phase, 0.6 s in and after the other banners; a short status line), `render/BountyMarkView.ts`, a toast when the bounty pays.
 
 ## Open
 
@@ -39,3 +39,13 @@ See Dev Agent Record.
 ## Dev Agent Record
 
 ## Senior Developer Review (AI)
+
+Fresh-agent review of `9c70d614`: 3 high, 2 medium, 4 low. All fixed:
+
+- **H1** a Brute killed by fire paid nobody and its mark moved to the next zombie in that slot → `bountyKilled`, also called by `updateFires`; tests for molotov, car fire, held player, skip wave.
+- **H2** online, "Wave N cleared" replaced the twist banner → it waits 0.6 s; test with the event after the state.
+- **H3** the five- and ten-wave sims assumed no twists → they read each wave's twist (`HeadlessWaveLog.twist`) and check it.
+- **M1** beams revealed zombies the fog was painted over → no beams on a Fog twist.
+- **M2** the status line ran into the HP plate on small phones → the name only; the rule is in the banner.
+- **L1** the second event was missed in 6 % of runs, always after a car alarm → the car alarm goes second.
+- **L2** the texts take their numbers from the balance. **L3** save and migration tests. **L4** comment.

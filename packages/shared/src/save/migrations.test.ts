@@ -73,6 +73,24 @@ describe("Story 8.4 S6: save migrations", () => {
     for (const x of [...r.present, ...r.away]) expect(x.player.weaponsBought).toEqual([]);
   });
 
+  it("Story 14.1: a save with a twist coming resumes with the same twists; an older one resumes without any", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 2, buildings: 2 });
+    world.twists.byWave.fill(0);
+    world.twists.byWave[3] = 1;
+    world.twists.byWave[6] = 4;
+    world.twists.current = 1;
+    const save = JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", citySeed: null, lootFinderSeat: null })));
+    const back = migrateRunSave(save);
+    if (!back.ok) throw new Error(back.reason);
+    expect(restoreRunSave(back.save, { balance: world.balance, map: DOWNTOWN_MAP }).world.twists).toEqual(world.twists);
+
+    const old = Object.fromEntries(Object.entries(save.world as object).filter(([k]) => k !== "twists"));
+    const m = migrateRunSave({ ...save, schemaVersion: 3, balanceVersion: "before", world: old });
+    if (!m.ok) throw new Error(m.reason);
+    const t = restoreRunSave(m.save, { balance: world.balance, map: DOWNTOWN_MAP }).world.twists;
+    expect([t.drawn, Math.max(...t.byWave), t.current, t.bountyId]).toEqual([true, 0, 0, -1]);
+  });
+
   it("steps run in order, each stamped with its new version", () => {
     const seen: number[] = [];
     const steps = { 1: (s: Record<string, unknown>) => (seen.push(1), { ...s, a: 1 }), 2: (s: Record<string, unknown>) => (seen.push(2), { ...s, b: (s.a as number) + 1 }) };
