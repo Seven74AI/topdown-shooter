@@ -28,7 +28,7 @@ export const GOAL: Readonly<Record<PropId, Goals>> = {
     hold: "The ammo comes into view while we hold: the more we see, the closer we are.",
     pause: "The unloading stopped because we left, and nothing is lost: come back.",
     finish: "Lids off, brass everywhere, and my own weapon flashes: it just got better.",
-    done: "Empty-handed now: open, white light, nothing left to do here.",
+    done: "Open and lit white: job done, nothing left to do here.",
     leave: "We didn't need it. It goes quietly and costs nothing.",
   },
   radio: {
@@ -179,9 +179,9 @@ export const moments = (c: Code, a: ActionId): readonly (readonly [number, strin
 export const AGREED: readonly string[] = ["Generator: hold 20 s, the streetlights stay on in wave 9", "Ammo truck: hold 30 s, every player gets one free weapon level", "Radio: hold 20 s, a supply drop lands next wave", "a ring of 4 m, one dash per second", "it pauses when everyone leaves and goes on when someone is back", "ignoring it costs nothing", "one of the two trucks, one of the two radios, at random per run"];
 export const PROPOSALS: readonly { title: string; list: readonly (readonly [string, string, string])[] }[] = [
   { title: "Where it stands", list: [
-    ["J1", "Place", "only on the 12 m avenues, its middle 4 m from the nearest wall, so the whole ring is open street. No car, pile or building in the ring, and 6 m free beside the prop, enough for the Behemoth. Never in side streets or alleys (picture below)"],
+    ["J1", "Place", "only on the 12 m avenues, its middle 4 m from the nearest wall, so the whole ring is open street. No car, pile or building in the ring, and 6 m free beside the prop, the room the game keeps on every avenue so the Behemoth can pass. Never in side streets or alleys (picture below). I tried 200 random cities: every one has a place, usually about six"],
     ["J2", "When it appears", "at the start of its wave, at least 12 m from the team, as the supply drop does; it fades in over 1 s"],
-    ["J3", "Is it solid?", "yes, for survivors and zombies alike. Generator 4.1 × 1.6 m (you can walk on the open leaves). Army truck 6.8 × 2.5 m. Police truck 6.0 × 2.4 m. Table and dish 2.8 × 1.3 m. Case and aerial 2.7 × 1.4 m"],
+    ["J3", "Is it solid?", "yes, for survivors and zombies alike. Generator 4.1 × 1.6 m (you can walk on the open leaves). Army truck 6.8 × 2.5 m. Police truck 6.0 × 2.4 m. Table and dish 2.8 × 1.3 m. Case and aerial 2.7 × 1.4 m. You can walk over the white cloth and the corner lamps"],
     ["J4", "Bullets", "the trucks stop them, like a parked car; they fly over the pit and the radios"],
     ["J5", "Can it break?", "no. Nothing damages it, and zombies ignore it: they come for you"],
     ["J6", "Building", "you may build inside the ring, but not within 1 m of the prop"],
@@ -260,11 +260,11 @@ export const LAYERS: Readonly<Record<Code, Readonly<Record<string, readonly [str
   "RD-A": {
     cloth: ["White T", "Cloth lying on the road: under everything."],
     cable: ["Cable", "On the ground, from the radio to the dish."],
-    stool: ["Stool", "Stands on the road, half under the table's edge."],
+    stool: ["Stool", "Stands on the road beside the table, lower than its top."],
     bundle: ["Cloth, rolled up", "Lies on the road in front of the table."],
     table: ["Table", "Hides its own legs."],
     map: ["Map", "Paper on the table."],
-    set: ["Radio", "Stands on the table, on the map's corner."],
+    set: ["Radio", "Stands on the table, beside the map."],
     lantern: ["Lantern and headset", "Stand on the table."],
     tripod: ["Dish stand", "On the road; the dish hides most of it."],
     dish: ["Dish", "On top of its stand."],
@@ -284,16 +284,17 @@ export const LAYERS: Readonly<Record<Code, Readonly<Record<string, readonly [str
 };
 export const STATE_NAMES: Readonly<Record<string, string>> = { idle: "waiting", early: "just started", held: "as you picked it", late: "nearly there", done: "done" };
 
-/** Faults found by the checks. `pair`: which before / after picture (page.ts). */
-export const FAULTS: readonly { code: string; text: string; pair?: string }[] = [
-  { code: "AT-A", text: "The ammo mark jumped 1 m forward between your waiting and held pictures. Now it rides forward on the tarp, and passes exactly through both.", pair: "mark" },
-  { code: "AT-B", text: "A crate coming out slid under the tail step, although it comes out above it. A crate on its way is now its own layer, over the step and under the roof.", pair: "step" },
-  { code: "AT-B", text: "The first two crates stood in the third one's place between your held and done pictures. Now they slide up when the third comes.", pair: "room" },
-  { code: "RD-B", text: "People would have walked on top of the aerial, which stands 2.6 m high. Its bar and arms are now drawn over them.", pair: "over" },
+/** Faults found by the checks. */
+export const FAULTS: readonly { code: string; text: string }[] = [
+  { code: "AT-A", text: "The ammo mark jumped 1 m forward between your waiting and held pictures. Now it rides forward on the tarp, and passes exactly through both." },
+  { code: "AT-B", text: "A crate coming out slid under the tail step, although it comes out above it. A crate on its way is now its own layer, over the step and under the roof." },
+  { code: "AT-B", text: "The first two crates stood in the third one's place between your held and done pictures. Now they slide up when the third comes." },
+  { code: "RD-B", text: "People would have walked on top of the aerial, which stands 2.6 m high. Its bar and arms are now drawn over them." },
   { code: "RD-A", text: "Between waiting and held only the lamps changed, so nothing on the prop showed progress. Now the dish turns once and the radio's window fills." },
   { code: "All five", text: "Lamps, tarp, doors and aerial had only end pictures. Every part now has its own lit pictures on the way, so the light stays on the upper left while things turn." },
   { code: "Ring", text: "A paused ring looked the same as a working one. Now its dashes dim and the next one blinks." },
+  { code: "Marker", text: "The pin's tip showed through the dark band of its progress arc. It now hangs under the band." },
   { code: "AT-A, AT-B", text: "The bonnet and the body were cut by the edge of their own picture, by less than a pixel in the game. Their frames are bigger now." },
-  { code: "AT-A", text: "New in the plan: the tarp's shadow ended in a hard step at the roll, and the mark was cut in half at the cab. Both fixed." },
+  { code: "AT-A", text: "New in the plan: the tarp's shadow ended in a hard step at the roll, and the mark was cut in half at the cab. Now the shadow gets shorter with the tarp and ends softly, and the mark goes into the roll." },
   { code: "AT-B", text: "New in the plan: while a crate was still inside the truck, nothing moved for a second and a half. It now starts right behind the door." },
 ];

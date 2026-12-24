@@ -428,3 +428,17 @@ Designer: "SCA SCC, RZA RZC". Screamer: SC-A the mourner and SC-C the steward. R
 Designer: "A, AB, AB. Maybe try new idea for GN." Generator: **GN-A** light tower for now, new ideas (GN-C and later) to be shown before the build. Ammo truck: **AT-A and AT-B**, one of the two at random. Radio: **RD-A and RD-B**, one of the two at random. Drawings: `docs/art/14-5/src/takes.ts`. The 4 m ring and "progress pauses when everyone leaves" were proposed in the same message and not commented on: treated as accepted, told to the designer.
 
 Generator, same day, after seeing GN-C, GN-D and GN-E: "GnE". The Generator is **GN-E** only (transformer vault under the road); it replaces GN-A. Drawing: `docs/art/14-5/src/generators.ts`.
+
+Action plan of the five props (`docs/art/14-5/plan.html`), same day: "Ok B". All proposals J1-J14, G1, T1-T4, R1 and R3 are accepted as written. R2 = "move": RD-B's four lamps stand around the place where the crate lands, not around the radio.
+
+## Screamer in the Fog twist (2026-12-24)
+
+Fog shows 7 m, the Screamer starts its warning at 10 m. Designer: "B" = keep 10 m in fog: it may warn and scream unseen, on purpose. Reviewers: not a bug.
+
+## Turrets and Downtown objectives (2026-12-24)
+
+Basic Auto-turret: "yes redraw the basic turret too, I'll pick" = looks to be proposed (Story 14.6), nothing picked yet. Side objectives on the Downtown map: "A" = the 4 m ring may overlap sidewalks and parked cars, so that nearly every run gets an objective; the prop itself still never blocks a street.
+
+## Turrets, Story 14.6 (2026-12-24)
+
+Designer: "BTA BTB. Camera and tv dish. Should not sit a the center so it does not overlap the gun too much". Basic turret: **BT-A drum lid and BT-B patrol car**, one of the two at random per placed turret (as with the zombies). Smart upgrade: **ST-A camera and ST-B TV dish**, one of the two at random; the turret keeps its basic look when upgraded. The smart part moves off the centre (side or back of the head, or a corner of the base) so the gun stays visible. "At random" is the main session's reading of two codes, told to the designer.

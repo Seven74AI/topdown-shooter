@@ -131,7 +131,7 @@ import { pickDevRunSeed } from "../run/devRunSeed";
 import { pickDevDecayStages } from "../run/devDecayStages";
 import { pickDevForceBlackout } from "../run/devForceBlackout";
 import { pickDevBossWaves } from "../run/devBossWaves";
-import { DIFFICULTIES, difficultyMask, difficultyRefusal, lobbyDifficultySchema, openDifficulty, CITY_GENERATOR_VERSION, CITY_SEED_COUNT, DEFAULT_DISTRICT, RANDOM_CITY, buildCheckedCitySteps, cityCode, cityProbe, generateCity, lobbyCitySchema, parseCityCode, pickCitySteps, randomDistrict, decodeLook, districtIndex, encodeLook, lobbyDistrictSchema, openMask, ownedParts, parseDevEvents, pickRefusal, type LobbyCityRefused, type LobbyDistrictReset } from "@topdown/shared";
+import { DIFFICULTIES, difficultyMask, difficultyRefusal, lobbyDifficultySchema, openDifficulty, CITY_GENERATOR_VERSION, CITY_SEED_COUNT, DEFAULT_DISTRICT, RANDOM_CITY, buildCheckedCitySteps, cityCode, cityProbe, generateCity, lobbyCitySchema, parseCityCode, pickCitySteps, randomDistrict, decodeLook, districtIndex, encodeLook, lobbyDistrictSchema, openMask, ownedParts, parseDevEvents, parseDevObjective, pickRefusal, type LobbyCityRefused, type LobbyDistrictReset } from "@topdown/shared";
 import { pickDevStartWave } from "../run/devStartWave";
 import { pickDevShopCards } from "../run/devShopCards";
 import { pickDevShopAll } from "../run/devShopAll";
@@ -1994,6 +1994,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const bossPick = pickDevBossWaves(process.env);
     // Story 6.8 (dev only, read per run): DEV_EVENTS=car_alarm@3,stampede@4 replaces the event schedule.
     const devEvents = process.env.NODE_ENV === "production" ? null : parseDevEvents(process.env.DEV_EVENTS);
+    // Story 14.5 (dev only, read per run): DEV_OBJECTIVE=truck:1@4 replaces the side objective's draw.
+    const devObjective = process.env.NODE_ENV === "production" ? null : parseDevObjective(process.env.DEV_OBJECTIVE);
     // Story 6.1 (dev only, read per run): DEV_START_WAVE=7 starts the run at wave 7 (its decay stage applied at the first build).
     const startWavePick = pickDevStartWave(process.env, serverBalance);
     // Story 7.12 (D3): the loot stream's secret salt (never on the room state); DEV_LOOT=3:0.1 forces a bag (dev only).
@@ -2021,6 +2023,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
         forceBlackoutPct: blackoutPick.pct,
         bossWaves: bossPick.waves,
         events: devEvents,
+        objective: devObjective,
         scenario: this.scenario,
         startWave: startWavePick.wave,
         difficulty: this.state.difficulty, // Story 14.2
@@ -2068,6 +2071,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     else if (decayPick.ignored !== null) this.log.warn({ value: process.env.DEV_DECAY_STAGES, reason: decayPick.ignored }, "dev_decay_stages_ignored");
     if (bossPick.waves !== null) this.log.warn({ waves: bossPick.waves }, "dev_boss_waves");
     else if (bossPick.ignored !== null) this.log.warn({ value: process.env.DEV_BOSS_WAVES, reason: bossPick.ignored }, "dev_boss_waves_ignored");
+    if (devObjective !== null) this.log.warn({ objective: devObjective }, "dev_objective");
     if (devEvents !== null) this.log.warn({ events: devEvents }, "dev_events"); // review L8: after the boss's else-if
     if (startWavePick.wave !== null) this.log.warn({ wave: startWavePick.wave }, "dev_start_wave");
     else if (startWavePick.ignored !== null) this.log.warn({ value: process.env.DEV_START_WAVE, reason: startWavePick.ignored }, "dev_start_wave_ignored");

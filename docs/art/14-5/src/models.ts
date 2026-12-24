@@ -189,8 +189,8 @@ export interface Op {
   alpha?: number;
   /** Only inside this box (m). */
   clip?: readonly [number, number, number, number];
-  /** The shadow's own cut, where the part's cut would show as a hard step in it. */
-  shadeClip?: readonly [number, number, number, number];
+  /** A part that gets shorter: its whole shadow is squeezed from this x-range (m) to that one, so both its ends stay soft. */
+  shadeFit?: readonly [number, number, number, number];
   /** Carried this high (m): its shadow moves away from it. */
   lift?: number;
   noShadow?: boolean;
@@ -225,7 +225,7 @@ export function opsOf(c: Code, u: number, P: Parts, white: number): Op[] {
       const last = c01((u - 0.94) / 0.06); // the front lashings come off last
       const front = last > 0 ? lerp(0.85, 0.42, last) : 2;
       const cloth = u > 0 ? ([P.tail, -2, front, 2] as const) : undefined;
-      p("tarp", "tarp", cloth ? { clip: cloth, shadeClip: [P.tail + 0.25, -2, last > 0 ? front + 0.3 : 3, 3] } : {});
+      p("tarp", "tarp", cloth ? { clip: cloth, shadeFit: [-3.28, 0.8, P.tail, Math.min(0.8, front)] } : {});
       p("mark", "mark", { x: P.mark + 1.27, ...(cloth ? { clip: cloth } : {}), noShadow: true });
     }
     if (u > 0) p("roll", `roll${near(P.roll, 4)}`, { x: P.tail + 1.35 });
@@ -358,7 +358,12 @@ export function drawParts(g: G, c: Code, lib: Lib, ops: readonly Op[], mode: Mod
     };
     if (mode.kind === "show" && p.shade && !o.noShadow) {
       g.save();
-      cut(o.shadeClip ?? o.clip);
+      if (o.shadeFit) {
+        const [a0, a1, b0, b1] = o.shadeFit;
+        const k = Math.max(0.02, (b1 - b0) / (a1 - a0));
+        g.translate(b1 - a1 * k, 0);
+        g.scale(k, 1);
+      } else cut(o.clip);
       const L = (o.lift ?? 0) * 0.36;
       place(LIGHT_DIR.x * L, LIGHT_DIR.y * L);
       g.drawImage(p.shade, ...p.shadeAt);
@@ -502,7 +507,9 @@ export function drawPin(g: G, c: Code, r: { a: number; arc: number; white: numbe
   }
   g.fillStyle = col;
   if (edge === undefined) {
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(-0.19, -PIN.up + 0.22); g.lineTo(0.19, -PIN.up + 0.22); g.closePath(); g.fill();
+    const top = r.arc >= 0 ? PIN.arc + PIN.arcW / 2 : 0.22; // with an arc the tip hangs under its band, not behind it
+    const half = (0.19 * (PIN.up - top)) / (PIN.up - 0.22);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-half, -PIN.up + top); g.lineTo(half, -PIN.up + top); g.closePath(); g.fill();
     g.translate(0, -PIN.up);
   } else {
     g.save(); g.rotate(edge);

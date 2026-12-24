@@ -1,4 +1,4 @@
-import { EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, crateOutcome, playerSlotOf, romanLevel, ticksFor, weaponIds, weaponName, type Balance, type CrateOutcome, type SimEvent, type World } from "@topdown/shared";
+import { DROP_PHASE, EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, crateOutcome, playerSlotOf, romanLevel, ticksFor, weaponIds, weaponName, type Balance, type CrateOutcome, type SimEvent, type World } from "@topdown/shared";
 import { edgeArrow } from "./edgeArrow";
 import { ARROW_FADE_S } from "./stampedeArrow";
 import { EVENT_AMBER, EVENT_GAS, EVENT_WHITE } from "./city/eventArt";
@@ -298,13 +298,17 @@ export const CRATE_CANCEL_UNTIL = 0.6; // re-review N1: 8 of 20 ticks of headroo
 export const CRATE_CANCEL_SUFFIX = " · step off to cancel";
 export function cratePrompt(world: Readonly<World>, localId: string): string {
   const a = world.special.active;
-  if (EVENT_KINDS[a.kind] !== "supply_drop" || a.phase !== EVENT_PHASE.LANDED) return "";
+  const own = EVENT_KINDS[a.kind] === "supply_drop" && a.phase === EVENT_PHASE.LANDED ? promptFor(world, localId, world.special.supplyDrop, a.x, a.y) : "";
+  const o = world.objective.drop; // Story 14.5: the Radio's crate too
+  return own !== "" || o.phase !== DROP_PHASE.LANDED ? own : promptFor(world, localId, o, o.x, o.y);
+}
+
+function promptFor(world: Readonly<World>, localId: string, d: Readonly<World["special"]["supplyDrop"]>, x: number, y: number): string {
   const p = world.players.get(localId);
-  const d = world.special.supplyDrop;
   const weapon = weaponIds(world.balance)[d.weapon];
   if (!p || p.status !== "alive" || weapon === undefined) return "";
   const r = world.balance.events.supplyDrop.takeRadiusM;
-  if ((p.x - a.x) ** 2 + (p.y - a.y) ** 2 > r * r) return "";
+  if ((p.x - x) ** 2 + (p.y - y) ** 2 > r * r) return "";
   // Review L8: only when the claim is mine or nobody's (a teammate taking it: nothing to lose).
   if (d.claimSlot >= 0 && d.claimSlot !== playerSlotOf(localId)) return "";
   const o = crateOutcome(p.loadout, weapon, d.level, promptOut);

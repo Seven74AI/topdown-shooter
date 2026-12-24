@@ -12,7 +12,7 @@ import { PLACEHOLDER_MAP } from "../map/placeholderMap";
 import { addPlayer } from "../player/player";
 import { startBuild, startWave } from "../run/runStateMachine";
 import { killZombie, spawnZombie } from "./zombiePool";
-import { screamElapsedTicks } from "./screamer";
+import { isRushing, screamElapsedTicks } from "./screamer";
 import { ZOMBIE_STATE, isWindupState } from "./zombieTypes";
 
 /** Story 14.3: Screamers. One mechanic per test: no wave director. */
@@ -233,6 +233,87 @@ describe("Screamer (Story 14.3)", () => {
     expect(count(ev, "player.damaged")).toBe(0);
     run(w, 21);
     expect(ev.filter((e) => e.type === "player.damaged").map((e) => (e.type === "player.damaged" ? e.amount : 0))).toEqual([8, 8]);
+  });
+
+  it("held by a bear trap beside a barricade it hits the wall, but never while it warns or screams (review L1)", () => {
+    const { w, ev } = setup({ px: 26 });
+    const wall = addBuildingAt(w, { id: 1, type: "wood_barricade", ownerId: "p0", gx: 40, gy: 33, rot: 0, hp: 200 }); // its top face at y = 16.5
+    const id = spawnZombie(w, "screamer", 21, 16.14);
+    w.zombies.hp[id] = 1e6;
+    let busy = 0;
+    let free = 0;
+    let last = wall?.hp ?? 0;
+    for (let t = 0; t < 200; t++) {
+      w.zombies.holdTicks[id] = 20; // a trap's jaws, for good
+      step(w, TICK_DT_S);
+      const hit = (wall?.hp ?? 0) < last;
+      last = wall?.hp ?? 0;
+      if (screamElapsedTicks(w, id) >= 0) {
+        busy++;
+        expect([t, hit]).toEqual([t, false]);
+      } else if (hit) free++;
+    }
+    expect(count(ev, "screamer.screamed")).toBe(1);
+    expect(busy).toBe(WARN + ticksFor(S.screamS) + ticksFor(S.recoverS));
+    expect(free).toBeGreaterThan(3); // liveness: it does reach the wall
+  });
+
+  it("a rushing one stays one of the last ones on every tick of its scream; one that isn't rushing never counts (review L2)", () => {
+    for (const rush of [true, false]) {
+      const { w } = setup();
+      const id = spawnZombie(w, "screamer", 20, 16, true);
+      w.waves.rushing = rush;
+      if (rush) w.zombies.state[id] = ZOMBIE_STATE.RUSH;
+      let screaming = 0;
+      for (let t = 0; t < 70; t++) {
+        step(w, TICK_DT_S);
+        if (w.zombies.state[id] === ZOMBIE_STATE.SCREAM) screaming++;
+        expect([t, isRushing(w, id)]).toEqual([t, rush]);
+      }
+      expect(screaming).toBe(ticksFor(S.screamS) + ticksFor(S.recoverS));
+    }
+  });
+
+  it("the wave's rush starting in the middle of a scream lets it finish; it rushes after (review L5)", () => {
+    const w = createWorld({ balance, seed: 3 });
+    w.debug.godMode = true;
+    addPlayer(w, "p0", 24, 16);
+    startBuild(w);
+    startWave(w);
+    w.waves.queued = 0;
+    while (w.zombies.aliveCount > 0) killZombie(w, w.zombies.aliveIds[0] as number, null, "smg");
+    for (let i = 0; i < 5; i++) spawnZombie(w, "walker", 4 + i, 28, true);
+    const id = spawnZombie(w, "screamer", 20, 16, true);
+    for (let t = 0; t < 60 && w.zombies.state[id] !== ZOMBIE_STATE.SCREAM; t++) step(w, TICK_DT_S);
+    expect([w.zombies.state[id], w.waves.rushing]).toEqual([ZOMBIE_STATE.SCREAM, false]);
+    killZombie(w, Array.from(w.zombies.aliveIds.subarray(0, 6)).find((z) => z !== id) as number, null, "smg");
+    const clock = screamElapsedTicks(w, id);
+    step(w, TICK_DT_S);
+    expect(w.waves.rushing).toBe(true);
+    expect([w.zombies.state[id], screamElapsedTicks(w, id), isRushing(w, id)]).toEqual([ZOMBIE_STATE.SCREAM, clock + 1, true]);
+    run(w, ticksFor(S.screamS) + ticksFor(S.recoverS));
+    expect(w.zombies.state[id]).toBe(ZOMBIE_STATE.RUSH);
+  });
+
+  const files = bundledBalanceFiles();
+  const raw = files.waves as { mix: Record<string, number>[]; fixed: Record<string, number>[] };
+  const riotsOnly = { ...files, waves: { ...raw, mix: raw.mix.map((m, i) => (i === 7 ? { riot: 100 } : m)), fixed: raw.fixed.map((m, i) => (i === 7 ? {} : m)) } };
+  it("with only types at their cap left in the queue nothing spawns, and nothing else takes their place (review L5)", () => {
+    const b = loadBalance(riotsOnly);
+    const w = createWorld({ balance: b, seed: 3 });
+    w.debug.godMode = true;
+    addPlayer(w, "p0", 24, 16);
+    startBuild(w);
+    w.waves.number = 7;
+    startWave(w);
+    const size = w.waves.size;
+    for (let t = 0; t < 400; t++) {
+      step(w, TICK_DT_S);
+      const z = w.zombies;
+      for (let i = 0; i < z.aliveCount; i++) expect(z.type[z.aliveIds[i] as number]).toBe(7);
+      expect(z.aliveCount).toBeLessThanOrEqual(types.riot!.maxAlive);
+    }
+    expect([w.zombies.aliveCount, w.waves.queued]).toEqual([types.riot!.maxAlive, size - types.riot!.maxAlive]);
   });
 
   it("tells how far the warning and the scream are: 0 on the first tick, length − 1 on the last, −1 outside them", () => {

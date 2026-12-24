@@ -279,6 +279,10 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * `balance.version` and the snapshot's four per-type wave counts have 8 places instead of 6 (checked: with the old
  * version string and 6 places 1922521737 comes back); the simulation is unchanged.
  * Story 14.4, bots walk to open ground: re-pinned (was 4267842997) only because `bots.json › heldS, openM, openWalkS`
- * change `balance.version` (checked: with the old version string 4267842997 comes back).
+ * change `balance.version`.
+ * Story 14.5: re-pinned (was 4267842997) only because of the new `objectives.json` and two bot numbers (`balance.version`) and the
+ * snapshot's new `objective` record (checked: without them 4267842997 comes back); the simulation is unchanged.
+ * Story 14.4 on top of 14.5: re-pinned (was 332981114) only because `bots.json` (above) and the Riot zombie's `radiusM` 0.42 and
+ * `wideBody` change `balance.version` (checked: with the old version string 332981114 comes back).
  */
-const GOLDEN_DIGEST = 970627947;
+const GOLDEN_DIGEST = 2543514053;

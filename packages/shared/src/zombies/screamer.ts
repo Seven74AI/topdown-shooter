@@ -47,6 +47,16 @@ export function setScreamElapsedTicks(world: World, id: number, elapsed: number)
   if (s) z.spitTicks[id] = Math.max(0, clockTicks(s, z.state[id] as number) - elapsed);
 }
 
+/**
+ * Zombie `id` is one of the wave's last (FR30: marked on screen, sent to every phone), also while it screams: SCREAM says
+ * nothing about the rush, so a screaming one counts when the rush has started and it belongs to the wave.
+ */
+export function isRushing(world: Readonly<World>, id: number): boolean {
+  const z = world.zombies;
+  const state = z.state[id] as number;
+  return isRushState(state) || (state === ZOMBIE_STATE.SCREAM && world.waves.rushing && z.waveZombie[id] === 1);
+}
+
 /** `playerNear` scratch (a module-level callback: no closure per tick). */
 const near = { world: null as World | null, x: 0, y: 0, r2: 0, found: false };
 const checkNear = (p: PlayerState): void => {
@@ -92,7 +102,7 @@ function screamerStep(world: World, id: number, s: Readonly<ScreamStats>): void 
   }
   if (state === ZOMBIE_STATE.SCREAM) {
     // the wave's last rush may have started meanwhile (`waveDirector` leaves a screaming one alone)
-    z.state[id] = world.waves.rushing && z.waveZombie[id] === 1 ? ZOMBIE_STATE.RUSH : ZOMBIE_STATE.CHASE;
+    z.state[id] = isRushing(world, id) ? ZOMBIE_STATE.RUSH : ZOMBIE_STATE.CHASE;
     z.spitTicks[id] = ticksFor(s.cooldownS) - ticksFor(s.screamS) - ticksFor(s.recoverS) - ticksFor(s.windupS);
     return;
   }

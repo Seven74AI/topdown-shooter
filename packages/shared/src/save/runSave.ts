@@ -86,6 +86,7 @@ export interface SavedWorld {
   boss: Plain;
   special: Plain;
   twists: Plain;
+  objective: Plain;
   loot: Plain;
 }
 
@@ -191,6 +192,7 @@ export const WORLD_SAVE_PLAN = {
   boss: "saved",
   special: "saved",
   twists: "saved", // Story 14.1
+  objective: "saved", // Story 14.5
   loot: "saved",
   godPlayers: "excluded: an admin cheat (Story 10.12 B6): a resume starts without it",
   extract: "excluded: phase extract is never saved (Story 12.2; a save in the vote resumes with the helicopter landed)",
@@ -278,6 +280,7 @@ function captureWorld(world: Readonly<World>): SavedWorld {
     boss: toPlain(world.boss),
     special: toPlain(world.special),
     twists: toPlain(world.twists), // Story 14.1
+    objective: toPlain(world.objective), // Story 14.5
     loot: toPlain(world.loot),
   };
 }

@@ -1,3 +1,5 @@
+import { DROP_PHASE } from "../objectives/objectiveState";
+import { objectiveUsable } from "../objectives/props";
 import { EVENT_KINDS, EVENT_PHASE, NPC_STATE } from "../events/eventState";
 import { weaponIds } from "../combat/weapons";
 import { crateRefusal } from "../economy/shop";
@@ -30,6 +32,7 @@ import { consumableIndex, consumableStats, molotovConeAt } from "../economy/cons
  *    there revives them, Story 2.8);
  * 2. a zombie closer than `keepDistanceM`: back away from it;
  * 2b. (Story 5.6) the nearest zombie is a Spitter holding its spot just beyond my weapon's range (≤ `closeInExtraM` more): step toward it;
+ * 2e. (Story 14.5) the side objective, when nobody is down, my HP is fine and no zombie is near: to its ring, and stay.
  * 2d. (Story 14.4) with a gun, the nearest zombie holds a shield toward me within `flankWithinM`: circle it at `flankDistM`
  *    (before rule 2: backing off never gets past a shield); after
  *    `heldS` of that without getting past it: to open ground first (`heldByShield`), before any event errand;
@@ -146,6 +149,10 @@ export interface BotView {
   errandY: number;
   /** The errand says: stand still (on the crate; waiting for the survivor to catch up). */
   errandStop: boolean;
+  /** Story 14.5: the side objective is safe enough to do: the way to it (0, 0: not now), and I stand in its ring. */
+  objectiveX: number;
+  objectiveY: number;
+  objectiveStop: boolean;
 }
 
 export interface BotConfig {
@@ -195,6 +202,9 @@ export function createBotView(): BotView {
     errandX: 0,
     errandY: 0,
     errandStop: false,
+    objectiveX: 0,
+    objectiveY: 0,
+    objectiveStop: false,
   };
 }
 
@@ -328,6 +338,13 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
     return;
   }
 
+  // 2e. Story 14.5: the side objective, when it is safe enough: walk to its ring and stand in it (rule 2 still backs off).
+  if (view.objectiveStop) return;
+  if (view.objectiveX !== 0 || view.objectiveY !== 0) {
+    moveToward(out, view.objectiveX, view.objectiveY);
+    return;
+  }
+
   // 2c. Every zombie in range is behind cover (a barricade stops my bullets): strafe 90° left of the
   // nearest to open a line.
   if (z && view.knowsCover && view.shotZombie === null && z.distM <= me.rangeM) {
@@ -366,7 +383,11 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
  * bearer), a breadth-first search from its cell over the cells not walled by the map or a building, once per World
  * tick and target cell (shared by every bot that goes there). Bot code, not the simulation: it allocates once per grid size.
  */
-const hunt = { world: null as World | null, tick: -1, start: -1, dist: new Int32Array(0), queue: new Int32Array(0) };
+const newWay = () => ({ world: null as World | null, key: -1, dist: new Int32Array(0), queue: new Int32Array(0), stepX: 0, stepY: 0 });
+type Way = ReturnType<typeof newWay>;
+const hunt = newWay();
+/** Story 14.5: the same to the side objective, searched again only when the walls change. */
+const toObjective = newWay();
 
 /**
  * Fix bloater-car-corner (review round 2, the six-wave sim's timeout): a survivor (0.8 m) centred on a
@@ -390,8 +411,8 @@ function huntCellClear(nav: World["pathing"]["nav"], cx: number, cy: number): bo
   return true;
 }
 
-/** The cell nearest the hunt's target within two cells of `c`, or −1. */
-function reachedCellRound(nav: World["pathing"]["nav"], c: number): number {
+/** The cell nearest the way's target within two cells of `c`, or −1. */
+function reachedCellRound(hunt: Way, nav: World["pathing"]["nav"], c: number): number {
   const cx = c % nav.cols;
   const cy = (c - cx) / nav.cols;
   let best = -1;
@@ -405,14 +426,23 @@ function reachedCellRound(nav: World["pathing"]["nav"], c: number): number {
   return best;
 }
 
+/** The step from (x, y) toward the Behemoth or a shield bearer into `out.huntStepX/Y`: one search per World tick and target cell, shared by every bot. */
 function huntStep(world: World, x: number, y: number, targetX: number, targetY: number, out: BotView): void {
   const nav = world.pathing.nav;
+  wayStep(world, hunt, world.tick * nav.cells + flowCellAt(nav, targetX, targetY), targetX, targetY, x, y);
+  out.huntStepX = hunt.stepX;
+  out.huntStepY = hunt.stepY;
+}
+
+/** The step from (x, y) toward (toX, toY) into `hunt.stepX/Y`; the search is kept while `key` stays the same. */
+function wayStep(world: World, hunt: Way, key: number, toX: number, toY: number, x: number, y: number): void {
+  hunt.stepX = 0;
+  hunt.stepY = 0;
+  const nav = world.pathing.nav;
   if (nav.cells <= 1) return;
-  const start = flowCellAt(nav, targetX, targetY);
-  if (hunt.world !== world || hunt.tick !== world.tick || hunt.start !== start) {
+  if (hunt.world !== world || hunt.key !== key) {
     hunt.world = world;
-    hunt.tick = world.tick;
-    hunt.start = start;
+    hunt.key = key;
     if (hunt.dist.length !== nav.cells) {
       hunt.dist = new Int32Array(nav.cells);
       hunt.queue = new Int32Array(nav.cells);
@@ -420,6 +450,7 @@ function huntStep(world: World, x: number, y: number, targetX: number, targetY: 
     const { cols, rows } = nav;
     const dist = hunt.dist;
     dist.fill(-1);
+    const start = flowCellAt(nav, toX, toY);
     let head = 0;
     let tail = 0;
     hunt.queue[tail++] = start;
@@ -446,7 +477,7 @@ function huntStep(world: World, x: number, y: number, targetX: number, targetY: 
   const cols = nav.cols;
   let c = flowCellAt(nav, x, y);
   // Story 14.4 found: a bot resting against a wall stands in a cell the search leaves out: start from the best one round it.
-  if ((hunt.dist[c] as number) < 0) c = reachedCellRound(nav, c);
+  if ((hunt.dist[c] as number) < 0) c = reachedCellRound(hunt, nav, c);
   if (c < 0 || (hunt.dist[c] as number) <= 0) return;
   for (let step = 0; step < HUNT_LOOKAHEAD_CELLS; step++) {
     const cx = c % cols;
@@ -466,8 +497,8 @@ function huntStep(world: World, x: number, y: number, targetX: number, targetY: 
     if (best < 0) break;
     c = best;
   }
-  out.huntStepX = flowCellCenterX(nav, c) - x;
-  out.huntStepY = flowCellCenterY(nav, c) - y;
+  hunt.stepX = flowCellCenterX(nav, c) - x;
+  hunt.stepY = flowCellCenterY(nav, c) - y;
 }
 
 
@@ -518,9 +549,10 @@ function nearestStanding(world: World, p: PlayerState, x: number, y: number, ok:
 
 const anyone = (): boolean => true;
 let crateWorld: World | null = null;
+let crateOf: Readonly<World["special"]["supplyDrop"]> | null = null;
 const mayTakeCrate = (q: PlayerState): boolean => {
   const w = crateWorld as World;
-  const d = w.special.supplyDrop;
+  const d = crateOf ?? w.special.supplyDrop;
   const weapon = weaponIds(w.balance)[d.weapon];
   return weapon !== undefined && crateRefusal(q.loadout, weapon, d.level) === null;
 };
@@ -532,8 +564,20 @@ function errand(world: World, p: PlayerState, out: BotView): void {
   out.errandStop = false;
   if (p.status !== "alive") return;
   const a = world.special.active;
-  if (a.kind === CRATE_KIND && a.phase === EVENT_PHASE.LANDED) {
+  const o = world.objective.drop; // Story 14.5: the Radio's crate, when the event has none on the ground
+  if (o.phase === DROP_PHASE.LANDED && a.kind !== SURVIVOR_KIND && !(a.kind === CRATE_KIND && a.phase === EVENT_PHASE.LANDED)) {
     crateWorld = world;
+    crateOf = o;
+    if (nearestStanding(world, p, o.x, o.y, mayTakeCrate)) {
+      out.errandX = o.x - p.x;
+      out.errandY = o.y - p.y;
+      out.errandStop = out.errandX * out.errandX + out.errandY * out.errandY < 0.09;
+    }
+    crateWorld = null;
+    crateOf = null;
+  } else if (a.kind === CRATE_KIND && a.phase === EVENT_PHASE.LANDED) {
+    crateWorld = world;
+    crateOf = world.special.supplyDrop;
     if (nearestStanding(world, p, a.x, a.y, mayTakeCrate)) {
       out.errandX = a.x - p.x;
       out.errandY = a.y - p.y;
@@ -554,6 +598,30 @@ function errand(world: World, p: PlayerState, out: BotView): void {
       out.errandY = n.y - p.y;
     }
   }
+}
+
+/** How far inside the ring a bot stands (m). */
+const RING_IN_M = 0.5;
+let someoneDown = false;
+const checkDown = (q: PlayerState): void => {
+  if (q.status === "downed") someoneDown = true;
+};
+/** Story 14.5: the side objective, when it can be held and it is safe enough (`bots.json › objective…`), into `out.objective*`. */
+function objectiveErrand(world: World, p: PlayerState, nearestM: number, out: BotView): void {
+  const cfg = world.balance.bots;
+  if (p.status !== "alive" || p.hp < p.maxHp * cfg.objectiveHpFrac || nearestM < cfg.objectiveSafeM || !objectiveUsable(world)) return;
+  someoneDown = false;
+  world.players.forEach(checkDown);
+  if (someoneDown) return;
+  const o = world.objective;
+  const r = world.balance.objectives.ringM - RING_IN_M;
+  if ((p.x - o.x) ** 2 + (p.y - o.y) ** 2 <= r * r) {
+    out.objectiveStop = true;
+    return;
+  }
+  wayStep(world, toObjective, world.obstacles.version * 4096 + world.buildings.wallVersion, o.x, o.y, p.x, p.y);
+  out.objectiveX = toObjective.stepX;
+  out.objectiveY = toObjective.stepY;
 }
 
 /** Story 6.5: cells the hunt looks ahead along its way. */
@@ -696,6 +764,9 @@ function shieldInWay(world: World, p: Readonly<PlayerState>, x: number, y: numbe
 /** Fills `out` from a World (headless bots). A missing player reads as "out" with no zombie. */
 export function botViewFromWorld(world: World, playerId: string, out: BotView): void {
   out.teammateCount = 0;
+  out.objectiveX = 0;
+  out.objectiveY = 0;
+  out.objectiveStop = false;
   out.huntStepX = 0;
   out.huntStepY = 0;
   out.openX = 0;
@@ -808,6 +879,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     if (out.zombie.withShields && (out.zombie.distM > self.rangeM || (out.zombie.flankSide !== 0 && out.zombie.distM > world.balance.bots.flankWithinM))) huntStep(world, p.x, p.y, bx, by, out);
     out.nearestZombie = out.zombie;
   }
+  objectiveErrand(world, p, Math.sqrt(bestD2), out); // Story 14.5
   // Story 5.12: the densest cluster within throw range (waves only; at most CLUSTER_CANDIDATES tried).
   if (self.throwRangeM > 0 && world.run.phase === "wave" && cs && p.consumableCooldownTicks === 0) {
     const cone = cs.kind === "molotov" ? molotovConeAt(world.balance, consumableIndex(world.balance, p.consumable ?? "")) : null;

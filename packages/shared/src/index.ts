@@ -185,7 +185,7 @@ export {
   updateGas,
   type BlastQueue,
 } from "./zombies/bloater"; // Story 5.8
-export { screamElapsedTicks, screamerStats, setScreamElapsedTicks } from "./zombies/screamer"; // Story 14.3
+export { isRushing, screamElapsedTicks, screamerStats, setScreamElapsedTicks } from "./zombies/screamer"; // Story 14.3
 export { shieldStats, shieldStops, wayRoundShield } from "./zombies/shield"; // Story 14.4
 export { createSpatialGrid, queryRadius, queryRect, rebuildGrid, type SpatialGrid } from "./core/spatialGrid";
 export {
@@ -238,6 +238,7 @@ export {
   MAX_WIRE_ZOMBIE_STATE,
   MAX_WIRE_ZOMBIE_TYPE,
   boostedOfTypeState,
+  SCREAM_RUSH_BIT,
   isScreamClockTypeState,
   wireType,
   typeOfTypeState,
@@ -502,6 +503,8 @@ export { canStart, startBlocker, type ReadyFlag, type StartBlocker } from "./net
 export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode, normalizeRoomCode } from "./net/roomCode";
 export {
   BOSS_STATE_FIELDS,
+  OBJECTIVE_STATE_FIELDS,
+  type ObjectiveStateView,
   type BossStateView,
   BUILDING_STATE_FIELDS,
   PLAYER_STATE_FIELDS,
@@ -902,4 +905,11 @@ export {
 // (its zod schemas are module-level calls Rollup can't drop, so through this index they would land in the game's chunk).
 export { BOUNTY_NONE_WIRE, TWIST_KINDS, twistKindOf, twistOfWave, type TwistKind, type TwistState } from "./twists/twistState";
 export { drawTwists, refreshTwist, waveTwist } from "./twists/twists";
+// Story 14.5: the side objective
+export { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE, type ObjectiveDropState, type ObjectiveKind, type ObjectiveState } from "./objectives/objectiveState";
+export { inObjectiveRing, nearObjective, objectiveBlocksBuilding, objectiveHoldTicks, objectiveKind, objectiveLook, objectiveStands, objectiveStateTicks, objectiveUsable, type PropBox, type PropLook } from "./objectives/props";
+export { OBJECTIVE_BOX, OBJECTIVE_OPENS_BOX, applyObjectiveSolids } from "./objectives/objectiveSolids";
+export { objectiveRingHeld, objectiveWaveFree } from "./objectives/objective";
+export { lastWaveOf, objectiveSpots, placeObjective } from "./objectives/placement";
+export { parseDevObjective } from "./objectives/devObjective";
 export { DIFFICULTIES, NIGHTMARE_KEY, difficultyMask, difficultyName, difficultyOf, difficultyRefusal, difficultyUnlocks, openDifficulty, type DifficultyRefusal } from "./meta/difficulty"; // Story 14.2

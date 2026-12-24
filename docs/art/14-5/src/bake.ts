@@ -8,7 +8,7 @@ import { DEFAULT_RESOLVED_LOOK } from "../../../../apps/client/src/render/city/s
 import type { G } from "../../../../apps/client/src/render/city/lootObjects";
 import { bakeLook, groupShadow, renderGroup, type Group } from "./kit";
 import { drawGlow, drawParts, lookOf, opsOf, picsOf, type Lib, type Pic } from "./models";
-import { CODES, HELD_U, MOVERS, ORDER, partsAt, type Code } from "./plan";
+import { CODES, FRAME, HELD_U, MOVERS, ORDER, partsAt, type Code } from "./plan";
 
 const RM = 120; // px per metre on the page: the game's art runs at about half of it
 const SHADE_RM = 40; // shadows are soft
@@ -111,9 +111,9 @@ function person(draw: (g: G, r: number) => void, ext: number, px: number, turn: 
   while (!r.done) r = it.next();
   return r.value.base.toDataURL("image/webp", 0.9);
 }
-/** Survivors looking out of the ring (turn in rad), Walkers going right. Half sizes: 2.4 and 1.55 radii. */
+/** Survivors looking out of the ring (turn in rad), then the same two on their way back in; Walkers going right. Half sizes: 2.4 and 1.55 radii. */
 W.bakePeople = () => ({
-  survivors: [0.5, 2.4, -1.2].map((a) => person((g, r) => drawGameSurvivor(g, r, DEFAULT_RESOLVED_LOOK), 2.4, 40, a)),
+  survivors: [0.5, 2.4, -1.2, 0.5 + Math.PI, -1.2 + Math.PI].map((a) => person((g, r) => drawGameSurvivor(g, r, DEFAULT_RESOLVED_LOOK), 2.4, 40, a)),
   walkers: Array.from({ length: 10 }, (_, i) => person((g, r) => drawWalker2(g, r, 0, i / 10), 1.55, 36, 0)),
 });
 W.bakeGround = () => { // the night street of the 14.3 page
@@ -168,6 +168,14 @@ function drawLit(c: Code, u: number, px: number): HTMLCanvasElement {
   g.globalCompositeOperation = "lighter";
   g.drawImage(l, 0, 0);
   g.globalCompositeOperation = "source-over";
+  return o;
+}
+const STRIP_PX = 40;
+/** Only the prop's own piece of street, so it fills the small picture. */
+function cropped(c: Code, i: HTMLCanvasElement): HTMLCanvasElement {
+  const [w, h, x, y] = FRAME[c];
+  const o = make(Math.round(w * STRIP_PX), Math.round(h * STRIP_PX));
+  ctx(o).drawImage(i, Math.round(o.width / 2 - x * STRIP_PX - i.width / 2), Math.round(o.height / 2 - y * STRIP_PX - i.height / 2));
   return o;
 }
 /** Brightness on a part's light side against its far side, from the slope of its outline. */
@@ -275,8 +283,8 @@ W.runChecks = (c: Code) => {
     steps.push(m);
   }
   for (let i = 0; i < 10; i++) {
-    const big = drawLit(c, (i + 1) / 10, 24);
-    const a = data(drawLit(c, i / 10, 24));
+    const big = cropped(c, drawLit(c, (i + 1) / 10, STRIP_PX));
+    const a = data(cropped(c, drawLit(c, i / 10, STRIP_PX)));
     const g = ctx(big);
     const img = g.getImageData(0, 0, big.width, big.height);
     for (let q = 0; q < a.length; q += 4) {

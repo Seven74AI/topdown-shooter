@@ -12,7 +12,13 @@ const BRUTE = ZOMBIE_TYPES.indexOf("brute");
 /** Reads the zombies' drawn images (ZombieView). */
 export interface DrawnZombies {
   drawnImage(id: number): { x: number; y: number; rotation: number; alpha?: number } | undefined;
+  /** Story 14.3: a warning or screaming Screamer: its head is thrown back and shows its face. */
+  faceUp?(id: number): boolean;
 }
+
+/** Story 14.3: the thrown-back face's sockets: nearer the neck (m) and closer together (× the eyes' size). */
+const FACE_UP_FORWARD_M = 0.05;
+const FACE_UP_K = 0.7;
 
 /**
  * Story 6.3 (AC 8, F4, D5): two pale eyes above the darkness on every drawn zombie within `eyesM`
@@ -23,13 +29,14 @@ export interface DrawnZombies {
  */
 export class EyesView {
   private readonly pool: Phaser.GameObjects.Image[] = [];
-  private readonly isBrute: Uint8Array;
+  /** What each pooled image shows: 0 the eyes, 1 a Brute's, 2 a thrown-back face's. */
+  private readonly kind: Uint8Array;
   private shown = 0;
   private readonly radius: Float32Array;
 
   constructor(scene: Phaser.Scene, balance: Balance) {
     const max = balance.decay.blackout.maxEyes;
-    this.isBrute = new Uint8Array(max);
+    this.kind = new Uint8Array(max);
     this.radius = new Float32Array(ZOMBIE_TYPES.length);
     ZOMBIE_TYPES.forEach((t, i) => (this.radius[i] = balance.zombies.types[t]?.radiusM ?? 0.35));
     for (let i = 0; i < max; i++) {
@@ -59,14 +66,17 @@ export class EyesView {
         const dy = d.y - meY;
         if (dx * dx + dy * dy > r2) continue;
         const type = z.type[id] as number;
-        const fwd = (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
+        const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : 0;
+        const fwd = kind === 2 ? FACE_UP_FORWARD_M : (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
         const img = this.pool[n] as Phaser.GameObjects.Image;
-        const brute = type === BRUTE ? 1 : 0;
-        if (this.isBrute[n] !== brute || !img.visible) {
-          this.isBrute[n] = brute;
-          img.setFrame(brute ? FX_EYES_BRUTE : FX_EYES);
-          if (brute) img.setDisplaySize(24 / EYES_PX_PER_M, 64 / EYES_PX_PER_M);
-          else img.setDisplaySize(16 / EYES_PX_PER_M, 40 / EYES_PX_PER_M);
+        if (this.kind[n] !== kind || !img.visible) {
+          this.kind[n] = kind;
+          img.setFrame(kind === 1 ? FX_EYES_BRUTE : FX_EYES);
+          if (kind === 1) img.setDisplaySize(24 / EYES_PX_PER_M, 64 / EYES_PX_PER_M);
+          else {
+            const k = kind === 2 ? FACE_UP_K : 1;
+            img.setDisplaySize((16 / EYES_PX_PER_M) * k, (40 / EYES_PX_PER_M) * k);
+          }
           img.setVisible(true);
         }
         const a = d.rotation;

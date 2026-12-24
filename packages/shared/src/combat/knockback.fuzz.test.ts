@@ -245,9 +245,10 @@ function fuzzSuite(label: string, c: FuzzCase): void {
       }
       const buildingsBefore = world.buildings.version;
       const navBefore = world.pathing.nav.version;
+      const solids0 = world.obstacles.version; // Story 14.5: the side objective's boxes come and go (a rebuild of their own)
       step(world, TICK_DT_S);
       // the nav grid is re-rasterized only to catch up with a building change (never by a knockback)
-      if (world.pathing.nav.version !== navBefore && navBefore === buildingsBefore && world.buildings.version === buildingsBefore) navRebuildsOutsideBuildChanges++;
+      if (world.pathing.nav.version !== navBefore && world.obstacles.version === solids0 && navBefore === buildingsBefore && world.buildings.version === buildingsBefore) navRebuildsOutsideBuildChanges++;
       for (let i = 0; i < z.aliveCount; i++) {
         const id = z.aliveIds[i] as number;
         const x = z.x[id] as number;

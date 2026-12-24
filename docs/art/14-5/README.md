@@ -1,4 +1,13 @@
-# Side objective props: look proposals (Story 14.5)
+# Side objective props (Story 14.5)
+
+**Picked (2026-12-24):** Generator GN-E; Ammo truck AT-A and AT-B, Radio RD-A and RD-B (one of each two at random per run). The recommendations below are from before the picks.
+
+**Action plan:** `plan.html` (open it from disk). `src/plan.ts › planAt(prop, look, action, t)` with `partsAt` is the build's spec; `NUM`, `SOLID` and `STAGE` hold the numbers. `src/models.ts` cuts the picked drawings into parts and puts them together at any progress, `src/bake.ts` lights them and runs the checks, `src/words.ts` holds the texts and the "needs your yes" list, `src/page.ts` the page.
+
+- Build (from the repo root; fails if a check fails): `node docs/art/14-5/src/build.mjs [--page] [--sheet <dir>] [-v]`
+- Stills for checking by eye: `node docs/art/14-5/plan-shots.mjs <outDir>`
+
+# Look proposals
 
 Proposal code only; the game does not import it. Looks for the Generator (GN-A light tower, GN-B diesel set and street cabinet; then GN-C, GN-D and GN-E, below), the Ammo truck (AT-A army truck, AT-B armoured police truck) and the Radio (RD-A table and dish, RD-B case and beam aerial), all idle / being held / done.
 
@@ -34,3 +43,7 @@ If picked, for the build:
 - **GN-E:** a pit blocks feet but not bullets; the open leaves are flat, so people walk on them.
 
 For the build: the light is baked, so a turned prop needs its own bake; collision, the action plan and animation (blink, tarp, mast) and sounds come after the pick.
+
+## In the game
+
+Stills of the built version: `game/`. To take them again: `npx tsx docs/art/14-5/game-shots.mts <outDir> <query> <LOOK:moment[:crop|view|edge],…>` (staged) and `npx tsx docs/art/14-5/game-run.mts <outDir> <kind:look> <startwave>` (played through the rules).

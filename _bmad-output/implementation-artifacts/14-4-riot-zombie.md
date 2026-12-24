@@ -12,7 +12,7 @@ From `epics.md` › Story 14.4 (agreed by the designer):
 
 1. 150 HP, from wave 6, at most 4 alive.
 2. The shield stops bullets from the front; fire, explosions, melee, and shots from the sides or behind hurt as usual.
-3. Its look and sound are the designer's picks (not in this build).
+3. Its look and sound are the designer's picks (looks built: see Art; the sounds are not picked yet).
 4. Zombie stats and the 150-alive cap never change with difficulty; wave sizes stay the same.
 
 ## Numbers agreed (designer, 2026-12-24)
@@ -45,10 +45,19 @@ Riot zombies per wave for 1 / 2 / 4 players: W6 2/4/7, W7 3/6/11, W8 4/7/12, W9 
 ## How it is built
 
 - Rules: `packages/shared/src/zombies/shield.ts`; the check is one line in `combat/firing.ts`. The bullet's direction counts, not where the shooter stands. The shove is the Brute's swing with other numbers.
-- The shield (`facing` in the pool) turns toward what it walks at, at most `turnDegPerS`. Lag compensation rewinds it with the position, so what a player saw is what counts.
+- The shield (`facing` in the pool) turns toward what it walks at, at most `turnDegPerS`. Lag compensation rewinds it with the position, so what the shooter saw is what counts, to about 1° (the phone gets the shield's direction in steps of 1.4°).
 - Online: the horde record's heading is the shield's direction; event `zombie.shot_blocked` (142: place, direction, weapon, shooter or turret), sent only to players who can see it.
 - Bots (`bots.json › flank…, heldS, openM, openWalkS`): see "Stand-offs".
-- Client: PLACEHOLDER only, the Brute's riot look at the right size, and steel sparks for a blocked shot (`artTypes.ts`, `FxView.ts`).
+
+## Art (built)
+
+Looks RZ-A (riot police) and RZ-C (car door). Code, stills, bake and memory: `14-3-screamer.md` › Art.
+
+- The body always points where the rules hold the shield (`facing`), also during the pull back. The shove follows the windup state: the blow plays when the rules let go.
+- A blocked bullet: he ducks behind the shield and it sparks where the bullet met it. Never the hit flash, never the flinch; checked with real Pistol shots (150 HP before and after).
+- A wound: the short twist, with the usual flash and blood.
+- Death: knees, the shield tips over, he lies on it, with the Brute's dust. A burnt one falls the same way, charred, without dust.
+- Drawn at a 0.42 m body radius, as approved; the rules use the same 0.42 m since 2026-12-24.
 
 ## Flanking, measured (test `shield.test.ts`)
 
@@ -78,10 +87,9 @@ After: 70 of 70 god-mode runs end (seeds 1 to 35, 2 and 4 bots), at most 793 blo
 
 ## Open
 
-- Designer: the proposed numbers, the look, the sounds (block, shove, steps).
-- Art: the drawing with its own shield and shove (another session).
+- Designer: the proposed numbers, the sounds (block, shove, steps). Until then the shove and the fall use the Brute's; a block is silent.
 - Two Riot zombies at both ends of a lane can't be hurt by a lone player's bullets from inside: he has to walk out and takes about one shove.
-- Not checked: a real browser, a phone, how it feels to play, flanking inside a full horde with people.
+- Not checked: a phone, a real online game in a browser, frame rate, how it feels to play, flanking inside a full horde with people.
 
 ## Dev Agent Record
 

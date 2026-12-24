@@ -1,16 +1,16 @@
 import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
-import { loadBalance, runHeadless, type SimEvent, type World } from "@topdown/shared";
+import { bundledBalanceFiles, loadBalance, runHeadless, withOverrides, type SimEvent, type World } from "@topdown/shared";
 
 /**
  * Stories 14.3 / 14.4: how hard the waves are, from whole headless bot runs on Normal (no god mode).
  *
- *   npx tsx tools/sims/newZombies.ts [--seeds 1-4] [--players 2,4] [--jobs 4] [--max-min 40] [--without screamer,riot] [--json]
+ *   npx tsx tools/sims/newZombies.ts [--seeds 1-4] [--players 2,4] [--jobs 4] [--max-min 40] [--without screamer,riot] [--set zombies.types.screamer.maxAlive=1,…] [--json]
  *
  * One process per run, `--jobs` at a time. Prints a line per run and a table per team size: runs that reached each wave
  * and cleared it, and per run that reached it: length, downs, players lost, damage taken, warnings / screams, blocked shots.
- * `--without`: these types' share of every wave goes back to the Walkers.
+ * `--without`: these types' share of every wave goes back to the Walkers. `--set`: other balance numbers, to try a change.
  * To compare with an older commit, copy this one file into a worktree of it (it only uses events; missing ones count 0).
  */
 interface WaveRow {
@@ -40,7 +40,14 @@ const arg = (name: string, fallback: string): string => {
 };
 
 function balanceWithout(types: readonly string[]) {
-  const b = structuredClone(loadBalance());
+  const set = arg("set", "").split(",").filter(Boolean).map((one): [string, string, number] => {
+    const [path, value] = one.split("=") as [string, string];
+    const dot = path.indexOf(".");
+    return [path.slice(0, dot), path.slice(dot + 1), Number(value)];
+  });
+  const base = loadBalance();
+  const b = structuredClone(set.length > 0 ? loadBalance(withOverrides(bundledBalanceFiles(), set)) : base);
+  if (set.length > 0 && b.version === base.version) throw new Error("--set changed nothing: check the paths");
   for (const mix of b.waves.mix as Record<string, number>[]) {
     for (const t of types) {
       mix.walker = (mix.walker ?? 0) + (mix[t] ?? 0);
@@ -81,7 +88,7 @@ function oneRun(seed: number, players: number, maxMin: number, without: readonly
 
 const child = (seed: number, players: number, maxMin: number, without: string): Promise<RunRow> =>
   new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), "--one", `${seed},${players},${maxMin}`, "--without", without], { stdio: ["ignore", "pipe", "inherit"] });
+    const p = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), "--one", `${seed},${players},${maxMin}`, "--without", without, "--set", arg("set", "")], { stdio: ["ignore", "pipe", "inherit"] });
     let out = "";
     p.stdout.on("data", (d: Buffer) => (out += d.toString()));
     p.on("close", (code) => (code === 0 ? resolve(JSON.parse(out) as RunRow) : reject(new Error(`seed ${seed}, ${players} players: exit ${code}`))));

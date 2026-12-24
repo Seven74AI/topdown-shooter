@@ -239,7 +239,8 @@ export const screamSchema = z
   })
   .strict()
   .refine((s) => [s.windupS, s.boostS, s.screamS, s.recoverS, s.cooldownS].every(wholeTicks), "scream windupS, boostS, screamS, recoverS and cooldownS must be whole numbers of ticks")
-  .refine((s) => s.cooldownS > s.screamS + s.recoverS + s.windupS, "scream cooldownS (scream to scream) must be longer than screamS + recoverS + windupS");
+  .refine((s) => s.cooldownS > s.screamS + s.recoverS + s.windupS, "scream cooldownS (scream to scream) must be longer than screamS + recoverS + windupS")
+  .refine((s) => (s.screamS + s.recoverS) * TICK_RATE_HZ < 128, "scream screamS + recoverS must be under 128 ticks (the horde record's clock, `SCREAM_RUSH_BIT`)");
 
 /**
  * Story 14.4 (designer 2026-12-23): a shield that stops bullets coming from the front `arcDeg` (centred on the zombie's
@@ -818,6 +819,9 @@ export const botsSchema = z
     /** Story 6.8: rule 2c's strafe changes side every this many input seqs (64 = 3.2 s at 20 Hz). */
     strafeFlipSeqs: z.number().int().min(1).max(10_000).default(64),
     /** Story 14.4: with a gun, a bot circles a shield held toward it when its bearer is this near (m; 0 = never)… */
+    /** Story 14.5: a bot goes to (and stays at) the side objective at this HP share or more, with nobody down and no zombie nearer than this (m). */
+    objectiveHpFrac: z.number().min(0).max(1).default(0.5),
+    objectiveSafeM: z.number().min(0).max(20).default(4),
     flankWithinM: z.number().min(0).max(20).default(6),
     /** … at this distance (centre to centre) … */
     flankDistM: z.number().positive().max(6).default(1.4),
@@ -1743,6 +1747,65 @@ const districtsSchema = z.record(
     .strict(),
 );
 
+/** Story 14.5: a box round the prop's middle: x0, y0, x1, y1 (m). */
+const propBoxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()]).refine((b) => b[0] < b[2] && b[1] < b[3], "a box is [x0, y0, x1, y1] with x0 < x1 and y0 < y1");
+
+const objectivePropShape = {
+  /** How long the ring must be held, in all. */
+  holdS: z.number().positive().max(120).refine(wholeTickS, "holdS must be whole ticks"),
+  /** J4: bullets stop at it (a truck) or fly over it (the pit, the radios). */
+  stopsShots: z.boolean(),
+  /** J3: its pictures (`docs/art/14-5` codes) and their solid boxes; one per run. `opens` (T2): solid from the first hold. */
+  looks: z.array(z.object({ id: z.string().min(1), body: propBoxSchema, opens: propBoxSchema.optional() }).strict()).min(1).max(4),
+};
+
+/** Story 14.5: the side objective (`objectives.json`): one per run, in a wave without a special event. */
+export const objectivesSchema = z
+  .object({
+    /** Objectives per run (0: none). */
+    perRun: z.number().int().min(0).max(1),
+    /** The waves it may come in (only those without a special event, and never the run's last). */
+    waves: z.array(z.number().int().min(1).max(255)).min(1),
+    ringM: z.number().positive().max(10),
+    /** J2: fading in: not solid and not usable yet. */
+    appearS: z.number().positive().refine(wholeTickS, "appearS must be whole ticks"),
+    /** J13: the show after the reward. */
+    finishS: z.number().positive().refine(wholeTickS, "finishS must be whole ticks"),
+    /** J10: leaving: solid until `leaveSolidS`, gone at `leaveS`. */
+    leaveSolidS: z.number().min(0).refine(wholeTickS, "leaveSolidS must be whole ticks"),
+    leaveS: z.number().positive().refine(wholeTickS, "leaveS must be whole ticks"),
+    /** J6: nothing is built closer than this to the prop (or to the radio's landing place). */
+    buildClearM: z.number().min(0).max(4),
+    /** J3 / T2: whoever stands where a box is about to be solid is walked out for `pushS` at `pushMps`. */
+    pushS: z.number().positive().refine(wholeTickS, "pushS must be whole ticks"),
+    pushMps: z.number().positive().max(5),
+    /** J1 / J2: where it may stand. */
+    place: z
+      .object({
+        /** The avenue reaches this far past each side of its stampede lane. */
+        laneEdgeM: z.number().min(0),
+        /** Its middle is this far from the avenue's edge. */
+        wallM: z.number().positive(),
+        /** Free street beside it on the open side (the Behemoth's room). */
+        passM: z.number().positive(),
+        mapEdgeM: z.number().min(0),
+        stepM: z.number().positive(),
+        minFromTeamM: z.number().min(0),
+        /** Its boxes keep this far from every place zombies come out of. */
+        spawnClearM: z.number().min(0),
+      })
+      .strict(),
+    /** G1: `lightsWave` keeps its streetlights. */
+    generator: z.object({ ...objectivePropShape, lightsWave: z.number().int().min(1).max(255) }).strict(),
+    /** T1: `levels` free weapon levels for every player. */
+    truck: z.object({ ...objectivePropShape, levels: z.number().int().min(1).max(8) }).strict(),
+    /** R1: where its supply drop lands, from the radio's middle (m). */
+    radio: z.object({ ...objectivePropShape, dropAt: z.tuple([z.number(), z.number()]) }).strict(),
+  })
+  .strict()
+  .refine((o) => o.leaveSolidS <= o.leaveS, "leaveSolidS must not be above leaveS")
+  .refine((o) => o.pushS <= o.appearS, "pushS must not be above appearS");
+
 export const balanceFileSchemas = {
   weapons: weaponsSchema,
   zombies: zombiesSchema,
@@ -1759,6 +1822,7 @@ export const balanceFileSchemas = {
   consumables: consumablesSchema, // Story 5.12
   boss: bossSchema, // Story 6.5
   events: eventsSchema, // Story 6.8
+  objectives: objectivesSchema, // Story 14.5
   loot: lootSchema, // Story 7.12
   districts: districtsSchema, // Story 11.5
 } as const;
@@ -1784,6 +1848,7 @@ export type LightStats = z.output<typeof lightSchema>;
 export type HealStats = z.output<typeof healSchema>;
 export type GearItemStats = z.output<typeof gearItemSchema>;
 export type BossStats = z.output<typeof bossSchema>;
+export type ObjectivesStats = z.output<typeof objectivesSchema>;
 export type EventsStats = z.output<typeof eventsSchema>;
 export type LootStats = z.output<typeof lootSchema>;
 export type ConsumableItemStats = z.output<typeof consumableItemSchema>;

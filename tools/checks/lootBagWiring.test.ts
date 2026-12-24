@@ -32,7 +32,10 @@ describe("Story 7.12: the loot bag is wired in", () => {
     const upd = src.indexOf("this.lootView?.update(host.serverTick,");
     expect(evUpd).toBeGreaterThan(0);
     expect(upd).toBeGreaterThan(evUpd);
-    expect(src.slice(upd, upd + 300)).toContain("this.eventView.controlRects(), this.eventView.edgeArrowAt()");
+    // Story 14.5: the badge keeps off the HUD as before (`arrowAvoid` starts with the event view's rects) and off the arrows placed before it
+    expect(src.slice(upd, upd + 300)).toContain("this.arrowAvoid, this.eventView.edgeArrowAt()");
+    expect(src).toMatch(/const avoid = this\.arrowAvoid;\s+const controls = ev\.controlRects\(\);\s+avoid\.length = 0;\s+for \(let i = 0; i < controls\.length; i\+\+\) avoid\.push\(controls\[i\]/);
+    expect(src.indexOf("this.updateObjective(host, this.localHost")).toBeLessThan(upd);
     expect(src).toContain('e.type === "loot.found" || e.type === "loot.dropped"');
     expect(src).toMatch(/lootCue\(e, localId, this\.lootNameOf, this\.slotOfPlayer/);
     expect(src).toContain("if (cue.sound !== \"\") playSfx(cue.sound);");

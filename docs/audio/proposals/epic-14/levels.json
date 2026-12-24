@@ -1,0 +1,32 @@
+{
+ "note": {
+  "BK-A": "Measured: clear in the fight (+10 dB, worst moment +6 dB).",
+  "BK-B": "Measured: clear in the fight (+15 dB, worst moment +8 dB).",
+  "BK-C": "Measured: clear in the fight (+9 dB, worst moment +6 dB).",
+  "OD-A": "Measured: mostly clear, a loud moment can cover it (+3 dB, worst moment −2 dB).",
+  "OD-B": "Measured: clear in the fight (+8 dB, worst moment +4 dB).",
+  "RB-A": "Measured: about level with the fight, can be covered (+1 dB, worst moment −4 dB).",
+  "RB-B": "Measured: about level with the fight, can be covered (+1 dB, worst moment −4 dB).",
+  "RB-C": "Measured: about level with the fight, can be covered (+1 dB, worst moment −3 dB).",
+  "RS-A": "Measured: clear in the fight (+10 dB, worst moment +4 dB).",
+  "RS-B": "Measured: mostly clear, a loud moment can cover it (+6 dB, worst moment +1 dB).",
+  "SB-A": "Measured: clear in the fight (+10 dB, worst moment +8 dB).",
+  "SB-B": "Measured: clear in the fight (+10 dB, worst moment +7 dB).",
+  "SB-C": "Measured: clear in the fight (+11 dB, worst moment +9 dB).",
+  "SS-A": "Measured: clear in the fight (+10 dB, worst moment +4 dB).",
+  "SS-B": "Measured: clear in the fight (+11 dB, worst moment +7 dB).",
+  "SS-C": "Measured: clear in the fight (+11 dB, worst moment +5 dB).",
+  "ST-A": "Measured: about level with the fight, can be covered (+1 dB, worst moment −11 dB).",
+  "ST-B": "Measured: mostly clear, a loud moment can cover it (+3 dB, worst moment −2 dB).",
+  "ST-C": "Measured: covered by the fight (−15 dB, worst moment −26 dB).",
+  "TW-A": "Measured: clear in the fight (+7 dB, worst moment +6 dB).",
+  "TW-B": "Measured: clear in the fight (+13 dB, worst moment +12 dB).",
+  "TW-C": "Measured: clear in the fight (+15 dB, worst moment +12 dB).",
+  "OG-A": "Measured, in the last seconds of the job (it starts fainter): clear in the fight (+10 dB, worst moment +9 dB).",
+  "OG-B": "Measured, in the last seconds of the job (it starts fainter): clear in the fight (+11 dB, worst moment +9 dB).",
+  "OT-A": "Measured, in the last seconds of the job (it starts fainter): mostly clear, a loud moment can cover it (+4 dB, worst moment +2 dB).",
+  "OT-B": "Measured, in the last seconds of the job (it starts fainter): about level with the fight, can be covered (+0 dB, worst moment −2 dB).",
+  "OR-A": "Measured, in the last seconds of the job (it starts fainter): clear in the fight (+6 dB, worst moment +3 dB).",
+  "OR-B": "Measured, in the last seconds of the job (it starts fainter): clear in the fight (+12 dB, worst moment +10 dB)."
+ }
+}

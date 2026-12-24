@@ -1,7 +1,9 @@
 import { schema, t, type SchemaType } from "@colyseus/schema";
 import type {
   BOSS_STATE_FIELDS,
+  OBJECTIVE_STATE_FIELDS,
   BossStateView,
+  ObjectiveStateView,
   BUILDING_STATE_FIELDS,
   BuildingStateView,
   PLAYER_STATE_FIELDS,
@@ -158,6 +160,28 @@ const bossFields = {
 export const BossState = schema(bossFields, "BossState");
 export type BossState = SchemaType<typeof BossState>;
 
+/** Story 14.5: the side objective (one nested schema); `syncState` writes each field on change only. */
+const objectiveFields = {
+  kind: t.uint8().default(255),
+  look: t.uint8().default(0),
+  state: t.uint8().default(0),
+  stateTick: t.uint32().default(0),
+  x: t.uint16().default(0),
+  y: t.uint16().default(0),
+  progress: t.uint16().default(0),
+  solid: t.uint8().default(0),
+  openTick: t.int32().default(-1),
+  dropPhase: t.uint8().default(0),
+  dropPhaseTick: t.uint32().default(0),
+  dropX: t.uint16().default(0),
+  dropY: t.uint16().default(0),
+  dropWeapon: t.uint8().default(255),
+  dropClaimSlot: t.uint8().default(255),
+  dropClaimTicks: t.uint8().default(0),
+};
+export const ObjectiveState = schema(objectiveFields, "ObjectiveState");
+export type ObjectiveState = SchemaType<typeof ObjectiveState>;
+
 const runFields = {
   phase: t.string<RunPhase>().default("lobby"),
   hostSlot: t.uint8().default(0),
@@ -191,6 +215,7 @@ const runFields = {
   halfDark: t.boolean().default(false),
   /** Story 6.5: the Behemoth (state NONE outside a boss fight). */
   boss: BossState,
+  objective: ObjectiveState, // Story 14.5
   // Story 6.8 (brief 14): the active special event (late join / woken tab draws its marker from these).
   // Written by `syncState` on change only; never the schedule (D8). 6.9 / 6.10 append theirs.
   /** `EVENT_KINDS` index (255 = none). */
@@ -278,8 +303,10 @@ export type PlayerFieldsMatchKeyList = Assert<
   SameKeys<typeof playerFields, typeof PLAYER_STATE_FIELDS>
 >;
 export type RunFieldsMatchKeyList = Assert<
-  SameKeys<Omit<typeof runFields, "players" | "buildings" | "boss">, typeof RUN_STATE_FIELDS>
+  SameKeys<Omit<typeof runFields, "players" | "buildings" | "boss" | "objective">, typeof RUN_STATE_FIELDS>
 >;
 export type BuildingFieldsMatchKeyList = Assert<SameKeys<typeof buildingFields, typeof BUILDING_STATE_FIELDS>>;
+export type ObjectiveStateMatchesView = Assert<Assignable<ObjectiveState, ObjectiveStateView>>;
 export type BossStateMatchesView = Assert<Assignable<BossState, BossStateView>>;
+export type ObjectiveFieldsMatchKeyList = Assert<SameKeys<typeof objectiveFields, typeof OBJECTIVE_STATE_FIELDS>>;
 export type BossFieldsMatchKeyList = Assert<SameKeys<typeof bossFields, typeof BOSS_STATE_FIELDS>>;

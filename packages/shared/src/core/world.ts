@@ -1,3 +1,4 @@
+import { createObjectiveState, type ObjectiveState } from "../objectives/objectiveState";
 import type { Balance } from "../config/balance";
 import { TICK_DT_S } from "../config/constants";
 import type { PlayerInput } from "../net/input";
@@ -152,6 +153,8 @@ export interface World {
   readonly special: SpecialEventState;
   /** Story 14.1: the run's wave twists (`twists/twists.ts`); the client's mirror has only `current` and `bountyId`. */
   readonly twists: TwistState;
+  /** Story 14.5: the run's side objective (synced to clients; drawn and run by the server and solo). */
+  readonly objective: ObjectiveState;
   /**
    * Story 7.12: the surprise loot bag (`loot/lootBag.ts`): the run's plan (from the salted `loot`
    * stream, made in `createWorld`; never on the wire), the kill count and the bag. Server truth, in
@@ -211,6 +214,11 @@ export interface WorldDebug {
    * null = the real draw.
    */
   events: readonly { readonly kind: string; readonly wave: number }[] | null;
+  /**
+   * Story 14.5 dev override (server `DEV_OBJECTIVE=truck:1@4`, solo `?objective=`; dev builds only): the run's side
+   * objective instead of its own draw: prop, look index and wave, special event or not. null = the real draw.
+   */
+  objective: { readonly kind: string; readonly look: number; readonly wave: number } | null;
 }
 
 export interface CreateWorldOptions {
@@ -261,7 +269,7 @@ export function createWorld(opts: CreateWorldOptions): World {
     projectiles: createProjectilePool(PROJECTILE_POOL_CAPACITY),
     waves: createWaveState(),
     run: createRunState(),
-    debug: { godMode: false, waveMix: null, decayStageByWave: null, shopCards: null, bossWaves: null, bossHpScale: 1, events: null },
+    debug: { godMode: false, waveMix: null, decayStageByWave: null, shopCards: null, bossWaves: null, bossHpScale: 1, events: null, objective: null },
     teamWiped: false,
     economy: createEconomyState(ZOMBIE_POOL_CAPACITY),
     buildings: createBuildingState(),
@@ -282,6 +290,7 @@ export function createWorld(opts: CreateWorldOptions): World {
     boss: createBossState(), // Story 6.5
     special: createSpecialEventState(), // Story 6.8
     twists: createTwistState(), // Story 14.1
+    objective: createObjectiveState(), // Story 14.5
     loot: createLootState(), // Story 7.12
     extract: createExtractState(), // Story 12.2
     godPlayers: new Set(), // Story 10.12 (B6)

@@ -1,0 +1,202 @@
+{
+"SB-A": {
+"gain": 0.53163,
+"dur": 1.5
+},
+"SB-B": {
+"gain": 0.53163,
+"dur": 1.5
+},
+"SB-C": {
+"gain": 0.53163,
+"dur": 1.5
+},
+"SS-A-mourner": {
+"gain": 0.44731,
+"dur": 1.7
+},
+"SS-A-steward": {
+"gain": 0.44731,
+"dur": 1.7
+},
+"SS-B-mourner": {
+"gain": 0.44731,
+"dur": 1.7
+},
+"SS-B-steward": {
+"gain": 0.44731,
+"dur": 1.7
+},
+"SS-C-mourner": {
+"gain": 0.44731,
+"dur": 1.9
+},
+"SS-C-steward": {
+"gain": 0.44731,
+"dur": 1.7
+},
+"RB-A-police": {
+"gain": 0.44731,
+"dur": 1.6
+},
+"RB-A-door": {
+"gain": 0.44731,
+"dur": 1.6
+},
+"RB-B-police": {
+"gain": 0.44731,
+"dur": 1.6
+},
+"RB-B-door": {
+"gain": 0.44731,
+"dur": 1.6
+},
+"RB-C-police": {
+"gain": 0.44731,
+"dur": 1.6
+},
+"RB-C-door": {
+"gain": 0.44731,
+"dur": 1.6
+},
+"RS-A-police": {
+"gain": 0.35531,
+"dur": 1.745
+},
+"RS-A-door": {
+"gain": 0.35531,
+"dur": 1.745
+},
+"RS-B-police": {
+"gain": 0.35531,
+"dur": 1.945
+},
+"RS-B-door": {
+"gain": 0.35531,
+"dur": 2.045
+},
+"OG-A-hum": {
+"gain": 0.17808,
+"dur": 6.0
+},
+"OG-A-clunk": {
+"gain": 0.31667,
+"dur": 0.7
+},
+"OG-B-hum": {
+"gain": 0.15364,
+"dur": 8.0
+},
+"OG-B-arc": {
+"gain": 0.17808,
+"dur": 7.0
+},
+"OT-tarp1": {
+"gain": 0.35531,
+"dur": 1.35
+},
+"OT-tarp2": {
+"gain": 0.35531,
+"dur": 1.3
+},
+"OT-tarp3": {
+"gain": 0.35531,
+"dur": 1.1
+},
+"OT-tarp4": {
+"gain": 0.35531,
+"dur": 1.4
+},
+"OT-crate1": {
+"gain": 0.50189,
+"dur": 0.75
+},
+"OT-crate2": {
+"gain": 0.50189,
+"dur": 0.75
+},
+"OT-crate3": {
+"gain": 0.50189,
+"dur": 0.75
+},
+"OT-rustle": {
+"gain": 0.15871,
+"dur": 5.5
+},
+"OT-crank1": {
+"gain": 0.39867,
+"dur": 0.42
+},
+"OT-crank2": {
+"gain": 0.39867,
+"dur": 0.42
+},
+"OR-A-static": {
+"gain": 0.17808,
+"dur": 8.0
+},
+"OR-B-static": {
+"gain": 0.17808,
+"dur": 8.0
+},
+"OD-A-generator": {
+"gain": 0.35531,
+"dur": 2.345
+},
+"OD-B-generator": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-A-truck": {
+"gain": 0.35531,
+"dur": 2.145
+},
+"OD-B-truck": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-A-radio": {
+"gain": 0.35531,
+"dur": 1.845
+},
+"OD-B-radio": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"BK-A": {
+"gain": 0.39867,
+"dur": 1.5
+},
+"BK-B": {
+"gain": 0.39867,
+"dur": 1.4
+},
+"BK-C": {
+"gain": 0.39867,
+"dur": 1.2
+},
+"TW-A": {
+"gain": 0.35531,
+"dur": 3.0
+},
+"TW-B": {
+"gain": 0.35531,
+"dur": 3.0
+},
+"TW-C": {
+"gain": 0.35531,
+"dur": 3.245
+},
+"ST-A": {
+"gain": 0.10337,
+"dur": 0.12
+},
+"ST-B": {
+"gain": 0.0496,
+"dur": 0.1
+},
+"ST-C": {
+"gain": 0.14133,
+"dur": 0.05
+}
+}

@@ -14,7 +14,7 @@
  * | 7 + 8i | u16 | net id: bits 0–7 pool slot, bits 8–15 generation (`zombieNetId`) |
  * | +2 | u16 | x in cm from the map's top-left origin, clamped to 0…65535 |
  * | +4 | u16 | y, same |
- * | +6 | u8 | heading (`quantizeHeading`: 0 = +x, increasing toward +y); a warning or screaming Screamer: ticks since it began (`isScreamClockTypeState`) |
+ * | +6 | u8 | heading (`quantizeHeading`: 0 = +x, increasing toward +y); a warning or screaming Screamer: ticks since it began (`isScreamClockTypeState`), + 128 while it screams as one of the last zombies (`SCREAM_RUSH_BIT`) |
  * | +7 | u8 | typeState: bits 0–2 `ZOMBIE_TYPES` index, bit 3 sped up by a scream (Story 14.3), bits 4–6 `ZOMBIE_STATE`, bit 7 burning (Story 5.4) |
  *
  * **Delta** (`HORDE_KIND_DELTA`): against the previous frame sent to this client (the socket is
@@ -180,6 +180,8 @@ const SCREAMER_TYPE = ZOMBIE_TYPES.indexOf("screamer");
  * byte carries the elapsed ticks instead (`screamElapsedTicks`, always exact: no heading tolerance), for a phone that joins
  * or comes back in the middle.
  */
+/** Story 14.3 review L2: added to a SCREAMING one's elapsed ticks (< 128, a test) while it rushes: its red mark stays. */
+export const SCREAM_RUSH_BIT = 0x80;
 export const isScreamClockTypeState = (ts: number): boolean =>
   typeOfTypeState(ts) === SCREAMER_TYPE && (isWindupState(stateOfTypeState(ts)) || stateOfTypeState(ts) === ZOMBIE_STATE.SCREAM);
 /**

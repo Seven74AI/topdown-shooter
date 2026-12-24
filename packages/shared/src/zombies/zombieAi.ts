@@ -10,7 +10,7 @@ import type { ShieldStats, ZombieTypeStats } from "../config/balanceSchema";
 import { zombieTypeOf } from "./zombiePool";
 import { PUSH_ESCAPED, PUSH_STUCK, distanceToBox, hasObstacles, pushOutOfBuildings, pushed, segmentHitsBuildings } from "../buildings/collision";
 import { buildingById, damageBuilding, type Building } from "../buildings/buildings";
-import { ZOMBIE_POOL_CAPACITY } from "../config/constants";
+import { FLOW_CELL_M, ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { LURE_READY, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell, flowSharedMaxAgeTicks, flowStepBuilding, inFlankCone, isWideType, wideGapRing, type FlowField, type NavGrid, type ZombieProgress } from "./flowField";
 import { ZOMBIE_STATE, ZOMBIE_TYPES, isRushState, isWindupState } from "./zombieTypes";
 import { knockPlayer } from "../player/knockback";
@@ -22,7 +22,7 @@ import { catchOnBearTraps } from "../buildings/bearTrap";
 import { BLOATER_SWELL_WEAPON, burstBurntSwells, startSwell, tickSwell } from "./bloater";
 import { killZombie } from "./zombiePool";
 import { updateScreamers } from "./screamer";
-import { turnShield } from "./shield";
+import { facesSpot, turnShield } from "./shield";
 import { stampedeContact, stampedeSteer, stampedeVel } from "../events/stampede";
 import { damageSurvivor, survivorTarget, survivorWanted } from "../events/survivor";
 import type { SurvivorState } from "../events/eventState";
@@ -37,6 +37,8 @@ const COINCIDENT_M = 1e-4;
 const CONTACT_EPS_M = 0.02;
 /** Story 14.3: a body this little into a wall still counts as clear of it (Float32 rounding against a face; as `FROM_INSIDE_EPS_M`). */
 const START_CLEAR_EPS_M = 1e-3;
+/** Story 14.4: a body that moved less than this in a tick stands still. */
+const STILL_EPS_M = 1e-3;
 /** Extra query distance for the overlap pass: zombies moved ≤ ~0.1 m since the grid was built. */
 const OVERLAP_QUERY_MARGIN_M = 0.25;
 /** Overlap-resolution passes per tick (more = firmer crowd, more cost). */
@@ -114,6 +116,31 @@ function nearestAlivePlayer(x: number, y: number): ChaseTarget | null {
     }
   }
   return best;
+}
+
+/** Story 14.4: the nearest alive target in front of zombie `id`'s shield, or null: the only one its shove can land on. */
+function nearestInFront(world: World, id: number, x: number, y: number, shield: Readonly<ShieldStats>): ChaseTarget | null {
+  let best: ChaseTarget | null = null;
+  let bestD2 = Infinity;
+  for (let i = 0; i < alivePlayers.length; i++) {
+    const p = alivePlayers[i] as ChaseTarget;
+    if (p.status !== "alive") continue;
+    const dx = p.x - x;
+    const dy = p.y - y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= bestD2 || (p === npc && !survivorWanted(world, p, d2)) || !facesSpot(world, id, dx, dy, shield)) continue;
+    bestD2 = d2;
+    best = p;
+  }
+  return best;
+}
+
+/**
+ * Story 14.3: a zombie that stands and does its own thing: winding up a swing, warning or screaming. It neither walks nor
+ * hits anything meanwhile, not even a wall it touches while a bear trap holds it (review L1).
+ */
+function isBusy(stats: Readonly<ZombieTypeStats>, state: number): boolean {
+  return state === ZOMBIE_STATE.SCREAM || ((stats.windupS > 0 || stats.scream !== undefined) && isWindupState(state));
 }
 
 /** Story 6.8 (F5): a standing player's centre is within `m` of (x, y). */
@@ -293,7 +320,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
     // (winds up / cools down); else it walks.
     // Story 5.8 (FR-A, D8): a swelling Bloater stands still too.
     // Story 14.3: so does a warning or screaming Screamer. Story 14.4: a Riot zombie pulling back to shove, its shield still turning.
-    if (((stats.windupS > 0 || stats.scream !== undefined) && isWindupState(pool.state[id] as number)) || pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.SCREAM) {
+    if (isBusy(stats, pool.state[id] as number) || pool.state[id] === ZOMBIE_STATE.SWELL) {
       pool.vx[id] = 0;
       pool.vy[id] = 0;
       if (stats.shield) turnToTarget(world, id, x, y, stats.shield, dtS);
@@ -489,11 +516,12 @@ export const updateZombies: SystemFn = (world, dtS) => {
       } else if (ex !== undefined) {
         // Story 5.8 (FR-A): a Bloater never bites: touching a standing player starts its swell.
         if (!swelling && d <= contact + CONTACT_EPS_M) startSwell(world, id, ex);
-      } else if (d <= contact + CONTACT_EPS_M && pool.attackCooldownTicks[id] === 0 && !windup && !(stats.scream !== undefined && (isWindupState(pool.state[id] as number) || pool.state[id] === ZOMBIE_STATE.SCREAM))) {
+      } else if (d <= contact + CONTACT_EPS_M && pool.attackCooldownTicks[id] === 0 && !isBusy(stats, pool.state[id] as number)) {
         // Story 14.3: a Screamer doesn't claw while it warns or screams.
         if (stats.windupS > 0) {
           // Story 5.7 (F1): touch → stand and wind up; the hit is decided at its end (`resolveSwing`).
-          if (!isWindupState(pool.state[id] as number)) startWindup(world, id, stats);
+          // Story 14.4 (designer 2026-12-24): a Riot zombie shoves only someone in front of its shield; at its back it just turns to them.
+          if (!stats.shield || facesSpot(world, id, target.x - x, target.y - y, stats.shield)) startWindup(world, id, stats);
         } else {
           pool.attackCooldownTicks[id] = ticksFor(stats.attackIntervalS);
           damagePlayer(world, target, stats, id);
@@ -542,11 +570,17 @@ export const updateZombies: SystemFn = (world, dtS) => {
     if (bid === 0 && fieldMode[id] === 1 && hasBuildings && pushStuck) {
       bid = touchingBuilding(world, x, y, rz + CONTACT_EPS_M);
     }
+    // Story 14.4: a wide body under 0.5 m (the Riot zombie) rests inside the wide grid's grown cells, where the field can name a
+    // building BEHIND the wall it leans on: standing still with that one out of reach, it hits the wall it touches.
+    if (bid !== 0 && rz < FLOW_CELL_M && isWideType(world, pool.type[id] as number) && Math.abs(x - (pool.prevX[id] as number)) + Math.abs(y - (pool.prevY[id] as number)) < STILL_EPS_M) {
+      const b = buildingById(world, bid);
+      if (b && distanceToBox(x, y, b.minX, b.minY, b.maxX, b.maxY) > rz + CONTACT_EPS_M) bid = touchingBuilding(world, x, y, rz + CONTACT_EPS_M) || bid;
+    }
     if (bid !== 0 && ex !== undefined) {
       // Story 5.8: a Bloater blocked by a building it touches swells there (its blast hits the wall: D3).
       const b = buildingById(world, bid);
       if (b && pool.state[id] !== ZOMBIE_STATE.SWELL && distanceToBox(x, y, b.minX, b.minY, b.maxX, b.maxY) <= rz + CONTACT_EPS_M) startSwell(world, id, ex);
-    } else if (bid !== 0 && pool.attackCooldownTicks[id] === 0 && !(stats.windupS > 0 && isWindupState(pool.state[id] as number))) {
+    } else if (bid !== 0 && pool.attackCooldownTicks[id] === 0 && !isBusy(stats, pool.state[id] as number)) {
       const b = buildingById(world, bid);
       // Story 12.2 review L1: the fly-out horde hurts nothing — no building hit during the extraction.
       if (b && world.run.phase !== "extract" && distanceToBox(x, y, b.minX, b.minY, b.maxX, b.maxY) <= rz + CONTACT_EPS_M) {
@@ -623,7 +657,7 @@ function resolveSwing(world: World, id: number, x: number, y: number, stats: Rea
   const pool = world.zombies;
   pool.state[id] = isRushState(pool.state[id] as number) ? ZOMBIE_STATE.RUSH : ZOMBIE_STATE.CHASE;
   pool.attackCooldownTicks[id] = ticksFor(stats.attackIntervalS);
-  const p = nearestAlivePlayer(x, y);
+  const p = stats.shield ? nearestInFront(world, id, x, y, stats.shield) : nearestAlivePlayer(x, y); // Story 14.4: out of its front arc by now: a miss
   if (p) {
     const dx = p.x - x;
     const dy = p.y - y;
