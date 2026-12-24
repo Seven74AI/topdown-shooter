@@ -234,3 +234,26 @@ Every new recording on `epic-14/sounds.html` (51). All are Creative Commons 0, c
 | TW-B | 607382 | Long Air Raid Siren.wav | JalynCatbtg | CC0 1.0 | https://freesound.org/people/JalynCatbtg/sounds/607382/ |
 | ST-A | 740238 | Servo 1 | JoontheFloof | CC0 1.0 | https://freesound.org/people/JoontheFloof/sounds/740238/ |
 | ST-A ST-B ST-C | 740253 | Relay 3 | JoontheFloof | CC0 1.0 | https://freesound.org/people/JoontheFloof/sounds/740253/ |
+
+## Epic 14 proposal page, round 2
+
+Every recording on `epic-14/sounds-2.html`, all Creative Commons 0 and all already used elsewhere in this repo (freesound.org could not be reached that day, so nothing new was fetched). Credited anyway. The bell of OD-F and the horns of OD-G are made in code. The fight uses the game's own sounds, credited in `../audio-spec.md`.
+
+| Clip | Freesound id | Name | Author | Licence | URL |
+| --- | --- | --- | --- | --- | --- |
+| OG-D OG-E OG-A; the generator's ending | 125168 | transformer-hum.aif | alienistcog | CC0 1.0 | https://freesound.org/people/alienistcog/sounds/125168/ |
+| OG-D OG-E OG-B OD-C | 641208 | transformer at night.wav | ideaph | CC0 1.0 | https://freesound.org/people/ideaph/sounds/641208/ |
+| OG-D OG-E OG-A OD-C; the generator's ending | 384701 | Relay and loud click | bassmosphere | CC0 1.0 | https://freesound.org/people/bassmosphere/sounds/384701/ |
+| OG-B | 449013 | jacobs ladder from side.wav | parabolix | CC0 1.0 | https://freesound.org/people/parabolix/sounds/449013/ |
+| OD-C; the generator's ending | 262510 | Gym Lights Powering Up | OBXJohn | CC0 1.0 | https://freesound.org/people/OBXJohn/sounds/262510/ |
+| OD-C | 740253 | Relay 3 | JoontheFloof | CC0 1.0 | https://freesound.org/people/JoontheFloof/sounds/740253/ |
+| OD-C OD-E; the truck's ending | 811949 | Truck tailgate shutting | DigPro120 | CC0 1.0 | https://freesound.org/people/DigPro120/sounds/811949/ |
+| OD-E; the truck's ending | 240329 | Ammo Box.wav | hotdogtornados | CC0 1.0 | https://freesound.org/people/hotdogtornados/sounds/240329/ |
+| OD-E | 812058 | Ratchet strap-8 | nikerk | CC0 1.0 | https://freesound.org/people/nikerk/sounds/812058/ |
+| OD-E | 812057 | Ratchet strap-7 | nikerk | CC0 1.0 | https://freesound.org/people/nikerk/sounds/812057/ |
+| the radio's ending | 701326 | Walkie Talkie famous beep | SEF7 | CC0 1.0 | https://freesound.org/people/SEF7/sounds/701326/ |
+| the radio's ending | 47646 | End radio transmission | ReadeOnly | CC0 1.0 | https://freesound.org/people/ReadeOnly/sounds/47646/ |
+| OD-D | 150981 | caralarm.wav | soundingoffagain | CC0 1.0 | https://freesound.org/people/soundingoffagain/sounds/150981/ |
+| OD-E OD-F | 650573 | Metal Canister Impact Hard | h2p34 | CC0 1.0 | https://freesound.org/people/h2p34/sounds/650573/ |
+| OD-G | 139507 | Drum Hit 3.wav | robertmcdonald | CC0 1.0 | https://freesound.org/people/robertmcdonald/sounds/139507/ |
+| OD-G | 506274 | Percussion on an Old Empty Oil Drum | f-r-a-g-i-l-e | CC0 1.0 | https://freesound.org/people/f-r-a-g-i-l-e/sounds/506274/ |
