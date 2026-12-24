@@ -55,8 +55,8 @@ interface Place {
   title: string;
 }
 
-const ZOMBIES = "walker|runner|crawler|brute|spitter|bloater";
-const ZOMBIE_NAMES: Readonly<Record<string, string>> = { walker: "Walker", runner: "Runner", crawler: "Crawler", brute: "Brute", spitter: "Spitter", bloater: "Bloater" };
+const ZOMBIES = "walker|runner|crawler|brute|spitter|bloater|screamer|riot";
+const ZOMBIE_NAMES: Readonly<Record<string, string>> = { walker: "Walker", runner: "Runner", crawler: "Crawler", brute: "Brute", spitter: "Spitter", bloater: "Bloater", screamer: "Screamer", riot: "Riot zombie" };
 /** The gallery's HUD names → the shop's names (one gear item each). */
 const GEAR_ALIASES: Readonly<Record<string, string>> = {
   armor1: "body_armor_1",

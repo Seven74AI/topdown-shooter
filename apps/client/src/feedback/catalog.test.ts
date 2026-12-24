@@ -33,6 +33,22 @@ describe("Story 10.13: the feedback catalog", () => {
     expect(items[1]!.preview).toEqual(["chars_walker_a/zombie_walker_a_w0", "chars_walker_a/zombie_walker_a_w1"]);
   });
 
+  it("Stories 14.3, 14.4: the Screamer's and the Riot zombie's sheets are zombies, never \"Other art\"", () => {
+    const frames = [
+      f("chars_screamer_a", "zombie_screamer_a_w0"),
+      f("atlas_characters", "zombie_screamer_a"),
+      f("chars_screamer_b_x", "zx_screamer_b_heap"),
+      f("chars_riot_b", "zombie_riot_b_w0"),
+      f("chars_riot_a_x", "zx_riot_a_heap"),
+    ];
+    expect(buildArtCatalog(frames).map((i) => [i.id, i.title]).sort()).toEqual([
+      ["zombies/riot_a_deaths", "Riot zombie A: deaths and gore"],
+      ["zombies/riot_b", "Riot zombie B"],
+      ["zombies/screamer_a", "Screamer A"],
+      ["zombies/screamer_b_deaths", "Screamer B: deaths and gore"],
+    ]);
+  });
+
   it("names the other kinds (survivors, Behemoth, weapons, buildings, streets, events, effects, UI)", () => {
     const cases: [string, string, string][] = [
       ["chars_survivorgun_shotgun_a", "survivorgun_shotgun_a", "survivors/holding_shotgun_a"],

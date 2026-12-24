@@ -8,13 +8,13 @@ import { damagePlayerBy } from "../combat/damage";
 import { slowPlayer } from "../player/slow";
 import type { ShieldStats, ZombieTypeStats } from "../config/balanceSchema";
 import { zombieTypeOf } from "./zombiePool";
-import { PUSH_STUCK, distanceToBox, hasObstacles, pushOutOfBuildings, pushed, segmentHitsBuildings } from "../buildings/collision";
+import { PUSH_ESCAPED, PUSH_STUCK, distanceToBox, hasObstacles, pushOutOfBuildings, pushed, segmentHitsBuildings } from "../buildings/collision";
 import { buildingById, damageBuilding, type Building } from "../buildings/buildings";
 import { ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { LURE_READY, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell, flowSharedMaxAgeTicks, flowStepBuilding, inFlankCone, isWideType, wideGapRing, type FlowField, type NavGrid, type ZombieProgress } from "./flowField";
 import { ZOMBIE_STATE, ZOMBIE_TYPES, isRushState, isWindupState } from "./zombieTypes";
 import { knockPlayer } from "../player/knockback";
-import { meleeLineClear } from "../combat/cover";
+import { meleeLineClear, segmentBoxEntryT } from "../combat/cover";
 import { segmentHitsFire } from "../decay/fire";
 import { collectStanding, spitterStep } from "./spit";
 import { updateMines } from "../buildings/mine";
@@ -26,6 +26,7 @@ import { turnShield } from "./shield";
 import { stampedeContact, stampedeSteer, stampedeVel } from "../events/stampede";
 import { damageSurvivor, survivorTarget, survivorWanted } from "../events/survivor";
 import type { SurvivorState } from "../events/eventState";
+import type { MapBox } from "../map/districtMap";
 
 /** Neighbours considered per zombie (scratch buffer, never allocated per tick). */
 const MAX_NEIGHBOURS = 64;
@@ -505,9 +506,19 @@ export const updateZombies: SystemFn = (world, dtS) => {
       // Story 3.4: buildings (and the map edge) have the last word: they slide along, never pass a
       // slot narrower than their body, and a zombie shoved into a box by a player leaves on the side
       // it came from (its position at the start of the tick, outside every box; review H1, M1).
-      pushStuck = pushOutOfBuildings(world, x, y, rz, pool.prevX[id] as number, pool.prevY[id] as number, true, true) === PUSH_STUCK; // fix bloater-car-corner: escape an illegal start
+      const fromX = pool.prevX[id] as number;
+      const fromY = pool.prevY[id] as number;
+      const push = pushOutOfBuildings(world, x, y, rz, fromX, fromY, true, true); // fix bloater-car-corner: escape an illegal start
+      pushStuck = push === PUSH_STUCK;
       x = pushed.x;
       y = pushed.y;
+      // Story 14.3: a crowd at scream speed squeezed between a player and a wall can be shoved past the wall's end in one
+      // tick; the push-out only looks at where it lands. A way through a wall: it stays, like a stuck body.
+      if (push !== PUSH_ESCAPED && (x - fromX) * (x - fromX) + (y - fromY) * (y - fromY) > rz * rz && centreCrossesWall(world, fromX, fromY, x, y)) {
+        x = fromX;
+        y = fromY;
+        pushStuck = true;
+      }
     } else {
       x = Math.min(widthM - rz, Math.max(rz, x));
       y = Math.min(heightM - rz, Math.max(rz, y));
@@ -554,6 +565,25 @@ export const updateZombies: SystemFn = (world, dtS) => {
   updateMines(world);
   catchOnBearTraps(world); // Story 5.14: the same rule for bear-trap plates (catch on the new positions)
 };
+
+/**
+ * Story 14.3: a body's centre going straight from (x0, y0) to (x1, y1) passes through a map solid or a wall building. False
+ * when it starts inside one (it is on its way out). Two spots a body radius r clear of a box are at least r·√2 apart when
+ * the line between them cuts it, so the caller asks only for moves longer than r (rare: no cost on a normal tick).
+ */
+function centreCrossesWall(world: World, x0: number, y0: number, x1: number, y1: number): boolean {
+  const solids = world.obstacles.solids;
+  const list = world.buildings.list;
+  let crosses = false;
+  for (let i = 0; i < solids.length + list.length; i++) {
+    const wall = i < solids.length;
+    const b = (wall ? solids[i] : list[i - solids.length]) as MapBox | Building;
+    if (!wall && !(b as Building).solid) continue; // Story 5.9: walls only
+    if (x0 > b.minX && x0 < b.maxX && y0 > b.minY && y0 < b.maxY) return false;
+    if (segmentBoxEntryT(x0, y0, x1 - x0, y1 - y0, b.minX, b.minY, b.maxX, b.maxY) >= 0) crosses = true;
+  }
+  return crosses;
+}
 
 /** Story 14.4: a shield whose bearer stands (held, pulling back) turns toward the nearest standing player (none: it stays). */
 function turnToTarget(world: World, id: number, x: number, y: number, shield: Readonly<ShieldStats>, dtS: number): void {
