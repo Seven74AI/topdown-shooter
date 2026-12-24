@@ -96,3 +96,7 @@ Cost of all buildings per tick, 150 zombies (mean / 99th percentile, load 1.6 on
 
 Tests: `smartTurret.test.ts` (priorities and edges), `turretGolden.test.ts` (basic turret), `smartTurretRunSim.test.ts` (whole runs, replay), `migrations.test.ts`, `RunRoom.upgrade.test.ts`, `NetSimHost.turret.test.ts`, `botShop.test.ts`, `repairPanel.test.ts`. Pins changed: `carCorner.test.ts` (balance version only, checked), saved shape 5 (the three fields only, checked).
 Checked in Chromium at 568 × 320 and 844 × 390, solo: panel before and after the upgrade, the blue head.
+
+`gate:fast` passes. `test:slow`: 6 files red on this branch. As on the starting commit: knockback fuzz layout 16, eventsRunSim seed 5, feedbackArtDomLayout. New in the full run: replay.test (a pinned list of command kinds, updated, passes now); bossRunSim seed 1 and tenWaveSim seed 1, where god-mode bots get pinned between three Riot zombies (the jam 14.4 describes; the upgrades change the course of the run). With `story-14-3-rules` merged (scratch copy, its bots) all of these but feedbackArtDomLayout (not run there) pass.
+
+Notes for the merge: `carCorner.test.ts › GOLDEN_DIGEST` conflicts with the other two rules branches and must be pinned again on the merged tree.
