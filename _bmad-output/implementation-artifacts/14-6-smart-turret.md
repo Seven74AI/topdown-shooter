@@ -103,6 +103,8 @@ Built from the approved plan (`docs/art/14-6/plan.html`). Stills from the real g
 | 24 turrets firing, 34 zombies | `TurretView` 0.34 ms a frame; whole frame 21.6 → 28.5 ms, shots and rules included; draw calls 27 → 66 (load 2 to 3) |
 
 **Checked by eye in the real game, solo:** every look and part, idle, new target, firing, placed, upgraded, both damage steps, destroyed, 24 turrets, walls, blackout, fog with low effects, the Behemoth, 568 x 320 and 844 x 390.
+**Tests:** `turretPlan.test.ts` (the plan's own functions at the same moments), `TurretView.test.ts`, `city/turretArt.raster.test.ts`. `gate:fast` passes (6,472 passed, 62 skipped). Slow tests of DOM layout, buildings, replay, knockback, events, boss, zombies and netsim: red as before are knockback fuzz layout 16 (and its count of 16) and the Riot and Screamer pictures in `feedbackArtDomLayout`; all else passes.
+
 **Not checked:** a phone, Safari, a real online game in a browser, the placement square (its code is unchanged), burnt marks beside a turret.
 
 ## Measured
