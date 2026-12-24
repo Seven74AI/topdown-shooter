@@ -2687,7 +2687,6 @@ export class GameScene extends Phaser.Scene {
     this.updateScreenFog(host, localId);
     requestCast(castPictures(host.world), host.world.cast.coming); // Story 15.2: only this run's new zombies are baked, the one whose card is due first
     this.zombieView?.update(host.world, host.alpha);
-    this.bodiesView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000, this.hudModel.localX, this.hudModel.localY);
     this.updateBoss(host, deltaMs / 1000); // Story 6.5
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3
@@ -2862,6 +2861,7 @@ export class GameScene extends Phaser.Scene {
     // stage-1 bake followed by a second one a moment later on a late join).
     const synced = !(host instanceof NetSimHost) || host.decaySynced;
     if (this.cityView) this.cityView.powerFlicker = this.eventView?.powerFlicker() ?? -1; // Story 6.10 (P1)
+    this.bodiesView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000, this.hudModel.localX, this.hudModel.localY, this.hudModel.camX, this.hudModel.camY, this.scale.width / zoom, this.scale.height / zoom); // Story 15.2
     this.cityView?.update(host.world, this.hudModel.camX, this.hudModel.camY, this.scale.width / zoom, this.scale.height / zoom, this.localHost?.paused === true ? 0 : deltaMs / 1000, synced);
     this.dustView?.update(host.world, ruinsLookAt(host.world), this.hudModel.camX, this.hudModel.camY, this.scale.width / zoom, this.scale.height / zoom, this.localHost?.paused === true ? 0 : deltaMs / 1000);
     this.updateDarkness(host, zoom, this.localHost?.paused === true ? 0 : deltaMs / 1000);

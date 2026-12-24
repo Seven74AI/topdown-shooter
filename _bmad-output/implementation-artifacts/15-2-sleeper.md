@@ -205,11 +205,20 @@ Review of 2026-12-24 by a fresh agent, on `0315753d`: 0 high, 2 medium, the rest
 | 8 | One bullet hitting twice on the waking tick | Real. A bullet remembers the lying ones it flew over (room for 8 more ids, so its pierce memory is not used up) |
 | 9 | Facing at 240 Hz | Real. It turns after 2 cm from where it stood up, at any frame rate |
 | 10 | The riser's eyes in a blackout | Real: they sat in the middle of its body. It has none until it stands (1 s) |
-| 11, 12 | Not described in the message to the builder: the main session adds their text | **Known, left** |
+| 11 | Explosions check the line of sight only to the nearest point of a lying body, unlike melee and flame | **Known, left** |
+| 12 | `forgetCast` leaves the worker's bake jobs running (wasted work only) | **Known, left** |
 | 13 | Weapon tests | Every gun at head, feet and just past; both blades at the end of their reach; the pause with a real pistol; getting up it is really shot |
 | 14, 15 | Log, texts, comment, still | `bodies_short` in the server's log; texts above corrected; the `capPass` comment is back at its function; still `352-body` |
 | 16 | Cost of the bodies | Not drawn beyond the camera's view plus 2 m. **Not done:** trimming the lying picture. Tried: a quarter less area, no gain beyond the noise (39.7 to 44.7 FPS with, 41.1 to 42.3 without) |
-| Sound | The wake-up was up to 4 dB quieter than the scream | Gain 2.8 → 4.24: both measure −5.05 LUFS (clip plus gain; the louder of the two screams −4.75) |
+| Sound | The wake-up was up to 4 dB quieter than the scream | Both now measure −5.05 LUFS (clip plus gain; the louder of the two screams −4.75); how, see R3 |
+
+Re-review of the same day, on `306260c2`: the two mediums and all guards confirmed, 3 new lows, fixed in one commit, each fix taken out in turn with a failing test.
+
+| # | Finding | Done |
+| --- | --- | --- |
+| R1 | A body hidden because I saw its Sleeper rise appeared before my eyes when the wave ended | Hidden until its place was out of view, wave or not. Known, very rare: a player who never looks away while a next wave's Sleeper lies there sees it only when it gets up |
+| R2 | The culling used the camera's last frame: bodies missing for one frame after a camera jump | It gets this frame's view, after the camera is placed |
+| R3 | At gain 4.24 the wake-up peaked at 0.98 of full scale | The game's copy of the clip has its short peaks held down by 7 dB (a tenth of its length is touched; `clips.py › E15_TAME`; the page's clip stays as picked), gain 2.33: the same −5.05 LUFS, peak 1.7 dB above the scream's, about half of full scale. Not checked by ear |
 
 ### File List
 
@@ -360,3 +369,4 @@ Review of 2026-12-24 by a fresh agent, on `0315753d`: 0 high, 2 medium, the rest
 - 2026-12-24: built, ready for review.
 - 2026-12-24: no body within 6 m of a player's start (`bodies.startClearM`), sheet 358 retaken. `carCorner` digest re-pinned: only `balance.version` changed (checked).
 - 2026-12-24: review findings fixed (`7b88d20` behaviour, `29fc7d5` tests), texts corrected, still `352-body`.
+- 2026-12-24: re-review's R1 to R3 fixed.

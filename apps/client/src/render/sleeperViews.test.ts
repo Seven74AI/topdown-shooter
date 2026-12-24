@@ -8,6 +8,7 @@ const sounds: unknown[][] = [];
 vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {}, playSfxAt: (...a: unknown[]) => void sounds.push(a.slice(0, 3)), playWeaponReload: () => false }));
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({ lowFx: false }) }));
 
+import gameSceneSource from "../scenes/GameScene.ts?raw";
 import { BossView } from "./BossView";
 import { BODY_DEPTH, BodiesView, RATTLE_AT_S } from "./BodiesView";
 import { BloodTrailView } from "./BloodTrailView";
@@ -48,7 +49,7 @@ function stage(streamed = false) {
   const draw = (ms = 50): void => {
     time.now += ms;
     zv.update(w, 1);
-    bv.update(w, ms / 1000, w.bodies.x[0] as number, w.bodies.y[0] as number);
+    bv.update(w, ms / 1000, w.bodies.x[0] as number, w.bodies.y[0] as number, view.x, view.y, view.width, view.height);
   };
   const lay = (i = 0): number => {
     const id = spawnZombie(w, "sleeper", w.bodies.x[i] as number, w.bodies.y[i] as number, true);
@@ -108,7 +109,7 @@ describe("Story 15.2: a body and a Sleeper on the screen", () => {
   it("the rattle is for who is within 6 m", () => {
     const g = stage();
     g.lay();
-    for (let t = 0; t < 7000; t += 50) g.bv.update(g.w, 0.05, (g.w.bodies.x[0] as number) + 6.1, g.w.bodies.y[0] as number);
+    for (let t = 0; t < 7000; t += 50) g.bv.update(g.w, 0.05, (g.w.bodies.x[0] as number) + 6.1, g.w.bodies.y[0] as number, 0, 0, 200, 200);
     expect(g.rattles).toEqual([]);
   });
 
@@ -315,6 +316,11 @@ describe("Story 15.2 review: killed as it gets up, seen by everybody", () => {
       g.draw(50);
       expect(g.at(0)).toBeNull();
     }
+    g.w.run.phase = "build"; // R1: the wave's end doesn't bring it back before my eyes either
+    for (let k = 0; k < 40; k++) {
+      g.draw(50);
+      expect(g.at(0)).toBeNull();
+    }
     g.view.x = g.w.bodies.x[0] as number + 30; // looked away
     g.draw();
     g.view.x = 0;
@@ -395,7 +401,7 @@ describe("Story 15.2 review: killed as it gets up, seen by everybody", () => {
     const x = g.w.bodies.x[0] as number;
     for (const [left, shown] of [[x + 1.9, true], [x + 2.1, false], [x - 5, true]] as const) {
       g.view.x = left;
-      g.view.right = left + 20;
+      g.view.width = 20;
       g.draw();
       expect((g.at(0) as FakeObject).visible, `${left - x}`).toBe(shown);
     }
@@ -409,5 +415,19 @@ describe("Story 15.2 review: killed as it gets up, seen by everybody", () => {
     expect(under()).toBe(false);
     spawnZombie(g.w, "walker", g.w.boss.x, g.w.boss.y, true);
     expect(under()).toBe(true);
+  });
+
+  it("R2: the view is this frame's, not the camera's own (last frame's): after a camera jump no body is missing", () => {
+    const g = stage();
+    g.draw();
+    const main = (g.fs.scene as unknown as { cameras: { main: { worldView: object } } }).cameras.main;
+    main.worldView = { ...g.view, x: 500, y: 500, right: 520, bottom: 520 };
+    g.draw();
+    expect((g.at(0) as FakeObject).visible).toBe(true);
+    // the scene hands over the view it has worked out by then: after the camera was placed
+    const src = gameSceneSource;
+    const call = src.indexOf("this.bodiesView?.update(");
+    expect(src.slice(call, src.indexOf("\n", call))).toContain("this.hudModel.camX, this.hudModel.camY, this.scale.width / zoom, this.scale.height / zoom");
+    expect(call).toBeGreaterThan(src.indexOf("this.updateRushMarkers(host.alpha, camX, camY)"));
   });
 });
