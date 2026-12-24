@@ -14,6 +14,7 @@ vi.mock("../render/city/charactersAtlas", () => ({
 
 import { CARD_HOLD_MS, CARD_IN_MS, CardTouch, CastCue } from "./castCue";
 import { NewZombieCard } from "./NewZombieCard";
+import gameSrc from "./GameScene.ts?raw";
 import src from "./HudScene.ts?raw";
 import { layoutHpBar, reportHpGearBelow, reportHpPlateWidth } from "./hudTopLayout";
 
@@ -136,6 +137,13 @@ describe("Story 15.1: a tap on the card", () => {
   });
 
   /** The scene has no test harness (`lookWiring.test.ts`): its one-line hookups, read from the source. */
+  it("GameScene asks cardBlocked about the HUD's own model, not a stand-in (Story 15.2 T0)", () => {
+    const from = gameSrc.lastIndexOf("private ", gameSrc.indexOf("cardBlocked(m, "));
+    const fn = gameSrc.slice(from, gameSrc.indexOf("\n  }", from));
+    expect(fn).toContain("const m = this.hudModel;");
+    expect(fn).toMatch(/c\.update\(world, cardBlocked\(m, bannerShowing\(m, .*\), this\.frameCtx\.menuOpen, this\.frameCtx\.shopOpen\), this\.time\.now\);/);
+  });
+
   it("HudScene feeds it every press, move, lift and blur, and hands a tap to the game", () => {
     const between = (a: string, b: string) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
     expect(between("const down = (p: Phaser.Input.Pointer)", "const move = ")).toMatch(/this\.cardTap\.down\(p\.id, p\.x, p\.y, this\.time\.now, \{ card: onCard, primary: p\.button === LEFT_BUTTON, button: this\.buttons\.hit\(.*\), panelOpen: this\.model\.buildPanelOpen \|\| this\.shownBarMode === BAR_OPEN \}\)/);

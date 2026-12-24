@@ -54,7 +54,7 @@ export class CastCue {
     if (type === null || (this.type !== null && (this.type !== type || this.wave !== wave))) this.type = null;
     if (this.type !== null) {
       if (!blocked) this.ageMs += dt;
-      if (this.ageMs >= CARD_END_MS || (blocked && this.ageMs > CARD_IN_MS + CARD_HOLD_MS)) this.type = null; // on its way out already: it doesn't come back after the banner
+      if (this.ageMs >= CARD_END_MS || (blocked && this.ageMs >= CARD_IN_MS + CARD_HOLD_MS)) this.type = null; // on its way out already: it doesn't come back after the banner
     } else if (type !== null && CAST_CARD_TEXT[type] && this.announcedWave !== wave && !blocked && nowMs - this.phaseSinceMs >= CARD_WAIT_MS) {
       this.type = type;
       this.wave = wave;
