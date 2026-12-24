@@ -13,6 +13,7 @@ import {
   hordeFrameBytes,
   loadBalance,
   packTypeState,
+  typeOfTypeState,
   writeHordeHeader,
   writeHordeRecord,
   zombieNetId,
@@ -81,7 +82,7 @@ describe("HordeBuffer", () => {
       expect(x - prev).toBeCloseTo(step / 3, 3); // 0.0667 m per frame, within 1 mm
       prev = x;
     }
-    expect((out.typeState[0] as number) & 0x0f).toBe(runner);
+    expect(typeOfTypeState(out.typeState[0] as number)).toBe(runner);
   });
 
   it("lerps a zombie at t = 0.5; heading from A before the half, from B after", () => {

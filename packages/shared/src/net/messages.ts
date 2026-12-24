@@ -190,7 +190,8 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // (B5). Story 11.7: 7 = Random city (`cityVersion` in the join, `lobby.city`, the city fields of `RunState`).
 // Stories 14.1 to 14.4: 8 = the wave twists, the difficulty (`lobby.difficulty`), and the Screamer and Riot zombie (types 6 / 7,
 // the "sped up" bit, state 7, events 140–142).
-export const NET_PROTOCOL_VERSION = 8;
+// Story 15.1: 9 = the horde record's typeState is a u16 (32 types, 32 states), and the run's cast (`cast` in `RunState`).
+export const NET_PROTOCOL_VERSION = 9;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →

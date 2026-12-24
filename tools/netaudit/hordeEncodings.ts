@@ -4,10 +4,10 @@
  * with 4 survivors walking circles round the map centre (pessimistic: the horde never settles),
  * 150 zombies of the late-wave mix (god mode), and for player p0's view measures per tick:
  *
- *  A  today:       the real HordeEncoder frame (6 + 8 B per zombie in view + margin), 20 Hz.
+ *  A  today:       the real HordeEncoder full frame (7 + 9 B per zombie since Story 15.1; 6 + 8 B at the audit in view + margin), 20 Hz.
  *  B  delta:       vs the previous frame sent to this client (safe on TCP: it always arrived):
- *                  new-in-view = 8 B full record; changed = 1 B slot + 1 B mask + 2 B (int8 cm dx, dy)
- *                  or 4 B (absolute) + 1 B heading if changed + 1 B type/state if changed; unchanged = 0 B;
+ *                  new-in-view = a full record; changed = 1 B slot + 1 B mask + 2 B (int8 cm dx, dy)
+ *                  or 4 B (absolute) + 1 B heading if changed + 2 B type/state if changed (1 B before Story 15.1); unchanged = 0 B;
  *                  left view or died = 1 B slot. Header 6 B + 2 B counts.
  *  C  delta, no heading: like B, but the client derives heading from movement (no heading bytes).
  *  D  delta + far at 10 Hz: like C, but zombies > NEAR_M from the viewer update every 2nd tick.
@@ -21,6 +21,7 @@
  */
 import {
   DOWNTOWN_MAP,
+  HORDE_RECORD_BYTES,
   POS_SCALE,
   ZOMBIE_TYPES,
   loadBalance,
@@ -121,7 +122,7 @@ function deltaCost(prev: Map<number, Rec>, cur: Map<number, Rec>, withHeading: b
   for (const [id, r] of cur) {
     const p = prev.get(id);
     if (!p) {
-      bytes += 8;
+      bytes += HORDE_RECORD_BYTES;
       prev.set(id, { ...r });
       continue;
     }
@@ -132,7 +133,7 @@ function deltaCost(prev: Map<number, Rec>, cur: Map<number, Rec>, withHeading: b
     const hChg = withHeading && r.h !== p.h;
     const tChg = r.ts !== p.ts;
     if (!moved && !hChg && !tChg) continue;
-    bytes += 2 + (moved ? (Math.abs(dx) <= 127 && Math.abs(dy) <= 127 ? 2 : 4) : 0) + (hChg ? 1 : 0) + (tChg ? 1 : 0);
+    bytes += 2 + (moved ? (Math.abs(dx) <= 127 && Math.abs(dy) <= 127 ? 2 : 4) : 0) + (hChg ? 1 : 0) + (tChg ? 2 : 0);
     p.x = r.x;
     p.y = r.y;
     p.h = r.h;
@@ -234,7 +235,7 @@ process.stdout.write(
         C: Math.round((100 * (totals.C - 8 * frames)) / totals.inView) / 100,
         D: Math.round((100 * (totals.D - 8 * frames)) / totals.inView) / 100,
       },
-      worstCase150InView: { A_KBps: Math.round(((7 + 8 * 150) * 20 * 10) / 1024) / 10 },
+      worstCase150InView: { A_KBps: Math.round(((7 + HORDE_RECORD_BYTES * 150) * 20 * 10) / 1024) / 10 },
     },
     null,
     1,

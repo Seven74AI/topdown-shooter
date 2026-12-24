@@ -2,7 +2,7 @@ import type { ViewRect } from "./shriekCue";
 
 /**
  * Story 5.6: when a Spitter's windup gurgle plays (AC 6, F1). Every windup the local player can see
- * cues once, on the frame its state turns WINDUP (the horde stream's nibble online, the pool solo),
+ * cues once, on the frame its state turns WINDUP (the horde stream's record online, the pool solo),
  * panned by its screen position like the Runner shriek. Many Spitters winding up together share a
  * short quiet window (`minIntervalS`) so a crowd doesn't stack gurgles. Pure, no allocation.
  */

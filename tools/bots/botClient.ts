@@ -151,12 +151,12 @@ const INPUT_INTERVAL_MS = TICK_DT_S * 1000;
 const SEND_ACK = process.env.BOTS_NO_ACK !== "1";
 
 /** The newest horde frame, decoded into preallocated arrays. */
-class HordeView implements HordeSink {
+export class HordeView implements HordeSink {
   readonly xs = new Float32Array(HORDE_MAX_RECORDS);
   readonly ys = new Float32Array(HORDE_MAX_RECORDS);
   /** Stories 14.3 / 14.4: the shields' facing, and who warns. */
   readonly headings = new Uint8Array(HORDE_MAX_RECORDS);
-  readonly typeStates = new Uint8Array(HORDE_MAX_RECORDS);
+  readonly typeStates = new Uint16Array(HORDE_MAX_RECORDS);
   count = 0;
   frames = 0;
   recordsSum = 0;

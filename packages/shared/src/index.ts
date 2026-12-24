@@ -234,7 +234,6 @@ export {
   stateOfTypeState,
   burningOfTypeState,
   wireState,
-  BURNING_STATE_BIT,
   MAX_WIRE_ZOMBIE_STATE,
   MAX_WIRE_ZOMBIE_TYPE,
   boostedOfTypeState,

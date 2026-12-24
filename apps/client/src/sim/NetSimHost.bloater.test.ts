@@ -9,7 +9,7 @@ import { BloaterFx } from "../render/bloaterFx";
  * Story 5.8 (AC 13, brief line 14): `bloater.swell_started` and `bloater.burst` reach the client
  * decoded and aged; the cosmetic cloud comes from the burst event only (no cloud state on the wire)
  * and lives `gasS`; a hidden tab that slept across a burst (or a build start) wakes with no ghost
- * cloud. The swell is also the zombie's streamed state (the horde nibble: SWELL = 5 fits beside
+ * cloud. The swell is also the zombie's streamed state (the horde record: SWELL = 5 fits beside
  * the type index, under 5.4's burning bit).
  */
 const balance = loadBalance();
@@ -79,7 +79,7 @@ describe("NetSimHost: Bloater swell and burst (Story 5.8)", () => {
     expect(fx.cloudCount).toBe(0);
   });
 
-  it("SWELL rides the horde stream's state nibble next to every type (≤ 7: 5.4's burning bit stays free)", () => {
+  it("SWELL rides the horde stream's state bits next to every type", () => {
     expect(ZOMBIE_STATE.SWELL).toBeLessThanOrEqual(7);
     for (let t = 0; t < ZOMBIE_TYPES.length; t++) expect(stateOfTypeState(packTypeState(t, ZOMBIE_STATE.SWELL))).toBe(ZOMBIE_STATE.SWELL);
   });

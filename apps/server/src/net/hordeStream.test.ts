@@ -143,7 +143,7 @@ describe("Story 8.10: the delta horde stream", () => {
         const f = phone.frames.at(-1) as Uint8Array;
         if (f[4] === HORDE_KIND_DELTA) seen.deltas++;
         const truth = truthOf(enc, world, me.x, me.y);
-        expect(f.length).toBeLessThanOrEqual(7 + 8 * truth.size); // a delta is never bigger than its keyframe (the throttle's pool, T6)
+        expect(f.length).toBeLessThanOrEqual(7 + 9 * truth.size); // a delta is never bigger than its keyframe (the throttle's pool, T6)
         expect([...phone.last.keys()].sort()).toEqual([...truth.keys()].sort()); // F1: every zombie in view (+ rushers) is there
         for (const [id, want] of truth) {
           const got = phone.last.get(id) as Rec;
@@ -180,12 +180,12 @@ describe("Story 8.10: the delta horde stream", () => {
     for (const p of phones) {
       for (const f of p.frames) {
         if (f[4] !== HORDE_KIND_DELTA) continue;
-        let o = 9 + 8 * (f[6] as number);
+        let o = 9 + 9 * (f[6] as number);
         for (let i = 0; i < (f[7] as number); i++) {
           const m = f[o + 1] as number;
           if ((m & HORDE_CHG_HEADING) !== 0) seen.headingSent++;
           if ((m & (HORDE_CHG_POS_TINY | HORDE_CHG_POS_SMALL | HORDE_CHG_POS_FULL)) !== 0) seen.moves++;
-          o += 2 + ((m & HORDE_CHG_POS_TINY) !== 0 ? 1 : 0) + ((m & HORDE_CHG_POS_SMALL) !== 0 ? 2 : 0) + ((m & HORDE_CHG_POS_FULL) !== 0 ? 4 : 0) + ((m & HORDE_CHG_HEADING) !== 0 ? 1 : 0) + ((m & 0x08) !== 0 ? 1 : 0);
+          o += 2 + ((m & HORDE_CHG_POS_TINY) !== 0 ? 1 : 0) + ((m & HORDE_CHG_POS_SMALL) !== 0 ? 2 : 0) + ((m & HORDE_CHG_POS_FULL) !== 0 ? 4 : 0) + ((m & HORDE_CHG_HEADING) !== 0 ? 1 : 0) + ((m & 0x08) !== 0 ? 2 : 0);
         }
       }
       expect(p.stream.decodeErrors + p.stream.brokenChain).toBe(0);
@@ -452,6 +452,6 @@ describe("Story 8.10: the delta horde stream", () => {
   });
 
   it("brief 7: the frame never exceeds the throttle's pooled buffer (a keyframe of 256)", () => {
-    expect(HORDE_MAX_FRAME_BYTES).toBe(7 + 8 * 256);
+    expect(HORDE_MAX_FRAME_BYTES).toBe(7 + 9 * 256);
   });
 });
