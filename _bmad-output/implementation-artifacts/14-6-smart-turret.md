@@ -13,7 +13,7 @@ As a player, I want to upgrade a turret so that it picks its targets well, so th
 From `epics.md` › Story 14.6 (agreed by the designer):
 
 1. A placed Auto-turret can be upgraded for $350 more ($600 in total), from the start of every run, without a Supplies unlock.
-2. The Smart turret has 3 damage, 5 shots per second and 300 HP as today; range 10 m instead of 8 m.
+2. The Smart turret has 7 damage per bullet instead of 3 (decided after the bench), 5 shots per second and 300 HP as today; range 10 m instead of 8 m.
 3. It shoots, in this order: a Screamer that is warning, Spitters, whoever attacks a player or the turret itself, the nearest zombie.
 4. It skips a Riot zombie whose raised shield would stop the bullet, unless there is nothing else to shoot.
 5. The basic Auto-turret keeps shooting the nearest zombie, shield or not.
@@ -22,6 +22,14 @@ From `epics.md` › Story 14.6 (agreed by the designer):
 ## Numbers agreed (designer, 2026-12-24)
 
 Those in the acceptance criteria. All in `config/balance/buildings.json › types.smart_turret` (schema: `balanceSchema.ts › turret.smart`; the price must be the basic turret's plus the upgrade).
+
+Accepted the same day:
+
+| What | Value |
+| --- | --- |
+| Upgrade | back to full health, only the owner, only in a build phase (the barricades' rules) |
+| Repair | half the price of the whole turret: $300 (basic: $125), whatever the damage |
+| Sell | $600 back in the same build phase, $300 later |
 
 ## Choices the designer has not seen
 
@@ -33,9 +41,6 @@ Those in the acceptance criteria. All in `config/balance/buildings.json › type
 | The Behemoth | an ordinary "nearest" target, as for the basic turret; it goes before a raised shield |
 | In the way | another zombie or shield between turret and target can still stop the bullet (today's line of sight: only walls and solid things count) |
 | Dark, fog, power cut | no effect, as for the basic turret |
-| Upgrade | back to full health, only the owner, only in a build phase (the barricades' rules) |
-| Repair | half the price of the whole turret: $300 (basic: $125), whatever the damage |
-| Sell | $600 back in the same build phase, $300 later |
 | Bots | upgrade a turret when they have the $350; they never save up for it |
 | Words | panel: "→ Smart turret · 10 m range, picks targets" (two lines at 568 px); hub line of the Auto-turret: "Shoots the nearest zombie; can be upgraded" |
 | Until the art lands | today's turret with a blue head |
@@ -72,7 +77,7 @@ A target is "chosen" when the first shot at it leaves; a target lost and found a
 
 ## Measured
 
-Same money, waves 4 to 9, Downtown, 2 god-mode bots that buy everything but turrets, turrets on fixed spots with full health every wave, the $100 change not spent. Mean per run of 20 seeds (24 run; 4 left out because a bot run got stuck in one of the variants).
+**At the first 3 damage.** Same money, waves 4 to 9, Downtown, 2 god-mode bots that buy everything but turrets, turrets on fixed spots with full health every wave, the $100 change not spent. Mean per run of 20 seeds (24 run; 4 left out because a bot run got stuck in one of the variants).
 
 | Per run | 1 Smart ($600) | 2 basic ($500) | none |
 | --- | --- | --- | --- |
@@ -83,9 +88,9 @@ Same money, waves 4 to 9, Downtown, 2 god-mode bots that buy everything but turr
 | Screamers killed by turrets while warning | 0.7 | 0.6 | 0 |
 | Screams that went off | 17.2 | 16.5 | 19.4 |
 
-**It hardly ever stops a scream alone.** A Screamer has 40 HP and warns for 1.5 s; one turret does at most 24 damage in that time. On top, only about a fifth of the warnings were in its range and line of sight (49 of 224). It helps only when the Screamer is already hurt, or with a second turret or a player.
+**At 3 damage it hardly ever stops a scream alone.** A Screamer has 40 HP and warns for 1.5 s; one turret does at most 24 damage in that time. On top, only about a fifth of the warnings were in its range and line of sight (49 of 224). It helps only when the Screamer is already hurt, or with a second turret or a player.
 
-**Other damages, not switched on** (`tools/sims/smartTurret.ts`, with 14.3's newer bots, 24 seeds). Alone against a full-health Screamer at 4 / 7 / 9.5 m, kills in time out of 80: damage 5: 32 / 0 / 0, damage 6: 80 / 64 / 48, damage 7: 80 / 80 / 80. At 9.9 m and more none does: the hits push it out of range. Turret kills per god-mode run: 198 at damage 3, 265 at 5, 294 at 6, 312 at 7, two basic ones 273. Waves cleared without god mode (2 / 4 bots): 5.6 / 6.9 at 3, 7.1 / 7.8 at 6, 7.2 / 7.9 at 7, two basic ones 6.5 / 7.8, none 4.5 / 5.8. Proposed to the designer: 7.
+**Other damages** (`tools/sims/smartTurret.ts`, with 14.3's newer bots, 24 seeds). Alone against a full-health Screamer at 4 / 7 / 9.5 m, kills in time out of 80: damage 5: 32 / 0 / 0, damage 6: 80 / 64 / 48, damage 7: 80 / 80 / 80. At 9.9 m and more none does: the hits push it out of range. Turret kills per god-mode run: 198 at damage 3, 265 at 5, 294 at 6, 312 at 7, two basic ones 273. Waves cleared without god mode (2 / 4 bots): 5.6 / 6.9 at 3, 7.1 / 7.8 at 6, 7.2 / 7.9 at 7, two basic ones 6.5 / 7.8, none 4.5 / 5.8. The designer chose 7. Even then most warnings still end in a scream (12.6 of 16.6 per run), because most are out of its range or sight: the game's words promise nothing about screams.
 
 Cost of all buildings per tick, 150 zombies (mean / 99th percentile, load 1.6 on 4 cores): 24 basic 0.022 / 0.094 ms, 24 smart 0.051 / 0.28 ms; 6 smart 0.016 / 0.07 ms. No objects made per tick beyond each shot's event; a Smart turret allocates less than a basic one.
 
@@ -101,7 +106,7 @@ Independent review of `599d485` (2026-12-24): approved, no high or medium, 5 low
 
 ## Open
 
-- Designer: the choices above, and whether it should be able to stop a scream alone.
+- Designer: the choices above.
 - Not checked: a phone, a real online game in a browser, how it feels.
 
 ## Dev Agent Record

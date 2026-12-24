@@ -283,4 +283,4 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 14.6: re-pinned (was 3968162250) only because `buildings.json` and `bots.json` (the Smart turret) change
  * `balance.version` (checked: with the old version string 3968162250 comes back); the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 674311940;
+const GOLDEN_DIGEST = 765060882;

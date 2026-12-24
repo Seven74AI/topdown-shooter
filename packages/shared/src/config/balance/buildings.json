@@ -134,7 +134,7 @@
       "turret": {
         "rangeM": 10,
         "rateHz": 5,
-        "damage": 3,
+        "damage": 7,
         "projectileSpeedMps": 40,
         "projectileRangeM": 11,
         "muzzleM": 0.5,
