@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ZOMBIE_TYPES, type World } from "@topdown/shared";
 
 /** What the bake has ready, and how often the names are asked for. */
-const bake = vi.hoisted(() => ({ loop: true, acts: true, names: 0 }));
+const bake = vi.hoisted(() => ({ loop: true, acts: true, names: 0, sheet: false }));
 vi.mock("../render/city/charactersAtlas", () => ({
   needSheet: () => undefined,
   loopReady: () => bake.loop,
@@ -18,13 +18,14 @@ import gameSrc from "./GameScene.ts?raw";
 import src from "./HudScene.ts?raw";
 import { layoutHpBar, reportHpGearBelow, reportHpPlateWidth } from "./hudTopLayout";
 
+const textures = { exists: (k: string) => !k.startsWith("sheet_") || bake.sheet };
 /** A Phaser object that takes every call and remembers what these tests read. */
 interface Fake {
   visible: boolean;
   frameKey: string;
 }
 function fake(made: Fake[]): Fake {
-  const o = { visible: false, frameKey: "", width: 170, frame: { width: 100 }, getTextMetrics: () => ({ ascent: 10 }) } as unknown as Fake & Record<string, unknown>;
+  const o = { visible: false, frameKey: "", width: 170, frame: { width: 100 }, scene: { textures }, getTextMetrics: () => ({ ascent: 10 }) } as unknown as Fake & Record<string, unknown>;
   const p: Fake = new Proxy(o, {
     get: (t, key: string) => {
       if (key in t) return t[key];
@@ -41,14 +42,14 @@ function fake(made: Fake[]): Fake {
 function newCard(): { card: NewZombieCard; made: Fake[]; zombie: () => string } {
   const made: Fake[] = [];
   const make = () => fake(made);
-  const scene = { add: { image: make, graphics: make }, textures: { exists: () => true } } as unknown as Phaser.Scene;
+  const scene = { add: { image: make, graphics: make }, textures } as unknown as Phaser.Scene;
   const card = new NewZombieCard(scene, make as unknown as () => Phaser.GameObjects.Text);
   return { card, made, zombie: () => made.filter((f) => f.visible && f.frameKey !== "").map((f) => f.frameKey)[0] ?? "" };
 }
 const none = { left: 0, top: 0, right: 0, bottom: 0 };
 const model = (cardAgeMs: number, cardType: "screamer" | "riot" | "" = "screamer") => ({ cardType, cardWave: 4, cardAgeMs, statusText: "" });
 
-beforeEach(() => Object.assign(bake, { loop: true, acts: true, names: 0 }));
+beforeEach(() => Object.assign(bake, { loop: true, acts: true, names: 0, sheet: false }));
 afterEach(() => {
   reportHpGearBelow(false);
   reportHpPlateWidth(0);
@@ -104,6 +105,11 @@ describe("Story 15.1: the card on the HUD", () => {
     bake.loop = false;
     card.draw(model(3700), 1, 844, none);
     expect(zombie()).toBe("");
+    bake.sheet = true; // Story 15.2: its sheet is there with the plain standing picture: that one, still, until the walk is baked
+    for (const t of [0, 900, 3700]) {
+      card.draw(model(t), 1, 844, none);
+      expect(zombie()).toBe("screamer_walk0");
+    }
     bake.loop = true;
     card.draw(model(3700), 1, 844, none);
     expect(zombie()).toMatch(/^screamer_walk/);

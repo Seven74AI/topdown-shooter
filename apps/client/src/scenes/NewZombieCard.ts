@@ -215,18 +215,22 @@ export class NewZombieCard {
     t.setPosition(x, y - t.getTextMetrics().ascent).setAlpha(a);
   }
 
-  /** The first look's picture `ageMs` in, walking down the screen, cut at the window. An act picture that still bakes: the walk goes on. */
+  /**
+   * The first look's picture `ageMs` in, walking down the screen, cut at the window. An act picture that still bakes: the walk
+   * goes on. The walk itself still bakes (a run resumed just before the zombie's first wave): it stands, as in the street.
+   */
   private picture(ageMs: number, k: number): void {
     const p = this.pics;
     if (!p) return;
-    if (!loopReady(p.type, 0)) {
-      needSheet(p.sheet);
+    const walks = loopReady(p.type, 0);
+    if (!walks) needSheet(p.sheet);
+    if (!walks && !this.zombie.scene.textures.exists(p.sheet)) {
       this.zombie.setVisible(false);
       this.shadow.setVisible(false);
       this.shownPic = -2;
       return;
     }
-    let f = cardFrame(p.type, ageMs);
+    let f = walks ? cardFrame(p.type, ageMs) : 0;
     let act = f >= CARD_WALK_FRAMES ? p.acts[f - CARD_WALK_FRAMES] : undefined;
     if (f >= CARD_WALK_FRAMES && !(act && charReady(act.frame))) {
       act = undefined;

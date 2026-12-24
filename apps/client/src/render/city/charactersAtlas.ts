@@ -33,7 +33,8 @@ import type { ResolvedLook } from "./survivorLook";
 import type { PoseBakeGroup, PoseBaked } from "./survivorPoseBake";
 
 export * from "./charactersFrames";
-export { BODY_SHEET } from "./newZombieFrames";
+import { BODY_SHEET } from "./newZombieFrames";
+export { BODY_SHEET };
 
 /**
  * Story 9.13 (AC 3, B1, B10): the characters' relit pictures, baked at load in a Web Worker (`charactersBakeWorker.ts`,
@@ -703,10 +704,12 @@ export function setCharBakeForTests(b: CharBake | null): void {
 
 let castMask = 0;
 let castFirst = 0;
-/** The frames of cast type `type` that aren't relit yet: each look's plain first picture, then the walks, then the rest. */
+/** The frames of cast type `type` that aren't relit yet: each look's plain first picture, then the first look (the card's), then the rest. */
 function castFrames(type: NewZombieType): { readonly frame: string; readonly plain: boolean }[] {
   const mine = charArts().filter((a) => a.cast === type && kept.get(a.frame)?.plain !== false);
-  return [...mine.filter((a) => a.plainFirst && !kept.has(a.frame)).map((a) => ({ frame: a.frame, plain: true })), ...mine.map((a) => ({ frame: a.frame, plain: false }))];
+  const card = `_${type}_a_`;
+  const relit = [...mine.filter((a) => a.frame.includes(card)), ...mine.filter((a) => !a.frame.includes(card))];
+  return [...mine.filter((a) => a.plainFirst && !kept.has(a.frame)).map((a) => ({ frame: a.frame, plain: true })), ...relit.map((a) => ({ frame: a.frame, plain: false }))];
 }
 /**
  * Story 15.2: this run has the cast zombies of `mask` (bit = `ZOMBIE_TYPES` index); `coming`: the one whose card is due
@@ -959,8 +962,9 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
           // the start: the plain frame copied from atlas_characters (the walk loop's first picture: today's design until B10's plain new design lands)
           const af = atlasTex.get(atlasName);
           g.drawImage(plainSrc, af.cutX, af.cutY, af.cutWidth, af.cutHeight, f.x, f.y, f.w, f.h);
-        } else if (!first && (a.primary || a.plainFirst)) {
-          // a graphics restore before the picture landed: drawn plain (rare)
+        } else if ((!first && (a.primary || a.plainFirst)) || key === BODY_SHEET) {
+          // a graphics restore before the picture landed: drawn plain (rare). Story 15.2: the two bodies lie in view from the
+          // first frame on and aren't in the atlas: drawn plain at once
           const c = drawCentred(makeCanvas, f.w, a.pxPerR ?? CHAR_PX_PER_R, a.draw);
           g.drawImage(c, f.x, f.y);
           c.width = 0;
