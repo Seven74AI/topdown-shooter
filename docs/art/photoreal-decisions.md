@@ -434,3 +434,7 @@ Action plan of the five props (`docs/art/14-5/plan.html`), same day: "Ok B". All
 ## Screamer in the Fog twist (2026-12-24)
 
 Fog shows 7 m, the Screamer starts its warning at 10 m. Designer: "B" = keep 10 m in fog: it may warn and scream unseen, on purpose. Reviewers: not a bug.
+
+## Turrets and Downtown objectives (2026-12-24)
+
+Basic Auto-turret: "yes redraw the basic turret too, I'll pick" = looks to be proposed (Story 14.6), nothing picked yet. Side objectives on the Downtown map: "A" = the 4 m ring may overlap sidewalks and parked cars, so that nearly every run gets an objective; the prop itself still never blocks a street.
