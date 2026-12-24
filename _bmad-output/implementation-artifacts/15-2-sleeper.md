@@ -1,6 +1,6 @@
 # Story 15.2: Sleeper
 
-Status: in-progress
+Status: review
 
 **Gate open (2026-12-24):** 15.1 is on master (`ef15b950`). This story was written against Epic 14 before that: re-read every file it names first and correct it where the code moved.
 
@@ -51,7 +51,7 @@ A Runner covers 4 m/s and a survivor 4.5 m/s: in the 1 s it takes to stand, a pl
 
 ### T1 Bodies: new `packages/shared/src/bodies/` (state, placement)
 
-- State: 12 places (x, y, rotation, look) and one u16 mask "a body lies here". Places come from the map and the run's seed (`createRng(streamSeed(seed, "bodies"))`, no other stream moves), so no client needs them sent: **only the mask is synced** (one field, in the nested `cast` record of `RunState`, 61 of 63 fields used).
+- State: 12 places (x, y, rotation, look) and one u16 mask "a body lies here". Places come from the map and the run's seed (`createRng(streamSeed(seed, "bodies"))`, no other stream moves), so no client needs them sent: **only the mask is synced** (one field, in the nested `cast` record of `RunState`; corrected: 62 of 63 fields are used since 15.1).
 - A place: street or sidewalk, clear of walls, cars and **everything a later decay stage puts there** (rubble, police line, cars, fires), 2 m from spawn points, 5 m from each other, reachable on the nav grid. `objectives/placement.ts` shows how later stages are read. Runs once; must find 12 on Downtown, the Ruins and 200 random cities, or fewer without failing (log it).
 - A body under a player building or a side objective can't be a Sleeper; it stays drawn under it.
 - When a Sleeper gets up its place empties. At the start of each build phase, an empty place is filled again only if every player is farther than half the view plus 2 m on either axis (`VIEW_WIDTH_M`, `VIEW_HEIGHT_M`). A Sleeper killed where it lay stays as a body.
@@ -130,4 +130,185 @@ Nothing. The 40 HP while lying and the 2 s are approved ("Ok"). Known limit: a p
 
 ## Dev Agent Record
 
-(empty)
+### Notes
+
+- **T0** (`7a88833`): the card's `>=`, the `GameScene` source check, the outdated comment.
+- **T1** (`18fce17`): `bodies/` (state, placement). `RunState` had 62 fields, not 61. Protocol 9 → 10, save version 6 → 7.
+- **T2, T3** (`cead549`): `zombies/sleeper.ts`. The wake check is Epic 14's own, moved to `playerNear.ts` and shared.
+- **T4:** page and game are the same to the pixel, every picture of both looks (`sleeperArt.raster.test.ts`). A lying Sleeper and a body are **one** picture object (`BodiesView`); `ZombieView` takes over when it gets up, from the same pixel.
+- **T5:** both sounds from `recipes.py › PICKS`. Levels: about 3 dB lower than the page's relation to the other sounds, so the wake-up is as loud as the Screamer's scream and not louder.
+- **T6:** sync, save, dev switches, bots. No new net event kinds (160 to 164 stay free).
+
+### Changed against the plan
+
+- **What is sent is not the sim's mask.** The sim's mask drops a place on the tick a Sleeper lies down, as planned; sent as it is, that would show a client which bodies are Sleepers. `bodiesSeen` (mask plus lying ones) goes out, and changes only when one gets up.
+- **Resumed run's card.** Baking the coming type first was not enough: the picture came 5.2 s into a 6 s card (this container). Now the card's own look goes first, and until its walk is baked the zombie stands still in the window: 0.1 s. This also covers the Screamer and the Riot zombie.
+- **The two bodies are drawn plain at once**, then relit by the bake; otherwise the streets were empty for the first seconds.
+- **Memory:** the pool holds three types today, so a run has all three. The rule starts to save when 15.3 adds a fourth.
+
+### Tests changed, and why
+
+- `carCorner` digest: the balance version string and the ninth type are the only cause.
+- `objective*.test.ts`, `behemoth.test.ts`: these start a wave and hold its spawns; Sleepers lie down at the start anyway, got up and attacked. With no cast all 12 failures pass again.
+- `spitBandwidth.test.ts`: its seed now draws a Sleeper. With master's cast the numbers are master's exactly (43 spits, 106.5 B/s).
+- `syncState.test.ts` (2): the bodies' mask is sent once, on the first tick, which those tests took as idle. `difficulty.test.ts`: the wave's Sleepers are alive, not queued.
+
+### Measured
+
+| | Before (`696e5223`) | After |
+| --- | --- | --- |
+| Characters, cast Screamer + Riot: textures / kept copies | 35.3 / 15.1 MB | 35.7 / 15.4 MB |
+| The same with the Sleeper too | | 41.6 / 20.2 MB |
+| Cast Riot only | | 33.5 / 13.9 MB |
+| `?stress=150`, software drawing, 12 bodies in the map | 38.7 to 40.0 FPS, 2.8 to 2.9 ms script | 34.5 to 37.9 FPS, 2.8 to 3.4 ms script |
+
+With the bodies hidden the new build gave 38.6 and 39.9 FPS: they cost about 1 to 2 FPS here, where the processor draws every pixel.
+
+Bots, seeds 1 to 8, not retuned (8 runs a size is a small sample):
+
+| Bots | Waves cleared | Downs per run | Lost per run | Extracted |
+| --- | --- | --- | --- | --- |
+| 1 | 4.5 → 5.1 | 1.0 → 1.0 | 0.0 → 0.0 | 0 → 0 |
+| 2 | 7.0 → 8.0 | 3.6 → 3.0 | 0.1 → 0.3 | 0 → 0 |
+| 4 | 9.1 → 9.3 | 9.0 → 10.8 | 0.9 → 0.8 | 1 → 2 |
+
+A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 instead of the Screamer. **Bots say little about the Sleeper itself:** they hold one place, so nearly all Sleepers got up as the wave's last ones, and none bit a bot in 9 runs. In `sleeperRunSim.test.ts` one bot therefore walks up to one each wave.
+
+### Checks
+
+- Browser (Chromium, phone emulation), 844 x 390 and 568 x 320, solo: stage 1, stage 5, blackout, twitch, a real shot over a body and over a Sleeper, getting up, the print, the card. Online: two players and a late joiner (same 12 places, same cast), a run saved and resumed (same places, picture on the card). Stills: `docs/art/15-2-sleeper/`.
+- **Not checked:** a real phone or GPU; the sounds by ear in the game; in a browser: an app switch, a wake-up seen online, endless and the vote's bake (unit tests only), the other cities.
+
+### File List
+
+- `apps/client/src/audio/animationSoundHooks.test.ts`
+- `apps/client/src/audio/animationSoundHooks.ts`
+- `apps/client/src/audio/clips/clips.json`
+- `apps/client/src/audio/clips/z_sleeper_rise.mp3` (new)
+- `apps/client/src/audio/clips/z_sleeper_twitch.mp3` (new)
+- `apps/client/src/audio/epic14Sounds.ts`
+- `apps/client/src/audio/placeholderSfx.ts`
+- `apps/client/src/audio/recordedSfx.test.ts`
+- `apps/client/src/audio/recordedSfx.ts`
+- `apps/client/src/feedback/catalog.ts`
+- `apps/client/src/net/cosmeticProjectiles.ts`
+- `apps/client/src/net/fakeRoom.ts`
+- `apps/client/src/net/mirrorEvent.ts`
+- `apps/client/src/net/mirrorTwist.test.ts`
+- `apps/client/src/render/BodiesView.ts` (new)
+- `apps/client/src/render/BossView.ts`
+- `apps/client/src/render/FxView.ts`
+- `apps/client/src/render/ProjectileView.ts`
+- `apps/client/src/render/TurretView.ts`
+- `apps/client/src/render/ZombieView.ts`
+- `apps/client/src/render/charAnim.ts`
+- `apps/client/src/render/city/bodyKit.ts` (new)
+- `apps/client/src/render/city/charactersAtlas.ts`
+- `apps/client/src/render/city/charactersBake.raster.test.ts`
+- `apps/client/src/render/city/charactersBakeWorker.ts`
+- `apps/client/src/render/city/charactersFrames.ts`
+- `apps/client/src/render/city/newZombieFrames.ts`
+- `apps/client/src/render/city/newZombieKit.ts`
+- `apps/client/src/render/city/sleeperArt.raster.test.ts` (new)
+- `apps/client/src/render/city/sleeperArt.ts` (new)
+- `apps/client/src/render/city/spriteArt.ts`
+- `apps/client/src/render/city/spriteAtlas.ts`
+- `apps/client/src/render/city/streetProps.json`
+- `apps/client/src/render/city/zombieAnimArt.raster.test.ts`
+- `apps/client/src/render/city/zombieAnimArt.ts`
+- `apps/client/src/render/city/zombieAnimFrames.ts`
+- `apps/client/src/render/darkness/fakeScene.testkit.ts`
+- `apps/client/src/render/fx/atlas/fire.json`
+- `apps/client/src/render/fx/atlas/matter.json`
+- `apps/client/src/render/fx/atlas/molotov.json`
+- `apps/client/src/render/gunfireViews.test.ts`
+- `apps/client/src/render/meleeFx.ts`
+- `apps/client/src/render/newZombiePlan.ts`
+- `apps/client/src/render/newZombiePoses.ts`
+- `apps/client/src/render/sleeperViews.test.ts` (new)
+- `apps/client/src/render/statusModel.ts`
+- `apps/client/src/render/zombieAnimPlan.ts`
+- `apps/client/src/render/zombieDeath.test.ts`
+- `apps/client/src/render/zombieGore.test.ts`
+- `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/scenes/NewZombieCard.test.ts`
+- `apps/client/src/scenes/NewZombieCard.ts`
+- `apps/client/src/scenes/castCue.test.ts`
+- `apps/client/src/scenes/castCue.ts`
+- `apps/server/src/net/hordeEncoder.ts`
+- `apps/server/src/rooms/RunRoom.cast.test.ts`
+- `apps/server/src/rooms/schema/RunState.ts`
+- `apps/server/src/rooms/schema/syncState.test.ts`
+- `apps/server/src/rooms/schema/syncState.ts`
+- `apps/server/src/run/spitBandwidth.test.ts`
+- `docs/art/15-2-sleeper/game/measure.mjs` (new)
+- `docs/art/15-2-sleeper/game/shoot-online.mjs` (new)
+- `docs/art/15-2-sleeper/game/shoot-solo.mjs` (new)
+- `docs/audio/audio-spec.md`
+- `docs/native/protocol-log.md`
+- `packages/shared/src/bodies/bodies.test.ts` (new)
+- `packages/shared/src/bodies/bodies.ts` (new)
+- `packages/shared/src/bodies/placement.ts` (new)
+- `packages/shared/src/boss/behemoth.test.ts`
+- `packages/shared/src/boss/bossDamage.ts`
+- `packages/shared/src/bots/botPolicy.ts`
+- `packages/shared/src/buildings/bearTrap.ts`
+- `packages/shared/src/buildings/buildings.ts`
+- `packages/shared/src/buildings/mine.ts`
+- `packages/shared/src/buildings/smartTurretRunSim.test.ts`
+- `packages/shared/src/buildings/trap.ts`
+- `packages/shared/src/buildings/turretGolden.test.ts`
+- `packages/shared/src/combat/consumables.ts`
+- `packages/shared/src/combat/explosion.ts`
+- `packages/shared/src/combat/firing.ts`
+- `packages/shared/src/combat/flame.ts`
+- `packages/shared/src/combat/heavyMelee.test.ts`
+- `packages/shared/src/combat/melee.ts`
+- `packages/shared/src/combat/rewind.ts`
+- `packages/shared/src/config/balance.test.ts`
+- `packages/shared/src/config/balance/waves.json`
+- `packages/shared/src/config/balance/zombies.json`
+- `packages/shared/src/config/balanceSchema.ts`
+- `packages/shared/src/core/world.ts`
+- `packages/shared/src/core/worldSnapshot.ts`
+- `packages/shared/src/decay/decaySystem.ts`
+- `packages/shared/src/decay/fire.ts`
+- `packages/shared/src/events/carAlarm.ts`
+- `packages/shared/src/index.ts`
+- `packages/shared/src/meta/difficulty.test.ts`
+- `packages/shared/src/net/messages.ts`
+- `packages/shared/src/net/stateView.ts`
+- `packages/shared/src/objectives/objective.ts`
+- `packages/shared/src/objectives/testObjectives.ts`
+- `packages/shared/src/player/freeSpot.ts`
+- `packages/shared/src/player/slow.test.ts`
+- `packages/shared/src/run/runStateMachine.ts`
+- `packages/shared/src/save/migrations.test.ts`
+- `packages/shared/src/save/migrations.ts`
+- `packages/shared/src/save/restore.ts`
+- `packages/shared/src/save/runSave.coverage.test.ts`
+- `packages/shared/src/save/runSave.ts`
+- `packages/shared/src/waves/cast.test.ts`
+- `packages/shared/src/waves/cast.ts`
+- `packages/shared/src/waves/waveDirector.test.ts`
+- `packages/shared/src/waves/waveDirector.ts`
+- `packages/shared/src/zombies/carCorner.test.ts`
+- `packages/shared/src/zombies/playerNear.ts` (new)
+- `packages/shared/src/zombies/screamer.test.ts`
+- `packages/shared/src/zombies/screamer.ts`
+- `packages/shared/src/zombies/sleeper.test.ts` (new)
+- `packages/shared/src/zombies/sleeper.ts` (new)
+- `packages/shared/src/zombies/sleeperRunSim.test.ts` (new)
+- `packages/shared/src/zombies/spit.ts`
+- `packages/shared/src/zombies/zombieAi.ts`
+- `packages/shared/src/zombies/zombiePool.ts`
+- `packages/shared/src/zombies/zombieTypes.ts`
+- `tools/audio/clips.py`
+- `tools/checks/epic14SoundWiring.test.ts`
+- `tools/checks/hordeRecordWidth.test.ts`
+- `docs/art/15-2-sleeper/README.md`, `docs/art/15-2-sleeper/readability/350` to `359` (new)
+- `docs/ideas/new-zombies/bestiary.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `sprint-status.yaml`
+
+### Change Log
+
+- 2026-12-24: built, ready for review.
