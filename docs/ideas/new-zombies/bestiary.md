@@ -1,0 +1,45 @@
+# New zombies: the bestiary list
+
+Party mode with the designer, 2026-12-24. Ideas only: no game code, no story, no look picked yet. How these zombies enter the game (waves, how
+many kinds per run) is a separate, later discussion (designer: "Here I just want to increase the bestiary. Next we will think about how we
+incorporate those new zombies in the game").
+
+## In the list
+
+Designer: "All 4" (Z1–Z4), then "6 7 8" (Z6–Z8). Screamer and Riot zombie were approved earlier (Epic 14, stories 14.3 and 14.4). All numbers are
+first proposals; the wave numbers wait for the later discussion.
+
+| Code | Zombie | What it does | First numbers |
+| --- | --- | --- | --- |
+| Z1 | Grabber | Latches on: you can't walk or shoot it; a teammate frees you | 30 HP, holds 5 s (2 s solo), 5 damage/s, 0.8 s warning, wave 5+, max 2 alive |
+| Z2 | Sleeper | Lies among the bodies, twitches, gets up when you are close | 10 HP, wakes within 2.5 m, wave 3+, 4–6 per wave |
+| Z3 | Lineman | Switches off turrets and floodlights around him | 60 HP, 4 m, they return 2 s after he dies, wave 7+, max 2 alive |
+| Z4 | Looter | Steals cash and runs away with it; never attacks | 20 HP, steals up to $60, escapes after 12 s, killing it returns the money + $30, wave 4+, one per wave |
+| Z6 | Stalker | Only moves while nobody faces it | 80 HP, frozen while a player within 12 m faces it, else 5 m/s, hits for 30, wave 5+, max 1 alive |
+| Z7 | The Chained | Two bodies tied together; the tie knocks you; when one dies the other goes berserk | 2 × 40 HP, 4 m tie, 1 m knock, survivor runs at 4 m/s, wave 5+, one pair alive |
+| Z8 | Firefighter | Immune to fire, puts out flames near him | 70 HP, 3 m, wave 6+, max 2 alive |
+| 14.3 | Screamer | Screams, nearby zombies run | see Epic 14 |
+| 14.4 | Riot zombie | Shield stops bullets from the front | see Epic 14 |
+
+## Declined or parked
+
+- **Z5 The Turned** (a dead player rises as a zombie): declined ("No turned zombie").
+- **WP, wanted poster** (each run draws 4 specials): not now ("No, do not think about that right now").
+- Medic who raises the dead: cut by the room, too close to the Screamer's "kill it first".
+
+## Body ideas (proposed, NOT picked)
+
+One driving idea per zombie, as the `dead-city-model` skill asks. Looks already taken: Brutes are a riot cop, a hi-vis worker and a prisoner in
+orange with a chain (among others); Behemoths include a site worker and a riot cop.
+
+| Zombie | Driving idea | What you read at game size |
+| --- | --- | --- |
+| Grabber | Pinned under a car, it pulled itself free: both arms stretched out of their sockets | Arms twice too long, reaching |
+| Sleeper | It died face down in the rain and the street began to cover it | A flat, wet body; one hand twitches |
+| Lineman | Electrocuted at work, the live cable burned into him | Coils of black cable, blue-white sparks |
+| Looter | Died with the bag in his arms and never let go | A bulging bag bigger than he is, notes falling out |
+| Stalker | A hospital patient who stands still when watched | Pale gown, long wet black hair over the face |
+| The Chained | A: two evacuees roped together so they wouldn't lose each other. B: a man and his dog on a leash | Two bodies, one line |
+| Firefighter | Died inside the fire: the coat survived, he didn't | Dark coat with reflective bands, helmet, leaking air tank |
+| Screamer | The scream tore its own throat open | Thin, head thrown back, mouth too wide |
+| Riot zombie | Died holding the line, the shield arm locked in place | A full-width shield in front, a normal-size body behind |
