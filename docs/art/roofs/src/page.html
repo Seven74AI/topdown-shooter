@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Living rooftops</title>
+<meta name="claude:search" content="Look proposal for a top-down zombie game: rooftops that move. Turning fans, steam from vents and two smoking chimneys on a rainy night city block, live on the page. The viewer switches place, decay stage and look, compares with today's game, and picks by code. Dark, realistic, drawn from above.">
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap");
+:root{color-scheme:dark;--bg:#11141b;--band:#1a1f2a;--ink:#e9ebf0;--dim:#a9b0bf;--line:#343c4c;--brick:#c98a6c;--hot:#f0c3a4}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+section,header{padding:clamp(24px,4vw,52px) max(4vw,16px)}
+section>*,header>*{max-width:1200px;margin-inline:auto}
+section:nth-of-type(odd){background:var(--band)}
+h1,h2,h3{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:8px}
+h3{font-size:19px;font-weight:500;margin:12px 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+header{padding-bottom:20px}
+header p{margin-top:10px;font-size:18px}
+section>p,header>p{margin-inline:auto;max-width:1200px}
+section>p>span,header>p>span{display:block;max-width:68ch}
+canvas{display:block;width:100%;height:auto;background:#0a0c10}
+#stagewrap{max-width:844px;margin-inline:auto}
+#load{padding:14px 0;color:var(--dim)}
+#info{margin:10px 0 0;color:var(--dim);min-height:1.6em}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.seg{display:flex;flex-wrap:wrap;gap:2px}
+button{font:600 15px "Source Sans 3",system-ui,sans-serif;color:var(--ink);background:#262d3b;border:1px solid var(--line);min-height:44px;padding:0 13px;cursor:pointer}
+button[aria-pressed=true]{background:var(--brick);border-color:var(--brick);color:#1c100a}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:16px}
+article p{color:var(--dim);margin:0}
+mark{background:var(--hot);color:#1c100a;font:600 13px "Source Sans 3",system-ui,sans-serif;padding:2px 7px;vertical-align:2px}
+#reply{background:var(--brick);color:#1c100a}
+#reply p{font-size:18px}
+#reply ul{padding-left:20px;margin:0 auto 12px}
+#reply li{margin:5px 0;max-width:72ch}
+#decay{list-style:none;padding:0;margin-top:18px}
+#decay li{display:grid;grid-template-columns:130px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;font-size:15px;color:var(--dim)}
+.bars em{display:block;height:8px;background:#2c3444;margin-top:5px}
+.bars i{display:block;height:100%;background:#9fb0cc}
+.bars .w i{background:var(--brick)}
+#inspect{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+figure{margin:0}figcaption{color:var(--dim);font-size:14px;margin-top:4px}
+ol,ul{margin-top:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
+.two li{margin:6px 0}
+@media(max-width:600px){#decay li{grid-template-columns:1fr;gap:6px}.bars{gap:10px;font-size:14px}#inspect{grid-template-columns:repeat(2,minmax(0,1fr))}button{padding:0 10px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Living rooftops</h1>
+<p><span>The roofs show who still has power, and who is still alive. Fans and steam die with the electricity. A wood fire doesn't need any.</span></p>
+<div id="stagewrap">
+<div id="load">Drawing the city from the game's own code…</div>
+<canvas id="hero" width="1688" height="780" role="img" aria-label="Live view of a rainy city block from above, with moving rooftops"></canvas>
+<div class="ctl"><div class="seg" id="mode"></div><button id="play">Pause</button></div>
+<div class="ctl"><div class="seg" id="place"></div></div>
+<div class="ctl"><div class="seg" id="stage"></div></div>
+<p id="info"></p>
+</div>
+</header>
+
+<section>
+<h2>Try the options in the scene above</h2>
+<div class="ctl"><div class="seg" id="p-ch"></div><div class="seg" id="p-sm"></div><div class="seg" id="p-fn"></div><div class="seg" id="p-st"></div></div>
+<p style="margin-top:14px"><span>It opens on the recommended set. The scene shows the full view a player gets on a phone held sideways; the pictures below are zoomed in.</span></p>
+</section>
+
+<section>
+<h2>Chimneys</h2>
+<p><span>Two in Downtown, on the apartments and the diner. CH-M is the recommended mix: brick (CH-A) on the apartments, steel pipe (CH-B) on the diner, because homes and kitchens have different chimneys.</span></p>
+<div class="cards" id="chimneys"></div>
+</section>
+
+<section>
+<h2>Chimney smoke</h2>
+<div class="cards" id="smokes"></div>
+</section>
+
+<section>
+<h2>Fans</h2>
+<p><span>The blades turn inside the fans already on the roofs, under their grilles.</span></p>
+<div class="cards" id="fans"></div>
+</section>
+
+<section>
+<h2>Steam</h2>
+<div class="cards" id="steams"></div>
+</section>
+
+<section>
+<h2>How it changes during a run</h2>
+<p><span>With the recommended set. The diner's fire goes out at Ruins, when its roof caves in beside the pipe. The apartments' chimney smokes to the end: someone up there is still holding out.</span></p>
+<ul id="decay"></ul>
+</section>
+
+<section id="reply">
+<h2>Your pick</h2>
+<p><span>Reply with codes, or "ok" for the recommended set.</span></p>
+<ul>
+<li><b>Chimney:</b> CH-A, CH-B, CH-C or CH-M. I recommend CH-M.</li>
+<li><b>Smoke:</b> SM-A or SM-B. I recommend SM-A.</li>
+<li><b>Fans:</b> FN-A or FN-B. I recommend FN-A.</li>
+<li><b>Steam:</b> ST-A or ST-B. I recommend ST-A.</li>
+<li><b>Q1.</b> Should random cities get this too, with at most two chimneys per city? I recommend yes.</li>
+<li><b>Q2.</b> At Collapse the blackout hides most of the last smoke. Leave it dark, with no glow added? I recommend yes: a glow would look like something you can use.</li>
+</ul>
+</section>
+
+<section>
+<h2>Checks</h2>
+<div class="two">
+<div>
+<h3>What sits on what, bottom to top</h3>
+<ol>
+<li>Roof and soot stain</li>
+<li>Air-conditioning box, then the dark fan well</li>
+<li>Fan blades</li>
+<li>Fan grille and hub, always above the blades</li>
+<li>Vent pipes and chimneys, with their shadows</li>
+<li>Steam, then smoke and its soft shadow</li>
+<li>Rain, then the blackout, above everything</li>
+</ol>
+</div>
+<div>
+<h3>What I checked</h3>
+<ul>
+<li>The smoke stays over its own roof, so it never hides a zombie. Space left before the roof edge, at worst: <span id="margin"></span>.</li>
+<li>Smoke and steam lean the same way as the game's other smoke.</li>
+<li>Nothing glows, and no warning colours are used, so no one mistakes a roof for a danger.</li>
+<li>No smoke, steam or fan is left over a caved-in roof.</li>
+<li>Not checked yet: the frame rate on a real phone. That is measured when it is built.</li>
+<li>Not shown here: the burning cars at Breakdown and the game's buttons.</li>
+</ul>
+</div>
+</div>
+<h3>Each moving part alone, in blue (every vent on)</h3>
+<div id="inspect"></div>
+</section>
+<script>/*@JS@*/</script>
+</body>
+</html>

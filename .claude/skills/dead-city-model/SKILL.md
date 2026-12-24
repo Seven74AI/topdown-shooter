@@ -1,6 +1,6 @@
 ---
 name: dead-city-model
-description: 'Design and draw a game model (character, boss, zombie, prop, buildable) in code for topdown-shooter, in the Dead City photoreal style, as ONE coherent model, and take it to a designer pick. Use when asked to create, redraw, rework, "photoreal" or propose looks for any model or art group, or to add detail to an existing one.'
+description: 'Design, draw, animate and build any code-drawn art for topdown-shooter in the Dead City photoreal style: models (character, boss, zombie, survivor, vehicle, prop, buildable, city piece), effects and warnings (FX), and UI / icon art, each as ONE coherent design. Covers the proposal page, the designer pick and building the picked look into the game. Use when asked to create, redraw, rework, "photoreal", animate, add detail to or propose looks for any model, effect or art group, or to build a picked look.'
 ---
 
 # Dead City model creation
@@ -9,6 +9,33 @@ Rules for making a model for this game. They come from the designer unless noted
 where we have them. When the designer gives a new rule about models, add it here (edit the rule in place; don't
 append a superseding note). Decisions per art group live in `docs/art/photoreal-decisions.md`; the style summary
 is `docs/art/visual-direction.md`.
+
+## Workflow
+
+1. **Read the game**: the model's frames, states, durations and view code (section 6 steps 1–3).
+2. **Write the brief** (section 1); for an effect, its goal (`fx.md` FX 4).
+3. **Build one proposal page** (section 3) with the takes, the action plan (section 5) and the decomposition (section 6),
+   as far as the table below asks for them. Every option set and every question has a code and a recommendation.
+4. **Run the checklist** (section 8), publish, give the link and ask for codes. **STOP: wait for the designer.** One
+   page and one answer can cover the look and the action plan; both need a yes before anything moves in the game.
+5. **Record the pick** in `docs/art/photoreal-decisions.md` (their words, date, page link and version), then the story.
+6. **Build it** (section 7; an effect: `fx-build.md`), compare the game with the picked page, and show in-game stills.
+
+### What applies to what
+
+| Kind | Brief (1) | Relight (4) | Action plan (5) | Decomposition (6) | Into the game |
+| --- | --- | --- | --- | --- | --- |
+| Prop, city piece, nothing moves | yes | soft-detail rules | no, but say why it is still | steps 5–7 | offline atlas |
+| Prop, city piece, something moves | yes | soft-detail rules | yes, for the moving part only | all, for the moving part; 5–7 for the rest | offline atlas + a small animated layer |
+| Buildable | yes | `render/city/relight.ts` | yes, for what moves or acts | all for what moves; 5–7 for the rest | `render/city/buildingsAtlas.ts` |
+| Character, zombie, survivor, boss | yes | `render/city/charRelight.ts` | yes | all | worker bake |
+| Effect, warning | yes | `fx.md` FX 2 | `fx.md` FX 4 | `fx.md` FX 3 | `fx-build.md` |
+
+**Ask of every prop and structure: "does anything here move in real life?"** (designer 2026-12-24: "I'm ok for no
+animation on simple crate, but some simple object or structure could have some. For example a chimney could have some
+smoke animation. So no action/animation for simple props seems too much"). A crate: nothing, so it stays still. A
+chimney smokes, a tarp flaps, a broken lamp flickers. Write the answer in the brief. When something moves, propose it on
+the page with a small plan: what moves, why, its rhythm, its cost.
 
 ## 1. The model is ONE thing (designer 2026-11-26)
 
@@ -49,8 +76,9 @@ page):
   raised camera, heights × 0.6). Real proportions and real-world references. "Premium AAA", "photorealistic,
   like the ground damage", "not cartoonesque". Rejected: stickers, flat neon, cartoony cracks, rust on a fresh
   burn, shapes that don't match the real thing.
-- **One key light from the upper left** (`palette.ts › LIGHT_DIR`), cool tint (0.93, 0.98, 1.06), dark
-  ambient ~0.14, soft shadow down-right. Every hand-drawn highlight agrees with it.
+- **One key light from the upper left**, cool tint (0.94, 0.98, 1.06), dark ambient, soft shadow down-right. Highlights
+  sit on the upper-left side (toward −0.55, −0.83, `fxKitCore.ts › KEY_LIGHT`); `palette.ts › LIGHT_DIR` (0.55, 0.83) is
+  the way **shadows fall**, not where the light is. The relights own the exact light numbers: don't re-implement them.
 - **Never flat fills**: weave on cloth, aggregate on concrete, mottle on skin, gloss on dark plastic, metal and
   glass.
 - **Colour meanings in play**: red = danger (boss danger and zombies; menus may use red freely); amber = an
@@ -64,13 +92,18 @@ page):
   are low.
 - **Keep the chosen design, raise the rendering.** Keep today's silhouette, look identities and details;
   never rebuild bodies from generic shapes (zombie takes 1 and 3 were declined for losing details). A
-  rethink re-organises the detail into one model; it doesn't throw the design away.
+  rethink re-organises the detail into one model; it doesn't throw the design away. (Effects differ: `fx.md`, intro.)
 - Things that **stay unchanged** unless the designer says otherwise: frame size, poses and pose geometry,
   outline / "outline + eyes" frames, warnings and tells, tints, hit flash, windups, collision.
 - **Proposal page** under `docs/art/<group>/`: a "Now" column next to the takes, on the same night street,
-  every look and every pose, calm and active, animation toggle. **Stills, no videos.** Publish it (Artifact)
-  and give the link. Build the page with esbuild from a `src/` folder that imports the game's art code.
-- The designer **picks by code** (take letter, option code). Never infer a pick; ask. A pick plus changes is
+  every look and every pose, calm and active, animation toggle. **Stills, no video files; animation can play live on
+  the page** (designer 2026-12-24). Publish it (Artifact) and give the link; a new round updates the same artifact.
+  Build the page with esbuild from a `src/` folder that imports the game's art code. Keep page sources under
+  `docs/art/**` (eslint ignores it; elsewhere they break lint for every open PR).
+- **Models shown as context are the game's current pictures**, with all their play layers (`fx.md` FX 4, lessons).
+- The designer **picks by code** (take letter, option code). Never infer a pick; ask. **A pick covers only what the
+  designer looked at**: "All A" once covered the cards only up to where they stopped reading. When a reply could cover
+  a whole page, ask how far it goes. A pick plus changes is
   recorded in `docs/art/photoreal-decisions.md` with their words and date, then built as a story.
 - Draw with the game's kit (`render/city/bruteArt.ts › artKit`: `part`, `blobPath`, `drawLimb`, `fist`,
   textures), in metres around the body, facing +x, `r` = body radius. Relight with the characters' in-game
@@ -88,8 +121,13 @@ The relight turns colour regions into volumes and colour edges into creases. So:
 - **Size detail for the game scale** (~35–36 px per metre; the 4 m Behemoth is ~144 px across): nothing
   under ~1 px there. Few, large marks beat many small ones (twelve small splits read as a rash; four large
   ones read as wounds). Teeth only when the mouth is open.
-- Emissive detection (`charRelight.ts`): only saturated, bright pixels glow (acid h 80–135, flame h < 45 or
-  > 330, pilot h 190–240). A wound that must not glow is dark and desaturated when calm.
+- Emissive detection (`charRelight.ts`; s = saturation, b = brightest channel, 0–1): acid h 80–135, s > 0.55, b > 0.6;
+  flame h < 45 or > 330, s > 0.6, b > 0.85; pilot h 190–240, b > 0.8. A wound that must not glow is dark and
+  desaturated when calm.
+- **Too dark = outline.** `charRelight.ts` copies every pixel under 0.09 luminance as drawn, with no light: keep
+  interior darks (wounds, folds, open mouths) above ~0.1 or they come out flat.
+- **Gloss is picked by colour** (`charRelight.ts`): luminance < 0.18, saturation > 0.55, or pale (luminance > 0.78 and
+  saturation < 0.25) shines. Matte cloth stays out of those ranges; plastic, metal and wet parts go into them.
 - Page-side glow made from a **marker colour** (pure magenta `#ff00ff`, replaced before the relight) needs a
   dead zone: cloth stains tint faintly toward magenta and showed as round ghost glows. Convert thin
   anti-aliased marker lines fully, or they show pink.
@@ -106,8 +144,7 @@ Plan every action BEFORE animating anything, as a proposal on the page (the Behe
 code in `docs/art/photoreal-4/src/boss4.ts › PLAN`, `actionPlan`), and get the designer's go:
 
 1. **List the model's actions from the game** (states and frames, see section 6 step 1), with their **real
-   durations** from the balance JSON (the Behemoth: slam warning 1.2 s + recover 0.8 s, charge warning 1.0 s,
-   rush ≤ 1 s, stun 2 s, throw lift 1.0 s + flight 0.8 s, roar 1.5 s, collapse 1.5 s, a step every 0.65 m).
+   durations** from the balance JSON (e.g. the Behemoth's slam warning, `boss.json › slam.telegraphS`).
 2. **Write each action's goal**: what the player must read or feel, in one sentence ("Get out of the ring NOW:
    power builds through the warning, then everything is released at once on the hit").
 3. **Give every part a job that serves that goal**: pose/frames, torso (breath, swell), eyes, glow, clothes,
@@ -147,10 +184,11 @@ Base rules for motion:
 > "Decorticate actions and animation, to verify that each element composing the whole model is behaving
 > correctly."
 
-Do this for every model before it is picked, on its proposal page (the Behemoth's: `docs/art/photoreal-4`,
+Do this for every model before it is picked, on its proposal page; the table "What applies to what" says which steps a
+still prop needs (the Behemoth's: `docs/art/photoreal-4`,
 section "Actions and animation, decomposed", code in `src/boss4.ts › decomposed`):
 
-1. **Start from the game, not the page.** Read the model's frame list (e.g. `bossAtlas.ts › POSE_FRAMES`) and
+1. **Start from the game, not the page.** Read the model's frame list (e.g. `bossFrames.ts › BOSS_POSES`) and
    the view that picks frames (e.g. `BossView.ts`). For every frame write *when it shows*. Flag frames that are
    baked but never shown, and states that hold an unexpected frame (the Behemoth's charge and throw warnings
    held a walk frame; its charge and throw poses were never seen).
@@ -200,8 +238,14 @@ Lessons:
 
 ## 7. Into the game
 
-- Characters: baked in a Web Worker at load (Story 9.13): plain drawing first, relit frames replace it; sheets
-  ≤ 2048², one upload per frame, 4 ms a frame; no blank frames. Static art: pre-rendered atlas (Story 9.14).
+- **The game shows nothing the picked page didn't, unless the designer is asked first with a still** (designer
+  2026-12-24). The survivors' shine strips were added in the build without asking, and had to be ruled on afterwards.
+- **Tune glows for the game's street, not the page's**: the darkest stage makes the same light read much harder
+  (`fx.md` FX 7 has the method).
+- Characters: baked in a Web Worker at load (Story 9.13): plain drawing first, relit frames replace it; small 512²
+  sheets (`charactersAtlas.ts › CHAR_SHEET_PX`), one upload per frame, 4 ms a frame; no blank frames.
+- Buildables: `buildingsAtlas.ts` through `relight.ts`, with explicit `Emissive` rules per lamp colour.
+- Static art: offline atlases (Story 9.14): `npm run art:street-props`, `art:city`, `art:icons`; effects `art:fx`.
 - A unique model (the Behemoth, Story 9.15): bake only the look in play (predicted from the run seed, after the
   characters' bake), in small 512² sheets; the plain drawing shows until the relit picture's sheet is uploaded.
 - Levels the plan changes in play (eyes dim when stunned, snap red at the roar) are **their own layer** (the eyes as
@@ -210,25 +254,27 @@ Lessons:
 - Visual animation numbers live in a client config (`render/bossAnim.ts › BOSS_ANIM`), not the balance JSON: they
   never touch play, and a balance change moves `balance.version`.
 - Every code texture through `addGeneratedTexture`; every `ensure…()` builder covered by the gallery.
-- Performance: within 2 FPS and +1 ms p95 of master at `?stress=150`; no per-frame allocation; no canvas
-  mask filters (≈25 % FPS).
+- Performance at `?stress=150`, 1× and 4×: mean FPS within 2 of master, p95 not more than one display step (16.7 ms)
+  above master's spread (method: `fx-build.md`, Perf); no per-frame allocation; no canvas mask filters (≈25 % FPS).
 - Verify in a real browser (Playwright, preinstalled Chromium); say what wasn't verified.
 
 ## 8. Checklist before showing a take
 
-- [ ] Brief written: one idea, each element's reason and place.
+- [ ] Brief written: one idea, each element's reason and place; what moves in real life, or why it is still.
 - [ ] Nothing on clothes/armour that belongs to skin; nothing floating; nothing duplicated by another system.
 - [ ] Layer table written and checked per pose (section 6 step 6): nothing above what should cover it (hands, weapon, head layer, pieces, rings).
 - [ ] Everything that moves faces where it goes, in every action (section 6 step 7).
 - [ ] One light; one glow system and rhythm; colours keep their meanings.
 - [ ] Frame, poses, outline frames, warnings unchanged.
 - [ ] All looks × calm/active × every pose checked at 2×, frozen and animated; no console errors.
-- [ ] Action plan approved before animating (section 5): goals, each part's job, one timeline, composed moments.
+- [ ] Action plan on the page for whatever moves (section 5): goals, each part's job, one timeline, composed moments.
+      Nothing is animated in the game before the designer's yes.
 - [ ] Actions and animation decomposed (section 6): game frames and when they show, consecutive-frame diffs,
       element inspector, rhythm steps; findings written on the page.
 - [ ] Reads at game scale (look at it small).
+- [ ] Every option set and question has a code and a recommendation.
 - [ ] Page published, decisions doc updated, the designer asked for a code.
 
 ## 9. Effects (FX) and warnings
 
-For effects and the boss warnings (photoreal group 5), also read `fx.md` in this folder: the group's one idea (light, matter, the mark), how an effects page is built, and **FX 4, goal first per effect** (designer 2026-11-26).
+For effects and the boss warnings (photoreal group 5), also read `fx.md` in this folder: the group's one idea (light, matter, the mark), how an effects page is built, and **FX 4, goal first per effect** (designer 2026-11-26). To build a picked effect into the game, read `fx-build.md` (FX 8).

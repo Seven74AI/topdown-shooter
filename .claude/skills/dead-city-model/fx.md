@@ -1,20 +1,17 @@
 # Dead City model creation: effects (FX) and warnings
 
-An addition to `SKILL.md` in this folder, for effects and the boss's warnings (photoreal group 5). It is kept in its
-own file so it merges cleanly with Story 9.15's `SKILL.md` (PR #34). Everything in `SKILL.md` still applies. Read
-"model" as "effect" and "pose" as "moment".
+An addition to `SKILL.md` in this folder, for effects and the boss's warnings (photoreal group 5). Everything in
+`SKILL.md` still applies, with one exception below. Read "model" as "effect" and "pose" as "moment".
 
-## FX 1. Picks (designer 2026-11-26)
+**Exception to SKILL.md section 3 (designer 2026-12-24):** when an effect is rethought, what is kept is the game's rule
+and its read: size in metres, timing, colour meaning, what a warning tells. Its picture, shapes and layout can change
+completely (FX 6). Characters keep their chosen design.
 
-- Group 5 = **FX** (picked "A: FX (Recommended)" over icons).
-- **The Behemoth's warning art is in group 5** ("In. I'm curious to see how they would look like. So add them
-  too."): slam countdown disc, throw ring, charge lane, CRASH mark, P1 warning display, ground damage.
-- Picks: **take A for the cards up to the car fire** ("All A version. Blood A too."; later: "I didn't validate model
-  after the car fire"). FS, BX, the matter family and the warnings are not reviewed yet. Two changes:
-  - CS-A gets more blood ("id like more blood");
-  - fire on cars is rethought ("The fire cant be a circle if the car is a rectangle. Circle may represent the heat.
-    But flames in a perfect circle look weird"): FI-A is declined and FI-B is proposed.
-- Decisions per element live in `docs/art/photoreal-decisions.md` › "FX (photoreal group 5)".
+## FX 1. Picks
+
+The picks, declined takes and the designer's words are in `docs/art/photoreal-decisions.md` › "FX (photoreal group 5)".
+The Behemoth's warning art belongs to this group: slam countdown disc, throw ring, charge lane, CRASH mark, P1 warning
+display, ground damage.
 
 ## FX 2. One idea for the whole family (applies SKILL.md section 1 to a group of effects)
 
@@ -98,9 +95,6 @@ Lessons:
 - **Additive light saturates.** Many overlapping added flames clip to lemon yellow, which reads green next to orange.
   Use fewer, fainter flames where they stack, and darken the base under them (burnt-out cabin soot) so the added
   light reads amber.
-- **A pick covers only what the designer looked at.** "All A" covered the cards up to the car fire, where the
-  designer stopped reading ("I didn't validate model after the car fire"). When a reply could cover a whole page, ask
-  how far it goes before recording it for every card.
 - **Bodies under an effect are the game's current pictures** (designer 2026-11-28: "why it's showing the old
   zombies?"). The plain `atlas_characters` / `boss_atlas` frames are only the game's first-second fallback. Pages
   draw the relit characters (Story 9.13) and the relit Behemoth (9.15) through `docs/art/photoreal-5/src/relit.ts`:
@@ -111,18 +105,14 @@ Lessons:
     "his head is bug"). `relit.ts › relitBoss` adds the eyes the way `BossView` places them. Compare a context body
     with the game's view before showing it.
 
-## FX 5. Picks, round 2 (designer 2026-11-28)
+## FX 5. Lessons from the second round (designer 2026-11-28)
 
-- Kept: MZ-A, SG-G, TR-G, HT-G, BL-G, BT-G, CS-A, BF-G, EX1-G, EX2-A, FS-A, BX-G, RD-G, PD-G, RN-G, SD-A, CL-A, P1-G.
-- New versions: ML-M, GR-R, MO-R, FI-R, AC-R, GA-M, EV-R, BD-R, TH-R, CR-R + ST (status icons), GD-R. The
-  designer's words are in `docs/art/photoreal-decisions.md`.
-- Lessons:
-  - **Dust comes from where the force meets the ground** ("the dust come from the ground"), not from the hands in
-    the air.
-  - **One kind of mark per kind of damage.** The slam cracks and the crater were drawn by different code and read
-    as two styles ("why slam cracks and craters are so different?").
-  - **A mix (`-M`) keeps the picked take whole** and lays the other take's named part over it ("just superpose the
-    A fog to G").
+- **Dust comes from where the force meets the ground** ("the dust come from the ground"), not from the hands in
+  the air.
+- **One kind of mark per kind of damage.** The slam cracks and the crater were drawn by different code and read
+  as two styles ("why slam cracks and craters are so different?").
+- **A mix (`-M`) keeps the picked take whole** and lays the other take's named part over it ("just superpose the
+  A fog to G").
 
 ## FX 6. A revised take must change the design, not only the rendering (designer 2026-11-28)
 
@@ -140,11 +130,7 @@ look is "not photoreal" or asks for a rethink:
    size that it reads as a different design. If it could be mistaken for an earlier take, it isn't done.
 5. **Say in the note what is different in design** (shape, composition, motion), not only in rendering.
 
-## FX 7. Final picks (designer 2026-11-28)
-
-MZ-A, SG-G, TR-G, HT-G, BL-G, BT-G, ML-A, CS-A, BF-G, EX1-G, EX2-A (grey shock ring), GR-R, MO-R (game change: the
-cone, clipped at walls), FI-R, FS-A, BX-G, AC-N, GA-M, EV-R, RD-G, PD-G, RN-G, BD-R, SD-A, TH-R (crater 6 m), CL-A,
-CR-R, P1-G, GD-R, ST-A. The details and the designer's words are in `docs/art/photoreal-decisions.md`.
+## FX 7. Tune in the game
 
 - **Tune for the game's street, not the page's** (designer 2026-11-28, FI-R → "B"). A light added over the street
   reads by its ratio to the street: the same glow that looked subtle on the page's brighter background (×1.16) read
@@ -153,53 +139,6 @@ CR-R, P1-G, GD-R, ST-A. The details and the designer's words are in `docs/art/ph
   zoomed side-by-side crop: full game frames of different scenes hide the difference ("I don't see any difference").
   Also look for baked lights that stack under the new look (9.17: a warm disc to R in the city bake).
 
+## FX 8. Into the game
 
-## FX 8. Into the game (Story 9.6, the foundation of 9.16–9.22)
-
-How a picked effect look gets from the proposal page into the game. The looks themselves are built per family in
-9.16–9.22; 9.6 changes nothing visible.
-
-- **Offline atlases, one per family** (proposal Q1 A, B1). The family story writes ONE atlas page,
-  `docs/art/photoreal-5/src/atlas/<family>.atlas.ts`: an ES module that imports the picked looks, **awaits their own
-  `bake()`** (top-level await) and exports `export const frames: Record<string, HTMLCanvasElement>`. `npm run art:fx`
-  (`tools/art/fx.ts`) finds the pages by glob (no list to edit), bundles each one like `build.mjs` (the game's
-  `canvasTexture.ts` swapped for `textureShim.ts`, `?url` assets and Phaser stubbed), runs it in headless Chromium
-  (blur filters work), crops every frame to its opaque pixels, packs them and writes
-  `apps/client/src/render/fx/atlas/<family>.webp` (lossless) + `<family>.json`. It fails over 2048 × 2048 or 2 MB.
-  `Math.random` is seeded on the page; the output is the same for the same Chromium.
-- **Families** (CC-B4: a story never edits another family's page): `gunfire` 9.16, `fire` 9.17, `molotov` 9.18,
-  `matter` 9.19, `ambient` 9.20, `boss` 9.21, `status` 9.22.
-- **Frame names:** `fx_<family>_<name>_<variant>`, lower-case snake case (`fx_gunfire_blood_pool_0`,
-  `fx_fire_smoke_a`). The tool refuses any other name.
-- **Crop metadata (9.15 B8):** each frame records `x, y, w, h` (in the atlas), `ox, oy` (where the crop starts in the
-  page canvas) and `sw, sh` (the page canvas size). Draw a cropped frame with `cropOrigin(frame, out)` as its origin
-  so it sits exactly where the uncropped picture would (additive sprites pay for every transparent pixel).
-- **Drift check:** `tools/checks/fxAtlases.test.ts` fails when a page's drawing code (every file esbuild pulls in,
-  minus `node_modules` and `packages/shared`) or the image changed without a rebuild. After any change to a picked
-  look's code: `npm run art:fx` and commit the two files.
-- **The per-run fallback (B2, B4):** the Boot scene downloads every atlas in the background. A view calls
-  `fxAtlasReady(scene, family)` ONCE, in its constructor, and keeps the answer for the whole run: true → the new look
-  from `fx_<family>`; false → today's effect for the whole run (the image lands for the next run). Never swap a texture
-  under pooled sprites mid-run, never show a blank effect. Today's FX code stays as the fallback; test both paths.
-  The view also looks up its frames then (`fxFrame`, `cropOrigin`) and keeps them: never per event or per frame.
-- **Caps and quality:** `fxLow()` (`render/fx/fxQuality.ts`) is the one `?fx=low` reader; `halfCap(cap)` halves a
-  particle cap under it. Rain / glow scale by `rainK()` / `glowK()` (Story 10.1 settings, read live, no reload). New
-  caps go in `controls.json › fx` with schema ranges (B5: a new key changes `balance.version`; re-pin the golden
-  digests). Visual numbers (sizes, times, alphas) go in client config, not the balance JSON.
-- **Pooled parts:** `SpritePool(scene, cap, texture, depth, blend)` (`render/fx/fxKit.ts`): no `Array.find`, no tween
-  configs per event; animate by time in the view's `update`. `FX_WIND`, `KEY_LIGHT`, `BLOOD` (one palette) and
-  `fxRand(seed)` (no `Math.random`) are in `fxKitCore.ts`.
-- **Perf:** every family story runs `tools/perf/fxCompare.cjs` (master vs branch, `?stress=150` and
-  `?stress=150&stressstage=3&stressfx=1`, 1× and 4×, 3 rounds) and appends its row to `docs/perf/epic-9-fx.md`.
-  Budget: FPS within 2 of master, and p95 not more than one display-tick step (16.7 ms) above master's p95 spread
-  (p95 moves in 16.7 ms steps; a sub-ms bar can't be measured).
-- **Gallery:** `gallery/collect.ts` loads every FX atlas found and cuts its frames: nothing to add per family.
-- **Keep a page's sources few (9.21):** the drift check hashes every file the page pulls in, so a page imports small bake
-  modules (`telegraphs-tex.ts`, `telegraphs-art.ts`, `matter-r2-tex.ts`) and a frames-only game module
-  (`bossWarnFrames.ts`), never a whole card module (`telegraphs.ts` drags every card and other families' files in).
-  A game file that several pages pull in (`groundDamageArt.ts` via `relight.ts`: the street props atlas too) sends
-  every one of them to its tool after a change, even when no pixel moves: say so in the notes for the merge.
-- **Pictures that are the game's own code stay game code (9.21 B1):** the ground damage is baked at run time from
-  `drawGroundDamage` in slices of ≤ 6 ms at 4× CPU (`groundDamageBake.ts`: a 1-px read after each step makes the
-  canvas raster the step then, not in one late flush). A page that renders HUD text embeds the bundled face
-  (`@fontsource` woff2 as a data URL) so the plates match the game.
+Moved to `fx-build.md` in this folder: read it when building a picked effect.
