@@ -121,8 +121,8 @@ export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
   // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits), bodies hitting the ground and gore, the 3 nearest each
   attack: 3, fall: 3, gore: 3,
-  // Epic 14: Screamers (2 alive at most, each every 12 s, and one killed just after its scream: a 4th within a scream's length can't be, so none is dropped), bullets on shields (10 a second overlap 3 deep), shoves (grunt and slam), Smart turrets
-  scream: 3, shield: 4, shove: 3, smart: 2,
+  // Epic 14: Screamers (2 alive at most, each every 12 s, and one killed just after its scream: a 4th within a scream's length can't be, so none is dropped), bullets on shields (10 a second overlap 3 deep), shoves (grunt and slam of 4 Riots at once), Smart turrets
+  scream: 3, shield: 4, shove: 8, smart: 2,
 });
 /**
  * The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for
@@ -156,6 +156,9 @@ const voices: Record<VoiceType, Voice[]> = Object.fromEntries(
   VOICE_TYPES.map((t) => [t, Array.from({ length: poolSize(t) }, () => ({ start: 0, end: 0, prio: 0, key: "", cue: "", gain: null }))]),
 ) as Record<VoiceType, Voice[]>;
 const lastStartAt: Partial<Record<VoiceType, number>> = {};
+const lastStartPrio: Partial<Record<VoiceType, number>> = {};
+/** A hit on a near shield is not lost to one on a far shield just before it: this much louder starts anyway (one shot's pellets differ by less). */
+const SHIELD_LOUDER = 0.1;
 /** Counters for tests and the browser check. */
 export const voiceStats = { played: 0, skipped: 0, stolen: 0 };
 
@@ -169,7 +172,7 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
   const mate = type === "mate";
   const limit = VOICE_LIMITS[type];
   const gapS = RETRIGGER_S[type];
-  if (gapS !== undefined && now - (lastStartAt[type] ?? -1) < gapS) {
+  if (gapS !== undefined && now - (lastStartAt[type] ?? -1) < gapS && !(type === "shield" && prio > (lastStartPrio[type] ?? 0) + SHIELD_LOUDER)) {
     voiceStats.skipped++;
     return null;
   }
@@ -204,7 +207,10 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
   slot.prio = prio;
   slot.key = key;
   slot.cue = cue;
-  if (gapS !== undefined) lastStartAt[type] = now;
+  if (gapS !== undefined) {
+    lastStartAt[type] = now;
+    lastStartPrio[type] = prio;
+  }
   return slot;
 }
 
@@ -236,7 +242,10 @@ export function activeVoices(type: VoiceType, now: number, key?: string): number
 /** Tests: empty every voice pool and the counters. */
 export function resetVoicesForTests(): void {
   for (const t of VOICE_TYPES) for (const v of voices[t]) Object.assign(v, { start: 0, end: 0, prio: 0, key: "", cue: "", gain: null });
-  for (const t of VOICE_TYPES) delete lastStartAt[t];
+  for (const t of VOICE_TYPES) {
+    delete lastStartAt[t];
+    delete lastStartPrio[t];
+  }
   shield.heat = 0;
   shield.take = shield.at = -1;
   voiceStats.played = voiceStats.skipped = voiceStats.stolen = 0;

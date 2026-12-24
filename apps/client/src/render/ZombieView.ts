@@ -746,8 +746,8 @@ export class ZombieView {
   blocked(id: number): void {
     if (ZOMBIE_TYPES[this.typeIx[id] as number] === "riot" && this.images[id]?.visible) this.poses.blocked(id, this.scene.time.now / 1000);
   }
-  /** Epic 14 (sounds): which of its two looks the Screamer or Riot zombie in slot `id` has, drawn or not. */
-  readonly newLook = (world: Readonly<World>, id: number): number => variantIndexOf("screamer", id, world.zombies.generation[id] as number, 0);
+  /** Epic 14 (sounds): which of its two looks the Screamer or Riot zombie in slot `id` has, drawn or not (`generation`: the event's; the mirror's is old for a zombie outside my streamed view). */
+  readonly newLook = (world: Readonly<World>, id: number, generation = world.zombies.generation[id] as number): number => variantIndexOf("screamer", id, generation, 0);
   /** Where the zombie in slot `id` points this frame (rad). */
   readonly drawnAngle = (id: number): number => this.lastAngle[id] as number;
 

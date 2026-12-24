@@ -91,9 +91,9 @@ const EVENTS: SimEvent[] = [
   { type: "bear_trap.snapped", buildingId: 12, x: 8.5, y: 30.5 }, // Story 5.14
   // Stories 14.3 / 14.4
   { type: "screamer.warned", zombieId: 77, x: 12.5, y: 30.25 },
-  { type: "screamer.screamed", zombieId: 77, x: 12.5, y: 30.25, boosted: 150 },
-  { type: "zombie.shot_blocked", zombieId: 12, x: 4.35, y: 6, dirX: 0, dirY: -1, weapon: "smg", sourceId: "p1" },
-  { type: "zombie.shot_blocked", zombieId: 13, x: 4.35, y: 6, dirX: -1, dirY: 0, weapon: "smg", sourceId: null },
+  { type: "screamer.screamed", zombieId: 77, generation: 0, x: 12.5, y: 30.25, boosted: 150 },
+  { type: "zombie.shot_blocked", zombieId: 12, generation: 0, x: 4.35, y: 6, dirX: 0, dirY: -1, weapon: "smg", sourceId: "p1" },
+  { type: "zombie.shot_blocked", zombieId: 13, generation: 0, x: 4.35, y: 6, dirX: -1, dirY: 0, weapon: "smg", sourceId: null },
   { type: "building.sold", buildingId: 300, buildingType: "spike_trap", ownerId: "p2", rot: 1, refund: 125, x: 14.25, y: 3.5 }, // Story 5.20
   { type: "building.moved", buildingId: 301, buildingType: "wood_barricade", ownerId: "p3", gx: 95, gy: 63, rot: 3 }, // Story 5.22
   { type: "player.damaged", playerId: "p1", amount: 40, sourceZombieId: -2, tag: "explosion", sourcePlayerId: "p3" },
@@ -161,6 +161,15 @@ function expectSameEvent(got: SimEvent | null, want: SimEvent): void {
 }
 
 describe("netEvents", () => {
+  it("Epic 14: a scream and a blocked shot say which zombie of the slot it was (the generation in its wire id, no new field)", () => {
+    const withGen = (7 << 8) | 0xc5; // slot 0xc5, generation 7
+    for (const e of [{ type: "screamer.screamed", zombieId: 0xc5, x: 1, y: 2, boosted: 3 }, { type: "zombie.shot_blocked", zombieId: 0xc5, x: 1, y: 2, dirX: 1, dirY: 0, weapon: "smg", sourceId: "p1" }] as SimEvent[]) {
+      const t = [...(encodeNetEvent(e, enc) as NetEvent)];
+      t[1] = withGen;
+      expect(decodeNetEvent(t as unknown as NetEvent, dec)).toMatchObject({ zombieId: 0xc5, generation: 7 });
+    }
+  });
+
   it("Story 5.12: a launcher round's tuple is unchanged (0 added bytes); a thrown item adds one field", () => {
     const base = { type: "grenade.launched", playerId: "p2", grenadeId: 9, x: 1, y: 2, tx: 3, ty: 4, landTick: 10, flightTicks: 10, seq: 5 } as const;
     expect((encodeNetEvent(base, enc) as NetEvent).length).toBe(9);

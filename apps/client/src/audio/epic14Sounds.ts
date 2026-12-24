@@ -13,20 +13,20 @@ import { playSfx, playSfxAt } from "./placeholderSfx";
 /** A sound older than this (s: a tab that slept) is skipped. */
 const LATE_S = 1;
 
-/** Which of its two looks the Screamer or Riot zombie in slot `id` has (`ZombieView.newLook`). */
-export type LookOf = (world: Readonly<World>, id: number) => number;
+/** Which of its two looks the Screamer or Riot zombie in slot `id` has (`ZombieView.newLook`); `generation`: the event's own (online), else the slot's. */
+export type LookOf = (world: Readonly<World>, id: number, generation?: number) => number;
 
 /** Every event of the frame, once. Nothing sounds for `screamer.warned`: the warning is to be seen, not heard (designer). */
 export function epic14EventSound(e: SimEvent, world: Readonly<World>, localId: string, lookOf: LookOf): void {
   switch (e.type) {
     case "screamer.screamed":
-      if ((e.ageS ?? 0) <= LATE_S) playSfxAt("zombie_screamer_scream", e.x, e.y, 0, 0, 0, lookOf(world, e.zombieId));
+      if ((e.ageS ?? 0) <= LATE_S) playSfxAt("zombie_screamer_scream", e.x, e.y, 0, 0, 0, lookOf(world, e.zombieId, e.generation));
       break;
     case "zombie.shot_blocked":
-      if ((e.ageS ?? 0) <= LATE_S) playSfxAt("zombie_shield_hit", e.x, e.y, 0, 0, 0, lookOf(world, e.zombieId));
+      if ((e.ageS ?? 0) <= LATE_S) playSfxAt("zombie_shield_hit", e.x, e.y, 0, 0, 0, lookOf(world, e.zombieId, e.generation));
       break;
     case "money.earned": // everybody is paid and gets their own event: heard once, wherever the Brute fell
-      if (e.reason === "bounty" && e.playerId === localId) playSfx("event_bounty_paid");
+      if (e.reason === "bounty" && e.playerId === localId && (e.ageS ?? 0) <= LATE_S) playSfx("event_bounty_paid");
       break;
     case "turret.fired":
       if (e.newTarget) // Story 14.6: a Smart turret's first shot at a new target

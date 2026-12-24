@@ -38,21 +38,24 @@ function playTo(room: FakeRoom, host: NetSimHost, setNow: (ms: number) => void, 
 }
 const wire = (e: SimEvent) => encodeNetEvent(e, { balance }) as NonNullable<ReturnType<typeof encodeNetEvent>>;
 const used: SimEvent = { type: "consumable.used", playerId: "p0", item: 1 };
+const bounty: SimEvent = { type: "money.earned", playerId: "p0", amount: 50, reason: "bounty" };
 const swung: SimEvent = { type: "melee.swung", playerId: "p0", weapon: "chainsaw", x: 10, y: 10, dirX: 1, dirY: 0, arcDeg: 60, rangeM: 1.5 };
 const age = (evs: SimEvent[], type: string) => evs.filter((e) => e.type === type).map((e) => (e as { ageS?: number }).ageS ?? 99);
 
-describe("Story 9.10c review L1: a teammate's consumable.used / melee.swung carry their age", () => {
+describe("Story 9.10c review L1: a teammate's consumable.used / melee.swung (Epic 14: and the money of a bounty) carry their age", () => {
   it("live: fresh (within a few ticks); a tab hidden across them wakes with them stale", () => {
     const live = setup();
-    live.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 12, events: [wire(used), wire(swung)] } satisfies SimEventsFlushed);
+    live.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 12, events: [wire(used), wire(swung), wire(bounty)] } satisfies SimEventsFlushed);
     const now = playTo(live.room, live.host, live.setNow, 11, 12 + RENDER_DELAY_TICKS + 2, true);
     expect(age(now, "consumable.used")).toHaveLength(1);
     expect(age(now, "consumable.used")[0]).toBeLessThanOrEqual(0.2);
     expect(age(now, "melee.swung")[0]).toBeLessThanOrEqual(0.2);
+    expect(age(now, "money.earned")[0]).toBeLessThanOrEqual(0.2);
     const slept = setup();
-    slept.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 20, events: [wire(used), wire(swung)] } satisfies SimEventsFlushed);
+    slept.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 20, events: [wire(used), wire(swung), wire(bounty)] } satisfies SimEventsFlushed);
     const late = playTo(slept.room, slept.host, slept.setNow, 11, 200 + RENDER_DELAY_TICKS, false);
     expect(age(late, "consumable.used")[0]).toBeGreaterThan(5);
     expect(age(late, "melee.swung")[0]).toBeGreaterThan(5);
+    expect(age(late, "money.earned")[0]).toBeGreaterThan(5);
   });
 });

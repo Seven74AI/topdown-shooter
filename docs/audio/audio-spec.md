@@ -121,9 +121,9 @@ page's levels. Hooks: `audio/epic14Sounds.ts` (one call per event, the same even
 | Moment | Cue | What plays | Heard | At once |
 | --- | --- | --- | --- | --- |
 | Screamer screams (`screamer.screamed`) | `zombie_screamer_scream` | the mourner raw, the steward through the megaphone (the zombie's own look) | by distance | 3 |
-| Bullet on a shield (`zombie.shot_blocked`) | `zombie_shield_hit` | clack and ricochet, police shield or car door: one of four takes, never the same twice running, pitch ±6 %, level ±15 %; steady fire eases to 60 % | by distance | 4, starts ≥ 80 ms apart (a Shotgun blast is one) |
-| Riot zombie winds up his shove | `zombie_riot_shove` | the grunt | by distance | 3 with the slam |
-| The shove is let go, hit or miss | `zombie_riot_shove_hit` | the slam, when the shield is fully out | by distance | 3 with the grunt |
+| Bullet on a shield (`zombie.shot_blocked`) | `zombie_shield_hit` | clack and ricochet, police shield or car door: one of four takes, never the same twice running, pitch ±6 %, level ±15 %; steady fire eases to 60 % | by distance | 4, starts ≥ 80 ms apart (a Shotgun blast is one) unless clearly nearer than the last |
+| Riot zombie winds up his shove | `zombie_riot_shove` | the grunt | by distance | 8 with the slam (4 Riots) |
+| The shove is let go, hit or miss | `zombie_riot_shove_hit` | the slam, when the shield is fully out | by distance | 8 with the grunt |
 | Bounty paid to me (`money.earned`, reason `bounty`) | `event_bounty_paid` | a bag of coins | everywhere | 1 |
 | Wave twist announced (with its banner) | `event_twist_announced` | a church bell | everywhere | 1 |
 | Smart turret chose a new target | `turret_smart_target` | a motor tick | by distance | 2, starts ≥ 0.5 s apart |

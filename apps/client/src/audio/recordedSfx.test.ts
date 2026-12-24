@@ -360,6 +360,41 @@ describe("Epic 14: the picked cues", () => {
     expect(voiceStats.played - played).toBe(1);
   });
 
+  it("a far shield under fire never silences the near one; one shot's pellets are still one sound", async () => {
+    const f = fakeContext();
+    await loadAll([], { z_shield_police: 1.6, z_shield_door: 1.6 });
+    let near = 0;
+    for (let i = 0; i < 40; i++) {
+      f.ctx.currentTime += 0.1; // the far one is hit, and 20 ms later the near one
+      playRecorded(f.ctx, bus, "zombie_shield_hit", 0, 0.07);
+      f.ctx.currentTime += 0.02;
+      const played = voiceStats.played;
+      playRecorded(f.ctx, bus, "zombie_shield_hit", 0, 0.8, 0, 0, 1);
+      near += voiceStats.played - played;
+    }
+    expect(near).toBe(40);
+    f.ctx.currentTime += 1;
+    const played = voiceStats.played;
+    for (const prio of [0.4, 0.42, 0.45, 0.41, 0.47]) playRecorded(f.ctx, bus, "zombie_shield_hit", 0, prio);
+    expect(voiceStats.played - played).toBe(1);
+  });
+
+  it("4 Riots shoving together: every grunt and every slam", async () => {
+    const f = fakeContext();
+    await loadAll();
+    for (let round = 0; round < 5; round++) {
+      f.ctx.currentTime += 1.5;
+      for (const cue of ["zombie_riot_shove", "zombie_riot_shove_hit"]) {
+        for (let i = 0; i < 4; i++) {
+          f.ctx.currentTime += 0.02;
+          playRecorded(f.ctx, bus, cue, 0, 1 - i * 0.2, cue === "zombie_riot_shove" ? 0.4 : 0.06);
+        }
+        f.ctx.currentTime += 0.3;
+      }
+    }
+    expect(voiceStats).toMatchObject({ played: 40, skipped: 0, stolen: 0 });
+  });
+
   it("the shove: the grunt alone in the windup, then the slam `durS` after the blow is let go", async () => {
     const f = fakeContext();
     await loadAll([], { z_shove_police: 1.745 });

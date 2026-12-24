@@ -8,7 +8,7 @@ import { epic14EventSound, shoveGruntSound, shoveHitSound, twistSound } from "./
 
 /** Epic 14's one-shot sounds: one cue per event, on the right one. */
 const world = {} as World;
-const lookOf = (_w: unknown, id: number): number => id % 2;
+const lookOf = (_w: unknown, id: number, generation = 0): number => (id + generation) % 2;
 const send = (e: unknown): void => epic14EventSound(e as SimEvent, world, "me", lookOf);
 beforeEach(() => { calls.length = 0; });
 
@@ -20,6 +20,12 @@ describe("Epic 14: one cue per event", () => {
     send({ type: "screamer.screamed", zombieId: 5, x: 3, y: 4, boosted: 0, ageS: 0.4 });
     send({ type: "screamer.screamed", zombieId: 5, x: 3, y: 4, boosted: 0, ageS: 3 });
     expect(calls).toEqual([["zombie_screamer_scream", 1, 2, 0, 0, 0, 0], ["zombie_screamer_scream", 3, 4, 0, 0, 0, 1]]);
+  });
+
+  it("online the look is the event's own zombie's, whatever the slot holds here now", () => {
+    send({ type: "screamer.screamed", zombieId: 4, generation: 1, x: 1, y: 2, boosted: 0 });
+    send({ type: "zombie.shot_blocked", zombieId: 4, generation: 1, x: 1, y: 2, weapon: "pistol", sourceId: "me" });
+    expect(calls.map((c) => c[6])).toEqual([1, 1]);
   });
 
   it("a bullet on the shield, a survivor's or a turret's, on that shield's metal", () => {
@@ -42,6 +48,7 @@ describe("Epic 14: one cue per event", () => {
   it("the bounty once on my screen, though every survivor is paid; no other money", () => {
     for (const playerId of ["me", "p2", "p3"]) send({ type: "money.earned", playerId, amount: 50, reason: "bounty" });
     send({ type: "money.earned", playerId: "me", amount: 5, reason: "kill" });
+    send({ type: "money.earned", playerId: "me", amount: 50, reason: "bounty", ageS: 1.5 }); // a woken tab
     expect(calls).toEqual([["event_bounty_paid"]]);
   });
 
