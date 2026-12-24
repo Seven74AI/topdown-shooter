@@ -270,5 +270,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * and `fx.maxGorePieces` change `balance.version`; the simulation is unchanged.
  * Epic 11 (11.2, 11.5): re-pinned (was 3740404631) only because `balance.version` (new `districts.json`, `boss.json` without
  * `entryPoints`) changed (checked: with the old version string 3740404631 comes back); the simulation is unchanged.
+ * Story 9.24: re-pinned (was 2135654657) only because `controls.json › fx.maxRoofFans` and `fx.maxRoofPuffs` change
+ * `balance.version` (checked: with the old version string 2135654657 comes back); the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 2135654657;
+const GOLDEN_DIGEST = 1403707062;
