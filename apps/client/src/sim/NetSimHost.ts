@@ -512,6 +512,7 @@ export class NetSimHost implements SimHost {
     this.countFreeze();
     // Story 2.7: the horde first, so my shots this frame assist toward and stop at what is drawn.
     this.applyHorde(this.renderTickNow);
+    if (this.world.run.phase === "wave" && this.smartTurretStands()) this.cosmetics.ensureGrid(); // Story 14.6: its camera or dish looks for zombies before a shot flies
     this.cosmetics.update(frameDtS);
     if (frameDtS > 0) this.stepInputs(frameDtS);
     this.predictor.frame(frameDtS);
@@ -768,8 +769,8 @@ export class NetSimHost implements SimHost {
       } else if (e.type === "zombie.brute_spawned") {
         // Story 5.7 (Beat the rule 9): its age, so a woken tab's backlog neither roars nor shows the banner late.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
-      } else if (e.type === "building.placed") {
-        // Story 5.23 (AC 6): its age, so a woken tab's backlog plays no thunk, haptic or dust.
+      } else if (e.type === "building.placed" || e.type === "building.upgraded" || e.type === "building.repaired" || e.type === "building.destroyed") {
+        // Story 5.23 (AC 6): its age, so a woken tab's backlog plays no thunk, haptic or dust; Story 14.6: nor a turret's old upgrade, repair or wreck.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
       } else if (e.type === "event.triggered" || e.type === "event.phase_changed") {
         // Story 6.8 (brief 14): its age, so a woken tab's backlog shows no late banner or sound (the marker follows the room state).
@@ -1056,6 +1057,12 @@ export class NetSimHost implements SimHost {
     n.apparentHits = this.hits.counts.apparentHits;
     n.confirmed = this.hits.counts.confirmed;
     n.reversed = this.hits.counts.reversed;
+  }
+
+  private smartTurretStands(): boolean {
+    const list = this.world.buildings.list;
+    for (let i = 0; i < list.length; i++) if (turretStats(this.world.balance, (list[i] as Building).type)?.smart) return true;
+    return false;
   }
 
   /** Story 2.5: the horde at one render tick (Story 2.6's adaptive delay passes its own) into the mirror. */

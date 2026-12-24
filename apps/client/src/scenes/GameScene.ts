@@ -600,7 +600,7 @@ export class GameScene extends Phaser.Scene {
   /** Story 9.10: the current survivor event's voice (0 man / 1 woman / 2 child). */
   private survivorVoice = 0;
   /** Stories 3.6, 14.6: the turrets (aim from the World / `turret.fired`), and what they read besides the World. */
-  private readonly turretCtx: TurretContext = { tick: 0, drops: null, nowMs: 0, placing: null, selected: 0 };
+  private readonly turretCtx: TurretContext = { tick: 0, drops: null, nowMs: 0, placing: null };
   private turretView: TurretView | null = null;
   /** Story 5.10: floodlight pools (pooled glow images) and med station rings; the heal cue from state. */
   private floodlightView: FloodlightView | null = null;
@@ -2731,7 +2731,6 @@ export class GameScene extends Phaser.Scene {
     tc.drops = this.placeFxView;
     tc.nowMs = this.time.now;
     tc.placing = this.placement.active ? this.placement.type : null;
-    tc.selected = this.repairPanel.id;
     this.turretView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000, tc);
     this.medStationView?.update(host.world, this.cameras.main.zoom); // Story 5.10
     this.selectView?.update(host.world, this.repairPanel.id);

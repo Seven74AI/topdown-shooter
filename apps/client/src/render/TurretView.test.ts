@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("phaser", () => ({ default: {}, BlendModes: { NORMAL: 0, ADD: 1 } }));
+const city = vi.hoisted(() => ({ busy: false }));
+vi.mock("./city/bakesBusy", () => ({ cityBakesBusy: () => city.busy }));
 import { BUILD_GRID_M, TICK_DT_S, addBuildingAt, addPlayer, buildingCentreX, buildingCentreY, createWorld, damageBuilding, loadBalance, removeBuilding, setBuildingType, spawnZombie, startBuild, startWave, step, type Building, type SimEvent, type World } from "@topdown/shared";
 import type * as PhaserNs from "phaser";
 import { FX_BAND_REPAIR, FX_BAND_UPGRADE, FX_BRASS, FX_STEEL, FX_WOOD, TURRET_FX_KEY, setTurretBakeForTests, type TurretBake } from "./city/turretBake";
 import { PLAIN_KEY, TURRET_SHEETS, plainFrames, turretSheetSpec, type TurretSheetCode } from "./city/turretFrames";
+import { DOTS_DEPTH } from "./PlaceFxView";
 import { TurretView, type TurretContext } from "./TurretView";
 import { StubScene, nodeCanvas, type StubImage } from "./objectiveView.testkit";
 import { TURRET, lookOf, partOf } from "./turretPlan";
@@ -20,6 +23,7 @@ let asked: Set<TurretSheetCode>;
 let scene: StubScene;
 const rect = (name: string): [string, { x: number; y: number; w: number; h: number }] => [name, { x: 0, y: 0, w: 8, h: 8 }];
 beforeEach(() => {
+  city.busy = false;
   scene = new StubScene();
   const canvas = nodeCanvas(8, 8);
   scene.tex.set(PLAIN_KEY, { canvas, frames: new Map(plainFrames().map((f) => rect(f.name))) });
@@ -50,7 +54,7 @@ function setup(low = false) {
   world.events.subscribe((e) => events.push(e));
   startBuild(world);
   startWave(world);
-  const ctx: TurretContext = { tick: 0, drops: null, nowMs: 0, placing: null, selected: 0 };
+  const ctx: TurretContext = { tick: 0, drops: null, nowMs: 0, placing: null };
   let frames = 0;
   /** Frames at 60 per second over the 20 per second rules, as the game does it. */
   const go = (seconds: number, each: () => void = noop): void => {
@@ -87,13 +91,19 @@ describe("Story 14.6: TurretView", () => {
     expect(new Set(seenIn(/^turret_/).map((i) => i.texture.key))).toEqual(new Set(["turret_b0", "turret_bs", "turret_c0"]));
   });
 
-  it("the foot lies under the owner's tab and dots", () => {
+  it("the foot lies under the owner's tab; the owner's dot over all of a Smart turret, under the zombies", () => {
     const { go, put } = setup();
     for (let i = 0; i < 30; i++) put("auto_turret", i & 1, 0, 10 + (i % 10) * 2, 10 + Math.floor(i / 10) * 2);
     go(0.1);
     const feet = seenIn(/^turret_/).filter((i) => i.frame.includes("base"));
     expect(feet.length).toBe(30);
-    for (const f of feet) expect(f.depth).toBeLessThan(3.2); // PlaceFxView
+    for (const f of feet) expect(f.depth).toBeLessThan(3.25); // PlaceFxView
+    for (let i = 0; i < 70; i++) put("smart_turret", i & 1, (i >> 1) & 1, 10 + (i % 20), 20 + Math.floor(i / 20));
+    go(0.1);
+    const all = seenIn(/^turret_/).filter((i) => i.depth < 5);
+    expect(all.length).toBeGreaterThan(300);
+    for (const i of all) expect(i.depth).toBeLessThan(DOTS_DEPTH);
+    expect(DOTS_DEPTH).toBeLessThan(5);
   });
 
   it("the gun is on the shot's line in the very frame of the shot, for both kinds", () => {
@@ -231,6 +241,51 @@ describe("Story 14.6: TurretView", () => {
     expect(layer(/^turret_a0$/, "base")).toBeDefined();
     damageBuilding(world, b, 1e6);
     expect(() => go(1)).not.toThrow();
+  });
+
+  it("the basic looks are baked before the first turret, one after the other, once the city's own bakes are still; the parts with the first turret", () => {
+    ready.clear();
+    city.busy = true;
+    const { go, put } = setup();
+    go(3);
+    expect([...asked]).toEqual([]);
+    city.busy = false;
+    go(0.5);
+    city.busy = true; // a short pause between two of the city's
+    go(0.5);
+    city.busy = false;
+    go(0.5);
+    expect([...asked]).toEqual([]);
+    go(0.5);
+    expect([...asked]).toEqual(["a0"]);
+    ready.add("a0");
+    go(0.1);
+    expect([...asked]).toEqual(["a0", "b0"]);
+    put("auto_turret", 1, 0);
+    go(0.05);
+    expect([...asked]).toEqual(expect.arrayContaining(["bs", "c0"]));
+  });
+
+  it("a tab that wakes up: old upgrades, repairs and wrecks aren't played, only their result", () => {
+    const { world, view, go, put } = setup();
+    const b = put("auto_turret", 0, 1);
+    const gone = put("smart_turret", 1, 0, 30, 16);
+    go(0.5);
+    const at = { x: 20.5, y: 16.5 };
+    const wreck: SimEvent = { type: "building.destroyed", buildingId: gone.id, buildingType: gone.type, ownerId: "p0", gx: gone.gx, gy: gone.gy, rot: 0 };
+    const up: SimEvent = { type: "building.upgraded", buildingId: b.id, playerId: "p0", cost: 1, toType: "smart_turret", ...at };
+    setBuildingType(world, b, "smart_turret");
+    view.handle({ ...up, ageS: 3 }, world);
+    view.handle({ type: "building.repaired", buildingId: b.id, playerId: "p0", cost: 1, ...at, ageS: 3 }, world);
+    view.handle({ ...wreck, ageS: 3 }, world);
+    removeBuilding(world, gone.id);
+    go(0.05);
+    expect(seenIn(/^turret_fx$/).length).toBe(0);
+    expect(seenIn(/^turret_[bc]/).length).toBe(0);
+    expect(layer(/^turret_d0$/, "part").alpha).toBe(1);
+    const y = layer(/^turret_d0$/, "part").y;
+    go(1);
+    expect(layer(/^turret_d0$/, "part").y).toBeCloseTo(y, 6); // it stood there already
   });
 
   it("a sold turret in the middle of the list doesn't change the others", () => {

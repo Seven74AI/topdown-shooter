@@ -28,7 +28,11 @@ export const TURRET = {
 const N = TURRET;
 
 /** Which look and which part: from the turret's own number, half and half. Every player sees the same and it never changes. */
-const looksHash = (id: number): number => Math.imul(id ^ (id >>> 7), 0x9e3779b1) >>> 0;
+const looksHash = (id: number): number => {
+  let v = Math.imul(id ^ (id >>> 7), 0x9e3779b1);
+  v = Math.imul(v ^ (v >>> 15), 0x85ebca6b); // mixed twice: neighbours in a run (1, 2, 3…) must not all look the same
+  return (v ^ (v >>> 13)) >>> 0;
+};
 export const lookOf = (id: number): LookId => ((looksHash(id) >>> 13) & 1) as LookId;
 export const partOf = (id: number): PartId => ((looksHash(id) >>> 21) & 1) as PartId;
 

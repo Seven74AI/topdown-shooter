@@ -1,14 +1,14 @@
 import * as Phaser from "phaser";
-import { buildingById, buildingStats, footprint, type Box, type World } from "@topdown/shared";
+import { buildingById, buildingStats, footprint, turretStats, type Box, type World } from "@topdown/shared";
 import { DustPool, TabPool, ThudPool, DOT_RADIUS_M } from "./placeFxPools";
-import { DOT_INSET_M, DOT_OUTLINE_M, DUST_COLOR, DUST_LIFE_S, DUST_PER_PUFF, TAB_ARM_M, TAB_THICK_M, ownerColor } from "./placeFeel";
+import { DOT_INSET_M, DOT_OUTLINE_M, DUST_COLOR, DUST_LIFE_S, DUST_PER_PUFF, TAB_ARM_M, TAB_THICK_M, dotCornerX, dotCornerY, ownerColor } from "./placeFeel";
 import { fxAtlasReady } from "./fx/fxAtlases";
 import { fxLow, halfCap } from "./fx/fxQuality";
 import { AMBIENT, ambientImage, cropScale } from "./fx/ambientAtlas";
 import { SLOT_COLORS } from "./playerColors";
 
 /** Above the buildings (3) and their cracks (3.05), below zombies (5) and players (10). */
-const DOTS_DEPTH = 3.2;
+export const DOTS_DEPTH = 4.9; // Story 14.6: over a turret and its camera or dish (4 to 4.8), under the zombies (5)
 const TABS_DEPTH = 3.25;
 /** Dust is over the buildings it rises from, still below bodies. */
 const DUST_DEPTH = 3.3;
@@ -262,8 +262,9 @@ export class PlaceFxView {
       if (!b) continue;
       const slot = world.players.has(b.ownerId) ? this.slotOf(b.ownerId) : -1;
       const inset = Math.min(DOT_INSET_M, (b.maxX - b.minX) / 2, (b.maxY - b.minY) / 2);
-      const cx = b.minX + inset;
-      const cy = b.minY + inset;
+      const turret = turretStats(world.balance, b.type) !== undefined;
+      const cx = turret && dotCornerX(b.aimX, b.aimY) > 0 ? b.maxX - inset : b.minX + inset;
+      const cy = turret && dotCornerY(b.aimX, b.aimY) > 0 ? b.maxY - inset : b.minY + inset;
       g.fillStyle(DOT_OUTLINE, 0.9).fillCircle(cx, cy, DOT_RADIUS_M + DOT_OUTLINE_M);
       g.fillStyle(ownerColor(slot, SLOT_COLORS), 1).fillCircle(cx, cy, DOT_RADIUS_M);
     }

@@ -35,6 +35,12 @@ export const TAB_THICK_M = 0.08;
 export const DOT_DIAMETER_M = 0.18;
 export const DOT_INSET_M = 0.2;
 export const DOT_OUTLINE_M = 0.03;
+/**
+ * Story 14.6: a turret's dot lies on the corner nobody uses: a third of a turn on from the barrel, as far from it as from the camera
+ * or dish (back left of the gun). −1 or 1 along x and y from its middle. The gun holds still in a build phase, so the dot does too.
+ */
+export const dotCornerX = (aimX: number, aimY: number): number => (-0.5 * aimX - 0.866 * aimY < 0 ? -1 : 1);
+export const dotCornerY = (aimX: number, aimY: number): number => (0.866 * aimX - 0.5 * aimY < 0 ? -1 : 1);
 /** D7: an owner who left (slot −1). */
 export const OWNER_LEFT_COLOR = 0x9e9e9e;
 /** AC 2 / AC 3: the haptics (ms; Android only). */

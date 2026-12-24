@@ -35,6 +35,8 @@ export function requestObjectiveArt(code: ObjectiveCode): void {
 export function objectiveArtReady(code: ObjectiveCode): boolean {
   return bake?.sheets.get(code)?.ready ?? false;
 }
+/** Pictures are still being made (asking changes nothing). */
+export const objectiveBakeBusy = (): boolean => bake?.busy ?? false;
 /** Once per game frame. */
 export function pumpObjectiveArt(frame: number): boolean {
   if (!bake || frame === lastFrame) return false;
