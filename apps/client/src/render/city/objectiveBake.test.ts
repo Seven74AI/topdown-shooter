@@ -51,6 +51,27 @@ describe("Story 14.5: the side objectives' bake", () => {
     expect([w.dead, b.busy, b.stats.landed, b.sheets.size]).toEqual([true, false, names.length, 1]);
   });
 
+  it("lands one picture a frame in a fast game and more in a slow one's long frames", () => {
+    for (const [frameMs, max] of [[16, 2], [300, 40]] as const) {
+      FakeWorker.all = [];
+      const b = new ObjectiveBake(nodeCanvas, sheet, () => new FakeWorker());
+      let t = 1000;
+      const clock = (): number => (t += 3); // each look at the clock costs 3 ms, as landing one picture may
+      b.request("AT-A");
+      b.pump(4, clock);
+      (FakeWorker.all[0] as FakeWorker).answer();
+      for (let i = 0; i < 3; i++) {
+        t += frameMs;
+        const before = b.stats.landed;
+        b.pump(4, clock);
+        const n = b.stats.landed - before;
+        expect(n).toBeGreaterThanOrEqual(1);
+        expect(n).toBeLessThanOrEqual(max / 2);
+        if (frameMs > 100) expect(n).toBeGreaterThan(5);
+      }
+    }
+  });
+
   it("a wiped canvas is baked again and not shown meanwhile", () => {
     const b = new ObjectiveBake(nodeCanvas, sheet, () => new FakeWorker());
     b.request("RD-A");

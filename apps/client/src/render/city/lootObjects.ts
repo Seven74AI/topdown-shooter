@@ -14,15 +14,22 @@
 export type G = CanvasRenderingContext2D;
 let makeCanvas: (w: number, h: number) => HTMLCanvasElement = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 /** Story 14.5: runs `f` with every canvas of this renderer made by `make` (a bake worker's OffscreenCanvas, a node canvas in tests). */
-export function withLootCanvas<T>(make: (w: number, h: number) => HTMLCanvasElement, f: () => T): T {
+export function withLootCanvas<T>(make: (w: number, h: number) => HTMLCanvasElement, f: () => T, done: (c: HTMLCanvasElement) => void = keep): T {
   const prev = makeCanvas;
+  const prevDone = doneCanvas;
   makeCanvas = make;
+  doneCanvas = done;
   try {
     return f();
   } finally {
     makeCanvas = prev;
+    doneCanvas = prevDone;
   }
 }
+/** Called with each scratch canvas once it has been read (a worker uses it again: `objectiveBakeWorker.ts`). */
+const keep = (): void => {};
+let doneCanvas: (c: HTMLCanvasElement) => void = keep;
+export function scratchDone(c: HTMLCanvasElement): void { doneCanvas(c); }
 export function canvas(w: number, h: number): HTMLCanvasElement { return makeCanvas(w, h); }
 export function ctx(c: HTMLCanvasElement): G { return c.getContext("2d", { willReadFrequently: true }) as G; }
 export function roundRect(g: G, x: number, y: number, w: number, h: number, r: number): void { g.beginPath(); g.roundRect(x, y, w, h, r); }
@@ -107,6 +114,8 @@ export function maskOf(w: number, h: number, draw: (g: G) => void, blur = 0): Fl
     src = b;
   }
   const d = ctx(src).getImageData(0, 0, w, h).data;
+  scratchDone(c);
+  if (src !== c) scratchDone(src);
   const out = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) out[i] = (d[i * 4 + 3] as number) / 255;
   return out;
@@ -206,6 +215,7 @@ export function* renderSteps(o: Relief): Generator<void, HTMLCanvasElement, void
   const og = ctx(out);
   og.imageSmoothingQuality = "high";
   og.drawImage(hi, 0, 0, o.w, o.h);
+  scratchDone(hi);
   return out;
 }
 

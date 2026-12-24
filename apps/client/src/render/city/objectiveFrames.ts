@@ -82,8 +82,8 @@ function markOnly(printed: HTMLCanvasElement, plain: HTMLCanvasElement, make: Ma
   ctx(out).putImageData(img, 0, 0);
   return out;
 }
-/** Bakes picture `name` of `code` (its lit picture and its shadow, each the size of its frame) in short steps. */
-export function* objectivePictureSteps(code: ObjectiveCode, name: string, make: Make): Generator<void, BakedPicture, void> {
+/** Bakes picture `name` of `code` (its lit picture and its shadow, each the size of its frame) in short steps. `done`: gets each scratch canvas back. */
+export function* objectivePictureSteps(code: ObjectiveCode, name: string, make: Make, done?: (c: HTMLCanvasElement) => void): Generator<void, BakedPicture, void> {
   const d = sourceOf(code)[name];
   const boxes = OBJECTIVE_BOXES[code]?.[name];
   if (!d || !boxes) throw new Error(`no picture ${code} ${name}`);
@@ -95,7 +95,7 @@ export function* objectivePictureSteps(code: ObjectiveCode, name: string, make: 
   function* lit(g: Group): Generator<void, HTMLCanvasElement, void> {
     const it = renderGroup({ ...g, box }, px);
     for (;;) {
-      const r = withLootCanvas(make, () => it.next()); // the renderer's canvas maker is set only while it runs
+      const r = withLootCanvas(make, () => it.next(), done); // the renderer's canvas maker is set only while it runs
       if (r.done) return r.value;
       yield;
     }
@@ -105,7 +105,7 @@ export function* objectivePictureSteps(code: ObjectiveCode, name: string, make: 
   if (!s) return { pic, shade: null };
   yield;
   const shade = make(s[2], s[3]);
-  withLootCanvas(make, () => groupShadow(ctx(shade), d, s[2], s[3], -s[0], -s[1], OBJ_SHADE_PX_PER_M));
+  withLootCanvas(make, () => groupShadow(ctx(shade), d, s[2], s[3], -s[0], -s[1], OBJ_SHADE_PX_PER_M), done);
   return { pic, shade };
 }
 export const objectivePictureNames = (code: ObjectiveCode): string[] => Object.keys(OBJECTIVE_BOXES[code] ?? {});

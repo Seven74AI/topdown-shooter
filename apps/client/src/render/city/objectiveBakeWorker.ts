@@ -10,11 +10,30 @@ interface WorkerScope {
   postMessage(message: ObjectiveBakeResult, transfer: Transferable[]): void;
 }
 const scope = self as unknown as WorkerScope;
-const make = (w: number, h: number): HTMLCanvasElement => new OffscreenCanvas(Math.max(1, w), Math.max(1, h)) as unknown as HTMLCanvasElement;
+// Canvases are used again: in a running game a NEW canvas's first readback waits for the busy GPU process (measured headless:
+// 27 ms each, some 30 a picture; `canvasRecycle.ts`), a reused one's doesn't.
+const pool = new Map<string, HTMLCanvasElement[]>();
+const resettable = typeof OffscreenCanvasRenderingContext2D !== "undefined" && "reset" in OffscreenCanvasRenderingContext2D.prototype;
+const make = (w: number, h: number): HTMLCanvasElement => {
+  const W = Math.max(1, w);
+  const H = Math.max(1, h);
+  const c = pool.get(`${W}x${H}`)?.pop();
+  if (!c) return new OffscreenCanvas(W, H) as unknown as HTMLCanvasElement;
+  (c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D).reset();
+  return c;
+};
+const done = (c: HTMLCanvasElement): void => {
+  if (!resettable) return;
+  const k = `${c.width}x${c.height}`;
+  const list = pool.get(k);
+  if (!list) pool.set(k, [c]);
+  else if (list.length < 4) list.push(c);
+};
 const pixels = (c: HTMLCanvasElement | null, tr: Transferable[]): ImageData | null => {
   if (!c) return null;
   const d = (c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D).getImageData(0, 0, c.width, c.height);
   tr.push(d.data.buffer);
+  done(c);
   return d;
 };
 const tasks: { code: ObjectiveBakeJob["code"]; name: string }[] = [];
@@ -25,7 +44,7 @@ function next(): void {
     running = false;
     return;
   }
-  const it = objectivePictureSteps(t.code, t.name, make);
+  const it = objectivePictureSteps(t.code, t.name, make, done);
   let r = it.next();
   while (!r.done) r = it.next();
   const tr: Transferable[] = [];

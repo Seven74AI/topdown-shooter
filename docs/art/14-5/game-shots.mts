@@ -28,10 +28,11 @@ await p.evaluate(`(()=>{const w=window.__game.scene.getScene("Game").host.world;
 await p.waitForFunction(`window.__game.scene.getScene("Game").host.world.zombies.aliveCount>=8`, null, { timeout: 60000 });
 await p.evaluate(`(()=>{const g=window.__game.scene.getScene("Game"),w=g.host.world,z=w.zombies;w.waves.paused=true;const q=[...w.players.values()][0];
   window.__C={x:21,y:15.4};window.__me=[0.9,1.85];const ids=Array.from(z.aliveIds).slice(0,z.aliveCount);const spots=[[3.7,2.9],[4.5,1.4],[3.5,-2.9],[1.6,3.7],[-3.3,-2.9],[-2.0,3.3],[4.8,-1.4]];
-  window.__hold=setInterval(()=>{const C=window.__C;q.x=q.prevX=C.x+window.__me[0];q.y=q.prevY=C.y+window.__me[1];ids.forEach((id,i)=>{const s=spots[i]||[60,60];z.x[id]=z.prevX[id]=C.x+s[0];z.y[id]=z.prevY[id]=C.y+s[1];});},4);
+  window.__hold=setInterval(()=>{const C=window.__C;const st=${Number(process.env.STAGE ?? 0)};if(st)w.decay.stage=st;q.x=q.prevX=C.x+window.__me[0];q.y=q.prevY=C.y+window.__me[1];ids.forEach((id,i)=>{const s=spots[i]||[60,60];z.x[id]=z.prevX[id]=C.x+s[0];z.y[id]=z.prevY[id]=C.y+s[1];});},4);
   window.__show=null;let id=100;window.__set=(x)=>{window.__show={id:++id,x:window.__C.x,y:window.__C.y,ageS:1e4,progress:0,held:false,doneS:-1,leaveS:-1,...x};};
   g.objectiveReader.read=()=>window.__show;})()`);
 await p.waitForTimeout(5000); // the characters' relit frames land a few seconds in
+// `STAGE=5` in the environment forces the decay stage: the fog without the blackout of waves 9 and 10
 const LOOK: Record<string, number> = { "AT-A": 30, "AT-B": 30 };
 for (const item of list.split(",")) {
   const [code, moment, how = "crop"] = item.split(":") as [string, string, string?];

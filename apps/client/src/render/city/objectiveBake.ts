@@ -14,6 +14,7 @@ import { objectivePictureNames, objectivePictureSteps, objectiveSheetSpec, type 
  */
 export const OBJECTIVE_BAKE_MS_PER_FRAME = 4;
 export const OBJECTIVE_WORKER_TIMEOUT_MS = 20_000;
+const MAX_LAND_MS = 30;
 
 export interface ObjectiveBakeJob {
   readonly code: ObjectiveCode;
@@ -168,10 +169,12 @@ export class ObjectiveBake {
     if (!this.busy) return false;
     const t0 = now();
     if (this.lastPump > 0 && t0 - this.lastPump > 1000) this.deadline += t0 - this.lastPump; // a frozen tab isn't a silent worker
+    // landing a finished picture costs a few ms: a slow game (few, long frames) lands more of them in each, at most a tenth of its time
+    const landMs = Math.max(budgetMs / 2, this.lastPump > 0 ? Math.min(MAX_LAND_MS, (t0 - this.lastPump) / 10) : 0);
     this.lastPump = t0;
     if (this.inFlight > 0 && t0 > this.deadline) this.dropWorker();
     if (this.queue.length > 0) this.toWorker(t0);
-    for (let first = true; this.arrived.length > 0 && (first || now() - t0 < budgetMs / 2); first = false) {
+    for (let first = true; this.arrived.length > 0 && (first || now() - t0 < landMs); first = false) {
       const a = this.arrived.shift() as ObjectiveBakeResult;
       this.land(a.code, a.name, a.pic, a.shade);
     }

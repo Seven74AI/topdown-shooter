@@ -5,7 +5,7 @@
  * prop's middle, +x = a vehicle's front, light fixed to the screen (a turned part is baked turned). Canvas 2D only.
  */
 import { LIGHT_DIR } from "./palette";
-import { canvas, cl, ctx, fbm, mix, renderSteps, type G, type Layer, type Rgb } from "./lootObjects";
+import { canvas, cl, ctx, fbm, mix, renderSteps, scratchDone, type G, type Layer, type Rgb } from "./lootObjects";
 
 export type Shape = (g: G) => void;
 type Pt = readonly [number, number];
@@ -224,6 +224,7 @@ export function groupShadow(g: G, d: Group, w: number, h: number, ox: number, oy
   g.filter = `blur(${(0.02 + to * 0.07) * RM}px)`;
   g.drawImage(c, 0, 0);
   g.restore();
+  scratchDone(c);
 }
 
 // ─── light (additive) ───
