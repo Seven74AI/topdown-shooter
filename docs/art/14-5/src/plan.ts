@@ -38,6 +38,8 @@ export const SOLID: Readonly<Record<Code, readonly Solid[]>> = {
   "RD-A": [{ box: [-1.1, -0.95, 1.7, 0.3] }],
   "RD-B": [{ box: [-1.3, -0.8, 1.4, 0.6] }],
 };
+/** The part of the street each prop needs in a close-up: width, height, middle (m). */
+export const FRAME: Readonly<Record<Code, readonly [number, number, number, number]>> = { "GN-E": [4.8, 3.6, 0, 0.05], "AT-A": [7.9, 3.7, 0, 0.1], "AT-B": [8.3, 3.7, 0.1, 0.1], "RD-A": [4.4, 4.5, 0.15, 0.75], "RD-B": [4.4, 4.5, 0, 0] };
 /** The marker's tip, above the prop's top edge (m from the middle). */
 export const PIN_Y: Readonly<Record<Code, number>> = { "GN-E": -1.75, "AT-A": -1.55, "AT-B": -1.55, "RD-A": -1.2, "RD-B": -1.25 };
 /** Where the Radio's crate lands (m from the middle). */

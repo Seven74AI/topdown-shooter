@@ -2,7 +2,7 @@
 import type { G } from "../../../../apps/client/src/render/city/lootObjects";
 import { LAMPW, halo } from "./kit";
 import { drawGlow, drawParts, drawPin, drawPool, drawRing, opsOf, type Lib, type Op, type Pic } from "./models";
-import { ACTIONS, CODES, CRATE_AT, HELD_U, LOOKS, MOVERS, NUM, ORDER, OVER_PEOPLE, PIN_Y, PROPS, SOLID, lenOf, partsAt, planAt, propOf, type ActionId, type Code, type PlanState, type PropId } from "./plan";
+import { ACTIONS, CODES, CRATE_AT, FRAME, HELD_U, LOOKS, MOVERS, NUM, ORDER, OVER_PEOPLE, PIN_Y, PROPS, SOLID, lenOf, partsAt, planAt, propOf, type ActionId, type Code, type PlanState, type PropId } from "./plan";
 import { AGREED, FAULTS, GOAL, IDEA, LAYERS, PNAME, PROPOSALS, STATE_NAMES, lanes, moments, timing } from "./words";
 
 interface Check { code: Code; same: number[]; order: string[]; states: { key: string; seen: { el: string; seen: number }[] }[]; px: number[]; moved: string[]; wrong: string[]; strip: string[]; light: { pic: string; ratio: number; shade: number }[]; pics: number }
@@ -90,7 +90,8 @@ function crowd(p: PropId, a: ActionId, t: number): [number, number, number][] {
     let r = r0;
     if (a === "wait" || a === "leave") r = 5;
     else if (a === "pause") r = Math.min(5, Math.max(r0, t < 4 ? 4 + 4 * (t - 2) : 4 - 4 * (t - 6)));
-    return [(x / r0) * r, (y / r0) * r, i];
+    const back = a === "pause" && t > 4 && r > r0; // they face the way they walk
+    return [(x / r0) * r, (y / r0) * r, back ? (i === 0 ? 3 : 4) : i];
   });
 }
 function street(g: G, V: View): void {
@@ -208,8 +209,6 @@ function figure(w: number, h: number, caption: string, draw: (c: HTMLCanvasEleme
   f.insertAdjacentHTML("beforeend", `<figcaption>${caption}</figcaption>`);
   return f;
 }
-/** The part of the street each prop needs in a close-up: width, height, middle (m). */
-const FRAME: Readonly<Record<Code, readonly [number, number, number, number]>> = { "GN-E": [4.8, 3.6, 0, 0.05], "AT-A": [7.9, 3.7, 0, 0.1], "AT-B": [8.3, 3.7, 0.1, 0.1], "RD-A": [4.4, 4.5, 0.15, 0.75], "RD-B": [4.4, 4.5, 0, 0] };
 const FIG: Readonly<Record<PropId, readonly [string, number]>> = { generator: ["gen", 200], truck: ["wide", 250], radio: ["rad", 180] };
 function close(c: Code, w: number, extra: Partial<View> = {}): View {
   const [fw, fh, cx, cy] = FRAME[c];
@@ -239,7 +238,7 @@ function player(): void {
     seg($("#p-look"), LOOKS[P.prop].map((l, i) => [i, `${l.code} ${l.name}`] as const), () => P.look, (v) => { P.look = v; dirty = true; });
     seg($("#p-action"), ACTIONS.map((x) => [x.id, x.name] as const), () => P.action, (v) => { P.action = v; restart(); });
   };
-  seg($("#p-prop"), PROPS.map((x) => [x, PNAME[x]] as const), () => P.prop, (v) => { P.prop = v; P.look = 0; bars(); restart(); });
+  const props = seg($("#p-prop"), PROPS.map((x) => [x, PNAME[x]] as const), () => P.prop, (v) => { P.prop = v; P.look = 0; bars(); restart(); });
   bars();
   const pb = $<HTMLButtonElement>("#p-play");
   const label = (): void => { pb.textContent = P.play ? "Pause" : "Play"; };
@@ -287,7 +286,7 @@ function player(): void {
   restart();
   requestAnimationFrame(tick);
   addEventListener("resize", () => { dirty = true; });
-  (window as unknown as Record<string, unknown>).__plan = { set: (o: Partial<typeof P>) => { Object.assign(P, o); P.play = false; label(); bars(); speeds(); scrub.max = String(len()); paint(); }, planAt, partsAt, state: P };
+  (window as unknown as Record<string, unknown>).__plan = { set: (o: Partial<typeof P>) => { Object.assign(P, o); P.play = false; box.checked = P.solid; label(); props(); bars(); speeds(); scrub.max = String(len()); paint(); }, planAt, partsAt, state: P };
 }
 
 /* ---------------------------------------------------------------- the plan: goal, parts, timeline, key moments */
@@ -299,7 +298,7 @@ function dope(c: Code, a: ActionId): string {
   const ticks: number[] = [];
   for (let t = 0; t <= L + 1e-6; t += step) ticks.push(t);
   return `<div class="dope"><div class="ruler">${ticks.map((t, i) => `<i class="${i === 0 ? "first" : t > L - step * 0.4 ? "last" : ""}" style="left:${pct(t)}">${Number(t.toFixed(2))}${i % 2 && ticks.length > 7 ? "" : " s"}</i>`).join("")}</div>
-    ${lanes(c, a).map((l) => `<div class="lane"><p><b>${l.part}</b> ${l.job}</p><div class="track">${ticks.map((t) => `<u style="left:${pct(t)}"></u>`).join("")}${l.bars.map((b) => `<span class="${b[3] ? "key" : ""}" style="left:${pct(b[0])};width:${pct(Math.min(b[1], L) - b[0])}">${b[2] && (b[1] - b[0]) / L > 0.013 * b[2].length + 0.03 ? b[2] : ""}</span>`).join("")}${l.bars.length ? "" : "<em>still</em>"}</div></div>`).join("")}</div>`;
+    ${lanes(c, a).map((l) => `<div class="lane"><p><b>${l.part}</b> ${l.job}</p><div class="track">${ticks.map((t) => `<u style="left:${pct(t)}"></u>`).join("")}${l.bars.map((b) => `<span class="${b[3] ? "key" : ""}" style="left:${pct(b[0])};width:${pct(Math.min(b[1], L) - b[0])}">${b[2] && (b[1] - b[0]) / L > 0.013 * b[2].length + 0.03 ? b[2] : ""}</span>`).join("")}${l.bars.length ? "" : `<em>${l.job.startsWith("Gone") ? "gone" : "still"}</em>`}</div></div>`).join("")}</div>`;
 }
 function planSection(p: PropId): void {
   const host = $(`#plan-${p}`);
@@ -344,9 +343,9 @@ function ringSection(): void {
   ];
   for (const [c, a, t, note] of list) strip.append(figure(200, 200, note, (cv) => scene(cv, { w: 200, h: 200, pxm: 200 / 9, cx: 0, cy: 0, ring: true, people: true }, c, a, t)));
   const cases = [
-    ["The whole ring is on screen: the marker stands over the prop.", 1.2, 0.6],
+    ["The whole ring is on screen: the marker stands over the prop.", 1.2, 1.35],
     ["You stand low in the ring: its top is cut off. The marker stays at the top of the screen and its arc shows how far you are.", 0.8, 3.6],
-    ["The prop is off screen: the marker goes to the edge, with an arrow. It still shows how far the others are.", 15.5, 4.2],
+    ["The prop is off screen: the marker goes to the edge, with an arrow. It still shows how far the others are.", 17.5, 4.2],
   ] as const;
   const M = { i: 1 };
   const phone = $<HTMLCanvasElement>("#phone");
@@ -405,7 +404,7 @@ function streetSection(): void {
         const dim = (x: number, y0: number, y1: number): void => { g.beginPath(); g.moveTo(x - 0.15, y0); g.lineTo(x + 0.15, y0); g.moveTo(x, y0); g.lineTo(x, y1); g.moveTo(x - 0.15, y1); g.lineTo(x + 0.15, y1); g.stroke(); };
         dim(-5.6, -4, 0); dim(-5.6, half, half + 6); dim(11.6, -4, 8);
         g.restore();
-        tag(g, "4 m to the wall", -5.3, -1.8, undefined, px); tag(g, "6 m free", -5.3, half + 3.6, undefined, px); tag(g, "12 m", 10.1, 2.2, undefined, px); tag(g, "building", -10.6, -4.6, "#a0a9b2", px);
+        tag(g, "4 m to the wall", -5.3, -1.8, undefined, px); tag(g, "6 m free", -5.3, half + 3.6, undefined, px); tag(g, "12 m", 10.1, 2.2, undefined, px); tag(g, "building", -10.6, -4.2, "#a0a9b2", px);
         if (propOf(c) === "radio") { g.strokeStyle = "#fff0d6"; g.lineWidth = 0.05; g.strokeRect(CRATE_AT[0] - 0.55, CRATE_AT[1] - 0.5, 1.1, 1); tag(g, "crate lands here (R1)", CRATE_AT[0] + 0.8, CRATE_AT[1] + 0.4, "#fff0d6", px); }
       },
     }, c, propOf(c) === "radio" ? "done" : "hold", propOf(c) === "radio" ? 1 : HELD_U[c] * NUM.holdS[propOf(c)]);
@@ -490,7 +489,7 @@ function faults(): void {
   const host = $("#versus");
   const at = (c: Code, u: number, ring = false): PlanState => ({ ...planAt(propOf(c), 0, "hold", 1), u, ringA: ring ? 1 : 0 });
   const crop = (cx: number, cy: number, m: number): View => ({ w: 260, h: 170, pxm: 260 / m, cx, cy });
-  const pair = (title: string, V: View, c: Code, u: number, before: (o: Op[]) => Op[], notes: readonly [string, string], people?: readonly [number, number], split?: boolean): void => {
+  const pair = (title: string, V: View, c: Code, u: number, before: (o: Op[]) => Op[], notes: readonly [string, string], people?: readonly [number, number], split?: boolean, was?: Partial<PlanState>): void => {
     const d = document.createElement("div");
     d.className = "vs";
     d.innerHTML = `<p class="small"><b>${title}</b></p>`;
@@ -499,19 +498,38 @@ function faults(): void {
     for (const now of [false, true]) strip.append(figure(V.w, V.h, notes[now ? 1 : 0], (cv) => {
       const g = size(cv, V);
       street(g, V);
-      const s = at(c, u);
-      const o = opsOf(c, u, partsAt(c, u, 0), 0);
+      const s = { ...at(c, u), ...(now ? {} : was) };
+      const o = opsOf(c, s.u, partsAt(c, s.u, 0), 0);
       const who = (): void => { if (people) sprite(g, SURV[1]!, people[0], people[1], 2.4 * 0.4); };
       if (split && !now) { prop(g, V, c, s, undefined, o); who(); } else prop(g, V, c, s, who, now ? o : before(o));
     }));
     d.append(strip);
     host.append(d);
   };
+  const ringPair = (): void => {
+    const d = document.createElement("div");
+    d.className = "vs";
+    d.innerHTML = '<p class="small"><b>Ring: everybody has left</b></p>';
+    const strip = document.createElement("div");
+    strip.className = "strip";
+    const s = planAt("generator", 0, "pause", 2.4);
+    for (const now of [false, true]) strip.append(figure(260, 170, now ? "Now: dimmer, the next dash blinks" : "Before: looks as if it still works", (cv) => {
+      const V = { ...crop(1.6, 2.2, 7), ring: true };
+      const g = size(cv, V);
+      street(g, V);
+      prop(g, V, "GN-E", now ? s : { ...s, beacon: 1, work: 1, ringOn: 1, next: 0 });
+    }));
+    d.append(strip);
+    host.append(d);
+  };
   const held = partsAt("AT-A", HELD_U["AT-A"], 0).mark;
   pair("AT-A: the ammo mark, a quarter of the way", crop(-1.2, 0.1, 4.6), "AT-A", 0.26, (o) => o.map((x) => (x.el === "mark" ? { ...x, x: held + 1.27 } : x)), ["Before: already jumped forward", "Now: rides along with the tarp"]);
+  pair("AT-A: the tarp's shadow under the truck", crop(-1.2, 1.15, 3.2), "AT-A", 0.26, (o) => o.map((x) => { const { shadeFit, ...y } = x; return shadeFit ? y : x; }), ["Before: ends in a hard step", "Now: fades out like the others"]);
   pair("AT-B: a crate on its way out", crop(-2.2, 0, 3.4), "AT-B", 0.22, (o) => { const m = o.filter((x) => x.el === "carried"); const r = o.filter((x) => x.el !== "carried"); r.splice(r.findIndex((x) => x.el === "step"), 0, ...m); return r; }, ["Before: slides under the step", "Now: over the step, under the roof"]);
   pair("AT-B: room for the third crate", crop(-2.6, 0.2, 3.4), "AT-B", 0.9, (o) => o.map((x) => (x.pic === "crate0" ? { ...x, y: 0.28 } : x.pic === "crate1" ? { ...x, y: 0.3 } : x)), ["Before: two crates in one place", "Now: the first two have moved up"]);
   pair("RD-B: a survivor under the aerial", crop(0.9, -0.2, 3.4), "RD-B", 0.6, (o) => o, ["Before: standing on the aerial", "Now: under it"], [1.75, -0.75], true);
+  pair("RD-A: a third of the way", crop(0.2, -0.15, 3.2), "RD-A", 0.35, (o) => o, ["Before: the same as at the start", "Now: dish turned, window half full"], undefined, undefined, { u: 0 });
+  ringPair();
 }
 function numbers(): void {
   $("#agreed").innerHTML = `<b>Already agreed:</b> ${AGREED.join("; ")}.`;
