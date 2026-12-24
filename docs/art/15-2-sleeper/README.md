@@ -7,6 +7,7 @@ Stills from the real game, phone 844 x 390 (`-phone`) and small 568 x 320 (`-sma
 | 350 | Stage 1: a body and a Sleeper next to each other, both still |
 | 351 | The same, the Sleeper's hand jerks (pale ring) |
 | 352 | A pistol shot over the Sleeper |
+| 352-body | The same over the ordinary body |
 | 353 | Stage 5 |
 | 354 | Blackout |
 | 355 | Getting up |

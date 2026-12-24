@@ -52,8 +52,8 @@ A Runner covers 4 m/s and a survivor 4.5 m/s: in the 1 s it takes to stand, a pl
 
 ### T1 Bodies: new `packages/shared/src/bodies/` (state, placement)
 
-- State: 12 places (x, y, rotation, look) and one u16 mask "a body lies here". Places come from the map and the run's seed (`createRng(streamSeed(seed, "bodies"))`, no other stream moves), so no client needs them sent: **only the mask is synced** (one field, in the nested `cast` record of `RunState`; corrected: 62 of 63 fields are used since 15.1).
-- A place: street or sidewalk, clear of walls, cars and **everything a later decay stage puts there** (rubble, police line, cars, fires), 2 m from spawn points, 5 m from each other, reachable on the nav grid. `objectives/placement.ts` shows how later stages are read. Runs once; must find 12 on Downtown, the Ruins and 200 random cities, or fewer without failing (log it).
+- State: 12 places (x, y, rotation, look) and one u16 mask "a body lies here". Places come from the map and the run's seed (`createRng(streamSeed(seed, "bodies"))`, no other stream moves), so no client needs them sent: **only the mask is synced**, and beside it `cast.types`, which types are in the run (a phone bakes only those; both in the nested `cast` record of `RunState`; corrected: 62 of 63 fields are used since 15.1).
+- A place: anywhere open on the walkable map (corrected: not only street or sidewalk; a yard or a parking lot has bodies too), clear of walls, cars and **everything a later decay stage puts there** (rubble, police line, cars, fires), 2 m from spawn points, 5 m from each other, reachable on the nav grid. `objectives/placement.ts` shows how later stages are read. Runs once; must find 12 on Downtown, the Ruins and 200 random cities, or fewer without failing (the server writes `bodies_short` in its log).
 - A body under a player building or a side objective can't be a Sleeper; it stays drawn under it.
 - When a Sleeper gets up its place empties. At the start of each build phase, an empty place is filled again only if every player is farther than half the view plus 2 m on either axis (`VIEW_WIDTH_M`, `VIEW_HEIGHT_M`). A Sleeper killed where it lay stays as a body.
 
@@ -82,7 +82,7 @@ A Runner covers 4 m/s and a survivor 4.5 m/s: in the 1 s it takes to stand, a pl
 | `waveDirector.ts` rush | not marked and not woken by the last-5 rush; AC 7's check runs on the same few ticks as the Spitter one |
 | Client: `EyesView`, `StatusIconView`, `BloodTrailView`, `statusModel`, edge arrows | nothing drawn |
 
-The capsule: one helper `lyingHitT` (segment against segment, with radius), used by all weapons. The grid query must be widened by half the body's length, only while a Sleeper lies (else every shot pays for it).
+The capsule: one helper `lyingHitT` (segment against segment, with radius), used by all weapons. Corrected: lying ones are not in the zombie grid at all, so no query is widened; the pool keeps a short list of them (`lyingIds`, 6 at most) that each weapon goes through.
 
 - **Known and accepted:** the horde stream says "lying" and the run seed is public, so a cheater could see Sleepers. Same as every other zombie today.
 - The HUD's zombie count includes them, as they are part of the wave.
@@ -137,7 +137,7 @@ Nothing. The 40 HP while lying and the 2 s are approved ("Ok"). Known limit: a p
 - **T1** (`18fce17`): `bodies/` (state, placement). `RunState` had 62 fields, not 61. Protocol 9 → 10, save version 6 → 7.
 - **T2, T3** (`cead549`): `zombies/sleeper.ts`. The wake check is Epic 14's own, moved to `playerNear.ts` and shared.
 - **T4:** page and game are the same to the pixel, every picture of both looks (`sleeperArt.raster.test.ts`). A lying Sleeper and a body are **one** picture object (`BodiesView`); `ZombieView` takes over when it gets up, from the same pixel.
-- **T5:** both sounds from `recipes.py › PICKS`. Levels: about 3 dB lower than the page's relation to the other sounds, so the wake-up is as loud as the Screamer's scream and not louder.
+- **T5:** both sounds from `recipes.py › PICKS`. Levels: about 3 dB lower than the page's relation to the other sounds, so the wake-up is as loud as the Screamer's scream and not louder (the review measured it up to 4 dB quieter; corrected, see below).
 - **T6:** sync, save, dev switches, bots. No new net event kinds (160 to 164 stay free).
 
 ### Changed against the plan
@@ -168,6 +168,8 @@ Nothing. The 40 HP while lying and the 2 s are approved ("Ok"). Known limit: a p
 
 With the bodies hidden the new build gave 38.6 and 39.9 FPS: they cost about 1 to 2 FPS here, where the processor draws every pixel.
 
+Again after the review (bodies out of view not drawn; same page, both builds in turn on a quieter machine): before 44.7 and 44.6 FPS, 2.2 to 2.3 ms script; after 41.8 and 42.3 FPS, 2.2 to 2.4 ms script. Texture memory was not measured again: no picture changed.
+
 Bots, seeds 1 to 8, not retuned (8 runs a size is a small sample):
 
 | Bots | Waves cleared | Downs per run | Lost per run | Extracted |
@@ -176,6 +178,8 @@ Bots, seeds 1 to 8, not retuned (8 runs a size is a small sample):
 | 2 | 7.0 → 8.0 | 3.6 → 3.0 | 0.1 → 0.3 | 0 → 0 |
 | 4 | 9.1 → 9.3 | 9.0 → 10.8 | 0.9 → 0.8 | 1 → 2 |
 
+(Measured before the 6 m rule and the review's fixes; not run again.)
+
 A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 instead of the Screamer. **Bots say little about the Sleeper itself:** they hold one place, so nearly all Sleepers got up as the wave's last ones, and none bit a bot in 9 runs. In `sleeperRunSim.test.ts` one bot therefore walks up to one each wave.
 
 ### Checks
@@ -183,8 +187,33 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - Browser (Chromium, phone emulation), 844 x 390 and 568 x 320, solo: stage 1, stage 5, blackout, twitch, a real shot over a body and over a Sleeper, getting up, the print, the card. Online: two players and a late joiner (same 12 places, same cast), a run saved and resumed (same places, picture on the card). Stills: `docs/art/15-2-sleeper/`.
 - **Not checked:** a real phone or GPU; the sounds by ear in the game; in a browser: an app switch, a wake-up seen online, endless and the vote's bake (unit tests only), the other cities.
 
+## Senior Developer Review (AI)
+
+Review of 2026-12-24 by a fresh agent, on `0315753d`: 0 high, 2 medium, the rest low. All behaviour fixes are in `7b88d20`; `04fda21` (no body within 6 m of the players' start) is the designer's "A", not a finding; `29fc7d5` is tests only. Every behaviour fix and every guard of M2 was taken out in turn: a test failed each time (not done for the log line of 14).
+
+| # | Finding | Done |
+| --- | --- | --- |
+| M1 | A Sleeper killed just as it wakes vanishes, body and all (online) | It remembers its place (`liePlace`), so a kill on its lying HP always puts the body back there, also when it got up beside it. On a screen that still showed it lying the body stays; on one that showed it getting up it falls as usual, and the body is not put back while that place is in view |
+| M2 | Eight guards had no test | One test each, with a Walker it does count (for `covered()`: the same place with nothing on it); a real Spitter stand-off; a Walker on the mine and traps; who comes back and who joins while one gets up, read from their own horde records (states 8 and 9) |
+| 1 | The last-5 rush counted lying ones | It counts the others only |
+| 2 | Events and fixed spawns can come up to 4 to 6 spawns early | **Known, left** |
+| 3 | A teammate's lying kill out of my stream shed blood; `lies` stayed 1 | Counts as lying when a body lies at that very place; the mark goes with the kill |
+| 4 | A riser moved aside was drawn twice; with no free spot the body vanished | Its place is known by who lay there; with no free spot it is removed while it still lies, so its body stays. **Left:** a phone that never saw it lying (it joined in that second) can still show both for up to 0.5 s |
+| 5 | Seed 0 online: no bodies | 0 counts as a seed once a body is on the wire |
+| 6 | 12 to 37 ms once per run (the places) | **Known, left** |
+| 7 | A refill could put a body half under a wall | The first placement's 1 m rule |
+| 8 | One bullet hitting twice on the waking tick | Real. A bullet remembers the lying ones it flew over (room for 8 more ids, so its pierce memory is not used up) |
+| 9 | Facing at 240 Hz | Real. It turns after 2 cm from where it stood up, at any frame rate |
+| 10 | The riser's eyes in a blackout | Real: they sat in the middle of its body. It has none until it stands (1 s) |
+| 11, 12 | Not described in the message to the builder: the main session adds their text | **Known, left** |
+| 13 | Weapon tests | Every gun at head, feet and just past; both blades at the end of their reach; the pause with a real pistol; getting up it is really shot |
+| 14, 15 | Log, texts, comment, still | `bodies_short` in the server's log; texts above corrected; the `capPass` comment is back at its function; still `352-body` |
+| 16 | Cost of the bodies | Not drawn beyond the camera's view plus 2 m. **Not done:** trimming the lying picture. Tried: a quarter less area, no gain beyond the noise (39.7 to 44.7 FPS with, 41.1 to 42.3 without) |
+| Sound | The wake-up was up to 4 dB quieter than the scream | Gain 2.8 → 4.24: both measure −5.05 LUFS (clip plus gain; the louder of the two screams −4.75) |
+
 ### File List
 
+- `_bmad-output/implementation-artifacts/15-2-sleeper.md` (new)
 - `apps/client/src/audio/animationSoundHooks.test.ts`
 - `apps/client/src/audio/animationSoundHooks.ts`
 - `apps/client/src/audio/clips/clips.json`
@@ -203,6 +232,7 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `apps/client/src/render/BossView.ts`
 - `apps/client/src/render/FxView.ts`
 - `apps/client/src/render/ProjectileView.ts`
+- `apps/client/src/render/TurretView.test.ts`
 - `apps/client/src/render/TurretView.ts`
 - `apps/client/src/render/ZombieView.ts`
 - `apps/client/src/render/charAnim.ts`
@@ -221,6 +251,7 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `apps/client/src/render/city/zombieAnimArt.raster.test.ts`
 - `apps/client/src/render/city/zombieAnimArt.ts`
 - `apps/client/src/render/city/zombieAnimFrames.ts`
+- `apps/client/src/render/darkness/EyesView.ts`
 - `apps/client/src/render/darkness/fakeScene.testkit.ts`
 - `apps/client/src/render/fx/atlas/fire.json`
 - `apps/client/src/render/fx/atlas/matter.json`
@@ -241,14 +272,17 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `apps/client/src/scenes/castCue.ts`
 - `apps/server/src/net/hordeEncoder.ts`
 - `apps/server/src/rooms/RunRoom.cast.test.ts`
+- `apps/server/src/rooms/RunRoom.ts`
 - `apps/server/src/rooms/schema/RunState.ts`
 - `apps/server/src/rooms/schema/syncState.test.ts`
 - `apps/server/src/rooms/schema/syncState.ts`
 - `apps/server/src/run/spitBandwidth.test.ts`
+- `docs/art/15-2-sleeper/README.md`, `docs/art/15-2-sleeper/readability/350` to `359` (new)
 - `docs/art/15-2-sleeper/game/measure.mjs` (new)
 - `docs/art/15-2-sleeper/game/shoot-online.mjs` (new)
 - `docs/art/15-2-sleeper/game/shoot-solo.mjs` (new)
 - `docs/audio/audio-spec.md`
+- `docs/ideas/new-zombies/bestiary.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `sprint-status.yaml`
 - `docs/native/protocol-log.md`
 - `packages/shared/src/bodies/bodies.test.ts` (new)
 - `packages/shared/src/bodies/bodies.ts` (new)
@@ -258,6 +292,7 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `packages/shared/src/bots/botPolicy.ts`
 - `packages/shared/src/buildings/bearTrap.ts`
 - `packages/shared/src/buildings/buildings.ts`
+- `packages/shared/src/buildings/collision.ts`
 - `packages/shared/src/buildings/mine.ts`
 - `packages/shared/src/buildings/smartTurretRunSim.test.ts`
 - `packages/shared/src/buildings/trap.ts`
@@ -268,6 +303,8 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `packages/shared/src/combat/flame.ts`
 - `packages/shared/src/combat/heavyMelee.test.ts`
 - `packages/shared/src/combat/melee.ts`
+- `packages/shared/src/combat/projectilePool.test.ts`
+- `packages/shared/src/combat/projectilePool.ts`
 - `packages/shared/src/combat/rewind.ts`
 - `packages/shared/src/config/balance.test.ts`
 - `packages/shared/src/config/balance/waves.json`
@@ -277,6 +314,8 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `packages/shared/src/core/worldSnapshot.ts`
 - `packages/shared/src/decay/decaySystem.ts`
 - `packages/shared/src/decay/fire.ts`
+- `packages/shared/src/economy/tenWaveSim.test.ts`
+- `packages/shared/src/events/carAlarm.test.ts`
 - `packages/shared/src/events/carAlarm.ts`
 - `packages/shared/src/index.ts`
 - `packages/shared/src/meta/difficulty.test.ts`
@@ -287,7 +326,6 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `packages/shared/src/player/freeSpot.ts`
 - `packages/shared/src/player/slow.test.ts`
 - `packages/shared/src/player/spawn.ts`
-- `packages/shared/src/economy/tenWaveSim.test.ts`
 - `packages/shared/src/replay/replay.test.ts`
 - `packages/shared/src/run/runStateMachine.ts`
 - `packages/shared/src/save/migrations.test.ts`
@@ -304,8 +342,11 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `packages/shared/src/zombies/screamer.test.ts`
 - `packages/shared/src/zombies/screamer.ts`
 - `packages/shared/src/zombies/sleeper.test.ts` (new)
+- `packages/shared/src/zombies/sleeper.testkit.ts` (new)
 - `packages/shared/src/zombies/sleeper.ts` (new)
+- `packages/shared/src/zombies/sleeperGuards.test.ts` (new)
 - `packages/shared/src/zombies/sleeperRunSim.test.ts` (new)
+- `packages/shared/src/zombies/sleeperWaking.test.ts` (new)
 - `packages/shared/src/zombies/spit.ts`
 - `packages/shared/src/zombies/zombieAi.ts`
 - `packages/shared/src/zombies/zombiePool.ts`
@@ -313,10 +354,9 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `tools/audio/clips.py`
 - `tools/checks/epic14SoundWiring.test.ts`
 - `tools/checks/hordeRecordWidth.test.ts`
-- `docs/art/15-2-sleeper/README.md`, `docs/art/15-2-sleeper/readability/350` to `359` (new)
-- `docs/ideas/new-zombies/bestiary.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `sprint-status.yaml`
 
 ### Change Log
 
 - 2026-12-24: built, ready for review.
 - 2026-12-24: no body within 6 m of a player's start (`bodies.startClearM`), sheet 358 retaken. `carCorner` digest re-pinned: only `balance.version` changed (checked).
+- 2026-12-24: review findings fixed (`7b88d20` behaviour, `29fc7d5` tests), texts corrected, still `352-body`.
