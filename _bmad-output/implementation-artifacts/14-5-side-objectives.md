@@ -25,14 +25,14 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
 - Place (`placement.ts`): the 0.5 m grid along both sides of the left-to-right avenues, with J1's rules checked at the decay stage of every wave the prop will stand through and of the break after it. At least 12 m from the team, else the farthest place. No place: the next wave without an event, up to wave 8, then none.
 - Solid (`objectiveSolids.ts`): one shared function puts the boxes into `world.obstacles` and the three path grids, on the server, in the mirror and in the Predictor. For 1 s before, bodies are walked out at 1.5 m/s; anyone still in the new box is moved by the decay stages' own rule, and nobody else.
 - The Radio's crate is the existing supply drop code (`openCrate`, `trackCrate`, `claimCrate` in `events/supplyDrop.ts`) on its own record.
-- Wire: nested `RunState.objective`, events 150 `objective.changed` and 151 `objective.drop`, protocol 8 (unreleased, extended). Nothing is sent before the prop appears. Save version 5 (unreleased, extended); an older run resumes without an objective.
+- Wire: nested `RunState.objective`, events 150 `objective.changed` and 151 `objective.drop`, protocol 8 (unreleased, extended). Before the prop appears only its kind and look are sent, from the build phase before its wave. Save version 5 (unreleased, extended); an older run resumes without an objective.
 - Client: status line (`scenes/objectiveCue.ts`), the ghost's reason "Too close to the generator (1 m)", and the art's view (`render/ObjectiveView.ts`, see "The art part"; it replaced the plain stand-in).
 - Bots go to the ring when nobody is down, they have half their HP and no zombie is within 4 m (`bots.json › objectiveHpFrac`, `objectiveSafeM`), and one takes the Radio's crate.
 - To see one: solo dev `?objective=truck:1@1` (prop : look @ wave), online `DEV_OBJECTIVE`.
 
 ## Choices the designer has not seen
 
-1. **Downtown has only one place:** the crossing in the middle, where players also like to build. J1 asks for a ring with no building in it. When player buildings leave no such place, the prop may now stand among them, 1 m clear all round (J6's own rule).
+1. **Downtown's ring** (designer 2026-12-24: "A"): it may overlap sidewalks and parked cars there, and walls if nothing else fits (`place.looseRingMaps`), where at least 60 % of it can be stood in (`minStandShare`, builder's number). Tried in order: open ring, player buildings in it, cars in it, walls in it; random cities stop after the second. With cars or walls in the ring the prop may stand in any row that keeps it on the road. Always kept: 1 m round the prop and round the Radio's landing place, the Behemoth's 6 m, no closed path.
 2. **Finished props in later waves:** they stay solid like a parked car. The crate, survivor and flag places of a special event avoid them, a stampede runs round them, and the Behemoth has its 6 m.
 3. **A hold in the break** ends when the next wave starts, also when everybody taps Ready. A truck finished in the break leaves right after its 1.2 s show.
 4. **The Radio's crate comes on top** of a supply drop event in that wave: two crates.
@@ -63,7 +63,7 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
   - `eventsRunSim` seed 5 and its totals: four bots and two Riot zombies stand still in a corner and wave 8 never ends.
   - `knockback.fuzz` shotgun layout 16 and its totals: a zombie crosses a building at tick 1873.
   - `feedbackArtDomLayout`: nine gallery frames, `other/atlas_characters` first, are in no item.
-- God-mode bots, 8 seeds each: a place was found in every random-city run; on Downtown in 4 of 8 runs with 2 bots (6 before the review fixes) and 3 of 8 with 4 bots.
+- God-mode bots, 8 seeds each: a place was found in every random-city run; for Downtown see the review section.
 - Bots without god mode, seeds 1–4, objectives off → on (waves cleared; bots never dodge: weak evidence):
 
 | Map | Players | Seed 1 | Seed 2 | Seed 3 | Seed 4 |
@@ -82,9 +82,14 @@ Independent review of `0eea0262..ff86a385` (2026-12-24): 1 high, 2 medium, 2 low
 
 - **HIGH-1, fixed:** when the prop (or AT-B's crates) turned solid, every body on the map touching any wall was relocated; a survivor leaning on a far barricade beside zombies was thrown 1.5 to 4.5 m. `relocateBodies(world, only)` now takes the new boxes and moves only bodies standing in them. Decay stages call it as before.
 - **MEDIUM-1, fixed:** the Radio's landing place is checked in every placement mode: no player building within 1 m.
-- **MEDIUM-2, fixed:** the placement also checks the decay stage that comes with the break after the prop's last wave. Done for every kind, not just the truck: a finished Radio of wave 5 or 7 was leaving under the same new cover. Fewer places pass on Downtown (see the bot counts above).
+- **MEDIUM-2, fixed:** the placement also checks the decay stage that comes with the break after the prop's last wave. Done for every kind, not just the truck: a finished Radio of wave 5 or 7 was leaving under the same new cover.
 - **LOW-1, fixed:** a seat only the room remembers gets the truck's level too, without an event.
 - **LOW-2, fixed:** both comments moved to their own fields.
 - **Room state size:** `RunState` has 61 fields and Colyseus allows 63 (`Metadata.MAX_FIELDS`), not 64. The objective was already one nested schema, so it takes one field. Two are left: the next story that needs more should group older ones (the survivor's and crate's fields, for example).
 - Found on the way: the server test sent no inputs, so the 3 s quiet rule (Story 8.1) could freeze its run. Its host now sends inputs.
-- Open, waiting for the designer: how strict J1 is on Downtown.
+
+### After the review: Downtown's ring and the early pictures
+
+- Share of Downtown runs that get an objective, god-mode bots that build, seeds 1 to 20: **2 bots 18 of 20, 4 bots 13 of 20** (the aim is 9 of 10; before: 14 and 11). One 4-bot miss (seed 4) is the stalled Riot zombie bug, which stops the run before its wave.
+- Why not more: every place on Downtown that keeps the Behemoth's 6 m is round the middle crossing (x 20 to 31), whatever may stand in the ring. That is where the team starts and the bots build. In the missed waves looked at there were 24 to 130 places without player buildings, and 0 with them. Open, for the designer: accept it, or drop the 6 m on Downtown for a prop that has left before wave 10.
+- Online, the coming prop's kind and look are sent from the build phase before its wave (no wave, no place), so its pictures are baked ahead; the kind is none again once it has gone.
