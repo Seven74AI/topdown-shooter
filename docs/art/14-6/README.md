@@ -1,3 +1,28 @@
+# Turrets: picks and action plan (Story 14.6)
+
+**Picked** (designer 2026-12-24, "BTA BTB. Camera and tv dish. Should not sit a the center so it does not overlap the gun too much"): basic looks BT-A and BT-B, smart parts ST-A (camera) and ST-B (TV dish), one of each two at random per turret. A turret keeps its basic look when upgraded.
+
+**`plan.html`** is the action plan, waiting for the designer's answers to its "Needs your yes" list. It is one file and opens from disk.
+
+The camera or dish now stands on a bracket at the back left of the part that turns, on its own pin, with a cable to the gun. Share of the gun hidden at worst, over the full turn of both:
+
+| | First proposal | Now |
+|---|---|---|
+| BT-A + camera | 21.6 % | 0.1 % |
+| BT-A + dish | 31.1 % | 0.1 % |
+| BT-B + camera | 53.4 % | 0 % |
+| BT-B + dish | 65.5 % | 0 % |
+
+For the build:
+
+- `src/smart.ts`: the machine as it will be ported (parts, mounting place and why, layer order per look). It replaces the smart parts of `src/takes.ts`.
+- `src/plan.ts`: every number (`NUM`) and `planAt(look, part, action, t)`, the spec. It only draws: it never moves, holds or skips a shot.
+- `src/icons.ts`: build bar and Upgrade button icons.
+- `src/words.ts`, `src/page.ts`, `src/page.html`: the page. `src/bake.ts`: lights the pictures and measures.
+- `node docs/art/14-6/src/build.mjs` builds the page and runs its checks (`--page`: page only, `--sheet <dir>`: contact sheets). `node docs/art/14-6/plan-shots.mjs <dir>` takes stills, desktop and phone.
+
+Everything below is the first proposal, kept for the record.
+
 # Basic turret looks (Story 14.6)
 
 Proposals, waiting for the designer's pick (**BT-A, BT-B or BT-C**). The smart look (ST-A, ST-B, ST-C, further down) is a separate pick: every basic look carries each of the three. Proposal code only; the game does not import it.
