@@ -155,6 +155,8 @@ Claude (builder session story-9-24). Baseline commit: `ea39f51`.
   `roofs` scene was added to `fxCompare.cjs`. Mean FPS is within 2 of master everywhere. **AC 11's p95 half was missed in one
   round:** the busiest view of city 22273 at 1× (150.0 ms, two steps above that run's master); over all eight rounds of that view
   it is one step. The roofs' own drawing costs about 3.5 ms of a 93 ms frame (4 %).
+  A later five-build comparison (two masters, the branch, without the view, without the chimneys) shows no slowdown of the plain
+  city view: 9.5 / 9.5 / 9.4 / 9.5 / 9.2 FPS.
 - **Not verified:** a real phone or GPU; the helicopter over a smoking roof by still (its depths, 1.42 and up, are above the roofs'
   0.04–0.075); a resumed save in a browser (the save keeps the seed, and the view is a pure function of seed and stage, which is
   tested).
@@ -177,12 +179,12 @@ and 6 nits, no high or medium. Findings as relayed by the main session, with wha
 1. **Low, fixed.** The rescue's fly-out zooms out to 0.6 (40 × 22.5 m) and up to 81 fans are in that view in random cities, over
    the cap of 48, so some fell back to the painted fan. `maxRoofFans` is 96, with the comment and the digest. Test: the
    busiest fly-out view of cities 1–50 (86 fans at most) stays under the cap. The puff cap stays at 144: a full-power fly-out view
-   could hold 171, but the rescue comes only after a vote, every fifth wave, when at most 60 % of the vents still steam.
+   could hold 171, but the first rescue is after wave 5, at stage 3, when 60 % of the city's vents steam: 132 at most (cities 1–50).
 2. **Nit, fixed.** The one-chimney case is tested (one roof that fits: the long stack on it, nothing forced).
 3. **Nit, fixed another way.** `&seed=4242` has no effect in a solo run (only an online host reads it), so `fps.cjs` pins the
    seed's own draw (`SEED`, default 4242). Works on every build, master included; each row prints the seed it ran.
 4. **Nit, fixed.** The feedback page's fan card shows whole fans: a texture made on the review pages only.
 5. **Nit, fixed.** Fans lie at 0.04–0.042, under the wet patches (0.05), which gloss them like the painted roof. Nothing else is
-   drawn between 0 and 0.05. The smoke and steam stay above.
+   drawn between 0 and 0.05 (checked in Chromium, city 22273, stage 3). The smoke and steam stay above.
 6. **AC 5 and AC 6 amended** above.
 7. **Perf doc:** the p95 round over the limit is recorded as a miss, and a decisive five-build comparison was added.

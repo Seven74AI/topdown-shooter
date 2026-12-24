@@ -174,3 +174,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## Browsers run, WebKit red on 2026-12-21 (looked into 2026-12-24)
 
 - **Test race, not a game bug** (owner: main session). Run 50793809964, `shop: buy one item`: the smoke clicked the Shop chip as soon as the bot saw the build phase, but the slow WebKit page still drew "Wave 1 | Zombies 1" (its still shows it), so the click was lost and never repeated. Repro: delay the server → page WebSocket messages by 1.5 s (`page.routeWebSocket`) in Chromium: same failure. Fix in `tools/checks/browserSmoke.ts`: the Shop and first Ready clicks repeat until they land.
+
+## From Story 9.24 (2026-12-24)
+
+- **Plain city view 5–10 % slower in some runs, not reproduced** (owner: main session). City 22273 `stress` 1× with no roof sprite in view: builder 9.7 (master) vs 9.1 FPS, reviewer 12.1 / 11.6 (two masters) vs 10.8. Six interleaved rounds of five builds then gave 9.5 / 9.5 (masters), 9.4 (branch), 9.5 (no `RoofLifeView`), 9.2 (no chimneys), with an uncertainty of about ± 4 ms on a 107 ms frame. Cause of the earlier gap unknown. Next step: measure on a real phone or GPU when phones are unparked. Numbers: `docs/perf/epic-9-fx.md` › Story 9.24.

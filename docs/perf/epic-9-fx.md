@@ -447,8 +447,27 @@ in all three, two steps. (Pooled over all eight rounds of that view it is one st
 - script: `RoofLifeView.update` takes 0.12–0.15 ms; the 322 pooled sprites hidden vs off the display list (24 pairs): no
   measurable difference (90.3 vs 90.5 ms).
 
-So the rest of the gap between the builds is not the roofs' drawing: the plain city view is 5–6 % slower with none of them in
-view. Its cause was not found; it is of the size of the spread between rounds.
+So the rest of the gap in the table is not the roofs' drawing: there the plain city view is 5–6 % slower with none of them in
+view.
+
+**Is the plain city view really slower? Five builds, interleaved** (after the review; city 22273 `stress`, 1×, run seed 4242, order
+reversed every other round, 14:20–14:49 UTC, nothing else running; master = `b318ba2`, branch = the review fixes merged with it):
+
+| build | FPS (rounds) | mean | p95 (mean) | load |
+| --- | --- | --- | --- | --- |
+| master | 9.5 / 8.5 / 7.7* / 9.7 / 10.5 / 11 | 9.5 | 133.4 | 1.3–1.6 |
+| master, second copy | 9.8 / 8.3 / 7.5* / 10.3 / 10.2 / 10.9 | 9.5 | 133.3 | 1.4–1.9 |
+| branch | 9.2 / 8.3 / 8.8 / 9.7 / 9.8 / 10.5 | 9.4 | 130.6 | 1.7–2.1 |
+| branch, `RoofLifeView` never made | 9.8 / 8.4 / 9 / 8.8 / 10.1 / 11.1 | 9.5 | 127.8 | 1.3–2.1 |
+| branch, no chimneys in the bake | 9 / 8.6 / 8* / 9.2 / 10.7 / 9.7 | 9.2 | 133.4 | 1.5–2.1 |
+
+\* under the tool's 100-frame minimum even after its one automatic rerun: the machine was slow in rounds 2 and 3 for every build.
+Kept, because dropping them would pick rounds. (Reruns also happened for the second master and the branch in round 2, and the branch in round 3.)
+
+No slowdown shows: the branch's mean is 0.1 FPS from both masters, and making the view or drawing the chimneys changes nothing
+measurable. The limit of this test: paired by round against the two masters, the branch's frame is +0.1 ± 3.7 ms (standard
+error) of 107 ms, so a real cost of a few ms can't be ruled out. The earlier runs (5–6 % slower above; the reviewer's 12.1 and
+11.6 for two masters vs 10.8) were not reproduced and stay unexplained (`deferred-work.md`).
 
 **Savings looked at, none taken:** off-screen fans and plumes are already skipped. Cropping the transparent rims of the pictures
 would cut their pixels by about a quarter, so about 0.4 ms. One sprite per fan can't give the same picture, since the blades
