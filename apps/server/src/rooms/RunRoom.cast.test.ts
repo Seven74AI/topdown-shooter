@@ -1,5 +1,5 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { BYTES, C2S, CLOSE_RUN_SAVED, HordeStreamDecoder, ZOMBIE_STATE, ZOMBIE_TYPES, placeNear, skipWave, stateOfTypeState, zombieSlotOfNetId, type RunSave, type RunStateView } from "@topdown/shared";
+import { BYTES, C2S, CLOSE_RUN_SAVED, HordeStreamDecoder, ZOMBIE_STATE, ZOMBIE_TYPES, placeNear, skipWave, applyZombieDamage, bagTotal, spawnZombie, startRun, stateOfTypeState, zombieSlotOfNetId, type RunSave, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openPglite, type Database } from "../db/client";
 import { savedRunsRepo } from "../db/savedRunsRepo";
@@ -244,6 +244,64 @@ describe("Story 15.1 online", () => {
       await vi.waitFor(() => expect(client.state.cast?.bodies).toBe(left));
     }
     expect([z.state[up], z.state[lies]]).toEqual([9, 8]);
+  });
+
+  it("Story 15.3: a Looter with two real clients: both see it steal and run; who comes back and who joins in the middle get its seconds, bag and state; the money is exact", async () => {
+    vi.stubEnv("DEV_CAST", "looter@2");
+    const [a, b, c] = [await newPlayer(database, "Ana"), await newPlayer(database, "Bo"), await newPlayer(database, "Cy")];
+    const l = await lobby(colyseus, [a, b]);
+    await start(l);
+    const w = world(l);
+    w.debug.godMode = true;
+    await toWave(l);
+    await clearWave(l);
+    await toWave(l);
+    const z = w.zombies;
+    expect(target(l, ZOMBIE_TYPES.indexOf("looter"))).toBe(1);
+    w.waves.paused = true; // it comes later in the wave: here at once
+    const id = spawnZombie(w, "looter", 23.4, 16, true);
+    const ids = [...w.players.keys()] as [string, string];
+    const sum = () => [...w.players.values()].reduce((n, p) => n + p.wallet, 0) + bagTotal(w, id);
+    const put = (x: number, y: number) => {
+      z.x[id] = z.prevX[id] = x;
+      z.y[id] = z.prevY[id] = y;
+    };
+    for (const p of w.players.values()) [p.x, p.y] = [20, 16];
+    put(23.4, 16);
+    const [ana, bo] = l.clients.map((x) => states(x as never)) as [ReturnType<typeof states>, ReturnType<typeof states>];
+    const before = sum();
+    const kill = () => {
+      const k = spawnZombie(w, "walker", 22, 16);
+      z.hp[k] = 1000;
+      applyZombieDamage(w, k, 1, 0, 0, 0, ids[1], "pistol");
+      applyZombieDamage(w, k, 1e6, 0, 0, 0, ids[0], "pistol");
+    };
+    kill();
+    await vi.waitFor(() => expect(l.clients.map((x) => x.state.cast?.looterBag)).toEqual([3, 3]));
+    for (const saw of [ana, bo]) await vi.waitFor(() => expect([...(saw.get(id) ?? [])]).toContain(ZOMBIE_STATE.STEALING));
+    expect(sum()).toBe(before + 3);
+    // it runs: Bo's phone comes back and Cy joins
+    startRun(w, id);
+    await vi.waitFor(() => expect(l.clients[0]!.state.cast?.looterLeft).toBeGreaterThan(8));
+    put(23.4, 16);
+    const back = await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", b));
+    listen(back);
+    const backSaw = states(back as never);
+    const late = await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", c));
+    listen(late);
+    const lateSaw = states(late as never);
+    for (const p of w.players.values()) [p.x, p.y] = [20, 16];
+    for (const [client, saw] of [[back, backSaw], [late, lateSaw]] as const) {
+      put(23.4, 16);
+      await vi.waitFor(() => expect([...(saw.get(id) ?? [])]).toEqual([ZOMBIE_STATE.FLEEING]));
+      expect(client.state.cast?.looterBag).toBe(3);
+      expect(client.state.cast?.looterLeft).toBe(w.looter.left);
+    }
+    const had = ids.map((k) => w.players.get(k)!.wallet);
+    applyZombieDamage(w, id, 1e6, 0, 0, 0, ids[0], "pistol");
+    await vi.waitFor(() => expect([l.clients[0]!, back, late].map((x) => [x.state.cast?.looterLeft, x.state.cast?.looterBag])).toEqual([[0, 0], [0, 0], [0, 0]]));
+    expect(ids.map((k) => w.players.get(k)!.wallet)).toEqual([had[0]! + 2 + 30, had[1]! + 1]); // each their own, and Ana's kill
+    expect(ids.reduce((n, k) => n + w.players.get(k)!.wallet, 0)).toBe(before + 3 + 30);
   });
 
   it("Story 15.2 review: a map with room for fewer than 12 bodies is written in the log; Downtown isn't", async () => {

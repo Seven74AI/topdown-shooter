@@ -328,6 +328,7 @@ describe("Story 15.3: killed with money", () => {
   it("off my screen or long ago: the HUD tells it", () => {
     const s = stage();
     s.frame();
+    expect(s.frame(50, [paid(10, "returned"), paid(30, "kill")])).toEqual([false, false]); // a mate's kill far away: only the money reaches me
     s.setScreen(false);
     expect(s.frame(50, [returned(s.id, 10), paid(10, "returned"), paid(30, "kill")])).toEqual([false, false, false]);
     s.setScreen(true);
