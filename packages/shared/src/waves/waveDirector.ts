@@ -147,7 +147,7 @@ export function endlessBrutes(balance: Balance, number: number, endless = false)
 /**
  * Story 3.10 (FR29): exact zombies per type for a wave of `size` with `mix` weights, written into
  * `out` (index = `ZOMBIE_TYPES` index): `floor(size × w / W)` each, then the leftover handed out one
- * by one in `ZOMBIE_TYPES` order among the types with a positive weight.
+ * by one in `ZOMBIE_TYPES` order among the types with a positive weight, those that got none first.
  */
 export function waveTypeCounts(mix: Readonly<Record<string, number>>, size: number, out: Uint16Array): void {
   let total = 0;
@@ -163,7 +163,15 @@ export function waveTypeCounts(mix: Readonly<Record<string, number>>, size: numb
     out[0] = size; // unreachable with a valid balance (each mix has a positive weight): Walkers
     return;
   }
-  for (let left = size - given; left > 0; ) {
+  let left = size - given;
+  // Story 14.3: first one each for a type whose small share came to none (a Sprint wave 4 for 2 keeps its Screamer).
+  for (let t = 0; t < ZOMBIE_TYPES.length && left > 0; t++) {
+    if ((mix[ZOMBIE_TYPES[t] as string] ?? 0) > 0 && out[t] === 0) {
+      out[t] = 1;
+      left--;
+    }
+  }
+  while (left > 0) {
     for (let t = 0; t < ZOMBIE_TYPES.length && left > 0; t++) {
       if ((mix[ZOMBIE_TYPES[t] as string] ?? 0) > 0) {
         out[t] = (out[t] as number) + 1;

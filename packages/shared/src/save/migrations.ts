@@ -25,8 +25,9 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
     const w = s.world as { run: object; waves: Record<string, unknown> };
     const waves = { ...w.waves };
     for (const k of ["typeTarget", "typeSpawned", "fixedTarget", "fixedSpawned"]) {
-      const counts = waves[k] as number[];
-      waves[k] = [...counts, ...new Array<number>(Math.max(0, ZOMBIE_TYPES.length - counts.length)).fill(0)];
+      const counts = waves[k];
+      if (!Array.isArray(counts)) continue; // no wave data: `savedSeats` reads such a save too; a resume refuses it
+      waves[k] = [...(counts as number[]), ...new Array<number>(Math.max(0, ZOMBIE_TYPES.length - counts.length)).fill(0)];
     }
     return { ...s, world: { ...w, run: { ...w.run, difficulty: 0 }, waves } };
   },

@@ -5,10 +5,11 @@
  "image": "matter.webp",
  "imageSha": "ee5fea470af42b4d",
  "chromium": "159.0.8154.112",
- "sourcesHash": "5e4b0cd4890f42e5",
+ "sourcesHash": "05f7d34d3d98af28",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",
+  "apps/client/src/render/artTypes.ts",
   "apps/client/src/render/bossAnim.ts",
   "apps/client/src/render/city/atlasLayout.ts",
   "apps/client/src/render/city/barricadeArt.ts",
