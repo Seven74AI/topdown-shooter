@@ -85,6 +85,8 @@ function causeHolds(world: World, ownerId: string, box: Box, cause: BlockCause):
       }
       return false;
     }
+    case "objective":
+      return false; // Story 14.5: none stands in these layouts (objectives/objective.test.ts has its own)
     case "seals_path":
       return sealsPath(world, box); // Story 12.1: never the first cause without `wall` (the AC 1 order ends at zombie)
   }

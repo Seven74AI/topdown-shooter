@@ -13,6 +13,10 @@ const dec: NetEventContext = { balance };
 /** One of every forwarded kind, with values already on the wire grid (cm, tenths, ms). */
 const dir = (deg: number) => ({ dirX: Math.cos((deg * Math.PI) / 180), dirY: Math.sin((deg * Math.PI) / 180) });
 const EVENTS: SimEvent[] = [
+  // Story 14.5: the side objective and the Radio's crate
+  { type: "objective.changed", kind: "truck", look: 1, state: 2, x: 31.5, y: 14 },
+  { type: "objective.drop", phase: 2, x: 31.5, y: 16.4, playerId: null },
+  { type: "objective.drop", phase: 0, x: 31.5, y: 16.4, playerId: "p3" },
   // Story 6.8: the special events (kinds and outcomes as indices; ticks absolute)
   { type: "event.triggered", kind: "car_alarm", wave: 3, x: 44.25, y: 18.5, startTick: 123456, phase: 1, lane: -1 },
   { type: "event.triggered", kind: "stampede", wave: 8, x: 1, y: 16, startTick: 9, phase: 3, lane: 3 },

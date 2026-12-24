@@ -16,6 +16,7 @@ import consumables from "../config/balance/consumables.json" with { type: "json"
 import boss from "../config/balance/boss.json" with { type: "json" };
 import eventsJson from "../config/balance/events.json" with { type: "json" };
 import lootJson from "../config/balance/loot.json" with { type: "json" };
+import objectivesJson from "../config/balance/objectives.json" with { type: "json" };
 import districtsJson from "../config/balance/districts.json" with { type: "json" };
 import { TICK_DT_S } from "../config/constants";
 import type { SimEvent } from "../core/simEvents";
@@ -34,7 +35,7 @@ import { snapshotWorld } from "../core/worldSnapshot";
  */
 function balanceWith(waves: Partial<typeof wavesJson> = {}, realScale = false) {
   const scale = realScale ? {} : { playerCountScale: [1, 1, 1, 1] };
-  return loadBalance({ weapons, zombies, waves: { ...wavesJson, twists: { ...wavesJson.twists, perRun: 0 }, buildPhaseS: 3, ...scale, ...waves }, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events: eventsJson, loot: lootJson, districts: districtsJson } as RawBalanceFiles);
+  return loadBalance({ weapons, zombies, waves: { ...wavesJson, twists: { ...wavesJson.twists, perRun: 0 }, buildPhaseS: 3, ...scale, ...waves }, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events: eventsJson, loot: lootJson, objectives: objectivesJson, districts: districtsJson } as RawBalanceFiles);
 }
 
 /** Zombies frozen in place (tests drive kills by hand), invulnerable player; the run is in its first build phase. */

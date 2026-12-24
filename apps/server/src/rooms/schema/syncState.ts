@@ -1,6 +1,6 @@
-import { BOUNTY_NONE_WIRE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bossSlotOf, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
+import { BOUNTY_NONE_WIRE, DROP_PHASE, OBJECTIVE_STATE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bossSlotOf, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
 import type { RunController } from "../../run/RunController";
-import { BossState, BuildingState, type PlayerState, type RunState } from "./RunState";
+import { BossState, BuildingState, ObjectiveState, type PlayerState, type RunState } from "./RunState";
 
 /**
  * Copies the World into room state once per tick (Story 2.4), right after `controller.tick()`.
@@ -42,7 +42,44 @@ export function syncState(state: RunState, controller: RunController): void {
   syncBuildings(state, world);
   syncBoss(state, world); // Story 6.5
   syncSpecialEvent(state, world); // Story 6.8
+  syncObjective(state, world); // Story 14.5
   syncLootBag(state, world); // Story 7.12
+}
+
+const cm = (m: number): number => Math.round(m * 100);
+const u8OrNone = (v: number): number => (v < 0 ? 255 : v);
+/** Story 14.5: the side objective, field by field on change only. Nothing of it before it stands in the street (the draw is secret). */
+function syncObjective(state: RunState, world: World): void {
+  if (!state.objective) state.objective = new ObjectiveState();
+  const s = state.objective;
+  const o = world.objective;
+  if (o.state !== OBJECTIVE_STATE.NONE) {
+    if (s.kind !== o.kind) s.kind = o.kind;
+    if (s.look !== o.look) s.look = o.look;
+    const x = cm(o.x);
+    const y = cm(o.y);
+    if (s.x !== x) s.x = x;
+    if (s.y !== y) s.y = y;
+    if (s.progress !== o.progress) s.progress = o.progress;
+    if (s.stateTick !== o.stateTick) s.stateTick = o.stateTick;
+    if (s.openTick !== o.openTick) s.openTick = o.openTick;
+  }
+  if (s.solid !== o.solid) s.solid = o.solid;
+  if (s.state !== o.state) s.state = o.state;
+  const d = o.drop;
+  if (d.phase !== DROP_PHASE.NONE) {
+    if (s.kind !== o.kind) s.kind = o.kind; // a crate always has its radio's kind (a resumed room's fresh state)
+    const x = cm(d.x);
+    const y = cm(d.y);
+    if (s.dropX !== x) s.dropX = x;
+    if (s.dropY !== y) s.dropY = y;
+    if (s.dropPhaseTick !== d.phaseTick) s.dropPhaseTick = d.phaseTick;
+    if (s.dropWeapon !== u8OrNone(d.weapon)) s.dropWeapon = u8OrNone(d.weapon);
+    if (s.dropClaimSlot !== u8OrNone(d.claimSlot)) s.dropClaimSlot = u8OrNone(d.claimSlot);
+    const ticks = Math.min(255, d.claimTicks);
+    if (s.dropClaimTicks !== ticks) s.dropClaimTicks = ticks;
+  }
+  if (s.dropPhase !== d.phase) s.dropPhase = d.phase;
 }
 
 /** Story 7.12: the loot bag's record, on change only (drop, pick-up, expiry: a few patches per run). */
@@ -326,6 +363,7 @@ export function resetRunFields(state: RunState): void {
   state.buildings.clear(); // Story 3.4: the next run starts with none
   buildingSyncs.delete(state);
   state.boss = new BossState(); // Story 6.5: no boss before the next run's wave 10
+  state.objective = new ObjectiveState(); // Story 14.5
   state.twist = 0; // Story 14.1
   state.bountyZombie = BOUNTY_NONE_WIRE;
   state.eventKind = EVENT_KIND_NONE_WIRE; // Story 6.8: no event before the next run's

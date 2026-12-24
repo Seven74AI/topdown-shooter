@@ -3,6 +3,7 @@
  * by the round-trip tests (never a second "load"). `restoreRunSave` builds a World exactly as it was at capture (its
  * `saveDigest` is checked against the save's), `resumeSavedRun` then opens tonight's calm phase on it (a fresh timer).
  */
+import { applyObjectiveSolids } from "../objectives/objectiveSolids";
 import { createWorld, type World } from "../core/world";
 import type { Systems } from "../core/systems";
 import type { Balance } from "../config/balance";
@@ -177,6 +178,9 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
   hydrate(world.boss, sw.boss);
   hydrate(world.special, sw.special);
   hydrate(world.twists, sw.twists); // Story 14.1
+  hydrate(world.objective, sw.objective); // Story 14.5: and its solid boxes (derived), at the saved rebuild count
+  applyObjectiveSolids(world);
+  world.obstacles.version = sw.obstaclesVersion;
   hydrate(world.loot, sw.loot);
   const l = world.lights;
   l.blackoutPct = sw.lights.blackoutPct;
