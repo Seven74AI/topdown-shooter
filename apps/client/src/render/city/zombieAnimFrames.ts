@@ -7,7 +7,8 @@
  * for 0.3 s at full size, so they bake at the game's 34 px per radius; the death pictures are seen for under a second
  * (then they fade, ZC-A) and bake at half density, 17 px per radius (≈ 49 px/m, above the 36 px/m the game shows).
  */
-import type { ArtType } from "../artTypes";
+import type { ZombieTypeId } from "@topdown/shared";
+import { RIOT_PICS, SCREAMER_PICS } from "./newZombieFrames";
 import type { PartT, Pose } from "./zombieAnimArt";
 
 /** The density of the strike pictures (= `CHAR_PX_PER_R`) and of the death pictures (half). */
@@ -56,7 +57,7 @@ function crumpleFrames(ext: number, cuts: readonly Cut[], extra: (k: "sag" | "he
   return out;
 }
 /** Story 9.5 (GO-*): the pieces a heavy or explosive kill throws, cut from the look's own drawing (left arm = the right one mirrored). */
-function pieceFrames(type: ArtType, ext: number, keys: readonly ("pArmR" | "pHead" | "pChunk" | "pUpper" | "pLower")[], extra: Partial<Pose> = {}): AnimFrameDef[] {
+function pieceFrames(type: ZombieTypeId, ext: number, keys: readonly ("pArmR" | "pHead" | "pChunk" | "pUpper" | "pLower")[], extra: Partial<Pose> = {}): AnimFrameDef[] {
   const pose: Record<string, Pose> = {
     pArmR: { only: "armR" },
     pHead: { only: "head" },
@@ -71,7 +72,7 @@ function pieceFrames(type: ArtType, ext: number, keys: readonly ("pArmR" | "pHea
 const ALL_CUTS: readonly Cut[] = ["", "NoArm", "NoHead"];
 
 /** Every attack / death picture of a type (the same list for each of its looks). */
-export const ANIM_FRAMES: Readonly<Record<ArtType, readonly AnimFrameDef[]>> = {
+export const ANIM_FRAMES: Readonly<Record<ZombieTypeId, readonly AnimFrameDef[]>> = {
   walker: [{ key: "strike", pose: { dy: 0.05, tip: 1.06, head: { dy: 0.07 }, armL: { rot: -0.3, len: 1.12 }, armR: { rot: 0.3, len: 1.12 } }, ext: 1.7, pxPerR: S }, ...crumpleFrames(1.7, ALL_CUTS), ...pieceFrames("walker", 1.7, ["pArmR", "pHead", "pChunk", "pUpper", "pLower"])],
   runner: [
     { key: "strike", pose: { ph: 0.25, rot: -0.15, dy: 0.06, head: { dy: 0.04 }, armR: { rot: 0.9, len: 1.2, dy: 0.04 } }, ext: 1.7, pxPerR: S },
@@ -105,11 +106,14 @@ export const ANIM_FRAMES: Readonly<Record<ArtType, readonly AnimFrameDef[]>> = {
     ...pieceFrames("brute", 1.7, ["pArmR", "pChunk"]),
   ],
   bloater: [{ key: "skin", pose: { only: "skin" }, ext: 1.8, pxPerR: D }],
+  // Stories 14.3 / 14.4: the approved plan's own drawings, in the order `newZombiePlan` counts them
+  screamer: SCREAMER_PICS.map((p) => ({ key: p.key, pose: { model: p.key }, ext: p.ext, pxPerR: p.pxPerR })),
+  riot: RIOT_PICS.map((p) => ({ key: p.key, pose: { model: p.key }, ext: p.ext, pxPerR: p.pxPerR })),
 };
 
 /** The frame name of picture `key` of look `v` (`zx_<type>_<letter>_<key>`), built once per (type, look, key). */
 const NAMES = new Map<string, string>();
-export function animFrame(type: ArtType, v: number, key: string): string {
+export function animFrame(type: ZombieTypeId, v: number, key: string): string {
   const k = `${type}${v}${key}`;
   let n = NAMES.get(k);
   if (n === undefined) {
@@ -119,9 +123,9 @@ export function animFrame(type: ArtType, v: number, key: string): string {
   return n;
 }
 /** The sheet of a look's attack / death pictures (one per look, apart from its walk sheet: the walk sheets stay as 9.13 made them). */
-export const animSheetOf = (type: ArtType, v: number): string => `chars_${type}_${String.fromCharCode(97 + v)}_x`;
+export const animSheetOf = (type: ZombieTypeId, v: number): string => `chars_${type}_${String.fromCharCode(97 + v)}_x`;
 /** Story 9.5: a gore picture (a cut body or a piece) — on the look's second sheet (one 512 px sheet holds only so much). */
 export const isGoreKey = (key: string): boolean => /No(Arm|Head)$/.test(key) || /^p[A-Z]/.test(key);
-export const goreSheetOf = (type: ArtType, v: number): string => `chars_${type}_${String.fromCharCode(97 + v)}_g`;
+export const goreSheetOf = (type: ZombieTypeId, v: number): string => `chars_${type}_${String.fromCharCode(97 + v)}_g`;
 /** The sheet of picture `key` of look `v`. */
-export const animSheetFor = (type: ArtType, v: number, key: string): string => (isGoreKey(key) ? goreSheetOf(type, v) : animSheetOf(type, v));
+export const animSheetFor = (type: ZombieTypeId, v: number, key: string): string => (isGoreKey(key) ? goreSheetOf(type, v) : animSheetOf(type, v));

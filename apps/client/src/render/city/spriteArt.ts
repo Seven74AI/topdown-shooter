@@ -3,7 +3,7 @@
  * from `style-lab-r3.html`). Every function draws one atlas frame in local coordinates; the atlas
  * builder (`spriteAtlas.ts`) places them. No Phaser here.
  */
-import type { ArtType } from "../artTypes";
+import type { ZombieTypeId } from "@topdown/shared";
 import { CAR_COLORS, CAR_WRECK } from "./dressing";
 import { drawSpitter } from "./spitterArt";
 import { drawBrute } from "./bruteArt";
@@ -91,13 +91,15 @@ export const CHAR = {
 } as const;
 
 /** Half-size of each type's frame, in collision radii (the frame is a square of 2 × this). */
-export const CHAR_EXTENT_R: Readonly<Record<ArtType | "survivor", number>> = {
+export const CHAR_EXTENT_R: Readonly<Record<ZombieTypeId | "survivor", number>> = {
   walker: 1.55,
   runner: 1.5,
   crawler: 1.75,
   spitter: 2.35, // Story 5.6 (P4): mouth drops ahead and the acid trail behind (drawn × SPITTER_ART_SCALE) reach ~2.3 r
   brute: 1.5, // Story 5.7: fists ~1.2 r ahead, the windup fists ~1.45 r to the side, BR5's dragged chain ~1.3 r behind
   bloater: BL_EXTENT_R, // Story 5.8: 1.8 r: the 1.35 × swollen body and its puffy hands (the reference's 0.9 m frame)
+  screamer: 1.7, // Story 14.3: `newZombieFrames.NEW_ZOMBIE_EXTENT_R` (a test holds them together; its drawing isn't imported here: the FX and props atlases are built from this file)
+  riot: 1.5, // Story 14.4: the same
   survivor: 2.7, // Story 5.2: the Chainsaw's bar (and its running blur) reaches 2.66 r ahead, the Fire Axe 2.46 r
 };
 
@@ -110,7 +112,7 @@ function wounds(c: G, r: number, seed: number, n: number): void {
 }
 
 /** One zombie, top-down, facing +x, at (0, 0). */
-export function drawZombie(c: G, type: ArtType, r: number, variant: number, windup = false): void {
+export function drawZombie(c: G, type: Exclude<ZombieTypeId, "screamer" | "riot">, r: number, variant: number, windup = false): void {
   // Story 5.6: the Spitter's whole look is one function (the designer's pick drops in there).
   if (type === "spitter") return drawSpitter(c, r, variant, windup);
   // Story 5.7: the Brute's five looks (BR1–BR5) and its windup pose, one function.

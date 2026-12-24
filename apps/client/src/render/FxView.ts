@@ -100,6 +100,8 @@ export class FxView {
   readonly atlasReady: boolean;
   /** Story 9.16: the photoreal gunfire, hits and blood (null: today's effects). */
   photo: GunfireFx | null = null;
+  /** Story 14.4: sparks where zombie slot `id`'s shield stopped a bullet flying along (dirX, dirY) (`NewZombieFxView`). */
+  shieldHit: ((id: number, dirX: number, dirY: number) => void) | null = null;
   /** Story 9.16: the direction of the Chainsaw swing being cut (its zombies get the lit flash). */
   private sawDx = 1;
   private sawDy = 0;
@@ -200,8 +202,10 @@ export class FxView {
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         this.mateMelee.hitBy(e.sourceId, e.weapon);
         break;
-      case "zombie.shot_blocked": // PLACEHOLDER (Story 14.4, no sound yet): the Chainsaw's steel sparks thrown back off the shield
-        if ((e.ageS ?? 0) <= STALE_SOUND_S) this.steelSparks(e.x, e.y, -e.dirX, -e.dirY);
+      case "zombie.shot_blocked": // Story 14.4 (no sound yet): he ducks behind the shield and it sparks; never the hit flash
+        if ((e.ageS ?? 0) > STALE_SOUND_S) break;
+        this.zombies.blocked(e.zombieId);
+        this.shieldHit?.(e.zombieId, e.dirX, e.dirY);
         break;
       case "zombie.killed": {
         this.zombies.fireKill(e.zombieId, e.weapon, e.x, e.y, this.fireAt); // review L1: online fire kills have no name

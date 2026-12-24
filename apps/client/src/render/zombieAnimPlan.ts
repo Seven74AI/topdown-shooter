@@ -7,16 +7,18 @@
  * `ANIM_FRAMES[type]`. Every step is the game's two-picture crossfade (B19): the first picture alone at either end,
  * blended in the middle half.
  */
-import type { ArtType } from "./artTypes";
+import type { ZombieTypeId } from "@topdown/shared";
 import { ANIM_FRAMES } from "./city/zombieAnimFrames";
+import { isNewZombie } from "./city/newZombieFrames";
+import { PLAN, newZombieFall } from "./newZombiePlan";
 import { clamp01, easeOut, ramp, xfade, type AnimSample } from "./animSample";
 
 export { newSample, ramp, type AnimSample } from "./animSample";
 
 /** The picture index of `key` in a type's list (−1 when the type has none). */
-const ix = (type: ArtType, key: string): number => ANIM_FRAMES[type].findIndex((f) => f.key === key);
+const ix = (type: ZombieTypeId, key: string): number => ANIM_FRAMES[type].findIndex((f) => f.key === key);
 const IX = {
-  strike: { walker: ix("walker", "strike"), runner: ix("runner", "strike"), crawler: ix("crawler", "strike"), spitter: ix("spitter", "strike"), brute: ix("brute", "strike"), bloater: -1 },
+  strike: { walker: ix("walker", "strike"), runner: ix("runner", "strike"), crawler: ix("crawler", "strike"), spitter: ix("spitter", "strike"), brute: ix("brute", "strike"), bloater: -1, screamer: -1, riot: -1 },
   sag: { walker: ix("walker", "sag"), spitter: ix("spitter", "sag") },
   heap: { walker: ix("walker", "heap"), spitter: ix("spitter", "heap") },
   buckle: ix("runner", "buckle"),
@@ -28,27 +30,30 @@ const IX = {
   skin: ix("bloater", "skin"),
 } as const;
 export const SKIN_FRAME = IX.skin;
-export const STRIKE_FRAME: Readonly<Record<ArtType, number>> = IX.strike;
+export const STRIKE_FRAME: Readonly<Record<ZombieTypeId, number>> = IX.strike;
 
 /* ------------------------------------------------------------------ attack (AT-W/R/C/P/B) */
 
 /** Strike timings (s): in, held to, out by (the page's numbers). */
-export const STRIKE: Readonly<Record<ArtType, { readonly inS: number; readonly holdS: number; readonly outS: number }>> = {
+export const STRIKE: Readonly<Record<ZombieTypeId, { readonly inS: number; readonly holdS: number; readonly outS: number }>> = {
   walker: { inS: 0.06, holdS: 0.16, outS: 0.42 },
   runner: { inS: 0.05, holdS: 0.12, outS: 0.35 },
   crawler: { inS: 0.06, holdS: 0.2, outS: 0.45 },
   spitter: { inS: 0.06, holdS: 0.15, outS: 0.4 },
   brute: { inS: 0.05, holdS: 0.17, outS: 0.45 },
   bloater: { inS: 0, holdS: 0, outS: 0 },
+  // Stories 14.3 / 14.4: `newZombiePlan` (the claw, the shove)
+  screamer: { inS: 0, holdS: 0, outS: 0 },
+  riot: { inS: 0, holdS: 0, outS: 0 },
 };
 /** The Crawler hauls itself this far forward on its grip (m), then eases back over `HAUL_BACK_S` after the strike. */
 export const CRAWLER_HAUL_M = 0.06;
 export const HAUL_BACK_S = 0.15;
 /** A strike's whole length (s), the Crawler's haul-back included. */
-export const strikeEndS = (type: ArtType): number => STRIKE[type].outS + (type === "crawler" ? HAUL_BACK_S : 0);
+export const strikeEndS = (type: ZombieTypeId): number => STRIKE[type].outS + (type === "crawler" ? HAUL_BACK_S : 0);
 
 /** The strike of a `type` zombie `t` s after its bite / swing / spit; false once it is over. */
-export function strikeAt(type: ArtType, t: number, s: AnimSample): boolean {
+export function strikeAt(type: ZombieTypeId, t: number, s: AnimSample): boolean {
   const T = STRIKE[type];
   const f = STRIKE_FRAME[type];
   if (f < 0 || t < 0 || t >= strikeEndS(type)) return false;
@@ -69,7 +74,7 @@ export function strikeAt(type: ArtType, t: number, s: AnimSample): boolean {
 /** ZC-A: the body fades 0.8 → 1.2 s after the kill, leaving the pool. */
 export const ZC = Object.freeze({ fadeFromS: 0.8, fadeToS: 1.2 });
 /** Time to the ground per type (s, ≤ 0.8; the Bloater's last swell frame is held 0.06 s). */
-export const DEATH_S: Readonly<Record<ArtType, number>> = { walker: 0.7, runner: 0.6, crawler: 0.45, spitter: 0.7, brute: 0.8, bloater: 0.06 };
+export const DEATH_S: Readonly<Record<ZombieTypeId, number>> = { walker: 0.7, runner: 0.6, crawler: 0.45, spitter: 0.7, brute: 0.8, bloater: 0.06, screamer: PLAN.screamer.deathS, riot: PLAN.riot.deathS };
 /** A crumple is pushed back along the kill direction onto its pool (m, over 0.25 s). */
 export const CRUMPLE_BACK_M = 0.22;
 /** The Runner's skid along its run (m, 0.3 → 0.6 s). */
@@ -85,10 +90,10 @@ export const SKIN_AT_S = 0.1;
 export const SKIN_IN_S = 0.06;
 export const SKIN_THROW_M = 0.15;
 /** How long a death plays (s): until the ZC-A fade is done (the Bloater: its held swell frame). */
-export const deathEndS = (type: ArtType): number => (type === "bloater" ? DEATH_S.bloater : ZC.fadeToS);
+export const deathEndS = (type: ZombieTypeId): number => (type === "bloater" ? DEATH_S.bloater : ZC.fadeToS);
 
 /** The death of a `type` zombie `t` s after its kill; false once it is over. */
-export function deathAt(type: ArtType, t: number, s: AnimSample): boolean {
+export function deathAt(type: ZombieTypeId, t: number, s: AnimSample): boolean {
   if (t < 0 || t >= deathEndS(type)) return false;
   s.fwd = 0;
   s.back = 0;
@@ -124,6 +129,10 @@ export function deathAt(type: ArtType, t: number, s: AnimSample): boolean {
       else xfade(s, IX.fall[type], IX.down[type], (t - tE) / 0.12);
       return true;
     }
+    case "screamer":
+    case "riot":
+      newZombieFall(type, t, s);
+      return true;
     case "bloater":
       // DE-X: the last swell frame holds (the view shows the look's `swell3`), then BX-G's flash; the skin is a piece
       s.a = -1;
@@ -171,12 +180,12 @@ export interface GoreBody {
   halves: boolean;
   gone: boolean;
 }
-/** The page's choices (`planAt`): an axe takes the arm; a Chainsaw halves Walkers / Runners / Spitters (the Brute and the Crawler lose an arm / the head); a Shotgun the head (the Brute an arm); a blast bursts it apart (the Brute loses its arms). */
-export function goreBody(type: ArtType, kind: KillKind, gore: boolean, out: GoreBody): GoreBody {
+/** The page's choices (`planAt`): an axe takes the arm; a Chainsaw halves Walkers / Runners / Spitters (the Brute and the Crawler lose an arm / the head); a Shotgun the head (the Brute an arm); a blast bursts it apart (the Brute loses its arms). Stories 14.3 / 14.4, known simplification: a Screamer and a Riot zombie fall whole by any weapon (with the heavy kill's bigger blood, or charred). */
+export function goreBody(type: ZombieTypeId, kind: KillKind, gore: boolean, out: GoreBody): GoreBody {
   out.cut = "";
   out.halves = false;
   out.gone = false;
-  if (!gore || type === "bloater" || kind === "plain" || kind === "fire") return out;
+  if (!gore || type === "bloater" || isNewZombie(type) || kind === "plain" || kind === "fire") return out;
   const brute = type === "brute";
   if (kind === "axe") out.cut = "NoArm";
   else if (kind === "saw") {
@@ -219,8 +228,8 @@ export const PIECE_SLIDE_S = 0.25;
  * The pieces a kill throws (written into `out`, returns how many; ≤ 6). The page's list per weapon and type; a blast
  * throws 6 (`low`: 3) away from the blast. Angles in the kill's frame (the page's: the zombie faces −x, the shot goes +x).
  */
-export function goreFlights(type: ArtType, kind: KillKind, gore: boolean, low: boolean, seed: number, out: PieceFlight[]): number {
-  if (!gore || type === "bloater" || kind === "plain" || kind === "fire") return 0;
+export function goreFlights(type: ZombieTypeId, kind: KillKind, gore: boolean, low: boolean, seed: number, out: PieceFlight[]): number {
+  if (!gore || type === "bloater" || isNewZombie(type) || kind === "plain" || kind === "fire") return 0;
   const brute = type === "brute";
   let n = 0;
   const put = (key: PieceFlight["key"], x0: number, y0: number, ang: number, d: number, h: number, fly: number, spin: number, rot0: number, flip = false): void => {
@@ -306,9 +315,9 @@ export const burntDark = (t: number): number => 0.25 + 0.6 * ramp(t, 0, 0.5);
  * on the falling / lying pictures), a heavy blow's turn (`turn`), FD-A's crumple and char (fire: every type folds;
  * the Crawler flattens). Returns false once over. The halves and a body gone at once are drawn by the view.
  */
-export function goreDeathAt(type: ArtType, kind: KillKind, g: GoreBody, t: number, s: AnimSample): boolean {
+export function goreDeathAt(type: ZombieTypeId, kind: KillKind, g: GoreBody, t: number, s: AnimSample): boolean {
   const fire = kind === "fire";
-  const path: ArtType = fire && type !== "crawler" && type !== "bloater" ? "walker" : type;
+  const path: ZombieTypeId = fire && type !== "crawler" && type !== "bloater" && !isNewZombie(type) ? "walker" : type;
   if (!deathAtPath(type, path, t, s)) return false;
   s.turn = 0;
   if (fire) s.dark = Math.max(s.dark, burntDark(t));
@@ -320,7 +329,7 @@ export function goreDeathAt(type: ArtType, kind: KillKind, g: GoreBody, t: numbe
   return true;
 }
 /** `deathAt` along another type's path (FD-A: a Runner or a Brute folds like a Walker), its own pictures by key. */
-function deathAtPath(type: ArtType, path: ArtType, t: number, s: AnimSample): boolean {
+function deathAtPath(type: ZombieTypeId, path: ZombieTypeId, t: number, s: AnimSample): boolean {
   if (path === type) return deathAt(type, t, s);
   if (!deathAt(path, t, s)) return false;
   s.a = s.a >= 0 ? ixOf(type, ANIM_FRAMES[path][s.a]?.key ?? "") : s.a;
@@ -329,7 +338,7 @@ function deathAtPath(type: ArtType, path: ArtType, t: number, s: AnimSample): bo
   return true;
 }
 const IX_CACHE = new Map<string, number>();
-function ixOf(type: ArtType, key: string): number {
+function ixOf(type: ZombieTypeId, key: string): number {
   const k = type + key;
   let i = IX_CACHE.get(k);
   if (i === undefined) {
@@ -339,11 +348,11 @@ function ixOf(type: ArtType, key: string): number {
   return i;
 }
 /** The cut version of picture `k` (its key + the cut), or `k` itself when the type has none (the knees, the sag). */
-function cutOf(type: ArtType, k: number, cut: string): number {
+function cutOf(type: ZombieTypeId, k: number, cut: string): number {
   if (k < 0) return k;
   const key = ANIM_FRAMES[type][k]?.key ?? "";
   const c = ixOf(type, key + cut);
   return c >= 0 ? c : k;
 }
 /** A piece's picture index (−1: the type has none). */
-export const pieceIndex = (type: ArtType, key: string): number => ixOf(type, key === "pArmL" ? "pArmR" : key);
+export const pieceIndex = (type: ZombieTypeId, key: string): number => ixOf(type, key === "pArmL" ? "pArmR" : key);

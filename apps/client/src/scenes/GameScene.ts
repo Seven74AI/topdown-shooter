@@ -109,6 +109,7 @@ import { SawClock } from "../render/meleeFx";
 import { BurnView } from "../render/BurnView";
 import { FlameView } from "../render/FlameView";
 import { edgeGlowAlpha, friendlyFireVictim, routeAcidHit, routeFireHit } from "../render/burnCue";
+import { NewZombieFxView } from "../render/NewZombieFxView";
 import { ZombieView } from "../render/ZombieView";
 import { BloodTrailView } from "../render/BloodTrailView";
 import { FxView } from "../render/FxView";
@@ -771,6 +772,7 @@ export class GameScene extends Phaser.Scene {
   /** Story 14.1: the wave twist's words and the marked Brute. */
   private readonly twistCue = new TwistCue();
   private bountyMark: BountyMarkView | null = null;
+  private newZombieFx: NewZombieFxView | null = null;
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
@@ -1029,6 +1031,15 @@ export class GameScene extends Phaser.Scene {
     this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings, balance.controls.fx.maxGasFull);
     this.twistCue.reset();
     this.bountyMark = new BountyMarkView(this, ABOVE_DARK.rush); // Story 14.1
+    // Stories 14.3 / 14.4: the Screamer's ring and wave, the sparks on a shield
+    const newFx = new NewZombieFxView(this, balance.zombies.types.screamer?.scream?.radiusM, lowFx);
+    this.newZombieFx = newFx;
+    if (this.fxView) {
+      this.fxView.shieldHit = (id, dx, dy) => {
+        const zv = this.zombieView;
+        if (zv?.drawn(id)) newFx.shieldHit(zv.drawnXs[id] as number, zv.drawnYs[id] as number, zv.drawnAngle(id), dx, dy);
+      };
+    }
     this.chevrons.length = 0;
     for (let i = 0; i < MAX_RUSH_MARKERS; i++) {
       const c = CHEVRON_M;
@@ -1136,6 +1147,8 @@ export class GameScene extends Phaser.Scene {
       this.toasts.clear();
       this.bountyMark?.destroy();
       this.bountyMark = null;
+      this.newZombieFx?.destroy();
+      this.newZombieFx = null;
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -2576,6 +2589,7 @@ export class GameScene extends Phaser.Scene {
     this.trailView?.update(host.world, host.alpha, deltaMs, this.localHost?.paused === true);
     const fxDtS = this.localHost?.paused === true ? 0 : deltaMs / 1000;
     this.acidClockS += fxDtS;
+    if (this.zombieView) this.newZombieFx?.update(this.zombieView, fxDtS, isBlackoutNow(host.world)); // Stories 14.3 / 14.4
     // Story 6.3 (designer B3): acid puddles and Bloater gas show above the darkness at 10 % (blackout only).
     const hazardGhost = hazardGhostFor(host.world);
     if (this.acidView) this.acidView.darkGhost = hazardGhost;

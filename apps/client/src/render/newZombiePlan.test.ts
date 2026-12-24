@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTIONS, NUM, PICS, REF_R, SHOTS, planAt, type ActionId, type PlanState, type TypeId } from "../../../../docs/art/14-3/src/plan";
 import { NEW_ZOMBIE_DRAW_R_M, NEW_ZOMBIE_EXTENT_R, RIOT_PICS, SCREAMER_PICS } from "./city/newZombieFrames";
+import { CHAR_EXTENT_R } from "./city/spriteArt";
 import { PLAN, blockAt, clawAt, flinchAt, newPoseSample, newZombieFall, ringAlpha, ringRadius, screamAt, shoveAt, warningAt, waveAlpha, waveRadius, type PoseSample } from "./newZombiePlan";
 import { NOW_SCREAM, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
 
@@ -38,8 +39,9 @@ function run(type: TypeId, a: ActionId, sample: (t: number, s: PoseSample) => bo
 describe("Stories 14.3 / 14.4: the approved plan, moment by moment", () => {
   it("the pictures, their sizes and the plan's numbers are the plan's", () => {
     for (const t of ["screamer", "riot"] as const) {
-      expect(LISTS[t].map((p) => [p.key, p.ext, p.pxPerR])).toEqual(PICS[t].filter((p) => p.k !== "walk").map((p) => [p.key, p.key === "pull" ? 1.6 : p.ext, p.pxPerR])); // the baton's tip needs a little more room
+      expect(LISTS[t].map((p) => [p.key, p.ext, p.pxPerR])).toEqual(PICS[t].filter((p) => p.k !== "walk").map((p) => [p.key, ({ pull: 1.6, kneel: 1.6, heap: 1.8 })[p.key] ?? p.ext, p.pxPerR])); // a baton's tip and a hand need a little more room
       expect(NEW_ZOMBIE_EXTENT_R[t]).toBe(PICS[t][0]?.ext);
+      expect(CHAR_EXTENT_R[t]).toBe(NEW_ZOMBIE_EXTENT_R[t]);
       expect(NEW_ZOMBIE_DRAW_R_M[t]).toBe(REF_R[t]);
       expect(PLAN[t].loopS).toBe(NUM[t].loopS);
       expect(PLAN[t].deathS).toBe(NUM[t].deathS);

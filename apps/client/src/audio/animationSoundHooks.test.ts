@@ -4,17 +4,17 @@ const calls = vi.hoisted(() => [] as unknown[][]);
 vi.mock("./placeholderSfx", () => ({ playSfxAt: (...a: unknown[]) => void calls.push(a) }));
 const settings = vi.hoisted(() => ({ gore: "full" as string }));
 vi.mock("../settings/settings", () => ({ getSettings: () => settings }));
-import { ART_TYPES } from "../render/artTypes";
+import { ZOMBIE_TYPES } from "@topdown/shared";
 import { BRUTE_DUST_S, BRUTE_KNEES_S, DEATH_S, RUNNER_SKID_FROM_S, RUNNER_SKID_S } from "../render/zombieAnimPlan";
 import { attackCueFor, fallCueFor, goreKillSound, gorePieceLandedSound, spitHitSound, zombieAttackSound, zombieDeathSound } from "./animationSoundHooks";
 
 /** Story 9.10b: the animation moments' sounds on 9.4's timings. */
-const ix = (t: string) => ART_TYPES.indexOf(t as (typeof ART_TYPES)[number]);
+const ix = (t: string) => ZOMBIE_TYPES.indexOf(t as (typeof ZOMBIE_TYPES)[number]);
 beforeEach(() => { calls.length = 0; });
 
 describe("Story 9.10b: attack, death and acid-hit sounds", () => {
   it("attacks: Walker bite, Runner swipe, Crawler grab, at the zombie; the Brute / Spitter / Bloater sound elsewhere", () => {
-    expect(ART_TYPES.map(attackCueFor)).toEqual(["zombie_attack_walker", "zombie_attack_crawler", "zombie_attack_runner", null, null, null]);
+    expect(ZOMBIE_TYPES.map(attackCueFor)).toEqual(["zombie_attack_walker", "zombie_attack_crawler", "zombie_attack_runner", null, null, null, "zombie_attack_walker", null]); // 14.3: the Screamer claws with the Walker's sound for now
     zombieAttackSound(ix("runner"), 12, 7);
     zombieAttackSound(ix("brute"), 1, 1);
     expect(calls).toEqual([["zombie_attack_runner", 12, 7]]);
