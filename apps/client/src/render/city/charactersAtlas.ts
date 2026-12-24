@@ -48,6 +48,8 @@ export { BODY_SHEET };
 
 /** Character sheets are packed at most this wide (B13: tighter sheets, smaller re-uploads than 2048-wide rows). */
 export const CHAR_SHEET_PX = 512;
+/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. */
+export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : CHAR_SHEET_PX);
 /** Small additive / sprite pictures the views pool (`CharacterFxView`, the drips and sacs). */
 export const TEX_CHAR_FX = "chars_fx";
 export const FX_SAC = "fx_sac_a";
@@ -662,7 +664,7 @@ export function newCharBake(sheets: Map<string, Sheet>, make: (w: number, h: num
 }
 /** A sheet over a canvas (tests). */
 export function newSheet(key: string, canvas: HTMLCanvasElement): Sheet {
-  const layout = packAtlas(charSheetSpecs(key), CHAR_SHEET_PX);
+  const layout = packAtlas(charSheetSpecs(key), charSheetPx(key));
   canvas.width = layout.width;
   canvas.height = layout.height;
   return { key, canvas, frames: new Map(layout.frames.map((f) => [f.name, f])), tex: null, dirty: false, pending: [] };
@@ -933,7 +935,7 @@ export function needSheet(key: string): void {
 /** One character sheet: its texture (`addGeneratedTexture`: repainted from the kept pictures after a lost context). */
 function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.Texture | null, atlasImg: HTMLCanvasElement | null, b: CharBake): Sheet | null {
   const t0 = performance.now();
-  const layout = packAtlas(charSheetSpecs(key), CHAR_SHEET_PX);
+  const layout = packAtlas(charSheetSpecs(key), charSheetPx(key));
   const canvas = makeCanvas(layout.width, layout.height); // CPU-backed (B17)
   const frames = new Map(layout.frames.map((f) => [f.name, f]));
   // Story 15.2: a cast zombie's sheet is made later than the others, when the copy is gone: then from the atlas itself

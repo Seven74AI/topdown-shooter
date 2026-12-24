@@ -39,6 +39,8 @@ export interface DrawnZombies {
   readonly drawnXs: ArrayLike<number>;
   readonly drawnYs: ArrayLike<number>;
   drawn(id: number): boolean;
+  /** Drawn this frame or gone within the last few (its picture is hidden before the bag's event comes). */
+  shownRecently(id: number): boolean;
   drawnAngle(id: number): number;
 }
 
@@ -170,7 +172,7 @@ export class LooterView {
     } else {
       // killed before "−$N" came up: only what it gives back is told
       for (const a of this.taken) if (a.t < LOOT.taken.fromS) a.t = OFF;
-      const rot = zv.drawn(e.zombieId) ? zv.drawnAngle(e.zombieId) : 0;
+      const rot = zv.shownRecently(e.zombieId) ? zv.drawnAngle(e.zombieId) : 0;
       this.burstT = 0;
       this.burstX = e.x + Math.cos(rot) * LOOT.back.bagM;
       this.burstY = e.y + Math.sin(rot) * LOOT.back.bagM;

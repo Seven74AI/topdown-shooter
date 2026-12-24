@@ -346,6 +346,24 @@ describe("Story 15.3: killed with money", () => {
     s.frame(50, [returned(s.id, 5)]);
     expect(sounds.filter((a) => a[0] === "zombie_looter_paid").map((a) => a[6])).toEqual([0, 1]);
   });
+  it("the bag bursts in front of it, whichever way it ran, though its picture is hidden by then", () => {
+    for (const [heading, way] of [[0, 1], [128, -1]] as const) {
+      const s = stage();
+      s.z.heading[s.id] = heading;
+      s.run();
+      s.frame();
+      s.frame();
+      killZombie(s.w, s.id, null, "pistol");
+      s.zv.killed(s.id, "pistol");
+      expect(s.zv.drawn(s.id)).toBe(false);
+      s.frame(50, [returned(s.id, 5), paid(5, "returned")]);
+      for (let i = 0; i < 6; i++) s.frame(100);
+      const n = s.notesAt(AIR);
+      const mean = n.reduce((a, i) => a + i.x, 0) / n.length;
+      expect(Math.sign(mean - 20)).toBe(way);
+      expect(Math.abs(mean - 20)).toBeCloseTo(LOOT.back.bagM, 0);
+    }
+  });
   it("adds only what this kill can pay, once", () => {
     const p = new LooterPayback([30, 15]);
     expect(p.mine("returned", 5)).toBe(-1);
