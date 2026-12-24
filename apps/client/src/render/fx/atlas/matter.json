@@ -5,7 +5,7 @@
  "image": "matter.webp",
  "imageSha": "ee5fea470af42b4d",
  "chromium": "159.0.8154.112",
- "sourcesHash": "c0df4603f40426df",
+ "sourcesHash": "5815fe6dc3a5ac1b",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",

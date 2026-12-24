@@ -7,6 +7,7 @@ import type { World } from "../core/world";
 import { startRun } from "./looter";
 import { balance, looterAt, run, type Rig } from "./looter.testkit";
 import { flowCellCenterX, flowCellCenterY } from "./flowField";
+import { killZombie, spawnZombie } from "./zombiePool";
 
 const goal = (w: World): [number, number] => [flowCellCenterX(w.pathing.nav, w.pathing.wayOut.cell), flowCellCenterY(w.pathing.nav, w.pathing.wayOut.cell)];
 /** A closed ring of wood round (20, 16.5): 3 × 4 m inside. */
@@ -105,5 +106,58 @@ describe("Story 15.3: its way out", () => {
     const a = digests();
     expect(digests()).toEqual(a);
     expect(new Set(a).size).toBe(60);
+  });
+});
+
+describe("Story 15.3: sneaking round what the horde would break (it stood at such a wall for good)", () => {
+  const wall = (w: World, x: number, y: number, rot: number): Building =>
+    addBuildingAt(w, { id: w.buildings.nextId, type: "wood_barricade", ownerId: "p0", gx: x / BUILD_GRID_M, gy: y / BUILD_GRID_M, rot: rot as 0 | 1, hp: 200 }) as Building;
+  /** A wall right across the map at x = 22, open for 2 m at the far end only: a detour the horde doesn't take. */
+  const across = (w: World): Building[] => Array.from({ length: Math.floor(w.map.heightM / 2) - 1 }, (_, i) => wall(w, 22, 2 + 2 * i, 1));
+
+  it("it walks round by the open end and stops 3.5 m from the player; the Walker breaks its way through", () => {
+    const r = looterAt(14, 26, [[29, 26]]);
+    const walls = across(r.w);
+    run(r.w, 35 * TICK_RATE_HZ);
+    expect(moved(at(r), [29, 26])).toBeCloseTo(3.5, 1);
+    expect(at(r)[0]).toBeGreaterThan(22.5); // on their side
+    expect(walls.every((b) => b.hp === 200)).toBe(true);
+    expect(r.w.pathing.wayOut.cell).toBe(-1); // its line is clear: the field is given back
+
+    const c = looterAt(44, 4, [[29, 26]]);
+    killZombie(c.w, c.id, null, "cheat");
+    spawnZombie(c.w, "walker", 14, 26, true);
+    const hit = across(c.w);
+    run(c.w, 35 * TICK_RATE_HZ);
+    expect(hit.some((b) => b.hp < 200)).toBe(true);
+  });
+
+  it("a player walled in all round: it goes to the nearest spot outside and stands still there", () => {
+    const r = looterAt(10, 16, [[20, 16.5]]);
+    const walls = ring(r.w);
+    run(r.w, 15 * TICK_RATE_HZ);
+    const a = at(r);
+    expect(moved(a, [20, 16.5])).toBeLessThan(4.5);
+    let most = 0;
+    for (let k = 0; k < 100; k++) {
+      run(r.w, 1);
+      most = Math.max(most, moved(a, at(r)));
+    }
+    expect(most).toBeLessThan(0.05);
+    expect(walls.every((b) => b.hp === 200)).toBe(true);
+  });
+
+  it("starting to run on its way round, it leaves the players at once: the field it had is forgotten", () => {
+    const r = looterAt(14, 26, [[29, 26]]);
+    across(r.w);
+    for (let k = 0; k < 400 && r.w.pathing.wayOut.sneakTick < 0; k++) run(r.w, 1);
+    run(r.w, 20);
+    expect(r.w.pathing.wayOut.sneakTick).toBeGreaterThan(0);
+    const d0 = moved(at(r), [29, 26]);
+    startRun(r.w, r.id);
+    expect(r.w.pathing.wayOut.sneakTick).toBe(-1);
+    expect(Math.hypot(goal(r.w)[0] - 29, goal(r.w)[1] - 26)).toBeGreaterThan(15);
+    run(r.w, 60);
+    expect(moved(at(r), [29, 26])).toBeGreaterThan(d0 + 3);
   });
 });

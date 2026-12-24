@@ -16,6 +16,9 @@ import { FLOW_UNITS_PER_M, FLOW_UNREACHED, dropFleeField, flowCellAt, flowCellCe
  *
  * The way there is one flow field of its own (`PathingState.flee`), built once per choice in the shared budget; the one
  * before is followed until it is ready. Before the first: straight away from the nearest player.
+ *
+ * While none runs, a sneaking one uses the same field to get round buildings (`sneakRound`): the horde's own field goes
+ * through the walls the horde breaks, and there it would stand for good.
  */
 
 export interface WayOut {
@@ -25,10 +28,12 @@ export interface WayOut {
   cornered: boolean;
   /** The tick it may choose again. */
   lookTick: number;
+  /** The last tick a sneaking Looter used it to get round a wall (`sneakRound`); −1: it is a running one's. */
+  sneakTick: number;
 }
 
 export function createWayOut(): WayOut {
-  return { cell: -1, cornered: false, lookTick: 0 };
+  return { cell: -1, cornered: false, lookTick: 0, sneakTick: -1 };
 }
 
 /** Choices made so far (tests; not read by the sim). */
@@ -153,6 +158,7 @@ const BETTER_CORNER_M = 1;
 /** Looter `id` starts to run: its first way out (another one already running keeps its own: they share it). */
 export function takeWayOut(world: World, id: number): void {
   const way = world.pathing.wayOut;
+  if (way.sneakTick >= 0) forget(world); // that one leads to the players
   if (way.cell >= 0) return;
   way.lookTick = world.tick;
   choose(world, world.zombies.x[id] as number, world.zombies.y[id] as number, 0);
@@ -174,13 +180,71 @@ export function keepWayOut(world: World, id: number, s: Readonly<StealStats>): v
   choose(world, x, y, 2 * s.nextWayOutM);
 }
 
-/** Nobody runs any more. */
-export function dropWayOut(world: World): void {
+function forget(world: World): void {
   const way = world.pathing.wayOut;
-  if (way.cell < 0) return;
   way.cell = -1;
   way.cornered = false;
+  way.sneakTick = -1;
   dropFleeField(world);
+}
+
+/** Nobody runs any more (a way round a wall stays while it is in use). */
+export function dropWayOut(world: World): void {
+  const way = world.pathing.wayOut;
+  if (way.cell < 0 || (way.sneakTick >= 0 && world.tick - way.sneakTick <= 1)) return;
+  forget(world);
+}
+
+/** `sneakRound`'s result: the point to walk to. */
+export const roundTo = { x: 0, y: 0 };
+
+/**
+ * The way of a sneaking Looter at (x, y) to someone at (tx, ty) it has no clear line to, over open ground only: to the cell
+ * nearest to them it can walk to, looked up again every `lookAgainS`. `start`: a building stands in the horde's way; from
+ * then on it keeps to this way until its line is clear. False: not on such a way (or a Looter runs: the field is that one's).
+ */
+export function sneakRound(world: World, x: number, y: number, tx: number, ty: number, s: Readonly<StealStats>, start: boolean): boolean {
+  const p = world.pathing;
+  const { nav, wayOut: way } = p;
+  if (nav.cells <= 1 || (way.cell >= 0 ? way.sneakTick < 0 : !start)) return false;
+  if (way.cell < 0 || (!p.fleeBuild && world.tick >= way.lookTick)) {
+    if (nav.version !== world.buildings.wallVersion) rasterizeBuildings(nav, world);
+    const from = openCellNear(world, x, y);
+    if (from < 0) return false;
+    const reached = walkFrom(world, from);
+    let best = from;
+    let bestD2 = Infinity;
+    for (let k = 0; k < reached; k++) {
+      const c = p.farQueue[k] as number;
+      const dx = flowCellCenterX(nav, c) - tx;
+      const dy = flowCellCenterY(nav, c) - ty;
+      if (dx * dx + dy * dy >= bestD2) continue;
+      best = c;
+      bestD2 = dx * dx + dy * dy;
+    }
+    way.cell = best;
+    way.lookTick = world.tick + ticksFor(s.lookAgainS);
+    requestFleeField(world, best);
+  }
+  way.sneakTick = world.tick;
+  const to = p.flee.sourceTick < 0 ? -1 : ahead(world, openCellNear(world, x, y), x, y);
+  roundTo.x = to < 0 ? x : flowCellCenterX(nav, to); // not built yet: it waits
+  roundTo.y = to < 0 ? y : flowCellCenterY(nav, to);
+  return true;
+}
+
+/** The cell a few steps on from `here`, the open cell of (x, y), along the field; −1: the field doesn't reach it. */
+function ahead(world: Readonly<World>, here: number, x: number, y: number): number {
+  const { flee, nav } = world.pathing;
+  if (here < 0 || (flee.front[here] as number) >= FLOW_UNREACHED) return -1;
+  let to = here;
+  if (here !== flowCellAt(nav, x, y)) return to; // back into the open first
+  for (let k = 0; k < world.balance.zombies.pathing.lookaheadCells; k++) {
+    const next = flowNextCell(flee, nav, to);
+    if (next < 0) break;
+    to = next;
+  }
+  return to;
 }
 
 /** `fleeSteer`'s result: the velocity of a running Looter. */
@@ -197,22 +261,14 @@ export function fleeSteer(world: Readonly<World>, x: number, y: number, radiusM:
   let dx = 0;
   let dy = 0;
   const here = flee.sourceTick < 0 ? -1 : openCellNear(world, x, y);
-  if (here >= 0 && (flee.front[here] as number) < FLOW_UNREACHED) {
-    let to = here;
-    if (here === flowCellAt(nav, x, y)) {
-      const look = world.balance.zombies.pathing.lookaheadCells;
-      for (let k = 0; k < look; k++) {
-        const next = flowNextCell(flee, nav, to);
-        if (next < 0) break;
-        to = next;
-      }
-      if (to === here && here === wayOut.cell) return; // it is there: it stands
-    }
+  const to = ahead(world, here, x, y);
+  if (to >= 0) {
+    if (to === wayOut.cell && here === to && here === flowCellAt(nav, x, y)) return; // it is there: it stands
     dx = flowCellCenterX(nav, to) - x;
     dy = flowCellCenterY(nav, to) - y;
   }
   const near = playerD2(world, x, y);
-  if (here < 0 || (flee.front[here] as number) >= FLOW_UNREACHED) {
+  if (to < 0) {
     if (near === Infinity) return;
     dx = x - from.px;
     dy = y - from.py;

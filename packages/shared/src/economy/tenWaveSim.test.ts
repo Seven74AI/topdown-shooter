@@ -103,7 +103,7 @@ describe("Story 6.1: ten-wave sim", () => {
       for (let i = 0; i < 4; i++) {
         expect(r.wallet[i]).toBe(balance.economy.startingWallet + (r.earned[i] as number) + (r.refunded[i] as number) - (r.spent[i] as number));
       }
-      expect(r.earnedBy.kill + r.earnedBy.assist + r.earnedBy.revive + r.earnedBy.wave + r.earnedBy.boss + r.earnedBy.event + r.earnedBy.bounty).toBe(r.earned.reduce((a, b) => a + b, 0)); // 6.10: + the survivor's "event" pay
+      expect(r.earnedBy.kill + r.earnedBy.assist + r.earnedBy.revive + r.earnedBy.wave + r.earnedBy.boss + r.earnedBy.event + r.earnedBy.bounty + r.earnedBy.returned).toBe(r.earned.reduce((a, b) => a + b, 0)); // 6.10: + the survivor's "event" pay
       expect(r.earnedBy.boss, `seed ${seed}: the Behemoth's 150 to each of the 4 (Story 6.7)`).toBe(4 * balance.boss.killPay);
       // F3: exactly 2 Brutes in each of waves 7–10 (one in 5 and 6).
       for (let w = 5; w <= 10; w++) expect(r.brutes.spawnedInWave.filter((n) => n === w).length, `seed ${seed} wave ${w}`).toBe((w >= 7 ? 2 : 1) + (twists[w - 1] === "bounty" ? 1 : 0));

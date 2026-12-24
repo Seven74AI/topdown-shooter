@@ -24,7 +24,7 @@ import { killZombie } from "./zombiePool";
 import { updateScreamers } from "./screamer";
 import { rebuildZombieGrid, updateSleepers } from "./sleeper";
 import { updateLooters } from "./looter";
-import { fleeSteer, fleeVel } from "./wayOut";
+import { fleeSteer, fleeVel, roundTo, sneakRound } from "./wayOut";
 import { facesSpot, turnShield } from "./shield";
 import { stampedeContact, stampedeSteer, stampedeVel } from "../events/stampede";
 import { damageSurvivor, survivorTarget, survivorWanted } from "../events/survivor";
@@ -423,8 +423,17 @@ export const updateZombies: SystemFn = (world, dtS) => {
             // Story 6.13 (6.8 review M1): stuck at the wide field's end → go for the barricade.
             if (wideStall(world, id, x, y, stats.radiusM, target, steer.fieldEnd)) steered = true;
             wideCounted = true;
+          } else if (stats.steal && sneakRound(world, x, y, target.x, target.y, stats.steal, false)) {
+            steered = true; // Story 15.3: on its way round a wall
+            steer.x = roundTo.x;
+            steer.y = roundTo.y;
           } else {
             steered = steerByField(world, pa.chase, pa.nav, x, y, id);
+            // Story 15.3: the horde would break its way through here; a Looter breaks nothing and goes round.
+            if (stats.steal && targetBuilding[id] !== 0 && sneakRound(world, x, y, target.x, target.y, stats.steal, true)) {
+              steer.x = roundTo.x;
+              steer.y = roundTo.y;
+            }
           }
         }
         if (steered) {

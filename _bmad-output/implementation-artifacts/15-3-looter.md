@@ -4,7 +4,7 @@ baseline_commit: 306260c2
 
 # Story 15.3: Looter
 
-Status: in-progress
+Status: review
 
 **Gate: 15.2 Sleeper is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 
@@ -65,4 +65,197 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 ## Dev Agent Record
 
-(empty)
+### Notes
+
+- **Rules:** `zombies/looter.ts` (sneak, steal, run, gone, killed) and `zombies/wayOut.ts` (its way out and own flow field). Numbers in `zombies.json`. One clock per Looter (`spitTicks`), in ticks.
+- **Money:** `economy.ts › payKill` is the one gate; the bag keeps an amount per seat. `returned` counts in `earned`, `refund` still doesn't.
+- **Wire:** events 160 to 162, states 10 and 11, protocol 10 → 11 (row in `protocol-log.md`). The save format stays 7.
+- **Look:** page and game match, but not to the pixel: at most 40 colour values a picture differ, by at most 15 of 255 (metres against pixels, rounding).
+- **Sounds:** gain 2.4, so the peaks stay within 2 dB of the scream's.
+
+### Changed against the plan
+
+- **Way out:** when it gets there early it picks another at least 8 m away, otherwise it would stand still at the first.
+- **One fall for every death** (the full bag's); the notes burst out only when there was money in it.
+- **Fewer pictures:** a run with an empty bag uses the sneak pictures, faster. A theft that doesn't fill the bag shows the first three steal pictures; the bag swells as it starts to run.
+- **"+$N" over the bag** = my own money back plus my own pay for the kill, and is then left out of the HUD's "+N". When the place is off screen or I never saw it, the HUD shows it as usual.
+- **Sheets:** its bag makes the pictures wide. The walk lies on one long sheet (936 x 268, less than a full 512 x 512), the run on two.
+- A kill by a weapon and the Looter's own death by fire on one tick count as stolen, then returned; the wallets are exact.
+
+- **Sneaking round walls:** the horde's field goes through walls whose detour is over 12 m, because the horde breaks them. A Looter breaks nothing and stood there for good. Now it walks round (`wayOut.ts › sneakRound`, on the field it later runs by). Shut in with no open way, it stands and waits; the last-5 rule sends it off.
+
+### Found in the browser, not by a unit test
+
+- **A sheet over the size limit** stopped the game on the first picture bake of a run with a Looter. Fixed; `charSheetSize.test.ts` now packs every character sheet.
+- **The bag burst on the wrong side** when it ran left: its picture is hidden before the event comes. Fixed (`shownRecently`), with a test that fails without it.
+
+### Tests changed, and why
+
+- `carCorner` digest: only the balance version string and ten places instead of nine in the per-type counts (checked: with the old string and nine places the old digest comes back).
+- `decay`, `fire`, `panic` (every zombie reaches a player): a Looter counts as arrived at 3.6 m instead of 3 m, because it stops at 3.5 m.
+- `fire`: the Looters walk in a batch of their own, as the Brutes do. In the mixed crowd one more body per spawn shoved a Spitter into the fire (seed 4, 1 of 189).
+- `downtown.fuzz`: 3.6 m as above. One Looter (seed 4122) starts in an alley shut by a barricade; the test lets off a Looter only when no open ground leads to a player, and pins that to this one case.
+- `waveDirector`, `slow`, `migrations`, `balance`, `cast` and the look lists: one more type. `cast.test.ts`: `looter` is now built, so the "not built" case uses `tank`.
+- `fiveWaveSim`, `tenWaveSim`: their sum of the reasons money is earned for now includes `returned`; without it they were short by just that amount.
+- `zombieAnimArt.raster`: 229 → 286 pictures.
+
+### Measured
+
+| | Before (`354d947`) | After |
+| --- | --- | --- |
+| Characters, cast Screamer, Riot, Sleeper: textures / kept copies | 41.6 / 20.2 MB | 41.6 / 20.2 MB |
+| Cast Looter, Riot, Sleeper | | 48.3 / 25.5 MB |
+
+A run with the Looter costs 6.7 MB more textures and 5.3 MB more kept copies than the largest run before: three looks and a second loop.
+
+Bots, seeds 1 to 8, not retuned (8 runs a size is a small sample; the Looter changes the cast a seed draws, so these are not the same runs):
+
+| Bots | Waves cleared | Downs per run | Lost per run | Extracted |
+| --- | --- | --- | --- | --- |
+| 1 | 5.0 → 6.1 | 1.0 → 1.0 | 0.0 → 0.0 | 0 → 0 |
+| 2 | 7.9 → 8.3 | 4.3 → 5.4 | 0.1 → 0.3 | 1 → 2 |
+| 4 | 9.3 → 8.4 | 8.5 → 7.6 | 0.8 → 0.6 | 2 → 1 |
+
+One run with 4 bots (seed 7, no Looter in it) ended in wave 4; without it the others cleared 9.1.
+
+Team money in a cleared wave (runs that cleared it):
+
+| Wave | 1 bot | 2 bots | 4 bots |
+| --- | --- | --- | --- |
+| 1 to 3 | same | same | same |
+| 4 | 203 (6) → 228 (8) | 446 (8) → 455 (7) | 864 (8) → 761 (7) |
+| 5 | 347 (4) → 353 (6) | 610 (7) → 610 (7) | 1181 (8) → 1230 (7) |
+| 6 | 306 (3) → 295 (5) | 562 (7) → 591 (7) | 1020 (8) → 1047 (7) |
+| 7 | 383 (1) → 380 (4) | 797 (7) → 817 (7) | 1390 (8) → 1367 (7) |
+| 8 | 518 (1) → 502 (2) | 980 (5) → 986 (6) | 1731 (8) → 1779 (7) |
+| 9 | 594 (1) → none | 1003 (4) → 1107 (6) | 1960 (8) → 1961 (7) |
+| 10 | none | 1376 (1) → 1421 (2) | 2344 (2) → 2252 (1) |
+
+**Bots say little about the thief itself:** they shoot it before it runs (about $10 stolen a wave). `looterRunSim.test.ts` therefore also plays a run with a tough Looter that does get away.
+
+### Checks
+
+- Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: card, sneaking, theft, run, fade, loss, burst, look C, stage 5, blackout. Online, with real touch aiming: two phones with the same bag, ring and seconds, and a third that joined while it ran.
+- **Not checked:** a real phone or GPU; frame time; the sounds by ear; in a browser: a rejoin (room test only), a kill by a teammate, look B's run, an app switch, endless, the other cities.
+- Known: `RoofLifeView.test.ts` failed once in a whole local run and not again; cause unknown, in `deferred-work.md`.
+
+### File List
+
+- `_bmad-output/implementation-artifacts/15-3-looter.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `apps/client/src/audio/animationSoundHooks.test.ts`
+- `apps/client/src/audio/animationSoundHooks.ts`
+- `apps/client/src/audio/busRouting.test.ts`
+- `apps/client/src/audio/clips/clips.json`
+- `apps/client/src/audio/clips/z_looter_paid_a.mp3` (new)
+- `apps/client/src/audio/clips/z_looter_paid_b.mp3` (new)
+- `apps/client/src/audio/clips/z_looter_run.mp3` (new)
+- `apps/client/src/audio/clips/z_looter_steal.mp3` (new)
+- `apps/client/src/audio/placeholderSfx.ts`
+- `apps/client/src/audio/recordedSfx.test.ts`
+- `apps/client/src/audio/recordedSfx.ts`
+- `apps/client/src/feedback/catalog.ts`
+- `apps/client/src/feedback/sounds.ts`
+- `apps/client/src/net/fakeRoom.ts`
+- `apps/client/src/net/mirrorEvent.ts`
+- `apps/client/src/render/LooterView.ts` (new)
+- `apps/client/src/render/ZombieView.ts`
+- `apps/client/src/render/charAnim.ts`
+- `apps/client/src/render/city/charSheetSize.test.ts` (new)
+- `apps/client/src/render/city/charactersAtlas.ts`
+- `apps/client/src/render/city/charactersFrames.ts`
+- `apps/client/src/render/city/looterArt.raster.test.ts` (new)
+- `apps/client/src/render/city/looterArt.ts` (new)
+- `apps/client/src/render/city/looterKit.ts` (new)
+- `apps/client/src/render/city/newZombieFrames.ts`
+- `apps/client/src/render/city/spriteArt.ts`
+- `apps/client/src/render/city/spriteAtlas.ts`
+- `apps/client/src/render/city/streetProps.json`
+- `apps/client/src/render/city/zombieAnimArt.raster.test.ts`
+- `apps/client/src/render/city/zombieAnimArt.ts`
+- `apps/client/src/render/city/zombieAnimFrames.ts`
+- `apps/client/src/render/fx/atlas/fire.json`
+- `apps/client/src/render/fx/atlas/matter.json`
+- `apps/client/src/render/fx/atlas/molotov.json`
+- `apps/client/src/render/looterPlan.ts` (new)
+- `apps/client/src/render/looterView.test.ts` (new)
+- `apps/client/src/render/newZombiePlan.ts`
+- `apps/client/src/render/newZombiePoses.ts`
+- `apps/client/src/render/statusModel.ts`
+- `apps/client/src/render/zombieAnimPlan.ts`
+- `apps/client/src/render/zombieDeath.test.ts`
+- `apps/client/src/render/zombieGore.test.ts`
+- `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/scenes/NewZombieCard.ts`
+- `apps/client/src/scenes/castCue.ts`
+- `apps/client/src/sim/NetSimHost.ts`
+- `apps/server/src/net/eventInterest.test.ts`
+- `apps/server/src/net/eventInterest.ts`
+- `apps/server/src/rooms/RunRoom.cast.test.ts`
+- `apps/server/src/rooms/schema/RunState.ts`
+- `apps/server/src/rooms/schema/syncState.ts`
+- `docs/art/15-3-looter/README.md` (new)
+- `docs/art/15-3-looter/game/shoot-online.mjs` (new)
+- `docs/art/15-3-looter/game/shoot-solo.mjs` (new)
+- `docs/audio/audio-spec.md`
+- `docs/ideas/new-zombies/bestiary.md`
+- `docs/native/protocol-log.md`
+- `packages/shared/src/bots/botPolicy.ts`
+- `packages/shared/src/bots/headlessRun.ts`
+- `packages/shared/src/buildings/smartTurret.ts`
+- `packages/shared/src/config/balance.test.ts`
+- `packages/shared/src/config/balance/waves.json`
+- `packages/shared/src/config/balance/zombies.json`
+- `packages/shared/src/config/balanceSchema.ts`
+- `packages/shared/src/core/simEvents.ts`
+- `packages/shared/src/core/world.ts`
+- `packages/shared/src/core/worldSnapshot.ts`
+- `packages/shared/src/decay/decay.test.ts`
+- `packages/shared/src/decay/fire.test.ts`
+- `packages/shared/src/decay/fire.ts`
+- `packages/shared/src/decay/panic.test.ts`
+- `packages/shared/src/economy/economy.ts`
+- `packages/shared/src/economy/tenWaveSim.test.ts`
+- `packages/shared/src/economy/fiveWaveSim.test.ts`
+- `packages/shared/src/events/carAlarm.test.ts`
+- `packages/shared/src/events/carAlarm.ts`
+- `packages/shared/src/index.ts`
+- `packages/shared/src/net/messages.ts`
+- `packages/shared/src/net/netEvents.test.ts`
+- `packages/shared/src/net/netEvents.ts`
+- `packages/shared/src/net/stateView.ts`
+- `packages/shared/src/player/hold.ts`
+- `packages/shared/src/player/player.ts`
+- `packages/shared/src/player/slow.test.ts`
+- `packages/shared/src/save/migrations.test.ts`
+- `packages/shared/src/save/runSave.coverage.test.ts`
+- `packages/shared/src/save/runSave.ts`
+- `packages/shared/src/waves/cast.test.ts`
+- `packages/shared/src/waves/waveDirector.test.ts`
+- `packages/shared/src/waves/waveDirector.ts`
+- `packages/shared/src/zombies/carCorner.test.ts`
+- `packages/shared/src/zombies/downtown.fuzz.test.ts`
+- `packages/shared/src/zombies/flowField.ts`
+- `packages/shared/src/zombies/looter.test.ts` (new)
+- `packages/shared/src/zombies/looter.testkit.ts` (new)
+- `packages/shared/src/zombies/looter.ts` (new)
+- `packages/shared/src/zombies/looterGuards.test.ts` (new)
+- `packages/shared/src/zombies/looterLag.test.ts` (new)
+- `packages/shared/src/zombies/looterRunSim.test.ts` (new)
+- `packages/shared/src/zombies/looterWayOut.test.ts` (new)
+- `packages/shared/src/zombies/looterWayOut.testkit.ts` (new)
+- `packages/shared/src/zombies/looterWayOut1Sim.test.ts` (new)
+- `packages/shared/src/zombies/looterWayOut2Sim.test.ts` (new)
+- `packages/shared/src/zombies/spit.ts`
+- `packages/shared/src/zombies/wayOut.ts` (new)
+- `packages/shared/src/zombies/zombieAi.ts`
+- `packages/shared/src/zombies/zombiePool.ts`
+- `packages/shared/src/zombies/zombieTypes.ts`
+- `tools/audio/clips.py`
+- `tools/checks/epic14SoundWiring.test.ts`
+- `tools/sims/balancePass.ts`
+- `docs/art/15-3-looter/readability/` (22 stills, new)
+
+### Change Log
+
+- 2026-12-24: built (rules, money, wire, look, sounds, tests, stills). Status: review.
