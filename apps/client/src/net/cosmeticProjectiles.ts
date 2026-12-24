@@ -74,7 +74,6 @@ export class CosmeticProjectiles {
   /** Rebuilds the mirror's zombie grid at most once per horde sample (aim assist and sweeps share it). */
   ensureGrid(): void {
     if (this.gridFresh) return;
-    const z = this.world.zombies;
     rebuildZombieGrid(this.world);
     this.gridFresh = true;
   }

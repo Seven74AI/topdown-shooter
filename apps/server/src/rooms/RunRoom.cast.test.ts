@@ -1,5 +1,5 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, CLOSE_RUN_SAVED, ZOMBIE_TYPES, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
+import { C2S, CLOSE_RUN_SAVED, ZOMBIE_STATE, ZOMBIE_TYPES, placeNear, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openPglite, type Database } from "../db/client";
 import { savedRunsRepo } from "../db/savedRunsRepo";
@@ -28,6 +28,12 @@ afterAll(async () => {
 const world = (l: Lobby) => l.room.controller!.world;
 const SCREAMER = ZOMBIE_TYPES.indexOf("screamer");
 const RIOT = ZOMBIE_TYPES.indexOf("riot");
+const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
+/** Which cast a run draws is `cast.test.ts`'s business: here it always has the Screamer (wave 4) and the Riot zombie (wave 7). */
+async function setCast(l: Lobby): Promise<void> {
+  await vi.waitFor(() => expect(world(l).cast.drawn).toBe(true));
+  world(l).cast.types.set([SCREAMER, -1, RIOT, -1]);
+}
 const target = (l: Lobby, type: number) => world(l).waves.typeTarget[type] as number;
 async function toWave(l: Lobby, clients = l.clients): Promise<void> {
   for (const c of clients) c.send(C2S.BUILD_SET_READY, { ready: true });
@@ -53,7 +59,8 @@ describe("Story 15.1 online", () => {
     const l = await lobby(colyseus, [a, b]);
     await start(l);
     await sees(l.clients, 0);
-    await vi.waitFor(() => expect(Array.from(world(l).cast.types)).toEqual([SCREAMER, -1, RIOT, -1]));
+    await setCast(l);
+    for (const c of l.clients) await vi.waitFor(() => expect(c.state.cast?.types).toBe((1 << SCREAMER) | (1 << RIOT))); // Story 15.2
     buildAfter(l, 3);
     await sees(l.clients, SCREAMER + 1);
     const late = await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", c));
@@ -79,6 +86,7 @@ describe("Story 15.1 online", () => {
     const [a, b] = [await newPlayer(database, "Ana"), await newPlayer(database, "Bo")];
     const l = await lobby(colyseus, [a, b]);
     await start(l);
+    await setCast(l);
     buildAfter(l, 3);
     await sees(l.clients, SCREAMER + 1);
     await toWave(l);
@@ -115,7 +123,7 @@ describe("Story 15.1 online", () => {
     const db = await database.db();
     const { rows } = (await db.execute(`select snapshot from saved_runs where id = '${id}'`)) as unknown as { rows: { snapshot: RunSave }[] };
     const old = JSON.parse(JSON.stringify(rows[0]?.snapshot)) as { schemaVersion: number; balanceVersion: string; world: Record<string, unknown> };
-    expect([old.schemaVersion, "cast" in old.world]).toEqual([6, true]);
+    expect([old.schemaVersion, "cast" in old.world]).toEqual([7, true]);
     delete old.world.cast;
     Object.assign(old, { schemaVersion: 5, balanceVersion: "before" });
     await db.execute(`update saved_runs set schema_version = 5, snapshot = '${JSON.stringify(old).replaceAll("'", "''")}' where id = '${id}'`);
@@ -136,5 +144,52 @@ describe("Story 15.1 online", () => {
     const p = await lobby(colyseus, [await newPlayer(database, "Bo")]);
     await start(p);
     expect(world(p).debug.cast).toBeNull();
+  });
+
+  it("Story 15.2: bodies and Sleepers with two clients: one joins in the middle of the wave; saved, resumed: the same streets", async () => {
+    vi.stubEnv("DEV_CAST", "sleeper@2");
+    const [a, b] = [await newPlayer(database, "Ana"), await newPlayer(database, "Bo")];
+    const l = await lobby(colyseus, [a]);
+    await start(l);
+    const w = world(l);
+    w.debug.godMode = true;
+    const full = (1 << w.bodies.count) - 1;
+    expect(w.bodies.count).toBeGreaterThan(9);
+    await vi.waitFor(() => expect(l.clients[0]!.state.cast?.bodies).toBe(full));
+    await toWave(l);
+    await clearWave(l);
+    await toWave(l);
+    const mine = () => Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount)).filter((id) => w.zombies.type[id] === SLEEPER);
+    expect(mine().length).toBe(4);
+    const placeOf = (id: number) => placeNear(w.bodies, w.zombies.x[id]!, w.zombies.y[id]!, 0.1);
+    const [up, walks] = mine() as [number, number];
+    const places = [placeOf(up), placeOf(walks)];
+    // four lie, and the clients can't tell: every place still has its body
+    expect(l.clients[0]!.state.cast?.bodies).toBe(full);
+    expect(w.bodies.mask).not.toBe(full);
+    w.zombies.state[walks] = ZOMBIE_STATE.RISING;
+    w.zombies.spitTicks[walks] = 1;
+    w.zombies.state[up] = ZOMBIE_STATE.RISING;
+    w.zombies.spitTicks[up] = 200;
+    await vi.waitFor(() => expect(w.zombies.state[walks]).toBe(ZOMBIE_STATE.CHASE));
+    // Bo comes in with one walking, one getting up and two lying
+    const late = await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", b));
+    listen(late);
+    await late.waitForInitialState();
+    const left = full & ~(1 << places[0]!) & ~(1 << places[1]!);
+    for (const c of [l.clients[0]!, late]) await vi.waitFor(() => expect(c.state.cast?.bodies).toBe(left));
+    expect([late.state.cast?.types, late.state.runSeed]).toEqual([1 << SLEEPER, w.seed]);
+    await clearWave(l);
+    const mask = w.bodies.mask;
+    const at = Array.from(w.bodies.x);
+    const id = l.room.bank!.runId;
+    l.clients[0]!.send(C2S.RUN_SAVE_QUIT, {});
+    await vi.waitFor(() => expect(l.inbox[0]!.closes).toEqual([CLOSE_RUN_SAVED]));
+    const r = await lobby(colyseus, [a], id);
+    const info = vi.spyOn(r.room.log, "info");
+    await start(r);
+    expect(info).toHaveBeenCalledWith(expect.objectContaining({ digestChecked: true }), "run_resumed");
+    expect([world(r).bodies.mask, Array.from(world(r).bodies.x)]).toEqual([mask, at]);
+    await vi.waitFor(() => expect(r.clients[0]!.state.cast?.bodies).toBe(mask));
   });
 });

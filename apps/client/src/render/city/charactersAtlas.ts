@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import type { ZombieTypeId } from "@topdown/shared";
+import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { packAtlas, type PlacedFrame } from "./atlasLayout";
 import { addGeneratedTexture, type GeneratedTexture } from "./canvasTexture";
 import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
@@ -28,10 +28,12 @@ import {
   type CharBaked,
   type LoopType,
 } from "./charactersFrames";
+import { isNewZombie, type NewZombieType } from "./newZombieFrames";
 import type { ResolvedLook } from "./survivorLook";
 import type { PoseBakeGroup, PoseBaked } from "./survivorPoseBake";
 
 export * from "./charactersFrames";
+export { BODY_SHEET } from "./newZombieFrames";
 
 /**
  * Story 9.13 (AC 3, B1, B10): the characters' relit pictures, baked at load in a Web Worker (`charactersBakeWorker.ts`,
@@ -98,16 +100,32 @@ const LOOP_SHEETS: Readonly<Record<LoopType, readonly string[]>> = {
   crawler: [0, 1].map((v) => sheetOf("crawler", v)),
   screamer: [0, 1].map((v) => sheetOf("screamer", v)),
   riot: [0, 1].map((v) => sheetOf("riot", v)),
+  sleeper: [0, 1].map((v) => sheetOf("sleeper", v)),
 };
 export function loopReady(type: LoopType, v: number): boolean {
   const sheets = LOOP_SHEETS[type];
   return (loopLanded.get(sheets[v % sheets.length] as string)?.size ?? 0) >= LOOP_FRAMES; // built once: no string per frame
 }
+/**
+ * Story 15.2: the cast zombies (Story 15.1: four of the pool per run) whose pictures are wanted. Baking all of them in every run
+ * would cost more texture memory with each new one, so a type is baked once the run has it (`requestCast`), and dropped when a new
+ * run starts (`forgetCast`).
+ */
+const castWanted = new Set<NewZombieType>();
+const wanted = (a: Pick<CharArt, "cast">): boolean => a.cast === undefined || castWanted.has(a.cast);
+/** Every sheet this run uses, in bake order (`charSheets` without the zombies that aren't in its cast). */
+export function wantedSheets(): readonly string[] {
+  const no = new Set<string>();
+  for (const a of charArts()) if (!wanted(a)) no.add(a.sheet);
+  return charSheets().filter((k) => !no.has(k));
+}
 /** How far the bake is (tests, the perf note). */
 export function charBakeProgress(): { readonly landed: number; readonly total: number } {
   let landed = 0;
   for (const k of kept.values()) if (!k.plain) landed++;
-  return { landed, total: charArts().length };
+  let total = 0;
+  for (const a of charArts()) if (wanted(a)) total++;
+  return { landed, total };
 }
 
 /** CPU-backed canvases for the bake and the kept pictures (B17: readbacks don't wait for the GPU; Android doesn't empty them). */
@@ -264,6 +282,7 @@ function paintVeins(sheet: Sheet, frame: string, veins: ImageData): void {
 /** Keeps a finished picture (cache + animation data) and draws it into its sheet. */
 function keep(b: CharBake, d: Done): void {
   const a = charArt(d.frame);
+  if (a && !wanted(a)) return; // Story 15.2: asked for in the last run
   if (a && !b.sheets.has(a.sheet) && b.makeSheet?.(a.sheet)) b.uploads++;
   if (a?.bloater && !b.sheets.has(veinSheetOf(a.bloater.look)) && b.makeSheet?.(veinSheetOf(a.bloater.look))) b.uploads++;
   const sheet = a ? b.sheets.get(a.sheet) : undefined;
@@ -284,7 +303,7 @@ function keep(b: CharBake, d: Done): void {
   b.stats.keptBytes += keptSize(k);
   if (d.plain) return;
   const fx: CharFx | null = a.primary ? { glow: glow !== null, sheen: sheen !== null, bloater: d.bloater } : null;
-  const m = /^zombie_(walker|runner|crawler|screamer|riot)_[a-z]_w(\d)$/.exec(d.frame);
+  const m = /^zombie_(walker|runner|crawler|screamer|riot|sleeper)_[a-z]_w(\d)$/.exec(d.frame);
   const publish = (): void => {
     READY.add(d.frame);
     if (fx) FX.set(d.frame, fx);
@@ -311,7 +330,7 @@ const keptSize = (k: Kept): number => k.base.data.length + (k.glow?.data.length 
 /** The sheets a landing needs that aren't made yet (review M3). */
 function sheetsMissing(b: CharBake, frame: string): boolean {
   const a = charArt(frame);
-  if (!a || !b.makeSheet) return false;
+  if (!a || !b.makeSheet || !wanted(a)) return false;
   return !b.sheets.has(a.sheet) || (a.bloater !== undefined && !b.sheets.has(veinSheetOf(a.bloater.look)));
 }
 function closeAll(...s: (Pic | null)[]): void {
@@ -345,7 +364,7 @@ export function pumpCharBake(b: CharBake, budgetUnits: number, budgetMs: number,
   // review M3: the sheets are paged in first, one a frame and nothing else that frame (the worker's pictures wait in
   // `arrived`), so a frame never pays for a sheet and a landing together; views make a sheet they need on demand
   if (b.makeSheet && b.sheetsLeft !== 0) {
-    const all = charSheets();
+    const all = wantedSheets();
     const tS = now();
     let key: string | undefined;
     // the setup in chunks: sheets until SHEET_MS_PER_FRAME is used (at least one), the pictures wait meanwhile
@@ -512,6 +531,8 @@ export interface CharWorkerJob {
   readonly poses: readonly PoseJob[];
   /** Story 9.3 review L7: pose group keys no longer wanted (the worker drops them if not baked yet). */
   readonly cancelPoses?: readonly string[];
+  /** Story 15.2: these frames next, in this order (whether they come with this message or were sent before). */
+  readonly first?: readonly string[];
 }
 
 function sendToWorker(b: CharBake): void {
@@ -576,8 +597,8 @@ export function workerFailed(b: CharBake): void {
 
 /** The tasks of a full bake: B10's plain first pictures of the new designs, bodies, then every relit frame. */
 export function allTasks(): Task[] {
-  const plain: Task[] = charArts().filter((a) => a.plainFirst && !kept.has(a.frame)).map((a) => ({ kind: "frame", frame: a.frame, plain: true }));
-  const relit: Task[] = charArts().filter((a) => kept.get(a.frame)?.plain !== false).map((a) => ({ kind: "frame", frame: a.frame, plain: false }));
+  const plain: Task[] = charArts().filter((a) => a.plainFirst && wanted(a) && !kept.has(a.frame)).map((a) => ({ kind: "frame", frame: a.frame, plain: true }));
+  const relit: Task[] = charArts().filter((a) => wanted(a) && kept.get(a.frame)?.plain !== false).map((a) => ({ kind: "frame", frame: a.frame, plain: false }));
   return [...plain, ...relit];
 }
 
@@ -650,6 +671,9 @@ export function clearCharCacheForTests(): void {
   READY.clear();
   loopLanded.clear();
   bake = null;
+  castWanted.clear();
+  castMask = 0;
+  castFirst = 0;
   lastPumpFrame = -1;
   bodyIdOf.clear();
   poseIdOf.clear();
@@ -675,6 +699,92 @@ export function charBakeForTests(): CharBake | null {
 }
 export function setCharBakeForTests(b: CharBake | null): void {
   bake = b;
+}
+
+let castMask = 0;
+let castFirst = 0;
+/** The frames of cast type `type` that aren't relit yet: each look's plain first picture, then the walks, then the rest. */
+function castFrames(type: NewZombieType): { readonly frame: string; readonly plain: boolean }[] {
+  const mine = charArts().filter((a) => a.cast === type && kept.get(a.frame)?.plain !== false);
+  return [...mine.filter((a) => a.plainFirst && !kept.has(a.frame)).map((a) => ({ frame: a.frame, plain: true })), ...mine.map((a) => ({ frame: a.frame, plain: false }))];
+}
+/**
+ * Story 15.2: this run has the cast zombies of `mask` (bit = `ZOMBIE_TYPES` index); `coming`: the one whose card is due
+ * (index + 1, 0 none), baked before everything else that waits. Cheap when nothing changed (called every frame). A type once
+ * asked for stays for the run.
+ */
+export function requestCast(mask: number, coming = 0): void {
+  const b = bake;
+  if (!b || ((mask & ~castMask) === 0 && (coming === castFirst || coming === 0))) return;
+  const added: Task[] = [];
+  const add = (ix: number): void => {
+    const type = ZOMBIE_TYPES[ix];
+    if (type === undefined || !isNewZombie(type) || castWanted.has(type)) return;
+    castWanted.add(type);
+    for (const f of castFrames(type)) added.push({ kind: "frame", ...f });
+  };
+  if (coming > 0) add(coming - 1);
+  for (let ix = 0; ix < ZOMBIE_TYPES.length; ix++) if ((mask >>> ix) & 1) add(ix);
+  castMask |= mask | (coming > 0 ? 1 << (coming - 1) : 0);
+  if (coming > 0) castFirst = coming;
+  const type = coming > 0 ? ZOMBIE_TYPES[coming - 1] : undefined;
+  const first = type !== undefined && isNewZombie(type) ? castFrames(type) : [];
+  if (added.length === 0 && first.length === 0) return;
+  b.queue.push(...added);
+  if (first.length > 0) {
+    const names = new Set(first.map((f) => f.frame));
+    const early = (t: Task): boolean => t.kind === "frame" && names.has(t.frame);
+    const other = b.queue.filter((t) => t.kind !== "frame");
+    b.queue = [...other, ...b.queue.filter(early), ...b.queue.filter((t) => t.kind === "frame" && !early(t))];
+  }
+  if (added.length > 0) b.sheetsLeft = -1;
+  b.idle = false;
+  b.stats.doneMs = 0;
+  if (!b.useWorker) return;
+  sendToWorker(b);
+  if (first.length > 0) b.worker?.postMessage({ gen: b.gen, frames: [], bodies: [], poses: [], first: first.map((f) => f.frame) } satisfies CharWorkerJob);
+}
+/** Story 15.2: a zombie of type index `ix` is on the screen: its pictures are needed whatever the cast says (dev switches). */
+export function castSeen(ix: number): void {
+  if (((castMask >>> ix) & 1) === 0) requestCast(castMask | (1 << ix));
+}
+
+/** Story 15.2: a new run starts (its views aren't made yet): the last run's cast zombies leave the texture memory. */
+export function forgetCast(scene: Phaser.Scene): void {
+  const b = bake;
+  if (!b || castWanted.size === 0) return;
+  const mine = (frame: string): boolean => charArt(frame)?.cast !== undefined;
+  const isMine = (t: Task): boolean => t.kind === "frame" && mine(t.frame);
+  if (b.job && isMine(b.job.task)) {
+    b.job.steps.return(undefined);
+    b.job = null;
+  }
+  b.queue = b.queue.filter((t) => !isMine(t));
+  b.inFlight = b.inFlight.filter((t) => !isMine(t));
+  for (let i = b.arrived.length - 1; i >= 0; i--) if (mine((b.arrived[i] as Done).frame)) b.arrived.splice(i, 1);
+  const sheets = new Set<string>();
+  for (const a of charArts()) {
+    if (a.cast === undefined) continue;
+    sheets.add(a.sheet);
+    const k = kept.get(a.frame);
+    if (k) b.stats.keptBytes -= keptSize(k);
+    kept.delete(a.frame);
+    FX.delete(a.frame);
+    READY.delete(a.frame);
+    loopLanded.delete(a.sheet);
+  }
+  for (const key of sheets) {
+    const sh = b.sheets.get(key);
+    if (!sh) continue;
+    b.stats.sheetBytes -= sh.canvas.width * sh.canvas.height * 4;
+    textureRegistry.unregister(key);
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    sh.canvas.width = 0;
+    b.sheets.delete(key);
+  }
+  castWanted.clear();
+  castMask = 0;
+  castFirst = 0;
 }
 
 let nextBodyId = 1;
@@ -762,7 +872,7 @@ export function cancelPoseGroup(key: string): void {
 
 /** Plain picture of an atlas frame: copied from `atlas_characters` at the start (B10: no drawing on the main thread). */
 const ATLAS_NAME_OF_LOOP = (frame: string): string | null => {
-  const m = /^(zombie_(?:walker|runner|crawler|screamer|riot)_[a-z])_w0$/.exec(frame);
+  const m = /^(zombie_(?:walker|runner|crawler|screamer|riot|sleeper)_[a-z])_w0$/.exec(frame);
   return m ? (m[1] as string) : null;
 };
 
@@ -793,7 +903,10 @@ export function ensureCharacterSheets(scene: Phaser.Scene, opts: { readonly work
   };
   // review M3: the sheets are made on demand (a view about to use one, a picture landing in one) and paged in one per
   // frame by the pump, so the start pays for no sheet; the gallery (no worker) makes them all now
-  if (opts.worker === false) for (const key of charSheets()) needSheet(key);
+  if (opts.worker === false) {
+    requestCast(ZOMBIE_TYPES.reduce((m, t, i) => (isNewZombie(t) ? m | (1 << i) : m), 0));
+    for (const key of charSheets()) needSheet(key);
+  }
   b.stats.startMs = t0;
   b.stats.setupMs = performance.now() - t0;
   (globalThis as { __charBake?: unknown }).__charBake = b.stats;
@@ -819,6 +932,8 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
   const layout = packAtlas(charSheetSpecs(key), CHAR_SHEET_PX);
   const canvas = makeCanvas(layout.width, layout.height); // CPU-backed (B17)
   const frames = new Map(layout.frames.map((f) => [f.name, f]));
+  // Story 15.2: a cast zombie's sheet is made later than the others, when the copy is gone: then from the atlas itself
+  const plainSrc = atlasImg ?? (atlasTex ? (atlasTex.getSourceImage() as HTMLCanvasElement) : null);
   let first = true;
   const sheet: Sheet = { key, canvas, frames, tex: null, dirty: false, pending: [] };
   b.sheets.set(key, sheet);
@@ -840,10 +955,10 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
         }
         const f = frames.get(a.frame) as PlacedFrame;
         const atlasName = ATLAS_NAME_OF_LOOP(a.frame) ?? (/_w\d$/.test(a.frame) ? null : a.frame);
-        if (first && atlasImg && atlasTex && atlasName && atlasTex.has(atlasName)) {
+        if (first && plainSrc && atlasTex && atlasName && atlasTex.has(atlasName)) {
           // the start: the plain frame copied from atlas_characters (the walk loop's first picture: today's design until B10's plain new design lands)
           const af = atlasTex.get(atlasName);
-          g.drawImage(atlasImg, af.cutX, af.cutY, af.cutWidth, af.cutHeight, f.x, f.y, f.w, f.h);
+          g.drawImage(plainSrc, af.cutX, af.cutY, af.cutWidth, af.cutHeight, f.x, f.y, f.w, f.h);
         } else if (!first && (a.primary || a.plainFirst)) {
           // a graphics restore before the picture landed: drawn plain (rare)
           const c = drawCentred(makeCanvas, f.w, a.pxPerR ?? CHAR_PX_PER_R, a.draw);
@@ -880,6 +995,7 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   crawler: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("crawler", v, k))),
   screamer: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("screamer", v, k))),
   riot: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("riot", v, k))),
+  sleeper: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("sleeper", v, k))),
 };
 export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {
   return isLoopType(type) ? ((WALK[type][v % WALK[type].length] as readonly string[]) ?? null) : null;

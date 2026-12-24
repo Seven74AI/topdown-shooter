@@ -100,6 +100,7 @@ export const CHAR_EXTENT_R: Readonly<Record<ZombieTypeId | "survivor", number>> 
   bloater: BL_EXTENT_R, // Story 5.8: 1.8 r: the 1.35 × swollen body and its puffy hands (the reference's 0.9 m frame)
   screamer: 1.7, // Story 14.3: `newZombieFrames.NEW_ZOMBIE_EXTENT_R` (a test holds them together; its drawing isn't imported here: the FX and props atlases are built from this file)
   riot: 1.5, // Story 14.4: the same
+  sleeper: 1.8, // Story 15.2: the same
   survivor: 2.7, // Story 5.2: the Chainsaw's bar (and its running blur) reaches 2.66 r ahead, the Fire Axe 2.46 r
 };
 
@@ -112,7 +113,7 @@ function wounds(c: G, r: number, seed: number, n: number): void {
 }
 
 /** One zombie, top-down, facing +x, at (0, 0). */
-export function drawZombie(c: G, type: Exclude<ZombieTypeId, "screamer" | "riot">, r: number, variant: number, windup = false): void {
+export function drawZombie(c: G, type: Exclude<ZombieTypeId, "screamer" | "riot" | "sleeper">, r: number, variant: number, windup = false): void {
   // Story 5.6: the Spitter's whole look is one function (the designer's pick drops in there).
   if (type === "spitter") return drawSpitter(c, r, variant, windup);
   // Story 5.7: the Brute's five looks (BR1–BR5) and its windup pose, one function.

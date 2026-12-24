@@ -77,6 +77,7 @@ import {
   PING_SHOW_MS,
   type AdminCheat,
   circleInFire,
+  castPictures,
 } from "@topdown/shared";
 import { dpr, safeArea, type SafeArea } from "../display";
 import { STICK_RADIUS_CSS_PX, TouchSticks } from "../input/TouchSticks";
@@ -97,7 +98,7 @@ import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, st
 import { startTeammateLoop } from "../audio/placeholderSfx";
 import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
-import { epic14EventSound, twistSound } from "../audio/epic14Sounds";
+import { epic14EventSound, sleeperRattleSound, twistSound } from "../audio/epic14Sounds";
 import { ObjectiveSound } from "../audio/objectiveWork";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
@@ -114,6 +115,8 @@ import { BurnView } from "../render/BurnView";
 import { FlameView } from "../render/FlameView";
 import { edgeGlowAlpha, friendlyFireVictim, routeAcidHit, routeFireHit } from "../render/burnCue";
 import { NewZombieFxView } from "../render/NewZombieFxView";
+import { BodiesView } from "../render/BodiesView";
+import { forgetCast, requestCast } from "../render/city/charactersAtlas";
 import { ZombieView } from "../render/ZombieView";
 import { BloodTrailView } from "../render/BloodTrailView";
 import { FxView } from "../render/FxView";
@@ -513,6 +516,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private zombieView: ZombieView | null = null;
+  private bodiesView: BodiesView | null = null; // Story 15.2
+  private readonly bodyPuff = (x: number, y: number): void => this.fxView?.pelletEnded(x, y);
   /** Designer pick C: bodies behind standing walls glow through them (red zombies, blue survivors). */
   private wallSilhouettes: WallSilhouetteView | null = null;
   private readonly silBodies: SilhouetteBody[] = [];
@@ -938,6 +943,7 @@ export class GameScene extends Phaser.Scene {
 
     this.ambience?.dispose(); // Phaser reuses this scene object: never two players
     this.ambience = new AmbiencePlayer();
+    forgetCast(this); // Story 15.2: the last run's new zombies leave the texture memory; this run asks for its own (update)
     this.zombieView = new ZombieView(this, balance, ZOMBIE_POOL_CAPACITY, host.online, () => this.runSeed); // Story 5.7: Brute looks
     this.bossView = new BossView(this, host.world, () => this.runSeed); // Story 6.5 (9.15: the run seed predicts the next look to bake)
     this.eventView = new EventView(this, host.world); // Story 6.8
@@ -969,7 +975,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.trailView = new BloodTrailView(this, ZOMBIE_POOL_CAPACITY);
     // Story 5.3: short pellet streaks. Story 9.16: photoreal rounds when the gunfire atlas is in; a pellet's end kicks dust
-    this.projectileView = new ProjectileView(this, PROJECTILE_POOL_CAPACITY, streakScales(balance), (x, y) => this.fxView?.pelletEnded(x, y));
+    this.projectileView = new ProjectileView(this, PROJECTILE_POOL_CAPACITY, streakScales(balance), (x, y) => this.fxView?.pelletEnded(x, y), (x0, y0, x1, y1, first) => this.bodiesView?.shot(host.world, x0, y0, x1, y1, first, this.bodyPuff));
+    this.bodiesView = new BodiesView(this, sleeperRattleSound); // Story 15.2
     this.fxView = new FxView(this, this.zombieView, localId, (id) => buildingById(host.world, id)?.ownerId);
     this.fxView.posing = (id) => this.playerViews.get(id)?.posing === true; // Story 9.3 (MF-A): the flash at the drawn muzzle only when it is drawn
     this.fxView.balance = balance; // Story 3.5: building footprints for the debris
@@ -1194,6 +1201,8 @@ export class GameScene extends Phaser.Scene {
       this.downedView = null;
       this.projectileView?.destroy();
       this.zombieView?.destroy();
+      this.bodiesView?.destroy(); // Story 15.2
+      this.bodiesView = null;
       this.statusIcons?.destroy(); // Story 9.22
       this.statusIcons = null;
       this.bossView = null; // Story 6.5: its objects go with the scene
@@ -2674,7 +2683,9 @@ export class GameScene extends Phaser.Scene {
     // Story 9.10c (review L2: with MY link down no patch comes, so a lost flame_stopped would keep a teammate's roar on)
     this.mateLoops?.update(host.world.players, localId, this.mateLoopOf, mateLoopsMuted(document.hidden === true, this.isOnline, linkStore.get().status));
     this.updateScreenFog(host, localId);
+    requestCast(castPictures(host.world), host.world.cast.coming); // Story 15.2: only this run's new zombies are baked, the one whose card is due first
     this.zombieView?.update(host.world, host.alpha);
+    this.bodiesView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000, this.hudModel.localX, this.hudModel.localY);
     this.updateBoss(host, deltaMs / 1000); // Story 6.5
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3

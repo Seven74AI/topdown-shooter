@@ -24,7 +24,7 @@ export interface CastState {
   readonly types: Int8Array;
   /**
    * The new zombie whose card is due (`ZOMBIE_TYPES` index + 1, 0 none): in the build phase before its first wave and in
-   * that wave. The one part of the cast on the wire: the client's mirror has only this.
+   * that wave. On the wire, with which types they are (`castMask`, for their pictures); the slots and waves are not.
    */
   coming: number;
 }
@@ -91,6 +91,30 @@ function slotWave(world: Readonly<World>, slot: number): number {
 /** Wave `wave` is an endless one (past `runWaves`, after Stay): the whole pool, nobody new. */
 function endlessWave(world: Readonly<World>, wave: number): boolean {
   return world.run.endless && wave > world.balance.waves.runWaves;
+}
+
+/** The run's cast as a mask (bit = `ZOMBIE_TYPES` index): what the clients are told, to have the pictures of those and no others. */
+export function castMask(world: Readonly<World>): number {
+  let m = 0;
+  for (let i = 0; i < CAST_SLOTS; i++) if ((world.cast.types[i] as number) >= 0) m |= 1 << (world.cast.types[i] as number);
+  return m;
+}
+/** The client mirror's cast from that mask (in no slot order: only `castPictures` reads it there). */
+export function setCastMask(world: World, mask: number): void {
+  if (castMask(world) === mask) return;
+  const s = world.cast;
+  s.types.fill(-1);
+  let n = 0;
+  for (let t = 0; t < ZOMBIE_TYPES.length && n < CAST_SLOTS; t++) if ((mask >>> t) & 1) s.types[n++] = t;
+}
+/** The cast zombies whose pictures a screen needs from now on: the run's, and from the vote on the whole pool (endless waves use it). */
+export function castPictures(world: Readonly<World>): number {
+  let m = castMask(world);
+  if (world.run.phase === "vote" || world.run.endless) {
+    const { isCast } = poolOf(world.balance);
+    for (let t = 0; t < isCast.length; t++) if (isCast[t] === 1) m |= 1 << t;
+  }
+  return m;
 }
 
 /** The type index whose first wave is `wave`, or −1 (never two: the arrival waves differ). */

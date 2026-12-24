@@ -13,6 +13,8 @@ export type Tex = (c: G, x0: number, y0: number, x1: number, y1: number) => void
 const { mulberry, blobPath, part, skinTex, drawLimb } = artKit;
 export const TAU = Math.PI * 2;
 let P = 1;
+/** One picture px in metres (inside `frame`). */
+export const px = (): number => P;
 
 let log: string[] | null = null;
 /** Runs `draw` without drawing its elements and returns their names, bottom to top (tests). */

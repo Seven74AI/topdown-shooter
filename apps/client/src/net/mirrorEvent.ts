@@ -1,4 +1,4 @@
-import { BOUNTY_NONE_WIRE, LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, type RunStateView, type World } from "@topdown/shared";
+import { BOUNTY_NONE_WIRE, LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, ensureBodies, setCastMask, type RunStateView, type World } from "@topdown/shared";
 
 /**
  * Story 6.8 (AC 6, brief 14): copies the room state's active-event fields into the mirror World's
@@ -10,6 +10,11 @@ import { BOUNTY_NONE_WIRE, LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NO
 export function mirrorSpecialEvent(world: World, state: Readonly<RunStateView>): void {
   world.twists.current = state.twist ?? 0; // Story 14.1
   world.cast.coming = state.cast?.coming ?? 0; // Story 15.1
+  setCastMask(world, state.cast?.types ?? 0); // Story 15.2
+  if (state.runSeed !== undefined && state.runSeed !== 0 && state.phase !== "lobby") {
+    ensureBodies(world, state.runSeed);
+    world.bodies.mask = state.cast?.bodies ?? 0;
+  }
   const bounty = state.bountyZombie ?? BOUNTY_NONE_WIRE;
   world.twists.bountyId = bounty === BOUNTY_NONE_WIRE ? -1 : bounty;
   const a = world.special.active;

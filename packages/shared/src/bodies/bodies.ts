@@ -2,6 +2,7 @@ import { VIEW_HEIGHT_M, VIEW_WIDTH_M } from "../config/constants";
 import type { Balance } from "../config/balance";
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
+import { isLyingState } from "../zombies/zombieTypes";
 import { placeBodies } from "./placement";
 
 /**
@@ -27,6 +28,8 @@ export interface BodyState {
 
 /** The mask is a u16 on the wire. */
 export const MAX_BODIES = 16;
+/** A lying Sleeper is at the place it is this near to (the horde stream rounds; the places are metres apart). */
+export const PLACE_NEAR_M = 0.1;
 /** The looks the designer picked (SL-B, SL-C). */
 export const BODY_LOOKS = 2;
 
@@ -42,12 +45,12 @@ export function snapshotBodies(s: Readonly<BodyState>): { bodies?: number } {
   return s.placed && s.mask !== fullMask(s) ? { bodies: s.mask } : {};
 }
 
-/** Works the places out, once per World; every one holds a body then. */
-export function ensureBodies(world: World): void {
+/** Works the places out, once per World; every one holds a body then. `seed`: the run's (a client's mirror World has none of its own). */
+export function ensureBodies(world: World, seed = world.seed): void {
   const s = world.bodies;
   if (s.placed) return;
   s.placed = true;
-  s.count = placeBodies(world.map, world.balance, world.seed, s);
+  s.count = placeBodies(world.map, world.balance, seed, s);
   s.mask = fullMask(s);
 }
 
@@ -58,6 +61,29 @@ export const hasBody = (s: Readonly<BodyState>, i: number): boolean => ((s.mask 
 export function placeAt(s: Readonly<BodyState>, x: number, y: number): number {
   for (let i = 0; i < s.count; i++) if (s.x[i] === x && s.y[i] === y) return i;
   return -1;
+}
+
+/** The place within `m` metres of (x, y), or −1: a client reads a zombie's spot to the centimetre. */
+export function placeNear(s: Readonly<BodyState>, x: number, y: number, m: number): number {
+  for (let i = 0; i < s.count; i++) if (((s.x[i] as number) - x) ** 2 + ((s.y[i] as number) - y) ** 2 <= m * m) return i;
+  return -1;
+}
+
+/**
+ * The places where somebody is to be seen lying: the bodies, and the Sleepers among them. This is what goes to the clients and
+ * what is drawn, so neither the wire nor the screen changes when a body becomes a Sleeper.
+ */
+export function bodiesSeen(world: Readonly<World>): number {
+  const s = world.bodies;
+  const z = world.zombies;
+  let m = s.mask;
+  for (let i = 0; i < z.aliveCount && m !== fullMask(s); i++) {
+    const id = z.aliveIds[i] as number;
+    if (!isLyingState(z.state[id] as number)) continue;
+    const at = placeNear(s, z.x[id] as number, z.y[id] as number, PLACE_NEAR_M);
+    if (at >= 0) m |= 1 << at;
+  }
+  return m;
 }
 
 export function setBody(s: BodyState, i: number, lies: boolean): void {

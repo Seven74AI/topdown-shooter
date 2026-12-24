@@ -21,13 +21,14 @@ import { drawBloater } from "./bloaterArt";
 import type { NewZombieType } from "./newZombieFrames";
 import { drawRiot, type RiotKey } from "./riotArt";
 import { drawScreamer, type ScreamKey } from "./screamerArt";
+import { drawSleeper, type SleeperPose } from "./sleeperArt";
 import { artKit, setArtPixel, setBrutePart, type BrutePart } from "./bruteArt";
 
 type G = CanvasRenderingContext2D;
 type Pt = [number, number];
 const { shade, blobPath, fillP, strokeP, part, clothTex, skinTex, drawLimb, E } = artKit;
 
-/** The types whose poses are cut from their standing picture (the Screamer and the Riot zombie have a drawing per pose). */
+/** The types whose poses are cut from their standing picture (the Screamer, the Riot zombie and the Sleeper have a drawing per pose). */
 export type PartsType = Exclude<ZombieTypeId, NewZombieType>;
 /** Where each part of a type sits in its reference drawing (measured on a grid render of the game's art; the page's). */
 interface Rig {
@@ -111,7 +112,7 @@ export interface Pose {
   readonly acid?: number;
   readonly seed?: number;
   /** Stories 14.3 / 14.4: the pose of the type's own drawing. */
-  readonly model?: ScreamKey | RiotKey;
+  readonly model?: ScreamKey | RiotKey | SleeperPose;
 }
 
 function drawBase(g: G, type: PartsType, r: number, v: number, p: Pose): void {
@@ -269,6 +270,7 @@ export function skinOf(type: PartsType, v: number): string {
 export function drawPose(g: G, type: ZombieTypeId, r: number, v: number, p: Pose): void {
   if (type === "screamer") return drawScreamer(g, r, v, (p.model ?? "walk") as ScreamKey, p.ph ?? 0);
   if (type === "riot") return drawRiot(g, r, v, (p.model ?? "walk") as RiotKey, p.ph ?? 0);
+  if (type === "sleeper") return drawSleeper(g, r, v, (p.model ?? "walk") as SleeperPose, p.ph ?? 0);
   if (type === "bloater") {
     drawBloaterPose(g, r, v, p);
     return;

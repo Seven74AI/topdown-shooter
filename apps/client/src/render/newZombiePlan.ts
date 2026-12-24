@@ -7,7 +7,7 @@
  * the fade is `FADE_S` around the change, or the arms, the megaphone and the shield show twice; the walk keeps the game's own fade.
  */
 import { clamp01, easeOut, newSample, ramp, xfade, type AnimSample } from "./animSample";
-import { RIOT_PICS, SCREAMER_PICS, type NewZombieType } from "./city/newZombieFrames";
+import { RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, type NewZombieType, type SleeperKey } from "./city/newZombieFrames";
 import type { RiotKey } from "./city/riotArt";
 import type { ScreamKey } from "./city/screamerArt";
 
@@ -23,6 +23,15 @@ const sc = (k: ScreamKey): number => SCREAMER_PICS.findIndex((p) => p.key === k)
 const rz = (k: RiotKey): number => RIOT_PICS.findIndex((p) => p.key === k);
 const SC = { strike: sc("strike"), inhale: sc("inhale"), warn: sc("warn"), scream: sc("scream"), sag: sc("sag"), heap: sc("heap") } as const;
 const RZ = { pull: rz("pull"), shove: rz("shove"), brace: rz("brace"), flinch: rz("flinch"), kneel: rz("kneel"), tip: rz("tip"), fall: rz("fall"), down: rz("down") } as const;
+const sl = (k: SleeperKey): number => SLEEPER_PICS.findIndex((p) => p.key === k);
+const SL = {
+  body: sl("body"),
+  /** The hand in each tenth of a twitch (the page's `JERK`). */
+  jerk: (["body", "body", "lie1", "lie2", "lie4", "lie3", "lie4", "body", "body", "body"] as const).map(sl),
+  rise: (["body", "rise1", "rise2", "rise3", "rise4", "rise5", "rise6", "rise7"] as const).map(sl),
+  strike: (["strike1", "strike2", "strike3"] as const).map(sl),
+  death: (["death1", "death2", "death3", "death4"] as const).map(sl),
+} as const;
 /** The walk picture showing now. */
 const WALK = -1;
 
@@ -50,6 +59,21 @@ export const PLAN = Object.freeze({
     /** His chest lands this far ahead of where he stood (m). */
     chestM: 0.45,
     deathS: 0.8,
+  }),
+  /** Story 15.2: the picked page's times (`docs/art/new-zombies/src/z/sleeper.ts › actions`). Getting up lasts the balance's `riseS`. */
+  sleeper: Object.freeze({
+    /** The page's 1.5 steps a second at 1.3 m/s, at the 1.2 m/s of the balance. */
+    loopS: 0.72,
+    /** The hand jerks for `twitchS`, every `everyS`. */
+    twitchS: 0.8,
+    everyS: 3,
+    /** It turns to the player between these parts of getting up. */
+    turnFrom: 0.4,
+    /** The blow has landed when it starts, so the page's 0.3 s of raising the arms is a flash here; the rest is the page's. */
+    strike: Object.freeze({ upS: 0.05, hitS: 0.1, holdS: 0.3, outS: 0.7, stepM: 0.12 }),
+    deathS: 0.6,
+    backM: 0.35,
+    backS: 0.4,
   }),
 });
 /** Half the time of a pose change: it is centred on its moment. */
@@ -160,6 +184,48 @@ export function flinchAt(t: number, s: PoseSample): boolean {
   return true;
 }
 
+/* ------------------------------------------------------------------ Sleeper */
+
+/** The lying picture `t` s into a twitch: the still body before and after it. */
+export function twitchPic(t: number): number {
+  return t < 0 || t >= PLAN.sleeper.twitchS ? SL.body : (SL.jerk[Math.floor((t / PLAN.sleeper.twitchS) * SL.jerk.length)] as number);
+}
+/** The rings on the rainwater (page: `ripple`): when each starts in the twitch (s) and its alpha; how long one spreads (s). */
+export const RINGS = Object.freeze({ atS: Object.freeze([0.16, 0.4]), alpha: Object.freeze([0.55, 0.36]), lastS: 0.75, fromM: 0.13, spreadM: 0.25 });
+/** Ring `k`, `t` s into the twitch: its radius (m), or 0 when it isn't there. */
+export function ringM(k: number, t: number): number {
+  const q = (t - (RINGS.atS[k] as number)) / RINGS.lastS;
+  return q < 0 || q > 1 ? 0 : RINGS.fromM + RINGS.spreadM * Math.sqrt(q);
+}
+export function ringFade(k: number, t: number): number {
+  const q = (t - (RINGS.atS[k] as number)) / RINGS.lastS;
+  return q < 0 || q > 1 ? 0 : (RINGS.alpha[k] as number) * (1 - q) ** 0.8;
+}
+/** Getting up, `u` (0 to 1) of the way: from the lying picture to the walk's first. */
+export function riseAt(u: number, riseS: number, s: PoseSample): void {
+  clear(s);
+  const n = SL.rise.length;
+  const f = clamp01(u) * n;
+  const at = Math.round(f); // the change this moment is nearest to
+  const from = at < 1 ? 0 : at - 1;
+  step(s, SL.rise[from] as number, at < 1 ? (SL.rise[0] as number) : at >= n ? WALK : (SL.rise[at] as number), (f * riseS) / n, (Math.max(1, at) * riseS) / n);
+}
+/** Its blow, `t` s after it landed; false once it is over. */
+export function blowAt(t: number, s: PoseSample): boolean {
+  const T = PLAN.sleeper.strike;
+  if (t < 0 || t >= T.outS) return false;
+  clear(s);
+  const [low, up, hit] = SL.strike as unknown as readonly [number, number, number];
+  if (t < T.upS) xfade(s, WALK, up, t / T.upS);
+  else if (t < T.hitS) xfade(s, up, hit, (t - T.upS) / (T.hitS - T.upS));
+  else if (t < T.holdS) only(s, hit);
+  else if (t < 0.5) step(s, hit, up, t, 0.4);
+  else if (t < 0.6) step(s, up, low, t, 0.55);
+  else step(s, low, WALK, t, 0.65);
+  s.fwd = T.stepM * (ramp(t, 0, T.hitS) - ramp(t, T.holdS, T.outS));
+  return true;
+}
+
 /* ------------------------------------------------------------------ deaths */
 
 /** The falls (the darkening and the fade are every zombie's: `zombieAnimPlan.deathAt`). */
@@ -169,6 +235,14 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     if (t < 0.18) step(s, WALK, SC.sag, t, 0.08);
     else step(s, SC.sag, SC.heap, t, 0.27);
     s.back = PLAN.screamer.backM * easeOut(t / 0.25);
+    return;
+  }
+  if (type === "sleeper") {
+    // it falls the way it was found
+    const d = PLAN.sleeper.deathS / SL.death.length;
+    const k = Math.min(SL.death.length - 1, Math.floor(t / d));
+    step(s, k === 0 ? WALK : (SL.death[k - 1] as number), SL.death[k] as number, t, (k + 0.5) * d);
+    s.back = PLAN.sleeper.backM * easeOut(t / PLAN.sleeper.backS);
     return;
   }
   // knees, the shield tips away and lands face down, he lies on it

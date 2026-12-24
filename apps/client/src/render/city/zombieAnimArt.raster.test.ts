@@ -11,6 +11,7 @@ import type { ZombieTypeId } from "@topdown/shared";
 import { artSide, charArt, charArts, charFrameSteps, charSheetSpecs } from "./charactersFrames";
 import { drawZombie } from "./spriteArt";
 import { setBrutePart, type BrutePart } from "./bruteArt";
+import { BODY_SHEET } from "./newZombieFrames";
 import { ANIM_FRAMES, DEATH_PX_PER_R, STRIKE_PX_PER_R, animFrame, animSheetFor } from "./zombieAnimFrames";
 
 const make = (w: number, h: number): HTMLCanvasElement => createCanvas(Math.max(1, w), Math.max(1, h)) as unknown as HTMLCanvasElement;
@@ -38,15 +39,16 @@ const acidPx = (d: Uint8ClampedArray): number => {
   return n;
 };
 const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2 };
+const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2 };
 
 /** Stories 14.3 / 14.4: poses shown on a living zombie: full density. */
-const LIVING = ["screamer inhale", "screamer warn", "screamer scream", "riot pull", "riot shove", "riot brace", "riot flinch"];
+const LIVING = ["screamer inhale", "screamer warn", "screamer scream", "riot pull", "riot shove", "riot brace", "riot flinch", "sleeper body", "sleeper bed", ...["lie1", "lie2", "lie3", "lie4", "rise1", "rise2", "rise3", "rise4", "rise5", "rise6", "rise7", "strike1", "strike2", "strike3"].map((k) => `sleeper ${k}`)];
 
 describe("Story 9.4: the attack and death pictures", () => {
   it("every look has each of its type's pictures on its own sheet, baked last, strike full / death half density", () => {
     const arts = charArts();
-    const firstAnim = arts.findIndex((a) => a.frame.startsWith("zx_"));
+    // Story 15.2: the still bodies' pictures are in every street from the start: they come before
+    const firstAnim = arts.findIndex((a) => a.frame.startsWith("zx_") && a.sheet !== BODY_SHEET);
     expect(arts.slice(firstAnim).every((a) => a.frame.startsWith("zx_"))).toBe(true); // after every 9.13 frame
     for (const t of TYPES) {
       for (let v = 0; v < LOOKS[t]; v++) {
@@ -60,7 +62,7 @@ describe("Story 9.4: the attack and death pictures", () => {
         }
       }
     }
-    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(189); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8
+    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(229); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20
   });
 
   it("each picture of every look bakes to a real picture inside its frame (edges clear)", () => {

@@ -8,7 +8,7 @@ import { ticksFor } from "../core/time";
 import { queryRadius } from "../core/spatialGrid";
 import { createWorld, setInput, step, type World } from "../core/world";
 import { snapshotWorld, worldDigest } from "../core/worldSnapshot";
-import { ensureBodies, hasBody } from "../bodies/bodies";
+import { bodiesSeen, ensureBodies, hasBody } from "../bodies/bodies";
 import { bossActive } from "../boss/bossState";
 import { addBuildingAt, type Building } from "../buildings/buildings";
 import { smartTarget } from "../buildings/smartTurret";
@@ -479,6 +479,21 @@ describe("Sleeper: in the wave (AC 2, 7, 8)", () => {
   });
   const snapshotPlaces = (w: World) => Array.from({ length: w.bodies.count }, (_, k) => [w.bodies.x[k], w.bodies.y[k], w.bodies.rot[k], w.bodies.look[k]]);
 
+  it("what is sent and drawn (`bodiesSeen`) doesn't change as they lie down or are killed there; it drops a place only when one gets up", () => {
+    const w = createWorld({ balance, seed: 3, map: DOWNTOWN_MAP, systems: { waves: noop, zombies: noop } });
+    ensureBodies(w);
+    const all = bodiesSeen(w);
+    expect(all).toBe(w.bodies.mask);
+    expect(layDown(w, 3, 4)).toBe(4);
+    expect(w.bodies.mask).not.toBe(all);
+    expect(bodiesSeen(w)).toBe(all);
+    const [a, b] = Array.from(w.zombies.aliveIds.slice(0, 2)) as [number, number];
+    w.zombies.state[a] = RISING;
+    const without = bodiesSeen(w);
+    expect(all & ~without).toBeGreaterThan(0);
+    killZombie(w, b, null, "pistol");
+    expect(bodiesSeen(w)).toBe(without);
+  });
   it("never one under a building or next to someone; with no body free they come as Walkers", () => {
     const w = waveWorld(1, 5);
     const b = w.bodies;

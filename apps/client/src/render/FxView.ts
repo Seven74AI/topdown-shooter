@@ -208,6 +208,7 @@ export class FxView {
         this.shieldHit?.(e.zombieId, e.dirX, e.dirY);
         break;
       case "zombie.killed": {
+        if (this.zombies.lying(e.zombieId)) break; // Story 15.2: a Sleeper shot where it lay: the kill pays, the body shows nothing
         this.zombies.fireKill(e.zombieId, e.weapon, e.x, e.y, this.fireAt); // review L1: online fire kills have no name
         const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): a burnt kill sheds no blood
         this.zombies.killed(e.zombieId, e.weapon); // Story 9.4: its death animation (before its blood: the blood gives the direction)
@@ -336,6 +337,7 @@ export class FxView {
         this.mateMelee.hitBy(e.sourceId, e.weapon);
         return true;
       case "zombie.killed": {
+        if (this.zombies.lying(e.zombieId)) return true; // Story 15.2 (as above)
         this.zombies.fireKill(e.zombieId, e.weapon, e.x, e.y, this.fireAt); // review L1: online fire kills have no name
         const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): the flame cauterises: no blood
         this.zombies.killed(e.zombieId, e.weapon); // Story 9.4: before the blood (it gives the death its direction)

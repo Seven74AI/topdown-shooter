@@ -21,6 +21,7 @@ import {
   type Building,
   type PlayerState,
   type World,
+  isLyingState,
 } from "@topdown/shared";
 
 /**
@@ -75,6 +76,7 @@ const IMPORTANCE_BY_TYPE: Readonly<Record<(typeof ZOMBIE_TYPES)[number], number>
   riot: 2,
   runner: 1,
   walker: 0,
+  sleeper: 0,
   crawler: 0,
 };
 /** Importance per `ZOMBIE_TYPES` index (the pool's `type` array). */
@@ -542,6 +544,10 @@ export class StatusModel {
       const id = z.aliveIds[k] as number;
       const base = id * STATUS_COUNT;
       let mask = 0;
+      if (isLyingState(z.state[id] as number)) {
+        this.zMask[id] = 0; // Story 15.2: a body has no status
+        continue;
+      }
       const type = z.type[id] as number;
       // BURNING (ignite).
       if ((z.igniteTicks[id] as number) > 0) {
@@ -688,7 +694,7 @@ export class StatusModel {
         const r = this.plateR + PLATE_MARGIN_M;
         for (let k = 0; k < z.aliveCount; k++) {
           const id = z.aliveIds[k] as number;
-          if (s >= 0 && id > s) continue;
+          if ((s >= 0 && id > s) || isLyingState(z.state[id] as number)) continue;
           const dx = (z.x[id] as number) - cx;
           const dy = (z.y[id] as number) - cy;
           if (dx * dx + dy * dy < r * r) s = id;

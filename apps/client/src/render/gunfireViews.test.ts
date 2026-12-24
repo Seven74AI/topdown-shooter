@@ -40,7 +40,7 @@ function zombies() {
   const lit: [number, number, number][] = [];
   const plain: number[] = [];
   const fireKills: [number, string, unknown][] = [];
-  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]), killed: () => null, killDir: () => {}, strike: () => {}, burnt: () => false, explosion: () => {}, fireKill: (id: number, w: string, _x: number, _y: number, at: unknown) => fireKills.push([id, w, at]), deaths: { goreBlood: null, smear: null } };
+  const zv = { flash: (id: number) => plain.push(id), flashLit: (id: number, dx: number, dy: number) => lit.push([id, dx, dy]), killed: () => null, lying: () => false, killDir: () => {}, strike: () => {}, burnt: () => false, explosion: () => {}, fireKill: (id: number, w: string, _x: number, _y: number, at: unknown) => fireKills.push([id, w, at]), deaths: { goreBlood: null, smear: null } };
   return { zv: zv as unknown as ZombieView, lit, plain, fireKills };
 }
 

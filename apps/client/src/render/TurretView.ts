@@ -16,6 +16,7 @@ import {
   type SimEvent,
   type TurretStats,
   type World,
+  isLyingState,
 } from "@topdown/shared";
 import type { DropSource } from "./BuildingView";
 import { barFraction } from "./buildingLook";
@@ -396,6 +397,7 @@ export class TurretView {
     let dy = 0;
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
+      if (isLyingState(z.state[id] as number)) continue; // Story 15.2
       const x = s.x - (z.x[id] as number);
       const y = s.y - (z.y[id] as number);
       const d = x * x + y * y;

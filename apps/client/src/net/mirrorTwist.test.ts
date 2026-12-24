@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFogRadii, createWorld, fogRadiiOf, loadBalance, type RunStateView } from "@topdown/shared";
+import { castMask, createFogRadii, createWorld, ensureBodies, fogRadiiOf, loadBalance, type RunStateView } from "@topdown/shared";
 import { mirrorSpecialEvent } from "./mirrorEvent";
 
 const view = (o: object): RunStateView => ({ eventKind: 255, wave: 4, ...o }) as unknown as RunStateView;
@@ -16,5 +16,18 @@ describe("Story 14.1: the mirror's twist", () => {
     expect([w.twists.current, w.twists.bountyId]).toEqual([4, 0]);
     mirrorSpecialEvent(w, view({}));
     expect([w.twists.current, w.twists.bountyId]).toEqual([0, -1]);
+  });
+});
+
+describe("Story 15.2: the mirror's bodies and cast", () => {
+  it("the places come from the run's seed, not the mirror's own; the mask is the server's; nothing before the run", () => {
+    const server = createWorld({ balance: loadBalance(), seed: 77 });
+    ensureBodies(server);
+    const w = createWorld({ balance: loadBalance(), seed: 0 });
+    mirrorSpecialEvent(w, view({ phase: "lobby", runSeed: 77, cast: { coming: 0, types: 0, bodies: 0 } }));
+    expect(w.bodies.placed).toBe(false);
+    mirrorSpecialEvent(w, view({ phase: "wave", runSeed: 77, cast: { coming: 0, types: 0b110000000, bodies: 0b101 } }));
+    expect([w.bodies.count, w.bodies.mask, castMask(w)]).toEqual([server.bodies.count, 0b101, 0b110000000]);
+    for (const k of ["x", "y", "rot", "look"] as const) expect(Array.from(w.bodies[k])).toEqual(Array.from(server.bodies[k]));
   });
 });

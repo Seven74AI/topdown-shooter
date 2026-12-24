@@ -1,4 +1,5 @@
 import type { ZombieTypeId } from "@topdown/shared";
+import { isNewZombie } from "./city/newZombieFrames";
 import { PLAN } from "./newZombiePlan";
 import { fbm } from "./city/groundDamageArt";
 
@@ -49,6 +50,7 @@ export function zombieAnim(type: ZombieTypeId, pose: number): CharAnim {
       return CRAWLER;
     case "screamer":
     case "riot":
+    case "sleeper":
       return NEW_ZOMBIE;
     case "spitter":
       return SPITTER[pose ? 1 : 0] as CharAnim;
@@ -64,7 +66,7 @@ export function loopSeconds(type: ZombieTypeId, v: number): number {
   if (type === "walker") return 1.6 + v * 0.15;
   if (type === "runner") return 0.55;
   if (type === "crawler") return 1.9;
-  if (type === "screamer" || type === "riot") return PLAN[type].loopS;
+  if (isNewZombie(type)) return PLAN[type].loopS;
   return 0;
 }
 

@@ -11,7 +11,7 @@ import { skipWave, startBuild, startWave } from "../run/runStateMachine";
 import { TWIST_KINDS, type TwistKind } from "../twists/twistState";
 import { killZombie } from "../zombies/zombiePool";
 import { ZOMBIE_TYPES, zombieTypeIndex } from "../zombies/zombieTypes";
-import { castAlive, castTypeArriving, createCastState, drawCast, inCast, isCastType, parseDevCast } from "./cast";
+import { castAlive, castMask, castPictures, setCastMask, castTypeArriving, createCastState, drawCast, inCast, isCastType, parseDevCast } from "./cast";
 
 /** Story 15.1: the run's special zombies: the draw, when they come, how many, the cap of 6 together. Numbers worked out by hand from the story. */
 const balance = loadBalance();
@@ -330,5 +330,26 @@ describe("Story 15.1: the bot runs log the cast", () => {
     const r = runHeadless({ balance: loadBalance(), seed: 3, players: 2, maxTicks: 20 * 240, setup: (w) => void (w.debug.cast = [{ type: "riot", wave: 1 }, { type: "screamer", wave: 2 }]) });
     expect(r.waves.length).toBeGreaterThanOrEqual(3);
     expect(r.waves.map((w) => w.arrived)).toEqual(["riot", "screamer", ...r.waves.slice(2).map(() => null)]);
+  });
+});
+
+describe("Story 15.2: which pictures a screen needs", () => {
+  it("the run's own; the whole pool from the vote on; over the wire as a mask", () => {
+    const w = createWorld({ balance: loadBalance(), seed: 5 });
+    expect([castMask(w), castPictures(w)]).toEqual([0, 0]);
+    w.cast.types.set([ZOMBIE_TYPES.indexOf("sleeper"), -1, ZOMBIE_TYPES.indexOf("riot"), -1]);
+    const two = (1 << ZOMBIE_TYPES.indexOf("sleeper")) | (1 << ZOMBIE_TYPES.indexOf("riot"));
+    expect([castMask(w), castPictures(w)]).toEqual([two, two]);
+    const m = createWorld({ balance: loadBalance(), seed: 0 });
+    setCastMask(m, two);
+    expect([castMask(m), castPictures(m)]).toEqual([two, two]);
+    setCastMask(m, 0);
+    expect(castMask(m)).toBe(0);
+    w.run.phase = "vote";
+    const pool = castPictures(w);
+    for (const [i] of ZOMBIE_TYPES.entries()) expect((pool >>> i) & 1).toBe(isCastType(w.balance, i) ? 1 : 0);
+    w.run.phase = "wave";
+    w.run.endless = true;
+    expect(castPictures(w)).toBe(pool);
   });
 });

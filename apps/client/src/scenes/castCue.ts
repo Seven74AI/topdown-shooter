@@ -6,6 +6,7 @@ import { HUD_BAND_GAP_CSS_PX, layoutHpBar, layoutMoneyLine, hudBandTop, statusLi
 export const CAST_CARD_TEXT: Readonly<Partial<Record<ZombieTypeId, { readonly name: string; readonly line: string }>>> = {
   screamer: { name: "SCREAMER", line: "Its scream makes the horde run. Kill it first." },
   riot: { name: "RIOT ZOMBIE", line: "Its shield stops bullets. Get round it." },
+  sleeper: { name: "SLEEPER", line: "Looks dead. Shoot bodies that twitch." },
 };
 
 /** The phase must have run this long first (as `TWIST_HOLD_MS`: online the "Wave N cleared" banner comes 100-250 ms after the state). */
@@ -118,9 +119,9 @@ export const CARD_WALK_FRAMES = 10;
 const WALK_PER_S = 0.9;
 export const ACT_AT_MS = 1800;
 /** How long each act picture shows (ms): the Screamer breathes in, holds, screams; the Riot zombie pulls his shield in, shoves, ducks. */
-const ACT_MS: Readonly<Partial<Record<ZombieTypeId, readonly [number, number, number]>>> = { screamer: [350, 550, 950], riot: [400, 350, 800] };
+const ACT_MS: Readonly<Partial<Record<ZombieTypeId, readonly [number, number, number]>>> = { screamer: [350, 550, 950], riot: [400, 350, 800], sleeper: [250, 350, 700] };
 /** The act's pictures by key (`newZombieFrames.ts`). */
-export const ACT_KEYS: Readonly<Partial<Record<ZombieTypeId, readonly [string, string, string]>>> = { screamer: ["inhale", "warn", "scream"], riot: ["pull", "shove", "brace"] };
+export const ACT_KEYS: Readonly<Partial<Record<ZombieTypeId, readonly [string, string, string]>>> = { screamer: ["inhale", "warn", "scream"], riot: ["pull", "shove", "brace"], sleeper: ["strike1", "strike2", "strike3"] };
 export function cardFrame(type: ZombieTypeId, ageMs: number): number {
   const act = ACT_MS[type];
   let t = ageMs - ACT_AT_MS;
