@@ -35,8 +35,8 @@ A summary for any session designing new art or UI (for example the Epic 7 UI, wh
 
 ## 3. Techniques to reuse
 
-- **Light:** one key light from the upper left (`palette.ts › LIGHT_DIR`), a slightly cool tint
-  (0.93, 0.98, 1.06), dark ambient (~0.14), strong contrast, a soft cast shadow down-right.
+- **Light:** one key light from the upper left (`palette.ts › LIGHT_DIR` is the way its shadows fall), a slightly cool tint
+  (0.94, 0.98, 1.06), dark ambient, strong contrast, a soft cast shadow down-right.
 - **Materials:** the relief renderer `docs/art/photoreal-1/src/relief.ts` (shape layers blurred into volumes,
   engraved seams, noise detail, per-pixel normals, Phong highlight, 3× supersampling, edge occlusion; tint /
   ambient / key / slope options). For UI: bevelled or engraved plates, brushed metal, worn enamel, scratches,
@@ -47,8 +47,8 @@ A summary for any session designing new art or UI (for example the Epic 7 UI, wh
   weave on cloth, aggregate on concrete, mottling on skin.
 - **Type:** Oswald 600/700 is bundled in the game (`@fontsource/oswald` 5.3.0, imported in
   `apps/client/src/main.ts`); condensed caps, slight letter-spacing.
-- **Colour:** the muted Dead City palette (`apps/client/src/render/city/palette.ts`); red is reserved for boss
-  danger. P1 HUD: line `#ff3b30`, accent `#ff6a5a`, panel fill `rgba(40,4,4,0.72)`.
+- **Colour:** the muted Dead City palette (`apps/client/src/render/city/palette.ts`); in play red = danger
+  (boss danger and zombies). P1 HUD: line `#ff3b30`, accent `#ff6a5a`, panel fill `rgba(40,4,4,0.72)`.
 - **Motion:** subtle and continuous. Idle breathing (1–3 % scale), weight shift, glow pulses, pulses
   travelling along lines (Bloater veins), a light sheen drifting over glossy parts, flicker, countdown ticks
   lighting in sequence; crossfaded 10-frame loops for limb animation (`docs/art/photoreal-2/src/take4.ts`,
