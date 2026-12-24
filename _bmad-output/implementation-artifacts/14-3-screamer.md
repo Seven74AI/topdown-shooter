@@ -13,7 +13,7 @@ From `epics.md` › Story 14.3 (agreed by the designer):
 1. 40 HP, from wave 4, at most 2 alive.
 2. Near enough to players it stops for 1.5 s (warning), then screams: zombies within 15 m move at Runner speed for 5 s.
 3. Killing it during the warning cancels the scream.
-4. Its look and sound are the designer's picks (not in this build).
+4. Its look and sound are the designer's picks (looks built: see Art; the sounds are not picked yet).
 5. Zombie stats and the 150-alive cap never change with difficulty; wave sizes stay the same.
 
 ## Numbers agreed (designer, 2026-12-24)
@@ -51,13 +51,25 @@ Screamers per wave for 1 / 2 / 4 players: W4 1/1/3, W5 1/2/4, W6 2/4/7, W7 2/5/8
 - How far it is: while it warns or screams, the record's heading byte is the ticks since that began (exact in every frame), so a player who joins or comes back in the middle has it at once. Client and solo read it with `screamElapsedTicks(world, id)` (−1: neither; the state says which). The view turns the Screamer to the nearest standing player then, as it does for a Spitter, so no heading is needed.
 - Protocol 8 and save version 5 extended, not bumped again. The per-type wave counts of an older save are padded in migration step 4. Saves are only made between waves, so none is ever made in the middle of a warning.
 - Bots shoot a warning Screamer first when it is in range.
-- Client: PLACEHOLDER only, a Walker with a pale purple tint (`apps/client/src/render/artTypes.ts`).
+
+## Art (built; shared with Story 14.4)
+
+Looks SC-A (the mourner) and SC-C (the steward), both in the game, picked by the zombie's id and kept for its life. Spec: `docs/art/14-3/src/plan.ts` (approved action plan). Stills of the real game: `docs/art/14-3/game/`, made by `docs/art/14-3/game.mts`.
+
+- Code: drawings `render/city/{screamerArt,riotArt,newZombieKit,newZombieFrames}.ts`; times `render/newZombiePlan.ts`; what each zombie is doing `render/newZombiePoses.ts`; ring, wave and shield sparks `render/NewZombieFxView.ts`.
+- The warning and the scream follow `screamElapsedTicks` (at most one tick ahead), so a phone that joins in the middle shows the middle. Killed in the warning, the ring is gone in 0.1 s.
+- Sped-up zombies have no mark, as in the plan: they run, and their legs keep up because steps follow the distance moved.
+- Any weapon: the same whole-body fall. Fire chars it, with smoke; axe, Chainsaw, Shotgun and blasts add heavier blood. No severed parts.
+- Blackout: during the warning and the scream the glowing eyes sit in the sockets of the thrown-back face (`EyesView`; they were at the corners of the mouth).
+- Differences from the plan page: pictures are 34 px per body radius as for every zombie (the page shows 84), so STAFF and POLICE can't be read; the moving gloss and the night tint make colours a little paler; two frames are slightly bigger than planned because a hand and a baton tip were cut (`heap` 1.8, `pull` and `kneel` 1.6 radii).
+- Bake and memory: headless Chromium on a 4-core box, dev server, two runs each taken in turn at load 1.4 to 1.9. Before (85e3d051) → after: whole bake 16.0 and 17.1 s → 17.7 and 18.6 s; what wave 1 needs 8.1 and 8.7 s → 8.5 and 8.8 s; pictures 284 → 352, all baked in the worker; sheets 70 → 78, 31.0 → 35.3 MB of texture (the two new types: 4.3 MB); kept copies 12.1 → 15.1 MB. The budget tests pass.
+- Checks (2026-12-24): `gate:fast` green (6278 passed, 62 skipped), the 6 slow test files related to the client changes green (46 tests). Every still was read against the plan's picture; also 100 zombies, the wave 9 blackout with late decay, fog, low effects and decay stages 2 to 5.
 
 ## Open
 
-- Designer: the proposed numbers, the look, the sounds (warning, scream).
-- Art: the drawing, a clear warning, a mark on sped-up zombies (nothing shows it yet), then delete the placeholder.
-- Not checked: a real browser, a phone, how it feels to play.
+- Designer: the proposed numbers, the sounds (warning, scream). Until then its hit uses the Walker's sounds and the warning is silent.
+- In the fog twist (7 m) a Screamer 7 to 10 m away warns and screams unseen: a rules question.
+- Not checked: a phone, a real online game in a browser (joining in a warning is covered by a unit test), frame rate, how it feels to play.
 
 ## Dev Agent Record
 
