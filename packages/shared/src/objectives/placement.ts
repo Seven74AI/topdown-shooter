@@ -30,9 +30,9 @@ import { boxNear, propBoxDistance2, type PropBox, type PropLook } from "./props"
  */
 export function placeObjective(world: World, kind: ObjectiveKind, look: PropLook, wave: number, out: { x: number; y: number }): boolean {
   const last = lastWaveOf(world, kind, wave);
-  const loose = world.balance.objectives.place.looseRingMaps.includes(world.map.name);
+  const rules = world.balance.objectives.place.looseRingMaps.includes(world.map.name) ? LOOSE_RULES : STRICT_RULES;
   let spots: { x: number; y: number }[] = [];
-  for (let i = 0; i < (loose ? RING_RULES.length : 2) && spots.length === 0; i++) spots = objectiveSpots(world, kind, look, last, RING_RULES[i]);
+  for (let i = 0; i < rules.length && spots.length === 0; i++) spots = objectiveSpots(world, kind, look, last, rules[i]);
   if (!teamCentre(world)) return false;
   const min2 = world.balance.objectives.place.minFromTeamM ** 2;
   const d2 = (s: { x: number; y: number }): number => (s.x - centre.x) ** 2 + (s.y - centre.y) ** 2;
@@ -65,13 +65,16 @@ export function lastWaveOf(world: Readonly<World>, kind: ObjectiveKind, wave: nu
 }
 
 /**
- * What may stand in the ring, tried in this order: nothing; player buildings; also cars and the like; also the map's walls;
- * and last, the prop itself on the avenue's sidewalk. The last three only on `place.looseRingMaps` (designer 2026-12-24, "A"), and only where at least `minStandShare` of the ring
+ * What may stand in the ring, each rule allowing more than the one before: nothing; player buildings; also cars and the like;
+ * also the map's walls; and the prop itself on the avenue's sidewalk. The last three only where at least `minStandShare` of the ring
  * round the prop can be stood in. Whatever the rule, the prop keeps `solidClearM` from walls and cars (a Brute fits through, so
  * it closes no way) and `buildClearM` from player buildings; the Radio's landing place keeps `buildClearM` from both.
  */
 export const RING_RULES = ["open", "buildings", "cars", "walls", "sidewalk"] as const;
 export type RingRule = (typeof RING_RULES)[number];
+/** The rules tried in turn. On `place.looseRingMaps` (designer 2026-12-24, "A") a clear ring comes first, then every place at once: the sidewalk is as good as the street (designer, same day: "i don't care if it's on the sidewalk"). */
+const STRICT_RULES: readonly RingRule[] = ["open", "buildings"];
+const LOOSE_RULES: readonly RingRule[] = ["open", "buildings", "sidewalk"];
 
 /** Every place it can stand from now to the stage of wave `lastWave`, by one ring rule. */
 export function objectiveSpots(world: Readonly<World>, kind: ObjectiveKind, look: PropLook, lastWave: number, ring: RingRule = "open"): { x: number; y: number }[] {
