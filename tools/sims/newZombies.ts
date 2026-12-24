@@ -13,6 +13,7 @@ import { bundledBalanceFiles, loadBalance, runHeadless, withOverrides, type SimE
  * `--without`: these types' share of every wave goes back to the Walkers. `--set`: other balance numbers, to try a change.
  * To compare with an older commit, copy this one file into a worktree of it (it only uses events; missing ones count 0).
  */
+type BalanceFile = Parameters<typeof withOverrides>[1][number][0];
 interface WaveRow {
   wave: number;
   ticks: number;
@@ -40,10 +41,10 @@ const arg = (name: string, fallback: string): string => {
 };
 
 function balanceWithout(types: readonly string[]) {
-  const set = arg("set", "").split(",").filter(Boolean).map((one): [string, string, number] => {
+  const set = arg("set", "").split(",").filter(Boolean).map((one): [BalanceFile, string, number] => {
     const [path, value] = one.split("=") as [string, string];
     const dot = path.indexOf(".");
-    return [path.slice(0, dot), path.slice(dot + 1), Number(value)];
+    return [path.slice(0, dot) as BalanceFile, path.slice(dot + 1), Number(value)];
   });
   const base = loadBalance();
   const b = structuredClone(set.length > 0 ? loadBalance(withOverrides(bundledBalanceFiles(), set)) : base);
