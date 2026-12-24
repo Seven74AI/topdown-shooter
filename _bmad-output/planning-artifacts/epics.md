@@ -4481,3 +4481,18 @@ As a team, I want one optional job per run, so that we choose between safety and
 **Then** it is one of: **Generator** (stand by it 20 s: the streetlights stay on in wave 9), **Ammo truck** (defend it 30 s: every player gets one free weapon level), **Radio** (hold it 20 s: a supply drop lands in the next wave)
 **And** ignoring or failing it costs nothing
 **And** its props are the designer's picks
+
+### Story 14.6: Smart turret
+
+As a player, I want to upgrade a turret so that it picks its targets well, so that turrets stay useful against Screamers and Riot zombies.
+
+**Acceptance Criteria:** (designer 2026-12-24: "maybe we could have some sort of advanced turret that would have better AI", then "Ok" to the numbers)
+
+**Given** a placed Auto-turret, from the start of every run (no Supplies unlock)
+**When** a player upgrades it for $350 more ($600 in total)
+**Then** it becomes a Smart turret: 3 damage, 5 shots per second and 300 HP as today, range 10 m instead of 8 m
+**And** it shoots, in this order: a Screamer that is warning, Spitters, whoever attacks a player or the turret itself, the nearest zombie
+**And** it skips a Riot zombie whose raised shield would stop the bullet, unless there is nothing else to shoot
+**And** the basic Auto-turret keeps shooting the nearest zombie, shield or not (designer: "B")
+**And** its look is the designer's pick
+
