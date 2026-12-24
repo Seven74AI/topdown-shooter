@@ -63,7 +63,7 @@ describe("Story 15.1: the draw (AC 1, 2)", () => {
     for (let seed = 1; seed <= 300; seed++) expect(drawOf([["screamer"], [], ["riot"]], seed)).toEqual(PAIR);
   });
 
-  it("300 seeds of today's pool: the Riot zombie (wave 7), the Screamer or the Sleeper in wave 4 and the other one as the surprise (wave 8), no Hunter", () => {
+  it("300 seeds of a family of two and one of one: the Riot zombie (wave 7), the Screamer or the Sleeper in wave 4 and the other one as the surprise (wave 8), no Hunter", () => {
     let screamers = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const t = drawOf([["screamer", "sleeper"], [], ["riot"]], seed);
@@ -75,6 +75,33 @@ describe("Story 15.1: the draw (AC 1, 2)", () => {
     const w = world();
     const [trick, , , surprise] = w.cast.types;
     expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, trick, -1, -1, RIOT, surprise, -1, -1, -1, -1]);
+  });
+
+  it("Story 15.3: 600 seeds of today's pool: wave 4 brings the Screamer, the Sleeper or the Looter, a third each, wave 8 one of the other two", () => {
+    const three = [SCREAMER, SLEEPER, zombieTypeIndex("looter")];
+    const seen = [0, 0, 0];
+    const last = [0, 0, 0];
+    for (let seed = 1; seed <= 600; seed++) {
+      const [trick, hunter, tank, surprise] = drawOf(balance.waves.cast.families as string[][], seed) as [number, number, number, number];
+      expect([hunter, tank]).toEqual([-1, RIOT]);
+      expect(surprise).not.toBe(trick);
+      seen[three.indexOf(trick)]!++;
+      last[three.indexOf(surprise)]!++;
+    }
+    for (const n of [...seen, ...last]) expect(n).toBeGreaterThan(160);
+    expect([...seen, ...last].reduce((a, b) => a + b)).toBe(1200);
+  });
+
+  it("Story 15.3: one Looter a wave, whatever the players, from its wave to wave 9, and one alive", () => {
+    for (const [n, players] of [[4, 1], [4, 4], [8, 1], [9, 4]] as const) {
+      const w = world(players);
+      w.twists.byWave.fill(0);
+      w.cast.types.set([zombieTypeIndex("looter"), -1, RIOT, -1]);
+      w.waves.number = n - 1;
+      startWave(w);
+      expect([counts(w).looter, sum(w)], `wave ${n}, ${players} players`).toEqual([1, w.waves.size]);
+    }
+    expect(balance.zombies.types.looter!.maxAlive).toBe(1);
   });
 
   it("a pool of nine: 300 seeds draw one of each family and a surprise that is none of them; every type comes up in both places; the same seed draws the same", () => {
@@ -160,7 +187,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     for (const [n, rows] of Object.entries(TABLE)) {
       rows.forEach(([walker, runner, crawler, spitter, bloater, screamer, riot, brute], i) => {
         const w = atWave(Number(n), { players: 4 - i });
-        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0 });
+        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0 });
         expect([w.waves.size, sum(w)]).toEqual([SIZES[Number(n)]?.[i], SIZES[Number(n)]?.[i]]);
       });
     }
@@ -203,7 +230,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     rows.forEach((row, i) => {
       const w = atWave(from + i, opts);
       const [walker, runner, crawler, spitter, bloater, screamer, riot, brute] = row;
-      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0 });
+      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0 });
       expect([w.waves.size, sum(w)]).toEqual([sizes[i], sizes[i]]);
     });
   });
@@ -313,7 +340,7 @@ describe("Story 15.1: `coming` and the dev switch", () => {
 
   it("the balance refuses a cast that can't be played", () => {
     const bad = (path: string, value: unknown) => () => loadBalance(withOverrides(bundledBalanceFiles(), [["waves", path, value as never]]));
-    expect(bad("cast.families", [["screamer", "looter"], [], ["riot"]])).toThrow(/looter is not a built zombie type/);
+    expect(bad("cast.families", [["screamer", "tank"], [], ["riot"]])).toThrow(/tank is not a built zombie type/);
     expect(bad("cast.families", [["screamer", "sleeper"], ["riot"], ["riot"]])).toThrow(/riot is there twice/);
     expect(bad("cast.families", [["screamer", "sleeper"], [], []])).toThrow(/cast.share: riot is in no family/);
     expect(bad("cast.share", { screamer: { arrivePct: 2, pct: 3 }, sleeper: { count: [4, 4, 5, 6] } })).toThrow(/cast.share: riot has none/);

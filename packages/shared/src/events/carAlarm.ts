@@ -4,7 +4,7 @@ import type { CoverObject, DistrictMap } from "../map/districtMap";
 import { mutationApplies } from "../map/obstacles";
 import { stageForWave } from "../decay/decayState";
 import { requestLureFields, dropLureFields } from "../zombies/flowField";
-import { isLyingState, ZOMBIE_STATE, isRushState } from "../zombies/zombieTypes";
+import { isFleeingState, isLyingState, ZOMBIE_STATE, isRushState } from "../zombies/zombieTypes";
 import { segmentBoxEntryT } from "../combat/cover";
 import { EVENT_PHASE, EVENT_KINDS } from "./eventState";
 import { centre, setEventPhase, teamCentre, type EventModule } from "./common";
@@ -128,7 +128,7 @@ function lureNearby(world: World, ticksLeft: number): void {
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
     const st = z.state[id] as number;
-    if (isRushState(st) || isLyingState(st) || st === ZOMBIE_STATE.STAMPEDE) {
+    if (isRushState(st) || isLyingState(st) || st === ZOMBIE_STATE.STAMPEDE || isFleeingState(st)) { // Story 15.3: nor a Looter that runs
       z.lureTicks[id] = 0;
       continue;
     }

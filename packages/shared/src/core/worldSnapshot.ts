@@ -12,6 +12,7 @@ import { MAX_DAMAGERS } from "../economy/economy";
 import { snapshotPathing } from "../zombies/flowField";
 import { snapshotZombieHistory } from "../combat/rewind";
 import { snapshotSeedStreams } from "./seedStreams";
+import { BAG_SEATS, stealOf } from "../zombies/looter";
 import { canonicalJson, fnv1a32 } from "./hash";
 import { FLAME_SLOTS, KNOCK_MEMORY, zombieTypeOf } from "../zombies/zombiePool";
 
@@ -47,6 +48,7 @@ function snapshotZombies(world: World) {
       ...((z.boostTicks[id] as number) > 0 ? { boostTicks: z.boostTicks[id] } : {}), // Story 14.3: only while sped up
       ...(world.balance.zombies.types[zombieTypeOf(z, id)]?.shield ? { facing: z.facing[id] } : {}), // Story 14.4: only for a shield
       ...((z.lieHp[id] as number) !== 0 || (z.lieTicks[id] as number) !== 0 ? { lieHp: z.lieHp[id], lieTicks: z.lieTicks[id] } : {}), // Story 15.2: only a Sleeper that lies or is getting up
+      ...(stealOf(world, id) ? { bag: { owner: z.bagOwner.slice(id * BAG_SEATS, (id + 1) * BAG_SEATS), amount: Array.from(z.bagAmount.subarray(id * BAG_SEATS, (id + 1) * BAG_SEATS)), lost: z.bagLost[id] }, stealTicks: z.stealTicks[id] } : {}), // Story 15.3: only a Looter
       stampedeHit: z.stampedeHit[id],
       stampedeAnchor: z.stampedeAnchor[id],
       stampedeTick: z.stampedeTick[id],

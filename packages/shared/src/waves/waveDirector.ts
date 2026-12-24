@@ -6,6 +6,7 @@ import { sprintMix, waveTwist } from "../twists/twists";
 import { castAlive, castCount, drawCast, isCastType } from "./cast";
 import { difficultyOf } from "../meta/difficulty";
 import { spawnZombie } from "../zombies/zombiePool";
+import { startRun, stealOf } from "../zombies/looter";
 import { announceSpawn } from "../zombies/brute";
 import { bossActive } from "../boss/bossState";
 import { bossPending } from "../boss/behemoth";
@@ -549,6 +550,10 @@ export function updateWaves(world: World): boolean {
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
       if (isLyingState(z.state[id] as number) || z.state[id] === ZOMBIE_STATE.RISING) continue; // Story 15.2: not marked; up, it rushes by itself
+      if (stealOf(world, id)) {
+        startRun(world, id); // Story 15.3: not marked: it runs away
+        continue;
+      }
       // Story 5.6: a winding-up Spitter keeps its windup; Story 5.8: a swelling Bloater keeps its swell (FR-A).
       if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL && z.state[id] !== ZOMBIE_STATE.SCREAM) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
     }

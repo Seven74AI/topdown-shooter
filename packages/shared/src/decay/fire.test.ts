@@ -13,7 +13,7 @@ import { downPlayer } from "../player/downed";
 import { addPlayer } from "../player/player";
 import { teamSpawnPoint } from "../player/spawn";
 import { endRun, skipWave, startBuild, startWave } from "../run/runStateMachine";
-import { killZombie, spawnZombie } from "../zombies/zombiePool";
+import { killZombie, spawnZombie, zombieTypeOf } from "../zombies/zombiePool";
 import { FLOW_UNITS_PER_M, rebuildFlowFieldNow } from "../zombies/flowField";
 import { ZOMBIE_TYPES, isWindupState, type ZombieTypeId } from "../zombies/zombieTypes";
 import { jitteredSpawn } from "../waves/waveDirector";
@@ -446,7 +446,8 @@ describe("Story 4.8 flow field: fire cells are very costly, not walls", () => {
       // Story 5.7: two batches — the 0.35 m types, then the Brutes. In one crowd a 1.0 m/s Brute shoves
       // a 0.7 m/s Crawler ahead of it (it takes 80 % of their overlap) and once pushed one into the
       // street_west fire (seed 12: 1 of 95); that is the crowd, not the pathing, which this checks.
-      const batches: (readonly ZombieTypeId[])[] = [ZOMBIE_TYPES.filter((t) => t !== "brute"), ["brute"]];
+      // Story 15.3: the Looters alone too: one more body per spawn in the crowd shoved a Spitter into it (seed 4: 1 of 189).
+      const batches: (readonly ZombieTypeId[])[] = [ZOMBIE_TYPES.filter((t) => t !== "brute" && t !== "looter"), ["looter"], ["brute"]];
       let spawnedCount = 0;
       for (const batch of batches) {
         const spawned: number[] = [];
@@ -468,7 +469,7 @@ describe("Story 4.8 flow field: fire cells are very costly, not walls", () => {
             zombieTicks++;
             if (isWindupState(z.state[id] as number)) reached.add(id); // Story 5.6: a Spitter "reaches" us when it winds up (in range, clear line)
             if (circleInFire(w.decay.fires, x, y, 0.35)) fireTicks++;
-            for (const p of w.players.values()) if (Math.hypot(p.x - x, p.y - y) <= 3 && !segmentHitsBuildings(w, x, y, p.x, p.y, 0)) reached.add(id);
+            for (const p of w.players.values()) if (Math.hypot(p.x - x, p.y - y) <= (w.balance.zombies.types[zombieTypeOf(z, id)]?.steal ? 3.6 : 3) && !segmentHitsBuildings(w, x, y, p.x, p.y, 0)) reached.add(id); // Story 15.3: a Looter has reached us where it stops, 3.5 m short
           }
           // Story 5.7: a zombie that reached us leaves (killed), so the crowd round the team never fills the 3 m
           // circle: with a 1.2 m Brute per spawn the bodies no longer fit, and late arrivals would stay outside it.

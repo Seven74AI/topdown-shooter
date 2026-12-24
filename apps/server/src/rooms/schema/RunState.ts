@@ -189,6 +189,8 @@ const castFields = {
   coming: t.uint8().default(0),
   types: t.uint32().default(0), // Story 15.2
   bodies: t.uint16().default(0),
+  looterLeft: t.uint8().default(0), // Story 15.3
+  looterBag: t.uint8().default(0),
 };
 export const CastState = schema(castFields, "CastState");
 export type CastState = SchemaType<typeof CastState>;

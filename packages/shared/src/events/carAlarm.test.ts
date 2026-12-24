@@ -4,6 +4,7 @@ import { setInput, type World } from "../core/world";
 import { setLoadout } from "../combat/loadout";
 import { spawnProjectile } from "../combat/projectilePool";
 import { bulletBlockT, segmentBoxEntryT } from "../combat/cover";
+import { startRun } from "../zombies/looter";
 import { spawnZombie } from "../zombies/zombiePool";
 import { ZOMBIE_STATE } from "../zombies/zombieTypes";
 import { requestLureFields } from "../zombies/flowField";
@@ -225,6 +226,22 @@ describe("Story 6.8 F5: the alarm pulls, it doesn't teleport or trap", () => {
     tickN(world, 5);
     expect(world.zombies.lureTicks[walker]).toBeGreaterThan(0);
     expect([world.zombies.lureTicks[sleeper], world.zombies.x[sleeper], world.zombies.y[sleeper]]).toEqual([0, 38, 21]);
+  });
+
+  it("Story 15.3: a Looter that runs isn't pulled, one that starts to run is let go; one that sneaks is pulled, like the Walker", () => {
+    const { world } = sounding();
+    const [walker, sneaks, runs] = (["walker", "looter", "looter"] as const).map((type) => spawnZombie(world, type, 38, 21, true)) as [number, number, number];
+    startRun(world, runs);
+    const z = world.zombies;
+    let pulled = 0;
+    for (let i = 0; i < 5; i++) {
+      tickN(world, 1);
+      pulled = Math.max(pulled, z.lureTicks[runs] as number);
+    }
+    expect([z.lureTicks[walker]! > 0, z.lureTicks[sneaks]! > 0, pulled]).toEqual([true, true, 0]);
+    startRun(world, sneaks);
+    tickN(world, 1);
+    expect(z.lureTicks[sneaks]).toBe(0);
   });
 
   it("the pull ends after 15 s: event.ended, every lure cleared, the fields idle", () => {

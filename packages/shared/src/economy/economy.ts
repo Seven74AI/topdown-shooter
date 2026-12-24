@@ -4,6 +4,7 @@ import type { MoneyReason, SimEvent } from "../core/simEvents";
 import { err, ok, type Result } from "../core/result";
 import { MAX_PLAYERS } from "../net/messages";
 import { zombieTypeOf } from "../zombies/zombiePool";
+import { BAG_SEATS, bagShare, bagTotal, clearBag, looterStats, stealOf, stole, thiefNear } from "../zombies/looter";
 import { countBossKilled, countWaveEnded } from "../meta/runRecord";
 import { difficultyOf } from "../meta/difficulty";
 import { countMilestoneEvent } from "../meta/milestoneRecord";
@@ -126,9 +127,34 @@ export function spendMoney(world: World, playerId: string, amount: number): Resu
  */
 export function levelKillPay(world: Readonly<World>, zombieId: number, amount: number): number {
   const m = difficultyOf(world.balance, world.run.difficulty).sizeMult;
-  if (m === 1 || zombieTypeOf(world.zombies, zombieId) === "brute") return amount;
+  if (m === 1 || zombieTypeOf(world.zombies, zombieId) === "brute" || stealOf(world, zombieId)) return amount; // Story 15.3: one Looter at every level
   const each = amount / m;
   return Math.floor((zombieId + 1) * each + 1e-9) - Math.floor(zombieId * each + 1e-9);
+}
+
+/** Story 15.3: pays `amount` for a kill, less what goes into `thief`'s bag (−1: no thief); returns that part. Nothing for a player who left. */
+function payOrBag(world: World, thief: number, playerId: string, amount: number, reason: MoneyReason): number {
+  const there = world.players.has(playerId) || world.heldPlayers.has(playerId);
+  const taken = thief >= 0 && there ? bagShare(world, thief, playerId, amount) : 0;
+  earn(world, playerId, amount - taken, reason);
+  return taken;
+}
+
+/** Story 15.3: a dead Looter's bag: each player gets back exactly what was theirs (a held one too); a leaver's part is gone. */
+function returnBag(world: World, id: number): void {
+  const z = world.zombies;
+  const total = bagTotal(world, id);
+  world.looter.left = 0;
+  world.looter.bag = 0;
+  if (total === 0) return;
+  looterStats.returned += total - (z.bagLost[id] as number);
+  looterStats.lost += z.bagLost[id] as number;
+  world.events.emit({ type: "looter.returned", zombieId: id, x: z.x[id] as number, y: z.y[id] as number, amount: total - (z.bagLost[id] as number) });
+  for (let k = id * BAG_SEATS; k < (id + 1) * BAG_SEATS; k++) {
+    const owner = z.bagOwner[k];
+    if (owner !== null && owner !== undefined) earn(world, owner, z.bagAmount[k] as number, "returned");
+  }
+  clearBag(world, id);
 }
 
 /**
@@ -137,20 +163,29 @@ export function levelKillPay(world: Readonly<World>, zombieId: number, amount: n
  * every other recorded damager gets `floor(reward × assistShare)`. Then the slot's damagers are
  * cleared. Call it the tick the kill happens or the next: the freed slot still holds the zombie's
  * type (slots are held ZOMBIE_SLOT_HOLD_TICKS before reuse). `creditId` null pays no one.
+ *
+ * Story 15.3: a dead Looter first gives its bag back, whoever killed it. Any other kill within a living Looter's reach pays
+ * into its bag while there is room, in the same order; one that died this tick takes nothing (it is no longer alive here).
  */
 export function payKill(world: World, zombieId: number, creditId: string | null, share: number): void {
+  const looter = stealOf(world, zombieId) !== undefined;
+  if (looter) returnBag(world, zombieId);
   if (creditId !== null) {
     const stats = world.balance.zombies.types[zombieTypeOf(world.zombies, zombieId)];
     const reward = stats?.reward ?? 0;
-    earn(world, creditId, levelKillPay(world, zombieId, Math.floor(reward * share)), "kill");
+    const x = world.zombies.x[zombieId] as number;
+    const y = world.zombies.y[zombieId] as number;
+    const thief = looter ? -1 : thiefNear(world, x, y);
+    let taken = payOrBag(world, thief, creditId, levelKillPay(world, zombieId, Math.floor(reward * share)), "kill");
     const assist = levelKillPay(world, zombieId, Math.floor(reward * world.balance.economy.assistShare));
     const e = world.economy;
     const n = e.damagerCount[zombieId] ?? 0;
     const base = zombieId * MAX_DAMAGERS;
     for (let k = 0; k < n; k++) {
       const id = e.damagers[base + k];
-      if (id !== null && id !== undefined && id !== creditId) earn(world, id, assist, "assist");
+      if (id !== null && id !== undefined && id !== creditId) taken += payOrBag(world, thief, id, assist, "assist");
     }
+    if (taken > 0) stole(world, thief, x, y, taken);
   }
   clearDamagers(world, zombieId);
 }

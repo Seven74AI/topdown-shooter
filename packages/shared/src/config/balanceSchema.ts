@@ -243,6 +243,29 @@ export const sleepSchema = z
 export type SleepStats = z.infer<typeof sleepSchema>;
 
 /**
+ * Story 15.3 (designer 2026-12-24): a Looter. It sneaks to `standOffM` from the nearest standing player and takes what the
+ * kills within `reachM` of it pay, up to `bagMax` dollars. It runs (`runMps`) when the bag is full, `runAfterS` after its
+ * first theft or with the wave's last ones, and is gone `goneS` later. `stealS` is only how long the picture lasts. It picks
+ * its next way out when the one it runs to is `nextWayOutM` away (walked), and closed in it looks again every `lookAgainS`.
+ */
+export const stealSchema = z
+  .object({
+    standOffM: z.number().positive().max(20),
+    reachM: z.number().positive().max(20),
+    bagMax: z.number().int().positive().max(255),
+    stealS: z.number().positive().max(5),
+    runAfterS: z.number().positive().max(60),
+    runMps: z.number().positive(),
+    goneS: z.number().positive().max(60),
+    nextWayOutM: z.number().positive().max(20),
+    lookAgainS: z.number().positive().max(5),
+  })
+  .strict()
+  .refine((s) => [s.stealS, s.runAfterS, s.goneS, s.lookAgainS].every(wholeTicks), "steal stealS, runAfterS, goneS and lookAgainS must be whole numbers of ticks")
+  .refine((s) => s.standOffM < s.reachM, "steal.standOffM must be under reachM (it would stand too far from the fight to take anything)");
+export type StealStats = z.infer<typeof stealSchema>;
+
+/**
  * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
  * in between) → it stops and warns for `windupS`, then every zombie within `radiusM` whose type `hearsScream` moves at the
  * Runner's `speedMps` for `boostS`; it stands `screamS` (the scream) + `recoverS` more, then walks on. `cooldownS` = scream
@@ -344,6 +367,8 @@ export const zombieTypeSchema = z
     shield: shieldSchema.optional(),
     /** Story 15.2: lies among the bodies until someone comes near (Sleepers); absent = never lies. */
     sleep: sleepSchema.optional(),
+    /** Story 15.3: takes the money of the kills near it and runs (Looters); absent = never. */
+    steal: stealSchema.optional(),
   })
   .strict();
 

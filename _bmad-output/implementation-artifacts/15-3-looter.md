@@ -1,6 +1,10 @@
+---
+baseline_commit: 306260c2
+---
+
 # Story 15.3: Looter
 
-Status: ready-for-dev
+Status: in-progress
 
 **Gate: 15.2 Sleeper is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 

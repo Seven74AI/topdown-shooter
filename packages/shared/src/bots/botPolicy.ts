@@ -11,7 +11,7 @@ import type { PlayerState, PlayerStatus } from "../player/player";
 import { MAX_PLAYERS } from "../net/messages";
 import { MUZZLE_OFFSET_M } from "../config/constants";
 import { zombieTypeOf } from "../zombies/zombiePool";
-import { isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
+import { isFleeingState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
 import { wayRoundShield } from "../zombies/shield";
 import { bulletLineClear } from "../combat/cover";
 import { segmentCircleT } from "../math/sweep";
@@ -855,7 +855,8 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     const zt = types[zombieTypeOf(zs, id)];
     if (zt?.shield) anyShield = true;
     // Story 14.3: a warning Screamer in range counts as the nearest (the scream must be stopped).
-    const rank = zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : d2;
+    // Story 15.3: so does a Looter that runs, for the player nearest to it (it has their money); nobody goes after it.
+    const rank = zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
     if (rank < shotD2 && d2 <= range2 && !(shieldCount > 0 && shieldInWay(world, p, zx, zy)) && (lobs || bulletLineClear(world, p.x, p.y, zx, zy))) {
       shotD2 = rank;
       out.shot.x = zx;

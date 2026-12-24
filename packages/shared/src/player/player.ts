@@ -1,4 +1,5 @@
 import type { World } from "../core/world";
+import { forgetBagShares } from "../zombies/looter";
 import { createLoadout, type Loadout } from "../combat/loadout";
 import { bossSlotOf, clearBossThreatSlot } from "../boss/target";
 import { claimFlameSlot, releaseFlameSlot } from "../combat/flame";
@@ -281,6 +282,7 @@ export function addPlayer(world: World, id: string, x: number, y: number, init: 
 export function removePlayer(world: World, id: string): void {
   clearBossThreatSlot(world, bossSlotOf(world, id)); // Story 6.5 (F7): a player who left has no threat (the target switches at once)
   releaseFlameSlot(world, id); // Story 5.4
+  forgetBagShares(world, id); // Story 15.3
   world.players.delete(id);
   world.heldPlayers.delete(id); // Story 8.1: a final leave while held
   world.godPlayers.delete(id); // Story 10.12 review M1: a later seat reusing this id is never invulnerable

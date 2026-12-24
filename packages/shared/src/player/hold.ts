@@ -1,4 +1,5 @@
 import type { World } from "../core/world";
+import { forgetBagShares } from "../zombies/looter";
 import type { PlayerState } from "./player";
 import { bossSlotOf, clearBossThreatSlot } from "../boss/target";
 import { claimFlameSlot, releaseFlameSlot } from "../combat/flame";
@@ -134,6 +135,7 @@ export function isHeld(world: Readonly<World>, id: string): boolean {
 export function releaseHeldPlayer(world: World, id: string): { player: PlayerState; buildIdx: number } | null {
   const h = world.heldPlayers.get(id);
   if (!h) return null;
+  forgetBagShares(world, id); // Story 15.3: out of the run: what a Looter has of theirs is lost
   world.heldPlayers.delete(id);
   world.godPlayers.delete(id); // Story 10.12 review M1: the seat is gone; a late joiner may get this id
   return { player: h.player, buildIdx: h.buildIdx }; // review H2: the remembered seat keeps its build-start index
