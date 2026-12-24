@@ -419,7 +419,7 @@ Page: claude.ai/artifact/YV2AT6dQGfRGNDq6pCgzbv (3 cities × 5 stages, the endin
 **RF-B** one roof type per block; **LP-A** a lamp about every 11 m on avenues / **LP-B** about every 6.5 m. The designer
 picked **RF-A + LP-A** (the recommendation, as built).
 
-### Living rooftops (picked 2026-12-24; Q1, Q2 still open)
+### Living rooftops (picked 2026-12-24; Q2 still open)
 
 Designer 2026-12-24: **"R3"** = animate what is on the roofs (fans, steam from vents) AND add chimneys with smoke.
 Page: claude.ai/artifact/RRvMsZLtyZfSmSZBkXJd94, version 1798111383-e6fb (source `docs/art/roofs/src/`). Idea: "the roofs
@@ -430,4 +430,5 @@ FN-B; steam **ST-A** / ST-B; Q1 random cities too, at most two chimneys (rec. ye
 **Picked** (designer 2026-12-24: "CHA CHC SMA FNA STA/STB (random number)"): **CH-A + CH-C** (both brick stacks; the steel
 pipe CH-B is out), **SM-A**, **FN-A**, and steam between ST-A and ST-B: a **random number of vents per roof**.
 Proposed reading, to confirm: CH-C (long) on the apartments, CH-A (short) on the diner, whose roof is smaller; 1 to 4
-steaming vents per roof, drawn from the run's seed so every player sees the same. Q1 and Q2 were not answered. Not built.
+steaming vents per roof, drawn from the run's seed so every player sees the same. **Q1 yes** ("Yes random city should get this too"): at most two
+chimneys per city. Q2 not answered yet. Not built.
