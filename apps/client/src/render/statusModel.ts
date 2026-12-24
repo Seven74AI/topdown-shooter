@@ -71,6 +71,8 @@ const IMPORTANCE_BY_TYPE: Readonly<Record<(typeof ZOMBIE_TYPES)[number], number>
   brute: 2,
   bloater: 2,
   spitter: 2,
+  screamer: 2,
+  riot: 2,
   runner: 1,
   walker: 0,
   crawler: 0,

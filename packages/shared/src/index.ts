@@ -165,7 +165,7 @@ export {
   type SimEventsFlushed,
 } from "./net/netEvents";
 export { movePlayers, updatePlayers } from "./player/movement";
-export { ZOMBIE_STATE, ZOMBIE_TYPES, isRushState, isSwellState, isWindupState, type ZombieTypeId } from "./zombies/zombieTypes";
+export { ZOMBIE_STATE, ZOMBIE_TYPES, isRushState, isScreamState, isSwellState, isWindupState, type ZombieTypeId } from "./zombies/zombieTypes";
 export { isZombieAlive, killZombie, spawnZombie, zombieTypeOf, type ZombiePool } from "./zombies/zombiePool";
 export { SPAWN_CLEAR_M, spawnInView, spawnRing, type ViewRect } from "./zombies/spawnRing";
 export { BRUTE_LOOKS, announceSpawn, bruteLookIndex } from "./zombies/brute"; // Story 5.7
@@ -185,6 +185,8 @@ export {
   updateGas,
   type BlastQueue,
 } from "./zombies/bloater"; // Story 5.8
+export { screamElapsedTicks, screamerStats, setScreamElapsedTicks } from "./zombies/screamer"; // Story 14.3
+export { shieldStats, shieldStops, wayRoundShield } from "./zombies/shield"; // Story 14.4
 export { createSpatialGrid, queryRadius, queryRect, rebuildGrid, type SpatialGrid } from "./core/spatialGrid";
 export {
   HORDE_BACKPRESSURE_BYTES,
@@ -234,6 +236,10 @@ export {
   wireState,
   BURNING_STATE_BIT,
   MAX_WIRE_ZOMBIE_STATE,
+  MAX_WIRE_ZOMBIE_TYPE,
+  boostedOfTypeState,
+  isScreamClockTypeState,
+  wireType,
   typeOfTypeState,
   writeHordeHeader,
   writeHordeRecord,

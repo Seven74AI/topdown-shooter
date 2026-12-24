@@ -15,6 +15,9 @@ import {
   burningOfTypeState,
   wireState,
   MAX_WIRE_ZOMBIE_STATE,
+  MAX_WIRE_ZOMBIE_TYPE,
+  boostedOfTypeState,
+  wireType,
   typeOfTypeState,
   writeHordeHeader,
   writeHordeRecord,
@@ -143,8 +146,23 @@ describe("horde frame format", () => {
       }
     }
     for (let v = 0; v < 8; v++) expect(stateOfTypeState(packTypeState(15 - v, v))).toBe(v);
+    expect(typeOfTypeState(packTypeState(15, 0))).toBe(7); // Story 14.3: bit 3 is not the type's
     expect(() => packTypeState(16, 0)).toThrow();
     expect(() => packTypeState(0, 16)).toThrow();
+  });
+
+  it("Story 14.3: bit 3 of the type nibble is 'sped up' (0 added bytes): every type fits in the 3 bits below it, beside every state and the burning bit", () => {
+    expect(ZOMBIE_TYPES.length - 1, "a ninth zombie type needs a wider horde record").toBeLessThanOrEqual(MAX_WIRE_ZOMBIE_TYPE);
+    for (let type = 0; type < ZOMBIE_TYPES.length; type++) {
+      for (const state of Object.values(ZOMBIE_STATE)) {
+        for (const burning of [false, true]) {
+          for (const boosted of [false, true]) {
+            const ts = packTypeState(wireType(type, boosted), wireState(state, burning));
+            expect([typeOfTypeState(ts), stateOfTypeState(ts), burningOfTypeState(ts), boostedOfTypeState(ts)]).toEqual([type, state, burning, boosted]);
+          }
+        }
+      }
+    }
   });
 
   it("Story 5.4: bit 3 of the state nibble is 'burning' (0 added bytes); every ZOMBIE_STATE stays ≤ 7", () => {

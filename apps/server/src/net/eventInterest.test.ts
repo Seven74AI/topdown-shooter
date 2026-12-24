@@ -31,6 +31,21 @@ describe("EventInterest (Story 3.6 review M2)", () => {
     expect(interest.eventsFor(world, 36, 25)).toBe(far); // one reused array, no allocation per client
   });
 
+  it("Story 14.4: a blocked shot is local; Story 14.3: a Screamer's warning and scream reach everyone", () => {
+    const { world, interest } = setup();
+    interest.prepare(
+      world,
+      [
+        { type: "zombie.shot_blocked", zombieId: 1, x: 2, y: 2, dirX: 1, dirY: 0, weapon: "smg", sourceId: "p0" },
+        { type: "screamer.warned", zombieId: 2, x: 2, y: 2 },
+        { type: "screamer.screamed", zombieId: 2, x: 2, y: 2, boosted: 3 },
+      ],
+      ctx,
+    );
+    expect(kinds(interest.eventsFor(world, 36, 24))).toEqual([NET_EVENT_KIND.SCREAMER_WARNED, NET_EVENT_KIND.SCREAMER_SCREAMED]);
+    expect(kinds(interest.eventsFor(world, 5, 5))).toContain(NET_EVENT_KIND.ZOMBIE_SHOT_BLOCKED);
+  });
+
   it("a shot whose flight ends inside the view is sent even if the turret is outside it", () => {
     const { world, interest } = setup();
     // The far view (36, 24) covers x ≥ 20 (view clamped to the map, + 4 m margin). A turret centred at

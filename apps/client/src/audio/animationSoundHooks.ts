@@ -18,12 +18,13 @@
  */
 import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { BRUTE_DUST_S, DEATH_S, goreBody, killKindOf, type GoreBody } from "../render/zombieAnimPlan";
+import { PLAN } from "../render/newZombiePlan";
 import { getSettings } from "../settings/settings";
 import { playSfxAt, type SfxName } from "./placeholderSfx";
 
 /** The attack cue of a zombie type (null: its attack sounds elsewhere, or it has none). */
 export function attackCueFor(type: ZombieTypeId | undefined): SfxName | null {
-  if (type === "walker") return "zombie_attack_walker";
+  if (type === "walker" || type === "screamer") return "zombie_attack_walker"; // Story 14.3: the Walker's until its own sounds are picked
   if (type === "runner") return "zombie_attack_runner";
   if (type === "crawler") return "zombie_attack_crawler";
   return null;
@@ -41,6 +42,11 @@ export function fallCueFor(type: ZombieTypeId | undefined): { cue: SfxName; land
       return { cue: "zombie_fall_spitter", landS: DEATH_S.spitter };
     case "brute":
       return { cue: "zombie_fall_brute", landS: BRUTE_DUST_S };
+    // Stories 14.3 / 14.4: borrowed until their own sounds are picked
+    case "screamer":
+      return { cue: "zombie_fall_walker", landS: DEATH_S.screamer };
+    case "riot":
+      return { cue: "zombie_fall_brute", landS: PLAN.riot.dustS };
     default:
       return null;
   }

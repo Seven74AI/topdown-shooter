@@ -7,6 +7,7 @@ import { DEG_TO_RAD, len, rotate } from "../math/vec";
 import { segmentCircleT } from "../math/sweep";
 import { isZombieAlive, knockedBy, rememberKnock, zombieTypeOf } from "../zombies/zombiePool";
 import { maxZombieRadius } from "../zombies/zombieTypes";
+import { blockShot, shieldStops } from "../zombies/shield";
 import { MIN_AIM_LEN, MUZZLE_OFFSET_M, TICK_DT_S, ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { viewTickOfInput, type PlayerInput } from "../net/input";
 import { applyKnockback, applyZombieDamage, knockbackShare, knockbacks } from "./damage";
@@ -351,6 +352,12 @@ function updateProjectiles(world: World, dtS: number): void {
     const shotId = pool.shotId[id] as number;
     for (let k = 0; k < hits; k++) {
       const zid = hitId[k] as number;
+      // Story 14.4: a shield stops the bullet where it stands: no damage, no knockback, nothing behind it is hit (pierce too).
+      if (shieldStops(world, zid, dx, dy, view ? view.facing : z.facing)) {
+        blockShot(world, zid, dx, dy, weapon, pool.owner[id] ?? null, building);
+        stoppedAt = hitT[k] as number;
+        break;
+      }
       recordProjectileHit(pool, id, zid);
       // Story 5.3 (F5): the first projectile of a shot to hit a zombie queues its knockback, once
       // per shot, along that projectile; applied after every projectile of this tick has swept, so

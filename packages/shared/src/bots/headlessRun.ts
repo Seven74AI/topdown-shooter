@@ -26,6 +26,8 @@ import type { PlayerInit } from "../player/player";
  */
 /** Story 5.7: the Brute's type index (the sims log its spawns and kills). */
 const BRUTE_TYPE = zombieTypeIndex("brute");
+const SCREAMER_TYPE = zombieTypeIndex("screamer"); // Story 14.3
+const RIOT_TYPE = zombieTypeIndex("riot"); // Story 14.4
 
 export interface HeadlessRunOptions {
   balance: Balance;
@@ -137,6 +139,8 @@ export interface HeadlessRunLog {
   brutes: { spawnedInWave: number[]; killed: number; killPay: number };
   /** Story 5.8 (liveness): Bloater swells and bursts per wave (index = wave − 1), chain links, players hit by blasts. */
   bloaters: { swellsInWave: number[]; burstsInWave: number[]; chains: number; playerHits: number };
+  /** Stories 14.3 / 14.4 (liveness), per wave (index = wave − 1): warnings, screams, bullets stopped by shields; Screamers and Riot zombies killed in the run. */
+  newTypes: { warningsInWave: number[]; screamsInWave: number[]; blocksInWave: number[]; screamersKilled: number; riotsKilled: number };
 }
 
 /** Story 7.12 (tests): the bot's move straight at the bag. */
@@ -203,6 +207,7 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
     waves: [],
     brutes: { spawnedInWave: [], killed: 0, killPay: 0 },
     bloaters: { swellsInWave: [], burstsInWave: [], chains: 0, playerHits: 0 },
+    newTypes: { warningsInWave: [], screamsInWave: [], blocksInWave: [], screamersKilled: 0, riotsKilled: 0 },
   };
   const perWave = (a: number[]): void => {
     const i = Math.max(0, world.waves.number - 1);
@@ -259,7 +264,18 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
         perWave(log.bloaters.burstsInWave);
         if (e.chain) log.bloaters.chains++;
         break;
+      case "screamer.warned":
+        perWave(log.newTypes.warningsInWave);
+        break;
+      case "screamer.screamed":
+        perWave(log.newTypes.screamsInWave);
+        break;
+      case "zombie.shot_blocked":
+        perWave(log.newTypes.blocksInWave);
+        break;
       case "zombie.killed": {
+        if (world.zombies.type[e.zombieId] === SCREAMER_TYPE) log.newTypes.screamersKilled++;
+        else if (world.zombies.type[e.zombieId] === RIOT_TYPE) log.newTypes.riotsKilled++;
         if (e.buildingId !== undefined) log.turretKills++;
         if (world.zombies.type[e.zombieId] === BRUTE_TYPE) {
           log.brutes.killed++;

@@ -778,6 +778,9 @@ export class NetSimHost implements SimHost {
       } else if (e.type === "consumable.used" || e.type === "melee.swung") {
         // Story 9.10c review L1: its age, so a woken tab's backlog plays no teammate's late throw nor restamps their saw rev.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
+      } else if (e.type === "screamer.warned" || e.type === "screamer.screamed" || e.type === "zombie.shot_blocked") {
+        // Stories 14.3 / 14.4: its age, so a woken tab's backlog shows no late cue or spark (the warning and the speed-up are state).
+        e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
       } else if (e.type === "bloater.burst" || e.type === "bloater.swell_started") {
         // Story 5.8: its age: BloaterFx back-dates a burst's cloud (and drops one older than gasS: no
         // ghost cloud after a woken tab), GameScene plays no burst sound for a stale one.
@@ -1056,7 +1059,7 @@ export class NetSimHost implements SimHost {
   private applyHorde(renderTick: number): void {
     if (Number.isNaN(renderTick)) return;
     this.horde.sample(renderTick, this.hordeSample);
-    mirrorZombies(this.hordeSample, this.world.zombies);
+    mirrorZombies(this.hordeSample, this.world);
     this.cosmetics.zombiesMoved();
   }
 

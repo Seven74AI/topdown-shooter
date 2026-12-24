@@ -31,12 +31,13 @@ const pic = <K extends string>(key: K, ext: number, pxPerR: number): NewZombiePi
 
 export const SCREAMER_PICS: readonly NewZombiePic<ScreamKey>[] = [
   ...(["strike", "inhale", "warn", "scream"] as const).map((k) => pic(k, 1.7, LIVE)),
-  ...(["sag", "heap"] as const).map((k) => pic(k, 1.7, DEAD)),
+  pic("sag", 1.7, DEAD),
+  pic("heap", 1.8, DEAD), // the plan's 1.7 clipped a pixel at the steward's hand
 ];
 export const RIOT_PICS: readonly NewZombiePic<RiotKey>[] = [
   pic("pull", 1.6, LIVE), // the plan's 1.5 clipped two pixels off the police baton's tip
   ...(["shove", "brace", "flinch"] as const).map((k) => pic(k, 1.5, LIVE)),
-  pic("kneel", 1.5, DEAD),
+  pic("kneel", 1.6, DEAD), // the same tip
   // the shield tips over ahead of him: the lying body is long
   ...(["tip", "fall", "down"] as const).map((k) => pic(k, 3.4, DEAD)),
 ];

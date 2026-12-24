@@ -85,6 +85,11 @@ const EVENTS: SimEvent[] = [
   { type: "building.upgraded", buildingId: 5, playerId: "p3", cost: 70, toType: "metal_barricade", x: 12.25, y: 7.5 },
   { type: "mine.exploded", buildingId: 9, x: 20.25, y: 11.75 },
   { type: "bear_trap.snapped", buildingId: 12, x: 8.5, y: 30.5 }, // Story 5.14
+  // Stories 14.3 / 14.4
+  { type: "screamer.warned", zombieId: 77, x: 12.5, y: 30.25 },
+  { type: "screamer.screamed", zombieId: 77, x: 12.5, y: 30.25, boosted: 150 },
+  { type: "zombie.shot_blocked", zombieId: 12, x: 4.35, y: 6, dirX: 0, dirY: -1, weapon: "smg", sourceId: "p1" },
+  { type: "zombie.shot_blocked", zombieId: 13, x: 4.35, y: 6, dirX: -1, dirY: 0, weapon: "smg", sourceId: null },
   { type: "building.sold", buildingId: 300, buildingType: "spike_trap", ownerId: "p2", rot: 1, refund: 125, x: 14.25, y: 3.5 }, // Story 5.20
   { type: "building.moved", buildingId: 301, buildingType: "wood_barricade", ownerId: "p3", gx: 95, gy: 63, rot: 3 }, // Story 5.22
   { type: "player.damaged", playerId: "p1", amount: 40, sourceZombieId: -2, tag: "explosion", sourcePlayerId: "p3" },

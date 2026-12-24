@@ -1,4 +1,4 @@
-import { HORDE_MAX_RECORDS, HORDE_MISSING_TICKS, zombieSlotOfNetId, type HordeSink } from "@topdown/shared";
+import { HORDE_MAX_RECORDS, HORDE_MISSING_TICKS, isScreamClockTypeState, zombieSlotOfNetId, type HordeSink } from "@topdown/shared";
 
 /**
  * Horde snapshots kept (Story 2.5: AC 3 asks for 3). Story 8.9 review M1: 16 (800 ms behind the
@@ -252,7 +252,8 @@ export class HordeBuffer implements HordeSink {
         const u = r > rA ? Math.min(1, Math.max(0, (renderTick - rA) / (r - rA))) : t;
         x = (a.x[j] as number) + (tx - (a.x[j] as number)) * u;
         y = (a.y[j] as number) + (ty - (a.y[j] as number)) * u;
-        if (u < 0.5) heading = a.heading[j] as number;
+        if (isScreamClockTypeState(b.typeState[k] as number)) heading = b.heading[k] as number; // Story 14.3: elapsed ticks go with B's state
+        else if (u < 0.5 && !isScreamClockTypeState(a.typeState[j] as number)) heading = a.heading[j] as number;
       }
       this.sampledAt[slot] = id;
       this.heldNetId[slot] = netId;

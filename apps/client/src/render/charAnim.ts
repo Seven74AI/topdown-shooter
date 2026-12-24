@@ -1,4 +1,5 @@
 import type { ZombieTypeId } from "@topdown/shared";
+import { PLAN } from "./newZombiePlan";
 import { fbm } from "./city/groundDamageArt";
 
 /**
@@ -31,6 +32,8 @@ export const SURV_SAW_ANIM: CharAnim = { ...SURV_ANIM, shake: 1.2 };
 const WALKER: CharAnim = { ...ZOMBIE, sway: 0.02 };
 const RUNNER: CharAnim = { ...ZOMBIE, rate: 0.9, breathe: 0.012, sway: 0 };
 const CRAWLER: CharAnim = { ...ZOMBIE, sway: 0.015 };
+/** Stories 14.3 / 14.4: the approved plan's breath; no weight shift (the shield points where it protects). */
+const NEW_ZOMBIE: CharAnim = { ...ZOMBIE, sway: 0 };
 const SPITTER: readonly CharAnim[] = [false, true].map((wu) => ({ ...ZOMBIE, glowBase: wu ? 0.9 : 0.6, glowSwing: wu ? 0.6 : 0.4, glowRate: wu ? 4 : 1.4, drip: [wu ? 0.85 : 1.15, 0] as const }));
 const BRUTE: readonly CharAnim[] = [false, true].map((wu) => ({ ...ZOMBIE, breathe: wu ? 0.035 : 0.022, rate: wu ? 1.2 : 0.3, sway: 0.02 }));
 const BLOATER: readonly CharAnim[] = [0, 1, 2, 3].map((st) => ({ ...ZOMBIE, breathe: 0.02 + st * 0.012, rate: 0.35 + st * 0.6, sway: 0.01, glowBase: 0.5 + st * 0.15, glowSwing: 0.3 + st * 0.2, glowRate: 1 + st * 1.5 }));
@@ -44,6 +47,9 @@ export function zombieAnim(type: ZombieTypeId, pose: number): CharAnim {
       return RUNNER;
     case "crawler":
       return CRAWLER;
+    case "screamer":
+    case "riot":
+      return NEW_ZOMBIE;
     case "spitter":
       return SPITTER[pose ? 1 : 0] as CharAnim;
     case "brute":
@@ -58,6 +64,7 @@ export function loopSeconds(type: ZombieTypeId, v: number): number {
   if (type === "walker") return 1.6 + v * 0.15;
   if (type === "runner") return 0.55;
   if (type === "crawler") return 1.9;
+  if (type === "screamer" || type === "riot") return PLAN[type].loopS;
   return 0;
 }
 

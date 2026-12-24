@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { ANIM_FRAMES } from "./city/zombieAnimFrames";
+import { isNewZombie } from "./city/newZombieFrames";
 import { DEATH_S, STRIKE, STRIKE_FRAME, ZC, deathAt, deathEndS, newSample, strikeAt, strikeEndS, type AnimSample } from "./zombieAnimPlan";
 
 /**
@@ -99,6 +100,10 @@ describe("Story 9.4: the strikes (AT-W, AT-R, AT-C, AT-P, AT-B)", () => {
     for (const type of ZOMBIE_TYPES) {
       if (type === "bloater") {
         expect(sample((s) => strikeAt(type, 0, s))).toBeNull(); // AT-X: the swell, kept as it is
+        continue;
+      }
+      if (isNewZombie(type)) {
+        expect(sample((s) => strikeAt(type, 0, s))).toBeNull(); // Stories 14.3 / 14.4: `newZombiePlan` (the claw, the shove)
         continue;
       }
       const T = STRIKE[type];
