@@ -8,6 +8,7 @@ import type { World } from "../core/world";
 import { relocateBodies } from "../decay/decaySystem";
 import { refreshBlackout } from "../decay/lightState";
 import { EVENT_NONE, type ScheduleEntry } from "../events/eventState";
+import { moveLootBagOut } from "../loot/lootBag";
 import type { MapBox } from "../map/districtMap";
 import type { PlayerState } from "../player/player";
 import { boxBlocked } from "../player/freeSpot";
@@ -33,7 +34,7 @@ import { endRadioDrop, updateRadioDrop } from "./radioDrop";
  *   `refreshBlackout`). Ammo truck: a level for everybody (`giveTruckLevels`). Radio: a supply drop (`radioDrop.ts`).
  * - Then it stands until its time is over: the truck to its wave's end, the radio to the next wave's, the Generator to
  *   the end of the wave it lights. It is a solid box like a parked car all that time: event spots avoid it (`nearObjective`),
- *   a stampede runs round it and the Behemoth has its 6 m beside it.
+ *   a stampede runs round it and it is gone before the Behemoth comes (`clearForBoss`).
  */
 
 /** Wave `wave` has no special event (scheduled, second, or forced) and is one the objective may come in. */
@@ -243,6 +244,7 @@ function updateSolid(world: World): void {
   newBoxes.length = 0;
   for (const b of world.obstacles.objective.solids) if ((added & (b.name === OBJECTIVE_BOX ? OBJECTIVE_SOLID.BODY : OBJECTIVE_SOLID.OPENS)) !== 0) newBoxes.push(b);
   relocateBodies(world, newBoxes);
+  moveLootBagOut(world, newBoxes);
 }
 
 const exit = { x: 0, y: 0 };
@@ -322,6 +324,7 @@ const bossComesIn = (world: Readonly<World>, wave: number): boolean => isBossWav
 function removeProp(world: World): void {
   const o = world.objective;
   if (o.state === OBJECTIVE_STATE.NONE) return;
+  o.wave = 0; // it had its turn: never put down a second time (a Radio's crate has its own wave)
   setState(world, OBJECTIVE_STATE.NONE);
   o.solid = 0;
   applyObjectiveSolids(world);

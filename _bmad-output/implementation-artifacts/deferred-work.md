@@ -170,3 +170,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 - **Behemoth fallback stops at a far spot and jitters** (owner: main session). When its 4 m body can't reach the target, the seeded fallback field has local minima: it stops at one (x 42, y 14.3, 27 m from the player) although a closer reachable spot exists, then steps in and out of a wall cell each tick (±0.065 m, facing flips). Repro: `npx tsx tools/sims/balancePass.ts --players 1 --seeds 8 --god` (clears 9, ends on the tick limit); `boss/behemoth.ts` `steerPoint` with `next < 0` while `frontFar`. A walking player breaks it.
 - **Wave 6 easier than wave 5 for bots** at every team size (owner: 10.9 playtest). Numbers and variants: `docs/balance/epic-10-balance-pass.md` §4.
+
+## Browsers run, WebKit red on 2026-12-21 (looked into 2026-12-24)
+
+- **Test race, not a game bug** (owner: main session). Run 50793809964, `shop: buy one item`: the smoke clicked the Shop chip as soon as the bot saw the build phase, but the slow WebKit page still drew "Wave 1 | Zombies 1" (its still shows it), so the click was lost and never repeated. Repro: delay the server → page WebSocket messages by 1.5 s (`page.routeWebSocket`) in Chromium: same failure. Fix in `tools/checks/browserSmoke.ts`: the Shop and first Ready clicks repeat until they land.

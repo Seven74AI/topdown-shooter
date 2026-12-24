@@ -1,0 +1,14 @@
+{
+ "note": {
+  "OG-A": "Measured in the fight: +2 dB over it near the start, +11 dB at the end (worst moment +0 dB).",
+  "OG-B": "Measured in the fight: +7 dB over it near the start, +10 dB at the end (worst moment +6 dB).",
+  "OG-D": "Measured in the fight: +7 dB over it near the start, +11 dB at the end (worst moment +6 dB).",
+  "OG-E": "Measured in the fight: +6 dB over it near the start, +11 dB at the end (worst moment +2 dB).",
+  "OD-B": "Measured in the fight: mostly clear, a loud moment can cover it (+8 dB, worst moment +3 dB).",
+  "OD-C": "Lasts 0.9 s. Measured in the fight: clear (+7 dB, worst moment +5 dB).",
+  "OD-D": "Lasts 0.9 s. Measured in the fight: clear (+8 dB, worst moment +4 dB).",
+  "OD-E": "Lasts 0.7 s. Measured in the fight: mostly clear, a loud moment can cover it (+4 dB, worst moment −1 dB).",
+  "OD-F": "Lasts 0.9 s. Measured in the fight: mostly clear, a loud moment can cover it (+5 dB, worst moment +2 dB).",
+  "OD-G": "Lasts 0.8 s. Measured in the fight: clear (+7 dB, worst moment +3 dB)."
+ }
+}
