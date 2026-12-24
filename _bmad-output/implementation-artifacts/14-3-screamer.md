@@ -69,42 +69,43 @@ Looks SC-A (the mourner) and SC-C (the steward), both in the game, picked by the
 ## Open
 
 - Designer: the proposed numbers, the sounds (warning, scream). Until then its hit uses the Walker's sounds and the warning is silent.
-- In the fog twist (7 m) a Screamer 7 to 10 m away warns and screams unseen: a rules question.
+- In the fog twist (7 m) a Screamer 7 to 10 m away warns and screams unseen: on purpose (designer 2026-12-24).
 - Not checked: a phone, a real online game in a browser (joining in a warning is covered by a unit test), frame rate, how it feels to play.
 
 ## Dev Agent Record
 
-### How much harder waves 4 to 8 get (2026-12-24)
+### How much harder it gets (2026-12-24, after the review)
 
-`npx tsx tools/sims/newZombies.ts --seeds 1-16` (about a minute): whole-run bots, 16 seeds per team, Normal, no god mode. Before = `85e3d051`. Bots never dodge and rarely call targets, so this shows the direction, not what people will feel.
+`npx tsx tools/sims/newZombies.ts --seeds 1-16` (whole-run bots, Normal, no god mode, about a minute). `--without screamer,riot` is the "neither" column, `--set zombies.types.screamer.maxAlive=1` tries another number. Bots never dodge and rarely call targets.
 
-| Players | Waves cleared, before | Screamers only | Riot zombies only | Both |
+| Players | Neither | Screamers only | Riot zombies only | Both |
 | --- | --- | --- | --- | --- |
-| 2 | 8.6 | 6.0 | 7.9 | 5.4 |
-| 4 | 9.1 | 8.0 | 9.2 | 8.0 |
+| 2 | 8.8 | 5.6 | 8.2 | 4.8 |
+| 4 | 9.0 | 8.0 | 9.1 | 8.0 |
 
-Per wave, before → after (averages over the runs that reached the wave):
+(Average waves cleared; about ±1 with 16 runs.)
 
-| Players | Wave | Runs that reached it | Runs lost in it | Length (s) | Downs | Damage taken |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2 | 4 | 16 → 16 | 1 → 4 | 35 → 32 | 0.3 → 0.7 | 74 → 111 |
-| 2 | 5 | 15 → 12 | 0 → 1 | 36 → 33 | 0.0 → 0.3 | 33 → 66 |
-| 2 | 6 | 15 → 11 | 0 → 4 | 39 → 40 | 0.1 → 0.8 | 31 → 142 |
-| 2 | 7 | 15 → 7 | 0 → 1 | 40 → 49 | 0.1 → 0.6 | 35 → 178 |
-| 2 | 8 | 15 → 6 | 0 → 3 | 44 → 39 | 0.1 → 1.3 | 58 → 194 |
-| 4 | 4 | 16 → 16 | 0 → 3 | 43 → 37 | 0.6 → 2.1 | 127 → 248 |
-| 4 | 5 | 16 → 13 | 0 → 0 | 43 → 43 | 0.1 → 0.1 | 18 → 76 |
-| 4 | 6 | 16 → 13 | 0 → 0 | 51 → 59 | 0.1 → 0.3 | 16 → 164 |
-| 4 | 7 | 16 → 13 | 0 → 0 | 54 → 65 | 0.0 → 0.5 | 34 → 171 |
-| 4 | 8 | 16 → 13 | 0 → 0 | 60 → 72 | 0.0 → 0.5 | 24 → 224 |
+Two bots, 48 runs each, about ±0.4:
 
-- Control: this code with `--without screamer,riot` gives the "before" numbers in waves 1 to 9, so the changes to the bots don't blur the comparison.
-- The step is wave 4, and it is the Screamer: 7 of 32 runs end there (before: 1). For two bots the Screamer costs far more waves than the Riot zombie does.
-- Bots let most screams through (4 players, wave 6: 5.1 warnings, 3.6 screams). If the playtest feels the same, first tries: 1 alive for small teams, or a shorter boost.
+| Change | Waves cleared |
+| --- | --- |
+| Neither type | 8.3 |
+| As it is | 5.8 |
+| Speed-up 3 s instead of 5 s | 6.4 |
+| 1 alive and speed-up 3 s | 6.5 |
+| 1 alive and speed-up 2 s | 6.6 |
+| 10 HP instead of 40 | 6.4 |
+| No speed-up at all | 7.0 |
+
+- The bots not flanking was not the cause: the drop is the same after that was fixed, and Riot zombies alone cost half a wave or less.
+- It is the Screamer, from wave 4 on. About half of its cost is the speed-up; the rest is a 40 HP body that bots don't shoot first.
+- No single number brings two bots back. Proposal if a playtest feels too hard: speed-up 3 s instead of 5 s.
 
 ### Tests
 
-- **Bug found by the slow tests and fixed (`zombieAi.ts`, pass 4):** a crowd at scream speed, squeezed between a player and a barricade, could be shoved 1.1 m in one tick, past the barricade's end and through its corner (`knockback.fuzz.test.ts` layout 16). Only the scream does it: from the recorded crowd, 338 bodies went through in 1,400 crowds with it, none without. A zombie whose way there goes through a wall now stays where it was, like a stuck body (not when it starts partly inside a wall: it must get out). 80 fuzz layouts pass (2 failed before). Test: `screamSqueeze.test.ts` (fails without the fix). The bot table came out the same after it.
+- **Bug found by the slow tests and fixed (`zombieAi.ts`, pass 4):** a crowd at scream speed, squeezed between a player and a barricade, could be shoved 1.1 m in one tick, past the barricade's end and through its corner (`knockback.fuzz.test.ts` layout 16). Only the scream does it: from the recorded crowd, 338 bodies went through in 1,400 crowds with it, none without. A zombie whose way there goes through a wall now stays where it was, like a stuck body (not when it starts partly inside a wall: it must get out). 80 fuzz layouts pass (2 failed before). Test: `screamSqueeze.test.ts` (fails without the fix). 
 - The asset feedback page put the two new zombies under "Other art": they now have their names there (`feedback/catalog.ts`).
-- Re-pinned: `carCorner.test.ts` digest 1922521737 → 4267842997 → 970627947. Only the balance version string (and first the two extra places in the per-type counts) changed; checked by putting the old string back.
+- Re-pinned: `carCorner.test.ts` digest 1922521737 → 4267842997 → 970627947 → 2543514053 (on top of Story 14.5). Only the balance version string (and first the two extra places in the per-type counts) changed; checked by putting the old string back.
 - Test results: see `14-4-riot-zombie.md`.
+- Agreed (designer 2026-12-24): in the Fog twist it keeps its 10 m too: it may warn and scream unseen, on purpose.
+- Review of 2026-12-24 (2 high, 6 low, all closed): table in `14-4-riot-zombie.md` › Senior Developer Review (AI).

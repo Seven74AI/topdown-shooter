@@ -36,7 +36,7 @@ import { consumableIndex, consumableStats, molotovConeAt } from "../economy/cons
  * 2d. (Story 14.4) with a gun, the nearest zombie holds a shield toward me within `flankWithinM`: circle it at `flankDistM`
  *    (before rule 2: backing off never gets past a shield); after
  *    `heldS` of that without getting past it: to open ground first (`heldByShield`), before any event errand;
- * 2e. (Story 14.4) only the wave's last are left, a shield bearer among them, and the nearest is out of my range (or holds its
+ * 2f. (Story 14.4) only the wave's last are left, a shield bearer among them, and the nearest is out of my range (or holds its
  *    shield toward me too far off to circle): go round
  *    the walls to it (before rule 3: a team that walks at its centre through a wall never helps the one they hold);
  * 3. farther than `regroupDistM` from the centre of the alive team: move toward it;
@@ -355,7 +355,7 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
     return;
   }
 
-  // 2e. Story 14.4: the last ones, shield bearers among them, hold someone else out of my range: go to them round the walls.
+  // 2f. Story 14.4: the last ones, shield bearers among them, hold someone else out of my range: go to them round the walls.
   if (z && z.withShields === true && (view.huntStepX !== 0 || view.huntStepY !== 0)) {
     moveToward(out, view.huntStepX, view.huntStepY);
     return;

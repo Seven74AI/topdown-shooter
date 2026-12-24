@@ -185,6 +185,11 @@ export function place(group: string, name: string): Place | null {
     if (/^event_dust/.test(name)) return { section: "events", slug: "stampede_dust", title: "Stampede dust" };
     return { section: "ui", slug: "event_markers", title: "Event markers (arrows, pins, rings)" };
   }
+  if (group === "objective_fx") return { section: "events", slug: "objective_fx", title: "Side objectives: effects" };
+  if ((m = /^objective_(gn|at|rd)([a-z])$/.exec(group))) {
+    const kind = { gn: "Generator", at: "Ammo truck", rd: "Radio" }[m[1] as "gn" | "at" | "rd"];
+    return { section: "events", slug: `objective_${m[1]}${m[2]}`, title: `Side objective: ${kind} ${(m[2] as string).toUpperCase()}` };
+  }
   // --- UI
   if (group === "atlas_ping") return { section: "ui", slug: "ping", title: "Ping markers" };
   if (group === "hud_h1_plates") {
