@@ -430,3 +430,7 @@ Designer: "A, AB, AB. Maybe try new idea for GN." Generator: **GN-A** light towe
 Generator, same day, after seeing GN-C, GN-D and GN-E: "GnE". The Generator is **GN-E** only (transformer vault under the road); it replaces GN-A. Drawing: `docs/art/14-5/src/generators.ts`.
 
 Action plan of the five props (`docs/art/14-5/plan.html`), same day: "Ok B". All proposals J1-J14, G1, T1-T4, R1 and R3 are accepted as written. R2 = "move": RD-B's four lamps stand around the place where the crate lands, not around the radio.
+
+## Screamer in the Fog twist (2026-12-24)
+
+Fog shows 7 m, the Screamer starts its warning at 10 m. Designer: "B" = keep 10 m in fog: it may warn and scream unseen, on purpose. Reviewers: not a bug.
