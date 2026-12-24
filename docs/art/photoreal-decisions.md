@@ -426,3 +426,5 @@ Designer: "SCA SCC, RZA RZC". Screamer: SC-A the mourner and SC-C the steward. R
 ## Story 14.5 side objective props (2026-12-24)
 
 Designer: "A, AB, AB. Maybe try new idea for GN." Generator: **GN-A** light tower for now, new ideas (GN-C and later) to be shown before the build. Ammo truck: **AT-A and AT-B**, one of the two at random. Radio: **RD-A and RD-B**, one of the two at random. Drawings: `docs/art/14-5/src/takes.ts`. The 4 m ring and "progress pauses when everyone leaves" were proposed in the same message and not commented on: treated as accepted, told to the designer.
+
+Generator, same day, after seeing GN-C, GN-D and GN-E: "GnE". The Generator is **GN-E** only (transformer vault under the road); it replaces GN-A. Drawing: `docs/art/14-5/src/generators.ts`.
