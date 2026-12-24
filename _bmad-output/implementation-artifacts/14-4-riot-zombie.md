@@ -96,8 +96,8 @@ After: 70 of 70 god-mode runs end (seeds 1 to 35, 2 and 4 bots), at most 793 blo
 
 How much harder the waves get, and the re-pinned digest: see `14-3-screamer.md`.
 
-- Final tree (Stories 14.5 and 14.6 merged): slow project 1,027 of 1,028 passed; the one failure (`smartTurretRunSim`, next line but one) was only its seed and passes now. No game code changed after that run. `eventsRunSim` seed 6 and `eventRunSim` seed 2, which stalled, pass.
-- `gate:fast` green: unit 6,471 passed, 62 skipped; typecheck, lint, `release:check`.
+- Final tree (`f5cf4530`, with Stories 14.5 and 14.6, turret art and sounds): slow project 1,028 of 1,028 passed, `eventsRunSim` seed 6 and `eventRunSim` seed 2 included (they stalled before).
+- `gate:fast` green on it: unit 6,536 passed, 62 skipped; typecheck, lint, `release:check`.
 - Seeds moved, assertions unchanged, because the bots play those runs differently now: `smartTurretRunSim` 4 → 9 (a Smart turret chose a warning Screamer 48 times over seeds 1 to 16, 44 before).
 - Re-pinned: `turretGolden` (one blocked bullet became a hit: the 0.42 m body; at 0.35 m the old numbers come back); `carCorner` digest (only `balance.version`).
 - Whole god-mode runs, 2 bots, 120 seeds, before Story 14.6: side objectives finish as often as before (72 of 81, before 68 of 82), but the truck (30 s hold) 3 of 9 times, before 6 of 11: too few to call, worth watching.
