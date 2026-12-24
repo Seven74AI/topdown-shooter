@@ -1,6 +1,6 @@
 # Story 9.24: Living rooftops
 
-Status: review
+Status: done
 
 <!-- Written 2026-12-24 with gds-create-story from the real code and the designer's picks (docs/art/photoreal-decisions.md
      › Living rooftops). Client art only: no sim, net or protocol change. Mostly visual: light review (one checker). -->
@@ -188,3 +188,7 @@ and 6 nits, no high or medium. Findings as relayed by the main session, with wha
    drawn between 0 and 0.05 (checked in Chromium, city 22273, stage 3). The smoke and steam stay above.
 6. **AC 5 and AC 6 amended** above.
 7. **Perf doc:** the p95 round over the limit is recorded as a miss, and a decisive five-build comparison was added.
+
+**Merge (main session, 2026-12-24).** Narrow re-review of the fix commits: APPROVE (its one low, the missing perf table, is
+fixed in 69d901db; no code changed after it). The one p95 round over AC 11's limit is accepted: 1 of 8 rounds, and the later
+five-build comparison shows no slowdown. PR #85 merged as b0da8fe9.
