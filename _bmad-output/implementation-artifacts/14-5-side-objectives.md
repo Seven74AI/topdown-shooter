@@ -1,6 +1,6 @@
 # Story 14.5: Side objectives (the rules)
 
-Status: review
+Status: done (merged 2026-12-24, PR #86)
 
 ## Story
 

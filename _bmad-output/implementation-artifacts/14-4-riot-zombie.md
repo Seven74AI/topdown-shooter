@@ -1,6 +1,6 @@
 # Story 14.4: Riot zombie
 
-Status: review
+Status: done (merged 2026-12-24, PR #86)
 
 ## Story
 

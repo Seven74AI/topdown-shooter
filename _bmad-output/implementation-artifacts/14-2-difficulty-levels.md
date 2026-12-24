@@ -1,6 +1,6 @@
 # Story 14.2: Difficulty levels
 
-Status: review
+Status: done (merged 2026-12-24, PR #86)
 
 ## Story
 

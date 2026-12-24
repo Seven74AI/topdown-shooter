@@ -1,6 +1,6 @@
 # Story 14.6: Smart turret
 
-Status: review
+Status: done (merged 2026-12-24, PR #86)
 
 The rules are built (this file); the art is a separate session, its look is the designer's pick.
 
