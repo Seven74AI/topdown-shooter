@@ -118,6 +118,59 @@ describe("bot policy (Story 2.10)", () => {
     expect(out.seq).toBe(2);
   });
 
+  it("Story 14.3: a warning Screamer in range is shot before a nearer zombie", () => {
+    const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+    addPlayer(world, "p0", 10, 10);
+    const view = createBotView();
+    const out: PlayerInput = { ...NEUTRAL_INPUT };
+    spawnZombie(world, "walker", 10, 13);
+    const s = spawnZombie(world, "screamer", 15, 10);
+    for (const [state, x, y] of [[ZOMBIE_STATE.CHASE, 0, 1], [ZOMBIE_STATE.WINDUP, 1, 0]] as const) {
+      world.zombies.state[s] = state;
+      botViewFromWorld(world, "p0", view);
+      botInput(view, cfg, 1, out);
+      expect([Math.round(out.aimX), Math.round(out.aimY), out.fire]).toEqual([x, y, true]);
+    }
+  });
+
+  it("Story 14.4: with a gun a bot doesn't shoot at a shield held toward it, circles its bearer and kills it alone; an axe just swings", () => {
+    const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+    const p = addPlayer(world, "p0", 24, 16);
+    p.hp = 1e9;
+    const id = spawnZombie(world, "riot", 28, 16);
+    const view = createBotView();
+    const out: PlayerInput = { ...NEUTRAL_INPUT };
+    botViewFromWorld(world, "p0", view);
+    expect(view.shotZombie).toBeNull();
+    expect(view.zombie.flankSide).not.toBe(0);
+    botInput(view, cfg, 1, out);
+    expect(out.fire).toBe(false);
+    expect(Math.abs(out.moveY)).toBeGreaterThan(0.5); // sideways round it
+    const log = { hits: 0, blocks: 0 };
+    world.events.subscribe((e) => {
+      if (e.type === "zombie.hit") log.hits++;
+      if (e.type === "zombie.shot_blocked") log.blocks++;
+    });
+    for (let t = 2; t < ticksOf(60) && world.zombies.aliveCount > 0; t++) {
+      botViewFromWorld(world, "p0", view);
+      botInput(view, cfg, t, out);
+      setInput(world, "p0", out);
+      step(world, TICK_DT_S);
+    }
+    (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[riot vs 1 bot, Pistol] ${(world.tick / 20).toFixed(1)} s, ${log.hits} hits, ${log.blocks} blocked, left alive ${world.zombies.aliveCount}`);
+    expect(world.zombies.aliveCount).toBe(0);
+    expect(log.hits).toBeGreaterThan(log.blocks);
+
+    const melee = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+    const q = addPlayer(melee, "p0", 24, 16);
+    setLoadout(balance, q.loadout, ["fire_axe", null]);
+    spawnZombie(melee, "riot", 25.5, 16);
+    botViewFromWorld(melee, "p0", view);
+    expect(view.shotZombie).not.toBeNull();
+    expect(view.zombie.flankSide).toBe(0);
+    expect(id).toBeGreaterThanOrEqual(0);
+  });
+
   it("holds fire at a zombie behind a barricade and strafes to open a line; fires at a clear one instead", () => {
     const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
     addPlayer(world, "p0", 10, 10);

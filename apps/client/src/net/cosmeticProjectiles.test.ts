@@ -57,6 +57,19 @@ describe("CosmeticProjectiles (Story 2.7)", () => {
     expect(world.projectiles.x[0]).toBeLessThan(17);
   });
 
+  it("Story 14.4: stops at a shield held toward it, reports no hit and touches nothing behind it", () => {
+    for (const [facing, hits] of [[Math.PI, 0], [0, 2]] as const) {
+      const { world, c, seen } = setup();
+      const r = spawnZombie(world, "riot", 14, 16);
+      world.zombies.facing[r] = facing;
+      spawnZombie(world, "walker", 15, 16);
+      c.spawn("p0", "hunting_rifle", 10, 16, 1, 0);
+      fly(c, hits === 0 ? 30 : 8);
+      expect(seen).toHaveLength(hits);
+      if (hits === 0) expect(world.projectiles.aliveCount).toBe(0);
+    }
+  });
+
   it("is freed at its range and draws without lerp (prevX = x)", () => {
     const { world, c } = setup();
     const id = c.spawn("p0", "pistol", 10, 16, 1, 0);

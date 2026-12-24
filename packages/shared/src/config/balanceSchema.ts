@@ -221,6 +221,37 @@ export const blastsSchema = z
   })
   .strict();
 
+/**
+ * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
+ * in between) → it stops and warns for `windupS`, then every zombie within `radiusM` whose type `hearsScream` moves at the
+ * Runner's `speedMps` for `boostS`; it stands `screamS` (the scream) + `recoverS` more, then walks on. `cooldownS` = scream
+ * to scream (the next warning starts `windupS` earlier).
+ */
+export const screamSchema = z
+  .object({
+    nearM: z.number().positive().max(20),
+    windupS: z.number().positive().max(5),
+    radiusM: z.number().positive().max(40),
+    boostS: z.number().positive().max(30),
+    screamS: z.number().positive().max(5),
+    recoverS: z.number().min(0).max(5),
+    cooldownS: z.number().positive().max(60),
+  })
+  .strict()
+  .refine((s) => [s.windupS, s.boostS, s.screamS, s.recoverS, s.cooldownS].every(wholeTicks), "scream windupS, boostS, screamS, recoverS and cooldownS must be whole numbers of ticks")
+  .refine((s) => s.cooldownS > s.screamS + s.recoverS + s.windupS, "scream cooldownS (scream to scream) must be longer than screamS + recoverS + windupS");
+
+/**
+ * Story 14.4 (designer 2026-12-23): a shield that stops bullets coming from the front `arcDeg` (centred on the zombie's
+ * facing, which turns toward its way at `turnDegPerS`: slow enough to be flanked).
+ */
+export const shieldSchema = z
+  .object({
+    arcDeg: z.number().min(10).max(350),
+    turnDegPerS: z.number().positive().max(720),
+  })
+  .strict();
+
 export const zombieTypeSchema = z
   .object({
     hp: z.number().positive(),
@@ -281,6 +312,14 @@ export const zombieTypeSchema = z
     wideBody: z.boolean().default(false),
     /** Story 5.8: bursts on contact (after a swell) and on death (Bloaters); absent = never explodes. */
     explodes: explodesSchema.optional(),
+    /** Stories 14.3 / 14.4: at most this many of the type alive; the rest of the wave's share waits in the queue. 0 = no cap. */
+    maxAlive: z.number().int().min(0).max(255).default(0),
+    /** Story 14.3: warns, then speeds up the zombies round it (Screamers); absent = never screams. */
+    scream: screamSchema.optional(),
+    /** Story 14.3: a scream speeds this type up. */
+    hearsScream: z.boolean().default(false),
+    /** Story 14.4: a shield that stops bullets from the front (Riot zombies); absent = none. */
+    shield: shieldSchema.optional(),
   })
   .strict();
 
@@ -778,6 +817,12 @@ export const botsSchema = z
     laneMarginM: z.number().min(0).max(8).default(1),
     /** Story 6.8: rule 2c's strafe changes side every this many input seqs (64 = 3.2 s at 20 Hz). */
     strafeFlipSeqs: z.number().int().min(1).max(10_000).default(64),
+    /** Story 14.4: with a gun, a bot circles a shield held toward it when its bearer is this near (m; 0 = never)… */
+    flankWithinM: z.number().min(0).max(20).default(6),
+    /** … at this distance (centre to centre) … */
+    flankDistM: z.number().positive().max(6).default(1.4),
+    /** … until it stands this many degrees past the edge of the shield's arc. */
+    flankMarginDeg: z.number().min(0).max(180).default(30),
   })
   .strict();
 
@@ -1724,6 +1769,8 @@ export type WeaponStats = z.output<typeof weaponSchema>;
 export type ZombieTypeStats = z.output<typeof zombieTypeSchema>;
 export type SpitStats = z.output<typeof spitSchema>;
 export type ExplodesStats = z.output<typeof explodesSchema>;
+export type ScreamStats = z.output<typeof screamSchema>;
+export type ShieldStats = z.output<typeof shieldSchema>;
 export type BuildingTypeStats = z.output<typeof buildingTypeSchema>;
 export type TurretStats = z.output<typeof turretSchema>;
 export type TrapStats = z.output<typeof trapSchema>;

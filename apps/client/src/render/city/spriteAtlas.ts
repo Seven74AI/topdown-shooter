@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
+import { ART_TYPES, type ArtType } from "../artTypes";
 import { frameName, packAtlas, variantLetter, type FrameSpec, type PlacedFrame } from "./atlasLayout";
 import { CAR_COLORS } from "./dressing";
 import { addGeneratedTexture, releaseCanvas } from "./canvasTexture";
@@ -26,12 +26,12 @@ export const ATLAS_FX = "atlas_fx";
 /** Collision radius in frame px (characters are drawn in radius units, so the frame fits every balance radius). */
 export const CHAR_R_PX = 34;
 /** Walker/runner/crawler variants (clothes); the survivor has one. */
-export const ZOMBIE_VARIANTS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 }; // Story 5.7: BR1–BR5; Story 5.8: BL1–BL5
+export const ZOMBIE_VARIANTS: Readonly<Record<ArtType, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 }; // Story 5.7: BR1–BR5; Story 5.8: BL1–BL5
 
 /** Frame names per zombie type (built once: views never build strings per frame). */
-export const ZOMBIE_FRAMES: Readonly<Record<ZombieTypeId, readonly string[]>> = Object.fromEntries(
-  ZOMBIE_TYPES.map((t) => [t, Array.from({ length: ZOMBIE_VARIANTS[t] }, (_, i) => frameName("zombie", t, variantLetter(i)))]),
-) as unknown as Record<ZombieTypeId, readonly string[]>;
+export const ZOMBIE_FRAMES: Readonly<Record<ArtType, readonly string[]>> = Object.fromEntries(
+  ART_TYPES.map((t) => [t, Array.from({ length: ZOMBIE_VARIANTS[t] }, (_, i) => frameName("zombie", t, variantLetter(i)))]),
+) as unknown as Record<ArtType, readonly string[]>;
 export const SURVIVOR_FRAME = frameName("survivor", "body", "a");
 /** Story 5.6: the Spitter's windup pose (rearing back, mouth blazing), one per clothes variant. */
 export const SPITTER_WINDUP_FRAMES: readonly string[] = Array.from({ length: ZOMBIE_VARIANTS.spitter }, (_, i) => `${frameName("zombie", "spitter", "windup")}_${variantLetter(i)}`);
@@ -174,7 +174,7 @@ export interface AtlasCanvas {
 /** The frame specs of each atlas (pure: tests check names and sizes). */
 export function characterSpecs(): FrameSpec[] {
   const out: FrameSpec[] = [];
-  for (const t of ZOMBIE_TYPES) {
+  for (const t of ART_TYPES) {
     const side = Math.ceil(2 * CHAR_EXTENT_R[t] * CHAR_R_PX);
     for (const name of ZOMBIE_FRAMES[t]) out.push({ name, w: side, h: side });
   }
@@ -236,8 +236,8 @@ function build(specs: FrameSpec[], draw: DrawFrame): AtlasCanvas {
   return a;
 }
 
-function zombieOf(name: string): { type: ZombieTypeId; variant: number } | null {
-  for (const t of ZOMBIE_TYPES) {
+function zombieOf(name: string): { type: ArtType; variant: number } | null {
+  for (const t of ART_TYPES) {
     const i = ZOMBIE_FRAMES[t].indexOf(name);
     if (i >= 0) return { type: t, variant: i };
   }

@@ -9,7 +9,7 @@
  * atlas names (`zombie_spitter_windup_a`, `survivorgun_shotgun_a` …) on their sheet; a primary frame's layers add
  * `_glow`, `_sheen<k>`, `_vein<k>`.
  */
-import type { ZombieTypeId } from "@topdown/shared";
+import type { ArtType } from "../artTypes";
 import { frameName, variantLetter, type FrameSpec } from "./atlasLayout";
 import { drawBloater } from "./bloaterArt";
 import { VEIN_STEPS, prepareBloaterFx, type BloaterFxData } from "./charBloaterFx";
@@ -36,10 +36,10 @@ export const LOOP_FRAMES = 10;
 /** The loop types (the new commonz designs). */
 export const LOOP_TYPES = ["walker", "runner", "crawler"] as const;
 export type LoopType = (typeof LOOP_TYPES)[number];
-export const isLoopType = (t: ZombieTypeId): t is LoopType => t === "walker" || t === "runner" || t === "crawler";
+export const isLoopType = (t: ArtType): t is LoopType => t === "walker" || t === "runner" || t === "crawler";
 
 /** Variants per zombie type (`spriteAtlas.ts › ZOMBIE_VARIANTS`). */
-const VARIANTS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
+const VARIANTS: Readonly<Record<ArtType, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
 const SWELL_STAGES = 3;
 
 export type G = CanvasRenderingContext2D;
@@ -65,7 +65,7 @@ export interface CharArt {
 export const artSide = (a: Pick<CharArt, "extent" | "pxPerR">): number => Math.ceil(2 * a.extent * (a.pxPerR ?? CHAR_PX_PER_R));
 
 export const walkFrame = (type: LoopType, v: number, k: number): string => `${frameName("zombie", type, variantLetter(v))}_w${k}`;
-export const sheetOf = (type: ZombieTypeId, v: number): string => `chars_${type}_${variantLetter(v)}`;
+export const sheetOf = (type: ArtType, v: number): string => `chars_${type}_${variantLetter(v)}`;
 /** A Bloater look's vein pictures live on their own sheet (the biggest part: a landing re-uploads less). */
 export const veinSheetOf = (v: number): string => `chars_bloaterveins_${variantLetter(v)}`;
 const GUN_SHEETS = new Map<string, string>();
@@ -143,7 +143,7 @@ function build(): CharArt[] {
   // Story 9.4: the attack and death pictures of every look, last (a strike or a fall shows only once its picture is
   // in: `charReady`); each look's on its own sheet. The seed is the look's own (its walk / plain row): the relit noise
   // matches the picture it animates.
-  const lookSeed: Readonly<Record<ZombieTypeId, (v: number) => number>> = { walker: (v) => rowSeed(ROW.walker + v), runner: (v) => rowSeed(ROW.runner + v), crawler: (v) => rowSeed(ROW.crawler + v), spitter: (v) => rowSeed(ROW.spitter + v * 2), brute: (v) => rowSeed(ROW.brute + v * 2), bloater: (v) => rowSeed(ROW.bloater + v * 4) };
+  const lookSeed: Readonly<Record<ArtType, (v: number) => number>> = { walker: (v) => rowSeed(ROW.walker + v), runner: (v) => rowSeed(ROW.runner + v), crawler: (v) => rowSeed(ROW.crawler + v), spitter: (v) => rowSeed(ROW.spitter + v * 2), brute: (v) => rowSeed(ROW.brute + v * 2), bloater: (v) => rowSeed(ROW.bloater + v * 4) };
   for (const type of ["walker", "runner", "crawler", "spitter", "brute", "bloater"] as const) {
     for (let v = 0; v < VARIANTS[type]; v++) {
       for (const f of ANIM_FRAMES[type]) {

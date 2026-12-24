@@ -4,7 +4,7 @@ import { BRUTE_WINDUP_FRAMES, characterSpecs, downtownSpecs, fxSpecs, ZOMBIE_FRA
 import { buildingsAtlasSpecs } from "./buildingsAtlas";
 import { fireFxSpecs } from "./fireFxAtlas";
 import { blastFxSpecs } from "./blastFxAtlas";
-import { ZOMBIE_TYPES } from "@topdown/shared";
+import { ART_TYPES } from "../artTypes";
 
 describe("atlas frame names (category_name_variant)", () => {
   it("accepts snake-case names with three or more parts", () => {
@@ -42,7 +42,7 @@ describe("placeholder atlases follow the final layout", () => {
   });
   it("every zombie type has its own frames (distinct silhouettes), plus the survivor", () => {
     const names = sets.characters.map((s) => s.name);
-    for (const t of ZOMBIE_TYPES) {
+    for (const t of ART_TYPES) {
       expect(ZOMBIE_FRAMES[t].length).toBeGreaterThan(0);
       for (const f of ZOMBIE_FRAMES[t]) expect(f.startsWith(`zombie_${t}_`)).toBe(true);
       for (const f of ZOMBIE_FRAMES[t]) expect(names).toContain(f);

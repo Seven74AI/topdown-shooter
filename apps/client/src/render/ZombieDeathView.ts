@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
+import { ART_TYPES, type ArtType } from "./artTypes";
 import { charReady, needSheet } from "./city/charactersAtlas";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { ANIM_FRAMES, animFrame, animSheetFor } from "./city/zombieAnimFrames";
@@ -63,7 +63,7 @@ const BLAST_SLACK_M = 0.7;
 
 /** What the dying zombie looked like the frame it died (`ZombieView.killed` fills it). */
 export interface DeathStart {
-  type: ZombieTypeId;
+  type: ArtType;
   variant: number;
   x: number;
   y: number;
@@ -88,19 +88,19 @@ export interface DeathStart {
 }
 
 /** Each look's attack / death frame names (built once: no string per frame). */
-const FRAMES: readonly (readonly (readonly string[])[])[] = ZOMBIE_TYPES.map((t) => {
+const FRAMES: readonly (readonly (readonly string[])[])[] = ART_TYPES.map((t) => {
   const looks = t === "walker" ? 4 : t === "brute" || t === "bloater" ? 5 : 2;
   return Array.from({ length: looks }, (_, v) => ANIM_FRAMES[t].map((f) => animFrame(t, v, f.key)));
 });
 /** Each picture's sheet (the look's attack / death sheet, or its gore sheet). */
-const SHEETS: readonly (readonly (readonly string[])[])[] = ZOMBIE_TYPES.map((t, ti) => (FRAMES[ti] as readonly (readonly string[])[]).map((_, v) => ANIM_FRAMES[t].map((f) => animSheetFor(t, v, f.key))));
+const SHEETS: readonly (readonly (readonly string[])[])[] = ART_TYPES.map((t, ti) => (FRAMES[ti] as readonly (readonly string[])[]).map((_, v) => ANIM_FRAMES[t].map((f) => animSheetFor(t, v, f.key))));
 /** Each look's distinct sheets (built once). */
 const LOOK_SHEETS: readonly (readonly (readonly string[])[])[] = SHEETS.map((looks) => looks.map((l) => [...new Set(l)]));
 const KINDS: readonly KillKind[] = ["plain", "axe", "saw", "shotgun", "blast", "fire"];
 /** Each piece key's picture index per type (−1: none). */
-const PIECE_IX: Readonly<Record<string, readonly number[]>> = Object.fromEntries(["pArmR", "pArmL", "pHead", "pChunk", "pUpper", "pLower"].map((k) => [k, ZOMBIE_TYPES.map((t) => pieceIndex(t, k))]));
-const UPPER_IX: readonly number[] = ZOMBIE_TYPES.map((t) => pieceIndex(t, "pUpper"));
-const LOWER_IX: readonly number[] = ZOMBIE_TYPES.map((t) => pieceIndex(t, "pLower"));
+const PIECE_IX: Readonly<Record<string, readonly number[]>> = Object.fromEntries(["pArmR", "pArmL", "pHead", "pChunk", "pUpper", "pLower"].map((k) => [k, ART_TYPES.map((t) => pieceIndex(t, k))]));
+const UPPER_IX: readonly number[] = ART_TYPES.map((t) => pieceIndex(t, "pUpper"));
+const LOWER_IX: readonly number[] = ART_TYPES.map((t) => pieceIndex(t, "pLower"));
 /** A gore kill's extra blood (9.16's drops), in the kill's frame. */
 export type GoreBlood = (x: number, y: number, dx: number, dy: number, kind: KillKind, radiusM: number, gore: boolean) => void;
 
@@ -243,7 +243,7 @@ export class ZombieDeathView {
    */
   start(slot: number, d: DeathStart, nowMs: number): boolean {
     if (this.n === 0) return this.skip();
-    const ti = ZOMBIE_TYPES.indexOf(d.type);
+    const ti = ART_TYPES.indexOf(d.type);
     if (ti < 0 || !this.ready(ti, d.variant)) return this.skip();
     const v = this.scene.cameras.main.worldView;
     const cx = v.x + v.width / 2;
@@ -262,8 +262,8 @@ export class ZombieDeathView {
       let far = -1;
       let farD = (d.x - cx) * (d.x - cx) + (d.y - cy) * (d.y - cy);
       for (let k = 0; k < this.n; k++) {
-        if ((nowMs - (this.since[k] as number)) / 1000 < (DEATH_S[ZOMBIE_TYPES[this.typeIx[k] as number] as ZombieTypeId] as number)) continue;
-        if (ZOMBIE_TYPES[this.typeIx[k] as number] === "bloater" && this.skin[k] === 0) continue; // re-review RR1-L1: down once its skin lies
+        if ((nowMs - (this.since[k] as number)) / 1000 < (DEATH_S[ART_TYPES[this.typeIx[k] as number] as ArtType] as number)) continue;
+        if (ART_TYPES[this.typeIx[k] as number] === "bloater" && this.skin[k] === 0) continue; // re-review RR1-L1: down once its skin lies
         const dd = ((this.x[k] as number) - cx) ** 2 + ((this.y[k] as number) - cy) ** 2;
         if (dd > farD) {
           farD = dd;
@@ -362,7 +362,7 @@ export class ZombieDeathView {
   private begin(e: number, nowMs: number): void {
     this.fresh[e] = 0;
     const ti = this.typeIx[e] as number;
-    const type = ZOMBIE_TYPES[ti] as ZombieTypeId;
+    const type = ART_TYPES[ti] as ArtType;
     let kind = KINDS[this.kind[e] as number] as KillKind;
     const x = this.x[e] as number;
     const y = this.y[e] as number;
@@ -425,7 +425,7 @@ export class ZombieDeathView {
       if (this.on[e] === 0) continue;
       if (this.fresh[e] === 1) this.begin(e, nowMs);
       const ti = this.typeIx[e] as number;
-      const type = ZOMBIE_TYPES[ti] as ZombieTypeId;
+      const type = ART_TYPES[ti] as ArtType;
       const v = this.variant[e] as number;
       const kind = KINDS[this.kind[e] as number] as KillKind;
       const g = this.bodies[e] as GoreBody;
@@ -532,7 +532,7 @@ export class ZombieDeathView {
 
   /** A picture's side (m) for a zombie of radius `r`. */
   private picSide(ti: number, k: number, r: number): number {
-    const f = ANIM_FRAMES[ZOMBIE_TYPES[ti] as ZombieTypeId][k];
+    const f = ANIM_FRAMES[ART_TYPES[ti] as ArtType][k];
     return f ? 2 * f.ext * r : 2 * r;
   }
 

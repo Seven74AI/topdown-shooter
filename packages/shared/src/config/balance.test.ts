@@ -57,7 +57,7 @@ describe("loadBalance", () => {
     expect(b.weapons.machete).toMatchObject({ knockbackM: 0, wielderSlowPct: 0, quietHits: false }); // unchanged
     // Appended after Round A's ids: the wire's weapon index of every older weapon stays.
     expect(Object.keys(b.weapons).slice(0, 8)).toEqual(["pistol", "smg", "hunting_rifle", "machete", "shotgun", "assault_rifle", "fire_axe", "chainsaw"]);
-    for (const [id, t] of Object.entries(b.zombies.types)) expect(t.knockbackTakenPct, id).toBe(id === "brute" ? 20 : 100); // Story 5.7: the Brute takes 20 %
+    for (const [id, t] of Object.entries(b.zombies.types)) expect(t.knockbackTakenPct, id).toBe(id === "brute" ? 20 : id === "riot" ? 50 : 100); // Story 5.7: the Brute takes 20 %; Story 14.4: a Riot zombie half
     expect(b.controls.fx).toMatchObject({ maxSwingArcs: 8, maxChainsawSparks: 32 });
   });
 
@@ -131,11 +131,15 @@ describe("loadBalance", () => {
     const w = loadBalance().waves;
     expect(w.runWaves).toBe(10);
     expect(w.mix.slice(6)).toEqual([
-      { walker: 38, runner: 22, crawler: 15, spitter: 10, bloater: 15 },
-      { walker: 35, runner: 24, crawler: 15, spitter: 11, bloater: 15 },
-      { walker: 40, runner: 18, crawler: 17, spitter: 10, bloater: 15 },
-      { walker: 38, runner: 22, crawler: 15, spitter: 10, bloater: 15 },
+      // Stories 14.3 / 14.4: the Screamers' and Riot zombies' places come from the Walkers
+      { walker: 31, runner: 22, crawler: 15, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
+      { walker: 28, runner: 24, crawler: 15, spitter: 11, bloater: 15, screamer: 3, riot: 4 },
+      { walker: 33, runner: 18, crawler: 17, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
+      { walker: 31, runner: 22, crawler: 15, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
     ]);
+    // Screamers from wave 4, Riot zombies from wave 6 (designer), never before
+    expect(w.mix.findIndex((m) => (m.screamer ?? 0) > 0)).toBe(3);
+    expect(w.mix.findIndex((m) => (m.riot ?? 0) > 0)).toBe(5);
     expect(w.fixed.slice(6)).toEqual([{ brute: 2 }, { brute: 2 }, { brute: 2 }, { brute: 2 }]);
     expect(w.fixedAtFractions).toEqual([0.25, 0.65]);
   });

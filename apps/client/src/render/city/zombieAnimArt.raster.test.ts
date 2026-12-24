@@ -7,7 +7,7 @@
  */
 import { createCanvas } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
-import type { ZombieTypeId } from "@topdown/shared";
+import { type ArtType } from "../artTypes";
 import { artSide, charArt, charArts, charFrameSteps, charSheetSpecs } from "./charactersFrames";
 import { drawZombie } from "./spriteArt";
 import { setBrutePart, type BrutePart } from "./bruteArt";
@@ -37,8 +37,8 @@ const acidPx = (d: Uint8ClampedArray): number => {
   }
   return n;
 };
-const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
+const TYPES: readonly ArtType[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater"];
+const LOOKS: Readonly<Record<ArtType, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
 
 describe("Story 9.4: the attack and death pictures", () => {
   it("every look has each of its type's pictures on its own sheet, baked last, strike full / death half density", () => {

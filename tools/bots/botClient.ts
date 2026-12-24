@@ -1,6 +1,6 @@
 import { Client, type Room } from "@colyseus/sdk";
 import type { Box } from "@topdown/shared";
-import { bulletBoxes, fillWireShot, type WireBuilding } from "./wireCover";
+import { bulletBoxes, fillWireShot, wireShieldSide, type WireBuilding } from "./wireCover";
 import { WireMeter, wireRates, type WireCounts } from "./wireMeter";
 import {
   DOWNTOWN_MAP,
@@ -152,6 +152,9 @@ const SEND_ACK = process.env.BOTS_NO_ACK !== "1";
 class HordeView implements HordeSink {
   readonly xs = new Float32Array(HORDE_MAX_RECORDS);
   readonly ys = new Float32Array(HORDE_MAX_RECORDS);
+  /** Stories 14.3 / 14.4: the shields' facing, and who warns. */
+  readonly headings = new Uint8Array(HORDE_MAX_RECORDS);
+  readonly typeStates = new Uint8Array(HORDE_MAX_RECORDS);
   count = 0;
   frames = 0;
   recordsSum = 0;
@@ -161,9 +164,11 @@ class HordeView implements HordeSink {
     this.count = count;
     this.tick = tick; // in order (TCP; the decoder refuses an older one); a new run starts again from 0
   }
-  record(i: number, _netId: number, x: number, y: number): void {
+  record(i: number, _netId: number, x: number, y: number, heading: number, typeState: number): void {
     this.xs[i] = x;
     this.ys[i] = y;
+    this.headings[i] = heading;
+    this.typeStates[i] = typeState;
   }
   end(): void {
     this.frames++;
@@ -637,6 +642,7 @@ export class BotClient {
       v.zombie.x = h.xs[bi] as number;
       v.zombie.y = h.ys[bi] as number;
       v.zombie.distM = Math.sqrt(best);
+      v.zombie.flankSide = ws?.kind === "gun" ? wireShieldSide(balance, h, bi, me.x, me.y, balance.bots.flankMarginDeg) : 0; // Story 14.4
       v.nearestZombie = v.zombie;
     } else {
       v.nearestZombie = null;
@@ -644,7 +650,7 @@ export class BotClient {
     // A Spitter behind a barricade spits over it but stops my bullets: aim at a clear one, or strafe (rule 2c).
     this.wireBuildings.length = 0;
     state.buildings?.forEach(this.pushWireBuilding);
-    fillWireShot(v, h.xs, h.ys, h.count, this.coverBoxes, bulletBoxes(balance, this.wireBuildings, this.coverBoxes));
+    fillWireShot(v, h.xs, h.ys, h.count, this.coverBoxes, bulletBoxes(balance, this.wireBuildings, this.coverBoxes), { balance, horde: h, gun: ws?.kind === "gun" });
     botInput(v, this.cfg, ++this.seq, this.input);
     if (this.swapPending && state.phase === "wave") {
       this.input.swap = true; // to the weapon bought into the slot not in hands

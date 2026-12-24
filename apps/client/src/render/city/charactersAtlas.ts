@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import type { ZombieTypeId } from "@topdown/shared";
+import type { ArtType } from "../artTypes";
 import { packAtlas, type PlacedFrame } from "./atlasLayout";
 import { addGeneratedTexture, type GeneratedTexture } from "./canvasTexture";
 import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
@@ -862,7 +862,7 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
 
 /** The sheet (texture key) of a zombie look. */
 const ZOMBIE_SHEETS = new Map<string, string>();
-export function zombieSheet(type: ZombieTypeId, v: number): string {
+export function zombieSheet(type: ArtType, v: number): string {
   const k = type + v;
   let s = ZOMBIE_SHEETS.get(k);
   if (s === undefined) {
@@ -877,7 +877,7 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   runner: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("runner", v, k))),
   crawler: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("crawler", v, k))),
 };
-export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {
+export function walkFrames(type: ArtType, v: number): readonly string[] | null {
   return isLoopType(type) ? ((WALK[type][v % WALK[type].length] as readonly string[]) ?? null) : null;
 }
 

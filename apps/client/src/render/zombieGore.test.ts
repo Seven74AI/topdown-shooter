@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ZombieTypeId } from "@topdown/shared";
+import { type ArtType } from "./artTypes";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 
@@ -17,8 +17,8 @@ import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
  * no pieces (the Bloater's empty skin still shows); pieces fly over the bodies (6.1), land (4.42), lie 15 s and fade
  * 1.5 s, capped. Client only.
  */
-const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
+const TYPES: readonly ArtType[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater"];
+const LOOKS: Readonly<Record<ArtType, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
 for (const t of TYPES) for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) setCharReadyForTests(animFrame(t, v, f.key));
 const KINDS: readonly KillKind[] = ["plain", "axe", "saw", "shotgun", "blast", "fire"];
 
@@ -38,14 +38,14 @@ describe("Story 9.5: which kill, which gore (pure)", () => {
 
   it("the page's cuts: axe an arm, saw halves (Brute an arm, Crawler the head), shotgun the head (Brute an arm), blast bursts (Brute: arms)", () => {
     const g: GoreBody = { cut: "", halves: false, gone: false };
-    const at = (t: ZombieTypeId, k: KillKind, gore = true): string => {
+    const at = (t: ArtType, k: KillKind, gore = true): string => {
       goreBody(t, k, gore, g);
       return g.gone ? "gone" : g.halves ? "halves" : g.cut || "-";
     };
-    expect(["walker", "runner", "crawler", "spitter", "brute"].map((t) => at(t as ZombieTypeId, "axe"))).toEqual(["NoArm", "NoArm", "NoArm", "NoArm", "NoArm"]);
-    expect(["walker", "runner", "crawler", "spitter", "brute"].map((t) => at(t as ZombieTypeId, "saw"))).toEqual(["halves", "halves", "NoHead", "halves", "NoArm"]);
-    expect(["walker", "runner", "crawler", "spitter", "brute"].map((t) => at(t as ZombieTypeId, "shotgun"))).toEqual(["NoHead", "NoHead", "NoHead", "NoHead", "NoArm"]);
-    expect(["walker", "runner", "crawler", "spitter", "brute"].map((t) => at(t as ZombieTypeId, "blast"))).toEqual(["gone", "gone", "gone", "gone", "NoArm"]);
+    expect(["walker", "runner", "crawler", "spitter", "brute"].map((t) => at(t as ArtType, "axe"))).toEqual(["NoArm", "NoArm", "NoArm", "NoArm", "NoArm"]);
+    expect(["walker", "runner", "crawler", "spitter", "brute"].map((t) => at(t as ArtType, "saw"))).toEqual(["halves", "halves", "NoHead", "halves", "NoArm"]);
+    expect(["walker", "runner", "crawler", "spitter", "brute"].map((t) => at(t as ArtType, "shotgun"))).toEqual(["NoHead", "NoHead", "NoHead", "NoHead", "NoArm"]);
+    expect(["walker", "runner", "crawler", "spitter", "brute"].map((t) => at(t as ArtType, "blast"))).toEqual(["gone", "gone", "gone", "gone", "NoArm"]);
     for (const k of KINDS) {
       expect(at("bloater", k), `bloater ${k}`).toBe("-");
       for (const t of TYPES) expect(at(t, k, false), `blood only ${t} ${k}`).toBe("-");
@@ -123,7 +123,7 @@ function scene() {
   sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, right: 48, bottom: 32 } } };
   return fs;
 }
-const kill = (type: ZombieTypeId, weapon: string, opts: Partial<DeathStart> = {}): DeathStart => ({ type, variant: 0, x: 20, y: 16, rot: Math.PI, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: null, weapon, burning: false, inFire: false, gore: true, ...opts });
+const kill = (type: ArtType, weapon: string, opts: Partial<DeathStart> = {}): DeathStart => ({ type, variant: 0, x: 20, y: 16, rot: Math.PI, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: null, weapon, burning: false, inFire: false, gore: true, ...opts });
 const piecesAt = (fs: ReturnType<typeof fakeScene>, depth: number): FakeObject[] => fs.objects.filter((o) => o.visible && !o.destroyed && o.depth === depth && o.frame.includes("_p"));
 
 describe("Story 9.5: the gore in the death view", () => {

@@ -33,7 +33,8 @@ import {
  * slam and target change are global (the team cue). Stories 6.6 / 6.7: `boss.crashed`,
  * `boss.thrown_impact`, `boss.enraged` and `boss.killed` are global; `boss.crawler_dropped` is local. Story 6.8: every `event.*` is global (team cues).
  * Story 5.8: `bloater.swell_started`, `bloater.burst` and a Bloater blast's non-killing `zombie.hit`
- * are local (their point); the blast damage, kills and the gas slow stay server truth for everyone.
+ * are local (their point); Story 14.4: so is `zombie.shot_blocked`. Story 14.3: `screamer.warned` and `screamer.screamed`
+ * are global (rare team cues: a Screamer off-screen must be heard); the blast damage, kills and the gas slow stay server truth for everyone.
  *
  * A client gets a local event only if one of its two points lies in that client's horde view rect
  * (Story 2.5 `viewRect` around `viewTargetFor`, + `HORDE_VIEW_MARGIN_M`). Everything else (kills,
@@ -82,6 +83,8 @@ export class EventInterest {
         this.setLocal(k, e.x, e.y, e.x, e.y); // the puddle (radius ≤ the view margin)
       } else if (e.type === "bloater.swell_started" || e.type === "bloater.burst") {
         this.setLocal(k, e.x, e.y, e.x, e.y); // Story 5.8: the swell cue, the burst + gas FX (the slow and damage are global)
+      } else if (e.type === "zombie.shot_blocked") {
+        this.setLocal(k, e.x, e.y, e.x, e.y); // Story 14.4: the spark on the shield (nothing was hurt)
       } else if (e.type === "boss.hit") {
         this.setLocal(k, world.boss.x, world.boss.y, world.boss.x, world.boss.y); // Story 6.5: the hit flash (hp is schema); every other boss event is global
       } else if (e.type === "boss.crawler_dropped") {

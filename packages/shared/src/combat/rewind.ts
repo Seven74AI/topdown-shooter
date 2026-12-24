@@ -23,6 +23,8 @@ export interface ZombieHistory {
   /** [row × capacity + slot]. */
   readonly x: Float32Array;
   readonly y: Float32Array;
+  /** Story 14.4: where each shield pointed (`ZombiePool.facing`): a shot meets it as the shooter saw it. */
+  readonly facing: Float32Array;
   readonly generation: Uint8Array;
   /** 1 if the slot held a live zombie at that row's tick. */
   readonly alive: Uint8Array;
@@ -34,6 +36,8 @@ export interface ZombieHistory {
 export interface ZombieView {
   readonly x: Float32Array;
   readonly y: Float32Array;
+  /** Story 14.4: where the shields point (at the older of the two ticks a position is drawn between). */
+  readonly facing: Float32Array;
   readonly grid: SpatialGrid;
 }
 
@@ -53,6 +57,7 @@ export function createZombieHistory(capacity = ZOMBIE_POOL_CAPACITY, rows = ZOMB
     capacity,
     x: new Float32Array(rows * capacity),
     y: new Float32Array(rows * capacity),
+    facing: new Float32Array(rows * capacity),
     generation: new Uint8Array(rows * capacity),
     alive: new Uint8Array(rows * capacity),
     tickOf: new Int32Array(rows).fill(-1),
@@ -63,6 +68,7 @@ export function createRewoundView(map: DistrictBounds, capacity = ZOMBIE_POOL_CA
   return {
     x: new Float32Array(capacity),
     y: new Float32Array(capacity),
+    facing: new Float32Array(capacity),
     grid: createSpatialGrid(map, GRID_CELL_M, capacity),
     ids: new Int32Array(capacity),
     count: 0,
@@ -83,6 +89,7 @@ export function recordZombieHistory(world: World): void {
   const base = row * h.capacity;
   h.x.set(z.x, base);
   h.y.set(z.y, base);
+  h.facing.set(z.facing, base);
   h.generation.set(z.generation, base);
   const alive = h.alive;
   for (let id = 0; id < h.capacity; id++) alive[base + id] = (z.alivePos[id] as number) >= 0 ? 1 : 0;
@@ -160,6 +167,7 @@ export function rewoundView(world: World, at: number): ZombieView | null {
     }
     v.x[id] = x0 + (x1 - x0) * f;
     v.y[id] = y0 + (y1 - y0) * f;
+    v.facing[id] = h.facing[b0 + id] as number;
     v.ids[n++] = id;
   }
   v.count = n;
@@ -183,6 +191,7 @@ export function snapshotZombieHistory(h: ZombieHistory) {
   let hash = 0x811c9dc5;
   hash = hashBytes(hash, h.x);
   hash = hashBytes(hash, h.y);
+  if (h.facing.some((f) => f !== 0)) hash = hashBytes(hash, h.facing); // Story 14.4: only once a shield was there (older digests stay)
   hash = hashBytes(hash, h.generation);
   hash = hashBytes(hash, h.alive);
   return { enabled: h.enabled, tickOf: Array.from(h.tickOf), hash };

@@ -234,13 +234,18 @@ function waveZombieType(world: World): number {
   // Story 5.7 / 6.1: a fixed zombie whose point has come goes first (the Brutes at 25 % and 65 %).
   const fixed = nextFixedType(w);
   // Story 6.12 (F3, D2): an endless Brute waits while `brutesMaxAlive` are alive (it stays owed in the queue).
-  if (fixed >= 0 && !(fixed === BRUTE_INDEX && w.brutesMaxAlive > 0 && brutesAlive(world) >= w.brutesMaxAlive)) return fixed;
+  if (fixed >= 0 && !(fixed === BRUTE_INDEX && w.brutesMaxAlive > 0 && typeAlive(world, BRUTE_INDEX) >= w.brutesMaxAlive)) return fixed;
   let best = -1;
+  let held = false; // Stories 14.3 / 14.4: a type at its alive cap keeps its share in the queue
   for (let t = 0; t < ZOMBIE_TYPES.length; t++) {
     // The mix's share only (fixed zombies are held above).
     const target = (w.typeTarget[t] as number) - (w.fixedTarget[t] as number);
     const done = (w.typeSpawned[t] as number) - (w.fixedSpawned[t] as number);
     if (done >= target) continue;
+    if (atTypeCap(world, t)) {
+      held = true;
+      continue;
+    }
     if (best < 0) {
       best = t;
       continue;
@@ -249,16 +254,22 @@ function waveZombieType(world: World): number {
     const bd = (w.typeSpawned[best] as number) - (w.fixedSpawned[best] as number);
     if ((done + 1) * bt < (bd + 1) * target) best = t;
   }
-  if (best < 0 && fixed >= 0) return -1; // Story 6.12: only held Brutes are left: nothing spawns now
+  if (best < 0 && (fixed >= 0 || held)) return -1; // Story 6.12: only held Brutes (14.3 / 14.4: or types at their cap) are left: nothing spawns now
   return best < 0 ? 0 : best;
 }
 
-/** Story 6.12: Brutes alive now (counted only when an endless Brute is due: no per-tick scan). */
-function brutesAlive(world: World): number {
+/** Zombies of type index `t` alive now (counted only when one is about to spawn: no per-tick scan). */
+function typeAlive(world: World, t: number): number {
   const z = world.zombies;
   let n = 0;
-  for (let i = 0; i < z.aliveCount; i++) if (z.type[z.aliveIds[i] as number] === BRUTE_INDEX) n++;
+  for (let i = 0; i < z.aliveCount; i++) if (z.type[z.aliveIds[i] as number] === t) n++;
   return n;
+}
+
+/** Stories 14.3 / 14.4: type index `t` has its `maxAlive` alive (types without a cap: never). */
+function atTypeCap(world: World, t: number): boolean {
+  const cap = world.balance.zombies.types[ZOMBIE_TYPES[t] as string]?.maxAlive ?? 0;
+  return cap > 0 && typeAlive(world, t) >= cap;
 }
 
 /** Story 6.1 / 6.12: the spawn point (spawned wave zombies) of the k-th fixed zombie of the wave. */
@@ -481,7 +492,7 @@ export function updateWaves(world: World): boolean {
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
       // Story 5.6: a winding-up Spitter keeps its windup; Story 5.8: a swelling Bloater keeps its swell (FR-A).
-      if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
+      if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL && z.state[id] !== ZOMBIE_STATE.SCREAM) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
     }
     world.events.emit({ type: "wave.rush_started", count: w.remaining });
   }
