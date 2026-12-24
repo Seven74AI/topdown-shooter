@@ -36,6 +36,7 @@ With the acceptance criteria. All in `config/balance/zombies.json › types.scre
 | Body radius | 0.35 m |
 | A car or wall between it and the player | it doesn't stop to scream (a barricade doesn't count) |
 | Share of the mix (`waves.json`), out of the Walkers' share | 2 % in waves 4 and 5, 3 % from wave 6 |
+| A share that rounds to none | one of that type all the same |
 | Sped up | Walker, Crawler, Spitter (`hearsScream`) |
 | Not sped up | Runner, Brute, Bloater, Screamer, Riot zombie, stampede Runners, Behemoth |
 | A sped-up zombie in a slowing trap | slowed by the same percent |
@@ -61,13 +62,37 @@ Screamers per wave for 1 / 2 / 4 players: W4 1/1/3, W5 1/2/4, W6 2/4/7, W7 2/5/8
 
 ## Dev Agent Record
 
-Whole-run bots, seeds 1 to 8, no god mode (bots never dodge and rarely call targets: weak evidence). Average waves cleared:
+### How much harder waves 4 to 8 get (2026-12-24)
 
-| Players | Before | Screamers only | Riot zombies only | Both |
+`npx tsx tools/sims/newZombies.ts --seeds 1-16` (about a minute): whole-run bots, 16 seeds per team, Normal, no god mode. Before = `85e3d051`. Bots never dodge and rarely call targets, so this shows the direction, not what people will feel.
+
+| Players | Waves cleared, before | Screamers only | Riot zombies only | Both |
 | --- | --- | --- | --- | --- |
-| 2 | 9.0 | 6.4 | 8.0 | 5.4 |
-| 4 | 9.0 | 8.2 | 8.6 | 7.8 |
+| 2 | 8.6 | 6.0 | 7.9 | 5.4 |
+| 4 | 9.1 | 8.0 | 9.2 | 8.0 |
 
-"Before" is this code with the new types' share given back to the Walkers. Two bots lose three of eight runs in wave 4 or 5 to Screamers. If the playtest feels the same, first tries: 1 alive for small teams, or a shorter boost.
+Per wave, before → after (averages over the runs that reached the wave):
 
-Re-pinned: `carCorner.test.ts` digest 1922521737 → 4267842997. Only the balance version string and the two extra places in the per-type counts changed; with the old string and 6 places the old value comes back.
+| Players | Wave | Runs that reached it | Runs lost in it | Length (s) | Downs | Damage taken |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | 4 | 16 → 16 | 1 → 4 | 35 → 32 | 0.3 → 0.7 | 74 → 111 |
+| 2 | 5 | 15 → 12 | 0 → 1 | 36 → 33 | 0.0 → 0.3 | 33 → 66 |
+| 2 | 6 | 15 → 11 | 0 → 4 | 39 → 40 | 0.1 → 0.8 | 31 → 142 |
+| 2 | 7 | 15 → 7 | 0 → 1 | 40 → 49 | 0.1 → 0.6 | 35 → 178 |
+| 2 | 8 | 15 → 6 | 0 → 3 | 44 → 39 | 0.1 → 1.3 | 58 → 194 |
+| 4 | 4 | 16 → 16 | 0 → 3 | 43 → 37 | 0.6 → 2.1 | 127 → 248 |
+| 4 | 5 | 16 → 13 | 0 → 0 | 43 → 43 | 0.1 → 0.1 | 18 → 76 |
+| 4 | 6 | 16 → 13 | 0 → 0 | 51 → 59 | 0.1 → 0.3 | 16 → 164 |
+| 4 | 7 | 16 → 13 | 0 → 0 | 54 → 65 | 0.0 → 0.5 | 34 → 171 |
+| 4 | 8 | 16 → 13 | 0 → 0 | 60 → 72 | 0.0 → 0.5 | 24 → 224 |
+
+- Control: this code with `--without screamer,riot` gives the "before" numbers in waves 1 to 9, so the changes to the bots don't blur the comparison.
+- The step is wave 4, and it is the Screamer: 7 of 32 runs end there (before: 1). For two bots the Screamer costs far more waves than the Riot zombie does.
+- Bots let most screams through (4 players, wave 6: 5.1 warnings, 3.6 screams). If the playtest feels the same, first tries: 1 alive for small teams, or a shorter boost.
+
+### Tests
+
+- **Bug found by the slow tests and fixed (`zombieAi.ts`, pass 4):** a crowd at scream speed, squeezed between a player and a barricade, could be shoved 1.1 m in one tick, past the barricade's end and through its corner (`knockback.fuzz.test.ts` layout 16). Only the scream does it: from the recorded crowd, 338 bodies went through in 1,400 crowds with it, none without. A zombie whose way there goes through a wall now stays where it was, like a stuck body (not when it starts partly inside a wall: it must get out). 80 fuzz layouts pass (2 failed before). Test: `screamSqueeze.test.ts` (fails without the fix). The bot table came out the same after it.
+- The asset feedback page put the two new zombies under "Other art": they now have their names there (`feedback/catalog.ts`).
+- Re-pinned: `carCorner.test.ts` digest 1922521737 → 4267842997 → 970627947. Only the balance version string (and first the two extra places in the per-type counts) changed; checked by putting the old string back.
+- Test results: see `14-4-riot-zombie.md`.
