@@ -29,8 +29,8 @@ export function epic14EventSound(e: SimEvent, world: Readonly<World>, localId: s
       if (e.reason === "bounty" && e.playerId === localId) playSfx("event_bounty_paid");
       break;
     case "turret.fired":
-      // Story 14.6 (its rules land separately): `newTarget` marks a Smart turret's first shot at a new target
-      if ("newTarget" in e && e.newTarget === true) smartTurretTargetSound(e.x, e.y);
+      if (e.newTarget) // Story 14.6: a Smart turret's first shot at a new target
+        smartTurretTargetSound(e.x, e.y);
       break;
   }
 }

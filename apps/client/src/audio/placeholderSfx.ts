@@ -122,6 +122,7 @@ export const SFX_NAMES = [
   "objective_done_generator",
   "objective_done_truck",
   "objective_done_radio",
+  "objective_done_horn",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -137,7 +138,7 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
   // Epic 14: each has its picture (ring and wave, sparks, toast, banner, the prop's lamps)
   "zombie_screamer_scream", "zombie_shield_hit", "event_bounty_paid", "event_twist_announced", "turret_smart_target",
-  "objective_done_generator", "objective_done_truck", "objective_done_radio",
+  "objective_done_generator", "objective_done_truck", "objective_done_radio", "objective_done_horn",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -856,6 +857,7 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "objective_done_generator":
     case "objective_done_truck":
     case "objective_done_radio":
+    case "objective_done_horn":
       break;
     case "zombie_hit":
       if (t - lastHitAt < HIT_MIN_INTERVAL_S) return;

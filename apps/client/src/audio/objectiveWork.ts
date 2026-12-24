@@ -3,20 +3,20 @@ import type { ObjectiveCode } from "../render/objectivePlan";
 import type { ObjectiveShown } from "../render/ObjectiveView";
 import { getBuses } from "./buses";
 import { getClip } from "./clipLoader";
-import { OBJECTIVE_WORK, WORK_CLIPS, type WorkClip } from "./objectiveWorkSpec";
-import { audioContextIfRunning, playSfxAt, type SfxName } from "./placeholderSfx";
+import { DONE_SIGNAL, OBJECTIVE_WORK, WORK_CLIPS, type WorkClip } from "./objectiveWorkSpec";
+import { audioContextIfRunning, playSfx, playSfxAt, type SfxName } from "./placeholderSfx";
 import { placedOutput, type PlacedOutput } from "./recordedSfx";
 
 /**
  * Epic 14 (designer picks 2026-12-24): the sound of somebody working at a side objective, as the proposal page plays it
- * (`docs/audio/proposals/epic-14/src/page.js › JOBS`). Everything comes from the objective's record as the view reads it
+ * (`docs/audio/proposals/epic-14/src/page.js` and `page-2.js › JOBS`). Everything comes from the objective's record as the view reads it
  * (`ObjectiveReader`: solo, online, a late join and a reconnect alike), so the sound has no clock of its own: it rises with the
  * progress, and a phone that joins at two thirds hears two thirds.
  *
  * - Held: it plays. Paused: nothing moves on; the Generator sinks to a low idle, the Radio to a faint hiss, the Truck is
  *   silent (what the page did). Not touched yet, finished, leaving, or `live` false (a solo pause, a hidden tab, my link down, the
  *   run over): it stops.
- * - Finished while I was there: the prop's own ending, once (`objective_done_*`).
+ * - Finished while I was there: the prop's own ending, then the horn, once (`objective_done_*`).
  * - On the SFX bus, volume and pan from the listener as every zombie. One voice of its own; recordings only.
  */
 
@@ -35,8 +35,8 @@ const DONE_LATE_S = 0.6;
 const MORSE_UNIT_S = 0.08;
 const MORSE = [1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0] as const;
 const COILS = 3;
-const COIL_RATES = [1, 1.5, 2] as const;
-const COIL_LEVELS = [1.3, 0.75, 0.6] as const;
+/** The generator's speed standing still (playback rate). */
+const GEN_STILL = 0.15;
 
 export const KIND_OF: Readonly<Record<ObjectiveCode, ObjectiveKind>> = { "GN-E": "generator", "AT-A": "truck", "AT-B": "truck", "RD-A": "radio", "RD-B": "radio" };
 const DONE_CUE: Readonly<Record<ObjectiveKind, SfxName>> = { generator: "objective_done_generator", truck: "objective_done_truck", radio: "objective_done_radio" };
@@ -131,12 +131,21 @@ abstract class WorkVoice {
   }
 }
 
-/** OG-A: a hum, and for each coil that lights a heavy switch and a higher hum. */
+/** How far something that began `s` seconds of work ago has come (0…1) with time constant `tau`. */
+const near = (s: number, tau: number): number => (s <= 0 ? 0 : 1 - Math.exp(-s / tau));
+
+/**
+ * OG-E: one machine. The hum and the coils turn at one shared speed that rises with the job; a coil lights at 0, a third and two
+ * thirds (a switch clunks) and runs up to that speed. Everything follows the progress alone.
+ */
 class GeneratorVoice extends WorkVoice {
   private readonly tone: Aim;
+  private readonly humLevel: Aim;
+  private readonly humRate: Aim;
   private readonly levels: Aim[] = [];
   private readonly rates: Aim[] = [];
-  private coils = -1;
+  private lit = -1;
+  private heldS = 0;
 
   constructor(c: BaseAudioContext, bus: AudioNode, x: number, y: number) {
     super(c, bus, x, y);
@@ -144,29 +153,42 @@ class GeneratorVoice extends WorkVoice {
     f.type = "lowpass";
     f.connect(this.out);
     this.tone = new Aim(f.frequency);
-    for (const r of COIL_RATES) {
+    const { hum, coils } = OBJECTIVE_WORK.generator;
+    const h = this.gain(f);
+    this.humLevel = new Aim(h.gain);
+    this.humRate = new Aim(this.loop(hum, h, GEN_STILL).playbackRate);
+    for (const coil of coils) {
       const g = this.gain(f);
       this.levels.push(new Aim(g.gain));
-      this.rates.push(new Aim(this.loop(OBJECTIVE_WORK.generator.hum, g, r * OBJECTIVE_WORK.generator.spin.from).playbackRate));
+      this.rates.push(new Aim(this.loop(coil, g, GEN_STILL).playbackRate));
     }
   }
 
   protected frame(t: number, p: number, heldS: number, on: boolean): void {
-    if (this.coils < 0) {
-      this.coils = 0;
+    this.heldS = heldS;
+    if (this.lit < 0) {
+      this.lit = 0;
       const late = heldS > 0 ? (LATE_COIL_S * p * COILS) / heldS : 0;
-      while (this.coils < COILS && p * COILS > this.coils + late) this.coils++;
+      while (this.lit < COILS && p * COILS > this.lit + late) this.lit++;
     }
-    while (on && this.coils < COILS && p * COILS >= this.coils) this.shot(OBJECTIVE_WORK.generator.coil, t, 0.9 + this.coils++ * 0.12, 1);
+    while (on && this.lit < COILS && p * COILS >= this.lit) this.shot(OBJECTIVE_WORK.generator.clunk, t, 0.9 + this.lit++ * 0.12, 1);
   }
   protected step(t: number, p: number, on: boolean): void {
-    const { hum, spin } = OBJECTIVE_WORK.generator;
-    this.tone.to((on ? 500 : 260) + 2300 * p, t, 0.15);
-    const k = spin.from + (spin.to - spin.from) * p;
+    const { hum, coils } = OBJECTIVE_WORK.generator;
+    const s = this.heldS + STEP_S;
+    const speed = GEN_STILL + 0.45 * near(s, 0.7) + p;
+    const run = on ? 1 : 0.6;
+    const level = on ? 1 : 0.28;
+    const tau = on ? 0.1 : 0.25;
+    this.tone.to(on ? 1500 + 4000 * p : 420, t, tau);
+    this.humRate.to(speed * run, t, tau);
+    this.humLevel.to(hum.gain * (0.75 + 0.5 * p) * near(s, 0.4) * level, t, tau);
+    const jobS = p > 0 ? this.heldS / p : 0;
     for (let i = 0; i < COILS; i++) {
-      const lit = p * COILS >= i ? (COIL_LEVELS[i] as number) + 0.25 * p : 0;
-      (this.levels[i] as Aim).to(hum.gain * lit * (on ? 1 : 0.35), t, on ? 0.12 : 0.2);
-      (this.rates[i] as Aim).to((COIL_RATES[i] as number) * k, t, 0.15);
+      const coil = coils[i] as (typeof coils)[number];
+      const since = p * COILS < i ? 0 : s - (i * jobS) / COILS;
+      (this.rates[i] as Aim).to(speed * coil.ratio * (0.45 + 0.55 * near(since, 0.5)) * run, t, tau);
+      (this.levels[i] as Aim).to(coil.gain * (0.8 + 0.4 * p) * near(since, 0.3) * level, t, tau);
     }
   }
 }
@@ -245,6 +267,12 @@ export function startWork(kind: ObjectiveKind, x: number, y: number): WorkVoice 
   return new VOICES[kind](c, bus, x, y);
 }
 
+/** The prop's own ending from where it stands, then the horn for everybody. */
+export function objectiveDoneSound(kind: ObjectiveKind, x: number, y: number): void {
+  playSfxAt(DONE_CUE[kind], x, y);
+  playSfx("objective_done_horn", 0, 1, DONE_SIGNAL.atS);
+}
+
 /** The side objective's sound: `update` once per frame with what the view shows. */
 export class ObjectiveSound {
   private voice: WorkVoice | null = null;
@@ -262,7 +290,7 @@ export class ObjectiveSound {
     const kind = KIND_OF[s.code];
     if (s.doneS >= 0) {
       this.stop();
-      if (this.unfinished && live && s.doneS <= DONE_LATE_S) playSfxAt(DONE_CUE[kind], s.x, s.y);
+      if (this.unfinished && live && s.doneS <= DONE_LATE_S) objectiveDoneSound(kind, s.x, s.y);
       this.unfinished = false;
       return;
     }

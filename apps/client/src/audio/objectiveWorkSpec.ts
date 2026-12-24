@@ -1,13 +1,9 @@
 import type { ObjectiveKind } from "@topdown/shared";
 
 /**
- * Epic 14 (designer picks 2026-12-24: OG-A, OT-A, OR-A, OD-A): the side objectives' recordings and levels. Data only: what plays
- * when is in `objectiveWork.ts`. Gains are the proposal page's (measured at the output) over the SFX bus's 0.25.
- *
- * A second round of picks is coming, and both of its answers belong here:
- * - the Generator's working sound: `generator.hum` (a new loop) and `generator.spin` (the hum's playback rate from the start of
- *   the job to its end; 1 → 1 = no spin-up);
- * - the "done" signal after the prop's own ending: `DONE_SIGNAL`.
+ * Epic 14 (designer picks 2026-12-24: OG-E, OT-A, OR-A, and OD-D after each prop's own ending): the side objectives' recordings and
+ * levels. Data only: what plays when is in `objectiveWork.ts`. Gains are the proposal pages' (measured at the output) over the SFX
+ * bus's 0.25.
  */
 const BUS = 0.25;
 export interface WorkClip {
@@ -17,11 +13,17 @@ export interface WorkClip {
 const at = (clip: string, pageGain: number): WorkClip => ({ clip, gain: pageGain / BUS });
 
 export const OBJECTIVE_WORK = {
+  /** OG-E: three coils in front, a hum behind that spins up with them. The mix is the page's (`page-2.js › OG-E`). */
   generator: {
-    hum: at("o_gen_hum", 0.17808),
+    hum: at("o_gen_spin", 0.15364 * 0.7),
+    /** Each coil: its pitch against the shared speed. */
+    coils: [
+      { ...at("o_gen_hum", 0.17808 * 1.5), ratio: 0.8 },
+      { ...at("o_gen_hum", 0.17808 * 0.85), ratio: 1.2 },
+      { ...at("o_gen_hum", 0.17808 * 0.65), ratio: 1.6 },
+    ],
     /** The switch of a coil coming on (at 0, a third and two thirds of the job). */
-    coil: at("o_gen_coil", 0.31667),
-    spin: { from: 1, to: 1 },
+    clunk: at("o_gen_coil", 0.31667 * 1.1),
   },
   truck: {
     rustle: at("o_truck_rustle", 0.15871),
@@ -37,18 +39,16 @@ export const OBJECTIVE_WORK = {
 
 /** What must be loaded before a prop's working sound starts. */
 export const WORK_CLIPS: Readonly<Record<ObjectiveKind, readonly string[]>> = {
-  generator: [OBJECTIVE_WORK.generator.hum.clip, OBJECTIVE_WORK.generator.coil.clip],
+  generator: [OBJECTIVE_WORK.generator.hum, ...OBJECTIVE_WORK.generator.coils, OBJECTIVE_WORK.generator.clunk].map((c) => c.clip),
   truck: [OBJECTIVE_WORK.truck.rustle, ...OBJECTIVE_WORK.truck.tarps, ...OBJECTIVE_WORK.truck.crates].map((c) => c.clip),
   radio: [OBJECTIVE_WORK.radio.static.clip],
 };
 
-/**
- * The signal that means "done" for every prop, `atS` after the prop's own ending starts (`gain`: against the ending's level).
- * Not picked yet: null, only the ending plays.
- */
-export interface DoneSignal {
-  readonly clip: string;
-  readonly gain: number;
-  readonly atS: number;
-}
-export const DONE_SIGNAL: DoneSignal | null = null;
+/** The prop's own ending, from where it stands (OD-A's recordings at the level they have in the picked OD-D mix). */
+export const DONE_ENDING: Readonly<Record<ObjectiveKind, WorkClip>> = {
+  generator: at("o_done_generator", 0.35531 * 0.815),
+  truck: at("o_done_truck", 0.35531 * 0.716),
+  radio: at("o_done_radio", 0.35531 * 0.74),
+};
+/** OD-D, "done" for every prop: a truck horn, one short, one long, `atS` after the ending starts. Heard everywhere, as the reward's line is read. */
+export const DONE_SIGNAL = { ...at("o_done_horn", 0.27683), atS: 0.3 } as const;

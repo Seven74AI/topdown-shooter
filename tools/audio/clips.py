@@ -137,7 +137,8 @@ E14 = {
     "z_shield_door": ("RB-B-door", 96, (340539, 340492, 320353, 30932)),
     "z_shove_police": ("RS-A-police", 80, (795467, 339363, 792354)),
     "z_shove_door": ("RS-A-door", 80, (795467, 778421, 340492)),
-    "o_gen_hum": ("OG-A-hum", 80, (125168,)),
+    "o_gen_hum": ("OG-A-hum", 80, (125168,)),  # OG-E: the coils (clips/) and the spin-up hum behind them
+    "o_gen_spin": ("OG-B-hum", 80, (641208,)),
     "o_gen_coil": ("OG-A-clunk", 80, (384701,)),
     "o_truck_rustle": ("OT-rustle", 80, (637760,)),
     **{f"o_truck_tarp{i}": (f"OT-tarp{i}", 80, (637762,)) for i in (1, 2, 3, 4)},
@@ -146,6 +147,7 @@ E14 = {
     "o_done_generator": ("OD-A-generator", 80, (262510, 384701, 125168)),
     "o_done_truck": ("OD-A-truck", 80, (811949, 240329)),
     "o_done_radio": ("OD-A-radio", 80, (701326, 47646)),
+    "o_done_horn": ("OD-D-signal", 80, (150981,)),  # round 2 (clips-2/)
     "e_bounty": ("BK-B", 80, (485776, 558991)),
     "e_twist_bell": ("TW-A", 96, (219047, 271945)),
     "t_smart_target": ("ST-A", 96, (740238, 740253)),
@@ -235,10 +237,15 @@ def main():
 
 def copy_e14():
     """Copies the Epic 14 clips byte for byte; their credits: the main recording, and `mixedWith` for the others."""
-    man, made = json.load(open(os.path.join(E14_DIR, "sources/manifest.json"))), json.load(open(os.path.join(E14_DIR, "clips/clips.json")))
+    man, made = json.load(open(os.path.join(E14_DIR, "sources/manifest.json"))), {}
+    where = {}
+    for d in ("clips", "clips-2"):
+        for page, m in json.load(open(os.path.join(E14_DIR, d, "clips.json"))).items(): made[page], where[page] = m, d
+    # round 2's sources that round 1 did not have
+    for c in json.load(open(os.path.join(E14_DIR, "credits-2.json"))): man.setdefault(str(c["id"]), {"license": "CC0 1.0", **c})
     out = {}
     for gid, (page, kbps, ids) in E14.items():
-        data = open(os.path.join(E14_DIR, f"clips/{page}.mp3"), "rb").read()
+        data = open(os.path.join(E14_DIR, where[page], f"{page}.mp3"), "rb").read()
         open(os.path.join(OUT, f"{gid}.mp3"), "wb").write(data)
         c = [{"freesoundId": i, **{k: man[str(i)][k] for k in ("name", "author", "license", "url")}} for i in ids]
         out[gid] = {**c[0], "seconds": round(made[page]["dur"], 2), "kbps": kbps, "bytes": len(data)}

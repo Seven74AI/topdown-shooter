@@ -1377,5 +1377,25 @@
     "url": "https://freesound.org/people/JoontheFloof/sounds/740253/"
    }
   ]
+ },
+ "o_gen_spin": {
+  "freesoundId": 641208,
+  "name": "transformer at night.wav",
+  "author": "ideaph",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ideaph/sounds/641208/",
+  "seconds": 8.0,
+  "kbps": 80,
+  "bytes": 80763
+ },
+ "o_done_horn": {
+  "freesoundId": 150981,
+  "name": "caralarm.wav",
+  "author": "soundingoffagain",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/soundingoffagain/sounds/150981/",
+  "seconds": 1.4,
+  "kbps": 80,
+  "bytes": 14674
  }
 }

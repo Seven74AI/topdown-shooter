@@ -17,7 +17,7 @@ import { MAX_PLAYERS } from "@topdown/shared";
 import { BRUTE_KNEES_S, RUNNER_SKID_S } from "../render/zombieAnimPlan";
 import { IMPACT_S } from "./clipImpacts";
 import { getClip, loadClips } from "./clipLoader";
-import { DONE_SIGNAL, WORK_CLIPS } from "./objectiveWorkSpec";
+import { DONE_ENDING, DONE_SIGNAL, WORK_CLIPS, type WorkClip } from "./objectiveWorkSpec";
 
 type Ctx = BaseAudioContext;
 
@@ -121,8 +121,8 @@ export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
   // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits), bodies hitting the ground and gore, the 3 nearest each
   attack: 3, fall: 3, gore: 3,
-  // Epic 14: Screamers (at most 2 live), bullets on shields (10 a second overlap 3 deep), shoves (grunt and slam), Smart turrets
-  scream: 2, shield: 4, shove: 3, smart: 2,
+  // Epic 14: Screamers (2 alive at most, each every 12 s, and one killed just after its scream: a 4th within a scream's length can't be, so none is dropped), bullets on shields (10 a second overlap 3 deep), shoves (grunt and slam), Smart turrets
+  scream: 3, shield: 4, shove: 3, smart: 2,
 });
 /**
  * The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for
@@ -136,8 +136,9 @@ const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event", "mat
  */
 export const MATE_POOL_SIZE = VOICE_LIMITS.mate * (MAX_PLAYERS - 1);
 export const WALKER_RETRIGGER_S = 0.08;
-/** The least time between two starts of a type (s): walkers; a Shotgun's pellets on a shield are one sound. */
-const RETRIGGER_S: Partial<Record<VoiceType, number>> = { walker: WALKER_RETRIGGER_S, shield: 0.08 };
+/** The least time between two starts of a type (s): walkers; a Shotgun's pellets on a shield are one sound; Smart
+ * turrets: 6 of them in a crowd choose 2 targets a second, 8 at the worst, so together they tick at most twice a second. */
+const RETRIGGER_S: Partial<Record<VoiceType, number>> = { walker: WALKER_RETRIGGER_S, shield: 0.08, smart: 0.5 };
 /** My own weapon's sounds (not positional, all the same priority): a new one cuts the oldest (the R1 page's rule). */
 const OLDEST_GOES: ReadonlySet<VoiceType> = new Set(["gun", "melee", "reload", "throw"]);
 
@@ -513,14 +514,8 @@ function shieldHit(c: Ctx, o: AudioNode, t: number, a: CueArgs): void {
 /** RS-A is one recording: the grunt, then the slam 0.41 s in. The game plays the two parts on their own moments. */
 const SLAM_IN_CLIP_S = 0.41;
 const SLAM_PRE_S = 0.005;
-/** OD-A: the prop's own ending, and the picked signal once there is one. */
-const done = (id: string): Cue => ({
-  type: "event", clips: DONE_SIGNAL ? [id, DONE_SIGNAL.clip] : [id], gain: 1.4212, holdS: hold(2.3),
-  play: (c, o, t) => {
-    clip(c, o, id, t);
-    if (DONE_SIGNAL) clip(c, o, DONE_SIGNAL.clip, t + DONE_SIGNAL.atS, opts().gain_(DONE_SIGNAL.gain));
-  },
-});
+/** The prop's own ending. */
+const done = (w: WorkClip): Cue => ({ type: "event", clips: [w.clip], gain: w.gain, holdS: hold(2.3), play: (c, o, t) => void clip(c, o, w.clip, t) });
 
 export const CUES: Readonly<Record<string, Cue>> = {
   // weapons: fire (one shot per `weapon.fired`; bursts come from the fire rate)
@@ -661,7 +656,7 @@ export const CUES: Readonly<Record<string, Cue>> = {
   zombie_gore_land: { type: "gore", clips: ["z_gore_a", "z_gore_b"], gain: 0.4342, holdS: hold(0.5), play: (c, o, t) => { const id = rnd() < 0.7 ? "z_gore_a" : "z_gore_b"; clip(c, o, id, t, opts().rate_(0.8 + rnd() * 0.45).gain_((0.7 + rnd() * 0.3) * variantGain(id)).offset_(rnd() * 0.03).lp_(6000)); } },
   zombie_gore_axe: { type: "gore", clips: ["z_limb_off", "z_gore_a"], gain: 0.8558, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "z_limb_off", t, opts().rate_(jit(0.04)).dur_(0.6).fade_(0.2)); for (let i = 0; i < 3; i++) clip(c, o, "z_gore_a", t + (SPURTS_S[i] as number), opts().rate_(1.3 + i * 0.1).gain_(0.5 - i * 0.1).hp_(900)); } },
   zombie_gore_saw: { type: "gore", clips: ["z_saw_half"], gain: 0.8119, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_saw_half", t, opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)) },
-  // Epic 14 (designer 2026-12-24: SS-A, RB-B, RS-A, OD-A, BK-B, TW-A, ST-A); the levels are the proposal page's / 0.25
+  // Epic 14 (designer 2026-12-24: SS-A, RB-B, RS-A, OD-D, BK-B, TW-A, ST-A); the levels are the proposal page's / 0.25
   zombie_screamer_scream: { type: "scream", clips: SCREAMS, gain: 1.7892, holdS: hold(1.7), play: (c, o, t, a) => void clip(c, o, lookId(SCREAMS, a), t, opts().rate_(jit(0.03))) },
   zombie_shield_hit: { type: "shield", clips: SHIELDS, gain: 1.7892, holdS: hold(0.3), play: shieldHit },
   zombie_riot_shove: { type: "shove", clips: SHOVES, gain: 1.4212, holdS: hold(0.4), play: (c, o, t, a) => void clip(c, o, lookId(SHOVES, a), t, opts().dur_(0.4).fade_(0.04)) },
@@ -670,9 +665,11 @@ export const CUES: Readonly<Record<string, Cue>> = {
   event_bounty_paid: { type: "event", clips: ["e_bounty"], gain: 1.5947, holdS: hold(1.4), play: (c, o, t) => void clip(c, o, "e_bounty", t) },
   event_twist_announced: { type: "event", clips: ["e_twist_bell"], gain: 1.4212, holdS: hold(3), play: (c, o, t) => void clip(c, o, "e_twist_bell", t) },
   turret_smart_target: { type: "smart", clips: ["t_smart_target"], gain: 0.4135, holdS: hold(0.12), play: (c, o, t) => void clip(c, o, "t_smart_target", t, opts().rate_(jit(0.04))) },
-  objective_done_generator: done("o_done_generator"),
-  objective_done_truck: done("o_done_truck"),
-  objective_done_radio: done("o_done_radio"),
+  objective_done_generator: done(DONE_ENDING.generator),
+  objective_done_truck: done(DONE_ENDING.truck),
+  objective_done_radio: done(DONE_ENDING.radio),
+  /** OD-D, `durS` after the call. A recording and a voice of its own: the car alarm (a loop outside these pools) never cuts it, nor it the alarm. */
+  objective_done_horn: { type: "event", clips: [DONE_SIGNAL.clip], gain: DONE_SIGNAL.gain, holdS: (a) => a.durS + 1.4, play: (c, o, t, a) => void clip(c, o, DONE_SIGNAL.clip, t + a.durS) },
 };
 
 /** Story 9.10a: weapon → its reload cue name (built once: no string per reload). */

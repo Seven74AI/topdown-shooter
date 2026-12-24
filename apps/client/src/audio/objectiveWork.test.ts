@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Epic 14: the side objective's working sound follows its record: progress, pause, stop, a late join, its ending once. */
 const h = vi.hoisted(() => ({ calls: [] as unknown[][], ctx: null as unknown, bus: null as unknown }));
-vi.mock("./placeholderSfx", () => ({ playSfxAt: (...a: unknown[]) => void h.calls.push(a), audioContextIfRunning: () => h.ctx }));
+vi.mock("./placeholderSfx", () => ({ playSfxAt: (...a: unknown[]) => void h.calls.push(a), playSfx: (...a: unknown[]) => void h.calls.push(a), audioContextIfRunning: () => h.ctx }));
 vi.mock("./buses", () => ({ getBuses: () => (h.bus ? { sfx: h.bus } : null) }));
 import type { ObjectiveKind } from "@topdown/shared";
 import type { ObjectiveCode } from "../render/objectivePlan";
@@ -10,8 +10,8 @@ import type { ObjectiveShown } from "../render/ObjectiveView";
 import { CLIP_URLS } from "./clipUrls";
 import { loadClips, resetClipsForTests } from "./clipLoader";
 import { KIND_OF, ObjectiveSound } from "./objectiveWork";
-import { DONE_SIGNAL, OBJECTIVE_WORK, WORK_CLIPS } from "./objectiveWorkSpec";
-import { CUES, clearListener, setListener } from "./recordedSfx";
+import { DONE_ENDING, DONE_SIGNAL, OBJECTIVE_WORK, WORK_CLIPS } from "./objectiveWorkSpec";
+import { clearListener, setListener } from "./recordedSfx";
 
 type Param = { value: number; goal: number; sets: number };
 type Node = { kind: string; to: Node[]; dropped: boolean; id: string; startAt: number; stopAt: number; onended: (() => void) | null; gain: Param; frequency: Param; playbackRate: Param; pan: Param };
@@ -52,7 +52,7 @@ function work(s: ObjectiveSound, code: ObjectiveCode, holdS: number, from: numbe
   }
 }
 const played = (id: string): Node[] => nodes.filter((n) => n.kind === "source" && n.id === id);
-const shots = (kind: ObjectiveKind): Node[] => nodes.filter((n) => n.kind === "source" && WORK_CLIPS[kind].includes(n.id) && n.id !== "o_gen_hum" && n.id !== "o_truck_rustle" && n.id !== "o_radio_static");
+const shots = (kind: ObjectiveKind): Node[] => nodes.filter((n) => n.kind === "source" && WORK_CLIPS[kind].includes(n.id) && n.id !== "o_truck_rustle" && n.id !== "o_radio_static");
 /** The gain a looped source goes through. */
 const level = (n: Node): Param => (n.to[0]?.kind === "gain" ? n.to[0].gain : (n.to[0]?.to[0] as Node).gain);
 
@@ -99,21 +99,30 @@ describe("Epic 14: working at a side objective", () => {
     expect(s.playing).toBe(true);
   });
 
-  it("the Generator: one clunk per coil at 0, a third and two thirds, whatever the job's length, and the hum rises", () => {
+  it("the Generator (OG-E): a clunk per coil at 0, a third and two thirds, whatever the job's length; hum and coils spin up together", () => {
     for (const holdS of [20, 30]) {
       nodes = [];
       const s = new ObjectiveSound();
       work(s, "GN-E", holdS, 0, 0.5);
       expect(played("o_gen_coil")).toHaveLength(1);
-      const low = level(played("o_gen_hum")[0] as Node).goal;
+      const [hum] = played("o_gen_spin") as [Node];
+      const coils = played("o_gen_hum");
+      expect(coils).toHaveLength(3);
+      const [rate0, level0, coil0] = [hum.playbackRate.goal, level(hum).goal, level(coils[0] as Node).goal];
       work(s, "GN-E", holdS, 0.5, holdS / 3 - 0.1);
       expect(played("o_gen_coil")).toHaveLength(1);
-      expect(level(played("o_gen_hum")[2] as Node).goal).toBe(0);
-      work(s, "GN-E", holdS, holdS / 3 - 0.1, holdS - 0.1);
+      expect(level(coils[1] as Node).goal).toBe(0);
+      work(s, "GN-E", holdS, holdS / 3 - 0.1, holdS - 0.05);
       expect(played("o_gen_coil")).toHaveLength(3);
-      expect(played("o_gen_hum")).toHaveLength(3);
-      expect(level(played("o_gen_hum")[0] as Node).goal).toBeGreaterThan(low);
-      expect(level(played("o_gen_hum")[2] as Node).goal).toBeGreaterThan(0);
+      expect(played("o_gen_spin")).toHaveLength(1);
+      expect(hum.playbackRate.goal).toBeGreaterThan(rate0 * 2);
+      expect(hum.playbackRate.goal).toBeCloseTo(1.6, 1); // the page's speed at the end
+      expect(level(hum).goal).toBeGreaterThan(level0);
+      expect(level(coils[0] as Node).goal).toBeGreaterThan(coil0);
+      for (const [i, k] of OBJECTIVE_WORK.generator.coils.entries()) {
+        expect((coils[i] as Node).playbackRate.goal / hum.playbackRate.goal).toBeCloseTo(k.ratio, 1);
+        expect(level(coils[i] as Node).goal).toBeGreaterThan(level(hum).goal * 0.6);
+      }
       s.stop();
     }
   });
@@ -157,14 +166,23 @@ describe("Epic 14: working at a side objective", () => {
     work(s, "AT-A", 20, 5, 8);
     expect(played("o_truck_rustle")).toHaveLength(1);
     expect(shots("truck").length).toBeGreaterThan(n);
+  });
+
+  it("the Generator paused sinks to a low idle and comes back where it was, without a second clunk", () => {
     const g = new ObjectiveSound();
-    work(g, "GN-E", 20, 0, 5);
-    const hum = level(played("o_gen_hum")[0] as Node);
-    const full = hum.goal;
+    work(g, "GN-E", 20, 0, 8);
+    const hum = played("o_gen_spin")[0] as Node;
+    const [full, rate] = [level(hum).goal, hum.playbackRate.goal];
     ctx.currentTime += 1;
-    g.update(shown("GN-E", { progress: 0.25 }), true);
-    expect(hum.goal).toBeCloseTo(full * 0.35, 1); // the page's low idle
-    expect(hum.goal).toBeGreaterThan(0);
+    g.update(shown("GN-E", { progress: 0.4 }), true);
+    expect(level(hum).goal / full).toBeCloseTo(0.28, 1);
+    expect(hum.playbackRate.goal / rate).toBeCloseTo(0.6, 1);
+    ctx.currentTime += 5;
+    work(g, "GN-E", 20, 8, 8.1);
+    expect(level(hum).goal / full).toBeCloseTo(1, 1);
+    expect(hum.playbackRate.goal / rate).toBeCloseTo(1, 1);
+    expect(played("o_gen_coil")).toHaveLength(2);
+    expect(played("o_gen_spin")).toHaveLength(1);
   });
 
   it("stops, sources and nodes, when it leaves, is gone, is replaced, or nothing is to be heard (run over, solo pause, hidden tab)", () => {
@@ -186,7 +204,7 @@ describe("Epic 14: working at a side objective", () => {
       end(s);
       expect(s.playing, label).toBe(false);
       for (const n of hums) expect(n.stopAt, label).toBeGreaterThan(ctx.currentTime);
-      hums[0]?.onended?.();
+      for (const n of nodes) n.onended?.();
       expect(nodes.filter((n) => n.kind === "panner").every((n) => n.dropped), label).toBe(true);
     }
     expect(h.calls).toEqual([]); // no ending: none was finished
@@ -197,6 +215,11 @@ describe("Epic 14: working at a side objective", () => {
     work(s, "GN-E", 20, 15, 16);
     expect(played("o_gen_coil")).toHaveLength(0);
     for (const n of played("o_gen_hum")) expect(level(n).goal).toBeGreaterThan(0);
+    const whole = new ObjectiveSound();
+    work(whole, "GN-E", 20, 0, 16);
+    const [late1, whole1] = played("o_gen_spin") as [Node, Node];
+    expect(late1.playbackRate.goal).toBeCloseTo(whole1.playbackRate.goal, 1); // as loud and as fast as for who was there
+    expect(level(late1).goal / level(whole1).goal).toBeCloseTo(1, 1);
     const late = new ObjectiveSound();
     late.update(shown("GN-E", { progress: 1, doneS: 0.2 }), true);
     late.update(shown("GN-E", { progress: 1, doneS: 0.3 }), true);
@@ -204,14 +227,14 @@ describe("Epic 14: working at a side objective", () => {
     expect(h.calls).toEqual([]);
   });
 
-  it("finished: the work stops and the prop's own ending plays once, where it stands", () => {
+  it("finished: the work stops and the prop's own ending plays once where it stands, then the horn once for everybody", () => {
     for (const [code, kind] of Object.entries(KIND_OF) as [ObjectiveCode, ObjectiveKind][]) {
       h.calls.length = 0;
       const s = new ObjectiveSound();
       work(s, code, 20, 19, 19.9);
       for (let i = 0; i < 60; i++) s.update(shown(code, { progress: 1, doneS: i * FRAME }), true);
       expect(s.playing).toBe(false);
-      expect(h.calls).toEqual([[`objective_done_${kind}`, 3, 0]]);
+      expect(h.calls).toEqual([[`objective_done_${kind}`, 3, 0], ["objective_done_horn", 0, 1, DONE_SIGNAL.atS]]);
     }
     h.calls.length = 0;
     const slept = new ObjectiveSound();
@@ -220,10 +243,7 @@ describe("Epic 14: working at a side objective", () => {
     expect(h.calls).toEqual([]);
   });
 
-  it("the second round is still open: no spin-up, no done signal; every clip named here ships", () => {
-    expect(OBJECTIVE_WORK.generator.spin).toEqual({ from: 1, to: 1 });
-    expect(DONE_SIGNAL).toBe(null);
-    for (const id of Object.values(WORK_CLIPS).flat()) expect(CLIP_URLS.has(id), id).toBe(true);
-    for (const kind of ["generator", "truck", "radio"]) expect(CUES[`objective_done_${kind}`]?.clips).toEqual([`o_done_${kind}`]);
+  it("every clip named here ships", () => {
+    for (const id of [...Object.values(WORK_CLIPS).flat(), ...Object.values(DONE_ENDING).map((w) => w.clip), DONE_SIGNAL.clip]) expect(CLIP_URLS.has(id), id).toBe(true);
   });
 });

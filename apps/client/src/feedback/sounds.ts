@@ -7,7 +7,7 @@
 import { AMBIENCE_CLIP_GAIN, AMBIENCE_CLIP_IDS, AMBIENCE_CLIP_PARTS, AMBIENCE_LOOPS, RAIN_BEDS, RAIN_CLIPS, type AmbienceLoopId, type RainBed } from "../audio/ambience";
 import { getBuses } from "../audio/buses";
 import { getClip, loadClips } from "../audio/clipLoader";
-import { startWork } from "../audio/objectiveWork";
+import { objectiveDoneSound, startWork } from "../audio/objectiveWork";
 import { MUSIC_CLIP_IDS, MusicEngine, type MusicTrack } from "../audio/music";
 import {
   SFX_NAMES,
@@ -140,7 +140,7 @@ function playWork(kind: keyof typeof WORK_TITLES): () => void {
     const p = (performance.now() - t0) / 1000 / WORK_PLAY_S;
     if (p < 1) return v.update(p, WORK_HOLD_S, true, 0, 0);
     end();
-    playSfx(`objective_done_${kind}`);
+    objectiveDoneSound(kind, 0, 0);
   }, 16);
   return end;
 }
