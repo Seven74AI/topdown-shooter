@@ -1,11 +1,16 @@
 import {
+  SCREAM_RUSH_BIT,
   ZOMBIE_STATE,
+  boostedOfTypeState,
   burningOfTypeState,
+  headingToRad,
+  isScreamClockTypeState,
+  setScreamElapsedTicks,
   stateOfTypeState,
   typeOfTypeState,
   zombieGenerationOfNetId,
   zombieSlotOfNetId,
-  type ZombiePool,
+  type World,
 } from "@topdown/shared";
 import type { HordeSample } from "./hordeBuffer";
 
@@ -17,13 +22,15 @@ import type { HordeSample } from "./hordeBuffer";
  * `alivePos` and `aliveCount` rebuilt; slots not shown get `alivePos = −1` and `state = FREE`.
  * Only typed arrays are written: nothing is allocated.
  */
-export function mirrorZombies(sample: HordeSample, pool: ZombiePool): void {
+export function mirrorZombies(sample: HordeSample, world: World): void {
+  const pool = world.zombies;
   for (let i = 0; i < pool.aliveCount; i++) {
     const id = pool.aliveIds[i] as number;
     pool.alivePos[id] = -1;
     pool.state[id] = ZOMBIE_STATE.FREE;
   }
   pool.aliveCount = 0;
+  world.waves.rushing = false; // Story 14.3: the mirror uses it only for `isRushing` of a screaming Screamer, set below
   for (let k = 0; k < sample.count; k++) {
     const netId = sample.netId[k] as number;
     const slot = zombieSlotOfNetId(netId);
@@ -38,9 +45,20 @@ export function mirrorZombies(sample: HordeSample, pool: ZombiePool): void {
     pool.type[slot] = typeOfTypeState(ts);
     pool.state[slot] = stateOfTypeState(ts);
     pool.igniteTicks[slot] = burningOfTypeState(ts) ? 1 : 0; // Story 5.4: client-only burning flag (never feeds a sim)
+    pool.boostTicks[slot] = boostedOfTypeState(ts) ? 1 : 0; // Story 14.3: client-only "sped up" flag, the same way
     pool.generation[slot] = zombieGenerationOfNetId(netId);
-    pool.heading[slot] = sample.heading[k] as number;
     pool.alivePos[slot] = pool.aliveCount;
     pool.aliveIds[pool.aliveCount++] = slot;
+    if (isScreamClockTypeState(ts)) {
+      const clock = sample.heading[k] as number;
+      const screams = pool.state[slot] === ZOMBIE_STATE.SCREAM;
+      const rushes = screams && (clock & SCREAM_RUSH_BIT) !== 0;
+      pool.waveZombie[slot] = rushes ? 1 : 0;
+      if (rushes) world.waves.rushing = true;
+      setScreamElapsedTicks(world, slot, screams ? clock & ~SCREAM_RUSH_BIT : clock); // Story 14.3: read with `screamElapsedTicks`; the heading stays the last one
+      continue;
+    }
+    pool.heading[slot] = sample.heading[k] as number;
+    pool.facing[slot] = headingToRad(pool.heading[slot] as number); // Story 14.4: a shield streams its facing as the heading
   }
 }

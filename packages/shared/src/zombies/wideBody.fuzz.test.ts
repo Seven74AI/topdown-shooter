@@ -53,7 +53,7 @@ function wallSpec(side: number, x0: number, y0: number, along: number, out: numb
   return { x: x0 + 2 + o, y: y0 + a, rot: 1 }; // east
 }
 
-function trial(seed: number): WideTrial | null {
+function trial(seed: number, types: readonly ZombieTypeId[] = TYPES): WideTrial | null {
   const rng: Rng = createRng(seed * 7919 + 13);
   const world = createWorld({ balance, seed, map, systems: { waves: () => {} } });
   const stage = [1, 4, 5][rng.int(0, 2)] as number;
@@ -108,7 +108,7 @@ function trial(seed: number): WideTrial | null {
     players.push(p);
   }
   if (players.length === 0) return null;
-  const type = TYPES[rng.int(0, 1)] as ZombieTypeId;
+  const type = types[rng.int(0, 1)] as ZombieTypeId;
   const rz = balance.zombies.types[type]?.radiusM ?? 0;
   const rush = rng.int(0, 1) === 0;
   for (let tries = 0; tries < 200; tries++) {
@@ -164,6 +164,27 @@ describe("Story 6.13: wide-body fuzz round barricade boxes with 0.5 m diagonal g
       expect(parts.next().done, "the run reached this part's end (and no further)").toBe(part === 4);
     }, 120_000);
   });
+});
+
+/**
+ * Story 14.4: the same boxes with Riot zombies (0.42 m, the only wide body narrower than a path cell). Seeds 202, 341 and
+ * 461: before the fix in `zombieAi.ts` they leaned on a barricade for ever, aiming at the building behind it.
+ */
+describe("Story 14.4: Riot zombies round the same barricade boxes", () => {
+  it.each([1, 2, 3, 4])("each reaches a player or attacks a building, never stands still, never in a box: part %i of 4", (part) => {
+    const fails: string[] = [];
+    const seen = { player: 0, building: 0, none: 0 };
+    for (let seed = (part - 1) * 125 + 1; seed <= part * 125; seed++) {
+      const t = trial(seed, ["riot", "riot"]);
+      if (!t) continue;
+      const r = runTrial(t, ticksFor(BOUND_S));
+      seen[r.outcome]++;
+      if (r.outcome === "none" || r.longestStill > ticksFor(STILL_S) || r.inBox) fails.push(`${t.label}: ${r.outcome} @${r.atTick} still ${r.longestStill} inBox ${r.inBox}`);
+    }
+    expect(fails, fails.join("\n")).toEqual([]);
+    expect(seen.player).toBeGreaterThan(10);
+    expect(seen.building).toBeGreaterThan(10);
+  }, 120_000);
 });
 
 /**

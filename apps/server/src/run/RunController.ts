@@ -275,6 +275,8 @@ export interface RunControllerOptions {
   bossWaves?: readonly number[] | null;
   /** Story 6.8 dev (`DEV_EVENTS=car_alarm@3,stampede@4`): the run's event schedule instead of the draw. null = the real draw. */
   events?: readonly { readonly kind: string; readonly wave: number }[] | null;
+  /** Story 14.5 dev (`DEV_OBJECTIVE=truck:1@4`): the run's side objective instead of the draw. null = the real draw. */
+  objective?: World["debug"]["objective"];
   /**
    * Story 7.12: the loot plan's server-only salt (D3: a random u32 per run from the room; default 0
    * for tests and replays), the look of this server's previous bag (7-UI-6: never twice in a row;
@@ -289,6 +291,8 @@ export interface RunControllerOptions {
   scenario?: TestScenario | null;
   /** Story 6.1 dev (`DEV_START_WAVE=7`): the first build phase leads into this wave (and applies its decay stage). null = wave 1. */
   startWave?: number | null;
+  /** Story 14.2: the difficulty (default Normal; a resume keeps the save's). */
+  difficulty?: number;
   /**
    * Dev (`DEV_PLACED_BUILDING_HP=0.5`, Story 3.7): every newly placed building starts at this share
    * of its HP, so repairs can be checked before Story 3.5's zombies damage buildings. null = full HP.
@@ -393,12 +397,14 @@ export class RunController {
       resumeSavedRun(this.world, restored.away.map((r) => r.player)); // tonight's calm phase: a fresh timer (E8-R4), Ready cleared, no take-back
       return;
     }
+    this.world.run.difficulty = opts.difficulty ?? 0; // Story 14.2: before the first build start draws the twists
     if (opts.devLoot) forceLootPlan(this.world, opts.devLoot[0], opts.devLoot[1]); // Story 7.12 dev switch
     this.world.waves.paused = opts.pauseWaves === true;
     this.world.debug.waveMix = opts.waveMix ?? null;
     this.world.debug.decayStageByWave = opts.decayStageByWave ?? null; // before the first build start
     this.world.debug.shopCards = opts.shopCards ?? null; // Story 5.13: before the first offers are drawn
     this.world.debug.bossWaves = opts.bossWaves ?? null; // Story 6.5
+    this.world.debug.objective = opts.objective ?? null; // Story 14.5: before the first build start draws it
     this.world.debug.events = opts.events ?? null; // Story 6.8: before the first build start draws the schedule
     if (opts.scenario) applyTestScenario(this.world, opts.scenario);
     if (opts.startWave) applyStartWave(this.world, opts.startWave); // Story 6.1 dev switch, before the first build start

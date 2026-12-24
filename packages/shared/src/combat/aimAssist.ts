@@ -8,7 +8,7 @@ import { maxZombieRadius } from "../zombies/zombieTypes";
 import type { ZombieView } from "./rewind";
 import { bulletBlockT, bulletLineClear } from "./cover";
 import { bossBodyOn } from "../boss/bossState";
-import { createFogBeam, createFogRadii, fogRadiiOf, fogVisibility } from "../decay/collapse";
+import { createFogBeam, createFogRadii, fogBeamsOn, fogRadiiOf, fogVisibility } from "../decay/collapse";
 import { flashlightOf } from "../player/flashlight";
 
 /** Story 6.4 (F4): who shoots (the fog filter's viewer: position and owned gear for the beam). */
@@ -91,7 +91,8 @@ export function assistAim(
   }
   // Story 6.4 (F4): the fog radii once per call; the shooter's own beam along the aim.
   const fogOn = shooter !== null && fogRadiiOf(world, fogRadii).radiusM !== Infinity;
-  if (fogOn && shooter) {
+  const beams = fogOn && fogBeamsOn(world) ? 1 : 0;
+  if (beams > 0 && shooter) {
     const b = fogBeam[0] as (typeof fogBeam)[number];
     b.x = shooter.x;
     b.y = shooter.y;
@@ -118,7 +119,7 @@ export function assistAim(
     if ((vx * dirX + vy * dirY) / d < cosLimit) continue;
     if (d2 < bestD2) {
       if (!bulletLineClear(world, ox, oy, zx, zy)) continue; // Story 4.2: never bend a shot into cover
-      if (fogOn && shooter && fogVisibility(fogRadii, shooter.x, shooter.y, zx, zy, fogBeam, 1) <= 0) continue; // Story 6.4: never into the fog
+      if (fogOn && shooter && fogVisibility(fogRadii, shooter.x, shooter.y, zx, zy, fogBeam, beams) <= 0) continue; // Story 6.4: never into the fog
       best = id;
       bossBest = false;
       bestD2 = d2;

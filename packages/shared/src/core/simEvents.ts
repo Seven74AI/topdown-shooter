@@ -1,10 +1,11 @@
+import type { ObjectiveKind } from "../objectives/objectiveState";
 import type { EventKind, EventOutcome } from "../events/eventState";
 
 /**
  * Why money was earned (Story 3.2). Append only: the index goes on the wire (`net/netEvents.ts`).
  * Story 4.5 appends "refund" (then a building a decay stage destroyed: 50 % back; Story 12.4: decay never refunds, so today only selling and take-back, 5.20, pay it).
  */
-export const MONEY_REASONS = ["kill", "assist", "revive", "wave", "refund", "boss", "event"] as const; // Story 6.7: + "boss"; 6.10: + "event" (append only: the wire sends the index)
+export const MONEY_REASONS = ["kill", "assist", "revive", "wave", "refund", "boss", "event", "bounty"] as const; // Story 6.7: + "boss"; 6.10: + "event"; 14.1: + "bounty" (append only: the wire sends the index)
 export type MoneyReason = (typeof MONEY_REASONS)[number];
 
 /**
@@ -103,18 +104,18 @@ export type SimEvent =
   /** Story 3.1: a build phase started; `wave` is the wave that comes after it. */
   | { type: "build.started"; wave: number }
   /** Story 3.2: the economy system paid `amount` into `playerId`'s wallet. */
-  | { type: "money.earned"; playerId: string; amount: number; reason: MoneyReason }
+  | { type: "money.earned"; playerId: string; amount: number; reason: MoneyReason; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 3.4: `ownerId` placed a building (min corner on lattice point gx, gy in 0.5 m units; rotation 0–3). */
   | { type: "building.placed"; buildingId: number; buildingType: string; ownerId: string; gx: number; gy: number; rot: number; /** Story 5.23: client only (never on the wire): seconds since it happened, set by NetSimHost on drain (a woken tab plays no feel). */ ageS?: number }
   /** Story 3.5: zombies broke a building (it is already removed; position for the debris FX). */
-  | { type: "building.destroyed"; buildingId: number; buildingType: string; ownerId: string; gx: number; gy: number; rot: number; cause?: BuildingLossCause }
+  | { type: "building.destroyed"; buildingId: number; buildingType: string; ownerId: string; gx: number; gy: number; rot: number; cause?: BuildingLossCause; /** Client only: seconds since it happened (a woken tab lays no old wreck). */ ageS?: number }
   /** Story 3.7: `playerId` repaired building `buildingId` to full HP for `cost`; (x, y) = its footprint's centre in metres. */
-  | { type: "building.repaired"; buildingId: number; playerId: string; cost: number; x: number; y: number }
+  | { type: "building.repaired"; buildingId: number; playerId: string; cost: number; x: number; y: number; /** Client only, as above. */ ageS?: number }
   /**
    * Story 3.6: turret `buildingId` fired a shot from its muzzle (x, y) along the unit (dirX, dirY).
    * On the wire only the id and heading travel; the client computes the muzzle from its building.
    */
-  | { type: "turret.fired"; buildingId: number; x: number; y: number; dirX: number; dirY: number }
+  | { type: "turret.fired"; buildingId: number; x: number; y: number; dirX: number; dirY: number; /** Story 14.6: a Smart turret's first shot at a new target (absent otherwise, and always on a basic one). */ newTarget?: true }
   /**
    * Story 4.5: the build start moved the district to decay stage `stage` (from `from`); the map's
    * mutations, building refunds and push-outs are done and the flow fields rebuilt. The client
@@ -125,7 +126,7 @@ export type SimEvent =
    * Story 5.9: `playerId` upgraded their building `buildingId` to `toType` for `cost` (the step
    * price); (x, y) = its footprint's centre. FX + HUD only (type, HP and wallet come from schema).
    */
-  | { type: "building.upgraded"; buildingId: number; playerId: string; cost: number; toType: string; x: number; y: number }
+  | { type: "building.upgraded"; buildingId: number; playerId: string; cost: number; toType: string; x: number; y: number; /** Client only, as above. */ ageS?: number }
   /**
    * Story 5.20: `ownerId` sold (or took back) building `buildingId` (its type and rotation, for the
    * lift-and-fade footprint) for `refund` (already removed and refunded); (x, y) = its footprint's centre in metres. FX only (removal and wallet come from schema).
@@ -164,6 +165,15 @@ export type SimEvent =
   | { type: "acid.splashed"; puddleId: number; x: number; y: number; hitPlayerId: string | null; /** Review M1: client only, as above. */ ageS?: number }
   /** Story 5.7: a Brute appeared (roar on every one; `first` = the run's first Brute: the "Brute!" banner). Sent to everyone. */
   | { type: "zombie.brute_spawned"; zombieId: number; x: number; y: number; first: boolean; /** Client only: seconds since it happened (a woken tab's backlog: no late banner). */ ageS?: number }
+  /** Story 14.3: Screamer `zombieId` stopped at (x, y) and warns (its streamed WINDUP state); it screams `scream.windupS` later unless it dies. */
+  | { type: "screamer.warned"; zombieId: number; x: number; y: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 14.3: it screams from now for `scream.screamS` (its streamed SCREAM state) at (x, y): `boosted` zombies round it were sped up (each one's streamed "sped up" bit). */
+  | { type: "screamer.screamed"; zombieId: number; x: number; y: number; boosted: number; /** Client only: the generation its wire id carried (the slot may hold another by now). */ generation?: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /**
+   * Story 14.4: a shield stopped a bullet: no damage, no `zombie.hit`. (x, y) = where it met the shield, (dirX, dirY) = the
+   * bullet's direction; `sourceId` = the shooter (null for a turret's shot, with its `buildingId`, server only).
+   */
+  | { type: "zombie.shot_blocked"; zombieId: number; x: number; y: number; dirX: number; dirY: number; weapon: string; sourceId: string | null; buildingId?: number; /** Client only: the generation its wire id carried (the slot may hold another by now). */ generation?: number; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 5.1: `playerId` upgraded the weapon in `slot` to `level` (2–maxLevel; build phase only). */
   | { type: "weapon.upgraded"; playerId: string; weapon: string; slot: 0 | 1; level: number }
   /** Story 6.9 (G6): `playerId` took the supply crate: `weapon` at `level` into `slot` (any phase; no money). */
@@ -269,6 +279,11 @@ export type SimEvent =
   | { type: "loot.found"; playerId: string; wave: number; /** Client only: seconds since it happened (a woken tab: no late toast). */ ageS?: number }
   /** Nobody took it: its 20 s ran out (or the run ended). */
   | { type: "loot.expired" }
+  // Story 14.5: the side objective (global on the wire).
+  /** Its state changed (`OBJECTIVE_STATE`; 0: gone). `look` = the index into its kind's looks. */
+  | { type: "objective.changed"; kind: ObjectiveKind; look: number; state: number; x: number; y: number }
+  /** The Radio's supply drop: `DROP_PHASE` (0: gone, taken by `playerId` when not null). */
+  | { type: "objective.drop"; phase: number; x: number; y: number; playerId: string | null }
   | { type: "test.ping"; n: number }; // used by core tests only; remove once real events cover them
 
 export type SimEventType = SimEvent["type"];

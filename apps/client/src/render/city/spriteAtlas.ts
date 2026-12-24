@@ -1,3 +1,6 @@
+import { NEW_ZOMBIE_LOOKS } from "./newZombieFrames";
+import { drawRiot } from "./riotArt";
+import { drawScreamer } from "./screamerArt";
 import type * as Phaser from "phaser";
 import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { frameName, packAtlas, variantLetter, type FrameSpec, type PlacedFrame } from "./atlasLayout";
@@ -26,7 +29,7 @@ export const ATLAS_FX = "atlas_fx";
 /** Collision radius in frame px (characters are drawn in radius units, so the frame fits every balance radius). */
 export const CHAR_R_PX = 34;
 /** Walker/runner/crawler variants (clothes); the survivor has one. */
-export const ZOMBIE_VARIANTS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 }; // Story 5.7: BR1–BR5; Story 5.8: BL1–BL5
+export const ZOMBIE_VARIANTS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: NEW_ZOMBIE_LOOKS, riot: NEW_ZOMBIE_LOOKS }; // Story 5.7: BR1–BR5; Story 5.8: BL1–BL5; Story 14.3: SC-A, SC-C; Story 14.4: RZ-A, RZ-C
 
 /** Frame names per zombie type (built once: views never build strings per frame). */
 export const ZOMBIE_FRAMES: Readonly<Record<ZombieTypeId, readonly string[]>> = Object.fromEntries(
@@ -260,6 +263,9 @@ export function drawCharacterFrame(g: CanvasRenderingContext2D, f: PlacedFrame):
     if (name === f.name && art) return drawSurvivor(g, CHAR_R_PX, (c, r) => art(c, "held", r), WEAPON_BACK_ART[weapon]); // Story 5.4: FT1's tanks
   }
   const z = zombieOf(f.name);
+  // Stories 14.3 / 14.4: the approved looks' first walk picture
+  if (z?.type === "screamer") return drawScreamer(g, CHAR_R_PX, z.variant, "walk");
+  if (z?.type === "riot") return drawRiot(g, CHAR_R_PX, z.variant, "walk");
   if (z) drawZombie(g, z.type, CHAR_R_PX, z.variant);
   const w = SPITTER_WINDUP_FRAMES.indexOf(f.name);
   if (w >= 0) drawZombie(g, "spitter", CHAR_R_PX, w, true);

@@ -11,7 +11,8 @@ import { PROGRESSION, type Progression } from "../config/progression";
  * - `endless` / `endlessBoss`: endless waves × `perEndlessWave` and endless Behemoths × `endlessBehemoth`, ONLY on an
  *   extract (S4 "a bet": a wipe after Stay loses them, D5);
  * - `rookie`: lifetime Supplies before this run below `rookieLift.belowLifetime` → the whole run × `multiplier`
- *   (S5: the run that crosses the line is still doubled, D3).
+ *   (S5: the run that crosses the line is still doubled, D3);
+ * - `levelBonus` (Story 14.2): what the difficulty's `suppliesMult` adds to the lines above, before the rookie doubling.
  */
 export type SuppliesEnding = "wiped" | "extracted" | "lost" | "quit";
 
@@ -33,6 +34,8 @@ export interface SuppliesLines {
 
 export interface RunSupplies extends SuppliesLines {
   rookie: boolean;
+  /** Absent on Normal. */
+  levelBonus?: number;
   total: number;
 }
 
@@ -40,7 +43,7 @@ export type SuppliesConfig = Progression["supplies"];
 
 const count = (n: number): number => (Number.isInteger(n) && n > 0 ? n : 0);
 
-export function runSupplies(record: RunRecord, ending: SuppliesEnding, lifetimeBefore: number, cfg: SuppliesConfig = PROGRESSION.supplies): RunSupplies {
+export function runSupplies(record: RunRecord, ending: SuppliesEnding, lifetimeBefore: number, cfg: SuppliesConfig = PROGRESSION.supplies, levelMult = 1): RunSupplies {
   const extracted = ending === "extracted";
   const endlessBosses = count(record.endlessBossesIn);
   const runBosses = Math.max(0, count(record.bossesIn) - endlessBosses);
@@ -50,8 +53,10 @@ export function runSupplies(record: RunRecord, ending: SuppliesEnding, lifetimeB
   const endless = extracted ? count(record.endlessWavesIn) * cfg.perEndlessWave : 0;
   const endlessBoss = extracted ? endlessBosses * cfg.endlessBehemoth : 0;
   const rookie = lifetimeBefore < cfg.rookieLift.belowLifetime;
-  const total = (waves + boss + extract + endless + endlessBoss) * (rookie ? cfg.rookieLift.multiplier : 1);
-  return { waves, boss, extract, endless, endlessBoss, rookie, total };
+  const lines = waves + boss + extract + endless + endlessBoss;
+  const levelBonus = Math.round(lines * levelMult) - lines;
+  const total = (lines + levelBonus) * (rookie ? cfg.rookieLift.multiplier : 1);
+  return { waves, boss, extract, endless, endlessBoss, rookie, ...(levelBonus > 0 ? { levelBonus } : {}), total };
 }
 
 /** The ending a player banks with: the run's ending, or `quit` for a player who was not in the run when it ended. */

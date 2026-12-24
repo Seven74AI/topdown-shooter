@@ -161,6 +161,11 @@ export function wavePct(world: Readonly<World>, n: number): number {
   return n >= 1 && n <= t.length ? (t[n - 1] as number) : 0;
 }
 
+/** Story 14.5 (G1): `wavePct`, but 0 for the wave a finished Generator keeps the streetlights on. */
+function streetPct(world: Readonly<World>, n: number): number {
+  return world.objective.lights && n === world.balance.objectives.generator.lightsWave ? 0 : wavePct(world, n);
+}
+
 /** Story 6.12: wave `n` is an endless wave (past `runWaves`, after Stay). */
 function endlessWave(world: World, n: number): boolean {
   return world.run.endless && n > world.balance.waves.runWaves;
@@ -181,7 +186,7 @@ function alphaOf(pct: number, half: boolean, halfDarkK: number): number {
  * wave's entry > 0 → that entry at half strength; else 0. Story 6.12: odd endless waves →
  * `endlessLightPct` (before a power failure); even endless waves → `endlessLightPct` at half
  * strength (after it: a power failure turns the half dark into 20 %); endless build phases half dark.
- * Story 6.11: the vote keeps the wave's rule.
+ * Story 6.11: the vote keeps the wave's rule. Story 14.5: a finished Generator's wave counts as a lit one.
  * Review H1 (FR87): the dev `forcedPct` (cheat, `?blackout=`, `DEV_FORCE_BLACKOUT`) may only DARKEN:
  * it applies (never half) when its darkness is at least the rule's, else the rule stands. Results
  * are always lit (review L8).
@@ -197,7 +202,7 @@ export function refreshBlackout(world: World): void {
     // lit, whatever the inputs
   } else if (phase === "wave" || phase === "vote") {
     // Story 6.11: the vote keeps the cleared wave's light (it is still that night).
-    const w = wavePct(world, n);
+    const w = streetPct(world, n);
     if (w > 0) pct = w;
     else if (endlessWave(world, n) && n % 2 === 1 && b.endlessOddWaves) pct = b.endlessLightPct; // Story 6.12 (F5): odd endless waves are pitch black
     else if (s.powerFailure) pct = b.powerFailureLightPct; // 6.12 D6/D8: a power failure in an even endless wave → 20 %, full strength
@@ -206,8 +211,8 @@ export function refreshBlackout(world: World): void {
       half = true;
     }
   } else if (phase === "build" && b.halfDarkInBuild) {
-    const coming = wavePct(world, n + 1);
-    const last = wavePct(world, n);
+    const coming = streetPct(world, n + 1);
+    const last = streetPct(world, n);
     pct = coming > 0 ? coming : last;
     if (pct === 0 && endlessWave(world, n + 1)) pct = b.endlessLightPct; // Story 6.12: endless build phases half dark, as at stage 5
     half = pct > 0;

@@ -165,7 +165,7 @@ export {
   type SimEventsFlushed,
 } from "./net/netEvents";
 export { movePlayers, updatePlayers } from "./player/movement";
-export { ZOMBIE_STATE, ZOMBIE_TYPES, isRushState, isSwellState, isWindupState, type ZombieTypeId } from "./zombies/zombieTypes";
+export { ZOMBIE_STATE, ZOMBIE_TYPES, isRushState, isScreamState, isSwellState, isWindupState, type ZombieTypeId } from "./zombies/zombieTypes";
 export { isZombieAlive, killZombie, spawnZombie, zombieTypeOf, type ZombiePool } from "./zombies/zombiePool";
 export { SPAWN_CLEAR_M, spawnInView, spawnRing, type ViewRect } from "./zombies/spawnRing";
 export { BRUTE_LOOKS, announceSpawn, bruteLookIndex } from "./zombies/brute"; // Story 5.7
@@ -185,6 +185,8 @@ export {
   updateGas,
   type BlastQueue,
 } from "./zombies/bloater"; // Story 5.8
+export { isRushing, screamElapsedTicks, screamerStats, setScreamElapsedTicks } from "./zombies/screamer"; // Story 14.3
+export { shieldStats, shieldStops, wayRoundShield } from "./zombies/shield"; // Story 14.4
 export { createSpatialGrid, queryRadius, queryRect, rebuildGrid, type SpatialGrid } from "./core/spatialGrid";
 export {
   HORDE_BACKPRESSURE_BYTES,
@@ -234,6 +236,11 @@ export {
   wireState,
   BURNING_STATE_BIT,
   MAX_WIRE_ZOMBIE_STATE,
+  MAX_WIRE_ZOMBIE_TYPE,
+  boostedOfTypeState,
+  SCREAM_RUSH_BIT,
+  isScreamClockTypeState,
+  wireType,
   typeOfTypeState,
   writeHordeHeader,
   writeHordeRecord,
@@ -333,7 +340,8 @@ export {
   lobbySetLookSchema, // Story 7.10 (D3)
   type LobbySetLook,
   lobbyCitySchema, // Story 11.7
-  lobbyDistrictSchema, // Story 7.7
+  lobbyDistrictSchema,
+  lobbyDifficultySchema, // Story 7.7
   type LobbyCityRefused, type LobbyDistrictReset,
   netPongSchema,
   playerNameSchema,
@@ -495,6 +503,8 @@ export { canStart, startBlocker, type ReadyFlag, type StartBlocker } from "./net
 export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode, normalizeRoomCode } from "./net/roomCode";
 export {
   BOSS_STATE_FIELDS,
+  OBJECTIVE_STATE_FIELDS,
+  type ObjectiveStateView,
   type BossStateView,
   BUILDING_STATE_FIELDS,
   PLAYER_STATE_FIELDS,
@@ -522,6 +532,8 @@ export {
   botPlaceCandidate,
   botPlaceTries,
   botShopNext,
+  botUpgradeFrom,
+  buildingCountsAs,
   botCardIndex,
   BOT_LIST_DONE,
   botGearPrice,
@@ -633,6 +645,8 @@ export {
 export { updateBuildings } from "./buildings/buildingSystem";
 // Story 3.6: auto-turrets.
 export { buildingCentreX, buildingCentreY, nearestZombieInRange, turretStats, updateTurrets } from "./buildings/turret";
+export { BOSS_TARGET, NO_TARGET, SMART_PRIORITY, beginSmartTurrets, smartPriority, smartTarget } from "./buildings/smartTurret"; // Story 14.6 (the view asks it too: whom would it choose now)
+export { leadAim } from "./buildings/turretAim";
 // Story 3.7: repairs.
 export { REPAIR_ERRORS, buildingAtPoint, isDamaged, repairBuilding, repairCost, repairError, type RepairError, type Repaired } from "./buildings/repair";
 // Story 5.9: walls vs floor, upgrades, spike traps, mines, the shared blast.
@@ -784,6 +798,7 @@ export {
   collapseStyleAt,
   createFogBeam,
   createFogRadii,
+  fogBeamsOn,
   fogRadiiOf,
   fogVisibility,
   isPowerOut,
@@ -892,3 +907,13 @@ export {
 } from "./net/report";
 // Story 10.13: the assets feedback page's protocol is NOT re-exported here: import it from "@topdown/shared/feedback"
 // (its zod schemas are module-level calls Rollup can't drop, so through this index they would land in the game's chunk).
+export { BOUNTY_NONE_WIRE, TWIST_KINDS, twistKindOf, twistOfWave, type TwistKind, type TwistState } from "./twists/twistState";
+export { drawTwists, refreshTwist, waveTwist } from "./twists/twists";
+// Story 14.5: the side objective
+export { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE, type ObjectiveDropState, type ObjectiveKind, type ObjectiveState } from "./objectives/objectiveState";
+export { inObjectiveRing, nearObjective, objectiveBlocksBuilding, objectiveHoldTicks, objectiveKind, objectiveLook, objectiveStands, objectiveStateTicks, objectiveUsable, type PropBox, type PropLook } from "./objectives/props";
+export { OBJECTIVE_BOX, OBJECTIVE_OPENS_BOX, applyObjectiveSolids } from "./objectives/objectiveSolids";
+export { giveTruckLevels, objectiveRingHeld, objectiveWaveFree } from "./objectives/objective";
+export { lastWaveOf, objectiveSpots, placeObjective } from "./objectives/placement";
+export { parseDevObjective } from "./objectives/devObjective";
+export { DIFFICULTIES, NIGHTMARE_KEY, difficultyMask, difficultyName, difficultyOf, difficultyRefusal, difficultyUnlocks, openDifficulty, type DifficultyRefusal } from "./meta/difficulty"; // Story 14.2

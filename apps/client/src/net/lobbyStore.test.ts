@@ -16,6 +16,8 @@ function snap(over: Partial<LobbySnapshot> = {}): LobbySnapshot {
     localPlayerId: "p0",
     district: "downtown", // Story 7.7
     districtsOpen: 1,
+    difficulty: 0, // Story 14.2
+    difficultyOpen: 1,
     cityCode: "",
     cityError: "",
     cityErrorSeq: 0,
@@ -50,7 +52,7 @@ describe("snapshotLobby", () => {
       ["p2", fakePlayer(2, { name: "Cid", ready: true, look: "v1|top:hoodie|head:beanie" })], // Story 7.9 review L1: a real code
       ["p0", player(0, "Ana")],
     ]);
-    const state: RunStateView = { phase: "lobby", hostSlot: 0, players, buildings: new Map(), tick: 0, wave: 0, remaining: 0, aliveCount: 0, resultWave: 0, resultEnding: "", buildTicksLeft: 0, scenario: "", runSeed: 0, decayStage: 0, decayVariants: 0, decayFiresOut: 0, blackoutPct: 0, halfDark: false, voteTicksLeft: 0, endless: false, eventKind: 255, eventPhase: 0, eventStartTick: 0, eventPhaseTick: 0, eventX: 0, eventY: 0, eventLane: 255, crateWeapon: 255, crateClaimSlot: 255, crateClaimTicks: 0, npcX: 0, npcY: 0, npcHp: 0, npcState: 0, npcLook: 0, npcLeaderSlot: 255, safeX: 0, safeY: 0, frozen: false, resumeIn: 0, lootBagState: 0, lootBagX: 0, lootBagY: 0, lootBagUntilTick: 0, lootBagVariant: 0, district: "downtown", districtsOpen: 1, cityCode: "", citySeed: 0, cityVersion: 0, leftSeats: "" };
+    const state: RunStateView = { phase: "lobby", hostSlot: 0, players, buildings: new Map(), tick: 0, wave: 0, remaining: 0, aliveCount: 0, resultWave: 0, resultEnding: "", buildTicksLeft: 0, scenario: "", runSeed: 0, decayStage: 0, decayVariants: 0, decayFiresOut: 0, blackoutPct: 0, halfDark: false, voteTicksLeft: 0, endless: false, eventKind: 255, twist: 0, bountyZombie: 65535, eventPhase: 0, eventStartTick: 0, eventPhaseTick: 0, eventX: 0, eventY: 0, eventLane: 255, crateWeapon: 255, crateClaimSlot: 255, crateClaimTicks: 0, npcX: 0, npcY: 0, npcHp: 0, npcState: 0, npcLook: 0, npcLeaderSlot: 255, safeX: 0, safeY: 0, frozen: false, resumeIn: 0, lootBagState: 0, lootBagX: 0, lootBagY: 0, lootBagUntilTick: 0, lootBagVariant: 0, district: "downtown", districtsOpen: 1, difficulty: 1, difficultyOpen: 3, cityCode: "", citySeed: 0, cityVersion: 0, leftSeats: "" };
     const s = snapshotLobby("ABCD", state, "p2");
     expect(s).toEqual({
       code: "ABCD",
@@ -64,6 +66,8 @@ describe("snapshotLobby", () => {
       resumeWave: 0, // Story 8.6
       district: "downtown", // Story 7.7
       districtsOpen: 1,
+      difficulty: 1, // Story 14.2
+      difficultyOpen: 3,
       cityCode: "",
       cityError: "",
       cityErrorSeq: 0,

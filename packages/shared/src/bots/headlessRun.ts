@@ -1,3 +1,5 @@
+import type { TwistKind } from "../twists/twistState";
+import { waveTwist } from "../twists/twists";
 import type { Balance } from "../config/balance";
 import { TICK_DT_S, TICK_RATE_HZ } from "../config/constants";
 import type { SimEvent } from "../core/simEvents";
@@ -24,6 +26,8 @@ import type { PlayerInit } from "../player/player";
  */
 /** Story 5.7: the Brute's type index (the sims log its spawns and kills). */
 const BRUTE_TYPE = zombieTypeIndex("brute");
+const SCREAMER_TYPE = zombieTypeIndex("screamer"); // Story 14.3
+const RIOT_TYPE = zombieTypeIndex("riot"); // Story 14.4
 
 export interface HeadlessRunOptions {
   balance: Balance;
@@ -77,6 +81,8 @@ export interface HeadlessWaveLog {
   revives: number;
   /** Players standing when the wave ended (or 0 for the wiped wave). */
   standing: number;
+  /** Story 14.1: the wave's twist (null: none). */
+  twist: TwistKind | null;
 }
 
 export interface HeadlessRunLog {
@@ -106,7 +112,7 @@ export interface HeadlessRunLog {
   /** Story 6.9 review L10: building refunds per player (`money.earned` reason "refund"; not in `earned`). */
   refunded: number[];
   /** Money paid to the whole team by reason (kill, assist, revive, wave bonus). */
-  earnedBy: { kill: number; assist: number; revive: number; wave: number; refund: number; boss: number; event: number };
+  earnedBy: { kill: number; assist: number; revive: number; wave: number; refund: number; boss: number; event: number; bounty: number };
   /** Turrets' kills (they pay the owner `buildingKillShare`; included in `earnedBy.kill`). */
   turretKills: number;
   /** Story 5.3: players' kills by weapon id (liveness of a new weapon in the sims). */
@@ -133,6 +139,8 @@ export interface HeadlessRunLog {
   brutes: { spawnedInWave: number[]; killed: number; killPay: number };
   /** Story 5.8 (liveness): Bloater swells and bursts per wave (index = wave − 1), chain links, players hit by blasts. */
   bloaters: { swellsInWave: number[]; burstsInWave: number[]; chains: number; playerHits: number };
+  /** Stories 14.3 / 14.4 (liveness), per wave (index = wave − 1): warnings, screams, bullets stopped by shields; Screamers and Riot zombies killed in the run. */
+  newTypes: { warningsInWave: number[]; screamsInWave: number[]; blocksInWave: number[]; screamersKilled: number; riotsKilled: number };
 }
 
 /** Story 7.12 (tests): the bot's move straight at the bag. */
@@ -183,7 +191,7 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
     buildingsPlaced: ids.map(() => 0),
     spent: ids.map(() => 0),
     refunded: ids.map(() => 0),
-    earnedBy: { kill: 0, assist: 0, revive: 0, wave: 0, refund: 0, boss: 0, event: 0 },
+    earnedBy: { kill: 0, assist: 0, revive: 0, wave: 0, refund: 0, boss: 0, event: 0, bounty: 0 },
     turretKills: 0,
     killsByWeapon: {},
     upgrades: ids.map(() => 0),
@@ -199,6 +207,7 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
     waves: [],
     brutes: { spawnedInWave: [], killed: 0, killPay: 0 },
     bloaters: { swellsInWave: [], burstsInWave: [], chains: 0, playerHits: 0 },
+    newTypes: { warningsInWave: [], screamsInWave: [], blocksInWave: [], screamersKilled: 0, riotsKilled: 0 },
   };
   const perWave = (a: number[]): void => {
     const i = Math.max(0, world.waves.number - 1);
@@ -216,7 +225,7 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
   world.events.subscribe((e: SimEvent) => {
     switch (e.type) {
       case "wave.started":
-        current = { wave: e.number, size: e.size, ticks: 0, downs: 0, revives: 0, standing: 0 };
+        current = { wave: e.number, size: e.size, ticks: 0, downs: 0, revives: 0, standing: 0, twist: waveTwist(world, e.number) };
         waveStart = world.tick;
         log.waves.push(current);
         break;
@@ -255,7 +264,18 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
         perWave(log.bloaters.burstsInWave);
         if (e.chain) log.bloaters.chains++;
         break;
+      case "screamer.warned":
+        perWave(log.newTypes.warningsInWave);
+        break;
+      case "screamer.screamed":
+        perWave(log.newTypes.screamsInWave);
+        break;
+      case "zombie.shot_blocked":
+        perWave(log.newTypes.blocksInWave);
+        break;
       case "zombie.killed": {
+        if (world.zombies.type[e.zombieId] === SCREAMER_TYPE) log.newTypes.screamersKilled++;
+        else if (world.zombies.type[e.zombieId] === RIOT_TYPE) log.newTypes.riotsKilled++;
         if (e.buildingId !== undefined) log.turretKills++;
         if (world.zombies.type[e.zombieId] === BRUTE_TYPE) {
           log.brutes.killed++;

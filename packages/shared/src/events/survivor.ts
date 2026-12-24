@@ -1,5 +1,6 @@
 import { ticksFor } from "../core/time";
 import { TICK_DT_S } from "../config/constants";
+import { nearObjective } from "../objectives/props";
 import type { World } from "../core/world";
 import type { EventSpot } from "../map/districtMap";
 import type { PlayerState } from "../player/player";
@@ -58,6 +59,7 @@ function hasFarSafe(world: Readonly<World>, s: EventSpot, stage: number): boolea
 /** Open, free of boxes / fire at `clearR` (> 0), and for the NPC one with a far-enough flag. */
 function usable(world: Readonly<World>, s: EventSpot, kind: EventSpot["kind"], stage: number, clearR: number): boolean {
   if (!openSpot(s, kind, stage) || (clearR > 0 && boxOrFireBlocked(world, s.x, s.y, clearR))) return false;
+  if (nearObjective(world, s.x, s.y, world.balance.objectives.buildClearM)) return false; // Story 14.5: the flag never stands in the prop
   return kind !== "survivor" || hasFarSafe(world, s, stage);
 }
 

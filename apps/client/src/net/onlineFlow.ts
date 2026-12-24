@@ -53,14 +53,14 @@ export function endingOf(raw: string | undefined): RunEnding {
  * Results from the room state: the wave reached (at least 1), how the run ended (Story 6.11:
  * `resultEnding`; 6.12: `endless`), kills and money earned per player, by slot, and the run seed (Story 4.4).
  */
-export function resultsFromState(state: RunStateView): { wave: number; ending: RunEnding; endless: boolean; rows: ResultRow[]; seed: number; cityCode?: string } {
+export function resultsFromState(state: RunStateView): { wave: number; ending: RunEnding; endless: boolean; rows: ResultRow[]; seed: number; cityCode?: string; difficulty?: number } {
   const rows: ResultRow[] = [];
   // Story 7.5 (T4): each row's Training levels from the schema (set once at run start).
   state.players.forEach((p) =>
     rows.push({ slot: p.slot, name: p.name, ...(p.seat ? { seat: p.seat } : {}), kills: p.kills, earned: p.earned, training: { maxHp: p.trainHp ?? 0, damage: p.trainDmg ?? 0, startMoney: p.trainMoney ?? 0, reload: p.trainReload ?? 0 } }),
   );
   rows.sort((a, b) => a.slot - b.slot);
-  return { wave: Math.max(1, state.resultWave), ending: endingOf(state.resultEnding), endless: state.endless === true, rows, seed: state.runSeed ?? 0, ...(state.cityVersion > 0 ? { cityCode: cityCode(state.citySeed, state.cityVersion) } : {}) };
+  return { wave: Math.max(1, state.resultWave), ending: endingOf(state.resultEnding), endless: state.endless === true, rows, seed: state.runSeed ?? 0, ...(state.difficulty > 0 ? { difficulty: state.difficulty } : {}), ...(state.cityVersion > 0 ? { cityCode: cityCode(state.citySeed, state.cityVersion) } : {}) };
 }
 
 /**

@@ -288,6 +288,28 @@ describe("Story 9.20: PlaceFxView (PD-G) both paths", () => {
   });
 });
 
+describe("Story 14.6: PlaceFxView, the owner dots", () => {
+  it("a barricade's dot lies by its min corner; a turret's on the corner its barrel and part leave free", async () => {
+    const { addBuildingAt } = await import("@topdown/shared");
+    const { scene } = fakeScene();
+    const v = new PlaceFxView(scene, 64, 16, () => 0);
+    const w = world();
+    w.run.phase = "build";
+    const dots: number[][] = [];
+    const g = (v as unknown as { dotG: { fillCircle(x: number, y: number, r: number): unknown } }).dotG;
+    g.fillCircle = (x, y) => (dots.push([x, y]), g);
+    const put = (id: number, type: string, gx: number, aim: [number, number]): void => {
+      const b = addBuildingAt(w, { id, type, ownerId: "p1", gx, gy: 20, rot: 0, hp: 100 });
+      if (b) [b.aimX, b.aimY] = aim;
+    };
+    put(1, "wood_barricade", 20, [1, 0]);
+    put(2, "auto_turret", 30, [1, 0]);
+    put(3, "smart_turret", 40, [-1, 0]);
+    v.update(w, 1 / 60, 0);
+    expect(dots.filter((_, i) => i % 2 === 1).map((d) => d.map((n) => Math.round(n * 100) / 100))).toEqual([[10.2, 10.2], [15.2, 10.8], [20.8, 10.2]]);
+  });
+});
+
 describe("Story 9.20: EventPickupsView (EV-A) both paths", () => {
   function gasLeak(w: World) {
     const a = w.special.active as { kind: number; phase: number; x: number; y: number };

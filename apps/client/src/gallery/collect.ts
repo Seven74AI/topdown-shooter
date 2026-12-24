@@ -21,6 +21,9 @@ import { ensureCrewAtlas, pumpCrewRelight } from "../render/city/crewArt";
 import { CITY_MATERIALS_FRAMES, CITY_MATERIALS_KEY, CITY_MATERIALS_URL } from "../render/city/cityMaterialsAtlas";
 import { ensureRoofFansWhole, ensureRoofLifeArt } from "../render/city/roofLifeArt";
 import { ensureEventTextures } from "../render/city/eventArt";
+import { ensureObjectiveArt, finishObjectiveArtNow } from "../render/city/objectiveBake";
+import { ensureTurretArt, finishTurretArtNow } from "../render/city/turretBake";
+import { ensureObjectiveFx } from "../render/city/objectiveFx";
 import { ensureLootBagTextures } from "../render/city/lootBagAtlas";
 import { loadBalance } from "@topdown/shared";
 import { SurvivorLayerPool } from "../render/SurvivorLayerPool";
@@ -140,6 +143,17 @@ async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | 
               ensureRoofLifeArt(this); // Story 9.24: the roof fans' layers and the smoke / steam puffs
               ensureRoofFansWhole(this); // …and the fans put together
               new SurvivorLayerPool(this);
+            },
+            () => {
+              // Story 14.5: the side objectives (Generator, Ammo trucks, Radios), their lights, ring and marker
+              const obj = loadBalance().objectives;
+              ensureObjectiveFx(this, [...new Set([obj.generator.holdS, obj.truck.holdS, obj.radio.holdS])], obj.ringM);
+              ensureObjectiveArt(this, { worker: false });
+              finishObjectiveArtNow();
+            },
+            () => {
+              ensureTurretArt(this, { worker: false }); // Story 14.6: both looks, both smart parts, every step of damage
+              finishTurretArtNow();
             },
           ];
           progress?.(0, steps.length + 1);

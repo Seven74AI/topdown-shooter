@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { lobbyStore } from "../net/lobbyStore";
 import { FakeRoom } from "../net/fakeRoom";
-import { C2S } from "@topdown/shared";
-import { DISTRICT_LOCKED_TEXT, DISTRICT_OPEN_TEXT, DISTRICT_SELECTED_TEXT, DISTRICT_SOON_TEXT, districtCards, districtResetText } from "./districtModel";
+import { C2S, loadBalance } from "@topdown/shared";
+import { DISTRICT_LOCKED_TEXT, DISTRICT_OPEN_TEXT, DISTRICT_SELECTED_TEXT, DISTRICT_SOON_TEXT, districtCards, districtResetText, levelButtons, levelResetText } from "./districtModel";
 import { DISTRICT_SHEET_SLOTS, lobbyButtons, lobbyLayout } from "./lobbyLayout";
 
 /** Story 7.7 (R2, R4, R5, R3; DP2): the lobby's district cards and sheet. */
@@ -20,6 +20,22 @@ describe("Story 7.7: district cards", () => {
       const [, d2] = districtCards("downtown", 0b11, host);
       expect(d2).toMatchObject({ state: "soon", line: DISTRICT_SOON_TEXT, pickable: false });
     }
+  });
+
+  it("Story 14.2: the difficulty buttons say what a level changes or how to open it; only the host picks an open one", () => {
+    const L = loadBalance().waves.difficulty;
+    expect(levelButtons(0, 0b011, true, L).map((b) => [b.name, b.state, b.line, b.pickable])).toEqual([
+      ["Normal", "selected", "Standard", false],
+      ["Hard", "open", "+25% zombies · Supplies ×1.5", true],
+      ["Nightmare", "locked", "Extract on Hard to unlock", false],
+    ]);
+    expect(levelButtons(0, 0b111, false, L).some((b) => b.pickable)).toBe(false);
+    expect(levelResetText(2, 1)).toBe("Back to Hard: nobody here has Nightmare");
+    const room = new FakeRoom();
+    (lobbyStore as unknown as { room: unknown }).room = room;
+    lobbyStore.pickDifficulty(1);
+    expect(room.sent).toContainEqual({ type: C2S.LOBBY_DIFFICULTY, message: { level: 1 } });
+    (lobbyStore as unknown as { room: unknown }).room = null;
   });
 
   it("R3's notice text", () => {
@@ -53,6 +69,13 @@ describe("Story 7.7: district cards", () => {
         expect(c.x + c.w).toBeLessThanOrEqual(L.sheet.panel.x + L.sheet.panel.w);
       }
       for (let i = 1; i < L.sheet.cards.length; i++) expect(L.sheet.cards[i]!.x).toBeGreaterThanOrEqual(L.sheet.cards[i - 1]!.x + L.sheet.cards[i - 1]!.w);
+      L.sheet.levels.forEach((b, i) => {
+        const c = L.sheet.cards[i]!;
+        expect(Math.min(b.w, b.h)).toBeGreaterThanOrEqual(44); // Story 14.2
+        expect(b.y).toBeGreaterThanOrEqual(c.y + c.h);
+        expect(b.y + b.h).toBeLessThanOrEqual(L.sheet.panel.y + L.sheet.panel.h);
+      });
+      expect(L.sheet.levels).toHaveLength(3);
       expect(lobbyButtons(L)).toContain(L.district);
       expect(L.district.h).toBeGreaterThanOrEqual(44);
     }

@@ -1,5 +1,6 @@
 import type { Balance } from "../config/balance";
 import type { BuildingTypeStats } from "../config/balanceSchema";
+import { objectiveBlocksBuilding } from "../objectives/props";
 import type { World } from "../core/world";
 import { err, ok, type Result } from "../core/result";
 import { spendMoney } from "../economy/economy";
@@ -67,6 +68,14 @@ export interface Building {
   fireTicks: number;
   aimX: number;
   aimY: number;
+  /**
+   * Story 14.6 (Smart turrets; −1 / 0 / −1 on every other type). The zombie slot it shoots at and its generation
+   * (−2: the Behemoth, −1: nobody) are server and solo truth. `targetTick` is the server tick of the first shot at the
+   * current target (−1: none yet); the client's mirror writes it from `turret.fired`. The direction is `aimX` / `aimY`.
+   */
+  targetZombie: number;
+  targetGen: number;
+  targetTick: number;
   /**
    * Story 5.14 (bear traps; ARMED and empty on every other type): the jaws (`BEAR_TRAP_STATE`, synced
    * as the schema's `trap`), the held zombie slot and its generation (−1 / 0 when none), and the
@@ -238,6 +247,7 @@ export function footprintBlocked(world: Readonly<World>, box: Readonly<Box>, exc
     const b = solids[i] as Box;
     if (box.minX < b.maxX && box.maxX > b.minX && box.minY < b.maxY && box.maxY > b.minY) return true;
   }
+  if (objectiveBlocksBuilding(world, box.minX, box.minY, box.maxX, box.maxY)) return true; // Story 14.5 (J6)
   const list = world.buildings.list;
   for (let i = 0; i < list.length; i++) {
     const b = list[i] as Building;
@@ -262,12 +272,12 @@ export function footprintBlocked(world: Readonly<World>, box: Readonly<Box>, exc
 /**
  * Story 5.17: why a footprint is blocked (the first cause, in this order) — `blockReason`'s answer.
  * `off_map` (index −1) → `spawn` (index into `world.map.spawnPoints`) → `solid` (index into
- * `world.obstacles.solids`: a map box or active cover) → `building` (`id`: the building's id) → `me`
+ * `world.obstacles.solids`: a map box or active cover) → `objective` (Story 14.5: within 1 m of the side objective) → `building` (`id`: the building's id) → `me`
  * (`playerId` = the owner) → `teammate` (`playerId`) → `zombie` (`id`: the zombie's slot id).
  * Story 12.1 (AC 7): then `seals_path` (a wall only, `blockReason`'s `wall`): the spot is free but the
  * wall would close a pocket (`pathOpen.ts › sealedPocket` holds it for the highlight).
  */
-export type BlockCause = "off_map" | "spawn" | "solid" | "building" | "me" | "teammate" | "zombie" | "seals_path";
+export type BlockCause = "off_map" | "spawn" | "solid" | "building" | "me" | "teammate" | "zombie" | "seals_path" | "objective";
 
 export interface BlockReason {
   cause: BlockCause;
@@ -317,6 +327,7 @@ export function blockReason(world: Readonly<World>, ownerId: string, box: Readon
     const b = solids[i] as Box;
     if (box.minX < b.maxX && box.maxX > b.minX && box.minY < b.maxY && box.maxY > b.minY) return setReason(out, "solid", i, 0, "");
   }
+  if (objectiveBlocksBuilding(world, box.minX, box.minY, box.maxX, box.maxY)) return setReason(out, "objective", -1, 0, ""); // Story 14.5 (J6)
   const list = world.buildings.list;
   for (let i = 0; i < list.length; i++) {
     const b = list[i] as Building;
@@ -405,6 +416,9 @@ export function addBuildingAt(world: World, spec: BuildingSpec): Building | null
     fireTicks: 0,
     aimX: 1,
     aimY: 0,
+    targetZombie: -1,
+    targetGen: 0,
+    targetTick: -1,
     trapState: spec.trapState ?? BEAR_TRAP_STATE.ARMED,
     heldZombie: -1,
     heldGen: 0,

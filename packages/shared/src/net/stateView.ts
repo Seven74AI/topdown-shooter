@@ -173,12 +173,17 @@ export interface RunStateView {
   readonly endless: boolean;
   /** Story 6.5: the Behemoth's record (one nested schema; `boss/bossState.ts` is the sim side). */
   readonly boss?: BossStateView; // absent before the first fight patch (a lobby state)
+  /** Story 14.5: the side objective's record (one nested schema; `objectives/objectiveState.ts` is the sim side). */
+  readonly objective?: ObjectiveStateView;
   /**
    * Story 6.8: the active special event (`world.special.active`), on change only: kind (255 none),
    * phase, its start and phase ticks, the marker in cm, the stampede's lane (255 none). The mirror
    * copies them so a late join or a woken tab draws the marker and countdown from server ticks.
    */
   readonly eventKind: number;
+  /** Story 14.1: the coming or current wave's twist (`TWIST_KINDS` index + 1; 0 none) and the marked Brute's zombie id (65535 none). */
+  readonly twist: number;
+  readonly bountyZombie: number;
   readonly eventPhase: number;
   readonly eventStartTick: number;
   readonly eventPhaseTick: number;
@@ -214,6 +219,9 @@ export interface RunStateView {
   /** Story 7.7: the run's district id (the host's lobby pick) and the open districts' bitmask (bit i = `progression.json › districts[i]`). */
   readonly district: string;
   readonly districtsOpen: number;
+  /** Story 14.2: the run's difficulty (the host's lobby pick; `DIFFICULTIES` index) and the open levels' bitmask. */
+  readonly difficulty: number;
+  readonly difficultyOpen: number;
   /** Story 11.7: the city code the host typed ("" none); the run's city: its seed and generator version (0 = not a Random city run). */
   readonly cityCode: string;
   readonly citySeed: number;
@@ -230,6 +238,36 @@ export interface RunStateView {
   /** Story 12.2 review L6: the server tick the extraction began (−1 / absent = none) and whether the walk timed out. */
   readonly extractStartTick?: number;
   readonly extractCut?: boolean;
+}
+
+/**
+ * Story 14.5: the side objective (`RunState.objective`), on change only; its progress every tick while it is held. Before it
+ * stands in the street only its kind and look are here, from the build phase before its wave (the client draws its pictures
+ * ahead and shows nothing); state 0 then.
+ */
+export interface ObjectiveStateView {
+  /** `OBJECTIVE_KINDS` index (255: none yet, or it has gone) and the index of its look. */
+  readonly kind: number;
+  readonly look: number;
+  /** `OBJECTIVE_STATE` and the server tick it began. */
+  readonly state: number;
+  readonly stateTick: number;
+  /** The prop's middle (cm). */
+  readonly x: number;
+  readonly y: number;
+  /** Ticks held so far. */
+  readonly progress: number;
+  /** `OBJECTIVE_SOLID` bits, and the tick it was first held (−1 never). */
+  readonly solid: number;
+  readonly openTick: number;
+  /** The Radio's supply drop: `DROP_PHASE`, its tick, its place (cm), then as `crateWeapon`, `crateClaimSlot`, `crateClaimTicks`. */
+  readonly dropPhase: number;
+  readonly dropPhaseTick: number;
+  readonly dropX: number;
+  readonly dropY: number;
+  readonly dropWeapon: number;
+  readonly dropClaimSlot: number;
+  readonly dropClaimTicks: number;
 }
 
 /**
@@ -358,6 +396,8 @@ export const RUN_STATE_FIELDS = {
   blackoutPct: true, // Story 6.3
   halfDark: true, // Story 6.3
   eventKind: true, // Story 6.8
+  twist: true, // Story 14.1
+  bountyZombie: true,
   eventPhase: true,
   eventStartTick: true,
   eventPhaseTick: true,
@@ -386,6 +426,8 @@ export const RUN_STATE_FIELDS = {
   lootBagVariant: true,
   district: true, // Story 7.7
   districtsOpen: true,
+  difficulty: true, // Story 14.2
+  difficultyOpen: true,
   cityCode: true, // Story 11.7
   citySeed: true,
   cityVersion: true,
@@ -394,7 +436,27 @@ export const RUN_STATE_FIELDS = {
   liftedAtTick: true, // Story 12.2
   extractStartTick: true,
   extractCut: true,
-} as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss">, true>;
+} as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss" | "objective">, true>;
+
+/** Story 14.5: `ObjectiveStateView`'s fields (the same check). */
+export const OBJECTIVE_STATE_FIELDS = {
+  kind: true,
+  look: true,
+  state: true,
+  stateTick: true,
+  x: true,
+  y: true,
+  progress: true,
+  solid: true,
+  openTick: true,
+  dropPhase: true,
+  dropPhaseTick: true,
+  dropX: true,
+  dropY: true,
+  dropWeapon: true,
+  dropClaimSlot: true,
+  dropClaimTicks: true,
+} as const satisfies Record<keyof ObjectiveStateView, true>;
 
 /** Story 6.5: `BossStateView`'s fields (the server schema and the `?lag` copy check against it). */
 export const BOSS_STATE_FIELDS = {

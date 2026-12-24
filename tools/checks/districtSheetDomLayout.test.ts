@@ -89,7 +89,7 @@ describe.skipIf(!pw)("Story 7.7 DP2 (review M5): the district sheet in a real br
         const ui = await import("/src/ui/uiState.ts");
         const ls = await import("/src/net/lobbyStore.ts");
         const names = ["WWWWWWWWWWWWWWWW", "MMMMMMMMMMMMMMMM", "Anastasia-Bérénic", "QQQQQQQQQQQQQQQQ"];
-        ls.lobbyStore["set"]({ code: "ABCD", phase: "lobby", hostSlot: 0, players: names.map((n, i) => ({ playerId: "p" + i, slot: i, name: n.slice(0, 16), ready: i > 0, look: "" })), localPlayerId: "p0", district: "downtown", districtsOpen: 7, cityCode: "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0 });
+        ls.lobbyStore["set"]({ code: "ABCD", phase: "lobby", hostSlot: 0, players: names.map((n, i) => ({ playerId: "p" + i, slot: i, name: n.slice(0, 16), ready: i > 0, look: "" })), localPlayerId: "p0", district: "downtown", districtsOpen: 7, difficulty: 2, difficultyOpen: 7, cityCode: "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0 });
         ui.uiStore.set({ kind: "lobby", code: "ABCD" });
         await new Promise((r) => setTimeout(r, 150));
         const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; };
@@ -108,6 +108,17 @@ describe.skipIf(!pw)("Story 7.7 DP2 (review M5): the district sheet in a real br
           return { text: li.textContent, box: box(li), btnH: li.querySelector("button").getBoundingClientRect().height };
         });
         const texts = [...document.querySelectorAll(".district-sheet *, .lobby__progress, .lobby__district *")].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim() !== ""));
+        // Story 14.2: the difficulty row: three buttons, each text whole and on one line, inside the sheet, under the cards
+        const levels = [...document.querySelectorAll(".level-btn")];
+        if (levels.length !== 3) out.push("difficulty buttons: " + levels.length);
+        for (const b of levels) {
+          const c = b.getBoundingClientRect(), s = sheetEl.getBoundingClientRect();
+          if (c.height < 44 || c.bottom > s.bottom + 0.5 || cards.some((k) => k.box.bottom > c.top + 0.5)) out.push("difficulty button misplaced");
+          for (const t of b.children) {
+            const r = t.getBoundingClientRect();
+            if (r.left < c.left || r.right > c.right || r.top < c.top || r.bottom > c.bottom) out.push("difficulty text outside: " + t.textContent);
+          }
+        }
         const minFont = Math.min(...texts.map((e) => parseFloat(getComputedStyle(e).fontSize)));
         return { sheet: box(sheetEl), cards, out, minFont, progress: box(document.querySelector(".lobby__progress")), district: box(document.querySelector("button.lobby__district")) };
       })()`, undefined)) as Measure;
@@ -146,7 +157,7 @@ describe.skipIf(!pw)("Story 7.7 DP2 (review M5): the district sheet in a real br
         const ui = await import("/src/ui/uiState.ts");
         const ls = await import("/src/net/lobbyStore.ts");
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        const lobby = (seq) => ({ code: "ABCD", phase: "lobby", hostSlot: 0, players: [{ playerId: "p0", slot: 0, name: "Ana", ready: false, look: "" }], localPlayerId: "p0", district: "random", districtsOpen: 7, cityCode: "", cityError: "This city is from an older version", cityErrorSeq: seq, districtReset: "", districtResetSeq: 0 });
+        const lobby = (seq) => ({ code: "ABCD", phase: "lobby", hostSlot: 0, players: [{ playerId: "p0", slot: 0, name: "Ana", ready: false, look: "" }], localPlayerId: "p0", district: "random", districtsOpen: 7, difficulty: 2, difficultyOpen: 7, cityCode: "", cityError: "This city is from an older version", cityErrorSeq: seq, districtReset: "", districtResetSeq: 0 });
         ls.lobbyStore["set"](lobby(0));
         ui.uiStore.set({ kind: "lobby", code: "ABCD" });
         await wait(150);

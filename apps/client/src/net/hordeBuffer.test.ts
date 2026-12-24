@@ -3,6 +3,10 @@ import {
   HORDE_MAX_FRAME_BYTES,
   HORDE_MISSING_TICKS,
   ZOMBIE_STATE,
+  ZOMBIE_TYPES,
+  SCREAM_RUSH_BIT,
+  isRushing,
+  screamElapsedTicks,
   TICK_DT_S,
   createWorld,
   zombieTypeIndex,
@@ -237,7 +241,7 @@ describe("HordeBuffer", () => {
     const z = world.zombies;
     push(1, [{ netId: zombieNetId(3, 9), x: 1.5, y: 2.5, heading: 64, state: ZOMBIE_STATE.RUSH }, { netId: B, x: 4, y: 4 }]);
     sample(1);
-    mirrorZombies(out, z);
+    mirrorZombies(out, world);
     expect(z.aliveCount).toBe(2);
     expect(z.x[3]).toBeCloseTo(1.5, 5);
     expect(z.prevX[3]).toBeCloseTo(1.5, 5);
@@ -249,10 +253,42 @@ describe("HordeBuffer", () => {
     out.count = 0;
     out.netId[0] = B;
     out.count = 1;
-    mirrorZombies(out, z);
+    mirrorZombies(out, world);
     expect(z.aliveCount).toBe(1);
     expect(z.alivePos[3]).toBe(-1);
     expect(z.state[3]).toBe(ZOMBIE_STATE.FREE);
     expect(z.aliveIds[0]).toBe(4);
+  });
+
+  it("Story 14.3: a warning Screamer's heading byte becomes its elapsed ticks, always with its own state, and leaves the heading alone", () => {
+    const { push, sample, out } = setup();
+    const world = createWorld({ balance: loadBalance(), seed: 0, systems: { waves: () => {} } });
+    const type = ZOMBIE_TYPES.indexOf("screamer");
+    push(1, [{ netId: B, x: 4, y: 4, heading: 200, type, state: ZOMBIE_STATE.CHASE }]);
+    push(2, [{ netId: B, x: 4, y: 4, heading: 0, type, state: ZOMBIE_STATE.WINDUP }]);
+    push(3, [{ netId: B, x: 4, y: 4, heading: 1, type, state: ZOMBIE_STATE.WINDUP }]);
+    push(4, [{ netId: B, x: 4, y: 4, heading: 0, type, state: ZOMBIE_STATE.SCREAM }]);
+    push(5, [{ netId: B, x: 4, y: 4, heading: 130, type, state: ZOMBIE_STATE.CHASE }]);
+    for (const [at, elapsed, heading] of [[0.5, -1, 200], [1, 0, 200], [1.2, 0, 200], [2.2, 1, 200], [3.2, 0, 200], [4.2, -1, 130], [5, -1, 130]] as const) {
+      sample(at);
+      mirrorZombies(out, world);
+      expect([at, screamElapsedTicks(world, 4), world.zombies.heading[4]]).toEqual([at, elapsed, heading]);
+    }
+  });
+
+  it("Story 14.3 review L2: a rushing Screamer keeps its red mark while it screams; the next scream without the bit has none", () => {
+    const { push, sample, out } = setup();
+    const world = createWorld({ balance: loadBalance(), seed: 0, systems: { waves: () => {} } });
+    const type = ZOMBIE_TYPES.indexOf("screamer");
+    push(1, [{ netId: B, x: 4, y: 4, heading: 29, type, state: ZOMBIE_STATE.RUSH_WINDUP }]);
+    push(2, [{ netId: B, x: 4, y: 4, heading: SCREAM_RUSH_BIT, type, state: ZOMBIE_STATE.SCREAM }]);
+    push(3, [{ netId: B, x: 4, y: 4, heading: SCREAM_RUSH_BIT + 23, type, state: ZOMBIE_STATE.SCREAM }]);
+    push(4, [{ netId: B, x: 4, y: 4, heading: 0, type, state: ZOMBIE_STATE.SCREAM }]);
+    push(5, [{ netId: B, x: 4, y: 4, heading: 1, type, state: ZOMBIE_STATE.CHASE }]);
+    for (const [at, elapsed, rushes] of [[0.5, 29, true], [1.5, 0, true], [2.5, 23, true], [3.5, 0, false], [5, -1, false]] as const) {
+      sample(at);
+      mirrorZombies(out, world);
+      expect([at, screamElapsedTicks(world, 4), isRushing(world, 4)]).toEqual([at, elapsed, rushes]);
+    }
   });
 });

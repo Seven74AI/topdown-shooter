@@ -25,6 +25,7 @@ import {
   ZOMBIE_TYPES,
   loadBalance,
   packTypeState,
+  wireType,
   quantizeHeading,
   queryRect,
   spawnZombie,
@@ -202,7 +203,7 @@ for (let t = 0; t < WARMUP + TICKS; t++) {
       x: Math.round((z.x[id] as number) * POS_SCALE),
       y: Math.round((z.y[id] as number) * POS_SCALE),
       h: quantizeHeading(dx, dy),
-      ts: packTypeState(z.type[id] as number, wireState(z.state[id] as number, (z.igniteTicks[id] as number) > 0)),
+      ts: packTypeState(wireType(z.type[id] as number, (z.boostTicks[id] as number) > 0), wireState(z.state[id] as number, (z.igniteTicks[id] as number) > 0)),
     });
   }
   totals.inView += n;

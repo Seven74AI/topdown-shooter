@@ -7,6 +7,7 @@
 import { AMBIENCE_CLIP_GAIN, AMBIENCE_CLIP_IDS, AMBIENCE_CLIP_PARTS, AMBIENCE_LOOPS, RAIN_BEDS, RAIN_CLIPS, type AmbienceLoopId, type RainBed } from "../audio/ambience";
 import { getBuses } from "../audio/buses";
 import { getClip, loadClips } from "../audio/clipLoader";
+import { objectiveDoneSound, startWork } from "../audio/objectiveWork";
 import { MUSIC_CLIP_IDS, MusicEngine, type MusicTrack } from "../audio/music";
 import {
   SFX_NAMES,
@@ -61,6 +62,8 @@ export function soundTitle(name: string): string {
     [/^ui_/, "Build menu: "],
     [/^player_/, ""],
     [/^loot_/, "Loot: "],
+    [/^turret_/, "Turret: "],
+    [/^objective_/, "Side objective: "],
   ];
   for (const [re, prefix] of rules) {
     if (!re.test(name)) continue;
@@ -118,6 +121,30 @@ function playAmbience(parts: readonly (readonly [string, number])[], lowpassHz: 
   });
 }
 
+/** Epic 14: a side objective's whole job in a few seconds, then its ending. */
+const WORK_PLAY_S = 10;
+const WORK_HOLD_S = 20;
+const WORK_TITLES = { generator: "Side objective: working at the generator", truck: "Side objective: unloading the ammo truck", radio: "Side objective: calling on the radio" } as const;
+function playWork(kind: keyof typeof WORK_TITLES): () => void {
+  const v = startWork(kind, 0, 0);
+  if (!v) return NOOP;
+  const t0 = performance.now();
+  let over = false;
+  const end = (): void => {
+    if (over) return;
+    over = true;
+    clearInterval(timer);
+    v.stop();
+  };
+  const timer = setInterval(() => {
+    const p = (performance.now() - t0) / 1000 / WORK_PLAY_S;
+    if (p < 1) return v.update(p, WORK_HOLD_S, true, 0, 0);
+    end();
+    objectiveDoneSound(kind, 0, 0);
+  }, 16);
+  return end;
+}
+
 function playMusic(track: MusicTrack): () => void {
   const c = audioContextIfRunning();
   const bus = getBuses()?.music;
@@ -171,6 +198,7 @@ export function soundItems(): SoundItem[] {
     out.push({ id: `sounds/${slug(cue)}`, section: "sounds", title: soundTitle(cue), seconds: RELOAD_S, play: () => (playWeaponReload(weapon, RELOAD_S, RELOAD_ROUNDS), stopWeaponReload) });
   }
   for (const l of LOOPS) out.push({ id: `sounds/${l.id}`, section: "sounds", title: l.title, seconds: LOOP_PLAY_S, play: () => (l.start() ? after(LOOP_PLAY_S, l.stop) : NOOP) });
+  for (const k of ["generator", "truck", "radio"] as const) out.push({ id: `sounds/work_${k}`, section: "sounds", title: WORK_TITLES[k], seconds: WORK_PLAY_S + 2.5, play: () => playWork(k) });
   out.sort((a, b) => a.title.localeCompare(b.title, "en", { numeric: true }));
   const music: SoundItem[] = [];
   for (const t of ["build", "wave", "boss", "extraction"] as const) music.push({ id: `music/${t}`, section: "music", title: MUSIC_TITLES[t], seconds: MUSIC_PLAY_S, play: () => playMusic(t) });

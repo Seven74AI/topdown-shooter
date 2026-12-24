@@ -676,6 +676,26 @@ describe("Story 6.8 syncState: the active event record", () => {
   });
 });
 
+describe("Story 14.1 syncState: the wave twist and the marked Brute", () => {
+  it("copies both (none: 0 / 65535), also with no event running, and clears them with the run", () => {
+    const { controller, state } = setup();
+    const t = controller.world.twists;
+    syncState(state, controller);
+    expect([state.twist, state.bountyZombie]).toEqual([0, 65535]);
+    t.current = 4;
+    t.bountyId = 0;
+    syncState(state, controller);
+    expect([state.twist, state.bountyZombie, state.eventKind]).toEqual([4, 0, 255]);
+    t.bountyId = -1;
+    syncState(state, controller);
+    expect(state.bountyZombie).toBe(65535);
+    t.bountyId = 12;
+    syncState(state, controller);
+    resetRunFields(state);
+    expect([state.twist, state.bountyZombie]).toEqual([0, 65535]);
+  });
+});
+
 describe("Stories 6.9 + 6.10 syncState: the crate and the survivor", () => {
   it("writes the crate's weapon / claim and the NPC's record on change only (nothing while idle); bandwidth while the NPC walks; reset clears them", () => {
     const { controller, state, encoder } = setup();
@@ -815,11 +835,11 @@ describe("E8-A2 syncState: building fields changed after the entry was sent reac
 });
 
 /**
- * E8-A2: the loot bag's record (x, y, untilTick, variant) is copied only when its state changes.
- * The World writes those four only in `lootBag.ts › drop` (NONE → OUT, once per run), so they never
- * change while the bag is out; this pins that the copy still equals the World after ticks out.
+ * E8-A2: the loot bag's record (x, y, untilTick, variant) is copied when its state or place changes.
+ * The World writes the tick and the look only in `lootBag.ts › drop` (NONE → OUT, once per run); Story 14.5's
+ * `moveLootBagOut` moves it while it is out; this pins that the copy still equals the World after ticks out and a move.
  */
-describe("E8-A2 syncState: the loot bag record never changes while out", () => {
+describe("E8-A2 syncState: the loot bag record while out", () => {
   it("drop → sent; ticks out → the World's record still equals the copy", () => {
     const { controller, state, encoder } = setup();
     const w = controller.world;
@@ -836,6 +856,12 @@ describe("E8-A2 syncState: the loot bag record never changes while out", () => {
       encoder.discardChanges();
     }
     expect(w.loot.state).toBe(LOOT_BAG.OUT);
-    expect([client.lootBagX, client.lootBagY, client.lootBagUntilTick, client.lootBagVariant]).toEqual([w.loot.x, w.loot.y, w.loot.untilTick, w.loot.variant]);
+    const sent = () => expect([client.lootBagX, client.lootBagY, client.lootBagUntilTick, client.lootBagVariant]).toEqual([w.loot.x, w.loot.y, w.loot.untilTick, w.loot.variant]);
+    sent();
+    w.loot.x = 32.5; // Story 14.5: a side objective's prop turned solid on it
+    syncState(state, controller);
+    decoder.decode(encoder.encode());
+    expect(client.lootBagX).toBe(32.5);
+    sent();
   });
 });

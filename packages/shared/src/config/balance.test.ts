@@ -18,10 +18,11 @@ import consumables from "./balance/consumables.json" with { type: "json" };
 import boss from "./balance/boss.json" with { type: "json" };
 import eventsJson from "./balance/events.json" with { type: "json" };
 import lootJson from "./balance/loot.json" with { type: "json" };
+import objectivesJson from "./balance/objectives.json" with { type: "json" };
 import districtsJson from "./balance/districts.json" with { type: "json" };
 import economy from "./balance/economy.json" with { type: "json" };
 
-const raw = (): RawBalanceFiles => JSON.parse(JSON.stringify({ weapons, zombies, waves, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events: eventsJson, loot: lootJson, districts: districtsJson })) as RawBalanceFiles;
+const raw = (): RawBalanceFiles => JSON.parse(JSON.stringify({ weapons, zombies, waves, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events: eventsJson, loot: lootJson, objectives: objectivesJson, districts: districtsJson })) as RawBalanceFiles;
 
 /** Story 5.18: the chain and pending numbers in controls.build. */
 const CHAIN = { pendingTimeoutMs: 2000, chainSendGapMs: 250, chainMinStepM: 1, barQuietMs: 300 } as const;
@@ -57,7 +58,7 @@ describe("loadBalance", () => {
     expect(b.weapons.machete).toMatchObject({ knockbackM: 0, wielderSlowPct: 0, quietHits: false }); // unchanged
     // Appended after Round A's ids: the wire's weapon index of every older weapon stays.
     expect(Object.keys(b.weapons).slice(0, 8)).toEqual(["pistol", "smg", "hunting_rifle", "machete", "shotgun", "assault_rifle", "fire_axe", "chainsaw"]);
-    for (const [id, t] of Object.entries(b.zombies.types)) expect(t.knockbackTakenPct, id).toBe(id === "brute" ? 20 : 100); // Story 5.7: the Brute takes 20 %
+    for (const [id, t] of Object.entries(b.zombies.types)) expect(t.knockbackTakenPct, id).toBe(id === "brute" ? 20 : id === "riot" ? 50 : 100); // Story 5.7: the Brute takes 20 %; Story 14.4: a Riot zombie half
     expect(b.controls.fx).toMatchObject({ maxSwingArcs: 8, maxChainsawSparks: 32 });
   });
 
@@ -131,11 +132,15 @@ describe("loadBalance", () => {
     const w = loadBalance().waves;
     expect(w.runWaves).toBe(10);
     expect(w.mix.slice(6)).toEqual([
-      { walker: 38, runner: 22, crawler: 15, spitter: 10, bloater: 15 },
-      { walker: 35, runner: 24, crawler: 15, spitter: 11, bloater: 15 },
-      { walker: 40, runner: 18, crawler: 17, spitter: 10, bloater: 15 },
-      { walker: 38, runner: 22, crawler: 15, spitter: 10, bloater: 15 },
+      // Stories 14.3 / 14.4: the Screamers' and Riot zombies' places come from the Walkers
+      { walker: 31, runner: 22, crawler: 15, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
+      { walker: 28, runner: 24, crawler: 15, spitter: 11, bloater: 15, screamer: 3, riot: 4 },
+      { walker: 33, runner: 18, crawler: 17, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
+      { walker: 31, runner: 22, crawler: 15, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
     ]);
+    // Screamers from wave 4, Riot zombies from wave 6 (designer), never before
+    expect(w.mix.findIndex((m) => (m.screamer ?? 0) > 0)).toBe(3);
+    expect(w.mix.findIndex((m) => (m.riot ?? 0) > 0)).toBe(5);
     expect(w.fixed.slice(6)).toEqual([{ brute: 2 }, { brute: 2 }, { brute: 2 }, { brute: 2 }]);
     expect(w.fixedAtFractions).toEqual([0.25, 0.65]);
   });
@@ -287,7 +292,10 @@ describe("loadBalance", () => {
     const files = raw();
     (files.waves as { zombiesPerWave: number; runWaves: number }).zombiesPerWave = 300;
     (files.waves as { zombiesPerWave: number; runWaves: number }).runWaves = 255;
-    expect(() => loadBalance(files)).toThrow(/waves\.json: the last wave would hold 76500 zombies/);
+    expect(() => loadBalance(files)).toThrow(/waves\.json: the last wave would hold 114750 zombies/); // 255 × 300 × Nightmare's 1.5 (Story 14.2)
+    const endless = raw();
+    (endless.waves as { endless: { maxZombiesPerWave: number } }).endless.maxZombiesPerWave = 60000; // × 1.5 = 90,000
+    expect(() => loadBalance(endless)).toThrow(/endless\.maxZombiesPerWave would hold more/);
   });
 
   it("rejects unknown keys (typos fail loudly)", () => {
@@ -373,6 +381,11 @@ describe("Story 5.9: building tiers, traps and mines", () => {
     bad((t) => ((t.reinforced_barricade as Record<string, unknown>).turret = { ...(t.auto_turret as { turret: object }).turret }), /must be the same kind of building \(barricade, not turret\)/);
     bad((t) => ((t.spike_trap as Record<string, unknown>).mine = { triggerRadiusM: 1, blastRadiusM: 2, damage: 1, playerShare: 0 }), /exclude each other/);
     bad((t) => ((t.mine as Record<string, unknown>).upgradesTo = { type: "metal_barricade", price: 100 }), /a floor type can't upgrade/);
+    // Story 14.6: the Smart turret's price is the total; a shot must reach what the turret sees.
+    bad((t) => ((t.smart_turret as { price: number }).price = 550), /price must be 250 \+ 350 = 600/);
+    bad((t) => ((t.smart_turret as { turret: { projectileRangeM: number } }).turret.projectileRangeM = 9), /fly at least as far as the turret sees/);
+    bad((t) => ((t.smart_turret as { turret: { smart: { stickM: number } } }).turret.smart.stickM = -1), /stickM/);
+    bad((t) => ((t.smart_turret as { turret: { smart: object } }).turret.smart = { stickM: 0.5 }), /attackReachM/);
     bad((t) => ((t.spike_trap as { trap: { pulseS: number } }).trap.pulseS = 0.33), /whole number/);
     bad((t) => ((t.mine as { mine: { blastRadiusM: number } }).mine.blastRadiusM = 0.5), /at least triggerRadiusM/);
   });
@@ -396,7 +409,7 @@ describe("Story 5.9: building tiers, traps and mines", () => {
     expect(fxSchema.parse(fxWithout).floodLightMergeM).toBe(4);
     for (const id of ["wood_barricade", "auto_turret", "spike_trap", "mine"]) expect(t[id]?.inShop, id).toBe(true);
     // The new types are appended (the wire index of every older type stays).
-    expect(Object.keys(t).slice(-3)).toEqual(["floodlight", "med_station", "bear_trap"]); // Story 5.14 appends after 5.10
+    expect(Object.keys(t).slice(-4)).toEqual(["floodlight", "med_station", "bear_trap", "smart_turret"]); // Story 5.14 appends after 5.10, 14.6 after that
     const bad = (edit: (t: T) => void, re: RegExp): void => {
       const files = raw();
       edit(types(files));
@@ -711,3 +724,20 @@ describe("waves.json › evac (Story 12.2 review L2)", () => {
     expect(() => loadBalance(horde)).toThrow();
   });
 });
+
+describe("Story 14.5: objectives.json", () => {
+  it.each([
+    [(o: RawObjectives) => void (o.waves = [4, 9]), /lightsWave/],
+    [(o: RawObjectives) => void (o.place.wallM = 3), /wallM/],
+    [(o: RawObjectives) => void (o.place.solidClearM = 1), /solidClearM/],
+    [(o: RawObjectives) => void (o.place.loosePassM = 2.7), /loosePassM/],
+    [(o: RawObjectives) => void (o.truck.levels = 9), /levels/],
+    [(o: RawObjectives) => void ((o.radio.looks[0] as { body: number[] }).body = [-5, -1, 1, 1]), /RD-A/],
+    [(o: RawObjectives) => void (o.generator.holdS = 0), /holdS/],
+  ])("refuses a broken one (%#)", (change, message) => {
+    const files = raw();
+    change(files.objectives as RawObjectives);
+    expect(() => loadBalance(files)).toThrow(message);
+  });
+});
+type RawObjectives = typeof objectivesJson;

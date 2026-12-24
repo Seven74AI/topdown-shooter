@@ -154,7 +154,7 @@ describe("Story 10.7 AC 6 (B5, B6): account deletion and merged guests", () => {
 describe("Story 10.7 AC 5 (B3): the expiry step", () => {
   it("savedSeats reads an older (v1) snapshot through migrateRunSave: seat ids, endless waves added, bought weapons sorted", () => {
     const r = savedSeats(snapshot(RUN, [{ playerId: "p0", seatGen: 2, accountId: null, slot: 0, player: { wavesIn: 10, endlessWavesIn: 3, kills: 9, weaponsBought: ["smg", "axe", "smg"] } }, { playerId: "p1", seatGen: 0, accountId: null, slot: 1, player: { wavesIn: 2, endlessWavesIn: 0, kills: 1 } }], true));
-    expect(r).toEqual({ endless: true, seats: [{ seat: "p0#2", accountId: null, slot: 0, loadout: "axe+smg", wavesIn: 13, kills: 9 }, { seat: "p1#0", accountId: null, slot: 1, loadout: "", wavesIn: 2, kills: 1 }] });
+    expect(r).toEqual({ endless: true, difficulty: 0, seats: [{ seat: "p0#2", accountId: null, slot: 0, loadout: "axe+smg", wavesIn: 13, kills: 9 }, { seat: "p1#0", accountId: null, slot: 1, loadout: "", wavesIn: 2, kills: 1 }] });
     expect(savedSeats({ junk: true })).toBeNull();
   });
 
@@ -210,11 +210,12 @@ describe("Story 10.7 AC 5 (B3): the expiry step", () => {
     const warn = vi.fn();
     const repo = runResultsRepo(d, undefined, undefined, { warn } as never);
     await saves.saveResumable(saveRow(RUN, snapshot(RUN, [{ playerId: "p0", seatGen: 0, accountId: a.id, slot: 0, player: { wavesIn: 1, endlessWavesIn: 0, kills: 0 } }]), [a.id]), new Date());
+    await repo.start({ ...start, id: RUN2, difficulty: 2 });
     await saves.saveResumable(saveRow(RUN2, { schemaVersion: 99 }, [a.id]), new Date());
     await db.execute(sql`update saved_runs set expires_at = now() - interval '1 minute'`);
     expect(await repo.expireAbandoned(10)).toBe(2);
-    expect(await runRow(d)).toMatchObject({ ending: "abandoned", player_count: 1, nights_played: 1 });
-    expect(await runRow(d, RUN2)).toMatchObject({ ending: "abandoned", player_count: 0 });
+    expect(await runRow(d)).toMatchObject({ ending: "abandoned", player_count: 1, nights_played: 1, difficulty: 0 });
+    expect(await runRow(d, RUN2)).toMatchObject({ ending: "abandoned", player_count: 0, difficulty: 2 }); // Story 14.2: the start's level stays
     expect(warn).toHaveBeenCalledWith({ runId: RUN2 }, "run_result_unreadable_save");
   });
 
@@ -235,6 +236,17 @@ describe("Story 10.7 AC 5 (B3): the expiry step", () => {
     expect(await repo.expireAbandoned(1)).toBe(1);
     expect(await repo.expireAbandoned(1)).toBe(1);
     expect(await repo.expireAbandoned(1)).toBe(0);
+  });
+});
+
+describe("Story 14.2: the run's difficulty", () => {
+  it("Normal by default; the start's and the finish's level are stored and the stats read them", async () => {
+    const d = fresh();
+    const repo = runResultsRepo(d);
+    await repo.start(start);
+    expect((await runRow(d))?.difficulty).toBe(0);
+    expect(await repo.finish(end({ difficulty: 2 }), [seat(0, null)])).toBe(true);
+    expect((await repo.statsRows(null)).runs.map((r) => r.difficulty)).toEqual([2]);
   });
 });
 

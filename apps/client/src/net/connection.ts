@@ -151,6 +151,8 @@ export function watchLobby(room: RunConnection, onChange: () => void): () => voi
     $.listen("hostSlot", onChange),
     $.listen("district", onChange), // Story 7.7
     $.listen("districtsOpen", onChange),
+    $.listen("difficulty", onChange), // Story 14.2
+    $.listen("difficultyOpen", onChange),
     $.listen("cityCode", onChange), // Story 11.7
     $.listen("leftSeats", onChange), // Story 8.3: the host's Players list shows remembered seats
     $.onAdd("players", (player: PlayerStateView) => {
@@ -174,7 +176,7 @@ export function watchLobby(room: RunConnection, onChange: () => void): () => voi
 
 /** The slice of the schema `StateCallbackStrategy` API `watchLobby` uses. */
 interface LobbyCallbacks {
-  listen(property: "phase" | "hostSlot" | "district" | "districtsOpen" | "cityCode" | "leftSeats", handler: () => void): () => void;
+  listen(property: "phase" | "hostSlot" | "district" | "districtsOpen" | "difficulty" | "difficultyOpen" | "cityCode" | "leftSeats", handler: () => void): () => void;
   listen(instance: PlayerStateView, property: "ready" | "name" | "look" | "waiting" | "heldUntilTick", handler: () => void): () => void;
   onAdd(property: "players", handler: (player: PlayerStateView, key: string) => void): () => void;
   onRemove(property: "players", handler: (player: PlayerStateView, key: string) => void): () => void;

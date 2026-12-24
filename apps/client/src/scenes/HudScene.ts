@@ -2,9 +2,9 @@ import { AMMO_MARGIN, NOTICE_WRAP_FRAC, noticeWaits, WPN_PLATE_H, WPN_PLATE_W, W
 import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
 import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, fitLootText, lootLineWaits, hpGearBelow, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, type HudRect, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
-import { bannerParts, lootParts, newBannerParts } from "./bannerPlate";
+import { BANNER_SHOW_MS, bannerParts, lootParts, newBannerParts } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
-import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
+import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_UPGRADE_SMART, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
 import { DISC_CONS, DISC_SHOP, DISC_SWAP, FIXED_FRAME_PAD, FIXED_MENU, FIXED_READY, FIXED_READY_ON, FRAME_PX, H1, H1_FONT, HUD_PLATES, PlateView, SLICE_ACID, SLICE_BADGE, SLICE_BURN, SLICE_PLATE, SLICE_PLATE_PLAIN, SLICE_TAG, WEAPON_ICON_FRAME_H, WEAPON_ICON_FRAME_W, ensureHudPlates, hudWeaponFrame } from "../render/city/hudPlates";
 import { layoutBossBar } from "./bossBar";
 import { PingHud } from "./PingHud"; // Story 8.7
@@ -32,7 +32,7 @@ import {
   UNDO_CHIP_CSS_PX,
 } from "../ui/sizes";
 import { layoutUndoChip } from "./undoChip";
-import { ACTION_IDS, actionLabel, layoutActionBar, newActionBarLayout, type ActionRect } from "./actionBar";
+import { ACTION_FACE, ACTION_IDS, actionLabel, layoutActionBar, newActionBarLayout, type ActionRect } from "./actionBar";
 import { LongPress, longPressArmed, readyYields } from "../input/longPress";
 import { unlockAudio } from "../audio/placeholderSfx";
 import { TAP_SLOP_CSS_PX, TapDetector } from "../input/tapDetector";
@@ -50,7 +50,6 @@ import { BUILD_BAR_SLOTS, PANEL_CELLS, PANEL_TAP_CONSUME, PANEL_TAP_KEEP, PANEL_
 import { FRAME_WOOD, buildingFrame, ensureBuildingsAtlas, textureOfFrame } from "../render/city/buildingsAtlas";
 import { BUILD_ICON_FRAME_H, BUILD_ICON_FRAME_W, BUILD_ICON_ORIGIN_X, BUILD_ICON_ORIGIN_Y, BUILD_ICON_TEXTURE, buildIconFrame, ensureBuildIcons } from "../render/city/buildIcons";
 import { drawPlankIcon } from "../render/BuildingView";
-import { drawTurretIcon } from "../render/TurretView";
 import type { InputRouter } from "../input/InputRouter";
 import { mixColor } from "../render/color";
 import { edgeArrow } from "../render/edgeArrow";
@@ -147,7 +146,7 @@ const LOOT_H1_PX = 14;
 /** The loot plate's room after its text (the page's 34 px = the 22 + 6 icon spot + 6). */
 const LOOT_TEXT_PAD_CSS_PX = 6;
 /** Story 9.7b (B1): the action buttons' Oswald labels / amounts, the info plate's two line sizes, its pads and glass. */
-const ACTION_LABEL_H1_PX = 14;
+const ACTION_LABEL_H1_PX = ACTION_FACE.textPx;
 const INFO_LINE1_PX = 15;
 const INFO_LINE2_PX = 14;
 const INFO_PAD_X = 11;
@@ -176,7 +175,6 @@ const CONS_GREY_ALPHA = 0.4;
 /** Story 5.4: the fuel bar of a flame weapon (orange, under the fuel percent). */
 const FUEL_BAR_COLOR = 0xff8a2a;
 /** Wave panel (top-center) and banner. */
-const BANNER_SHOW_MS = 1500;
 const BANNER_FADE_MS = 400;
 /** Edge arrows for off-screen rushers. */
 const ARROW_PX = 14;
@@ -504,6 +502,7 @@ export class HudScene extends Phaser.Scene {
   /** Story 9.7b (B1 Meaning edge): the action buttons' plates, meaning icons, amount / note lines and foot bands; the info plate and its second line. */
   private readonly actPlates: PlateView[] = [];
   private readonly actIcons: Phaser.GameObjects.Image[] = [];
+  private shownUpgradeSmart = false;
   private readonly actSubs: Phaser.GameObjects.Text[] = [];
   private readonly actBands: Phaser.GameObjects.Image[] = [];
   private infoPlate!: PlateView;
@@ -870,6 +869,7 @@ export class HudScene extends Phaser.Scene {
     this.actTexts.length = 0;
     this.actPlates.length = 0;
     this.actIcons.length = 0;
+    this.shownUpgradeSmart = false;
     this.actSubs.length = 0;
     this.actBands.length = 0;
     for (let i = 0; i < ACTION_IDS.length; i++) {
@@ -1578,9 +1578,9 @@ export class HudScene extends Phaser.Scene {
       const f = r.h / (ACTION_BAR.hCss * k);
       const close = ACTION_IDS[i] === "close";
       (this.actPlates[i] as PlateView).place(r.x, r.y, r.w, r.h, k).setVisible(shown);
-      const icon = ICON_BOX_CSS_PX * k * f * (close ? 1 : 0.95);
-      (this.actIcons[i] as Phaser.GameObjects.Image).setPosition(r.x + r.w / 2, r.y + (close ? r.h / 2 : 15 * k * f)).setDisplaySize(icon, icon).setVisible(shown);
-      (this.actBands[i] as Phaser.GameObjects.Image).setPosition(r.x + 10 * k, r.y + r.h - 4 * k * f).setDisplaySize(Math.max(0, r.w - 20 * k), 2.5 * k).setVisible(shown && !close);
+      const icon = (close ? ICON_BOX_CSS_PX : ACTION_FACE.iconBox) * k * f;
+      (this.actIcons[i] as Phaser.GameObjects.Image).setPosition(r.x + r.w / 2, r.y + (close ? r.h / 2 : ACTION_FACE.iconY * k * f)).setDisplaySize(icon, icon).setVisible(shown);
+      (this.actBands[i] as Phaser.GameObjects.Image).setPosition(r.x + 10 * k, r.y + r.h - ACTION_FACE.bandUp * k * f).setDisplaySize(Math.max(0, r.w - 20 * k), ACTION_FACE.bandH * k).setVisible(shown && !close);
       (this.actTexts[i] as Phaser.GameObjects.Text).setVisible(shown && !close);
       (this.actSubs[i] as Phaser.GameObjects.Text).setVisible(shown && !close);
       this.shownActSrc[i] = ""; // re-place the labels at the new size
@@ -1646,6 +1646,10 @@ export class HudScene extends Phaser.Scene {
       this.shownActKey = key;
       this.layoutActionBar();
     }
+    if (m.upgradeSmart !== this.shownUpgradeSmart) { // Story 14.6: a turret's upgrade shows the dish it gets
+      this.shownUpgradeSmart = m.upgradeSmart;
+      (this.actIcons[1] as Phaser.GameObjects.Image).setFrame(m.upgradeSmart ? ICON_UPGRADE_SMART : ICON_UPGRADE);
+    }
     if (m.repairInfo !== this.shownRepairInfo) {
       this.shownRepairInfo = m.repairInfo;
       // Story 9.7b (B1): the first line white, the rest (the upgrade's "→ …" line) grey (split on change only)
@@ -1681,11 +1685,11 @@ export class HudScene extends Phaser.Scene {
           text.setText(head.toUpperCase()).setScale(1);
           // review L1: never under the 14 px base (≥ 14 px text). The widest labels, "UPGRADE…" (69 px) and "TAKE BACK"
           // (68.5 px) in Oswald 14 px 600, fit the 78 px plate; a wider one would run past it (re-review L1-a: was "Upgrading…", 84 px)
-          text.setPosition(r.x + r.w / 2, r.y + (tail ? 32 : 38) * k * f);
+          text.setPosition(r.x + r.w / 2, r.y + (tail ? ACTION_FACE.labelY : ACTION_FACE.labelAloneY) * k * f);
           (this.actSubs[i] as Phaser.GameObjects.Text)
             .setText(tail)
             .setColor(tail.includes("$") ? H1.amber : H1.label)
-            .setPosition(r.x + r.w / 2, r.y + 47 * k * f);
+            .setPosition(r.x + r.w / 2, r.y + ACTION_FACE.amountY * k * f);
         }
       }
       const valid = id === "move" ? m.moveValid : id === "upgrade" ? m.upgradeReason === "" : id === "repair" ? m.repairReason === "" : id === "sell" ? m.sellReason === "" : true;
@@ -2167,8 +2171,7 @@ export class HudScene extends Phaser.Scene {
         const aspect = img.frame.width / Math.max(1, img.frame.height);
         const w = aspect >= boxW / boxH ? boxW : boxH * aspect;
         img.setPosition(cx, cy).setDisplaySize(w, w / aspect);
-      } else if (item.turret) drawTurretIcon(gfx, cx, cy, boxH);
-      else {
+      } else {
         const aspect = item.widthM / Math.max(0.01, item.depthM);
         const w = aspect >= boxW / boxH ? boxW : boxH * aspect;
         const h = w / aspect;

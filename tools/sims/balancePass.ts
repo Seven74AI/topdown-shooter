@@ -100,11 +100,12 @@ interface Earned {
   wave: number;
   boss: number;
   event: number;
+  bounty: number;
 }
 /** "Close" for the pressure measure (metres): about a second of a Runner's sprint. */
 const CLOSE_M = 5;
-const noMoney = (): Earned => ({ kill: 0, assist: 0, revive: 0, wave: 0, boss: 0, event: 0 });
-const total = (b: Earned): number => b.kill + b.assist + b.revive + b.wave + b.boss + b.event;
+const noMoney = (): Earned => ({ kill: 0, assist: 0, revive: 0, wave: 0, boss: 0, event: 0, bounty: 0 });
+const total = (b: Earned): number => b.kill + b.assist + b.revive + b.wave + b.boss + b.event + b.bounty;
 interface PlayerLog {
   /** [wave-1] → money by reason (Story 10.8: with the Behemoth's pay and the survivor's event pay) */
   byWave: Earned[];

@@ -281,3 +281,31 @@ describe("Story 6.8 review L7: until the lure fields are built, a lured zombie k
     expect(t.world.zombies.x[id]!).toBeGreaterThan(x0); // now it walks to the car
   });
 });
+
+describe("Story 14.4: a Riot zombie lured by the alarm", () => {
+  it("turns its shield toward the way it walks, no longer toward the players", () => {
+    const t = armedWorld(11, {});
+    const car = carCentre(t.world);
+    const at = clearSpot(t.world, 9);
+    const id = spawnZombie(t.world, "riot", at.x, at.y);
+    const away = Math.atan2(at.y - car.y, at.x - car.x);
+    const p = t.players[0]!;
+    p.x = at.x + Math.cos(away) * 6; // the team stands on the far side of it
+    p.y = at.y + Math.sin(away) * 6;
+    t.world.zombies.facing[id] = away;
+    requestLureFields(t.world, t.world.special.carAlarm as never);
+    tickN(t.world, 40);
+    t.world.zombies.lureTicks[id] = 200;
+    let walked = 0;
+    for (let i = 0; i < 40; i++) {
+      const x = t.world.zombies.x[id] as number;
+      const y = t.world.zombies.y[id] as number;
+      tickN(t.world, 1);
+      walked += Math.hypot((t.world.zombies.x[id] as number) - x, (t.world.zombies.y[id] as number) - y);
+    }
+    expect(walked).toBeGreaterThan(1);
+    const f = t.world.zombies.facing[id] as number;
+    expect(Math.cos(f - Math.atan2(t.world.zombies.vy[id] as number, t.world.zombies.vx[id] as number))).toBeGreaterThan(0.99);
+    expect(Math.cos(f - away)).toBeLessThan(0); // it turned its back to the team
+  });
+});

@@ -5,6 +5,7 @@ import { err, ok, type Result } from "../core/result";
 import { MAX_PLAYERS } from "../net/messages";
 import { zombieTypeOf } from "../zombies/zombiePool";
 import { countBossKilled, countWaveEnded } from "../meta/runRecord";
+import { difficultyOf } from "../meta/difficulty";
 import { countMilestoneEvent } from "../meta/milestoneRecord";
 
 /**
@@ -117,6 +118,20 @@ export function spendMoney(world: World, playerId: string, amount: number): Resu
 }
 
 /**
+ * Story 14.2 (designer pick KM-A): on a level with × m zombies a kill or assist pays 1 / m, so a full wave pays what it pays
+ * on Normal. Wallets hold whole dollars, so the zombie's slot number spreads the rounding: over any run of slots the
+ * payments add up to `amount / m` each (a $2 Walker on Hard pays 2, 2, 1, 2, 1). Brutes keep their full reward: their
+ * number doesn't grow with the level. (Stampede Runners and the Behemoth's Crawlers don't grow either but are paid as
+ * their type: a few dollars less per event.)
+ */
+export function levelKillPay(world: Readonly<World>, zombieId: number, amount: number): number {
+  const m = difficultyOf(world.balance, world.run.difficulty).sizeMult;
+  if (m === 1 || zombieTypeOf(world.zombies, zombieId) === "brute") return amount;
+  const each = amount / m;
+  return Math.floor((zombieId + 1) * each + 1e-9) - Math.floor(zombieId * each + 1e-9);
+}
+
+/**
  * Pays the kill of the zombie in `zombieId`: `creditId` gets `floor(reward × share)` (`share` 1 for
  * a player's own kill; Story 3.6 credits a building's owner with `economy.buildingKillShare`), and
  * every other recorded damager gets `floor(reward × assistShare)`. Then the slot's damagers are
@@ -127,8 +142,8 @@ export function payKill(world: World, zombieId: number, creditId: string | null,
   if (creditId !== null) {
     const stats = world.balance.zombies.types[zombieTypeOf(world.zombies, zombieId)];
     const reward = stats?.reward ?? 0;
-    earn(world, creditId, Math.floor(reward * share), "kill");
-    const assist = Math.floor(reward * world.balance.economy.assistShare);
+    earn(world, creditId, levelKillPay(world, zombieId, Math.floor(reward * share)), "kill");
+    const assist = levelKillPay(world, zombieId, Math.floor(reward * world.balance.economy.assistShare));
     const e = world.economy;
     const n = e.damagerCount[zombieId] ?? 0;
     const base = zombieId * MAX_DAMAGERS;
@@ -145,12 +160,27 @@ function waveBonus(world: World, number: number): void {
   for (const id of world.players.keys()) earn(world, id, amount, "wave"); // once per wave: an iterator is fine
 }
 
+/**
+ * Story 14.1: zombie `id` died. The marked Brute: every player in the run (downed, out and held too) gets the bounty and
+ * the mark is gone. Called for every kill: by this system from the events, and by `updateFires` (which runs after it, so
+ * its kills never reach the events read here).
+ */
+export function bountyKilled(world: World, id: number, weapon: string): void {
+  if (id !== world.twists.bountyId) return;
+  world.twists.bountyId = -1;
+  if (weapon === "cheat") return; // the dev "skip wave"
+  const reward = world.balance.waves.twists.bounty.reward;
+  for (const id of world.players.keys()) earn(world, id, reward, "bounty");
+  for (const id of world.heldPlayers.keys()) earn(world, id, reward, "bounty");
+}
+
 function apply(world: World, e: SimEvent): void {
   switch (e.type) {
     case "zombie.hit":
       if (e.sourceId !== null) recordDamager(world, e.zombieId, e.sourceId);
       break;
     case "zombie.killed":
+      bountyKilled(world, e.zombieId, e.weapon);
       if (e.buildingId !== undefined) {
         // Story 3.6 review M1 (main session decision): a turret never steals its owner's kill. If
         // the owner damaged this zombie, the kill becomes theirs (full reward, counted as their

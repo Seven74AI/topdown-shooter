@@ -97,3 +97,15 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   GR3-B, CH3-B, CH4-A, CH5-A. Round 2 for the three where A and B failed: **SL1-E** (throat rattle), **CH1-F**
   (rising creak), **CH2-D** (chain slam, for the rope and the dog version). All 21 settled. The Screamer and the Riot zombie are not in it (Epic 14 session).
 - FF1-B (mask breath) and ST3-A (Stalker breath) stay, asked again after "All zombies do not need breathing sounds" in the Epic 14 session (designer 2026-12-24: "Keep").
+
+
+## Epic 14 sounds (2026-12-24)
+
+Page: `proposals/epic-14/sounds.html`. Designer: "All zombies do not need breathing sounds. Remove the one for screamer at least. SSA RBB RSA OGA/OGB (use the three coils with spin up hmm) OTA ORA ODB (but find better done sound) BKB TWA STA".
+
+- **Screamer breath in: removed** (no SB). Its warning is visual only, so a Screamer outside the clear circle in fog gives no warning before the scream. The Crawler's breath (`z_rasp`) goes too (designer, same day: "Remove it too"); its drag on the ground stays.
+- Scream **SS-A**; shield hit **RB-B** (clack and ricochet); shove **RS-A**; truck **OT-A**; radio **OR-A**; bounty **BK-B** (bag of coins); twist **TW-A** (church bell); smart turret target **ST-A** (motor tick).
+- Generator: **OG-A's three coils combined with OG-B's spin-up hum**, one new sound.
+- Done: **OD-B's idea** (the thing's own sound, then a done signal), but the signal is to be replaced: new options wanted.
+- Pages with choices always get tap buttons and a "Copy answer" button (designer: "why you don't put button/copy answer like we usually do ? It's easier for me").
+- **Round 2** (`proposals/epic-14/sounds-2.html`, 2026-12-24), designer: "OG-E / OD-D". Generator: **OG-E** (three coils in front, the hum behind). Done signal after each object's own ending: **OD-D** (truck horn, one short, one long).

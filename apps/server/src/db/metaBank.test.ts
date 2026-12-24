@@ -108,7 +108,7 @@ describe("Stories 7.7 / 7.11 / 7.12: the bank's meta writes (PGlite)", () => {
     const wiped = await repo.addSupplies(runId(), acct.id, pay(), seatMeta("p0", player() as never, false, facts()));
     expect(wiped.breakdown.newDistricts).toEqual([]);
     const ext = await repo.addSupplies(runId(), acct.id, pay(), seatMeta("p0", player() as never, true, facts()));
-    expect(ext.breakdown.newDistricts).toEqual([{ id: "district_2", name: "District 2" }]);
+    expect(ext.breakdown.newDistricts).toEqual([{ id: "district_2", name: "District 2" }, { id: "level:hard", name: "Hard" }]); // + Story 14.2
     expect(ext.breakdown.newItems).toContainEqual({ key: "head:riot", name: "Riot helmet", reason: "first extraction" }); // 7.11 M2 from the same extract
     const again = await repo.addSupplies(runId(), acct.id, pay(), seatMeta("p0", player() as never, true, facts()));
     expect(again.breakdown.newDistricts).toEqual([]);
@@ -127,7 +127,7 @@ describe("Stories 7.7 / 7.11 / 7.12: the bank's meta writes (PGlite)", () => {
     const run = runId();
     const r = await repo.addSupplies(run, guest.id, pay(), seatMeta("p0", player() as never, true, facts({ lootFoundBy: "p0", lootWave: 4 })));
     expect(r.banked).toBe(true);
-    expect(r.breakdown.newDistricts).toEqual([{ id: "district_2", name: "District 2" }]);
+    expect(r.breakdown.newDistricts).toEqual([{ id: "district_2", name: "District 2" }, { id: "level:hard", name: "Hard" }]); // + Story 14.2
     const p = await repo.get(full.id);
     expect(p?.cosmetics).toEqual(expect.arrayContaining(["head:fire", "head:riot", lootPartKeys()[0]]));
     expect(p?.districts).toEqual(["district_2"]);

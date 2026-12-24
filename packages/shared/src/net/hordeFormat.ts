@@ -14,8 +14,8 @@
  * | 7 + 8i | u16 | net id: bits 0–7 pool slot, bits 8–15 generation (`zombieNetId`) |
  * | +2 | u16 | x in cm from the map's top-left origin, clamped to 0…65535 |
  * | +4 | u16 | y, same |
- * | +6 | u8 | heading (`quantizeHeading`: 0 = +x, increasing toward +y) |
- * | +7 | u8 | typeState: low nibble `ZOMBIE_TYPES` index, high nibble: bits 4–6 `ZOMBIE_STATE`, bit 7 burning (Story 5.4) |
+ * | +6 | u8 | heading (`quantizeHeading`: 0 = +x, increasing toward +y); a warning or screaming Screamer: ticks since it began (`isScreamClockTypeState`), + 128 while it screams as one of the last zombies (`SCREAM_RUSH_BIT`) |
+ * | +7 | u8 | typeState: bits 0–2 `ZOMBIE_TYPES` index, bit 3 sped up by a scream (Story 14.3), bits 4–6 `ZOMBIE_STATE`, bit 7 burning (Story 5.4) |
  *
  * **Delta** (`HORDE_KIND_DELTA`): against the previous frame sent to this client (the socket is
  * ordered and reliable, so the phone always holds it; a skipped frame makes the next one a key).
@@ -42,6 +42,8 @@
  * Sent as `BYTES.HORDE_FRAME` (1 byte of type on the wire). Empty frames are still sent: the client
  * counts misses with them.
  */
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isWindupState } from "../zombies/zombieTypes";
+
 /** Keyframe header: tick u32, kind u8, count u16. */
 export const HORDE_HEADER_BYTES = 7;
 /** Delta header: tick u32, kind u8, gap u8, new / changed / left counts u8. */
@@ -162,7 +164,26 @@ export function packTypeState(type: number, state: number): number {
   }
   return type | (state << 4);
 }
-export const typeOfTypeState = (ts: number): number => ts & NIBBLE;
+/**
+ * Story 14.3: bit 3 of the type nibble is "sped up by a scream" (0 added bytes, and a phone that joins mid-run sees it), so
+ * `ZOMBIE_TYPES` holds at most 8 types (`MAX_WIRE_ZOMBIE_TYPE`, a test enforces it; a ninth needs a wider record).
+ */
+export const BOOSTED_TYPE_BIT = 0x8;
+export const MAX_WIRE_ZOMBIE_TYPE = 7;
+export const typeOfTypeState = (ts: number): number => ts & (NIBBLE & ~BOOSTED_TYPE_BIT);
+export const boostedOfTypeState = (ts: number): boolean => (ts & BOOSTED_TYPE_BIT) !== 0;
+/** Story 14.3: the type nibble with the "sped up" bit (type ≤ 7). */
+export const wireType = (type: number, boosted: boolean): number => (boosted ? type | BOOSTED_TYPE_BIT : type);
+const SCREAMER_TYPE = ZOMBIE_TYPES.indexOf("screamer");
+/**
+ * Story 14.3: a Screamer that warns or screams stands still and is drawn facing the nearest player, so its record's heading
+ * byte carries the elapsed ticks instead (`screamElapsedTicks`, always exact: no heading tolerance), for a phone that joins
+ * or comes back in the middle.
+ */
+/** Story 14.3 review L2: added to a SCREAMING one's elapsed ticks (< 128, a test) while it rushes: its red mark stays. */
+export const SCREAM_RUSH_BIT = 0x80;
+export const isScreamClockTypeState = (ts: number): boolean =>
+  typeOfTypeState(ts) === SCREAMER_TYPE && (isWindupState(stateOfTypeState(ts)) || stateOfTypeState(ts) === ZOMBIE_STATE.SCREAM);
 /**
  * Story 5.4: bit 3 of the state nibble is "burning" (an ignited zombie: 0 added bytes), so a
  * `ZOMBIE_STATE` value must stay ≤ 7 (`MAX_WIRE_ZOMBIE_STATE`, a test enforces it).

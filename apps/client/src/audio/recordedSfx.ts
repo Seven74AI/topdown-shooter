@@ -17,6 +17,7 @@ import { MAX_PLAYERS } from "@topdown/shared";
 import { BRUTE_KNEES_S, RUNNER_SKID_S } from "../render/zombieAnimPlan";
 import { IMPACT_S } from "./clipImpacts";
 import { getClip, loadClips } from "./clipLoader";
+import { DONE_ENDING, DONE_SIGNAL, WORK_CLIPS, type WorkClip } from "./objectiveWorkSpec";
 
 type Ctx = BaseAudioContext;
 
@@ -72,14 +73,56 @@ export function positionalPan(x: number): number {
   return Math.max(-POS_PAN_MAX, Math.min(POS_PAN_MAX, (x - listener.x) / POS_PAN_M));
 }
 
+/** A place in the world as an output: a distance gain and a panner on `out` that follow the listener. */
+export interface PlacedOutput {
+  readonly input: GainNode;
+  /** Once per frame: re-aimed only past `PLACED_STEP`. */
+  move(x: number, y: number): void;
+  drop(): void;
+}
+/** A placed loop's volume and pan: smoothing as someone moves (s), and the change that is worth an automation event. */
+const PLACED_FOLLOW_S = 0.05;
+const PLACED_STEP = 0.01;
+export function placedOutput(c: BaseAudioContext, out: AudioNode, x: number, y: number): PlacedOutput {
+  let gain = positionalGain(x, y);
+  let pan = positionalPan(x);
+  const panner = c.createStereoPanner();
+  panner.pan.value = pan;
+  panner.connect(out);
+  const input = c.createGain();
+  input.gain.value = gain;
+  input.connect(panner);
+  return {
+    input,
+    move(nx: number, ny: number) {
+      const g = positionalGain(nx, ny);
+      const p = positionalPan(nx);
+      if (Math.abs(g - gain) >= PLACED_STEP || (g === 0) !== (gain === 0)) {
+        gain = g;
+        input.gain.setTargetAtTime(g, c.currentTime, PLACED_FOLLOW_S);
+      }
+      if (Math.abs(p - pan) >= PLACED_STEP) {
+        pan = p;
+        panner.pan.setTargetAtTime(p, c.currentTime, PLACED_FOLLOW_S);
+      }
+    },
+    drop() {
+      input.disconnect();
+      panner.disconnect();
+    },
+  };
+}
+
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "shove", "smart"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
   // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits), bodies hitting the ground and gore, the 3 nearest each
   attack: 3, fall: 3, gore: 3,
+  // Epic 14: Screamers (2 alive at most, each every 12 s, and one killed just after its scream: a 4th within a scream's length can't be, so none is dropped), bullets on shields (10 a second overlap 3 deep), shoves (grunt and slam of 4 Riots at once), Smart turrets
+  scream: 3, shield: 4, shove: 8, smart: 2,
 });
 /**
  * The Behemoth plays one cue per kind at a time (its telegraphs and impacts overlap): the limit applies per cue name for
@@ -93,6 +136,9 @@ const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event", "mat
  */
 export const MATE_POOL_SIZE = VOICE_LIMITS.mate * (MAX_PLAYERS - 1);
 export const WALKER_RETRIGGER_S = 0.08;
+/** The least time between two starts of a type (s): walkers; a Shotgun's pellets on a shield are one sound; Smart
+ * turrets: 6 of them in a crowd choose 2 to 3 targets a second, 10 at the worst, so together they tick at most twice a second. */
+const RETRIGGER_S: Partial<Record<VoiceType, number>> = { walker: WALKER_RETRIGGER_S, shield: 0.08, smart: 0.5 };
 /** My own weapon's sounds (not positional, all the same priority): a new one cuts the oldest (the R1 page's rule). */
 const OLDEST_GOES: ReadonlySet<VoiceType> = new Set(["gun", "melee", "reload", "throw"]);
 
@@ -109,7 +155,10 @@ const poolSize = (t: VoiceType): number => (t === "mate" ? MATE_POOL_SIZE : VOIC
 const voices: Record<VoiceType, Voice[]> = Object.fromEntries(
   VOICE_TYPES.map((t) => [t, Array.from({ length: poolSize(t) }, () => ({ start: 0, end: 0, prio: 0, key: "", cue: "", gain: null }))]),
 ) as Record<VoiceType, Voice[]>;
-let lastWalkerAt = -1;
+const lastStartAt: Partial<Record<VoiceType, number>> = {};
+const lastStartPrio: Partial<Record<VoiceType, number>> = {};
+/** A hit on a near shield is not lost to one on a far shield just before it: this much louder starts anyway (one shot's pellets differ by less). */
+const SHIELD_LOUDER = 0.1;
 /** Counters for tests and the browser check. */
 export const voiceStats = { played: 0, skipped: 0, stolen: 0 };
 
@@ -122,11 +171,10 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
   const perCue = PER_CUE_TYPES.has(type);
   const mate = type === "mate";
   const limit = VOICE_LIMITS[type];
-  if (type === "walker") {
-    if (now - lastWalkerAt < WALKER_RETRIGGER_S) {
-      voiceStats.skipped++;
-      return null;
-    }
+  const gapS = RETRIGGER_S[type];
+  if (gapS !== undefined && now - (lastStartAt[type] ?? -1) < gapS && !(type === "shield" && prio > (lastStartPrio[type] ?? 0) + SHIELD_LOUDER)) {
+    voiceStats.skipped++;
+    return null;
   }
   let free: Voice | null = null;
   let weakest: Voice | null = null;
@@ -159,7 +207,10 @@ function takeVoice(type: VoiceType, key: string, prio: number, now: number, durS
   slot.prio = prio;
   slot.key = key;
   slot.cue = cue;
-  if (type === "walker") lastWalkerAt = now;
+  if (gapS !== undefined) {
+    lastStartAt[type] = now;
+    lastStartPrio[type] = prio;
+  }
   return slot;
 }
 
@@ -191,7 +242,12 @@ export function activeVoices(type: VoiceType, now: number, key?: string): number
 /** Tests: empty every voice pool and the counters. */
 export function resetVoicesForTests(): void {
   for (const t of VOICE_TYPES) for (const v of voices[t]) Object.assign(v, { start: 0, end: 0, prio: 0, key: "", cue: "", gain: null });
-  lastWalkerAt = -1;
+  for (const t of VOICE_TYPES) {
+    delete lastStartAt[t];
+    delete lastStartPrio[t];
+  }
+  shield.heat = 0;
+  shield.take = shield.at = -1;
   voiceStats.played = voiceStats.skipped = voiceStats.stolen = 0;
 }
 
@@ -445,6 +501,31 @@ const SLAP_AT_S = 0.08;
 /** The Fire Axe's three stump spurts after the arm comes off (9.5: "1 arm + 3 stump spurts"). */
 const SPURTS_S = [0.15, 0.35, 0.6] as const;
 
+/** Epic 14: which of a cue's two recordings (per look). */
+const lookId = (ids: readonly string[], a: CueArgs): string => ids[a.variant === 1 ? 1 : 0] as string;
+const SCREAMS = ["z_scream_mourner", "z_scream_steward"] as const;
+const SHIELDS = ["z_shield_police", "z_shield_door"] as const;
+const SHOVES = ["z_shove_police", "z_shove_door"] as const;
+/** RB-B: each shield recording holds four takes, one every 0.4 s, each under 0.32 s long. */
+const SHIELD_TAKES = 4;
+const SHIELD_TAKE_S = 0.4;
+/** Which take played last and when, and how steady the fire is: it eases down to 60 % while it goes on (the page's `hits`). */
+const shield = { take: -1, at: -1, heat: 0 };
+function shieldHit(c: Ctx, o: AudioNode, t: number, a: CueArgs): void {
+  shield.heat = Math.max(0, shield.heat - (t - shield.at) * 2) + 1;
+  shield.at = t;
+  let i = Math.floor(rnd() * SHIELD_TAKES);
+  if (i === shield.take) i = (i + 1) % SHIELD_TAKES;
+  shield.take = i;
+  const ease = 1 - 0.4 * Math.min(1, Math.max(0, shield.heat - 2) / 4);
+  clip(c, o, lookId(SHIELDS, a), t, opts().rate_(jit(0.06)).gain_(jit(0.15) * ease).offset_(i * SHIELD_TAKE_S).dur_(0.34).fade_(0.03));
+}
+/** RS-A is one recording: the grunt, then the slam 0.41 s in. The game plays the two parts on their own moments. */
+const SLAM_IN_CLIP_S = 0.41;
+const SLAM_PRE_S = 0.005;
+/** The prop's own ending. */
+const done = (w: WorkClip): Cue => ({ type: "event", clips: [w.clip], gain: w.gain, holdS: hold(2.3), play: (c, o, t) => void clip(c, o, w.clip, t) });
+
 export const CUES: Readonly<Record<string, Cue>> = {
   // weapons: fire (one shot per `weapon.fired`; bursts come from the fire rate)
   weapon_pistol_fire: { type: "gun", clips: ["w_pistol_fire"], gain: 0.9084, holdS: hold(0.6), play: shot("w_pistol_fire", 150, 0.35) },
@@ -478,7 +559,8 @@ export const CUES: Readonly<Record<string, Cue>> = {
   // review N2: × 1.6 on top of the normalization, exactly as the R1 page plays its walker horde (docs/audio/proposals/src/r1.ts
   // `walkerGain`), which the designer picked by ear: many quiet groans layered, each a little louder than a lone cue
   zombie_walker_groan: { type: "walker", clips: ["z_walker_a", "z_walker_b"], gain: 0.3062 * 1.6, holdS: hold(1.6), play: (c, o, t) => { const r = rnd(); clip(c, o, r < 0.5 ? "z_walker_a" : "z_walker_b", t, opts().rate_(0.8 + rnd() * 0.4).offset_(rnd() * 0.15).lp_(2600)); } },
-  zombie_crawler: { type: "crawler", clips: ["z_crawler", "z_rasp"], gain: 0.4522, holdS: hold(1.3), play: (c, o, t) => { clip(c, o, "z_crawler", t, opts().rate_(jit(0.04)).lp_(3500).gain_(0.9)); clip(c, o, "z_rasp", t + 0.15, opts().rate_(0.9 * jit(0.04)).lp_(2600).gain_(0.8).dur_(1.1).fade_(0.2)); } },
+  /** Only its drag on the ground: no zombie breathes (designer 2026-12-24: "Remove it too"). */
+  zombie_crawler: { type: "crawler", clips: ["z_crawler"], gain: 0.4522, holdS: hold(1.3), play: (c, o, t) => void clip(c, o, "z_crawler", t, opts().rate_(jit(0.04)).lp_(3500).gain_(0.9)) },
   zombie_runner_shriek: { type: "runner", clips: ["z_runner_a", "z_runner_b"], gain: 1.0702, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, rnd() < 0.5 ? "z_runner_a" : "z_runner_b", t, opts().rate_(jit(0.05))) },
   zombie_spitter_gurgle: { type: "spitter", clips: ["z_spitter"], gain: 0.8383, holdS: hold(0.62), play: (c, o, t) => void clip(c, o, "z_spitter", t, opts().rate_(jit(0.04)).dur_(0.62).fade_(0.08)) },
   zombie_spitter_spit: { type: "spitter", clips: ["z_spit"], gain: 0.8383, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "z_spit", t, opts().rate_(jit(0.05)).gain_(0.45)) },
@@ -583,6 +665,20 @@ export const CUES: Readonly<Record<string, Cue>> = {
   zombie_gore_land: { type: "gore", clips: ["z_gore_a", "z_gore_b"], gain: 0.4342, holdS: hold(0.5), play: (c, o, t) => { const id = rnd() < 0.7 ? "z_gore_a" : "z_gore_b"; clip(c, o, id, t, opts().rate_(0.8 + rnd() * 0.45).gain_((0.7 + rnd() * 0.3) * variantGain(id)).offset_(rnd() * 0.03).lp_(6000)); } },
   zombie_gore_axe: { type: "gore", clips: ["z_limb_off", "z_gore_a"], gain: 0.8558, holdS: hold(0.8), play: (c, o, t) => { clip(c, o, "z_limb_off", t, opts().rate_(jit(0.04)).dur_(0.6).fade_(0.2)); for (let i = 0; i < 3; i++) clip(c, o, "z_gore_a", t + (SPURTS_S[i] as number), opts().rate_(1.3 + i * 0.1).gain_(0.5 - i * 0.1).hp_(900)); } },
   zombie_gore_saw: { type: "gore", clips: ["z_saw_half"], gain: 0.8119, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_saw_half", t, opts().rate_(jit(0.04)).dur_(0.7).fade_(0.2)) },
+  // Epic 14 (designer 2026-12-24: SS-A, RB-B, RS-A, OD-D, BK-B, TW-A, ST-A); the levels are the proposal page's / 0.25
+  zombie_screamer_scream: { type: "scream", clips: SCREAMS, gain: 1.7892, holdS: hold(1.7), play: (c, o, t, a) => void clip(c, o, lookId(SCREAMS, a), t, opts().rate_(jit(0.03))) },
+  zombie_shield_hit: { type: "shield", clips: SHIELDS, gain: 1.7892, holdS: hold(0.3), play: shieldHit },
+  zombie_riot_shove: { type: "shove", clips: SHOVES, gain: 1.4212, holdS: hold(0.4), play: (c, o, t, a) => void clip(c, o, lookId(SHOVES, a), t, opts().dur_(0.4).fade_(0.04)) },
+  /** `durS`: how long after the call the slam lands. */
+  zombie_riot_shove_hit: { type: "shove", clips: SHOVES, gain: 1.4212, holdS: hold(1.2), play: (c, o, t, a) => void clip(c, o, lookId(SHOVES, a), t + Math.max(0, a.durS - SLAM_PRE_S), opts().offset_(SLAM_IN_CLIP_S - SLAM_PRE_S)) },
+  event_bounty_paid: { type: "event", clips: ["e_bounty"], gain: 1.5947, holdS: hold(1.4), play: (c, o, t) => void clip(c, o, "e_bounty", t) },
+  event_twist_announced: { type: "event", clips: ["e_twist_bell"], gain: 1.4212, holdS: hold(3), play: (c, o, t) => void clip(c, o, "e_twist_bell", t) },
+  turret_smart_target: { type: "smart", clips: ["t_smart_target"], gain: 0.4135, holdS: hold(0.12), play: (c, o, t) => void clip(c, o, "t_smart_target", t, opts().rate_(jit(0.04))) },
+  objective_done_generator: done(DONE_ENDING.generator),
+  objective_done_truck: done(DONE_ENDING.truck),
+  objective_done_radio: done(DONE_ENDING.radio),
+  /** OD-D, `durS` after the call. A recording and a voice of its own: the car alarm (a loop outside these pools) never cuts it, nor it the alarm. */
+  objective_done_horn: { type: "event", clips: [DONE_SIGNAL.clip], gain: DONE_SIGNAL.gain, holdS: (a) => a.durS + 1.4, play: (c, o, t, a) => void clip(c, o, DONE_SIGNAL.clip, t + a.durS) },
 };
 
 /** Story 9.10a: weapon → its reload cue name (built once: no string per reload). */
@@ -601,8 +697,8 @@ export const LOOPS = {
 } as const;
 export type LoopId = keyof typeof LOOPS;
 
-/** Every clip 9.10 uses (asked for once, after the game starts). */
-export const RECORDED_CLIP_IDS: readonly string[] = [...new Set([...Object.values(CUES).flatMap((q) => q.clips), ...Object.values(LOOPS).map((l) => l.clip)])];
+/** Every clip 9.10 and Epic 14 use (asked for once, after the game starts). */
+export const RECORDED_CLIP_IDS: readonly string[] = [...new Set([...Object.values(CUES).flatMap((q) => q.clips), ...Object.values(LOOPS).map((l) => l.clip), ...Object.values(WORK_CLIPS).flat()])];
 
 let loadAsked = false;
 /** Starts loading the 9.10 clips once (from the first gesture: the game has started). */

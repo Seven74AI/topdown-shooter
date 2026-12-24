@@ -96,6 +96,8 @@ const LOOP_SHEETS: Readonly<Record<LoopType, readonly string[]>> = {
   walker: [0, 1, 2, 3].map((v) => sheetOf("walker", v)),
   runner: [0, 1].map((v) => sheetOf("runner", v)),
   crawler: [0, 1].map((v) => sheetOf("crawler", v)),
+  screamer: [0, 1].map((v) => sheetOf("screamer", v)),
+  riot: [0, 1].map((v) => sheetOf("riot", v)),
 };
 export function loopReady(type: LoopType, v: number): boolean {
   const sheets = LOOP_SHEETS[type];
@@ -282,7 +284,7 @@ function keep(b: CharBake, d: Done): void {
   b.stats.keptBytes += keptSize(k);
   if (d.plain) return;
   const fx: CharFx | null = a.primary ? { glow: glow !== null, sheen: sheen !== null, bloater: d.bloater } : null;
-  const m = /^zombie_(walker|runner|crawler)_[a-z]_w(\d)$/.exec(d.frame);
+  const m = /^zombie_(walker|runner|crawler|screamer|riot)_[a-z]_w(\d)$/.exec(d.frame);
   const publish = (): void => {
     READY.add(d.frame);
     if (fx) FX.set(d.frame, fx);
@@ -760,7 +762,7 @@ export function cancelPoseGroup(key: string): void {
 
 /** Plain picture of an atlas frame: copied from `atlas_characters` at the start (B10: no drawing on the main thread). */
 const ATLAS_NAME_OF_LOOP = (frame: string): string | null => {
-  const m = /^(zombie_(?:walker|runner|crawler)_[a-z])_w0$/.exec(frame);
+  const m = /^(zombie_(?:walker|runner|crawler|screamer|riot)_[a-z])_w0$/.exec(frame);
   return m ? (m[1] as string) : null;
 };
 
@@ -876,6 +878,8 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   walker: Array.from({ length: 4 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("walker", v, k))),
   runner: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("runner", v, k))),
   crawler: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("crawler", v, k))),
+  screamer: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("screamer", v, k))),
+  riot: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("riot", v, k))),
 };
 export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {
   return isLoopType(type) ? ((WALK[type][v % WALK[type].length] as readonly string[]) ?? null) : null;

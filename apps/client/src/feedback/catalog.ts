@@ -55,8 +55,8 @@ interface Place {
   title: string;
 }
 
-const ZOMBIES = "walker|runner|crawler|brute|spitter|bloater";
-const ZOMBIE_NAMES: Readonly<Record<string, string>> = { walker: "Walker", runner: "Runner", crawler: "Crawler", brute: "Brute", spitter: "Spitter", bloater: "Bloater" };
+const ZOMBIES = "walker|runner|crawler|brute|spitter|bloater|screamer|riot";
+const ZOMBIE_NAMES: Readonly<Record<string, string>> = { walker: "Walker", runner: "Runner", crawler: "Crawler", brute: "Brute", spitter: "Spitter", bloater: "Bloater", screamer: "Screamer", riot: "Riot zombie" };
 /** The gallery's HUD names → the shop's names (one gear item each). */
 const GEAR_ALIASES: Readonly<Record<string, string>> = {
   armor1: "body_armor_1",
@@ -169,6 +169,12 @@ export function place(group: string, name: string): Place | null {
     const titles: Readonly<Record<string, string>> = { beartrap: "Bear trap", spiketrap: "Spike trap", mine: "Mine", floodlight: "Floodlight", medstation: "Med station" };
     return { section: "buildings", slug: k, title: titles[k] ?? humanize(k) };
   }
+  // Story 14.6: the turrets (`turretFrames.ts`), a look's or part's whole and damaged pictures together
+  if ((m = /^turret_([abcd])[012s]$/.exec(group))) {
+    const titles: Readonly<Record<string, string>> = { a: "Turret A: drum lid", b: "Turret B: patrol car", c: "Smart turret: camera", d: "Smart turret: TV dish" };
+    return { section: "buildings", slug: `turret_${m[1]}`, title: titles[m[1] as string] as string };
+  }
+  if (group === "turret_plain" || group === "turret_fx") return { section: "buildings", slug: "turret_small", title: "Turret: brass, chips and first drawing" };
   if (group === "hud_build") return { section: "ui", slug: "build_icons", title: "Build menu icons" };
   // --- streets and props
   if (group === "atlas_downtown" && (m = /^(prop|vehicle)_([a-z]+)/.exec(name))) {
@@ -185,6 +191,12 @@ export function place(group: string, name: string): Place | null {
     if (/^event_(tank|vapour)/.test(name)) return { section: "events", slug: "gas_leak", title: "Gas leak (tank, vapour)" };
     if (/^event_dust/.test(name)) return { section: "events", slug: "stampede_dust", title: "Stampede dust" };
     return { section: "ui", slug: "event_markers", title: "Event markers (arrows, pins, rings)" };
+  }
+  // Story 14.5: the side objectives, one item per look (`objectiveFrames.ts`), the ring and lights they share in their own
+  if ((m = /^objective_([a-z]+)$/.exec(group))) {
+    const titles: Readonly<Record<string, string>> = { gne: "Side objective: Generator", ata: "Side objective: Ammo truck A", atb: "Side objective: Ammo truck B", rda: "Side objective: Radio A", rdb: "Side objective: Radio B", fx: "Side objective: ring, marker and lights" };
+    const title = titles[m[1] as string];
+    if (title) return { section: "events", slug: group, title };
   }
   // --- UI
   if (group === "atlas_ping") return { section: "ui", slug: "ping", title: "Ping markers" };

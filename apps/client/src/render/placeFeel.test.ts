@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { loadBalance } from "@topdown/shared";
-import { PlacedSoundPicker, DROP_FROM_M, DROP_MS, FAR_VOLUME, OWNER_LEFT_COLOR, PICK_POP_FROM, PICK_POP_MS, STALE_PLACE_S, TAB_FADE_MS, TAB_LIFE_MS, dropOffsetM, freshPlace, ownerColor, pickPopScale, placeSoundKind, placeVolume, tabAlpha } from "./placeFeel";
+import { DOT_DIAMETER_M, DOT_INSET_M, DOT_OUTLINE_M, PlacedSoundPicker, DROP_FROM_M, DROP_MS, FAR_VOLUME, OWNER_LEFT_COLOR, PICK_POP_FROM, PICK_POP_MS, STALE_PLACE_S, TAB_FADE_MS, TAB_LIFE_MS, dotCornerX, dotCornerY, dropOffsetM, freshPlace, ownerColor, pickPopScale, placeSoundKind, placeVolume, tabAlpha } from "./placeFeel";
 import { SLOT_COLORS } from "./playerColors";
+import { MOUNT, REACH, turn } from "./city/turretDraw";
 
 const balance = loadBalance();
 
 describe("Story 5.23: placement feel rules (AC 1, 2, 4, 6)", () => {
+  it("Story 14.6: a turret's owner dot covers neither the barrel nor the camera or dish, wherever the gun points", () => {
+    const at = 0.5 - DOT_INSET_M;
+    const dot = DOT_DIAMETER_M / 2 + DOT_OUTLINE_M;
+    for (let deg = 0; deg < 360; deg += 0.5) {
+      const a = (deg * Math.PI) / 180;
+      const x = dotCornerX(Math.cos(a), Math.sin(a)) * at;
+      const y = dotCornerY(Math.cos(a), Math.sin(a)) * at;
+      const [px, py] = turn(a, MOUNT[0], MOUNT[1]);
+      expect(Math.hypot(x - px, y - py), `part, gun at ${deg}`).toBeGreaterThan(REACH + dot);
+      const along = x * Math.cos(a) + y * Math.sin(a);
+      if (along > 0) expect(Math.abs(y * Math.cos(a) - x * Math.sin(a)), `barrel at ${deg}`).toBeGreaterThan(0.1 + dot);
+    }
+  });
+
   it("sound by kind (D3): wooden walls thunk, floor types click, every other solid type clanks", () => {
     const kind = (t: string) => placeSoundKind(t, balance.buildings.types[t]);
     expect(Object.fromEntries(Object.keys(balance.buildings.types).map((t) => [t, kind(t)]))).toEqual({
@@ -13,6 +28,7 @@ describe("Story 5.23: placement feel rules (AC 1, 2, 4, 6)", () => {
       reinforced_barricade: "thunk",
       metal_barricade: "clank",
       auto_turret: "clank",
+      smart_turret: "clank", // Story 14.6: never placed (an upgrade); listed because it is a type
       floodlight: "clank",
       med_station: "clank",
       spike_trap: "click",

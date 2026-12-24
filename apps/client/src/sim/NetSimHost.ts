@@ -26,6 +26,7 @@ import {
   buildingCentreX,
   buildingCentreY,
   turretStats,
+  type Building,
   weaponIds,
   createSlot,
   createWorld,
@@ -73,6 +74,7 @@ import { mirrorZombies } from "../net/mirrorZombies";
 import { mirrorBuildings } from "../net/mirrorBuildings";
 import { mirrorDecay } from "../net/mirrorDecay";
 import { bossDrawAt, bossRenderPos, createBossTrack, mirrorBoss, trackBoss, type BossTrack } from "../net/mirrorBoss";
+import { mirrorObjective } from "../net/mirrorObjective";
 import { Predictor } from "../net/prediction";
 import { AdaptiveDelay } from "../net/adaptiveDelay";
 import { endingOf } from "../net/onlineFlow";
@@ -510,6 +512,7 @@ export class NetSimHost implements SimHost {
     this.countFreeze();
     // Story 2.7: the horde first, so my shots this frame assist toward and stop at what is drawn.
     this.applyHorde(this.renderTickNow);
+    if (this.world.run.phase === "wave" && this.smartTurretStands()) this.cosmetics.ensureGrid(); // Story 14.6: its camera or dish looks for zombies before a shot flies
     this.cosmetics.update(frameDtS);
     if (frameDtS > 0) this.stepInputs(frameDtS);
     this.predictor.frame(frameDtS);
@@ -728,10 +731,10 @@ export class NetSimHost implements SimHost {
         this.cosmetics.spawn(e.playerId, e.weapon, e.x, e.y, e.dirX, e.dirY, e.seq ?? -1); // Story 5.3: a pellet gun's seq
       } else if (e.type === "turret.fired") {
         if (stale) {
-          this.turretAim(e);
+          this.turretAim(e, ticks[i - from] as number);
           continue;
         }
-        this.turretShot(e);
+        this.turretShot(e, ticks[i - from] as number);
       } else if (e.type === "spitter.spat" || e.type === "acid.splashed") {
         // Story 5.6 review M1: a woken tab's backlog. A stale glob is dropped (it landed long ago); a
         // puddle is back-dated by its age (`ageS`: AcidFx starts it that much earlier, no sound) and
@@ -766,8 +769,8 @@ export class NetSimHost implements SimHost {
       } else if (e.type === "zombie.brute_spawned") {
         // Story 5.7 (Beat the rule 9): its age, so a woken tab's backlog neither roars nor shows the banner late.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
-      } else if (e.type === "building.placed") {
-        // Story 5.23 (AC 6): its age, so a woken tab's backlog plays no thunk, haptic or dust.
+      } else if (e.type === "building.placed" || e.type === "building.upgraded" || e.type === "building.repaired" || e.type === "building.destroyed") {
+        // Story 5.23 (AC 6): its age, so a woken tab's backlog plays no thunk, haptic or dust; Story 14.6: nor a turret's old upgrade, repair or wreck.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
       } else if (e.type === "event.triggered" || e.type === "event.phase_changed") {
         // Story 6.8 (brief 14): its age, so a woken tab's backlog shows no late banner or sound (the marker follows the room state).
@@ -777,6 +780,9 @@ export class NetSimHost implements SimHost {
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
       } else if (e.type === "consumable.used" || e.type === "melee.swung") {
         // Story 9.10c review L1: its age, so a woken tab's backlog plays no teammate's late throw nor restamps their saw rev.
+        e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
+      } else if (e.type === "money.earned" || e.type === "screamer.warned" || e.type === "screamer.screamed" || e.type === "zombie.shot_blocked") {
+        // Stories 14.3 / 14.4: its age, so a woken tab's backlog shows no late cue or spark (the warning and the speed-up are state), nor a late bounty sound.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
       } else if (e.type === "bloater.burst" || e.type === "bloater.swell_started") {
         // Story 5.8: its age: BloaterFx back-dates a burst's cloud (and drops one older than gasS: no
@@ -796,19 +802,19 @@ export class NetSimHost implements SimHost {
    * mirror doesn't have (removed meanwhile) leaves x/y NaN and draws nothing.
    */
   /** Review L1: a stale turret shot only turns the mirror turret (no projectile, no FX). */
-  private turretAim(e: Extract<SimEvent, { type: "turret.fired" }>): void {
+  private turretAim(e: Extract<SimEvent, { type: "turret.fired" }>, tick: number): Building | undefined {
     const b = buildingById(this.world, e.buildingId);
-    if (!b) return;
+    if (!b) return undefined;
     b.aimX = e.dirX;
     b.aimY = e.dirY;
+    if (e.newTarget) b.targetTick = tick; // Story 14.6: a Smart turret chose a new target (compare with `renderTick`)
+    return b;
   }
 
-  private turretShot(e: Extract<SimEvent, { type: "turret.fired" }>): void {
-    const b = buildingById(this.world, e.buildingId);
+  private turretShot(e: Extract<SimEvent, { type: "turret.fired" }>, tick: number): void {
+    const b = this.turretAim(e, tick);
     const t = b ? turretStats(this.world.balance, b.type) : undefined;
     if (!b || !t) return;
-    b.aimX = e.dirX;
-    b.aimY = e.dirY;
     e.x = buildingCentreX(b) + e.dirX * t.muzzleM;
     e.y = buildingCentreY(b) + e.dirY * t.muzzleM;
     this.cosmetics.spawnShot(b.id, b.type, e.x, e.y, e.dirX, e.dirY, t.projectileSpeedMps, t.projectileRangeM);
@@ -928,6 +934,7 @@ export class NetSimHost implements SimHost {
     mirrorBoss(this.world, state.boss);
     if (state.boss) trackBoss(this.bossTrack, state.boss.x, state.boss.y, state.tick);
     mirrorSpecialEvent(this.world, state); // Story 6.8: the active event (EventView reads one source in solo and online)
+    mirrorObjective(this.world, state.objective); // Story 14.5
     mirrorLootBag(this.world, state); // Story 7.12: the bag (LootBagView reads one source in solo and online)
   }
 
@@ -1052,11 +1059,17 @@ export class NetSimHost implements SimHost {
     n.reversed = this.hits.counts.reversed;
   }
 
+  private smartTurretStands(): boolean {
+    const list = this.world.buildings.list;
+    for (let i = 0; i < list.length; i++) if (turretStats(this.world.balance, (list[i] as Building).type)?.smart) return true;
+    return false;
+  }
+
   /** Story 2.5: the horde at one render tick (Story 2.6's adaptive delay passes its own) into the mirror. */
   private applyHorde(renderTick: number): void {
     if (Number.isNaN(renderTick)) return;
     this.horde.sample(renderTick, this.hordeSample);
-    mirrorZombies(this.hordeSample, this.world.zombies);
+    mirrorZombies(this.hordeSample, this.world);
     this.cosmetics.zombiesMoved();
   }
 
@@ -1220,6 +1233,7 @@ export class NetSimHost implements SimHost {
     // Story 3.4: the buildings of this very patch, before the replay (the server moved me with them).
     this.predictor.syncBuildings(state.buildings);
     this.predictor.syncDecay(state.decayStage, state.decayVariants, state.decayFiresOut); // Story 4.5: the same patch's map
+    this.predictor.syncObjective(state.objective); // Story 14.5
     this.predictor.syncBoss(state.boss); // Story 6.5 (DD6): the boss's body for the push-out
     const me = state.players.get(this.localPlayerId);
     if (!me) return;

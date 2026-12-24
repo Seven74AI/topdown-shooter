@@ -78,6 +78,8 @@ export const C2S = {
    * the host, for a playable district some member has unlocked; anything else is logged and ignored.
    */
   LOBBY_DISTRICT: "lobby.district",
+  /** `{ level }` (Story 14.2): the host picks the difficulty in the lobby, one some member has opened; anything else is logged and ignored. */
+  LOBBY_DIFFICULTY: "lobby.difficulty",
   /**
    * `{ code }` (Story 11.7): the host types a city code for a Random city run ("" = a new city each run). Lobby and host
    * only; the server checks the city and shows the code to everyone (`RunState.cityCode`) or answers `lobby.city_refused`.
@@ -186,7 +188,9 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // Story 8.11: 3 = the binary input (`BYTES.INPUT`, net/input.ts); Story 8.13: 4 = its tick ack. Story 12.2: 5 = the
 // `extract` phase, `boarded` / `liftedAtTick` and the extraction events (X6). Story 10.12: 6 = the `admin.cheat` message
 // (B5). Story 11.7: 7 = Random city (`cityVersion` in the join, `lobby.city`, the city fields of `RunState`).
-export const NET_PROTOCOL_VERSION = 7;
+// Stories 14.1 to 14.4: 8 = the wave twists, the difficulty (`lobby.difficulty`), and the Screamer and Riot zombie (types 6 / 7,
+// the "sped up" bit, state 7, events 140–142).
+export const NET_PROTOCOL_VERSION = 8;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →
@@ -301,6 +305,8 @@ export type ParsedJoinOptions = z.output<typeof joinOptionsSchema>;
 export const lobbySetReadySchema = z.object({ ready: z.boolean() }).strict();
 /** Story 7.7: `lobby.district`. */
 export const lobbyDistrictSchema = z.object({ id: z.string().max(32) }).strict();
+/** Story 14.2: `lobby.difficulty`. */
+export const lobbyDifficultySchema = z.object({ level: z.number().int().min(0).max(7) }).strict();
 /** Story 11.7: `lobby.city`. */
 export const lobbyCitySchema = z.object({ code: z.string().max(12) }).strict();
 /** Story 11.7: `lobby.city_refused`: not a code, one from another generator version, a seed without a fair city. */
@@ -583,6 +589,9 @@ export const runRewardsSchema = z
     leftWave: z.number().int().min(0).max(0xffff).optional(),
     /** Story 7.6 (AC 10, D9): a guest's first bank of ≥ 200 Supplies: show "Save my progress" once (true only once per account). */
     nudge: z.boolean().optional(),
+    /** Story 14.2: the run's difficulty (absent: Normal) and the Supplies it added before the rookie doubling. */
+    difficulty: z.number().int().min(0).max(7).optional(),
+    levelBonus: supplyAmount.optional(),
     /**
      * Story 7.4 (K7, AC 9; decision 7.4 D4): the last unlock this player used without owning it (a supply-drop weapon
      * or a bought borrowed card): Results shows "You used the Grenade Launcher: unlock it for 500". null / absent none.

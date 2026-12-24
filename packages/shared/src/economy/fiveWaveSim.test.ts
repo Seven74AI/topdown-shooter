@@ -50,7 +50,7 @@ describe("five-wave bot sim (Story 3.10: 2/3/4 bots, shopping and building, seed
             expect(r.earned[i]).toBeGreaterThan(0);
             expect(r.wallet[i]).toBe(balance.economy.startingWallet + (r.earned[i] as number) - (r.spent[i] as number)); // money adds up
           }
-          expect(r.earnedBy.kill + r.earnedBy.assist + r.earnedBy.revive + r.earnedBy.wave + r.earnedBy.boss + r.earnedBy.event).toBe(r.earned.reduce((a, b) => a + b, 0)); // 6.10's survivor "event" pay, as in tenWaveSim (it came up here once FX-B1 changed the runs)
+          expect(r.earnedBy.kill + r.earnedBy.assist + r.earnedBy.revive + r.earnedBy.wave + r.earnedBy.boss + r.earnedBy.event + r.earnedBy.bounty).toBe(r.earned.reduce((a, b) => a + b, 0)); // 6.10's survivor "event" pay, as in tenWaveSim (it came up here once FX-B1 changed the runs)
           weapons += r.purchases.reduce((a, p) => a + p.length, 0);
           buildings += r.buildingsPlaced.reduce((a, b) => a + b, 0);
           lines.push(formatRunLine(r));
@@ -187,15 +187,16 @@ describe("six-wave bot sim with the Brute (Story 5.7, brief lines 9 and 15)", ()
     for (const players of [2, 4]) {
       for (const seed of SEEDS) {
         const r = runHeadless({ balance: six, seed, players });
+        const bounty = (w: number): number => (r.waves[w - 1]?.twist === "bounty" ? 1 : 0); // Story 14.1: one Brute more
         expect(r.timedOut).toBe(false);
         expect((r.ending === "extracted") !== r.wiped).toBe(true);
         if ((r.ending === "extracted")) expect(r.wavesCleared).toBe(6);
         if (r.reached >= 5) {
           reached5++;
-          expect(r.brutes.spawnedInWave.filter((w) => w === 5), `seed ${seed} ${players}p`).toHaveLength(1);
+          expect(r.brutes.spawnedInWave.filter((w) => w === 5), `seed ${seed} ${players}p`).toHaveLength(1 + bounty(5));
         }
-        if (r.reached >= 6) expect(r.brutes.spawnedInWave.filter((w) => w === 6)).toHaveLength(1);
-        expect(r.brutes.spawnedInWave.every((w) => w === 5 || w === 6)).toBe(true);
+        if (r.reached >= 6) expect(r.brutes.spawnedInWave.filter((w) => w === 6)).toHaveLength(1 + bounty(6));
+        expect(r.brutes.spawnedInWave.every((w) => w === 5 || w === 6 || bounty(w) === 1)).toBe(true);
         if (r.wavesCleared >= 5) expect(r.brutes.killed).toBeGreaterThanOrEqual(1); // a cleared wave 5 killed its Brute
         killed += r.brutes.killed;
         pay += r.brutes.killPay;

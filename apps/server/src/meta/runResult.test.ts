@@ -22,7 +22,7 @@ describe("Story 10.7: loadoutKey / seatRow / resultRow", () => {
     const w = createWorld({ seed: 1, balance: loadBalance() }) as World;
     const run = { id: "r", district: "downtown", seed: 1, nightMs: 5000 };
     w.run.ending = "extracted";
-    expect(resultRow(w, run, 10, false)).toEqual({ id: "r", district: "downtown", seed: 1, waveReached: 10, ending: "extracted", endless: false, nightMs: 5000 });
+    expect(resultRow(w, run, 10, false)).toEqual({ id: "r", district: "downtown", seed: 1, waveReached: 10, ending: "extracted", endless: false, difficulty: 0, nightMs: 5000 });
     w.run.ending = "wiped";
     expect(resultRow(w, run, 4, false).ending).toBe("wiped");
     expect(resultRow(w, run, 4, true).ending).toBe("lost");

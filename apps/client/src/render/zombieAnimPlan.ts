@@ -9,19 +9,16 @@
  */
 import type { ZombieTypeId } from "@topdown/shared";
 import { ANIM_FRAMES } from "./city/zombieAnimFrames";
+import { isNewZombie } from "./city/newZombieFrames";
+import { PLAN, newZombieFall } from "./newZombiePlan";
+import { clamp01, easeOut, ramp, xfade, type AnimSample } from "./animSample";
 
-const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
-/** Smoothstep from a to b. */
-export const ramp = (t: number, a: number, b: number): number => {
-  const x = clamp01((t - a) / (b - a));
-  return x * x * (3 - 2 * x);
-};
-const easeOut = (x: number): number => 1 - Math.pow(1 - clamp01(x), 3);
+export { newSample, ramp, type AnimSample } from "./animSample";
 
 /** The picture index of `key` in a type's list (−1 when the type has none). */
 const ix = (type: ZombieTypeId, key: string): number => ANIM_FRAMES[type].findIndex((f) => f.key === key);
 const IX = {
-  strike: { walker: ix("walker", "strike"), runner: ix("runner", "strike"), crawler: ix("crawler", "strike"), spitter: ix("spitter", "strike"), brute: ix("brute", "strike"), bloater: -1 },
+  strike: { walker: ix("walker", "strike"), runner: ix("runner", "strike"), crawler: ix("crawler", "strike"), spitter: ix("spitter", "strike"), brute: ix("brute", "strike"), bloater: -1, screamer: -1, riot: -1 },
   sag: { walker: ix("walker", "sag"), spitter: ix("spitter", "sag") },
   heap: { walker: ix("walker", "heap"), spitter: ix("spitter", "heap") },
   buckle: ix("runner", "buckle"),
@@ -35,39 +32,6 @@ const IX = {
 export const SKIN_FRAME = IX.skin;
 export const STRIKE_FRAME: Readonly<Record<ZombieTypeId, number>> = IX.strike;
 
-/** One moment of a timeline: picture `a` (alpha 1) under picture `b` (alpha `w`). */
-export interface AnimSample {
-  a: number;
-  b: number;
-  w: number;
-  /** Shift along the zombie's heading (m): a Runner's skid, a Crawler's haul. */
-  fwd: number;
-  /** Shift along the kill direction (m): a crumple pushed back onto its pool. */
-  back: number;
-  /** Multiply darkening (0 none … 1 black). */
-  dark: number;
-  /** The body's alpha (ZC-A fade). */
-  alpha: number;
-  /** The Spitter's glow layer on its standing picture (0–1). */
-  glow: number;
-  /** Story 9.5: a turn added to the body's heading (rad, in the kill's frame: a heavy blow's). */
-  turn: number;
-}
-export const newSample = (): AnimSample => ({ a: -1, b: -1, w: 0, fwd: 0, back: 0, dark: 0, alpha: 1, glow: 0, turn: 0 });
-
-function xfade(s: AnimSample, a: number, b: number, k: number): void {
-  const w = clamp01((k - 0.25) / 0.5);
-  if (w >= 1) {
-    s.a = b;
-    s.b = -2;
-    s.w = 0;
-  } else {
-    s.a = a;
-    s.b = w > 0 ? b : -2;
-    s.w = w;
-  }
-}
-
 /* ------------------------------------------------------------------ attack (AT-W/R/C/P/B) */
 
 /** Strike timings (s): in, held to, out by (the page's numbers). */
@@ -78,6 +42,9 @@ export const STRIKE: Readonly<Record<ZombieTypeId, { readonly inS: number; reado
   spitter: { inS: 0.06, holdS: 0.15, outS: 0.4 },
   brute: { inS: 0.05, holdS: 0.17, outS: 0.45 },
   bloater: { inS: 0, holdS: 0, outS: 0 },
+  // Stories 14.3 / 14.4: `newZombiePlan` (the claw, the shove)
+  screamer: { inS: 0, holdS: 0, outS: 0 },
+  riot: { inS: 0, holdS: 0, outS: 0 },
 };
 /** The Crawler hauls itself this far forward on its grip (m), then eases back over `HAUL_BACK_S` after the strike. */
 export const CRAWLER_HAUL_M = 0.06;
@@ -107,7 +74,7 @@ export function strikeAt(type: ZombieTypeId, t: number, s: AnimSample): boolean 
 /** ZC-A: the body fades 0.8 → 1.2 s after the kill, leaving the pool. */
 export const ZC = Object.freeze({ fadeFromS: 0.8, fadeToS: 1.2 });
 /** Time to the ground per type (s, ≤ 0.8; the Bloater's last swell frame is held 0.06 s). */
-export const DEATH_S: Readonly<Record<ZombieTypeId, number>> = { walker: 0.7, runner: 0.6, crawler: 0.45, spitter: 0.7, brute: 0.8, bloater: 0.06 };
+export const DEATH_S: Readonly<Record<ZombieTypeId, number>> = { walker: 0.7, runner: 0.6, crawler: 0.45, spitter: 0.7, brute: 0.8, bloater: 0.06, screamer: PLAN.screamer.deathS, riot: PLAN.riot.deathS };
 /** A crumple is pushed back along the kill direction onto its pool (m, over 0.25 s). */
 export const CRUMPLE_BACK_M = 0.22;
 /** The Runner's skid along its run (m, 0.3 → 0.6 s). */
@@ -162,6 +129,10 @@ export function deathAt(type: ZombieTypeId, t: number, s: AnimSample): boolean {
       else xfade(s, IX.fall[type], IX.down[type], (t - tE) / 0.12);
       return true;
     }
+    case "screamer":
+    case "riot":
+      newZombieFall(type, t, s);
+      return true;
     case "bloater":
       // DE-X: the last swell frame holds (the view shows the look's `swell3`), then BX-G's flash; the skin is a piece
       s.a = -1;
@@ -209,12 +180,12 @@ export interface GoreBody {
   halves: boolean;
   gone: boolean;
 }
-/** The page's choices (`planAt`): an axe takes the arm; a Chainsaw halves Walkers / Runners / Spitters (the Brute and the Crawler lose an arm / the head); a Shotgun the head (the Brute an arm); a blast bursts it apart (the Brute loses its arms). */
+/** The page's choices (`planAt`): an axe takes the arm; a Chainsaw halves Walkers / Runners / Spitters (the Brute and the Crawler lose an arm / the head); a Shotgun the head (the Brute an arm); a blast bursts it apart (the Brute loses its arms). Stories 14.3 / 14.4, known simplification: a Screamer and a Riot zombie fall whole by any weapon (with the heavy kill's bigger blood, or charred). */
 export function goreBody(type: ZombieTypeId, kind: KillKind, gore: boolean, out: GoreBody): GoreBody {
   out.cut = "";
   out.halves = false;
   out.gone = false;
-  if (!gore || type === "bloater" || kind === "plain" || kind === "fire") return out;
+  if (!gore || type === "bloater" || isNewZombie(type) || kind === "plain" || kind === "fire") return out;
   const brute = type === "brute";
   if (kind === "axe") out.cut = "NoArm";
   else if (kind === "saw") {
@@ -258,7 +229,7 @@ export const PIECE_SLIDE_S = 0.25;
  * throws 6 (`low`: 3) away from the blast. Angles in the kill's frame (the page's: the zombie faces −x, the shot goes +x).
  */
 export function goreFlights(type: ZombieTypeId, kind: KillKind, gore: boolean, low: boolean, seed: number, out: PieceFlight[]): number {
-  if (!gore || type === "bloater" || kind === "plain" || kind === "fire") return 0;
+  if (!gore || type === "bloater" || isNewZombie(type) || kind === "plain" || kind === "fire") return 0;
   const brute = type === "brute";
   let n = 0;
   const put = (key: PieceFlight["key"], x0: number, y0: number, ang: number, d: number, h: number, fly: number, spin: number, rot0: number, flip = false): void => {
@@ -346,7 +317,7 @@ export const burntDark = (t: number): number => 0.25 + 0.6 * ramp(t, 0, 0.5);
  */
 export function goreDeathAt(type: ZombieTypeId, kind: KillKind, g: GoreBody, t: number, s: AnimSample): boolean {
   const fire = kind === "fire";
-  const path: ZombieTypeId = fire && type !== "crawler" && type !== "bloater" ? "walker" : type;
+  const path: ZombieTypeId = fire && type !== "crawler" && type !== "bloater" && !isNewZombie(type) ? "walker" : type;
   if (!deathAtPath(type, path, t, s)) return false;
   s.turn = 0;
   if (fire) s.dark = Math.max(s.dark, burntDark(t));

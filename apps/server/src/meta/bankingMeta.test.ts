@@ -1,7 +1,7 @@
-import { addPlayer, castVote, createWorld, downPlayer, holdPlayer, loadBalance, lootPartKeys, MILESTONES, removePlayer, skipWave, startBuild, startWave, step, TICK_DT_S, type RunRewards, type World } from "@topdown/shared";
+import { addPlayer, castVote, createWorld, downPlayer, holdPlayer, loadBalance, lootPartKeys, MILESTONES, NIGHTMARE_KEY, removePlayer, skipWave, startBuild, startWave, step, TICK_DT_S, type RunRewards, type World } from "@topdown/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { BankResult, LifetimeStatsRow, ProgressRepo, RunMetaWrites, RunPayout } from "../db/progressRepo";
-import { RunBank } from "./banking";
+import { RunBank, bankLevel } from "./banking";
 import { milestonesReached } from "./milestones";
 import { runFacts, seatMeta, statsDelta } from "./runMeta";
 
@@ -232,8 +232,23 @@ describe("Stories 7.7 / 7.11 / 7.12 in RunBank", () => {
     const gone = addPlayer(w, "p3", 1, 1);
     w.players.delete("p3");
     const [a, q] = await bank.bankRunEnd(w, [{ playerId: "p0", accountId: ACCTS[0] as string }], [{ playerId: "p3", accountId: ACCTS[3] as string, player: gone }]);
-    expect(a?.newDistricts).toEqual([{ id: "district_2", name: "District 2" }]);
+    expect(a?.newDistricts).toEqual([{ id: "district_2", name: "District 2" }, { id: "level:hard", name: "Hard" }]); // + Story 14.2
     expect(q?.newDistricts).toBeUndefined();
+  });
+
+  it("Story 14.2: a run on Hard pays × 1.5 (the bonus said apart) and its extraction opens Nightmare; a wipe opens nothing", async () => {
+    for (const ending of ["extracted", "wiped"] as const) {
+      const { repo } = fakeRepo();
+      const w = team(1, ending);
+      w.run.difficulty = 1;
+      const bank = new RunBank(1, { repo: () => repo, log: { info: vi.fn(), error: vi.fn() }, deliver: () => {}, retryMs: 1, level: bankLevel(balance, 1) });
+      const [m] = await bank.bankRunEnd(w, [{ playerId: "p0", accountId: ACCTS[0] as string }], []);
+      const base = ending === "extracted" ? 150 : 50;
+      expect(m).toMatchObject({ status: "saved", difficulty: 1, levelBonus: base / 2, total: base * 1.5 });
+      expect((m?.newDistricts ?? []).map((d) => d.name)).toEqual(ending === "extracted" ? ["District 2", "Hard", "Nightmare"] : []);
+      const g = seatMeta("p0", w.players.get("p0")!, ending === "extracted", runFacts(w, "downtown")).grant({ revives: 0, kills: 0, barricades: 0, runs: 1 }, new Set(), []);
+      expect(g.districts).toEqual(ending === "extracted" ? ["district_2", NIGHTMARE_KEY] : []);
+    }
   });
 });
 

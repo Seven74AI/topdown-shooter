@@ -317,8 +317,9 @@ describe("explosion fuzz (Story 5.5, AC 9)", () => {
         if (tough) for (let i = 0; i < z.aliveCount; i++) z.hp[z.aliveIds[i] as number] = 1e6;
         const bBefore = world.buildings.version;
         const navBefore = world.pathing.nav.version;
+        const solids0 = world.obstacles.version; // Story 14.5: the side objective's boxes come and go (a rebuild of their own)
         step(world, TICK_DT_S);
-        if (world.pathing.nav.version !== navBefore && navBefore === bBefore && world.buildings.version === bBefore) navStray++;
+        if (world.pathing.nav.version !== navBefore && world.obstacles.version === solids0 && navBefore === bBefore && world.buildings.version === bBefore) navStray++;
         for (let i = 0; i < z.aliveCount; i++) {
           const id = z.aliveIds[i] as number;
           const x = z.x[id] as number;

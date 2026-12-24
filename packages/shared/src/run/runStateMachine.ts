@@ -17,6 +17,7 @@ import { refreshBlackout } from "../decay/lightState";
 import { endSpecialEvent, eventHoldsWave } from "../events/specialEvents";
 import { scheduleEndlessEvent } from "./endlessEvents";
 import { armEndlessEvent } from "../events/schedule";
+import { clearForBoss, endObjective } from "../objectives/objective";
 import { beginExtract, updateExtract } from "./extract";
 
 /**
@@ -55,6 +56,8 @@ export type EvacChoice = "extract" | "stay";
 
 export interface RunState {
   phase: RunPhase;
+  /** Story 14.2: the level (`meta/difficulty.ts › DIFFICULTIES` index), set before the first build start; never changes in a run. */
+  difficulty: number;
   /** Build phase: ticks until the wave starts (0 outside a build). */
   buildTicksLeft: number;
   /** Story 6.11: vote phase: ticks until the vote resolves (0 outside a vote). */
@@ -77,7 +80,7 @@ export interface RunState {
 }
 
 export function createRunState(): RunState {
-  return { phase: "lobby", buildTicksLeft: 0, voteTicksLeft: 0, ending: "none", endless: false, endlessEvent: "", lastEndlessEvent: "", joinExtendedBuild: false, joinPending: false };
+  return { phase: "lobby", difficulty: 0, buildTicksLeft: 0, voteTicksLeft: 0, ending: "none", endless: false, endlessEvent: "", lastEndlessEvent: "", joinExtendedBuild: false, joinPending: false };
 }
 
 function expectPhase(world: World, transition: string, ...from: RunPhase[]): void {
@@ -144,6 +147,7 @@ export function startWave(world: World): void {
   world.run.buildTicksLeft = 0;
   world.players.forEach(clearReady);
   beginWave(world);
+  clearForBoss(world); // Story 14.5: nothing of the objective stands in the Behemoth's way
   refreshBlackout(world); // Story 6.3: the wave's blackout level (after beginWave: it reads the new wave number)
 }
 
@@ -230,6 +234,7 @@ export function openEvacVote(world: World): void {
   run.voteTicksLeft = ticksFor(world.balance.waves.evac.voteS);
   world.extract.landTicksLeft = ticksFor(world.balance.waves.evac.descendS); // Story 12.2: the helicopter descends (review L2: ticksFor)
   world.players.forEach(clearVote);
+  endObjective(world); // Story 14.5: nothing stands in the helicopter's way
   clearAcid(world);
   clearGrenades(world.grenades);
   clearMolotovZones(world);

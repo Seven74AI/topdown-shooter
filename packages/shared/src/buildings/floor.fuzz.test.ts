@@ -133,9 +133,10 @@ function run(seed: number) {
     const v0 = world.buildings.version;
     const w0 = world.buildings.wallVersion;
     const nav0 = world.pathing.nav.version;
+    const solids0 = world.obstacles.version; // Story 14.5: the side objective's boxes come and go (a rebuild of their own)
     step(world, TICK_DT_S);
     // Flow fields follow walls only: a tick whose wall counter didn't move never re-rasterizes.
-    if (world.buildings.wallVersion === w0 && world.pathing.nav.version !== nav0 && nav0 >= 0) {
+    if (world.buildings.wallVersion === w0 && world.pathing.nav.version !== nav0 && world.obstacles.version === solids0 && nav0 >= 0) {
       out.navAtWallChange = false;
       out.violation = `tick ${t}: nav re-rasterized without a wall change (version ${v0} → ${world.buildings.version})`;
     }

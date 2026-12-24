@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turrets: action plan</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: dark; --bg: #0f1215; --panel: #171c21; --line: #2b333b; --fg: #e4e6e8; --muted: #a0a9b2; --accent: #f2b544; --bar: #44617a; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 0 14px 60px; }
+main { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 26px; line-height: 1.2; margin: 24px 0 8px; }
+h2 { font-size: 21px; color: var(--accent); margin: 40px 0 8px; scroll-margin-top: 52px; }
+h3 { font-size: 17px; margin: 0 0 4px; }
+p { margin: 0 0 8px; max-width: 72ch; }
+@media (max-width: 560px) { h2 { scroll-margin-top: 84px; } }
+.small { font-size: 13px; color: var(--muted); }
+.small b { color: var(--fg); }
+.goal { font-size: 15.5px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); margin: 0 -14px; padding: 6px 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+nav a { color: var(--fg); font-size: 13px; padding: 4px 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 0 0 12px; min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.two > * { min-width: 0; margin: 0; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.seg button, .btn { font: inherit; font-size: 13px; color: var(--fg); background: #20272d; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-height: 36px; cursor: pointer; }
+.seg button:disabled { opacity: 0.4; cursor: default; }
+button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #241703; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+canvas, img { display: block; max-width: 100%; border-radius: 4px; }
+.stage canvas { width: 100%; }
+#p-stage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } #p-stage > * { min-width: 0; }
+#game, #zoom { height: 380px; }
+@media (max-width: 700px) { #p-stage { grid-template-columns: 1fr; } #game { height: 330px; } #zoom { height: 300px; } }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0; display: block; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.row .seg { margin: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td, th { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid var(--line); }
+th { color: var(--accent); font-weight: 600; }
+.ruler { position: relative; height: 18px; font-size: 11px; color: var(--muted); }
+.ruler i { position: absolute; font-style: normal; transform: translateX(-50%); white-space: nowrap; }
+.ruler i.first { transform: none; } .ruler i.last { transform: translateX(-100%); }
+.lane { margin: 0 0 9px; }
+.lane p { font-size: 13px; color: var(--muted); margin: 0 0 2px; } .lane p b { color: var(--fg); }
+.track { position: relative; height: 20px; background: #101418; border-radius: 4px; overflow: hidden; }
+.track u { position: absolute; top: 0; bottom: 0; width: 1px; background: #232b32; }
+.track span { position: absolute; top: 2px; bottom: 2px; background: var(--bar); border-radius: 3px; border-right: 2px solid #101418; font-size: 11px; line-height: 16px; padding-left: 5px; color: #fff; white-space: nowrap; overflow: hidden; min-width: 4px; }
+.track span.key { background: var(--accent); color: #241703; }
+.track em { position: absolute; left: 5px; font-size: 11px; line-height: 20px; color: var(--muted); font-style: normal; }
+figure { margin: 0; } figure canvas { width: 100%; height: auto; }
+figcaption { font-size: 12px; line-height: 1.35; color: var(--muted); margin-top: 4px; } figcaption b { color: var(--fg); }
+.strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+@media (min-width: 900px) { .strip.five { grid-template-columns: repeat(5, 1fr); } }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#new { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; } #new .card { margin: 0; }
+#i-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#i-table button { display: grid; grid-template-columns: 22px 1fr 44px; gap: 4px; width: 100%; text-align: left; font: inherit; font-size: 13px; line-height: 1.35; color: var(--muted); background: none; border: 0; border-top: 1px solid var(--line); padding: 7px 6px; cursor: pointer; }
+#i-table button b { color: var(--fg); } #i-table i { font-style: normal; } #i-table em { font-style: normal; text-align: right; }
+#i-table button[aria-pressed=true] { background: #12363b; }
+.angles { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.icons { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; } .icons figure { max-width: 130px; } .icons canvas { width: auto; height: auto; }
+li { margin: 0 0 6px; } ul { padding-left: 18px; }
+</style>
+</head>
+<body>
+<nav><a href="#place">New place</a><a href="#play">Player</a><a href="#ok">Needs your yes</a><a href="#actions">Actions</a><a href="#bar">Health bar and icons</a><a href="#checks">Checks</a><a href="#fixed">Faults fixed</a></nav>
+<main>
+<h1>Turrets: action plan</h1>
+<p>The turrets you picked, with the camera and the dish moved off the gun, and how they behave. Nothing is built in the game yet. Look at the new place, watch the player, then answer the list under "Needs your yes": "ok" takes everything.</p>
+
+<h2 id="place">The new place</h2>
+<p><b>The idea:</b> a gunner and a spotter. The camera or dish stands at the gun's left shoulder, looks past it, and tells it where to shoot. Its cable is plugged into the gun.</p>
+<div id="new"></div>
+<div class="card" style="margin-top:12px">
+  <h3>Turn it yourself</h3>
+  <div class="row"><div class="seg" id="t-look"></div><div class="seg" id="t-part"></div></div>
+  <div class="pair" style="margin-top:8px"><figure><canvas id="t-old"></canvas><figcaption id="t-oldn"></figcaption></figure><figure><canvas id="t-now"></canvas><figcaption id="t-nown"></figcaption></figure></div>
+  <label class="small">Gun <input type="range" id="t-gun" min="0" max="359" value="340"></label>
+  <label class="small">Camera or dish <input type="range" id="t-brain" min="0" max="359" value="290"></label>
+</div>
+<div class="card">
+  <h3>How much of the gun is hidden</h3>
+  <div id="t-table"></div>
+  <p class="small" style="margin-top:8px">Measured over the full turn of the gun and of the part, one degree at a time. "Gun" is what you can see of it without a camera or dish: barrel and cheeks on the drum lid, the whole rifle and its magazines on the patrol car.</p>
+  <p class="small"><b>Why not on a corner of the base?</b> The barrel is longer than the corners are far. A camera there would hide the barrel each time the gun points its way. On the part that turns, it goes round with the gun and is never in front of it.</p>
+</div>
+
+<h2 id="play">Player</h2>
+<div class="card">
+  <div class="row"><div class="seg" id="p-look"></div><div class="seg" id="p-part"></div></div>
+  <div class="seg" id="p-action" style="margin-top:8px"></div>
+  <p id="p-goal" class="goal"></p>
+  <div id="p-stage">
+    <div class="stage"><p class="small"><b>Game size</b></p><canvas id="game"></canvas></div>
+    <div class="stage"><p class="small"><b>Zoomed</b></p><canvas id="zoom"></canvas></div>
+  </div>
+  <input id="scrub" type="range" min="0" max="1" step="0.005" value="0" aria-label="Time">
+  <div class="row"><button type="button" class="btn" id="p-play">Pause</button><div class="seg" id="p-speed"></div><span id="p-time" class="small"></span></div>
+  <p id="p-now" class="small" style="margin-top:8px;min-height:3em"></p>
+</div>
+<p class="small">The slider stops it at any moment. Zombies stand still here and never die: they only show where the gun shoots.</p>
+
+<h2 id="ok">Needs your yes</h2>
+<p>These are my proposals. Change any by its code.</p>
+<p class="small" id="agreed"></p>
+<div class="two" id="numbers"></div>
+
+<h2 id="actions">Actions</h2>
+<p>Yellow bars are the moments to notice.</p>
+<div id="plan"></div>
+
+<h2 id="bar">Health bar and icons</h2>
+<div class="card"><h3>Health bar</h3><div class="strip" id="b-strip"></div></div>
+<div class="card"><h3>Icons</h3><p class="small">At their real size on the left of each pair, three times larger on the right.</p><div class="icons" id="icons"></div></div>
+
+<h2 id="checks">Checks</h2>
+<div class="card">
+  <h3>What lies on what</h3>
+  <p class="small">Tap a part to see it in cyan, everything else grey. Top of the list is the top layer. The percentage is how much of the part shows.</p>
+  <div class="seg" id="i-look"></div><div class="seg" id="i-part"></div><div class="seg" id="i-hurt"></div>
+  <div class="two"><div><div id="i-pics"></div><label class="small">Turn the gun <input type="range" id="i-gun" min="0" max="359" value="340"></label></div><div id="i-table"></div></div>
+</div>
+<div class="card">
+  <h3>Light, at every angle</h3>
+  <p class="small" id="l-sum"></p>
+  <div id="l-strip"></div>
+</div>
+<div class="card">
+  <h3>From one picture to the next</h3>
+  <p class="small">Cyan is what changed since the picture before.</p>
+  <div class="seg" id="c-kind"></div>
+  <p class="small" id="c-sum"></p>
+  <div id="c-strip"></div>
+</div>
+<div class="card">
+  <h3>Over or under people</h3>
+  <p class="small">From the ground up: brass on the road, the turret, brass in the air, zombies and survivors, flash and bullets, health bar. The turret is solid, so nobody is ever under its camera or dish. Only the last 20 cm of the barrel reach past the foot, and people are drawn over it, as today.</p>
+</div>
+
+<h2 id="fixed">Faults found and fixed</h2>
+<ul id="faults"></ul>
+</main>
+<script>/*@DATA@*/</script>
+<script>/*@JS@*/</script>
+</body>
+</html>

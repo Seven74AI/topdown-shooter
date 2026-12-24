@@ -67,7 +67,7 @@ export interface LobbyLayout {
   /** Start (host) or the "The host starts the game" line (guests): the bottom-right place. */
   readonly start: Rect;
   /** Story 7.7: the DP2 district sheet (over the cards while open). */
-  readonly sheet: { readonly panel: Rect; readonly cards: readonly Rect[] };
+  readonly sheet: { readonly panel: Rect; readonly cards: readonly Rect[]; /** Story 14.2: the three difficulty buttons under the cards. */ readonly levels: readonly Rect[] };
 }
 
 const r = (x: number, y: number, w: number, h: number): Rect => ({ x: Math.round(x), y: Math.round(y), w: Math.floor(w), h: Math.floor(h) });
@@ -113,14 +113,22 @@ export function lobbyLayout(width: number, height: number, inset: Insets): Lobby
 /** Story 7.7 (DP2 sheet): district cards a row can hold (Downtown, District 2, Epic 11's Random city). */
 export const DISTRICT_SHEET_SLOTS = 3;
 export const DISTRICT_SHEET_PAD = 8;
+/** Story 14.2: the difficulty row's height. */
+export const LEVEL_ROW_H = 44;
 
-/** Story 7.7: the DP2 sheet over the card area — a panel and up to three district cards side by side. */
-export function districtSheet(area: Rect): { panel: Rect; cards: Rect[] } {
+/** Story 7.7: the DP2 sheet over the card area — a panel and up to three district cards side by side; Story 14.2: the difficulty row under them. */
+export function districtSheet(area: Rect): { panel: Rect; cards: Rect[]; levels: Rect[] } {
   const inner = r(area.x + DISTRICT_SHEET_PAD, area.y + DISTRICT_SHEET_PAD, area.w - 2 * DISTRICT_SHEET_PAD, area.h - 2 * DISTRICT_SHEET_PAD);
   const w = (inner.w - (DISTRICT_SHEET_SLOTS - 1) * LOBBY_GAP) / DISTRICT_SHEET_SLOTS;
   const cards: Rect[] = [];
-  for (let i = 0; i < DISTRICT_SHEET_SLOTS; i++) cards.push(r(inner.x + i * (w + LOBBY_GAP), inner.y, w, inner.h));
-  return { panel: area, cards };
+  const levels: Rect[] = [];
+  const cardH = inner.h - LEVEL_ROW_H - LOBBY_GAP;
+  for (let i = 0; i < DISTRICT_SHEET_SLOTS; i++) {
+    const x = inner.x + i * (w + LOBBY_GAP);
+    cards.push(r(x, inner.y, w, cardH));
+    levels.push(r(x, inner.y + cardH + LOBBY_GAP, w, LEVEL_ROW_H));
+  }
+  return { panel: area, cards, levels };
 }
 
 /** Every tap target of the layout (the R9 test checks each is ≥ 44 px). */

@@ -7,7 +7,7 @@ import { busGain, createBuses, getBuses } from "./buses";
 import { getClip } from "./clipLoader";
 import type { MateLoopHandle, MateLoopId } from "./mateLoops";
 import { LOOPS } from "./recordedSfx";
-import { loadRecordedSfx, playRecorded, playRecordedMate, reloadCueFor, stopMateReload, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
+import { loadRecordedSfx, playRecorded, playRecordedMate, reloadCueFor, stopMateReload, placedOutput, positionalGain, positionalPan, startRecordedLoop, stopVoices, TEAM_CUE_MIN_VOLUME, reloadNeedsReadyClick as recordedReloadEndsEarly, type LoopId } from "./recordedSfx";
 /** Every cue name (Story 9.8: a list, so the bus-routing test covers every cue). */
 export const SFX_NAMES = [
   "weapon_pistol_fire",
@@ -111,6 +111,18 @@ export const SFX_NAMES = [
   "zombie_gore_land",
   "zombie_gore_axe",
   "zombie_gore_saw",
+  // Epic 14 (designer 2026-12-24): the Screamer, the Riot zombie, the bounty, the twist, the Smart turret, a finished side objective
+  "zombie_screamer_scream",
+  "zombie_shield_hit",
+  "zombie_riot_shove",
+  "zombie_riot_shove_hit",
+  "event_bounty_paid",
+  "event_twist_announced",
+  "turret_smart_target",
+  "objective_done_generator",
+  "objective_done_truck",
+  "objective_done_radio",
+  "objective_done_horn",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -124,6 +136,9 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
   "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
   "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
+  // Epic 14: each has its picture (ring and wave, sparks, toast, banner, the prop's lamps)
+  "zombie_screamer_scream", "zombie_shield_hit", "event_bounty_paid", "event_twist_announced", "turret_smart_target",
+  "objective_done_generator", "objective_done_truck", "objective_done_radio", "objective_done_horn",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -809,9 +824,11 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
       burst(c, t, 0.12, 0.5, 6000);
       burst(c, t + 0.03, 0.9, 0.5, 600);
       break;
+    case "zombie_riot_shove": // Epic 14 fallbacks: the Brute's sounds, as before the picks
     case "zombie_brute_windup":
       sweep(c, t, Math.max(0.1, durS || 0.5), 0.4, 400, 1400);
       break;
+    case "zombie_riot_shove_hit":
     case "zombie_brute_hit":
       burst(c, t, 0.2, 0.9, 160);
       break;
@@ -832,6 +849,15 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_gore_land":
     case "zombie_gore_axe":
     case "zombie_gore_saw":
+    case "zombie_screamer_scream":
+    case "zombie_shield_hit":
+    case "event_bounty_paid":
+    case "event_twist_announced":
+    case "turret_smart_target":
+    case "objective_done_generator":
+    case "objective_done_truck":
+    case "objective_done_radio":
+    case "objective_done_horn":
       break;
     case "zombie_hit":
       if (t - lastHitAt < HIT_MIN_INTERVAL_S) return;
@@ -891,11 +917,8 @@ export function stopTeammateReload(playerId: string): void {
   if (c) stopMateReload(playerId, c.currentTime);
 }
 
-/** Story 9.10c: a teammate loop's fade in / out (s) and the smoothing of its volume and pan as they move (s). */
+/** Story 9.10c: a teammate loop's fade in / out (s). */
 const MATE_LOOP_FADE_S = 0.08;
-const MATE_LOOP_FOLLOW_S = 0.05;
-/** Story 9.10c: a teammate loop's volume / pan is re-aimed only past this change (no automation event per frame). */
-const MATE_LOOP_STEP = 0.01;
 
 /**
  * Story 9.10c (designer 2026-12-05 "a"): a teammate's Chainsaw rev or flame loop at (x, y): their recording (9.10's
@@ -905,38 +928,16 @@ const MATE_LOOP_STEP = 0.01;
 export function startTeammateLoop(loop: MateLoopId, x: number, y: number): MateLoopHandle | null {
   const c = context();
   if (!c || c.state !== "running" || !master || getClip(LOOPS[loop].clip) === null) return null;
-  let gain = positionalGain(x, y);
-  let pan = positionalPan(x);
-  const panner = c.createStereoPanner();
-  panner.pan.value = pan;
-  panner.connect(master);
-  const dist = c.createGain();
-  dist.gain.value = gain;
-  dist.connect(panner);
-  const h = startRecordedLoop(c, dist, loop, 0, MATE_LOOP_FADE_S);
+  const at = placedOutput(c, master, x, y);
+  const h = startRecordedLoop(c, at.input, loop, 0, MATE_LOOP_FADE_S);
   if (!h) {
-    dist.disconnect();
-    panner.disconnect();
+    at.drop();
     return null;
   }
   return {
-    move(nx: number, ny: number) {
-      const g = positionalGain(nx, ny);
-      const p = positionalPan(nx);
-      if (Math.abs(g - gain) >= MATE_LOOP_STEP || (g === 0) !== (gain === 0)) {
-        gain = g;
-        dist.gain.setTargetAtTime(g, c.currentTime, MATE_LOOP_FOLLOW_S);
-      }
-      if (Math.abs(p - pan) >= MATE_LOOP_STEP) {
-        pan = p;
-        panner.pan.setTargetAtTime(p, c.currentTime, MATE_LOOP_FOLLOW_S);
-      }
-    },
+    move: at.move,
     stop() {
-      h.stop(c.currentTime, () => {
-        dist.disconnect(); // review N2: the distance gain and panner go with the loop
-        panner.disconnect();
-      });
+      h.stop(c.currentTime, at.drop); // review N2: the distance gain and panner go with the loop
     },
   };
 }
@@ -957,6 +958,9 @@ export function stopZombieMomentSounds(): void {
   stopVoices("attack", now);
   stopVoices("fall", now);
   stopVoices("gore", now);
+  stopVoices("scream", now); // Epic 14
+  stopVoices("shield", now);
+  stopVoices("shove", now);
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */

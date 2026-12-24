@@ -13,6 +13,10 @@ const dec: NetEventContext = { balance };
 /** One of every forwarded kind, with values already on the wire grid (cm, tenths, ms). */
 const dir = (deg: number) => ({ dirX: Math.cos((deg * Math.PI) / 180), dirY: Math.sin((deg * Math.PI) / 180) });
 const EVENTS: SimEvent[] = [
+  // Story 14.5: the side objective and the Radio's crate
+  { type: "objective.changed", kind: "truck", look: 1, state: 2, x: 31.5, y: 14 },
+  { type: "objective.drop", phase: 2, x: 31.5, y: 16.4, playerId: null },
+  { type: "objective.drop", phase: 0, x: 31.5, y: 16.4, playerId: "p3" },
   // Story 6.8: the special events (kinds and outcomes as indices; ticks absolute)
   { type: "event.triggered", kind: "car_alarm", wave: 3, x: 44.25, y: 18.5, startTick: 123456, phase: 1, lane: -1 },
   { type: "event.triggered", kind: "stampede", wave: 8, x: 1, y: 16, startTick: 9, phase: 3, lane: 3 },
@@ -85,6 +89,11 @@ const EVENTS: SimEvent[] = [
   { type: "building.upgraded", buildingId: 5, playerId: "p3", cost: 70, toType: "metal_barricade", x: 12.25, y: 7.5 },
   { type: "mine.exploded", buildingId: 9, x: 20.25, y: 11.75 },
   { type: "bear_trap.snapped", buildingId: 12, x: 8.5, y: 30.5 }, // Story 5.14
+  // Stories 14.3 / 14.4
+  { type: "screamer.warned", zombieId: 77, x: 12.5, y: 30.25 },
+  { type: "screamer.screamed", zombieId: 77, generation: 0, x: 12.5, y: 30.25, boosted: 150 },
+  { type: "zombie.shot_blocked", zombieId: 12, generation: 0, x: 4.35, y: 6, dirX: 0, dirY: -1, weapon: "smg", sourceId: "p1" },
+  { type: "zombie.shot_blocked", zombieId: 13, generation: 0, x: 4.35, y: 6, dirX: -1, dirY: 0, weapon: "smg", sourceId: null },
   { type: "building.sold", buildingId: 300, buildingType: "spike_trap", ownerId: "p2", rot: 1, refund: 125, x: 14.25, y: 3.5 }, // Story 5.20
   { type: "building.moved", buildingId: 301, buildingType: "wood_barricade", ownerId: "p3", gx: 95, gy: 63, rot: 3 }, // Story 5.22
   { type: "player.damaged", playerId: "p1", amount: 40, sourceZombieId: -2, tag: "explosion", sourcePlayerId: "p3" },
@@ -152,6 +161,15 @@ function expectSameEvent(got: SimEvent | null, want: SimEvent): void {
 }
 
 describe("netEvents", () => {
+  it("Epic 14: a scream and a blocked shot say which zombie of the slot it was (the generation in its wire id, no new field)", () => {
+    const withGen = (7 << 8) | 0xc5; // slot 0xc5, generation 7
+    for (const e of [{ type: "screamer.screamed", zombieId: 0xc5, x: 1, y: 2, boosted: 3 }, { type: "zombie.shot_blocked", zombieId: 0xc5, x: 1, y: 2, dirX: 1, dirY: 0, weapon: "smg", sourceId: "p1" }] as SimEvent[]) {
+      const t = [...(encodeNetEvent(e, enc) as NetEvent)];
+      t[1] = withGen;
+      expect(decodeNetEvent(t as unknown as NetEvent, dec)).toMatchObject({ zombieId: 0xc5, generation: 7 });
+    }
+  });
+
   it("Story 5.12: a launcher round's tuple is unchanged (0 added bytes); a thrown item adds one field", () => {
     const base = { type: "grenade.launched", playerId: "p2", grenadeId: 9, x: 1, y: 2, tx: 3, ty: 4, landTick: 10, flightTicks: 10, seq: 5 } as const;
     expect((encodeNetEvent(base, enc) as NetEvent).length).toBe(9);
@@ -295,6 +313,13 @@ describe("netEvents", () => {
     expect(e.dirX).toBeCloseTo(-Math.SQRT1_2, 2);
     expect(e.dirY).toBeCloseTo(Math.SQRT1_2, 2);
     expect(Number.isNaN(e.x) && Number.isNaN(e.y)).toBe(true);
+  });
+
+  it("Story 14.6: a Smart turret's first shot at a new target appends a 1; every other shot stays as it was", () => {
+    const t = encodeNetEvent({ ...TURRET_SHOT, newTarget: true } as SimEvent, enc) as NetEvent;
+    expect(t).toEqual([NET_EVENT_KIND.TURRET_FIRED, 12, 96, 1]);
+    expect(decodeNetEvent(t, dec)).toMatchObject({ type: "turret.fired", buildingId: 12, newTarget: true });
+    expect(decodeNetEvent([NET_EVENT_KIND.TURRET_FIRED, 12, 96], dec)).not.toHaveProperty("newTarget");
   });
 
   it("Story 3.6: only a turret's zombie.killed carries index 6 (player kills stay 6 fields)", () => {

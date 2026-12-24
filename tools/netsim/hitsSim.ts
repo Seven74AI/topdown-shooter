@@ -437,7 +437,7 @@ export function simulate(o: Options): Result {
       prevEst = est;
       viewTick = viewTickOf(rt);
       sampleHorde(rt);
-      mirrorZombies(sample, mirror.zombies);
+      mirrorZombies(sample, mirror);
       cosmetics.zombiesMoved();
     }
     cosmetics.update(dtMs / 1000);

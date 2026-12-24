@@ -33,6 +33,22 @@ describe("Story 10.13: the feedback catalog", () => {
     expect(items[1]!.preview).toEqual(["chars_walker_a/zombie_walker_a_w0", "chars_walker_a/zombie_walker_a_w1"]);
   });
 
+  it("Stories 14.3, 14.4: the Screamer's and the Riot zombie's sheets are zombies, never \"Other art\"", () => {
+    const frames = [
+      f("chars_screamer_a", "zombie_screamer_a_w0"),
+      f("atlas_characters", "zombie_screamer_a"),
+      f("chars_screamer_b_x", "zx_screamer_b_heap"),
+      f("chars_riot_b", "zombie_riot_b_w0"),
+      f("chars_riot_a_x", "zx_riot_a_heap"),
+    ];
+    expect(buildArtCatalog(frames).map((i) => [i.id, i.title]).sort()).toEqual([
+      ["zombies/riot_a_deaths", "Riot zombie A: deaths and gore"],
+      ["zombies/riot_b", "Riot zombie B"],
+      ["zombies/screamer_a", "Screamer A"],
+      ["zombies/screamer_b_deaths", "Screamer B: deaths and gore"],
+    ]);
+  });
+
   it("names the other kinds (survivors, Behemoth, weapons, buildings, streets, events, effects, UI)", () => {
     const cases: [string, string, string][] = [
       ["chars_survivorgun_shotgun_a", "survivorgun_shotgun_a", "survivors/holding_shotgun_a"],
@@ -48,6 +64,12 @@ describe("Story 10.13: the feedback catalog", () => {
       ["roof_life", "puff_2", "streets/roof_smoke"],
       ["roof_fans_whole", "fan_whole_1", "streets/roof_fans"],
       ["event_atlas", "event_crate_a", "events/supply_drop"],
+      ["objective_gne", "body", "events/objective_gne"],
+      ["objective_ata", "body", "events/objective_ata"],
+      ["objective_atb", "body", "events/objective_atb"],
+      ["objective_rda", "body", "events/objective_rda"],
+      ["objective_rdb", "body", "events/objective_rdb"],
+      ["objective_fx", "ring", "events/objective_fx"],
       ["event_atlas", "event_npc_sv2_stand", "survivors/rescue"],
       ["fx_gunfire", "fx_gunfire_mz_rifle_1", "effects/gunfire_mz"],
       ["fx_fire", "fx_fire_bottleshadow0_crisp", "effects/fire_bottle"],

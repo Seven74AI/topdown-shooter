@@ -33,6 +33,8 @@ export interface RunStartRow {
   readonly id: string;
   readonly district: string;
   readonly seed: number;
+  /** Story 14.2: the difficulty level (absent = Normal). */
+  readonly difficulty?: number;
 }
 
 /** What the room knows at the run's end (`meta/runResult.ts › resultRow`). */
@@ -69,6 +71,8 @@ export interface StatsRun {
   readonly district: string;
   /** Story 10.12 (Q3 A): an admin cheat was used (`npm run stats` leaves it out). */
   readonly cheated: boolean;
+  /** Story 14.2: the difficulty level. */
+  readonly difficulty: number;
 }
 
 /** A seat of a finished run, as the stats read it: `member` = the account now (merged guests mapped, B6), null deleted. */
@@ -124,7 +128,7 @@ const int = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 async function finishIn(tx: Tx, values: typeof runResults.$inferInsert, seats: readonly RunSeatRow[], known: ReadonlySet<string>): Promise<boolean> {
   // The finish never moves `started_at` (night 1's) or `nights_played` (the resumes) of an open row.
   // Story 10.12 (B8): `cheated` is ORed in (never cleared by a finish).
-  const set = { district: values.district, seed: values.seed, playerCount: values.playerCount, waveReached: values.waveReached, extracted: values.extracted, ending: values.ending, endless: values.endless, endedAt: values.endedAt, ...(values.cheated === true ? { cheated: true } : {}) };
+  const set = { district: values.district, seed: values.seed, playerCount: values.playerCount, waveReached: values.waveReached, extracted: values.extracted, ending: values.ending, endless: values.endless, difficulty: values.difficulty, endedAt: values.endedAt, ...(values.cheated === true ? { cheated: true } : {}) };
   const won = await tx
     .insert(runResults)
     .values(values)
@@ -140,7 +144,7 @@ async function finishIn(tx: Tx, values: typeof runResults.$inferInsert, seats: r
 const uniqueSeats = (seats: readonly RunSeatRow[]): RunSeatRow[] => seats.filter((s, i) => seats.findIndex((x) => x.seat === s.seat) === i);
 
 /** The seats of a saved run's snapshot (through `migrateRunSave`, so an older save still reads), or null unreadable. */
-export function savedSeats(snapshot: unknown): { seats: RunSeatRow[]; endless: boolean } | null {
+export function savedSeats(snapshot: unknown): { seats: RunSeatRow[]; endless: boolean; difficulty: number } | null {
   const m = migrateRunSave(snapshot);
   if (!m.ok) return null;
   const seats: RunSeatRow[] = [];
@@ -149,8 +153,8 @@ export function savedSeats(snapshot: unknown): { seats: RunSeatRow[]; endless: b
     const bought = Array.isArray(p.weaponsBought) ? p.weaponsBought.filter((w): w is string => typeof w === "string") : [];
     seats.push({ seat: `${x.playerId}#${x.seatGen ?? 0}`, accountId: x.accountId, slot: int(x.slot), loadout: [...new Set(bought)].sort().join("+"), wavesIn: int(p.wavesIn) + int(p.endlessWavesIn), kills: int(p.kills) });
   }
-  const run = (m.save.world as { run?: { endless?: unknown } }).run;
-  return { seats, endless: run?.endless === true };
+  const run = (m.save.world as { run?: { endless?: unknown; difficulty?: unknown } }).run;
+  return { seats, endless: run?.endless === true, difficulty: int(run?.difficulty) };
 }
 
 export function runResultsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS, bounded: BoundedOptions = {}, log: Log = defaultLog): RunResultsRepo {
@@ -158,20 +162,20 @@ export function runResultsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS, bo
   return {
     start: async (r) => {
       if (!isRunId(r.id)) return;
-      await write("runResults.start", (tx) => tx.insert(runResults).values({ id: r.id, district: r.district, seed: r.seed }).onConflictDoNothing());
+      await write("runResults.start", (tx) => tx.insert(runResults).values({ id: r.id, district: r.district, seed: r.seed, difficulty: int(r.difficulty) }).onConflictDoNothing());
     },
     resumed: async (r, claimKey) => {
       if (!isRunId(r.id)) return;
       await write("runResults.resumed", (tx) =>
         tx
           .insert(runResults)
-          .values({ id: r.id, district: r.district, seed: r.seed, nightsPlayed: 2, lastResume: claimKey })
+          .values({ id: r.id, district: r.district, seed: r.seed, difficulty: int(r.difficulty), nightsPlayed: 2, lastResume: claimKey })
           .onConflictDoUpdate({ target: runResults.id, set: { nightsPlayed: sql`${runResults.nightsPlayed} + 1`, lastResume: claimKey }, setWhere: sql`${runResults.endedAt} is null and ${runResults.lastResume} is distinct from ${claimKey}` }),
       );
     },
     markCheated: async (r) => {
       if (!isRunId(r.id)) return;
-      await write("runResults.markCheated", (tx) => tx.insert(runResults).values({ id: r.id, district: r.district, seed: r.seed, cheated: true }).onConflictDoUpdate({ target: runResults.id, set: { cheated: true } }));
+      await write("runResults.markCheated", (tx) => tx.insert(runResults).values({ id: r.id, district: r.district, seed: r.seed, difficulty: int(r.difficulty), cheated: true }).onConflictDoUpdate({ target: runResults.id, set: { cheated: true } }));
     },
     finish: async (r, seats) => {
       if (!isRunId(r.id)) return false;
@@ -186,6 +190,7 @@ export function runResultsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS, bo
           extracted: r.ending === "extracted",
           ending: r.ending,
           endless: r.endless,
+          difficulty: int(r.difficulty),
           cheated: r.cheated === true,
           startedAt: sql`now() - ${`${int(r.nightMs)} milliseconds`}::interval`,
           endedAt: sql`now()`,
@@ -229,6 +234,7 @@ export function runResultsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS, bo
             extracted: false,
             ending: "abandoned",
             endless: read?.endless ?? false,
+            difficulty: read?.difficulty, // Story 14.2: an unreadable save keeps the open row's level (a new row: 0)
             startedAt: row.createdAt,
             endedAt: row.expiresAt ?? sql`now()`,
           } as unknown as typeof runResults.$inferInsert;
@@ -258,7 +264,7 @@ export function runResultsRepo(database: Database, timeoutMs = DB_TIMEOUT_MS, bo
           const db = await database.db();
           const when = since === null ? isNotNull(runResults.endedAt) : and(isNotNull(runResults.endedAt), gte(runResults.endedAt, since));
           const runs = await db
-            .select({ id: runResults.id, endedAt: runResults.endedAt, ending: runResults.ending, extracted: runResults.extracted, waveReached: runResults.waveReached, playerCount: runResults.playerCount, district: runResults.district, cheated: runResults.cheated })
+            .select({ id: runResults.id, endedAt: runResults.endedAt, ending: runResults.ending, extracted: runResults.extracted, waveReached: runResults.waveReached, playerCount: runResults.playerCount, district: runResults.district, cheated: runResults.cheated, difficulty: runResults.difficulty })
             .from(runResults)
             .where(when)
             .orderBy(asc(runResults.endedAt), asc(runResults.id));

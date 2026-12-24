@@ -2,6 +2,8 @@ import { MAX_PATHING_ZOMBIE_RADIUS_M, type Balance } from "../config/balance";
 import { MAX_FIXED_PER_WAVE } from "../config/constants";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
+import { sprintMix, waveTwist } from "../twists/twists";
+import { difficultyOf } from "../meta/difficulty";
 import { spawnZombie } from "../zombies/zombiePool";
 import { announceSpawn } from "../zombies/brute";
 import { bossActive } from "../boss/bossState";
@@ -145,7 +147,7 @@ export function endlessBrutes(balance: Balance, number: number, endless = false)
 /**
  * Story 3.10 (FR29): exact zombies per type for a wave of `size` with `mix` weights, written into
  * `out` (index = `ZOMBIE_TYPES` index): `floor(size × w / W)` each, then the leftover handed out one
- * by one in `ZOMBIE_TYPES` order among the types with a positive weight.
+ * by one in `ZOMBIE_TYPES` order among the types with a positive weight, those that got none first.
  */
 export function waveTypeCounts(mix: Readonly<Record<string, number>>, size: number, out: Uint16Array): void {
   let total = 0;
@@ -161,7 +163,15 @@ export function waveTypeCounts(mix: Readonly<Record<string, number>>, size: numb
     out[0] = size; // unreachable with a valid balance (each mix has a positive weight): Walkers
     return;
   }
-  for (let left = size - given; left > 0; ) {
+  let left = size - given;
+  // Story 14.3: first one each for a type whose small share came to none (a Sprint wave 4 for 2 keeps its Screamer).
+  for (let t = 0; t < ZOMBIE_TYPES.length && left > 0; t++) {
+    if ((mix[ZOMBIE_TYPES[t] as string] ?? 0) > 0 && out[t] === 0) {
+      out[t] = 1;
+      left--;
+    }
+  }
+  while (left > 0) {
     for (let t = 0; t < ZOMBIE_TYPES.length && left > 0; t++) {
       if ((mix[ZOMBIE_TYPES[t] as string] ?? 0) > 0) {
         out[t] = (out[t] as number) + 1;
@@ -177,7 +187,7 @@ export function waveTypeCounts(mix: Readonly<Record<string, number>>, size: numb
  * share, Walkers first, then the type with the largest share (ties: the earlier type). The wave size
  * is unchanged. Waves past the list have none.
  */
-export function applyFixedCounts(balance: Balance, number: number, size: number, typeTarget: Uint16Array, fixedOut: Uint16Array, endless = false): void {
+export function applyFixedCounts(balance: Balance, number: number, size: number, typeTarget: Uint16Array, fixedOut: Uint16Array, endless = false, extraBrutes = 0): void {
   fixedOut.fill(0);
   let total = 0;
   if (isEndlessNumber(balance, number, endless)) {
@@ -187,9 +197,9 @@ export function applyFixedCounts(balance: Balance, number: number, size: number,
     total = c;
   } else {
     const fixed = balance.waves.fixed[number - 1];
-    if (!fixed) return;
+    if (!fixed && extraBrutes === 0) return;
     for (let t = 0; t < ZOMBIE_TYPES.length; t++) {
-      const c = Math.min(fixed[ZOMBIE_TYPES[t] as string] ?? 0, size - total);
+      const c = Math.min((fixed?.[ZOMBIE_TYPES[t] as string] ?? 0) + (t === BRUTE_INDEX ? extraBrutes : 0), size - total); // Story 14.1: a Bounty wave's own Brute
       fixedOut[t] = c;
       total += c;
     }
@@ -232,13 +242,18 @@ function waveZombieType(world: World): number {
   // Story 5.7 / 6.1: a fixed zombie whose point has come goes first (the Brutes at 25 % and 65 %).
   const fixed = nextFixedType(w);
   // Story 6.12 (F3, D2): an endless Brute waits while `brutesMaxAlive` are alive (it stays owed in the queue).
-  if (fixed >= 0 && !(fixed === BRUTE_INDEX && w.brutesMaxAlive > 0 && brutesAlive(world) >= w.brutesMaxAlive)) return fixed;
+  if (fixed >= 0 && !(fixed === BRUTE_INDEX && w.brutesMaxAlive > 0 && typeAlive(world, BRUTE_INDEX) >= w.brutesMaxAlive)) return fixed;
   let best = -1;
+  let held = false; // Stories 14.3 / 14.4: a type at its alive cap keeps its share in the queue
   for (let t = 0; t < ZOMBIE_TYPES.length; t++) {
     // The mix's share only (fixed zombies are held above).
     const target = (w.typeTarget[t] as number) - (w.fixedTarget[t] as number);
     const done = (w.typeSpawned[t] as number) - (w.fixedSpawned[t] as number);
     if (done >= target) continue;
+    if (atTypeCap(world, t)) {
+      held = true;
+      continue;
+    }
     if (best < 0) {
       best = t;
       continue;
@@ -247,16 +262,22 @@ function waveZombieType(world: World): number {
     const bd = (w.typeSpawned[best] as number) - (w.fixedSpawned[best] as number);
     if ((done + 1) * bt < (bd + 1) * target) best = t;
   }
-  if (best < 0 && fixed >= 0) return -1; // Story 6.12: only held Brutes are left: nothing spawns now
+  if (best < 0 && (fixed >= 0 || held)) return -1; // Story 6.12: only held Brutes (14.3 / 14.4: or types at their cap) are left: nothing spawns now
   return best < 0 ? 0 : best;
 }
 
-/** Story 6.12: Brutes alive now (counted only when an endless Brute is due: no per-tick scan). */
-function brutesAlive(world: World): number {
+/** Zombies of type index `t` alive now (counted only when one is about to spawn: no per-tick scan). */
+function typeAlive(world: World, t: number): number {
   const z = world.zombies;
   let n = 0;
-  for (let i = 0; i < z.aliveCount; i++) if (z.type[z.aliveIds[i] as number] === BRUTE_INDEX) n++;
+  for (let i = 0; i < z.aliveCount; i++) if (z.type[z.aliveIds[i] as number] === t) n++;
   return n;
+}
+
+/** Stories 14.3 / 14.4: type index `t` has its `maxAlive` alive (types without a cap: never). */
+function atTypeCap(world: World, t: number): boolean {
+  const cap = world.balance.zombies.types[ZOMBIE_TYPES[t] as string]?.maxAlive ?? 0;
+  return cap > 0 && typeAlive(world, t) >= cap;
 }
 
 /** Story 6.1 / 6.12: the spawn point (spawned wave zombies) of the k-th fixed zombie of the wave. */
@@ -358,6 +379,10 @@ function spawnWaveZombie(world: World): boolean {
     w.fixedServed++; // Story 6.1: the next fixed zombie waits for its own point
   }
   announceSpawn(world, id);
+  if (typeIndex === BRUTE_INDEX && !world.twists.bountySpawned && waveTwist(world, w.number) === "bounty") {
+    world.twists.bountySpawned = true; // Story 14.1: the wave's first Brute is the marked one
+    world.twists.bountyId = id;
+  }
   return true;
 }
 
@@ -381,9 +406,18 @@ export function beginWave(world: World): void {
   world.players.forEach(countPlayer);
   w.number += 1;
   const endless = world.run.endless; // Story 6.12: endless rules only past runWaves after Stay
-  w.size = waveSize(world.balance, w.number, Math.max(1, playerCount), endless);
-  waveTypeCounts(waveMixOf(world.balance, w.number, endless), w.size, w.typeTarget);
-  applyFixedCounts(world.balance, w.number, w.size, w.typeTarget, w.fixedTarget, endless); // Story 5.7
+  const twist = waveTwist(world, w.number); // Story 14.1
+  const twists = world.balance.waves.twists;
+  world.twists.bountyId = -1;
+  world.twists.bountySpawned = false;
+  w.size = Math.round(waveSize(world.balance, w.number, Math.max(1, playerCount), endless) * difficultyOf(world.balance, world.run.difficulty).sizeMult); // Story 14.2
+  let mix = waveMixOf(world.balance, w.number, endless);
+  if (twist === "sprint") {
+    w.size = Math.max(1, Math.round(w.size * twists.sprint.sizeMult));
+    mix = sprintMix(mix, twists.sprint.runnerShare);
+  }
+  waveTypeCounts(mix, w.size, w.typeTarget);
+  applyFixedCounts(world.balance, w.number, w.size, w.typeTarget, w.fixedTarget, endless, twist === "bounty" ? 1 : 0); // Story 5.7
   w.fixedSpawned.fill(0);
   let fixedTotal = 0;
   for (let t = 0; t < ZOMBIE_TYPES.length; t++) fixedTotal += w.fixedTarget[t] as number;
@@ -466,7 +500,7 @@ export function updateWaves(world: World): boolean {
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
       // Story 5.6: a winding-up Spitter keeps its windup; Story 5.8: a swelling Bloater keeps its swell (FR-A).
-      if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
+      if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL && z.state[id] !== ZOMBIE_STATE.SCREAM) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
     }
     world.events.emit({ type: "wave.rush_started", count: w.remaining });
   }

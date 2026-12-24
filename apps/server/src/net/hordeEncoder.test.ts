@@ -15,6 +15,11 @@ import {
   killZombie,
   loadBalance,
   HORDE_KIND_KEY,
+  SCREAM_RUSH_BIT,
+  isScreamClockTypeState,
+  quantizeHeading,
+  screamElapsedTicks,
+  ticksFor,
   HordeStreamDecoder,
   setInput,
   snapshotWorld,
@@ -25,7 +30,7 @@ import {
   type HordeSink,
   type World,
 } from "@topdown/shared";
-import { COLYSEUS_BYTES_HEADER, HordeEncoder, newHordeStats } from "./hordeEncoder";
+import { COLYSEUS_BYTES_HEADER, HordeEncoder, headingSteps, newHordeStats } from "./hordeEncoder";
 
 const balance = loadBalance();
 /** One mechanic: no wave director spawning extra zombies. */
@@ -279,5 +284,92 @@ describe("Story 5.7: the Brute on the wire (brief line 11)", () => {
     expect(rec && stateOfTypeState(rec.typeState)).toBe(ZOMBIE_STATE.WINDUP);
     console.info(`[bandwidth 5.7] a Brute in view: +${(frame.length - one) * TICK_RATE_HZ} B/s per phone (one horde record)`);
     expect((frame.length - one) * TICK_RATE_HZ).toBe(160);
+  });
+});
+
+describe("Story 14.3: a Screamer's elapsed ticks in the heading byte", () => {
+  it("are exact in every frame, from the first to the last tick of the warning and the scream; a client whose first frame comes in the middle has them at once; the heading comes back after", () => {
+    const { world, enc, client } = setup();
+    world.debug.godMode = true;
+    const id = spawnZombie(world, "screamer", 30, 16);
+    const late = new FakeClient();
+    const seen = new Set<string>();
+    let lateFirst = -2;
+    for (let t = 0; t < 70; t++) {
+      step(world, TICK_DT_S);
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), 24, 16);
+      const want = screamElapsedTicks(world, id);
+      const state = world.zombies.state[id] as number;
+      const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === id) as Rec;
+      expect(isScreamClockTypeState(rec.typeState)).toBe(want >= 0);
+      if (want >= 0) {
+        expect(rec.heading).toBe(want);
+        seen.add(`${state}:${want}`);
+      } else if (seen.size > 0) expect(headingSteps(rec.heading, 128)).toBeLessThanOrEqual(4); // walking toward −x again
+      if (state === ZOMBIE_STATE.SCREAM || (state === ZOMBIE_STATE.WINDUP && want >= 11)) {
+        enc.send(world, late, newHordeStats(), 24, 16);
+        const r = late.decoded.at(-1)?.recs.find((x) => (x.netId & 0xff) === id) as Rec;
+        if (lateFirst === -2) lateFirst = r.heading;
+        expect(r.heading).toBe(want);
+      }
+    }
+    expect(lateFirst).toBe(11);
+    const s = balance.zombies.types.screamer!.scream!;
+    expect(seen.size).toBe(ticksFor(s.windupS) + ticksFor(s.screamS) + ticksFor(s.recoverS));
+    for (const k of [`${ZOMBIE_STATE.WINDUP}:0`, `${ZOMBIE_STATE.WINDUP}:${ticksFor(s.windupS) - 1}`, `${ZOMBIE_STATE.SCREAM}:0`]) expect(seen.has(k)).toBe(true);
+  });
+
+  it("review L2: a rushing one far outside the view is sent on every tick of its scream too, marked as rushing; one that doesn't rush isn't", () => {
+    for (const rush of [true, false]) {
+      const { world, enc, client } = setup(2, 16);
+      world.debug.godMode = true;
+      addPlayer(world, "p1", 44, 28);
+      const id = spawnZombie(world, "screamer", 40, 28, true);
+      world.waves.rushing = rush;
+      if (rush) world.zombies.state[id] = ZOMBIE_STATE.RUSH;
+      let screaming = 0;
+      for (let t = 0; t < 70; t++) {
+        step(world, TICK_DT_S);
+        enc.prepare(world);
+        enc.send(world, client, newHordeStats(), 2, 16);
+        const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === id);
+        expect([t, rec !== undefined]).toEqual([t, rush]);
+        if (!rec || world.zombies.state[id] !== ZOMBIE_STATE.SCREAM) continue;
+        screaming++;
+        expect(rec.heading).toBe(screamElapsedTicks(world, id) + SCREAM_RUSH_BIT);
+      }
+      expect(screaming > 0).toBe(rush);
+    }
+  });
+});
+
+describe("Story 14.4 review L6: a shield's direction is exact on the phone", () => {
+  it("within half a wire step (0.7°) on every tick of a circling fight, for a few bytes", () => {
+    const { world, enc, client } = setup();
+    world.debug.godMode = true;
+    const id = spawnZombie(world, "riot", 27, 16);
+    const p = world.players.get("p0")!;
+    let turning = 0;
+    let bytes = 0;
+    let last = world.zombies.facing[id] as number;
+    for (let t = 0; t < 400; t++) {
+      const zx = world.zombies.x[id] as number;
+      const zy = world.zombies.y[id] as number;
+      const d = Math.hypot(p.x - zx, p.y - zy) || 1;
+      const pull = 2 - d;
+      setInput(world, "p0", { ...NEUTRAL_INPUT, seq: t + 1, moveX: -(p.y - zy) / d + ((p.x - zx) / d) * pull, moveY: (p.x - zx) / d + ((p.y - zy) / d) * pull });
+      step(world, TICK_DT_S);
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), p.x, p.y);
+      bytes += client.frames.at(-1)?.length ?? 0;
+      const f = world.zombies.facing[id] as number;
+      if (f !== last) turning++;
+      last = f;
+      const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === id) as Rec;
+      expect(rec.heading).toBe(quantizeHeading(Math.cos(f), Math.sin(f)));
+    }
+    expect(turning).toBeGreaterThan(200);
+    expect(bytes / 400).toBeLessThan(16); // header included: one heading byte a tick more at most
   });
 });

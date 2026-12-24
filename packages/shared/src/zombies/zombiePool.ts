@@ -5,6 +5,7 @@ import { ZOMBIE_SLOT_HOLD_TICKS } from "../config/constants";
 export const FLAME_SLOTS = 4;
 import { ZOMBIE_STATE, ZOMBIE_TYPES, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
 import { onZombieKilled } from "./bloater";
+import { spawnFacing } from "./shield";
 
 /**
  * Struct-of-arrays zombie storage (architecture › Entity Patterns). Pre-allocated: spawning and
@@ -47,7 +48,7 @@ export interface ZombiePool {
   freedCount: number;
   /** Story 4.8 review L4: ticks spent inside a fire since the last fire hit (the burn clock; 0 on spawn). */
   readonly fireTicks: Uint16Array;
-  /** Story 5.6: a Spitter's windup countdown while winding up, else its cooldown to the next windup (ticks; 0 on spawn). */
+  /** Story 5.6: a Spitter's windup countdown while winding up, else its cooldown to the next windup (ticks; 0 on spawn). Story 14.3: a Screamer's warning and cooldown, the same way. */
   readonly spitTicks: Uint16Array;
   /** Story 5.6: the player id a winding-up Spitter aims at (references, preallocated; null otherwise). */
   readonly spitTarget: (string | null)[];
@@ -57,6 +58,13 @@ export interface ZombiePool {
   readonly trapTicks: Uint16Array;
   /** Story 5.9: this tick's trap slow in % (written by `updateTraps` before the zombies move; 0 off traps). */
   readonly slowPct: Uint8Array;
+  /**
+   * Story 14.3: movement ticks this zombie still runs at Runner speed after a scream (0 = its own speed; reset on spawn).
+   * The horde record's "sped up" bit; on the client mirror 1/0 from that bit.
+   */
+  readonly boostTicks: Uint16Array;
+  /** Story 14.4: where a shield points (radians in (−π, π]); kept only for types with a `shield`, 0 for the others. */
+  readonly facing: Float32Array;
   /** Story 5.14: movement ticks a bear trap still holds this zombie for (0 = free; reset on spawn). */
   readonly holdTicks: Uint16Array;
   /**
@@ -136,6 +144,8 @@ export function createZombiePool(capacity: number): ZombiePool {
     trapTicks: new Uint16Array(capacity),
     slowPct: new Uint8Array(capacity),
     holdTicks: new Uint16Array(capacity), // Story 5.14
+    boostTicks: new Uint16Array(capacity), // Story 14.3
+    facing: new Float32Array(capacity), // Story 14.4
     knockShot: new Uint32Array(capacity * KNOCK_MEMORY), // Story 5.3
     knockHead: new Uint8Array(capacity),
     flameClock: new Uint8Array(capacity * FLAME_SLOTS), // Story 5.4
@@ -201,6 +211,8 @@ export function spawnZombie(world: World, type: ZombieTypeId, x: number, y: numb
   pool.trapTicks[id] = 0; // Story 5.9: and a cold spike clock, at full speed
   pool.slowPct[id] = 0;
   pool.holdTicks[id] = 0; // Story 5.14: not held by a bear trap
+  pool.boostTicks[id] = 0; // Story 14.3: at its own speed
+  pool.facing[id] = stats.shield ? spawnFacing(world, x, y) : 0; // Story 14.4
   pool.knockShot.fill(0, id * KNOCK_MEMORY, id * KNOCK_MEMORY + KNOCK_MEMORY); // Story 5.3: no shot has knocked a new zombie yet
   pool.knockHead[id] = 0;
   pool.flameClock.fill(0, id * FLAME_SLOTS, id * FLAME_SLOTS + FLAME_SLOTS); // Story 5.4: cold flame clocks, not burning

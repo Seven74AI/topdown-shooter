@@ -6,7 +6,8 @@
       "damage": 10,
       "attackIntervalS": 1.0,
       "radiusM": 0.35,
-      "reward": 2
+      "reward": 2,
+      "hearsScream": true
     },
     "crawler": {
       "hp": 8,
@@ -16,7 +17,8 @@
       "radiusM": 0.35,
       "reward": 3,
       "biteSlowPct": 30,
-      "biteSlowS": 1
+      "biteSlowS": 1,
+      "hearsScream": true
     },
     "runner": {
       "hp": 6,
@@ -34,6 +36,7 @@
       "attackIntervalS": 1.0,
       "radiusM": 0.35,
       "reward": 5,
+      "hearsScream": true,
       "spit": {
         "rangeM": 6,
         "windupS": 0.6,
@@ -85,6 +88,42 @@
         "gasS": 4.0,
         "gasSlowPct": 30,
         "gasLingerS": 0.25
+      }
+    },
+    "screamer": {
+      "hp": 40,
+      "speedMps": 1.5,
+      "damage": 8,
+      "attackIntervalS": 1.0,
+      "radiusM": 0.35,
+      "reward": 8,
+      "maxAlive": 2,
+      "scream": {
+        "nearM": 10,
+        "windupS": 1.5,
+        "radiusM": 15,
+        "boostS": 5,
+        "screamS": 0.8,
+        "recoverS": 0.4,
+        "cooldownS": 12
+      }
+    },
+    "riot": {
+      "hp": 150,
+      "speedMps": 1.0,
+      "damage": 15,
+      "attackIntervalS": 1.5,
+      "radiusM": 0.42,
+      "wideBody": true,
+      "reward": 20,
+      "knockbackTakenPct": 50,
+      "hitKnockbackM": 1,
+      "windupS": 0.35,
+      "swingReachM": 0.3,
+      "maxAlive": 4,
+      "shield": {
+        "arcDeg": 120,
+        "turnDegPerS": 120
       }
     }
   },

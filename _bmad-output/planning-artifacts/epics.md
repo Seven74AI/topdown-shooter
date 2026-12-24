@@ -4448,7 +4448,7 @@ As a player, I want some waves to follow a different rule that I know in advance
 **Given** a run on Normal
 **When** the run's first build phase starts
 **Then** 3 twists are drawn from the run's seed for 3 different waves of 3 to 8, wave 6 always being one; no twist repeats in a run; waves 1, 2, 9, 10 and the endless waves have none
-**And** the four twists are: **Fog** (players see 10 m), **Sprint** (half the zombies are Runners, 30 % fewer zombies), **Double event** (two special events in the wave), **Bounty** (one marked Brute; its death pays every player in the run $150)
+**And** the four twists are: **Fog** (players see 7 m; designer pick 2026-12-24, was 10 m), **Sprint** (half the zombies are Runners, 30 % fewer zombies), **Double event** (two special events in the wave), **Bounty** (one marked Brute; its death pays every player in the run $150)
 **And** the coming wave's twist is shown to everyone from the start of the build phase before it, and during the wave
 **And** the twists survive reconnect, a mid-run join, save and resume, and the same seed gives the same twists
 
@@ -4497,6 +4497,20 @@ As a team, I want one optional job per run, so that we choose between safety and
 **Then** it is one of: **Generator** (stand by it 20 s: the streetlights stay on in wave 9), **Ammo truck** (defend it 30 s: every player gets one free weapon level), **Radio** (hold it 20 s: a supply drop lands in the next wave)
 **And** ignoring or failing it costs nothing
 **And** its props are the designer's picks
+
+### Story 14.6: Smart turret
+
+As a player, I want to upgrade a turret so that it picks its targets well, so that turrets stay useful against Screamers and Riot zombies.
+
+**Acceptance Criteria:** (designer 2026-12-24: "maybe we could have some sort of advanced turret that would have better AI", then "Ok" to the numbers)
+
+**Given** a placed Auto-turret, from the start of every run (no Supplies unlock)
+**When** a player upgrades it for $350 more ($600 in total)
+**Then** it becomes a Smart turret: 7 damage per bullet instead of 3 (designer 2026-12-24, after the bench; first agreed as the same 3), 5 shots per second and 300 HP as today, range 10 m instead of 8 m
+**And** it shoots, in this order: a Screamer that is warning, Spitters, whoever attacks a player or the turret itself, the nearest zombie
+**And** it skips a Riot zombie whose raised shield would stop the bullet, unless there is nothing else to shoot
+**And** the basic Auto-turret keeps shooting the nearest zombie, shield or not (designer: "B")
+**And** its look is the designer's pick
 
 ## Epic 15: The cast (seven more zombies, four specials per run)
 

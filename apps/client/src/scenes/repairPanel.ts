@@ -9,6 +9,7 @@ import {
   sellRefundFor,
   upgradeError,
   upgradeStep,
+  type BuildingTypeStats,
   type MoveError,
   type RepairError,
   type SellError,
@@ -102,6 +103,11 @@ export function onlyOwnerText(name: string): string {
   return `Only ${name} can move, upgrade or\u00a0sell\u00a0it`; // no-break spaces: a wrapped line never leaves "it" alone (568 × 320)
 }
 
+/** What the next tier brings: its HP; for a turret that picks its targets (Story 14.6: the HP stays the same) its range and that. */
+function nextTierText(next: Readonly<BuildingTypeStats>): string {
+  return next.turret?.smart ? `${next.turret.rangeM} m range, picks targets` : `${next.hp} HP`;
+}
+
 /** Story 5.21 (AC 13): Move's label while a move of this building waits for the server. */
 export const MOVING_TEXT = "Moving…";
 
@@ -144,6 +150,8 @@ export class RepairPanel {
    */
   upgradeShown = false;
   upgradeLabel = "";
+  /** Story 14.6: the upgrade makes a turret smart. */
+  upgradeSmart = false;
   upgradeReason = "";
   upgradeErrorNow: UpgradeError | null = null;
   /** Story 5.9 (brief 14): the type I asked to upgrade FROM; "Upgrade…" (Story 9.7b: it was "Upgrading…", wider than its 78 px plate in Oswald) until the World's type differs (or a refusal clears it). */
@@ -265,6 +273,7 @@ export class RepairPanel {
     this.upgradeErrorNow = step ? upgradeError(world, playerId, b.id) : null;
     // Story 7.4 (K5, decision 7.4 D2): the 5.21 action bar hides Upgrade for a player without Barricade upgrades.
     this.upgradeShown = pending || (step !== null && this.upgradeErrorNow !== "not_unlocked");
+    if (!pending) this.upgradeSmart = step !== null && buildingStats(world.balance, step.type)?.turret?.smart !== undefined;
     this.error = repairError(world, playerId, b.id);
     // Story 5.20: Sell on my own buildings; the refund the server will give (F2: the tier price is
     // everything paid, 5.9's ladder rule; what I paid this phase comes back whole).
@@ -326,7 +335,7 @@ export class RepairPanel {
       this.label = `Repair $${cost}`;
       this.reason = this.error === null ? "" : repairRefusalText(this.error);
       const next = step ? buildingStats(world.balance, step.type) : undefined;
-      if (next && step && !pending) this.info += `\n→ ${next.name} · ${next.hp} HP`;
+      if (next && step && !pending) this.info += `\n→ ${next.name} · ${nextTierText(next)}`;
       this.upgradeLabel = pending ? "Upgrade…" : step ? `Upgrade $${step.price}` : "";
       this.upgradeReason = pending || this.upgradeErrorNow === null ? "" : upgradeRefusalText(this.upgradeErrorNow);
     }

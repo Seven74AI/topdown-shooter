@@ -179,7 +179,7 @@ class Probe {
       out.typeState[out.count] = packTypeState(z.type[id] as number, wireState(z.state[id] as number, (z.igniteTicks[id] as number) > 0));
       out.count++;
     }
-    mirrorZombies(out, m.zombies);
+    mirrorZombies(out, m);
     // Buildings: the synced record (type, corner, rotation, ceil HP, trap state).
     const list = s.buildings.list;
     const views = new Map<string, BuildingStateView>();

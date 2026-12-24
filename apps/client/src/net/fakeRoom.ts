@@ -1,4 +1,4 @@
-import type { BossStateView, BuildingStateView, PlayerStateView, RunPhase, RunStateView } from "@topdown/shared";
+import type { BossStateView, BuildingStateView, ObjectiveStateView, PlayerStateView, RunPhase, RunStateView } from "@topdown/shared";
 import { BYTES, NEUTRAL_INPUT, decodeInput, type PlayerInput } from "@topdown/shared";
 import type { NetRoomLike } from "./session";
 
@@ -88,6 +88,8 @@ export interface FakeState {
   halfDark: boolean;
   /** Story 6.8: the active special event. */
   eventKind: number;
+  twist: number;
+  bountyZombie: number;
   eventPhase: number;
   eventStartTick: number;
   eventPhaseTick: number;
@@ -98,6 +100,8 @@ export interface FakeState {
   endless: boolean;
   /** Story 6.5: the boss record. */
   boss: FakeBoss;
+  /** Story 14.5. */
+  objective: { -readonly [K in keyof ObjectiveStateView]: ObjectiveStateView[K] };
   /** Story 6.9: the crate. */
   crateWeapon: number;
   crateClaimSlot: number;
@@ -123,6 +127,8 @@ export interface FakeState {
   district: string;
   leftSeats: string; // Story 8.3
   districtsOpen: number;
+  difficulty: number; // Story 14.2
+  difficultyOpen: number;
   /** Story 11.7. */
   cityCode: string;
   citySeed: number;
@@ -161,6 +167,8 @@ export function fakeState(players: FakePlayer[] = []): FakeState {
     blackoutPct: 0,
     halfDark: false,
     eventKind: 255, // Story 6.8: none
+    twist: 0, // Story 14.1
+    bountyZombie: 65535,
     eventPhase: 0,
     eventStartTick: 0,
     eventPhaseTick: 0,
@@ -170,6 +178,7 @@ export function fakeState(players: FakePlayer[] = []): FakeState {
     voteTicksLeft: 0, // Story 6.11
     endless: false, // Story 6.12
     boss: fakeBoss(),
+    objective: { kind: 255, look: 0, state: 0, stateTick: 0, x: 0, y: 0, progress: 0, solid: 0, openTick: -1, dropPhase: 0, dropPhaseTick: 0, dropX: 0, dropY: 0, dropWeapon: 255, dropClaimSlot: 255, dropClaimTicks: 0 },
     crateWeapon: 255, // Story 6.9: none
     crateClaimSlot: 255,
     crateClaimTicks: 0,
@@ -190,6 +199,8 @@ export function fakeState(players: FakePlayer[] = []): FakeState {
     lootBagVariant: 0,
     district: "downtown", // Story 7.7
     districtsOpen: 1,
+    difficulty: 0, // Story 14.2
+    difficultyOpen: 1,
     cityCode: "", // Story 11.7
     citySeed: 0,
     cityVersion: 0,

@@ -1,7 +1,7 @@
 import type { Balance } from "../config/balance";
 
 /** Zombie type index ↔ balance id. Order is fixed; append only (the index goes on the wire in Story 2.5). */
-export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5
+export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7 (the last type 3 wire bits hold: `net/hordeFormat.ts`)
 export type ZombieTypeId = (typeof ZOMBIE_TYPES)[number];
 
 /** Per-zombie behaviour state stored as a u8 in the pool. More states arrive later (flank, windup, rush…). */
@@ -10,7 +10,7 @@ export const ZOMBIE_STATE = {
   CHASE: 1,
   /** One of the last zombies of a wave: marked on screen, heads straight for the nearest player (FR30). */
   RUSH: 2,
-  /** Story 5.6: a Spitter rearing back before a spit (the telegraph; streamed in the horde nibble). Story 5.7: also a Brute's raised arms before a swing. */
+  /** Story 5.6: a Spitter rearing back before a spit (the telegraph; streamed in the horde nibble). Story 5.7: also a Brute's raised arms before a swing. Story 14.3: also a Screamer's warning before its scream. */
   WINDUP: 3,
   /** Story 5.6: a rushing Spitter (FR30, still marked) in its windup. */
   RUSH_WINDUP: 4,
@@ -27,7 +27,14 @@ export const ZOMBIE_STATE = {
    * converts (F8). Streamed in the horde nibble (≤ 7).
    */
   STAMPEDE: 6,
+  /** Story 14.3: a Screamer\'s scream and the moment after it (the last value 3 wire bits hold). */
+  SCREAM: 7,
 } as const;
+
+/** Story 14.3: a Screamer screaming (it stands; the horde round it is already sped up). */
+export function isScreamState(state: number): boolean {
+  return state === ZOMBIE_STATE.SCREAM;
+}
 
 /** Story 5.8: a Bloater's swell (the telegraph: growing, glowing, the fuse ring). */
 export function isSwellState(state: number): boolean {

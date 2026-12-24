@@ -10,6 +10,7 @@ import { consumableUsable, consumableVisible, createConsumablePending, tapConsum
 import {
   NEUTRAL_INPUT,
   parseDevEvents,
+  parseDevObjective,
   buildingAtPoint,
   type MoveRequest,
   consumableStats,
@@ -47,7 +48,7 @@ import {
   ZOMBIE_TYPES,
   parseWaveMix,
   parseStartWave,
-  isRushState,
+  isRushing,
   BOSS_STATE,
   darknessAlpha,
   acidSpitOf,
@@ -95,6 +96,8 @@ import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, st
 import { startTeammateLoop } from "../audio/placeholderSfx";
 import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
+import { epic14EventSound, twistSound } from "../audio/epic14Sounds";
+import { ObjectiveSound } from "../audio/objectiveWork";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
 import { warnProgress } from "../render/bossWarnLook";
@@ -109,6 +112,7 @@ import { SawClock } from "../render/meleeFx";
 import { BurnView } from "../render/BurnView";
 import { FlameView } from "../render/FlameView";
 import { edgeGlowAlpha, friendlyFireVictim, routeAcidHit, routeFireHit } from "../render/burnCue";
+import { NewZombieFxView } from "../render/NewZombieFxView";
 import { ZombieView } from "../render/ZombieView";
 import { BloodTrailView } from "../render/BloodTrailView";
 import { FxView } from "../render/FxView";
@@ -130,7 +134,7 @@ import { GrenadeView } from "../render/GrenadeView";
 import { ExplosionView } from "../render/ExplosionView";
 import { STALE_EXPLOSION_S, blastLookFor } from "../render/grenadeFx";
 import { CityView } from "../render/city/CityView";
-import { TurretView } from "../render/TurretView";
+import { TurretView, type TurretContext } from "../render/TurretView";
 import { FloodlightView } from "../render/FloodlightView";
 import { DarknessView, padDarknessView } from "../render/darkness/DarknessView";
 import { hazardGhostFor } from "../render/city/rainLook";
@@ -177,6 +181,7 @@ import { holdBuildingInput, neutralizeInput, standsStill } from "../input/menuIn
 import { cachedProgress, practiceInit } from "../net/practicePool";
 import { progressStore } from "../net/progressStore";
 import { buildBarItems, dropQuietPresses, dropUndoAfterPick, panelStaysOpen, pickError, pickRefusalText, quickType, stepBuildBar, togglePanelKey, type BuildBarFrame, type BuildBarStep } from "./buildBar";
+import { statusLineRect } from "./hudTopLayout";
 import { ToastQueue, playerLeftText } from "./toastQueue";
 import { HOST_TOAST_TEXT, HostToastWatch } from "../ui/hostToast";
 import { getSettings } from "../settings/settings";
@@ -196,7 +201,13 @@ import { ReadyRequest } from "./readyRequest";
 import { activeRun } from "../net/activeRun";
 import type { NetSession } from "../net/session";
 import type { HudSceneData } from "./HudScene";
-import { DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
+import { TWIST_BANNER_MS, TWIST_TITLE, TwistCue, bannerShowing, twistRule } from "./twistCue";
+import { BountyMarkView } from "../render/BountyMarkView";
+import { ObjectiveReader, comingLook } from "../render/objectiveShown";
+import { EDGE_REACH_M, ObjectiveView, type ObjectiveCam } from "../render/ObjectiveView";
+import { RadioDropView } from "../render/RadioDropView";
+import { ObjectiveCue } from "./objectiveCue";
+import { BANNER_SHOW_MS, DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
 import type { BootSceneData } from "./BootScene";
 import { parseBossWaves, urlOptions } from "../debug/urlOptions";
 import { SurvivorLayerPool } from "../render/SurvivorLayerPool";
@@ -219,7 +230,7 @@ import { AmbiencePlayer } from "../audio/ambience";
 import { PING_FADE_MS, PingView } from "../render/PingView"; // Story 8.7
 import { MATE_ARROW_MARGIN_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateArrowRect, teammateLabelRect, teammateLabelWidthGuess, teammateMarkers, type TeammateMarker } from "../render/teammateMarkers"; // Story 10.2 B4
 import { PING_SFX_VOLUME, pingFrame, pingPan } from "./pingFrame"; // Story 8.7
-import { eventArrowDrawnRect, type ScreenRect } from "../render/eventArrow";
+import { eventArrowDrawnRect, type EventArrowPlace, type ScreenRect } from "../render/eventArrow";
 
 /** Story 9.2 review L3: CO3's index (ash falls instead of rain: no beam in the rain). */
 const COLLAPSE_ASH = COLLAPSE_STYLES.indexOf("ash");
@@ -588,7 +599,8 @@ export class GameScene extends Phaser.Scene {
   ambience: AmbiencePlayer | null = null;
   /** Story 9.10: the current survivor event's voice (0 man / 1 woman / 2 child). */
   private survivorVoice = 0;
-  /** Story 3.6: turret plates and heads (aim from the World / `turret.fired`). */
+  /** Stories 3.6, 14.6: the turrets (aim from the World / `turret.fired`), and what they read besides the World. */
+  private readonly turretCtx: TurretContext = { tick: 0, drops: null, nowMs: 0, placing: null };
   private turretView: TurretView | null = null;
   /** Story 5.10: floodlight pools (pooled glow images) and med station rings; the heal cue from state. */
   private floodlightView: FloodlightView | null = null;
@@ -612,6 +624,7 @@ export class GameScene extends Phaser.Scene {
     molotovs: [],
     flashes: new FlashLights(1),
     nowS: 0,
+    more: (plan) => this.objectiveView?.addLights(plan), // Story 14.5
     viewX: 0,
     viewY: 0,
     viewW: 0,
@@ -766,6 +779,22 @@ export class GameScene extends Phaser.Scene {
   private running = false;
   private hudWeaponId = "";
   private hudOtherId = "";
+  /** Story 14.1: the wave twist's words and the marked Brute. */
+  private readonly twistCue = new TwistCue();
+  private bountyMark: BountyMarkView | null = null;
+  /** Story 14.5: the side objective, the Radio's crate, and the objective's status line. */
+  private objectiveView: ObjectiveView | null = null;
+  private radioDropView: RadioDropView | null = null;
+  private readonly objectiveReader = new ObjectiveReader();
+  private readonly objectiveSound = new ObjectiveSound();
+  private readonly objectiveCam: ObjectiveCam = { vx: 0, vy: 0, vw: 0, vh: 0, sw: 0, sh: 0, k: 1, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
+  /** What the objective's edge marker, then the crate's arrow, then the loot badge keep off: the HUD and the arrows placed before. */
+  private readonly arrowAvoid: ScreenRect[] = [];
+  private readonly statusRect: ScreenRect = { x: 0, y: 0, w: 0, h: 0 };
+  private readonly arrowRects: ScreenRect[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
+  private readonly objectiveCue = new ObjectiveCue();
+  private newZombieFx: NewZombieFxView | null = null;
+  private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
   private readonly input_: { -readonly [K in keyof PlayerInput]: PlayerInput[K] } = { ...NEUTRAL_INPUT };
@@ -836,6 +865,7 @@ export class GameScene extends Phaser.Scene {
     if (!session) {
       world.debug.bossWaves = parseBossWaves(opts.bossWaves);
       world.debug.bossHpScale = opts.bossHpScale ?? 1;
+      world.debug.objective = parseDevObjective(opts.objective); // Story 14.5 dev (?objective=truck:1@4)
       world.debug.events = parseDevEvents(opts.events); // Story 6.8 dev (?events=car_alarm@1; dev builds, solo)
     }
     this.gameOver = false;
@@ -1021,6 +1051,22 @@ export class GameScene extends Phaser.Scene {
     const blEx = balance.zombies.types.bloater?.explodes;
     this.bloaterFx = new BloaterFx(balance.zombies.blasts.maxGasClouds, halfCap(balance.controls.fx.maxBloaterParticles), blEx?.gasRadiusM ?? 2.5, blEx?.gasS ?? 4);
     this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings, balance.controls.fx.maxGasFull);
+    this.twistCue.reset();
+    this.bountyMark = new BountyMarkView(this, ABOVE_DARK.rush); // Story 14.1
+    // Story 14.5: one ring dash per second of holding; the view's sprites go with the scene
+    const obj = balance.objectives;
+    this.objectiveView = new ObjectiveView(this, [...new Set([obj.generator.holdS, obj.truck.holdS, obj.radio.holdS])], obj.ringM);
+    this.radioDropView = new RadioDropView(this, host.world);
+    this.objectiveCue.reset();
+    // Stories 14.3 / 14.4: the Screamer's ring and wave, the sparks on a shield
+    const newFx = new NewZombieFxView(this, balance.zombies.types.screamer?.scream?.radiusM, lowFx);
+    this.newZombieFx = newFx;
+    if (this.fxView) {
+      this.fxView.shieldHit = (id, dx, dy) => {
+        const zv = this.zombieView;
+        if (zv?.drawn(id)) newFx.shieldHit(zv.drawnXs[id] as number, zv.drawnYs[id] as number, zv.drawnAngle(id), dx, dy);
+      };
+    }
     this.chevrons.length = 0;
     for (let i = 0; i < MAX_RUSH_MARKERS; i++) {
       const c = CHEVRON_M;
@@ -1126,6 +1172,13 @@ export class GameScene extends Phaser.Scene {
       this.selectView = null;
       offLeft?.();
       this.toasts.clear();
+      this.bountyMark?.destroy();
+      this.bountyMark = null;
+      this.objectiveView = null; // Story 14.5: its objects go with the scene
+      this.objectiveSound.stop();
+      this.radioDropView = null;
+      this.newZombieFx?.destroy();
+      this.newZombieFx = null;
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -1317,7 +1370,7 @@ export class GameScene extends Phaser.Scene {
     let n = 0;
     for (let i = 0; i < z.aliveCount && n < MAX_RUSH_MARKERS; i++) {
       const id = z.aliveIds[i] as number;
-      if (!isRushState(z.state[id] as number)) continue; // Story 5.6: a rushing Spitter in its windup too
+      if (!isRushing(host.world, id)) continue; // Story 5.6: a rushing Spitter in its windup too; 14.3: a screaming Screamer
       const x = (z.prevX[id] as number) + ((z.x[id] as number) - (z.prevX[id] as number)) * alpha;
       const y = (z.prevY[id] as number) + ((z.y[id] as number) - (z.prevY[id] as number)) * alpha;
       (this.chevrons[n] as Phaser.GameObjects.Triangle).setPosition(x, y - CHEVRON_LIFT_M).setVisible(true);
@@ -1808,6 +1861,7 @@ export class GameScene extends Phaser.Scene {
       m.repairLabel = p.label;
       m.upgradeShown = p.upgradeShown;
       m.upgradeLabel = p.upgradeLabel;
+      m.upgradeSmart = p.upgradeSmart;
       m.upgradeReason = p.upgradeReason;
       m.sellShown = p.sellShown;
       m.sellLabel = p.sellLabelText;
@@ -2070,7 +2124,7 @@ export class GameScene extends Phaser.Scene {
     this.statusSecs = -1;
     // Story 8.2 (J4): a waiting late joiner reads as "out" in the mirror; its own line says why.
     const waitingLine = this.host instanceof NetSimHost ? this.host.waitingLine : "";
-    m.statusText = waitingLine !== "" ? waitingLine : me.status === "out" ? STATUS_OUT : this.revivingSomeone ? STATUS_REVIVING : "";
+    m.statusText = waitingLine !== "" ? waitingLine : me.status === "out" ? STATUS_OUT : this.revivingSomeone ? STATUS_REVIVING : this.objectiveCue.update(world) || this.twistCue.line; // Story 14.5: the objective's line first
   }
 
   /** Story 2.9: teammates for the HUD (none once the team is wiped: Results are up). */
@@ -2264,12 +2318,56 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setZoom(pixelsPerMeter(this.scale.width, this.scale.height));
   }
 
+  /** Story 14.5: the side objective and the Radio's crate, each edge arrow off the HUD and off the arrows placed before it. */
+  private updateObjective(host: SceneHost, dtS: number): void {
+    const ev = this.eventView;
+    const view = this.objectiveView;
+    if (!ev || !view) return;
+    const w = this.cameras.main.worldView;
+    const c = this.objectiveCam;
+    c.vx = w.x;
+    c.vy = w.y;
+    c.vw = w.width;
+    c.vh = w.height;
+    c.sw = this.cameras.main.width;
+    c.sh = this.cameras.main.height;
+    c.k = dpr();
+    c.insets = this.eventInsets;
+    const avoid = this.arrowAvoid;
+    const controls = ev.controlRects();
+    avoid.length = 0;
+    for (let i = 0; i < controls.length; i++) avoid.push(controls[i] as ScreenRect);
+    const size = EVENT_ARROW_CSS_PX * c.k;
+    this.keepOff(ev.edgeArrowAt(), size, 0);
+    this.keepOff(ev.flagArrowAt(), size, 1);
+    const next = comingLook(host.world);
+    if (next !== null) view.prepare(next); // its pictures are baked before it stands there
+    const shown = this.objectiveReader.read(host.world, host.serverTick);
+    this.objectiveSound.update(shown, this.objectiveHeard(host));
+    view.update(shown, dtS, c, host.world.decay.stage, isBlackoutNow(host.world), avoid, this.hudModel.statusText !== "" ? statusLineRect(c.sw, c.insets, c.k, this.hudModel.statusText.length, this.statusRect) : null);
+    this.keepOff(view.edgeArrowAt(), 2 * EDGE_REACH_M * (c.vw > 0 ? c.sw / c.vw : 1), 2);
+    this.radioDropView?.update(dtS, host.serverTick, c.vx, c.vy, c.vw, c.vh, c.sw, c.sh, c.k, c.insets, avoid);
+    this.keepOff(this.radioDropView?.edgeArrowAt() ?? null, size, 3);
+  }
+  /** Epic 14: work is heard while the run goes on: not in a solo pause, a hidden tab, without my link, or once the run is over. */
+  private objectiveHeard(host: SceneHost): boolean {
+    const phase = host.world.run.phase;
+    return (phase === "build" || phase === "wave") && !this.gameOver && this.localHost?.paused !== true && !mateLoopsMuted(document.hidden === true, this.isOnline, linkStore.get().status);
+  }
+  private keepOff(at: Readonly<EventArrowPlace> | null, size: number, slot: number): void {
+    if (at) this.arrowAvoid.push(eventArrowDrawnRect(at, size, this.arrowRects[slot] as ScreenRect));
+  }
+  private readonly giftTo = (p: PlayerState, id: string): void => {
+    const v = this.playerViews.get(id);
+    if (v && p.status === "alive") this.objectiveView?.gift(v, this.blackoutNow);
+  };
+
   /** Story 8.7 (AC 6–8): the pings this frame — new ones start (with their chirp, panned by screen x), old ones expire, then the view. */
   private readonly pingArrowRect = { x: 0, y: 0, w: 0, h: 0 };
   private readonly pingFlagRect = { x: 0, y: 0, w: 0, h: 0 };
   private readonly pingLootRect = { x: 0, y: 0, w: 0, h: 0 };
-  /** The other arrows the ping arrows keep off: the event arrow, the 6.10 flag arrow, the loot badge (null = none). */
-  private readonly pingOthers: (ScreenRect | null)[] = [null, null, null];
+  /** The other arrows the ping arrows keep off: the event arrow, the 6.10 flag arrow, the loot badge, the 14.5 objective and its crate (null = none). */
+  private readonly pingOthers: (ScreenRect | null)[] = [null, null, null, null, null];
   /** Story 10.2 B4 (D6): per slot, the teammate edge arrow HudScene draws (null = none), a keep-off for the ping arrows. */
   private readonly pingMates: (ScreenRect | null)[] = Array.from({ length: 2 * MAX_PLAYERS }, () => null);
   private readonly pingMateRects: ScreenRect[] = Array.from({ length: 2 * MAX_PLAYERS }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
@@ -2300,6 +2398,8 @@ export class GameScene extends Phaser.Scene {
     others[0] = arrow ? eventArrowDrawnRect(arrow, size, this.pingArrowRect) : null;
     others[1] = flag ? eventArrowDrawnRect(flag, size, this.pingFlagRect) : null;
     others[2] = badge ? eventArrowDrawnRect(badge, size, this.pingLootRect) : null;
+    others[3] = this.objectiveView?.edgeArrowAt() ? (this.arrowRects[2] as ScreenRect) : null; // placed this frame (`updateObjective`)
+    others[4] = this.radioDropView?.edgeArrowAt() ? (this.arrowRects[3] as ScreenRect) : null;
     // 10.2 B4 (D6): the teammate arrows (+ the downed "+" and red label, review L3) HudScene draws this frame: its own
     // `teammateMarkers` call on this frame's HUD model, same margin.
     const mates = this.pingMates;
@@ -2413,6 +2513,7 @@ export class GameScene extends Phaser.Scene {
       const e = events[i];
       if (!e) continue;
       this.fxView?.handle(e);
+      this.turretView?.handle(e, host.world); // Story 14.6
       this.poseEvent(host, e); // Story 9.3: shots, swings, reloads and swaps time the survivors' poses
       this.buildSpend.handle(e, localId, host.world.balance); // Story 5.20: the panel's Take back / Sell label
       if (e.type === "building.sold") this.onSold(e, localId);
@@ -2424,6 +2525,7 @@ export class GameScene extends Phaser.Scene {
         zombieAttackSound(this.zombieView.drawnTypeIx(zid), this.zombieView.drawnXs[zid] ?? 0, this.zombieView.drawnYs[zid] ?? 0);
       } else if (e.type === "zombie.killed" && this.zombieView?.shownRecently(e.zombieId)) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y, e.weapon);
       else if (e.type === "acid.splashed" && e.hitPlayerId !== null && (e.ageS ?? 0) <= ACID_SOUND_MAX_AGE_S) spitHitSound(e.x, e.y);
+      if (this.zombieView) epic14EventSound(e, host.world, localId, this.zombieView.newLook);
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);
       // Story 5.4: the flame cones (burst edges) and the flamer's own friendly-fire cue.
@@ -2459,6 +2561,7 @@ export class GameScene extends Phaser.Scene {
         if (e.ownerId === localId) this.lastPlacedType = e.buildingType; // Story 10.10 (AC 2, review 3): the quick tile repeats my last building that went down (server truth; a refused Place never counts)
         this.placedFeel(host, e);
       } else if (e.type === "money.earned" && e.playerId === localId) {
+        if (e.reason === "bounty") this.toasts.pushUnique(`Bounty paid: $${e.amount} each`); // Story 14.1
         this.hudModel.moneyGain += e.amount; // Story 3.2: one "+N" per frame
       } else if (e.type === "zombie.brute_spawned") {
         // Story 5.7 (AC 4): a roar for every Brute, the "Brute!" banner for the run's first.
@@ -2559,12 +2662,14 @@ export class GameScene extends Phaser.Scene {
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3
     this.eventView?.update(this.localHost?.paused === true ? 0 : deltaMs / 1000, host.serverTick, ev.x, ev.y, ev.width, ev.height, this.cameras.main.width, this.cameras.main.height, dpr(), this.eventInsets);
+    this.updateObjective(host, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 14.5
     // Story 7.12: the bag from the World's loot record (server ticks); its badge keeps off the HUD and the event's arrow.
-    if (this.eventView) this.lootView?.update(host.serverTick, ev.x, ev.y, ev.width, this.cameras.main.width, this.cameras.main.height, dpr(), this.eventInsets, this.eventView.controlRects(), this.eventView.edgeArrowAt());
+    if (this.eventView) this.lootView?.update(host.serverTick, ev.x, ev.y, ev.width, this.cameras.main.width, this.cameras.main.height, dpr(), this.eventInsets, this.arrowAvoid, this.eventView.edgeArrowAt());
     this.updateVote(host); // Story 6.11
     this.trailView?.update(host.world, host.alpha, deltaMs, this.localHost?.paused === true);
     const fxDtS = this.localHost?.paused === true ? 0 : deltaMs / 1000;
     this.acidClockS += fxDtS;
+    if (this.zombieView) this.newZombieFx?.update(this.zombieView, fxDtS, isBlackoutNow(host.world)); // Stories 14.3 / 14.4
     // Story 6.3 (designer B3): acid puddles and Bloater gas show above the darkness at 10 % (blackout only).
     const hazardGhost = hazardGhostFor(host.world);
     if (this.acidView) this.acidView.darkGhost = hazardGhost;
@@ -2584,6 +2689,11 @@ export class GameScene extends Phaser.Scene {
     if (this.localHost?.paused !== true) this.poseMs += deltaMs; // review L3: poses freeze with the solo pause
     this.poseCtx.poseMs = this.poseMs;
     this.syncPlayerViews(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
+    if (this.objectiveView) {
+      this.objectiveView.giftsBegin(); // Story 14.5: the truck's flash on every weapon, at the drawn survivors
+      host.world.players.forEach(this.giftTo);
+      this.objectiveView.giftsEnd();
+    }
     // Story 9.22: the status icons (after the zombies, the boss and the survivors are placed this frame).
     if (this.statusIcons && this.zombieView) {
       const mid = this.cameras.main.midPoint;
@@ -2616,7 +2726,12 @@ export class GameScene extends Phaser.Scene {
       this.mineRearmMe.alive = meNow.status === "alive";
     }
     this.mineView?.update(host.world, this.time.now, meNow ? this.mineRearmMe : undefined, this.localHost?.paused === true ? 0 : deltaMs);
-    this.turretView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
+    const tc = this.turretCtx;
+    tc.tick = host.renderTick;
+    tc.drops = this.placeFxView;
+    tc.nowMs = this.time.now;
+    tc.placing = this.placement.active ? this.placement.type : null;
+    this.turretView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000, tc);
     this.medStationView?.update(host.world, this.cameras.main.zoom); // Story 5.10
     this.selectView?.update(host.world, this.repairPanel.id);
     const player = host.world.players.get(localId);
@@ -2639,6 +2754,12 @@ export class GameScene extends Phaser.Scene {
       else setListener(camX, camY);
       heard = true;
       this.updateRushMarkers(host.alpha, camX, camY);
+      const twist = this.twistCue.update(host.world, bannerShowing(this.hudModel, this.time.now, BANNER_SHOW_MS), this.time.now); // Story 14.1
+      if (twist) {
+        this.showBanner(TWIST_TITLE[twist], "", TWIST_BANNER_MS, `WAVE ${this.twistCue.wave} TWIST`, twistRule(twist, host.world.balance));
+        twistSound();
+      }
+      this.bountyMark?.update(host.world, host.alpha, this.fogAt);
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);
       const m = this.hudModel;

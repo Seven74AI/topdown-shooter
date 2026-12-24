@@ -271,6 +271,7 @@ describe("Flame fuzz (Story 5.4, brief lines 5 and 7)", () => {
       if (tough) for (let i = 0; i < z.aliveCount; i++) z.hp[z.aliveIds[i] as number] = 1e6;
       const buildingsBefore = world.buildings.version;
       const navBefore = world.pathing.nav.version;
+      const solids0 = world.obstacles.version; // Story 14.5: the side objective's boxes come and go (a rebuild of their own)
       const ffBefore = ffEvents.length;
       step(world, TICK_DT_S);
       // every friendly-fire pulse this tick: its target was allowed by that flamer's cone
@@ -282,7 +283,7 @@ describe("Flame fuzz (Story 5.4, brief lines 5 and 7)", () => {
         expect(f && q ? allowedBy(f, world.obstacles.shotBlockers, q.x, q.y, q.r) : "none", `seed ${seed} tick ${t}: friendly fire on ${e.playerId}`).toBe("yes");
         ffPulses++;
       }
-      if (world.pathing.nav.version !== navBefore && navBefore === buildingsBefore && world.buildings.version === buildingsBefore) navRebuildsOutsideBuildChanges++;
+      if (world.pathing.nav.version !== navBefore && world.obstacles.version === solids0 && navBefore === buildingsBefore && world.buildings.version === buildingsBefore) navRebuildsOutsideBuildChanges++;
       for (let i = 0; i < z.aliveCount; i++) {
         const id = z.aliveIds[i] as number;
         const x = z.x[id] as number;

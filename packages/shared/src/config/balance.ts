@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { canonicalJson, fnv1a32 } from "../core/hash";
-import { balanceFileSchemas, type BalanceFileName, type BuildingTypeStats } from "./balanceSchema";
+import { balanceFileSchemas, type BalanceFileName, type BuildingTypeStats, type ObjectivesStats } from "./balanceSchema";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 import { THREAT_BUCKETS, THREAT_BUCKET_TICKS } from "../boss/bossState";
 import { TICK_RATE_HZ } from "./constants";
@@ -26,6 +26,7 @@ import gear from "./balance/gear.json" with { type: "json" };
 import consumables from "./balance/consumables.json" with { type: "json" };
 import boss from "./balance/boss.json" with { type: "json" };
 import events from "./balance/events.json" with { type: "json" };
+import objectives from "./balance/objectives.json" with { type: "json" };
 import loot from "./balance/loot.json" with { type: "json" };
 import districts from "./balance/districts.json" with { type: "json" };
 
@@ -49,7 +50,7 @@ export class BalanceError extends Error {
   }
 }
 
-const BUNDLED: RawBalanceFiles = { weapons, zombies, waves, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events, loot, districts };
+const BUNDLED: RawBalanceFiles = { weapons, zombies, waves, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events, objectives, loot, districts };
 
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
@@ -89,8 +90,9 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
     }
   });
   // 3.10 review: the biggest wave (last wave, full party) must fit the Uint16 per-type counts.
-  const wv = parsed.waves as { zombiesPerWave: number; runWaves: number; playerCountScale: readonly number[] };
-  const biggest = Math.round(wv.runWaves * wv.zombiesPerWave * Math.max(1, ...wv.playerCountScale));
+  const wv = parsed.waves as { zombiesPerWave: number; runWaves: number; playerCountScale: readonly number[]; difficulty: readonly { sizeMult: number }[] };
+  const hardest = Math.max(1, ...wv.difficulty.map((d) => d.sizeMult)); // Story 14.2: endless waves too
+  const biggest = Math.round(wv.runWaves * wv.zombiesPerWave * Math.max(1, ...wv.playerCountScale) * hardest);
   if (biggest > 65535) issues.push(`waves.json: the last wave would hold ${biggest} zombies, more than the 65,535 a wave can count`);
   // Story 6.12: the endless size cap and Brute cap fit.
   const wx = parsed.waves as {
@@ -101,7 +103,7 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
   // Review L5: a vote after every endless Behemoth wave (6.11 F6 / 6.12 F4): the two cadences are one.
   if (wx.evac.everyWaves !== wx.endless.bossEveryWaves) issues.push(`waves.json: evac.everyWaves ${wx.evac.everyWaves} must equal endless.bossEveryWaves ${wx.endless.bossEveryWaves} (a vote opens after every endless Behemoth wave)`);
   // (No "≥ wave 10's size" check: tests shorten or lengthen the run with `runWaves` overrides; the cap only applies past runWaves.)
-  if (Math.round(wx.endless.maxZombiesPerWave * Math.max(1, ...wv.playerCountScale)) > 65535) issues.push(`waves.json: endless.maxZombiesPerWave would hold more than the 65,535 a wave can count`);
+  if (Math.round(wx.endless.maxZombiesPerWave * Math.max(1, ...wv.playerCountScale) * hardest) > 65535) issues.push(`waves.json: endless.maxZombiesPerWave would hold more than the 65,535 a wave can count`);
   for (const k of ["oddWaveMix", "evenWaveMix"] as const) {
     if (wx.endless[k] > wx.mix.length) issues.push(`waves.json: endless.${k} ${wx.endless[k]} names a wave past the ${wx.mix.length} mix entries`);
   }
@@ -133,6 +135,13 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
     const smallest = Math.max(1, Math.round((i + 1) * wv.zombiesPerWave * soloScale));
     if (sum > smallest) issues.push(`waves.json: fixed.${i}: ${sum} fixed zombies exceed the smallest wave ${i + 1} (${smallest} solo)`);
   });
+  // Stories 14.3 / 14.4: a type with an alive cap waits in the queue, which a fixed zombie never does; a scream reaches the players
+  // that set it off and has a Runner's speed to give.
+  for (const [id, t] of Object.entries(zombies.types as Record<string, { radiusM: number; maxAlive: number; scream?: { nearM: number; radiusM: number } }>)) {
+    if (t.maxAlive > 0 && fixedList.some((m) => (m[id] ?? 0) > 0)) issues.push(`waves.json: fixed: ${id} has an alive cap (zombies.json maxAlive): only the mix can hold it back`);
+    if (t.scream && t.scream.nearM > t.scream.radiusM) issues.push(`zombies.json: types.${id}: scream.nearM ${t.scream.nearM} must not exceed scream.radiusM ${t.scream.radiusM}`);
+    if (t.scream && !("runner" in zombies.types)) issues.push(`zombies.json: types.${id}: a scream needs the runner type (its speedMps)`);
+  }
   // Story 6.1: every fixed zombie of a wave has a spawn point (`fixedAtFractions`, or the default) and a slot in the preallocated list.
   const fracs = (parsed.waves as { fixedAtFractions?: readonly number[] }).fixedAtFractions ?? [];
   const mostFixed = Math.max(0, ...fixedList.map((m) => Object.values(m).reduce((a, c) => a + c, 0)));
@@ -146,6 +155,7 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
   crossCheckBlackout(parsed, issues);
   crossCheckBoss(parsed, issues);
   crossCheckEvents(parsed, issues);
+  crossCheckObjectives(parsed, issues); // Story 14.5
 }
 
 /**
@@ -325,6 +335,26 @@ function crossCheckBoss(parsed: Record<string, unknown>, issues: string[]): void
   if (boss.aliveCap > maxAlive) issues.push(`boss.json: aliveCap ${boss.aliveCap} exceeds waves.maxAlive ${maxAlive}`);
   if (MAX_PATHING_ZOMBIE_RADIUS_M + boss.pathing.inflateM + 1e-9 < boss.radiusM) {
     issues.push(`boss.json: pathing.inflateM ${boss.pathing.inflateM} + ${MAX_PATHING_ZOMBIE_RADIUS_M} m is less than radiusM ${boss.radiusM}`);
+  }
+}
+
+/** Story 14.5: each prop, its ring and the room beside it fit the avenue; its waves come before the wave its reward is for. */
+function crossCheckObjectives(parsed: Record<string, unknown>, issues: string[]): void {
+  const o = parsed.objectives as ObjectivesStats;
+  if (o.place.wallM < o.ringM) issues.push(`objectives.json: place.wallM ${o.place.wallM} is less than ringM ${o.ringM} (J1: the whole ring is open street)`);
+  const brute = 2 * (parsed.zombies as { types: { brute: { radiusM: number } } }).types.brute.radiusM;
+  if (o.place.solidClearM < brute) issues.push(`objectives.json: place.solidClearM ${o.place.solidClearM} is narrower than a Brute (${brute} m)`);
+  const abreast = brute + 4 * (parsed.player as { radiusM: number }).radiusM;
+  if (o.place.loosePassM < abreast) issues.push(`objectives.json: place.loosePassM ${o.place.loosePassM} is less than a Brute and two survivors side by side (${abreast} m)`);
+  if (Math.max(...o.waves) >= o.generator.lightsWave) issues.push(`objectives.json: generator.lightsWave ${o.generator.lightsWave} must come after every wave of waves`);
+  const levels = (parsed.shop as { upgrades: { maxLevel: number } }).upgrades.maxLevel;
+  if (o.truck.levels >= levels) issues.push(`objectives.json: truck.levels ${o.truck.levels} must be below shop upgrades.maxLevel ${levels}`);
+  for (const k of ["generator", "truck", "radio"] as const) {
+    for (const l of o[k].looks) {
+      for (const b of l.opens ? [l.body, l.opens] : [l.body]) {
+        if (b.some((v) => Math.abs(v) >= o.ringM)) issues.push(`objectives.json: ${k}.looks: ${l.id} reaches past its ring`);
+      }
+    }
   }
 }
 

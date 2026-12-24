@@ -121,7 +121,7 @@ import { roomCreateLimiter } from "../net/rateLimit";
 import { log, roomLog } from "../ops/logger";
 import { assignSlot, hashGuestToken, nextConnectedHost, sameSeat, seatIdOf, seatKey, type Member } from "../run/lobby";
 import { roomAccountsRepo, roomChecksTicketRows, roomProgressRepo, ticketAccountId } from "../auth/roomAccounts";
-import { BANK_RETRY_MS, RunBank } from "../meta/banking";
+import { BANK_RETRY_MS, RunBank, bankLevel, savedDifficulty } from "../meta/banking";
 import { bankSavedRun } from "../meta/saveBank";
 import { SaveWriter, roomSavesRepo, saveExpiry, withTimeout } from "../run/roomSaves";
 import type { SaveRow } from "../db/savedRunsRepo";
@@ -131,7 +131,7 @@ import { pickDevRunSeed } from "../run/devRunSeed";
 import { pickDevDecayStages } from "../run/devDecayStages";
 import { pickDevForceBlackout } from "../run/devForceBlackout";
 import { pickDevBossWaves } from "../run/devBossWaves";
-import { CITY_GENERATOR_VERSION, CITY_SEED_COUNT, DEFAULT_DISTRICT, RANDOM_CITY, buildCheckedCitySteps, cityCode, cityProbe, generateCity, lobbyCitySchema, parseCityCode, pickCitySteps, randomDistrict, decodeLook, districtIndex, encodeLook, lobbyDistrictSchema, openMask, ownedParts, parseDevEvents, pickRefusal, type LobbyCityRefused, type LobbyDistrictReset } from "@topdown/shared";
+import { OBJECTIVE_STATE, giveTruckLevels, DIFFICULTIES, difficultyMask, difficultyRefusal, lobbyDifficultySchema, openDifficulty, CITY_GENERATOR_VERSION, CITY_SEED_COUNT, DEFAULT_DISTRICT, RANDOM_CITY, buildCheckedCitySteps, cityCode, cityProbe, generateCity, lobbyCitySchema, parseCityCode, pickCitySteps, randomDistrict, decodeLook, districtIndex, encodeLook, lobbyDistrictSchema, openMask, ownedParts, parseDevEvents, parseDevObjective, pickRefusal, type LobbyCityRefused, type LobbyDistrictReset } from "@topdown/shared";
 import { pickDevStartWave } from "../run/devStartWave";
 import { pickDevShopCards } from "../run/devShopCards";
 import { pickDevShopAll } from "../run/devShopAll";
@@ -615,6 +615,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (this.resume) {
       // Story 8.6 (E8-R1, E8-S10): "Resuming · <district> · wave N"; the saved run's bans hold in this room too.
       this.state.district = this.resume.save.district;
+      this.state.difficulty = savedDifficulty(this.resume.save); // Story 14.2
       this.state.resumeWave = Math.max(1, this.resume.save.wave);
       for (const b of this.resume.save.bannedSeats) this.bannedSeats.push({ seatKey: b.seatKey, guestTokenHash: b.guestTokenHash });
       this.seatCounter = Math.max(0, ...this.resume.save.seats.map((x) => x.seatGen));
@@ -637,6 +638,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.onMessage(C2S.EVAC_VOTE, this.net.guard(evacVoteSchema, (c, m) => this.onEvacVote(c, m.choice))); // Story 6.11
     this.onMessage(C2S.RUN_LEAVE, this.net.guard(runLeaveSchema, (c) => this.onRunLeave(c))); // Story 7.2 (D4)
     this.onMessage(C2S.LOBBY_CITY, this.net.guard(lobbyCitySchema, (c, m) => void this.onLobbyCity(c, m.code))); // Story 11.7
+    this.onMessage(C2S.LOBBY_DIFFICULTY, this.net.guard(lobbyDifficultySchema, (c, m) => this.onLobbyDifficulty(c, m.level))); // Story 14.2
     this.onMessage(C2S.LOBBY_DISTRICT, this.net.guard(lobbyDistrictSchema, (c, m) => this.onLobbyDistrict(c, m.id))); // Story 7.7
     this.onMessage(C2S.BUILDING_PLACE, this.net.guard(buildingPlaceSchema, (c, m) => this.onPlaceBuilding(c, m)));
     this.onMessage(C2S.SHOP_BUY, this.net.guard(shopBuySchema, (c, m) => this.onShopBuy(c, m.build, m.rev, m.card, m.item, m.slot ?? null)));
@@ -1312,6 +1314,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       void this.releaseResume(this.resume.save.runId);
       this.resume = null;
       this.state.resumeWave = 0;
+      this.recomputeDistricts(); // Story 14.2 review: the save's district and level need someone here who has them
     }
     const players = Array.from(this.members.values()).filter((m) => m.waiting !== true).length;
     if (players === 0 && this.members.size > 0 && controller && this.inRun()) {
@@ -1426,6 +1429,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     for (const m of this.members.values()) lists.push(this.memberProgress.get(m.playerId)?.districts ?? []);
     const mask = openMask(lists);
     if (this.state.districtsOpen !== mask) this.state.districtsOpen = mask;
+    this.recomputeDifficulty();
     const i = districtIndex(this.state.district);
     if (!this.resume && (i < 0 || (mask & (1 << i)) === 0)) { // Story 8.6: a resumed run's district is the save's
       const from = this.state.district;
@@ -1433,6 +1437,36 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       this.log.info({ from }, "district_reset");
       this.broadcast(S2C.LOBBY_DISTRICT_RESET, { from } satisfies LobbyDistrictReset);
     }
+  }
+
+  /** Story 14.2: the open levels from the members' progress; a pick nobody here has goes down to the hardest open one. */
+  private recomputeDifficulty(): void {
+    const all: { districts: readonly string[]; cosmetics: readonly string[] }[] = [];
+    for (const m of this.members.values()) {
+      const p = this.memberProgress.get(m.playerId);
+      if (p) all.push(p);
+    }
+    // the dev switch that opens every unlock opens every level too
+    const mask = pickDevUnlocks(process.env, devShopAll).mask !== null ? (1 << DIFFICULTIES.length) - 1 : difficultyMask(all);
+    if (this.state.difficultyOpen !== mask) this.state.difficultyOpen = mask;
+    if (this.resume) return; // a resumed run's level is the save's
+    const level = openDifficulty(this.state.difficulty, mask);
+    if (level !== this.state.difficulty) {
+      this.log.info({ from: this.state.difficulty, to: level }, "difficulty_reset");
+      this.state.difficulty = level;
+    }
+  }
+
+  /** `lobby.difficulty` (Story 14.2): the host's pick, lobby only; a refusal is only logged (like the district's). */
+  onLobbyDifficulty(client: RunClient, level: number): void {
+    const member = this.members.get(client.sessionId);
+    if (!member || this.state.phase !== "lobby" || this.resume || this.starting || this.controller !== null) return;
+    const refusal = difficultyRefusal(level, this.state.difficultyOpen, member.slot === this.state.hostSlot);
+    if (refusal !== null) {
+      this.log.info({ playerId: member.playerId, reason: refusal }, "difficulty_pick_refused");
+      return;
+    }
+    if (this.state.difficulty !== level) this.state.difficulty = level;
   }
 
   /** `lobby.district` (Story 7.7 R2, R4, R5): the host's pick, lobby only; a refusal is only logged (like Start). */
@@ -1960,6 +1994,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const bossPick = pickDevBossWaves(process.env);
     // Story 6.8 (dev only, read per run): DEV_EVENTS=car_alarm@3,stampede@4 replaces the event schedule.
     const devEvents = process.env.NODE_ENV === "production" ? null : parseDevEvents(process.env.DEV_EVENTS);
+    // Story 14.5 (dev only, read per run): DEV_OBJECTIVE=truck:1@4 replaces the side objective's draw.
+    const devObjective = process.env.NODE_ENV === "production" ? null : parseDevObjective(process.env.DEV_OBJECTIVE);
     // Story 6.1 (dev only, read per run): DEV_START_WAVE=7 starts the run at wave 7 (its decay stage applied at the first build).
     const startWavePick = pickDevStartWave(process.env, serverBalance);
     // Story 7.12 (D3): the loot stream's secret salt (never on the room state); DEV_LOOT=3:0.1 forces a bag (dev only).
@@ -1987,8 +2023,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
         forceBlackoutPct: blackoutPick.pct,
         bossWaves: bossPick.waves,
         events: devEvents,
+        objective: devObjective,
         scenario: this.scenario,
         startWave: startWavePick.wave,
+        difficulty: this.state.difficulty, // Story 14.2
         lootSalt,
         lootPrevVariant: lastLootVariant,
         devLoot: lootPick.plan,
@@ -2023,6 +2061,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       void roomSavesRepo()?.releaseOpen(resume.save.runId, this.roomId).catch(() => undefined);
       this.resume = null; // a plain lobby from now on
       this.state.resumeWave = 0;
+      this.recomputeDistricts(); // Story 14.2 review
       return;
     }
     if (!controller.world.zombieHistory.enabled) this.log.warn("dev_no_rewind");
@@ -2032,6 +2071,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     else if (decayPick.ignored !== null) this.log.warn({ value: process.env.DEV_DECAY_STAGES, reason: decayPick.ignored }, "dev_decay_stages_ignored");
     if (bossPick.waves !== null) this.log.warn({ waves: bossPick.waves }, "dev_boss_waves");
     else if (bossPick.ignored !== null) this.log.warn({ value: process.env.DEV_BOSS_WAVES, reason: bossPick.ignored }, "dev_boss_waves_ignored");
+    if (devObjective !== null) this.log.warn({ objective: devObjective }, "dev_objective");
     if (devEvents !== null) this.log.warn({ events: devEvents }, "dev_events"); // review L8: after the boss's else-if
     if (startWavePick.wave !== null) this.log.warn({ wave: startWavePick.wave }, "dev_start_wave");
     else if (startWavePick.ignored !== null) this.log.warn({ value: process.env.DEV_START_WAVE, reason: startWavePick.ignored }, "dev_start_wave_ignored");
@@ -2049,7 +2089,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.state.cityVersion = this.city === null ? 0 : CITY_GENERATOR_VERSION;
     if (resume) this.runSeed = resume.save.seed;
     // Story 7.2 (+ 7.7: the run's district). Story 8.6 (E8-S3): a resume keeps the run id and every bank is a top-up.
-    this.bank = new RunBank(this.runSeed, { repo: roomProgressRepo, log: this.log, deliver: (id, msg) => this.deliverRewards(id, msg), retryMs: this.bankRetryMs, district: this.state.district, ...(resume ? { runId: resume.save.runId, resumed: true } : {}) });
+    this.bank = new RunBank(this.runSeed, { repo: roomProgressRepo, log: this.log, deliver: (id, msg) => this.deliverRewards(id, msg), retryMs: this.bankRetryMs, district: this.state.district, level: bankLevel(serverBalance, controller.world.run.difficulty), ...(resume ? { runId: resume.save.runId, resumed: true } : {}) });
     this.saveSettled = false;
     this.savedResumable = false;
     this.finalizing = false;
@@ -2065,7 +2105,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.autosavePending = resume ? "resumed" : "build_start"; // Story 8.4: the run's first calm phase is saved on its first tick
     // Story 10.7 (B1): the run's stats row opens at its first Start; a resumed Start counts one more night.
     this.nightStartedAt = Date.now();
-    const started = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed };
+    const started = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed, difficulty: controller.world.run.difficulty };
     const claimKey = randomUUID(); // re-review: one key per Start (room codes are reused); a retry of this write keeps it
     this.runResultWrites = recordRunResult(started.id, resume ? "resumed" : "start", (r) => (resume ? r.resumed(started, claimKey) : r.start(started)), this.log, this.bankRetryMs);
     // Story 10.12: every run starts clean (a resumed cheated run's row keeps its mark: B8); a restart's run is cheated.
@@ -2168,6 +2208,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       if (e.type === "wave.started") {
         this.startWaveStats();
         this.syncJoinPending(); // re-review nit: a still-loading join's hold never carries into the wave
+      }
+      else if (e.type === "objective.changed" && e.kind === "truck" && e.state === OBJECTIVE_STATE.FINISHING) {
+        // Story 14.5 (T1, review LOW-1): "everyone" includes a seat only this room remembers (it may come back, or be in the save).
+        for (const seat of this.rememberedSeats.values()) giveTruckLevels(controller.world, seat.player, false);
       }
       else if (e.type === "loot.dropped") lastLootVariant = e.variant; // Story 7.12 (review M6): only a bag players saw
       else if (e.type === "loot.found") {
@@ -2317,7 +2361,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private markRunCheated(): void {
     if (this.cheated || !this.bank) return;
     this.cheated = true;
-    const row = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed };
+    const row = { id: this.bank.runId, district: this.storedDistrict(), seed: this.runSeed, difficulty: this.state.difficulty };
     this.runResultWrites = recordRunResult(row.id, "cheated", (r) => r.markCheated(row), this.log, this.bankRetryMs, this.runResultWrites);
   }
 

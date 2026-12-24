@@ -1,3 +1,4 @@
+import { twistKindOf } from "../twists/twistState";
 import type { World } from "../core/world";
 import { inFlashlightCone, type FlashlightCone } from "../player/flashlight";
 import { isEndlessWave, lookPick } from "./ruinsLook";
@@ -41,6 +42,11 @@ export function createFogRadii(): FogRadii {
 export function fogRadiiOf(world: Readonly<World>, out: FogRadii): FogRadii {
   const f = world.balance.decay.collapse.fog;
   const phase = world.run.phase;
+  if (phase === "wave" && world.decay.stage < f.fromStage && twistKindOf(world.twists.current) === "fog") {
+    out.clearM = world.balance.waves.twists.fog.clearM; // Story 14.1: a Fog wave, at any stage
+    out.radiusM = world.balance.waves.twists.fog.radiusM;
+    return out;
+  }
   if (world.decay.stage < f.fromStage || (phase !== "wave" && phase !== "build")) {
     out.clearM = Infinity;
     out.radiusM = Infinity;
@@ -52,6 +58,14 @@ export function fogRadiiOf(world: Readonly<World>, out: FogRadii): FogRadii {
     out.radiusM = f.buildRadiusM;
   }
   return out;
+}
+
+/**
+ * Whether flashlights see through the fog now: only the collapse's (stage 5), whose blackout draws the beams. A Fog twist
+ * (Story 14.1) has no blackout and no beam on screen: its distance is strict.
+ */
+export function fogBeamsOn(world: Readonly<World>): boolean {
+  return world.decay.stage >= world.balance.decay.collapse.fog.fromStage;
 }
 
 /** One flashlight beam that reveals zombies through the fog (a standing survivor's). */

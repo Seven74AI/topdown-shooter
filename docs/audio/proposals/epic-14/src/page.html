@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dead City sounds: fresh runs</title>
+<style>
+/* Same single dark look as the earlier sound pages: one listening column, amber = the pick, blue = playing. */
+:root { color-scheme: dark; --bg: #0e1113; --panel: #161a1e; --raise: #20262c; --line: #323a42; --fg: #e9ecef; --dim: #a7b0b9; --amber: #f0a640; --live: #7fc8ff; --display: Oswald, "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right)) 190px max(16px, env(safe-area-inset-left)); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; }
+h1 { font-size: 32px; line-height: 1.1; margin: 0 0 10px; }
+h2 { font-size: 23px; line-height: 1.2; margin: 0 0 6px; }
+h3 { font-size: 19px; line-height: 1.3; margin: 0; font-weight: 500; }
+h3 b { color: var(--amber); }
+h3 em { font: 600 12px/1 system-ui, sans-serif; color: #17120a; background: var(--amber); padding: 4px 7px; border-radius: 3px; margin-left: 8px; vertical-align: 2px; white-space: nowrap; }
+p { margin: 6px 0; max-width: 66ch; }
+.slot { padding-top: 26px; margin-top: 30px; border-top: 1px solid var(--line); scroll-margin-top: 0; }
+.slot > p, .card > p, .intro p { color: var(--dim); }
+.intro b { color: var(--fg); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 14px 0; }
+.card.rec { border-color: var(--amber); }
+.look { font-weight: 600; margin: 14px 0 6px; }
+.btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.look + .btns { margin-top: 0; }
+.btns.odd > :last-child { grid-column: 1 / -1; }
+button { font: inherit; color: var(--fg); cursor: pointer; touch-action: manipulation; border-radius: 8px; }
+.play { min-height: 64px; padding: 8px 6px; background: var(--raise); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-width: 0; }
+.play .t { font: 500 18px/1.2 var(--display); }
+.play .s { font-size: 13px; line-height: 1.3; color: var(--dim); }
+.play.fight { background: #2a2320; border-color: #55453a; }
+.play.on { border-color: var(--live); box-shadow: inset 0 0 0 2px var(--live); }
+.play.on .t { color: var(--live); }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--live); outline-offset: 2px; }
+.meas { font-size: 13px; line-height: 1.45; margin-top: 10px; font-variant-numeric: tabular-nums; }
+#jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+#jump a { min-height: 44px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--fg); text-decoration: none; background: var(--panel); }
+a { color: var(--live); }
+.bar { position: fixed; inset: auto 0 0 0; background: #14181c; border-top: 1px solid var(--line); padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.bar .in { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; }
+#stop { min-height: 56px; background: var(--amber); border: 0; color: #17120a; font: 600 19px/1 var(--display); }
+.status { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+#what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#time { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 12px; background: var(--raise); border-radius: 6px; overflow: hidden; margin-top: 8px; }
+#fill { height: 100%; width: 0; background: var(--live); opacity: .55; }
+#marks i { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--amber); }
+#job { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#job[hidden] { display: none; }
+#job button { min-height: 50px; background: var(--raise); border: 1px solid var(--live); }
+details { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 16px; }
+summary { min-height: 44px; cursor: pointer; font: 500 19px/44px var(--display); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+th, td { text-align: left; padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+th { color: var(--dim); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dead City sounds: fresh runs</h1>
+  <div class="intro">
+    <p>The new sounds for the Screamer, the Riot zombie, the side jobs, the bounty, the wave twist and the smart turret. Reply with one code per section, for example <b>SB-B, SS-A, RB-A</b>. "ok" takes all my recommendations.</p>
+    <p><b>I cannot hear.</b> I chose and shaped these by measuring them and by looking at pictures of the sound. My recommendations are reasoned, not listened to: trust your ears over them.</p>
+    <p><b>In the fight</b> plays the sound inside a busy wave 6: your rifle, two teammates, 60 zombies, rain and the music, played by the game's own sound code at the game's levels. It takes 2 seconds to start; the amber marks at the bottom show when the new sound comes. Use headphones or two speakers to judge left and right.</p>
+  </div>
+  <div class="btns" id="test"></div>
+  <nav id="jump" aria-label="Sections"></nav>
+  <div id="slots"></div>
+  <details>
+    <summary>Where the recordings come from</summary>
+    <p>All are Creative Commons 0 recordings from Freesound: free for any use, no credit required. We credit them anyway. The fight uses the game's own sounds, credited in the audio spec.</p>
+    <table><thead><tr><th>Recording</th><th>Author</th><th>Used in</th></tr></thead><tbody id="credits"></tbody></table>
+  </details>
+</main>
+<div class="bar"><div class="in">
+  <div id="job" hidden><button type="button" id="ring">Step out (pause)</button><button type="button" id="skip">Jump to last 5 s</button></div>
+  <button type="button" id="stop">Stop</button>
+  <div><div class="status"><span id="what" role="status">Nothing playing</span><span id="time"></span></div><div class="track"><div id="fill"></div><div id="marks"></div></div></div>
+</div></div>
+<script>/*@JS@*/</script>
+</body>
+</html>

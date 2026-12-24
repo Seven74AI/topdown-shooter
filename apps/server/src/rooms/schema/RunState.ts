@@ -1,7 +1,9 @@
 import { schema, t, type SchemaType } from "@colyseus/schema";
 import type {
   BOSS_STATE_FIELDS,
+  OBJECTIVE_STATE_FIELDS,
   BossStateView,
+  ObjectiveStateView,
   BUILDING_STATE_FIELDS,
   BuildingStateView,
   PLAYER_STATE_FIELDS,
@@ -158,6 +160,28 @@ const bossFields = {
 export const BossState = schema(bossFields, "BossState");
 export type BossState = SchemaType<typeof BossState>;
 
+/** Story 14.5: the side objective (one nested schema); `syncState` writes each field on change only. */
+const objectiveFields = {
+  kind: t.uint8().default(255),
+  look: t.uint8().default(0),
+  state: t.uint8().default(0),
+  stateTick: t.uint32().default(0),
+  x: t.uint16().default(0),
+  y: t.uint16().default(0),
+  progress: t.uint16().default(0),
+  solid: t.uint8().default(0),
+  openTick: t.int32().default(-1),
+  dropPhase: t.uint8().default(0),
+  dropPhaseTick: t.uint32().default(0),
+  dropX: t.uint16().default(0),
+  dropY: t.uint16().default(0),
+  dropWeapon: t.uint8().default(255),
+  dropClaimSlot: t.uint8().default(255),
+  dropClaimTicks: t.uint8().default(0),
+};
+export const ObjectiveState = schema(objectiveFields, "ObjectiveState");
+export type ObjectiveState = SchemaType<typeof ObjectiveState>;
+
 const runFields = {
   phase: t.string<RunPhase>().default("lobby"),
   hostSlot: t.uint8().default(0),
@@ -191,6 +215,7 @@ const runFields = {
   halfDark: t.boolean().default(false),
   /** Story 6.5: the Behemoth (state NONE outside a boss fight). */
   boss: BossState,
+  objective: ObjectiveState, // Story 14.5
   // Story 6.8 (brief 14): the active special event (late join / woken tab draws its marker from these).
   // Written by `syncState` on change only; never the schedule (D8). 6.9 / 6.10 append theirs.
   /** `EVENT_KINDS` index (255 = none). */
@@ -238,6 +263,8 @@ const runFields = {
   districtsOpen: t.uint8().default(1),
   // Story 11.7: the host's typed city code ("" none; lobby), and the run's city (written at Start: every phone builds it itself).
   cityCode: t.string().default(""),
+  twist: t.uint8().default(0), // Story 14.1
+  bountyZombie: t.uint16().default(65535),
   citySeed: t.uint32().default(0),
   /** The city's generator version; 0 = not a Random city run. */
   cityVersion: t.uint8().default(0),
@@ -250,6 +277,9 @@ const runFields = {
   // Story 12.2 review L6: the extraction's start tick (−1 none) and its timeout cut (12.3's timeline online). On change only.
   extractStartTick: t.int32().default(-1),
   extractCut: t.boolean().default(false),
+  // Story 14.2: the difficulty (the host's lobby pick, or a resumed save's) and the levels anyone in the lobby has opened. On change only.
+  difficulty: t.uint8().default(0),
+  difficultyOpen: t.uint8().default(1),
 };
 export const RunState = schema(runFields, "RunState");
 export type RunState = SchemaType<typeof RunState>;
@@ -273,8 +303,10 @@ export type PlayerFieldsMatchKeyList = Assert<
   SameKeys<typeof playerFields, typeof PLAYER_STATE_FIELDS>
 >;
 export type RunFieldsMatchKeyList = Assert<
-  SameKeys<Omit<typeof runFields, "players" | "buildings" | "boss">, typeof RUN_STATE_FIELDS>
+  SameKeys<Omit<typeof runFields, "players" | "buildings" | "boss" | "objective">, typeof RUN_STATE_FIELDS>
 >;
 export type BuildingFieldsMatchKeyList = Assert<SameKeys<typeof buildingFields, typeof BUILDING_STATE_FIELDS>>;
+export type ObjectiveStateMatchesView = Assert<Assignable<ObjectiveState, ObjectiveStateView>>;
 export type BossStateMatchesView = Assert<Assignable<BossState, BossStateView>>;
+export type ObjectiveFieldsMatchKeyList = Assert<SameKeys<typeof objectiveFields, typeof OBJECTIVE_STATE_FIELDS>>;
 export type BossFieldsMatchKeyList = Assert<SameKeys<typeof bossFields, typeof BOSS_STATE_FIELDS>>;

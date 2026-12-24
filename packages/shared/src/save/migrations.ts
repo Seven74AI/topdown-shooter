@@ -4,6 +4,8 @@
  * than the code (a rollback) or of a foreign shape is refused (never thrown into a room). A test fails when
  * `SAVE_SCHEMA_VERSION` grows without its step, or when the saved shape changes without a version bump.
  */
+import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
+import { TWIST_WAVES } from "../twists/twistState";
 import { SAVE_SCHEMA_VERSION, type RunSave } from "./runSave";
 
 export type SaveMigration = (save: Record<string, unknown>) => Record<string, unknown>;
@@ -15,6 +17,24 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
   1: (s) => s,
   // Story 11.7: version 3 adds `city`; every older save was played on a built-in map.
   2: (s) => ({ ...s, city: null }),
+  // Story 14.1: version 4 adds the wave twists; a run started before them goes on without any.
+  3: (s) => ({ ...s, world: { ...(s.world as object), twists: { drawn: true, byWave: new Array<number>(TWIST_WAVES).fill(0), current: 0, bountyId: -1, bountySpawned: false } } }),
+  // Story 14.2: version 5 adds the difficulty; every older run is a Normal one.
+  // Stories 14.3 / 14.4: its per-type wave counts have a place for the two new zombie types (none of them in the finished wave).
+  4: (s) => {
+    const w = s.world as { run: object; waves: Record<string, unknown> };
+    const waves = { ...w.waves };
+    for (const k of ["typeTarget", "typeSpawned", "fixedTarget", "fixedSpawned"]) {
+      const counts = waves[k];
+      if (!Array.isArray(counts)) continue; // no wave data: `savedSeats` reads such a save too; a resume refuses it
+      waves[k] = [...(counts as number[]), ...new Array<number>(Math.max(0, ZOMBIE_TYPES.length - counts.length)).fill(0)];
+    }
+    // Story 14.6: a turret has a target now (nobody between waves).
+    const placed = (s.world as { buildings?: { list?: unknown } }).buildings;
+    const buildings = Array.isArray(placed?.list) ? { ...placed, list: (placed.list as object[]).map((b) => ({ targetZombie: -1, targetGen: 0, targetTick: -1, ...b })) } : placed;
+    // Story 14.5: a run started before the side objectives goes on without one (the rest of the record is the default).
+    return { ...s, world: { ...w, run: { ...w.run, difficulty: 0 }, waves, ...(buildings ? { buildings } : {}), objective: { drawn: true } } };
+  },
 };
 
 export type MigrateResult = { ok: true; save: RunSave; from: number } | { ok: false; reason: "not_a_save" | "newer" | "no_migration" | "broken"; version: number | null };

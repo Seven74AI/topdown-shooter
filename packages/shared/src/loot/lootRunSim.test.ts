@@ -24,12 +24,13 @@ describe("Story 7.12: the bag in a real run", () => {
   const LIVENESS_SEEDS = [3, 8] as const;
   function* liveness(): Generator<void, void, void> {
     for (const seed of LIVENESS_SEEDS) {
-      const kills: { x: number; y: number }[] = [];
+      const kills: { x: number; y: number; tick: number }[] = [];
       let size = 0;
       let inWave = false;
       let dropped: Extract<SimEvent, { type: "loot.dropped" }> | null = null;
       let found: Extract<SimEvent, { type: "loot.found" }> | null = null;
       let killsAtDrop = -1;
+      let dropTick = -1;
       let world: World | null = null;
       runHeadless({
         balance,
@@ -46,10 +47,11 @@ describe("Story 7.12: the bag in a real run", () => {
               inWave = e.number === 3;
               if (inWave) size = e.size;
             } else if (e.type === "wave.ended") inWave = false;
-            else if (e.type === "zombie.killed" && inWave) kills.push({ x: e.x, y: e.y });
+            else if (e.type === "zombie.killed" && inWave) kills.push({ x: e.x, y: e.y, tick: w.tick });
             else if (e.type === "loot.dropped") {
               dropped = e;
               killsAtDrop = kills.length;
+              dropTick = w.tick;
             } else if (e.type === "loot.found") found = e;
           });
         },
@@ -57,13 +59,17 @@ describe("Story 7.12: the bag in a real run", () => {
       const w = world as unknown as World;
       const killIndex = 1 + Math.floor(0.3 * size);
       expect(dropped, `seed ${seed}`).not.toBeNull();
-      expect(killsAtDrop).toBe(killIndex);
+      // The planned kill's own tick; other zombies may die in that same tick (Story 14.1: seed 8 has two at once).
+      expect(killsAtDrop).toBeGreaterThanOrEqual(killIndex);
+      expect(dropTick, `seed ${seed}`).toBe(kills[killIndex - 1]?.tick);
       const d = dropped as unknown as Extract<SimEvent, { type: "loot.dropped" }>;
       const k = kills[killIndex - 1] as { x: number; y: number };
       expect(Math.hypot(d.x - k.x, d.y - k.y)).toBeLessThanOrEqual(balance.loot.spotStepM * balance.loot.spotRings);
-      expect(found, `seed ${seed}: a bot took it`).toEqual({ type: "loot.found", playerId: "p0", wave: 3 });
+      expect(found, `seed ${seed}: a bot took it`).toMatchObject({ type: "loot.found", wave: 3 });
       expect(w.loot.state).toBe(LOOT_BAG.FOUND);
-      expect(w.loot.foundBy).toBe("p0");
+      // p0 walks to the bag; its mate may step on it first (Story 14.1: seed 8)
+      expect(["p0", "p1"]).toContain(w.loot.foundBy);
+      expect(w.loot.foundBy).toBe((found as unknown as { playerId: string }).playerId);
       if (seed !== LIVENESS_SEEDS[LIVENESS_SEEDS.length - 1]) yield; // E8-A8: one test part ends here
     }
   }

@@ -32,6 +32,13 @@ describe("Story 7.2: rewardsView", () => {
     expect(v.status).toBe("");
   });
 
+  it("Story 14.2: the level's bonus is its own line, apart from the Rookie bonus; new levels never say 'coming soon'", () => {
+    const v = rewardsView(msg({ difficulty: 1, levelBonus: 120, rookie: true, total: 720, newDistricts: [{ id: "level:hard", name: "Hard" }, { id: "level:nightmare", name: "Nightmare" }] }), true, 2207);
+    expect(v.lines.at(-1)).toMatchObject({ key: "level", label: "Hard bonus", amount: 120 });
+    expect(v.rookieAmount).toBe("+360");
+    expect(v.unlocks.map((u) => [u.text, u.sub])).toEqual([["Unlocked: Hard", ""], ["Unlocked: Nightmare", ""]]);
+  });
+
   it("review L3 (B9): a saved run with 0 waves still lists the Waves line (Waves 0 × 10, +0)", () => {
     const v = rewardsView(msg({ lines: { waves: 0, boss: 0, extract: 0, endless: 0, endlessBoss: 0 }, waveCount: 0, total: 0 }), true, 2207);
     expect(v.lines.map((l) => [l.label, l.amount])).toEqual([["Waves 0 × 10", 0]]);

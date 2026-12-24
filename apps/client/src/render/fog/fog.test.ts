@@ -42,6 +42,24 @@ describe("Story 6.4 ScreenFog: what my screen shows (F3, F6; D2, D10)", () => {
     expect(ruins.visibility(20, 40)).toBe(1);
   });
 
+  it("Story 14.1: a Fog twist hides at its own distance, and no beam sees through it (none is drawn)", () => {
+    const w = world(2);
+    const me = w.players.get("me")!;
+    me.facingX = 0;
+    me.facingY = 1;
+    const mate = addPlayer(w, "mate", 20, 30);
+    mate.facingX = 1;
+    mate.facingY = 0;
+    w.twists.current = 1;
+    const fog = new ScreenFog();
+    fog.update(w, 20, 16, () => undefined);
+    const r = balance.waves.twists.fog;
+    expect([fog.on, fog.beamsNow]).toEqual([true, 0]);
+    expect(fog.visibility(20, 16 + r.clearM - 0.1)).toBe(1);
+    expect(fog.visibility(20, 16 + r.radiusM + 0.1)).toBe(0);
+    expect(fog.visibility(27, 30)).toBe(0); // in the mate's beam
+  });
+
   it("Story 12.3 (AC 5): the fog lifts over the fly-out (the horde shows through), gone at 1; a boarded body casts no beam", () => {
     const w = world(5);
     const mate = addPlayer(w, "mate", 20, 30);

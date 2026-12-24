@@ -5,7 +5,7 @@
  *
  * Sheets (B13): one texture per look (type + variant: every walk phase, windup and swell stage of that look, plus its
  * glow, sheen and vein pictures), so a picture landing re-uploads only a small sheet; each gun frame has its own.
- * Frame names: the walk loop `zombie_<walker|runner|crawler>_<v>_w<0..9>`; the other zombies and the guns keep their
+ * Frame names: the walk loop `zombie_<walker|runner|crawler|screamer|riot>_<v>_w<0..9>`; the other zombies and the guns keep their
  * atlas names (`zombie_spitter_windup_a`, `survivorgun_shotgun_a` …) on their sheet; a primary frame's layers add
  * `_glow`, `_sheen<k>`, `_vein<k>`.
  */
@@ -22,6 +22,9 @@ import type { ResolvedLook } from "./survivorLook";
 import { WEAPON_ART, WEAPON_BACK_ART, drawChainsawRunning } from "./weaponArt";
 import { drawPose } from "./zombieAnimArt";
 import { ANIM_FRAMES, animFrame, animSheetFor } from "./zombieAnimFrames";
+import { NEW_ZOMBIE_LOOKS } from "./newZombieFrames";
+import { drawRiot } from "./riotArt";
+import { drawScreamer } from "./screamerArt";
 
 /** Frame px per collision radius (`spriteAtlas.ts › CHAR_RX`; repeated: this module must not pull in Phaser). */
 export const CHAR_PX_PER_R = 34;
@@ -33,13 +36,13 @@ export const CHAR_PX_PER_R = 34;
 export const CHAR_SS = 2;
 /** Walk loop pictures per look (take 4 `LOOP_FRAMES`: crossfaded, so 10 drawings read as smooth motion). */
 export const LOOP_FRAMES = 10;
-/** The loop types (the new commonz designs). */
-export const LOOP_TYPES = ["walker", "runner", "crawler"] as const;
+/** The loop types (the new commonz designs; Stories 14.3 / 14.4: the Screamer and the Riot zombie). */
+export const LOOP_TYPES = ["walker", "runner", "crawler", "screamer", "riot"] as const;
 export type LoopType = (typeof LOOP_TYPES)[number];
-export const isLoopType = (t: ZombieTypeId): t is LoopType => t === "walker" || t === "runner" || t === "crawler";
+export const isLoopType = (t: ZombieTypeId): t is LoopType => (LOOP_TYPES as readonly ZombieTypeId[]).includes(t);
 
 /** Variants per zombie type (`spriteAtlas.ts › ZOMBIE_VARIANTS`). */
-const VARIANTS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
+const VARIANTS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: NEW_ZOMBIE_LOOKS, riot: NEW_ZOMBIE_LOOKS };
 const SWELL_STAGES = 3;
 
 export type G = CanvasRenderingContext2D;
@@ -86,7 +89,11 @@ export const veinFrame = (frame: string, k: number): string => `${frame}_vein${k
 const rowSeed = (row: number): number => 900 + row * 7;
 /** Rows of take 4's page: survivors 0–8, walkers 9–12, runners 13–14, crawlers 15–16, spitters 17–20, brutes 21–30, bloaters 31–50. */
 const ROW = { walker: 9, runner: 13, crawler: 15, spitter: 17, brute: 21, bloater: 31 } as const;
-const LOOP_DRAW: Readonly<Record<LoopType, (g: G, r: number, v: number, ph: number) => void>> = { walker: drawWalker2, runner: drawRunner2, crawler: drawCrawler2 };
+/** The seed the approved plan's pictures of Stories 14.3 / 14.4 were relit with. */
+const NEW_ZOMBIE_SEED = rowSeed(1);
+/** A loop look's seed (its attack and death pictures share it). */
+const loopSeed = (type: LoopType, v: number): number => (type === "screamer" || type === "riot" ? NEW_ZOMBIE_SEED : rowSeed(ROW[type] + v));
+const LOOP_DRAW: Readonly<Record<LoopType, (g: G, r: number, v: number, ph: number) => void>> = { walker: drawWalker2, runner: drawRunner2, crawler: drawCrawler2, screamer: (g, r, v, ph) => drawScreamer(g, r, v, "walk", ph), riot: (g, r, v, ph) => drawRiot(g, r, v, "walk", ph) };
 
 /** Gun frames (`spriteAtlas.ts › SURVIVOR_GUN_*`), with take 4's survivor row of their weapon. */
 const GUN_ROW_WEAPONS = ["shotgun", "assault_rifle", "fire_axe", "chainsaw", "grenade_launcher", "flamethrower", "gas_torch"];
@@ -100,7 +107,7 @@ function build(): CharArt[] {
     for (let v = 0; v < VARIANTS[type]; v++) {
       const draw = LOOP_DRAW[type];
       for (let k = 0; k < LOOP_FRAMES; k++) {
-        out.push({ frame: walkFrame(type, v, k), sheet: sheetOf(type, v), extent: CHAR_EXTENT_R[type], seed: rowSeed(ROW[type] + v), draw: (g, r) => draw(g, r, v, k / LOOP_FRAMES), primary: k === 0, ...(k === 0 ? { plainFirst: true } : {}) });
+        out.push({ frame: walkFrame(type, v, k), sheet: sheetOf(type, v), extent: CHAR_EXTENT_R[type], seed: loopSeed(type, v), draw: (g, r) => draw(g, r, v, k / LOOP_FRAMES), primary: k === 0, ...(k === 0 ? { plainFirst: true } : {}) });
       }
     }
   };
@@ -140,11 +147,14 @@ function build(): CharArt[] {
       out.push({ frame: name, sheet: sheetOf("bloater", v), extent: CHAR_EXTENT_R.bloater, seed: rowSeed(row), draw: (g, r) => drawBloater(g, r, v, st / SWELL_STAGES), primary: true, bloater: { look: v, s: st / SWELL_STAGES, seed: 1300 + row * 17 } });
     }
   }
+  // Stories 14.3 / 14.4: from waves 4 and 6 on
+  loop("screamer");
+  loop("riot");
   // Story 9.4: the attack and death pictures of every look, last (a strike or a fall shows only once its picture is
   // in: `charReady`); each look's on its own sheet. The seed is the look's own (its walk / plain row): the relit noise
   // matches the picture it animates.
-  const lookSeed: Readonly<Record<ZombieTypeId, (v: number) => number>> = { walker: (v) => rowSeed(ROW.walker + v), runner: (v) => rowSeed(ROW.runner + v), crawler: (v) => rowSeed(ROW.crawler + v), spitter: (v) => rowSeed(ROW.spitter + v * 2), brute: (v) => rowSeed(ROW.brute + v * 2), bloater: (v) => rowSeed(ROW.bloater + v * 4) };
-  for (const type of ["walker", "runner", "crawler", "spitter", "brute", "bloater"] as const) {
+  const lookSeed: Readonly<Record<ZombieTypeId, (v: number) => number>> = { walker: (v) => rowSeed(ROW.walker + v), runner: (v) => rowSeed(ROW.runner + v), crawler: (v) => rowSeed(ROW.crawler + v), spitter: (v) => rowSeed(ROW.spitter + v * 2), brute: (v) => rowSeed(ROW.brute + v * 2), bloater: (v) => rowSeed(ROW.bloater + v * 4), screamer: () => NEW_ZOMBIE_SEED, riot: () => NEW_ZOMBIE_SEED };
+  for (const type of ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot"] as const) {
     for (let v = 0; v < VARIANTS[type]; v++) {
       for (const f of ANIM_FRAMES[type]) {
         out.push({ frame: animFrame(type, v, f.key), sheet: animSheetFor(type, v, f.key), extent: f.ext, pxPerR: f.pxPerR, seed: lookSeed[type](v), draw: (g, r) => drawPose(g, type, r, v, f.pose), primary: f.glows === true, ...(f.glows ? { glows: true } : {}) });

@@ -6,6 +6,8 @@ import { gasLeakShot, gasTankArmed } from "./gasLeak";
 import { EVENT_KINDS, EVENT_NONE, EVENT_PHASE, type EventKind, type EventOutcome, type ScheduleEntry } from "./eventState";
 import { eventModule } from "./registry";
 import { scheduleRunEvents } from "./schedule";
+import { drawObjective, updateObjective } from "../objectives/objective";
+import { drawTwists, refreshTwist } from "../twists/twists";
 
 /**
  * Story 6.8 (AC 4): the `specialEvents` slot of `SYSTEM_ORDER` (after `waves`). Server and solo only.
@@ -19,12 +21,18 @@ import { scheduleRunEvents } from "./schedule";
  *   An entry whose wave passed without it triggering is skipped.
  */
 export const updateSpecialEvents: SystemFn = (world) => {
+  updateEvents(world);
+  updateObjective(world); // Story 14.5: after the events, so a forced one of this wave is known
+};
+
+function updateEvents(world: World): void {
   const s = world.special;
   const phase = world.run.phase;
   if (!s.scheduled) {
     if (phase !== "build" && phase !== "wave") return;
-    scheduleRunEvents(world);
+    drawRun(world);
   }
+  refreshTwist(world);
   const a = s.active;
   if (a.kind !== EVENT_NONE) {
     if (phase !== "wave" || world.waves.number !== a.wave) {
@@ -56,7 +64,14 @@ export const updateSpecialEvents: SystemFn = (world) => {
     tryTrigger(world, e, i);
     return;
   }
-};
+}
+
+/** The run's draw, once: its events, then (Story 14.1) its twists: Double event adds to the events. */
+function drawRun(world: World): void {
+  scheduleRunEvents(world);
+  if (!world.twists.drawn) drawTwists(world);
+  if (!world.objective.drawn) drawObjective(world); // Story 14.5: last: it takes a wave the events left free
+}
 
 function markDone(world: World, entry: number): void {
   if (entry < 0) world.special.extraDone = true;
@@ -141,7 +156,7 @@ export function forceEvent(world: World, kind: string): boolean {
   const k = EVENT_KINDS.indexOf(kind as EventKind);
   if (k < 0) return false;
   const s = world.special;
-  if (!s.scheduled && (world.run.phase === "build" || world.run.phase === "wave")) scheduleRunEvents(world);
+  if (!s.scheduled && (world.run.phase === "build" || world.run.phase === "wave")) drawRun(world);
   const wave = world.waves.number + 1;
   s.extra.kind = k;
   s.extra.wave = wave;

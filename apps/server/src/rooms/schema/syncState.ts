@@ -1,6 +1,6 @@
-import { LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bossSlotOf, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
+import { BOUNTY_NONE_WIRE, DROP_PHASE, OBJECTIVE_STATE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bossSlotOf, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
 import type { RunController } from "../../run/RunController";
-import { BossState, BuildingState, type PlayerState, type RunState } from "./RunState";
+import { BossState, BuildingState, ObjectiveState, type PlayerState, type RunState } from "./RunState";
 
 /**
  * Copies the World into room state once per tick (Story 2.4), right after `controller.tick()`.
@@ -42,14 +42,60 @@ export function syncState(state: RunState, controller: RunController): void {
   syncBuildings(state, world);
   syncBoss(state, world); // Story 6.5
   syncSpecialEvent(state, world); // Story 6.8
+  syncObjective(state, world); // Story 14.5
   syncLootBag(state, world); // Story 7.12
+}
+
+const cm = (m: number): number => Math.round(m * 100);
+const u8OrNone = (v: number): number => (v < 0 ? 255 : v);
+/** Story 14.5: the side objective, field by field on change only. The draw is secret
+ * but for one thing: from the start of the build phase before its wave its kind and look are sent, so a slow phone can draw its
+ * pictures in time (no wave, no place; the client shows nothing of it). Once it has gone, the kind is none (255) again. */
+function syncObjective(state: RunState, world: World): void {
+  if (!state.objective) state.objective = new ObjectiveState();
+  const s = state.objective;
+  const o = world.objective;
+  if (o.state !== OBJECTIVE_STATE.NONE) {
+    if (s.kind !== o.kind) s.kind = o.kind;
+    if (s.look !== o.look) s.look = o.look;
+    const x = cm(o.x);
+    const y = cm(o.y);
+    if (s.x !== x) s.x = x;
+    if (s.y !== y) s.y = y;
+    if (s.progress !== o.progress) s.progress = o.progress;
+    if (s.stateTick !== o.stateTick) s.stateTick = o.stateTick;
+    if (s.openTick !== o.openTick) s.openTick = o.openTick;
+  }
+  else if (o.wave > 0) {
+    if (s.kind !== o.kind && world.run.phase === "build" && o.wave === world.waves.number + 1) {
+      s.look = o.look;
+      s.kind = o.kind;
+    }
+  } else if (s.kind !== 255 && o.drop.phase === DROP_PHASE.NONE) s.kind = 255;
+  if (s.solid !== o.solid) s.solid = o.solid;
+  if (s.state !== o.state) s.state = o.state;
+  const d = o.drop;
+  if (d.phase !== DROP_PHASE.NONE) {
+    if (s.kind !== o.kind) s.kind = o.kind; // a crate always has its radio's kind (a resumed room's fresh state)
+    const x = cm(d.x);
+    const y = cm(d.y);
+    if (s.dropX !== x) s.dropX = x;
+    if (s.dropY !== y) s.dropY = y;
+    if (s.dropPhaseTick !== d.phaseTick) s.dropPhaseTick = d.phaseTick;
+    if (s.dropWeapon !== u8OrNone(d.weapon)) s.dropWeapon = u8OrNone(d.weapon);
+    if (s.dropClaimSlot !== u8OrNone(d.claimSlot)) s.dropClaimSlot = u8OrNone(d.claimSlot);
+    const ticks = Math.min(255, d.claimTicks);
+    if (s.dropClaimTicks !== ticks) s.dropClaimTicks = ticks;
+  }
+  if (s.dropPhase !== d.phase) s.dropPhase = d.phase;
 }
 
 /** Story 7.12: the loot bag's record, on change only (drop, pick-up, expiry: a few patches per run). */
 function syncLootBag(state: RunState, world: World): void {
   const l = world.loot;
-  if (state.lootBagState === l.state) return; // the record changes only with the state
-  // E8-A2: x, y, untilTick and variant are written only by lootBag.ts › drop (NONE → OUT, once per run): never while out.
+  // Story 14.5: a prop turning solid moves a bag it covers (`moveLootBagOut`)
+  if (state.lootBagState === l.state && (l.state !== LOOT_BAG.OUT || (state.lootBagX === l.x && state.lootBagY === l.y))) return;
+  // E8-A2: untilTick and variant are written only by lootBag.ts › drop (NONE → OUT, once per run): never while out.
   if (l.state === LOOT_BAG.OUT) {
     state.lootBagX = l.x;
     state.lootBagY = l.y;
@@ -61,6 +107,10 @@ function syncLootBag(state: RunState, world: World): void {
 
 /** Story 6.8: the active event, field by field on change only (an idle record costs no bytes). */
 function syncSpecialEvent(state: RunState, world: World): void {
+  const t = world.twists; // Story 14.1
+  if (state.twist !== t.current) state.twist = t.current;
+  const bounty = t.bountyId < 0 ? BOUNTY_NONE_WIRE : t.bountyId;
+  if (state.bountyZombie !== bounty) state.bountyZombie = bounty;
   const a = world.special.active;
   const kind = a.kind === EVENT_NONE ? EVENT_KIND_NONE_WIRE : a.kind;
   if (state.eventKind !== kind) state.eventKind = kind;
@@ -322,6 +372,9 @@ export function resetRunFields(state: RunState): void {
   state.buildings.clear(); // Story 3.4: the next run starts with none
   buildingSyncs.delete(state);
   state.boss = new BossState(); // Story 6.5: no boss before the next run's wave 10
+  state.objective = new ObjectiveState(); // Story 14.5
+  state.twist = 0; // Story 14.1
+  state.bountyZombie = BOUNTY_NONE_WIRE;
   state.eventKind = EVENT_KIND_NONE_WIRE; // Story 6.8: no event before the next run's
   state.eventPhase = 0;
   state.eventStartTick = 0;

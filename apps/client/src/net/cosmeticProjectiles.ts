@@ -11,6 +11,7 @@ import {
   recordProjectileHit,
   segmentCircleT,
   seqPelletRoll,
+  shieldStops,
   bulletBlockT,
   spawnProjectile,
   weaponIds,
@@ -177,6 +178,10 @@ export class CosmeticProjectiles {
       let stoppedAt = -1;
       for (let k = 0; k < hits; k++) {
         const zid = hitId[k] as number;
+        if (shieldStops(this.world, zid, dx, dy, z.facing)) {
+          stoppedAt = hitT[k] as number; // Story 14.4: the server's rule: the shield stops it, no hit
+          break;
+        }
         recordProjectileHit(pool, id, zid);
         if (mine) this.onApparentHit(zombieNetId(zid, z.generation[zid] as number));
         pool.pierceLeft[id] = (pool.pierceLeft[id] as number) - 1;

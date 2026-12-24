@@ -1,0 +1,116 @@
+import { FADE_S, PLAN, blockAt, clawAt, flinchAt, screamAt, shoveAt, warningAt, type PoseSample } from "./newZombiePlan";
+import type { NewZombieType } from "./city/newZombieFrames";
+
+/** What the simulation says a new zombie is doing this frame. */
+export const NOW_WALK = 0;
+/** A Screamer warning, or a Riot zombie pulling his shield in. */
+export const NOW_WINDUP = 1;
+export const NOW_SCREAM = 2;
+
+const NEVER = -1e9;
+
+/**
+ * Stories 14.3 / 14.4: which action each Screamer / Riot zombie slot shows, and how far into it: the state between the
+ * simulation and `newZombiePlan`'s pure functions. No Phaser; nothing is allocated after the constructor.
+ *
+ * The warning and the scream have no timer of their own: `sample` is told how many seconds of the state the simulation has
+ * counted (whole ticks, solo and online alike), and only glides between two ticks. So a phone that joins or reconnects in the
+ * middle of a warning shows its middle, and the scream lands when the server screams. The claw, the shove, the duck and the
+ * flinch start from what happened (a hit, the end of the windup, a blocked bullet, a wound).
+ */
+export class NewZombiePoses {
+  /** Seconds into the warning / the scream as shown, and which of the two (`NOW_*`). */
+  private readonly clock: Float32Array;
+  private readonly mode: Uint8Array;
+  /** The scene time (s) each action started. */
+  private readonly attack: Float64Array;
+  private readonly pull: Float64Array;
+  private readonly first: Float64Array;
+  private readonly last: Float64Array;
+  private readonly hurt: Float64Array;
+
+  constructor(
+    capacity: number,
+    /** One simulation tick (s). */
+    private readonly tickS: number,
+  ) {
+    this.clock = new Float32Array(capacity);
+    this.mode = new Uint8Array(capacity);
+    this.attack = new Float64Array(capacity).fill(NEVER);
+    this.pull = new Float64Array(capacity).fill(NEVER);
+    this.first = new Float64Array(capacity).fill(NEVER);
+    this.last = new Float64Array(capacity).fill(NEVER);
+    this.hurt = new Float64Array(capacity).fill(NEVER);
+  }
+
+  /** A new zombie in the slot, or one coming back into view. */
+  reset(id: number): void {
+    this.mode[id] = NOW_WALK;
+    this.clock[id] = 0;
+    this.attack[id] = NEVER;
+    this.pull[id] = NEVER;
+    this.first[id] = NEVER;
+    this.last[id] = NEVER;
+    this.hurt[id] = NEVER;
+  }
+
+  /** A Screamer's claw landed. One still reaching or held is not restarted. */
+  claw(id: number, now: number): void {
+    if (this.mode[id] !== NOW_WALK || now - (this.attack[id] as number) < PLAN.screamer.strike.holdS) return;
+    this.attack[id] = now;
+  }
+
+  /** A bullet stopped at the shield. */
+  blocked(id: number, now: number): void {
+    const B = PLAN.riot.block;
+    const quiet = now - (this.last[id] as number);
+    // still down, or on his way up: he ducks again without standing up first
+    if (quiet >= B.stayS + B.outS) this.first[id] = now;
+    else if (quiet >= B.stayS) this.first[id] = now - B.inS;
+    this.last[id] = now;
+  }
+
+  /** Something hurt a Riot zombie. Under steady fire he stays twisted instead of jerking. */
+  hit(id: number, now: number): void {
+    const F = PLAN.riot.flinch;
+    const t = now - (this.hurt[id] as number);
+    this.hurt[id] = t < 0.3 - FADE_S && t >= F.inS ? now - F.inS : t < F.inS ? (this.hurt[id] as number) : now;
+  }
+
+  /** Seconds into the warning (`NOW_WINDUP`) or the scream (`NOW_SCREAM`) slot `id` shows; −1 when it does neither. */
+  time(id: number, mode: number): number {
+    return this.mode[id] === mode ? (this.clock[id] as number) : -1;
+  }
+
+  /**
+   * The moment slot `id` shows now into `s`; false: it just walks. `simS`: seconds the simulation has counted in this
+   * state (Screamer), `windupS`: how long the windup lasts, `now` / `dt`: the scene's time and frame (s).
+   */
+  sample(id: number, type: NewZombieType, state: number, simS: number, windupS: number, now: number, dt: number, s: PoseSample): boolean {
+    if (type === "screamer") {
+      if (state !== NOW_WALK) {
+        const c = this.clock[id] as number;
+        // on the simulation's tick, gliding at most one tick ahead of it
+        this.clock[id] = this.mode[id] === state ? Math.min(simS + this.tickS, Math.max(simS, c + dt)) : simS;
+        this.mode[id] = state;
+        this.attack[id] = NEVER;
+        if (state === NOW_WINDUP) warningAt(this.clock[id] as number, windupS, s);
+        else screamAt(this.clock[id] as number, s);
+        return true;
+      }
+      this.mode[id] = NOW_WALK;
+      return clawAt(now - (this.attack[id] as number), s);
+    }
+    if (state === NOW_WINDUP) {
+      if (this.mode[id] !== NOW_WINDUP) this.pull[id] = now;
+      this.mode[id] = NOW_WINDUP;
+      // the shield waits pulled in until the rules let the blow go
+      return shoveAt(Math.min(now - (this.pull[id] as number), PLAN.riot.shove.windupS - 1e-3), s);
+    }
+    if (this.mode[id] === NOW_WINDUP) this.attack[id] = now; // the windup ended: the blow
+    this.mode[id] = NOW_WALK;
+    if (shoveAt(now - (this.attack[id] as number) + PLAN.riot.shove.windupS, s)) return true;
+    if (flinchAt(now - (this.hurt[id] as number), s)) return true;
+    return blockAt(now - (this.first[id] as number), now - (this.last[id] as number), s);
+  }
+}

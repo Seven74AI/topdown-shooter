@@ -1,0 +1,82 @@
+{
+"OD-C-signal": {
+"gain": 0.35531,
+"dur": 1.4
+},
+"OD-C-generator": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-C-truck": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-C-radio": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-D-signal": {
+"gain": 0.27683,
+"dur": 1.4
+},
+"OD-D-generator": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-D-truck": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-D-radio": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-E-signal": {
+"gain": 0.35531,
+"dur": 1.4
+},
+"OD-E-generator": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-E-truck": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-E-radio": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-F-signal": {
+"gain": 0.35531,
+"dur": 1.4
+},
+"OD-F-generator": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-F-truck": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-F-radio": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-G-signal": {
+"gain": 0.35531,
+"dur": 1.4
+},
+"OD-G-generator": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-G-truck": {
+"gain": 0.35531,
+"dur": 2.0
+},
+"OD-G-radio": {
+"gain": 0.35531,
+"dur": 2.0
+}
+}

@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { charReady, needSheet } from "./city/charactersAtlas";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
+import { PLAN } from "./newZombiePlan";
 import { ANIM_FRAMES, animFrame, animSheetFor } from "./city/zombieAnimFrames";
 import {
   BRUTE_DUST_S,
@@ -39,6 +40,8 @@ export const PIECE_REST_MS = 15_000;
 export const PIECE_FADE_MS = 1_500;
 /** The Brute's chest lands this far ahead of where it stood (m): its fall dust starts there. */
 const BRUTE_CHEST_M = 0.9;
+/** Story 14.4 (the approved plan): the Riot zombie's own fall: a puff to either side of his chest, sliding out. */
+const RIOT_DUST = Object.freeze({ side: 0.45, out: 0.25, w: 0.64, alpha: 0.3, inMs: 30, ms: 500 });
 /** Under the dying body (4.4), over the blood: dust pushed out along the ground (FX 5 BD-R). */
 export const FALL_DUST_DEPTH = 4.35;
 /**
@@ -474,6 +477,14 @@ export class ZombieDeathView {
       if (type === "brute" && this.dust[e] === 0 && t >= BRUTE_DUST_S && kind !== "fire") {
         this.dust[e] = 1;
         this.fallDust((this.x[e] as number) + hx * BRUTE_CHEST_M, (this.y[e] as number) + hy * BRUTE_CHEST_M, hx, hy, nowMs);
+      }
+      if (type === "riot" && this.dust[e] === 0 && t >= PLAN.riot.dustS && kind !== "fire") {
+        this.dust[e] = 1;
+        this.dustBursts++;
+        const D = RIOT_DUST;
+        const cx = (this.x[e] as number) + hx * PLAN.riot.chestM;
+        const cy = (this.y[e] as number) + hy * PLAN.riot.chestM;
+        for (let k = -1; k <= 1; k += 2) this.dustPuffs.spawn(cx - hy * k * D.side, cy + hx * k * D.side, -hy * k * D.out, hx * k * D.out, D.w, D.w, D.alpha, D.inMs, D.ms, nowMs);
       }
       const x = (this.x[e] as number) + hx * s.fwd + ux * s.back;
       const y = (this.y[e] as number) + hy * s.fwd + uy * s.back;
