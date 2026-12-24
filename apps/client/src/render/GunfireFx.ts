@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { ZOMBIE_TYPES, buildingById, buildingStats, footprint, type Balance, type Box, type World } from "@topdown/shared";
+import { ZOMBIE_TYPES, buildingById, buildingStats, footprint, turretStats, type Balance, type Box, type World } from "@topdown/shared";
 import { fxFrame, fxTextureKey } from "./fx/fxAtlases";
 import { cropOrigin, fxRand, halfCap, type FxFrame } from "./fx/fxKitCore";
 import { PartSpec } from "./fxParts";
@@ -766,6 +766,12 @@ export class GunfireFx {
     return this.foot(x - 0.5, y - 0.5, x + 0.5, y + 0.5, this.ft);
   }
 
+  /** Story 14.6: a turret is square, the band pictures are made for a wall: `TurretView` draws a turret's own. */
+  private squareBand(world: Readonly<World> | null, buildingId: number): boolean {
+    const b = world ? buildingById(world, buildingId) : undefined;
+    return world !== null && b !== undefined && turretStats(world.balance, b.type) !== undefined;
+  }
+
   /** `building.repaired`: a green band on the footprint's outline spreading 1 → 1.25× and fading, + motes. */
   repaired(world: Readonly<World> | null, buildingId: number, x: number, y: number): void {
     const f = this.liveFoot(world, buildingId, x, y);
@@ -785,7 +791,7 @@ export class GunfireFx {
     s.rot = f.rot;
     s.outFrom = BF.ms * 0.3;
     s.outTo = BF.ms;
-    this.rings.spawn(s, now);
+    if (!this.squareBand(world, buildingId)) this.rings.spawn(s, now);
     const ca = Math.cos(f.rot);
     const sa = Math.sin(f.rot);
     for (let j = 0; j < this.n.motes; j++) {
@@ -828,7 +834,7 @@ export class GunfireFx {
     s.rot = f.rot;
     s.outFrom = BF.upgradeHoldMs;
     s.outTo = BF.ms;
-    this.rings.spawn(s, now);
+    if (!this.squareBand(world, buildingId)) this.rings.spawn(s, now);
     s = this.s();
     s.set = L_GLINT;
     s.delayMs = BF.glintFrom;

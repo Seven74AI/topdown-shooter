@@ -134,7 +134,7 @@ import { GrenadeView } from "../render/GrenadeView";
 import { ExplosionView } from "../render/ExplosionView";
 import { STALE_EXPLOSION_S, blastLookFor } from "../render/grenadeFx";
 import { CityView } from "../render/city/CityView";
-import { TurretView } from "../render/TurretView";
+import { TurretView, type TurretContext } from "../render/TurretView";
 import { FloodlightView } from "../render/FloodlightView";
 import { DarknessView, padDarknessView } from "../render/darkness/DarknessView";
 import { hazardGhostFor } from "../render/city/rainLook";
@@ -599,7 +599,8 @@ export class GameScene extends Phaser.Scene {
   ambience: AmbiencePlayer | null = null;
   /** Story 9.10: the current survivor event's voice (0 man / 1 woman / 2 child). */
   private survivorVoice = 0;
-  /** Story 3.6: turret plates and heads (aim from the World / `turret.fired`). */
+  /** Stories 3.6, 14.6: the turrets (aim from the World / `turret.fired`), and what they read besides the World. */
+  private readonly turretCtx: TurretContext = { tick: 0, drops: null, nowMs: 0, placing: null, selected: 0 };
   private turretView: TurretView | null = null;
   /** Story 5.10: floodlight pools (pooled glow images) and med station rings; the heal cue from state. */
   private floodlightView: FloodlightView | null = null;
@@ -1860,6 +1861,7 @@ export class GameScene extends Phaser.Scene {
       m.repairLabel = p.label;
       m.upgradeShown = p.upgradeShown;
       m.upgradeLabel = p.upgradeLabel;
+      m.upgradeSmart = p.upgradeSmart;
       m.upgradeReason = p.upgradeReason;
       m.sellShown = p.sellShown;
       m.sellLabel = p.sellLabelText;
@@ -2511,6 +2513,7 @@ export class GameScene extends Phaser.Scene {
       const e = events[i];
       if (!e) continue;
       this.fxView?.handle(e);
+      this.turretView?.handle(e, host.world); // Story 14.6
       this.poseEvent(host, e); // Story 9.3: shots, swings, reloads and swaps time the survivors' poses
       this.buildSpend.handle(e, localId, host.world.balance); // Story 5.20: the panel's Take back / Sell label
       if (e.type === "building.sold") this.onSold(e, localId);
@@ -2723,7 +2726,13 @@ export class GameScene extends Phaser.Scene {
       this.mineRearmMe.alive = meNow.status === "alive";
     }
     this.mineView?.update(host.world, this.time.now, meNow ? this.mineRearmMe : undefined, this.localHost?.paused === true ? 0 : deltaMs);
-    this.turretView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
+    const tc = this.turretCtx;
+    tc.tick = host.renderTick;
+    tc.drops = this.placeFxView;
+    tc.nowMs = this.time.now;
+    tc.placing = this.placement.active ? this.placement.type : null;
+    tc.selected = this.repairPanel.id;
+    this.turretView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000, tc);
     this.medStationView?.update(host.world, this.cameras.main.zoom); // Story 5.10
     this.selectView?.update(host.world, this.repairPanel.id);
     const player = host.world.players.get(localId);

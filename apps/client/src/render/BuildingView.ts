@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { BUILD_GRID_M, MAX_PLAYERS, buildingStats, buildingTypeIds, footprint, type Balance, type Box, type Building, type World } from "@topdown/shared";
+import { BUILD_GRID_M, MAX_PLAYERS, buildingStats, turretStats, buildingTypeIds, footprint, type Balance, type Box, type Building, type World } from "@topdown/shared";
 import type { Placement } from "../scenes/placement";
 import { barFraction, boxDrawKey, buildingDrawKey, damageStage, darken } from "./buildingLook";
 import { NIGHT_DARKEN, castShadow, raisedBevel } from "./city/raisedLook";
@@ -10,6 +10,7 @@ import { glintAlpha, glowLevel } from "./buildingFx";
 import { buildingShadowHeightM } from "./mineLook";
 import { HATCH_MAX_SEGMENTS, HATCH_SPACING_M, crossHalf, hatchSegments } from "./ghostHatch";
 import { rangeRings } from "./rangeRings";
+import { TURRET } from "./turretPlan";
 import { guardTextures } from "./city/canvasTexture";
 
 /** Story 5.23 (AC 2, D5): what the view reads for a placed building's drop (PlaceFxView). */
@@ -25,8 +26,6 @@ const OUTLINE = 0x1a1008;
 const OUTLINE_M = 0.06;
 /** Story 4.9: barricade height (m), for its cast shadow (Dead City look). Story 4.11: a tall palisade (B6). */
 const BARRICADE_HEIGHT_M = 1.6;
-/** Story 5.9 review M1: drawn as a plank box (no art frame: turrets), so its wear is in the shadow layer. */
-const isBoxType = (type: string): boolean => buildingFrame(type) === null;
 /** Story 5.9: floor art (traps, mines) sits just under the walls' shadows and every body. */
 const FLOOR_DEPTH = 2.95;
 /** Story 5.9 (F4): the mine's trigger and blast rings in the placement preview. */
@@ -113,6 +112,11 @@ export class BuildingView {
   private readonly ghostRot = { minX: 0, minY: 0, maxX: 0, maxY: 0, rot: 0 };
   private readonly bars: Phaser.GameObjects.Graphics;
   private readonly preview: Phaser.GameObjects.Graphics;
+  private balance: Readonly<Balance> | null = null;
+  /** Story 14.6: `TurretView` draws the turrets whole, shadow and damage too; here only their health bar. */
+  private readonly isTurret = (type: string): boolean => this.balance !== null && turretStats(this.balance, type) !== undefined;
+  /** Story 5.9 review M1: drawn as a plank box (a type with no art), so its wear is in the shadow layer. */
+  private readonly isBoxType = (type: string): boolean => buildingFrame(type) === null && !this.isTurret(type);
   private shownVersion = -1;
   /** Story 5.9 (AC 16): per-building damage stage / bar step, not raw HP (a worn trap must not redraw every tick). */
   private shownDrawKey = -1;
@@ -316,7 +320,8 @@ export class BuildingView {
     const list = world.buildings.list;
     const key = buildingDrawKey(list);
     // Review M1: a re-lay only when the list changed or a plank-box building's (turret's) bar step did.
-    const boxKey = boxDrawKey(list, isBoxType);
+    this.balance = world.balance;
+    const boxKey = boxDrawKey(list, this.isBoxType);
     const relayout = world.buildings.version !== this.shownVersion || boxKey !== this.shownBoxKey;
     if (!relayout && key === this.shownDrawKey) return;
     this.shownVersion = world.buildings.version;
@@ -335,6 +340,7 @@ export class BuildingView {
       // Story 5.9: by kind (walls tall, a trap a few centimetres, a mine none).
       for (let i = 0; i < list.length; i++) {
         const b = list[i] as Building;
+        if (this.isTurret(b.type)) continue; // its picture carries its own shadow
         const hM = buildingShadowHeightM(buildingStats(world.balance, b.type), BARRICADE_HEIGHT_M);
         // Story 4.12: the B6 palisade's tall shadow falls from its plank row (the struts behind are low).
         // Photoreal group 3: a standing barricade's picture carries its own shadow, cast from its outline
@@ -347,6 +353,7 @@ export class BuildingView {
       const w = b.maxX - b.minX;
       const h = b.maxY - b.minY;
       const frac = barFraction(b);
+      const turret = this.isTurret(b.type);
       const art = buildingFrame(b.type, b.trapState); // Story 5.14: a bear trap's closed frame (state changes bump version)
       if (art && used < this.sprites.length) {
         // Story 4.11: the B6 palisade, turned with the placement; damage = darker tint + cracks.
@@ -390,7 +397,7 @@ export class BuildingView {
         img.setTint(barricadeTint(frac));
         // top-down cracks don't fit a standing picture: its wear is the darker tint (and the bar)
         if (frac < 1 && b.solid && !standing) drawCracks(cracks, b, damageStage(frac) * CRACKS_PER_STAGE);
-      } else if (relayout) {
+      } else if (relayout && !turret) {
         g.fillStyle(darken(WOOD, (1 - frac) * DAMAGE_DARKEN), 1).fillRect(b.minX, b.minY, w, h);
         g.lineStyle(OUTLINE_M / 2, PLANK_LINE, 1);
         if (w >= h) for (let x = b.minX + PLANK_M; x < b.maxX - 1e-6; x += PLANK_M) g.lineBetween(x, b.minY, x, b.maxY);
@@ -401,7 +408,13 @@ export class BuildingView {
       }
       if (frac < 1 && b.maxHp > 1) {
         const color = frac > 0.6 ? BAR_HIGH : frac > 0.3 ? BAR_MID : BAR_LOW;
-        if (w >= h) {
+        if (turret) { // Story 14.6 (H1): above it, clear of the barrel at every angle
+          const bar = TURRET.bar;
+          const bx = (b.minX + b.maxX - bar.w) / 2;
+          const by = (b.minY + b.maxY - bar.h) / 2 + bar.y;
+          bars.fillStyle(BAR_BG, 0.85).fillRect(bx, by, bar.w, bar.h);
+          bars.fillStyle(color, 1).fillRect(bx + 0.02, by + 0.02, (bar.w - 0.04) * frac, bar.h - 0.04);
+        } else if (w >= h) {
           const bw = w - 2 * BAR_INSET_M;
           const bx = b.minX + BAR_INSET_M;
           const by = (b.minY + b.maxY - BAR_H_M) / 2;

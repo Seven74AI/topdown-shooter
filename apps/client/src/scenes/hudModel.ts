@@ -189,6 +189,8 @@ export interface HudModel {
   /** Story 5.9: the Upgrade button (my upgradable building in the open panel), its label and refusal text; its tap. */
   upgradeShown: boolean;
   upgradeLabel: string;
+  /** Story 14.6: the upgrade makes a turret smart (its own icon). */
+  upgradeSmart: boolean;
   upgradeReason: string;
   upgradePressed: boolean;
   /** Story 5.20: the Sell / Take back button (my building in the open panel), its label and refusal text; its tap. */
@@ -441,6 +443,7 @@ export const createHudModel = (): HudModel => ({
   repairClosePressed: false,
   upgradeShown: false,
   upgradeLabel: "",
+  upgradeSmart: false,
   upgradeReason: "",
   upgradePressed: false,
   sellShown: false,

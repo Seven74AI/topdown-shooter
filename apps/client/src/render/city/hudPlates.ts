@@ -1,6 +1,7 @@
 import type * as Phaser from "phaser";
 import { addGeneratedTexture } from "./canvasTexture";
 import { ICON_H, ICON_W, WEAPON_ART, WEAPON_ICON_ART, WEAPON_TIER_ICON, WEAPON_TOP_TIER_ICON, paintWeaponIcon, weaponIconKey } from "./weaponArt";
+import { upgradeIcon } from "./turretIcons";
 
 /**
  * Story 9.7a: the in-play HUD's H1 "Lumen field plates" (designer pick 2026-11-29, `docs/art/photoreal-decisions.md`
@@ -175,6 +176,8 @@ export const DISC_UNDO = "disc_undo";
 export const ICON_BOX_CSS_PX = 28;
 export const ICON_MOVE = "ic_move";
 export const ICON_UPGRADE = "ic_upgrade";
+/** Story 14.6 (I2): on a turret, what the upgrade gives: the dish, with the arrows. */
+export const ICON_UPGRADE_SMART = "ic_upgradesmart";
 export const ICON_REPAIR = "ic_repair";
 export const ICON_SELL = "ic_sell";
 export const ICON_CLOSE = "ic_close";
@@ -452,6 +455,7 @@ const FIXED: readonly FixedKind[] = [
       [ICON_MORE, "more", H1.white],
     ] as const
   ).map(([id, kind, c]) => ({ id, w: 28, h: 28, pad: 0, draw: (g: CanvasRenderingContext2D) => glyph(g, kind, 14, 14, c) })),
+  { id: ICON_UPGRADE_SMART, w: 28, h: 28, pad: 0, draw: (g) => upgradeIcon(g, 28) },
 ];
 /** Display size (CSS px) of a fixed frame's pad round its button rect. */
 export const FIXED_FRAME_PAD = FIXED_PAD;
