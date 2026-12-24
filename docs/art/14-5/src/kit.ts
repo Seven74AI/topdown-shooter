@@ -69,6 +69,23 @@ export const at = (x: number, y: number, a: number, s: Shape): Shape => (g) => {
   g.restore();
 };
 
+export const row = (n: number, f: (i: number) => Shape): Shape => all(...Array.from({ length: n }, (_, i) => f(i)));
+export const strokes = (w: number, ...s: readonly (readonly [number, number, number, number])[]): Shape => (g) => {
+  g.lineWidth = w;
+  g.beginPath();
+  for (const [a, b, c, d] of s) {
+    g.moveTo(a, b);
+    g.lineTo(c, d);
+  }
+  g.stroke();
+};
+export const outline = (x: number, y: number, w: number, h: number, r: number, lw: number): Shape => (g) => {
+  g.lineWidth = lw;
+  g.beginPath();
+  g.roundRect(x - w / 2, y - h / 2, w, h, r);
+  g.stroke();
+};
+
 export type Mat = "paint" | "steel" | "cloth" | "rubber" | "wood" | "glass" | "paper" | "brass" | "sack";
 /** gloss, and the brightness texture of each material (X, Y metres; large marks: nothing under ~1 px in play). */
 const GLOSS: Record<Mat, number> = { paint: 0.4, steel: 0.7, cloth: 0.06, rubber: 0.18, wood: 0.08, glass: 1, paper: 0.1, brass: 0.9, sack: 0.04 };
@@ -104,6 +121,8 @@ export interface Group {
   /** Height of its top over what it stands on (m), and of its underside: the length and start of its shadow. */
   readonly z: number;
   readonly lift?: number;
+  /** Its shadow falls only inside this shape (a pit's rim shades the pit, not the road round it). */
+  readonly shadowIn?: Shape;
   readonly mud?: number;
   readonly seed: number;
 }
@@ -198,6 +217,10 @@ function groupShadow(g: G, d: Group, look: Look, RM: number): void {
     q.translate(LIGHT_DIR.x * L, LIGHT_DIR.y * L);
     d.parts.forEach((p) => p.shape(q));
     q.restore();
+  }
+  if (d.shadowIn) {
+    q.globalCompositeOperation = "destination-in";
+    d.shadowIn(q);
   }
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
