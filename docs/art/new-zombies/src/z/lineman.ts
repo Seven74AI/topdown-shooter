@@ -1,14 +1,14 @@
 /**
  * The Lineman. Driving idea: an electrician, electrocuted at work; the live cable is now part of the body.
- * Recognition comes first (designer: "we don't really understand what they are"): each look says "electricity" with one big thing seen from
- * above that everyone knows (orange rubber gloves and a hard hat, a cable for an arm, a power pole, the yellow lightning sign), and at most two more.
+ * Three people of the same trade. Always the same: hard hat, orange rubber gloves to the elbow, one tight bundle of cable sunk into the back
+ * that leaves as a tail with three bare ends. What changes is the person, and the way the bundle takes over the body.
  * The only light is the current at bare copper ends. One charge, one beat per step.
  */
 import { artKit, clothTex, glowDot, layer, make, outline, ramp, ring, TAU, type G, type Pt, type Sprite, type Zombie } from "../lib";
 import { drawFloodlightFL1, drawPropInFrame } from "../../../../../apps/client/src/render/city/propArt";
-import { clipTo, fold, hx, L2, leg, lerpRig, poly, ragged, sample, shape, soft, walkRig, claw, type ArmR, type Rig } from "./lineman-kit";
-import { arc, bareEnd, bridge, bundle, cabinet, crossarm, hardHat, insulator, lip, live, ORANGE, rubberGlove, sleeve, strand, trench, trunk } from "./lineman-parts";
-const { mulberry, E, strokeP, part, skinTex, lerp } = artKit;
+import { clipTo, fold, L2, leg, lerpRig, sample, shape, soft, walkRig, poly, type ArmR, type Rig } from "./lineman-kit";
+import { arc, bareEnd, bridge, bundle, fern, hardHat, lip, live, ORANGE, ponytail, rubberGlove, sleeve, strand, trench } from "./lineman-parts";
+const { mulberry, E, strokeP, part, lerp } = artKit;
 const A2 = Math.PI / 2;
 
 interface Look {
@@ -19,56 +19,41 @@ const LOOKS: readonly Look[] = [
   // LM-D lean, upright, dark blue overalls
   { skin: "#8b8471", cloth: "#3a4d70", stain: "18,18,20", trousers: "#33435f", boots: "#4a3626", hat: "#e9e5d8", dirt: "70,52,34", burn: [0.05, -0.05], w: 0.245, wb: 0.155, f: 0.1, b: -0.25, amp: 0.21, drag: 0.15, swing: 0.055, head: [0, 0.125],
     arms: [{ S: [0.185, 0.03], E: [0.285, 0.15], W: [0.225, 0.33], a: A2 + 0.2 }, { S: [-0.185, 0.02], E: [-0.265, 0.17], W: [-0.18, 0.35], a: A2 - 0.2 }] },
-  // LM-E heavy, bare-armed, pale work shirt
-  { skin: "#94836f", cloth: "#96907f", stain: "60,46,34", trousers: "#4d4a40", boots: "#37302a", hat: "#e9e5d8", dirt: "58,42,28", burn: [-0.055, -0.045], w: 0.285, wb: 0.2, f: 0.1, b: -0.25, amp: 0.18, drag: 0.1, swing: 0.04, head: [0.035, 0.125],
-    arms: [{ S: [0.22, 0.03], E: [0.32, 0.14], W: [0.275, 0.31], a: A2 + 0.2 }, { S: [-0.215, 0.03], E: [-0.36, 0.16], W: [-0.36, 0.5], a: A2 }] },
-  // LM-F old, bent low under the beam, brown canvas
-  { skin: "#857c6c", cloth: "#3f5548", stain: "40,26,16", trousers: "#3b4038", boots: "#3b2f25", hat: "#d9a92e", dirt: "64,48,30", burn: [0.075, -0.07], w: 0.265, wb: 0.185, f: 0.09, b: -0.23, amp: 0.16, drag: 0.55, swing: 0.03, head: [0, 0.175],
-    arms: [{ S: [0.2, 0.03], E: [0.27, 0.17], W: [0.18, 0.31], a: A2 + 0.3 }, { S: [-0.2, 0.03], E: [-0.265, 0.19], W: [-0.2, 0.36], a: A2 - 0.1 }] },
-  // LM-G small, grey-green overalls, the box is as wide as the back
-  { skin: "#90897a", cloth: "#5d6152", stain: "30,26,18", trousers: "#4e5145", boots: "#352e28", hat: "#e9e5d8", dirt: "70,56,38", burn: [-0.05, 0.04], w: 0.225, wb: 0.16, f: 0.1, b: -0.23, amp: 0.2, drag: 0.35, swing: 0.045, head: [0.0, 0.16],
-    arms: [{ S: [0.17, 0.03], E: [0.275, 0.13], W: [0.25, 0.31], a: A2 + 0.1 }, { S: [-0.17, 0.03], E: [-0.255, 0.17], W: [-0.17, 0.34], a: A2 - 0.25 }] },
+  // LM-H big and heavy, charcoal work jacket, yellow hat
+  { skin: "#8f7d69", cloth: "#63676b", stain: "20,18,16", trousers: "#3d3a35", boots: "#3b2c20", hat: "#d9a92e", dirt: "64,44,24", burn: [-0.076, -0.055], w: 0.315, wb: 0.225, f: 0.105, b: -0.28, amp: 0.17, drag: 0.1, swing: 0.035, head: [0, 0.14],
+    arms: [{ S: [0.245, 0.03], E: [0.375, 0.15], W: [0.315, 0.35], a: A2 + 0.22 }, { S: [-0.245, 0.03], E: [-0.365, 0.17], W: [-0.29, 0.37], a: A2 - 0.24 }] },
+  // LM-I small and thin, olive-brown overalls over a pale T-shirt
+  { skin: "#a08d78", cloth: "#bdb7a4", stain: "70,56,40", trousers: "#756a3c", boots: "#43352a", hat: "#e9e5d8", dirt: "70,52,34", burn: [0.034, -0.1], w: 0.205, wb: 0.135, f: 0.085, b: -0.275, amp: 0.22, drag: 0.3, swing: 0.06, head: [0.008, 0.15],
+    arms: [{ S: [0.155, 0.03], E: [0.29, 0.115], W: [0.25, 0.295], a: A2 + 0.1 }, { S: [-0.155, 0.03], E: [-0.278, 0.14], W: [-0.185, 0.31], a: A2 - 0.25 }] },
 ];
-/** The cable arm's line, shoulder to wrist end, for each moment (LM-E). */
-const TR = {
-  walk: [[-0.19, 0.02], [-0.335, 0.11], [-0.41, 0.3], [-0.36, 0.52]],
-  drain: [[-0.19, 0.02], [-0.33, 0.14], [-0.4, 0.35], [-0.34, 0.56]],
-  wind: [[-0.19, 0.01], [-0.37, 0.02], [-0.53, 0.12], [-0.6, 0.3]],
-  hit: [[-0.18, 0.03], [-0.27, 0.2], [-0.27, 0.42], [-0.17, 0.58]],
-  dead: [[-0.2, 0.1], [-0.35, 0.16], [-0.47, 0.29], [-0.46, 0.46]],
-} as const satisfies Record<string, readonly Pt[]>;
-const trMix = (a: readonly Pt[], b: readonly Pt[], t: number): Pt[] => a.map((p, i) => L2(p, b[i] as Pt, t));
-
 const fallen = (V: Look, look: number): Rig => {
   const m = look === 1 ? -1 : 1;
-  const flat = look === 2; // the beam holds the shoulders level
   return {
-    w: V.w, wb: V.wb * 1.05, f: 0.18, b: -0.25, rot: flat ? 0.12 : m * 0.16, x: 0, y: 0.03, head: [m * 0.035, look === 2 ? 0.28 : 0.255], tilt: m * 0.6,
+    w: V.w, wb: V.wb * 1.05, f: 0.18, b: -0.25, rot: m * (look === 2 ? 0.26 : 0.16), x: 0, y: 0.03, head: [m * 0.035, look === 2 ? 0.235 : 0.255], tilt: m * 0.6,
     arms: [{ S: [V.w - 0.06, 0.11], E: [V.w + 0.12, 0.17], W: [V.w + 0.12, 0.35], a: A2 + 0.2 }, { S: [-V.w + 0.06, 0.1], E: [-V.w - 0.12, 0.02], W: [-V.w - 0.15, -0.15], a: -A2 - 0.25 }],
     legs: [{ H: [0.085, -0.2], K: [0.16 + (m > 0 ? 0.08 : 0), -0.4], F: [m > 0 ? 0.08 : 0.19, -0.55], a: Math.PI + (m > 0 ? 1.0 : -0.15) }, { H: [-0.085, -0.2], K: [-0.16 - (m < 0 ? 0.08 : 0), -0.4], F: [m < 0 ? -0.08 : -0.19, -0.55], a: Math.PI + (m < 0 ? -1.0 : 0.15) }],
   };
 };
 
 /** `v(s)`: the charge at place s (0 near the body – 1 the far end). `up` 0–1: feeding, the loose ends lift. `e` 0–1: fallen. */
-interface Now { rig: Rig; tr: Pt[]; v: (s: number) => number; sway: number; up: number; e: number }
+interface Now { rig: Rig; v: (s: number) => number; sway: number; up: number; e: number }
 function now(V: Look, look: number, pose: string, k: number): Now {
   const base = { w: V.w, wb: V.wb, f: V.f, b: V.b, amp: V.amp, drag: V.drag, arms: V.arms, swing: V.swing, head: V.head };
   if (pose === "death") {
     const t = k * 2, e = ramp(t, 0, 0.6);
     // the charge runs out: the ends go dark one after the other, the last one at 2 s
-    return { rig: lerpRig(walkRig(0.25, base), fallen(V, look), e), tr: trMix(TR.drain, TR.dead, e), sway: 0.4 * (1 - e), up: 1 - e, e, v: (s) => (t < 0.3 ? 1 : t < 0.6 + 1.35 * s ? 0.8 : 0) };
+    return { rig: lerpRig(walkRig(0.25, base), fallen(V, look), e), sway: 0.4 * (1 - e), up: 1 - e, e, v: (s) => (t < 0.3 ? 1 : t < 0.6 + 1.35 * s ? 0.8 : 0) };
   }
   if (pose === "strike") {
     const wd = ramp(k, 0, 0.28), ht = ramp(k, 0.3, 0.68);
     const g = walkRig(0.12, base);
     const both: [ArmR, ArmR] = [{ S: [V.w - 0.07, 0.05], E: [0.21, 0.24], W: [0.11, 0.4], a: A2 + 0.15 }, { S: [-V.w + 0.07, 0.05], E: [-0.21, 0.24], W: [-0.11, 0.39], a: A2 - 0.15 }];
     const back: [ArmR, ArmR] = [{ ...g.arms[0], E: [g.arms[0].E[0] + 0.03, g.arms[0].E[1] - 0.05], W: [g.arms[0].W[0] + 0.06, g.arms[0].W[1] - 0.08] }, { ...g.arms[1], E: [g.arms[1].E[0] - 0.03, g.arms[1].E[1] - 0.05], W: [g.arms[1].W[0] - 0.06, g.arms[1].W[1] - 0.08] }];
-    // LM-E swings the cable arm, LM-F swings the end of the beam: both turn the whole body. D and G grab with both hands
-    const turn = look === 1 ? [0.38, -0.3] : look === 2 ? [-0.45, 0.95] : [0, 0];
-    const wind: Rig = { ...g, rot: turn[0] as number, y: -0.02, arms: look === 2 ? g.arms : back };
-    const hit: Rig = { ...g, rot: turn[1] as number, y: 0.05, arms: look === 1 ? [{ S: g.arms[0].S, E: [0.33, 0.08], W: [0.33, 0.22], a: A2 }, g.arms[1]] : look === 2 ? g.arms : both, tilt: 0 };
+    // both hands close on you
+    const wind: Rig = { ...g, rot: 0, y: -0.02, arms: back };
+    const hit: Rig = { ...g, rot: 0, y: 0.05, arms: both, tilt: 0 };
     const rig = ht > 0 ? lerpRig(wind, hit, ht) : lerpRig(g, wind, wd);
-    return { rig, tr: ht > 0 ? trMix(TR.wind, TR.hit, ht) : trMix(TR.walk, TR.wind, wd), sway: 0.3 - ht * 0.8, up: look === 2 ? 0 : ht, e: 0, v: () => (ht > 0 ? 0.4 + 0.6 * ht : 0.4 * (1 - wd)) };
+    return { rig, sway: 0.3 - ht * 0.8, up: ht, e: 0, v: () => (ht > 0 ? 0.4 + 0.6 * ht : 0.4 * (1 - wd)) };
   }
   const drain = pose === "drain", d = drain ? 1 : 0;
   const s = Math.sin(k * TAU);
@@ -76,8 +61,7 @@ function now(V: Look, look: number, pose: string, k: number): Now {
   g.arms = [{ ...g.arms[0], E: [g.arms[0].E[0] + 0.03 * d, g.arms[0].E[1]], W: [g.arms[0].W[0] + 0.06 * d, g.arms[0].W[1] + 0.01 * d], a: g.arms[0].a - 0.2 * d }, { ...g.arms[1], E: [g.arms[1].E[0] - 0.03 * d, g.arms[1].E[1]], W: [g.arms[1].W[0] - 0.06 * d, g.arms[1].W[1] + 0.01 * d], a: g.arms[1].a + 0.2 * d }];
   // one charge runs from the body to the loose ends with every step
   const beat = (q: number): number => { const x = Math.cos((k * 2 - q + 0.5) * TAU); return x > 0 ? x : 0; };
-  const tr = trMix(TR.walk, TR.drain, d).map((p, i): Pt => [p[0], p[1] + (s * 0.035 * i) / 3]);
-  return { rig: g, tr, sway: s, up: d, e: 0, v: (q) => (drain ? 0.75 + 0.25 * beat(q) : 0.25 + 0.75 * beat(q)) };
+  return { rig: g, sway: s, up: d, e: 0, v: (q) => (drain ? 0.75 + 0.25 * beat(q) : 0.25 + 0.75 * beat(q)) };
 }
 
 /** Back and shoulders: neck slope, round shoulders, ribs narrowing to the waist, a loose hem. */
@@ -127,31 +111,32 @@ function draw(c: G, look: number, pose: string, k: number): void {
   const ends: { p: Pt; a: number; s: number; k: number }[] = [];
   const sway = (t: number): number => -n.sway * 0.04 * t; // what hangs lags behind the step
   const end = (c: G, p: readonly Pt[], w: number, s: number, sd: number, kk = 1): void => { const t = bareEnd(c, p, w, sd, kk); const q = p[p.length - 4] as Pt; ends.push({ p: t, a: Math.atan2(t[1] - q[1], t[0] - q[0]), s, k: kk }); };
-  layer(c, "legs", (c) => { for (const i of [1, 0] as const) leg(c, g.legs[i], V.trousers, V.boots, seed + 60 + i, [0.112, 0.132, 0.125, 0.108][look] as number); });
+  layer(c, "legs", (c) => { for (const i of [1, 0] as const) leg(c, g.legs[i], V.trousers, V.boots, seed + 60 + i, [0.112, 0.138, 0.098][look] as number); });
   c.save();
   c.translate(g.x, g.y); c.rotate(g.rot);
   const cy = (g.f + g.b) / 2;
 
   // ───── what hangs from the body ─────
-  const spineLine: Pt[] = sample([[0.165, g.f + 0.02], [0.135, g.f - 0.045], [0.03, cy - 0.005], [-0.075, g.b + 0.07], [-0.135, g.b - 0.012]]);
-  if (look === 0) layer(c, "cable, trailing", (c) => {
-    const q: Pt = [-0.165 + sway(0.6), g.b - 0.18];
+  // where the bundle lies: LM-D shoulder to hip; LM-I the other shoulder to the other hip, then once round the waist
+  const spineLine: Pt[] = sample(look === 2 ? [[-0.142, g.f + 0.02], [-0.13, g.f - 0.05], [-0.07, cy - 0.005], [0.02, g.b + 0.115], [0.095, g.b + 0.06]] : [[0.165, g.f + 0.02], [0.135, g.f - 0.045], [0.03, cy - 0.005], [-0.075, g.b + 0.07], [-0.135, g.b - 0.012]]);
+  const belt: Pt[] = sample([[-g.wb * 0.97, g.b + 0.062], [-g.wb * 0.6, g.b + 0.034], [g.wb * 0.3, g.b + 0.02], [g.wb * 0.97, g.b + 0.034]]);
+  // LM-H: three strands over each shoulder; they meet and lie side by side down the spine
+  const yoke = (m: number, j: number, tail = false): Pt[] => { const x = m * (j + 0.5) * 0.0336; return sample([[m * (0.168 + j * 0.0336), g.f + 0.02], [m * (0.16 + j * 0.0336), g.f - 0.075], [x + m * 0.03, cy + 0.0], [x, cy - 0.075], [x, g.b - 0.012], ...(tail ? [[x * 0.82 + sway(0.25), g.b - 0.09], [0.01 + x * 0.5 + sway(0.6), g.b - 0.175]] as Pt[] : [])]); };
+  const T = look === 0
+    ? { run: [[-0.105, g.b + 0.035], [-0.15, g.b - 0.04]], q: [-0.165, g.b - 0.18], n: 4, d: [[-0.13, -0.2, -0.08], [-0.015, -0.25, -0.015], [0.09, -0.21, 0.07]] }
+    : look === 1
+      ? { run: [[0, g.b + 0.035], [0, g.b - 0.05]], q: [0.012, g.b - 0.18], n: 0, d: [[-0.125, -0.19, -0.07], [-0.01, -0.235, -0.01], [0.115, -0.2, 0.07]] }
+      : { run: [[0.06, g.b + 0.05], [0.13, g.b + 0.005]], q: [0.215, g.b - 0.13], n: 3, d: [[-0.01, -0.235, -0.06], [0.1, -0.2, 0.01], [0.17, -0.1, 0.05]] };
+  layer(c, "cable, trailing", (c) => {
+    const q: Pt = [(T.q[0] as number) + sway(0.6), T.q[1] as number];
     const u = n.up;
-    const run = sample([[-0.105, g.b + 0.035], [-0.15, g.b - 0.04], q]);
-    ([[-0.13 - 0.08 * u, -0.2 + 0.05 * u], [-0.015 - 0.015 * u, -0.25 + 0.02 * u], [0.09 + 0.07 * u, -0.21 + 0.05 * u]] as const).forEach(([dx, dy], i) => {
+    const run = sample([...(T.run as unknown as Pt[]), q]);
+    (T.d as unknown as [number, number, number][]).forEach(([x, y, o], i) => {
+      const dx = x + o * u, dy = y + [0.05, 0.02, 0.05][i]! * u;
       const p = sample([run[8] as Pt, q, [q[0] + dx * 0.4 + sway(0.8), q[1] + dy * 0.55], [q[0] + dx + sway(1.5), q[1] + dy]]);
       strand(c, p, 0.03); end(c, p, 0.03, [0.55, 0.95, 0.75][i] as number, seed + i);
     });
-    bundle(c, run, 4, 0.03, (t) => 1 - 0.35 * t);
-  });
-  if (look === 2) layer(c, "cable, trailing", (c) => {
-    // the snapped lines: straight down from the beam, then dragged along the road
-    const y = g.f - 0.035;
-    ([[0.67, 0.42, 0.95], [0.42, 0.31, 0.6], [-0.67, 0.3, 0.8], [-0.42, 0.43, 0.7]] as const).forEach(([x, l, s], i) => {
-      const o = x > 0 ? 1 : -1;
-      const p = sample([[x, y], [x + o * 0.004, y - l * 0.4], [x + sway(0.5) + o * 0.03 * n.up, y - l * 0.75], [x + sway(1) + o * 0.075 * n.up, y - l]]);
-      strand(c, p, 0.026); end(c, p, 0.026, s, seed + i);
-    });
+    if (look !== 1) bundle(c, run, T.n, 0.03, (t) => 1 - 0.35 * t);
   });
 
   // ───── arms ─────
@@ -159,32 +144,14 @@ function draw(c: G, look: number, pose: string, k: number): void {
     for (const i of [1, 0] as const) {
       const a = g.arms[i], m = i ? -1 : 1;
       if (look === 0) { sleeve(c, a, 1, [0.13, 0.116, 0.1], V.cloth, V.skin, V.stain, seed + i, m); rubberGlove(c, a, seed + 20 + i, m, 0.08); }
-      else if (look === 1) { if (i) continue; sleeve(c, a, 0.36, [0.15, 0.138, 0.13], V.cloth, V.skin, V.stain, seed + i, m); rubberGlove(c, a, seed + 20, m, 0.1, 1.04); }
+      else if (look === 1) { sleeve(c, a, 1, [0.168, 0.15, 0.128], V.cloth, V.skin, V.stain, seed + i, m); rubberGlove(c, a, seed + 20 + i, m, 0.1, 1.16); }
       else {
-        sleeve(c, a, look === 2 ? 0.86 : 0.6, look === 2 ? [0.135, 0.125, 0.116] : [0.122, 0.112, 0.106], V.cloth, V.skin, V.stain, seed + i, m);
-        claw(c, [a.W[0] + Math.cos(a.a) * 0.028, a.W[1] + Math.sin(a.a) * 0.028], a.a, look === 2 ? 0.05 : 0.043, i ? hx(V.skin, -0.25) : V.skin, seed + 20 + i, m, 0.55, 0.45);
+        sleeve(c, a, 0.18, [0.118, 0.12, 0.112], V.cloth, V.skin, V.stain, seed + i, m);
+        fern(c, L2(a.S, a.E, 0.95), Math.atan2(a.S[1] - a.E[1], a.S[0] - a.E[0]), 0.1, seed + 40 + i);
+        rubberGlove(c, a, seed + 20 + i, m, 0.2, 0.92);
       }
     }
   });
-  if (look === 1) layer(c, "cable arm", (c) => {
-    const p = sample(n.tr);
-    const e = p[p.length - 1] as Pt, q = p[p.length - 7] as Pt, a = Math.atan2(e[1] - q[1], e[0] - q[0]);
-    const sp = 1 + 0.35 * n.up;
-    ([[-0.62, 0.15], [-0.2, 0.2], [0.2, 0.19], [0.62, 0.14]] as const).forEach(([d, l], i) => {
-      const o = (i - 1.5) * 0.02, s0: Pt = [e[0] - Math.sin(a) * o - Math.cos(a) * 0.05, e[1] + Math.cos(a) * o - Math.sin(a) * 0.05];
-      const f = sample([s0, [e[0] - Math.sin(a) * o * 1.6 + Math.cos(a) * 0.02, e[1] + Math.cos(a) * o * 1.6 + Math.sin(a) * 0.02], [e[0] + Math.cos(a + d * sp) * l * 0.62, e[1] + Math.sin(a + d * sp) * l * 0.62], [e[0] + Math.cos(a + d * sp * 0.75) * l, e[1] + Math.sin(a + d * sp * 0.75) * l]]);
-      strand(c, f, 0.03); end(c, f, 0.03, [0.6, 0.95, 0.75, 0.85][i] as number, seed + i, 0.9);
-    });
-    trunk(c, p, 0.142, 0.078, 0.4);
-    // what is left of the other glove: a torn orange cuff round the place where the arm was
-    const m = p[13] as Pt, m0 = p[9] as Pt, d = Math.atan2(m[1] - m0[1], m[0] - m0[0]);
-    c.save(); c.translate(m[0], m[1]); c.rotate(d);
-    const cuff = shape([[-0.05, -0.082], [0.03, -0.09], [0.062, -0.07], [0.036, -0.045], [0.07, -0.015], [0.04, 0.012], [0.075, 0.05], [0.035, 0.088], [-0.05, 0.082], [-0.042, 0]]);
-    part(c, cuff, { base: ORANGE, lit: "top", box: [-0.05, -0.09, 0.075, 0.09], hi: 0.3, lo: 0.4, rim: 0.36, tex: clothTex(seed, "60,20,8"), line: 1.4 });
-    clipTo(c, cuff, () => soft(c, 0.06, 0, 0.06, "20,11,7", 0.8));
-    c.restore();
-  });
-
   // ───── body ─────
   layer(c, "body", (c) => {
     hips(c, V, g, seed + 2);
@@ -192,14 +159,17 @@ function draw(c: G, look: number, pose: string, k: number): void {
       const { w, f, b } = g;
       if (look === 0) { trench(c, spineLine, 0.12); for (const m of [1]) strokeP(c, (q) => { q.moveTo(-m * 0.11, f + 0.03); q.quadraticCurveTo(-m * 0.12, f - 0.08, -m * 0.15, b); }, "rgba(0,0,0,0.25)", 0.007); }
       if (look === 1) {
-        // the shirt is burned off that shoulder: raw skin, the roots of the cable run under it to the spine
-        const hole = ragged(18, seed + 4, (t, j) => { const a = t * TAU; return [-0.205 + Math.cos(a) * (0.165 + j * 0.018), f - 0.075 + Math.sin(a) * (0.125 + j * 0.016)]; });
-        strokeP(c, poly(hole, true), "rgba(20,11,7,0.6)", 0.05);
-        part(c, poly(hole, true), { base: hx(V.skin, -0.12), lit: "radial", box: [-0.37, f - 0.2, -0.04, f + 0.05], hi: 0.22, lo: 0.4, rim: 0, inner: 0.4, tex: skinTex(seed, 1), line: 1.2 });
-        clipTo(c, poly(hole, true), () => { soft(c, -0.25, f - 0.05, 0.13, "80,24,18", 0.55); for (const [x, y, k] of [[-0.075, f - 0.02, 0.026], [-0.05, f - 0.1, 0.02], [-0.155, f - 0.18, 0.017]] as const) { const q = sample([[-0.25, f - 0.055], [lerp(-0.25, x, 0.45), lerp(f - 0.055, y, 0.3)], [x, y]]); strokeP(c, poly(q), "rgba(40,14,10,0.35)", k * 1.7); strokeP(c, poly(q), "rgba(30,22,20,0.55)", k * 0.7); } });
+        // a jacket: the seam across the shoulders, then the burned Y
+        strokeP(c, (q) => { q.moveTo(-w, f - 0.12); q.quadraticCurveTo(0, f - 0.15, w, f - 0.12); }, "rgba(0,0,0,0.3)", 0.008);
+        for (const m of [1, -1]) trench(c, yoke(m, 1), 0.085);
+        trench(c, [[0, cy - 0.09], [0, b - 0.02]], 0.17);
       }
-      if (look === 2) { soft(c, 0, f - 0.05, 0.2, "0,0,0", 0.35, 0.5); strokeP(c, (q) => { q.moveTo(-w, f - 0.17); q.quadraticCurveTo(0, f - 0.14, w, f - 0.17); }, "rgba(20,12,6,0.4)", 0.008); }
-      if (look === 3) soft(c, 0, cy, 0.24, "0,0,0", 0.5, 1.1);
+      if (look === 2) {
+        // the overalls: a back panel with two wide straps over the T-shirt
+        const o = { base: V.trousers, lit: "radial" as const, box: [-w, b, w, f] as [number, number, number, number], hi: 0.26, lo: 0.4, rim: 0.3, tex: clothTex(seed + 3, V.stain), line: 1.2 };
+        part(c, shape([[-w, b + 0.12], [-0.095, b + 0.16], [-0.088, f + 0.04], [-0.04, f + 0.04], [-0.05, b + 0.145], [0.07, b + 0.145], [0.085, f + 0.04], [0.13, f + 0.04], [0.118, b + 0.15], [w, b + 0.12], [w, b - 0.03], [-w, b - 0.03]]), o);
+        trench(c, spineLine, 0.075); trench(c, belt, 0.07);
+      }
     });
   });
 
@@ -211,54 +181,27 @@ function draw(c: G, look: number, pose: string, k: number): void {
       bridge(c, spineLine[29] as Pt, 2.35, 0.17, 0.03, "#877463", seed + 8);
     });
   }
-  if (look === 1) layer(c, "skin over the cable", (c) => {
-    // the shoulder closed round the trunk like a collar
-    const q = shape([[-0.2, g.f + 0.012], [-0.262, g.f - 0.005], [-0.292, g.f - 0.06], [-0.268, g.f - 0.13], [-0.215, g.f - 0.155], [-0.222, g.f - 0.12], [-0.206, g.f - 0.085], [-0.222, g.f - 0.05], [-0.196, g.f - 0.02]]);
-    part(c, q, { base: "#8a6d5b", lit: "radial", box: [-0.3, g.f - 0.16, -0.19, g.f], hi: 0.3, lo: 0.4, rim: 0.3, tex: skinTex(seed, 0.6), line: 1.1 });
-  });
-  if (look === 2) {
-    const y = g.f - 0.035;
-    layer(c, "crossarm", (c) => {
-      c.save(); c.translate(0, y);
-      crossarm(c, 0.75, 0.108, seed);
-      // the lines still run from the insulators, tight along the beam, to the shoulders
-      for (const m of [1, -1]) strand(c, [[m * 0.67, -0.03], [m * 0.16, -0.03]], 0.024);
-      for (const x of [0.67, 0.42, -0.42, -0.67]) insulator(c, x, 0.004, 0.068, x === -0.67);
-      c.restore();
+  if (look === 1) {
+    layer(c, "cable, in the back", (c) => { for (const j of [2, 1, 0]) for (const m of [1, -1]) strand(c, yoke(m, j, true), 0.03, j === 2 ? "#2c2f35" : undefined); });
+    layer(c, "skin over the cable", (c) => {
+      for (const m of [1, -1]) { lip(c, yoke(m, 2), m, 0.022, "#806c5a", seed + 6 + m, 0.12, 0.95); lip(c, yoke(m, 0), -m, 0.02, "#806c5a", seed + 9 + m, 0.1, 0.4); }
+      bridge(c, [0, g.b + 0.085], 0.06, 0.235, 0.031, "#8a7462", seed + 8);
     });
-    layer(c, "cable, in the back", (c) => {
-      // the lines lashed the beam to both shoulders: three tight turns each, burned in
-      for (const m of [1, -1]) { const l: Pt[] = sample([[m * 0.15, y + 0.066], [m * 0.158, y], [m * 0.17, y - 0.1]]); trench(c, l, 0.05); bundle(c, l, 3, 0.026); }
-    });
-    layer(c, "skin over the cable", (c) => { for (const m of [1, -1]) { lip(c, sample([[m * 0.118, y - 0.078], [m * 0.17, y - 0.108], [m * 0.222, y - 0.08]]), -m, 0.0, "#7f6e5e", seed + 5 + m); } });
   }
-  if (look === 3) {
-    layer(c, "cable, in the back", (c) => {
-      // three cables come out of the box, tight over the shoulders, into the arms
-      const go = (i: 0 | 1, x0: number, d: number, s: number): void => {
-        const a = g.arms[i], m = i ? -1 : 1;
-        const t = L2(a.E, a.W, 0.12);
-        strand(c, sample([[m * x0, cy + 0.1], [m * (x0 + 0.055), cy + 0.11 + d], [a.S[0] + m * (0.045 + d), a.S[1] + 0.03 - d], [t[0] + m * (0.01 + d), t[1] - d * 0.5]]), 0.032);
-        void s;
-      };
-      go(0, 0.13, 0.0, 0.5); go(1, 0.13, 0.018, 0.6); go(1, 0.13, -0.018, 0.7);
+  if (look === 2) {
+    layer(c, "cable, in the back", (c) => { bundle(c, spineLine, 3, 0.03); bundle(c, belt, 3, 0.03); });
+    layer(c, "skin over the cable", (c) => {
+      lip(c, spineLine, 1, 0.056, "#8f7a67", seed + 6, 0.16, 0.7); lip(c, spineLine, -1, 0.056, "#8f7a67", seed + 7, 0.2, 0.74);
+      bridge(c, spineLine[Math.round(spineLine.length * 0.52)] as Pt, 0.66, 0.13, 0.027, "#96806c", seed + 8);
     });
-    layer(c, "skin over the cable", (c) => { for (const i of [0, 1] as const) { const a = g.arms[i], t = L2(a.E, a.W, 0.14); bridge(c, t, Math.atan2(a.W[1] - a.E[1], a.W[0] - a.E[0]) + A2, 0.1, 0.034, hx(V.skin, -0.12), seed + 7 + i); } });
-    layer(c, "fuse box", (c) => {
-      c.save(); c.translate(0.0, cy - 0.045); c.rotate(-0.07);
-      soft(c, 0.01, -0.01, 0.26, "0,0,0", 0.4, 1);
-      cabinet(c, 0.34, 0.37, seed, 0.235);
-      c.restore();
-      const p = (x: number, y: number): Pt => [x * Math.cos(-0.07) - y * Math.sin(-0.07), cy - 0.045 + x * Math.sin(-0.07) + y * Math.cos(-0.07)];
-      ends.push({ p: p(-0.158, 0.1), a: Math.PI - 0.5, s: 0.55, k: 1 }, { p: p(-0.158, -0.11), a: Math.PI + 0.5, s: 0.95, k: 1 });
-    });
+    layer(c, "ponytail", (c) => ponytail(c, g.head, g.tilt + 0.3, n.sway * 0.02, seed + 9));
   }
 
-  layer(c, "hard hat", (c) => { const [x, y] = g.head; face(c, V, x, y, g.tilt, seed); hardHat(c, x, y, g.tilt, V.hat, V.dirt, seed + 30, V.burn, 0.98); });
+  layer(c, "hard hat", (c) => { const [x, y] = g.head; face(c, V, x, y, g.tilt, seed); hardHat(c, x, y, g.tilt, V.hat, V.dirt, seed + 30, V.burn, 0.98, look === 2 ? ORANGE : undefined); });
   layer(c, "sparks", (c) => {
     ends.forEach((e, i) => live(c, e.p, e.a, n.v(e.s), 400 + fr * 7 + i * 3, e.k));
-    // both hands close on you: one spark between them (D and G)
-    if (pose === "strike" && k > 0.6 && (look === 0 || look === 3)) { const h = (i: 0 | 1): Pt => { const q = g.arms[i]; return [q.W[0] + Math.cos(q.a) * 0.1, q.W[1] + Math.sin(q.a) * 0.1]; }; arc(c, h(0), h(1), 800 + fr, 0.013); }
+    // both hands close on you: one spark between them
+    if (pose === "strike" && k > 0.6) { const h = (i: 0 | 1): Pt => { const q = g.arms[i]; return [q.W[0] + Math.cos(q.a) * 0.1, q.W[1] + Math.sin(q.a) * 0.1]; }; arc(c, h(0), h(1), 800 + fr, 0.013); }
   });
   c.restore();
 }
@@ -334,33 +277,30 @@ const KILL = 3.6;
 export const zombie: Zombie = {
   id: "lineman", name: "Lineman",
   idea: "An electrician, electrocuted at work: the live cable is now part of the body, and it still wants power.",
-  sees: "A hard hat and something electric: orange rubber gloves and cables, a cable for an arm, a power pole, or the yellow lightning sign.",
+  sees: "A hard hat orange rubber gloves to the elbow, and a bundle of black cable sunk into the back, dragging three sparking ends.",
   does: "60 HP. Turrets and floodlights within 4 m switch off. They come back 2 s after it dies. Wave 7+, at most 2 alive.",
   radiusM: 0.35, extentM: 0.95,
   looks: [
     { code: "LM-D", name: "The electrician", note: "Lean, dark blue overalls, pale hard hat, orange rubber gloves to the elbow. One tight bundle of cable lies across the back, sunk into it, and drags behind with three bare ends." },
-    { code: "LM-E", name: "The cable arm", note: "Heavy, pale work shirt, hard hat, one orange glove. The other arm is gone: a thick twisted cable grows out of the shoulder and ends in four live copper fingers. A torn orange cuff shows an arm was there." },
-    { code: "LM-F", name: "The power pole", note: "Old and bent, dark green jacket, yellow hard hat. Came down with the pole: its wooden crossarm is lashed over the shoulders, with insulators on it and the snapped lines hanging from it." },
-    { code: "LM-G", name: "The fuse box", note: "Small, grey-green overalls, hard hat. An electrical cabinet torn off the wall is stuck on the back, with the big yellow lightning sign on its door. Three cables run from it into the arms." },
+    { code: "LM-H", name: "The foreman", note: "Big and heavy, charcoal work jacket, yellow hard hat, the same orange gloves. Cable comes over both shoulders and joins into one thick bundle down the spine: a Y. The tail drags straight behind." },
+    { code: "LM-I", name: "The apprentice", note: "Small and thin, white hard hat with an orange stripe, a short ponytail, olive-brown overalls over a pale T-shirt. Lightning scars on the bare arms. The bundle crosses the back, goes once round the waist and trails off to one side." },
   ],
   poses: [
     { id: "walk", label: "Walk", when: "Moving, nothing to switch off nearby. The bare ends spark in turn, with the steps.", frames: 10, loop: true },
     { id: "drain", label: "Feeding", when: "Moving with a turret or floodlight within 4 m: every bare end is live, the arms push out, the loose ends lift and spread.", frames: 10, loop: true },
-    { id: "strike", label: "Strike", when: "Hitting a player or a barricade: a pull back, then the hit. D and G grab with both hands, E swings the cable arm, F swings the end of the beam.", frames: 5 },
+    { id: "strike", label: "Strike", when: "Hitting a player or a barricade: a pull back, then both gloves close on them, with a spark between the hands.", frames: 5 },
     { id: "death", label: "Death", when: "Falls in 0.6 s, then the bare ends go dark one by one. The last goes out at 2 s: the machines come back at that moment.", frames: 10 },
   ],
   elements: {
     legs: "Work trousers and boots. Under everything.",
-    "cable, trailing": "LM-D: the end of the bundle, dragged along the road. LM-F: the snapped lines, hanging from the beam. Under the arms and the body, because they hang down.",
-    arms: "They reach for the next power source. The rubber gloves (D, E) protected the hands, so they are still whole and orange. Under the shoulders.",
-    "cable arm": "LM-E: the cable took the place of the arm. Twisted strands, thick at the shoulder, four bare copper ends like fingers. The orange cuff of the lost glove sits on it.",
-    body: "Overalls or a work jacket in a plain colour, so the one electric thing on it stands out. Scorched only where the cable touches it.",
-    "cable, in the back": "Tight, parallel strands. LM-D: from shoulder to hip, in a burned trench. LM-F: three turns that lash the beam to each shoulder. LM-G: from the box, over the shoulders, into the arms.",
-    "skin over the cable": "Skin that closed over the edges. It covers the cable, so you see that it can't come off.",
-    crossarm: "LM-F: the wooden arm of a power pole, 1.5 m wide, one end burned, with four insulators. Lies on the shoulders, behind the head.",
-    "fuse box": "LM-G: the cabinet lies on the back. The lightning sign faces up, so you always read it. Its door is broken open on one side: the sparks come from there.",
-    "hard hat": "Highest, because the body stoops. White (yellow on LM-F), with a peak and a middle ridge: it says \"worker\" at once. A black hole where the current went out.",
-    sparks: "The only light. Only at bare copper ends (LM-G: at the broken side of the door).",
+    "cable, trailing": "The end of the bundle, dragged along the road; it splits into three bare copper ends. Under the arms and the body, because it hangs down. LM-D: from the hip. LM-H: straight behind, thicker. LM-I: from the side, on a diagonal.",
+    arms: "They reach for the next power source. The rubber gloves protected the hands, so they are still whole and orange. LM-I: bare upper arms, with the lightning's scars. Under the shoulders.",
+    body: "Overalls or a work jacket in a plain colour, so the cable and the gloves stand out. Burned only where the cable lies.",
+    "cable, in the back": "Tight, parallel strands in a burned trench, never loose. LM-D: shoulder to hip. LM-H: a Y, over both shoulders and down the spine. LM-I: the other shoulder to the other hip, then once round the waist.",
+    "skin over the cable": "Skin that closed over the edges, and one band of scar right across. It covers the cable, so you see that it can't come off.",
+    ponytail: "LM-I: comes out from under the back of the hat, so it lies over the shirt and under the hat. Brown, short, off to one side: it is hair, not a cable.",
+    "hard hat": "Highest, because the body stoops. A peak and a middle ridge say \"worker\" at once. White (D), yellow (H), white with an orange stripe (I). A black hole near the edge (I: at the back, through the end of the stripe), where the current went out.",
+    sparks: "The only light. Only at the bare copper ends, and between the hands when it grabs you.",
   },
   actions: [
     {
@@ -412,23 +352,22 @@ export const zombie: Zombie = {
     },
     {
       id: "strike", name: "It reaches you", seconds: 2.2, view: [1.7, 0.95],
-      goal: "An ordinary zombie hit, but electric: the spark on you is the hit. Each look hits with what it has: both hands (D, G), the cable arm (E), the end of the beam (F).",
+      goal: "An ordinary zombie hit, but electric: the spark on you is the hit. All three grab with both gloves.",
       keys: [[0.2, "walks in"], [1.0, "pulls back"], [1.25, "hit, with a spark"], [1.9, "walks on"]],
-      parts: [["Arms, cable arm or beam", "Pulls back 0.2 s, then comes across at your chest."], ["Bare ends", "Go dim in the pull back; all light on the hit, together with the spark on you."], ["Legs", "Planted during the hit."]],
+      parts: [["Gloves", "Pull back 0.2 s, then close on your chest."], ["Bare ends", "Go dim in the pull back; all light on the hit, together with the spark on you."], ["Legs", "Planted during the hit."]],
       stage: (t) => { const x = -1.1 + Math.min(t, 0.85) * 1.3; return [{ frame: "ref:survivor", x: 0.86, y: 0, rot: Math.PI }, t > 0.85 && t < 1.6 ? { frame: "strike", x, y: 0, k: (t - 0.85) / 0.45 } : { frame: "walk", x, y: 0, k: walkK(Math.min(t, 0.85)) + Math.max(0, t - 1.6) }]; },
-      over(g, t, look) {
+      over(g, t) {
         const u = (t - 1.2) / 0.24; if (u < 0 || u > 1) return;
-        const p: Pt = ([[0.52, 0], [0.58, 0.02], [0.62, -0.38], [0.52, 0]] as const)[look] as Pt, q = Math.floor(t * 20);
+        const p: Pt = [0.52, 0], q = Math.floor(t * 20);
         glowDot(g, p[0], p[1], 0.32, "90,165,255", 0.55 * (1 - u));
         g.save(); g.globalAlpha = 1 - u * 0.5; for (let i = 0; i < 4; i++) { const w = i * 1.7 + q; arc(g, p, [p[0] + Math.cos(w) * 0.15, p[1] + Math.sin(w) * 0.15], 40 + q + i, 0.016); } g.restore();
       },
     },
   ],
   notes: [
-    "LM-F is 1.5 m wide but the body you hit stays 0.7 m wide (0.35 m radius): beside a wall or in a door the beam ends go into the wall. It needs a wide street, or a shorter beam.",
-    "LM-D and LM-E: the gloves are orange, close to player two's orange. The black cable, the hat and the sparks keep them apart, but look at it in play.",
-    "Three of them wear a white hard hat. White is also the colour of people and pick-ups; it is dirty and has a burn hole for that reason.",
-    "The yellow sign (LM-G) is a real warning colour, close to the amber of events you can use. It is a small picture on a body, not a glow.",
+    "The gloves are orange, close to player two's orange (and so is LM-I's hat stripe). The black cable and the sparks keep them apart, but look at it in play.",
+    "LM-H's yellow hat is close to the amber of events you can use, and other zombies wear hard hats too. The Y of cable and the gloves are what sets this one apart.",
+    "LM-D and LM-I wear a white hard hat. White is also the colour of people and pick-ups; it is dirty and has a burn hole for that reason.",
     "\"Feeding\" needs the game to tell the picture that a machine is in reach. Without that only the walk shows.",
     "The 2 s of the death light are the countdown: if the return time changes, the death has to change with it.",
   ],

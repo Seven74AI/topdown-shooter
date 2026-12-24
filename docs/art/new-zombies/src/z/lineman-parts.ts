@@ -1,7 +1,7 @@
-/** The Lineman's own drawing parts: tight cable bundles, bare copper ends, the hard hat, the rubber gloves, the warning sign, wood and porcelain. */
-import { artKit, clothTex, px, TAU, type G, type Pt } from "../lib";
+/** The Lineman's own drawing parts: tight cable bundles, bare copper ends, the hard hat, the rubber gloves, lightning scars, a ponytail. */
+import { artKit, clothTex, px, type G, type Pt } from "../lib";
 import { armPts, claw, clipTo, fold, hx, L2, limb, poly, shape, soft, type ArmR } from "./lineman-kit";
-const { mulberry, E, R, blobPath, fillP, strokeP, part, skinTex, drawLimb, lerp } = artKit;
+const { mulberry, E, R, blobPath, fillP, strokeP, part, skinTex, drawLimb } = artKit;
 
 export const RUBBER = "#33363d";
 const COPPER = "#ad6c42";
@@ -81,28 +81,8 @@ export function live(c: G, t: Pt, ang: number, v: number, seed: number, k = 1): 
   fillP(c, (q) => E(q, t[0], t[1], r * 0.5, r * 0.5), "#eaf7ff");
   if (v > 0.55) for (const m of [-1, 1]) { const a = ang + m * (0.5 + (seed % 3) * 0.2); arc(c, t, [t[0] + Math.cos(a) * 0.075 * k * v, t[1] + Math.sin(a) * 0.075 * k * v], seed + 5 + m); }
 }
-/** Strands twisted into one trunk, tapering. */
-export function trunk(c: G, p: readonly Pt[], w0: number, w1: number, seed: number, turns = 1.9, n = 6): void {
-  const W = (t: number): number => lerp(w0, w1, t);
-  const L = beside(p, (t) => W(t) / 2), Rr = beside(p, (t) => -W(t) / 2);
-  const out = poly([...L, ...Rr.slice().reverse()], true);
-  strokeP(c, out, "rgba(5,5,7,0.95)", 2.4 * px()); fillP(c, out, "#1d1e22");
-  const N = p.length - 1;
-  for (let i = 0; i < n; i++) {
-    const ph = (t: number): number => (i / n) * TAU + t * turns * TAU + seed;
-    const s = beside(p, (t) => Math.sin(ph(t)) * W(t) * 0.42);
-    let run: number[] = [];
-    const flush = (): void => {
-      if (run.length > 1) for (const pass of [0, 1, 2]) for (let j = 1; j < run.length; j++) { const u = run[j] as number, q = poly([s[u - 1] as Pt, s[u] as Pt]), w = W(u / N) * 0.27; if (pass === 0) strokeP(c, q, "rgba(5,5,7,0.95)", w + 2 * px()); else if (pass === 1) strokeP(c, q, i % 3 ? RUBBER : "#3d414a", w); else strokeP(c, q, "rgba(176,186,205,0.28)", w * 0.28); }
-      run = [];
-    };
-    for (let j = 0; j <= N; j++) { if (Math.cos(ph(j / N)) > -0.05) run.push(j); else flush(); }
-    flush();
-  }
-}
-
 /** The hard hat, seen from straight above: shell, front peak, raised centre ridge. `hurt` where the current left through it. */
-export function hardHat(c: G, x: number, y: number, tilt: number, col: string, dirt: string, seed: number, burn: Pt | null, s = 1): void {
+export function hardHat(c: G, x: number, y: number, tilt: number, col: string, dirt: string, seed: number, burn: Pt | null, s = 1, stripe?: string): void {
   c.save(); c.translate(x, y); c.rotate(tilt); c.scale(s, s);
   // the peak sticks out wide and flat in front; a narrow gutter runs round the rest
   const peak = shape([[0, 0.212], [0.05, 0.206], [0.09, 0.178], [0.112, 0.12], [0.118, 0.05], [0, 0.03], [-0.118, 0.05], [-0.112, 0.12], [-0.09, 0.178], [-0.05, 0.206]]);
@@ -111,6 +91,7 @@ export function hardHat(c: G, x: number, y: number, tilt: number, col: string, d
   part(c, dome, { base: col, lit: "radial", box: [-0.126, -0.154, 0.126, 0.142], hi: 0.45, lo: 0.34, rim: 0.45, line: 1.6 });
   clipTo(c, dome, () => {
     soft(c, -0.1, -0.02, 0.07, dirt, 0.35); soft(c, 0.04, -0.14, 0.09, dirt, 0.45);
+    if (stripe) { strokeP(c, (q) => { q.moveTo(0, -0.17); q.lineTo(0, 0.16); }, stripe, 0.062); soft(c, 0, 0.01, 0.06, "255,214,170", 0.14, 1.6); soft(c, 0, -0.14, 0.05, dirt, 0.5); }
     // one broad raised ridge down the middle: a soft shadow on each side, a clean light top
     for (const [x, w, k] of [[0.032, 0.018, "rgba(40,32,22,0.16)"], [0.027, 0.008, "rgba(40,32,22,0.3)"], [-0.032, 0.018, "rgba(40,32,22,0.1)"], [-0.027, 0.008, "rgba(40,32,22,0.2)"]] as const) strokeP(c, (q) => { q.moveTo(x, -0.17); q.lineTo(x, 0.16); }, k, w);
   });
@@ -145,53 +126,22 @@ export function sleeve(c: G, a: ArmR, cut: number, ws: readonly number[], cloth:
   fold(c, L2(a.S, e, 0.3), L2(a.S, e, 0.55), [e[0] + m * 0.04, e[1] - 0.05], 0.012, 0.8);
   if (cut < 1) soft(c, p[4] as number, p[5] as number, 0.05, "24,14,9", 0.55);
 }
-/** The sign everyone knows: yellow triangle, black border, black lightning bolt. `s` = side (m), point toward +y. */
-export function dangerSign(c: G, x: number, y: number, rot: number, s: number, seed: number, plate = false): void {
-  c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
-  const tri = (k: number) => (q: G): void => { const h = 0.577 * k, e = 0.16; const v: Pt[] = [[0, h], [-0.5 * k, -h / 2], [0.5 * k, -h / 2]]; for (let i = 0; i < 3; i++) { const a = v[i] as Pt, b = v[(i + 1) % 3] as Pt, d = v[(i + 2) % 3] as Pt; const p = L2(a, d, e), r2 = L2(a, b, e); if (i) q.lineTo(p[0], p[1]); else q.moveTo(p[0], p[1]); q.quadraticCurveTo(a[0], a[1], r2[0], r2[1]); } q.closePath(); };
-  if (plate) fillP(c, tri(1.24), "rgba(0,0,0,0.35)");
-  fillP(c, tri(1.16), "#0f0e0c");
-  part(c, tri(0.92), { base: "#e2c024", lit: "top", box: [-0.5, -0.3, 0.5, 0.58], hi: 0.12, lo: 0.14, rim: 0, inner: 0, line: 0 });
-  // the bolt: one fat zigzag
-  fillP(c, poly([[0.09, 0.36], [-0.17, 0.02], [-0.035, 0.02], [-0.11, -0.235], [0.17, 0.115], [0.035, 0.115]], true), "#0f0e0c");
-  void seed;
-  c.restore();
-}
-/** The wooden crossarm: weathered, split, burned black at his right end. Lies along x, half length `h`. */
-export function crossarm(c: G, h: number, d: number, seed: number): void {
+/** Lightning scars: a fern of burst veins. Only on bare skin. */
+export function fern(c: G, at: Pt, ang: number, l: number, seed: number): void {
   const r = mulberry(seed);
-  const pts: Pt[] = [[h, -d / 2], [h + 0.006, -d * 0.1], [h - 0.012, 0.0], [h, d / 2], [0, d / 2 + 0.003], [-h + 0.05, d / 2], [-h + 0.012, d * 0.22], [-h + 0.036, d * 0.05], [-h, -d * 0.12], [-h + 0.04, -d * 0.3], [-h + 0.03, -d / 2], [0, -d / 2]];
-  const q = poly(pts, true);
-  part(c, q, { base: "#a8946f", lit: "top", box: [-h, -d / 2, h, d / 2], hi: 0.26, lo: 0.4, rim: 0.4, line: 1.7 });
-  clipTo(c, q, () => {
-    for (let i = 0; i < 7; i++) { const y = (-0.42 + i * 0.14) * d, a = (r() - 0.5) * 0.01; strokeP(c, (g) => { g.moveTo(-h, y); g.bezierCurveTo(-h * 0.3, y + a, h * 0.3, y - a, h, y + a); }, i % 2 ? "rgba(38,26,16,0.4)" : "rgba(225,210,180,0.14)", 0.005); }
-    // one long split
-    fillP(c, poly([[0.2, 0.006], [0.38, 0.014], [0.62, 0.004], [h, 0.012], [h, 0.0], [0.6, -0.006], [0.4, 0.004]], true), "#20160e");
-    for (const [x, rr, a] of [[-h, 0.3, 0.95], [-h + 0.12, 0.2, 0.6], [-0.17, 0.09, 0.4], [0.17, 0.09, 0.4]] as const) soft(c, x, 0, rr, "17,12,10", a);
-  });
+  const go = (p: Pt, a: number, len: number, d: number): void => {
+    const pts: Pt[] = [p];
+    for (let i = 0; i < 4; i++) { a += (r() - 0.5) * 0.7; p = [p[0] + Math.cos(a) * len / 4, p[1] + Math.sin(a) * len / 4]; pts.push(p); if (d < 2 && i < 3) go(p, a + (i % 2 ? 0.75 : -0.75), len * 0.5, d + 1); }
+    strokeP(c, poly(pts), "rgba(96,30,26,0.6)", 0.008 - d * 0.002);
+  };
+  go(at, ang, l, 0);
 }
-/** A porcelain insulator standing on the beam, from above: rings, one shine. */
-export function insulator(c: G, x: number, y: number, r: number, broken = false): void {
-  soft(c, x, y - 0.006, r * 1.5, "0,0,0", 0.45);
-  const p = (q: G): void => { if (broken) blobPath(q, x, y, r * 0.9, r * 0.82, 7, 0.35, 18); else E(q, x, y, r, r); };
-  part(c, p, { base: "#c3c6bf", lit: "radial", box: [x - r, y - r, x + r, y + r], hi: 0.5, lo: 0.5, rim: 0.4, line: 1.5 });
-  part(c, (q) => E(q, x, y, r * 0.64, r * 0.64), { base: "#d9dbd3", lit: "radial", box: [x - r, y - r, x + r, y + r], hi: 0.4, lo: 0.4, rim: 0.3, line: 1.1 });
-  part(c, (q) => E(q, x, y, r * 0.26, r * 0.26), { base: "#5d5a54", lit: "radial", box: [x - r, y - r, x + r, y + r], hi: 0.3, lo: 0.4, line: 1 });
-}
-/** The electrical cabinet: a grey steel box, its door hanging open a hand's width on the broken side. Centre 0, w × l. */
-export function cabinet(c: G, w: number, l: number, seed: number, sign: number): void {
-  const x = w / 2, y = l / 2;
-  // torn wall plugs, then the box, dark inside, then the door a little askew
-  part(c, (q) => R(q, -x, -y, w, l, 0.012), { base: "#5e6467", lit: "top", box: [-x, -y, x, y], hi: 0.3, lo: 0.45, rim: 0.4, line: 1.8 });
-  fillP(c, (q) => R(q, -x + 0.014, -y + 0.014, w - 0.028, l - 0.028, 0.008), "#0f1012");
-  c.save(); c.translate(0.018, -0.006); c.rotate(-0.055);
-  const door = (q: G): void => R(q, -x + 0.03, -y + 0.016, w - 0.036, l - 0.03, 0.014);
-  part(c, door, { base: "#9aa1a3", lit: "top", box: [-x, -y, x, y], hi: 0.34, lo: 0.34, rim: 0.42, line: 1.6 });
-  clipTo(c, door, () => {
-    strokeP(c, (q) => R(q, -x + 0.046, -y + 0.032, w - 0.068, l - 0.062, 0.01), "rgba(20,22,24,0.28)", 0.007);
-    soft(c, -x + 0.03, 0.05, 0.1, "20,14,10", 0.75); soft(c, x, -y, 0.12, "92,52,28", 0.4); soft(c, x * 0.7, y, 0.09, "92,52,28", 0.28);
-  });
-  part(c, (q) => R(q, x - 0.034, -0.03, 0.018, 0.06, 0.006), { base: "#3b3e41", lit: "top", box: [x - 0.034, -0.03, x - 0.016, 0.03], hi: 0.4, lo: 0.3, line: 1 });
-  dangerSign(c, 0.004, -0.026, 0, sign, seed);
-  c.restore();
+/** A short ponytail from under the back of the hat: a tie, then three thick locks to a blunt tip. */
+export function ponytail(c: G, [x, y]: Pt, tilt: number, sway: number, seed: number): void {
+  c.save(); c.translate(x, y); c.rotate(tilt);
+  const w = sway, q = shape([[-0.026, -0.13], [-0.03, -0.18], [-0.022 + w * 0.5, -0.23], [0.004 + w, -0.285], [0.026 + w, -0.312], [0.034 + w, -0.28], [0.038 + w * 0.5, -0.225], [0.032, -0.175], [0.026, -0.13]]);
+  part(c, q, { base: "#8a5a32", lit: "radial", box: [-0.03, -0.3, 0.04, -0.13], hi: 0.42, lo: 0.4, rim: 0.3, line: 1.4 });
+  clipTo(c, q, () => { for (const o of [-0.01, 0.012]) strokeP(c, (g) => { g.moveTo(o, -0.17); g.quadraticCurveTo(o * 1.3 + w * 0.5, -0.23, 0.022 + o * 0.4 + w, -0.31); }, "rgba(34,18,8,0.5)", 0.006); });
+  part(c, (g) => R(g, -0.03, -0.177, 0.06, 0.02, 0.008), { base: "#3a3632", lit: "top", box: [-0.03, -0.177, 0.03, -0.157], hi: 0.3, lo: 0.3, line: 1 });
+  void seed; c.restore();
 }
