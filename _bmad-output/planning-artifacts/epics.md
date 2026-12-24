@@ -4506,7 +4506,7 @@ As a player, I want to upgrade a turret so that it picks its targets well, so th
 
 **Given** a placed Auto-turret, from the start of every run (no Supplies unlock)
 **When** a player upgrades it for $350 more ($600 in total)
-**Then** it becomes a Smart turret: 3 damage, 5 shots per second and 300 HP as today, range 10 m instead of 8 m
+**Then** it becomes a Smart turret: 7 damage per bullet instead of 3 (designer 2026-12-24, after the bench; first agreed as the same 3), 5 shots per second and 300 HP as today, range 10 m instead of 8 m
 **And** it shoots, in this order: a Screamer that is warning, Spitters, whoever attacks a player or the turret itself, the nearest zombie
 **And** it skips a Riot zombie whose raised shield would stop the bullet, unless there is nothing else to shoot
 **And** the basic Auto-turret keeps shooting the nearest zombie, shield or not (designer: "B")
