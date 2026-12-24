@@ -202,6 +202,7 @@ import { ReadyRequest } from "./readyRequest";
 import { activeRun } from "../net/activeRun";
 import type { NetSession } from "../net/session";
 import type { HudSceneData } from "./HudScene";
+import { CastCue } from "./castCue";
 import { TWIST_BANNER_MS, TWIST_TITLE, TwistCue, bannerShowing, twistRule } from "./twistCue";
 import { BountyMarkView } from "../render/BountyMarkView";
 import { ObjectiveReader, comingLook } from "../render/objectiveShown";
@@ -782,6 +783,7 @@ export class GameScene extends Phaser.Scene {
   private hudOtherId = "";
   /** Story 14.1: the wave twist's words and the marked Brute. */
   private readonly twistCue = new TwistCue();
+  private readonly castCue = new CastCue(); // Story 15.1
   private bountyMark: BountyMarkView | null = null;
   /** Story 14.5: the side objective, the Radio's crate, and the objective's status line. */
   private objectiveView: ObjectiveView | null = null;
@@ -1054,6 +1056,7 @@ export class GameScene extends Phaser.Scene {
     this.bloaterFx = new BloaterFx(balance.zombies.blasts.maxGasClouds, halfCap(balance.controls.fx.maxBloaterParticles), blEx?.gasRadiusM ?? 2.5, blEx?.gasS ?? 4);
     this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings, balance.controls.fx.maxGasFull);
     this.twistCue.reset();
+    this.castCue.reset();
     this.bountyMark = new BountyMarkView(this, ABOVE_DARK.rush); // Story 14.1
     // Story 14.5: one ring dash per second of holding; the view's sprites go with the scene
     const obj = balance.objectives;
@@ -1339,6 +1342,18 @@ export class GameScene extends Phaser.Scene {
     if (!online) history.replaceState(null, "", import.meta.env.BASE_URL);
     uiStore.set({ kind: "start" });
     this.scene.start("Boot", { start: true } satisfies BootSceneData); // stops Game, which stops Hud
+  }
+
+  /** Story 15.1: the new zombie's card, after the twist's banner of the same frame. */
+  private updateCastCard(world: Readonly<World>): void {
+    const m = this.hudModel;
+    const c = this.castCue;
+    if (m.cardTapped) c.close();
+    m.cardTapped = false;
+    c.update(world, bannerShowing(m, this.time.now, BANNER_SHOW_MS) || this.frameCtx.menuOpen || this.frameCtx.shopOpen, this.time.now);
+    m.cardType = c.visible && c.type !== null ? c.type : "";
+    m.cardWave = c.wave;
+    m.cardAgeMs = c.ageMs;
   }
 
   private showBanner(text: string, color = "", showMs = 0, kicker = "", sub = ""): void {
@@ -2744,6 +2759,7 @@ export class GameScene extends Phaser.Scene {
     const aboard = player !== undefined && host.world.extract.boarded.has(localId);
     const shot = this.directCamera(host, deltaMs / 1000);
     let heard = false;
+    if (!player || !(playerView || aboard)) this.updateCastCard(host.world); // Story 15.1: a late joiner who still waits sees it too
     if (player && (playerView || aboard)) {
       // Out (Story 2.8): the camera spectates the lowest-slot standing teammate (the server streams that view).
       const target = player.status === "out" && !aboard ? spectateTarget(host.world, localId) : null;
@@ -2761,6 +2777,7 @@ export class GameScene extends Phaser.Scene {
         this.showBanner(TWIST_TITLE[twist], "", TWIST_BANNER_MS, `WAVE ${this.twistCue.wave} TWIST`, twistRule(twist, host.world.balance));
         twistSound();
       }
+      this.updateCastCard(host.world);
       this.bountyMark?.update(host.world, host.alpha, this.fogAt);
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);

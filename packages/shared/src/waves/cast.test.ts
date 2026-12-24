@@ -1,3 +1,4 @@
+import { runHeadless } from "../bots/headlessRun";
 import { describe, expect, it } from "vitest";
 import { bundledBalanceFiles, loadBalance, withOverrides, type Balance } from "../config/balance";
 import { TICK_DT_S } from "../config/constants";
@@ -287,5 +288,13 @@ describe("Story 15.1: `coming` and the dev switch", () => {
     expect(bad("cast.lastWave", 7)).toThrow(/lastWave/);
     expect(bad("mix.4", { walker: 98, riot: 2 })).toThrow(/riot is in the cast/);
     expect(bad("fixed.6", { brute: 2, screamer: 1 })).toThrow(/screamer is in the cast/);
+  });
+});
+
+describe("Story 15.1: the bot runs log the cast", () => {
+  it("each wave's new zombie, once, in its wave", () => {
+    const r = runHeadless({ balance: loadBalance(), seed: 3, players: 2, maxTicks: 20 * 240, setup: (w) => void (w.debug.cast = [{ type: "riot", wave: 1 }, { type: "screamer", wave: 2 }]) });
+    expect(r.waves.length).toBeGreaterThanOrEqual(3);
+    expect(r.waves.map((w) => w.arrived)).toEqual(["riot", "screamer", ...r.waves.slice(2).map(() => null)]);
   });
 });

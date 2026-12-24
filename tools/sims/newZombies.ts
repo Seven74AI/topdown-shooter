@@ -33,6 +33,8 @@ interface RunRow {
   reached: number;
   cleared: number;
   end: string;
+  /** The run's special zombies that came, e.g. "screamer@4" (Story 15.1; empty before it). */
+  cast: string[];
   wallS: number;
   waves: WaveRow[];
 }
@@ -90,7 +92,7 @@ function oneRun(seed: number, players: number, maxMin: number, without: readonly
   const log = runHeadless({ balance: balanceWithout(without), seed, players, setup, maxTicks: maxMin * 60 * 20 });
   const last = waves[waves.length - 1];
   if (last && !last.cleared) last.ticks = log.ticks - start;
-  return { seed, players, reached: log.reached, cleared: log.wavesCleared, end: log.timedOut ? "TIMED OUT" : log.ending, wallS: Math.round((performance.now() - t0) / 1000), waves };
+  return { seed, players, reached: log.reached, cleared: log.wavesCleared, end: log.timedOut ? "TIMED OUT" : log.ending, cast: log.waves.flatMap((w) => (w.arrived ? [`${w.arrived}@${w.wave}`] : [])), wallS: Math.round((performance.now() - t0) / 1000), waves };
 }
 
 const child = (seed: number, players: number, maxMin: number, without: string): Promise<RunRow> =>
@@ -126,7 +128,7 @@ async function main(): Promise<void> {
     console.log(JSON.stringify(rows));
     return;
   }
-  for (const r of rows) console.log(`${r.players}p seed ${r.seed}: reached W${r.reached}, cleared ${r.cleared}, ${r.end} (${r.wallS} s)`);
+  for (const r of rows) console.log(`${r.players}p seed ${r.seed}: reached W${r.reached}, cleared ${r.cleared}, ${r.end}, cast ${r.cast.join(" ") || "none"} (${r.wallS} s)`);
   for (const n of teams) {
     const mine = rows.filter((r) => r.players === n);
     const mean = (f: (r: RunRow) => number): string => (mine.reduce((s, r) => s + f(r), 0) / mine.length).toFixed(1);

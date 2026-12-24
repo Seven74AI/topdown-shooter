@@ -1,4 +1,4 @@
-import { MAX_PLAYERS } from "@topdown/shared";
+import { MAX_PLAYERS, type ZombieTypeId } from "@topdown/shared";
 import type { BuildTile } from "./buildBar";
 import { FIRE_HIT_QUEUE } from "../render/burnCue";
 import { newPingWheelState, type PingWheelState } from "./pingWheelState";
@@ -245,6 +245,11 @@ export interface HudModel {
   bannerKicker: string;
   bannerSub: string;
   bannerShowMs: number;
+  /** Story 15.1: the new zombie's card (`castCue.ts`): its type ("" none), first wave and time on screen; HudScene sets `cardTapped` on a tap on it. */
+  cardType: ZombieTypeId | "";
+  cardWave: number;
+  cardAgeMs: number;
+  cardTapped: boolean;
   /** World positions of rushing zombies (x0, y0, x1, y1, …) and how many are valid. */
   readonly rushers: Float32Array;
   rusherCount: number;
@@ -481,6 +486,10 @@ export const createHudModel = (): HudModel => ({
   bannerKicker: "",
   bannerSub: "",
   bannerShowMs: 0,
+  cardType: "",
+  cardWave: 0,
+  cardAgeMs: 0,
+  cardTapped: false,
   rushers: new Float32Array(MAX_RUSH_MARKERS * 2),
   rusherCount: 0,
   bossVisible: false, // Story 6.5

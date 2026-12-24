@@ -2,6 +2,7 @@ import { AMMO_MARGIN, NOTICE_WRAP_FRAC, noticeWaits, WPN_PLATE_H, WPN_PLATE_W, W
 import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
 import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, fitLootText, lootLineWaits, hpGearBelow, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, type HudRect, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
+import { NewZombieCard } from "./NewZombieCard";
 import { BANNER_SHOW_MS, bannerParts, lootParts, newBannerParts } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_UPGRADE_SMART, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
@@ -564,6 +565,9 @@ export class HudScene extends Phaser.Scene {
 
   /** Story 6.5: the boss bar and edge marker. */
   private bossHud: BossHud | null = null;
+  /** Story 15.1: the new zombie's card, and the touch that went down on it (−1: none). */
+  private card: NewZombieCard | null = null;
+  private readonly cardTap = new TapDetector();
   private shownSwapVisible: boolean | null = null;
   private shownOther = "";
   private shownOtherAmmo = Number.NaN;
@@ -912,6 +916,8 @@ export class HudScene extends Phaser.Scene {
     this.bannerFoot = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0).setVisible(false);
     this.shownBannerAlpha = -1;
     this.bossHud = new BossHud(this); // Story 6.5 (objects made once per create)
+    this.card = new NewZombieCard(this, (px, weight, color, ls) => this.h1Text(px, weight, color, ls)); // Story 15.1
+    this.cardTap.reset();
     this.arrows.length = 0;
     this.arrowDpr = dpr();
     for (let i = 0; i < MAX_RUSH_MARKERS; i++) {
@@ -1033,6 +1039,9 @@ export class HudScene extends Phaser.Scene {
         if (cinemaTapPasses(true, this.buttons.hit(p.x, p.y, this.scale.width))) this.buttons.pointerDown(p.id, p.x, p.y, this.scale.width);
         return;
       }
+      // Story 15.1: a tap on the new zombie's card closes it; the touch itself goes on to the stick, the ghost or the fire
+      const onCard = this.card?.has(p.x, p.y) === true;
+      this.cardTap.down(p.id, p.x, p.y, this.time.now, onCard && this.buttons.hit(p.x, p.y, this.scale.width) === null);
       this.pingHud.pointerDown(this.buttons.hit(p.x, p.y, this.scale.width)); // Story 8.7: a tap off the wheel closes it
       // Story 10.10 (AC 6): a touch outside the open Build panel closes it; off every button it is consumed
       // (no stick, no fire, no building selected), on another button (Ready, ping, ☰) that button still gets it.
@@ -1057,7 +1066,7 @@ export class HudScene extends Phaser.Scene {
           }
           if (this.buttons.pointerDown(p.id, p.x, p.y, this.scale.width).kind === "button") return;
           if (onChipRect(p.x, p.y, this.hand.chip, BUTTON_TOLERANCE_PX)) this.model.chipPressed = true;
-          else if (p.button === LEFT_BUTTON) this.model.confirmPressed = true;
+          else if (p.button === LEFT_BUTTON && !onCard) this.model.confirmPressed = true; // Story 15.1: no building under the card
           return;
         }
         // Story 5.19 review M1: the chip is hit-tested first and is no HudButton (those press on
@@ -1084,6 +1093,7 @@ export class HudScene extends Phaser.Scene {
     };
     const move = (p: Phaser.Input.Pointer) => {
       if (p.id === this.drag.pointerId) this.dragMove(p.id, p.x, p.y); // Story 5.19
+      this.cardTap.move(p.id, p.x, p.y, TAP_SLOP_CSS_PX * dpr());
       this.taps.move(p.id, p.x, p.y, TAP_SLOP_CSS_PX * dpr());
       this.longPress.move(p.id, p.x, p.y, TAP_SLOP_CSS_PX * dpr()); // Story 5.21
       hudPointerMove(this.buttons, this.router, p);
@@ -1095,7 +1105,9 @@ export class HudScene extends Phaser.Scene {
         if (this.drag.up(p.id)) this.model.chipPressed = true; // review M1: a chip tap = lifted within dragStartPx
         this.model.dragHeld = false;
       }
-      if (this.taps.up(p.id, p.x, p.y, this.time.now, TAP_SLOP_CSS_PX * dpr()) && this.model.tapsEnabled) {
+      const closed = this.cardTap.up(p.id, p.x, p.y, this.time.now, TAP_SLOP_CSS_PX * dpr());
+      if (closed) this.model.cardTapped = true;
+      if (this.taps.up(p.id, p.x, p.y, this.time.now, TAP_SLOP_CSS_PX * dpr()) && this.model.tapsEnabled && !closed) {
         const m = this.model;
         m.worldTap = true;
         m.worldTapX = this.taps.tapX;
@@ -1186,6 +1198,7 @@ export class HudScene extends Phaser.Scene {
     this.shownHp = -1;
     this.shownMoney = -1;
     this.shownWave = -1;
+    this.card?.relayout();
   }
 
   /**
@@ -2230,6 +2243,7 @@ export class HudScene extends Phaser.Scene {
     this.shownOther = "";
     this.shownWave = -1;
     this.shownBanner = ""; // re-center the banner
+    this.card?.relayout();
     for (const a of this.arrows) a.setScale(dpr() / this.arrowDpr);
     // Teammate arrows and crosses: their scale is set every frame from dpr() / arrowDpr (× the pulse).
     for (const t of this.names) t.setFontSize(Math.round(NAME_TEXT_PX * dpr())).setStroke(NAME_STROKE, Math.round(NAME_STROKE_PX * dpr()));
@@ -2421,6 +2435,7 @@ export class HudScene extends Phaser.Scene {
     this.drawWeapon();
     this.drawConsumable(); // Story 5.12
     this.drawWave();
+    this.card?.draw(this.model, dpr(), this.scale.width, this.insets); // Story 15.1
     this.drawRushArrows();
     this.bossHud?.draw(this.model, dpr(), this.insets, this.time.now, this.dangerKeep, this.fillDangerKeep()); // Story 6.5; 9.7d R1: the DANGER panel keeps off these buttons
     this.drawDowned();
@@ -2494,7 +2509,7 @@ export class HudScene extends Phaser.Scene {
     }
     // Story 9.7d R2: the centre banner the loot line goes under while it shows (the boss's P1 arrival banner, else the M1 plate)
     const p1 = this.bossHud?.arrivalBanner ?? null;
-    this.lootBanner = p1 ?? (this.bannerPlate.visible ? this.bannerAt : null);
+    this.lootBanner = p1 ?? (this.bannerPlate.visible ? this.bannerAt : (this.card?.rect ?? null)); // Story 15.1: under the card too
     const bannerKey = this.lootBanner ? this.lootBanner.y + this.lootBanner.h + (p1 ? 1e6 : 0) : -1;
     if (m.toastText !== this.shownToast || m.toastLoot !== this.shownToastLoot || m.toastSlot !== this.shownToastSlot || (m.toastLoot && (m.bossVisible !== this.shownToastBoss || bannerKey !== this.shownLootBanner))) {
       this.shownLootBanner = bannerKey;

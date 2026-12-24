@@ -10,7 +10,8 @@ import { createHeadlessWorld, type BuildCommand, type InputLog } from "../replay
 import { botConfigOf, botInput, botViewFromWorld, createBotView, type BotView } from "./botPolicy";
 import { botBuildPhase, botGearPrice, createBotShopResult } from "./botShop";
 import { readOffer } from "../economy/shopCards";
-import { zombieTypeIndex } from "../zombies/zombieTypes";
+import { ZOMBIE_TYPES, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
+import { castTypeArriving } from "../waves/cast";
 import { LOOT_BAG } from "../loot/lootBag";
 import { castVote, type RunEnding } from "../run/runStateMachine";
 import type { PlayerInit } from "../player/player";
@@ -83,6 +84,8 @@ export interface HeadlessWaveLog {
   standing: number;
   /** Story 14.1: the wave's twist (null: none). */
   twist: TwistKind | null;
+  /** Story 15.1: the special zombie whose first wave it is (null: none). */
+  arrived: ZombieTypeId | null;
 }
 
 export interface HeadlessRunLog {
@@ -225,7 +228,7 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
   world.events.subscribe((e: SimEvent) => {
     switch (e.type) {
       case "wave.started":
-        current = { wave: e.number, size: e.size, ticks: 0, downs: 0, revives: 0, standing: 0, twist: waveTwist(world, e.number) };
+        current = { wave: e.number, size: e.size, ticks: 0, downs: 0, revives: 0, standing: 0, twist: waveTwist(world, e.number), arrived: ZOMBIE_TYPES[castTypeArriving(world, e.number)] ?? null };
         waveStart = world.tick;
         log.waves.push(current);
         break;
