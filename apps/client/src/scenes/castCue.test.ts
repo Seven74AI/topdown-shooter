@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { ZOMBIE_TYPES, isCastType, loadBalance, type World, type ZombieTypeId } from "@topdown/shared";
 import { SCREAMER_PICS, RIOT_PICS } from "../render/city/newZombieFrames";
-import { ACT_AT_MS, ACT_KEYS, CARD_HOLD_MS, CARD_IN_MS, CARD_OUT_MS, CARD_WAIT_MS, CAST_CARD_TEXT, CastCue, cardFrame, cardLines, cardShown, cardTextMax, cardTimeLeft, layoutCard } from "./castCue";
-import { hudLive, layoutHpBar, layoutMoneyLine, reportHpGearBelow, statusLineRect, type HudRect } from "./hudTopLayout";
+import { ACT_AT_MS, ACT_KEYS, CARD_HOLD_MS, CARD_IN_MS, CARD_OUT_MS, CARD_WAIT_MS, CAST_CARD_TEXT, CastCue, cardBlocked, cardFrame, cardLines, cardShown, cardTextMax, cardTimeLeft, layoutCard } from "./castCue";
+import { layoutHpBar, layoutMoneyLine, reportHpGearBelow, statusLineRect, type HudRect } from "./hudTopLayout";
 import { TwistCue, bannerShowing } from "./twistCue";
 
 const SCREAMER = ZOMBIE_TYPES.indexOf("screamer") + 1;
@@ -76,6 +76,35 @@ describe("Story 15.1: when the new zombie's card shows", () => {
     const b = run(d, world("wave", 4, SCREAMER), 3000, 20_000, (now) => now < 4500);
     expect(a).toBeGreaterThan(2000);
     expect(Math.abs(a + b - ALL_MS)).toBeLessThan(4 * STEP);
+  });
+
+  it("an app switch or a hidden tab doesn't use the card up: one long frame counts 0.1 s", () => {
+    const c = new CastCue();
+    const build = world("build", 3, SCREAMER);
+    run(c, build, 0, 1200);
+    const age = c.ageMs;
+    expect(c.visible).toBe(true);
+    c.update(build, false, 9200);
+    expect(c.visible).toBe(true);
+    expect(c.ageMs - age).toBe(100);
+  });
+
+  it("waits under a banner, the menu, the shop and the Build panel", () => {
+    const shut = { buildPanelOpen: false };
+    expect([cardBlocked(shut, false, false, false), cardBlocked(shut, true, false, false), cardBlocked(shut, false, true, false), cardBlocked(shut, false, false, true), cardBlocked({ buildPanelOpen: true }, false, false, false)]).toEqual([false, true, true, true, true]);
+  });
+
+  it("a tap while it slides in turns it round where it is: no jump to full", () => {
+    const c = new CastCue();
+    const build = world("build", 3, SCREAMER);
+    run(c, build, 0, 720);
+    const before = cardShown(c.ageMs);
+    expect(before).toBeGreaterThan(0.2);
+    expect(before).toBeLessThan(0.9);
+    c.close();
+    expect(cardShown(c.ageMs)).toBeCloseTo(before, 5);
+    c.update(build, false, 736);
+    expect(cardShown(c.ageMs)).toBeLessThan(before);
   });
 
   it("a tap closes it (it slides out), and it stays away; it goes with its wave; a new scene starts clean", () => {
@@ -174,6 +203,8 @@ describe("Story 15.1: where it stands", () => {
         }
       }
     }
-    expect(hudLive.hpPlateW).toBeGreaterThanOrEqual(0);
+    // 568 wide with the gear row under the HP bar: pushed under that plate
+    reportHpGearBelow(true);
+    expect(layoutCard(568, none, 1, 170, 0, rect()).y).toBeCloseTo(79.2, 5);
   });
 });

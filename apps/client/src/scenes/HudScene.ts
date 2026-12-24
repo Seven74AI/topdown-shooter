@@ -2,6 +2,7 @@ import { AMMO_MARGIN, NOTICE_WRAP_FRAC, noticeWaits, WPN_PLATE_H, WPN_PLATE_W, W
 import { LOOT_ICON_CSS_PX, LOOT_ICON_GAP_CSS_PX, hudBandTop, layoutLootLine } from "./hudTopLayout";
 import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, fitLootText, lootLineWaits, hpGearBelow, hpPlateBesideCss, reportHpGearBelow } from "./hudTopLayout";
 import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, type HudRect, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
+import { CardTouch } from "./castCue";
 import { NewZombieCard } from "./NewZombieCard";
 import { BANNER_SHOW_MS, bannerParts, lootParts, newBannerParts } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
@@ -565,9 +566,9 @@ export class HudScene extends Phaser.Scene {
 
   /** Story 6.5: the boss bar and edge marker. */
   private bossHud: BossHud | null = null;
-  /** Story 15.1: the new zombie's card, and the touch that went down on it (−1: none). */
+  /** Story 15.1: the new zombie's card, and the touch that went down on it. */
   private card: NewZombieCard | null = null;
-  private readonly cardTap = new TapDetector();
+  private readonly cardTap = new CardTouch();
   private shownSwapVisible: boolean | null = null;
   private shownOther = "";
   private shownOtherAmmo = Number.NaN;
@@ -1041,7 +1042,7 @@ export class HudScene extends Phaser.Scene {
       }
       // Story 15.1: a tap on the new zombie's card closes it; the touch itself goes on to the stick, the ghost or the fire
       const onCard = this.card?.has(p.x, p.y) === true;
-      this.cardTap.down(p.id, p.x, p.y, this.time.now, onCard && this.buttons.hit(p.x, p.y, this.scale.width) === null);
+      this.cardTap.down(p.id, p.x, p.y, this.time.now, { card: onCard, primary: p.button === LEFT_BUTTON, button: this.buttons.hit(p.x, p.y, this.scale.width), panelOpen: this.model.buildPanelOpen || this.shownBarMode === BAR_OPEN });
       this.pingHud.pointerDown(this.buttons.hit(p.x, p.y, this.scale.width)); // Story 8.7: a tap off the wheel closes it
       // Story 10.10 (AC 6): a touch outside the open Build panel closes it; off every button it is consumed
       // (no stick, no fire, no building selected), on another button (Ready, ping, ☰) that button still gets it.
@@ -1119,6 +1120,7 @@ export class HudScene extends Phaser.Scene {
     const reset = () => {
       hudPointerReset(this.buttons, this.router);
       this.taps.reset();
+      this.cardTap.reset(); // Story 15.1
       this.longPress.reset(); // Story 5.21
       this.drag.reset();
       this.model.dragHeld = false;

@@ -202,7 +202,7 @@ import { ReadyRequest } from "./readyRequest";
 import { activeRun } from "../net/activeRun";
 import type { NetSession } from "../net/session";
 import type { HudSceneData } from "./HudScene";
-import { CastCue } from "./castCue";
+import { CastCue, cardBlocked } from "./castCue";
 import { TWIST_BANNER_MS, TWIST_TITLE, TwistCue, bannerShowing, twistRule } from "./twistCue";
 import { BountyMarkView } from "../render/BountyMarkView";
 import { ObjectiveReader, comingLook } from "../render/objectiveShown";
@@ -1350,7 +1350,7 @@ export class GameScene extends Phaser.Scene {
     const c = this.castCue;
     if (m.cardTapped) c.close();
     m.cardTapped = false;
-    c.update(world, bannerShowing(m, this.time.now, BANNER_SHOW_MS) || this.frameCtx.menuOpen || this.frameCtx.shopOpen, this.time.now);
+    c.update(world, cardBlocked(m, bannerShowing(m, this.time.now, BANNER_SHOW_MS), this.frameCtx.menuOpen, this.frameCtx.shopOpen), this.time.now);
     m.cardType = c.visible && c.type !== null ? c.type : "";
     m.cardWave = c.wave;
     m.cardAgeMs = c.ageMs;

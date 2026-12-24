@@ -1,4 +1,5 @@
 import { ZOMBIE_TYPES, type World, type ZombieTypeId } from "@topdown/shared";
+import { TapDetector } from "../input/tapDetector";
 import { HUD_BAND_GAP_CSS_PX, layoutHpBar, layoutMoneyLine, hudBandTop, statusLineRect, type HudInsets, type HudRect } from "./hudTopLayout";
 
 /** Story 15.1: what a new zombie's card says (approved 2026-12-24): its name, then what it does and how to beat it. One row per built cast type. */
@@ -13,12 +14,17 @@ export const CARD_WAIT_MS = 600;
 export const CARD_IN_MS = 250;
 export const CARD_HOLD_MS = 6000;
 export const CARD_OUT_MS = 300;
+/** The most one frame adds to the card's time: a hidden tab or a switch to another app doesn't use it up. */
+export const CARD_MAX_FRAME_MS = 100;
 const CARD_END_MS = CARD_IN_MS + CARD_HOLD_MS + CARD_OUT_MS;
+
+/** The card waits (its time too) under a banner, the menu, the open shop and the open Build panel. */
+export const cardBlocked = (m: { readonly buildPanelOpen: boolean }, banner: boolean, menuOpen: boolean, shopOpen: boolean): boolean => banner || menuOpen || shopOpen || m.buildPanelOpen;
 
 /**
  * Story 15.1 (AC 5): when the new zombie's card shows, read from the World every frame (solo, online, a late join, a
  * resumed run and a woken tab alike, no event needed). Once per arrival: in the build phase before it, or in its wave for
- * who missed it. It starts after the other banners, and gives way while `blocked` (a banner, the open shop or the menu):
+ * who missed it. It starts after the other banners, and gives way while `blocked` (`cardBlocked`):
  * its 6 s stop, so everyone gets all of them.
  */
 export class CastCue {
@@ -36,7 +42,7 @@ export class CastCue {
 
   update(world: Readonly<World>, blocked: boolean, nowMs: number): void {
     const phase = world.run.phase;
-    const dt = Math.max(0, nowMs - this.lastMs);
+    const dt = Math.min(CARD_MAX_FRAME_MS, Math.max(0, nowMs - this.lastMs));
     this.lastMs = nowMs;
     if (phase !== this.phase) {
       this.phase = phase;
@@ -58,9 +64,11 @@ export class CastCue {
     this.visible = this.type !== null && !blocked;
   }
 
-  /** A tap on the card: it leaves now. */
+  /** A tap on the card: it leaves now, from the opacity it has (a tap while it still slides in turns it round). */
   close(): void {
-    if (this.type !== null) this.ageMs = Math.max(this.ageMs, CARD_IN_MS + CARD_HOLD_MS);
+    if (this.type === null) return;
+    const here = Math.min(1, this.ageMs / CARD_IN_MS);
+    this.ageMs = Math.max(this.ageMs, CARD_IN_MS + CARD_HOLD_MS + (1 - here) * CARD_OUT_MS);
   }
 
   reset(): void {
@@ -72,6 +80,27 @@ export class CastCue {
     this.phaseSinceMs = 0;
     this.lastMs = 0;
     this.announcedWave = -1;
+  }
+}
+
+/**
+ * A tap on the card, watched beside the sticks and the fire (the touch is never taken from them). Only the primary button
+ * or a finger, never through a HUD button, and never the touch that closes the open Build panel.
+ */
+export class CardTouch {
+  private readonly tap = new TapDetector();
+  down(id: number, x: number, y: number, nowMs: number, on: { readonly card: boolean; readonly primary: boolean; readonly button: string | null; readonly panelOpen: boolean }): void {
+    this.tap.down(id, x, y, nowMs, on.card && on.primary && on.button === null && !on.panelOpen);
+  }
+  move(id: number, x: number, y: number, slopPx: number): void {
+    this.tap.move(id, x, y, slopPx);
+  }
+  /** True: that was a tap on the card. */
+  up(id: number, x: number, y: number, nowMs: number, slopPx: number): boolean {
+    return this.tap.up(id, x, y, nowMs, slopPx);
+  }
+  reset(): void {
+    this.tap.reset();
   }
 }
 
@@ -101,8 +130,10 @@ export function cardFrame(type: ZombieTypeId, ageMs: number): number {
       t -= act[i] as number;
     }
   }
-  return Math.floor((((ageMs / 1000) * WALK_PER_S) % 1) * CARD_WALK_FRAMES);
+  return cardWalkFrame(ageMs);
 }
+/** The walk's picture at that moment (also for an act picture that isn't baked yet). */
+export const cardWalkFrame = (ageMs: number): number => Math.floor((((ageMs / 1000) * WALK_PER_S) % 1) * CARD_WALK_FRAMES);
 
 /** The card's sizes (CSS px): its height, the picture's bay, the text column (narrow and wide screens). */
 export const CARD_H = 88;

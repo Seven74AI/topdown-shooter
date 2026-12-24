@@ -5,9 +5,9 @@ import { charReady, loopReady, needSheet, walkFrames, zombieSheet } from "../ren
 import { FRAME_PX, H1, HUD_PLATES, PlateView, SLICE_PLATE } from "../render/city/hudPlates";
 import { NEW_ZOMBIE_DRAW_R_M, NEW_ZOMBIE_EXTENT_R, isNewZombie, type NewZombieType } from "../render/city/newZombieFrames";
 import { ANIM_FRAMES, animFrame, animSheetOf } from "../render/city/zombieAnimFrames";
-import { ACT_KEYS, CARD_BAY, CARD_H, CARD_TEXT_X, CARD_WALK_FRAMES, CAST_CARD_TEXT, cardFootW, cardFrame, cardLines, cardShown, cardTextMax, cardTimeLeft, layoutCard } from "./castCue";
+import { ACT_KEYS, CARD_BAY, CARD_H, CARD_TEXT_X, CARD_WALK_FRAMES, CAST_CARD_TEXT, cardFootW, cardFrame, cardLines, cardShown, cardTextMax, cardTimeLeft, cardWalkFrame, layoutCard } from "./castCue";
 import type { HudModel } from "./hudModel";
-import type { HudInsets, HudRect } from "./hudTopLayout";
+import { hudLive, type HudInsets, type HudRect } from "./hudTopLayout";
 
 /** Over the plates, the names and the markers; under the buttons (1000 up), which never overlap it. */
 const DEPTH = 890;
@@ -27,6 +27,26 @@ const SLIDE_PX = 14;
 const LINE_STEP = 17;
 const RED = 0xe0402e;
 const SUB = "#d5dade";
+
+/** One picture of the act: where it is baked. */
+interface ActPic {
+  readonly frame: string;
+  readonly ext: number;
+}
+/** What the window shows of one zombie: the names, built once per card (no string per frame). */
+interface Pics {
+  readonly type: NewZombieType;
+  readonly sheet: string;
+  readonly walk: readonly string[];
+  readonly actSheet: string;
+  readonly acts: readonly ActPic[];
+}
+function picsOf(type: ZombieTypeId): Pics | null {
+  const walk = isNewZombie(type) ? walkFrames(type, 0) : null;
+  if (!isNewZombie(type) || !walk) return null;
+  const acts = (ACT_KEYS[type] ?? []).map((key) => ({ frame: animFrame(type, 0, key), ext: ANIM_FRAMES[type].find((p) => p.key === key)?.ext ?? NEW_ZOMBIE_EXTENT_R[type] }));
+  return { type, sheet: zombieSheet(type, 0), walk, actSheet: animSheetOf(type, 0), acts };
+}
 
 /** Lit asphalt behind the zombie (`card.js › ground`). */
 function paintGround(g: CanvasRenderingContext2D): void {
@@ -71,6 +91,10 @@ export class NewZombieCard {
   private shownStatus = -1;
   private shownW = -1;
   private shownK = -1;
+  /** The HP plate it was laid out beside: its width and gear row change under a waiting card. */
+  private shownHpW = -1;
+  private shownGear = false;
+  private pics: Pics | null = null;
   private shownPic = -2;
   private shownA = -1;
   private on = false;
@@ -119,7 +143,10 @@ export class NewZombieCard {
     }
     const status = m.statusText.length;
     const a = cardShown(m.cardAgeMs);
-    if (type !== this.shownType || m.cardWave !== this.shownWave || status !== this.shownStatus || width !== this.shownW || k !== this.shownK) {
+    if (type !== this.shownType || m.cardWave !== this.shownWave || status !== this.shownStatus || width !== this.shownW || k !== this.shownK || hudLive.hpPlateW !== this.shownHpW || hudLive.gearBelow !== this.shownGear) {
+      if (type !== this.shownType) this.pics = picsOf(type);
+      this.shownHpW = hudLive.hpPlateW;
+      this.shownGear = hudLive.gearBelow;
       this.shownType = type;
       this.shownWave = m.cardWave;
       this.shownStatus = status;
@@ -138,7 +165,7 @@ export class NewZombieCard {
     }
     const w = cardFootW(this.at.w / k) * k;
     this.fill.setDisplaySize(w * cardTimeLeft(m.cardAgeMs), 2 * k);
-    this.picture(type, cardFrame(type, m.cardAgeMs), k);
+    this.picture(m.cardAgeMs, k);
   }
 
   private show(on: boolean): void {
@@ -188,36 +215,35 @@ export class NewZombieCard {
     t.setPosition(x, y - t.getTextMetrics().ascent).setAlpha(a);
   }
 
-  /** Picture `f` (`cardFrame`) of the first look, walking down the screen, cut at the window; the walk's while the act still bakes. */
-  private picture(type: ZombieTypeId, f: number, k: number): void {
-    if (!isNewZombie(type)) return;
-    needSheet(zombieSheet(type, 0));
-    if (!loopReady(type, 0)) {
+  /** The first look's picture `ageMs` in, walking down the screen, cut at the window. An act picture that still bakes: the walk goes on. */
+  private picture(ageMs: number, k: number): void {
+    const p = this.pics;
+    if (!p) return;
+    if (!loopReady(p.type, 0)) {
+      needSheet(p.sheet);
       this.zombie.setVisible(false);
       this.shadow.setVisible(false);
+      this.shownPic = -2;
       return;
     }
-    let sheet = zombieSheet(type, 0);
-    let frame = walkFrames(type, 0)?.[f % CARD_WALK_FRAMES] as string;
-    let ext = NEW_ZOMBIE_EXTENT_R[type];
-    if (f >= CARD_WALK_FRAMES) {
-      const key = ACT_KEYS[type]?.[f - CARD_WALK_FRAMES] as string;
-      const pic = animFrame(type, 0, key);
-      if (charReady(pic)) {
-        needSheet(animSheetOf(type, 0));
-        sheet = animSheetOf(type, 0);
-        frame = pic;
-        ext = ANIM_FRAMES[type].find((p) => p.key === key)?.ext ?? ext;
-      } else f = 0;
+    let f = cardFrame(p.type, ageMs);
+    let act = f >= CARD_WALK_FRAMES ? p.acts[f - CARD_WALK_FRAMES] : undefined;
+    if (f >= CARD_WALK_FRAMES && !(act && charReady(act.frame))) {
+      act = undefined;
+      f = cardWalkFrame(ageMs);
     }
     if (f === this.shownPic) return;
     this.shownPic = f;
-    const side = 2 * ext * NEW_ZOMBIE_DRAW_R_M[type] * PPM[type] * k;
+    if (act) needSheet(p.actSheet);
+    const sheet = act ? p.actSheet : p.sheet;
+    const frame = act ? act.frame : (p.walk[f] as string);
+    const ppm = PPM[p.type];
+    const side = 2 * (act ? act.ext : NEW_ZOMBIE_EXTENT_R[p.type]) * NEW_ZOMBIE_DRAW_R_M[p.type] * ppm * k;
     const y0 = this.at.y + (this.shownA - 1) * SLIDE_PX * k + 4 * k;
     const x0 = this.at.x + WIN_X * k;
     const cx = this.at.x + (2 + CARD_BAY / 2) * k;
-    const cy = y0 + (WIN_H / 2 + DY[type]) * k;
-    this.cut(this.shadow, sheet, frame, side, cx + SHADOW_X_M * PPM[type] * k, cy + SHADOW_Y_M * PPM[type] * k, x0, y0, k);
+    const cy = y0 + (WIN_H / 2 + DY[p.type]) * k;
+    this.cut(this.shadow, sheet, frame, side, cx + SHADOW_X_M * ppm * k, cy + SHADOW_Y_M * ppm * k, x0, y0, k);
     this.shadow.setTint(0x000000).setAlpha(SHADOW_ALPHA * this.shownA).setVisible(true);
     this.cut(this.zombie, sheet, frame, side, cx, cy, x0, y0, k);
     this.zombie.setAlpha(this.shownA).setVisible(true);
