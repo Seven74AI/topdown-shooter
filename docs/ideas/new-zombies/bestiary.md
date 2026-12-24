@@ -47,4 +47,10 @@ orange with a chain (among others); Behemoths include a site worker and a riot c
 ## Looks
 
 Proposal page: https://claude.ai/artifact/GYoUAqXAkQK6nLwWX6hcr3 (source and build: `docs/art/new-zombies/README.md`). Three looks per zombie, codes
-ST, GR, LM, SL, LO, RP (rope), DG (dog), FF, SC, RZ, each `-A/-B/-C`. **Waiting for the designer's picks.**
+ST, GR, LM, SL, LO, RP (rope), DG (dog), FF, SC, RZ, each `-A/-B/-C`. 
+
+**Picked** (designer 2026-12-24, their codes): ST-A, ST-B, GR-B, GR-C, SL-B, SL-C, LO-A, LO-B, LO-C, RP-A, RP-B, RP-C, DG-A, DG-B, DG-C, FF-A, FF-B, FF-C, SC-A, SC-B, RZ-A, RZ-B, RZ-C.
+
+- Several looks of one zombie appear at random, like the Brutes (as the page said).
+- Not picked: ST-C, GR-A, SL-A, SC-C.
+- **Lineman: OPEN.** The designer's list had no LM code; asked whether it was forgotten, needs a redraw or is dropped.
