@@ -13,5 +13,9 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 3 | 15.2 | The last 5 zombies of a wave rush the players: do lying Sleepers count? | No: when 5 others are left, those rush as today | They count, so the last ordinary zombies stop rushing while Sleepers lie around | Waves end as fast as before | One check in the wave code |
 | 4 | 15.2 | Sleepers are in place at the wave start, so things timed by "how many have come" (events, Brutes) can come up to 4 to 6 zombies early | Accepted | Leave them out of that count | Hard to notice, and simpler | One count in the wave code |
 | 5 | 15.2 | The 12 bodies cost 2 to 3 frames per second in the heaviest test fight without a graphics card (44.6 to about 42; our limit is 2) | Accepted, to try on a real phone | Fewer bodies, or simpler pictures | A phone's graphics chip draws them; not measured there yet | Number of bodies in the balance file |
+| 6 | 15.3 | A Looter reaches its way out before its 12 seconds are over | It picks another way out at least 8 m away and keeps running | It escapes at once | You always get the full 12 seconds to catch it | One rule in the Looter's code |
+| 7 | 15.3 | The page has only one fall, with a full bag | Used for every death; notes burst only when there was money in it | Draw a fall with an empty bag | Lasts a moment; the notes tell the truth | One more drawing |
+| 8 | 15.3 | Running with an empty or half-full bag (not on the page) | The sneaking pictures, faster; the bag swells as it starts to run | Draw a new run | Reads well enough at game size | One more drawing |
+| 9 | 15.3 | The "+$N" over a dead Looter | Your own money back plus what the kill pays you, in one number | Two numbers | Nothing is told twice | Text only |
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
