@@ -184,3 +184,8 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 9.24 (2026-12-24)
 
 - **Plain city view 5–10 % slower in some runs, not reproduced** (owner: main session). City 22273 `stress` 1× with no roof sprite in view: builder 9.7 (master) vs 9.1 FPS, reviewer 12.1 / 11.6 (two masters) vs 10.8. Six interleaved rounds of five builds then gave 9.5 / 9.5 (masters), 9.4 (branch), 9.5 (no `RoofLifeView`), 9.2 (no chimneys), with an uncertainty of about ± 4 ms on a 107 ms frame. Cause of the earlier gap unknown. Next step: measure on a real phone or GPU when phones are unparked. Numbers: `docs/perf/epic-9-fx.md` › Story 9.24.
+
+## From Story 15.1 (2026-12-24 review)
+
+- **The new-zombie card can have no picture after a resume** (owner: **Story 15.2**, with its bake work; the designer accepted leaving it on 2026-12-24: "Ok if we will fix it later"). Resume a run in the build phase just before a new type's first wave: the text shows, the picture box stays empty until that zombie is baked, possibly the card's whole 6 s. Cause: `charactersAtlas.ts` sends its whole bake list to the worker in one message at boot, in a fixed order. Fix: bake the coming type (`world.cast.coming`) first. Check: resume such a save in a browser and see the picture while the card stands.
+- **Outdated comment** (owner: Story 15.2): `charactersFrames.ts` says "from waves 4 and 6 on"; since 15.1 the waves come from `waves.json` › `cast`. Three shipped FX atlases are pinned to that file's hash, so correct it with the next real change there and run `npm run art:fx`.

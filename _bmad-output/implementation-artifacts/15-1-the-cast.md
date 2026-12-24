@@ -214,6 +214,8 @@ Left as it is, as the reviewer said: teammates' names hidden behind the card at 
 ### File List
 
 - `_bmad-output/implementation-artifacts/15-1-the-cast.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/15-2-sleeper.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `apps/client/src/debug/urlOptions.test.ts`
 - `apps/client/src/debug/urlOptions.ts`
