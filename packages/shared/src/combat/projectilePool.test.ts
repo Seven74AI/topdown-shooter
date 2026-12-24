@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  HIT_MEMORY,
   MAX_PIERCE,
   createProjectilePool,
   freeProjectile,
@@ -35,13 +36,13 @@ describe("projectile pool", () => {
     expect(pool.aliveCount).toBe(1);
   });
 
-  it("records up to MAX_PIERCE hits and clamps pierce", () => {
+  it("records up to HIT_MEMORY hits and clamps pierce", () => {
     const pool = createProjectilePool(2);
     const id = spawnProjectile(pool, { ...shot(), pierce: 99 });
     expect(pool.pierceLeft[id]).toBe(MAX_PIERCE);
-    for (let z = 0; z < MAX_PIERCE + 2; z++) recordProjectileHit(pool, id, z);
-    expect(pool.hitCount[id]).toBe(MAX_PIERCE);
-    expect(projectileHasHit(pool, id, 4)).toBe(true);
-    expect(projectileHasHit(pool, id, 6)).toBe(false);
+    for (let z = 0; z < HIT_MEMORY + 2; z++) recordProjectileHit(pool, id, z);
+    expect(pool.hitCount[id]).toBe(HIT_MEMORY);
+    expect(projectileHasHit(pool, id, HIT_MEMORY - 1)).toBe(true);
+    expect(projectileHasHit(pool, id, HIT_MEMORY)).toBe(false);
   });
 });

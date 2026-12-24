@@ -16,6 +16,7 @@ export function objectiveWorld(kind: ObjectiveKind, opts: { look?: number; wave?
   world.events.subscribe((e) => events.push(e));
   world.debug.objective = { kind, look: opts.look ?? 0, wave: opts.wave ?? 4 };
   world.debug.events = [];
+  world.debug.cast = []; // Story 15.2: Sleepers would lie in the streets from the wave's start, spawns or not
   startBuild(world);
   tickN(world, 1);
   world.special.count = 0;

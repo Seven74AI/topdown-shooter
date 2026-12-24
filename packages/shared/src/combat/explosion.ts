@@ -6,6 +6,8 @@ import { buildingById, damageBuilding } from "../buildings/buildings";
 import { distanceToBox } from "../buildings/collision";
 import { ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
+import { isLyingState } from "../zombies/zombieTypes";
+import { applyLyingDamage, lyingDistance, lyingPoint } from "../zombies/sleeper";
 import { shotLineClear } from "./cover";
 import { applyKnockback, applyZombieDamage, applyZombieDamageQuiet, damagePlayerBy, knockbackShare, knockbacks } from "./damage";
 import type { WeaponId } from "./weapons";
@@ -174,6 +176,11 @@ export function explode(world: World, spec: Readonly<ExplosionSpec>): number {
     let n = 0;
     for (let k = 0; k < z.aliveCount; k++) {
       const id = z.aliveIds[k] as number;
+      if (isLyingState(z.state[id] as number)) {
+        // Story 15.2: a lying Sleeper by its whole length, with a clear line to its nearest part.
+        if (lyingDistance(world, id, null, x, y) < radiusM && shotLineClear(world, x, y, lyingPoint.x, lyingPoint.y)) blastTargets[base + n++] = id;
+        continue;
+      }
       const rz = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
       const zx = z.x[id] as number;
       const zy = z.y[id] as number;
@@ -188,6 +195,11 @@ export function explode(world: World, spec: Readonly<ExplosionSpec>): number {
     for (let k = 0; k < n; k++) {
       const id = blastTargets[base + k] as number;
       if (!isZombieAlive(z, id)) continue; // killed meanwhile by a nested blast (its hit was that blast's)
+      if (isLyingState(z.state[id] as number)) {
+        zombiesHit++;
+        if (applyLyingDamage(world, id, zombieDamage, source, weapon, buildingId)) zombiesKilled++;
+        continue;
+      }
       const dx = (z.x[id] as number) - x;
       const dy = (z.y[id] as number) - y;
       const d = Math.sqrt(dx * dx + dy * dy);

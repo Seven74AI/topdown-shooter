@@ -1,3 +1,4 @@
+import clipCredits from "./clips/clips.json?raw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadBalance } from "@topdown/shared";
 import { IMPACT_S } from "./clipImpacts";
@@ -117,6 +118,8 @@ describe("recorded cues", () => {
       // Epic 14
       "zombie_screamer_scream", "zombie_shield_hit", "zombie_riot_shove", "zombie_riot_shove_hit", "event_bounty_paid", "event_twist_announced",
       "turret_smart_target", "objective_done_generator", "objective_done_truck", "objective_done_radio", "objective_done_horn",
+      // Story 15.2
+      "zombie_sleeper_twitch", "zombie_sleeper_rise",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
@@ -544,4 +547,17 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
     }
     expect((slaps.z_flesh_hit_b as number) / (slaps.z_flesh_hit_a as number)).toBeCloseTo(1.547, 3);
   });
+});
+
+it("Story 15.2: a Sleeper's getting up is as loud as the Screamer's scream, never louder, and peaks at most 2 dB above it", () => {
+  // the shipped clips' integrated loudness (LUFS) and sample peak (dBFS): ffmpeg ebur128=peak=sample, 2026-12-24
+  const CLIP = { mourner: [-10.1, -1.0], steward: [-9.8, -1.4], rise: [-12.4, -1.6] } as const;
+  const credits = JSON.parse(clipCredits) as Record<string, { bytes: number }>;
+  expect(credits.z_sleeper_rise?.bytes).toBe(16659); // another clip: measure it again
+  const db = (cue: "zombie_screamer_scream" | "zombie_sleeper_rise") => 20 * Math.log10(CUES[cue]!.gain);
+  const scream = db("zombie_screamer_scream");
+  const rise = db("zombie_sleeper_rise");
+  expect(Math.abs(CLIP.rise[0] + rise - (CLIP.mourner[0] + scream))).toBeLessThan(0.1);
+  expect(CLIP.rise[0] + rise).toBeLessThanOrEqual(CLIP.mourner[0] + scream + 0.01);
+  expect(CLIP.rise[1] + rise).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
 });

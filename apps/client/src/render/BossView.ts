@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { BOSS_ATTACK, BOSS_STATE, TICK_DT_S, behemothLookIndex, zombieUnderBoss, type World } from "@topdown/shared";
+import { BOSS_ATTACK, BOSS_STATE, TICK_DT_S, behemothLookIndex, isLyingState, zombieUnderBoss, type World } from "@topdown/shared";
 import {
   BOSS_ATLAS,
   BOSS_CHUNK_M,
@@ -611,7 +611,7 @@ export class BossView {
     const z = this.world.zombies;
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
-      if (drawn && !drawn(id)) continue;
+      if ((drawn && !drawn(id)) || isLyingState(z.state[id] as number)) continue;
       if (zombieUnderBoss(this.world as World, z.x[id] as number, z.y[id] as number)) return true;
     }
     return false;

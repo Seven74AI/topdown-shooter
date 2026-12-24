@@ -50,7 +50,7 @@ describe("Screamer (Story 14.3)", () => {
     expect(screamer).toMatchObject({ hp: 40, maxAlive: 2 });
     expect([S.windupS, S.radiusM, S.boostS]).toEqual([1.5, 15, 5]);
     expect(types.runner!.speedMps).toBe(4);
-    expect(Object.keys(types).filter((t) => types[t]?.hearsScream).sort()).toEqual(["crawler", "spitter", "walker"]);
+    expect(Object.keys(types).filter((t) => types[t]?.hearsScream).sort()).toEqual(["crawler", "sleeper", "spitter", "walker"]);
   });
 
   it("walks up, stops and warns within nearM, screams exactly windupS later, stands for the scream and its recovery, and screams again cooldownS after the first", () => {
@@ -352,6 +352,7 @@ describe("Screamer (Story 14.3)", () => {
     const w = createWorld({ balance: b, seed: 3 });
     w.debug.godMode = true;
     for (let i = 0; i < 4; i++) addPlayer(w, `p${i}`, 24 + i, 16);
+    w.debug.cast = [{ type: "screamer", wave: 4 }, { type: "riot", wave: 7 }]; // no Sleepers (Story 15.2)
     startBuild(w);
     w.waves.number = 7;
     startWave(w);

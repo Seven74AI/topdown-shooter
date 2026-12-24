@@ -21,7 +21,7 @@ import v1json from "./fixtures/runSave.v1.json";
 
 const v1 = v1json as unknown as Record<string, unknown>;
 /** The shape hash of every save version (append one per bump; never change an old one). */
-const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c", 4: "e081274f", 5: "65f3ba25", 6: "5f07e972" }; // v6: Story 15.1 world.cast (and debug.cast); v5 (unreleased until 14.5): Story 14.2 run.difficulty + Story 14.5 world.objective + Story 14.6 the target of a Building; v4: Story 14.1 world.twists; v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
+const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c", 4: "e081274f", 5: "65f3ba25", 6: "5f07e972", 7: "c2326d62" }; // v7: Story 15.2 world.bodies; v6: Story 15.1 world.cast (and debug.cast); v5 (unreleased until 14.5): Story 14.2 run.difficulty + Story 14.5 world.objective + Story 14.6 the target of a Building; v4: Story 14.1 world.twists; v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
 
 /** Every key path of a JSON value (array items as `[]`) with the value types seen there, sorted: the save's shape. */
 function shape(v: unknown, path = "", out = new Map<string, Set<string>>()): Map<string, Set<string>> {
@@ -209,9 +209,20 @@ describe("Story 8.4 S6: save migrations", () => {
     expect(save.digest).not.toBe(saveDigest(world));
     const r = restoreRunSave(save, { balance: world.balance, map: DOWNTOWN_MAP });
     expect(r.digestChecked).toBe(true);
-    for (const k of KEYS) expect(Array.from(r.world.waves[k]), k).toEqual([3, 3, 3, 3, 3, 3, 0, 0]);
+    for (const k of KEYS) expect(Array.from(r.world.waves[k]), k).toEqual([3, 3, 3, 3, 3, 3, 0, 0, 0]);
     save.world.waves.typeTarget[2] = 4; // a changed count is still found
     expect(() => restoreRunSave(save, { balance: world.balance, map: DOWNTOWN_MAP })).toThrow(/digest/);
+  });
+
+  it("Story 15.2: a version-6 save resumes with a still body at every place", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 2, buildings: 2 });
+    const save = JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", citySeed: null, lootFinderSeat: null })));
+    const old = Object.fromEntries(Object.entries(save.world as object).filter(([k]) => k !== "bodies"));
+    const m = migrateRunSave({ ...save, schemaVersion: 6, world: old });
+    if (!m.ok) throw new Error(m.reason);
+    const r = restoreRunSave(m.save, { balance: world.balance, map: DOWNTOWN_MAP });
+    expect([r.digestChecked, r.world.bodies.count, r.world.bodies.mask]).toEqual([true, 12, 0xfff]);
+    expect(migrateRunSave({ schemaVersion: 6, runId: "x", seed: 1, phase: "build", seats: [], world: null })).toEqual({ ok: false, reason: "not_a_save", version: 6 });
   });
 
   it("steps run in order, each stamped with its new version", () => {

@@ -282,7 +282,7 @@ export function fakeScene(atlasKeys: readonly string[] = [], webgl = false): Fak
   const tex = { source: [{ update: () => (out.refreshes += 1) }], add: () => {}, getFrameNames: () => [], get: () => ({ cutX: 0, cutY: 0, cutWidth: 1, cutHeight: 1 }) };
   (out as { scene: unknown }).scene = {
     add: {
-      image: (_x: number, _y: number, t: string, f?: string) => make(t, f ?? ""),
+      image: (x: number, y: number, t: string, f?: string) => make(t, f ?? "").setPosition(x, y),
       circle: () => make(),
       graphics: () => make(),
     },

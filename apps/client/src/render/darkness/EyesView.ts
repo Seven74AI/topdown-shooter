@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { ZOMBIE_TYPES, isBlackout, type Balance, type World } from "@topdown/shared";
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isBlackout, type Balance, type World } from "@topdown/shared";
 import { ATLAS_FX, EYES_PX_PER_M, FX_EYES, FX_EYES_BRUTE } from "../city/spriteAtlas";
 import { aboveDarkness } from "./aboveDark";
 
@@ -61,7 +61,8 @@ export class EyesView {
       for (let i = 0; i < z.aliveCount && n < max; i++) {
         const id = z.aliveIds[i] as number;
         const d = zombies.drawnImage(id);
-        if (!d) continue;
+        // Story 15.2: a Sleeper getting up is long and low, its head far from where a standing one's is: its eyes show once it stands
+        if (!d || z.state[id] === ZOMBIE_STATE.RISING) continue;
         const dx = d.x - meX;
         const dy = d.y - meY;
         if (dx * dx + dy * dy > r2) continue;

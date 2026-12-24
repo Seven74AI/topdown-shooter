@@ -9,7 +9,7 @@
  *   apart) and stops otherwise.
  */
 
-import { circleOverlapsSector, meleeLineClear, zombieTypeOf, type World } from "@topdown/shared";
+import { circleOverlapsSector, isLyingState, meleeLineClear, zombieTypeOf, type World } from "@topdown/shared";
 
 const DEG = Math.PI / 180;
 
@@ -27,6 +27,7 @@ export function zombiesInArc(world: Readonly<World>, x: number, y: number, dirX:
   let n = 0;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
+    if (isLyingState(z.state[id] as number)) continue; // Story 15.2
     const r = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
     if (!circleOverlapsSector(z.x[id] as number, z.y[id] as number, r, x, y, dirX, dirY, rangeM, cosH, sinH)) continue;
     if (!meleeLineClear(world, x, y, z.x[id] as number, z.y[id] as number)) continue;

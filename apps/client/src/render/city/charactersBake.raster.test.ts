@@ -11,6 +11,7 @@ import {
   SHEET_MS_PER_FRAME,
   WORKER_TIMEOUT_MS,
   allTasks,
+  wantedSheets,
   charArt,
   charBakeProgress,
   charFx,
@@ -22,14 +23,18 @@ import {
   pumpCharBake,
   rebakeCharsAfterCacheLoss,
   receiveCharWorkerResult,
+  castSeen,
+  forgetCast,
   requestBodyRelight,
+  requestCast,
   setCharBakeForTests,
   wipeKeptForTests,
   workerFailed,
   type CharBake,
   type CharWorkerResult,
 } from "./charactersAtlas";
-import { charSheets, frameSide, isWaveOneFrame, walkFrame } from "./charactersFrames";
+import { charArts, charSheets, frameSide, isWaveOneFrame, walkFrame } from "./charactersFrames";
+import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
 import { DEFAULT_RESOLVED_LOOK } from "./survivorLook";
 
 const make = (w: number, h: number): HTMLCanvasElement => createCanvas(Math.max(1, w), Math.max(1, h)) as unknown as HTMLCanvasElement;
@@ -279,7 +284,8 @@ describe("Story 9.13: the character bake (main-thread fallback and worker housek
     expect(b.arrived.length, "the picture waits for the setup").toBe(1);
     let frames = 1;
     while (pumpCharBake(b, Infinity, 50, clock)) if (++frames > 200) break;
-    expect(made.length).toBe(charSheets().length);
+    expect(made.length).toBe(wantedSheets().length);
+    expect(made.length, "no cast zombie's sheet unasked (Story 15.2)").toBeLessThan(charSheets().length);
     expect(new Set(made).size).toBe(made.length);
     expect(landedWhilePaging).toBe(0);
     expect(charBakeProgress().landed).toBe(1);
@@ -319,3 +325,98 @@ describe("Story 9.13: the character bake (main-thread fallback and worker housek
   });
 });
 
+/** Story 15.2: a run bakes its own cast zombies, the one whose card is due first, and drops them when the next run starts. */
+describe("Story 15.2: only this run's cast is baked", () => {
+  beforeEach(() => clearCharCacheForTests());
+  const bit = (t: ZombieTypeId): number => 1 << ZOMBIE_TYPES.indexOf(t);
+  const coming = (t: ZombieTypeId): number => ZOMBIE_TYPES.indexOf(t) + 1;
+  const typesOf = (b: CharBake) => b.queue.map((t) => (t.kind === "frame" ? (charArt(t.frame)?.cast ?? "-") : t.kind));
+  function run() {
+    const b = newCharBake(new Map(), make, allTasks());
+    b.makeSheet = (key) => {
+      const sh = newSheet(key, make(4, 4));
+      b.sheets.set(key, sh);
+      b.stats.sheetBytes += sh.canvas.width * sh.canvas.height * 4;
+      return sh;
+    };
+    setCharBakeForTests(b);
+    const page = (): void => {
+      let t = 0;
+      for (let k = 0; b.sheetsLeft !== 0 && k < 500; k++) pumpCharBake(b, 0, 1, () => (t += 5));
+    };
+    return { b, page };
+  }
+
+  it("until the cast is known none of them is drawn or has a sheet; the bodies are there from the start", () => {
+    const { b, page } = run();
+    page();
+    expect(new Set(typesOf(b))).toEqual(new Set(["-"]));
+    expect([...b.sheets.keys()].filter((k) => /screamer|riot|sleeper/.test(k))).toEqual([]);
+    expect(b.sheets.has("chars_bodies")).toBe(true);
+    expect(charBakeProgress().total).toBe(charArts().filter((a) => a.cast === undefined).length);
+  });
+
+  it("asked for: its tasks and sheets, once; the coming one before everything that waits, each look's plain picture first", () => {
+    const { b, page } = run();
+    page();
+    const waiting = b.queue.length;
+    requestCast(bit("riot") | bit("sleeper"));
+    const n = b.queue.length;
+    expect(new Set(typesOf(b))).toEqual(new Set(["-", "riot", "sleeper"]));
+    for (let k = 0; k < 3; k++) requestCast(bit("riot") | bit("sleeper"));
+    expect(b.queue.length).toBe(n);
+    requestCast(bit("riot") | bit("sleeper"), coming("sleeper"));
+    expect(b.queue.length).toBe(n);
+    const mine = charArts().filter((a) => a.cast === "sleeper").length + 2;
+    expect(typesOf(b).slice(0, mine).every((t) => t === "sleeper")).toBe(true);
+    expect(typesOf(b).slice(mine)).not.toContain("sleeper");
+    expect(b.queue.slice(0, 2)).toEqual([{ kind: "frame", frame: walkFrame("sleeper", 0, 0), plain: true }, { kind: "frame", frame: walkFrame("sleeper", 1, 0), plain: true }]);
+    expect(n - waiting).toBeGreaterThan(mine);
+    page();
+    expect([...b.sheets.keys()].some((k) => k.includes("screamer"))).toBe(false);
+    expect([...b.sheets.keys()].sort()).toEqual([...wantedSheets()].sort());
+    castSeen(ZOMBIE_TYPES.indexOf("screamer")); // one that turns up unannounced
+    expect(typesOf(b)).toContain("screamer");
+  });
+
+  it("with the worker: the frames it already has are brought forward by name", () => {
+    const { b, page } = run();
+    page();
+    const sent: { frames: unknown[]; first?: string[] }[] = [];
+    b.worker = { terminate() {}, postMessage: (m: never) => void sent.push(m), onmessage: null, onerror: null } as unknown as Worker;
+    b.useWorker = true;
+    requestCast(bit("riot") | bit("screamer"));
+    requestCast(bit("riot") | bit("screamer"), coming("riot"));
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.frames).toEqual([]);
+    expect(sent[1]?.first?.length).toBe(charArts().filter((a) => a.cast === "riot").length + 2);
+    expect(sent[1]?.first?.every((f) => f.includes("_riot_"))).toBe(true);
+  });
+
+  it("the next run drops them: pictures, sheets, bytes and what was on its way; the bodies stay", () => {
+    const { b, page } = run();
+    requestCast(bit("riot"));
+    page();
+    const total = b.stats.sheetBytes;
+    const frame = walkFrame("riot", 0, 1);
+    b.arrived.push({ ...answer(0, frame) } as never);
+    b.inFlight.push({ kind: "frame", frame, plain: false });
+    const gone: string[] = [];
+    const riot = [...b.sheets].filter(([k]) => k.includes("riot")).reduce((n, [, sh]) => n + sh.canvas.width * sh.canvas.height * 4, 0);
+    expect(riot).toBeGreaterThan(0);
+    forgetCast({ textures: { exists: () => true, remove: (k: string) => void gone.push(k) } } as never);
+    expect(gone.length).toBeGreaterThan(0);
+    expect(gone.every((k) => k.includes("riot"))).toBe(true);
+    expect(b.stats.sheetBytes).toBe(total - riot);
+    expect(typesOf(b)).not.toContain("riot");
+    expect([b.arrived.length, b.inFlight.length]).toEqual([0, 0]);
+    expect(b.sheets.has("chars_bodies")).toBe(true);
+    // one that lands late anyway makes no sheet again
+    b.arrived.push({ ...answer(0, frame) } as never);
+    b.queue = [];
+    for (let k = 0; k < 5; k++) pumpCharBake(b, 0, 1, () => 1);
+    expect([...b.sheets.keys()].some((k) => k.includes("riot"))).toBe(false);
+    requestCast(bit("riot"));
+    expect(typesOf(b)).toContain("riot");
+  });
+});

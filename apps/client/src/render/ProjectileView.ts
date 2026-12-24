@@ -98,6 +98,8 @@ export class ProjectileView {
     private readonly weaponScale: Float32Array | null = null,
     /** Story 9.16: a pellet's round ended at (x, y) (photoreal look only). */
     private readonly onPelletEnd: ((x: number, y: number) => void) | null = null,
+    /** Story 15.2: a drawn round flew from (x0, y0) to (x1, y1) this frame; `first`: from where it was fired. */
+    private readonly onTravel: ((x0: number, y0: number, x1: number, y1: number, first: boolean) => void) | null = null,
     lookup: ((name: string) => FxFrame | null) | null = null,
   ) {
     this.shownFrame = new Int32Array(capacity).fill(-1);
@@ -176,6 +178,8 @@ export class ProjectileView {
         this.ox[id] = pool.prevX[id] as number;
         this.oy[id] = pool.prevY[id] as number;
       }
+      const first = !was || jumped;
+      this.onTravel?.(first ? (this.ox[id] as number) : (this.lastX[id] as number), first ? (this.oy[id] as number) : (this.lastY[id] as number), x, y, first);
       if (this.look[id] !== look || !was) {
         this.look[id] = look;
         const k = look === LOOK_TURRET ? 1 : 0;
@@ -204,6 +208,8 @@ export class ProjectileView {
       if (!h?.visible || this.shownFrame[id] === f) continue;
       h.setVisible(false);
       this.tails[id]?.setVisible(false);
+      // Story 15.2: the rest of its way, to where the simulation ended it
+      if (Math.abs((pool.x[id] as number) - (this.lastX[id] as number)) + Math.abs((pool.y[id] as number) - (this.lastY[id] as number)) <= 2 * NEW_ROUND_JUMP_M) this.onTravel?.(this.lastX[id] as number, this.lastY[id] as number, pool.x[id] as number, pool.y[id] as number, false);
       if (this.look[id] === LOOK_PELLET) this.onPelletEnd?.(this.lastX[id] as number, this.lastY[id] as number);
     }
   }

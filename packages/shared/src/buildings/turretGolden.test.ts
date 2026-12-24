@@ -58,8 +58,9 @@ describe("the basic Auto-turret is unchanged (Story 14.6)", () => {
     addBuildingAt(w, { id: 1, type: "auto_turret", ownerId: "p0", gx: 20 / BUILD_GRID_M, gy: 16 / BUILD_GRID_M, rot: 0, hp: 300 });
     addBuildingAt(w, { id: 2, type: "auto_turret", ownerId: "p0", gx: 27 / BUILD_GRID_M, gy: 14 / BUILD_GRID_M, rot: 0, hp: 300 });
     startWave(w);
+    // the eight types of the day it was pinned (checked: with only these the numbers stand after Story 15.2 added a ninth)
     for (let i = 0; i < 48; i++) {
-      const type = ZOMBIE_TYPES[i % ZOMBIE_TYPES.length] as (typeof ZOMBIE_TYPES)[number];
+      const type = ZOMBIE_TYPES[i % 8] as (typeof ZOMBIE_TYPES)[number];
       const id = spawnZombie(w, type, 14 + (i % 12) * 1.7, 9 + Math.floor(i / 12) * 4.1);
       w.zombies.hp[id] = 60 + i;
     }

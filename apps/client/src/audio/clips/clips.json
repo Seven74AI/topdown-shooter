@@ -1397,5 +1397,41 @@
   "seconds": 1.4,
   "kbps": 80,
   "bytes": 14674
+ },
+ "z_sleeper_twitch": {
+  "freesoundId": 476437,
+  "name": "ThroatCutGurgle.mp3",
+  "author": "shelbyshark",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/shelbyshark/sounds/476437/",
+  "seconds": 0.8,
+  "kbps": 64,
+  "bytes": 6940
+ },
+ "z_sleeper_rise": {
+  "freesoundId": 578874,
+  "name": "BoneSnaping.mp3",
+  "author": "samueleunimancer",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/samueleunimancer/sounds/578874/",
+  "seconds": 1.35,
+  "kbps": 96,
+  "bytes": 16659,
+  "mixedWith": [
+   {
+    "freesoundId": 537883,
+    "name": "Monster roar",
+    "author": "colorsCrimsonTears",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/colorsCrimsonTears/sounds/537883/"
+   },
+   {
+    "freesoundId": 398032,
+    "name": "Splash",
+    "author": "swordofkings128",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/swordofkings128/sounds/398032/"
+   }
+  ]
  }
 }

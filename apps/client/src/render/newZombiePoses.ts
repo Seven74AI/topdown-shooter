@@ -1,4 +1,4 @@
-import { FADE_S, PLAN, blockAt, clawAt, flinchAt, screamAt, shoveAt, warningAt, type PoseSample } from "./newZombiePlan";
+import { FADE_S, PLAN, blockAt, blowAt, clawAt, riseAt, flinchAt, screamAt, shoveAt, warningAt, type PoseSample } from "./newZombiePlan";
 import type { NewZombieType } from "./city/newZombieFrames";
 
 /** What the simulation says a new zombie is doing this frame. */
@@ -6,6 +6,8 @@ export const NOW_WALK = 0;
 /** A Screamer warning, or a Riot zombie pulling his shield in. */
 export const NOW_WINDUP = 1;
 export const NOW_SCREAM = 2;
+/** A Sleeper getting up. */
+export const NOW_RISE = 3;
 
 const NEVER = -1e9;
 
@@ -60,6 +62,11 @@ export class NewZombiePoses {
     this.attack[id] = now;
   }
 
+  /** A Sleeper's blow landed. */
+  blow(id: number, now: number): void {
+    if (this.mode[id] === NOW_WALK && now - (this.attack[id] as number) >= PLAN.sleeper.strike.holdS) this.attack[id] = now;
+  }
+
   /** A bullet stopped at the shield. */
   blocked(id: number, now: number): void {
     const B = PLAN.riot.block;
@@ -84,7 +91,7 @@ export class NewZombiePoses {
 
   /**
    * The moment slot `id` shows now into `s`; false: it just walks. `simS`: seconds the simulation has counted in this
-   * state (Screamer), `windupS`: how long the windup lasts, `now` / `dt`: the scene's time and frame (s).
+   * state (Screamer), `windupS`: how long the windup (a Sleeper's getting up) lasts, `now` / `dt`: the scene's time and frame (s).
    */
   sample(id: number, type: NewZombieType, state: number, simS: number, windupS: number, now: number, dt: number, s: PoseSample): boolean {
     if (type === "screamer") {
@@ -100,6 +107,18 @@ export class NewZombiePoses {
       }
       this.mode[id] = NOW_WALK;
       return clawAt(now - (this.attack[id] as number), s);
+    }
+    if (type === "sleeper") {
+      if (state === NOW_RISE) {
+        // from when this screen first saw it (a phone that joins in the middle can't know more); it ends with the state
+        this.clock[id] = this.mode[id] === NOW_RISE ? Math.min(windupS, (this.clock[id] as number) + dt) : 0;
+        this.mode[id] = NOW_RISE;
+        this.attack[id] = NEVER;
+        riseAt((this.clock[id] as number) / windupS, windupS, s);
+        return true;
+      }
+      this.mode[id] = NOW_WALK;
+      return blowAt(now - (this.attack[id] as number), s);
     }
     if (state === NOW_WINDUP) {
       if (this.mode[id] !== NOW_WINDUP) this.pull[id] = now;

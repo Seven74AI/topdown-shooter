@@ -16,7 +16,7 @@ import {
   burningOfTypeState,
   createWorld,
   loadBalance,
-  rebuildGrid,
+  rebuildZombieGrid,
   spawnZombie,
   stateOfTypeState,
   typeOfTypeState,
@@ -42,7 +42,7 @@ function line(zombies: number) {
   const client = { state: 1, ref: { bufferedAmount: 0 }, sendBytes: (_t: number, b: Uint8Array) => void frames.push(b.slice()) };
   const send = (): Uint8Array => {
     world.tick++;
-    rebuildGrid(world.zombieGrid, world.zombies.aliveIds, world.zombies.aliveCount, world.zombies.x, world.zombies.y); // as a tick does
+    rebuildZombieGrid(world); // as a tick does
     encoder.prepare(world);
     encoder.send(world, client, stats, 24, 16);
     return frames.at(-1) as Uint8Array;

@@ -1,7 +1,7 @@
 import type { Balance } from "../config/balance";
 
 /** Zombie type index ↔ balance id. Order is fixed; append only (the index goes on the wire in Story 2.5). */
-export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7. The wire holds 32 (`net/hordeFormat.ts`, Story 15.1)
+export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot", "sleeper"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7; Story 15.2: sleeper = 8. The wire holds 32 (`net/hordeFormat.ts`, Story 15.1)
 export type ZombieTypeId = (typeof ZOMBIE_TYPES)[number];
 
 /** Per-zombie behaviour state stored as a u8 in the pool. More states arrive later (flank, windup, rush…). */
@@ -29,7 +29,16 @@ export const ZOMBIE_STATE = {
   STAMPEDE: 6,
   /** Story 14.3: a Screamer's scream and the moment after it. */
   SCREAM: 7,
+  /** Story 15.2: a Sleeper lying still, exactly like one of the bodies (`zombies/sleeper.ts`): nothing may show that it is there. */
+  LYING: 8,
+  /** Story 15.2: a Sleeper getting up (it stands and hits nothing). */
+  RISING: 9,
 } as const;
+
+/** Story 15.2: a Sleeper that still lies. Everything that looks at zombies passes it over; only the weapons' capsule test finds it. */
+export function isLyingState(state: number): boolean {
+  return state === ZOMBIE_STATE.LYING;
+}
 
 /** Story 14.3: a Screamer screaming (it stands; the horde round it is already sped up). */
 export function isScreamState(state: number): boolean {

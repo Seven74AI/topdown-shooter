@@ -23,7 +23,7 @@ import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
  */
 const balance = loadBalance();
 const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2 };
+const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2 };
 function allReady(): void {
   for (const t of TYPES) for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) setCharReadyForTests(animFrame(t, v, f.key));
 }

@@ -49,6 +49,15 @@ export function shoveHitSound(x: number, y: number, look: number): void {
   playSfxAt("zombie_riot_shove_hit", x, y, 0, PLAN.riot.shove.hitS - PLAN.riot.shove.windupS, 0, look);
 }
 
+/** Story 15.2 (SL1-E): a Sleeper's hand jerks: a rattle deep in its throat, for who listens. */
+export function sleeperRattleSound(x: number, y: number): void {
+  playSfxAt("zombie_sleeper_twitch", x, y);
+}
+/** Story 15.2 (SL2-B): it gets up. */
+export function sleeperUpSound(x: number, y: number): void {
+  playSfxAt("zombie_sleeper_rise", x, y);
+}
+
 /** The next wave's twist is announced (with its banner, once per twist). */
 export function twistSound(): void {
   playSfx("event_twist_announced");

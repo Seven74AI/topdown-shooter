@@ -118,6 +118,17 @@ describe("Story 15.1: when the new zombie's card shows", () => {
     expect(run(c, build, 2048, 10_000)).toBe(0);
   });
 
+  it("a banner in the very frame of the tap ends it too (Story 15.2 T0)", () => {
+    const c = new CastCue();
+    const build = world("build", 3, SCREAMER);
+    run(c, build, 0, 2000);
+    expect(c.visible).toBe(true);
+    c.close();
+    c.update(build, true, 2016);
+    expect(c.type).toBeNull();
+    expect(run(c, build, 2032, 10_000)).toBe(0);
+  });
+
   it("a tap closes it (it slides out), and it stays away; it goes with its wave; a new scene starts clean", () => {
     const c = new CastCue();
     const build = world("build", 3, SCREAMER);

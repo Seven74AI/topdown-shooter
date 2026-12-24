@@ -464,6 +464,7 @@ describe("syncState", () => {
 
   it("Story 4.5: the decay stage and variants are written only when they change (bytes on change, none per tick); reset clears them", () => {
     const { controller, state, encoder } = setup();
+    controller.tick(); // Story 15.2: the bodies are laid on the first tick (their mask is sent once)
     syncState(state, controller);
     expect(state.decayStage).toBe(1);
     expect(state.decayVariants).toBe(controller.world.decay.variants);
@@ -529,6 +530,7 @@ describe("syncState", () => {
   it("Story 6.3: blackoutPct and halfDark are written on change only (≤ 3 B on the change tick, none per tick); reset clears them", () => {
     const { controller, state, encoder } = setup();
     const w = controller.world;
+    controller.tick(); // Story 15.2: the bodies are laid on the first tick (their mask is sent once)
     syncState(state, controller);
     expect([state.blackoutPct, state.halfDark]).toEqual([0, false]);
     encoder.encode();

@@ -18,6 +18,7 @@ import { createPathingState, updatePathing, type PathingState } from "../zombies
 import { createObstacles, type ObstacleState } from "../map/obstacles";
 import { createTwistState, type TwistState } from "../twists/twistState";
 import { createCastState, type CastState } from "../waves/cast";
+import { createBodyState, type BodyState } from "../bodies/bodies";
 import { FIRST_DECAY_STAGE } from "../map/decayStage";
 import { createDecayState, pickDecayVariants, type DecayState } from "../decay/decayState";
 import { createSeedStreams, type SeedStreams } from "./seedStreams";
@@ -156,6 +157,8 @@ export interface World {
   readonly twists: TwistState;
   /** Story 15.1: the run's special zombies (`waves/cast.ts`); the client's mirror has only `coming`. */
   readonly cast: CastState;
+  /** Story 15.2: the still bodies in the streets (`bodies/bodies.ts`); only the mask is synced, every host works out the places. */
+  readonly bodies: BodyState;
   /** Story 14.5: the run's side objective (synced to clients; drawn and run by the server and solo). */
   readonly objective: ObjectiveState;
   /**
@@ -299,6 +302,7 @@ export function createWorld(opts: CreateWorldOptions): World {
     special: createSpecialEventState(), // Story 6.8
     twists: createTwistState(), // Story 14.1
     cast: createCastState(), // Story 15.1
+    bodies: createBodyState(), // Story 15.2
     objective: createObjectiveState(), // Story 14.5
     loot: createLootState(), // Story 7.12
     extract: createExtractState(), // Story 12.2

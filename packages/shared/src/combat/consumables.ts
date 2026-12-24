@@ -1,3 +1,4 @@
+import { isLyingState } from "../zombies/zombieTypes";
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import type { PlayerInput } from "../net/input";
@@ -122,6 +123,7 @@ export function throwDirection(world: Readonly<World>, p: Readonly<PlayerState>,
   let bestD2 = reach * reach;
   for (let k = 0; k < z.aliveCount; k++) {
     const id = z.aliveIds[k] as number;
+    if (isLyingState(z.state[id] as number)) continue; // Story 15.2
     const dx = (z.x[id] as number) - p.x;
     const dy = (z.y[id] as number) - p.y;
     const d2 = dx * dx + dy * dy;

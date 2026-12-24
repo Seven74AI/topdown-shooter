@@ -212,6 +212,7 @@ describe("Story 6.5 D6 / D11 / brief 22: alive cap 110 while it warns or lives",
   it("the director spawns no zombie above 110 while it lives; zombies above it are not killed", () => {
     const w = world({ systems: {} });
     w.debug.godMode = true;
+    w.debug.cast = []; // Story 15.2: the Sleepers of wave 9 are there from its start, so fewer are left to queue
     w.debug.bossWaves = [9];
     addPlayer(w, "p0", 24, 16);
     startBuild(w);

@@ -217,6 +217,16 @@ describe("Story 6.8 F5: the alarm pulls, it doesn't teleport or trap", () => {
     expect(world.zombies.x[id]!).toBeLessThan(40); // heading west to the team
   });
 
+  it("Story 15.2: a lying Sleeper isn't pulled; the Walker on the same spot is", () => {
+    const { world } = sounding();
+    const sleeper = spawnZombie(world, "sleeper", 38, 21, true);
+    world.zombies.state[sleeper] = ZOMBIE_STATE.LYING;
+    const walker = spawnZombie(world, "walker", 38, 21, true);
+    tickN(world, 5);
+    expect(world.zombies.lureTicks[walker]).toBeGreaterThan(0);
+    expect([world.zombies.lureTicks[sleeper], world.zombies.x[sleeper], world.zombies.y[sleeper]]).toEqual([0, 38, 21]);
+  });
+
   it("the pull ends after 15 s: event.ended, every lure cleared, the fields idle", () => {
     const { world, events } = sounding();
     const id = spawnZombie(world, "walker", 40, 21, true);

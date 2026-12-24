@@ -4,7 +4,7 @@ import { objectiveBlocksBuilding } from "../objectives/props";
 import type { World } from "../core/world";
 import { err, ok, type Result } from "../core/result";
 import { spendMoney } from "../economy/economy";
-import { maxZombieRadius } from "../zombies/zombieTypes";
+import { isLyingState, maxZombieRadius } from "../zombies/zombieTypes";
 import { circleOverlapsBox } from "./collision";
 import { BUILD_GRID_M } from "../config/constants";
 import { inPool } from "../meta/pool";
@@ -263,6 +263,7 @@ export function footprintBlocked(world: Readonly<World>, box: Readonly<Box>, exc
     const rz = maxZombieRadius(world.balance);
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
+      if (isLyingState(z.state[id] as number)) continue; // Story 15.2
       if (circleOverlapsBox(z.x[id] as number, z.y[id] as number, rz, box.minX, box.minY, box.maxX, box.maxY)) return true;
     }
   }
@@ -345,6 +346,7 @@ export function blockReason(world: Readonly<World>, ownerId: string, box: Readon
     const rz = maxZombieRadius(world.balance);
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
+      if (isLyingState(z.state[id] as number)) continue; // Story 15.2
       if (circleOverlapsBox(z.x[id] as number, z.y[id] as number, rz, box.minX, box.minY, box.maxX, box.maxY)) return setReason(out, "zombie", -1, id, "");
     }
   }

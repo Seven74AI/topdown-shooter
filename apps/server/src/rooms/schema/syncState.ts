@@ -1,4 +1,4 @@
-import { BOUNTY_NONE_WIRE, DROP_PHASE, OBJECTIVE_STATE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bossSlotOf, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
+import { BOUNTY_NONE_WIRE, DROP_PHASE, OBJECTIVE_STATE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bodiesSeen, bossSlotOf, castMask, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
 import type { RunController } from "../../run/RunController";
 import { BossState, BuildingState, CastState, ObjectiveState, type PlayerState, type RunState } from "./RunState";
 
@@ -45,6 +45,10 @@ export function syncState(state: RunState, controller: RunController): void {
   syncObjective(state, world); // Story 14.5
   if (!state.cast) state.cast = new CastState(); // Story 15.1
   if (state.cast.coming !== world.cast.coming) state.cast.coming = world.cast.coming;
+  const types = castMask(world); // Story 15.2
+  if (state.cast.types !== types) state.cast.types = types;
+  const bodies = bodiesSeen(world);
+  if (state.cast.bodies !== bodies) state.cast.bodies = bodies;
   syncLootBag(state, world); // Story 7.12
 }
 

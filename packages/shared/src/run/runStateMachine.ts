@@ -18,6 +18,7 @@ import { endSpecialEvent, eventHoldsWave } from "../events/specialEvents";
 import { scheduleEndlessEvent } from "./endlessEvents";
 import { armEndlessEvent } from "../events/schedule";
 import { clearForBoss, endObjective } from "../objectives/objective";
+import { ensureBodies, refillBodies } from "../bodies/bodies";
 import { beginExtract, updateExtract } from "./extract";
 
 /**
@@ -117,6 +118,8 @@ export function startBuild(world: World): void {
   drainBlasts(world); // Story 5.8 review L1: a Bloater killed on the wave's last tick still bursts
   clearBlasts(world); // Story 5.8: no queued blasts, no gas clouds in a build phase
   returnOutPlayers(world);
+  if (world.bodies.placed) refillBodies(world); // Story 15.2: everybody stands where they will be
+  else ensureBodies(world);
   if (decayed) decayFinish(world, from);
   drawAllOffers(world); // Story 5.13: each player's card offer, after the decay steps (loadouts final)
   const lastEndless = world.run.lastEndlessEvent;

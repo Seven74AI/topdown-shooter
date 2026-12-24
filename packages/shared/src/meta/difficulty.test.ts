@@ -61,7 +61,7 @@ describe("Story 14.2: the wave size", () => {
         w.waves.number = n - 1;
         startWave(w);
         expect(w.waves.size, `level ${level} wave ${n}`).toBe(Math.round(waveSize(balance, n, 2, n > 10) * mult));
-        expect(w.waves.queued).toBe(w.waves.size);
+        expect(w.waves.queued + w.zombies.aliveCount).toBe(w.waves.size); // Story 15.2: the wave's Sleepers lie there already
         expect(w.waves.hpMult).toBe(1);
         expect(w.balance.waves.maxAlive).toBe(balance.waves.maxAlive);
       }

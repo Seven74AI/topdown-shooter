@@ -1,4 +1,5 @@
 import { GRID_CELL_M, ZOMBIE_HISTORY_TICKS, ZOMBIE_POOL_CAPACITY } from "../config/constants";
+import { isLyingState } from "../zombies/zombieTypes";
 import { createSpatialGrid, rebuildGrid, type SpatialGrid } from "../core/spatialGrid";
 import type { World } from "../core/world";
 import type { DistrictBounds } from "../map/placeholderMap";
@@ -26,7 +27,7 @@ export interface ZombieHistory {
   /** Story 14.4: where each shield pointed (`ZombiePool.facing`): a shot meets it as the shooter saw it. */
   readonly facing: Float32Array;
   readonly generation: Uint8Array;
-  /** 1 if the slot held a live zombie at that row's tick. */
+  /** 1 if the slot held a live zombie at that row's tick; Story 15.2: 2 = a Sleeper that lay. */
   readonly alive: Uint8Array;
   /** Tick label of each row (the `world.tick` after the step that wrote it), -1 = empty. */
   readonly tickOf: Int32Array;
@@ -39,6 +40,9 @@ export interface ZombieView {
   /** Story 14.4: where the shields point (at the older of the two ticks a position is drawn between). */
   readonly facing: Float32Array;
   readonly grid: SpatialGrid;
+  /** Story 15.2: the Sleepers that lay then (not in the grid), also those that have got up since. */
+  readonly lyingIds: Int32Array;
+  lyingCount: number;
 }
 
 /** Scratch for `rewoundView` (preallocated per World; not simulation state). */
@@ -70,6 +74,8 @@ export function createRewoundView(map: DistrictBounds, capacity = ZOMBIE_POOL_CA
     y: new Float32Array(capacity),
     facing: new Float32Array(capacity),
     grid: createSpatialGrid(map, GRID_CELL_M, capacity),
+    lyingIds: new Int32Array(capacity),
+    lyingCount: 0,
     ids: new Int32Array(capacity),
     count: 0,
     builtTick: Number.NaN,
@@ -92,7 +98,7 @@ export function recordZombieHistory(world: World): void {
   h.facing.set(z.facing, base);
   h.generation.set(z.generation, base);
   const alive = h.alive;
-  for (let id = 0; id < h.capacity; id++) alive[base + id] = (z.alivePos[id] as number) >= 0 ? 1 : 0;
+  for (let id = 0; id < h.capacity; id++) alive[base + id] = (z.alivePos[id] as number) >= 0 ? (isLyingState(z.state[id] as number) ? 2 : 1) : 0;
   h.tickOf[row] = world.tick;
 }
 
@@ -150,12 +156,19 @@ export function rewoundView(world: World, at: number): ZombieView | null {
   const b0 = r0 * cap;
   const b1 = r1 * cap;
   let n = 0;
+  v.lyingCount = 0;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
     const gen = z.generation[id] as number;
-    if (h.alive[b0 + id] !== 1 || h.generation[b0 + id] !== gen) continue; // not there yet at `at`
+    if (h.alive[b0 + id] === 0 || h.generation[b0 + id] !== gen) continue; // not there yet at `at`
     const x0 = h.x[b0 + id] as number;
     const y0 = h.y[b0 + id] as number;
+    if (h.alive[b0 + id] === 2) {
+      v.x[id] = x0; // Story 15.2: where it lay, whatever it does now
+      v.y[id] = y0;
+      v.lyingIds[v.lyingCount++] = id;
+      continue;
+    }
     let x1 = x0;
     let y1 = y0;
     if (upperLive) {

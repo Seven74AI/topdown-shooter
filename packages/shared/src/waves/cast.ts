@@ -2,7 +2,7 @@ import type { Balance } from "../config/balance";
 import { createRng } from "../core/rng";
 import { streamSeed } from "../core/seedStreams";
 import type { World } from "../core/world";
-import { ZOMBIE_TYPES, type ZombieTypeId } from "../zombies/zombieTypes";
+import { isLyingState, ZOMBIE_TYPES, type ZombieTypeId } from "../zombies/zombieTypes";
 
 /**
  * Story 15.1 (Epic 15, designer 2026-12-24): the run's cast, the special zombies of this run (`waves.json › cast`).
@@ -24,7 +24,7 @@ export interface CastState {
   readonly types: Int8Array;
   /**
    * The new zombie whose card is due (`ZOMBIE_TYPES` index + 1, 0 none): in the build phase before its first wave and in
-   * that wave. The one part of the cast on the wire: the client's mirror has only this.
+   * that wave. On the wire, with which types they are (`castMask`, for their pictures); the slots and waves are not.
    */
   coming: number;
 }
@@ -93,6 +93,30 @@ function endlessWave(world: Readonly<World>, wave: number): boolean {
   return world.run.endless && wave > world.balance.waves.runWaves;
 }
 
+/** The run's cast as a mask (bit = `ZOMBIE_TYPES` index): what the clients are told, to have the pictures of those and no others. */
+export function castMask(world: Readonly<World>): number {
+  let m = 0;
+  for (let i = 0; i < CAST_SLOTS; i++) if ((world.cast.types[i] as number) >= 0) m |= 1 << (world.cast.types[i] as number);
+  return m;
+}
+/** The client mirror's cast from that mask (in no slot order: only `castPictures` reads it there). */
+export function setCastMask(world: World, mask: number): void {
+  if (castMask(world) === mask) return;
+  const s = world.cast;
+  s.types.fill(-1);
+  let n = 0;
+  for (let t = 0; t < ZOMBIE_TYPES.length && n < CAST_SLOTS; t++) if ((mask >>> t) & 1) s.types[n++] = t;
+}
+/** The cast zombies whose pictures a screen needs from now on: the run's, and from the vote on the whole pool (endless waves use it). */
+export function castPictures(world: Readonly<World>): number {
+  let m = castMask(world);
+  if (world.run.phase === "vote" || world.run.endless) {
+    const { isCast } = poolOf(world.balance);
+    for (let t = 0; t < isCast.length; t++) if (isCast[t] === 1) m |= 1 << t;
+  }
+  return m;
+}
+
 /** The type index whose first wave is `wave`, or −1 (never two: the arrival waves differ). */
 export function castTypeArriving(world: Readonly<World>, wave: number): number {
   if (endlessWave(world, wave) || wave > world.balance.waves.cast.lastWave) return -1;
@@ -108,20 +132,27 @@ export function inCast(world: Readonly<World>, type: number, wave: number): bool
   return false;
 }
 
-/** How many of type index `type` wave `wave` of `size` zombies holds: its share, rounded down, at least 1; 0 when it isn't in the wave. */
-export function castCount(world: Readonly<World>, type: number, wave: number, size: number): number {
+/**
+ * How many of type index `type` wave `wave` of `size` zombies for `players` holds: its share, rounded down, at least 1, or the
+ * fixed number for that many players (Story 15.2: Sleepers); 0 when it isn't in the wave.
+ */
+export function castCount(world: Readonly<World>, type: number, wave: number, size: number, players: number): number {
   if (!inCast(world, type, wave)) return 0;
   const share = world.balance.waves.cast.share[ZOMBIE_TYPES[type] as string];
   if (!share) return 0;
+  if ("count" in share) return share.count[Math.min(share.count.length, Math.max(1, players)) - 1] as number;
   return Math.max(1, Math.floor((size * (castTypeArriving(world, wave) === type ? share.arrivePct : share.pct)) / 100));
 }
 
-/** Cast zombies alive that count toward `cast.maxAlive` (counted only when one is about to spawn: no per-tick scan). */
+/** Cast zombies alive that count toward `cast.maxAlive`, a Sleeper only once it is up (Story 15.2) (counted only when one is about to spawn: no per-tick scan). */
 export function castAlive(world: Readonly<World>): number {
   const z = world.zombies;
   const { isCast } = poolOf(world.balance);
   let n = 0;
-  for (let i = 0; i < z.aliveCount; i++) n += isCast[z.type[z.aliveIds[i] as number] as number] as number;
+  for (let i = 0; i < z.aliveCount; i++) {
+    const id = z.aliveIds[i] as number;
+    if (!isLyingState(z.state[id] as number)) n += isCast[z.type[id] as number] as number;
+  }
   return n;
 }
 

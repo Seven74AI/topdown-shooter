@@ -165,7 +165,7 @@ export {
   type SimEventsFlushed,
 } from "./net/netEvents";
 export { movePlayers, updatePlayers } from "./player/movement";
-export { ZOMBIE_STATE, ZOMBIE_TYPES, isRushState, isScreamState, isSwellState, isWindupState, type ZombieTypeId } from "./zombies/zombieTypes";
+export { ZOMBIE_STATE, ZOMBIE_TYPES, isLyingState, isRushState, isScreamState, isSwellState, isWindupState, type ZombieTypeId } from "./zombies/zombieTypes";
 export { isZombieAlive, killZombie, spawnZombie, zombieTypeOf, type ZombiePool } from "./zombies/zombiePool";
 export { SPAWN_CLEAR_M, spawnInView, spawnRing, type ViewRect } from "./zombies/spawnRing";
 export { BRUTE_LOOKS, announceSpawn, bruteLookIndex } from "./zombies/brute"; // Story 5.7
@@ -706,6 +706,7 @@ export { consumableCounters, createThrowAim, launcherRangeInHand, rememberAim, t
 export { clearMolotovZones, createMolotovZones, igniteMolotov, molotovStats, molotovZoneAt, type MolotovZones } from "./hazards/molotov";
 export { clipConeOutline, coneClipCm, coneDirX, coneDirY, coneEaseOut, coneHeading, coneOutline, coneScaleAt, molotovConeShape, sdConeFull, sdMolotovZone, type MolotovConeConfig, type MolotovConeShape } from "./hazards/molotovCone";
 export { type ConsumableItemStats } from "./config/balanceSchema";
+export { LYING_SPOTS, layDown, lyingDistance, lyingHitT, lyingShotT, rebuildZombieGrid, sleepOf, sleeperStats } from "./zombies/sleeper"; // Story 15.2
 export { EXPLOSION_KINDS, blastResult, createExplosionSpec, explode, explosionCounters, type ExplosionKind, type ExplosionSpec } from "./combat/explosion";
 export { boxBlocked, findBoxFreeSpot, findFreeSpotNear, spotBlocked } from "./player/freeSpot";
 export { owns, shopBuildings, titleCase, weaponName, type ShopBuilding, type ShopError } from "./economy/shop";
@@ -910,7 +911,9 @@ export {
 // (its zod schemas are module-level calls Rollup can't drop, so through this index they would land in the game's chunk).
 export { BOUNTY_NONE_WIRE, TWIST_KINDS, twistKindOf, twistOfWave, type TwistKind, type TwistState } from "./twists/twistState";
 export { drawTwists, refreshTwist, waveTwist } from "./twists/twists";
-export { CAST_SLOTS, castAlive, castCount, castTypeArriving, createCastState, drawCast, inCast, isCastType, parseDevCast, refreshCast, type CastState } from "./waves/cast";
+export { BODY_LOOKS, MAX_BODIES, PLACE_NEAR_M, bodiesSeen, createBodyState, ensureBodies, fullMask, hasBody, placeAt, placeNear, refillBodies, setBody, type BodyState } from "./bodies/bodies"; // Story 15.2
+export { bodySpots, placeBodies } from "./bodies/placement";
+export { CAST_SLOTS, castAlive, castCount, castMask, castPictures, castTypeArriving, createCastState, drawCast, inCast, isCastType, parseDevCast, refreshCast, setCastMask, type CastState } from "./waves/cast";
 // Story 14.5: the side objective
 export { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE, type ObjectiveDropState, type ObjectiveKind, type ObjectiveState } from "./objectives/objectiveState";
 export { inObjectiveRing, nearObjective, objectiveBlocksBuilding, objectiveHoldTicks, objectiveKind, objectiveLook, objectiveStands, objectiveStateTicks, objectiveUsable, type PropBox, type PropLook } from "./objectives/props";

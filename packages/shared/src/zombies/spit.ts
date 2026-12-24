@@ -13,7 +13,7 @@ import { damageSurvivor, survivorTarget, survivorWanted } from "../events/surviv
 import { AREA_KIND, clearAreas, spawnArea } from "../hazards/areaPool";
 import { freeSpit, clearSpits } from "./spitPool";
 import { zombieTypeOf } from "./zombiePool";
-import { ZOMBIE_STATE, isRushState, isWindupState } from "./zombieTypes";
+import { isLyingState, ZOMBIE_STATE, isRushState, isWindupState } from "./zombieTypes";
 import { DAMAGE_SOURCE_ACID } from "../core/simEvents";
 
 /**
@@ -148,7 +148,7 @@ export function allRemainingHoldingSpitters(world: World): boolean {
   let any = false;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
-    if (z.waveZombie[id] !== 1) continue;
+    if (z.waveZombie[id] !== 1 || isLyingState(z.state[id] as number)) continue;
     if (types[zombieTypeOf(z, id)]?.spit === undefined) return false;
     any = true;
   }
@@ -156,7 +156,7 @@ export function allRemainingHoldingSpitters(world: World): boolean {
   collectStanding(world);
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
-    if (z.waveZombie[id] !== 1 || isWindupState(z.state[id] as number)) continue;
+    if (z.waveZombie[id] !== 1 || isLyingState(z.state[id] as number) || isWindupState(z.state[id] as number)) continue;
     const spit = types[zombieTypeOf(z, id)]?.spit;
     if (!spit || spitTargetFor(world, z.x[id] as number, z.y[id] as number, spit.rangeM) === null) return false;
   }

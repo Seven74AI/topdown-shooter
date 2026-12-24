@@ -184,9 +184,11 @@ const objectiveFields = {
 export const ObjectiveState = schema(objectiveFields, "ObjectiveState");
 export type ObjectiveState = SchemaType<typeof ObjectiveState>;
 
-/** Story 15.1: the run's cast (one nested schema: `RunState` is close to Colyseus's 63 fields); written on change only. */
+/** Stories 15.1, 15.2: the run's cast and the mask of its still bodies (one nested schema: `RunState` is close to Colyseus's 63 fields); written on change only. */
 const castFields = {
   coming: t.uint8().default(0),
+  types: t.uint32().default(0), // Story 15.2
+  bodies: t.uint16().default(0),
 };
 export const CastState = schema(castFields, "CastState");
 export type CastState = SchemaType<typeof CastState>;

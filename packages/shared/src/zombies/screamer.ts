@@ -1,9 +1,8 @@
 import type { World } from "../core/world";
 import type { ScreamStats } from "../config/balanceSchema";
-import type { PlayerState } from "../player/player";
 import { ticksFor } from "../core/time";
-import { shotLineClear } from "../combat/cover";
-import { ZOMBIE_STATE, isRushState, isWindupState } from "./zombieTypes";
+import { playerNear } from "./playerNear";
+import { ZOMBIE_STATE, isLyingState, isRushState, isWindupState } from "./zombieTypes";
 import { zombieTypeOf } from "./zombiePool";
 
 /**
@@ -57,27 +56,6 @@ export function isRushing(world: Readonly<World>, id: number): boolean {
   return isRushState(state) || (state === ZOMBIE_STATE.SCREAM && world.waves.rushing && z.waveZombie[id] === 1);
 }
 
-/** `playerNear` scratch (a module-level callback: no closure per tick). */
-const near = { world: null as World | null, x: 0, y: 0, r2: 0, found: false };
-const checkNear = (p: PlayerState): void => {
-  if (near.found || p.status !== "alive") return;
-  const dx = p.x - near.x;
-  const dy = p.y - near.y;
-  if (dx * dx + dy * dy <= near.r2 && shotLineClear(near.world as World, near.x, near.y, p.x, p.y)) near.found = true;
-};
-
-/** A standing player is within `m` of (x, y) with no map cover in between. */
-function playerNear(world: World, x: number, y: number, m: number): boolean {
-  near.world = world;
-  near.x = x;
-  near.y = y;
-  near.r2 = m * m;
-  near.found = false;
-  world.players.forEach(checkNear);
-  near.world = null;
-  return near.found;
-}
-
 /** Every living Screamer's warning, scream and cooldown, once per tick before the zombies move. */
 export function updateScreamers(world: World): void {
   const z = world.zombies;
@@ -124,7 +102,7 @@ function scream(world: World, id: number, s: Readonly<ScreamStats>): void {
   let boosted = 0;
   for (let i = 0; i < z.aliveCount; i++) {
     const j = z.aliveIds[i] as number;
-    if (z.state[j] === ZOMBIE_STATE.STAMPEDE || !types[zombieTypeOf(z, j)]?.hearsScream) continue;
+    if (z.state[j] === ZOMBIE_STATE.STAMPEDE || isLyingState(z.state[j] as number) || !types[zombieTypeOf(z, j)]?.hearsScream) continue;
     const dx = (z.x[j] as number) - x;
     const dy = (z.y[j] as number) - y;
     if (dx * dx + dy * dy > s.radiusM * s.radiusM) continue;

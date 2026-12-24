@@ -1,5 +1,5 @@
 import { ticksFor } from "../core/time";
-import { queryRadius, rebuildGrid } from "../core/spatialGrid";
+import { queryRadius } from "../core/spatialGrid";
 import type { SystemFn } from "../core/systems";
 import type { World } from "../core/world";
 import { isGodFor } from "../core/god";
@@ -12,7 +12,7 @@ import { PUSH_ESCAPED, PUSH_STUCK, distanceToBox, hasObstacles, pushOutOfBuildin
 import { buildingById, damageBuilding, type Building } from "../buildings/buildings";
 import { FLOW_CELL_M, ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { LURE_READY, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell, flowSharedMaxAgeTicks, flowStepBuilding, inFlankCone, isWideType, wideGapRing, type FlowField, type NavGrid, type ZombieProgress } from "./flowField";
-import { ZOMBIE_STATE, ZOMBIE_TYPES, isRushState, isWindupState } from "./zombieTypes";
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isLyingState, isRushState, isWindupState } from "./zombieTypes";
 import { knockPlayer } from "../player/knockback";
 import { meleeLineClear, segmentBoxEntryT } from "../combat/cover";
 import { segmentHitsFire } from "../decay/fire";
@@ -22,6 +22,7 @@ import { catchOnBearTraps } from "../buildings/bearTrap";
 import { BLOATER_SWELL_WEAPON, burstBurntSwells, startSwell, tickSwell } from "./bloater";
 import { killZombie } from "./zombiePool";
 import { updateScreamers } from "./screamer";
+import { rebuildZombieGrid, updateSleepers } from "./sleeper";
 import { facesSpot, turnShield } from "./shield";
 import { stampedeContact, stampedeSteer, stampedeVel } from "../events/stampede";
 import { damageSurvivor, survivorTarget, survivorWanted } from "../events/survivor";
@@ -137,10 +138,10 @@ function nearestInFront(world: World, id: number, x: number, y: number, shield: 
 
 /**
  * Story 14.3: a zombie that stands and does its own thing: winding up a swing, warning or screaming. It neither walks nor
- * hits anything meanwhile, not even a wall it touches while a bear trap holds it (review L1).
+ * hits anything meanwhile, not even a wall it touches while a bear trap holds it (review L1). Story 15.2: nor a Sleeper getting up.
  */
 function isBusy(stats: Readonly<ZombieTypeStats>, state: number): boolean {
-  return state === ZOMBIE_STATE.SCREAM || ((stats.windupS > 0 || stats.scream !== undefined) && isWindupState(state));
+  return state === ZOMBIE_STATE.SCREAM || state === ZOMBIE_STATE.RISING || ((stats.windupS > 0 || stats.scream !== undefined) && isWindupState(state));
 }
 
 /** Story 6.8 (F5): a standing player's centre is within `m` of (x, y). */
@@ -270,6 +271,7 @@ function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y
  * depend on iteration order.
  */
 export const updateZombies: SystemFn = (world, dtS) => {
+  updateSleepers(world); // Story 15.2: before the grid, which leaves the lying ones out
   const pool = world.zombies;
   const n = pool.aliveCount;
   const ids = pool.aliveIds;
@@ -281,7 +283,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
     pool.prevX[id] = pool.x[id] as number;
     pool.prevY[id] = pool.y[id] as number;
   }
-  rebuildGrid(world.zombieGrid, ids, n, pool.x, pool.y);
+  rebuildZombieGrid(world);
   fillTypeRadius(world); // D13: the radius table of pass 2 and `resolveOverlaps`
   collectAlivePlayers(world);
   collectStanding(world); // Story 5.6: the Spitters' target list
@@ -300,6 +302,11 @@ export const updateZombies: SystemFn = (world, dtS) => {
     const id = ids[i] as number;
     const stats = world.balance.zombies.types[zombieTypeOf(pool, id)];
     if (!stats) continue;
+    if (isLyingState(pool.state[id] as number)) {
+      pool.vx[id] = 0; // Story 15.2: it lies there; everyone walks over it
+      pool.vy[id] = 0;
+      continue;
+    }
     const x = pool.x[id] as number;
     const y = pool.y[id] as number;
     let vx = 0;
@@ -446,6 +453,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
   // Pass 2: move and clamp to the map.
   for (let i = 0; i < n; i++) {
     const id = ids[i] as number;
+    if (isLyingState(pool.state[id] as number)) continue; // Story 15.2: not even the clamp may move it
     const rz = typeRadius[pool.type[id] as number] ?? 0;
     pool.x[id] = Math.min(widthM - rz, Math.max(rz, (pool.x[id] as number) + (pool.vx[id] as number) * dtS));
     pool.y[id] = Math.min(heightM - rz, Math.max(rz, (pool.y[id] as number) + (pool.vy[id] as number) * dtS));
@@ -461,6 +469,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
     const id = ids[i] as number;
     const stats = world.balance.zombies.types[zombieTypeOf(pool, id)];
     if (!stats) continue;
+    if (isLyingState(pool.state[id] as number)) continue; // Story 15.2: nobody pushes it, it touches nobody
     const rz = stats.radiusM;
     let x = pool.x[id] as number;
     let y = pool.y[id] as number;
@@ -482,8 +491,9 @@ export const updateZombies: SystemFn = (world, dtS) => {
 
     // Story 5.14 (AC 3): a held zombie isn't moved by a player body or a push-out; its hold burns
     // one tick per movement tick (it still attacks below).
-    const held = (pool.holdTicks[id] as number) > 0;
-    if (held) pool.holdTicks[id] = (pool.holdTicks[id] as number) - 1;
+    const inJaws = (pool.holdTicks[id] as number) > 0;
+    const held = inJaws || pool.state[id] === ZOMBIE_STATE.RISING; // Story 15.2: getting up, it stays where it lay
+    if (inJaws) pool.holdTicks[id] = (pool.holdTicks[id] as number) - 1;
     // Story 6.8 (F7): a stampede Runner hits each standing player it touches once, on its own mask; never bites or swings.
     const stampede = pool.state[id] === ZOMBIE_STATE.STAMPEDE;
     if (stampede) stampedeContact(world, id, x, y, rz, CONTACT_EPS_M);
@@ -887,6 +897,7 @@ function resolveOverlaps(world: World): void {
   const { widthM, heightM } = world.map;
   for (let i = 0; i < n; i++) {
     const id = ids[i] as number;
+    if (isLyingState(pool.state[id] as number)) continue; // Story 15.2
     const ri = typeRadius[pool.type[id] as number] ?? 0; // D13 (filled by `updateZombies`, the only caller)
     const qr = ri * 2 + OVERLAP_QUERY_MARGIN_M;
     const count = queryRadius(world.zombieGrid, pool.x, pool.y, pool.x[id] as number, pool.y[id] as number, qr, neighbours);
@@ -915,8 +926,9 @@ function resolveOverlaps(world: World): void {
       let hj = hi;
       // Story 5.8 (FR-A): a swelling Bloater is not pushed by the crowd: the other body moves it all.
       // Story 5.14 (AC 3): nor is a zombie held in a bear trap (two pinned bodies: neither moves).
-      const fi = pool.state[id] === ZOMBIE_STATE.SWELL || (pool.holdTicks[id] as number) > 0;
-      const fj = pool.state[j] === ZOMBIE_STATE.SWELL || (pool.holdTicks[j] as number) > 0;
+      // Story 15.2: nor a Sleeper getting up.
+      const fi = pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.RISING || (pool.holdTicks[id] as number) > 0;
+      const fj = pool.state[j] === ZOMBIE_STATE.SWELL || pool.state[j] === ZOMBIE_STATE.RISING || (pool.holdTicks[j] as number) > 0;
       if (fi && fj) {
         hi = 0;
         hj = 0;

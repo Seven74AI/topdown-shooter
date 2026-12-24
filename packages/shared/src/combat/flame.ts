@@ -1,3 +1,4 @@
+import { applyLyingDamage, lyingInArc } from "../zombies/sleeper";
 import { bossBodyOn } from "../boss/bossState";
 import { applyBossDamage, bossInArc } from "../boss/bossDamage";
 import type { FlameStats } from "../config/balanceSchema";
@@ -12,7 +13,7 @@ import { playerSlotOf } from "../net/netEvents";
 import type { PlayerState } from "../player/player";
 import { FLAME_SLOTS, isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
 import { maxZombieRadius } from "../zombies/zombieTypes";
-import { shotBlockT } from "./cover";
+import { shotBlockT, shotLineClear } from "./cover";
 import { applyZombieDamageQuiet, damagePlayerBy } from "./damage";
 import type { WeaponSlot } from "./loadout";
 import type { ZombieView } from "./rewind";
@@ -214,6 +215,17 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
       z.igniteDamage[id] = igniteDmg;
       flameStats.ignites++;
     }
+  }
+
+  // Story 15.2: lying Sleepers in the cone take the same pulses, but never burn on (the flames on it would show it).
+  const lying = view ?? z;
+  for (let k = 0; k < lying.lyingCount; k++) {
+    const id = lying.lyingIds[k] as number;
+    if (!isZombieAlive(z, id) || !lyingInArc(world, id, view, ox, oy, dirX, dirY, reach, cosH, sinH, shotLineClear)) continue;
+    const ci = id * FLAME_SLOTS + s;
+    const c = z.flameClock[ci] as number;
+    z.flameClock[ci] = (c + 1) % zombiePulse;
+    if (c === 0 && applyLyingDamage(world, id, zombieDmg, p.id, slot.weapon)) flameStats.zombieKills++;
   }
 
   // Story 6.5 (D4): the Behemoth's body in the cone with a clear line to its centre: the normal flame

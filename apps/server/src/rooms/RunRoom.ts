@@ -2151,10 +2151,18 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       },
       "run_started",
     );
+    this.logShortBodies(controller.world);
     if (this.scenario) {
       this.state.scenario = this.scenario;
       this.log.info({ scenario: this.scenario, startWave: controller.world.waves.number + 1 }, "test_scenario_started");
     }
+  }
+
+  /** Story 15.2: a map with too little room for the still bodies (the waves' Sleepers lie down among them) is worth knowing. */
+  private logShortBodies(world: World): void {
+    const { count } = world.bodies;
+    const want = serverBalance.waves.bodies.count;
+    if (count < want) this.log.warn({ count, want, district: this.state.district, citySeed: this.state.citySeed }, "bodies_short");
   }
 
   /**

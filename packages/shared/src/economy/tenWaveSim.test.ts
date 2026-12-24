@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadBalance } from "../config/balance";
 import { formatRunLine, runHeadless, type HeadlessRunLog } from "../bots/headlessRun";
 import type { World } from "../core/world";
+import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 import { isSpawnBuried } from "../waves/spawnPick";
 import { pushEscapes } from "../buildings/collision";
 import { runSupplies, suppliesEnding, type RunRecord } from "../meta/supplies";
@@ -25,6 +26,7 @@ function recordsAtEnd(w: World): { records: RunRecord[] } {
  */
 const balance = loadBalance();
 const SEEDS = [1, 2, 3];
+const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
 const GDD_MIN = 2500;
 const GDD_MAX = 3000;
 const info = (msg: string): void => (globalThis as unknown as { console: { info(m: string): void } }).console.info(msg);
@@ -52,7 +54,7 @@ describe("Story 6.1: ten-wave sim", () => {
       let picksRead = 0;
       const onTick = (w: World): void => {
         let spawned = 0;
-        for (let t = 0; t < w.waves.typeSpawned.length; t++) spawned += w.waves.typeSpawned[t] as number;
+        for (let t = 0; t < w.waves.typeSpawned.length; t++) if (t !== SLEEPER) spawned += w.waves.typeSpawned[t] as number; // a Sleeper lies in a body's place: no pick (Story 15.2)
         const picks = prevSpawned < 0 ? 0 : spawned >= prevSpawned ? spawned - prevSpawned : spawned; // the count restarts each wave
         prevSpawned = spawned;
         if (w.decay.stage < 4) return; // picks before stage 4 stay out

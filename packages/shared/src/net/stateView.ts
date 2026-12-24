@@ -242,10 +242,14 @@ export interface RunStateView {
   readonly extractCut?: boolean;
 }
 
-/** Story 15.1: the run's cast (`RunState.cast`), on change only. */
+/** Stories 15.1, 15.2: the run's cast and its still bodies (`RunState.cast`), on change only. */
 export interface CastStateView {
   /** The new zombie whose card is due (`ZOMBIE_TYPES` index + 1, 0 none): from the build phase before its first wave to that wave's end. */
   readonly coming: number;
+  /** Story 15.2: the run's cast types (bit = `ZOMBIE_TYPES` index): a phone bakes only their pictures. 0 until it is drawn. */
+  readonly types?: number;
+  /** Story 15.2: the places where a body lies, Sleepers included (`bodiesSeen`); the places are worked out from the map and `runSeed`. */
+  readonly bodies?: number;
 }
 
 /**
@@ -447,7 +451,7 @@ export const RUN_STATE_FIELDS = {
 } as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss" | "objective" | "cast">, true>;
 
 /** Story 15.1: `CastStateView`'s fields (the same check). */
-export const CAST_STATE_FIELDS = { coming: true } as const satisfies Record<keyof CastStateView, true>;
+export const CAST_STATE_FIELDS = { coming: true, types: true, bodies: true } as const satisfies Record<keyof CastStateView, true>;
 
 /** Story 14.5: `ObjectiveStateView`'s fields (the same check). */
 export const OBJECTIVE_STATE_FIELDS = {

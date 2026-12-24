@@ -293,5 +293,9 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 15.1: re-pinned (was 94560369) only because the snapshot holds the new `World.cast` and `debug.cast` and `waves.json › cast`
  * and `mix` change `balance.version` (checked: without the two keys and with the old version string 94560369 comes back); this
  * scenario starts no wave.
+ * Story 15.2: re-pinned (was 4284278842) only because the Sleeper and the bodies' numbers change `balance.version` and the four
+ * per-type wave counts have 9 places instead of 8 (checked: with the old version string and 8 places 4284278842 comes back).
+ * Its `bodies.startClearM`: re-pinned (was 4211913423) only because it changes `balance.version` (checked: with the old version
+ * string 4211913423 comes back).
  */
-const GOLDEN_DIGEST = 4284278842;
+const GOLDEN_DIGEST = 1696709354;

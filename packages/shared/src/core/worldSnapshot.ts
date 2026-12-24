@@ -1,12 +1,13 @@
 import { snapshotObjective } from "../objectives/objectiveState";
 import { snapshotTwists } from "../twists/twistState";
 import { snapshotCast } from "../waves/cast";
+import { snapshotBodies } from "../bodies/bodies";
 import { snapshotLoot } from "../loot/lootBag";
 import { snapshotSpecial } from "../events/eventState";
 import type { World } from "./world";
 import { snapshotShop } from "../economy/shopCards";
 import { snapshotBoss } from "../boss/bossState";
-import { MAX_PIERCE } from "../combat/projectilePool";
+import { HIT_MEMORY } from "../combat/projectilePool";
 import { MAX_DAMAGERS } from "../economy/economy";
 import { snapshotPathing } from "../zombies/flowField";
 import { snapshotZombieHistory } from "../combat/rewind";
@@ -45,6 +46,7 @@ function snapshotZombies(world: World) {
       lureTicks: z.lureTicks[id], // Story 6.8
       ...((z.boostTicks[id] as number) > 0 ? { boostTicks: z.boostTicks[id] } : {}), // Story 14.3: only while sped up
       ...(world.balance.zombies.types[zombieTypeOf(z, id)]?.shield ? { facing: z.facing[id] } : {}), // Story 14.4: only for a shield
+      ...((z.lieHp[id] as number) !== 0 || (z.lieTicks[id] as number) !== 0 ? { lieHp: z.lieHp[id], lieTicks: z.lieTicks[id] } : {}), // Story 15.2: only a Sleeper that lies or is getting up
       stampedeHit: z.stampedeHit[id],
       stampedeAnchor: z.stampedeAnchor[id],
       stampedeTick: z.stampedeTick[id],
@@ -87,7 +89,7 @@ function snapshotProjectiles(world: World) {
     pushbackM: p.pushbackM[id],
     shotId: p.shotId[id], // Story 5.3
     owner: p.owner[id],
-    hits: Array.from(p.hitIds.subarray(id * MAX_PIERCE, id * MAX_PIERCE + (p.hitCount[id] ?? 0))),
+    hits: Array.from(p.hitIds.subarray(id * HIT_MEMORY, id * HIT_MEMORY + (p.hitCount[id] ?? 0))),
   }));
 }
 
@@ -287,6 +289,7 @@ export function snapshotWorld(world: World) {
     special: snapshotSpecial(world.special), // Story 6.8
     twists: snapshotTwists(world.twists), // Story 14.1
     cast: snapshotCast(world.cast), // Story 15.1
+    ...snapshotBodies(world.bodies), // Story 15.2
     objective: snapshotObjective(world.objective), // Story 14.5
     loot: snapshotLoot(world.loot), // Story 7.12 (AC 12): plan, kill count, bag
   };

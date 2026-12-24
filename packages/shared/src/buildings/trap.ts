@@ -1,3 +1,4 @@
+import { isLyingState } from "../zombies/zombieTypes";
 import type { TrapStats } from "../config/balanceSchema";
 import type { World } from "../core/world";
 import { ticksFor } from "../core/time";
@@ -51,7 +52,7 @@ export function updateTraps(world: World): void {
   // From the end: a kill swap-removes from `aliveIds`.
   for (let i = z.aliveCount - 1; i >= 0; i--) {
     const id = z.aliveIds[i] as number;
-    if (nt === 0) {
+    if (nt === 0 || isLyingState(z.state[id] as number)) {
       z.slowPct[id] = 0;
       continue;
     }

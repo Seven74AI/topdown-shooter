@@ -42,6 +42,7 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
   it("no groan from a Screamer", () => {
     const groan = part(zombies, "groanHeard(vis, drawX, drawY)", ") {");
     expect(groan).not.toContain("screamer");
-    expect(zombies).toContain('if ((type === "walker" || type === "crawler") && groanHeard(');
+    // Story 15.2: a Sleeper groans like a Walker, once it is up
+    expect(zombies).toContain('if ((type === "walker" || type === "crawler" || (ti === SLEEPER && !rising)) && groanHeard(');
   });
 });

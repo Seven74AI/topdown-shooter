@@ -100,7 +100,7 @@ function next(): void {
 }
 
 scope.onmessage = (e) => {
-  const { gen, frames, bodies, poses, cancelPoses } = e.data;
+  const { gen, frames, bodies, poses, cancelPoses, first } = e.data;
   // Story 9.3 review L7: pose groups no longer wanted are dropped before they are baked
   if (cancelPoses) for (let j = tasks.length - 1; j >= 0; j--) {
     const t = tasks[j] as Task;
@@ -130,6 +130,17 @@ scope.onmessage = (e) => {
     tasks.splice(at++, 0, { gen, pose: p });
   }
   for (const f of frames) tasks.push({ gen, frame: f.frame, plain: f.plain });
+  if (first && first.length > 0) {
+    // Story 15.2: brought forward among the frames (stable: a plain picture stays before its relit one)
+    const names = new Set(first);
+    const early: Task[] = [];
+    for (let j = tasks.length - 1; j >= 0; j--) {
+      const t = tasks[j] as Task;
+      if ("frame" in t && names.has(t.frame)) early.unshift(...tasks.splice(j, 1));
+    }
+    const i = tasks.findIndex((t) => "frame" in t);
+    tasks.splice(i < 0 ? tasks.length : i, 0, ...early);
+  }
   if (!running) {
     running = true;
     setTimeout(next, 0);

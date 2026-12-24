@@ -15,11 +15,11 @@ import { canonicalJson, fnv1a32 } from "../core/hash";
 import { snapshotSeedStreams } from "../core/seedStreams";
 import { toPlain, type Plain } from "./plain";
 import { MAX_DAMAGERS } from "../economy/economy";
-import { MAX_PIERCE } from "../combat/projectilePool";
+import { HIT_MEMORY } from "../combat/projectilePool";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 
 /** Bump with a step in `SAVE_MIGRATIONS` (`migrations.ts`) whenever the saved shape changes (a test checks both). */
-export const SAVE_SCHEMA_VERSION = 6;
+export const SAVE_SCHEMA_VERSION = 7;
 
 /** D10 "about 50 KB": a 4-player wave-10 build with 60 buildings stays under this (test). */
 export const SAVE_MAX_BYTES = 64 * 1024;
@@ -88,6 +88,8 @@ export interface SavedWorld {
   special: Plain;
   twists: Plain;
   cast: Plain;
+  /** Story 15.2: which places hold a still body (the places follow from the map and the seed). */
+  bodies: { mask: number };
   objective: Plain;
   loot: Plain;
 }
@@ -195,6 +197,7 @@ export const WORLD_SAVE_PLAN = {
   special: "saved",
   twists: "saved", // Story 14.1
   cast: "saved", // Story 15.1
+  bodies: "saved: the mask (the places are worked out again from the map and the seed)", // Story 15.2
   objective: "saved", // Story 14.5
   loot: "saved",
   godPlayers: "excluded: an admin cheat (Story 10.12 B6): a resume starts without it",
@@ -256,7 +259,7 @@ function captureShots(world: Readonly<World>): SavedWorld["projectiles"] {
   for (let k = 0; k < p.aliveCount; k++) {
     const id = p.aliveIds[k] as number;
     const f = SHOT_FIELDS.map((name) => p[name][id] as number);
-    alive.push({ id, f, owner: p.owner[id] ?? null, hits: Array.from(p.hitIds.subarray(id * MAX_PIERCE, id * MAX_PIERCE + (p.hitCount[id] as number))) });
+    alive.push({ id, f, owner: p.owner[id] ?? null, hits: Array.from(p.hitIds.subarray(id * HIT_MEMORY, id * HIT_MEMORY + (p.hitCount[id] as number))) });
   }
   return { alive, free: Array.from(p.freeIds.subarray(0, p.freeCount)) };
 }
@@ -291,6 +294,7 @@ function captureWorld(world: Readonly<World>): SavedWorld {
     special: toPlain(world.special),
     twists: toPlain(world.twists), // Story 14.1
     cast: toPlain(world.cast), // Story 15.1
+    bodies: { mask: world.bodies.mask }, // Story 15.2
     objective: toPlain(world.objective), // Story 14.5
     loot: toPlain(world.loot),
   };

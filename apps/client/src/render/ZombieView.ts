@@ -3,11 +3,12 @@ import { BLOATER_SWELL_FRAMES, BRUTE_WINDUP_FRAMES, SPITTER_WINDUP_FRAMES, ZOMBI
 import { fuseProgress, swellPulse, swellStage, swellTint } from "./bloaterLook";
 import { GurgleCues, windupScale } from "./spitCue";
 import { CHAR_EXTENT_R } from "./city/spriteArt";
-import { charFx, charReady, needSheet, veinSheetOf, ensureCharacterSheets, frameSide, isLoopType, layerNames, loopReady, pumpCharacters, walkFrames, zombieSheet, type LayerNames } from "./city/charactersAtlas";
-import { ANIM_FRAMES, STRIKE_PX_PER_R, animFrame, animSheetOf } from "./city/zombieAnimFrames";
+import { castSeen, charFx, charReady, needSheet, veinSheetOf, ensureCharacterSheets, frameSide, isLoopType, layerNames, loopReady, pumpCharacters, walkFrames, zombieSheet, type LayerNames } from "./city/charactersAtlas";
+import { ANIM_FRAMES, STRIKE_PX_PER_R, animFrame, animSheetFor, animSheetOf } from "./city/zombieAnimFrames";
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
 import { FACE_DOWN_S, FACE_UP_S, PLAN, newPoseSample } from "./newZombiePlan";
-import { NOW_SCREAM, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
+import { NOW_RISE, NOW_SCREAM, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
+import { ramp } from "./animSample";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
 import { ZombieDeathView, type DeathStart } from "./ZombieDeathView";
 import { killKindOf as killKindOfSlot, type KillKind } from "./zombieAnimPlan";
@@ -17,8 +18,8 @@ import { breath, glowPulse, loopSeconds, phaseOffset, sway, zombieAnim } from ".
 import { CharacterFxView } from "./CharacterFxView";
 import { fxLow } from "./fx/fxQuality";
 import { HT, litCorners } from "./gunFx";
-import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, isScreamState, isSwellState, isWindupState, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
-import { shoveGruntSound, shoveHitSound } from "../audio/epic14Sounds";
+import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, PLACE_NEAR_M, ZOMBIE_STATE, hasBody, isLyingState, isScreamState, isSwellState, isWindupState, placeNear, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
+import { shoveGruntSound, shoveHitSound, sleeperUpSound } from "../audio/epic14Sounds";
 import { playSfxAt, type SfxName } from "../audio/placeholderSfx";
 import { CRAWLER_GROAN, GroanCues, WALKER_GROAN, groanHeard } from "./groanCue";
 import { ShriekCues } from "./shriekCue";
@@ -46,10 +47,14 @@ const STRIKE_T: readonly number[] = ZOMBIE_TYPES.map((t) => STRIKE[t].holdS);
 const STRIKE_K: readonly number[] = ZOMBIE_TYPES.map((t) => (STRIKE_FRAME[t] >= 0 ? (ANIM_FRAMES[t][STRIKE_FRAME[t]]?.ext ?? 1) / CHAR_EXTENT_R[t] : 1));
 /** Stories 14.3 / 14.4: each look's pose pictures and their half-sizes (radii), by type index; `LIVING`: the full-density ones. */
 const POSE_NAMES: readonly (readonly (readonly string[])[])[] = ZOMBIE_TYPES.map((t) => (isNewZombie(t) ? ZOMBIE_FRAMES[t].map((_, v) => ANIM_FRAMES[t].map((f) => animFrame(t, v, f.key))) : []));
+const POSE_SHEETS: readonly (readonly (readonly string[])[])[] = ZOMBIE_TYPES.map((t) => (isNewZombie(t) ? ZOMBIE_FRAMES[t].map((_, v) => ANIM_FRAMES[t].map((f) => animSheetFor(t, v, f.key))) : []));
 const POSE_EXT: readonly (readonly number[])[] = ZOMBIE_TYPES.map((t) => (isNewZombie(t) ? ANIM_FRAMES[t].map((f) => f.ext) : []));
 const LIVING: readonly (readonly boolean[])[] = ZOMBIE_TYPES.map((t) => ANIM_FRAMES[t].map((f) => f.pxPerR === STRIKE_PX_PER_R));
 const SCREAMER = ZOMBIE_TYPES.indexOf("screamer");
 const RIOT = ZOMBIE_TYPES.indexOf("riot");
+const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
+/** Up, it faces the player until it has moved this far (m), however fast the screen draws. */
+const FIRST_STEP_M = 0.02;
 /** A move longer than this between two frames is a respawn / teleport, not a step of the walk loop. */
 const MAX_STEP_M = 1;
 /** B19: each walk step shows its picture alone for this share at either end and crossfades in between. */
@@ -87,6 +92,8 @@ const LOOKS = {
   screamer: { depth: 5.4, cue: null },
   // Story 14.4: under the Brute, over the crowd: his shield is what to read.
   riot: { depth: 5.7, cue: null },
+  // Story 15.2: a Walker once it is up (lying: `BodiesView`).
+  sleeper: { depth: 5, cue: null },
 } as const satisfies Record<ZombieTypeId, ZombieLook>;
 
 const lookOf = (type: ZombieTypeId): ZombieLook => LOOKS[type];
@@ -233,6 +240,27 @@ export class ZombieView {
   private readonly poseSide: Float32Array;
   /** How long the Screamer's warning lasts (s; balance). */
   private readonly warnS: number;
+  /** How long a Sleeper takes to get up (s; balance). */
+  private readonly riseS: number;
+  // ── Story 15.2: the Sleepers. While one lies, `BodiesView` draws it and nothing here does ──
+  /** The frame it was last seen lying in, and where it stood when it was up. */
+  private readonly lieFrame: Int32Array;
+  /** The generation shot while this screen showed it lying: whatever the stream still says of it, only its body is drawn. */
+  private readonly lieDead: Int16Array;
+  private readonly standX: Float32Array;
+  private readonly standY: Float32Array;
+  private bodies: World["bodies"] | null = null;
+  /** The body lying at (x, y) stays on this screen (`BodiesView.keep`). */
+  keepBody: ((x: number, y: number) => void) | null = null;
+  /** Per slot: 1 while it lies, the generation this is about (−1 none), and the place it lay on: its look, spot and turn. */
+  private readonly lies: Uint8Array;
+  private readonly layGen: Int16Array;
+  private readonly layLook: Uint8Array;
+  private readonly layX: Float64Array;
+  private readonly layY: Float64Array;
+  private readonly layRot: Float32Array;
+  /** 1 from getting up to its first step: it keeps the way it turned (the streamed heading is still the old one). */
+  private readonly turned: Uint8Array;
   private lastNow = 0;
   /** The death animations (DE-*, ZC-A, CAP-A). */
   readonly deaths: ZombieDeathView;
@@ -285,6 +313,18 @@ export class ZombieView {
     this.swellSince = new Float64Array(capacity);
     this.swellShown = new Uint8Array(capacity);
     this.swellS = balance.zombies.types.bloater?.explodes?.swellS ?? 0;
+    this.riseS = balance.zombies.types.sleeper?.sleep?.riseS ?? 1;
+    this.lies = new Uint8Array(capacity);
+    this.lieFrame = new Int32Array(capacity).fill(-10);
+    this.lieDead = new Int16Array(capacity).fill(-1);
+    this.standX = new Float32Array(capacity);
+    this.standY = new Float32Array(capacity);
+    this.layGen = new Int16Array(capacity).fill(-1);
+    this.layLook = new Uint8Array(capacity);
+    this.layX = new Float64Array(capacity);
+    this.layY = new Float64Array(capacity);
+    this.layRot = new Float32Array(capacity);
+    this.turned = new Uint8Array(capacity);
     this.warnS = balance.zombies.types.screamer?.scream?.windupS ?? PLAN.screamer.warnS;
     this.variant = new Uint8Array(capacity);
     this.typeIx = new Uint8Array(capacity);
@@ -405,6 +445,7 @@ export class ZombieView {
 
   update(world: Readonly<World>, alpha: number): void {
     const z = world.zombies;
+    this.bodies = world.bodies;
     const f = ++this.frame;
     this.deaths.fog = this.fog;
     pumpCharacters(undefined, undefined, gameFrame(this.scene)); // Story 9.13: the relit pictures land here (like BuildingView → pumpBuildingsAtlas)
@@ -421,21 +462,41 @@ export class ZombieView {
       const id = z.aliveIds[i] as number;
       const ti = z.type[id] as number;
       const type: ZombieTypeId = ZOMBIE_TYPES[ti] ?? "walker";
+      const gen = z.generation[id] as number;
+      let rising = false;
+      if (ti === SLEEPER) {
+        if (this.lieDead[id] === gen) continue;
+        const st = z.state[id] as number;
+        rising = st === ZOMBIE_STATE.RISING;
+        if (isLyingState(st)) {
+          castSeen(ti);
+          this.lieDown(world, id, gen);
+          continue;
+        }
+        if (rising && this.layGen[id] !== gen) this.lieDown(world, id, gen); // first seen while it gets up
+        else if (rising && this.lies[id] === 1) sleeperUpSound(this.layX[id] as number, this.layY[id] as number);
+      }
+      this.lies[id] = 0;
       let img = this.images[id];
       if (!img) {
         needSheet(zombieSheet(type, 0));
         img = this.scene.add.image(0, 0, zombieSheet(type, 0), walkFrames(type, 0)?.[0] ?? (ZOMBIE_FRAMES[type][0] as string)); // review L1: a frame of look 0, on look 0's sheet (re-set below)
         this.images[id] = img;
       }
-      const gen = z.generation[id] as number;
       this.burning[id] = (z.igniteTicks[id] as number) > 0 ? 1 : 0;
       this.inFire[id] = 0;
       const px = z.prevX[id] as number;
       const py = z.prevY[id] as number;
       const cx = z.x[id] as number;
       const cy = z.y[id] as number;
-      const drawX = lerp(px, cx, alpha);
-      const drawY = lerp(py, cy, alpha);
+      let drawX = lerp(px, cx, alpha);
+      let drawY = lerp(py, cy, alpha);
+      const u = rising ? Math.max(0, this.poses.time(id, NOW_RISE)) / this.riseS : 1;
+      if (u < 1) {
+        // from exactly where its body lay (the stream rounds its spot) to where it stands
+        drawX = lerp(this.layX[id] as number, drawX, u);
+        drawY = lerp(this.layY[id] as number, drawY, u);
+      }
       if (this.shownFrame[id] !== f - 1 || this.shownGeneration[id] !== gen) {
         // (Re)appearing, or a new generation: a new zombie in this slot, set its texture and size.
         this.shownGeneration[id] = gen;
@@ -451,8 +512,10 @@ export class ZombieView {
         this.swellShown[id] = 0;
         this.brute[id] = type === "brute" ? 1 : 0;
         this.typeIx[id] = ti;
-        this.variant[id] = variantIndexOf(type, id, gen, this.look[id] as number);
-        this.walkPhase[id] = phaseOffset(id) % 1;
+        if (isNewZombie(type)) castSeen(ti);
+        this.variant[id] = ti === SLEEPER && this.layGen[id] === gen ? (this.layLook[id] as number) : variantIndexOf(type, id, gen, this.look[id] as number);
+        this.walkPhase[id] = rising ? 0 : phaseOffset(id) % 1; // up, it starts to walk from the picture it stands in
+        this.turned[id] = 0;
         this.walkShown[id] = 0;
         this.lastX[id] = drawX;
         this.lastY[id] = drawY;
@@ -470,7 +533,9 @@ export class ZombieView {
       }
       const mx = cx - px;
       const my = cy - py;
-      if (this.streamedHeading) this.lastAngle[id] = headingToRad(z.heading[id] as number);
+      const faces = ti === SLEEPER && this.risesTo(world, id, rising, u * this.riseS, drawX, drawY);
+      if (faces) this.turned[id] = 1;
+      else if (this.streamedHeading) this.lastAngle[id] = headingToRad(z.heading[id] as number);
       else if (mx * mx + my * my > MIN_TURN_MOVE_M * MIN_TURN_MOVE_M) this.lastAngle[id] = Math.atan2(my, mx);
       const shield = this.balance.zombies.types[type]?.shield !== undefined;
       if (!this.streamedHeading && shield) this.lastAngle[id] = z.facing[id] as number; // Story 14.4: where the shield points (online: the streamed heading)
@@ -500,7 +565,7 @@ export class ZombieView {
       }
       // (a Screamer makes no sound before its scream: designer 2026-12-24)
       // Story 9.10: walkers and crawlers groan now and then (positional, voice-limited); hidden ones within 12 m too (S2 a)
-      if ((type === "walker" || type === "crawler") && groanHeard(vis, drawX, drawY) && this.groans.check(id, gen, now / 1000, type === "crawler" ? CRAWLER_GROAN : WALKER_GROAN)) {
+      if ((type === "walker" || type === "crawler" || (ti === SLEEPER && !rising)) && groanHeard(vis, drawX, drawY) && this.groans.check(id, gen, now / 1000, type === "crawler" ? CRAWLER_GROAN : WALKER_GROAN)) {
         playSfxAt(type === "crawler" ? "zombie_crawler" : "zombie_walker_groan", drawX, drawY);
       }
       // Story 5.6: the windup telegraph — the rearing-back frame, pulsing, and the gurgle once per windup.
@@ -665,15 +730,14 @@ export class ZombieView {
     const v = this.variant[id] as number;
     const ti = this.typeIx[id] as number;
     const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : 0;
-    const doing = isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
-    if (!this.poses.sample(id, type, doing, Math.max(0, simS), this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
+    const doing = st === ZOMBIE_STATE.RISING ? NOW_RISE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
+    if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
       this.endPose(id, img);
       return false;
     }
     if (this.posing[id] === 0) {
       this.posing[id] = 1;
       this.poseShown[id] = -2;
-      needSheet(ANIM_SHEETS[ti]?.[v] as string);
     }
     this.step(id, v, x, y); // his feet keep their place in the walk under the action
     const rot = this.lastAngle[id] as number;
@@ -715,7 +779,7 @@ export class ZombieView {
     return true;
   }
   private poseSheetOf(ti: number, v: number, k: number): string {
-    return k >= 0 ? (ANIM_SHEETS[ti]?.[v] as string) : zombieSheet(ZOMBIE_TYPES[ti] as ZombieTypeId, v);
+    return k >= 0 ? (POSE_SHEETS[ti]?.[v]?.[k] as string) : zombieSheet(ZOMBIE_TYPES[ti] as ZombieTypeId, v);
   }
   private poseFrameOf(id: number, ti: number, v: number, k: number): string {
     if (k >= 0) return POSE_NAMES[ti]?.[v]?.[k] as string;
@@ -729,8 +793,10 @@ export class ZombieView {
   private putPose(id: number, ti: number, v: number, img: Phaser.GameObjects.Image, k: number): number {
     const sheet = this.poseSheetOf(ti, v, k);
     const frame = this.poseFrameOf(id, ti, v, k);
-    if (img.texture.key !== sheet) img.setTexture(sheet, frame);
-    else if (img.frame.name !== frame) img.setFrame(frame);
+    if (img.texture.key !== sheet) {
+      needSheet(sheet);
+      img.setTexture(sheet, frame);
+    } else if (img.frame.name !== frame) img.setFrame(frame);
     return this.poseSideOf(id, ti, k);
   }
   /** Slot `id`'s action is over: the walk takes the body back where its feet are. */
@@ -849,6 +915,59 @@ export class ZombieView {
     this.spitterSlot[id] = -1;
   }
 
+  /** Story 15.2: the Sleeper in slot `id` lies: nothing of it is drawn here; where it lies and its look are kept for when it gets up. */
+  private lieDown(world: Readonly<World>, id: number, gen: number): void {
+    this.lies[id] = 1;
+    this.lieFrame[id] = this.frame;
+    if (this.layGen[id] === gen) return;
+    this.layGen[id] = gen;
+    this.shownFrame[id] = -1; // whoever was drawn in this slot before is not this one
+    this.burning[id] = 0;
+    const z = world.zombies;
+    const b = world.bodies;
+    const i = placeNear(b, z.x[id] as number, z.y[id] as number, PLACE_NEAR_M);
+    this.layLook[id] = i >= 0 ? (b.look[i] as number) : variantIndexOf("sleeper", id, gen, 0);
+    this.layX[id] = i >= 0 ? (b.x[i] as number) : (z.x[id] as number);
+    this.layY[id] = i >= 0 ? (b.y[i] as number) : (z.y[id] as number);
+    this.layRot[id] = i >= 0 ? (b.rot[i] as number) : 0;
+  }
+  /** The Sleeper in slot `id` lies as far as this screen knows: whatever happens to it must not show (`FxView`: its kill sheds nothing). */
+  readonly lying = (id: number): boolean => this.lies[id] === 1 && this.frame - (this.lieFrame[id] as number) <= 3;
+  /**
+   * Zombie `id` was killed at (x, y): true when it lay, as far as this screen shows. Then nothing falls and nothing bleeds: its body
+   * stays (`keepBody`, also when the server had it getting up by then). One this screen has no picture of (a teammate's kill, far
+   * away) counts as lying when a body lies at that very place.
+   */
+  diedLying(id: number, x: number, y: number): boolean {
+    if (this.lying(id)) {
+      this.lies[id] = 0;
+      this.lieDead[id] = this.layGen[id] as number;
+      this.keepBody?.(this.layX[id] as number, this.layY[id] as number);
+      return true;
+    }
+    const b = this.bodies;
+    if (!b || this.shownRecently(id)) return false;
+    const i = placeNear(b, x, y, PLACE_NEAR_M);
+    return i >= 0 && hasBody(b, i);
+  }
+  /** Story 15.2: `t` s into getting up it turns from how it lay to the nearest standing player, and stays so until its first step. True while it does. */
+  private risesTo(world: Readonly<World>, id: number, rising: boolean, t: number, x: number, y: number): boolean {
+    if (!rising) {
+      if (Math.abs(x - (this.standX[id] as number)) + Math.abs(y - (this.standY[id] as number)) > FIRST_STEP_M) this.turned[id] = 0;
+      return this.turned[id] === 1;
+    }
+    this.standX[id] = x;
+    this.standY[id] = y;
+    this.near.d2 = Infinity;
+    this.near.x = x;
+    this.near.y = y;
+    world.players.forEach(this.nearestPlayer);
+    const from = this.layRot[id] as number;
+    const by = this.near.d2 < Infinity ? Math.atan2(this.near.py - y, this.near.px - x) - from : 0;
+    this.lastAngle[id] = from + Math.atan2(Math.sin(by), Math.cos(by)) * ramp(t, PLAN.sleeper.turnFrom, this.riseS);
+    return true;
+  }
+
   /**
    * Story 9.13 (B4, AC 4): who gets the full animation, every `CAP_EVERY_FRAMES` frames: the zombies nearest the
    * camera's centre, up to `caps.anim` (of those the first `caps.sheen` also get the sheen); the nearest
@@ -862,6 +981,7 @@ export class ZombieView {
     let n = 0;
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
+      if (isLyingState(z.state[id] as number)) continue;
       const dx = (z.x[id] as number) - ccx;
       const dy = (z.y[id] as number) - ccy;
       // the key sorts by distance (cm²) and carries the slot id in its low bits
@@ -973,8 +1093,9 @@ export class ZombieView {
   strike(id: number): void {
     const img = this.images[id];
     if (!img?.visible) return;
-    if (this.typeIx[id] === SCREAMER) {
-      this.poses.claw(id, this.scene.time.now / 1000);
+    if (this.typeIx[id] === SCREAMER || this.typeIx[id] === SLEEPER) {
+      if (this.typeIx[id] === SLEEPER) this.poses.blow(id, this.scene.time.now / 1000);
+      else this.poses.claw(id, this.scene.time.now / 1000);
       this.strikes++;
       return;
     }
