@@ -38,7 +38,9 @@ export const LEN: Readonly<Record<ActionId, number>> = { idle: 6, target: 3, fir
 
 /** Which look and which part: from the turret's own number, so every player sees the same and it never changes. */
 export function looksOf(id: number): { look: LookId; part: PartId } {
-  const h = Math.imul(id ^ (id >>> 7), 0x9e3779b1) >>> 0;
+  let h = Math.imul(id ^ (id >>> 7), 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = (h ^ (h >>> 13)) >>> 0;
   return { look: ((h >>> 13) & 1) as LookId, part: ((h >>> 21) & 1) as PartId };
 }
 

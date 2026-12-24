@@ -34,6 +34,8 @@ const SCENES: Record<string, string> = {
   broke2: `const q=[T.put(0,-1,-3,0),T.put(1,-1,-1,0),T.put(0,0,1,0),T.put(1,1,3,0)];await T.go(1);q.forEach(b=>T.kill(b));await T.go(0.9);`,
   walls: `T.put(0,0,-0.5,0);T.put(1,1,1,0);T.put(0,-1,2.5,0);T.wall("wood_barricade",-2.5,-1.25);T.wall("reinforced_barricade",-0.5,-1.25);T.wall("metal_barricade",1.5,-1.25);T.wall("spike_trap",0.5,1.5);T.hp(T.put(1,-1,-2.5,0.5),0.5);T.foe(0,1,-3.6);T.foe(1,2.2,-3.2);T.foe(2,-1,1.4);await T.go(1.2);`,
   many: `for(let i=0;i<24;i++)T.put(i&1,(i&3)===3?-1:(i>>1)&1,(i%8)*1.5-5.5,Math.floor(i/8)*1.7-1.7);T.foe(0,0.4,-3.6);T.foe(1,-4,3.4);T.foe(2,3.2,3.4);await T.go(2);`,
+  // the build phase's owner dots, two players' turrets
+  owners: `T.break();T.put(0,0,-3,-0.4);T.mate(T.put(0,1,-1,-0.4));T.put(1,0,1,-0.4);T.mate(T.put(1,1,3,-0.4));T.aim(T.put(0,0,-4.5,-0.4),200);T.mate(T.aim(T.put(1,1,4.5,-0.4),-80));T.mate(T.put(0,-1,-2,1.2));T.put(1,-1,2,1.2);T.mate(T.wall("wood_barricade",0,1.5));await T.go(1);`,
   bar: `T.break();await T.go(1);`,
   panel: `T.break();const b=T.put(0,-1,0,0);await T.go(1);T.g.repairPanel.tap(T.w,(b.minX+b.maxX)/2,(b.minY+b.maxY)/2);await T.go(0.3);`,
   panelwall: `T.break();const b=T.wall("wood_barricade",0,0);b.hp=Math.round(b.maxHp*0.4);await T.go(1);T.g.repairPanel.tap(T.w,(b.minX+b.maxX)/2,(b.minY+b.maxY)/2);await T.go(0.3);`,
@@ -64,13 +66,15 @@ await p.evaluate(`(async()=>{
   const ids=Array.from(z.aliveIds).slice(0,z.aliveCount),spots=[];
   const C={x:21,y:15.4};const me=[-0.4,2.6];
   const hold=()=>{const st=${Number(process.env.STAGE ?? 0)};if(st)w.decay.stage=st;w.special.count=0;w.waves.paused=true;w.objective.state=0;w.objective.solid=0;w.objective.wave=0;const B=window.__boss;if(B&&w.boss.state)Object.assign(w.boss,{x:C.x+B[0],y:C.y+B[1],prevX:C.x+B[0],prevY:C.y+B[1]});q.x=q.prevX=C.x+me[0];q.y=q.prevY=C.y+me[1];ids.forEach((id,i)=>{const s=spots[i]||[60,60];z.hp[id]=1e6;z.x[id]=z.prevX[id]=C.x+s[0];z.y[id]=z.prevY[id]=C.y+s[1];});};
-  const hash=(id)=>{const h=Math.imul(id^(id>>>7),0x9e3779b1)>>>0;return [(h>>>13)&1,(h>>>21)&1];};
+  const hash=(id)=>{let h=Math.imul(id^(id>>>7),0x9e3779b1);h=Math.imul(h^(h>>>15),0x85ebca6b);h=(h^(h>>>13))>>>0;return [(h>>>13)&1,(h>>>21)&1];};
   let next=1000,now=performance.now();
   const add=(type,dx,dy,rot=0)=>{const st=S.buildingStats(w.balance,type);const r=S.addBuildingAt(w,{id:next++,type,ownerId:q.id,gx:Math.round((C.x+dx-st.widthM/2)*2),gy:Math.round((C.y+dy-st.depthM/2)*2),rot,hp:st.hp});w.events.emit({type:"building.placed",buildingId:r.id,buildingType:type,ownerId:q.id,gx:r.gx,gy:r.gy,rot});return r;};
   game.loop.sleep();
   const frame=()=>{hold();now+=1000/60;game.step(now,1000/60);hold();};
   window.T={
     put(look,part,dx,dy,later){while(hash(next)[0]!==look||(((part>=0)?part:later)!==undefined&&hash(next)[1]!==((part>=0)?part:later)))next++;return add(part>=0?"smart_turret":"auto_turret",dx,dy);},
+    aim(b,deg){b.aimX=Math.cos(deg/57.29578);b.aimY=Math.sin(deg/57.29578);w.buildings.version++;return b;},
+    mate(b){if(!w.players.has("p9")){S.addPlayer(w,"p9",C.x+0.8,C.y+2.6);const v=g.placeFxView,was=v.slotOf;v.slotOf=(id)=>id==="p9"?1:was(id);}b.ownerId="p9";w.buildings.version++;return b;},
     wall(type,dx,dy){return add(type,dx,dy);},
     foe(i,dx,dy){spots[i]=[dx,dy];},
     hp(b,k){b.hp=Math.round(b.maxHp*k);},
@@ -94,9 +98,9 @@ for (const item of list.split(",")) {
   await p.evaluate(`(async()=>{T.clear();await T.go(${process.env.FAST ? 0.5 : 5});${SCENES[name]}})()`);
   await p.waitForTimeout(250);
   const at: { x: number; y: number } = await p.evaluate(`(()=>{const v=T.g.cameras.main.worldView,k=${W}/v.width;return {x:(T.C.x-v.x)*k,y:(T.C.y-v.y)*k,k};})()`);
-  const [w, h] = how === "near" ? [300, 130] : [400, 260];
+  const [w, h] = how === "near" ? [name === "owners" ? 400 : 300, 130] : [400, 260];
   const clip = how === "view" ? undefined : { x: Math.max(0, Math.min(W - w, at.x - w / 2)), y: Math.max(0, Math.min(H - h, at.y - h / 2)), width: w, height: h };
-  writeFileSync(`${OUT}/${query.replace(/[^a-z0-9]+/gi, "-")}${size === "844x390" ? "" : "_" + size}_${name}.png`, await p.screenshot(clip ? { clip } : {}));
+  writeFileSync(`${OUT}/${query.replace(/[^a-z0-9]+/gi, "-")}${size === "844x390" ? "" : "_" + size}_${name}${how === "crop" ? "" : "_" + how}.png`, await p.screenshot(clip ? { clip } : {}));
 }
 console.log(query, "bake", await p.evaluate("JSON.stringify(window.__turretBake)"), "load", loadavg()[0]?.toFixed(2));
 await b.close();

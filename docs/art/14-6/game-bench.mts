@@ -1,5 +1,6 @@
-// The turrets' cost. npx tsx docs/art/14-6/game-bench.mts [bake|frame]
+// The turrets' cost. npx tsx docs/art/14-6/game-bench.mts [bake|frame|early]
 //   bake: each sheet in the worker on an empty page, and its memory.   frame: 24 turrets firing in the real game against none.
+//   early: a new game left alone in its first build phase: when the city's bakes end, when the two basic looks are in. `OFF=1`: without them.
 import { createRequire } from "node:module";
 import { loadavg, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -25,6 +26,20 @@ if (what === "bake") {
     for(const c of F.TURRET_SHEETS.filter(c=>c!=="c1")){const sp=F.turretSheetSpec(c);const [ms,mx]=await run(bk,[c]);out.push(c+" "+sp.w+"x"+sp.h+" "+(sp.w*sp.h*4/1048576).toFixed(2)+"MB "+ms+"ms main "+mx);}
     const all=await run(mk(),[...F.TURRET_SHEETS]);const mem=F.TURRET_SHEETS.reduce((n,c)=>{const q=F.turretSheetSpec(c);return n+q.w*q.h*4;},0)/1048576;
     return out.join("\\n")+"\\nall 14, new worker: "+all[0]+" ms, longest pump "+all[1]+" ms, "+mem.toFixed(1)+" MB";
+  })()`));
+} else if (what === "early") {
+  await p.goto(url + "?seed=7&objective=none");
+  await p.waitForSelector("#start-name", { timeout: 60000 });
+  await p.waitForTimeout(800);
+  await p.evaluate(`[...document.querySelectorAll("button")].find(b=>/solo/i.test(b.textContent)).click()`);
+  await p.waitForFunction(`(()=>{const g=window.__game.scene.getScene("Game");return g.host&&g.host.world.run.phase==="build"&&window.__turretBake})()`, null, { timeout: 40000 });
+  console.log(await p.evaluate(`(async()=>{
+    const B=await import("/src/render/city/turretBake.ts"),C=await import("/src/render/city/bakesBusy.ts");
+    const g=window.__game.scene.getScene("Game"),w=g.host.world,T=performance.now(),at=()=>Math.round(performance.now()-T);
+    if(${process.env.OFF ? 1 : 0})g.turretView.basicsAsked=true;
+    let city=0,asked=0,a=0,b=0,frames=0;const pump=()=>{frames++;requestAnimationFrame(pump);};pump();
+    while(performance.now()-T<100000&&!(b&&city)){w.run.buildTicksLeft=99999;const s=window.__turretBake;if(C.cityBakesBusy())city=0;else if(!city)city=at();if(!asked&&s.startMs>T)asked=at();if(!a&&B.turretSheetReady("a0"))a=at();if(!b&&B.turretSheetReady("b0"))b=at();if(${process.env.OFF ? 1 : 0}&&city&&at()>city+3000)break;await new Promise(r=>setTimeout(r,20));}
+    return JSON.stringify({fromBuildStartMs:{cityBakesDone:city,basicsAsked:asked,a0:a,b0:b},frameMs:Math.round(at()/frames),placed:w.buildings.list.length,turret:window.__turretBake});
   })()`));
 } else {
   await p.goto(url + "?seed=7&startwave=4&objective=none");

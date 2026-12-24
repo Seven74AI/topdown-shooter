@@ -108,9 +108,9 @@ export type SimEvent =
   /** Story 3.4: `ownerId` placed a building (min corner on lattice point gx, gy in 0.5 m units; rotation 0–3). */
   | { type: "building.placed"; buildingId: number; buildingType: string; ownerId: string; gx: number; gy: number; rot: number; /** Story 5.23: client only (never on the wire): seconds since it happened, set by NetSimHost on drain (a woken tab plays no feel). */ ageS?: number }
   /** Story 3.5: zombies broke a building (it is already removed; position for the debris FX). */
-  | { type: "building.destroyed"; buildingId: number; buildingType: string; ownerId: string; gx: number; gy: number; rot: number; cause?: BuildingLossCause }
+  | { type: "building.destroyed"; buildingId: number; buildingType: string; ownerId: string; gx: number; gy: number; rot: number; cause?: BuildingLossCause; /** Client only: seconds since it happened (a woken tab lays no old wreck). */ ageS?: number }
   /** Story 3.7: `playerId` repaired building `buildingId` to full HP for `cost`; (x, y) = its footprint's centre in metres. */
-  | { type: "building.repaired"; buildingId: number; playerId: string; cost: number; x: number; y: number }
+  | { type: "building.repaired"; buildingId: number; playerId: string; cost: number; x: number; y: number; /** Client only, as above. */ ageS?: number }
   /**
    * Story 3.6: turret `buildingId` fired a shot from its muzzle (x, y) along the unit (dirX, dirY).
    * On the wire only the id and heading travel; the client computes the muzzle from its building.
@@ -126,7 +126,7 @@ export type SimEvent =
    * Story 5.9: `playerId` upgraded their building `buildingId` to `toType` for `cost` (the step
    * price); (x, y) = its footprint's centre. FX + HUD only (type, HP and wallet come from schema).
    */
-  | { type: "building.upgraded"; buildingId: number; playerId: string; cost: number; toType: string; x: number; y: number }
+  | { type: "building.upgraded"; buildingId: number; playerId: string; cost: number; toType: string; x: number; y: number; /** Client only, as above. */ ageS?: number }
   /**
    * Story 5.20: `ownerId` sold (or took back) building `buildingId` (its type and rotation, for the
    * lift-and-fade footprint) for `refund` (already removed and refunded); (x, y) = its footprint's centre in metres. FX only (removal and wallet come from schema).

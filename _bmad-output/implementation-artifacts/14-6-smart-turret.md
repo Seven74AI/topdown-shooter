@@ -81,9 +81,9 @@ Built from the approved plan (`docs/art/14-6/plan.html`). Stills from the real g
 
 - **Files:** `render/turretPlan.ts` (numbers, look and part from the turret's id, motion over time), `render/city/turretDraw.ts` (drawings), `turretFrames.ts` + `turretBoxes.ts` (14 sheets), `turretBake.ts` + worker, `render/TurretView.ts` (what is shown), `TurretLooseParts.ts` (brass, chips, bands), `city/turretIcons.ts` (build bar, upgrade button). `city/sheetBake.ts` and `sheetBakeWorker.ts` are 14.5's bake made general; both use it. `SMART_HEAD` and `drawTurretIcon` are gone.
 - **Only a view:** no shot is moved or delayed (test: the same shots with and without the view). The gun is on the shot's line in the frame of the shot. Between shots the part, then the gun, turn to the zombie `smartTarget` would choose now on the drawn World, solo and online alike.
-- **Only what is in play is baked,** in the worker; until it is in, a plain turret stands there. Damaged pictures are asked for at the first wave.
+- **Only what is in play is baked,** in the worker; until it is in, a plain turret stands there. The two basic looks are baked in the first build phase, once the city's own bakes are done (two looks, 30 frames apart); a turret's smart pictures when it is placed; the damaged ones at the first wave.
 - **Health bar:** `BuildingView`, above the turret. Picture and bar change at the same health (60 %, 30 %).
-- **Owner marks:** the foot lies under the owner's corner tab and dots.
+- **Owner marks:** the foot lies under the owner's corner tab. The owner's dot lies over the turret, on the corner that is clear of the barrel and of the camera or dish (`dotCornerX`, `dotCornerY`; still 14).
 
 **Differences from the plan**
 
@@ -106,6 +106,17 @@ Built from the approved plan (`docs/art/14-6/plan.html`). Stills from the real g
 **Tests:** `turretPlan.test.ts` (the plan's own functions at the same moments), `TurretView.test.ts`, `city/turretArt.raster.test.ts`. `gate:fast` passes (6,472 passed, 62 skipped). Slow tests of DOM layout, buildings, replay, knockback, events, boss, zombies and netsim: red as before are knockback fuzz layout 16 (and its count of 16) and the Riot and Screamer pictures in `feedbackArtDomLayout`; all else passes.
 
 **Not checked:** a phone, Safari, a real online game in a browser, the placement square (its code is unchanged), burnt marks beside a turret.
+
+**Light review of the art** (approved after small fixes), each fix with a test that fails without it:
+
+- **M1:** online, the camera or dish saw no zombie until a shot flew. `NetSimHost.update` now refreshes the zombie grid after the horde, in a wave with a Smart turret standing, at most once per update.
+- **M2:** the part hid the owner's dot. Depth 4.9; at the old place it covered half of the dish, so on turrets it moved to the free corner.
+- **L1:** turrets 1 to 5 were all patrol cars, 6 to 10 all drum lids. The id is mixed once more, in the plan's source too. `plan.html` was not rebuilt: it uses the function only for its own checks.
+- **L4:** a tab that wakes up no longer plays upgrades, repairs and wrecks older than 0.5 s, only shows their result.
+- **L3** (health bars in a packed 3 x 3 block): accepted as it is.
+- **Earlier baking,** measured in a new solo game left in its first build phase (load 2.4): the city's bakes end at 13.2 s (12.8 s without the early bake, which starts only after them), the drum lid is in at 17.1 s, the patrol car at 20.9 s. 3.7 s in the worker, 1.7 ms the longest frame, 1.8 MB, also in a run where nobody buys a turret.
+- **Checks:** `gate:fast` passes (6,513 passed, 62 skipped); slow tests of netsim, netaudit, buildings and DOM layout: 507 pass, red as before is `feedbackArtDomLayout`.
+- Seen, older than this story: a barricade's art hides most of its owner's dot.
 
 ## Measured
 

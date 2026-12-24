@@ -22,6 +22,11 @@ describe("Story 14.6: the turrets' plan", () => {
     for (const c of n) expect(c / 4000).toBeCloseTo(0.25, 1);
   });
 
+  it("the first five turrets of a run already show both looks and both parts", () => {
+    const five = [1, 2, 3, 4, 5];
+    expect([new Set(five.map(lookOf)).size, new Set(five.map(partOf)).size]).toEqual([2, 2]); // before the second mix: five patrol cars, then five drum lids
+  });
+
   it("watching, firing, placing, upgrading: the plan's angles, slides, heights and light at every moment", () => {
     for (const part of [0, 1] as const) {
       for (const t of times(0, 6)) expect(REST + watchTurn(part, t)).toBeCloseTo(planAt(0, part, "idle", t).brain, 9);

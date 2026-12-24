@@ -19,6 +19,7 @@ import {
 } from "@topdown/shared";
 import type { DropSource } from "./BuildingView";
 import { barFraction } from "./buildingLook";
+import { cityBakesBusy } from "./city/bakesBusy";
 import { TURRET_PX_PER_M } from "./city/turretBoxes";
 import { ensureTurretArt, pumpTurretArt, requestTurretSheet, turretSheetReady } from "./city/turretBake";
 import { MOUNT, STACK } from "./city/turretDraw";
@@ -53,7 +54,7 @@ import {
 } from "./turretPlan";
 
 /** Above the barricades (3) and their cracks, below zombies (≥ 5). Turrets can't overlap much: the later one lies over. */
-const FOOT_DEPTH = 3.07; // under the owner's tab and dots (3.2: `PlaceFxView`), which lie on a building's corners
+const FOOT_DEPTH = 3.07; // under the owner's tab (3.25: `PlaceFxView`); the owner's dot lies over the whole turret (4.9)
 const TOP_DEPTH = 4;
 const SLOT_DEPTH = 0.008;
 const SLOTS = 100;
@@ -70,6 +71,10 @@ const TRUST_SHOT_RAD = 0.2;
 /** `Building.aim` before the first shot points right: a turret starts there. */
 const NEVER = -1e9;
 const MAX_WRECKS = 12;
+/** Online: older than this (s), it happened while the tab slept: its result is shown, not the moment. */
+const FRESH_S = 0.5;
+/** Every so many frames the city's own bakes are looked at; quiet twice in a row: time for the basic looks. */
+const QUIET_EVERY = 30;
 /** Sprites of one turret: foot, two of gun and cover, bracket, cable, part, light. */
 const I_BASE = 0, I_GUN = 1, I_MOUNT = 2, I_ARM = 3, I_CABLE = 4, I_PART = 5, I_GLOW = 6, IMAGES = 7;
 
@@ -81,8 +86,6 @@ export interface TurretContext {
   nowMs: number;
   /** The type being placed (null: none): its pictures are baked ahead. */
   placing: string | null;
-  /** The building whose panel is open (0: none): what its upgrade adds is baked ahead. */
-  selected: number;
 }
 
 interface Slot {
@@ -158,6 +161,9 @@ export class TurretView {
   /** Stops while a solo run is paused. */
   private clock = 0;
   private shownTick = -1;
+  private quiet = 0;
+  private quietFrame = 0;
+  private basicsAsked = false;
   /** `building.placed` / `upgraded` of a turret the list doesn't show yet. */
   private readonly early = new Map<number, { placed: number; upgraded: number }>();
   private readonly far = new Map<string, TurretStats>();
@@ -180,6 +186,14 @@ export class TurretView {
 
   /** Before `update`, in the frame they happen. */
   handle(e: SimEvent, world: Readonly<World>): void {
+    if ((e.type === "building.upgraded" || e.type === "building.repaired" || e.type === "building.destroyed" || e.type === "building.placed") && (e.ageS ?? 0) >= FRESH_S) {
+      const s = this.slotOf(e.buildingId);
+      if (s && e.type === "building.upgraded" && turretStats(world.balance, e.toType)?.smart) { // smart already, no show
+        s.smart = true;
+        s.upgradedAt = NEVER;
+      }
+      return;
+    }
     switch (e.type) {
       case "turret.fired": {
         const s = this.slotOf(e.buildingId);
@@ -187,7 +201,7 @@ export class TurretView {
         return;
       }
       case "building.placed":
-        if ((e.ageS ?? 0) < 0.5 && turretStats(world.balance, e.buildingType)) this.stamp(e.buildingId, "placed", this.clock - (e.ageS ?? 0));
+        if (turretStats(world.balance, e.buildingType)) this.stamp(e.buildingId, "placed", this.clock - (e.ageS ?? 0));
         return;
       case "building.moved":
         if (turretStats(world.balance, e.buildingType)) this.stamp(e.buildingId, "placed", this.clock);
@@ -657,11 +671,19 @@ export class TurretView {
     if (ctx?.placing && turretStats(world.balance, ctx.placing)) { // which look comes is known only once it is down
       requestTurretSheet("a0");
       requestTurretSheet("b0");
+    } else if (!this.basicsAsked && world.run.phase !== "lobby") { // from the first build phase on, in the city's bakes' first quiet moment, one after the other
+      if (this.quiet < 2 && ++this.quietFrame % QUIET_EVERY === 0) this.quiet = cityBakesBusy() ? 0 : this.quiet + 1;
+      if (this.quiet >= 2) {
+        requestTurretSheet("a0");
+        if (turretSheetReady("a0")) {
+          requestTurretSheet("b0");
+          this.basicsAsked = true;
+        }
+      }
     }
     for (let i = 0; i < this.n; i++) requestTurretSheet(lookSheet((this.slots[i] as Slot).look, 0));
     for (let i = 0; i < this.n; i++) {
       const s = this.slots[i] as Slot;
-      if (!s.smart && s.id !== ctx?.selected) continue;
       requestTurretSheet(smartSheet(s.look));
       requestTurretSheet(partSheet(s.part, 0));
     }

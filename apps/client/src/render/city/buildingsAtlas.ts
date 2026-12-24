@@ -206,6 +206,9 @@ export function pumpBuildingsAtlas(budgetUnits = BAKE_UNITS_PER_FRAME, budgetMs 
   return bake ? pumpBake(bake, budgetUnits, budgetMs) : false;
 }
 
+/** Pictures are still being made (asking changes nothing). */
+export const buildingsBakeBusy = (): boolean => bake !== null && (bake.job !== null || bake.queue.length > 0 || bake.inFlight.length > 0 || bake.arrived.length > 0);
+
 /** Can this browser bake in a worker? */
 function workerBakeAvailable(): boolean {
   return typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof OffscreenCanvas.prototype.transferToImageBitmap === "function";
