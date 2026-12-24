@@ -911,7 +911,7 @@ export { drawTwists, refreshTwist, waveTwist } from "./twists/twists";
 export { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE, type ObjectiveDropState, type ObjectiveKind, type ObjectiveState } from "./objectives/objectiveState";
 export { inObjectiveRing, nearObjective, objectiveBlocksBuilding, objectiveHoldTicks, objectiveKind, objectiveLook, objectiveStands, objectiveStateTicks, objectiveUsable, type PropBox, type PropLook } from "./objectives/props";
 export { OBJECTIVE_BOX, OBJECTIVE_OPENS_BOX, applyObjectiveSolids } from "./objectives/objectiveSolids";
-export { objectiveRingHeld, objectiveWaveFree } from "./objectives/objective";
+export { giveTruckLevels, objectiveRingHeld, objectiveWaveFree } from "./objectives/objective";
 export { lastWaveOf, objectiveSpots, placeObjective } from "./objectives/placement";
 export { parseDevObjective } from "./objectives/devObjective";
 export { DIFFICULTIES, NIGHTMARE_KEY, difficultyMask, difficultyName, difficultyOf, difficultyRefusal, difficultyUnlocks, openDifficulty, type DifficultyRefusal } from "./meta/difficulty"; // Story 14.2

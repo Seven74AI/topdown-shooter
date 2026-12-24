@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockReason, createBlockReason, footprintBlocked } from "../buildings/buildings";
+import { addBuildingAt, blockReason, createBlockReason, footprintBlocked } from "../buildings/buildings";
 import { setLoadout } from "../combat/loadout";
 import { snapshotWorld } from "../core/worldSnapshot";
 import { createWorld, setInput, step, type World } from "../core/world";
@@ -11,19 +11,26 @@ import { boxBlocked } from "../player/freeSpot";
 import { circleOverlapsBox } from "../buildings/collision";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { generateCity } from "../map/gen/generateCity";
+import { pickCity } from "../map/gen/pickCity";
 import { NEUTRAL_INPUT } from "../net/input";
-import { holdPlayer } from "../player/hold";
+import { holdPlayer, returnPlayer } from "../player/hold";
 import { addPlayer, type PlayerState } from "../player/player";
 import { endWave, openEvacVote, startBuild, startWave } from "../run/runStateMachine";
 import { twistOfWave } from "../twists/twistState";
 import { spawnZombie } from "../zombies/zombiePool";
 import { applyDecayStage } from "../decay/applyDecayStage";
 import { stageForWave } from "../decay/decayState";
+import { BOSS_STATE } from "../boss/bossState";
+import { migrateRunSave } from "../save/migrations";
+import { restoreRunSave } from "../save/restore";
+import { captureRunSave, type RunSave } from "../save/runSave";
+import { LOOT_BAG } from "../loot/lootBag";
+import { createObstacles } from "../map/obstacles";
 import { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE as S } from "./objectiveState";
 import { OBJECTIVE_BOX, OBJECTIVE_OPENS_BOX } from "./objectiveSolids";
-import { objectiveWaveFree } from "./objective";
-import { lastWaveOf, objectiveSpots } from "./placement";
-import { looksOf, objectiveHoldTicks, objectiveLook, propBoxDistance2 } from "./props";
+import { objectiveWaveFree, updateObjective } from "./objective";
+import { RING_RULES, lastWaveOf, objectiveSpots } from "./placement";
+import { boxNear, looksOf, objectiveHoldTicks, objectiveLook, propBoxDistance2 } from "./props";
 import { away, finish, intoRing, objectiveWorld, ticks } from "./testObjectives";
 
 const cfg = balance.objectives;
@@ -113,7 +120,7 @@ describe("Story 14.5: where it stands (J1, J2)", () => {
   const maps = { downtown: DOWNTOWN_MAP, random: city() as NonNullable<ReturnType<typeof generateCity>> };
 
   for (const [name, map] of Object.entries(maps)) {
-    it(`${name}: every place keeps the ring, the Behemoth's 6 m and the zombies' holes clear at every stage it stands through`, () => {
+    it(`${name}: every place keeps the ring, the street beside it and the zombies' holes clear at every stage it stands through`, () => {
       const w = createWorld({ balance, seed: 5, map });
       let checked = 0;
       for (const kind of OBJECTIVE_KINDS)
@@ -122,7 +129,7 @@ describe("Story 14.5: where it stands (J1, J2)", () => {
             const stage = stageForWave(balance, wave, null);
             applyDecayStage(w, stage, w.decay.variants);
             const last = lastWaveOf(w, kind, wave);
-            const spots = objectiveSpots(w, look, last);
+            const spots = objectiveSpots(w, kind, look, last);
             expect(spots.length, `${name} ${look.id} wave ${wave}`).toBeGreaterThan(0);
             applyDecayStage(w, Math.max(stage, stageForWave(balance, last, null)), w.decay.variants);
             for (const s of spots) {
@@ -179,10 +186,10 @@ describe("Story 14.5: where it stands (J1, J2)", () => {
 it("Story 14.5: Downtown's crossing full of player walls: it stands among them, a metre clear all round, and survivors can still walk round it", () => {
   const wall = (x: number, y: number) => ({ id: x * 100 + y, type: "wood_barricade", ownerId: "p0", minX: x, minY: y, maxX: x + 1, maxY: y + 1, hp: 1 }) as unknown as World["buildings"]["list"][number];
   const strict = objectiveWorld("generator").world;
-  expect(objectiveSpots(strict, looksOf(cfg, "generator")[0]!, 9).length).toBeGreaterThan(0);
+  expect(objectiveSpots(strict, "generator", looksOf(cfg, "generator")[0]!, 9).length).toBeGreaterThan(0);
   const { world: w } = objectiveWorld("generator", { prepare: (x) => void x.buildings.list.push(wall(18, 10), wall(26, 10), wall(18, 21), wall(26, 21), wall(22, 16)) });
   const o = w.objective;
-  expect(objectiveSpots(w, looksOf(cfg, "generator")[0]!, 9)).toEqual([]);
+  expect(objectiveSpots(w, "generator", looksOf(cfg, "generator")[0]!, 9)).toEqual([]);
   expect(o.state).toBe(S.WAITING);
   const l = objectiveLook(w) as NonNullable<ReturnType<typeof objectiveLook>>;
   for (const b of w.buildings.list) {
@@ -190,6 +197,271 @@ it("Story 14.5: Downtown's crossing full of player walls: it stands among them, 
     const gapY = Math.max(b.minY - (o.y + l.body[3]), o.y + l.body[1] - b.maxY);
     expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(cfg.buildClearM - 1e-9);
   }
+});
+
+it("review MEDIUM-1: the Radio's crate never lands in or within a metre of a player's building, whichever way its place was found", () => {
+  const wall = (x: number, y: number) => ({ id: x * 100 + y, type: "wood_barricade", ownerId: "p0", minX: x, minY: y, maxX: x + 1, maxY: y + 1, hp: 1 }) as unknown as World["buildings"]["list"][number];
+  let blocked = 0;
+  let spots = 0;
+  for (let look = 0; look < 2; look++)
+    for (let x = 15; x <= 28; x++) {
+      const { world: w } = objectiveWorld("radio", { look, prepare: (q) => void q.buildings.list.push(wall(x, 16), wall(x + 5, 16), wall(x - 5, 16)) });
+      const l = looksOf(cfg, "radio")[look]!;
+      const bad = (s: { x: number; y: number }): boolean =>
+        w.buildings.list.some((b) => propBoxDistance2([b.minX, b.minY, b.maxX, b.maxY], 0, 0, s.x + cfg.radio.dropAt[0], s.y + cfg.radio.dropAt[1]) < cfg.buildClearM ** 2 - 1e-9);
+      blocked += objectiveSpots(w, "generator", l, 6, "buildings").filter(bad).length; // the same box without a crate: places the check must drop
+      for (const ring of RING_RULES) {
+        const list = objectiveSpots(w, "radio", l, 6, ring);
+        spots += list.length;
+        expect(list.filter(bad)).toEqual([]);
+      }
+      if (w.objective.state !== S.NONE) expect(bad(w.objective)).toBe(false);
+    }
+  expect(blocked).toBeGreaterThan(20);
+  expect(spots).toBeGreaterThan(20);
+});
+
+it("review MEDIUM-2: no wall or car of the next break's decay stage comes down on a prop that is still held, or leaving", () => {
+  let dropped = 0;
+  let checked = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { map } = pickCity(seed, balance);
+    // [prop, its wave, the wave whose break can still find it there]
+    for (const [kind, wave, met] of [["truck", 4, 5], ["truck", 6, 7], ["truck", 8, 9], ["radio", 5, 7], ["radio", 7, 9]] as const)
+      for (const look of looksOf(cfg, kind)) {
+        const w = createWorld({ balance, seed, map });
+        applyDecayStage(w, stageForWave(balance, wave, null), w.decay.variants);
+        const spots = objectiveSpots(w, kind, look, lastWaveOf(w, kind, wave));
+        const early = objectiveSpots(w, kind, look, met - 1); // as if that break didn't count
+        applyDecayStage(w, stageForWave(balance, met, null), w.decay.variants);
+        const parts = look.opens ? [look.body, look.opens] : [look.body];
+        const hit = (s: { x: number; y: number }): boolean => w.obstacles.solids.some((b) => parts.some((p) => boxNear(p, s.x, s.y, 0, b.minX, b.minY, b.maxX, b.maxY)));
+        checked += spots.length;
+        expect(spots.filter(hit), `seed ${seed} ${look.id} wave ${wave}`).toEqual([]);
+        dropped += early.filter(hit).length;
+      }
+  }
+  expect(checked).toBeGreaterThan(100);
+  expect(dropped).toBeGreaterThan(0);
+});
+
+it("Downtown's loose ring (designer: A): cars and walls may stand in it and the prop on the sidewalk, but it keeps 1.5 m from them and 3 m of street beside it, and closes no way for a survivor or a Brute; random cities stay strict", () => {
+  const count = { open: 0, buildings: 0, cars: 0, walls: 0, sidewalk: 0 };
+  let flooded = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const w = createWorld({ balance, seed, map: DOWNTOWN_MAP });
+    applyDecayStage(w, 2, w.decay.variants);
+    const stages = [2, 3, 4, 5].map((s) => [...createObstacles(DOWNTOWN_MAP, s, w.decay.variants).solids]);
+    const all = stages.flat();
+    const before = new Map(stages.flatMap((b, i) => [0.4, 0.6].map((r) => [`${i}:${r}`, regions(b, r)] as const)));
+    for (const kind of OBJECTIVE_KINDS)
+      for (const look of looksOf(cfg, kind)) {
+        const parts = look.opens ? [look.body, look.opens] : [look.body];
+        const [x0, y0, x1, y1] = [0, 1, 2, 3].map((i) => Math[i < 2 ? "min" : "max"](...parts.map((p) => p[i] as number))) as [number, number, number, number];
+        const drop = cfg.radio.dropAt;
+        for (const rule of RING_RULES) {
+          const spots = objectiveSpots(w, kind, look, 9, rule);
+          count[rule] += spots.length;
+          const [from, to] = rule === "sidewalk" ? [10, 22] : [12, 20];
+          spots.forEach((s, i) => {
+            const at = `${rule} ${look.id} at ${s.x}, ${s.y}`;
+            const box = { minX: s.x + x0, minY: s.y + y0, maxX: s.x + x1, maxY: s.y + y1 };
+            expect(box.minY, at).toBeGreaterThanOrEqual(from);
+            expect(box.maxY, at).toBeLessThanOrEqual(to);
+            for (const b of all) {
+              for (const p of parts) if (boxNear(p, s.x, s.y, cfg.place.solidClearM, b.minX, b.minY, b.maxX, b.maxY)) throw new Error(`${at}: ${b.name}`);
+              if (kind === "radio" && circleOverlapsBox(s.x + drop[0], s.y + drop[1], cfg.buildClearM, b.minX, b.minY, b.maxX, b.maxY)) throw new Error(`${at}: ${b.name} where the crate lands`);
+            }
+            const clear = (a: number): boolean => a >= 0 && !all.some((b) => b.minX < box.maxX && b.maxX > box.minX && b.minY < a + cfg.place.loosePassM && b.maxY > a);
+            expect(clear(box.maxY) || clear(box.minY - cfg.place.loosePassM), `${at}: the street beside it`).toBe(true);
+            if ((i + seed) % 23 !== 0) return;
+            for (let k = 0; k < stages.length; k++)
+              for (const r of [0.4, 0.6]) {
+                flooded++;
+                expect(splits(before.get(`${k}:${r}`)!, regions([...stages[k]!, box], r)), `${at}: a way closed at stage ${k + 2} for a body of ${r} m`).toBe(false);
+              }
+          });
+        }
+      }
+  }
+  expect(flooded).toBeGreaterThan(200);
+  expect(count.open).toBeGreaterThan(0);
+  expect(count.sidewalk).toBeGreaterThan(count.walls);
+  // the check does see a closed street
+  const bare = regions(createObstacles(DOWNTOWN_MAP, 2, 0).solids, 0.6);
+  expect(splits(bare, regions([...createObstacles(DOWNTOWN_MAP, 2, 0).solids, { minX: 29, minY: 9, maxX: 30, maxY: 23 }], 0.6))).toBe(true);
+  // no open ring left on either row: Downtown still finds a place, the same street in a random city doesn't
+  const wall = (x: number, y: number) => ({ id: x * 100 + y, type: "wood_barricade", ownerId: "p0", solid: true, minX: x, minY: y, maxX: x + 1, maxY: y + 1, hp: 1 }) as unknown as World["buildings"]["list"][number];
+  const row = Array.from({ length: 14 }, (_, i) => wall(17 + i, 15.25));
+  const at = (map: typeof DOWNTOWN_MAP): number => objectiveWorld("generator", { map, prepare: (x) => void x.buildings.list.push(...row) }).world.objective.state;
+  expect(at(DOWNTOWN_MAP)).toBe(S.WAITING);
+  expect(at({ ...DOWNTOWN_MAP, name: "random" })).toBe(S.NONE);
+});
+
+/** Downtown on a 0.25 m lattice: which connected region a body of radius `r` stands in at each point (−1: it can't). */
+function regions(boxes: readonly { minX: number; minY: number; maxX: number; maxY: number }[], r: number): Int32Array {
+  const [cols, rows] = [DOWNTOWN_MAP.widthM * 4 + 1, DOWNTOWN_MAP.heightM * 4 + 1];
+  const out = new Int32Array(cols * rows).fill(-2);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (i / 4 < r || j / 4 < r || (cols - 1 - i) / 4 < r || (rows - 1 - j) / 4 < r) out[j * cols + i] = -1;
+  for (const b of boxes)
+    for (let j = Math.max(0, Math.floor((b.minY - r) * 4)); j <= Math.min(rows - 1, Math.ceil((b.maxY + r) * 4)); j++)
+      for (let i = Math.max(0, Math.floor((b.minX - r) * 4)); i <= Math.min(cols - 1, Math.ceil((b.maxX + r) * 4)); i++) if (circleOverlapsBox(i / 4, j / 4, r, b.minX, b.minY, b.maxX, b.maxY)) out[j * cols + i] = -1;
+  let id = 0;
+  for (let v = 0; v < out.length; v++) {
+    if (out[v] !== -2) continue;
+    const stack = [v];
+    out[v] = id;
+    while (stack.length > 0) {
+      const c = stack.pop() as number;
+      for (const n of [c - 1, c + 1, c - cols, c + cols]) if (out[n] === -2) { out[n] = id; stack.push(n); }
+    }
+    id++;
+  }
+  return out;
+}
+/** Two points that were joined, both still free, no longer are. */
+function splits(before: Int32Array, after: Int32Array): boolean {
+  const to = new Map<number, number>();
+  for (let v = 0; v < before.length; v++) {
+    const [b, a] = [before[v] as number, after[v] as number];
+    if (b < 0 || a < 0) continue;
+    if ((to.get(b) ?? a) !== a) return true;
+    to.set(b, a);
+  }
+  return false;
+}
+
+describe("Story 14.5 re-review", () => {
+  const box = (w: World) => w.obstacles.objective.solids[0] as (typeof w.obstacles.objective.solids)[number];
+
+  it("a finished prop a dev boss wave took away never comes back, so it pays once; the Radio's crate stays", () => {
+    for (const kind of ["truck", "radio"] as const) {
+      const { world: w, events } = objectiveWorld(kind, { wave: 4, seed: 11 });
+      finish(w);
+      tickN(w, ticks(cfg.finishS));
+      w.debug.bossWaves = [5];
+      w.debug.objective = null;
+      expect(w.objective.state).toBe(S.DONE);
+      startWaveNow(w);
+      expect([w.waves.number, w.objective.state, w.objective.wave]).toEqual([5, S.NONE, 0]);
+      expect(w.objective.drop.wave).toBe(kind === "radio" ? 5 : 0);
+      away(w);
+      for (let i = 0; i < 3; i++) nextWave(w);
+      expect(w.waves.number).toBe(8);
+      expect(ofType(events, "objective.changed").filter((e) => e.state === S.WAITING), kind).toHaveLength(1);
+      expect(ofType(events, "objective.changed").filter((e) => e.state === S.FINISHING), kind).toHaveLength(1);
+    }
+  });
+  function startWaveNow(w: World): void {
+    endWave(w);
+    startWave(w);
+    w.waves.paused = true;
+    tickN(w, 1);
+  }
+
+  it("a survivor held while the prop fades in comes back beside it, not inside it; one who only touches it stays", () => {
+    const { world: w } = objectiveWorld("truck", { players: [[44, 10], [40, 10]] });
+    const p = player(w);
+    p.x = w.objective.x;
+    p.y = w.objective.y;
+    holdPlayer(w, "p0");
+    tickN(w, APPEAR + 5);
+    expect(solids(w)).toEqual([OBJECTIVE_BOX]);
+    const { x, y } = w.objective;
+    expect(returnPlayer(w, "p0", false)).toBe(true);
+    expect(boxBlocked(w, p.x, p.y, p.radiusM - 1e-6)).toBe(false);
+    expect(Math.hypot(p.x - x, p.y - y)).toBeLessThan(6);
+    const at = { x, y: box(w).maxY + p.radiusM - 1e-9 };
+    Object.assign(p, at);
+    holdPlayer(w, "p0");
+    returnPlayer(w, "p0", false);
+    expect({ x: p.x, y: p.y }).toEqual(at);
+  });
+
+  it("a loot bag the prop turns solid on moves out of it, within reach; one beside it stays", () => {
+    const bag = (dx: number, dy: number): World => {
+      const { world: w } = objectiveWorld("truck", {});
+      Object.assign(w.loot, { state: LOOT_BAG.OUT, x: w.objective.x + dx, y: w.objective.y + dy, dropTick: w.tick, untilTick: w.tick + 400 });
+      tickN(w, APPEAR + 1);
+      expect(solids(w)).toEqual([OBJECTIVE_BOX]);
+      expect(w.loot.state).toBe(LOOT_BAG.OUT);
+      return w;
+    };
+    const w = bag(0.3, 0.2);
+    expect(circleOverlapsBox(w.loot.x, w.loot.y, balance.loot.bagRadiusM, box(w).minX, box(w).minY, box(w).maxX, box(w).maxY)).toBe(false);
+    expect(Math.hypot(w.loot.x - w.objective.x, w.loot.y - w.objective.y)).toBeLessThan(3);
+    const near = bag(0, 1.3); // under its edge, its middle still outside
+    expect([near.loot.x, near.loot.y]).toEqual([near.objective.x, near.objective.y + 1.3]);
+  });
+});
+
+describe("Story 14.5: no prop is there when the Behemoth comes (Downtown's keep no room for it)", () => {
+  /** The wave's zombies are out: the Behemoth comes with the next ticks, and nothing of the prop is solid then. */
+  const arrives = (w: World): void => {
+    expect([w.objective.state, solids(w)]).toEqual([S.NONE, []]); // at once, before any tick of the wave
+    w.waves.queued = 0;
+    w.debug.godMode = true;
+    let there = 0;
+    for (let t = 0; t < 60; t++) {
+      tickN(w, 1);
+      if (w.boss.state !== BOSS_STATE.NONE) there++;
+      expect(solids(w)).toEqual([]);
+    }
+    expect(there).toBeGreaterThan(0);
+  };
+  /** A finished Generator of wave 8 at the end of wave 9, its last wave. */
+  const lastBreak = (): World => {
+    const { world: w } = objectiveWorld("generator", { wave: 8 });
+    finish(w);
+    nextWave(w);
+    expect([w.waves.number, w.objective.state, solids(w)]).toEqual([9, S.DONE, [OBJECTIVE_BOX]]);
+    return w;
+  };
+
+  it("the break before wave 10 skipped at once, in the prop's last solid half second", () => {
+    const w = lastBreak();
+    toBreak(w);
+    expect(solids(w)).toEqual([OBJECTIVE_BOX]);
+    startWave(w);
+    arrives(w);
+  });
+
+  it("the same in a run saved and resumed in that break", () => {
+    const w = lastBreak();
+    toBreak(w);
+    const seats = [{ seatKey: "acct:1", accountId: "1", name: "A", slot: 0, playerId: "p0", kills: 0 }];
+    const m = migrateRunSave(JSON.parse(JSON.stringify(captureRunSave(w, seats, { runId: "x", district: "downtown" }))) as RunSave);
+    if (!m.ok) throw new Error(m.reason);
+    const b = restoreRunSave(m.save, { balance, map: DOWNTOWN_MAP }).world;
+    expect(solids(b)).toEqual([OBJECTIVE_BOX]);
+    startWave(b);
+    arrives(b);
+  });
+
+  it("a dev jump to wave 10 with a dev objective for it, and a dev boss wave: none comes, and one that stands goes", () => {
+    const { world: a } = objectiveWorld("truck", { wave: 10 });
+    arrives(a);
+    const { world: b } = objectiveWorld("radio", { wave: 4 });
+    finish(b);
+    expect(solids(b)).toEqual([OBJECTIVE_BOX]);
+    b.debug.bossWaves = [5];
+    toBreak(b);
+    startWave(b);
+    arrives(b);
+    expect(b.objective.drop.wave).toBe(5); // the reward stays
+  });
+
+  it("endless: none comes in its waves, and nothing is left when its Behemoth does (wave 15)", () => {
+    const w = lastBreak();
+    w.objective.wave = 15;
+    w.debug.objective = { kind: "generator", look: 0, wave: 15 };
+    toBreak(w);
+    w.run.endless = true;
+    w.waves.number = 14;
+    startWave(w);
+    expect(w.waves.number).toBe(15);
+    arrives(w);
+  });
 });
 
 /** A player's trap at every metre of the avenue (only `list` matters to the placement). */
@@ -324,6 +596,39 @@ describe("Story 14.5: holding it (J7–J10)", () => {
 });
 
 describe("Story 14.5: solid boxes (J3, J6, T2)", () => {
+  it.each([["when the truck turns solid", APPEAR], ["when its crates do", APPEAR + 1 + ticks(cfg.pushS)]] as const)("review HIGH-1: %s, a survivor leaning on a far barricade among zombies is not moved, nor are they", (_n, at) => {
+    const { world: w } = objectiveWorld("truck", { look: 1, players: [[44, 10], [40, 10]], systems: { zombies: () => {}, combat: () => {} } });
+    const o = w.objective;
+    intoRing(w, "p1");
+    const wall = addBuildingAt(w, { id: 900, type: "wood_barricade", ownerId: "p0", gx: 84, gy: 20, rot: 0 } as Parameters<typeof addBuildingAt>[1]);
+    if (!wall) throw new Error("no wall");
+    const p = player(w);
+    // touching it, with the float residue a slide along a wall leaves; the zombies as close as they get
+    const x = (wall.minX + wall.maxX) / 2;
+    const y = wall.maxY + p.radiusM - 1e-9;
+    const zs = [spawnZombie(w, "walker", x + 0.7, y), spawnZombie(w, "walker", x - 0.7, y), spawnZombie(w, "walker", x, y + 0.7)] as number[];
+    const lean = (): void => {
+      p.x = x;
+      p.y = y;
+      zs.forEach((z, i) => {
+        w.zombies.x[z] = x + ([0.7, -0.7, 0][i] as number);
+        w.zombies.y[z] = y + ([0, 0, 0.7][i] as number);
+      });
+    };
+    // everything else in the tick would only push the residue out: look at the objective's own step
+    lean();
+    for (let t = 0; t < at + 5; t++) {
+      const was = o.solid;
+      w.tick++;
+      lean();
+      updateObjective(w);
+      if (o.solid !== was) expect([p.x, p.y, ...zs.map((z) => w.zombies.x[z])], `solid ${o.solid}`).toEqual([x, y, ...zs.map((_, i) => Math.fround(x + ([0.7, -0.7, 0][i] as number)))]);
+      expect(p.y).toBe(y);
+    }
+    expect(circleOverlapsBox(p.x, p.y, p.radiusM, wall.minX, wall.minY, wall.maxX, wall.maxY)).toBe(true); // it did overlap by the residue
+    expect(o.solid).toBe(at === APPEAR ? OBJECTIVE_SOLID.BODY : OBJECTIVE_SOLID.BODY | OBJECTIVE_SOLID.OPENS);
+  });
+
   const LOOKS = OBJECTIVE_KINDS.flatMap((kind) => looksOf(cfg, kind).map((l, look) => ({ kind, look, id: l.id })));
   it.each(LOOKS)("$id: whoever stands where it appears is walked out, survivors and zombies, and nobody is ever inside it", ({ kind, look }) => {
     const { world: w } = objectiveWorld(kind, { look, players: [[44, 10], [45, 10], [46, 10]], systems: { zombies: () => {} } });

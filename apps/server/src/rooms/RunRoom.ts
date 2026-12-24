@@ -131,7 +131,7 @@ import { pickDevRunSeed } from "../run/devRunSeed";
 import { pickDevDecayStages } from "../run/devDecayStages";
 import { pickDevForceBlackout } from "../run/devForceBlackout";
 import { pickDevBossWaves } from "../run/devBossWaves";
-import { DIFFICULTIES, difficultyMask, difficultyRefusal, lobbyDifficultySchema, openDifficulty, CITY_GENERATOR_VERSION, CITY_SEED_COUNT, DEFAULT_DISTRICT, RANDOM_CITY, buildCheckedCitySteps, cityCode, cityProbe, generateCity, lobbyCitySchema, parseCityCode, pickCitySteps, randomDistrict, decodeLook, districtIndex, encodeLook, lobbyDistrictSchema, openMask, ownedParts, parseDevEvents, parseDevObjective, pickRefusal, type LobbyCityRefused, type LobbyDistrictReset } from "@topdown/shared";
+import { OBJECTIVE_STATE, giveTruckLevels, DIFFICULTIES, difficultyMask, difficultyRefusal, lobbyDifficultySchema, openDifficulty, CITY_GENERATOR_VERSION, CITY_SEED_COUNT, DEFAULT_DISTRICT, RANDOM_CITY, buildCheckedCitySteps, cityCode, cityProbe, generateCity, lobbyCitySchema, parseCityCode, pickCitySteps, randomDistrict, decodeLook, districtIndex, encodeLook, lobbyDistrictSchema, openMask, ownedParts, parseDevEvents, parseDevObjective, pickRefusal, type LobbyCityRefused, type LobbyDistrictReset } from "@topdown/shared";
 import { pickDevStartWave } from "../run/devStartWave";
 import { pickDevShopCards } from "../run/devShopCards";
 import { pickDevShopAll } from "../run/devShopAll";
@@ -2208,6 +2208,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       if (e.type === "wave.started") {
         this.startWaveStats();
         this.syncJoinPending(); // re-review nit: a still-loading join's hold never carries into the wave
+      }
+      else if (e.type === "objective.changed" && e.kind === "truck" && e.state === OBJECTIVE_STATE.FINISHING) {
+        // Story 14.5 (T1, review LOW-1): "everyone" includes a seat only this room remembers (it may come back, or be in the save).
+        for (const seat of this.rememberedSeats.values()) giveTruckLevels(controller.world, seat.player, false);
       }
       else if (e.type === "loot.dropped") lastLootVariant = e.variant; // Story 7.12 (review M6): only a bag players saw
       else if (e.type === "loot.found") {

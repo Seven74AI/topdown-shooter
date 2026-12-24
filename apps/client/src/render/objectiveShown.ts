@@ -1,4 +1,4 @@
-import { OBJECTIVE_STATE as S, TICK_RATE_HZ, objectiveHoldTicks, objectiveLook, objectiveStateTicks, type World } from "@topdown/shared";
+import { DROP_PHASE, OBJECTIVE_STATE as S, TICK_RATE_HZ, objectiveHoldTicks, objectiveLook, objectiveStateTicks, type World } from "@topdown/shared";
 import { OBJECTIVE_CODES, type ObjectiveCode } from "./objectivePlan";
 import type { ObjectiveShown } from "./ObjectiveView";
 
@@ -6,6 +6,17 @@ import type { ObjectiveShown } from "./ObjectiveView";
  * Story 14.5: `world.objective` (whole sim ticks) as the view takes it (seconds, smooth between ticks). The same record in solo
  * and online; times come from the host's server tick, so a late join or a woken tab draws the right moment.
  */
+
+/**
+ * The look of the prop that is still to come, for baking its pictures ahead (null: none, or not known yet). Solo knows its own
+ * draw from the run's start; the server names it from the build phase before its wave (the mirror has a kind and nothing standing).
+ */
+export function comingLook(world: Readonly<World>): string | null {
+  const o = world.objective;
+  if (o.state !== S.NONE || o.drop.phase !== DROP_PHASE.NONE) return null;
+  return (o.drawn ? o.wave > 0 : o.kind >= 0) ? (objectiveLook(world)?.id ?? null) : null;
+}
+
 const LONG_S = 1e4;
 /** Progress runs on past the last known tick for at most this many ticks (then the news is late: it waits). */
 const AHEAD_TICKS = 4;

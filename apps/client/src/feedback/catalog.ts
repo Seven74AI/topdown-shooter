@@ -185,6 +185,12 @@ export function place(group: string, name: string): Place | null {
     if (/^event_dust/.test(name)) return { section: "events", slug: "stampede_dust", title: "Stampede dust" };
     return { section: "ui", slug: "event_markers", title: "Event markers (arrows, pins, rings)" };
   }
+  // Story 14.5: the side objectives, one item per look (`objectiveFrames.ts`), the ring and lights they share in their own
+  if ((m = /^objective_([a-z]+)$/.exec(group))) {
+    const titles: Readonly<Record<string, string>> = { gne: "Side objective: Generator", ata: "Side objective: Ammo truck A", atb: "Side objective: Ammo truck B", rda: "Side objective: Radio A", rdb: "Side objective: Radio B", fx: "Side objective: ring, marker and lights" };
+    const title = titles[m[1] as string];
+    if (title) return { section: "events", slug: group, title };
+  }
   // --- UI
   if (group === "atlas_ping") return { section: "ui", slug: "ping", title: "Ping markers" };
   if (group === "hud_h1_plates") {

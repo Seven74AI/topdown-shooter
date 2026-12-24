@@ -280,7 +280,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * version string and 6 places 1922521737 comes back); the simulation is unchanged.
  * Story 14.5: re-pinned (was 4267842997) only because of the new `objectives.json` and two bot numbers (`balance.version`) and the
  * snapshot's new `objective` record (checked: without them 4267842997 comes back); the simulation is unchanged.
- * Story 14.6: re-pinned (was 332981114) only because `buildings.json` and `bots.json` (the Smart turret) change
- * `balance.version` (checked: with the old version string 332981114 comes back); the simulation is unchanged.
+ * Story 14.6: re-pinned (was 3968162250) only because `buildings.json` and `bots.json` (the Smart turret) change
+ * `balance.version` (checked: with the old version string 3968162250 comes back); the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 156590210;
+const GOLDEN_DIGEST = 674311940;

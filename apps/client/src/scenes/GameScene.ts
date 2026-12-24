@@ -10,8 +10,6 @@ import { consumableUsable, consumableVisible, createConsumablePending, tapConsum
 import {
   NEUTRAL_INPUT,
   parseDevEvents,
-  OBJECTIVE_STATE,
-  objectiveLook,
   parseDevObjective,
   buildingAtPoint,
   type MoveRequest,
@@ -203,7 +201,7 @@ import type { NetSession } from "../net/session";
 import type { HudSceneData } from "./HudScene";
 import { TWIST_BANNER_MS, TWIST_TITLE, TwistCue, bannerShowing, twistRule } from "./twistCue";
 import { BountyMarkView } from "../render/BountyMarkView";
-import { ObjectiveReader } from "../render/objectiveShown";
+import { ObjectiveReader, comingLook } from "../render/objectiveShown";
 import { EDGE_REACH_M, ObjectiveView, type ObjectiveCam } from "../render/ObjectiveView";
 import { RadioDropView } from "../render/RadioDropView";
 import { ObjectiveCue } from "./objectiveCue";
@@ -2336,9 +2334,8 @@ export class GameScene extends Phaser.Scene {
     const size = EVENT_ARROW_CSS_PX * c.k;
     this.keepOff(ev.edgeArrowAt(), size, 0);
     this.keepOff(ev.flagArrowAt(), size, 1);
-    const o = host.world.objective;
-    const next = o.state === OBJECTIVE_STATE.NONE && o.wave > 0 ? objectiveLook(host.world) : null;
-    if (next) view.prepare(next.id); // solo knows its prop at the run's start; online it comes with the prop
+    const next = comingLook(host.world);
+    if (next !== null) view.prepare(next); // its pictures are baked before it stands there
     view.update(this.objectiveReader.read(host.world, host.serverTick), dtS, c, host.world.decay.stage, isBlackoutNow(host.world), avoid, this.hudModel.statusText !== "" ? statusLineRect(c.sw, c.insets, c.k, this.hudModel.statusText.length, this.statusRect) : null);
     this.keepOff(view.edgeArrowAt(), 2 * EDGE_REACH_M * (c.vw > 0 ? c.sw / c.vw : 1), 2);
     this.radioDropView?.update(dtS, host.serverTick, c.vx, c.vy, c.vw, c.vh, c.sw, c.sh, c.k, c.insets, avoid);

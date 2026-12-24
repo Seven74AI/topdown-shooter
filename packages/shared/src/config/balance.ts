@@ -342,6 +342,10 @@ function crossCheckBoss(parsed: Record<string, unknown>, issues: string[]): void
 function crossCheckObjectives(parsed: Record<string, unknown>, issues: string[]): void {
   const o = parsed.objectives as ObjectivesStats;
   if (o.place.wallM < o.ringM) issues.push(`objectives.json: place.wallM ${o.place.wallM} is less than ringM ${o.ringM} (J1: the whole ring is open street)`);
+  const brute = 2 * (parsed.zombies as { types: { brute: { radiusM: number } } }).types.brute.radiusM;
+  if (o.place.solidClearM < brute) issues.push(`objectives.json: place.solidClearM ${o.place.solidClearM} is narrower than a Brute (${brute} m)`);
+  const abreast = brute + 4 * (parsed.player as { radiusM: number }).radiusM;
+  if (o.place.loosePassM < abreast) issues.push(`objectives.json: place.loosePassM ${o.place.loosePassM} is less than a Brute and two survivors side by side (${abreast} m)`);
   if (Math.max(...o.waves) >= o.generator.lightsWave) issues.push(`objectives.json: generator.lightsWave ${o.generator.lightsWave} must come after every wave of waves`);
   const levels = (parsed.shop as { upgrades: { maxLevel: number } }).upgrades.maxLevel;
   if (o.truck.levels >= levels) issues.push(`objectives.json: truck.levels ${o.truck.levels} must be below shop upgrades.maxLevel ${levels}`);
