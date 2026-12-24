@@ -11,5 +11,8 @@
   "strafeFlipSeqs": 64,
   "flankWithinM": 6,
   "flankDistM": 1.4,
-  "flankMarginDeg": 30
+  "flankMarginDeg": 30,
+  "heldS": 5,
+  "openM": 3,
+  "openWalkS": 6
 }

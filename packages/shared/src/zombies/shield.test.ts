@@ -294,3 +294,119 @@ describe("a Riot zombie can be flanked (Story 14.4)", () => {
     expect(r.blocks).toBeGreaterThan(5);
   });
 });
+
+/**
+ * Flanking by people: they see everything 0.25 s late, move in 8 directions at walking speed, aim up to 6° off and have a
+ * Pistol, 100 HP and nothing else. The Riot zombie turns, walks and shoves for real.
+ */
+describe("human-speed players flank a Riot zombie at 120°/s (Story 14.4)", () => {
+  const LATE_TICKS = ticksFor(0.25);
+  const EIGHTH = Math.PI / 4;
+  interface Seen { x: number; y: number; px: number[]; py: number[] }
+  type Plan = (i: number, s: Seen) => [number, number];
+
+  function fight(seed: number, starts: readonly (readonly [number, number])[], plan: Plan, maxS: number) {
+    const w = createWorld({ balance, seed, systems: NO_WAVES });
+    const players = starts.map(([dx, dy], i) => addPlayer(w, `p${i}`, ZX + dx, ZY + dy));
+    const id = spawnZombie(w, "riot", ZX, ZY);
+    const ev: SimEvent[] = [];
+    w.events.subscribe((e) => ev.push({ ...e }));
+    const past: Seen[] = [];
+    let t = 0;
+    for (; t < maxS / TICK_DT_S && w.zombies.aliveCount > 0; t++) {
+      past.push({ x: w.zombies.x[id] as number, y: w.zombies.y[id] as number, px: players.map((p) => p.x), py: players.map((p) => p.y) });
+      const s = past[Math.max(0, t - LATE_TICKS)] as Seen;
+      players.forEach((p, i) => {
+        const [mx, my] = plan(i, s);
+        const way = Math.round(Math.atan2(my, mx) / EIGHTH) * EIGHTH;
+        const still = mx === 0 && my === 0;
+        const aim = Math.atan2(s.y - p.y, s.x - p.x) + 6 * DEG_TO_RAD * Math.sin(t * 0.7 + i * 2 + seed);
+        setInput(w, p.id, { ...NEUTRAL_INPUT, seq: t + 1, moveX: still ? 0 : Math.cos(way), moveY: still ? 0 : Math.sin(way), aimX: Math.cos(aim), aimY: Math.sin(aim), fire: true, isMouse: true });
+      });
+      step(w, TICK_DT_S);
+    }
+    return { dead: w.zombies.aliveCount === 0, s: t * TICK_DT_S, hits: count(ev, "zombie.hit"), blocks: count(ev, "zombie.shot_blocked"), hp: players.map((p) => p.hp), downs: count(ev, "player.downed") };
+  }
+  /** Round (x, y) at `distM`, one way round. */
+  const round = (px: number, py: number, x: number, y: number, distM: number): [number, number] => {
+    const dx = px - x;
+    const dy = py - y;
+    const d = Math.hypot(dx, dy) || 1;
+    const pull = Math.max(-1, Math.min(1, (distM - d) * 1.5));
+    return [-dy / d + (dx / d) * pull, dx / d + (dy / d) * pull];
+  };
+  const info = (msg: string): void => (globalThis as unknown as { console: { info(msg: string): void } }).console.info(msg);
+
+  it("ONE player, from 5 m in front, walks round it close and kills it alive", () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const r = fight(seed, [[5, 0]], (_i, s) => round(s.px[0] as number, s.py[0] as number, s.x, s.y, 1.5), 60);
+      info(`[riot, 1 human] seed ${seed}: ${r.s.toFixed(1)} s, ${r.hits} hits, ${r.blocks} blocked, HP left ${r.hp.join("/")}`);
+      expect(r.dead).toBe(true);
+      expect(r.downs).toBe(0);
+    }
+  });
+
+  it("TWO players, both from in front: one backs off with it, the other walks round behind", () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const r = fight(seed, [[5, -0.5], [5, 0.5]], (i, s) => {
+        const px = s.px[i] as number;
+        const py = s.py[i] as number;
+        const d = Math.hypot(px - s.x, py - s.y);
+        if (i === 0) return d < 3 ? [px - s.x, py - s.y] : [0, 0]; // the bait: holds its look, keeps 3 m
+        const bx = 2 * s.x - (s.px[0] as number); // the spot across from the bait
+        const by = 2 * s.y - (s.py[0] as number);
+        return Math.hypot(bx - px, by - py) < 1.5 ? [0, 0] : round(px, py, s.x, s.y, 4);
+      }, 60);
+      info(`[riot, 2 humans] seed ${seed}: ${r.s.toFixed(1)} s, ${r.hits} hits, ${r.blocks} blocked, HP left ${r.hp.join("/")}`);
+      expect(r.dead).toBe(true);
+      expect(r.downs).toBe(0);
+    }
+  });
+
+  it("standing in front of it with the same aim kills nothing (liveness of the shield in these fights)", () => {
+    const r = fight(1, [[5, 0]], () => [0, 0], 4);
+    expect([r.dead, r.hits]).toEqual([false, 0]);
+    expect(r.blocks).toBeGreaterThan(3);
+  });
+});
+
+/**
+ * Nobody is ever walled in: a walking player pushes zombies along. Between two parked cars or barricades (a 1 m lane, one
+ * Riot zombie coming in at each end) no bullet hurts either; the player walks out, alive.
+ */
+describe("a player between two Riot zombies in a 1 m lane can walk out (Story 14.4)", () => {
+  /** A lane along y, 1 m wide and 6 m long, its middle at (24, 16); a Riot zombie touching the player on each side. */
+  function lane(hp: number) {
+    const w = createWorld({ balance, seed: 1, systems: NO_WAVES });
+    let n = 1;
+    for (const x of [23, 24.5]) for (const y of [13, 15, 17]) expect(addBuildingAt(w, { id: n++, type: "metal_barricade", ownerId: "p0", gx: x * 2, gy: y * 2, rot: 1, hp: 1e9 })).not.toBeNull();
+    const p = addPlayer(w, "p0", 24, 16);
+    p.hp = hp;
+    const reach = p.radiusM + riot.radiusM;
+    const a = spawnZombie(w, "riot", 24, 16 - reach);
+    const b = spawnZombie(w, "riot", 24, 16 + reach);
+    w.zombies.facing[a] = Math.PI / 2;
+    w.zombies.facing[b] = -Math.PI / 2;
+    const ev: SimEvent[] = [];
+    w.events.subscribe((e) => ev.push({ ...e }));
+    return { w, p, ev };
+  }
+
+  it("holding one direction gets out, with at most 60 damage", () => {
+    for (const way of [-1, 1]) {
+      const { w, p, ev } = lane(100);
+      let t = 0;
+      for (; t < ticksFor(10) && Math.abs(p.y - 16) < 5; t++) {
+        setInput(w, "p0", { ...NEUTRAL_INPUT, seq: t + 1, moveY: way });
+        step(w, TICK_DT_S);
+        if (Math.abs(p.y - 16) < 2.5) expect(Math.abs(p.x - 24)).toBeLessThanOrEqual(0.1 + 1e-6); // it is a lane
+      }
+      const hurt = ev.reduce((sum, e) => sum + (e.type === "player.damaged" ? e.amount : 0), 0);
+      (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[riot lane] out in ${(t * TICK_DT_S).toFixed(1)} s, ${hurt} damage`);
+      expect(Math.abs(p.y - 16)).toBeGreaterThanOrEqual(5);
+      expect(hurt).toBeGreaterThan(0); // they did shove
+      expect(hurt).toBeLessThanOrEqual(60);
+      expect(p.status).toBe("alive");
+    }
+  });
+});

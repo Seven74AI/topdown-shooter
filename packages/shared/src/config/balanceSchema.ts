@@ -823,6 +823,10 @@ export const botsSchema = z
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */
     flankMarginDeg: z.number().min(0).max(180).default(30),
+    /** Story 14.4: held up by a shield for this long (s), a bot walks to open ground: this much clear of walls and buildings all round (m), for at most this long (s). */
+    heldS: z.number().positive().max(60).default(5),
+    openM: z.number().min(0).max(6).default(3),
+    openWalkS: z.number().positive().max(60).default(6),
   })
   .strict();
 

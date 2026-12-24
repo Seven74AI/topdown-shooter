@@ -171,6 +171,90 @@ describe("bot policy (Story 2.10)", () => {
     expect(id).toBeGreaterThanOrEqual(0);
   });
 
+  /** Runs one bot until no zombie is left (or `seconds`); returns the seconds it took and the blocked shots. */
+  function botAlone(world: World, seconds: number): { s: number; blocks: number } {
+    const view = createBotView();
+    const out: PlayerInput = { ...NEUTRAL_INPUT };
+    let blocks = 0;
+    world.events.subscribe((e) => void (e.type === "zombie.shot_blocked" && blocks++));
+    let t = 1;
+    for (; t < ticksOf(seconds) && world.zombies.aliveCount > 0; t++) {
+      botViewFromWorld(world, "p0", view);
+      botInput(view, cfg, t, out);
+      setInput(world, "p0", out);
+      step(world, TICK_DT_S);
+    }
+    return { s: t * TICK_DT_S, blocks };
+  }
+  const report = (msg: string): void => (globalThis as unknown as { console: { info(msg: string): void } }).console.info(msg);
+
+  it("Story 14.4: held by two Riot zombies where there is no room to circle, an immortal bot walks to open ground and kills both", () => {
+    // [place, bearing and distance (m) of each Riot zombie from the bot]; the bot of d39eaef0 never got out of the dead ends or the corners
+    const cases = [
+      ["open", -90, 0.75, 90, 0.75],
+      ["lane", -90, 0.75, 90, 0.75],
+      ["dead end", -90, 0.75, -90, 1.5],
+      ["corner", 0, 0.75, 45, 0.75],
+      ["corner", 90, 0.75, 0, 0.75],
+      ["corner", 40, 0.75, 45, 0.75],
+    ] as const;
+    for (const [place, a, da, b, db] of cases) {
+      const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+      let n = 1;
+      const barricade = (x: number, y: number, rot: 0 | 1): void => void expect(addBuildingAt(world, { id: n++, type: "metal_barricade", ownerId: "p0", gx: x / BUILD_GRID_M, gy: y / BUILD_GRID_M, rot, hp: 1e9 })).not.toBeNull();
+      if (place === "lane" || place === "dead end") for (const x of [23, 24.5]) for (const y of [13, 15, 17]) barricade(x, y, 1); // 1 m wide, 6 m long
+      if (place === "dead end") barricade(23, 19, 0);
+      const [x, y] = place === "corner" ? [0.4, 0.4] : place === "dead end" ? [24, 18.6] : [24, 16];
+      addPlayer(world, "p0", x, y).hp = 1e9;
+      for (const [deg, d] of [[a, da], [b, db]] as const) {
+        const dx = Math.cos((deg * Math.PI) / 180);
+        const dy = Math.sin((deg * Math.PI) / 180);
+        world.zombies.facing[spawnZombie(world, "riot", x + dx * d, y + dy * d)] = Math.atan2(-dy, -dx);
+      }
+      const r = botAlone(world, 150);
+      report(`[2 riots vs 1 bot, ${place} ${a}/${b}] ${r.s.toFixed(1)} s, ${r.blocks} blocked, left alive ${world.zombies.aliveCount}`);
+      expect([place, a, b, world.zombies.aliveCount]).toEqual([place, a, b, 0]);
+    }
+  });
+
+  it("Story 14.4: with a gun a bot doesn't shoot at a zombie right behind a shield held toward it; with the shield turned away it does", () => {
+    for (const [facing, shoots] of [[Math.PI, false], [0, true]] as const) {
+      const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+      addPlayer(world, "p0", 20, 16);
+      world.zombies.facing[spawnZombie(world, "riot", 24, 16)] = facing;
+      spawnZombie(world, "spitter", 26, 16);
+      const view = createBotView();
+      botViewFromWorld(world, "p0", view);
+      expect([facing, view.shotZombie !== null]).toEqual([facing, shoots]);
+      spawnZombie(world, "walker", 20, 22); // off the line, farther away: a target either way
+      botViewFromWorld(world, "p0", view);
+      expect(view.shotZombie).toMatchObject({ x: shoots ? 24 : 20 });
+    }
+  });
+
+  it("Story 14.4: the last Riot zombie holds a teammate behind a wall: the bot goes round the wall to it", () => {
+    const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+    // a wall x ∈ [19.5, 20], y ∈ [10, 22] between the bot (resting against it) and the Riot zombie
+    for (let k = 0; k < 6; k++) expect(addBuildingAt(world, { id: k + 1, type: "metal_barricade", ownerId: "p0", gx: 19.5 / BUILD_GRID_M, gy: (10 + 2 * k) / BUILD_GRID_M, rot: 1, hp: 1e9 })).not.toBeNull();
+    const p = addPlayer(world, "p0", 19.1, 16);
+    addPlayer(world, "p1", 33, 16).hp = 1e9;
+    const id = spawnZombie(world, "riot", 34, 16);
+    world.zombies.state[id] = ZOMBIE_STATE.RUSH;
+    world.run.phase = "wave";
+    step(world, TICK_DT_S); // the nav grid picks the wall up
+    const view = createBotView();
+    const out: PlayerInput = { ...NEUTRAL_INPUT };
+    let t = 1;
+    for (; t < ticksOf(20) && Math.hypot(p.x - (world.zombies.x[id] as number), p.y - (world.zombies.y[id] as number)) > 8; t++) {
+      botViewFromWorld(world, "p0", view);
+      botInput(view, cfg, t, out);
+      setInput(world, "p0", out);
+      step(world, TICK_DT_S);
+    }
+    expect(p.x).toBeGreaterThan(20.4); // past the wall
+    expect(t).toBeLessThan(ticksOf(20));
+  });
+
   it("holds fire at a zombie behind a barricade and strafes to open a line; fires at a clear one instead", () => {
     const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
     addPlayer(world, "p0", 10, 10);
