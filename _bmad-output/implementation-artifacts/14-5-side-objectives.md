@@ -1,0 +1,81 @@
+# Story 14.5: Side objectives (the rules)
+
+Status: in-progress (rules built, waiting for review; the art and its view are built in another session)
+
+## Story
+
+As a team, I want one optional job per run, so that we choose between safety and a reward.
+
+Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1–T4, R1, R3 as written in `src/words.ts`), with R2 = "move": RD-B's four lamps stand round the place where the crate lands.
+
+## Acceptance criteria
+
+1. One objective per run, in one wave of 4 to 8 drawn from the seed, never a wave with a special event (the Double event twist's second one included). No such wave: no objective.
+2. Generator: hold 20 s, the streetlights stay on in wave 9. Ammo truck: hold 30 s, every player gets one free weapon level. Radio: hold 20 s, a supply drop lands next wave.
+3. The ring is 4 m. One survivor on their feet is enough, more is not faster. Progress waits when everyone leaves. Ignoring it costs nothing.
+4. The prop's look (two trucks, two radios) comes from the seed: the same for everybody.
+5. It never blocks a street or traps anyone; survivors and zombies in its way are walked out before it is solid.
+6. It works in solo, online, for a late join and a reconnect, and through save and resume.
+
+## How it is built
+
+- Numbers: `config/balance/objectives.json` (schema `objectivesSchema`, cross-checks in `crossCheckObjectives`). Rules: `packages/shared/src/objectives/`.
+- State: `world.objective` (`objectiveState.ts`), the same record on the server, in solo and in the client's mirror. States: WAITING → HELD ⇄ PAUSED → FINISHING → DONE → LEAVING → NONE; `stateTick`, `progress` and `openTick` are ticks. For drawing: `objectiveLook(world).id`, `objectiveHoldTicks`, `objectiveStateTicks`, `objectiveUsable`.
+- It runs at the end of the `specialEvents` step. Its numbers come from their own generators (`objective`, `objective_place:<wave>`, `objective_drop`), so no older seed's events, twists or zombies move.
+- Place (`placement.ts`): the 0.5 m grid along both sides of the left-to-right avenues, with J1's rules checked at the decay stage of every wave the prop will stand through. At least 12 m from the team, else the farthest place. No place: the next wave without an event, up to wave 8, then none.
+- Solid (`objectiveSolids.ts`): one shared function puts the boxes into `world.obstacles` and the three path grids, on the server, in the mirror and in the Predictor. For 1 s before, bodies are walked out at 1.5 m/s; anyone left is moved by the decay stages' own rule.
+- The Radio's crate is the existing supply drop code (`openCrate`, `trackCrate`, `claimCrate` in `events/supplyDrop.ts`) on its own record.
+- Wire: nested `RunState.objective`, events 150 `objective.changed` and 151 `objective.drop`, protocol 8 (unreleased, extended). Nothing is sent before the prop appears. Save version 5 (unreleased, extended); an older run resumes without an objective.
+- Client: status line (`scenes/objectiveCue.ts`), the ghost's reason "Too close to the generator (1 m)", and the art's view (`render/ObjectiveView.ts`, see "The art part"; it replaced the plain stand-in).
+- Bots go to the ring when nobody is down, they have half their HP and no zombie is within 4 m (`bots.json › objectiveHpFrac`, `objectiveSafeM`), and one takes the Radio's crate.
+- To see one: solo dev `?objective=truck:1@1` (prop : look @ wave), online `DEV_OBJECTIVE`.
+
+## Choices the designer has not seen
+
+1. **Downtown has only one place:** the crossing in the middle, where players also like to build. J1 asks for a ring with no building in it. When player buildings leave no such place, the prop may now stand among them, 1 m clear all round (J6's own rule).
+2. **Finished props in later waves:** they stay solid like a parked car. The crate, survivor and flag places of a special event avoid them, a stampede runs round them, and the Behemoth has its 6 m.
+3. **A hold in the break** ends when the next wave starts, also when everybody taps Ready. A truck finished in the break leaves right after its 1.2 s show.
+4. **The Radio's crate comes on top** of a supply drop event in that wave: two crates.
+5. The prop can be used once it has faded in (1 s).
+6. No building within 1 m of the Radio's landing place either.
+7. The truck's level also goes to players who are out or disconnected.
+8. The Generator also lights the break before wave 9. Wave 10 is as dark as before. No zombie rule depends on the blackout.
+9. If the evacuation vote opens while a prop still stands, it goes at once. The real 10-wave run never gets there.
+10. The status line's words ("Ammo truck: 24 s left", "Everyone's weapon went up a level") are plain stand-ins.
+
+## The art part (built on `story-14-5-art`)
+
+- **Spec:** `docs/art/14-5/src/plan.ts › planAt`. The game's plan (`render/objectivePlan.ts`) is tested against it, and the drawn props against the plan's own pictures at 20 moments per look (`render/objectiveView.raster.test.ts`).
+- **Files:** `render/city/objective*.ts` (drawings, parts, sheets, worker bake), `render/objectivePlan.ts` + `objectiveLights.ts` (state, progress, time → what is drawn), `render/objectiveShown.ts` (the rules' state → smooth progress), `render/ObjectiveView.ts` (prop, ring, marker, lights, blackout, gift flash), `render/RadioDropView.ts` (the Radio's crate, with the supply drop's own art).
+- **Only the look in play is baked:** one sheet of moving parts, 29 to 71 small pictures, no picture per progress value.
+- **Differences from the plan:** RD-B's lamps stand round the crate's landing place (R2 "move"); the ring's last dash is cut straight; the marker moves off the wave line and the status line; a prop whose pictures are late fades in with its lamps; in a blackout RD-B's finished radio lights itself too, as its lamps stand away from it.
+- **Texture memory:** 0 before; 1.42 MB for the ring and lights plus the look's sheet: GN-E 1.82, AT-A 3.89, AT-B 2.62, RD-A 1.15, RD-B 2.10 MB. Looks already met stay for the page (13 MB if all five were).
+- **Bake, off the main thread:** 0.7 to 1.9 s per look with nothing else running (load 1.5, Chromium headless). Inside the game drawn in software (16 fps, load 2) 6 to 20 s, against 34 to 54 s before the scratch canvases were reused; the main thread gives it at most 6 ms a frame. Solo bakes at the run's start; online it starts when the prop appears.
+- **Stills:** `docs/art/14-5/game/`. Again: `docs/art/14-5/game-shots.mts` (staged), `game-run.mts` (played through the rules).
+- **Not checked:** a real phone, two or more players online, the objective's sounds (none exist yet).
+
+## Dev Agent Record
+
+- Tests: `objectives/objective.test.ts` (draw, places on Downtown and a random city, hold, boxes, rewards, every event kind beside a finished prop), `objectiveSave.test.ts` (each state saved and resumed), `objectiveRunSim.test.ts` (a whole run per prop: held, rewarded, gone), `RunRoom.objective.test.ts` (two clients, one joining and one coming back mid-hold), `mirrorObjective.test.ts` (mirror and Predictor stop where the server does).
+- Re-pinned: `carCorner.test.ts` digest and the version 5 save shape, only for the new record and balance numbers (without them the old digest comes back). Five fuzz tests that allowed a path-grid rebuild only after a building change now also allow the objective's own.
+- Three FX atlas files changed only in their source hash (images not re-rendered).
+- `gate:fast` green (6,322 passed, 62 skipped). `test:slow`: 11 failed of 1,022. Six were the fuzz tests above, green since. Five also fail on the starting commit `0eea0262`:
+  - `eventsRunSim` seed 5 and its totals: four bots and two Riot zombies stand still in a corner and wave 8 never ends.
+  - `knockback.fuzz` shotgun layout 16 and its totals: a zombie crosses a building at tick 1873.
+  - `feedbackArtDomLayout`: nine gallery frames, `other/atlas_characters` first, are in no item.
+- God-mode bots, 8 seeds each: a place was found in every random-city run; on Downtown in 6 of 8 runs with 2 bots and 3 of 8 with 4 bots.
+- Bots without god mode, seeds 1–4, objectives off → on (waves cleared; bots never dodge: weak evidence):
+
+| Map | Players | Seed 1 | Seed 2 | Seed 3 | Seed 4 |
+| --- | --- | --- | --- | --- | --- |
+| Downtown | 2 | 4 → 4 | 3 → 3 | 9 → 4 (held, wiped) | 3 → 3 |
+| Downtown | 4 | 9 → 9 | 9 → 9 (Radio) | 3 → 3 | 9 → 9 |
+| Random city | 2 | 6 → 6 | 8 → 6 (Radio) | 7 → 8 (Generator) | 7 → 8 (Generator) |
+| Random city | 4 | 9 → 9 (Generator) | 9 → 9 (Radio) | 9 → 9 (6 s held) | 9 → 9 (Generator) |
+
+  Cells without a prop: the run had no objective in time (wiped before it, or no place), and off and on are the same run.
+- Seen in Chromium at 844 × 390, solo: truck and radio held, with the stand-in and the status line. Not checked: two real browsers online, a phone, sounds.
+
+## Senior Developer Review (AI)
+
+Not reviewed yet.

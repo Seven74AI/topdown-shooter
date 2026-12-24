@@ -1,4 +1,5 @@
 import { ticksFor } from "../core/time";
+import type { Rng } from "../core/rng";
 import type { World } from "../core/world";
 import type { EventSpot } from "../map/districtMap";
 import type { PlayerState } from "../player/player";
@@ -6,7 +7,8 @@ import { stageForWave } from "../decay/decayState";
 import { boxOrFireBlocked } from "../player/freeSpot";
 import { weaponIds } from "../combat/weapons";
 import { crateRefusal, giveCrateWeapon } from "../economy/shop";
-import { EVENT_PHASE } from "./eventState";
+import { EVENT_PHASE, type SupplyDropState } from "./eventState";
+import { nearObjective } from "../objectives/props";
 import { centre, setEventPhase, teamCentre, type EventModule } from "./common";
 
 /**
@@ -24,7 +26,13 @@ import { centre, setEventPhase, teamCentre, type EventModule } from "./common";
  *   first standing player in range (slot order) starts at 1. A player who already carries the weapon
  *   at `level` or higher can't claim (G7). At `ticksFor(takeS)` (20 ticks) → `giveCrateWeapon`.
  * - Never holds the wave (the wave's end takes it away).
+ *
+ * Story 14.5: the crate itself (`openCrate`, `trackCrate`, `claimCrate`) works on any crate record: the Radio's own drop
+ * (`objectives/radioDrop.ts`) uses the same rules. This event's crate never lands on a standing prop or on the Radio's place.
  */
+
+/** Free of boxes, buildings and fire, and (Story 14.5) clear of the side objective's prop and landing place. */
+const spotFree = (world: Readonly<World>, s: EventSpot, r: number): boolean => !boxOrFireBlocked(world, s.x, s.y, r) && !nearObjective(world, s.x, s.y, r + world.balance.objectives.buildClearM);
 
 const spotOpen = (s: EventSpot, stage: number): boolean => s.kind === "crate" && s.minStage <= stage;
 
@@ -46,7 +54,7 @@ export function pickCrateSpot(world: World): EventSpot | null {
   let farthestD2 = -1;
   for (let i = 0; i < spots.length; i++) {
     const s = spots[i] as EventSpot;
-    if (!spotOpen(s, stage) || boxOrFireBlocked(world, s.x, s.y, cfg.spotClearM)) continue;
+    if (!spotOpen(s, stage) || !spotFree(world, s, cfg.spotClearM)) continue;
     const dx = s.x - centre.x;
     const dy = s.y - centre.y;
     const d2 = dx * dx + dy * dy;
@@ -60,7 +68,7 @@ export function pickCrateSpot(world: World): EventSpot | null {
   let k = world.streams.events.int(0, inRange - 1);
   for (let i = 0; i < spots.length; i++) {
     const s = spots[i] as EventSpot;
-    if (!spotOpen(s, stage) || boxOrFireBlocked(world, s.x, s.y, cfg.spotClearM)) continue;
+    if (!spotOpen(s, stage) || !spotFree(world, s, cfg.spotClearM)) continue;
     const dx = s.x - centre.x;
     const dy = s.y - centre.y;
     if (dx * dx + dy * dy < min2) continue;
@@ -75,13 +83,12 @@ function playerInSlot(world: Readonly<World>, slot: number): PlayerState | undef
   return id ? world.players.get(id) : undefined;
 }
 
-/** G6/G7: `p` may hold the claim on the crate at (x, y) this tick. */
-function canClaim(world: Readonly<World>, p: PlayerState | undefined, x: number, y: number, r2: number): p is PlayerState {
+/** G6/G7: `p` may hold the claim on crate `d` at (x, y) this tick. */
+function canClaim(world: Readonly<World>, d: Readonly<SupplyDropState>, p: PlayerState | undefined, x: number, y: number, r2: number): p is PlayerState {
   if (!p || p.status !== "alive") return false;
   const dx = p.x - x;
   const dy = p.y - y;
   if (dx * dx + dy * dy > r2) return false;
-  const d = world.special.supplyDrop;
   const weapon = weaponIds(world.balance)[d.weapon];
   return weapon !== undefined && crateRefusal(p.loadout, weapon, d.level) === null;
 }
@@ -91,22 +98,19 @@ function canClaim(world: Readonly<World>, p: PlayerState | undefined, x: number,
  * stepped on the crate's spot and has stood there since (−1: not on it / can't claim). The landing
  * claim then goes to the earliest arrival, not the lowest slot.
  */
-function updateOnSince(world: World): void {
-  const a = world.special.active;
-  const d = world.special.supplyDrop;
+export function trackCrate(world: World, d: SupplyDropState, x: number, y: number): void {
   const r = world.balance.events.supplyDrop.takeRadiusM;
   for (let s = 0; s < d.onSince.length; s++) {
-    if (canClaim(world, playerInSlot(world, s), a.x, a.y, r * r)) {
+    if (canClaim(world, d, playerInSlot(world, s), x, y, r * r)) {
       if ((d.onSince[s] as number) < 0) d.onSince[s] = world.tick;
     } else d.onSince[s] = -1;
   }
 }
 
-/** One LANDED tick: the claim (G6); true when the crate was taken this tick. */
-function updateClaim(world: World): boolean {
-  const d = world.special.supplyDrop;
+/** One LANDED tick of crate `d` at (x, y): the claim (G6); true when it was taken this tick (by `d.takenBy`). */
+export function claimCrate(world: World, d: SupplyDropState, x: number, y: number): boolean {
   const cfg = world.balance.events.supplyDrop;
-  updateOnSince(world);
+  trackCrate(world, d, x, y);
   let holder = d.claimSlot >= 0 && (d.onSince[d.claimSlot] as number) >= 0 ? playerInSlot(world, d.claimSlot) : undefined;
   if (holder) {
     d.claimTicks++;
@@ -129,9 +133,19 @@ function updateClaim(world: World): boolean {
   const weapon = weaponIds(world.balance)[d.weapon] as string;
   if (giveCrateWeapon(world, holder.id, weapon, d.level) < 0) return false;
   d.takenBy = holder.id;
-  world.special.log.cratesTaken++;
-  setEventPhase(world, EVENT_PHASE.TAKEN, holder.id);
   return true;
+}
+
+/** A fresh crate: its weapon (D7, one of `supplyDrop.weapons` drawn from `rng`) and nobody on it. False: no such weapon. */
+export function openCrate(world: World, d: SupplyDropState, rng: Rng): boolean {
+  const cfg = world.balance.events.supplyDrop;
+  d.weapon = weaponIds(world.balance).indexOf(cfg.weapons[rng.int(0, cfg.weapons.length - 1)] as string);
+  d.level = cfg.level;
+  d.claimSlot = -1;
+  d.claimTicks = 0;
+  d.takenBy = null;
+  d.onSince.fill(-1);
+  return d.weapon >= 0;
 }
 
 export const supplyDropModule: EventModule = {
@@ -144,30 +158,26 @@ export const supplyDropModule: EventModule = {
     if (!teamCentre(world)) return false;
     const spot = pickCrateSpot(world);
     if (!spot) return false;
-    const cfg = world.balance.events.supplyDrop;
-    const ids = weaponIds(world.balance);
-    const w = cfg.weapons[world.streams.events.int(0, cfg.weapons.length - 1)] as string;
-    const d = world.special.supplyDrop;
-    d.weapon = ids.indexOf(w);
-    d.level = cfg.level;
-    d.claimSlot = -1;
-    d.claimTicks = 0;
-    d.takenBy = null;
-    d.onSince.fill(-1);
+    const ok = openCrate(world, world.special.supplyDrop, world.streams.events);
     const a = world.special.active;
     a.x = spot.x;
     a.y = spot.y;
     a.phase = EVENT_PHASE.FLARE;
-    return d.weapon >= 0;
+    return ok;
   },
   update(world) {
     const a = world.special.active;
+    const d = world.special.supplyDrop;
     if (a.phase === EVENT_PHASE.FLARE) {
-      updateOnSince(world); // review M1: who was on the spot first, before it lands
+      trackCrate(world, d, a.x, a.y); // review M1: who was on the spot first, before it lands
       if (world.tick - a.phaseTick < ticksFor(world.balance.events.supplyDrop.flareS)) return null;
       setEventPhase(world, EVENT_PHASE.LANDED, null);
     }
-    if (a.phase === EVENT_PHASE.LANDED) return updateClaim(world) ? "done" : null;
+    if (a.phase === EVENT_PHASE.LANDED) {
+      if (!claimCrate(world, d, a.x, a.y)) return null;
+      world.special.log.cratesTaken++;
+      setEventPhase(world, EVENT_PHASE.TAKEN, d.takenBy);
+    }
     return "done";
   },
   end(world) {

@@ -43,3 +43,7 @@ If picked, for the build:
 - **GN-E:** a pit blocks feet but not bullets; the open leaves are flat, so people walk on them.
 
 For the build: the light is baked, so a turned prop needs its own bake; collision, the action plan and animation (blink, tarp, mast) and sounds come after the pick.
+
+## In the game
+
+Stills of the built version: `game/`. To take them again: `npx tsx docs/art/14-5/game-shots.mts <outDir> <query> <LOOK:moment[:crop|view|edge],…>` (staged) and `npx tsx docs/art/14-5/game-run.mts <outDir> <kind:look> <startwave>` (played through the rules).

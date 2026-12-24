@@ -1,0 +1,37 @@
+{
+  "perRun": 1,
+  "waves": [4, 5, 6, 7, 8],
+  "ringM": 4,
+  "appearS": 1,
+  "finishS": 1.2,
+  "leaveSolidS": 0.5,
+  "leaveS": 1.5,
+  "buildClearM": 1,
+  "pushS": 1,
+  "pushMps": 1.5,
+  "place": { "laneEdgeM": 2, "wallM": 4, "passM": 6, "mapEdgeM": 7, "stepM": 0.5, "minFromTeamM": 12, "spawnClearM": 1.5 },
+  "generator": {
+    "holdS": 20,
+    "stopsShots": false,
+    "looks": [{ "id": "GN-E", "body": [-2.05, -0.82, 2.05, 0.82] }],
+    "lightsWave": 9
+  },
+  "truck": {
+    "holdS": 30,
+    "stopsShots": true,
+    "looks": [
+      { "id": "AT-A", "body": [-3.4, -1.25, 3.4, 1.25] },
+      { "id": "AT-B", "body": [-2.3, -1.2, 3.7, 1.2], "opens": [-3.7, -1.2, -2.3, 1.2] }
+    ],
+    "levels": 1
+  },
+  "radio": {
+    "holdS": 20,
+    "stopsShots": false,
+    "looks": [
+      { "id": "RD-A", "body": [-1.1, -0.95, 1.7, 0.3] },
+      { "id": "RD-B", "body": [-1.3, -0.8, 1.4, 0.6] }
+    ],
+    "dropAt": [0, 2.4]
+  }
+}

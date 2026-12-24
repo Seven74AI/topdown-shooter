@@ -73,6 +73,7 @@ import { mirrorZombies } from "../net/mirrorZombies";
 import { mirrorBuildings } from "../net/mirrorBuildings";
 import { mirrorDecay } from "../net/mirrorDecay";
 import { bossDrawAt, bossRenderPos, createBossTrack, mirrorBoss, trackBoss, type BossTrack } from "../net/mirrorBoss";
+import { mirrorObjective } from "../net/mirrorObjective";
 import { Predictor } from "../net/prediction";
 import { AdaptiveDelay } from "../net/adaptiveDelay";
 import { endingOf } from "../net/onlineFlow";
@@ -931,6 +932,7 @@ export class NetSimHost implements SimHost {
     mirrorBoss(this.world, state.boss);
     if (state.boss) trackBoss(this.bossTrack, state.boss.x, state.boss.y, state.tick);
     mirrorSpecialEvent(this.world, state); // Story 6.8: the active event (EventView reads one source in solo and online)
+    mirrorObjective(this.world, state.objective); // Story 14.5
     mirrorLootBag(this.world, state); // Story 7.12: the bag (LootBagView reads one source in solo and online)
   }
 
@@ -1223,6 +1225,7 @@ export class NetSimHost implements SimHost {
     // Story 3.4: the buildings of this very patch, before the replay (the server moved me with them).
     this.predictor.syncBuildings(state.buildings);
     this.predictor.syncDecay(state.decayStage, state.decayVariants, state.decayFiresOut); // Story 4.5: the same patch's map
+    this.predictor.syncObjective(state.objective); // Story 14.5
     this.predictor.syncBoss(state.boss); // Story 6.5 (DD6): the boss's body for the push-out
     const me = state.players.get(this.localPlayerId);
     if (!me) return;

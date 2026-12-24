@@ -1,3 +1,4 @@
+import { OBJECTIVE_KINDS } from "../objectives/objectiveState";
 import type { Balance } from "../config/balance";
 import { weaponIds, type WeaponId } from "../combat/weapons";
 import { BUILDING_LOSS_CAUSES, DAMAGE_TAGS, MONEY_REASONS, type DamageTag, type SimEvent } from "../core/simEvents";
@@ -104,6 +105,9 @@ export const NET_EVENT_KIND = {
   SCREAMER_WARNED: 140,
   SCREAMER_SCREAMED: 141,
   ZOMBIE_SHOT_BLOCKED: 142,
+  // Story 14.5 (150–159 are its; never reuse)
+  OBJECTIVE_CHANGED: 150,
+  OBJECTIVE_DROP: 151,
 } as const;
 export type NetEventKind = (typeof NET_EVENT_KIND)[keyof typeof NET_EVENT_KIND];
 
@@ -374,6 +378,10 @@ export function encodeNetEvent(e: SimEvent, ctx: NetEventContext): NetEvent | nu
       return [K.SCREAMER_SCREAMED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), e.boosted & 0xff];
     case "zombie.shot_blocked": // Story 14.4
       return [K.ZOMBIE_SHOT_BLOCKED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), quantizeHeading(e.dirX, e.dirY), weaponIndex(b, e.weapon), playerSlotOf(e.sourceId)];
+    case "objective.changed": // Story 14.5: global: everybody sees the prop and its marker
+      return [K.OBJECTIVE_CHANGED, OBJECTIVE_KINDS.indexOf(e.kind), e.look, e.state, cm(e.x), cm(e.y)];
+    case "objective.drop":
+      return [K.OBJECTIVE_DROP, e.phase, cm(e.x), cm(e.y), playerSlotOf(e.playerId)];
     case "test.ping":
       return null;
   }
@@ -673,6 +681,12 @@ export function decodeNetEvent(t: NetEvent, ctx: NetEventContext): SimEvent | nu
       if (kind === undefined) return null;
       return { type: "event.skipped", kind, wave: n(t, 2) };
     }
+    case K.OBJECTIVE_CHANGED: { // Story 14.5
+      const kind = OBJECTIVE_KINDS[n(t, 1)];
+      return kind === undefined ? null : { type: "objective.changed", kind, look: n(t, 2), state: n(t, 3), x: n(t, 4) / 100, y: n(t, 5) / 100 };
+    }
+    case K.OBJECTIVE_DROP:
+      return { type: "objective.drop", phase: n(t, 1), x: n(t, 2) / 100, y: n(t, 3) / 100, playerId: playerIdOfSlot(n(t, 4)) };
     case K.LOOT_DROPPED: // Story 7.12
       return { type: "loot.dropped", x: n(t, 1) / 100, y: n(t, 2) / 100, untilTick: n(t, 3), variant: n(t, 4) };
     case K.LOOT_FOUND: {

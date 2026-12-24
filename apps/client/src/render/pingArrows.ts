@@ -125,8 +125,8 @@ export interface PingArrows {
 
 /** HUD rects for the icon check (`waveControlRects`: 8). */
 const HUD_RECTS = 8;
-/** Other arrows kept off: the event arrow, the 6.10 flag arrow, the loot badge. */
-export const PING_OTHER_ARROWS = 3;
+/** Other arrows kept off: the event arrow, the 6.10 flag arrow, the loot badge, the 14.5 side objective and its crate. */
+export const PING_OTHER_ARROWS = 5;
 
 export function newPingArrows(): PingArrows {
   const others = Array.from({ length: PING_OTHER_ARROWS }, () => ({ x: 0, y: 0, w: 0, h: 0 }));

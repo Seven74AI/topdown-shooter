@@ -6,6 +6,7 @@ import { gasLeakShot, gasTankArmed } from "./gasLeak";
 import { EVENT_KINDS, EVENT_NONE, EVENT_PHASE, type EventKind, type EventOutcome, type ScheduleEntry } from "./eventState";
 import { eventModule } from "./registry";
 import { scheduleRunEvents } from "./schedule";
+import { drawObjective, updateObjective } from "../objectives/objective";
 import { drawTwists, refreshTwist } from "../twists/twists";
 
 /**
@@ -20,6 +21,11 @@ import { drawTwists, refreshTwist } from "../twists/twists";
  *   An entry whose wave passed without it triggering is skipped.
  */
 export const updateSpecialEvents: SystemFn = (world) => {
+  updateEvents(world);
+  updateObjective(world); // Story 14.5: after the events, so a forced one of this wave is known
+};
+
+function updateEvents(world: World): void {
   const s = world.special;
   const phase = world.run.phase;
   if (!s.scheduled) {
@@ -58,12 +64,13 @@ export const updateSpecialEvents: SystemFn = (world) => {
     tryTrigger(world, e, i);
     return;
   }
-};
+}
 
 /** The run's draw, once: its events, then (Story 14.1) its twists: Double event adds to the events. */
 function drawRun(world: World): void {
   scheduleRunEvents(world);
   if (!world.twists.drawn) drawTwists(world);
+  if (!world.objective.drawn) drawObjective(world); // Story 14.5: last: it takes a wave the events left free
 }
 
 function markDone(world: World, entry: number): void {
