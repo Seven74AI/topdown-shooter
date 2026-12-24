@@ -102,7 +102,7 @@ Two bots, 48 runs each, about ±0.4, before that merge:
 
 - The bots not flanking was not the cause: the drop is the same after that was fixed, and Riot zombies alone cost half a wave or less.
 - It is the Screamer, from wave 4 on. About half of its cost is the speed-up; the rest is a 40 HP body that bots don't shoot first.
-- No single number brings two bots back. Proposal if a playtest feels too hard: speed-up 3 s instead of 5 s.
+- No single number brings two bots back. Designer 2026-12-24: "A", the speed-up stays 5 s and the limit stays 2 alive. If a playtest feels too hard: 3 s.
 
 ### Tests
 
