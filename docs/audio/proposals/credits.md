@@ -176,3 +176,61 @@ Every recording on `sounds-r1.html`. All are Creative Commons 0 (public domain d
 | limb_off B | 641046 | Gore Impact - "LOT OF HEART" | magnuswaker | CC0 1.0 | https://freesound.org/people/magnuswaker/sounds/641046/ |
 | saw_half A | 414296 | goreSplat.wav | ThefitzyG | CC0 1.0 | https://freesound.org/people/ThefitzyG/sounds/414296/ |
 | saw_half B | 234236 | Ripping Apart Carcass.wav | ProductionNow | CC0 1.0 | https://freesound.org/people/ProductionNow/sounds/234236/ |
+
+## Epic 14 proposal page
+
+Every new recording on `epic-14/sounds.html` (51). All are Creative Commons 0, checked through the Freesound API by `epic-14/src/fetch.py`; credited anyway. Most options layer several recordings.
+
+| Clip | Freesound id | Name | Author | Licence | URL |
+| --- | --- | --- | --- | --- | --- |
+| SB-A | 394732 | inhale | inseedee | CC0 1.0 | https://freesound.org/people/inseedee/sounds/394732/ |
+| SB-A | 65620 | Inhale_10115a.wav | otherthings | CC0 1.0 | https://freesound.org/people/otherthings/sounds/65620/ |
+| SB-A SB-C | 608216 | Inhale.wav | guitargeorge-2 | CC0 1.0 | https://freesound.org/people/guitargeorge-2/sounds/608216/ |
+| SB-C | 338197 | Inhale / Gasp | ceoux | CC0 1.0 | https://freesound.org/people/ceoux/sounds/338197/ |
+| SB-B SS-A SS-C | 844112 | scream_female_dry | perspektywa_tn | CC0 1.0 | https://freesound.org/people/perspektywa_tn/sounds/844112/ |
+| SS-B SS-C | 241592 | pandoramachineannalisaloefflerscreams_02.flac | pushkin | CC0 1.0 | https://freesound.org/people/pushkin/sounds/241592/ |
+| SS-B | 850699 | Female Scream | IENBA | CC0 1.0 | https://freesound.org/people/IENBA/sounds/850699/ |
+| SS-A SS-B | 221546 | Yell EEEH | joseppujol | CC0 1.0 | https://freesound.org/people/joseppujol/sounds/221546/ |
+| SS-B | 537684 | Siren | doomyd | CC0 1.0 | https://freesound.org/people/doomyd/sounds/537684/ |
+| SS-C | 489566 | Short microphone feedback | Breviceps | CC0 1.0 | https://freesound.org/people/Breviceps/sounds/489566/ |
+| SS-A | 411441 | Microphone Feedback | CreationsByJacobFilms | CC0 1.0 | https://freesound.org/people/CreationsByJacobFilms/sounds/411441/ |
+| RB-A RB-B RB-C | 525105 | PlasticImpactB5.wav | jomse | CC0 1.0 | https://freesound.org/people/jomse/sounds/525105/ |
+| RB-A RB-B RB-C | 525101 | PlasticImpactB3.wav | jomse | CC0 1.0 | https://freesound.org/people/jomse/sounds/525101/ |
+| RB-A RB-B RB-C | 525104 | PlasticImpactB6.wav | jomse | CC0 1.0 | https://freesound.org/people/jomse/sounds/525104/ |
+| RB-C | 91040 | bin 1.aif | zinzan_101 | CC0 1.0 | https://freesound.org/people/zinzan_101/sounds/91040/ |
+| RB-A RB-B RS-A RS-B | 792354 | riot shields testudo | Diasyl | CC0 1.0 | https://freesound.org/people/Diasyl/sounds/792354/ |
+| RB-A RB-B RB-C | 340539 | Car_Door_Hit.wav | mickyman5000 | CC0 1.0 | https://freesound.org/people/mickyman5000/sounds/340539/ |
+| RB-A RB-B RS-A | 340492 | Steel_Sheet_Bang.wav | mickyman5000 | CC0 1.0 | https://freesound.org/people/mickyman5000/sounds/340492/ |
+| RB-C | 778419 | Car_Door_Closing_Dull_02 | BlondPanda | CC0 1.0 | https://freesound.org/people/BlondPanda/sounds/778419/ |
+| RB-A RB-B | 320353 | Metal Ammo Box | wchrapcynski | CC0 1.0 | https://freesound.org/people/wchrapcynski/sounds/320353/ |
+| RB-B | 30932 | bullet ricochet.wav | aust_paul | CC0 1.0 | https://freesound.org/people/aust_paul/sounds/30932/ |
+| RS-A | 795467 | Grunt 2 | aulix24 | CC0 1.0 | https://freesound.org/people/aulix24/sounds/795467/ |
+| RS-B | 426627 | Zombie Grunt.wav | mrh4hn | CC0 1.0 | https://freesound.org/people/mrh4hn/sounds/426627/ |
+| RS-A RS-B OT-A | 339363 | drop07.wav | newagesoup | CC0 1.0 | https://freesound.org/people/newagesoup/sounds/339363/ |
+| RS-A RS-B | 778421 | Car_Door_Closing_Dull_04 | BlondPanda | CC0 1.0 | https://freesound.org/people/BlondPanda/sounds/778421/ |
+| RS-B OD | 811949 | Truck tailgate shutting | DigPro120 | CC0 1.0 | https://freesound.org/people/DigPro120/sounds/811949/ |
+| OG-A OD | 125168 | transformer-hum.aif | alienistcog | CC0 1.0 | https://freesound.org/people/alienistcog/sounds/125168/ |
+| OG-B | 641208 | transformer at night.wav | ideaph | CC0 1.0 | https://freesound.org/people/ideaph/sounds/641208/ |
+| OG-B | 449013 | jacobs ladder from side.wav | parabolix | CC0 1.0 | https://freesound.org/people/parabolix/sounds/449013/ |
+| OG-A OD | 384701 | Relay and loud click | bassmosphere | CC0 1.0 | https://freesound.org/people/bassmosphere/sounds/384701/ |
+| OD | 262510 | Gym Lights Powering Up | OBXJohn | CC0 1.0 | https://freesound.org/people/OBXJohn/sounds/262510/ |
+| OT-A OT-B | 637762 | plastic tarp sheet pull to the side quickly crinkle.flac | kyles | CC0 1.0 | https://freesound.org/people/kyles/sounds/637762/ |
+| OT-A OT-B | 637760 | plastic tarp sheet hits crinkle.flac | kyles | CC0 1.0 | https://freesound.org/people/kyles/sounds/637760/ |
+| OT-A OD | 240329 | Ammo Box.wav | hotdogtornados | CC0 1.0 | https://freesound.org/people/hotdogtornados/sounds/240329/ |
+| OT-B | 812058 | Ratchet strap-8 | nikerk | CC0 1.0 | https://freesound.org/people/nikerk/sounds/812058/ |
+| OT-B | 812057 | Ratchet strap-7 | nikerk | CC0 1.0 | https://freesound.org/people/nikerk/sounds/812057/ |
+| OR-A | 836185 | Radio Static | _MokeyMokey | CC0 1.0 | https://freesound.org/people/_MokeyMokey/sounds/836185/ |
+| OR-B | 724703 | Just Regular Radio Static - Industrial SFX | 9voltplasma | CC0 1.0 | https://freesound.org/people/9voltplasma/sounds/724703/ |
+| OD | 701326 | Walkie Talkie famous beep | SEF7 | CC0 1.0 | https://freesound.org/people/SEF7/sounds/701326/ |
+| OD TW-C | 47646 | End radio transmission | ReadeOnly | CC0 1.0 | https://freesound.org/people/ReadeOnly/sounds/47646/ |
+| BK-A | 202531 | cash drawer and receipt.wav | kalisemorrison | CC0 1.0 | https://freesound.org/people/kalisemorrison/sounds/202531/ |
+| BK-A | 435780 | coin drop into coins | kinglseyzissou | CC0 1.0 | https://freesound.org/people/kinglseyzissou/sounds/435780/ |
+| BK-B | 485776 | Heavy Money Bag - 5.wav | SpaceJoe | CC0 1.0 | https://freesound.org/people/SpaceJoe/sounds/485776/ |
+| BK-B | 558991 | coins-falling-022.wav | Gerent | CC0 1.0 | https://freesound.org/people/Gerent/sounds/558991/ |
+| BK-C | 407138 | Counting Money (Bills).wav | contadordehistoriascast | CC0 1.0 | https://freesound.org/people/contadordehistoriascast/sounds/407138/ |
+| BK-C | 387976 | Money clip click | giddster | CC0 1.0 | https://freesound.org/people/giddster/sounds/387976/ |
+| TW-A | 219047 | Church Clock Strikes 1.wav | JarredGibb | CC0 1.0 | https://freesound.org/people/JarredGibb/sounds/219047/ |
+| TW-A TW-C | 271945 | Stingers and Stabs 001.wav | OverlookHotelRecords | CC0 1.0 | https://freesound.org/people/OverlookHotelRecords/sounds/271945/ |
+| TW-B | 607382 | Long Air Raid Siren.wav | JalynCatbtg | CC0 1.0 | https://freesound.org/people/JalynCatbtg/sounds/607382/ |
+| ST-A | 740238 | Servo 1 | JoontheFloof | CC0 1.0 | https://freesound.org/people/JoontheFloof/sounds/740238/ |
+| ST-A ST-B ST-C | 740253 | Relay 3 | JoontheFloof | CC0 1.0 | https://freesound.org/people/JoontheFloof/sounds/740253/ |
