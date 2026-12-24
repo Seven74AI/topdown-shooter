@@ -22,8 +22,8 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
 - Numbers: `config/balance/objectives.json` (schema `objectivesSchema`, cross-checks in `crossCheckObjectives`). Rules: `packages/shared/src/objectives/`.
 - State: `world.objective` (`objectiveState.ts`), the same record on the server, in solo and in the client's mirror. States: WAITING → HELD ⇄ PAUSED → FINISHING → DONE → LEAVING → NONE; `stateTick`, `progress` and `openTick` are ticks. For drawing: `objectiveLook(world).id`, `objectiveHoldTicks`, `objectiveStateTicks`, `objectiveUsable`.
 - It runs at the end of the `specialEvents` step. Its numbers come from their own generators (`objective`, `objective_place:<wave>`, `objective_drop`), so no older seed's events, twists or zombies move.
-- Place (`placement.ts`): the 0.5 m grid along both sides of the left-to-right avenues, with J1's rules checked at the decay stage of every wave the prop will stand through. At least 12 m from the team, else the farthest place. No place: the next wave without an event, up to wave 8, then none.
-- Solid (`objectiveSolids.ts`): one shared function puts the boxes into `world.obstacles` and the three path grids, on the server, in the mirror and in the Predictor. For 1 s before, bodies are walked out at 1.5 m/s; anyone left is moved by the decay stages' own rule.
+- Place (`placement.ts`): the 0.5 m grid along both sides of the left-to-right avenues, with J1's rules checked at the decay stage of every wave the prop will stand through and of the break after it. At least 12 m from the team, else the farthest place. No place: the next wave without an event, up to wave 8, then none.
+- Solid (`objectiveSolids.ts`): one shared function puts the boxes into `world.obstacles` and the three path grids, on the server, in the mirror and in the Predictor. For 1 s before, bodies are walked out at 1.5 m/s; anyone still in the new box is moved by the decay stages' own rule, and nobody else.
 - The Radio's crate is the existing supply drop code (`openCrate`, `trackCrate`, `claimCrate` in `events/supplyDrop.ts`) on its own record.
 - Wire: nested `RunState.objective`, events 150 `objective.changed` and 151 `objective.drop`, protocol 8 (unreleased, extended). Nothing is sent before the prop appears. Save version 5 (unreleased, extended); an older run resumes without an objective.
 - Client: status line (`scenes/objectiveCue.ts`), the ghost's reason "Too close to the generator (1 m)", and a plain stand-in (`render/ObjectivePlaceholderView.ts`) until the art's view lands.
@@ -38,7 +38,7 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
 4. **The Radio's crate comes on top** of a supply drop event in that wave: two crates.
 5. The prop can be used once it has faded in (1 s).
 6. No building within 1 m of the Radio's landing place either.
-7. The truck's level also goes to players who are out or disconnected.
+7. The truck's level also goes to players who are out, disconnected or gone (a seat the room still remembers gets it too).
 8. The Generator also lights the break before wave 9. Wave 10 is as dark as before. No zombie rule depends on the blackout.
 9. If the evacuation vote opens while a prop still stands, it goes at once. The real 10-wave run never gets there.
 10. The status line's words ("Ammo truck: 24 s left", "Everyone's weapon went up a level") are plain stand-ins.
@@ -52,7 +52,7 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
   - `eventsRunSim` seed 5 and its totals: four bots and two Riot zombies stand still in a corner and wave 8 never ends.
   - `knockback.fuzz` shotgun layout 16 and its totals: a zombie crosses a building at tick 1873.
   - `feedbackArtDomLayout`: nine gallery frames, `other/atlas_characters` first, are in no item.
-- God-mode bots, 8 seeds each: a place was found in every random-city run; on Downtown in 6 of 8 runs with 2 bots and 3 of 8 with 4 bots.
+- God-mode bots, 8 seeds each: a place was found in every random-city run; on Downtown in 4 of 8 runs with 2 bots (6 before the review fixes) and 3 of 8 with 4 bots.
 - Bots without god mode, seeds 1–4, objectives off → on (waves cleared; bots never dodge: weak evidence):
 
 | Map | Players | Seed 1 | Seed 2 | Seed 3 | Seed 4 |
@@ -67,4 +67,13 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
 
 ## Senior Developer Review (AI)
 
-Not reviewed yet.
+Independent review of `0eea0262..ff86a385` (2026-12-24): 1 high, 2 medium, 2 low, 1 question. All taken; the high and medium fixes and LOW-1 each have a test that fails without the fix. The fixes still need their narrow re-review.
+
+- **HIGH-1, fixed:** when the prop (or AT-B's crates) turned solid, every body on the map touching any wall was relocated; a survivor leaning on a far barricade beside zombies was thrown 1.5 to 4.5 m. `relocateBodies(world, only)` now takes the new boxes and moves only bodies standing in them. Decay stages call it as before.
+- **MEDIUM-1, fixed:** the Radio's landing place is checked in every placement mode: no player building within 1 m.
+- **MEDIUM-2, fixed:** the placement also checks the decay stage that comes with the break after the prop's last wave. Done for every kind, not just the truck: a finished Radio of wave 5 or 7 was leaving under the same new cover. Fewer places pass on Downtown (see the bot counts above).
+- **LOW-1, fixed:** a seat only the room remembers gets the truck's level too, without an event.
+- **LOW-2, fixed:** both comments moved to their own fields.
+- **Room state size:** `RunState` has 61 fields and Colyseus allows 63 (`Metadata.MAX_FIELDS`), not 64. The objective was already one nested schema, so it takes one field. Two are left: the next story that needs more should group older ones (the survivor's and crate's fields, for example).
+- Found on the way: the server test sent no inputs, so the 3 s quiet rule (Story 8.1) could freeze its run. Its host now sends inputs.
+- Open, waiting for the designer: how strict J1 is on Downtown.

@@ -7,10 +7,11 @@ import type { World } from "../core/world";
 import { relocateBodies } from "../decay/decaySystem";
 import { refreshBlackout } from "../decay/lightState";
 import { EVENT_NONE, type ScheduleEntry } from "../events/eventState";
+import type { MapBox } from "../map/districtMap";
 import type { PlayerState } from "../player/player";
 import { boxBlocked } from "../player/freeSpot";
 import { zombieTypeOf } from "../zombies/zombiePool";
-import { applyObjectiveSolids } from "./objectiveSolids";
+import { OBJECTIVE_BOX, applyObjectiveSolids } from "./objectiveSolids";
 import { OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE, type ObjectiveKind } from "./objectiveState";
 import { placeObjective } from "./placement";
 import { inObjectiveRing, looksOf, objectiveHoldTicks, objectiveKind, objectiveLook, objectiveStateTicks, objectiveUsable, type PropBox } from "./props";
@@ -193,8 +194,11 @@ function giveReward(world: World): void {
   }
 }
 
-/** T1: the weapon in hand goes up; at the top level, the other one; both there: nothing. Downed, out and held players too. */
-function giveTruckLevels(world: World, p: PlayerState): void {
+/**
+ * T1: the weapon in hand goes up; at the top level, the other one; both there: nothing. Downed, out and held players too, and
+ * the room's remembered seats (`RunRoom`; `tell` false: they are in nobody's World, so no event names them).
+ */
+export function giveTruckLevels(world: World, p: PlayerState, tell = true): void {
   const max = world.balance.shop.upgrades.maxLevel;
   const lo = p.loadout;
   for (let i = 0; i < world.balance.objectives.truck.levels; i++) {
@@ -203,10 +207,11 @@ function giveTruckLevels(world: World, p: PlayerState): void {
     const s: WeaponSlot | null = lo.slots[slot];
     if (!s || s.level >= max) return;
     s.level++;
-    world.events.emit({ type: "weapon.upgraded", playerId: p.id, weapon: s.weapon, slot, level: s.level });
+    if (tell) world.events.emit({ type: "weapon.upgraded", playerId: p.id, weapon: s.weapon, slot, level: s.level });
   }
 }
 
+const newBoxes: MapBox[] = [];
 /** J3, J10, T2: what is solid now; whoever stands in a box about to be solid is walked out of it first. */
 function updateSolid(world: World): void {
   const o = world.objective;
@@ -229,10 +234,14 @@ function updateSolid(world: World): void {
     }
   }
   if (mask === o.solid) return;
-  const more = (mask & ~o.solid) !== 0;
+  const added = mask & ~o.solid;
   o.solid = mask;
   applyObjectiveSolids(world);
-  if (more) relocateBodies(world); // whoever could not be walked out in time
+  if (added === 0) return;
+  // whoever could not be walked out of the new boxes in time; nobody else on the map is touched (review HIGH-1)
+  newBoxes.length = 0;
+  for (const b of world.obstacles.objective.solids) if ((added & (b.name === OBJECTIVE_BOX ? OBJECTIVE_SOLID.BODY : OBJECTIVE_SOLID.OPENS)) !== 0) newBoxes.push(b);
+  relocateBodies(world, newBoxes);
 }
 
 const exit = { x: 0, y: 0 };

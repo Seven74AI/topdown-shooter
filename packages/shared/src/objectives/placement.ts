@@ -19,8 +19,8 @@ import { boxNear, propBoxDistance2, type PropBox, type PropLook } from "./props"
  * - `passM` (6 m) of street beside the prop is free of walls and cars: the Behemoth's room;
  * - no zombie comes out of the ground within `spawnClearM` of its boxes.
  *
- * When player buildings leave no such place, they may stand in the ring, but not within `buildClearM` of the prop: what
- * players may build round it once it is there (J6).
+ * When player buildings leave no such place, they may stand in the ring, but not within `buildClearM` of the prop or of the
+ * Radio's landing place: what players may build round it once it is there (J6).
  *
  * With the metre round it that J6 keeps free of buildings, there is always a way round the prop: it can't close a path or
  * shut anybody in. Among those places: one at least `minFromTeamM` from the team's middle, drawn from the seed; when all
@@ -28,8 +28,8 @@ import { boxNear, propBoxDistance2, type PropBox, type PropLook } from "./props"
  */
 export function placeObjective(world: World, kind: ObjectiveKind, look: PropLook, wave: number, out: { x: number; y: number }): boolean {
   const last = lastWaveOf(world, kind, wave);
-  let spots = objectiveSpots(world, look, last);
-  if (spots.length === 0) spots = objectiveSpots(world, look, last, false);
+  let spots = objectiveSpots(world, kind, look, last);
+  if (spots.length === 0) spots = objectiveSpots(world, kind, look, last, false);
   if (spots.length === 0 || !teamCentre(world)) return false;
   const min2 = world.balance.objectives.place.minFromTeamM ** 2;
   const d2 = (s: { x: number; y: number }): number => (s.x - centre.x) ** 2 + (s.y - centre.y) ** 2;
@@ -43,19 +43,27 @@ export function placeObjective(world: World, kind: ObjectiveKind, look: PropLook
   return true;
 }
 
-/** The last wave a finished prop still stands in (G1, T4, R3). */
+/**
+ * The last wave whose decay stage the prop can meet: the one after the last wave it stands in (G1, T4, R3). A stage comes with
+ * the break before its wave, while a prop may still be held there (J9), or be leaving (review MEDIUM-2).
+ */
 export function lastWaveOf(world: Readonly<World>, kind: ObjectiveKind, wave: number): number {
-  return kind === "generator" ? world.balance.objectives.generator.lightsWave : kind === "radio" ? wave + 1 : wave;
+  return 1 + (kind === "generator" ? world.balance.objectives.generator.lightsWave : kind === "radio" ? wave + 1 : wave);
 }
 
-/** Every place it can stand from now to the end of wave `lastWave`; `openRing` false: player buildings may stand in the ring (1 m off). */
-export function objectiveSpots(world: Readonly<World>, look: PropLook, lastWave: number, openRing = true): { x: number; y: number }[] {
+/**
+ * Every place it can stand from now to the stage of wave `lastWave`; `openRing` false: player buildings may stand in the ring
+ * (1 m off). The Radio's landing place keeps its metre clear of buildings either way (review MEDIUM-1).
+ */
+export function objectiveSpots(world: Readonly<World>, kind: ObjectiveKind, look: PropLook, lastWave: number, openRing = true): { x: number; y: number }[] {
   const cfg = world.balance.objectives;
   const place = cfg.place;
   const ring2 = cfg.ringM * cfg.ringM - 1e-9;
   const boxes = solidsUntil(world, lastWave);
   const list = world.buildings.list as readonly Building[];
   const parts: readonly PropBox[] = look.opens ? [look.body, look.opens] : [look.body];
+  const [dropX, dropY] = cfg.radio.dropAt;
+  const landing: PropBox | null = kind === "radio" ? [dropX, dropY, dropX, dropY] : null;
   const x0 = Math.min(...parts.map((b) => b[0]));
   const x1 = Math.max(...parts.map((b) => b[2]));
   const y0 = Math.min(...parts.map((b) => b[1]));
@@ -78,6 +86,7 @@ export function objectiveSpots(world: Readonly<World>, look: PropLook, lastWave:
         seen.add(`${x},${y}`);
         if (boxes.some((b) => near(b, x, y) || (b.minX < x + x1 && b.maxX > x + x0 && b.minY < passY0 + place.passM && b.maxY > passY0))) continue;
         if (list.some((b) => (openRing ? near(b, x, y) : parts.some((p) => boxNear(p, x, y, cfg.buildClearM, b.minX, b.minY, b.maxX, b.maxY))))) continue;
+        if (landing !== null && list.some((b) => boxNear(landing, x, y, cfg.buildClearM, b.minX, b.minY, b.maxX, b.maxY))) continue;
         if (fires.some((f) => (f.x - x) ** 2 + (f.y - y) ** 2 < (cfg.ringM + f.radiusM) ** 2)) continue;
         if (world.map.spawnPoints.some((p) => parts.some((b) => propBoxDistance2(b, x, y, p.x, p.y) < place.spawnClearM ** 2))) continue;
         out.push({ x, y });

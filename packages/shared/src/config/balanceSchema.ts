@@ -818,14 +818,14 @@ export const botsSchema = z
     /** Story 6.8: rule 2c's strafe changes side every this many input seqs (64 = 3.2 s at 20 Hz). */
     strafeFlipSeqs: z.number().int().min(1).max(10_000).default(64),
     /** Story 14.4: with a gun, a bot circles a shield held toward it when its bearer is this near (m; 0 = never)… */
-    /** Story 14.5: a bot goes to (and stays at) the side objective at this HP share or more, with nobody down and no zombie nearer than this (m). */
-    objectiveHpFrac: z.number().min(0).max(1).default(0.5),
-    objectiveSafeM: z.number().min(0).max(20).default(4),
     flankWithinM: z.number().min(0).max(20).default(6),
     /** … at this distance (centre to centre) … */
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */
     flankMarginDeg: z.number().min(0).max(180).default(30),
+    /** Story 14.5: a bot goes to (and stays at) the side objective at this HP share or more, with nobody down and no zombie nearer than this (m). */
+    objectiveHpFrac: z.number().min(0).max(1).default(0.5),
+    objectiveSafeM: z.number().min(0).max(20).default(4),
   })
   .strict();
 

@@ -437,7 +437,7 @@ export const RUN_STATE_FIELDS = {
   extractCut: true,
 } as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss" | "objective">, true>;
 
-/** Story 6.5: `BossStateView`'s fields (the server schema and the `?lag` copy check against it). */
+/** Story 14.5: `ObjectiveStateView`'s fields (the same check). */
 export const OBJECTIVE_STATE_FIELDS = {
   kind: true,
   look: true,
@@ -457,6 +457,7 @@ export const OBJECTIVE_STATE_FIELDS = {
   dropClaimTicks: true,
 } as const satisfies Record<keyof ObjectiveStateView, true>;
 
+/** Story 6.5: `BossStateView`'s fields (the server schema and the `?lag` copy check against it). */
 export const BOSS_STATE_FIELDS = {
   state: true,
   x: true,

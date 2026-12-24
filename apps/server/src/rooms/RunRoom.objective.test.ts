@@ -1,8 +1,8 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ColyseusTestServer } from "@colyseus/testing";
 import type { Room as SdkRoom } from "@colyseus/sdk";
 import { randomBytes } from "node:crypto";
-import { BYTES, C2S, DOWNTOWN_MAP, NET_EVENT_KIND, NET_PROTOCOL_VERSION, OBJECTIVE_KINDS, OBJECTIVE_STATE, RUN_ROOM_NAME, S2C, objectiveHoldTicks, startWave, ticksFor, type NetEvent, type RunStateView, type SimEventsFlushed } from "@topdown/shared";
+import { BYTES, C2S, INPUT_BYTES, NEUTRAL_INPUT, encodeInput, DOWNTOWN_MAP, NET_EVENT_KIND, NET_PROTOCOL_VERSION, OBJECTIVE_KINDS, OBJECTIVE_STATE, RUN_ROOM_NAME, S2C, objectiveHoldTicks, startWave, ticksFor, type NetEvent, type RunStateView, type SimEventsFlushed } from "@topdown/shared";
 import { bootTestServer } from "../test/bootTestServer";
 import { RunRoom, serverBalance } from "./RunRoom";
 
@@ -65,6 +65,14 @@ describe("Story 14.5 online", () => {
 
     const p = w.players.get("p0")!;
     for (const q of w.players.values()) Object.assign(q, { x: 44, y: 10 });
+    // a phone's inputs (standing still): a client that sends none is held after 3 s in a wave (Story 8.1), and the run freezes
+    let seq = 0;
+    const inputs = setInterval(() => {
+      const bytes = new Uint8Array(INPUT_BYTES);
+      encodeInput({ ...NEUTRAL_INPUT, seq: ++seq }, bytes);
+      host.sendBytes(BYTES.INPUT, bytes);
+    }, 50);
+    onTestFinished(() => clearInterval(inputs));
     p.x = o.x;
     p.y = o.y + 3;
     for (const c of [host, guest]) await vi.waitFor(() => expect(c.state.objective?.progress).toBeGreaterThan(5), { timeout: 4000 });
@@ -82,15 +90,23 @@ describe("Story 14.5 online", () => {
     expect(backGot.filter((e) => e[0] === NET_EVENT_KIND.OBJECTIVE_CHANGED)).toHaveLength(0); // from the state alone
     for (const q of w.players.values()) Object.assign(q, { x: 44, y: 10 }); // everyone out of the ring (the run's seed is random: the prop may stand by the spawn)
     for (const c of [host, back, third]) await vi.waitFor(() => expect(c.state.objective?.state).toBe(OBJECTIVE_STATE.PAUSED));
+    // Bo leaves for good: only the room remembers the seat now
+    await back.leave(true);
+    await vi.waitFor(() => expect(room.rememberedSeats.size).toBe(1));
+    const bo = [...room.rememberedSeats.values()][0]!.player;
+    expect(w.players.has(bo.id) || w.heldPlayers.has(bo.id)).toBe(false);
+    const boLevel = bo.loadout.slots[bo.loadout.active]!.level;
     const at = o.progress;
     o.progress = objectiveHoldTicks(w) - 3;
     expect(at).toBeGreaterThan(5);
     const levels = [...w.players.values()].map((q) => q.loadout.slots[q.loadout.active]?.level ?? 0);
     p.x = o.x;
     p.y = o.y + 3;
-    for (const c of [host, back, third]) await vi.waitFor(() => expect(c.state.objective?.state).toBeGreaterThanOrEqual(OBJECTIVE_STATE.FINISHING));
+    for (const c of [host, third]) await vi.waitFor(() => expect(c.state.objective?.state).toBeGreaterThanOrEqual(OBJECTIVE_STATE.FINISHING));
     expect([...w.players.values()].map((q) => q.loadout.slots[q.loadout.active]?.level ?? 0)).toEqual(levels.map((l) => l + 1));
-    for (const c of [host, back, third]) await vi.waitFor(() => expect(c.state.objective?.state).toBe(OBJECTIVE_STATE.DONE), { timeout: ticksFor(serverBalance.objectives.finishS) * 50 + 1500 });
+    expect(bo.loadout.slots[bo.loadout.active]!.level).toBe(boLevel + 1); // T1: everyone, a seat only the room remembers too
+    expect(hostGot.filter((e) => e[0] === NET_EVENT_KIND.WEAPON_UPGRADED)).toHaveLength(levels.length); // and no event names it
+    for (const c of [host, third]) await vi.waitFor(() => expect(c.state.objective?.state).toBe(OBJECTIVE_STATE.DONE), { timeout: ticksFor(serverBalance.objectives.finishS) * 50 + 1500 });
     const states = hostGot.filter((e) => e[0] === NET_EVENT_KIND.OBJECTIVE_CHANGED).map((e) => e[3]);
     expect(states).toEqual([1, 2, 3, 2, 4, 5]);
     expect(guestGot.some((e) => e[0] === NET_EVENT_KIND.OBJECTIVE_CHANGED)).toBe(true);
