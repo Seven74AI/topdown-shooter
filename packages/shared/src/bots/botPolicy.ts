@@ -131,6 +131,9 @@ export interface BotView {
   /** Story 14.4: a shield has held me up where there is no room to circle: the way to open ground, or 0, 0. A World view only. */
   openX: number;
   openY: number;
+  /** Story 14.4: the side a wall turned me to while circling a shield, kept this many more ticks (`sideRound`). */
+  keepSide: number;
+  keepSideTicks: number;
   /** Story 14.4: the bot's memory (kept from tick to tick): how long a shield has held me up; ticks left of the walk to open ground. */
   heldTicks: number;
   openTicks: number;
@@ -195,6 +198,8 @@ export function createBotView(): BotView {
     huntStepY: 0,
     openX: 0,
     openY: 0,
+    keepSide: 0,
+    keepSideTicks: 0,
     heldTicks: 0,
     openTicks: 0,
     laneOutX: 0,
@@ -346,8 +351,9 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
   }
 
   // 2c. Every zombie in range is behind cover (a barricade stops my bullets): strafe 90° left of the
-  // nearest to open a line.
-  if (z && view.knowsCover && view.shotZombie === null && z.distM <= me.rangeM) {
+  // nearest to open a line. (Not at a shield whose way round 2f knows: strafing never opens that line.)
+  const wayRound = z !== null && z.withShields === true && (view.huntStepX !== 0 || view.huntStepY !== 0);
+  if (z && view.knowsCover && view.shotZombie === null && z.distM <= me.rangeM && !wayRound) {
     // Story 6.8 (found by the 10-wave sim): the side flips every `bots.json › strafeFlipSeqs` inputs, so a bot
     // pinned against the bus by its strafe (always left) gets out of the pocket and opens a line.
     const side = ((seq / (cfg.strafeFlipSeqs ?? 64)) | 0) % 2 === 0 ? 1 : -1;
@@ -356,7 +362,7 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
   }
 
   // 2f. Story 14.4: the last ones, shield bearers among them, hold someone else out of my range: go to them round the walls.
-  if (z && z.withShields === true && (view.huntStepX !== 0 || view.huntStepY !== 0)) {
+  if (wayRound) {
     moveToward(out, view.huntStepX, view.huntStepY);
     return;
   }
@@ -495,6 +501,8 @@ function wayStep(world: World, hunt: Way, key: number, toX: number, toY: number,
       }
     }
     if (best < 0) break;
+    // Only as far as my body can walk straight: the point may lie behind a wall's end (Story 14.4 review M2).
+    if (step > 0 && !walkClear(world, x, y, world.balance.player.radiusM, flowCellCenterX(nav, best), flowCellCenterY(nav, best))) break;
     c = best;
   }
   hunt.stepX = flowCellCenterX(nav, c) - x;
@@ -648,6 +656,19 @@ function wayBlocked(world: World, p: Readonly<PlayerState>, zx: number, zy: numb
 }
 
 /**
+ * Story 14.4: the side to circle: the short one, or the other when a wall stands in it. That one is kept for `flankKeepS` (about
+ * one whole circle): choosing afresh every tick, a bot went back and forth in front of the wall for ever.
+ */
+function sideRound(world: World, p: Readonly<PlayerState>, zx: number, zy: number, short: number, out: BotView): number {
+  if (out.keepSideTicks > 0) out.keepSideTicks--;
+  const want = out.keepSideTicks > 0 ? out.keepSide : short;
+  if (!wayBlocked(world, p, zx, zy, want) || wayBlocked(world, p, zx, zy, -want)) return want;
+  out.keepSide = -want;
+  out.keepSideTicks = ticksFor(world.balance.bots.flankKeepS);
+  return -want;
+}
+
+/**
  * Story 14.4: circling a shield works in the open; between cars, in a corner or among barricades it can run from wall to wall
  * for ever (an immortal bot stood there for half an hour). After `bots.json › heldS` of it the bot walks to open ground
  * (`openStep`) for at most `openWalkS`, whatever stands in between: a walking player pushes zombies along (`updateZombies`
@@ -714,7 +735,7 @@ function openStep(world: World, p: Readonly<PlayerState>, tight: boolean, out: B
   let steps = 0;
   for (let n = goal; n !== start; n = from[n] as number) steps++;
   for (let k = steps; k > 2; k--) near = from[near] as number;
-  while (far !== near && !walkClear(world, p, flowCellCenterX(nav, far), flowCellCenterY(nav, far))) far = from[far] as number;
+  while (far !== near && !walkClear(world, p.x, p.y, p.radiusM, flowCellCenterX(nav, far), flowCellCenterY(nav, far))) far = from[far] as number;
   out.openX = flowCellCenterX(nav, far) - p.x;
   out.openY = flowCellCenterY(nav, far) - p.y;
   return true;
@@ -723,10 +744,10 @@ function openStep(world: World, p: Readonly<PlayerState>, tight: boolean, out: B
 /** Samples of `walkClear` (m): fine enough not to step over a corner that catches my body. */
 const WALK_STEP_M = 0.05;
 
-/** Story 14.4: my body fits all along the straight line to (x, y). */
-function walkClear(world: World, p: Readonly<PlayerState>, x: number, y: number): boolean {
-  const n = Math.ceil(Math.hypot(x - p.x, y - p.y) / WALK_STEP_M);
-  for (let k = 1; k <= n; k++) if (boxBlocked(world, p.x + ((x - p.x) * k) / n, p.y + ((y - p.y) * k) / n, p.radiusM)) return false;
+/** Story 14.4: a body fits all along the straight line from (fromX, fromY) to (x, y). */
+function walkClear(world: World, fromX: number, fromY: number, radiusM: number, x: number, y: number): boolean {
+  const n = Math.ceil(Math.hypot(x - fromX, y - fromY) / WALK_STEP_M);
+  for (let k = 1; k <= n; k++) if (boxBlocked(world, fromX + ((x - fromX) * k) / n, fromY + ((y - fromY) * k) / n, radiusM)) return false;
   return true;
 }
 
@@ -871,7 +892,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     out.zombie.holdsSpot = bid >= 0 && world.balance.zombies.types[zombieTypeOf(zs, bid)]?.spit !== undefined && !isRushState(zs.state[bid] as number);
     const shield = bid >= 0 && gun ? types[zombieTypeOf(zs, bid)]?.shield : undefined;
     out.zombie.flankSide = shield ? wayRoundShield(shield.arcDeg, zs.facing[bid] as number, bx, by, p.x, p.y, world.balance.bots.flankMarginDeg) : 0; // Story 14.4
-    if (out.zombie.flankSide !== 0 && wayBlocked(world, p, bx, by, out.zombie.flankSide) && !wayBlocked(world, p, bx, by, -out.zombie.flankSide)) out.zombie.flankSide *= -1; // a wall that way: round the other side
+    if (out.zombie.flankSide !== 0) out.zombie.flankSide = sideRound(world, p, bx, by, out.zombie.flankSide, out);
     out.zombie.boss = bid < 0;
     out.zombie.rushing = bid < 0 || isRushState(zs.state[bid] as number); // Story 6.5: the bots hunt the Behemoth like the last rushers (out of range: walk to it)
     heldByShield(world, p, out);

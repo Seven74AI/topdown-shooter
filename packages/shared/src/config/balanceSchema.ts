@@ -819,18 +819,20 @@ export const botsSchema = z
     /** Story 6.8: rule 2c's strafe changes side every this many input seqs (64 = 3.2 s at 20 Hz). */
     strafeFlipSeqs: z.number().int().min(1).max(10_000).default(64),
     /** Story 14.4: with a gun, a bot circles a shield held toward it when its bearer is this near (m; 0 = never)… */
-    /** Story 14.5: a bot goes to (and stays at) the side objective at this HP share or more, with nobody down and no zombie nearer than this (m). */
-    objectiveHpFrac: z.number().min(0).max(1).default(0.5),
-    objectiveSafeM: z.number().min(0).max(20).default(4),
     flankWithinM: z.number().min(0).max(20).default(6),
     /** … at this distance (centre to centre) … */
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */
     flankMarginDeg: z.number().min(0).max(180).default(30),
+    /** Story 14.4: turned round by a wall while circling, a bot keeps that side this long (s). */
+    flankKeepS: z.number().min(0).max(20).default(2),
     /** Story 14.4: held up by a shield for this long (s), a bot walks to open ground: this much clear of walls and buildings all round (m), for at most this long (s). */
     heldS: z.number().positive().max(60).default(5),
     openM: z.number().min(0).max(6).default(3),
     openWalkS: z.number().positive().max(60).default(6),
+    /** Story 14.5: a bot goes to (and stays at) the side objective at this HP share or more, with nobody down and no zombie nearer than this (m). */
+    objectiveHpFrac: z.number().min(0).max(1).default(0.5),
+    objectiveSafeM: z.number().min(0).max(20).default(4),
   })
   .strict();
 
@@ -852,8 +854,22 @@ export const turretSchema = z
     /** The muzzle sits this far from the turret's centre along the aim. */
     muzzleM: z.number().min(0),
     hitPushbackM: z.number().min(0),
+    /**
+     * Story 14.6: present on a turret that picks its targets by priority (`buildings/smartTurret.ts`); without it a
+     * turret shoots the nearest zombie.
+     */
+    smart: z
+      .object({
+        /** It leaves its target for another of the same priority only when that one is this much nearer. */
+        stickM: z.number().min(0).max(4),
+        /** A zombie that has just hit counts as attacking whoever is at most this far past touching it. */
+        attackReachM: z.number().min(0).max(2),
+      })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((t) => t.projectileRangeM + t.muzzleM >= t.rangeM, "a shot must fly at least as far as the turret sees (projectileRangeM + muzzleM >= rangeM)");
 
 /**
  * Story 5.9: a spike trap. A zombie whose body overlaps the trap square fills its own spike clock;
@@ -1793,6 +1809,13 @@ export const objectivesSchema = z
         minFromTeamM: z.number().min(0),
         /** Its boxes keep this far from every place zombies come out of. */
         spawnClearM: z.number().min(0),
+        /** Its boxes keep this far from every wall and car: a Brute fits through. */
+        solidClearM: z.number().positive(),
+        /** Maps (by name) where cars and walls may stand in the ring when no open ring is left, if this share of it can be stood in. */
+        looseRingMaps: z.array(z.string().min(1)),
+        /** `passM` on those maps: a Brute and two survivors side by side (the Behemoth never meets a prop). */
+        loosePassM: z.number().positive(),
+        minStandShare: z.number().min(0.5).max(1),
       })
       .strict(),
     /** G1: `lightsWave` keeps its streetlights. */
@@ -1841,6 +1864,7 @@ export type ScreamStats = z.output<typeof screamSchema>;
 export type ShieldStats = z.output<typeof shieldSchema>;
 export type BuildingTypeStats = z.output<typeof buildingTypeSchema>;
 export type TurretStats = z.output<typeof turretSchema>;
+export type SmartTurretStats = NonNullable<TurretStats["smart"]>;
 export type TrapStats = z.output<typeof trapSchema>;
 export type MineStats = z.output<typeof mineSchema>;
 export type BearTrapStats = z.output<typeof bearTrapSchema>;

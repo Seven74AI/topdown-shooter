@@ -4,7 +4,7 @@
   "regroupDistM": 4,
   "reviveSearchM": 6,
   "reviveStopM": 1,
-  "shoppingList": ["smg", "wood_barricade", "wood_barricade", "auto_turret"],
+  "shoppingList": ["smg", "wood_barricade", "wood_barricade", "auto_turret", "smart_turret"],
   "maxRerollsPerBuild": 2,
   "buildRadiiM": [2.5, 4],
   "laneMarginM": 1,
@@ -14,6 +14,7 @@
   "flankWithinM": 6,
   "flankDistM": 1.4,
   "flankMarginDeg": 30,
+  "flankKeepS": 2,
   "heldS": 5,
   "openM": 3,
   "openWalkS": 6

@@ -532,6 +532,8 @@ export {
   botPlaceCandidate,
   botPlaceTries,
   botShopNext,
+  botUpgradeFrom,
+  buildingCountsAs,
   botCardIndex,
   BOT_LIST_DONE,
   botGearPrice,
@@ -643,6 +645,7 @@ export {
 export { updateBuildings } from "./buildings/buildingSystem";
 // Story 3.6: auto-turrets.
 export { buildingCentreX, buildingCentreY, nearestZombieInRange, turretStats, updateTurrets } from "./buildings/turret";
+export { BOSS_TARGET, NO_TARGET, SMART_PRIORITY, smartPriority } from "./buildings/smartTurret"; // Story 14.6
 // Story 3.7: repairs.
 export { REPAIR_ERRORS, buildingAtPoint, isDamaged, repairBuilding, repairCost, repairError, type RepairError, type Repaired } from "./buildings/repair";
 // Story 5.9: walls vs floor, upgrades, spike traps, mines, the shared blast.
@@ -909,7 +912,7 @@ export { drawTwists, refreshTwist, waveTwist } from "./twists/twists";
 export { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE, type ObjectiveDropState, type ObjectiveKind, type ObjectiveState } from "./objectives/objectiveState";
 export { inObjectiveRing, nearObjective, objectiveBlocksBuilding, objectiveHoldTicks, objectiveKind, objectiveLook, objectiveStands, objectiveStateTicks, objectiveUsable, type PropBox, type PropLook } from "./objectives/props";
 export { OBJECTIVE_BOX, OBJECTIVE_OPENS_BOX, applyObjectiveSolids } from "./objectives/objectiveSolids";
-export { objectiveRingHeld, objectiveWaveFree } from "./objectives/objective";
+export { giveTruckLevels, objectiveRingHeld, objectiveWaveFree } from "./objectives/objective";
 export { lastWaveOf, objectiveSpots, placeObjective } from "./objectives/placement";
 export { parseDevObjective } from "./objectives/devObjective";
 export { DIFFICULTIES, NIGHTMARE_KEY, difficultyMask, difficultyName, difficultyOf, difficultyRefusal, difficultyUnlocks, openDifficulty, type DifficultyRefusal } from "./meta/difficulty"; // Story 14.2

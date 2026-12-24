@@ -543,11 +543,10 @@ export const updateZombies: SystemFn = (world, dtS) => {
       x = pushed.x;
       y = pushed.y;
       // Story 14.3: a crowd at scream speed squeezed between a player and a wall can be shoved past the wall's end in one
-      // tick; the push-out only looks at where it lands. A way through a wall: it stays, like a stuck body.
+      // tick; the push-out only looks at where it lands. A way through a wall: it stays (and doesn't take the wall as its target: it isn't stuck, only shoved).
       if (push !== PUSH_ESCAPED && (x - fromX) * (x - fromX) + (y - fromY) * (y - fromY) > rz * rz && centreCrossesWall(world, fromX, fromY, x, y, rz)) {
         x = fromX;
         y = fromY;
-        pushStuck = true;
       }
     } else {
       x = Math.min(widthM - rz, Math.max(rz, x));

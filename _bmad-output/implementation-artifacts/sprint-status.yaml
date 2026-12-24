@@ -50,7 +50,7 @@
 # - 8.12 and Epic 12 are in epics.md since 2026-11-26. Order: 8.12 -> 12.1 (+12.4) -> 12.2 -> 12.3, before 10.2 / 10.8 / 10.9.
 
 generated: 11-21-2026 18:20
-last_updated: 2026-11-28
+last_updated: 2026-12-24
 project: topdown-shooter
 project_key: NOKEY
 tracking_system: file-system
@@ -208,7 +208,7 @@ development_status:
   epic-8-retrospective: done  # 2026-11-26, headless; epic-8-retro-2026-11-26.md, actions E8-A1–A10
 
   # Epic 9: Dead City art and audio
-  epic-9: done  # reopened 2026-12-06 for 9.23 art tidy-up (designer pick A), done again 2026-12-06 (PR #79); PHOTOREAL (correct-course 2026-11-26): 9.1–9.10 re-based on the 9.11–9.14 pipeline; docs/art/photoreal-decisions.md
+  epic-9: in-progress  # reopened 2026-12-24 for 9.24 living rooftops (designer R3); reopened 2026-12-06 for 9.23 art tidy-up (designer pick A), done again 2026-12-06 (PR #79); PHOTOREAL (correct-course 2026-11-26): 9.1–9.10 re-based on the 9.11–9.14 pipeline; docs/art/photoreal-decisions.md
   9-1-art-and-audio-asset-spec: done  # 2026-12-05: art half docs/art/asset-spec.md (art session), audio half docs/audio/audio-spec.md (audio session; 9.9 / 9.10b / 9.10c append their credits as they land)
   9-2-downtown-in-five-decay-states: done  # 2026-12-05: PR #71 merged e4f7b11 (review + 2 narrow re-reviews + main-session check)
   9-3-survivor-animations: done  # 2026-12-05: PR #69 merged 80dda33 (review + 2 narrow re-reviews + main-session check)
@@ -243,6 +243,7 @@ development_status:
   9-21-photoreal-boss-warnings-and-ground-damage: done  # 2026-11-28: SD-A TH-R CL-A CR-R P1-G GD-R BD-R; after 9.6
   9-22-status-icons: done  # 2026-11-28: ST-A NEW FEATURE (statuses from the sim); model may start before 9.6; full review
   9-23-art-tidy-up: done  # PR #79, merge 6c198bc, 2026-12-06. Designer pick A: clear the art main session's deferred-work items before game nights (Brute edge cut, stage-4 upload frame, canvas-renderer bake diff, online gore leftovers, pose-alloc CI cause, Slow-4G double download, timings.json refresh); builder session story-9-23
+  9-24-living-rooftops: ready-for-dev  # designer 2026-12-24: R3, CH-A + CH-C, SM-A, FN-A, random steam, random cities too; D1-D3 confirmed; branch story-9-24
   epic-9-retrospective: optional
 
   # Epic 10: Performance and polish
@@ -311,3 +312,15 @@ development_status:
   14-5-side-objectives: in-progress
   14-6-smart-turret: in-progress
   epic-14-retrospective: optional
+
+  # Epic 15: The cast (designer 2026-12-24, N1-N8 "Ok and ok"); starts after 14.1-14.4 are on master
+  epic-15: backlog
+  15-1-the-cast: backlog
+  15-2-sleeper: backlog
+  15-3-looter: backlog
+  15-4-stalker: backlog
+  15-5-firefighter: backlog
+  15-6-lineman: backlog
+  15-7-grabber: backlog
+  15-8-the-chained: backlog
+  epic-15-retrospective: optional

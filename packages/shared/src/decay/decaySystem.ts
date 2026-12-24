@@ -2,7 +2,7 @@ import type { World } from "../core/world";
 import type { MapBox } from "../map/districtMap";
 import { removeBuilding, type Building } from "../buildings/buildings";
 import { captureStageRegion, stageCutWall, stageSealUnresolved } from "../buildings/pathOpen";
-import { PUSH_STUCK, circleHitsBuilding, pushOutOfBuildings, pushed } from "../buildings/collision";
+import { PUSH_STUCK, circleHitsBuilding, circleOverlapsBox, pushOutOfBuildings, pushed } from "../buildings/collision";
 import { boxBlocked, boxOrFireBlocked, findBoxFreeSpot, findFreeSpotNear, spotBlocked } from "../player/freeSpot";
 import type { PlayerState } from "../player/player";
 import { teamSpawnPoint } from "../player/spawn";
@@ -280,15 +280,29 @@ export function moveOutOfNewFires(world: World, lit: readonly FireRecord[]): num
   return relocated.outOfFire;
 }
 
-/** Step 3: every placed player (not out: off the map) and alive zombie overlapping a solid or building is moved out. */
-export function relocateBodies(world: World): void {
+/** Touching a box, float residue included, is not standing in it (`relocateBodies` with `only`). */
+const TOUCH_EPS_M = 1e-6;
+function inAnyBox(boxes: readonly MapBox[], x: number, y: number, r: number): boolean {
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i] as MapBox;
+    if (circleOverlapsBox(x, y, r - TOUCH_EPS_M, b.minX, b.minY, b.maxX, b.maxY)) return true;
+  }
+  return false;
+}
+
+/**
+ * Step 3: every placed player (not out: off the map) and alive zombie overlapping a solid or building is moved out.
+ * `only` (Story 14.5 review HIGH-1: a prop turning solid in the middle of a wave): just the bodies standing in one of these
+ * boxes. A body leaning on a wall elsewhere overlaps it by float residue, and beside zombies it would be thrown to a free spot.
+ */
+export function relocateBodies(world: World, only: readonly MapBox[] | null = null): void {
   relocated.players = 0;
   relocated.zombies = 0;
   relocated.zombiesRemoved = 0;
   relocated.playersStuck = 0;
   relocated.leftInFire = 0;
   for (const p of world.players.values()) {
-    if (p.status === "out" || !circleHitsBuilding(world, p.x, p.y, p.radiusM)) continue;
+    if (p.status === "out" || !(only ? inAnyBox(only, p.x, p.y, p.radiusM) : circleHitsBuilding(world, p.x, p.y, p.radiusM))) continue;
     if (relocatePlayer(world, p)) relocated.players++;
     else relocated.playersStuck++;
   }
@@ -296,10 +310,17 @@ export function relocateBodies(world: World): void {
   for (let i = z.aliveCount - 1; i >= 0; i--) {
     const id = z.aliveIds[i] as number;
     const r = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
-    if (!circleHitsBuilding(world, z.x[id] as number, z.y[id] as number, r)) continue;
+    const x = z.x[id] as number;
+    const y = z.y[id] as number;
+    if (!(only ? inAnyBox(only, x, y, r) : circleHitsBuilding(world, x, y, r))) continue;
     if (relocateZombie(world, id) === 0) relocated.zombies++;
     else relocated.zombiesRemoved++;
   }
+}
+
+/** Story 14.5: a held player comes back where something solid has come to stand: they are moved out as in step 3 (a touch is not inside). */
+export function relocateIfInside(world: World, p: PlayerState): void {
+  if (circleHitsBuilding(world, p.x, p.y, p.radiusM - TOUCH_EPS_M)) relocatePlayer(world, p);
 }
 
 /**

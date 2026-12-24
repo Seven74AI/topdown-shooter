@@ -261,6 +261,8 @@ export function encodeNetEvent(e: SimEvent, ctx: NetEventContext): NetEvent | nu
     }
     case "turret.fired":
       // Story 3.6: id + heading only; the client puts the muzzle at its building (`muzzleM` from the centre).
+      // Story 14.6: a Smart turret's first shot at a new target appends a 1.
+      if (e.newTarget) return [K.TURRET_FIRED, e.buildingId, quantizeHeading(e.dirX, e.dirY), 1];
       return [K.TURRET_FIRED, e.buildingId, quantizeHeading(e.dirX, e.dirY)];
     case "building.repaired":
       // Story 3.7: FX only (HP and wallet come from schema).
@@ -548,7 +550,8 @@ export function decodeNetEvent(t: NetEvent, ctx: NetEventContext): SimEvent | nu
     case K.TURRET_FIRED: {
       // The muzzle (x, y) is not on the wire: NaN until the client puts it at its building.
       const a = headingToRad(n(t, 2));
-      return { type: "turret.fired", buildingId: n(t, 1), x: Number.NaN, y: Number.NaN, dirX: Math.cos(a), dirY: Math.sin(a) };
+      const shot: SimEvent = { type: "turret.fired", buildingId: n(t, 1), x: Number.NaN, y: Number.NaN, dirX: Math.cos(a), dirY: Math.sin(a) };
+      return n(t, 3) === 1 ? { ...shot, newTarget: true } : shot;
     }
     case K.BUILDING_REPAIRED:
       return { type: "building.repaired", buildingId: n(t, 1), playerId: pid(t, 2), cost: n(t, 3), x: n(t, 4) / 100, y: n(t, 5) / 100 };

@@ -115,7 +115,7 @@ export type SimEvent =
    * Story 3.6: turret `buildingId` fired a shot from its muzzle (x, y) along the unit (dirX, dirY).
    * On the wire only the id and heading travel; the client computes the muzzle from its building.
    */
-  | { type: "turret.fired"; buildingId: number; x: number; y: number; dirX: number; dirY: number }
+  | { type: "turret.fired"; buildingId: number; x: number; y: number; dirX: number; dirY: number; /** Story 14.6: a Smart turret's first shot at a new target (absent otherwise, and always on a basic one). */ newTarget?: true }
   /**
    * Story 4.5: the build start moved the district to decay stage `stage` (from `from`); the map's
    * mutations, building refunds and push-outs are done and the flow fields rebuilt. The client

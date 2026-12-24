@@ -26,6 +26,7 @@ import {
   buildingCentreX,
   buildingCentreY,
   turretStats,
+  type Building,
   weaponIds,
   createSlot,
   createWorld,
@@ -729,10 +730,10 @@ export class NetSimHost implements SimHost {
         this.cosmetics.spawn(e.playerId, e.weapon, e.x, e.y, e.dirX, e.dirY, e.seq ?? -1); // Story 5.3: a pellet gun's seq
       } else if (e.type === "turret.fired") {
         if (stale) {
-          this.turretAim(e);
+          this.turretAim(e, ticks[i - from] as number);
           continue;
         }
-        this.turretShot(e);
+        this.turretShot(e, ticks[i - from] as number);
       } else if (e.type === "spitter.spat" || e.type === "acid.splashed") {
         // Story 5.6 review M1: a woken tab's backlog. A stale glob is dropped (it landed long ago); a
         // puddle is back-dated by its age (`ageS`: AcidFx starts it that much earlier, no sound) and
@@ -800,19 +801,19 @@ export class NetSimHost implements SimHost {
    * mirror doesn't have (removed meanwhile) leaves x/y NaN and draws nothing.
    */
   /** Review L1: a stale turret shot only turns the mirror turret (no projectile, no FX). */
-  private turretAim(e: Extract<SimEvent, { type: "turret.fired" }>): void {
+  private turretAim(e: Extract<SimEvent, { type: "turret.fired" }>, tick: number): Building | undefined {
     const b = buildingById(this.world, e.buildingId);
-    if (!b) return;
+    if (!b) return undefined;
     b.aimX = e.dirX;
     b.aimY = e.dirY;
+    if (e.newTarget) b.targetTick = tick; // Story 14.6: a Smart turret chose a new target (compare with `renderTick`)
+    return b;
   }
 
-  private turretShot(e: Extract<SimEvent, { type: "turret.fired" }>): void {
-    const b = buildingById(this.world, e.buildingId);
+  private turretShot(e: Extract<SimEvent, { type: "turret.fired" }>, tick: number): void {
+    const b = this.turretAim(e, tick);
     const t = b ? turretStats(this.world.balance, b.type) : undefined;
     if (!b || !t) return;
-    b.aimX = e.dirX;
-    b.aimY = e.dirY;
     e.x = buildingCentreX(b) + e.dirX * t.muzzleM;
     e.y = buildingCentreY(b) + e.dirY * t.muzzleM;
     this.cosmetics.spawnShot(b.id, b.type, e.x, e.y, e.dirX, e.dirY, t.projectileSpeedMps, t.projectileRangeM);

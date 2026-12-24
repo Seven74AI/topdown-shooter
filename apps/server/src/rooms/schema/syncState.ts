@@ -48,7 +48,9 @@ export function syncState(state: RunState, controller: RunController): void {
 
 const cm = (m: number): number => Math.round(m * 100);
 const u8OrNone = (v: number): number => (v < 0 ? 255 : v);
-/** Story 14.5: the side objective, field by field on change only. Nothing of it before it stands in the street (the draw is secret). */
+/** Story 14.5: the side objective, field by field on change only. The draw is secret
+ * but for one thing: from the start of the build phase before its wave its kind and look are sent, so a slow phone can draw its
+ * pictures in time (no wave, no place; the client shows nothing of it). Once it has gone, the kind is none (255) again. */
 function syncObjective(state: RunState, world: World): void {
   if (!state.objective) state.objective = new ObjectiveState();
   const s = state.objective;
@@ -64,6 +66,12 @@ function syncObjective(state: RunState, world: World): void {
     if (s.stateTick !== o.stateTick) s.stateTick = o.stateTick;
     if (s.openTick !== o.openTick) s.openTick = o.openTick;
   }
+  else if (o.wave > 0) {
+    if (s.kind !== o.kind && world.run.phase === "build" && o.wave === world.waves.number + 1) {
+      s.look = o.look;
+      s.kind = o.kind;
+    }
+  } else if (s.kind !== 255 && o.drop.phase === DROP_PHASE.NONE) s.kind = 255;
   if (s.solid !== o.solid) s.solid = o.solid;
   if (s.state !== o.state) s.state = o.state;
   const d = o.drop;
@@ -85,8 +93,9 @@ function syncObjective(state: RunState, world: World): void {
 /** Story 7.12: the loot bag's record, on change only (drop, pick-up, expiry: a few patches per run). */
 function syncLootBag(state: RunState, world: World): void {
   const l = world.loot;
-  if (state.lootBagState === l.state) return; // the record changes only with the state
-  // E8-A2: x, y, untilTick and variant are written only by lootBag.ts › drop (NONE → OUT, once per run): never while out.
+  // Story 14.5: a prop turning solid moves a bag it covers (`moveLootBagOut`)
+  if (state.lootBagState === l.state && (l.state !== LOOT_BAG.OUT || (state.lootBagX === l.x && state.lootBagY === l.y))) return;
+  // E8-A2: untilTick and variant are written only by lootBag.ts › drop (NONE → OUT, once per run): never while out.
   if (l.state === LOOT_BAG.OUT) {
     state.lootBagX = l.x;
     state.lootBagY = l.y;

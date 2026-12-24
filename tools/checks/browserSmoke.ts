@@ -229,8 +229,14 @@ async function main(): Promise<void> {
 
     await step("Ready → wave 1", async () => {
       await page.waitForTimeout(1500); // the HUD's first layout after the run starts
-      await page.mouse.click(...readyAt());
-      await until("wave 1", () => S()?.phase === "wave" && S()!.wave === 1);
+      // Ready is a toggle, so click again (a slow page may not draw it yet) only while the room says I'm not Ready.
+      await until("wave 1", async () => {
+        if (S()?.phase === "build" && !me()?.buildReady) {
+          await page.mouse.click(...readyAt());
+          await until("my Ready", () => S()?.phase !== "build" || me()?.buildReady === true, 2000).catch(() => {});
+        }
+        return S()?.phase === "wave" && S()!.wave === 1;
+      }, 20_000);
       return `wave ${S()?.wave}, ${S()?.remaining} zombies`;
     }, page);
 
@@ -264,8 +270,13 @@ async function main(): Promise<void> {
     await step("shop: buy one item (wallet goes down)", async () => {
       const before = me()?.wallet ?? 0;
       const cl = layoutBuildCluster(W, H, 0, 0, 1, newBuildClusterLayout());
-      await page.mouse.click(cl.chipX + cl.chip / 2, cl.chipY + cl.chip / 2);
-      await page.waitForSelector(".shop", { timeout: STEP_MS });
+      // The bot sees the build phase before a slow page draws it (WebKit's software WebGL): a click before the Shop chip
+      // shows is lost, so click again until the shop opens.
+      const shopOpen = (): Promise<boolean> => page.waitForSelector(".shop", { timeout: 2000 }).then(() => true, () => false);
+      await until("the shop to open", async () => {
+        await page.mouse.click(cl.chipX + cl.chip / 2, cl.chipY + cl.chip / 2);
+        return shopOpen();
+      }, 20_000);
       await page.waitForSelector(".shop__item--upgrade:not([disabled]):not(.shop__item--short), .shop-card:not([disabled]):not(.shop-card--short)", { timeout: STEP_MS });
       const upgrade = ".shop__item--upgrade:not([disabled]):not(.shop__item--short)";
       if (await page.isVisible(upgrade)) await page.click(upgrade);

@@ -284,5 +284,9 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * snapshot's new `objective` record (checked: without them 4267842997 comes back); the simulation is unchanged.
  * Story 14.4 on top of 14.5: re-pinned (was 332981114) only because `bots.json` (above) and the Riot zombie's `radiusM` 0.42 and
  * `wideBody` change `balance.version` (checked: with the old version string 332981114 comes back).
+ * Story 14.6: re-pinned (was 3968162250) only because `buildings.json` and `bots.json` (the Smart turret) change
+ * `balance.version` (checked: with the old version string 3968162250 comes back); the simulation is unchanged.
+ * Stories 14.4 and 14.6 together: re-pinned (was 765060882) only because the Riot zombie's numbers above and `bots.json` (`heldS`,
+ * `openM`, `openWalkS`, `flankKeepS`) change `balance.version` (checked: with the old version string 765060882 comes back).
  */
-const GOLDEN_DIGEST = 2543514053;
+const GOLDEN_DIGEST = 2086141452;

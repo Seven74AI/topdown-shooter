@@ -185,10 +185,11 @@ export function place(group: string, name: string): Place | null {
     if (/^event_dust/.test(name)) return { section: "events", slug: "stampede_dust", title: "Stampede dust" };
     return { section: "ui", slug: "event_markers", title: "Event markers (arrows, pins, rings)" };
   }
-  if (group === "objective_fx") return { section: "events", slug: "objective_fx", title: "Side objectives: effects" };
-  if ((m = /^objective_(gn|at|rd)([a-z])$/.exec(group))) {
-    const kind = { gn: "Generator", at: "Ammo truck", rd: "Radio" }[m[1] as "gn" | "at" | "rd"];
-    return { section: "events", slug: `objective_${m[1]}${m[2]}`, title: `Side objective: ${kind} ${(m[2] as string).toUpperCase()}` };
+  // Story 14.5: the side objectives, one item per look (`objectiveFrames.ts`), the ring and lights they share in their own
+  if ((m = /^objective_([a-z]+)$/.exec(group))) {
+    const titles: Readonly<Record<string, string>> = { gne: "Side objective: Generator", ata: "Side objective: Ammo truck A", atb: "Side objective: Ammo truck B", rda: "Side objective: Radio A", rdb: "Side objective: Radio B", fx: "Side objective: ring, marker and lights" };
+    const title = titles[m[1] as string];
+    if (title) return { section: "events", slug: group, title };
   }
   // --- UI
   if (group === "atlas_ping") return { section: "ui", slug: "ping", title: "Ping markers" };

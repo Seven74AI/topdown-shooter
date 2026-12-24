@@ -3,6 +3,9 @@ import { loadBalance } from "../config/balance";
 import { BUILD_GRID_M, TICK_DT_S } from "../config/constants";
 import { createWorld, setInput, step, type World } from "../core/world";
 import { NEUTRAL_INPUT, type PlayerInput } from "../net/input";
+import { applyDecayStage } from "../decay/applyDecayStage";
+import { gameplayDecayMasks } from "../decay/decayState";
+import { DOWNTOWN_MAP } from "../map/downtown";
 import { addPlayer } from "../player/player";
 import { downPlayer } from "../player/downed";
 import { teamSpawnPoint } from "../player/spawn";
@@ -253,6 +256,42 @@ describe("bot policy (Story 2.10)", () => {
     }
     expect(p.x).toBeGreaterThan(20.4); // past the wall
     expect(t).toBeLessThan(ticksOf(20));
+  });
+
+  /** Downtown, everyone immortal: a bot, a teammate who stands still, and the wave's last Riot zombies holding them. */
+  function lastRiots(stage: number, mask: number, bot: [number, number], mate: [number, number], riots: [number, number][]): World {
+    const world = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: { waves: () => {} } });
+    const masks = gameplayDecayMasks(DOWNTOWN_MAP);
+    world.decay.variants = masks[mask % masks.length] as number;
+    applyDecayStage(world, stage, world.decay.variants);
+    world.debug.godMode = true;
+    addPlayer(world, "p0", bot[0], bot[1]);
+    addPlayer(world, "p1", mate[0], mate[1]);
+    for (const [x, y] of riots) world.zombies.state[spawnZombie(world, "riot", x, y)] = ZOMBIE_STATE.RUSH;
+    return world;
+  }
+
+  it("Story 14.4 review M1: 6 to 9 m from a held shield the bot takes the way round to it and hurts it (it strafed there for ever)", () => {
+    const world = lastRiots(1, 3, [17.86, 21.52], [28.7, 29.7], [[29.13, 30.31]]);
+    const id = world.zombies.aliveIds[0] as number;
+    botAlone(world, 10);
+    const p = world.players.get("p0");
+    expect(Math.hypot((p?.x ?? 0) - (world.zombies.x[id] as number), (p?.y ?? 0) - (world.zombies.y[id] as number))).toBeLessThan(cfg.flankWithinM as number);
+    botAlone(world, 30);
+    expect(world.zombies.hp[id]).toBeLessThan(150);
+  });
+
+  it("Story 14.4 review M2: the point it steers at never lies behind a wall's end: it gets past the police barrier and kills both", () => {
+    const world = lastRiots(3, 41, [22.86, 3.16], [27.5, 29.19], [[27.5, 30], [28.3, 29.19]]);
+    expect(botAlone(world, 120).s).toBeLessThan(120);
+    expect(world.zombies.aliveCount).toBe(0);
+  });
+
+  it("Story 14.4: turned round by a wall while circling, the bot keeps that side (it went back and forth before the wall for ever)", () => {
+    // beside a wall the short way round the shield is closed
+    const world = lastRiots(4, 41, [40.11, 21.27], [40.29, 22.28], [[40.58, 23.05]]);
+    expect(botAlone(world, 120).s).toBeLessThan(120);
+    expect(world.zombies.aliveCount).toBe(0);
   });
 
   it("holds fire at a zombie behind a barricade and strafes to open a line; fires at a clear one instead", () => {
