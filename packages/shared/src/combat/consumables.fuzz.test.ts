@@ -181,11 +181,12 @@ describe("consumables fuzz (Story 5.12, brief line 7)", () => {
         if (tough) for (let i = 0; i < z.aliveCount; i++) z.hp[z.aliveIds[i] as number] = 1e6;
         const wallBefore = world.buildings.wallVersion;
         const navBefore = world.pathing.nav.version;
+        const solids0 = world.obstacles.version; // Story 14.5: the side objective's boxes come and go (a rebuild of their own)
         const tick0 = world.tick;
         step(world, TICK_DT_S);
         expect(world.tick).toBe(tick0 + 1); // no stall
         // a nav rebuild while the nav was up to date with the walls and no wall changed: a stray one (fire is never a nav cost)
-        if (world.pathing.nav.version !== navBefore && navBefore === wallBefore && world.buildings.wallVersion === wallBefore) navStray++;
+        if (world.pathing.nav.version !== navBefore && world.obstacles.version === solids0 && navBefore === wallBefore && world.buildings.wallVersion === wallBefore) navStray++;
         for (let i = 0; i < z.aliveCount; i++) {
           const id = z.aliveIds[i] as number;
           const x = z.x[id] as number;
