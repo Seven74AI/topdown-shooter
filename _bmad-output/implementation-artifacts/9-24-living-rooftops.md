@@ -35,9 +35,11 @@ shows nothing that wasn't on the page** unless the designer is asked first with 
    soft shadow from half the puffs, the street's wind. The short stack's fire goes out at stage 4, the long one's never.
 4. **Fans (FN-A):** every painted fan turns; the share turning per stage is 1 / 0.75 / 0.5 / 0.25 / 0, spread evenly over the
    roofs; 0.7–1.2 turns/s, × 0.6 with the brown-out sag from stage 3. A fan that loses power stops without a jump.
-5. **Steam:** each roof with vents gets 1 to 4 of its vents from the run seed; the share still steaming per stage is
+5. **Steam:** each roof with vents gets 1 to 4 of its vents from the run seed, chosen only among the vents whose steam stays
+   over their own roof (AC 8; amended in review, 2026-12-24); the share still steaming per stage is
    1 / 1 / 0.6 / 0.4 / 0. 7 puffs, life 2 s, reach 0.9 m, 0.14 → 0.62 m, in breaths.
-6. **Power and ruin:** nothing electric moves once `isPowerOut(world)`. A fan or vent under a caved corner is gone from that stage.
+6. **Power and ruin:** nothing electric moves once `isPowerOut(world)`, after a run-down of at most 1.2 s (amended in review,
+   2026-12-24: AC 4 asks for no jump). A fan or vent under a caved corner is gone from that stage.
 7. **Same for everyone:** two clients of one run, a late joiner and a resumed save show the same steaming vents and stopped fans
    at the same stage (the animation phase may differ).
 8. **Never hides a threat:** at every stage no smoke or steam sprite, at its largest, crosses its roof's edge (Downtown and 50
@@ -140,8 +142,8 @@ Claude (builder session story-9-24). Baseline commit: `ea39f51`.
 - **Power loss:** a fan runs down over 1.2 s instead of stopping dead, and smoke and steam already in the air drift off (at most
   4.4 s and 2 s). So something electric still moves for up to 1.2 s after the power goes; after that nothing does. Under a caved
   corner everything goes at once.
-- **Caps:** `maxRoofFans` 48, `maxRoofPuffs` 144 (the story suggested 96). See the peaks below.
-- **Digest:** only `carCorner.test.ts` pins `balance.version`: 2135654657 → 1403707062. With master's version string the old
+- **Caps:** `maxRoofFans` 96 (48 before the review), `maxRoofPuffs` 144 (the story suggested 96). See the peaks below.
+- **Digest:** only `carCorner.test.ts` pins `balance.version`: 2135654657 → 198767336 (1403707062 before the review's cap change). With master's version string the old
   digest comes back.
 - **Peak sprites:** measured in Chromium at 844 × 390 (24 × 11.1 m view): Downtown 15 fans and 56 puffs, city 22273 32 fans and 98
   puffs. Computed for a 16:9 view (24 × 13.5 m) over cities 1–50: 39 fans, 122 puffs. A fan is three sprites.
@@ -154,7 +156,7 @@ Claude (builder session story-9-24). Baseline commit: `ea39f51`.
   round:** the busiest view of city 22273 at 1× (150.0 ms, two steps above that run's master); over all eight rounds of that view
   it is one step. The roofs' own drawing costs about 3.5 ms of a 93 ms frame (4 %).
 - **Not verified:** a real phone or GPU; the helicopter over a smoking roof by still (its depths, 1.42 and up, are above the roofs'
-  0.06–0.075); a resumed save in a browser (the save keeps the seed, and the view is a pure function of seed and stage, which is
+  0.04–0.075); a resumed save in a browser (the save keeps the seed, and the view is a pure function of seed and stage, which is
   tested).
 
 ### File List
@@ -166,3 +168,21 @@ Claude (builder session story-9-24). Baseline commit: `ea39f51`.
   page, found by CI), `packages/shared/src/config/balance/controls.json`,
   `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/zombies/carCorner.test.ts` (digest),
   `tools/perf/fxCompare.cjs` (the `roofs` scene), `docs/perf/epic-9-fx.md`
+
+## Senior Developer Review (AI)
+
+**Reviewer:** fresh cloud session, light review (one checker), 2026-12-24, on PR #85 at `b703d532`. **Verdict: APPROVE**, 1 low
+and 6 nits, no high or medium. Findings as relayed by the main session, with what was done:
+
+1. **Low, fixed.** The rescue's fly-out zooms out to 0.6 (40 × 22.5 m) and up to 81 fans are in that view in random cities, over
+   the cap of 48, so some fell back to the painted fan. `maxRoofFans` is 96, with the comment and the digest. Test: the
+   busiest fly-out view of cities 1–50 (86 fans at most) stays under the cap. The puff cap stays at 144: a full-power fly-out view
+   could hold 171, but the rescue comes only after a vote, every fifth wave, when at most 60 % of the vents still steam.
+2. **Nit, fixed.** The one-chimney case is tested (one roof that fits: the long stack on it, nothing forced).
+3. **Nit, fixed another way.** `&seed=4242` has no effect in a solo run (only an online host reads it), so `fps.cjs` pins the
+   seed's own draw (`SEED`, default 4242). Works on every build, master included; each row prints the seed it ran.
+4. **Nit, fixed.** The feedback page's fan card shows whole fans: a texture made on the review pages only.
+5. **Nit, fixed.** Fans lie at 0.04–0.042, under the wet patches (0.05), which gloss them like the painted roof. Nothing else is
+   drawn between 0 and 0.05. The smoke and steam stay above.
+6. **AC 5 and AC 6 amended** above.
+7. **Perf doc:** the p95 round over the limit is recorded as a miss, and a decisive five-build comparison was added.

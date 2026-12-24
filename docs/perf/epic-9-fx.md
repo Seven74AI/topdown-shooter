@@ -435,9 +435,9 @@ development-mode builds of both (`?city` and `window.__game` exist only there). 
 The cut-off run hit a 30-minute limit of the box in round 2; the extra run was added because of the 12:32 one, not in place of it.
 All eight 1× city `roofs` rounds together: 10.8 → 9.7 FPS (−10 %), p95 mean 114.6 → 127.1, worst 133.3 → 150.0.
 
-**The bar** (mean within 2 FPS, p95 at most one 16.7 ms step above master's spread): the FPS half holds in every row. The p95
-half holds in every row but one: in the 12:32 run at 1×, one round of the busiest city view had 150.0 against master's 116.7
-in all three, two steps. Over all eight rounds of that view it is one step above master's worst.
+**The bar** (mean within 2 FPS, p95 at most one 16.7 ms step above master's spread): the FPS half holds in every row. **The p95
+half is missed**: in the 12:32 run at 1×, one round of the busiest city view had 150.0 against master's 116.7
+in all three, two steps. (Pooled over all eight rounds of that view it is one step above master's worst; the miss stands.)
 
 **What costs it** (one page, city `roofs`, variants switched every 3 s and compared in pairs, 16 pairs, mean ± standard error):
 
