@@ -4,6 +4,7 @@
  * than the code (a rollback) or of a foreign shape is refused (never thrown into a room). A test fails when
  * `SAVE_SCHEMA_VERSION` grows without its step, or when the saved shape changes without a version bump.
  */
+import { MAX_BODIES } from "../bodies/bodies";
 import { ZOMBIE_TYPES, zombieTypeIndex } from "../zombies/zombieTypes";
 import { TWIST_WAVES } from "../twists/twistState";
 import { PER_TYPE_COUNTS, SAVE_SCHEMA_VERSION, type RunSave } from "./runSave";
@@ -38,6 +39,8 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
   // Story 15.1: version 6 adds the run's cast; an older run goes on with the two it already had, the Screamer and the Riot zombie.
   // A save without a world stays without one: a resume refuses it.
   5: (s) => (isObj(s.world) ? { ...s, world: { ...s.world, cast: { drawn: true, types: [zombieTypeIndex("screamer"), -1, zombieTypeIndex("riot"), -1], coming: 0 } } } : s),
+  // Story 15.2: version 7 adds the still bodies; an older run gets one at every place (the restore drops the bits past the last place).
+  6: (s) => (isObj(s.world) ? { ...s, world: { ...s.world, bodies: { mask: (1 << MAX_BODIES) - 1 } } } : s),
 };
 
 export type MigrateResult = { ok: true; save: RunSave; from: number } | { ok: false; reason: "not_a_save" | "newer" | "no_migration" | "broken"; version: number | null };

@@ -1,6 +1,7 @@
 import { snapshotObjective } from "../objectives/objectiveState";
 import { snapshotTwists } from "../twists/twistState";
 import { snapshotCast } from "../waves/cast";
+import { snapshotBodies } from "../bodies/bodies";
 import { snapshotLoot } from "../loot/lootBag";
 import { snapshotSpecial } from "../events/eventState";
 import type { World } from "./world";
@@ -287,6 +288,7 @@ export function snapshotWorld(world: World) {
     special: snapshotSpecial(world.special), // Story 6.8
     twists: snapshotTwists(world.twists), // Story 14.1
     cast: snapshotCast(world.cast), // Story 15.1
+    ...snapshotBodies(world.bodies), // Story 15.2
     objective: snapshotObjective(world.objective), // Story 14.5
     loot: snapshotLoot(world.loot), // Story 7.12 (AC 12): plan, kill count, bag
   };

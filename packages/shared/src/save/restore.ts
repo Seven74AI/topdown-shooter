@@ -21,6 +21,7 @@ import { VOTE_NONE } from "../run/runStateMachine";
 import { clonePlain, hydrate, type Plain } from "./plain";
 import { SHOT_FIELDS, saveDigest, type RunSave, type SavedSeat } from "./runSave";
 import { MAX_PIERCE } from "../combat/projectilePool";
+import { ensureBodies } from "../bodies/bodies";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 
 export interface RestoreOptions {
@@ -181,6 +182,8 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
   hydrate(world.special, sw.special);
   hydrate(world.twists, sw.twists); // Story 14.1
   hydrate(world.cast, sw.cast); // Story 15.1
+  ensureBodies(world); // Story 15.2: the places again, then which of them are empty
+  world.bodies.mask &= sw.bodies.mask;
   hydrate(world.objective, sw.objective); // Story 14.5: and its solid boxes (derived), at the saved rebuild count
   applyObjectiveSolids(world);
   world.obstacles.version = sw.obstaclesVersion;

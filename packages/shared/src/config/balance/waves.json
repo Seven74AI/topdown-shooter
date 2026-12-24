@@ -58,6 +58,7 @@
       "riot": { "arrivePct": 3, "pct": 4 }
     }
   },
+  "bodies": { "count": 12, "apartM": 5, "clearM": 1, "spawnClearM": 2, "refillBeyondViewM": 2 },
   "difficulty": [
     { "sizeMult": 1, "extraTwists": 0, "suppliesMult": 1 },
     { "sizeMult": 1.25, "extraTwists": 1, "suppliesMult": 1.5 },

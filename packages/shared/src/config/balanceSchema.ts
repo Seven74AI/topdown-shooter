@@ -554,6 +554,20 @@ export const wavesSchema = z
       .refine((c) => new Set([...c.arrive, c.surpriseWave]).size === 4, "cast: two zombies can't arrive in one wave (arrive, surpriseWave)")
       .refine((c) => Math.max(...c.arrive, c.surpriseWave) <= c.lastWave, "cast.lastWave must not come before an arrival"),
     /**
+     * Story 15.2: the still bodies in the streets of every run (`bodies/`): how many (at most 16, the mask's bits), how far
+     * apart, how far from walls, cars, fires (`clearM`: a lying body fits whichever way it points) and spawn points, and how
+     * far past the edge of every player's view a place must be to get a body again at a build start.
+     */
+    bodies: z
+      .object({
+        count: z.number().int().min(0).max(16),
+        apartM: z.number().positive(),
+        clearM: z.number().min(0),
+        spawnClearM: z.number().min(0),
+        refillBeyondViewM: z.number().min(0),
+      })
+      .strict(),
+    /**
      * Story 14.2: Normal, Hard, Nightmare (`meta/difficulty.ts`): the wave size's multiplier, twists on top of
      * `twists.perRun`, and the run's Supplies multiplier.
      */

@@ -910,6 +910,8 @@ export {
 // (its zod schemas are module-level calls Rollup can't drop, so through this index they would land in the game's chunk).
 export { BOUNTY_NONE_WIRE, TWIST_KINDS, twistKindOf, twistOfWave, type TwistKind, type TwistState } from "./twists/twistState";
 export { drawTwists, refreshTwist, waveTwist } from "./twists/twists";
+export { BODY_LOOKS, MAX_BODIES, createBodyState, ensureBodies, fullMask, hasBody, placeAt, refillBodies, setBody, type BodyState } from "./bodies/bodies"; // Story 15.2
+export { bodySpots, placeBodies } from "./bodies/placement";
 export { CAST_SLOTS, castAlive, castCount, castTypeArriving, createCastState, drawCast, inCast, isCastType, parseDevCast, refreshCast, type CastState } from "./waves/cast";
 // Story 14.5: the side objective
 export { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE, type ObjectiveDropState, type ObjectiveKind, type ObjectiveState } from "./objectives/objectiveState";
