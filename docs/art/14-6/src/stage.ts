@@ -59,7 +59,7 @@ export function today(g: G, a: number, balance: unknown): void {
 }
 /** The looks' frame (m): the shadow and the light cone fit. */
 export const FRAME = 2.6;
-export function bake(t: Take | null, s: State, RM: number): { base: HTMLCanvasElement; glow: HTMLCanvasElement } {
+export function bake(t: Take | null, s: State, RM: number, wear = s.hurt ? 0.16 : 0): { base: HTMLCanvasElement; glow: HTMLCanvasElement } {
   const mk = (): [HTMLCanvasElement, G] => {
     const c = canvas(Math.ceil(FRAME * RM), Math.ceil(FRAME * RM));
     const g = ctx(c);
@@ -77,7 +77,7 @@ export function bake(t: Take | null, s: State, RM: number): { base: HTMLCanvasEl
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = "source-atop";
-  g.fillStyle = `rgba(14,18,30,${NIGHT_DARKEN * 0.8 + (s.hurt ? 0.16 : 0)})`; // and the wear tint every damaged building gets
+  g.fillStyle = `rgba(14,18,30,${NIGHT_DARKEN * 0.8 + wear})`; // and the wear tint every damaged building gets
   g.fillRect(0, 0, b.width, b.height);
   g.restore();
   const [l, lg] = mk();
