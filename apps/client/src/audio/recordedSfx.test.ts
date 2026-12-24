@@ -113,6 +113,9 @@ describe("recorded cues", () => {
       "zombie_attack_walker", "zombie_attack_runner", "zombie_attack_crawler", "zombie_spit_hit",
       "zombie_fall_walker", "zombie_fall_runner", "zombie_fall_crawler", "zombie_fall_spitter", "zombie_fall_brute",
       "zombie_gore_land", "zombie_gore_axe", "zombie_gore_saw",
+      // Epic 14
+      "zombie_screamer_scream", "zombie_shield_hit", "zombie_riot_shove", "zombie_riot_shove_hit", "event_bounty_paid", "event_twist_announced",
+      "turret_smart_target", "objective_done_generator", "objective_done_truck", "objective_done_radio",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
@@ -304,6 +307,71 @@ describe("recorded cues", () => {
     voiceStats.played = voiceStats.skipped = 0;
     for (let i = 0; i < 4; i++) playRecorded(f.ctx, bus, "zombie_attack_walker", 0, 0.9 - i * 0.2);
     expect(voiceStats).toMatchObject({ played: 3, skipped: 1 }); // the 4th, farthest bite is skipped
+  });
+});
+
+describe("Epic 14: the picked cues", () => {
+  it("the scream, the shield and the shove in the sound of the zombie's look", async () => {
+    const f = fakeContext();
+    await loadAll();
+    const want = { zombie_screamer_scream: ["z_scream_mourner", "z_scream_steward"], zombie_shield_hit: ["z_shield_police", "z_shield_door"], zombie_riot_shove: ["z_shove_police", "z_shove_door"], zombie_riot_shove_hit: ["z_shove_police", "z_shove_door"] };
+    for (const [cue, ids] of Object.entries(want)) {
+      for (const look of [0, 1]) {
+        const since = f.nodes.length;
+        f.ctx.currentTime += 5;
+        playRecorded(f.ctx, bus, cue, 0, 1, 0, 0, look);
+        expect(sourcesOf(f.nodes, since).map((n) => n.buffer?.id), cue).toEqual([ids[look]]);
+      }
+    }
+  });
+
+  it("steady fire on a shield, 10 a second: every hit sounds, never the same take twice running, easing down; a Shotgun's pellets are one", async () => {
+    const f = fakeContext();
+    await loadAll([], { z_shield_police: 1.6 });
+    const takes: number[] = [];
+    const levels: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      f.ctx.currentTime += 0.1;
+      const since = f.nodes.length;
+      playRecorded(f.ctx, bus, "zombie_shield_hit");
+      const [n] = sourcesOf(f.nodes, since) as Node[];
+      takes.push(Math.round((n?.offset as number) / 0.4));
+      levels.push(((n?.to[0] as Node).gain as { value: number }).value);
+      expect((n?.stopAt as number) - (n?.startAt as number)).toBeLessThan(0.4); // one take, not the next one too
+      expect(activeVoices("shield", f.ctx.currentTime)).toBeLessThanOrEqual(VOICE_LIMITS.shield);
+    }
+    expect(voiceStats).toMatchObject({ played: 40, skipped: 0 });
+    for (let i = 1; i < takes.length; i++) expect(takes[i]).not.toBe(takes[i - 1]);
+    expect(new Set(takes)).toEqual(new Set([0, 1, 2, 3]));
+    const mean = (a: number[]): number => a.reduce((s, v) => s + v, 0) / a.length;
+    expect(mean(levels.slice(10)) / (CUES.zombie_shield_hit?.gain ?? 1)).toBeLessThan(mean(levels.slice(0, 2)));
+    f.ctx.currentTime += 1;
+    const played = voiceStats.played;
+    for (let i = 0; i < 6; i++) playRecorded(f.ctx, bus, "zombie_shield_hit");
+    expect(voiceStats.played - played).toBe(1);
+  });
+
+  it("the shove: the grunt alone in the windup, then the slam `durS` after the blow is let go", async () => {
+    const f = fakeContext();
+    await loadAll([], { z_shove_police: 1.745 });
+    playRecorded(f.ctx, bus, "zombie_riot_shove");
+    const [grunt] = sourcesOf(f.nodes, 0) as Node[];
+    expect(grunt?.offset).toBe(0);
+    expect((grunt?.stopAt as number) - (grunt?.startAt as number)).toBeLessThan(0.45);
+    f.ctx.currentTime += 0.5;
+    const since = f.nodes.length;
+    playRecorded(f.ctx, bus, "zombie_riot_shove_hit", 0, 1, 0.06);
+    const [slam] = sourcesOf(f.nodes, since) as Node[];
+    expect((slam?.startAt as number) + 0.41 - (slam?.offset as number)).toBeCloseTo(f.ctx.currentTime + 0.06, 6);
+  });
+
+  it("Smart turrets: 2 at once; the bounty and the bell play once each at a time", async () => {
+    const f = fakeContext();
+    await loadAll();
+    for (let i = 0; i < 5; i++) playRecorded(f.ctx, bus, "turret_smart_target", 0, 1);
+    expect(activeVoices("smart", f.ctx.currentTime)).toBe(2);
+    for (let i = 0; i < 3; i++) for (const cue of ["event_bounty_paid", "event_twist_announced"]) playRecorded(f.ctx, bus, cue);
+    expect(activeVoices("event", f.ctx.currentTime)).toBe(2);
   });
 });
 

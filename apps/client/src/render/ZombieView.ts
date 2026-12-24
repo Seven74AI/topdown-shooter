@@ -18,6 +18,7 @@ import { CharacterFxView } from "./CharacterFxView";
 import { fxLow } from "./fx/fxQuality";
 import { HT, litCorners } from "./gunFx";
 import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, isScreamState, isSwellState, isWindupState, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
+import { shoveGruntSound, shoveHitSound } from "../audio/epic14Sounds";
 import { playSfxAt, type SfxName } from "../audio/placeholderSfx";
 import { CRAWLER_GROAN, GroanCues, WALKER_GROAN, groanHeard } from "./groanCue";
 import { ShriekCues } from "./shriekCue";
@@ -497,8 +498,9 @@ export class ZombieView {
         const pan = this.cues.check(id, gen, drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
         if (!Number.isNaN(pan)) playSfxAt(cue, drawX, drawY); // Story 9.10: positional (volume + pan from my survivor)
       }
+      // (a Screamer makes no sound before its scream: designer 2026-12-24)
       // Story 9.10: walkers and crawlers groan now and then (positional, voice-limited); hidden ones within 12 m too (S2 a)
-      if ((type === "walker" || type === "crawler" || type === "screamer") && groanHeard(vis, drawX, drawY) && this.groans.check(id, gen, now / 1000, type === "crawler" ? CRAWLER_GROAN : WALKER_GROAN)) {
+      if ((type === "walker" || type === "crawler") && groanHeard(vis, drawX, drawY) && this.groans.check(id, gen, now / 1000, type === "crawler" ? CRAWLER_GROAN : WALKER_GROAN)) {
         playSfxAt(type === "crawler" ? "zombie_crawler" : "zombie_walker_groan", drawX, drawY);
       }
       // Story 5.6: the windup telegraph — the rearing-back frame, pulsing, and the gurgle once per windup.
@@ -512,7 +514,7 @@ export class ZombieView {
           img.setFrame(BRUTE_WINDUP_FRAMES[(this.look[id] as number) % BRUTE_WINDUP_FRAMES.length] as string);
           // Story 9.10: the wind-up growl fills the windup (balance `windupS`); the hit sounds when it leaves WINDUP
           playSfxAt("zombie_brute_windup", drawX, drawY, 0, this.balance.zombies.types.brute?.windupS ?? 0);
-        } else if (type === "riot") playSfxAt("zombie_brute_windup", drawX, drawY, 0, this.balance.zombies.types.riot?.windupS ?? 0); // Story 14.4: the Brute's sounds until his own are picked
+        } else if (type === "riot") shoveGruntSound(drawX, drawY, this.variant[id] as number); // Epic 14 (RS-A)
         else if (type === "spitter") {
           img.setFrame(SPITTER_WINDUP_FRAMES[(id * 7 + gen) % SPITTER_WINDUP_FRAMES.length] as string);
           const pan = this.gurgles.windupStarted(drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
@@ -520,7 +522,8 @@ export class ZombieView {
         }
       } else if (!winding && since !== 0) {
         this.windupSince[id] = 0;
-        if (type === "brute" || type === "riot") playSfxAt("zombie_brute_hit", drawX, drawY); // Story 9.10: the hammer blow as it leaves WINDUP
+        if (type === "brute") playSfxAt("zombie_brute_hit", drawX, drawY); // Story 9.10: the hammer blow as it leaves WINDUP
+        else if (type === "riot") shoveHitSound(drawX, drawY, this.variant[id] as number); // Epic 14 (RS-A)
         if (!isLoopType(type)) img.setFrame(this.baseFrame(type, id)); // Stories 14.3 / 14.4: `poseStep` draws theirs
         // Story 9.4 (AT-B): the Brute's blow, the tick its state leaves WINDUP (the swing lands or misses); review H1
         // (AT-P): a Spitter's `spitter.spat` came this frame, before this update ended its windup
@@ -743,6 +746,8 @@ export class ZombieView {
   blocked(id: number): void {
     if (ZOMBIE_TYPES[this.typeIx[id] as number] === "riot" && this.images[id]?.visible) this.poses.blocked(id, this.scene.time.now / 1000);
   }
+  /** Epic 14 (sounds): which of its two looks the Screamer or Riot zombie in slot `id` has, drawn or not. */
+  readonly newLook = (world: Readonly<World>, id: number): number => variantIndexOf("screamer", id, world.zombies.generation[id] as number, 0);
   /** Where the zombie in slot `id` points this frame (rad). */
   readonly drawnAngle = (id: number): number => this.lastAngle[id] as number;
 

@@ -202,7 +202,7 @@ export class FxView {
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         this.mateMelee.hitBy(e.sourceId, e.weapon);
         break;
-      case "zombie.shot_blocked": // Story 14.4 (no sound yet): he ducks behind the shield and it sparks; never the hit flash
+      case "zombie.shot_blocked": // Story 14.4 (its sound: `epic14EventSound`): he ducks behind the shield and it sparks; never the hit flash
         if ((e.ageS ?? 0) > STALE_SOUND_S) break;
         this.zombies.blocked(e.zombieId);
         this.shieldHit?.(e.zombieId, e.dirX, e.dirY);

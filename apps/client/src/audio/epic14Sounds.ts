@@ -1,0 +1,55 @@
+import type { SimEvent, World } from "@topdown/shared";
+import { PLAN } from "../render/newZombiePlan";
+import { playSfx, playSfxAt } from "./placeholderSfx";
+
+/**
+ * Epic 14 (designer picks 2026-12-24, docs/audio/audio-decisions.md): the one-shot sounds of the Screamer, the Riot zombie, the
+ * bounty, the wave twist and the Smart turret. The events are the same in solo and online, so each plays once. The side objective's
+ * sounds are in `objectiveWork.ts`.
+ *
+ * `look`: 0 / 1 = the Screamer's mourner / steward, the Riot zombie's police shield / car door.
+ */
+
+/** A sound older than this (s: a tab that slept) is skipped. */
+const LATE_S = 1;
+
+/** Which of its two looks the Screamer or Riot zombie in slot `id` has (`ZombieView.newLook`). */
+export type LookOf = (world: Readonly<World>, id: number) => number;
+
+/** Every event of the frame, once. Nothing sounds for `screamer.warned`: the warning is to be seen, not heard (designer). */
+export function epic14EventSound(e: SimEvent, world: Readonly<World>, localId: string, lookOf: LookOf): void {
+  switch (e.type) {
+    case "screamer.screamed":
+      if ((e.ageS ?? 0) <= LATE_S) playSfxAt("zombie_screamer_scream", e.x, e.y, 0, 0, 0, lookOf(world, e.zombieId));
+      break;
+    case "zombie.shot_blocked":
+      if ((e.ageS ?? 0) <= LATE_S) playSfxAt("zombie_shield_hit", e.x, e.y, 0, 0, 0, lookOf(world, e.zombieId));
+      break;
+    case "money.earned": // everybody is paid and gets their own event: heard once, wherever the Brute fell
+      if (e.reason === "bounty" && e.playerId === localId) playSfx("event_bounty_paid");
+      break;
+    case "turret.fired":
+      // Story 14.6 (its rules land separately): `newTarget` marks a Smart turret's first shot at a new target
+      if ("newTarget" in e && e.newTarget === true) smartTurretTargetSound(e.x, e.y);
+      break;
+  }
+}
+
+/** A Smart turret at (x, y) chose a new target. (x, y) is NaN online when its building is gone. */
+export function smartTurretTargetSound(x: number, y: number): void {
+  if (Number.isFinite(x) && Number.isFinite(y)) playSfxAt("turret_smart_target", x, y);
+}
+
+/** The Riot zombie pulls his shield in: the grunt. */
+export function shoveGruntSound(x: number, y: number, look: number): void {
+  playSfxAt("zombie_riot_shove", x, y, 0, PLAN.riot.shove.windupS, 0, look);
+}
+/** The windup is over: the shield slams when its picture is fully out (`hitS`). Killed before that, he never gets here. */
+export function shoveHitSound(x: number, y: number, look: number): void {
+  playSfxAt("zombie_riot_shove_hit", x, y, 0, PLAN.riot.shove.hitS - PLAN.riot.shove.windupS, 0, look);
+}
+
+/** The next wave's twist is announced (with its banner, once per twist). */
+export function twistSound(): void {
+  playSfx("event_twist_announced");
+}

@@ -2,6 +2,7 @@
 """Story 9.8 (R1): builds the game's sound clips from the picked CC0 Freesound recordings (offline tool, not run in CI).
 
     python3 tools/audio/clips.py [cache_dir] [only_ids_comma_separated]
+    python3 tools/audio/clips.py --epic14      (only copies the Epic 14 clips, offline)
 
 For each clip below: downloads the Freesound HQ preview (cached), cuts it exactly as the R1 proposal page did (so the game
 plays what the designer picked), re-encodes it as MP3 mono 44.1 kHz (one format Safari decodes), and writes
@@ -127,6 +128,30 @@ MUSIC = {
     "m_anvil": "anvil", "m_oil_drum": "oil_drum", "m_drum_big": "drum_big", "m_hit_dark": "hit_dark",
 }
 
+# Epic 14 (designer 2026-12-24): the picked sounds, copied as the proposal page plays them (docs/audio/proposals/epic-14/,
+# made by its src/make.py): game id -> (page clip, kbps, the Freesound ids it is mixed from, the main one first).
+E14_DIR = os.path.join(ROOT, "docs/audio/proposals/epic-14")
+E14 = {
+    "z_scream_mourner": ("SS-A-mourner", 96, (844112,)),
+    "z_scream_steward": ("SS-A-steward", 96, (221546, 411441)),
+    "z_shield_police": ("RB-B-police", 96, (525105, 525101, 525104, 792354, 340539, 30932)),
+    "z_shield_door": ("RB-B-door", 96, (340539, 340492, 320353, 30932)),
+    "z_shove_police": ("RS-A-police", 80, (795467, 339363, 792354)),
+    "z_shove_door": ("RS-A-door", 80, (795467, 778421, 340492)),
+    "o_gen_hum": ("OG-A-hum", 80, (125168,)),
+    "o_gen_coil": ("OG-A-clunk", 80, (384701,)),
+    "o_truck_rustle": ("OT-rustle", 80, (637760,)),
+    **{f"o_truck_tarp{i}": (f"OT-tarp{i}", 80, (637762,)) for i in (1, 2, 3, 4)},
+    **{f"o_truck_crate{i}": (f"OT-crate{i}", 80, (339363, 240329)) for i in (1, 2, 3)},
+    "o_radio_static": ("OR-A-static", 80, (836185,)),
+    "o_done_generator": ("OD-A-generator", 80, (262510, 384701, 125168)),
+    "o_done_truck": ("OD-A-truck", 80, (811949, 240329)),
+    "o_done_radio": ("OD-A-radio", 80, (701326, 47646)),
+    "e_bounty": ("BK-B", 80, (485776, 558991)),
+    "e_twist_bell": ("TW-A", 96, (219047, 271945)),
+    "t_smart_target": ("ST-A", 96, (740238, 740253)),
+}
+
 def get(url, path):
     if not os.path.exists(path):
         req = urllib.request.Request(url, headers={"User-Agent": "clip-tool"})
@@ -204,8 +229,23 @@ def main():
         total += len(data)
         credits[gid] = {"freesoundId": c["id"], "name": c["name"], "author": c["author"], "license": "CC0 1.0", "url": c["url"], "seconds": c["dur"], "kbps": 80 if slot == "drone_rust" else 64, "bytes": len(data)}
         print(f"{gid:14s} {c['id']:>7} {len(data)/1024:6.0f} KB  {c['name'][:60]}")
+    credits.update(copy_e14())
+    total += sum(credits[g]["bytes"] for g in E14)
     json.dump(credits, open(os.path.join(OUT, "clips.json"), "w"), indent=1)
     print(f"total {total/1024:.0f} KB in {len(credits)} clips")
+
+def copy_e14():
+    """Copies the Epic 14 clips byte for byte; their credits: the main recording, and `mixedWith` for the others."""
+    man, made = json.load(open(os.path.join(E14_DIR, "sources/manifest.json"))), json.load(open(os.path.join(E14_DIR, "clips/clips.json")))
+    out = {}
+    for gid, (page, kbps, ids) in E14.items():
+        data = open(os.path.join(E14_DIR, f"clips/{page}.mp3"), "rb").read()
+        open(os.path.join(OUT, f"{gid}.mp3"), "wb").write(data)
+        c = [{"freesoundId": i, **{k: man[str(i)][k] for k in ("name", "author", "license", "url")}} for i in ids]
+        out[gid] = {**c[0], "seconds": round(made[page]["dur"], 2), "kbps": kbps, "bytes": len(data)}
+        if len(c) > 1:
+            out[gid]["mixedWith"] = c[1:]
+    return out
 
 # Story 9.10b review M1: where each timed clip's impact is (the loudest 10 ms, decoded from the shipped file), so a cue can
 # skip the clip's pre-roll and land the impact on its moment. Written to apps/client/src/audio/clipImpacts.ts.
@@ -239,6 +279,9 @@ def preview_url(sid):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--impacts":
         write_impacts()
+    elif len(sys.argv) > 1 and sys.argv[1] == "--epic14":  # only the Epic 14 clips and their credits (no network)
+        path = os.path.join(OUT, "clips.json")
+        json.dump({**json.load(open(path)), **copy_e14()}, open(path, "w"), indent=1)
     else:
         main()
         write_impacts()
