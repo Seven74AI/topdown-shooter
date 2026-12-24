@@ -96,9 +96,11 @@ After: 70 of 70 god-mode runs end (seeds 1 to 35, 2 and 4 bots), at most 793 blo
 
 How much harder the waves get, and the re-pinned digest: see `14-3-screamer.md`.
 
-- Slow project: 1,024 of 1,026 passed on the merged tree. The two failures were fixed after it and their files pass: `feedbackArtDomLayout` (the objective art had no names on the feedback page) and `objectiveRunSim` (truck, next line).
-- `objectiveRunSim.test.ts`, truck: seed 7 → 112. The bots play run 7 differently now and miss the end of the 30 s hold by 4 s. Over 120 god-mode runs (2 bots) all objectives together finish as often as before (72 of 81, before 68 of 82), but the truck finished 3 of 9 times, before 6 of 11: too few to call, worth watching.
-- Unit project: 6,413 passed, 62 skipped; `release:check`, typecheck and lint pass.
+- Final tree (Stories 14.5 and 14.6 merged): slow project 1,027 of 1,028 passed; the one failure (`smartTurretRunSim`, next line but one) was only its seed and passes now. No game code changed after that run. `eventsRunSim` seed 6 and `eventRunSim` seed 2, which stalled, pass.
+- `gate:fast` green: unit 6,471 passed, 62 skipped; typecheck, lint, `release:check`.
+- Seeds moved, assertions unchanged, because the bots play those runs differently now: `smartTurretRunSim` 4 → 9 (a Smart turret chose a warning Screamer 48 times over seeds 1 to 16, 44 before).
+- Re-pinned: `turretGolden` (one blocked bullet became a hit: the 0.42 m body; at 0.35 m the old numbers come back); `carCorner` digest (only `balance.version`).
+- Whole god-mode runs, 2 bots, 120 seeds, before Story 14.6: side objectives finish as often as before (72 of 81, before 68 of 82), but the truck (30 s hold) 3 of 9 times, before 6 of 11: too few to call, worth watching.
 - Every guard of this round was removed once to see its test fail (`shieldShove`, `screamer`, `hordeEncoder`, `hordeBuffer`, `carAlarm`: the shield while lured by a car alarm had no test either).
 
 ## Senior Developer Review (AI), 2026-12-24
@@ -116,3 +118,15 @@ Independent review of `85e3d051..452fd9c0`: 2 high, 6 low.
 | L5 Four guards without a test | Tests added | `shieldShove.test.ts`, `screamer.test.ts`, `carAlarm.test.ts` |
 | L6 The phone's shield direction up to 6.3° off | Fixed: sent exactly, one byte per tick at most for each Riot zombie | `hordeEncoder.test.ts` |
 | Radius 0.42 m (art) | Set. The wide paths were made for bodies of 0.5 m or more: 3 of 240 Riot zombies leaned on a barricade for ever. Fixed for bodies under 0.5 m only, so Brutes and Bloaters are unchanged | `wideBody.fuzz.test.ts` |
+
+### Re-review, 2026-12-24 (of `6f3623b1`, `69e708b3`, `c27b17bb`)
+
+| Finding | What was done | Test |
+| --- | --- | --- |
+| M1 A bot strafes for ever 6 to 9 m from a held shield | Fixed: rule 2c gives way to the way round | `botPolicy.test.ts` |
+| M2 The bot steers at a point behind a wall's end | Fixed: it looks ahead only as far as it can walk straight | `botPolicy.test.ts` |
+| (found with M1) Turned round by a wall while circling, the bot turned back at once, for ever | Fixed: it keeps that side for 2 s (`flankKeepS`) | `botPolicy.test.ts` |
+| L2 `pushStuck = true` after the squeeze fix | Removed. No test tells the two apart: 601 squeezed crowds came out the same | - |
+| L1 A zombie can be held at a closed wall corner while a player stands still almost on top of it | Written down: it is free 3 ticks after they leave | - |
+
+Bots only, still open: of 120 random Downtown spots (an immortal bot, an immortal teammate standing still, the last one or two Riot zombies at the teammate) 14 were not cleared in 2 minutes; 21 before `flankKeepS`. Looked at five: the Riot zombie's back is to a wall and the still teammate keeps it turned, or a wall stands between it and the bot closer than 6 m. Three small fixes for that were measured; none helped, one made it 30. No whole run stalls: 48 of 48 god-mode runs end (1, 2 and 4 bots, seeds 1 to 16).
