@@ -311,3 +311,15 @@ development_status:
   14-4-riot-zombie: backlog
   14-5-side-objectives: backlog
   epic-14-retrospective: optional
+
+  # Epic 15: The cast (designer 2026-12-24, N1-N8 "Ok and ok"); starts after 14.1-14.4 are on master
+  epic-15: backlog
+  15-1-the-cast: backlog
+  15-2-sleeper: backlog
+  15-3-looter: backlog
+  15-4-stalker: backlog
+  15-5-firefighter: backlog
+  15-6-lineman: backlog
+  15-7-grabber: backlog
+  15-8-the-chained: backlog
+  epic-15-retrospective: optional
