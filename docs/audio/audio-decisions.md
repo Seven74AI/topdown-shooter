@@ -94,4 +94,5 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   `docs/audio/proposals/music-final.html`.
 - **Sounds of the seven new zombies (Epic 15)** (2026-12-24): proposal page with two takes for 21 moments, `docs/audio/new-zombies/`.
   **Picked the same day:** SL2-B, LO1-B, LO2-B, LO3-A + LO3-B (alternate), ST1-A, ST2-A, ST3-A, FF1-B, FF2-B, LM1-A, LM2-B, LM3-B, GR1-B, GR2-A,
-  GR3-B, CH3-B, CH4-A, CH5-A. **None worked for SL1 (hand twitch), CH1 (line tight), CH2 (line hits you):** round 2, takes C to F. The Screamer and the Riot zombie are not in it (Epic 14 session).
+  GR3-B, CH3-B, CH4-A, CH5-A. Round 2 for the three where A and B failed: **SL1-E** (throat rattle), **CH1-F**
+  (rising creak), **CH2-D** (chain slam, for the rope and the dog version). All 21 settled. The Screamer and the Riot zombie are not in it (Epic 14 session).

@@ -73,9 +73,9 @@ Z = [
    ("A", "A big dog, low and close", [L(372531, 0, 1.6, .7, 0, 0, 150)]),
    ("B", "A rougher, uneven growl", [L(372536, .9, 1.7, .6)])])])]
 
-# The designer's picks (2026-12-24). A moment without one goes back on the page with the REDO takes only.
-PICKS = dict(SL1="", SL2="B", LO1="B", LO2="B", LO3="AB", ST1="A", ST2="A", ST3="A", FF1="B", FF2="B", LM1="A", LM2="B", LM3="B",
-  GR1="B", GR2="A", GR3="B", CH1="", CH2="", CH3="B", CH4="A", CH5="A")
+# The designer's picks (2026-12-24). All 21 are settled; round 2 (REDO) settled SL1, CH1 and CH2.
+PICKS = dict(SL1="E", SL2="B", LO1="B", LO2="B", LO3="AB", ST1="A", ST2="A", ST3="A", FF1="B", FF2="B", LM1="A", LM2="B", LM3="B",
+  GR1="B", GR2="A", GR3="B", CH1="F", CH2="D", CH3="B", CH4="A", CH5="A")
 # Round 2: other ideas, not variations of the rejected A and B.
 REDO = dict(
   SL1=[("C", "Fingernails scraping the road", [L(844109, .45, .35, .9, 0, 0, 200, 7000), L(844109, 2.0, .4, .85, -3, .42, 200, 7000)]),
