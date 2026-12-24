@@ -8,7 +8,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url)).replace(/\/$/,
 const pw = createRequire(ROOT + "/package.json")("playwright");
 const OUT = process.argv[2] ?? ".";
 const what = process.argv[3] ?? "all";
-const ALL = ["GN-A", "GN-B", "AT-A", "AT-B", "RD-A", "RD-B"];
+const ALL = ["GN-A", "GN-B", "AT-A", "AT-B", "RD-A", "RD-B", "GN-C", "GN-D", "GN-E"];
 const ids = process.argv[4] ? process.argv[4].split(",") : ALL;
 const s = await createServer({ root: ROOT + "/apps/client", configFile: ROOT + "/apps/client/vite.config.ts", logLevel: "silent", server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, fs: { allow: [ROOT] } } });
 await s.listen();
@@ -31,7 +31,7 @@ if (what !== "game")
   for (const id of ids) {
     const i = ALL.indexOf(id);
     const url: string = await p.evaluate(`(()=>{
-      const t=window.__T.TAKES[${i}],px=150,crop=[[4.6,3.6],[4.4,2.9],[7.6,3.5],[7.8,3.5],[4.4,4.9],[4.0,4.0]][${i}],off=[[0.1,0],[0.35,0],[0,0],[0,0],[0.1,0.75],[0,0]][${i}];
+      const t=window.__T.TAKES[${i}],px=150,crop=[[4.6,3.6],[4.4,2.9],[7.6,3.5],[7.8,3.5],[4.4,4.9],[4.0,4.0],[7.6,4.4],[5.4,3.6],[4.9,4.0]][${i}],off=[[0.1,0],[0.35,0],[0,0],[0,0],[0.1,0.75],[0,0],[0,0],[0,0.1],[0,0]][${i}];
       const n=640,k=n/crop[0],h=Math.round(crop[1]*k),stack=crop[0]>6;const W=stack?1100:n*3,k2=stack?1100/crop[0]:k,cw=stack?1100:n,ch=Math.round(crop[1]*k2);
       const c=document.createElement("canvas");c.width=stack?W:n*3;c.height=stack?ch*3:ch;const g=c.getContext("2d");g.imageSmoothingQuality="high";g.fillStyle="#3a3d41";g.fillRect(0,0,c.width,c.height);
       for(let s=0;s<3;s++){const m=window.__bake(${i},s,px),w=t.w*k2,hh=t.h*k2;g.save();g.beginPath();g.rect(stack?0:s*cw,stack?s*ch:0,cw,ch);g.clip();g.translate((stack?0:s*cw)+cw/2-off[0]*k2,(stack?s*ch:0)+ch/2-off[1]*k2);
@@ -54,7 +54,7 @@ if (what !== "close") {
   await p.evaluate(`(()=>{const g=window.__game.scene.getScene("Game"),w=g.host.world,z=w.zombies;w.waves.paused=true;const q=[...w.players.values()][0];window.__game.scene.getScenes(true).forEach(s=>{if(s!==g)s.scene.setVisible(false)});document.querySelectorAll("body *").forEach(e=>{if(e.tagName!=="CANVAS"&&!e.querySelector("canvas"))e.style.visibility="hidden"});
     window.__C={x:21,y:15.4};window.__me=[0.9,1.85];const ids=Array.from(z.aliveIds).slice(0,z.aliveCount);window.__spots=[[3.7,2.9],[4.5,1.4],[3.5,-2.9],[1.6,3.7],[-3.3,-2.9],[-2.0,3.3],[4.8,-1.4]];
     const C=window.__C;window.__hold=setInterval(()=>{q.x=q.prevX=C.x+window.__me[0];q.y=q.prevY=C.y+window.__me[1];ids.forEach((id,i)=>{const s=window.__spots[i]||[60,60];z.x[id]=z.prevX[id]=C.x+s[0];z.y[id]=z.prevY[id]=C.y+s[1];});},4);})()`);
-  await p.waitForTimeout(1500);
+  await p.waitForTimeout(7000); // the characters' relit frames land a few seconds in: without them the first still shows plain drawings
   for (const id of ids) {
     const i = ALL.indexOf(id);
     const shots: string[] = [];

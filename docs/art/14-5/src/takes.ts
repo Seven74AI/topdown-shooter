@@ -14,6 +14,7 @@
  *     4 mudguards (over the wheels)              5 canopy: grille, doors, exhaust (sits on the frame)
  *     6 mast: folded, a tube lying along the roof / raised, seen end-on in its socket       7 lamp bar + 4 heads (top of the mast)
  *     8 beacon (on its own stalk at the canopy's edge). Held: mast up, two heads warming, beacon steady. Done: four heads blaze.
+ * GN-C, GN-D, GN-E · three more Generator looks (designer: "Maybe try new idea for GN"): `generators.ts`.
  * GN-B · open diesel set wired into the street cabinet. Idea: "the street's lamp circuit, hot-wired to an engine". 2.3 m skid.
  *     1 cables (lie on the ground, go UNDER the skid and INTO the cabinet)   2 skid rails, fuel tank   3 radiator, engine block, alternator
  *     4 rocker cover, exhaust pipe + silencer, air filter, control box (bolted on top of 3)   5 cabinet box, its busbars, its open door
@@ -34,26 +35,11 @@
  *     5 lid (hinged, leaning back)   6 tripod, sandbag on its foot   7 boom   8 elements (clamped on the boom).
  *     Idle: aerial folded along its boom. Held: spread, set lit amber. Done: four white lamps mark the landing square.
  */
-import { AMBER, LAMPW, all, at, bx, cable, el, halo, lamp, line, panel, poly, ringS, type Group, type Look, type Part, type Shape } from "./kit";
+import { AMBER, LAMPW, all, at, bx, cable, el, halo, lamp, line, outline, panel, poly, ringS, row, strokes, type Group, type Look, type Part, type Shape } from "./kit";
+import { GNC, GND, GNE } from "./generators";
 import { fbm, type G } from "../../../../apps/client/src/render/city/lootObjects";
 
 const TAU = Math.PI * 2;
-const row = (n: number, f: (i: number) => Shape): Shape => all(...Array.from({ length: n }, (_, i) => f(i)));
-const strokes = (w: number, ...s: readonly (readonly [number, number, number, number])[]): Shape => (g) => {
-  g.lineWidth = w;
-  g.beginPath();
-  for (const [a, b, c, d] of s) {
-    g.moveTo(a, b);
-    g.lineTo(c, d);
-  }
-  g.stroke();
-};
-const outline = (x: number, y: number, w: number, h: number, r: number, lw: number): Shape => (g) => {
-  g.lineWidth = lw;
-  g.beginPath();
-  g.roundRect(x - w / 2, y - h / 2, w, h, r);
-  g.stroke();
-};
 /** Tyre seen from above: tread blocks across it. */
 const tyre = (name: string, seed: number, list: readonly (readonly [number, number, number, number])[], box: Group["box"], z = 0.5): Group => ({
   name, box, seed, z, mud: 0.9,
@@ -673,7 +659,7 @@ const RDB: Look = {
   },
 };
 
-export const TAKES: readonly Look[] = [GNA, GNB, ATA, ATB, RDA, RDB];
+export const TAKES: readonly Look[] = [GNA, GNB, ATA, ATB, RDA, RDB, GNC, GND, GNE];
 
 // ─────────────────────────────── the hold area, the same for all three ───────────────────────────────
 /** PROPOSAL: a survivor's centre within 4 m of the prop's middle holds it (8 m across: ~⅓ of a phone's view, 0.3 m (AT-B) to 0.6 m (AT-A) past the trucks' bumpers). */
