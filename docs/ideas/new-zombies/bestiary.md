@@ -68,3 +68,5 @@ N1–N8 accepted by the designer 2026-12-24 ("Ok and ok"; **four per run**, not 
 same codes. In the game: Screamer SC-A mourner and SC-C steward, Riot zombie RZ-A riot police and RZ-C car door, all from `docs/art/14-3/`. From
 the drawings here (`docs/art/new-zombies/`), the singer (SC-A), the referee (SC-B) and the protester (RZ-C) may come later as extra looks; the
 officer (RZ-A) and the car door (RZ-B) are dropped. The Riot zombie turns **120° per second** (14.4), which replaces N7's 90°.
+
+**Sleeper, 2026-12-24:** the game has no lying bodies, so 15.2 adds 12 still ones to every run, and Sleepers are always one of them (designer: "Every run, ok"). Numbers in `15-2-sleeper.md`.

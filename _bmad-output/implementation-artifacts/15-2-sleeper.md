@@ -14,13 +14,13 @@ A Sleeper hides among dead bodies, and **the game has none**: a killed zombie fa
 
 ## Acceptance criteria
 
-From `epics.md` › Story 15.2; numbers marked (P) are proposed, see Open.
+From `epics.md` › Story 15.2; all numbers approved 2026-12-24.
 
-1. **Bodies.** 12 still bodies (P) lie in the streets from the start of the run, in the Sleeper's own drawings (SL-B, SL-C). They do nothing: no collision, no blocked shots or buildings, no count anywhere.
-2. **Sleepers.** In a wave with Sleepers, 4 of those bodies (1 or 2 players), 5 (3 players) or 6 (4 players) (P) are Sleepers, in the same place, look and direction. They take Walkers' slots; the wave size doesn't change.
-3. **The tell.** Only one hand moves: a jerk, a weaker one, then still, every 3 s (P), with pale rings on the rainwater, and a quiet throat rattle (SL1-E) for who is close.
+1. **Bodies.** 12 still bodies lie in the streets from the start of **every** run, Sleepers or not, in the Sleeper's own drawings (SL-B, SL-C). They do nothing: no collision, no blocked shots or buildings, no count anywhere.
+2. **Sleepers.** In a wave with Sleepers, 4 of those bodies (1 or 2 players), 5 (3 players) or 6 (4 players) are Sleepers, in the same place, look and direction. They take Walkers' slots; the wave size doesn't change.
+3. **The tell.** Only one hand moves: a jerk, a weaker one, then still, every 3 s, with pale rings on the rainwater, and a quiet throat rattle (SL1-E) for who is close.
 4. **Waking.** A standing player within 2.5 m with no wall or car in between: it gets up in 1 s (SL2-B), then walks and hits like a Walker (10 HP).
-5. **Spotted first.** Any hit while it lies there kills it (P). A lying body can be hit along its whole length.
+5. **Spotted first.** Any hit while it lies there kills it. A lying body can be hit along its whole length.
 6. **Nothing gives it away.** Aim assist, turrets, bots, arrows, eyes in the dark, status icons and other zombies treat a lying Sleeper as an ordinary body.
 7. **The wave can end.** When only lying Sleepers are left and none is queued, they all get up and rush.
 8. Lying Sleepers don't count toward the 6 specials alive (15.1); once up, they do.
@@ -116,8 +116,7 @@ Touches `zombieAi.ts`, all weapon hit tests, `waveDirector.ts › beginWave` and
 
 ## Open for the designer
 
-1. Bodies in **every** run (recommended: they mean nothing by themselves, so you never know) or only in runs with Sleepers (then a body on the ground tells you).
-2. The numbers marked (P): 12 bodies, 4 / 4 / 5 / 6 Sleepers, a twitch every 3 s, any hit kills one that lies.
+Nothing. Settled (designer 2026-12-24, "Every run, ok"): still bodies in **every** run, with or without Sleepers; 12 bodies, 4 / 4 / 5 / 6 Sleepers, a twitch every 3 s, any hit kills one that lies.
 
 ## Dev Agent Record
 
