@@ -119,3 +119,5 @@ Checked in Chromium at 568 × 320 and 844 × 390, solo: panel before and after t
 After the review fixes and the merge of `claude/inspiring-noether-nfiqm1` (`034b7afb`): `gate:fast` passes (6,440 passed, 62 skipped). Slow tests of buildings, replay, boss, events, objectives, economy, save, bots and knockback: only the knockback fuzz layout 16 is red, as before. `carCorner.test.ts › GOLDEN_DIGEST` pinned again: only the balance version changed (checked).
 
 Notes for the merge: `story-14-3-rules` changes the same digest; pin it again when it lands.
+
+After the change to 7 damage and the merge of `4b6cb166`: `gate:fast` passes (6,441 passed, 62 skipped). The same slow tests: knockback fuzz layout 16 as before, and `replay.test.ts` needed another seed (34 → 49: seed 34's bots no longer reroll); it passes now.

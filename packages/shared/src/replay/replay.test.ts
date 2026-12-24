@@ -24,8 +24,10 @@ const balance = loadBalance();
  * Story 6.3: 7 → 20 (the Tactical flashlight joined the card pool: seed 7's p0 no longer rerolls; 20 has rerolls (p0 only), Spitters and acid).
  * Fix bloater-car-corner FX-B1: 20 → 34 (hit pushback is swept now, so every run's path changes; seed 20's bots no longer
  * reroll; 34 has rerolls, p0 only, buildings standing at the end and no evacuation vote command, like 20 had).
+ * Story 14.6: 34 → 49 (the Smart turret's 7 damage: seed 34's bots now play to the vote and never reroll; 49 has a reroll, p0 only,
+ * a turret upgrade, buildings standing at the end and no vote).
  */
-const SEED = 34;
+const SEED = 49;
 const PLAYERS = 2;
 
 function record(): { log: InputLog; run: HeadlessRunLog; digest: number; kills: number } {
