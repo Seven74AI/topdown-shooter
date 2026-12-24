@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side objectives: action plan</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: dark; --bg: #0f1215; --panel: #171c21; --line: #2b333b; --fg: #e4e6e8; --muted: #a0a9b2; --accent: #f2b544; --bar: #44617a; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 0 14px 60px; }
+main { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 26px; line-height: 1.2; margin: 24px 0 8px; }
+h2 { font-size: 21px; color: var(--accent); margin: 40px 0 8px; scroll-margin-top: 52px; }
+h3 { font-size: 17px; margin: 0 0 4px; }
+h4 { font-size: 14px; margin: 16px 0 4px; }
+p { margin: 0 0 8px; max-width: 72ch; }
+.small { font-size: 13px; color: var(--muted); }
+.small b { color: var(--fg); }
+.goal { font-size: 15.5px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); margin: 0 -14px; padding: 6px 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+nav a { color: var(--fg); font-size: 13px; padding: 4px 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 0 0 12px; min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.two > * { min-width: 0; margin: 0; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.seg button, .btn { font: inherit; font-size: 13px; color: var(--fg); background: #20272d; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-height: 36px; cursor: pointer; }
+button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #241703; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+canvas, img { display: block; max-width: 100%; border-radius: 4px; }
+.stage canvas { width: 100%; }
+#p-stage { display: grid; grid-template-columns: 2fr 3fr; gap: 12px; } #p-stage > * { min-width: 0; }
+#game, #zoom { height: 380px; }
+@media (max-width: 700px) { #p-stage { grid-template-columns: 1fr; } #game { height: 330px; } #zoom { height: 300px; } }
+.wide figure { width: 250px; } .gen figure { width: 200px; } .rad figure { width: 180px; }
+#phone { width: 100%; max-width: 844px; } #street { width: 100%; max-width: 860px; }
+code { font-size: 12px; } label.chk { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; min-height: 36px; }
+#scrub { width: 100%; accent-color: var(--accent); margin: 6px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.row .seg { margin: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td, th { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid var(--line); }
+th { color: var(--accent); font-weight: 600; }
+.ruler { position: relative; height: 18px; font-size: 11px; color: var(--muted); }
+.ruler i { position: absolute; font-style: normal; transform: translateX(-50%); white-space: nowrap; }
+.ruler i.first { transform: none; } .ruler i.last { transform: translateX(-100%); }
+.lane { margin: 0 0 9px; }
+.lane p { font-size: 13px; color: var(--muted); margin: 0 0 2px; } .lane p b { color: var(--fg); }
+.track { position: relative; height: 20px; background: #101418; border-radius: 4px; overflow: hidden; }
+.track u { position: absolute; top: 0; bottom: 0; width: 1px; background: #232b32; }
+.track span { position: absolute; top: 2px; bottom: 2px; background: var(--bar); border-radius: 3px; border-right: 2px solid #101418; font-size: 11px; line-height: 16px; padding-left: 5px; color: #fff; white-space: nowrap; overflow: hidden; min-width: 4px; }
+.track span.key { background: var(--accent); color: #241703; }
+.track em { position: absolute; left: 5px; font-size: 11px; line-height: 20px; color: var(--muted); font-style: normal; }
+.strip { display: flex; flex-wrap: wrap; gap: 8px; }
+figure { margin: 0; width: 168px; } figure img { background: #20252a; } figure canvas { width: 100%; height: auto; }
+figcaption { font-size: 12px; line-height: 1.35; color: var(--muted); margin-top: 4px; } figcaption b { color: var(--fg); }
+.mrow { margin-top: 8px; }
+@media (max-width: 480px) { .strip figure { width: calc(50% - 4px); } .wide figure { width: 100%; } .strip figure canvas { width: 100% !important; height: auto !important; } }
+#i-pics { display: flex; flex-wrap: wrap; gap: 8px; } #i-pics figure { width: calc(50% - 4px); } #i-pics canvas { width: 100% !important; height: auto !important; }
+#i-all { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+#i-all button { font: inherit; font-size: 11px; color: var(--fg); background: #20252a; border: 1px solid var(--line); border-radius: 6px; padding: 3px; width: 100px; cursor: pointer; }
+#i-all button[aria-pressed=true] { background: var(--accent); color: #241703; } #i-all span { display: block; line-height: 1.2; }
+#i-table button { display: grid; grid-template-columns: 22px 1fr 44px; gap: 4px; width: 100%; text-align: left; font: inherit; font-size: 13px; line-height: 1.35; color: var(--muted); background: none; border: 0; border-top: 1px solid var(--line); padding: 7px 6px; cursor: pointer; }
+#i-table button b { color: var(--fg); } #i-table i { font-style: normal; } #i-table em { font-style: normal; text-align: right; }
+#i-table button[aria-pressed=true] { background: #12363b; }
+#w-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; } #w-strip figure { width: auto; }
+#versus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; } .vs .strip { display: grid; grid-template-columns: 1fr 1fr; } .vs figure { width: auto !important; }
+li { margin: 0 0 6px; } ul { padding-left: 18px; }
+</style>
+</head>
+<body>
+<nav><a href="#play">Player</a><a href="#ok">Needs your yes</a><a href="#generator">Generator</a><a href="#truck">Ammo truck</a><a href="#radio">Radio</a><a href="#ring">Ring and marker</a><a href="#checks">Checks</a><a href="#fixed">Faults fixed</a></nav>
+<main>
+<h1>Side objectives: action plan</h1>
+<p>How the five props you picked behave, before anything is built in the game. Watch them in the player, then answer the list under "Needs your yes": "ok" takes everything.</p>
+
+<h2 id="play">Player</h2>
+<div class="card">
+  <div class="seg" id="p-prop"></div>
+  <div class="seg" id="p-look"></div>
+  <div class="seg" id="p-action"></div>
+  <p id="p-goal" class="goal"></p>
+  <div id="p-stage">
+    <div class="stage"><p class="small"><b>Game size</b></p><canvas id="game"></canvas></div>
+    <div class="stage"><p class="small"><b>Zoomed</b></p><canvas id="zoom"></canvas></div>
+  </div>
+  <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Time">
+  <div class="row"><button type="button" class="btn" id="p-play">Pause</button><div class="seg" id="p-speed"></div><label class="chk"><input type="checkbox" id="p-solid"> Show what is solid</label><span id="p-time" class="small"></span></div>
+  <p id="p-now" class="small" style="margin-top:8px;min-height:3em"></p>
+</div>
+<p class="small">A hold lasts 20 or 30 seconds, so it plays at 8x here: that is only a preview. Pick 1x to feel the real wait. The slider stops it at any moment. Street, survivors and Walkers are only there for scale.</p>
+
+<h2 id="ok">Needs your yes</h2>
+<p>These are my proposals. Change any by its code.</p>
+<p class="small" id="agreed"></p>
+<div class="two" id="numbers"></div>
+<div class="card" style="margin-top:12px">
+  <h3>J1 and J3: the room it takes in the street</h3>
+  <div class="seg" id="s-look"></div>
+  <canvas id="street"></canvas>
+  <p class="small" style="margin-top:6px">Blue: solid. Green: the 6 m that stay free. The big circle is the Behemoth.</p>
+</div>
+
+<h2 id="generator">Generator</h2><div id="plan-generator"></div>
+<h2 id="truck">Ammo truck</h2><div id="plan-truck"></div>
+<h2 id="radio">Radio</h2><div id="plan-radio"></div>
+
+<h2 id="ring">Ring and marker</h2>
+<p><b>The idea:</b> stand in here, and this much is left. The same for all three; only the number of dashes changes (20 or 30).</p>
+<div class="card"><h3>The ring</h3><div class="strip" id="r-strip"></div></div>
+<div class="card"><h3>The marker</h3>
+  <p class="small">On a phone you see about 24 by 11 m. Stand below a prop and the ring's top, where it starts to fill, is off the screen. So the marker repeats the ring's progress and always stays in view.</p>
+  <div class="seg" id="m-case"></div><canvas id="phone"></canvas><p id="m-note" class="small" style="margin-top:6px"></p>
+  <div class="strip" id="m-strip" style="margin-top:10px"></div>
+</div>
+
+<h2 id="checks">Checks</h2>
+<div class="seg" id="i-model"></div>
+<div class="card">
+  <h3>What lies on what</h3>
+  <p class="small">Tap a part to see it in cyan, everything else grey. Top of the list is the top layer. The percentage is how much of the part shows in this state.</p>
+  <div class="two"><div><div id="i-pics"></div><div id="i-all"></div></div><div><p id="i-note" class="small"></p><div id="i-table"></div></div></div>
+</div>
+<div class="card">
+  <h3>The prop as a progress bar</h3>
+  <p class="small">Every tenth of the job. Cyan is what changed since the picture before.</p>
+  <p id="w-sum" class="small"></p>
+  <div id="w-strip"></div>
+</div>
+<div class="card">
+  <h3>Light</h3>
+  <p id="l-sum" class="small"></p>
+</div>
+<div class="card">
+  <h3>Over or under people</h3>
+  <p class="small">From the ground up: light pool, ring, prop, its lamps, zombies, survivors. Two things go above survivors and zombies: <b>RD-B's aerial</b> (2.6 m up, people pass under its tips) and <b>the marker</b>. The trucks are taller than a person, but they are solid, so nobody is ever under them.</p>
+</div>
+
+<h2 id="fixed">Faults found and fixed</h2>
+<ul id="faults"></ul>
+<div id="versus"></div>
+</main>
+<script>/*@DATA@*/</script>
+<script>/*@JS@*/</script>
+</body>
+</html>

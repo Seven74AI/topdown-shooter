@@ -29,7 +29,7 @@ import { AMBER, LAMPW, all, at, bx, cable, el, halo, lamp, line, outline, ringS,
 import type { G } from "../../../../apps/client/src/render/city/lootObjects";
 
 const TAU = Math.PI * 2;
-const WHITE = "255,240,214";
+export const WHITE = "255,240,214";
 const VOID = "#07080a";
 type P2 = readonly [number, number];
 
@@ -249,10 +249,10 @@ export const GND: Look = {
 };
 
 // ─────────────────────────────── GN-E · the transformer vault ───────────────────────────────
-const VW = 3.3;
-const VH = 1.4;
-const COIL: readonly number[] = [-1.08, -0.3, 0.48];
-const LEAF = 0.72;
+export const VW = 3.3;
+export const VH = 1.4;
+export const COIL: readonly number[] = [-1.08, -0.3, 0.48];
+export const LEAF = 0.72;
 const pit = bx(0, 0, VW, VH, 0);
 /** A street lamp as a load mark: post, arm, head and three rays (`h` tall). */
 const lampMark = (x: number, y: number, h: number): Shape => all(
@@ -261,7 +261,7 @@ const lampMark = (x: number, y: number, h: number): Shape => all(
   ...[-0.34, 0, 0.34].map((a) => line(h * 0.07, [x + h * 0.24 + Math.sin(a) * h * 0.28, y - h * 0.38 + Math.cos(a) * h * 0.28], [x + h * 0.24 + Math.sin(a) * h * 0.6, y - h * 0.38 + Math.cos(a) * h * 0.6])),
 );
 /** A leaf of the hatch, `k` −1 the upper one, +1 the lower; shut it covers its half of the pit, open it lies on the road, underside up. */
-function leaf(k: number, open: boolean, seed: number): Group {
+export function leaf(k: number, open: boolean, seed: number): Group {
   const y = open ? k * (VH / 2 + 0.13 + LEAF / 2) : (k * LEAF) / 2;
   const inner = VW + 0.06;
   return {
@@ -358,7 +358,7 @@ function gnE(s: number): Group[] {
   return g;
 }
 /** A live coil: its lamp on the yoke, and the copper it lights on both sides of the yoke. */
-const coilLight = (g: G, x: number, rgb: string, k: number): void => {
+export const coilLight = (g: G, x: number, rgb: string, k: number): void => {
   g.save();
   g.beginPath();
   g.rect(x - 0.4, -0.4, 0.8, 0.29);

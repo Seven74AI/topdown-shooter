@@ -47,7 +47,7 @@ const tyre = (name: string, seed: number, list: readonly (readonly [number, numb
   engrave: (g) => list.forEach(([x, y, l, w]) => { for (let u = -l / 2 + 0.05; u < l / 2; u += 0.085) strokes(0.02, [x + u, y - w / 2, x + u, y + w / 2])(g); }),
 });
 /** The ammo stencil: three rounds side by side, nose up on the screen, `h` tall. Real load marks, and readable without a word. */
-const rounds = (x: number, y: number, h: number, n = 3): Shape => row(n, (i) => {
+export const rounds = (x: number, y: number, h: number, n = 3): Shape => row(n, (i) => {
   const w = h * 0.24;
   const cx = x + (i - (n - 1) / 2) * w * 1.42;
   return (g) => {
@@ -64,7 +64,7 @@ const rounds = (x: number, y: number, h: number, n = 3): Shape => row(n, (i) => 
 
 // ─────────────────────────────── ammo crates (both trucks) ───────────────────────────────
 /** One wooden ammo box, long side along x (or turned): closed with battens, or open on its rows of brass. */
-function crate(x: number, y: number, l: number, w: number, a: number, open: boolean, seed: number): Group {
+export function crate(x: number, y: number, l: number, w: number, a: number, open: boolean, seed: number): Group {
   const R = Math.hypot(l, w) / 2 + 0.05;
   const n = Math.floor((l - 0.16) / 0.105);
   const parts: Part[] = open
@@ -85,7 +85,7 @@ function crate(x: number, y: number, l: number, w: number, a: number, open: bool
   };
 }
 /** A lid lifted off its box, leaning or lying: planks and two battens. */
-const lid = (x: number, y: number, l: number, w: number, a: number, seed: number): Group => ({
+export const lid = (x: number, y: number, l: number, w: number, a: number, seed: number): Group => ({
   name: "lid", box: [x - l * 0.62, y - l * 0.62, x + l * 0.62, y + l * 0.62], seed, z: 0.1, lift: 0.02, mud: 0.4,
   parts: [
     { shape: at(x, y, a, bx(0, 0, l, w, 0.01)), blur: 0.006, amount: 0.3, col: "#7c7049", mat: "wood" },
@@ -473,8 +473,8 @@ const ATB: Look = {
 };
 
 // ─────────────────────────────── RD-A · army radio table and petal dish ───────────────────────────────
-const DX = 1.12;
-const DY = -0.35;
+export const DX = 1.12;
+export const DY = -0.35;
 function rdA(s: number): Group[] {
   const g: Group[] = [];
   const cloth = "#d9d6cb";
@@ -573,7 +573,7 @@ const RDA: Look = {
 };
 
 // ─────────────────────────────── RD-B · radio case and beam aerial ───────────────────────────────
-const MARKS: readonly (readonly [number, number])[] = [[-1.55, -1.45], [1.55, -1.45], [1.55, 1.45], [-1.55, 1.45]];
+export const MARKS: readonly (readonly [number, number])[] = [[-1.55, -1.45], [1.55, -1.45], [1.55, 1.45], [-1.55, 1.45]];
 function rdB(s: number): Group[] {
   const AX = 0.86;
   const AY = 0.1;

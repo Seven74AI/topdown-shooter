@@ -139,7 +139,7 @@ export interface Look {
   readonly glow: (g: G, s: number) => void;
 }
 
-function renderGroup(d: Group, RM: number): HTMLCanvasElement {
+export function renderGroup(d: Group, RM: number): HTMLCanvasElement {
   const [x0, y0, x1, y1] = d.box;
   const w = Math.ceil((x1 - x0) * RM);
   const h = Math.ceil((y1 - y0) * RM);
@@ -202,7 +202,7 @@ function renderGroup(d: Group, RM: number): HTMLCanvasElement {
 
 /** Shadow length per metre of height (the street bake's look: short, so a truck's shadow never hides a zombie). */
 const SHADOW_K = 0.36;
-function groupShadow(g: G, d: Group, look: Look, RM: number): void {
+export function groupShadow(g: G, d: Group, look: Look, RM: number): void {
   const c = canvas(Math.ceil(look.w * RM), Math.ceil(look.h * RM));
   const q = ctx(c);
   q.translate(c.width / 2, c.height / 2);
