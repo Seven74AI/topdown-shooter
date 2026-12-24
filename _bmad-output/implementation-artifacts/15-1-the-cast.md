@@ -187,12 +187,14 @@ Eight runs per size is a small sample: one run moves a mean by 0.6 waves or more
 ### Checks
 
 - `gate:fast` green (6,623 unit tests). Slow project: 3 failures from the seeds above, fixed and rerun green; 14 menu, results and shop layout tests fail in this container, and the same 14 fail on untouched master here.
-- Browser (Chromium, phone emulation): solo at 844 x 390 and 568 x 320, both zombies, against the page; one room with two players and a late joiner. Stills in `docs/art/15-1-card/game/`.
-- **Not checked:** a real phone; frame rate; notch insets, the status line, the open shop, the banner order and a resumed run in a browser (unit tests only); the objective marker and teammates' off-screen markers next to the card. Online, the zombie's picture was not seen: the dev start at wave 4 leaves no time to bake it.
+- Browser (Chromium, phone emulation): solo at 844 x 390 and 568 x 320, both zombies, against the page; one room with two players (picture included), a tap that closes one player's card only, the card waiting for the open menu, and a late joiner. Readability sheets 340 to 342 in `docs/art/15-1-card/readability/`; the comparison with the page in `game/`.
+- **Not checked:** a real phone; frame rate; notch insets, the status line, the open shop, the banner order and a resumed run in a browser (unit tests only); the objective marker and teammates' off-screen markers next to the card.
 - The picture is the game's own bake (about 97 px per metre) enlarged, so it is a little softer than the page's.
 
 ### File List
 
+- `_bmad-output/implementation-artifacts/15-1-the-cast.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `apps/client/src/debug/urlOptions.test.ts`
 - `apps/client/src/debug/urlOptions.ts`
 - `apps/client/src/net/devThrottle.ts`
@@ -220,17 +222,17 @@ Eight runs per size is a small sample: one run moves a mean by 0.6 waves or more
 - `apps/server/src/run/eventBandwidth.test.ts`
 - `apps/server/src/run/spitBandwidth.test.ts`
 - `docs/art/15-1-card/README.md`
-- `docs/art/15-1-card/game/01-screamer-844.jpg`
-- `docs/art/15-1-card/game/02-riot-844.jpg`
-- `docs/art/15-1-card/game/03-screamer-568.jpg`
-- `docs/art/15-1-card/game/04-riot-568.jpg`
-- `docs/art/15-1-card/game/05-online-host-844.jpg`
-- `docs/art/15-1-card/game/06-online-second-player-568.jpg`
 - `docs/art/15-1-card/game/07-online-late-joiner-844.jpg`
 - `docs/art/15-1-card/game/08-game-above-page-below-844.jpg`
 - `docs/art/15-1-card/game/09-game-above-page-below-568.jpg`
 - `docs/art/15-1-card/game/shoot-online.mjs`
 - `docs/art/15-1-card/game/shoot-solo.mjs`
+- `docs/art/15-1-card/readability/340-phone.png`
+- `docs/art/15-1-card/readability/340-small.png`
+- `docs/art/15-1-card/readability/341-phone.png`
+- `docs/art/15-1-card/readability/341-small.png`
+- `docs/art/15-1-card/readability/342-phone.png`
+- `docs/art/15-1-card/readability/342-small.png`
 - `docs/ideas/new-zombies/bestiary.md`
 - `docs/native/protocol-log.md`
 - `packages/shared/src/bots/headlessRun.ts`

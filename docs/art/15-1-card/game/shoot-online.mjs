@@ -38,7 +38,19 @@ try {
   await until(B, "/^join/i");
   await B.waitForSelector(".lobby__leave", { timeout: 12000 });
   await until(A, "/^ready/i"); await until(B, "/^ready/i"); await until(A, "/^start/i");
-  const up = (p) => p.waitForFunction(`(()=>{const g=window.__game?.scene.getScene("Game");return g&&g.host&&g.host.world.run.phase==="build"&&${M}.cardType!==""})()`, null, { timeout: 60000 });
+  const up = (p) => p.waitForFunction(`(()=>{const g=window.__game?.scene.getScene("Game");return g&&g.host&&/build|wave/.test(g.host.world.run.phase)&&${M}.cardType!==""})()`, null, { timeout: 60000 });
+  // The dev start at wave 4 leaves no time to bake the zombie: both hold the menu open (the card waits for it) until it is baked.
+  const menu = async (p, w) => {
+    await p.waitForFunction(`(()=>{const g=window.__game?.scene.getScene("Game");return g&&g.host&&g.host.world.cast.coming>0})()`, null, { timeout: 60000 });
+    await p.touchscreen.tap(w - 30, 35);
+    await p.waitForTimeout(1500);
+    const t0 = Date.now(), before = JSON.parse(await info(p));
+    await p.waitForFunction(`window.__charBake?.doneMs>0`, null, { timeout: 70000 });
+    const after = JSON.parse(await info(p));
+    ok(before.card === "" && after.card === "" && after.age === before.age, `card waits for the open menu (${Date.now() - t0} ms, ${before.phase} to ${after.phase})`);
+  };
+  await Promise.all([menu(A, 844), menu(B, 568)]);
+  await Promise.all([until(A, "/^(resume|close|back)/i"), until(B, "/^(resume|close|back)/i")]);
   await Promise.all([up(A), up(B)]);
   const ia = JSON.parse(await info(A)), ib = JSON.parse(await info(B));
   console.log("A", JSON.stringify(ia), "\nB", JSON.stringify(ib));
