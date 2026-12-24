@@ -288,5 +288,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * `balance.version` (checked: with the old version string 3968162250 comes back); the simulation is unchanged.
  * Stories 14.4 and 14.6 together: re-pinned (was 765060882) only because the Riot zombie's numbers above and `bots.json` (`heldS`,
  * `openM`, `openWalkS`, `flankKeepS`) change `balance.version` (checked: with the old version string 765060882 comes back).
+ * With Story 9.24's `controls.json › fx.maxRoofFans` and `fx.maxRoofPuffs`: re-pinned (was 2086141452) only because they change
+ * `balance.version` (checked: with the old version string 2086141452 comes back).
  */
-const GOLDEN_DIGEST = 2086141452;
+const GOLDEN_DIGEST = 94560369;

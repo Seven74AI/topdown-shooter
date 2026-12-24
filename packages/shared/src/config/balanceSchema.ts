@@ -697,6 +697,10 @@ export const fxSchema = z
     maxDeathAnims: z.number().int().min(0).max(64).default(16),
     /** Story 9.4 / 9.5 (CAP-A, GL-A): body pieces lying or flying at once (the Bloater's empty skin, 9.5's gore); the oldest fades early when full. `?fx=low` halves it. */
     maxGorePieces: z.number().int().min(0).max(256).default(64),
+    /** Story 9.24 (FN-A): roof fans drawn turning at once (three small sprites each, nearest the camera first; the rest keep their painted fan). Sized for the rescue's fly-out, the widest view (0.6 zoom, 40 × 22.5 m), over 50 generated cities; the normal view holds at most 39. */
+    maxRoofFans: z.number().int().min(0).max(256).default(96),
+    /** Story 9.24 (SM-A, steam): chimney smoke, its shadows and vent steam puffs drawn at once (whole plumes, nearest the camera first; the densest spot of 50 generated cities holds 122 in a 24 × 13.5 m view, 136 on a 4:3 tablet). `?fx=low` halves it and drops the shadows. */
+    maxRoofPuffs: z.number().int().min(0).max(512).default(144),
   })
   .strict();
 

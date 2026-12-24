@@ -433,7 +433,11 @@ pipe CH-B is out), **SM-A**, **FN-A**, and steam between ST-A and ST-B: a **rand
 **D1, D2 confirmed** ("Yes for your reco on d1d2d3"): CH-C (long) on the apartments, CH-A (short) on the diner, whose roof is smaller; 1 to 4
 steaming vents per roof, drawn from the run's seed so every player sees the same (they still die with the power). **Q1 yes** ("Yes random city should get this too"): at most two
 chimneys per city. **Q2: no glow in the blackout** ("Q2 go with
-your reco"). Build: Story 9.24 (`9-24-living-rooftops.md`).
+your reco"). **Built**: Story 9.24, PR #85 (2026-12-24); stills in `docs/art/9-24/`.
+**Kept after the build** (designer 2026-12-24: "Ok"), not on the page: fans run down over 1.2 s and smoke and steam already in
+the air drift off when the power goes; vents too near a roof edge never steam; fans darken under the rain's wet patches.
+
+- **New zombie card (Story 15.1): CD-A Field plate, MV-B moving picture** (designer 2026-12-24, "CDA MVB"; page https://claude.ai/artifact/5m78kH6txwc3qEXjR8s39n, version 1798123619-c147; spec `docs/art/15-1-card/page/card.js`). Not built yet.
 
 ## Epic 14 new zombies (2026-12-24)
 
