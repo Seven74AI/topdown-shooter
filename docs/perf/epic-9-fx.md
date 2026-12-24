@@ -409,3 +409,47 @@ the 6.3 ms is run-to-run noise of this software-GL box, not a regression. At 4×
 +3.8 MB more (9.5); first load unchanged (+10 KB of code: the pictures are drawn and baked at runtime, nothing new is
 downloaded; every sheet ≤ 512 px). The bake ends later (+3 s, +1.8 s at 1×): the new pictures land last, after every
 9.13 picture, and a strike / death plays only once its look's pictures are in (before that the zombie vanishes as before).
+
+## Story 9.24: living rooftops, 2026-12-24
+
+`tools/perf/fxCompare.cjs`, 844 × 390, DPR 2, headless Chromium with software WebGL, 4 cores, nothing else running. master =
+`ea39f51`, branch = `502822f` (the client code of the PR). The plain stress view is the crossing: **no roof fan or
+chimney is in it**, so the new `roofs` scene holds the survivor at the busiest roof view (Downtown 35, 25.5: 15 fans, up to 49
+puffs; city 22273 at 56, 46.5: 32 fans, up to 98 puffs). `stress` in Downtown ran on release builds, the others on
+development-mode builds of both (`?city` and `window.__game` exist only there). Every completed round is listed.
+
+| scene | CPU | master FPS (rounds) | mean, p95 | branch FPS (rounds) | mean, p95 | change | load |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Downtown `stress` | 1× | 11 / 12 / 11.8 | 11.6, 105.6 | 11.9 / 11.4 / 11.5 | 11.6, 105.6 | 0 | 1.3–1.8 |
+| Downtown `stress` | 4× | 8.1 / 8.3 / 7.2 | 7.9, 161.2 | 7.9 / 9.3 / 8.1 | 8.4, 139.0 | +0.5 (+6 %) | 1.4–1.8 |
+| Downtown `roofs` | 1× | 12.4 / 12.8 / 11.9 | 12.4, 105.6 | 12.3 / 12.2 / 11.9 | 12.1, 100.0 | −0.3 (−2 %) | 1.4–1.7 |
+| Downtown `roofs` | 4× | 8.5 / 8.1 / 7.9 | 8.2, 155.5 | 8 / 7.3 / 7.3 | 7.5, 172.2 | −0.7 (−9 %) | 1.4–2.2 |
+| city `stress` | 1× | 9.6 / 9.8 / 9.8 | 9.7, 127.8 | 9 / 9 / 9.4 | 9.1, 133.4 | −0.6 (−6 %) | 1.6–2.4 |
+| city `stress` | 4× | 6.4 / 5.5 / 5.9 | 5.9, 205.5 | 5.6 / 5.8 / 5.3 | 5.6, 216.7 | −0.3 (−5 %) | 1.6–2.1 |
+| city `roofs`, cut-off run | 1× | 10.8 / 11.9 | 11.4, 108.4 | 10.3 / 10.3 | 10.3, 116.7 | −1.1 (−9 %) | 1.4–2.0 |
+| city `roofs`, cut-off run | 4× | 6.1 | 6.1, 216.6 | 6.3 / 5.6 | 6.0, 216.7 | −0.1 (−2 %) | 1.4–2.0 |
+| city `roofs`, 12:32 run | 1× | 11.4 / 10.6 / 10.3 | 10.8, 116.7 | 10.4 / 8.7 / 9.1 | 9.4, 133.4 | −1.4 (−13 %) | 1.3–1.6 |
+| city `roofs`, 12:32 run | 4× | 6.3 / 6.6 / 5.7 | 6.2, 200.0 | 5.4 / 5.8 / 5.3 | 5.5, 227.8 | −0.7 (−11 %) | 1.4–1.8 |
+| city `roofs`, extra run | 1× | 9.4 / 11.1 / 10.6 | 10.4, 116.7 | 9.1 / 9.6 / 10 | 9.6, 127.8 | −0.8 (−8 %) | 1.3–1.5 |
+
+The cut-off run hit a 30-minute limit of the box in round 2; the extra run was added because of the 12:32 one, not in place of it.
+All eight 1× city `roofs` rounds together: 10.8 → 9.7 FPS (−10 %), p95 mean 114.6 → 127.1, worst 133.3 → 150.0.
+
+**The bar** (mean within 2 FPS, p95 at most one 16.7 ms step above master's spread): the FPS half holds in every row. The p95
+half holds in every row but one: in the 12:32 run at 1×, one round of the busiest city view had 150.0 against master's 116.7
+in all three, two steps. Over all eight rounds of that view it is one step above master's worst.
+
+**What costs it** (one page, city `roofs`, variants switched every 3 s and compared in pairs, 16 pairs, mean ± standard error):
+
+- all the roof sprites on vs off: **+3.5 ± 1.3 ms** on a 93 ms frame (about 4 %);
+- the same number of sprites, shrunk to almost nothing, vs off: +1.9 ± 1.4 ms (sprite count); full size vs shrunk: +1.6 ± 1.7 ms
+  (overdraw; the sprites cover about 5 % of the view). The two halves are within each other's noise;
+- script: `RoofLifeView.update` takes 0.12–0.15 ms; the 322 pooled sprites hidden vs off the display list (24 pairs): no
+  measurable difference (90.3 vs 90.5 ms).
+
+So the rest of the gap between the builds is not the roofs' drawing: the plain city view is 5–6 % slower with none of them in
+view. Its cause was not found; it is of the size of the spread between rounds.
+
+**Savings looked at, none taken:** off-screen fans and plumes are already skipped. Cropping the transparent rims of the pictures
+would cut their pixels by about a quarter, so about 0.4 ms. One sprite per fan can't give the same picture, since the blades
+turn between a still well and a still shade and grille. **Not measured:** a real phone or GPU.

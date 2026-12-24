@@ -1,6 +1,6 @@
 # Story 9.24: Living rooftops
 
-Status: in-progress
+Status: review
 
 <!-- Written 2026-12-24 with gds-create-story from the real code and the designer's picks (docs/art/photoreal-decisions.md
      › Living rooftops). Client art only: no sim, net or protocol change. Mostly visual: light review (one checker). -->
@@ -148,10 +148,14 @@ Claude (builder session story-9-24). Baseline commit: `ea39f51`.
 - **Browser checks (Chromium, software WebGL), all passed:** pause freezes and resume moves on; hidden tab
   (`loop.sleep()/wake()`); two scene restarts leave one set of sprites; context loss with every canvas wiped; `?fx=low` (72
   puffs, no shadows); on a real server, two clients and a third that joined mid-wave had the same vents, fans and chimneys at stage 4.
-- **Perf:** @@PERF@@
+- **Live stage change** in Chromium (1 → 3 → 5): 5 of the 8 fans in view turned at 3, none at 5; only the long chimney smoked at 5.
+- **Perf:** `docs/perf/epic-9-fx.md` › Story 9.24, every round listed. The plain stress view has no roof fan or chimney in it, so a
+  `roofs` scene was added to `fxCompare.cjs`. Mean FPS is within 2 of master everywhere. **AC 11's p95 half was missed in one
+  round:** the busiest view of city 22273 at 1× (150.0 ms, two steps above that run's master); over all eight rounds of that view
+  it is one step. The roofs' own drawing costs about 3.5 ms of a 93 ms frame (4 %).
 - **Not verified:** a real phone or GPU; the helicopter over a smoking roof by still (its depths, 1.42 and up, are above the roofs'
   0.06–0.075); a resumed save in a browser (the save keeps the seed, and the view is a pure function of seed and stage, which is
-  tested); a live stage change in the browser (tested on the view only).
+  tested).
 
 ### File List
 

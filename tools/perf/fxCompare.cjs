@@ -34,7 +34,8 @@ const SCENES = {
   matter: { query: "?stress=150&wavemix=walker,spitter,bloater", stage: 1, inject: "matter" },
   // Story 9.24: the plain stress view is the crossing, with no roof fan or chimney in it. This one holds the survivor (and
   // the camera) at ROOFS_AT=x,y, by default Downtown's busiest roof view, and carries the 150 Walkers along. Needs builds
-  // with `window.__game` (some Walkers end up outside the view: 100 is enough). A random city: QUERY=&city=<code> on development-mode builds (`?city` is dev only)
+  // with `window.__game` (some Walkers end up outside the view: 100 is enough). A random city:
+  // QUERY=&city=<code>. Both need development-mode builds (NODE_ENV=development vite build --mode development)
   roofs: { query: "?stress=150", stage: 1, inject: "roofs" },
 };
 
