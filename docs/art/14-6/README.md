@@ -1,3 +1,26 @@
+# Basic turret looks (Story 14.6)
+
+Proposals, waiting for the designer's pick (**BT-A, BT-B or BT-C**). The smart look (ST-A, ST-B, ST-C, further down) is a separate pick: every basic look carries each of the three. Proposal code only; the game does not import it.
+
+| Code | Idea | Shows where it points with | Weak spot |
+|---|---|---|---|
+| **BT-A** The drum lid | today's turret, made of real things: a pallet, a bolted steel plate, an oil drum's lid over the gun, one barrel | the only thing that sticks out of a solid square: a bare steel barrel between two welded cheeks | the least surprising; the gun itself stays hidden |
+| **BT-B** The patrol car | a dead police car still on guard: its wheel filled with concrete, its rifle, its white door skin folded into a shield, its wiper motor to turn it | the white shield, an arrowhead behind a long rifle | busiest at game size: the dark tyre melts into the road, and badly damaged it loses half the arrowhead |
+| **BT-C** The checkpoint gun | what the army left at the roadblock: a belt-fed gun on a tripod, sandbags on its feet, ammo box and brass belt | the whole gun, 1 m long | four loose bags make a broken outline, and a smart part hides most of the gun and belt |
+
+**Recommended: BT-A, then BT-C.** BT-A is the clearest at game size (one solid block, one barrel), it matches the wood barricade beside it, and the lid is a natural place for any of the three smart parts, so the upgrade reads as "the same turret with something added". BT-C has the most character and looks most like a gun: choose it if that matters more than the smart part's fit.
+
+All three keep today's 1 × 1 m footprint and today's muzzle position, and have no light of their own.
+
+- `bt-a-close.jpg` …: today's turret, then idle, firing, lightly damaged, badly damaged.
+- `bt-a-smart.jpg` …: alone, then with the camera, the dish and the tablet (gun and smart part point apart on purpose).
+- `bt-a-game.jpg` …: the running game at 844 × 390. Left: a real turret of today. Right: the look beside a real wood barricade. The look is drawn over the game and its shots are staged; the zombies are held in place.
+- `bt-game-size.jpg`: all looks at game size, magnified: two directions, then badly damaged. `bt-smart-size.jpg`: the same with each smart part.
+
+`npx tsx docs/art/14-6/shots.mts <outDir> basic` takes them (or `bclose`, `bsmart`, `bgame`, `bsize`, `bsmartsize`, and a list of codes). `src/basic.ts` holds the looks; the idea and layer order are in its header.
+
+For the build: the light is baked, so the turning part needs a picture per angle. The game has one wear tint and no damage pictures for turrets today, so the two damaged states are new. The build bar icon (`buildIcons.ts › turretT1`, a gun on a tripod) already matches BT-C; BT-A and BT-B need a new one. On BT-B and BT-C the tablet comes with its own board, because there is no lid to tape it to.
+
 # Smart turret looks (Story 14.6)
 
 Proposals, waiting for the designer's pick (ST-A, ST-B or ST-C). Proposal code only; the game does not import it.

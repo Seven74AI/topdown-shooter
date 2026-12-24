@@ -1,4 +1,5 @@
 // Stills of the 14.6 looks. npx tsx docs/art/14-6/shots.mts <outDir> [close|layers|game|cue|pair|all] [ST-A,…]
+// The basic turret (BT-A, BT-B, BT-C): … [bclose|bsmart|blayers|bgame|bsize|bsmartsize|basic] [BT-A,…]
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -9,8 +10,12 @@ const pw = createRequire(ROOT + "/package.json")("playwright");
 const OUT = process.argv[2] ?? ".";
 const what = process.argv[3] ?? "all";
 const ALL = ["ST-A", "ST-B", "ST-C"];
-const ids = process.argv[4] ? process.argv[4].split(",") : ALL;
+const BT = ["BT-A", "BT-B", "BT-C"];
+const picked = process.argv[4]?.split(",");
+const ids = picked ?? ALL;
+const bids = picked ?? BT;
 const on = (k: string): boolean => what === "all" || what === k;
+const onB = (k: string): boolean => what === "basic" || what === k;
 const s = await createServer({ root: ROOT + "/apps/client", configFile: ROOT + "/apps/client/vite.config.ts", logLevel: "silent", server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, fs: { allow: [ROOT] } } });
 await s.listen();
 const b = await pw.chromium.launch();
@@ -20,7 +25,7 @@ p.on("console", (m: { type(): string; text(): string }) => m.type() === "error" 
 await p.goto(s.resolvedUrls!.local[0]);
 await p.waitForSelector("#start-name", { timeout: 60000 });
 await p.waitForTimeout(1200);
-await p.evaluate(`(async()=>{const R="/@fs${ROOT}/";window.__T=await import(R+"docs/art/14-6/src/takes.ts");window.__S=await import(R+"docs/art/14-6/src/stage.ts");window.__SH=await import(R+"packages/shared/src/index.ts");
+await p.evaluate(`(async()=>{const R="/@fs${ROOT}/";window.__T=await import(R+"docs/art/14-6/src/takes.ts");window.__B0=await import(R+"docs/art/14-6/src/basic.ts");window.__S=await import(R+"docs/art/14-6/src/stage.ts");window.__SH=await import(R+"packages/shared/src/index.ts");
   const j=await (await fetch(R+"apps/client/src/render/fx/atlas/gunfire.json?raw",{headers:{accept:"*/*"}})).text();window.__F=(j.trim().startsWith("{")?JSON.parse(j):(await import(R+"apps/client/src/render/fx/atlas/gunfire.json")).default).frames;
   const im=new Image();im.src=R+"apps/client/src/render/fx/atlas/gunfire.webp";await im.decode();window.__FI=im;
   window.__D=Math.PI/180;})()`);
@@ -48,7 +53,22 @@ if (what === "layers") {
     T.TAKES.forEach((t,j)=>[[45,45,0],[-45,100,0],[180,180,0],[135,-90,1],[90,90,1]].forEach(([u,v,h],i)=>{const m=S.bake(t,{gun:u*D,brain:v*D,light:h?0.3:1,hurt:!!h},k);g.save();g.beginPath();g.rect(i*n,j*n,n,n);g.clip();g.fillStyle="#26282b";g.fillRect(i*n,j*n,n,n);g.translate(i*n+n/2,j*n+n/2);g.scale(k,k);g.drawImage(m.base,-1.3,-1.3,2.6,2.6);g.globalCompositeOperation="lighter";g.drawImage(m.glow,-1.3,-1.3,2.6,2.6);g.restore();}));return c.toDataURL("image/png");})()`);
   await save("layers", url);
 }
-if (on("game") || on("cue") || on("pair")) {
+// ─── the basic turret ───
+const row = (id: string, cells: string, cw: number): Promise<string> => p.evaluate(`(()=>{const {__B0:B,__S:S,__D:D}=window,b=B.BASICS[${BT.indexOf(id)}],k=300,cw=${cw},ch=520,cells=${cells};
+  const c=document.createElement("canvas");c.width=cw*cells.length;c.height=ch;const g=c.getContext("2d");g.imageSmoothingQuality="high";const st=S.street(cw,ch,k),F=S.FRAME;
+  cells.forEach(([name,q],i)=>{g.save();g.beginPath();g.rect(i*cw,0,cw,ch);g.clip();g.drawImage(st,i*cw,0);g.translate(i*cw+cw/2-14,ch/2-6);g.scale(k,k);
+    if(!q)S.today(g,20*D,{buildings:{types:{auto_turret:{turret:{}}}}});else{const a=q.gun*D,m=S.bake(B.dress(b,{gun:a,hurt:q.hurt||0,kick:q.fire?0.025:0,add:q.add,brain:(q.brain??q.gun)*D,light:q.light}),{gun:a},k,(q.hurt||0)*0.08);g.drawImage(m.base,-F/2,-F/2,F,F);g.globalCompositeOperation="lighter";
+      if(q.fire){g.save();g.rotate(a);g.translate(0.7,0);const h=g.createRadialGradient(0.1,0,0,0.1,0,0.9);h.addColorStop(0,"rgba(255,190,110,0.38)");h.addColorStop(1,"rgba(255,170,90,0)");g.fillStyle=h;g.fillRect(-1.2,-1,2.4,2);const f=window.__F["fx_gunfire_mz_turret_1"],z=1.2/f.sw;g.drawImage(window.__FI,f.x,f.y,f.w,f.h,(f.ox-f.sw/2)*z,(f.oy-f.sh/2)*z,f.w*z,f.h*z);g.restore();}
+      g.drawImage(m.glow,-F/2,-F/2,F,F);}
+    g.restore();g.fillStyle="rgba(10,12,14,0.62)";g.fillRect(i*cw,ch-34,cw,34);g.fillStyle="#d9dcda";g.font="600 19px Oswald, sans-serif";g.fillText(name.toUpperCase(),i*cw+14,ch-11);if(i){g.fillStyle="#0c0d0f";g.fillRect(i*cw-1,0,2,ch);}});
+  return c.toDataURL("image/png");})()`);
+for (const id of bids.filter((x) => BT.includes(x))) {
+  const n = id.toLowerCase();
+  if (onB("bclose")) await save(`${n}-close`, await row(id, `[["Today",null],["Idle",{gun:20}],["Firing",{gun:-48,fire:1}],["Lightly damaged",{gun:20,hurt:1}],["Badly damaged",{gun:20,hurt:2}]]`, 440));
+  if (onB("bsmart")) await save(`${n}-smart`, await row(id, `[["Basic",{gun:20}],["+ ST-A camera",{gun:20,add:0,brain:-55,light:1}],["+ ST-B dish",{gun:20,add:1,brain:-55,light:1}],["+ ST-C tablet",{gun:20,add:2,brain:-55,light:1}]]`, 480));
+  if (what === "blayers") await save(`${n}-angles`, await row(id, `[["-90",{gun:-90}],["180",{gun:180,hurt:2}],["135",{gun:135}],["90",{gun:90,hurt:1}],["-45",{gun:-45}]]`, 440));
+}
+if (on("game") || on("cue") || on("pair") || onB("bgame") || onB("bsize") || onB("bsmartsize")) {
   await p.addStyleTag({ content: ".dev-gear,.dev-cheats{display:none!important}" });
   await p.evaluate(`[...document.querySelectorAll("button")].find(b=>/solo/i.test(b.textContent)).click()`);
   await p.waitForFunction(`(()=>{const g=window.__game.scene.getScene("Game");return g.host&&g.host.world.twists.drawn})()`, null, { timeout: 40000 });
@@ -81,6 +101,14 @@ if (on("game") || on("cue") || on("pair")) {
     await p.evaluate(`window.__game.loop.wake()`);
     return "data:image/png;base64," + png;
   };
+  if (onB("bgame") || onB("bsize") || onB("bsmartsize")) {
+    // the same street and staging; the smart turret's place is taken by the basic look, beside a real wood barricade
+    await p.evaluate(`(()=>{const {__SH:H,__B0:Q,__S:S}=window,g=window.__game.scene.getScene("Game"),w=g.host.world,q=[...w.players.values()][0],B=window.__B;
+      for(const [dx,dy] of [[-1.5,0.25]])H.addBuildingAt(w,{id:w.buildings.nextId++,type:"wood_barricade",gx:Math.round((B.x+dx-1)/0.5),gy:Math.round((B.y+dy-0.25)/0.5),rot:0,hp:200,ownerId:q.id});w.buildings.version++;B.x=Math.round((B.x-0.5)/0.5)*0.5+0.5;B.y=Math.round((B.y-0.5)/0.5)*0.5+0.5;
+      const Sc=window.__cast[3];window.__aim=Math.atan2(Sc.y-B.y,Sc.x-B.x);
+      const old=window.__put;window.__put=(i,st,cue)=>{if(i<10)return old(i,st,cue);const T=S.bake;const t=Q.dress(Q.BASICS[i-10],st);const keep=S.FRAME;(window.__s||[]).forEach(x=>x.destroy());window.__s=[];const m=T(t,st,140,(st.hurt||0)*0.08),K="b146_"+Math.random();for(const [k,c,d,bl] of [["b",m.base,4.1,0],["g",m.glow,4.2,1]]){g.textures.addCanvas(K+k,c);const im=g.add.image(B.x,B.y,K+k).setDisplaySize(keep,keep).setDepth(d);if(bl)im.setBlendMode(1);window.__s.push(im);}};})()`);
+    await p.waitForTimeout(1500);
+  }
   const FIRE = `{gun:window.__aim,brain:window.__aim,light:1,hurt:false}`;
   if (process.env.DUMP) console.log(await p.evaluate(`JSON.stringify({z:window.__game.scene.getScene("Game").cameras.main.zoom,v:window.__game.scene.getScene("Game").cameras.main.worldView,A:window.__A,B:window.__B,tb:!!window.__tb})`));
   if (on("game")) for (const id of ids) await save(`${id.toLowerCase()}-game`, await shot(ALL.indexOf(id), FIRE, true));
@@ -97,6 +125,18 @@ if (on("game") || on("cue") || on("pair")) {
     for (const i of [-1, 0, 1, 2]) all.push(await shot(i, idle, false));
     for (const i of [0, 1, 2]) all.push(await shot(i, hurt, false));
     await strip("game-size", all, "window.__B", 150, 170, 2, ["Today's shape, relit", ...ALL, "ST-A damaged", "ST-B damaged", "ST-C damaged"]);
+  }
+  if (onB("bgame")) for (const id of bids) await save(`${id.toLowerCase()}-game`, await shot(10 + BT.indexOf(id), "{gun:window.__aim,kick:0.025}", true));
+  if (onB("bsize")) {
+    const shots: string[] = [];
+    for (const st of ["{gun:-0.2}", "{gun:2.3}"]) for (const i of [10, 11, 12]) shots.push(await shot(i, st, false));
+    for (const i of [10, 11, 12]) shots.push(await shot(i, "{gun:-0.2,hurt:2}", false));
+    await strip("bt-game-size", shots, "window.__B", 116, 150, 2, [...BT, ...BT.map((x) => x + " turned"), ...BT.map((x) => x + " damaged")]);
+  }
+  if (onB("bsmartsize")) {
+    const shots: string[] = [];
+    for (const i of [10, 11, 12]) for (const n of [0, 1, 2]) shots.push(await shot(i, `{gun:-0.2,brain:-1.05,light:1,add:${n}}`, false));
+    await strip("bt-smart-size", shots, "window.__B", 116, 150, 2, BT.flatMap((x) => ["ST-A", "ST-B", "ST-C"].map((y) => x + " + " + y)));
   }
   if (on("cue")) await strip("cue", [await shot(1, FIRE, true), await shot(1, FIRE, true, true)], "({x:(window.__B.x+window.__cast[3].x)/2+0.2,y:(window.__B.y+window.__cast[3].y)/2+0.3})", 640, 430, 1.3, ["Without the cue", "With the cue"]);
 }
