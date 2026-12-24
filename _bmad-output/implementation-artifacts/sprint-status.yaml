@@ -317,7 +317,7 @@ development_status:
   epic-15: in-progress
   15-1-the-cast: done
   15-2-sleeper: in-progress  # builder on story-15-2
-  15-3-looter: in-progress  # builder on story-15-3, started from story-15-2 while its re-review runs
+  15-3-looter: ready-for-dev  # gated on the story before it; numbers approved
   15-4-stalker: ready-for-dev  # gated on the story before it; numbers approved
   15-5-firefighter: ready-for-dev  # gated on the story before it; numbers approved
   15-6-lineman: ready-for-dev  # gated on the story before it; numbers approved
