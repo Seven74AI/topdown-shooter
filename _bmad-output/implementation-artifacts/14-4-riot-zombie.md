@@ -12,7 +12,7 @@ From `epics.md` › Story 14.4 (agreed by the designer):
 
 1. 150 HP, from wave 6, at most 4 alive.
 2. The shield stops bullets from the front; fire, explosions, melee, and shots from the sides or behind hurt as usual.
-3. Its look and sound are the designer's picks (looks built: see Art; the sounds are not picked yet).
+3. Its look and sound are the designer's picks (looks built: see Art; sounds picked 2026-12-24 and wired: `docs/audio/audio-spec.md` › Epic 14).
 4. Zombie stats and the 150-alive cap never change with difficulty; wave sizes stay the same.
 
 ## Numbers agreed (designer, 2026-12-24)

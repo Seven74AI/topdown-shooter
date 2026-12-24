@@ -4,6 +4,7 @@ import { weaponIds, type WeaponId } from "../combat/weapons";
 import { BUILDING_LOSS_CAUSES, DAMAGE_TAGS, MONEY_REASONS, type DamageTag, type SimEvent } from "../core/simEvents";
 import { MAX_PLAYERS } from "./messages";
 import { headingToRad, quantizeHeading } from "./heading";
+import { zombieGenerationOfNetId } from "./hordeFormat";
 import { coneDirX, coneDirY } from "../hazards/molotovCone";
 import { buildingTypeIds } from "../buildings/buildings";
 import { EXPLOSION_KINDS } from "../combat/explosion";
@@ -490,10 +491,10 @@ export function decodeNetEvent(t: NetEvent, ctx: NetEventContext): SimEvent | nu
     case K.SCREAMER_WARNED:
       return { type: "screamer.warned", zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100 };
     case K.SCREAMER_SCREAMED:
-      return { type: "screamer.screamed", zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, boosted: n(t, 4) };
+      return { type: "screamer.screamed", zombieId: zombieSlotOfNetId(n(t, 1)), generation: zombieGenerationOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, boosted: n(t, 4) };
     case K.ZOMBIE_SHOT_BLOCKED: {
       const a = headingToRad(n(t, 4));
-      return { type: "zombie.shot_blocked", zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, dirX: Math.cos(a), dirY: Math.sin(a), weapon: weaponOf(b, n(t, 5)), sourceId: playerIdOfSlot(t[6] ?? NET_NONE) };
+      return { type: "zombie.shot_blocked", zombieId: zombieSlotOfNetId(n(t, 1)), generation: zombieGenerationOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, dirX: Math.cos(a), dirY: Math.sin(a), weapon: weaponOf(b, n(t, 5)), sourceId: playerIdOfSlot(t[6] ?? NET_NONE) };
     }
     case K.FLAME_STARTED:
       return { type: "weapon.flame_started", playerId: pid(t, 1), weapon: weaponOf(b, n(t, 2)) };

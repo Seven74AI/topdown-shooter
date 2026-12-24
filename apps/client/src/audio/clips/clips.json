@@ -399,16 +399,6 @@
   "kbps": 64,
   "bytes": 10910
  },
- "z_rasp": {
-  "freesoundId": 276577,
-  "name": "Dragons Dying Breath",
-  "author": "MickBoere",
-  "license": "CC0 1.0",
-  "url": "https://freesound.org/people/MickBoere/sounds/276577/",
-  "seconds": 1.3,
-  "kbps": 64,
-  "bytes": 10910
- },
  "z_spitter": {
   "freesoundId": 476437,
   "name": "ThroatCutGurgle.mp3",
@@ -968,5 +958,444 @@
   "seconds": 4.6,
   "kbps": 64,
   "bytes": 37451
+ },
+ "z_scream_mourner": {
+  "freesoundId": 844112,
+  "name": "scream_female_dry",
+  "author": "perspektywa_tn",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/perspektywa_tn/sounds/844112/",
+  "seconds": 1.7,
+  "kbps": 96,
+  "bytes": 21360
+ },
+ "z_scream_steward": {
+  "freesoundId": 221546,
+  "name": "Yell EEEH",
+  "author": "joseppujol",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/joseppujol/sounds/221546/",
+  "seconds": 1.7,
+  "kbps": 96,
+  "bytes": 21360,
+  "mixedWith": [
+   {
+    "freesoundId": 411441,
+    "name": "Microphone Feedback",
+    "author": "CreationsByJacobFilms",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/CreationsByJacobFilms/sounds/411441/"
+   }
+  ]
+ },
+ "z_shield_police": {
+  "freesoundId": 525105,
+  "name": "PlasticImpactB5.wav",
+  "author": "jomse",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/jomse/sounds/525105/",
+  "seconds": 1.6,
+  "kbps": 96,
+  "bytes": 20107,
+  "mixedWith": [
+   {
+    "freesoundId": 525101,
+    "name": "PlasticImpactB3.wav",
+    "author": "jomse",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/jomse/sounds/525101/"
+   },
+   {
+    "freesoundId": 525104,
+    "name": "PlasticImpactB6.wav",
+    "author": "jomse",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/jomse/sounds/525104/"
+   },
+   {
+    "freesoundId": 792354,
+    "name": "riot shields testudo",
+    "author": "Diasyl",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Diasyl/sounds/792354/"
+   },
+   {
+    "freesoundId": 340539,
+    "name": "Car_Door_Hit.wav",
+    "author": "mickyman5000",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/mickyman5000/sounds/340539/"
+   },
+   {
+    "freesoundId": 30932,
+    "name": "bullet ricochet.wav",
+    "author": "aust_paul",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/aust_paul/sounds/30932/"
+   }
+  ]
+ },
+ "z_shield_door": {
+  "freesoundId": 340539,
+  "name": "Car_Door_Hit.wav",
+  "author": "mickyman5000",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mickyman5000/sounds/340539/",
+  "seconds": 1.6,
+  "kbps": 96,
+  "bytes": 20107,
+  "mixedWith": [
+   {
+    "freesoundId": 340492,
+    "name": "Steel_Sheet_Bang.wav",
+    "author": "mickyman5000",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/mickyman5000/sounds/340492/"
+   },
+   {
+    "freesoundId": 320353,
+    "name": "Metal Ammo Box",
+    "author": "wchrapcynski",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/wchrapcynski/sounds/320353/"
+   },
+   {
+    "freesoundId": 30932,
+    "name": "bullet ricochet.wav",
+    "author": "aust_paul",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/aust_paul/sounds/30932/"
+   }
+  ]
+ },
+ "z_shove_police": {
+  "freesoundId": 795467,
+  "name": "Grunt 2",
+  "author": "aulix24",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/aulix24/sounds/795467/",
+  "seconds": 1.75,
+  "kbps": 80,
+  "bytes": 18070,
+  "mixedWith": [
+   {
+    "freesoundId": 339363,
+    "name": "drop07.wav",
+    "author": "newagesoup",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/newagesoup/sounds/339363/"
+   },
+   {
+    "freesoundId": 792354,
+    "name": "riot shields testudo",
+    "author": "Diasyl",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Diasyl/sounds/792354/"
+   }
+  ]
+ },
+ "z_shove_door": {
+  "freesoundId": 795467,
+  "name": "Grunt 2",
+  "author": "aulix24",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/aulix24/sounds/795467/",
+  "seconds": 1.75,
+  "kbps": 80,
+  "bytes": 18070,
+  "mixedWith": [
+   {
+    "freesoundId": 778421,
+    "name": "Car_Door_Closing_Dull_04",
+    "author": "BlondPanda",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/BlondPanda/sounds/778421/"
+   },
+   {
+    "freesoundId": 340492,
+    "name": "Steel_Sheet_Bang.wav",
+    "author": "mickyman5000",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/mickyman5000/sounds/340492/"
+   }
+  ]
+ },
+ "o_gen_hum": {
+  "freesoundId": 125168,
+  "name": "transformer-hum.aif",
+  "author": "alienistcog",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/alienistcog/sounds/125168/",
+  "seconds": 6.0,
+  "kbps": 80,
+  "bytes": 60649
+ },
+ "o_gen_coil": {
+  "freesoundId": 384701,
+  "name": "Relay and loud click",
+  "author": "bassmosphere",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/bassmosphere/sounds/384701/",
+  "seconds": 0.7,
+  "kbps": 80,
+  "bytes": 7621
+ },
+ "o_truck_rustle": {
+  "freesoundId": 637760,
+  "name": "plastic tarp sheet hits crinkle.flac",
+  "author": "kyles",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/637760/",
+  "seconds": 5.5,
+  "kbps": 80,
+  "bytes": 55686
+ },
+ "o_truck_tarp1": {
+  "freesoundId": 637762,
+  "name": "plastic tarp sheet pull to the side quickly crinkle.flac",
+  "author": "kyles",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/637762/",
+  "seconds": 1.35,
+  "kbps": 80,
+  "bytes": 14151
+ },
+ "o_truck_tarp2": {
+  "freesoundId": 637762,
+  "name": "plastic tarp sheet pull to the side quickly crinkle.flac",
+  "author": "kyles",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/637762/",
+  "seconds": 1.3,
+  "kbps": 80,
+  "bytes": 13629
+ },
+ "o_truck_tarp3": {
+  "freesoundId": 637762,
+  "name": "plastic tarp sheet pull to the side quickly crinkle.flac",
+  "author": "kyles",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/637762/",
+  "seconds": 1.1,
+  "kbps": 80,
+  "bytes": 11800
+ },
+ "o_truck_tarp4": {
+  "freesoundId": 637762,
+  "name": "plastic tarp sheet pull to the side quickly crinkle.flac",
+  "author": "kyles",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/kyles/sounds/637762/",
+  "seconds": 1.4,
+  "kbps": 80,
+  "bytes": 14674
+ },
+ "o_truck_crate1": {
+  "freesoundId": 339363,
+  "name": "drop07.wav",
+  "author": "newagesoup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/newagesoup/sounds/339363/",
+  "seconds": 0.75,
+  "kbps": 80,
+  "bytes": 8143,
+  "mixedWith": [
+   {
+    "freesoundId": 240329,
+    "name": "Ammo Box.wav",
+    "author": "hotdogtornados",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/hotdogtornados/sounds/240329/"
+   }
+  ]
+ },
+ "o_truck_crate2": {
+  "freesoundId": 339363,
+  "name": "drop07.wav",
+  "author": "newagesoup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/newagesoup/sounds/339363/",
+  "seconds": 0.75,
+  "kbps": 80,
+  "bytes": 8143,
+  "mixedWith": [
+   {
+    "freesoundId": 240329,
+    "name": "Ammo Box.wav",
+    "author": "hotdogtornados",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/hotdogtornados/sounds/240329/"
+   }
+  ]
+ },
+ "o_truck_crate3": {
+  "freesoundId": 339363,
+  "name": "drop07.wav",
+  "author": "newagesoup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/newagesoup/sounds/339363/",
+  "seconds": 0.75,
+  "kbps": 80,
+  "bytes": 8143,
+  "mixedWith": [
+   {
+    "freesoundId": 240329,
+    "name": "Ammo Box.wav",
+    "author": "hotdogtornados",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/hotdogtornados/sounds/240329/"
+   }
+  ]
+ },
+ "o_radio_static": {
+  "freesoundId": 836185,
+  "name": "Radio Static",
+  "author": "_MokeyMokey",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/_MokeyMokey/sounds/836185/",
+  "seconds": 8.0,
+  "kbps": 80,
+  "bytes": 80763
+ },
+ "o_done_generator": {
+  "freesoundId": 262510,
+  "name": "Gym Lights Powering Up",
+  "author": "OBXJohn",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/OBXJohn/sounds/262510/",
+  "seconds": 2.35,
+  "kbps": 80,
+  "bytes": 24078,
+  "mixedWith": [
+   {
+    "freesoundId": 384701,
+    "name": "Relay and loud click",
+    "author": "bassmosphere",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/bassmosphere/sounds/384701/"
+   },
+   {
+    "freesoundId": 125168,
+    "name": "transformer-hum.aif",
+    "author": "alienistcog",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/alienistcog/sounds/125168/"
+   }
+  ]
+ },
+ "o_done_truck": {
+  "freesoundId": 811949,
+  "name": "Truck tailgate shutting",
+  "author": "DigPro120",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/DigPro120/sounds/811949/",
+  "seconds": 2.15,
+  "kbps": 80,
+  "bytes": 22249,
+  "mixedWith": [
+   {
+    "freesoundId": 240329,
+    "name": "Ammo Box.wav",
+    "author": "hotdogtornados",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/hotdogtornados/sounds/240329/"
+   }
+  ]
+ },
+ "o_done_radio": {
+  "freesoundId": 701326,
+  "name": "Walkie Talkie famous beep",
+  "author": "SEF7",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/SEF7/sounds/701326/",
+  "seconds": 1.84,
+  "kbps": 80,
+  "bytes": 19114,
+  "mixedWith": [
+   {
+    "freesoundId": 47646,
+    "name": "End radio transmission",
+    "author": "ReadeOnly",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/ReadeOnly/sounds/47646/"
+   }
+  ]
+ },
+ "e_bounty": {
+  "freesoundId": 485776,
+  "name": "Heavy Money Bag - 5.wav",
+  "author": "SpaceJoe",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/SpaceJoe/sounds/485776/",
+  "seconds": 1.4,
+  "kbps": 80,
+  "bytes": 14674,
+  "mixedWith": [
+   {
+    "freesoundId": 558991,
+    "name": "coins-falling-022.wav",
+    "author": "Gerent",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Gerent/sounds/558991/"
+   }
+  ]
+ },
+ "e_twist_bell": {
+  "freesoundId": 219047,
+  "name": "Church Clock Strikes 1.wav",
+  "author": "JarredGibb",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/JarredGibb/sounds/219047/",
+  "seconds": 3.0,
+  "kbps": 96,
+  "bytes": 36720,
+  "mixedWith": [
+   {
+    "freesoundId": 271945,
+    "name": "Stingers and Stabs 001.wav",
+    "author": "OverlookHotelRecords",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/OverlookHotelRecords/sounds/271945/"
+   }
+  ]
+ },
+ "t_smart_target": {
+  "freesoundId": 740238,
+  "name": "Servo 1",
+  "author": "JoontheFloof",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/JoontheFloof/sounds/740238/",
+  "seconds": 0.12,
+  "kbps": 96,
+  "bytes": 2239,
+  "mixedWith": [
+   {
+    "freesoundId": 740253,
+    "name": "Relay 3",
+    "author": "JoontheFloof",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/JoontheFloof/sounds/740253/"
+   }
+  ]
+ },
+ "o_gen_spin": {
+  "freesoundId": 641208,
+  "name": "transformer at night.wav",
+  "author": "ideaph",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/ideaph/sounds/641208/",
+  "seconds": 8.0,
+  "kbps": 80,
+  "bytes": 80763
+ },
+ "o_done_horn": {
+  "freesoundId": 150981,
+  "name": "caralarm.wav",
+  "author": "soundingoffagain",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/soundingoffagain/sounds/150981/",
+  "seconds": 1.4,
+  "kbps": 80,
+  "bytes": 14674
  }
 }

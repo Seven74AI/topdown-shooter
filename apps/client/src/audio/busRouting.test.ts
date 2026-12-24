@@ -189,6 +189,16 @@ describe("Story 9.8: bus routing", () => {
       stop();
     }
 
+    // Epic 14: working at each side objective
+    const { startWork } = await import("./objectiveWork");
+    for (const kind of ["generator", "truck", "radio"] as const) {
+      const since3 = f.nodes.length;
+      const v = startWork(kind, 0, 0);
+      v?.update(0.7, 20, true, 0, 0);
+      check(`work: ${kind}`, since3, "sfx");
+      v?.stop();
+    }
+
     // review L4: the car alarm is positional: the team floor (designer S1 a: 50 %) from 30 m, full and panned at 1 m
     setListener(0, 0);
     const alarmSince = f.nodes.length;

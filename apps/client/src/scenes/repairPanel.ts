@@ -150,6 +150,8 @@ export class RepairPanel {
    */
   upgradeShown = false;
   upgradeLabel = "";
+  /** Story 14.6: the upgrade makes a turret smart. */
+  upgradeSmart = false;
   upgradeReason = "";
   upgradeErrorNow: UpgradeError | null = null;
   /** Story 5.9 (brief 14): the type I asked to upgrade FROM; "Upgrade…" (Story 9.7b: it was "Upgrading…", wider than its 78 px plate in Oswald) until the World's type differs (or a refusal clears it). */
@@ -271,6 +273,7 @@ export class RepairPanel {
     this.upgradeErrorNow = step ? upgradeError(world, playerId, b.id) : null;
     // Story 7.4 (K5, decision 7.4 D2): the 5.21 action bar hides Upgrade for a player without Barricade upgrades.
     this.upgradeShown = pending || (step !== null && this.upgradeErrorNow !== "not_unlocked");
+    if (!pending) this.upgradeSmart = step !== null && buildingStats(world.balance, step.type)?.turret?.smart !== undefined;
     this.error = repairError(world, playerId, b.id);
     // Story 5.20: Sell on my own buildings; the refund the server will give (F2: the tier price is
     // everything paid, 5.9's ladder rule; what I paid this phase comes back whole).

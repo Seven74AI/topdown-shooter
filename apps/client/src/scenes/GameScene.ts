@@ -96,6 +96,8 @@ import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, st
 import { startTeammateLoop } from "../audio/placeholderSfx";
 import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
+import { epic14EventSound, twistSound } from "../audio/epic14Sounds";
+import { ObjectiveSound } from "../audio/objectiveWork";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
 import { warnProgress } from "../render/bossWarnLook";
@@ -132,7 +134,7 @@ import { GrenadeView } from "../render/GrenadeView";
 import { ExplosionView } from "../render/ExplosionView";
 import { STALE_EXPLOSION_S, blastLookFor } from "../render/grenadeFx";
 import { CityView } from "../render/city/CityView";
-import { TurretView } from "../render/TurretView";
+import { TurretView, type TurretContext } from "../render/TurretView";
 import { FloodlightView } from "../render/FloodlightView";
 import { DarknessView, padDarknessView } from "../render/darkness/DarknessView";
 import { hazardGhostFor } from "../render/city/rainLook";
@@ -597,7 +599,8 @@ export class GameScene extends Phaser.Scene {
   ambience: AmbiencePlayer | null = null;
   /** Story 9.10: the current survivor event's voice (0 man / 1 woman / 2 child). */
   private survivorVoice = 0;
-  /** Story 3.6: turret plates and heads (aim from the World / `turret.fired`). */
+  /** Stories 3.6, 14.6: the turrets (aim from the World / `turret.fired`), and what they read besides the World. */
+  private readonly turretCtx: TurretContext = { tick: 0, drops: null, nowMs: 0, placing: null, selected: 0 };
   private turretView: TurretView | null = null;
   /** Story 5.10: floodlight pools (pooled glow images) and med station rings; the heal cue from state. */
   private floodlightView: FloodlightView | null = null;
@@ -783,6 +786,7 @@ export class GameScene extends Phaser.Scene {
   private objectiveView: ObjectiveView | null = null;
   private radioDropView: RadioDropView | null = null;
   private readonly objectiveReader = new ObjectiveReader();
+  private readonly objectiveSound = new ObjectiveSound();
   private readonly objectiveCam: ObjectiveCam = { vx: 0, vy: 0, vw: 0, vh: 0, sw: 0, sh: 0, k: 1, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
   /** What the objective's edge marker, then the crate's arrow, then the loot badge keep off: the HUD and the arrows placed before. */
   private readonly arrowAvoid: ScreenRect[] = [];
@@ -1171,6 +1175,7 @@ export class GameScene extends Phaser.Scene {
       this.bountyMark?.destroy();
       this.bountyMark = null;
       this.objectiveView = null; // Story 14.5: its objects go with the scene
+      this.objectiveSound.stop();
       this.radioDropView = null;
       this.newZombieFx?.destroy();
       this.newZombieFx = null;
@@ -1856,6 +1861,7 @@ export class GameScene extends Phaser.Scene {
       m.repairLabel = p.label;
       m.upgradeShown = p.upgradeShown;
       m.upgradeLabel = p.upgradeLabel;
+      m.upgradeSmart = p.upgradeSmart;
       m.upgradeReason = p.upgradeReason;
       m.sellShown = p.sellShown;
       m.sellLabel = p.sellLabelText;
@@ -2336,10 +2342,17 @@ export class GameScene extends Phaser.Scene {
     this.keepOff(ev.flagArrowAt(), size, 1);
     const next = comingLook(host.world);
     if (next !== null) view.prepare(next); // its pictures are baked before it stands there
-    view.update(this.objectiveReader.read(host.world, host.serverTick), dtS, c, host.world.decay.stage, isBlackoutNow(host.world), avoid, this.hudModel.statusText !== "" ? statusLineRect(c.sw, c.insets, c.k, this.hudModel.statusText.length, this.statusRect) : null);
+    const shown = this.objectiveReader.read(host.world, host.serverTick);
+    this.objectiveSound.update(shown, this.objectiveHeard(host));
+    view.update(shown, dtS, c, host.world.decay.stage, isBlackoutNow(host.world), avoid, this.hudModel.statusText !== "" ? statusLineRect(c.sw, c.insets, c.k, this.hudModel.statusText.length, this.statusRect) : null);
     this.keepOff(view.edgeArrowAt(), 2 * EDGE_REACH_M * (c.vw > 0 ? c.sw / c.vw : 1), 2);
     this.radioDropView?.update(dtS, host.serverTick, c.vx, c.vy, c.vw, c.vh, c.sw, c.sh, c.k, c.insets, avoid);
     this.keepOff(this.radioDropView?.edgeArrowAt() ?? null, size, 3);
+  }
+  /** Epic 14: work is heard while the run goes on: not in a solo pause, a hidden tab, without my link, or once the run is over. */
+  private objectiveHeard(host: SceneHost): boolean {
+    const phase = host.world.run.phase;
+    return (phase === "build" || phase === "wave") && !this.gameOver && this.localHost?.paused !== true && !mateLoopsMuted(document.hidden === true, this.isOnline, linkStore.get().status);
   }
   private keepOff(at: Readonly<EventArrowPlace> | null, size: number, slot: number): void {
     if (at) this.arrowAvoid.push(eventArrowDrawnRect(at, size, this.arrowRects[slot] as ScreenRect));
@@ -2500,6 +2513,7 @@ export class GameScene extends Phaser.Scene {
       const e = events[i];
       if (!e) continue;
       this.fxView?.handle(e);
+      this.turretView?.handle(e, host.world); // Story 14.6
       this.poseEvent(host, e); // Story 9.3: shots, swings, reloads and swaps time the survivors' poses
       this.buildSpend.handle(e, localId, host.world.balance); // Story 5.20: the panel's Take back / Sell label
       if (e.type === "building.sold") this.onSold(e, localId);
@@ -2511,6 +2525,7 @@ export class GameScene extends Phaser.Scene {
         zombieAttackSound(this.zombieView.drawnTypeIx(zid), this.zombieView.drawnXs[zid] ?? 0, this.zombieView.drawnYs[zid] ?? 0);
       } else if (e.type === "zombie.killed" && this.zombieView?.shownRecently(e.zombieId)) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y, e.weapon);
       else if (e.type === "acid.splashed" && e.hitPlayerId !== null && (e.ageS ?? 0) <= ACID_SOUND_MAX_AGE_S) spitHitSound(e.x, e.y);
+      if (this.zombieView) epic14EventSound(e, host.world, localId, this.zombieView.newLook);
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);
       // Story 5.4: the flame cones (burst edges) and the flamer's own friendly-fire cue.
@@ -2711,7 +2726,13 @@ export class GameScene extends Phaser.Scene {
       this.mineRearmMe.alive = meNow.status === "alive";
     }
     this.mineView?.update(host.world, this.time.now, meNow ? this.mineRearmMe : undefined, this.localHost?.paused === true ? 0 : deltaMs);
-    this.turretView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
+    const tc = this.turretCtx;
+    tc.tick = host.renderTick;
+    tc.drops = this.placeFxView;
+    tc.nowMs = this.time.now;
+    tc.placing = this.placement.active ? this.placement.type : null;
+    tc.selected = this.repairPanel.id;
+    this.turretView?.update(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000, tc);
     this.medStationView?.update(host.world, this.cameras.main.zoom); // Story 5.10
     this.selectView?.update(host.world, this.repairPanel.id);
     const player = host.world.players.get(localId);
@@ -2735,7 +2756,10 @@ export class GameScene extends Phaser.Scene {
       heard = true;
       this.updateRushMarkers(host.alpha, camX, camY);
       const twist = this.twistCue.update(host.world, bannerShowing(this.hudModel, this.time.now, BANNER_SHOW_MS), this.time.now); // Story 14.1
-      if (twist) this.showBanner(TWIST_TITLE[twist], "", TWIST_BANNER_MS, `WAVE ${this.twistCue.wave} TWIST`, twistRule(twist, host.world.balance));
+      if (twist) {
+        this.showBanner(TWIST_TITLE[twist], "", TWIST_BANNER_MS, `WAVE ${this.twistCue.wave} TWIST`, twistRule(twist, host.world.balance));
+        twistSound();
+      }
       this.bountyMark?.update(host.world, host.alpha, this.fogAt);
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);

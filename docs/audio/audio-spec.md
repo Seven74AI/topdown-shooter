@@ -47,7 +47,7 @@ walkers and crawlers (silent before 9.10) stay silent without their recordings.
   once per round), Machete / Fire Axe swing or hit (a hit plays the hit alone), Chainsaw rev loop + start on taking it out,
   Flamethrower and Gas torch loops (distinct), grenade / molotov throws (the molotov's swoosh after the lighter flick), the
   molotov smash where it lands, the grenade blast.
-- **Zombies:** walker and crawler groans (each now and then), Runner shriek, Spitter gurgle (windup) + spit, Bloater swelling
+- **Zombies:** walker groans and the crawler's drag (each now and then), Runner shriek, Spitter gurgle (windup) + spit, Bloater swelling
   and blast, Brute roar on spawn, Brute wind-up growl (balance `windupS`) and its hit as it leaves the windup.
 - **Behemoth:** arrival (balance `warningS`), slam / charge / throw telegraphs filling the telegraph (the event's ticks), their
   impacts on their events, the enrage roar.
@@ -111,6 +111,48 @@ hooks are in `audio/animationSoundHooks.ts`, called from GameScene's event loop;
 - Voice limits: attacks 3, falls 3, gore 3 (the nearest). Recordings only: these moments stay silent while a clip is missing (they
   made no sound before).
 
+## Epic 14: new zombies, side objectives, bounty, twist, Smart turret
+
+Designer 2026-12-24, from `proposals/epic-14/sounds.html`: SS-A, RB-B, RS-A, OT-A, OR-A, BK-B, TW-A, ST-A, and from round 2 (`sounds-2.html`) OG-E and OD-D; "All zombies do not need
+breathing sounds. Remove the one for screamer at least". The clips are the page's own files (`tools/audio/clips.py --epic14`) at the
+page's levels. Hooks: `audio/epic14Sounds.ts` (one call per event, the same events solo and online), the shove from
+`ZombieView`, the working sounds in `audio/objectiveWork.ts`. All on the SFX bus.
+
+| Moment | Cue | What plays | Heard | At once |
+| --- | --- | --- | --- | --- |
+| Screamer screams (`screamer.screamed`) | `zombie_screamer_scream` | the mourner raw, the steward through the megaphone (the zombie's own look) | by distance | 3 |
+| Bullet on a shield (`zombie.shot_blocked`) | `zombie_shield_hit` | clack and ricochet, police shield or car door: one of four takes, never the same twice running, pitch ±6 %, level ±15 %; steady fire eases to 60 % | by distance | 4, starts ≥ 80 ms apart (a Shotgun blast is one) unless clearly nearer than the last |
+| Riot zombie winds up his shove | `zombie_riot_shove` | the grunt | by distance | 8 with the slam (4 Riots) |
+| The shove is let go, hit or miss | `zombie_riot_shove_hit` | the slam, when the shield is fully out | by distance | 8 with the grunt |
+| Bounty paid to me (`money.earned`, reason `bounty`) | `event_bounty_paid` | a bag of coins | everywhere | 1 |
+| Wave twist announced (with its banner) | `event_twist_announced` | a church bell | everywhere | 1 |
+| Smart turret chose a new target | `turret_smart_target` | a motor tick | by distance | 2, starts ≥ 0.5 s apart |
+| Side objective finished | `objective_done_generator` / `_truck` / `_radio` | the prop's own ending | by distance | 1 each |
+| 0.3 s after that ending | `objective_done_horn` | a truck horn, one short, one long | everywhere, as the reward's line is read by every player | 1 |
+
+- **No zombie breathes:** the Crawler lost its rasping breath too ("Remove it too"); its drag on the ground stays, at the same level.
+- **No sound before the scream:** no breath in at the warning, and the Screamer no longer groans like a Walker as it walks. Its claw and
+  its fall still borrow the Walker's sounds, the Riot zombie's fall the Brute's (no pick asked).
+- A sound more than 1 s late (a tab that slept) is skipped. The scream, shield and shove stop at the scene's end and when the page hides.
+- Without its recording the shove falls back to the Brute's windup and hit and the others stay silent.
+- **Smart turret:** the cue plays on a `turret.fired` marked `newTarget` (Story 14.6: the first shot at a new target). Six turrets in a crowd of about 50 chose
+  1.9 to 2.6 targets a second, up to 10 in the worst second (measured in game), so all turrets together tick at most twice a second: about 1 on average.
+- **Screams:** three can overlap; the rules allow two Screamers alive, so none is dropped.
+
+**Working at a side objective** (`ObjectiveSound`, one voice, by distance, following the job's own record: a late join or a
+reconnect hears the job where it is):
+
+| Prop | While somebody holds | Paused |
+| --- | --- | --- |
+| Generator (OG-E) | three coils in front of a hum, all turning at one speed that rises with the job; a switch clunks as each coil lights (0, 1/3, 2/3) and it runs up to that speed | it slows to a low idle and comes back where it was |
+| Ammo truck (OT-A) | tarp and crates, every 1.75 s at first, every 0.8 s at the end, over a rustle | silent |
+| Radio (OR-A) | static that clears while a Morse signal (D R O P) comes up | a faint hiss, no Morse |
+
+It starts with the first work, and stops when the prop is finished or leaves, when the run ends, in a solo pause, on a hidden tab, while my link
+is down and with the scene. A hold carried on into the break after the wave is heard until it ends. The ending and the horn play once, only for who saw the job
+unfinished. The horn is a new recording cut from the car alarm's (an octave down); it has its own clip and voice, so the car alarm neither cuts it nor is cut by it.
+Levels and mixes: `audio/objectiveWorkSpec.ts`.
+
 ## Adaptive music (Story 9.9)
 
 Take MU1 "Rust & Rain" (designer 2026-12-05: "just build your recommendation"): dark ambient drones and industrial
@@ -137,11 +179,11 @@ A solo pause keeps the music playing (the phase does not change; main session's 
 
 The clips are MP3 mono 44.1 kHz (one format Safari decodes), hashed static assets imported with `?url`
 (`apps/client/src/audio/clips/`). Nothing preloads them: they are fetched and decoded once, after the game starts
-(`clipLoader.ts`), so they are outside the first-load budget (Story 10.4). Budget: Stories 9.8 + 9.10 (+ 9.10b) + the 9.9 music together ≤ 3 MB
+(`clipLoader.ts`), so they are outside the first-load budget (Story 10.4). Budget: Stories 9.8 + 9.10 (+ 9.10b) + the 9.9 music + Epic 14 together ≤ 3 MB
 (`tools/checks/audioClips.test.ts`). Built offline by `tools/audio/clips.py` from the Freesound HQ previews, cut exactly as on the R1
 proposal page (`docs/audio/proposals/`).
 
-Clips: 97 files, 2065 KB (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB; Story 9.10b: 16 files, 108 KB; Story 9.9 music: 8 files, 312 KB).
+Clips: 121 files, 2657 KB of 3072 (Story 9.8: 8 files, 943 KB; Story 9.10: 64 files, 691 KB; Story 9.10b: 16 files, 108 KB; Story 9.9 music: 8 files, 312 KB; Epic 14: 25 files, 603 KB).
 
 ## Recordings (credits)
 
@@ -190,7 +232,6 @@ Source: Freesound (freesound.org).
 | `z_runner_a` | Runner shriek (RA) | SFX | [435651](https://freesound.org/people/Wakerone/sounds/435651/) Zombie Demon Scream | Wakerone | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
 | `z_runner_b` | Runner shriek (RB) | SFX | [179345](https://freesound.org/people/lolamadeus/sounds/179345/) Monster Zombie Scream.wav | lolamadeus | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
 | `z_crawler` | Crawler drag (RC) | SFX | [535762](https://freesound.org/people/PostProdDog/sounds/535762/) Repositioning a Body on Gritty Concrete | PostProdDog | CC0 1.0 | 1.3 s, 64 kbps, 11 KB |
-| `z_rasp` | Crawler breath (RC) | SFX | [276577](https://freesound.org/people/MickBoere/sounds/276577/) Dragons Dying Breath | MickBoere | CC0 1.0 | 1.3 s, 64 kbps, 11 KB |
 | `z_spitter` | Spitter windup gurgle (RA) | SFX | [476437](https://freesound.org/people/shelbyshark/sounds/476437/) ThroatCutGurgle.mp3 | shelbyshark | CC0 1.0 | 0.9 s, 64 kbps, 8 KB |
 | `z_spit` | Spitter spit | SFX | [452171](https://freesound.org/people/bananplyte/sounds/452171/) Spit 3 - The Ridge - Spanker | bananplyte | CC0 1.0 | 0.39 s, 64 kbps, 4 KB |
 | `z_bloater_swell` | Bloater swelling (RA) | SFX | [720820](https://freesound.org/people/R1nkata/sounds/720820/) Stomach Gurgle 9 | R1nkata | CC0 1.0 | 1.1 s, 64 kbps, 9 KB |
@@ -247,3 +288,28 @@ Source: Freesound (freesound.org).
 | `m_oil_drum` | Music: oil-drum backbeat (wave L2) | music | [506274](https://freesound.org/people/f-r-a-g-i-l-e/sounds/506274/) Percussion on an Old Empty Oil Drum | f-r-a-g-i-l-e | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
 | `m_drum_big` | Music: big drum (wave L3, boss) | music | [139507](https://freesound.org/people/robertmcdonald/sounds/139507/) Drum Hit 3.wav | robertmcdonald | CC0 1.0 | 1.5 s, 64 kbps, 12 KB |
 | `m_hit_dark` | Music: the boss entrance hit | music | [701308](https://freesound.org/people/xkeril/sounds/701308/) Hit reverb (dark) | xkeril | CC0 1.0 | 4.6 s, 64 kbps, 37 KB |
+| `z_scream_mourner` | Screamer's scream, the mourner (SS-A) | SFX | [844112](https://freesound.org/people/perspektywa_tn/sounds/844112/) scream_female_dry | perspektywa_tn | CC0 1.0 | 1.7 s, 96 kbps, 21 KB |
+| `z_scream_steward` | Screamer's scream, the steward through the megaphone (SS-A) | SFX | [221546](https://freesound.org/people/joseppujol/sounds/221546/) Yell EEEH + [411441](https://freesound.org/people/CreationsByJacobFilms/sounds/411441/) Microphone Feedback | joseppujol, CreationsByJacobFilms | CC0 1.0 | 1.7 s, 96 kbps, 21 KB |
+| `z_shield_police` | Bullet on the police shield, four takes (RB-B) | SFX | [525105](https://freesound.org/people/jomse/sounds/525105/) PlasticImpactB5.wav + [525101](https://freesound.org/people/jomse/sounds/525101/) PlasticImpactB3.wav + [525104](https://freesound.org/people/jomse/sounds/525104/) PlasticImpactB6.wav + [792354](https://freesound.org/people/Diasyl/sounds/792354/) riot shields testudo + [340539](https://freesound.org/people/mickyman5000/sounds/340539/) Car_Door_Hit.wav + [30932](https://freesound.org/people/aust_paul/sounds/30932/) bullet ricochet.wav | jomse, Diasyl, mickyman5000, aust_paul | CC0 1.0 | 1.6 s, 96 kbps, 20 KB |
+| `z_shield_door` | Bullet on the car door, four takes (RB-B) | SFX | [340539](https://freesound.org/people/mickyman5000/sounds/340539/) Car_Door_Hit.wav + [340492](https://freesound.org/people/mickyman5000/sounds/340492/) Steel_Sheet_Bang.wav + [320353](https://freesound.org/people/wchrapcynski/sounds/320353/) Metal Ammo Box + [30932](https://freesound.org/people/aust_paul/sounds/30932/) bullet ricochet.wav | mickyman5000, wchrapcynski, aust_paul | CC0 1.0 | 1.6 s, 96 kbps, 20 KB |
+| `z_shove_police` | Riot shove, grunt and slam, police shield (RS-A) | SFX | [795467](https://freesound.org/people/aulix24/sounds/795467/) Grunt 2 + [339363](https://freesound.org/people/newagesoup/sounds/339363/) drop07.wav + [792354](https://freesound.org/people/Diasyl/sounds/792354/) riot shields testudo | aulix24, newagesoup, Diasyl | CC0 1.0 | 1.75 s, 80 kbps, 18 KB |
+| `z_shove_door` | Riot shove, grunt and slam, car door (RS-A) | SFX | [795467](https://freesound.org/people/aulix24/sounds/795467/) Grunt 2 + [778421](https://freesound.org/people/BlondPanda/sounds/778421/) Car_Door_Closing_Dull_04 + [340492](https://freesound.org/people/mickyman5000/sounds/340492/) Steel_Sheet_Bang.wav | aulix24, BlondPanda, mickyman5000 | CC0 1.0 | 1.75 s, 80 kbps, 18 KB |
+| `o_gen_hum` | Generator: the coils' hum (OG-E) | SFX | [125168](https://freesound.org/people/alienistcog/sounds/125168/) transformer-hum.aif | alienistcog | CC0 1.0 | 6.0 s, 80 kbps, 59 KB |
+| `o_gen_coil` | Generator: a coil switches on (OG-E) | SFX | [384701](https://freesound.org/people/bassmosphere/sounds/384701/) Relay and loud click | bassmosphere | CC0 1.0 | 0.7 s, 80 kbps, 7 KB |
+| `o_truck_rustle` | Truck: the tarp's rustle under the work (OT-A) | SFX | [637760](https://freesound.org/people/kyles/sounds/637760/) plastic tarp sheet hits crinkle.flac | kyles | CC0 1.0 | 5.5 s, 80 kbps, 54 KB |
+| `o_truck_tarp1` | Truck: the tarp pulled back, take 1 (OT-A) | SFX | [637762](https://freesound.org/people/kyles/sounds/637762/) plastic tarp sheet pull to the side quickly crinkle.flac | kyles | CC0 1.0 | 1.35 s, 80 kbps, 14 KB |
+| `o_truck_tarp2` | Truck: the tarp pulled back, take 2 (OT-A) | SFX | [637762](https://freesound.org/people/kyles/sounds/637762/) plastic tarp sheet pull to the side quickly crinkle.flac | kyles | CC0 1.0 | 1.3 s, 80 kbps, 13 KB |
+| `o_truck_tarp3` | Truck: the tarp pulled back, take 3 (OT-A) | SFX | [637762](https://freesound.org/people/kyles/sounds/637762/) plastic tarp sheet pull to the side quickly crinkle.flac | kyles | CC0 1.0 | 1.1 s, 80 kbps, 12 KB |
+| `o_truck_tarp4` | Truck: the tarp pulled back, take 4 (OT-A) | SFX | [637762](https://freesound.org/people/kyles/sounds/637762/) plastic tarp sheet pull to the side quickly crinkle.flac | kyles | CC0 1.0 | 1.4 s, 80 kbps, 14 KB |
+| `o_truck_crate1` | Truck: a crate set down, take 1 (OT-A) | SFX | [339363](https://freesound.org/people/newagesoup/sounds/339363/) drop07.wav + [240329](https://freesound.org/people/hotdogtornados/sounds/240329/) Ammo Box.wav | newagesoup, hotdogtornados | CC0 1.0 | 0.75 s, 80 kbps, 8 KB |
+| `o_truck_crate2` | Truck: a crate set down, take 2 (OT-A) | SFX | [339363](https://freesound.org/people/newagesoup/sounds/339363/) drop07.wav + [240329](https://freesound.org/people/hotdogtornados/sounds/240329/) Ammo Box.wav | newagesoup, hotdogtornados | CC0 1.0 | 0.75 s, 80 kbps, 8 KB |
+| `o_truck_crate3` | Truck: a crate set down, take 3 (OT-A) | SFX | [339363](https://freesound.org/people/newagesoup/sounds/339363/) drop07.wav + [240329](https://freesound.org/people/hotdogtornados/sounds/240329/) Ammo Box.wav | newagesoup, hotdogtornados | CC0 1.0 | 0.75 s, 80 kbps, 8 KB |
+| `o_radio_static` | Radio: the static (OR-A) | SFX | [836185](https://freesound.org/people/_MokeyMokey/sounds/836185/) Radio Static | _MokeyMokey | CC0 1.0 | 8.0 s, 80 kbps, 79 KB |
+| `o_done_generator` | Generator finished: its own ending (OD-D) | SFX | [262510](https://freesound.org/people/OBXJohn/sounds/262510/) Gym Lights Powering Up + [384701](https://freesound.org/people/bassmosphere/sounds/384701/) Relay and loud click + [125168](https://freesound.org/people/alienistcog/sounds/125168/) transformer-hum.aif | OBXJohn, bassmosphere, alienistcog | CC0 1.0 | 2.35 s, 80 kbps, 24 KB |
+| `o_done_truck` | Truck finished: its own ending (OD-D) | SFX | [811949](https://freesound.org/people/DigPro120/sounds/811949/) Truck tailgate shutting + [240329](https://freesound.org/people/hotdogtornados/sounds/240329/) Ammo Box.wav | DigPro120, hotdogtornados | CC0 1.0 | 2.15 s, 80 kbps, 22 KB |
+| `o_done_radio` | Radio finished: its own ending (OD-D) | SFX | [701326](https://freesound.org/people/SEF7/sounds/701326/) Walkie Talkie famous beep + [47646](https://freesound.org/people/ReadeOnly/sounds/47646/) End radio transmission | SEF7, ReadeOnly | CC0 1.0 | 1.84 s, 80 kbps, 19 KB |
+| `e_bounty` | Bounty paid, the bag of coins (BK-B) | SFX | [485776](https://freesound.org/people/SpaceJoe/sounds/485776/) Heavy Money Bag - 5.wav + [558991](https://freesound.org/people/Gerent/sounds/558991/) coins-falling-022.wav | SpaceJoe, Gerent | CC0 1.0 | 1.4 s, 80 kbps, 14 KB |
+| `e_twist_bell` | Wave twist announced, the bell (TW-A) | SFX | [219047](https://freesound.org/people/JarredGibb/sounds/219047/) Church Clock Strikes 1.wav + [271945](https://freesound.org/people/OverlookHotelRecords/sounds/271945/) Stingers and Stabs 001.wav | JarredGibb, OverlookHotelRecords | CC0 1.0 | 3.0 s, 96 kbps, 36 KB |
+| `t_smart_target` | Smart turret chose a target (ST-A) | SFX | [740238](https://freesound.org/people/JoontheFloof/sounds/740238/) Servo 1 + [740253](https://freesound.org/people/JoontheFloof/sounds/740253/) Relay 3 | JoontheFloof | CC0 1.0 | 0.12 s, 96 kbps, 2 KB |
+| `o_gen_spin` | Generator: the hum behind the coils, spinning up (OG-E) | SFX | [641208](https://freesound.org/people/ideaph/sounds/641208/) transformer at night.wav | ideaph | CC0 1.0 | 8.0 s, 80 kbps, 79 KB |
+| `o_done_horn` | Side objective finished: the truck horn for everybody (OD-D) | SFX | [150981](https://freesound.org/people/soundingoffagain/sounds/150981/) caralarm.wav | soundingoffagain | CC0 1.0 | 1.4 s, 80 kbps, 14 KB |

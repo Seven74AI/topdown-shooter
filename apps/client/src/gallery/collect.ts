@@ -21,6 +21,7 @@ import { ensureCrewAtlas, pumpCrewRelight } from "../render/city/crewArt";
 import { CITY_MATERIALS_FRAMES, CITY_MATERIALS_KEY, CITY_MATERIALS_URL } from "../render/city/cityMaterialsAtlas";
 import { ensureEventTextures } from "../render/city/eventArt";
 import { ensureObjectiveArt, finishObjectiveArtNow } from "../render/city/objectiveBake";
+import { ensureTurretArt, finishTurretArtNow } from "../render/city/turretBake";
 import { ensureObjectiveFx } from "../render/city/objectiveFx";
 import { ensureLootBagTextures } from "../render/city/lootBagAtlas";
 import { loadBalance } from "@topdown/shared";
@@ -146,6 +147,10 @@ async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | 
               ensureObjectiveFx(this, [...new Set([obj.generator.holdS, obj.truck.holdS, obj.radio.holdS])], obj.ringM);
               ensureObjectiveArt(this, { worker: false });
               finishObjectiveArtNow();
+            },
+            () => {
+              ensureTurretArt(this, { worker: false }); // Story 14.6: both looks, both smart parts, every step of damage
+              finishTurretArtNow();
             },
           ];
           progress?.(0, steps.length + 1);

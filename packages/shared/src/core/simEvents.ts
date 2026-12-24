@@ -104,7 +104,7 @@ export type SimEvent =
   /** Story 3.1: a build phase started; `wave` is the wave that comes after it. */
   | { type: "build.started"; wave: number }
   /** Story 3.2: the economy system paid `amount` into `playerId`'s wallet. */
-  | { type: "money.earned"; playerId: string; amount: number; reason: MoneyReason }
+  | { type: "money.earned"; playerId: string; amount: number; reason: MoneyReason; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 3.4: `ownerId` placed a building (min corner on lattice point gx, gy in 0.5 m units; rotation 0–3). */
   | { type: "building.placed"; buildingId: number; buildingType: string; ownerId: string; gx: number; gy: number; rot: number; /** Story 5.23: client only (never on the wire): seconds since it happened, set by NetSimHost on drain (a woken tab plays no feel). */ ageS?: number }
   /** Story 3.5: zombies broke a building (it is already removed; position for the debris FX). */
@@ -168,12 +168,12 @@ export type SimEvent =
   /** Story 14.3: Screamer `zombieId` stopped at (x, y) and warns (its streamed WINDUP state); it screams `scream.windupS` later unless it dies. */
   | { type: "screamer.warned"; zombieId: number; x: number; y: number; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 14.3: it screams from now for `scream.screamS` (its streamed SCREAM state) at (x, y): `boosted` zombies round it were sped up (each one's streamed "sped up" bit). */
-  | { type: "screamer.screamed"; zombieId: number; x: number; y: number; boosted: number; /** Client only: seconds since it happened. */ ageS?: number }
+  | { type: "screamer.screamed"; zombieId: number; x: number; y: number; boosted: number; /** Client only: the generation its wire id carried (the slot may hold another by now). */ generation?: number; /** Client only: seconds since it happened. */ ageS?: number }
   /**
    * Story 14.4: a shield stopped a bullet: no damage, no `zombie.hit`. (x, y) = where it met the shield, (dirX, dirY) = the
    * bullet's direction; `sourceId` = the shooter (null for a turret's shot, with its `buildingId`, server only).
    */
-  | { type: "zombie.shot_blocked"; zombieId: number; x: number; y: number; dirX: number; dirY: number; weapon: string; sourceId: string | null; buildingId?: number; /** Client only: seconds since it happened. */ ageS?: number }
+  | { type: "zombie.shot_blocked"; zombieId: number; x: number; y: number; dirX: number; dirY: number; weapon: string; sourceId: string | null; buildingId?: number; /** Client only: the generation its wire id carried (the slot may hold another by now). */ generation?: number; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 5.1: `playerId` upgraded the weapon in `slot` to `level` (2–maxLevel; build phase only). */
   | { type: "weapon.upgraded"; playerId: string; weapon: string; slot: 0 | 1; level: number }
   /** Story 6.9 (G6): `playerId` took the supply crate: `weapon` at `level` into `slot` (any phase; no money). */

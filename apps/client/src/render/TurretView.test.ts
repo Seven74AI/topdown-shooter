@@ -1,0 +1,265 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("phaser", () => ({ default: {}, BlendModes: { NORMAL: 0, ADD: 1 } }));
+import { BUILD_GRID_M, TICK_DT_S, addBuildingAt, addPlayer, buildingCentreX, buildingCentreY, createWorld, damageBuilding, loadBalance, removeBuilding, setBuildingType, spawnZombie, startBuild, startWave, step, type Building, type SimEvent, type World } from "@topdown/shared";
+import type * as PhaserNs from "phaser";
+import { FX_BAND_REPAIR, FX_BAND_UPGRADE, FX_BRASS, FX_STEEL, FX_WOOD, TURRET_FX_KEY, setTurretBakeForTests, type TurretBake } from "./city/turretBake";
+import { PLAIN_KEY, TURRET_SHEETS, plainFrames, turretSheetSpec, type TurretSheetCode } from "./city/turretFrames";
+import { TurretView, type TurretContext } from "./TurretView";
+import { StubScene, nodeCanvas, type StubImage } from "./objectiveView.testkit";
+import { TURRET, lookOf, partOf } from "./turretPlan";
+
+/** Story 14.6: what `TurretView` shows, with the real rules under it and stand-in sheets (the drawings: `turretArt.raster.test.ts`). */
+const balance = loadBalance();
+const noop = (): void => {};
+const FRAME = 1 / 60;
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const STEP = (Math.PI * 2) / TURRET.angles;
+
+let ready: Set<TurretSheetCode>;
+let asked: Set<TurretSheetCode>;
+let scene: StubScene;
+const rect = (name: string): [string, { x: number; y: number; w: number; h: number }] => [name, { x: 0, y: 0, w: 8, h: 8 }];
+beforeEach(() => {
+  scene = new StubScene();
+  const canvas = nodeCanvas(8, 8);
+  scene.tex.set(PLAIN_KEY, { canvas, frames: new Map(plainFrames().map((f) => rect(f.name))) });
+  scene.tex.set(TURRET_FX_KEY, { canvas, frames: new Map([FX_BRASS, FX_STEEL, FX_WOOD, FX_BAND_REPAIR, FX_BAND_UPGRADE].map(rect)) });
+  for (const c of TURRET_SHEETS) {
+    const s = turretSheetSpec(c);
+    scene.tex.set(s.key, { canvas, frames: s.frames });
+  }
+  ready = new Set(TURRET_SHEETS);
+  asked = new Set();
+  setTurretBakeForTests({ request: (c: TurretSheetCode) => asked.add(c), pump: () => false, sheets: { get: (c: TurretSheetCode) => ({ ready: ready.has(c) }) } } as unknown as TurretBake);
+});
+
+const seenIn = (key: RegExp): StubImage[] => [...scene.top].filter((i) => i.visible && key.test(i.texture.key));
+/** The angle a turning picture shows: its own number of 15 degree steps, and the rest it is turned by. */
+const angleOf = (i: StubImage): number => Number(/(\d+)$/.exec(i.frame)?.[1]) * STEP + i.rotation;
+const layer = (key: RegExp, name: string): StubImage => {
+  const i = seenIn(key).find((o) => o.frame.replace(/\d+$/, "").endsWith(name));
+  if (!i) throw new Error(`no ${name}: ${seenIn(/./).map((o) => o.frame).join(" ")}`);
+  return i;
+};
+
+function setup(low = false) {
+  const world: World = createWorld({ balance, seed: 1, systems: { waves: noop, zombies: noop, boss: noop } });
+  addPlayer(world, "p0", 5, 5);
+  const view = new TurretView(scene as unknown as PhaserNs.Scene, low);
+  const events: SimEvent[] = [];
+  world.events.subscribe((e) => events.push(e));
+  startBuild(world);
+  startWave(world);
+  const ctx: TurretContext = { tick: 0, drops: null, nowMs: 0, placing: null, selected: 0 };
+  let frames = 0;
+  /** Frames at 60 per second over the 20 per second rules, as the game does it. */
+  const go = (seconds: number, each: () => void = noop): void => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      if (frames++ % 3 === 0) step(world, TICK_DT_S);
+      ctx.tick = world.tick;
+      for (const e of events.splice(0)) view.handle(e, world);
+      view.update(world, FRAME, ctx);
+      each();
+    }
+  };
+  const put = (type: string, look = 0, part = 0, x = 20, y = 16): Building => {
+    let id = world.buildings.nextId;
+    while (lookOf(id) !== look || partOf(id) !== part) id++;
+    return addBuildingAt(world, { id, type, ownerId: "p0", gx: x / BUILD_GRID_M, gy: y / BUILD_GRID_M, rot: 0, hp: balance.buildings.types[type]?.hp ?? 1 }) as Building;
+  };
+  const foe = (b: Building, d: number, deg: number): number => {
+    const a = (deg * Math.PI) / 180;
+    const id = spawnZombie(world, "walker", buildingCentreX(b) + Math.cos(a) * d, buildingCentreY(b) + Math.sin(a) * d);
+    world.zombies.hp[id] = 1e6;
+    return id;
+  };
+  return { world, view, events, ctx, go, put, foe };
+}
+
+describe("Story 14.6: TurretView", () => {
+  it("draws the look and the part that the turret's number says; a basic one has no part", () => {
+    const { go, put } = setup();
+    const b = put("auto_turret", 1, 0);
+    go(0.1);
+    expect(new Set(seenIn(/^turret_/).map((i) => i.texture.key))).toEqual(new Set(["turret_b0"]));
+    b.type = "smart_turret";
+    go(2);
+    expect(new Set(seenIn(/^turret_/).map((i) => i.texture.key))).toEqual(new Set(["turret_b0", "turret_bs", "turret_c0"]));
+  });
+
+  it("the foot lies under the owner's tab and dots", () => {
+    const { go, put } = setup();
+    for (let i = 0; i < 30; i++) put("auto_turret", i & 1, 0, 10 + (i % 10) * 2, 10 + Math.floor(i / 10) * 2);
+    go(0.1);
+    const feet = seenIn(/^turret_/).filter((i) => i.frame.includes("base"));
+    expect(feet.length).toBe(30);
+    for (const f of feet) expect(f.depth).toBeLessThan(3.2); // PlaceFxView
+  });
+
+  it("the gun is on the shot's line in the very frame of the shot, for both kinds", () => {
+    for (const type of ["auto_turret", "smart_turret"]) {
+      const { world, view, go, put, foe, events } = setup();
+      const b = put(type);
+      go(0.1);
+      foe(b, 4, 77);
+      let shots = 0;
+      let last = 0;
+      world.events.subscribe((e) => { if (e.type === "turret.fired") { shots++; last = Math.atan2(e.dirY, e.dirX); } });
+      go(3, () => {
+        const was = shots;
+        if (was > 0 && world.tick > 0 && events.length === 0 && type === "auto_turret") expect(Math.abs(wrap(angleOf(layer(/^turret_a0$/, "gun")) - last))).toBeLessThan(1e-6);
+      });
+      expect(shots, type).toBeGreaterThan(3);
+      expect(Math.abs(wrap(angleOf(layer(/^turret_a0$/, "gun")) - last))).toBeLessThan(0.02);
+      view.destroy();
+    }
+  });
+
+  it("a new target: the camera is on it within 0.1 s, before the gun, and its light goes to full; no shot is moved", () => {
+    const run = (withView: boolean): { shots: string[]; part: number[]; gun: number[]; light: number[] } => {
+      const { world, go, put, foe, view } = setup();
+      const shots: string[] = [];
+      world.events.subscribe((e) => { if (e.type === "turret.fired") shots.push(`${world.tick} ${e.dirX} ${e.dirY}`); });
+      const b = put("smart_turret");
+      if (!withView) view.update = noop;
+      go(0.5);
+      const id = foe(b, 5, 0);
+      go(1.5);
+      world.zombies.x[id] = world.zombies.prevX[id] = 90;
+      foe(b, 5, 120);
+      const part: number[] = [], gun: number[] = [], light: number[] = [];
+      const target = b.targetZombie;
+      let turned = -1;
+      go(1, () => {
+        if (turned < 0 && b.targetZombie === target) return;
+        turned++;
+        if (!withView) return;
+        part.push(angleOf(layer(/^turret_c0$/, "part")));
+        gun.push(angleOf(layer(/^turret_a0$/, "gun")));
+        light.push(seenIn(/^turret_c0$/).find((i) => i.blend === 1)?.alpha ?? 0);
+      });
+      return { shots, part, gun, light };
+    };
+    const seen = run(true);
+    const to = (120 * Math.PI) / 180;
+    expect(seen.part.length).toBeGreaterThan(20);
+    expect(Math.abs(wrap((seen.part[6] as number) - to))).toBeLessThan(0.06); // 6 frames: 0.1 s
+    const at = (a: number[]): number => a.findIndex((v) => Math.abs(wrap(v - to)) < 0.1);
+    expect(at(seen.part)).toBeLessThanOrEqual(at(seen.gun));
+    expect(Math.max(...seen.light)).toBeGreaterThan(0.9);
+    expect(run(false).shots).toEqual(seen.shots);
+    expect(seen.shots.length).toBeGreaterThan(4);
+  });
+
+  it("watches from 12 m with its dim light, and only turns the gun in range", () => {
+    const { go, put, foe } = setup();
+    const b = put("smart_turret", 0, 0);
+    foe(b, 11, 90);
+    go(1);
+    expect(Math.abs(wrap(angleOf(layer(/^turret_c0$/, "part")) - Math.PI / 2))).toBeLessThan(0.05);
+    expect(angleOf(layer(/^turret_a0$/, "gun"))).toBeCloseTo(0, 6);
+    expect(seenIn(/^turret_c0$/).find((i) => i.blend === 1)?.alpha).toBeCloseTo(TURRET.light.watch, 2);
+  });
+
+  it("damage: the worn sheets at the bar's own steps, chips each time; repaired: whole again", () => {
+    const { go, put, view } = setup();
+    const b = put("smart_turret", 1, 1);
+    go(1);
+    for (const [k, step] of [[0.61, 0], [0.59, 1], [0.31, 1], [0.29, 2]] as const) {
+      b.hp = Math.round(b.maxHp * k);
+      go(0.05);
+      expect(layer(/^turret_b/, "base").texture.key, String(k)).toBe(`turret_b${step}`);
+      expect(layer(/^turret_d/, "part").texture.key).toBe(`turret_d${step}`);
+      expect(view.counts().chips > 0).toBe(step > 0);
+    }
+    b.hp = b.maxHp;
+    go(3);
+    expect(layer(/^turret_b/, "base").texture.key).toBe("turret_b0");
+    expect(view.counts().chips).toBe(0);
+  });
+
+  it("upgraded: the part comes down onto the bracket and lights up, in 1.2 s, with a square band", () => {
+    const { world, go, put } = setup();
+    const b = put("auto_turret", 0, 1);
+    go(0.5);
+    setBuildingType(world, b, "smart_turret");
+    world.events.emit({ type: "building.upgraded", buildingId: b.id, playerId: "p0", cost: 1, toType: "smart_turret", x: 20.5, y: 16.5 });
+    go(0.1);
+    expect(seenIn(/^turret_d/).length).toBe(0);
+    expect(seenIn(/^turret_fx$/).filter((i) => i.frame === FX_BAND_UPGRADE).length).toBe(1);
+    go(0.15);
+    const high = layer(/^turret_d0$/, "part").y;
+    go(0.2);
+    expect(layer(/^turret_d0$/, "part").y).toBeGreaterThan(high);
+    go(0.8);
+    expect(seenIn(/^turret_d0$/).some((i) => i.blend === 1 && i.alpha > 0.2)).toBe(true);
+    expect(seenIn(/^turret_fx$/).length).toBe(0);
+  });
+
+  it("destroyed: the wreck lies there, fades, and is gone after 4.4 s; sold: nothing is left", () => {
+    const { world, go, put } = setup();
+    const b = put("smart_turret", 0, 0);
+    const sold = put("smart_turret", 1, 1, 30, 16);
+    go(0.5);
+    removeBuilding(world, sold.id);
+    go(0.05);
+    expect(seenIn(/^turret_[bd]/).length).toBe(0);
+    damageBuilding(world, b, 1e6);
+    go(0.5);
+    expect(seenIn(/^turret_/).length).toBe(6);
+    expect(seenIn(/^turret_/).every((i) => i.alpha > 0.9)).toBe(true);
+    go(4.5);
+    expect(seenIn(/^turret_/).length).toBe(0);
+  });
+
+  it("until its sheets are in, a plain turret stands there; then the real one, asked for in time", () => {
+    ready.clear();
+    const { world, go, put, ctx } = setup();
+    ctx.placing = "auto_turret";
+    go(0.05);
+    expect([...asked].sort()).toEqual(["a0", "b0"]);
+    ctx.placing = null;
+    const b = put("smart_turret", 0, 1);
+    go(0.05);
+    expect(seenIn(/^turret_plain$/).length).toBeGreaterThanOrEqual(3);
+    expect(seenIn(/^turret_(?!plain)/).length).toBe(0);
+    expect([...asked].sort()).toEqual(["a0", "a1", "a2", "as", "b0", "d0", "d1", "d2"]);
+    ready = new Set(["a0", "as", "d0"]);
+    b.hp = Math.round(b.maxHp * 0.2); // the damaged ones aren't in: the whole one, never the plain one again
+    go(2);
+    expect(seenIn(/^turret_plain$/).length).toBe(0);
+    expect(layer(/^turret_a0$/, "base")).toBeDefined();
+    damageBuilding(world, b, 1e6);
+    expect(() => go(1)).not.toThrow();
+  });
+
+  it("a sold turret in the middle of the list doesn't change the others", () => {
+    const { world, go, put, foe } = setup();
+    const list = [0, 1, 2, 3, 4].map((i) => put("smart_turret", i & 1, (i >> 1) & 1, 12 + i * 3, 16));
+    foe(list[2] as Building, 4, 200);
+    go(2);
+    const gunsAt = (): string[] => seenIn(/^turret_[ab]0$/).filter((i) => /gun\d+$/.test(i.frame)).map((i) => `${Math.round(i.x)} ${i.texture.key}`).sort();
+    const before = gunsAt();
+    expect(before.length).toBe(5);
+    removeBuilding(world, (list[1] as Building).id);
+    go(FRAME);
+    expect(gunsAt()).toEqual(before.filter((s) => s !== before.find((q) => Math.abs(Number(q.split(" ")[0]) - buildingCentreX(list[1] as Building)) < 0.8)));
+  });
+
+  it("24 turrets firing: no new objects after the first seconds; low effects: half the cases and chips", () => {
+    for (const low of [false, true]) {
+      const { go, put, foe, view } = setup(low);
+      const list = Array.from({ length: 24 }, (_, i) => put("smart_turret", i & 1, (i >> 1) & 1, 14 + (i % 8) * 1.5, 12 + Math.floor(i / 8) * 2));
+      foe(list[3] as Building, 3, -80);
+      foe(list[20] as Building, 3, 80);
+      go(6);
+      const made = scene.made;
+      const c = view.counts();
+      expect(c.brass).toBeGreaterThan(24);
+      expect(c.brass).toBeLessThanOrEqual(24 * TURRET.brass.max * (low ? 0.5 : 1));
+      go(6);
+      expect(scene.made).toBe(made);
+      view.destroy();
+    }
+  });
+});

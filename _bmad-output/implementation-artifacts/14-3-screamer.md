@@ -13,7 +13,7 @@ From `epics.md` › Story 14.3 (agreed by the designer):
 1. 40 HP, from wave 4, at most 2 alive.
 2. Near enough to players it stops for 1.5 s (warning), then screams: zombies within 15 m move at Runner speed for 5 s.
 3. Killing it during the warning cancels the scream.
-4. Its look and sound are the designer's picks (looks built: see Art; the sounds are not picked yet).
+4. Its look and sound are the designer's picks (looks built: see Art; sounds picked 2026-12-24 and wired: `docs/audio/audio-spec.md` › Epic 14).
 5. Zombie stats and the 150-alive cap never change with difficulty; wave sizes stay the same.
 
 ## Numbers agreed (designer, 2026-12-24)
