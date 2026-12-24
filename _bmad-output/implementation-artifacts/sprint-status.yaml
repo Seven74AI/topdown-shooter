@@ -316,10 +316,10 @@ development_status:
   epic-15: backlog
   15-1-the-cast: ready-for-dev  # gated: Epic 14 on master first; card picked: CD-A, MV-B
   15-2-sleeper: ready-for-dev  # gated: 15.1 on master first
-  15-3-looter: backlog
-  15-4-stalker: backlog
-  15-5-firefighter: backlog
-  15-6-lineman: backlog
-  15-7-grabber: backlog
-  15-8-the-chained: backlog
+  15-3-looter: ready-for-dev  # gated on the story before it; first values wait for the designer
+  15-4-stalker: ready-for-dev  # gated on the story before it; first values wait for the designer
+  15-5-firefighter: ready-for-dev  # gated on the story before it; first values wait for the designer
+  15-6-lineman: ready-for-dev  # gated on the story before it; first values wait for the designer
+  15-7-grabber: ready-for-dev  # gated on the story before it; first values wait for the designer
+  15-8-the-chained: ready-for-dev  # gated on the story before it; first values wait for the designer
   epic-15-retrospective: optional

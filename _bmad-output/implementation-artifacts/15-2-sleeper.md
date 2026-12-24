@@ -16,11 +16,11 @@ A Sleeper hides among dead bodies, and **the game has none**: a killed zombie fa
 
 From `epics.md` › Story 15.2; all numbers approved 2026-12-24.
 
-1. **Bodies.** 12 still bodies lie in the streets from the start of **every** run, Sleepers or not, in the Sleeper's own drawings (SL-B, SL-C). They do nothing: no collision, no blocked shots or buildings, no count anywhere.
+1. **Bodies.** 12 still bodies lie in the streets from the start of **every** run, Sleepers or not, in the Sleeper's own drawings (SL-B, SL-C). They do nothing: no collision, no blocked shots or buildings, no count anywhere. **A bullet over an ordinary body and over a Sleeper looks and sounds the same** (a puff off the wet cloth), so spraying the street doesn't tell them apart; only the kill does.
 2. **Sleepers.** In a wave with Sleepers, 4 of those bodies (1 or 2 players), 5 (3 players) or 6 (4 players) are Sleepers, in the same place, look and direction. They take Walkers' slots; the wave size doesn't change.
 3. **The tell.** Only one hand moves: a jerk, a weaker one, then still, every 3 s, with pale rings on the rainwater, and a quiet throat rattle (SL1-E) for who is close.
 4. **Waking.** A standing player within 2.5 m with no wall or car in between: it gets up in 1 s (SL2-B), then walks and hits like a Walker (10 HP).
-5. **Spotted first.** Any hit while it lies there kills it. A lying body can be hit along its whole length.
+5. **Spotted first.** Lying down it has 40 HP of its own, so stray bullets don't clear it (designer 2026-12-24: "Need more than one bullet to be killed while lying down, because player basically run while firing even if no zombie in sight"). Damage is forgotten 2 s after the last hit. Bullets fly on over it: it stops none. It can be hit along its whole length. Up on its feet it has a Walker's 10 HP.
 6. **Nothing gives it away.** Aim assist, turrets, bots, arrows, eyes in the dark, status icons and other zombies treat a lying Sleeper as an ordinary body.
 7. **The wave can end.** When only lying Sleepers are left and none is queued, they all get up and rush.
 8. Lying Sleepers don't count toward the 6 specials alive (15.1); once up, they do.
@@ -35,6 +35,7 @@ From `epics.md` › Story 15.2; all numbers approved 2026-12-24.
 | Per wave | 4 / 4 / 5 / 6 at 1 / 2 / 3 / 4 players; endless the same |
 | Never picked within | 6 m of a standing player at the wave start |
 | Bodies / apart / refilled only when | 12 / at least 5 m / every player is out of sight of the place |
+| HP while lying | 40, forgotten 2 s after the last hit. To kill: pistol 7 bullets, SMG 10, assault rifle 4, hunting rifle 2, shotgun one full blast (8 pellets), fire axe 2, machete 4, grenade 1 |
 | Hit shape while lying | a capsule 1.7 m long, 0.3 m round |
 | `hearsScream` | true once it walks; a scream doesn't wake one that lies |
 
@@ -54,7 +55,9 @@ A Runner covers 4 m/s and a survivor 4.5 m/s: in the 1 s it takes to stand, a pl
 - `ZOMBIE_TYPES` += `sleeper` (append only). `ZOMBIE_STATE` += `LYING: 8`, `RISING: 9` (fit since 15.1). Add `isLyingState`, and use it everywhere below: one meaning, one function.
 - Spawned at the wave start in `beginWave` (not from the queue's spawn points): seeded pick among the filled, eligible bodies; `typeSpawned`, `queued` and `remaining` stay right. Fewer eligible bodies than Sleepers: the rest go back to Walkers.
 - `updateSleepers` before anyone moves (beside `updateScreamers`): wake check (`playerNear` with `shotLineClear`: share it, don't copy it), the 1 s clock on `spitTicks`, then CHASE, or RUSH when the wave rushes.
-- RISING stands still and doesn't hit; it takes damage by its HP and its normal circle.
+- RISING stands still and doesn't hit; it takes damage by its walking HP and its normal circle.
+- Lying HP: `sleeper.lieHp`, reset by a tick counter since the last hit (`lieForgetS`). Endless `hpMult` applies to both HP values.
+- The puff on bodies: the client tests its own shots' lines against the bodies it draws, for ordinary bodies and Sleepers alike; the server sends no `zombie.hit` for a lying one (it would give it away).
 
 ### T3 Everything that looks at zombies
 
@@ -65,7 +68,7 @@ A Runner covers 4 m/s and a survivor 4.5 m/s: in the 1 s it takes to stand, a pl
 | `zombieAi.ts` passes 1 to 4 | doesn't move, push, get pushed or bite; players and zombies walk over it |
 | `aimAssist.ts`, `turret.ts`, `smartTurret.ts`, `botPolicy.ts` | never a target |
 | `mine.ts`, `bearTrap.ts`, `trap.ts` | doesn't set them off |
-| `firing.ts`, `melee.ts`, `flame.ts`, `explosion.ts`, `decay/fire.ts` | hit by the capsule, killed by any hit |
+| `firing.ts`, `melee.ts`, `flame.ts`, `explosion.ts`, `decay/fire.ts` | hit by the capsule, damage goes to its lying HP; a bullet uses no pierce on it and flies on; no push |
 | `rewind.ts` | the capsule at its (unmoving) place; one that was lying in the shooter's past counts as lying |
 | `carAlarm.ts`, `stampede.ts`, knockback, `screamer.ts` | ignored |
 | `freeSpot.ts`, `objective.ts` push-out, building checks | ignored; if a prop or building covers it, it gets up beside it when it wakes |
@@ -99,7 +102,7 @@ SL1-E on the second jerk, only for bodies within 6 m of the listener and at most
 - **Places:** 12 on every map and 200 random cities, at every decay stage, none in a wall, car or spawn; same seed, same places; events, twists, spawns and shops of 100 seeds unchanged.
 - **Sameness:** at the tick a wave starts, nothing moves: each Sleeper has the place, rotation and look of the body it replaces, and the mask drops that bit on the same tick.
 - **Waking:** 2.51 m no, 2.49 m yes; behind a wall no; a downed player no; 1 s to the tick; several at once.
-- **Hits:** each weapon at the head, the feet and just past them; pistol (6 damage) kills a lying one and doesn't kill a standing one; rewound shots around the moment it wakes; two players' shots on one tick pay once.
+- **Hits:** each weapon at the head, the feet and just past them; a lying one dies on the 7th pistol bullet and not on the 6th, and not on 6 + a 2 s pause + 6; a bullet that crosses it still hits the Walker behind; waking resets to 10 HP; rewound shots around the moment it wakes; two players' shots on one tick pay once.
 - **Never given away:** a table test over every row of T3 with a lying Sleeper as the only zombie: no target, no trigger, no picture.
 - **Wave end:** only Sleepers left, 1 to 6 of them: the wave ends in a bot-free run where the player stands far away, and again with none woken before; Sprint, Bounty, Fog, boss waves off.
 - **Whole run:** 10 waves, 4 bots: Sleepers woke, bit and died (assert counts above zero).
@@ -116,7 +119,7 @@ Touches `zombieAi.ts`, all weapon hit tests, `waveDirector.ts › beginWave` and
 
 ## Open for the designer
 
-Nothing. Settled (designer 2026-12-24, "Every run, ok"): still bodies in **every** run, with or without Sleepers; 12 bodies, 4 / 4 / 5 / 6 Sleepers, a twitch every 3 s, any hit kills one that lies.
+One number to confirm: 40 HP while lying (AC 5). Known limit: a player who runs straight at one while firing non-stop can still kill it before 2.5 m with a fast gun. Settled (designer 2026-12-24, "Every run, ok"): still bodies in **every** run, with or without Sleepers; 12 bodies, 4 / 4 / 5 / 6 Sleepers, a twitch every 3 s, "any hit kills" replaced the same day by more than one bullet (AC 5). The 40 HP and the 2 s are proposed.
 
 ## Dev Agent Record
 
