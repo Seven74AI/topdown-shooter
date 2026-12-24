@@ -90,6 +90,7 @@ describe("Spitter bandwidth (Story 5.6, brief line 11)", () => {
     for (const p of w.players.values()) p.hp = 1e9; // standing all wave (no bots: they only stand and get spat at)
     w.run.phase = "build";
     w.waves.number = 3;
+    w.debug.cast = [{ type: "screamer", wave: 4 }, { type: "riot", wave: 7 }]; // the cast this seed was measured with (Story 15.2's third type changed its draw)
     startWave(w); // wave 4: walker 81, runner 40, crawler 27, spitter 12
     expect(w.waves.number).toBe(4);
     const view = (): (readonly [number, number])[] => [...w.players.values()].map((p) => [p.x, p.y] as const);
