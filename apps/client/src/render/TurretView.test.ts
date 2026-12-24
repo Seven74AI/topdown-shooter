@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("phaser", () => ({ default: {}, BlendModes: { NORMAL: 0, ADD: 1 } }));
 const city = vi.hoisted(() => ({ busy: false }));
 vi.mock("./city/bakesBusy", () => ({ cityBakesBusy: () => city.busy }));
-import { BUILD_GRID_M, TICK_DT_S, addBuildingAt, addPlayer, buildingCentreX, buildingCentreY, createWorld, damageBuilding, loadBalance, removeBuilding, setBuildingType, spawnZombie, startBuild, startWave, step, type Building, type SimEvent, type World } from "@topdown/shared";
+import { BUILD_GRID_M, ZOMBIE_STATE, TICK_DT_S, addBuildingAt, addPlayer, buildingCentreX, buildingCentreY, createWorld, damageBuilding, loadBalance, removeBuilding, setBuildingType, spawnZombie, startBuild, startWave, step, type Building, type SimEvent, type World } from "@topdown/shared";
 import type * as PhaserNs from "phaser";
 import { FX_BAND_REPAIR, FX_BAND_UPGRADE, FX_BRASS, FX_STEEL, FX_WOOD, TURRET_FX_KEY, setTurretBakeForTests, type TurretBake } from "./city/turretBake";
 import { PLAIN_KEY, TURRET_SHEETS, plainFrames, turretSheetSpec, type TurretSheetCode } from "./city/turretFrames";
@@ -316,5 +316,21 @@ describe("Story 14.6: TurretView", () => {
       expect(scene.made).toBe(made);
       view.destroy();
     }
+  });
+
+  it("Story 15.2: bitten beside a lying Sleeper it shakes away from the Walker, and not at all with only the Sleeper near", () => {
+    const shaken = (walker: boolean): number => {
+      const { world, view, go, put, foe } = setup();
+      const b = put("auto_turret");
+      world.zombies.state[foe(b, 1, 0)] = ZOMBIE_STATE.LYING;
+      if (walker) foe(b, 2, 180);
+      go(0.1);
+      b.hp -= 1;
+      go(0.05);
+      const s = (view as unknown as { slots: { id: number; joltX: number; joltAt: number }[] }).slots.find((o) => o.id === b.id);
+      return s && s.joltAt > 0 ? s.joltX : 0;
+    };
+    expect(shaken(true)).toBeGreaterThan(0.9); // the Walker stands to its left
+    expect(shaken(false)).toBe(0);
   });
 });

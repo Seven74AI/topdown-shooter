@@ -1,5 +1,5 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, CLOSE_RUN_SAVED, ZOMBIE_STATE, ZOMBIE_TYPES, placeNear, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
+import { BYTES, C2S, CLOSE_RUN_SAVED, HordeStreamDecoder, ZOMBIE_STATE, ZOMBIE_TYPES, placeNear, skipWave, stateOfTypeState, zombieSlotOfNetId, type RunSave, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openPglite, type Database } from "../db/client";
 import { savedRunsRepo } from "../db/savedRunsRepo";
@@ -191,5 +191,69 @@ describe("Story 15.1 online", () => {
     expect(info).toHaveBeenCalledWith(expect.objectContaining({ digestChecked: true }), "run_resumed");
     expect([world(r).bodies.mask, Array.from(world(r).bodies.x)]).toEqual([mask, at]);
     await vi.waitFor(() => expect(r.clients[0]!.state.cast?.bodies).toBe(mask));
+  });
+
+  /** Every state each zombie slot was shown in on this client's own horde stream. */
+  function states(client: { onMessage(type: number | string, cb: (b: Uint8Array) => void): unknown }) {
+    const stream = new HordeStreamDecoder();
+    const seen = new Map<number, Set<number>>();
+    client.onMessage(BYTES.HORDE_FRAME, (b) => {
+      stream.decode(b.slice(), {
+        begin: () => {},
+        record: (_i, netId, _x, _y, _h, ts) => {
+          const slot = zombieSlotOfNetId(netId);
+          seen.set(slot, (seen.get(slot) ?? new Set()).add(stateOfTypeState(ts)));
+        },
+        end: () => {},
+      });
+    });
+    return seen;
+  }
+
+  it("Story 15.2 review: who comes back, and who joins, while one gets up sees it getting up and the others lying, in their own horde records", async () => {
+    vi.stubEnv("DEV_CAST", "sleeper@2");
+    const [a, b, c] = [await newPlayer(database, "Ana"), await newPlayer(database, "Bo"), await newPlayer(database, "Cy")];
+    const l = await lobby(colyseus, [a, b]);
+    await start(l);
+    const w = world(l);
+    w.debug.godMode = true;
+    await toWave(l);
+    await clearWave(l);
+    await toWave(l);
+    const z = w.zombies;
+    const [up, lies] = Array.from(z.aliveIds.slice(0, z.aliveCount)).filter((id) => z.type[id] === SLEEPER) as [number, number];
+    // a phone gets the zombies near its player: everybody 4 m from both, out of reach of either
+    for (const [k, id] of [up, lies].entries()) {
+      const at = placeNear(w.bodies, z.x[id]!, z.y[id]!, 0.1);
+      expect(at).toBeGreaterThanOrEqual(0);
+      w.bodies.x[at] = z.x[id] = z.prevX[id] = 20;
+      w.bodies.y[at] = z.y[id] = z.prevY[id] = 12 + 8 * k;
+    }
+    for (const p of w.players.values()) [p.x, p.y] = [20, 16];
+    z.state[up] = ZOMBIE_STATE.RISING;
+    z.spitTicks[up] = 400;
+    const left = ((1 << w.bodies.count) - 1) & ~(1 << placeNear(w.bodies, z.x[up]!, z.y[up]!, 0.1));
+    const back = await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", b));
+    listen(back);
+    const backSaw = states(back as never);
+    const late = await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", c));
+    listen(late);
+    const lateSaw = states(late as never);
+    for (const [client, saw] of [[back, backSaw], [late, lateSaw]] as const) {
+      await vi.waitFor(() => expect([[...(saw.get(up) ?? [])], [...(saw.get(lies) ?? [])]]).toEqual([[ZOMBIE_STATE.RISING], [ZOMBIE_STATE.LYING]]), { timeout: 4000 });
+      await vi.waitFor(() => expect(client.state.cast?.bodies).toBe(left));
+    }
+    expect([z.state[up], z.state[lies]]).toEqual([9, 8]);
+  });
+
+  it("Story 15.2 review: a map with room for fewer than 12 bodies is written in the log; Downtown isn't", async () => {
+    const l = await lobby(colyseus, [await newPlayer(database, "Ana")]);
+    const warn = vi.spyOn(l.room.log, "warn");
+    await start(l);
+    expect(world(l).bodies.count).toBe(12);
+    expect(warn).not.toHaveBeenCalledWith(expect.anything(), "bodies_short");
+    world(l).bodies.count = 9;
+    (l.room as unknown as { logShortBodies(w: unknown): void }).logShortBodies(world(l));
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ count: 9, want: 12 }), "bodies_short");
   });
 });
