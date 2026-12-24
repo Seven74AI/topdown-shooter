@@ -60,6 +60,8 @@ export class BodiesView {
   private readonly seen = new Int32Array(MAX_BODIES);
   /** 1: its Sleeper was shot where this screen showed it lying: the body stays while anyone could see it go. */
   private readonly kept = new Uint8Array(MAX_BODIES);
+  /** 1: it got up in my view; nobody lies there again until the place was out of it. */
+  private readonly rose = new Uint8Array(MAX_BODIES);
   private readonly up = new Uint8Array(MAX_BODIES);
   private clockS = 0;
   private rattledS = -RATTLE_GAP_S;
@@ -84,8 +86,8 @@ export class BodiesView {
     this.made = true;
   }
 
-  /** (meX, meY): my survivor, for the rattle. */
-  update(world: Readonly<World>, dtS: number, meX: number, meY: number): void {
+  /** (meX, meY): my survivor, for the rattle. The rest: what this frame shows (m; the camera's own `worldView` is last frame's). */
+  update(world: Readonly<World>, dtS: number, meX: number, meY: number, viewX: number, viewY: number, viewW: number, viewH: number): void {
     const b = world.bodies;
     if (!b.placed || b.count === 0) return;
     if (!this.made) this.make(world);
@@ -107,13 +109,12 @@ export class BodiesView {
     }
     this.rings?.clear();
     const inWave = world.run.phase === "wave";
-    const v = this.scene.cameras.main.worldView;
     for (let i = 0; i < this.imgs.length; i++) {
       const lying = this.seen[i] as number;
       const there = lying >= 0 || ((b.mask >>> i) & 1) === 1;
       const x = b.x[i] as number;
       const y = b.y[i] as number;
-      const inView = x > v.x - NEAR_VIEW_M && x < v.right + NEAR_VIEW_M && y > v.y - NEAR_VIEW_M && y < v.bottom + NEAR_VIEW_M;
+      const inView = x > viewX - NEAR_VIEW_M && x < viewX + viewW + NEAR_VIEW_M && y > viewY - NEAR_VIEW_M && y < viewY + viewH + NEAR_VIEW_M;
       if (!inView || (!inWave && ((b.mask >>> i) & 1) === 1)) this.kept[i] = 0;
       let shown = there || this.kept[i] === 1;
       if (shown) this.wait[i] = 0;
@@ -122,8 +123,10 @@ export class BodiesView {
         shown = (this.wait[i] as number) < WAIT_S;
       }
       if (this.up[i] === 1 && lying < 0 && this.kept[i] === 0) shown = false;
-      // it got up before my eyes and was killed by a shot that saw it lying: the fall is what I see; its body is there when I come back
-      if (inWave && inView && this.bedOn[i] === 1 && this.on[i] === 0) shown = false;
+      // it got up before my eyes: no body is back in its place (killed by a shot that saw it lying) before I look away, wave or not
+      if (!inView) this.rose[i] = 0;
+      else if (!shown && this.on[i] === 1) this.rose[i] = 1;
+      if (this.rose[i] === 1) shown = false;
       if (!shown && this.on[i] === 1 && inWave) this.bedOn[i] = 1;
       if (shown || !inWave) this.bedOn[i] = 0;
       this.on[i] = shown ? 1 : 0;
@@ -135,12 +138,12 @@ export class BodiesView {
       const img = this.imgs[i] as Phaser.GameObjects.Image;
       if (img.visible !== (shown && inView)) img.setVisible(shown && inView);
       this.print(world, i, shown ? 1e9 : dtS);
-      if (shown) this.show(world, i, lying < 0 ? -1 : this.twitch(world, i, lying, meX, meY));
+      if (shown) this.show(world, i, lying < 0 ? -1 : this.twitch(world, i, lying, meX, meY, inView));
     }
   }
 
   /** Seconds into the twitch of the Sleeper at place `i` (−1: it lies still), with its rings and its rattle. */
-  private twitch(world: Readonly<World>, i: number, lying: number, meX: number, meY: number): number {
+  private twitch(world: Readonly<World>, i: number, lying: number, meX: number, meY: number, inView: boolean): number {
     const P = PLAN.sleeper;
     // each its own beat; never in the middle of one when it is first seen (nothing jumps when a body becomes a Sleeper)
     const at = this.clockS - (this.since[i] as number) + ((lying * 0.618) % 1) * (P.everyS - P.twitchS);
@@ -159,7 +162,7 @@ export class BodiesView {
     }
     // a ring outlasts the twitch: its clock runs on into the next beat
     const g = this.rings;
-    if (g && this.scene.cameras.main.worldView.contains(x, y)) {
+    if (g && inView) {
       const c = Math.cos(b.rot[i] as number);
       const s = Math.sin(b.rot[i] as number);
       const h = SLEEPER_HAND[v] as readonly [number, number];

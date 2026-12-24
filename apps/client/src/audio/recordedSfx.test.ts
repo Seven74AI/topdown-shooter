@@ -1,3 +1,4 @@
+import clipCredits from "./clips/clips.json?raw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadBalance } from "@topdown/shared";
 import { IMPACT_S } from "./clipImpacts";
@@ -550,21 +551,30 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
   });
 });
 
-it("Story 15.2: a Sleeper's getting up is as loud as the Screamer's scream, never louder", () => {
-  // integrated loudness of the shipped clips (LUFS, ffmpeg ebur128, 2026-12-24)
-  const LUFS = { mourner: -10.1, steward: -9.8, rise: -17.6 };
+it("Story 15.2: a Sleeper's getting up is as loud as the Screamer's scream, never louder, and peaks at most 2 dB above it", () => {
+  // the shipped clips' integrated loudness (LUFS) and sample peak (dBFS): ffmpeg ebur128=peak=sample, 2026-12-24
+  const CLIP = { mourner: [-10.1, -1.0], steward: [-9.8, -1.4], rise: [-12.4, -1.6] } as const;
+  const credits = JSON.parse(clipCredits) as Record<string, { bytes: number }>;
+  expect(credits.z_sleeper_rise?.bytes).toBe(16659); // another clip: measure it again
   const db = (cue: "zombie_screamer_scream" | "zombie_sleeper_rise") => 20 * Math.log10(CUES[cue]!.gain);
-  const scream = Math.min(LUFS.mourner, LUFS.steward) + db("zombie_screamer_scream");
-  expect(Math.abs(LUFS.rise + db("zombie_sleeper_rise") - scream)).toBeLessThan(0.1);
-  expect(LUFS.rise + db("zombie_sleeper_rise")).toBeLessThanOrEqual(scream + 0.01);
+  const scream = db("zombie_screamer_scream");
+  const rise = db("zombie_sleeper_rise");
+  expect(Math.abs(CLIP.rise[0] + rise - (CLIP.mourner[0] + scream))).toBeLessThan(0.1);
+  expect(CLIP.rise[0] + rise).toBeLessThanOrEqual(CLIP.mourner[0] + scream + 0.01);
+  expect(CLIP.rise[1] + rise).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
 });
 
-it("Story 15.3: every Looter sound stays under the Screamer's scream, at the page's levels between them", () => {
-  // integrated loudness of the shipped clips (LUFS, ffmpeg ebur128, 2026-12-24)
-  const scream = -10.1 + 20 * Math.log10(CUES.zombie_screamer_scream!.gain);
-  const at = (lufs: number, gain: number): number => lufs + 20 * Math.log10(gain);
-  const all = [at(-20.6, CUES.zombie_looter_steal!.gain), at(-24.8, LOOPS.looter_run.gain), at(-15.8, CUES.zombie_looter_paid!.gain), at(-18.4, CUES.zombie_looter_paid!.gain)];
-  for (const l of all) expect(l).toBeLessThan(scream);
-  // the levels are in the clips: one factor for all three
-  expect(new Set([CUES.zombie_looter_steal!.gain, LOOPS.looter_run.gain, CUES.zombie_looter_paid!.gain]).size).toBe(1);
+it("Story 15.3: every Looter sound stays under the Screamer's scream and peaks at most 2 dB above it, at the picked levels between them", () => {
+  // integrated loudness (LUFS) and peak (dBFS) of the shipped clips: ffmpeg ebur128, 2026-12-24
+  const CLIP = { mourner: [-10.1, -1.0], steal: [-20.6, -2.3], run: [-24.8, -6.3], paidA: [-15.8, -1.6], paidB: [-18.4, -2.8] } as const;
+  const credits = JSON.parse(clipCredits) as Record<string, { bytes: number }>;
+  expect(["z_looter_steal", "z_looter_run", "z_looter_paid_a", "z_looter_paid_b"].map((k) => credits[k]?.bytes)).toEqual([7149, 21359, 12164, 11746]); // another clip: measure it again
+  const db = (gain: number): number => 20 * Math.log10(gain);
+  const scream = db(CUES.zombie_screamer_scream!.gain);
+  const { zombie_looter_steal: steal, zombie_looter_paid: paid } = CUES;
+  for (const [clip, gain] of [[CLIP.steal, steal!.gain], [CLIP.run, LOOPS.looter_run.gain], [CLIP.paidA, paid!.gain], [CLIP.paidB, paid!.gain]] as const) {
+    expect(clip[0] + db(gain)).toBeLessThan(CLIP.mourner[0] + scream);
+    expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
+  }
+  expect(new Set([steal!.gain, LOOPS.looter_run.gain, paid!.gain]).size).toBe(1); // the levels are in the clips
 });

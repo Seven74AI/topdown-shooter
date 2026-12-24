@@ -266,17 +266,32 @@ E15 = {
     "z_looter_paid_b": ("LO3_B", (211447, 395824)),
 }
 
+# Story 15.2 review: a clip whose short peaks are held down (dB), so that it can play as loud as the scream without distorting.
+# The page's own clip stays as picked; only the game's copy is limited (3 ms look-ahead) and encoded again at 96 kbps.
+E15_TAME = {"z_sleeper_rise": 7}
+
+def tamed(path, db):
+    x, w = decode(path).astype(float), int(0.003 * SR)
+    g = np.minimum(1, np.abs(x).max() * 10 ** (-db / 20) / np.maximum(np.abs(x), 1e-9))
+    low = np.lib.stride_tricks.sliding_window_view(np.pad(g, (w, w), constant_values=1), 2 * w + 1).min(1)
+    k = np.hanning(2 * w + 3)[1:-1]
+    y = x * np.convolve(np.pad(low, (w, w), mode="edge"), k / k.sum(), mode="valid")
+    y *= 10 ** (-1.5 / 20) / np.abs(y).max()
+    return subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-i", "-", "-b:a", "96k", "-map_metadata", "-1", "-f", "mp3", "-"],
+                          input=y.astype(np.float32).tobytes(), capture_output=True, check=True).stdout
+
 def copy_e15():
-    """Copies the Epic 15 clips byte for byte, with their credits from the page's credits.md."""
+    """Copies the Epic 15 clips byte for byte (but `E15_TAME`), with their credits from the page's credits.md."""
     man, rows = json.load(open(os.path.join(E15_DIR, "manifest.json"))), {}
     for line in open(os.path.join(E15_DIR, "credits.md")):
         c = [x.strip() for x in line.strip().strip("|").split("|")]
         if len(c) == 5 and c[0].isdigit(): rows[int(c[0])] = {"freesoundId": int(c[0]), "name": c[1], "author": c[2], "license": "CC0 1.0", "url": c[4]}
     out = {}
     for gid, (page, ids) in E15.items():
-        data = open(os.path.join(E15_DIR, "page/clips", f"{page}.mp3"), "rb").read()
+        src = os.path.join(E15_DIR, "page/clips", f"{page}.mp3")
+        data = tamed(src, E15_TAME[gid]) if gid in E15_TAME else open(src, "rb").read()
         open(os.path.join(OUT, f"{gid}.mp3"), "wb").write(data)
-        out[gid] = {**rows[ids[0]], "seconds": man[page.replace("_", "")]["s"], "kbps": 64, "bytes": len(data)}
+        out[gid] = {**rows[ids[0]], "seconds": man[page.replace("_", "")]["s"], "kbps": 96 if gid in E15_TAME else 64, "bytes": len(data)}
         if len(ids) > 1: out[gid]["mixedWith"] = [rows[i] for i in ids[1:]]
     return out
 
