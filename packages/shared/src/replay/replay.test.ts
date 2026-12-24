@@ -26,9 +26,9 @@ const balance = loadBalance();
  * reroll; 34 has rerolls, p0 only, buildings standing at the end and no evacuation vote command, like 20 had).
  * Story 14.6: 34 → 49 (the Smart turret's 7 damage: seed 34's bots now play to the vote and never reroll; 49 has a reroll, p0 only,
  * a turret upgrade, buildings standing at the end and no vote).
+ * Story 15.1: 49 → 68 (the cast changes waves 4 to 9: seed 49's bots no longer reroll; 68 has all of the above).
  */
-// Story 15.1: 50, not 49 (its bots no longer buy a reroll since the cast changed waves 4 to 9)
-const SEED = 50;
+const SEED = 68;
 const PLAYERS = 2;
 
 function record(): { log: InputLog; run: HeadlessRunLog; digest: number; kills: number } {
