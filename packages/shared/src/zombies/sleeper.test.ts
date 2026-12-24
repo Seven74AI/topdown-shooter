@@ -551,6 +551,7 @@ describe("Sleeper: in the wave (AC 2, 7, 8)", () => {
 
   it.each(["sprint", "bounty", "fog"] as const)("a %s wave with players far away and only lying ones left ends too", (twist) => {
     const w = waveWorld(4, 31);
+    run(w, 1); // the run's own draw
     w.twists.byWave[2] = TWIST_KINDS.indexOf(twist) + 1;
     run(w, 1); // the coming wave's twist is read in the build phase
     startWave(w);
