@@ -29,7 +29,7 @@ Those in the acceptance criteria. All in `config/balance/buildings.json › type
 | --- | --- |
 | Keeps its target | among equals the current target counts as 0.5 m nearer; a better kind of target always wins at the next shot (0.2 s) |
 | "Attacks" | a Brute or Riot zombie pulling back to strike; or a zombie that has hit within its last attack interval and is still within 0.3 m of touching a standing player or this turret |
-| Not an attack | hitting a barricade or the survivor to escort; a Bloater swelling. These are ordinary zombies |
+| Not an attack | hitting a barricade or the survivor to escort, unless it is also within 0.3 m of the turret or a player; a Bloater swelling. These are ordinary zombies |
 | The Behemoth | an ordinary "nearest" target, as for the basic turret; it goes before a raised shield |
 | In the way | another zombie or shield between turret and target can still stop the bullet (today's line of sight: only walls and solid things count) |
 | Dark, fog, power cut | no effect, as for the basic turret |
@@ -85,7 +85,19 @@ Same money, waves 4 to 9, Downtown, 2 god-mode bots that buy everything but turr
 
 **It hardly ever stops a scream alone.** A Screamer has 40 HP and warns for 1.5 s; one turret does at most 24 damage in that time. On top, only about a fifth of the warnings were in its range and line of sight (49 of 224). It helps only when the Screamer is already hurt, or with a second turret or a player.
 
+**Other damages, not switched on** (`tools/sims/smartTurret.ts`, with 14.3's newer bots, 24 seeds). Alone against a full-health Screamer at 4 / 7 / 9.5 m, kills in time out of 80: damage 5: 32 / 0 / 0, damage 6: 80 / 64 / 48, damage 7: 80 / 80 / 80. At 9.9 m and more none does: the hits push it out of range. Turret kills per god-mode run: 198 at damage 3, 265 at 5, 294 at 6, 312 at 7, two basic ones 273. Waves cleared without god mode (2 / 4 bots): 5.6 / 6.9 at 3, 7.1 / 7.8 at 6, 7.2 / 7.9 at 7, two basic ones 6.5 / 7.8, none 4.5 / 5.8. Proposed to the designer: 7.
+
 Cost of all buildings per tick, 150 zombies (mean / 99th percentile, load 1.6 on 4 cores): 24 basic 0.022 / 0.094 ms, 24 smart 0.051 / 0.28 ms; 6 smart 0.016 / 0.07 ms. No objects made per tick beyond each shot's event; a Smart turret allocates less than a basic one.
+
+## Senior Developer Review (AI)
+
+Independent review of `599d485` (2026-12-24): approved, no high or medium, 5 lows.
+
+- **L1, known limit:** a target standing behind another zombie's shield is still shot at (1.4 % of shots in bot runs). The shield check only asks about the target's own shield. Code unchanged.
+- **L2, fixed:** the words on barricade attackers say that one also within 0.3 m of the turret or a player does count.
+- **L3, test added:** a new zombie in the current target's slot gets no stickiness.
+- **L4, tests added:** exact ties in both grid orders, for two new targets and for the current one against a lower slot.
+- **L5, fixed:** a version 5 save made before 14.6 resumes with "no target" (`restore.ts`), with a test.
 
 ## Open
 

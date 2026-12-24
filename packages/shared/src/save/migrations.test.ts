@@ -164,6 +164,10 @@ describe("Story 8.4 S6: save migrations", () => {
     expect(t).toMatchObject({ type: "auto_turret", targetZombie: -1, targetGen: 0, targetTick: -1 });
     old.players.get("p0")!.wallet = 350;
     expect(upgradeBuilding(old, "p0", t.id).ok).toBe(true);
+
+    // review L5: a version-5 save made before 14.6 has no migration step to add them
+    const five = resume({ ...before, balanceVersion: "before", world: { ...before.world, buildings: { ...before.world.buildings, list } } });
+    expect(five.buildings.list[0]).toMatchObject({ type: "auto_turret", targetZombie: -1, targetGen: 0, targetTick: -1 });
   });
 
   it("steps run in order, each stamped with its new version", () => {

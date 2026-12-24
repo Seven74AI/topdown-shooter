@@ -404,6 +404,35 @@ describe("Smart turret: staying on a target (Story 14.6)", () => {
     expect(pick(s)).toBe(second);
   });
 
+  it("a new zombie in the current target's slot gets no stickiness (review L3)", () => {
+    const r = setup();
+    const a = r.zombie("walker", 6, 0);
+    expect(pick(r)).toBe(a);
+    const b = r.zombie("walker", 5.8, 90);
+    expect(pick(r)).toBe(a); // the control: the same zombie at 6 m counts as 5.5 m
+    r.world.zombies.generation[a] = ((r.world.zombies.generation[a] as number) + 1) & 255;
+    expect(pick(r)).toBe(b);
+  });
+
+  it("exact ties in both orders of the grid (it lists the west first): the lower slot, but the current target before a lower slot (review L4)", () => {
+    for (const lowerAt of [0, 180]) {
+      const r = setup();
+      const low = r.zombie("walker", 4, lowerAt);
+      const high = r.zombie("walker", 4, 180 - lowerAt);
+      expect(low).toBeLessThan(high);
+      expect(pick(r), `lower slot at ${lowerAt}°`).toBe(low);
+
+      const s = setup();
+      const far = s.zombie("walker", 9, lowerAt); // the lower slot, for later
+      const current = s.zombie("walker", 6, 180 - lowerAt);
+      expect(far).toBeLessThan(current);
+      expect(pick(s)).toBe(current);
+      const x = s.cx + (lowerAt === 0 ? 1 : -1) * (6 - S.stickM);
+      home.set(far, [x, s.cy]); // exactly as near as the current target counts
+      expect(pick(s), `current target, lower slot at ${lowerAt}°`).toBe(current);
+    }
+  });
+
   it("an exact tie goes to the lower slot, then stays", () => {
     const r = setup();
     const a = r.zombie("walker", 4, 0);

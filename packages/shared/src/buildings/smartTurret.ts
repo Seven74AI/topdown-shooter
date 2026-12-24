@@ -23,7 +23,8 @@ import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
  * 2. a Spitter;
  * 3. a zombie attacking a player or this turret: it is winding up a swing (Brute, Riot zombie: only ever at a player), or
  *    it has hit within its last attack interval and is still at most `attackReachM` past touching a standing player or
- *    this turret. (A Bloater never hits: its swell can't be stopped, so it is an ordinary zombie.) One that is hitting a barricade or the survivor to escort isn't;
+ *    this turret. (A Bloater never hits: its swell can't be stopped, so it is an ordinary zombie.) One that is hitting a
+ *    barricade or the survivor to escort isn't, unless it is also within `attackReachM` of touching the turret or a player;
  * 4. the nearest zombie, or the Behemoth when it is nearer (as for the basic turret);
  * 5. only when there is nothing else: the nearest Riot zombie whose shield would stop this turret's bullet.
  *
