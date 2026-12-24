@@ -5,6 +5,7 @@ import { err, ok, type Result } from "../core/result";
 import { MAX_PLAYERS } from "../net/messages";
 import { zombieTypeOf } from "../zombies/zombiePool";
 import { countBossKilled, countWaveEnded } from "../meta/runRecord";
+import { difficultyOf } from "../meta/difficulty";
 import { countMilestoneEvent } from "../meta/milestoneRecord";
 
 /**
@@ -117,6 +118,19 @@ export function spendMoney(world: World, playerId: string, amount: number): Resu
 }
 
 /**
+ * Story 14.2 (designer pick KM-A): on a level with × m zombies a kill or assist pays 1 / m, so a full wave pays what it pays
+ * on Normal. Wallets hold whole dollars, so the zombie's slot number spreads the rounding: over any run of slots the
+ * payments add up to `amount / m` each (a $2 Walker on Hard pays 2, 2, 1, 2, 1). Brutes keep their full reward: their
+ * number doesn't grow with the level.
+ */
+export function levelKillPay(world: Readonly<World>, zombieId: number, amount: number): number {
+  const m = difficultyOf(world.balance, world.run.difficulty).sizeMult;
+  if (m === 1 || zombieTypeOf(world.zombies, zombieId) === "brute") return amount;
+  const each = amount / m;
+  return Math.floor((zombieId + 1) * each + 1e-9) - Math.floor(zombieId * each + 1e-9);
+}
+
+/**
  * Pays the kill of the zombie in `zombieId`: `creditId` gets `floor(reward × share)` (`share` 1 for
  * a player's own kill; Story 3.6 credits a building's owner with `economy.buildingKillShare`), and
  * every other recorded damager gets `floor(reward × assistShare)`. Then the slot's damagers are
@@ -127,8 +141,8 @@ export function payKill(world: World, zombieId: number, creditId: string | null,
   if (creditId !== null) {
     const stats = world.balance.zombies.types[zombieTypeOf(world.zombies, zombieId)];
     const reward = stats?.reward ?? 0;
-    earn(world, creditId, Math.floor(reward * share), "kill");
-    const assist = Math.floor(reward * world.balance.economy.assistShare);
+    earn(world, creditId, levelKillPay(world, zombieId, Math.floor(reward * share)), "kill");
+    const assist = levelKillPay(world, zombieId, Math.floor(reward * world.balance.economy.assistShare));
     const e = world.economy;
     const n = e.damagerCount[zombieId] ?? 0;
     const base = zombieId * MAX_DAMAGERS;

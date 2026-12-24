@@ -4432,7 +4432,7 @@ As a player, I want some waves to follow a different rule that I know in advance
 **Given** a run on Normal
 **When** the run's first build phase starts
 **Then** 3 twists are drawn from the run's seed for 3 different waves of 3 to 8, wave 6 always being one; no twist repeats in a run; waves 1, 2, 9, 10 and the endless waves have none
-**And** the four twists are: **Fog** (players see 10 m), **Sprint** (half the zombies are Runners, 30 % fewer zombies), **Double event** (two special events in the wave), **Bounty** (one marked Brute; its death pays every player in the run $150)
+**And** the four twists are: **Fog** (players see 7 m; designer pick 2026-12-24, was 10 m), **Sprint** (half the zombies are Runners, 30 % fewer zombies), **Double event** (two special events in the wave), **Bounty** (one marked Brute; its death pays every player in the run $150)
 **And** the coming wave's twist is shown to everyone from the start of the build phase before it, and during the wave
 **And** the twists survive reconnect, a mid-run join, save and resume, and the same seed gives the same twists
 

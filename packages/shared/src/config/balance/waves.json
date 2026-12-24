@@ -42,7 +42,7 @@
     "perRun": 3,
     "waves": [3, 4, 5, 6, 7, 8],
     "always": [6],
-    "fog": { "clearM": 9, "radiusM": 10 },
+    "fog": { "clearM": 6, "radiusM": 7 },
     "sprint": { "runnerShare": 0.5, "sizeMult": 0.7 },
     "doubleEvent": { "firstFraction": 0.1, "secondFraction": 0.5, "firstKinds": ["stampede", "gas_leak"] },
     "bounty": { "reward": 150 }

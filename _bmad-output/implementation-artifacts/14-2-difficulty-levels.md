@@ -29,9 +29,9 @@ From `epics.md` › Story 14.2:
 - `DEV_UNLOCKS=all` (dev only) opens every level.
 - Protocol 8 (one bump with 14.1). Save version 5: an older run resumes on Normal.
 
-## Open
+## Kill money (designer pick KM-A, 2026-12-24)
 
-- **Money (designer):** more zombies also pay more kill money, so harder levels make players richer. See the bot runs.
+A kill or assist pays 1 / `sizeMult`, so a full wave pays what it pays on Normal (`economy.ts › levelKillPay`). Wallets hold whole dollars: the zombie's slot number spreads the rounding (a $2 Walker on Hard pays 2, 2, 1, 2, 1). Brutes pay in full, their number doesn't grow. Wave bonus, revives and bounty are unchanged.
 
 ## Dev Agent Record
 
@@ -42,6 +42,16 @@ From `epics.md` › Story 14.2:
 | 1 | 6.0 / $978 | 3.8 / $486 | 4.5 / $744 |
 | 2 | 10.0 / $2,708 | 8.0 / $2,287 | 10.0 / $3,617 |
 | 4 | 10.0 / $2,451 | 9.0 / $2,519 | 10.0 / $3,227 |
+
+With KM-A (same seeds; bots play on, so runs differ a little):
+
+| Players | Normal | Hard | Nightmare |
+| --- | --- | --- | --- |
+| 1 | 6.0 / $978 | 3.8 / $411 | 4.5 / $584 |
+| 2 | 10.0 / $2,708 | 7.2 / $1,651 | 9.0 / $2,361 |
+| 4 | 10.0 / $2,415 | 8.0 / $1,774 | 10.0 / $2,527 |
+
+Bots still get further on Nightmare than on Hard in these 6 seeds; not explained yet, to watch in the playtests.
 
 - Seen in Chromium at 844 × 390 and 568 × 320: the lobby sheet and the in-run menu, with made-up lobby data. Not checked: a real phone, a whole online run in a browser.
 

@@ -30,7 +30,7 @@ From `epics.md` › Story 14.1:
 
 ## Open
 
-- **Look pick (designer):** the bounty mark is a placeholder (gold ring and pointer) until picked from stills.
+- **Picks (designer 2026-12-24, "BMC + dollar sign. … FGB"):** the marked Brute has four gold target corners and a $ plate; the fog is 7 m (clear to 6 m), not 10 m.
 
 ## Checks
 

@@ -418,3 +418,7 @@ still change them).
 Page: claude.ai/artifact/YV2AT6dQGfRGNDq6pCgzbv (3 cities × 5 stages, the ending on each). Codes: **RF-A** mixed roofs /
 **RF-B** one roof type per block; **LP-A** a lamp about every 11 m on avenues / **LP-B** about every 6.5 m. The designer
 picked **RF-A + LP-A** (the recommendation, as built).
+
+## Epic 14 new zombies (2026-12-24)
+
+Designer: "SCA SCC, RZA RZC". Screamer: SC-A the mourner and SC-C the steward. Riot zombie: RZ-A riot police and RZ-C car door. Two random looks each. Drawings: `docs/art/14-3/src/takes.ts`. Still to do before animating (skill sections 5 and 6): the action plan, the layer table per pose, the element inspector.

@@ -112,7 +112,7 @@ describe("Story 14.1: the draw", () => {
 });
 
 describe("Story 14.1: the four twists", () => {
-  it("Fog: 10 m of sight in the wave only, before the collapse's own fog", () => {
+  it("Fog: 7 m of sight (designer pick FG-B) in the wave only, before the collapse's own fog", () => {
     const w = atWave(4, "fog");
     const r = createFogRadii();
     step(w, TICK_DT_S);

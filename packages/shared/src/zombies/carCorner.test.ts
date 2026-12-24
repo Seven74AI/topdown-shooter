@@ -274,5 +274,6 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * `world.twists` (checked: without both 2135654657 comes back); no twist happens here (no run phase).
  * Story 14.2: re-pinned (was 653881215) only because `waves.json › difficulty` changes `balance.version` and the snapshot holds
  * `world.run.difficulty` (checked: without both 653881215 comes back).
+ * Fog pick FG-B (2026-12-24): re-pinned (was 851272442) only because `waves.json › twists.fog` changes `balance.version`.
  */
-const GOLDEN_DIGEST = 851272442;
+const GOLDEN_DIGEST = 1922521737;

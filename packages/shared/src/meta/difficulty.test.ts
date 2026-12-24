@@ -10,6 +10,8 @@ import { startBuild, startWave } from "../run/runStateMachine";
 import { TWIST_KINDS, twistOfWave } from "../twists/twistState";
 import { waveSize } from "../waves/waveDirector";
 import { NIGHTMARE_KEY, difficultyMask, difficultyOf, difficultyRefusal, difficultyUnlocks, openDifficulty } from "./difficulty";
+import { levelKillPay, payKill } from "../economy/economy";
+import { spawnZombie } from "../zombies/zombiePool";
 import { runSupplies } from "./supplies";
 
 /** Story 14.2: the difficulty levels (designer 2026-12-23: Hard +25 %, 4 twists, × 1.5; Nightmare +50 %, 6, × 2). */
@@ -101,6 +103,33 @@ describe("Story 14.2: the twists", () => {
       expect(b.decay.variants).toEqual(a.decay.variants);
       expect(b.streams.spawns).toEqual(a.streams.spawns);
     }
+  });
+});
+
+describe("Story 14.2: kill money (KM-A)", () => {
+  it("over a wave's worth of slots each type pays 1 / the zombie multiplier, in whole dollars; Brutes and Normal pay in full", () => {
+    for (const [level, mult] of [[0, 1], [1, 1.25], [2, 1.5]] as const) {
+      const w = createWorld({ balance, seed: 3, map: DOWNTOWN_MAP });
+      w.run.difficulty = level;
+      for (const type of ["walker", "crawler", "runner", "spitter", "bloater", "brute"] as const) {
+        const reward = balance.zombies.types[type]?.reward as number;
+        const ids = Array.from({ length: 20 }, () => spawnZombie(w, type, 24, 16));
+        for (const amount of [reward, Math.floor(reward / 2)]) {
+          for (const id of ids) expect(Number.isInteger(levelKillPay(w, id, amount))).toBe(true);
+          const total = ids.reduce((a, id) => a + levelKillPay(w, id, amount), 0);
+          expect(Math.abs(total - (20 * amount) / (type === "brute" ? 1 : mult)), `level ${level} ${type} ${amount}`).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
+  it("the killer's wallet really gets the level's pay", () => {
+    const w = createWorld({ balance, seed: 3, map: DOWNTOWN_MAP });
+    const p = addPlayer(w, "p0", 24, 16);
+    w.run.difficulty = 2;
+    const before = p.wallet;
+    for (let i = 0; i < 30; i++) payKill(w, spawnZombie(w, "walker", 24, 16), "p0", 1);
+    expect(Math.abs(p.wallet - before - 40)).toBeLessThanOrEqual(1); // 30 × $2 / 1.5
   });
 });
 
