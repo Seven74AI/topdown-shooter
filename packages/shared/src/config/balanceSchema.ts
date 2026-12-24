@@ -1788,6 +1788,9 @@ export const objectivesSchema = z
         minFromTeamM: z.number().min(0),
         /** Its boxes keep this far from every place zombies come out of. */
         spawnClearM: z.number().min(0),
+        /** Maps (by name) where cars and walls may stand in the ring when no open ring is left, if this share of it can be stood in. */
+        looseRingMaps: z.array(z.string().min(1)),
+        minStandShare: z.number().min(0.5).max(1),
       })
       .strict(),
     /** G1: `lightsWave` keeps its streetlights. */

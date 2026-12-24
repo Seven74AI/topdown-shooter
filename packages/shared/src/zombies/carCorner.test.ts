@@ -281,4 +281,4 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 14.5: re-pinned (was 4267842997) only because of the new `objectives.json` and two bot numbers (`balance.version`) and the
  * snapshot's new `objective` record (checked: without them 4267842997 comes back); the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 332981114;
+const GOLDEN_DIGEST = 2448465043;

@@ -9,7 +9,7 @@
   "buildClearM": 1,
   "pushS": 1,
   "pushMps": 1.5,
-  "place": { "laneEdgeM": 2, "wallM": 4, "passM": 6, "mapEdgeM": 7, "stepM": 0.5, "minFromTeamM": 12, "spawnClearM": 1.5 },
+  "place": { "laneEdgeM": 2, "wallM": 4, "passM": 6, "mapEdgeM": 7, "stepM": 0.5, "minFromTeamM": 12, "spawnClearM": 1.5, "looseRingMaps": ["downtown"], "minStandShare": 0.6 },
   "generator": {
     "holdS": 20,
     "stopsShots": false,

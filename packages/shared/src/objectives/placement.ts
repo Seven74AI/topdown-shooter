@@ -28,8 +28,9 @@ import { boxNear, propBoxDistance2, type PropBox, type PropLook } from "./props"
  */
 export function placeObjective(world: World, kind: ObjectiveKind, look: PropLook, wave: number, out: { x: number; y: number }): boolean {
   const last = lastWaveOf(world, kind, wave);
-  let spots = objectiveSpots(world, kind, look, last);
-  if (spots.length === 0) spots = objectiveSpots(world, kind, look, last, false);
+  const loose = world.balance.objectives.place.looseRingMaps.includes(world.map.name);
+  let spots: { x: number; y: number }[] = [];
+  for (let i = 0; i < (loose ? RING_RULES.length : 2) && spots.length === 0; i++) spots = objectiveSpots(world, kind, look, last, RING_RULES[i]);
   if (spots.length === 0 || !teamCentre(world)) return false;
   const min2 = world.balance.objectives.place.minFromTeamM ** 2;
   const d2 = (s: { x: number; y: number }): number => (s.x - centre.x) ** 2 + (s.y - centre.y) ** 2;
@@ -52,48 +53,83 @@ export function lastWaveOf(world: Readonly<World>, kind: ObjectiveKind, wave: nu
 }
 
 /**
- * Every place it can stand from now to the stage of wave `lastWave`; `openRing` false: player buildings may stand in the ring
- * (1 m off). The Radio's landing place keeps its metre clear of buildings either way (review MEDIUM-1).
+ * What may stand in the ring, tried in this order: nothing; player buildings; also cars and the like; also the map's walls.
+ * The last two only on `place.looseRingMaps` (designer 2026-12-24, "A"), and only where at least `minStandShare` of the ring
+ * round the prop can be stood in. Whatever the rule, `buildClearM` round the prop's boxes and round the Radio's landing place
+ * stays free: a survivor fits through, so the prop never closes a path; and so does the Behemoth's `passM`.
  */
-export function objectiveSpots(world: Readonly<World>, kind: ObjectiveKind, look: PropLook, lastWave: number, openRing = true): { x: number; y: number }[] {
+export const RING_RULES = ["open", "buildings", "cars", "walls"] as const;
+export type RingRule = (typeof RING_RULES)[number];
+
+/** Every place it can stand from now to the stage of wave `lastWave`, by one ring rule. */
+export function objectiveSpots(world: Readonly<World>, kind: ObjectiveKind, look: PropLook, lastWave: number, ring: RingRule = "open"): { x: number; y: number }[] {
   const cfg = world.balance.objectives;
   const place = cfg.place;
   const ring2 = cfg.ringM * cfg.ringM - 1e-9;
   const boxes = solidsUntil(world, lastWave);
+  const rule = RING_RULES.indexOf(ring);
+  const m = cfg.buildClearM;
   const list = world.buildings.list as readonly Building[];
   const parts: readonly PropBox[] = look.opens ? [look.body, look.opens] : [look.body];
   const [dropX, dropY] = cfg.radio.dropAt;
-  const landing: PropBox | null = kind === "radio" ? [dropX, dropY, dropX, dropY] : null;
   const x0 = Math.min(...parts.map((b) => b[0]));
   const x1 = Math.max(...parts.map((b) => b[2]));
   const y0 = Math.min(...parts.map((b) => b[1]));
   const y1 = Math.max(...parts.map((b) => b[3]));
   const near = (b: Pick<MapBox, "minX" | "minY" | "maxX" | "maxY">, x: number, y: number): boolean => propBoxDistance2([b.minX, b.minY, b.maxX, b.maxY], 0, 0, x, y) < ring2;
+  const clear: readonly PropBox[] = kind === "radio" ? [...parts, [dropX, dropY, dropX, dropY]] : parts;
+  /** In the metre round the prop, or round the Radio's landing place. */
+  const tooNear = (b: Pick<MapBox, "minX" | "minY" | "maxX" | "maxY">, x: number, y: number): boolean => clear.some((p) => boxNear(p, x, y, m, b.minX, b.minY, b.maxX, b.maxY));
   const fires = world.decay.fireSlots.filter((f) => f.stage <= stageAt(world, lastWave));
   const out: { x: number; y: number }[] = [];
   const seen = new Set<string>();
   for (const lane of world.map.stampedeLanes as readonly StampedeLane[]) {
     if (lane.dir !== "e" && lane.dir !== "w") continue;
-    const sides = [lane.minY - place.laneEdgeM + place.wallM, lane.maxY + place.laneEdgeM - place.wallM];
-    for (let s = 0; s < 2; s++) {
-      const y = sides[s] as number;
-      const passY0 = s === 0 ? y + y1 : y + y0 - place.passM;
+    const top = lane.minY - place.laneEdgeM;
+    const bottom = lane.maxY + place.laneEdgeM;
+    // the two rows `wallM` from the avenue's edges; a loose ring may reach over the sidewalk: every row that keeps the prop on the road
+    const rows: number[] = [];
+    if (rule < 2) rows.push(top + place.wallM, bottom - place.wallM);
+    else for (let j = Math.ceil((lane.minY - y0) / place.stepM); j * place.stepM + y1 <= lane.maxY; j++) rows.push(j * place.stepM);
+    for (const y of rows) {
+      // the Behemoth's room: on the side with more street
+      const passY0 = y + (y0 + y1) / 2 <= (top + bottom) / 2 ? y + y1 : y + y0 - place.passM;
+      if (rule >= 2 && (passY0 < top || passY0 + place.passM > bottom)) continue;
       const from = Math.max(lane.minX, place.mapEdgeM);
       const to = Math.min(lane.maxX, world.map.widthM - place.mapEdgeM);
       for (let i = Math.ceil(from / place.stepM); i * place.stepM <= to; i++) {
         const x = i * place.stepM;
         if (seen.has(`${x},${y}`)) continue;
         seen.add(`${x},${y}`);
-        if (boxes.some((b) => near(b, x, y) || (b.minX < x + x1 && b.maxX > x + x0 && b.minY < passY0 + place.passM && b.maxY > passY0))) continue;
-        if (list.some((b) => (openRing ? near(b, x, y) : parts.some((p) => boxNear(p, x, y, cfg.buildClearM, b.minX, b.minY, b.maxX, b.maxY))))) continue;
-        if (landing !== null && list.some((b) => boxNear(landing, x, y, cfg.buildClearM, b.minX, b.minY, b.maxX, b.maxY))) continue;
+        if (boxes.some((b) => (rule < ("kind" in b ? 2 : 3) ? near(b, x, y) : tooNear(b, x, y)) || (b.minX < x + x1 && b.maxX > x + x0 && b.minY < passY0 + place.passM && b.maxY > passY0))) continue;
+        if (list.some((b) => (rule === 0 ? near(b, x, y) : tooNear(b, x, y)))) continue;
         if (fires.some((f) => (f.x - x) ** 2 + (f.y - y) ** 2 < (cfg.ringM + f.radiusM) ** 2)) continue;
         if (world.map.spawnPoints.some((p) => parts.some((b) => propBoxDistance2(b, x, y, p.x, p.y) < place.spawnClearM ** 2))) continue;
+        if (rule >= 2 && standShare(world, parts, boxes, x, y) < place.minStandShare) continue;
         out.push({ x, y });
       }
     }
   }
   return out;
+}
+
+/** How much of the ring round the prop's own boxes a survivor can stand in (0 to 1), on the placement's lattice. */
+export function standShare(world: Readonly<World>, parts: readonly PropBox[], boxes: readonly Pick<MapBox, "minX" | "minY" | "maxX" | "maxY">[], x: number, y: number): number {
+  const { ringM, place } = world.balance.objectives;
+  const r = world.balance.player.radiusM;
+  let all = 0;
+  let free = 0;
+  for (let i = -Math.floor(ringM / place.stepM); i * place.stepM <= ringM; i++) {
+    for (let j = -Math.floor(ringM / place.stepM); j * place.stepM <= ringM; j++) {
+      const dx = i * place.stepM;
+      const dy = j * place.stepM;
+      if (dx * dx + dy * dy > ringM * ringM || parts.some((p) => propBoxDistance2(p, 0, 0, dx, dy) < r * r)) continue;
+      all++;
+      const hit = (b: Pick<MapBox, "minX" | "minY" | "maxX" | "maxY">): boolean => propBoxDistance2([b.minX, b.minY, b.maxX, b.maxY], 0, 0, x + dx, y + dy) < r * r;
+      if (!boxes.some(hit) && !world.buildings.list.some((b) => (b as Building).solid && hit(b as Building))) free++;
+    }
+  }
+  return all > 0 ? free / all : 0;
 }
 
 const stageAt = (world: Readonly<World>, wave: number): number => Math.max(world.decay.stage, stageForWave(world.balance, wave, world.debug.decayStageByWave));

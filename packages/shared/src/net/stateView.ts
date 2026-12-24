@@ -241,11 +241,12 @@ export interface RunStateView {
 }
 
 /**
- * Story 14.5: the side objective (`RunState.objective`), on change only: nothing before it stands in the street (which
- * prop and wave the run drew stays secret), its progress every tick while it is held.
+ * Story 14.5: the side objective (`RunState.objective`), on change only; its progress every tick while it is held. Before it
+ * stands in the street only its kind and look are here, from the build phase before its wave (the client draws its pictures
+ * ahead and shows nothing); state 0 then.
  */
 export interface ObjectiveStateView {
-  /** `OBJECTIVE_KINDS` index (255 none yet) and the index of its look. */
+  /** `OBJECTIVE_KINDS` index (255: none yet, or it has gone) and the index of its look. */
   readonly kind: number;
   readonly look: number;
   /** `OBJECTIVE_STATE` and the server tick it began. */

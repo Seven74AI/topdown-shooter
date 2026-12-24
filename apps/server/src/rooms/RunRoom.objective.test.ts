@@ -111,4 +111,47 @@ describe("Story 14.5 online", () => {
     expect(states).toEqual([1, 2, 3, 2, 4, 5]);
     expect(guestGot.some((e) => e[0] === NET_EVENT_KIND.OBJECTIVE_CHANGED)).toBe(true);
   });
+
+  it("only the coming prop's kind and look are sent, from the build phase before its wave: also to one who joins then, also when it moves to a later wave; none once it has gone", async () => {
+    vi.stubEnv("DEV_NO_WAVES", "1");
+    vi.stubEnv("DEV_OBJECTIVE", "radio:1@4");
+    const host = await colyseus.sdk.create<RunStateView>(RUN_ROOM_NAME, options("create", "Ana", token()));
+    const got = eventsOf(host);
+    await host.waitForInitialState();
+    const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
+    host.send(C2S.LOBBY_SET_READY, { ready: true });
+    await vi.waitFor(() => expect([...room.members.values()].every((m) => room.state.players.get(m.playerId)?.ready)).toBe(true));
+    host.send(C2S.RUN_START, {});
+    await vi.waitFor(() => expect(host.state.phase).toBe("build"));
+    const w = room.controller!.world;
+    w.debug.godMode = true;
+    await vi.waitFor(() => expect(w.objective.wave).toBe(4));
+    const settle = async (): Promise<void> => {
+      const t = w.tick;
+      await vi.waitFor(() => expect(w.tick).toBeGreaterThan(t + 2));
+    };
+    const coming = { kind: OBJECTIVE_KINDS.indexOf("radio"), look: 1, state: OBJECTIVE_STATE.NONE, x: 0, y: 0, solid: 0 };
+    w.waves.number = 2; // the build phase before wave 3: not yet
+    await settle();
+    expect(room.state.objective.kind).toBe(255);
+    w.waves.number = 3;
+    await vi.waitFor(() => expect(host.state.objective).toMatchObject(coming));
+    const late = await colyseus.sdk.joinById<RunStateView>(host.roomId, options("join", "Bo", token()));
+    eventsOf(late);
+    await late.waitForInitialState();
+    await vi.waitFor(() => expect(late.state.objective).toMatchObject(coming));
+    // wave 4 can't have it after all (an event came into it): it moves on, and stays named
+    w.debug.objective = null;
+    w.special.schedule.length = 0;
+    w.special.schedule.push({ kind: 0, wave: 4, startFraction: 1 } as (typeof w.special.schedule)[number]);
+    w.special.count = 1;
+    w.waves.paused = true;
+    startWave(w);
+    await vi.waitFor(() => expect(w.objective.wave).toBeGreaterThan(4));
+    await settle();
+    expect(host.state.objective).toMatchObject(coming);
+    expect(got.some((e) => e[0] === NET_EVENT_KIND.OBJECTIVE_CHANGED)).toBe(false);
+    w.objective.wave = 0; // gone
+    for (const c of [host, late]) await vi.waitFor(() => expect(c.state.objective?.kind).toBe(255));
+  });
 });

@@ -11,6 +11,10 @@ import { ObjectiveBake, setObjectiveBakeForTests } from "./city/objectiveBake";
 import { objectivePictureNames, objectivePictureSteps } from "./city/objectiveFrames";
 import { ABOVE_DARK } from "./darkness/aboveDark";
 import { TINT_FIRE, TINT_FLOOD, type DarknessPlan } from "./darkness/darknessPlan";
+import { DOWNTOWN_MAP, TICK_DT_S, addPlayer, createWorld, loadBalance, startBuild, step, type World } from "@topdown/shared";
+import { mirrorObjective } from "../net/mirrorObjective";
+import { ObjectiveCue } from "../scenes/objectiveCue";
+import { ObjectiveReader, comingLook } from "./objectiveShown";
 import { statusLineRect } from "../scenes/hudTopLayout";
 import { newWaveControlRects, waveControlRects } from "./eventArrow";
 import { OBJECTIVE_CODES, OBJECTIVE_NUM as N, PIN_Y } from "./objectivePlan";
@@ -43,6 +47,61 @@ function fakeArt(scene: StubScene): void {
   setObjectiveBakeForTests(b);
 }
 afterEach(() => { setObjectiveBakeForTests(null); url.lowFx = false; });
+
+describe("Story 14.5: the pictures are asked for before the prop stands there", () => {
+  const bake = (): ObjectiveBake => {
+    const b = new ObjectiveBake(nodeCanvas, (_b, spec) => ({ canvas: nodeCanvas(spec.w, spec.h), tex: null }), () => ({ onmessage: null, onerror: null, terminate() {}, postMessage() {} }) as never);
+    setObjectiveBakeForTests(b);
+    return b;
+  };
+  /** What the scene does every frame. */
+  const frame = (view: ObjectiveView, w: World): void => {
+    const next = comingLook(w);
+    if (next !== null) view.prepare(next);
+  };
+  const run = (): World => createWorld({ balance: loadBalance(), seed: 1, map: DOWNTOWN_MAP });
+
+  it("online: from the kind the server sends in the build phase, with nothing else known and nothing shown", () => {
+    const { view } = make();
+    const b = bake();
+    const w = run();
+    const wire = { kind: 255, look: 0, state: 0, stateTick: 0, x: 0, y: 0, progress: 0, solid: 0, openTick: -1, dropPhase: 0, dropPhaseTick: 0, dropX: 0, dropY: 0, dropWeapon: 255, dropClaimSlot: 255, dropClaimTicks: 0 };
+    mirrorObjective(w, wire);
+    frame(view, w);
+    expect([...b.sheets.keys()]).toEqual([]);
+    mirrorObjective(w, { ...wire, kind: 1, look: 1 });
+    frame(view, w);
+    expect([...b.sheets.keys()]).toEqual(["AT-B"]);
+    expect(new ObjectiveReader().read(w, 100)).toBeNull();
+    expect(new ObjectiveCue().update(w)).toBe("");
+    // it has gone: a phone that joins now draws nothing for it
+    const late = bake();
+    mirrorObjective(w, wire);
+    frame(view, w);
+    expect([...late.sheets.keys()]).toEqual([]);
+  });
+
+  it("solo: in the build phase, still after its wave moved on, and no more once it has gone", () => {
+    const { view } = make();
+    let b = bake();
+    const w = run();
+    addPlayer(w, "p0", 24, 16);
+    w.debug.objective = { kind: "radio", look: 1, wave: 4 };
+    startBuild(w);
+    step(w, TICK_DT_S);
+    expect(w.run.phase).toBe("build");
+    frame(view, w);
+    expect([...b.sheets.keys()]).toEqual(["RD-B"]);
+    b = bake();
+    w.objective.wave = 6; // no place in wave 4
+    frame(view, w);
+    expect([...b.sheets.keys()]).toEqual(["RD-B"]);
+    b = bake();
+    w.objective.wave = 0;
+    frame(view, w);
+    expect([...b.sheets.keys()]).toEqual([]);
+  });
+});
 
 describe("Story 14.5: the marker", () => {
   it("stands over the prop, and slides along the view's edge while the prop is only partly in it", () => {
