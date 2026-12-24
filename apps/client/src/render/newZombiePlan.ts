@@ -55,6 +55,10 @@ export const PLAN = Object.freeze({
 /** Half the time of a pose change: it is centred on its moment. */
 export const FADE_S = 0.05;
 
+/** The Screamer's head snaps back this long into the warning, and comes down again this long after the scream (s). */
+export const FACE_UP_S = 0.12;
+export const FACE_DOWN_S = 0.3;
+
 const step = (s: AnimSample, a: number, b: number, t: number, at: number): void => xfade(s, a, b, (t - at) / (2 * FADE_S) + 0.5);
 const pulse = (t: number, at: number, d: number): number => (t < at || t > at + d ? 0 : 1 - (t - at) / d);
 function clear(s: PoseSample): void {
@@ -81,7 +85,7 @@ function only(s: AnimSample, a: number): void {
 /** `t` s into the warning of `warnS`: it only builds, nothing pulses against the countdown. */
 export function warningAt(t: number, warnS: number, s: PoseSample): void {
   clear(s);
-  if (t < 0.25) step(s, WALK, SC.inhale, t, 0.12);
+  if (t < 0.25) step(s, WALK, SC.inhale, t, FACE_UP_S);
   else step(s, SC.inhale, SC.warn, t, 0.4);
   s.swell = 1 + 0.05 * ramp(t, 0.1, warnS);
   s.side = 0.01 * ramp(t, 0.5, warnS) * Math.sin(t * 80);
@@ -93,7 +97,7 @@ export function screamAt(u: number, s: PoseSample): void {
   if (u < 0.06) xfade(s, SC.warn, SC.scream, u / 0.06);
   else if (u < N.screamS) only(s, SC.scream);
   else if (u < N.screamS + N.settleS / 2) step(s, SC.scream, SC.inhale, u, N.screamS + 0.1);
-  else step(s, SC.inhale, WALK, u, N.screamS + 0.3);
+  else step(s, SC.inhale, WALK, u, N.screamS + FACE_DOWN_S);
   const h = 1 - ramp(u, 0.45, N.screamS); // the body gives out before the voice does
   s.swell = 1.05 - 0.05 * ramp(u, 0, 0.12);
   s.fwd = 0.05 * ramp(u, 0, 0.05) * h;

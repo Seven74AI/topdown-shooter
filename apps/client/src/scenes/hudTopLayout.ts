@@ -332,6 +332,17 @@ export function layoutBanner(width: number, height: number, insets: HudInsets, k
   return out;
 }
 
+/** The status line's widest letter on average (CSS px): its text is never wider than this times its length. */
+const STATUS_CHAR_CSS_PX = 9.5;
+/** Story 14.5: where HudScene draws the status line (under the wave line, centred) when it has `chars` letters; a safe upper bound of its width. */
+export function statusLineRect(width: number, insets: HudInsets, k: number, chars: number, out: HudRect): HudRect {
+  out.w = chars * STATUS_CHAR_CSS_PX * k;
+  out.x = (width - out.w) / 2;
+  out.y = (WAVE_TOP_PX + hudBandTop(insets.top) + WAVE_TEXT_PX + 12) * k;
+  out.h = 24 * k;
+  return out;
+}
+
 /**
  * Story 7.12 (BF2, brief 31 / R11): the toast line (HudScene: under the wave line and the status line,
  * centred) and, for a loot find, the bag icon left of it. Its top in CSS px from the top inset — the

@@ -26,7 +26,7 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
 - Solid (`objectiveSolids.ts`): one shared function puts the boxes into `world.obstacles` and the three path grids, on the server, in the mirror and in the Predictor. For 1 s before, bodies are walked out at 1.5 m/s; anyone still in the new box is moved by the decay stages' own rule, and nobody else.
 - The Radio's crate is the existing supply drop code (`openCrate`, `trackCrate`, `claimCrate` in `events/supplyDrop.ts`) on its own record.
 - Wire: nested `RunState.objective`, events 150 `objective.changed` and 151 `objective.drop`, protocol 8 (unreleased, extended). Nothing is sent before the prop appears. Save version 5 (unreleased, extended); an older run resumes without an objective.
-- Client: status line (`scenes/objectiveCue.ts`), the ghost's reason "Too close to the generator (1 m)", and a plain stand-in (`render/ObjectivePlaceholderView.ts`) until the art's view lands.
+- Client: status line (`scenes/objectiveCue.ts`), the ghost's reason "Too close to the generator (1 m)", and the art's view (`render/ObjectiveView.ts`, see "The art part"; it replaced the plain stand-in).
 - Bots go to the ring when nobody is down, they have half their HP and no zombie is within 4 m (`bots.json › objectiveHpFrac`, `objectiveSafeM`), and one takes the Radio's crate.
 - To see one: solo dev `?objective=truck:1@1` (prop : look @ wave), online `DEV_OBJECTIVE`.
 
@@ -42,6 +42,17 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
 8. The Generator also lights the break before wave 9. Wave 10 is as dark as before. No zombie rule depends on the blackout.
 9. If the evacuation vote opens while a prop still stands, it goes at once. The real 10-wave run never gets there.
 10. The status line's words ("Ammo truck: 24 s left", "Everyone's weapon went up a level") are plain stand-ins.
+
+## The art part (built on `story-14-5-art`)
+
+- **Spec:** `docs/art/14-5/src/plan.ts › planAt`. The game's plan (`render/objectivePlan.ts`) is tested against it, and the drawn props against the plan's own pictures at 20 moments per look (`render/objectiveView.raster.test.ts`).
+- **Files:** `render/city/objective*.ts` (drawings, parts, sheets, worker bake), `render/objectivePlan.ts` + `objectiveLights.ts` (state, progress, time → what is drawn), `render/objectiveShown.ts` (the rules' state → smooth progress), `render/ObjectiveView.ts` (prop, ring, marker, lights, blackout, gift flash), `render/RadioDropView.ts` (the Radio's crate, with the supply drop's own art).
+- **Only the look in play is baked:** one sheet of moving parts, 29 to 71 small pictures, no picture per progress value.
+- **Differences from the plan:** RD-B's lamps stand round the crate's landing place (R2 "move"); the ring's last dash is cut straight; the marker moves off the wave line and the status line; a prop whose pictures are late fades in with its lamps; in a blackout RD-B's finished radio lights itself too, as its lamps stand away from it.
+- **Texture memory:** 0 before; 1.42 MB for the ring and lights plus the look's sheet: GN-E 1.82, AT-A 3.89, AT-B 2.62, RD-A 1.15, RD-B 2.10 MB. Looks already met stay for the page (13 MB if all five were).
+- **Bake, off the main thread:** 0.7 to 1.9 s per look with nothing else running (load 1.5, Chromium headless). Inside the game drawn in software (16 fps, load 2) 6 to 20 s, against 34 to 54 s before the scratch canvases were reused; the main thread gives it at most 6 ms a frame. Solo bakes at the run's start; online it starts when the prop appears.
+- **Stills:** `docs/art/14-5/game/`. Again: `docs/art/14-5/game-shots.mts` (staged), `game-run.mts` (played through the rules).
+- **Not checked:** a real phone, two or more players online, the objective's sounds (none exist yet).
 
 ## Dev Agent Record
 

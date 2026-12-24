@@ -96,6 +96,25 @@ describe("the Screamer and the Riot zombie in the ZombieView", () => {
     expect(g.seen).toHaveLength(0);
   });
 
+  it("its thrown-back face shows from the head's snap to its return: the blackout's eyes move to the sockets (`EyesView`)", () => {
+    const g = stage("screamer");
+    g.draw(16);
+    expect(g.zv.faceUp(g.id)).toBe(false);
+    g.z.state[g.id] = ZOMBIE_STATE.WINDUP;
+    const at = (k: number): boolean => {
+      setScreamElapsedTicks(g.w, g.id, k);
+      g.draw(50);
+      g.draw(1);
+      return g.zv.faceUp(g.id);
+    };
+    expect([at(0), at(4), at(29)]).toEqual([false, true, true]);
+    g.z.state[g.id] = ZOMBIE_STATE.SCREAM;
+    expect([at(0), at(15), at(23)]).toEqual([true, true, false]);
+    g.z.state[g.id] = ZOMBIE_STATE.CHASE;
+    g.draw(50);
+    expect(g.zv.faceUp(g.id)).toBe(false);
+  });
+
   it("joining online in the middle of a warning: the first frame already shows its middle, and a stopped stream doesn't run ahead", () => {
     const g = stage("screamer", true);
     g.z.state[g.id] = ZOMBIE_STATE.WINDUP;
