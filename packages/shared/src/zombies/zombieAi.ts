@@ -35,6 +35,8 @@ const neighbours = new Int32Array(MAX_NEIGHBOURS);
 const COINCIDENT_M = 1e-4;
 /** Contact tolerance: a zombie resting against a player still counts as touching. */
 const CONTACT_EPS_M = 0.02;
+/** Story 14.3: a body this little into a wall still counts as clear of it (Float32 rounding against a face; as `FROM_INSIDE_EPS_M`). */
+const START_CLEAR_EPS_M = 1e-3;
 /** Extra query distance for the overlap pass: zombies moved ≤ ~0.1 m since the grid was built. */
 const OVERLAP_QUERY_MARGIN_M = 0.25;
 /** Overlap-resolution passes per tick (more = firmer crowd, more cost). */
@@ -514,7 +516,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       y = pushed.y;
       // Story 14.3: a crowd at scream speed squeezed between a player and a wall can be shoved past the wall's end in one
       // tick; the push-out only looks at where it lands. A way through a wall: it stays, like a stuck body.
-      if (push !== PUSH_ESCAPED && (x - fromX) * (x - fromX) + (y - fromY) * (y - fromY) > rz * rz && centreCrossesWall(world, fromX, fromY, x, y)) {
+      if (push !== PUSH_ESCAPED && (x - fromX) * (x - fromX) + (y - fromY) * (y - fromY) > rz * rz && centreCrossesWall(world, fromX, fromY, x, y, rz)) {
         x = fromX;
         y = fromY;
         pushStuck = true;
@@ -568,10 +570,10 @@ export const updateZombies: SystemFn = (world, dtS) => {
 
 /**
  * Story 14.3: a body's centre going straight from (x0, y0) to (x1, y1) passes through a map solid or a wall building. False
- * when it starts inside one (it is on its way out). Two spots a body radius r clear of a box are at least r·√2 apart when
+ * when the body starts overlapping one (dev spawns: it is on its way out, never held in there). Two spots a body radius r clear of a box are at least r·√2 apart when
  * the line between them cuts it, so the caller asks only for moves longer than r (rare: no cost on a normal tick).
  */
-function centreCrossesWall(world: World, x0: number, y0: number, x1: number, y1: number): boolean {
+function centreCrossesWall(world: World, x0: number, y0: number, x1: number, y1: number, r: number): boolean {
   const solids = world.obstacles.solids;
   const list = world.buildings.list;
   let crosses = false;
@@ -579,7 +581,7 @@ function centreCrossesWall(world: World, x0: number, y0: number, x1: number, y1:
     const wall = i < solids.length;
     const b = (wall ? solids[i] : list[i - solids.length]) as MapBox | Building;
     if (!wall && !(b as Building).solid) continue; // Story 5.9: walls only
-    if (x0 > b.minX && x0 < b.maxX && y0 > b.minY && y0 < b.maxY) return false;
+    if (distanceToBox(x0, y0, b.minX, b.minY, b.maxX, b.maxY) < r - START_CLEAR_EPS_M) return false;
     if (segmentBoxEntryT(x0, y0, x1 - x0, y1 - y0, b.minX, b.minY, b.maxX, b.maxY) >= 0) crosses = true;
   }
   return crosses;
