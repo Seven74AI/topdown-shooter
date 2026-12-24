@@ -418,3 +418,12 @@ still change them).
 Page: claude.ai/artifact/YV2AT6dQGfRGNDq6pCgzbv (3 cities × 5 stages, the ending on each). Codes: **RF-A** mixed roofs /
 **RF-B** one roof type per block; **LP-A** a lamp about every 11 m on avenues / **LP-B** about every 6.5 m. The designer
 picked **RF-A + LP-A** (the recommendation, as built).
+
+### Living rooftops (proposal open 2026-12-24, waiting for the designer's pick)
+
+Designer 2026-12-24: **"R3"** = animate what is on the roofs (fans, steam from vents) AND add chimneys with smoke.
+Page: claude.ai/artifact/RRvMsZLtyZfSmSZBkXJd94, version 1798111383-e6fb (source `docs/art/roofs/src/`). Idea: "the roofs
+show who still has power, and who is still alive". Codes, recommended first: chimney **CH-M** (CH-A brick on the
+apartments, CH-B steel pipe on the diner) / CH-A / CH-B / CH-C; smoke **SM-A** / SM-B; fans **FN-A** (die with the power) /
+FN-B; steam **ST-A** / ST-B; Q1 random cities too, at most two chimneys (rec. yes); Q2 no glow in the blackout (rec. yes).
+Not picked, not built.
