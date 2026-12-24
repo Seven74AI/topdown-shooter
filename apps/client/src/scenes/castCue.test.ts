@@ -107,6 +107,17 @@ describe("Story 15.1: when the new zombie's card shows", () => {
     expect(cardShown(c.ageMs)).toBeLessThan(before);
   });
 
+  it("a banner while it slides out ends it: a closed card doesn't come back for the rest of its slide", () => {
+    const c = new CastCue();
+    const build = world("build", 3, SCREAMER);
+    run(c, build, 0, 2000);
+    c.close();
+    c.update(build, false, 2016);
+    expect(c.visible).toBe(true);
+    c.update(build, true, 2032);
+    expect(run(c, build, 2048, 10_000)).toBe(0);
+  });
+
   it("a tap closes it (it slides out), and it stays away; it goes with its wave; a new scene starts clean", () => {
     const c = new CastCue();
     const build = world("build", 3, SCREAMER);
