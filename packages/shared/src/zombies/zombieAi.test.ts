@@ -170,7 +170,7 @@ describe("contact damage (FR9)", () => {
     expect(p.hp).toBe(100);
     expect(p.status).toBe("alive");
     expect(events.some((e) => e.type === "player.damaged")).toBe(false);
-    expect(snapshotWorld(world).debug).toEqual({ godMode: true, waveMix: null, decayStageByWave: null, shopCards: null, bossWaves: null, bossHpScale: 1, events: null, objective: null });
+    expect(snapshotWorld(world).debug).toEqual({ godMode: true, waveMix: null, decayStageByWave: null, shopCards: null, bossWaves: null, bossHpScale: 1, events: null, objective: null, cast: null });
     world.debug.godMode = false;
     run(world, 21);
     expect(p.hp).toBeLessThan(100);

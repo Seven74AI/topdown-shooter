@@ -175,6 +175,8 @@ export interface RunStateView {
   readonly boss?: BossStateView; // absent before the first fight patch (a lobby state)
   /** Story 14.5: the side objective's record (one nested schema; `objectives/objectiveState.ts` is the sim side). */
   readonly objective?: ObjectiveStateView;
+  /** Story 15.1: the run's cast (one nested schema; `waves/cast.ts` is the sim side). */
+  readonly cast?: CastStateView;
   /**
    * Story 6.8: the active special event (`world.special.active`), on change only: kind (255 none),
    * phase, its start and phase ticks, the marker in cm, the stampede's lane (255 none). The mirror
@@ -238,6 +240,12 @@ export interface RunStateView {
   /** Story 12.2 review L6: the server tick the extraction began (−1 / absent = none) and whether the walk timed out. */
   readonly extractStartTick?: number;
   readonly extractCut?: boolean;
+}
+
+/** Story 15.1: the run's cast (`RunState.cast`), on change only. */
+export interface CastStateView {
+  /** The new zombie whose card is due (`ZOMBIE_TYPES` index + 1, 0 none): from the build phase before its first wave to that wave's end. */
+  readonly coming: number;
 }
 
 /**
@@ -436,7 +444,10 @@ export const RUN_STATE_FIELDS = {
   liftedAtTick: true, // Story 12.2
   extractStartTick: true,
   extractCut: true,
-} as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss" | "objective">, true>;
+} as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss" | "objective" | "cast">, true>;
+
+/** Story 15.1: `CastStateView`'s fields (the same check). */
+export const CAST_STATE_FIELDS = { coming: true } as const satisfies Record<keyof CastStateView, true>;
 
 /** Story 14.5: `ObjectiveStateView`'s fields (the same check). */
 export const OBJECTIVE_STATE_FIELDS = {

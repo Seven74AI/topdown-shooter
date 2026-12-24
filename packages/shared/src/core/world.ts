@@ -17,6 +17,7 @@ import { createBuildingState, type BuildingState } from "../buildings/buildings"
 import { createPathingState, updatePathing, type PathingState } from "../zombies/flowField";
 import { createObstacles, type ObstacleState } from "../map/obstacles";
 import { createTwistState, type TwistState } from "../twists/twistState";
+import { createCastState, type CastState } from "../waves/cast";
 import { FIRST_DECAY_STAGE } from "../map/decayStage";
 import { createDecayState, pickDecayVariants, type DecayState } from "../decay/decayState";
 import { createSeedStreams, type SeedStreams } from "./seedStreams";
@@ -153,6 +154,8 @@ export interface World {
   readonly special: SpecialEventState;
   /** Story 14.1: the run's wave twists (`twists/twists.ts`); the client's mirror has only `current` and `bountyId`. */
   readonly twists: TwistState;
+  /** Story 15.1: the run's special zombies (`waves/cast.ts`); the client's mirror has only `coming`. */
+  readonly cast: CastState;
   /** Story 14.5: the run's side objective (synced to clients; drawn and run by the server and solo). */
   readonly objective: ObjectiveState;
   /**
@@ -219,6 +222,11 @@ export interface WorldDebug {
    * objective instead of its own draw: prop, look index and wave, special event or not. null = the real draw.
    */
   objective: { readonly kind: string; readonly look: number; readonly wave: number } | null;
+  /**
+   * Story 15.1 dev override (server `DEV_CAST=riot@2,screamer@3`, solo `?cast=`; dev builds only): the run's special
+   * zombies and their first waves instead of the draw (`waves/cast.ts › parseDevCast`). null = the real draw.
+   */
+  cast: readonly { readonly type: ZombieTypeId; readonly wave: number }[] | null;
 }
 
 export interface CreateWorldOptions {
@@ -269,7 +277,7 @@ export function createWorld(opts: CreateWorldOptions): World {
     projectiles: createProjectilePool(PROJECTILE_POOL_CAPACITY),
     waves: createWaveState(),
     run: createRunState(),
-    debug: { godMode: false, waveMix: null, decayStageByWave: null, shopCards: null, bossWaves: null, bossHpScale: 1, events: null, objective: null },
+    debug: { godMode: false, waveMix: null, decayStageByWave: null, shopCards: null, bossWaves: null, bossHpScale: 1, events: null, objective: null, cast: null },
     teamWiped: false,
     economy: createEconomyState(ZOMBIE_POOL_CAPACITY),
     buildings: createBuildingState(),
@@ -290,6 +298,7 @@ export function createWorld(opts: CreateWorldOptions): World {
     boss: createBossState(), // Story 6.5
     special: createSpecialEventState(), // Story 6.8
     twists: createTwistState(), // Story 14.1
+    cast: createCastState(), // Story 15.1
     objective: createObjectiveState(), // Story 14.5
     loot: createLootState(), // Story 7.12
     extract: createExtractState(), // Story 12.2

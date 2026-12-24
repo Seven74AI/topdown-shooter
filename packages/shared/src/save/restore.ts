@@ -21,6 +21,7 @@ import { VOTE_NONE } from "../run/runStateMachine";
 import { clonePlain, hydrate, type Plain } from "./plain";
 import { SHOT_FIELDS, saveDigest, type RunSave, type SavedSeat } from "./runSave";
 import { MAX_PIERCE } from "../combat/projectilePool";
+import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 
 export interface RestoreOptions {
   readonly balance: Balance;
@@ -163,7 +164,7 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
   world.grenades.nextId = sw.counters.grenadesNextId;
   world.molotovs.nextId = sw.counters.molotovsNextId;
   // Plain state, hydrated into the fresh structures.
-  hydrate(world.waves, sw.waves);
+  hydrate(world.waves, sw.waves); // Story 15.1: per-type counts of a save with fewer zombie types leave zeros for the new ones
   hydrate(world.run, sw.run);
   hydrate(world.debug, sw.debug);
   w.teamWiped = sw.teamWiped;
@@ -179,6 +180,7 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
   hydrate(world.boss, sw.boss);
   hydrate(world.special, sw.special);
   hydrate(world.twists, sw.twists); // Story 14.1
+  hydrate(world.cast, sw.cast); // Story 15.1
   hydrate(world.objective, sw.objective); // Story 14.5: and its solid boxes (derived), at the saved rebuild count
   applyObjectiveSolids(world);
   world.obstacles.version = sw.obstaclesVersion;
@@ -218,7 +220,9 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
   // The digest of the World exactly as saved (every seat's flame slot still claimed), then the away seats' slots free.
   const sameCode = (save.codeVersion ?? "dev") === (opts.codeVersion ?? "dev");
   const checked = sameBalance && sameCode;
-  if (checked && saveDigest(world, away.map((r) => r.player)) !== save.digest) throw new SaveRestoreError("digest");
+  const counts = (sw.waves as { typeTarget?: unknown }).typeTarget;
+  const savedTypes = Array.isArray(counts) ? counts.length : ZOMBIE_TYPES.length;
+  if (checked && saveDigest(world, away.map((r) => r.player), savedTypes) !== save.digest) throw new SaveRestoreError("digest");
   for (let i = 0; i < flame.length; i++) if (flame[i] !== null && !world.players.has(flame[i] as string)) flame[i] = null;
   // Story 10.7 (save v2): a version-1 seat has no `weaponsBought` (its digest was taken without it): an empty list,
   // filled AFTER the digest check so a v1 save still checks against its own digest.

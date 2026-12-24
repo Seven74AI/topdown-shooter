@@ -8,6 +8,7 @@ import { eventModule } from "./registry";
 import { scheduleRunEvents } from "./schedule";
 import { drawObjective, updateObjective } from "../objectives/objective";
 import { drawTwists, refreshTwist } from "../twists/twists";
+import { drawCast, refreshCast } from "../waves/cast";
 
 /**
  * Story 6.8 (AC 4): the `specialEvents` slot of `SYSTEM_ORDER` (after `waves`). Server and solo only.
@@ -33,6 +34,7 @@ function updateEvents(world: World): void {
     drawRun(world);
   }
   refreshTwist(world);
+  refreshCast(world); // Story 15.1
   const a = s.active;
   if (a.kind !== EVENT_NONE) {
     if (phase !== "wave" || world.waves.number !== a.wave) {
@@ -66,11 +68,12 @@ function updateEvents(world: World): void {
   }
 }
 
-/** The run's draw, once: its events, then (Story 14.1) its twists: Double event adds to the events. */
+/** The run's draw, once: its events, then (Story 14.1) its twists: Double event adds to the events; its objective; its cast. */
 function drawRun(world: World): void {
   scheduleRunEvents(world);
   if (!world.twists.drawn) drawTwists(world);
   if (!world.objective.drawn) drawObjective(world); // Story 14.5: last: it takes a wave the events left free
+  if (!world.cast.drawn) drawCast(world); // Story 15.1: its own stream
 }
 
 function markDone(world: World, entry: number): void {

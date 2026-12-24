@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { loadBalance } from "../config/balance";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { SAVE_MIGRATIONS, migrateRunSave } from "./migrations";
-import { SAVE_SCHEMA_VERSION, captureRunSave } from "./runSave";
+import { SAVE_SCHEMA_VERSION, captureRunSave, saveDigest } from "./runSave";
 import { restoreRunSave } from "./restore";
 import { playToBuild } from "./saveFixtures";
 import { TICK_DT_S } from "../config/constants";
@@ -21,7 +21,7 @@ import v1json from "./fixtures/runSave.v1.json";
 
 const v1 = v1json as unknown as Record<string, unknown>;
 /** The shape hash of every save version (append one per bump; never change an old one). */
-const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c", 4: "e081274f", 5: "65f3ba25" }; // v5 (unreleased until 14.5): Story 14.2 run.difficulty + Story 14.5 world.objective + Story 14.6 the target of a Building; v4: Story 14.1 world.twists; v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
+const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c", 4: "e081274f", 5: "65f3ba25", 6: "5f07e972" }; // v6: Story 15.1 world.cast (and debug.cast); v5 (unreleased until 14.5): Story 14.2 run.difficulty + Story 14.5 world.objective + Story 14.6 the target of a Building; v4: Story 14.1 world.twists; v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
 
 /** Every key path of a JSON value (array items as `[]`) with the value types seen there, sorted: the save's shape. */
 function shape(v: unknown, path = "", out = new Map<string, Set<string>>()): Map<string, Set<string>> {
@@ -168,6 +168,44 @@ describe("Story 8.4 S6: save migrations", () => {
     // review L5: a version-5 save made before 14.6 has no migration step to add them
     const five = resume({ ...before, balanceVersion: "before", world: { ...before.world, buildings: { ...before.world.buildings, list } } });
     expect(five.buildings.list[0]).toMatchObject({ type: "auto_turret", targetZombie: -1, targetGen: 0, targetTick: -1 });
+  });
+
+  it("Story 15.1: a run saved before the cast goes on with the two it already had; a newer one keeps its own", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 4, buildings: 2 });
+    const types = (raw: unknown) => {
+      const m = migrateRunSave(raw);
+      if (!m.ok) throw new Error(m.reason);
+      const w = restoreRunSave(m.save, { balance: world.balance, map: DOWNTOWN_MAP }).world;
+      return { w, cast: [w.cast.drawn, ...w.cast.types] };
+    };
+    world.cast.types.set([-1, -1, ZOMBIE_TYPES.indexOf("riot"), -1]);
+    const save = JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", citySeed: null, lootFinderSeat: null })));
+    expect(types(save).cast).toEqual([true, -1, -1, 7, -1]);
+    const old = Object.fromEntries(Object.entries(save.world as object).filter(([k]) => k !== "cast"));
+    const { w, cast } = types({ ...save, schemaVersion: 5, balanceVersion: "before", world: old });
+    expect(cast).toEqual([true, 6, -1, 7, -1]);
+    step(w, TICK_DT_S);
+    expect([w.waves.number, w.cast.coming]).toEqual([4, 0]); // wave 5 brings nobody new
+    w.waves.number = 6;
+    step(w, TICK_DT_S);
+    expect(w.cast.coming).toBe(8); // the Riot zombie, in wave 7
+    startWave(w);
+    expect(w.waves.typeTarget[7]).toBeGreaterThan(0);
+  });
+
+  it("Story 15.1: a save with counts for fewer zombie types passes its own digest and resumes with zeros for the new ones, without a migration", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 2, buildings: 2 });
+    const KEYS = ["typeTarget", "typeSpawned", "fixedTarget", "fixedSpawned"] as const;
+    for (const k of KEYS) world.waves[k].fill(3); // something to lose
+    const save = JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", citySeed: null, lootFinderSeat: null })));
+    for (const k of KEYS) save.world.waves[k] = save.world.waves[k].slice(0, 6); // as a code with 6 types wrote it
+    save.digest = saveDigest(world, [], 6);
+    expect(save.digest).not.toBe(saveDigest(world));
+    const r = restoreRunSave(save, { balance: world.balance, map: DOWNTOWN_MAP });
+    expect(r.digestChecked).toBe(true);
+    for (const k of KEYS) expect(Array.from(r.world.waves[k]), k).toEqual([3, 3, 3, 3, 3, 3, 0, 0]);
+    save.world.waves.typeTarget[2] = 4; // a changed count is still found
+    expect(() => restoreRunSave(save, { balance: world.balance, map: DOWNTOWN_MAP })).toThrow(/digest/);
   });
 
   it("steps run in order, each stamped with its new version", () => {

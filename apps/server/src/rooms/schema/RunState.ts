@@ -2,8 +2,10 @@ import { schema, t, type SchemaType } from "@colyseus/schema";
 import type {
   BOSS_STATE_FIELDS,
   OBJECTIVE_STATE_FIELDS,
+  CAST_STATE_FIELDS,
   BossStateView,
   ObjectiveStateView,
+  CastStateView,
   BUILDING_STATE_FIELDS,
   BuildingStateView,
   PLAYER_STATE_FIELDS,
@@ -182,6 +184,13 @@ const objectiveFields = {
 export const ObjectiveState = schema(objectiveFields, "ObjectiveState");
 export type ObjectiveState = SchemaType<typeof ObjectiveState>;
 
+/** Story 15.1: the run's cast (one nested schema: `RunState` is close to Colyseus's 63 fields); written on change only. */
+const castFields = {
+  coming: t.uint8().default(0),
+};
+export const CastState = schema(castFields, "CastState");
+export type CastState = SchemaType<typeof CastState>;
+
 const runFields = {
   phase: t.string<RunPhase>().default("lobby"),
   hostSlot: t.uint8().default(0),
@@ -216,6 +225,7 @@ const runFields = {
   /** Story 6.5: the Behemoth (state NONE outside a boss fight). */
   boss: BossState,
   objective: ObjectiveState, // Story 14.5
+  cast: CastState, // Story 15.1
   // Story 6.8 (brief 14): the active special event (late join / woken tab draws its marker from these).
   // Written by `syncState` on change only; never the schedule (D8). 6.9 / 6.10 append theirs.
   /** `EVENT_KINDS` index (255 = none). */
@@ -303,10 +313,12 @@ export type PlayerFieldsMatchKeyList = Assert<
   SameKeys<typeof playerFields, typeof PLAYER_STATE_FIELDS>
 >;
 export type RunFieldsMatchKeyList = Assert<
-  SameKeys<Omit<typeof runFields, "players" | "buildings" | "boss" | "objective">, typeof RUN_STATE_FIELDS>
+  SameKeys<Omit<typeof runFields, "players" | "buildings" | "boss" | "objective" | "cast">, typeof RUN_STATE_FIELDS>
 >;
 export type BuildingFieldsMatchKeyList = Assert<SameKeys<typeof buildingFields, typeof BUILDING_STATE_FIELDS>>;
 export type ObjectiveStateMatchesView = Assert<Assignable<ObjectiveState, ObjectiveStateView>>;
+export type CastStateMatchesView = Assert<Assignable<CastState, CastStateView>>;
+export type CastFieldsMatchKeyList = Assert<SameKeys<typeof castFields, typeof CAST_STATE_FIELDS>>;
 export type BossStateMatchesView = Assert<Assignable<BossState, BossStateView>>;
 export type ObjectiveFieldsMatchKeyList = Assert<SameKeys<typeof objectiveFields, typeof OBJECTIVE_STATE_FIELDS>>;
 export type BossFieldsMatchKeyList = Assert<SameKeys<typeof bossFields, typeof BOSS_STATE_FIELDS>>;

@@ -243,23 +243,23 @@ describe("six-wave curve and composition (Story 3.10; Story 5.8: 6 waves)", () =
     const out = new Uint16Array(ZOMBIE_TYPES.length);
     const counts = (n: number, players = 4) => {
       waveTypeCounts(waveMixOf(real, n), waveSize(real, n, players), out);
-      return Object.fromEntries(ZOMBIE_TYPES.map((t, i) => [t, out[i]] as const).filter(([t, c]) => (t !== "screamer" && t !== "riot") || c !== 0)); // 14.3 / 14.4: listed below where they come
+      return Object.fromEntries(ZOMBIE_TYPES.map((t, i) => [t, out[i]] as const).filter(([t, c]) => (t !== "screamer" && t !== "riot") || c !== 0)); // 15.1: never in the mix (they come through the cast: cast.test.ts)
     };
     expect(counts(1)).toEqual({ walker: 40, crawler: 0, runner: 0, spitter: 0, brute: 0, bloater: 0 });
     expect(counts(2)).toEqual({ walker: 64, crawler: 0, runner: 16, spitter: 0, brute: 0, bloater: 0 });
     expect(counts(3)).toEqual({ walker: 78, crawler: 18, runner: 24, spitter: 0, brute: 0, bloater: 0 });
-    // Story 14.3: 160 × {48, 25, 17, 8, 2} % = 76.8 / 40 / 27.2 / 12.8 / 3.2 → floors + the leftover two in type order.
-    expect(counts(4)).toEqual({ walker: 77, crawler: 28, runner: 40, spitter: 12, brute: 0, bloater: 0, screamer: 3 });
+    // Story 15.1 (the mix from before 14.3): 160 × {50, 25, 17, 8} % = 80 / 40 / 27.2 / 12.8 → floors + the leftover one in type order.
+    expect(counts(4)).toEqual({ walker: 81, crawler: 27, runner: 40, spitter: 12, brute: 0, bloater: 0 });
     // The mix share alone (Story 5.7's fixed Brute is folded in by `applyFixedCounts`: below).
-    expect(counts(5)).toEqual({ walker: 86, crawler: 44, runner: 50, spitter: 16, brute: 0, bloater: 0, screamer: 4 });
-    // Solo (× 0.35): wave 4 is 56 → 26.88 / 14 / 9.52 / 4.48 / 1.12 → 26 + 1, 9 + 1, 14, 4, 1.
-    expect(counts(4, 1)).toEqual({ walker: 27, crawler: 10, runner: 14, spitter: 4, brute: 0, bloater: 0, screamer: 1 });
+    expect(counts(5)).toEqual({ walker: 90, crawler: 44, runner: 50, spitter: 16, brute: 0, bloater: 0 });
+    // Solo (× 0.35): wave 4 is 56 → 28 / 14 / 9.52 / 4.48 → 28 + 1, 9, 14, 4.
+    expect(counts(4, 1)).toEqual({ walker: 29, crawler: 9, runner: 14, spitter: 4, brute: 0, bloater: 0 });
     // Leftovers go one by one in type order: 28 × 80 % = 22.4 → 23 Walkers, 5 Runners.
     expect(counts(2, 1)).toEqual({ walker: 23, crawler: 0, runner: 5, spitter: 0, brute: 0, bloater: 0 });
-    // Story 5.8 (D9), 14.3, 14.4: 240 × {34, 20, 15, 10, 15, 3, 3} % = 81.6 / 48 / 36 / 24 / 36 / 7.2 / 7.2.
-    expect(counts(6)).toEqual({ walker: 82, crawler: 36, runner: 48, spitter: 24, brute: 0, bloater: 36, screamer: 7, riot: 7 });
-    // Solo: 84 → 28.56 / 16.8 / 12.6 / 8.4 / 12.6 / 2.52 / 2.52 → floors + the 4 leftovers in type order.
-    expect(counts(6, 1)).toEqual({ walker: 29, crawler: 13, runner: 17, spitter: 9, brute: 0, bloater: 12, screamer: 2, riot: 2 });
+    // Story 5.8 (D9): 240 × {40, 20, 15, 10, 15} % = 96 / 48 / 36 / 24 / 36.
+    expect(counts(6)).toEqual({ walker: 96, crawler: 36, runner: 48, spitter: 24, brute: 0, bloater: 36 });
+    // Solo: 84 → 33.6 / 16.8 / 12.6 / 8.4 / 12.6 → floors + the 3 leftovers in type order.
+    expect(counts(6, 1)).toEqual({ walker: 34, crawler: 13, runner: 17, spitter: 8, brute: 0, bloater: 12 });
     // Waves past the list use the last entry.
     expect(waveMixOf(real, 11)).toBe(real.waves.mix[real.waves.mix.length - 1]); // Story 6.1: the list has 10 entries (D-E)
   });
@@ -293,18 +293,17 @@ describe("six-wave curve and composition (Story 3.10; Story 5.8: 6 waves)", () =
   }
 
   it("spreads the types through the wave (no block of Runners at the end) and spawns the exact composition", () => {
-    // solo W5: 70 = 31 Walkers, 16 Crawlers, 17 Runners, 5 Spitters, 1 Screamer (Stories 5.6, 14.3; × 0.35); Story 5.7: one Walker's slot is the Brute.
+    // solo W5: 70 = 32 Walkers, 16 Crawlers, 17 Runners, 5 Spitters (Story 5.6; × 0.35); two Walkers' slots are the Screamers (Story 15.1: 70 × 3 %, rounded down), one is the Brute (5.7).
     const order = spawnOrder(5);
     expect(order).toHaveLength(70);
     const count = (t: string, from = 0, to = order.length) => order.slice(from, to).filter((x) => x === t).length;
-    expect([count("walker"), count("crawler"), count("runner"), count("spitter"), count("brute"), count("screamer")]).toEqual([30, 16, 17, 5, 1, 1]);
-    for (let q = 0; q < 4; q++) {
-      // every quarter of the wave holds a quarter of each type (± 1)
-      const a = Math.round((q * 70) / 4);
-      const z = Math.round(((q + 1) * 70) / 4);
-      expect(Math.abs(count("runner", a, z) - ((z - a) * 17) / 70)).toBeLessThanOrEqual(1);
-      expect(Math.abs(count("crawler", a, z) - ((z - a) * 16) / 70)).toBeLessThanOrEqual(1);
-      expect(Math.abs(count("spitter", a, z) - ((z - a) * 5) / 70)).toBeLessThanOrEqual(1);
+    expect([count("walker"), count("crawler"), count("runner"), count("spitter"), count("brute"), count("screamer")]).toEqual([29, 16, 17, 5, 1, 2]);
+    // at every spawn, not only at the quarters, each type is within one zombie of its even share (Story 15.1: two Screamers
+    // moved a Runner over a quarter's edge, 3 for 4.13, while the running total stayed within one)
+    for (let n = 1; n <= 70; n++) {
+      for (const [type, all] of [["runner", 17], ["crawler", 16], ["spitter", 5], ["screamer", 2]] as const) {
+        expect(Math.abs(count(type, 0, n) - (n * all) / 70), `${type} after ${n}`).toBeLessThanOrEqual(1);
+      }
     }
   });
 
@@ -421,7 +420,7 @@ describe("Story 5.7: the Brute in the waves (AC 3, 4; F6, F8)", () => {
     const order = orders.get(5) as string[];
     expect(order).toHaveLength(70);
     expect(order.indexOf("brute")).toBe(18); // round(70 × 0.25)
-    expect(order.filter((t) => t === "walker")).toHaveLength(30); // 31 by the mix, one slot to the Brute
+    expect(order.filter((t) => t === "walker")).toHaveLength(29); // 32 by the mix, one slot to the Brute, two to the Screamers (Story 15.1)
   }, 60_000);
 
   it("zombie.brute_spawned for every Brute; first = true only for the run's first; brutesSpawned counts them", () => {
@@ -514,13 +513,13 @@ describe("Story 6.1: the full 10-wave curve", () => {
   });
 
   it("F2: waves 7–10 exact type counts (the story's table; solo at × 0.35)", () => {
-    // Stories 14.3 / 14.4: with 3 % Screamers and 4 % Riot zombies out of the Walkers' share
-    const row = (walker: number, runner: number, crawler: number, spitter: number, bloater: number, screamer: number, riot: number) => ({ walker, runner, crawler, spitter, bloater, screamer, riot, brute: 2 });
+    // The mix and the Brutes alone (Story 15.1: the cast's Screamers and Riot zombies come on top: cast.test.ts)
+    const row = (walker: number, runner: number, crawler: number, spitter: number, bloater: number) => ({ walker, runner, crawler, spitter, bloater, screamer: 0, riot: 0, brute: 2 });
     const table: Record<number, ReturnType<typeof row>[]> = {
-      7: [row(85, 61, 43, 28, 42, 8, 11), row(68, 50, 34, 23, 33, 6, 8), row(51, 37, 26, 16, 25, 5, 6), row(29, 22, 15, 10, 15, 2, 3)],
-      8: [row(88, 77, 49, 35, 48, 9, 12), row(70, 62, 39, 28, 38, 7, 10), row(52, 47, 29, 22, 28, 5, 7), row(30, 27, 17, 13, 16, 3, 4)],
-      9: [row(117, 65, 62, 36, 54, 10, 14), row(94, 52, 49, 29, 43, 8, 11), row(70, 39, 37, 22, 32, 6, 8), row(40, 23, 22, 13, 18, 3, 5)],
-      10: [row(122, 88, 60, 40, 60, 12, 16), row(98, 70, 49, 32, 48, 9, 12), row(73, 52, 37, 24, 36, 7, 9), row(42, 30, 22, 14, 21, 4, 5)],
+      7: [row(105, 61, 42, 28, 42), row(84, 49, 34, 22, 33), row(62, 37, 26, 16, 25), row(36, 22, 15, 9, 14)],
+      8: [row(111, 76, 48, 35, 48), row(88, 61, 39, 28, 38), row(66, 46, 29, 21, 28), row(38, 27, 17, 12, 16)],
+      9: [row(143, 64, 61, 36, 54), row(114, 52, 49, 28, 43), row(85, 39, 37, 21, 32), row(49, 23, 22, 12, 18)],
+      10: [row(150, 88, 60, 40, 60), row(120, 70, 48, 32, 48), row(90, 52, 36, 24, 36), row(52, 30, 21, 14, 21)],
     };
     for (const [n, rows] of Object.entries(table)) {
       rows.forEach((r, i) => {

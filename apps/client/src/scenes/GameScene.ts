@@ -10,6 +10,7 @@ import { consumableUsable, consumableVisible, createConsumablePending, tapConsum
 import {
   NEUTRAL_INPUT,
   parseDevEvents,
+  parseDevCast,
   parseDevObjective,
   buildingAtPoint,
   type MoveRequest,
@@ -866,6 +867,7 @@ export class GameScene extends Phaser.Scene {
       world.debug.bossWaves = parseBossWaves(opts.bossWaves);
       world.debug.bossHpScale = opts.bossHpScale ?? 1;
       world.debug.objective = parseDevObjective(opts.objective); // Story 14.5 dev (?objective=truck:1@4)
+      world.debug.cast = parseDevCast(opts.cast, balance); // Story 15.1 dev (?cast=riot@2)
       world.debug.events = parseDevEvents(opts.events); // Story 6.8 dev (?events=car_alarm@1; dev builds, solo)
     }
     this.gameOver = false;

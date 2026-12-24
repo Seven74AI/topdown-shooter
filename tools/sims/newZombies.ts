@@ -9,8 +9,9 @@ import { bundledBalanceFiles, loadBalance, runHeadless, withOverrides, type SimE
  *   npx tsx tools/sims/newZombies.ts [--seeds 1-4] [--players 2,4] [--jobs 4] [--max-min 40] [--without screamer,riot] [--set zombies.types.screamer.maxAlive=1,…] [--json]
  *
  * One process per run, `--jobs` at a time. Prints a line per run and a table per team size: runs that reached each wave
- * and cleared it, and per run that reached it: length, downs, players lost, damage taken, warnings / screams, blocked shots.
- * `--without`: these types' share of every wave goes back to the Walkers. `--set`: other balance numbers, to try a change.
+ * and cleared it, and per run that reached it: length, downs, players lost, damage taken, warnings / screams, blocked shots,
+ * and the money the whole team earned in it (refunds aside). Story 15.1: both types come through the cast.
+ * `--without`: these types leave the cast (their slots stay Walkers; before Story 15.1: their share of the mix). `--set`: other balance numbers, to try a change.
  * To compare with an older commit, copy this one file into a worktree of it (it only uses events; missing ones count 0).
  */
 type BalanceFile = Parameters<typeof withOverrides>[1][number][0];
@@ -24,6 +25,7 @@ interface WaveRow {
   warned: number;
   screamed: number;
   blocked: number;
+  money: number;
 }
 interface RunRow {
   seed: number;
@@ -49,8 +51,11 @@ function balanceWithout(types: readonly string[]) {
   const base = loadBalance();
   const b = structuredClone(set.length > 0 ? loadBalance(withOverrides(bundledBalanceFiles(), set)) : base);
   if (set.length > 0 && b.version === base.version) throw new Error("--set changed nothing: check the paths");
+  const cast = (b.waves as unknown as { cast?: { families: string[][] } }).cast; // none before Story 15.1
+  if (cast) cast.families = cast.families.map((f) => f.filter((t) => !types.includes(t)));
   for (const mix of b.waves.mix as Record<string, number>[]) {
     for (const t of types) {
+      if (!(t in mix)) continue;
       mix.walker = (mix.walker ?? 0) + (mix[t] ?? 0);
       delete mix[t];
     }
@@ -68,8 +73,9 @@ function oneRun(seed: number, players: number, maxMin: number, without: readonly
       const type: string = e.type;
       if (e.type === "wave.started") {
         start = world.tick;
-        waves.push({ wave: e.number, ticks: 0, cleared: false, downs: 0, outs: 0, damage: 0, warned: 0, screamed: 0, blocked: 0 });
-      } else if (!w || w.cleared) return;
+        waves.push({ wave: e.number, ticks: 0, cleared: false, downs: 0, outs: 0, damage: 0, warned: 0, screamed: 0, blocked: 0, money: 0 });
+      } else if (e.type === "money.earned" && e.reason !== "refund" && w) w.money += e.amount; // the wave bonus is paid at its end
+      else if (!w || w.cleared) return;
       else if (e.type === "wave.ended") {
         w.ticks = world.tick - start;
         w.cleared = true;
@@ -126,12 +132,12 @@ async function main(): Promise<void> {
     const mean = (f: (r: RunRow) => number): string => (mine.reduce((s, r) => s + f(r), 0) / mine.length).toFixed(1);
     const sum = (r: RunRow, f: (w: WaveRow) => number): number => r.waves.reduce((s, w) => s + f(w), 0);
     console.log(`\n${n} players, ${mine.length} runs: cleared ${mean((r) => r.cleared)} waves, ${mean((r) => sum(r, (w) => w.downs))} downs, ${mean((r) => sum(r, (w) => w.outs))} players lost per run`);
-    console.log("| Wave | Reached | Cleared | Length (s) | Downs | Lost | Damage | Warned / screamed | Blocked |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+    console.log("| Wave | Reached | Cleared | Length (s) | Downs | Lost | Damage | Warned / screamed | Blocked | Money |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
     for (let wave = 1; wave <= 10; wave++) {
       const ws = mine.flatMap((r) => r.waves.filter((w) => w.wave === wave));
       if (!ws.length) break;
       const avg = (f: (w: WaveRow) => number, d = 1): string => (ws.reduce((s, w) => s + f(w), 0) / ws.length).toFixed(d);
-      console.log(`| ${wave} | ${ws.length} | ${ws.filter((w) => w.cleared).length} | ${avg((w) => w.ticks / 20, 0)} | ${avg((w) => w.downs)} | ${avg((w) => w.outs)} | ${avg((w) => w.damage, 0)} | ${avg((w) => w.warned)} / ${avg((w) => w.screamed)} | ${avg((w) => w.blocked, 0)} |`);
+      console.log(`| ${wave} | ${ws.length} | ${ws.filter((w) => w.cleared).length} | ${avg((w) => w.ticks / 20, 0)} | ${avg((w) => w.downs)} | ${avg((w) => w.outs)} | ${avg((w) => w.damage, 0)} | ${avg((w) => w.warned)} / ${avg((w) => w.screamed)} | ${avg((w) => w.blocked, 0)} | ${avg((w) => w.money, 0)} |`);
     }
   }
 }
