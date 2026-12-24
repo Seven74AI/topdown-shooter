@@ -29,6 +29,7 @@ import { downPlayer } from "../player/downed";
 import { findFreeSpotNear } from "../player/freeSpot";
 import { addPlayer, type PlayerState } from "../player/player";
 import { startBuild, startWave } from "../run/runStateMachine";
+import { TWIST_KINDS } from "../twists/twistState";
 import { waveSize } from "../waves/waveDirector";
 import { castAlive } from "../waves/cast";
 import { isRushing } from "./screamer";
@@ -544,6 +545,23 @@ describe("Sleeper: in the wave (AC 2, 7, 8)", () => {
     expect(ev.filter((e) => e.type === "wave.rush_started")).toHaveLength(1);
     expect(sleeperStats.wokenLast).toBe(n);
     for (const id of ids.slice(0, n)) killZombie(w, id, "p0", "pistol");
+    run(w, 2);
+    expect(w.run.phase).toBe("build");
+  });
+
+  it.each(["sprint", "bounty", "fog"] as const)("a %s wave with players far away and only lying ones left ends too", (twist) => {
+    const w = waveWorld(4, 31);
+    w.twists.byWave[2] = TWIST_KINDS.indexOf(twist) + 1;
+    run(w, 1); // the coming wave's twist is read in the build phase
+    startWave(w);
+    expect(w.twists.current).toBe(TWIST_KINDS.indexOf(twist) + 1);
+    const z = w.zombies;
+    expect(lying(w).length).toBe(6);
+    w.waves.queued = 0;
+    for (let i = z.aliveCount - 1; i >= 0; i--) if (st(w, z.aliveIds[i] as number) !== LYING) killZombie(w, z.aliveIds[i] as number, null, "cheat");
+    run(w, balance.waves.spitterStall.checkEveryTicks + 1 + RISE + 1);
+    expect(sleeperStats.wokenLast).toBe(6);
+    for (let i = z.aliveCount - 1; i >= 0; i--) killZombie(w, z.aliveIds[i] as number, "p0", "pistol");
     run(w, 2);
     expect(w.run.phase).toBe("build");
   });
