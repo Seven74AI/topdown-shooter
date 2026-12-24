@@ -140,6 +140,34 @@ function places(): { name: string; x: number; y: number; px: number; paint: (g: 
   return out;
 }
 
+/** The review pages only (`gallery/collect.ts`): each fan size put together as the game shows it, not as loose layers. */
+export const ROOF_FANS_WHOLE = "roof_fans_whole";
+export function ensureRoofFansWhole(scene: Phaser.Scene): void {
+  if (scene.textures.exists(ROOF_FANS_WHOLE)) return;
+  const at = FAN_SIZES.map((_, i) => FAN_SIZES.slice(0, i).reduce<number>((x, _r, k) => x + fanPx(k) + 2, 0));
+  const canvas = document.createElement("canvas");
+  canvas.width = (at[2] as number) + fanPx(2);
+  canvas.height = fanPx(2);
+  addGeneratedTexture(
+    scene,
+    ROOF_FANS_WHOLE,
+    canvas,
+    (g) => {
+      FAN_SIZES.forEach((r, i) => {
+        for (const layer of FAN_LAYERS) {
+          g.save();
+          g.setTransform(FAN_PX_PER_M, 0, 0, FAN_PX_PER_M, (at[i] as number) + fanPx(i) / 2, fanPx(i) / 2);
+          PAINT[layer](g, r);
+          g.restore();
+        }
+      });
+    },
+    (tex) => {
+      FAN_SIZES.forEach((_, i) => tex.add(`fan_whole_${i}`, 0, at[i] as number, 0, fanPx(i), fanPx(i)));
+    },
+  );
+}
+
 /** Makes the one small texture of the moving roof parts (once per page). */
 export function ensureRoofLifeArt(scene: Phaser.Scene): void {
   if (scene.textures.exists(ROOF_LIFE)) return;

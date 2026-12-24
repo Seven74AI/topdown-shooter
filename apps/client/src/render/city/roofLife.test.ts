@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOWNTOWN_MAP, loadBalance, pickCity, type DistrictMap } from "@topdown/shared";
+import { EXTRACT_SHOTS } from "../cameraDirector";
 import { downtownBase } from "./downtownTake";
 import { mapBounds, type CityScene } from "./drawCity";
 import { fanOf, type Rect } from "./roofLayout";
@@ -137,6 +138,11 @@ describe("Story 9.24: the chimneys", () => {
     }
     expect(two).toBeGreaterThan(0);
   });
+  it("one roof that fits: one chimney, the long one; the other roofs are never forced to take the second", () => {
+    const roofs = [...downtown.roofs.values()].map((l) => (l.name === "nw_apartments" ? l : { ...l, box: { ...l.box, w: 3 } }));
+    const stacks = stacksOf(cityOf(1), downtown.dressing, roofs);
+    expect(stacks.map((s) => [s.kind, s.roof])).toEqual([["long", "nw_apartments"]]);
+  });
   it("no roof that fits: no chimney", () => {
     const small = [...downtown.roofs.values()].map((l) => ({ ...l, box: { ...l.box, w: 3 } }));
     expect(stacksOf(cityOf(1), downtown.dressing, small)).toEqual([]);
@@ -183,6 +189,32 @@ describe("Story 9.24: fans", () => {
       }
       expect(sum / 4000 / f.speed).toBeCloseTo(0.6, 1);
     }
+  });
+});
+
+describe("Story 9.24: the caps cover the widest view", () => {
+  // the rescue's fly-out zooms out to 0.6 of the normal 24 m view (`EXTRACT_SHOTS.fly.zoom`): 40 × 22.5 m at 16:9
+  const W = 24 / EXTRACT_SHOTS.fly.zoom;
+  const H = 13.5 / EXTRACT_SHOTS.fly.zoom;
+  /** The most fans in any view of the fly-out's size (a view that holds the most can be moved until a fan touches its left and its top edge). */
+  const peak = (fans: readonly { x: number; y: number; r: number }[]): number => {
+    let best = 0;
+    for (const a of fans) {
+      const x = a.x + a.r;
+      const row = fans.filter((f) => f.x + f.r >= x && f.x - f.r <= x + W);
+      for (const b of row) {
+        const y = b.y + b.r;
+        let n = 0;
+        for (const f of row) if (f.y + f.r >= y && f.y - f.r <= y + H) n++;
+        best = Math.max(best, n);
+      }
+    }
+    return best;
+  };
+  it.each(TENS)("random cities %i, …: every fan in a fly-out view turns", (...seeds) => {
+    const peaks = seeds.map((seed) => peak(fansOf((takeLookOf(cityOf(seed)) as TakeLook).roofs.values())));
+    expect(Math.max(...peaks)).toBeGreaterThan(48); // the first cap was too small for it
+    expect(Math.max(...peaks), peaks.join()).toBeLessThanOrEqual(balance.controls.fx.maxRoofFans);
   });
 });
 

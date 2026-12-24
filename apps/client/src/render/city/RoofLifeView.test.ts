@@ -44,7 +44,9 @@ describe("Story 9.24: RoofLifeView", () => {
 
   it("lies over the baked street and under everything that lives or warns", () => {
     const d = Object.values(ROOF_DEPTH);
-    expect(Math.min(...d)).toBeGreaterThan(WET_DEPTH);
+    expect(Math.min(...d)).toBeGreaterThan(0);
+    for (const k of ["well", "blades", "top"] as const) expect(ROOF_DEPTH[k], k).toBeLessThan(WET_DEPTH); // the wet patches gloss the fans too
+    for (const k of ["shadow", "steam", "smoke"] as const) expect(ROOF_DEPTH[k], k).toBeGreaterThan(WET_DEPTH);
     expect(Math.max(...d)).toBeLessThan(0.95); // scorch, blood, acid, warnings, characters, silhouettes, icons, fog are all above
     expect(Math.max(...d)).toBeLessThan(Math.min(RAIN_DEPTH, DAWN_DEPTH));
   });

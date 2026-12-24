@@ -273,4 +273,4 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 9.24: re-pinned (was 2135654657) only because `controls.json › fx.maxRoofFans` and `fx.maxRoofPuffs` change
  * `balance.version` (checked: with the old version string 2135654657 comes back); the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 1403707062;
+const GOLDEN_DIGEST = 198767336;

@@ -32,7 +32,7 @@
     "maxZombieStatusIcons": 24,
     "maxDeathAnims": 16,
     "maxGorePieces": 64,
-    "maxRoofFans": 48,
+    "maxRoofFans": 96,
     "maxRoofPuffs": 144
   },
   "build": {

@@ -13,6 +13,7 @@
 // the target order reversed every other round. Prints one JSON line per row, then the averages per target / scene /
 // rate (average FPS, frame-time p95) and the machine (cores, `uptime` load averages at the start and the end).
 // Env: RATES=1,4  SCENES=stress,stage3,fx,gun,roofs  WARM_MS / COUNT_MS (8000 / 12000)  QUERY=&fx=low (extra switches for every page).
+// SEED (4242): every page plays the same run (`fps.cjs`).
 const { chromium } = require("playwright");
 const os = require("os");
 const { execSync } = require("child_process");
@@ -97,6 +98,7 @@ async function measure(browser, base, rate, sceneName) {
   const probe = await p.evaluate(() => window.__stress(3000));
   const l1 = os.loadavg()[0];
   const roofs = sc.inject === "roofs" ? await p.evaluate(() => { const r = window.__game.scene.getScene("Game").cityView.roofLife; return r ? { fans: r.fansShown, puffs: r.puffsShown } : {}; }) : {};
+  const seed = await p.evaluate(() => window.__game?.scene?.getScene("Game")?.runSeed ?? null); // null: a release build
   await p.close();
   const s = frameStats(t);
   const errs = [];
@@ -105,7 +107,7 @@ async function measure(browser, base, rate, sceneName) {
   if (sc.refill ? probe.alive < 140 : probe.alive !== 150) errs.push(`alive ${probe.alive}`);
   if (probe.inView < (sc.inject === "roofs" ? 100 : 140)) errs.push(`in view ${probe.inView}`);
   if (s.frames < (rate >= 4 ? 60 : 100)) errs.push(`only ${s.frames} frames`);
-  return { fps: +s.fps.toFixed(1), p95: +s.p95.toFixed(1), low1: +s.low1.toFixed(1), frames: s.frames, updateMs: +probe.updateMs.toFixed(1), renderMs: +probe.renderMs.toFixed(1), load: +((l0 + l1) / 2).toFixed(2), ...roofs, errs };
+  return { fps: +s.fps.toFixed(1), p95: +s.p95.toFixed(1), low1: +s.low1.toFixed(1), frames: s.frames, updateMs: +probe.updateMs.toFixed(1), renderMs: +probe.renderMs.toFixed(1), load: +((l0 + l1) / 2).toFixed(2), ...roofs, seed, errs };
 }
 
 async function main() {

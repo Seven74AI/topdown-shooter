@@ -30,11 +30,11 @@ import { PUFF_FRAMES, PUFF_PX, ROOF_LIFE, ensureRoofLifeArt, fanFrame, fanScale,
 import { VENT_R } from "./roofLayout";
 
 /**
- * Depths: just over the baked city (0) and its wet patches (0.05), so under everything that lives on the street or
- * signals anything (scorch 0.95, rain 1.45, warnings, characters, silhouettes, icons, darkness, fog). Bottom to top: the
- * fan's well, its blades, its shade and grille; the smoke's shadow; steam; smoke.
+ * Depths: just over the baked city (0), so under everything that lives on the street or signals anything (scorch 0.95,
+ * rain 1.45, warnings, characters, silhouettes, icons, darkness, fog). Bottom to top: the fan's well, its blades, its shade
+ * and grille, all under the rain's wet patches (0.05), which gloss them like the painted roof; the smoke's shadow; steam; smoke.
  */
-export const ROOF_DEPTH = Object.freeze({ well: 0.06, blades: 0.061, top: 0.062, shadow: 0.064, steam: 0.07, smoke: 0.075 });
+export const ROOF_DEPTH = Object.freeze({ well: 0.04, blades: 0.041, top: 0.042, shadow: 0.064, steam: 0.07, smoke: 0.075 });
 /** A fan that loses its power runs down in this long (s). */
 const COAST_S = 1.2;
 const STEAM_TINT = [244, 247, 250] as const;

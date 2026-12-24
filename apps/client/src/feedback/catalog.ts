@@ -176,7 +176,7 @@ export function place(group: string, name: string): Place | null {
     return { section: "streets", slug: m[2] as string, title: titles[m[2] as string] ?? humanize(m[2] as string) };
   }
   if (group === "city_materials_src") return /^roof_/.test(name) ? { section: "streets", slug: slugOf(name), title: `Roof: ${humanize(name.replace(/^roof_(nw_|se_|sw_)?/, "")).toLowerCase()}` } : { section: "streets", slug: `ground_${slugOf(name)}`, title: `Ground: ${humanize(name).toLowerCase()}` };
-  if (group === "roof_life") return /^fan_/.test(name) ? { section: "streets", slug: "roof_fans", title: "Rooftops: turning fans" } : { section: "streets", slug: "roof_smoke", title: "Rooftops: chimney smoke and vent steam" }; // Story 9.24
+  if (group === "roof_life" || group === "roof_fans_whole") return /^fan_/.test(name) ? { section: "streets", slug: "roof_fans", title: "Rooftops: turning fans" } : { section: "streets", slug: "roof_smoke", title: "Rooftops: chimney smoke and vent steam" }; // Story 9.24
   if (group === "atlas_heli") return { section: "streets", slug: "helicopter", title: "Rescue helicopter" };
   if (group === "atlas_lootbag" || group === "fx_glint") return { section: "streets", slug: "loot_bags", title: "Loot bags" };
   // --- events
@@ -229,8 +229,8 @@ function gear(g: string): Place {
   return { section: "weapons", slug: slugOf(k), title: humanize(k) };
 }
 
-/** Prefer the plain frames on a card (not the sheen / vein / glow layers, not the emissive `_e` copies). */
-const layer = (name: string): boolean => /_(sheen|vein|glow)\d*$|_e_|_e$|_vein|shadow|_x$|^zx_/.test(name);
+/** Prefer the plain frames on a card (not the sheen / vein / glow layers, a roof fan's loose layers, nor the emissive `_e` copies). */
+const layer = (name: string): boolean => /_(sheen|vein|glow)\d*$|_e_|_e$|_vein|shadow|_x$|^zx_|^fan_(well|blades|top)_/.test(name);
 
 /** Folds the gallery's frames into items, in section order then title order. Every frame is in exactly one item. */
 export function buildArtCatalog(frames: readonly GalleryFrame[]): ArtItem[] {
