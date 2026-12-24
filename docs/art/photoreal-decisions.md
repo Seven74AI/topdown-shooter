@@ -442,3 +442,13 @@ Basic Auto-turret: "yes redraw the basic turret too, I'll pick" = looks to be pr
 ## Turrets, Story 14.6 (2026-12-24)
 
 Designer: "BTA BTB. Camera and tv dish. Should not sit a the center so it does not overlap the gun too much". Basic turret: **BT-A drum lid and BT-B patrol car**, one of the two at random per placed turret (as with the zombies). Smart upgrade: **ST-A camera and ST-B TV dish**, one of the two at random; the turret keeps its basic look when upgraded. The smart part moves off the centre (side or back of the head, or a corner of the base) so the gun stays visible. "At random" is the main session's reading of two codes, told to the designer.
+
+## Epic 14 answers page (2026-12-24)
+
+Designer: "OK: S2 S3 Z1 Z2 Z3 Z4 O2 O3 O4 O5 O6 T1 T2 T3 T4 T5 T6 T7 T8 T9 / S1 Damage per bullet: 7 / Z5 Crawler's breath: Remove it too / O1 Sidewalk spot: change, i don't care if it's on the sidewalk".
+
+- **Zombies:** $8 Screamer, $20 Riot zombie; shares 2 % then 3 % (Screamer), 3 % then 4 % (Riot); the scream speeds up Walkers, Crawlers and Spitters only; shields stop piercing bullets too.
+- **Side objectives:** a sidewalk is as good a place as the street (no "only when the street is full"). Finished Generator and Radio stay solid; a hold may finish in the break; Radio plus supply drop gives both crates; the truck's level goes to everyone; wave 10 stays dark.
+- **Smart turret:** **7 damage per bullet** (was "same 3 damage"); only the owner upgrades, in the break, back to full health; repair $300; sell $600 in the same break, $300 later.
+- **Turret action plan** (`docs/art/14-6/plan.html`): every proposal on the page accepted.
+- **Sound:** the Crawler's breath (`z_rasp`) goes too.
