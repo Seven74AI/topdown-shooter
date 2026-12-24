@@ -295,5 +295,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * scenario starts no wave.
  * Story 15.2: re-pinned (was 4284278842) only because the Sleeper and the bodies' numbers change `balance.version` and the four
  * per-type wave counts have 9 places instead of 8 (checked: with the old version string and 8 places 4284278842 comes back).
+ * Its `bodies.startClearM`: re-pinned (was 4211913423) only because it changes `balance.version` (checked: with the old version
+ * string 4211913423 comes back).
  */
-const GOLDEN_DIGEST = 4211913423;
+const GOLDEN_DIGEST = 1696709354;

@@ -59,7 +59,7 @@
       "sleeper": { "count": [4, 4, 5, 6] }
     }
   },
-  "bodies": { "count": 12, "apartM": 5, "clearM": 1, "spawnClearM": 2, "refillBeyondViewM": 2 },
+  "bodies": { "count": 12, "apartM": 5, "clearM": 1, "spawnClearM": 2, "startClearM": 6, "refillBeyondViewM": 2 },
   "difficulty": [
     { "sizeMult": 1, "extraTwists": 0, "suppliesMult": 1 },
     { "sizeMult": 1.25, "extraTwists": 1, "suppliesMult": 1.5 },

@@ -16,7 +16,7 @@ A Sleeper hides among dead bodies, and **the game has none**: a killed zombie fa
 
 From `epics.md` › Story 15.2; all numbers approved 2026-12-24.
 
-1. **Bodies.** 12 still bodies lie in the streets from the start of **every** run, Sleepers or not, in the Sleeper's own drawings (SL-B, SL-C). They do nothing: no collision, no blocked shots or buildings, no count anywhere. **A bullet over an ordinary body and over a Sleeper looks and sounds the same** (a puff off the wet cloth), so spraying the street doesn't tell them apart; only the kill does.
+1. **Bodies.** 12 still bodies lie in the streets from the start of **every** run, Sleepers or not, in the Sleeper's own drawings (SL-B, SL-C). They do nothing: no collision, no blocked shots or buildings, no count anywhere. **A bullet over an ordinary body and over a Sleeper looks and sounds the same** (a puff off the wet cloth), so spraying the street doesn't tell them apart; only the kill does. No body lies within 6 m of where a player starts (designer 2026-12-24, "A").
 2. **Sleepers.** In a wave with Sleepers, 4 of those bodies (1 or 2 players), 5 (3 players) or 6 (4 players) are Sleepers, in the same place, look and direction. They take Walkers' slots; the wave size doesn't change.
 3. **The tell.** Only one hand moves: a jerk, a weaker one, then still, every 3 s, with pale rings on the rainwater, and a quiet throat rattle (SL1-E) for who is close.
 4. **Waking.** A standing player within 2.5 m with no wall or car in between: it gets up in 1 s (SL2-B), then walks and hits like a Walker (10 HP).
@@ -35,6 +35,7 @@ From `epics.md` › Story 15.2; all numbers approved 2026-12-24.
 | Per wave | 4 / 4 / 5 / 6 at 1 / 2 / 3 / 4 players; endless the same |
 | Never picked within | 6 m of a standing player at the wave start |
 | Bodies / apart / refilled only when | 12 / at least 5 m / every player is out of sight of the place |
+| No body within | 6 m of each player's start point, from the body's middle (`bodies.startClearM`; designer 2026-12-24, "A") |
 | HP while lying | 40, forgotten 2 s after the last hit. To kill: pistol 7 bullets, SMG 10, assault rifle 4, hunting rifle 2, shotgun one full blast (8 pellets), fire axe 2, machete 4, grenade 1 |
 | Hit shape while lying | a capsule 1.7 m long, 0.3 m round |
 | `hearsScream` | true once it walks; a scream doesn't wake one that lies |
@@ -126,7 +127,7 @@ Touches `zombieAi.ts`, all weapon hit tests, `waveDirector.ts › beginWave` and
 
 ## Open for the designer
 
-Nothing. The 40 HP while lying and the 2 s are approved ("Ok"). Known limit: a player who runs straight at one while firing non-stop can still kill it before 2.5 m with a fast gun. Settled (designer 2026-12-24, "Every run, ok"): still bodies in **every** run, with or without Sleepers; 12 bodies, 4 / 4 / 5 / 6 Sleepers, a twitch every 3 s, "any hit kills" replaced the same day by more than one bullet (AC 5).
+Nothing. The 40 HP while lying and the 2 s are approved ("Ok"). Known limit: a player who runs straight at one while firing non-stop can still kill it before 2.5 m with a fast gun. Settled (designer 2026-12-24, "Every run, ok"): still bodies in **every** run, with or without Sleepers; 12 bodies, 4 / 4 / 5 / 6 Sleepers, a twitch every 3 s, "any hit kills" replaced the same day by more than one bullet (AC 5). Settled after the build (designer 2026-12-24, "A"): no still body within 6 m of where players start; still 12 bodies, 5 m apart. All 12 fit on Downtown (200 seeds), the Ruins and 200 random cities.
 
 ## Dev Agent Record
 
@@ -285,6 +286,7 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `packages/shared/src/objectives/testObjectives.ts`
 - `packages/shared/src/player/freeSpot.ts`
 - `packages/shared/src/player/slow.test.ts`
+- `packages/shared/src/player/spawn.ts`
 - `packages/shared/src/economy/tenWaveSim.test.ts`
 - `packages/shared/src/replay/replay.test.ts`
 - `packages/shared/src/run/runStateMachine.ts`
@@ -317,3 +319,4 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 ### Change Log
 
 - 2026-12-24: built, ready for review.
+- 2026-12-24: no body within 6 m of a player's start (`bodies.startClearM`), sheet 358 retaken. `carCorner` digest re-pinned: only `balance.version` changed (checked).

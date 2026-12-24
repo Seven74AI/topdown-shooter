@@ -1,5 +1,4 @@
 import { VIEW_HEIGHT_M, VIEW_WIDTH_M } from "../config/constants";
-import type { Balance } from "../config/balance";
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import { isLyingState } from "../zombies/zombieTypes";
@@ -110,5 +109,3 @@ export function refillBodies(world: World): void {
     if (!spot.seen) setBody(s, i, true);
   }
 }
-
-export type BodiesBalance = Balance["waves"]["bodies"];

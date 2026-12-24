@@ -9,6 +9,7 @@ import { DOWNTOWN_MAP } from "../map/downtown";
 import { generateCity } from "../map/gen/generateCity";
 import { createObstacles } from "../map/obstacles";
 import { addPlayer } from "../player/player";
+import { teamSpawnPoint } from "../player/spawn";
 import { skipWave, startBuild, startWave } from "../run/runStateMachine";
 import { inMainRegion } from "../buildings/pathOpen";
 import { captureRunSave } from "../save/runSave";
@@ -35,6 +36,10 @@ function checkPlaces(w: World, masks: readonly number[]): void {
     expect([0, 1]).toContain(look);
     for (const [a, b] of spots.slice(0, i)) expect(Math.hypot(a - x, b - y)).toBeGreaterThanOrEqual(cfg.apartM);
     for (const p of map.spawnPoints) expect(Math.hypot(p.x - x, p.y - y)).toBeGreaterThanOrEqual(cfg.spawnClearM);
+    for (let slot = 0; slot < 4; slot++) {
+      const p = teamSpawnPoint(w, slot, { x: 0, y: 0 });
+      expect(Math.hypot(p.x - x, p.y - y), `player start ${slot}`).toBeGreaterThanOrEqual(6); // designer 2026-12-24, "A"
+    }
     for (const m of map.decay) {
       if (m.action !== "ignite") continue;
       const f = fireRecordOf(m, 0, balance.decay.fire.radiusM);
@@ -57,7 +62,7 @@ describe("Story 15.2 T1: the places", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const w = at(DOWNTOWN_MAP, seed);
       expect(w.bodies.count, `seed ${seed}`).toBe(12);
-      if (seed <= 8) checkPlaces(w, union);
+      checkPlaces(w, seed <= 8 ? union : []);
     }
   });
 

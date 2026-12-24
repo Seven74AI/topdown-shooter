@@ -256,6 +256,9 @@ describe("Story 15.2: nothing gives a lying one away (T3, the client's rows)", (
       expect(a).toHaveLength(1);
       expect(over(1, u)).toEqual(a);
     }
+    for (let i = 1; i < b.count; i++) setBody(b, i, false); // only place 0 is left, so no other body lies on the next line
+    g.draw(5000); // past the moment a place waits for its Sleeper's record
+    expect(over(0, 0)).toHaveLength(1);
     expect(over(0, 5)).toEqual([]);
   });
 });
