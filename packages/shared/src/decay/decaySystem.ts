@@ -318,6 +318,11 @@ export function relocateBodies(world: World, only: readonly MapBox[] | null = nu
   }
 }
 
+/** Story 14.5: a held player comes back where something solid has come to stand: they are moved out as in step 3 (a touch is not inside). */
+export function relocateIfInside(world: World, p: PlayerState): void {
+  if (circleHitsBuilding(world, p.x, p.y, p.radiusM - TOUCH_EPS_M)) relocatePlayer(world, p);
+}
+
 /**
  * Steps 1–3 for `stage` (the variants stay the run's) at the build start before wave
  * `waves.number + 1`. Story 4.8: also when only fires go out (the stage unchanged). Returns false

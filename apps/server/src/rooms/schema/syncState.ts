@@ -93,8 +93,9 @@ function syncObjective(state: RunState, world: World): void {
 /** Story 7.12: the loot bag's record, on change only (drop, pick-up, expiry: a few patches per run). */
 function syncLootBag(state: RunState, world: World): void {
   const l = world.loot;
-  if (state.lootBagState === l.state) return; // the record changes only with the state
-  // E8-A2: x, y, untilTick and variant are written only by lootBag.ts › drop (NONE → OUT, once per run): never while out.
+  // Story 14.5: a prop turning solid moves a bag it covers (`moveLootBagOut`)
+  if (state.lootBagState === l.state && (l.state !== LOOT_BAG.OUT || (state.lootBagX === l.x && state.lootBagY === l.y))) return;
+  // E8-A2: untilTick and variant are written only by lootBag.ts › drop (NONE → OUT, once per run): never while out.
   if (l.state === LOOT_BAG.OUT) {
     state.lootBagX = l.x;
     state.lootBagY = l.y;

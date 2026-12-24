@@ -2,6 +2,7 @@ import type { World } from "../core/world";
 import type { PlayerState } from "./player";
 import { bossSlotOf, clearBossThreatSlot } from "../boss/target";
 import { claimFlameSlot, releaseFlameSlot } from "../combat/flame";
+import { relocateIfInside } from "../decay/decaySystem";
 import { placeNextToTeammate } from "./downed";
 
 /**
@@ -93,6 +94,7 @@ export function returnPlayer(world: World, id: string, allowProtect = true): boo
     placeNextToTeammate(world, p); // nobody standing: where they were
     p.protectTicks = stats.returnProtectTicks;
   }
+  if (p.status !== "out") relocateIfInside(world, p); // Story 14.5: a prop turned solid (or a wall was built) there meanwhile
   world.players.set(id, p);
   claimFlameSlot(world, p);
   return true;

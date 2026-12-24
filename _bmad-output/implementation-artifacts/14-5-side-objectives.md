@@ -14,7 +14,7 @@ Decisions: designer, "Ok B" on `docs/art/14-5/` (every proposal J1–J14, G1, T1
 2. Generator: hold 20 s, the streetlights stay on in wave 9. Ammo truck: hold 30 s, every player gets one free weapon level. Radio: hold 20 s, a supply drop lands next wave.
 3. The ring is 4 m. One survivor on their feet is enough, more is not faster. Progress waits when everyone leaves. Ignoring it costs nothing.
 4. The prop's look (two trucks, two radios) comes from the seed: the same for everybody.
-5. It never blocks a street or traps anyone; survivors and zombies in its way are walked out before it is solid.
+5. It never blocks a street or traps anyone; survivors and zombies in its way are walked out before it is solid. Someone who stands still on the truck's middle line has farther to go than that second allows: they are moved out when it turns solid.
 6. It works in solo, online, for a late join and a reconnect, and through save and resume.
 
 ## How it is built
@@ -87,6 +87,15 @@ Independent review of `0eea0262..ff86a385` (2026-12-24): 1 high, 2 medium, 2 low
 - **LOW-2, fixed:** both comments moved to their own fields.
 - **Room state size:** `RunState` has 61 fields and Colyseus allows 63 (`Metadata.MAX_FIELDS`), not 64. The objective was already one nested schema, so it takes one field. Two are left: the next story that needs more should group older ones (the survivor's and crate's fields, for example).
 - Found on the way: the server test sent no inputs, so the 3 s quiet rule (Story 8.1) could freeze its run. Its host now sends inputs.
+
+### Narrow re-review (2026-12-24, a fresh session)
+
+Clean to land: no high, no medium. Four small points, all taken, each code fix with a test that fails without it; the main session checks this round.
+
+- **A prop taken away by a boss wave could come back and pay twice** (dev boss waves only: seed 11, Downtown, truck done in wave 4, `bossWaves` [5]). `removeProp` now clears its wave. The Radio's crate has its own wave and stays.
+- **A survivor held while the prop faded in came back inside it.** `returnPlayer` now moves anyone who would stand in something solid to a free spot (`relocateIfInside`, the decay stage's own search). It also covers a wall built there meanwhile. Merely touching a wall moves nobody.
+- **A loot bag under a prop turning solid was out of reach.** It moves to the nearest clear spot when its middle lies in the new box (`moveLootBagOut`). The room used to send the bag's place only with its state; it now sends a move too, or online the bag would have stayed drawn under the prop.
+- **Words:** the comment in `objective.ts` about the Behemoth's 6 m, and AC 5 about standing on the truck's middle line.
 
 ### After the review: Downtown's ring and the early pictures
 
