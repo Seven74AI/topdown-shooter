@@ -102,3 +102,4 @@ Page: `proposals/epic-14/sounds.html`. Designer: "All zombies do not need breath
 - Generator: **OG-A's three coils combined with OG-B's spin-up hum**, one new sound.
 - Done: **OD-B's idea** (the thing's own sound, then a done signal), but the signal is to be replaced: new options wanted.
 - Pages with choices always get tap buttons and a "Copy answer" button (designer: "why you don't put button/copy answer like we usually do ? It's easier for me").
+- **Round 2** (`proposals/epic-14/sounds-2.html`, 2026-12-24), designer: "OG-E / OD-D". Generator: **OG-E** (three coils in front, the hum behind). Done signal after each object's own ending: **OD-D** (truck horn, one short, one long).
