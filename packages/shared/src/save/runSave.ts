@@ -15,7 +15,7 @@ import { canonicalJson, fnv1a32 } from "../core/hash";
 import { snapshotSeedStreams } from "../core/seedStreams";
 import { toPlain, type Plain } from "./plain";
 import { MAX_DAMAGERS } from "../economy/economy";
-import { MAX_PIERCE } from "../combat/projectilePool";
+import { HIT_MEMORY } from "../combat/projectilePool";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 
 /** Bump with a step in `SAVE_MIGRATIONS` (`migrations.ts`) whenever the saved shape changes (a test checks both). */
@@ -259,7 +259,7 @@ function captureShots(world: Readonly<World>): SavedWorld["projectiles"] {
   for (let k = 0; k < p.aliveCount; k++) {
     const id = p.aliveIds[k] as number;
     const f = SHOT_FIELDS.map((name) => p[name][id] as number);
-    alive.push({ id, f, owner: p.owner[id] ?? null, hits: Array.from(p.hitIds.subarray(id * MAX_PIERCE, id * MAX_PIERCE + (p.hitCount[id] as number))) });
+    alive.push({ id, f, owner: p.owner[id] ?? null, hits: Array.from(p.hitIds.subarray(id * HIT_MEMORY, id * HIT_MEMORY + (p.hitCount[id] as number))) });
   }
   return { alive, free: Array.from(p.freeIds.subarray(0, p.freeCount)) };
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DOWNTOWN_MAP, ZOMBIE_STATE, addPlayer, createWorld, ensureBodies, loadBalance, setBody, spawnZombie, type World } from "@topdown/shared";
+import { DOWNTOWN_MAP, ZOMBIE_STATE, addPlayer, createWorld, ensureBodies, killZombie, loadBalance, setBody, spawnZombie, type World } from "@topdown/shared";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
@@ -8,6 +8,7 @@ const sounds: unknown[][] = [];
 vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {}, playSfxAt: (...a: unknown[]) => void sounds.push(a.slice(0, 3)), playWeaponReload: () => false }));
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({ lowFx: false }) }));
 
+import { BossView } from "./BossView";
 import { BODY_DEPTH, BodiesView, RATTLE_AT_S } from "./BodiesView";
 import { BloodTrailView } from "./BloodTrailView";
 import { FxView } from "./FxView";
@@ -56,7 +57,8 @@ function stage(streamed = false) {
     return id;
   };
   const at = (i: number): FakeObject | null => bv.bodyAt(i) as unknown as FakeObject | null;
-  return { fs, w, zv, bv, draw, lay, at, rattles, time };
+  zv.keepBody = (x, y) => bv.keep(x, y); // as the scene wires them
+  return { fs, w, zv, bv, draw, lay, at, rattles, time, view };
 }
 const seen = (o: FakeObject | null) => o && { x: o.x, y: o.y, rot: o.rotation, depth: o.depth, sheet: o.texture, frame: o.frame, w: o.displayWidth, h: o.displayHeight, alpha: o.alpha, tint: o.tint, visible: o.visible };
 
@@ -260,5 +262,152 @@ describe("Story 15.2: nothing gives a lying one away (T3, the client's rows)", (
     g.draw(5000); // past the moment a place waits for its Sleeper's record
     expect(over(0, 0)).toHaveLength(1);
     expect(over(0, 5)).toEqual([]);
+  });
+});
+
+describe("Story 15.2 review: killed as it gets up, seen by everybody", () => {
+  const effects = (g: ReturnType<typeof stage>) => {
+    Object.assign(g.fs.scene, { tweens: { add: () => {}, killTweensOf: () => {} } });
+    const fx = new FxView(g.fs.scene as never, g.zv, "p");
+    const kills: number[] = [];
+    fx.photo = { killed: (id: number) => void kills.push(id) } as never;
+    const kill = (id: number, x: number, y: number): void => fx.handle({ type: "zombie.killed", zombieId: id, x, y, killerId: "p", weapon: "pistol" } as never);
+    return { kills, kill };
+  };
+
+  it("M1: on a screen where it still lay, the body stays, whatever the stream says of it after", () => {
+    const g = stage(true);
+    const id = g.lay();
+    g.draw();
+    const { kills, kill } = effects(g);
+    const falls = vi.spyOn(g.zv, "killed");
+    const x = g.w.bodies.x[0] as number;
+    const y = g.w.bodies.y[0] as number;
+    kill(id, x, y); // the event is ahead of the stream, which now shows it getting up for a moment
+    g.w.zombies.state[id] = RISING;
+    for (let k = 0; k < 6; k++) {
+      g.draw(16);
+      expect(g.at(0)?.visible).toBe(true);
+      expect(g.zv.drawnImage(id)).toBeUndefined();
+    }
+    killZombie(g.w, id, null, "pistol");
+    for (let k = 0; k < 60; k++) {
+      g.draw(50);
+      expect(g.at(0)?.visible).toBe(true);
+    }
+    expect([kills, falls.mock.calls.length]).toEqual([[], 0]);
+  });
+
+  it("M1: on a screen where it was getting up, it falls like any other, and no body appears beside it while one looks", () => {
+    const g = stage(true);
+    const id = g.lay();
+    g.draw();
+    g.w.zombies.state[id] = RISING;
+    for (let k = 0; k < 10; k++) g.draw(16);
+    expect(g.at(0)).toBeNull();
+    const { kills, kill } = effects(g);
+    const falls = vi.spyOn(g.zv, "killed");
+    kill(id, g.w.bodies.x[0] as number, g.w.bodies.y[0] as number);
+    killZombie(g.w, id, null, "pistol");
+    setBody(g.w.bodies, 0, true); // the server put the body back
+    expect([kills, falls.mock.calls.length]).toEqual([[id], 1]);
+    for (let k = 0; k < 40; k++) {
+      g.draw(50);
+      expect(g.at(0)).toBeNull();
+    }
+    g.view.x = g.w.bodies.x[0] as number + 30; // looked away
+    g.draw();
+    g.view.x = 0;
+    g.draw();
+    expect(g.at(0)?.visible).toBe(true);
+  });
+
+  it("low 3: a teammate's kill of a lying one this screen has no picture of sheds nothing; a Walker's does; the slot's next zombie falls", () => {
+    const g = stage(true);
+    g.draw();
+    const { kills, kill } = effects(g);
+    kill(7, g.w.bodies.x[2] as number, g.w.bodies.y[2] as number);
+    expect(kills).toEqual([]);
+    kill(8, (g.w.bodies.x[2] as number) + 1, g.w.bodies.y[2] as number);
+    expect(kills).toEqual([8]);
+    const id = g.lay();
+    g.draw();
+    kill(id, g.w.bodies.x[0] as number, g.w.bodies.y[0] as number);
+    expect(kills).toEqual([8]);
+    expect(g.zv.lying(id)).toBe(false);
+  });
+
+  it("low 4: one that gets up beside its place is drawn once from its first frame", () => {
+    const g = stage(true);
+    const id = g.lay();
+    g.draw();
+    g.w.zombies.state[id] = RISING;
+    g.w.zombies.x[id] = g.w.zombies.prevX[id] = (g.w.bodies.x[0] as number) + 1.4;
+    for (let k = 0; k < 5; k++) {
+      g.draw(16);
+      expect(g.zv.drawnImage(id)).toBeDefined();
+      expect(g.at(0)).toBeNull();
+    }
+  });
+
+  it.each([60, 120, 240])("low 9: up, it turns the way it walks after its first step, at %i frames a second", (hz) => {
+    const g = stage(true);
+    const id = g.lay();
+    const p = addPlayer(g.w, "p", 0, 0);
+    p.x = (g.w.bodies.x[0] as number) - 2;
+    p.y = g.w.bodies.y[0] as number;
+    g.draw();
+    g.w.zombies.state[id] = RISING;
+    for (let t = 0; t < 1000 * S.riseS; t += 20) g.draw(20);
+    g.w.zombies.state[id] = CHASE;
+    g.w.zombies.heading[id] = 64; // it walks another way than the player stands: a quarter turn
+    for (let k = 0; k < 10; k++) g.draw(1000 / hz);
+    const img = g.zv.drawnImage(id) as unknown as FakeObject;
+    expect(Math.cos(img.rotation)).toBeLessThan(-0.9); // not a step yet: still at the player
+    for (let k = 0; k < hz / 5; k++) {
+      g.w.zombies.y[id] = g.w.zombies.prevY[id] = (g.w.zombies.y[id] as number) + 0.9 / hz;
+      g.draw(1000 / hz);
+    }
+    expect(Math.abs(Math.cos(img.rotation))).toBeLessThan(0.3);
+  });
+
+  it("low 10: no eyes in a blackout while it gets up (its head is not where a standing one's is); on its feet, yes", () => {
+    const g = stage();
+    const id = g.lay();
+    g.draw();
+    g.w.zombies.state[id] = RISING;
+    g.draw();
+    const ev = new EyesView(g.fs.scene as never, balance);
+    g.w.lights.blackoutPct = 20;
+    const eyes = (): number => {
+      ev.update(g.w as World, g.zv, g.w.bodies.x[0] as number, g.w.bodies.y[0] as number, 20);
+      return ev.drawn;
+    };
+    expect(eyes()).toBe(0);
+    g.w.zombies.state[id] = CHASE;
+    g.draw();
+    expect(eyes()).toBe(1);
+  });
+
+  it("low 16: a body is drawn only within 2 m of what the camera shows", () => {
+    const g = stage();
+    g.draw();
+    const x = g.w.bodies.x[0] as number;
+    for (const [left, shown] of [[x + 1.9, true], [x + 2.1, false], [x - 5, true]] as const) {
+      g.view.x = left;
+      g.view.right = left + 20;
+      g.draw();
+      expect((g.at(0) as FakeObject).visible, `${left - x}`).toBe(shown);
+    }
+  });
+
+  it("M2: the Behemoth's picture isn't dimmed for a lying one under it; for a Walker it is", () => {
+    const g = stage();
+    const id = g.lay();
+    Object.assign(g.w.boss, { state: 2, x: g.w.zombies.x[id], y: g.w.zombies.y[id], hp: 100 });
+    const under = (): boolean => (BossView.prototype as unknown as { drawnZombieUnder(d: undefined): boolean }).drawnZombieUnder.call({ world: g.w }, undefined);
+    expect(under()).toBe(false);
+    spawnZombie(g.w, "walker", g.w.boss.x, g.w.boss.y, true);
+    expect(under()).toBe(true);
   });
 });

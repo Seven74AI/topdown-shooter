@@ -77,6 +77,17 @@ export function circleHitsBuilding(world: Readonly<World>, x: number, y: number,
   return false;
 }
 
+/** `circleHitsBuilding`, or over any building at all: floors and traps too (Story 15.2: the still bodies). */
+export function circleHitsAnything(world: Readonly<World>, x: number, y: number, r: number): boolean {
+  if (circleHitsBuilding(world, x, y, r)) return true;
+  const list = world.buildings.list;
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i] as Building;
+    if (circleOverlapsBox(x, y, r, b.minX, b.minY, b.maxX, b.maxY)) return true;
+  }
+  return false;
+}
+
 /** `pushOutOfBuildings` result, reused by every caller (synchronous, so one record is enough). */
 export const pushed = { x: 0, y: 0 };
 

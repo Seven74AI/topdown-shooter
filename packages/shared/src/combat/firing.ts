@@ -388,13 +388,14 @@ function updateProjectiles(world: World, dtS: number): void {
       if (st >= 0 && (stoppedAt < 0 || st < stoppedAt)) stoppedAt = st;
     }
     // Story 15.2: a lying Sleeper on the way takes the bullet's damage and the bullet flies on, no pierce used. Once per
-    // bullet: a sweep that starts inside it is the last one going on (unless the muzzle was there).
+    // bullet (`recordProjectileHit`), also when it gets up while the bullet is over it.
     const lying = view ?? z;
     for (let k = 0; k < lying.lyingCount; k++) {
       const zid = lying.lyingIds[k] as number;
-      if (!isZombieAlive(z, zid)) continue;
+      if (!isZombieAlive(z, zid) || projectileHasHit(pool, id, zid)) continue;
       const t = lyingShotT(world, zid, view, x0, y0, x1, y1);
       if (t < 0 || (t === 0 && !fresh) || (stoppedAt >= 0 && t > stoppedAt)) continue;
+      recordProjectileHit(pool, id, zid);
       applyLyingDamage(world, zid, pool.damage[id] as number, pool.owner[id] ?? null, weapon, building);
     }
     if (stoppedAt >= 0) {

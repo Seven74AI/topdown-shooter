@@ -106,6 +106,8 @@ export interface ZombiePool {
   /** Story 15.2: what a lying Sleeper can still take, and the ticks until it forgets the last hit (0: not hurt). 0 for every other zombie. */
   readonly lieHp: Float32Array;
   readonly lieTicks: Uint16Array;
+  /** The place (`world.bodies`) a Sleeper lay down at, kept while it gets up beside it (−1: none). */
+  readonly liePlace: Int8Array;
   /** Story 15.2: the lying Sleepers at the last `rebuildZombieGrid` (the grid leaves them out). Scratch, not simulation state. */
   readonly lyingIds: Int32Array;
   lyingCount: number;
@@ -180,6 +182,7 @@ export function createZombiePool(capacity: number): ZombiePool {
     stampedeTick: new Int32Array(capacity),
     lieHp: new Float32Array(capacity), // Story 15.2
     lieTicks: new Uint16Array(capacity),
+    liePlace: new Int8Array(capacity).fill(-1),
     lyingIds: new Int32Array(capacity),
     lyingCount: 0,
     vx: new Float32Array(capacity),
@@ -238,6 +241,7 @@ export function spawnZombie(world: World, type: ZombieTypeId, x: number, y: numb
   pool.stampedeTick[id] = 0;
   pool.lieHp[id] = 0; // Story 15.2: not a lying Sleeper
   pool.lieTicks[id] = 0;
+  pool.liePlace[id] = -1;
   pool.type[id] = zombieTypeIndex(type);
   pool.state[id] = ZOMBIE_STATE.CHASE;
   pool.waveZombie[id] = waveZombie ? 1 : 0;

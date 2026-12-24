@@ -16,6 +16,8 @@ const BED_IN_S = 0.12;
 const BED_OUT_S = 1.5;
 /** Online the streets are the latest state and the zombies ~0.1 s behind: a body stays until the one getting up is on the screen, at most this long (s). */
 const WAIT_S = 0.5;
+/** A picture this far outside the camera's view isn't drawn (m; the longest body reaches 1.1 m from its place). */
+const NEAR_VIEW_M = 2;
 /** The second jerk (the page: 0.4 s into the twitch), when the throat rattles. */
 export const RATTLE_AT_S = 0.4;
 export const RATTLE_WITHIN_M = 6;
@@ -56,6 +58,8 @@ export class BodiesView {
   private readonly since = new Float64Array(MAX_BODIES);
   private readonly heard = new Int32Array(MAX_BODIES).fill(-1);
   private readonly seen = new Int32Array(MAX_BODIES);
+  /** 1: its Sleeper was shot where this screen showed it lying: the body stays while anyone could see it go. */
+  private readonly kept = new Uint8Array(MAX_BODIES);
   private readonly up = new Uint8Array(MAX_BODIES);
   private clockS = 0;
   private rattledS = -RATTLE_GAP_S;
@@ -94,22 +98,32 @@ export class BodiesView {
       const st = z.state[id] as number;
       const lies = isLyingState(st);
       if (!lies && st !== ZOMBIE_STATE.RISING) continue;
-      const i = placeNear(b, z.x[id] as number, z.y[id] as number, PLACE_NEAR_M);
+      const key = id | ((z.generation[id] as number) << 12);
+      let i = placeNear(b, z.x[id] as number, z.y[id] as number, PLACE_NEAR_M);
+      if (i < 0 && !lies) i = this.who.indexOf(key); // something stood on it: it gets up beside its place
       if (i < 0) continue;
-      if (lies) this.seen[i] = id | ((z.generation[id] as number) << 12);
+      if (lies) this.seen[i] = key;
       else this.up[i] = 1;
     }
     this.rings?.clear();
     const inWave = world.run.phase === "wave";
+    const v = this.scene.cameras.main.worldView;
     for (let i = 0; i < this.imgs.length; i++) {
       const lying = this.seen[i] as number;
-      let shown = lying >= 0 || ((b.mask >>> i) & 1) === 1;
+      const there = lying >= 0 || ((b.mask >>> i) & 1) === 1;
+      const x = b.x[i] as number;
+      const y = b.y[i] as number;
+      const inView = x > v.x - NEAR_VIEW_M && x < v.right + NEAR_VIEW_M && y > v.y - NEAR_VIEW_M && y < v.bottom + NEAR_VIEW_M;
+      if (!inView || (!inWave && ((b.mask >>> i) & 1) === 1)) this.kept[i] = 0;
+      let shown = there || this.kept[i] === 1;
       if (shown) this.wait[i] = 0;
       else if (this.on[i] === 1 && this.up[i] === 0 && inWave) {
         this.wait[i] = (this.wait[i] as number) + dtS;
         shown = (this.wait[i] as number) < WAIT_S;
       }
-      if (this.up[i] === 1 && lying < 0) shown = false;
+      if (this.up[i] === 1 && lying < 0 && this.kept[i] === 0) shown = false;
+      // it got up before my eyes and was killed by a shot that saw it lying: the fall is what I see; its body is there when I come back
+      if (inWave && inView && this.bedOn[i] === 1 && this.on[i] === 0) shown = false;
       if (!shown && this.on[i] === 1 && inWave) this.bedOn[i] = 1;
       if (shown || !inWave) this.bedOn[i] = 0;
       this.on[i] = shown ? 1 : 0;
@@ -119,7 +133,7 @@ export class BodiesView {
         this.heard[i] = -1;
       }
       const img = this.imgs[i] as Phaser.GameObjects.Image;
-      if (img.visible !== shown) img.setVisible(shown);
+      if (img.visible !== (shown && inView)) img.setVisible(shown && inView);
       this.print(world, i, shown ? 1e9 : dtS);
       if (shown) this.show(world, i, lying < 0 ? -1 : this.twitch(world, i, lying, meX, meY));
     }
@@ -210,6 +224,14 @@ export class BodiesView {
       if (Math.abs(x - x0) > reach || Math.abs(y - y0) > reach) continue;
       const t = lyingHitT(x0, y0, x1, y1, x, y, b.rot[i] as number, s.lengthM / 2 - s.lieRadiusM, s.lieRadiusM);
       if (t > 0 || (t === 0 && first)) puff(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+    }
+  }
+
+  /** The body at (x, y) stays: its Sleeper was shot there, as this screen saw it (`ZombieView.diedLying`). */
+  keep(x: number, y: number): void {
+    for (let i = 0; i < this.imgs.length; i++) {
+      const img = this.imgs[i] as Phaser.GameObjects.Image;
+      if (this.on[i] === 1 && img.x === x && img.y === y) this.kept[i] = 1;
     }
   }
 

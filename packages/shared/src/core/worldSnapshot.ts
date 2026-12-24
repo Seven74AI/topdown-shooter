@@ -7,7 +7,7 @@ import { snapshotSpecial } from "../events/eventState";
 import type { World } from "./world";
 import { snapshotShop } from "../economy/shopCards";
 import { snapshotBoss } from "../boss/bossState";
-import { MAX_PIERCE } from "../combat/projectilePool";
+import { HIT_MEMORY } from "../combat/projectilePool";
 import { MAX_DAMAGERS } from "../economy/economy";
 import { snapshotPathing } from "../zombies/flowField";
 import { snapshotZombieHistory } from "../combat/rewind";
@@ -89,7 +89,7 @@ function snapshotProjectiles(world: World) {
     pushbackM: p.pushbackM[id],
     shotId: p.shotId[id], // Story 5.3
     owner: p.owner[id],
-    hits: Array.from(p.hitIds.subarray(id * MAX_PIERCE, id * MAX_PIERCE + (p.hitCount[id] ?? 0))),
+    hits: Array.from(p.hitIds.subarray(id * HIT_MEMORY, id * HIT_MEMORY + (p.hitCount[id] ?? 0))),
   }));
 }
 

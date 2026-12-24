@@ -30,4 +30,11 @@ describe("Story 15.2: the mirror's bodies and cast", () => {
     expect([w.bodies.count, w.bodies.mask, castMask(w)]).toEqual([server.bodies.count, 0b101, 0b110000000]);
     for (const k of ["x", "y", "rot", "look"] as const) expect(Array.from(w.bodies[k])).toEqual(Array.from(server.bodies[k]));
   });
+  it("review low 5: 0 is a run's seed like any other", () => {
+    const server = createWorld({ balance: loadBalance(), seed: 0 });
+    ensureBodies(server);
+    const w = createWorld({ balance: loadBalance(), seed: 5 });
+    mirrorSpecialEvent(w, view({ phase: "build", runSeed: 0, cast: { coming: 0, types: 0, bodies: server.bodies.mask } }));
+    expect([w.bodies.mask, Array.from(w.bodies.x)]).toEqual([server.bodies.mask, Array.from(server.bodies.x)]);
+  });
 });

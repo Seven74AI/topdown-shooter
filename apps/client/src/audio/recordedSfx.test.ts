@@ -547,3 +547,12 @@ describe("Story 9.10a: teammates' weapon sounds (designer S3 a)", () => {
     expect((slaps.z_flesh_hit_b as number) / (slaps.z_flesh_hit_a as number)).toBeCloseTo(1.547, 3);
   });
 });
+
+it("Story 15.2: a Sleeper's getting up is as loud as the Screamer's scream, never louder", () => {
+  // integrated loudness of the shipped clips (LUFS, ffmpeg ebur128, 2026-12-24)
+  const LUFS = { mourner: -10.1, steward: -9.8, rise: -17.6 };
+  const db = (cue: "zombie_screamer_scream" | "zombie_sleeper_rise") => 20 * Math.log10(CUES[cue]!.gain);
+  const scream = Math.min(LUFS.mourner, LUFS.steward) + db("zombie_screamer_scream");
+  expect(Math.abs(LUFS.rise + db("zombie_sleeper_rise") - scream)).toBeLessThan(0.1);
+  expect(LUFS.rise + db("zombie_sleeper_rise")).toBeLessThanOrEqual(scream + 0.01);
+});

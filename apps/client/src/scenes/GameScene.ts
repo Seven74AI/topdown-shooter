@@ -976,7 +976,9 @@ export class GameScene extends Phaser.Scene {
     this.trailView = new BloodTrailView(this, ZOMBIE_POOL_CAPACITY);
     // Story 5.3: short pellet streaks. Story 9.16: photoreal rounds when the gunfire atlas is in; a pellet's end kicks dust
     this.projectileView = new ProjectileView(this, PROJECTILE_POOL_CAPACITY, streakScales(balance), (x, y) => this.fxView?.pelletEnded(x, y), (x0, y0, x1, y1, first) => this.bodiesView?.shot(host.world, x0, y0, x1, y1, first, this.bodyPuff));
-    this.bodiesView = new BodiesView(this, sleeperRattleSound); // Story 15.2
+    const bodiesView = new BodiesView(this, sleeperRattleSound); // Story 15.2
+    this.bodiesView = bodiesView;
+    this.zombieView.keepBody = (x, y) => bodiesView.keep(x, y);
     this.fxView = new FxView(this, this.zombieView, localId, (id) => buildingById(host.world, id)?.ownerId);
     this.fxView.posing = (id) => this.playerViews.get(id)?.posing === true; // Story 9.3 (MF-A): the flash at the drawn muzzle only when it is drawn
     this.fxView.balance = balance; // Story 3.5: building footprints for the debris

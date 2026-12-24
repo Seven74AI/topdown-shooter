@@ -20,7 +20,7 @@ import { ticksFor } from "../core/time";
 import { VOTE_NONE } from "../run/runStateMachine";
 import { clonePlain, hydrate, type Plain } from "./plain";
 import { SHOT_FIELDS, saveDigest, type RunSave, type SavedSeat } from "./runSave";
-import { MAX_PIERCE } from "../combat/projectilePool";
+import { HIT_MEMORY } from "../combat/projectilePool";
 import { ensureBodies } from "../bodies/bodies";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 
@@ -76,8 +76,8 @@ function restoreShots(world: World, saved: RunSave["world"]["projectiles"] | und
       p[name][id] = s.f[i] ?? 0;
     });
     p.owner[id] = s.owner;
-    const n = Math.min(MAX_PIERCE, s.hits.length);
-    for (let k = 0; k < n; k++) p.hitIds[id * MAX_PIERCE + k] = s.hits[k] as number;
+    const n = Math.min(HIT_MEMORY, s.hits.length);
+    for (let k = 0; k < n; k++) p.hitIds[id * HIT_MEMORY + k] = s.hits[k] as number;
     p.hitCount[id] = n;
     p.alivePos[id] = p.aliveCount;
     p.aliveIds[p.aliveCount++] = id;

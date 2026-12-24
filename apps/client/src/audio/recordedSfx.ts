@@ -678,7 +678,7 @@ export const CUES: Readonly<Record<string, Cue>> = {
   turret_smart_target: { type: "smart", clips: ["t_smart_target"], gain: 0.4135, holdS: hold(0.12), play: (c, o, t) => void clip(c, o, "t_smart_target", t, opts().rate_(jit(0.04))) },
   // Story 15.2 (designer 2026-12-24: SL1-E, SL2-B): both at the same factor from the page's levels (−14 and −4), so that getting up is as loud as the Screamer's scream
   zombie_sleeper_twitch: { type: "twitch", clips: ["z_sleeper_twitch"], gain: 2.8, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_sleeper_twitch", t, opts().rate_(jit(0.04))) },
-  zombie_sleeper_rise: { type: "rise", clips: ["z_sleeper_rise"], gain: 2.8, holdS: hold(1.35), play: (c, o, t) => void clip(c, o, "z_sleeper_rise", t, opts().rate_(jit(0.03))) },
+  zombie_sleeper_rise: { type: "rise", clips: ["z_sleeper_rise"], gain: 4.24, holdS: hold(1.35), play: (c, o, t) => void clip(c, o, "z_sleeper_rise", t, opts().rate_(jit(0.03))) },
   objective_done_generator: done(DONE_ENDING.generator),
   objective_done_truck: done(DONE_ENDING.truck),
   objective_done_radio: done(DONE_ENDING.radio),

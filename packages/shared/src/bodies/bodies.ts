@@ -1,3 +1,4 @@
+import { circleHitsAnything } from "../buildings/collision";
 import { VIEW_HEIGHT_M, VIEW_WIDTH_M } from "../config/constants";
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
@@ -96,7 +97,8 @@ const checkSeen = (p: PlayerState): void => {
   if (Math.abs(p.x - spot.x) <= VIEW_WIDTH_M / 2 + spot.m && Math.abs(p.y - spot.y) <= VIEW_HEIGHT_M / 2 + spot.m) spot.seen = true;
 };
 
-/** A build phase starts: an empty place gets a body again when it is out of every player's sight, so none appears on a screen. */
+/** A build phase starts: an empty place gets a body again when it is out of every player's sight, so none appears on a screen,
+ * and nothing built or fallen is within `clearM` of it (as when the places were drawn). */
 export function refillBodies(world: World): void {
   const s = world.bodies;
   for (let i = 0; i < s.count; i++) {
@@ -106,6 +108,6 @@ export function refillBodies(world: World): void {
     spot.m = world.balance.waves.bodies.refillBeyondViewM;
     spot.seen = false;
     world.players.forEach(checkSeen);
-    if (!spot.seen) setBody(s, i, true);
+    if (!spot.seen && !circleHitsAnything(world, spot.x, spot.y, world.balance.waves.bodies.clearM)) setBody(s, i, true);
   }
 }

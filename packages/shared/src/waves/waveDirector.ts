@@ -11,7 +11,7 @@ import { bossActive } from "../boss/bossState";
 import { bossPending } from "../boss/behemoth";
 import { stampedeRunnersAlive } from "../events/stampede";
 import { allRemainingHoldingSpitters } from "../zombies/spit";
-import { layDown, wakeLastSleepers } from "../zombies/sleeper";
+import { layDown, lyingInWave, wakeLastSleepers } from "../zombies/sleeper";
 import { createSpawnPickState, pickSpawnPoint, type SpawnPickState } from "./spawnPick";
 import { ZOMBIE_STATE, ZOMBIE_TYPES, isLyingState, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
 
@@ -541,7 +541,9 @@ export function updateWaves(world: World): boolean {
   const stalled = w.spitterStallSinceTick >= 0 && world.tick - w.spitterStallSinceTick >= ticksFor(b.spitterStall.holdS);
   // Story 15.2: only lying Sleepers left: they all get up and rush, so the wave ends (on the same few ticks as the Spitters' check).
   const lastUp = w.queued === 0 && w.remaining > 0 && world.tick % b.spitterStall.checkEveryTicks === 0 && wakeLastSleepers(world);
-  if (!w.rushing && w.queued === 0 && w.remaining > 0 && (w.remaining <= b.lastRushCount || stalled || lastUp)) {
+  // Those that lie don't count: the last 5 others rush, however many lie.
+  const others = !w.rushing && w.queued === 0 ? w.remaining - lyingInWave(world) : 0;
+  if (others > 0 && (others <= b.lastRushCount || stalled || lastUp)) {
     w.rushing = true;
     const z = world.zombies;
     for (let i = 0; i < z.aliveCount; i++) {
@@ -550,7 +552,7 @@ export function updateWaves(world: World): boolean {
       // Story 5.6: a winding-up Spitter keeps its windup; Story 5.8: a swelling Bloater keeps its swell (FR-A).
       if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL && z.state[id] !== ZOMBIE_STATE.SCREAM) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
     }
-    world.events.emit({ type: "wave.rush_started", count: w.remaining });
+    world.events.emit({ type: "wave.rush_started", count: others });
   }
   // Story 6.5 (F11): a boss wave never ends while its Behemoth warns or lives, nor before it came.
   return w.remaining === 0 && w.queued === 0 && !bossActive(world.boss) && !bossPending(world);

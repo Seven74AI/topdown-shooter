@@ -1,5 +1,7 @@
 /** Most zombies one projectile can hit (Hunting Rifle pierces 5). */
 export const MAX_PIERCE = 5;
+/** How many zombies a projectile remembers: those it pierced, and the lying Sleepers it flew over (Story 15.2; at most 6 a wave). */
+export const HIT_MEMORY = MAX_PIERCE + 8;
 
 /**
  * Struct-of-arrays projectile storage. Projectiles are simulated on the server; clients draw them
@@ -41,7 +43,7 @@ export interface ProjectilePool {
   lastShotId: number;
   /** Player id of the shooter, or of the turret's owner (references, preallocated). */
   readonly owner: (string | null)[];
-  /** Zombie ids already hit by each projectile (MAX_PIERCE per projectile). */
+  /** Zombie ids already hit by each projectile (HIT_MEMORY per projectile). */
   readonly hitIds: Int32Array;
   readonly hitCount: Uint8Array;
   readonly aliveIds: Int32Array;
@@ -74,7 +76,7 @@ export function createProjectilePool(capacity: number): ProjectilePool {
     shotId: new Uint32Array(capacity),
     lastShotId: 0,
     owner: new Array<string | null>(capacity).fill(null),
-    hitIds: new Int32Array(capacity * MAX_PIERCE),
+    hitIds: new Int32Array(capacity * HIT_MEMORY),
     hitCount: new Uint8Array(capacity),
     aliveIds: new Int32Array(capacity),
     alivePos: new Int32Array(capacity).fill(-1),
@@ -146,15 +148,15 @@ export function freeProjectile(pool: ProjectilePool, id: number): void {
 }
 
 export function projectileHasHit(pool: ProjectilePool, id: number, zombieId: number): boolean {
-  const base = id * MAX_PIERCE;
+  const base = id * HIT_MEMORY;
   for (let k = 0; k < (pool.hitCount[id] as number); k++) if (pool.hitIds[base + k] === zombieId) return true;
   return false;
 }
 
 export function recordProjectileHit(pool: ProjectilePool, id: number, zombieId: number): void {
   const n = pool.hitCount[id] as number;
-  if (n >= MAX_PIERCE) return;
-  pool.hitIds[id * MAX_PIERCE + n] = zombieId;
+  if (n >= HIT_MEMORY) return;
+  pool.hitIds[id * HIT_MEMORY + n] = zombieId;
   pool.hitCount[id] = n + 1;
 }
 

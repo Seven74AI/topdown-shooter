@@ -18,7 +18,7 @@ import { breath, glowPulse, loopSeconds, phaseOffset, sway, zombieAnim } from ".
 import { CharacterFxView } from "./CharacterFxView";
 import { fxLow } from "./fx/fxQuality";
 import { HT, litCorners } from "./gunFx";
-import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, PLACE_NEAR_M, ZOMBIE_STATE, isLyingState, isScreamState, isSwellState, isWindupState, placeNear, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
+import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, PLACE_NEAR_M, ZOMBIE_STATE, hasBody, isLyingState, isScreamState, isSwellState, isWindupState, placeNear, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
 import { shoveGruntSound, shoveHitSound, sleeperUpSound } from "../audio/epic14Sounds";
 import { playSfxAt, type SfxName } from "../audio/placeholderSfx";
 import { CRAWLER_GROAN, GroanCues, WALKER_GROAN, groanHeard } from "./groanCue";
@@ -53,6 +53,8 @@ const LIVING: readonly (readonly boolean[])[] = ZOMBIE_TYPES.map((t) => ANIM_FRA
 const SCREAMER = ZOMBIE_TYPES.indexOf("screamer");
 const RIOT = ZOMBIE_TYPES.indexOf("riot");
 const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
+/** Up, it faces the player until it has moved this far (m), however fast the screen draws. */
+const FIRST_STEP_M = 0.02;
 /** A move longer than this between two frames is a respawn / teleport, not a step of the walk loop. */
 const MAX_STEP_M = 1;
 /** B19: each walk step shows its picture alone for this share at either end and crossfades in between. */
@@ -241,6 +243,15 @@ export class ZombieView {
   /** How long a Sleeper takes to get up (s; balance). */
   private readonly riseS: number;
   // ── Story 15.2: the Sleepers. While one lies, `BodiesView` draws it and nothing here does ──
+  /** The frame it was last seen lying in, and where it stood when it was up. */
+  private readonly lieFrame: Int32Array;
+  /** The generation shot while this screen showed it lying: whatever the stream still says of it, only its body is drawn. */
+  private readonly lieDead: Int16Array;
+  private readonly standX: Float32Array;
+  private readonly standY: Float32Array;
+  private bodies: World["bodies"] | null = null;
+  /** The body lying at (x, y) stays on this screen (`BodiesView.keep`). */
+  keepBody: ((x: number, y: number) => void) | null = null;
   /** Per slot: 1 while it lies, the generation this is about (−1 none), and the place it lay on: its look, spot and turn. */
   private readonly lies: Uint8Array;
   private readonly layGen: Int16Array;
@@ -304,6 +315,10 @@ export class ZombieView {
     this.swellS = balance.zombies.types.bloater?.explodes?.swellS ?? 0;
     this.riseS = balance.zombies.types.sleeper?.sleep?.riseS ?? 1;
     this.lies = new Uint8Array(capacity);
+    this.lieFrame = new Int32Array(capacity).fill(-10);
+    this.lieDead = new Int16Array(capacity).fill(-1);
+    this.standX = new Float32Array(capacity);
+    this.standY = new Float32Array(capacity);
     this.layGen = new Int16Array(capacity).fill(-1);
     this.layLook = new Uint8Array(capacity);
     this.layX = new Float64Array(capacity);
@@ -430,6 +445,7 @@ export class ZombieView {
 
   update(world: Readonly<World>, alpha: number): void {
     const z = world.zombies;
+    this.bodies = world.bodies;
     const f = ++this.frame;
     this.deaths.fog = this.fog;
     pumpCharacters(undefined, undefined, gameFrame(this.scene)); // Story 9.13: the relit pictures land here (like BuildingView → pumpBuildingsAtlas)
@@ -449,6 +465,7 @@ export class ZombieView {
       const gen = z.generation[id] as number;
       let rising = false;
       if (ti === SLEEPER) {
+        if (this.lieDead[id] === gen) continue;
         const st = z.state[id] as number;
         rising = st === ZOMBIE_STATE.RISING;
         if (isLyingState(st)) {
@@ -898,14 +915,10 @@ export class ZombieView {
     this.spitterSlot[id] = -1;
   }
 
-  /**
-   * Story 9.13 (B4, AC 4): who gets the full animation, every `CAP_EVERY_FRAMES` frames: the zombies nearest the
-   * camera's centre, up to `caps.anim` (of those the first `caps.sheen` also get the sheen); the nearest
-   * `caps.bloater` Bloaters and `caps.spitter` Spitters among them get their FX slot (a slot kept stays the same).
-   */
   /** Story 15.2: the Sleeper in slot `id` lies: nothing of it is drawn here; where it lies and its look are kept for when it gets up. */
   private lieDown(world: Readonly<World>, id: number, gen: number): void {
     this.lies[id] = 1;
+    this.lieFrame[id] = this.frame;
     if (this.layGen[id] === gen) return;
     this.layGen[id] = gen;
     this.shownFrame[id] = -1; // whoever was drawn in this slot before is not this one
@@ -919,10 +932,32 @@ export class ZombieView {
     this.layRot[id] = i >= 0 ? (b.rot[i] as number) : 0;
   }
   /** The Sleeper in slot `id` lies as far as this screen knows: whatever happens to it must not show (`FxView`: its kill sheds nothing). */
-  readonly lying = (id: number): boolean => this.lies[id] === 1;
+  readonly lying = (id: number): boolean => this.lies[id] === 1 && this.frame - (this.lieFrame[id] as number) <= 3;
+  /**
+   * Zombie `id` was killed at (x, y): true when it lay, as far as this screen shows. Then nothing falls and nothing bleeds: its body
+   * stays (`keepBody`, also when the server had it getting up by then). One this screen has no picture of (a teammate's kill, far
+   * away) counts as lying when a body lies at that very place.
+   */
+  diedLying(id: number, x: number, y: number): boolean {
+    if (this.lying(id)) {
+      this.lies[id] = 0;
+      this.lieDead[id] = this.layGen[id] as number;
+      this.keepBody?.(this.layX[id] as number, this.layY[id] as number);
+      return true;
+    }
+    const b = this.bodies;
+    if (!b || this.shownRecently(id)) return false;
+    const i = placeNear(b, x, y, PLACE_NEAR_M);
+    return i >= 0 && hasBody(b, i);
+  }
   /** Story 15.2: `t` s into getting up it turns from how it lay to the nearest standing player, and stays so until its first step. True while it does. */
   private risesTo(world: Readonly<World>, id: number, rising: boolean, t: number, x: number, y: number): boolean {
-    if (!rising) return this.turned[id] === 1 && Math.abs(x - (this.lastX[id] as number)) + Math.abs(y - (this.lastY[id] as number)) < 0.005;
+    if (!rising) {
+      if (Math.abs(x - (this.standX[id] as number)) + Math.abs(y - (this.standY[id] as number)) > FIRST_STEP_M) this.turned[id] = 0;
+      return this.turned[id] === 1;
+    }
+    this.standX[id] = x;
+    this.standY[id] = y;
     this.near.d2 = Infinity;
     this.near.x = x;
     this.near.y = y;
@@ -933,6 +968,11 @@ export class ZombieView {
     return true;
   }
 
+  /**
+   * Story 9.13 (B4, AC 4): who gets the full animation, every `CAP_EVERY_FRAMES` frames: the zombies nearest the
+   * camera's centre, up to `caps.anim` (of those the first `caps.sheen` also get the sheen); the nearest
+   * `caps.bloater` Bloaters and `caps.spitter` Spitters among them get their FX slot (a slot kept stays the same).
+   */
   private capPass(world: Readonly<World>): void {
     const z = world.zombies;
     const v = this.scene.cameras.main.worldView;

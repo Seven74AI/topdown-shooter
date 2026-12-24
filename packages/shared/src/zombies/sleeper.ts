@@ -2,8 +2,7 @@ import type { World } from "../core/world";
 import type { SleepStats } from "../config/balanceSchema";
 import type { BodyState } from "../bodies/bodies";
 import { MAX_BODIES, ensureBodies, hasBody, placeAt, setBody } from "../bodies/bodies";
-import type { Building } from "../buildings/buildings";
-import { circleHitsBuilding, circleOverlapsBox } from "../buildings/collision";
+import { circleHitsAnything, circleHitsBuilding } from "../buildings/collision";
 import { segmentBoxEntryT } from "../combat/cover";
 import type { ZombieView } from "../combat/rewind";
 import type { WeaponId } from "../combat/weapons";
@@ -148,7 +147,7 @@ export function lyingInArc(world: World, id: number, view: Readonly<ZombieView> 
 
 /**
  * A hit on a Sleeper that lies (or lay when the shooter saw it): off its lying HP, with nothing sent. Returns true when it
- * died, which pays like any kill; the body stays where it lay (`killZombie`).
+ * died, which pays like any kill; the body stays where it lay, also when it was getting up by now (maybe beside that place).
  */
 export function applyLyingDamage(world: World, id: number, amount: number, killerId: string | null, weapon: WeaponId, buildingId = 0): boolean {
   const z = world.zombies;
@@ -159,6 +158,7 @@ export function applyLyingDamage(world: World, id: number, amount: number, kille
   if (killerId !== null && buildingId === 0) recordDamager(world, id, killerId);
   if ((z.lieHp[id] as number) > 0) return false;
   sleeperStats.killedLying++;
+  setBody(world.bodies, z.liePlace[id] as number, true);
   killZombie(world, id, killerId, weapon, buildingId);
   return true;
 }
@@ -178,14 +178,7 @@ function covered(world: World, b: Readonly<BodyState>, i: number, s: Readonly<Sl
   const n = Math.sin(b.rot[i] as number);
   const h = halfCore(s);
   for (let k = -1; k <= 1; k++) {
-    const x = (b.x[i] as number) + k * h * c;
-    const y = (b.y[i] as number) + k * h * n;
-    if (circleHitsBuilding(world, x, y, s.lieRadiusM)) return true;
-    const list = world.buildings.list; // floor buildings too
-    for (let j = 0; j < list.length; j++) {
-      const bd = list[j] as Building;
-      if (circleOverlapsBox(x, y, s.lieRadiusM, bd.minX, bd.minY, bd.maxX, bd.maxY)) return true;
-    }
+    if (circleHitsAnything(world, (b.x[i] as number) + k * h * c, (b.y[i] as number) + k * h * n, s.lieRadiusM)) return true;
   }
   return false;
 }
@@ -221,6 +214,7 @@ export function layDown(world: World, wave: number, count: number): number {
     const z = world.zombies;
     z.state[id] = ZOMBIE_STATE.LYING;
     z.lieHp[id] = s.lieHp * world.waves.hpMult;
+    z.liePlace[id] = i;
     setBody(b, i, false);
     laid++;
   }
@@ -232,11 +226,12 @@ export function layDown(world: World, wave: number, count: number): number {
 
 function wake(world: World, id: number, s: Readonly<SleepStats>): void {
   const z = world.zombies;
+  const r = world.balance.zombies.types.sleeper?.radiusM ?? 0;
+  // Something came to stand on it: beside it. With no room there it is gone while it still lies, so its body stays.
+  if (circleHitsBuilding(world, z.x[id] as number, z.y[id] as number, r) && relocateZombie(world, id) !== 0) return;
   z.state[id] = ZOMBIE_STATE.RISING;
   z.spitTicks[id] = ticksFor(s.riseS);
   sleeperStats.woken++;
-  const r = world.balance.zombies.types.sleeper?.radiusM ?? 0;
-  if (circleHitsBuilding(world, z.x[id] as number, z.y[id] as number, r)) relocateZombie(world, id); // something came to stand on it: beside it
 }
 
 /** Every Sleeper's clocks, once per tick before the zombies move: the hits it forgets, who comes near, and its getting up. */
@@ -266,6 +261,17 @@ export function updateSleepers(world: World): void {
     }
     if (playerNear(world, z.x[id] as number, z.y[id] as number, s.wakeM)) wake(world, id, s);
   }
+}
+
+/** The wave's Sleepers that lie. */
+export function lyingInWave(world: Readonly<World>): number {
+  const z = world.zombies;
+  let n = 0;
+  for (let i = 0; i < z.aliveCount; i++) {
+    const id = z.aliveIds[i] as number;
+    if (z.waveZombie[id] === 1 && isLyingState(z.state[id] as number)) n++;
+  }
+  return n;
 }
 
 /** Only lying Sleepers are left of the wave (the caller checks that nothing is queued): they all get up. Returns whether they did. */
