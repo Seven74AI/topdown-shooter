@@ -34,7 +34,10 @@ const SCENES: Record<string, string> = {
   broke2: `const q=[T.put(0,-1,-3,0),T.put(1,-1,-1,0),T.put(0,0,1,0),T.put(1,1,3,0)];await T.go(1);q.forEach(b=>T.kill(b));await T.go(0.9);`,
   walls: `T.put(0,0,-0.5,0);T.put(1,1,1,0);T.put(0,-1,2.5,0);T.wall("wood_barricade",-2.5,-1.25);T.wall("reinforced_barricade",-0.5,-1.25);T.wall("metal_barricade",1.5,-1.25);T.wall("spike_trap",0.5,1.5);T.hp(T.put(1,-1,-2.5,0.5),0.5);T.foe(0,1,-3.6);T.foe(1,2.2,-3.2);T.foe(2,-1,1.4);await T.go(1.2);`,
   many: `for(let i=0;i<24;i++)T.put(i&1,(i&3)===3?-1:(i>>1)&1,(i%8)*1.5-5.5,Math.floor(i/8)*1.7-1.7);T.foe(0,0.4,-3.6);T.foe(1,-4,3.4);T.foe(2,3.2,3.4);await T.go(2);`,
-  boss: `T.put(0,0,-3,0);T.put(1,1,3,1);T.put(1,-1,1,1.5);T.boss(0,-1.2);await T.go(1.5);`,
+  bar: `T.break();await T.go(1);`,
+  panel: `T.break();const b=T.put(0,0,0,0,0);await T.go(1);T.g.repairPanel.id=b.id;await T.go(0.3);`,
+  ghost: `T.break();T.put(1,1,-2,0);await T.go(1);T.g.placement.begin?.("auto_turret");await T.go(0.3);`,
+  boss: `T.put(0,0,-3,0);T.put(1,1,3,1);T.put(1,-1,1,1);T.boss(0,-1.7);await T.go(1.5);T.boss(0,-1.7);await T.go(0.2);`,
 };
 
 const s = await createServer({ root: ROOT + "/apps/client", configFile: ROOT + "/apps/client/vite.config.ts", cacheDir: `${OUT}/.vite-${process.pid}`, logLevel: "silent", server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, fs: { allow: [ROOT] } } });
@@ -60,7 +63,7 @@ await p.evaluate(`(async()=>{
   w.waves.paused=true;const q=[...w.players.values()][0];
   const ids=Array.from(z.aliveIds).slice(0,z.aliveCount),spots=[];
   const C={x:21,y:15.4};const me=[-0.4,2.6];
-  const hold=()=>{const st=${Number(process.env.STAGE ?? 0)};if(st)w.decay.stage=st;w.special.count=0;w.waves.paused=true;w.objective.state=0;w.objective.solid=0;w.objective.wave=0;q.x=q.prevX=C.x+me[0];q.y=q.prevY=C.y+me[1];ids.forEach((id,i)=>{const s=spots[i]||[60,60];z.hp[id]=1e6;z.x[id]=z.prevX[id]=C.x+s[0];z.y[id]=z.prevY[id]=C.y+s[1];});};
+  const hold=()=>{const st=${Number(process.env.STAGE ?? 0)};if(st)w.decay.stage=st;w.special.count=0;w.waves.paused=true;w.objective.state=0;w.objective.solid=0;w.objective.wave=0;const B=window.__boss;if(B&&w.boss.state)Object.assign(w.boss,{x:C.x+B[0],y:C.y+B[1],prevX:C.x+B[0],prevY:C.y+B[1]});q.x=q.prevX=C.x+me[0];q.y=q.prevY=C.y+me[1];ids.forEach((id,i)=>{const s=spots[i]||[60,60];z.hp[id]=1e6;z.x[id]=z.prevX[id]=C.x+s[0];z.y[id]=z.prevY[id]=C.y+s[1];});};
   const hash=(id)=>{const h=Math.imul(id^(id>>>7),0x9e3779b1)>>>0;return [(h>>>13)&1,(h>>>21)&1];};
   let next=1000,now=performance.now();
   const add=(type,dx,dy,rot=0)=>{const st=S.buildingStats(w.balance,type);const r=S.addBuildingAt(w,{id:next++,type,ownerId:q.id,gx:Math.round((C.x+dx-st.widthM/2)*2),gy:Math.round((C.y+dy-st.depthM/2)*2),rot,hp:st.hp});w.events.emit({type:"building.placed",buildingId:r.id,buildingType:type,ownerId:q.id,gx:r.gx,gy:r.gy,rot});return r;};
@@ -73,7 +76,8 @@ await p.evaluate(`(async()=>{
     hp(b,k){b.hp=Math.round(b.maxHp*k);},
     kill(b){S.damageBuilding(w,b,1e6);},
     up(b){S.setBuildingType(w,b,"smart_turret");w.events.emit({type:"building.upgraded",buildingId:b.id,playerId:q.id,cost:350,toType:"smart_turret",x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2});},
-    boss(dx,dy){Object.assign(w.boss,{x:C.x+dx,y:C.y+dy});},
+    boss(dx,dy){window.__boss=[dx,dy];},
+    break(){w.run.phase="build";w.run.buildTicksLeft=99999;q.wallet=900;},
     async go(s){for(let i=0;i<Math.round(s*60);i++){frame();if(i%20===19)await new Promise(r=>setTimeout(r,0));}},
     shots(){return g.turretView.slots.map(s=>s.shotAt);},
     async untilShot(s){const v=g.turretView,x=v.slots.find(q=>q.id>0);const t=x.shotAt;for(let i=0;i<60&&x.shotAt===t;i++)frame();await this.go(s);},

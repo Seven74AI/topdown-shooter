@@ -138,10 +138,10 @@ describe("Smart turret: the upgrade (Story 14.6)", () => {
     expect(sellRefund(world, b)).toBe(350 + 125);
   });
 
-  it("has the basic turret's damage, rate and health, and sees 10 m instead of 8", () => {
+  it("does 7 damage instead of 3 and sees 10 m instead of 8, with the basic turret's rate and health", () => {
     const t = SMART.turret!;
-    expect([t.damage, t.rateHz, SMART.hp, t.rangeM, BASIC.turret!.rangeM]).toEqual([3, 5, 300, 10, 8]);
-    expect([t.damage, t.rateHz, SMART.hp]).toEqual([BASIC.turret!.damage, BASIC.turret!.rateHz, BASIC.hp]);
+    expect([t.damage, BASIC.turret!.damage, t.rateHz, SMART.hp, t.rangeM, BASIC.turret!.rangeM]).toEqual([7, 3, 5, 300, 10, 8]);
+    expect([t.rateHz, SMART.hp]).toEqual([BASIC.turret!.rateHz, BASIC.hp]);
     expect(turretStats(balance, "auto_turret")?.smart).toBeUndefined();
   });
 });
@@ -220,6 +220,29 @@ describe("Smart turret: whom it shoots (Story 14.6)", () => {
     expect(after).toHaveLength(1);
     expect(after[0]).toMatchObject({ newTarget: true });
     expect(after[0]!.dirX).toBeCloseTo(-1, 5);
+  });
+
+  it("alone, it kills a full-health Screamer before it screams, at 4, 7 and 9.5 m, idle or at any point of its rhythm (real zombies, open ground)", () => {
+    for (const d of [4, 7, 9.5]) {
+      for (const phase of [-1, 0, 1, 2, 3]) {
+        const r = setup({ waves: noop, boss: noop });
+        r.world.debug.godMode = true;
+        Object.assign(r.p0, { x: r.cx + 2, y: r.cy + 1.5 }); // near enough to warn about, out of the line of fire
+        if (phase >= 0) {
+          r.zombie("walker", 5, 180); // busy with this one
+          for (let i = 0; i < 40 && r.shots.length < 2; i++) r.run(1);
+          expect(r.shots.length).toBe(2);
+          r.run(phase);
+        } else r.run(20);
+        const id = spawnZombie(r.world, "screamer", r.cx + d, r.cy);
+        expect(r.world.zombies.hp[id]).toBe(40);
+        r.run(60);
+        const types = r.events.filter((e) => "zombieId" in e && e.zombieId === id).map((e) => e.type);
+        expect(types, `${d} m, phase ${phase}`).toContain("screamer.warned");
+        expect(types, `${d} m, phase ${phase}`).toContain("zombie.killed");
+        expect(types, `${d} m, phase ${phase}`).not.toContain("screamer.screamed");
+      }
+    }
   });
 
   it("only what it can hit counts: a warning Screamer behind a barricade or out of range is passed over", () => {
@@ -402,6 +425,35 @@ describe("Smart turret: staying on a target (Story 14.6)", () => {
     expect(pick(s)).toBe(first);
     home.set(second, [s.cx, s.cy + 6 - S.stickM - 0.01]);
     expect(pick(s)).toBe(second);
+  });
+
+  it("a new zombie in the current target's slot gets no stickiness (review L3)", () => {
+    const r = setup();
+    const a = r.zombie("walker", 6, 0);
+    expect(pick(r)).toBe(a);
+    const b = r.zombie("walker", 5.8, 90);
+    expect(pick(r)).toBe(a); // the control: the same zombie at 6 m counts as 5.5 m
+    r.world.zombies.generation[a] = ((r.world.zombies.generation[a] as number) + 1) & 255;
+    expect(pick(r)).toBe(b);
+  });
+
+  it("exact ties in both orders of the grid (it lists the west first): the lower slot, but the current target before a lower slot (review L4)", () => {
+    for (const lowerAt of [0, 180]) {
+      const r = setup();
+      const low = r.zombie("walker", 4, lowerAt);
+      const high = r.zombie("walker", 4, 180 - lowerAt);
+      expect(low).toBeLessThan(high);
+      expect(pick(r), `lower slot at ${lowerAt}°`).toBe(low);
+
+      const s = setup();
+      const far = s.zombie("walker", 9, lowerAt); // the lower slot, for later
+      const current = s.zombie("walker", 6, 180 - lowerAt);
+      expect(far).toBeLessThan(current);
+      expect(pick(s)).toBe(current);
+      const x = s.cx + (lowerAt === 0 ? 1 : -1) * (6 - S.stickM);
+      home.set(far, [x, s.cy]); // exactly as near as the current target counts
+      expect(pick(s), `current target, lower slot at ${lowerAt}°`).toBe(current);
+    }
   });
 
   it("an exact tie goes to the lower slot, then stays", () => {
