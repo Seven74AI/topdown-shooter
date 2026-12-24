@@ -315,8 +315,8 @@ development_status:
 
   # Epic 15: The cast (designer 2026-12-24, N1-N8 "Ok and ok"); starts after 14.1-14.4 are on master
   epic-15: in-progress
-  15-1-the-cast: review  # builder on story-15-1; card picked: CD-A, MV-B
-  15-2-sleeper: ready-for-dev  # gated: 15.1 on master first
+  15-1-the-cast: done
+  15-2-sleeper: in-progress  # builder on story-15-2
   15-3-looter: ready-for-dev  # gated on the story before it; numbers approved
   15-4-stalker: ready-for-dev  # gated on the story before it; numbers approved
   15-5-firefighter: ready-for-dev  # gated on the story before it; numbers approved

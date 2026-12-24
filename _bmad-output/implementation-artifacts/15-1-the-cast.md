@@ -1,6 +1,6 @@
 # Story 15.1: The cast
 
-Status: review
+Status: done
 
 **Gate open (2026-12-24):** Epic 14 is on master (merge `15a68bcd`, PR #86, CI green). Written against `72cbdfc6`; checked again on master `52e1749e`: protocol is 8 (use **9**), save version 5 (use **6**), `RunState` 61 of 63 fields, 8 types, records of 8 bytes, the mix as described. Between the two, `zombieAi.ts`, `screamer.ts`, `shield.ts`, `hordeEncoder.ts`, `restore.ts` and `migrations.ts` changed: re-read them first and correct this story where they moved. Player count scale is now 0.35 / 0.6 / 0.8 / 1.
 
@@ -300,3 +300,7 @@ Left as it is, as the reviewer said: teammates' names hidden behind the card at 
 
 - 2026-12-24: built (T0 to T6), status review.
 - 2026-12-24: review findings fixed (all but 4 and one comment, left for 15.2).
+
+### Re-review, round 1 (2026-12-24): clean
+
+Fix commits `d4dbdffc`, `4c0f2e21`, `bb5416ff`; no high or medium. Merged as PR #87 (`ef15b950`). Two optional lows go to 15.2 (task T0): `castCue.ts` slide-out check `>` to `>=` (a blocker in the very frame of the tap brings the card back for 0.3 s), and a source check that `GameScene` passes the real model to `cardBlocked`. Not verified: a real phone.

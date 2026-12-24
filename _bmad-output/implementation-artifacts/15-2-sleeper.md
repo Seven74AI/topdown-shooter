@@ -1,8 +1,8 @@
 # Story 15.2: Sleeper
 
-Status: ready-for-dev
+Status: in-progress
 
-**Gate: 15.1 The cast is on master** (it brings the wider horde record, the cast, the card). Written 2026-12-24 against `claude/inspiring-noether-nfiqm1` @ `60de7cab`. First task: re-read every file named here on master and correct this story where it moved.
+**Gate open (2026-12-24):** 15.1 is on master (`ef15b950`). This story was written against Epic 14 before that: re-read every file it names first and correct it where the code moved.
 
 ## Story
 
@@ -42,6 +42,12 @@ From `epics.md` › Story 15.2; all numbers approved 2026-12-24.
 A Runner covers 4 m/s and a survivor 4.5 m/s: in the 1 s it takes to stand, a player who reacts is out of reach.
 
 ## Tasks
+
+### T0 Left over from 15.1 (own small commit)
+
+- `scenes/castCue.ts › CastCue.update`: `this.ageMs > CARD_IN_MS + CARD_HOLD_MS` becomes `>=`; test with a blocker starting in the same frame as the tap.
+- A source check that `GameScene` passes the real model to `cardBlocked` (as the HudScene one in `NewZombieCard.test.ts`).
+- The card's picture after a resume: see the note 15.1's builder left in this file.
 
 ### T1 Bodies: new `packages/shared/src/bodies/` (state, placement)
 
