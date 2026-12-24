@@ -44,6 +44,8 @@ describe("Story 10.13: the feedback catalog", () => {
       ["atlas_buildings_wood", "building_wall_woodin0", "buildings/wall_wood"],
       ["atlas_buildings", "building_beartrap_open", "buildings/beartrap"],
       ["atlas_downtown", "prop_policefront_2b", "streets/policefront"],
+      ["roof_life", "fan_blades_1", "streets/roof_fans"],
+      ["roof_life", "puff_2", "streets/roof_smoke"],
       ["event_atlas", "event_crate_a", "events/supply_drop"],
       ["event_atlas", "event_npc_sv2_stand", "survivors/rescue"],
       ["fx_gunfire", "fx_gunfire_mz_rifle_1", "effects/gunfire_mz"],

@@ -176,6 +176,7 @@ export function place(group: string, name: string): Place | null {
     return { section: "streets", slug: m[2] as string, title: titles[m[2] as string] ?? humanize(m[2] as string) };
   }
   if (group === "city_materials_src") return /^roof_/.test(name) ? { section: "streets", slug: slugOf(name), title: `Roof: ${humanize(name.replace(/^roof_(nw_|se_|sw_)?/, "")).toLowerCase()}` } : { section: "streets", slug: `ground_${slugOf(name)}`, title: `Ground: ${humanize(name).toLowerCase()}` };
+  if (group === "roof_life") return /^fan_/.test(name) ? { section: "streets", slug: "roof_fans", title: "Rooftops: turning fans" } : { section: "streets", slug: "roof_smoke", title: "Rooftops: chimney smoke and vent steam" }; // Story 9.24
   if (group === "atlas_heli") return { section: "streets", slug: "helicopter", title: "Rescue helicopter" };
   if (group === "atlas_lootbag" || group === "fx_glint") return { section: "streets", slug: "loot_bags", title: "Loot bags" };
   // --- events

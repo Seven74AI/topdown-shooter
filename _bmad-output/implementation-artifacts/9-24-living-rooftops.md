@@ -162,6 +162,7 @@ Claude (builder session story-9-24). Baseline commit: `ea39f51`.
 - New: `apps/client/src/render/city/{roofLayout,roofLife,roofLifeArt,roofStackArt,RoofLifeView}.ts`, `roofLife.test.ts`,
   `RoofLifeView.test.ts`, `docs/art/9-24/*`
 - Changed: `apps/client/src/render/city/{CityView,downtownTake,takeLook}.ts`, `apps/client/src/scenes/GameScene.ts`,
-  `apps/client/src/gallery/collect.ts`, `packages/shared/src/config/balance/controls.json`,
+  `apps/client/src/gallery/collect.ts`, `apps/client/src/feedback/catalog.ts` and its test (two cards on the assets feedback
+  page, found by CI), `packages/shared/src/config/balance/controls.json`,
   `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/zombies/carCorner.test.ts` (digest),
   `tools/perf/fxCompare.cjs` (the `roofs` scene), `docs/perf/epic-9-fx.md`
