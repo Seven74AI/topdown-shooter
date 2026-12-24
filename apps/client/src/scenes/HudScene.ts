@@ -32,7 +32,7 @@ import {
   UNDO_CHIP_CSS_PX,
 } from "../ui/sizes";
 import { layoutUndoChip } from "./undoChip";
-import { ACTION_IDS, actionLabel, layoutActionBar, newActionBarLayout, type ActionRect } from "./actionBar";
+import { ACTION_FACE, ACTION_IDS, actionLabel, layoutActionBar, newActionBarLayout, type ActionRect } from "./actionBar";
 import { LongPress, longPressArmed, readyYields } from "../input/longPress";
 import { unlockAudio } from "../audio/placeholderSfx";
 import { TAP_SLOP_CSS_PX, TapDetector } from "../input/tapDetector";
@@ -146,7 +146,7 @@ const LOOT_H1_PX = 14;
 /** The loot plate's room after its text (the page's 34 px = the 22 + 6 icon spot + 6). */
 const LOOT_TEXT_PAD_CSS_PX = 6;
 /** Story 9.7b (B1): the action buttons' Oswald labels / amounts, the info plate's two line sizes, its pads and glass. */
-const ACTION_LABEL_H1_PX = 14;
+const ACTION_LABEL_H1_PX = ACTION_FACE.textPx;
 const INFO_LINE1_PX = 15;
 const INFO_LINE2_PX = 14;
 const INFO_PAD_X = 11;
@@ -1578,9 +1578,9 @@ export class HudScene extends Phaser.Scene {
       const f = r.h / (ACTION_BAR.hCss * k);
       const close = ACTION_IDS[i] === "close";
       (this.actPlates[i] as PlateView).place(r.x, r.y, r.w, r.h, k).setVisible(shown);
-      const icon = ICON_BOX_CSS_PX * k * f * (close ? 1 : 0.95);
-      (this.actIcons[i] as Phaser.GameObjects.Image).setPosition(r.x + r.w / 2, r.y + (close ? r.h / 2 : 15 * k * f)).setDisplaySize(icon, icon).setVisible(shown);
-      (this.actBands[i] as Phaser.GameObjects.Image).setPosition(r.x + 10 * k, r.y + r.h - 4 * k * f).setDisplaySize(Math.max(0, r.w - 20 * k), 2.5 * k).setVisible(shown && !close);
+      const icon = (close ? ICON_BOX_CSS_PX : ACTION_FACE.iconBox) * k * f;
+      (this.actIcons[i] as Phaser.GameObjects.Image).setPosition(r.x + r.w / 2, r.y + (close ? r.h / 2 : ACTION_FACE.iconY * k * f)).setDisplaySize(icon, icon).setVisible(shown);
+      (this.actBands[i] as Phaser.GameObjects.Image).setPosition(r.x + 10 * k, r.y + r.h - ACTION_FACE.bandUp * k * f).setDisplaySize(Math.max(0, r.w - 20 * k), ACTION_FACE.bandH * k).setVisible(shown && !close);
       (this.actTexts[i] as Phaser.GameObjects.Text).setVisible(shown && !close);
       (this.actSubs[i] as Phaser.GameObjects.Text).setVisible(shown && !close);
       this.shownActSrc[i] = ""; // re-place the labels at the new size
@@ -1685,11 +1685,11 @@ export class HudScene extends Phaser.Scene {
           text.setText(head.toUpperCase()).setScale(1);
           // review L1: never under the 14 px base (≥ 14 px text). The widest labels, "UPGRADE…" (69 px) and "TAKE BACK"
           // (68.5 px) in Oswald 14 px 600, fit the 78 px plate; a wider one would run past it (re-review L1-a: was "Upgrading…", 84 px)
-          text.setPosition(r.x + r.w / 2, r.y + (tail ? 32 : 38) * k * f);
+          text.setPosition(r.x + r.w / 2, r.y + (tail ? ACTION_FACE.labelY : ACTION_FACE.labelAloneY) * k * f);
           (this.actSubs[i] as Phaser.GameObjects.Text)
             .setText(tail)
             .setColor(tail.includes("$") ? H1.amber : H1.label)
-            .setPosition(r.x + r.w / 2, r.y + 47 * k * f);
+            .setPosition(r.x + r.w / 2, r.y + ACTION_FACE.amountY * k * f);
         }
       }
       const valid = id === "move" ? m.moveValid : id === "upgrade" ? m.upgradeReason === "" : id === "repair" ? m.repairReason === "" : id === "sell" ? m.sellReason === "" : true;

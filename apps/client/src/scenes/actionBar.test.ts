@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTION_BAR, ACTION_INFO_CSS_PX, MENU_BUTTON_CSS_PX, MENU_BUTTON_INSET_CSS_PX } from "../ui/sizes";
-import { ACTION_IDS, actionLabel, layoutActionBar, newActionBarLayout } from "./actionBar";
+import { ACTION_FACE, ACTION_IDS, actionLabel, layoutActionBar, newActionBarLayout } from "./actionBar";
 
 /** Story 5.21 (AC 1, 5; designer Q4): 78 × 56 at centre bottom 112, right-aligned at 16; checked at the small-phone sizes. */
 const SIZES = [
@@ -90,5 +90,20 @@ describe("actionLabel (Story 5.21, D4)", () => {
     expect(actionLabel("Sell +$20")).toBe("Sell\n+$20");
     expect(actionLabel("Upgrade…")).toBe("Upgrade…");
     expect(actionLabel("Repair full HP")).toBe("Repair full HP");
+  });
+});
+
+describe("the face of a button (Story 14.6: the amount was drawn over the band)", () => {
+  it("icon, label, amount and band lie under each other in 56 px, none on another; text stays 14 px", () => {
+    const F = ACTION_FACE;
+    const cap = 0.42 * F.textPx; // half the height of Oswald's capitals and digits; the $ reaches 1 px further, up and down
+    const icon = 0.36 * F.iconBox; // half the drawing in its box
+    expect(F.textPx).toBe(14);
+    expect(F.iconY - icon).toBeGreaterThanOrEqual(3);
+    expect(F.labelY - cap - (F.iconY + icon)).toBeGreaterThanOrEqual(1);
+    expect(F.amountY - cap - 1 - (F.labelY + cap)).toBeGreaterThanOrEqual(1);
+    expect(ACTION_BAR.hCss - F.bandUp - (F.amountY + cap + 1)).toBeGreaterThanOrEqual(1);
+    expect(F.labelAloneY - cap - (F.iconY + icon)).toBeGreaterThanOrEqual(1);
+    expect(F.bandUp).toBeGreaterThan(F.bandH);
   });
 });

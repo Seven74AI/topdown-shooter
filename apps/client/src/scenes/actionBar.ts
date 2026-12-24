@@ -10,6 +10,23 @@ import { ACTION_BAR, ACTION_INFO_CENTRE_CLEAR_CSS_PX, ACTION_INFO_CSS_PX, ACTION
 export const ACTION_IDS = ["move", "upgrade", "repair", "sell", "close"] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
 
+/**
+ * What lies on a button, top to bottom (CSS px from its top edge; the band from its bottom): icon, label, amount, coloured band.
+ * The amount ends above the band and nothing touches (Story 14.6: it was drawn over the band before).
+ */
+export const ACTION_FACE = {
+  iconY: 12.5,
+  /** The icon's box; the drawing in it is about 0.7 of that. ✕ stands alone, in the middle, at its full size. */
+  iconBox: 22,
+  /** The label's middle with an amount under it, and alone. */
+  labelY: 29,
+  labelAloneY: 36,
+  amountY: 43.5,
+  textPx: 14,
+  bandUp: 4,
+  bandH: 2.5,
+} as const;
+
 export interface ActionRect {
   x: number;
   y: number;
