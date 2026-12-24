@@ -7,6 +7,7 @@ import { SlicedBake } from "./slicedBake";
 import { CULL_MARGIN_PX } from "./drawCity";
 import { lampOutAt } from "./lampFlicker";
 import { RainView } from "./RainView";
+import { RoofLifeView } from "./RoofLifeView";
 import { fxSettings, glowK } from "../fx/fxQuality";
 
 /**
@@ -132,6 +133,8 @@ export class CityView {
   readonly fireView: FireView;
   /** Story 9.20: the weather (rain, hits, wet street, CO3 ash) at street level (`RainView.RAIN_DEPTH`, B1). */
   readonly rainView: RainView;
+  /** Story 9.24: the moving parts of the roofs (fans, steam, chimney smoke), on the approved city look only (else null). */
+  readonly roofLife: RoofLifeView | null;
   /** Top, bottom, left, right edge bands. */
   private readonly vignette: Phaser.GameObjects.Image[] = [];
   private shownKey = -1;
@@ -171,6 +174,8 @@ export class CityView {
     private readonly lowFx = false,
     /** Story 6.2: the run seed (the server's online), the lamp flicker's key: every phone agrees. */
     private readonly runSeed: () => number = () => 0,
+    /** Story 9.24: `controls.json › fx`, the caps of the living rooftops. */
+    roofCaps: { readonly maxRoofFans: number; readonly maxRoofPuffs: number } = { maxRoofFans: 0, maxRoofPuffs: 0 },
   ) {
     this.dressing = dressingOf(map);
     this.atlas = ensureAtlases(scene, true); // Story 9.14 (B26): the run start, where the photoreal image may replace the code atlas
@@ -233,6 +238,7 @@ export class CityView {
     this.policeLines = new PoliceLineView(scene);
     this.fireView = new FireView(scene, FIRE_LIGHTS, this.lowFx);
     this.rainView = new RainView(scene, this.lowFx);
+    this.roofLife = this.materials && look ? new RoofLifeView(scene, look, roofCaps, this.lowFx) : null;
     for (let i = 0; i < 4; i++) {
       // the band's dark edge is its frame's top: rotate it to face each screen edge
       this.vignette.push(scene.add.image(0, 0, ATLAS_FX, FX_VIGNETTE).setDepth(VIGNETTE_DEPTH).setRotation([0, Math.PI, -Math.PI / 2, Math.PI / 2][i] as number));
@@ -451,6 +457,7 @@ export class CityView {
       (this.barrierBlink[i] as Phaser.GameObjects.Image).setDepth(y >= 0 ? standDepth(y) + BLINK_OVER_STAND : DYN_LIGHT_DEPTH);
     }
     this.policeLines.show(policePieces(cs, this.policeScratch));
+    this.roofLife?.setStage(stage, this.powerOut); // Story 9.24: with the light, before a caved corner's hole lands
     // Story 4.12: the particle fires follow the bake's fires; flames on the car follow its facing.
     // Story 9.17 (B3): and its box (FI-R lays its flames on the car's own cabin, engine, tyres and fuel pool).
     this.fireView.setFires(cs.fires, (f, out) => {
@@ -556,6 +563,7 @@ export class CityView {
     const ash = this.stage >= 5 && this.collapseStyle === STYLE_ASH;
     const level = ash ? 0 : nightAt(this.stage).rain * (this.stage >= 5 && this.collapseStyle === STYLE_FLOOD ? FLOOD_RAIN_K : 1);
     this.rainView.update(world, ash, level, world.balance.decay.collapse.maxAshFlakes, t, viewX, viewY, viewW, viewH);
+    this.roofLife?.update(this.runSeed(), viewX, viewY, viewW, viewH, dtS); // Story 9.24
     const band = Math.min(viewW, viewH) * VIGNETTE_BAND;
     const [top, bottom, left, right] = this.vignette as [Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image];
     top.setPosition(viewX + viewW / 2, viewY + band / 2).setDisplaySize(viewW, band);
@@ -606,5 +614,6 @@ export class CityView {
     resetTakeCache(); // Story 9.2 review M2: the take's patterns and last canvas go with the view
     for (const img of [this.flickerPool, this.flickerCore, ...this.lampDark, ...this.busBlink, ...this.barrierBlink, ...this.vignette, ...this.shopFlicker.map((s) => s.img)]) img.destroy();
     this.rainView.destroy();
+    this.roofLife?.destroy();
   }
 }
