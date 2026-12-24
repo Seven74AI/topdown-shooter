@@ -438,3 +438,7 @@ Fog shows 7 m, the Screamer starts its warning at 10 m. Designer: "B" = keep 10 
 ## Turrets and Downtown objectives (2026-12-24)
 
 Basic Auto-turret: "yes redraw the basic turret too, I'll pick" = looks to be proposed (Story 14.6), nothing picked yet. Side objectives on the Downtown map: "A" = the 4 m ring may overlap sidewalks and parked cars, so that nearly every run gets an objective; the prop itself still never blocks a street.
+
+## Turrets, Story 14.6 (2026-12-24)
+
+Designer: "BTA BTB. Camera and tv dish. Should not sit a the center so it does not overlap the gun too much". Basic turret: **BT-A drum lid and BT-B patrol car**, one of the two at random per placed turret (as with the zombies). Smart upgrade: **ST-A camera and ST-B TV dish**, one of the two at random; the turret keeps its basic look when upgraded. The smart part moves off the centre (side or back of the head, or a corner of the base) so the gun stays visible. "At random" is the main session's reading of two codes, told to the designer.
