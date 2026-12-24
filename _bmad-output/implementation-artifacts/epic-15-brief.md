@@ -33,3 +33,7 @@ Written 2026-12-24 against `claude/inspiring-noether-nfiqm1` @ `f5cf4530` (Epic 
 | Chained | 1 pair | 2 pairs | 1 pair (2 of the 6) | $10 each |
 
 At 4 players 3 % is 8 to 10 in waves 7 to 9; alone it is 2 to 4.
+
+## Design questions during the build (designer 2026-12-24)
+
+"Take your reco everytime, when epic is done make me review your choice. So you can continue until epic is done without me." Builders and reviewers send open design questions to the main session (`@parent`) with options and a recommendation; the main session decides and logs it in `docs/ideas/new-zombies/epic-15-choices.md`. Anything new on screen comes with a still. The designer reviews the whole list when 15.8 is merged.
