@@ -555,7 +555,8 @@ export const CUES: Readonly<Record<string, Cue>> = {
   // review N2: × 1.6 on top of the normalization, exactly as the R1 page plays its walker horde (docs/audio/proposals/src/r1.ts
   // `walkerGain`), which the designer picked by ear: many quiet groans layered, each a little louder than a lone cue
   zombie_walker_groan: { type: "walker", clips: ["z_walker_a", "z_walker_b"], gain: 0.3062 * 1.6, holdS: hold(1.6), play: (c, o, t) => { const r = rnd(); clip(c, o, r < 0.5 ? "z_walker_a" : "z_walker_b", t, opts().rate_(0.8 + rnd() * 0.4).offset_(rnd() * 0.15).lp_(2600)); } },
-  zombie_crawler: { type: "crawler", clips: ["z_crawler", "z_rasp"], gain: 0.4522, holdS: hold(1.3), play: (c, o, t) => { clip(c, o, "z_crawler", t, opts().rate_(jit(0.04)).lp_(3500).gain_(0.9)); clip(c, o, "z_rasp", t + 0.15, opts().rate_(0.9 * jit(0.04)).lp_(2600).gain_(0.8).dur_(1.1).fade_(0.2)); } },
+  /** Only its drag on the ground: no zombie breathes (designer 2026-12-24: "Remove it too"). */
+  zombie_crawler: { type: "crawler", clips: ["z_crawler"], gain: 0.4522, holdS: hold(1.3), play: (c, o, t) => void clip(c, o, "z_crawler", t, opts().rate_(jit(0.04)).lp_(3500).gain_(0.9)) },
   zombie_runner_shriek: { type: "runner", clips: ["z_runner_a", "z_runner_b"], gain: 1.0702, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, rnd() < 0.5 ? "z_runner_a" : "z_runner_b", t, opts().rate_(jit(0.05))) },
   zombie_spitter_gurgle: { type: "spitter", clips: ["z_spitter"], gain: 0.8383, holdS: hold(0.62), play: (c, o, t) => void clip(c, o, "z_spitter", t, opts().rate_(jit(0.04)).dur_(0.62).fade_(0.08)) },
   zombie_spitter_spit: { type: "spitter", clips: ["z_spit"], gain: 0.8383, holdS: hold(0.5), play: (c, o, t) => void clip(c, o, "z_spit", t, opts().rate_(jit(0.05)).gain_(0.45)) },

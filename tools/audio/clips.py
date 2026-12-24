@@ -64,7 +64,6 @@ CLIPS = {
     "z_runner_a": ("runner", 0, "sfx", 0.8, 64),
     "z_runner_b": ("runner", 1, "sfx", 0.8, 64),
     "z_crawler": ("crawler2", 0, "sfx", 1.3, 64),
-    "z_rasp": ("rasp2", 0, "sfx", 1.3, 64),
     "z_spitter": ("spitter", 0, "sfx", 0.9, 64),
     "z_spit": ("spit", 0, "sfx", 0.5, 64),
     "z_bloater_swell": ("bloater_swell", 0, "sfx", 1.1, 64),

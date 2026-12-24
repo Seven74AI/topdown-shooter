@@ -311,6 +311,14 @@ describe("recorded cues", () => {
 });
 
 describe("Epic 14: the picked cues", () => {
+  it("the Crawler only drags itself along: no breath (designer: \"Remove it too\")", async () => {
+    const f = fakeContext();
+    await loadAll();
+    playRecorded(f.ctx, bus, "zombie_crawler");
+    expect(sourcesOf(f.nodes, 0).map((n) => n.buffer?.id)).toEqual(["z_crawler"]);
+    expect(CLIP_URLS.has("z_rasp")).toBe(false);
+  });
+
   it("the scream, the shield and the shove in the sound of the zombie's look", async () => {
     const f = fakeContext();
     await loadAll();

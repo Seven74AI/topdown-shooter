@@ -399,16 +399,6 @@
   "kbps": 64,
   "bytes": 10910
  },
- "z_rasp": {
-  "freesoundId": 276577,
-  "name": "Dragons Dying Breath",
-  "author": "MickBoere",
-  "license": "CC0 1.0",
-  "url": "https://freesound.org/people/MickBoere/sounds/276577/",
-  "seconds": 1.3,
-  "kbps": 64,
-  "bytes": 10910
- },
  "z_spitter": {
   "freesoundId": 476437,
   "name": "ThroatCutGurgle.mp3",

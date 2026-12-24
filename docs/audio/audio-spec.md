@@ -47,7 +47,7 @@ walkers and crawlers (silent before 9.10) stay silent without their recordings.
   once per round), Machete / Fire Axe swing or hit (a hit plays the hit alone), Chainsaw rev loop + start on taking it out,
   Flamethrower and Gas torch loops (distinct), grenade / molotov throws (the molotov's swoosh after the lighter flick), the
   molotov smash where it lands, the grenade blast.
-- **Zombies:** walker and crawler groans (each now and then), Runner shriek, Spitter gurgle (windup) + spit, Bloater swelling
+- **Zombies:** walker groans and the crawler's drag (each now and then), Runner shriek, Spitter gurgle (windup) + spit, Bloater swelling
   and blast, Brute roar on spawn, Brute wind-up growl (balance `windupS`) and its hit as it leaves the windup.
 - **Behemoth:** arrival (balance `warningS`), slam / charge / throw telegraphs filling the telegraph (the event's ticks), their
   impacts on their events, the enrage roar.
@@ -129,6 +129,7 @@ page's levels. Hooks: `audio/epic14Sounds.ts` (one call per event, the same even
 | Smart turret chose a new target | `turret_smart_target` | a motor tick | by distance | 2 |
 | Side objective finished | `objective_done_generator` / `_truck` / `_radio` | the prop's own ending | by distance | 1 each |
 
+- **No zombie breathes:** the Crawler lost its rasping breath too ("Remove it too"); its drag on the ground stays, at the same level.
 - **No sound before the scream:** no breath in at the warning, and the Screamer no longer groans like a Walker as it walks. Its claw and
   its fall still borrow the Walker's sounds, the Riot zombie's fall the Brute's (no pick asked).
 - A sound more than 1 s late (a tab that slept) is skipped. The scream, shield and shove stop at the scene's end and when the page hides.
@@ -184,7 +185,7 @@ The clips are MP3 mono 44.1 kHz (one format Safari decodes), hashed static asset
 (`tools/checks/audioClips.test.ts`). Built offline by `tools/audio/clips.py` from the Freesound HQ previews, cut exactly as on the R1
 proposal page (`docs/audio/proposals/`).
 
-Clips: 120 files, 2575 KB of 3072 (Story 9.8: 8 files, 943 KB; Story 9.10: 65 files, 702 KB; Story 9.10b: 16 files, 108 KB; Story 9.9 music: 8 files, 312 KB; Epic 14: 23 files, 509 KB).
+Clips: 119 files, 2564 KB of 3072 (Story 9.8: 8 files, 943 KB; Story 9.10: 64 files, 691 KB; Story 9.10b: 16 files, 108 KB; Story 9.9 music: 8 files, 312 KB; Epic 14: 23 files, 509 KB).
 
 ## Recordings (credits)
 
@@ -233,7 +234,6 @@ Source: Freesound (freesound.org).
 | `z_runner_a` | Runner shriek (RA) | SFX | [435651](https://freesound.org/people/Wakerone/sounds/435651/) Zombie Demon Scream | Wakerone | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
 | `z_runner_b` | Runner shriek (RB) | SFX | [179345](https://freesound.org/people/lolamadeus/sounds/179345/) Monster Zombie Scream.wav | lolamadeus | CC0 1.0 | 0.8 s, 64 kbps, 7 KB |
 | `z_crawler` | Crawler drag (RC) | SFX | [535762](https://freesound.org/people/PostProdDog/sounds/535762/) Repositioning a Body on Gritty Concrete | PostProdDog | CC0 1.0 | 1.3 s, 64 kbps, 11 KB |
-| `z_rasp` | Crawler breath (RC) | SFX | [276577](https://freesound.org/people/MickBoere/sounds/276577/) Dragons Dying Breath | MickBoere | CC0 1.0 | 1.3 s, 64 kbps, 11 KB |
 | `z_spitter` | Spitter windup gurgle (RA) | SFX | [476437](https://freesound.org/people/shelbyshark/sounds/476437/) ThroatCutGurgle.mp3 | shelbyshark | CC0 1.0 | 0.9 s, 64 kbps, 8 KB |
 | `z_spit` | Spitter spit | SFX | [452171](https://freesound.org/people/bananplyte/sounds/452171/) Spit 3 - The Ridge - Spanker | bananplyte | CC0 1.0 | 0.39 s, 64 kbps, 4 KB |
 | `z_bloater_swell` | Bloater swelling (RA) | SFX | [720820](https://freesound.org/people/R1nkata/sounds/720820/) Stomach Gurgle 9 | R1nkata | CC0 1.0 | 1.1 s, 64 kbps, 9 KB |
