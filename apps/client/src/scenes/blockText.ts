@@ -1,4 +1,4 @@
-import { isRubble, type BlockReason, type BuildingLossCause, type CoverKind, type MapBox, type PlaceError, type World } from "@topdown/shared";
+import { isRubble, objectiveKind, type ObjectiveKind, type BlockReason, type BuildingLossCause, type CoverKind, type MapBox, type PlaceError, type World } from "@topdown/shared";
 import { pickRefusalText } from "./buildBar";
 
 /**
@@ -25,6 +25,9 @@ export const COVER_WORDS: Readonly<Record<CoverKind, string>> = Object.freeze({
   barrier: "the police barrier",
   sandbags: "the sandbags",
 });
+
+/** Story 14.5 (J6): what the side objective is called in the ghost's reason line. */
+export const OBJECTIVE_WORDS: Readonly<Record<ObjectiveKind, string>> = Object.freeze({ generator: "the generator", truck: "the ammo truck", radio: "the radio" });
 
 const WALL = "a wall";
 /**
@@ -58,6 +61,8 @@ export function blockText(world: Readonly<World>, reason: Readonly<BlockReason>,
       return `Too close to a zombie spawn (${metres(world.balance.buildings.spawnClearM)} m)`;
     case "solid":
       return `Blocked by ${solidWord(world.obstacles.solids[reason.index])}`;
+    case "objective": // Story 14.5 (J6)
+      return `Too close to ${OBJECTIVE_WORDS[objectiveKind(world.objective) ?? "generator"]} (${metres(world.balance.objectives.buildClearM)} m)`;
     case "building":
       return "Overlaps a building";
     case "me":

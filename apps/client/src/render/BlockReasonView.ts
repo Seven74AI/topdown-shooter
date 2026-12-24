@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { buildingById, maxZombieRadius, type MapSpawn, type World } from "@topdown/shared";
+import { buildingById, maxZombieRadius, objectiveLook, type MapSpawn, type World } from "@topdown/shared";
 import type { Placement } from "../scenes/placement";
 import { dashedCircle, zombieAlive } from "./dashes";
 
@@ -131,6 +131,12 @@ export class BlockReasonView {
       case "solid": {
         const b = world.obstacles.solids[r.index];
         if (b) g.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
+        break;
+      }
+      case "objective": {
+        const look = objectiveLook(world); // Story 14.5 (J6): the prop
+        const o = world.objective;
+        if (look) g.strokeRect(o.x + look.body[0], o.y + look.body[1], look.body[2] - look.body[0], look.body[3] - look.body[1]);
         break;
       }
       case "building": {

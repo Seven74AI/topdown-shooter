@@ -10,6 +10,7 @@ import { consumableUsable, consumableVisible, createConsumablePending, tapConsum
 import {
   NEUTRAL_INPUT,
   parseDevEvents,
+  parseDevObjective,
   buildingAtPoint,
   type MoveRequest,
   consumableStats,
@@ -199,6 +200,8 @@ import type { NetSession } from "../net/session";
 import type { HudSceneData } from "./HudScene";
 import { TWIST_BANNER_MS, TWIST_TITLE, TwistCue, bannerShowing, twistRule } from "./twistCue";
 import { BountyMarkView } from "../render/BountyMarkView";
+import { ObjectivePlaceholderView } from "../render/ObjectivePlaceholderView";
+import { ObjectiveCue } from "./objectiveCue";
 import { BANNER_SHOW_MS, DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
 import type { BootSceneData } from "./BootScene";
 import { parseBossWaves, urlOptions } from "../debug/urlOptions";
@@ -772,6 +775,9 @@ export class GameScene extends Phaser.Scene {
   /** Story 14.1: the wave twist's words and the marked Brute. */
   private readonly twistCue = new TwistCue();
   private bountyMark: BountyMarkView | null = null;
+  /** Story 14.5: the side objective: plain boxes until its art lands, and its status line. */
+  private objectiveView: ObjectivePlaceholderView | null = null;
+  private readonly objectiveCue = new ObjectiveCue();
   private newZombieFx: NewZombieFxView | null = null;
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
@@ -844,6 +850,7 @@ export class GameScene extends Phaser.Scene {
     if (!session) {
       world.debug.bossWaves = parseBossWaves(opts.bossWaves);
       world.debug.bossHpScale = opts.bossHpScale ?? 1;
+      world.debug.objective = parseDevObjective(opts.objective); // Story 14.5 dev (?objective=truck:1@4)
       world.debug.events = parseDevEvents(opts.events); // Story 6.8 dev (?events=car_alarm@1; dev builds, solo)
     }
     this.gameOver = false;
@@ -1031,6 +1038,8 @@ export class GameScene extends Phaser.Scene {
     this.bloaterView = new BloaterView(this, this.bloaterFx, this.zombieView, blEx?.blastRadiusM ?? 2.5, balance.controls.fx.maxFuseRings, balance.controls.fx.maxGasFull);
     this.twistCue.reset();
     this.bountyMark = new BountyMarkView(this, ABOVE_DARK.rush); // Story 14.1
+    this.objectiveView = new ObjectivePlaceholderView(this, ABOVE_DARK.pickup); // Story 14.5
+    this.objectiveCue.reset();
     // Stories 14.3 / 14.4: the Screamer's ring and wave, the sparks on a shield
     const newFx = new NewZombieFxView(this, balance.zombies.types.screamer?.scream?.radiusM, lowFx);
     this.newZombieFx = newFx;
@@ -1147,6 +1156,8 @@ export class GameScene extends Phaser.Scene {
       this.toasts.clear();
       this.bountyMark?.destroy();
       this.bountyMark = null;
+      this.objectiveView?.destroy();
+      this.objectiveView = null;
       this.newZombieFx?.destroy();
       this.newZombieFx = null;
       for (const c of this.chevrons) c.destroy();
@@ -2093,7 +2104,7 @@ export class GameScene extends Phaser.Scene {
     this.statusSecs = -1;
     // Story 8.2 (J4): a waiting late joiner reads as "out" in the mirror; its own line says why.
     const waitingLine = this.host instanceof NetSimHost ? this.host.waitingLine : "";
-    m.statusText = waitingLine !== "" ? waitingLine : me.status === "out" ? STATUS_OUT : this.revivingSomeone ? STATUS_REVIVING : this.twistCue.line;
+    m.statusText = waitingLine !== "" ? waitingLine : me.status === "out" ? STATUS_OUT : this.revivingSomeone ? STATUS_REVIVING : this.objectiveCue.update(world) || this.twistCue.line; // Story 14.5: the objective's line first
   }
 
   /** Story 2.9: teammates for the HUD (none once the team is wiped: Results are up). */
@@ -2667,6 +2678,7 @@ export class GameScene extends Phaser.Scene {
       const twist = this.twistCue.update(host.world, bannerShowing(this.hudModel, this.time.now, BANNER_SHOW_MS), this.time.now); // Story 14.1
       if (twist) this.showBanner(TWIST_TITLE[twist], "", TWIST_BANNER_MS, `WAVE ${this.twistCue.wave} TWIST`, twistRule(twist, host.world.balance));
       this.bountyMark?.update(host.world, host.alpha, this.fogAt);
+      this.objectiveView?.update(host.world); // Story 14.5
       this.updateDownedHud(host.world, player);
       this.updateTeammates(host.world);
       const m = this.hudModel;

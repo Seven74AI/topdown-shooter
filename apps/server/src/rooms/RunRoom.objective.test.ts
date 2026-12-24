@@ -1,0 +1,98 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { ColyseusTestServer } from "@colyseus/testing";
+import type { Room as SdkRoom } from "@colyseus/sdk";
+import { randomBytes } from "node:crypto";
+import { BYTES, C2S, DOWNTOWN_MAP, NET_EVENT_KIND, NET_PROTOCOL_VERSION, OBJECTIVE_KINDS, OBJECTIVE_STATE, RUN_ROOM_NAME, S2C, objectiveHoldTicks, startWave, ticksFor, type NetEvent, type RunStateView, type SimEventsFlushed } from "@topdown/shared";
+import { bootTestServer } from "../test/bootTestServer";
+import { RunRoom, serverBalance } from "./RunRoom";
+
+/** Story 14.5 through a real room with two clients: what they see of the Ammo truck, together, late and coming back. */
+let colyseus: ColyseusTestServer;
+beforeAll(async () => {
+  ({ colyseus } = await bootTestServer());
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await colyseus.cleanup();
+});
+afterAll(async () => {
+  await colyseus.shutdown();
+});
+
+type RunSdkRoom = SdkRoom<unknown, RunStateView>;
+const token = () => randomBytes(16).toString("hex");
+const options = (intent: "create" | "join", name: string, guestToken: string) => ({ intent, name, balanceVersion: serverBalance.version, mapVersion: DOWNTOWN_MAP.version, netProtocolVersion: NET_PROTOCOL_VERSION, guestToken });
+function eventsOf(client: RunSdkRoom): NetEvent[] {
+  const got: NetEvent[] = [];
+  for (const type of [S2C.RUN_JOINED, S2C.NET_PINGED, S2C.PLAYER_LEFT, S2C.SHOP_OFFERED, S2C.RUN_STARTED, S2C.PLAYER_REMOVED]) client.onMessage(type, () => {});
+  client.onMessage(S2C.SIM_EVENTS_FLUSHED, (m: SimEventsFlushed) => got.push(...m.events));
+  client.onMessage(BYTES.HORDE_FRAME, () => {});
+  return got;
+}
+const view = (c: RunSdkRoom) => {
+  const o = c.state.objective!;
+  return { kind: o.kind, look: o.look, state: o.state, stateTick: o.stateTick, x: o.x, y: o.y, solid: o.solid };
+};
+
+describe("Story 14.5 online", () => {
+  it("the draw stays secret; both clients see the truck, its progress and the reward; one who joins and one who comes back in the middle see the same", async () => {
+    vi.stubEnv("DEV_NO_WAVES", "1");
+    vi.stubEnv("DEV_OBJECTIVE", "truck:1@4");
+    const tokens = [token(), token()] as const;
+    const host = await colyseus.sdk.create<RunStateView>(RUN_ROOM_NAME, options("create", "Ana", tokens[0]));
+    const hostGot = eventsOf(host);
+    await host.waitForInitialState();
+    const room = colyseus.getRoomById<RunRoom>(host.roomId) as unknown as RunRoom;
+    const guest = await colyseus.sdk.joinById<RunStateView>(host.roomId, options("join", "Bo", tokens[1]));
+    const guestGot = eventsOf(guest);
+    await guest.waitForInitialState();
+    for (const c of [host, guest]) c.send(C2S.LOBBY_SET_READY, { ready: true });
+    await vi.waitFor(() => expect([...room.members.values()].every((m) => room.state.players.get(m.playerId)?.ready)).toBe(true));
+    host.send(C2S.RUN_START, {});
+    for (const c of [host, guest]) await vi.waitFor(() => expect(c.state.phase).toBe("build"));
+    const w = room.controller!.world;
+    w.debug.godMode = true;
+    await vi.waitFor(() => expect(w.objective.wave).toBe(4)); // drawn on the server…
+    expect(room.state.objective.kind).toBe(255); // …and not on the wire
+    w.special.count = 0;
+    w.waves.number = 3;
+    w.waves.paused = true;
+    startWave(w);
+    const o = w.objective;
+    for (const c of [host, guest]) await vi.waitFor(() => expect(c.state.objective?.state).toBe(OBJECTIVE_STATE.WAITING));
+    expect(view(guest)).toEqual(view(host));
+    expect(view(host)).toMatchObject({ kind: OBJECTIVE_KINDS.indexOf("truck"), look: 1, x: Math.round(o.x * 100), y: Math.round(o.y * 100), stateTick: o.stateTick });
+
+    const p = w.players.get("p0")!;
+    for (const q of w.players.values()) Object.assign(q, { x: 44, y: 10 });
+    p.x = o.x;
+    p.y = o.y + 3;
+    for (const c of [host, guest]) await vi.waitFor(() => expect(c.state.objective?.progress).toBeGreaterThan(5), { timeout: 4000 });
+    // Bo's phone takes the seat again and a third player joins, in the middle of the hold
+    const back = await colyseus.sdk.joinById<RunStateView>(host.roomId, options("join", "Bo", tokens[1]));
+    const backGot = eventsOf(back);
+    const third = await colyseus.sdk.joinById<RunStateView>(host.roomId, options("join", "Cy", token()));
+    eventsOf(third);
+    for (const c of [back, third]) {
+      await c.waitForInitialState();
+      await vi.waitFor(() => expect(c.state.objective?.solid).toBe(3)); // the police truck's crates are out
+      await vi.waitFor(() => expect(view(c)).toEqual(view(host)));
+      expect(c.state.objective?.openTick).toBe(o.openTick);
+    }
+    expect(backGot.filter((e) => e[0] === NET_EVENT_KIND.OBJECTIVE_CHANGED)).toHaveLength(0); // from the state alone
+    for (const q of w.players.values()) Object.assign(q, { x: 44, y: 10 }); // everyone out of the ring (the run's seed is random: the prop may stand by the spawn)
+    for (const c of [host, back, third]) await vi.waitFor(() => expect(c.state.objective?.state).toBe(OBJECTIVE_STATE.PAUSED));
+    const at = o.progress;
+    o.progress = objectiveHoldTicks(w) - 3;
+    expect(at).toBeGreaterThan(5);
+    const levels = [...w.players.values()].map((q) => q.loadout.slots[q.loadout.active]?.level ?? 0);
+    p.x = o.x;
+    p.y = o.y + 3;
+    for (const c of [host, back, third]) await vi.waitFor(() => expect(c.state.objective?.state).toBeGreaterThanOrEqual(OBJECTIVE_STATE.FINISHING));
+    expect([...w.players.values()].map((q) => q.loadout.slots[q.loadout.active]?.level ?? 0)).toEqual(levels.map((l) => l + 1));
+    for (const c of [host, back, third]) await vi.waitFor(() => expect(c.state.objective?.state).toBe(OBJECTIVE_STATE.DONE), { timeout: ticksFor(serverBalance.objectives.finishS) * 50 + 1500 });
+    const states = hostGot.filter((e) => e[0] === NET_EVENT_KIND.OBJECTIVE_CHANGED).map((e) => e[3]);
+    expect(states).toEqual([1, 2, 3, 2, 4, 5]);
+    expect(guestGot.some((e) => e[0] === NET_EVENT_KIND.OBJECTIVE_CHANGED)).toBe(true);
+  });
+});

@@ -9,6 +9,7 @@ import {
   step,
   type Balance,
   type BossStateView,
+  type ObjectiveStateView,
   type BuildingStateView,
   type DistrictMap,
   type PlayerInput,
@@ -20,6 +21,7 @@ import {
 import { mirrorBuildings } from "./mirrorBuildings";
 import { mirrorDecay } from "./mirrorDecay";
 import { mirrorBoss } from "./mirrorBoss";
+import { mirrorObjective } from "./mirrorObjective";
 import {
   PREDICTION_ERROR_BUCKETS,
   PREDICTION_ERROR_BUCKET_STEPS,
@@ -148,6 +150,11 @@ export class Predictor {
    */
   syncDecay(stage: number | undefined, variants: number | undefined, firesOut?: number): void {
     mirrorDecay(this.world, stage, variants, firesOut); // Story 4.8: the fires that burned out
+  }
+
+  /** Story 14.5 (J3): the side objective's solid boxes, before every reconcile. */
+  syncObjective(objective: ObjectiveStateView | undefined): void {
+    mirrorObjective(this.world, objective);
   }
 
   /** Story 6.5 (D1, DD6): the boss's newest server position, so `movePlayers`' body push matches the server's. */
