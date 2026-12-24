@@ -72,3 +72,23 @@ Z = [
   dict(id="CH5", name="The dog growls", when="Now and then as the pair walks.", level=-9, takes=[
    ("A", "A big dog, low and close", [L(372531, 0, 1.6, .7, 0, 0, 150)]),
    ("B", "A rougher, uneven growl", [L(372536, .9, 1.7, .6)])])])]
+
+# The designer's picks (2026-12-24). A moment without one goes back on the page with the REDO takes only.
+PICKS = dict(SL1="", SL2="B", LO1="B", LO2="B", LO3="AB", ST1="A", ST2="A", ST3="A", FF1="B", FF2="B", LM1="A", LM2="B", LM3="B",
+  GR1="B", GR2="A", GR3="B", CH1="", CH2="", CH3="B", CH4="A", CH5="A")
+# Round 2: other ideas, not variations of the rejected A and B.
+REDO = dict(
+  SL1=[("C", "Fingernails scraping the road", [L(844109, .45, .35, .9, 0, 0, 200, 7000), L(844109, 2.0, .4, .85, -3, .42, 200, 7000)]),
+   ("D", "Finger bones clicking, one after another", [L(477640, 0, .2, .8), L(444376, .05, .25, .9, -4, .2), L(477640, 0, .2, .95, -5, .36)]),
+   ("E", "A wet rattle deep in the throat", [L(476437, .25, .8, .75, 0, 0, 120, 4000)]),
+   ("F", "A wet sleeve dragging over grit", [L(494789, .05, .45, .85, 0, 0, 120), L(828864, 0, .5, .8, -5, .1, 150, 7000)])],
+  CH1=[("C", "Rope stretching, then it snaps straight", [L(391946, 1.6, .9, .85, -3, 0, 120), L(344653, .08, .3, .85, 0, .85)]),
+   ("D", "A chain dragged up tight", [L(405417, .1, .9, .9, 0, 0, 120), L(841403, 0, .3, .8, -4, .8)]),
+   ("E", "Leash clasp rattling, then a hard tug", [L(536737, .1, .7, .8, -3), L(611282, .1, .6, .8, 0, .45)]),
+   ("F", "A long rising creak, about to break", [L(676988, 0, 1.2, .8, 0, 0, 120), L(676988, .5, .5, 1.1, -4, .85, 120)])],
+  CH2=[("C", "A fast swing, then a heavy body hit", [L(389590, 0, .25, .8, -4), L(434873, .15, .8, .9, 0, .12, 70)]),
+   ("D", "A chain slamming into you", [L(340534, .05, .35, .75), L(629977, 0, .4, .8, -1, .02), L(841404, .2, .5, .9, -9, .1)]),
+   ("E", "A thick rope slapping your chest", [L(344653, .08, .35, .65), L(344402, .2, .6, .85, -2, .02, 70)]),
+   ("F", "You are thrown down on the road", [L(389590, 0, .25, .9, -5), L(504626, .3, 1.0, 1.0, 0, .1, 70)])])
+for z in Z:
+  for m in z["moments"]: m["takes"] += REDO.get(m["id"], [])
