@@ -9,6 +9,7 @@ import {
   sellRefundFor,
   upgradeError,
   upgradeStep,
+  type BuildingTypeStats,
   type MoveError,
   type RepairError,
   type SellError,
@@ -100,6 +101,11 @@ export function moveRefusalText(e: MoveError): string {
 /** Story 5.21 (AC 2): the line under a teammate's building's info (F3: only the builder moves, upgrades or sells). */
 export function onlyOwnerText(name: string): string {
   return `Only ${name} can move, upgrade or\u00a0sell\u00a0it`; // no-break spaces: a wrapped line never leaves "it" alone (568 × 320)
+}
+
+/** What the next tier brings: its HP; for a turret that picks its targets (Story 14.6: the HP stays the same) its range and that. */
+function nextTierText(next: Readonly<BuildingTypeStats>): string {
+  return next.turret?.smart ? `${next.turret.rangeM} m range, picks targets` : `${next.hp} HP`;
 }
 
 /** Story 5.21 (AC 13): Move's label while a move of this building waits for the server. */
@@ -326,7 +332,7 @@ export class RepairPanel {
       this.label = `Repair $${cost}`;
       this.reason = this.error === null ? "" : repairRefusalText(this.error);
       const next = step ? buildingStats(world.balance, step.type) : undefined;
-      if (next && step && !pending) this.info += `\n→ ${next.name} · ${next.hp} HP`;
+      if (next && step && !pending) this.info += `\n→ ${next.name} · ${nextTierText(next)}`;
       this.upgradeLabel = pending ? "Upgrade…" : step ? `Upgrade $${step.price}` : "";
       this.upgradeReason = pending || this.upgradeErrorNow === null ? "" : upgradeRefusalText(this.upgradeErrorNow);
     }

@@ -277,6 +277,11 @@ export class LocalSimHost implements SimHost {
     return this.world.tick - 1 + this.alpha;
   }
 
+  /** Story 14.6: solo draws the World it steps. */
+  get renderTick(): number {
+    return this.serverTick;
+  }
+
   /** Story 6.5: the boss between its last two recorded positions (`world.boss.hist*`). */
   bossDrawPos(out: { x: number; y: number }): void {
     const b = this.world.boss;

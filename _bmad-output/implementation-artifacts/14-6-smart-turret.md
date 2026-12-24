@@ -1,0 +1,102 @@
+# Story 14.6: Smart turret
+
+Status: in-progress
+
+The rules are built (this file); the art is a separate session, its look is the designer's pick.
+
+## Story
+
+As a player, I want to upgrade a turret so that it picks its targets well, so that turrets stay useful against Screamers and Riot zombies.
+
+## Acceptance criteria
+
+From `epics.md` › Story 14.6 (agreed by the designer):
+
+1. A placed Auto-turret can be upgraded for $350 more ($600 in total), from the start of every run, without a Supplies unlock.
+2. The Smart turret has 3 damage, 5 shots per second and 300 HP as today; range 10 m instead of 8 m.
+3. It shoots, in this order: a Screamer that is warning, Spitters, whoever attacks a player or the turret itself, the nearest zombie.
+4. It skips a Riot zombie whose raised shield would stop the bullet, unless there is nothing else to shoot.
+5. The basic Auto-turret keeps shooting the nearest zombie, shield or not.
+6. Its look is the designer's pick (art session).
+
+## Numbers agreed (designer, 2026-12-24)
+
+Those in the acceptance criteria. All in `config/balance/buildings.json › types.smart_turret` (schema: `balanceSchema.ts › turret.smart`; the price must be the basic turret's plus the upgrade).
+
+## Choices the designer has not seen
+
+| What | Value |
+| --- | --- |
+| Keeps its target | among equals the current target counts as 0.5 m nearer; a better kind of target always wins at the next shot (0.2 s) |
+| "Attacks" | a Brute or Riot zombie pulling back to strike; or a zombie that has hit within its last attack interval and is still within 0.3 m of touching a standing player or this turret |
+| Not an attack | hitting a barricade or the survivor to escort; a Bloater swelling. These are ordinary zombies |
+| The Behemoth | an ordinary "nearest" target, as for the basic turret; it goes before a raised shield |
+| In the way | another zombie or shield between turret and target can still stop the bullet (today's line of sight: only walls and solid things count) |
+| Dark, fog, power cut | no effect, as for the basic turret |
+| Upgrade | back to full health, only the owner, only in a build phase (the barricades' rules) |
+| Repair | half the price of the whole turret: $300 (basic: $125), whatever the damage |
+| Sell | $600 back in the same build phase, $300 later |
+| Bots | upgrade a turret when they have the $350; they never save up for it |
+| Words | panel: "→ Smart turret · 10 m range, picks targets" (two lines at 568 px); hub line of the Auto-turret: "Shoots the nearest zombie; can be upgraded" |
+| Until the art lands | today's turret with a blue head |
+
+## Tasks
+
+- [x] Type, prices, schema checks (AC 1, 2)
+- [x] Target choice and shield check (AC 3, 4); the basic turret pinned by a recording made before the change (AC 5)
+- [x] Upgrade by the owner without unlocks, repair, sell, bots, input log (AC 1)
+- [x] Network, save, client mirror (solo and online)
+- [x] Panel words, blue head
+- [ ] Art (AC 6)
+
+## How it is built
+
+- `buildings/smartTurret.ts`: `smartTarget` (choice), `smartPriority` (one zombie's priority). It asks before every shot. The shield is asked with the shot's real direction, lead included, against the shield's direction now.
+- `buildings/turretAim.ts`: the lead, moved out of `turret.ts` so that both use the same.
+- The bullet flies 11 m from the muzzle (0.5 m out), so it reaches past 10 m; the schema refuses a shorter one.
+- `Building` got `targetZombie`, `targetGen`, `targetTick`. Save version 5 (unreleased) has them; the 4 → 5 step gives older turrets "no target".
+- Network (version 8, unreleased): the type `smart_turret` in the building record; event 23 `turret.fired` has a fourth element `1` on the first shot at a new target. Other shots are as before.
+
+## What the art reads (solo and online alike)
+
+| Name | Meaning |
+| --- | --- |
+| `Building.type === "smart_turret"`, or `turretStats(balance, b.type)?.smart` | the tier |
+| `Building.aimX`, `aimY` | unit direction of the last shot |
+| `Building.targetTick` | the tick a new target was chosen, −1 = none seen yet |
+| `SimHost.renderTick` | the tick on screen: time since the choice = `max(0, renderTick − targetTick)` ticks of 50 ms |
+| event `turret.fired` › `newTarget` | true on the first shot at a new target |
+| event `building.upgraded` | the upgrade |
+
+A target is "chosen" when the first shot at it leaves; a target lost and found again counts as new. Someone who joins or reconnects sees the direction from the next shot on.
+
+## Measured
+
+Same money, waves 4 to 9, Downtown, 2 god-mode bots that buy everything but turrets, turrets on fixed spots with full health every wave, the $100 change not spent. Mean per run of 20 seeds (24 run; 4 left out because a bot run got stuck in one of the variants).
+
+| Per run | 1 Smart ($600) | 2 basic ($500) | none |
+| --- | --- | --- | --- |
+| Shots | 1,063 | 1,565 | 0 |
+| Kills by turrets | 205 | 278 | 0 |
+| of them Spitters | 31 | 28 | 0 |
+| Bullets stopped by shields | 50 (5 %) | 191 (12 %) | 0 |
+| Screamers killed by turrets while warning | 0.7 | 0.6 | 0 |
+| Screams that went off | 17.2 | 16.5 | 19.4 |
+
+**It hardly ever stops a scream alone.** A Screamer has 40 HP and warns for 1.5 s; one turret does at most 24 damage in that time. On top, only about a fifth of the warnings were in its range and line of sight (49 of 224). It helps only when the Screamer is already hurt, or with a second turret or a player.
+
+Cost of all buildings per tick, 150 zombies (mean / 99th percentile, load 1.6 on 4 cores): 24 basic 0.022 / 0.094 ms, 24 smart 0.051 / 0.28 ms; 6 smart 0.016 / 0.07 ms. No objects made per tick beyond each shot's event; a Smart turret allocates less than a basic one.
+
+## Open
+
+- Designer: the choices above, and whether it should be able to stop a scream alone.
+- Not checked: a phone, a real online game in a browser, how it feels.
+
+## Dev Agent Record
+
+Tests: `smartTurret.test.ts` (priorities and edges), `turretGolden.test.ts` (basic turret), `smartTurretRunSim.test.ts` (whole runs, replay), `migrations.test.ts`, `RunRoom.upgrade.test.ts`, `NetSimHost.turret.test.ts`, `botShop.test.ts`, `repairPanel.test.ts`. Pins changed: `carCorner.test.ts` (balance version only, checked), saved shape 5 (the three fields only, checked).
+Checked in Chromium at 568 × 320 and 844 × 390, solo: panel before and after the upgrade, the blue head.
+
+`gate:fast` passes. `test:slow`: 6 files red on this branch. As on the starting commit: knockback fuzz layout 16, eventsRunSim seed 5, feedbackArtDomLayout. New in the full run: replay.test (a pinned list of command kinds, updated, passes now); bossRunSim seed 1 and tenWaveSim seed 1, where god-mode bots get pinned between three Riot zombies (the jam 14.4 describes; the upgrades change the course of the run). With `story-14-3-rules` merged (scratch copy, its bots) all of these but feedbackArtDomLayout (not run there) pass.
+
+Notes for the merge: `carCorner.test.ts › GOLDEN_DIGEST` conflicts with the other two rules branches and must be pinned again on the merged tree.

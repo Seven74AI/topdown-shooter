@@ -1,6 +1,7 @@
 import type { Balance } from "../config/balance";
 import type { World } from "../core/world";
 import { buildingStats, cornerForCentre, ownedCount, placeBuilding } from "../buildings/buildings";
+import { upgradeBuilding } from "../buildings/upgrade";
 import { upgradeWeapon } from "../economy/shop";
 import { buyCard, cardItem, cardPrice, offerFor, reroll, rerollPrice, type ShopOfferView } from "../economy/shopCards";
 import { upgradePrice } from "../combat/weapons";
@@ -21,6 +22,9 @@ import type { BuildCommand } from "../replay/inputLog";
  * - a building type: its k-th entry in the list means "own k of that type"; owned enough → next;
  *   affordable → place it on the first candidate spot the rules accept (`botPlaceCandidate`); no spot
  *   (or the 6-building cap) → next; too dear → stop;
+ * - Story 14.6: an upgrade-only building type (`smart_turret`): its k-th entry means "own k of that type"; owned enough,
+ *   no building of the tier below, or too dear → next (never saved up for: a rich bot's extra); else upgrade one.
+ *   A building counts for its own type's entries and for those of every tier below it (`buildingCountsAs`);
  * - Story 5.1: `upgrade:<weapon>`: its k-th entry in the list means "hold that weapon at level ≥ k + 1";
  *   not held, or already that high (or at the max level) → next; affordable → upgrade it; too dear → stop;
  * - Story 5.11: a gear id (`gear.json`, in the shop): owned (or an armor tier ≤ the owned one) → next;
@@ -44,6 +48,21 @@ export const UPGRADE_ENTRY_PREFIX = "upgrade:";
 /** The weapon of an `upgrade:<weapon>` entry, or null for any other entry. */
 export function upgradeEntryWeapon(entry: string): string | null {
   return entry.startsWith(UPGRADE_ENTRY_PREFIX) ? entry.slice(UPGRADE_ENTRY_PREFIX.length) : null;
+}
+
+/** Story 14.6: a building of type `have` counts as a `want`: the same type, or a later tier of it. */
+export function buildingCountsAs(balance: Balance, have: string, want: string): boolean {
+  for (let t: string | undefined = want; t !== undefined; t = buildingStats(balance, t)?.upgradesTo?.type) if (t === have) return true;
+  return false;
+}
+
+/** Story 14.6: the tier below upgrade-only type `type` and the step's price, or null. */
+export function botUpgradeFrom(balance: Balance, type: string): { readonly type: string; readonly price: number } | null {
+  for (const id of Object.keys(balance.buildings.types)) {
+    const up = buildingStats(balance, id)?.upgradesTo;
+    if (up?.type === type) return { type: id, price: up.price };
+  }
+  return null;
 }
 
 /** What the shopping rules need to know about the bot (from a World or from net state). */
@@ -87,7 +106,7 @@ export function botOwnsGear(balance: Balance, gear: number, id: string): boolean
 
 /**
  * Index of the next list entry to buy, or -1 (nothing more this build phase). `owned(type)` counts
- * the bot's buildings of a type; `skip` has bit i set for entries already tried and failed in this
+ * the bot's buildings of a type (`buildingCountsAs`); `skip` has bit i set for entries already tried and failed in this
  * build phase (no spot, refused). Entries past index 30 are not considered.
  */
 export function botShopNext(
@@ -131,6 +150,11 @@ export function botShopNext(
     let want = 0;
     for (let k = 0; k <= i; k++) if (list[k] === id) want++;
     if (owned(id) >= want) continue;
+    if (!stats.forSale) {
+      const from = botUpgradeFrom(balance, id); // Story 14.6: only a building of the tier below, and only when rich enough
+      if (!from || owned(from.type) <= owned(id) || from.price > self.wallet) continue;
+      return i;
+    }
     if (stats.price > self.wallet) return -1;
     return i;
   }
@@ -272,7 +296,7 @@ export function botBuildPhase(
   const self: BotShopSelf = { wallet: 0, weapon0: "", weapon1: "", active: 0, level0: 1, level1: 1, gear: 0, consumable: null, consumableCount: 0 };
   const owned = (type: string): number => {
     let n = 0;
-    for (const b of world.buildings.list) if (b.ownerId === playerId && b.type === type) n++;
+    for (const b of world.buildings.list) if (b.ownerId === playerId && buildingCountsAs(balance, b.type, type)) n++;
     return n;
   };
   const spot = { gx: 0, gy: 0, rot: 0 };
@@ -343,6 +367,16 @@ export function botBuildPhase(
         // Story 5.13: the card on my offer (botShopNext found it unsold).
         if (!offer || !takeCard(offer, botCardIndex(offer, id))) skip |= 1 << i;
         continue;
+      } else if (buildingStats(balance, id)?.forSale === false) {
+        // Story 14.6: the same `upgradeBuilding` the panel's Upgrade button runs, on the oldest building of the tier below.
+        const from = botUpgradeFrom(balance, id)?.type;
+        const b = world.buildings.list.find((x) => x.ownerId === playerId && x.type === from);
+        if (!b || !upgradeBuilding(world, playerId, b.id).ok) {
+          skip |= 1 << i;
+          continue;
+        }
+        record?.({ kind: "upgradeBuilding", playerId, id: b.id });
+        out.bought.push(id);
       } else {
         let placed = false;
         if (ownedCount(world, playerId) < balance.buildings.maxPerPlayer) {

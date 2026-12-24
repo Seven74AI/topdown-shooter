@@ -77,6 +77,28 @@ describe("RepairPanel (Story 3.7)", () => {
     expect(p.update(world, "p0", true, names)).toBe(false);
   });
 
+  it("Story 14.6: my Auto-turret shows the Smart turret and its $350; a teammate's doesn't; the Smart turret is the last tier", () => {
+    const { world } = setup();
+    world.players.get("p1")!.wallet = 1000;
+    const r = placeBuilding(world, "p1", { type: "auto_turret", gx: 40, gy: 40, rot: 0 });
+    if (!r.ok) throw new Error(r.error);
+    const t = r.value;
+    const p = new RepairPanel();
+    p.tap(world, t.minX + 0.5, t.minY + 0.5);
+    p.update(world, "p1", true, names);
+    expect(p.info).toBe("Auto-turret · Yours · HP 300/300\n→ Smart turret · 10 m range, picks targets");
+    expect([p.upgradeShown, p.upgradeLabel, p.upgradeReason]).toEqual([true, "Upgrade $350", ""]);
+    p.update(world, "p0", true, names);
+    expect(p.upgradeShown).toBe(false);
+    expect(p.pressUpgrade(world)).toBe(0);
+    p.update(world, "p1", true, names);
+    expect(p.pressUpgrade(world)).toBe(t.id);
+    upgradeBuilding(world, "p1", t.id);
+    p.update(world, "p1", true, names);
+    expect(p.info).toBe("Smart turret · Yours · HP 300/300");
+    expect([p.upgradeShown, p.upgradePending, p.label]).toEqual([false, false, "Repair $300"]);
+  });
+
   it("has a text for every refusal", () => {
     expect(repairRefusalText("money")).toBe("Not enough money");
     expect(repairRefusalText("full_hp")).toBe("Nothing to repair");

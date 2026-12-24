@@ -30,6 +30,8 @@ import {
   botPlaceCandidate,
   botPlaceTries,
   botShopNext,
+  botUpgradeFrom,
+  buildingCountsAs,
   botGearPrice,
   botWeaponSlot,
   createBotView,
@@ -189,9 +191,10 @@ interface PendingShop {
   /**
    * Story 5.1: "upgrade" = a weapon upgrade (`owned` holds the level it waits for). Story 5.11: "gear"
    * (`owned` = its bit). Story 5.12: "item" (a consumable). Story 5.13: weapons and gear are cards
-   * (`shop.buy` with my offer's build/rev/card): "weapon" / "gear" wait for `shop.bought`.
+   * (`shop.buy` with my offer's build/rev/card): "weapon" / "gear" wait for `shop.bought`. Story 14.6: "tier" = a
+   * building upgrade (`id` the new type; it waits for the state to show one more).
    */
-  kind: "weapon" | "building" | "upgrade" | "gear";
+  kind: "weapon" | "building" | "upgrade" | "gear" | "tier";
   /** Index in the shopping list. */
   index: number;
   id: string;
@@ -393,6 +396,11 @@ export class BotClient {
     room.onMessage(S2C.SHOP_REFUSED_ITEM, (m: ShopRefusedItem) => this.shopRefusedItem(m));
     room.onMessage(S2C.BUILDING_REFUSED, (m: BuildingRefused) => this.placeRefused(m));
     room.onMessage(S2C.BUILDING_REPAIR_REFUSED, () => {});
+    room.onMessage(S2C.BUILDING_UPGRADE_REFUSED, () => {
+      if (this.shopPending?.kind !== "tier") return;
+      this.shopSkip |= 1 << this.shopPending.index;
+      this.shopPending = null;
+    });
     room.onMessage(S2C.SERVER_SHUTDOWN_STARTED, () => {});
     room.onLeave((code: number, reason?: string) => {
       if (this.room === room) this.closeCode = code;
@@ -667,7 +675,7 @@ export class BotClient {
   private owned(state: RunStateView, type: string): number {
     let n = 0;
     state.buildings?.forEach((b) => {
-      if (b.owner === this.playerId && b.type === type) n++;
+      if (b.owner === this.playerId && buildingCountsAs(balance, b.type, type)) n++;
     });
     return n;
   }
@@ -690,6 +698,10 @@ export class BotClient {
         this.spent += balance.buildings.types[pending.id]?.price ?? 0;
         this.shopPending = null;
         this.placeAttempt = 0;
+      } else if (pending.kind === "tier" && this.owned(state, pending.id) > pending.owned) {
+        this.purchases.push(`${pending.id}@W${this.waveNumber + 1}`);
+        this.spent += botUpgradeFrom(balance, pending.id)?.price ?? 0;
+        this.shopPending = null;
       } else if (state.tick - pending.sentAtTick > SHOP_ANSWER_TICKS) {
         this.shopSkip |= 1 << pending.index; // no answer: give up on that entry this build
         this.shopPending = null;
@@ -727,6 +739,16 @@ export class BotClient {
       const slot = card.kind === "weapon" ? botWeaponSlot(self) : null;
       this.room.send(C2S.SHOP_BUY, { build: offer.build, rev: offer.rev, card: c, item: id, ...(slot === null ? {} : { slot }) });
       this.shopPending = { kind: card.kind, index: i, id, owned: card.kind === "gear" ? gearBit(balance, id) : 0, sentAtTick: state.tick, bought: false };
+      return;
+    }
+    const from = botUpgradeFrom(balance, id); // Story 14.6: an upgrade-only building
+    if (from) {
+      let at = 0;
+      state.buildings?.forEach((b, key) => {
+        if (b.owner === this.playerId && b.type === from.type && (at === 0 || Number(key) < at)) at = Number(key);
+      });
+      if (at > 0) this.room.send(C2S.BUILDING_UPGRADE, { id: at });
+      this.shopPending = { kind: "tier", index: i, id, owned: this.owned(state, id), sentAtTick: state.tick, bought: false };
       return;
     }
     if (this.placeAttempt >= botPlaceTries(balance) || !botPlaceCandidate(balance, id, me.x, me.y, this.placeAttempt, this.spot)) {
