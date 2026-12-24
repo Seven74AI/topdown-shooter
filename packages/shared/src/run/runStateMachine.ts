@@ -17,7 +17,7 @@ import { refreshBlackout } from "../decay/lightState";
 import { endSpecialEvent, eventHoldsWave } from "../events/specialEvents";
 import { scheduleEndlessEvent } from "./endlessEvents";
 import { armEndlessEvent } from "../events/schedule";
-import { endObjective } from "../objectives/objective";
+import { clearForBoss, endObjective } from "../objectives/objective";
 import { beginExtract, updateExtract } from "./extract";
 
 /**
@@ -147,6 +147,7 @@ export function startWave(world: World): void {
   world.run.buildTicksLeft = 0;
   world.players.forEach(clearReady);
   beginWave(world);
+  clearForBoss(world); // Story 14.5: nothing of the objective stands in the Behemoth's way
   refreshBlackout(world); // Story 6.3: the wave's blackout level (after beginWave: it reads the new wave number)
 }
 

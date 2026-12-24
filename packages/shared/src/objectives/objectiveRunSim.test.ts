@@ -37,7 +37,7 @@ describe("Story 14.5: a side objective in the whole run", () => {
   });
 });
 
-const SEEDS: Record<ObjectiveKind, number> = { generator: 4, truck: 7, radio: 2 };
+const SEEDS: Record<ObjectiveKind, number> = { generator: 4, truck: 20, radio: 16 };
 const seedOf = (kind: ObjectiveKind): number => SEEDS[kind];
 
 function play(seed: number) {

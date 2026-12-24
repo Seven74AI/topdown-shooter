@@ -8,6 +8,7 @@ import { DROP_PHASE, OBJECTIVE_STATE, applyObjectiveSolids, type ObjectiveStateV
 export function mirrorObjective(world: World, s: Readonly<ObjectiveStateView> | undefined): void {
   const o = world.objective;
   if (!s || s.kind === 255) {
+    o.kind = -1;
     o.state = OBJECTIVE_STATE.NONE;
     o.drop.phase = DROP_PHASE.NONE;
     o.solid = 0;
