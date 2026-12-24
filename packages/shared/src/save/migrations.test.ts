@@ -13,13 +13,15 @@ import { playToBuild } from "./saveFixtures";
 import { TICK_DT_S } from "../config/constants";
 import { step } from "../core/world";
 import { startWave } from "../run/runStateMachine";
+import { addBuildingAt } from "../buildings/buildings";
+import { upgradeBuilding } from "../buildings/upgrade";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 
 import v1json from "./fixtures/runSave.v1.json";
 
 const v1 = v1json as unknown as Record<string, unknown>;
 /** The shape hash of every save version (append one per bump; never change an old one). */
-const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c", 4: "e081274f", 5: "9c6c172d" }; // v5 (unreleased until 14.5): Story 14.2 run.difficulty + Story 14.5 world.objective; v4: Story 14.1 world.twists; v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
+const SHAPES: Record<number, string> = { 1: "ce5075fe", 2: "36cd5e58", 3: "3e46985c", 4: "e081274f", 5: "65f3ba25" }; // v5 (unreleased until 14.5): Story 14.2 run.difficulty + Story 14.5 world.objective + Story 14.6 the target of a Building; v4: Story 14.1 world.twists; v2: Story 10.7 PlayerState.weaponsBought; v3: Story 11.7 city
 
 /** Every key path of a JSON value (array items as `[]`) with the value types seen there, sorted: the save's shape. */
 function shape(v: unknown, path = "", out = new Map<string, Set<string>>()): Map<string, Set<string>> {
@@ -134,6 +136,38 @@ describe("Story 8.4 S6: save migrations", () => {
       for (let i = 0; i < w.zombies.aliveCount; i++) seen.add(w.zombies.type[w.zombies.aliveIds[i] as number] as number);
     }
     expect([seen.has(ZOMBIE_TYPES.indexOf("screamer")), seen.has(ZOMBIE_TYPES.indexOf("riot"))]).toEqual([true, true]);
+  });
+
+  it("Story 14.6: a Smart turret is saved with its $600 and its aim; an older save's turrets resume without a target and can be upgraded", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 2, buildings: 2 });
+    const p0 = world.players.get("p0")!;
+    p0.wallet = 1000;
+    world.buildings.list.length = 0;
+    const b = addBuildingAt(world, { id: world.buildings.nextId, type: "auto_turret", ownerId: "p0", gx: 40, gy: 30, rot: 0, hp: 300 })!;
+    const json = () => JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", citySeed: null, lootFinderSeat: null })));
+    const before = json();
+    expect(upgradeBuilding(world, "p0", b.id).ok).toBe(true);
+    [b.aimX, b.aimY, b.targetTick] = [0, 1, 77];
+    const resume = (raw: unknown) => {
+      const m = migrateRunSave(raw);
+      if (!m.ok) throw new Error(m.reason);
+      return restoreRunSave(m.save, { balance: world.balance, map: DOWNTOWN_MAP }).world;
+    };
+    expect(resume(json()).buildings.list).toEqual(world.buildings.list);
+    expect(resume(json()).buildings.list[0]).toMatchObject({ type: "smart_turret", paid: 600, aimY: 1, targetTick: 77, targetZombie: -1 });
+
+    const list = (before.world.buildings.list as Record<string, unknown>[]).map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !k.startsWith("target"))));
+    expect(Object.keys(list[0]!)).not.toContain("targetTick");
+    const run = Object.fromEntries(Object.entries(before.world.run as object).filter(([k]) => k !== "difficulty"));
+    const old = resume({ ...before, schemaVersion: 4, balanceVersion: "before", world: { ...before.world, run, buildings: { ...before.world.buildings, list } } });
+    const t = old.buildings.list[0]!;
+    expect(t).toMatchObject({ type: "auto_turret", targetZombie: -1, targetGen: 0, targetTick: -1 });
+    old.players.get("p0")!.wallet = 350;
+    expect(upgradeBuilding(old, "p0", t.id).ok).toBe(true);
+
+    // review L5: a version-5 save made before 14.6 has no migration step to add them
+    const five = resume({ ...before, balanceVersion: "before", world: { ...before.world, buildings: { ...before.world.buildings, list } } });
+    expect(five.buildings.list[0]).toMatchObject({ type: "auto_turret", targetZombie: -1, targetGen: 0, targetTick: -1 });
   });
 
   it("steps run in order, each stamped with its new version", () => {

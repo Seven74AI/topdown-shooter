@@ -29,8 +29,11 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
       if (!Array.isArray(counts)) continue; // no wave data: `savedSeats` reads such a save too; a resume refuses it
       waves[k] = [...(counts as number[]), ...new Array<number>(Math.max(0, ZOMBIE_TYPES.length - counts.length)).fill(0)];
     }
+    // Story 14.6: a turret has a target now (nobody between waves).
+    const placed = (s.world as { buildings?: { list?: unknown } }).buildings;
+    const buildings = Array.isArray(placed?.list) ? { ...placed, list: (placed.list as object[]).map((b) => ({ targetZombie: -1, targetGen: 0, targetTick: -1, ...b })) } : placed;
     // Story 14.5: a run started before the side objectives goes on without one (the rest of the record is the default).
-    return { ...s, world: { ...w, run: { ...w.run, difficulty: 0 }, waves, objective: { drawn: true } } };
+    return { ...s, world: { ...w, run: { ...w.run, difficulty: 0 }, waves, ...(buildings ? { buildings } : {}), objective: { drawn: true } } };
   },
 };
 

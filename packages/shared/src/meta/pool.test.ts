@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadBalance } from "../config/balance";
 import { MAX_UNLOCKS, PROGRESSION, ProgressionError, findUnlock, loadProgression, unlockList } from "../config/progression";
-import { goodNextPick, itemCategories, ownedPerCategory, poolOf, unlockMask } from "./pool";
+import { goodNextPick, inPool, itemCategories, ownedPerCategory, poolOf, unlockMask } from "./pool";
 
 const balance = loadBalance();
 const cats = itemCategories(balance);
@@ -33,13 +33,14 @@ describe("Story 7.3 AC 1: the unlock list in progression.json", () => {
     expect(unlockList).toBe(PROGRESSION.unlocks);
   });
 
-  it("completeness: every balance item is in exactly one of starterPool or one unlock's items", () => {
+  it("completeness: every balance item is in exactly one of starterPool or one unlock's items; the Smart turret (14.6: an upgrade, free of unlocks) in none", () => {
     const places = new Map<string, number>();
     for (const id of PROGRESSION.starterPool) places.set(id, (places.get(id) ?? 0) + 1);
     for (const u of PROGRESSION.unlocks) for (const id of u.items) places.set(id, (places.get(id) ?? 0) + 1);
     const all = [...cats.keys()];
-    expect(all.length).toBe(11 + 5 + 9 + 3);
-    expect(all.filter((id) => places.get(id) !== 1)).toEqual([]);
+    expect(all.length).toBe(11 + 5 + 10 + 3);
+    expect(all.filter((id) => places.get(id) !== 1)).toEqual(["smart_turret"]);
+    expect([places.has("smart_turret"), inPool(0, "smart_turret")]).toEqual([false, true]);
     // and nothing in the file that the balance does not know
     expect([...places.keys()].filter((id) => !cats.has(id))).toEqual([]);
     expect(PROGRESSION.starterPool).toContain("pistol");

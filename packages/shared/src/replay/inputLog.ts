@@ -8,6 +8,7 @@ import { teamSpawnPoint } from "../player/spawn";
 import { buyItem, upgradeWeapon } from "../economy/shop";
 import { buyCard, reroll } from "../economy/shopCards";
 import { disownBuildings, placeBuilding } from "../buildings/buildings";
+import { upgradeBuilding } from "../buildings/upgrade";
 import type { DistrictMap } from "../map/districtMap";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { buildCheckedCity } from "../map/gen/pickCity";
@@ -28,6 +29,8 @@ export type BuildCommand =
   /** Story 5.13: a paid reroll (`reroll`). */
   | { kind: "reroll"; playerId: string; build: number; rev: number }
   | { kind: "place"; playerId: string; type: string; gx: number; gy: number; rot: number }
+  /** Story 14.6: the owner upgrades building `id` one tier. */
+  | { kind: "upgradeBuilding"; playerId: string; id: number }
   | { kind: "ready"; playerId: string; ready: boolean }
   /** Story 5.1: a weapon upgrade (`upgradeWeapon`). */
   | { kind: "upgrade"; playerId: string; weapon: string }
@@ -98,6 +101,9 @@ export function applyCommand(world: World, cmd: ReplayCommand): void {
       break;
     case "place":
       placeBuilding(world, cmd.playerId, { type: cmd.type, gx: cmd.gx, gy: cmd.gy, rot: cmd.rot });
+      break;
+    case "upgradeBuilding":
+      upgradeBuilding(world, cmd.playerId, cmd.id);
       break;
     case "ready":
       setBuildReady(world, cmd.playerId, cmd.ready);

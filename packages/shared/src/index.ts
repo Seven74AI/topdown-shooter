@@ -531,6 +531,8 @@ export {
   botPlaceCandidate,
   botPlaceTries,
   botShopNext,
+  botUpgradeFrom,
+  buildingCountsAs,
   botCardIndex,
   BOT_LIST_DONE,
   botGearPrice,
@@ -642,6 +644,7 @@ export {
 export { updateBuildings } from "./buildings/buildingSystem";
 // Story 3.6: auto-turrets.
 export { buildingCentreX, buildingCentreY, nearestZombieInRange, turretStats, updateTurrets } from "./buildings/turret";
+export { BOSS_TARGET, NO_TARGET, SMART_PRIORITY, smartPriority } from "./buildings/smartTurret"; // Story 14.6
 // Story 3.7: repairs.
 export { REPAIR_ERRORS, buildingAtPoint, isDamaged, repairBuilding, repairCost, repairError, type RepairError, type Repaired } from "./buildings/repair";
 // Story 5.9: walls vs floor, upgrades, spike traps, mines, the shared blast.
