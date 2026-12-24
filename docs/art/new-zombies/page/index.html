@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New zombies: pick the looks</title>
+<meta name="claude:search" content="Look proposals for new zombies in a top-down zombie shooter, drawn in game code on a rainy night street. Each zombie has three looks to compare, playable actions, game-size views and a button to pick a look by code. Dark street-poster style. Also: bestiary, monster concept art, character design sheet.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#15191c;--up:#1e2428;--line:#39434a;--ink:#eceae4;--soft:#aeb4b5;--key:#e8c9a0;--on:#201a12;--disp:"Oswald","Arial Narrow",Impact,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+.w{max-width:1240px;margin-inline:auto;padding-inline:max(16px,3vw)}
+h1{font:600 clamp(32px,6vw,52px)/1.05 var(--disp);margin:28px 0 10px;text-wrap:balance}
+h2{font:600 clamp(30px,5vw,44px)/1.05 var(--disp);margin:0 0 8px}
+h3{font:500 20px/1.2 var(--disp);margin:30px 0 10px}
+p{margin:0 0 10px;max-width:68ch}.soft{color:var(--soft)}
+canvas{display:block;width:100%;height:auto;background:#23282d}
+#hero{margin-top:18px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{display:flex;gap:4px;overflow-x:auto;padding-block:6px}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;font:500 15px/1.4 var(--disp)}
+nav a:hover{color:var(--key)}
+section{padding-block:clamp(36px,5vw,64px);border-bottom:1px solid var(--line)}
+.idea{font:500 20px/1.35 var(--disp);color:var(--key);max-width:44ch}
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.look{background:var(--up)}.look div{padding:12px 14px 14px}
+.look b{font:600 19px/1.2 var(--disp);display:block}.look p{font-size:15px;margin:6px 0 12px}
+button{font:500 15px/1.2 "Inter",sans-serif;min-height:44px;padding:8px 14px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--on)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--key);outline-offset:2px}
+.look button{width:100%}
+.size{margin-top:12px}.size small,figcaption{display:block;color:var(--soft);font-size:14px;padding-top:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.stage{max-width:960px}.goal{margin:12px 0}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:14px}
+figure{margin:0}
+details{margin-top:16px;border-top:1px solid var(--line)}summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px}
+ol,ul{margin:0 0 10px;padding-left:22px}li{margin-bottom:6px;max-width:76ch;color:var(--soft)}li b{color:var(--ink)}
+#bar{position:fixed;inset:auto 0 0 0;background:var(--up);border-top:1px solid var(--line);z-index:6}
+#bar .w{display:flex;gap:12px;align-items:center;padding-block:10px}
+#bar p{flex:1;margin:0;font-size:15px;max-width:none;overflow-wrap:anywhere;max-height:3.1em;overflow-y:auto}
+#bar button{flex:none}
+@media(max-width:620px){.looks{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="w">
+<h1>New zombies: pick the looks</h1>
+<p class="soft">Nine new zombies, three looks each. The Chained comes in both versions, rope and dog. All drawn with the game's own code and light. You can pick more than one look per zombie: they then appear at random, like the Brutes.</p>
+</header>
+<canvas id="hero" role="img" aria-label="All the new zombies side by side on a night street, with a survivor for scale"></canvas>
+<nav aria-label="Zombies"><div class="w" id="nav"></div></nav>
+<main id="app"></main>
+<div id="bar"><div class="w"><p id="picks" aria-live="polite">No picks yet.</p><button id="copy">Copy my picks</button></div></div>
+<script src="app.js"></script>
+</body>
+</html>

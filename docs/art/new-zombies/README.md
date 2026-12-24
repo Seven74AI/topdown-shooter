@@ -5,6 +5,9 @@ Looks for the nine zombies of `docs/ideas/new-zombies/bestiary.md` (the Chained 
 - `src/z/<id>.ts`: one module per zombie, exporting `zombie: Zombie` (contract in `src/lib.ts`). `src/example.ts` is a minimal one.
 - `src/shot.mjs`: the working contact sheet, `node docs/art/new-zombies/src/shot.mjs <id> <looks|poses|actions|layers> <out.png> [look index]`.
 
+- `src/build.mjs`: builds the page into `page/` (`node docs/art/new-zombies/src/build.mjs [id …]`; ids re-bake only those zombies, `none` only the page). Published at
+  https://claude.ai/artifact/GYoUAqXAkQK6nLwWX6hcr3 (publish `index.html`, `app.js` and `atlas/*.webp`; the `.json` files are inside `app.js`).
+
 ## Brief for whoever draws
 
 1. Read first: `.claude/skills/dead-city-model/SKILL.md` (all of it, it wins over this file), `src/lib.ts`, `src/stage.ts`, `src/example.ts`, `bestiary.md`; then for the

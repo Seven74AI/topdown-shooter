@@ -62,7 +62,7 @@ export function drawCord(g: G, pts: readonly CordPt[], st: CordStyle, shadow = t
   if (pts.length < 2) return;
   const line = (dx: number, dy: number, col: string, w: number, h = 0): void => {
     g.beginPath();
-    pts.forEach((p, i) => { const x = p[0] + dx + h * p[2] * 0.2, y = p[1] + dy + h * p[2] * 0.26; if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+    pts.forEach((p, i) => { const x = p[0] + dx + h * p[2] * 0.06, y = p[1] + dy + h * p[2] * 0.075; if (i) g.lineTo(x, y); else g.moveTo(x, y); });
     g.strokeStyle = col; g.lineWidth = w; g.stroke();
   };
   g.save(); g.lineCap = "round"; g.lineJoin = "round";

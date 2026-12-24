@@ -27,7 +27,7 @@ first proposals; the wave numbers wait for the later discussion.
 - **WP, wanted poster** (each run draws 4 specials): not now ("No, do not think about that right now").
 - Medic who raises the dead: cut by the room, too close to the Screamer's "kill it first".
 
-## Body ideas (proposed, NOT picked)
+## Body ideas (accepted by the designer 2026-12-24, "Ok"; the looks are NOT picked)
 
 One driving idea per zombie, as the `dead-city-model` skill asks. Looks already taken: Brutes are a riot cop, a hi-vis worker and a prisoner in
 orange with a chain (among others); Behemoths include a site worker and a riot cop.
@@ -39,7 +39,12 @@ orange with a chain (among others); Behemoths include a site worker and a riot c
 | Lineman | Electrocuted at work, the live cable burned into him | Coils of black cable, blue-white sparks |
 | Looter | Died with the bag in his arms and never let go | A bulging bag bigger than he is, notes falling out |
 | Stalker | A hospital patient who stands still when watched | Pale gown, long wet black hair over the face |
-| The Chained | A: two evacuees roped together so they wouldn't lose each other. B: a man and his dog on a leash | Two bodies, one line |
+| The Chained (designer: "Both") | A: two evacuees roped together so they wouldn't lose each other. B: a man and his dog on a leash | Two bodies, one line |
 | Firefighter | Died inside the fire: the coat survived, he didn't | Dark coat with reflective bands, helmet, leaking air tank |
 | Screamer | The scream tore its own throat open | Thin, head thrown back, mouth too wide |
 | Riot zombie | Died holding the line, the shield arm locked in place | A full-width shield in front, a normal-size body behind |
+
+## Looks
+
+Proposal page: https://claude.ai/artifact/GYoUAqXAkQK6nLwWX6hcr3 (source and build: `docs/art/new-zombies/README.md`). Three looks per zombie, codes
+ST, GR, LM, SL, LO, RP (rope), DG (dog), FF, SC, RZ, each `-A/-B/-C`. **Waiting for the designer's picks.**
