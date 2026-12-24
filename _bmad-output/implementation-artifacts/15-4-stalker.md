@@ -58,7 +58,7 @@ ST-A, ST-B: `run`, `still`, `near`, `strike`, `death`. `still` and `near` are on
 
 ## Open for the designer
 
-First values: the 0.25 s of grace.
+Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 ## Dev Agent Record
 

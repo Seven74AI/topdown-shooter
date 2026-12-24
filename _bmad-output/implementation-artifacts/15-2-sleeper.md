@@ -119,7 +119,7 @@ Touches `zombieAi.ts`, all weapon hit tests, `waveDirector.ts › beginWave` and
 
 ## Open for the designer
 
-One number to confirm: 40 HP while lying (AC 5). Known limit: a player who runs straight at one while firing non-stop can still kill it before 2.5 m with a fast gun. Settled (designer 2026-12-24, "Every run, ok"): still bodies in **every** run, with or without Sleepers; 12 bodies, 4 / 4 / 5 / 6 Sleepers, a twitch every 3 s, "any hit kills" replaced the same day by more than one bullet (AC 5). The 40 HP and the 2 s are proposed.
+Nothing. The 40 HP while lying and the 2 s are approved ("Ok"). Known limit: a player who runs straight at one while firing non-stop can still kill it before 2.5 m with a fast gun. Settled (designer 2026-12-24, "Every run, ok"): still bodies in **every** run, with or without Sleepers; 12 bodies, 4 / 4 / 5 / 6 Sleepers, a twitch every 3 s, "any hit kills" replaced the same day by more than one bullet (AC 5).
 
 ## Dev Agent Record
 

@@ -71,4 +71,4 @@ officer (RZ-A) and the car door (RZ-B) are dropped. The Riot zombie turns **120Â
 
 **Sleeper, 2026-12-24:** the game has no lying bodies, so 15.2 adds 12 still ones to every run, and Sleepers are always one of them (designer: "Every run, ok"). Numbers in `15-2-sleeper.md`.
 
-**Plans, 2026-12-24:** all of Epic 15 has story files (`15-1` to `15-8`, common part in `epic-15-brief.md`). A lying Sleeper needs more than one bullet (designer: "Need more than one bullet to be killed while lying down, because player basically run while firing even if no zombie in sight"). The first values in 15.3 to 15.8 are proposals until the designer says yes.
+**Plans, 2026-12-24:** all of Epic 15 has story files (`15-1` to `15-8`, common part in `epic-15-brief.md`). A lying Sleeper needs more than one bullet (designer: "Need more than one bullet to be killed while lying down, because player basically run while firing even if no zombie in sight"). All first values approved ("Ok"). Burning cars go out near the Firefighter like every other fire ("No, shouldn't burn to").

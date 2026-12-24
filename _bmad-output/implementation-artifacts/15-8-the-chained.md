@@ -58,7 +58,7 @@ RP-A, RP-B, RP-C and DG-A, DG-B, DG-C: bodies from the bake, the line drawn live
 
 ## Open for the designer
 
-First values: 1.8 m/s, 10 then 15 per hit, 0.7 s, every 1.5 s. The dog's hop back.
+Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to show as a still first: the dog's hop back (part B).
 
 ## Dev Agent Record
 

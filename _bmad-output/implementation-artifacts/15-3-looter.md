@@ -57,7 +57,7 @@ LO-A, LO-B, LO-C: `sneak`, `steal`, `flee`, `death`; the bag slack or full, plus
 
 ## Open for the designer
 
-First values, see the epic's summary: sneaks 2 m/s, runs 3.5 m/s, runs 8 s after its first theft.
+Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 ## Dev Agent Record
 

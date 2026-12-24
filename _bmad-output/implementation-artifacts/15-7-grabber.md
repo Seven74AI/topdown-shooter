@@ -54,7 +54,7 @@ GR-B, GR-C: `walk`, `reach`, `snatch`, `hold` (under the player), `holdover` (ov
 
 ## Open for the designer
 
-First values: 1.15 m reach, 1 s helpless, 3 s safe after a hold, the 60° aim.
+Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to show as a still first: the held mark in the team list.
 
 ## Dev Agent Record
 

@@ -16,10 +16,10 @@ As a player, I want a zombie fire doesn't solve, so that a fire-only team has to
    - a flamethrower or gas torch jet stops at the edge of the circle: nobody inside takes flame damage or catches fire;
    - burning zombies inside go out;
    - a molotov fire that reaches into the circle goes out for good in 0.5 s.
-4. **Car fires keep burning.** They are part of the city's decay, light the street in a blackout and shape the zombies' ways. Inside the circle they hurt no zombie, but they still hurt players and buildings.
+4. **Burning cars go out too, for good** (designer 2026-12-24: "No, shouldn't burn to."): when a car fire's edge is within 3 m of it, the fire dies in 0.5 s and never comes back in that run. The street there is darker in a blackout, and the way through is free for everyone.
 5. When it dies, fire works again at once.
 
-AC 4 is a change from "burning ground goes out" in `epics.md`: proposed, see Open.
+So every fire in the game gives way to it, as `epics.md` says.
 
 ## Rules in detail
 
@@ -27,9 +27,12 @@ AC 4 is a change from "burning ground goes out" in `epics.md`: proposed, see Ope
 - `combat/flame.ts › flameTick`: a zombie inside is skipped (no pulse, no ignite) and its clock doesn't run. The Behemoth and teammates in the cone: unchanged.
 - The jet's drawn length: cut at the circle, computed by the phone from the zombies it draws; no wire. What counts is the rule above, with the rewound position for the shooter like every shot.
 - `updateIgnites`: inside → `igniteTicks` = 0. The burning bit leaves the wire by itself.
-- `decay/fire.ts › updateFires`: zombies inside take nothing from car fires or molotovs.
+- `decay/fire.ts › updateFires`: zombies inside take nothing from car fires or molotovs (the 0.5 s while they die).
+- **Car fires:** use what is there. `world.decay.firesOut` is the mask of fires that are out: synced (`decayFiresOut`), saved, and read by the decay system at later stages. Set the fire's bit through `applyDecayStage(world, stage, variants, firesOut | bit)`, once per fire, never by editing `decay.fires`. Lights, zombie ways, damage, late joiners and resumed runs then follow by themselves; test each.
+- **Two things that so far only happened between waves now happen in one:** `applyDecayStage` rebuilds the ways' fire costs, and the phone redraws the city picture (tens of ms, `CityView.ts`). Check that the call moves no cover, wall or building when only the mask changes, and that a phone doesn't stutter: if it does, take only the flames off at once and redraw the ground at the next build phase. Measure at 4× slowdown.
+- A fire lit at a later decay stage is a new one and burns, until a Firefighter comes near.
 - Molotovs: when a live zone's shape is within 3 m of it (`sdMolotovZone` at its centre < 3), set the zone's remaining time to at most 0.5 s and emit `molotov.doused` with the zone id. Zones have no state on the wire: a phone that missed the event would go on drawing a dead fire, so joining and coming back must get the shortened time too. A new molotov thrown at it burns its 0.5 s: the player sees why.
-- Flow field: its way still avoids car fires (the shared field). Accepted.
+- Flow field: its way still avoids car fires (the shared field), so it puts out those it passes and doesn't go looking for them.
 
 | Where | Firefighter |
 | --- | --- |
@@ -46,13 +49,14 @@ FF-A, FF-B, FF-C: `walk`, `smother` (fire within 3 m: the phone sees it itself),
 ## Extra tests
 
 - Every fire source against it, and against a Walker at 2.9 m and 3.1 m.
+- Burning cars: out at 2.99 m from the edge and not at 3.01 m; still out after the next decay stage, a late join and a resume; the blackout light goes with it; no building or wall moves.
 - Two of them overlapping; one dies in the middle of a jet.
 - Kill pay of a burning zombie that is put out and shot later.
 - A fight with only flamethrowers and pistols, 2 bots: waves still end.
 
 ## Open for the designer
 
-Car fires keep burning (AC 4). First values: speed, 15 per hit.
+Nothing. Approved 2026-12-24 ("Ok"): the first
 
 ## Dev Agent Record
 

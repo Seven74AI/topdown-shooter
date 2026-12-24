@@ -56,7 +56,7 @@ Check in play: orange gloves against player two's orange, LM-H's yellow hat agai
 
 ## Open for the designer
 
-First values: speed, 15 per hit.
+Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 ## Dev Agent Record
 
