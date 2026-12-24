@@ -35,8 +35,7 @@ const SCENES: Record<string, string> = {
   walls: `T.put(0,0,-0.5,0);T.put(1,1,1,0);T.put(0,-1,2.5,0);T.wall("wood_barricade",-2.5,-1.25);T.wall("reinforced_barricade",-0.5,-1.25);T.wall("metal_barricade",1.5,-1.25);T.wall("spike_trap",0.5,1.5);T.hp(T.put(1,-1,-2.5,0.5),0.5);T.foe(0,1,-3.6);T.foe(1,2.2,-3.2);T.foe(2,-1,1.4);await T.go(1.2);`,
   many: `for(let i=0;i<24;i++)T.put(i&1,(i&3)===3?-1:(i>>1)&1,(i%8)*1.5-5.5,Math.floor(i/8)*1.7-1.7);T.foe(0,0.4,-3.6);T.foe(1,-4,3.4);T.foe(2,3.2,3.4);await T.go(2);`,
   bar: `T.break();await T.go(1);`,
-  panel: `T.break();const b=T.put(0,0,0,0,0);await T.go(1);T.g.repairPanel.id=b.id;await T.go(0.3);`,
-  ghost: `T.break();T.put(1,1,-2,0);await T.go(1);T.g.placement.begin?.("auto_turret");await T.go(0.3);`,
+  panel: `T.break();const b=T.put(0,-1,0,0);await T.go(1);T.g.repairPanel.tap(T.w,(b.minX+b.maxX)/2,(b.minY+b.maxY)/2);await T.go(0.3);`,
   boss: `T.put(0,0,-3,0);T.put(1,1,3,1);T.put(1,-1,1,1);T.boss(0,-1.7);await T.go(1.5);T.boss(0,-1.7);await T.go(0.2);`,
 };
 

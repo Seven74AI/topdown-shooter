@@ -53,7 +53,7 @@ import {
 } from "./turretPlan";
 
 /** Above the barricades (3) and their cracks, below zombies (≥ 5). Turrets can't overlap much: the later one lies over. */
-const FOOT_DEPTH = 3.5;
+const FOOT_DEPTH = 3.07; // under the owner's tab and dots (3.2: `PlaceFxView`), which lie on a building's corners
 const TOP_DEPTH = 4;
 const SLOT_DEPTH = 0.008;
 const SLOTS = 100;

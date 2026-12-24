@@ -87,6 +87,15 @@ describe("Story 14.6: TurretView", () => {
     expect(new Set(seenIn(/^turret_/).map((i) => i.texture.key))).toEqual(new Set(["turret_b0", "turret_bs", "turret_c0"]));
   });
 
+  it("the foot lies under the owner's tab and dots", () => {
+    const { go, put } = setup();
+    for (let i = 0; i < 30; i++) put("auto_turret", i & 1, 0, 10 + (i % 10) * 2, 10 + Math.floor(i / 10) * 2);
+    go(0.1);
+    const feet = seenIn(/^turret_/).filter((i) => i.frame.includes("base"));
+    expect(feet.length).toBe(30);
+    for (const f of feet) expect(f.depth).toBeLessThan(3.2); // PlaceFxView
+  });
+
   it("the gun is on the shot's line in the very frame of the shot, for both kinds", () => {
     for (const type of ["auto_turret", "smart_turret"]) {
       const { world, view, go, put, foe, events } = setup();

@@ -75,6 +75,36 @@ Accepted the same day:
 
 A target is "chosen" when the first shot at it leaves; a target lost and found again counts as new. Someone who joins or reconnects sees the direction from the next shot on.
 
+## Art
+
+Built from the approved plan (`docs/art/14-6/plan.html`). Stills from the real game: `docs/art/14-6/game/`; made with `docs/art/14-6/game-shots.mts`.
+
+- **Files:** `render/turretPlan.ts` (numbers, look and part from the turret's id, motion over time), `render/city/turretDraw.ts` (drawings), `turretFrames.ts` + `turretBoxes.ts` (14 sheets), `turretBake.ts` + worker, `render/TurretView.ts` (what is shown), `TurretLooseParts.ts` (brass, chips, bands), `city/turretIcons.ts` (build bar, upgrade button). `city/sheetBake.ts` and `sheetBakeWorker.ts` are 14.5's bake made general; both use it. `SMART_HEAD` and `drawTurretIcon` are gone.
+- **Only a view:** no shot is moved or delayed (test: the same shots with and without the view). The gun is on the shot's line in the frame of the shot. Between shots the part, then the gun, turn to the zombie `smartTarget` would choose now on the drawn World, solo and online alike.
+- **Only what is in play is baked,** in the worker; until it is in, a plain turret stands there. Damaged pictures are asked for at the first wave.
+- **Health bar:** `BuildingView`, above the turret. Picture and bar change at the same health (60 %, 30 %).
+- **Owner marks:** the foot lies under the owner's corner tab and dots.
+
+**Differences from the plan**
+
+- The bands of an upgrade and a repair are square on turrets. The game's own are made for a 2 x 0.5 m wall and cut across the turret.
+- The camera's light cone has its soft sides drawn, not blurred with a canvas filter (Safari has none).
+- A zombie seen from 10 to 12 m is followed with the dim light; full light means the gun can reach it.
+- The muzzle flash, the bullet and the splinters of a destroyed turret are the game's own, unchanged.
+
+**Measured** (4 cores, Chromium headless, drawn in software)
+
+| | |
+| --- | --- |
+| Bake on an empty page, one worker | a look 1.2 to 1.5 s, a part 0.4 to 0.5 s, all 14 sheets 8.7 s (load 3 to 4) |
+| Bake of all 14 inside the running game | 34 to 57 s (load 1.3 to 6.5) |
+| Longest bake work in one frame | 1.1 ms empty page, 2 to 10 ms in the game |
+| Memory | 5.5 MB with every sheet; one basic look whole 0.8 to 1.0 MB |
+| 24 turrets firing, 34 zombies | `TurretView` 0.34 ms a frame; whole frame 21.6 → 28.5 ms, shots and rules included; draw calls 27 → 66 (load 2 to 3) |
+
+**Checked by eye in the real game, solo:** every look and part, idle, new target, firing, placed, upgraded, both damage steps, destroyed, 24 turrets, walls, blackout, fog with low effects, the Behemoth, 568 x 320 and 844 x 390.
+**Not checked:** a phone, Safari, a real online game in a browser, the placement square (its code is unchanged), burnt marks beside a turret.
+
 ## Measured
 
 **At the first 3 damage.** Same money, waves 4 to 9, Downtown, 2 god-mode bots that buy everything but turrets, turrets on fixed spots with full health every wave, the $100 change not spent. Mean per run of 20 seeds (24 run; 4 left out because a bot run got stuck in one of the variants).
