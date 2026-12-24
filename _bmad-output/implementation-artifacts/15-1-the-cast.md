@@ -1,9 +1,8 @@
 # Story 15.1: The cast
 
-Status: ready-for-dev
+Status: in-progress
 
-**Gate: do not start the build before Epic 14 (one PR, 14.1 to 14.6) is on master and master's CI is green.** Written 2026-12-24 against
-`claude/inspiring-noether-nfiqm1` @ `72cbdfc6`. First task: re-read every file named here on master and correct this story where it moved.
+**Gate open (2026-12-24):** Epic 14 is on master (merge `15a68bcd`, PR #86, CI green). Written against `72cbdfc6`; checked again on master `52e1749e`: protocol is 8 (use **9**), save version 5 (use **6**), `RunState` 61 of 63 fields, 8 types, records of 8 bytes, the mix as described. Between the two, `zombieAi.ts`, `screamer.ts`, `shield.ts`, `hordeEncoder.ts`, `restore.ts` and `migrations.ts` changed: re-read them first and correct this story where they moved. Player count scale is now 0.35 / 0.6 / 0.8 / 1.
 
 ## Story
 
