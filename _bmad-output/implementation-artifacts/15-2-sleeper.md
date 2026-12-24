@@ -153,6 +153,9 @@ Nothing. The 40 HP while lying and the 2 s are approved ("Ok"). Known limit: a p
 - `spitBandwidth.test.ts`: its seed now draws a Sleeper. With master's cast the numbers are master's exactly (43 spits, 106.5 B/s).
 - `syncState.test.ts` (2): the bodies' mask is sent once, on the first tick, which those tests took as idle. `difficulty.test.ts`: the wave's Sleepers are alive, not queued.
 
+- `replay.test.ts` seed 68 → 84: with the old cast seed 68 still rerolls 3 times, with the Sleeper not at all; 84 meets every condition listed above the constant.
+- `tenWaveSim.test.ts` counts spawned zombies as picks of a spawn point; a Sleeper lies in a body's place and picks none, so it is left out.
+
 ### Measured
 
 | | Before (`696e5223`) | After |
@@ -282,6 +285,8 @@ A bit easier for bots: a Sleeper takes a Walker's slot, or comes in wave 4 inste
 - `packages/shared/src/objectives/testObjectives.ts`
 - `packages/shared/src/player/freeSpot.ts`
 - `packages/shared/src/player/slow.test.ts`
+- `packages/shared/src/economy/tenWaveSim.test.ts`
+- `packages/shared/src/replay/replay.test.ts`
 - `packages/shared/src/run/runStateMachine.ts`
 - `packages/shared/src/save/migrations.test.ts`
 - `packages/shared/src/save/migrations.ts`

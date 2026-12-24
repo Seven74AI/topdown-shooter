@@ -27,8 +27,10 @@ const balance = loadBalance();
  * Story 14.6: 34 → 49 (the Smart turret's 7 damage: seed 34's bots now play to the vote and never reroll; 49 has a reroll, p0 only,
  * a turret upgrade, buildings standing at the end and no vote).
  * Story 15.1: 49 → 68 (waves 4 to 10 changed with the cast: seed 49's bots no longer reroll; 68 has all of the above).
+ * Story 15.2: 68 → 84 (the Sleeper joined the cast: seed 68's bots no longer reroll with the 5.13 list; with the old cast they
+ * still do, 3 times. 84 has all of the above).
  */
-const SEED = 68;
+const SEED = 84;
 const PLAYERS = 2;
 
 function record(): { log: InputLog; run: HeadlessRunLog; digest: number; kills: number } {
