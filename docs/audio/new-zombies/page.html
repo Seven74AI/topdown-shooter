@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>New zombies: pick the sounds</title>
-<meta name="claude:search" content="Listening page for the sounds of seven new zombies in a top-down zombie shooter. Two takes per moment to play and compare, with or without a fight in the background, and a button to pick each one by code. Also: sound effects, audio proposals, monster voices, game sound design.">
+<meta name="claude:search" content="Listening page for the sounds of seven new zombies in a top-down zombie shooter. Several takes per moment to play and compare, with or without a fight in the background, and a button to pick each one by code. Also: sound effects, audio proposals, monster voices, game sound design.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -44,14 +44,14 @@ button:focus-visible{outline:2px solid var(--key);outline-offset:2px}
 <body>
 <header class="w">
 <h1>New zombies: pick the sounds</h1>
-<p class="soft">Seven zombies, two takes for each moment. All are real recordings, cut and mixed for the game. You can pick both takes: the game then alternates. Bites, falls and gore keep today's sounds.</p>
+<p class="soft">Round 2: the three moments where nothing worked, with four new ideas each. The other 18 are settled. You can pick several: the game then alternates.</p>
 </header>
 <div id="top"><div class="w"><button id="bed" aria-pressed="false">Play in a fight</button></div></div>
 <main id="main"></main>
 <div id="bar"><div class="w"><p id="picks" aria-live="polite">No picks yet.</p><button id="copy">Copy my picks</button></div></div>
 <script>
 const D=/*DATA*/[];
-const KEY="new-zombie-sounds",picks=new Set();
+const KEY="new-zombie-sounds-2",picks=new Set();
 try{JSON.parse(localStorage.getItem(KEY)||"[]").forEach(c=>picks.add(c))}catch{}
 const $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>',STOP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/></svg>';
@@ -63,11 +63,11 @@ const bb=document.getElementById("bed");
 bb.onclick=()=>{const go=bed.paused;if(go)bed.play().catch(()=>{});else bed.pause();bb.setAttribute("aria-pressed",go);bb.textContent=go?"Stop the fight":"Play in a fight"};
 const order=D.flatMap(z=>z.moments.flatMap(m=>[...m.takes.map(t=>m.id+"-"+t[0]),m.id+"-none"])),btns=new Map();
 function show(){const l=order.filter(c=>picks.has(c));document.getElementById("picks").textContent=l.length?"Picked: "+l.join(", "):"No picks yet.";btns.forEach((b,c)=>b.setAttribute("aria-pressed",picks.has(c)));try{localStorage.setItem(KEY,JSON.stringify(l))}catch{}}
-function pickBtn(code,label,cls){const b=$("button",cls,label);b.dataset.code=code;btns.set(code,b);b.onclick=()=>{const m=code.split("-")[0];if(picks.has(code))picks.delete(code);else{if(code.endsWith("none"))["A","B"].forEach(k=>picks.delete(m+"-"+k));else picks.delete(m+"-none");picks.add(code)}show()};return b}
+function pickBtn(code,label,cls){const b=$("button",cls,label);b.dataset.code=code;btns.set(code,b);b.onclick=()=>{const m=code.split("-")[0];if(picks.has(code))picks.delete(code);else{if(code.endsWith("none"))order.filter(c=>c.startsWith(m+"-")).forEach(c=>picks.delete(c));else picks.delete(m+"-none");picks.add(code)}show()};return b}
 for(const z of D){const s=$("section","w");s.id=z.id;const h=$("div","head"),im=$("img");im.src=z.pic;im.alt="";const tx=$("div");tx.append($("h2","",z.name),$("p","soft",z.line));h.append(im,tx);s.append(h);
 for(const m of z.moments){const d=$("div","m");d.append($("h3","",m.id+" · "+m.name),$("p","soft",m.when));const g=$("div","takes");
 for(const[k,txt]of m.takes){const t=$("div","t"),b=$("button","play");b.innerHTML=PLAY;b.setAttribute("aria-label","Play "+m.id+"-"+k);b.onclick=()=>play(b,m.id+"_"+k);t.append(b,$("p","",txt),pickBtn(m.id+"-"+k,"Pick "+m.id+"-"+k,"pick"));g.append(t)}
-d.append(g,pickBtn(m.id+"-none","Neither, find better","no"));s.append(d)}
+d.append(g,pickBtn(m.id+"-none","None of these, find better","no"));s.append(d)}
 document.getElementById("main").append(s)}
 show();
 document.getElementById("copy").onclick=async e=>{const t=order.filter(c=>picks.has(c)).join(", ");let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=$("textarea");a.value=t;document.body.append(a);a.select();try{ok=document.execCommand("copy")}catch{}a.remove()}e.target.textContent=ok?"Copied":"Select the text and copy";setTimeout(()=>e.target.textContent="Copy my picks",1800)};
