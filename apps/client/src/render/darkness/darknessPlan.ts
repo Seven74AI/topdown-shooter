@@ -262,6 +262,8 @@ export interface DarknessInputs {
   molotovs: readonly DrawnZone[];
   flashes: FlashLights;
   nowS: number;
+  /** Story 14.5: a view's own lamps (the side objective). */
+  more?: (plan: DarknessPlan) => void;
   viewX: number;
   viewY: number;
   viewW: number;
@@ -321,6 +323,7 @@ export function planDarkness(plan: DarknessPlan, world: World, inp: DarknessInpu
       plan.addDisc(z.lightX, z.lightY, z.lightR, MOLOTOV_STRENGTH, TINT_FIRE);
     }
   }
+  inp.more?.(plan);
   inp.flashes.addTo(plan, inp.nowS);
   plan.finish();
 }

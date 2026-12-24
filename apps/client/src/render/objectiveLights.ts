@@ -97,7 +97,7 @@ export function lampLights(l: LightList, c: ObjectiveCode, P: Readonly<Objective
     l.add(FX_PANELS.policeBed[0], -2, 0, white);
   } else if (c === "RD-A") {
     lampAt(l, FX_LAMP_AMBER, DX, DY, lerp(0.055, 0.075, work), beacon);
-    l.add(FX_PANELS.setDim[0], -0.22, -0.24, 0.22 * work);
+    l.add(FX_PANELS.setDim[0], -0.22, -0.24, 0.22 * work * (1 - P.dish)); // the bar takes its place, it doesn't add to it
     if (P.dish > 0) {
       // the set's bar: as long as the dish has turned
       const bar = l.add(FX_PANELS.setBar[0], -0.36 + 0.14 * P.dish, -0.24, work);

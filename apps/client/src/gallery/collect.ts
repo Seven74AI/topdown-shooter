@@ -142,7 +142,8 @@ async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | 
             },
             () => {
               // Story 14.5: the side objectives (Generator, Ammo trucks, Radios), their lights, ring and marker
-              ensureObjectiveFx(this, [20, 30], 4);
+              const obj = loadBalance().objectives;
+              ensureObjectiveFx(this, [...new Set([obj.generator.holdS, obj.truck.holdS, obj.radio.holdS])], obj.ringM);
               ensureObjectiveArt(this, { worker: false });
               finishObjectiveArtNow();
             },

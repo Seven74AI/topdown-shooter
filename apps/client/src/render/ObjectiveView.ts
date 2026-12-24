@@ -42,13 +42,17 @@ const VIEW_MARGIN_M = 5.5;
 /** The marker keeps this far inside the view (m), and its tip this much more from the top edge (its disc is above it). */
 const PIN_EDGE_M = 0.65;
 const PIN_TOP_M = 0.75;
+/** Half the marker's disc with its arc, and the gap kept between its tip and the HUD below it. */
+const PIN_HALF_M = 0.52;
+const PIN_CLEAR_M = 0.1;
 /** The edge marker's reach (m): its arrow's tip. */
-const EDGE_REACH_M = 0.78;
+export const EDGE_REACH_M = 0.78;
 /** The ammo truck's flash on a weapon: how far ahead of the survivor, its radius (m) and strength. */
 const GIFT_AHEAD_M = 0.4;
 const GIFT_R_M = 0.9;
 const GIFT_A = 0.95;
 const MAX_GIFTS = 4;
+const LATE_FADE_S = 0.4;
 /** In the dark the blinking lamp opens it this much less than the work lamps. */
 const DARK_IDLE_K = 0.75;
 
@@ -185,6 +189,8 @@ export class ObjectiveView {
   private readonly ops = new OpList();
   private readonly lights = new LightList();
   private readonly edgeAt: EventArrowPlace = { x: 0, y: 0, angle: 0, side: 0 };
+  private readonly pinAt = { x: 0, y: 0 };
+  private readonly pinAvoid: ScreenRect[] = [];
   private onEdge = false;
   private id = -1;
   private code: ObjectiveCode | null = null;
@@ -195,6 +201,8 @@ export class ObjectiveView {
   private readonly dashes = new Map<number, Readonly<Record<RingBand, string>>>();
   private frameNo = 0;
   private holdS = 0;
+  /** The pictures came after the prop did (a slow phone, a late join): it fades in then, its lamps with it, not at once. */
+  private late = 0;
 
   /** `holdS`: how long each objective takes (one dash a second); `ringM`: how far the hold reaches (both the rules' numbers). */
   constructor(
@@ -233,15 +241,15 @@ export class ObjectiveView {
   }
 
   /** The look is known already, though it isn't there yet: its pictures are baked ahead. */
-  prepare(code: ObjectiveCode): void {
-    requestObjectiveArt(code);
+  prepare(code: string): void {
+    if (code in ICON_OF) requestObjectiveArt(code as ObjectiveCode);
   }
 
   /**
    * One frame. `s`: the objective (null: none); `stage`: the decay stage; `dark`: a blackout is on; `avoid`: the HUD's and the other
-   * arrows' rects (px) the edge marker keeps off.
+   * arrows' rects (px) the edge marker keeps off; `line`: the status line's rect, which only the marker over the prop keeps off.
    */
-  update(s: ObjectiveShown | null, dtS: number, cam: Readonly<ObjectiveCam>, stage: number, dark: boolean, avoid: readonly ScreenRect[]): void {
+  update(s: ObjectiveShown | null, dtS: number, cam: Readonly<ObjectiveCam>, stage: number, dark: boolean, avoid: readonly ScreenRect[], line: ScreenRect | null = null): void {
     pumpObjectiveArt(this.frameNo++);
     if (!s) {
       this.hide();
@@ -253,7 +261,9 @@ export class ObjectiveView {
       this.clock.reset(s.code === "AT-A" || s.code === "AT-B");
       this.edgeAt.side = 0;
       requestObjectiveArt(s.code);
+      this.late = objectiveArtReady(s.code) ? 1 : 0;
     }
+    if (this.late < 1 && objectiveArtReady(s.code)) this.late = s.ageS < 1 ? 1 : Math.min(1, this.late + dtS / LATE_FADE_S);
     this.x = s.x;
     this.y = s.y;
     if (stage !== this.tintStage) {
@@ -270,7 +280,7 @@ export class ObjectiveView {
       this.drawRing(s.holdS, l);
       this.drawParts(s.code, l);
     } else this.hideProp();
-    this.placeMarker(s, l, cam, avoid);
+    this.placeMarker(s, l, cam, avoid, line);
   }
 
   /** In a blackout: the lamps open the dark round the prop, amber, then the streetlights' warm white. */
@@ -278,10 +288,11 @@ export class ObjectiveView {
     const l = this.look;
     if (this.id < 0 || !this.code) return;
     const [idle, held, done] = POOLS[this.code];
-    const a = l.alpha * FIRE_STRENGTH;
+    const a = l.alpha * this.late * FIRE_STRENGTH;
     this.discs(plan, held, l.work * a, TINT_FIRE);
     this.discs(plan, idle, l.beacon * (1 - l.work) * DARK_IDLE_K * a, TINT_FIRE);
     this.discs(plan, done, l.white * a, TINT_FLOOD);
+    if (this.code === "RD-B") this.discs(plan, DARK_CASE, l.white * a, TINT_FLOOD); // its lamps stand away from the radio, whose screen is lit too
   }
   private discs(plan: DarknessPlan, list: readonly (readonly [number, number, number, number])[], strength: number, tint: number): void {
     if (strength < 0.05) return;
@@ -341,13 +352,13 @@ export class ObjectiveView {
     const k = glowK();
     this.pool.begin();
     this.putLights(poolLights(this.lights, c, l), this.pool, this.pool, k);
-    this.pool.end(this.x, this.y, l.alpha);
+    this.pool.end(this.x, this.y, l.alpha * this.late);
     this.lamps.begin();
     this.overLamp.begin();
     // the "glow" setting dims the bloom; a lamp still says whether it is on
     this.putLights(lampLights(this.lights, c, this.parts, l), this.lamps, this.overLamp, k);
-    this.lamps.end(this.x, this.y, l.alpha);
-    this.overLamp.end(this.x, this.y, l.alpha);
+    this.lamps.end(this.x, this.y, l.alpha * this.late);
+    this.overLamp.end(this.x, this.y, l.alpha * this.late);
   }
   private putLights(list: LightList, under: Sheet, over: Sheet, k: number): void {
     for (let i = 0; i < list.n && i < MAX_LIGHTS; i++) {
@@ -412,11 +423,11 @@ export class ObjectiveView {
         putOp(to.next(spec.key), spec.key, p.frame, p.at, o, false, this.tint);
       }
     }
-    this.body.end(this.x, this.y, l.alpha);
-    this.over.end(this.x, this.y, l.alpha);
+    this.body.end(this.x, this.y, l.alpha * this.late);
+    this.over.end(this.x, this.y, l.alpha * this.late);
   }
 
-  private placeMarker(s: ObjectiveShown, l: ObjectiveLook, cam: Readonly<ObjectiveCam>, avoid: readonly ScreenRect[]): void {
+  private placeMarker(s: ObjectiveShown, l: ObjectiveLook, cam: Readonly<ObjectiveCam>, avoid: readonly ScreenRect[], line: ScreenRect | null): void {
     this.onEdge = false;
     this.marker.setVisible(l.pinA > 0.004);
     if (l.pinA <= 0.004) {
@@ -438,7 +449,15 @@ export class ObjectiveView {
       const x1 = cam.vx + cam.vw - i.right * c - PIN_EDGE_M;
       const y0 = cam.vy + i.top * c + PIN_EDGE_M + PIN_TOP_M;
       const y1 = cam.vy + cam.vh - i.bottom * c - PIN_EDGE_M;
-      this.marker.setPosition(Math.max(x0, Math.min(x1, s.x)), Math.min(y1, Math.max(y0, s.y + PIN_Y[s.code])));
+const at = this.pinAt;
+      at.x = Math.max(x0, Math.min(x1, s.x));
+      at.y = Math.min(y1, Math.max(y0, s.y + PIN_Y[s.code]));
+      const blocks = this.pinAvoid;
+      blocks.length = 0;
+      for (let i = 0; i < avoid.length; i++) blocks.push(avoid[i] as ScreenRect);
+      if (line) blocks.push(line);
+      clearOfHud(at, blocks, cam, ppm, x0, y0, x1, y1);
+      this.marker.setPosition(at.x, at.y);
       discY = -PIN.up;
     }
     this.marker.setAlpha(l.pinA);
@@ -473,6 +492,39 @@ export class ObjectiveView {
       else seg.isCropped = false;
     }
   }
+}
+
+/** The finished radio case's screen in a blackout: x, y, radius (m), strength. */
+const DARK_CASE: readonly (readonly [number, number, number, number])[] = [[-0.95, 0, 0.9, 0.4]];
+const free = { x: 0, y: 0, d: 0 };
+/** Is a marker with its tip at (x, y) m under one of these HUD blocks? */
+function underHud(x: number, y: number, avoid: readonly ScreenRect[], cam: Readonly<ObjectiveCam>, ppm: number): boolean {
+  for (let i = 0; i < avoid.length; i++) {
+    const r = avoid[i] as ScreenRect;
+    if (x > cam.vx + r.x / ppm - PIN_HALF_M && x < cam.vx + (r.x + r.w) / ppm + PIN_HALF_M && y > cam.vy + r.y / ppm - PIN_CLEAR_M && y < cam.vy + (r.y + r.h) / ppm + PIN_TOP_M + PIN_HALF_M) return true;
+  }
+  return false;
+}
+/** The marker over the prop moves out from under the HUD (the wave line, the HP block, the buttons) by the shortest straight way that stays in view. */
+function clearOfHud(at: { x: number; y: number }, avoid: readonly ScreenRect[], cam: Readonly<ObjectiveCam>, ppm: number, x0: number, y0: number, x1: number, y1: number): void {
+  if (!underHud(at.x, at.y, avoid, cam, ppm)) return;
+  const e = 1e-6;
+  free.d = Infinity;
+  for (let i = 0; i < avoid.length; i++) {
+    const r = avoid[i] as ScreenRect;
+    for (let side = 0; side < 4; side++) {
+      const x = side === 0 ? cam.vx + r.x / ppm - PIN_HALF_M - e : side === 1 ? cam.vx + (r.x + r.w) / ppm + PIN_HALF_M + e : at.x;
+      const y = side === 2 ? cam.vy + r.y / ppm - PIN_CLEAR_M - e : side === 3 ? cam.vy + (r.y + r.h) / ppm + PIN_TOP_M + PIN_HALF_M + e : at.y;
+      const d = Math.abs(x - at.x) + Math.abs(y - at.y);
+      if (d >= free.d || x < x0 || x > x1 || y < y0 || y > y1 || underHud(x, y, avoid, cam, ppm)) continue;
+      free.x = x;
+      free.y = y;
+      free.d = d;
+    }
+  }
+  if (free.d === Infinity) return;
+  at.x = free.x;
+  at.y = free.y;
 }
 
 /** Puts a frame of the shared atlas on its zero point at its own size (× `sx`, `sy`). */

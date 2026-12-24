@@ -11,6 +11,7 @@ import { ObjectiveBake, setObjectiveBakeForTests } from "./city/objectiveBake";
 import { objectivePictureNames, objectivePictureSteps } from "./city/objectiveFrames";
 import { ABOVE_DARK } from "./darkness/aboveDark";
 import { TINT_FIRE, TINT_FLOOD, type DarknessPlan } from "./darkness/darknessPlan";
+import { statusLineRect } from "../scenes/hudTopLayout";
 import { newWaveControlRects, waveControlRects } from "./eventArrow";
 import { OBJECTIVE_CODES, OBJECTIVE_NUM as N, PIN_Y } from "./objectivePlan";
 
@@ -62,6 +63,32 @@ describe("Story 14.5: the marker", () => {
     }
   });
 
+  it("over a prop that is in view it is never under the HUD, and its tip stays within a step of the prop's top", () => {
+    const { scene, view } = make();
+    const m = markerOf(scene);
+    const avoid = waveControlRects(844, 390, INSETS, 1, newWaveControlRects());
+    let moved = 0;
+    for (let x = 1; x < 23; x += 0.25) for (let y = 0.5; y < 10.5; y += 0.25) {
+      view.update(S({ x, y }), 0.016, cam(), 2, false, avoid);
+      if (view.edgeArrowAt()) continue; // under a block: the arrow points at it
+      const [px, py] = [m.x * 36, m.y * 36];
+      for (const r of avoid) expect(px + 16 > r.x && px - 16 < r.x + r.w && py > r.y && py - 42 < r.y + r.h, `prop at ${x}, ${y}: marker at ${px}, ${py}`).toBe(false);
+      if (Math.hypot(m.x - x, m.y - y - PIN_Y["GN-E"]) > 0.01) moved++;
+    }
+    expect(moved).toBeGreaterThan(100);
+  });
+
+  it("over the prop it keeps off the status line too, which doesn't make it an edge arrow", () => {
+    const { scene, view } = make();
+    const m = markerOf(scene);
+    const line = statusLineRect(844, INSETS, 1, "Radio: paused, 14 s left".length, { x: 0, y: 0, w: 0, h: 0 });
+    expect(line.w).toBeGreaterThan(202); // measured in the game
+    view.update(S({ x: 422 / 36, y: 2.4 }), 0.016, cam(), 2, false, waveControlRects(844, 390, INSETS, 1, newWaveControlRects()), line);
+    expect(view.edgeArrowAt()).toBeNull();
+    const [px, py] = [m.x * 36, m.y * 36];
+    expect(px + 16 > line.x && px - 16 < line.x + line.w && py > line.y && py - 42 < line.y + line.h).toBe(false);
+  });
+
   it("off screen it is an arrow at the edge, off the HUD, turning to the prop without jumping", () => {
     const { scene, view } = make();
     const m = markerOf(scene);
@@ -108,6 +135,10 @@ describe("Story 14.5: the view", () => {
     expect(discs).toEqual([]);
     view.update(S({ held: true, progress: 0.4 }), 1, cam(), 2, true, []);
     expect([...scene.top].some((o) => o.visible && o.depth === ABOVE_DARK.pad)).toBe(true);
+    view.addLights(plan);
+    expect(discs).toEqual([]); // its pictures aren't there yet: no lamp shines without its prop
+    fakeArt(scene);
+    view.update(S({ held: true, progress: 0.4 }), 1, cam(), 2, true, []);
     view.addLights(plan);
     expect(discs.length).toBeGreaterThan(0);
     expect(discs.every((d) => d[4] === TINT_FIRE && (d[3] as number) <= 1)).toBe(true);
