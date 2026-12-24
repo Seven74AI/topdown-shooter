@@ -111,4 +111,6 @@ Checked in Chromium at 568 × 320 and 844 × 390, solo: panel before and after t
 
 `gate:fast` passes. `test:slow`: 6 files red on this branch. As on the starting commit: knockback fuzz layout 16, eventsRunSim seed 5, feedbackArtDomLayout. New in the full run: replay.test (a pinned list of command kinds, updated, passes now); bossRunSim seed 1 and tenWaveSim seed 1, where god-mode bots get pinned between three Riot zombies (the jam 14.4 describes; the upgrades change the course of the run). With `story-14-3-rules` merged (scratch copy, its bots) all of these but feedbackArtDomLayout (not run there) pass.
 
-Notes for the merge: `carCorner.test.ts › GOLDEN_DIGEST` conflicts with the other two rules branches and must be pinned again on the merged tree.
+After the review fixes and the merge of `claude/inspiring-noether-nfiqm1` (`034b7afb`): `gate:fast` passes (6,440 passed, 62 skipped). Slow tests of buildings, replay, boss, events, objectives, economy, save, bots and knockback: only the knockback fuzz layout 16 is red, as before. `carCorner.test.ts › GOLDEN_DIGEST` pinned again: only the balance version changed (checked).
+
+Notes for the merge: `story-14-3-rules` changes the same digest; pin it again when it lands.
