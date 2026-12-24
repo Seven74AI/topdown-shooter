@@ -56,4 +56,7 @@ ST, GR, LM, SL, LO, RP (rope), DG (dog), FF, SC, RZ, each `-A/-B/-C`.
 - **Lineman: LM-A, LM-B, LM-C rejected** (designer 2026-12-24: "not good enough. Try alternatives. The best one was the first in terms of cables.
   But not that good to be selected"). "Problem is we don't really understand what they are."
   Round 2 (LM-D electrician, LM-E cable arm, LM-F power pole, LM-G fuse box; rule: it must read as "electric" at once): **LM-D picked**
-  ("LMD is good, make 2 more like this one"). Round 3 on the page, waiting for a pick: LM-H foreman, LM-I apprentice, same recipe as LM-D (E, F, G: commit d7dcb8c).
+  ("LMD is good, make 2 more like this one"). Round 3: LM-H foreman and LM-I apprentice, same recipe as LM-D: **picked** ("Ok"). Final Lineman looks: **LM-D, LM-H, LM-I**
+  (E, F, G not taken: commit d7dcb8c).
+- **All looks are final** (designer 2026-12-24; asked if any other zombie is hard to understand: "No it's ok"). 26 looks, nine zombies.
+- **Next:** how they enter the game (waves, how many per run, build order, open rules listed as notes on the page). Not discussed yet.
