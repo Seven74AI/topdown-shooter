@@ -1,6 +1,6 @@
 # Story 15.2: Sleeper
 
-Status: review
+Status: done
 
 **Gate open (2026-12-24):** 15.1 is on master (`ef15b950`). This story was written against Epic 14 before that: re-read every file it names first and correct it where the code moved.
 
@@ -370,3 +370,9 @@ Re-review of the same day, on `306260c2`: the two mediums and all guards confirm
 - 2026-12-24: no body within 6 m of a player's start (`bodies.startClearM`), sheet 358 retaken. `carCorner` digest re-pinned: only `balance.version` changed (checked).
 - 2026-12-24: review findings fixed (`7b88d20` behaviour, `29fc7d5` tests), texts corrected, still `352-body`.
 - 2026-12-24: re-review's R1 to R3 fixed.
+
+### Re-review, round 1 and landing (2026-12-24)
+
+No high or medium; three lows (R1 body popping in at the wave's end, R2 one frame without bodies at a camera jump, R3 the wake-up sound's peak) fixed in `426456ed`, that diff read by the main session (AGENTS §3 cap). Merged as PR #88 (`31dae260`), CI green.
+
+Known, left: heavy-fight frame rate 44.6 to 41.8-42.3 in software drawing (limit is 2; to measure on a real phone); a place where a Sleeper got up in view and that never leaves the view can hide the next Sleeper there until it gets up; the zombie counter at the last-5 rush hints how many still lie.

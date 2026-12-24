@@ -8,9 +8,10 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 
 | # | Story | Question | Taken | Other options | Why | To change it |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 15.2 | How loud a Sleeper's wake-up and rattle are in the game | About 3 dB under the sound page's relation: as loud as the Screamer's scream | As on the page (louder than the scream) | The scream is the bigger danger | One level per sound |
+| 1 | 15.2 | How loud a Sleeper's wake-up and rattle are in the game | The wake-up measures as loud as the Screamer's scream (its sharpest peaks held down so it can't distort); the rattle sits about 3 dB under the page's relation | As on the page (louder than the scream) | The scream is the bigger danger | One level per sound |
 | 2 | 15.1, 15.2 | The card before a zombie's walk is loaded | It stands still in the window, then walks | Empty window until loaded | A picture from the first moment | Client only |
 | 3 | 15.2 | The last 5 zombies of a wave rush the players: do lying Sleepers count? | No: when 5 others are left, those rush as today | They count, so the last ordinary zombies stop rushing while Sleepers lie around | Waves end as fast as before | One check in the wave code |
 | 4 | 15.2 | Sleepers are in place at the wave start, so things timed by "how many have come" (events, Brutes) can come up to 4 to 6 zombies early | Accepted | Leave them out of that count | Hard to notice, and simpler | One count in the wave code |
+| 5 | 15.2 | The 12 bodies cost 2 to 3 frames per second in the heaviest test fight without a graphics card (44.6 to about 42; our limit is 2) | Accepted, to try on a real phone | Fewer bodies, or simpler pictures | A phone's graphics chip draws them; not measured there yet | Number of bodies in the balance file |
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
