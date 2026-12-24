@@ -53,4 +53,5 @@ ST, GR, LM, SL, LO, RP (rope), DG (dog), FF, SC, RZ, each `-A/-B/-C`.
 
 - Several looks of one zombie appear at random, like the Brutes (as the page said).
 - Not picked: ST-C, GR-A, SL-A, SC-C.
-- **Lineman: OPEN.** The designer's list had no LM code; asked whether it was forgotten, needs a redraw or is dropped.
+- **Lineman: LM-A, LM-B, LM-C rejected** (designer 2026-12-24: "not good enough. Try alternatives. The best one was the first in terms of cables.
+  But not that good to be selected"). Round 2 being drawn: LM-D bandolier, LM-E cable arm, LM-F crossarm, LM-G burnt one.

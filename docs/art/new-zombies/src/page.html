@@ -25,6 +25,7 @@ nav a:hover{color:var(--key)}
 section{padding-block:clamp(36px,5vw,64px);border-bottom:1px solid var(--line)}
 .idea{font:500 20px/1.35 var(--disp);color:var(--key);max-width:44ch}
 .looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.looks:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
 .look{background:var(--up)}.look div{padding:12px 14px 14px}
 .look b{font:600 19px/1.2 var(--disp);display:block}.look p{font-size:15px;margin:6px 0 12px}
 button{font:500 15px/1.2 "Inter",sans-serif;min-height:44px;padding:8px 14px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;cursor:pointer}
@@ -42,7 +43,7 @@ ol,ul{margin:0 0 10px;padding-left:22px}li{margin-bottom:6px;max-width:76ch;colo
 #bar .w{display:flex;gap:12px;align-items:center;padding-block:10px}
 #bar p{flex:1;margin:0;font-size:15px;max-width:none;overflow-wrap:anywhere;max-height:3.1em;overflow-y:auto}
 #bar button{flex:none}
-@media(max-width:620px){.looks{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.looks,.looks:has(>:nth-child(4)){grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
