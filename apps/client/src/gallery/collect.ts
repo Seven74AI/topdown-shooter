@@ -20,6 +20,8 @@ import { ensureHeliAtlas } from "../render/city/heliArt";
 import { ensureCrewAtlas, pumpCrewRelight } from "../render/city/crewArt";
 import { CITY_MATERIALS_FRAMES, CITY_MATERIALS_KEY, CITY_MATERIALS_URL } from "../render/city/cityMaterialsAtlas";
 import { ensureEventTextures } from "../render/city/eventArt";
+import { ensureObjectiveArt, finishObjectiveArtNow } from "../render/city/objectiveBake";
+import { ensureObjectiveFx } from "../render/city/objectiveFx";
 import { ensureLootBagTextures } from "../render/city/lootBagAtlas";
 import { loadBalance } from "@topdown/shared";
 import { SurvivorLayerPool } from "../render/SurvivorLayerPool";
@@ -137,6 +139,12 @@ async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | 
               ensureEventTextures(this);
               ensureLootBagTextures(this, loadBalance().loot.glint.rimAlpha); // Story 7.12: the five loot bags, ring, glint, badge
               new SurvivorLayerPool(this);
+            },
+            () => {
+              // Story 14.5: the side objectives (Generator, Ammo trucks, Radios), their lights, ring and marker
+              ensureObjectiveFx(this, [20, 30], 4);
+              ensureObjectiveArt(this, { worker: false });
+              finishObjectiveArtNow();
             },
           ];
           progress?.(0, steps.length + 1);

@@ -13,6 +13,16 @@
  */
 export type G = CanvasRenderingContext2D;
 let makeCanvas: (w: number, h: number) => HTMLCanvasElement = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+/** Story 14.5: runs `f` with every canvas of this renderer made by `make` (a bake worker's OffscreenCanvas, a node canvas in tests). */
+export function withLootCanvas<T>(make: (w: number, h: number) => HTMLCanvasElement, f: () => T): T {
+  const prev = makeCanvas;
+  makeCanvas = make;
+  try {
+    return f();
+  } finally {
+    makeCanvas = prev;
+  }
+}
 export function canvas(w: number, h: number): HTMLCanvasElement { return makeCanvas(w, h); }
 export function ctx(c: HTMLCanvasElement): G { return c.getContext("2d", { willReadFrequently: true }) as G; }
 export function roundRect(g: G, x: number, y: number, w: number, h: number, r: number): void { g.beginPath(); g.roundRect(x, y, w, h, r); }
@@ -103,6 +113,15 @@ export function maskOf(w: number, h: number, draw: (g: G) => void, blur = 0): Fl
 }
 
 export function render(o: Relief): HTMLCanvasElement {
+  const it = renderSteps(o);
+  let r = it.next();
+  while (!r.done) r = it.next();
+  return r.value;
+}
+/** Rows per step of `renderSteps`. */
+const STEP_ROWS = 12;
+/** Story 14.5: `render` in short steps, for a bake on the main thread. */
+export function* renderSteps(o: Relief): Generator<void, HTMLCanvasElement, void> {
   const ss = o.ss ?? 1;
   const w = o.w * ss;
   const h = o.h * ss;
@@ -116,9 +135,13 @@ export function render(o: Relief): HTMLCanvasElement {
   const eng = o.engrave ? maskOf(w, h, up(o.engrave), 0.6 * ss) : null;
   const engW = o.engrave ? maskOf(w, h, up(o.engrave), 2.5 * ss) : null;
   const regions: Record<string, Float32Array> = {};
-  for (const [k, f] of Object.entries(o.regions ?? {})) regions[k] = maskOf(w, h, up(f), 0.6 * ss);
+  for (const [k, f] of Object.entries(o.regions ?? {})) {
+    yield;
+    regions[k] = maskOf(w, h, up(f), 0.6 * ss);
+  }
   const H = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
+    if (y % STEP_ROWS === 0) yield;
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const fx = x / ss;
@@ -145,6 +168,7 @@ export function render(o: Relief): HTMLCanvasElement {
   const r: Record<string, number> = {};
   const keys = Object.keys(regions);
   for (let y = 1; y < h - 1; y++) {
+    if (y % STEP_ROWS === 0) yield;
     for (let x = 1; x < w - 1; x++) {
       const i = y * w + x;
       const a = foot[i] as number;
