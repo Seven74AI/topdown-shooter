@@ -19,6 +19,7 @@ import { ensureHudPlates } from "../render/city/hudPlates";
 import { ensureHeliAtlas } from "../render/city/heliArt";
 import { ensureCrewAtlas, pumpCrewRelight } from "../render/city/crewArt";
 import { CITY_MATERIALS_FRAMES, CITY_MATERIALS_KEY, CITY_MATERIALS_URL } from "../render/city/cityMaterialsAtlas";
+import { ensureRoofFansWhole, ensureRoofLifeArt } from "../render/city/roofLifeArt";
 import { ensureEventTextures } from "../render/city/eventArt";
 import { ensureObjectiveArt, finishObjectiveArtNow } from "../render/city/objectiveBake";
 import { ensureTurretArt, finishTurretArtNow } from "../render/city/turretBake";
@@ -139,6 +140,8 @@ async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | 
               }
               ensureEventTextures(this);
               ensureLootBagTextures(this, loadBalance().loot.glint.rimAlpha); // Story 7.12: the five loot bags, ring, glint, badge
+              ensureRoofLifeArt(this); // Story 9.24: the roof fans' layers and the smoke / steam puffs
+              ensureRoofFansWhole(this); // …and the fans put together
               new SurvivorLayerPool(this);
             },
             () => {

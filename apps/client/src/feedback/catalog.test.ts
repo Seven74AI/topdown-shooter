@@ -33,6 +33,22 @@ describe("Story 10.13: the feedback catalog", () => {
     expect(items[1]!.preview).toEqual(["chars_walker_a/zombie_walker_a_w0", "chars_walker_a/zombie_walker_a_w1"]);
   });
 
+  it("Stories 14.3, 14.4: the Screamer's and the Riot zombie's sheets are zombies, never \"Other art\"", () => {
+    const frames = [
+      f("chars_screamer_a", "zombie_screamer_a_w0"),
+      f("atlas_characters", "zombie_screamer_a"),
+      f("chars_screamer_b_x", "zx_screamer_b_heap"),
+      f("chars_riot_b", "zombie_riot_b_w0"),
+      f("chars_riot_a_x", "zx_riot_a_heap"),
+    ];
+    expect(buildArtCatalog(frames).map((i) => [i.id, i.title]).sort()).toEqual([
+      ["zombies/riot_a_deaths", "Riot zombie A: deaths and gore"],
+      ["zombies/riot_b", "Riot zombie B"],
+      ["zombies/screamer_a", "Screamer A"],
+      ["zombies/screamer_b_deaths", "Screamer B: deaths and gore"],
+    ]);
+  });
+
   it("names the other kinds (survivors, Behemoth, weapons, buildings, streets, events, effects, UI)", () => {
     const cases: [string, string, string][] = [
       ["chars_survivorgun_shotgun_a", "survivorgun_shotgun_a", "survivors/holding_shotgun_a"],
@@ -44,6 +60,9 @@ describe("Story 10.13: the feedback catalog", () => {
       ["atlas_buildings_wood", "building_wall_woodin0", "buildings/wall_wood"],
       ["atlas_buildings", "building_beartrap_open", "buildings/beartrap"],
       ["atlas_downtown", "prop_policefront_2b", "streets/policefront"],
+      ["roof_life", "fan_blades_1", "streets/roof_fans"],
+      ["roof_life", "puff_2", "streets/roof_smoke"],
+      ["roof_fans_whole", "fan_whole_1", "streets/roof_fans"],
       ["event_atlas", "event_crate_a", "events/supply_drop"],
       ["objective_gne", "body", "events/objective_gne"],
       ["objective_ata", "body", "events/objective_ata"],
@@ -62,6 +81,13 @@ describe("Story 10.13: the feedback catalog", () => {
       const p = place(g, n);
       expect(p && `${p.section}/${p.slug}`, `${g}/${n}`).toBe(id);
     }
+  });
+
+  it("Story 9.24: the roof fans' card shows whole fans, not their loose layers", () => {
+    const frames = [f("roof_life", "fan_well_0"), f("roof_life", "fan_blades_0"), f("roof_life", "fan_top_0"), f("roof_fans_whole", "fan_whole_0"), f("roof_fans_whole", "fan_whole_2")];
+    const [item] = buildArtCatalog(frames);
+    expect(item?.frames).toHaveLength(5);
+    expect(item?.preview).toEqual(["roof_fans_whole/fan_whole_0", "roof_fans_whole/fan_whole_2"]);
   });
 
   it("every frame lands in exactly one item; an unknown texture becomes its own 'Other art' item; ids are valid answer keys", () => {

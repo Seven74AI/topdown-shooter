@@ -40,7 +40,9 @@
 import type { CoverObject, DistrictMap, MapBox, VisualProp } from "@topdown/shared";
 import { drawFrame, drawOverlay, mulberry, rng, type Bounds, type CityScene } from "./drawCity";
 import { MAP_PX_PER_M, type Dressing } from "./dressing";
-import { crackPath, takeLookOf, type TakeFront, type TakeLook } from "./takeLook";
+import { crackPath, notBuilding, takeLookOf, type TakeFront, type TakeLook } from "./takeLook";
+import { fanOf, roofLayoutOf, type RoofLayout } from "./roofLayout";
+import { STACK_REACH_M, drawStack } from "./roofStackArt";
 import { GROUND, LIGHT_DIR, ROOFS, shadowLenPx } from "./palette";
 import { PROP_PUMP, type AtlasCanvas } from "./spriteAtlas";
 import { ROOF_KIND, pfbm, roofKey, TILE_PPM, type Tile } from "./cityMaterials";
@@ -871,26 +873,6 @@ function buildingShadow(g: G, b: { x: number; y: number; w: number; h: number },
   g.fillRect(b.x - 0.03, b.y - 0.03, b.w + 0.06, b.h + 0.06);
 }
 
-interface URect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-/** The game's own roof-unit placement (`drawCity.ts › placeAll`, same random stream): the units stay where they are. */
-function placeAll(R: () => number, ix: number, iy: number, iw: number, ih: number, n: number, minW: number, maxW: number, avoid: URect[]): URect[] {
-  const out = avoid.slice();
-  for (let t = 0; t < n * 30 && out.length < n + avoid.length; t++) {
-    const w = minW + R() * (maxW - minW);
-    const h = w * (0.55 + R() * 0.5);
-    const x = ix + R() * (iw - w);
-    const y = iy + R() * (ih - h);
-    if (out.some((o) => x < o.x + o.w + 8 && x + w + 8 > o.x && y < o.y + o.h + 8 && y + h + 8 > o.y)) continue;
-    out.push({ x, y, w, h });
-  }
-  return out.slice(avoid.length);
-}
-
 /** A raised box on a roof (HVAC, plant room): shadow along the light, body lit top-left, louvres and a fan. */
 function roofUnit(g: G, x: number, y: number, w: number, h: number, hM: number, col: string, fan: boolean, stage: number): void {
   softBoxShadow(g, x, y, w, h, shadowLenPx(hM) / P, 0.55);
@@ -906,9 +888,7 @@ function roofUnit(g: G, x: number, y: number, w: number, h: number, hM: number, 
   g.fillRect(x, y + h - 0.03, w, 0.03);
   g.fillRect(x + w - 0.03, y, 0.03, h);
   if (fan) {
-    const r = Math.min(w, h) * 0.32;
-    const cx = x + w * 0.62;
-    const cy = y + h / 2;
+    const { x: cx, y: cy, r } = fanOf({ x, y, w, h });
     g.fillStyle = "#1b1c1d";
     g.beginPath();
     g.arc(cx, cy, r, 0, TAU);
@@ -1008,7 +988,7 @@ function building(g: G, b: { x: number; y: number; w: number; h: number; name: s
     g.restore();
   }
   // roof furniture, at the game's positions (same random stream as `drawCity.ts › building`)
-  el(g, "roof units", () => roofFurniture(g, b, stage));
+  el(g, "roof units", () => roofFurniture(g, L.roofs.get(b.name) ?? roofLayoutOf(b, D), stage));
   // parapet: a coping 0.3 m wide, lit on its top-left edges, its inner shadow on the deck
   el(g, "parapet", () => {
     g.fillStyle = "rgba(0,0,0,0.3)";
@@ -1058,66 +1038,13 @@ const nameSeed = (s: string): number => {
   return (h >>> 0) & 0xffff;
 };
 
-function roofFurniture(g: G, b: { x: number; y: number; w: number; h: number; name: string }, stage: number): void {
-  // in map px, like the game, then converted
-  const R = rng(b.name);
-  const X = b.x * P;
-  const Y = b.y * P;
-  const Wp = b.w * P;
-  const Hp = b.h * P;
-  const pad = Math.min(6, Wp / 6, Hp / 6);
-  const ix = X + pad;
-  const iy = Y + pad;
-  const iw = Wp - 2 * pad;
-  const ih = Hp - 2 * pad;
-  const feature = D.roofFeature[b.name];
-  // consume the game's stream exactly as `building` does before placing units
-  if (feature !== "metal") {
-    for (let i = 0; i < (iw * ih) / 40; i++) {
-      R();
-      R();
-      R();
-    }
-    for (let i = 0; i < 5; i++) {
-      R();
-      R();
-      R();
-      R();
-      R();
-    }
-  }
-  const units: URect[] = [];
-  if (feature === "tank") {
-    const tx = (ix + iw * 0.7) / P;
-    const ty = (iy + ih * 0.25) / P;
-    waterTank(g, tx, ty, 18 / P, stage);
-    units.push({ x: tx * P - 26, y: ty * P - 26, w: 52, h: 52 });
-    roofUnit(g, (ix + 18) / P, (iy + ih - 70) / P, 46 / P, 40 / P, 2.4, "#6f6c66", false, stage);
-    units.push({ x: ix + 18, y: iy + ih - 70, w: 46, h: 40 });
-  }
-  if (feature === "skylights") {
-    roofUnit(g, (ix + 30) / P, (iy + 40) / P, 70 / P, 56 / P, 3, "#6d7176", false, stage);
-    units.push({ x: ix + 30, y: iy + 40, w: 70, h: 56 });
-    for (let q = 0; q < 3; q++) {
-      skylight(g, (ix + 130) / P, (iy + 120 + q * 46) / P, 80 / P, 30 / P, stage);
-      units.push({ x: ix + 130, y: iy + 120 + q * 46, w: 80, h: 30 });
-    }
-  }
-  const sign = D.signs[b.name];
-  if (sign) {
-    const sy = Hp > Wp * 1.2 ? Y + Hp * 0.3 : Y + Hp * 0.62;
-    units.push({ x: X + Wp / 2 - 80, y: sy - 22, w: 160, h: 44 });
-  }
-  const m = 16;
-  const n = Math.round((iw * ih) / 9000);
-  if (iw > 2 * m + 40 && ih > 2 * m + 40) {
-    for (const u of placeAll(R, ix + m, iy + m, iw - 2 * m, ih - 2 * m, n, 18, 34, units)) roofUnit(g, u.x / P, u.y / P, u.w / P, u.h / P, 0.9, "#7a7d7c", true, stage);
-    for (let i = 0; i < 4; i++) {
-      const vx = (ix + m + R() * (iw - 2 * m)) / P;
-      const vy = (iy + m + R() * (ih - 2 * m)) / P;
-      ventPipe(g, vx, vy);
-    }
-  }
+/** The roof's still furniture, bottom to top, where `roofLayout.ts` puts it (Story 9.24: the moving parts read the same). */
+function roofFurniture(g: G, l: RoofLayout, stage: number): void {
+  if (l.tank) waterTank(g, l.tank.x, l.tank.y, l.tank.r, stage);
+  if (l.plant) roofUnit(g, l.plant.x, l.plant.y, l.plant.w, l.plant.h, l.plant.hM, l.plant.col, false, stage);
+  for (const s of l.skylights) skylight(g, s.x, s.y, s.w, s.h, stage);
+  for (const u of l.units) roofUnit(g, u.x, u.y, u.w, u.h, 0.9, "#7a7d7c", true, stage);
+  for (const v of l.vents) ventPipe(g, v.x, v.y);
 }
 function waterTank(g: G, x: number, y: number, r: number, stage: number): void {
   // a wooden water tank on a steel frame (New York style): its shadow, the staves, the conical lid, hoops
@@ -1840,8 +1767,7 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
   // buildings: shadows first (all), then roofs
   // (a wall with a height in the dressing that is not a pump, the bus or a low wall)
   const heights = D.heightByName;
-  const notBuildings = [...D.pumps, ...D.walls, "city_bus", "bus_hull"];
-  const buildings = cs.walls.filter((w) => heights[w.name] !== undefined && !notBuildings.includes(w.name));
+  const buildings = cs.walls.filter((w) => heights[w.name] !== undefined && !notBuilding(w.name, D));
   const lowWalls = cs.walls.filter((w) => L.dressing.walls.includes(w.name));
   step(() => {
     for (const w of buildings) buildingShadow(g, boxOf(w), heights[w.name] ?? 8, 0.55);
@@ -1859,6 +1785,8 @@ export function* downtownBaseSteps(g: G, s: number, cs: CityScene, bd: Bounds): 
     el(g, "roofs", () => {
       if (stage >= 4) for (const rr of D.ruinedRoofs) if (rr.stage <= stage) cavedRoof(g, rr.poly, rr.seed, stage);
     });
+    // Story 9.24: the brick chimneys, with their soot, before the night's light
+    for (const st of L.stacks) if (st.x > r.x0 - STACK_REACH_M && st.x < r.x0 + r.w + STACK_REACH_M && st.y > r.y0 - STACK_REACH_M && st.y < r.y0 + r.h + STACK_REACH_M) drawStack(g, st);
   });
   yield;
   step(() => el(g, "shop fronts", () => shopFronts(g, stage)));

@@ -185,7 +185,7 @@ export {
   updateGas,
   type BlastQueue,
 } from "./zombies/bloater"; // Story 5.8
-export { screamElapsedTicks, screamerStats, setScreamElapsedTicks } from "./zombies/screamer"; // Story 14.3
+export { isRushing, screamElapsedTicks, screamerStats, setScreamElapsedTicks } from "./zombies/screamer"; // Story 14.3
 export { shieldStats, shieldStops, wayRoundShield } from "./zombies/shield"; // Story 14.4
 export { createSpatialGrid, queryRadius, queryRect, rebuildGrid, type SpatialGrid } from "./core/spatialGrid";
 export {
@@ -238,6 +238,7 @@ export {
   MAX_WIRE_ZOMBIE_STATE,
   MAX_WIRE_ZOMBIE_TYPE,
   boostedOfTypeState,
+  SCREAM_RUSH_BIT,
   isScreamClockTypeState,
   wireType,
   typeOfTypeState,

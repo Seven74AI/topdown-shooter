@@ -13,5 +13,9 @@
   "objectiveSafeM": 4,
   "flankWithinM": 6,
   "flankDistM": 1.4,
-  "flankMarginDeg": 30
+  "flankMarginDeg": 30,
+  "flankKeepS": 2,
+  "heldS": 5,
+  "openM": 3,
+  "openWalkS": 6
 }

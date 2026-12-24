@@ -48,7 +48,7 @@ import {
   ZOMBIE_TYPES,
   parseWaveMix,
   parseStartWave,
-  isRushState,
+  isRushing,
   BOSS_STATE,
   darknessAlpha,
   acidSpitOf,
@@ -1079,7 +1079,7 @@ export class GameScene extends Phaser.Scene {
     this.applyZoom();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.applyZoom, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.readEventInsets, this); // Story 6.8 review M2
-    this.cityView = new CityView(this, world.map, cam.zoom, lowFx, () => this.runSeed); // Story 6.2: the lamp flicker key
+    this.cityView = new CityView(this, world.map, cam.zoom, lowFx, () => this.runSeed, balance.controls.fx); // Story 6.2: the lamp flicker key; 9.24: the roof caps
     if (stress !== null) {
       // Fixed ?stress scenario (release too): god mode, waves paused, Walkers inside the view, Pistol.
       const view = viewAround(world.map, cx, cy, this.scale.width / cam.zoom, this.scale.height / cam.zoom, { x: 0, y: 0, w: 0, h: 0 });
@@ -1370,7 +1370,7 @@ export class GameScene extends Phaser.Scene {
     let n = 0;
     for (let i = 0; i < z.aliveCount && n < MAX_RUSH_MARKERS; i++) {
       const id = z.aliveIds[i] as number;
-      if (!isRushState(z.state[id] as number)) continue; // Story 5.6: a rushing Spitter in its windup too
+      if (!isRushing(host.world, id)) continue; // Story 5.6: a rushing Spitter in its windup too; 14.3: a screaming Screamer
       const x = (z.prevX[id] as number) + ((z.x[id] as number) - (z.prevX[id] as number)) * alpha;
       const y = (z.prevY[id] as number) + ((z.y[id] as number) - (z.prevY[id] as number)) * alpha;
       (this.chevrons[n] as Phaser.GameObjects.Triangle).setPosition(x, y - CHEVRON_LIFT_M).setVisible(true);

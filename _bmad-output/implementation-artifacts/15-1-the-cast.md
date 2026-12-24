@@ -1,0 +1,150 @@
+# Story 15.1: The cast
+
+Status: ready-for-dev
+
+**Gate: do not start the build before Epic 14 (one PR, 14.1 to 14.6) is on master and master's CI is green.** Written 2026-12-24 against
+`claude/inspiring-noether-nfiqm1` @ `72cbdfc6`. First task: re-read every file named here on master and correct this story where it moved.
+
+## Story
+
+As a player, I want each run to bring four special zombies out of nine and to meet each one first, so that runs differ and I still learn them.
+
+## Acceptance criteria
+
+From `epics.md` › Story 15.1 (designer, 2026-12-24: N1 to N5).
+
+1. **Draw.** The cast is drawn once from the run's seed: one Trick (Sleeper, Looter, Screamer) arriving in wave 4, one Hunter (Stalker, Grabber, Chained) in wave 5, one Fort breaker (Riot zombie, Firefighter, Lineman) in wave 7, one of those left in wave 8. Same seed, same cast.
+2. **Only zombies that exist.** The pool holds the types already built. A slot whose family has none is skipped, and so is the surprise when nothing is left.
+3. **When.** A cast zombie is in the mix from its arrival to wave 9. None in wave 10. Every endless wave uses the whole pool.
+4. **How many.** They take the Walkers' share: wave sizes and the 150-alive cap don't change. At most 6 specials alive together (15.2 will leave out Sleepers still lying down); each type's own `maxAlive` holds too.
+5. **Card.** In the build phase before its arrival every player sees the new zombie's picture, name and one line on what it does and how to beat it. Who missed it (late join, everyone Ready at once) sees it in the arrival wave.
+6. **Survives** reconnect, a mid-run join, save and resume.
+7. **Move.** Screamer and Riot zombie leave their fixed shares in `waves.json › mix` and come through the cast only.
+8. **Wire.** The horde record carries at least 16 types and the states the seven new zombies need, widened once; the protocol bump is logged (NR-3).
+
+## What the game does after this story alone
+
+Only the Screamer and the Riot zombie are built, so **every run has the Screamer from wave 4 and the Riot zombie from wave 7**, and no Hunter or surprise. Two differences from Epic 14: the Riot zombie comes in wave 7 (was 6), and neither is in wave 10. Runs start to differ with 15.2 (Sleeper).
+
+## Numbers
+
+Agreed: arrival waves 4 / 5 / 7 / 8, last wave 9, 6 alive. **Approved 2026-12-24** (first values, `waves.json › cast`):
+
+| What | Value |
+| --- | --- |
+| Screamer | 2 % of the arrival wave, then 3 % |
+| Riot zombie | 3 % of the arrival wave, then 4 % |
+| Rounding | down, at least 1 |
+| Sprint wave | the share is taken from the smaller wave |
+| Later stories | a type may give a fixed count per wave in place of a percent (Sleeper 4 to 6, Looter 1) |
+
+`mix` goes back to the shares from before 14.3 (Walkers 50 / 45 / 40 / 38 / 35 / 40 / 38 in waves 4 to 10; the other types don't move). At 4 players, wave 4 has 3 Screamers and wave 9 has 10, as today.
+
+## Card texts (approved 2026-12-24; only the first two are used in this story)
+
+| Zombie | Line |
+| --- | --- |
+| Screamer | Its scream makes the horde run. Kill it first. |
+| Riot zombie | Its shield stops bullets. Get round it. |
+| Sleeper | Looks dead. Shoot bodies that twitch. |
+| Looter | Steals your cash. Kill it to get it back. |
+| Stalker | Moves when nobody looks. Keep it in sight. |
+| Grabber | Holds you still. A friend must kill it. |
+| Chained | Two on one line. Kill both together. |
+| Firefighter | Fire can't hurt it. Use bullets. |
+| Lineman | Turns off turrets and lights. Kill it far away. |
+
+## Tasks
+
+- [ ] **T0 Rebase the plan** (gate above). Check: protocol and save version on master, `RunState` field count, `ZOMBIE_TYPES`, the mix.
+- [ ] **T1 Wire** (AC 8), alone in its own commit, no rule change.
+- [ ] **T2 Balance and draw** (AC 1, 2, 7).
+- [ ] **T3 Wave director** (AC 3, 4).
+- [ ] **T4 Sync, save, resume** (AC 6).
+- [ ] **T5 Card** (AC 5). Look picked: CD-A, MV-B (see Open). The spec is `docs/art/15-1-card/page/card.js › drawCard`.
+- [ ] **T6 Dev switch, bots, sims, docs.**
+
+### T1 Wire: `packages/shared/src/net/hordeFormat.ts`
+
+Today `typeState` is one byte: bits 0–2 type, 3 sped up, 4–6 state, 7 burning. All 8 types and all 8 states are used. New zombies need both (lying, getting up, fleeing, frozen, holding), so widen both now.
+
+- `typeState` becomes a **u16, little-endian**: bits 0–4 type (32), 5–9 state (32), 10 burning, 11 sped up, 12–15 zero (free).
+- `HORDE_RECORD_BYTES` 8 → 9. A `HORDE_CHG_TYPE_STATE` change carries 2 bytes. The mask byte doesn't change.
+- `MAX_WIRE_ZOMBIE_TYPE` and `MAX_WIRE_ZOMBIE_STATE` → 31. Go through the helpers (`packTypeState`, `typeOfTypeState`, `stateOfTypeState`, `boostedOfTypeState`, `burningOfTypeState`, `wireType`, `wireState`, `isScreamClockTypeState`); keep their names, so callers don't change. Remove the nibble constants.
+- **Silent trap: every `Uint8Array` that stores a typeState cuts it to 8 bits without an error.** Make them `Uint16Array`: `hordeStream.ts` (`typeState`), `hordeEncoder.ts` (`typeState`, `tTypeState`), client `hordeBuffer.ts` (interface, empty sample, `typeState`, `heldTypeState`), `tools/bots/botClient.ts` (`typeStates`). Grep again on master, and add a round-trip test through encoder → stream → buffer → mirror with type 31 / state 31 / both flags.
+- Both validators in `hordeStream.ts` (key and delta) and the key-or-delta size choice in `hordeEncoder.ts` count record bytes: check each `o += 1` and `len` by hand. A malformed or cut frame is still refused.
+- Rewrite the table at the top of `hordeFormat.ts` and the "≤ 7" comments in `zombieTypes.ts`.
+- `NET_PROTOCOL_VERSION` + 1 (9 if Epic 14 lands as 8), with a row in `docs/native/protocol-log.md`: an older client can't play.
+- Cost: measure with the `tools/netaudit` replay and the stampede test (`eventBandwidth.test.ts`, worst second ≤ 15 KB/s) before and after; expected about +0.2 KB/s (one byte per zombie per second in keyframes). Don't raise a budget without asking.
+
+### T2 Balance and draw
+
+- `waves.json › cast` and its zod schema: `families` (three lists of type ids), `arrive` [4, 5, 7], `surpriseWave` 8, `lastWave` 9, `maxAlive` 6, `share` per type `{ "arrivePct", "pct" }`. Families may name only built types (in `ZOMBIE_TYPES` and `zombies.json`), each once; every cast type needs a share; no cast type may be in `mix` or `fixed` (this keeps AC 7 true).
+- New `packages/shared/src/waves/cast.ts`, modelled on `twists/`: `CastState { drawn, types: Int8Array(4) }` (type index or −1; slots Trick, Hunter, Fort breaker, surprise), `drawCast(world)`, `castTypeArriving(world, wave)`, `inCast(world, type, wave)`.
+- Draw from its **own** generator, `createRng(streamSeed(world.seed, "cast"))`, called last in `drawRun` (`events/specialEvents.ts`). No other stream moves: a test compares events, twists, objective and spawns of 100 seeds before and after.
+- `drawRun` has two callers (a normal start and the late one for dev starts and resumes): draw once (`drawn`).
+- When the pool grows, a seed's cast changes. That is fine: a saved run keeps its drawn cast.
+
+### T3 Wave director: `packages/shared/src/waves/waveDirector.ts`
+
+- In `beginWave`, after `waveTypeCounts` (with Sprint's mix) and before `applyFixedCounts`: `applyCastCounts` works out each cast type's count from `w.size` and takes the slots from Walkers first, then the largest share. `applyFixedCounts` already has that loop: share it, don't copy it. The sum stays equal to `w.size`.
+- **Endless:** every cast type of the pool, with `pct`, in each endless wave. `waveMixOf` uses mix 9 or 10 there, which no longer hold specials.
+- **Wave 10:** none, also for a dev start at wave 10.
+- **Cap of 6 together:** in `waveZombieType`, next to `atTypeCap`: a cast type is held while 6 cast zombies are alive. Held types stay in the queue (`held`, returns −1 when only they are left) and the last-5 rush waits, exactly as for the type caps today. Count only when one is about to spawn (no per-tick scan). Put the count in one function, so 15.2 can leave out lying Sleepers.
+- `debug.waveMix`, the Bounty Brute, the boss cap (110) and the stampede hold work as before.
+- `waveTypeCounts`' rule "first one each for a type whose share came to none" was added for the Screamer; keep it (it also helps small shares of other types), and correct its comment.
+
+### T4 Sync, save, resume
+
+- `RunState` has 61 of Colyseus's 63 usable fields: add **one nested record** `cast` with `coming: uint8` (type index + 1; 0 none), like `objective`. Set in the build phase before an arrival and during the arrival wave, else 0. Two or more arrivals never share a wave.
+- Follow `twist` through every place: `RunState.ts` (fields, compile-time key checks), `syncState.ts` (on change only, and the reset), `stateView.ts`, client `mirrorEvent.ts` and `fakeRoom.ts`, `worldSnapshot.ts`, `core/world.ts`.
+- `runSave.ts`: `cast: "saved"`. `SAVE_SCHEMA_VERSION` + 1 with its migration: a run saved before this story goes on with `{ drawn: true, types: [screamer, −1, riot, −1] }`, the two it already had.
+- **Per-type arrays in saves** (`typeTarget`, `typeSpawned`, `fixedTarget`, `fixedSpawned`) are as long as `ZOMBIE_TYPES` was. This story adds no type, but 15.2 to 15.8 each do: make the resume pad short arrays with zeros, after the digest check, so those stories need no migration only for that. Test with a shortened array.
+
+### T5 Card
+
+- Text and rule in a new `scenes/castCue.ts`, modelled on `twistCue.ts`: read from the World every frame (no event), shown once per arrival, 0.6 s after the phase starts and only after the "Wave cleared", stage and twist banners. Texts by type id in one table; numbers, if any, come from the balance.
+- Behaviour (approved): it stays 6 s, a tap closes it, it never blocks a touch on the sticks, Ready, Build or Shop, and it isn't drawn over the open shop.
+- Picture: the game's own baked frame of the first look (`charactersAtlas`); moving (MV-B). If a slow phone has not baked it yet, the text shows at once and the picture when ready.
+- The colour rule: a warning about zombies may use red; it is not an event (no amber).
+- Check at 844 × 390 and 568 × 320 with safe-area insets, against the HP plate, status line, teammates, objective marker and Ready button. Stills go to the readability sheet (ask the main session for a number range).
+- Texture memory: Epic 14's two types already cost 4.3 MB (its story file). Nine zombies at 2 to 6 looks can't all be baked in a run that shows four. Not solved here; 15.2 decides (bake only the run's cast, as `coming` allows).
+
+### T6 The rest
+
+- Dev switch (dev builds only), as `parseDevObjective`: server `DEV_CAST=riot@2,screamer@3`, solo `?cast=riot@2`.
+- Bots need no new rule. `headlessRun.ts` logs the cast. `tools/sims/newZombies.ts` compares both types on and off: point it at the cast.
+- Balance: 8 seeds each at 1, 2 and 4 bots, before (Epic 14's master) and after, waves cleared and money per wave. Epic 14's bots lost far more with both types in; report, don't retune.
+- Docs: `docs/ideas/new-zombies/bestiary.md` (built state), protocol log, this file. Append to decisions files, never rewrite: other sessions write there too.
+
+## Must keep working
+
+- Bot and replay digests change (balance version, wave mix): re-pin each only after showing that the mix is the only cause.
+- Tests with exact counts for waves 4 to 10 (`waveDirector.test.ts` F2, `twists.test.ts` Sprint, `endlessSim.test.ts`, `RunRoom.newZombies.test.ts`) will fail: set new values from this story's rules, by hand, not by copying the output.
+- The Screamer's clock in the heading byte (`isScreamClockTypeState`), late join in the middle of a warning included.
+- Special events, twists, side objectives, loot and shops of a seed.
+
+## Tests
+
+- **Draw:** 300 seeds: slots, families, waves, no type twice, same seed same cast; with a test balance of nine fake types every type of a family comes up and the surprise is never a repeat; empty family; pool of one; draw happens once.
+- **Waves:** exact counts at 1, 2, 3 and 4 players for waves 4 to 10, normal, Sprint, Bounty, Hard and Nightmare; the sum equals the wave size; none in waves 1 to 3 and 10; endless 11 and 12.
+- **Caps:** never more than 6 cast zombies alive over a whole wave that has more than 6 of them (assert that the cap was reached); a wave with only held ones left still ends.
+- **Wire:** T1's round trip, a delta that changes only type or state, cut frames, a 256-zombie keyframe.
+- **Room:** two real clients: `coming` set in the build phase, still there in the wave, 0 after; a late joiner and a reconnecting player get it; save in wave 5's build phase, resume, the Riot zombie still arrives in wave 7. A version-before save resumes.
+- **Card:** once per arrival, order after the banners, late join in the wave, resumed run, tap closes it.
+- Tests of one mechanic pass `systems: { waves: () => {} }`. Every sim asserts that something happened. No test over 30 s.
+- Seen in a real browser, solo and one online room; say what was not checked.
+
+## Code rules (AGENTS.md §5, §7)
+
+Ticks, not float seconds. No allocation per tick or frame. No gameplay number in code. Any texture drawn in code goes through `addGeneratedTexture`. NR-1 to NR-3. Phaser scenes are reused: reset the cue in `create`. Fast gate locally, the PR's CI is the full gate. Review: full three-layer `gds-code-review` (wave rules, wire and save).
+
+## Open for the designer
+
+Nothing. **Card: CD-A Field plate, MV-B** (designer 2026-12-24, "CDA MVB"; https://claude.ai/artifact/5m78kH6txwc3qEXjR8s39n, version `1798123619-c147`). The zombie walks, then does its move once from 1.8 s: Screamer inhale 0.35 s, warn 0.55 s, scream 0.95 s; Riot zombie pull 0.4 s, shove 0.35 s, brace 0.8 s; then it walks on. All poses are ones the game already bakes.
+
+Settled: the shares, the card timing and all card texts (designer 2026-12-24, "Ok").
+
+## Dev Agent Record
+
+(empty)

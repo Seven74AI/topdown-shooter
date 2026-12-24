@@ -13,6 +13,7 @@ import { zombieTypeOf } from "./zombiePool";
  * - Everything else ignores it: melee, flames and burning, blasts, traps, fire zones (they never come through here).
  * - The shield turns toward the zombie's way (straight at its target, or along the flow field) at `turnDegPerS`, also while it pulls
  *   back to shove, so one player circling close outruns it, and it can only cover one of two players on different sides.
+ * - Its shove starts on, and lands on, only someone inside that same arc: beside or behind it a player is safe.
  * - Online a shot meets the shield where the shooter saw it pointing (Story 2.12's rewind).
  *
  * No randomness, no allocation per tick.
@@ -27,6 +28,12 @@ export function shieldStops(world: Readonly<World>, id: number, dirX: number, di
   if (!shield) return false;
   const f = facing[id] as number;
   return -(dirX * Math.cos(f) + dirY * Math.sin(f)) >= Math.cos((shield.arcDeg / 2) * DEG_TO_RAD);
+}
+
+/** The spot (dx, dy) away from zombie `id` lies in front of its shield: inside the same arc that stops bullets (its shove reaches only there). */
+export function facesSpot(world: Readonly<World>, id: number, dx: number, dy: number, shield: Readonly<ShieldStats>): boolean {
+  const f = world.zombies.facing[id] as number;
+  return dx * Math.cos(f) + dy * Math.sin(f) >= Math.sqrt(dx * dx + dy * dy) * Math.cos((shield.arcDeg / 2) * DEG_TO_RAD);
 }
 
 /**

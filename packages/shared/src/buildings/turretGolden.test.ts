@@ -69,6 +69,7 @@ describe("the basic Auto-turret is unchanged (Story 14.6)", () => {
     }
     expect(n.hits).toBeGreaterThan(200);
     expect(n.blocked).toBeGreaterThan(5);
-    expect({ ...n, bossDamage: 1e6 - w.boss.hp, h }).toEqual({ shots: 600, hits: 540, blocked: 40, bossDamage: 60, h: 1824802794 });
+    // re-pinned (Story 14.4): the Riot zombie's 0.42 m body turns one blocked bullet into a hit (checked: at 0.35 m the old numbers come back)
+    expect({ ...n, bossDamage: 1e6 - w.boss.hp, h }).toEqual({ shots: 600, hits: 541, blocked: 39, bossDamage: 60, h: 1336706388 });
   });
 });

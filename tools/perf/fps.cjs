@@ -1,4 +1,4 @@
-/* global require, process, console, window, performance, requestAnimationFrame, module, localStorage, document, fetch */
+/* global require, process, console, window, performance, requestAnimationFrame, module, localStorage, crypto, document, fetch */
 /* eslint-disable @typescript-eslint/no-require-imports -- a plain Node script (Playwright is preinstalled, not a dependency) */
 // Story 10.2 (B2, "the 9.13 way"): the frame-rate pass measuring script. CommonJS like docs/art/9-14/perf.cjs, run with
 // the preinstalled Playwright + Chromium (headless, SwiftShader: the CPU draws, so the frame is fill-bound).
@@ -13,6 +13,7 @@
 // PROFILE=1 (one CDP Profiler capture of the count at the LAST rate per scene and target: top self-time functions),
 // WARM_MS / COUNT_MS (8000 / 12000). Prints one JSON line per row. Every row asserts the scene: frames counted
 // (≥ 60 at 4×, else the row is thrown out and re-run once), 150 alive, ≥ 140 in view, the stage and darkness asked for.
+// SEED=4242 (default) / random: the solo run's seed (Story 9.24 review).
 // Exports the page/throttle helpers for Story 10.3.
 const { chromium } = require("playwright");
 const os = require("os");
@@ -34,6 +35,14 @@ async function openPage(browser, url, rate, dpr = 2) {
   const p = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: dpr });
   // RESOLUTION=balanced|fast (Story 10.2-Q2): the stored Resolution setting, set before the game reads it
   if (process.env.RESOLUTION) await p.addInitScript((r) => { try { localStorage.setItem("topdown-shooter.settings", JSON.stringify({ resolution: r })); } catch { /* none */ } }, process.env.RESOLUTION);
+  // SEED (default 4242): the solo run's seed, so every page plays the same run. `?seed=` is read only by an online host, so
+  // the seed's own draw is pinned: `newRunSeed` is the only caller that asks for ONE uint32. SEED=random: as the game does.
+  const seed = process.env.SEED || "4242";
+  if (seed !== "random")
+    await p.addInitScript((seed) => {
+      const real = crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues = (a) => (a instanceof Uint32Array && a.length === 1 ? a.fill(seed) : real(a));
+    }, Number(seed));
   const cdp = await p.context().newCDPSession(p);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate });
   await p.goto(url);

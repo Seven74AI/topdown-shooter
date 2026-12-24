@@ -115,7 +115,7 @@ Built from the approved plan (`docs/art/14-6/plan.html`). Stills from the real g
 - **L4:** a tab that wakes up no longer plays upgrades, repairs and wrecks older than 0.5 s, only shows their result.
 - **L3** (health bars in a packed 3 x 3 block): accepted as it is.
 - **Earlier baking,** measured in a new solo game left in its first build phase (load 2.4): the city's bakes end at 13.2 s (12.8 s without the early bake, which starts only after them), the drum lid is in at 17.1 s, the patrol car at 20.9 s. 3.7 s in the worker, 1.7 ms the longest frame, 1.8 MB, also in a run where nobody buys a turret.
-- **Checks:** `gate:fast` passes (6,513 passed, 62 skipped); slow tests of netsim, netaudit, buildings and DOM layout: 507 pass, red as before is `feedbackArtDomLayout`.
+- **Checks,** on the tree merged with aad95cb: `gate:fast` passes (6,584 passed, 62 skipped); slow tests of netsim and DOM layout all pass (468), `feedbackArtDomLayout` included. Netaudit and buildings passed before that merge.
 - Seen, older than this story: a barricade's art hides most of its owner's dot.
 
 ## Measured

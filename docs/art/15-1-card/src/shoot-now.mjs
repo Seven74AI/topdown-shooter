@@ -1,0 +1,25 @@
+import { createRequire } from "node:module";
+const ROOT = "/tmp/claude-0/s/761811537692/scratchpad/e14", OUT = "/tmp/claude-0/s/761811537692/scratchpad/card";
+const req = createRequire("/home/user/topdown-shooter/package.json");
+const { createServer } = await import(req.resolve("vite").replace(/index\.cjs$/, "dist/node/index.js"));
+const pw = req("playwright");
+const s = await createServer({ root: ROOT + "/apps/client", configFile: ROOT + "/apps/client/vite.config.ts", logLevel: "error", cacheDir: ROOT + "/node_modules/.vite", server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, fs: { strict: false } } });
+await s.listen();
+const b = await pw.chromium.launch();
+await Promise.all([[844, 390, 1], [568, 320, 1], [1280, 720, 0]].map(async ([w, h, touch]) => {
+  const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: !!touch, isMobile: !!touch });
+  const p = await c.newPage();
+  p.on("pageerror", (e) => console.log("PAGE ERROR", w, e.message));
+  await p.goto(s.resolvedUrls.local[0]);
+  await p.waitForSelector("#start-name", { timeout: 90000 });
+  await p.waitForTimeout(1200);
+  await p.addStyleTag({ content: ".dev-gear,.dev-cheats{display:none!important}" });
+  await p.evaluate(`[...document.querySelectorAll("button")].find(b=>/solo/i.test(b.textContent)).click()`);
+  await p.waitForFunction(`(()=>{const g=window.__game.scene.getScene("Game");return g.host&&g.host.world.twists.drawn})()`, null, { timeout: 60000 });
+  await p.waitForTimeout(9000);
+  await p.evaluate(`(()=>{const w=window.__game.scene.getScene("Game").host.world;w.debug.godMode=true;w.twists.byWave.fill(0);w.waves.number=3;w.special.count=0;[...w.players.values()][0].money=420;})()`);
+  await p.waitForTimeout(3500);
+  console.log(w, await p.evaluate(`(()=>{const w=window.__game.scene.getScene("Game").host.world;return JSON.stringify([w.run.phase,w.waves.number])})()`));
+  await p.screenshot({ path: `${OUT}/now-${w}.png` });
+}));
+await b.close(); await s.close(); process.exit(0);

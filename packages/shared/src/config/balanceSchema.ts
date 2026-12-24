@@ -239,7 +239,8 @@ export const screamSchema = z
   })
   .strict()
   .refine((s) => [s.windupS, s.boostS, s.screamS, s.recoverS, s.cooldownS].every(wholeTicks), "scream windupS, boostS, screamS, recoverS and cooldownS must be whole numbers of ticks")
-  .refine((s) => s.cooldownS > s.screamS + s.recoverS + s.windupS, "scream cooldownS (scream to scream) must be longer than screamS + recoverS + windupS");
+  .refine((s) => s.cooldownS > s.screamS + s.recoverS + s.windupS, "scream cooldownS (scream to scream) must be longer than screamS + recoverS + windupS")
+  .refine((s) => (s.screamS + s.recoverS) * TICK_RATE_HZ < 128, "scream screamS + recoverS must be under 128 ticks (the horde record's clock, `SCREAM_RUSH_BIT`)");
 
 /**
  * Story 14.4 (designer 2026-12-23): a shield that stops bullets coming from the front `arcDeg` (centred on the zombie's
@@ -696,6 +697,10 @@ export const fxSchema = z
     maxDeathAnims: z.number().int().min(0).max(64).default(16),
     /** Story 9.4 / 9.5 (CAP-A, GL-A): body pieces lying or flying at once (the Bloater's empty skin, 9.5's gore); the oldest fades early when full. `?fx=low` halves it. */
     maxGorePieces: z.number().int().min(0).max(256).default(64),
+    /** Story 9.24 (FN-A): roof fans drawn turning at once (three small sprites each, nearest the camera first; the rest keep their painted fan). Sized for the rescue's fly-out, the widest view (0.6 zoom, 40 × 22.5 m), over 50 generated cities; the normal view holds at most 39. */
+    maxRoofFans: z.number().int().min(0).max(256).default(96),
+    /** Story 9.24 (SM-A, steam): chimney smoke, its shadows and vent steam puffs drawn at once (whole plumes, nearest the camera first; the densest spot of 50 generated cities holds 122 in a 24 × 13.5 m view, 136 on a 4:3 tablet). `?fx=low` halves it and drops the shadows. */
+    maxRoofPuffs: z.number().int().min(0).max(512).default(144),
   })
   .strict();
 
@@ -823,6 +828,12 @@ export const botsSchema = z
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */
     flankMarginDeg: z.number().min(0).max(180).default(30),
+    /** Story 14.4: turned round by a wall while circling, a bot keeps that side this long (s). */
+    flankKeepS: z.number().min(0).max(20).default(2),
+    /** Story 14.4: held up by a shield for this long (s), a bot walks to open ground: this much clear of walls and buildings all round (m), for at most this long (s). */
+    heldS: z.number().positive().max(60).default(5),
+    openM: z.number().min(0).max(6).default(3),
+    openWalkS: z.number().positive().max(60).default(6),
     /** Story 14.5: a bot goes to (and stays at) the side objective at this HP share or more, with nobody down and no zombie nearer than this (m). */
     objectiveHpFrac: z.number().min(0).max(1).default(0.5),
     objectiveSafeM: z.number().min(0).max(20).default(4),

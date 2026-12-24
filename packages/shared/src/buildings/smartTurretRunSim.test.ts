@@ -46,7 +46,8 @@ function watch() {
 describe("Story 14.6: Smart turrets in a whole run", () => {
   it("bots upgrade their turret when rich; it really chose a warning Screamer over a nearer zombie; all 10 waves are played", () => {
     const { seen, onTick } = watch();
-    const log = runHeadless({ balance, seed: 4, players: 2, god: true, onTick });
+    // seed 9, not 4 (which had one such choice), since the bots changed (Story 14.4): 48 over seeds 1 to 16, 44 before
+    const log = runHeadless({ balance, seed: 9, players: 2, god: true, onTick });
     expect(log.timedOut).toBe(false);
     expect(log.wavesCleared).toBe(10);
     expect(log.purchases.flat().filter((p) => p.startsWith("smart_turret@")).length).toBeGreaterThan(0);
