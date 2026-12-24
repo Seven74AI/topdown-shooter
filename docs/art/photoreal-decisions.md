@@ -434,3 +434,5 @@ pipe CH-B is out), **SM-A**, **FN-A**, and steam between ST-A and ST-B: a **rand
 steaming vents per roof, drawn from the run's seed so every player sees the same (they still die with the power). **Q1 yes** ("Yes random city should get this too"): at most two
 chimneys per city. **Q2: no glow in the blackout** ("Q2 go with
 your reco"). Build: Story 9.24 (`9-24-living-rooftops.md`).
+
+- **New zombie card (Story 15.1): CD-A Field plate, MV-B moving picture** (designer 2026-12-24, "CDA MVB"; page https://claude.ai/artifact/5m78kH6txwc3qEXjR8s39n, version 1798123619-c147; spec `docs/art/15-1-card/page/card.js`). Not built yet.

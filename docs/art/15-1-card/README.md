@@ -14,4 +14,4 @@ Three looks for the card shown in the build phase before a new zombie's first wa
 Picture: MV-A stands still, MV-B (recommended) walks, then does its move once.
 Checked in Chromium at 844 x 390, 568 x 320 and 1280 x 720 with the Screamer, the Riot zombie and the Lineman (longest text). Not checked: a real phone, notch insets, the objective marker, teammates' plates.
 
-**Pick:** waiting.
+**Pick: CD-A, MV-B** (designer 2026-12-24, "CDA MVB"; page version `1798123619-c147`).

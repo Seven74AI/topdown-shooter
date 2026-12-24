@@ -61,7 +61,7 @@ Agreed: arrival waves 4 / 5 / 7 / 8, last wave 9, 6 alive. **Approved 2026-12-24
 - [ ] **T2 Balance and draw** (AC 1, 2, 7).
 - [ ] **T3 Wave director** (AC 3, 4).
 - [ ] **T4 Sync, save, resume** (AC 6).
-- [ ] **T5 Card** (AC 5). **Waits for the designer's pick of its look** (see Open). The spec is `docs/art/15-1-card/page/card.js › drawCard`.
+- [ ] **T5 Card** (AC 5). Look picked: CD-A, MV-B (see Open). The spec is `docs/art/15-1-card/page/card.js › drawCard`.
 - [ ] **T6 Dev switch, bots, sims, docs.**
 
 ### T1 Wire: `packages/shared/src/net/hordeFormat.ts`
@@ -105,7 +105,7 @@ Today `typeState` is one byte: bits 0–2 type, 3 sped up, 4–6 state, 7 burnin
 
 - Text and rule in a new `scenes/castCue.ts`, modelled on `twistCue.ts`: read from the World every frame (no event), shown once per arrival, 0.6 s after the phase starts and only after the "Wave cleared", stage and twist banners. Texts by type id in one table; numbers, if any, come from the balance.
 - Behaviour (approved): it stays 6 s, a tap closes it, it never blocks a touch on the sticks, Ready, Build or Shop, and it isn't drawn over the open shop.
-- Picture: the game's own baked frame of the first look (`charactersAtlas`); still or moving by the MV pick. If a slow phone has not baked it yet, the text shows at once and the picture when ready.
+- Picture: the game's own baked frame of the first look (`charactersAtlas`); moving (MV-B). If a slow phone has not baked it yet, the text shows at once and the picture when ready.
 - The colour rule: a warning about zombies may use red; it is not an event (no amber).
 - Check at 844 × 390 and 568 × 320 with safe-area insets, against the HP plate, status line, teammates, objective marker and Ready button. Stills go to the readability sheet (ask the main session for a number range).
 - Texture memory: Epic 14's two types already cost 4.3 MB (its story file). Nine zombies at 2 to 6 looks can't all be baked in a run that shows four. Not solved here; 15.2 decides (bake only the run's cast, as `coming` allows).
@@ -141,7 +141,7 @@ Ticks, not float seconds. No allocation per tick or frame. No gameplay number in
 
 ## Open for the designer
 
-- **The card's look and its picture**, asked 2026-12-24: CD-A / CD-B / CD-C and MV-A / MV-B, on https://claude.ai/artifact/5m78kH6txwc3qEXjR8s39n (`docs/art/15-1-card/`, version `1798123619-c147`). Recommended: CD-A, MV-B.
+Nothing. **Card: CD-A Field plate, MV-B** (designer 2026-12-24, "CDA MVB"; https://claude.ai/artifact/5m78kH6txwc3qEXjR8s39n, version `1798123619-c147`). The zombie walks, then does its move once from 1.8 s: Screamer inhale 0.35 s, warn 0.55 s, scream 0.95 s; Riot zombie pull 0.4 s, shove 0.35 s, brace 0.8 s; then it walks on. All poses are ones the game already bakes.
 
 Settled: the shares, the card timing and all card texts (designer 2026-12-24, "Ok").
 
