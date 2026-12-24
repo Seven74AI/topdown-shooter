@@ -1,4 +1,5 @@
 import type { World } from "../core/world";
+import type { MapBox } from "../map/districtMap";
 import type { PlayerState } from "../player/player";
 import { boxBlocked, findBoxFreeSpot } from "../player/freeSpot";
 import { emptyLootPlan, lootKillIndex, pickLootVariant, type LootPlan } from "./lootPlan";
@@ -149,6 +150,20 @@ function drop(world: World, x: number, y: number): void {
   l.variant = l.plan.variant;
   l.counting = false;
   world.events.emit({ type: "loot.dropped", x: l.x, y: l.y, untilTick: l.untilTick, variant: l.variant });
+}
+
+/** Story 14.5: the bag lies inside one of these boxes, solid from now on (a side objective's prop): it moves to the nearest clear spot. */
+export function moveLootBagOut(world: World, boxes: readonly MapBox[]): void {
+  const l = world.loot;
+  if (l.state !== LOOT_BAG.OUT) return;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i] as MapBox;
+    if (l.x <= b.minX || l.x >= b.maxX || l.y <= b.minY || l.y >= b.maxY) continue;
+    lootSpot(world, l.x, l.y, spot);
+    l.x = spot.x;
+    l.y = spot.y;
+    return;
+  }
 }
 
 /** The player in slot `slot` of the slot table, or undefined. */

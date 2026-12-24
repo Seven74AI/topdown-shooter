@@ -13,7 +13,7 @@ import { DOWNTOWN_MAP } from "../map/downtown";
 import { generateCity } from "../map/gen/generateCity";
 import { pickCity } from "../map/gen/pickCity";
 import { NEUTRAL_INPUT } from "../net/input";
-import { holdPlayer } from "../player/hold";
+import { holdPlayer, returnPlayer } from "../player/hold";
 import { addPlayer, type PlayerState } from "../player/player";
 import { endWave, openEvacVote, startBuild, startWave } from "../run/runStateMachine";
 import { twistOfWave } from "../twists/twistState";
@@ -24,6 +24,7 @@ import { BOSS_STATE } from "../boss/bossState";
 import { migrateRunSave } from "../save/migrations";
 import { restoreRunSave } from "../save/restore";
 import { captureRunSave, type RunSave } from "../save/runSave";
+import { LOOT_BAG } from "../loot/lootBag";
 import { createObstacles } from "../map/obstacles";
 import { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE as S } from "./objectiveState";
 import { OBJECTIVE_BOX, OBJECTIVE_OPENS_BOX } from "./objectiveSolids";
@@ -329,6 +330,70 @@ function splits(before: Int32Array, after: Int32Array): boolean {
   }
   return false;
 }
+
+describe("Story 14.5 re-review", () => {
+  const box = (w: World) => w.obstacles.objective.solids[0] as (typeof w.obstacles.objective.solids)[number];
+
+  it("a finished prop a dev boss wave took away never comes back, so it pays once; the Radio's crate stays", () => {
+    for (const kind of ["truck", "radio"] as const) {
+      const { world: w, events } = objectiveWorld(kind, { wave: 4, seed: 11 });
+      finish(w);
+      tickN(w, ticks(cfg.finishS));
+      w.debug.bossWaves = [5];
+      w.debug.objective = null;
+      expect(w.objective.state).toBe(S.DONE);
+      startWaveNow(w);
+      expect([w.waves.number, w.objective.state, w.objective.wave]).toEqual([5, S.NONE, 0]);
+      expect(w.objective.drop.wave).toBe(kind === "radio" ? 5 : 0);
+      away(w);
+      for (let i = 0; i < 3; i++) nextWave(w);
+      expect(w.waves.number).toBe(8);
+      expect(ofType(events, "objective.changed").filter((e) => e.state === S.WAITING), kind).toHaveLength(1);
+      expect(ofType(events, "objective.changed").filter((e) => e.state === S.FINISHING), kind).toHaveLength(1);
+    }
+  });
+  function startWaveNow(w: World): void {
+    endWave(w);
+    startWave(w);
+    w.waves.paused = true;
+    tickN(w, 1);
+  }
+
+  it("a survivor held while the prop fades in comes back beside it, not inside it; one who only touches it stays", () => {
+    const { world: w } = objectiveWorld("truck", { players: [[44, 10], [40, 10]] });
+    const p = player(w);
+    p.x = w.objective.x;
+    p.y = w.objective.y;
+    holdPlayer(w, "p0");
+    tickN(w, APPEAR + 5);
+    expect(solids(w)).toEqual([OBJECTIVE_BOX]);
+    const { x, y } = w.objective;
+    expect(returnPlayer(w, "p0", false)).toBe(true);
+    expect(boxBlocked(w, p.x, p.y, p.radiusM - 1e-6)).toBe(false);
+    expect(Math.hypot(p.x - x, p.y - y)).toBeLessThan(6);
+    const at = { x, y: box(w).maxY + p.radiusM - 1e-9 };
+    Object.assign(p, at);
+    holdPlayer(w, "p0");
+    returnPlayer(w, "p0", false);
+    expect({ x: p.x, y: p.y }).toEqual(at);
+  });
+
+  it("a loot bag the prop turns solid on moves out of it, within reach; one beside it stays", () => {
+    const bag = (dx: number, dy: number): World => {
+      const { world: w } = objectiveWorld("truck", {});
+      Object.assign(w.loot, { state: LOOT_BAG.OUT, x: w.objective.x + dx, y: w.objective.y + dy, dropTick: w.tick, untilTick: w.tick + 400 });
+      tickN(w, APPEAR + 1);
+      expect(solids(w)).toEqual([OBJECTIVE_BOX]);
+      expect(w.loot.state).toBe(LOOT_BAG.OUT);
+      return w;
+    };
+    const w = bag(0.3, 0.2);
+    expect(circleOverlapsBox(w.loot.x, w.loot.y, balance.loot.bagRadiusM, box(w).minX, box(w).minY, box(w).maxX, box(w).maxY)).toBe(false);
+    expect(Math.hypot(w.loot.x - w.objective.x, w.loot.y - w.objective.y)).toBeLessThan(3);
+    const near = bag(0, 1.3); // under its edge, its middle still outside
+    expect([near.loot.x, near.loot.y]).toEqual([near.objective.x, near.objective.y + 1.3]);
+  });
+});
 
 describe("Story 14.5: no prop is there when the Behemoth comes (Downtown's keep no room for it)", () => {
   /** The wave's zombies are out: the Behemoth comes with the next ticks, and nothing of the prop is solid then. */
