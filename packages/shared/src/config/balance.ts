@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { canonicalJson, fnv1a32 } from "../core/hash";
-import { balanceFileSchemas, type BalanceFileName, type BuildingTypeStats } from "./balanceSchema";
+import { balanceFileSchemas, type BalanceFileName, type BuildingTypeStats, type ObjectivesStats } from "./balanceSchema";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 import { THREAT_BUCKETS, THREAT_BUCKET_TICKS } from "../boss/bossState";
 import { TICK_RATE_HZ } from "./constants";
@@ -26,6 +26,7 @@ import gear from "./balance/gear.json" with { type: "json" };
 import consumables from "./balance/consumables.json" with { type: "json" };
 import boss from "./balance/boss.json" with { type: "json" };
 import events from "./balance/events.json" with { type: "json" };
+import objectives from "./balance/objectives.json" with { type: "json" };
 import loot from "./balance/loot.json" with { type: "json" };
 import districts from "./balance/districts.json" with { type: "json" };
 
@@ -49,7 +50,7 @@ export class BalanceError extends Error {
   }
 }
 
-const BUNDLED: RawBalanceFiles = { weapons, zombies, waves, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events, loot, districts };
+const BUNDLED: RawBalanceFiles = { weapons, zombies, waves, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events, objectives, loot, districts };
 
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
@@ -154,6 +155,7 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
   crossCheckBlackout(parsed, issues);
   crossCheckBoss(parsed, issues);
   crossCheckEvents(parsed, issues);
+  crossCheckObjectives(parsed, issues); // Story 14.5
 }
 
 /**
@@ -333,6 +335,22 @@ function crossCheckBoss(parsed: Record<string, unknown>, issues: string[]): void
   if (boss.aliveCap > maxAlive) issues.push(`boss.json: aliveCap ${boss.aliveCap} exceeds waves.maxAlive ${maxAlive}`);
   if (MAX_PATHING_ZOMBIE_RADIUS_M + boss.pathing.inflateM + 1e-9 < boss.radiusM) {
     issues.push(`boss.json: pathing.inflateM ${boss.pathing.inflateM} + ${MAX_PATHING_ZOMBIE_RADIUS_M} m is less than radiusM ${boss.radiusM}`);
+  }
+}
+
+/** Story 14.5: each prop, its ring and the room beside it fit the avenue; its waves come before the wave its reward is for. */
+function crossCheckObjectives(parsed: Record<string, unknown>, issues: string[]): void {
+  const o = parsed.objectives as ObjectivesStats;
+  if (o.place.wallM < o.ringM) issues.push(`objectives.json: place.wallM ${o.place.wallM} is less than ringM ${o.ringM} (J1: the whole ring is open street)`);
+  if (Math.max(...o.waves) >= o.generator.lightsWave) issues.push(`objectives.json: generator.lightsWave ${o.generator.lightsWave} must come after every wave of waves`);
+  const levels = (parsed.shop as { upgrades: { maxLevel: number } }).upgrades.maxLevel;
+  if (o.truck.levels >= levels) issues.push(`objectives.json: truck.levels ${o.truck.levels} must be below shop upgrades.maxLevel ${levels}`);
+  for (const k of ["generator", "truck", "radio"] as const) {
+    for (const l of o[k].looks) {
+      for (const b of l.opens ? [l.body, l.opens] : [l.body]) {
+        if (b.some((v) => Math.abs(v) >= o.ringM)) issues.push(`objectives.json: ${k}.looks: ${l.id} reaches past its ring`);
+      }
+    }
   }
 }
 

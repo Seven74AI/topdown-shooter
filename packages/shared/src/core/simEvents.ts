@@ -1,3 +1,4 @@
+import type { ObjectiveKind } from "../objectives/objectiveState";
 import type { EventKind, EventOutcome } from "../events/eventState";
 
 /**
@@ -278,6 +279,11 @@ export type SimEvent =
   | { type: "loot.found"; playerId: string; wave: number; /** Client only: seconds since it happened (a woken tab: no late toast). */ ageS?: number }
   /** Nobody took it: its 20 s ran out (or the run ended). */
   | { type: "loot.expired" }
+  // Story 14.5: the side objective (global on the wire).
+  /** Its state changed (`OBJECTIVE_STATE`; 0: gone). `look` = the index into its kind's looks. */
+  | { type: "objective.changed"; kind: ObjectiveKind; look: number; state: number; x: number; y: number }
+  /** The Radio's supply drop: `DROP_PHASE` (0: gone, taken by `playerId` when not null). */
+  | { type: "objective.drop"; phase: number; x: number; y: number; playerId: string | null }
   | { type: "test.ping"; n: number }; // used by core tests only; remove once real events cover them
 
 export type SimEventType = SimEvent["type"];

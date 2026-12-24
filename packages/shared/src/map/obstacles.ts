@@ -31,6 +31,11 @@ export interface ObstacleState {
   readonly lobBlockers: MapBox[];
   readonly walls: MapBox[];
   readonly cover: CoverObject[];
+  /**
+   * Story 14.5: the side objective's boxes standing now (`objectives/objectiveSolids.ts` is their only writer) and what they were
+   * built for. They come last in `solids` (and in `shotBlockers` for a truck), never in `walls` or `cover`: the city art doesn't draw them.
+   */
+  readonly objective: { mask: number; x: number; y: number; kind: number; look: number; readonly solids: MapBox[]; readonly shotBlockers: MapBox[] };
 }
 
 const sameRect = (a: MapBox, b: MapBox): boolean => a.minX === b.minX && a.minY === b.minY && a.maxX === b.maxX && a.maxY === b.maxY;
@@ -109,13 +114,15 @@ export function fillObstacles(o: ObstacleState, map: DistrictMap, stage: number,
     pushCover(o, map, c);
   }
   for (const m of map.decay) if (m.action === "add" && mutationApplies(m, stage, variants) && !gone(m.name)) pushCover(o, map, coverOf(m));
+  for (let i = 0; i < o.objective.solids.length; i++) o.solids.push(o.objective.solids[i] as MapBox);
+  for (let i = 0; i < o.objective.shotBlockers.length; i++) o.shotBlockers.push(o.objective.shotBlockers[i] as MapBox);
   o.stage = stage;
   o.variants = variants;
 }
 
 /** The obstacle lists of `map` at `stage` with `variants` (`createWorld` passes the first stage). */
 export function createObstacles(map: DistrictMap, stage: number, variants = 0): ObstacleState {
-  const o: ObstacleState = { stage, variants, version: 0, solids: [], shotBlockers: [], lobBlockers: [], walls: [], cover: [] };
+  const o: ObstacleState = { stage, variants, version: 0, solids: [], shotBlockers: [], lobBlockers: [], walls: [], cover: [], objective: { mask: 0, x: 0, y: 0, kind: -1, look: 0, solids: [], shotBlockers: [] } };
   fillObstacles(o, map, stage, variants);
   return o;
 }

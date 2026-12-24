@@ -173,6 +173,8 @@ export interface RunStateView {
   readonly endless: boolean;
   /** Story 6.5: the Behemoth's record (one nested schema; `boss/bossState.ts` is the sim side). */
   readonly boss?: BossStateView; // absent before the first fight patch (a lobby state)
+  /** Story 14.5: the side objective's record (one nested schema; `objectives/objectiveState.ts` is the sim side). */
+  readonly objective?: ObjectiveStateView;
   /**
    * Story 6.8: the active special event (`world.special.active`), on change only: kind (255 none),
    * phase, its start and phase ticks, the marker in cm, the stampede's lane (255 none). The mirror
@@ -236,6 +238,35 @@ export interface RunStateView {
   /** Story 12.2 review L6: the server tick the extraction began (−1 / absent = none) and whether the walk timed out. */
   readonly extractStartTick?: number;
   readonly extractCut?: boolean;
+}
+
+/**
+ * Story 14.5: the side objective (`RunState.objective`), on change only: nothing before it stands in the street (which
+ * prop and wave the run drew stays secret), its progress every tick while it is held.
+ */
+export interface ObjectiveStateView {
+  /** `OBJECTIVE_KINDS` index (255 none yet) and the index of its look. */
+  readonly kind: number;
+  readonly look: number;
+  /** `OBJECTIVE_STATE` and the server tick it began. */
+  readonly state: number;
+  readonly stateTick: number;
+  /** The prop's middle (cm). */
+  readonly x: number;
+  readonly y: number;
+  /** Ticks held so far. */
+  readonly progress: number;
+  /** `OBJECTIVE_SOLID` bits, and the tick it was first held (−1 never). */
+  readonly solid: number;
+  readonly openTick: number;
+  /** The Radio's supply drop: `DROP_PHASE`, its tick, its place (cm), then as `crateWeapon`, `crateClaimSlot`, `crateClaimTicks`. */
+  readonly dropPhase: number;
+  readonly dropPhaseTick: number;
+  readonly dropX: number;
+  readonly dropY: number;
+  readonly dropWeapon: number;
+  readonly dropClaimSlot: number;
+  readonly dropClaimTicks: number;
 }
 
 /**
@@ -404,9 +435,28 @@ export const RUN_STATE_FIELDS = {
   liftedAtTick: true, // Story 12.2
   extractStartTick: true,
   extractCut: true,
-} as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss">, true>;
+} as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss" | "objective">, true>;
 
 /** Story 6.5: `BossStateView`'s fields (the server schema and the `?lag` copy check against it). */
+export const OBJECTIVE_STATE_FIELDS = {
+  kind: true,
+  look: true,
+  state: true,
+  stateTick: true,
+  x: true,
+  y: true,
+  progress: true,
+  solid: true,
+  openTick: true,
+  dropPhase: true,
+  dropPhaseTick: true,
+  dropX: true,
+  dropY: true,
+  dropWeapon: true,
+  dropClaimSlot: true,
+  dropClaimTicks: true,
+} as const satisfies Record<keyof ObjectiveStateView, true>;
+
 export const BOSS_STATE_FIELDS = {
   state: true,
   x: true,

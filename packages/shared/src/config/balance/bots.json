@@ -9,6 +9,8 @@
   "buildRadiiM": [2.5, 4],
   "laneMarginM": 1,
   "strafeFlipSeqs": 64,
+  "objectiveHpFrac": 0.5,
+  "objectiveSafeM": 4,
   "flankWithinM": 6,
   "flankDistM": 1.4,
   "flankMarginDeg": 30

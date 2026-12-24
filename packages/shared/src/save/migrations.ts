@@ -29,7 +29,8 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
       if (!Array.isArray(counts)) continue; // no wave data: `savedSeats` reads such a save too; a resume refuses it
       waves[k] = [...(counts as number[]), ...new Array<number>(Math.max(0, ZOMBIE_TYPES.length - counts.length)).fill(0)];
     }
-    return { ...s, world: { ...w, run: { ...w.run, difficulty: 0 }, waves } };
+    // Story 14.5: a run started before the side objectives goes on without one (the rest of the record is the default).
+    return { ...s, world: { ...w, run: { ...w.run, difficulty: 0 }, waves, objective: { drawn: true } } };
   },
 };
 

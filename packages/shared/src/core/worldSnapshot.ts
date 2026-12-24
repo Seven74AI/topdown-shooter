@@ -1,3 +1,4 @@
+import { snapshotObjective } from "../objectives/objectiveState";
 import { snapshotTwists } from "../twists/twistState";
 import { snapshotLoot } from "../loot/lootBag";
 import { snapshotSpecial } from "../events/eventState";
@@ -284,6 +285,7 @@ export function snapshotWorld(world: World) {
     boss: snapshotBoss(world.boss),
     special: snapshotSpecial(world.special), // Story 6.8
     twists: snapshotTwists(world.twists), // Story 14.1
+    objective: snapshotObjective(world.objective), // Story 14.5
     loot: snapshotLoot(world.loot), // Story 7.12 (AC 12): plan, kill count, bag
   };
 }

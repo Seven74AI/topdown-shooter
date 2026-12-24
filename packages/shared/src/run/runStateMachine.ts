@@ -17,6 +17,7 @@ import { refreshBlackout } from "../decay/lightState";
 import { endSpecialEvent, eventHoldsWave } from "../events/specialEvents";
 import { scheduleEndlessEvent } from "./endlessEvents";
 import { armEndlessEvent } from "../events/schedule";
+import { endObjective } from "../objectives/objective";
 import { beginExtract, updateExtract } from "./extract";
 
 /**
@@ -232,6 +233,7 @@ export function openEvacVote(world: World): void {
   run.voteTicksLeft = ticksFor(world.balance.waves.evac.voteS);
   world.extract.landTicksLeft = ticksFor(world.balance.waves.evac.descendS); // Story 12.2: the helicopter descends (review L2: ticksFor)
   world.players.forEach(clearVote);
+  endObjective(world); // Story 14.5: nothing stands in the helicopter's way
   clearAcid(world);
   clearGrenades(world.grenades);
   clearMolotovZones(world);

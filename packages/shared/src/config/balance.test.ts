@@ -18,10 +18,11 @@ import consumables from "./balance/consumables.json" with { type: "json" };
 import boss from "./balance/boss.json" with { type: "json" };
 import eventsJson from "./balance/events.json" with { type: "json" };
 import lootJson from "./balance/loot.json" with { type: "json" };
+import objectivesJson from "./balance/objectives.json" with { type: "json" };
 import districtsJson from "./balance/districts.json" with { type: "json" };
 import economy from "./balance/economy.json" with { type: "json" };
 
-const raw = (): RawBalanceFiles => JSON.parse(JSON.stringify({ weapons, zombies, waves, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events: eventsJson, loot: lootJson, districts: districtsJson })) as RawBalanceFiles;
+const raw = (): RawBalanceFiles => JSON.parse(JSON.stringify({ weapons, zombies, waves, player, controls, economy, bots, buildings, shop, decay, combat, gear, consumables, boss, events: eventsJson, loot: lootJson, objectives: objectivesJson, districts: districtsJson })) as RawBalanceFiles;
 
 /** Story 5.18: the chain and pending numbers in controls.build. */
 const CHAIN = { pendingTimeoutMs: 2000, chainSendGapMs: 250, chainMinStepM: 1, barQuietMs: 300 } as const;
@@ -718,3 +719,18 @@ describe("waves.json › evac (Story 12.2 review L2)", () => {
     expect(() => loadBalance(horde)).toThrow();
   });
 });
+
+describe("Story 14.5: objectives.json", () => {
+  it.each([
+    [(o: RawObjectives) => void (o.waves = [4, 9]), /lightsWave/],
+    [(o: RawObjectives) => void (o.place.wallM = 3), /wallM/],
+    [(o: RawObjectives) => void (o.truck.levels = 9), /levels/],
+    [(o: RawObjectives) => void ((o.radio.looks[0] as { body: number[] }).body = [-5, -1, 1, 1]), /RD-A/],
+    [(o: RawObjectives) => void (o.generator.holdS = 0), /holdS/],
+  ])("refuses a broken one (%#)", (change, message) => {
+    const files = raw();
+    change(files.objectives as RawObjectives);
+    expect(() => loadBalance(files)).toThrow(message);
+  });
+});
+type RawObjectives = typeof objectivesJson;
