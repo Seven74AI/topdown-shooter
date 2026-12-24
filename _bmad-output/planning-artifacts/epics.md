@@ -3674,6 +3674,22 @@ So that I see at a glance who is down, burning, slowed, trapped, stunned, protec
 **And** survivors' and the Behemoth's icons always show; zombie icons are capped at 24 (12 with `?fx=low`) by importance (Behemoth > Brute / Bloater / Spitter > Runner > Walker / Crawler, then nearest), and a hidden zombie shows none (proposal Q2)
 **And** `?stress=150` with every zombie burning stays within 2 FPS and +1 ms p95 of master at 1× and 4× CPU
 
+### Story 9.24: Living rooftops
+
+*(Added 2026-12-24, designer R3 and picks: `docs/art/photoreal-decisions.md` › Living rooftops. Story file `9-24-living-rooftops.md`.)*
+
+As a player,
+I want turning fans, steam from vents and two smoking chimneys on the roofs,
+So that I see who still has power and who is still alive as the city dies.
+
+**Acceptance Criteria:**
+
+**Given** Downtown or a random city on the approved city look
+**When** the city decays from stage 1 to 5
+**Then** the fans (FN-A) and 1–4 steaming vents per roof (from the run seed) fail stage by stage and stop with the power, and at most two brick chimneys (CH-C long, CH-A short) smoke thin and pale (SM-A), the long one to the end, with no glow
+**And** no smoke or steam leaves its own roof or draws over a character, and every player of a run sees the same roofs
+**And** `?stress=150` stays within 2 FPS of master at 1× and 4× CPU
+
 ## Epic 10: Performance and polish
 
 Every technical target is met on the reference phones; quality settings, home-screen install, problem reports, run stats, a balance pass and friend-group playtests deliver v1 for weekly game nights.
