@@ -3,6 +3,7 @@
 
     python3 tools/audio/clips.py [cache_dir] [only_ids_comma_separated]
     python3 tools/audio/clips.py --epic14      (only copies the Epic 14 clips, offline)
+    python3 tools/audio/clips.py --epic15      (only copies the Epic 15 clips, offline)
 
 For each clip below: downloads the Freesound HQ preview (cached), cuts it exactly as the R1 proposal page did (so the game
 plays what the designer picked), re-encodes it as MP3 mono 44.1 kHz (one format Safari decodes), and writes
@@ -253,6 +254,28 @@ def copy_e14():
             out[gid]["mixedWith"] = c[1:]
     return out
 
+# Epic 15 (designer 2026-12-24): the picked sounds of the new zombies, copied as their page plays them (docs/audio/new-zombies/,
+# made by its mix.py): game id -> (page clip, the Freesound ids it is mixed from, the main one first).
+E15_DIR = os.path.join(ROOT, "docs/audio/new-zombies")
+E15 = {
+    "z_sleeper_twitch": ("SL1_E", (476437,)),  # Story 15.2
+    "z_sleeper_rise": ("SL2_B", (578874, 537883, 398032)),
+}
+
+def copy_e15():
+    """Copies the Epic 15 clips byte for byte, with their credits from the page's credits.md."""
+    man, rows = json.load(open(os.path.join(E15_DIR, "manifest.json"))), {}
+    for line in open(os.path.join(E15_DIR, "credits.md")):
+        c = [x.strip() for x in line.strip().strip("|").split("|")]
+        if len(c) == 5 and c[0].isdigit(): rows[int(c[0])] = {"freesoundId": int(c[0]), "name": c[1], "author": c[2], "license": "CC0 1.0", "url": c[4]}
+    out = {}
+    for gid, (page, ids) in E15.items():
+        data = open(os.path.join(E15_DIR, "page/clips", f"{page}.mp3"), "rb").read()
+        open(os.path.join(OUT, f"{gid}.mp3"), "wb").write(data)
+        out[gid] = {**rows[ids[0]], "seconds": man[page.replace("_", "")]["s"], "kbps": 64, "bytes": len(data)}
+        if len(ids) > 1: out[gid]["mixedWith"] = [rows[i] for i in ids[1:]]
+    return out
+
 # Story 9.10b review M1: where each timed clip's impact is (the loudest 10 ms, decoded from the shipped file), so a cue can
 # skip the clip's pre-roll and land the impact on its moment. Written to apps/client/src/audio/clipImpacts.ts.
 IMPACT_IDS = ["z_bite_a", "z_bite_b", "z_swipe", "z_flesh_hit_a", "z_flesh_hit_b", "z_grab_a", "z_grab_b", "z_spit_hit",
@@ -285,6 +308,9 @@ def preview_url(sid):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--impacts":
         write_impacts()
+    elif len(sys.argv) > 1 and sys.argv[1] == "--epic15":  # only the Epic 15 clips and their credits (no network)
+        path = os.path.join(OUT, "clips.json")
+        json.dump({**json.load(open(path)), **copy_e15()}, open(path, "w"), indent=1)
     elif len(sys.argv) > 1 and sys.argv[1] == "--epic14":  # only the Epic 14 clips and their credits (no network)
         path = os.path.join(OUT, "clips.json")
         json.dump({**json.load(open(path)), **copy_e14()}, open(path, "w"), indent=1)

@@ -123,6 +123,9 @@ export const SFX_NAMES = [
   "objective_done_truck",
   "objective_done_radio",
   "objective_done_horn",
+  // Story 15.2 (designer 2026-12-24)
+  "zombie_sleeper_twitch",
+  "zombie_sleeper_rise",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -139,6 +142,8 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   // Epic 14: each has its picture (ring and wave, sparks, toast, banner, the prop's lamps)
   "zombie_screamer_scream", "zombie_shield_hit", "event_bounty_paid", "event_twist_announced", "turret_smart_target",
   "objective_done_generator", "objective_done_truck", "objective_done_radio", "objective_done_horn",
+  // Story 15.2: the hand and its rings, the body that stands up
+  "zombie_sleeper_twitch", "zombie_sleeper_rise",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -849,6 +854,8 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_gore_land":
     case "zombie_gore_axe":
     case "zombie_gore_saw":
+    case "zombie_sleeper_twitch":
+    case "zombie_sleeper_rise":
     case "zombie_screamer_scream":
     case "zombie_shield_hit":
     case "event_bounty_paid":

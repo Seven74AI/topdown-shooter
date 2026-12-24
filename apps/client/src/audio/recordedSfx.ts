@@ -115,13 +115,15 @@ export function placedOutput(c: BaseAudioContext, out: AudioNode, x: number, y: 
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "shove", "smart"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "twitch", "rise", "shove", "smart"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
   // Story 9.10b: zombie attacks landing (bites, swipes, grabs, acid hits), bodies hitting the ground and gore, the 3 nearest each
   attack: 3, fall: 3, gore: 3,
   // Epic 14: Screamers (2 alive at most, each every 12 s, and one killed just after its scream: a 4th within a scream's length can't be, so none is dropped), bullets on shields (10 a second overlap 3 deep), shoves (grunt and slam of 4 Riots at once), Smart turrets
+  // Story 15.2: one rattle at a time (it is a hint, not a chorus); the three nearest that get up
+  twitch: 1, rise: 3,
   scream: 3, shield: 4, shove: 8, smart: 2,
 });
 /**
@@ -674,6 +676,9 @@ export const CUES: Readonly<Record<string, Cue>> = {
   event_bounty_paid: { type: "event", clips: ["e_bounty"], gain: 1.5947, holdS: hold(1.4), play: (c, o, t) => void clip(c, o, "e_bounty", t) },
   event_twist_announced: { type: "event", clips: ["e_twist_bell"], gain: 1.4212, holdS: hold(3), play: (c, o, t) => void clip(c, o, "e_twist_bell", t) },
   turret_smart_target: { type: "smart", clips: ["t_smart_target"], gain: 0.4135, holdS: hold(0.12), play: (c, o, t) => void clip(c, o, "t_smart_target", t, opts().rate_(jit(0.04))) },
+  // Story 15.2 (designer 2026-12-24: SL1-E, SL2-B): both at the same factor from the page's levels (−14 and −4), so that getting up is as loud as the Screamer's scream
+  zombie_sleeper_twitch: { type: "twitch", clips: ["z_sleeper_twitch"], gain: 2.8, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_sleeper_twitch", t, opts().rate_(jit(0.04))) },
+  zombie_sleeper_rise: { type: "rise", clips: ["z_sleeper_rise"], gain: 2.8, holdS: hold(1.35), play: (c, o, t) => void clip(c, o, "z_sleeper_rise", t, opts().rate_(jit(0.03))) },
   objective_done_generator: done(DONE_ENDING.generator),
   objective_done_truck: done(DONE_ENDING.truck),
   objective_done_radio: done(DONE_ENDING.radio),

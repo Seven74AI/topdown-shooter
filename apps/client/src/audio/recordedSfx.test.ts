@@ -117,6 +117,8 @@ describe("recorded cues", () => {
       // Epic 14
       "zombie_screamer_scream", "zombie_shield_hit", "zombie_riot_shove", "zombie_riot_shove_hit", "event_bounty_paid", "event_twist_announced",
       "turret_smart_target", "objective_done_generator", "objective_done_truck", "objective_done_radio", "objective_done_horn",
+      // Story 15.2
+      "zombie_sleeper_twitch", "zombie_sleeper_rise",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
