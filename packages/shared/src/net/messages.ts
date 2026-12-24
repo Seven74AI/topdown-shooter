@@ -188,7 +188,8 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // Story 8.11: 3 = the binary input (`BYTES.INPUT`, net/input.ts); Story 8.13: 4 = its tick ack. Story 12.2: 5 = the
 // `extract` phase, `boarded` / `liftedAtTick` and the extraction events (X6). Story 10.12: 6 = the `admin.cheat` message
 // (B5). Story 11.7: 7 = Random city (`cityVersion` in the join, `lobby.city`, the city fields of `RunState`).
-// Stories 14.1 + 14.2: 8 = the wave twists and the difficulty (`lobby.difficulty`).
+// Stories 14.1 to 14.4: 8 = the wave twists, the difficulty (`lobby.difficulty`), and the Screamer and Riot zombie (types 6 / 7,
+// the "sped up" bit, state 7, events 140–142).
 export const NET_PROTOCOL_VERSION = 8;
 
 /**

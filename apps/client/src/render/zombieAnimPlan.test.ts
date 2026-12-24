@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
+import { ART_TYPES, type ArtType } from "./artTypes";
 import { ANIM_FRAMES } from "./city/zombieAnimFrames";
 import { DEATH_S, STRIKE, STRIKE_FRAME, ZC, deathAt, deathEndS, newSample, strikeAt, strikeEndS, type AnimSample } from "./zombieAnimPlan";
 
@@ -13,7 +13,7 @@ const sample = (fn: (s: AnimSample) => boolean): AnimSample | null => {
   const s = newSample();
   return fn(s) ? { ...s } : null;
 };
-const DYING: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute"];
+const DYING: readonly ArtType[] = ["walker", "runner", "crawler", "spitter", "brute"];
 
 describe("Story 9.4: the death timelines (DE-W-A, DE-R-A, DE-C-A, DE-P-A, DE-B-A, DE-X, ZC-A)", () => {
   it("each type reaches its last picture within its death time (≤ 0.8 s) and holds it to the fade", () => {
@@ -96,7 +96,7 @@ describe("Story 9.4: the death timelines (DE-W-A, DE-R-A, DE-C-A, DE-P-A, DE-B-A
 
 describe("Story 9.4: the strikes (AT-W, AT-R, AT-C, AT-P, AT-B)", () => {
   it("reaches the strike picture, holds it, recovers to the zombie's own picture by its out time", () => {
-    for (const type of ZOMBIE_TYPES) {
+    for (const type of ART_TYPES) {
       if (type === "bloater") {
         expect(sample((s) => strikeAt(type, 0, s))).toBeNull(); // AT-X: the swell, kept as it is
         continue;

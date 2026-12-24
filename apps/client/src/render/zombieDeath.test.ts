@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { DOWNTOWN_MAP, ZOMBIE_STATE, createWorld, loadBalance, killZombie, spawnZombie, type ZombieTypeId } from "@topdown/shared";
+import { DOWNTOWN_MAP, ZOMBIE_STATE, createWorld, loadBalance, killZombie, spawnZombie } from "@topdown/shared";
+import { type ArtType } from "./artTypes";
 
 const opts = vi.hoisted(() => ({ lowFx: false }));
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
@@ -22,8 +23,8 @@ import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
  * (4.42, 15 s + 1.5 s); the Brute's fall raises its dust once, ahead of it; strikes play on the bite.
  */
 const balance = loadBalance();
-const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
+const TYPES: readonly ArtType[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater"];
+const LOOKS: Readonly<Record<ArtType, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5 };
 function allReady(): void {
   for (const t of TYPES) for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) setCharReadyForTests(animFrame(t, v, f.key));
 }
@@ -36,7 +37,7 @@ function scene() {
   sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, right: 48, bottom: 32 } } };
   return { fs, time };
 }
-const start = (type: ZombieTypeId, x: number, y: number, rot = 0): DeathStart => ({ type, variant: 0, x, y, rot, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: type === "spitter" ? "stand_glow" : null, weapon: "pistol", burning: false, inFire: false, gore: true });
+const start = (type: ArtType, x: number, y: number, rot = 0): DeathStart => ({ type, variant: 0, x, y, rot, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: type === "spitter" ? "stand_glow" : null, weapon: "pistol", burning: false, inFire: false, gore: true });
 const shown = (fs: ReturnType<typeof fakeScene>, depth: number): FakeObject[] => fs.objects.filter((o) => o.visible && !o.destroyed && Math.abs(o.depth - depth) < 0.00051);
 
 describe("Story 9.4: the death animations (ZombieDeathView)", () => {
@@ -230,7 +231,7 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
 });
 
 describe("Story 9.4: ZombieView strikes (AN-A) and hands its dying zombies over", () => {
-  function world(type: ZombieTypeId) {
+  function world(type: ArtType) {
     const w = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: { waves: () => {}, zombies: () => {} } });
     const id = spawnZombie(w, type, 24, 16);
     return { w, id };

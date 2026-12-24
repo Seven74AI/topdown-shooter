@@ -9,8 +9,10 @@ import type { PlayerState, PlayerStatus } from "../player/player";
 import { MAX_PLAYERS } from "../net/messages";
 import { MUZZLE_OFFSET_M } from "../config/constants";
 import { zombieTypeOf } from "../zombies/zombiePool";
-import { isRushState } from "../zombies/zombieTypes";
+import { isRushState, isWindupState } from "../zombies/zombieTypes";
+import { wayRoundShield } from "../zombies/shield";
 import { bulletLineClear } from "../combat/cover";
+import { boxBlocked } from "../player/freeSpot";
 import { bossBodyOn } from "../boss/bossState";
 import { flowCellAt, flowCellCenterX, flowCellCenterY, flowEdgeClosed } from "../zombies/flowField";
 import { consumableIndex, consumableStats, molotovConeAt } from "../economy/consumables";
@@ -26,6 +28,8 @@ import { consumableIndex, consumableStats, molotovConeAt } from "../economy/cons
  *    there revives them, Story 2.8);
  * 2. a zombie closer than `keepDistanceM`: back away from it;
  * 2b. (Story 5.6) the nearest zombie is a Spitter holding its spot just beyond my weapon's range (≤ `closeInExtraM` more): step toward it;
+ * 2d. (Story 14.4) with a gun, the nearest zombie holds a shield toward me within `flankWithinM`: circle it at `flankDistM`
+ *    (before rule 2: backing off never gets past a shield);
  * 3. farther than `regroupDistM` from the centre of the alive team: move toward it;
  * 4. (Epic 5 balance pass) the nearest zombie is one of the wave's last, marked rushers and out of my
  *    range: walk toward it (players see the marks and hunt them; a rusher wedged in a gap would
@@ -36,7 +40,8 @@ import { consumableIndex, consumableStats, molotovConeAt } from "../economy/cons
  *    in range is behind cover: strafe sideways (90° left of it) to open a line.
  *
  * Always: aim at the nearest zombie I can hit (`shotZombie`: a clear bullet line, or any for a
- * launcher, whose lob flies over barricades) and fire while it is within the weapon's range.
+ * launcher, whose lob flies over barricades; Story 14.4: not one behind its shield, for a gun; Story 14.3: a warning
+ * Screamer in range goes before every other) and fire while it is within the weapon's range.
  * A view that doesn't know cover (`knowsCover` false: `tools/bots` over the wire) aims at the nearest. `isMouse` is
  * false, so the bot gets aim assist like a phone player. It never swaps. Ready is tapped by the
  * client (`lobby.set_ready`), not here. Story 3.10: `shoppingList` is bought in each build phase
@@ -78,6 +83,8 @@ export interface BotZombie {
   holdsSpot?: boolean;
   /** Epic 5 balance pass: one of the wave's last, marked zombies (FR30 rush); false otherwise / unknown. */
   rushing?: boolean;
+  /** Story 14.4: I hold a gun and its shield covers it from me: the way round it (±1, `wayRoundShield`); 0 / absent: no shield in my way. */
+  flankSide?: number;
   /** Story 6.5: the target is the Behemoth (measured to its body's edge). */
   boss?: boolean;
 }
@@ -141,6 +148,9 @@ export interface BotConfig {
   /** Story 5.12 (absent: 0.4 / 5). */
   medkitBelowHpFrac?: number;
   throwClusterMin?: number;
+  /** Story 14.4 (absent: 0 = never circles). */
+  flankWithinM?: number;
+  flankDistM?: number;
 }
 
 /** The bot numbers from `config/balance/bots.json`. */
@@ -268,6 +278,15 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
   // 1c. Stories 6.9 / 6.10: an event errand (the crate, the survivor and its flag).
   if (view.errandStop || view.errandX !== 0 || view.errandY !== 0) {
     moveToward(out, view.errandStop ? 0 : view.errandX, view.errandStop ? 0 : view.errandY);
+    return;
+  }
+
+  // 2d. Story 14.4: a shield toward me: circle it (tangent, plus a pull to `flankDistM`), firing at whatever else is in the open.
+  if (z && z.flankSide !== undefined && z.flankSide !== 0 && z.distM <= (cfg.flankWithinM ?? 0) && z.distM > 0) {
+    const rx = (me.x - z.x) / z.distM;
+    const ry = (me.y - z.y) / z.distM;
+    const pull = Math.max(-1, Math.min(1, (cfg.flankDistM ?? 0) - z.distM));
+    moveToward(out, -ry * z.flankSide + rx * pull, rx * z.flankSide + ry * pull);
     return;
   }
 
@@ -505,6 +524,14 @@ function visitMate(p: PlayerState): void {
   m.status = p.status;
 }
 
+/** Story 14.4: cover or a building stands one body width along the circle round (zx, zy), the way `side`. */
+function wayBlocked(world: World, p: Readonly<PlayerState>, zx: number, zy: number, side: number): boolean {
+  const d = Math.hypot(p.x - zx, p.y - zy);
+  if (d === 0) return false;
+  const step = (side * p.radiusM) / d;
+  return boxBlocked(world, p.x - (p.y - zy) * step, p.y + (p.x - zx) * step, p.radiusM);
+}
+
 /** Fills `out` from a World (headless bots). A missing player reads as "out" with no zombie. */
 export function botViewFromWorld(world: World, playerId: string, out: BotView): void {
   out.teammateCount = 0;
@@ -549,6 +576,8 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   let bid = -1;
   const lobs = self.lobRangeM > 0; // a lob flies over barricades: every target is clear
   const range2 = self.rangeM * self.rangeM;
+  const types = world.balance.zombies.types;
+  const gun = stats?.kind === "gun"; // Story 14.4: only bullets stop at a shield
   let shotD2 = Infinity;
   for (let i = 0; i < zs.aliveCount; i++) {
     const id = zs.aliveIds[i] as number;
@@ -563,8 +592,11 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
       by = zy;
       bid = id;
     }
-    if (d2 < shotD2 && d2 <= range2 && (lobs || bulletLineClear(world, p.x, p.y, zx, zy))) {
-      shotD2 = d2;
+    const zt = types[zombieTypeOf(zs, id)];
+    // Story 14.3: a warning Screamer in range counts as the nearest (the scream must be stopped).
+    const rank = zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : d2;
+    if (rank < shotD2 && d2 <= range2 && !(gun && zt?.shield && wayRoundShield(zt.shield.arcDeg, zs.facing[id] as number, zx, zy, p.x, p.y, 0) !== 0) && (lobs || bulletLineClear(world, p.x, p.y, zx, zy))) {
+      shotD2 = rank;
       out.shot.x = zx;
       out.shot.y = zy;
       out.shot.distM = Math.sqrt(d2);
@@ -599,6 +631,9 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     out.zombie.distM = Math.sqrt(bestD2);
     // Review M2: a Spitter holds its spot unless it rushes (FR30: then it walks in between spits).
     out.zombie.holdsSpot = bid >= 0 && world.balance.zombies.types[zombieTypeOf(zs, bid)]?.spit !== undefined && !isRushState(zs.state[bid] as number);
+    const shield = bid >= 0 && gun ? types[zombieTypeOf(zs, bid)]?.shield : undefined;
+    out.zombie.flankSide = shield ? wayRoundShield(shield.arcDeg, zs.facing[bid] as number, bx, by, p.x, p.y, world.balance.bots.flankMarginDeg) : 0; // Story 14.4
+    if (out.zombie.flankSide !== 0 && wayBlocked(world, p, bx, by, out.zombie.flankSide) && !wayBlocked(world, p, bx, by, -out.zombie.flankSide)) out.zombie.flankSide *= -1; // a wall that way: round the other side
     out.zombie.boss = bid < 0;
     out.zombie.rushing = bid < 0 || isRushState(zs.state[bid] as number); // Story 6.5: the bots hunt the Behemoth like the last rushers (out of range: walk to it)
     out.nearestZombie = out.zombie;

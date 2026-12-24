@@ -8,5 +8,8 @@
   "maxRerollsPerBuild": 2,
   "buildRadiiM": [2.5, 4],
   "laneMarginM": 1,
-  "strafeFlipSeqs": 64
+  "strafeFlipSeqs": 64,
+  "flankWithinM": 6,
+  "flankDistM": 1.4,
+  "flankMarginDeg": 30
 }

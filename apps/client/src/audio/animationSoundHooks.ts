@@ -16,20 +16,20 @@
  * Positional (volume and pan from the listener), voice-limited (the 3 nearest attacks, falls and gore sounds), SFX bus; silent while
  * a recording is missing (these moments made no sound before).
  */
-import { ZOMBIE_TYPES, type ZombieTypeId } from "@topdown/shared";
+import { ART_TYPES, type ArtType } from "../render/artTypes";
 import { BRUTE_DUST_S, DEATH_S, goreBody, killKindOf, type GoreBody } from "../render/zombieAnimPlan";
 import { getSettings } from "../settings/settings";
 import { playSfxAt, type SfxName } from "./placeholderSfx";
 
 /** The attack cue of a zombie type (null: its attack sounds elsewhere, or it has none). */
-export function attackCueFor(type: ZombieTypeId | undefined): SfxName | null {
+export function attackCueFor(type: ArtType | undefined): SfxName | null {
   if (type === "walker") return "zombie_attack_walker";
   if (type === "runner") return "zombie_attack_runner";
   if (type === "crawler") return "zombie_attack_crawler";
   return null;
 }
 /** The body-fall cue of a zombie type and when its body hits the ground (s after the kill); null for the Bloater. */
-export function fallCueFor(type: ZombieTypeId | undefined): { cue: SfxName; landS: number } | null {
+export function fallCueFor(type: ArtType | undefined): { cue: SfxName; landS: number } | null {
   switch (type) {
     case "walker":
       return { cue: "zombie_fall_walker", landS: DEATH_S.walker };
@@ -45,10 +45,10 @@ export function fallCueFor(type: ZombieTypeId | undefined): { cue: SfxName; land
       return null;
   }
 }
-const FALLS: readonly ({ cue: SfxName; landS: number } | null)[] = ZOMBIE_TYPES.map((t) => fallCueFor(t));
-const ATTACKS: readonly (SfxName | null)[] = ZOMBIE_TYPES.map((t) => attackCueFor(t));
+const FALLS: readonly ({ cue: SfxName; landS: number } | null)[] = ART_TYPES.map((t) => fallCueFor(t));
+const ATTACKS: readonly (SfxName | null)[] = ART_TYPES.map((t) => attackCueFor(t));
 
-/** A zombie of type index `typeIx` (ZOMBIE_TYPES) at (x, y) landed a hit on a survivor. */
+/** A zombie of type index `typeIx` (ART_TYPES) at (x, y) landed a hit on a survivor. */
 export function zombieAttackSound(typeIx: number, x: number, y: number): void {
   const cue = ATTACKS[typeIx];
   if (cue) playSfxAt(cue, x, y);
@@ -62,7 +62,7 @@ const BODY: GoreBody = { cut: "", halves: false, gone: false };
 export function zombieDeathSound(typeIx: number, x: number, y: number, weapon = ""): void {
   const f = FALLS[typeIx];
   if (!f) return;
-  const type = ZOMBIE_TYPES[typeIx];
+  const type = ART_TYPES[typeIx];
   if (type && goreBody(type, killKindOf(weapon, false), getSettings().gore !== "bloodOnly", BODY).gone) return;
   playSfxAt(f.cue, x, y, 0, f.landS);
 }

@@ -10,6 +10,10 @@ import { SAVE_MIGRATIONS, migrateRunSave } from "./migrations";
 import { SAVE_SCHEMA_VERSION, captureRunSave } from "./runSave";
 import { restoreRunSave } from "./restore";
 import { playToBuild } from "./saveFixtures";
+import { TICK_DT_S } from "../config/constants";
+import { step } from "../core/world";
+import { startWave } from "../run/runStateMachine";
+import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 
 import v1json from "./fixtures/runSave.v1.json";
 
@@ -103,6 +107,33 @@ describe("Story 8.4 S6: save migrations", () => {
     expect(level(save)).toBe(2);
     const oldRun = Object.fromEntries(Object.entries(save.world.run as object).filter(([k]) => k !== "difficulty"));
     expect(level({ ...save, schemaVersion: 4, balanceVersion: "before", world: { ...save.world, run: oldRun } })).toBe(0);
+  });
+
+  it("Stories 14.3 / 14.4: an older save, with counts for the 6 types it knew, resumes with a place for the new ones and plays a wave with them", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 6, buildings: 2 });
+    const save = JSON.parse(JSON.stringify(captureRunSave(world, seats, { runId: "x", district: "downtown", citySeed: null, lootFinderSeat: null })));
+    const KEYS = ["typeTarget", "typeSpawned", "fixedTarget", "fixedSpawned"] as const;
+    const waves = { ...save.world.waves };
+    for (const k of KEYS) {
+      expect(waves[k]).toHaveLength(ZOMBIE_TYPES.length);
+      waves[k] = waves[k].slice(0, 6);
+    }
+    const run = Object.fromEntries(Object.entries(save.world.run as object).filter(([k]) => k !== "difficulty"));
+    const m = migrateRunSave({ ...save, schemaVersion: 4, balanceVersion: "before", world: { ...save.world, run, waves } });
+    if (!m.ok) throw new Error(m.reason);
+    for (const k of KEYS) expect((m.save.world as { waves: Record<string, number[]> }).waves[k]).toHaveLength(ZOMBIE_TYPES.length);
+    const w = restoreRunSave(m.save, { balance: world.balance, map: DOWNTOWN_MAP }).world;
+    w.debug.godMode = true;
+    startWave(w);
+    expect(w.waves.number).toBe(7);
+    expect(w.waves.typeTarget[ZOMBIE_TYPES.indexOf("screamer")]).toBeGreaterThan(0);
+    expect(w.waves.typeTarget[ZOMBIE_TYPES.indexOf("riot")]).toBeGreaterThan(0);
+    const seen = new Set<number>();
+    for (let t = 0; t < 600; t++) {
+      step(w, TICK_DT_S);
+      for (let i = 0; i < w.zombies.aliveCount; i++) seen.add(w.zombies.type[w.zombies.aliveIds[i] as number] as number);
+    }
+    expect([seen.has(ZOMBIE_TYPES.indexOf("screamer")), seen.has(ZOMBIE_TYPES.indexOf("riot"))]).toEqual([true, true]);
   });
 
   it("steps run in order, each stamped with its new version", () => {

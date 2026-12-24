@@ -164,6 +164,15 @@ export type SimEvent =
   | { type: "acid.splashed"; puddleId: number; x: number; y: number; hitPlayerId: string | null; /** Review M1: client only, as above. */ ageS?: number }
   /** Story 5.7: a Brute appeared (roar on every one; `first` = the run's first Brute: the "Brute!" banner). Sent to everyone. */
   | { type: "zombie.brute_spawned"; zombieId: number; x: number; y: number; first: boolean; /** Client only: seconds since it happened (a woken tab's backlog: no late banner). */ ageS?: number }
+  /** Story 14.3: Screamer `zombieId` stopped at (x, y) and warns (its streamed WINDUP state); it screams `scream.windupS` later unless it dies. */
+  | { type: "screamer.warned"; zombieId: number; x: number; y: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 14.3: it screams from now for `scream.screamS` (its streamed SCREAM state) at (x, y): `boosted` zombies round it were sped up (each one's streamed "sped up" bit). */
+  | { type: "screamer.screamed"; zombieId: number; x: number; y: number; boosted: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /**
+   * Story 14.4: a shield stopped a bullet: no damage, no `zombie.hit`. (x, y) = where it met the shield, (dirX, dirY) = the
+   * bullet's direction; `sourceId` = the shooter (null for a turret's shot, with its `buildingId`, server only).
+   */
+  | { type: "zombie.shot_blocked"; zombieId: number; x: number; y: number; dirX: number; dirY: number; weapon: string; sourceId: string | null; buildingId?: number; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 5.1: `playerId` upgraded the weapon in `slot` to `level` (2–maxLevel; build phase only). */
   | { type: "weapon.upgraded"; playerId: string; weapon: string; slot: 0 | 1; level: number }
   /** Story 6.9 (G6): `playerId` took the supply crate: `weapon` at `level` into `slot` (any phase; no money). */

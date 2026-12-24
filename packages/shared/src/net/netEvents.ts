@@ -100,6 +100,10 @@ export const NET_EVENT_KIND = {
   LOOT_DROPPED: 130,
   LOOT_FOUND: 131,
   LOOT_EXPIRED: 132,
+  // Stories 14.3 + 14.4 (140–149 are Epic 14's; never reuse)
+  SCREAMER_WARNED: 140,
+  SCREAMER_SCREAMED: 141,
+  ZOMBIE_SHOT_BLOCKED: 142,
 } as const;
 export type NetEventKind = (typeof NET_EVENT_KIND)[keyof typeof NET_EVENT_KIND];
 
@@ -363,6 +367,13 @@ export function encodeNetEvent(e: SimEvent, ctx: NetEventContext): NetEvent | nu
       return [K.LOOT_FOUND, playerSlotOf(e.playerId), e.wave & 0xff];
     case "loot.expired":
       return [K.LOOT_EXPIRED];
+    // Story 14.3: the warning is also the streamed WINDUP state, the speed-up each zombie's streamed bit.
+    case "screamer.warned":
+      return [K.SCREAMER_WARNED, zid(ctx, e.zombieId), cm(e.x), cm(e.y)];
+    case "screamer.screamed":
+      return [K.SCREAMER_SCREAMED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), e.boosted & 0xff];
+    case "zombie.shot_blocked": // Story 14.4
+      return [K.ZOMBIE_SHOT_BLOCKED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), quantizeHeading(e.dirX, e.dirY), weaponIndex(b, e.weapon), playerSlotOf(e.sourceId)];
     case "test.ping":
       return null;
   }
@@ -465,6 +476,14 @@ export function decodeNetEvent(t: NetEvent, ctx: NetEventContext): SimEvent | nu
         tag,
         sourcePlayerId: playerIdOfSlot(t[5] ?? NET_NONE),
       };
+    }
+    case K.SCREAMER_WARNED:
+      return { type: "screamer.warned", zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100 };
+    case K.SCREAMER_SCREAMED:
+      return { type: "screamer.screamed", zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, boosted: n(t, 4) };
+    case K.ZOMBIE_SHOT_BLOCKED: {
+      const a = headingToRad(n(t, 4));
+      return { type: "zombie.shot_blocked", zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, dirX: Math.cos(a), dirY: Math.sin(a), weapon: weaponOf(b, n(t, 5)), sourceId: playerIdOfSlot(t[6] ?? NET_NONE) };
     }
     case K.FLAME_STARTED:
       return { type: "weapon.flame_started", playerId: pid(t, 1), weapon: weaponOf(b, n(t, 2)) };

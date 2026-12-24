@@ -134,6 +134,13 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
     const smallest = Math.max(1, Math.round((i + 1) * wv.zombiesPerWave * soloScale));
     if (sum > smallest) issues.push(`waves.json: fixed.${i}: ${sum} fixed zombies exceed the smallest wave ${i + 1} (${smallest} solo)`);
   });
+  // Stories 14.3 / 14.4: a type with an alive cap waits in the queue, which a fixed zombie never does; a scream reaches the players
+  // that set it off and has a Runner's speed to give.
+  for (const [id, t] of Object.entries(zombies.types as Record<string, { radiusM: number; maxAlive: number; scream?: { nearM: number; radiusM: number } }>)) {
+    if (t.maxAlive > 0 && fixedList.some((m) => (m[id] ?? 0) > 0)) issues.push(`waves.json: fixed: ${id} has an alive cap (zombies.json maxAlive): only the mix can hold it back`);
+    if (t.scream && t.scream.nearM > t.scream.radiusM) issues.push(`zombies.json: types.${id}: scream.nearM ${t.scream.nearM} must not exceed scream.radiusM ${t.scream.radiusM}`);
+    if (t.scream && !("runner" in zombies.types)) issues.push(`zombies.json: types.${id}: a scream needs the runner type (its speedMps)`);
+  }
   // Story 6.1: every fixed zombie of a wave has a spawn point (`fixedAtFractions`, or the default) and a slot in the preallocated list.
   const fracs = (parsed.waves as { fixedAtFractions?: readonly number[] }).fixedAtFractions ?? [];
   const mostFixed = Math.max(0, ...fixedList.map((m) => Object.values(m).reduce((a, c) => a + c, 0)));

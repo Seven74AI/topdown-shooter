@@ -6,7 +6,7 @@ import { isGodFor } from "../core/god";
 import type { PlayerState } from "../player/player";
 import { damagePlayerBy } from "../combat/damage";
 import { slowPlayer } from "../player/slow";
-import type { ZombieTypeStats } from "../config/balanceSchema";
+import type { ShieldStats, ZombieTypeStats } from "../config/balanceSchema";
 import { zombieTypeOf } from "./zombiePool";
 import { PUSH_STUCK, distanceToBox, hasObstacles, pushOutOfBuildings, pushed, segmentHitsBuildings } from "../buildings/collision";
 import { buildingById, damageBuilding, type Building } from "../buildings/buildings";
@@ -21,6 +21,8 @@ import { updateMines } from "../buildings/mine";
 import { catchOnBearTraps } from "../buildings/bearTrap";
 import { BLOATER_SWELL_WEAPON, burstBurntSwells, startSwell, tickSwell } from "./bloater";
 import { killZombie } from "./zombiePool";
+import { updateScreamers } from "./screamer";
+import { turnShield } from "./shield";
 import { stampedeContact, stampedeSteer, stampedeVel } from "../events/stampede";
 import { damageSurvivor, survivorTarget, survivorWanted } from "../events/survivor";
 import type { SurvivorState } from "../events/eventState";
@@ -259,6 +261,9 @@ export const updateZombies: SystemFn = (world, dtS) => {
   const flank = world.balance.zombies.flank;
   const flankMaxAge = flowSharedMaxAgeTicks(world);
   const maxFlankTicks = ticksFor(flank.maxFlankS);
+  // Story 14.3: warnings and screams before anyone moves, so a scream speeds everyone up on the same tick (never by loop order).
+  updateScreamers(world);
+  const boostMps = world.balance.zombies.types.runner?.speedMps ?? 0;
 
   // Pass 1: desired velocity + separation, from positions at the start of the tick.
   for (let i = 0; i < n; i++) {
@@ -270,7 +275,13 @@ export const updateZombies: SystemFn = (world, dtS) => {
     let vx = 0;
     let vy = 0;
     // Story 5.9: a spike trap's slow this tick (written by `updateTraps` in the buildings slot; 0 off traps).
-    const speedMps = (stats.speedMps * (100 - (pool.slowPct[id] as number))) / 100;
+    let baseMps = stats.speedMps;
+    if ((pool.boostTicks[id] as number) > 0) {
+      // Story 14.3: Runner speed after a scream (never slower than its own); a trap still slows it. Its ticks run while it is held or stands too.
+      pool.boostTicks[id] = (pool.boostTicks[id] as number) - 1;
+      baseMps = Math.max(baseMps, boostMps);
+    }
+    const speedMps = (baseMps * (100 - (pool.slowPct[id] as number))) / 100;
 
     targetBuilding[id] = 0;
     fieldMode[id] = 0;
@@ -278,9 +289,11 @@ export const updateZombies: SystemFn = (world, dtS) => {
     // overlap pass can still shove it). Story 5.6: a Spitter in range with a clear line stands
     // (winds up / cools down); else it walks.
     // Story 5.8 (FR-A, D8): a swelling Bloater stands still too.
-    if ((stats.windupS > 0 && isWindupState(pool.state[id] as number)) || pool.state[id] === ZOMBIE_STATE.SWELL) {
+    // Story 14.3: so does a warning or screaming Screamer. Story 14.4: a Riot zombie pulling back to shove, its shield still turning.
+    if (((stats.windupS > 0 || stats.scream !== undefined) && isWindupState(pool.state[id] as number)) || pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.SCREAM) {
       pool.vx[id] = 0;
       pool.vy[id] = 0;
+      if (stats.shield) turnToTarget(world, id, x, y, stats.shield, dtS);
       continue;
     }
     // Story 6.8 (F6): a stampede Runner runs its lane (no target, no field, no flanking).
@@ -299,6 +312,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
     if ((pool.holdTicks[id] as number) > 0) {
       pool.vx[id] = 0;
       pool.vy[id] = 0;
+      if (stats.shield) turnToTarget(world, id, x, y, stats.shield, dtS); // Story 14.4: caught by the leg, it still turns
       continue;
     }
     if (stampede) {
@@ -309,6 +323,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       lureSteer(world, id, x, y, speedMps);
       vx = steer.x;
       vy = steer.y;
+      if (stats.shield) turnShield(world, id, vx, vy, stats.shield, dtS);
     }
     const target = holds || stampede || lureWalk ? null : nearestAlivePlayer(x, y);
     let wideCounted = false; // Story 6.13: `wideStall` ran this tick (else its record is cleared below)
@@ -360,6 +375,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
           vy = (dy / d) * speedMps;
         }
       }
+      if (stats.shield) turnShield(world, id, dx, dy, stats.shield, dtS); // Story 14.4: toward its way (or the player it touches)
     }
     if (!wideCounted) wideStallClear(world, id); // Story 6.13: no-op unless a record is running
 
@@ -470,7 +486,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
       } else if (ex !== undefined) {
         // Story 5.8 (FR-A): a Bloater never bites: touching a standing player starts its swell.
         if (!swelling && d <= contact + CONTACT_EPS_M) startSwell(world, id, ex);
-      } else if (d <= contact + CONTACT_EPS_M && pool.attackCooldownTicks[id] === 0 && !windup) {
+      } else if (d <= contact + CONTACT_EPS_M && pool.attackCooldownTicks[id] === 0 && !windup && !(stats.scream !== undefined && (isWindupState(pool.state[id] as number) || pool.state[id] === ZOMBIE_STATE.SCREAM))) {
+        // Story 14.3: a Screamer doesn't claw while it warns or screams.
         if (stats.windupS > 0) {
           // Story 5.7 (F1): touch → stand and wind up; the hit is decided at its end (`resolveSwing`).
           if (!isWindupState(pool.state[id] as number)) startWindup(world, id, stats);
@@ -537,6 +554,12 @@ export const updateZombies: SystemFn = (world, dtS) => {
   updateMines(world);
   catchOnBearTraps(world); // Story 5.14: the same rule for bear-trap plates (catch on the new positions)
 };
+
+/** Story 14.4: a shield whose bearer stands (held, pulling back) turns toward the nearest standing player (none: it stays). */
+function turnToTarget(world: World, id: number, x: number, y: number, shield: Readonly<ShieldStats>, dtS: number): void {
+  const t = nearestAlivePlayer(x, y);
+  if (t) turnShield(world, id, t.x - x, t.y - y, shield, dtS);
+}
 
 /** Story 5.7: a zombie of a windup type touches a standing player with its attack ready: it winds up (state + its own clock). */
 function startWindup(world: World, id: number, stats: Readonly<ZombieTypeStats>): void {

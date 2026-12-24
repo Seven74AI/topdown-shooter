@@ -200,6 +200,9 @@ export class FxView {
         this.melee.hitBy(e.sourceId, this.localPlayerId, e.weapon);
         this.mateMelee.hitBy(e.sourceId, e.weapon);
         break;
+      case "zombie.shot_blocked": // PLACEHOLDER (Story 14.4, no sound yet): the Chainsaw's steel sparks thrown back off the shield
+        if ((e.ageS ?? 0) <= STALE_SOUND_S) this.steelSparks(e.x, e.y, -e.dirX, -e.dirY);
+        break;
       case "zombie.killed": {
         this.zombies.fireKill(e.zombieId, e.weapon, e.x, e.y, this.fireAt); // review L1: online fire kills have no name
         const burnt = this.zombies.burnt(e.zombieId, e.weapon); // Story 9.5 (FD-A): a burnt kill sheds no blood
@@ -583,6 +586,13 @@ export class FxView {
     const ty = y + dirY * tipM;
     this.sparks.spawn(tx, ty, dirX, dirY, cut > 0 ? fx.chainsawSparksPerHit : fx.chainsawSparksPerMiss, SPARK_STEEL);
     if (cut > 0) this.sparks.spawn(tx, ty, dirX, dirY, Math.ceil(fx.chainsawSparksPerHit / 2), SPARK_BLOOD);
+  }
+
+  private steelSparks(x: number, y: number, dirX: number, dirY: number): void {
+    const fx = this.balance?.controls.fx;
+    if (!fx) return;
+    if (!this.sparks) this.sparks = new SparkPool(fx.maxChainsawSparks, fx.chainsawSparkMs);
+    this.sparks.spawn(x, y, dirX, dirY, fx.chainsawSparksPerMiss, SPARK_STEEL);
   }
 
   /** Story 5.2: once per frame: moves the sparks and redraws them into one Graphics (no objects per spark). */

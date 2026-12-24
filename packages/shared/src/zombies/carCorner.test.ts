@@ -275,5 +275,8 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 14.2: re-pinned (was 653881215) only because `waves.json › difficulty` changes `balance.version` and the snapshot holds
  * `world.run.difficulty` (checked: without both 653881215 comes back).
  * Fog pick FG-B (2026-12-24): re-pinned (was 851272442) only because `waves.json › twists.fog` changes `balance.version`.
+ * Stories 14.3 / 14.4: re-pinned (was 1922521737) only because the balance files (two zombie types, mix, bots) change
+ * `balance.version` and the snapshot's four per-type wave counts have 8 places instead of 6 (checked: with the old
+ * version string and 6 places 1922521737 comes back); the simulation is unchanged.
  */
-const GOLDEN_DIGEST = 1922521737;
+const GOLDEN_DIGEST = 4267842997;

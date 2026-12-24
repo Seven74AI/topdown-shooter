@@ -1,4 +1,4 @@
-import { buildingStats, footprint, segmentBoxEntryT, type Balance, type BotView, type Box } from "@topdown/shared";
+import { ZOMBIE_TYPES, buildingStats, footprint, headingToRad, isWindupState, segmentBoxEntryT, stateOfTypeState, typeOfTypeState, wayRoundShield, type Balance, type BotView, type Box } from "@topdown/shared";
 
 /**
  * Investigation cut-test-stall-2026-11-25 (docs/investigations/cut-test-stall-2026-11-25.md): the cover a
@@ -43,23 +43,52 @@ export function wireLineClear(boxes: readonly Box[], count: number, x0: number, 
   return true;
 }
 
+/** Stories 14.3 / 14.4: what the horde frame says about each zombie besides its place. */
+export interface WireHorde {
+  readonly xs: ArrayLike<number>;
+  readonly ys: ArrayLike<number>;
+  readonly headings: ArrayLike<number>;
+  readonly typeStates: ArrayLike<number>;
+}
+export interface WireLooks {
+  readonly balance: Balance;
+  readonly horde: WireHorde;
+  /** I hold a gun (a shield stops only bullets). */
+  readonly gun: boolean;
+}
+const typeStats = (balance: Balance, ts: number) => balance.zombies.types[ZOMBIE_TYPES[typeOfTypeState(ts)] as string];
+
+/** Story 14.3: record `i` is a warning Screamer. */
+const wireWarns = (balance: Balance, h: WireHorde, i: number): boolean => isWindupState(stateOfTypeState(h.typeStates[i] as number)) && typeStats(balance, h.typeStates[i] as number)?.scream !== undefined;
+
+/** Story 14.4: `wayRoundShield` for record `i` (0: no shield, or already past it). */
+export function wireShieldSide(balance: Balance, h: WireHorde, i: number, px: number, py: number, marginDeg: number): number {
+  const shield = typeStats(balance, h.typeStates[i] as number)?.shield;
+  return shield ? wayRoundShield(shield.arcDeg, headingToRad(h.headings[i] as number), h.xs[i] as number, h.ys[i] as number, px, py, marginDeg) : 0;
+}
+
 /**
  * Fills `view.shotZombie` like `botViewFromWorld` does (the nearest zombie within my range with a clear
- * bullet line; any, for a launcher) from the horde positions, and sets `knowsCover`. `view.self` must be filled.
+ * bullet line; any, for a launcher; with `looks`: a warning Screamer first, no shield held toward me) from the horde positions, and sets `knowsCover`. `view.self` must be filled.
  */
-export function fillWireShot(view: BotView, xs: ArrayLike<number>, ys: ArrayLike<number>, count: number, boxes: readonly Box[], boxCount: number): void {
+export function fillWireShot(view: BotView, xs: ArrayLike<number>, ys: ArrayLike<number>, count: number, boxes: readonly Box[], boxCount: number, looks: WireLooks | null = null): void {
   const me = view.self;
   view.knowsCover = true;
   view.shotZombie = null;
   const lobs = me.lobRangeM > 0;
-  let best = me.rangeM * me.rangeM;
+  const range2 = me.rangeM * me.rangeM;
+  let best = range2;
   for (let i = 0; i < count; i++) {
     const zx = xs[i] as number;
     const zy = ys[i] as number;
     const d2 = (zx - me.x) * (zx - me.x) + (zy - me.y) * (zy - me.y);
-    if (d2 > best || (view.shotZombie !== null && d2 === best)) continue;
+    if (d2 > range2) continue;
+    const warns = looks !== null && wireWarns(looks.balance, looks.horde, i);
+    const rank = warns ? -1 : d2;
+    if (rank > best || (view.shotZombie !== null && rank === best)) continue;
+    if (looks !== null && looks.gun && wireShieldSide(looks.balance, looks.horde, i, me.x, me.y, 0) !== 0) continue;
     if (!lobs && !wireLineClear(boxes, boxCount, me.x, me.y, zx, zy)) continue;
-    best = d2;
+    best = rank;
     view.shot.x = zx;
     view.shot.y = zy;
     view.shot.distM = Math.sqrt(d2);

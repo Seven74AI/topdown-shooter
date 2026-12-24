@@ -15,6 +15,9 @@ import {
   killZombie,
   loadBalance,
   HORDE_KIND_KEY,
+  isScreamClockTypeState,
+  screamElapsedTicks,
+  ticksFor,
   HordeStreamDecoder,
   setInput,
   snapshotWorld,
@@ -25,7 +28,7 @@ import {
   type HordeSink,
   type World,
 } from "@topdown/shared";
-import { COLYSEUS_BYTES_HEADER, HordeEncoder, newHordeStats } from "./hordeEncoder";
+import { COLYSEUS_BYTES_HEADER, HordeEncoder, headingSteps, newHordeStats } from "./hordeEncoder";
 
 const balance = loadBalance();
 /** One mechanic: no wave director spawning extra zombies. */
@@ -279,5 +282,39 @@ describe("Story 5.7: the Brute on the wire (brief line 11)", () => {
     expect(rec && stateOfTypeState(rec.typeState)).toBe(ZOMBIE_STATE.WINDUP);
     console.info(`[bandwidth 5.7] a Brute in view: +${(frame.length - one) * TICK_RATE_HZ} B/s per phone (one horde record)`);
     expect((frame.length - one) * TICK_RATE_HZ).toBe(160);
+  });
+});
+
+describe("Story 14.3: a Screamer's elapsed ticks in the heading byte", () => {
+  it("are exact in every frame, from the first to the last tick of the warning and the scream; a client whose first frame comes in the middle has them at once; the heading comes back after", () => {
+    const { world, enc, client } = setup();
+    world.debug.godMode = true;
+    const id = spawnZombie(world, "screamer", 30, 16);
+    const late = new FakeClient();
+    const seen = new Set<string>();
+    let lateFirst = -2;
+    for (let t = 0; t < 70; t++) {
+      step(world, TICK_DT_S);
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), 24, 16);
+      const want = screamElapsedTicks(world, id);
+      const state = world.zombies.state[id] as number;
+      const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === id) as Rec;
+      expect(isScreamClockTypeState(rec.typeState)).toBe(want >= 0);
+      if (want >= 0) {
+        expect(rec.heading).toBe(want);
+        seen.add(`${state}:${want}`);
+      } else if (seen.size > 0) expect(headingSteps(rec.heading, 128)).toBeLessThanOrEqual(4); // walking toward −x again
+      if (state === ZOMBIE_STATE.SCREAM || (state === ZOMBIE_STATE.WINDUP && want >= 11)) {
+        enc.send(world, late, newHordeStats(), 24, 16);
+        const r = late.decoded.at(-1)?.recs.find((x) => (x.netId & 0xff) === id) as Rec;
+        if (lateFirst === -2) lateFirst = r.heading;
+        expect(r.heading).toBe(want);
+      }
+    }
+    expect(lateFirst).toBe(11);
+    const s = balance.zombies.types.screamer!.scream!;
+    expect(seen.size).toBe(ticksFor(s.windupS) + ticksFor(s.screamS) + ticksFor(s.recoverS));
+    for (const k of [`${ZOMBIE_STATE.WINDUP}:0`, `${ZOMBIE_STATE.WINDUP}:${ticksFor(s.windupS) - 1}`, `${ZOMBIE_STATE.SCREAM}:0`]) expect(seen.has(k)).toBe(true);
   });
 });

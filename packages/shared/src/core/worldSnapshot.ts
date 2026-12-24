@@ -10,7 +10,7 @@ import { snapshotPathing } from "../zombies/flowField";
 import { snapshotZombieHistory } from "../combat/rewind";
 import { snapshotSeedStreams } from "./seedStreams";
 import { canonicalJson, fnv1a32 } from "./hash";
-import { FLAME_SLOTS, KNOCK_MEMORY } from "../zombies/zombiePool";
+import { FLAME_SLOTS, KNOCK_MEMORY, zombieTypeOf } from "../zombies/zombiePool";
 
 const sortedEntries = <V>(map: ReadonlyMap<string, V>): [string, V][] =>
   [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -41,6 +41,8 @@ function snapshotZombies(world: World) {
       slowPct: z.slowPct[id],
       holdTicks: z.holdTicks[id], // Story 5.14
       lureTicks: z.lureTicks[id], // Story 6.8
+      ...((z.boostTicks[id] as number) > 0 ? { boostTicks: z.boostTicks[id] } : {}), // Story 14.3: only while sped up
+      ...(world.balance.zombies.types[zombieTypeOf(z, id)]?.shield ? { facing: z.facing[id] } : {}), // Story 14.4: only for a shield
       stampedeHit: z.stampedeHit[id],
       stampedeAnchor: z.stampedeAnchor[id],
       stampedeTick: z.stampedeTick[id],

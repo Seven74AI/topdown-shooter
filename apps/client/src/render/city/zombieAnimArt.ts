@@ -14,7 +14,7 @@
  * Pure (no Phaser, no DOM): the bake worker imports it. Coordinates: each type's own reference units (the art's
  * metres, facing +y; the Spitter's are × 1/1.7), like the art.
  */
-import type { ZombieTypeId } from "@topdown/shared";
+import type { ArtType } from "../artTypes";
 import { drawCrawler2, drawRunner2, drawWalker2 } from "./commonzArt";
 import { drawZombie } from "./spriteArt";
 import { drawBloater } from "./bloaterArt";
@@ -38,7 +38,7 @@ interface Rig {
   legs: { hip: number; len: number; w: [number, number, number] } | null;
   waist: number;
 }
-export const RIG: Readonly<Record<ZombieTypeId, Rig>> = {
+export const RIG: Readonly<Record<ArtType, Rig>> = {
   walker: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.06, 0.275, 0.15], head: [0, 0.12, 0.112], arm: [0.1, 0.0, 0.42, 0.62], shoulder: [0.21, 0.06], yS: 0.08, yB: -0.2, legs: { hip: 0.1, len: 0.56, w: [0.15, 0.125, 0.1] }, waist: 0.55 },
   runner: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.02, 0.225, 0.125], head: [0, 0.13, 0.108], arm: [0.12, -0.26, 0.42, 0.5], shoulder: [0.2, 0.04], yS: 0.1, yB: -0.14, legs: { hip: 0.085, len: 0.56, w: [0.13, 0.105, 0.085] }, waist: 0.55 },
   crawler: { refR: 0.35, scale: 1, cy: 0, trunk: [0, -0.06, 0.205, 0.175], head: [0, 0.14, 0.108], arm: [0.12, 0.02, 0.46, 0.62], shoulder: [0.17, 0.06], yS: 0.11, yB: -0.23, legs: null, waist: 0.6 },
@@ -48,7 +48,7 @@ export const RIG: Readonly<Record<ZombieTypeId, Rig>> = {
 };
 
 /** The trousers and shoes of each look (the standing top-down picture never shows the legs; the page's picks). */
-const LEGS: Readonly<Record<ZombieTypeId, readonly { pants: string; shoe: string; bare?: string; stain?: string }[]>> = {
+const LEGS: Readonly<Record<ArtType, readonly { pants: string; shoe: string; bare?: string; stain?: string }[]>> = {
   walker: [
     { pants: "#343b49", shoe: "#2a2622", stain: "70,20,15" },
     { pants: "#47474b", shoe: "#3b3936", stain: "60,25,15" },
@@ -107,7 +107,7 @@ export interface Pose {
   readonly seed?: number;
 }
 
-function drawBase(g: G, type: ZombieTypeId, r: number, v: number, p: Pose): void {
+function drawBase(g: G, type: ArtType, r: number, v: number, p: Pose): void {
   switch (type) {
     case "walker":
       return drawWalker2(g, r, v, p.ph ?? 0);
@@ -124,7 +124,7 @@ function drawBase(g: G, type: ZombieTypeId, r: number, v: number, p: Pose): void
   }
 }
 
-function toRef(g: G, type: ZombieTypeId, r: number): number {
+function toRef(g: G, type: ArtType, r: number): number {
   const R = RIG[type];
   const ppm = (r / R.refR) * R.scale;
   g.rotate(-Math.PI / 2);
@@ -132,7 +132,7 @@ function toRef(g: G, type: ZombieTypeId, r: number): number {
   g.translate(0, -R.cy);
   return ppm;
 }
-function fromRef(g: G, type: ZombieTypeId, ppm: number): void {
+function fromRef(g: G, type: ArtType, ppm: number): void {
   g.translate(0, RIG[type].cy);
   g.scale(1 / ppm, 1 / ppm);
   g.rotate(Math.PI / 2);
@@ -193,7 +193,7 @@ export function cutFace(g: G, x: number, y: number, rx: number, ry: number, ang:
 }
 
 /** The legs of a body lying face down: hips at y = hipY, feet toward −y; trousers in the look's cloth, soles up. */
-function legs(g: G, type: ZombieTypeId, v: number, hipY: number, k: number, splay: number, seed: number, P: number): void {
+function legs(g: G, type: ArtType, v: number, hipY: number, k: number, splay: number, seed: number, P: number): void {
   const L = RIG[type].legs;
   const col = LEGS[type][v % Math.max(1, LEGS[type].length)];
   if (!L || !col || k <= 0.01) return;
@@ -230,8 +230,8 @@ function chunk(g: G, cloth: string, seed: number, s: number): void {
 }
 
 /** Main cloth colour per look (pieces, chunks and caps). */
-export function clothOf(type: ZombieTypeId, v: number): string {
-  const T: Record<ZombieTypeId, readonly string[]> = {
+export function clothOf(type: ArtType, v: number): string {
+  const T: Record<ArtType, readonly string[]> = {
     walker: ["#4d5566", "#5c4a38", "#3e4a38", "#665b4b"],
     runner: ["#7a3028", "#682f33"],
     crawler: ["#323a2d", "#41342f"],
@@ -242,8 +242,8 @@ export function clothOf(type: ZombieTypeId, v: number): string {
   const a = T[type];
   return a[v % a.length] as string;
 }
-export function skinOf(type: ZombieTypeId, v: number): string {
-  const T: Record<ZombieTypeId, readonly string[]> = {
+export function skinOf(type: ArtType, v: number): string {
+  const T: Record<ArtType, readonly string[]> = {
     walker: ["#7d8877", "#808a78", "#78836f", "#858c7a"],
     runner: ["#a69a84", "#a39886"],
     crawler: ["#626b5c", "#5f6659"],
@@ -259,7 +259,7 @@ export function skinOf(type: ZombieTypeId, v: number): string {
  * Draws pose `p` of look `v` of `type` in the game's frame convention (centred, facing +x, `r` px = radius). Order
  * follows the game's own layering: legs (under), arms (under the trunk, the round-B rule), trunk, head.
  */
-export function drawPose(g: G, type: ZombieTypeId, r: number, v: number, p: Pose): void {
+export function drawPose(g: G, type: ArtType, r: number, v: number, p: Pose): void {
   if (type === "bloater") {
     drawBloaterPose(g, r, v, p);
     return;
@@ -297,7 +297,7 @@ function killAcid(g: G): void {
   g.putImageData(img, 0, 0);
 }
 
-function drawPoseInner(g: G, type: ZombieTypeId, r: number, v: number, p: Pose): void {
+function drawPoseInner(g: G, type: ArtType, r: number, v: number, p: Pose): void {
   const R = RIG[type];
   const brute = type === "brute";
   g.save();
