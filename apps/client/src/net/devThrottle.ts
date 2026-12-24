@@ -1,6 +1,7 @@
 import {
   BOSS_STATE_FIELDS,
   OBJECTIVE_STATE_FIELDS,
+  CAST_STATE_FIELDS,
   BUILDING_STATE_FIELDS,
   INPUT_BYTES,
   PLAYER_STATE_FIELDS,
@@ -40,6 +41,7 @@ const STATE_KEYS = Object.keys(RUN_STATE_FIELDS);
 const BUILDING_KEYS = Object.keys(BUILDING_STATE_FIELDS);
 const BOSS_KEYS = Object.keys(BOSS_STATE_FIELDS); // Story 6.5
 const OBJECTIVE_KEYS = Object.keys(OBJECTIVE_STATE_FIELDS); // Story 14.5
+const CAST_KEYS = Object.keys(CAST_STATE_FIELDS); // Story 15.1
 
 type Fields = Record<string, unknown>;
 
@@ -80,7 +82,9 @@ class StateCopy {
   readonly boss: Fields = {};
   /** Story 14.5: the side objective, the same way. */
   readonly objective: Fields = {};
-  readonly view: Fields = { players: this.players, buildings: this.buildings, boss: this.boss, objective: this.objective };
+  /** Story 15.1: the run's cast, the same way. */
+  readonly cast: Fields = {};
+  readonly view: Fields = { players: this.players, buildings: this.buildings, boss: this.boss, objective: this.objective, cast: this.cast };
   private gen = 0;
   private readonly seen = new Map<string, number>();
   private readonly copyPlayer = (p: PlayerStateView, id: string): void => {
@@ -135,6 +139,8 @@ class StateCopy {
     const boss = (src as { boss?: unknown }).boss as Fields | undefined;
     const objective = (src as { objective?: unknown }).objective as Fields | undefined;
     if (objective) for (let i = 0; i < OBJECTIVE_KEYS.length; i++) this.objective[OBJECTIVE_KEYS[i] as string] = objective[OBJECTIVE_KEYS[i] as string];
+    const cast = (src as { cast?: unknown }).cast as Fields | undefined;
+    if (cast) for (let i = 0; i < CAST_KEYS.length; i++) this.cast[CAST_KEYS[i] as string] = cast[CAST_KEYS[i] as string];
     if (boss) for (let i = 0; i < BOSS_KEYS.length; i++) this.boss[BOSS_KEYS[i] as string] = boss[BOSS_KEYS[i] as string];
   }
 

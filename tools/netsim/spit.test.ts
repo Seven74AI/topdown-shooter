@@ -3,7 +3,7 @@
  * ms one way), in virtual time. The real server `RunController` on the open street, the real wire
  * (`encodeNetEvent` → `decodeNetEvent`), the client's cosmetic `AcidFx`, joined by a simulated
  * network. Each snapshot carries my HP and whether the Spitter is winding up (the horde stream's
- * state nibble); each tick's events travel with it.
+ * state bits); each tick's events travel with it.
  *
  * - The client's puddles land where the server's do (≤ 1 cm: the wire's cm grid), and it shows the
  *   server's HP, never its own.

@@ -16,9 +16,10 @@ import { snapshotSeedStreams } from "../core/seedStreams";
 import { toPlain, type Plain } from "./plain";
 import { MAX_DAMAGERS } from "../economy/economy";
 import { MAX_PIERCE } from "../combat/projectilePool";
+import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 
 /** Bump with a step in `SAVE_MIGRATIONS` (`migrations.ts`) whenever the saved shape changes (a test checks both). */
-export const SAVE_SCHEMA_VERSION = 5;
+export const SAVE_SCHEMA_VERSION = 6;
 
 /** D10 "about 50 KB": a 4-player wave-10 build with 60 buildings stays under this (test). */
 export const SAVE_MAX_BYTES = 64 * 1024;
@@ -86,6 +87,7 @@ export interface SavedWorld {
   boss: Plain;
   special: Plain;
   twists: Plain;
+  cast: Plain;
   objective: Plain;
   loot: Plain;
 }
@@ -192,6 +194,7 @@ export const WORLD_SAVE_PLAN = {
   boss: "saved",
   special: "saved",
   twists: "saved", // Story 14.1
+  cast: "saved", // Story 15.1
   objective: "saved", // Story 14.5
   loot: "saved",
   godPlayers: "excluded: an admin cheat (Story 10.12 B6): a resume starts without it",
@@ -203,6 +206,9 @@ export const PLAYER_SAVE_PLAN = "saved: every field (toPlain)";
 
 /** `snapshotWorld` keys the save digest leaves out (each is "excluded" or "derived without a hash" above). */
 export const DIGEST_EXCLUDED_KEYS = ["pendingInputs", "inputs", "lastAppliedSeq", "pathing", "zombieHistory", "balanceVersion", "players", "heldPlayers"] as const;
+
+/** `WaveState`'s arrays with one entry per `ZOMBIE_TYPES` type. */
+export const PER_TYPE_COUNTS = ["typeTarget", "typeSpawned", "fixedTarget", "fixedSpawned"] as const;
 
 /** Why the World can't be saved right now (null: it can). Calm phases only, and nothing live in the pools. */
 export function saveBlocker(world: Readonly<World>): string | null {
@@ -228,10 +234,14 @@ export class SaveBlockedError extends Error {
 /**
  * The digest a save must reproduce: `snapshotWorld` minus `DIGEST_EXCLUDED_KEYS`, plus every seat's PlayerState (in the
  * World, held, or `away`) by player id — on a resume a seat may be in or out of the World, its state is the same.
+ * `savedTypes` (Story 15.1): how many zombie types the save knew; the per-type wave counts are hashed at that length, so a
+ * save from before a new type keeps its digest (the restore leaves zeros for the types after it).
  */
-export function saveDigest(world: Readonly<World>, away: readonly PlayerState[] = []): number {
+export function saveDigest(world: Readonly<World>, away: readonly PlayerState[] = [], savedTypes: number = ZOMBIE_TYPES.length): number {
   const snap = snapshotWorld(world as World) as Record<string, unknown>;
   for (const k of DIGEST_EXCLUDED_KEYS) delete snap[k];
+  const waves = snap.waves as Record<string, unknown>;
+  for (const k of PER_TYPE_COUNTS) waves[k] = (waves[k] as number[]).slice(0, savedTypes);
   const seats = new Map<string, Plain>();
   for (const [id, p] of world.players) seats.set(id, toPlain(p));
   for (const [id, h] of world.heldPlayers) seats.set(id, toPlain(h.player));
@@ -280,6 +290,7 @@ function captureWorld(world: Readonly<World>): SavedWorld {
     boss: toPlain(world.boss),
     special: toPlain(world.special),
     twists: toPlain(world.twists), // Story 14.1
+    cast: toPlain(world.cast), // Story 15.1
     objective: toPlain(world.objective), // Story 14.5
     loot: toPlain(world.loot),
   };

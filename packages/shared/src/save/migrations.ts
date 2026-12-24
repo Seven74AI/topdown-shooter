@@ -4,9 +4,9 @@
  * than the code (a rollback) or of a foreign shape is refused (never thrown into a room). A test fails when
  * `SAVE_SCHEMA_VERSION` grows without its step, or when the saved shape changes without a version bump.
  */
-import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
+import { ZOMBIE_TYPES, zombieTypeIndex } from "../zombies/zombieTypes";
 import { TWIST_WAVES } from "../twists/twistState";
-import { SAVE_SCHEMA_VERSION, type RunSave } from "./runSave";
+import { PER_TYPE_COUNTS, SAVE_SCHEMA_VERSION, type RunSave } from "./runSave";
 
 export type SaveMigration = (save: Record<string, unknown>) => Record<string, unknown>;
 
@@ -24,7 +24,7 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
   4: (s) => {
     const w = s.world as { run: object; waves: Record<string, unknown> };
     const waves = { ...w.waves };
-    for (const k of ["typeTarget", "typeSpawned", "fixedTarget", "fixedSpawned"]) {
+    for (const k of PER_TYPE_COUNTS) {
       const counts = waves[k];
       if (!Array.isArray(counts)) continue; // no wave data: `savedSeats` reads such a save too; a resume refuses it
       waves[k] = [...(counts as number[]), ...new Array<number>(Math.max(0, ZOMBIE_TYPES.length - counts.length)).fill(0)];
@@ -35,6 +35,9 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
     // Story 14.5: a run started before the side objectives goes on without one (the rest of the record is the default).
     return { ...s, world: { ...w, run: { ...w.run, difficulty: 0 }, waves, ...(buildings ? { buildings } : {}), objective: { drawn: true } } };
   },
+  // Story 15.1: version 6 adds the run's cast; an older run goes on with the two it already had, the Screamer and the Riot zombie.
+  // A save without a world stays without one: a resume refuses it.
+  5: (s) => (isObj(s.world) ? { ...s, world: { ...s.world, cast: { drawn: true, types: [zombieTypeIndex("screamer"), -1, zombieTypeIndex("riot"), -1], coming: 0 } } } : s),
 };
 
 export type MigrateResult = { ok: true; save: RunSave; from: number } | { ok: false; reason: "not_a_save" | "newer" | "no_migration" | "broken"; version: number | null };

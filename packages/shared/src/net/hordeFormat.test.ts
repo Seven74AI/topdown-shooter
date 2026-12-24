@@ -82,7 +82,7 @@ describe("horde frame format", () => {
       typeState: packTypeState(0, i % 3),
     }));
     const bytes = encode(123456, recs);
-    expect(bytes.length).toBe(7 + 8 * n); // Story 8.10: keyframe header 7 B
+    expect(bytes.length).toBe(7 + 9 * n); // Story 8.10: keyframe header 7 B; Story 15.1: 9 B a record
     const got = decode(bytes);
     expect(got.tick).toBe(123456);
     expect(got.count).toBe(n);
@@ -136,23 +136,32 @@ describe("horde frame format", () => {
     expect(zombieNetId(5, 256)).toBe(zombieNetId(5, 0)); // generation wraps like the pool's
   });
 
-  it("packs every type and state into one byte", () => {
+  it("Story 15.1: packs every type and state (32 of each) into 12 bits", () => {
     for (let type = 0; type < ZOMBIE_TYPES.length; type++) {
       for (const state of Object.values(ZOMBIE_STATE)) {
         const ts = packTypeState(type, state);
-        expect(ts).toBeLessThan(256);
         expect(typeOfTypeState(ts)).toBe(type);
         expect(stateOfTypeState(ts)).toBe(state);
       }
     }
-    for (let v = 0; v < 8; v++) expect(stateOfTypeState(packTypeState(15 - v, v))).toBe(v);
-    expect(typeOfTypeState(packTypeState(15, 0))).toBe(7); // Story 14.3: bit 3 is not the type's
-    expect(() => packTypeState(16, 0)).toThrow();
-    expect(() => packTypeState(0, 16)).toThrow();
+    expect([MAX_WIRE_ZOMBIE_TYPE, MAX_WIRE_ZOMBIE_STATE]).toEqual([31, 31]);
+    for (let type = 0; type <= 31; type++) {
+      for (let state = 0; state <= 31; state++) {
+        for (const f of [0, 1, 2, 3]) {
+          const ts = packTypeState(wireType(type, (f & 1) !== 0), wireState(state, (f & 2) !== 0));
+          expect(ts).toBe(type + state * 32 + (f & 2 ? 1024 : 0) + (f & 1 ? 2048 : 0)); // the table, by hand
+          expect([typeOfTypeState(ts), stateOfTypeState(ts), boostedOfTypeState(ts), burningOfTypeState(ts)]).toEqual([type, state, (f & 1) !== 0, (f & 2) !== 0]);
+        }
+      }
+    }
+    for (const bad of [-1, 64, 1.5]) {
+      expect(() => packTypeState(bad, 0)).toThrow();
+      expect(() => packTypeState(0, bad)).toThrow();
+    }
   });
 
-  it("Story 14.3: bit 3 of the type nibble is 'sped up' (0 added bytes): every type fits in the 3 bits below it, beside every state and the burning bit", () => {
-    expect(ZOMBIE_TYPES.length - 1, "a ninth zombie type needs a wider horde record").toBeLessThanOrEqual(MAX_WIRE_ZOMBIE_TYPE);
+  it("Story 14.3: 'sped up' has its own bit: every type fits beside it, every state and the burning bit", () => {
+    expect(ZOMBIE_TYPES.length - 1, "a 33rd zombie type needs a wider horde record").toBeLessThanOrEqual(MAX_WIRE_ZOMBIE_TYPE);
     for (let type = 0; type < ZOMBIE_TYPES.length; type++) {
       for (const state of Object.values(ZOMBIE_STATE)) {
         for (const burning of [false, true]) {
@@ -165,7 +174,7 @@ describe("horde frame format", () => {
     }
   });
 
-  it("Story 5.4: bit 3 of the state nibble is 'burning' (0 added bytes); every ZOMBIE_STATE stays ≤ 7", () => {
+  it("Story 5.4: 'burning' has its own bit; every ZOMBIE_STATE fits the 5 state bits", () => {
     for (const state of Object.values(ZOMBIE_STATE)) expect(state).toBeLessThanOrEqual(MAX_WIRE_ZOMBIE_STATE);
     for (let type = 0; type < ZOMBIE_TYPES.length; type++) {
       for (const state of Object.values(ZOMBIE_STATE)) {

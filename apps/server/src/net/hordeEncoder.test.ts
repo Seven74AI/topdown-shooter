@@ -25,6 +25,7 @@ import {
   snapshotWorld,
   spawnZombie,
   stateOfTypeState,
+  typeOfTypeState,
   step,
   zombieGenerationOfNetId,
   type HordeSink,
@@ -104,7 +105,7 @@ describe("HordeEncoder", () => {
     expect(r.x).toBeCloseTo(45, 2);
   });
 
-  it("Story 5.6: a Spitter's windup goes out as-is in the state nibble (0 B extra); a rushing one in its windup is still sent from anywhere", () => {
+  it("Story 5.6: a Spitter's windup goes out as-is in the record's state bits (0 B extra); a rushing one in its windup is still sent from anywhere", () => {
     const { world, enc, client } = setup(2, 16);
     const near = spawnZombie(world, "spitter", 5, 16);
     const far = spawnZombie(world, "spitter", 45, 30);
@@ -120,7 +121,7 @@ describe("HordeEncoder", () => {
     ] as const) {
       const r = recs.find((x) => (x.netId & 0xff) === id) as Rec;
       expect(stateOfTypeState(r.typeState)).toBe(st);
-      expect(r.typeState & 0x0f).toBe(3); // spitter = type 3
+      expect(typeOfTypeState(r.typeState)).toBe(3); // spitter = type 3
     }
   });
 
@@ -135,9 +136,9 @@ describe("HordeEncoder", () => {
     expect(client.frames).toHaveLength(0);
     expect(stats).toEqual({ framesSent: 0, framesSkipped: 2, bytesSent: 0, keyframes: 0, lineSkipped: 0, maxLineWaitMs: 0, lineCapKeys: 0 }); // Story 8.13: no ack, no line skip
     client.ref.bufferedAmount = 0;
-    expect(enc.send(world, client, stats, 24, 16)).toBe(15);
+    expect(enc.send(world, client, stats, 24, 16)).toBe(16);
     expect(client.frames).toHaveLength(1);
-    expect(stats).toEqual({ framesSent: 1, framesSkipped: 2, bytesSent: 15 + COLYSEUS_BYTES_HEADER, keyframes: 1, lineSkipped: 0, maxLineWaitMs: 0, lineCapKeys: 0 });
+    expect(stats).toEqual({ framesSent: 1, framesSkipped: 2, bytesSent: 16 + COLYSEUS_BYTES_HEADER, keyframes: 1, lineSkipped: 0, maxLineWaitMs: 0, lineCapKeys: 0 });
   });
 
   it("skips frames for a client that isn't JOINED (Colyseus would queue them)", () => {
@@ -264,7 +265,7 @@ describe("HordeEncoder", () => {
 });
 
 describe("Story 5.7: the Brute on the wire (brief line 11)", () => {
-  it("one Brute in view is one more 8 B horde record (= 160 B/s at 20 Hz, like a Walker); its windup rides the state nibble", () => {
+  it("one Brute in view is one more 9 B horde record (= 180 B/s at 20 Hz, like a Walker); its windup rides the state bits", () => {
     const { world, enc, client } = setup(24, 16);
     const stats = newHordeStats();
     spawnZombie(world, "walker", 28, 16);
@@ -276,14 +277,14 @@ describe("Story 5.7: the Brute on the wire (brief line 11)", () => {
     world.tick++; // the next tick (a frame per tick)
     enc.prepare(world);
     enc.send(world, client, stats, 24, 16);
-    expect((client.frames[1] as Uint8Array).length).toBe(9 + 8); // Story 8.10: a delta: the new Brute is one full record
+    expect((client.frames[1] as Uint8Array).length).toBe(9 + 9); // Story 8.10: a delta: the new Brute is one full record
     const frame = enc.encode(world, 24, 16);
-    expect(frame.length - one).toBe(8);
+    expect(frame.length - one).toBe(9);
     const rec = client.decoded[1]?.recs.find((r) => (r.netId & 0xff) === b);
-    expect(rec && rec.typeState & 0x0f).toBe(4); // ZOMBIE_TYPES index 4 = brute
+    expect(rec && typeOfTypeState(rec.typeState)).toBe(4); // ZOMBIE_TYPES index 4 = brute
     expect(rec && stateOfTypeState(rec.typeState)).toBe(ZOMBIE_STATE.WINDUP);
     console.info(`[bandwidth 5.7] a Brute in view: +${(frame.length - one) * TICK_RATE_HZ} B/s per phone (one horde record)`);
-    expect((frame.length - one) * TICK_RATE_HZ).toBe(160);
+    expect((frame.length - one) * TICK_RATE_HZ).toBe(180);
   });
 });
 

@@ -1,7 +1,7 @@
 import type { Balance } from "../config/balance";
 
 /** Zombie type index ↔ balance id. Order is fixed; append only (the index goes on the wire in Story 2.5). */
-export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7 (the last type 3 wire bits hold: `net/hordeFormat.ts`)
+export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7. The wire holds 32 (`net/hordeFormat.ts`, Story 15.1)
 export type ZombieTypeId = (typeof ZOMBIE_TYPES)[number];
 
 /** Per-zombie behaviour state stored as a u8 in the pool. More states arrive later (flank, windup, rush…). */
@@ -10,24 +10,24 @@ export const ZOMBIE_STATE = {
   CHASE: 1,
   /** One of the last zombies of a wave: marked on screen, heads straight for the nearest player (FR30). */
   RUSH: 2,
-  /** Story 5.6: a Spitter rearing back before a spit (the telegraph; streamed in the horde nibble). Story 5.7: also a Brute's raised arms before a swing. Story 14.3: also a Screamer's warning before its scream. */
+  /** Story 5.6: a Spitter rearing back before a spit (the telegraph; streamed in the horde record). Story 5.7: also a Brute's raised arms before a swing. Story 14.3: also a Screamer's warning before its scream. */
   WINDUP: 3,
   /** Story 5.6: a rushing Spitter (FR30, still marked) in its windup. */
   RUSH_WINDUP: 4,
   /**
    * Story 5.8: a Bloater swelling before it bursts (FR-A: stands still, never bites, always ends in
-   * a blast; streamed in the horde nibble, so a client that missed the event still draws it). A
+   * a blast; streamed in the horde record, so a client that missed the event still draws it). A
    * rushing Bloater that swells shows SWELL too (it no longer moves: its rush marker is moot).
-   * Values stay ≤ 7 (Story 5.4 reserves the nibble's bit 3 for "burning").
+   * Values stay ≤ 31 (the horde record's 5 state bits, Story 15.1; `MAX_WIRE_ZOMBIE_STATE`).
    */
   SWELL: 5,
   /**
    * Story 6.8 (DD6): a stampede Runner — runs straight along its lane, no target, no flanking, not a
    * wave zombie; hits each standing player it touches once (F7). Becomes CHASE (or RUSH) when it
-   * converts (F8). Streamed in the horde nibble (≤ 7).
+   * converts (F8). Streamed in the horde record.
    */
   STAMPEDE: 6,
-  /** Story 14.3: a Screamer\'s scream and the moment after it (the last value 3 wire bits hold). */
+  /** Story 14.3: a Screamer's scream and the moment after it. */
   SCREAM: 7,
 } as const;
 

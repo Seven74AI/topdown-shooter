@@ -142,6 +142,16 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
     if (t.scream && t.scream.nearM > t.scream.radiusM) issues.push(`zombies.json: types.${id}: scream.nearM ${t.scream.nearM} must not exceed scream.radiusM ${t.scream.radiusM}`);
     if (t.scream && !("runner" in zombies.types)) issues.push(`zombies.json: types.${id}: a scream needs the runner type (its speedMps)`);
   }
+  // Story 15.1: the cast names built types, each once, each with a share, and they come through the cast only.
+  const cast = (parsed.waves as { cast: { families: readonly (readonly string[])[]; share: Record<string, unknown> } }).cast;
+  const castIds = cast.families.flat();
+  castIds.forEach((id, i) => {
+    if (!(id in zombies.types) || !(ZOMBIE_TYPES as readonly string[]).includes(id)) issues.push(`waves.json: cast.families: ${id} is not a built zombie type`);
+    if (castIds.indexOf(id) !== i) issues.push(`waves.json: cast.families: ${id} is there twice`);
+    if (!Object.prototype.hasOwnProperty.call(cast.share, id)) issues.push(`waves.json: cast.share: ${id} has none`);
+    if (mixes.some((m) => id in m) || fixedList.some((m) => id in m)) issues.push(`waves.json: ${id} is in the cast: it can't be in mix or fixed`);
+  });
+  for (const id of Object.keys(cast.share)) if (!castIds.includes(id)) issues.push(`waves.json: cast.share: ${id} is in no family`);
   // Story 6.1: every fixed zombie of a wave has a spawn point (`fixedAtFractions`, or the default) and a slot in the preallocated list.
   const fracs = (parsed.waves as { fixedAtFractions?: readonly number[] }).fixedAtFractions ?? [];
   const mostFixed = Math.max(0, ...fixedList.map((m) => Object.values(m).reduce((a, c) => a + c, 0)));

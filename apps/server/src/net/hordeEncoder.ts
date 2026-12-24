@@ -119,7 +119,7 @@ export class HordeClientState {
   readonly xCm = new Uint16Array(SLOTS);
   readonly yCm = new Uint16Array(SLOTS);
   readonly heading = new Uint8Array(SLOTS);
-  readonly typeState = new Uint8Array(SLOTS);
+  readonly typeState = new Uint16Array(SLOTS);
   readonly far = new Uint8Array(SLOTS);
   // ── Story 8.13: the slow-line skip (decision 8.13 D1–D3) ──
   /** The newest server tick this phone acked (−1: none yet). */
@@ -255,7 +255,7 @@ export class HordeEncoder {
   private readonly tX = new Uint16Array(SLOTS);
   private readonly tY = new Uint16Array(SLOTS);
   private readonly tHeading = new Uint8Array(SLOTS);
-  private readonly tTypeState = new Uint8Array(SLOTS);
+  private readonly tTypeState = new Uint16Array(SLOTS);
   private readonly tFar = new Uint8Array(SLOTS);
   /** 1: the heading byte must be exact (Story 14.3: a Screamer's clock; Story 14.4 review L6: a shield, bullets are judged by it). */
   private readonly tExact = new Uint8Array(SLOTS);
@@ -561,7 +561,7 @@ export class HordeEncoder {
       if (ts !== st.typeState[slot]) mask |= HORDE_CHG_TYPE_STATE;
       this.endHeading[slot] = sendHeading ? truth : derived;
       if (mask === 0) continue;
-      const need = 2 + ((mask & HORDE_CHG_POS_TINY) !== 0 ? 1 : 0) + ((mask & HORDE_CHG_POS_SMALL) !== 0 ? 2 : 0) + ((mask & HORDE_CHG_POS_FULL) !== 0 ? 4 : 0) + (sendHeading ? 1 : 0) + ((mask & HORDE_CHG_TYPE_STATE) !== 0 ? 1 : 0);
+      const need = 2 + ((mask & HORDE_CHG_POS_TINY) !== 0 ? 1 : 0) + ((mask & HORDE_CHG_POS_SMALL) !== 0 ? 2 : 0) + ((mask & HORDE_CHG_POS_FULL) !== 0 ? 4 : 0) + (sendHeading ? 1 : 0) + ((mask & HORDE_CHG_TYPE_STATE) !== 0 ? 2 : 0);
       if (o + c + need + nLeft >= keyLen) return -1; // already no smaller than the keyframe
       chg[c++] = slot;
       chg[c++] = mask;
@@ -578,7 +578,10 @@ export class HordeEncoder {
         chg[c++] = y >> 8;
       }
       if (sendHeading) chg[c++] = truth;
-      if ((mask & HORDE_CHG_TYPE_STATE) !== 0) chg[c++] = ts;
+      if ((mask & HORDE_CHG_TYPE_STATE) !== 0) {
+        chg[c++] = ts & 0xff;
+        chg[c++] = ts >> 8;
+      }
       nChg++;
       this.act[slot] = ACT_CHANGED;
     }

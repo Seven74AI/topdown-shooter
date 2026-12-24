@@ -6,7 +6,7 @@ import { EventInterest } from "../net/eventInterest";
 
 /**
  * Story 5.6 (brief line 11, AC 14): what Spitters add to each client's `sim.events_flushed`. The
- * windup rides in the horde stream's state nibble (0 B); `spitter.spat` and `acid.splashed` are
+ * windup rides in the horde stream's state bits (0 B); `spitter.spat` and `acid.splashed` are
  * local events (`EventInterest`), the acid `player.damaged` (source −3) is global. Measured per
  * client as the bytes of its tick message with everything minus the same message without the
  * Spitter-caused tuples (spat, splashed, acid damage).

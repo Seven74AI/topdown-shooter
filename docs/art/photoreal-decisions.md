@@ -437,7 +437,7 @@ your reco"). **Built**: Story 9.24, PR #85 (2026-12-24); stills in `docs/art/9-2
 **Kept after the build** (designer 2026-12-24: "Ok"), not on the page: fans run down over 1.2 s and smoke and steam already in
 the air drift off when the power goes; vents too near a roof edge never steam; fans darken under the rain's wet patches.
 
-- **New zombie card (Story 15.1): CD-A Field plate, MV-B moving picture** (designer 2026-12-24, "CDA MVB"; page https://claude.ai/artifact/5m78kH6txwc3qEXjR8s39n, version 1798123619-c147; spec `docs/art/15-1-card/page/card.js`). Not built yet.
+- **New zombie card (Story 15.1): CD-A Field plate, MV-B moving picture** (designer 2026-12-24, "CDA MVB"; page https://claude.ai/artifact/5m78kH6txwc3qEXjR8s39n, version 1798123619-c147; spec `docs/art/15-1-card/page/card.js`). Built (Story 15.1, 2026-12-24).
 
 ## Epic 14 new zombies (2026-12-24)
 

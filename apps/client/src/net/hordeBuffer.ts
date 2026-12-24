@@ -4,7 +4,7 @@ import { HORDE_MAX_RECORDS, HORDE_MISSING_TICKS, isScreamClockTypeState, zombieS
  * Horde snapshots kept (Story 2.5: AC 3 asks for 3). Story 8.9 review M1: 16 (800 ms behind the
  * newest frame): the render tick can trail the newest frame by the 250 ms delay + the 25 ms stall
  * stretch, plus a latency fall that the render clock catches up at 1.1× (a −500 ms fall: ~700 ms).
- * 16 × 256 records ≈ 57 KB, preallocated.
+ * 16 × 256 records ≈ 94 KB, preallocated.
  */
 export const HORDE_RING_SIZE = 16;
 /** `zombie.killed` net ids waiting for the render tick. */
@@ -19,7 +19,7 @@ interface HordeSnapshot {
   readonly x: Float32Array;
   readonly y: Float32Array;
   readonly heading: Uint8Array;
-  readonly typeState: Uint8Array;
+  readonly typeState: Uint16Array;
   /** Story 8.10: the tick each record's pose was refreshed (a far zombie's own refresh tick). */
   readonly refresh: Float64Array;
   /** Pool slot → record index in this snapshot, or −1. */
@@ -33,7 +33,7 @@ const newSnapshot = (): HordeSnapshot => ({
   x: new Float32Array(SLOTS),
   y: new Float32Array(SLOTS),
   heading: new Uint8Array(SLOTS),
-  typeState: new Uint8Array(SLOTS),
+  typeState: new Uint16Array(SLOTS),
   refresh: new Float64Array(SLOTS),
   slotIndex: new Int16Array(SLOTS).fill(-1),
 });
@@ -45,7 +45,7 @@ export class HordeSample {
   readonly x = new Float32Array(SLOTS);
   readonly y = new Float32Array(SLOTS);
   readonly heading = new Uint8Array(SLOTS);
-  readonly typeState = new Uint8Array(SLOTS);
+  readonly typeState = new Uint16Array(SLOTS);
 }
 
 /**
@@ -90,7 +90,7 @@ export class HordeBuffer implements HordeSink {
   private readonly heldX = new Float32Array(SLOTS);
   private readonly heldY = new Float32Array(SLOTS);
   private readonly heldHeading = new Uint8Array(SLOTS);
-  private readonly heldTypeState = new Uint8Array(SLOTS);
+  private readonly heldTypeState = new Uint16Array(SLOTS);
   private readonly sampledAt = new Int32Array(SLOTS);
   private sampleId = 0;
 

@@ -86,6 +86,7 @@ The capsule: one helper `lyingHitT` (segment against segment, with radius), used
 - Bodies: the `body` picture, in one static layer under all characters and above blood pools and street decals. The Sleeper is drawn at the same depth and at exactly the same pixel until RISING, then moves to the zombies' depth. Test: body and `lie` frame 0 are the same picture.
 - The drawings are in the picked page's style: compare game and page side by side before review. Water rings only while a player is within the view; `?fx=low` drops them.
 - **Texture memory (left open by 15.1):** nine types can't all be baked. Bake the types of the run's cast only. The bodies need just 2 pictures in every run. The cast is drawn at the first build phase, so the bake is asked for then, before wave 4; solo, joining and resuming too. In endless waves (whole pool) all built types are needed: bake the rest during the vote. Measure MB before and after, with the Screamer and Riot zombie moved to the same rule.
+- **The coming type first (left open by 15.1; the designer was told it is fixed here, 2026-12-24):** after a resume in the build phase just before a new type's first wave, its card stands without a picture until the bake gets there. Bake `world.cast.coming` first. Check in a browser: resume such a save, the picture shows while the card stands. Also correct the comment "from waves 4 and 6 on" in `charactersFrames.ts` (FX atlases are pinned to that file: `npm run art:fx`). Details: `deferred-work.md`, "From Story 15.1".
 
 ### T5 Sound
 

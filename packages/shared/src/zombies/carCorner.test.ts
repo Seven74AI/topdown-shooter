@@ -290,5 +290,8 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * `openM`, `openWalkS`, `flankKeepS`) change `balance.version` (checked: with the old version string 765060882 comes back).
  * With Story 9.24's `controls.json › fx.maxRoofFans` and `fx.maxRoofPuffs`: re-pinned (was 2086141452) only because they change
  * `balance.version` (checked: with the old version string 2086141452 comes back).
+ * Story 15.1: re-pinned (was 94560369) only because the snapshot holds the new `World.cast` and `debug.cast` and `waves.json › cast`
+ * and `mix` change `balance.version` (checked: without the two keys and with the old version string 94560369 comes back); this
+ * scenario starts no wave.
  */
-const GOLDEN_DIGEST = 94560369;
+const GOLDEN_DIGEST = 4284278842;

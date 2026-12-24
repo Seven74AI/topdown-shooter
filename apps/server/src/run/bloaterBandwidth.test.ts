@@ -6,7 +6,7 @@ import { EventInterest } from "../net/eventInterest";
 
 /**
  * Story 5.8 (brief line 11, AC 7): what Bloaters add to each client's `sim.events_flushed`. The
- * swell rides the horde stream's state nibble (0 B) plus one `bloater.swell_started`; a burst is one
+ * swell rides the horde stream's state bits (0 B) plus one `bloater.swell_started`; a burst is one
  * `bloater.burst` (the client spawns the gas cloud from it: no cloud state), its blast's
  * `player.damaged` (source −2) and its zombie hits (weapon index NET_NONE; the non-killing ones are
  * local). Measured per client as its tick message's bytes minus the same message without those tuples.

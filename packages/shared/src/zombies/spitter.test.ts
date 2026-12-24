@@ -47,7 +47,7 @@ describe("Spitter balance (Story 5.6 AC 1, 5)", () => {
     expect(spit).toEqual({ rangeM: 6, windupS: 0.6, intervalS: 3, speedMps: 9, radiusM: 0.2, damage: 15, puddleRadiusM: 1, puddleS: 3, puddleDamagePerS: 5, puddlePulseS: 0.4, acidFaceToleranceM: 0.02 }); // Story 5.7 review L4: the acid-vs-cover tolerance
     expect(balance.zombies.spitCaps).toEqual({ maxLiveSpits: 24, maxLivePuddles: 32 });
     expect(ZOMBIE_TYPES.indexOf("spitter")).toBe(3); // appended: the index goes on the wire
-    expect([ZOMBIE_STATE.WINDUP, ZOMBIE_STATE.RUSH_WINDUP]).toEqual([3, 4]); // fits the horde nibble
+    expect([ZOMBIE_STATE.WINDUP, ZOMBIE_STATE.RUSH_WINDUP]).toEqual([3, 4]); // fits the horde record
   });
 
   it("old types have no spit block", () => {

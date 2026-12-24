@@ -132,15 +132,15 @@ describe("loadBalance", () => {
     const w = loadBalance().waves;
     expect(w.runWaves).toBe(10);
     expect(w.mix.slice(6)).toEqual([
-      // Stories 14.3 / 14.4: the Screamers' and Riot zombies' places come from the Walkers
-      { walker: 31, runner: 22, crawler: 15, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
-      { walker: 28, runner: 24, crawler: 15, spitter: 11, bloater: 15, screamer: 3, riot: 4 },
-      { walker: 33, runner: 18, crawler: 17, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
-      { walker: 31, runner: 22, crawler: 15, spitter: 10, bloater: 15, screamer: 3, riot: 4 },
+      // Story 15.1: the shares from before 14.3 (the Screamer and the Riot zombie come through the cast)
+      { walker: 38, runner: 22, crawler: 15, spitter: 10, bloater: 15 },
+      { walker: 35, runner: 24, crawler: 15, spitter: 11, bloater: 15 },
+      { walker: 40, runner: 18, crawler: 17, spitter: 10, bloater: 15 },
+      { walker: 38, runner: 22, crawler: 15, spitter: 10, bloater: 15 },
     ]);
-    // Screamers from wave 4, Riot zombies from wave 6 (designer), never before
-    expect(w.mix.findIndex((m) => (m.screamer ?? 0) > 0)).toBe(3);
-    expect(w.mix.findIndex((m) => (m.riot ?? 0) > 0)).toBe(5);
+    for (const m of w.mix) expect(Object.values(m).reduce((a: number, b) => a + (b as number), 0)).toBe(100);
+    // approved 2026-12-24
+    expect(w.cast).toEqual({ families: [["screamer"], [], ["riot"]], arrive: [4, 5, 7], surpriseWave: 8, lastWave: 9, maxAlive: 6, share: { screamer: { arrivePct: 2, pct: 3 }, riot: { arrivePct: 3, pct: 4 } } });
     expect(w.fixed.slice(6)).toEqual([{ brute: 2 }, { brute: 2 }, { brute: 2 }, { brute: 2 }]);
     expect(w.fixedAtFractions).toEqual([0.25, 0.65]);
   });

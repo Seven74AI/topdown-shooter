@@ -537,6 +537,23 @@ export const wavesSchema = z
       })
       .strict(),
     /**
+     * Story 15.1: the run's cast (`waves/cast.ts`): the special zombies' families (Trick, Hunter, Fort breaker: one of each
+     * per run), the wave each arrives in, the surprise's (one of those left), the last wave they are in, how many may be
+     * alive together, and each type's percent of the wave: `arrivePct` in its first wave, then `pct` (endless waves too).
+     */
+    cast: z
+      .object({
+        families: z.array(z.array(balanceId)).length(3),
+        arrive: z.array(z.number().int().min(1).max(255)).length(3),
+        surpriseWave: z.number().int().min(1).max(255),
+        lastWave: z.number().int().min(1).max(255),
+        maxAlive: z.number().int().positive(),
+        share: z.record(balanceId, z.object({ arrivePct: z.number().gt(0).max(100), pct: z.number().gt(0).max(100) }).strict()),
+      })
+      .strict()
+      .refine((c) => new Set([...c.arrive, c.surpriseWave]).size === 4, "cast: two zombies can't arrive in one wave (arrive, surpriseWave)")
+      .refine((c) => Math.max(...c.arrive, c.surpriseWave) <= c.lastWave, "cast.lastWave must not come before an arrival"),
+    /**
      * Story 14.2: Normal, Hard, Nightmare (`meta/difficulty.ts`): the wave size's multiplier, twists on top of
      * `twists.perRun`, and the run's Supplies multiplier.
      */

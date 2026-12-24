@@ -9,6 +9,7 @@ import { BOUNTY_NONE_WIRE, LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NO
  */
 export function mirrorSpecialEvent(world: World, state: Readonly<RunStateView>): void {
   world.twists.current = state.twist ?? 0; // Story 14.1
+  world.cast.coming = state.cast?.coming ?? 0; // Story 15.1
   const bounty = state.bountyZombie ?? BOUNTY_NONE_WIRE;
   world.twists.bountyId = bounty === BOUNTY_NONE_WIRE ? -1 : bounty;
   const a = world.special.active;

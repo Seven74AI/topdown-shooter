@@ -3,7 +3,7 @@
  * way), in virtual time: the real server `RunController` on the open street, the real wire
  * (`encodeNetEvent` → `decodeNetEvent`), the client's cosmetic `BloaterFx`, joined by a simulated
  * network. Each snapshot carries my HP, my synced slow and whether the Bloater swells (the horde
- * stream's state nibble).
+ * stream's state bits).
  *
  * - Outrun under lag (Beat the rule 1): running straight away the moment the CLIENT sees the swell
  *   (≥ 150 ms after it started) always clears the blast (over seeds × approach angles).

@@ -1,6 +1,6 @@
 import { BOUNTY_NONE_WIRE, DROP_PHASE, OBJECTIVE_STATE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bossSlotOf, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
 import type { RunController } from "../../run/RunController";
-import { BossState, BuildingState, ObjectiveState, type PlayerState, type RunState } from "./RunState";
+import { BossState, BuildingState, CastState, ObjectiveState, type PlayerState, type RunState } from "./RunState";
 
 /**
  * Copies the World into room state once per tick (Story 2.4), right after `controller.tick()`.
@@ -43,6 +43,8 @@ export function syncState(state: RunState, controller: RunController): void {
   syncBoss(state, world); // Story 6.5
   syncSpecialEvent(state, world); // Story 6.8
   syncObjective(state, world); // Story 14.5
+  if (!state.cast) state.cast = new CastState(); // Story 15.1
+  if (state.cast.coming !== world.cast.coming) state.cast.coming = world.cast.coming;
   syncLootBag(state, world); // Story 7.12
 }
 
@@ -373,6 +375,7 @@ export function resetRunFields(state: RunState): void {
   buildingSyncs.delete(state);
   state.boss = new BossState(); // Story 6.5: no boss before the next run's wave 10
   state.objective = new ObjectiveState(); // Story 14.5
+  state.cast = new CastState(); // Story 15.1
   state.twist = 0; // Story 14.1
   state.bountyZombie = BOUNTY_NONE_WIRE;
   state.eventKind = EVENT_KIND_NONE_WIRE; // Story 6.8: no event before the next run's

@@ -94,6 +94,8 @@ export interface UrlOptions {
   events: string | null;
   /** Story 14.5 (dev builds only, solo; online the server's `DEV_OBJECTIVE`): `?objective=truck:1@4`. Raw; parsed by `parseDevObjective`. */
   objective: string | null;
+  /** Story 15.1 (dev builds only, solo; online the server's `DEV_CAST`): `?cast=riot@2,screamer@3`. Raw; parsed by `parseDevCast`. */
+  cast: string | null;
   /**
    * Story 7.12 (dev builds only, solo practice; online the server's `DEV_LOOT`): `?loot=3:0.1` gives
    * this practice run a loot bag in wave 3 at kill share 0.1 (practice has none otherwise, D2).
@@ -246,6 +248,7 @@ export function parseUrlOptions(search: string, dev: boolean = import.meta.env.D
     bossHpScale: dev ? parseBossHpScale(q.get("bosshp")) : null,
     events: dev ? q.get("events") : null, // Story 6.8: dev builds only
     objective: dev ? q.get("objective") : null, // Story 14.5: dev builds only
+    cast: dev ? q.get("cast") : null, // Story 15.1: dev builds only
     loot: dev ? parseDevLoot(q.get("loot")) : null, // Story 7.12: dev builds only
     runSeed: parseRunSeed(q.get("seed")),
     stressBuild: q.get("stressbuild")?.trim().toLowerCase() === "traps",

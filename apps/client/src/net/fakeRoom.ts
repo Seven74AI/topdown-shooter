@@ -1,4 +1,4 @@
-import type { BossStateView, BuildingStateView, ObjectiveStateView, PlayerStateView, RunPhase, RunStateView } from "@topdown/shared";
+import type { BossStateView, BuildingStateView, CastStateView, ObjectiveStateView, PlayerStateView, RunPhase, RunStateView } from "@topdown/shared";
 import { BYTES, NEUTRAL_INPUT, decodeInput, type PlayerInput } from "@topdown/shared";
 import type { NetRoomLike } from "./session";
 
@@ -102,6 +102,8 @@ export interface FakeState {
   boss: FakeBoss;
   /** Story 14.5. */
   objective: { -readonly [K in keyof ObjectiveStateView]: ObjectiveStateView[K] };
+  /** Story 15.1. */
+  cast: { -readonly [K in keyof CastStateView]: CastStateView[K] };
   /** Story 6.9: the crate. */
   crateWeapon: number;
   crateClaimSlot: number;
@@ -179,6 +181,7 @@ export function fakeState(players: FakePlayer[] = []): FakeState {
     endless: false, // Story 6.12
     boss: fakeBoss(),
     objective: { kind: 255, look: 0, state: 0, stateTick: 0, x: 0, y: 0, progress: 0, solid: 0, openTick: -1, dropPhase: 0, dropPhaseTick: 0, dropX: 0, dropY: 0, dropWeapon: 255, dropClaimSlot: 255, dropClaimTicks: 0 },
+    cast: { coming: 0 }, // Story 15.1
     crateWeapon: 255, // Story 6.9: none
     crateClaimSlot: 255,
     crateClaimTicks: 0,

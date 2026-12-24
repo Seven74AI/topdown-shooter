@@ -59,7 +59,7 @@ export class HordeStreamDecoder {
   private readonly xCm = new Uint16Array(SLOTS);
   private readonly yCm = new Uint16Array(SLOTS);
   private readonly heading = new Uint8Array(SLOTS);
-  private readonly typeState = new Uint8Array(SLOTS);
+  private readonly typeState = new Uint16Array(SLOTS);
   private readonly far = new Uint8Array(SLOTS);
   private readonly refreshTick = new Float64Array(SLOTS);
   /** Per slot: the frame stamp that last named it (a slot named twice in one frame is an error). */
@@ -170,7 +170,7 @@ export class HordeStreamDecoder {
         o += 2;
       } else if ((mask & HORDE_CHG_POS_FULL) !== 0) o += 4;
       if ((mask & HORDE_CHG_HEADING) !== 0) o++;
-      if ((mask & HORDE_CHG_TYPE_STATE) !== 0) o++;
+      if ((mask & HORDE_CHG_TYPE_STATE) !== 0) o += 2;
     }
     if (o > len) return false;
     for (let i = 0; i < nLeft; i++, o++) {
@@ -197,7 +197,7 @@ export class HordeStreamDecoder {
     this.xCm[slot] = u16(b, o + 2);
     this.yCm[slot] = u16(b, o + 4);
     this.heading[slot] = b[o + 6] as number;
-    this.typeState[slot] = b[o + 7] as number;
+    this.typeState[slot] = u16(b, o + 7);
     this.far[slot] = 0;
     this.refreshTick[slot] = tick;
   }
@@ -237,7 +237,10 @@ export class HordeStreamDecoder {
       this.yCm[slot] = y;
       if ((mask & HORDE_CHG_HEADING) !== 0) this.heading[slot] = b[o++] as number;
       else if (x !== x0 || y !== y0) this.heading[slot] = quantizeHeading(x - x0, y - y0);
-      if ((mask & HORDE_CHG_TYPE_STATE) !== 0) this.typeState[slot] = b[o++] as number;
+      if ((mask & HORDE_CHG_TYPE_STATE) !== 0) {
+        this.typeState[slot] = u16(b, o);
+        o += 2;
+      }
       if ((mask & HORDE_CHG_FAR) !== 0) this.far[slot] = (this.far[slot] as number) ^ 1;
       this.refreshTick[slot] = tick;
     }

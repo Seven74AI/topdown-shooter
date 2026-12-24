@@ -17,7 +17,7 @@ import { syncState } from "../rooms/schema/syncState";
  * 28.2 KB/s, over the 24 KB/s horde budget. Closed by Story 8.10 (keyframes + deltas, far zombies at
  * 10 Hz): the REAL stream to one client during the stampede, worst 1 s window ≤ 15 KB/s, every
  * frame decoded by the phone's stream decoder to the full set; the largest frame (a keyframe) still
- * fits the throttle's pooled buffer.
+ * fits the throttle's pooled buffer. Story 15.1: a record is 9 B (was 8), the budget stays.
  */
 const balance = loadBalance();
 const EVENT_NET = new Set<number>([NET_EVENT_KIND.EVENT_TRIGGERED, NET_EVENT_KIND.EVENT_PHASE_CHANGED, NET_EVENT_KIND.EVENT_ENDED, NET_EVENT_KIND.EVENT_SKIPPED]);

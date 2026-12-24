@@ -58,9 +58,10 @@ describe("Story 14.6: Smart turrets in a whole run", () => {
   });
 
   it("a recorded run with an upgrade replays to the same World", () => {
-    const record = createInputLog(4, 1);
+    // Story 15.1: seed 7, not 4 (its bot no longer gets rich enough for the upgrade since waves 4 to 10 changed with the cast)
+    const record = createInputLog(7, 1);
     let digest: string | number = "";
-    const log = runHeadless({ balance, seed: 4, players: 1, record, list: ["auto_turret", "smart_turret"], maxTicks: 6000, onEnd: (w) => void (digest = worldDigest(w)) });
+    const log = runHeadless({ balance, seed: 7, players: 1, record, list: ["auto_turret", "smart_turret"], maxTicks: 6000, onEnd: (w) => void (digest = worldDigest(w)) });
     expect(log.purchases.flat().some((p) => p.startsWith("smart_turret@"))).toBe(true);
     expect(record.commands.some((c) => c.kind === "upgradeBuilding")).toBe(true);
     expect(worldDigest(replayRun(balance, record))).toBe(digest);

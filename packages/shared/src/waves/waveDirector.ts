@@ -3,6 +3,7 @@ import { MAX_FIXED_PER_WAVE } from "../config/constants";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import { sprintMix, waveTwist } from "../twists/twists";
+import { castAlive, castCount, drawCast, isCastType } from "./cast";
 import { difficultyOf } from "../meta/difficulty";
 import { spawnZombie } from "../zombies/zombiePool";
 import { announceSpawn } from "../zombies/brute";
@@ -164,7 +165,7 @@ export function waveTypeCounts(mix: Readonly<Record<string, number>>, size: numb
     return;
   }
   let left = size - given;
-  // Story 14.3: first one each for a type whose small share came to none (a Sprint wave 4 for 2 keeps its Screamer).
+  // Story 14.3: first one each for a type whose small share came to none (a small wave keeps one of each of its types).
   for (let t = 0; t < ZOMBIE_TYPES.length && left > 0; t++) {
     if ((mix[ZOMBIE_TYPES[t] as string] ?? 0) > 0 && out[t] === 0) {
       out[t] = 1;
@@ -205,14 +206,35 @@ export function applyFixedCounts(balance: Balance, number: number, size: number,
     }
   }
   if (total === 0) return;
-  // Take `total` slots off the mix's share (Walkers first, then the largest share).
-  for (let left = total; left > 0; left--) {
+  takeSlots(typeTarget, total);
+  for (let t = 0; t < ZOMBIE_TYPES.length; t++) typeTarget[t] = (typeTarget[t] as number) + (fixedOut[t] as number);
+}
+
+/** Takes `n` slots off the mix's share: Walkers first, then the type with the largest share (ties: the earlier type). */
+function takeSlots(typeTarget: Uint16Array, n: number): void {
+  for (let left = n; left > 0; left--) {
     let from = (typeTarget[0] as number) > 0 ? 0 : -1;
     if (from < 0) for (let t = 1; t < ZOMBIE_TYPES.length; t++) if ((typeTarget[t] as number) > 0 && (from < 0 || (typeTarget[t] as number) > (typeTarget[from] as number))) from = t;
-    if (from < 0) break; // unreachable: the shares add up to the size ≥ total
+    if (from < 0) return; // unreachable: the shares add up to the wave size ≥ n
     typeTarget[from] = (typeTarget[from] as number) - 1;
   }
-  for (let t = 0; t < ZOMBIE_TYPES.length; t++) typeTarget[t] = (typeTarget[t] as number) + (fixedOut[t] as number);
+}
+
+/** Scratch of `applyCastCounts`. */
+const castCounts = new Uint16Array(ZOMBIE_TYPES.length);
+
+/** Story 15.1: the current wave's cast zombies (`cast.ts › castCount`) folded into `typeTarget`, in the Walkers' slots (`takeSlots`). The wave size is unchanged. */
+function applyCastCounts(world: World): void {
+  const w = world.waves;
+  let total = 0;
+  for (let t = 0; t < ZOMBIE_TYPES.length; t++) {
+    const c = Math.min(castCount(world, t, w.number, w.size), w.size - total);
+    castCounts[t] = c;
+    total += c;
+  }
+  if (total === 0) return;
+  takeSlots(w.typeTarget, total);
+  for (let t = 0; t < ZOMBIE_TYPES.length; t++) w.typeTarget[t] = (w.typeTarget[t] as number) + (castCounts[t] as number);
 }
 
 /** Standing players this tick (the director stops when none is). */
@@ -244,13 +266,13 @@ function waveZombieType(world: World): number {
   // Story 6.12 (F3, D2): an endless Brute waits while `brutesMaxAlive` are alive (it stays owed in the queue).
   if (fixed >= 0 && !(fixed === BRUTE_INDEX && w.brutesMaxAlive > 0 && typeAlive(world, BRUTE_INDEX) >= w.brutesMaxAlive)) return fixed;
   let best = -1;
-  let held = false; // Stories 14.3 / 14.4: a type at its alive cap keeps its share in the queue
+  let held = false; // Stories 14.3 / 14.4 / 15.1: a type at its alive cap, or the cast's, keeps its share in the queue
   for (let t = 0; t < ZOMBIE_TYPES.length; t++) {
     // The mix's share only (fixed zombies are held above).
     const target = (w.typeTarget[t] as number) - (w.fixedTarget[t] as number);
     const done = (w.typeSpawned[t] as number) - (w.fixedSpawned[t] as number);
     if (done >= target) continue;
-    if (atTypeCap(world, t)) {
+    if (atTypeCap(world, t) || atCastCap(world, t)) {
       held = true;
       continue;
     }
@@ -278,6 +300,11 @@ function typeAlive(world: World, t: number): number {
 function atTypeCap(world: World, t: number): boolean {
   const cap = world.balance.zombies.types[ZOMBIE_TYPES[t] as string]?.maxAlive ?? 0;
   return cap > 0 && typeAlive(world, t) >= cap;
+}
+
+/** Story 15.1: type index `t` is a cast type and `cast.maxAlive` cast zombies are alive. */
+function atCastCap(world: World, t: number): boolean {
+  return isCastType(world.balance, t) && castAlive(world) >= world.balance.waves.cast.maxAlive;
 }
 
 /** Story 6.1 / 6.12: the spawn point (spawned wave zombies) of the k-th fixed zombie of the wave. */
@@ -417,6 +444,8 @@ export function beginWave(world: World): void {
     mix = sprintMix(mix, twists.sprint.runnerShare);
   }
   waveTypeCounts(mix, w.size, w.typeTarget);
+  if (!world.cast.drawn) drawCast(world); // a wave that starts before the run's draw (tests, tools)
+  applyCastCounts(world); // Story 15.1
   applyFixedCounts(world.balance, w.number, w.size, w.typeTarget, w.fixedTarget, endless, twist === "bounty" ? 1 : 0); // Story 5.7
   w.fixedSpawned.fill(0);
   let fixedTotal = 0;

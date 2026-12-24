@@ -296,8 +296,8 @@ describe("Screamer (Story 14.3)", () => {
   });
 
   const files = bundledBalanceFiles();
-  const raw = files.waves as { mix: Record<string, number>[]; fixed: Record<string, number>[] };
-  const riotsOnly = { ...files, waves: { ...raw, mix: raw.mix.map((m, i) => (i === 7 ? { riot: 100 } : m)), fixed: raw.fixed.map((m, i) => (i === 7 ? {} : m)) } };
+  const raw = files.waves as { cast: object; fixed: Record<string, number>[] };
+  const riotsOnly = { ...files, waves: { ...raw, cast: { ...raw.cast, families: [[], [], ["riot"]], share: { riot: { arrivePct: 100, pct: 100 } } }, fixed: raw.fixed.map((m, i) => (i === 7 ? {} : m)) } };
   it("with only types at their cap left in the queue nothing spawns, and nothing else takes their place (review L5)", () => {
     const b = loadBalance(riotsOnly);
     const w = createWorld({ balance: b, seed: 3 });
@@ -348,7 +348,7 @@ describe("Screamer (Story 14.3)", () => {
 
   it("never more than maxAlive Screamers and Riot zombies alive in a wave, all of the wave's share still come, and the wave has its size", () => {
     // a wave 8 for 4 with far more Screamers and Riot zombies than may be alive: the caps have to hold them back
-    const b = loadBalance(withOverrides(bundledBalanceFiles(), [["waves", "mix.7.screamer", 20], ["waves", "mix.7.riot", 20], ["waves", "mix.7.walker", 0]]));
+    const b = loadBalance(withOverrides(bundledBalanceFiles(), [["waves", "cast.share.screamer.pct", 20], ["waves", "cast.share.riot.pct", 20]]));
     const w = createWorld({ balance: b, seed: 3 });
     w.debug.godMode = true;
     for (let i = 0; i < 4; i++) addPlayer(w, `p${i}`, 24 + i, 16);

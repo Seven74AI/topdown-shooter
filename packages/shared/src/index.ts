@@ -234,7 +234,6 @@ export {
   stateOfTypeState,
   burningOfTypeState,
   wireState,
-  BURNING_STATE_BIT,
   MAX_WIRE_ZOMBIE_STATE,
   MAX_WIRE_ZOMBIE_TYPE,
   boostedOfTypeState,
@@ -504,7 +503,9 @@ export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode, normalizeRoomCode } f
 export {
   BOSS_STATE_FIELDS,
   OBJECTIVE_STATE_FIELDS,
+  CAST_STATE_FIELDS,
   type ObjectiveStateView,
+  type CastStateView,
   type BossStateView,
   BUILDING_STATE_FIELDS,
   PLAYER_STATE_FIELDS,
@@ -909,6 +910,7 @@ export {
 // (its zod schemas are module-level calls Rollup can't drop, so through this index they would land in the game's chunk).
 export { BOUNTY_NONE_WIRE, TWIST_KINDS, twistKindOf, twistOfWave, type TwistKind, type TwistState } from "./twists/twistState";
 export { drawTwists, refreshTwist, waveTwist } from "./twists/twists";
+export { CAST_SLOTS, castAlive, castCount, castTypeArriving, createCastState, drawCast, inCast, isCastType, parseDevCast, refreshCast, type CastState } from "./waves/cast";
 // Story 14.5: the side objective
 export { DROP_PHASE, OBJECTIVE_KINDS, OBJECTIVE_SOLID, OBJECTIVE_STATE, type ObjectiveDropState, type ObjectiveKind, type ObjectiveState } from "./objectives/objectiveState";
 export { inObjectiveRing, nearObjective, objectiveBlocksBuilding, objectiveHoldTicks, objectiveKind, objectiveLook, objectiveStands, objectiveStateTicks, objectiveUsable, type PropBox, type PropLook } from "./objectives/props";
