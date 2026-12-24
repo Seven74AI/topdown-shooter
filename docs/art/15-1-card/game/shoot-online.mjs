@@ -1,8 +1,8 @@
-// Story 15.1: the card in one online room: two players, a tap on one's card, a late joiner.   node docs/art/15-1-card/game/shoot-online.mjs <outDir>
+// Story 15.1: the card in one online room: two players, a tap on one's card, a late joiner.   node docs/art/15-1-card/game/shoot-online.mjs <outDir> [late]   ("late": the late joiner, without the wait in the menu)
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-const ROOT = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, ""), OUT = process.argv[2], PORT = 27117;
+const ROOT = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, ""), OUT = process.argv[2], PORT = 27117, LATE = process.argv[3] === "late";
 const req = createRequire(ROOT + "/package.json"), pw = req("playwright");
 const srv = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], { cwd: ROOT + "/apps/server", env: { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", LOG_LEVEL: "warn", PGLITE_DIR: OUT + "/pg", DEV_CAST: "screamer@4,riot@6", DEV_START_WAVE: "4", DEV_ZOMBIE_DAMAGE_SCALE: "0.01" }, stdio: "inherit" });
 const { createServer } = await import(req.resolve("vite").replace(/index\.cjs$/, "dist/node/index.js"));
@@ -49,21 +49,34 @@ try {
     const after = JSON.parse(await info(p));
     ok(before.card === "" && after.card === "" && after.age === before.age, `card waits for the open menu (${Date.now() - t0} ms, ${before.phase} to ${after.phase})`);
   };
+  if (!LATE) {
   await Promise.all([menu(A, 844), menu(B, 568)]);
   await Promise.all([until(A, "/^(resume|close|back)/i"), until(B, "/^(resume|close|back)/i")]);
+  }
   await Promise.all([up(A), up(B)]);
   const ia = JSON.parse(await info(A)), ib = JSON.parse(await info(B));
   console.log("A", JSON.stringify(ia), "\nB", JSON.stringify(ib));
   ok(ia.card === "screamer" && ib.card === "screamer" && ia.cardWave === 4 && ib.cardWave === 4, "both see SCREAMER, wave 4");
   await A.screenshot({ path: `${OUT}/online-844.png` });
   await B.screenshot({ path: `${OUT}/online-568.png` });
+  await B.waitForFunction(`window.__game.scene.getScenes(true).some((s) => s.card?.rect)`, null, { timeout: 60000 }); // not under a banner
   const at = await B.evaluate(`(()=>{const h=window.__game.scene.getScene("Hud")||window.__game.scene.getScenes(true).find(s=>s.card);const r=h.card.rect;const k=window.__game.scale.width/innerWidth;return r&&[ (r.x+r.w/2)/k,(r.y+r.h/2)/k ]})()`);
-  if (at) { await B.touchscreen.tap(at[0], at[1]); await B.waitForTimeout(900); }
-  ok(at && JSON.parse(await info(B)).card === "", "a tap on B's card closes it");
-  ok(JSON.parse(await info(A)).card === "screamer" || JSON.parse(await info(A)).age > 6000, "A's card is not closed by B's tap");
-  await A.waitForFunction(`${M}.cardType===""`, null, { timeout: 60000 });
-  await B.waitForTimeout(1500);
-  ok(JSON.parse(await info(A)).card === "" && JSON.parse(await info(B)).card === "", "neither comes back");
+  const seen = (p) => p.evaluate(`(()=>{const g=${G},c=g.castCue,h=window.__game.scene.getScenes(true).find(s=>s.card);return {type:c.type,age:Math.round(c.ageMs),visible:c.visible,drawn:!!h.card.rect,phase:g.host.world.run.phase,banner:g.hudModel.bannerText,now:Math.round(g.time.now)}})()`);
+  const b1 = await seen(B);
+  if (at) await B.touchscreen.tap(at[0], at[1]);
+  const b2 = await seen(B);
+  await B.waitForTimeout(900);
+  const b3 = await seen(B);
+  console.log("B's tap", at !== null, JSON.stringify([b1, b2, b3]));
+  ok(at && (b3.type === null || b3.age > 6250), "a tap on B's card closes it");
+  // A's card may wait under a banner just then, or be over by itself: `close` would have jumped its time past 6 s
+  const cue = (p) => p.evaluate(`(()=>{const g=${G},c=g.castCue;return {type:c.type,age:Math.round(c.ageMs),visible:c.visible,phase:g.host.world.run.phase,banner:g.hudModel.bannerText}})()`);
+  const c1 = await cue(A);
+  await A.waitForTimeout(700);
+  const c2 = await cue(A);
+  console.log("A's cue", JSON.stringify([c1, c2]));
+  ok(c1.type === "screamer" && c1.age < 6250, "A's card is not closed by B's tap");
+  if (LATE) {
   const C = await open("Cid", 844, 390, "j/" + code);
   await until(C, "/^join/i");
   for (let i = 0; i < 6; i++) { await C.waitForTimeout(700); console.log(" C", await info(C).catch(() => "no run yet")); if (/"card":"s/.test(await info(C).catch(() => ""))) break; }
@@ -71,5 +84,9 @@ try {
   console.log("C", await info(C).catch(() => "no run"));
   ok(got, "a late joiner sees it");
   await C.screenshot({ path: `${OUT}/online-late-844.png` });
+  }
+  await A.waitForFunction(`${G}.castCue.type===null`, null, { timeout: 60000 });
+  await B.waitForTimeout(1500);
+  ok(JSON.parse(await info(A)).card === "" && JSON.parse(await info(B)).card === "", "neither comes back");
 } catch (e) { console.log("STOPPED", e.message.split("\n")[0]); for (const c of b.contexts()) console.log((await c.pages()[0].evaluate("document.body.innerText")).slice(0,300)); fail++; }
 await b.close(); await s.close(); srv.kill("SIGTERM"); setTimeout(() => process.exit(fail ? 1 : 0), 500);

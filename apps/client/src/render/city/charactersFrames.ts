@@ -147,7 +147,7 @@ function build(): CharArt[] {
       out.push({ frame: name, sheet: sheetOf("bloater", v), extent: CHAR_EXTENT_R.bloater, seed: rowSeed(row), draw: (g, r) => drawBloater(g, r, v, st / SWELL_STAGES), primary: true, bloater: { look: v, s: st / SWELL_STAGES, seed: 1300 + row * 17 } });
     }
   }
-  // Stories 14.3 / 14.4: special zombies, from wave 4 at the earliest (`waves.json › cast`, Story 15.1)
+  // Stories 14.3 / 14.4: from waves 4 and 6 on
   loop("screamer");
   loop("riot");
   // Story 9.4: the attack and death pictures of every look, last (a strike or a fall shows only once its picture is

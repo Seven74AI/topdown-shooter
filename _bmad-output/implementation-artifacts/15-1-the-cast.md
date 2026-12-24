@@ -151,7 +151,7 @@ Settled: the shares, the card timing and all card texts (designer 2026-12-24, "O
 - **T0:** nothing in the plan had moved on master. Protocol 8 → 9, save version 5 → 6, `RunState` 61 → 62 fields, 8 zombie types.
 - **T1** (`250dc4e`): 9 bytes per zombie. Keyframe stream 8.9 → 9.0 KB/s, late-join frame 19.9 → 22.4 KB/s; stampede's worst second 13.5 → 13.7 KB/s (budget 15), worst frame 1447 → 1627 B.
 - **T2 to T4** (`afceae3`): `waves/cast.ts`, counts, the cap of 6, `cast.coming` on the wire, save migration (an older run keeps its Screamer and Riot zombie). The server's draw is not sent, only `coming`.
-- **T5:** `castCue.ts` holds the rules, words and layout; `NewZombieCard.ts` draws. The 6 s stop while a banner, the shop or the menu is open, and go on after. A tap closes only the tapper's card; the touch still reaches the stick. A mouse click on the card does not also place a building.
+- **T5:** `castCue.ts` holds the rules, words and layout; `NewZombieCard.ts` draws. The 6 s stop while a banner, the shop, the menu or the Build panel is open, and go on after. A tap closes only the tapper's card; the touch still reaches the stick. A mouse click on the card does not also place a building.
 - **T6:** `DEV_CAST` / `?cast=`; `headlessRun` logs `arrived` per wave; `tools/sims/newZombies.ts` prints the cast.
 - With two types in the pool every run has the Screamer from wave 4 and the Riot zombie from wave 7; there is no Hunter and no surprise until later stories.
 
@@ -159,7 +159,7 @@ Settled: the shares, the card timing and all card texts (designer 2026-12-24, "O
 
 - `carCorner` digest: without the `cast` keys and with the old balance version the old digest comes back, so the balance change is the only cause.
 - Counts for waves 4 to 10: worked out by hand from the shares.
-- `waveDirector.test.ts` "spreads the types": the Runner's quarter window came to 1.13 against ±1. **Assertion changed:** every prefix of the wave is now within 1 of each type's share. Please look at this one.
+- `waveDirector.test.ts` "spreads the types": the Runner's quarter window came to 1.13 against ±1. **Assertion changed:** every prefix is within 1 of each type's share (Walkers 2), and each quarter within 1.25.
 - Seeds: `replay.test.ts` 49 → 68 and `smartTurretRunSim.test.ts` 4 → 7. The old seeds' bots no longer reroll or upgrade, which the tests need; 68 meets every condition listed above the constant.
 
 ### Bots, before (`7de10e5`) and after, seeds 1 to 8, not retuned
@@ -187,9 +187,29 @@ Eight runs per size is a small sample: one run moves a mean by 0.6 waves or more
 ### Checks
 
 - `gate:fast` green (6,623 unit tests). Slow project: 3 failures from the seeds above, fixed and rerun green; 14 menu, results and shop layout tests fail in this container, and the same 14 fail on untouched master here.
-- Browser (Chromium, phone emulation): solo at 844 x 390 and 568 x 320, both zombies, against the page; one room with two players (picture included), a tap that closes one player's card only, the card waiting for the open menu, and a late joiner. Readability sheets 340 to 342 in `docs/art/15-1-card/readability/`; the comparison with the page in `game/`.
-- **Not checked:** a real phone; frame rate; notch insets, the status line, the open shop, the banner order and a resumed run in a browser (unit tests only); the objective marker and teammates' off-screen markers next to the card.
+- Browser (Chromium, phone emulation): solo at 844 x 390 and 568 x 320, both zombies, against the page; one room with two players (picture included), a tap that closes one player's card only, the card waiting for the open menu and for banners, and a late joiner. Readability sheets 340 to 342 in `docs/art/15-1-card/readability/`; the comparison with the page in `game/`.
+- **Not checked:** a real phone; frame rate; notch insets, the status line, the open shop, the open Build panel, the gear row, an app switch and a resumed run in a browser (unit tests only); the objective marker and teammates' off-screen markers next to the card.
 - The picture is the game's own bake (about 97 px per metre) enlarged, so it is a little softer than the page's.
+
+## Senior Developer Review (AI)
+
+Review of 2026-12-24 by a fresh agent (three layers), on `02b80e07` / `ac1d9edb`: no high. CI green on `ac1d9edb`. Behaviour fixes are in `d4dbdff` and `4c0f2e2` (card only); the rest in `bb5416f`. Each fix in the code of 1, 2, 3, 5, 8 and 9 was undone in turn: its test failed.
+
+| # | Finding | Done |
+| --- | --- | --- |
+| 1 | An app switch or hidden tab used the card up | One frame adds at most 100 ms |
+| 2 | The card stayed over a HP plate that grew or got its gear row | Laid out again when either changes |
+| 3 | The card's time ran under the open Build panel | The panel blocks it (`cardBlocked`); the touch that closes the panel is never a tap on the card |
+| 4 | No picture for a card right after a resume | **Not fixed, for 15.2:** the whole bake list goes to the worker in one message at boot, so changing the order means stopping and restarting that worker. The text shows at once, the picture when baked |
+| 5 | Strings and a closure every frame | Names built once per card; nothing done while the picture stays the same |
+| 6 | Count tests | Whole waves for Sprint (4 players, solo), Hard, Nightmare and Bounty, with their sums, from the written rule |
+| 7 | "Within 1 of each type's share" is false for Walkers | Wording corrected, Walkers held to 2, and the quarter check is back at ± 1.25 |
+| 8 | Migration 5 to 6 gave a broken save a world | It leaves it alone, so the save is refused (`not_a_save`) |
+| 9 | The card's tap and picture | Primary button only; forgotten on blur; a tap during the slide-in turns it round; the walk goes on while an act picture bakes; the assertion that couldn't fail is replaced; `NewZombieCard.test.ts` presses a real card through `CardTouch` and checks HudScene's hookups in its source |
+| 10 | Texts | Corrected; protocol log dated 2026-12-24. **Left:** the comment "from waves 4 and 6 on" in `charactersFrames.ts`. Three shipped FX atlases are pinned to that file's hash, so a new comment would mean baking them again; correct it with the next real change there (15.2) |
+| 11 | Found while re-checking 9 in the browser: a banner during the slide-out froze it, and the closed card came back for a moment after the banner | A banner then ends the card |
+
+Left as it is, as the reviewer said: teammates' names hidden behind the card at 568 for its 6 s (the picked page does the same).
 
 ### File List
 
@@ -205,6 +225,7 @@ Eight runs per size is a small sample: one run moves a mean by 0.6 waves or more
 - `apps/client/src/render/spitCue.ts`
 - `apps/client/src/scenes/GameScene.ts`
 - `apps/client/src/scenes/HudScene.ts`
+- `apps/client/src/scenes/NewZombieCard.test.ts`
 - `apps/client/src/scenes/NewZombieCard.ts`
 - `apps/client/src/scenes/castCue.test.ts`
 - `apps/client/src/scenes/castCue.ts`
@@ -233,6 +254,7 @@ Eight runs per size is a small sample: one run moves a mean by 0.6 waves or more
 - `docs/art/15-1-card/readability/341-small.png`
 - `docs/art/15-1-card/readability/342-phone.png`
 - `docs/art/15-1-card/readability/342-small.png`
+- `docs/art/photoreal-decisions.md`
 - `docs/ideas/new-zombies/bestiary.md`
 - `docs/native/protocol-log.md`
 - `packages/shared/src/bots/headlessRun.ts`
@@ -275,3 +297,4 @@ Eight runs per size is a small sample: one run moves a mean by 0.6 waves or more
 ### Change Log
 
 - 2026-12-24: built (T0 to T6), status review.
+- 2026-12-24: review findings fixed (all but 4 and one comment, left for 15.2).
