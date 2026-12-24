@@ -59,4 +59,11 @@ ST, GR, LM, SL, LO, RP (rope), DG (dog), FF, SC, RZ, each `-A/-B/-C`.
   ("LMD is good, make 2 more like this one"). Round 3: LM-H foreman and LM-I apprentice, same recipe as LM-D: **picked** ("Ok"). Final Lineman looks: **LM-D, LM-H, LM-I**
   (E, F, G not taken: commit d7dcb8c).
 - **All looks are final** (designer 2026-12-24; asked if any other zombie is hard to understand: "No it's ok"). 26 looks, nine zombies.
-- **Next:** how they enter the game (waves, how many per run, build order, open rules listed as notes on the page). Not discussed yet.
+
+## How they enter the game
+
+N1–N8 accepted by the designer 2026-12-24 ("Ok and ok"; **four per run**, not all nine). Written as `epics.md` › Epic 15.
+
+**Open, asked the same day:** the Screamer and Riot zombie were drawn twice. The Epic 14 session has its own picks under the same codes (there:
+SC-A mourner, SC-C steward, RZ-A riot police, RZ-C car door; here: SC-A singer, SC-B referee, RZ-A officer, RZ-B car door, RZ-C protester) and is
+building those. Also there: the Riot zombie turns 120° per second (N7 here said 90°).

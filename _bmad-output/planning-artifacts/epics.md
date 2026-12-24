@@ -4497,3 +4497,108 @@ As a team, I want one optional job per run, so that we choose between safety and
 **Then** it is one of: **Generator** (stand by it 20 s: the streetlights stay on in wave 9), **Ammo truck** (defend it 30 s: every player gets one free weapon level), **Radio** (hold it 20 s: a supply drop lands in the next wave)
 **And** ignoring or failing it costs nothing
 **And** its props are the designer's picks
+
+## Epic 15: The cast (seven more zombies, four specials per run)
+
+Designer 2026-12-24, party mode: seven new zombies (Sleeper, Looter, Stalker, Grabber, Chained, Firefighter, Lineman) next to the Screamer (14.3) and the Riot zombie (14.4), then "Ok and ok" to N1–N8 (four per run, not all nine). List, declined ideas and picks: `docs/ideas/new-zombies/bestiary.md`. All numbers are first values, checked with bot runs and the game nights.
+
+**Starts after Epic 14's 14.1–14.4 are on master** (same wave code). Order: 15.1 → 15.2 → 15.3 → 15.4 + 15.5 → 15.6 → 15.7 → 15.8. The zombies in the pool are only those already built: a slot whose family has none is skipped.
+
+### Story 15.1: The cast
+
+As a player, I want each run to bring four special zombies out of nine and to meet each one first, so that runs differ and I still learn them.
+
+**Acceptance Criteria:**
+
+**Given** the pool in three families: Tricks (Sleeper, Looter, Screamer), Hunters (Stalker, Grabber, Chained), Fort breakers (Riot zombie, Firefighter, Lineman)
+**When** a run starts
+**Then** its cast is drawn from the run's seed: one Trick arriving in wave 4, one Hunter in wave 5, one Fort breaker in wave 7, and one of the six left in wave 8; the same seed gives the same cast
+**And** each stays in the mix from its arrival to wave 9; none spawn in wave 10; endless waves use the whole pool
+**And** they take the Walkers' share: wave sizes and the 150-alive cap don't change; at most 6 specials are alive at once, Sleepers still lying down not counted, and each type's own cap holds
+**And** in the build phase before its arrival, a card shows the new zombie's picture, name and one line on what it does and how to beat it
+**And** the cast survives reconnect, a mid-run join, save and resume
+**And** the Screamer and the Riot zombie move from their fixed wave shares (14.3, 14.4) into the cast
+**And** the horde record can carry the new types: after 14.3 its 8 type values are all used (bit 3 is "sped up"), so it gets wider here once for all seven, with the protocol bump logged (NR-3)
+
+### Story 15.2: Sleeper
+
+As a player, I want some bodies on the ground to be alive, so that I look where I walk.
+
+**Acceptance Criteria:**
+
+**Given** the Sleeper is in the cast
+**When** a wave spawns 4 to 6 of them (10 HP)
+**Then** each lies still among the bodies, one hand twitching now and then, and gets up (1 s) when a player comes within 2.5 m, then walks and hits like a Walker
+**And** shooting it while it lies there kills it; a wave can end: Sleepers left lying get up when only they remain
+**And** its looks are the designer's picks (SL-B, SL-C), drawn in `docs/art/new-zombies/src/z/`; its sounds are picked before the build
+
+### Story 15.3: Looter
+
+As a team, I want a thief to chase, so that we choose between our position and our money.
+
+**Acceptance Criteria:**
+
+**Given** the Looter is in the cast (one per wave, 20 HP, never attacks)
+**When** zombies die within 5 m of it
+**Then** it takes that kill pay instead of the players, up to $60, then runs away and is gone after 12 s
+**And** killing it gives every player their share back and the killer $30
+**And** its looks are the designer's picks (LO-A, LO-B, LO-C), drawn in `docs/art/new-zombies/src/z/`; its sounds are picked before the build
+
+### Story 15.4: Stalker
+
+As a team, I want a zombie somebody has to keep watching, so that we cover each other.
+
+**Acceptance Criteria:**
+
+**Given** the Stalker is in the cast (80 HP, at most 1 alive)
+**When** a standing player within 12 m has it within 35° either side of their aim, with nothing solid in between
+**Then** it stands frozen, and bullets hurt it; when nobody does, it runs at 5 m/s and hits for 30
+**And** running to frozen shows in one frame, and the rule is fair on a slow line
+**And** its looks are the designer's picks (ST-A, ST-B), drawn in `docs/art/new-zombies/src/z/`; its sounds are picked before the build
+
+### Story 15.5: Firefighter
+
+As a player, I want a zombie fire doesn't solve, so that a fire-only team has to adapt.
+
+**Acceptance Criteria:**
+
+**Given** the Firefighter is in the cast (70 HP, at most 2 alive)
+**When** fire touches it or burns within 3 m of it
+**Then** it takes no fire damage, and burning ground, burning zombies and flames in that circle go out
+**And** its looks are the designer's picks (FF-A, FF-B, FF-C), drawn in `docs/art/new-zombies/src/z/`; its sounds are picked before the build
+
+### Story 15.6: Lineman
+
+As a team, I want a zombie that switches our fort off, so that someone has to go out.
+
+**Acceptance Criteria:**
+
+**Given** the Lineman is in the cast (60 HP, at most 2 alive)
+**When** it is within 4 m of a turret or floodlight
+**Then** that machine switches off, with a flash that shows who did it, and comes back 2 s after the Lineman dies or leaves
+**And** its looks are the designer's picks (LM-D, LM-H, LM-I), drawn in `docs/art/new-zombies/src/z/`; its sounds are picked before the build
+
+### Story 15.7: Grabber
+
+As a team, I want a zombie that holds one of us, so that friends save each other.
+
+**Acceptance Criteria:**
+
+**Given** the Grabber is in the cast (30 HP, at most 2 alive)
+**When** a player is in reach
+**Then** it opens its arms for 0.8 s (the warning), then snatches: the held player can't walk or shoot it and loses 5 health a second for 5 s (2 s when playing alone), then is let go
+**And** killing it frees the player at once; walking away during the warning makes it miss
+**And** the hold feels right on a slow line (`?lag=150&loss=1`): the held player doesn't jump
+**And** its looks are the designer's picks (GR-B, GR-C), drawn in `docs/art/new-zombies/src/z/`; its sounds are picked before the build
+
+### Story 15.8: The Chained
+
+As a team, I want two zombies to kill together, so that we have to count down out loud.
+
+**Acceptance Criteria:**
+
+**Given** the Chained is in the cast (two bodies, 40 HP each, one pair alive, 4 m of line)
+**When** the tight line sweeps a player
+**Then** it knocks them 1 m; and when one body dies, the other goes berserk and runs at 4 m/s, dragging the line
+**And** each pair is at random two people on a rope or an owner and a dog on a leash; the rope can be built first
+**And** its looks are the designer's picks (RP-A, RP-B, RP-C; DG-A, DG-B, DG-C), drawn in `docs/art/new-zombies/src/z/`; its sounds are picked before the build
