@@ -1,4 +1,4 @@
-import { FADE_S, PLAN, blockAt, blowAt, clawAt, riseAt, flinchAt, screamAt, shoveAt, warningAt, type PoseSample } from "./newZombiePlan";
+import { FADE_S, PLAN, blockAt, blowAt, clawAt, fleeAt, riseAt, flinchAt, screamAt, shoveAt, stealAt, warningAt, type PoseSample } from "./newZombiePlan";
 import type { NewZombieType } from "./city/newZombieFrames";
 
 /** What the simulation says a new zombie is doing this frame. */
@@ -8,6 +8,9 @@ export const NOW_WINDUP = 1;
 export const NOW_SCREAM = 2;
 /** A Sleeper getting up. */
 export const NOW_RISE = 3;
+/** A Looter taking money, and running with it. */
+export const NOW_STEAL = 4;
+export const NOW_FLEE = 5;
 
 const NEVER = -1e9;
 
@@ -30,6 +33,8 @@ export class NewZombiePoses {
   private readonly first: Float64Array;
   private readonly last: Float64Array;
   private readonly hurt: Float64Array;
+  /** A Looter's stride (0 to 1): it follows the way it runs. */
+  private readonly stride: Float32Array;
 
   constructor(
     capacity: number,
@@ -43,6 +48,7 @@ export class NewZombiePoses {
     this.first = new Float64Array(capacity).fill(NEVER);
     this.last = new Float64Array(capacity).fill(NEVER);
     this.hurt = new Float64Array(capacity).fill(NEVER);
+    this.stride = new Float32Array(capacity);
   }
 
   /** A new zombie in the slot, or one coming back into view. */
@@ -54,6 +60,7 @@ export class NewZombiePoses {
     this.first[id] = NEVER;
     this.last[id] = NEVER;
     this.hurt[id] = NEVER;
+    this.stride[id] = 0;
   }
 
   /** A Screamer's claw landed. One still reaching or held is not restarted. */
@@ -91,7 +98,7 @@ export class NewZombiePoses {
 
   /**
    * The moment slot `id` shows now into `s`; false: it just walks. `simS`: seconds the simulation has counted in this
-   * state (Screamer), `windupS`: how long the windup (a Sleeper's getting up) lasts, `now` / `dt`: the scene's time and frame (s).
+   * state (Screamer) or the metres it moved since the last frame (Looter), `windupS`: how long the windup (a Sleeper's getting up, a theft) lasts, `now` / `dt`: the scene's time and frame (s).
    */
   sample(id: number, type: NewZombieType, state: number, simS: number, windupS: number, now: number, dt: number, s: PoseSample): boolean {
     if (type === "screamer") {
@@ -119,6 +126,27 @@ export class NewZombiePoses {
       }
       this.mode[id] = NOW_WALK;
       return blowAt(now - (this.attack[id] as number), s);
+    }
+    if (type === "looter") {
+      if (state === NOW_FLEE) {
+        // only who saw it before it ran sees its bag swell (`first`: it was here): a phone that joins sees it run
+        this.clock[id] = this.mode[id] === NOW_FLEE ? Math.min(PLAN.looter.swellS, (this.clock[id] as number) + dt) : this.first[id] === NEVER ? PLAN.looter.swellS : 0;
+        this.mode[id] = NOW_FLEE;
+        this.stride[id] = ((this.stride[id] as number) + simS / PLAN.looter.fleeLoopM) % 1;
+        fleeAt(this.clock[id] as number, this.stride[id] as number, s);
+        return true;
+      }
+      this.first[id] = now;
+      if (state !== NOW_STEAL) {
+        this.mode[id] = NOW_WALK;
+        return false;
+      }
+      // more money while it still takes the last: once more from the start
+      const t = this.mode[id] === NOW_STEAL ? (this.clock[id] as number) + dt : 0;
+      this.clock[id] = t >= windupS ? 0 : t;
+      this.mode[id] = NOW_STEAL;
+      stealAt(this.clock[id] as number, windupS, s);
+      return true;
     }
     if (state === NOW_WINDUP) {
       if (this.mode[id] !== NOW_WINDUP) this.pull[id] = now;

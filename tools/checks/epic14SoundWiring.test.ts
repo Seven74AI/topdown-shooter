@@ -29,6 +29,17 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     const end = part(scene, "this.objectiveView = null; //", "\n    });");
     expect(end).toContain("this.objectiveSound.stop()");
   });
+  it("Story 15.3: the Looter's view: every event once and before the HUD's money; its clock before the zombies are drawn, itself after; it ends with the scene", () => {
+    const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
+    expect(loop).toContain("this.looterView?.handle(e, localId, this.zombieView) === true");
+    expect(scene).toContain("if (!overBag) this.hudModel.moneyGain += e.amount;");
+    const at = ["this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha);", "this.looterView?.draw("].map((k) => scene.indexOf(k));
+    expect(at[0]).toBeGreaterThan(scene.indexOf("const events = host.drainEvents();"));
+    expect(at).toEqual([...at].sort((p, q) => p - q));
+    expect(part(scene, "this.looterView?.draw(", "\n")).toContain("this.objectiveHeard(host)");
+    expect(scene).toContain("this.zombieView.fadeOf = looterView.fade;");
+    expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.looterView?.destroy()");
+  });
   it("the bell rings with the twist's banner", () => {
     const twist = part(scene, "const twist = this.twistCue.update(", "\n      }\n");
     expect(twist).toContain("this.showBanner(TWIST_TITLE[twist]");

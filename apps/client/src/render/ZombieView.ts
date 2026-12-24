@@ -7,7 +7,7 @@ import { castSeen, charFx, charReady, needSheet, veinSheetOf, ensureCharacterShe
 import { ANIM_FRAMES, STRIKE_PX_PER_R, animFrame, animSheetFor, animSheetOf } from "./city/zombieAnimFrames";
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
 import { FACE_DOWN_S, FACE_UP_S, PLAN, newPoseSample } from "./newZombiePlan";
-import { NOW_RISE, NOW_SCREAM, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
+import { NOW_FLEE, NOW_RISE, NOW_SCREAM, NOW_STEAL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
 import { ramp } from "./animSample";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
 import { ZombieDeathView, type DeathStart } from "./ZombieDeathView";
@@ -53,6 +53,7 @@ const LIVING: readonly (readonly boolean[])[] = ZOMBIE_TYPES.map((t) => ANIM_FRA
 const SCREAMER = ZOMBIE_TYPES.indexOf("screamer");
 const RIOT = ZOMBIE_TYPES.indexOf("riot");
 const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
+const LOOTER = ZOMBIE_TYPES.indexOf("looter");
 /** Up, it faces the player until it has moved this far (m), however fast the screen draws. */
 const FIRST_STEP_M = 0.02;
 /** A move longer than this between two frames is a respawn / teleport, not a step of the walk loop. */
@@ -94,6 +95,8 @@ const LOOKS = {
   riot: { depth: 5.7, cue: null },
   // Story 15.2: a Walker once it is up (lying: `BodiesView`).
   sleeper: { depth: 5, cue: null },
+  // Story 15.3: over the crowd, so that its bag and its ring are seen
+  looter: { depth: 5.6, cue: null },
 } as const satisfies Record<ZombieTypeId, ZombieLook>;
 
 const lookOf = (type: ZombieTypeId): ZombieLook => LOOKS[type];
@@ -242,6 +245,10 @@ export class ZombieView {
   private readonly warnS: number;
   /** How long a Sleeper takes to get up (s; balance). */
   private readonly riseS: number;
+  /** How long a theft lasts (s; balance). */
+  private readonly stealS: number;
+  /** Story 15.3: how much of the zombie in a slot is still there (0 to 1): a Looter fades out as it gets away (`LooterView`). */
+  fadeOf: ((id: number) => number) | null = null;
   // ── Story 15.2: the Sleepers. While one lies, `BodiesView` draws it and nothing here does ──
   /** The frame it was last seen lying in, and where it stood when it was up. */
   private readonly lieFrame: Int32Array;
@@ -314,6 +321,7 @@ export class ZombieView {
     this.swellShown = new Uint8Array(capacity);
     this.swellS = balance.zombies.types.bloater?.explodes?.swellS ?? 0;
     this.riseS = balance.zombies.types.sleeper?.sleep?.riseS ?? 1;
+    this.stealS = balance.zombies.types.looter?.steal?.stealS ?? 0.5;
     this.lies = new Uint8Array(capacity);
     this.lieFrame = new Int32Array(capacity).fill(-10);
     this.lieDead = new Int16Array(capacity).fill(-1);
@@ -549,7 +557,7 @@ export class ZombieView {
         if (this.near.d2 < Infinity) this.lastAngle[id] = Math.atan2(this.near.py - drawY, this.near.px - drawX);
       }
       // Story 6.4: fade at the fog edge, hidden beyond it (one distance + ≤ 4 cone tests; no allocation).
-      const vis = fog ? fog.visibility(drawX, drawY) : 1;
+      const vis = (fog ? fog.visibility(drawX, drawY) : 1) * (ti === LOOTER && this.fadeOf ? this.fadeOf(id) : 1);
       if (vis <= 0) {
         hidden++;
         if (img.visible) img.setVisible(false);
@@ -729,9 +737,12 @@ export class ZombieView {
     const st = world.zombies.state[id] as number;
     const v = this.variant[id] as number;
     const ti = this.typeIx[id] as number;
-    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : 0;
-    const doing = st === ZOMBIE_STATE.RISING ? NOW_RISE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
-    if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
+    // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump)
+    const m = type === "looter" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
+    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : m < MAX_STEP_M ? m : 0;
+    // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
+    const doing = st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && world.looter.bag > 0 ? NOW_FLEE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
+    if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
       this.endPose(id, img);
       return false;
     }

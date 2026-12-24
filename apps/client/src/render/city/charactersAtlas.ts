@@ -102,6 +102,7 @@ const LOOP_SHEETS: Readonly<Record<LoopType, readonly string[]>> = {
   screamer: [0, 1].map((v) => sheetOf("screamer", v)),
   riot: [0, 1].map((v) => sheetOf("riot", v)),
   sleeper: [0, 1].map((v) => sheetOf("sleeper", v)),
+  looter: [0, 1, 2].map((v) => sheetOf("looter", v)),
 };
 export function loopReady(type: LoopType, v: number): boolean {
   const sheets = LOOP_SHEETS[type];
@@ -304,7 +305,7 @@ function keep(b: CharBake, d: Done): void {
   b.stats.keptBytes += keptSize(k);
   if (d.plain) return;
   const fx: CharFx | null = a.primary ? { glow: glow !== null, sheen: sheen !== null, bloater: d.bloater } : null;
-  const m = /^zombie_(walker|runner|crawler|screamer|riot|sleeper)_[a-z]_w(\d)$/.exec(d.frame);
+  const m = /^zombie_(walker|runner|crawler|screamer|riot|sleeper|looter)_[a-z]_w(\d)$/.exec(d.frame);
   const publish = (): void => {
     READY.add(d.frame);
     if (fx) FX.set(d.frame, fx);
@@ -1000,6 +1001,7 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   screamer: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("screamer", v, k))),
   riot: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("riot", v, k))),
   sleeper: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("sleeper", v, k))),
+  looter: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("looter", v, k))),
 };
 export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {
   return isLoopType(type) ? ((WALK[type][v % WALK[type].length] as readonly string[]) ?? null) : null;

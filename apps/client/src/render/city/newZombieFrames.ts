@@ -1,26 +1,27 @@
 /**
- * Stories 14.3 / 14.4 (and 15.2, the Sleeper: `docs/art/new-zombies/src/z/sleeper.ts`): every picture the Screamer and the Riot zombie bake beside their walk loop (the approved plan's
+ * Stories 14.3 / 14.4 (and 15.2 / 15.3, the Sleeper and the Looter: `docs/art/new-zombies/src/z/`): every picture the Screamer and the Riot zombie bake beside their walk loop (the approved plan's
  * `docs/art/14-3/src/plan.ts › PICS`), and the size of their walk frames. Living poses at the game's 34 px per radius, the
  * ones only a dying body shows at half (as Story 9.4). Pure (the bake worker imports it).
  */
+import type { LooterPose } from "./looterArt";
 import type { RiotKey } from "./riotArt";
 import type { ScreamKey } from "./screamerArt";
 import type { SleeperPose } from "./sleeperArt";
 
-export type NewZombieType = "screamer" | "riot" | "sleeper";
-export const isNewZombie = (t: string): t is NewZombieType => t === "screamer" || t === "riot" || t === "sleeper";
+export type NewZombieType = "screamer" | "riot" | "sleeper" | "looter";
+export const isNewZombie = (t: string): t is NewZombieType => t === "screamer" || t === "riot" || t === "sleeper" || t === "looter";
 
-/** Looks per type: SC-A, SC-C; RZ-A, RZ-C (designer 2026-12-24: "A, AB, AB"); SL-B, SL-C. */
-export const NEW_ZOMBIE_LOOKS = 2;
+/** Looks per type: SC-A, SC-C; RZ-A, RZ-C (designer 2026-12-24: "A, AB, AB"); SL-B, SL-C; LO-A, LO-B, LO-C. */
+export const NEW_ZOMBIE_LOOKS: Readonly<Record<NewZombieType, number>> = { screamer: 2, riot: 2, sleeper: 2, looter: 3 };
 /** Half-size of their walk frame, in drawing radii. */
-export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { screamer: 1.7, riot: 1.5, sleeper: 1.8 };
+export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { screamer: 1.7, riot: 1.5, sleeper: 1.8, looter: 1.9 };
 /**
  * The radius (m) each type is drawn at: the drawings are in real metres. The Riot zombie's 0.42 m is the plan's (his shoulders and
  * shield are wider than the 0.35 m body the simulation moves through doors).
  */
-export const NEW_ZOMBIE_DRAW_R_M: Readonly<Record<NewZombieType, number>> = { screamer: 0.35, riot: 0.42, sleeper: 0.35 };
+export const NEW_ZOMBIE_DRAW_R_M: Readonly<Record<NewZombieType, number>> = { screamer: 0.35, riot: 0.42, sleeper: 0.35, looter: 0.35 };
 
-export interface NewZombiePic<K extends string = ScreamKey | RiotKey | SleeperKey> {
+export interface NewZombiePic<K extends string = ScreamKey | RiotKey | SleeperKey | LooterKey> {
   readonly key: K;
   /** Frame half-size in radii, density (px per radius). */
   readonly ext: number;
@@ -68,3 +69,18 @@ export const SLEEPER_PICS: readonly SleeperPic[] = [
 ];
 /** The still bodies' sheet: in every run, whatever its cast. */
 export const BODY_SHEET = "chars_bodies";
+
+/** A Looter picture: the pose and its number in it. Its walk is the page's `sneak`. */
+export type LooterKey = `${"steal" | "flee" | "death"}${number}`;
+export interface LooterPic extends NewZombiePic<LooterKey> {
+  readonly pose: LooterPose;
+  /** How far into the pose (0 to 1). */
+  readonly k: number;
+}
+const lo = (key: LooterKey, pose: LooterPose, k: number, ext: number, pxPerR = LIVE): LooterPic => ({ key, pose, k, ext, pxPerR });
+/** The page's frames, less the first of the theft (it stands there as it sneaks) and the first of the fall (as it runs). */
+export const LOOTER_PICS: readonly LooterPic[] = [
+  ...[2.65, 2.7, 2.25, 2.2, 2.3].map((ext, i) => lo(`steal${i + 1}`, "steal", (i + 1) / 5, ext)),
+  ...Array.from({ length: 10 }, (_, i) => lo(`flee${i}`, "flee", i / 10, 2.35)),
+  ...[2.3, 2.5, 2.6, 2.6].map((ext, i) => lo(`death${i + 1}`, "death", (i + 1) / 4, ext, DEAD)),
+];

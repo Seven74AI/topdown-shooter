@@ -5,7 +5,7 @@
  "image": "matter.webp",
  "imageSha": "ee5fea470af42b4d",
  "chromium": "159.0.8154.112",
- "sourcesHash": "fdc2f6e16468ce8b",
+ "sourcesHash": "c0df4603f40426df",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",
@@ -31,6 +31,8 @@
   "apps/client/src/render/city/fireFxAtlas.ts",
   "apps/client/src/render/city/fireSprites.ts",
   "apps/client/src/render/city/groundDamageArt.ts",
+  "apps/client/src/render/city/looterArt.ts",
+  "apps/client/src/render/city/looterKit.ts",
   "apps/client/src/render/city/newZombieFrames.ts",
   "apps/client/src/render/city/newZombieKit.ts",
   "apps/client/src/render/city/objectArt.ts",

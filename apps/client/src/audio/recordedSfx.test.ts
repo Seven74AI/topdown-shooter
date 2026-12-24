@@ -119,9 +119,11 @@ describe("recorded cues", () => {
       "turret_smart_target", "objective_done_generator", "objective_done_truck", "objective_done_radio", "objective_done_horn",
       // Story 15.2
       "zombie_sleeper_twitch", "zombie_sleeper_rise",
+      // Story 15.3
+      "zombie_looter_steal", "zombie_looter_paid",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
-    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
+    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch", "looter_run"]);
     for (const id of RECORDED_CLIP_IDS) expect(CLIP_URLS.has(id), id).toBe(true);
   });
 
@@ -555,4 +557,14 @@ it("Story 15.2: a Sleeper's getting up is as loud as the Screamer's scream, neve
   const scream = Math.min(LUFS.mourner, LUFS.steward) + db("zombie_screamer_scream");
   expect(Math.abs(LUFS.rise + db("zombie_sleeper_rise") - scream)).toBeLessThan(0.1);
   expect(LUFS.rise + db("zombie_sleeper_rise")).toBeLessThanOrEqual(scream + 0.01);
+});
+
+it("Story 15.3: every Looter sound stays under the Screamer's scream, at the page's levels between them", () => {
+  // integrated loudness of the shipped clips (LUFS, ffmpeg ebur128, 2026-12-24)
+  const scream = -10.1 + 20 * Math.log10(CUES.zombie_screamer_scream!.gain);
+  const at = (lufs: number, gain: number): number => lufs + 20 * Math.log10(gain);
+  const all = [at(-20.6, CUES.zombie_looter_steal!.gain), at(-24.8, LOOPS.looter_run.gain), at(-15.8, CUES.zombie_looter_paid!.gain), at(-18.4, CUES.zombie_looter_paid!.gain)];
+  for (const l of all) expect(l).toBeLessThan(scream);
+  // the levels are in the clips: one factor for all three
+  expect(new Set([CUES.zombie_looter_steal!.gain, LOOPS.looter_run.gain, CUES.zombie_looter_paid!.gain]).size).toBe(1);
 });

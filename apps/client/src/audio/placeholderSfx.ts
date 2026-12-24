@@ -123,9 +123,11 @@ export const SFX_NAMES = [
   "objective_done_truck",
   "objective_done_radio",
   "objective_done_horn",
-  // Story 15.2 (designer 2026-12-24)
+  // Stories 15.2 / 15.3 (designer 2026-12-24)
   "zombie_sleeper_twitch",
   "zombie_sleeper_rise",
+  "zombie_looter_steal",
+  "zombie_looter_paid",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -144,6 +146,8 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "objective_done_generator", "objective_done_truck", "objective_done_radio", "objective_done_horn",
   // Story 15.2: the hand and its rings, the body that stands up
   "zombie_sleeper_twitch", "zombie_sleeper_rise",
+  // Story 15.3: the notes and the amounts
+  "zombie_looter_steal", "zombie_looter_paid",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -856,6 +860,8 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_gore_saw":
     case "zombie_sleeper_twitch":
     case "zombie_sleeper_rise":
+    case "zombie_looter_steal":
+    case "zombie_looter_paid":
     case "zombie_screamer_scream":
     case "zombie_shield_hit":
     case "event_bounty_paid":
@@ -933,6 +939,9 @@ const MATE_LOOP_FADE_S = 0.08;
  * Recordings only: null (nothing created) while audio isn't running or the clip isn't loaded; the caller retries.
  */
 export function startTeammateLoop(loop: MateLoopId, x: number, y: number): MateLoopHandle | null {
+  return startPlacedLoop(loop, x, y);
+}
+function startPlacedLoop(loop: LoopId, x: number, y: number): MateLoopHandle | null {
   const c = context();
   if (!c || c.state !== "running" || !master || getClip(LOOPS[loop].clip) === null) return null;
   const at = placedOutput(c, master, x, y);
@@ -947,6 +956,11 @@ export function startTeammateLoop(loop: MateLoopId, x: number, y: number): MateL
       h.stop(c.currentTime, at.drop); // review N2: the distance gain and panner go with the loop
     },
   };
+}
+
+/** Story 15.3 (LO2-B): a Looter's cackle over loose coins, from where it runs: one recording, over and over, until `stop`. Null as above. */
+export function startLooterLoop(x: number, y: number): MateLoopHandle | null {
+  return startPlacedLoop("looter_run", x, y);
 }
 
 /** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */
