@@ -137,7 +137,7 @@ const PER_CUE_TYPES: ReadonlySet<VoiceType> = new Set(["behemoth", "event", "mat
 export const MATE_POOL_SIZE = VOICE_LIMITS.mate * (MAX_PLAYERS - 1);
 export const WALKER_RETRIGGER_S = 0.08;
 /** The least time between two starts of a type (s): walkers; a Shotgun's pellets on a shield are one sound; Smart
- * turrets: 6 of them in a crowd choose 2 targets a second, 8 at the worst, so together they tick at most twice a second. */
+ * turrets: 6 of them in a crowd choose 2 to 3 targets a second, 10 at the worst, so together they tick at most twice a second. */
 const RETRIGGER_S: Partial<Record<VoiceType, number>> = { walker: WALKER_RETRIGGER_S, shield: 0.08, smart: 0.5 };
 /** My own weapon's sounds (not positional, all the same priority): a new one cuts the oldest (the R1 page's rule). */
 const OLDEST_GOES: ReadonlySet<VoiceType> = new Set(["gun", "melee", "reload", "throw"]);

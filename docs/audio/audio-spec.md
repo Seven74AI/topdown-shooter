@@ -135,8 +135,8 @@ page's levels. Hooks: `audio/epic14Sounds.ts` (one call per event, the same even
   its fall still borrow the Walker's sounds, the Riot zombie's fall the Brute's (no pick asked).
 - A sound more than 1 s late (a tab that slept) is skipped. The scream, shield and shove stop at the scene's end and when the page hides.
 - Without its recording the shove falls back to the Brute's windup and hit and the others stay silent.
-- **Smart turret:** the cue plays on a `turret.fired` marked `newTarget` (Story 14.6: the first shot at a new target). Six turrets in a crowd of 56 chose
-  2.1 targets a second, 8 in the worst second (measured in game), so all turrets together tick at most twice a second.
+- **Smart turret:** the cue plays on a `turret.fired` marked `newTarget` (Story 14.6: the first shot at a new target). Six turrets in a crowd of about 50 chose
+  1.9 to 2.6 targets a second, up to 10 in the worst second (measured in game), so all turrets together tick at most twice a second: about 1 on average.
 - **Screams:** three can overlap; the rules allow two Screamers alive, so none is dropped.
 
 **Working at a side objective** (`ObjectiveSound`, one voice, by distance, following the job's own record: a late join or a
