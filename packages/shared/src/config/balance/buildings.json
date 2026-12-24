@@ -30,6 +30,10 @@
         "projectileRangeM": 9,
         "muzzleM": 0.5,
         "hitPushbackM": 0.05
+      },
+      "upgradesTo": {
+        "type": "smart_turret",
+        "price": 350
       }
     },
     "reinforced_barricade": {
@@ -118,6 +122,27 @@
         "snapDamage": 5,
         "wearPerCatch": 25,
         "rearmS": 1
+      }
+    },
+    "smart_turret": {
+      "name": "Smart turret",
+      "price": 600,
+      "widthM": 1,
+      "depthM": 1,
+      "hp": 300,
+      "forSale": false,
+      "turret": {
+        "rangeM": 10,
+        "rateHz": 5,
+        "damage": 3,
+        "projectileSpeedMps": 40,
+        "projectileRangeM": 11,
+        "muzzleM": 0.5,
+        "hitPushbackM": 0.05,
+        "smart": {
+          "stickM": 0.5,
+          "attackReachM": 0.3
+        }
       }
     }
   }

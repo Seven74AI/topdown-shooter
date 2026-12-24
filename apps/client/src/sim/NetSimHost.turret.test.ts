@@ -51,6 +51,32 @@ describe("NetSimHost turret shots (Story 3.6)", () => {
     expect(pool.y[id]).toBeGreaterThan(shot.y); // it flies
   });
 
+  it("Story 14.6: tier from the state, direction and the tick of a new target from the shots; also from a stale one", () => {
+    const { room, host, setNow } = setup();
+    const b = host.world.buildings.list[0]!;
+    room.state.buildings.get("4")!.type = "smart_turret"; // upgraded: same record
+    room.patch();
+    host.update(0);
+    expect([b.type, b.maxHp, b.targetTick]).toEqual(["smart_turret", 300, -1]);
+    const at = (tick: number): void => {
+      setNow(500 + (tick - 10 + RENDER_DELAY_TICKS) * 50);
+      room.state.tick = tick + RENDER_DELAY_TICKS;
+      room.patch();
+      host.update(0);
+      host.drainEvents();
+    };
+    const T23 = NET_EVENT_KIND.TURRET_FIRED;
+    room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 12, events: [[T23, 4, quantizeHeading(0, 1), 1]] } satisfies SimEventsFlushed);
+    room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 16, events: [[T23, 4, quantizeHeading(0, 1)]] } satisfies SimEventsFlushed);
+    at(17);
+    expect(b.targetTick).toBe(12);
+    expect(b.aimY).toBeCloseTo(1, 6);
+    expect(host.renderTick - b.targetTick).toBeGreaterThanOrEqual(4);
+    room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 20, events: [[T23, 4, quantizeHeading(-1, 0), 1]] } satisfies SimEventsFlushed);
+    at(60); // a hidden tab: 40 ticks late, nothing is drawn
+    expect([b.targetTick, Math.round(b.aimX)]).toEqual([20, -1]);
+  });
+
   it("a turret.fired for a building the mirror doesn't have draws nothing (x/y stay NaN)", () => {
     const { room, host, setNow } = setup();
     room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 11, events: [[NET_EVENT_KIND.TURRET_FIRED, 99, 0]] } satisfies SimEventsFlushed);

@@ -4,7 +4,7 @@ import { createWorld } from "../core/world";
 import { addPlayer } from "../player/player";
 import { startBuild, startWave } from "../run/runStateMachine";
 import { buildingStats, footprint, type Box } from "../buildings/buildings";
-import { BOT_LIST_DONE, botBuildPhase, botPlaceCandidate, botPlaceTries, botShopNext as botShopNextRaw, botWeaponSlot, createBotShopResult, type BotShopSelf } from "./botShop";
+import { BOT_LIST_DONE, buildingCountsAs, botBuildPhase, botPlaceCandidate, botPlaceTries, botShopNext as botShopNextRaw, botWeaponSlot, createBotShopResult, type BotShopSelf } from "./botShop";
 import { cardCatalog, readOffer, type ShopOfferView } from "../economy/shopCards";
 
 const balance = loadBalance();
@@ -47,6 +47,40 @@ describe("botShopNext (Story 3.10): the shopping list in order", () => {
     expect(botWeaponSlot(self(0))).toBeNull();
     expect(botWeaponSlot(self(0, "smg", 0))).toBe(1);
     expect(botWeaponSlot(self(0, "smg", 1))).toBe(0);
+  });
+});
+
+describe("Story 14.6: the Smart turret on the shopping list", () => {
+  const list = ["auto_turret", "smart_turret", "wood_barricade"];
+  const own = (o: Record<string, number>) => (t: string) => o[t] ?? 0;
+
+  it("upgrades a basic turret when it can pay the $350; never saves up for it; one is enough", () => {
+    expect(botShopNext(balance, self(350), own({ auto_turret: 1 }), list)).toBe(1);
+    expect(botShopNext(balance, self(349), own({ auto_turret: 1 }), list)).toBe(2); // the next entry, not a stop
+    expect(botShopNext(balance, self(5000), own({ auto_turret: 1, smart_turret: 1 }), list)).toBe(2);
+    expect(botShopNext(balance, self(5000), own({}), ["smart_turret"])).toBe(BOT_LIST_DONE); // nothing to upgrade
+    const twice = ["auto_turret", "auto_turret", "smart_turret", "smart_turret"];
+    expect(botShopNext(balance, self(350), own({ auto_turret: 2, smart_turret: 1 }), twice)).toBe(3);
+  });
+
+  it("an upgraded building still counts for its lower tiers' entries, never the other way", () => {
+    expect(buildingCountsAs(balance, "smart_turret", "auto_turret")).toBe(true);
+    expect(buildingCountsAs(balance, "metal_barricade", "wood_barricade")).toBe(true);
+    expect(buildingCountsAs(balance, "auto_turret", "smart_turret")).toBe(false);
+    expect(buildingCountsAs(balance, "auto_turret", "wood_barricade")).toBe(false);
+  });
+
+  it("the default list has it last; a rich bot buys and upgrades in one build phase, and no second turret later", () => {
+    expect(balance.bots.shoppingList.slice(-2)).toEqual(["auto_turret", "smart_turret"]);
+    const w = createWorld({ balance, seed: 1 });
+    const p = addPlayer(w, "p0", 24, 16);
+    startBuild(w);
+    p.wallet = 600;
+    const r = botBuildPhase(w, "p0", ["auto_turret", "smart_turret"], createBotShopResult());
+    expect([w.buildings.list.map((b) => b.type), r.spent, r.bought, r.buildings]).toEqual([["smart_turret"], 600, ["smart_turret"], 1]);
+    p.wallet = 5000;
+    botBuildPhase(w, "p0", ["auto_turret", "smart_turret"], createBotShopResult());
+    expect(w.buildings.list).toHaveLength(1);
   });
 });
 

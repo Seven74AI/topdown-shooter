@@ -13,6 +13,7 @@ describe("Story 5.23: placement feel rules (AC 1, 2, 4, 6)", () => {
       reinforced_barricade: "thunk",
       metal_barricade: "clank",
       auto_turret: "clank",
+      smart_turret: "clank", // Story 14.6: never placed (an upgrade); listed because it is a type
       floodlight: "clank",
       med_station: "clank",
       spike_trap: "click",

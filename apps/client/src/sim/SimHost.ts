@@ -58,6 +58,12 @@ export interface SimHost {
    * telegraphs fill from it; NaN before the clock is ready.
    */
   readonly serverTick: number;
+  /**
+   * Story 14.6: the tick the world is drawn at (fractional; NaN online before the clock is ready): online the delayed
+   * render tick, solo `serverTick`. A Smart turret chose its target `renderTick − Building.targetTick` ticks ago (below 0
+   * counts as 0; `targetTick` −1: it never had one, or none since this phone joined).
+   */
+  readonly renderTick: number;
   /** Story 6.5: where to draw the boss this frame (online: at the render tick between two patches; solo: between the last two ticks). */
   bossDrawPos(out: { x: number; y: number }): void;
   /**

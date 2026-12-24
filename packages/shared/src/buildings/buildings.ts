@@ -69,6 +69,14 @@ export interface Building {
   aimX: number;
   aimY: number;
   /**
+   * Story 14.6 (Smart turrets; −1 / 0 / −1 on every other type). The zombie slot it shoots at and its generation
+   * (−2: the Behemoth, −1: nobody) are server and solo truth. `targetTick` is the server tick of the first shot at the
+   * current target (−1: none yet); the client's mirror writes it from `turret.fired`. The direction is `aimX` / `aimY`.
+   */
+  targetZombie: number;
+  targetGen: number;
+  targetTick: number;
+  /**
    * Story 5.14 (bear traps; ARMED and empty on every other type): the jaws (`BEAR_TRAP_STATE`, synced
    * as the schema's `trap`), the held zombie slot and its generation (−1 / 0 when none), and the
    * re-arm clock: ticks the player `rearmPlayer` has stood on the sprung plate without a break.
@@ -408,6 +416,9 @@ export function addBuildingAt(world: World, spec: BuildingSpec): Building | null
     fireTicks: 0,
     aimX: 1,
     aimY: 0,
+    targetZombie: -1,
+    targetGen: 0,
+    targetTick: -1,
     trapState: spec.trapState ?? BEAR_TRAP_STATE.ARMED,
     heldZombie: -1,
     heldGen: 0,

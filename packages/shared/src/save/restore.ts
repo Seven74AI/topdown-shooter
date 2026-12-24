@@ -3,6 +3,7 @@
  * by the round-trip tests (never a second "load"). `restoreRunSave` builds a World exactly as it was at capture (its
  * `saveDigest` is checked against the save's), `resumeSavedRun` then opens tonight's calm phase on it (a fresh timer).
  */
+import { NO_TARGET } from "../buildings/smartTurret";
 import { applyObjectiveSolids } from "../objectives/objectiveSolids";
 import { createWorld, type World } from "../core/world";
 import type { Systems } from "../core/systems";
@@ -222,6 +223,12 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
   // Story 10.7 (save v2): a version-1 seat has no `weaponsBought` (its digest was taken without it): an empty list,
   // filled AFTER the digest check so a v1 save still checks against its own digest.
   for (const r of bySeat) if (!Array.isArray(r.player.weaponsBought)) r.player.weaponsBought = [];
+  // Story 14.6: the same for a version-5 save made before it (14.2 to 14.5): its buildings have no target.
+  for (const b of bs.list) {
+    b.targetZombie ??= NO_TARGET;
+    b.targetGen ??= 0;
+    b.targetTick ??= -1;
+  }
   return { world, present, away, digestChecked: checked };
 }
 

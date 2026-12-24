@@ -306,6 +306,13 @@ describe("netEvents", () => {
     expect(Number.isNaN(e.x) && Number.isNaN(e.y)).toBe(true);
   });
 
+  it("Story 14.6: a Smart turret's first shot at a new target appends a 1; every other shot stays as it was", () => {
+    const t = encodeNetEvent({ ...TURRET_SHOT, newTarget: true } as SimEvent, enc) as NetEvent;
+    expect(t).toEqual([NET_EVENT_KIND.TURRET_FIRED, 12, 96, 1]);
+    expect(decodeNetEvent(t, dec)).toMatchObject({ type: "turret.fired", buildingId: 12, newTarget: true });
+    expect(decodeNetEvent([NET_EVENT_KIND.TURRET_FIRED, 12, 96], dec)).not.toHaveProperty("newTarget");
+  });
+
   it("Story 3.6: only a turret's zombie.killed carries index 6 (player kills stay 6 fields)", () => {
     const player = encodeNetEvent({ type: "zombie.killed", zombieId: 1, killerId: "p0", x: 1, y: 1, weapon: "pistol" }, enc) as NetEvent;
     expect(player.length).toBe(6);

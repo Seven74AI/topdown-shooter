@@ -847,8 +847,22 @@ export const turretSchema = z
     /** The muzzle sits this far from the turret's centre along the aim. */
     muzzleM: z.number().min(0),
     hitPushbackM: z.number().min(0),
+    /**
+     * Story 14.6: present on a turret that picks its targets by priority (`buildings/smartTurret.ts`); without it a
+     * turret shoots the nearest zombie.
+     */
+    smart: z
+      .object({
+        /** It leaves its target for another of the same priority only when that one is this much nearer. */
+        stickM: z.number().min(0).max(4),
+        /** A zombie that has just hit counts as attacking whoever is at most this far past touching it. */
+        attackReachM: z.number().min(0).max(2),
+      })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((t) => t.projectileRangeM + t.muzzleM >= t.rangeM, "a shot must fly at least as far as the turret sees (projectileRangeM + muzzleM >= rangeM)");
 
 /**
  * Story 5.9: a spike trap. A zombie whose body overlaps the trap square fills its own spike clock;
@@ -1843,6 +1857,7 @@ export type ScreamStats = z.output<typeof screamSchema>;
 export type ShieldStats = z.output<typeof shieldSchema>;
 export type BuildingTypeStats = z.output<typeof buildingTypeSchema>;
 export type TurretStats = z.output<typeof turretSchema>;
+export type SmartTurretStats = NonNullable<TurretStats["smart"]>;
 export type TrapStats = z.output<typeof trapSchema>;
 export type MineStats = z.output<typeof mineSchema>;
 export type BearTrapStats = z.output<typeof bearTrapSchema>;
