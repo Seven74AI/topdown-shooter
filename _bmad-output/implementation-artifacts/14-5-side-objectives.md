@@ -1,6 +1,6 @@
 # Story 14.5: Side objectives (the rules)
 
-Status: in-progress (rules built, waiting for review; the art and its view are built in another session)
+Status: review
 
 ## Story
 

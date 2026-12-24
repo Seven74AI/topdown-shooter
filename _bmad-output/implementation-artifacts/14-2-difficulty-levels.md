@@ -1,6 +1,6 @@
 # Story 14.2: Difficulty levels
 
-Status: in-progress
+Status: review
 
 ## Story
 

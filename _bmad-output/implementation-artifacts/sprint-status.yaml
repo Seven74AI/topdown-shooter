@@ -305,12 +305,12 @@ development_status:
   # Epic 14: Fresh runs (designer 2026-12-23 "1, 2, 3 and 5", "Ok for all")
   # Build order: 14.1 -> 14.2 -> 14.3 -> 14.4 -> 14.5; 14.3-14.5 wait for look picks
   epic-14: in-progress
-  14-1-wave-twists: in-progress
-  14-2-difficulty-levels: in-progress
-  14-3-screamer: in-progress
-  14-4-riot-zombie: in-progress
-  14-5-side-objectives: in-progress
-  14-6-smart-turret: in-progress
+  14-1-wave-twists: review
+  14-2-difficulty-levels: review
+  14-3-screamer: review
+  14-4-riot-zombie: review
+  14-5-side-objectives: review
+  14-6-smart-turret: review
   epic-14-retrospective: optional
 
   # Epic 15: The cast (designer 2026-12-24, N1-N8 "Ok and ok"); starts after 14.1-14.4 are on master

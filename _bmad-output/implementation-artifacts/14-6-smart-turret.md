@@ -1,6 +1,6 @@
 # Story 14.6: Smart turret
 
-Status: in-progress
+Status: review
 
 The rules are built (this file); the art is a separate session, its look is the designer's pick.
 
