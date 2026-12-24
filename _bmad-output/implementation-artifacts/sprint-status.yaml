@@ -315,7 +315,7 @@ development_status:
   # Epic 15: The cast (designer 2026-12-24, N1-N8 "Ok and ok"); starts after 14.1-14.4 are on master
   epic-15: backlog
   15-1-the-cast: ready-for-dev  # gated: Epic 14 on master first; card picked: CD-A, MV-B
-  15-2-sleeper: backlog
+  15-2-sleeper: ready-for-dev  # gated: 15.1 on master first; two questions open
   15-3-looter: backlog
   15-4-stalker: backlog
   15-5-firefighter: backlog
