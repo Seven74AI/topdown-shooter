@@ -92,3 +92,5 @@ Designer picks for sound, newest last. Proposal pages live under `docs/audio/pro
   offbeats + hats + swells from 100 (full at 150); **Behemoth** = a dark hit, then pounding drums and a D – E-flat bass;
   **vote / extraction** = the drone under a D-major pad. Reference listening page (not a pick):
   `docs/audio/proposals/music-final.html`.
+- **Sounds of the seven new zombies (Epic 15)** (2026-12-24): proposal page with two takes for 21 moments, `docs/audio/new-zombies/`.
+  **Waiting for the designer's picks.** The Screamer and the Riot zombie are not in it (Epic 14 session).
