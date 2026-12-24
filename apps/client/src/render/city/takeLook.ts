@@ -2,6 +2,8 @@ import { DOWNTOWN_MAP, cityStreets, shopfrontsOf, type CityStreet, type District
 import { dressingOf, isLowWall, isPump, walkOf } from "./cityDressing";
 import { rng } from "./drawCity";
 import type { Dressing } from "./dressing";
+import { buildingBox, roofLayoutOf, type RoofLayout } from "./roofLayout";
+import { stacksOf, type RoofStack } from "./roofLife";
 
 /**
  * Story 11.6: what the approved city painter (`downtownTake.ts`) knows about ONE map beyond its boxes: where the lanes
@@ -9,6 +11,9 @@ import type { Dressing } from "./dressing";
  * pixel-identical: `tools/art/cityPixels.ts hash`); a generated city's come from its streets and its own props.
  */
 const TAU = Math.PI * 2;
+
+/** A wall with a height in the dressing that is no roof: the pumps, the low walls, the bus. */
+export const notBuilding = (name: string, d: Dressing): boolean => d.pumps.includes(name) || d.walls.includes(name) || name === "city_bus" || name === "bus_hull";
 
 /** A straight line along a street: `h` runs along x at y = `at`, `v` along y at x = `at`; from `a` to `b` (m). */
 export interface StreetLine {
@@ -58,6 +63,10 @@ export interface TakeLook {
   readonly glassBreak: Readonly<Record<string, GlassBreak>>;
   /** The way a breach's rubble falls (the wall's outward normal). */
   readonly breachOut: (sp: { readonly x: number; readonly y: number; readonly jitterAxis: string }) => readonly [number, number];
+  /** Story 9.24: what stands on each building's roof, by building name. */
+  readonly roofs: ReadonlyMap<string, RoofLayout>;
+  /** Story 9.24: the brick chimneys (at most two), from the map alone. */
+  readonly stacks: readonly RoofStack[];
   /** Cached by the painter: the kerb lines. */
   edges: unknown;
 }
@@ -144,10 +153,21 @@ export const GLASS_BREAK: Readonly<Record<string, GlassBreak>> = {
 const line = (axis: "h" | "v", at: number, a: number, b: number): StreetLine => ({ axis, at, a, b });
 const ALL = [-Infinity, Infinity] as const;
 
+/** Every roof of a map (its solids with a height that are not a pump, a low wall or the bus). */
+function roofsOf(map: DistrictMap, d: Dressing): Map<string, RoofLayout> {
+  const out = new Map<string, RoofLayout>();
+  for (const s of map.solids) if (d.heightByName[s.name] !== undefined && !notBuilding(s.name, d)) out.set(s.name, roofLayoutOf(buildingBox(s), d));
+  return out;
+}
+
 function downtownLook(): TakeLook {
+  const dressing = dressingOf(DOWNTOWN_MAP);
+  const roofs = roofsOf(DOWNTOWN_MAP, dressing);
   return {
     map: DOWNTOWN_MAP,
-    dressing: dressingOf(DOWNTOWN_MAP),
+    dressing,
+    roofs,
+    stacks: stacksOf(DOWNTOWN_MAP, dressing, roofs.values()),
     plan: downtownPlan(),
     polish: [...[13.2, 14.8, 17.2, 18.8].flatMap((y) => [line("h", y, 0, 20), line("h", y, 28, 48)]), ...[21.2, 22.8, 25.2, 26.8].map((x) => line("v", x, 0, 32))],
     oil: [...[14, 18].map((y) => ({ ...line("h", y, 0.5, 47.5), skip: [19.5, 28.5] as const })), ...[22, 26].map((x) => ({ ...line("v", x, 0.5, 31.5), skip: [10, 22] as const }))],
@@ -178,6 +198,7 @@ const DARK_FRONT_M = 3.2;
 
 function cityLook(map: DistrictMap, streets: readonly CityStreet[]): TakeLook {
   const dressing = dressingOf(map);
+  const roofs = roofsOf(map, dressing);
   const ground = map.stages[0] ?? [];
   const ofKind = (kind: string): MapBox[] => ground.filter((p) => p.kind === kind);
   const [main, north, south] = streets as readonly [CityStreet, CityStreet, CityStreet];
@@ -253,6 +274,8 @@ function cityLook(map: DistrictMap, streets: readonly CityStreet[]): TakeLook {
   return {
     map,
     dressing,
+    roofs,
+    stacks: stacksOf(map, dressing, roofs.values()),
     plan: cityPlan(map, streets),
     polish,
     oil,

@@ -1033,7 +1033,7 @@ export class GameScene extends Phaser.Scene {
     this.applyZoom();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.applyZoom, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.readEventInsets, this); // Story 6.8 review M2
-    this.cityView = new CityView(this, world.map, cam.zoom, lowFx, () => this.runSeed); // Story 6.2: the lamp flicker key
+    this.cityView = new CityView(this, world.map, cam.zoom, lowFx, () => this.runSeed, balance.controls.fx); // Story 6.2: the lamp flicker key; 9.24: the roof caps
     if (stress !== null) {
       // Fixed ?stress scenario (release too): god mode, waves paused, Walkers inside the view, Pistol.
       const view = viewAround(world.map, cx, cy, this.scale.width / cam.zoom, this.scale.height / cam.zoom, { x: 0, y: 0, w: 0, h: 0 });

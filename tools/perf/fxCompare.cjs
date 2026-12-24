@@ -12,7 +12,8 @@
 // `?stressfx` ignores it and shows stage 3 alone: say so in the table). Rates 1× and 4× (CDP throttle). Rounds: 3,
 // the target order reversed every other round. Prints one JSON line per row, then the averages per target / scene /
 // rate (average FPS, frame-time p95) and the machine (cores, `uptime` load averages at the start and the end).
-// Env: RATES=1,4  SCENES=stress,stage3,fx,gun  WARM_MS / COUNT_MS (8000 / 12000)  QUERY=&fx=low (extra switches for every page).
+// Env: RATES=1,4  SCENES=stress,stage3,fx,gun,roofs  WARM_MS / COUNT_MS (8000 / 12000)  QUERY=&fx=low (extra switches for every page).
+// SEED (4242): every page plays the same run (`fps.cjs`).
 const { chromium } = require("playwright");
 const os = require("os");
 const { execSync } = require("child_process");
@@ -32,7 +33,28 @@ const SCENES = {
   // Story 9.19 (AC 10): the acid and gas caps on the stress crowd: 32 acid puddles, 24 gas clouds and 8 spits in
   // flight kept live in view (re-fed through the views' own event path every frame; works on any build since 5.8)
   matter: { query: "?stress=150&wavemix=walker,spitter,bloater", stage: 1, inject: "matter" },
+  // Story 9.24: the plain stress view is the crossing, with no roof fan or chimney in it. This one holds the survivor (and
+  // the camera) at ROOFS_AT=x,y, by default Downtown's busiest roof view, and carries the 150 Walkers along. Needs builds
+  // with `window.__game` (some Walkers end up outside the view: 100 is enough). A random city:
+  // QUERY=&city=<code>. Both need development-mode builds (NODE_ENV=development vite build --mode development)
+  roofs: { query: "?stress=150", stage: 1, inject: "roofs" },
 };
+
+/** Story 9.24: moves the survivor and the crowd to (x, y) once, then holds the survivor there. */
+function injectRoofs([x, y]) {
+  const s = window.__game.scene.getScene("Game");
+  const w = s.host.world;
+  const me = [...w.players.values()][0];
+  const dx = x - me.x;
+  const dy = y - me.y;
+  for (let i = 0; i < w.zombies.aliveCount; i++) {
+    const id = w.zombies.aliveIds[i];
+    w.zombies.x[id] += dx;
+    w.zombies.y[id] += dy;
+  }
+  s.events.on("preupdate", () => Object.assign(me, { x, y, prevX: x, prevY: y }));
+}
+const ROOFS_AT = (process.env.ROOFS_AT || "35,25.5").split(",").map(Number);
 
 /** Story 9.19: keeps `maxLivePuddles` puddles, `maxGasClouds` clouds and 8 spits live round the camera centre. */
 function injectMatter() {
@@ -69,20 +91,23 @@ async function measure(browser, base, rate, sceneName) {
   const [root, extra = ""] = base.split("|");
   const { page: p } = await openPage(browser, `${root}/${sc.query}${QUERY}${extra}`, rate, 2);
   if (sc.inject === "matter") await p.evaluate(injectMatter);
+  if (sc.inject === "roofs") await p.evaluate(injectRoofs, ROOFS_AT);
   const l0 = os.loadavg()[0];
   await p.waitForTimeout(WARM_MS);
   const t = await countFrames(p, COUNT_MS);
   const probe = await p.evaluate(() => window.__stress(3000));
   const l1 = os.loadavg()[0];
+  const roofs = sc.inject === "roofs" ? await p.evaluate(() => { const r = window.__game.scene.getScene("Game").cityView.roofLife; return r ? { fans: r.fansShown, puffs: r.puffsShown } : {}; }) : {};
+  const seed = await p.evaluate(() => window.__game?.scene?.getScene("Game")?.runSeed ?? null); // null: a release build
   await p.close();
   const s = frameStats(t);
   const errs = [];
   if (probe.stage !== sc.stage) errs.push(`stage ${probe.stage} ≠ ${sc.stage}`);
   // a refilled crowd (gunkill) reads a few short: kills land between the frame's refill and the probe
   if (sc.refill ? probe.alive < 140 : probe.alive !== 150) errs.push(`alive ${probe.alive}`);
-  if (probe.inView < 140) errs.push(`in view ${probe.inView}`);
+  if (probe.inView < (sc.inject === "roofs" ? 100 : 140)) errs.push(`in view ${probe.inView}`);
   if (s.frames < (rate >= 4 ? 60 : 100)) errs.push(`only ${s.frames} frames`);
-  return { fps: +s.fps.toFixed(1), p95: +s.p95.toFixed(1), low1: +s.low1.toFixed(1), frames: s.frames, updateMs: +probe.updateMs.toFixed(1), renderMs: +probe.renderMs.toFixed(1), load: +((l0 + l1) / 2).toFixed(2), errs };
+  return { fps: +s.fps.toFixed(1), p95: +s.p95.toFixed(1), low1: +s.low1.toFixed(1), frames: s.frames, updateMs: +probe.updateMs.toFixed(1), renderMs: +probe.renderMs.toFixed(1), load: +((l0 + l1) / 2).toFixed(2), ...roofs, seed, errs };
 }
 
 async function main() {
