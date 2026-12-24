@@ -193,6 +193,12 @@ describe("Story 8.4 S6: save migrations", () => {
     expect(w.waves.typeTarget[7]).toBeGreaterThan(0);
   });
 
+  it("Story 15.1: a broken save without a world gets none from the migration: it is refused", () => {
+    for (const world of [undefined, null, "x", []]) {
+      expect(migrateRunSave({ schemaVersion: 5, runId: "x", seed: 1, phase: "build", seats: [], world })).toEqual({ ok: false, reason: "not_a_save", version: 5 });
+    }
+  });
+
   it("Story 15.1: a save with counts for fewer zombie types passes its own digest and resumes with zeros for the new ones, without a migration", () => {
     const { world, seats } = playToBuild({ players: 2, waves: 2, buildings: 2 });
     const KEYS = ["typeTarget", "typeSpawned", "fixedTarget", "fixedSpawned"] as const;

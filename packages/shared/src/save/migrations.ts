@@ -36,7 +36,8 @@ export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
     return { ...s, world: { ...w, run: { ...w.run, difficulty: 0 }, waves, ...(buildings ? { buildings } : {}), objective: { drawn: true } } };
   },
   // Story 15.1: version 6 adds the run's cast; an older run goes on with the two it already had, the Screamer and the Riot zombie.
-  5: (s) => ({ ...s, world: { ...(s.world as object), cast: { drawn: true, types: [zombieTypeIndex("screamer"), -1, zombieTypeIndex("riot"), -1], coming: 0 } } }),
+  // A save without a world stays without one: a resume refuses it.
+  5: (s) => (isObj(s.world) ? { ...s, world: { ...s.world, cast: { drawn: true, types: [zombieTypeIndex("screamer"), -1, zombieTypeIndex("riot"), -1], coming: 0 } } } : s),
 };
 
 export type MigrateResult = { ok: true; save: RunSave; from: number } | { ok: false; reason: "not_a_save" | "newer" | "no_migration" | "broken"; version: number | null };

@@ -298,11 +298,20 @@ describe("six-wave curve and composition (Story 3.10; Story 5.8: 6 waves)", () =
     expect(order).toHaveLength(70);
     const count = (t: string, from = 0, to = order.length) => order.slice(from, to).filter((x) => x === t).length;
     expect([count("walker"), count("crawler"), count("runner"), count("spitter"), count("brute"), count("screamer")]).toEqual([29, 16, 17, 5, 1, 2]);
-    // at every spawn, not only at the quarters, each type is within one zombie of its even share (Story 15.1: two Screamers
-    // moved a Runner over a quarter's edge, 3 for 4.13, while the running total stayed within one)
+    // at every spawn the running total of each type but the Walkers is within one zombie of its even share (the Walkers fill
+    // the slots the others leave: up to two off)
     for (let n = 1; n <= 70; n++) {
       for (const [type, all] of [["runner", 17], ["crawler", 16], ["spitter", 5], ["screamer", 2]] as const) {
         expect(Math.abs(count(type, 0, n) - (n * all) / 70), `${type} after ${n}`).toBeLessThanOrEqual(1);
+      }
+      expect(Math.abs(count("walker", 0, n) - (n * 29) / 70), `walker after ${n}`).toBeLessThanOrEqual(2 + 1e-9);
+    }
+    // and every quarter of the wave holds a quarter of each (Story 15.1: ± 1.25, was ± 1: two Screamers move a Runner over a quarter's edge, 3 for 4.13)
+    for (let q = 0; q < 4; q++) {
+      const a = Math.round((q * 70) / 4);
+      const z = Math.round(((q + 1) * 70) / 4);
+      for (const [type, all] of [["runner", 17], ["crawler", 16], ["spitter", 5]] as const) {
+        expect(Math.abs(count(type, a, z) - ((z - a) * all) / 70), `${type}, quarter ${q + 1}`).toBeLessThanOrEqual(1.25);
       }
     }
   });

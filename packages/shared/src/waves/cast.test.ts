@@ -175,6 +175,23 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     }
   });
 
+  /** The rule by hand: size × the twist's 0.7 (rounded), the mix's floors with the leftovers in type order, then the cast and the Brutes out of the Walkers. Columns as TABLE's. */
+  it.each([
+    ["Sprint, 4 players", { twist: "sprint" }, 4, [112, 140, 168, 196, 224], [[36, 56, 13, 5, 0, 2, 0, 0], [38, 70, 20, 7, 0, 4, 0, 1], [37, 84, 16, 10, 15, 5, 0, 1], [36, 99, 19, 12, 18, 5, 5, 2], [36, 112, 22, 16, 22, 6, 8, 2]]],
+    ["Sprint, solo", { twist: "sprint", players: 1 }, 4, [39, 49, 59, 69, 78], [[13, 19, 4, 2, 0, 1, 0, 0], [13, 24, 8, 2, 0, 1, 0, 1], [13, 30, 6, 3, 5, 1, 0, 1], [11, 35, 7, 4, 6, 2, 2, 2], [11, 40, 8, 5, 7, 2, 3, 2]]],
+    ["Hard, 4 players", { difficulty: 1 }, 4, [200, 250, 300, 350, 400, 450, 500], [[96, 50, 34, 16, 0, 4, 0, 0], [105, 62, 55, 20, 0, 7, 0, 1], [110, 60, 45, 30, 45, 9, 0, 1], [112, 77, 52, 35, 52, 10, 10, 2], [110, 96, 60, 44, 60, 12, 16, 2], [148, 81, 76, 45, 67, 13, 18, 2], [188, 110, 75, 50, 75, 0, 0, 2]]],
+    ["Nightmare, 4 players", { difficulty: 2 }, 4, [240, 300, 360, 420, 480, 540, 600], [[117, 60, 40, 19, 0, 4, 0, 0], [125, 75, 66, 24, 0, 9, 0, 1], [133, 72, 54, 36, 54, 10, 0, 1], [134, 92, 63, 42, 63, 12, 12, 2], [134, 115, 72, 52, 72, 14, 19, 2], [178, 97, 91, 54, 81, 16, 21, 2], [226, 132, 90, 60, 90, 0, 0, 2]]],
+    ["Bounty, waves 4 and 5", { twist: "bounty" }, 4, [160, 200], [[77, 40, 27, 12, 0, 3, 0, 1], [82, 50, 44, 16, 0, 6, 0, 2]]],
+    ["Bounty, wave 7", { twist: "bounty" }, 7, [280], [[88, 61, 42, 28, 42, 8, 8, 3]]],
+  ] as [string, Parameters<typeof atWave>[1], number, number[], number[][]][])("%s: the exact wave, its size unchanged", (_, opts, from, sizes, rows) => {
+    rows.forEach((row, i) => {
+      const w = atWave(from + i, opts);
+      const [walker, runner, crawler, spitter, bloater, screamer, riot, brute] = row;
+      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute });
+      expect([w.waves.size, sum(w)]).toEqual([sizes[i], sizes[i]]);
+    });
+  });
+
   it("none in waves 1 to 3, nor in a dev start at wave 10; every endless wave has the whole pool", () => {
     for (const n of [1, 2, 3]) expect(special(atWave(n)).slice(1)).toEqual([0, 0]);
     const ten = createWorld({ balance, seed: 5, map: DOWNTOWN_MAP, systems: noAi });
