@@ -6,7 +6,7 @@ import { CHAR_EXTENT_R } from "./city/spriteArt";
 import { charFx, charReady, needSheet, veinSheetOf, ensureCharacterSheets, frameSide, isLoopType, layerNames, loopReady, pumpCharacters, walkFrames, zombieSheet, type LayerNames } from "./city/charactersAtlas";
 import { ANIM_FRAMES, STRIKE_PX_PER_R, animFrame, animSheetOf } from "./city/zombieAnimFrames";
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
-import { PLAN, newPoseSample } from "./newZombiePlan";
+import { FACE_DOWN_S, FACE_UP_S, PLAN, newPoseSample } from "./newZombiePlan";
 import { NOW_SCREAM, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
 import { ZombieDeathView, type DeathStart } from "./ZombieDeathView";
@@ -745,6 +745,13 @@ export class ZombieView {
   }
   /** Where the zombie in slot `id` points this frame (rad). */
   readonly drawnAngle = (id: number): number => this.lastAngle[id] as number;
+
+  /** Story 14.3 (`EyesView`): slot `id` shows a Screamer's thrown-back face (the poses between the plan's two changes to and from the walk). */
+  faceUp(id: number): boolean {
+    if (this.posing[id] !== 1 || this.typeIx[id] !== SCREAMER) return false;
+    const u = this.poses.time(id, NOW_SCREAM);
+    return this.poses.time(id, NOW_WINDUP) >= FACE_UP_S || (u >= 0 && u < PLAN.screamer.screamS + FACE_DOWN_S);
+  }
 
   /** Story 14.3 (`NewZombieFxView`): every drawn Screamer that warns or screams, at the time it is drawn at. No allocation. */
   forEachScream(fn: (id: number, x: number, y: number, t: number, warnS: number, u: number, vis: number) => void): void {
