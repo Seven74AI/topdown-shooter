@@ -35,6 +35,7 @@ export class StubImage {
   setDepth(d: number): this { this.depth = d; return this; }
   setVisible(v: boolean): this { this.visible = v; return this; }
   setBlendMode(b: number): this { this.blend = b; return this; }
+  destroy(): void { this.visible = false; this.scene.top.delete(this); }
   setCrop(x: number, y: number, w: number, h: number): this { this.isCropped = true; this.crop = [x, y, w, h]; return this; }
 }
 export class StubContainer extends StubImage {

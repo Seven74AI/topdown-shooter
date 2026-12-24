@@ -4,7 +4,7 @@ import { HP_GEAR_ROW_CSS_PX, Q1_WAVE_LINE, fitLootText, lootLineWaits, hpGearBel
 import { HP_BAR_W, HP_GEAR_ICON_CSS_PX, HP_GEAR_STEP_CSS_PX, HP_MARGIN, HP_PLATE_PAD_X, LINE_HEIGHT, MONEY_GAP_PX, MONEY_PLATE_H_CSS_PX, MONEY_PLATE_PAD_X, WAVE_PLATE_PAD_X, WAVE_PLATE_PAD_Y, WAVE_SEP_W, WAVE_TEXT_PX, WAVE_TOP_PX, WIDEST_MONEY_TEXT, WIDEST_WAVE_LINE, bannerWrapWidth, fitWaveText, layoutBanner, hudLive, type HudRect, reportHpPlateWidth, reportHudTextWidths, splitWaveLine } from "./hudTopLayout";
 import { BANNER_SHOW_MS, bannerParts, lootParts, newBannerParts } from "./bannerPlate";
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
-import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
+import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_UPGRADE_SMART, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
 import { DISC_CONS, DISC_SHOP, DISC_SWAP, FIXED_FRAME_PAD, FIXED_MENU, FIXED_READY, FIXED_READY_ON, FRAME_PX, H1, H1_FONT, HUD_PLATES, PlateView, SLICE_ACID, SLICE_BADGE, SLICE_BURN, SLICE_PLATE, SLICE_PLATE_PLAIN, SLICE_TAG, WEAPON_ICON_FRAME_H, WEAPON_ICON_FRAME_W, ensureHudPlates, hudWeaponFrame } from "../render/city/hudPlates";
 import { layoutBossBar } from "./bossBar";
 import { PingHud } from "./PingHud"; // Story 8.7
@@ -50,7 +50,6 @@ import { BUILD_BAR_SLOTS, PANEL_CELLS, PANEL_TAP_CONSUME, PANEL_TAP_KEEP, PANEL_
 import { FRAME_WOOD, buildingFrame, ensureBuildingsAtlas, textureOfFrame } from "../render/city/buildingsAtlas";
 import { BUILD_ICON_FRAME_H, BUILD_ICON_FRAME_W, BUILD_ICON_ORIGIN_X, BUILD_ICON_ORIGIN_Y, BUILD_ICON_TEXTURE, buildIconFrame, ensureBuildIcons } from "../render/city/buildIcons";
 import { drawPlankIcon } from "../render/BuildingView";
-import { drawTurretIcon } from "../render/TurretView";
 import type { InputRouter } from "../input/InputRouter";
 import { mixColor } from "../render/color";
 import { edgeArrow } from "../render/edgeArrow";
@@ -503,6 +502,7 @@ export class HudScene extends Phaser.Scene {
   /** Story 9.7b (B1 Meaning edge): the action buttons' plates, meaning icons, amount / note lines and foot bands; the info plate and its second line. */
   private readonly actPlates: PlateView[] = [];
   private readonly actIcons: Phaser.GameObjects.Image[] = [];
+  private shownUpgradeSmart = false;
   private readonly actSubs: Phaser.GameObjects.Text[] = [];
   private readonly actBands: Phaser.GameObjects.Image[] = [];
   private infoPlate!: PlateView;
@@ -869,6 +869,7 @@ export class HudScene extends Phaser.Scene {
     this.actTexts.length = 0;
     this.actPlates.length = 0;
     this.actIcons.length = 0;
+    this.shownUpgradeSmart = false;
     this.actSubs.length = 0;
     this.actBands.length = 0;
     for (let i = 0; i < ACTION_IDS.length; i++) {
@@ -1645,6 +1646,10 @@ export class HudScene extends Phaser.Scene {
       this.shownActKey = key;
       this.layoutActionBar();
     }
+    if (m.upgradeSmart !== this.shownUpgradeSmart) { // Story 14.6: a turret's upgrade shows the dish it gets
+      this.shownUpgradeSmart = m.upgradeSmart;
+      (this.actIcons[1] as Phaser.GameObjects.Image).setFrame(m.upgradeSmart ? ICON_UPGRADE_SMART : ICON_UPGRADE);
+    }
     if (m.repairInfo !== this.shownRepairInfo) {
       this.shownRepairInfo = m.repairInfo;
       // Story 9.7b (B1): the first line white, the rest (the upgrade's "→ …" line) grey (split on change only)
@@ -2166,8 +2171,7 @@ export class HudScene extends Phaser.Scene {
         const aspect = img.frame.width / Math.max(1, img.frame.height);
         const w = aspect >= boxW / boxH ? boxW : boxH * aspect;
         img.setPosition(cx, cy).setDisplaySize(w, w / aspect);
-      } else if (item.turret) drawTurretIcon(gfx, cx, cy, boxH);
-      else {
+      } else {
         const aspect = item.widthM / Math.max(0.01, item.depthM);
         const w = aspect >= boxW / boxH ? boxW : boxH * aspect;
         const h = w / aspect;

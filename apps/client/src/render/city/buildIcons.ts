@@ -1,15 +1,17 @@
 import type * as Phaser from "phaser";
 import { MAX_DPR } from "../../display";
 import { addGeneratedTexture } from "./canvasTexture";
+import { basicIcon, smartIcon } from "./turretIcons";
 
 /**
  * Story 5.26: the build bar's own building icons (designer picks, 2026-11-23, `docs/epic-5-decisions.md`
  * › Build-bar icons): style **I1** (low three-quarter tilted objects): wood barricade I1, spike trap I1,
- * auto-turret **T1** sentry gun, mine **M1** pressure mine; **T2** armoured dome is baked too and kept
+ * mine **M1** pressure mine; **T2** armoured dome is baked too and kept
  * for a later turret tier or skin (no building type maps to it yet). Ported from the code drawings in
- * `docs/art/5-16/icons/index.html` (`I1`, `R2.T1`, `R2.T2`, `R2.M1`, `tile()`): same shapes, colours
+ * `docs/art/5-16/icons/index.html` (`I1`, `R2.T2`, `R2.M1`, `tile()`): same shapes, colours
  * and proportions, drawn in the same 44 × 30 CSS px icon box with the same clip margins. Story 5.27
- * adds floodlight FL1, med station MS10 and bear trap B-T1 (`docs/art/5-27/icons.html`).
+ * adds floodlight FL1, med station MS10 and bear trap B-T1 (`docs/art/5-27/icons.html`). Story 14.6: the turrets' icons
+ * (`turretIcons.ts`: one for both basic looks, one with the dish) replace T1.
  *
  * One small HUD atlas, `hud_build`, one frame per icon (`icon_build_<name>_<variant>`, ≤ 2048²), drawn
  * once per game through `addGeneratedTexture` (Story 4.13: repainted after a lost graphics context).
@@ -154,46 +156,6 @@ const spikesI1: Draw = (g, w, h) => {
       dot(g, x, y - h * 0.2, w * 0.012, "#fff");
     }
   }
-};
-
-/** T1 sentry gun: a boxy gun on a tripod with an ammo box, barrel to the right. */
-const turretT1: Draw = (g, w, h) => {
-  const cx = w * 0.46;
-  shadow(g, cx, h * 0.9, w * 0.34, h * 0.07);
-  g.strokeStyle = METAL_DK;
-  g.lineWidth = w * 0.04;
-  g.lineCap = "round";
-  for (const [x, y] of [
-    [-0.22, 0.92],
-    [0.22, 0.92],
-    [0.02, 0.97],
-  ] as const) {
-    g.beginPath();
-    g.moveTo(cx, h * 0.52);
-    g.lineTo(cx + w * x, h * y);
-    g.stroke();
-  }
-  g.lineCap = "butt";
-  g.fillStyle = METAL_DK;
-  g.fillRect(cx - w * 0.03, h * 0.46, w * 0.06, h * 0.12);
-  g.fillStyle = "#56603f";
-  g.strokeStyle = OUT;
-  g.lineWidth = w * 0.018;
-  g.fillRect(cx - w * 0.3, h * 0.3, w * 0.13, h * 0.2);
-  g.strokeRect(cx - w * 0.3, h * 0.3, w * 0.13, h * 0.2);
-  g.fillStyle = METAL;
-  roundRectPath(g, cx - w * 0.17, h * 0.2, w * 0.34, h * 0.3, w * 0.03);
-  g.fill();
-  g.stroke();
-  g.fillStyle = METAL_HI;
-  g.fillRect(cx - w * 0.15, h * 0.22, w * 0.3, h * 0.06);
-  g.fillStyle = BLACK;
-  g.fillRect(cx - w * 0.04, h * 0.12, w * 0.08, h * 0.09);
-  g.fillStyle = METAL_DK;
-  g.fillRect(cx + w * 0.17, h * 0.3, w * 0.3, h * 0.1);
-  g.strokeRect(cx + w * 0.17, h * 0.3, w * 0.3, h * 0.1);
-  g.fillStyle = BLACK;
-  g.fillRect(cx + w * 0.44, h * 0.27, w * 0.08, h * 0.16);
 };
 
 /** T2 armoured dome: a domed head with twin barrels and a red sensor on a striped steel base (kept for later). */
@@ -629,8 +591,9 @@ const bearTrapBT1: Draw = (g, w, h) => {
 export const BUILD_ICONS: readonly { readonly frame: string; readonly draw: Draw }[] = Object.freeze([
   { frame: "icon_build_barricade_a", draw: barricadeI1 },
   { frame: "icon_build_spiketrap_a", draw: spikesI1 },
-  { frame: "icon_build_turret_a", draw: turretT1 },
+  { frame: "icon_build_turret_a", draw: basicIcon },
   { frame: "icon_build_turret_b", draw: turretT2 },
+  { frame: "icon_build_smartturret_a", draw: smartIcon },
   { frame: "icon_build_mine_a", draw: mineM1 },
   { frame: "icon_build_floodlight_a", draw: floodlightFL1 },
   { frame: "icon_build_medstation_a", draw: medStationMS10 },
@@ -639,13 +602,14 @@ export const BUILD_ICONS: readonly { readonly frame: string; readonly draw: Draw
 
 /**
  * Building type (`buildings.json` key) → its build-bar icon frame. Types not listed (upgrade-only
- * tiers) have none: the bar falls back to the world art. Story 5.27 adds the floodlight, the med
+ * barricade tiers) have none: the bar falls back to the world art. Story 5.27 adds the floodlight, the med
  * station and the bear trap. `icon_build_turret_b` (T2) is baked but not mapped (kept for a later tier or skin).
  */
 const TYPE_FRAMES: Readonly<Record<string, string>> = Object.freeze({
   wood_barricade: "icon_build_barricade_a",
   spike_trap: "icon_build_spiketrap_a",
   auto_turret: "icon_build_turret_a",
+  smart_turret: "icon_build_smartturret_a", // Story 14.6: upgrade-only, for the places that name it
   mine: "icon_build_mine_a",
   floodlight: "icon_build_floodlight_a",
   med_station: "icon_build_medstation_a",
@@ -690,8 +654,8 @@ export function paintBuildIcon(g: Ctx, draw: Draw, r: BuildIconRect): void {
 }
 
 /**
- * Registers the build icon atlas once per game (textures outlive scene restarts): 8 frames of
- * 96 × 72 px in one row (796 × 72, far under the 2048² cap). `makeCanvas` is for tests.
+ * Registers the build icon atlas once per game (textures outlive scene restarts): 9 frames of
+ * 96 × 72 px in one row (896 × 72, far under the 2048² cap). `makeCanvas` is for tests.
  */
 export function ensureBuildIcons(scene: Phaser.Scene, makeCanvas: () => HTMLCanvasElement = () => document.createElement("canvas")): void {
   if (scene.textures.exists(BUILD_ICON_TEXTURE)) return;

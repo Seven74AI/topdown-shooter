@@ -169,6 +169,12 @@ export function place(group: string, name: string): Place | null {
     const titles: Readonly<Record<string, string>> = { beartrap: "Bear trap", spiketrap: "Spike trap", mine: "Mine", floodlight: "Floodlight", medstation: "Med station" };
     return { section: "buildings", slug: k, title: titles[k] ?? humanize(k) };
   }
+  // Story 14.6: the turrets (`turretFrames.ts`), a look's or part's whole and damaged pictures together
+  if ((m = /^turret_([abcd])[012s]$/.exec(group))) {
+    const titles: Readonly<Record<string, string>> = { a: "Turret A: drum lid", b: "Turret B: patrol car", c: "Smart turret: camera", d: "Smart turret: TV dish" };
+    return { section: "buildings", slug: `turret_${m[1]}`, title: titles[m[1] as string] as string };
+  }
+  if (group === "turret_plain" || group === "turret_fx") return { section: "buildings", slug: "turret_small", title: "Turret: brass, chips and first drawing" };
   if (group === "hud_build") return { section: "ui", slug: "build_icons", title: "Build menu icons" };
   // --- streets and props
   if (group === "atlas_downtown" && (m = /^(prop|vehicle)_([a-z]+)/.exec(name))) {
