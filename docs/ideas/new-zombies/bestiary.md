@@ -64,6 +64,7 @@ ST, GR, LM, SL, LO, RP (rope), DG (dog), FF, SC, RZ, each `-A/-B/-C`.
 
 N1–N8 accepted by the designer 2026-12-24 ("Ok and ok"; **four per run**, not all nine). Written as `epics.md` › Epic 15.
 
-**Open, asked the same day:** the Screamer and Riot zombie were drawn twice. The Epic 14 session has its own picks under the same codes (there:
-SC-A mourner, SC-C steward, RZ-A riot police, RZ-C car door; here: SC-A singer, SC-B referee, RZ-A officer, RZ-B car door, RZ-C protester) and is
-building those. Also there: the Riot zombie turns 120° per second (N7 here said 90°).
+**Screamer and Riot zombie: the Epic 14 session's version is the one in the game** (designer 2026-12-24, "Ok"). They were drawn twice under the
+same codes. In the game: Screamer SC-A mourner and SC-C steward, Riot zombie RZ-A riot police and RZ-C car door, all from `docs/art/14-3/`. From
+the drawings here (`docs/art/new-zombies/`), the singer (SC-A), the referee (SC-B) and the protester (RZ-C) may come later as extra looks; the
+officer (RZ-A) and the car door (RZ-B) are dropped. The Riot zombie turns **120° per second** (14.4), which replaces N7's 90°.
