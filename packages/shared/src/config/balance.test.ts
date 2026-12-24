@@ -724,6 +724,8 @@ describe("Story 14.5: objectives.json", () => {
   it.each([
     [(o: RawObjectives) => void (o.waves = [4, 9]), /lightsWave/],
     [(o: RawObjectives) => void (o.place.wallM = 3), /wallM/],
+    [(o: RawObjectives) => void (o.place.solidClearM = 1), /solidClearM/],
+    [(o: RawObjectives) => void (o.place.loosePassM = 2.7), /loosePassM/],
     [(o: RawObjectives) => void (o.truck.levels = 9), /levels/],
     [(o: RawObjectives) => void ((o.radio.looks[0] as { body: number[] }).body = [-5, -1, 1, 1]), /RD-A/],
     [(o: RawObjectives) => void (o.generator.holdS = 0), /holdS/],

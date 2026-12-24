@@ -1788,8 +1788,12 @@ export const objectivesSchema = z
         minFromTeamM: z.number().min(0),
         /** Its boxes keep this far from every place zombies come out of. */
         spawnClearM: z.number().min(0),
+        /** Its boxes keep this far from every wall and car: a Brute fits through. */
+        solidClearM: z.number().positive(),
         /** Maps (by name) where cars and walls may stand in the ring when no open ring is left, if this share of it can be stood in. */
         looseRingMaps: z.array(z.string().min(1)),
+        /** `passM` on those maps: a Brute and two survivors side by side (the Behemoth never meets a prop). */
+        loosePassM: z.number().positive(),
         minStandShare: z.number().min(0.5).max(1),
       })
       .strict(),

@@ -1,3 +1,4 @@
+import { isBossWave } from "../boss/bossState";
 import type { WeaponSlot } from "../combat/loadout";
 import { TICK_DT_S } from "../config/constants";
 import { createRng } from "../core/rng";
@@ -37,7 +38,7 @@ import { endRadioDrop, updateRadioDrop } from "./radioDrop";
 
 /** Wave `wave` has no special event (scheduled, second, or forced) and is one the objective may come in. */
 export function objectiveWaveFree(world: Readonly<World>, wave: number): boolean {
-  if (world.run.endless || wave >= world.balance.waves.runWaves || !world.balance.objectives.waves.includes(wave)) return false;
+  if (world.run.endless || wave >= world.balance.waves.runWaves || !world.balance.objectives.waves.includes(wave) || bossComesIn(world, wave)) return false;
   const s = world.special;
   for (let i = 0; i < s.count; i++) if ((s.schedule[i] as ScheduleEntry).wave === wave) return false;
   return s.extra.kind === EVENT_NONE || s.extra.wave !== wave;
@@ -101,7 +102,7 @@ function tryPlace(world: World): void {
   }
   // a dev draw stands where it is told to, in any wave
   const dev = world.debug.objective;
-  const allowed = n === o.wave && world.run.phase === "wave" && (dev !== null || objectiveWaveFree(world, n));
+  const allowed = n === o.wave && world.run.phase === "wave" && !bossComesIn(world, n) && (dev !== null || objectiveWaveFree(world, n));
   if (!allowed || !placeObjective(world, kind, look, n, o)) {
     o.wave = nextWave(world, Math.max(n, o.wave));
     return;
@@ -303,9 +304,23 @@ function pushOut(world: World, box: PropBox): void {
  * Never in the real run (everything has left by wave 9's end); a shorter run (tests, a changed balance) needs it.
  */
 export function endObjective(world: World): void {
-  const o = world.objective;
-  o.wave = 0;
+  world.objective.wave = 0;
   endRadioDrop(world);
+  removeProp(world);
+}
+
+/**
+ * The Behemoth's wave starts (`startWave`, the only way into a wave): whatever still stands goes at once, before it can arrive.
+ * Downtown's props have no room for it beside them (`place.loosePassM`). In a real run the last one is already leaving: this
+ * matters when the break is skipped in its last half second, and for the dev boss waves.
+ */
+export function clearForBoss(world: World): void {
+  if (bossComesIn(world, world.waves.number)) removeProp(world);
+}
+const bossComesIn = (world: Readonly<World>, wave: number): boolean => isBossWave(world.balance, wave, world.run.endless, world.debug.bossWaves);
+
+function removeProp(world: World): void {
+  const o = world.objective;
   if (o.state === OBJECTIVE_STATE.NONE) return;
   setState(world, OBJECTIVE_STATE.NONE);
   o.solid = 0;
