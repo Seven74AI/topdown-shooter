@@ -10,6 +10,8 @@ const PLATE_EDGE = 0x22282e;
 const PLATE_INSET_M = 0.12;
 const HEAD = darken(0x7d8a96, NIGHT_DARKEN);
 const HEAD_EDGE = 0x1b1f24;
+/** Story 14.6: a Smart turret's head, a plain blue tint until its picked look (camera or TV dish) is drawn. */
+const SMART_HEAD = darken(0x4f9fd0, NIGHT_DARKEN);
 const HEAD_R_M = 0.28;
 const BARREL = 0x2b3138;
 const BARREL_LEN_M = 0.7;
@@ -47,7 +49,7 @@ export function drawTurretIcon(g: Phaser.GameObjects.Graphics, cx: number, cy: n
 /**
  * Story 3.6: auto-turrets drawn on top of `BuildingView`'s base (so Story 3.5's damaged look and
  * health bar still show). The plates are one Graphics, redrawn only when the building list changes
- * (`version`); each turret has a pooled head Graphics drawn once (barrel along +x) and turned with
+ * (`version`); each turret has a pooled head Graphics drawn once per kind (barrel along +x) and turned with
  * `setRotation` toward `Building.aimX/aimY` (solo: the World's; online: set from `turret.fired`),
  * never synced per tick. No allocation per frame.
  */
@@ -57,6 +59,8 @@ export class TurretView {
   /** The drawn angle of each head (index = head), and which building id it shows (-1 = none). */
   private angles = new Float64Array(8);
   private headOf = new Int32Array(8).fill(-1);
+  /** Story 14.6: the head is drawn in the Smart turret's colour. */
+  private readonly smart: boolean[] = [];
   private shownVersion = -1;
 
   constructor(private readonly scene: Phaser.Scene) {
@@ -74,8 +78,10 @@ export class TurretView {
     let n = 0;
     for (let i = 0; i < list.length; i++) {
       const b = list[i] as Building;
-      if (!turretStats(world.balance, b.type)) continue;
+      const stats = turretStats(world.balance, b.type);
+      if (!stats) continue;
       const head = this.head(n);
+      if (this.smart[n] !== (stats.smart !== undefined)) this.drawHead(head, (this.smart[n] = stats.smart !== undefined));
       const target = Math.atan2(b.aimY, b.aimX);
       if (this.headOf[n] !== b.id) {
         // A new turret on this head (or the list changed): start at its aim.
@@ -110,14 +116,19 @@ export class TurretView {
     }
   }
 
-  /** Head `i` (created and drawn once, on first use). */
+  /** Draws a head: on first use, and when it now shows the other kind of turret. */
+  private drawHead(h: Phaser.GameObjects.Graphics, smart: boolean): void {
+    h.clear();
+    h.fillStyle(BARREL, 1).fillRect(0, -BARREL_W_M / 2, BARREL_LEN_M, BARREL_W_M);
+    h.fillStyle(smart ? SMART_HEAD : HEAD, 1).fillCircle(0, 0, HEAD_R_M);
+    h.lineStyle(LINE_M, HEAD_EDGE, 1).strokeCircle(0, 0, HEAD_R_M);
+  }
+
+  /** Head `i` (created on first use; `update` draws it). */
   private head(i: number): Phaser.GameObjects.Graphics {
     let h = this.heads[i];
     if (h) return h;
     h = this.scene.add.graphics().setDepth(HEAD_DEPTH);
-    h.fillStyle(BARREL, 1).fillRect(0, -BARREL_W_M / 2, BARREL_LEN_M, BARREL_W_M);
-    h.fillStyle(HEAD, 1).fillCircle(0, 0, HEAD_R_M);
-    h.lineStyle(LINE_M, HEAD_EDGE, 1).strokeCircle(0, 0, HEAD_R_M);
     this.heads.push(h);
     if (this.headOf.length < this.heads.length) {
       const a = new Float64Array(this.heads.length * 2);

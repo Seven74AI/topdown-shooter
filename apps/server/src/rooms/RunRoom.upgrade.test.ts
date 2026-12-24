@@ -11,6 +11,8 @@ import {
   RUN_ROOM_NAME,
   S2C,
   buildingTypeIds,
+  spawnZombie,
+  startWave,
   type BuildingUpgradeRefused,
   type RunStateView,
   type SimEventsFlushed,
@@ -101,6 +103,41 @@ describe("RunRoom upgrades (Story 5.9)", () => {
     host.send(C2S.BUILDING_UPGRADE, { id: 1 });
     for (const c of [host, guest]) await vi.waitFor(() => expect(c.state.buildings.get("1")?.type).toBe("metal_barricade"));
     await vi.waitFor(() => expect(guest.state.buildings.get("1")?.hp).toBe(600));
+  });
+
+  it("Story 14.6: a player without any unlock upgrades an Auto-turret; only the owner can; a late joiner sees the tier; the first shot at a new target is marked", async () => {
+    vi.stubEnv("DEV_UNLOCKS", "");
+    const { host, guest, room, hostRec, guestRec } = await startTwo();
+    const w = world(room);
+    const me = w.players.get("p0")!;
+    expect(me.unlocks).toBe(0);
+    me.wallet = 600;
+    w.players.get("p1")!.wallet = 600;
+    host.send(C2S.BUILDING_PLACE, { type: "smart_turret", gx: 12, gy: 30, rot: 0 }); // not for sale: refused
+    host.send(C2S.BUILDING_PLACE, { type: "auto_turret", gx: 12, gy: 30, rot: 0 });
+    for (const c of [host, guest]) await vi.waitFor(() => expect(c.state.buildings.get("1")?.type).toBe("auto_turret"));
+    expect(w.buildings.list).toHaveLength(1);
+    guest.send(C2S.BUILDING_UPGRADE, { id: 1 });
+    await vi.waitFor(() => expect(guestRec.refused).toEqual([{ id: 1, reason: "not_owner" }]));
+    host.send(C2S.BUILDING_UPGRADE, { id: 1 });
+    for (const c of [host, guest]) await vi.waitFor(() => expect(c.state.buildings.get("1")?.type).toBe("smart_turret"));
+    expect([me.wallet, w.players.get("p1")!.wallet, w.buildings.list[0]?.paid]).toEqual([0, 600, 600]);
+
+    const late = await colyseus.sdk.joinById<RunStateView>(host.roomId, options("join", "Cy"));
+    const lateRec = record(late);
+    await late.waitForInitialState();
+    await vi.waitFor(() => expect(late.state.buildings.get("1")?.type).toBe("smart_turret"));
+    expect(late.state.buildings.get("1")?.hp).toBe(300);
+
+    w.debug.godMode = true;
+    w.waves.paused = true;
+    startWave(w);
+    const b = w.buildings.list[0]!;
+    expect(spawnZombie(w, "walker", b.maxX + 2.5, (b.minY + b.maxY) / 2)).toBeGreaterThanOrEqual(0);
+    const shots = (r: { events: SimEventsFlushed[] }) => r.events.flatMap((m) => m.events).filter((e) => e[0] === NET_EVENT_KIND.TURRET_FIRED);
+    for (const r of [hostRec, guestRec, lateRec]) await vi.waitFor(() => expect(shots(r).length).toBeGreaterThan(1));
+    expect(shots(hostRec)[0]).toEqual([NET_EVENT_KIND.TURRET_FIRED, 1, expect.any(Number), 1]);
+    expect(shots(hostRec)[1]).toHaveLength(3);
   });
 
   it("refusals go to the sender only: a teammate (not_owner), the top tier (not_upgradable), a wave (not_build_phase); malformed messages are dropped", async () => {

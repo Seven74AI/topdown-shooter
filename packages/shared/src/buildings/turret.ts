@@ -9,6 +9,8 @@ import { spawnProjectile, type ProjectileSpawn } from "../combat/projectilePool"
 import { isZombieAlive } from "../zombies/zombiePool";
 import { bulletLineClear } from "../combat/cover";
 import { buildingStats, buildingTypeIds, type Building } from "./buildings";
+import { BOSS_TARGET, NO_TARGET, beginSmartTurrets, clearTarget, smartTarget } from "./smartTurret";
+import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
 
 /**
  * Story 3.6: auto-turrets (GDD › Buildings and Defenses: nearest zombie within 8 m, 3 damage × 5/s).
@@ -23,17 +25,10 @@ import { buildingStats, buildingTypeIds, type Building } from "./buildings";
  * centre (spatial grid; ties: the lower pool slot), aims at it with a first-order lead (its last-tick
  * displacement × the shot's flight ticks), turns instantly, spawns a server projectile tagged with
  * its building id and emits `turret.fired`. Fire rate: the shared cooldown rule (`cooldown.ts`).
+ * Story 14.6: a type with a `turret.smart` block picks its target by priority instead (`smartTurret.ts`).
  * Turret hits give no assist credit; kills pay the owner `economy.buildingKillShare` (economy).
  * No allocation per tick except the event object of each shot.
  */
-
-const MIN_AIM = 1e-6;
-/**
- * The grid's cell lists are one tick old here: a zombie moves far less than this per tick (Walkers
- * 1.2 m/s × crowd factor 2 = 0.12 m), so widening the query by 1 m finds every zombie whose
- * current centre is in range.
- */
-const GRID_STALE_MARGIN_M = 1;
 
 const spawn: ProjectileSpawn = {
   x: 0,
@@ -87,9 +82,6 @@ export function nearestZombieInRange(world: Readonly<World>, x: number, y: numbe
   return best;
 }
 
-/** Story 6.5: "the target is the Behemoth" in `updateTurret`. */
-const BOSS_TARGET = -2;
-
 /** Story 6.5 (D6): the boss's centre is in range with a clear shot line and nearer than zombie `zombie` (-1: none). */
 function turretSeesBoss(world: Readonly<World>, x: number, y: number, rangeM: number, zombie: number): boolean {
   const b = world.boss;
@@ -111,33 +103,29 @@ function turretSeesBoss(world: Readonly<World>, x: number, y: number, rangeM: nu
 function updateTurret(world: World, b: Building, t: Readonly<TurretStats>, typeIndex: number, dtS: number): boolean {
   b.fireCooldownS = cooldownTickStart(b.fireCooldownS, dtS);
   let fired = false;
+  const smart = t.smart;
   if (cooldownReady(b.fireCooldownS)) {
     const cx = buildingCentreX(b);
     const cy = buildingCentreY(b);
-    let target = nearestZombieInRange(world, cx, cy, t.rangeM);
-    // Story 6.5 (D6): the Behemoth is shot when it is the nearest target in range (its centre, clear line).
-    const boss = turretSeesBoss(world, cx, cy, t.rangeM, target);
-    if (boss) target = BOSS_TARGET;
+    let target: number;
+    if (smart) target = smartTarget(world, b, t, smart, cx, cy, dtS); // Story 14.6
+    else {
+      target = nearestZombieInRange(world, cx, cy, t.rangeM);
+      // Story 6.5 (D6): the Behemoth is shot when it is the nearest target in range (its centre, clear line).
+      if (turretSeesBoss(world, cx, cy, t.rangeM, target)) target = BOSS_TARGET;
+    }
+    const boss = target === BOSS_TARGET;
+    if (smart && target === NO_TARGET) clearTarget(b);
     if (target >= 0 || boss) {
       const z = world.zombies;
       const zx = boss ? world.boss.x : (z.x[target] as number);
       const zy = boss ? world.boss.y : (z.y[target] as number);
       const pzx = boss ? zx : (z.prevX[target] as number);
       const pzy = boss ? zy : (z.prevY[target] as number);
-      // First-order lead: where the zombie will be after the flight, at its last-tick velocity.
-      const dist = Math.sqrt((zx - cx) * (zx - cx) + (zy - cy) * (zy - cy));
-      const flightTicks = Math.max(0, dist - t.muzzleM) / (t.projectileSpeedMps * dtS);
-      let ax = zx + ((zx - pzx) * flightTicks) - cx;
-      let ay = zy + ((zy - pzy) * flightTicks) - cy;
-      let al = Math.sqrt(ax * ax + ay * ay);
-      if (al < MIN_AIM) {
-        ax = zx - cx;
-        ay = zy - cy;
-        al = Math.sqrt(ax * ax + ay * ay);
-      }
-      if (al >= MIN_AIM) {
-        const dx = ax / al;
-        const dy = ay / al;
+      const aim = leadAim(t, cx, cy, zx, zy, pzx, pzy, dtS);
+      if (aim.lenM >= MIN_AIM) {
+        const dx = aim.x;
+        const dy = aim.y;
         b.aimX = dx;
         b.aimY = dy;
         spawn.x = cx + dx * t.muzzleM;
@@ -153,7 +141,13 @@ function updateTurret(world: World, b: Building, t: Readonly<TurretStats>, typeI
         spawn.pushbackM = t.hitPushbackM;
         if (spawnProjectile(world.projectiles, spawn) >= 0) {
           fired = true;
-          world.events.emit({ type: "turret.fired", buildingId: b.id, x: spawn.x, y: spawn.y, dirX: dx, dirY: dy });
+          const gen = boss ? 0 : (z.generation[target] as number);
+          if (smart && (b.targetZombie !== target || b.targetGen !== gen)) {
+            b.targetZombie = target;
+            b.targetGen = gen;
+            b.targetTick = world.tick;
+            world.events.emit({ type: "turret.fired", buildingId: b.id, x: spawn.x, y: spawn.y, dirX: dx, dirY: dy, newTarget: true });
+          } else world.events.emit({ type: "turret.fired", buildingId: b.id, x: spawn.x, y: spawn.y, dirX: dx, dirY: dy });
         }
         spawn.owner = null;
       }
@@ -169,11 +163,13 @@ export function updateTurrets(world: World, dtS: number): void {
   if (list.length === 0) return;
   const wave = world.run.phase === "wave";
   const ids = buildingTypeIds(world.balance);
+  if (wave) beginSmartTurrets(world);
   for (let i = 0; i < list.length; i++) {
     const b = list[i] as Building;
     const t = turretStats(world.balance, b.type);
     if (!t) continue;
     if (!wave) {
+      if (b.targetZombie !== NO_TARGET) clearTarget(b);
       b.fireCooldownS = cooldownIdle(b.fireCooldownS, dtS);
       continue;
     }

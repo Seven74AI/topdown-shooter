@@ -381,6 +381,11 @@ describe("Story 5.9: building tiers, traps and mines", () => {
     bad((t) => ((t.reinforced_barricade as Record<string, unknown>).turret = { ...(t.auto_turret as { turret: object }).turret }), /must be the same kind of building \(barricade, not turret\)/);
     bad((t) => ((t.spike_trap as Record<string, unknown>).mine = { triggerRadiusM: 1, blastRadiusM: 2, damage: 1, playerShare: 0 }), /exclude each other/);
     bad((t) => ((t.mine as Record<string, unknown>).upgradesTo = { type: "metal_barricade", price: 100 }), /a floor type can't upgrade/);
+    // Story 14.6: the Smart turret's price is the total; a shot must reach what the turret sees.
+    bad((t) => ((t.smart_turret as { price: number }).price = 550), /price must be 250 \+ 350 = 600/);
+    bad((t) => ((t.smart_turret as { turret: { projectileRangeM: number } }).turret.projectileRangeM = 9), /fly at least as far as the turret sees/);
+    bad((t) => ((t.smart_turret as { turret: { smart: { stickM: number } } }).turret.smart.stickM = -1), /stickM/);
+    bad((t) => ((t.smart_turret as { turret: { smart: object } }).turret.smart = { stickM: 0.5 }), /attackReachM/);
     bad((t) => ((t.spike_trap as { trap: { pulseS: number } }).trap.pulseS = 0.33), /whole number/);
     bad((t) => ((t.mine as { mine: { blastRadiusM: number } }).mine.blastRadiusM = 0.5), /at least triggerRadiusM/);
   });
@@ -404,7 +409,7 @@ describe("Story 5.9: building tiers, traps and mines", () => {
     expect(fxSchema.parse(fxWithout).floodLightMergeM).toBe(4);
     for (const id of ["wood_barricade", "auto_turret", "spike_trap", "mine"]) expect(t[id]?.inShop, id).toBe(true);
     // The new types are appended (the wire index of every older type stays).
-    expect(Object.keys(t).slice(-3)).toEqual(["floodlight", "med_station", "bear_trap"]); // Story 5.14 appends after 5.10
+    expect(Object.keys(t).slice(-4)).toEqual(["floodlight", "med_station", "bear_trap", "smart_turret"]); // Story 5.14 appends after 5.10, 14.6 after that
     const bad = (edit: (t: T) => void, re: RegExp): void => {
       const files = raw();
       edit(types(files));
