@@ -429,7 +429,7 @@ FN-B; steam **ST-A** / ST-B; Q1 random cities too, at most two chimneys (rec. ye
 
 **Picked** (designer 2026-12-24: "CHA CHC SMA FNA STA/STB (random number)"): **CH-A + CH-C** (both brick stacks; the steel
 pipe CH-B is out), **SM-A**, **FN-A**, and steam between ST-A and ST-B: a **random number of vents per roof**.
-Proposed reading, to confirm: CH-C (long) on the apartments, CH-A (short) on the diner, whose roof is smaller; 1 to 4
-steaming vents per roof, drawn from the run's seed so every player sees the same. **Q1 yes** ("Yes random city should get this too"): at most two
+**D1, D2 confirmed** ("Yes for your reco on d1d2d3"): CH-C (long) on the apartments, CH-A (short) on the diner, whose roof is smaller; 1 to 4
+steaming vents per roof, drawn from the run's seed so every player sees the same (they still die with the power). **Q1 yes** ("Yes random city should get this too"): at most two
 chimneys per city. **Q2: no glow in the blackout** ("Q2 go with
-your reco"). Not built.
+your reco"). Build: Story 9.24 (`9-24-living-rooftops.md`).
