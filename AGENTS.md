@@ -6,11 +6,11 @@ Standing rules for every agent working in this repo: the main session, builders 
 
 - Plain English, short messages. They often answer "ok", "C" or a letter. Treat a bare "ok" as acceptance of all proposals in the previous message, and say so.
 - **Facilitative mode:** propose concrete designs **with numbers** and a recommendation; they keep or change.
-- They love **playable visual prototypes** over text descriptions. "No videos" for look proposals (stills only).
+- They love **playable visual prototypes** over text descriptions. "No videos" for look proposals: stills, no video files; animation can play live on the page (designer 2026-12-24).
 - Not deeply technical: explain technical choices by their effect on the game.
 - They want progress, not ceremony; keep BMAD steps moving; parallelize with agents.
 - Don't infer designer picks: "OK with the layout ordering" was NOT a pick of the recommended variants (session 9 mistake). Ask for codes. Ask where a decision is theirs.
-- Red IS allowed in menu screens; in-play signals keep red = boss danger.
+- Red IS allowed in menu screens; in-play signals keep red = danger (boss danger and zombies, designer 2026-11-25).
 - Art is game code (drawn in code). Designer picks every new look from code-drawn proposals before the build. Meshy (api.meshy.ai) is connected but credits are low: references only, if at all.
 - Every model is designed as ONE coherent model, each element thought of with the others (designer 2026-11-26, "Do not just superpose things … the goal is to have a coherent model at the end"). Follow the `dead-city-model` skill (`.claude/skills/dead-city-model/SKILL.md`) for any model or art group, and add new model rules there.
 
