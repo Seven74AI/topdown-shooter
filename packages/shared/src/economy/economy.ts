@@ -121,7 +121,8 @@ export function spendMoney(world: World, playerId: string, amount: number): Resu
  * Story 14.2 (designer pick KM-A): on a level with × m zombies a kill or assist pays 1 / m, so a full wave pays what it pays
  * on Normal. Wallets hold whole dollars, so the zombie's slot number spreads the rounding: over any run of slots the
  * payments add up to `amount / m` each (a $2 Walker on Hard pays 2, 2, 1, 2, 1). Brutes keep their full reward: their
- * number doesn't grow with the level.
+ * number doesn't grow with the level. (Stampede Runners and the Behemoth's Crawlers don't grow either but are paid as
+ * their type: a few dollars less per event.)
  */
 export function levelKillPay(world: Readonly<World>, zombieId: number, amount: number): number {
   const m = difficultyOf(world.balance, world.run.difficulty).sizeMult;

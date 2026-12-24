@@ -19,7 +19,7 @@ export class BountyMarkView {
   constructor(scene: Phaser.Scene, depth: number) {
     this.g = scene.add.graphics().setDepth(depth).setVisible(false);
     this.sign = scene.add
-      .text(0, 0, "$", { fontFamily: 'Oswald, "Arial Narrow", Impact, sans-serif', fontStyle: "bold", fontSize: `${SIGN_PX}px`, color: "#ffc83d" })
+      .text(0, 0, "$", { fontFamily: 'Oswald, "Arial Narrow", Impact, sans-serif', fontStyle: "600", fontSize: `${SIGN_PX}px`, color: "#ffc83d" })
       .setOrigin(0.5)
       .setScale((PLATE_H_M * 0.78) / SIGN_PX)
       .setDepth(depth)

@@ -31,7 +31,7 @@ From `epics.md` › Story 14.2:
 
 ## Kill money (designer pick KM-A, 2026-12-24)
 
-A kill or assist pays 1 / `sizeMult`, so a full wave pays what it pays on Normal (`economy.ts › levelKillPay`). Wallets hold whole dollars: the zombie's slot number spreads the rounding (a $2 Walker on Hard pays 2, 2, 1, 2, 1). Brutes pay in full, their number doesn't grow. Wave bonus, revives and bounty are unchanged.
+A kill or assist pays 1 / `sizeMult`, so a full wave pays what it pays on Normal (`economy.ts › levelKillPay`). Wallets hold whole dollars: the zombie's slot number spreads the rounding (a $2 Walker on Hard pays 2, 2, 1, 2, 1). Brutes pay in full, their number doesn't grow. Wave bonus, revives and bounty are unchanged. Known and accepted: Stampede Runners and the Behemoth's Crawlers are paid as their type, so a full 30-Runner stampede pays about $72 on Hard and $60 on Nightmare instead of $90.
 
 ## Dev Agent Record
 
@@ -66,3 +66,5 @@ Independent review of `b2aee633` (2026-12-23): no high, 1 medium, 1 low, 1 note.
 The first full run on `b2aee633`: slow project green (895); gate:fast failed 11 tests that pinned the old run-state shape or "extraction unlocks only District 2". The tests were updated; no product bug.
 
 Narrow re-review of `f045f4b2`: no high or medium, 2 lows, both fixed (checked by the main session, touched tests run): an expired save that can't be read keeps the run's stored level, and the endless size check counts the hardest level too. Full run on `f045f4b2`: gate:fast green (6,203 passed, 62 skipped), slow project green (895).
+
+Review of the kill money, the bounty mark and the 7 m fog (`85e3d051`): no high. Measured over about 24,000 kills in 10-wave runs: at 4 players the team's kill money is 15,601 (Normal), 15,577 (Hard), 15,504 (Nightmare); no fractional or negative payment. 1 medium (a test still expected 10 m) and 3 lows, fixed or accepted above and checked by the main session. Full run on `85e3d051`: only that test failed in gate:fast; slow project result below.

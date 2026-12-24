@@ -13,7 +13,7 @@ Decisions: designer 2026-12-23 ("I would say 1, 2, 3 and 5", then "Ok for all"):
 From `epics.md` › Story 14.1:
 
 1. At the run's first build phase, 3 different twists are drawn from the seed for 3 different waves of 3–8, wave 6 always one. Waves 1, 2, 9, 10 and endless waves have none.
-2. **Fog**: players see 10 m. **Sprint**: half the zombies are Runners, 30 % fewer zombies. **Double event**: two special events in the wave. **Bounty**: one marked Brute; its death pays every player in the run $150.
+2. **Fog**: players see 7 m. **Sprint**: half the zombies are Runners, 30 % fewer zombies. **Double event**: two special events in the wave. **Bounty**: one marked Brute; its death pays every player in the run $150.
 3. The coming wave's twist shows to everyone from the start of the build phase before it, and during the wave.
 4. Twists survive reconnect, a mid-run join, save and resume; the same seed gives the same twists.
 

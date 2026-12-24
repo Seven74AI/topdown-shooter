@@ -11,7 +11,7 @@ describe("Story 14.1: the mirror's twist", () => {
     w.waves.number = 4;
     mirrorSpecialEvent(w, view({ twist: 1, bountyZombie: 65535 }));
     expect([w.twists.current, w.twists.bountyId]).toEqual([1, -1]);
-    expect(fogRadiiOf(w, createFogRadii()).radiusM).toBe(10);
+    expect(fogRadiiOf(w, createFogRadii()).radiusM).toBe(w.balance.waves.twists.fog.radiusM);
     mirrorSpecialEvent(w, view({ twist: 4, bountyZombie: 0 }));
     expect([w.twists.current, w.twists.bountyId]).toEqual([4, 0]);
     mirrorSpecialEvent(w, view({}));
