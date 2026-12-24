@@ -1,3 +1,4 @@
+import { isLyingState } from "../zombies/zombieTypes";
 import { isBossWave } from "../boss/bossState";
 import type { WeaponSlot } from "../combat/loadout";
 import { TICK_DT_S } from "../config/constants";
@@ -294,6 +295,7 @@ function pushOut(world: World, box: PropBox): void {
   const z = world.zombies;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
+    if (isLyingState(z.state[id] as number)) continue; // Story 15.2
     const r = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
     if (!stepOut(world, box, z.x[id] as number, z.y[id] as number, r)) continue;
     z.x[id] = exit.x;

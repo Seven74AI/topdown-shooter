@@ -9,6 +9,8 @@ import { applyZombieDamageQuiet, damagePlayerBy } from "../combat/damage";
 import { resetFlameClocks } from "../combat/flame";
 import type { PlayerState } from "../player/player";
 import { killZombie, zombieTypeOf } from "../zombies/zombiePool";
+import { LYING_SPOTS, applyLyingDamage, lyingPoint, lyingSpot } from "../zombies/sleeper";
+import { isLyingState } from "../zombies/zombieTypes";
 import { circleInFire, type FireRecord } from "./decayState";
 import { DAMAGE_SOURCE_FIRE } from "../core/simEvents";
 import { bountyKilled, payKill } from "../economy/economy";
@@ -121,6 +123,16 @@ const burnPlayer = (p: PlayerState): void => {
 /** Fire hits so far (tests and logs; not read by the sim). */
 export const firePulse = { players: 0, zombies: 0, zombiesKilled: 0, buildings: 0, pulses: 0 };
 
+/** Story 15.2: a car fire (`fires`; 0) or a molotov zone (null; its slot) that any part of lying Sleeper `id` is in, or −1. */
+function lyingInFire(world: World, id: number, fires: readonly FireRecord[] | null): number {
+  const r = world.balance.zombies.types.sleeper?.sleep?.lieRadiusM ?? 0;
+  for (let k = 0; k < LYING_SPOTS && lyingSpot(world, id, null, k); k++) {
+    const at = fires ? (circleInFire(fires, lyingPoint.x, lyingPoint.y, r) ? 0 : -1) : molotovZoneAt(world, lyingPoint.x, lyingPoint.y, r);
+    if (at >= 0) return at;
+  }
+  return -1;
+}
+
 /**
  * The `decayTimers` system (Story 4.8): fire damage. Server and solo only (the client's Worlds run no
  * systems: HP and deaths come from the server). Review L4: every body has its own burn clock
@@ -163,8 +175,9 @@ export function updateFires(world: World): void {
     const r = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
     const zx = z.x[id] as number;
     const zy = z.y[id] as number;
-    const car = cars && circleInFire(fires, zx, zy, r);
-    const mol = molotovs > 0 ? molotovZoneAt(world, zx, zy, r) : -1;
+    const lies = isLyingState(z.state[id] as number);
+    const car = cars && (lies ? lyingInFire(world, id, fires) >= 0 : circleInFire(fires, zx, zy, r));
+    const mol = molotovs === 0 ? -1 : lies ? lyingInFire(world, id, null) : molotovZoneAt(world, zx, zy, r);
     if (!car && mol < 0) continue;
     const zp = mol < 0 ? pulse : car ? Math.min(pulse, molotovPulseTicks(world, mol)) : molotovPulseTicks(world, mol);
     const t = (z.fireTicks[id] as number) + 1;
@@ -180,7 +193,8 @@ export function updateFires(world: World): void {
       const credit = owner !== null && world.players.has(owner) ? owner : null;
       const dmg = Math.max(car ? amount : 0, molotovPulseDamage(world, mol));
       molotovStats.zombieHits++;
-      if (applyZombieDamageQuiet(world, id, dmg, 0, 0, 0, credit, consumableAt(world.balance, world.molotovs.item[mol] as number) ?? "")) {
+      const weapon = consumableAt(world.balance, world.molotovs.item[mol] as number) ?? "";
+      if (lies ? applyLyingDamage(world, id, dmg, credit, weapon) : applyZombieDamageQuiet(world, id, dmg, 0, 0, 0, credit, weapon)) {
         // D9: paid here (the economy system ran earlier this tick and never sees this kill's event).
         payKill(world, id, credit, 1);
         bountyKilled(world, id, "fire"); // Story 14.1
@@ -189,9 +203,14 @@ export function updateFires(world: World): void {
       }
       continue;
     }
-    z.hp[id] = (z.hp[id] as number) - amount;
-    if ((z.hp[id] as number) <= 0) {
-      killZombie(world, id, null, "fire"); // D5: credits nobody
+    let died: boolean;
+    if (lies) died = applyLyingDamage(world, id, amount, null, "fire"); // Story 15.2
+    else {
+      z.hp[id] = (z.hp[id] as number) - amount;
+      died = (z.hp[id] as number) <= 0;
+      if (died) killZombie(world, id, null, "fire"); // D5: credits nobody
+    }
+    if (died) {
       bountyKilled(world, id, "fire"); // Story 14.1: the bounty is the team's, whoever or whatever kills
       firePulse.zombiesKilled++;
     }

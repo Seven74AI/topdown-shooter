@@ -11,7 +11,7 @@ import type { PlayerState, PlayerStatus } from "../player/player";
 import { MAX_PLAYERS } from "../net/messages";
 import { MUZZLE_OFFSET_M } from "../config/constants";
 import { zombieTypeOf } from "../zombies/zombiePool";
-import { isRushState, isWindupState } from "../zombies/zombieTypes";
+import { isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
 import { wayRoundShield } from "../zombies/shield";
 import { bulletLineClear } from "../combat/cover";
 import { segmentCircleT } from "../math/sweep";
@@ -764,6 +764,7 @@ function collectShields(world: World, p: Readonly<PlayerState>, rangeM: number):
   shieldCount = 0;
   for (let i = 0; i < zs.aliveCount && shieldCount < SHIELDS_SEEN; i++) {
     const id = zs.aliveIds[i] as number;
+    if (isLyingState(zs.state[id] as number)) continue; // Story 15.2: a bot takes it for a body
     const shield = types[zombieTypeOf(zs, id)]?.shield;
     if (!shield) continue;
     const x = zs.x[id] as number;
@@ -839,6 +840,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   else shieldCount = 0;
   for (let i = 0; i < zs.aliveCount; i++) {
     const id = zs.aliveIds[i] as number;
+    if (isLyingState(zs.state[id] as number)) continue; // Story 15.2: a bot takes it for a body
     const zx = zs.x[id] as number;
     const zy = zs.y[id] as number;
     const dx = zx - p.x;
@@ -938,6 +940,7 @@ function findCluster(world: World, p: PlayerState, reachM: number, radiusM: numb
   let tried = 0;
   for (let i = 0; i < zs.aliveCount && tried < CLUSTER_CANDIDATES; i++) {
     const id = zs.aliveIds[i] as number;
+    if (isLyingState(zs.state[id] as number)) continue; // Story 15.2: a bot takes it for a body
     const cx = zs.x[id] as number;
     const cy = zs.y[id] as number;
     const dx = cx - p.x;
@@ -949,6 +952,7 @@ function findCluster(world: World, p: PlayerState, reachM: number, radiusM: numb
     let n = 0;
     for (let k = 0; k < zs.aliveCount; k++) {
       const o = zs.aliveIds[k] as number;
+      if (isLyingState(zs.state[o] as number)) continue;
       const ex = (zs.x[o] as number) - cx;
       const ey = (zs.y[o] as number) - cy;
       if (ex * ex + ey * ey < r2) n++;

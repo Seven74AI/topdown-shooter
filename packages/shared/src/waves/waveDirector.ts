@@ -11,11 +11,14 @@ import { bossActive } from "../boss/bossState";
 import { bossPending } from "../boss/behemoth";
 import { stampedeRunnersAlive } from "../events/stampede";
 import { allRemainingHoldingSpitters } from "../zombies/spit";
+import { layDown, wakeLastSleepers } from "../zombies/sleeper";
 import { createSpawnPickState, pickSpawnPoint, type SpawnPickState } from "./spawnPick";
-import { ZOMBIE_STATE, ZOMBIE_TYPES, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isLyingState, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
 
 /** Story 6.12: the Brute's type index (endless fixed Brutes and their alive cap). */
 const BRUTE_INDEX = zombieTypeIndex("brute");
+/** Story 15.2. */
+const SLEEPER_INDEX = zombieTypeIndex("sleeper");
 
 /**
  * Wave director state. Story 3.1: the run's phase (build / wave) lives in `world.run`
@@ -224,11 +227,11 @@ function takeSlots(typeTarget: Uint16Array, n: number): void {
 const castCounts = new Uint16Array(ZOMBIE_TYPES.length);
 
 /** Story 15.1: the current wave's cast zombies (`cast.ts › castCount`) folded into `typeTarget`, in the Walkers' slots (`takeSlots`). The wave size is unchanged. */
-function applyCastCounts(world: World): void {
+function applyCastCounts(world: World, players: number): void {
   const w = world.waves;
   let total = 0;
   for (let t = 0; t < ZOMBIE_TYPES.length; t++) {
-    const c = Math.min(castCount(world, t, w.number, w.size), w.size - total);
+    const c = Math.min(castCount(world, t, w.number, w.size, players), w.size - total);
     castCounts[t] = c;
     total += c;
   }
@@ -445,7 +448,7 @@ export function beginWave(world: World): void {
   }
   waveTypeCounts(mix, w.size, w.typeTarget);
   if (!world.cast.drawn) drawCast(world); // a wave that starts before the run's draw (tests, tools)
-  applyCastCounts(world); // Story 15.1
+  applyCastCounts(world, Math.max(1, playerCount)); // Story 15.1
   applyFixedCounts(world.balance, w.number, w.size, w.typeTarget, w.fixedTarget, endless, twist === "bounty" ? 1 : 0); // Story 5.7
   w.fixedSpawned.fill(0);
   let fixedTotal = 0;
@@ -470,11 +473,24 @@ export function beginWave(world: World): void {
   w.typeSpawned.fill(0);
   w.queued = w.size;
   w.remaining = w.size;
+  layDownSleepers(world); // Story 15.2
   w.rushing = false;
   w.spitterStallSinceTick = -1;
   w.spawnTimerTicks = 0; // first batch this tick
   w.spawnHeldSinceTick = -1; // Story 4.3: every wave gets the full wait before the farthest-spawn fallback
   world.events.emit({ type: "wave.started", number: w.number, size: w.size });
+}
+
+/** Story 15.2: the wave's Sleepers lie down at once, in place of bodies; those there is no body for come as Walkers. */
+function layDownSleepers(world: World): void {
+  const w = world.waves;
+  const want = w.typeTarget[SLEEPER_INDEX] as number;
+  if (want === 0 || world.debug.waveMix?.length) return; // a dev wave mix says itself who comes
+  const laid = layDown(world, w.number, want);
+  w.typeSpawned[SLEEPER_INDEX] = laid;
+  w.typeTarget[SLEEPER_INDEX] = laid;
+  w.typeTarget[0] = (w.typeTarget[0] as number) + want - laid;
+  w.queued -= laid;
 }
 
 /** Clears the finished wave's counters (the run state machine's `endWave` calls it before `wave.ended`). */
@@ -523,11 +539,14 @@ export function updateWaves(world: World): boolean {
     else if (w.spitterStallSinceTick < 0) w.spitterStallSinceTick = world.tick;
   }
   const stalled = w.spitterStallSinceTick >= 0 && world.tick - w.spitterStallSinceTick >= ticksFor(b.spitterStall.holdS);
-  if (!w.rushing && w.queued === 0 && w.remaining > 0 && (w.remaining <= b.lastRushCount || stalled)) {
+  // Story 15.2: only lying Sleepers left: they all get up and rush, so the wave ends (on the same few ticks as the Spitters' check).
+  const lastUp = w.queued === 0 && w.remaining > 0 && world.tick % b.spitterStall.checkEveryTicks === 0 && wakeLastSleepers(world);
+  if (!w.rushing && w.queued === 0 && w.remaining > 0 && (w.remaining <= b.lastRushCount || stalled || lastUp)) {
     w.rushing = true;
     const z = world.zombies;
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
+      if (isLyingState(z.state[id] as number) || z.state[id] === ZOMBIE_STATE.RISING) continue; // Story 15.2: not marked; up, it rushes by itself
       // Story 5.6: a winding-up Spitter keeps its windup; Story 5.8: a swelling Bloater keeps its swell (FR-A).
       if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL && z.state[id] !== ZOMBIE_STATE.SCREAM) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
     }

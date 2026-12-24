@@ -46,7 +46,7 @@ import {
   quantizeHeading,
   screamElapsedTicks,
   queryRect,
-  rebuildGrid,
+  rebuildZombieGrid,
   viewRect,
   writeHordeHeader,
   zombieNetId,
@@ -300,7 +300,7 @@ export class HordeEncoder {
    */
   prepare(world: World, nowMs = performance.now()): void {
     const z = world.zombies;
-    rebuildGrid(world.zombieGrid, z.aliveIds, z.aliveCount, z.x, z.y);
+    rebuildZombieGrid(world); // Story 15.2: without the lying Sleepers: `collect` adds those in view itself
     this.tick = world.tick;
     // Story 8.13: this tick's patch and frames go out in this callback (one write, 8.11): its send time for the acks.
     this.nowMs = nowMs;
@@ -443,6 +443,10 @@ export class HordeEncoder {
     for (let k = 0; k < this.rusherCount && n < this.capacity; k++) {
       const id = this.rushers[k] as number;
       if (!inRect(r, z.x[id] as number, z.y[id] as number)) this.ids[n++] = id; // inside ones are in already
+    }
+    for (let k = 0; k < z.lyingCount && n < this.capacity; k++) {
+      const id = z.lyingIds[k] as number;
+      if (inRect(r, z.x[id] as number, z.y[id] as number)) this.ids[n++] = id; // Story 15.2
     }
     const stamp = ++this.stamp;
     for (let i = 0; i < n; i++) {

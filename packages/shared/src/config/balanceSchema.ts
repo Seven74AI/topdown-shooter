@@ -222,6 +222,27 @@ export const blastsSchema = z
   .strict();
 
 /**
+ * Story 15.2 (designer 2026-12-24): a Sleeper. It lies as one of the bodies until a standing player is within `wakeM` with no
+ * map cover in between, gets up for `riseS` and is then a Walker. Lying, it can take `lieHp`, forgotten `lieForgetS` after the
+ * last hit, along its whole body: `lengthM` long (round ends included), `lieRadiusM` to each side. A wave never picks a body
+ * within `pickMinPlayerM` of a standing player.
+ */
+export const sleepSchema = z
+  .object({
+    wakeM: z.number().positive().max(10),
+    riseS: z.number().positive().max(5),
+    lieHp: z.number().positive(),
+    lieForgetS: z.number().positive().max(30),
+    lengthM: z.number().positive().max(3),
+    lieRadiusM: z.number().positive().max(1),
+    pickMinPlayerM: z.number().min(0).max(30),
+  })
+  .strict()
+  .refine((s) => s.lengthM >= 2 * s.lieRadiusM, "sleep.lengthM is less than its two round ends")
+  .refine((s) => s.pickMinPlayerM > s.wakeM, "sleep.pickMinPlayerM must be past wakeM");
+export type SleepStats = z.infer<typeof sleepSchema>;
+
+/**
  * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
  * in between) → it stops and warns for `windupS`, then every zombie within `radiusM` whose type `hearsScream` moves at the
  * Runner's `speedMps` for `boostS`; it stands `screamS` (the scream) + `recoverS` more, then walks on. `cooldownS` = scream
@@ -321,6 +342,8 @@ export const zombieTypeSchema = z
     hearsScream: z.boolean().default(false),
     /** Story 14.4: a shield that stops bullets from the front (Riot zombies); absent = none. */
     shield: shieldSchema.optional(),
+    /** Story 15.2: lies among the bodies until someone comes near (Sleepers); absent = never lies. */
+    sleep: sleepSchema.optional(),
   })
   .strict();
 
@@ -539,7 +562,8 @@ export const wavesSchema = z
     /**
      * Story 15.1: the run's cast (`waves/cast.ts`): the special zombies' families (Trick, Hunter, Fort breaker: one of each
      * per run), the wave each arrives in, the surprise's (one of those left), the last wave they are in, how many may be
-     * alive together, and each type's percent of the wave: `arrivePct` in its first wave, then `pct` (endless waves too).
+     * alive together, and each type's percent of the wave: `arrivePct` in its first wave, then `pct` (endless waves too), or,
+     * Story 15.2, a fixed number per wave by how many play (`count`, for 1 to 4 players).
      */
     cast: z
       .object({
@@ -548,7 +572,13 @@ export const wavesSchema = z
         surpriseWave: z.number().int().min(1).max(255),
         lastWave: z.number().int().min(1).max(255),
         maxAlive: z.number().int().positive(),
-        share: z.record(balanceId, z.object({ arrivePct: z.number().gt(0).max(100), pct: z.number().gt(0).max(100) }).strict()),
+        share: z.record(
+          balanceId,
+          z.union([
+            z.object({ arrivePct: z.number().gt(0).max(100), pct: z.number().gt(0).max(100) }).strict(),
+            z.object({ count: z.array(z.number().int().min(1).max(16)).length(4) }).strict(),
+          ]),
+        ),
       })
       .strict()
       .refine((c) => new Set([...c.arrive, c.surpriseWave]).size === 4, "cast: two zombies can't arrive in one wave (arrive, surpriseWave)")

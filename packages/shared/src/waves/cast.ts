@@ -2,7 +2,7 @@ import type { Balance } from "../config/balance";
 import { createRng } from "../core/rng";
 import { streamSeed } from "../core/seedStreams";
 import type { World } from "../core/world";
-import { ZOMBIE_TYPES, type ZombieTypeId } from "../zombies/zombieTypes";
+import { isLyingState, ZOMBIE_TYPES, type ZombieTypeId } from "../zombies/zombieTypes";
 
 /**
  * Story 15.1 (Epic 15, designer 2026-12-24): the run's cast, the special zombies of this run (`waves.json › cast`).
@@ -108,20 +108,27 @@ export function inCast(world: Readonly<World>, type: number, wave: number): bool
   return false;
 }
 
-/** How many of type index `type` wave `wave` of `size` zombies holds: its share, rounded down, at least 1; 0 when it isn't in the wave. */
-export function castCount(world: Readonly<World>, type: number, wave: number, size: number): number {
+/**
+ * How many of type index `type` wave `wave` of `size` zombies for `players` holds: its share, rounded down, at least 1, or the
+ * fixed number for that many players (Story 15.2: Sleepers); 0 when it isn't in the wave.
+ */
+export function castCount(world: Readonly<World>, type: number, wave: number, size: number, players: number): number {
   if (!inCast(world, type, wave)) return 0;
   const share = world.balance.waves.cast.share[ZOMBIE_TYPES[type] as string];
   if (!share) return 0;
+  if ("count" in share) return share.count[Math.min(share.count.length, Math.max(1, players)) - 1] as number;
   return Math.max(1, Math.floor((size * (castTypeArriving(world, wave) === type ? share.arrivePct : share.pct)) / 100));
 }
 
-/** Cast zombies alive that count toward `cast.maxAlive` (counted only when one is about to spawn: no per-tick scan). */
+/** Cast zombies alive that count toward `cast.maxAlive`, a Sleeper only once it is up (Story 15.2) (counted only when one is about to spawn: no per-tick scan). */
 export function castAlive(world: Readonly<World>): number {
   const z = world.zombies;
   const { isCast } = poolOf(world.balance);
   let n = 0;
-  for (let i = 0; i < z.aliveCount; i++) n += isCast[z.type[z.aliveIds[i] as number] as number] as number;
+  for (let i = 0; i < z.aliveCount; i++) {
+    const id = z.aliveIds[i] as number;
+    if (!isLyingState(z.state[id] as number)) n += isCast[z.type[id] as number] as number;
+  }
   return n;
 }
 

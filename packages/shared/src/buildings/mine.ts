@@ -1,3 +1,4 @@
+import { isLyingState } from "../zombies/zombieTypes";
 import type { World } from "../core/world";
 import { BOSS_STATE, bossBodyOn } from "../boss/bossState";
 import { createExplosionSpec, explode } from "../combat/explosion";
@@ -37,6 +38,7 @@ function zombieTouches(world: World, x: number, y: number, r: number): boolean {
   const z = world.zombies;
   for (let k = 0; k < z.aliveCount; k++) {
     const id = z.aliveIds[k] as number;
+    if (isLyingState(z.state[id] as number)) continue; // Story 15.2: it sets nothing off
     const reach = r + (world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0);
     const dx = (z.x[id] as number) - x;
     const dy = (z.y[id] as number) - y;

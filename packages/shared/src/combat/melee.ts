@@ -5,6 +5,7 @@ import { circleOverlapsSector } from "../math/sector";
 import { DEG_TO_RAD } from "../math/vec";
 import type { PlayerState } from "../player/player";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
+import { applyLyingDamage, lyingInArc } from "../zombies/sleeper";
 import { maxZombieRadius } from "../zombies/zombieTypes";
 import { applyKnockback, applyZombieDamage, applyZombieDamageQuiet, knockbackShare, knockbacks } from "./damage";
 import { zombieCandidates as candidates } from "./scratch";
@@ -83,6 +84,12 @@ export function swingMelee(
       if (applyKnockback(world, id, px, py, knock) < knock * knockbackShare(world, id) - 1e-9) knockbacks.stopped++;
     }
     hits++;
+  }
+  // Story 15.2: lying Sleepers in the arc: damage and nothing else (no hit count, no push), so the swing gives nothing away.
+  const lying = view ?? z;
+  for (let k = 0; k < lying.lyingCount; k++) {
+    const id = lying.lyingIds[k] as number;
+    if (isZombieAlive(z, id) && lyingInArc(world, id, view, ox, oy, dirX, dirY, reach, cosH, sinH, meleeLineClear)) applyLyingDamage(world, id, damage, p.id, weapon);
   }
   // Story 6.5 (D4): the Behemoth's body in the arc (its 2 m circle), through the same line rule (no hit
   // through a wall or barricade to its centre). The present body (melee hits are instant); no pushback.

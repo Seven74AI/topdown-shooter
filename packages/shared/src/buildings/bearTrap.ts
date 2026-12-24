@@ -1,3 +1,4 @@
+import { isLyingState } from "../zombies/zombieTypes";
 import type { BearTrapStats } from "../config/balanceSchema";
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
@@ -59,7 +60,7 @@ function zombieOnPlate(world: World, x: number, y: number, r: number): number {
   let best = -1;
   for (let k = 0; k < z.aliveCount; k++) {
     const id = z.aliveIds[k] as number;
-    if ((z.holdTicks[id] as number) > 0 || (best >= 0 && id > best)) continue;
+    if ((z.holdTicks[id] as number) > 0 || isLyingState(z.state[id] as number) || (best >= 0 && id > best)) continue;
     const dx = (z.x[id] as number) - x;
     const dy = (z.y[id] as number) - y;
     if (dx * dx + dy * dy < r * r) best = id;

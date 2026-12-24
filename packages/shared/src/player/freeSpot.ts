@@ -1,5 +1,5 @@
 import type { World } from "../core/world";
-import { maxZombieRadius } from "../zombies/zombieTypes";
+import { isLyingState, maxZombieRadius } from "../zombies/zombieTypes";
 import type { PlayerState } from "./player";
 import { circleHitsBuilding } from "../buildings/collision";
 import { circleInFire } from "../decay/decayState";
@@ -60,6 +60,7 @@ function bodiesAt(world: Readonly<World>, x: number, y: number, r: number, self:
   const zd = r + maxZombieRadius(world.balance);
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
+    if (isLyingState(z.state[id] as number)) continue; // Story 15.2
     const dx = (z.x[id] as number) - x;
     const dy = (z.y[id] as number) - y;
     if (dx * dx + dy * dy < zd * zd) return true;

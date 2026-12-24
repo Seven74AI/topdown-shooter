@@ -18,6 +18,9 @@ const balance = loadBalance();
 const SCREAMER = zombieTypeIndex("screamer");
 const RIOT = zombieTypeIndex("riot");
 const BRUTE = zombieTypeIndex("brute");
+const SLEEPER = zombieTypeIndex("sleeper"); // Story 15.2: its own numbers are in `zombies/sleeper.test.ts`
+/** 15.1's two, in their waves: what the tables below were worked out for. */
+const PAIR = [SCREAMER, -1, RIOT, -1];
 const noAi = { zombies: () => {} };
 
 function world(players = 4, seed = 5, b: Balance = balance): World {
@@ -36,6 +39,7 @@ function atWave(n: number, opts: { players?: number; twist?: TwistKind; difficul
   w.special.count = 0;
   w.run.difficulty = opts.difficulty ?? 0;
   w.run.endless = opts.endless ?? false;
+  w.cast.types.set(PAIR);
   w.waves.number = n - 1;
   startWave(w);
   expect(w.waves.number).toBe(n);
@@ -55,11 +59,22 @@ function drawOf(families: string[][], seed: number): number[] {
 }
 
 describe("Story 15.1: the draw (AC 1, 2)", () => {
-  it("300 seeds of today's pool: always the Screamer (wave 4) and the Riot zombie (wave 7), no Hunter, no surprise", () => {
-    for (let seed = 1; seed <= 300; seed++) expect(drawOf([["screamer"], [], ["riot"]], seed)).toEqual([SCREAMER, -1, RIOT, -1]);
+  it("300 seeds of a pool of two families of one: always the Screamer (wave 4) and the Riot zombie (wave 7), no Hunter, no surprise", () => {
+    for (let seed = 1; seed <= 300; seed++) expect(drawOf([["screamer"], [], ["riot"]], seed)).toEqual(PAIR);
+  });
+
+  it("300 seeds of today's pool: the Riot zombie (wave 7), the Screamer or the Sleeper in wave 4 and the other one as the surprise (wave 8), no Hunter", () => {
+    let screamers = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const t = drawOf([["screamer", "sleeper"], [], ["riot"]], seed);
+      expect([[SCREAMER, -1, RIOT, SLEEPER], [SLEEPER, -1, RIOT, SCREAMER]]).toContainEqual(t);
+      if (t[0] === SCREAMER) screamers++;
+    }
+    expect(screamers).toBeGreaterThan(110);
+    expect(screamers).toBeLessThan(190);
     const w = world();
-    expect(Array.from(w.cast.types)).toEqual([SCREAMER, -1, RIOT, -1]);
-    expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, SCREAMER, -1, -1, RIOT, -1, -1, -1, -1, -1]);
+    const [trick, , , surprise] = w.cast.types;
+    expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, trick, -1, -1, RIOT, surprise, -1, -1, -1, -1]);
   });
 
   it("a pool of nine: 300 seeds draw one of each family and a surprise that is none of them; every type comes up in both places; the same seed draws the same", () => {
@@ -107,7 +122,8 @@ describe("Story 15.1: the draw (AC 1, 2)", () => {
     startBuild(cold);
     Object.assign(cold.cast, createCastState());
     startWave(cold);
-    expect([cold.cast.drawn, ...cold.cast.types]).toEqual([true, SCREAMER, -1, RIOT, -1]);
+    expect([cold.cast.drawn, ...cold.cast.types]).toEqual([true, ...world().cast.types]);
+    expect(cold.cast.types[2]).toBe(RIOT);
   });
 
   it("no other stream moves: 100 seeds have the same events, twists, objective, loot, shop and wave 1 with and without the draw", () => {
@@ -144,7 +160,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     for (const [n, rows] of Object.entries(TABLE)) {
       rows.forEach(([walker, runner, crawler, spitter, bloater, screamer, riot, brute], i) => {
         const w = atWave(Number(n), { players: 4 - i });
-        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute });
+        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0 });
         expect([w.waves.size, sum(w)]).toEqual([SIZES[Number(n)]?.[i], SIZES[Number(n)]?.[i]]);
       });
     }
@@ -187,7 +203,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     rows.forEach((row, i) => {
       const w = atWave(from + i, opts);
       const [walker, runner, crawler, spitter, bloater, screamer, riot, brute] = row;
-      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute });
+      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0 });
       expect([w.waves.size, sum(w)]).toEqual([sizes[i], sizes[i]]);
     });
   });
@@ -256,6 +272,7 @@ describe("Story 15.1: at most 6 alive together (AC 4)", () => {
 describe("Story 15.1: `coming` and the dev switch", () => {
   it("`coming`: the build phase before an arrival and that wave, 0 otherwise", () => {
     const w = world(1);
+    w.cast.types.set(PAIR);
     const got: Record<string, number> = {};
     for (let n = 1; n <= 9; n++) {
       step(w, TICK_DT_S);
@@ -297,9 +314,9 @@ describe("Story 15.1: `coming` and the dev switch", () => {
   it("the balance refuses a cast that can't be played", () => {
     const bad = (path: string, value: unknown) => () => loadBalance(withOverrides(bundledBalanceFiles(), [["waves", path, value as never]]));
     expect(bad("cast.families", [["screamer", "looter"], [], ["riot"]])).toThrow(/looter is not a built zombie type/);
-    expect(bad("cast.families", [["screamer"], ["riot"], ["riot"]])).toThrow(/riot is there twice/);
-    expect(bad("cast.families", [["screamer"], [], []])).toThrow(/cast.share: riot is in no family/);
-    expect(bad("cast.share", { screamer: { arrivePct: 2, pct: 3 } })).toThrow(/cast.share: riot has none/);
+    expect(bad("cast.families", [["screamer", "sleeper"], ["riot"], ["riot"]])).toThrow(/riot is there twice/);
+    expect(bad("cast.families", [["screamer", "sleeper"], [], []])).toThrow(/cast.share: riot is in no family/);
+    expect(bad("cast.share", { screamer: { arrivePct: 2, pct: 3 }, sleeper: { count: [4, 4, 5, 6] } })).toThrow(/cast.share: riot has none/);
     expect(bad("cast.arrive", [4, 4, 7])).toThrow(/two zombies can't arrive in one wave/);
     expect(bad("cast.surpriseWave", 7)).toThrow(/two zombies can't arrive in one wave/);
     expect(bad("cast.lastWave", 7)).toThrow(/lastWave/);

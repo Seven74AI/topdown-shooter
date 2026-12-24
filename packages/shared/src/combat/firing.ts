@@ -1,4 +1,4 @@
-import { queryRadius, rebuildGrid } from "../core/spatialGrid";
+import { queryRadius } from "../core/spatialGrid";
 import { ticksFor } from "../core/time";
 import type { SystemFn } from "../core/systems";
 import type { World } from "../core/world";
@@ -7,6 +7,7 @@ import { DEG_TO_RAD, len, rotate } from "../math/vec";
 import { segmentCircleT } from "../math/sweep";
 import { isZombieAlive, knockedBy, rememberKnock, zombieTypeOf } from "../zombies/zombiePool";
 import { maxZombieRadius } from "../zombies/zombieTypes";
+import { applyLyingDamage, lyingShotT, rebuildZombieGrid } from "../zombies/sleeper";
 import { blockShot, shieldStops } from "../zombies/shield";
 import { MIN_AIM_LEN, MUZZLE_OFFSET_M, TICK_DT_S, ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { viewTickOfInput, type PlayerInput } from "../net/input";
@@ -289,6 +290,7 @@ function updateProjectiles(world: World, dtS: number): void {
     const id = pool.aliveIds[i] as number;
     const x0 = pool.x[id] as number;
     const y0 = pool.y[id] as number;
+    const fresh = pool.prevX[id] === x0 && pool.prevY[id] === y0; // its first sweep
     pool.prevX[id] = x0;
     pool.prevY[id] = y0;
     // A fresh server projectile also sweeps its shot advance (Story 2.7), never past its range.
@@ -385,6 +387,16 @@ function updateProjectiles(world: World, dtS: number): void {
       const st = onSpecialShot(world, x0, y0, x1, y1, stoppedAt, pool.owner[id] ?? null);
       if (st >= 0 && (stoppedAt < 0 || st < stoppedAt)) stoppedAt = st;
     }
+    // Story 15.2: a lying Sleeper on the way takes the bullet's damage and the bullet flies on, no pierce used. Once per
+    // bullet: a sweep that starts inside it is the last one going on (unless the muzzle was there).
+    const lying = view ?? z;
+    for (let k = 0; k < lying.lyingCount; k++) {
+      const zid = lying.lyingIds[k] as number;
+      if (!isZombieAlive(z, zid)) continue;
+      const t = lyingShotT(world, zid, view, x0, y0, x1, y1);
+      if (t < 0 || (t === 0 && !fresh) || (stoppedAt >= 0 && t > stoppedAt)) continue;
+      applyLyingDamage(world, zid, pool.damage[id] as number, pool.owner[id] ?? null, weapon, building);
+    }
     if (stoppedAt >= 0) {
       pool.x[id] = x0 + dx * step * stoppedAt;
       pool.y[id] = y0 + dy * step * stoppedAt;
@@ -411,11 +423,10 @@ function updateProjectiles(world: World, dtS: number): void {
 
 /** Combat system: weapons fire, then projectiles fly and hit (before zombies move this tick). */
 export const updateCombat: SystemFn = (world, dtS) => {
-  const z = world.zombies;
   // Zombies moved since the grid was built last tick: rebuild so hit queries are exact.
   // Known, accepted: a zombie pushed into another cell by a hit this tick is found only via its old cell
   // until the next rebuild (queries use generous radii, so this almost never matters; ≤ 1 tick).
-  rebuildGrid(world.zombieGrid, z.aliveIds, z.aliveCount, z.x, z.y);
+  rebuildZombieGrid(world);
   useConsumables(world); // Story 5.12: the quick-use slot first (a throw lands on its own tick in updateGrenades)
   world.players.forEach((p) => {
     // Story 2.7 review: a starved server tick (no new input) pauses the weapon, like the client's

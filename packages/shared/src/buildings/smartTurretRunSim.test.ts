@@ -47,7 +47,7 @@ describe("Story 14.6: Smart turrets in a whole run", () => {
   it("bots upgrade their turret when rich; it really chose a warning Screamer over a nearer zombie; all 10 waves are played", () => {
     const { seen, onTick } = watch();
     // seed 9, not 4 (which had one such choice), since the bots changed (Story 14.4): 48 over seeds 1 to 16, 44 before
-    const log = runHeadless({ balance, seed: 9, players: 2, god: true, onTick });
+    const log = runHeadless({ balance, seed: 9, players: 2, god: true, onTick, setup: (w) => void (w.debug.cast = [{ type: "screamer", wave: 4 }, { type: "riot", wave: 7 }]) }); // the Screamer from wave 4 on (its seed was picked for that; since Story 15.2 the draw has the Sleeper too)
     expect(log.timedOut).toBe(false);
     expect(log.wavesCleared).toBe(10);
     expect(log.purchases.flat().filter((p) => p.startsWith("smart_turret@")).length).toBeGreaterThan(0);

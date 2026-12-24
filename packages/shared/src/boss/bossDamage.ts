@@ -1,3 +1,4 @@
+import { isLyingState } from "../zombies/zombieTypes";
 import type { World } from "../core/world";
 import { circleOverlapsSector } from "../math/sector";
 import { segmentCircleT } from "../math/sweep";
@@ -134,6 +135,7 @@ export function zombiesUnderBoss(world: World): number {
   let n = 0;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
+    if (isLyingState(z.state[id] as number)) continue; // Story 15.2
     if (zombieUnderBoss(world, z.x[id] as number, z.y[id] as number)) n++;
   }
   return n;

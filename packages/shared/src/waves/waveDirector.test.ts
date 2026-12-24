@@ -243,7 +243,7 @@ describe("six-wave curve and composition (Story 3.10; Story 5.8: 6 waves)", () =
     const out = new Uint16Array(ZOMBIE_TYPES.length);
     const counts = (n: number, players = 4) => {
       waveTypeCounts(waveMixOf(real, n), waveSize(real, n, players), out);
-      return Object.fromEntries(ZOMBIE_TYPES.map((t, i) => [t, out[i]] as const).filter(([t, c]) => (t !== "screamer" && t !== "riot") || c !== 0)); // 15.1: never in the mix (they come through the cast: cast.test.ts)
+      return Object.fromEntries(ZOMBIE_TYPES.map((t, i) => [t, out[i]] as const).filter(([t, c]) => (t !== "screamer" && t !== "riot" && t !== "sleeper") || c !== 0)); // 15.1: never in the mix (they come through the cast: cast.test.ts)
     };
     expect(counts(1)).toEqual({ walker: 40, crawler: 0, runner: 0, spitter: 0, brute: 0, bloater: 0 });
     expect(counts(2)).toEqual({ walker: 64, crawler: 0, runner: 16, spitter: 0, brute: 0, bloater: 0 });
@@ -269,6 +269,7 @@ describe("six-wave curve and composition (Story 3.10; Story 5.8: 6 waves)", () =
     const world = createWorld({ balance: balanceWith({}, true), seed: 3, systems: { zombies: () => {} } });
     for (let i = 0; i < players; i++) addPlayer(world, `p${i}`, 24 + i, 16).hp = 1e9;
     if (mix) world.debug.waveMix = mix as World["debug"]["waveMix"];
+    world.debug.cast = [{ type: "screamer", wave: 4 }, { type: "riot", wave: 7 }]; // the cast these orders were worked out for (Story 15.2 added the Sleeper to the draw)
     startBuild(world);
     const order: string[] = [];
     const seen = new Set<number>();
@@ -384,6 +385,7 @@ describe("Story 5.7: the Brute in the waves (AC 3, 4; F6, F8)", () => {
   /** A real-balance run of `runWaves` waves for `players` players; per wave, the spawn order and Brute spawn events. */
   function runOrders(players: number, runWaves = 6, seed = 3) {
     const world = createWorld({ balance: balanceWith({ runWaves }, true), seed, systems: { zombies: () => {} } });
+    world.debug.cast = [{ type: "screamer", wave: 4 }, { type: "riot", wave: 7 }]; // as in `spawnOrder`
     for (let i = 0; i < players; i++) addPlayer(world, `p${i}`, 24 + i, 16).hp = 1e9;
     const events: SimEvent[] = [];
     world.events.subscribe((e) => events.push(e));
@@ -465,12 +467,12 @@ describe("Story 5.7: the Brute in the waves (AC 3, 4; F6, F8)", () => {
     const fixed = new Uint16Array(ZOMBIE_TYPES.length);
     target.set([0, 3, 5, 1, 0, 0]);
     applyFixedCounts(bal, 5, 9, target, fixed);
-    expect(Array.from(target)).toEqual([0, 3, 4, 1, 1, 0, 0, 0]); // no Walkers: the Runners (largest) give it
-    expect(Array.from(fixed)).toEqual([0, 0, 0, 0, 1, 0, 0, 0]);
+    expect(Array.from(target)).toEqual([0, 3, 4, 1, 1, 0, 0, 0, 0]); // no Walkers: the Runners (largest) give it
+    expect(Array.from(fixed)).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0]);
     target.set([10, 0, 0, 0, 0, 0]);
     applyFixedCounts(bal, 11, 10, target, fixed);
-    expect(Array.from(target)).toEqual([10, 0, 0, 0, 0, 0, 0, 0]); // wave 11: no entry (Story 6.1: the list covers waves 1–10; 6.12 adds endless Brutes)
-    expect(Array.from(fixed)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(Array.from(target)).toEqual([10, 0, 0, 0, 0, 0, 0, 0, 0]); // wave 11: no entry (Story 6.1: the list covers waves 1–10; 6.12 adds endless Brutes)
+    expect(Array.from(fixed)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -523,7 +525,7 @@ describe("Story 6.1: the full 10-wave curve", () => {
 
   it("F2: waves 7–10 exact type counts (the story's table; solo at × 0.35)", () => {
     // The mix and the Brutes alone (Story 15.1: the cast's Screamers and Riot zombies come on top: cast.test.ts)
-    const row = (walker: number, runner: number, crawler: number, spitter: number, bloater: number) => ({ walker, runner, crawler, spitter, bloater, screamer: 0, riot: 0, brute: 2 });
+    const row = (walker: number, runner: number, crawler: number, spitter: number, bloater: number) => ({ walker, runner, crawler, spitter, bloater, screamer: 0, riot: 0, sleeper: 0, brute: 2 });
     const table: Record<number, ReturnType<typeof row>[]> = {
       7: [row(105, 61, 42, 28, 42), row(84, 49, 34, 22, 33), row(62, 37, 26, 16, 25), row(36, 22, 15, 9, 14)],
       8: [row(111, 76, 48, 35, 48), row(88, 61, 39, 28, 38), row(66, 46, 29, 21, 28), row(38, 27, 17, 12, 16)],

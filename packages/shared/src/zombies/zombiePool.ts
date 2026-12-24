@@ -3,9 +3,10 @@ import { ZOMBIE_SLOT_HOLD_TICKS } from "../config/constants";
 
 /** Story 5.4: flamer slots per body (one per player slot: MAX_PLAYERS). */
 export const FLAME_SLOTS = 4;
-import { ZOMBIE_STATE, ZOMBIE_TYPES, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isLyingState, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
 import { onZombieKilled } from "./bloater";
 import { spawnFacing } from "./shield";
+import { placeAt, setBody } from "../bodies/bodies";
 
 /**
  * Struct-of-arrays zombie storage (architecture › Entity Patterns). Pre-allocated: spawning and
@@ -102,6 +103,12 @@ export interface ZombiePool {
   /** Story 6.8 (D7): a stampede Runner's progress along its lane at `stampedeTick` (the stuck check). */
   readonly stampedeAnchor: Float32Array;
   readonly stampedeTick: Int32Array;
+  /** Story 15.2: what a lying Sleeper can still take, and the ticks until it forgets the last hit (0: not hurt). 0 for every other zombie. */
+  readonly lieHp: Float32Array;
+  readonly lieTicks: Uint16Array;
+  /** Story 15.2: the lying Sleepers at the last `rebuildZombieGrid` (the grid leaves them out). Scratch, not simulation state. */
+  readonly lyingIds: Int32Array;
+  lyingCount: number;
   /** Scratch velocities for the AI (computed for all zombies first, then applied). */
   readonly vx: Float32Array;
   readonly vy: Float32Array;
@@ -171,6 +178,10 @@ export function createZombiePool(capacity: number): ZombiePool {
     stampedeHit: new Uint8Array(capacity),
     stampedeAnchor: new Float32Array(capacity),
     stampedeTick: new Int32Array(capacity),
+    lieHp: new Float32Array(capacity), // Story 15.2
+    lieTicks: new Uint16Array(capacity),
+    lyingIds: new Int32Array(capacity),
+    lyingCount: 0,
     vx: new Float32Array(capacity),
     vy: new Float32Array(capacity),
   };
@@ -225,6 +236,8 @@ export function spawnZombie(world: World, type: ZombieTypeId, x: number, y: numb
   pool.stampedeHit[id] = 0;
   pool.stampedeAnchor[id] = 0;
   pool.stampedeTick[id] = 0;
+  pool.lieHp[id] = 0; // Story 15.2: not a lying Sleeper
+  pool.lieTicks[id] = 0;
   pool.type[id] = zombieTypeIndex(type);
   pool.state[id] = ZOMBIE_STATE.CHASE;
   pool.waveZombie[id] = waveZombie ? 1 : 0;
@@ -240,6 +253,12 @@ export function isZombieAlive(pool: ZombiePool, id: number): boolean {
   return id >= 0 && id < pool.capacity && (pool.alivePos[id] as number) >= 0;
 }
 
+/** Story 15.2: a Sleeper taken off the map while it lies leaves its body where it lay. */
+function leaveBody(world: World, id: number): void {
+  const pool = world.zombies;
+  if (isLyingState(pool.state[id] as number)) setBody(world.bodies, placeAt(world.bodies, pool.x[id] as number, pool.y[id] as number), true);
+}
+
 /**
  * Kills a zombie, frees its slot (held before reuse) and emits `zombie.killed`. Story 3.6:
  * `buildingId` > 0 = killed by that building (a turret; `killerId` is its owner).
@@ -247,6 +266,7 @@ export function isZombieAlive(pool: ZombiePool, id: number): boolean {
 export function killZombie(world: World, id: number, killerId: string | null, weapon: string, buildingId = 0): void {
   const pool = world.zombies;
   if (!isZombieAlive(pool, id)) return;
+  leaveBody(world, id);
   const pos = pool.alivePos[id] as number;
   const last = pool.aliveIds[pool.aliveCount - 1] as number;
   pool.aliveIds[pos] = last;
@@ -274,6 +294,7 @@ export function killZombie(world: World, id: number, killerId: string | null, we
 export function removeZombie(world: World, id: number): void {
   const pool = world.zombies;
   if (!isZombieAlive(pool, id)) return;
+  leaveBody(world, id);
   const pos = pool.alivePos[id] as number;
   const last = pool.aliveIds[pool.aliveCount - 1] as number;
   pool.aliveIds[pos] = last;

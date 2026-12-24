@@ -1,3 +1,4 @@
+import { isLyingState } from "../zombies/zombieTypes";
 import type { World } from "../core/world";
 import type { MapBox } from "../map/districtMap";
 import { removeBuilding, type Building } from "../buildings/buildings";
@@ -186,7 +187,7 @@ function relocatePlayer(world: World, p: PlayerState): boolean {
  * A zombie inside a solid: the push-out if clear of boxes, else the box-only rings with its own
  * radius; with no spot it is removed (no reward). Returns 0 = moved, 1 = removed.
  */
-function relocateZombie(world: World, id: number): number {
+export function relocateZombie(world: World, id: number): number {
   const z = world.zombies;
   const r = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
   const x = z.x[id] as number;
@@ -309,6 +310,7 @@ export function relocateBodies(world: World, only: readonly MapBox[] | null = nu
   const z = world.zombies;
   for (let i = z.aliveCount - 1; i >= 0; i--) {
     const id = z.aliveIds[i] as number;
+    if (isLyingState(z.state[id] as number)) continue; // Story 15.2: it lies under it, and gets up beside it
     const r = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
     const x = z.x[id] as number;
     const y = z.y[id] as number;

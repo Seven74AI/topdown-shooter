@@ -7,7 +7,7 @@ import {
   pelletDirection,
   projectileHasHit,
   queryRadius,
-  rebuildGrid,
+  rebuildZombieGrid,
   recordProjectileHit,
   segmentCircleT,
   seqPelletRoll,
@@ -75,7 +75,7 @@ export class CosmeticProjectiles {
   ensureGrid(): void {
     if (this.gridFresh) return;
     const z = this.world.zombies;
-    rebuildGrid(this.world.zombieGrid, z.aliveIds, z.aliveCount, z.x, z.y);
+    rebuildZombieGrid(this.world);
     this.gridFresh = true;
   }
 

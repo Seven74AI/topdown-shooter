@@ -125,6 +125,24 @@
         "arcDeg": 120,
         "turnDegPerS": 120
       }
+    },
+    "sleeper": {
+      "hp": 10,
+      "speedMps": 1.2,
+      "damage": 10,
+      "attackIntervalS": 1.0,
+      "radiusM": 0.35,
+      "reward": 2,
+      "hearsScream": true,
+      "sleep": {
+        "wakeM": 2.5,
+        "riseS": 1,
+        "lieHp": 40,
+        "lieForgetS": 2,
+        "lengthM": 1.7,
+        "lieRadiusM": 0.3,
+        "pickMinPlayerM": 6
+      }
     }
   },
   "spitCaps": { "maxLiveSpits": 24, "maxLivePuddles": 32 },
