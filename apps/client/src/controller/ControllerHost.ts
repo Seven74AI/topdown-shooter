@@ -121,7 +121,7 @@ export class ControllerHost extends RunRequests {
     if (!this.disposed && this.linkUp()) this.session.room.send(C2S.BUILDING_HAND, { type: m.type, gx: m.gx, gy: m.gy, rot: m.rot, look: m.look, id: m.id });
   }
 
-  /** Story 16.7: how old the TV's picture of my hand is (s): my line up and the TV's down, half a round trip each. */
+  /** Story 16.7: how old the TV's picture of my hand is (ms): my line up and the TV's down, half a round trip each. */
   get handLagMs(): number {
     return (this.session.rttMs + (this.session.inbox.tvRttMs || this.session.rttMs)) / 2;
   }

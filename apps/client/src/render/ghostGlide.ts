@@ -29,7 +29,7 @@ export function glideGhost(g: GhostGlide, typeIdx: number, rot: number, tx: numb
     g.y = ty;
     return;
   }
-  const k = 1 - Math.exp(-Math.max(0, dtMs) / tauMs);
+  const k = tauMs > 0 ? 1 - Math.exp(-Math.max(0, dtMs) / tauMs) : 1; // 0: no glide
   g.x += (tx - g.x) * k;
   g.y += (ty - g.y) * k;
 }

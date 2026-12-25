@@ -147,7 +147,7 @@ const BUILD_STATES: typeof STATES = [
   { name: "carry-blocked", js: "T.carry('auto_turret').then(() => { T.room.state.buildings.set('9', { type: 'auto_turret', owner: 'p3', gx: 0, gy: 0, rot: 0, hp: 9, trap: 0 }); const c = T.controllerRun.current().build.cell; Object.assign(T.room.state.buildings.get('9'), { gx: c.gx, gy: c.gy }); return new Promise((r) => setTimeout(r, 900)); })", text: ["Auto-turret", "Overlaps a building"], after: "T.press('cancel')" },
   { name: "carry-longest", js: "T.near('reinforced_barricade', 'p1', 20).then(() => T.press('move')).then(() => new Promise((r) => setTimeout(r, 700)))", text: ["Move Reinforced barricade · free", "Place"], after: "T.press('cancel')" },
   { name: "refused", js: "T.empty(); T.room.deliver('building.upgrade_refused', { reason: 'not_unlocked' })", text: ["Shop", "Build", /not unlocked|unlock/i] },
-  { name: "shop", js: "T.empty(); T.room.deliver('shop.offered', { build: 12, rev: 1, cards: ['assault_rifle', 'grenade_launcher', 'shotgun', 'flamethrower', 'smg', 'medkit'], sold: 0, rerollPrice: 40, canReroll: true }); T.press('shop')", text: ["$12480", "Reroll $40", "Grenade launcher", "Flamethrower", "Repair: stand by a building"], after: "T.controllerRun.current().build.shopAction({ type: 'close' })" },
+  { name: "shop", js: "T.empty(); T.room.deliver('shop.offered', { build: 12, rev: 1, cards: ['assault_rifle', 'grenade_launcher', 'shotgun', 'flamethrower', 'smg', 'medkit'], sold: 0, rerollPrice: 40, canReroll: true }); T.press('shop')", text: ["$12480", "Reroll $40", "Grenade launcher", "Flamethrower", "Repair: stand by a building", "Upgrade a barricade: stand by one of yours"], after: "T.controllerRun.current().build.shopAction({ type: 'close' })" },
 ];
 
 describe.skipIf(!pw)("the controller in a real browser", () => {
@@ -196,8 +196,8 @@ describe.skipIf(!pw)("the controller in a real browser", () => {
   }
 
   for (const [what, states] of [["every state", STATES], ["shop and building", BUILD_STATES]] as const)
-    it.each(SIZES)(`${what} at $w × $h, notch $left`, async (s) => {
-      if (!browser) return;
+    it.for(SIZES)(`${what} at $w × $h, notch $left`, async (s, ctx) => {
+      if (!browser) return ctx.skip();
       const { page, errors, workers } = await open(s);
       const bad: string[] = [];
       for (const st of states) {

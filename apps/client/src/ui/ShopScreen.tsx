@@ -185,7 +185,7 @@ export function ShopScreen() {
                 )}
                 <ConsumableSection s={s} busy={busy} />
                 <p class="shop__hint">{controllerRun.active ? SHOP_TEXT.repairHintController : SHOP_TEXT.repairHint}</p>
-                <p class="shop__hint">{SHOP_TEXT.barricadeHint}</p>
+                <p class="shop__hint">{controllerRun.active ? SHOP_TEXT.barricadeHintController : SHOP_TEXT.barricadeHint}</p>
               </div>
               {/* review N2: the cue is a strip under the column (not over it), so no row's price sits under it */}
               {more > 0 ? (

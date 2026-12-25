@@ -430,6 +430,7 @@ export class RunInbox {
     this.offer = null; // Story 5.13: the next run draws from build 0 again
     this.ghosts.clearAll(); // Story 5.24
     this.hands.clearAll();
+    this.tvRttMs = 0;
     this.pings.clearAll(); // Story 8.7: no ping crosses into the next run
     this.early.length = 0;
     this.earlyDropped = 0;
@@ -495,7 +496,7 @@ export class RunInbox {
     if (this.closed || !m || typeof m.id !== "number") return;
     this.room.send(C2S.NET_PONG, { id: m.id });
     if (typeof m.rttMs === "number") this.rttMs = m.rttMs;
-    if (typeof m.tvRttMs === "number") this.tvRttMs = m.tvRttMs;
+    this.tvRttMs = typeof m.tvRttMs === "number" ? m.tvRttMs : 0; // no TV now: its old line says nothing about the next one's
   }
 }
 

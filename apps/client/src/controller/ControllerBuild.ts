@@ -135,7 +135,7 @@ export class ControllerBuild {
   private nearType = "";
   /** The building I stand by was asked something (repair, sell): its buttons wait for the answer. */
   private readonly busy = { id: 0, untilMs: 0, hp: 0 };
-  private f: BuildFrame = { nowMs: 0, dtS: 0, can: false, standing: false, live: false };
+  private readonly f: BuildFrame = { nowMs: 0, dtS: 0, can: false, standing: false, live: false };
   private input: MutablePlayerInput | null = null;
   private wasCarrying = false;
   /** A Place waits until the TV shows the turned building. */
@@ -278,7 +278,7 @@ export class ControllerBuild {
 
   /** Before the input is made: the overlays (a page over the sticks closes by itself when I may no longer build). */
   before(f: Readonly<BuildFrame>): void {
-    this.f = { ...f };
+    Object.assign(this.f, f);
     if (!f.can) {
       if (this.overlay) this.uncovered();
       closeShop(this.host);
@@ -473,27 +473,30 @@ export class ControllerBuild {
     const busy = this.busy;
     if (busy.id !== 0 && (busy.id !== id || busy.hp !== b?.hp || this.f.nowMs >= busy.untilMs)) busy.id = 0;
     panel.update(world, host.localPlayerId, can, this.nameOf, this.spentOn, this.moving);
-    const press = { repair: this.take("repair"), upgrade: this.take("upgrade"), sell: this.take("sell"), move: this.take("move") };
+    const repair = this.take("repair");
+    const upgrade = this.take("upgrade");
+    const sell = this.take("sell");
+    const move = this.take("move");
     if (!panel.open || busy.id !== 0 || this.f.nowMs < this.nearFromMs) return;
-    if (press.repair) {
+    if (repair) {
       if (panel.error !== null) this.toast(repairRefusalText(panel.error));
       else {
         host.repairBuilding(panel.id);
         this.wait(b);
       }
-    } else if (press.upgrade) {
+    } else if (upgrade) {
       if (panel.upgradeErrorNow !== null) this.toast(upgradeRefusalText(panel.upgradeErrorNow));
       else {
         const up = panel.pressUpgrade(world);
         if (up !== 0) host.upgradeBuilding(up);
       }
-    } else if (press.sell) {
+    } else if (sell) {
       if (panel.sellErrorNow !== null) this.toast(sellRefusalText(panel.sellErrorNow));
       else if (panel.sellShown) {
         host.sellBuilding(panel.id);
         this.wait(b);
       }
-    } else if (press.move) {
+    } else if (move) {
       if (panel.moveErrorNow !== null) this.toast(moveRefusalText(panel.moveErrorNow));
       else {
         const mv = panel.pressMove();

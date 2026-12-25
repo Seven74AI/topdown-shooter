@@ -1,4 +1,4 @@
-import { ALL_UNLOCKED, allGear, cardCatalog, cardPrice, inPoolOnly, shopConsumables, upgradePriceTable, weaponName, type ShopOfferView, type World } from "@topdown/shared";
+import { ALL_UNLOCKED, allGear, cardCatalog, cardPrice, inPoolOnly, shopConsumables, upgradePriceTable, weaponName, type Balance, type ShopOfferView, type World } from "@topdown/shared";
 import type { SimHost } from "../sim/SimHost";
 import { cardStatLines } from "./cardStats";
 import { shopStep, shopStore, type ShopInput } from "./shopStore";
@@ -16,9 +16,14 @@ export function localUnlocks(host: { readonly world: { readonly players: Readonl
   return host.world.players.get(host.localPlayerId)?.unlocks ?? ALL_UNLOCKED;
 }
 
+/** Whose weapon names the messages use (reused: no function made per call). */
+let names: Readonly<Balance> | null = null;
+const nameOfWeapon = (id: string): string => (names ? weaponName(names, id) : id);
+
 /** One step of the shop's state machine, and its effect (a purchase or an upgrade). */
 export function shopInput(host: ShopHost | null, input: ShopInput): void {
-  const r = shopStep(shopStore.get(), input, (id) => (host ? weaponName(host.world.balance, id) : id));
+  names = host ? host.world.balance : null;
+  const r = shopStep(shopStore.get(), input, nameOfWeapon);
   shopStore.set(r.state);
   const e = r.effect;
   if (e === null || !host) return;

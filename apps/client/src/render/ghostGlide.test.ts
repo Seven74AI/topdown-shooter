@@ -14,6 +14,15 @@ describe("ghost glide (Story 5.24, AC 6)", () => {
     expect(g.x).toBeCloseTo(11, 2); // a 0 ms frame doesn't move it
   });
 
+  it("a glide of 0 is at the new spot at once, also in a 0 ms frame (review L10 of 16.7: it was NaN)", () => {
+    for (const dtMs of [0, 16]) {
+      const g = newGhostGlide();
+      glideGhost(g, 2, 0, 10, 10, 16, 0);
+      glideGhost(g, 2, 0, 11, 10, dtMs, 0);
+      expect([g.x, g.y]).toEqual([11, 10]);
+    }
+  });
+
   it("snaps on a type or rotation change, a far jump, and after being hidden", () => {
     const g = newGhostGlide();
     glideGhost(g, 2, 0, 10, 10, 16);
