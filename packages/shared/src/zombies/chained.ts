@@ -349,7 +349,7 @@ export function updateChained(world: World): void {
 /** On both sides of the player, then on past them, then back. */
 function spread(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Readonly<PlayerState>, mx: number, my: number): void {
   const z = world.zombies;
-  if (c.pastTicks > 0) c.pastTicks--;
+  if (c.pastTicks > 0 && --c.pastTicks === 0) c.wayX = c.wayY = 0; // they turn, however near the player still is (a wall or the map's edge held them)
   let ox = c.pastX;
   let oy = c.pastY;
   if (c.pastTicks === 0) {

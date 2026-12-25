@@ -92,6 +92,30 @@ describe("Story 15.8: how the two walk", () => {
     }
   });
 
+  it.each([[24, 0.5], [24, 3.5], [0.5, 24], [24, 24]])("3 s after they passed they turn and come back, also where a wall or the map's edge held them right beside the player (at %s, %s m)", (px, py) => {
+    const s = open(8);
+    const H = s.w.map.heightM;
+    const y = H - py;
+    place(s, s.a, px + 6, y - 6);
+    place(s, s.b, px + 6.8, y - 6);
+    linkPair(s.w, s.a, s.b);
+    let turns = 0;
+    let was = [0, 0];
+    run(s, 20 * 60, {}, () => {
+      s.p.x = s.p.prevX = px; // they stay, whatever knocks them
+      s.p.y = s.p.prevY = y;
+      s.p.knockTicks = 0;
+      s.p.hp = 1e6;
+      const c = s.w.chained;
+      if ((c.wayX !== 0 || c.wayY !== 0) && (c.wayX !== was[0] || c.wayY !== was[1])) {
+        if (c.wayX * was[0]! + c.wayY * was[1]! < 0) turns++;
+        was = [c.wayX, c.wayY];
+      }
+    });
+    expect(turns).toBeGreaterThanOrEqual(4);
+    expect(sweeps(s)).toBeGreaterThanOrEqual(4);
+  });
+
   it("tied right beside a player they go for them at once, whichever side they stand on", () => {
     for (const [dx, dy] of [[-2.6, 0], [2.6, 0], [0, 2.6], [0, -2.6]] as const) {
       const s = open();
