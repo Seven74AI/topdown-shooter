@@ -48,7 +48,7 @@
     "bounty": { "reward": 150 }
   },
   "cast": {
-    "families": [["screamer", "sleeper", "looter"], [], ["riot", "firefighter"]],
+    "families": [["screamer", "sleeper", "looter"], ["stalker"], ["riot", "firefighter"]],
     "arrive": [4, 5, 7],
     "surpriseWave": 8,
     "lastWave": 9,
@@ -58,6 +58,7 @@
       "riot": { "arrivePct": 3, "pct": 4 },
       "sleeper": { "count": [4, 4, 5, 6] },
       "looter": { "count": [1, 1, 1, 1] },
+      "stalker": { "count": [2, 2, 2, 2], "arriveCount": 1 },
       "firefighter": { "arrivePct": 2, "pct": 3 }
     }
   },

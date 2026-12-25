@@ -1,4 +1,4 @@
-import { FADE_S, PLAN, backhandAt, blockAt, blowAt, clawAt, fleeAt, riseAt, flinchAt, screamAt, shoveAt, smotherAt, stealAt, warningAt, type PoseSample } from "./newZombiePlan";
+import { FADE_S, PLAN, backhandAt, blockAt, blowAt, clawAt, fleeAt, frozenAt, reachAt, riseAt, flinchAt, screamAt, shoveAt, smotherAt, stealAt, strikeEndAt, warningAt, type PoseSample } from "./newZombiePlan";
 import { clamp01 } from "./animSample";
 import type { NewZombieType } from "./city/newZombieFrames";
 
@@ -12,8 +12,11 @@ export const NOW_RISE = 3;
 /** A Looter taking money, and running with it. */
 export const NOW_STEAL = 4;
 export const NOW_FLEE = 5;
+/** A watched Stalker, and one watched from close by. */
+export const NOW_STILL = 6;
+export const NOW_NEAR = 7;
 /** A Firefighter with fire in his cold air. */
-export const NOW_SMOTHER = 6;
+export const NOW_SMOTHER = 8;
 
 const NEVER = -1e9;
 
@@ -106,7 +109,7 @@ export class NewZombiePoses {
 
   /**
    * The moment slot `id` shows now into `s`; false: it just walks. `simS`: seconds the simulation has counted in this
-   * state (Screamer) the metres it moved since the last frame (Looter) or how far through his step he is (Firefighter, 0 to 1), `windupS`: how long the windup (a Sleeper's getting up, a theft) lasts, `now` / `dt`: the scene's time and frame (s).
+   * state (Screamer) the metres it moved since the last frame (Looter) or how far through his step he is (Firefighter, 0 to 1), `windupS`: how long the windup (a Sleeper's getting up, a theft, a Stalker's reach) lasts, `now` / `dt`: the scene's time and frame (s).
    */
   sample(id: number, type: NewZombieType, state: number, simS: number, windupS: number, now: number, dt: number, s: PoseSample): boolean {
     if (type === "screamer") {
@@ -155,6 +158,24 @@ export class NewZombiePoses {
       this.mode[id] = NOW_STEAL;
       stealAt(this.clock[id] as number, windupS, s);
       return true;
+    }
+    if (type === "stalker") {
+      if (state === NOW_STILL || state === NOW_NEAR) {
+        this.mode[id] = state;
+        this.attack[id] = NEVER;
+        frozenAt(state === NOW_NEAR, s);
+        return true;
+      }
+      if (state === NOW_WINDUP) {
+        // the open arms wait for the rules: only they say when the blow falls
+        this.clock[id] = this.mode[id] === NOW_WINDUP ? (this.clock[id] as number) + dt : 0;
+        this.mode[id] = NOW_WINDUP;
+        reachAt(this.clock[id] as number, windupS, s);
+        return true;
+      }
+      if (this.mode[id] === NOW_WINDUP) this.attack[id] = now; // unwatched to the end: the blow
+      this.mode[id] = NOW_WALK;
+      return strikeEndAt(now - (this.attack[id] as number), s);
     }
     if (type === "firefighter") {
       const F = PLAN.firefighter;

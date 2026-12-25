@@ -140,7 +140,7 @@ describe("loadBalance", () => {
     ]);
     for (const m of w.mix) expect(Object.values(m).reduce((a: number, b) => a + (b as number), 0)).toBe(100);
     // approved 2026-12-24
-    expect(w.cast).toEqual({ families: [["screamer", "sleeper", "looter"], [], ["riot", "firefighter"]], arrive: [4, 5, 7], surpriseWave: 8, lastWave: 9, maxAlive: 6, share: { screamer: { arrivePct: 2, pct: 3 }, riot: { arrivePct: 3, pct: 4 }, sleeper: { count: [4, 4, 5, 6] }, looter: { count: [1, 1, 1, 1] }, firefighter: { arrivePct: 2, pct: 3 } } });
+    expect(w.cast).toEqual({ families: [["screamer", "sleeper", "looter"], ["stalker"], ["riot", "firefighter"]], arrive: [4, 5, 7], surpriseWave: 8, lastWave: 9, maxAlive: 6, share: { screamer: { arrivePct: 2, pct: 3 }, riot: { arrivePct: 3, pct: 4 }, sleeper: { count: [4, 4, 5, 6] }, looter: { count: [1, 1, 1, 1] }, stalker: { count: [2, 2, 2, 2], arriveCount: 1 }, firefighter: { arrivePct: 2, pct: 3 } } });
     expect(w.fixed.slice(6)).toEqual([{ brute: 2 }, { brute: 2 }, { brute: 2 }, { brute: 2 }]);
     expect(w.fixedAtFractions).toEqual([0.25, 0.65]);
   });

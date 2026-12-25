@@ -5,26 +5,27 @@
  */
 import type { FirefighterPose } from "./firefighterArt";
 import type { LooterPose } from "./looterArt";
+import type { StalkerPose } from "./stalkerArt";
 import type { RiotKey } from "./riotArt";
 import type { ScreamKey } from "./screamerArt";
 import type { SleeperPose } from "./sleeperArt";
 
-export type NewZombieType = "screamer" | "riot" | "sleeper" | "looter" | "firefighter";
-export const isNewZombie = (t: string): t is NewZombieType => t === "screamer" || t === "riot" || t === "sleeper" || t === "looter" || t === "firefighter";
+export type NewZombieType = "screamer" | "riot" | "sleeper" | "looter" | "stalker" | "firefighter";
+export const isNewZombie = (t: string): t is NewZombieType => t === "screamer" || t === "riot" || t === "sleeper" || t === "looter" || t === "stalker" || t === "firefighter";
 
-/** Looks per type: SC-A, SC-C; RZ-A, RZ-C (designer 2026-12-24: "A, AB, AB"); SL-B, SL-C; LO-A, LO-B, LO-C; FF-A, FF-B, FF-C. */
-export const NEW_ZOMBIE_LOOKS: Readonly<Record<NewZombieType, number>> = { screamer: 2, riot: 2, sleeper: 2, looter: 3, firefighter: 3 };
+/** Looks per type: SC-A, SC-C; RZ-A, RZ-C (designer 2026-12-24: "A, AB, AB"); SL-B, SL-C; LO-A, LO-B, LO-C; ST-A, ST-B; FF-A, FF-B, FF-C. */
+export const NEW_ZOMBIE_LOOKS: Readonly<Record<NewZombieType, number>> = { screamer: 2, riot: 2, sleeper: 2, looter: 3, stalker: 2, firefighter: 3 };
 /** Half-size of their walk frame, in drawing radii. */
-export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { screamer: 1.7, riot: 1.5, sleeper: 1.8, looter: 1.9, firefighter: 2.15 };
+export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { screamer: 1.7, riot: 1.5, sleeper: 1.8, looter: 1.9, stalker: 2.4, firefighter: 2.15 };
 /** Story 15.5: the density of the Firefighter's walk (px per radius; the others' is 34): FF-C's loose hose makes his pictures wide, and so his sheet holds no more pixels than a full 512 × 512. 91 px/m: more than a phone shows. */
 export const FIREFIGHTER_WALK_PX_PER_R = 32;
 /**
  * The radius (m) each type is drawn at: the drawings are in real metres. The Riot zombie's 0.42 m is the plan's (his shoulders and
  * shield are wider than the 0.35 m body the simulation moves through doors).
  */
-export const NEW_ZOMBIE_DRAW_R_M: Readonly<Record<NewZombieType, number>> = { screamer: 0.35, riot: 0.42, sleeper: 0.35, looter: 0.35, firefighter: 0.35 };
+export const NEW_ZOMBIE_DRAW_R_M: Readonly<Record<NewZombieType, number>> = { screamer: 0.35, riot: 0.42, sleeper: 0.35, looter: 0.35, stalker: 0.35, firefighter: 0.35 };
 
-export interface NewZombiePic<K extends string = ScreamKey | RiotKey | SleeperKey | LooterKey | FirefighterKey> {
+export interface NewZombiePic<K extends string = ScreamKey | RiotKey | SleeperKey | LooterKey | StalkerKey | FirefighterKey> {
   readonly key: K;
   /** Frame half-size in radii, density (px per radius). */
   readonly ext: number;
@@ -88,6 +89,24 @@ export const LOOTER_PICS: readonly LooterPic[] = [
   ...[2.3, 2.5, 2.6, 2.6].map((ext, i) => lo(`death${i + 1}`, "death", (i + 1) / 4, ext, DEAD)),
   ...[2.0, 2.2, 2.5, 2.5].map((ext, i) => lo(`drop${i + 1}`, "drop", (i + 1) / 4, ext, DEAD)), // the same fall with an empty bag
 ];
+
+/** A Stalker picture: the pose and its number in it. Its walk is the page's `run`. */
+export type StalkerKey = "still" | "near" | `${"strike" | "death"}${number}`;
+export interface StalkerPic extends NewZombiePic<StalkerKey> {
+  readonly pose: StalkerPose;
+  /** How far into the pose (0 to 1). */
+  readonly k: number;
+}
+const st = (key: StalkerKey, pose: StalkerPose, k: number, ext: number, pxPerR = LIVE): StalkerPic => ({ key, pose, k, ext, pxPerR });
+/** The page's frames, less the first of the strike (`near`) and the first of the fall (it stands there as it is). */
+export const STALKER_PICS: readonly StalkerPic[] = [
+  st("still", "still", 0, 1.65),
+  st("near", "near", 0, 1.9),
+  ...[1.9, 1.9, 1.9, 2.0, 2.0].map((ext, i) => st(`strike${i + 1}`, "strike", (i + 1) / 5, ext)),
+  ...[1.65, 1.65, 1.95, 2.2, 2.4].map((ext, i) => st(`death${i + 1}`, "death", (i + 1) / 5, ext, DEAD)),
+];
+/** Its running pictures are the widest of all (ST-B drags his drip bag): baked a little less dense, so that the ten fit in the pixels of one full sheet. */
+export const STALKER_RUN_PX_PER_R = 29;
 
 /** A Firefighter picture: the pose and its number in it. */
 export type FirefighterKey = `${"smother" | "strike" | "death"}${number}`;

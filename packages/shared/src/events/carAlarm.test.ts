@@ -6,7 +6,7 @@ import { spawnProjectile } from "../combat/projectilePool";
 import { bulletBlockT, segmentBoxEntryT } from "../combat/cover";
 import { startRun } from "../zombies/looter";
 import { spawnZombie } from "../zombies/zombiePool";
-import { ZOMBIE_STATE } from "../zombies/zombieTypes";
+import { isFrozenState, ZOMBIE_STATE } from "../zombies/zombieTypes";
 import { requestLureFields } from "../zombies/flowField";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { segmentHitsBox } from "../buildings/collision";
@@ -254,6 +254,23 @@ describe("Story 6.8 F5: the alarm pulls, it doesn't teleport or trap", () => {
     startRun(world, sneaks);
     tickN(world, 1);
     expect(z.lureTicks[sneaks]).toBe(0);
+  });
+
+  it("Story 15.4: a Stalker nobody watches is pulled like the Walker; watched it stands still in the noise", () => {
+    const { world, players } = sounding();
+    const z = world.zombies;
+    const [stalker, walker] = (["stalker", "walker"] as const).map((type) => spawnZombie(world, type, 38, 21, true)) as [number, number];
+    tickN(world, 5);
+    expect([z.lureTicks[stalker]! > 0, z.lureTicks[walker]! > 0, z.x[stalker]! > 38.5]).toEqual([true, true, true]);
+    const p = players[0]!;
+    [p.x, p.y, p.facingX, p.facingY] = [z.x[stalker]! - 5, z.y[stalker]!, 1, 0];
+    tickN(world, 1);
+    const at = [z.x[stalker], z.y[stalker]];
+    tickN(world, 20);
+    expect([isFrozenState(z.state[stalker]!), z.x[stalker], z.y[stalker]]).toEqual([true, ...at]);
+    [p.x, p.y] = [4, 26.5];
+    tickN(world, 20);
+    expect([isFrozenState(z.state[stalker]!), z.lureTicks[stalker]! > 0]).toEqual([false, true]);
   });
 
   it("the pull ends after 15 s: event.ended, every lure cleared, the fields idle", () => {

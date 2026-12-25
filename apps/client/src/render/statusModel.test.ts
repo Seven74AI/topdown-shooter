@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ZOMBIE_TYPES,
   AREA_KIND,
   BOSS_STATE,
   BUILD_GRID_M,
@@ -86,6 +87,7 @@ describe("status model: the set and the order (Story 9.22 AC 1, 2)", () => {
   it("importance (B5): Brute / Bloater / Spitter > Runner > Walker / Crawler", () => {
     const by = (t: string) => ZOMBIE_IMPORTANCE[["walker", "crawler", "runner", "spitter", "brute", "bloater"].indexOf(t)];
     expect([by("brute"), by("bloater"), by("spitter"), by("runner"), by("walker"), by("crawler")]).toEqual([2, 2, 2, 1, 0, 0]);
+    expect(ZOMBIE_IMPORTANCE[ZOMBIE_TYPES.indexOf("stalker")]).toBe(2); // Story 15.4
   });
 });
 

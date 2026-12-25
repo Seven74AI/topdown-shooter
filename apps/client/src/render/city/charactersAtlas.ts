@@ -48,8 +48,8 @@ export { BODY_SHEET };
 
 /** Character sheets are packed at most this wide (B13: tighter sheets, smaller re-uploads than 2048-wide rows). */
 export const CHAR_SHEET_PX = 512;
-/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512; Story 15.5: so does the Firefighter's (the air his tank blows, FF-C's loose hose). */
-export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_firefighter_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
+/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. Story 15.4: so does the Stalker's run, five in a row; Story 15.5: and the Firefighter's (the air his tank blows, FF-C's loose hose). */
+export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_stalker_[a-z]$/.test(key) ? 712 : /^chars_firefighter_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
 /** Small additive / sprite pictures the views pool (`CharacterFxView`, the drips and sacs). */
 export const TEX_CHAR_FX = "chars_fx";
 export const FX_SAC = "fx_sac_a";
@@ -105,6 +105,7 @@ const LOOP_SHEETS: Readonly<Record<LoopType, readonly string[]>> = {
   riot: [0, 1].map((v) => sheetOf("riot", v)),
   sleeper: [0, 1].map((v) => sheetOf("sleeper", v)),
   looter: [0, 1, 2].map((v) => sheetOf("looter", v)),
+  stalker: [0, 1].map((v) => sheetOf("stalker", v)),
   firefighter: [0, 1, 2].map((v) => sheetOf("firefighter", v)),
 };
 export function loopReady(type: LoopType, v: number): boolean {
@@ -711,11 +712,12 @@ export function setCharBakeForTests(b: CharBake | null): void {
 
 let castMask = 0;
 let castFirst = 0;
-/** The frames of cast type `type` that aren't relit yet: each look's plain first picture, then the first look (the card's), then the rest. */
+/** The frames of cast type `type` that aren't relit yet: each look's plain first picture, then what stands still (a watched Stalker: a phone that joins would see it stand in a running picture), then the first look (the card's), then the rest. */
 function castFrames(type: NewZombieType): { readonly frame: string; readonly plain: boolean }[] {
   const mine = charArts().filter((a) => a.cast === type && kept.get(a.frame)?.plain !== false);
   const card = `_${type}_a_`;
-  const relit = [...mine.filter((a) => a.frame.includes(card)), ...mine.filter((a) => !a.frame.includes(card))];
+  const first = (a: CharArt): number => (type === "stalker" && /_(still|near)$/.test(a.frame) ? 0 : a.frame.includes(card) ? 1 : 2);
+  const relit = [0, 1, 2].flatMap((k) => mine.filter((a) => first(a) === k));
   return [...mine.filter((a) => a.plainFirst && !kept.has(a.frame)).map((a) => ({ frame: a.frame, plain: true })), ...relit.map((a) => ({ frame: a.frame, plain: false }))];
 }
 /**
@@ -1008,6 +1010,7 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   riot: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("riot", v, k))),
   sleeper: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("sleeper", v, k))),
   looter: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("looter", v, k))),
+  stalker: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("stalker", v, k))),
   firefighter: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("firefighter", v, k))),
 };
 export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {

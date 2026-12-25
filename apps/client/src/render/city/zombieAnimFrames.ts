@@ -8,7 +8,7 @@
  * (then they fade, ZC-A) and bake at half density, 17 px per radius (≈ 49 px/m, above the 36 px/m the game shows).
  */
 import type { ZombieTypeId } from "@topdown/shared";
-import { BODY_SHEET, FIREFIGHTER_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS } from "./newZombieFrames";
+import { BODY_SHEET, FIREFIGHTER_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS } from "./newZombieFrames";
 import type { PartT, Pose } from "./zombieAnimArt";
 
 /** The density of the strike pictures (= `CHAR_PX_PER_R`) and of the death pictures (half). */
@@ -109,9 +109,10 @@ export const ANIM_FRAMES: Readonly<Record<ZombieTypeId, readonly AnimFrameDef[]>
   // Stories 14.3 / 14.4: the approved plan's own drawings, in the order `newZombiePlan` counts them
   screamer: SCREAMER_PICS.map((p) => ({ key: p.key, pose: { model: p.key }, ext: p.ext, pxPerR: p.pxPerR })),
   riot: RIOT_PICS.map((p) => ({ key: p.key, pose: { model: p.key }, ext: p.ext, pxPerR: p.pxPerR })),
-  // Stories 15.2 / 15.3 / 15.5
+  // Stories 15.2 to 15.5
   sleeper: SLEEPER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
   looter: LOOTER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
+  stalker: STALKER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
   firefighter: FIREFIGHTER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
 };
 

@@ -1,4 +1,4 @@
-import { HORDE_MAX_RECORDS, HORDE_MISSING_TICKS, isScreamClockTypeState, zombieSlotOfNetId, type HordeSink } from "@topdown/shared";
+import { HORDE_MAX_RECORDS, HORDE_MISSING_TICKS, isFrozenState, isScreamClockTypeState, stateOfTypeState, zombieSlotOfNetId, type HordeSink } from "@topdown/shared";
 
 /**
  * Horde snapshots kept (Story 2.5: AC 3 asks for 3). Story 8.9 review M1: 16 (800 ms behind the
@@ -231,6 +231,7 @@ export class HordeBuffer implements HordeSink {
       let x = b.x[k] as number;
       let y = b.y[k] as number;
       let heading = b.heading[k] as number;
+      let typeState = b.typeState[k] as number;
       const j = a ? (a.slotIndex[slot] as number) : -1;
       if (a && j >= 0 && a.netId[j] === netId) {
         // Story 8.10: lerp between this zombie's own refreshes (near ones: exactly A → B at t).
@@ -254,14 +255,24 @@ export class HordeBuffer implements HordeSink {
         y = (a.y[j] as number) + (ty - (a.y[j] as number)) * u;
         if (isScreamClockTypeState(b.typeState[k] as number)) heading = b.heading[k] as number; // Story 14.3: elapsed ticks go with B's state
         else if (u < 0.5 && !isScreamClockTypeState(a.typeState[j] as number)) heading = a.heading[j] as number;
+        // Story 15.4: a statue never slides. After lost frames the body may still have a way to go to where it froze: until it is there
+        // it shows what it did before; from one frozen place to another it stays at the first.
+        if (isFrozenState(stateOfTypeState(typeState)) && u < 1 && (a.x[j] !== b.x[k] || a.y[j] !== b.y[k])) {
+          typeState = a.typeState[j] as number;
+          if (isFrozenState(stateOfTypeState(typeState))) {
+            x = a.x[j] as number;
+            y = a.y[j] as number;
+            heading = a.heading[j] as number;
+          }
+        }
       }
       this.sampledAt[slot] = id;
       this.heldNetId[slot] = netId;
       this.heldX[slot] = x;
       this.heldY[slot] = y;
       this.heldHeading[slot] = heading;
-      this.heldTypeState[slot] = b.typeState[k] as number;
-      this.put(out, netId, x, y, heading, b.typeState[k] as number);
+      this.heldTypeState[slot] = typeState;
+      this.put(out, netId, x, y, heading, typeState);
     }
     // In A but missing from B (left the view, or killed and the kill not rendered yet): A's pose.
     if (a) {

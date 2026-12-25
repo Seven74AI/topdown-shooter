@@ -34,13 +34,14 @@ import { updateScreamers } from "./screamer";
 import { ageDyingFires, douseFires, firesOutSoon, inColdAir } from "./firefighter";
 import { layDown } from "./sleeper";
 import { killZombie, removeZombie, spawnZombie } from "./zombiePool";
-import { ZOMBIE_STATE, type ZombieTypeId } from "./zombieTypes";
+import { ZOMBIE_STATE, isFrozenState, type ZombieTypeId } from "./zombieTypes";
 
 const balance = loadBalance();
 const F = balance.zombies.types.firefighter!;
 const COLD = F.cold!;
 const DIE = ticksFor(COLD.dieS);
 const BIG = 1e6;
+const TICKS_S = ticksFor(1);
 const MOLOTOV = consumableIndex(balance, "molotovs");
 const GUARDS = ["firefighter", "walker"] as const;
 type Guard = (typeof GUARDS)[number];
@@ -679,6 +680,83 @@ describe("Story 15.5: the Firefighter", () => {
       expect(view("firefighter", "flamethrower", null, 5.9)).toEqual([false, -1]);
       expect(view("firefighter", "flamethrower", "gas_torch", 6.1)).toEqual([false, 0]);
       expect(view("walker", "flamethrower", "gas_torch", 5.9)).toEqual([false, 0]);
+    });
+  });
+
+  describe("beside a Stalker (Story 15.4)", () => {
+    /** The zombies' real rules; the guard is held where it stands, 2.5 m beside the Stalker in front of the flamer. */
+    const meet = (guard: Guard, weapon: WeaponId) => {
+      const w = createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP, systems: { waves: () => {} } });
+      w.run.phase = "wave";
+      const p = addPlayer(w, "p0", 10, 16);
+      p.hp = BIG;
+      setLoadout(balance, p.loadout, [weapon, "pistol"]);
+      const s = put(w, "stalker", 14, 16);
+      const g = put(w, guard, 14, 18.5);
+      w.zombies.holdTicks[g] = 6000;
+      return { w, p, s, g };
+    };
+    const still = (w: World, s: number): boolean => isFrozenState(w.zombies.state[s] as number) && w.zombies.x[s] === 14 && w.zombies.y[s] === 16;
+
+    it("a frozen one in the cold air doesn't burn, beside a Walker it burns and stays frozen; a bullet hurts it in both", () => {
+      for (const guard of GUARDS) {
+        const { w, p, s } = meet(guard, "flamethrower");
+        for (let i = 0; i < 60; i++) {
+          shoot(w, p, 1, 14);
+          expect(still(w, s), `${guard} ${i}`).toBe(true);
+        }
+        expect([lost(w, s) > 0, (w.zombies.igniteTicks[s] as number) > 0], guard).toEqual([guard === "walker", guard === "walker"]);
+        const gun = meet(guard, "smg");
+        shoot(gun.w, gun.p, 60, 14);
+        expect(lost(gun.w, gun.s)).toBeGreaterThan(0);
+        expect(still(gun.w, gun.s)).toBe(true);
+      }
+    });
+
+    it("frozen in a molotov's fire it burns on where it stands, until a Firefighter's cold air puts it and the fire out", () => {
+      for (const guard of GUARDS) {
+        const { w, p, s, g } = meet("walker", "smg");
+        removeZombie(w, g);
+        p.facingX = 1;
+        p.facingY = 0;
+        const look = (n: number): void => {
+          for (let i = 0; i < n; i++) {
+            setInput(w, "p0", { ...NEUTRAL_INPUT, seq: ++seq, aimX: 1, aimY: 0, isMouse: true });
+            step(w, TICK_DT_S);
+          }
+        };
+        igniteMolotov(w, MOLOTOV, 14, 16, "p0");
+        look(20);
+        expect(still(w, s)).toBe(true);
+        expect(lost(w, s)).toBeGreaterThan(0);
+        const h = put(w, guard, 14, 18.5);
+        w.zombies.holdTicks[h] = 6000;
+        look(DIE + 1);
+        const before = lost(w, s);
+        look(20);
+        expect(still(w, s)).toBe(true);
+        expect([lost(w, s) > before, liveMolotovs(w).length], guard).toEqual(guard === "walker" ? [true, 1] : [false, 0]);
+      }
+    });
+
+    it("a bot with a Flamethrower facing both takes its gun, and kills both (its eyes on the Stalker don't stop the swap)", () => {
+      const { w, p, s, g } = meet("firefighter", "flamethrower");
+      w.zombies.holdTicks[g] = 0;
+      w.zombies.hp[s] = balance.zombies.types.stalker!.hp;
+      w.zombies.hp[g] = F.hp;
+      const v = createBotView();
+      const input = { ...NEUTRAL_INPUT };
+      let gun = 0;
+      let t = 0;
+      for (; t < 60 * TICKS_S && w.zombies.aliveCount > 0; t++) {
+        botViewFromWorld(w, "p0", v);
+        botInput(v, botConfigOf(balance), ++seq, input);
+        setInput(w, "p0", { ...input });
+        step(w, TICK_DT_S);
+        if (p.loadout.active === 1) gun++;
+      }
+      expect(gun).toBeGreaterThan(0);
+      expect(w.zombies.aliveCount, `after ${t} ticks`).toBe(0);
     });
   });
 
