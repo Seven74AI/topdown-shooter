@@ -71,7 +71,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 ### Changed against the plan (confirmed by the main session, 2026-12-25)
 
-- **The hold is timed by what the player has seen, not by a coming input number.** Every input already says which horde tick its phone had drawn (`viewTick`, Story 2.12). The arms snatch at tick T; the first input that has seen T decides whether the player is caught, 0.2 s later whether they are held, and the end works the same way. With `holdFromSeq` a player who got out on their own screen could still be held. The phone's view never passes its newest state, and the server waits at most 1.5 s (`lateS`) for a quiet phone. The fields are `grabTick`, `grabEndTick`, `grabDx/Dy`, `grabSafeTicks` and a few more instead of `holdTicks`, `holdDir`, `holdSafeTicks`.
+- **The hold is timed by what the player has seen, not by a coming input number.** Every input already says which horde tick its phone had drawn (`viewTick`, Story 2.12). The arms snatch at tick T; the first input that has seen T decides whether the player is caught, 0.2 s later whether they are held, and the end works the same way. With `holdFromSeq` a player who got out on their own screen could still be held. The phone's view never passes its newest state, and the server waits at most 1.5 s (`lateS`) for a quiet phone (since the review much less for one whose view stands still, see M1). The fields are `grabTick`, `grabEndTick`, `grabDx/Dy`, `grabSafeTick` and a few more instead of `holdTicks`, `holdDir`, `holdSafeTicks`.
 - **Four hold pictures instead of the page's six** (main session's choice 27, with the walk below)**:** the squeeze is the same going in and coming out.
 - **The walk is drawn at 57 px/m,** softer than the other zombies: his long arms need a wide picture and a sheet has a size limit.
 - **(Main session's choice 26, with the swap tap below) A miss is not offered to a second player,** and a wall between the two is a miss. Its facing is fixed during the warning.
@@ -118,8 +118,12 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 | 150 ms each way, 1 % loss | 0 | 0 / 0 m | 0 |
 | the same, leaving in the last 120 ms | 0 | 0 / 0 m | 0 |
 | the same, jitter 30 | 0 | 0.225 / 0 m | 1, and 10 away from holds |
+| 50 to 250 ms each way, getting slower during the warning (review) | 0 | 0 / 0 m | 0 |
+| the same, 1 % loss (review) | 0 | 0 / 0.225 m | 11, and 267 away from holds |
 | jitter 15, 127 real drops in a hold | 0 | 0 / 0 m | 0 |
 | jitter 15, 5 % loss, 127 kills in a hold | 0 | 0 / 0 m | 0 |
+
+All rows were run again after the review's fixes: the others are unchanged. The growing line with loss gives the same row, number for number, with M1's limit taken out, so its corrections are the line's own.
 
 The same jittery line without any Grabber makes 9 such corrections in the same time (11 with), so they are the line's own. Out of reach as drawn and still held: 0 or 1 in 200. Both sides end within 0.001 mm. Holds lasted 4.93 to 5.15 s on the player's screen. The harness does not show that holding the view back at the newest state is needed; `NetSimHost.grab.test.ts` only checks that it happens.
 
@@ -152,6 +156,14 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320, and one online room with a late joiner and a real drop and return: `docs/art/15-7-grabber/`. A friend sees the hold about 0.3 s after the held player does.
 - `gate:fast` green (7,098 tests, 62 skipped, build and cheat scan). The whole slow suite once: 1,066 of 1,069; the three failures are the fuzz and the two seeds above, green since (their files run again: 63 of 63), not the whole slow suite a second time.
 - **Not checked:** a real phone or GPU; the sounds by ear; the held mark on a running game online; in a browser: low effects, an app switch, a drop in the build phase, endless, the other cities. The wire bots (`tools/bots`) don't know the Grabber's rules. The drop in the browser happened near a hold, not surely inside one; the room test and the harness cover that.
+
+### After the review
+
+- `gate:fast` green (7,312 tests, 62 skipped, build and cheat scan). Slow suite once: 1,090 of 1,090.
+- 42 fixes and guards were taken out one at a time: each time a test failed.
+- `carCorner` digest 481590980 → 1183062659, only `viewSlackS` and `viewDrift` in the balance version (without the two in it the old one comes back).
+- The three FX atlases that name `charactersAtlas.ts` as a source got new stamps; their pictures came out the same.
+- Traffic, memory, FPS and bots were not measured again, and no browser was opened for these fixes: the screen's part is held by unit tests only.
 
 ### File List
 
@@ -196,6 +208,7 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `apps/client/src/render/fx/atlas/fire.json`
 - `apps/client/src/render/fx/atlas/matter.json`
 - `apps/client/src/render/fx/atlas/molotov.json`
+- `apps/client/src/render/grabberPoses.test.ts` (new)
 - `apps/client/src/render/grabberView.test.ts` (new)
 - `apps/client/src/render/newZombiePlan.ts`
 - `apps/client/src/render/newZombiePoses.ts`
@@ -217,13 +230,17 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `apps/server/src/rooms/RunRoom.adminCheats.test.ts`
 - `apps/server/src/rooms/RunRoom.grabber.test.ts` (new)
 - `apps/server/src/rooms/schema/RunState.ts`
+- `apps/server/src/rooms/schema/syncState.test.ts`
 - `apps/server/src/rooms/schema/syncState.ts`
 - `apps/server/src/run/grabberBandwidth.test.ts` (new)
+- `apps/server/src/run/grabberCheat.test.ts` (new)
 - `docs/art/15-7-grabber/game/shoot-held-mark.mjs` (new)
 - `docs/art/15-7-grabber/game/shoot-online.mjs` (new)
 - `docs/art/15-7-grabber/game/shoot-solo.mjs` (new)
 - `docs/audio/audio-spec.md`
 - `docs/native/protocol-log.md`
+- `packages/shared/src/boss/behemoth.ts`
+- `packages/shared/src/boss/charge.ts`
 - `packages/shared/src/bots/botPolicy.ts`
 - `packages/shared/src/buildings/smartTurret.ts`
 - `packages/shared/src/combat/aimAssist.ts`
@@ -237,9 +254,11 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `packages/shared/src/config/balanceSchema.ts`
 - `packages/shared/src/core/systems.ts`
 - `packages/shared/src/core/worldSnapshot.ts`
+- `packages/shared/src/decay/decaySystem.ts`
 - `packages/shared/src/index.ts`
 - `packages/shared/src/net/messages.ts`
 - `packages/shared/src/net/stateView.ts`
+- `packages/shared/src/objectives/objective.ts`
 - `packages/shared/src/objectives/objectiveRunSim.test.ts`
 - `packages/shared/src/player/downed.ts`
 - `packages/shared/src/player/grab.ts` (new)
@@ -267,6 +286,7 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `packages/shared/src/zombies/grabberRunSim.test.ts` (new)
 - `packages/shared/src/zombies/screamer.test.ts`
 - `packages/shared/src/zombies/screamer.ts`
+- `packages/shared/src/zombies/grabberReview.test.ts` (new)
 - `packages/shared/src/zombies/zombieAi.ts`
 - `packages/shared/src/zombies/zombiePool.ts`
 - `packages/shared/src/zombies/zombieTypes.ts`
@@ -281,7 +301,26 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `docs/art/15-7-grabber/README.md` (new)
 - `docs/art/15-7-grabber/readability/`, `held-mark/` (53 stills, new)
 
+## Senior Developer Review (AI)
+
+Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and rules no test held. 526 held cases without a violation. Fixed on the merged head.
+
+- [x] **M1, a view that stands still bought time.** The server believed any view up to `lateS` old. Now it compares the view with the number of the input: a phone makes one input per tick of its own time, so the two run together however slow the line is, and an input's number can't be forged (only the next one is accepted). `grabLead` follows that lead until the snatch; from then until the arms are shut a view more than `viewSlackS` (0.15 s) behind it isn't believed. `viewDrift` lets the lead shrink by a quarter tick an input, for a line that gets slower. The review asked for "the delay from before plus a margin"; by delay an honest phone on a bad line needs up to 0.25 s of margin, by input number at most 0.12 s, so this is the tighter one. **What is left to a cheater:** 0.15 s from a view that stops at the snatch, 0.35 s at most from one that stops at the warning; it was 1.5 s. In a hold only `lateS` counts: a late view there costs only the player who sends it. `grabberCheat.test.ts` (through `RunController`, 40 seeds a case).
+- [x] **M2, behind a full ring of Walkers it never warns.** Stays (main session's choice 28): whoever is ringed by six is in trouble enough. Pinned in `grabberReview.test.ts`.
+- [x] **L1, the Behemoth moved a held player.** A charge that hits ends the hold (3 s safe, as after any). Its walk and an objective's prop leave a held player where they are. **One more than asked:** whoever is still inside such a prop when it turns solid has to be put out of it, and that ends the hold too; before, they were moved up to 1.6 m with the hold going on.
+- [x] **L2, the ring round a safe player.** `grab` says until which tick they are safe.
+- [x] **L3, no ring while the pictures bake.** The ring only needs the zombie to be drawn.
+- [x] **L4, `castShown` leaked between runs.** Reset with the rest. Very likely also why Ben saw the walk picture after his reconnect: his pictures were not put first a second time. Not repeated in a browser.
+- [x] **L5, L6, L10, the hold's time on the screen.** One test for all (`holdShown`): the clock, the arms, the sound and the held mark show only from the snatch to the end by this screen's tick, and never before the first view. L10: a later hold can reach the view (a phone that has just joined has nothing older), so it is not proven impossible; it is not drawn before its time.
+- [x] **L7, a turret aimed ahead of its step.** Its last place is its place. No jump in the picture at three frames a tick; the encoder sends where a busy Grabber looks, not where it moved.
+- [x] **L8, two held players count as each other's friend.** Stays (main session's choice 29), pinned.
+- [x] **L9, `setDepth` every frame of a hold.** Only on a change.
+- [x] **Rules without a test:** all those listed now have one: `grabberReview.test.ts`, `grabberPoses.test.ts`, `grabberView.test.ts`, and lines in six other files. One was not needed: `knockTicks = 0` stood twice, the one in `grab.ts` is gone.
+- [x] **The 0.47 m arm gap** was real and needs no slow line: a phone glides the Grabber behind the player over a tick, while its state already says HOLD, and the "something keeps it back" rule then drew it where it still was. That rule now waits 0.15 s.
+- **The grenade launcher's 0 damage from 4 m** is the weapon, not the Grabber: a shell flies as far as the stick is pushed (12 m at full), so it went over. Pushed a third of the way it does 40, to a holder and to a Walker alike; at full 0 to both.
+
 ## Change Log
 
 - 2026-12-25: built (rules, prediction, wire, bots, art, view, sounds, tests, stills); ready for review.
 - 2026-12-25: merged with master (15.4 to 15.6): numbers, digest, seeds and lists as above; crossing tests.
+- 2026-12-25: addressed the code review: 2 medium, 10 low, the missing tests and the two loose ends (M2 and L8 stay as they are).
