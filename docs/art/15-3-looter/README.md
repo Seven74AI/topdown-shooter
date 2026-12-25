@@ -13,9 +13,9 @@ Stills from the real game, phone 844 x 390 (`-phone`) and small 568 x 320 (`-sma
 | 365-dies-empty, 365-dies-full (and `-c`, look LO-C) | Killed with an empty bag (slack bag, no notes, no amount) and with $25 in it |
 | 363-empty-bag-runs-beside-page | The page's running pictures (top) and sneaking ones; below, the game: with an empty bag it runs in the sneaking ones |
 | 366 | Look LO-C (briefcase) |
-| 367, 368 | Stage 5; its blackout |
+| 367, 368 | Stage 5; its blackout (the eyes are on its head, not on the bag) |
 | 369-online | One room: first and second player; `late` = who joins while it runs (the other zombies' pictures are still the plain first ones) |
 
-In 367 and 368 a "+$25" lies next to the "−$25": the script kills the last scene's Looter to set up the next one.
+In 367 a "+$25" lies next to the "−$25": the script kills the last scene's Looter to set up the next one.
 
 Again: `game/shoot-solo.mjs`, `game/shoot-online.mjs`. Texture memory: `docs/art/15-2-sleeper/game/measure.mjs`.
