@@ -598,8 +598,11 @@ function sweepPlayer(world: World, p: PlayerState): void {
     y0 = s.y;
     x1 = p.prevX;
     y1 = p.prevY;
-    s.x = p.prevX;
-    s.y = p.prevY;
+    // A view that stands still tests nothing yet: the way walked meanwhile is tested once it moves (or is moved on).
+    if (to > from) {
+      s.x = p.prevX;
+      s.y = p.prevY;
+    }
   } else if (p.weaponsPaused && known) {
     // Nothing new from the phone: only time runs, and they stand where they are.
     to = Math.max(from, oldest);
