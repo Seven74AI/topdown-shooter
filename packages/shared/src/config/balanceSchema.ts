@@ -386,7 +386,7 @@ export type TieStats = z.infer<typeof tieSchema>;
 
 /**
  * Story 15.8 (designer 2026-12-24): the dog of an owner's pair (its `tie` is the Chained's). Bullets meet a body `lengthM` long. When its
- * owner dies it turns to a player in `turnS`, hops `hopM` back in `hopS` and howls until it runs (`tie.rearS`).
+ * owner dies it turns to a player in `turnS` and howls where it stands until it runs (`tie.rearS`).
  */
 export const dogSchema = z
   .object({
@@ -394,11 +394,9 @@ export const dogSchema = z
     /** Going this far turns it by up to a radian. */
     turnM: z.number().positive().max(2),
     turnS: z.number().positive().max(2),
-    hopS: z.number().positive().max(2),
-    hopM: z.number().min(0).max(1),
   })
   .strict()
-  .refine((d) => [d.turnS, d.hopS].every(wholeTicks), "dog times must be whole numbers of ticks");
+  .refine((d) => wholeTicks(d.turnS), "dog turnS must be a whole number of ticks");
 export type DogStats = z.infer<typeof dogSchema>;
 
 /**

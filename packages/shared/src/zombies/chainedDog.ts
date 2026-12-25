@@ -3,7 +3,6 @@ import { TICK_DT_S } from "../config/constants";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import { segmentCircleT } from "../math/sweep";
-import { moveZombieSwept } from "../combat/damage";
 import { lyingHitT } from "./sleeper";
 import { zombieTypeOf } from "./zombiePool";
 import { ZOMBIE_STATE, zombieTypeIndex } from "./zombieTypes";
@@ -14,8 +13,8 @@ import { ZOMBIE_STATE, zombieTypeIndex } from "./zombieTypes";
  *
  * - **Long body:** a bullet meets 15.2's capsule, `lengthM` from nose to rump, along the way the dog points (`pool.facing`, kept
  *   here, sent exactly to the phones, rewound with its place). Everything else goes by its circle, as for every zombie.
- * - **The howl:** its owner dies → it turns to the nearest standing player (`turnS`), then hops `hopM` straight back (`hopS`), and
- *   howls until it runs. A wall behind it stops the hop; in a bear trap it stays where it is.
+ * - **The howl:** its owner dies → it turns to the nearest standing player (`turnS`), braces where it stands and howls until it
+ *   runs (no hop back: designer 2026-12-25, choice 34B).
  *
  * No randomness, no allocation.
  */
@@ -68,13 +67,8 @@ export function howl(world: World, id: number, t: number, px: number, py: number
   if (!s) return;
   const z = world.zombies;
   const turn = ticksFor(s.turnS);
+  if (t >= turn) return;
   const f = z.facing[id] as number;
-  if (t < turn) {
-    const by = Math.atan2(py - (z.y[id] as number), px - (z.x[id] as number)) - f;
-    z.facing[id] = f + Math.atan2(Math.sin(by), Math.cos(by)) / (turn - t);
-    return;
-  }
-  const hop = ticksFor(s.hopS);
-  if (t >= turn + hop || (z.holdTicks[id] as number) > 0) return;
-  moveZombieSwept(world, id, -Math.cos(f), -Math.sin(f), s.hopM / hop);
+  const by = Math.atan2(py - (z.y[id] as number), px - (z.x[id] as number)) - f;
+  z.facing[id] = f + Math.atan2(Math.sin(by), Math.cos(by)) / (turn - t);
 }

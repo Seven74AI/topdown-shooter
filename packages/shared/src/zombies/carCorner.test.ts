@@ -321,4 +321,4 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * re-pinned (was 1473131908) only for `tie.fileNearM` in that version (checked: with the version before 1473131908 comes back).
  * Its part B: re-pinned (was 314969581) only for the dog's numbers in that version and a 16th place (checked: without them 314969581 comes back).
  */
-const GOLDEN_DIGEST = 396401472;
+const GOLDEN_DIGEST = 2187501549;

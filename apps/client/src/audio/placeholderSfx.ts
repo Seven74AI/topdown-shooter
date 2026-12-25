@@ -176,7 +176,7 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "zombie_grabber_warn", "zombie_grabber_snatch",
   // Story 15.8: the line that lifts and straightens, the bend and the knock, the arms thrown wide
   "zombie_chained_tight", "zombie_chained_hit", "zombie_chained_berserk",
-  // its other half: the dog that braces and hops back, the dog that walks
+  // its other half: the dog that braces and howls, the dog that walks
   "zombie_dog_berserk", "zombie_dog_growl",
 ]);
 

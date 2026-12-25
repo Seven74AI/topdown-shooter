@@ -26,7 +26,6 @@ const D = balance.zombies.types.chained_dog!;
 const T = balance.zombies.types.chained!.tie!;
 const REAR = ticksFor(T.rearS);
 const TURN = ticksFor(D.dog!.turnS);
-const HOP = ticksFor(D.dog!.hopS);
 const CHAINED = zombieTypeIndex("chained");
 const noop = (): void => {};
 
@@ -64,7 +63,7 @@ const turnBetween = (a: number, b: number): number => Math.abs(Math.atan2(Math.s
 
 describe("Story 15.8: the owner and the dog are a pair", () => {
   it("has the agreed numbers", () => {
-    expect([D.hp, D.speedMps, D.damage, D.radiusM, D.dog!.lengthM, D.dog!.hopM, T.leashPct]).toEqual([40, 1.8, 10, 0.35, 0.9, 0.3, 50]);
+    expect([D.hp, D.speedMps, D.damage, D.radiusM, D.dog!.lengthM, T.leashPct]).toEqual([40, 1.8, 10, 0.35, 0.9, 50]);
   });
   it("tied by a leash (two people: by a rope), and the line sweeps for both", () => {
     for (const [second, kind] of [["chained_dog", PAIR_KIND.LEASH], ["chained", PAIR_KIND.ROPE]] as const) {
@@ -223,27 +222,21 @@ describe("Story 15.8: the howl", () => {
     }
     return out;
   };
-  it("it turns to the player in 0.15 s, hops 0.3 m straight back in 0.2 s, stands there until it runs, and always faces them; a person stands still", () => {
-    const { x, y, f } = howls();
-    expect(x.slice(0, TURN + 1)).toEqual(Array(TURN + 1).fill(18));
-    expect(f[TURN]!).toBeCloseTo(0, 5);
-    expect(x[TURN + HOP]!).toBeCloseTo(18 - D.dog!.hopM, 4);
-    for (let k = TURN + HOP; k < REAR; k++) expect(x[k]).toBe(x[TURN + HOP]);
-    for (let k = TURN; k < REAR; k++) expect(f[k]!).toBeCloseTo(0, 5); // going back doesn't turn it round
-    expect(Math.max(...y.map((q) => Math.abs(q - 24)))).toBeLessThan(1e-4);
+  it("it turns to the player in 0.15 s and stands where it is until it runs, facing them, also in a bear trap; a person stands still too", () => {
+    for (const held of [0, 200]) {
+      const { x, y, f } = howls((s) => void (s.w.zombies.holdTicks[s.dog] = held));
+      expect(new Set(x.slice(0, REAR))).toEqual(new Set([18]));
+      expect(new Set(y.slice(0, REAR))).toEqual(new Set([24]));
+      expect(f[TURN - 1]!).toBeLessThan(-0.1); // (it takes the whole time)
+      for (let k = TURN; k < REAR; k++) expect(f[k]!).toBeCloseTo(0, 5);
+    }
     const person = howls(noop, "chained");
     expect(new Set(person.x.slice(0, REAR))).toEqual(new Set([18]));
   });
-  it("a wall behind it: it stays in front of it; in a bear trap it doesn't hop, but turns", () => {
-    const wall = howls((s) => expect(addBuildingAt(s.w, { id: 1, type: "wood_barricade", ownerId: "p0", gx: 34, gy: 46, rot: 1, hp: 100 })).not.toBeNull());
-    expect(Math.min(...wall.x)).toBeGreaterThan(18 - D.dog!.hopM + 0.05);
-    const trap = howls((s) => void (s.w.zombies.holdTicks[s.dog] = 200));
-    expect(new Set(trap.x)).toEqual(new Set([18]));
-    expect(trap.f[TURN]!).toBeCloseTo(0, 5);
-  });
-  it("nobody standing: it neither turns nor hops", () => {
+  it("nobody standing: it doesn't turn", () => {
     const none = howls((s) => void (s.p.status = "downed"));
     expect(new Set(none.x.slice(0, REAR))).toEqual(new Set([18]));
+    expect(new Set(none.f.slice(1, REAR)).size).toBe(1);
   });
 });
 

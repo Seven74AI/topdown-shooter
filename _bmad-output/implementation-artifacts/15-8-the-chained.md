@@ -49,7 +49,7 @@ One pair at a time, so the nested `cast` record holds `pairA`, `pairB` (slot + 1
 
 RP-A, RP-B, RP-C and DG-A, DG-B, DG-C: bodies from the bake, the line drawn live from `rope-kit.ts` (one mesh per pair, no texture per frame): loose on the road, lifting with its shadow when tight, bending at the hit, dragging behind the berserk one. The tight line must be readable at game size: check at 568 × 320 and in a blackout; the page says a tight and a low rope look close.
 
-- **Dog (part B):** its body is long; the 0.35 m circle leaves nose and tail out. Bullets test 15.2's capsule, 0.9 m long. From above a howl is small: it also hops back 0.3 m before it runs (needs a still and a yes) and CH4-A tells it.
+- **Dog (part B):** its body is long; the 0.35 m circle leaves nose and tail out. Bullets test 15.2's capsule, 0.9 m long. From above a howl is small: CH4-A tells it. (It was to hop back 0.3 m too; the designer took the hop out, 2026-12-25, choice 34B.)
 - CH1-F when the line goes tight near a player, CH2-D at the hit, CH3-B a person goes berserk, CH4-A the dog, CH5-A the dog growls while walking.
 
 ## Extra tests
@@ -62,7 +62,7 @@ RP-A, RP-B, RP-C and DG-A, DG-B, DG-C: bodies from the bake, the line drawn live
 
 ## Open for the designer
 
-Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to show as a still first: the dog's hop back (part B).
+Nothing before the build. All first values approved 2026-12-24 ("Ok"). The dog's hop back was shown as a still and refused (34B: no hop).
 
 ## Dev Agent Record
 
