@@ -4,7 +4,7 @@ baseline_commit: df459d2
 
 # Story 15.5: Firefighter
 
-Status: in-progress
+Status: review
 
 **Gate: 15.3 Looter is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). May be built beside 15.4.
 
@@ -17,7 +17,7 @@ As a player, I want a zombie fire doesn't solve, so that a fire-only team has to
 1. 70 HP, 1.1 m/s, hits for 15 every 1.5 s, at most 2 alive.
 2. No fire hurts it: flamethrower, gas torch, molotov, burning, car fires. Bullets, blades, traps and blasts do.
 3. **Within 3 m of it fire goes out:**
-   - a flamethrower or gas torch jet stops at the edge of the circle: nobody inside takes flame damage or catches fire;
+   - a flamethrower or gas torch jet stops at the edge of the circle, for everybody: nobody inside or behind it takes flame damage or catches fire, the Behemoth and teammates included (designer, choice 18; see "Changed against the plan");
    - burning zombies inside go out;
    - a molotov fire that reaches into the circle goes out for good in 0.5 s.
 4. **Burning cars go out too, for good** (designer 2026-12-24: "No, shouldn't burn to."): when a car fire's edge is within 3 m of it, the fire dies in 0.5 s and never comes back in that run. The street there is darker in a blackout, and the way through is free for everyone.
@@ -28,8 +28,8 @@ So every fire in the game gives way to it, as `epics.md` says.
 ## Rules in detail
 
 - One helper, `inColdAir(world, x, y)` in `zombies/firefighter.ts`: false at once when none lives (a counter kept at spawn and death, no scan per tick). Zombies only: a body is inside when its centre is.
-- `combat/flame.ts › flameTick`: a zombie inside is skipped (no pulse, no ignite) and its clock doesn't run. The Behemoth and teammates in the cone: unchanged.
-- The jet's drawn length: cut at the circle, computed by the phone from the zombies it draws; no wire. What counts is the rule above, with the rewound position for the shooter like every shot.
+- `combat/flame.ts › flameTick`: a zombie inside, or one whose straight line from the flamer crosses the circle, is skipped (no pulse, no ignite) and its clock doesn't run. Teammates: the same. The Behemoth is hurt only when drawn flame reaches its body. Its other fire damage (molotov, car fires) stays. *(Was: "The Behemoth and teammates in the cone: unchanged". Corrected: the picture stopped the jet at the circle while the damage went on behind it.)*
+- The jet's drawn length: cut at the circle on the same straight line from the flamer, computed by the phone from the zombies it draws; no wire. What counts is the rule above, with the rewound position for the shooter like every shot.
 - `updateIgnites`: inside → `igniteTicks` = 0. The burning bit leaves the wire by itself.
 - `decay/fire.ts › updateFires`: zombies inside take nothing from car fires or molotovs (the 0.5 s while they die).
 - **Car fires:** use what is there. `world.decay.firesOut` is the mask of fires that are out: synced (`decayFiresOut`), saved, and read by the decay system at later stages. Set the fire's bit through `applyDecayStage(world, stage, variants, firesOut | bit)`, once per fire, never by editing `decay.fires`. Lights, zombie ways, damage, late joiners and resumed runs then follow by themselves; test each.
@@ -44,7 +44,7 @@ So every fire in the game gives way to it, as `epics.md` says.
 | Smart turret, aim assist | normal |
 | Bots with a flame weapon | swap to their other weapon within 6 m of it; with no other weapon they keep away and a teammate shoots |
 
-Fire-only players are never stuck: the starting pistol, blades and grenades work. Check that no loadout can be flame weapons only; if one can, tell the designer.
+Fire-only players are never stuck: the starting pistol, blades and grenades work. Check that no loadout can be flame weapons only; if one can, tell the designer. *(One could: Gas torch bought over the Pistol, then a Flamethrower. Designer, choice 16: a second flame weapon replaces the first.)*
 
 ## Art and sound
 
@@ -64,14 +64,221 @@ Nothing. Approved 2026-12-24 ("Ok"): the first
 
 ## Tasks / Subtasks
 
-- [ ] 1. The type: stats, schema, cast, alive list, `inColdAir`
-- [ ] 2. Fire gives way: jets, burning zombies, molotovs, car fires; bots; each rule with a Walker control
-- [ ] 3. Wire: `fire.doused`, `molotov.doused`, live molotov zones for who joins or comes back
-- [ ] 4. The city: flames off at once, ground at the next build phase if it stutters
-- [ ] 5. Art: looks, poses, cold mist, cut jets, card, feedback page
-- [ ] 6. Sounds
-- [ ] 7. Room tests, whole runs, bot runs, measurements, stills
+- [x] 1. The type: stats, schema, cast, alive list, `inColdAir`
+- [x] 2. Fire gives way: jets, burning zombies, molotovs, car fires; bots; each rule with a Walker control
+- [x] 3. Wire: `fire.doused`, `molotov.doused`, live molotov zones for who joins or comes back
+- [x] 4. The city: flames off at once, ground at the next build phase if it stutters
+- [x] 5. Art: looks, poses, cold mist, cut jets, card, feedback page
+- [x] 6. Sounds
+- [x] 7. Room tests, whole runs, bot runs, measurements, stills
 
 ## Dev Agent Record
 
-(in progress)
+### Notes
+
+- **Rules:** `zombies/firefighter.ts` is the one place that knows the cold air: `inColdAir` (a point), `coldOnWay` (a straight line), `douseFires` (car fires and molotovs). A counter of living Firefighters makes it free when there is none. Numbers in `zombies.json › firefighter.cold`.
+- **Jets:** for zombies and teammates the straight line from the flamer decides. The Behemoth is wide, so 65 rays over the part of the cone where flames are drawn look for one that reaches its body before the cold air. A flamer who stands inside the circle burns nobody.
+- **Wire:** events 170 `fire.doused`, 171 `molotov.doused`, 172 `molotov.burning` (the living molotov fires, to one phone when it joins or comes back). Protocol 11 → 12 (row in `protocol-log.md`). The save format stays 7: `firesOut` was saved already.
+- **A car fire that goes out in a wave** no longer rebuilds the map: only its flames, light and way cost go. The city picture is not drawn again in the wave; where the ground shows the fire's light (flood, or the drawn fallback) that waits for the next build phase.
+- **Sounds:** both credits checked at freesound (CC0). Gain as the Looter's; peaks within 2 dB of the scream's.
+
+### Changed against the plan
+
+- **An approved line changed: "The Behemoth and teammates in the cone: unchanged".** Now the jet stops for everybody (designer, choice 18). Reason: the picture stops the jet at the circle, and the boss behind it went on losing health with no flame on it. Now drawn flame on its body means damage, and none means none; the edge is tested. In still 383 it loses 0. Only the jet changed: molotovs and car fires still hurt it.
+- **Zombies behind the circle** don't burn either, for the same reason (choice 17).
+- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (choice 16, own commit `cd823e6`). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire. Now no loadout can be flame weapons only. One exception: a saved run from before that already holds two.
+- **The mist** rolls out when fire first comes near him and stays until he falls. It is thinner while it rolls out, so it is never pick-up white. Who joins later sees it roll out again.
+- **The new-zombie card can't cover the boss bar in a real run:** new types arrive only in waves 4 to 9, never in endless; the Behemoth comes in wave 10 and every fifth after. `cast.test.ts` checks 300 seeds over 60 waves. Only the dev switch or an admin can bring both together.
+
+### Found in the browser, not by a unit test
+
+- **The Behemoth lost health with no flame on it** even with the straight-line rule: the damage cone is wider than the drawn jet. Hence `JET_FLAME_SHARE`, held to the drawing by a test.
+- **Eyes in a blackout** sat behind the helmet. They are at its front edge now, for all three looks (still 388).
+
+### Tests changed, and why
+
+- `carCorner` digest: only the balance version string and one more place in the per-type counts (checked: with the old string and count the old digest comes back).
+- `waveDirector` "F4": a cast has four places, so the new type gets a run of its own.
+- `downtown.fuzz`: it draws from all zombie types, so an eleventh changes the layouts. The one Looter shut in by barricades is now in seed 4134 instead of 4122 (checked: drawing from the old ten types gives 4122 again; looked at: the alley at x 8 to 11, two barricades across its mouth).
+- `supplyDrop`: `crateOutcome` takes the balance too. `heavyMelee`: the rewound view holds the Firefighters' ids.
+- `balance`, `cast`, `migrations`, `screamer`, `slow`, `waveDirector` and the look lists: one more type. `zombieAnimArt.raster`: 298 → 364 pictures.
+- Every new guard was taken out once and its test failed. One guard in `mirrorDecay.ts` had no effect and was removed.
+
+### Measured
+
+| | Before (`6354d5c`) | After |
+| --- | --- | --- |
+| Characters, cast Looter, Riot, Sleeper: textures / kept copies | 48.6 / 25.8 MB | 48.6 / 25.8 MB |
+| Cast Looter, Firefighter, Sleeper | | 55.2 / 30.8 MB |
+| `?stress=150`, two rounds in turn | 44.3, 42.6 FPS | 43.4, 42.4 FPS |
+
+FPS in this container without a GPU; frame work 2.0 to 2.1 ms (median) on both.
+
+**A car fire going out in a wave, 4× CPU slowdown, 28 zombies** (`game/hitch.mjs`, frame work in ms, median / longest):
+
+| Fire | Before | The 1.2 s it goes out | After |
+| --- | --- | --- | --- |
+| First | 17.0 / 36.4 | 18.9 / 35.1 | 18.9 / 30.8 |
+| Second | 12.6 / 19.4 | 13.7 / 21.6 | 13.2 / 28.5 |
+
+No stutter: its longest frame is no longer than the ones around it.
+
+Bots, seeds 1 to 8 as in 15.3, not retuned (he changes the cast a seed draws, so these are not the same runs):
+
+| Bots | Waves cleared | Downs per run | Lost per run | Cleared wave 10 |
+| --- | --- | --- | --- | --- |
+| 1 | 6.1 → 6.1 | 1.0 → 1.0 | 0.0 → 0.0 | 0 → 0 |
+| 2 | 8.3 → 7.5 | 5.4 → 4.4 | 0.3 → 0.1 | 2 → 2 |
+| 4 | 8.4 → 7.9 | 7.6 → 7.3 | 0.6 → 0.6 | 1 → 0 |
+
+Eight runs are few, so seeds 9 to 24 as well:
+
+| Bots | Waves cleared | Downs per run | Lost per run |
+| --- | --- | --- | --- |
+| 2 | 7.6 → 7.8 | 3.8 → 4.2 | 0.0 → 0.0 |
+| 4 | 9.1 → 9.0 | 7.0 → 6.5 | 0.4 → 0.3 |
+
+Over all 24 seeds the waves cleared are 7.8 → 7.7 (2 bots) and 8.9 → 8.6 (4 bots): no clear change. Fewer runs with 4 bots clear wave 10: 3 of 24 → 0 of 24, too few to call.
+
+Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires out for good; 2 bots with Flamethrower and Pistol change weapons and every wave ends, also with a Behemoth in waves 3 and 6.
+
+### Checks
+
+- Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-5-firefighter/`, low effects, blackout, the shop. Online: two phones and a third that joined later (car fire out on both, jet cut and mist on both, the same fires for who joined later). The online run was made before the jet stopped for the Behemoth and teammates; that part has room-free tests with lag only.
+- **Not checked:** a real phone or GPU; the sounds by ear; in a browser: a drop and return (room test only), a teammate's flame beside him, an app switch, endless, the other cities.
+- The wire bots of `tools/bots/botClient.ts` don't keep away from Firefighters or change weapons for them; the run bots do.
+- `RunRoom.ping.test.ts` "P4" failed once: a race in that test, with a sure repro in `deferred-work.md`.
+
+### File List
+
+- `_bmad-output/implementation-artifacts/15-5-firefighter.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `apps/client/src/audio/animationSoundHooks.test.ts`
+- `apps/client/src/audio/animationSoundHooks.ts`
+- `apps/client/src/audio/clips/clips.json`
+- `apps/client/src/audio/clips/z_fire_doused.mp3` (new)
+- `apps/client/src/audio/clips/z_firefighter_breath.mp3` (new)
+- `apps/client/src/audio/placeholderSfx.ts`
+- `apps/client/src/audio/recordedSfx.test.ts`
+- `apps/client/src/audio/recordedSfx.ts`
+- `apps/client/src/feedback/catalog.ts`
+- `apps/client/src/net/mirrorDecay.test.ts` (new)
+- `apps/client/src/net/mirrorDecay.ts`
+- `apps/client/src/net/mirrorZombies.ts`
+- `apps/client/src/render/FirefighterView.ts` (new)
+- `apps/client/src/render/FlameView.ts`
+- `apps/client/src/render/MolotovView.ts`
+- `apps/client/src/render/ZombieView.ts`
+- `apps/client/src/render/charAnim.ts`
+- `apps/client/src/render/city/CityView.ts`
+- `apps/client/src/render/city/FireView.ts`
+- `apps/client/src/render/city/charSheetSize.test.ts`
+- `apps/client/src/render/city/charactersAtlas.ts`
+- `apps/client/src/render/city/charactersFrames.ts`
+- `apps/client/src/render/city/firefighterArt.raster.test.ts` (new)
+- `apps/client/src/render/city/firefighterArt.ts` (new)
+- `apps/client/src/render/city/linemanKit.ts` (new)
+- `apps/client/src/render/city/newZombieFrames.ts`
+- `apps/client/src/render/city/spriteArt.ts`
+- `apps/client/src/render/city/spriteAtlas.ts`
+- `apps/client/src/render/city/stageFilter.test.ts`
+- `apps/client/src/render/city/stageFilter.ts`
+- `apps/client/src/render/city/streetProps.json`
+- `apps/client/src/render/city/zombieAnimArt.raster.test.ts`
+- `apps/client/src/render/city/zombieAnimArt.ts`
+- `apps/client/src/render/city/zombieAnimFrames.ts`
+- `apps/client/src/render/coldAir.ts` (new)
+- `apps/client/src/render/darkness/EyesView.ts`
+- `apps/client/src/render/darkness/darknessPlan.test.ts`
+- `apps/client/src/render/darkness/darknessPlan.ts`
+- `apps/client/src/render/darkness/darknessView.test.ts`
+- `apps/client/src/render/eventMarkers.ts`
+- `apps/client/src/render/fireViews.test.ts`
+- `apps/client/src/render/firefighterPlan.ts` (new)
+- `apps/client/src/render/firefighterView.test.ts` (new)
+- `apps/client/src/render/flameJet.test.ts`
+- `apps/client/src/render/flameJet.ts`
+- `apps/client/src/render/fx/atlas/fire.json`
+- `apps/client/src/render/fx/atlas/matter.json`
+- `apps/client/src/render/fx/atlas/molotov.json`
+- `apps/client/src/render/groanCue.ts`
+- `apps/client/src/render/molotovConeLook.ts`
+- `apps/client/src/render/molotovFx.test.ts`
+- `apps/client/src/render/molotovFx.ts`
+- `apps/client/src/render/newZombiePlan.ts`
+- `apps/client/src/render/newZombiePoses.ts`
+- `apps/client/src/render/statusModel.ts`
+- `apps/client/src/render/zombieAnimPlan.ts`
+- `apps/client/src/render/zombieDeath.test.ts`
+- `apps/client/src/render/zombieGore.test.ts`
+- `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/scenes/NewZombieCard.ts`
+- `apps/client/src/scenes/castCue.ts`
+- `apps/client/src/sim/NetSimHost.fire.test.ts`
+- `apps/client/src/sim/NetSimHost.ts`
+- `apps/client/src/ui/ShopScreen.tsx`
+- `apps/client/src/ui/shopStore.test.ts`
+- `apps/client/src/ui/shopStore.ts`
+- `apps/server/src/net/eventInterest.test.ts`
+- `apps/server/src/net/eventInterest.ts`
+- `apps/server/src/rooms/RunRoom.firefighter.test.ts` (new)
+- `apps/server/src/rooms/RunRoom.ts`
+- `docs/art/15-5-firefighter/README.md` (new)
+- `docs/art/15-5-firefighter/game/hitch.mjs` (new)
+- `docs/art/15-5-firefighter/game/shoot-online.mjs` (new)
+- `docs/art/15-5-firefighter/game/shoot-shop.mjs` (new)
+- `docs/art/15-5-firefighter/game/shoot-solo.mjs` (new)
+- `docs/audio/audio-spec.md`
+- `docs/ideas/new-zombies/bestiary.md`
+- `docs/native/protocol-log.md`
+- `packages/shared/src/bots/botPolicy.ts`
+- `packages/shared/src/bots/botShop.test.ts`
+- `packages/shared/src/bots/botShop.ts`
+- `packages/shared/src/bots/headlessRun.ts`
+- `packages/shared/src/combat/flame.ts`
+- `packages/shared/src/combat/heavyMelee.test.ts`
+- `packages/shared/src/combat/loadout.ts`
+- `packages/shared/src/combat/rewind.ts`
+- `packages/shared/src/config/balance.test.ts`
+- `packages/shared/src/config/balance/bots.json`
+- `packages/shared/src/config/balance/waves.json`
+- `packages/shared/src/config/balance/zombies.json`
+- `packages/shared/src/config/balanceSchema.ts`
+- `packages/shared/src/config/constants.ts`
+- `packages/shared/src/core/simEvents.ts`
+- `packages/shared/src/core/worldSnapshot.ts`
+- `packages/shared/src/decay/applyDecayStage.ts`
+- `packages/shared/src/decay/decayState.ts`
+- `packages/shared/src/decay/decaySystem.ts`
+- `packages/shared/src/decay/fire.ts`
+- `packages/shared/src/economy/flameOnlyLoadout.test.ts` (new)
+- `packages/shared/src/economy/shop.ts`
+- `packages/shared/src/economy/shopCards.ts`
+- `packages/shared/src/events/carAlarm.test.ts`
+- `packages/shared/src/events/supplyDrop.test.ts`
+- `packages/shared/src/hazards/molotov.ts`
+- `packages/shared/src/index.ts`
+- `packages/shared/src/net/messages.ts`
+- `packages/shared/src/net/netEvents.test.ts`
+- `packages/shared/src/net/netEvents.ts`
+- `packages/shared/src/player/slow.test.ts`
+- `packages/shared/src/save/migrations.test.ts`
+- `packages/shared/src/save/runSave.coverage.test.ts`
+- `packages/shared/src/waves/cast.test.ts`
+- `packages/shared/src/waves/waveDirector.test.ts`
+- `packages/shared/src/zombies/carCorner.test.ts`
+- `packages/shared/src/zombies/downtown.fuzz.test.ts`
+- `packages/shared/src/zombies/firefighter.test.ts` (new)
+- `packages/shared/src/zombies/firefighter.ts` (new)
+- `packages/shared/src/zombies/firefighterRunSim.test.ts` (new)
+- `packages/shared/src/zombies/screamer.test.ts`
+- `packages/shared/src/zombies/zombiePool.ts`
+- `packages/shared/src/zombies/zombieTypes.ts`
+- `tools/audio/clips.py`
+- `tools/bots/botClient.ts`
+- `tools/checks/epic14SoundWiring.test.ts`
+- `docs/art/15-5-firefighter/readability/` (new: 38 stills)
+
+### Change Log
+
+- 2026-12-25: built (tasks 1 to 7); merged master with 15.3; choices 16, 17 and 18 built. Status: review.

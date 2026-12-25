@@ -27,7 +27,7 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
     await p.evaluate(`window.__game.loop.wake()`);
     console.log(name, w, r);
   };
-  const only = async (name, f) => { if (SCENE && name !== SCENE) return; try { await f(); } catch (e) { console.log(name, w, "FAILED", e.message.slice(0, 200)); } };
+  const only = async (name, f) => { if (SCENE ? name !== SCENE : name === "jet" || name === "boss") return; /* those two start with a flamethrower: on their own */ try { await f(); } catch (e) { console.log(name, w, "FAILED", e.message.slice(0, 200)); } };
   await p.evaluate(`${G}.host.world.waves.number=1`);
   await only("card", () => still("380-card", `${G}.hudModel.cardType==="firefighter"&&${G}.hudModel.cardAgeMs>=1500`));
   await p.evaluate(`(async()=>{window.__s=await import("/@fs${ROOT}/packages/shared/src/index.ts");const w=${G}.host.world;w.run.buildTicksLeft=1;const f=()=>{if(w.run.phase==="wave"){w.waves.pending=0;}else setTimeout(f,4)};f()})()`);
@@ -99,7 +99,7 @@ await p.waitForFunction(`${G}.hudModel.cardType!==""`, null, { timeout: 9000 }).
       await set(v, 3, 0.3); await burn([[1, 1]]); await p.waitForTimeout(1300);
       await p.evaluate(`window.__k=.3;window.__s.applyZombieDamage(${G}.host.world,window.__id,1e6,1,0,0,window.__me.id,"pistol");window.__t0=${G}.time.now`);
       await still("387-dies-" + "abc"[v], `${G}.time.now-window.__t0>330`);
-      await still("387-lies-" + "abc"[v], `${G}.time.now-window.__t0>1100`);
+      await still("387-lies-" + "abc"[v], `${G}.time.now-window.__t0>700`);
     }
   });
   await only("blackout", async () => {

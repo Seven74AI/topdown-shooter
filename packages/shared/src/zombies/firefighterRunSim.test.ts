@@ -9,6 +9,7 @@ const balance = loadBalance();
 const say = (m: string): void => (globalThis as unknown as { console: { info(m: string): void } }).console.info(m);
 
 describe("Story 15.5: whole runs with Firefighters", () => {
+  // Seeds in which Firefighters do walk past burning cars; not every run has one on their way.
   it.each([1, 3])("10 waves, 4 bots, seed %i: they put car fires out for good, no wave hangs", (seed) => {
     let out = 0;
     let most = 0;

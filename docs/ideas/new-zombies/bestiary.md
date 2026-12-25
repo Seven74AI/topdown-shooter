@@ -78,3 +78,5 @@ officer (RZ-A) and the car door (RZ-B) are dropped. The Riot zombie turns **120Â
 **Built, 2026-12-24 (Story 15.2):** the Sleeper is in the game as the second Trick zombie (also the surprise), looks SL-B and SL-C, sounds SL1-E and SL2-B, with 12 still bodies in every run. Every run has all three built types until 15.3 adds a fourth. Stills: `docs/art/15-2-sleeper/`.
 
 **Built, 2026-12-24 (Story 15.3, not reviewed yet):** the Looter is in the game as the third Trick zombie, looks LO-A, LO-B and LO-C, sounds LO1-B, LO2-B and LO3-A and B in turn. A run now has three of the four built types. Stills: `docs/art/15-3-looter/`.
+
+**Built, 2026-12-25 (Story 15.5, not reviewed yet):** the Firefighter is in the game as the second Fort breaker, looks FF-A, FF-B and FF-C, sounds FF1-B and FF2-B. A run has him or the Riot zombie (or both, by the surprise). A flame jet really stops at his cold air, for the Behemoth and teammates too, and a player can hold only one flame weapon. Stills: `docs/art/15-5-firefighter/`.

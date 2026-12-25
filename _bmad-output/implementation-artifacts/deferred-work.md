@@ -193,3 +193,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 15.3 (2026-12-24)
 
 - **`RoofLifeView.test.ts` › "V8 heap sampling …" fails when it runs alone** (owner: main session, after Epic 15). Repro: `npx vitest run apps/client/src/render/city/RoofLifeView.test.ts -t heap`. Story 15.3's reviewer saw it fail 9 of 9 on master too, so it isn't this story's (500 to 1,180 bytes a frame in `updatePlumes`, limit 64); 1 of 1 on the story branch (872). The whole file mostly passes, so it depends on what ran before; the optimiser not being warm is suspected, not proven. It failed once in a whole client run as well (11,536 B in `updateFans`).
+
+## From Story 15.5 (2026-12-25)
+
+- **`RunRoom.ping.test.ts` › "P4: downed can ping …" fails now and then: a race in the test, not in the game** (owner: main session). The test sets a player's status to `downed` by hand and leaves `downedTicksLeft` at 0, so the next server tick puts the player out. If that tick runs before the ping arrives, the ping is refused. Repro, 3 of 3 red: wait 120 ms (`await settle(120)`) between the line that sets `downed` (176) and the ping (177); the status is `out` by then. Fix: set `downedTicksLeft` too. Seen once in Story 15.5 (its code isn't involved).
