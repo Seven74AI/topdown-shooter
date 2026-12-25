@@ -4,6 +4,7 @@ import type { World } from "../core/world";
 import type { DistrictMap } from "../map/districtMap";
 import type { PlayerInput } from "../net/input";
 import type { PlayerState } from "../player/player";
+import { clearGrab } from "../player/grab";
 import { TICK_RATE_HZ } from "../config/constants";
 import { MAX_PLAYERS } from "../net/messages";
 import { walkDistanceFrom, walkLattice } from "../buildings/pathOpen";
@@ -124,6 +125,7 @@ function calm(p: PlayerState): void {
   p.slowTicksLeft = 0;
   p.slowPct = 0;
   p.knockTicks = 0;
+  clearGrab(p); // Story 15.7
   p.buildReady = false;
 }
 

@@ -4,6 +4,7 @@ import {
   boostedOfTypeState,
   burningOfTypeState,
   headingToRad,
+  isGrabberBusyState,
   isScreamClockTypeState,
   noteCold,
   noteDrain,
@@ -34,7 +35,7 @@ export function mirrorZombies(sample: HordeSample, world: World): void {
   pool.aliveCount = 0;
   pool.coldCount = 0;
   pool.drainCount = 0;
-  world.waves.rushing = false; // Story 14.3: the mirror uses it only for `isRushing` of a screaming Screamer, set below
+  world.waves.rushing = false; // Story 14.3: the mirror uses it only for `isRushing` of a screaming Screamer or (15.7) a busy Grabber, set below
   for (let k = 0; k < sample.count; k++) {
     const netId = sample.netId[k] as number;
     const slot = zombieSlotOfNetId(netId);
@@ -63,6 +64,12 @@ export function mirrorZombies(sample: HordeSample, world: World): void {
       if (rushes) world.waves.rushing = true;
       setScreamElapsedTicks(world, slot, screams ? clock & ~SCREAM_RUSH_BIT : clock); // Story 14.3: read with `screamElapsedTicks`; the heading stays the last one
       continue;
+    }
+    if (isGrabberBusyState(pool.state[slot] as number)) {
+      // Story 15.7: it hurries nowhere: the bit says that it is one of the wave's last (read with `isRushing`, as a scream's)
+      pool.boostTicks[slot] = 0;
+      pool.waveZombie[slot] = boostedOfTypeState(ts) ? 1 : 0;
+      if (boostedOfTypeState(ts)) world.waves.rushing = true;
     }
     pool.heading[slot] = sample.heading[k] as number;
     pool.facing[slot] = headingToRad(pool.heading[slot] as number); // Story 14.4: a shield streams its facing as the heading

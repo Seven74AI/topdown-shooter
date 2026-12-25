@@ -931,3 +931,7 @@ export { giveTruckLevels, objectiveRingHeld, objectiveWaveFree } from "./objecti
 export { lastWaveOf, objectiveSpots, placeObjective } from "./objectives/placement";
 export { parseDevObjective } from "./objectives/devObjective";
 export { DIFFICULTIES, NIGHTMARE_KEY, difficultyMask, difficultyName, difficultyOf, difficultyRefusal, difficultyUnlocks, openDifficulty, type DifficultyRefusal } from "./meta/difficulty"; // Story 14.2
+export { GRAB, clampGrabAim, grabAim, grabStatsOf, isGrabbed, readGrab } from "./player/grab"; // Story 15.7
+export { grabOf, grabberStats } from "./zombies/grabber"; // Story 15.7
+export { isGrabState, isGrabberBusyState } from "./zombies/zombieTypes"; // Story 15.7
+export type { GrabStats } from "./config/balanceSchema"; // Story 15.7

@@ -107,6 +107,8 @@ const playerFields = {
   seat: t.string().default(""),
   // Story 12.2: in the helicopter (the body is not drawn); on change only (a boarding). Appended last.
   boarded: t.boolean().default(false),
+  // Story 15.7: a Grabber's hold, as one text (this schema has few of its 63 fields left); on change only. Appended last.
+  grab: t.string().default(""),
 };
 export const PlayerState = schema(playerFields, "PlayerState");
 export type PlayerState = SchemaType<typeof PlayerState>;

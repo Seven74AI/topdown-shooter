@@ -4,7 +4,7 @@ import { DEG_TO_RAD } from "../math/vec";
 import { segmentCircleT } from "../math/sweep";
 import { zombieCandidates as candidates } from "./scratch";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
-import { maxZombieRadius } from "../zombies/zombieTypes";
+import { isGrabState, maxZombieRadius } from "../zombies/zombieTypes";
 import type { ZombieView } from "./rewind";
 import { bulletBlockT, bulletLineClear } from "./cover";
 import { bossBodyOn } from "../boss/bossState";
@@ -38,6 +38,7 @@ const MIN_DIST_SQ = 1e-6;
  * shooter's fog hides (`fogVisibility` 0 from the shooter's centre, own beam only, along the aim) is
  * never a candidate. Server, solo and the Predictor pass the same shooter, so they agree. The
  * Behemoth is never hidden by fog (F6). Stages 1–4: unchanged (no fog).
+ * Story 15.7: a Grabber with a player in its arms comes before every nearer target in the cone (a raw hit is still kept).
  */
 export function assistAim(
   world: World,
@@ -65,6 +66,7 @@ export function assistAim(
   const blockT = bulletBlockT(world, ox, oy, ex, ey);
   let best = -1;
   let bestD2 = Infinity;
+  let bestHolds = false; // Story 15.7
   let bestVx = 0;
   let bestVy = 0;
   // Story 6.5 (AC 11): the Behemoth's circle under the same rule (the raw aim on it is kept; else it
@@ -117,10 +119,12 @@ export function assistAim(
     if (d2 > reach * reach || d2 < MIN_DIST_SQ) continue;
     const d = Math.sqrt(d2);
     if ((vx * dirX + vy * dirY) / d < cosLimit) continue;
-    if (d2 < bestD2) {
+    const holds = isGrabState(z.state[id] as number); // Story 15.7: whoever holds a friend comes before any nearer one in the cone
+    if (holds === bestHolds ? d2 < bestD2 : holds) {
       if (!bulletLineClear(world, ox, oy, zx, zy)) continue; // Story 4.2: never bend a shot into cover
       if (fogOn && shooter && fogVisibility(fogRadii, shooter.x, shooter.y, zx, zy, fogBeam, beams) <= 0) continue; // Story 6.4: never into the fog
       best = id;
+      bestHolds = holds;
       bossBest = false;
       bestD2 = d2;
       bestVx = vx / d;

@@ -18,6 +18,7 @@ import { MAX_DAMAGERS } from "../economy/economy";
 import { HIT_MEMORY } from "../combat/projectilePool";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
 import { plainBuilding } from "../buildings/buildings";
+import { withoutGrab } from "../player/grab";
 
 /** Bump with a step in `SAVE_MIGRATIONS` (`migrations.ts`) whenever the saved shape changes (a test checks both). */
 export const SAVE_SCHEMA_VERSION = 7;
@@ -248,9 +249,9 @@ export function saveDigest(world: Readonly<World>, away: readonly PlayerState[] 
   const waves = snap.waves as Record<string, unknown>;
   for (const k of PER_TYPE_COUNTS) waves[k] = (waves[k] as number[]).slice(0, savedTypes);
   const seats = new Map<string, Plain>();
-  for (const [id, p] of world.players) seats.set(id, toPlain(p));
-  for (const [id, h] of world.heldPlayers) seats.set(id, toPlain(h.player));
-  for (const p of away) seats.set(p.id, toPlain(p));
+  for (const [id, p] of world.players) seats.set(id, toPlain(withoutGrab(p)));
+  for (const [id, h] of world.heldPlayers) seats.set(id, toPlain(withoutGrab(h.player)));
+  for (const p of away) seats.set(p.id, toPlain(withoutGrab(p)));
   snap.seats = [...seats.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return fnv1a32(canonicalJson(snap));
 }
@@ -330,7 +331,7 @@ export function captureRunSave(world: Readonly<World>, seats: readonly SeatMeta[
       playerId: s.playerId,
       seatGen: s.seatGen ?? 0,
       look: s.look ?? "",
-      player: toPlain(p),
+      player: toPlain(withoutGrab(p)), // Story 15.7
       kills: s.kills,
       buildIdx: inWorld ? nowIdx : held ? held.buildIdx : (s.buildIdx ?? nowIdx),
     });

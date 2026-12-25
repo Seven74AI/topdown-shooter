@@ -2,7 +2,7 @@ import type { World } from "../core/world";
 import type { ScreamStats } from "../config/balanceSchema";
 import { ticksFor } from "../core/time";
 import { playerNear } from "./playerNear";
-import { ZOMBIE_STATE, isLyingState, isRushState, isWindupState } from "./zombieTypes";
+import { ZOMBIE_STATE, isGrabberBusyState, isLyingState, isRushState, isWindupState } from "./zombieTypes";
 import { zombieTypeOf } from "./zombiePool";
 
 /**
@@ -48,12 +48,13 @@ export function setScreamElapsedTicks(world: World, id: number, elapsed: number)
 
 /**
  * Zombie `id` is one of the wave's last (FR30: marked on screen, sent to every phone), also while it screams: SCREAM says
- * nothing about the rush, so a screaming one counts when the rush has started and it belongs to the wave.
+ * nothing about the rush, so a screaming one counts when the rush has started and it belongs to the wave. Story 15.7: the same
+ * for a Grabber that snatches, holds or slipped.
  */
 export function isRushing(world: Readonly<World>, id: number): boolean {
   const z = world.zombies;
   const state = z.state[id] as number;
-  return isRushState(state) || (state === ZOMBIE_STATE.SCREAM && world.waves.rushing && z.waveZombie[id] === 1);
+  return isRushState(state) || ((state === ZOMBIE_STATE.SCREAM || isGrabberBusyState(state)) && world.waves.rushing && z.waveZombie[id] === 1);
 }
 
 /** Every living Screamer's warning, scream and cooldown, once per tick before the zombies move. */

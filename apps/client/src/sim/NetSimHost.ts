@@ -7,6 +7,10 @@ import {
   BYTES,
   INPUT_BYTES,
   NEUTRAL_INPUT,
+  clampGrabAim,
+  grabAim,
+  grabStatsOf,
+  isGrabbed,
   decodeInput,
   encodeInput,
   MUZZLE_OFFSET_M,
@@ -279,6 +283,8 @@ export class NetSimHost implements SimHost {
   private latchedTapFire = false;
   private seq = 0;
   private readonly sendBuf: MutableInput = { ...NEUTRAL_INPUT };
+  /** Story 15.7: `heldStep`'s copy of it. */
+  private readonly heldBuf: MutableInput = { ...NEUTRAL_INPUT };
   /** Story 8.11: `sendBuf` on the wire (`encodeInput`), reused every step. */
   private readonly sendBytes = new Uint8Array(INPUT_BYTES);
   private drained: SimEvent[] = [];
@@ -866,7 +872,8 @@ export class NetSimHost implements SimHost {
         buf.fire = this.latchedTapFire;
       }
       // Story 2.12: the tick the horde is drawn at this frame; the server tests this input's shots there.
-      buf.viewTick = viewTickOf(this.renderTickNow);
+      // Story 15.7: never past the newest state I have: a hold's start and end are known before my view gets there.
+      buf.viewTick = viewTickOf(Math.min(this.renderTickNow, this.snapshots.latestTick));
       this.latchedSwap = false; // consumed by exactly one step
       this.latchedConsumable = false;
       // Story 8.11 (AC 3): the binary input (18 bytes since 8.13); `buf` is rounded to what the server decodes (1/127 stick steps)
@@ -880,7 +887,7 @@ export class NetSimHost implements SimHost {
       // server's movement sees on this seq (the fire clock's, from the seq before: the Chainsaw slow).
       this.predictor.applyLocal(buf, this.fireClock.moveWeapon, this.fireClock.moveSwapping);
       // Story 2.7: my weapon fires now too (cosmetic; the server fires its own shot from this input).
-      const attacked = this.fireClock.step(buf, room.state?.players?.get(this.localPlayerId));
+      const attacked = this.fireClock.step(this.heldStep(buf), room.state?.players?.get(this.localPlayerId));
       if (attacked) this.localAttack(buf.isMouse, buf.seq);
       // Story 5.4: my cone shows at once (2.7), from the fire clock's fuel prediction.
       const a = this.fireClock.attack;
@@ -891,6 +898,19 @@ export class NetSimHost implements SimHost {
     this.stats.lastUpdateSteps = steps;
     this.stats.totalSteps += steps;
     if (this.accumulatorS >= TICK_DT_S) this.accumulatorS %= TICK_DT_S; // hidden tab: never burst
+  }
+
+  /** Story 15.7: in a Grabber's arms my weapon aims as the server's does (inside the fan), and a swap tap does nothing. */
+  private heldStep(buf: PlayerInput): PlayerInput {
+    const me = this.predictor.me;
+    const g = grabStatsOf(this.world.balance);
+    if (!me || !g || !isGrabbed(me)) return buf;
+    copyInput(this.heldBuf, buf);
+    clampGrabAim(me, buf.aimX, buf.aimY, g);
+    this.heldBuf.aimX = grabAim.x;
+    this.heldBuf.aimY = grabAim.y;
+    this.heldBuf.swap = false;
+    return this.heldBuf;
   }
 
   /** Writes the latest room state (and the interpolated poses) into the mirror World. */
@@ -1241,7 +1261,7 @@ export class NetSimHost implements SimHost {
     const me = state.players.get(this.localPlayerId);
     if (!me) return;
     this.pacing.onPatch(me.inputQueued ?? 0); // Story 8.9 (D5, D6): the server's count of my queued inputs
-    this.predictor.reconcile(me.ackSeq, me.x, me.y, me.status, me.slowTicks, me.slowPct, me.knockTicks, me.knockDx, me.knockDy, me.knockStepMm, me.gear);
+    this.predictor.reconcile(me.ackSeq, me.x, me.y, me.status, me.slowTicks, me.slowPct, me.knockTicks, me.knockDx, me.knockDy, me.knockStepMm, me.gear, me.grab);
     // Events go out at the tick, patches later on one socket: every server shot for seqs ≤ ack is
     // already counted. Local shots there beyond them were never fired by the server.
     this.fireClock.ack(me.ackSeq);

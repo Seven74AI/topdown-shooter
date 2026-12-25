@@ -7,6 +7,8 @@ import { speedBonusPct } from "../economy/gear";
 import { pushPlayerOutOfBoss } from "../boss/bossState";
 import type { World } from "../core/world";
 import type { PlayerState } from "./player";
+import type { PlayerInput } from "../net/input";
+import { clampGrabAim, grabAim, grabStatsOf, stepGrab } from "./grab";
 
 const MIN_VEC_LEN = 1e-6;
 
@@ -21,7 +23,40 @@ const MIN_VEC_LEN = 1e-6;
  * mirrors the buildings from schema). Story 4.1: and out of the map's collision boxes (the
  * predictor's World is created with the same `DOWNTOWN_MAP`).
  */
-export const movePlayers: SystemFn = (world, dtS) => {
+export const movePlayers: SystemFn = (world, dtS) => move(world, dtS, true);
+
+/** The same on a phone, which doesn't know the server's time (Story 15.7: a hold moves on by what its inputs have seen). */
+export const predictPlayers: SystemFn = (world, dtS) => move(world, dtS, false);
+
+/** Story 15.7: this tick's inputs of held players, with the aim inside their fan (reused; the originals are the callers'). */
+type HeldInput = { -readonly [K in keyof PlayerInput]: PlayerInput[K] };
+const heldInputs: HeldInput[] = [];
+
+/** Held player `p` on this input: it stands, and looks (and shoots: `world.inputs`) only where the arms let it. */
+function standHeld(world: World, p: PlayerState, input: PlayerInput | undefined, k: number): void {
+  p.knockTicks = 0;
+  const g = grabStatsOf(world.balance);
+  if (!g) return;
+  let x = p.grabDx;
+  let y = p.grabDy;
+  if (input && input.aimX * input.aimX + input.aimY * input.aimY > MIN_VEC_LEN * MIN_VEC_LEN) {
+    clampGrabAim(p, input.aimX, input.aimY, g);
+    x = grabAim.x;
+    y = grabAim.y;
+    const held = (heldInputs[k] ??= { ...input });
+    Object.assign(held, input);
+    held.aimX = x;
+    held.aimY = y;
+    world.inputs.set(p.id, held);
+  }
+  const len = Math.sqrt(x * x + y * y);
+  if (len <= 0) return;
+  p.facingX = x / len;
+  p.facingY = y / len;
+}
+
+function move(world: World, dtS: number, serverSide: boolean): void {
+  let heldCount = 0;
   const baseSpeed = world.balance.player.speedMps;
   const { widthM, heightM } = world.map;
   for (const p of world.players.values()) {
@@ -38,6 +73,11 @@ export const movePlayers: SystemFn = (world, dtS) => {
     if (!p.weaponsPaused) tickSlow(p);
     if (p.status !== "alive") {
       p.knockTicks = 0; // Story 5.7 (F3): a downed body is never pushed
+      continue;
+    }
+    // Story 15.7: in a Grabber's arms nothing moves the body: no walk, no push, no knock.
+    if (stepGrab(world, p, input, serverSide)) {
+      standHeld(world, p, input, heldCount++);
       continue;
     }
     // Story 5.7 (F2): a Brute's knockback slides the body instead of the input move (no steering;
@@ -79,7 +119,7 @@ export const movePlayers: SystemFn = (world, dtS) => {
       p.facingY = input.moveY / moveLen;
     }
   }
-};
+}
 
 /** The player system: movement, then the downed/revive rules (Story 2.8: last, so the order inside a tick stays fixed). */
 export const updatePlayers: SystemFn = (world, dtS) => {

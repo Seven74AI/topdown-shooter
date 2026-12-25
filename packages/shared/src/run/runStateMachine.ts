@@ -8,6 +8,7 @@ import { returnOutPlayers } from "../player/downed";
 import { beginWave, clearWave, updateWaves } from "../waves/waveDirector";
 import { killZombie } from "../zombies/zombiePool";
 import { allMachinesOn } from "../zombies/lineman";
+import { clearGrabs, releaseGrabs } from "../zombies/grabber";
 import { decayFinish, decayMutate, stageForComingWave } from "../decay/decaySystem";
 import { clearAcid } from "../zombies/spit";
 import { clearGrenades } from "../combat/grenades";
@@ -119,6 +120,7 @@ export function startBuild(world: World): void {
   drainBlasts(world); // Story 5.8 review L1: a Bloater killed on the wave's last tick still bursts
   clearBlasts(world); // Story 5.8: no queued blasts, no gas clouds in a build phase
   allMachinesOn(world); // Story 15.6: what a Lineman switched off works again
+  releaseGrabs(world); // Story 15.7: nobody is held in a build phase
   returnOutPlayers(world);
   if (world.bodies.placed) refillBodies(world); // Story 15.2: everybody stands where they will be
   else ensureBodies(world);
@@ -187,6 +189,7 @@ export function endRun(world: World): void {
   if (run.ending === "none") run.ending = run.endless ? "lost" : "wiped";
   clearGrenades(world.grenades); // Story 5.5: Results clears the rounds in flight
   clearMolotovZones(world); // Story 5.12
+  clearGrabs(world); // Story 15.7
   clearBlasts(world); // Story 5.8: no blast or gas cloud outlives the run (FR-B: Results never bursts)
   refreshBlackout(world); // Story 6.3: Results are lit (→ 0)
 }
@@ -239,6 +242,7 @@ export function openEvacVote(world: World): void {
   run.voteTicksLeft = ticksFor(world.balance.waves.evac.voteS);
   world.extract.landTicksLeft = ticksFor(world.balance.waves.evac.descendS); // Story 12.2: the helicopter descends (review L2: ticksFor)
   world.players.forEach(clearVote);
+  clearGrabs(world); // Story 15.7: nobody moves during the vote, nobody is held after it
   endObjective(world); // Story 14.5: nothing stands in the helicopter's way
   clearAcid(world);
   clearGrenades(world.grenades);

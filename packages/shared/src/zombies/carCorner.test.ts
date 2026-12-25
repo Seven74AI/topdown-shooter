@@ -305,5 +305,7 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * counts have 11 places instead of 10 (checked: with the old version string and 10 places 1977449720 comes back).
  * Story 15.6: re-pinned (was 2969775675) only because the Lineman's numbers change `balance.version` and the four per-type wave
  * counts have 12 places instead of 11 (checked: with the old version string and 11 places 2969775675 comes back).
+ * Story 15.7: re-pinned (was 2184640955) only because the Grabber's numbers change `balance.version` and the four per-type wave
+ * counts have 13 places instead of 12 (checked: with the old version string and 12 places 2184640955 comes back).
  */
-const GOLDEN_DIGEST = 2184640955;
+const GOLDEN_DIGEST = 3129485148;

@@ -1,3 +1,4 @@
+import { clampGrabAim, grabAim, grabStatsOf, isGrabbed } from "../player/grab";
 import { isLyingState } from "../zombies/zombieTypes";
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
@@ -98,7 +99,8 @@ export const createThrowAim = (): ThrowAim => ({ dx: 1, dy: 0, len: 1, source: "
  * range, so the length is a fraction of `throwRangeM` whatever is in hand); else the last aim
  * direction while remembered (`aimMemoryS`); else the nearest alive zombie within reach (muzzle +
  * throw range; the first in pool order on a tie; none behind a building), at its distance; else the facing direction at full
- * range. Never the move direction by itself (a kiting touch player doesn't throw onto their own path).
+ * range. Story 15.7: in a Grabber's arms the remembered aim is turned into the player's fan, and no zombie is looked for
+ * (the nearest is the one that holds them). Never the move direction by itself (a kiting touch player doesn't throw onto their own path).
  */
 export function throwDirection(world: Readonly<World>, p: Readonly<PlayerState>, input: Readonly<PlayerInput>, stats: Readonly<ThrowStats>, out: ThrowAim): ThrowAim {
   const aimLen = Math.hypot(input.aimX, input.aimY);
@@ -109,9 +111,15 @@ export function throwDirection(world: Readonly<World>, p: Readonly<PlayerState>,
     out.source = "aim";
     return out;
   }
+  const grab = isGrabbed(p) ? grabStatsOf(world.balance) : undefined; // Story 15.7: held, a throw goes only where the arms let the player aim
   if (p.lastAimTicks > 0) {
     out.dx = p.lastAimX;
     out.dy = p.lastAimY;
+    if (grab) {
+      clampGrabAim(p, p.lastAimX, p.lastAimY, grab);
+      out.dx = grabAim.x;
+      out.dy = grabAim.y;
+    }
     out.len = p.lastAimM < 0 ? 1 : Math.min(1, p.lastAimM / stats.lobRangeM);
     out.source = "memory";
     return out;
@@ -121,7 +129,7 @@ export function throwDirection(world: Readonly<World>, p: Readonly<PlayerState>,
   const z = world.zombies;
   let best = -1;
   let bestD2 = reach * reach;
-  for (let k = 0; k < z.aliveCount; k++) {
+  for (let k = 0; k < z.aliveCount && !grab; k++) {
     const id = z.aliveIds[k] as number;
     if (isLyingState(z.state[id] as number)) continue; // Story 15.2
     const dx = (z.x[id] as number) - p.x;

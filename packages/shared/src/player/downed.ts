@@ -1,6 +1,7 @@
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import type { PlayerState } from "./player";
+import { clearGrab } from "./grab";
 import { spectateTarget } from "./spectate";
 import { findFreeSpotNear, spotBlocked } from "./freeSpot";
 import { teamSpawnPoint } from "./spawn";
@@ -86,6 +87,7 @@ export function downPlayer(world: World, p: PlayerState, by: string | null = nul
   if (p.status !== "alive") return;
   p.status = "downed";
   p.downedBy = by;
+  clearGrab(p); // Story 15.7: a Grabber holds only someone who stands
   p.hp = 0;
   p.downedTicksLeft = ticksFor(world.balance.player.downedS);
   p.reviveTicks = 0;

@@ -34,6 +34,7 @@ export function fakePlayer(slot: number, over: Partial<FakePlayer> = {}): FakePl
     wallet: 100,
     earned: 0,
     slowTicks: 0,
+    grab: "",
     slowPct: 0,
     knockTicks: 0, // Story 5.7
     knockDx: 0,

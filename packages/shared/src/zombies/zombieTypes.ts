@@ -1,7 +1,7 @@
 import type { Balance } from "../config/balance";
 
 /** Zombie type index ↔ balance id. Order is fixed; append only (the index goes on the wire in Story 2.5). */
-export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "firefighter", "lineman"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7; Story 15.2: sleeper = 8; Story 15.3: looter = 9; Story 15.5: firefighter = 10; Story 15.6: lineman = 11. The wire holds 32 (`net/hordeFormat.ts`, Story 15.1)
+export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "firefighter", "lineman", "grabber"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7; Story 15.2: sleeper = 8; Story 15.3: looter = 9; Story 15.5: firefighter = 10; Story 15.6: lineman = 11; Story 15.7: grabber = 12. The wire holds 32 (`net/hordeFormat.ts`, Story 15.1)
 export type ZombieTypeId = (typeof ZOMBIE_TYPES)[number];
 
 /** Per-zombie behaviour state stored as a u8 in the pool. More states arrive later (flank, windup, rush…). */
@@ -37,11 +37,27 @@ export const ZOMBIE_STATE = {
   FLEEING: 10,
   /** Story 15.3: a Looter putting money in its bag (a picture only: it goes on as in CHASE). */
   STEALING: 11,
+  /** Story 15.7 (`zombies/grabber.ts`): a Grabber's arms closing on someone. */
+  SNATCH: 12,
+  /** Story 15.7: a Grabber holding a player. */
+  HOLD: 13,
+  /** Story 15.7: a Grabber that missed or let go: it stands there, helpless. */
+  SLIP: 14,
 } as const;
+
+/** Story 15.7: a Grabber whose arms are closing or closed: nothing pushes it. */
+export function isGrabState(state: number): boolean {
+  return state === ZOMBIE_STATE.SNATCH || state === ZOMBIE_STATE.HOLD;
+}
 
 /** Story 15.2: a Sleeper that still lies. Everything that looks at zombies passes it over; only the weapons' capsule test finds it. */
 export function isLyingState(state: number): boolean {
   return state === ZOMBIE_STATE.LYING;
+}
+
+/** Story 15.7: a Grabber past its warning (snatching, holding or helpless): it hurries nowhere, so its wire's "sped up" bit says that it rushes. */
+export function isGrabberBusyState(state: number): boolean {
+  return isGrabState(state) || state === ZOMBIE_STATE.SLIP;
 }
 
 /** Story 15.3: a Looter running away. Alarms, screams and the wave's last rush leave it alone. */

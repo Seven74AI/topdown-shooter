@@ -92,6 +92,8 @@ export interface PlayerStateView {
   readonly seat?: string;
   /** Story 12.2: in the helicopter (the body is not drawn). Absent from an older server = false. */
   readonly boarded?: boolean;
+  /** Story 15.7: a Grabber's hold (`player/grab.ts › readGrab`), "" for none; on change only. Absent from an older server = none. */
+  readonly grab?: string;
 }
 
 /** The parts of a schema MapSchema the client reads. Keys are player ids (`p0`–`p3`). */
@@ -381,6 +383,7 @@ export const PLAYER_STATE_FIELDS = {
   waiting: true, // Story 8.2
   seat: true, // PR #9 review L1
   boarded: true, // Story 12.2
+  grab: true, // Story 15.7
 } as const satisfies Record<keyof PlayerStateView, true>;
 
 /** Story 3.4: `BuildingStateView`'s fields (the server schema and the `?lag` copy check against it). */

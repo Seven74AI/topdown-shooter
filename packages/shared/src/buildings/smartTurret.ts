@@ -7,7 +7,7 @@ import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import { shieldStops } from "../zombies/shield";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
-import { isFleeingState, isWindupState } from "../zombies/zombieTypes";
+import { isFleeingState, isGrabState, isWindupState } from "../zombies/zombieTypes";
 import type { Building } from "./buildings";
 import { distanceToBox } from "./collision";
 import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
@@ -19,6 +19,7 @@ import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
  * turret it sees in the dark and through fog.
  *
  * In this order (`SMART_PRIORITY`):
+ * 0. a Grabber that has a player in its arms, or is closing them (Story 15.7);
  * 1. a Screamer that is warning, or a Lineman (Story 15.6: once it is near, this turret is off);
  * 2. a Spitter;
  * 3. a zombie attacking a player or this turret: it is winding up a swing (Brute, Riot zombie: only ever at a player), or
@@ -33,7 +34,7 @@ import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
  *
  * No randomness, no allocation.
  */
-export const SMART_PRIORITY = { SCREAMER: 1, SPITTER: 2, ATTACKER: 3, NEAREST: 4, SHIELDED: 5, NONE: 6 } as const;
+export const SMART_PRIORITY = { HOLDER: 0, SCREAMER: 1, SPITTER: 2, ATTACKER: 3, NEAREST: 4, SHIELDED: 5, NONE: 6 } as const;
 
 /** `Building.targetZombie`: nobody, or the Behemoth. */
 export const NO_TARGET = -1;
@@ -86,6 +87,7 @@ export function smartPriority(world: Readonly<World>, b: Readonly<Building>, t: 
 function openPriority(world: Readonly<World>, b: Readonly<Building>, smart: Readonly<SmartTurretStats>, id: number): number {
   const z = world.zombies;
   const stats = world.balance.zombies.types[zombieTypeOf(z, id)];
+  if (isGrabState(z.state[id] as number)) return SMART_PRIORITY.HOLDER; // Story 15.7: it holds a friend
   if (stats?.drain) return SMART_PRIORITY.SCREAMER; // Story 15.6: before it switches this turret off
   if (stats?.scream && isWindupState(z.state[id] as number)) return SMART_PRIORITY.SCREAMER;
   if (stats?.spit || isFleeingState(z.state[id] as number)) return SMART_PRIORITY.SPITTER; // Story 15.3: a Looter that runs, like a Spitter

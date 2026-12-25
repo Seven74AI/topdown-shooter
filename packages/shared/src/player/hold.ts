@@ -3,6 +3,7 @@ import { forgetBagShares } from "../zombies/looter";
 import type { PlayerState } from "./player";
 import { bossSlotOf, clearBossThreatSlot } from "../boss/target";
 import { claimFlameSlot, releaseFlameSlot } from "../combat/flame";
+import { clearGrab } from "./grab";
 import { relocateIfInside } from "../decay/decaySystem";
 import { placeNextToTeammate } from "./downed";
 
@@ -45,6 +46,7 @@ export function holdPlayer(world: World, id: string, awayTicks = 0): boolean {
   p.knockDx = 0;
   p.knockDy = 0;
   p.knockStepMm = 0;
+  clearGrab(p); // Story 15.7: coming back: free
   p.flaming = false;
   p.buildReady = false;
   p.vote = 0;

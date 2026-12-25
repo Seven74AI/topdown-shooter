@@ -8,6 +8,7 @@ import { onZombieKilled } from "./bloater";
 import { BAG_SEATS, clearBag } from "./looter";
 import { forgetCold, noteCold } from "./firefighter";
 import { forgetDrain, noteDrain } from "./lineman";
+import { forgetGrab } from "./grabber";
 import { spawnFacing } from "./shield";
 import { placeAt, setBody } from "../bodies/bodies";
 
@@ -308,6 +309,7 @@ export function killZombie(world: World, id: number, killerId: string | null, we
   pool.alivePos[id] = -1;
   forgetCold(pool, id); // Story 15.5: fire works again at once
   forgetDrain(pool, id); // Story 15.6
+  forgetGrab(world, id); // Story 15.7: whoever it held is free
   pool.state[id] = ZOMBIE_STATE.FREE;
   const tail = (pool.freedHead + pool.freedCount) % pool.capacity;
   pool.freedIds[tail] = id;
@@ -338,6 +340,7 @@ export function removeZombie(world: World, id: number): void {
   pool.alivePos[id] = -1;
   forgetCold(pool, id); // Story 15.5: fire works again at once
   forgetDrain(pool, id); // Story 15.6
+  forgetGrab(world, id); // Story 15.7: whoever it held is free
   pool.state[id] = ZOMBIE_STATE.FREE;
   const tail = (pool.freedHead + pool.freedCount) % pool.capacity;
   pool.freedIds[tail] = id;
