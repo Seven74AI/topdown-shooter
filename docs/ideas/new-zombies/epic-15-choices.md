@@ -57,7 +57,7 @@ Review page 2 (19 to 34), sent 2026-12-25: https://claude.ai/artifact/SdLfYd52ty
 
 - **19B**: draw moving legs for the Stalker's blow; the designer sees the drawing first.
 - **24B**: machines still wait the 2 s when the Lineman is the wave's last zombie.
-- **27B**: all six hold pictures for the Grabber, and a sharper walk.
+- **27B**: all six hold pictures for the Grabber, and a sharper walk. Found while building: pictures 5 and 6 of the page are the same as 3 and 2, and the game already plays all six steps, so only the walk changes.
 - **30B**: The Chained's tight line is hidden in the dark, like the bodies.
 - **34B**: the dog doesn't hop back; it has only its howl.
 - **Note**: an icon above a turret that the Lineman switched off (our reading of "downed"); looks to be picked first.
