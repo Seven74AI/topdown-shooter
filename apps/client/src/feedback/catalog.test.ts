@@ -1,3 +1,4 @@
+import { STALKER_PICS } from "../render/city/newZombieFrames";
 import { feedbackAssetIdSchema } from "@topdown/shared/feedback";
 import { describe, expect, it } from "vitest";
 import { buildArtCatalog, PREVIEW_FRAMES, place, SECTIONS, stem, type GalleryFrame } from "./catalog";
@@ -88,6 +89,15 @@ describe("Story 10.13: the feedback catalog", () => {
     expect(items.map((i) => [i.section, i.title])).toEqual([["zombies", "Stalker A"], ["zombies", "Stalker A: deaths and gore"]]);
     const { soundItems } = await import("./sounds");
     expect(soundItems().map((i) => i.id).join()).toContain("loop_stalker_run");
+  });
+
+  it("35 D: every Stalker sheet is on its cards, and no card shows its legs alone", () => {
+    const pics = Object.keys(STALKER_PICS).map((k) => f(k.startsWith("blow") ? "chars_stalker_b_xblow" : "chars_stalker_b_x", `zx_stalker_b_${k}`));
+    const items = buildArtCatalog([f("chars_stalker_b", "zombie_stalker_b_w0"), f("chars_stalker_b", "zombie_stalker_b_w5"), ...pics]);
+    expect(items.map((i) => [i.title, i.frames.length])).toEqual([["Stalker B", 16], ["Stalker B: deaths and gore", pics.length - 14]]);
+    expect(items[0]?.preview).toEqual(["chars_stalker_b/zombie_stalker_b_w0", "chars_stalker_b/zombie_stalker_b_w5"]);
+    expect(items[1]?.preview).toHaveLength(4);
+    expect(items[1]?.preview.join()).not.toContain("legs");
   });
 
   it("Story 9.24: the roof fans' card shows whole fans, not their loose layers", () => {

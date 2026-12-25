@@ -252,6 +252,9 @@ function gear(g: string): Place {
 /** Prefer the plain frames on a card (not the sheen / vein / glow layers, a roof fan's loose layers, nor the emissive `_e` copies). */
 const layer = (name: string): boolean => /_(sheen|vein|glow)\d*$|_e_|_e$|_vein|shadow|_x$|^zx_|^fan_(well|blades|top)_/.test(name);
 
+/** Half a body (the Stalker's legs, drawn under its blow): never what a card shows. */
+const half = (name: string): boolean => /^zx_stalker_[a-z]_legs\d+$/.test(name);
+
 /** Folds the gallery's frames into items, in section order then title order. Every frame is in exactly one item. */
 export function buildArtCatalog(frames: readonly GalleryFrame[]): ArtItem[] {
   const items = new Map<string, { section: SectionKey; title: string; frames: GalleryFrame[] }>();
@@ -268,7 +271,8 @@ export function buildArtCatalog(frames: readonly GalleryFrame[]): ArtItem[] {
       // the flat sources (`atlas_characters`, the unlit drawings the relit sheets are made from) only when nothing else
       const lit = it.frames.filter((f) => f.group !== "atlas_characters");
       const plain = (lit.length > 0 ? lit : it.frames).filter((f) => !layer(f.name));
-      const pool = plain.length > 0 ? plain : it.frames;
+      const whole = it.frames.filter((f) => !half(f.name));
+      const pool = plain.length > 0 ? plain : whole.length > 0 ? whole : it.frames;
       // spread the preview over the item (the first, a middle one, the last…), not 4 neighbours of one loop
       const step = pool.length / Math.min(PREVIEW_FRAMES, pool.length);
       const preview = Array.from({ length: Math.min(PREVIEW_FRAMES, pool.length) }, (_, i) => (pool[Math.floor(i * step)] as GalleryFrame).id);
