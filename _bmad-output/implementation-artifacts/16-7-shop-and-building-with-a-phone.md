@@ -4,7 +4,7 @@ baseline_commit: e3ddd97
 
 # Story 16.7: Shop and building with a phone
 
-Status: in-progress
+Status: review
 
 Read first: `epics.md` › Epic 16, `16-3-phones-as-controllers.md`, `docs/art/tv-mode/index.html` (BD A is the pick: shop on the phone, place on the TV), the placement stories 5.18, 5.19 and 5.24 in this folder. The designer tests only at the end (16.9).
 
@@ -106,12 +106,14 @@ Shifting the 40 ms by ± 15 ms or more matches fewer pictures on the clean line.
 - Unit: `ControllerBuild.test.ts` (cell, rotation, colour and reason against the phone game's own `NetSimHost` + `stepPlacement`, frame by frame, 7 buildings × 4 places × 5 ways; the TV's cell on Place; every refusal's text; the buttons in 8 states; put away in 5 cases), `tvHands.test.ts`, `controllerLayout.test.ts`.
 - Real server: `RunRoom.hand.test.ts` (TV only, refusals, the TV's round trip); `tools/bots/controllersBuild.test.ts` with a TV and 4 controllers (every case of "Tests" above; the wave starting on the very moment of a Place).
 - Real browser: `controllerDomLayout.test.ts`, 10 new states at 5 sizes: nothing overlaps, is cut, leaves the safe area or is under 44 px.
-- `npx tsx tools/tv/tvBuildPages.ts <out>`: the real `/tv` page and two real controller pages (844 × 390 and 568 × 320), touch events only, on one real server. Pictures of all steps looked at: list, green and red, refused, placed with the next in hand, the mark, moving, the shop, the wave starting. No page errors.
+- `npx tsx tools/tv/tvBuildPages.ts <out>`: the real `/tv` page and two real controller pages (844 × 390 and 568 × 320), touch events only, on one real server. Pictures of all steps looked at: list, green and red, refused, placed with the next in hand, the mark, moving, the shop, stage 5 with a view each, the wave starting. No page errors.
+
+- `npm run gate:fast`: green (7 813 tests, typecheck, lint, release check). The normal game's ghost, shop, placement and screen tests pass unchanged; four wiring checks now look for a moved line in its new file (`lateJoinHostWiring`, `reconnectWiring`, `pingWiring`, `progressionWiring`).
 
 ### Not verified
 
 - A real TV, real phones, the feel with real players (16.9).
-- The carried building in a dark stage or a blackout, and in split views: only seen at stage 1 in one view.
+- The carried building in a forced blackout, and in three or four views. 16.5 changes the darkness: look at `8b-dark-and-split` again after the merge.
 
 ### Notes for the merge
 
@@ -127,7 +129,7 @@ Shifting the 40 ms by ± 15 ms or more matches fewer pictures on the clean line.
 
 New: `apps/client/src/controller/{ControllerBuild,ControllerWorld}.ts`, `ControllerBuild.test.ts`; `apps/client/src/net/{tvHands,mirrorPlayer}.ts`, `tvHands.test.ts`; `apps/client/src/render/{PlacementPreview,TvHandsView}.ts`; `apps/client/src/sim/RunRequests.ts`; `apps/client/src/ui/shopFlow.ts`; `apps/server/src/rooms/RunRoom.hand.test.ts`; `tools/bots/{controllerPhone,controllersBuild.test}.ts`; `tools/tv/{pagesRig,tvBuildPages,tvHandDelay}.ts`.
 
-Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLayout,controllerRun}.ts`, `controllerLayout.test.ts`; `apps/client/src/net/session.ts`; `apps/client/src/render/{BuildingView,ghostGlide}.ts`; `apps/client/src/scenes/GameScene.ts`; `apps/client/src/sim/NetSimHost.ts`; `apps/client/src/ui/{ControllerScreen,ShopScreen}.tsx`, `shopStore.ts`, `overlay.css`; `apps/server/src/net/{limits,messageGuard}.ts`, `messageGuard.test.ts`; `apps/server/src/rooms/RunRoom.ts`; `packages/shared/src/{index,net/messages,config/balanceSchema}.ts`, `config/balance/controls.json`, `config/balance.test.ts`, `zombies/carCorner.test.ts`; `docs/native/protocol-log.md`; `tools/bots/controllersInRun.test.ts`; `tools/checks/{controllerDomLayout,progressionWiring}.test.ts`; `tools/tv/{tvPages,tvRig}.ts`; `sprint-status.yaml` (this story's line).
+Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLayout,controllerRun}.ts`, `controllerLayout.test.ts`; `apps/client/src/net/session.ts`; `apps/client/src/render/{BuildingView,ghostGlide}.ts`; `apps/client/src/scenes/GameScene.ts`; `apps/client/src/sim/NetSimHost.ts`; `apps/client/src/ui/{ControllerScreen,ShopScreen}.tsx`, `shopStore.ts`, `overlay.css`; `apps/server/src/net/{limits,messageGuard}.ts`, `messageGuard.test.ts`; `apps/server/src/rooms/RunRoom.ts`; `packages/shared/src/{index,net/messages,config/balanceSchema}.ts`, `config/balance/controls.json`, `config/balance.test.ts`, `zombies/carCorner.test.ts`; `docs/native/protocol-log.md`; `tools/bots/controllersInRun.test.ts`; `tools/checks/{controllerDomLayout,lateJoinHostWiring,pingWiring,progressionWiring,reconnectWiring}.test.ts`; `tools/tv/{tvPages,tvRig}.ts`; `sprint-status.yaml` (this story's line).
 
 ### Change Log
 

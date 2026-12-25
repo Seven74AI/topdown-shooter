@@ -89,7 +89,7 @@ try {
   await pads[0]!.page.locator('[data-testid="build-wood_barricade"]').tap();
   await tap(1, "ctl-build");
   await pads[1]!.page.locator('[data-testid="build-auto_turret"]').tap();
-  Object.assign(world.players.get("p1")!, { x: 58, prevX: 58, y: 19, prevY: 19 });
+  [4, 44].forEach((x, i) => Object.assign(world.players.get(`p${i}`)!, { x, prevX: x, y: 16, prevY: 16 }));
   await tv.waitForFunction(() => (globalThis as any).__game.scene.getScene("Game").splitCams.layout.count === 2, null, { timeout: 15_000 });
   await wait(1500);
   await look("8b-dark-and-split");
