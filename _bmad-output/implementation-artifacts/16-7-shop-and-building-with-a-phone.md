@@ -4,7 +4,7 @@ baseline_commit: e3ddd97
 
 # Story 16.7: Shop and building with a phone
 
-Status: ready-for-dev
+Status: in-progress
 
 Read first: `epics.md` › Epic 16, `16-3-phones-as-controllers.md`, `docs/art/tv-mode/index.html` (BD A is the pick: shop on the phone, place on the TV), the placement stories 5.18, 5.19 and 5.24 in this folder. The designer tests only at the end (16.9).
 
@@ -45,3 +45,90 @@ As a player, I want to shop on my phone and place buildings on the TV, so that a
 ## Out of scope
 
 The TV's display and sound (16.6).
+
+## Tasks / Subtasks
+
+- [x] T1 The message: what a controller carries, to the TV only (AC 4, 6, 9)
+- [x] T2 The phone's own map: buildings, players, my survivor's steps, without a scene (AC 4, 5)
+- [x] T3 Shop, build list, carrying, a building's own buttons, Undo on the controller (AC 1–5, 7, 8, 10, 11)
+- [x] T4 The TV draws four carried buildings and marks the ones people stand by (AC 4, 6, 7)
+- [x] T5 Tests, the delay, a browser run with the real pages (all)
+
+## Dev Agent Record
+
+### How it works
+
+- **The rules are the phone game's own objects**, not copies: `Placement`, `stepPlacement`, `PendingPlacements`, `PendingMoves`, `UndoChip`, `RepairPanel`, `BuildSpend`, `runPendingFrame`, `shopStore`. Three pieces were cut out of bigger files so that both use them: `sim/RunRequests.ts` (requests and answers, out of `NetSimHost`), `net/mirrorPlayer.ts` (out of `NetSimHost.applyPlayer`), `ui/shopFlow.ts` (out of `GameScene`).
+- `controller/ControllerWorld.ts`: the World a placement is checked against, with the same `Predictor` as the phone game. Players and buildings are copied in a build phase only.
+- `controller/ControllerBuild.ts`: wires those parts together as `GameScene` does. `ControllerScreen.tsx` draws the buttons and the list.
+- **`building.hand` → `building.hand_shown`** (protocol 19): type, cell, rotation, colour, and the building I stand by. On change, at most every 50 ms; twice a second when nothing changes. The server checks it like a ghost and sends it to the TV only.
+- `render/TvHandsView.ts` draws them on the TV with the phone game's own preview (`render/PlacementPreview.ts`, cut out of `BuildingView`), a frame in the player's colour and the ghost label.
+- **AC 5:** the phone keeps the cells it sent. Place takes the one the TV was showing at the tap: sent half my round trip + half the TV's + 40 ms ago (`tv.handShowMs`). `net.pinged` carries the TV's round trip for that.
+
+### Numbers
+
+`npx tsx tools/tv/tvHandDelay.ts <rtt> <jitter> <loss> <flips> <places> <type>`: 4 real `ControllerGame`s and the TV's `NetSimHost` on one real server, every device on its own lagged line, load 0.3–0.4. Delay: from the thumb's turn to the first TV frame with the building past half the way to its new side.
+
+| Line | Building | Median | p95 | Worst of 40 |
+|---|---|---|---|---|
+| **50 ± 10 ms (AC 6)** | Wood barricade | **73 ms** | 123 ms | 127 ms |
+| **50 ± 10 ms (AC 6)** | Auto-turret | **89 ms** | 137 ms | 139 ms |
+| 50 ± 10 ms, 1 % loss | Auto-turret | 103 ms | 290 ms | 294 ms |
+| 100 ± 20 ms, 1 % loss | Wood barricade | 137 ms | 257 ms | 310 ms |
+
+Place against the picture on the TV at the moment of the tap (AC 5):
+
+| Line | Standing still | Walking: the same cell | One step (0.5 m) off | More |
+|---|---|---|---|---|
+| 50 ± 10 ms | 30 of 30 | 83 of 90 | 7 | 0 |
+| 50 ± 10 ms, 1 % loss | 10 of 10 | 19 of 30 | 10 | 1 |
+| 100 ± 20 ms, 1 % loss | 13 of 15 | 34 of 45 | 11 | 0 |
+
+Shifting the 40 ms by ± 15 ms or more matches fewer pictures on the clean line.
+
+### Decisions
+
+- **Protocol 19, not 18:** Story 15.8 part B took 18. The design note's "reserved" was out of date.
+- **AC 5 while walking can't be exact.** A walking survivor's building changes cell about every 125 ms, and the phone knows when the TV drew a cell only to within the line's jitter. So on the clean line about 1 tap in 13 made *while walking* lands one 0.5 m step from the picture. Standing still it is exact there.
+- A new pair of messages instead of changing `building.ghost`: a normal game's messages stay as they were. It has its own rate bucket (25 a second).
+- **Place on red** is sent, refused with its words, and the next one is in hand: today's rule. While carrying, the reason is on the phone before the tap.
+- While carrying, Swap and the consumable are hidden and their places stay empty (the reason covers them). Ready stays.
+- A building's buttons take the weapon plate's place, in a build phase only. The nearest building within 1.2 m of my body counts; it keeps its buttons 0.3 m longer.
+- A teammate's building offers Repair only (as today). "Take back" reads "Sell +$40" on the narrow button; a screen reader gets the full wording.
+- No dragging on a controller: the move stick takes a pinned building (a chain's next one, one being moved) along again.
+- A button that has just appeared ignores a tap for `barQuietMs`, so a thumb never hits what slid under it.
+- With the shop or the list open my survivor stands still. Opening the menu puts a carried building away (as today).
+- Refusals take the wave line's place for a moment.
+- The shop's hint "tap a building" reads "stand by a building" on a controller.
+
+### Verified
+
+- Unit: `ControllerBuild.test.ts` (cell, rotation, colour and reason against the phone game's own `NetSimHost` + `stepPlacement`, frame by frame, 7 buildings × 4 places × 5 ways; the TV's cell on Place; every refusal's text; the buttons in 8 states; put away in 5 cases), `tvHands.test.ts`, `controllerLayout.test.ts`.
+- Real server: `RunRoom.hand.test.ts` (TV only, refusals, the TV's round trip); `tools/bots/controllersBuild.test.ts` with a TV and 4 controllers (every case of "Tests" above; the wave starting on the very moment of a Place).
+- Real browser: `controllerDomLayout.test.ts`, 10 new states at 5 sizes: nothing overlaps, is cut, leaves the safe area or is under 44 px.
+- `npx tsx tools/tv/tvBuildPages.ts <out>`: the real `/tv` page and two real controller pages (844 × 390 and 568 × 320), touch events only, on one real server. Pictures of all steps looked at: list, green and red, refused, placed with the next in hand, the mark, moving, the shop, the wave starting. No page errors.
+
+### Not verified
+
+- A real TV, real phones, the feel with real players (16.9).
+- The carried building in a dark stage or a blackout, and in split views: only seen at stage 1 in one view.
+
+### Notes for the merge
+
+- **`GameScene.ts` (near 16.5):** the field, creation, destruction and one update line of `handsView` (on the TV it runs in place of `ghostView.update`), and the shop's open/close/feed moved to `ui/shopFlow.ts`. No camera, darkness or effect line.
+- **`BuildingView.ts`:** the preview's drawing moved to `PlacementPreview.ts`, unchanged. Depth 13, as today.
+- `NetSimHost.ts`: now extends `RunRequests`; `applyPlayer` calls `mirrorPlayer`.
+- **`controls.json`:** 4 numbers. The digest in `carCorner.test.ts` moved 3155549059 → 747444363 (checked: without them the old one comes back). Whichever of 16.5 and 16.7 lands second re-pins it.
+- **Protocol 19**; next free 20.
+- `overlay.css`: one line changes the phone game's shop too: a weapon's name in a very narrow upgrade column is 14 px ("Flamethrower" was cut at 568 × 320 with a notch).
+- `tools/tv/tvPages.ts`: its set-up moved to `pagesRig.ts` (run again: no errors). `controllersInRun.test.ts`: its phone moved to `controllerPhone.ts`.
+
+### File List
+
+New: `apps/client/src/controller/{ControllerBuild,ControllerWorld}.ts`, `ControllerBuild.test.ts`; `apps/client/src/net/{tvHands,mirrorPlayer}.ts`, `tvHands.test.ts`; `apps/client/src/render/{PlacementPreview,TvHandsView}.ts`; `apps/client/src/sim/RunRequests.ts`; `apps/client/src/ui/shopFlow.ts`; `apps/server/src/rooms/RunRoom.hand.test.ts`; `tools/bots/{controllerPhone,controllersBuild.test}.ts`; `tools/tv/{pagesRig,tvBuildPages,tvHandDelay}.ts`.
+
+Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLayout,controllerRun}.ts`, `controllerLayout.test.ts`; `apps/client/src/net/session.ts`; `apps/client/src/render/{BuildingView,ghostGlide}.ts`; `apps/client/src/scenes/GameScene.ts`; `apps/client/src/sim/NetSimHost.ts`; `apps/client/src/ui/{ControllerScreen,ShopScreen}.tsx`, `shopStore.ts`, `overlay.css`; `apps/server/src/net/{limits,messageGuard}.ts`, `messageGuard.test.ts`; `apps/server/src/rooms/RunRoom.ts`; `packages/shared/src/{index,net/messages,config/balanceSchema}.ts`, `config/balance/controls.json`, `config/balance.test.ts`, `zombies/carCorner.test.ts`; `docs/native/protocol-log.md`; `tools/bots/controllersInRun.test.ts`; `tools/checks/{controllerDomLayout,progressionWiring}.test.ts`; `tools/tv/{tvPages,tvRig}.ts`; `sprint-status.yaml` (this story's line).
+
+### Change Log
+
+- 2026-12-25: built.

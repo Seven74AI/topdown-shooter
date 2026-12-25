@@ -487,14 +487,12 @@ export class ControllerBuild {
     const c = world.balance.controls.build;
     const { nowMs, can } = this.f;
     const update = (): boolean => undo.update(world, host.localPlayerId, this.pending, nowMs, c.undoWindowMs, c.pendingTimeoutMs, can, !this.overlay, this.sendSell);
-    const was = undo.visible;
     update();
     if (this.take("undo")) {
       const id = undo.press(nowMs);
       if (id !== 0) host.sellBuilding(id);
       update();
     }
-    if (was && !undo.visible) this.quiet();
   }
 
   /** `state`: a build phase I am in; null when there is nothing of this to show. */

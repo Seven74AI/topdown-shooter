@@ -45,11 +45,11 @@ export function ControllerScreen() {
 function BuildList({ list, owned, limit }: { list: NonNullable<BuildView["list"]>; owned: number; limit: number }) {
   return (
     <div class="shop" data-testid="build-list" role="dialog" aria-label={CONTROLLER_TEXT.build}>
-      <div class="shop__panel">
+      <div class="shop__panel shop__panel--cards">
         <div class="shop__head">
           <h2 class="shop__title">{CONTROLLER_TEXT.build}</h2>
           <span class="shop__wallet">${list.wallet}</span>
-          <span data-testid="build-count">
+          <span class="build__count" data-testid="build-count">
             {owned} / {limit} built
           </span>
           <button type="button" class="btn btn--secondary btn--small" data-testid="build-close" onClick={() => controllerRun.current()?.closeBuildList()}>
@@ -61,7 +61,7 @@ function BuildList({ list, owned, limit }: { list: NonNullable<BuildView["list"]
             {list.message}
           </p>
         )}
-        <div class="shop__items">
+        <div class="shop__always build__list">
           {list.tiles.map((t) => (
             <button
               key={t.id}
@@ -180,7 +180,7 @@ function Plates({ s, move, aim }: { s: ControllerScreenState; move: { current: H
         class={`ctl__btn ${cls}`}
         style={at(buttonRect(l, id))}
         aria-label={label}
-        data-testid={`ctl-${id}`}
+        data-testid={id === "move" ? "ctl-near-move" : `ctl-${id}`}
         onClick={(e: MouseEvent) => e.detail === 0 && controllerRun.current()?.press(id)} // a finger pressed on the way down
         {...more}
       >

@@ -19,11 +19,14 @@ import {
   encodeInput,
   type PlayerInput,
   type PlayerState,
+  type RunJoined,
   type RunStateView,
   type SimEvent,
   type World,
 } from "@topdown/shared";
 import { randomBytes } from "node:crypto";
+import { ControllerGame } from "../../apps/client/src/controller/ControllerGame";
+import { ControllerHost } from "../../apps/client/src/controller/ControllerHost";
 import { NetSession, SCREEN_PLAYER_ID, type NetRoomLike } from "../../apps/client/src/net/session";
 import type { TvSurvivor } from "../../apps/client/src/net/tvSurvivor";
 import { NetSimHost } from "../../apps/client/src/sim/NetSimHost";
@@ -46,6 +49,8 @@ export interface RigPhone {
   readonly stick: { -readonly [K in keyof PlayerInput]: PlayerInput[K] };
   /** Called before each input. */
   onStep: ((step: number) => void) | null;
+  /** Story 16.7: the real controller on this line (`controllers`), in place of the rig's own stick. */
+  game: ControllerGame | null;
   /** It sends nothing (its app is in the background, its line is dead). */
   silent: boolean;
 }
@@ -88,8 +93,8 @@ const options = (intent: "create" | "join", name: string, extra: Record<string, 
   ...extra,
 });
 
-/** `count` phones in a build phase without waves (set `DEV_NO_WAVES=1` first). */
-export async function startTvRig(count: number, line: Line): Promise<TvRig> {
+/** `count` phones in a build phase without waves (set `DEV_NO_WAVES=1` first). `controllers`: they are real controllers (`ControllerGame`). */
+export async function startTvRig(count: number, line: Line, controllers = false): Promise<TvRig> {
   const { colyseus, port } = await bootTestServer();
   const lines: LagLine[] = [];
   const client = async (): Promise<Client> => {
@@ -108,7 +113,14 @@ export async function startTvRig(count: number, line: Line): Promise<TvRig> {
   for (let slot = 0; slot < count; slot++) {
     const room = await (await client()).joinById<RunStateView>(tv.roomId, options("join", `Phone ${slot}`));
     room.onMessage("*", () => {});
-    phones.push({ slot, id: `p${slot}`, room, stick: { ...NEUTRAL_INPUT }, onStep: null, silent: false });
+    const phone: RigPhone = { slot, id: `p${slot}`, room, stick: { ...NEUTRAL_INPUT }, onStep: null, silent: false, game: null };
+    if (controllers) {
+      const joined = await new Promise<RunJoined>((ok) => room.onMessage(S2C.RUN_JOINED, ok));
+      const host = new ControllerHost({ session: new NetSession(room as unknown as NetRoomLike, joined, () => {}) });
+      phone.game = new ControllerGame(host, serverBalance, () => {});
+      phone.game.resize(844, 390, { top: 0, right: 0, bottom: 0, left: 0 });
+    }
+    phones.push(phone);
     room.send(C2S.LOBBY_SET_READY, { ready: true });
   }
   await until("everyone ready", () => server.members.size === count && [...server.members.values()].every((m) => server.state.players.get(m.playerId)?.ready === true));
@@ -148,6 +160,17 @@ export async function startTvRig(count: number, line: Line): Promise<TvRig> {
     rig.onFrame?.(t);
   }, 1000 / 60);
   phones.forEach((p) => {
+    if (p.game) {
+      const game = p.game;
+      let at = performance.now();
+      const timer = setInterval(() => {
+        if (stopped) return clearInterval(timer);
+        const t = performance.now();
+        game.frame(t, (t - at) / 1000, false, true);
+        at = t;
+      }, 1000 / 60);
+      return;
+    }
     const bytes = new Uint8Array(INPUT_BYTES);
     let next = performance.now() + p.slot * 11;
     const step = (): void => {

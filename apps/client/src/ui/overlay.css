@@ -976,6 +976,11 @@ p.in-run-menu__title {
   .shop__tiers {
     gap: 3px;
   }
+
+  /* Story 16.7: "Flamethrower" was cut beside its picture */
+  .shop__always .shop__name--upgrade {
+    font-size: 14px;
+  }
 }
 
 .shop__tier-arrow {
@@ -5150,8 +5155,18 @@ button.lobby__district {
   font-size: 14px;
 }
 
-.build__item {
-  flex: 1 1 148px;
+.build__list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.build__count {
+  margin-right: auto;
+  font: 500 16px/1 var(--h1-font);
+  color: var(--h1-label);
 }
 
 .build__item--off {

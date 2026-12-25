@@ -71,6 +71,16 @@ const SETUP = `(async () => {
     },
   };
   document.head.append(Object.assign(document.createElement("style"), { textContent: ".dev-gear { display: none }" })); // a dev build's own button
+  // Story 16.7: buildings, and what the player does with them (after a moment: a button that just appeared ignores a tap)
+  const later = (ms) => new Promise((r) => setTimeout(r, ms));
+  let id = 20;
+  const press = async (id) => { await later(380); T.controllerRun.current().press(id); await later(120); };
+  Object.assign(T, {
+    press,
+    empty() { room.state.buildings.clear(); T.set({ x: 24, y: 16 }, { phase: "build" }); },
+    async near(type, owner, hp) { T.empty(); room.state.buildings.set(String(++id), { type, owner, gx: 50, gy: 32, rot: 0, hp, trap: 0 }); await later(400); },
+    async carry(type) { T.empty(); await press("build"); T.controllerRun.current().pickBuilding(type); await later(700); },
+  });
   T.set();
   setInterval(() => { if (!room.state.frozen) room.state.tick++; room.patch(); }, 50);
   controllerUi(uiStore, () => joined.controller).request("startOnline", new NetSession(room, joined, () => room.leave()));
@@ -79,9 +89,9 @@ const SETUP = `(async () => {
 /** Visible controller parts that overlap, leave the safe area, are too small, or have cut text. */
 const MEASURE = (s: (typeof SIZES)[number]) => `(() => {
   const bad = [];
-  const seen = [...document.querySelectorAll(".ctl__plate, .ctl__btn, .ctl__wave span, .ctl__stick, .held-chip, .evac__head, .evac__bottom, .in-run-menu .btn, .link-panel, .link-paused p")].filter((e) => e.getClientRects().length > 0);
+  const seen = [...document.querySelectorAll(".ctl__plate, .ctl__btn, .ctl__wave span, .ctl__carry, .build__item, .shop .btn, .shop__name--upgrade, .ctl__stick, .held-chip, .evac__head, .evac__bottom, .in-run-menu .btn, .link-panel, .link-paused p")].filter((e) => e.getClientRects().length > 0);
   const name = (e) => e.dataset.testid ?? (e.className || e.parentElement.className);
-  const behind = document.querySelector(".link-panel, .in-run-menu");
+  const behind = document.querySelector(".link-panel, .in-run-menu, .shop");
   const parts = seen.filter((e) => !behind || behind.contains(e)).map((e) => [name(e), e.getBoundingClientRect(), e]);
   for (const [n, r, e] of parts) {
     if (!n.includes("evac") && !n.includes("panel") && (r.left < ${s.left} - 0.5 || r.right > ${s.w - s.right} + 0.5 || r.top < 0 || r.bottom > ${s.h - s.bottom} + 0.5)) bad.push(n + " outside the safe area " + JSON.stringify(r));
@@ -124,6 +134,20 @@ const STATES: readonly { name: string; js: string; text: readonly (string | RegE
   { name: "three-gone", js: "T.set({}, {}, 3)", text: [/Christophe · reconnecting 1:4\d/, /Bartholome · reconnecting/] },
   { name: "revived", js: "T.set({ status: 'downed', downedTicksLeft: 380, reviveProgress: 128, reviveNeed: 60, hp: 0 }, {}, 3)", text: ["Being revived", "Downed · 19 s left"] },
   { name: "build", js: "T.set({}, { phase: 'build' }, 3)", text: ["Ready", /0 \/ 1/, /29 ?s/i, "Swap II", "FLAMETHROWER", "Molotovs"] },
+];
+
+/** Story 16.7: between waves, its own cases so that none runs over 30 s. */
+const BUILD_STATES: typeof STATES = [
+  { name: "build-empty", js: "T.empty()", text: ["Shop", "Build", "Ready"] },
+  { name: "near-mine", js: "T.near('smart_turret', 'p1', 20)", text: ["Repair", "Sell", "Move", "Swap II"] },
+  { name: "near-mine-upgrade", js: "T.near('wood_barricade', 'p1', 20)", text: ["Repair", "Upgrade", "Move"] },
+  { name: "near-teammates", js: "T.near('reinforced_barricade', 'p3', 20)", text: ["Repair"] },
+  { name: "build-list", js: "T.empty(); T.press('build')", text: ["Build", "Wood barricade", "Auto-turret", "Close"], after: "T.controllerRun.current().closeBuildList()" },
+  { name: "carry", js: "T.carry('wood_barricade')", text: ["Rotate", "Place", "Cancel", "Wood barricade", "Ready"], after: "T.press('cancel')" },
+  { name: "carry-blocked", js: "T.carry('auto_turret').then(() => { T.room.state.buildings.set('9', { type: 'auto_turret', owner: 'p3', gx: 0, gy: 0, rot: 0, hp: 9, trap: 0 }); const c = T.controllerRun.current().build.cell; Object.assign(T.room.state.buildings.get('9'), { gx: c.gx, gy: c.gy }); return new Promise((r) => setTimeout(r, 900)); })", text: ["Auto-turret", "Overlaps a building"], after: "T.press('cancel')" },
+  { name: "carry-longest", js: "T.near('reinforced_barricade', 'p1', 20).then(() => T.press('move')).then(() => new Promise((r) => setTimeout(r, 700)))", text: ["Move Reinforced barricade · free", "Place"], after: "T.press('cancel')" },
+  { name: "refused", js: "T.empty(); T.room.deliver('building.upgrade_refused', { reason: 'not_unlocked' })", text: ["Shop", "Build", /not unlocked|unlock/i] },
+  { name: "shop", js: "T.empty(); T.room.deliver('shop.offered', { build: 12, rev: 1, cards: ['assault_rifle', 'grenade_launcher', 'shotgun', 'flamethrower', 'smg', 'medkit'], sold: 0, rerollPrice: 40, canReroll: true }); T.press('shop')", text: ["$12480", "Reroll $40", "Grenade launcher", "Flamethrower", "Repair: stand by a building"], after: "T.controllerRun.current().build.shopAction({ type: 'close' })" },
 ];
 
 describe.skipIf(!pw)("the controller in a real browser", () => {
@@ -171,12 +195,12 @@ describe.skipIf(!pw)("the controller in a real browser", () => {
     return { page, cdp, requests, workers, errors, before };
   }
 
-  for (const s of SIZES)
-    it(`every state at ${s.w} × ${s.h}, notch ${s.left}`, async (ctx) => {
-      if (!browser) return ctx.skip();
+  for (const [what, states] of [["every state", STATES], ["shop and building", BUILD_STATES]] as const)
+    it.each(SIZES)(`${what} at $w × $h, notch $left`, async (s) => {
+      if (!browser) return;
       const { page, errors, workers } = await open(s);
       const bad: string[] = [];
-      for (const st of STATES) {
+      for (const st of states) {
         await page.evaluate(st.js);
         await page.waitForTimeout(300);
         const m = (await page.evaluate(MEASURE(s))) as { bad: string[]; text: string };

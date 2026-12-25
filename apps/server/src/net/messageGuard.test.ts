@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { INPUT_BYTES, PING_COOLDOWN_MS, decodeInput, encodeInput, playerInputSchema, NEUTRAL_INPUT, type PlayerInput } from "@topdown/shared";
 import { MessageGuard, bytesParser } from "./messageGuard";
-import { DROP_LOG_INTERVAL_MS, MAX_GHOST_MESSAGES_PER_S, MAX_INPUTS_PER_S, MAX_OTHER_MESSAGES_PER_S, PING_PER_S } from "./limits";
+import { DROP_LOG_INTERVAL_MS, MAX_GHOST_MESSAGES_PER_S, MAX_HAND_MESSAGES_PER_S, MAX_INPUTS_PER_S, MAX_OTHER_MESSAGES_PER_S, PING_PER_S } from "./limits";
 
 function setup() {
   let now = 0;
@@ -83,6 +83,19 @@ describe("MessageGuard", () => {
     for (let i = 0; i < 40; i++) ho(client, {});
     hg(client, {});
     expect(ghosts).toBe(MAX_GHOST_MESSAGES_PER_S + 1);
+  });
+
+  it("Story 16.7: a controller's hand has its own bucket: a flood never starves the shared one", () => {
+    const { guard, client } = setup();
+    let hands = 0;
+    let others = 0;
+    const any = { safeParse: (v: unknown) => ({ success: true as const, data: v }) };
+    const hh = guard.guard(any, () => hands++, "hand");
+    const ho = guard.guard(any, () => others++);
+    for (let i = 0; i < 100; i++) hh(client, {});
+    for (let i = 0; i < 40; i++) ho(client, {});
+    expect(hands).toBe(MAX_HAND_MESSAGES_PER_S);
+    expect(others).toBe(MAX_OTHER_MESSAGES_PER_S);
   });
 
   it("Story 8.7 (E8-P5): pings have their own 1/s bucket (burst 1): a flood never eats the shared one, nor the other way", () => {
