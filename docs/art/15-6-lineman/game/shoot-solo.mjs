@@ -32,6 +32,7 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await only("card", () => still("390-card", `${G}.hudModel.cardType==="lineman"&&${G}.hudModel.cardAgeMs>=1500`));
   await p.evaluate(`(async()=>{window.__s=await import("/@fs${ROOT}/packages/shared/src/index.ts");const w=${G}.host.world;w.run.buildTicksLeft=1;const f=()=>{if(w.run.phase==="wave"){w.waves.pending=0;}else setTimeout(f,4)};f()})()`);
   await p.waitForFunction(`${G}.host.world.run.phase==="wave"&&window.__s`);
+  await p.evaluate(`setInterval(()=>{const m=${G}.hudModel;if(m.cardType)m.cardTapped=true},100)`); // the card has its own still
   /** A clean street: no zombie, then a Lineman of look `v` at (dx, dy) from me. `hold`: he stands there. */
   const set = async (v, dx, dy, hold = false) => {
     // his body lies until the machines are back: let the one before go first
@@ -81,6 +82,16 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
     await p.evaluate(`(()=>{window.__k=.3;const w=${G}.host.world;w.debug.godMode=false;setInterval(()=>{for(const m of w.players.values())m.hp=100},20)})()`);
     for (const v of [0, 1, 2]) { await p.evaluate(`window.__k=1`); await set(v, 2.2, 0.3); await still("395-strike-" + "abc"[v], `(${G}.zombieView.images[id]?.frame.name??"").includes("strike3")&&v.drawn.hits>0`); }
     await p.evaluate(`${G}.host.world.debug.godMode=true`);
+  });
+  // His yellow hat (look B) beside an event's amber marker.
+  await only("amber", async () => {
+    await build([]); await set(1, 4, 0.5, true);
+    // the cheat arms the next wave's event: ask for this wave's, and all its zombies sent
+    if (!(await p.evaluate(`(()=>{const w=${G}.host.world,v=w.waves;v.number--;const ok=window.__s.forceEvent(w,"car_alarm");v.number++;v.queued=0;return ok})()`))) throw new Error("no event");
+    await p.waitForTimeout(1500);
+    // beside the armed car, on its open side
+    console.log("event", await p.evaluate(`(()=>{const g=${G},w=g.host.world,m=window.__me,c=w.special.carAlarm;if(!c.car)return "no car";const x=(c.minX+c.maxX)/2,y=c.maxY+1.2;m.x=m.prevX=x-3;m.y=m.prevY=y;const z=w.zombies,i=window.__id;clearInterval(window.__pin);window.__pin=setInterval(()=>{z.x[i]=z.prevX[i]=x-0.6;z.y[i]=z.prevY[i]=y},2);return c.car+" "+x+","+y})()`));
+    await p.waitForTimeout(2500); await still("397-amber", `true`);
   });
   await only("blackout", async () => {
     await build([["floodlight", 2.5, -1.2], ["auto_turret", 1.6, 1.2]]);
