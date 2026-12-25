@@ -379,6 +379,18 @@ describe("Story 15.2: only this run's cast is baked", () => {
     expect(typesOf(b)).toContain("screamer");
   });
 
+  it("Story 15.7: one that is on the screen goes before everything that waits, once each (who joins late has no card before it)", () => {
+    const { b, page } = run();
+    page();
+    requestCast(bit("riot") | bit("grabber"));
+    expect(typesOf(b)[0]).not.toBe("grabber");
+    castSeen(ZOMBIE_TYPES.indexOf("grabber"));
+    expect(typesOf(b)[0]).toBe("grabber");
+    castSeen(ZOMBIE_TYPES.indexOf("riot"));
+    castSeen(ZOMBIE_TYPES.indexOf("grabber")); // it was there before: the two don't change places each frame
+    expect(typesOf(b)[0]).toBe("riot");
+  });
+
   it("with the worker: the frames it already has are brought forward by name", () => {
     const { b, page } = run();
     page();

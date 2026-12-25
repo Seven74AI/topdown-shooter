@@ -683,6 +683,7 @@ export function clearCharCacheForTests(): void {
   bake = null;
   castWanted.clear();
   castMask = 0;
+  castShown = 0;
   castFirst = 0;
   lastPumpFrame = -1;
   bodyIdOf.clear();
@@ -756,9 +757,17 @@ export function requestCast(mask: number, coming = 0): void {
   sendToWorker(b);
   if (first.length > 0) b.worker?.postMessage({ gen: b.gen, frames: [], bodies: [], poses: [], first: first.map((f) => f.frame) } satisfies CharWorkerJob);
 }
-/** Story 15.2: a zombie of type index `ix` is on the screen: its pictures are needed whatever the cast says (dev switches). */
+/** The cast types that have been on the screen in this run (bits as `castMask`). */
+let castShown = 0;
+/**
+ * Story 15.2: a zombie of type index `ix` is on the screen: its pictures are needed whatever the cast says (dev switches).
+ * Story 15.7: the first time, before everything else that waits: who joins late saw a Grabber hold in its walk picture for as
+ * long as every other zombie took (it is the last type of the list).
+ */
 export function castSeen(ix: number): void {
-  if (((castMask >>> ix) & 1) === 0) requestCast(castMask | (1 << ix));
+  if (!bake || ((castShown >>> ix) & 1) === 1) return;
+  castShown |= 1 << ix;
+  requestCast(castMask | (1 << ix), ix + 1);
 }
 
 /** Story 15.2: a new run starts (its views aren't made yet): the last run's cast zombies leave the texture memory. */
