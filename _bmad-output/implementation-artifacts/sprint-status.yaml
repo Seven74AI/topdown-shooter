@@ -322,5 +322,5 @@ development_status:
   15-5-firefighter: done
   15-6-lineman: done
   15-7-grabber: review  # branch story-15-7
-  15-8-the-chained: ready-for-dev  # gated on the story before it; numbers approved
+  15-8-the-chained: in-progress  # part A on branch story-15-8, started from story-15-7
   epic-15-retrospective: optional
