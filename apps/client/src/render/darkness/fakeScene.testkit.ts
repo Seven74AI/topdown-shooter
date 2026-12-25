@@ -59,6 +59,18 @@ export class FakeObject {
     this.displayHeight = h;
     return this;
   }
+  /** Story 16.5: the part of the texture that is drawn (its px), null: all. */
+  crop: { x: number; y: number; w: number; h: number } | null = null;
+  setCrop(x: number, y: number, w: number, h: number): this {
+    this.crop = { x, y, w, h };
+    return this;
+  }
+  get isCropped(): boolean {
+    return this.crop !== null;
+  }
+  set isCropped(on: boolean) {
+    if (!on) this.crop = null;
+  }
   setOrigin(): this {
     return this;
   }

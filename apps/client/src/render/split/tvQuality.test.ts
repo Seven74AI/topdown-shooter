@@ -41,12 +41,30 @@ describe("Story 16.5 (AC 8): the TV's own quality", () => {
     run(q, c, tv.slowWindowS + 0.5, 20);
     run(q, c, tv.fastHoldS + 1, 60);
     expect(q.step).toBe(0);
-    run(q, c, tv.slowWindowS * 1.8, 20);
+    run(q, c, 2 * tv.slowWindowS, 20); // (the first window still has quick frames in it)
     expect(q.step).toBe(1);
     run(q, c, tv.fastHoldS + 1, 60);
     expect(q.step).toBe(1);
-    run(q, c, tv.fastHoldS + 1, 60);
+    run(q, c, tv.fastHoldS + tv.slowWindowS, 60);
     expect(q.step).toBe(0);
+  });
+
+  it("slow after a long quick while is seen within two windows; a step up that held is not held against it", () => {
+    const q = new TvQuality(tv, 2);
+    const c = { ms: 0 };
+    run(q, c, tv.slowWindowS + 0.5, 20);
+    run(q, c, tv.fastHoldS * 0.9, 60);
+    expect(q.step).toBe(1);
+    run(q, c, 2 * tv.slowWindowS, 20);
+    expect(q.step).toBe(2);
+    run(q, c, 2 * (tv.fastHoldS + tv.slowWindowS), 60);
+    expect(q.step).toBe(0);
+    run(q, c, tv.fastHoldS + tv.slowWindowS, 60); // quick for as long again
+    run(q, c, 2 * tv.slowWindowS, 20);
+    expect(q.step).toBeGreaterThan(0);
+    const down = q.step;
+    run(q, c, tv.fastHoldS + tv.slowWindowS, 60);
+    expect(q.step).toBe(down - 1); // after one wait, not two
   });
 
   it("in between it stays; a stopped page, a menu or a hidden tab never counts as slow", () => {

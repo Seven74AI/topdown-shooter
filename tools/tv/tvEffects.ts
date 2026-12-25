@@ -4,17 +4,20 @@
  *   npx tsx tools/tv/tvEffects.ts <out folder> views <stage 1–5> [diagonal|straight] [dark|fog]    1 to 4 views
  *   npx tsx tools/tv/tvEffects.ts <out folder> slide <stage> [diagonal|straight] [dark]        two part and meet again, frame by frame
  *   npx tsx tools/tv/tvEffects.ts <out folder> marks <stage> [diagonal|straight] [dark]        a boss, an event, loot, an objective, pings
+ *   npx tsx tools/tv/tvEffects.ts <out folder> lost <stage> [diagonal|straight] [dark|fog]    the graphics are lost and come back; then a second run
+ *   npx tsx tools/tv/tvEffects.ts <out folder> slow <stage>    a computer too slow for all of it (this container): what the TV does by itself
  */
-import { BOSS_ATTACK, BOSS_STATE, C2S, DROP_PHASE, EVENT_KINDS, EVENT_PHASE, LOOT_BAG, OBJECTIVE_STATE, TWIST_KINDS, setForcedBlackout, spawnZombie } from "@topdown/shared";
+import { BOSS_ATTACK, BOSS_STATE, C2S, DROP_PHASE, EVENT_KINDS, EVENT_PHASE, LOOT_BAG, OBJECTIVE_STATE, TWIST_KINDS, changeDecayStage, gearBit, setForcedBlackout, spawnZombie } from "@topdown/shared";
 import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
+import { until } from "./tvRig";
 import { SCENES, openTvStage } from "./tvStage";
 
 const [out = "tv-effects", what = "views", stageArg = "5", style = "diagonal", darkArg = ""] = process.argv.slice(2);
 const stage = Number(stageArg);
 const dark = darkArg === "dark";
 const twist = darkArg === "fog"; // a Fog wave, lights on
-const { page, browser, world, phones, put, errors } = await openTvStage(out, stage, style, dark);
+const { page, browser, server, world, phones, put, errors } = await openTvStage(out, stage, style, dark);
 const tag = `${what}-${style}-s${stage}${dark ? "-dark" : twist ? "-fog" : ""}`;
 const results: Record<string, unknown> = {};
 const views = (): Promise<number> => page.evaluate(() => (globalThis as any).__game.scene.getScene("Game").splitCams.layout.count);
@@ -36,6 +39,77 @@ if (what === "views") {
     await page.screenshot({ path: `${out}/${tag}-${name.replaceAll(" ", "-")}.png` });
     results[name] = await views();
   }
+  // a beam of 12 m reaches over the line, into a view of somewhere else or of the same place
+  world.players.forEach((p) => (p.gear = gearBit(world.balance, "tactical_flashlight")));
+  for (const [name, at] of [["beam over a line", [[5, 15], [5, 17], [42, 15], [42, 17]]], ["beam into the next view", [[15, 15], [15, 16.5], [37, 15], [37, 16.5]]]] as [string, [number, number][]][]) {
+    put(at);
+    await page.waitForTimeout(1800);
+    await page.screenshot({ path: `${out}/${tag}-${name.replaceAll(" ", "-")}.png` });
+    results[name] = await views();
+  }
+} else if (what === "lost") {
+  put(SCENES["4 views"] as [number, number][]);
+  const state = () => page.evaluate(() => {
+    const g = (globalThis as any).__game;
+    const own = g.textures.getTextureKeys().filter((k: string) => k.startsWith("fx_darkness_gl"));
+    const px = own.reduce((n: number, k: string) => n + g.textures.get(k).getSourceImage(0).width * g.textures.get(k).getSourceImage(0).height, 0);
+    return { views: g.scene.getScene("Game").splitCams.layout.count, own, mb: +((px * 4) / 1e6).toFixed(2), textures: g.textures.getTextureKeys().length };
+  });
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path: `${out}/${tag}-before.png` });
+  results["before"] = await state();
+  await page.evaluate(async () => {
+    const lose = (globalThis as any).__game.renderer.gl.getExtension("WEBGL_lose_context");
+    lose.loseContext();
+    await new Promise((r) => setTimeout(r, 600));
+    lose.restoreContext();
+  });
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: `${out}/${tag}-after.png` });
+  results["after"] = await state();
+  // a second run on the same page
+  const s = server as any;
+  s.endRun(s.controller, 1);
+  await until("the results", () => server.state.phase === "results");
+  await page.waitForTimeout(1000);
+  phones[0]!.send(C2S.LOBBY_RETURN, {});
+  await until("the lobby", () => server.state.phase === "lobby");
+  for (const r of phones) r.send(C2S.LOBBY_SET_READY, { ready: true });
+  await until("everyone ready again", () => [...server.members.values()].every((m) => server.state.players.get(m.playerId)?.ready === true));
+  phones[0]!.send(C2S.RUN_START, {});
+  await until("the second run", () => server.controller?.world.run.phase === "build" && server.controller.world !== world, 20_000);
+  const again = server.controller!.world;
+  again.debug.godMode = true;
+  changeDecayStage(again, stage);
+  if (dark) setForcedBlackout(again, 10);
+  (SCENES["4 views"] as [number, number][]).forEach(([x, y], i) => Object.assign(again.players.get(`p${i}`)!, { x, y, prevX: x, prevY: y }));
+  await page.waitForTimeout(6000);
+  await page.screenshot({ path: `${out}/${tag}-second-run.png` });
+  results["second run"] = await state();
+} else if (what === "slow") {
+  put(SCENES["4 views"] as [number, number][]);
+  await page.evaluate(() => delete (globalThis as any).__game.scene.getScene("Game").tvQuality.frame); // the real one again
+  const t0 = Date.now();
+  const steps: unknown[] = [];
+  let last = "";
+  while (Date.now() - t0 < 40_000) {
+    const now = await page.evaluate(() => {
+      const g = (globalThis as any).__game.scene.getScene("Game");
+      return { step: g.tvQuality.step, straight: g.tvQuality.straight, zoom: g.game.canvas.width };
+    });
+    if (JSON.stringify(now) !== last) steps.push({ s: Math.round((Date.now() - t0) / 1000), ...now });
+    last = JSON.stringify(now);
+    if (now.straight) break;
+    await page.waitForTimeout(250);
+  }
+  results["steps"] = steps;
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${out}/${tag}-straight.png` });
+  await page.mouse.click(1243, 36);
+  await page.waitForTimeout(700);
+  results["menu"] = await page.locator('[data-testid="tv-too-slow"]').textContent({ timeout: 3000 }).catch(() => "missing");
+  results["kept"] = await page.evaluate(() => (globalThis as any).localStorage.getItem("topdown.tv.split"));
+  await page.screenshot({ path: `${out}/${tag}-menu.png` });
 } else if (what === "marks") {
   const boss = { x: 24, y: 2.5, kind: 0 };
   let extras = true;

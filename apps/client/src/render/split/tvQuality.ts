@@ -15,6 +15,8 @@ export class TvQuality {
   private lastMs = -1;
   private sinceMs = 0;
   private frames = 0;
+  /** How long it has been quick without a break (s). */
+  private quickS = 0;
   private holdS: number;
   private rose = false;
 
@@ -38,19 +40,16 @@ export class TvQuality {
     const s = (nowMs - this.sinceMs) / 1000;
     if (s < this.tv.slowWindowS) return false;
     const fps = this.frames / s;
-    if (fps < this.tv.slowFps) {
-      this.restart(nowMs);
-      return this.down();
-    }
-    if (fps < this.tv.fastFps) {
-      this.restart(nowMs);
-      return false;
-    }
-    if (s < this.holdS) return false;
-    this.restart(nowMs);
+    // window by window: quick frames of long ago hide no slow ones
+    this.sinceMs = nowMs;
+    this.frames = 0;
+    this.quickS = fps < this.tv.fastFps ? 0 : this.quickS + s;
+    if (fps < this.tv.slowFps) return this.down();
+    if (this.quickS < this.holdS) return false;
+    this.quickS = 0;
+    this.rose = this.step > 0; // (quick for as long after a step up: that one is kept)
     if (this.step === 0) return false;
     this.step--;
-    this.rose = true;
     return true;
   }
 
@@ -66,5 +65,6 @@ export class TvQuality {
   private restart(nowMs: number): void {
     this.sinceMs = nowMs;
     this.frames = 0;
+    this.quickS = 0;
   }
 }
