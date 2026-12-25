@@ -1,4 +1,4 @@
-# Puts shoot-no-power.mjs's stills on sheets 428 (the game beside the picked still) and 429 (how it comes and goes): python3 no-power-sheets.py <dir> <outDir>
+# Puts shoot-no-power.mjs's stills on sheets 428 (the game beside the picked still) , 429 (how it comes and goes) and 437 (stacked machines): python3 no-power-sheets.py <dir> <outDir>
 import sys
 from PIL import Image, ImageDraw, ImageFont
 D, OUT = sys.argv[1:3]
@@ -25,3 +25,8 @@ for j, w in enumerate((844, 568)):
         if j == 0: d.text((x, 92), t, font=F(16), fill=(255, 200, 90))
     d.text((26, 118 + j * 222 + 160), f"{w} wide", font=F(15), fill="white")
 im.save(f"{OUT}/429-no-power-comes-and-goes.png")
+im, d = page(1480, 1110, "437  Choice 39: the icon lower, on its own machine", "Real game. Stacked, from the left: only the LOWER is off, only the UPPER, both. Below: the left of two; the lower lamp of two.")
+for j, w in enumerate((844, 568)):
+    for i, (k, t) in enumerate((("whole", "whole"), ("damaged", "damaged"))):
+        x, y = 24 + i * 725, 118 + j * 495; d.text((x, y - 24), f"{w} wide, {t}", font=F(17), fill=(255, 200, 90)); im.paste(cut(f"stack-{k}", w, 0.4, -2.0 if w == 844 else -1.65, 6.0 if w == 844 else 5.4, 1.6 if w == 844 else 1.65, (708, 455 if w == 844 else 467)), (x, y))
+im.save(f"{OUT}/437-icon-on-its-machine.png")

@@ -14,6 +14,7 @@ import { MachineOffIcons, NO_POWER, OFF_ICON_M } from "./MachineOffIcons";
 import { ABOVE_DARK, DARKNESS_DEPTH } from "./darkness/aboveDark";
 import { fakeScene } from "./darkness/fakeScene.testkit";
 import { OFF_ICON, PowerLook, dying } from "./powerLook";
+import { BADGE_M } from "./statusIconPlan";
 import { TURRET } from "./turretPlan";
 
 const balance = loadBalance();
@@ -28,7 +29,7 @@ function stage() {
   const s = {
     w, v, fs, power,
     setFog: (f: typeof fog) => void (fog = f),
-    put: (type: string, x = 20): Building => addBuildingAt(w, { id: w.buildings.nextId++, type, ownerId: "p0", gx: x / BUILD_GRID_M, gy: 20 / BUILD_GRID_M, rot: 0, hp: 1e6 })!,
+    put: (type: string, x = 20, y = 20): Building => addBuildingAt(w, { id: w.buildings.nextId++, type, ownerId: "p0", gx: x / BUILD_GRID_M, gy: y / BUILD_GRID_M, rot: 0, hp: 1e6 })!,
     set: (b: Building, off: boolean): void => void (b.off = off ? { ticks: 40, by: -1, gen: 0, x: 0, y: 0 } : null),
     /** `sec` seconds in frames of 10 ms. */
     run: (sec: number): void => {
@@ -101,17 +102,31 @@ describe("the icon over a machine a Lineman switched off (designer 2026-12-25: 3
     s.frame(0.016);
     expect(s.icons().map((o) => [o.alpha, o.displayWidth])).toEqual([[1, OFF_ICON_M.size]]);
   });
-  it("a damaged turret: above its health bar; a damaged lamp's bar is on the lamp, so the icon stays", () => {
+  it("choice 39: of machines stacked 1 m apart, it is plain which one is off: the icon is nearest to its own, whole or damaged", () => {
+    for (const type of ["auto_turret", "smart_turret", "floodlight"])
+      for (const frac of [1, 0.4])
+        for (const off of [[0], [1], [0, 1]]) {
+          const s = stage();
+          const pair = [s.put(type, 20, 20), s.put(type, 20, 21)]; // the upper one, the lower one
+          expect(buildingCentreY(pair[1]!) - buildingCentreY(pair[0]!)).toBe(1);
+          for (const b of pair) b.hp = b.maxHp * frac;
+          for (const k of off) s.set(pair[k]!, true);
+          s.frame(0.016);
+          const nearest = s.icons().map((o) => [0, 1].sort((a, b) => Math.abs(o.y - buildingCentreY(pair[a]!)) - Math.abs(o.y - buildingCentreY(pair[b]!)))[0]);
+          expect(nearest.sort(), `${type} ${frac}`).toEqual(off);
+          for (const o of s.icons()) for (const b of pair) expect(Math.abs(o.y - buildingCentreY(b)), "it covers no machine's middle").toBeGreaterThan(BADGE_M / 2);
+        }
+  });
+  it("a damaged machine's health bar stays free: a turret's above the icon, a lamp's (on its middle) below it", () => {
     for (const type of ["auto_turret", "smart_turret", "floodlight"]) {
       const s = stage();
       const b = s.put(type);
       b.hp = b.maxHp / 2;
       s.set(b, true);
       s.frame(0.016);
-      const o = s.icons()[0]!;
-      const low = o.y + OFF_ICON_M.size / 2;
-      if (type === "floodlight") expect(o.y).toBe(buildingCentreY(b) - OFF_ICON_M.up);
-      else expect(low).toBeLessThan(buildingCentreY(b) + TURRET.bar.y - TURRET.bar.h / 2 + 0.03); // only the badge's soft rim may touch it
+      const up = buildingCentreY(b) - s.icons()[0]!.y;
+      if (type === "floodlight") expect(up - BADGE_M / 2).toBeGreaterThan(0.07 + 0.02); // `BuildingView`: a bar 0.14 m high with its edge
+      else expect(up + BADGE_M / 2).toBeLessThan(-TURRET.bar.y - TURRET.bar.h / 2);
     }
   });
   it("sold or broken while off: its icon goes with it; the others keep theirs", () => {

@@ -1,21 +1,20 @@
 import type * as Phaser from "phaser";
-import { buildingCentreX, buildingCentreY, turretStats, type Building, type World } from "@topdown/shared";
-import { barFraction } from "./buildingLook";
+import { buildingCentreX, buildingCentreY, type Building, type World } from "@topdown/shared";
 import { ABOVE_DARK } from "./darkness/aboveDark";
 import { fxAtlasReady, fxFrame, fxTextureKey } from "./fx/fxAtlases";
 import { SpritePool, cropOrigin } from "./fx/fxKit";
 import type { PowerLook } from "./powerLook";
 import { BADGE_M } from "./statusIconPlan";
-import { TURRET } from "./turretPlan";
 
 export const NO_POWER = "fx_status_nopower_a";
 export const OFF_ICON_M = Object.freeze({
   /** The picture's side: the status icons' badge, with its soft rim. */
   size: BADGE_M * 1.12,
-  /** Its middle over the machine's middle. */
-  up: 0.92,
-  /** Over a turret's health bar: this far from the bar's middle. */
-  overBar: 0.4,
+  /**
+   * Its middle over the machine's middle (choice 39): on the machine's own top edge, under half a metre, so that with machines
+   * stacked 1 m apart it is always nearest to its own. A damaged turret's health bar stays free above it, a lamp's below it.
+   */
+  up: 0.48,
   /** It pops in from this size. */
   from: 0.6,
 });
@@ -56,12 +55,11 @@ export class MachineOffIcons {
       const y = buildingCentreY(b);
       const a = k * visibility(x, y); // in the fog the machine doesn't show, nor does its icon
       if (a <= 0) continue;
-      const bar = turretStats(world.balance, b.type) !== undefined && barFraction(b) < 1;
       const size = OFF_ICON_M.size * (OFF_ICON_M.from + (1 - OFF_ICON_M.from) * power.iconPop(b.id));
       pool
         .take(NO_POWER)
         .setOrigin(this.at.x, this.at.y)
-        .setPosition(x, y - (bar ? OFF_ICON_M.overBar - TURRET.bar.y : OFF_ICON_M.up))
+        .setPosition(x, y - OFF_ICON_M.up)
         .setDisplaySize(size * this.kw, size * this.kh)
         .setAlpha(a);
     }

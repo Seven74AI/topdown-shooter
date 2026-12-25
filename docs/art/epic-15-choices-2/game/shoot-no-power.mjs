@@ -1,5 +1,5 @@
 // The icon over a machine a Lineman switched off (36B, 37A), as the GAME draws it; "picked" is the still the designer picked (422 B) at the same places.
-//   node docs/art/epic-15-choices-2/game/shoot-no-power.mjs <outDir> <844|568> <still|go|low>     (one part at a time: about a minute each)
+//   node docs/art/epic-15-choices-2/game/shoot-no-power.mjs <outDir> <844|568> <still|go|low|stack>     (one part at a time: about a minute each)
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const OUT = process.argv[2], w = Number(process.argv[3]), h = w === 844 ? 390 : 320, PART = process.argv[4], ROOT = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, "");
@@ -32,7 +32,12 @@ const lineman = (dx, dy) => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.wor
 const until = (c) => p.waitForFunction(`(()=>{const v=${G}.linemanView,P=v.power,B=window.__b,e=(i)=>P.all.get(B[i].id),since=(i)=>P.clock-e(i).at;return ${c}})()`, null, { timeout: 20000 });
 const shot = async (name) => { await p.evaluate(`window.__game.loop.sleep()`); await p.screenshot({ path: `${OUT}/np-${name}-${w}.png` }); console.log(name, w, "icons", await p.evaluate("window.__n")); await p.evaluate(`window.__game.loop.wake()`); };
 const SET = [["auto_turret", 1.5, -1], ["smart_turret", 2.5, -1], ["floodlight", 3.8, -1], ["smart_turret", 1.5, 1.6, 0.55], ["auto_turret", 2.5, 1.6, 0.4], ["floodlight", 3.8, 1.6, 0.5]];
-if (PART !== "go") for (const lit of PART === "low" ? [false] : [true, false]) {
+if (PART === "stack") for (const hp of [1, 0.45]) {
+  // three stacks 1 m apart: only the lower one off, only the upper, both; then two side by side, the left one off; lamps, the lower off. Set by hand: no Lineman near
+  await build([["auto_turret", 1, -1.5, hp], ["auto_turret", 1, -0.5, hp], ["smart_turret", 2.5, -1.5, hp], ["smart_turret", 2.5, -0.5, hp], ["auto_turret", 4, -1.5, hp], ["smart_turret", 4, -0.5, hp], ["smart_turret", 1, 1, hp], ["auto_turret", 2, 1, hp], ["floodlight", 4, 0.8, hp], ["floodlight", 4, 1.8, hp]]);
+  await p.evaluate(`(()=>{clearInterval(window.__off);window.__off=setInterval(()=>{for(const i of [1,2,4,5,6,9])window.__b[i].off={ticks:40,by:-1,gen:0,x:0,y:0}},2)})()`);
+  await until("[1,2,4,5,6,9].every(i=>e(i)?.off&&since(i)>0.6)"); await p.waitForTimeout(300); await shot("stack-" + (hp < 1 ? "damaged" : "whole"));
+} else if (PART !== "go") for (const lit of PART === "low" ? [false] : [true, false]) {
   await build([...SET, ...(lit ? [["floodlight", -1.2, 0.4]] : [])]); await lineman(4.9, 0.3);
   await until(`[0,1,2,3,4,5].every(i=>e(i)?.off&&since(i)>0.6)${lit ? "&&B[6].off===null" : ""}`);
   for (const dark of [false, true]) {
