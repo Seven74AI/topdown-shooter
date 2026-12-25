@@ -58,16 +58,17 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
     await still("383-jet-cut", `v.cold.jet[0]===1&&(window.__j=(window.__j??0)+1)>12`);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   });
-  // The Behemoth isn't protected: it stands behind the cold air and loses health though no flame reaches it.
+  // The Behemoth stands behind the cold air: no flame reaches it, and it loses nothing.
   await only("boss", async () => {
     await p.evaluate(`window.__k=.35`);
-    await set(1, 3.2, 2.6);
-await p.waitForFunction(`${G}.hudModel.cardType===""||${G}.hudModel.cardAgeMs>6000`, null, { timeout: 30000 }).catch(() => {});
-    await p.evaluate(`(()=>{const w=${G}.host.world,B=w.boss,m=window.__me,f=window.__id,z=w.zombies,X=m.x,Y=m.y;B.state=2;B.hp=B.maxHp=1e4;B.facing=Math.PI;window.__hp=B.hp;window.__pin=()=>{B.state=2;B.gapTicks=99;B.attack.live=false;m.x=m.prevX=X;m.y=m.prevY=Y;B.x=X+5.6;B.y=Y+.2;z.x[f]=z.prevX[f]=X+3.2;z.y[f]=z.prevY[f]=Y+2.6};setInterval(window.__pin,3)})()`);
+    await set(1, 4.3, 1.6);
+await p.waitForFunction(`${G}.hudModel.cardType!==""`, null, { timeout: 9000 }).catch(() => {});
+    await p.evaluate(`${G}.hudModel.cardTapped=true`);
+    await p.evaluate(`(()=>{const w=${G}.host.world,B=w.boss,m=window.__me,f=window.__id,z=w.zombies,X=m.x,Y=m.y;B.state=2;B.hp=B.maxHp=1e4;B.facing=Math.PI;window.__hp=B.hp;window.__pin=()=>{B.state=2;B.gapTicks=99;B.attack.live=false;m.x=m.prevX=X;m.y=m.prevY=Y;B.x=X+6.2;B.y=Y+.2;z.x[f]=z.prevX[f]=X+4.3;z.y[f]=z.prevY[f]=Y+1.6};setInterval(window.__pin,3)})()`);
     const cdp = await p.context().newCDPSession(p), q = { x: w * 0.8, y: h * 0.62, id: 7 };
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [q] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...q, x: q.x + 55 }] });
-    await still("383-jet-boss", `w.boss.hp<window.__hp-60&&v.cold.jet[0]===1`);
+    await still("383-jet-boss", `v.cold.jet[0]===1&&(window.__j=(window.__j??0)+1)>40`);
     console.log("boss lost", await p.evaluate(`window.__hp-${G}.host.world.boss.hp`));
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   });

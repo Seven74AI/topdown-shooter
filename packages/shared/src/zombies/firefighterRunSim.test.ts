@@ -55,4 +55,30 @@ describe("Story 15.5: whole runs with Firefighters", () => {
     expect(swaps).toBeGreaterThan(5);
     expect(log.firefighters.killed).toBeGreaterThan(20);
   });
+
+  it("the same with a Behemoth in waves 3 and 6, which the cold air can shelter from their jets: both fall, no wave hangs", () => {
+    let swaps = 0;
+    const bosses: number[] = [];
+    const log = runHeadless({
+      balance,
+      seed: 3,
+      players: 2,
+      vote: "extract",
+      god: true,
+      list: [],
+      setup: (w) => {
+        w.debug.cast = [{ type: "firefighter", wave: 1 }];
+        w.debug.bossWaves = [3, 6];
+        w.events.subscribe((e) => {
+          if (e.type === "weapon.swapped" && e.weapon === "pistol") swaps++;
+          if (e.type === "boss.killed") bosses.push(w.waves.number);
+          if (e.type === "wave.started") for (const p of w.players.values()) setLoadout(balance, p.loadout, ["flamethrower", "pistol"]);
+        });
+      },
+    });
+    say(`[firefighter run] with a boss: ${JSON.stringify(log.firefighters)}, ${swaps} swaps, bosses in ${bosses.join(" and ")}, ${log.wavesCleared} waves`);
+    expect([log.timedOut, log.wavesCleared]).toEqual([false, 10]);
+    expect(bosses).toEqual([3, 6]);
+    expect(swaps).toBeGreaterThan(5);
+  });
 });

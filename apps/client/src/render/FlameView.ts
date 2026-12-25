@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { MUZZLE_OFFSET_M, shotBlockT, type Balance, type World } from "@topdown/shared";
+import { MUZZLE_OFFSET_M, TORCH_CONE_DEG, shotBlockT, type Balance, type World } from "@topdown/shared";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import type { ColdAir } from "./coldAir";
 import { JET_SMOKE, jetSmoke } from "./firefighterPlan";
@@ -125,7 +125,7 @@ export class FlameView {
     const ox = x + dirX * muzzleM;
     const oy = y + dirY * muzzleM;
     const half = ((w.coneDeg / 2) * Math.PI) / 180;
-    const style: FlameStyle = w.coneDeg >= 40 ? FLAME_STYLE.TORCH : FLAME_STYLE.JET; // FS2 wide torch, FS1 narrow jet
+    const style: FlameStyle = w.coneDeg >= TORCH_CONE_DEG ? FLAME_STYLE.TORCH : FLAME_STYLE.JET; // FS2 wide torch, FS1 narrow jet
     this.jets.emit(k, this.dt, this.rate, style, ox, oy, dirX, dirY, w.rangeM, half, NOZZLE_PAST_MUZZLE_M, this.clip, muzzleM);
     // the floor glow along the cone, stopped at a car on the axis (as the flames are)
     const t = this.clip(ox, oy, ox + dirX * w.rangeM, oy + dirY * w.rangeM);

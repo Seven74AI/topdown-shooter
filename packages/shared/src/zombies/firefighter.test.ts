@@ -1,7 +1,8 @@
 /** Story 15.5: fire gives way to a Firefighter. Every rule has a Walker in its place as the control. */
+import { BOSS_STATE } from "../boss/bossState";
 import { describe, expect, it } from "vitest";
 import { loadBalance } from "../config/balance";
-import { REWIND_MAX_TICKS, TICK_DT_S } from "../config/constants";
+import { JET_FLAME_SHARE, REWIND_MAX_TICKS, TICK_DT_S } from "../config/constants";
 import { botConfigOf, botInput, botViewFromWorld, createBotView } from "../bots/botPolicy";
 import { addBuildingAt } from "../buildings/buildings";
 import { applyZombieDamage } from "../combat/damage";
@@ -161,7 +162,7 @@ describe("Story 15.5: the Firefighter", () => {
         expect(lost(w, v) > 0, `${weapon} ${guard} ${d}`).toBe(burns);
       }
   });
-  it("killed in the middle of a jet: one behind it burns from the next pulse on; the Behemoth and a teammate behind it always did", () => {
+  it("killed in the middle of a jet: everyone behind it burns from the next pulse on, a teammate too", () => {
     const { w, p } = open();
     const g = put(w, "firefighter", 12, 18.5);
     const v = put(w, "walker", 15.9, 16);
@@ -170,10 +171,12 @@ describe("Story 15.5: the Firefighter", () => {
     shoot(w, p, 40);
     expect(lost(w, v)).toBe(0);
     expect(w.zombies.igniteTicks[v]).toBe(0);
-    expect(q.hp).toBeLessThan(1000);
+    expect(q.hp).toBe(1000);
     killZombie(w, g, null, "cheat");
     shoot(w, p, 1 + ticksFor((balance.weapons.flamethrower as { pulseS: number }).pulseS));
     expect(lost(w, v)).toBeGreaterThan(0);
+    shoot(w, p, 20);
+    expect(q.hp).toBeLessThan(1000);
   });
 
   it("a lying Sleeper in the cold air takes nothing from a jet", () => {
@@ -200,17 +203,60 @@ describe("Story 15.5: the Firefighter", () => {
     expect(hp("firefighter", 11.3, 18.7)).toBe(40); // it lies behind the cold air, 3.2 m from its middle
   });
 
-  it("the Behemoth's and a teammate's share of the jet stay as they are", () => {
-    const mate = (guard: Guard): number => {
+  it("the jet stops for a teammate and the Behemoth too: behind the cold air or in it nothing, beside it as ever; a Walker stops nothing", () => {
+    const pain = (guard: Guard, gx: number, gy: number, who: "mate" | "boss"): number => {
       const { w, p } = open();
-      const q = addPlayer(w, "p1", 13, 16);
+      const q = addPlayer(w, "p1", who === "mate" ? 15 : 40, 16);
       q.hp = q.maxHp = 1000;
-      put(w, guard, 14, 16);
+      Object.assign(w.boss, { x: who === "boss" ? 17 : 40, y: 16, prevX: 17, prevY: 16, state: BOSS_STATE.WALK, hp: 1000, maxHp: 1000 });
+      put(w, guard, gx, gy);
       shoot(w, p, 20);
-      return 1000 - q.hp;
+      return who === "mate" ? 1000 - q.hp : 1000 - w.boss.hp;
     };
-    expect(mate("walker")).toBeGreaterThan(0);
-    expect(mate("firefighter")).toBe(mate("walker"));
+    for (const who of ["mate", "boss"] as const) {
+      const whole = pain("walker", 12.5, 18.5, who);
+      expect(whole, who).toBeGreaterThan(0);
+      expect(pain("firefighter", 12.5, 18.5, who), `${who} behind`).toBe(0);
+      expect(pain("firefighter", 14, 17, who), `${who} in it`).toBe(0);
+      expect(pain("firefighter", 12.5, 20.5, who), `${who} beside`).toBe(whole);
+    }
+  });
+  it("the Behemoth's edge: hurt exactly when a flame on its way to it is drawn on its body, over a sweep of places", () => {
+    // the picture's own rule: a flame flies along a ray of the cone from the nozzle, and is drawn while the straight way to it from the flamer meets no cold air
+    const drawn = (gx: number, gy: number): number => {
+      let n = 0;
+      for (let deg = -10 * JET_FLAME_SHARE; deg <= 10 * JET_FLAME_SHARE; deg += 0.05) {
+        const dx = Math.cos((deg * Math.PI) / 180);
+        const dy = Math.sin((deg * Math.PI) / 180);
+        for (let d = 0; d <= 6; d += 0.02) {
+          const x = 10 + 0.5 + dx * d;
+          const y = 16 + dy * d;
+          if (Math.hypot(x - 16.5, y - 16) >= balance.boss.radiusM) continue;
+          let free = true;
+          for (let k = 0; k <= 1 && free; k += 0.005) free = Math.hypot(10 + (x - 10) * k - gx, 16 + (y - 16) * k - gy) >= COLD.radiusM;
+          if (free) n++;
+          break;
+        }
+      }
+      return n;
+    };
+    const seen = [0, 0, 0];
+    for (let gx = 11; gx <= 21; gx += 0.5)
+      for (let gy = 18; gy <= 20.4; gy += 0.1) {
+        const { w, p } = open();
+        Object.assign(w.boss, { x: 16.5, y: 16, prevX: 16.5, prevY: 16, state: BOSS_STATE.WALK, hp: 1000, maxHp: 1000 });
+        put(w, "firefighter", gx, gy);
+        shoot(w, p, 1);
+        const n = drawn(gx, gy);
+        if (n > 0 && n < 8) {
+          seen[2]!++; // a sliver under 0.4°: too thin to tell
+          continue;
+        }
+        expect(w.boss.hp < 1000, `${gx.toFixed(1)}, ${gy.toFixed(1)}: ${n}`).toBe(n > 0);
+        seen[n > 0 ? 1 : 0]!++;
+      }
+    expect(Math.min(seen[0]!, seen[1]!)).toBeGreaterThan(50);
+    expect(seen[2]).toBeLessThan(20);
   });
 
   it("a burning zombie goes out in it before the next pulse, stays lit at 3.1 m, and what burnt it still earns the assist", () => {

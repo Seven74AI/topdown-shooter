@@ -6,6 +6,7 @@ import { createWorld, step, type World } from "../core/world";
 import { snapshotWorld } from "../core/worldSnapshot";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { addPlayer } from "../player/player";
+import { isBossWave } from "../boss/bossState";
 import { applyStartWave } from "../run/devStartWave";
 import { skipWave, startBuild, startWave } from "../run/runStateMachine";
 import { TWIST_KINDS, type TwistKind } from "../twists/twistState";
@@ -243,6 +244,21 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     });
   });
 
+  it("no new zombie ever arrives in a boss wave (its card would lie under the Behemoth's bar): 300 seeds, 60 waves, with and without Stay", () => {
+    let cards = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const w = createWorld({ balance, seed });
+      drawCast(w);
+      for (const endless of [false, true])
+        for (let wave = 1; wave <= 60; wave++) {
+          w.run.endless = endless;
+          if (castTypeArriving(w, wave) < 0) continue;
+          cards++;
+          expect(isBossWave(balance, wave, endless), `seed ${seed} wave ${wave}`).toBe(false);
+        }
+    }
+    expect(cards).toBeGreaterThan(300);
+  });
   it("none in waves 1 to 3, nor in a dev start at wave 10; every endless wave has the whole pool", () => {
     for (const n of [1, 2, 3]) expect(special(atWave(n)).slice(1)).toEqual([0, 0]);
     const ten = createWorld({ balance, seed: 5, map: DOWNTOWN_MAP, systems: noAi });
