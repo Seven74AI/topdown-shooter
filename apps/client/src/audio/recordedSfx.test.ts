@@ -122,6 +122,8 @@ describe("recorded cues", () => {
       "zombie_sleeper_twitch", "zombie_sleeper_rise",
       // Story 15.3
       "zombie_looter_steal", "zombie_looter_paid",
+      // Story 15.5
+      "zombie_firefighter_breath", "fire_doused",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch", "looter_run"]);
@@ -577,4 +579,19 @@ it("Story 15.3: every Looter sound stays under the Screamer's scream and peaks a
     expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
   }
   expect(new Set([steal!.gain, LOOPS.looter_run.gain, paid!.gain]).size).toBe(1); // the levels are in the clips
+});
+
+it("Story 15.5: a Firefighter's breath and the hiss stay under the Screamer's scream, at the picked levels between them", () => {
+  // integrated loudness (LUFS) and peak (dBFS) of the shipped clips: ffmpeg ebur128, 2026-12-25
+  const CLIP = { mourner: [-10.1, -1.0], breath: [-25.1, -9.0], doused: [-18.2, -2.5] } as const;
+  const credits = JSON.parse(clipCredits) as Record<string, { bytes: number }>;
+  expect(["z_firefighter_breath", "z_fire_doused"].map((k) => credits[k]?.bytes)).toEqual([27838, 12164]); // another clip: measure it again
+  const db = (gain: number): number => 20 * Math.log10(gain);
+  const scream = db(CUES.zombie_screamer_scream!.gain);
+  const { zombie_firefighter_breath: breath, fire_doused: doused, zombie_looter_paid: paid } = CUES;
+  for (const [clip, gain] of [[CLIP.breath, breath!.gain], [CLIP.doused, doused!.gain]] as const) {
+    expect(clip[0] + db(gain)).toBeLessThan(CLIP.mourner[0] + scream);
+    expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
+  }
+  expect([breath!.gain, doused!.gain]).toEqual([paid!.gain, paid!.gain]); // the levels are in the clips
 });

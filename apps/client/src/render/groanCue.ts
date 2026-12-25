@@ -21,6 +21,8 @@ export interface GroanTiming {
 }
 export const WALKER_GROAN: GroanTiming = { firstMaxS: 3, minS: 4, maxS: 9 };
 export const CRAWLER_GROAN: GroanTiming = { firstMaxS: 2, minS: 3, maxS: 6 };
+/** Story 15.5: the breath in his mask. */
+export const FIREFIGHTER_BREATH: GroanTiming = { firstMaxS: 3, minS: 3, maxS: 5 };
 
 export class GroanCues {
   private readonly nextAtS: Float64Array;

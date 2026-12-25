@@ -19,6 +19,7 @@ import { drawCrawler2, drawRunner2, drawWalker2 } from "./commonzArt";
 import { drawZombie } from "./spriteArt";
 import { drawBloater } from "./bloaterArt";
 import type { NewZombieType } from "./newZombieFrames";
+import { drawFirefighter, type FirefighterPose } from "./firefighterArt";
 import { drawLooter, type LooterPose } from "./looterArt";
 import { drawRiot, type RiotKey } from "./riotArt";
 import { drawScreamer, type ScreamKey } from "./screamerArt";
@@ -29,7 +30,7 @@ type G = CanvasRenderingContext2D;
 type Pt = [number, number];
 const { shade, blobPath, fillP, strokeP, part, clothTex, skinTex, drawLimb, E } = artKit;
 
-/** The types whose poses are cut from their standing picture (the Screamer, the Riot zombie, the Sleeper and the Looter have a drawing per pose). */
+/** The types whose poses are cut from their standing picture (the Screamer, the Riot zombie, the Sleeper, the Looter and the Firefighter have a drawing per pose). */
 export type PartsType = Exclude<ZombieTypeId, NewZombieType>;
 /** Where each part of a type sits in its reference drawing (measured on a grid render of the game's art; the page's). */
 interface Rig {
@@ -113,7 +114,7 @@ export interface Pose {
   readonly acid?: number;
   readonly seed?: number;
   /** Stories 14.3 / 14.4: the pose of the type's own drawing. */
-  readonly model?: ScreamKey | RiotKey | SleeperPose | LooterPose;
+  readonly model?: ScreamKey | RiotKey | SleeperPose | LooterPose | FirefighterPose;
 }
 
 function drawBase(g: G, type: PartsType, r: number, v: number, p: Pose): void {
@@ -273,6 +274,7 @@ export function drawPose(g: G, type: ZombieTypeId, r: number, v: number, p: Pose
   if (type === "riot") return drawRiot(g, r, v, (p.model ?? "walk") as RiotKey, p.ph ?? 0);
   if (type === "sleeper") return drawSleeper(g, r, v, (p.model ?? "walk") as SleeperPose, p.ph ?? 0);
   if (type === "looter") return drawLooter(g, r, v, (p.model ?? "sneak") as LooterPose, p.ph ?? 0);
+  if (type === "firefighter") return drawFirefighter(g, r, v, (p.model ?? "walk") as FirefighterPose, p.ph ?? 0);
   if (type === "bloater") {
     drawBloaterPose(g, r, v, p);
     return;

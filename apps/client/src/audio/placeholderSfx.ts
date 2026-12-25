@@ -128,6 +128,9 @@ export const SFX_NAMES = [
   "zombie_sleeper_rise",
   "zombie_looter_steal",
   "zombie_looter_paid",
+  // Story 15.5
+  "zombie_firefighter_breath",
+  "fire_doused",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -148,6 +151,8 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "zombie_sleeper_twitch", "zombie_sleeper_rise",
   // Story 15.3: the notes and the amounts
   "zombie_looter_steal", "zombie_looter_paid",
+  // Story 15.5: the mask and the mist, the fire that goes out
+  "zombie_firefighter_breath", "fire_doused",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -862,6 +867,8 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_sleeper_rise":
     case "zombie_looter_steal":
     case "zombie_looter_paid":
+    case "zombie_firefighter_breath":
+    case "fire_doused":
     case "zombie_screamer_scream":
     case "zombie_shield_hit":
     case "event_bounty_paid":

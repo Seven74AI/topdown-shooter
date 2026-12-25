@@ -1509,5 +1509,43 @@
     "url": "https://freesound.org/people/Norman_Hittle/sounds/395824/"
    }
   ]
+ },
+ "z_firefighter_breath": {
+  "freesoundId": 571004,
+  "name": "gas_mask_raw.wav",
+  "author": "xTokioBeatlex",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/xTokioBeatlex/sounds/571004/",
+  "seconds": 3.4,
+  "kbps": 64,
+  "bytes": 27838,
+  "mixedWith": [
+   {
+    "freesoundId": 178566,
+    "name": "respirator.wav",
+    "author": "Bitbeast",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Bitbeast/sounds/178566/"
+   }
+  ]
+ },
+ "z_fire_doused": {
+  "freesoundId": 155660,
+  "name": "cig_extinguish.wav",
+  "author": "the_semen_incident",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/the_semen_incident/sounds/155660/",
+  "seconds": 1.45,
+  "kbps": 64,
+  "bytes": 12164,
+  "mixedWith": [
+   {
+    "freesoundId": 676003,
+    "name": "S23-09 Carbon dioxide fire extinguisher.wav",
+    "author": "craigsmith",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/craigsmith/sounds/676003/"
+   }
+  ]
  }
 }

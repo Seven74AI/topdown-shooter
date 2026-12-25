@@ -24,7 +24,7 @@ import { playSfxAt, type SfxName } from "./placeholderSfx";
 
 /** The attack cue of a zombie type (null: its attack sounds elsewhere, or it has none). */
 export function attackCueFor(type: ZombieTypeId | undefined): SfxName | null {
-  if (type === "walker" || type === "screamer" || type === "sleeper") return "zombie_attack_walker"; // Story 14.3: the Walker's until its own sounds are picked
+  if (type === "walker" || type === "screamer" || type === "sleeper" || type === "firefighter") return "zombie_attack_walker"; // Story 14.3: the Walker's until its own sounds are picked
   if (type === "runner") return "zombie_attack_runner";
   if (type === "crawler") return "zombie_attack_crawler";
   return null;
@@ -47,6 +47,8 @@ export function fallCueFor(type: ZombieTypeId | undefined): { cue: SfxName; land
       return { cue: "zombie_fall_walker", landS: DEATH_S.screamer };
     case "looter": // Story 15.3: borrowed too
       return { cue: "zombie_fall_walker", landS: DEATH_S.looter };
+    case "firefighter": // Story 15.5: borrowed too
+      return { cue: "zombie_fall_walker", landS: DEATH_S.firefighter };
     case "sleeper": // Story 15.2: a Walker once it is up
       return { cue: "zombie_fall_walker", landS: DEATH_S.sleeper };
     case "riot":

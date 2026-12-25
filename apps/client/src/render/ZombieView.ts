@@ -7,7 +7,7 @@ import { castSeen, charFx, charReady, needSheet, veinSheetOf, ensureCharacterShe
 import { ANIM_FRAMES, STRIKE_PX_PER_R, animFrame, animSheetFor, animSheetOf } from "./city/zombieAnimFrames";
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
 import { FACE_DOWN_S, FACE_UP_S, PLAN, newPoseSample } from "./newZombiePlan";
-import { NOW_FLEE, NOW_RISE, NOW_SCREAM, NOW_STEAL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
+import { NOW_FLEE, NOW_RISE, NOW_SCREAM, NOW_SMOTHER, NOW_STEAL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
 import { ramp } from "./animSample";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
 import { ZombieDeathView, type DeathStart } from "./ZombieDeathView";
@@ -54,6 +54,7 @@ const SCREAMER = ZOMBIE_TYPES.indexOf("screamer");
 const RIOT = ZOMBIE_TYPES.indexOf("riot");
 const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
 const LOOTER = ZOMBIE_TYPES.indexOf("looter");
+const FIREFIGHTER = ZOMBIE_TYPES.indexOf("firefighter");
 /** Up, it faces the player until it has moved this far (m), however fast the screen draws. */
 const FIRST_STEP_M = 0.02;
 /** A move longer than this between two frames is a respawn / teleport, not a step of the walk loop. */
@@ -97,6 +98,8 @@ const LOOKS = {
   sleeper: { depth: 5, cue: null },
   // Story 15.3: over the crowd, so that its bag and its ring are seen
   looter: { depth: 5.6, cue: null },
+  // Story 15.5: over the crowd he protects: the one to shoot
+  firefighter: { depth: 5.65, cue: null },
 } as const satisfies Record<ZombieTypeId, ZombieLook>;
 
 const lookOf = (type: ZombieTypeId): ZombieLook => LOOKS[type];
@@ -249,6 +252,8 @@ export class ZombieView {
   private readonly stealS: number;
   /** Story 15.3: how much of the zombie in a slot is still there (0 to 1): a Looter fades out as it gets away (`LooterView`). */
   fadeOf: ((id: number) => number) | null = null;
+  /** Story 15.5 (`FirefighterView`): this Firefighter has fire near him. */
+  fireNear: ((id: number) => boolean) | null = null;
   // ── Story 15.2: the Sleepers. While one lies, `BodiesView` draws it and nothing here does ──
   /** The frame it was last seen lying in, and where it stood when it was up. */
   private readonly lieFrame: Int32Array;
@@ -739,12 +744,12 @@ export class ZombieView {
     const st = world.zombies.state[id] as number;
     const v = this.variant[id] as number;
     const ti = this.typeIx[id] as number;
-    // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump)
+    // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump); a Firefighter: how far through his step
     if (type === "looter") this.looterBag = world.looter.bag;
     const m = type === "looter" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
-    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : m < MAX_STEP_M ? m : 0;
+    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" ? (this.walkPhase[id] as number) : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
-    const doing = st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && world.looter.bag > 0 ? NOW_FLEE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
+    const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && world.looter.bag > 0 ? NOW_FLEE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
     if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
       this.endPose(id, img);
       return false;
@@ -1107,8 +1112,9 @@ export class ZombieView {
   strike(id: number): void {
     const img = this.images[id];
     if (!img?.visible) return;
-    if (this.typeIx[id] === SCREAMER || this.typeIx[id] === SLEEPER) {
+    if (this.typeIx[id] === SCREAMER || this.typeIx[id] === SLEEPER || this.typeIx[id] === FIREFIGHTER) {
       if (this.typeIx[id] === SLEEPER) this.poses.blow(id, this.scene.time.now / 1000);
+      else if (this.typeIx[id] === FIREFIGHTER) this.poses.backhand(id, this.scene.time.now / 1000);
       else this.poses.claw(id, this.scene.time.now / 1000);
       this.strikes++;
       return;
@@ -1269,7 +1275,7 @@ export class ZombieView {
    * fire therefore shows the burnt death; offline, where the kill has its name, it shows the plain death.
    */
   fireKill(id: number, weapon: string, x: number, y: number, fireAt: ((x: number, y: number, r: number) => boolean) | null): void {
-    if (weapon !== "" || fireAt === null || this.burning[id] === 1) return;
+    if (weapon !== "" || fireAt === null || this.burning[id] === 1 || this.typeIx[id] === FIREFIGHTER) return; // (no fire kills a Firefighter)
     const r = this.radius[id] || DEFAULT_RADIUS_M;
     if (fireAt(x, y, r)) this.inFire[id] = 1; // re-review RR1-L1: the death decides (a same-frame blast wins over the fire)
   }

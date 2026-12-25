@@ -12,8 +12,10 @@ import {
   type AreaPool,
   type Balance,
   type MolotovConeShape,
+  type LiveMolotov,
   type SimEvent,
 } from "@topdown/shared";
+import { coldStatsOf } from "./coldAir";
 import { MOLOTOV_FADE_S } from "./molotovArt";
 
 /**
@@ -43,6 +45,8 @@ export interface MolotovZoneDraw {
   item: number;
   startS: number;
   endS: number;
+  /** It fades over its last this many s (`MOLOTOV_FADE_S`; put out: all that is left). */
+  fadeS: number;
   /** The throw's unit direction and its angle (rad). */
   dirX: number;
   dirY: number;
@@ -68,7 +72,7 @@ export { MOLOTOV_FADE_S };
 /** The full-size centroid table's column width and row step (m; once per cone shape). */
 const CENTROID_STEP_M = 0.05;
 
-const blank = (): MolotovZoneDraw => ({ x: 0, y: 0, id: -1, item: 0, startS: 0, endS: 0, dirX: 1, dirY: 0, dir: 0, clipM: 0, cone: null, k: 1, lightX: 0, lightY: 0, lightR: 0 });
+const blank = (): MolotovZoneDraw => ({ x: 0, y: 0, id: -1, item: 0, startS: 0, endS: 0, fadeS: MOLOTOV_FADE_S, dirX: 1, dirY: 0, dir: 0, clipM: 0, cone: null, k: 1, lightX: 0, lightY: 0, lightR: 0 });
 
 function copyZone(src: Readonly<MolotovZoneDraw>, dst: MolotovZoneDraw): void {
   dst.x = src.x;
@@ -77,6 +81,7 @@ function copyZone(src: Readonly<MolotovZoneDraw>, dst: MolotovZoneDraw): void {
   dst.item = src.item;
   dst.startS = src.startS;
   dst.endS = src.endS;
+  dst.fadeS = src.fadeS;
   dst.dirX = src.dirX;
   dst.dirY = src.dirY;
   dst.dir = src.dir;
@@ -108,12 +113,15 @@ export class MolotovFires {
   private readonly launchY = new Float64Array(LAUNCH_RING);
   private readonly launchOn = new Uint8Array(LAUNCH_RING);
   private launchNext = 0;
+  /** Story 15.5: a fire that is put out has this long left (s). */
+  private readonly dieS: number;
 
   constructor(
     private readonly balance: Balance,
     readonly capacity = balance.consumables.maxLiveMolotovZones,
   ) {
     this.pool = createAreaPool(capacity);
+    this.dieS = coldStatsOf(balance)?.dieS ?? MOLOTOV_FADE_S;
     this.slots = Array.from({ length: capacity }, blank);
     this.endedRing = Array.from({ length: capacity * 2 }, blank);
   }
@@ -133,7 +141,22 @@ export class MolotovFires {
       this.clear();
       return false;
     }
+    if (e.type === "molotov.doused") {
+      for (const z of this.live) {
+        if (z.id !== e.zoneId) continue;
+        const endS = nowS - (e.ageS ?? 0) + this.dieS;
+        if (endS >= z.endS) continue;
+        z.endS = endS;
+        z.fadeS = this.dieS;
+      }
+      return false;
+    }
+    if (e.type === "molotov.burning") {
+      this.burning(e.zones, nowS - (e.ageS ?? 0), nowS);
+      return true;
+    }
     if (e.type !== "molotov.ignited") return false;
+    for (const z of this.live) if (z.id === e.zoneId) return false; // Story 15.5: `molotov.burning` told it already
     const cone = molotovConeAt(this.balance, e.item);
     if (!cone) return false;
     const t = molotovTicksAt(this.balance, e.item);
@@ -152,6 +175,7 @@ export class MolotovFires {
     z.cone = cone;
     z.startS = startS;
     z.endS = startS + durS;
+    z.fadeS = MOLOTOV_FADE_S;
     if (e.dirX !== undefined && e.dirY !== undefined) {
       z.dirX = e.dirX;
       z.dirY = e.dirY;
@@ -184,6 +208,34 @@ export class MolotovFires {
     } else this.place(z, nowS);
     this.relist();
     return true;
+  }
+
+  /** Story 15.5: I joined or came back: these zones burned at `atS`, and no others. */
+  private burning(zones: readonly LiveMolotov[], atS: number, nowS: number): void {
+    clearAreas(this.pool);
+    for (const z of this.slots) z.id = -1;
+    for (const l of zones) {
+      const cone = molotovConeAt(this.balance, l.item);
+      const endS = atS + l.leftTicks * TICK_DT_S;
+      if (!cone || endS <= nowS) continue;
+      const slot = spawnArea(this.pool, this.capacity, AREA_KIND.FIRE, l.zoneId, l.x, l.y, cone.boundU + cone.boundR, Math.max(1, l.leftTicks), this.born++);
+      if (slot < 0) continue;
+      const z = this.slots[slot] as MolotovZoneDraw;
+      z.x = l.x;
+      z.y = l.y;
+      z.id = l.zoneId;
+      z.item = l.item;
+      z.cone = cone;
+      z.startS = atS - l.ageTicks * TICK_DT_S;
+      z.endS = endS;
+      z.fadeS = MOLOTOV_FADE_S;
+      z.dirX = l.dirX;
+      z.dirY = l.dirY;
+      z.clipM = l.clipM;
+      z.dir = Math.atan2(l.dirY, l.dirX);
+      this.place(z, nowS);
+    }
+    this.relist();
   }
 
   /** Ends zones whose life is over and sets every live zone's growth and light at `nowS` (call every frame). */
@@ -232,7 +284,7 @@ export class MolotovFires {
   /** The drawn envelope (0–1) of a zone at `nowS` (the last 0.6 s fade). */
   static envelope(z: Readonly<MolotovZoneDraw>, nowS: number): number {
     const left = z.endS - nowS;
-    return left <= 0 ? 0 : left >= MOLOTOV_FADE_S ? 1 : left / MOLOTOV_FADE_S;
+    return left <= 0 ? 0 : left >= z.fadeS ? 1 : left / z.fadeS;
   }
 
   /** The growth scale of a zone at `nowS` (its age in ticks, fractional between ticks; the sim's at each tick). */

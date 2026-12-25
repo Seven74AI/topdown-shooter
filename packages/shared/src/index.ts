@@ -707,6 +707,8 @@ export { clearMolotovZones, createMolotovZones, igniteMolotov, liveMolotovs, mol
 export { clipConeOutline, coneClipCm, coneDirX, coneDirY, coneEaseOut, coneHeading, coneOutline, coneScaleAt, molotovConeShape, sdConeFull, sdMolotovZone, type MolotovConeConfig, type MolotovConeShape } from "./hazards/molotovCone";
 export { type ConsumableItemStats } from "./config/balanceSchema";
 export { coldOf, firefighterStats, inColdAir, noteCold } from "./zombies/firefighter"; // Story 15.5
+export type { ColdStats } from "./config/balanceSchema";
+export type { LiveMolotov } from "./core/simEvents";
 export { putOutFires } from "./decay/applyDecayStage";
 export { BAG_SEATS, bagTotal, looterStats, stealOf, startRun, type LooterState } from "./zombies/looter"; // Story 15.3
 export { LYING_SPOTS, layDown, lyingDistance, lyingHitT, lyingShotT, rebuildZombieGrid, sleepOf, sleeperStats } from "./zombies/sleeper"; // Story 15.2

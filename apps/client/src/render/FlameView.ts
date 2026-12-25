@@ -1,5 +1,8 @@
 import * as Phaser from "phaser";
 import { MUZZLE_OFFSET_M, shotBlockT, type Balance, type World } from "@topdown/shared";
+import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
+import type { ColdAir } from "./coldAir";
+import { JET_SMOKE, jetSmoke } from "./firefighterPlan";
 import { ATLAS_FIREFX, FIRE_FLAME_FRAMES, FX_FIRE_LIGHT, ensureFireFxAtlas } from "./city/fireFxAtlas";
 import { FLAME_TINTS, FLAME_STEPS, FLAME_VARIANTS } from "./city/fireSprites";
 import { fireFlicker } from "./city/fireParticles";
@@ -51,6 +54,10 @@ export class FlameView {
   private readonly wFrom = new Float64Array(MAX_FLAMERS).fill(-1e9);
   private readonly wTo = new Float64Array(MAX_FLAMERS).fill(-1e9);
   private readonly wGeo = new Float32Array(MAX_FLAMERS * 6);
+  /** Story 15.5: the Firefighters' cold air: fire in it is drawn as smoke. */
+  cold: ColdAir | null = null;
+  private readonly smoke: Phaser.GameObjects.Image[] = [];
+  private smokes = 0;
   private readonly jets: FlameJets;
   private readonly imgs: Phaser.GameObjects.Image[] = [];
   private readonly shownFrame: Int8Array;
@@ -69,7 +76,7 @@ export class FlameView {
   private readonly maxZ: number;
   private readonly clip = (x0: number, y0: number, x1: number, y1: number): number => (this.world ? shotBlockT(this.world, x0, y0, x1, y1) : -1);
 
-  constructor(scene: Phaser.Scene, balance: Balance, low = false) {
+  constructor(private readonly scene: Phaser.Scene, balance: Balance, low = false) {
     guardTextures("ensureFireFxAtlas", () => ensureFireFxAtlas(scene));
     const fx = balance.combat.fx;
     const cap = low ? fx.maxFlameParticles >> 1 : fx.maxFlameParticles;
@@ -121,7 +128,8 @@ export class FlameView {
     this.jets.emit(k, this.dt, this.rate, style, ox, oy, dirX, dirY, w.rangeM, half, NOZZLE_PAST_MUZZLE_M, this.clip);
     // the floor glow along the cone, stopped at a car on the axis (as the flames are)
     const t = this.clip(ox, oy, ox + dirX * w.rangeM, oy + dirY * w.rangeM);
-    const len = t >= 0 ? t * w.rangeM : w.rangeM;
+    const free = t >= 0 ? t * w.rangeM : w.rangeM;
+    const len = this.cold ? this.cold.reach(ox, oy, dirX, dirY, free) : free; // Story 15.5: and at the cold air
     const wide = Math.max(0.8, 2 * len * Math.tan(half));
     if (this.poolL && this.pilotL) {
       // FS-A: the floor glow a warm pool along the cone, a pilot light at the nozzle; the wisps' source kept for 0.8 s
@@ -200,6 +208,7 @@ export class FlameView {
   end(): void {
     if (this.flameL) {
       this.endAtlas(this.flameL);
+      this.endSmoke();
       return;
     }
     for (let k = this.flamers; k < MAX_FLAMERS; k++) {
@@ -211,7 +220,7 @@ export class FlameView {
     const d = this.d;
     for (let i = 0; i < J.cap; i++) {
       const img = this.imgs[i] as Phaser.GameObjects.Image;
-      if (!J.draw(i, this.t, d)) {
+      if (!J.draw(i, this.t, d) || this.smothered(d)) {
         if (img.visible) img.setVisible(false);
         continue;
       }
@@ -222,7 +231,29 @@ export class FlameView {
       img.setPosition(d.x, d.y).setDisplaySize(d.w, d.h).setRotation(d.rot).setAlpha(d.alpha).setTint(d.tint);
       if (!img.visible) img.setVisible(true);
     }
+    this.endSmoke();
     this.world = null;
+  }
+
+  /** Story 15.5: a stream particle in the cold air is a puff of smoke, thinner the deeper it is. */
+  private smothered(d: Readonly<JetDraw>): boolean {
+    const deep = this.cold ? this.cold.jetDepth(d.x, d.y) : 0;
+    if (deep <= 0) return false;
+    const a = jetSmoke(deep) * Math.min(1, 2 * d.alpha);
+    if (a > 0) {
+      let img = this.smoke[this.smokes];
+      if (!img) {
+        img = this.scene.add.image(0, 0, ATLAS_FX, FX_DUST).setDepth(FLAME_DEPTH).setTint(JET_SMOKE.tint);
+        this.smoke.push(img);
+      }
+      this.smokes++;
+      img.setPosition(d.x, d.y).setDisplaySize(d.h * JET_SMOKE.size, d.h * JET_SMOKE.size).setAlpha(a).setVisible(true);
+    }
+    return true;
+  }
+  private endSmoke(): void {
+    for (let i = this.smokes; i < this.smoke.length && this.smoke[i]?.visible; i++) this.smoke[i]?.setVisible(false);
+    this.smokes = 0;
   }
 
   /** Story 9.17 (FS-A): the stream in take A's pictures, then the pools, pilots and wisps of this frame. */
@@ -231,7 +262,7 @@ export class FlameView {
     J.step(this.dt);
     const d = this.d;
     for (let i = 0; i < J.cap; i++) {
-      if (!J.draw(i, this.t, d)) continue;
+      if (!J.draw(i, this.t, d) || this.smothered(d)) continue;
       const step = d.step ?? 0;
       const f = step < 0 ? FR.torch0 + (d.frame & 3) : flameF(streamStepA(step), d.frame);
       flameL.put(f, d.x, d.y, d.w * 1.08, d.h * 1.1, d.rot, d.alpha);
@@ -259,6 +290,7 @@ export class FlameView {
     this.pilotL?.destroy();
     this.wispL?.destroy();
     for (const i of this.imgs) i.destroy();
+    for (const i of this.smoke) i.destroy();
     for (const i of this.glows) i.destroy();
     for (const i of this.zFlames) i.destroy();
     this.imgs.length = 0;

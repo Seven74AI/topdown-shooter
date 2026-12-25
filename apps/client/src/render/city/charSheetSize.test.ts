@@ -9,6 +9,7 @@ describe("character sheets", () => {
     const keys = [...new Set(charArts().map((a) => a.sheet))];
     expect(keys.length).toBeGreaterThan(30);
     expect(keys.filter((k) => k.startsWith("chars_looter")).length).toBe(3 * 5);
+    expect(keys.filter((k) => k.startsWith("chars_firefighter")).length).toBe(3 * 4); // Story 15.5
     for (const k of keys) {
       const s = packAtlas(charSheetSpecs(k), charSheetPx(k)); // throws when it doesn't fit
       expect(s.width * s.height, k).toBeLessThanOrEqual(CHAR_SHEET_PX * CHAR_SHEET_PX);

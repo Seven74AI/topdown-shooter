@@ -9,6 +9,7 @@ import {
   circleInFire,
   circleOverlapsBox,
   circleOverlapsSector,
+  inColdAir,
   inHealReach,
   molotovZoneAt,
   shotBlockT,
@@ -74,6 +75,7 @@ const IMPORTANCE_BY_TYPE: Readonly<Record<(typeof ZOMBIE_TYPES)[number], number>
   spitter: 2,
   screamer: 2,
   looter: 2,
+  firefighter: 2,
   riot: 2,
   runner: 1,
   walker: 0,
@@ -636,6 +638,7 @@ export class StatusModel {
       const r = this.radiusByType[z.type[id] as number] ?? 0;
       const x = z.x[id] as number;
       const y = z.y[id] as number;
+      if (inColdAir(world, x, y)) continue; // Story 15.5: as in the sim, no flame reaches it and its clock waits
       for (let i = 0; i < src.coneCount; i++) {
         const c = src.cones[i];
         if (!c || c.slot < 0 || c.slot >= MAX_FLAME_CONES || !coneCovers(world, c, x, y, r)) continue;

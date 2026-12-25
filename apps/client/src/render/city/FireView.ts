@@ -5,6 +5,8 @@ import { CarFire, EDGE_SLOTS_MAX, fireInView, FIRE_EMBERS_MAX, FIRE_FLAMES_MAX, 
 import { FIRE_RING_ALPHA, FIRE_RING_COLOR, FIRE_RING_GLOW_PX, fireRingGlowAlpha, fireRingRadiusM, fireRingWidthM, strokeFireRingGlows, strokeFireRings } from "./fireRing";
 import { fxAtlasReady, fxFrame, fxTextureKey } from "../fx/fxAtlases";
 import { FrameLayer } from "../fx/frameLayer";
+import type { FxSink } from "../fx/fxSink";
+import { ramp } from "../animSample";
 import type { FxFrame } from "../fx/fxKitCore";
 import { CAR_EMBERS, CAR_SMOKE, FIRE_FRAMES, FIRE_FX_FAMILY, carFlameCount, layoutCarFire, type CarFireSpot, type CarSinks } from "../fireLook";
 import { flameCoreFracOf, flameReachUpOf } from "./fireSprites";
@@ -50,6 +52,18 @@ interface CarLayers extends CarSinks {
   smoke: FrameLayer;
 }
 
+/** Story 15.5: a fire that is put out thins to its last smoke in this time (s). */
+const LAST_SMOKE_S = 2.5;
+/** Passes a layout on at `size` and `alpha` of what it asks for. */
+class Dimmed implements FxSink {
+  size = 1;
+  alpha = 1;
+  constructor(private readonly to: FxSink) {}
+  put(f: number, x: number, y: number, w: number, h: number, rot: number, alpha: number): void {
+    if (this.alpha > 0) this.to.put(f, x, y, w * this.size, h < 0 ? h : h * this.size, rot, alpha * this.alpha);
+  }
+}
+
 
 interface Slot {
   name: string | null;
@@ -84,6 +98,17 @@ export class FireView {
    */
   readonly atlas: boolean;
   private readonly L: CarLayers | null = null;
+  /** The same layers for a fire that is going out (its marks on the ground stay). */
+  private readonly dim: { readonly mark: FxSink; readonly heat: Dimmed; readonly light: Dimmed; readonly flame: Dimmed; readonly ember: Dimmed; readonly smoke: Dimmed } | null = null;
+  /** Story 15.5: per slot, its fire's name and bit, and how long it has been going out (s; −1: it burns); `gone`: the World has it out. */
+  private readonly names: (string | null)[] = [];
+  private readonly index: number[] = [];
+  private readonly dying: number[] = [];
+  private readonly gone: boolean[] = [];
+  private readonly fx: number[] = [];
+  private readonly fy: number[] = [];
+  /** How long a fire takes to go out (s; the balance's, set by `CityView`). */
+  dieS = 0;
   private readonly spots: CarFireSpot[] = [];
   private readonly low: boolean;
   /** Today's ring (fallback look, moved from CityView in 9.17 B4). */
@@ -99,6 +124,14 @@ export class FireView {
   constructor(scene: Phaser.Scene, maxFires: number, low: boolean) {
     this.low = low;
     this.atlas = fxAtlasReady(scene, FIRE_FX_FAMILY);
+    for (let s = 0; s < maxFires; s++) {
+      this.names.push(null);
+      this.index.push(-1);
+      this.dying.push(-1);
+      this.gone.push(false);
+      this.fx.push(0);
+      this.fy.push(0);
+    }
     this.img = (): Phaser.GameObjects.Image => {
       throw new Error("FireView: atlas look has no particle images");
     };
@@ -116,6 +149,8 @@ export class FireView {
         ember: layer(EMBER_DEPTH, true, CAR_EMBERS * maxFires),
         smoke: layer(ATLAS_SMOKE_DEPTH, false, CAR_SMOKE * maxFires),
       };
+      const L = this.L;
+      this.dim = { mark: L.mark, heat: new Dimmed(L.heat), light: new Dimmed(L.light), flame: new Dimmed(L.flame), ember: new Dimmed(L.ember), smoke: new Dimmed(L.smoke) };
       for (let s = 0; s < maxFires; s++) this.spots.push({ zx: 0, zy: 0, R: 0, cx: 0, cy: 0, angle: 0, len: 4.5, wid: 2, seed: s });
       return;
     }
@@ -158,6 +193,18 @@ export class FireView {
    * starts empty; a fire gone out is hidden.
    */
   setFires(fires: readonly FireRecord[], carOf: (f: FireRecord, out: CarShape) => CarShape | null): void {
+    const was = this.names.slice();
+    const wasDying = this.dying.slice();
+    for (let s = 0; s < this.names.length; s++) {
+      const f = fires[s];
+      const old = f ? was.indexOf(f.name) : -1;
+      this.names[s] = f ? f.name : null;
+      this.index[s] = f ? f.index : -1;
+      this.dying[s] = old >= 0 ? (wasDying[old] as number) : -1;
+      this.gone[s] = false;
+      this.fx[s] = f ? f.x : 0;
+      this.fy[s] = f ? f.y : 0;
+    }
     if (this.L) {
       for (let s = 0; s < this.spots.length; s++) {
         const sp = this.spots[s] as CarFireSpot;
@@ -206,6 +253,48 @@ export class FireView {
       slot.y = f.y;
       slot.r = fireRingRadiusM(f);
       slot.light.setPosition(f.x, f.y).setDisplaySize(2 * slot.r, 2 * slot.r);
+    }
+  }
+
+  /** Story 15.5 (`fire.doused`): the fire with this bit began to go out `ageS` ago. */
+  doused(index: number, ageS: number): void {
+    for (let s = 0; s < this.index.length; s++) {
+      if (this.index[s] !== index || (this.dying[s] as number) >= 0) continue;
+      this.dying[s] = ageS;
+      this.ringFires = this.ringFires.filter((f) => f.index !== index);
+      this.ringZoom = -1;
+    }
+  }
+  /** Story 15.5: only `fires` still burn. Each other one goes out from now if it hasn't begun to; every slot keeps its own. */
+  putOut(fires: readonly FireRecord[]): void {
+    for (let s = 0; s < this.names.length; s++) {
+      const name = this.names[s] as string | null;
+      if (name === null || fires.some((f) => f.name === name)) continue;
+      this.doused(this.index[s] as number, 0);
+      this.gone[s] = true;
+    }
+    // today's look: an edge that lay in the fire that went out burns now
+    for (let s = 0; s < this.slots.length; s++) {
+      const k = fires.findIndex((f) => f.name === (this.slots[s] as Slot).name);
+      if (k >= 0) markHiddenEdges((this.slots[s] as Slot).fire, fires, k);
+    }
+  }
+  /** How much of slot `s`'s fire still burns (0 to 1). */
+  private level(s: number): number {
+    const t = this.dying[s] as number;
+    return t < 0 ? 1 : 1 - ramp(t, 0, this.dieS);
+  }
+  /** Story 15.5 (the darkness): how much the car fire at (x, y) still lights. */
+  levelAt(x: number, y: number): number {
+    for (let s = 0; s < this.names.length; s++) if (this.names[s] !== null && this.fx[s] === x && this.fy[s] === y) return this.level(s);
+    return 1;
+  }
+  /** And the fires the World has out already that still show their last light. */
+  forEachFading(fn: (x: number, y: number, level: number) => void): void {
+    for (let s = 0; s < this.names.length; s++) {
+      if (this.gone[s] !== true) continue;
+      const lv = this.level(s);
+      if (lv > 0) fn(this.fx[s] as number, this.fy[s] as number, lv);
     }
   }
 
@@ -282,9 +371,23 @@ export class FireView {
    * view (m). A fire out of view holds still and draws nothing.
    */
   update(dtS: number, tS: number, vx: number, vy: number, vw: number, vh: number, zoom = 1, pulse = 0): void {
+    for (let s = 0; s < this.dying.length; s++) if ((this.dying[s] as number) >= 0) this.dying[s] = (this.dying[s] as number) + dtS;
     if (this.L) {
       const L = this.L;
-      for (const sp of this.spots) if (sp.R > 0 && fireInView(sp.zx, sp.zy, sp.R, vx, vy, vw, vh)) layoutCarFire(tS, sp, pulse, this.low, L);
+      for (let s = 0; s < this.spots.length; s++) {
+        const sp = this.spots[s] as CarFireSpot;
+        if (sp.R <= 0 || !fireInView(sp.zx, sp.zy, sp.R, vx, vy, vw, vh)) continue;
+        const D = this.dim;
+        if ((this.dying[s] as number) < 0 || !D) {
+          layoutCarFire(tS, sp, pulse, this.low, L);
+          continue;
+        }
+        const lv = this.level(s);
+        D.heat.alpha = D.light.alpha = D.flame.alpha = D.ember.alpha = lv;
+        D.flame.size = 0.4 + 0.6 * lv; // the picked page's: they shrink as they die
+        D.smoke.alpha = 1 - ramp(this.dying[s] as number, 0, LAST_SMOKE_S);
+        layoutCarFire(tS, sp, pulse, this.low, D);
+      }
       L.mark.end();
       L.heat.end();
       L.light.end();
@@ -306,13 +409,20 @@ export class FireView {
         slot.shown = true;
         slot.light.setVisible(true);
       }
+      const lv = this.level(s);
+      const smoky = (this.dying[s] as number) < 0 ? 1 : 1 - ramp(this.dying[s] as number, 0, LAST_SMOKE_S);
+      if (smoky <= 0) {
+        this.hide(slot);
+        slot.name = null;
+        continue;
+      }
       const fire = slot.fire;
       fire.update(dtS, tS, slot.r);
-      slot.light.setAlpha(LIGHT_ALPHA * fireFlicker(tS, 0.7 + s));
+      slot.light.setAlpha(lv * LIGHT_ALPHA * fireFlicker(tS, 0.7 + s));
       const fp = fire.flames;
       for (let i = 0; i < fp.cap; i++) {
         const img = slot.flames[i] as Phaser.GameObjects.Image;
-        if (!flameDraw(fp, i, freeFlameFitR(slot.r), d) || d.alpha < MIN_ALPHA) {
+        if (!flameDraw(fp, i, freeFlameFitR(slot.r), d) || (d.alpha *= lv) < MIN_ALPHA) {
           if (img.visible) img.setVisible(false);
           continue;
         }
@@ -325,7 +435,7 @@ export class FireView {
       }
       for (let i = 0; i < slot.edge.length; i++) {
         const img = slot.edge[i] as Phaser.GameObjects.Image;
-        if (!edgeFlameDraw(fire, i, tS, slot.r, d)) {
+        if (!edgeFlameDraw(fire, i, tS, slot.r, d) || (d.alpha *= lv) < MIN_ALPHA) {
           if (img.visible) img.setVisible(false);
           continue;
         }
@@ -339,7 +449,7 @@ export class FireView {
       const sp = fire.smoke;
       for (let i = 0; i < sp.cap; i++) {
         const img = slot.smoke[i] as Phaser.GameObjects.Image;
-        if (!smokeDraw(sp, i, "black", 0, 0, d) || d.alpha < MIN_SMOKE_ALPHA) {
+        if (!smokeDraw(sp, i, "black", 0, 0, d) || (d.alpha *= smoky) < MIN_SMOKE_ALPHA) {
           if (img.visible) img.setVisible(false);
           continue;
         }
@@ -353,7 +463,7 @@ export class FireView {
       const ep = fire.embers;
       for (let i = 0; i < ep.cap; i++) {
         const img = slot.embers[i] as Phaser.GameObjects.Image;
-        if (!emberDraw(ep, i, slot.r, d) || d.alpha < MIN_ALPHA) {
+        if (!emberDraw(ep, i, slot.r, d) || (d.alpha *= lv) < MIN_ALPHA) {
           if (img.visible) img.setVisible(false);
           continue;
         }
