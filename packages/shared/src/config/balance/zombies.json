@@ -256,7 +256,23 @@
         "rearS": 0.7,
         "berserkMps": 4,
         "berserkDamage": 15,
-        "apartM": 0.8
+        "apartM": 0.8,
+        "leashPct": 50
+      }
+    },
+    "chained_dog": {
+      "hp": 40,
+      "speedMps": 1.8,
+      "damage": 10,
+      "attackIntervalS": 1.0,
+      "radiusM": 0.35,
+      "reward": 10,
+      "maxAlive": 1,
+      "dog": {
+        "lengthM": 0.9,
+        "turnS": 0.15,
+        "hopS": 0.2,
+        "hopM": 0.3
       }
     }
   },

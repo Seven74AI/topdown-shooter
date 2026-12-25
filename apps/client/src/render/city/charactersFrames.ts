@@ -24,7 +24,8 @@ import { drawPose } from "./zombieAnimArt";
 import { ANIM_FRAMES, animFrame, animSheetFor } from "./zombieAnimFrames";
 import { walkPxPerR, BODY_SHEET, NEW_ZOMBIE_LOOKS, SLEEPER_PICS, isNewZombie, type NewZombieType, type SleeperPic } from "./newZombieFrames";
 import { drawFirefighter } from "./firefighterArt";
-import { drawChained } from "./chainedArt";
+import { OWNER_LOOK, drawChained } from "./chainedArt";
+import { drawDog } from "./chainedDogArt";
 import { drawGrabber } from "./grabberArt";
 import { drawLineman } from "./linemanArt";
 import { drawLooter } from "./looterArt";
@@ -44,7 +45,7 @@ export const CHAR_SS = 2;
 /** Walk loop pictures per look (take 4 `LOOP_FRAMES`: crossfaded, so 10 drawings read as smooth motion). */
 export const LOOP_FRAMES = 10;
 /** The loop types (the new commonz designs; Stories 14.3 / 14.4: the Screamer and the Riot zombie; Stories 15.2 to 15.6: the Sleeper, the Looter, the Stalker, the Firefighter, the Lineman). */
-export const LOOP_TYPES = ["walker", "runner", "crawler", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber", "chained"] as const;
+export const LOOP_TYPES = ["walker", "runner", "crawler", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber", "chained", "chained_dog"] as const;
 export type LoopType = (typeof LOOP_TYPES)[number];
 export const isLoopType = (t: ZombieTypeId): t is LoopType => (LOOP_TYPES as readonly ZombieTypeId[]).includes(t);
 
@@ -104,14 +105,14 @@ const ROW = { walker: 9, runner: 13, crawler: 15, spitter: 17, brute: 21, bloate
 const NEW_ZOMBIE_SEED = rowSeed(1);
 /** The seeds the picked page relit SL-B and SL-C with (GR-B and GR-C the same two). */
 const SLEEPER_SEEDS = [4013, 4026] as const;
-/** And LO-A, LO-B, LO-C; FF-A, FF-B, FF-C and LM-D, LM-H, LM-I the same three; both of RP-A, RP-B, RP-C. */
+/** And LO-A, LO-B, LO-C; FF-A, FF-B, FF-C and LM-D, LM-H, LM-I the same three; both of RP-A, RP-B, RP-C and of DG-A, DG-B, DG-C. */
 const LOOTER_SEEDS = [4000, 4013, 4026] as const;
 /** And ST-A, ST-B. */
 const STALKER_SEEDS = [4000, 4013] as const;
-const newZombieSeed = (type: NewZombieType, v: number): number => (type === "chained" ? (LOOTER_SEEDS[v >> 1] as number) : type === "sleeper" || type === "grabber" ? (SLEEPER_SEEDS[v] as number) : type === "looter" || type === "firefighter" || type === "lineman" ? (LOOTER_SEEDS[v] as number) : type === "stalker" ? (STALKER_SEEDS[v] as number) : NEW_ZOMBIE_SEED);
+const newZombieSeed = (type: NewZombieType, v: number): number => (type === "chained" ? (LOOTER_SEEDS[v < OWNER_LOOK ? v >> 1 : v - OWNER_LOOK] as number) : type === "chained_dog" ? (LOOTER_SEEDS[v] as number) : type === "sleeper" || type === "grabber" ? (SLEEPER_SEEDS[v] as number) : type === "looter" || type === "firefighter" || type === "lineman" ? (LOOTER_SEEDS[v] as number) : type === "stalker" ? (STALKER_SEEDS[v] as number) : NEW_ZOMBIE_SEED);
 /** A loop look's seed (its attack and death pictures share it). */
 const loopSeed = (type: LoopType, v: number): number => (isNewZombie(type) ? newZombieSeed(type, v) : rowSeed(ROW[type] + v));
-const LOOP_DRAW: Readonly<Record<LoopType, (g: G, r: number, v: number, ph: number) => void>> = { walker: drawWalker2, runner: drawRunner2, crawler: drawCrawler2, screamer: (g, r, v, ph) => drawScreamer(g, r, v, "walk", ph), riot: (g, r, v, ph) => drawRiot(g, r, v, "walk", ph), sleeper: (g, r, v, ph) => drawSleeper(g, r, v, "walk", ph), looter: (g, r, v, ph) => drawLooter(g, r, v, "sneak", ph), stalker: (g, r, v, ph) => drawStalker(g, r, v, "run", ph), firefighter: (g, r, v, ph) => drawFirefighter(g, r, v, "walk", ph), lineman: (g, r, v, ph) => drawLineman(g, r, v, "walk", ph), grabber: (g, r, v, ph) => drawGrabber(g, r, v, "walk", ph), chained: (g, r, v, ph) => drawChained(g, r, v, "walk", ph) };
+const LOOP_DRAW: Readonly<Record<LoopType, (g: G, r: number, v: number, ph: number) => void>> = { walker: drawWalker2, runner: drawRunner2, crawler: drawCrawler2, screamer: (g, r, v, ph) => drawScreamer(g, r, v, "walk", ph), riot: (g, r, v, ph) => drawRiot(g, r, v, "walk", ph), sleeper: (g, r, v, ph) => drawSleeper(g, r, v, "walk", ph), looter: (g, r, v, ph) => drawLooter(g, r, v, "sneak", ph), stalker: (g, r, v, ph) => drawStalker(g, r, v, "run", ph), firefighter: (g, r, v, ph) => drawFirefighter(g, r, v, "walk", ph), lineman: (g, r, v, ph) => drawLineman(g, r, v, "walk", ph), grabber: (g, r, v, ph) => drawGrabber(g, r, v, "walk", ph), chained: (g, r, v, ph) => drawChained(g, r, v, "walk", ph), chained_dog: (g, r, v, ph) => drawDog(g, r, v, "walk", ph) };
 
 /** Gun frames (`spriteAtlas.ts › SURVIVOR_GUN_*`), with take 4's survivor row of their weapon. */
 const GUN_ROW_WEAPONS = ["shotgun", "assault_rifle", "fire_axe", "chainsaw", "grenade_launcher", "flamethrower", "gas_torch"];
@@ -180,11 +181,12 @@ function build(): CharArt[] {
   loop("lineman");
   loop("grabber");
   loop("chained");
+  loop("chained_dog");
   // Story 9.4: the attack and death pictures of every look, last (a strike or a fall shows only once its picture is
   // in: `charReady`); each look's on its own sheet. The seed is the look's own (its walk / plain row): the relit noise
   // matches the picture it animates.
-  const lookSeed: Readonly<Record<ZombieTypeId, (v: number) => number>> = { walker: (v) => rowSeed(ROW.walker + v), runner: (v) => rowSeed(ROW.runner + v), crawler: (v) => rowSeed(ROW.crawler + v), spitter: (v) => rowSeed(ROW.spitter + v * 2), brute: (v) => rowSeed(ROW.brute + v * 2), bloater: (v) => rowSeed(ROW.bloater + v * 4), screamer: (v) => newZombieSeed("screamer", v), riot: (v) => newZombieSeed("riot", v), sleeper: (v) => newZombieSeed("sleeper", v), looter: (v) => newZombieSeed("looter", v), stalker: (v) => newZombieSeed("stalker", v), firefighter: (v) => newZombieSeed("firefighter", v), lineman: (v) => newZombieSeed("lineman", v), grabber: (v) => newZombieSeed("grabber", v), chained: (v) => newZombieSeed("chained", v) };
-  for (const type of ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber", "chained"] as const) {
+  const lookSeed: Readonly<Record<ZombieTypeId, (v: number) => number>> = { walker: (v) => rowSeed(ROW.walker + v), runner: (v) => rowSeed(ROW.runner + v), crawler: (v) => rowSeed(ROW.crawler + v), spitter: (v) => rowSeed(ROW.spitter + v * 2), brute: (v) => rowSeed(ROW.brute + v * 2), bloater: (v) => rowSeed(ROW.bloater + v * 4), screamer: (v) => newZombieSeed("screamer", v), riot: (v) => newZombieSeed("riot", v), sleeper: (v) => newZombieSeed("sleeper", v), looter: (v) => newZombieSeed("looter", v), stalker: (v) => newZombieSeed("stalker", v), firefighter: (v) => newZombieSeed("firefighter", v), lineman: (v) => newZombieSeed("lineman", v), grabber: (v) => newZombieSeed("grabber", v), chained: (v) => newZombieSeed("chained", v), chained_dog: (v) => newZombieSeed("chained_dog", v) };
+  for (const type of ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber", "chained", "chained_dog"] as const) {
     for (let v = 0; v < VARIANTS[type]; v++) {
       for (const f of ANIM_FRAMES[type]) {
         const sheet = animSheetFor(type, v, f.key);

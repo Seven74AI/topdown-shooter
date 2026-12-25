@@ -38,13 +38,13 @@ const acidPx = (d: Uint8ClampedArray): number => {
   }
   return n;
 };
-const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3, stalker: 2, firefighter: 3, lineman: 3, grabber: 2, chained: 6 };
+const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber", "chained", "chained_dog"];
+const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3, stalker: 2, firefighter: 3, lineman: 3, grabber: 2, chained: 9, chained_dog: 3 };
 
 /** Stories 14.3 / 14.4: poses shown on a living zombie: full density. */
-const LIVING = ["screamer inhale", "screamer warn", "screamer scream", "riot pull", "riot shove", "riot brace", "riot flinch", "sleeper body", "sleeper bed", ...["lie1", "lie2", "lie3", "lie4", "rise1", "rise2", "rise3", "rise4", "rise5", "rise6", "rise7", "strike1", "strike2", "strike3"].map((k) => `sleeper ${k}`), ...["steal1", "steal2", "steal3", "steal4", "steal5", ...Array.from({ length: 10 }, (_, i) => `flee${i}`)].map((k) => `looter ${k}`), ...["still", "near", "strike1", "strike2", "strike3", "strike4", "strike5"].map((k) => `stalker ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `smother${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `firefighter ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `drain${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `lineman ${k}`)];
+const LIVING = ["screamer inhale", "screamer warn", "screamer scream", "riot pull", "riot shove", "riot brace", "riot flinch", "sleeper body", "sleeper bed", ...["lie1", "lie2", "lie3", "lie4", "rise1", "rise2", "rise3", "rise4", "rise5", "rise6", "rise7", "strike1", "strike2", "strike3"].map((k) => `sleeper ${k}`), ...["steal1", "steal2", "steal3", "steal4", "steal5", ...Array.from({ length: 10 }, (_, i) => `flee${i}`)].map((k) => `looter ${k}`), ...["still", "near", "strike1", "strike2", "strike3", "strike4", "strike5"].map((k) => `stalker ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `smother${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `firefighter ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `drain${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `lineman ${k}`), ...["rage1", "rage2", "rage3", "rage4"].flatMap((k) => [`chained ${k}`, `chained_dog ${k}`])];
 /** Story 15.7: a Grabber's living pictures are wide, each sheet at the density that fits it. */
-const isGrab = (t: ZombieTypeId, k: string): boolean => t === "grabber" && !k.startsWith("death");
+const isGrab = (t: ZombieTypeId, k: string): boolean => (t === "grabber" && !k.startsWith("death")) || ((t === "chained" || t === "chained_dog") && k.startsWith("run")); // (Story 15.8: a second loop too)
 
 describe("Story 9.4: the attack and death pictures", () => {
   it("every look has each of its type's pictures on its own sheet, baked last, strike full / death half density", () => {
@@ -65,7 +65,7 @@ describe("Story 9.4: the attack and death pictures", () => {
         }
       }
     }
-    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(615); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19 + 15.4's 2 × 12 + 15.5's 3 × 22 + 15.6's 3 × 23 + 15.7's 2 × 25 + 15.8's 6 × 18
+    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(723); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19 + 15.4's 2 × 12 + 15.5's 3 × 22 + 15.6's 3 × 23 + 15.7's 2 × 25 + 15.8's 12 × 18
   });
 
   it("each picture of every look bakes to a real picture inside its frame (edges clear)", () => {

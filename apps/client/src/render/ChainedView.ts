@@ -2,10 +2,11 @@ import * as Phaser from "phaser";
 import { PAIR_KIND, ZOMBIE_TYPES, isBerserkState, isZombieAlive, lineTight, nearestOnLine, pairKind, tieStatsOf, type SimEvent, type World } from "@topdown/shared";
 import { playSfxAt } from "../audio/placeholderSfx";
 import { clamp01, ramp } from "./animSample";
-import { anchorAt } from "./chainedAnchors";
+import { ROPES, anchorAt, bodyOnLine, endOfBody, lineOfBody } from "./chainedAnchors";
 import { BEND, DraggedLine, LINE_LINKS, bendAt, bendLine, hangLine, newLinePoints, type LinePoints } from "./chainedLine";
-import { CORD } from "./city/chainedArt";
-import { drawCord, hx } from "./city/chainedKit";
+import { CORD, OWNER_LOOK } from "./city/chainedArt";
+import { drawCord, hx, type CordStyle } from "./city/chainedKit";
+import { LEASH } from "./city/chainedOwnerArt";
 import { addGeneratedTexture } from "./city/canvasTexture";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { ABOVE_DARK } from "./darkness/aboveDark";
@@ -32,11 +33,13 @@ export const CHAIN_LOOK = Object.freeze({
   dust: Object.freeze({ puffs: 6, s: 0.7, r0: 0.16, r1: 0.22, alpha: 0.3, tint: 0x969288, from: 0.45, to: 0.5, toS: 0.38, toM: 1 }),
   /** Above the dark it would cross the two that hold it: it fades in from their hands over this share of its way. */
   darkEnds: 0.12,
-  /** Tight, each pair's line is drawn this wide (m) and this much lighter: two pixels on the smallest phone (main session's choice 30). */
-  tautM: Object.freeze([0.07, 0.07, 0.075]),
-  tautLight: Object.freeze([0.12, 0.12, 0]),
+  /** Tight, each line is drawn this wide (m) and this much lighter: two pixels on the smallest phone (main session's choice 30). */
+  tautM: Object.freeze([0.07, 0.07, 0.075, 0.07, 0.07, 0.075]),
+  tautLight: Object.freeze([0.12, 0.12, 0, 0.12, 0.12, 0]),
   /** Tight again so soon (s): not heard again. */
   hearS: 1.5,
+  /** The dog growls now and then as the pair walks (CH5-A): the first time after `first`, then each `every` (s), in turn. */
+  growlS: Object.freeze({ first: 1, every: Object.freeze([4, 5.5, 4.7]) }),
 });
 /** Loose: on the street, under every foot. Tight: over the crowd, under the two that hold it. */
 export const LINE_LOOSE_DEPTH = 4.9;
@@ -51,23 +54,29 @@ const GONE_S = 0.15;
 /** One pair lives at a time; the rest is room for the lines of those that just fell. */
 const SLOTS = 3;
 const CHAINED = ZOMBIE_TYPES.indexOf("chained");
+const DOG = ZOMBIE_TYPES.indexOf("chained_dog");
+const isTied = (type: number): boolean => type === CHAINED || type === DOG;
 
 /** The strip a line is drawn with: `STRIP_M` of cord. */
 const STRIP_M = 3.4;
 const STRIP_H_M = 0.24;
 const PX_PER_M = 110;
 const END_M = 0.12;
+const HOOK_M = 0.16;
 /** The strip's rows: the cord, its shadow, its torn end; tight, the cord and its shadow. */
-const ROWS = 5;
+const ROWS = 6;
 const texKey = (look: number): string => `chained_line_${look}`;
-const CORDS = [0, 1, 2] as const;
+/** The ropes of RP-A, RP-B, RP-C, the leashes of DG-A, DG-B, DG-C. */
+const STYLES: readonly CordStyle[] = [...CORD, ...LEASH];
+/** The strip's rows of its ends: torn; the hook that came off the dog's collar. */
+const HOOK_ROW = 5;
 
 function bakeStrips(scene: Phaser.Scene): void {
   const w = Math.ceil(STRIP_M * PX_PER_M);
   const h = Math.ceil(STRIP_H_M * PX_PER_M);
-  for (const look of CORDS) {
+  for (let look = 0; look < STYLES.length; look++) {
     if (scene.textures.exists(texKey(look))) continue;
-    const st = CORD[look] as (typeof CORD)[number];
+    const st = STYLES[look] as CordStyle;
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h * ROWS;
@@ -104,6 +113,21 @@ function bakeStrips(scene: Phaser.Scene): void {
           g.quadraticCurveTo(0.05, k * 0.03, 0.09, k * 0.075);
           g.stroke();
         }
+        if (look >= ROPES) {
+          // the snap hook, as the page has it
+          g.translate(0, (HOOK_ROW - 2) * STRIP_H_M);
+          for (const [col, wide] of [["#101113", 0.034], ["#a4a8ab", 0.018]] as const) {
+            g.strokeStyle = col;
+            g.lineWidth = wide;
+            g.beginPath();
+            g.moveTo(0, 0);
+            g.lineTo(0.05, 0);
+            g.stroke();
+            g.beginPath();
+            g.arc(0.085, 0, 0.032, 2.6, 2.6 + 4.6);
+            g.stroke();
+          }
+        }
         g.restore();
       },
       (tex) => {
@@ -112,6 +136,7 @@ function bakeStrips(scene: Phaser.Scene): void {
         tex.add("end", 0, 0, 2 * h, Math.ceil(END_M * PX_PER_M), h);
         tex.add("taut", 0, 0, 3 * h, w, h);
         tex.add("tautShadow", 0, 0, 4 * h, w, h);
+        tex.add("hook", 0, 0, HOOK_ROW * h, Math.ceil(HOOK_M * PX_PER_M), h);
       },
     );
   }
@@ -130,7 +155,7 @@ interface End {
 }
 interface Line {
   on: boolean;
-  /** Which of the three pairs. */
+  /** Which of the three ropes (0 to 2) or leashes (3 to 5). */
   look: number;
   a: End;
   b: End;
@@ -143,6 +168,9 @@ interface Line {
   tight: boolean;
   /** Spare line because something is between them, 0 to 1. */
   snag: number;
+  /** Seconds until the dog growls, and how often it did. */
+  growlS: number;
+  growls: number;
   belly: number;
   quietS: number;
   /** The sweep that bends it: seconds since, where, which way it moved. */
@@ -183,7 +211,7 @@ export interface PairLooks {
 }
 
 const newEnd = (): End => ({ id: -1, gen: 0, x: 0, y: 0, rot: 0, phase: 0, dead: -1 });
-const alive = (world: Readonly<World>, e: End): boolean => isZombieAlive(world.zombies, e.id) && world.zombies.generation[e.id] === e.gen && world.zombies.type[e.id] === CHAINED;
+const alive = (world: Readonly<World>, e: End): boolean => isZombieAlive(world.zombies, e.id) && world.zombies.generation[e.id] === e.gen && isTied(world.zombies.type[e.id] as number);
 
 /**
  * Story 15.8 (designer picks RP-A, RP-B, RP-C, `docs/art/new-zombies`): the line between the two Chained, drawn live. Whether it is
@@ -193,7 +221,7 @@ const alive = (world: Readonly<World>, e: End): boolean => isZombieAlive(world.z
  * the zombies. Pooled; two strips of one small baked picture per line, nothing is made per frame.
  */
 export class ChainedView implements PairLooks {
-  private readonly lines: Line[] = Array.from({ length: SLOTS }, () => ({ on: false, look: 0, a: newEnd(), b: newEnd(), broken: -1, left: -1, torn: false, gone: 0, tight: false, snag: 0, belly: 0, quietS: CHAIN_LOOK.hearS, bend: -1, bendX: 0, bendY: 0, bendDx: 0, bendDy: 0, alpha: 1, pts: newLinePoints(), drag: new DraggedLine(), cord: null, shadow: null, end: null, depth: LINE_LOOSE_DEPTH }));
+  private readonly lines: Line[] = Array.from({ length: SLOTS }, () => ({ on: false, look: 0, a: newEnd(), b: newEnd(), broken: -1, left: -1, torn: false, gone: 0, tight: false, snag: 0, growlS: 0, growls: 0, belly: 0, quietS: CHAIN_LOOK.hearS, bend: -1, bendX: 0, bendY: 0, bendDx: 0, bendDy: 0, alpha: 1, pts: newLinePoints(), drag: new DraggedLine(), cord: null, shadow: null, end: null, depth: LINE_LOOSE_DEPTH }));
   private readonly puffs: Puff[] = Array.from({ length: CHAIN_LOOK.dust.puffs * 2 * 2 }, () => ({ t: -1, x: 0, y: 0, r: 0 }));
   private readonly dust: Phaser.GameObjects.Image[] = [];
   private nextPuff = 0;
@@ -209,7 +237,9 @@ export class ChainedView implements PairLooks {
     const c = world.chained;
     if (c.a < 0) return -1; // (its partner may still be out of my view: the look is known all the same)
     const body = id === c.a && gen === c.genA ? 0 : id === c.b && gen === c.genB ? 1 : -1;
-    return body < 0 ? -1 : lookOfPair(c.a, c.genA) * 2 + body;
+    if (body < 0) return -1;
+    const pair = lookOfPair(c.a, c.genA);
+    return c.kind !== PAIR_KIND.LEASH ? pair * 2 + body : body === 1 ? pair : OWNER_LOOK + pair;
   }
 
   handle(e: SimEvent): void {
@@ -271,16 +301,17 @@ export class ChainedView implements PairLooks {
   /** The pair (or the one that is left of a pair I never saw) gets a line. */
   private meet(world: Readonly<World>): void {
     const c = world.chained;
-    if (pairKind(world) === PAIR_KIND.ROPE && !this.has(c.a, c.genA, c.b, c.genB)) {
+    const kind = pairKind(world);
+    if (kind !== PAIR_KIND.NONE && !this.has(c.a, c.genA, c.b, c.genB)) {
       const l = this.take();
-      l.look = lookOfPair(c.a, c.genA);
+      l.look = lookOfPair(c.a, c.genA) + (kind === PAIR_KIND.LEASH ? ROPES : 0);
       this.setEnd(l.a, c.a, c.genA);
       this.setEnd(l.b, c.b, c.genB);
     }
     const z = world.zombies;
     for (let i = 0; i < z.aliveCount; i++) {
       const id = z.aliveIds[i] as number;
-      if (z.type[id] !== CHAINED || !isBerserkState(z.state[id] as number)) continue;
+      if (!isTied(z.type[id] as number) || !isBerserkState(z.state[id] as number)) continue;
       const gen = z.generation[id] as number;
       if (this.has(id, gen, -1, 0)) continue;
       const l = this.take();
@@ -313,6 +344,8 @@ export class ChainedView implements PairLooks {
     l.torn = l.tight = false;
     l.gone = l.snag = l.belly = 0;
     l.quietS = CHAIN_LOOK.hearS;
+    l.growlS = CHAIN_LOOK.growlS.first;
+    l.growls = 0;
     l.alpha = 1;
     return l;
   }
@@ -348,7 +381,7 @@ export class ChainedView implements PairLooks {
         l.left = la ? 0 : lb ? 1 : -1;
         if (mad && live && !Number.isNaN(l.a.x) && !Number.isNaN(l.b.x)) {
           const s = la ? l.a : l.b;
-          if (groanHeard(this.vis(s.x, s.y), s.x, s.y)) playSfxAt("zombie_chained_berserk", s.x, s.y);
+          if (groanHeard(this.vis(s.x, s.y), s.x, s.y)) playSfxAt(world.zombies.type[s.id] === DOG ? "zombie_dog_berserk" : "zombie_chained_berserk", s.x, s.y);
         }
       } else if ((l.gone += dt) >= GONE_S) return false; // gone without a death: no line without its bodies
     } else l.gone = 0;
@@ -372,6 +405,11 @@ export class ChainedView implements PairLooks {
       if (groanHeard(this.vis(x, y), x, y)) playSfxAt("zombie_chained_tight", x, y);
     }
     if (tight) l.quietS = 0;
+    if (l.look >= ROPES && live && (l.growlS -= dt) <= 0) {
+      const every = CHAIN_LOOK.growlS.every;
+      l.growlS = every[l.growls++ % every.length] as number;
+      if (groanHeard(this.vis(b.x, b.y), b.x, b.y)) playSfxAt("zombie_dog_growl", b.x, b.y);
+    }
     l.tight = tight;
     this.hang(l, Math.max(0, tightM - apart) + l.snag * CHAIN_LOOK.snagM, dt, tieOf(l, a, 0, "walk", a.phase, P0), tieOf(l, b, 1, "walk", b.phase, P1));
     if (l.bend >= 0) {
@@ -400,8 +438,8 @@ export class ChainedView implements PairLooks {
     if (l.look < 0) {
       // I never saw the pair: its look is its body's
       const v = this.bodyLook?.(l.a.id) ?? 0;
-      l.look = v >> 1;
-      l.left = v & 1;
+      l.look = lineOfBody(v);
+      l.left = endOfBody(v);
       if (l.left === 1) {
         this.setEnd(l.b, l.a.id, l.a.gen);
         this.setEnd(l.a, -1, 0);
@@ -440,7 +478,7 @@ export class ChainedView implements PairLooks {
     const run = zv.runPhaseOf(e.id);
     return run >= 0 ? tieOf(l, e, i, "berserk", run, out) : tieOf(l, e, i, "rage", l.broken / PLAN.chained.rageS, out);
   }
-  /** The look its body is drawn with (`ZombieView.drawnLook`): for one whose pair this screen never saw. */
+  /** The body it is drawn with (`chainedAnchors.ts`): for one whose pair this screen never saw. */
   bodyLook: ((id: number) => number) | null = null;
 
   private show(l: Line, dark: boolean): void {
@@ -458,7 +496,12 @@ export class ChainedView implements PairLooks {
       cord.setTexture(key, strip);
       shadow.updateUVs();
       cord.updateUVs();
-      end.setTexture(key, "end");
+    }
+    // the dog died: the hook came out of its collar; else the end is torn
+    const tip = l.look >= ROPES && l.left === 0 ? "hook" : "end";
+    if (end.texture.key !== key || end.frame.name !== tip) {
+      end.setTexture(key, tip);
+      end.setOrigin(0.02 / (tip === "hook" ? HOOK_M : END_M), 0.5);
     }
     // only on a change: every depth that is set sorts the whole display list again
     const depth = l.tight ? (dark ? ABOVE_DARK.hazard : LINE_TIGHT_DEPTH) : LINE_LOOSE_DEPTH;
@@ -521,7 +564,7 @@ export class ChainedView implements PairLooks {
 }
 
 /** Which of the three pairs: one of the two decides for both. */
-const lookOfPair = (a: number, genA: number): number => (a * 7 + genA) % CORDS.length;
+const lookOfPair = (a: number, genA: number): number => (a * 7 + genA) % ROPES;
 
 interface Tie {
   x: number;
@@ -532,7 +575,7 @@ const P0: Tie = { x: 0, y: 0, h: 0 };
 const P1: Tie = { x: 0, y: 0, h: 0 };
 /** Where the line leaves body `i`, on the street. */
 function tieOf(l: Line, e: End, i: 0 | 1, pose: "walk" | "rage" | "berserk" | "dead", k: number, out: Tie): Tie {
-  const a = anchorAt(l.look * 2 + i, pose, k);
+  const a = anchorAt(bodyOnLine(l.look, i), pose, k);
   const c = Math.cos(e.rot);
   const s = Math.sin(e.rot);
   out.x = e.x + c * a.fwd - s * a.side;

@@ -8,7 +8,7 @@
  * (then they fade, ZC-A) and bake at half density, 17 px per radius (≈ 49 px/m, above the 36 px/m the game shows).
  */
 import type { ZombieTypeId } from "@topdown/shared";
-import { BODY_SHEET, CHAINED_PICS, FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS } from "./newZombieFrames";
+import { BODY_SHEET, CHAINED_PICS, DOG_PICS, FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS } from "./newZombieFrames";
 import type { PartT, Pose } from "./zombieAnimArt";
 
 /** A picture shown on a living zombie: finer than the dying ones (Story 15.7: the Grabber's wide ones aren't all at `STRIKE_PX_PER_R`). */
@@ -119,6 +119,7 @@ export const ANIM_FRAMES: Readonly<Record<ZombieTypeId, readonly AnimFrameDef[]>
   lineman: LINEMAN_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })), // Story 15.6
   grabber: GRABBER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })), // Story 15.7
   chained: CHAINED_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })), // Story 15.8
+  chained_dog: DOG_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
 };
 
 /** The frame name of picture `key` of look `v` (`zx_<type>_<letter>_<key>`), built once per (type, look, key). */
@@ -147,6 +148,6 @@ export function animSheetFor(type: ZombieTypeId, v: number, key: string): string
   if (type === "lineman" && key.startsWith("drain")) return `${animSheetOf(type, v)}${Number(key.slice(5)) < 5 ? "feed" : "live"}`; // Story 15.6: the same
   if (type === "grabber" && /^(reach|snatch)/.test(key)) return `${animSheetOf(type, v)}open`; // Story 15.7: the warning and the snatch; a hold's two pictures
   if (type === "grabber" && /^(hold|over)/.test(key)) return `${animSheetOf(type, v)}hold`;
-  if (type === "chained" && key.startsWith("run")) return `${animSheetOf(type, v)}run`; // Story 15.8: a second loop
+  if ((type === "chained" || type === "chained_dog") && key.startsWith("run")) return `${animSheetOf(type, v)}run`; // Story 15.8: a second loop
   return isGoreKey(key) ? goreSheetOf(type, v) : animSheetOf(type, v);
 }

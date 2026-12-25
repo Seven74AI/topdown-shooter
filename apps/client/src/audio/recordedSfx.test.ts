@@ -130,7 +130,7 @@ describe("recorded cues", () => {
       "machine_off", "zombie_lineman_strike",
       // Story 15.7
       "zombie_grabber_warn", "zombie_grabber_snatch",
-      "zombie_chained_tight", "zombie_chained_hit", "zombie_chained_berserk",
+      "zombie_chained_tight", "zombie_chained_hit", "zombie_chained_berserk", "zombie_dog_berserk", "zombie_dog_growl",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
     expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch", "grabber_hold", "lineman_hum", "looter_run", "stalker_run"]);

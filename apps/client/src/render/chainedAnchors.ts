@@ -1,5 +1,6 @@
 import { clamp01 } from "./animSample";
-import { chainedPoints, type ChainedPose } from "./city/chainedArt";
+import { OWNER_LOOK, chainedPoints, type ChainedPose } from "./city/chainedArt";
+import { dogPoints } from "./city/chainedDogArt";
 import { LOOP_FRAMES } from "./city/charactersFrames";
 import { CHAINED_PICS, NEW_ZOMBIE_LOOKS } from "./city/newZombieFrames";
 
@@ -8,9 +9,23 @@ import { CHAINED_PICS, NEW_ZOMBIE_LOOKS } from "./city/newZombieFrames";
  * `chainedArt › chainedPoints`). Metres ahead of the body's middle, to its right, over the street.
  */
 const FIELDS = 4;
+/** A body: the Chained's looks (`NEW_ZOMBIE_LOOKS`: the rope's two of each pair, the owners), then the dogs. */
+export const DOG_BODY = NEW_ZOMBIE_LOOKS.chained;
+const BODIES = DOG_BODY + NEW_ZOMBIE_LOOKS.chained_dog;
+/** The body at end `i` of line `look`: 0 to 2 the three ropes, 3 to 5 the three leashes (end 1: the dog). */
+export const ROPES = OWNER_LOOK / 2;
+export const bodyOnLine = (look: number, i: number): number => (look < ROPES ? look * 2 + i : (i === 1 ? DOG_BODY : OWNER_LOOK) + look - ROPES);
+/** Which line body `v` is on, and at which end. */
+export const lineOfBody = (v: number): number => (v < OWNER_LOOK ? v >> 1 : v < DOG_BODY ? v - OWNER_LOOK + ROPES : v - DOG_BODY + ROPES);
+export const endOfBody = (v: number): 0 | 1 => (v < OWNER_LOOK ? ((v & 1) as 0 | 1) : v < DOG_BODY ? 0 : 1);
 const table = (pose: ChainedPose, ks: readonly number[]): Float32Array => {
-  const out = new Float32Array(NEW_ZOMBIE_LOOKS.chained * ks.length * FIELDS);
-  for (let v = 0; v < NEW_ZOMBIE_LOOKS.chained; v++) for (let i = 0; i < ks.length; i++) chainedPoints(v, pose, ks[i] as number, out, (v * ks.length + i) * FIELDS);
+  const out = new Float32Array(BODIES * ks.length * FIELDS);
+  for (let v = 0; v < BODIES; v++)
+    for (let i = 0; i < ks.length; i++) {
+      const at = (v * ks.length + i) * FIELDS;
+      if (v < DOG_BODY) chainedPoints(v, pose, ks[i] as number, out, at);
+      else dogPoints(v - DOG_BODY, pose, ks[i] as number, out, at);
+    }
   return out;
 };
 const loop = Array.from({ length: LOOP_FRAMES }, (_, i) => i / LOOP_FRAMES);
@@ -21,7 +36,7 @@ const tablesOf = (): Readonly<Record<ChainedPose, Float32Array>> => (tables ??= 
 
 /** The last `anchorAt`: ahead, right, height (m). */
 export const anchor = { fwd: 0, side: 0, h: 0 };
-/** Where the line leaves look `v`, `k` (0 to 1) of the way through `pose` (a loop goes round). */
+/** Where the line leaves body `v`, `k` (0 to 1) of the way through `pose` (a loop goes round). */
 export function anchorAt(v: number, pose: ChainedPose, k: number): typeof anchor {
   const t = tablesOf()[pose];
   const round = pose === "walk" || pose === "berserk";
@@ -39,7 +54,7 @@ export function anchorAt(v: number, pose: ChainedPose, k: number): typeof anchor
   return anchor;
 }
 
-/** How far ahead of its middle look `v`'s face is (m) in picture `pic` (−1: the walk). */
+/** How far ahead of its middle body `v`'s face is (m) in picture `pic` (−1: the walk). */
 export function chainedFaceM(v: number, pic: number): number {
   const p = CHAINED_PICS[pic];
   const t = tablesOf();

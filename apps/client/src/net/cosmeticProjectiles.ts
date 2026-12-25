@@ -9,7 +9,7 @@ import {
   queryRadius,
   rebuildZombieGrid,
   recordProjectileHit,
-  segmentCircleT,
+  bulletMeets,
   seqPelletRoll,
   shieldStops,
   bulletBlockT,
@@ -161,8 +161,7 @@ export class CosmeticProjectiles {
       for (let k = 0; k < count; k++) {
         const zid = candidates[k] as number;
         if (!isZombieAlive(z, zid) || projectileHasHit(pool, id, zid)) continue;
-        const r = types[zombieTypeOf(z, zid)]?.radiusM ?? 0;
-        const t = segmentCircleT(x0, y0, x1, y1, z.x[zid] as number, z.y[zid] as number, r);
+        const t = bulletMeets(this.world, zid, x0, y0, x1, y1, z.x[zid] as number, z.y[zid] as number, z.facing[zid] as number);
         if (t < 0 || (blockT >= 0 && t > blockT)) continue;
         let j = hits++;
         while (j > 0 && (hitT[j - 1] as number) > t) {

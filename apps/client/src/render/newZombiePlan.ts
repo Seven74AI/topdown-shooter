@@ -199,6 +199,13 @@ export const PLAN = Object.freeze({
     runLoopM: 1.5,
     deathS: 0.5,
   }),
+  /** Story 15.8, part B: the page's (`dog.ts`); the times are the Chained's. A step at a time: metres per loop, at the balance's 1.8 m/s. */
+  chained_dog: Object.freeze({
+    loopS: 0.56 / 1.8,
+    ownerLoopS: 0.7 / 1.8,
+    /** Metres per loop of its gallop. */
+    runLoopM: 1.55,
+  }),
 });
 /** Half the time of a pose change: it is centred on its moment. */
 export const FADE_S = 0.05;
@@ -557,7 +564,7 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     step(s, k === 0 ? WALK : (GR.death[k - 1] as number), GR.death[k] as number, t, (k + 0.5) * d);
     return;
   }
-  if (type === "chained") {
+  if (type === "chained" || type === "chained_dog") {
     // down in half a second, its arm toward the other one
     const d = PLAN.chained.deathS / CN.death.length;
     const k = Math.min(CN.death.length - 1, Math.floor(t / d));

@@ -6,7 +6,7 @@ import { CHAR_EXTENT_R } from "./city/spriteArt";
 import { castSeen, charFx, charReady, needSheet, veinSheetOf, ensureCharacterSheets, frameSide, isLoopType, layerNames, loopReady, pumpCharacters, walkFrames, zombieSheet, type LayerNames } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame, isLivingPic, animSheetFor, animSheetOf } from "./city/zombieAnimFrames";
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
-import { chainedFaceM } from "./chainedAnchors";
+import { DOG_BODY, chainedFaceM } from "./chainedAnchors";
 import type { PairLooks } from "./ChainedView";
 import { FACE_DOWN_S, FACE_UP_S, PLAN, grabberFaceM, newPoseSample } from "./newZombiePlan";
 import { NOW_BERSERK, NOW_FEED, NOW_FLEE, NOW_NEAR, NOW_HOLD, NOW_RAGE, NOW_RISE, NOW_SCREAM, NOW_SLIP, NOW_SMOTHER, NOW_SNATCH, NOW_STEAL, NOW_STILL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
@@ -61,6 +61,7 @@ const STALKER = ZOMBIE_TYPES.indexOf("stalker");
 const FIREFIGHTER = ZOMBIE_TYPES.indexOf("firefighter");
 const LINEMAN = ZOMBIE_TYPES.indexOf("lineman");
 const CHAINED = ZOMBIE_TYPES.indexOf("chained");
+const DOG = ZOMBIE_TYPES.indexOf("chained_dog");
 /** Most looks a walking type has. */
 const MOST_LOOKS = Math.max(...ZOMBIE_TYPES.map((t) => ZOMBIE_FRAMES[t].length));
 const GRABBER = ZOMBIE_TYPES.indexOf("grabber");
@@ -117,6 +118,7 @@ const LOOKS = {
   grabber: { depth: 5.67, cue: null },
   // Story 15.8: the same: which two are tied must be seen
   chained: { depth: 5.675, cue: null },
+  chained_dog: { depth: 5.674, cue: null }, // (lower than any person)
 } as const satisfies Record<ZombieTypeId, ZombieLook>;
 
 const lookOf = (type: ZombieTypeId): ZombieLook => LOOKS[type];
@@ -552,7 +554,8 @@ export class ZombieView {
         drawY = lerp(this.layY[id] as number, drawY, u);
       }
       // Story 15.8: the two of a pair look like a pair, as soon as this screen knows which two they are
-      const tied = ti === CHAINED ? (this.pairLooks?.lookOf(world, id, gen) ?? -1) : -1;
+      const pair = ti === CHAINED || ti === DOG;
+      const tied = pair ? (this.pairLooks?.lookOf(world, id, gen) ?? -1) : -1;
       const appears = this.shownFrame[id] !== f - 1 || this.shownGeneration[id] !== gen || (tied >= 0 && tied !== this.variant[id]);
       // Story 15.4: back in view where it was last drawn: a frozen one didn't turn meanwhile
       const stood = this.shownGeneration[id] === gen && this.lastX[id] === Math.fround(drawX) && this.lastY[id] === Math.fround(drawY);
@@ -573,7 +576,7 @@ export class ZombieView {
         this.brute[id] = type === "brute" ? 1 : 0;
         this.typeIx[id] = ti;
         if (isNewZombie(type)) castSeen(ti);
-        this.variant[id] = ti === SLEEPER && this.layGen[id] === gen ? (this.layLook[id] as number) : tied >= 0 ? tied : ti === CHAINED && known ? (this.variant[id] as number) : variantIndexOf(type, id, gen, this.look[id] as number);
+        this.variant[id] = ti === SLEEPER && this.layGen[id] === gen ? (this.layLook[id] as number) : tied >= 0 ? tied : pair && known ? (this.variant[id] as number) : variantIndexOf(type, id, gen, this.look[id] as number);
         this.walkPhase[id] = rising ? 0 : phaseOffset(id) % 1; // up, it starts to walk from the picture it stands in
         this.turned[id] = 0;
         this.walkShown[id] = 0;
@@ -606,7 +609,7 @@ export class ZombieView {
       } else if (this.streamedHeading) this.lastAngle[id] = headingToRad(z.heading[id] as number);
       else if (mx * mx + my * my > MIN_TURN_MOVE_M * MIN_TURN_MOVE_M) this.lastAngle[id] = Math.atan2(my, mx);
       const shield = this.balance.zombies.types[type]?.shield !== undefined;
-      if (!this.streamedHeading && (shield || (ti === GRABBER && (isWindupState(z.state[id] as number) || isGrabberBusyState(z.state[id] as number))))) this.lastAngle[id] = z.facing[id] as number; // Story 14.4: where the shield points (online: the streamed heading)
+      if (!this.streamedHeading && (shield || ti === DOG || (ti === GRABBER && (isWindupState(z.state[id] as number) || isGrabberBusyState(z.state[id] as number))))) this.lastAngle[id] = z.facing[id] as number; // Story 14.4: where the shield points (online: the streamed heading)
       // Story 5.6: a winding-up Spitter stands still (no movement heading): it faces the nearest standing player. Story 14.3: a warning or screaming Screamer too (its streamed heading byte is its clock).
       // Story 14.4: a Riot zombie pulling back to shove keeps showing where his shield really points (it turns only so fast).
       if (held && held.turn > 0) {
@@ -621,7 +624,7 @@ export class ZombieView {
         world.players.forEach(this.nearestPlayer);
         if (this.near.d2 < Infinity) this.lastAngle[id] = Math.atan2(this.near.py - drawY, this.near.px - drawX);
       }
-      if (z.state[id] === ZOMBIE_STATE.BERSERK_WINDUP) {
+      if (z.state[id] === ZOMBIE_STATE.BERSERK_WINDUP && ti !== DOG) { // (the dog's turn is the simulation's: bullets meet its long body)
         // Story 15.8: it stands there and turns to whom it will run at
         const t = this.poses.time(id, NOW_RAGE);
         if (t < 0) this.rageFrom[id] = this.lastAngle[id] as number;
@@ -817,7 +820,7 @@ export class ZombieView {
     const ti = this.typeIx[id] as number;
     // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump); a Firefighter: how far through his step
     if (type === "looter") this.looterBag = this.bag.of(id, world.zombies.generation[id] as number, world.looter.bag);
-    const m = type === "looter" || type === "chained" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
+    const m = type === "looter" || type === "chained" || type === "chained_dog" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
     const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" || type === "lineman" ? (this.walkPhase[id] as number) : type === "grabber" ? (this.grabs?.loopOf(id) ?? 0) : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
     const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : type === "lineman" && this.feeds?.(id) ? NOW_FEED : st === ZOMBIE_STATE.BERSERK_WINDUP ? NOW_RAGE : st === ZOMBIE_STATE.BERSERK ? NOW_BERSERK : isGrabState(st) ? ((this.grabs?.loopOf(id) ?? -1) >= 0 ? NOW_HOLD : NOW_SNATCH) : st === ZOMBIE_STATE.SLIP ? NOW_SLIP : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : st === ZOMBIE_STATE.FROZEN ? NOW_STILL : st === ZOMBIE_STATE.FROZEN_NEAR ? NOW_NEAR : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
@@ -1388,7 +1391,8 @@ export class ZombieView {
   /** Story 15.7: how far ahead of its middle slot `id`'s face is (m), a Grabber (Story 15.8: one of the Chained); seconds into its warning (−1: none); its look. */
   readonly faceAheadM = (id: number): number => {
     const pic = this.posing[id] === 1 ? (this.poseShown[id] as number) : -1;
-    return this.typeIx[id] === CHAINED ? chainedFaceM(this.variant[id] as number, pic) : grabberFaceM(pic);
+    const ti = this.typeIx[id] as number;
+    return ti === CHAINED || ti === DOG ? chainedFaceM(this.drawnBody(id), pic) : grabberFaceM(pic);
   };
   warnTime(id: number): number {
     return this.shownFrame[id] === this.frame ? this.poses.time(id, NOW_WINDUP) : -1; // (also while its pictures are still being made)
@@ -1399,6 +1403,10 @@ export class ZombieView {
   }
   drawnLook(id: number): number {
     return this.variant[id] as number;
+  }
+  /** Which body of a pair slot `id` is drawn with (`chainedAnchors.ts`). */
+  drawnBody(id: number): number {
+    return (this.typeIx[id] === DOG ? DOG_BODY : 0) + (this.variant[id] as number);
   }
   drawnImage(id: number): Phaser.GameObjects.Image | undefined {
     const img = this.images[id];

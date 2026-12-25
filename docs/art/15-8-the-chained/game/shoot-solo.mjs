@@ -35,11 +35,11 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await p.evaluate(`${G}.host.world.waves.paused=true`); // an empty wave would end while pictures are baked
   await p.evaluate(`setInterval(()=>{const m=${G}.hudModel;if(m.cardType)m.cardTapped=true},100)`); // the card has its own still
   await p.evaluate(`(()=>{const w=${G}.host.world,me=[...w.players.values()][0];window.__me=me;w.debug.godMode=false;setInterval(()=>{me.hp=80;w.waves.queued=50;w.waves.rushing=false},4)})()`);
-  /** A clean street, then the pair of look `v` (0 to 2) at these two places from me. It walks by the rules from there. */
-  const set = (v, ax, ay, bx, by) => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,me=window.__me;
+  /** A clean street, then the pair of look `v` (0 to 2) at these two places from me (`dog`: an owner and a dog). It walks by the rules from there. */
+  const set = (v, ax, ay, bx, by, dog = false) => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,me=window.__me;
     for(const i of [...z.aliveIds.slice(0,z.aliveCount)]){z.x[i]=z.prevX[i]=-50;S.killZombie(w,i,null,"cheat")}w.waves.paused=true;
     let a=-1,b=-1;for(let k=0;k<90;k++){a=S.spawnZombie(w,"chained",me.x+${ax},me.y+${ay},true);if((a*7+z.generation[a])%3===${v})break;z.x[a]=-50;S.killZombie(w,a,null,"cheat");a=-1}
-    b=S.spawnZombie(w,"chained",me.x+${bx},me.y+${by},true);S.linkPair(w,a,b);z.hp[a]=z.hp[b]=1e6;window.__id=a;window.__b=b;window.__bend=0;return a+" "+b+" "+w.chained.a+" "+w.chained.b})()`);
+    b=S.spawnZombie(w,"${dog ? "chained_dog" : "chained"}",me.x+${bx},me.y+${by},true);S.linkPair(w,a,b);z.hp[a]=z.hp[b]=1e6;window.__id=a;window.__b=b;window.__bend=0;return a+" "+b+" "+w.chained.a+" "+w.chained.b})()`);
   await p.waitForTimeout(3000); // its pictures are baked
   const L = ["a", "b", "c"], line = `v.lines.find(l=>l.on)`;
   const pair = async (tag, v) => {
@@ -70,6 +70,31 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await only("blackout", async () => {
     await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
     for (const v of [0, 1, 2]) await pair("414-blackout-", v);
+  });
+  // the dog's howl, with its hop back of 0.3 m, without, and with one of 0.6 m: lit, then in a blackout; where it stood (px of the page) goes to howl-<w>.json
+  await only("howl", async () => {
+    const at = {};
+    for (const dark of [false, true]) {
+      if (dark) await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
+      for (const hop of [0.3, 0, 0.6]) {
+        await p.evaluate(`(()=>{const w=${G}.host.world;window.__bal??=w.balance;const b=structuredClone(window.__bal);b.zombies.types.chained_dog.dog.hopM=${hop};w.balance=b})()`);
+        for (const v of [0, 1, 2]) {
+          // the last ones' bodies and leash are gone first
+          await p.evaluate(`(()=>{const w=${G}.host.world,z=w.zombies;window.__k=3;for(const i of [...z.aliveIds.slice(0,z.aliveCount)]){z.x[i]=z.prevX[i]=-50;window.__s.killZombie(w,i,null,"cheat")}})()`);
+          await p.waitForTimeout(2500);
+          await p.waitForFunction(`${G}.chainedView.drawn.lines===0`);
+          await p.evaluate(`window.__k=.35`);
+          await set(v, 2.2, -1.7, 2.6, 0.5, true);
+          await p.waitForFunction(`${G}.chainedView.drawn.lines===1`);
+          await p.waitForTimeout(700);
+          const n = `howl-${dark ? "dark" : "lit"}-${hop * 10}-${L[v]}`;
+          at[n] = await p.evaluate(`(()=>{const w=${G}.host.world,z=w.zombies,c=${G}.cameras.main,k=c.zoom,o=c.worldView,b=window.__b;window.__d=[z.x[b],z.y[b]];window.__s.killZombie(w,window.__id,window.__me.id,"pistol");return [(z.x[b]-o.x)*k,(z.y[b]-o.y)*k,k]})()`);
+          for (const t of [0.05, 0.2, 0.3, 0.45, 0.65]) await still(`${n}-${t * 100}`, `(${line}?.broken??0)>=${t}`);
+          console.log(n, await p.evaluate(`(()=>{const z=${G}.host.world.zombies,b=window.__b;return Math.hypot(z.x[b]-window.__d[0],z.y[b]-window.__d[1]).toFixed(3)+" "+z.facing[b].toFixed(2)})()`));
+        }
+      }
+    }
+    req("node:fs").writeFileSync(`${OUT}/howl-${w}.json`, JSON.stringify({ ...at, dpr: await p.evaluate("devicePixelRatio"), cssK: await p.evaluate(`document.querySelector("canvas").width/document.querySelector("canvas").clientWidth`) }));
   });
   // the alternative that was not built: the line lies under the dark like the two that hold it
   await only("under", async () => {

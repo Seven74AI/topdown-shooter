@@ -1,4 +1,5 @@
 import type { ZombieTypeId } from "@topdown/shared";
+import { OWNER_LOOK } from "./city/chainedArt";
 import { isNewZombie } from "./city/newZombieFrames";
 import { PLAN } from "./newZombiePlan";
 import { fbm } from "./city/groundDamageArt";
@@ -58,6 +59,7 @@ export function zombieAnim(type: ZombieTypeId, pose: number): CharAnim {
     case "lineman":
     case "grabber":
     case "chained":
+    case "chained_dog":
       return NEW_ZOMBIE;
     case "stalker":
       return STALKER;
@@ -75,6 +77,7 @@ export function loopSeconds(type: ZombieTypeId, v: number): number {
   if (type === "walker") return 1.6 + v * 0.15;
   if (type === "runner") return 0.55;
   if (type === "crawler") return 1.9;
+  if (type === "chained" && v >= OWNER_LOOK) return PLAN.chained_dog.ownerLoopS;
   if (isNewZombie(type)) return PLAN[type].loopS;
   return 0;
 }

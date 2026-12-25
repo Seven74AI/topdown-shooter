@@ -4,9 +4,9 @@ import type { SystemFn } from "../core/systems";
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import { DEG_TO_RAD, len, rotate } from "../math/vec";
-import { segmentCircleT } from "../math/sweep";
 import { isZombieAlive, knockedBy, rememberKnock, zombieTypeOf } from "../zombies/zombiePool";
 import { maxZombieRadius } from "../zombies/zombieTypes";
+import { bulletMeets } from "../zombies/chainedDog";
 import { applyLyingDamage, lyingShotT, rebuildZombieGrid } from "../zombies/sleeper";
 import { blockShot, shieldStops } from "../zombies/shield";
 import { MIN_AIM_LEN, MUZZLE_OFFSET_M, TICK_DT_S, ZOMBIE_POOL_CAPACITY } from "../config/constants";
@@ -329,8 +329,7 @@ function updateProjectiles(world: World, dtS: number): void {
       const zid = candidates[k] as number;
       // The grid was built at the start of combat: skip zombies killed earlier this tick.
       if (!isZombieAlive(z, zid) || projectileHasHit(pool, id, zid)) continue;
-      const r = world.balance.zombies.types[zombieTypeOf(z, zid)]?.radiusM ?? 0;
-      const t = segmentCircleT(x0, y0, x1, y1, xs[zid] as number, ys[zid] as number, r);
+      const t = bulletMeets(world, zid, x0, y0, x1, y1, xs[zid] as number, ys[zid] as number, (view ? view.facing : z.facing)[zid] as number);
       // Review M2: a zombie whose centre is under the Behemoth (they walk under it) is still hit, before
       // the boss: the body stops the shot for what is behind it, not for what stands inside it.
       const under = bossFirst && t > blockT && (coverT < 0 || t <= coverT) && zombieUnderBoss(world, xs[zid] as number, ys[zid] as number, rewind > 0 ? world.tick - rewind + REWIND_SWEEP_MID_TICKS : -1);

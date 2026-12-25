@@ -109,7 +109,8 @@ const LOOP_SHEETS: Readonly<Record<LoopType, readonly string[]>> = {
   firefighter: [0, 1, 2].map((v) => sheetOf("firefighter", v)),
   lineman: [0, 1, 2].map((v) => sheetOf("lineman", v)),
   grabber: [0, 1].map((v) => sheetOf("grabber", v)),
-  chained: [0, 1, 2, 3, 4, 5].map((v) => sheetOf("chained", v)),
+  chained: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((v) => sheetOf("chained", v)),
+  chained_dog: [0, 1, 2].map((v) => sheetOf("chained_dog", v)),
 };
 export function loopReady(type: LoopType, v: number): boolean {
   const sheets = LOOP_SHEETS[type];
@@ -1027,7 +1028,8 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   firefighter: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("firefighter", v, k))),
   lineman: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("lineman", v, k))),
   grabber: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("grabber", v, k))),
-  chained: Array.from({ length: 6 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("chained", v, k))),
+  chained: Array.from({ length: 9 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("chained", v, k))),
+  chained_dog: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("chained_dog", v, k))),
 };
 export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {
   return isLoopType(type) ? ((WALK[type][v % WALK[type].length] as readonly string[]) ?? null) : null;

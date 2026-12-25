@@ -1,0 +1,304 @@
+/** Story 15.8, part B: the dog on the leash: its long body, its howl, how the wave sends it. A person of a pair, or a Walker, is the control. */
+import { describe, expect, it } from "vitest";
+import { addBuildingAt } from "../buildings/buildings";
+import { recordZombieHistory, rewoundView, setZombieHistoryEnabled } from "../combat/rewind";
+import { loadBalance, type Balance } from "../config/balance";
+import { TICK_DT_S } from "../config/constants";
+import type { SimEvent } from "../core/simEvents";
+import { ticksFor } from "../core/time";
+import { createWorld, setInput, step, type World } from "../core/world";
+import { snapshotWorld } from "../core/worldSnapshot";
+import { DOWNTOWN_MAP } from "../map/downtown";
+import { PLACEHOLDER_MAP } from "../map/placeholderMap";
+import { NEUTRAL_INPUT, type PlayerInput } from "../net/input";
+import { addPlayer, type PlayerState } from "../player/player";
+import { startBuild, startWave } from "../run/runStateMachine";
+import { castAlive, castPictures } from "../waves/cast";
+import { PAIR_KIND, linkPair, pairKind, pairLinked } from "./chained";
+import { DOG, bulletMeets } from "./chainedDog";
+import { killZombie, spawnZombie } from "./zombiePool";
+import { ZOMBIE_STATE, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
+
+const balance = loadBalance();
+const D = balance.zombies.types.chained_dog!;
+const T = balance.zombies.types.chained!.tie!;
+const REAR = ticksFor(T.rearS);
+const TURN = ticksFor(D.dog!.turnS);
+const HOP = ticksFor(D.dog!.hopS);
+const CHAINED = zombieTypeIndex("chained");
+const noop = (): void => {};
+
+interface Scene {
+  w: World;
+  p: PlayerState;
+  owner: number;
+  dog: number;
+  seq: number;
+}
+/** p0 at (24, 24) on open ground, a pair `dx` west of them; a wave runs, nothing spawns. */
+function open(dx = 6, second: ZombieTypeId = "chained_dog", b: Balance = balance): Scene {
+  const w = createWorld({ balance: b, seed: 1, map: PLACEHOLDER_MAP, systems: { waves: noop } });
+  w.run.phase = "wave";
+  const p = addPlayer(w, "p0", 24, 24);
+  p.hp = 1e6;
+  const owner = spawnZombie(w, "chained", 24 - dx, 23.6);
+  const dog = spawnZombie(w, second, 24 - dx, 24.4);
+  linkPair(w, owner, dog);
+  return { w, p, owner, dog, seq: 0 };
+}
+const run = (s: Scene, n = 1, input: Partial<PlayerInput> = {}): void => {
+  for (let i = 0; i < n; i++) {
+    setInput(s.w, "p0", { ...NEUTRAL_INPUT, seq: ++s.seq, ...input });
+    step(s.w, TICK_DT_S);
+  }
+};
+const at = (s: Scene): [number, number] => [s.w.zombies.x[s.dog]!, s.w.zombies.y[s.dog]!];
+const place = (s: Scene, id: number, x: number, y: number): void => {
+  const z = s.w.zombies;
+  z.x[id] = z.prevX[id] = x;
+  z.y[id] = z.prevY[id] = y;
+};
+const turnBetween = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+describe("Story 15.8: the owner and the dog are a pair", () => {
+  it("has the agreed numbers", () => {
+    expect([D.hp, D.speedMps, D.damage, D.radiusM, D.dog!.lengthM, D.dog!.hopM, T.leashPct]).toEqual([40, 1.8, 10, 0.35, 0.9, 0.3, 50]);
+  });
+  it("tied by a leash (two people: by a rope), and the line sweeps for both", () => {
+    for (const [second, kind] of [["chained_dog", PAIR_KIND.LEASH], ["chained", PAIR_KIND.ROPE]] as const) {
+      const s = open(8, second);
+      let sweeps = 0;
+      s.w.events.subscribe((e) => void (e.type === "chained.swept" && sweeps++));
+      expect(pairKind(s.w)).toBe(kind);
+      run(s, 120);
+      expect(sweeps, second).toBeGreaterThan(0);
+    }
+  });
+  it("the dog dies: its owner runs berserk; the owner dies: the dog does, 4 m/s, and bites for 15", () => {
+    for (const first of ["dog", "owner"] as const) {
+      const s = open(8);
+      const bites = new Set<number>();
+      s.w.events.subscribe((e: SimEvent) => void (e.type === "player.damaged" && bites.add(e.amount)));
+      run(s, 5);
+      const left = first === "dog" ? s.owner : s.dog;
+      killZombie(s.w, first === "dog" ? s.dog : s.owner, "p0", "pistol");
+      run(s, REAR + 4);
+      expect(s.w.zombies.state[left]).toBe(ZOMBIE_STATE.BERSERK);
+      const x = s.w.zombies.x[left]!;
+      run(s, 10);
+      expect((s.w.zombies.x[left]! - x) / 0.5).toBeCloseTo(4, 0);
+      run(s, 60);
+      expect(bites).toEqual(new Set([15]));
+    }
+  });
+});
+
+describe("Story 15.8: the dog's long body", () => {
+  /** Shots across the body at `along` m from its middle, by which `id` pointing `f` is met. */
+  const meets = (s: Scene, id: number, f: number, along: number): boolean => {
+    const x = 20 + Math.cos(f) * along;
+    const y = 20 + Math.sin(f) * along;
+    const nx = -Math.sin(f);
+    const ny = Math.cos(f);
+    return bulletMeets(s.w, id, x + nx * 3, y + ny * 3, x - nx * 3, y - ny * 3, 20, 20, f) >= 0;
+  };
+  it("a shot across its nose or its rump meets it, 0.44 m from its middle and no further, whichever way it points; a person's circle ends at 0.35 m", () => {
+    const s = open();
+    for (let deg = 0; deg < 360; deg += 15) {
+      const f = (deg * Math.PI) / 180;
+      expect([0, 0.3, 0.44, -0.44].map((a) => meets(s, s.dog, f, a)), `${deg}`).toEqual([true, true, true, true]);
+      expect([0.46, -0.46].map((a) => meets(s, s.dog, f, a)), `${deg}`).toEqual([false, false]);
+      expect([0.34, 0.44, -0.44].map((a) => meets(s, s.owner, f, a)), `${deg}`).toEqual([true, false, false]);
+    }
+  });
+  it("a real shot past the middle hits its nose while it points across the shot, and misses it end on; an owner is missed both times", () => {
+    const shoot = (second: ZombieTypeId, facing: number): number => {
+      const s = open(6, second);
+      // it stands still in a trap, 0.43 m beside the way of the shot
+      s.w.zombies.holdTicks[s.dog] = s.w.zombies.holdTicks[s.owner] = 1000;
+      place(s, s.owner, 10, 10);
+      place(s, s.dog, 22.5, 24.43);
+      s.w.zombies.facing[s.dog] = facing;
+      const hp = s.w.zombies.hp[s.dog]!;
+      run(s, 12, { aimX: -1, aimY: 0, fire: true });
+      return hp - s.w.zombies.hp[s.dog]!;
+    };
+    expect(shoot("chained_dog", Math.PI / 2)).toBeGreaterThan(0);
+    expect(shoot("chained_dog", 0)).toBe(0);
+    expect(shoot("chained", Math.PI / 2)).toBe(0);
+  });
+  it("a shot fired at an older view meets it as it pointed then", () => {
+    const s = open();
+    setZombieHistoryEnabled(s.w, true);
+    for (const f of [1, 2, 2]) {
+      s.w.tick++;
+      s.w.zombies.facing[s.dog] = f;
+      recordZombieHistory(s.w);
+    }
+    const [x, y] = at(s);
+    const nose = (f: number): number => bulletMeets(s.w, s.dog, x + Math.cos(1) * 0.42 - Math.sin(1) * 2, y + Math.sin(1) * 0.42 + Math.cos(1) * 2, x + Math.cos(1) * 0.42 + Math.sin(1) * 2, y + Math.sin(1) * 0.42 - Math.cos(1) * 2, x, y, f);
+    const then = rewoundView(s.w, s.w.tick - 2)!.facing[s.dog]!;
+    expect(then).toBeCloseTo(1, 5);
+    expect(nose(then)).toBeGreaterThan(0);
+    expect(nose(s.w.zombies.facing[s.dog]!)).toBe(-1);
+  });
+  it("it points the way it goes, a Walker's own direction is not kept; the save has it", () => {
+    const s = open(6);
+    let turned = 0;
+    for (let k = 0; k < 60; k++) {
+      const [x, y] = at(s);
+      run(s);
+      const [nx, ny] = at(s);
+      if (Math.hypot(nx - x, ny - y) < 0.01) continue;
+      turned++;
+      expect(turnBetween(s.w.zombies.facing[s.dog]!, Math.atan2(ny - y, nx - x))).toBeLessThan(1e-4);
+    }
+    expect(turned).toBeGreaterThan(40);
+    const zs = snapshotWorld(s.w).zombies.alive as { id: number; facing?: number }[];
+    expect(zs.map((q) => q.facing !== undefined)).toEqual([false, true]);
+  });
+});
+
+describe("Story 15.8: the howl", () => {
+  /** The dog at (18, 24) points north, its owner is killed: where it is and points after each tick. */
+  const howls = (setup: (s: Scene) => void = noop, second: ZombieTypeId = "chained_dog", b = balance): { s: Scene; x: number[]; y: number[]; f: number[] } => {
+    const s = open(6, second, b);
+    run(s);
+    place(s, s.owner, 18, 22);
+    place(s, s.dog, 18, 24);
+    s.w.zombies.facing[s.dog] = -Math.PI / 2;
+    setup(s);
+    killZombie(s.w, s.owner, "p0", "pistol");
+    const out = { s, x: [18], y: [24], f: [-Math.PI / 2] };
+    for (let k = 0; k < REAR; k++) {
+      run(s);
+      out.x.push(at(s)[0]);
+      out.y.push(at(s)[1]);
+      out.f.push(s.w.zombies.facing[s.dog]!);
+    }
+    return out;
+  };
+  it("it turns to the player in 0.15 s, hops 0.3 m straight back in 0.2 s, stands there until it runs, and always faces them; a person stands still", () => {
+    const { x, y, f } = howls();
+    expect(x.slice(0, TURN + 1)).toEqual(Array(TURN + 1).fill(18));
+    expect(f[TURN]!).toBeCloseTo(0, 5);
+    expect(x[TURN + HOP]!).toBeCloseTo(18 - D.dog!.hopM, 4);
+    for (let k = TURN + HOP; k < REAR; k++) expect(x[k]).toBe(x[TURN + HOP]);
+    for (let k = TURN; k < REAR; k++) expect(f[k]!).toBeCloseTo(0, 5); // going back doesn't turn it round
+    expect(Math.max(...y.map((q) => Math.abs(q - 24)))).toBeLessThan(1e-4);
+    const person = howls(noop, "chained");
+    expect(new Set(person.x.slice(0, REAR))).toEqual(new Set([18]));
+  });
+  it("a wall behind it: it stays in front of it; in a bear trap it doesn't hop, but turns", () => {
+    const wall = howls((s) => expect(addBuildingAt(s.w, { id: 1, type: "wood_barricade", ownerId: "p0", gx: 34, gy: 46, rot: 1, hp: 100 })).not.toBeNull());
+    expect(Math.min(...wall.x)).toBeGreaterThan(18 - D.dog!.hopM + 0.05);
+    const trap = howls((s) => void (s.w.zombies.holdTicks[s.dog] = 200));
+    expect(new Set(trap.x)).toEqual(new Set([18]));
+    expect(trap.f[TURN]!).toBeCloseTo(0, 5);
+  });
+  it("nobody standing: it neither turns nor hops", () => {
+    const none = howls((s) => void (s.p.status = "downed"));
+    expect(new Set(none.x.slice(0, REAR))).toEqual(new Set([18]));
+  });
+});
+
+describe("Story 15.8: the wave sends a rope or a leash", () => {
+  const wave = (seed: number, b: Balance = balance, n = 7): World => {
+    const w = createWorld({ balance: b, seed, map: DOWNTOWN_MAP, systems: { zombies: noop } });
+    w.debug.godMode = true;
+    for (let i = 0; i < 4; i++) addPlayer(w, `p${i}`, 24 + i, 16);
+    startBuild(w);
+    step(w, TICK_DT_S);
+    w.twists.byWave.fill(0);
+    w.special.count = 0;
+    w.cast.types.set([-1, CHAINED, -1, -1]);
+    w.waves.number = n - 1;
+    startWave(w);
+    return w;
+  };
+  const ids = (w: World): number[] => Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount));
+  const tied = (w: World): number[] => ids(w).filter((i) => w.zombies.type[i] === CHAINED || w.zombies.type[i] === DOG);
+  /** Which kinds came, in order; every other zombie dies as it comes, a pair after a second. */
+  const kinds = (w: World): number[] => {
+    const out: number[] = [];
+    let since = 0;
+    for (let k = 0; k < 6000 && w.run.phase === "wave"; k++) {
+      const two = tied(w);
+      expect([0, 2]).toContain(two.length);
+      if (two.length === 2 && ++since === 1) {
+        expect(pairLinked(w)).toBe(true);
+        expect(w.zombies.type[w.chained.a]).toBe(CHAINED);
+        out.push(pairKind(w));
+      }
+      for (const i of ids(w)) if (!two.includes(i) || since > 20) killZombie(w, i, "p0", "pistol");
+      if (tied(w).length === 0) since = 0;
+      step(w, TICK_DT_S);
+    }
+    expect(w.run.phase).not.toBe("wave");
+    return out;
+  };
+  const withPct = (pct: number): Balance => {
+    const b = JSON.parse(JSON.stringify(balance)) as Balance;
+    (b.zombies.types.chained!.tie as { leashPct: number }).leashPct = pct;
+    return b;
+  };
+  it("about half of the pairs are an owner and a dog, both kinds within one wave too; all of them come and the wave ends", () => {
+    const all: number[] = [];
+    let mixed = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const w = wave(seed);
+      const k = kinds(w);
+      expect(k.length).toBe(w.waves.typeTarget[CHAINED]! / 2);
+      if (new Set(k).size === 2) mixed++;
+      all.push(...k);
+    }
+    const share = all.filter((k) => k === PAIR_KIND.LEASH).length / all.length;
+    expect(all.length).toBeGreaterThan(30);
+    expect(share).toBeGreaterThan(0.3);
+    expect(share).toBeLessThan(0.7);
+    expect(mixed).toBeGreaterThan(0);
+  });
+  it("0 in 100: ropes only; 100: leashes only", () => {
+    expect(new Set([1, 2, 3].flatMap((s) => kinds(wave(s, withPct(0)))))).toEqual(new Set([PAIR_KIND.ROPE]));
+    expect(new Set([1, 2, 3].flatMap((s) => kinds(wave(s, withPct(100)))))).toEqual(new Set([PAIR_KIND.LEASH]));
+  });
+  it("the kind moves nothing else: the same zombies come at the same ticks and places with ropes only as with leashes only", () => {
+    const log = (pct: number): string[] => {
+      const w = wave(3, withPct(pct));
+      const out: string[] = [];
+      const seen = new Set<string>();
+      for (let k = 0; k < 900; k++) {
+        for (const i of ids(w)) if (seen.size < seen.add(`${i} ${w.zombies.generation[i]}`).size) out.push(`${w.tick} ${w.zombies.type[i] === DOG ? CHAINED : w.zombies.type[i]} ${w.zombies.x[i]} ${w.zombies.y[i]}`);
+        step(w, TICK_DT_S);
+      }
+      return out;
+    };
+    const rope = log(0);
+    expect(rope.length).toBeGreaterThan(10);
+    expect(log(100)).toEqual(rope);
+  });
+  it("a dog left alone still counts among the special ones, and no new pair comes before it is dead", () => {
+    const w = wave(4, withPct(100), 8);
+    expect(w.waves.typeTarget[CHAINED]).toBeGreaterThanOrEqual(4);
+    let left = -1;
+    for (let k = 0; k < 1500; k++) {
+      for (const i of ids(w)) if (!tied(w).includes(i)) killZombie(w, i, "p0", "pistol");
+      step(w, TICK_DT_S);
+      if (left < 0 && tied(w).length === 2) {
+        expect(castAlive(w)).toBe(2);
+        left = w.chained.b;
+        killZombie(w, w.chained.a, "p0", "pistol");
+        expect(castAlive(w)).toBe(1);
+      } else if (left >= 0) expect(tied(w)).toEqual([left]);
+    }
+    killZombie(w, left, "p0", "pistol");
+    for (let k = 0; k < 200 && tied(w).length === 0; k++) step(w, TICK_DT_S);
+    expect(tied(w).length).toBe(2);
+  });
+  it("its pictures are asked for with the Chained's, and only then", () => {
+    const w = wave(1);
+    expect((castPictures(w) >>> DOG) & 1).toBe(1);
+    w.cast.types.set([-1, zombieTypeIndex("riot"), -1, -1]);
+    expect((castPictures(w) >>> DOG) & 1).toBe(0);
+  });
+});

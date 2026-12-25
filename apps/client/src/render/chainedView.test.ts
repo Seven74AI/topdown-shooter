@@ -13,7 +13,7 @@ vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0 }) });
 import { CHAIN_LOOK, ChainedView, LINE_LOOSE_DEPTH, LINE_TIGHT_DEPTH } from "./ChainedView";
 import { LINE_LINKS } from "./chainedLine";
 import { ZombieView } from "./ZombieView";
-import { chainedFaceM } from "./chainedAnchors";
+import { chainedFaceM, lineOfBody } from "./chainedAnchors";
 import { CHAINED_PICS } from "./city/newZombieFrames";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
@@ -76,7 +76,7 @@ function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boole
   const zv = new ZombieView(fs.scene as never, balance, w.zombies.capacity, o.solo !== true);
   const v = new ChainedView(fs.scene as never);
   zv.pairLooks = v;
-  v.bodyLook = (id) => zv.drawnLook(id);
+  v.bodyLook = (id) => zv.drawnBody(id);
   const a = spawnZombie(w, "chained", 20, 14, true);
   const b = spawnZombie(w, "chained", 20, 14 + (o.apart ?? 3.8), true);
   w.zombies.hp[a] = w.zombies.hp[b] = 1e6;
@@ -370,7 +370,7 @@ describe("Story 15.8: the line that caught somebody, and the one that tore", () 
         if ((s.zv.drawnLook(s.b) & 1) !== (second ? 1 : 0)) continue;
         looks.add(s.zv.drawnLook(s.b));
         for (let i = 0; i < 6; i++, s.frame()) expect(s.v.drawn, `frame ${i}`).toEqual({ lines: 1, tight: 0, dragged: 1 });
-        expect(s.seen("cord")[0]!.key).toBe(`chained_line_${s.zv.drawnLook(s.b) >> 1}`);
+        expect(s.seen("cord")[0]!.key).toBe(`chained_line_${lineOfBody(s.zv.drawnBody(s.b))}`);
         expect(s.heard("zombie_chained_berserk")).toBe(0);
       }
       expect(looks.size).toBeGreaterThan(0);
