@@ -1299,6 +1299,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * everything the server writes to this socket; the `ws` `message` listener sees every frame it
    * receives, whole (so `in` is exact, not an estimate). Nothing is allocated per message.
    */
+      if (this.tvRoom) for (const m of this.members.values()) this.controller?.discardQueued(m.playerId); // Story 16.2 review M3
   private countBytes(client: RunClient): void {
     const meters: NetMeters = { out: new ByteRate(), in: new ByteRate() };
     this.netMeters.set(client.sessionId, meters);
@@ -2396,7 +2397,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const controller = this.controller;
     const phase = this.state.phase;
     if (!controller || this.shuttingDown || (phase !== "build" && phase !== "wave" && phase !== "vote" && phase !== "extract")) return;
-    if (this.state.frozen) return; // Story 8.1 (F6): nobody connected, or the 3-2-1 is running: the World waits
+    if (this.state.frozen) {
+      if (this.tvRoom) syncState(this.state, controller); // Story 16.2 review M2: its phones are still here: they see what they buy and their Ready
+      return; // Story 8.1 (F6): nobody connected, or the 3-2-1 is running: the World waits
+    }
     if (this.savingQuit) return; // Story 8.5: Save and quit is writing: the World waits (nothing after the save is lost)
     // Story 10.12 (B2): admin cheats apply here, before the step (one-threaded, a stable tick order). A restart ends the run.
     if (this.cheatQueue.length > 0 && this.applyCheats(controller)) return;

@@ -705,6 +705,19 @@ export class RunController {
     const s = this.slots.get(playerId);
     if (s) this.restartInputs(playerId, s);
   }
+
+  /**
+   * Story 16.2 review M3: a TV room's fight goes on after a freeze: what a connected phone sent meanwhile is received
+   * (its numbers go on, and are acknowledged) but never applied, so a swap or a consumable pressed then doesn't fire late.
+   */
+  discardQueued(playerId: string): void {
+    const s = this.slots.get(playerId);
+    if (!s || s.held || s.dropTicks > 0) return;
+    const seq = s.lastQueuedSeq;
+    this.restartInputs(playerId, s);
+    s.lastQueuedSeq = s.ackSeq = seq;
+  }
+
   private restartInputs(playerId: string, s: PlayerSlot): void {
     resetQueue(s);
     const p = this.world.players.get(playerId);
