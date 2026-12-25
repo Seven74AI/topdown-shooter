@@ -35,6 +35,7 @@ class Rig {
   now = 1000;
   menu = false;
   up = true;
+  menus = 0;
   /** Runs with each frame, before it. */
   also: (() => void) | null = null;
   constructor() {
@@ -43,7 +44,7 @@ class Rig {
     this.room = r;
     const session = new NetSession(r, { playerId: "p1", slot: 1, tickRateHz: 20, controller: true } as never, () => {});
     this.host = new ControllerHost({ session, now: () => this.now, linkUp: () => this.up, balance, map: DOWNTOWN_MAP });
-    this.game = new ControllerGame(this.host, balance, () => {});
+    this.game = new ControllerGame(this.host, balance, () => void this.menus++);
     this.game.resize(844, 390, { top: 0, right: 0, bottom: 0, left: 0 });
     onTestFinished(() => this.game.dispose());
     this.run(500);
@@ -394,5 +395,176 @@ describe("put away, nothing charged (AC 11)", () => {
       expect(rig.game.build.carrying).toBe(false);
       rig.game.dispose();
     }
+  });
+});
+
+describe("Undo stays through a glance away (review M2)", () => {
+  const placed = (): Rig => {
+    const rig = new Rig();
+    rig.pick();
+    rig.run(200);
+    rig.game.press("place");
+    rig.frame();
+    expect(rig.room.sentOf(C2S.BUILDING_PLACE)).toHaveLength(1);
+    return rig;
+  };
+  const built = (rig: Rig): void => {
+    const { gx, gy, rot } = rig.room.sentOf(C2S.BUILDING_PLACE)[0] as { gx: number; gy: number; rot: number };
+    rig.room.state.buildings.set("7", wood({ gx, gy, rot }));
+  };
+  const looks: [string, (r: Rig) => void, (r: Rig) => void][] = [
+    ["the menu", (r) => (r.menu = true), (r) => (r.menu = false)],
+    ["a link blip", (r) => (r.up = false), (r) => (r.up = true)],
+    ["a freeze", (r) => (r.room.state.frozen = true), (r) => (r.room.state.frozen = false)],
+  ];
+
+  it.each(looks)("after %s it is still there and sells", (_, away, back) => {
+    const rig = placed();
+    built(rig);
+    rig.run(200);
+    away(rig);
+    rig.run(1000);
+    expect(rig.screen!.shown).toMatchObject({ undo: false, undoHeld: false });
+    back(rig);
+    rig.run(400);
+    rig.tap("undo");
+    expect(rig.room.sentOf(C2S.BUILDING_SELL)).toEqual([{ id: 7 }]);
+  });
+
+  it.each(looks)("one pressed before the answer survives %s, and is sent once, when it can arrive", (name, away, back) => {
+    const rig = placed();
+    rig.run(100);
+    rig.tap("undoHeld");
+    away(rig);
+    rig.run(200);
+    built(rig);
+    rig.run(300);
+    if (name !== "the menu") expect(rig.room.sentOf(C2S.BUILDING_SELL)).toEqual([]);
+    back(rig);
+    rig.run(300);
+    expect(rig.room.sentOf(C2S.BUILDING_SELL)).toEqual([{ id: 7 }]);
+  });
+
+  it("going down or a new wave still ends it", () => {
+    for (const end of [(r: Rig) => (r.me.status = "downed"), (r: Rig) => (r.room.state.phase = "wave")]) {
+      const rig = placed();
+      built(rig);
+      rig.run(200);
+      end(rig);
+      rig.run(100);
+      rig.me.status = "alive";
+      rig.room.state.phase = "build";
+      rig.run(400);
+      expect(rig.screen!.shown.undo).toBe(false);
+      rig.game.dispose();
+    }
+  });
+});
+
+describe("a second tap never hits what has just come under it (review M3, M4, L2–L4)", () => {
+  /** Every 2nd frame up to a second. */
+  const gaps = Array.from({ length: 30 }, (_, i) => 1 + i * 2);
+  const QUIET = balance.controls.build.barQuietMs;
+
+  it("a double tap on Upgrade buys one tier", () => {
+    for (const gap of gaps) {
+      const rig = new Rig();
+      rig.room.state.buildings.set("7", wood());
+      rig.run(800);
+      const sent = () => rig.room.sentOf(C2S.BUILDING_UPGRADE).length;
+      rig.game.press("upgrade");
+      rig.run(90);
+      expect(sent()).toBe(1);
+      rig.room.state.buildings.set("7", wood({ type: "reinforced_barricade", hp: 350 })); // the server's answer
+      rig.run(60);
+      for (let i = 0; i < gap; i++) rig.frame();
+      rig.game.press("upgrade");
+      rig.run(100);
+      if (60 + gap * FRAME < QUIET - 40) expect(sent(), `gap ${gap}`).toBe(1);
+      if (gap * FRAME > QUIET + 60) expect(sent(), `gap ${gap}`).toBe(2); // a tap that means the next tier
+      rig.game.dispose();
+    }
+  });
+
+  it("walking from one building over open ground to the next one", () => {
+    const rig = new Rig();
+    rig.room.state.buildings.set("7", wood());
+    rig.run(800);
+    expect(rig.screen!.shown.sell).toBe(true);
+    rig.room.state.buildings.clear();
+    rig.run(500);
+    expect(rig.screen!.shown.sell).toBe(false);
+    rig.room.state.buildings.set("8", wood({ gx: 50, gy: 33 }));
+    for (let i = 0; i < 20 && !rig.screen!.shown.sell; i++) rig.frame();
+    rig.game.press("sell");
+    rig.run(100);
+    expect(rig.room.sentOf(C2S.BUILDING_SELL)).toEqual([]);
+    rig.game.press("shop"); // the other buttons didn't move
+    rig.run(50);
+    expect(rig.game.build.overlay).toBe(true);
+    rig.game.build.shopAction({ type: "close" });
+    rig.run(400);
+    rig.game.press("sell");
+    rig.run(100);
+    expect(rig.room.sentOf(C2S.BUILDING_SELL)).toEqual([{ id: 8 }]);
+  });
+
+  const pages: [string, (r: Rig) => void, (r: Rig) => void][] = [
+    ["the build list", (r) => r.tap("build"), (r) => r.game.closeBuildList()],
+    ["the shop", (r) => r.tap("shop"), (r) => r.game.build.shopAction({ type: "close" })],
+    ["the shop, closed by the wave", (r) => r.tap("shop"), (r) => (r.room.state.phase = "wave")],
+    ["the menu", (r) => (r.menu = true), (r) => (r.menu = false)],
+  ];
+  it.each(pages)("no button takes a tap right after %s closed, and all do later", (_, open, close) => {
+    for (const id of ["menu", "swap", "ping", "ready", "shop", "build"] as const) {
+      const rig = new Rig();
+      open(rig);
+      rig.run(500);
+      close(rig);
+      rig.run(100);
+      const before = { menus: rig.menus, sent: rig.room.sentOf(C2S.BUILD_SET_READY).length };
+      rig.game.press(id);
+      rig.run(60);
+      expect(rig.menus, id).toBe(before.menus);
+      expect(rig.room.sentOf(C2S.BUILD_SET_READY), id).toHaveLength(before.sent);
+      expect(rig.room.inputsSent().some((i) => i.swap), id).toBe(false);
+      expect(rig.game.build.overlay, id).toBe(false);
+      expect(rig.screen!.shown.ping0, id).toBe(false);
+      rig.run(400);
+      rig.game.press("menu");
+      expect(rig.menus).toBe(before.menus + 1);
+      rig.game.dispose();
+    }
+  });
+
+  it("a ping chip lies over Build on the smallest phone: a second tap there does nothing, also when the wheel closed by itself", () => {
+    for (const picked of [true, false]) {
+      const rig = new Rig();
+      rig.tap("ping");
+      expect(rig.screen!.shown.ping2).toBe(true);
+      if (picked) rig.tap("ping2");
+      else for (let i = 0; i < 400 && rig.screen!.shown.ping2; i++) rig.frame();
+      expect(rig.screen!.shown.ping2).toBe(false);
+      rig.game.press("build");
+      rig.run(100);
+      expect(rig.game.build.overlay, String(picked)).toBe(false);
+      rig.run(300);
+      rig.game.press("build");
+      rig.run(50);
+      expect(rig.game.build.overlay).toBe(true);
+      rig.game.dispose();
+    }
+  });
+
+  it("Shop and Build in one frame open one page", () => {
+    const rig = new Rig();
+    rig.game.press("shop");
+    rig.game.press("build");
+    rig.run(100);
+    expect(shopStore.get().open).toBe(true);
+    expect(rig.screen!.build!.list).toBeNull();
+    rig.game.build.shopAction({ type: "close" });
+    rig.run(400);
+    expect(rig.game.build.overlay).toBe(false); // and none waits behind it
   });
 });

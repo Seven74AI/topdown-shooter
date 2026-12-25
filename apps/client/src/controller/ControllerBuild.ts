@@ -127,6 +127,8 @@ export class ControllerBuild {
   private note = "";
   /** Presses do nothing until then: what lay under the thumb has just changed. */
   private quietUntilMs = Number.NEGATIVE_INFINITY;
+  /** The same for every button of the screen: a page over it has just closed. */
+  private uncoveredAtMs = Number.NEGATIVE_INFINITY;
   /** The same for the buttons of the building I stand by, which building they were for, and its type. */
   private nearFromMs = Number.NEGATIVE_INFINITY;
   private nearId = 0;
@@ -195,11 +197,11 @@ export class ControllerBuild {
 
   shopAction(a: ShopAction): void {
     shopInput(this.host, a);
-    if (!shopStore.get().open) this.quiet();
+    if (!shopStore.get().open) this.uncovered();
   }
 
   closeList(): void {
-    if (this.listOpen) this.quiet();
+    if (this.listOpen) this.uncovered();
     this.listOpen = false;
     this.listMessage = "";
   }
@@ -240,7 +242,19 @@ export class ControllerBuild {
     this.quiet();
   }
 
-  private quiet(): void {
+  /** A page over the buttons has closed: a second tap on its Close must not press what was under it, ☰ included. */
+  uncovered(): void {
+    this.quiet();
+    this.uncoveredAtMs = this.f.nowMs;
+  }
+
+  /** `uncovered` was a moment ago: no button of the screen takes a tap. */
+  get settling(): boolean {
+    return this.f.nowMs < this.uncoveredAtMs + this.host.world.balance.controls.build.barQuietMs;
+  }
+
+  /** What lay under the thumb has changed: these buttons take no tap for a moment. */
+  quiet(): void {
     this.quietUntilMs = this.f.nowMs + this.host.world.balance.controls.build.barQuietMs;
     this.presses.clear();
   }
@@ -266,7 +280,7 @@ export class ControllerBuild {
   before(f: Readonly<BuildFrame>): void {
     this.f = { ...f };
     if (!f.can) {
-      if (this.overlay) this.quiet();
+      if (this.overlay) this.uncovered();
       closeShop(this.host);
       this.closeList();
       this.presses.clear();
@@ -275,11 +289,12 @@ export class ControllerBuild {
       this.presses.delete("shop");
       this.presses.delete("build");
     }
-    if (this.take("shop")) {
+    const shop = this.take("shop");
+    const list = this.take("build");
+    if (shop) {
       this.letGo(true);
       openShop(this.host);
-    }
-    if (this.take("build")) {
+    } else if (list) {
       this.letGo(true);
       this.listOpen = true;
     }

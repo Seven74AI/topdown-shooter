@@ -155,14 +155,17 @@ export class ControllerGame {
 
   /** A press on button `id` (a finger's touch, or a screen reader's click). */
   press(id: ControllerButton): void {
-    if (!this.screen?.shown[id]) return;
+    if (!this.screen?.shown[id] || this.build.settling) return;
     this.dirty = true;
     if (id === "menu") this.onMenu();
     else if (id === "swap") this.swapPressed = true;
     else if (id === "consumable") this.consumablePressed = true;
     else if (id === "ready") this.readyPressed = true;
     else if (id === "ping") togglePingWheel(this.wheel, this.nowMs);
-    else if (id.startsWith("ping")) pickPing(this.wheel, Number(id.slice(4)), this.nowMs);
+    else if (id.startsWith("ping")) {
+      pickPing(this.wheel, Number(id.slice(4)), this.nowMs);
+      this.build.quiet(); // on the smallest phone the chips lie over Build
+    }
     else this.build.press(id === "undoHeld" ? "undo" : (id as BuildButton));
   }
 
@@ -187,6 +190,7 @@ export class ControllerGame {
     this.nowMs = nowMs;
     const state = this.host.state;
     if (menuOpen && !this.menuOpen) this.release();
+    if (!menuOpen && this.menuOpen) this.build.uncovered();
     if (menuOpen !== this.menuOpen) this.dirty = true;
     this.menuOpen = menuOpen;
     if (!state) return null;
@@ -298,7 +302,10 @@ export class ControllerGame {
     const allowed = this.pingAllowed(state, me, linkOk);
     const open = this.wheel.open;
     stepPingWheel(this.wheel, nowMs, allowed);
-    if (open !== this.wheel.open) this.dirty = true;
+    if (open !== this.wheel.open) {
+      this.dirty = true;
+      this.build.quiet();
+    }
     if (this.wheel.pick < 0) return;
     if (allowed) {
       this.host.sendPing(this.wheel.pick);
