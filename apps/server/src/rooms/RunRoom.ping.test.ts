@@ -173,7 +173,7 @@ describe("RunRoom pings (Story 8.7)", () => {
     await vi.waitFor(() => expect(host.state.phase).toBe("build"));
     await settle(1000);
 
-    player(room, "p0").status = "downed";
+    Object.assign(player(room, "p0"), { status: "downed", downedTicksLeft: 1000 }); // (0 left: the next tick puts them out)
     host.send(C2S.PING_SEND, { kind: "help" });
     await vi.waitFor(() => expect(recs[1]?.pings).toHaveLength(1));
 

@@ -122,13 +122,15 @@ describe("recorded cues", () => {
       "zombie_sleeper_twitch", "zombie_sleeper_rise",
       // Story 15.3
       "zombie_looter_steal", "zombie_looter_paid",
+      // Story 15.4
+      "zombie_stalker_freeze", "zombie_stalker_stands",
       // Story 15.5
       "zombie_firefighter_breath", "fire_doused",
       // Story 15.6
       "machine_off", "zombie_lineman_strike",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
-    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch", "lineman_hum", "looter_run"]);
+    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch", "lineman_hum", "looter_run", "stalker_run"]);
     for (const id of RECORDED_CLIP_IDS) expect(CLIP_URLS.has(id), id).toBe(true);
   });
 
@@ -581,6 +583,21 @@ it("Story 15.3: every Looter sound stays under the Screamer's scream and peaks a
     expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
   }
   expect(new Set([steal!.gain, LOOPS.looter_run.gain, paid!.gain]).size).toBe(1); // the levels are in the clips
+});
+
+it("Story 15.4: every Stalker sound stays under the Screamer's scream and peaks at most 2 dB above it, at the picked levels between them", () => {
+  // integrated loudness (LUFS) and peak (dBFS) of the shipped clips: ffmpeg ebur128=peak=sample, 2026-12-25
+  const CLIP = { mourner: [-10.1, -1.0], freeze: [-22.6, -1.7], run: [-17.8, 0.1], stands: [-24.3, -11.7] } as const;
+  const credits = JSON.parse(clipCredits) as Record<string, { bytes: number }>;
+  expect(["z_stalker_freeze", "z_stalker_run", "z_stalker_stands"].map((k) => credits[k]?.bytes)).toEqual([6940, 21359, 13418]); // another clip: measure it again
+  const db = (gain: number): number => 20 * Math.log10(gain);
+  const scream = db(CUES.zombie_screamer_scream!.gain);
+  const { zombie_stalker_freeze: freeze, zombie_stalker_stands: stands } = CUES;
+  for (const [clip, gain] of [[CLIP.freeze, freeze!.gain], [CLIP.run, LOOPS.stalker_run.gain], [CLIP.stands, stands!.gain]] as const) {
+    expect(clip[0] + db(gain)).toBeLessThan(CLIP.mourner[0] + scream);
+    expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
+  }
+  expect(new Set([freeze!.gain, LOOPS.stalker_run.gain, stands!.gain]).size).toBe(1); // the levels are in the clips
 });
 
 it("Story 15.5: a Firefighter's breath and the hiss stay under the Screamer's scream, at the picked levels between them", () => {

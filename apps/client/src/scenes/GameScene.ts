@@ -102,6 +102,7 @@ import { startTeammateLoop } from "../audio/placeholderSfx";
 import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { LooterView } from "../render/LooterView";
+import { StalkerSounds } from "../render/StalkerSounds";
 import { epic14EventSound, sleeperRattleSound, twistSound } from "../audio/epic14Sounds";
 import { ObjectiveSound } from "../audio/objectiveWork";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
@@ -807,6 +808,7 @@ export class GameScene extends Phaser.Scene {
   private readonly objectiveCue = new ObjectiveCue();
   private newZombieFx: NewZombieFxView | null = null;
   private looterView: LooterView | null = null; // Story 15.3
+  private stalkerSounds: StalkerSounds | null = null; // Story 15.4
   private firefighterView: FirefighterView | null = null; // Story 15.5
   private linemanView: LinemanView | null = null; // Story 15.6
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
@@ -1085,6 +1087,7 @@ export class GameScene extends Phaser.Scene {
     const looterView = new LooterView(this, host.world, (x, y) => this.cameras.main.worldView.contains(x, y)); // Story 15.3
     this.looterView = looterView;
     this.zombieView.fadeOf = looterView.fade;
+    this.stalkerSounds = new StalkerSounds(balance); // Story 15.4
     this.firefighterView = new FirefighterView(this, host.world, this.molotovView.fires.live, lowFx); // Story 15.5
     this.zombieView.fireNear = this.firefighterView.fireNear;
     this.flameView.cold = this.firefighterView.cold;
@@ -1215,6 +1218,8 @@ export class GameScene extends Phaser.Scene {
       this.newZombieFx = null;
       this.looterView?.destroy();
       this.looterView = null;
+      this.stalkerSounds?.destroy();
+      this.stalkerSounds = null;
       this.firefighterView = null; // Story 15.5: its pictures go with the scene
       this.linemanView?.destroy(); // Story 15.6: the hum
       this.linemanView = null;
@@ -2719,8 +2724,9 @@ export class GameScene extends Phaser.Scene {
     this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.3: its clock first (it fades out)
     this.firefighterView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.5: whether fire is near him, first
     this.linemanView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.6: who feeds, and how dark the machines are
-    this.zombieView?.update(host.world, host.alpha);
+    this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);
     if (this.zombieView) this.looterView?.draw(host.world, this.zombieView, this.hudModel.localX, this.hudModel.localY, this.fogAt, this.objectiveHeard(host));
+    if (this.zombieView) this.stalkerSounds?.update(host.world, this.zombieView, deltaMs / 1000, this.hudModel.localX, this.hudModel.localY, this.objectiveHeard(host));
     this.updateBoss(host, deltaMs / 1000); // Story 6.5
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     this.firefighterView?.draw(host.world, this.fogAt, ev.x, ev.y, ev.width, ev.height, this.objectiveHeard(host));
@@ -3032,6 +3038,7 @@ export class GameScene extends Phaser.Scene {
       const inp = this.darkInputs;
       inp.molotovs = this.molotovView?.fires.live ?? [];
       inp.carFires = this.cityView?.fireView ?? null; // Story 15.5
+      inp.cold = this.firefighterView?.cold ?? null;
       inp.nowS = this.acidClockS;
       padDarknessView(m.camX, m.camY, vw, vh, inp); // review M1: the padded darkness (camera shake)
       planDarkness(plan, world, inp);

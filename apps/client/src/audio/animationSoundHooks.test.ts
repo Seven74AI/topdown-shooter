@@ -14,7 +14,7 @@ beforeEach(() => { calls.length = 0; });
 
 describe("Story 9.10b: attack, death and acid-hit sounds", () => {
   it("attacks: Walker bite, Runner swipe, Crawler grab, at the zombie; the Brute / Spitter / Bloater sound elsewhere", () => {
-    expect(ZOMBIE_TYPES.map(attackCueFor)).toEqual(["zombie_attack_walker", "zombie_attack_crawler", "zombie_attack_runner", null, null, null, "zombie_attack_walker", null, "zombie_attack_walker", null, "zombie_attack_walker", "zombie_lineman_strike"]); // 15.3: the Looter never attacks; 15.2: a Sleeper too; 14.3: the Screamer claws with the Walker's sound for now
+    expect(ZOMBIE_TYPES.map(attackCueFor)).toEqual(["zombie_attack_walker", "zombie_attack_crawler", "zombie_attack_runner", null, null, null, "zombie_attack_walker", null, "zombie_attack_walker", null, "zombie_attack_walker", "zombie_attack_walker", "zombie_lineman_strike"]); // 15.4 / 15.5: the Stalker's and the Firefighter's blow borrow it too; 15.3: the Looter never attacks; 15.2: a Sleeper too; 14.3: the Screamer claws with the Walker's sound for now
     zombieAttackSound(ix("runner"), 12, 7);
     zombieAttackSound(ix("brute"), 1, 1);
     expect(calls).toEqual([["zombie_attack_runner", 12, 7]]);
@@ -24,6 +24,8 @@ describe("Story 9.10b: attack, death and acid-hit sounds", () => {
     expect(fallCueFor("walker")).toEqual({ cue: "zombie_fall_walker", landS: DEATH_S.walker });
     expect(fallCueFor("crawler")?.landS).toBe(DEATH_S.crawler);
     expect(fallCueFor("brute")).toEqual({ cue: "zombie_fall_brute", landS: BRUTE_DUST_S });
+    expect(fallCueFor("stalker")).toEqual({ cue: "zombie_fall_walker", landS: DEATH_S.stalker }); // Story 15.4
+    expect(DEATH_S.stalker).not.toBe(DEATH_S.walker);
     expect(fallCueFor("bloater")).toBe(null);
     zombieDeathSound(ix("brute"), 3, 4);
     zombieDeathSound(ix("bloater"), 3, 4);

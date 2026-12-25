@@ -7,7 +7,7 @@ import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import { shieldStops } from "../zombies/shield";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
-import { isFleeingState, isWindupState } from "../zombies/zombieTypes";
+import { isFleeingState, isFrozenState, isWindupState } from "../zombies/zombieTypes";
 import type { Building } from "./buildings";
 import { distanceToBox } from "./collision";
 import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
@@ -26,14 +26,15 @@ import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
  *    this turret. (A Bloater never hits: its swell can't be stopped, so it is an ordinary zombie.) One that is hitting a
  *    barricade or the survivor to escort isn't, unless it is also within `attackReachM` of touching the turret or a player;
  * 4. the nearest zombie, or the Behemoth when it is nearer (as for the basic turret);
- * 5. only when there is nothing else: the nearest Riot zombie whose shield would stop this turret's bullet.
+ * 5. only when there is nothing else: the nearest Riot zombie whose shield would stop this turret's bullet;
+ * 6. last of all a Stalker that stands frozen. One that runs is as urgent as a warning Screamer (Story 15.4).
  *
  * Within a priority the nearest wins, but the current target counts as `stickM` nearer, and an exact tie goes to the
  * current target, then to the lower pool slot. So two zombies at the same distance never make it swing to and fro.
  *
  * No randomness, no allocation.
  */
-export const SMART_PRIORITY = { SCREAMER: 1, SPITTER: 2, ATTACKER: 3, NEAREST: 4, SHIELDED: 5, NONE: 6 } as const;
+export const SMART_PRIORITY = { SCREAMER: 1, SPITTER: 2, ATTACKER: 3, NEAREST: 4, SHIELDED: 5, FROZEN: 6, NONE: 7 } as const;
 
 /** `Building.targetZombie`: nobody, or the Behemoth. */
 export const NO_TARGET = -1;
@@ -86,6 +87,7 @@ export function smartPriority(world: Readonly<World>, b: Readonly<Building>, t: 
 function openPriority(world: Readonly<World>, b: Readonly<Building>, smart: Readonly<SmartTurretStats>, id: number): number {
   const z = world.zombies;
   const stats = world.balance.zombies.types[zombieTypeOf(z, id)];
+  if (stats?.stalk) return isFrozenState(z.state[id] as number) ? SMART_PRIORITY.FROZEN : SMART_PRIORITY.SCREAMER; // Story 15.4
   if (stats?.drain) return SMART_PRIORITY.SCREAMER; // Story 15.6: before it switches this turret off
   if (stats?.scream && isWindupState(z.state[id] as number)) return SMART_PRIORITY.SCREAMER;
   if (stats?.spit || isFleeingState(z.state[id] as number)) return SMART_PRIORITY.SPITTER; // Story 15.3: a Looter that runs, like a Spitter

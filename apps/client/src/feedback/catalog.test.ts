@@ -83,6 +83,13 @@ describe("Story 10.13: the feedback catalog", () => {
     }
   });
 
+  it("Story 15.4: the Stalker's pictures are one item with its name, and its feet are in the list of sounds", async () => {
+    const items = buildArtCatalog([f("chars_stalker_a", "zombie_stalker_a_w0"), f("chars_stalker_a_x", "zx_stalker_a_still")]);
+    expect(items.map((i) => [i.section, i.title])).toEqual([["zombies", "Stalker A"], ["zombies", "Stalker A: deaths and gore"]]);
+    const { soundItems } = await import("./sounds");
+    expect(soundItems().map((i) => i.id).join()).toContain("loop_stalker_run");
+  });
+
   it("Story 9.24: the roof fans' card shows whole fans, not their loose layers", () => {
     const frames = [f("roof_life", "fan_well_0"), f("roof_life", "fan_blades_0"), f("roof_life", "fan_top_0"), f("roof_fans_whole", "fan_whole_0"), f("roof_fans_whole", "fan_whole_2")];
     const [item] = buildArtCatalog(frames);

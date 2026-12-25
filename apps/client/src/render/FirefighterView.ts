@@ -47,6 +47,7 @@ export class FirefighterView {
   /** Whose mist was out already: it is there at once when he comes back into view. */
   private readonly rolled: Int32Array;
   private readonly burning: Int32Array;
+  private watching = false;
   private readonly breaths: GroanCues;
   private readonly first: number;
   private readonly walls = new Int32Array(32);
@@ -114,6 +115,8 @@ export class FirefighterView {
       }
     }
     if (this.cold.n > 0) this.watchFires(world);
+    else if (this.watching) this.burning.fill(-1); // nobody watched meanwhile: old news sounds nothing later
+    this.watching = this.cold.n > 0;
     for (const m of this.slots) {
       if (m.id < 0) continue;
       if (m.fire && m.t < 0) {

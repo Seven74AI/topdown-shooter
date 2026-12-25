@@ -9,7 +9,7 @@ import { crateOutcome, giveCrateWeapon, owns, type CrateOutcome } from "./shop";
 import { buyForced } from "./shopCards.testkit";
 
 /**
- * Story 15.5 (designer option A, 2026-12-25): fire can't hurt a Firefighter, so nobody ends up with flame weapons only: a second
+ * Story 15.5 (main session's choice 14, designer's review pending): fire can't hurt a Firefighter, so nobody ends up with flame weapons only: a second
  * flame weapon always replaces the first. Every way to get a weapon in a run (a shop card, the supply crate) over every loadout.
  */
 const balance = loadBalance(bundledBalanceFiles());

@@ -240,6 +240,23 @@ describe("Story 15.5: a molotov fire that a Firefighter puts out, and who joins 
     fires.update(1.51);
     expect(fires.ids([])).toEqual([2]);
   });
+  it("the next fire in the place of a doused one fades as any other, lit or told", () => {
+    const fires = new MolotovFires(balance);
+    const fades: number[] = [];
+    for (const [k, next] of [lit(8), { type: "molotov.burning", zones: [{ zoneId: 8, item: 2, x: 5, y: 6, dirX: 0, dirY: 1, clipM: 2, ageTicks: 0, leftTicks: 60 }] } as SimEvent].entries()) {
+      const t = k * 20;
+      fires.handle({ type: "build.started", wave: 1 }, t);
+      fires.handle(lit(1), t);
+      fires.handle({ type: "molotov.doused", zoneId: 1 }, t);
+      fades.push(fires.live[0]!.fadeS);
+      fires.update(t + 1);
+      expect(fires.ids([])).toEqual([]);
+      fires.handle(next, t + 1);
+      expect(fires.ids([])).toEqual([8]);
+      fades.push(fires.live[0]!.fadeS);
+    }
+    expect(fades).toEqual([0.5, 0.6, 0.5, 0.6]);
+  });
   it("told what burns now: exactly those, each with its age, growth and end; what I still drew goes; an ignite told twice is one fire", () => {
     const { world, wire } = server();
     const fires = new MolotovFires(balance);

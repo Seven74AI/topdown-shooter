@@ -379,6 +379,15 @@ describe("Story 15.2: only this run's cast is baked", () => {
     expect(typesOf(b)).toContain("screamer");
   });
 
+  it("Story 15.4: a Stalker's frozen pictures come before its run and everything else that waits (a phone that joins may find it standing)", () => {
+    const { b, page } = run();
+    page();
+    requestCast(bit("stalker"), coming("stalker"));
+    const names = b.queue.slice(0, 7).map((t) => (t.kind === "frame" ? `${t.frame} ${t.plain}` : t.kind));
+    expect(names.slice(2, 6).sort()).toEqual(["zx_stalker_a_near false", "zx_stalker_a_still false", "zx_stalker_b_near false", "zx_stalker_b_still false"]);
+    expect(names[6]).toBe(`${walkFrame("stalker", 0, 0)} false`);
+  });
+
   it("with the worker: the frames it already has are brought forward by name", () => {
     const { b, page } = run();
     page();

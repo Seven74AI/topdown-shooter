@@ -34,6 +34,8 @@ import {
   quantizePos,
   writeHordeRecordCm,
   ZOMBIE_POOL_CAPACITY,
+  FROZEN_RUSH_BIT,
+  isFrozenState,
   isRushing,
   inRect,
   packTypeState,
@@ -321,7 +323,8 @@ export class HordeEncoder {
         const f = z.facing[id] as number; // Story 14.4: a shield is drawn where it points, not where its bearer drifts
         this.heading[id] = quantizeHeading(Math.cos(f), Math.sin(f));
       } else if (dx * dx + dy * dy > HEADING_MIN_MOVE_M * HEADING_MIN_MOVE_M) this.heading[id] = quantizeHeading(dx, dy);
-      if (isRushing(world, id)) this.rushers[this.rusherCount++] = id;
+      // Story 15.4: a Stalker goes to every phone (one is alive): it is heard from farther than the screen shows
+      if (isRushing(world, id) || world.balance.zombies.types[zombieTypeOf(z, id)]?.stalk) this.rushers[this.rusherCount++] = id;
     }
   }
 
@@ -460,6 +463,7 @@ export class HordeEncoder {
       this.tHeading[id] = this.heading[id] as number;
       // Story 5.4: the burning bit; Story 14.3: the "sped up" bit
       this.tTypeState[id] = packTypeState(wireType(z.type[id] as number, (z.boostTicks[id] as number) > 0), wireState(z.state[id] as number, (z.igniteTicks[id] as number) > 0));
+      if (isFrozenState(z.state[id] as number) && isRushing(world, id)) this.tTypeState[id] = (this.tTypeState[id] as number) | FROZEN_RUSH_BIT; // Story 15.4
       const clock = isScreamClockTypeState(this.tTypeState[id] as number);
       // Story 14.3: the elapsed ticks (≤ 200 by the schema; < 128 while it screams), and whether a screaming one rushes (review L2).
       if (clock) this.tHeading[id] = Math.max(0, screamElapsedTicks(world, id)) + (z.state[id] === ZOMBIE_STATE.SCREAM && isRushing(world, id) ? SCREAM_RUSH_BIT : 0);

@@ -45,6 +45,11 @@ export class SlicedBake {
     this.maxSliceMs = 0;
   }
 
+  /** Story 15.5: what the running job bakes goes by another key now (it goes on). */
+  rekey(key: number): void {
+    if (this.job) this.job = { key, steps: this.job.steps };
+  }
+
   /** Drops the job (a lost context, a new run): nothing is swapped. */
   cancel(): void {
     this.job = null;

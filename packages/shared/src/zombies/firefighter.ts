@@ -12,10 +12,11 @@ import { zombieTypeOf } from "./zombiePool";
  * its centre; bullets, blades, traps and blasts work on it as on any zombie.
  *
  * - **Zombies** whose centre is in the cold air (`inColdAir`; its own always is) take nothing from flame weapons, car fires
- *   and molotovs, and stop burning. Players, the Behemoth and buildings are not protected from car fires and molotovs.
+ *   and molotovs, and stop burning. Players and buildings are not protected from car fires and molotovs
+ *   (the Behemoth needs no protection: they never hurt it, 6.5 D4).
  * - **A flame weapon's jet** ends where it meets the cold air, for everybody: who is behind it is spared too, and a flamer who
- *   stands in it burns nobody (`coldOnWay`, from the flamer's centre to the body's; the Behemoth: to the near side of its
- *   body, `flame.ts › flameOnBoss`; designer option B, 2026-12-25).
+ *   stands in it burns nobody (choice 16, the same; `coldOnWay`, from the flamer's centre to the body's; the Behemoth: to the near side of its
+ *   body, `flame.ts › flameOnBoss`; main session's choice 18, designer's review pending).
  * - **Molotov fires** that reach into it have at most `cold.dieS` left (`molotov.doused`).
  * - **Car fires** whose edge is in it go out `cold.dieS` later, for good (`fire.doused`; "burned out" in `decay.firesOut`,
  *   which is synced and saved). What has begun to go out goes out, also when the Firefighter dies meanwhile.

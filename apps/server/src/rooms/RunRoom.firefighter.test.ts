@@ -1,5 +1,5 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, NET_EVENT_KIND, S2C, applyDecayStage, consumableIndex, decodeNetEvent, igniteMolotov, spawnZombie, type RunStateView, type SimEvent, type SimEventsFlushed } from "@topdown/shared";
+import { C2S, NET_EVENT_KIND, S2C, applyDecayStage, consumableIndex, decodeNetEvent, igniteMolotov, skipWave, spawnZombie, type RunStateView, type SimEvent, type SimEventsFlushed } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openPglite, type Database } from "../db/client";
 import { bootTestServer } from "../test/bootTestServer";
@@ -81,6 +81,17 @@ describe("Story 15.5 online", () => {
     // who comes back after it is told that nothing burns: a phone that still shows it takes it away
     const again = await join(l, b);
     await vi.waitFor(() => expect(of(again.got, "molotov.burning").map((e) => e.zones)).toEqual([[]]));
+  });
+
+  it("who comes back in the build phase is told that nothing burns: they may have missed the build start that put it all out", async () => {
+    const { l, w, b } = await inWave();
+    const [p] = [...w.players.values()];
+    igniteMolotov(w, MOLOTOV, p!.x + 4, p!.y, "p0", 1, 0);
+    skipWave(w);
+    await vi.waitFor(() => expect(l.room.state.phase).toBe("build"));
+    const back = await join(l, b);
+    await vi.waitFor(() => expect(of(back.got, "molotov.burning").map((e) => e.zones)).toEqual([[]]));
+    expect(l.room.state.phase).toBe("build");
   });
 
   it("a car fire put out is out on every phone, also for who joins or comes back; one that is dying too, half a second later", async () => {

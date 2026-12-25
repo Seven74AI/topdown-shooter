@@ -698,14 +698,16 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       casesRun++;
     }, 120_000);
 
-    it("seed 4134 with the first eleven types (before Story 15.6): one Looter really shut in, and it is told from one that is stuck", () => {
+    it("seed 4134 with the first eleven types (up to the Stalker, Story 15.4): one Looter really shut in, and it is told from one that is stuck", () => {
       const r = run(4134, 11);
       expect([r.closedIn, r.missing, r.violation]).toEqual([1, [], null]);
     }, 120_000);
 
     it(`the ${LAYOUTS} layouts together: liveness (stages, cover, stage changes, variant masks, fires, spits, heals)`, () => {
       expect(casesRun, "every case above ran and passed").toBe(LAYOUTS);
-      expect(closedIn, "Looters shut in by barricades (look at each: is it really shut in?)").toEqual([]); // the check's positive example: the next test
+      // Which layouts have one depends on the draw: one more type to draw from gives every layout other zombies. Drawn from the first ten it was seed 4122,
+      // from the first eleven (Story 15.4) 4134 (the alley by the corner shop, two barricades across its mouth: the test before this one), from more none.
+      expect(closedIn, "Looters shut in by barricades (look at each: is it really shut in?)").toEqual([]);
       (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[fuzz] downtown: ${LAYOUTS} layouts, ${buildings} buildings, ${reached} zombies reached a player, ${breaking} layouts broke a building, ${bare} layouts without buildings, ${pressed} player-ticks pressed on a box, ${coverStops} shots ended on cover, stages ${[...stages].sort().join("/")}, ${spawnedTotal} zombies spawned, ${blocked} spawns closed by a building; Story 4.5: ${onFuture} barricades on coming mutation boxes (Story 4.7: ${movedOnto} on moved cars / police lines), ${decayDestroyed} destroyed + ${decayRefunded} refunds by the stage change, ${pushedOut} layouts with bodies pushed out, variant masks: ${variantsSeen.size}; Story 4.8: ${fires.layouts} layouts with 2 fires, ${fires.zombieHits} zombie pulses (${fires.kills} fire kills), ${fires.buildingHits} building pulses, ${fires.ignitionDestroyed} buildings destroyed + refunded at ignition, ${fires.zombieTicksInFire} zombie-ticks in fire, ${fires.wentOut} expiries, re-review H1: ${fires.returned} returns at the stage-3 build start (${fires.returnedByFire} to a teammate in a new fire)`);
       const spitCoverStops = spitStats.coverStops - coverStops0;
       (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[fuzz] Story 5.6: ${spitCoverStops} spits stopped on cover, ${spits.layouts} layouts with spits, ${spits.spits} spits, ${spits.puddles} puddles, ${spits.hits} spit hits; none crossed a car, the bus or a map box`);

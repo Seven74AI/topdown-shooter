@@ -14,8 +14,11 @@ import { ColdAir, coldStatsOf } from "./coldAir";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
+import { FIREFIGHTER_PICS } from "./city/newZombieFrames";
+import { backhandAt, newPoseSample } from "./newZombiePlan";
 import { MIST, mistAlpha, mistPuff, mistReach } from "./firefighterPlan";
 import type { MolotovZoneDraw } from "./molotovFx";
+import gameScene from "../scenes/GameScene.ts?raw";
 
 const balance = loadBalance();
 const R = balance.zombies.types.firefighter!.cold!.radiusM;
@@ -127,7 +130,7 @@ describe("Story 15.5: the mist", () => {
     "a car fire": (s) => void s.w.decay.fires.push({ index: 0, name: "car", x: 22, y: 20, radiusM: 1 } as never),
     "a jet": (s) => {
       s.frame();
-      s.v.cold.jet[0] = 1;
+      s.v.cold.jet.fill(1, 0, s.v.cold.n); // in each one's cold air
     },
     "a molotov": (s) => void s.molotovs.push({ id: 1, x: 21, y: 20, dirX: 1, dirY: 0, k: 1, clipM: 9, cone: molotovConeAt(balance, 2) } as never),
   };
@@ -140,7 +143,7 @@ describe("Story 15.5: the mist", () => {
       s.frame(33);
       most = Math.max(most, hidden(s));
     }
-    expect(s.mist().length).toBeGreaterThanOrEqual(MIST.puffs);
+    expect(s.mist()).toHaveLength(n * MIST.puffs);
     expect(most).toBeGreaterThan(0.1);
     expect(most).toBeLessThan(0.2 * n);
   });
@@ -291,6 +294,20 @@ describe("Story 15.5: his pictures", () => {
 });
 
 describe("Story 15.5: his sounds", () => {
+  it("his backhand shows its four pictures in turn, none twice, each for at least a frame of a 30 fps phone", () => {
+    const s = newPoseSample();
+    const seen: string[] = [];
+    const ms: Record<string, number> = {};
+    for (let t = 0; backhandAt(t / 1000, s); t++) {
+      const ix = s.b >= -1 && s.w > 0.5 ? s.b : s.a;
+      const key = ix < 0 ? "walk" : (FIREFIGHTER_PICS[ix]?.key as string);
+      if (seen.at(-1) !== key) seen.push(key);
+      ms[key] = (ms[key] ?? 0) + 1;
+    }
+    expect(seen).toEqual(["walk", "strike1", "strike2", "strike3", "strike4", "walk"]);
+    for (const k of seen.slice(1, 5)) expect(ms[k], k).toBeGreaterThanOrEqual(33);
+  });
+
   it("he breathes every 3 to 5 s; silent while the run is not heard", () => {
     const s = stage();
     for (let i = 0; i < 1200; i++) s.frame(50);
@@ -325,6 +342,53 @@ describe("Story 15.5: his sounds", () => {
     expect(s.heard("fire_doused")).toBe(2);
     s.frame(50, true, [{ type: "molotov.doused", zoneId: 7 }]);
     expect(sounds.at(-1)).toEqual(["fire_doused", 3, 4]);
+  });
+});
+
+describe("Story 15.5: what is not on, or not for me", () => {
+  it("a zombie that burnt out while no Firefighter lived makes no hiss when the next one comes", () => {
+    const s = stage();
+    const o = s.burn(1);
+    s.frame();
+    const n = s.z.coldCount;
+    s.z.coldCount = 0; // none lives (or is streamed) now
+    s.frame();
+    s.z.igniteTicks[o] = 0;
+    for (let i = 0; i < 5; i++) s.frame();
+    s.z.coldCount = n;
+    for (let i = 0; i < 5; i++) s.frame();
+    expect(s.heard("fire_doused")).toBe(0);
+    s.z.igniteTicks[o] = 40;
+    s.frame();
+    s.z.igniteTicks[o] = 0;
+    s.frame();
+    expect(s.heard("fire_doused")).toBe(1);
+  });
+  it("no hiss while the run is not heard, nor later for what went out then", () => {
+    const s = stage();
+    const o = s.burn(1);
+    s.frame();
+    s.z.igniteTicks[o] = 0;
+    s.frame(50, false);
+    for (let i = 0; i < 5; i++) s.frame();
+    expect(s.heard("fire_doused")).toBe(0);
+  });
+  it("mist off my screen is not drawn, also when it was", () => {
+    const s = stage();
+    s.burn(1);
+    for (let i = 0; i < 20; i++) s.frame();
+    expect(s.mist().length).toBe(MIST.puffs);
+    s.v.draw(s.w, () => 1, 30, 0, 40, 40, true);
+    expect(s.mist()).toHaveLength(0);
+    s.v.draw(s.w, () => 1, 23.5, 0, 40, 40, true); // its edge reaches in
+    expect(s.mist().length).toBe(MIST.puffs);
+  });
+  it("online, a nameless kill in a fire is a burnt death for a Walker, never for a Firefighter", () => {
+    const s = stage();
+    const o = spawnZombie(s.w, "walker", 22, 20, true);
+    s.frame();
+    for (const id of [s.id, o]) s.zv.fireKill(id, "", s.z.x[id] as number, 20, () => true);
+    expect([s.zv.burnt(s.id, ""), s.zv.burnt(o, "")]).toEqual([false, true]);
   });
 });
 
@@ -365,5 +429,12 @@ describe("Story 15.5: the cold air on my screen", () => {
           seen[cold ? 1 : 0]!++;
         }
     expect(Math.min(...seen)).toBeGreaterThan(1000);
+  });
+});
+
+describe("Story 15.5: the scene hands the one cold air on", () => {
+  it("to the flames when it is made, to the darkness every frame before the plan", () => {
+    expect(gameScene).toMatch(/this\.flameView\.cold = this\.firefighterView\.cold;/);
+    expect(gameScene).toMatch(/const inp = this\.darkInputs;[^}]*inp\.cold = this\.firefighterView\?\.cold \?\? null;[^}]*planDarkness\(plan, world, inp\);/);
   });
 });
