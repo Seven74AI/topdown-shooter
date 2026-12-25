@@ -622,7 +622,11 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       }
     }
     // Story 7.6 (AC 9): account switches are refused while a device is a member here (connected or held).
-    this.unregisterDevices = registerRoomDevices(() => Array.from(this.members.values(), (m) => m.guestTokenHash));
+    this.unregisterDevices = registerRoomDevices(() => {
+      const devices = Array.from(this.members.values(), (m) => m.guestTokenHash);
+      if (this.screen) devices.push(this.screen.guestTokenHash); // Story 16.2 review L7: the TV's device too, connected or away
+      return devices;
+    });
     this.roomId = code;
     this.log = roomLog(code);
     this.takeScenario(options as { scenario?: unknown; allowTestScenarios?: unknown });
@@ -631,6 +635,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.maxClients = MAX_PLAYERS + this.screenPlaces();
     this.patchRate = LOBBY_PATCH_RATE_MS;
     // Story 8.11 (AC 2, decision 8.11 D2): everything one tick sends a client (horde frame, events, ping, patch)
+    // Story 16.2 review M5: a TV hears a ping in the lobby too, so it notices a dead line there (a run has its own timer).
+    if (this.tvRoom) this.clock.setInterval(() => this.pingTimer === null && this.ping(), PING_INTERVAL_MS);
     // reaches its socket as one write: Colyseus 0.18.29 corks each socket for the timestep's callback.
     this.autoBatchMessages = true;
     // Only reachable by its code (joinById), never by a "join any run" matchmaking call.

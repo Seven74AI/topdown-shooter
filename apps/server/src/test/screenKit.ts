@@ -15,6 +15,7 @@ import {
   type NetEvent,
   type PlayerInput,
   type RunJoined,
+  type RunRewards,
   type RunStateView,
 } from "@topdown/shared";
 import { expect, onTestFinished, vi } from "vitest";
@@ -28,6 +29,7 @@ export interface TvInbox extends Inbox {
   /** `screen.joined` messages. */
   screens: number;
   joined: number;
+  pings: number;
   horde: Uint8Array[];
   events: NetEvent[];
   forwarded: { slot: number; input: PlayerInput }[];
@@ -37,6 +39,7 @@ export interface PhoneInbox extends Inbox {
   joined: RunJoined[];
   horde: number;
   events: NetEvent[];
+  rewards: RunRewards[];
 }
 
 export const phone = (name: string): Player => ({ name, accountId: null, token: hex() });
@@ -44,9 +47,10 @@ export const tvOptions = (intent: "create" | "join" | "resume", token: string, e
   joinOptions(intent, { name: SCREEN_NAME, accountId: null, token }, { role: "screen", ...extra });
 
 export function listenTv(c: RunSdkRoom): TvInbox {
-  const got: TvInbox = Object.assign(listen(c), { screens: 0, joined: 0, horde: [], events: [], forwarded: [] });
+  const got: TvInbox = Object.assign(listen(c), { screens: 0, joined: 0, pings: 0, horde: [], events: [], forwarded: [] });
   c.onMessage(S2C.SCREEN_JOINED, () => got.screens++);
   c.onMessage(S2C.RUN_JOINED, () => got.joined++);
+  c.onMessage(S2C.NET_PINGED, () => got.pings++);
   c.onMessage(BYTES.HORDE_FRAME, (b: Uint8Array) => got.horde.push(b.slice()));
   c.onMessage(S2C.SIM_EVENTS_FLUSHED, (m: { events: NetEvent[] }) => got.events.push(...m.events));
   c.onMessage(BYTES.INPUT_FORWARDED, (b: Uint8Array) => {
@@ -57,7 +61,8 @@ export function listenTv(c: RunSdkRoom): TvInbox {
 }
 
 export function listenPhone(c: RunSdkRoom): PhoneInbox {
-  const got: PhoneInbox = Object.assign(listen(c), { joined: [], horde: 0, events: [] });
+  const got: PhoneInbox = Object.assign(listen(c), { joined: [], horde: 0, events: [], rewards: [] });
+  c.onMessage(S2C.RUN_REWARDS, (m: RunRewards) => got.rewards.push(m));
   c.onMessage(S2C.RUN_JOINED, (m: RunJoined) => got.joined.push(m));
   c.onMessage(BYTES.HORDE_FRAME, () => got.horde++);
   c.onMessage(S2C.SIM_EVENTS_FLUSHED, (m: { events: NetEvent[] }) => got.events.push(...m.events));
@@ -75,8 +80,7 @@ export interface TvRoom {
 }
 
 /** A TV room and `players`' phones in its lobby. */
-export async function tvLobby(colyseus: ColyseusTestServer, players: Player[]): Promise<TvRoom> {
-  const tvToken = hex();
+export async function tvLobby(colyseus: ColyseusTestServer, players: Player[], tvToken = hex()): Promise<TvRoom> {
   const tv = await colyseus.sdk.create<RunStateView>(RUN_ROOM_NAME, tvOptions("create", tvToken));
   const tvIn = listenTv(tv);
   await tv.waitForInitialState();

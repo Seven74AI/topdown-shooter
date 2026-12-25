@@ -14,9 +14,12 @@ import {
   spawnZombie,
   startWave,
   type RunStateView,
+  endRun as endWorldRun,
 } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_INPUTS_PER_S, STALE_INPUT_TICKS } from "../net/limits";
+import { deviceInRoom } from "../auth/devicesInRooms";
+import { hashGuestToken } from "../run/lobby";
 import { bootTestServer } from "../test/bootTestServer";
 import { hex, joinOptions, listen } from "../test/saveKit";
 import { keepSending, listenPhone, listenTv, phone, reportTick, sleep, startTv, tvLobby, tvOptions, worldOf, type RunSdkRoom } from "../test/screenKit";
@@ -78,7 +81,7 @@ describe("AC 2: the TV is no player", () => {
     await vi.waitFor(() => expect(w.run.phase).toBe("build"), { timeout: 3000 });
   });
 
-  it("whatever a TV sends that only a player may send does nothing", async () => {
+  it("a TV's Ready, Start, city, Remove, input and build Ready do nothing (its vote, save and cheat: RunRoom.screenAway.test.ts)", async () => {
     const t = await tvLobby(colyseus, four().slice(0, 2));
     for (const c of t.phones) c.send(C2S.LOBBY_SET_READY, { ready: true });
     await vi.waitFor(() => expect([...t.room.state.players.values()].every((p) => p.ready)).toBe(true));
@@ -96,14 +99,38 @@ describe("AC 2: the TV is no player", () => {
     const money = w.players.get("p0")!.wallet;
     sendInput(t.tv, { ...NEUTRAL_INPUT, seq: 1, moveX: 1 });
     t.tv.send(C2S.BUILD_SET_READY, { ready: true });
-    t.tv.send(C2S.EVAC_VOTE, { choice: "extract" });
-    t.tv.send(C2S.RUN_SAVE_QUIT, {});
-    t.tv.send(C2S.ADMIN_CHEAT, { cheat: "skip_wave" });
     await sleep(300);
     expect(queue).not.toHaveBeenCalled();
     expect(w.run.phase).toBe("build");
     expect(w.players.get("p0")!.wallet).toBe(money);
     expect(t.room.members.size).toBe(2);
+  });
+});
+
+describe("review M5, L7: the TV's line and device", () => {
+  it("the TV is pinged in the lobby, before a run and after one", async () => {
+    const t = await tvLobby(colyseus, four().slice(0, 1));
+    await vi.waitFor(() => expect(t.tvIn.pings).toBeGreaterThanOrEqual(2), { timeout: 4000 });
+    await startTv(t);
+    endWorldRun(worldOf(t.room));
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("results"));
+    const onResults = t.tvIn.pings;
+    await vi.waitFor(() => expect(t.tvIn.pings).toBeGreaterThan(onResults), { timeout: 3000 });
+    t.phones[0]!.send(C2S.LOBBY_RETURN, {});
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("lobby"));
+    const inLobby = t.tvIn.pings;
+    await vi.waitFor(() => expect(t.tvIn.pings).toBeGreaterThanOrEqual(inLobby + 2), { timeout: 4000 });
+  });
+
+  it("the TV's device counts as in the room, while it is away too; not once the room is gone", async () => {
+    const t = await tvLobby(colyseus, four().slice(0, 1));
+    const device = hashGuestToken(t.tvToken);
+    expect(deviceInRoom(device)).toBe(true);
+    await t.tv.leave(true);
+    await vi.waitFor(() => expect(t.room.screen?.away).toBe(true));
+    expect(deviceInRoom(device)).toBe(true);
+    await t.phones[0]!.leave(true);
+    await vi.waitFor(() => expect(deviceInRoom(device)).toBe(false), { timeout: 4000 });
   });
 });
 
