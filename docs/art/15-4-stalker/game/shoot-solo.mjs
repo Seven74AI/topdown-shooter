@@ -1,4 +1,4 @@
-// Story 15.4: the Stalker in the real game, solo, two sizes.   node docs/art/15-4-stalker/game/shoot-solo.mjs <outDir> [844|568] [scene, e.g. frozen]
+// Story 15.4: the Stalker in the real game, solo, two sizes.   node docs/art/15-4-stalker/game/shoot-solo.mjs <outDir> [844|568] [one scene, e.g. frozen; "away": the blow's filmstrip]
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, ""), OUT = process.argv[2], ONLY = Number(process.argv[3] ?? 0), SCENE = process.argv[4] ?? "";
@@ -54,6 +54,14 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
       const t = `(v.poses.time(id,1))`;
       await still("374-arms-open" + l, `(z.state[id]===3||z.state[id]===4)&&${t}>.26`);
       await still("374-hands-close" + l, `(z.state[id]===3||z.state[id]===4)&&${t}>.5`);
+    });
+    // I run straight away from it: it runs on while its arms open, frame after frame of one blow
+    if (SCENE === "away") await only("away", async () => {
+      await p.evaluate(`window.__k=.2`); await set(v, 2.2, 0.2, Math.PI); await p.keyboard.down("a");
+      const cam = `(()=>{const c=${G}.cameras.main,z=${G}.host.world.zombies,i=window.__id,m=c.matrix;return [(z.x[i]-c.worldView.x)*c.zoom,(z.y[i]-c.worldView.y)*c.zoom]})()`;
+      for (const at of [0.12, 0.22, 0.32, 0.42, 0.52]) { await still(`strip${l}-${at}`, `(z.state[id]===3||z.state[id]===4)&&v.poses.time(id,1)>=${at}`); console.log(JSON.stringify(await p.evaluate(cam)), "moved", await p.evaluate(`${G}.host.world.zombies.x[window.__id]`)); }
+      await still(`strip${l}-after`, `z.state[id]===1`);
+      await p.keyboard.up("a");
     });
     await only("dies", async () => {
       await p.evaluate(`window.__k=1`); await set(v, 3.2, 0.5, 0.15); await p.waitForTimeout(700);
