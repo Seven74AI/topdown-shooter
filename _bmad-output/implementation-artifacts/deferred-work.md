@@ -218,6 +218,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   - 119 of 120 god-mode runs with the Chained end; this is the one.
 - **Texture memory of a full cast** (owner: phone test). Characters, measured by the reviewer of part B: 83.8 MB of sheets and 51.5 MB of kept copies for the worst cast of a run (Looter, Chained, Lineman, Firefighter), 106.6 and 69.1 MB in endless. The Chained are 25.3 MB of the sheets, the next biggest 9.3. Look at it on a real phone.
 - **Who joins as an owner and a dog arrive sees the dog as a still picture until its sheets are baked** (low; owner: main session; review L3). `castSeen` bakes one type first, all its looks in their order; the pair's own looks (one of three owners, one of three dogs) first would need `requestCast` to take looks.
+- **The tight line on a TV (Story 16.2)** (low; owner: Epic 16, with the TV's own movement). The line is tested where it was at the tick the TV drew, and the player where they are now, as for a phone, which draws its own survivor at once. A TV draws the survivor late too, so there the line can hit a little earlier or later than it looks (the TV's delay times how fast the two move toward each other). Read from the code, not measured.
 - **Two tied ones pinched between the player and something solid tremble by 4 to 8 cm** (low, looks only, they still bite; owner: main session). Found by the re-review of 15.8: city 2, a player 4.5 m from the left and bottom edges; city 6, 5.5 m. Older than the corner and edge fixes.
 
 ## From Story 16.2 (2026-12-25)

@@ -794,3 +794,22 @@ it("Story 15.8, review of part B, L4: who joins when only one of the two is left
       }
   expect(looks.size).toBe(12);
 });
+
+it("Story 16.2: on a TV, whose own stand-in is no player: the leash, its growl and the howl as on a phone; who rears up turns to the player, not to the stand-in", () => {
+  for (const first of ["a", "b"] as const) {
+    const s = stage({ dog: true });
+    const tv = addPlayer(s.w, "tv", 16, 14);
+    tv.status = "out";
+    s.frame(30);
+    expect(s.v.drawn).toEqual({ lines: 1, tight: 1, dragged: 0 });
+    expect(s.heard("zombie_dog_growl")).toBe(1);
+    s.w.zombies.state[s.a] = s.w.zombies.state[s.b] = ZOMBIE_STATE.CHASE;
+    killZombie(s.w, s[first], "p0", "pistol");
+    s.frame(12, true);
+    const left = first === "a" ? s.b : s.a;
+    expect(s.heard(first === "a" ? "zombie_dog_berserk" : "zombie_chained_berserk")).toBe(1);
+    const image = (s.zv as unknown as { images: FakeObject[] }).images[left]!;
+    if (first === "b") expect(Math.cos(image.rotation)).toBeGreaterThan(0.9); // the player is east, the stand-in west
+    sounds.length = 0;
+  }
+});

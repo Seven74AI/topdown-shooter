@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { openPglite, type Database } from "../db/client";
 import { bootTestServer } from "../test/bootTestServer";
 import { SAVE_SECRET, joinOptions, listen, lobby, newPlayer, start, type Lobby, type RunSdkRoom } from "../test/saveKit";
+import { keepSending, phone as tvPhone, reportTick, startTv, tvLobby } from "../test/screenKit";
 
 /** Story 15.8 through a real room: every screen has the same two on the line, also who joins late or drops and is back; when one dies, the line is gone for all; a build phase has none; the next pair is another one. */
 let colyseus: ColyseusTestServer;
@@ -109,5 +110,28 @@ describe("Story 15.8 online", () => {
     // a real drop in the build phase, and back
     back.connection.close();
     expect(pairOf(await join(l, b))).toBeNull();
+  }, 28_000);
+  it("a TV room: the TV, which has no player, gets the leash, the hit and the torn leash, far from everyone's own view too", async () => {
+    const t = await tvLobby(colyseus, [tvPhone("Ana")]);
+    await startTv(t);
+    t.phones[0]!.send(C2S.BUILD_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("wave"));
+    const w = t.room.controller!.world;
+    w.waves.paused = true;
+    w.waves.queued = 9;
+    keepSending(t.phones[0]!);
+    timers.push(setInterval(() => reportTick(t.tv, t.tv.state.tick), 50));
+    const [ana] = [...w.players.values()] as [PlayerState];
+    const hits = (): number => t.tvIn.events.filter((e) => e[0] === NET_EVENT_KIND.CHAINED_SWEPT).length;
+    const [za, zb] = pairAt(w, ana, 2.5, "chained_dog");
+    const ids = idsOf(w);
+    await vi.waitFor(() => expect(pairOf(t.tv as RunSdkRoom, PAIR_KIND.LEASH)).toEqual(ids), { timeout: 4000 });
+    await vi.waitFor(() => ((ana.hp = 100), expect(hits()).toBeGreaterThan(0)), { timeout: 8000 });
+    const before = hits();
+    w.events.emit({ type: "chained.swept", playerId: ana.id, x: w.map.widthM - 2, y: ana.y < w.map.heightM / 2 ? w.map.heightM - 2 : 2, dirX: 1, dirY: 0 });
+    await vi.waitFor(() => expect(hits()).toBeGreaterThan(before));
+    killZombie(w, za, ana.id, "pistol");
+    await vi.waitFor(() => ((ana.hp = 100), expect(pairOf(t.tv as RunSdkRoom, PAIR_KIND.LEASH_TORN)).toEqual(ids)), { timeout: 4000 });
+    await vi.waitFor(() => ((ana.hp = 100), expect(w.zombies.state[zb]).toBe(ZOMBIE_STATE.BERSERK)), { timeout: 4000 });
   }, 28_000);
 });

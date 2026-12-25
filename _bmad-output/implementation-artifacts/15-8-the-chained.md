@@ -172,7 +172,7 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 - **Rules:** the dog is type `chained_dog`, the other half of an owner's pair; everything in `zombies/chained.ts` holds for it too. Its own rules are in `zombies/chainedDog.ts`: bullets meet a capsule of 0.9 m along the way it points (15.2's), it turns by at most a radian per 0.3 m walked (not by a push that is longer than its own step or goes against its way; one from the side can still turn it a little), berserk and at a player it faces whom it bites, and when its owner dies it turns to the nearest player within 0.15 s, braces and howls until it runs. No hop (the designer's 34B).
 - **Which pair comes:** half and half (`tie.leashPct` 50), drawn for each pair of each wave from a stream of its own, so no other draw moves.
 - **Wire:** the dog's heading is sent exactly, as a shield's, because bullets are judged by it; it is rewound with its place. No event of its own: the howl and the growl come from states and pair kind the phone already has.
-- **Protocol stays 16** for both parts: part A is never released without part B.
+- **Protocol 18** for part B (part A brought 16, Story 16.2 17): type 15 with its exact heading, `pairKind` 2 to 4. Part A had no dog, so a client of part A can't play it.
 - **Drawings:** ported from the picked page; the dog is drawn 8 cm further back than there, so that its middle is the middle its circle has in the game.
 - **My own choices** (the page doesn't say): those 8 cm; the growl's times (1 s, then 4, 5.5 and 4.7 s in turn); how fast the dog turns (a radian per 0.3 m, 0.15 s in the howl); the dog is drawn under people; the owner uses the person's cry; the hands that hold the line change sides as the two turn.
 - **Tests of others that were changed, and why:** the raster limit of `chainedArt.raster.test.ts` (60 for the rope pair, now 65 for all twelve bodies: owner C's bigger outline differs by 61 pixels at most); the digest in `carCorner.test.ts` (it has the balance's version in it, which any new number changes; with the old version put back the digest is the old one); the 200 cities of `chained.fuzz.test.ts` have a dog in every even one, so city 1130 is in there twice, once with a rope.
@@ -300,7 +300,7 @@ Measured again with these fixes in: 340 cities × 3 cases (only city 131 with on
 | L1 | A player who walks into the dog turns it away | A step against its own way doesn't turn it; berserk and at a player it turns to whom it bites |
 | L2 | The growl's clock starts again at each return into view | The view keeps it for the same pair |
 | L3 | Joining as they arrive: the dog is a still picture until its sheets are baked | `deferred-work.md` (not one line: the leash's looks are the last of the owner's sheets and all of the dog's) |
-| L4 | Who joins when only one is left may see another body | What was sent tells it for the dog, not for a person (rope or leash?). So `pairKind` now says after a death what tied the last pair (3 rope, 4 leash). Same byte, same protocol. Tested for all twelve bodies |
+| L4 | Who joins when only one is left may see another body | What was sent tells it for the dog, not for a person (rope or leash?). So `pairKind` now says after a death what tied the last pair (3 rope, 4 leash). The same byte (protocol 18). Tested for all twelve bodies |
 | L5 | The heading test passes without the howl | Turns are counted in the howl only |
 | L6 | The run sim doesn't count dogs | Counted, and at least one leash must have come |
 | L7 | Raster limit 80 | 65 |
@@ -326,3 +326,4 @@ Left as it is: a tied dog that a player walks into can want to go more than 90°
 - 2026-12-25: part A on master (PR #96). Part B built: the owner and the dog (`chained_dog`), 34B (no hop), measured on the final code.
 - 2026-12-25: review of part B (code at c98d1adc), one medium and ten lows: fixed, but L3 (deferred).
 - 2026-12-25: re-review 1 of part B: hands change at most every 0.5 s, the gloss is mirrored.
+- 2026-12-25: merged with master (Story 16.2, the TV's seat). Part B has its own protocol number, 18. A TV, which has no player, gets the pair, the hits and the torn line (tests in `RunRoom.chained.test.ts` and `chainedView.test.ts`); where its line and its survivors may differ: `deferred-work.md`.
