@@ -293,3 +293,4 @@ One bot, seeds 1 to 40: 5.3 → 5.2 waves. Seeds 9 to 24 (this story only): 5.2,
 **Narrow re-review, round 1** (head `4261d66d`, commits `2f5f6917` and `4b0e9b6c`): clean. Two optional nits: the L6 text (corrected above) and a test for the generation check in `ZombieView › stood` (handed to 15.5's builder with their merge of master). Reviewer's own measure at 0.60 s: 0 of 800 hit when turning in the last 120 ms, against 10 of 300 at 0.55 s.
 
 **Merged** 2026-12-25 as `c0402f1b` (PR #90, gate green on `4261d66d`). Not verified: a real phone, the sounds by ear.
+Master's CI run after the merge (51734987558) was red: step 5 of `tools/bots/cut.test.ts` took 35.3 s (limit 30 s). Not this story: with Sleepers in the random cast the wave's last ones get up late. Split in PR #91.
