@@ -78,10 +78,12 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 - **Wire:** `pairA` and `pairB` are the horde's net ids (slot and generation), not slot + 1: so a phone can never tie the wrong zombie in a slot that is used again. All 16 bits are in use, so "none" is `pairKind` 0. A new net event 185 `chained.swept` (who, where, which way) for the bend of the line and the sound. Protocol 15 → 16. The save version stays.
 - **Who is hit is decided by what that player saw** (as for shots, 2.12, and holds, 15.7), at most 0.75 s back (`lateS`). A view that jumps is swept through, one that stands still is moved on.
-- **A pair that gets nowhere counts as cut.** If their middle moves less than 0.5 m in 3 s, they walk in single file, and change roles when the one behind can't get nearer. City 141 kept a pair for 118 s without it.
-- **They don't spread** when tied right beside a player, in the last rush, or called by a car alarm.
+- **A pair that gets nowhere counts as cut.** If their middle moves less than 0.5 m in 3 s, they walk in single file, and one that doesn't get on for 1 s goes first instead. City 141 (one shut in) never lets a pair go without it. (This line said 118 s before; the review couldn't reproduce that.)
+- **Whoever waits comes along on the line** (from the review): the way round a car can lead away from the partner first, and at 4 m the one waiting held the other like a post.
+- **They go for players only,** as a Looter and a Grabber do: a survivor to rescue is none of theirs.
+- **They don't spread** in the last rush, in single file, or called by a car alarm. A player near one of the two draws both off the car. (This line also said "when tied right beside a player": wrong, they always spread there.)
 - **The tight line has its own strip** (main session's choice 30): a little wider and lighter, about 2 pixels at 568 x 320, and drawn over a blackout's dark; the loose one is the page's and stays under it.
-- **God-mode players aren't knocked** by the line (no zombie harms them either). So the god-mode runs prove "the wave ends", not the sweep; `chainedRunSim.test.ts` uses bots that can be hit.
+- **God-mode players aren't knocked** by the line (no zombie harms them either). So the god-mode runs prove "the wave ends", not the sweep; `chainedRunSim.test.ts` uses bots that can be hit. It puts its pairs beside the bots itself and asks for 8 waves, so it shows that a wave with pairs ends, not how often one gets that near.
 - **The line and a Grabber:** who is held can't be knocked. Who is still sliding when the arms close is held if they are within 2 m of the Grabber then, and otherwise it has missed: the Grabber's own rule for one who walks.
 
 ### Found while testing, fixed
@@ -100,16 +102,19 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 The bot runs, the god-mode runs and the comparison with master are from the merged tree (4f04c470 in it). The 200 cities, the slow line and the traffic were measured before that merge; their tests pass on the merged tree. Memory and frame time are from before it too.
 
-**Never stuck.** 200 random cities with forts, each with one of the two in a trap, one shut in, and neither: every pair arrives. One exception, city 131 with one shut in: there an untied zombie doesn't arrive either. Whole runs with god mode, seeds 1 to 40: 1 and 2 bots 40 of 40, 4 bots 39 of 40. The one (seed 10, wave 7) is ten ordinary zombies wedged at a kerb with no Chained alive; it happens on master too (`deferred-work.md`).
+**Never stuck.** `chained.fuzz.test.ts` gives each of 200 random cities with forts one of three cases: one of the two in a trap, one shut in, or neither (this record said all three, wrongly). After the review all three were run on 340 cities (1 to 200 and 1000 to 1139): every pair arrives but in city 131 with one shut in, where an untied zombie doesn't arrive either. Cities 141, 199, 1037 and 1130, shut in, each fail without one of the rules and are named in the test. Whole runs with god mode, seeds 1 to 40: 1 and 2 bots 40 of 40, 4 bots 39 of 40. The one (seed 10, wave 7) is ten ordinary zombies wedged at a kerb with no Chained alive; it happens on master too (`deferred-work.md`).
 
-**The hit on a slow line** (`tools/netsim/chainedSim.ts`, 60 s, 2 seeds a row):
+**The hit on a slow line** (`tools/netsim/chainedSim.ts`, 24 seeds a row, 60 s each; the first record had two seeds and said 0 everywhere):
 
-| Line | Hits | Unfair, missed, too early, wrong way | Largest correction after a hit |
-| --- | --- | --- | --- |
-| 75 ± 10 ms each way, 1 % loss | 6 to 10 | 0 | 1.90 m |
-| 150 ± 10 ms each way, 1 % loss | 6 to 10 | 0 | 1.80 m |
-| 150 ± 40 ms each way, 2 % loss | 6 to 10 | 0 | 1.89 m |
-| the same hits thrown as a Brute's | | | 2.40 m |
+| Line (each way) | Hits | Unfair | Missed | Wrong way |
+| --- | --- | --- | --- | --- |
+| 40 ms | 178 | 0 | 0 | 0 |
+| 75 ms, 1 % loss | 168 | 0 | 0 | 0 |
+| 150 ms, 1 % loss | 172 | 4 | 1 | 0 |
+| 150 ± 40 ms, 2 % loss | 177 | 9 | 0 | 0 |
+| 5 % loss, stalls of 500 ms | 202 | 92 | 7 | 0 |
+
+A stall longer than `lateS` (0.75 s) can't be judged by what the player saw; it stays at 0.75 (main session). The two "wrong way" hits the review found were the sim's: it took the line's direction over two ticks, and the line had just turned.
 
 Control: judged by the server's present instead of the player's view, more than half are unfair. Both sides end within 0.0011 mm.
 
@@ -129,7 +134,7 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 
 **Memory:** character sheets 43.9 MB and kept copies 21.4 MB with the Chained in the cast (the Grabber's: 38.9 and 18.6).
 
-**Frame time** at `?stress=150`, four alternating rounds, 844 x 390, headless on a 4-core machine: FPS median 39.8 with a tight pair beside the player, 41.8 without, 40.7 on 15.7. CPU a frame 3.3, 2.8 and 2.95 ms. The line itself costs about 0.1 ms (switched on and off in one page) and the rules nothing measurable; the rest is not explained.
+**Frame time** at `?stress=150`, four alternating rounds, 844 x 390, headless on a 4-core machine: FPS median 39.8 with a tight pair beside the player, 41.8 without, 40.7 on 15.7. CPU a frame 3.3, 2.8 and 2.95 ms. The line itself costs about 0.1 ms (switched on and off in one page). The rest is two more moving bodies near the player: two Walkers there cost the same (measured by the review).
 
 **Loudness:** tight -20.0 LUFS, hit -19.6, berserk -17.7.
 
@@ -145,7 +150,7 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 
 1. Who the line hits is decided by what that player saw, at most 0.75 s back.
 2. A pair whose middle moves less than 0.5 m in 3 s counts as cut: single file, and they change roles when stuck.
-3. They don't spread when tied right beside a player.
+3. (Taken back: they do spread when tied right beside a player.)
 4. God-mode players aren't knocked.
 5. An odd share of the Chained in a wave loses one to the Walkers.
 6. One taken off the map without a kill: the other walks on, not berserk.
