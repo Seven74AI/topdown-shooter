@@ -318,7 +318,7 @@ development_status:
   15-1-the-cast: done
   15-2-sleeper: done
   15-3-looter: review  # PR #89, branch story-15-3
-  15-4-stalker: ready-for-dev  # gated on the story before it; numbers approved
+  15-4-stalker: in-progress  # branch story-15-4, started from story-15-3
   15-5-firefighter: ready-for-dev  # gated on the story before it; numbers approved
   15-6-lineman: ready-for-dev  # gated on the story before it; numbers approved
   15-7-grabber: ready-for-dev  # gated on the story before it; numbers approved

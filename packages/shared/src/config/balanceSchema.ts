@@ -266,6 +266,20 @@ export const stealSchema = z
 export type StealStats = z.infer<typeof stealSchema>;
 
 /**
+ * Story 15.4 (designer 2026-12-24): a Stalker. A standing player within `watchM` who aims at most `watchHalfDeg` past it, with a
+ * clear bullet line, freezes it; it stays so `lingerS` after the last look. Closer than `nearM` it freezes with its hands up.
+ */
+export const stalkSchema = z
+  .object({
+    watchM: z.number().positive().max(40),
+    watchHalfDeg: z.number().positive().max(90),
+    lingerS: z.number().positive().max(5).refine(wholeTicks, "stalk.lingerS must be whole ticks"),
+    nearM: z.number().positive().max(20),
+  })
+  .strict();
+export type StalkStats = z.infer<typeof stalkSchema>;
+
+/**
  * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
  * in between) → it stops and warns for `windupS`, then every zombie within `radiusM` whose type `hearsScream` moves at the
  * Runner's `speedMps` for `boostS`; it stands `screamS` (the scream) + `recoverS` more, then walks on. `cooldownS` = scream
@@ -369,6 +383,8 @@ export const zombieTypeSchema = z
     sleep: sleepSchema.optional(),
     /** Story 15.3: takes the money of the kills near it and runs (Looters); absent = never. */
     steal: stealSchema.optional(),
+    /** Story 15.4: stands frozen while somebody watches it (Stalkers); absent = never. */
+    stalk: stalkSchema.optional(),
   })
   .strict();
 
@@ -588,7 +604,7 @@ export const wavesSchema = z
      * Story 15.1: the run's cast (`waves/cast.ts`): the special zombies' families (Trick, Hunter, Fort breaker: one of each
      * per run), the wave each arrives in, the surprise's (one of those left), the last wave they are in, how many may be
      * alive together, and each type's percent of the wave: `arrivePct` in its first wave, then `pct` (endless waves too), or,
-     * Story 15.2, a fixed number per wave by how many play (`count`, for 1 to 4 players).
+     * Story 15.2, a fixed number per wave by how many play (`count`, for 1 to 4 players), Story 15.4: with another number in its first wave (`arriveCount`).
      */
     cast: z
       .object({
@@ -601,7 +617,7 @@ export const wavesSchema = z
           balanceId,
           z.union([
             z.object({ arrivePct: z.number().gt(0).max(100), pct: z.number().gt(0).max(100) }).strict(),
-            z.object({ count: z.array(z.number().int().min(1).max(16)).length(4) }).strict(),
+            z.object({ count: z.array(z.number().int().min(1).max(16)).length(4), arriveCount: z.number().int().min(1).max(16).optional() }).strict(),
           ]),
         ),
       })

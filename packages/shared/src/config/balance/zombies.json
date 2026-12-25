@@ -163,6 +163,18 @@
         "nextWayOutM": 4,
         "lookAgainS": 0.5
       }
+    },
+    "stalker": {
+      "hp": 80,
+      "speedMps": 5,
+      "damage": 30,
+      "attackIntervalS": 1.5,
+      "radiusM": 0.35,
+      "reward": 20,
+      "windupS": 0.25,
+      "swingReachM": 1.2,
+      "maxAlive": 1,
+      "stalk": { "watchM": 12, "watchHalfDeg": 35, "lingerS": 0.25, "nearM": 3 }
     }
   },
   "spitCaps": { "maxLiveSpits": 24, "maxLivePuddles": 32 },

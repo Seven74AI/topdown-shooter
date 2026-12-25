@@ -1,6 +1,10 @@
+---
+baseline_commit: df459d28b2bf7a6eb461b6576675420b9401b6d7
+---
+
 # Story 15.4: Stalker
 
-Status: ready-for-dev
+Status: in-progress
 
 **Gate: 15.3 Looter is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). May be built beside 15.5.
 
@@ -60,6 +64,14 @@ ST-A, ST-B: `run`, `still`, `near`, `strike`, `death`. `still` and `near` are on
 
 Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
+## Tasks
+
+- [x] 1. Rules: type, states, balance, `zombies/stalker.ts`, movement, turret, bots, cast; protocol 12; tests
+- [ ] 2. Online: sent to every phone, body and picture change on one sample, red mark while frozen; room and lag tests
+- [ ] 3. Look: art, frames, poses, death, eyes, card, feedback list; stills against the picked page
+- [ ] 4. Sounds: ST1-A, ST2-A, ST3-A
+- [ ] 5. Browser checks, measurements, stills 370 to 379, record
+
 ## Dev Agent Record
 
-(empty)
+(being filled)

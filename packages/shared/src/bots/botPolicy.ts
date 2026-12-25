@@ -11,6 +11,7 @@ import type { PlayerState, PlayerStatus } from "../player/player";
 import { MAX_PLAYERS } from "../net/messages";
 import { MUZZLE_OFFSET_M } from "../config/constants";
 import { zombieTypeOf } from "../zombies/zombiePool";
+import { isRushing } from "../zombies/screamer";
 import { isFleeingState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
 import { wayRoundShield } from "../zombies/shield";
 import { bulletLineClear } from "../combat/cover";
@@ -116,6 +117,9 @@ export interface BotView {
   shotZombie: BotZombie | null;
   /** Storage for `shotZombie`. */
   readonly shot: BotZombie;
+  /** Story 15.4: a Stalker I am the one to watch: I turn to it, and walk up to it until I can shoot. Null: none. A World view only. */
+  stareZombie: BotZombie | null;
+  readonly stare: BotZombie;
   /**
    * Story 5.12: in a wave with a throwable in my slot, the zombie (within throw range) with the most
    * zombies within the item's radius, when that is at least `throwClusterMin`; else null.
@@ -192,6 +196,8 @@ export function createBotView(): BotView {
     knowsCover: false,
     shotZombie: null,
     shot: { x: 0, y: 0, distM: 0, holdsSpot: false },
+    stareZombie: null,
+    stare: { x: 0, y: 0, distM: 0, holdsSpot: false },
     throwTarget: null,
     cluster: { x: 0, y: 0, distM: 0, holdsSpot: false },
     huntStepX: 0,
@@ -241,7 +247,7 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
 
   const z = view.nearestZombie;
   // Aim at one I can hit; with none, keep facing the nearest (no fire: it's out of range or behind cover).
-  const target = view.knowsCover ? (view.shotZombie ?? z) : z;
+  const target = view.knowsCover ? (view.stareZombie ?? view.shotZombie ?? z) : z;
   if (target) {
     const dx = target.x - me.x;
     const dy = target.y - me.y;
@@ -332,6 +338,12 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
   // not its touch, is the danger, and backing off a boss behind cover would stall the fight).
   if (z && z.distM < cfg.keepDistanceM && z.boss !== true) {
     moveToward(out, me.x - z.x, me.y - z.y);
+    return;
+  }
+
+  // 2g. Story 15.4: a Stalker only my eyes hold, out of my range: toward it, watching it.
+  if (view.stareZombie) {
+    moveToward(out, view.stareZombie.x - me.x, view.stareZombie.y - me.y);
     return;
   }
 
@@ -798,6 +810,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   out.nearestZombie = null;
   out.knowsCover = true;
   out.shotZombie = null;
+  out.stareZombie = null;
   out.throwTarget = null;
   const p = world.players.get(playerId);
   const self = out.self;
@@ -855,9 +868,18 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     const zt = types[zombieTypeOf(zs, id)];
     if (zt?.shield) anyShield = true;
     // Story 14.3: a warning Screamer in range counts as the nearest (the scream must be stopped).
+    // Story 15.4: then a Stalker, for the player nearest to it, as far as looks hold it: only their eyes stop it, until it is dead.
     // Story 15.3: so does a Looter that runs, for the player nearest to it (it has their money); nobody goes after it.
-    const rank = zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
-    if (rank < shotD2 && d2 <= range2 && !(shieldCount > 0 && shieldInWay(world, p, zx, zy)) && (lobs || bulletLineClear(world, p.x, p.y, zx, zy))) {
+    const mine = zt?.stalk !== undefined && d2 <= zt.stalk.watchM * zt.stalk.watchM && nearestStanding(world, p, zx, zy, anyone);
+    const rank = mine ? -0.75 : zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
+    const open = rank < shotD2 && d2 <= range2 && !(shieldCount > 0 && shieldInWay(world, p, zx, zy));
+    if (mine && !open && rank < shotD2 && bulletLineClear(world, p.x, p.y, zx, zy)) {
+      out.stare.x = zx;
+      out.stare.y = zy;
+      out.stare.distM = Math.sqrt(d2);
+      out.stareZombie = out.stare;
+    }
+    if (open && (lobs || bulletLineClear(world, p.x, p.y, zx, zy))) {
       shotD2 = rank;
       out.shot.x = zx;
       out.shot.y = zy;
@@ -897,7 +919,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     out.zombie.flankSide = shield ? wayRoundShield(shield.arcDeg, zs.facing[bid] as number, bx, by, p.x, p.y, world.balance.bots.flankMarginDeg) : 0; // Story 14.4
     if (out.zombie.flankSide !== 0) out.zombie.flankSide = sideRound(world, p, bx, by, out.zombie.flankSide, out);
     out.zombie.boss = bid < 0;
-    out.zombie.rushing = bid < 0 || isRushState(zs.state[bid] as number); // Story 6.5: the bots hunt the Behemoth like the last rushers (out of range: walk to it)
+    out.zombie.rushing = bid < 0 || isRushing(world, bid); // Story 6.5: the bots hunt the Behemoth like the last rushers (out of range: walk to it)
     heldByShield(world, p, out);
     out.zombie.withShields = anyShield && bid >= 0 && out.zombie.rushing;
     if (out.zombie.withShields && (out.zombie.distM > self.rangeM || (out.zombie.flankSide !== 0 && out.zombie.distM > world.balance.bots.flankWithinM))) huntStep(world, p.x, p.y, bx, by, out);
