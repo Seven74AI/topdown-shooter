@@ -1,6 +1,10 @@
+---
+baseline_commit: 10247e5
+---
+
 # Story 15.7: Grabber
 
-Status: ready-for-dev
+Status: in-progress
 
 **Gate: 15.6 Lineman is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 
