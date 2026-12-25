@@ -22,6 +22,7 @@ import { EVENT_PHASE } from "../events/eventState";
 import { eventWorld, startNext, tickN } from "../events/testEvents";
 import { updateWaves } from "../waves/waveDirector";
 import { PAIR_KIND, chainedStats, linkPair, mirrorPair, pairKind, pairLinked, partnerOf } from "./chained";
+import { isRushing } from "./screamer";
 import { killZombie, removeZombie, spawnZombie } from "./zombiePool";
 import { ZOMBIE_STATE, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
 
@@ -265,6 +266,20 @@ describe("Story 15.8: one of the two dies", () => {
     Object.assign(s.w.waves, { queued: 0, remaining: 2, size: 20, rushing: false, number: 5 });
     updateWaves(s.w);
     expect([s.w.waves.rushing, s.w.zombies.state[s.b], s.w.zombies.state[walker]]).toEqual([true, ZOMBIE_STATE.BERSERK, ZOMBIE_STATE.RUSH]);
+  });
+
+  it.each([[true, true], [false, false]])("left as one of the wave's last (%s): it is marked, and a bot goes for it from afar: %s", (rushing, goes) => {
+    const s = open(18);
+    s.w.zombies.waveZombie[s.b] = 1;
+    killZombie(s.w, s.a, "p0", "pistol");
+    s.w.waves.rushing = rushing;
+    for (const state of [ZOMBIE_STATE.BERSERK_WINDUP, ZOMBIE_STATE.BERSERK]) {
+      s.w.zombies.state[s.b] = state;
+      expect(isRushing(s.w, s.b)).toBe(rushing);
+      const view = createBotView();
+      botViewFromWorld(s.w, "p0", view);
+      expect(view.nearestZombie?.rushing).toBe(goes);
+    }
   });
 
   it("taken off the map (nobody killed it): the other walks on alone and isn't berserk", () => {

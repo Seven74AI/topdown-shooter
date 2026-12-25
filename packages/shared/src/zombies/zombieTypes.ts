@@ -78,6 +78,11 @@ export function isGrabberBusyState(state: number): boolean {
   return isGrabState(state) || state === ZOMBIE_STATE.SLIP;
 }
 
+/** Stories 15.7, 15.8: the states whose "sped up" bit on the wire says "one of the wave's last" (`isRushing`): nothing speeds these up. */
+export function saysRushing(state: number): boolean {
+  return isGrabberBusyState(state) || isBerserkState(state);
+}
+
 /** Story 15.3: a Looter running away. Alarms, screams and the wave's last rush leave it alone. */
 export function isFleeingState(state: number): boolean {
   return state === ZOMBIE_STATE.FLEEING;
