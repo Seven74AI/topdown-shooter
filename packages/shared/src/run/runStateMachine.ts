@@ -191,6 +191,7 @@ export function endRun(world: World): void {
   clearMolotovZones(world); // Story 5.12
   clearGrabs(world); // Story 15.7
   clearBlasts(world); // Story 5.8: no blast or gas cloud outlives the run (FR-B: Results never bursts)
+  allMachinesOn(world); // Story 15.6 (review F1): every way out of a wave
   refreshBlackout(world); // Story 6.3: Results are lit (→ 0)
 }
 
@@ -210,6 +211,7 @@ export function startExtract(world: World): void {
   clearMolotovZones(world);
   drainBlasts(world);
   clearBlasts(world);
+  allMachinesOn(world); // Story 15.6
   beginExtract(world);
 }
 
@@ -249,6 +251,7 @@ export function openEvacVote(world: World): void {
   clearMolotovZones(world);
   drainBlasts(world); // a Bloater killed on the wave's last tick still bursts (as startBuild)
   clearBlasts(world);
+  allMachinesOn(world); // Story 15.6 (review F1): no system runs in the vote, so no clock would bring them back
   world.events.emit({ type: "run.vote_opened", wave: world.waves.number, ticks: run.voteTicksLeft });
 }
 

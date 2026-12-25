@@ -343,7 +343,10 @@ describe("Story 15.6: a turret a Lineman switched off", () => {
     const b = t.put(smart);
     const power = new PowerLook();
     t.view.power = power;
-    const go = (seconds: number, each: () => void = noop): void => t.go(seconds, () => { power.update(t.world, FRAME); each(); });
+    // as the scene does: the events, the power, then the turrets
+    const draw = t.view.update.bind(t.view);
+    t.view.update = (w, dt, ctx) => { power.update(w, dt); draw(w, dt, ctx); };
+    const go = t.go;
     go(0.2);
     t.foe(b, 6, 120);
     go(1);
@@ -399,6 +402,72 @@ describe("Story 15.6: a turret a Lineman switched off", () => {
     expect(layer(/^turret_a0$/, "gun").tint & 255).toBe(255);
     expect(seenIn(/^turret_/).some((i) => i.frame.includes("glow"))).toBe(true);
     expect(s.power.sunk(s.b.id)).toBe(0);
+  });
+  it("review F3: the first shot after the power is back is drawn along its own line", () => {
+    for (const type of ["auto_turret", "smart_turret"]) {
+      const s = beside("lineman", type);
+      s.go(1);
+      killZombie(s.world, s.id, "p0", "pistol");
+      let shot: number | null = null;
+      s.world.events.subscribe((e) => { if (e.type === "turret.fired") shot = Math.atan2(e.dirY, e.dirX); });
+      let seen = 0;
+      let rising = 0;
+      s.go(3, () => {
+        if (s.power.sunk(s.b.id) > 0 && !s.power.isOff(s.b.id)) rising++;
+        if (shot === null || seen >= 12) return;
+        seen++;
+        expect(Math.abs(wrap(angleOf(layer(/^turret_a0$/, "gun")) - shot)), `${type}, frame ${seen}`).toBeLessThan(0.02);
+      });
+      expect([seen, rising > 0], type).toEqual([12, true]);
+      s.view.destroy();
+    }
+  });
+  it("with nobody to shoot at its barrel comes up slowly, not at once", () => {
+    const t = setup();
+    const b = t.put("auto_turret");
+    const power = new PowerLook();
+    const draw = t.view.update.bind(t.view);
+    t.view.update = (w, dt, ctx) => { power.update(w, dt); draw(w, dt, ctx); };
+    t.view.power = power;
+    t.go(0.2);
+    const up = angleOf(layer(/^turret_a0$/, "gun"));
+    b.off = { ticks: 1e6, by: -1, gen: 0, x: 0, y: 0 };
+    t.world.buildings.someOff = true;
+    t.go(1);
+    b.off = null;
+    t.go(POWER.riseS / 2);
+    const part = power.sunk(b.id);
+    expect([part > 0.1, part < 0.9]).toEqual([true, true]);
+    expect(wrap(angleOf(layer(/^turret_a0$/, "gun")) - up)).toBeCloseTo(POWER.sinkRad * part, 2);
+    t.go(POWER.riseS);
+    expect(wrap(angleOf(layer(/^turret_a0$/, "gun")) - up)).toBeCloseTo(0, 2);
+  });
+  it("its barrel starts to sink at once, also right after a shot", () => {
+    const s = beside("walker", "auto_turret");
+    s.go(1);
+    let shot = 0;
+    let since = -1;
+    s.world.events.subscribe((e) => { if (e.type === "turret.fired") { shot = Math.atan2(e.dirY, e.dirX); since = 0; } });
+    while (since !== 0) s.go(FRAME);
+    s.b.off = { ticks: 1e6, by: -1, gen: 0, x: 0, y: 0 };
+    s.world.buildings.someOff = true;
+    s.go(0.25);
+    expect(wrap(angleOf(layer(/^turret_a0$/, "gun")) - shot)).toBeCloseTo(POWER.sinkRad * s.power.sunk(s.b.id), 1);
+    expect(s.power.sunk(s.b.id)).toBeGreaterThan(0.4);
+  });
+  it("its lamp's glow is never darkened, only dimmed: the parts are", () => {
+    const s = beside("lineman");
+    let glows = 0;
+    let dull = 0;
+    s.go(0.35, () => {
+      for (const i of seenIn(/^turret_/)) {
+        if (i.frame.includes("glow")) {
+          if (s.power.level(s.b.id) < 1) glows++;
+          expect(i.tint, i.frame).toBe(0xffffff);
+        } else if ((i.tint & 255) < 250) dull++;
+      }
+    });
+    expect([glows > 3, dull > 3]).toEqual([true, true]);
   });
   it("one that was off before this screen saw it is dark at once, without a stutter", () => {
     const t = setup();

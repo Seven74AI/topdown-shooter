@@ -115,7 +115,7 @@ export function placedOutput(c: BaseAudioContext, out: AudioNode, x: number, y: 
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "twitch", "rise", "steal", "paid", "breath", "douse", "power", "zap", "arms", "shove", "smart"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "twitch", "rise", "steal", "paid", "shove", "smart", "freeze", "stands", "breath", "douse", "power", "zap", "arms"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
@@ -126,6 +126,8 @@ export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   twitch: 1, rise: 3,
   // Story 15.3: one Looter a wave
   steal: 2, paid: 1,
+  // Story 15.4: one Stalker at a time
+  freeze: 1, stands: 1,
   // Story 15.5: two Firefighters at most; what goes out is heard once a second
   breath: 2, douse: 2,
   // Story 15.6: machines that go off together are heard once; two Linemen at most
@@ -690,10 +692,13 @@ export const CUES: Readonly<Record<string, Cue>> = {
   // Story 15.3 (designer 2026-12-24: LO1-B, LO3-A and B in turn): the levels are in the clips, one factor for all
   zombie_looter_steal: { type: "steal", clips: ["z_looter_steal"], gain: 2.4, holdS: hold(0.82), play: (c, o, t) => void clip(c, o, "z_looter_steal", t, opts().rate_(jit(0.04))) },
   zombie_looter_paid: { type: "paid", clips: ["z_looter_paid_a", "z_looter_paid_b"], gain: 2.4, holdS: hold(1.45), play: (c, o, t, a) => void clip(c, o, a.variant % 2 === 0 ? "z_looter_paid_a" : "z_looter_paid_b", t) },
+  // Story 15.4 (designer 2026-12-24: ST1-A, ST3-A): the levels are in the clips here too, one factor for the three (as loud as the running feet's peaks allow)
+  zombie_stalker_freeze: { type: "freeze", clips: ["z_stalker_freeze"], gain: 1.95, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_stalker_freeze", t, opts().rate_(jit(0.03))) },
+  zombie_stalker_stands: { type: "stands", clips: ["z_stalker_stands"], gain: 1.95, holdS: hold(1.6), play: (c, o, t) => void clip(c, o, "z_stalker_stands", t, opts().rate_(jit(0.03))) },
   // Story 15.5 (designer 2026-12-24: FF1-B, FF2-B): the same
   zombie_firefighter_breath: { type: "breath", clips: ["z_firefighter_breath"], gain: 2.4, holdS: hold(3.4), play: (c, o, t) => void clip(c, o, "z_firefighter_breath", t, opts().rate_(jit(0.04))) },
   fire_doused: { type: "douse", clips: ["z_fire_doused"], gain: 2.4, holdS: hold(1.45), play: (c, o, t) => void clip(c, o, "z_fire_doused", t, opts().rate_(jit(0.04))) },
-  // Story 15.6 (designer 2026-12-24: LM2-B, LM3-B): the levels are in the clips, one factor for all (these peaks are higher than the others': a lower one)
+  // Story 15.6 (designer 2026-12-24: LM2-B, LM3-B): the levels are in the clips, one factor for all: 2.1, not the page's 2.4, with which the end of a machine and the hit peak 2.8 dB above the scream (at most 2: `recordedSfx.test.ts`)
   machine_off: { type: "power", clips: ["z_machine_off"], gain: 2.1, holdS: hold(1.65), play: (c, o, t) => void clip(c, o, "z_machine_off", t, opts().rate_(jit(0.03))) },
   zombie_lineman_strike: { type: "zap", clips: ["z_lineman_strike"], gain: 2.1, holdS: hold(0.55), play: (c, o, t) => void clip(c, o, "z_lineman_strike", t, opts().rate_(jit(0.04))) },
   // Story 15.7 (designer 2026-12-24: GR1-B, GR2-A): the same
@@ -712,7 +717,7 @@ const RELOAD_CUES: Readonly<Record<string, string>> = Object.fromEntries(
 );
 export const reloadCueFor = (weapon: string): string | null => RELOAD_CUES[weapon] ?? null;
 
-/** The looping recordings (Chainsaw rev, the two flame weapons, the car alarm A / B per car, a running Looter, a Lineman, a Grabber's hold). */
+/** The looping recordings (Chainsaw rev, the two flame weapons, the car alarm A / B per car, a running Looter, a running Stalker, a Lineman, a Grabber's hold). */
 export const LOOPS = {
   chainsaw: { clip: "w_chainsaw", gain: 0.8372, rate: 1, hp: 0 },
   flamethrower: { clip: "w_flame", gain: 1.1271, rate: 1, hp: 0 },
@@ -720,6 +725,7 @@ export const LOOPS = {
   car_alarm_a: { clip: "e_car_alarm_a", gain: 0.752, rate: 1, hp: 0 },
   car_alarm_b: { clip: "e_car_alarm_b", gain: 0.752, rate: 1, hp: 0 },
   looter_run: { clip: "z_looter_run", gain: 2.4, rate: 1, hp: 0 }, // Story 15.3 (LO2-B)
+  stalker_run: { clip: "z_stalker_run", gain: 1.95, rate: 1, hp: 0 }, // Story 15.4 (ST2-A)
   lineman_hum: { clip: "z_lineman_hum", gain: 2.1, rate: 1, hp: 0 }, // Story 15.6 (LM1-A)
   grabber_hold: { clip: "z_grabber_hold", gain: 2.1, rate: 1, hp: 0 }, // Story 15.7 (GR3-B)
 } as const;

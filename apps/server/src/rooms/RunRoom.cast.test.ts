@@ -194,6 +194,16 @@ describe("Story 15.1 online", () => {
     await vi.waitFor(() => expect(r.clients[0]!.state.cast?.bodies).toBe(mask));
   });
 
+  /** The last state and place of each zombie slot on this client's own horde stream. */
+  function places(client: { onMessage(type: number | string, cb: (b: Uint8Array) => void): unknown }) {
+    const stream = new HordeStreamDecoder();
+    const last = new Map<number, { state: number; x: number }>();
+    client.onMessage(BYTES.HORDE_FRAME, (b) => {
+      stream.decode(b.slice(), { begin: () => {}, record: (_i, netId, x, _y, _h, ts) => void last.set(zombieSlotOfNetId(netId), { state: stateOfTypeState(ts), x }), end: () => {} });
+    });
+    return last;
+  }
+
   /** Every state each zombie slot was shown in on this client's own horde stream. */
   function states(client: { onMessage(type: number | string, cb: (b: Uint8Array) => void): unknown }) {
     const stream = new HordeStreamDecoder();
@@ -354,6 +364,54 @@ describe("Story 15.1 online", () => {
     await vi.waitFor(() => expect([back.state.cast?.looterLeft, back.state.cast?.looterBag]).toEqual([0, 0]));
     expect([w.players.get("p0")!.wallet - wa, w.players.get("p1")!.wallet - wb]).toEqual([1 + 30, 2]);
     await back.leave(true);
+  });
+
+  it("Story 15.4: a Stalker with two real clients: who comes back and who joins gets it running, frozen and frozen with its hands up, at the server's place", async () => {
+    vi.stubEnv("DEV_CAST", "stalker@2");
+    const [a, b, c] = [await newPlayer(database, "Ana"), await newPlayer(database, "Bo"), await newPlayer(database, "Cy")];
+    const l = await lobby(colyseus, [a, b]);
+    await start(l);
+    const w = world(l);
+    w.debug.godMode = true;
+    await toWave(l);
+    await clearWave(l);
+    await toWave(l);
+    const z = w.zombies;
+    const STALKER = ZOMBIE_TYPES.indexOf("stalker");
+    expect(target(l, STALKER)).toBe(1);
+    for (const x of l.clients) await vi.waitFor(() => expect(x.state.cast?.types).toBe(1 << STALKER));
+    w.waves.paused = true; // it comes later in the wave: here at once
+    const id = spawnZombie(w, "stalker", 40, 16, true);
+    const put = (x: number) => {
+      z.x[id] = z.prevX[id] = x;
+      z.y[id] = z.prevY[id] = 16;
+    };
+    const look = (dir: number) => {
+      for (const p of w.players.values()) {
+        [p.x, p.y] = [20, 16];
+        [p.facingX, p.facingY] = [dir, 0];
+      }
+    };
+    const { CHASE, FROZEN, FROZEN_NEAR } = ZOMBIE_STATE;
+    const steps: [number, number, number][] = [[28, 1, FROZEN], [22.5, 1, FROZEN_NEAR], [38, -1, CHASE]];
+    for (const [x, dir, state] of steps) {
+      z.state[id] = CHASE;
+      put(x);
+      look(dir);
+      await vi.waitFor(() => expect(z.state[id]).toBe(state));
+      // Bo's phone takes its seat again, and Cy comes in, in the middle of it
+      const come = [await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", b)), await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", c))];
+      for (const client of come) {
+        listen(client);
+        const saw = places(client as never);
+        if (state === CHASE) put(38);
+        look(dir);
+        await vi.waitFor(() => expect(saw.get(id)?.state).toBe(state), { timeout: 4000 });
+        expect(client.state.cast?.types).toBe(1 << STALKER);
+        if (state !== CHASE) expect([saw.get(id)!.x, z.x[id]]).toEqual([expect.closeTo(x, 1), expect.closeTo(x, 1)]);
+      }
+      expect(l.room.members.size).toBe(3);
+    }
   });
 
   it("Story 15.2 review: a map with room for fewer than 12 bodies is written in the log; Downtown isn't", async () => {

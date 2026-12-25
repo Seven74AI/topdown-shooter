@@ -10,9 +10,6 @@ const STEP_S = 0.07;
 const DYING = [0.25, 0.8, 0.1, 0.55] as const;
 const WAKING = [0.5, 0.1, 0.75, 0.3] as const;
 export const POWER = Object.freeze({
-  /** The stutter to dark, and back to light (s). */
-  dyingS: DYING.length * STEP_S + STEP_S,
-  wakingS: WAKING.length * STEP_S,
   /** A turret's barrel sinks aside this far (rad), in this time, and comes back in this time (s). */
   sinkRad: 0.35,
   sinkS: 0.5,

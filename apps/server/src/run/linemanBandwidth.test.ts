@@ -55,7 +55,12 @@ describe("Story 15.6: wire", () => {
     const first = l.tick(true);
     expect(l.flips()).toBe(24);
     let quiet = 0;
-    for (let i = 0; i < 100; i++) quiet = Math.max(quiet, l.tick(true).events);
+    let patch = 0;
+    for (let i = 0; i < 100; i++) {
+      const b = l.tick(true);
+      quiet = Math.max(quiet, b.events);
+      patch = Math.max(patch, b.patch);
+    }
     // its worst rhythm: out of reach just long enough for all to come back, one tick in, and out again
     const per = (r: ReturnType<typeof rig>): number => {
       let bytes = 0;
@@ -69,9 +74,10 @@ describe("Story 15.6: wire", () => {
     const lineman = per(l);
     expect(l.flips()).toBe(20 * 24);
     const walker = per(rig("walker"));
-    (globalThis as unknown as { console: { info(m: string): void } }).console.info(`[lineman wire] 24 go off: ${first.patch} B patch + ${first.events} B events; while off ${quiet} B of events a tick; worst rhythm ${lineman.toFixed(2)} KB/s, a Walker there ${walker.toFixed(2)} KB/s`);
+    (globalThis as unknown as { console: { info(m: string): void } }).console.info(`[lineman wire] 24 go off: ${first.patch} B patch + ${first.events} B events; while off ${patch} B patch + ${quiet} B of events a tick; worst rhythm ${lineman.toFixed(2)} KB/s, a Walker there ${walker.toFixed(2)} KB/s`);
     expect(first.patch + first.events).toBeLessThan(1024);
     expect(quiet).toBe(0);
+    expect(patch).toBeLessThan(8); // the tick's number alone (as `syncState.test.ts`)
     expect(lineman).toBeLessThan(walker);
   });
 });

@@ -4,6 +4,7 @@ import type { MapBox } from "../map/districtMap";
 import type { Building } from "../buildings/buildings";
 import { segmentBoxEntryT } from "./cover";
 import { isZombieAlive, killZombie, zombieTypeOf } from "../zombies/zombiePool";
+import { isFrozenState } from "../zombies/zombieTypes";
 import type { WeaponId } from "./weapons";
 import { recordDamager } from "../economy/economy";
 import type { PlayerState } from "../player/player";
@@ -71,6 +72,7 @@ export const knockbacks = { applied: 0, stopped: 0 };
  */
 export function knockbackShare(world: World, id: number): number {
   if ((world.zombies.holdTicks[id] as number) > 0) return 0; // Story 5.14: a bear trap's jaws pin it (no knockback, no pushback)
+  if (isFrozenState(world.zombies.state[id] as number)) return 0; // Story 15.4: a watched Stalker doesn't move a millimetre
   if (isGrabState(world.zombies.state[id] as number)) return 0; // Story 15.7: nor is a Grabber knocked off the player it holds
   return (world.balance.zombies.types[zombieTypeOf(world.zombies, id)]?.knockbackTakenPct ?? 100) / 100;
 }

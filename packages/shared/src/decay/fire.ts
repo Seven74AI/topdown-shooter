@@ -20,7 +20,7 @@ import { consumableAt, consumableStatsAt, molotovTicksAt } from "../economy/cons
 
 /**
  * Story 4.8: car fires (FR57, FR53, FR61). The burning zones are `world.decay.fires` (written only
- * by the shared `applyDecayStage`); this module is what they do:
+ * by the shared `applyDecayStage` and `putOutFires`); this module is what they do:
  *
  * - `updateFires` (the `decayTimers` system, last in the tick; server and solo only): per body, every
  *   `decay.json › fire.pulseS` spent inside a zone (its own burn clock, review L4) it takes

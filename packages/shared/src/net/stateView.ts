@@ -161,7 +161,7 @@ export interface RunStateView {
   readonly decayVariants: number;
   /**
    * Story 4.8: the burned-out car fires (bit i = the map's i-th `ignite`), written on change only;
-   * the mirror and the Predictor pass it to `applyDecayStage` with the stage.
+   * the mirror and the Predictor bring their World to it (`mirrorDecay`; Story 15.5: also in the middle of a wave).
    */
   readonly decayFiresOut: number;
   /**

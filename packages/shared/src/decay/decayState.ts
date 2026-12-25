@@ -27,7 +27,7 @@ export interface FireRecord {
  * (`map/decayStage.ts › currentDecayStage` reads it); `variants` the candidates `DecayTimeline` chose
  * at run start (bit i = `map.decayVariants[i]`); `fires` the burning fire zones. Changed only by
  * `applyDecayStage` (World creation, a build start, the solo dev cheat; the client mirror and
- * Predictor from the room state).
+ * Predictor from the room state); fires also go out through `putOutFires` in a wave (Story 15.5).
  */
 export interface DecayState {
   stage: number;

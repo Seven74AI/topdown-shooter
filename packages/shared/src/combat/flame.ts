@@ -1,4 +1,4 @@
-import { coldOnWay, inColdAir } from "../zombies/firefighter";
+import { coldOf, coldOnWay, inColdAir } from "../zombies/firefighter";
 import { applyLyingDamage, lyingInArc } from "../zombies/sleeper";
 import { bossBodyOn } from "../boss/bossState";
 import { applyBossDamage, bossInArc } from "../boss/bossDamage";
@@ -126,15 +126,28 @@ export function resetFlameClocks(world: World): void {
   world.players.forEach(coolFlames);
 }
 
+/** Some cold air reaches into the cone from the flamer's centre (every flame's straight way from there lies in it). */
+function coldInCone(world: World, p: Readonly<PlayerState>, dirX: number, dirY: number, reach: number, cosH: number, sinH: number, view: ZombieView | null): boolean {
+  const at = view ?? world.zombies;
+  for (let k = 0; k < at.coldCount; k++) {
+    const id = at.coldIds[k] as number;
+    if (circleOverlapsSector(at.x[id] as number, at.y[id] as number, coldOf(world, id)?.radiusM ?? 0, p.x, p.y, dirX, dirY, reach, cosH, sinH)) return true;
+  }
+  return false;
+}
+
 /** How finely `flameOnBoss` looks across the cone: under 5 cm apart at either weapon's reach. */
 const BOSS_RAYS = 64;
 /**
- * Story 15.5 (designer option B, 2026-12-25): some flame gets to the Behemoth's body before the cold air. It is far
- * bigger than a zombie, so its body counts, not its centre: a flame drawn on it hurts it, none doesn't. `half`: half the angle
- * its flames fly in (rad; a jet's keep to the middle of its cone).
+ * Story 15.5 (main session's choice 18, designer's review pending): some flame gets to the Behemoth's body before the cold air. It is far
+ * bigger than a zombie, so its body counts, not its centre: a flame drawn on it hurts it, none doesn't. A jet's
+ * flames keep to the middle of its cone (`JET_FLAME_SHARE`); a cone no cold air reaches into hurts it as ever.
  */
-function flameOnBoss(world: World, p: Readonly<PlayerState>, ox: number, oy: number, dirX: number, dirY: number, reach: number, half: number, view: ZombieView | null): boolean {
-  if ((view ?? world.zombies).coldCount === 0) return true;
+function flameOnBoss(world: World, p: Readonly<PlayerState>, ox: number, oy: number, dirX: number, dirY: number, stats: FlameStats, view: ZombieView | null): boolean {
+  const reach = stats.rangeM;
+  const cone = (stats.coneDeg / 2) * DEG_TO_RAD;
+  if (!coldInCone(world, p, dirX, dirY, p.radiusM + MUZZLE_OFFSET_M + reach, Math.cos(cone), Math.sin(cone), view)) return true;
+  const half = stats.coneDeg >= TORCH_CONE_DEG ? cone : cone * JET_FLAME_SHARE;
   const b = world.boss;
   const r = world.balance.boss.radiusM;
   for (let i = 0; i <= BOSS_RAYS; i++) {
@@ -262,7 +275,7 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
   // the clock only advances in the cone and never resets on leaving it, so sweeping on and off is no
   // faster than holding); it never catches fire (no ignite).
   const boss = world.boss;
-  if (bossBodyOn(boss) && bossInArc(world, ox, oy, dirX, dirY, reach, cosH, sinH) && shotBlockT(world, ox, oy, boss.x, boss.y) < 0 && flameOnBoss(world, p, ox, oy, dirX, dirY, reach, stats.coneDeg >= TORCH_CONE_DEG ? half : half * JET_FLAME_SHARE, view)) {
+  if (bossBodyOn(boss) && bossInArc(world, ox, oy, dirX, dirY, reach, cosH, sinH) && shotBlockT(world, ox, oy, boss.x, boss.y) < 0 && flameOnBoss(world, p, ox, oy, dirX, dirY, stats, view)) {
     touched++;
     const c = boss.flameClock[s] as number;
     boss.flameClock[s] = (c + 1) % zombiePulse;

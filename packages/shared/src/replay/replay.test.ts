@@ -29,9 +29,13 @@ const balance = loadBalance();
  * Story 15.1: 49 → 68 (waves 4 to 10 changed with the cast: seed 49's bots no longer reroll; 68 has all of the above).
  * Story 15.2: 68 → 84 (the Sleeper joined the cast: seed 68's bots no longer reroll with the 5.13 list; with the old cast they
  * still do, 3 times. 84 has all of the above).
- * Story 15.7: 84 → 97 (the Grabber joined the cast; without it in the pool seed 84 ends on the old tick with the old cast. 97 has all of the above).
+ * Story 15.4: 84 → 97 (the Stalker joined the cast: seed 84's bots no longer reroll; with its old cast the whole run is the same
+ * tick for tick and they do. 97 has all of the above, and a Stalker).
+ * Its review: 97 → 105 (bots shoot a Stalker by its distance, no longer before everyone: seed 97's bots no longer reroll; with the
+ * old rule they do, with the old windup they don't. 105 has all of the above).
+ * Story 15.7: 105 stays (the Grabber joined the cast; checked on the merge with 15.4 to 15.6: it still has all of the above).
  */
-const SEED = 97;
+const SEED = 105;
 const PLAYERS = 2;
 
 function record(): { log: InputLog; run: HeadlessRunLog; digest: number; kills: number } {

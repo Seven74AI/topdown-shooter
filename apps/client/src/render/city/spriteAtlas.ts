@@ -3,6 +3,7 @@ import { drawFirefighter } from "./firefighterArt";
 import { drawGrabber } from "./grabberArt";
 import { drawLineman } from "./linemanArt";
 import { drawLooter } from "./looterArt";
+import { drawStalker } from "./stalkerArt";
 import { drawRiot } from "./riotArt";
 import { drawScreamer } from "./screamerArt";
 import { drawSleeper } from "./sleeperArt";
@@ -34,7 +35,7 @@ export const ATLAS_FX = "atlas_fx";
 /** Collision radius in frame px (characters are drawn in radius units, so the frame fits every balance radius). */
 export const CHAR_R_PX = 34;
 /** Walker/runner/crawler variants (clothes); the survivor has one. */
-export const ZOMBIE_VARIANTS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, ...NEW_ZOMBIE_LOOKS }; // Story 5.7: BR1–BR5; Story 5.8: BL1–BL5; Story 14.3: SC-A, SC-C; Story 14.4: RZ-A, RZ-C; Story 15.2: SL-B, SL-C; Story 15.3: LO-A, LO-B, LO-C
+export const ZOMBIE_VARIANTS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, ...NEW_ZOMBIE_LOOKS }; // Story 5.7: BR1–BR5; Story 5.8: BL1–BL5; Story 14.3: SC-A, SC-C; Story 14.4: RZ-A, RZ-C; Story 15.2: SL-B, SL-C; Story 15.3: LO-A, LO-B, LO-C; Story 15.4: ST-A, ST-B
 
 /** Frame names per zombie type (built once: views never build strings per frame). */
 export const ZOMBIE_FRAMES: Readonly<Record<ZombieTypeId, readonly string[]>> = Object.fromEntries(
@@ -273,6 +274,7 @@ export function drawCharacterFrame(g: CanvasRenderingContext2D, f: PlacedFrame):
   if (z?.type === "riot") return drawRiot(g, CHAR_R_PX, z.variant, "walk");
   if (z?.type === "sleeper") return drawSleeper(g, CHAR_R_PX, z.variant, "walk");
   if (z?.type === "looter") return drawLooter(g, CHAR_R_PX, z.variant, "sneak", 0);
+  if (z?.type === "stalker") return drawStalker(g, CHAR_R_PX, z.variant, "run", 0);
   if (z?.type === "firefighter") return drawFirefighter(g, CHAR_R_PX, z.variant, "walk", 0);
   if (z?.type === "lineman") return drawLineman(g, CHAR_R_PX, z.variant, "walk", 0);
   if (z?.type === "grabber") return drawGrabber(g, CHAR_R_PX, z.variant, "walk", 0);

@@ -516,9 +516,11 @@ export class CityView {
     const rest = staticKey(o.stage, o.version, 0, lookKey(ruinsLookAt(world), collapseStyleAt(world))) * 4 + GLOW_KEY[fx.glow];
     const burn = world.decay.fires.length;
     if (this.fireView.dieS === 0) this.fireView.dieS = coldStatsOf(world.balance)?.dieS ?? 0;
-    if (onlyFiresOut(key, this.shownKey, rest, this.shownRest, burn, this.shownFires) && !this.slicer.active && this.uploadKey < 0) {
+    if (onlyFiresOut(key, this.shownKey, rest, this.shownRest, burn, this.shownFires)) {
       this.fireView.putOut(world.decay.fires);
       this.shownKey = key;
+      this.slicer.rekey(key); // a ground still baking, or baked and not yet uploaded, goes on
+      if (this.uploadKey >= 0) this.uploadKey = key;
       this.shownFires = burn;
       this.groundStale = !this.fireView.atlas || collapseStyleAt(world) === STYLE_FLOOD;
     }

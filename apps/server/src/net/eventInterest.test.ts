@@ -74,6 +74,14 @@ describe("EventInterest (Story 3.6 review M2)", () => {
       expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length], type).toEqual([1, 1]);
       interest.prepare(world, [e(5, 5)], ctx);
       expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length], type).toEqual([1, 0]);
+      // the machine at the edge of a view that doesn't reach the Lineman, and the other way round
+      addBuildingAt(world, { id: 7, type: "auto_turret", ownerId: "p0", gx: 64, gy: 46, rot: 0, hp: 300 }); // centre (32.5, 23.5)
+      const at = (id: number): SimEvent => (type === "machine.off" ? { type, buildingId: id, zombieId: 3, x: 5, y: 5 } : { type, buildingId: id, x: 5, y: 5 });
+      interest.prepare(world, [at(7)], ctx);
+      expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length], type).toEqual([1, 1]);
+      interest.prepare(world, [at(99)], ctx); // sold in the same tick: only the Lineman's place is left
+      expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length], type).toEqual([1, 0]);
+      world.buildings.list.pop();
     }
   });
 

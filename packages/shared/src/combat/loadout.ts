@@ -51,7 +51,7 @@ export function flameWeapons(balance: Balance): readonly WeaponId[] {
   return l;
 }
 /**
- * Story 15.5 (designer option A, 2026-12-25): nobody ends up with flame weapons only, which can't hurt a Firefighter: with both
+ * Story 15.5 (main session's choice 14, designer's review pending): nobody ends up with flame weapons only, which can't hurt a Firefighter: with both
  * slots full (`w0`, `w1`), a second flame weapon goes where the first one is. Null: `weapon` may go into either slot. The one
  * place for the shop, the supply crate, the bots and the shop screen. Two flame weapons (a run saved before) stay as they are.
  */

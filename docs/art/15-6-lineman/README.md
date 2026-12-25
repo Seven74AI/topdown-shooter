@@ -8,7 +8,7 @@ Stills from the real game, phone 844 x 390 (`-844`) and small 568 x 320 (`-568`)
 | 391-walks-a, -b, -c | The three looks walking, no machine near |
 | 392-before, 392-flash | The machines work; he comes within 4 m and the flash runs from each machine to him |
 | 393-off-a, -b, -c | Off: barrels sunk and dull, lamp dark, the quiet blue ring at 4 m |
-| 394-falls-a, -lies-a, -last-light-a, -back-a, -on-a; -lies and -last-light also b and c | He dies: his cable ends go dark one by one, the last at 2 s, when the flash runs back and the machines work again |
+| 394-falls-a, -lies-a, -last-light-a, -back-a, -on-a (both sizes); -lies and -last-light also b and c, those only at 844 | He dies: his cable ends go dark one by one, the last at 2 s, when the flash runs back and the machines work again |
 | 395-strike-a, -b, -c | He hits |
 | 396-blackout-before, -off-a, -b, -c, -back | A blackout: the floodlight's light goes and comes back |
 | 397-amber | His yellow hat (look B) beside an event's amber marker |

@@ -272,6 +272,20 @@ export const stealSchema = z
 export type StealStats = z.infer<typeof stealSchema>;
 
 /**
+ * Story 15.4 (designer 2026-12-24): a Stalker. A standing player within `watchM` who aims at most `watchHalfDeg` past it, with a
+ * clear bullet line, freezes it; it stays so `lingerS` after the last look. Closer than `nearM` it freezes with its hands up.
+ */
+export const stalkSchema = z
+  .object({
+    watchM: z.number().positive().max(40),
+    watchHalfDeg: z.number().positive().max(90),
+    lingerS: z.number().positive().max(5).refine(wholeTicks, "stalk.lingerS must be whole ticks"),
+    nearM: z.number().positive().max(20),
+  })
+  .strict();
+export type StalkStats = z.infer<typeof stalkSchema>;
+
+/**
  * Story 15.5 (designer 2026-12-24): the cold air round a Firefighter. Within `radiusM` of its centre no zombie burns, and a
  * fire that reaches in goes out `dieS` later: molotovs, and car fires for good.
  */
@@ -429,6 +443,8 @@ export const zombieTypeSchema = z
     sleep: sleepSchema.optional(),
     /** Story 15.3: takes the money of the kills near it and runs (Looters); absent = never. */
     steal: stealSchema.optional(),
+    /** Story 15.4: stands frozen while somebody watches it (Stalkers); absent = never. */
+    stalk: stalkSchema.optional(),
     /** Story 15.5: fire goes out round it (Firefighters); absent = it burns like any other. */
     cold: coldSchema.optional(),
     /** Story 15.6: turrets and floodlights near it are off (Linemen); absent = never. */
@@ -654,7 +670,7 @@ export const wavesSchema = z
      * Story 15.1: the run's cast (`waves/cast.ts`): the special zombies' families (Trick, Hunter, Fort breaker: one of each
      * per run), the wave each arrives in, the surprise's (one of those left), the last wave they are in, how many may be
      * alive together, and each type's percent of the wave: `arrivePct` in its first wave, then `pct` (endless waves too), or,
-     * Story 15.2, a fixed number per wave by how many play (`count`, for 1 to 4 players).
+     * Story 15.2, a fixed number per wave by how many play (`count`, for 1 to 4 players), Story 15.4: with another number in its first wave (`arriveCount`).
      */
     cast: z
       .object({
@@ -667,7 +683,7 @@ export const wavesSchema = z
           balanceId,
           z.union([
             z.object({ arrivePct: z.number().gt(0).max(100), pct: z.number().gt(0).max(100) }).strict(),
-            z.object({ count: z.array(z.number().int().min(1).max(16)).length(4) }).strict(),
+            z.object({ count: z.array(z.number().int().min(1).max(16)).length(4), arriveCount: z.number().int().min(1).max(16).optional() }).strict(),
           ]),
         ),
       })
@@ -979,6 +995,8 @@ export const botsSchema = z
     flankWithinM: z.number().min(0).max(20).default(6),
     /** Story 15.5: with a flame weapon in hand, a bot minds a Firefighter this near (m; 0 = never). */
     coldM: z.number().min(0).max(20).default(6),
+    /** … and takes it back in hand once none is within `coldM` plus this (m: so that it doesn't swap to and fro at the edge). */
+    coldBackM: z.number().min(0).max(20).default(2),
     /** Story 15.6: the bot nearest to a Lineman this near (m; 0 = never) and in its gun's range shoots it first. */
     linemanM: z.number().min(0).max(20).default(12),
     /** Story 15.7: a bot walks away from a Grabber that opens its arms within this. */
@@ -987,6 +1005,10 @@ export const botsSchema = z
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */
     flankMarginDeg: z.number().min(0).max(180).default(30),
+    /** Story 15.4: bots that can shoot nobody look away from a frozen Stalker this often (s)… */
+    lookAwayEveryS: z.number().positive().max(600).default(15),
+    /** … for this long (s). */
+    lookAwayS: z.number().min(0).max(60).default(1.5),
     /** Story 14.4: turned round by a wall while circling, a bot keeps that side this long (s). */
     flankKeepS: z.number().min(0).max(20).default(2),
     /** Story 14.4: held up by a shield for this long (s), a bot walks to open ground: this much clear of walls and buildings all round (m), for at most this long (s). */

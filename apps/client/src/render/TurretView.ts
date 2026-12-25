@@ -73,7 +73,7 @@ const TRUST_SHOT_RAD = 0.2;
 /** `Building.aim` before the first shot points right: a turret starts there. */
 const NEVER = -1e9;
 const MAX_WRECKS = 12;
-/** Story 15.6: how bright a turret without power is (main session's to confirm: the page's sketch has a lamp, a plain turret has none). */
+/** Story 15.6: how bright a turret without power is (main session's choice 23: the page's sketch has a lamp, a plain turret has none). */
 const OFF_SHADE = 0.55;
 /** Online: older than this (s), it happened while the tab slept: its result is shown, not the moment. */
 const FRESH_S = 0.5;
@@ -518,7 +518,9 @@ export class TurretView {
     const y = s.y + s.joltY * j - liftM;
     const down = now - s.placedAt - TURRET.place.dropS;
     const level = this.power?.level(s.id) ?? 1;
-    const gun = (down < 1 ? s.gun + tryTurn(down) : s.gun) + POWER.sinkRad * (this.power?.sunk(s.id) ?? 0);
+    const p = this.power;
+    const risen = now - s.shotAt < POWER.riseS && p?.isOff(s.id) === false; // Story 15.6 (review F3): it has fired since it came back
+    const gun = (down < 1 ? s.gun + tryTurn(down) : s.gun) + (p && !risen ? POWER.sinkRad * p.sunk(s.id) : 0);
     this.dim(s, level);
     const kick = kickAt(now - s.shotAt);
     const kx = x - Math.cos(gun) * kick;
