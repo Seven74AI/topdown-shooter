@@ -560,6 +560,7 @@ export class GameScene extends Phaser.Scene {
   private readonly collectVoter = (p: PlayerState, id: string): void => {
     const h = this.voteCollectHost;
     if (!h || this.voteCount >= this.votePlayers.length) return;
+    if (this.watchingTv && id === h.localPlayerId) return; // Story 16.2 review M4: the TV's stand-in has no vote
     const o = this.votePlayers[this.voteCount++] as VotePlayerIn;
     o.slot = h.playerInfo(id).slot;
     o.vote = p.vote;

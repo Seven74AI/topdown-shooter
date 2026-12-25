@@ -13,4 +13,11 @@ describe("GameScene paces its votes through pollVote", () => {
     expect(src).toMatch(/pollVote\(this\.voteSend, [^;]*run\.voteTicksLeft, TICK_RATE_HZ, this\.votePlayers, this\.voteCount\)/);
     expect(src, "no direct VoteSender.poll call").not.toMatch(/voteSend\s*\.\s*poll\s*\(/);
   });
+
+  it("Story 16.2 review M4: the TV's stand-in is skipped before a voter is collected (no chip, no count)", () => {
+    const src = readFileSync(join(__dirname, "..", "..", "apps", "client", "src", "scenes", "GameScene.ts"), "utf8");
+    const collect = src.slice(src.indexOf("collectVoter ="), src.indexOf("this.votePlayers[this.voteCount++]"));
+    expect(collect.length).toBeGreaterThan(50);
+    expect(collect).toMatch(/if \(this\.watchingTv && id === h\.localPlayerId\) return;/);
+  });
 });
