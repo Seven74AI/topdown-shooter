@@ -207,7 +207,7 @@ export class ChainedView implements PairLooks {
 
   lookOf(world: Readonly<World>, id: number, gen: number): number {
     const c = world.chained;
-    if (pairKind(world) !== PAIR_KIND.ROPE) return -1;
+    if (c.a < 0) return -1; // (its partner may still be out of my view: the look is known all the same)
     const body = id === c.a && gen === c.genA ? 0 : id === c.b && gen === c.genB ? 1 : -1;
     return body < 0 ? -1 : lookOfPair(c.a, c.genA) * 2 + body;
   }

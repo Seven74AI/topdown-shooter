@@ -307,6 +307,20 @@ describe("Story 15.8: the line that caught somebody, and the one that tore", () 
     s.frame();
     expect(bent(s)).toBeLessThan(-0.05);
   });
+  it("the one that comes into view first has the pair's look already, and no line; its partner comes: the same body", () => {
+    for (let slots = 0; slots < 4; slots++) {
+      const s = stage({ slots });
+      const z = s.w.zombies;
+      const gen = z.generation[s.a]!;
+      z.generation[s.a] = gen + 1; // this screen doesn't know that body
+      s.frame(2);
+      const look = s.zv.drawnLook(s.b);
+      expect([look & 1, s.v.drawn.lines]).toEqual([1, 0]);
+      z.generation[s.a] = gen;
+      s.frame(2);
+      expect([s.zv.drawnLook(s.b), s.v.drawn.lines]).toEqual([look, 1]);
+    }
+  });
   it("only that very zombie has the pair's look, not the next one in its slot", () => {
     const s = stage();
     const { a, genA, b, genB } = s.w.chained;
