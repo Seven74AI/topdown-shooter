@@ -11,9 +11,10 @@ import { isZombieAlive, zombieTypeOf, type ZombiePool } from "./zombiePool";
  *
  * One clock per machine (`Building.off`, null: it is on): full (`drain.offS`) while a Lineman is in reach, counted down
  * otherwise, and at its end the machine is back. So a machine always stays off that long after the last one in reach died or
- * left, and at the edge of the circle it can't flicker. Only while a wave runs: every way out of one (build phase, vote,
- * extraction, results) switches every machine on (`allMachinesOn`). A save made while one is off keeps its clock
- * (`plainBuilding`), and it runs on after the restore.
+ * left, and at the edge of the circle it can't flicker. He feeds only while a wave runs, but the clocks run on after it: in the
+ * build phase, the next wave, the vote and the extraction alike (designer 2026-12-25, choice 24 B: "They still wait the 2
+ * seconds, same as in the middle of a wave"). Only the results switch everything on at once (`allMachinesOn`: nothing steps
+ * there). A save made while one is off keeps its clock (`plainBuilding`), and it runs on after the restore.
  *
  * It never looks for machines: its way is a Walker's. No randomness; nothing is allocated but the clock of a machine that goes off.
  */
@@ -53,7 +54,7 @@ export function drainerNear(world: Readonly<World>, x: number, y: number): numbe
   return best;
 }
 
-/** Each tick, before the turrets (`buildingSystem.ts`): which machines are off. */
+/** Once a tick: which machines are off. Before the turrets (`buildingSystem.ts`); in the vote and the extraction, where the buildings stand still, from `updateRun`. */
 export function updateLinemen(world: World): void {
   const z = world.zombies;
   const s = world.buildings;
@@ -95,7 +96,7 @@ function switchOn(world: World, b: Building): void {
   world.events.emit({ type: "machine.on", buildingId: b.id, x: lives ? (z.x[o.by] as number) : o.x, y: lives ? (z.y[o.by] as number) : o.y });
 }
 
-/** The wave is over (`runStateMachine.ts`): every machine works. */
+/** The run is over (`runStateMachine.ts › endRun`): every machine works. */
 export function allMachinesOn(world: World): void {
   const s = world.buildings;
   if (!s.someOff) return;

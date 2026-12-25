@@ -266,6 +266,13 @@ One bot, seeds 1 to 40: 5.3 → 5.2 waves. Seeds 9 to 24 (this story only): 5.2,
 - 2026-12-25: built (tasks 1 to 5); windup changed by the designer's choice 15; ready for review.
 - 2026-12-25: review findings fixed (2 medium, 7 low); windup 0.6 s (choice 21).
 
+## Choice 19 B (designer 2026-12-25): the legs step during the blow, proposal
+
+Not in the game yet: the designer sees the drawing first (still 421, `docs/art/epic-15-choices-2/`). The picked pictures of the blow stay; the run's own legs, 2.6 loops a second, lie under them instead of the still ones. The legs are his lowest part, so nothing above them is redrawn.
+
+- **Checked:** both looks, eight moments over 0.60 s, enlarged and at 844 and 568 wide, with the game's own drawing, light and timeline.
+- **Not checked:** in the running game; the pictures' memory and load time (to be measured when it is built).
+
 ## Senior Developer Review (AI)
 
 2026-12-25, fresh agent. No high, 2 medium, 7 low; the watch rule, the freeze, the wire, art, speed, memory and all three re-pins hold. All fixed.

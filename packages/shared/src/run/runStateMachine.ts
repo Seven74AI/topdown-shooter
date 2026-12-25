@@ -7,7 +7,7 @@ import type { PlayerState } from "../player/player";
 import { returnOutPlayers } from "../player/downed";
 import { beginWave, clearWave, updateWaves } from "../waves/waveDirector";
 import { killZombie } from "../zombies/zombiePool";
-import { allMachinesOn } from "../zombies/lineman";
+import { allMachinesOn, updateLinemen } from "../zombies/lineman";
 import { clearGrabs, releaseGrabs } from "../zombies/grabber";
 import { decayFinish, decayMutate, stageForComingWave } from "../decay/decaySystem";
 import { clearAcid } from "../zombies/spit";
@@ -119,7 +119,6 @@ export function startBuild(world: World): void {
   clearMolotovZones(world); // Story 5.12 (D3): molotov fire burns in waves only
   drainBlasts(world); // Story 5.8 review L1: a Bloater killed on the wave's last tick still bursts
   clearBlasts(world); // Story 5.8: no queued blasts, no gas clouds in a build phase
-  allMachinesOn(world); // Story 15.6: what a Lineman switched off works again
   releaseGrabs(world); // Story 15.7: nobody is held in a build phase
   returnOutPlayers(world);
   if (world.bodies.placed) refillBodies(world); // Story 15.2: everybody stands where they will be
@@ -191,7 +190,7 @@ export function endRun(world: World): void {
   clearMolotovZones(world); // Story 5.12
   clearGrabs(world); // Story 15.7
   clearBlasts(world); // Story 5.8: no blast or gas cloud outlives the run (FR-B: Results never bursts)
-  allMachinesOn(world); // Story 15.6 (review F1): every way out of a wave
+  allMachinesOn(world); // Story 15.6 (review F1): nothing steps in the results, so no clock would bring them back
   refreshBlackout(world); // Story 6.3: Results are lit (→ 0)
 }
 
@@ -211,7 +210,6 @@ export function startExtract(world: World): void {
   clearMolotovZones(world);
   drainBlasts(world);
   clearBlasts(world);
-  allMachinesOn(world); // Story 15.6
   beginExtract(world);
 }
 
@@ -251,7 +249,6 @@ export function openEvacVote(world: World): void {
   clearMolotovZones(world);
   drainBlasts(world); // a Bloater killed on the wave's last tick still bursts (as startBuild)
   clearBlasts(world);
-  allMachinesOn(world); // Story 15.6 (review F1): no system runs in the vote, so no clock would bring them back
   world.events.emit({ type: "run.vote_opened", wave: world.waves.number, ticks: run.voteTicksLeft });
 }
 
@@ -392,6 +389,7 @@ export function buildEndsThisTick(world: World): boolean {
  */
 export const updateRun: SystemFn = (world) => {
   const run = world.run;
+  if (run.phase === "extract" || run.phase === "vote") updateLinemen(world); // choice 24 B: no buildings system there, and the machines' 2 s run on
   if (run.phase === "extract") {
     // Story 12.2: the walk, the boarding, the lift-off and the fly-out; then Results (never a wipe: nobody can be hurt).
     if (updateExtract(world)) endRun(world);
