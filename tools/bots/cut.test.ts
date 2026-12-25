@@ -131,14 +131,21 @@ describe("Story 8.1 the 8 s cut (AC 11)", () => {
 
     let wave = -1;
     // The run goes on to the next build phase. E8-A8: that wait (the rest of a wave in real time, 25–35 s) is split at
-    // three milestones of the same wait (half, three quarters and nine tenths of the wave down), so no step takes 30 s;
-    // step 5 below is the old end of it.
+    // milestones of the same wait, so no step takes 30 s; step 5 below is the old end of it. The last tenth is split
+    // too: Sleepers in the cast (Story 15.2) get up only for the last five and walk to the bots (step 5 took 35 s in CI).
     it.each([["half", 1 / 2], ["three quarters", 1 / 4], ["nine tenths", 1 / 10]] as const)("step 4: the run goes on: %s of the wave down", async (_, left) => {
       if (wave < 0) {
         expect(backAfterMs, "step 2 ran").toBeLessThanOrEqual(10_000);
         wave = world.waves.number;
       }
       const ok = await until(() => world.waves.remaining <= world.waves.size * left || room.state.phase !== "wave", 150_000, 250);
+      expect(ok, `wave ${world.waves.number}: ${world.waves.remaining} of ${world.waves.size} left, phase ${room.state.phase}`).toBe(true);
+      expect(world.waves.number).toBe(wave);
+    }, 180_000);
+
+    it.each([5, 2])("step 4: the run goes on: at most %i left", async (left) => {
+      expect(wave, "the steps before ran").toBeGreaterThanOrEqual(3);
+      const ok = await until(() => world.waves.remaining <= left || room.state.phase !== "wave", 150_000, 250);
       expect(ok, `wave ${world.waves.number}: ${world.waves.remaining} of ${world.waves.size} left, phase ${room.state.phase}`).toBe(true);
       expect(world.waves.number).toBe(wave);
     }, 180_000);

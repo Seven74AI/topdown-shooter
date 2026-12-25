@@ -64,8 +64,8 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 ### Notes
 
-- **Rules:** `zombies/grabber.ts` decides whom it warns, snatches and lets go; `player/grab.ts` holds the player's side and runs in `movePlayers` on the server and in the phone's prediction alike. Numbers in `zombies.json › grabber.grab`. States 12 snatching, 13 holding, 14 helpless.
-- **Wire:** one text per player (`grab`), sent when something changes; the horde record is as wide as before. Protocol 13 → 14 (row in `protocol-log.md`). No new net event. The save version stays: a run is saved in a build phase or the vote, and a hold is never saved.
+- **Rules:** `zombies/grabber.ts` decides whom it warns, snatches and lets go; `player/grab.ts` holds the player's side and runs in `movePlayers` on the server and in the phone's prediction alike. Numbers in `zombies.json › grabber.grab`. States 14 snatching, 15 holding, 16 helpless (after the merge; before it 12 to 14).
+- **Wire:** one text per player (`grab`), sent when something changes; the horde record is as wide as before. Protocol 14 → 15 (row in `protocol-log.md`). No new net event. The save version stays: a run is saved in a build phase or the vote, and a hold is never saved.
 - **View:** `render/GrabberView.ts` draws the arm over the player, the warning ring, the clock and the loop. Body and arm stand at the player's drawn place. The ring uses the rule's own test (`grabTarget`).
 - **Held teammate off the screen:** variant A, the arms sign with "held 4 s" (main session's choice 25; the designer's review is pending).
 
@@ -87,14 +87,25 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 ### Tests changed, and why
 
-- `balance`, `cast`, `migrations`, `waveDirector`, `runSave.coverage`, `screamer`, `slow`, the look and sound lists: one more type, field or cue. `cast` "wave 5" now draws the Grabber, the only Hunter.
+- `balance`, `cast`, `migrations`, `waveDirector`, `runSave.coverage`, `screamer`, `slow`, the look and sound lists: one more type, field or cue. `cast` "wave 5" draws the Stalker or the Grabber, half each.
 - `waveDirector` "wave 5 at 4 players": its own thinning stopped with 4 capped zombies in the queue; two Grabbers wait there too, so 6. The wave itself was not stuck.
-- `carCorner` digest and one more shut-in Looter in `downtown.fuzz` (seed 4105): a thirteenth type changes what the fuzz draws.
-- `downtown.fuzz` now draws at most one Looter a layout, as many as the game lets live. In seed 4105 it drew two; they share the run's one way-finding record (`pathing.wayOut`), and with one shut in the other waited for ever. The same happens with every Grabber made a Walker.
-- `replay.test` seed 84 → 97 and the radio's seed 16 → 14 in `objectiveRunSim`: the Grabber joined the cast, so these seeds play other runs. Without it in the pool both old seeds play the base's run (same end tick, same crate, same cast).
-- `hordeRecordWidth`: in states 12 to 14 the last bit means "one of the wave's last", as for a scream.
+- `carCorner` digest: 1396523729 → 481590980, only the balance version and one more place in the four wave counts (with master's version string and 13 places the old one comes back).
+- `downtown.fuzz`: no shut-in Looter with fourteen types (one, in seed 4105, with thirteen). Master's rule of one Looter a layout replaces mine.
+- `replay.test` keeps master's seed 105. The radio's seed 16 → 14 in `objectiveRunSim`: with the Grabber in the pool seed 16 leaves the crate, without it the bots take it. Of the 12 radio runs in seeds 1 to 45, 5 leave the crate with the Grabber and 3 without.
+- `hordeRecordWidth`: in states 14 to 16 the last bit means "one of the wave's last", as for a scream.
 - **Every way out of a wave** frees a held player, each with a test: build phase, vote, results, extraction, a dropped seat and its return, a save made at the vote and restored, Restart in the middle of a hold.
 - 58 guards were taken out one at a time (rules, server, mirror, `NetSimHost`, view); each time a test failed. 22 of them had no such test at first.
+
+### The merge with 15.4 to 15.6
+
+- **New numbers:** type 13, states 14 to 16, protocol 15, poses 10 to 12 (12 to 14, 14 and 8 to 10 were taken by the other three stories).
+- **Two Hunters now:** wave 5 brings the Stalker or the Grabber, half each; the other one can still be the surprise.
+- **Order of targets** (Smart turret and bots): the one that holds a friend first, then a warning Screamer, a Lineman, the rest.
+- **A held player and a Stalker:** the look counts where the arms let them turn. Up to 95° from straight away (60° of aim and 35° of look) it freezes; behind them it comes.
+- `grabberMeets.test.ts` (new): the Stalker, a Lineman beside a turret that would free the player, a Firefighter's cold air, a held bot with a flame weapon; Walkers as controls.
+- The arms' sounds are in the list that stops with the scene and with a hidden page.
+- Checked on the merged tree: gate:fast (7,275 tests), the slow suite (1,088), and seven rows of the prediction table below, with the same results.
+- The other measurements below (traffic, memory, FPS, bots) are from before the merge; a run with both Hunters was not measured.
 
 ### Measured
 
@@ -252,6 +263,7 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `packages/shared/src/zombies/downtown.fuzz.test.ts`
 - `packages/shared/src/zombies/grabber.test.ts` (new)
 - `packages/shared/src/zombies/grabber.ts` (new)
+- `packages/shared/src/zombies/grabberMeets.test.ts` (new)
 - `packages/shared/src/zombies/grabberRunSim.test.ts` (new)
 - `packages/shared/src/zombies/screamer.test.ts`
 - `packages/shared/src/zombies/screamer.ts`
@@ -272,3 +284,4 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 ## Change Log
 
 - 2026-12-25: built (rules, prediction, wire, bots, art, view, sounds, tests, stills); ready for review.
+- 2026-12-25: merged with master (15.4 to 15.6): numbers, digest, seeds and lists as above; crossing tests.

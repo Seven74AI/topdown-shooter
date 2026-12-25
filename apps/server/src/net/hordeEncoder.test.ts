@@ -17,6 +17,7 @@ import {
   loadBalance,
   HORDE_KIND_KEY,
   SCREAM_RUSH_BIT,
+  FROZEN_RUSH_BIT,
   isScreamClockTypeState,
   boostedOfTypeState,
   quantizeHeading,
@@ -374,6 +375,47 @@ describe("Story 14.4 review L6: a shield's direction is exact on the phone", () 
     }
     expect(turning).toBeGreaterThan(200);
     expect(bytes / 400).toBeLessThan(16); // header included: one heading byte a tick more at most
+  });
+});
+
+describe("Story 15.4: a Stalker on every phone", () => {
+  it("is sent from anywhere, running or frozen, with its last heading; a Walker there isn't", () => {
+    const { world, enc, client } = setup(2, 16);
+    world.debug.godMode = true;
+    addPlayer(world, "p1", 44, 28);
+    const id = spawnZombie(world, "stalker", 40, 28);
+    const walker = spawnZombie(world, "walker", 40, 25);
+    const seen = new Set<number>();
+    let heading = -1;
+    const p1 = world.players.get("p1")!;
+    for (let t = 0; t < 40; t++) {
+      [p1.facingX, p1.facingY] = t < 6 ? [1, 0] : [-1, 0];
+      step(world, TICK_DT_S);
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), 2, 16);
+      const recs = client.decoded.at(-1)!.recs;
+      const rec = recs.find((r) => (r.netId & 0xff) === id)!;
+      expect([t, slots(recs).includes(id), slots(recs).includes(walker)]).toEqual([t, true, false]);
+      const state = stateOfTypeState(rec.typeState);
+      seen.add(state);
+      if (state === ZOMBIE_STATE.FROZEN || state === ZOMBIE_STATE.FROZEN_NEAR) expect(rec.heading).toBe(heading);
+      heading = rec.heading;
+      expect(rec.typeState & FROZEN_RUSH_BIT).toBe(0);
+    }
+    expect(seen.has(ZOMBIE_STATE.CHASE) && (seen.has(ZOMBIE_STATE.FROZEN) || seen.has(ZOMBIE_STATE.FROZEN_NEAR))).toBe(true);
+  });
+
+  it("frozen as one of the last ones it carries the mark's bit, else not", () => {
+    for (const rushing of [true, false]) {
+      const { world, enc, client } = setup(24, 16);
+      const id = spawnZombie(world, "stalker", 30, 16, true);
+      world.zombies.state[id] = ZOMBIE_STATE.FROZEN;
+      world.waves.rushing = rushing;
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), 24, 16);
+      const rec = client.decoded[0]!.recs[0]!;
+      expect([stateOfTypeState(rec.typeState), (rec.typeState & FROZEN_RUSH_BIT) !== 0]).toEqual([ZOMBIE_STATE.FROZEN, rushing]);
+    }
   });
 });
 

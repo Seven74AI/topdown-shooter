@@ -47,7 +47,7 @@ export class FakeObject {
     this.frame = f;
     return this;
   }
-  setTexture(t: string, f?: string): this {
+  setTexture(t = "", f?: string): this {
     this.texture = (t as string | undefined) ?? ""; // (a view reads `texture.key` of a fake, which has none)
     if (f !== undefined) this.frame = f;
     return this;

@@ -7,7 +7,7 @@
  * the fade is `FADE_S` around the change, or the arms, the megaphone and the shield show twice; the walk keeps the game's own fade.
  */
 import { clamp01, easeOut, newSample, ramp, xfade, type AnimSample } from "./animSample";
-import { FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, type FirefighterKey, type GrabberKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey } from "./city/newZombieFrames";
+import { FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS, type FirefighterKey, type GrabberKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey, type StalkerKey } from "./city/newZombieFrames";
 import type { RiotKey } from "./city/riotArt";
 import type { ScreamKey } from "./city/screamerArt";
 
@@ -37,6 +37,13 @@ const LO = {
   steal: (["steal1", "steal2", "steal3", "steal4", "steal5"] as const).map(lo),
   flee: Array.from({ length: 10 }, (_, i) => lo(`flee${i}`)),
   death: (["death1", "death2", "death3", "death4"] as const).map(lo),
+} as const;
+const st = (k: StalkerKey): number => STALKER_PICS.findIndex((p) => p.key === k);
+const ST = {
+  still: st("still"),
+  /** The strike's six frames; the first is the hands-up picture. */
+  strike: (["near", "strike1", "strike2", "strike3", "strike4", "strike5"] as const).map(st),
+  death: (["death1", "death2", "death3", "death4", "death5"] as const).map(st),
 } as const;
 /** Story 15.3: a Looter's fall with nothing in its bag: the same pictures without the money. */
 const DROP = lo("drop1") - lo("death1");
@@ -120,6 +127,17 @@ export const PLAN = Object.freeze({
     /** It trips over the bag and goes on this far (m), in this time (s). */
     tripM: 0.35,
     tripS: 0.4,
+  }),
+  /** Story 15.4: the picked page's (`docs/art/new-zombies/src/z/stalker.ts`). Its arms open over the balance's `windupS`. */
+  stalker: Object.freeze({
+    /** 2.6 loops a second at 5 m/s. */
+    loopS: 1 / 2.6,
+    /** After the blow: the hands stay closed on you, let go, and it runs on (s). */
+    strike: Object.freeze({ holdS: 0.12, letGoS: 0.24, outS: 0.3 }),
+    deathS: 0.8,
+    /** How far ahead of its middle the eyes are in the dark (m): upright, and bent forward. */
+    eyesStillM: 0.15,
+    eyesM: 0.28,
   }),
   /** Story 15.5: the picked page's (`docs/art/new-zombies/src/z/firefighter.ts › actions`). */
   firefighter: Object.freeze({
@@ -342,6 +360,31 @@ export function fleeAt(t: number, loop: number, s: PoseSample): void {
   xfade(s, from, k === 3 ? (LO.flee[i] as number) : (LO.steal[k + 2] as number), t / d - k);
 }
 
+/* ------------------------------------------------------------------ Stalker */
+
+/** Watched: one picture, in one frame, and nothing in it moves; `near`: its hands are up. */
+export function frozenAt(near: boolean, s: PoseSample): void {
+  clear(s);
+  only(s, near ? (ST.strike[0] as number) : ST.still);
+}
+/** `t` s into its windup of `windupS`: its arms open wide and close as it runs on; the last picture is the hit, as the windup ends. */
+export function reachAt(t: number, windupS: number, s: PoseSample): void {
+  clear(s);
+  const n = 4;
+  const d = windupS / n;
+  const c = Math.min(n, Math.max(1, Math.round(t / d + 0.5))); // the change this moment is nearest to
+  step(s, ST.strike[c - 1] as number, ST.strike[c] as number, t, (c - 0.5) * d);
+}
+/** `t` s after its blow; false once it runs again. */
+export function strikeEndAt(t: number, s: PoseSample): boolean {
+  const T = PLAN.stalker.strike;
+  if (t < 0 || t >= T.outS) return false;
+  clear(s);
+  if (t < (T.holdS + T.letGoS) / 2) step(s, ST.strike[4] as number, ST.strike[5] as number, t, T.holdS);
+  else step(s, ST.strike[5] as number, WALK, t, T.letGoS);
+  return true;
+}
+
 /* ------------------------------------------------------------------ Firefighter */
 
 /** Fire near him: the same step with the tank blowing, `loop` (0 to 1) of the way through it; `on` (0 to 1): how far the coat has swollen. */
@@ -363,12 +406,17 @@ function secondWalk(pics: readonly number[], loop: number, on: number, s: PoseSa
 export const backhandAt = (t: number, s: PoseSample): boolean => armBlow(FF.strike, PLAN.firefighter.strike, t, s);
 /** Story 15.6: both gloves close on you, the spark between them. */
 export const grabAt = (t: number, s: PoseSample): boolean => armBlow(LM.strike, PLAN.lineman.strike, t, s);
+/** Pulled back, wide, across, home: the four pictures of an arm that hits. */
 function armBlow(pics: readonly number[], T: { readonly upS: number; readonly hitS: number; readonly holdS: number; readonly outS: number }, t: number, s: PoseSample): boolean {
   if (t < 0 || t >= T.outS) return false;
   clear(s);
-  const [wind, , across, hit] = pics as unknown as readonly [number, number, number, number];
+  const [wind, wide, across, hit] = pics as unknown as readonly [number, number, number, number];
   if (t < T.upS) xfade(s, WALK, wind, t / T.upS);
-  else if (t < T.hitS) xfade(s, wind, across, (t - T.upS) / (T.hitS - T.upS));
+  else if (t < T.hitS) {
+    const k = (2 * (t - T.upS)) / (T.hitS - T.upS);
+    if (k < 1) xfade(s, wind, wide, k);
+    else xfade(s, wide, across, k - 1);
+  }
   else if (t < T.holdS) step(s, across, hit, t, T.hitS + FADE_S);
   else step(s, hit, WALK, t, (T.holdS + T.outS) / 2);
   return true;
@@ -443,6 +491,13 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     s.fwd = PLAN.looter.tripM * ramp(t, 0, PLAN.looter.tripS);
     return;
   }
+  if (type === "stalker") {
+    // straight down, like dropped washing; the hair spreads on the street
+    const d = PLAN.stalker.deathS / ST.death.length;
+    const k = Math.min(ST.death.length - 1, Math.floor(t / d));
+    step(s, k === 0 ? WALK : (ST.death[k - 1] as number), ST.death[k] as number, t, (k + 0.5) * d);
+    return;
+  }
   if (type === "firefighter") {
     // on his face at the page's pace; the tank blows out its last beside him
     const d = PLAN.firefighter.breathS / FF.death.length;
@@ -457,7 +512,7 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     const next = Math.min(k, LM.death.length - 1);
     if (k === 0) step(s, WALK, LM.death[0] as number, t, d / 2);
     else if (t < PLAN.lineman.deathS) step(s, LM.death[k - 1] as number, LM.death[next] as number, t, (k + 0.5) * d);
-    else xfade(s, LM.death[k - 1] as number, LM.death[k - 1] as number, 1);
+    else only(s, LM.death[Math.max(k, Math.floor(PLAN.lineman.deathS / d + 0.5)) - 1] as number); // never back to one before the fall's last
     return;
   }
   if (type === "grabber") {

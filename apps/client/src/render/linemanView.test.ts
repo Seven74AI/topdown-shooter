@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BUILD_GRID_M, DOWNTOWN_MAP, TICK_DT_S, addBuildingAt, addPlayer, buildingCentreX, buildingCentreY, createWorld, killZombie, lightsOf, loadBalance, setForcedBlackout, spawnZombie, startBuild, step, type Building, type SimEvent, type World } from "@topdown/shared";
+import { BUILD_GRID_M, DOWNTOWN_MAP, TICK_DT_S, addBuildingAt, addPlayer, buildingCentreX, buildingCentreY, createWorld, killZombie, lightsOf, loadBalance, setForcedBlackout, spawnZombie, startBuild, step, updateLightState, type Building, type SimEvent, type World } from "@topdown/shared";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
@@ -26,8 +26,8 @@ import { LINEMAN_PICS } from "./city/newZombieFrames";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
-import { PLAN } from "./newZombiePlan";
-import { POWER, PowerLook, dying, waking } from "./powerLook";
+import { PLAN, feedAt, grabAt, newPoseSample } from "./newZombiePlan";
+import { PowerLook, dying, waking } from "./powerLook";
 import { deathAt, deathEndS, newSample, settledS } from "./zombieAnimPlan";
 
 const balance = loadBalance();
@@ -95,10 +95,9 @@ function stage(type: "lineman" | "walker" = "lineman") {
 }
 
 describe("Story 15.6: the stutter", () => {
-  it("is the page's: 0.35 s to dark, 0.28 s back; the barrel sinks and rises", () => {
+  it("is the page's: dark after 0.28 s, back after 0.28 s", () => {
     expect([0, 0.08, 0.15, 0.22, 0.29, 5].map(dying)).toEqual([0.25, 0.8, 0.1, 0.55, 0, 0]);
     expect([0, 0.08, 0.15, 0.22, 0.29, 5].map(waking)).toEqual([0.5, 0.1, 0.75, 0.3, 1, 1]);
-    expect(POWER.dyingS).toBeCloseTo(0.35, 6);
   });
   it("a machine first seen off is dark at once; a frame of an app switch skips no stutter; one that is gone is forgotten", () => {
     const s = stage("walker");
@@ -221,6 +220,22 @@ describe("Story 15.6: the flash", () => {
     expect(g.line.at(-1)![0]).toBeCloseTo(buildingCentreX(b) + 3, 4);
     expect(slot()?.ring).toBe(0);
   });
+  it("review F5: one sound a second for each Lineman, at the machine of his that is nearest to him, whatever the order", () => {
+    for (const turned of [false, true]) {
+      sounds.length = 0;
+      const s = stage();
+      const at = (id: number, x: number): Building => addBuildingAt(s.w, { id, type: "auto_turret", ownerId: "p0", gx: x / BUILD_GRID_M, gy: 20 / BUILD_GRID_M, rot: 0, hp: 100 })!;
+      const mine = (turned ? [23, 21] : [21, 23]).map((x, i) => at(100 + i, x));
+      const his = (turned ? [57, 59] : [59, 57]).map((x, i) => at(110 + i, x));
+      s.move(s.id, 20, 20.5);
+      const other = spawnZombie(s.w, "lineman", 60, 20.5, true);
+      s.w.zombies.hp[other] = 1e6;
+      s.move(other, 60.8, 20.5);
+      s.frame();
+      expect([...mine, ...his].map((b) => b.off?.by)).toEqual([s.id, s.id, other, other]);
+      expect(sounds.filter((c) => c[0] === "machine_off").map((c) => [c[1], c[2]])).toEqual([[21.5, 20.5], [59.5, 20.5]]);
+    }
+  });
   it("two groups a moment apart: one sound; a second later: another", () => {
     const s = stage();
     const b = s.put("auto_turret", 30);
@@ -232,6 +247,27 @@ describe("Story 15.6: the flash", () => {
       s.frame();
       expect(s.heard("machine_off"), `${wait}`).toBe(heard);
     }
+  });
+  it("a machine that goes off within the second is not heard late, when the second is over", () => {
+    const s = stage();
+    const b = s.put("auto_turret", 30);
+    const off = (): void => s.v.handle({ type: "machine.off", buildingId: b.id, zombieId: s.id, x: 1, y: 1 }, s.w);
+    off();
+    s.frame(5);
+    off();
+    s.frame(40);
+    expect(s.heard("machine_off")).toBe(1);
+  });
+  it("a new Lineman in a slot used before is heard in his own right, also within the second", () => {
+    const s = stage();
+    const b = s.put("auto_turret", 30);
+    const off = (): void => s.v.handle({ type: "machine.off", buildingId: b.id, zombieId: s.id, x: 1, y: 1 }, s.w);
+    off();
+    s.frame(5);
+    s.w.zombies.generation[s.id]!++;
+    off();
+    s.frame();
+    expect(s.heard("machine_off")).toBe(2);
   });
   it("his hit: a spark in front of him; a Walker's none", () => {
     const s = stage();
@@ -281,7 +317,79 @@ describe("Story 15.6: his hum", () => {
   });
 });
 
+describe("Story 15.6: his hum, slot by slot", () => {
+  it("it stops as he dies feeding, though his ring still fades", () => {
+    const s = stage();
+    s.put("floodlight", 2);
+    s.frame(8);
+    expect(loops.filter((l) => l.on)).toHaveLength(1);
+    killZombie(s.w, s.id, "p0", "pistol");
+    s.frame();
+    expect(s.rings()).toHaveLength(1);
+    expect(loops.filter((l) => l.on)).toHaveLength(0);
+  });
+  it("one who takes the place of a dead one has his own hum, the old one is stopped", () => {
+    const s = stage();
+    const ids = [s.id, ...[1, 2, 3].map((i) => spawnZombie(s.w, "lineman", 20 + i, 24, true))];
+    s.frame();
+    expect(loops.filter((l) => l.on)).toHaveLength(4);
+    for (const id of ids) killZombie(s.w, id, "p0", "pistol");
+    for (let i = 0; i < 4; i++) spawnZombie(s.w, "lineman", 30 + i, 24, true);
+    s.frame();
+    expect(loops.map((l) => l.on)).toEqual([false, false, false, false, true, true, true, true]);
+  });
+});
+
 describe("Story 15.6: the floodlight's pool", () => {
+  it("review F4: a lamp that comes back beside a lit one doesn't make the shared pool flicker, whichever of them is drawn", () => {
+    for (const viewX of [-5, 10]) { // the middle nearer to the one, then to the other
+      const s = stage("walker");
+      const a = s.put("floodlight", 30);
+      addBuildingAt(s.w, { id: 50, type: "floodlight", ownerId: "p0", gx: 22 / BUILD_GRID_M, gy: 20 / BUILD_GRID_M, rot: 0, hp: 100 });
+      s.frame();
+      const draw = (): number[] => {
+        s.v.tick(s.w, 1, 0.02);
+        s.flood.update(s.w, viewX, 10, 40, 20);
+        return s.pools().map((p) => p.alpha);
+      };
+      const full = draw();
+      expect(full).toHaveLength(1);
+      const set = (off: boolean): void => {
+        a.off = off ? { ticks: 40, by: -1, gen: 0, x: 0, y: 0 } : null;
+        s.w.buildings.someOff = off;
+        s.w.buildings.powerVersion++;
+        updateLightState(s.w);
+      };
+      set(true);
+      for (let i = 0; i < 30; i++) expect(draw()).toEqual(full);
+      set(false);
+      for (let i = 0; i < 30; i++) expect(draw(), `view ${viewX}, frame ${i}`).toEqual(full);
+    }
+  });
+  it("a lamp farther off than a shared pool stutters by itself beside a lit one", () => {
+    const s = stage("walker");
+    const a = s.put("floodlight", 30);
+    addBuildingAt(s.w, { id: 50, type: "floodlight", ownerId: "p0", gx: 30 / BUILD_GRID_M, gy: 20 / BUILD_GRID_M, rot: 0, hp: 100 });
+    s.frame();
+    a.off = { ticks: 3, by: -1, gen: 0, x: 0, y: 0 };
+    s.w.buildings.someOff = true;
+    while (a.off) s.frame(); // the last of them: it is back, and starts its stutter
+    const p = s.pools().map((o) => o.alpha).sort((x, y) => x - y);
+    expect([p.length, (p[0] as number) < (p[1] as number)]).toEqual([2, true]);
+  });
+  it("more lamps die at once than there are pools: as many as there are, no more", () => {
+    const s = stage("walker");
+    const max = balance.controls.fx.maxFloodLights;
+    const lamps = Array.from({ length: max + 3 }, (_, i) => addBuildingAt(s.w, { id: 60 + i, type: "floodlight", ownerId: "p0", gx: (6 + i * 5) / BUILD_GRID_M, gy: 20 / BUILD_GRID_M, rot: 0, hp: 100 })!);
+    s.v.tick(s.w, 1, 0.02);
+    for (const b of lamps) b.off = { ticks: 40, by: -1, gen: 0, x: 0, y: 0 };
+    s.w.buildings.powerVersion++;
+    updateLightState(s.w);
+    s.v.tick(s.w, 1, 0.02);
+    s.flood.update(s.w, 0, 0, 200, 200);
+    expect(s.pools()).toHaveLength(max);
+  });
+
   it("stutters as the lamp dies, though the rules' list has lost it at once; and as it comes back; a Walker changes nothing", () => {
     const s = stage();
     s.put("floodlight", 30);
@@ -348,6 +456,32 @@ describe("Story 15.6: the floodlight's pool", () => {
       expect(s.pools().map((p) => p.alpha)).toEqual(on ? [full] : []);
     }
     expect(s.pools()).toHaveLength(1);
+  });
+});
+
+describe("Story 15.6: his pictures", () => {
+  it("review F2: the fall never goes back to an earlier picture", () => {
+    const s = newSample();
+    let last = -1;
+    for (let t = 0; t < OFF + 0.2; t += 0.002) {
+      expect(deathAt("lineman", t, s)).toBe(true);
+      const most = Math.max(s.a, s.w > 0 ? s.b : -1);
+      expect(s.a, `${t.toFixed(3)} s`).toBeLessThanOrEqual(most);
+      expect(most, `${t.toFixed(3)} s`).toBeGreaterThanOrEqual(last);
+      last = most;
+    }
+    expect(last).toBe(LINEMAN_PICS.length - 1);
+  });
+  it("every picture that is baked is shown: feeding, his hit, his fall", () => {
+    const seen = new Set<number>();
+    const p = newPoseSample();
+    for (let t = 0; t < 1; t += 0.004) {
+      feedAt(t, 1, p);
+      seen.add(p.a);
+      if (grabAt(t, p)) for (const i of p.w > 0 ? [p.a, p.b] : [p.a]) seen.add(i);
+    }
+    for (let t = 0; t < OFF + 0.2; t += 0.01) if (deathAt("lineman", t, p)) seen.add(p.a);
+    expect(LINEMAN_PICS.filter((_, i) => !seen.has(i)).map((o) => o.key)).toEqual([]);
   });
 });
 

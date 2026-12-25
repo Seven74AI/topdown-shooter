@@ -776,10 +776,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     });
   }
 
-  /** Story 15.5: who joins or comes back in a wave gets every molotov fire that burns now (they missed its events, or a Firefighter's that cut it short). */
+  /** Story 15.5: who joins or comes back gets every molotov fire that burns now: they missed its events, a Firefighter's that cut it short, or the build start that put all out (then: none). */
   private sendMolotovs(client: RunClient): void {
     const world = this.controller?.world;
-    if (!world || !this.eventCtx || world.run.phase !== "wave") return;
+    if (!world || !this.eventCtx) return;
     const e = encodeNetEvent({ type: "molotov.burning", zones: liveMolotovs(world) }, this.eventCtx);
     if (e) client.send(S2C.SIM_EVENTS_FLUSHED, { tick: world.tick, events: [e] } satisfies SimEventsFlushed);
   }

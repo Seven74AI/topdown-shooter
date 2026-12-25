@@ -11,8 +11,9 @@ import { isZombieAlive, zombieTypeOf, type ZombiePool } from "./zombiePool";
  *
  * One clock per machine (`Building.off`, null: it is on): full (`drain.offS`) while a Lineman is in reach, counted down
  * otherwise, and at its end the machine is back. So a machine always stays off that long after the last one in reach died or
- * left, and at the edge of the circle it can't flicker. Only while a wave runs; a new build phase has every machine on
- * (`allMachinesOn`, `startBuild`), so nothing of it is ever saved.
+ * left, and at the edge of the circle it can't flicker. Only while a wave runs: every way out of one (build phase, vote,
+ * extraction, results) switches every machine on (`allMachinesOn`). A save made while one is off keeps its clock
+ * (`plainBuilding`), and it runs on after the restore.
  *
  * It never looks for machines: its way is a Walker's. No randomness; nothing is allocated but the clock of a machine that goes off.
  */
@@ -94,7 +95,7 @@ function switchOn(world: World, b: Building): void {
   world.events.emit({ type: "machine.on", buildingId: b.id, x: lives ? (z.x[o.by] as number) : o.x, y: lives ? (z.y[o.by] as number) : o.y });
 }
 
-/** A new build phase: every machine works. */
+/** The wave is over (`runStateMachine.ts`): every machine works. */
 export function allMachinesOn(world: World): void {
   const s = world.buildings;
   if (!s.someOff) return;

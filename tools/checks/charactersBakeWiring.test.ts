@@ -9,7 +9,7 @@ describe("Story 9.13: the character bake is wired", () => {
   it("ZombieView makes the sheets and pumps the bake from update() (like BuildingView → pumpBuildingsAtlas), not GameScene", () => {
     const src = read("render", "ZombieView.ts");
     expect(src).toContain("() => ensureCharacterSheets(scene));") // Story 13.10a: inside guardTextures;
-    const upd = src.slice(src.indexOf("  update(world: Readonly<World>, alpha: number): void {"));
+    const upd = src.slice(src.indexOf("  update(world: Readonly<World>, alpha: number, paused = false): void {"));
     expect(upd.slice(0, 400)).toContain("pumpCharacters(undefined, undefined, gameFrame(this.scene));");
     expect(read("scenes", "GameScene.ts")).not.toMatch(/pumpCharacters|ensureCharacterSheets/);
   });

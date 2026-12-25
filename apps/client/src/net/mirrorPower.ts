@@ -55,10 +55,10 @@ export class PowerMirror {
 
   private show(id: number, s: Seen, off: boolean): void {
     if (s.shown === off) return;
-    s.shown = off;
     const world = this.world as World;
     const b = buildingById(world, id);
-    if (!b) return;
+    if (!b) return; // not in the World yet: shown when it is
+    s.shown = off;
     b.off = off ? OFF : null;
     world.buildings.powerVersion++;
   }

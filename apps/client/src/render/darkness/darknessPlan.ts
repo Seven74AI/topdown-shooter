@@ -1,4 +1,4 @@
-import { flashlightOf, inColdAir, isBlackout, lightRadiusOf, lightsOf, type FlashlightCone, type PlayerState, type World } from "@topdown/shared";
+import { flashlightOf, isBlackout, lightRadiusOf, lightsOf, type FlashlightCone, type PlayerState, type World } from "@topdown/shared";
 
 /**
  * Story 6.3 (AC 5; DD3): the light stamps the darkness layer erases this frame, as a preallocated
@@ -262,6 +262,8 @@ export interface DarknessInputs {
   molotovs: readonly DrawnZone[];
   /** Story 15.5 (`FireView`): the car fires that are going out dim with their flames. */
   carFires?: { levelAt(x: number, y: number): number; forEachFading(fn: (x: number, y: number, level: number) => void): void } | null;
+  /** Story 15.5: the Firefighters' cold air on my screen: a jet, and its light, end there. */
+  cold?: { reach(ox: number, oy: number, dx: number, dy: number, len: number): number } | null;
   flashes: FlashLights;
   nowS: number;
   /** Story 14.5: a view's own lamps (the side objective). */
@@ -288,9 +290,11 @@ const addPlayer = (p: PlayerState, id: string): void => {
   if (world.extract.boarded.has(id)) return; // Story 12.3: aboard, the body is gone (no glow or cone from the pad)
   plan.addSurvivor(x, y, fx, fy, p.status, flashlightOf(world.balance, p.gear), b.glowM, id === inp.localId);
   // D4: a flame jet lights `flameLightM` round the middle of the jet while it fires.
-  if (p.status === "alive" && inp.flamingOf(id) !== "" && !inColdAir(world, x, y)) { // (Story 15.5: a jet in the cold air is smoke)
+  if (p.status === "alive" && inp.flamingOf(id) !== "") {
     const len = Math.hypot(fx, fy);
-    if (len > 0) plan.addDisc(x + (fx / len) * b.flameLightM * 0.5, y + (fy / len) * b.flameLightM * 0.5, b.flameLightM, FLASH_STRENGTH, TINT_FIRE);
+    // Story 15.5: cut with the jet (the disc, `lit` round `lit / 2` ahead, ends where the cold air begins)
+    const lit = len <= 0 ? 0 : inp.cold ? inp.cold.reach(x, y, fx / len, fy / len, b.flameLightM * 1.5) / 1.5 : b.flameLightM;
+    if (lit > 0) plan.addDisc(x + (fx / len) * lit * 0.5, y + (fy / len) * lit * 0.5, lit, FLASH_STRENGTH, TINT_FIRE);
   }
 };
 

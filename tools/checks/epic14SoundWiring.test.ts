@@ -33,18 +33,24 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
     expect(loop).toContain("this.looterView?.handle(e, localId, this.zombieView) === true");
     expect(scene).toContain("if (!overBag) this.hudModel.moneyGain += e.amount;");
-    const at = ["this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha);", "this.looterView?.draw("].map((k) => scene.indexOf(k));
+    const at = ["this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.looterView?.draw("].map((k) => scene.indexOf(k));
     expect(at[0]).toBeGreaterThan(scene.indexOf("const events = host.drainEvents();"));
     expect(at).toEqual([...at].sort((p, q) => p - q));
     expect(part(scene, "this.looterView?.draw(", "\n")).toContain("this.objectiveHeard(host)");
     expect(scene).toContain("this.zombieView.fadeOf = looterView.fade;");
     expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.looterView?.destroy()");
   });
+  it("Story 15.4: the Stalker's sounds: after the zombies are drawn, silent in a pause, a hidden tab and without my link; they end with the scene", () => {
+    const at = scene.indexOf("this.stalkerSounds?.update(");
+    expect(at).toBeGreaterThan(scene.indexOf("this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);"));
+    expect(part(scene, "this.stalkerSounds?.update(", "\n")).toContain("this.objectiveHeard(host)");
+    expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.stalkerSounds?.destroy()");
+  });
   it("Story 15.5: the Firefighter's view: every event once; his cold air before the zombies and the jets are drawn, his mist after the zombies; what goes out dims at the event", () => {
     const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
     expect(loop.split("this.firefighterView?.handle(e, host.world)")).toHaveLength(2);
     expect(loop).toContain('if (e.type === "fire.doused") this.cityView?.fireView.doused(e.index, e.ageS ?? 0);');
-    const at = ["const events = host.drainEvents();", "this.firefighterView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha);", "this.firefighterView?.draw(", "this.syncPlayerViews(host.world, "].map((k) => scene.indexOf(k));
+    const at = ["const events = host.drainEvents();", "this.firefighterView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.firefighterView?.draw(", "this.syncPlayerViews(host.world, "].map((k) => scene.indexOf(k));
     expect(at[0]).toBeGreaterThan(0);
     expect(at).toEqual([...at].sort((p, q) => p - q));
     expect(part(scene, "this.firefighterView?.draw(", "\n")).toContain("this.objectiveHeard(host)");
@@ -53,7 +59,7 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     expect(scene).toContain("inp.carFires = this.cityView?.fireView ?? null;");
   });
   it("Story 15.7: the Grabber's view: who is held, before the zombies are drawn; its rings and its upper arm after the survivors; nothing heard in a pause; its sound ends with the scene", () => {
-    const at = ["const events = host.drainEvents();", "this.grabberView?.tick(host.world, host.alpha, host.renderTick, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha);", "this.syncPlayerViews(host.world, ", "this.grabberView?.draw("].map((k) => scene.indexOf(k));
+    const at = ["const events = host.drainEvents();", "this.grabberView?.tick(host.world, host.alpha, host.renderTick, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.syncPlayerViews(host.world, ", "this.grabberView?.draw("].map((k) => scene.indexOf(k));
     expect(at[0]).toBeGreaterThan(0);
     expect(at).toEqual([...at].sort((p, q) => p - q));
     expect(part(scene, "this.grabberView?.draw(", "\n")).toContain("this.fogAt, this.objectiveHeard(host), isBlackoutNow(host.world)");
@@ -64,7 +70,7 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
     expect(loop.split("this.linemanView?.handle(e, host.world)")).toHaveLength(2);
     expect(loop).toContain("this.linemanView?.strike(zid, ");
-    const at = ["const events = host.drainEvents();", "this.linemanView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha);", "this.linemanView?.draw("].map((k) => scene.indexOf(k));
+    const at = ["const events = host.drainEvents();", "this.linemanView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.linemanView?.draw("].map((k) => scene.indexOf(k));
     expect(at[0]).toBeGreaterThan(0);
     expect(at).toEqual([...at].sort((p, q) => p - q));
     for (const view of ["this.buildingView?.update(", "this.turretView?.update(", "this.floodlightView?.update("]) expect(scene.indexOf(view), view).toBeGreaterThan(at[1] as number);

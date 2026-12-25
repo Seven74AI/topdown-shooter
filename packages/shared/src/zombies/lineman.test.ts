@@ -13,13 +13,19 @@ import type { SimEvent } from "../core/simEvents";
 import { ticksFor } from "../core/time";
 import { createWorld, setInput, step, type World } from "../core/world";
 import { snapshotWorld } from "../core/worldSnapshot";
-import { lightRadiusOf, lightsOf, setForcedBlackout } from "../decay/lightState";
+import { lightRadiusOf, lightsOf, refreshBlackout, setForcedBlackout, wavePct } from "../decay/lightState";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
 import { NEUTRAL_INPUT } from "../net/input";
 import { activeSlot } from "../combat/loadout";
 import { addPlayer } from "../player/player";
-import { startBuild, startWave } from "../run/runStateMachine";
-import { saveDigest } from "../save/runSave";
+import { castVote, endRun, openEvacVote, startBuild, startExtract, startWave } from "../run/runStateMachine";
+import { DOWNTOWN_MAP } from "../map/downtown";
+import { bulletLineClear } from "../combat/cover";
+import { startNext } from "../events/testEvents";
+import { EVENT_PHASE } from "../events/eventState";
+import { restoreRunSave, resumeSavedRun } from "../save/restore";
+import { playToBuild } from "../save/saveFixtures";
+import { captureRunSave, saveDigest, type RunSave } from "../save/runSave";
 import { updateScreamers } from "./screamer";
 import { drainerNear, noteDrain } from "./lineman";
 import { killZombie, removeZombie, spawnZombie } from "./zombiePool";
@@ -263,6 +269,163 @@ describe("Story 15.6: the Lineman", () => {
     expect([b.off, f.off]).toEqual([null, null]);
   });
 
+  it("review F1: every way out of a wave has every machine on: build phase, vote, results, extraction", () => {
+    for (const way of ["build", "vote", "results", "extract"] as const) {
+      const { w, ev } = open();
+      const b = build(w, "auto_turret");
+      const f = build(w, "floodlight", 22, 16);
+      by(w, b, "lineman", 1);
+      run(w, 3);
+      expect([!!b.off, !!f.off]).toEqual([true, true]);
+      if (way === "build") startBuild(w);
+      else if (way === "vote") openEvacVote(w);
+      else if (way === "results") endRun(w);
+      else {
+        w.run.phase = "vote";
+        startExtract(w);
+      }
+      expect([w.run.phase, b.off, f.off, w.buildings.someOff], way).toEqual([way, null, null, false]);
+      w.events.flush();
+      expect(of(ev, "machine.on"), way).toHaveLength(2);
+    }
+  });
+
+  it("review F1: the wave ends in a vote with a machine off, saved, restored, Stay: it works; and a save that has one off gives it back", () => {
+    for (const kept of [false, true]) {
+      const { world: w, seats } = playToBuild({ players: 1, waves: 9, buildings: 2 });
+      const b = addBuildingAt(w, { id: w.buildings.nextId, type: "auto_turret", ownerId: "p0", gx: 40, gy: 30, rot: 0, hp: 100 })!;
+      startWave(w);
+      const id = by(w, b, "lineman", 1);
+      run(w);
+      expect(b.off).not.toBeNull();
+      const was = { ...b.off! };
+      for (let k = w.zombies.aliveCount - 1; k >= 0; k--) removeZombie(w, w.zombies.aliveIds[k] as number);
+      expect(id).toBeGreaterThanOrEqual(0);
+      openEvacVote(w);
+      run(w, 5);
+      expect([b.off, w.buildings.someOff]).toEqual([null, false]);
+      if (kept) { // as a save from before the fix has it
+        b.off = was;
+        w.buildings.someOff = true;
+      }
+      const save = JSON.parse(JSON.stringify(captureRunSave(w, seats, { runId: "11111111-1111-4111-8111-111111111111", district: "downtown", bannedSeats: [] }))) as RunSave;
+      const r = restoreRunSave(save, { balance, map: DOWNTOWN_MAP }).world;
+      resumeSavedRun(r);
+      const c = r.buildings.list.find((o) => o.id === b.id)!;
+      expect([r.run.phase, c.off !== null, r.buildings.someOff]).toEqual(["vote", kept, kept]);
+      castVote(r, "p0", "stay");
+      for (let t = 0; t < 200 && r.run.phase === "vote"; t++) step(r, TICK_DT_S);
+      expect([r.run.phase, r.run.endless, r.buildings.list.filter((o) => o.off).length, r.buildings.someOff]).toEqual(["build", true, 0, false]);
+    }
+  });
+
+  it("a turret doesn't fire in the very tick a Lineman comes in reach, and fires again in the tick it is back", () => {
+    for (const guard of GUARDS) {
+      const { w, ev } = open();
+      const b = build(w, "auto_turret");
+      by(w, b, "walker", 5);
+      run(w, 40);
+      const loaded = (): number => {
+        b.fireCooldownS = 0;
+        ev.length = 0;
+        run(w);
+        return of(ev, "turret.fired").length;
+      };
+      expect(loaded()).toBe(1);
+      const id = by(w, b, guard, -3.9);
+      expect(loaded(), guard).toBe(guard === "lineman" ? 0 : 1);
+      if (guard === "walker") continue;
+      killZombie(w, id, "p0", "pistol");
+      run(w, OFF - 1);
+      expect(b.off?.ticks).toBe(1);
+      expect([loaded(), b.off]).toEqual([1, null]);
+    }
+  });
+
+  it("the second Lineman takes over with his own slot and generation: it comes back from where he is now", () => {
+    const { w, ev } = open();
+    const b = build(w, "auto_turret");
+    const a = by(w, b, "lineman", 2);
+    const c = by(w, b, "lineman", -3);
+    w.zombies.generation[c] = (w.zombies.generation[a] as number) + 1; // his slot was used before
+    run(w, 2);
+    expect(b.off?.by).toBe(a);
+    killZombie(w, a, "p0", "pistol");
+    run(w);
+    expect(b.off).toMatchObject({ by: c, gen: w.zombies.generation[c] });
+    move(w, c, cx(b) - 9, cy(b));
+    run(w, OFF + 1);
+    expect(of(ev, "machine.on").map((e) => e.x)).toEqual([cx(b) - 9]);
+  });
+
+  it("through walls: a building of the map between them changes nothing (AC 2)", () => {
+    for (const guard of GUARDS) {
+      const w = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: { waves: noop, zombies: noop } });
+      addPlayer(w, "p0", 5, 5).hp = BIG;
+      w.run.phase = "wave";
+      // a box a bullet can't cross, thin enough for both to stand clear of it within 3.9 m
+      const box = w.obstacles.shotBlockers.find((o) => o.maxX - o.minX < 2.4 && o.minX > 4 && o.maxX < DOWNTOWN_MAP.widthM - 4)!;
+      const y = (box.minY + box.maxY) / 2;
+      const b = addBuildingAt(w, { id: 1, type: "auto_turret", ownerId: "p0", gx: Math.floor((box.minX - 1.1) / BUILD_GRID_M), gy: Math.round((y - 0.5) / BUILD_GRID_M), rot: 0, hp: 100 })!;
+      const id = put(w, guard, cx(b) + 3.9, cy(b));
+      expect(w.zombies.x[id]).toBeGreaterThan(box.maxX);
+      expect(bulletLineClear(w, cx(b), cy(b), w.zombies.x[id] as number, cy(b))).toBe(false);
+      run(w);
+      expect(!!b.off, guard).toBe(guard === "lineman");
+    }
+  });
+
+  it("a car alarm draws him as it draws a Walker, and what he passes goes off", () => {
+    const walk = (guard: Guard) => {
+      const w = createWorld({ balance, seed: 11, map: DOWNTOWN_MAP, systems: { waves: noop } });
+      addPlayer(w, "p0", 24, 16).hp = BIG;
+      startBuild(w);
+      startWave(w);
+      startNext(w, "car_alarm");
+      for (let i = 0; i < 600 && w.special.active.phase !== EVENT_PHASE.ALARM; i++) run(w); // it starts by itself
+      expect(w.special.active.phase).toBe(EVENT_PHASE.ALARM);
+      const car = w.special.carAlarm;
+      const [x, y] = [(car.minX + car.maxX) / 2, (car.minY + car.maxY) / 2];
+      const id = put(w, guard, x, y + (y < 16 ? 7 : -7));
+      const b = addBuildingAt(w, { id: 1, type: "floodlight", ownerId: "p0", gx: Math.round((x + 2) / BUILD_GRID_M), gy: Math.round((y + (y < 16 ? 2 : -3)) / BUILD_GRID_M), rot: 0, hp: 100 })!;
+      let lured = 0;
+      let off = 0;
+      const d0 = Math.hypot((w.zombies.x[id] as number) - x, (w.zombies.y[id] as number) - y);
+      for (let i = 0; i < 80; i++) {
+        run(w);
+        if ((w.zombies.lureTicks[id] as number) > 0) lured++;
+        if (b.off) off++;
+      }
+      return { lured, off, nearer: d0 - Math.hypot((w.zombies.x[id] as number) - x, (w.zombies.y[id] as number) - y) };
+    };
+    const [l, k] = [walk("lineman"), walk("walker")];
+    expect(l.lured).toBeGreaterThan(40);
+    expect(l.lured).toBe(k.lured);
+    expect(l.nearer).toBeGreaterThan(2);
+    expect([l.off > 20, k.off]).toEqual([true, 0]);
+  });
+
+  it("a power failure, also in the Generator's lit wave: he takes the floodlight's light and nothing else of the night", () => {
+    for (const generator of [false, true])
+      for (const guard of GUARDS) {
+        const { w } = open();
+        const b = build(w, "floodlight");
+        w.waves.number = balance.objectives.generator.lightsWave;
+        w.objective.lights = generator;
+        w.lights.powerFailure = true;
+        refreshBlackout(w);
+        const pct = w.lights.blackoutPct;
+        // the wave's own darkness, or (the Generator keeps the streetlights on) the failure's
+        expect(pct).toBe(generator ? balance.decay.blackout.powerFailureLightPct : wavePct(w, w.waves.number) || balance.decay.blackout.powerFailureLightPct);
+        const id = by(w, b, guard, 3);
+        run(w);
+        expect([lightsOf(w).length, w.lights.blackoutPct], `${guard} ${generator}`).toEqual([guard === "lineman" ? 0 : 1, pct]);
+        killZombie(w, id, "p0", "pistol");
+        run(w, OFF);
+        expect([lightsOf(w).map((o) => lightRadiusOf(w, o)), w.lights.blackoutPct]).toEqual([[6], pct]);
+      }
+  });
+
   it("without a Lineman no machine is touched; one that is gone while it is off never comes back", () => {
     const { w } = open();
     const b = build(w, "auto_turret");
@@ -329,8 +492,12 @@ describe("Story 15.6: the Lineman", () => {
       const t = turretStats(balance, "smart_turret")!;
       const near = by(w, b, "walker", 5);
       const id = by(w, b, guard, -9);
-      run(w);
-      expect(smartTarget(w, b, t, t.smart!, cx(b), cy(b), TICK_DT_S), guard).toBe(guard === "lineman" ? id : near);
+      const want = (): number => smartTarget(w, b, t, t.smart!, cx(b), cy(b), TICK_DT_S);
+      for (const [d, first] of [[9, true], [9.99, true], [10.01, false]] as const) {
+        move(w, id, cx(b) - d, cy(b));
+        run(w);
+        expect(want(), `${guard} ${d}`).toBe(guard === "lineman" && first ? id : near);
+      }
     }
   });
 
@@ -401,6 +568,7 @@ describe("Story 15.6: the Lineman", () => {
     const ids = [spawnZombie(w, "lineman", 34, 16, true), spawnZombie(w, "lineman", 34, 18, true)];
     let rushed = false;
     let off = false;
+    let both = false;
     let seq = 0;
     for (let i = 0; i < 2400 && w.run.phase === "wave"; i++) {
       const z = w.zombies;
@@ -408,11 +576,12 @@ describe("Story 15.6: the Lineman", () => {
       if (near === undefined) break;
       rushed ||= w.waves.rushing;
       off ||= !!b.off;
+      both ||= w.waves.rushing && !!b.off;
       const d = Math.hypot((z.x[near] as number) - p.x, (z.y[near] as number) - p.y) || 1;
       setInput(w, "p0", { ...NEUTRAL_INPUT, seq: ++seq, aimX: ((z.x[near] as number) - p.x) / d, aimY: ((z.y[near] as number) - p.y) / d, fire: off, isMouse: true });
       step(w, TICK_DT_S);
     }
     run(w, 3);
-    expect([rushed, off, w.run.phase, b.off, p.wallet >= 24]).toEqual([true, true, "build", null, true]);
+    expect([rushed, off, both, w.run.phase, b.off, p.wallet >= 24]).toEqual([true, true, true, "build", null, true]);
   });
 });

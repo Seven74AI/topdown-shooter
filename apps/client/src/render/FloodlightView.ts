@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { buildingCentreX, buildingCentreY, buildingStats, isBlackout, lightRadiusOf, lightsOf, type Balance, type Building, type World } from "@topdown/shared";
+import { buildingCentreX, buildingCentreY, buildingStats, isBlackout, lightRadiusOf, lightsOf, type Balance, type Building, type LightSource, type World } from "@topdown/shared";
 import { ATLAS_FX, FX_FLOOD_POOL } from "./city/spriteAtlas";
 import { nightAt } from "./city/palette";
 import { pickDrawnLights } from "./floodlightLook";
@@ -62,13 +62,25 @@ export class FloodlightView {
       const size = 2 * lightRadiusOf(world, l); // Story 6.3 (F7, AC 10): 6 m in a blackout (12 m across)
       if (img.x !== l.x || img.y !== l.y) img.setPosition(l.x, l.y);
       if (img.displayWidth !== size) img.setDisplaySize(size, size);
-      const level = a * (dark ? 1 : (this.power?.level(l.buildingId) ?? 1));
+      const level = a * (dark ? 1 : this.groupLevel(lights, l));
       if (img.alpha !== level) img.setAlpha(level);
       if (!img.visible) img.setVisible(true);
     }
     n = this.drawDying(world, n, a, viewX - this.marginM, viewY - this.marginM, viewX + viewW + this.marginM, viewY + viewH + this.marginM);
     for (let i = n; i < this.shown; i++) (this.pool[i] as Phaser.GameObjects.Image).setVisible(false);
     this.shown = n;
+  }
+
+  /** Story 15.6 (review F4): the lamps that share pool `l` give what the brightest of them gives, so one that comes back beside a lit one doesn't flicker it. */
+  private groupLevel(lights: readonly LightSource[], l: LightSource): number {
+    const power = this.power;
+    if (!power) return 1;
+    let best = power.level(l.buildingId);
+    for (let i = 0; i < lights.length && best < 1; i++) {
+      const o = lights[i] as LightSource;
+      if (o.kind === "floodlight" && Math.hypot(o.x - l.x, o.y - l.y) < this.mergeM) best = Math.max(best, power.level(o.buildingId));
+    }
+    return best;
   }
 
   /** The lamps in their last stutter: out of the rules' list already. None in a blackout: there light is what you are allowed to see. */

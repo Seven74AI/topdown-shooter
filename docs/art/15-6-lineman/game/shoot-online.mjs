@@ -25,7 +25,7 @@ const click = (p, re) => p.evaluate(`(()=>{const b=[...document.querySelectorAll
 const until = async (p, re, n = 80) => { for (let i = 0; i < n; i++) { if (await click(p, re)) return; await p.waitForTimeout(150); } console.log("BUTTONS", await p.evaluate(`[...document.querySelectorAll("button")].map(b=>b.textContent+"|"+b.disabled).join(" ; ")`)); throw new Error("no button " + re); };
 const inRun = (p, phase) => p.waitForFunction(`(()=>{const g=window.__game?.scene.getScene("Game");return !!(g&&g.host&&g.host.world.run.phase==="${phase}"&&g.host.world.bodies.placed)})()`, null, { timeout: 90000 });
 const look = (p) => p.evaluate(`(()=>{const g=${G},w=g.host.world,z=w.zombies,v=g.linemanView,me=w.players.get(g.host.localPlayerId);return {tick:w.tick,phase:w.run.phase,
-  men:[...z.aliveIds.slice(0,z.aliveCount)].filter(i=>z.type[i]===11).map(i=>[i,+z.x[i].toFixed(1),+z.y[i].toFixed(1)]),off:w.buildings.list.filter(b=>b.off).map(b=>b.id).join(","),all:w.buildings.list.map(b=>b.id+b.type).join(","),
+  men:[...z.aliveIds.slice(0,z.aliveCount)].filter(i=>z.type[i]===12).map(i=>[i,+z.x[i].toFixed(1),+z.y[i].toFixed(1)]),off:w.buildings.list.filter(b=>b.off).map(b=>b.id).join(","),all:w.buildings.list.map(b=>b.id+b.type).join(","),
   level:w.buildings.list.map(b=>+v.power.level(b.id).toFixed(2)).join(","),rings:v.drawn.rings,seen:window.__seen,me:me?[+me.x.toFixed(1),+me.y.toFixed(1)]:null}})()`);
 /** Notes what this phone shows from now on: flashes, the lowest and highest light of the machines. */
 const RECORD = `(()=>{const g=${G},v=g.linemanView;window.__seen={flash:0,levels:[]};window.__game.events.on("postrender",()=>{const x=g.linemanView;if(!x)return;window.__seen.flash=Math.max(window.__seen.flash,x.drawn.flashes);const l=g.host.world.buildings.list.map(b=>x.power.level(b.id).toFixed(2)).join("/");const L=window.__seen.levels;if(l&&L[L.length-1]!==l&&L.length<40)L.push(l)})})()`;
@@ -40,7 +40,7 @@ async function shoot(p, w, h, done, maxS) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(0, 0) });
   let r = false;
   while (Date.now() < end && !(r = await done())) {
-    const a = await p.evaluate(`(()=>{const g=${G},w=g.host.world,z=w.zombies,m=w.players.get(g.host.localPlayerId);let b=0,d=1e9;for(const i of z.aliveIds.slice(0,z.aliveCount)){const e=Math.hypot(z.x[i]-m.x,z.y[i]-m.y)+(z.type[i]===11?0:1e3);if(e<d){d=e;b=Math.atan2(z.y[i]-m.y,z.x[i]-m.x)}}return b})()`);
+    const a = await p.evaluate(`(()=>{const g=${G},w=g.host.world,z=w.zombies,m=w.players.get(g.host.localPlayerId);let b=0,d=1e9;for(const i of z.aliveIds.slice(0,z.aliveCount)){const e=Math.hypot(z.x[i]-m.x,z.y[i]-m.y)+(z.type[i]===12?0:1e3);if(e<d){d=e;b=Math.atan2(z.y[i]-m.y,z.x[i]-m.x)}}return b})()`);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pt(Math.cos(a) * 55, Math.sin(a) * 55) });
     await p.waitForTimeout(60);
   }

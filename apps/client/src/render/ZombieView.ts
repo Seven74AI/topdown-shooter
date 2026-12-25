@@ -7,7 +7,7 @@ import { castSeen, charFx, charReady, needSheet, veinSheetOf, ensureCharacterShe
 import { ANIM_FRAMES, animFrame, isLivingPic, animSheetFor, animSheetOf } from "./city/zombieAnimFrames";
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
 import { FACE_DOWN_S, FACE_UP_S, PLAN, grabberFaceM, newPoseSample } from "./newZombiePlan";
-import { NOW_FEED, NOW_FLEE, NOW_HOLD, NOW_RISE, NOW_SCREAM, NOW_SLIP, NOW_SMOTHER, NOW_SNATCH, NOW_STEAL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
+import { NOW_FEED, NOW_FLEE, NOW_NEAR, NOW_HOLD, NOW_RISE, NOW_SCREAM, NOW_SLIP, NOW_SMOTHER, NOW_SNATCH, NOW_STEAL, NOW_STILL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
 import { LooterBag } from "./looterPlan";
 import { ramp } from "./animSample";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
@@ -19,7 +19,7 @@ import { breath, glowPulse, loopSeconds, phaseOffset, sway, zombieAnim } from ".
 import { CharacterFxView } from "./CharacterFxView";
 import { fxLow } from "./fx/fxQuality";
 import { HT, litCorners } from "./gunFx";
-import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, PLACE_NEAR_M, ZOMBIE_STATE, hasBody, isGrabState, isGrabberBusyState, isLyingState, isScreamState, isSwellState, isWindupState, placeNear, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
+import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, PLACE_NEAR_M, ZOMBIE_STATE, hasBody, isGrabState, isGrabberBusyState, isLyingState, isScreamState, isSwellState, isFrozenState, isWindupState, placeNear, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
 import { shoveGruntSound, shoveHitSound, sleeperUpSound } from "../audio/epic14Sounds";
 import { playSfxAt, type SfxName } from "../audio/placeholderSfx";
 import { CRAWLER_GROAN, GroanCues, WALKER_GROAN, groanHeard } from "./groanCue";
@@ -55,6 +55,7 @@ const SCREAMER = ZOMBIE_TYPES.indexOf("screamer");
 const RIOT = ZOMBIE_TYPES.indexOf("riot");
 const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
 const LOOTER = ZOMBIE_TYPES.indexOf("looter");
+const STALKER = ZOMBIE_TYPES.indexOf("stalker");
 const FIREFIGHTER = ZOMBIE_TYPES.indexOf("firefighter");
 const LINEMAN = ZOMBIE_TYPES.indexOf("lineman");
 const GRABBER = ZOMBIE_TYPES.indexOf("grabber");
@@ -101,6 +102,8 @@ const LOOKS = {
   sleeper: { depth: 5, cue: null },
   // Story 15.3: over the crowd, so that its bag and its ring are seen
   looter: { depth: 5.6, cue: null },
+  // Story 15.4: over the crowd too: whoever watches it must see it
+  stalker: { depth: 5.6, cue: null },
   // Story 15.5: over the crowd he protects: the one to shoot
   firefighter: { depth: 5.65, cue: null },
   // Story 15.6: the same
@@ -265,6 +268,8 @@ export class ZombieView {
   private readonly riseS: number;
   /** How long a theft lasts (s; balance). */
   private readonly stealS: number;
+  /** How long a Stalker's arms open before the blow (s; balance). */
+  private readonly reachS: number;
   /** Story 15.3: how much of the zombie in a slot is still there (0 to 1): a Looter fades out as it gets away (`LooterView`). */
   fadeOf: ((id: number) => number) | null = null;
   /** Story 15.5 (`FirefighterView`): this Firefighter has fire near him. */
@@ -349,6 +354,7 @@ export class ZombieView {
     this.swellS = balance.zombies.types.bloater?.explodes?.swellS ?? 0;
     this.riseS = balance.zombies.types.sleeper?.sleep?.riseS ?? 1;
     this.stealS = balance.zombies.types.looter?.steal?.stealS ?? 0.5;
+    this.reachS = balance.zombies.types.stalker?.windupS ?? 0.5;
     this.lies = new Uint8Array(capacity);
     this.lieFrame = new Int32Array(capacity).fill(-10);
     this.lieDead = new Int16Array(capacity).fill(-1);
@@ -478,7 +484,8 @@ export class ZombieView {
     return walk ? (walk[0] as string) : variantOf(type, id, this.shownGeneration[id] as number, this.look[id] as number);
   }
 
-  update(world: Readonly<World>, alpha: number): void {
+  /** `paused` (solo): the poses that run on their own clock (a Stalker's arms, a Sleeper getting up, a theft) wait with the simulation. */
+  update(world: Readonly<World>, alpha: number, paused = false): void {
     const z = world.zombies;
     this.bodies = world.bodies;
     const f = ++this.frame;
@@ -488,7 +495,7 @@ export class ZombieView {
     const fog = this.fog;
     const now = this.scene.time.now;
     const tS = now / 1000;
-    const dtS = Math.max(0, (now - this.lastNow) / 1000);
+    const dtS = paused ? 0 : Math.max(0, (now - this.lastNow) / 1000);
     this.lastNow = now;
     let hidden = 0;
     let animated = 0;
@@ -532,7 +539,10 @@ export class ZombieView {
         drawX = lerp(this.layX[id] as number, drawX, u);
         drawY = lerp(this.layY[id] as number, drawY, u);
       }
-      if (this.shownFrame[id] !== f - 1 || this.shownGeneration[id] !== gen) {
+      const appears = this.shownFrame[id] !== f - 1 || this.shownGeneration[id] !== gen;
+      // Story 15.4: back in view where it was last drawn: a frozen one didn't turn meanwhile
+      const stood = this.shownGeneration[id] === gen && this.lastX[id] === Math.fround(drawX) && this.lastY[id] === Math.fround(drawY);
+      if (appears) {
         // (Re)appearing, or a new generation: a new zombie in this slot, set its texture and size.
         this.shownGeneration[id] = gen;
         // Stories 14.3 / 14.4: these two are drawn at the approved plan's size
@@ -574,8 +584,11 @@ export class ZombieView {
         drawY = held.y;
       }
       const faces = ti === SLEEPER && this.risesTo(world, id, rising, u * this.riseS, drawX, drawY);
+      const frozen = isFrozenState(z.state[id] as number);
       if (faces) this.turned[id] = 1;
-      else if (this.streamedHeading) this.lastAngle[id] = headingToRad(z.heading[id] as number);
+      else if (frozen && !appears) {
+        // Story 15.4: it stays as it was drawn; nothing turns it, not even the push of a solid thing
+      } else if (this.streamedHeading) this.lastAngle[id] = headingToRad(z.heading[id] as number);
       else if (mx * mx + my * my > MIN_TURN_MOVE_M * MIN_TURN_MOVE_M) this.lastAngle[id] = Math.atan2(my, mx);
       const shield = this.balance.zombies.types[type]?.shield !== undefined;
       if (!this.streamedHeading && (shield || (ti === GRABBER && (isWindupState(z.state[id] as number) || isGrabberBusyState(z.state[id] as number))))) this.lastAngle[id] = z.facing[id] as number; // Story 14.4: where the shield points (online: the streamed heading)
@@ -586,7 +599,7 @@ export class ZombieView {
         const by = held.angle - from;
         this.lastAngle[id] = held.turn >= 1 ? held.angle : from + Math.atan2(Math.sin(by), Math.cos(by)) * held.turn;
       }
-      if (!shield && ti !== GRABBER && (isWindupState(z.state[id] as number) || isScreamState(z.state[id] as number))) {
+      if (!shield && ti !== GRABBER && (isWindupState(z.state[id] as number) || isScreamState(z.state[id] as number) || (frozen && appears && !stood && !this.streamedHeading))) {
         this.near.d2 = Infinity;
         this.near.x = drawX;
         this.near.y = drawY;
@@ -780,8 +793,8 @@ export class ZombieView {
     const m = type === "looter" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
     const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" || type === "lineman" ? (this.walkPhase[id] as number) : type === "grabber" ? (this.grabs?.loopOf(id) ?? 0) : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
-    const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : type === "lineman" && this.feeds?.(id) ? NOW_FEED : isGrabState(st) ? ((this.grabs?.loopOf(id) ?? -1) >= 0 ? NOW_HOLD : NOW_SNATCH) : st === ZOMBIE_STATE.SLIP ? NOW_SLIP : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
-    if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
+    const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : type === "lineman" && this.feeds?.(id) ? NOW_FEED : isGrabState(st) ? ((this.grabs?.loopOf(id) ?? -1) >= 0 ? NOW_HOLD : NOW_SNATCH) : st === ZOMBIE_STATE.SLIP ? NOW_SLIP : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : st === ZOMBIE_STATE.FROZEN ? NOW_STILL : st === ZOMBIE_STATE.FROZEN_NEAR ? NOW_NEAR : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
+    if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : type === "stalker" ? this.reachS : this.warnS, now / 1000, dtS, s) || !(doing === NOW_STILL || doing === NOW_NEAR ? charReady(POSE_NAMES[ti]?.[v]?.[s.a] as string) : loopReady(type, v) && this.posesReady(ti, v))) {
       this.endPose(id, img);
       return false;
     }
@@ -872,6 +885,12 @@ export class ZombieView {
     if (this.posing[id] !== 1 || this.typeIx[id] !== SCREAMER) return false;
     const u = this.poses.time(id, NOW_SCREAM);
     return this.poses.time(id, NOW_WINDUP) >= FACE_UP_S || (u >= 0 && u < PLAN.screamer.screamS + FACE_DOWN_S);
+  }
+
+  /** Story 15.4 (`EyesView`): how far ahead of its middle slot `id`'s eyes are (m) when it is a Stalker (its head is out ahead as it runs); else 0. */
+  eyesAheadM(id: number): number {
+    if (this.typeIx[id] !== STALKER) return 0;
+    return this.posing[id] === 1 && this.poses.time(id, NOW_STILL) >= 0 ? PLAN.stalker.eyesStillM : PLAN.stalker.eyesM;
   }
 
   /** Story 14.3 (`NewZombieFxView`): every drawn Screamer that warns or screams, at the time it is drawn at. No allocation. */

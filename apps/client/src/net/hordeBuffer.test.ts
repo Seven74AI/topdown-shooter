@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  stateOfTypeState,
   HORDE_MAX_FRAME_BYTES,
   HORDE_MISSING_TICKS,
   ZOMBIE_STATE,
   ZOMBIE_TYPES,
   SCREAM_RUSH_BIT,
+  FROZEN_RUSH_BIT,
+  isFrozenState,
   isRushing,
   screamElapsedTicks,
   TICK_DT_S,
@@ -310,6 +313,80 @@ describe("HordeBuffer", () => {
       got.push(Array.from(world.zombies.drainIds.subarray(0, world.zombies.drainCount)).sort());
     }
     expect(got).toEqual([[3, 4], [3, 4], [4]]);
+  });
+
+  describe("Story 15.4: a Stalker that freezes", () => {
+    const type = ZOMBIE_TYPES.indexOf("stalker");
+    const { CHASE, FROZEN, FROZEN_NEAR } = ZOMBIE_STATE;
+    const S = (x: number, state: number, heading = 100): Z => ({ netId: B, x, y: 4, heading, type, state });
+    /** What the screen shows between ticks `from` and `to`: [x, state, heading] every tenth of a tick. */
+    function film(frames: [number, Z][], from: number, to: number): [number, number, number][] {
+      const { push, sample, out } = setup();
+      const world = createWorld({ balance: loadBalance(), seed: 0, systems: { waves: () => {} } });
+      for (const [tick, z] of frames) push(tick, [z]);
+      const shots: [number, number, number][] = [];
+      for (let k = Math.round(from * 10); k <= Math.round(to * 10); k++) {
+        sample(k / 10);
+        mirrorZombies(out, world);
+        shots.push([Math.round((world.zombies.x[4] as number) * 1000) / 1000, world.zombies.state[4] as number, world.zombies.heading[4] as number]);
+      }
+      return shots;
+    }
+    /** Frozen pictures that moved or turned since the frozen one before. */
+    const slides = (shots: [number, number, number][]) => shots.filter(([x, s, h], i) => i > 0 && isFrozenState(s) && isFrozenState(shots[i - 1]![1]) && (x !== shots[i - 1]![0] || h !== shots[i - 1]![2])).length;
+
+    it("on a clean line it changes on the sample where its body stands still", () => {
+      const shots = film([[1, S(4, CHASE)], [2, S(4.25, CHASE)], [3, S(4.25, FROZEN)], [4, S(4.25, FROZEN)]], 1, 4);
+      expect(shots.filter(([, s]) => s === FROZEN).every(([x]) => x === 4.25)).toBe(true);
+      expect(shots.filter(([, s]) => s === FROZEN).length).toBeGreaterThan(15);
+      expect(slides(shots)).toBe(0);
+    });
+
+    it("after lost frames it runs to the place where it froze and stands there: no frozen picture slides", () => {
+      const shots = film([[1, S(4, CHASE)], [6, S(5, FROZEN, 100)], [7, S(5, FROZEN, 100)]], 1, 7);
+      expect(shots.slice(0, 50).every(([, s]) => s === CHASE)).toBe(true);
+      expect(shots[25]![0]).toBeCloseTo(4.5, 1);
+      expect(shots.slice(50).every(([x, s]) => x === 5 && s === FROZEN)).toBe(true);
+    });
+
+    it("dropped from the stream on its way there, it is held as it was shown: running, not frozen half way", () => {
+      const shots = film([[1, S(4, CHASE)], [6, S(5, FROZEN, 100)]], 1, 3.5);
+      expect(shots.at(-1)).toEqual([4.5, CHASE, 100]);
+      const { push, sample, out } = setup();
+      push(1, [S(4, CHASE)]);
+      push(6, [S(5, FROZEN, 100)]);
+      sample(3.5);
+      push(7, []);
+      push(8, []);
+      sample(7.5);
+      expect([out.count, out.x[0], stateOfTypeState(out.typeState[0] as number)]).toEqual([1, 4.5, CHASE]);
+    });
+
+    it("frozen at one place and, frames later, at another: it stays at the first until the second is reached", () => {
+      const shots = film([[1, S(4, FROZEN, 100)], [6, S(5, FROZEN_NEAR, 140)], [7, S(5, FROZEN_NEAR, 140)]], 1, 7);
+      expect(shots.slice(0, 50).every(([x, s, h]) => x === 4 && s === FROZEN && h === 100)).toBe(true);
+      expect(shots.slice(50).every(([x, s, h]) => x === 5 && s === FROZEN_NEAR && h === 140)).toBe(true);
+    });
+
+    it("the red mark of a frozen one comes with its bit and goes without it; a running one is marked by its state", () => {
+      const { sample, out, decoder } = setup();
+      const world = createWorld({ balance: loadBalance(), seed: 0, systems: { waves: () => {} } });
+      const send = (tick: number, state: number, bit: number): void => {
+        writeHordeHeader(view, tick, 1);
+        writeHordeRecord(view, 0, B, 4, 4, 0, packTypeState(type, state) | bit);
+        decoder.receive(scratch.slice(0, hordeFrameBytes(1)));
+      };
+      send(1, FROZEN, 0);
+      send(2, FROZEN, FROZEN_RUSH_BIT);
+      send(3, ZOMBIE_STATE.RUSH, 0);
+      send(4, FROZEN_NEAR, FROZEN_RUSH_BIT);
+      send(5, FROZEN_NEAR, 0);
+      for (const [at, marked] of [[0.5, false], [1.5, true], [2.5, true], [3.5, true], [4.5, false]] as const) {
+        sample(at);
+        mirrorZombies(out, world);
+        expect([at, isRushing(world, 4), typeOfTypeState(out.typeState[0] as number)]).toEqual([at, marked, type]);
+      }
+    });
   });
 
   it("Story 15.7: a Grabber that snatches, holds or slips says with its last bit that it rushes, not that a scream hurries it; a Walker's bit is the scream's", () => {

@@ -14,7 +14,7 @@ import { stampedeRunnersAlive } from "../events/stampede";
 import { allRemainingHoldingSpitters } from "../zombies/spit";
 import { layDown, lyingInWave, wakeLastSleepers } from "../zombies/sleeper";
 import { createSpawnPickState, pickSpawnPoint, type SpawnPickState } from "./spawnPick";
-import { ZOMBIE_STATE, ZOMBIE_TYPES, isGrabberBusyState, isLyingState, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isFrozenState, isGrabberBusyState, isLyingState, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
 
 /** Story 6.12: the Brute's type index (endless fixed Brutes and their alive cap). */
 const BRUTE_INDEX = zombieTypeIndex("brute");
@@ -554,6 +554,7 @@ export function updateWaves(world: World): boolean {
         startRun(world, id); // Story 15.3: not marked: it runs away
         continue;
       }
+      if (isFrozenState(z.state[id] as number)) continue; // Story 15.4: it stays frozen; marked (`isRushing`), it rushes once nobody watches
       // Story 15.7: a Grabber's hold goes on; it rushes afterwards (`isRushing`).
       // Story 5.6: a winding-up Spitter keeps its windup; Story 5.8: a swelling Bloater keeps its swell (FR-A).
       if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL && z.state[id] !== ZOMBIE_STATE.SCREAM && !isGrabberBusyState(z.state[id] as number)) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;

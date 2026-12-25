@@ -102,6 +102,7 @@ export const CHAR_EXTENT_R: Readonly<Record<ZombieTypeId | "survivor", number>> 
   riot: 1.5, // Story 14.4: the same
   sleeper: 1.8, // Story 15.2: the same
   looter: 1.9, // Story 15.3: the same
+  stalker: 2.4, // Story 15.4: the same
   firefighter: 2.2, // Story 15.5: the same
   lineman: 2.47, // Story 15.6: the same
   grabber: 3.5, // Story 15.7: the same
@@ -117,7 +118,7 @@ function wounds(c: G, r: number, seed: number, n: number): void {
 }
 
 /** One zombie, top-down, facing +x, at (0, 0). */
-export function drawZombie(c: G, type: Exclude<ZombieTypeId, "screamer" | "riot" | "sleeper" | "looter" | "firefighter" | "lineman">, r: number, variant: number, windup = false): void {
+export function drawZombie(c: G, type: Exclude<ZombieTypeId, "screamer" | "riot" | "sleeper" | "looter" | "stalker" | "firefighter" | "lineman">, r: number, variant: number, windup = false): void {
   // Story 5.6: the Spitter's whole look is one function (the designer's pick drops in there).
   if (type === "spitter") return drawSpitter(c, r, variant, windup);
   // Story 5.7: the Brute's five looks (BR1–BR5) and its windup pose, one function.

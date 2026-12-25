@@ -181,15 +181,15 @@ export class BuildingView {
     this.preview = scene.add.graphics().setDepth(PREVIEW_DEPTH).setVisible(false);
   }
 
-  /**
-   * Story 5.23: `drops` (PlaceFxView) lifts a just-placed building's art for 120 ms; `nowMs` the scene
-   * clock; `popScale` the pick pop's scale for the preview (1 = none).
-   */
   /** Story 15.6: how much light a machine shows (`LinemanView`); null: all of it. */
   power: PowerLook | null = null;
   /** The dark over the glass of a floodlight without power (one per sprite, made when first needed). */
   private readonly shades: (Phaser.GameObjects.Image | null)[] = [];
 
+  /**
+   * Story 5.23: `drops` (PlaceFxView) lifts a just-placed building's art for 120 ms; `nowMs` the scene
+   * clock; `popScale` the pick pop's scale for the preview (1 = none).
+   */
   update(world: Readonly<World>, placement: Placement, drops: DropSource | null = null, nowMs = 0, popScale = 1): void {
     pumpBuildingsAtlas(); // photoreal group 3: the relit pictures replace the plain drawings, a few per frame
     this.drawPlaced(world);

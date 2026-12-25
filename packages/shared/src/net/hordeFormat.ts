@@ -15,7 +15,7 @@
  * | +2 | u16 | x in cm from the map's top-left origin, clamped to 0…65535 |
  * | +4 | u16 | y, same |
  * | +6 | u8 | heading (`quantizeHeading`: 0 = +x, increasing toward +y); a warning or screaming Screamer: ticks since it began (`isScreamClockTypeState`), + 128 while it screams as one of the last zombies (`SCREAM_RUSH_BIT`) |
- * | +7 | u16 | typeState (Story 15.1): bits 0–4 `ZOMBIE_TYPES` index, bits 5–9 `ZOMBIE_STATE`, bit 10 burning (Story 5.4), bit 11 sped up by a scream (Story 14.3), bits 12–15 zero |
+ * | +7 | u16 | typeState (Story 15.1): bits 0–4 `ZOMBIE_TYPES` index, bits 5–9 `ZOMBIE_STATE`, bit 10 burning (Story 5.4), bit 11 sped up by a scream (Story 14.3), bit 12 frozen as one of the last zombies (Story 15.4, `FROZEN_RUSH_BIT`), bits 13–15 zero |
  *
  * **Delta** (`HORDE_KIND_DELTA`): against the previous frame sent to this client (the socket is
  * ordered and reliable, so the phone always holds it; a skipped frame makes the next one a key).
@@ -158,7 +158,7 @@ export const zombieGenerationOfNetId = (netId: number): number => (netId >> 8) &
 
 /**
  * Story 15.1: the typeState is a u16. Bits 0–4 the type, 5–9 the state, 10 burning (Story 5.4), 11 sped up by a scream
- * (Story 14.3), 12–15 zero (free). Every array that stores one is a `Uint16Array`: a `Uint8Array` would cut it silently.
+ * (Story 14.3), 12 `FROZEN_RUSH_BIT` (Story 15.4), 13–15 zero (free). Every array that stores one is a `Uint16Array`: a `Uint8Array` would cut it silently.
  */
 const TYPE_STATE_BITS = 5;
 const TYPE_STATE_MASK = (1 << TYPE_STATE_BITS) - 1;
@@ -166,6 +166,8 @@ const TYPE_STATE_MASK = (1 << TYPE_STATE_BITS) - 1;
 const WIRE_FLAG = 1 << TYPE_STATE_BITS;
 const BURNING_BIT = 1 << 10;
 const BOOSTED_BIT = 1 << 11;
+/** Story 15.4: added to a frozen Stalker's typeState while it is one of the last zombies (its state doesn't say so): its red mark stays. */
+export const FROZEN_RUSH_BIT = 1 << 12;
 /** Largest `ZOMBIE_TYPES` index and `ZOMBIE_STATE` value the record carries (a test enforces both). */
 export const MAX_WIRE_ZOMBIE_TYPE = TYPE_STATE_MASK;
 export const MAX_WIRE_ZOMBIE_STATE = TYPE_STATE_MASK;
