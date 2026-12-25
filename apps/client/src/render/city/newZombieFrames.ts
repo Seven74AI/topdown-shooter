@@ -207,7 +207,7 @@ export interface ChainedPic extends NewZombiePic<ChainedKey> {
   readonly k: number;
 }
 const cn = (key: ChainedKey, pose: ChainedPose, k: number, ext: number, pxPerR: number): ChainedPic => ({ key, pose, k, ext, pxPerR });
-/** The berserk run (px per radius): ten pictures for each of six bodies, seen for a few seconds at 4 m/s. 74 px/m: as sharp as a phone shows. */
+/** The berserk run (px per radius): ten pictures for each of nine bodies, seen for a few seconds at 4 m/s. 74 px/m: as sharp as a phone shows. */
 const CHAINED_RUN_PX_PER_R = 26;
 /** The dog's gallop is longer still: four pictures in a row of its sheet (71 px/m). */
 const DOG_RUN_PX_PER_R = 25;

@@ -1,7 +1,8 @@
 /**
  * Story 15.8, part B: the dog on the leash (designer 2026-12-24: DG-A the shepherd, DG-B the greyhound, DG-C the rottweiler), the
- * game's first four-legged body: trotting, howling when its owner died, galloping, dead on its side. Ported unchanged from the
- * picked page (`docs/art/new-zombies/src/z/dog-body.ts` and `dog.ts`; metres, facing +y; `drawDog` takes the game's convention: `r`
+ * game's first four-legged body: trotting, howling when its owner died, galloping, dead on its side. Ported from the
+ * picked page, drawn as there but 8 cm further back, so that its middle is the middle its circle has in the game
+ * (`docs/art/new-zombies/src/z/dog-body.ts` and `dog.ts`; metres, facing +y; `drawDog` takes the game's convention: `r`
  * px, facing +x). Pure: the bake worker imports it.
  *
  * Driving idea: nobody fed the dog, so ribs, spine and hip bones show; the leash has pulled for days, so the collar has worn a bare

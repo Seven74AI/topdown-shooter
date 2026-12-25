@@ -56,7 +56,7 @@ describe("Story 15.8: the drawings of the Chained", () => {
       const seen: Uint8ClampedArray[] = [];
       for (const p of b.pics) {
         const d = raster(p.ext, (g) => b.draw(g, p));
-        expect(differ(d, raster(p.ext, (g) => metres(g as never, PX / R_M, () => b.page(g as never, p)))), p.key).toBeLessThan(80); // (of 28,000 to 113,000: the rounding of a few edge pixels)
+        expect(differ(d, raster(p.ext, (g) => metres(g as never, PX / R_M, () => b.page(g as never, p)))), p.key).toBeLessThan(65); // (of 28,000 to 113,000: the rounding of a few edge pixels; the most is owner C's 61)
         const side = Math.sqrt(d.length / 4);
         let edge = 0;
         for (let i = 0; i < side; i++) for (const q of [i, (side - 1) * side + i, i * side, i * side + side - 1]) if ((d[q * 4 + 3] as number) > 8) edge++;

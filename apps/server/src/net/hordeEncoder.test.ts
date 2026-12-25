@@ -399,7 +399,7 @@ describe("Story 14.4 review L6: a shield's direction is exact on the phone", () 
       const f = z.facing[dog]!;
       const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === dog) as Rec;
       expect(rec.heading, `tick ${t}`).toBe(quantizeHeading(Math.cos(f), Math.sin(f)));
-      if (t >= 10 && Math.cos(f - was) < 0.99) turning++;
+      if (z.state[dog] === ZOMBIE_STATE.BERSERK_WINDUP && Math.cos(f - was) < 0.99) turning++; // in its howl
       was = f;
     }
     expect(turning).toBeGreaterThan(1);
