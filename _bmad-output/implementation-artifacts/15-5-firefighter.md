@@ -4,7 +4,7 @@ baseline_commit: df459d2
 
 # Story 15.5: Firefighter
 
-Status: review
+Status: done
 
 **Gate: 15.3 Looter is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). May be built beside 15.4.
 
@@ -340,3 +340,7 @@ The mist's ceiling for two Firefighters now really has two mists (128 puffs), fo
 - 2026-12-25: built (tasks 1 to 7); merged master with 15.3; choices 14, 16, 17 and 18 built. Status: review.
 - 2026-12-25: review findings fixed (1 medium, 7 low), uncovered guards tested, records put right.
 - 2026-12-25: merged master with 15.4 (type 11, protocol 13); the backhand's second picture shows.
+
+**After the reviews:** `c78b3958` (jet light, three tests) and `6328c523` (the backhand's second picture, same length) and the hand-resolved part of the merge with 15.4 were read by the main session.
+
+**Merged** 2026-12-25 as `72743898` (PR #92, gate green on `d0fc3d05`). Not verified: a real phone, the sounds by ear.
