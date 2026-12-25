@@ -46,6 +46,8 @@ export interface RigPhone {
   readonly stick: { -readonly [K in keyof PlayerInput]: PlayerInput[K] };
   /** Called before each input. */
   onStep: ((step: number) => void) | null;
+  /** It sends nothing (its app is in the background, its line is dead). */
+  silent: boolean;
 }
 
 export interface TvRig {
@@ -106,7 +108,7 @@ export async function startTvRig(count: number, line: Line): Promise<TvRig> {
   for (let slot = 0; slot < count; slot++) {
     const room = await (await client()).joinById<RunStateView>(tv.roomId, options("join", `Phone ${slot}`));
     room.onMessage("*", () => {});
-    phones.push({ slot, id: `p${slot}`, room, stick: { ...NEUTRAL_INPUT }, onStep: null });
+    phones.push({ slot, id: `p${slot}`, room, stick: { ...NEUTRAL_INPUT }, onStep: null, silent: false });
     room.send(C2S.LOBBY_SET_READY, { ready: true });
   }
   await until("everyone ready", () => server.members.size === count && [...server.members.values()].every((m) => server.state.players.get(m.playerId)?.ready === true));
@@ -150,11 +152,13 @@ export async function startTvRig(count: number, line: Line): Promise<TvRig> {
     let next = performance.now() + p.slot * 11;
     const step = (): void => {
       if (stopped) return;
-      p.onStep?.(p.stick.seq);
-      p.stick.seq++;
-      p.stick.viewTick = p.room.state.tick * VIEW_TICK_SCALE; // it draws the newest state it has
-      encodeInput(p.stick, bytes);
-      p.room.sendBytes(BYTES.INPUT, bytes);
+      if (!p.silent) {
+        p.onStep?.(p.stick.seq);
+        p.stick.seq++;
+        p.stick.viewTick = p.room.state.tick * VIEW_TICK_SCALE; // it draws the newest state it has
+        encodeInput(p.stick, bytes);
+        p.room.sendBytes(BYTES.INPUT, bytes);
+      }
       next += 50;
       setTimeout(step, Math.max(0, next - performance.now()));
     };

@@ -104,5 +104,30 @@ describe("Story 16.2: NetSimHost on the TV", () => {
       expect(host.tvSurvivors[1]!.queued).toBe(0);
       expect(host.world.players.get("p1")!.x).toBe(20);
     });
+
+    it("count for nothing as the helicopter takes them out", () => {
+      const { host, room, run } = setup();
+      run(1, 6);
+      forward(room, 1, { seq: 1, aimX: 1, fire: true });
+      (room.state as { phase: string }).phase = "extract";
+      forward(room, 1, { seq: 2, aimX: 1, fire: true });
+      run(7, 3);
+      expect(host.tvSurvivors[1]!.queued).toBe(0);
+      expect(host.drainEvents().filter((e) => e.type === "weapon.fired")).toEqual([]);
+    });
+
+    it("light a flame cone, and it goes out when they stop coming", () => {
+      const { host, room, run } = setup();
+      const p = room.state.players.get("p1")!;
+      Object.assign(p, { weapon0: "flamethrower", ammo0: 80 });
+      run(1, 6);
+      for (let k = 0; k < 4; k++) {
+        forward(room, 1, { seq: k + 1, aimX: 1, fire: true });
+        run(7 + k, 1);
+      }
+      expect(host.flames.flaming("p1")).toBe("flamethrower");
+      run(11, 6);
+      expect(host.flames.flaming("p1")).toBe("");
+    });
   });
 });

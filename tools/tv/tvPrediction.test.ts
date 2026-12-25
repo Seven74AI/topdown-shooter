@@ -33,8 +33,24 @@ describe("Story 16.4: the TV plays the phones' inputs", () => {
     const w = r.world();
     // a wall beside the first one to run into
     const p0 = r.truth(0);
-    const wall = [2, 3, 4, -3, -4].some((dx) => placeBuilding(w, "p0", { type: "wood_barricade", gx: Math.round(p0.x * 2) + dx * 2, gy: Math.round(p0.y * 2) - 1, rot: 1 }).ok);
-    expect(wall).toBe(true);
+    const side = [2, 3, 4, -3, -4].find((dx) => placeBuilding(w, "p0", { type: "wood_barricade", gx: Math.round(p0.x * 2) + dx * 2, gy: Math.round(p0.y * 2) - 1, rot: 1 }).ok);
+    expect(side).toBeDefined();
+    // the first one runs into it: it stops them on the server, and the TV doesn't draw them inside or past it
+    const from0 = p0.x;
+    let deepest = 0;
+    const way = Math.sign(side!);
+    r.onFrame = () => (deepest = Math.max(deepest, (r.drawn(0).x - from0) * way));
+    r.phones[0]!.stick.moveX = way;
+    await sleep(1400); // 6 m without it
+    const stopped = (p0.x - from0) * way;
+    expect(stopped).toBeLessThan(Math.abs(side!) + 0.5);
+    expect(p0.x).toBeCloseTo(r.drawn(0).x, 1);
+    expect(deepest).toBeLessThan(stopped + 0.1);
+    r.phones[0]!.stick.moveX = 0;
+    let slowed = 0;
+    r.onFrame = () => {
+      if (r.survivor(2).predictor.slowTicksLeft > 0) slowed++;
+    };
     const from = r.phones.map((p) => ({ x: r.truth(p.slot).x, y: r.truth(p.slot).y, walked: 0 }));
     const last = from.map((f) => ({ ...f }));
     r.phones.forEach((p) => {
@@ -52,12 +68,13 @@ describe("Story 16.4: the TV plays the phones' inputs", () => {
     });
     await sleep(1500);
     knockPlayerDir(r.truth(1), 1, 0, 2, 0.4);
-    slowPlayer(r.truth(2), 0.5, 20);
+    slowPlayer(r.truth(2), 50, 20);
     await sleep(2500);
     r.phones.forEach((p) => (p.onStep = null));
     await settle(r);
     for (const l of last) expect(l.walked).toBeGreaterThan(4);
     expect(r.survivor(1).predictor.stats.knockSlides).toBeGreaterThan(0);
+    expect(slowed).toBeGreaterThan(20); // 20 ticks are 60 frames
     // nobody jumped, and what was drawn at once was really fired
     for (const p of r.phones) expect(r.survivor(p.slot).predictor.stats.snaps).toBe(0);
     for (const p of r.phones) {
@@ -125,6 +142,59 @@ describe("Story 16.4: the TV plays the phones' inputs", () => {
     await sleep(700);
     expect(r.truth(0).x).toBeLessThan(x - 1); // they go the new way …
     expect(most).toBeLessThan(0.3); // … and were never drawn going on the old one
+    await settle(r);
+    expect(r.survivor(0).predictor.stats.snaps).toBe(0);
+  });
+
+  it.each(["steady", "a new seat", "a freeze", "a stall"] as const)("fire held by four through %s: the TV draws each shot of the server once", async (mishap) => {
+    const r = await start(4, FAST);
+    r.server.holdS = 30;
+    const server = r.phones.map(() => 0);
+    r.phones.forEach((p, i) => {
+      const s = r.survivor(p.slot);
+      const heard = s.serverShot.bind(s);
+      s.serverShot = (tick, e) => {
+        server[i] = server[i]! + 1;
+        heard(tick, e);
+      };
+      Object.assign(p.stick, { aimX: 1, aimY: 0, fire: true });
+    });
+    await sleep(1700);
+    if (mishap === "a new seat") for (const p of r.phones) r.survivor(p.slot).reset();
+    if (mishap === "a stall") for (const end = performance.now() + 450; performance.now() < end; );
+    if (mishap === "a freeze") {
+      (r.server.clients.find((c) => c.sessionId === r.tv.sessionId)!.ref as unknown as { terminate(): void }).terminate();
+      await until("the freeze on the TV", () => r.host.roomFrozen);
+      await until("the resume", () => !r.host.roomFrozen, 8000);
+    }
+    await sleep(3000);
+    letGo(r);
+    await sleep(900);
+    for (const [i, p] of r.phones.entries()) {
+      const drawn = r.events.filter((e) => e.type === "weapon.fired" && e.playerId === p.id).length;
+      expect(server[i]).toBeGreaterThan(7);
+      expect(Math.abs(drawn - server[i]!), `${p.id}: drawn ${drawn}, server ${server[i]}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("a phone that goes silent: its survivor stands where the server has it, its cone goes out, and it walks on after", async () => {
+    const r = await start(2, FAST);
+    Object.assign(r.truth(0).loadout.slots[0]!, { weapon: "flamethrower", ammo: 80 });
+    const phone = r.phones[0]!;
+    await until("the flamethrower on the TV", () => r.survivor(0).gate?.weapon0 === "flamethrower");
+    Object.assign(phone.stick, { moveX: 1, aimX: 1, fire: true });
+    await until("the cone", () => r.host.flames.flaming("p0") !== "", 2000);
+    phone.silent = true;
+    await until("the cone out", () => r.host.flames.flaming("p0") === "", 700);
+    await sleep(300);
+    expect(gap(r, 0)).toBeLessThan(0.02);
+    const x = r.drawn(0).x;
+    await sleep(400);
+    expect(r.drawn(0).x).toBeCloseTo(x, 3);
+    Object.assign(phone.stick, { moveX: -1, fire: false });
+    phone.silent = false;
+    await sleep(600);
+    expect(r.drawn(0).x).toBeLessThan(x - 1);
     await settle(r);
     expect(r.survivor(0).predictor.stats.snaps).toBe(0);
   });

@@ -891,7 +891,10 @@ export class NetSimHost implements SimHost {
   private stepInputs(frameDtS: number): void {
     if (this.screen) {
       if (this.linkUp()) this.reportDrawn(frameDtS);
-      for (const s of this.tvSurvivors) s.frame(frameDtS, this.playForwarded);
+      for (const s of this.tvSurvivors) {
+        s.frame(frameDtS, this.playForwarded);
+        if (s.idle) this.flames.setLocal(false, "", 1, 0, s.id); // no input keeps the cone lit
+      }
       return;
     }
     // Story 8.2 (J4): a waiting late joiner sends nothing (the server has no body for it), like an offline step.
@@ -961,19 +964,20 @@ export class NetSimHost implements SimHost {
     return this.heldBuf;
   }
 
-  /** Story 16.4: a phone's input reached the TV. While the World stands still the server throws it away, and so does the TV. */
+  /** Story 16.4: a phone's input reached the TV. While the World stands still, and as the helicopter takes them out, the server throws it away, and so does the TV. */
   private receiveForwarded(bytes: Uint8Array): void {
     if (this.disposed) return;
     const slot = decodeForwardedInput(bytes, this.forwarded);
-    if (this.session.room.state?.frozen === true) return;
+    const state = this.session.room.state;
+    if (state?.frozen === true || state?.phase === "extract") return;
     this.tvSurvivors[slot]?.push(this.forwarded);
   }
 
   /** Story 16.4: one input of a phone's survivor, played as `stepInputs` plays mine. */
-  private readonly playForwarded = (s: TvSurvivor, input: PlayerInput): void => {
+  private readonly playForwarded = (s: TvSurvivor, input: PlayerInput, quiet: boolean): void => {
     s.predictor.applyLocal(input, s.fireClock.moveWeapon, s.fireClock.moveSwapping);
     const attacked = s.fireClock.step(this.heldStep(input, s.predictor), s.gate ?? undefined);
-    if (attacked) this.localAttack(s, input.isMouse, input.seq);
+    if (attacked && !quiet) this.localAttack(s, input.isMouse, input.seq);
     const a = s.fireClock.attack;
     this.flames.setLocal(attacked && a.flame, a.weapon, a.dirX, a.dirY, s.id);
   };
@@ -1313,6 +1317,7 @@ export class NetSimHost implements SimHost {
 
   /** Story 8.1 review M3: the last frame's `state.frozen` and link status (edges re-base the clocks). */
   private wasFrozen = false;
+  private wasExtracting = false;
   private wasLinkUp = true;
 
   /**
@@ -1335,8 +1340,10 @@ export class NetSimHost implements SimHost {
       this.delay.rebase(lifted && !back);
       if (state && state.tick > 0) this.sampleClock(now, state.tick);
     }
-    if (frozen !== this.wasFrozen || back) for (const s of this.tvSurvivors) s.dropInputs(); // Story 16.4: the server does too
+    const extracting = state?.phase === "extract";
+    if (frozen !== this.wasFrozen || back || (extracting && !this.wasExtracting)) for (const s of this.tvSurvivors) s.dropInputs(); // Story 16.4: the server does too
     this.wasFrozen = frozen;
+    this.wasExtracting = extracting;
     this.wasLinkUp = up;
   }
 

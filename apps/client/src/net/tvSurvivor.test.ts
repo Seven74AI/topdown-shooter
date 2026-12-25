@@ -1,6 +1,7 @@
 import { DOWNTOWN_MAP, NEUTRAL_INPUT, TICK_DT_S, loadBalance, type PlayerInput, type SimEvent } from "@topdown/shared";
 import { describe, expect, it } from "vitest";
 import { fakePlayer } from "./fakeRoom";
+import { LocalFireClock } from "./localFire";
 import { TvSurvivor } from "./tvSurvivor";
 
 const balance = loadBalance();
@@ -132,7 +133,118 @@ describe("Story 16.4: a phone's survivor played on the TV", () => {
     run(0.2);
     s.serverShot(9, shot); // the server fired where the TV's clock didn't
     s.patch(fakePlayer(1, { x: X + 2 * STEP_M, y: Y, ackSeq: 2, ammo0: 10 }));
-    s.patch(fakePlayer(1, { x: X + 2 * STEP_M, y: Y, ackSeq: 2, ammo0: 10 }));
+    expect(missed).toEqual([]); // its own might still come: not yet
+    for (let seq = 3; seq <= 10; seq++) {
+      right(seq);
+      run(0.05);
+      s.patch(fakePlayer(1, { x: X + 2 * STEP_M, y: Y, ackSeq: seq, ammo0: 10 }));
+    }
+    run(0.2);
     expect(missed).toEqual([9]);
+  });
+
+  /** Fire held for 6 s against a server with its own fire clock, `mishap` in the middle; what was drawn against what the server fired. */
+  const fight = (weapon: string, mishap: "none" | "reset" | "freeze" | "stall", at: number): { server: number; drawn: number; burst: number } => {
+    const out = { server: 0, drawn: 0, burst: 0 };
+    const s = new TvSurvivor(balance, DOWNTOWN_MAP, "p1", tv, () => out.drawn++);
+    const server = new LocalFireClock(balance);
+    const me = (ackSeq: number) => fakePlayer(1, { x: X, y: Y, weapon0: weapon, ammo0: 20, ackSeq });
+    s.patch(me(0));
+    const play = (who: TvSurvivor, input: PlayerInput, quiet?: boolean): void => {
+      who.predictor.applyLocal(input);
+      if (who.fireClock.step(input, who.gate ?? undefined) && quiet !== true) out.drawn++;
+    };
+    const shot = { type: "weapon.fired", playerId: "p1", weapon } as SimEvent;
+    let seq = 0;
+    for (let f = 0; f < 60 * 7; f++) {
+      if (f % 3 === 0) {
+        seq++;
+        const frozen = mishap === "freeze" && seq > at && seq <= at + 20;
+        if (mishap === "freeze" && (seq === at + 1 || seq === at + 21)) s.dropInputs();
+        if (mishap === "reset" && seq === at) s.reset();
+        const input: PlayerInput = { ...NEUTRAL_INPUT, seq, aimX: 1, fire: seq <= 120 };
+        if (!frozen) {
+          s.push(input);
+          if (server.step(input, me(seq - 1))) {
+            out.server++;
+            s.serverShot(seq, shot);
+          }
+          s.patch(me(seq));
+        }
+      }
+      if (mishap === "stall" && f >= at * 3 && f < at * 3 + 57) continue; // the page hangs for 0.95 s; the lines go on
+      const before = out.drawn;
+      s.frame(mishap === "stall" && f === at * 3 + 57 ? 0.95 + FRAME_S : FRAME_S, play);
+      out.burst = Math.max(out.burst, out.drawn - before);
+    }
+    return out;
+  };
+  for (const weapon of ["pistol", "smg"]) {
+    it.each(["none", "reset", "freeze", "stall"] as const)(`${weapon}, fire held: every shot is drawn once (%s)`, (mishap) => {
+      for (let at = 40; at < 54; at++) {
+        const w = fight(weapon, mishap, at);
+        expect(w.server).toBeGreaterThan(12);
+        expect(Math.abs(w.drawn - w.server), `${at}: ${JSON.stringify(w)}`).toBeLessThanOrEqual(1);
+        if (mishap !== "stall") expect(w.burst).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+
+  it("inputs the server has answered are not played after a hiccup, and late ones show no attack", () => {
+    const { s, played } = setup();
+    const loud: number[] = [];
+    const play = (_: TvSurvivor, input: PlayerInput, quiet: boolean): void => {
+      played.push(input.seq);
+      if (!quiet) loud.push(input.seq);
+    };
+    for (let seq = 1; seq <= 20; seq++) {
+      s.push({ ...NEUTRAL_INPUT, seq, fire: true, aimX: 1 });
+      if (seq <= 12) s.patch(fakePlayer(1, { x: X, y: Y, ackSeq: seq }));
+    }
+    s.frame(FRAME_S, play);
+    expect(played[0]).toBe(13);
+    expect(loud).toEqual([17]);
+  });
+
+  it("is idle once nothing was played for a moment, and at once when its inputs are dropped", () => {
+    const { s, right, run } = setup();
+    expect(s.idle).toBe(true);
+    for (let i = 1; i <= 2; i++) right(i);
+    run(0.06);
+    expect(s.idle).toBe(false);
+    run(0.05 + tv.flameOutS + 0.02);
+    expect(s.idle).toBe(true);
+    right(3);
+    run(0.04);
+    expect(s.idle).toBe(false);
+    s.dropInputs();
+    expect(s.idle).toBe(true);
+  });
+
+  it("an empty seat whose phone still sends makes no fire clock anew", () => {
+    const { s, right, run } = setup();
+    right(1);
+    run(0.1);
+    s.reset();
+    const clock = s.fireClock;
+    for (let i = 2; i < 6; i++) {
+      right(i);
+      s.reset();
+    }
+    expect(s.fireClock).toBe(clock);
+  });
+
+  it("starts at its even pace", () => {
+    const { s, right, played } = setup();
+    let first = 0;
+    const play = (_: TvSurvivor, input: PlayerInput): void => void played.push(input.seq);
+    for (let f = 0; f < 600 && played.length < 3; f++) {
+      if (f % 50 === 0) right(f / 50 + 1);
+      s.frame(0.001, play);
+      if (played.length === 1 && first === 0) first = f;
+      if (played.length === 3) expect(f - first).toBeGreaterThan(98); // two steps of 50 ms, not slowed down …
+      if (played.length === 3) expect(f - first).toBeLessThan(103); // … nor sped up
+    }
+    expect(played.length).toBe(3);
   });
 });
