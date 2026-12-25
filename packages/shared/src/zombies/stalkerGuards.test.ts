@@ -278,7 +278,10 @@ describe("Story 15.4: traps and fire work on it, frozen or not", () => {
       setLoadout(balance, r.players[0]!.loadout, ["flamethrower", null]);
       r.w.zombies.state[r.id] = state;
       r.w.zombies.hp[r.id] = 1000;
-      for (let i = 0; i < 20; i++) input(r.w, r.players[0]!, i + 1, 0, 0, 0, i < 10), run(r.w, 1);
+      for (let i = 0; i < 20; i++) {
+        input(r.w, r.players[0]!, i + 1, 0, 0, 0, i < 10);
+        run(r.w, 1);
+      }
       const burning = (r.w.zombies.igniteTicks[r.id] as number) > 0;
       const afterFlames = r.w.zombies.hp[r.id] as number;
       run(r.w, 20);

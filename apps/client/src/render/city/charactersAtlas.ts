@@ -48,8 +48,8 @@ export { BODY_SHEET };
 
 /** Character sheets are packed at most this wide (B13: tighter sheets, smaller re-uploads than 2048-wide rows). */
 export const CHAR_SHEET_PX = 512;
-/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. */
-export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : CHAR_SHEET_PX);
+/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. Story 15.4: so does the Stalker's run, five in a row. */
+export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_stalker_[a-z]$/.test(key) ? 712 : CHAR_SHEET_PX);
 /** Small additive / sprite pictures the views pool (`CharacterFxView`, the drips and sacs). */
 export const TEX_CHAR_FX = "chars_fx";
 export const FX_SAC = "fx_sac_a";
@@ -105,6 +105,7 @@ const LOOP_SHEETS: Readonly<Record<LoopType, readonly string[]>> = {
   riot: [0, 1].map((v) => sheetOf("riot", v)),
   sleeper: [0, 1].map((v) => sheetOf("sleeper", v)),
   looter: [0, 1, 2].map((v) => sheetOf("looter", v)),
+  stalker: [0, 1].map((v) => sheetOf("stalker", v)),
 };
 export function loopReady(type: LoopType, v: number): boolean {
   const sheets = LOOP_SHEETS[type];
@@ -307,7 +308,7 @@ function keep(b: CharBake, d: Done): void {
   b.stats.keptBytes += keptSize(k);
   if (d.plain) return;
   const fx: CharFx | null = a.primary ? { glow: glow !== null, sheen: sheen !== null, bloater: d.bloater } : null;
-  const m = /^zombie_(walker|runner|crawler|screamer|riot|sleeper|looter)_[a-z]_w(\d)$/.exec(d.frame);
+  const m = /^zombie_(walker|runner|crawler|screamer|riot|sleeper|looter|stalker)_[a-z]_w(\d)$/.exec(d.frame);
   const publish = (): void => {
     READY.add(d.frame);
     if (fx) FX.set(d.frame, fx);
@@ -878,7 +879,7 @@ export function cancelPoseGroup(key: string): void {
 
 /** Plain picture of an atlas frame: copied from `atlas_characters` at the start (B10: no drawing on the main thread). */
 const ATLAS_NAME_OF_LOOP = (frame: string): string | null => {
-  const m = /^(zombie_(?:walker|runner|crawler|screamer|riot|sleeper)_[a-z])_w0$/.exec(frame);
+  const m = /^(zombie_(?:walker|runner|crawler|screamer|riot|sleeper|stalker)_[a-z])_w0$/.exec(frame);
   return m ? (m[1] as string) : null;
 };
 
@@ -1004,6 +1005,7 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   riot: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("riot", v, k))),
   sleeper: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("sleeper", v, k))),
   looter: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("looter", v, k))),
+  stalker: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("stalker", v, k))),
 };
 export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {
   return isLoopType(type) ? ((WALK[type][v % WALK[type].length] as readonly string[]) ?? null) : null;
