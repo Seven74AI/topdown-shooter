@@ -255,6 +255,8 @@ export interface DrawnZone {
 /** Everything the plan reads besides the World (no allocation: the scene keeps one of these). */
 export interface DarknessInputs {
   localId: string;
+  /** Story 16.5 (a TV): whose lights are never dropped at the cap in this view, instead of `localId`'s. */
+  keeps?: ((id: string) => boolean) | null;
   /** The drawn pose of a survivor, or undefined (not drawn yet: the World's pose is used). */
   drawnOf: (id: string) => DrawnSurvivor | undefined;
   /** The weapon a player's flame jet is firing ("" = none). */
@@ -288,7 +290,7 @@ const addPlayer = (p: PlayerState, id: string): void => {
   const fx = d ? d.facingX : p.facingX;
   const fy = d ? d.facingY : p.facingY;
   if (world.extract.boarded.has(id)) return; // Story 12.3: aboard, the body is gone (no glow or cone from the pad)
-  plan.addSurvivor(x, y, fx, fy, p.status, flashlightOf(world.balance, p.gear), b.glowM, id === inp.localId);
+  plan.addSurvivor(x, y, fx, fy, p.status, flashlightOf(world.balance, p.gear), b.glowM, inp.keeps ? inp.keeps(id) : id === inp.localId);
   // D4: a flame jet lights `flameLightM` round the middle of the jet while it fires.
   if (p.status === "alive" && inp.flamingOf(id) !== "") {
     const len = Math.hypot(fx, fy);

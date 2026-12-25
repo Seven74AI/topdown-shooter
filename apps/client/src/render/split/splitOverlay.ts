@@ -2,6 +2,7 @@ import { MAX_PLAYERS, type Balance } from "@topdown/shared";
 import type Phaser from "phaser";
 import { SLOT_COLORS } from "../playerColors";
 import { pulseAlpha, pulseScale } from "../pulse";
+import { markShare, type EdgePlacer } from "./edgeMarks";
 import type { LayoutView } from "./screenLayout";
 import type { SplitMap } from "./splitMap";
 
@@ -26,7 +27,7 @@ export class SplitOverlay {
     this.g = scene.add.graphics().setDepth(DEPTH).setVisible(false);
   }
 
-  draw(map: SplitMap | null, nowMs: number): void {
+  draw(map: SplitMap | null, nowMs: number, placer: EdgePlacer): void {
     const g = this.g;
     const on = map?.on === true;
     if (g.visible !== on) g.setVisible(on).clear();
@@ -41,8 +42,12 @@ export class SplitOverlay {
       for (let slot = 0; slot < MAX_PLAYERS; slot++) {
         if (map.here[slot] !== 1 || (v.mask & (1 << slot)) !== 0) continue;
         if (!map.arrow(i, map.x[slot] as number, map.y[slot] as number, this.tv.arrowInsetPct * pct, this.at)) continue;
+        const share = markShare(map, i, map.x[slot] as number, map.y[slot] as number, this.tv.lineFullM); // Story 16.5: no pop at a split
+        if (share <= 0.01) continue;
         const down = (map.downed & (1 << slot)) !== 0;
-        this.arrow(this.tv.arrowSizePct * pct * (down ? this.tv.arrowDownedScale * pulseScale(nowMs) : 1), SLOT_COLORS[slot] ?? RIM_RGB, down ? pulseAlpha(nowMs) : 1);
+        const size = this.tv.arrowSizePct * pct * (down ? this.tv.arrowDownedScale : 1);
+        placer.keep(this.at.x, this.at.y, size, size); // the marks stand beside it
+        this.arrow(size * (down ? pulseScale(nowMs) : 1), SLOT_COLORS[slot] ?? RIM_RGB, share * (down ? pulseAlpha(nowMs) : 1));
       }
     }
   }

@@ -144,6 +144,9 @@ export class DustView {
     this.step(dtS);
   }
 
+  /** Story 16.5 (a TV with several views): is this place shown by one of them? */
+  seen: ((x: number, y: number) => boolean) | null = null;
+
   /** A puff at a rubble box in view (a random point on it), else nothing (no puff off screen). */
   private puffInView(vx: number, vy: number, vw: number, vh: number): void {
     const n = this.spots.length;
@@ -154,6 +157,7 @@ export class DustView {
       if (s.maxX < vx || s.minX > vx + vw || s.maxY < vy || s.minY > vy + vh) continue;
       const x = s.minX + this.rnd() * (s.maxX - s.minX);
       const y = s.minY + this.rnd() * (s.maxY - s.minY);
+      if (this.seen && !this.seen(x, y)) continue;
       const pan = Math.max(-1, Math.min(1, ((x - vx) / vw) * 2 - 1));
       if (this.falls) {
         this.puffs++;

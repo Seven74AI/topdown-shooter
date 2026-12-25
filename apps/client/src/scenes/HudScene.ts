@@ -8,7 +8,8 @@ import { BANNER_SHOW_MS, bannerParts, lootParts, newBannerParts } from "./banner
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_UPGRADE_SMART, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
 import { DISC_CONS, DISC_SHOP, DISC_SWAP, FIXED_FRAME_PAD, FIXED_MENU, FIXED_READY, FIXED_READY_ON, FRAME_PX, H1, H1_FONT, HUD_PLATES, PlateView, SLICE_ACID, SLICE_BADGE, SLICE_BURN, SLICE_PLATE, SLICE_PLATE_PLAIN, SLICE_TAG, WEAPON_ICON_FRAME_H, WEAPON_ICON_FRAME_W, ensureHudPlates, hudWeaponFrame } from "../render/city/hudPlates";
-import { layoutBossBar } from "./bossBar";
+import { layoutBossBar, type BossBarLayout } from "./bossBar";
+import { EVENT_ARROW_CSS_PX } from "../render/EventView";
 import { PingHud } from "./PingHud"; // Story 8.7
 import * as Phaser from "phaser";
 import { dpr, safeArea } from "../display";
@@ -60,6 +61,8 @@ import { MAX_PLAYERS, type Balance } from "@topdown/shared";
 import { COUNTDOWN_LIFT_M, LOW_HP_SHARE, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
 import { SLOT_COLORS, SLOT_COLOR_CSS } from "../render/playerColors";
 import { SplitOverlay } from "../render/split/splitOverlay";
+import { EdgeMarkView } from "../render/split/EdgeMarkView";
+import { EdgePlacer } from "../render/split/edgeMarks";
 import { MATE_ARROW_CSS_PX, MATE_ARROW_MARGIN_CSS_PX, MATE_ARROW_OUTLINE_CSS_PX, MATE_CROSS_CSS_PX, MATE_CROSS_INSET_CSS_PX, MATE_CROSS_THICK_CSS_PX, MATE_DOWNED_SCALE, MATE_LABEL_INSET_CSS_PX, MATE_LABEL_PAD_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateMarkers } from "../render/teammateMarkers";
 import { pulseAlpha, pulseScale } from "../render/pulse";
 import { PerfOverlay } from "../debug/PerfOverlay";
@@ -946,6 +949,7 @@ export class HudScene extends Phaser.Scene {
       );
     }
     this.splitOverlay = this.tv ? new SplitOverlay(this, this.tv) : null; // Story 16.4
+    this.markView = this.tv ? new EdgeMarkView(this, this.tv) : null; // Story 16.5
     this.statusText = this.add.text(0, 0, "", this.outlinedStyle(STATUS_TEXT_PX)).setOrigin(0.5, 0).setVisible(false);
     // Story 9.7c (M1): toasts and the loot line on small H1 plates (Oswald 15 / 14 px).
     this.toastPlate = new PlateView(this, SLICE_PLATE_PLAIN, PLATE_DEPTH);
@@ -1418,6 +1422,32 @@ export class HudScene extends Phaser.Scene {
   }
   private tv: Balance["controls"]["tv"] | null = null;
   private splitOverlay: SplitOverlay | null = null;
+  /** Story 16.5: what the TV points at, at the edge of each view; `bossTv`: the boss's panels among them. */
+  private markView: EdgeMarkView | null = null;
+  private readonly placer = new EdgePlacer();
+  private readonly bossTv = { placer: this.placer, scale: 1, fullM: 1 };
+  private readonly waveRect: HudRect = { x: 0, y: 0, w: 0, h: 0 };
+  private readonly bossBarRect: BossBarLayout = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
+
+  /** Story 16.5: a new frame of marks: the HUD's own plates and buttons first. */
+  private beginMarks(): void {
+    const tv = this.tv;
+    if (!tv) return;
+    const h = this.scale.height;
+    const p = this.placer;
+    p.begin((tv.markGapPct * h) / 100);
+    this.bossTv.scale = (tv.markSizePct * h) / 100 / EVENT_ARROW_CSS_PX;
+    this.bossTv.fullM = tv.lineFullM;
+    if (this.wavePlate.visible) p.block(this.waveRect.x, this.waveRect.y, this.waveRect.w, this.waveRect.h);
+    if (this.model.bossVisible) {
+      const b = layoutBossBar(this.scale.width, this.insets.left, this.insets.top, this.insets.right, dpr(), this.bossBarRect);
+      p.block(b.x, b.y, b.w, b.h);
+    }
+    for (let i = 0; i < this.buttons.count; i++) {
+      const b = this.buttons.at(i);
+      if (b.visible) p.block(b.x, b.y, b.w, b.h);
+    }
+  }
 
   private nameStyle(): Phaser.Types.GameObjects.Text.TextStyle {
     const k = dpr();
@@ -2507,9 +2537,12 @@ export class HudScene extends Phaser.Scene {
     this.drawConsumable(); // Story 5.12
     this.drawWave();
     this.card?.draw(this.model, dpr(), this.scale.width, this.insets); // Story 15.1
-    this.splitOverlay?.draw(this.model.split, this.time.now); // Story 16.4: the TV's lines and arrows
+    this.beginMarks();
+    this.splitOverlay?.draw(this.model.split, this.time.now, this.placer); // Story 16.4: the TV's lines and arrows
     this.drawRushArrows();
-    this.bossHud?.draw(this.model, dpr(), this.insets, this.time.now, this.dangerKeep, this.fillDangerKeep()); // Story 6.5; 9.7d R1: the DANGER panel keeps off these buttons
+    this.bossHud?.draw(this.model, dpr(), this.insets, this.time.now, this.dangerKeep, this.fillDangerKeep(), this.tv ? this.bossTv : null); // Story 6.5; 9.7d R1: the DANGER panel keeps off these buttons
+    if (this.model.marks && this.model.split) this.markView?.draw(this.model.split, this.model.marks, this.placer); // Story 16.5: beside the boss's panels
+    else this.markView?.hide();
     this.drawDowned();
     this.drawTeammates();
     this.drawGhostLabels(); // Story 5.24
@@ -2891,6 +2924,10 @@ export class HudScene extends Phaser.Scene {
       const top = (WAVE_TOP_PX - WAVE_PLATE_PAD_Y + hudBandTop(this.insets.top)) * k;
       const cy = (WAVE_TOP_PX + hudBandTop(this.insets.top) + (WAVE_TEXT_PX * LINE_HEIGHT) / 2) * k;
       const hx = left + WAVE_PLATE_PAD_X * k * sc;
+      this.waveRect.x = left;
+      this.waveRect.y = top;
+      this.waveRect.w = pw;
+      this.waveRect.h = (WAVE_TEXT_PX * LINE_HEIGHT + 2 * WAVE_PLATE_PAD_Y) * k;
       this.wavePlate.place(left, top, pw, (WAVE_TEXT_PX * LINE_HEIGHT + 2 * WAVE_PLATE_PAD_Y) * k, k).setVisible(true);
       this.waveText.setScale(sc).setPosition(hx, cy);
       const tail = this.waveTail.text !== "";

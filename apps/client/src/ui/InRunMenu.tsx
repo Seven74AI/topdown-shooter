@@ -1,3 +1,4 @@
+import { tvSettingsStore } from "../net/tvSettingsStore";
 import { useEffect, useState } from "preact/hooks";
 import { difficultyName } from "@topdown/shared";
 import { uiStore, type UiScreen } from "./uiState";
@@ -184,6 +185,7 @@ export function InRunMenu() {
       </h2>
       <p class="in-run-menu__note">{online ? `${MENU_TEXT.online} · ${difficultyName(lobby.difficulty)}` : MENU_TEXT.solo}</p>
       {/* Story 14.2: the note ends with the level this run is played on */}
+      {tvSettingsStore.tooSlow && <p class="in-run-menu__note" data-testid="tv-too-slow">{MENU_TEXT.tvTooSlow}</p>}
       <div class="in-run-menu__items">
         {visibleMenuItems({ online, isHost, phase: lobby.phase }).map((item, i) => {
           const enabled = item.enabled?.({ online, isHost, phase: lobby.phase }) ?? true;

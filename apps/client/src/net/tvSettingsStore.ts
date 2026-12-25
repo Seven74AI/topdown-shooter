@@ -7,6 +7,8 @@ export type TvSplit = "diagonal" | "straight";
 const KEY = "topdown.tv.split";
 
 let split: TvSplit | null = null;
+/** Story 16.5: this computer is too slow for the slanted lines: straight ones until the run ends, the choice stays. */
+let slowRun = false;
 const listeners = new Set<(s: TvSplit) => void>();
 
 export const tvSettingsStore = {
@@ -21,6 +23,19 @@ export const tvSettingsStore = {
       }
     }
     return split;
+  },
+  /** How the running game splits: the choice, or straight on a slow computer. */
+  get inRun(): TvSplit {
+    return slowRun ? "straight" : this.split;
+  },
+  /** The slanted lines were given up for this run (the ☰ menu says so). */
+  get tooSlow(): boolean {
+    return slowRun && this.split === "diagonal";
+  },
+  setTooSlow(on: boolean): void {
+    if (slowRun === on) return;
+    slowRun = on;
+    for (const l of listeners) l(this.split);
   },
   setSplit(s: TvSplit): void {
     split = s;
@@ -38,5 +53,6 @@ export const tvSettingsStore = {
   /** Tests: as on a fresh page. */
   forget(): void {
     split = null;
+    slowRun = false;
   },
 };

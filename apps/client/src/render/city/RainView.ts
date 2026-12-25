@@ -112,6 +112,16 @@ const F_ASH_EDGE = "fx_ambient_ash_edge";
 const F_ASH_SHADOW = "fx_ambient_ash_shadow";
 
 type K = { x: number; y: number };
+/** A rectangle (m). */
+interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+/** Nothing past the view by more than this is drawn (m): longer than a drop. */
+const CLIP_M = 1;
+const outside = (c: Rect | null, x: number, y: number): boolean => c !== null && (x < c.x - CLIP_M || y < c.y - CLIP_M || x > c.x + c.width + CLIP_M || y > c.y + c.height + CLIP_M);
 
 export class RainView {
   /** Story 9.20: the RN-G / RD-A look this run. */
@@ -121,9 +131,9 @@ export class RainView {
   private readonly ashImgs: Phaser.GameObjects.Image[] = [];
   private readonly ashShadows: Phaser.GameObjects.Image[] = [];
   private readonly wet: Phaser.GameObjects.Image[] = [];
-  private readonly dropSpeed = new Float32Array(RAIN_POOL);
-  private readonly dropPhaseY = new Float32Array(RAIN_POOL);
-  private readonly dropPhaseX = new Float32Array(RAIN_POOL);
+  private readonly dropSpeed: Float32Array;
+  private readonly dropPhaseY: Float32Array;
+  private readonly dropPhaseX: Float32Array;
   /** Today's look: the rain pool currently draws ash (CO3). */
   private ashing = false;
   private readonly hitK: K[] = [];
@@ -140,8 +150,14 @@ export class RainView {
   constructor(
     scene: Phaser.Scene,
     private readonly lowFx: boolean,
+    /** The most drops and the most hits: more on a TV (`controls.json › tv`), whose view is wider (Story 16.5). */
+    private readonly maxDrops = RAIN_POOL,
+    private readonly maxHits = SPLASH_POOL,
   ) {
-    for (let i = 0; i < RAIN_POOL; i++) {
+    this.dropSpeed = new Float32Array(maxDrops);
+    this.dropPhaseY = new Float32Array(maxDrops);
+    this.dropPhaseX = new Float32Array(maxDrops);
+    for (let i = 0; i < maxDrops; i++) {
       this.dropSpeed[i] = RAIN_SPEED_MPS + hash(i + 0.5) * RAIN_SPEED_VAR_MPS;
       this.dropPhaseY[i] = hash(i * 3.1 + 0.7);
       this.dropPhaseX[i] = hash(i * 7.7 + 0.3);
@@ -149,41 +165,42 @@ export class RainView {
     this.photo = fxAtlasReady(scene, AMBIENT);
     if (this.photo) {
       const dk = cropScale(F_DROP, { x: 1, y: 1 });
-      for (let i = 0; i < RAIN_POOL; i++) this.rain.push(ambientImage(scene, F_DROP, RAIN_DEPTH).setDisplaySize(DROP_W_M * dk.x, DROP_LEN_M * dk.y).setRotation(-Math.atan(RAIN_SLANT)));
+      for (let i = 0; i < this.maxDrops; i++) this.rain.push(ambientImage(scene, F_DROP, RAIN_DEPTH).setDisplaySize(DROP_W_M * dk.x, DROP_LEN_M * dk.y).setRotation(-Math.atan(RAIN_SLANT)));
       for (const f of F_HIT) this.hitK.push(cropScale(f, { x: 1, y: 1 }));
-      for (let i = 0; i < SPLASH_POOL; i++) this.splash.push(ambientImage(scene, F_HIT[0], RAIN_DEPTH));
+      for (let i = 0; i < this.maxHits; i++) this.splash.push(ambientImage(scene, F_HIT[0], RAIN_DEPTH));
       for (const f of F_WET) this.wetK.push(cropScale(f, { x: 1, y: 1 }));
       for (let i = 0; i < WET_POOL; i++) this.wet.push(ambientImage(scene, F_WET[i % 2] as string, WET_DEPTH));
       cropScale(F_ASH_FACE, this.faceK);
       cropScale(F_ASH_EDGE, this.edgeK);
       cropScale(F_ASH_SHADOW, this.ashShadowK);
-      for (let i = 0; i < RAIN_POOL; i++) {
+      for (let i = 0; i < this.maxDrops; i++) {
         if (!lowFx) this.ashShadows.push(ambientImage(scene, F_ASH_SHADOW, ASH_DEPTH - 0.001).setDisplaySize(ASH_SHADOW_M * this.ashShadowK.x, ASH_SHADOW_M * (16 / 20) * this.ashShadowK.y).setRotation(i));
         this.ashImgs.push(ambientImage(scene, F_ASH_FACE, ASH_DEPTH));
       }
       return;
     }
-    for (let i = 0; i < RAIN_POOL; i++) this.rain.push(scene.add.image(0, 0, ATLAS_FX, FX_RAIN).setDisplaySize(RAIN_W_M, RAIN_LEN_M).setRotation(-Math.atan(RAIN_SLANT)).setDepth(RAIN_DEPTH).setVisible(false));
-    for (let i = 0; i < SPLASH_POOL; i++) this.splash.push(scene.add.image(0, 0, ATLAS_FX, FX_SPLASH).setDepth(RAIN_DEPTH).setVisible(false));
+    for (let i = 0; i < this.maxDrops; i++) this.rain.push(scene.add.image(0, 0, ATLAS_FX, FX_RAIN).setDisplaySize(RAIN_W_M, RAIN_LEN_M).setRotation(-Math.atan(RAIN_SLANT)).setDepth(RAIN_DEPTH).setVisible(false));
+    for (let i = 0; i < this.maxHits; i++) this.splash.push(scene.add.image(0, 0, ATLAS_FX, FX_SPLASH).setDepth(RAIN_DEPTH).setVisible(false));
   }
 
   /**
    * One frame. `level`: the stage's rain level (× the CO4 flood), 0 under ash; `ash`: CO3 ash falls; `ashCap`: the most
-   * flakes (`decay.json › collapse.maxAshFlakes`); `t` the view's clock (s); the camera's view in metres.
+   * flakes (`decay.json › collapse.maxAshFlakes`); `t` the view's clock (s); the camera's view in metres. Story 16.5: only what
+   * falls inside `clip` is drawn (one view of a TV shows its part of the rain over the whole screen).
    */
-  update(world: Readonly<World>, ash: boolean, level: number, ashCap: number, t: number, viewX: number, viewY: number, viewW: number, viewH: number): void {
+  update(world: Readonly<World>, ash: boolean, level: number, ashCap: number, t: number, viewX: number, viewY: number, viewW: number, viewH: number, clip: Rect | null = null): void {
     const rk = rainK(); // Story 10.1 (B3): rain, splashes and ash flakes × 1 / 0.5 / 0
     const spanY = viewH + 2 * RAIN_MARGIN_M;
     const spanX = viewW + 2 * RAIN_MARGIN_M;
-    const cap = Math.min(RAIN_POOL, ashCap);
-    const n = weatherDropCount(ash, level, rk, viewW, viewH, RAIN_PER_M2, RAIN_POOL, cap, this.lowFx); // positional: no allocation per frame
+    const cap = Math.min(this.maxDrops, (ashCap * this.maxDrops) / RAIN_POOL);
+    const n = weatherDropCount(ash, level, rk, viewW, viewH, RAIN_PER_M2, this.maxDrops, cap, this.lowFx); // positional: no allocation per frame
     if (!this.photo && ash !== this.ashing) this.setAsh(ash);
     const dim = rainAlphaFor(world as World, 1); // Story 6.3 (D7): × 0.35 in a blackout
     const rainA = ash ? ASH_ALPHA : (this.photo ? DROP_ALPHA : RAIN_ALPHA) * dim;
     const speedK = ash ? ASH_SPEED_K : 1;
     const drops = this.photo && ash ? 0 : n;
     let shown = 0;
-    for (let i = 0; i < RAIN_POOL; i++) {
+    for (let i = 0; i < this.maxDrops; i++) {
       const img = this.rain[i] as Phaser.GameObjects.Image;
       if (i >= drops) {
         if (img.visible) img.setVisible(false);
@@ -192,15 +209,21 @@ export class RainView {
       const yOff = ((this.dropPhaseY[i] as number) * spanY + t * (this.dropSpeed[i] as number) * speedK) % spanY;
       const drift = ash ? Math.sin(t * 0.8 + i) * 0.4 + t * ASH_DRIFT_MPS : yOff * RAIN_SLANT;
       const xOff = ((((this.dropPhaseX[i] as number) * spanX + drift) % spanX) + spanX) % spanX;
-      img.setPosition(viewX - RAIN_MARGIN_M + xOff, viewY - RAIN_MARGIN_M + yOff).setAlpha(rainA);
+      const x = viewX - RAIN_MARGIN_M + xOff;
+      const y = viewY - RAIN_MARGIN_M + yOff;
+      if (outside(clip, x, y)) {
+        if (img.visible) img.setVisible(false);
+        continue;
+      }
+      img.setPosition(x, y).setAlpha(rainA);
       if (!img.visible) img.setVisible(true);
       shown++;
     }
     this.dropsShown = shown;
-    if (this.photo) this.updateAsh(ash ? n : 0, t, spanX, spanY, viewX, viewY);
-    const splashes = ash ? 0 : Math.round(SPLASH_POOL * Math.min(1, level * rk) * (this.lowFx ? 0.5 : 1));
+    if (this.photo) this.updateAsh(ash ? n : 0, t, spanX, spanY, viewX, viewY, clip);
+    const splashes = ash ? 0 : Math.round(this.maxHits * Math.min(1, level * rk) * (this.lowFx ? 0.5 : 1));
     let hits = 0;
-    for (let i = 0; i < SPLASH_POOL; i++) {
+    for (let i = 0; i < this.maxHits; i++) {
       const img = this.splash[i] as Phaser.GameObjects.Image;
       if (i >= splashes) {
         if (img.visible) img.setVisible(false);
@@ -211,6 +234,10 @@ export class RainView {
       const cyc = Math.floor(phase);
       const x = viewX + hash(i * 13 + cyc) * viewW;
       const y = viewY + hash(i * 29 + cyc) * viewH;
+      if (outside(clip, x, y)) {
+        if (img.visible) img.setVisible(false);
+        continue;
+      }
       if (!this.photo) {
         const w = Math.max(0.01, ph * SPLASH_W_M);
         img.setPosition(x, y).setDisplaySize(w, w / 2).setAlpha((1 - ph) * SPLASH_ALPHA);
@@ -234,12 +261,15 @@ export class RainView {
       hits++;
     }
     this.hitsShown = hits;
-    if (this.photo) this.updateWet(!ash && level > 0 && rk > 0, viewX, viewY, viewW, viewH);
+    if (!this.photo) return;
+    const wet = !ash && level > 0 && rk > 0;
+    if (clip) this.updateWet(wet, clip.x, clip.y, clip.width, clip.height);
+    else this.updateWet(wet, viewX, viewY, viewW, viewH);
   }
 
   /** RD-A: `n` tumbling flakes on the rain pool's paths (same phases, speeds and drift as today), each with its shadow. */
-  private updateAsh(n: number, t: number, spanX: number, spanY: number, viewX: number, viewY: number): void {
-    for (let i = 0; i < RAIN_POOL; i++) {
+  private updateAsh(n: number, t: number, spanX: number, spanY: number, viewX: number, viewY: number, clip: Rect | null): void {
+    for (let i = 0; i < this.maxDrops; i++) {
       const img = this.ashImgs[i] as Phaser.GameObjects.Image;
       const sh = this.ashShadows[i];
       if (i >= n) {
@@ -252,6 +282,11 @@ export class RainView {
       const xOff = ((((this.dropPhaseX[i] as number) * spanX + drift) % spanX) + spanX) % spanX;
       const x = viewX - RAIN_MARGIN_M + xOff;
       const y = viewY - RAIN_MARGIN_M + yOff;
+      if (outside(clip, x, y)) {
+        if (img.visible) img.setVisible(false);
+        if (sh?.visible) sh.setVisible(false);
+        continue;
+      }
       // the tumble: face-on, edge-on, face-on (squashed by its turn)
       const tumble = Math.cos(t * (1.5 + (this.dropPhaseX[i] as number)) + i);
       const edge = Math.abs(tumble) < 0.35;

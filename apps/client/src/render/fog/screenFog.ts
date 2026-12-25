@@ -1,4 +1,5 @@
 import { createFogBeam, createFogRadii, flashlightOf, fogBeamsOn, fogRadiiOf, fogVisibility, type FogBeam, type FogRadii, type PlayerState, type World } from "@topdown/shared";
+import type { Lookers } from "../split/lookers";
 
 /** The drawn pose of a survivor (PlayerView: predicted for me, interpolated for teammates). */
 export interface FogPose {
@@ -26,11 +27,8 @@ export class ScreenFog {
   viewerX = 0;
   viewerY = 0;
   on = false;
-  /** Story 16.4: on a TV with several survivors: whoever one of them sees is drawn, and no single ring of fog (per view: Story 16.5). */
-  watchers = 0;
-  private watchX: ArrayLike<number> = [];
-  private watchY: ArrayLike<number> = [];
-  private watching: ArrayLike<number> = [];
+  /** Story 16.4: a TV's survivors: whoever one of them sees is drawn (each view's own ring of fog: `FogView.lookers`). */
+  private lookers: Lookers | null = null;
   /** Story 12.3 (AC 5): 0 → 1 the fog of war lifts (the extraction's fly-out); 1 = gone (`on` false). */
   lift = 0;
   private world: World | null = null;
@@ -53,12 +51,9 @@ export class ScreenFog {
     this.world = null;
   }
 
-  /** The TV's survivors by slot (kept, not copied) and how many there are now; 0 or 1: the one viewer of `update`. */
-  watch(x: ArrayLike<number>, y: ArrayLike<number>, here: ArrayLike<number>, count: number): void {
-    this.watchX = x;
-    this.watchY = y;
-    this.watching = here;
-    this.watchers = count;
+  /** The TV's survivors (kept, not copied); nobody: the one viewer of `update`. */
+  watch(lookers: Lookers): void {
+    this.lookers = lookers;
   }
 
   private readonly addBeam = (p: PlayerState, id: string): void => {
@@ -77,10 +72,9 @@ export class ScreenFog {
   visibility(x: number, y: number): number {
     if (!this.on) return 1;
     let v = 0;
-    if (this.watchers > 1) {
-      for (let i = 0; i < this.watching.length && v < 1; i++) {
-        if (this.watching[i] === 1) v = Math.max(v, fogVisibility(this.radii, this.watchX[i] as number, this.watchY[i] as number, x, y, this.beams, this.beamCount));
-      }
+    const l = this.lookers;
+    if (l !== null && l.n > 0) {
+      for (let i = 0; i < l.n && v < 1; i++) v = Math.max(v, (l.k[i] as number) * fogVisibility(this.radii, l.x[i] as number, l.y[i] as number, x, y, this.beams, this.beamCount));
     } else v = fogVisibility(this.radii, this.viewerX, this.viewerY, x, y, this.beams, this.beamCount);
     return this.lift > 0 ? v + (1 - v) * this.lift : v; // Story 12.3: the horde shows through as the fog lifts
   }

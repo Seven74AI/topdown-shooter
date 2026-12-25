@@ -1,3 +1,4 @@
+import type { EdgeMarks } from "./split/edgeMarks";
 import type * as Phaser from "phaser";
 import { EVENT_KINDS, EVENT_PHASE, type StampedeLane, type World } from "@topdown/shared";
 import { EVENT_AMBER_HEX, EVENT_ATLAS, EVENT_FRAMES, PIN_H, PIN_TIP_Y, PIN_W, ensureEventTextures } from "./city/eventArt";
@@ -76,7 +77,13 @@ interface Grit {
   spin: number;
 }
 
+/** The colour of an event's arrow: gas, a pick-up, or an alarm. */
+const tipFrameOf = (look: { readonly icon: string }): string => (look.icon === "flame" ? EVENT_FRAMES.arrowTipGas : look.icon === "gun" || look.icon === "person" ? EVENT_FRAMES.arrowTipWhite : EVENT_FRAMES.arrowTip);
+
 export class EventView {
+  /** Story 16.5 (a TV): this frame's marks go here, and nothing is drawn at the edge; null: today's edge arrow. */
+  marks: EdgeMarks | null = null;
+
   private readonly pin: Phaser.GameObjects.Image;
   private readonly ring: Phaser.GameObjects.Image;
   private readonly arc: Phaser.GameObjects.Graphics;
@@ -194,11 +201,12 @@ export class EventView {
       }
     }
     // The edge arrow (D10; review M2: placed in screen px off the wave controls, inside the safe area).
-    const pxPerM = vw > 0 ? sw / vw : 1;
+    const marks = this.marks;
+    const pxPerM = marks ? marks.ppm : vw > 0 ? sw / vw : 1;
     const arrowPx = EVENT_ARROW_CSS_PX * k;
     const boss = this.bossBarShown ? layoutBossBar(sw, insets.left, insets.top, insets.right, k, this.bossRect) : null;
     const controls = waveControlRects(sw, sh, insets, k, this.controls, boss);
-    const onEdge = look.visible && placeEventArrow((look.x - vx) * pxPerM, (look.y - vy) * pxPerM, sw, sh, insets, k, arrowPx, controls, this.arrowAt);
+    const onEdge = look.visible && !marks && placeEventArrow((look.x - vx) * pxPerM, (look.y - vy) * pxPerM, sw, sh, insets, k, arrowPx, controls, this.arrowAt);
     this.arrow.setVisible(onEdge);
     this.tip.setVisible(onEdge);
     if (onEdge) {
@@ -208,11 +216,12 @@ export class EventView {
       const ey = vy + e.y / pxPerM;
       this.arrow.setFrame(arrowFrameOf(look)).setDisplaySize(discM, discM).setPosition(ex, ey);
       this.tip
-        .setFrame(look.icon === "flame" ? EVENT_FRAMES.arrowTipGas : look.icon === "gun" || look.icon === "person" ? EVENT_FRAMES.arrowTipWhite : EVENT_FRAMES.arrowTip)
+        .setFrame(tipFrameOf(look))
         .setDisplaySize(discM * EVENT_ARROW_TIP_FRAC, discM * EVENT_ARROW_TIP_FRAC)
         .setPosition(ex + Math.cos(e.angle) * discM * EVENT_ARROW_TIP_OFFSET, ey + Math.sin(e.angle) * discM * EVENT_ARROW_TIP_OFFSET)
         .setRotation(e.angle);
     }
+    if (marks && look.visible) marks.add(look.x, look.y, EVENT_ATLAS, arrowFrameOf(look), EVENT_ATLAS, tipFrameOf(look));
     this.updateCar(look.visible && kind === "car_alarm" && look.blinkOn);
     this.updateStampede(dtS, look.chevrons ? look.lane : -1);
     if (this.photo) this.updateArrow(look.lane, look.stampedeS);
@@ -220,7 +229,8 @@ export class EventView {
     // px, off the wave controls / HP block, inside the safe area).
     const f = look.flag;
     // Review L11: it also keeps off the NPC arrow's drawn rect (the two never overlap).
-    const flagEdge = f.visible && placeSecondEventArrow((f.x - vx) * pxPerM, (f.y - vy) * pxPerM, sw, sh, insets, k, arrowPx, controls, onEdge ? this.arrowAt : null, this.flagAt, this.flagHold);
+    if (marks && f.visible) marks.add(f.x, f.y, EVENT_ATLAS, EVENT_FRAMES.arrowFlag, EVENT_ATLAS, EVENT_FRAMES.arrowTipWhite);
+    const flagEdge = f.visible && !marks && placeSecondEventArrow((f.x - vx) * pxPerM, (f.y - vy) * pxPerM, sw, sh, insets, k, arrowPx, controls, onEdge ? this.arrowAt : null, this.flagAt, this.flagHold);
     f.edge.visible = flagEdge;
     this.flagShown = flagEdge; // Story 8.7
     if (!f.visible) {

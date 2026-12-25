@@ -1,3 +1,4 @@
+import type { EdgeMarks } from "./split/edgeMarks";
 import type * as Phaser from "phaser";
 import { MAX_PLAYERS, PING_SHOW_MS } from "@topdown/shared";
 import { aboveDarkness } from "./darkness/aboveDark";
@@ -31,6 +32,8 @@ interface SlotObjs {
  * 6.8 event-arrow rule; decision 8.7 B6: drawn here like the event arrow, not in HudScene).
  */
 export class PingView {
+  /** Story 16.5 (a TV): this frame's marks go here, and nothing is drawn at the edge; null: today's edge arrow. */
+  marks: EdgeMarks | null = null;
   private readonly objs: SlotObjs[] = [];
   private readonly arrows: PingArrows = newPingArrows();
 
@@ -70,8 +73,12 @@ export class PingView {
    * B4) per slot the teammate edge arrow's rect (null = none).
    */
   update(model: PingModel, nowMs: number, vx: number, vy: number, vw: number, sw: number, sh: number, k: number, insets: Insets, hud: readonly ScreenRect[], others: readonly (Readonly<ScreenRect> | null)[], mates?: readonly (Readonly<ScreenRect> | null)[]): void {
-    const pxPerM = vw > 0 ? sw / vw : 1;
-    placePingArrows(model, vx, vy, pxPerM, sw, sh, insets, k, hud, others, this.arrows, mates);
+    const marks = this.marks;
+    const pxPerM = marks ? marks.ppm : vw > 0 ? sw / vw : 1;
+    if (marks) {
+      this.arrows.shown.fill(false);
+      this.arrows.wordBelow.fill(false);
+    } else placePingArrows(model, vx, vy, pxPerM, sw, sh, insets, k, hud, others, this.arrows, mates);
     const iconM = (PING_ICON_CSS_PX * k) / pxPerM;
     const wordHM = (PING_WORD_CSS_PX * k) / pxPerM;
     const liftM = (PING_LIFT_CSS_PX * k) / pxPerM;
@@ -91,6 +98,13 @@ export class PingView {
       const age = nowMs - p.startMs;
       const alpha = age > PING_SHOW_MS - PING_FADE_MS ? Math.max(0, (PING_SHOW_MS - age) / PING_FADE_MS) : 1;
       const glyphFrame = PING_GLYPHS[p.kind] as string;
+      if (marks) {
+        const m = marks.add(p.x, p.y, ATLAS_PING, PING_DISC, ATLAS_PING, PING_TIP, SLOT_COLORS[i] ?? 0xffffff);
+        m.glyph.key = ATLAS_PING;
+        m.glyph.frame = glyphFrame;
+        m.glyph.tint = 0xffffff;
+        m.alpha = alpha;
+      }
       if (inView) {
         const pop = age < PING_POP_MS ? 0.4 + (0.6 * Math.max(0, age)) / PING_POP_MS : 1;
         const cx = p.x;

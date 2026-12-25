@@ -4,7 +4,7 @@ baseline_commit: e3ddd97
 
 # Story 16.5: Darkness and effects in every view
 
-Status: ready-for-dev
+Status: in-progress
 
 Read first: `epics.md` › Epic 16, `16-4-dynamic-diagonal-split.md` (above all "Notes for the merge"), `docs/art/tv-mode/spike/report.md`, `docs/perf/epic-10-memory-battery.md`. The designer tests only at the end (16.9).
 

@@ -51,8 +51,8 @@ export interface BossCue {
   bannerColor: string;
   bannerMs: number;
   sound: BossSound;
-  /** How far the picture shakes, as a share of the view (0 = not at all). */
-  shake: number;
+  /** The picture of a survivor within this distance of the event shakes, by `BOSS_SHAKE` (m; 0 = nobody's). */
+  shakeWithinM: number;
   buzz: boolean;
   music: "" | "start";
 }
@@ -62,12 +62,12 @@ export function evacSubtitle(killerName: string, pay: number): string {
   return killerName ? `+${pay} to everyone\n${killerName} finished it` : `+${pay} to everyone`;
 }
 
-export function bossCue(e: SimEvent, localId: string, meX: number, meY: number, out: BossCue, killerName = "", killPay = 150): BossCue {
+export function bossCue(e: SimEvent, localId: string, out: BossCue, killerName = "", killPay = 150): BossCue {
   out.banner = "";
   out.bannerColor = "";
   out.bannerMs = 0;
   out.sound = "";
-  out.shake = 0;
+  out.shakeWithinM = 0;
   out.buzz = false;
   out.music = "";
   const stale = "ageS" in e && (e.ageS ?? 0) > BOSS_STALE_S;
@@ -86,7 +86,7 @@ export function bossCue(e: SimEvent, localId: string, meX: number, meY: number, 
     case "boss.slammed":
       if (stale) break;
       out.sound = "boss_slam";
-      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M ? BOSS_SHAKE : 0;
+      out.shakeWithinM = BOSS_SLAM_SHAKE_M;
       break;
     case "boss.telegraph": // Story 6.6: the charge's scrape, the throw's lift; Story 9.10: the slam's strained roar
       if (stale) break;
@@ -98,19 +98,19 @@ export function bossCue(e: SimEvent, localId: string, meX: number, meY: number, 
       out.bannerColor = BOSS_AMBER;
       out.bannerMs = BOSS_CRASH_BANNER_MS;
       out.sound = "boss_crash";
-      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M ? BOSS_SHAKE : 0;
+      out.shakeWithinM = BOSS_SLAM_SHAKE_M;
       break;
     case "boss.thrown_impact":
       if (stale) break;
       out.sound = "boss_throw_impact";
-      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_THROW_SHAKE_M ? BOSS_SHAKE : 0;
+      out.shakeWithinM = BOSS_THROW_SHAKE_M;
       break;
     case "boss.enraged": // Story 6.7: a woken tab never shows a late ENRAGED (the red bar shows it anyway)
       if (stale) break;
       out.banner = BOSS_ENRAGED_BANNER;
       out.bannerColor = BOSS_RED;
       out.sound = "boss_roar_enrage";
-      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M ? BOSS_SHAKE : 0;
+      out.shakeWithinM = BOSS_SLAM_SHAKE_M;
       break;
     case "boss.crawler_dropped":
       if (!stale) out.sound = "boss_crawler_drop";

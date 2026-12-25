@@ -4,6 +4,7 @@ import { DOWNTOWN_MAP, addPlayer, applyDecayStage, createWorld, gearBit, gamepla
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0 } }));
 vi.mock("../city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("../city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
 
+import { Lookers } from "../split/lookers";
 import { ScreenFog } from "./screenFog";
 import { FogView, FOG_DEPTH } from "./FogView";
 import { DarknessView } from "../darkness/DarknessView";
@@ -62,14 +63,21 @@ describe("Story 6.4 ScreenFog: what my screen shows (F3, F6; D2, D10)", () => {
 
   it("Story 16.4: with several survivors on the TV a place is seen when any of them sees it; the empty seats see nothing", () => {
     const fog = new ScreenFog();
-    fog.watch([20, 40, 5, 0], [16, 16, 5, 0], [1, 1, 0, 0], 2);
+    const two = new Lookers();
+    two.add(20, 16, 1);
+    two.add(40, 16, 1);
+    fog.watch(two);
     fog.update(world(5), 20, 16, () => undefined);
     expect(fog.visibility(20, 16 + 8.9)).toBe(1);
     expect(fog.visibility(40, 16 + 8.9)).toBe(1);
     expect(fog.visibility(30, 27)).toBe(0);
     expect(fog.visibility(5, 5)).toBe(0);
-    fog.watch([20, 40, 5, 0], [16, 16, 5, 0], [1, 0, 0, 0], 1); // one left: the viewer alone, as on a phone
+    two.k[1] = 0.5; // Story 16.5: on their way out
+    expect(fog.visibility(40, 16)).toBe(0.5);
+    two.n = 1;
     expect(fog.visibility(40, 16)).toBe(0);
+    two.n = 0; // nobody: the viewer alone, as on a phone
+    expect([fog.visibility(20, 16), fog.visibility(40, 16)]).toEqual([1, 0]);
   });
 
   it("Story 12.3 (AC 5): the fog lifts over the fly-out (the horde shows through), gone at 1; a boarded body casts no beam", () => {

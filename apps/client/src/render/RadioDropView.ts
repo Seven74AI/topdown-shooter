@@ -1,3 +1,4 @@
+import type { EdgeMarks } from "./split/edgeMarks";
 import type * as Phaser from "phaser";
 import { DROP_PHASE, EVENT_KINDS, EVENT_PHASE, type World } from "@topdown/shared";
 import { EVENT_ATLAS, EVENT_FRAMES, PIN_H, PIN_TIP_Y, PIN_W } from "./city/eventArt";
@@ -17,6 +18,8 @@ const RING_M = 1.1;
 const SUPPLY = EVENT_KINDS.indexOf("supply_drop");
 
 export class RadioDropView {
+  /** Story 16.5 (a TV): this frame's marks go here, and nothing is drawn at the edge; null: today's edge arrow. */
+  marks: EdgeMarks | null = null;
   private readonly active: World["special"]["active"];
   private readonly asEvent: World;
   private readonly look = createEventMarkerLook();
@@ -53,7 +56,7 @@ export class RadioDropView {
     a.x = d.x;
     a.y = d.y;
     const look = eventMarkerLook(this.asEvent, Number.isFinite(serverTick) ? serverTick : this.world.tick, vx, vy, vw, vh, 0, this.look);
-    const ppm = vw > 0 ? sw / vw : 1;
+    const ppm = this.marks ? this.marks.ppm : vw > 0 ? sw / vw : 1;
     const px = EVENT_ARROW_CSS_PX * k;
     const disc = (px * EVENT_ARROW_DISC_FRAC) / ppm;
     pickups.update(dtS, look, this.clockS, disc);
@@ -64,7 +67,8 @@ export class RadioDropView {
       pin.setPosition(look.x, look.y + bob);
       const u = (this.clockS * 0.9) % 1;
       if (look.pulse) ring.setPosition(look.x, look.y).setDisplaySize(RING_M * (0.4 + u * 1.6), RING_M * (0.4 + u * 1.6)).setAlpha(0.6 * (1 - u));
-      this.onEdge = placeEventArrow((look.x - vx) * ppm, (look.y - vy) * ppm, sw, sh, insets, k, px, avoid, this.at);
+      if (this.marks) this.marks.add(look.x, look.y, EVENT_ATLAS, EVENT_FRAMES.arrowGun, EVENT_ATLAS, EVENT_FRAMES.arrowTipWhite);
+      else this.onEdge = placeEventArrow((look.x - vx) * ppm, (look.y - vy) * ppm, sw, sh, insets, k, px, avoid, this.at);
     } else this.at.side = 0;
     arrow.setVisible(this.onEdge);
     tip.setVisible(this.onEdge);

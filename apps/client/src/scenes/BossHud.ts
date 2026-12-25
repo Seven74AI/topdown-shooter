@@ -6,11 +6,14 @@ import { bossMarker, type BossMarker } from "../render/bossMarker";
 import { BOSS_BAR_NAME_CSS_PX } from "../ui/sizes";
 import { BOSS_BAR_NOTCH, bossBarHidden, layoutBossBanner, layoutBossBar, type BossBarLayout } from "./bossBar";
 import type { HudModel } from "./hudModel";
+import { markShare, type EdgePlacer } from "../render/split/edgeMarks";
+import type { LayoutView } from "../render/split/screenLayout";
+import type { SplitMap } from "../render/split/splitMap";
 import { fxAtlasReady, fxTextureKey } from "../render/fx/fxAtlases";
 import { bwFrame, type BwFrame } from "../render/bossWarnFx";
 import { BOSS_FX_FAMILY, BW_FRAME, P1_BAR, displayLevel } from "../render/bossWarnLook";
 import { guardTextures } from "../render/city/canvasTexture";
-import { MARKER_MARGIN_CSS_PX, PANEL_SCALE, PLATE_GAP_CSS_PX, newDangerPlace, placeDangerPanel } from "./dangerPanel";
+import { CHEVRON_ROOM_CSS_PX, MARKER_MARGIN_CSS_PX, PANEL_SCALE, PLATE_GAP_CSS_PX, newDangerPlace, placeDangerPanel } from "./dangerPanel";
 import type { HudRect } from "./hudTopLayout";
 
 /**
@@ -46,7 +49,6 @@ export class BossHud {
   private readonly banner: Phaser.GameObjects.Image;
   private readonly chevrons: Phaser.GameObjects.Graphics;
   private readonly layout: BossBarLayout = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
-  private readonly at = { x: 0, y: 0 };
   private readonly marker: BossMarker = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
   private readonly place = newDangerPlace();
   /** Story 9.7d R2: the arrival banner's rect while it shows (its own copy: the bar re-uses `layout`). */
@@ -109,7 +111,7 @@ export class BossHud {
   }
 
   /** Once per HUD frame. `k` = device px per CSS px; insets in CSS px; `nowMs` the scene clock. */
-  draw(m: HudModel, k: number, insets: { top: number; right: number; bottom: number; left: number }, nowMs: number, keep: readonly HudRect[] = [], keepCount = 0): void {
+  draw(m: HudModel, k: number, insets: { top: number; right: number; bottom: number; left: number }, nowMs: number, keep: readonly HudRect[] = [], keepCount = 0, tv: { readonly placer: EdgePlacer; readonly scale: number; readonly fullM: number } | null = null): void {
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
     const t = nowMs / 1000;
@@ -168,24 +170,20 @@ export class BossHud {
         .setAlpha(fl * (0.85 + 0.15 * Math.sin(t * 6)))
         .setVisible(true);
     } else if (this.banner.visible) this.banner.setVisible(false);
+    const views = m.marks && m.split && tv ? m.split : null;
+    if (views && tv) this.drawViews(m, views, tv.placer, tv.scale, tv.fullM, t);
+    else if (this.viewPanels.length > 0) for (const p of this.viewPanels) p.setVisible(false);
     // The edge panel (screen px from the model's camera).
-    let sx = (m.bossX - m.camX) * m.camZoom;
-    let sy = (m.bossY - m.camY) * m.camZoom;
-    if (m.split?.on === true) {
-      // Story 16.4: where a view shows it; in none: off the screen, on its side of the nearest view
-      const seen = m.split.project(m.bossX, m.bossY, this.at);
-      const far = seen ? 1 : 1 + (w + h) / Math.max(1, Math.hypot(this.at.x - w / 2, this.at.y - h / 2));
-      sx = w / 2 + (this.at.x - w / 2) * far;
-      sy = h / 2 + (this.at.y - h / 2) * far;
-    }
+    const sx = views ? w / 2 : (m.bossX - m.camX) * m.camZoom; // (a TV's views have their own)
+    const sy = views ? h / 2 : (m.bossY - m.camY) * m.camZoom;
     const mk = bossMarker(m.bossState, m.bossAtkKind, sx, sy, w, h, MARKER_MARGIN_CSS_PX * k, this.marker);
     if (!mk.visible) {
       if (this.panel.visible) {
         this.panel.setVisible(false);
         this.plate.setVisible(false);
-        this.chevrons.clear().setVisible(false);
+        if (!views) this.chevrons.clear().setVisible(false);
       }
-      if (this.timeBar.visible) this.timeBar.clear().setVisible(false);
+      if (!views && this.timeBar.visible) this.timeBar.clear().setVisible(false);
       return;
     }
     // P1-G: steady during a warning, building 80 → 100 % (the flicker only while it walks)
@@ -206,24 +204,8 @@ export class BossHud {
     const x = place.x;
     const y = place.y;
     this.show(this.panel, "danger", pw, ph).setPosition(x, y).setAlpha(lv).setVisible(true);
-    // chevrons marching out of the panel toward the boss
-    const ca = Math.cos(mk.angle);
-    const sa = Math.sin(mk.angle);
-    const edge = Math.min(Math.abs(ca) > 1e-3 ? (pw / 2 - 10 * k) / Math.abs(ca) : Infinity, Math.abs(sa) > 1e-3 ? (ph / 2 - 10 * k) / Math.abs(sa) : Infinity);
     const g = this.chevrons.clear();
-    for (let i = 0; i < 3; i++) {
-      const ph2 = (t * 2 + i / 3) % 1;
-      const d = edge + (PLATE_GAP_CSS_PX + 6 + i * 9) * k;
-      const cx = x + ca * d;
-      const cy = y + sa * d;
-      const a = 9 * k;
-      g.lineStyle(3 * k, HUD_RED, (0.3 + 0.7 * (1 - Math.abs(ph2 - 0.5) * 2)) * lv);
-      // a ">" pointing along the angle: two strokes from the arms to the tip
-      const tipX = cx + ca * 4 * k;
-      const tipY = cy + sa * 4 * k;
-      g.lineBetween(cx - ca * 4 * k - sa * a, cy - sa * 4 * k + ca * a, tipX, tipY);
-      g.lineBetween(cx - ca * 4 * k + sa * a, cy - sa * 4 * k - ca * a, tipX, tipY);
-    }
+    this.march(g, x, y, mk.angle, pw, ph, k, t, lv);
     g.setVisible(true);
     if (plate === undefined) {
       if (this.plate.visible) this.plate.setVisible(false);
@@ -247,6 +229,71 @@ export class BossHud {
       tb.setVisible(true);
     } else if (this.timeBar.visible) this.timeBar.clear().setVisible(false);
   }
+
+  /** Chevrons marching out of a panel at (x, y) toward the boss. */
+  private march(g: Phaser.GameObjects.Graphics, x: number, y: number, angle: number, pw: number, ph: number, k: number, t: number, alpha: number): void {
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    const edge = panelEdge(ca, sa, pw, ph, k);
+    for (let i = 0; i < 3; i++) {
+      const ph2 = (t * 2 + i / 3) % 1;
+      const d = edge + (PLATE_GAP_CSS_PX + 6 + i * 9) * k;
+      const cx = x + ca * d;
+      const cy = y + sa * d;
+      const a = 9 * k;
+      g.lineStyle(3 * k, HUD_RED, (0.3 + 0.7 * (1 - Math.abs(ph2 - 0.5) * 2)) * alpha);
+      // a ">" pointing along the angle: two strokes from the arms to the tip
+      const tipX = cx + ca * 4 * k;
+      const tipY = cy + sa * 4 * k;
+      g.lineBetween(cx - ca * 4 * k - sa * a, cy - sa * 4 * k + ca * a, tipX, tipY);
+      g.lineBetween(cx - ca * 4 * k + sa * a, cy - sa * 4 * k - ca * a, tipX, tipY);
+    }
+  }
+
+  /** Story 16.5: a TV's panels, one per view (made when a boss first needs them). */
+  private readonly viewPanels: Phaser.GameObjects.Image[] = [];
+  private readonly viewAt = { x: 0, y: 0, angle: 0 };
+
+  /**
+   * Story 16.5 (AC 6): every view of a TV that doesn't show the boss has the panel at its own edge. Only one plate in each, so four
+   * views stay readable: DANGER, and while an attack comes that attack's own plate with its time bar.
+   */
+  private drawViews(m: HudModel, map: SplitMap, placer: EdgePlacer, k: number, fullM: number, t: number): void {
+    const mk = bossMarker(m.bossState, m.bossAtkKind, -1, -1, 1, 1, 0, this.marker); // as if it were off every screen
+    const kind = mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0;
+    const plate: HudPlate = PLATES[kind] ?? "danger";
+    const size = hudFrameCssSize(plate);
+    const pw = size.w * PANEL_SCALE * k;
+    const ph = size.h * PANEL_SCALE * k;
+    const lv = this.screen ? displayLevel(m.bossAtkProgress, hudFlicker(t)) : hudFlicker(t);
+    const g = this.chevrons.clear().setVisible(mk.visible);
+    const tb = this.timeBar.clear().setVisible(mk.visible);
+    const at = this.viewAt;
+    for (let i = 0; i < map.layout.views.length; i++) {
+      const on = mk.visible && i < map.layout.count && (map.layout.views[i] as LayoutView).mask !== 0;
+      const alpha = on ? lv * markShare(map, i, m.bossX, m.bossY, fullM) : 0;
+      let img = this.viewPanels[i];
+      if (alpha <= 0.01 || !placer.place(map, i, m.bossX, m.bossY, CHEVRON_ROOM_CSS_PX * k, pw / 2, ph / 2, at)) {
+        img?.setVisible(false);
+        continue;
+      }
+      if (!img) this.viewPanels[i] = img = this.scene.add.image(0, 0, this.panel.texture.key, this.panel.frame.name).setDepth(this.panel.depth);
+      this.show(img, plate, pw, ph).setPosition(at.x, at.y).setAlpha(alpha).setVisible(true);
+      this.march(g, at.x, at.y, at.angle, pw, ph, k, t, alpha);
+      const out = panelEdge(Math.cos(at.angle), Math.sin(at.angle), pw, ph, k) + (CHEVRON_ROOM_CSS_PX * k) / 2;
+      placer.keep(at.x + Math.cos(at.angle) * out, at.y + Math.sin(at.angle) * out, (CHEVRON_ROOM_CSS_PX * k) / 2, (CHEVRON_ROOM_CSS_PX * k) / 2);
+      if (plate === "danger" || m.bossAtkProgress < 0) continue;
+      const bw = pw - 2 * P1_BAR.insetCss * k;
+      const by = at.y + ph / 2 + P1_BAR.gapCss * k;
+      tb.fillStyle(P1_BAR.trackColor, P1_BAR.trackA * alpha).fillRect(at.x - bw / 2, by, bw, P1_BAR.hCss * k);
+      tb.fillStyle(P1_BAR.color, alpha).fillRect(at.x - bw / 2, by, bw * Math.min(1, m.bossAtkProgress), P1_BAR.hCss * k);
+    }
+  }
+}
+
+/** From a panel's middle to its rim along (ca, sa). */
+function panelEdge(ca: number, sa: number, pw: number, ph: number, k: number): number {
+  return Math.min(Math.abs(ca) > 1e-3 ? (pw / 2 - 10 * k) / Math.abs(ca) : Infinity, Math.abs(sa) > 1e-3 ? (ph / 2 - 10 * k) / Math.abs(sa) : Infinity);
 }
 
 /** P1-G: the plates' screen frames in the `boss` FX atlas (null when one is missing: today's plates). */
