@@ -1,5 +1,5 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { BYTES, C2S, GRAB, INPUT_BYTES, NEUTRAL_INPUT, VIEW_TICK_SCALE, ZOMBIE_STATE, encodeInput, endWave, killZombie, spawnZombie, ticksFor, type PlayerState, type RunStateView } from "@topdown/shared";
+import { BYTES, C2S, GRAB, INPUT_BYTES, NEUTRAL_INPUT, VIEW_TICK_SCALE, ZOMBIE_STATE, encodeInput, endWave, killZombie, offerGrab, spawnZombie, ticksFor, type PlayerState, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openPglite, type Database } from "../db/client";
 import { bootTestServer } from "../test/bootTestServer";
@@ -122,5 +122,55 @@ describe("Story 15.7 online", () => {
     for (const s of l.clients) await vi.waitFor(() => expect([s.state.phase, ...held(s)]).toEqual(["build"]), { timeout: 5000 });
     const late = await join(l, c);
     expect(held(late)).toEqual([]);
+  }, 25_000);
+
+  it("a new tab takes the seat in the middle of the snatch and claims to have seen nothing yet: held as soon as the arms are shut", async () => {
+    const [a, b] = [await newPlayer(database, "Ana"), await newPlayer(database, "Bo")];
+    const l = await lobby(colyseus, [a, b]);
+    await start(l);
+    const w = l.room.controller!.world;
+    w.debug.godMode = true;
+    for (const x of l.clients) x.send(C2S.BUILD_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(l.room.state.phase).toBe("wave"));
+    l.clients.forEach(phone);
+    w.waves.paused = true;
+    const [ana, bo] = [...w.players.values()] as [PlayerState, PlayerState];
+    bo.x = bo.prevX = ana.x + 6;
+    const first = w.tick;
+    await vi.waitFor(() => expect(w.tick).toBeGreaterThan(first + 45), { timeout: 6000 }); // the old tab's input numbers are far ahead of a new one's
+    expect(ana.grabLead).toBeGreaterThan(-1e6);
+    // the snatch, put off until the new tab is in: the room's own way to take a seat, at the worst moment
+    const z = spawnZombie(w, "grabber", ana.x, ana.y - 0.9, true);
+    w.zombies.hp[z] = 1e6;
+    const reset = vi.spyOn(l.room.controller!, "resetInputs");
+    const from = w.tick;
+    await vi.waitFor(() => expect(w.zombies.state[z]).toBe(ZOMBIE_STATE.WINDUP), { interval: 5 });
+    // joining takes a few ticks: the arms stay open until the seat is taken, then snatch in that very tick
+    w.zombies.spitTicks[z] = 1e6;
+    reset.mockImplementationOnce((id) => {
+      offerGrab(ana, z, w.zombies.x[z] as number, w.zombies.y[z] as number, 0, 1, w.tick, w.tick + 100);
+      w.zombies.state[z] = ZOMBIE_STATE.SNATCH;
+      w.zombies.spitTarget[z] = ana.id;
+      l.room.controller!.resetInputs(id);
+    });
+    const back = await join(l, a);
+    expect(reset).toHaveBeenCalled();
+    expect(ana.grabTick).toBeGreaterThan(from);
+    const bytes = new Uint8Array(INPUT_BYTES);
+    const frozen = ana.grabTick - 1;
+    let seq = 0;
+    timers.push(
+      setInterval(() => {
+        encodeInput({ ...NEUTRAL_INPUT, seq: ++seq, viewTick: frozen * VIEW_TICK_SCALE }, bytes);
+        if (back.connection.isOpen) back.sendBytes(BYTES.INPUT, bytes);
+      }, 50),
+    );
+    let at = -1;
+    await vi.waitFor(() => {
+      if (ana.grabPhase === GRAB.HELD && at < 0) at = w.tick;
+      expect(at).toBeGreaterThan(0);
+    }, { timeout: 5000, interval: 10 });
+    expect(seq).toBeGreaterThan(0);
+    expect(at - ana.grabTick).toBeLessThan(ticksFor(G.closeS) + 10); // believed for `viewLateS` or `lateS` it would be 24 or more
   }, 25_000);
 });

@@ -10,13 +10,14 @@ import { BUILD_GRID_M, TICK_DT_S } from "../config/constants";
 import type { SimEvent } from "../core/simEvents";
 import { ticksFor } from "../core/time";
 import { createWorld, setInput, step, type World } from "../core/world";
+import { snapshotWorld } from "../core/worldSnapshot";
 import { EVENT_PHASE, NPC_STATE } from "../events/eventState";
 import { eventWorld, startNext, tickN } from "../events/testEvents";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
-import { NEUTRAL_INPUT, type PlayerInput } from "../net/input";
+import { NEUTRAL_INPUT, VIEW_TICK_SCALE, type PlayerInput } from "../net/input";
 import { OBJECTIVE_SOLID } from "../objectives/objectiveState";
 import { objectiveWorld } from "../objectives/testObjectives";
-import { GRAB, endGrabAt, isGrabbed, offerGrab, readGrab } from "../player/grab";
+import { GRAB, breakGrab, endGrabAt, isGrabbed, offerGrab, readGrab, stepGrab } from "../player/grab";
 import { addPlayer, type PlayerState } from "../player/player";
 import { startBuild, startWave } from "../run/runStateMachine";
 import { grabTarget, releaseGrabs } from "./grabber";
@@ -469,5 +470,51 @@ describe("Story 15.7: the wave's end", () => {
     killZombie(w, id, "p0", "pistol");
     for (let i = 0; i < 5; i++) step(w, TICK_DT_S);
     expect([w.run.phase, isGrabbed(p)]).toEqual(["build", false]);
+  });
+});
+
+describe("Story 15.7, the re-review: guards no test held", () => {
+  /** An input that has seen `tick`. */
+  const seen = (seq: number, tick: number): PlayerInput => ({ ...NEUTRAL_INPUT, seq, viewTick: Math.round(tick * VIEW_TICK_SCALE) });
+
+  it("the 3 s are for who was held: after a mere miss it may reach for them at once", () => {
+    const s = open();
+    const id = put(s, "grabber", 19, 16);
+    until(s, () => s.p.grabPhase === GRAB.OFFERED);
+    at(s.p, 26, 16);
+    until(s, () => s.p.grabPhase === GRAB.NONE);
+    expect([s.p.grabSafeTick, s.p.grabWire]).toEqual([0, ""]);
+    until(s, () => stateOf(s, id) === ZOMBIE_STATE.CHASE);
+    at(s.p, (s.w.zombies.x[id] as number) + 1, s.w.zombies.y[id] as number);
+    until(s, () => stateOf(s, id) === ZOMBIE_STATE.WINDUP, 3);
+  });
+
+  it("a charge on somebody who has just been let go leaves them their 3 s", () => {
+    const s = open();
+    s.p.grabSafeTick = 500;
+    breakGrab(s.w, s.p);
+    expect(s.p.grabSafeTick).toBe(500);
+  });
+
+  it("the lead is noted from new inputs only, and a view from the future counts as the present", () => {
+    const s = open();
+    s.w.tick = 100;
+    stepGrab(s.w, s.p, seen(10, 96), true, true);
+    expect(s.p.grabLead).toBe(86);
+    s.w.tick = 140;
+    stepGrab(s.w, s.p, seen(10, 140), true, false); // the last input once more
+    expect(s.p.grabLead).toBe(86);
+    stepGrab(s.w, s.p, seen(11, 900), true, true);
+    expect(s.p.grabLead).toBe(129);
+  });
+
+  it("a snapshot has the safe time only while it runs", () => {
+    const s = open();
+    run(s, 3);
+    const has = (): boolean => "grabSafeTick" in (snapshotWorld(s.w).players[0] as unknown as [string, object])[1];
+    s.p.grabSafeTick = s.w.tick + 1;
+    expect(has()).toBe(true);
+    s.p.grabSafeTick = s.w.tick;
+    expect(has()).toBe(false);
   });
 });
