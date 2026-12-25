@@ -25,7 +25,7 @@ As a group on a sofa, I want the screen to split when we separate and join when 
 9. **No visible fight outside the rules:** a survivor's shots, muzzle flash and gun direction follow the forwarded input; hits, zombies and damage stay the server's.
 10. Map edges: a view never shows outside the map.
 11. Every number is in the balance JSON. No allocation per frame.
-12. A normal phone game draws exactly as before. *(Exception: the boss's shake, an older bug fixed here.)*
+12. A normal phone game draws exactly as before. *(Exception: the boss's shake on a slam, a crash, a throw impact and as it becomes ENRAGED, an older bug fixed here.)*
 
 ## Design notes
 
@@ -118,7 +118,7 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 
 ### An older bug fixed here (an exception to AC 12: it changes normal phone games)
 
-- A boss slam, crash or throw impact near the survivor asked for a shake of a whole view (`this.shake(MINE_SHAKE_MS, 1)`) for 220 ms. Asked for by the main session (2026-12-25). `bossCue` now gives the strength itself, `BOSS_SHAKE` = `MINE_SHAKE_MAX` (0.012). `bossCue.test.ts` fails on the old value (3 tests). One slam in a normal game in Chromium: the picture moved by up to 95 % of the view's width before, 1.1 % after; both looked at.
+- A boss slam, crash, throw impact or its ENRAGED moment near the survivor asked for a shake of a whole view (`this.shake(MINE_SHAKE_MS, 1)`) for 220 ms. Asked for by the main session (2026-12-25). `bossCue` now gives the strength itself, `BOSS_SHAKE` = `MINE_SHAKE_MAX` (0.012). `bossCue.test.ts` fails on the old value (3 tests). One slam in a normal game in Chromium: the picture moved by up to 95 % of the view's width before, 1.1 % after; both looked at.
 
 ### Notes for the merge
 
