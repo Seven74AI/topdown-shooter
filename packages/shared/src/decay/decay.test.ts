@@ -15,7 +15,7 @@ import type { DecayMutation, DistrictMap, MapBox } from "../map/districtMap";
 import { addPlayer } from "../player/player";
 import { teamSpawnPoint } from "../player/spawn";
 import { skipWave, startBuild, startWave } from "../run/runStateMachine";
-import { killZombie, spawnZombie } from "../zombies/zombiePool";
+import { killZombie, spawnZombie, zombieTypeOf } from "../zombies/zombiePool";
 import { FLOW_UNREACHED, flowCellAt, rebuildFlowFieldNow } from "../zombies/flowField";
 import { ZOMBIE_TYPES, isWindupState, type ZombieTypeId } from "../zombies/zombieTypes";
 import { jitteredSpawn } from "../waves/waveDirector";
@@ -650,7 +650,7 @@ describe("Story 4.5 player-visible properties", () => {
         if (z.alivePos[id] === -1) continue;
         if (isWindupState(z.state[id] as number)) reached.add(id); // Story 5.6: a Spitter "reaches" us when it winds up (in range, clear line)
         for (const p of w.players.values()) {
-          if (Math.hypot(p.x - (z.x[id] as number), p.y - (z.y[id] as number)) <= 3 && !segmentHitsBuildings(w, z.x[id] as number, z.y[id] as number, p.x, p.y, 0)) reached.add(id);
+          if (Math.hypot(p.x - (z.x[id] as number), p.y - (z.y[id] as number)) <= (w.balance.zombies.types[zombieTypeOf(z, id)]?.steal ? 3.6 : 3) && !segmentHitsBuildings(w, z.x[id] as number, z.y[id] as number, p.x, p.y, 0)) reached.add(id); // Story 15.3: a Looter has reached us where it stops, 3.5 m short
         }
       }
       // Story 5.7: a zombie that reached us leaves (killed), so the crowd round the team never fills the 3 m

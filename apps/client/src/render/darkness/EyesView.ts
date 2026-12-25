@@ -8,6 +8,7 @@ export const EYES_ALPHA = 0.9;
 /** How far ahead of the body centre the eyes sit, as a share of the body radius (0.13 m on a 0.35 m Walker). */
 export const EYES_FORWARD_K = 0.13 / 0.35;
 const BRUTE = ZOMBIE_TYPES.indexOf("brute");
+const LOOTER = ZOMBIE_TYPES.indexOf("looter");
 
 /** Reads the zombies' drawn images (ZombieView). */
 export interface DrawnZombies {
@@ -19,6 +20,8 @@ export interface DrawnZombies {
 /** Story 14.3: the thrown-back face's sockets: nearer the neck (m) and closer together (× the eyes' size). */
 const FACE_UP_FORWARD_M = 0.05;
 const FACE_UP_K = 0.7;
+/** Story 15.3: a Looter's small head is over its shoulders, behind the bag in its arms: nearer its middle (m) and closer together. */
+const LOOTER_FORWARD_M = 0.08;
 
 /**
  * Story 6.3 (AC 8, F4, D5): two pale eyes above the darkness on every drawn zombie within `eyesM`
@@ -29,7 +32,7 @@ const FACE_UP_K = 0.7;
  */
 export class EyesView {
   private readonly pool: Phaser.GameObjects.Image[] = [];
-  /** What each pooled image shows: 0 the eyes, 1 a Brute's, 2 a thrown-back face's. */
+  /** What each pooled image shows: 0 the eyes, 1 a Brute's, 2 a thrown-back face's, 3 a Looter's (that size too). */
   private readonly kind: Uint8Array;
   private shown = 0;
   private readonly radius: Float32Array;
@@ -67,15 +70,15 @@ export class EyesView {
         const dy = d.y - meY;
         if (dx * dx + dy * dy > r2) continue;
         const type = z.type[id] as number;
-        const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : 0;
-        const fwd = kind === 2 ? FACE_UP_FORWARD_M : (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
+        const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : type === LOOTER ? 3 : 0;
+        const fwd = kind === 2 ? FACE_UP_FORWARD_M : kind === 3 ? LOOTER_FORWARD_M : (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
         const img = this.pool[n] as Phaser.GameObjects.Image;
         if (this.kind[n] !== kind || !img.visible) {
           this.kind[n] = kind;
           img.setFrame(kind === 1 ? FX_EYES_BRUTE : FX_EYES);
           if (kind === 1) img.setDisplaySize(24 / EYES_PX_PER_M, 64 / EYES_PX_PER_M);
           else {
-            const k = kind === 2 ? FACE_UP_K : 1;
+            const k = kind >= 2 ? FACE_UP_K : 1;
             img.setDisplaySize((16 / EYES_PX_PER_M) * k, (40 / EYES_PX_PER_M) * k);
           }
           img.setVisible(true);

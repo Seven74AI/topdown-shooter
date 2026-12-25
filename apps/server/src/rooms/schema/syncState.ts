@@ -49,6 +49,8 @@ export function syncState(state: RunState, controller: RunController): void {
   if (state.cast.types !== types) state.cast.types = types;
   const bodies = bodiesSeen(world);
   if (state.cast.bodies !== bodies) state.cast.bodies = bodies;
+  if (state.cast.looterLeft !== world.looter.left) state.cast.looterLeft = world.looter.left; // Story 15.3
+  if (state.cast.looterBag !== world.looter.bag) state.cast.looterBag = world.looter.bag;
   syncLootBag(state, world); // Story 7.12
 }
 

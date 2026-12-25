@@ -1433,5 +1433,81 @@
     "url": "https://freesound.org/people/swordofkings128/sounds/398032/"
    }
   ]
+ },
+ "z_looter_steal": {
+  "freesoundId": 767614,
+  "name": "Unfolding Dollar Bill",
+  "author": "danluxradium",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/danluxradium/sounds/767614/",
+  "seconds": 0.82,
+  "kbps": 64,
+  "bytes": 7149,
+  "mixedWith": [
+   {
+    "freesoundId": 395824,
+    "name": "spilled coins",
+    "author": "Norman_Hittle",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Norman_Hittle/sounds/395824/"
+   }
+  ]
+ },
+ "z_looter_run": {
+  "freesoundId": 202096,
+  "name": "Goblin Cackle.wav",
+  "author": "spookymodem",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/spookymodem/sounds/202096/",
+  "seconds": 2.6,
+  "kbps": 64,
+  "bytes": 21359,
+  "mixedWith": [
+   {
+    "freesoundId": 184372,
+    "name": "Coin Spill",
+    "author": "clairinski",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/clairinski/sounds/184372/"
+   }
+  ]
+ },
+ "z_looter_paid_a": {
+  "freesoundId": 209578,
+  "name": "Cash Register Purchase",
+  "author": "Zott820",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Zott820/sounds/209578/",
+  "seconds": 1.45,
+  "kbps": 64,
+  "bytes": 12164,
+  "mixedWith": [
+   {
+    "freesoundId": 395824,
+    "name": "spilled coins",
+    "author": "Norman_Hittle",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Norman_Hittle/sounds/395824/"
+   }
+  ]
+ },
+ "z_looter_paid_b": {
+  "freesoundId": 211447,
+  "name": "Drop Coins 1",
+  "author": "FlatHill",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/FlatHill/sounds/211447/",
+  "seconds": 1.4,
+  "kbps": 64,
+  "bytes": 11746,
+  "mixedWith": [
+   {
+    "freesoundId": 395824,
+    "name": "spilled coins",
+    "author": "Norman_Hittle",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Norman_Hittle/sounds/395824/"
+   }
+  ]
  }
 }

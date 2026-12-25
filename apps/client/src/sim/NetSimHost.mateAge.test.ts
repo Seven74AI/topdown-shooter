@@ -58,4 +58,24 @@ describe("Story 9.10c review L1: a teammate's consumable.used / melee.swung (Epi
     expect(age(late, "melee.swung")[0]).toBeGreaterThan(5);
     expect(age(late, "money.earned")[0]).toBeGreaterThan(5);
   });
+
+  it("Story 15.3: so do a Looter's three events", () => {
+    const looter: SimEvent[] = [
+      { type: "looter.stole", zombieId: 3, x: 10, y: 10, amount: 5 },
+      { type: "looter.escaped", zombieId: 3, x: 10, y: 10, amount: 5 },
+      { type: "looter.returned", zombieId: 3, x: 10, y: 10, amount: 5 },
+    ];
+    const live = setup();
+    live.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 12, events: looter.map(wire) } satisfies SimEventsFlushed);
+    const now = playTo(live.room, live.host, live.setNow, 11, 12 + RENDER_DELAY_TICKS + 2, true);
+    const slept = setup();
+    slept.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 20, events: looter.map(wire) } satisfies SimEventsFlushed);
+    const late = playTo(slept.room, slept.host, slept.setNow, 11, 200 + RENDER_DELAY_TICKS, false);
+    for (const { type } of looter) {
+      expect(age(now, type), type).toHaveLength(1);
+      expect(age(now, type)[0], type).toBeLessThanOrEqual(0.2);
+      expect(age(late, type)[0], type).toBeGreaterThan(5);
+      expect(age(late, type)[0], type).toBeLessThan(99);
+    }
+  });
 });

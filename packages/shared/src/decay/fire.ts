@@ -211,6 +211,7 @@ export function updateFires(world: World): void {
       if (died) killZombie(world, id, null, "fire"); // D5: credits nobody
     }
     if (died) {
+      payKill(world, id, null, 1); // Story 15.3: pays nobody, but a Looter's bag goes back
       bountyKilled(world, id, "fire"); // Story 14.1: the bounty is the team's, whoever or whatever kills
       firePulse.zombiesKilled++;
     }

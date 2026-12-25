@@ -8,7 +8,7 @@
  * (then they fade, ZC-A) and bake at half density, 17 px per radius (≈ 49 px/m, above the 36 px/m the game shows).
  */
 import type { ZombieTypeId } from "@topdown/shared";
-import { BODY_SHEET, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS } from "./newZombieFrames";
+import { BODY_SHEET, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS } from "./newZombieFrames";
 import type { PartT, Pose } from "./zombieAnimArt";
 
 /** The density of the strike pictures (= `CHAR_PX_PER_R`) and of the death pictures (half). */
@@ -109,8 +109,9 @@ export const ANIM_FRAMES: Readonly<Record<ZombieTypeId, readonly AnimFrameDef[]>
   // Stories 14.3 / 14.4: the approved plan's own drawings, in the order `newZombiePlan` counts them
   screamer: SCREAMER_PICS.map((p) => ({ key: p.key, pose: { model: p.key }, ext: p.ext, pxPerR: p.pxPerR })),
   riot: RIOT_PICS.map((p) => ({ key: p.key, pose: { model: p.key }, ext: p.ext, pxPerR: p.pxPerR })),
-  // Story 15.2
+  // Stories 15.2 / 15.3
   sleeper: SLEEPER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
+  looter: LOOTER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
 };
 
 /** The frame name of picture `key` of look `v` (`zx_<type>_<letter>_<key>`), built once per (type, look, key). */
@@ -133,5 +134,7 @@ export const goreSheetOf = (type: ZombieTypeId, v: number): string => `chars_${t
 export function animSheetFor(type: ZombieTypeId, v: number, key: string): string {
   // Story 15.2: the still bodies' pictures are in every run; the Sleeper's big lying and rising ones fill a sheet each
   if (type === "sleeper") return key === "body" ? BODY_SHEET : `${animSheetOf(type, v)}${/^(lie|rise(?=[1-4]))/.exec(key)?.[1] ?? ""}`;
+  if (type === "looter" && key.startsWith("flee")) return `${animSheetOf(type, v)}${Number(key.slice(4)) < 5 ? "flee" : "run"}`; // Story 15.3: a second loop, on two sheets
+  if (type === "looter" && key.startsWith("drop")) return `${animSheetOf(type, v)}drop`;
   return isGoreKey(key) ? goreSheetOf(type, v) : animSheetOf(type, v);
 }

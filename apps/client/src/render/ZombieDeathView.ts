@@ -4,6 +4,8 @@ import { charReady, needSheet } from "./city/charactersAtlas";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { PLAN } from "./newZombiePlan";
 import { ANIM_FRAMES, animFrame, animSheetFor } from "./city/zombieAnimFrames";
+import { NEW_ZOMBIE_LOOKS, isNewZombie } from "./city/newZombieFrames";
+import { emptyBag } from "./newZombiePlan";
 import {
   BRUTE_DUST_S,
   DEATH_S,
@@ -88,11 +90,13 @@ export interface DeathStart {
   inFire: boolean;
   /** The gore setting at the kill (GB-A: false = "Blood only"). */
   gore: boolean;
+  /** Story 15.3: a Looter with nothing in its bag. */
+  emptyBag: boolean;
 }
 
 /** Each look's attack / death frame names (built once: no string per frame). */
 const FRAMES: readonly (readonly (readonly string[])[])[] = ZOMBIE_TYPES.map((t) => {
-  const looks = t === "walker" ? 4 : t === "brute" || t === "bloater" ? 5 : 2;
+  const looks = t === "walker" ? 4 : t === "brute" || t === "bloater" ? 5 : isNewZombie(t) ? NEW_ZOMBIE_LOOKS[t] : 2;
   return Array.from({ length: looks }, (_, v) => ANIM_FRAMES[t].map((f) => animFrame(t, v, f.key)));
 });
 /** Each picture's sheet (the look's attack / death sheet, or its gore sheet). */
@@ -135,6 +139,8 @@ export class ZombieDeathView {
   /** Story 9.5: the kill's kind (index in `KINDS`), the gore setting, the blow's side (±1), and "not started yet". */
   private readonly kind: Uint8Array;
   private readonly gore: Uint8Array;
+  /** Story 15.3: a Looter that had nothing. */
+  private readonly empty: Uint8Array;
   private readonly inFire: Uint8Array;
   /** Story 9.23 (RR2-N1): the zombie slot each entry's kill came from (`fireBlast`). */
   private readonly slotOf: Int32Array;
@@ -212,6 +218,7 @@ export class ZombieDeathView {
     this.drool = new Uint8Array(cap);
     this.kind = new Uint8Array(cap);
     this.gore = new Uint8Array(cap);
+    this.empty = new Uint8Array(cap);
     this.inFire = new Uint8Array(cap);
     this.slotOf = new Int32Array(cap).fill(-1);
     this.side = new Float32Array(cap).fill(1);
@@ -297,6 +304,7 @@ export class ZombieDeathView {
     this.kind[e] = KINDS.indexOf(killKindOf(d.weapon, d.burning));
     this.weapon[e] = d.weapon;
     this.gore[e] = d.gore ? 1 : 0;
+    this.empty[e] = d.emptyBag ? 1 : 0;
     this.inFire[e] = d.inFire ? 1 : 0;
     this.slotOf[e] = slot;
     this.fresh[e] = 1;
@@ -464,6 +472,7 @@ export class ZombieDeathView {
         this.hide(e);
         continue;
       }
+      if (this.empty[e] === 1) emptyBag(s);
       playing++;
       const gc = Math.round(255 * (1 - s.dark));
       const tint = (gc << 16) | (gc << 8) | gc;

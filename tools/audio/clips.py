@@ -260,6 +260,10 @@ E15_DIR = os.path.join(ROOT, "docs/audio/new-zombies")
 E15 = {
     "z_sleeper_twitch": ("SL1_E", (476437,)),  # Story 15.2
     "z_sleeper_rise": ("SL2_B", (578874, 537883, 398032)),
+    "z_looter_steal": ("LO1_B", (767614, 395824)),  # Story 15.3
+    "z_looter_run": ("LO2_B", (202096, 184372)),
+    "z_looter_paid_a": ("LO3_A", (209578, 395824)),
+    "z_looter_paid_b": ("LO3_B", (211447, 395824)),
 }
 
 # Story 15.2 review: a clip whose short peaks are held down (dB), so that it can play as loud as the scream without distorting.

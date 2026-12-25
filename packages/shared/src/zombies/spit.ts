@@ -12,6 +12,7 @@ import type { SurvivorState } from "../events/eventState";
 import { damageSurvivor, survivorTarget, survivorWanted } from "../events/survivor";
 import { AREA_KIND, clearAreas, spawnArea } from "../hazards/areaPool";
 import { freeSpit, clearSpits } from "./spitPool";
+import { stealOf } from "./looter";
 import { zombieTypeOf } from "./zombiePool";
 import { isLyingState, ZOMBIE_STATE, isRushState, isWindupState } from "./zombieTypes";
 import { DAMAGE_SOURCE_ACID } from "../core/simEvents";
@@ -148,7 +149,7 @@ export function allRemainingHoldingSpitters(world: World): boolean {
   let any = false;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
-    if (z.waveZombie[id] !== 1 || isLyingState(z.state[id] as number)) continue;
+    if (z.waveZombie[id] !== 1 || isLyingState(z.state[id] as number) || stealOf(world, id)) continue; // Story 15.3: a Looter waits too: it ends no stand-off
     if (types[zombieTypeOf(z, id)]?.spit === undefined) return false;
     any = true;
   }
@@ -156,7 +157,7 @@ export function allRemainingHoldingSpitters(world: World): boolean {
   collectStanding(world);
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
-    if (z.waveZombie[id] !== 1 || isLyingState(z.state[id] as number) || isWindupState(z.state[id] as number)) continue;
+    if (z.waveZombie[id] !== 1 || isLyingState(z.state[id] as number) || isWindupState(z.state[id] as number) || stealOf(world, id)) continue;
     const spit = types[zombieTypeOf(z, id)]?.spit;
     if (!spit || spitTargetFor(world, z.x[id] as number, z.y[id] as number, spit.rangeM) === null) return false;
   }

@@ -1,10 +1,11 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { BYTES, C2S, CLOSE_RUN_SAVED, HordeStreamDecoder, ZOMBIE_STATE, ZOMBIE_TYPES, placeNear, skipWave, stateOfTypeState, zombieSlotOfNetId, type RunSave, type RunStateView } from "@topdown/shared";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { BYTES, C2S, CLOSE_RUN_SAVED, HordeStreamDecoder, NEUTRAL_INPUT, ZOMBIE_STATE, ZOMBIE_TYPES, placeNear, skipWave, applyZombieDamage, bagTotal, spawnZombie, startRun, stateOfTypeState, zombieSlotOfNetId, type RunSave, type RunStateView } from "@topdown/shared";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { openPglite, type Database } from "../db/client";
 import { savedRunsRepo } from "../db/savedRunsRepo";
 import { bootTestServer } from "../test/bootTestServer";
 import { SAVE_SECRET, joinOptions, listen, lobby, newPlayer, start, type Lobby } from "../test/saveKit";
+import { sendInput } from "../test/sendInput";
 import { setRoomSaves } from "../run/roomSaves";
 
 /** Story 15.1 through a real room: `cast.coming` on every phone (late join, reconnect), and the cast through a save. */
@@ -244,6 +245,115 @@ describe("Story 15.1 online", () => {
       await vi.waitFor(() => expect(client.state.cast?.bodies).toBe(left));
     }
     expect([z.state[up], z.state[lies]]).toEqual([9, 8]);
+  });
+
+  it("Story 15.3: a Looter with two real clients: both see it steal and run; who comes back and who joins in the middle get its seconds, bag and state; the money is exact", async () => {
+    vi.stubEnv("DEV_CAST", "looter@2");
+    const [a, b, c] = [await newPlayer(database, "Ana"), await newPlayer(database, "Bo"), await newPlayer(database, "Cy")];
+    const l = await lobby(colyseus, [a, b]);
+    await start(l);
+    const w = world(l);
+    w.debug.godMode = true;
+    await toWave(l);
+    await clearWave(l);
+    await toWave(l);
+    const z = w.zombies;
+    expect(target(l, ZOMBIE_TYPES.indexOf("looter"))).toBe(1);
+    w.waves.paused = true; // it comes later in the wave: here at once
+    const id = spawnZombie(w, "looter", 23.4, 16, true);
+    const ids = [...w.players.keys()] as [string, string];
+    const sum = () => [...w.players.values()].reduce((n, p) => n + p.wallet, 0) + bagTotal(w, id);
+    const put = (x: number, y: number) => {
+      z.x[id] = z.prevX[id] = x;
+      z.y[id] = z.prevY[id] = y;
+    };
+    for (const p of w.players.values()) [p.x, p.y] = [20, 16];
+    put(23.4, 16);
+    const [ana, bo] = l.clients.map((x) => states(x as never)) as [ReturnType<typeof states>, ReturnType<typeof states>];
+    const before = sum();
+    const kill = () => {
+      const k = spawnZombie(w, "walker", 22, 16);
+      z.hp[k] = 1000;
+      applyZombieDamage(w, k, 1, 0, 0, 0, ids[1], "pistol");
+      applyZombieDamage(w, k, 1e6, 0, 0, 0, ids[0], "pistol");
+    };
+    kill();
+    await vi.waitFor(() => expect(l.clients.map((x) => x.state.cast?.looterBag)).toEqual([3, 3]));
+    for (const saw of [ana, bo]) await vi.waitFor(() => expect([...(saw.get(id) ?? [])]).toContain(ZOMBIE_STATE.STEALING));
+    expect(sum()).toBe(before + 3);
+    // it runs: Bo's phone comes back and Cy joins
+    startRun(w, id);
+    await vi.waitFor(() => expect(l.clients[0]!.state.cast?.looterLeft).toBeGreaterThan(8));
+    put(23.4, 16);
+    const back = await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", b));
+    listen(back);
+    const backSaw = states(back as never);
+    const late = await colyseus.sdk.joinById<RunStateView>(l.room.roomId, joinOptions("join", c));
+    listen(late);
+    const lateSaw = states(late as never);
+    for (const p of w.players.values()) [p.x, p.y] = [20, 16];
+    for (const [client, saw] of [[back, backSaw], [late, lateSaw]] as const) {
+      put(23.4, 16);
+      await vi.waitFor(() => expect([...(saw.get(id) ?? [])]).toEqual([ZOMBIE_STATE.FLEEING]));
+      expect(client.state.cast?.looterBag).toBe(3);
+      await vi.waitFor(() => expect(client.state.cast?.looterLeft).toBe(w.looter.left)); // (the second may turn before the patch comes)
+    }
+    const had = ids.map((k) => w.players.get(k)!.wallet);
+    applyZombieDamage(w, id, 1e6, 0, 0, 0, ids[0], "pistol");
+    await vi.waitFor(() => expect([l.clients[0]!, back, late].map((x) => [x.state.cast?.looterLeft, x.state.cast?.looterBag])).toEqual([[0, 0], [0, 0], [0, 0]]));
+    expect(ids.map((k) => w.players.get(k)!.wallet)).toEqual([had[0]! + 2 + 30, had[1]! + 1]); // each their own, and Ana's kill
+    expect(ids.reduce((n, k) => n + w.players.get(k)!.wallet, 0)).toBe(before + 3 + 30);
+  });
+
+  it("Story 15.3 review: Bo's phone drops for real after a theft and comes back while the Looter runs: held, he keeps his share, gets it, and sees it run", async () => {
+    vi.stubEnv("DEV_CAST", "looter@2");
+    const l = await lobby(colyseus, [await newPlayer(database, "Ana"), await newPlayer(database, "Bo")]);
+    await start(l);
+    const w = world(l);
+    w.debug.godMode = true;
+    await toWave(l);
+    await clearWave(l);
+    await toWave(l);
+    w.waves.paused = true;
+    const z = w.zombies;
+    const id = spawnZombie(w, "looter", 23.4, 16, true);
+    const [ana, bo] = ["p0", "p1"].map((k) => w.players.get(k)!);
+    for (const p of [ana!, bo!]) [p.x, p.y] = [20, 16];
+    const [wa, wb] = [ana!.wallet, bo!.wallet];
+    const kill = () => {
+      const k = spawnZombie(w, "walker", 22, 16);
+      z.hp[k] = 1000;
+      applyZombieDamage(w, k, 1, 0, 0, 0, "p0", "pistol");
+      applyZombieDamage(w, k, 1e6, 0, 0, 0, "p1", "pistol"); // $2 of Bo's, $1 of Ana's
+    };
+    kill();
+    await vi.waitFor(() => expect(l.clients[1]!.state.cast?.looterBag).toBe(3));
+    // Ana's phone keeps talking: with everyone away the run would wait
+    let seq = 0;
+    const present = setInterval(() => sendInput(l.clients[0] as never, { ...NEUTRAL_INPUT, seq: ++seq }), 50);
+    onTestFinished(() => clearInterval(present));
+    const phone = l.clients[1]!;
+    phone.reconnection.enabled = false;
+    (l.room.clients.find((c) => c.sessionId === phone.sessionId)?.ref as unknown as { terminate(): void }).terminate();
+    await vi.waitFor(() => expect(w.heldPlayers.has("p1")).toBe(true), { timeout: 6000 }); // in a wave it stands there for 3 s first
+    startRun(w, id);
+    await vi.waitFor(() => expect(w.looter.left).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(w.looter.left).toBeLessThan(12)); // it has run for a while without him
+    const back = await colyseus.sdk.reconnect<RunStateView>(phone.reconnectionToken);
+    listen(back);
+    const saw = states(back as never);
+    await vi.waitFor(() => expect(w.players.has("p1")).toBe(true));
+    expect(bagTotal(w, id)).toBe(3);
+    await vi.waitFor(() => {
+      [z.x[id], z.y[id]] = [23.4, 16]; // kept in his view
+      expect([...(saw.get(id) ?? [])]).toEqual([ZOMBIE_STATE.FLEEING]);
+    });
+    await vi.waitFor(() => expect([back.state.cast?.looterLeft, back.state.cast?.looterBag]).toEqual([w.looter.left, 3]));
+    expect(w.looter.left).toBeGreaterThan(0);
+    applyZombieDamage(w, id, 1e6, 0, 0, 0, "p0", "pistol");
+    await vi.waitFor(() => expect([back.state.cast?.looterLeft, back.state.cast?.looterBag]).toEqual([0, 0]));
+    expect([w.players.get("p0")!.wallet - wa, w.players.get("p1")!.wallet - wb]).toEqual([1 + 30, 2]);
+    await back.leave(true);
   });
 
   it("Story 15.2 review: a map with room for fewer than 12 bodies is written in the log; Downtown isn't", async () => {

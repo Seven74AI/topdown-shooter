@@ -120,9 +120,11 @@ describe("recorded cues", () => {
       "turret_smart_target", "objective_done_generator", "objective_done_truck", "objective_done_radio", "objective_done_horn",
       // Story 15.2
       "zombie_sleeper_twitch", "zombie_sleeper_rise",
+      // Story 15.3
+      "zombie_looter_steal", "zombie_looter_paid",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
-    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch"]);
+    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch", "looter_run"]);
     for (const id of RECORDED_CLIP_IDS) expect(CLIP_URLS.has(id), id).toBe(true);
   });
 
@@ -560,4 +562,19 @@ it("Story 15.2: a Sleeper's getting up is as loud as the Screamer's scream, neve
   expect(Math.abs(CLIP.rise[0] + rise - (CLIP.mourner[0] + scream))).toBeLessThan(0.1);
   expect(CLIP.rise[0] + rise).toBeLessThanOrEqual(CLIP.mourner[0] + scream + 0.01);
   expect(CLIP.rise[1] + rise).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
+});
+
+it("Story 15.3: every Looter sound stays under the Screamer's scream and peaks at most 2 dB above it, at the picked levels between them", () => {
+  // integrated loudness (LUFS) and peak (dBFS) of the shipped clips: ffmpeg ebur128, 2026-12-24
+  const CLIP = { mourner: [-10.1, -1.0], steal: [-20.6, -2.3], run: [-24.8, -6.3], paidA: [-15.8, -1.6], paidB: [-18.4, -2.8] } as const;
+  const credits = JSON.parse(clipCredits) as Record<string, { bytes: number }>;
+  expect(["z_looter_steal", "z_looter_run", "z_looter_paid_a", "z_looter_paid_b"].map((k) => credits[k]?.bytes)).toEqual([7149, 21359, 12164, 11746]); // another clip: measure it again
+  const db = (gain: number): number => 20 * Math.log10(gain);
+  const scream = db(CUES.zombie_screamer_scream!.gain);
+  const { zombie_looter_steal: steal, zombie_looter_paid: paid } = CUES;
+  for (const [clip, gain] of [[CLIP.steal, steal!.gain], [CLIP.run, LOOPS.looter_run.gain], [CLIP.paidA, paid!.gain], [CLIP.paidB, paid!.gain]] as const) {
+    expect(clip[0] + db(gain)).toBeLessThan(CLIP.mourner[0] + scream);
+    expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
+  }
+  expect(new Set([steal!.gain, LOOPS.looter_run.gain, paid!.gain]).size).toBe(1); // the levels are in the clips
 });

@@ -36,6 +36,8 @@ import {
  * are local (their point); Story 14.4: so is `zombie.shot_blocked`. Story 14.3: `screamer.warned` and `screamer.screamed`
  * are global (rare team cues: a Screamer off-screen must be heard); the blast damage, kills and the gas slow stay server truth for everyone.
  *
+ * Story 15.3: the three `looter.*` events are local (their place, and for a theft the thief's too).
+ *
  * A client gets a local event only if one of its two points lies in that client's horde view rect
  * (Story 2.5 `viewRect` around `viewTargetFor`, + `HORDE_VIEW_MARGIN_M`). Everything else (kills,
  * money, buildings, waves, players' shots…) stays reliable to everyone, in emit order. A killing
@@ -85,6 +87,11 @@ export class EventInterest {
         this.setLocal(k, e.x, e.y, e.x, e.y); // Story 5.8: the swell cue, the burst + gas FX (the slow and damage are global)
       } else if (e.type === "zombie.shot_blocked") {
         this.setLocal(k, e.x, e.y, e.x, e.y); // Story 14.4: the spark on the shield (nothing was hurt)
+      } else if (e.type === "looter.stole") {
+        // Story 15.3: the notes fly from the kill to the thief (the money itself is schema and `money.earned`)
+        this.setLocal(k, e.x, e.y, world.zombies.x[e.zombieId] as number, world.zombies.y[e.zombieId] as number);
+      } else if (e.type === "looter.escaped" || e.type === "looter.returned") {
+        this.setLocal(k, e.x, e.y, e.x, e.y); // Story 15.3: the amount over the place
       } else if (e.type === "boss.hit") {
         this.setLocal(k, world.boss.x, world.boss.y, world.boss.x, world.boss.y); // Story 6.5: the hit flash (hp is schema); every other boss event is global
       } else if (e.type === "boss.crawler_dropped") {

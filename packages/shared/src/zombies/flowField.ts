@@ -9,6 +9,7 @@ import type { DistrictBounds, MapBox } from "../map/districtMap";
 import { fillCollisionCells, mapCollisionCells } from "../map/collisionCells";
 import type { PlayerState } from "../player/player";
 import { survivorSeedsField } from "../events/survivor";
+import { createWayOut, type WayOut } from "./wayOut";
 import { ZOMBIE_TYPES, isRushState } from "./zombieTypes";
 
 /**
@@ -170,6 +171,8 @@ export interface FlowField {
    */
   seedBox: MapBox | null;
   seedBoxM: number;
+  /** Story 15.3: a field to this one cell (−1: not one), for a zombie that breaks nothing: buildings, and gaps too narrow between them, are walls. */
+  seedCell: number;
 }
 
 /**
@@ -217,7 +220,7 @@ export interface PathingState {
   readonly wideChase: FlowField;
   /** Story 5.7: a wide-body zombie was alive this tick (its field takes a share of the ticks). */
   wideActive: boolean;
-  /** Story 5.7: fields that shared the ticks this tick (1–4; the max-age rule scales with it). */
+  /** Story 5.7: fields that shared the ticks this tick (1–6; the max-age rule scales with it). */
   activeFields: number;
   /** Story 6.5 (DD2): the boss grid (boxes grown by `boss.json › pathing.inflateM`) and its single-target field. */
   readonly boss: NavGrid;
@@ -236,6 +239,10 @@ export interface PathingState {
   readonly lure: FlowField;
   readonly lureWide: FlowField;
   lureBuild: number;
+  /** Story 15.3: a running Looter's way out (`wayOut.ts`) and the field to it, built once per choice (it takes a turn in the round-robin meanwhile). */
+  readonly wayOut: WayOut;
+  readonly flee: FlowField;
+  fleeBuild: boolean;
 }
 
 export function createNavGrid(map: DistrictBounds & { readonly solids?: readonly MapBox[] }, inflateM = 0): NavGrid {
@@ -322,6 +329,7 @@ export function createFlowField(nav: NavGrid, fillPenalty: FlowField["fillPenalt
     frontFar: false,
     seedBox: null, // Story 6.8
     seedBoxM: 0,
+    seedCell: -1, // Story 15.3
   };
 }
 
@@ -372,6 +380,9 @@ export function createPathingState(map: DistrictBounds & { readonly solids?: rea
     lure: createFlowField(nav), // Story 6.8
     lureWide: createFlowField(wide),
     lureBuild: 0,
+    wayOut: createWayOut(), // Story 15.3
+    flee: createFlowField(nav),
+    fleeBuild: false,
   };
 }
 
@@ -404,6 +415,23 @@ export function dropLureFields(world: World): void {
     f.building = false;
     f.sourceTick = -1;
   }
+}
+
+/** Story 15.3: starts building the field to `cell`; the one before stays in use until it is done. No allocation. */
+export function requestFleeField(world: World, cell: number): void {
+  const p = world.pathing;
+  p.flee.seedCell = cell;
+  p.flee.building = false;
+  p.fleeBuild = true;
+}
+
+/** Story 15.3: nobody runs away any more: no field, no per-tick cost. */
+export function dropFleeField(world: World): void {
+  const p = world.pathing;
+  p.flee.seedCell = -1;
+  p.flee.building = false;
+  p.flee.sourceTick = -1;
+  p.fleeBuild = false;
 }
 
 /** Story 6.8: seeds every free cell within `f.seedBoxM` (+ the grid's inflation) of `f.seedBox` at cost 0. */
@@ -844,7 +872,10 @@ function startRebuild(f: FlowField, nav: NavGrid, world: Readonly<World>): void 
   seed.field = f;
   seed.nav = nav;
   seed.world = world;
-  if (f.seedBox !== null) seedFromBox(f, nav); // Story 6.8: a lure field
+  if (f.seedCell >= 0) {
+    f.back[f.seedCell] = 0; // Story 15.3
+    push(f, f.seedCell);
+  } else if (f.seedBox !== null) seedFromBox(f, nav); // Story 6.8: a lure field
   else if (f.seedOnly !== null) {
     const p = world.players.get(f.seedOnly); // Story 6.5: the boss's target only
     if (p) seedPlayer(p);
@@ -879,6 +910,7 @@ function settleOne(f: FlowField, nav: NavGrid): void {
     if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
     const n = ny * cols + nx;
     if (f.heapPos[n] === SETTLED || wallAt[n] !== 0) continue; // Story 4.1: walls are never entered
+    if (f.seedCell >= 0 && (buildingAt[n] !== 0 || flowEdgePinch(nav, c, n) !== 0)) continue; // Story 15.3
     let step = STEP_ORTHO;
     if (dx !== 0 && dy !== 0) {
       // No corner cutting: the vertex between c and n must be free (its four cells free, clearance ≥ 0.5 m).
@@ -1085,9 +1117,9 @@ export function updatePathing(world: World): void {
   // Chase + flank alone: even ticks chase, odd ticks flank (Story 3.8, unchanged).
   // Story 6.8 (DD3): the car alarm's lure fields take a turn (before the boss's) until both are built.
   const lureOn = pathing.lureBuild === 1 || pathing.lureBuild === 2;
-  const count = 1 + (flankOn ? 1 : 0) + (wideOn ? 1 : 0) + (lureOn ? 1 : 0) + (bossOn ? 1 : 0);
+  const count = 1 + (flankOn ? 1 : 0) + (wideOn ? 1 : 0) + (lureOn ? 1 : 0) + (pathing.fleeBuild ? 1 : 0) + (bossOn ? 1 : 0);
   pathing.activeFields = count;
-  // The turn order: chase, flank, wide, lure, boss (each only while on; unchanged without the lure).
+  // The turn order: chase, flank, wide, lure, flee (Story 15.3), boss (each only while on; unchanged without the lure).
   let slot = count === 1 ? 0 : world.tick % count;
   if (slot === 0) {
     advanceFlowField(chase, nav, world, budget);
@@ -1102,8 +1134,13 @@ export function updatePathing(world: World): void {
     advanceFlowField(wideChase, wide, world, budget);
     return;
   }
-  if (lureOn && slot === 0) {
+  if (lureOn && slot-- === 0) {
     advanceLure(world, budget);
+    return;
+  }
+  if (pathing.fleeBuild && slot === 0) {
+    advanceFlowField(pathing.flee, nav, world, budget);
+    pathing.fleeBuild = pathing.flee.building;
     return;
   }
   if (bossOn) {
@@ -1148,6 +1185,7 @@ export function flowNextCell(f: FlowField, nav: NavGrid, cell: number): number {
     const n = ny * cols + nx;
     const fn = front[n] as number;
     if (fn >= here) continue;
+    if (f.seedCell >= 0 && (buildingAt[n] !== 0 || flowEdgePinch(nav, cell, n) !== 0)) continue; // Story 15.3: it breaks nothing
     let step = STEP_ORTHO;
     if (dx !== 0 && dy !== 0) {
       if (vertexFree[(cy + (dy > 0 ? 1 : 0)) * (cols + 1) + cx + (dx > 0 ? 1 : 0)] === 0) continue;
@@ -1266,5 +1304,6 @@ export function snapshotPathing(p: PathingState) {
     lureBuild: p.lureBuild,
     lure: { ...snapshotField(p.lure), seedBox: p.lure.seedBox?.name ?? null },
     lureWide: snapshotField(p.lureWide),
+    ...(p.wayOut.cell >= 0 ? { wayOut: { ...p.wayOut }, fleeBuild: p.fleeBuild, flee: snapshotField(p.flee) } : {}), // Story 15.3: only while a Looter runs, or sneaks round a wall
   };
 }

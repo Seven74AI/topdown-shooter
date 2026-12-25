@@ -55,8 +55,8 @@ interface Place {
   title: string;
 }
 
-const ZOMBIES = "walker|runner|crawler|brute|spitter|bloater|screamer|riot|sleeper";
-const ZOMBIE_NAMES: Readonly<Record<string, string>> = { walker: "Walker", runner: "Runner", crawler: "Crawler", brute: "Brute", spitter: "Spitter", bloater: "Bloater", screamer: "Screamer", riot: "Riot zombie", sleeper: "Sleeper" };
+const ZOMBIES = "walker|runner|crawler|brute|spitter|bloater|screamer|riot|sleeper|looter";
+const ZOMBIE_NAMES: Readonly<Record<string, string>> = { walker: "Walker", runner: "Runner", crawler: "Crawler", brute: "Brute", spitter: "Spitter", bloater: "Bloater", screamer: "Screamer", riot: "Riot zombie", sleeper: "Sleeper", looter: "Looter" };
 /** The gallery's HUD names → the shop's names (one gear item each). */
 const GEAR_ALIASES: Readonly<Record<string, string>> = {
   armor1: "body_armor_1",
@@ -132,6 +132,7 @@ export function place(group: string, name: string): Place | null {
   if ((m = new RegExp(`^chars_(${ZOMBIES})_([a-e])_[xg]$`).exec(group))) return { section: "zombies", slug: `${m[1]}_${m[2]}_deaths`, title: `${ZOMBIE_NAMES[m[1] as string]} ${(m[2] as string).toUpperCase()}: deaths and gore` };
   if (group === "atlas_characters" && (m = new RegExp(`^zombie_(${ZOMBIES})_(?:[a-z0-9]+_)?([a-e])$`).exec(name))) return zombie(m[1] as string, m[2] as string);
   if ((m = /^chars_sleeper_([a-e])_x(lie|rise)$/.exec(group))) return zombie("sleeper", m[1] as string);
+  if ((m = /^chars_looter_([a-e])_x(flee|run|drop)$/.exec(group))) return zombie("looter", m[1] as string);
   if (group === "chars_bodies") return { section: "zombies", slug: "street_bodies", title: "Dead bodies in the streets" };
   if (group === "chars_fx") return { section: "effects", slug: "zombie_goo", title: "Bloater and Spitter goo" };
   // --- survivors

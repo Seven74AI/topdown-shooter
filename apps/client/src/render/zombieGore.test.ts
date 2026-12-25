@@ -17,8 +17,8 @@ import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
  * no pieces (the Bloater's empty skin still shows); pieces fly over the bodies (6.1), land (4.42), lie 15 s and fade
  * 1.5 s, capped. Client only.
  */
-const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2 };
+const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter"];
+const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3 };
 for (const t of TYPES) for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) setCharReadyForTests(animFrame(t, v, f.key));
 const KINDS: readonly KillKind[] = ["plain", "axe", "saw", "shotgun", "blast", "fire"];
 
@@ -123,7 +123,7 @@ function scene() {
   sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, right: 48, bottom: 32 } } };
   return fs;
 }
-const kill = (type: ZombieTypeId, weapon: string, opts: Partial<DeathStart> = {}): DeathStart => ({ type, variant: 0, x: 20, y: 16, rot: Math.PI, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: null, weapon, burning: false, inFire: false, gore: true, ...opts });
+const kill = (type: ZombieTypeId, weapon: string, opts: Partial<DeathStart> = {}): DeathStart => ({ type, variant: 0, x: 20, y: 16, rot: Math.PI, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: null, weapon, burning: false, inFire: false, gore: true, emptyBag: false, ...opts });
 const piecesAt = (fs: ReturnType<typeof fakeScene>, depth: number): FakeObject[] => fs.objects.filter((o) => o.visible && !o.destroyed && o.depth === depth && o.frame.includes("_p"));
 
 describe("Story 9.5: the gore in the death view", () => {

@@ -46,6 +46,18 @@ describe("EventInterest (Story 3.6 review M2)", () => {
     expect(kinds(interest.eventsFor(world, 5, 5))).toContain(NET_EVENT_KIND.ZOMBIE_SHOT_BLOCKED);
   });
 
+  it("Story 15.3: a Looter's theft goes to who sees the kill or the thief, its end to who sees the place; the money itself to everyone", () => {
+    const { world, interest } = setup();
+    world.zombies.x[3] = 36; // the thief
+    world.zombies.y[3] = 24;
+    const paid: SimEvent = { type: "money.earned", playerId: "p0", amount: 2, reason: "returned" };
+    interest.prepare(world, [{ type: "looter.stole", zombieId: 3, x: 2, y: 2, amount: 2 }], ctx);
+    expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length]).toEqual([1, 1]);
+    interest.prepare(world, [{ type: "looter.stole", zombieId: 4, x: 2, y: 2, amount: 2 }, { type: "looter.escaped", zombieId: 3, x: 2, y: 2, amount: 2 }, { type: "looter.returned", zombieId: 3, x: 2, y: 2, amount: 2 }, paid], ctx);
+    expect(kinds(interest.eventsFor(world, 36, 24))).toEqual([NET_EVENT_KIND.MONEY_EARNED]);
+    expect(interest.eventsFor(world, 5, 5).length).toBe(4);
+  });
+
   it("a shot whose flight ends inside the view is sent even if the turret is outside it", () => {
     const { world, interest } = setup();
     // The far view (36, 24) covers x ≥ 20 (view clamped to the map, + 4 m margin). A turret centred at

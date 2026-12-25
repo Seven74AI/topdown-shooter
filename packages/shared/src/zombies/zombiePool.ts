@@ -5,6 +5,7 @@ import { ZOMBIE_SLOT_HOLD_TICKS } from "../config/constants";
 export const FLAME_SLOTS = 4;
 import { ZOMBIE_STATE, ZOMBIE_TYPES, isLyingState, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
 import { onZombieKilled } from "./bloater";
+import { BAG_SEATS, clearBag } from "./looter";
 import { spawnFacing } from "./shield";
 import { placeAt, setBody } from "../bodies/bodies";
 
@@ -110,6 +111,14 @@ export interface ZombiePool {
   readonly liePlace: Int8Array;
   /** Story 15.2: the lying Sleepers at the last `rebuildZombieGrid` (the grid leaves them out). Scratch, not simulation state. */
   readonly lyingIds: Int32Array;
+  /**
+   * Story 15.3: a Looter's bag, `BAG_SEATS` entries per slot: whose money (a player id, null: free) and how much; what
+   * players who left for good had in it (nobody's now); and the ticks its STEALING picture still lasts. 0 on spawn.
+   */
+  readonly bagOwner: (string | null)[];
+  readonly bagAmount: Uint16Array;
+  readonly bagLost: Uint16Array;
+  readonly stealTicks: Uint8Array;
   lyingCount: number;
   /** Scratch velocities for the AI (computed for all zombies first, then applied). */
   readonly vx: Float32Array;
@@ -185,6 +194,10 @@ export function createZombiePool(capacity: number): ZombiePool {
     liePlace: new Int8Array(capacity).fill(-1),
     lyingIds: new Int32Array(capacity),
     lyingCount: 0,
+    bagOwner: new Array<string | null>(capacity * BAG_SEATS).fill(null), // Story 15.3
+    bagAmount: new Uint16Array(capacity * BAG_SEATS),
+    bagLost: new Uint16Array(capacity),
+    stealTicks: new Uint8Array(capacity),
     vx: new Float32Array(capacity),
     vy: new Float32Array(capacity),
   };
@@ -242,6 +255,8 @@ export function spawnZombie(world: World, type: ZombieTypeId, x: number, y: numb
   pool.lieHp[id] = 0; // Story 15.2: not a lying Sleeper
   pool.lieTicks[id] = 0;
   pool.liePlace[id] = -1;
+  clearBag(world, id); // Story 15.3: nothing stolen
+  pool.stealTicks[id] = 0;
   pool.type[id] = zombieTypeIndex(type);
   pool.state[id] = ZOMBIE_STATE.CHASE;
   pool.waveZombie[id] = waveZombie ? 1 : 0;

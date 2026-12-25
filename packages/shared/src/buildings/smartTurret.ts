@@ -7,7 +7,7 @@ import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import { shieldStops } from "../zombies/shield";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
-import { isWindupState } from "../zombies/zombieTypes";
+import { isFleeingState, isWindupState } from "../zombies/zombieTypes";
 import type { Building } from "./buildings";
 import { distanceToBox } from "./collision";
 import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
@@ -87,7 +87,7 @@ function openPriority(world: Readonly<World>, b: Readonly<Building>, smart: Read
   const z = world.zombies;
   const stats = world.balance.zombies.types[zombieTypeOf(z, id)];
   if (stats?.scream && isWindupState(z.state[id] as number)) return SMART_PRIORITY.SCREAMER;
-  if (stats?.spit) return SMART_PRIORITY.SPITTER;
+  if (stats?.spit || isFleeingState(z.state[id] as number)) return SMART_PRIORITY.SPITTER; // Story 15.3: a Looter that runs, like a Spitter
   return attacks(world, id, b, smart.attackReachM) ? SMART_PRIORITY.ATTACKER : SMART_PRIORITY.NEAREST;
 }
 

@@ -22,8 +22,8 @@ import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
  * (4.42, 15 s + 1.5 s); the Brute's fall raises its dust once, ahead of it; strikes play on the bite.
  */
 const balance = loadBalance();
-const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2 };
+const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter"];
+const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3 };
 function allReady(): void {
   for (const t of TYPES) for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) setCharReadyForTests(animFrame(t, v, f.key));
 }
@@ -36,7 +36,7 @@ function scene() {
   sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, right: 48, bottom: 32 } } };
   return { fs, time };
 }
-const start = (type: ZombieTypeId, x: number, y: number, rot = 0): DeathStart => ({ type, variant: 0, x, y, rot, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: type === "spitter" ? "stand_glow" : null, weapon: "pistol", burning: false, inFire: false, gore: true });
+const start = (type: ZombieTypeId, x: number, y: number, rot = 0): DeathStart => ({ type, variant: 0, x, y, rot, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: type === "spitter" ? "stand_glow" : null, weapon: "pistol", burning: false, inFire: false, gore: true, emptyBag: false });
 const shown = (fs: ReturnType<typeof fakeScene>, depth: number): FakeObject[] => fs.objects.filter((o) => o.visible && !o.destroyed && Math.abs(o.depth - depth) < 0.00051);
 
 describe("Story 9.4: the death animations (ZombieDeathView)", () => {
@@ -59,6 +59,27 @@ describe("Story 9.4: the death animations (ZombieDeathView)", () => {
     expect(shown(fs, DYING_DEPTH).length).toBe(0);
   });
 
+  it("Story 15.3: every look of every type has its fall; a Looter with an empty bag falls without the money, a full one with it", () => {
+    for (const t of Object.keys(LOOKS) as ZombieTypeId[]) for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) setCharReadyForTests(animFrame(t, v, f.key));
+    for (const t of Object.keys(LOOKS) as ZombieTypeId[]) {
+      for (let v = 0; v < LOOKS[t]; v++) {
+        const { fs } = scene();
+        const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+        expect(dv.start(3, { ...start(t, 20, 16), variant: v }, 1000), `${t} ${v}`).toBe(true);
+      }
+    }
+    for (const emptyBag of [false, true]) {
+      const { fs } = scene();
+      const dv = new ZombieDeathView(fs.scene as never, 16, 64, 256);
+      dv.start(3, { ...start("looter", 20, 16), variant: 2, emptyBag }, 1000);
+      const seen = new Set<string>();
+      for (let ms = 1016; ms < 1700; ms += 16) {
+        dv.update(ms);
+        for (const o of shown(fs, DYING_DEPTH)) seen.add(o.frame);
+      }
+      expect([...seen].filter((f) => f !== "stand").sort()).toEqual([1, 2, 3, 4].map((k) => animFrame("looter", 2, `${emptyBag ? "drop" : "death"}${k}`)));
+    }
+  });
   it("CAP-A: at most the cap at once; a nearer kill takes the farthest's place, a farther one vanishes", () => {
     allReady();
     const { fs } = scene();

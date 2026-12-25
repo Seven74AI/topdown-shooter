@@ -5,7 +5,7 @@ import type { EventKind, EventOutcome } from "../events/eventState";
  * Why money was earned (Story 3.2). Append only: the index goes on the wire (`net/netEvents.ts`).
  * Story 4.5 appends "refund" (then a building a decay stage destroyed: 50 % back; Story 12.4: decay never refunds, so today only selling and take-back, 5.20, pay it).
  */
-export const MONEY_REASONS = ["kill", "assist", "revive", "wave", "refund", "boss", "event", "bounty"] as const; // Story 6.7: + "boss"; 6.10: + "event"; 14.1: + "bounty" (append only: the wire sends the index)
+export const MONEY_REASONS = ["kill", "assist", "revive", "wave", "refund", "boss", "event", "bounty", "returned"] as const; // Story 6.7: + "boss"; 6.10: + "event"; 14.1: + "bounty"; 15.3: + "returned" (append only: the wire sends the index)
 export type MoneyReason = (typeof MONEY_REASONS)[number];
 
 /**
@@ -169,6 +169,12 @@ export type SimEvent =
   | { type: "screamer.warned"; zombieId: number; x: number; y: number; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 14.3: it screams from now for `scream.screamS` (its streamed SCREAM state) at (x, y): `boosted` zombies round it were sped up (each one's streamed "sped up" bit). */
   | { type: "screamer.screamed"; zombieId: number; x: number; y: number; boosted: number; /** Client only: the generation its wire id carried (the slot may hold another by now). */ generation?: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 15.3: a Looter took `amount` dollars of the kill at (x, y) into its bag. */
+  | { type: "looter.stole"; zombieId: number; x: number; y: number; amount: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 15.3: a Looter is gone from (x, y) with `amount` dollars. It didn't die: no `zombie.killed`. */
+  | { type: "looter.escaped"; zombieId: number; x: number; y: number; amount: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 15.3: a Looter died at (x, y) with money: `amount` dollars go back, each player's own by the `money.earned` ("returned") that follow. */
+  | { type: "looter.returned"; zombieId: number; x: number; y: number; amount: number; /** Client only: seconds since it happened. */ ageS?: number }
   /**
    * Story 14.4: a shield stopped a bullet: no damage, no `zombie.hit`. (x, y) = where it met the shield, (dirX, dirY) = the
    * bullet's direction; `sourceId` = the shooter (null for a turret's shot, with its `buildingId`, server only).

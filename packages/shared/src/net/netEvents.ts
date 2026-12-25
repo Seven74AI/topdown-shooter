@@ -109,6 +109,10 @@ export const NET_EVENT_KIND = {
   // Story 14.5 (150–159 are its; never reuse)
   OBJECTIVE_CHANGED: 150,
   OBJECTIVE_DROP: 151,
+  // Story 15.3 (160–164 are its; never reuse)
+  LOOTER_STOLE: 160,
+  LOOTER_ESCAPED: 161,
+  LOOTER_RETURNED: 162,
 } as const;
 export type NetEventKind = (typeof NET_EVENT_KIND)[keyof typeof NET_EVENT_KIND];
 
@@ -379,6 +383,13 @@ export function encodeNetEvent(e: SimEvent, ctx: NetEventContext): NetEvent | nu
       return [K.SCREAMER_WARNED, zid(ctx, e.zombieId), cm(e.x), cm(e.y)];
     case "screamer.screamed":
       return [K.SCREAMER_SCREAMED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), e.boosted & 0xff];
+    // Story 15.3: where to draw it; who gets what back comes with the `money.earned` events.
+    case "looter.stole":
+      return [K.LOOTER_STOLE, zid(ctx, e.zombieId), cm(e.x), cm(e.y), e.amount & 0xff];
+    case "looter.escaped":
+      return [K.LOOTER_ESCAPED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), e.amount & 0xff];
+    case "looter.returned":
+      return [K.LOOTER_RETURNED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), e.amount & 0xff];
     case "zombie.shot_blocked": // Story 14.4
       return [K.ZOMBIE_SHOT_BLOCKED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), quantizeHeading(e.dirX, e.dirY), weaponIndex(b, e.weapon), playerSlotOf(e.sourceId)];
     case "objective.changed": // Story 14.5: global: everybody sees the prop and its marker
@@ -492,6 +503,12 @@ export function decodeNetEvent(t: NetEvent, ctx: NetEventContext): SimEvent | nu
       return { type: "screamer.warned", zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100 };
     case K.SCREAMER_SCREAMED:
       return { type: "screamer.screamed", zombieId: zombieSlotOfNetId(n(t, 1)), generation: zombieGenerationOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, boosted: n(t, 4) };
+    case K.LOOTER_STOLE:
+    case K.LOOTER_ESCAPED:
+    case K.LOOTER_RETURNED: {
+      const type = t[0] === K.LOOTER_STOLE ? "looter.stole" : t[0] === K.LOOTER_ESCAPED ? "looter.escaped" : "looter.returned";
+      return { type, zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, amount: n(t, 4) };
+    }
     case K.ZOMBIE_SHOT_BLOCKED: {
       const a = headingToRad(n(t, 4));
       return { type: "zombie.shot_blocked", zombieId: zombieSlotOfNetId(n(t, 1)), generation: zombieGenerationOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, dirX: Math.cos(a), dirY: Math.sin(a), weapon: weaponOf(b, n(t, 5)), sourceId: playerIdOfSlot(t[6] ?? NET_NONE) };

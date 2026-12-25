@@ -22,6 +22,7 @@ import { jitteredSpawn, spawnJitterFor } from "../waves/waveDirector";
 import { SPAWN_STATE, spawnPointStates } from "../waves/spawnPick";
 import { NEUTRAL_INPUT, type PlayerInput } from "../net/input";
 import { setInput } from "../core/world";
+import { flowCellAt, flowEdgeClosed, flowEdgePinch } from "./flowField";
 import { ZOMBIE_TYPES, isWindupState, maxZombieRadius, type ZombieTypeId } from "./zombieTypes";
 import { spawnSpit, spitStats } from "./spit";
 import { lightsOf } from "../decay/lightState";
@@ -101,6 +102,9 @@ const PLAYER_EPS_M = 1e-6;
  * touch, and a player in a corner pushes the crowd out past 3 m in one quadrant).
  */
 const REACH_M = 3;
+/** Story 15.3: a Looter has reached us where it stops, 3.5 m short. */
+const LOOTER = ZOMBIE_TYPES.indexOf("looter");
+const LOOTER_REACH_M = 3.6;
 /** The soft separation holds crowd neighbours a little apart (seen: 0.81 m for two 0.35 m bodies). */
 const CROWD_GAP_M = 0.3;
 const TYPES = ["wood_barricade", "auto_turret"] as const;
@@ -343,6 +347,24 @@ function steer(world: World, rng: Rng, walks: Walk[], seq: number): void {
 }
 
 /** Runs the layout; returns the first violation (or null), and the zombies that touched a player. */
+/** Story 15.3: is there open ground (buildings are walls) from (x, y) to a standing player? A Looter breaks nothing: shut in, it stands. */
+function canWalkToAPlayer(world: World, x: number, y: number): boolean {
+  const nav = world.pathing.nav;
+  const goals = new Set([...world.players.values()].filter((p) => p.status === "alive").map((p) => flowCellAt(nav, p.x, p.y)));
+  const q = [flowCellAt(nav, x, y)];
+  const seen = new Set(q);
+  for (let c = q.pop(); c !== undefined; c = q.pop()) {
+    if (goals.has(c)) return true;
+    const cx = c % nav.cols;
+    for (const n of [cx > 0 ? c - 1 : -1, cx < nav.cols - 1 ? c + 1 : -1, c - nav.cols, c + nav.cols]) {
+      if (n < 0 || n >= nav.cells || seen.has(n) || nav.wallAt[n] !== 0 || nav.buildingAt[n] !== 0 || flowEdgeClosed(nav, c, n) || flowEdgePinch(nav, c, n) !== 0) continue;
+      seen.add(n);
+      q.push(n);
+    }
+  }
+  return false;
+}
+
 function run(seed: number) {
   const l = layout(seed);
   const { world, spawned, rng } = l;
@@ -547,7 +569,7 @@ function run(seed: number) {
       if (inBox) violation = `seed ${seed} tick ${ticks}: zombie ${id} at (${x.toFixed(3)}, ${y.toFixed(3)}) inside ${inBox}`;
       if (isWindupState(z.state[id] as number)) reached.add(id); // Story 5.6: a Spitter "reaches" us when it winds up (in range, clear line)
       for (const p of world.players.values()) {
-        if (Math.hypot(p.x - x, p.y - y) <= REACH_M && !segmentHitsBuildings(world, x, y, p.x, p.y, 0)) reached.add(id);
+        if (Math.hypot(p.x - x, p.y - y) <= (z.type[id] === LOOTER ? LOOTER_REACH_M : REACH_M) && !segmentHitsBuildings(world, x, y, p.x, p.y, 0)) reached.add(id);
       }
     }
     // The crowd: a zombie pressed against a reached one has reached the player too (repeat until stable).
@@ -574,13 +596,15 @@ function run(seed: number) {
     }
   }
   const z = world.zombies;
-  const missing = Array.from(z.aliveIds.subarray(0, z.aliveCount)).filter((id) => !reached.has(id));
+  const late = Array.from(z.aliveIds.subarray(0, z.aliveCount)).filter((id) => !reached.has(id));
+  const closedIn = late.filter((id) => z.type[id] === LOOTER && !canWalkToAPlayer(world, z.x[id] as number, z.y[id] as number));
+  const missing = late.filter((id) => !closedIn.includes(id));
   fire.zombieHits = firePulse.zombies - pulse0.zombies;
   fire.buildingHits = firePulse.buildings - pulse0.buildings;
   fire.kills = firePulse.zombiesKilled - pulse0.zombiesKilled;
   if (l.spit.crossed) violation ??= l.spit.crossed;
   const floodlights = world.buildings.list.filter((b) => b.type === "floodlight").length;
-  return { ...l, ticks, violation, missing, reached: reached.size, alive, pressed, coverStops, pushedOut, stage: world.obstacles.stage, fire, spit: l.spit, med, floodlights };
+  return { ...l, ticks, violation, missing, closedIn: closedIn.length, reached: reached.size, alive, pressed, coverStops, pushedOut, stage: world.obstacles.stage, fire, spit: l.spit, med, floodlights };
 }
 
 describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cover + 4.5 stage changes, brief line 3)", () => {
@@ -590,6 +614,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
     // (a -t filter on one layout fails them).
     let buildings = 0;
     let reached = 0;
+    const closedIn: string[] = [];
     let breaking = 0;
     let pressed = 0;
     let bare = 0;
@@ -619,6 +644,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       med.floodlights += r.floodlights;
       med.stations += r.world.buildings.list.filter((b) => b.type === "med_station").length;
       reached += r.reached;
+      if (r.closedIn > 0) closedIn.push(`${4100 + seed}: ${r.closedIn}`);
       if (r.destroyed() > 0) breaking++;
       pressed += r.pressed;
       if (r.buildings === 0) bare++;
@@ -664,6 +690,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
 
     it(`the ${LAYOUTS} layouts together: liveness (stages, cover, stage changes, variant masks, fires, spits, heals)`, () => {
       expect(casesRun, "every case above ran and passed").toBe(LAYOUTS);
+      expect(closedIn, "Looters shut in by barricades (looked at: seed 4122, an alley behind a barricade)").toEqual(["4122: 1"]);
       (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[fuzz] downtown: ${LAYOUTS} layouts, ${buildings} buildings, ${reached} zombies reached a player, ${breaking} layouts broke a building, ${bare} layouts without buildings, ${pressed} player-ticks pressed on a box, ${coverStops} shots ended on cover, stages ${[...stages].sort().join("/")}, ${spawnedTotal} zombies spawned, ${blocked} spawns closed by a building; Story 4.5: ${onFuture} barricades on coming mutation boxes (Story 4.7: ${movedOnto} on moved cars / police lines), ${decayDestroyed} destroyed + ${decayRefunded} refunds by the stage change, ${pushedOut} layouts with bodies pushed out, variant masks: ${variantsSeen.size}; Story 4.8: ${fires.layouts} layouts with 2 fires, ${fires.zombieHits} zombie pulses (${fires.kills} fire kills), ${fires.buildingHits} building pulses, ${fires.ignitionDestroyed} buildings destroyed + refunded at ignition, ${fires.zombieTicksInFire} zombie-ticks in fire, ${fires.wentOut} expiries, re-review H1: ${fires.returned} returns at the stage-3 build start (${fires.returnedByFire} to a teammate in a new fire)`);
       const spitCoverStops = spitStats.coverStops - coverStops0;
       (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[fuzz] Story 5.6: ${spitCoverStops} spits stopped on cover, ${spits.layouts} layouts with spits, ${spits.spits} spits, ${spits.puddles} puddles, ${spits.hits} spit hits; none crossed a car, the bus or a map box`);

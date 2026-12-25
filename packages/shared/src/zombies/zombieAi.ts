@@ -12,7 +12,7 @@ import { PUSH_ESCAPED, PUSH_STUCK, distanceToBox, hasObstacles, pushOutOfBuildin
 import { buildingById, damageBuilding, type Building } from "../buildings/buildings";
 import { FLOW_CELL_M, ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { LURE_READY, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell, flowSharedMaxAgeTicks, flowStepBuilding, inFlankCone, isWideType, wideGapRing, type FlowField, type NavGrid, type ZombieProgress } from "./flowField";
-import { ZOMBIE_STATE, ZOMBIE_TYPES, isLyingState, isRushState, isWindupState } from "./zombieTypes";
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isFleeingState, isLyingState, isRushState, isWindupState } from "./zombieTypes";
 import { knockPlayer } from "../player/knockback";
 import { meleeLineClear, segmentBoxEntryT } from "../combat/cover";
 import { segmentHitsFire } from "../decay/fire";
@@ -23,6 +23,8 @@ import { BLOATER_SWELL_WEAPON, burstBurntSwells, startSwell, tickSwell } from ".
 import { killZombie } from "./zombiePool";
 import { updateScreamers } from "./screamer";
 import { rebuildZombieGrid, updateSleepers } from "./sleeper";
+import { updateLooters } from "./looter";
+import { fleeSteer, fleeVel, roundTo, sneakRound } from "./wayOut";
 import { facesSpot, turnShield } from "./shield";
 import { stampedeContact, stampedeSteer, stampedeVel } from "../events/stampede";
 import { damageSurvivor, survivorTarget, survivorWanted } from "../events/survivor";
@@ -115,6 +117,20 @@ function nearestAlivePlayer(x: number, y: number): ChaseTarget | null {
       bestD2 = d2;
       best = p;
     }
+  }
+  return best;
+}
+
+/** Story 15.3: the nearest standing player, the survivor left out (a Looter follows money). The list holds only who stands, and nobody goes down while it is read. */
+function nearestPlayer(x: number, y: number): PlayerState | null {
+  let best: PlayerState | null = null;
+  let bestD2 = Infinity;
+  for (let i = 0; i < playerTargets; i++) {
+    const p = alivePlayers[i] as PlayerState;
+    const d2 = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+    if (d2 >= bestD2) continue;
+    bestD2 = d2;
+    best = p;
   }
   return best;
 }
@@ -272,6 +288,7 @@ function steerByField(world: World, field: FlowField, nav: NavGrid, x: number, y
  */
 export const updateZombies: SystemFn = (world, dtS) => {
   updateSleepers(world); // Story 15.2: before the grid, which leaves the lying ones out
+  updateLooters(world); // Story 15.3: here too, as one may be gone by now
   const pool = world.zombies;
   const n = pool.aliveCount;
   const ids = pool.aliveIds;
@@ -318,6 +335,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
       pool.boostTicks[id] = (pool.boostTicks[id] as number) - 1;
       baseMps = Math.max(baseMps, boostMps);
     }
+    const flees = isFleeingState(pool.state[id] as number); // Story 15.3: a Looter with its bag
+    if (flees && stats.steal) baseMps = stats.steal.runMps;
     const speedMps = (baseMps * (100 - (pool.slowPct[id] as number))) / 100;
 
     targetBuilding[id] = 0;
@@ -342,7 +361,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       pool.lureTicks[id] = (pool.lureTicks[id] as number) - 1;
       // Review L7: only once both lure fields are built (≈ 0.7 s after arming); until then it keeps
       // chasing by the chase field, so a car shot at once never sends zombies straight into the bus.
-      lureWalk = world.pathing.lureBuild === LURE_READY && !isRushState(pool.state[id] as number) && !standingWithin(x, y, world.balance.events.carAlarm.distractBreakM);
+      lureWalk = world.pathing.lureBuild === LURE_READY && !isRushState(pool.state[id] as number) && !flees && !standingWithin(x, y, world.balance.events.carAlarm.distractBreakM);
     }
     const holds = !stampede && !(lureWalk && !isWindupState(pool.state[id] as number)) && stats.spit !== undefined && spitterStep(world, id, stats.radiusM, stats.spit);
     // Story 5.14 (AC 3): held in a bear trap's jaws: no walking, no soft push (a Spitter still spits: above).
@@ -361,14 +380,21 @@ export const updateZombies: SystemFn = (world, dtS) => {
       vx = steer.x;
       vy = steer.y;
       if (stats.shield) turnShield(world, id, vx, vy, stats.shield, dtS);
+    } else if (flees && stats.steal) {
+      fleeSteer(world, x, y, stats.radiusM, speedMps, stats.steal.roundM);
+      vx = fleeVel.x;
+      vy = fleeVel.y;
     }
-    const target = holds || stampede || lureWalk ? null : nearestAlivePlayer(x, y);
+    // Story 15.3: a Looter sneaks up to the players only (never a survivor), and stops short of them.
+    const target = holds || stampede || lureWalk || flees ? null : stats.steal ? nearestPlayer(x, y) : nearestAlivePlayer(x, y);
+    const standOff = stats.steal ? stats.steal.standOffM : 0;
     let wideCounted = false; // Story 6.13: `wideStall` ran this tick (else its record is cleared below)
     if (target) {
       let dx = target.x - x;
       let dy = target.y - y;
       let d = Math.sqrt(dx * dx + dy * dy);
-      if (d > stats.radiusM + target.radiusM && d > COINCIDENT_M) {
+      if (d > stats.radiusM + target.radiusM && d > COINCIDENT_M && d > standOff) {
+        const mps = standOff > 0 ? Math.min(speedMps, (d - standOff) / dtS) : speedMps; // Story 15.3: its last step ends at that distance
         // Story 4.8: a line through a fire zone counts as blocked too (fire is a flow cost: follow the field).
         const blocked =
           (hasBuildings && segmentHitsBuildings(world, x, y, target.x, target.y, stats.radiusM + LOS_MARGIN_M)) ||
@@ -397,8 +423,17 @@ export const updateZombies: SystemFn = (world, dtS) => {
             // Story 6.13 (6.8 review M1): stuck at the wide field's end → go for the barricade.
             if (wideStall(world, id, x, y, stats.radiusM, target, steer.fieldEnd)) steered = true;
             wideCounted = true;
+          } else if (stats.steal && sneakRound(world, x, y, target.x, target.y, stats.steal, false)) {
+            steered = true; // Story 15.3: on its way round a wall
+            steer.x = roundTo.x;
+            steer.y = roundTo.y;
           } else {
             steered = steerByField(world, pa.chase, pa.nav, x, y, id);
+            // Story 15.3: the horde would break its way through here; a Looter breaks nothing and goes round.
+            if (stats.steal && targetBuilding[id] !== 0 && sneakRound(world, x, y, target.x, target.y, stats.steal, true)) {
+              steer.x = roundTo.x;
+              steer.y = roundTo.y;
+            }
           }
         }
         if (steered) {
@@ -408,8 +443,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
           d = Math.sqrt(dx * dx + dy * dy);
         }
         if (d > COINCIDENT_M) {
-          vx = (dx / d) * speedMps;
-          vy = (dy / d) * speedMps;
+          vx = (dx / d) * mps;
+          vy = (dy / d) * mps;
         }
       }
       if (stats.shield) turnShield(world, id, dx, dy, stats.shield, dtS); // Story 14.4: toward its way (or the player it touches)
@@ -523,6 +558,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
       if (gapSwing && !isWindupState(pool.state[id] as number)) startWindup(world, id, stats);
       if (stampede) {
         // Story 6.8: pushed out of the player above, the hit is `stampedeContact`'s (no shove, D5).
+      } else if (stats.steal) {
+        // Story 15.3: a Looter hurts nobody.
       } else if (ex !== undefined) {
         // Story 5.8 (FR-A): a Bloater never bites: touching a standing player starts its swell.
         if (!swelling && d <= contact + CONTACT_EPS_M) startSwell(world, id, ex);
@@ -585,6 +622,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       const b = buildingById(world, bid);
       if (b && distanceToBox(x, y, b.minX, b.minY, b.maxX, b.maxY) > rz + CONTACT_EPS_M) bid = touchingBuilding(world, x, y, rz + CONTACT_EPS_M) || bid;
     }
+    if (stats.steal) bid = 0; // Story 15.3: nor does it break anything
     if (bid !== 0 && ex !== undefined) {
       // Story 5.8: a Bloater blocked by a building it touches swells there (its blast hits the wall: D3).
       const b = buildingById(world, bid);

@@ -45,6 +45,8 @@ export function fallCueFor(type: ZombieTypeId | undefined): { cue: SfxName; land
     // Stories 14.3 / 14.4: borrowed until their own sounds are picked
     case "screamer":
       return { cue: "zombie_fall_walker", landS: DEATH_S.screamer };
+    case "looter": // Story 15.3: borrowed too
+      return { cue: "zombie_fall_walker", landS: DEATH_S.looter };
     case "sleeper": // Story 15.2: a Walker once it is up
       return { cue: "zombie_fall_walker", landS: DEATH_S.sleeper };
     case "riot":

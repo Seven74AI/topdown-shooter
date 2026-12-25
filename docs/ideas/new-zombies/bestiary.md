@@ -76,3 +76,5 @@ officer (RZ-A) and the car door (RZ-B) are dropped. The Riot zombie turns **120Â
 **Built, 2026-12-24 (Story 15.1):** the cast is in the game. Every run draws one zombie per family (Trick, Hunter, Fort breaker) and a surprise (`waves.json â€º cast`), each with its card before its first wave. The pool holds the two built types: Screamer (Trick) and Riot zombie (Fort breaker), so every run today has both: the Screamer from wave 4, the Riot zombie from wave 7, no Hunter and no surprise. Every story from 15.2 on adds its zombie to a family, with a share, a card text (`castCue.ts`) and three act pictures.
 
 **Built, 2026-12-24 (Story 15.2):** the Sleeper is in the game as the second Trick zombie (also the surprise), looks SL-B and SL-C, sounds SL1-E and SL2-B, with 12 still bodies in every run. Every run has all three built types until 15.3 adds a fourth. Stills: `docs/art/15-2-sleeper/`.
+
+**Built, 2026-12-24 (Story 15.3, not reviewed yet):** the Looter is in the game as the third Trick zombie, looks LO-A, LO-B and LO-C, sounds LO1-B, LO2-B and LO3-A and B in turn. A run now has three of the four built types. Stills: `docs/art/15-3-looter/`.

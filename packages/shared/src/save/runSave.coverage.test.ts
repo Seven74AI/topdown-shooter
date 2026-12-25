@@ -61,6 +61,7 @@ describe("Story 8.4 AC 4: every saved record's fields are classified", () => {
     TwistState: world.twists,
     CastState: world.cast,
     BodyState: world.bodies,
+    LooterState: world.looter,
     SeedStreams: world.streams,
     DecayState: world.decay,
     LightState: world.lights,

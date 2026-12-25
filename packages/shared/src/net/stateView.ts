@@ -250,6 +250,9 @@ export interface CastStateView {
   readonly types?: number;
   /** Story 15.2: the places where a body lies, Sleepers included (`bodiesSeen`); the places are worked out from the map and `runSeed`. */
   readonly bodies?: number;
+  /** Story 15.3: the running Looter, for who joins meanwhile: whole seconds until it is gone, rounded up (0: none runs), and the dollars in its bag (sneaking too). */
+  readonly looterLeft?: number;
+  readonly looterBag?: number;
 }
 
 /**
@@ -451,7 +454,7 @@ export const RUN_STATE_FIELDS = {
 } as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss" | "objective" | "cast">, true>;
 
 /** Story 15.1: `CastStateView`'s fields (the same check). */
-export const CAST_STATE_FIELDS = { coming: true, types: true, bodies: true } as const satisfies Record<keyof CastStateView, true>;
+export const CAST_STATE_FIELDS = { coming: true, types: true, bodies: true, looterLeft: true, looterBag: true } as const satisfies Record<keyof CastStateView, true>;
 
 /** Story 14.5: `ObjectiveStateView`'s fields (the same check). */
 export const OBJECTIVE_STATE_FIELDS = {

@@ -11,6 +11,8 @@ export function mirrorSpecialEvent(world: World, state: Readonly<RunStateView>):
   world.twists.current = state.twist ?? 0; // Story 14.1
   world.cast.coming = state.cast?.coming ?? 0; // Story 15.1
   setCastMask(world, state.cast?.types ?? 0); // Story 15.2
+  world.looter.left = state.cast?.looterLeft ?? 0; // Story 15.3
+  world.looter.bag = state.cast?.looterBag ?? 0;
   const bodies = state.cast?.bodies ?? 0;
   // 0 is a seed like any other; with a body on the wire the run has started and its seed is there
   if (state.runSeed !== undefined && (state.runSeed !== 0 || bodies !== 0) && state.phase !== "lobby") {

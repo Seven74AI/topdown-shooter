@@ -7,7 +7,7 @@
  * the fade is `FADE_S` around the change, or the arms, the megaphone and the shield show twice; the walk keeps the game's own fade.
  */
 import { clamp01, easeOut, newSample, ramp, xfade, type AnimSample } from "./animSample";
-import { RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, type NewZombieType, type SleeperKey } from "./city/newZombieFrames";
+import { LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, type LooterKey, type NewZombieType, type SleeperKey } from "./city/newZombieFrames";
 import type { RiotKey } from "./city/riotArt";
 import type { ScreamKey } from "./city/screamerArt";
 
@@ -32,6 +32,18 @@ const SL = {
   strike: (["strike1", "strike2", "strike3"] as const).map(sl),
   death: (["death1", "death2", "death3", "death4"] as const).map(sl),
 } as const;
+const lo = (k: LooterKey): number => LOOTER_PICS.findIndex((p) => p.key === k);
+const LO = {
+  steal: (["steal1", "steal2", "steal3", "steal4", "steal5"] as const).map(lo),
+  flee: Array.from({ length: 10 }, (_, i) => lo(`flee${i}`)),
+  death: (["death1", "death2", "death3", "death4"] as const).map(lo),
+} as const;
+/** Story 15.3: a Looter's fall with nothing in its bag: the same pictures without the money. */
+const DROP = lo("drop1") - lo("death1");
+export function emptyBag(s: AnimSample): void {
+  if (s.a >= (LO.death[0] as number)) s.a += DROP;
+  if (s.b >= (LO.death[0] as number)) s.b += DROP;
+}
 /** The walk picture showing now. */
 const WALK = -1;
 
@@ -74,6 +86,19 @@ export const PLAN = Object.freeze({
     deathS: 0.6,
     backM: 0.35,
     backS: 0.4,
+  }),
+  /** Story 15.3: the picked page's (`docs/art/new-zombies/src/z/looter.ts › actions`). A theft lasts the balance's `stealS`. */
+  looter: Object.freeze({
+    /** The page's 1.3 m/s at 1.3 loops a second: one loop a metre, at the balance's 2 m/s. */
+    loopS: 0.5,
+    /** One loop of running every this many metres (3.4 m/s at 2 loops a second). */
+    fleeLoopM: 1.7,
+    /** The bag swells this long (s) as it starts to run. */
+    swellS: 0.24,
+    deathS: 0.55,
+    /** It trips over the bag and goes on this far (m), in this time (s). */
+    tripM: 0.35,
+    tripS: 0.4,
   }),
 });
 /** Half the time of a pose change: it is centred on its moment. */
@@ -226,6 +251,37 @@ export function blowAt(t: number, s: PoseSample): boolean {
   return true;
 }
 
+/* ------------------------------------------------------------------ Looter */
+
+/**
+ * A theft, `t` of its `stealS` s: it pushes the open bag at the money and the notes rush in, then it sneaks on. The page's last two
+ * pictures (the stuffed bag) are the start of the run: there are two bags, slack and full, and it is slack until it runs.
+ */
+export function stealAt(t: number, stealS: number, s: PoseSample): void {
+  clear(s);
+  const [a, b, c] = LO.steal as unknown as readonly [number, number, number];
+  const k = t / stealS;
+  if (k < 0.24) step(s, WALK, a, t, 0.12 * stealS);
+  else if (k < 0.48) step(s, a, b, t, 0.36 * stealS);
+  else if (k < 0.72) step(s, b, c, t, 0.6 * stealS);
+  else step(s, c, WALK, t, 0.88 * stealS);
+}
+/** Running with money, `t` s after it started, `loop` (0 to 1) of the way through its stride: the bag swells, then it is all legs. */
+export function fleeAt(t: number, loop: number, s: PoseSample): void {
+  clear(s);
+  const n = LO.flee.length;
+  const f = loop * n;
+  const i = Math.floor(f) % n;
+  if (t >= PLAN.looter.swellS) {
+    xfade(s, LO.flee[i] as number, LO.flee[(i + 1) % n] as number, f - Math.floor(f));
+    return;
+  }
+  const d = PLAN.looter.swellS / 4;
+  const k = Math.min(3, Math.floor(t / d));
+  const from = k === 0 ? WALK : (LO.steal[k + 1] as number);
+  xfade(s, from, k === 3 ? (LO.flee[i] as number) : (LO.steal[k + 2] as number), t / d - k);
+}
+
 /* ------------------------------------------------------------------ deaths */
 
 /** The falls (the darkening and the fade are every zombie's: `zombieAnimPlan.deathAt`). */
@@ -243,6 +299,14 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     const k = Math.min(SL.death.length - 1, Math.floor(t / d));
     step(s, k === 0 ? WALK : (SL.death[k - 1] as number), SL.death[k] as number, t, (k + 0.5) * d);
     s.back = PLAN.sleeper.backM * easeOut(t / PLAN.sleeper.backS);
+    return;
+  }
+  if (type === "looter") {
+    // falls on the bag; it bursts under him, his arms stay round it
+    const d = PLAN.looter.deathS / LO.death.length;
+    const k = Math.min(LO.death.length - 1, Math.floor(t / d));
+    step(s, k === 0 ? WALK : (LO.death[k - 1] as number), LO.death[k] as number, t, (k + 0.5) * d);
+    s.fwd = PLAN.looter.tripM * ramp(t, 0, PLAN.looter.tripS);
     return;
   }
   // knees, the shield tips away and lands face down, he lies on it

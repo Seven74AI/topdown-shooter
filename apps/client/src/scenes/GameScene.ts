@@ -98,6 +98,7 @@ import { playSfx, playSfxAt, startBossLoop, startChainsawRev, startFlameLoop, st
 import { startTeammateLoop } from "../audio/placeholderSfx";
 import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
+import { LooterView } from "../render/LooterView";
 import { epic14EventSound, sleeperRattleSound, twistSound } from "../audio/epic14Sounds";
 import { ObjectiveSound } from "../audio/objectiveWork";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
@@ -802,6 +803,7 @@ export class GameScene extends Phaser.Scene {
   private readonly arrowRects: ScreenRect[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
   private readonly objectiveCue = new ObjectiveCue();
   private newZombieFx: NewZombieFxView | null = null;
+  private looterView: LooterView | null = null; // Story 15.3
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
@@ -1075,6 +1077,9 @@ export class GameScene extends Phaser.Scene {
     // Stories 14.3 / 14.4: the Screamer's ring and wave, the sparks on a shield
     const newFx = new NewZombieFxView(this, balance.zombies.types.screamer?.scream?.radiusM, lowFx);
     this.newZombieFx = newFx;
+    const looterView = new LooterView(this, host.world, (x, y) => this.cameras.main.worldView.contains(x, y)); // Story 15.3
+    this.looterView = looterView;
+    this.zombieView.fadeOf = looterView.fade;
     if (this.fxView) {
       this.fxView.shieldHit = (id, dx, dy) => {
         const zv = this.zombieView;
@@ -1193,6 +1198,8 @@ export class GameScene extends Phaser.Scene {
       this.radioDropView = null;
       this.newZombieFx?.destroy();
       this.newZombieFx = null;
+      this.looterView?.destroy();
+      this.looterView = null;
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -2553,6 +2560,7 @@ export class GameScene extends Phaser.Scene {
         zombieAttackSound(this.zombieView.drawnTypeIx(zid), this.zombieView.drawnXs[zid] ?? 0, this.zombieView.drawnYs[zid] ?? 0);
       } else if (e.type === "zombie.killed" && this.zombieView?.shownRecently(e.zombieId)) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y, e.weapon);
       else if (e.type === "acid.splashed" && e.hitPlayerId !== null && (e.ageS ?? 0) <= ACID_SOUND_MAX_AGE_S) spitHitSound(e.x, e.y);
+      const overBag = this.zombieView !== undefined && this.zombieView !== null && this.looterView?.handle(e, localId, this.zombieView) === true; // Story 15.3: this money is told over the bag
       if (this.zombieView) epic14EventSound(e, host.world, localId, this.zombieView.newLook);
       // Story 4.8 hurt cue; Story 4.11: my hits also queue a "-N" for the HUD.
       routeFireHit(e, localId, this.time.now, this.fireCue, this.hudModel, this.slotOfPlayer);
@@ -2590,7 +2598,7 @@ export class GameScene extends Phaser.Scene {
         this.placedFeel(host, e);
       } else if (e.type === "money.earned" && e.playerId === localId) {
         if (e.reason === "bounty") this.toasts.pushUnique(`Bounty paid: $${e.amount} each`); // Story 14.1
-        this.hudModel.moneyGain += e.amount; // Story 3.2: one "+N" per frame
+        if (!overBag) this.hudModel.moneyGain += e.amount; // Story 3.2: one "+N" per frame
       } else if (e.type === "zombie.brute_spawned") {
         // Story 5.7 (AC 4): a roar for every Brute, the "Brute!" banner for the run's first.
         const cue = bruteSpawnCue(e, this.cameras.main.worldView, this.bruteCue);
@@ -2686,7 +2694,9 @@ export class GameScene extends Phaser.Scene {
     this.mateLoops?.update(host.world.players, localId, this.mateLoopOf, mateLoopsMuted(document.hidden === true, this.isOnline, linkStore.get().status));
     this.updateScreenFog(host, localId);
     requestCast(castPictures(host.world), host.world.cast.coming); // Story 15.2: only this run's new zombies are baked, the one whose card is due first
+    this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.3: its clock first (it fades out)
     this.zombieView?.update(host.world, host.alpha);
+    if (this.zombieView) this.looterView?.draw(host.world, this.zombieView, this.hudModel.localX, this.hudModel.localY, this.fogAt, this.objectiveHeard(host));
     this.updateBoss(host, deltaMs / 1000); // Story 6.5
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3
