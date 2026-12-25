@@ -69,7 +69,9 @@ try {
   const both = (p, n) => p.waitForFunction(`${G}.host.world.buildings.list.filter(b=>b.off).length===${n}`, null, { timeout: 20000, polling: 30 }).then(() => Date.now(), () => 0);
   const o = await Promise.all([both(A, 2), both(B, 2)]);
   ok(o[0] && o[1], `both machines are off on both phones, ${Math.abs(o[0] - o[1])} ms apart`);
-  await A.waitForTimeout(500);
+  // past the flicker, each on its own clock
+  const dark = async (p) => { for (let i = 0; i < 100 && (await look(p)).level !== "0,0"; i++) await p.waitForTimeout(50); };
+  await Promise.all([dark(A), dark(B)]);
   await Promise.all([A.screenshot({ path: `${OUT}/430-first-844.png` }), B.screenshot({ path: `${OUT}/430-second-568.png` })]);
   const [a1, b1] = await Promise.all([look(A), look(B)]);
   console.log("off", T(), JSON.stringify(a1), JSON.stringify(b1));

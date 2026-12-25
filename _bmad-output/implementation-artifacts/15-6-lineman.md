@@ -327,11 +327,16 @@ Not in the game. Three code-drawn icons over the real game (stills 422, 423, 426
 - **Picture:** `fx_status_nopower_a` in the status icons' atlas (`docs/art/photoreal-5/src/status-off.ts`, `npm run art:fx`; the 20 older pictures are the same pixel for pixel). Badge and sign in one picture, one sprite a machine. It goes on the graphics card through `addGeneratedTexture`, as the whole atlas does.
 - **Against the picked still:** same badge, bolt, stroke, size, place and blue. At 568 the first drawing could read as a star, so the bolt is fuller, taller and all white, the stroke plain blue and longer, the gap thinner (still 428, side by side).
 - **When:** `PowerLook` (the machine's own flicker) says it: it pops in from 0.28 s, as the last light goes, in 0.12 s; it fades in 0.15 s when the power is back. Off for less than that: no icon. Who joins or comes back sees it at once.
-- **Where** (`MachineOffIcons.ts`, drawn by `LinemanView`): above every turret and floodlight that is off; above a damaged turret's health bar; over the darkness, like the status icons; not through the fog, where the machine doesn't show either.
+- **Where** (`MachineOffIcons.ts`, drawn by `LinemanView`): on the top edge of every turret and floodlight that is off, 0.48 m above its middle (choice 39, below); over the darkness, like the status icons; not through the fog, where the machine doesn't show either.
 - No rule, number, event, protocol or save change. If the atlas didn't load, there is no icon and the machine still goes dark.
-- **Tests** (`machineOffIcons.test.ts`, 13): nine deliberate breaks each failed at least one.
+- **Tests** (`machineOffIcons.test.ts`, 14): nine deliberate breaks each failed at least one.
 - **Seen in the real game:** 844 and 568, lit and unlit, normal wave and blackout, whole and damaged, coming and going (428, 429), with `?fx=low`; online on two phones and one that joined while they were off (430).
 - **Not checked:** a real phone; in the fog in a browser (test only).
+
+### Review of PR #98 (2026-12-25), fixed
+
+- **M1, choice 39:** at 0.92 m (1.24 m when damaged) the icon of the lower of two stacked turrets stood on the upper one. Now 0.48 m, whole or damaged. Two machines 1 m apart have their middle at 0.5 m, so it must stay under that to be nearest to its own. A damaged turret's bar stays free above the icon, a lamp's below it: no special case is left. Tests with two stacked machines; heights of 0.52, 0.57 and 0.92 fail them. Still 437; 428 and 429 taken again.
+- **L1:** `check-no-power-online.mjs` waits on each phone until its machines are dark. **L2:** the README's title. **L3** (under the HUD near the top of the screen): accepted.
 
 ## Change Log
 
@@ -342,3 +347,4 @@ Not in the game. Three code-drawn icons over the real game (stills 422, 423, 426
 **Merged** 2026-12-25 as `c60ad708` (PR #93, gate green on `a28332dc`). The hand-resolved part of the merge with 15.4 and 15.5 was read by the main session. Not verified: a real phone, the sounds by ear.
 - 2026-12-25: choice 24 B built.
 - 2026-12-25: choices 36 B and 37 A built (the icon over machines that are off).
+- 2026-12-25: review of PR #98 fixed; choice 39: the icon sits on its own machine.

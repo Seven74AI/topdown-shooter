@@ -1,6 +1,6 @@
-# Epic 15, the designer's second page of choices (2026-12-25): stills 420 to 439
+# Epic 15, the designer's second page of choices (2026-12-25): stills 420 to 431 and 437
 
-In the game (choices 24 B, 27 B, 36 B and 37 A):
+In the game (choices 24 B, 27 B, 36 B, 37 A and 39):
 
 | Still | What |
 | --- | --- |
@@ -11,6 +11,7 @@ In the game (choices 24 B, 27 B, 36 B and 37 A):
 | 429 | How it comes and goes in the game |
 | 430 | Online: on the first phone, and on one that joined while the machines were off |
 | 431 | 27 B, after its review: the Grabber's card and his silhouette behind a wall, before and after the fix |
+| 437 | Choice 39: the icon lower, on its own machine: stacked 1 m apart, side by side, whole and damaged |
 
 Proposals (B of 422 and the option 427 were picked and built, see 428):
 
