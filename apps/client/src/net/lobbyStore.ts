@@ -344,7 +344,7 @@ class LobbyStore {
             const t = setTimeout(fn, ms);
             return () => clearTimeout(t);
           },
-          inRun: () => inRunPhase(room.state?.phase),
+          inRun: () => screen || inRunPhase(room.state?.phase), // Story 16.2 review M5: a TV is pinged, and holds its seat, in every phase
           rejoin,
           onRecovered: (r) => onRecovered?.(r),
           onGone: (removed) => {
@@ -426,7 +426,8 @@ class LobbyStore {
         link.sdkGaveUp();
         return;
       }
-      if (link && inRunPhase(room.state?.phase) && !shuttingDown && code !== CONSENTED && code !== SERVER_SHUTDOWN && code !== CLOSE_TAKEN_OVER) {
+      // Story 16.2 review M1: a TV's seat is held in every phase (the SDK gives up at once within its first 5 s).
+      if (link && (screen || inRunPhase(room.state?.phase)) && !shuttingDown && code !== CONSENTED && code !== SERVER_SHUTDOWN && code !== CLOSE_TAKEN_OVER) {
         link.sdkGaveUp();
         return;
       }

@@ -4,7 +4,7 @@ import { lobbyStore } from "./lobbyStore";
 import type { RunConnection } from "./connection";
 import { fakePlayer } from "./fakeRoom";
 import { linkStore } from "./linkMonitor";
-import { seatStore } from "./seatStore";
+import { seatStore, tvSeatStore } from "./seatStore";
 
 function memoryStorage(): Storage {
   const m = new Map<string, string>();
@@ -170,5 +170,70 @@ describe("Story 8.1 lobbyStore reconnect wiring", () => {
     f.leaveWith(1006);
     expect(onLost).toHaveBeenCalledWith("connection_lost", undefined);
     expect(rejoin).not.toHaveBeenCalled();
+  });
+});
+
+describe("Story 16.2 review: a TV holds its seat in every phase", () => {
+  const attachTv = (f: ReturnType<typeof linkRoom>, answer: RecoveryJoin<RunConnection>) => {
+    const onLost = vi.fn();
+    const onRecovered = vi.fn();
+    const rejoin = vi.fn(async () => answer);
+    lobbyStore.attach(f.room, { watch: () => () => {}, onLost, onPhase: () => {}, rejoin, onRecovered, screen: true });
+    f.message(S2C.SCREEN_JOINED, { tickRateHz: 20 });
+    return { onLost, onRecovered, rejoin };
+  };
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+  };
+
+  it.each(["lobby", "results", "build"] as const)("M1: cut within the SDK's first 5 s in %s (it gives up at once): the seat is taken back, no new room", async (phase) => {
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    const f = linkRoom(phase);
+    const next = linkRoom(phase).room;
+    const t = attachTv(f, { ok: true, room: next });
+    f.leaveWith(1006);
+    await settle();
+    expect(t.rejoin).toHaveBeenCalledTimes(1);
+    expect(t.onRecovered).toHaveBeenCalledExactlyOnceWith(next);
+    expect(t.onLost).not.toHaveBeenCalled();
+    expect(tvSeatStore.load()?.roomId).toBe("ABCD");
+  });
+
+  it("M1: the room is gone: then the seat is forgotten; a phone in the lobby still loses its place at once", async () => {
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    const f = linkRoom("lobby");
+    const t = attachTv(f, { ok: false, reason: "gone" });
+    f.leaveWith(1006);
+    await settle();
+    expect(t.onLost).toHaveBeenCalledExactlyOnceWith("connection_lost");
+    expect(tvSeatStore.load()).toBeNull();
+    const g = linkRoom("lobby");
+    const rejoin = vi.fn(async (): Promise<RecoveryJoin<RunConnection>> => ({ ok: false, reason: "network" }));
+    const phone = attach(g, rejoin);
+    g.leaveWith(1006);
+    expect(phone.onLost).toHaveBeenCalledExactlyOnceWith("connection_lost", undefined);
+    expect(rejoin).not.toHaveBeenCalled();
+  });
+
+  it("M5: a line that goes silent in the lobby without a close: the TV closes the socket itself after 3 s; a phone doesn't", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const screen of [true, false]) {
+        const f = linkRoom("lobby");
+        if (screen) attachTv(f, { ok: false, reason: "network" });
+        else attach(f, async () => ({ ok: false, reason: "network" }));
+        for (let i = 0; i < 5; i++) {
+          await vi.advanceTimersByTimeAsync(1000);
+          f.message(S2C.NET_PINGED, { id: i, rttMs: 0 });
+        }
+        expect(f.raw.connection.close).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(f.raw.connection.close).toHaveBeenCalledTimes(screen ? 1 : 0);
+        expect(linkStore.get().status).toBe(screen ? "reconnecting" : "ok");
+      }
+    } finally {
+      lobbyStore.leave();
+      vi.useRealTimers();
+    }
   });
 });
