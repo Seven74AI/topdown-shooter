@@ -15,6 +15,7 @@ import {
   grabStatsOf,
   isGrabbed,
   readGrab,
+  decodeForwardedInput,
   decodeInput,
   encodeInput,
   MUZZLE_OFFSET_M,
@@ -90,6 +91,7 @@ import { endingOf } from "../net/onlineFlow";
 import { RENDER_DELAY_MIN_MS, STALE_COSMETIC_TICKS } from "../net/netConfig";
 import { StepPacing } from "../net/stepPacing";
 import { LocalFireClock } from "../net/localFire";
+import { TvSurvivor } from "../net/tvSurvivor";
 import { CosmeticProjectiles } from "../net/cosmeticProjectiles";
 import { EARLY_HIT_SLACK_MS, REVERSED_HIT_SLACK_MS, ReversedHits } from "../debug/reversedHits";
 
@@ -126,6 +128,16 @@ const ARRIVAL_EVENTS_MAX = 64;
 type FiredEvent = Extract<SimEvent, { type: "weapon.fired" }>;
 type SwungEvent = Extract<SimEvent, { type: "melee.swung" }>;
 type LaunchedEvent = Extract<SimEvent, { type: "grenade.launched" }>;
+
+/** Whose attacks are played here at once: mine, or on the TV each phone's (Story 16.4). */
+interface Shooter {
+  readonly id: string;
+  readonly predictor: Predictor;
+  readonly fireClock: LocalFireClock;
+}
+/** Story 16.4: the TV plays four survivors' attacks. */
+const TV_EVENT_RING = 4 * LOCAL_EVENT_RING;
+const TV_SLOTS = 4;
 
 type MutableInput = { -readonly [K in keyof PlayerInput]: PlayerInput[K] };
 
@@ -186,6 +198,9 @@ export interface NetSimHostOptions {
  * 2. my own server weapon-state events (reload, swap) on arrival, so my reload sound isn't late;
  * 3. every other server event once the render tick reaches its tick. My own server
  * `weapon.fired` / `melee.swung` are dropped: the local ones already played.
+ *
+ * On the TV (Story 16.4) nobody is "me": each phone's survivor is played from its forwarded inputs (`TvSurvivor`) and
+ * treated like the local one above; what the server says still decides every hit.
  */
 /** Story 5.18: refusals waiting for their next patch (≥ the placements one client has in flight: 6). */
 const REFUSAL_RING = 8;
@@ -241,6 +256,12 @@ export class NetSimHost implements SimHost {
    */
   private forgivenShots = 0;
   private readonly localSlot: number;
+  /** Me as a `Shooter`. */
+  private readonly own: Shooter;
+  /** Story 16.4: the TV's survivors by slot (empty on a phone). */
+  readonly tvSurvivors: readonly TvSurvivor[];
+  private readonly forwarded: MutableInput = { ...NEUTRAL_INPUT };
+  private readonly eventRing: number;
   private readonly aimDir = { x: 1, y: 0 };
   /** Story 6.4 (F4): the aim-assist fog filter's shooter (my predicted position, my gear). */
   private readonly aimShooter = { x: 0, y: 0, gear: 0 };
@@ -369,8 +390,15 @@ export class NetSimHost implements SimHost {
     this.measureHits = opts.measureHits ?? (() => true);
     this.localSlot = playerSlotOf(this.localPlayerId);
     this.fireClock = new LocalFireClock(opts.balance);
+    this.own = { id: this.localPlayerId, predictor: this.predictor, fireClock: this.fireClock };
+    this.tvSurvivors = Array.from(
+      { length: this.screen ? TV_SLOTS : 0 },
+      (_, slot) => new TvSurvivor(opts.balance, this.world.map, `p${slot}`, opts.balance.controls.tv, (tick, e) => this.queue.push(tick, e)),
+    );
+    for (const s of this.tvSurvivors) this.flames.predictLocal(s.id);
+    this.eventRing = this.screen ? TV_EVENT_RING : LOCAL_EVENT_RING;
     this.cosmetics = new CosmeticProjectiles(this.world, this.localPlayerId, (netId) => this.onApparentHit(netId));
-    for (let i = 0; i < LOCAL_EVENT_RING; i++) {
+    for (let i = 0; i < this.eventRing; i++) {
       const id = this.localPlayerId;
       this.localFired.push({ type: "weapon.fired", playerId: id, weapon: "", x: 0, y: 0, dirX: 1, dirY: 0 });
       this.localSwung.push({ type: "melee.swung", playerId: id, weapon: "", x: 0, y: 0, dirX: 1, dirY: 0, arcDeg: 0, rangeM: 0 });
@@ -405,6 +433,7 @@ export class NetSimHost implements SimHost {
         if (this.moveRefusals.length < MOVE_REFUSALS_MAX) this.moveRefusals.push(r);
       }),
     );
+    if (this.screen) this.offs.push(room.onMessage(BYTES.INPUT_FORWARDED, (b: Uint8Array) => this.receiveForwarded(b))); // Story 16.4
     room.onStateChange(this.onState);
     // The start patch (phase "wave", spawn positions) may already have arrived.
     if (room.state?.players && room.state.phase !== "lobby") this.takeSnapshot(room.state);
@@ -862,6 +891,7 @@ export class NetSimHost implements SimHost {
   private stepInputs(frameDtS: number): void {
     if (this.screen) {
       if (this.linkUp()) this.reportDrawn(frameDtS);
+      for (const s of this.tvSurvivors) s.frame(frameDtS, this.playForwarded);
       return;
     }
     // Story 8.2 (J4): a waiting late joiner sends nothing (the server has no body for it), like an offline step.
@@ -905,8 +935,8 @@ export class NetSimHost implements SimHost {
       // server's movement sees on this seq (the fire clock's, from the seq before: the Chainsaw slow).
       this.predictor.applyLocal(buf, this.fireClock.moveWeapon, this.fireClock.moveSwapping);
       // Story 2.7: my weapon fires now too (cosmetic; the server fires its own shot from this input).
-      const attacked = this.fireClock.step(this.heldStep(buf), room.state?.players?.get(this.localPlayerId));
-      if (attacked) this.localAttack(buf.isMouse, buf.seq);
+      const attacked = this.fireClock.step(this.heldStep(buf, this.predictor), room.state?.players?.get(this.localPlayerId));
+      if (attacked) this.localAttack(this.own, buf.isMouse, buf.seq);
       // Story 5.4: my cone shows at once (2.7), from the fire clock's fuel prediction.
       const a = this.fireClock.attack;
       this.flames.setLocal(attacked && a.flame, a.weapon, a.dirX, a.dirY);
@@ -919,8 +949,8 @@ export class NetSimHost implements SimHost {
   }
 
   /** Story 15.7: in a Grabber's arms my weapon aims as the server's does (inside the fan), and a swap tap does nothing. */
-  private heldStep(buf: PlayerInput): PlayerInput {
-    const me = this.predictor.me;
+  private heldStep(buf: PlayerInput, predictor: Predictor): PlayerInput {
+    const me = predictor.me;
     const g = grabStatsOf(this.world.balance);
     if (!me || !g || !isGrabbed(me)) return buf;
     copyInput(this.heldBuf, buf);
@@ -929,6 +959,29 @@ export class NetSimHost implements SimHost {
     this.heldBuf.aimY = grabAim.y;
     this.heldBuf.swap = false;
     return this.heldBuf;
+  }
+
+  /** Story 16.4: a phone's input reached the TV. While the World stands still the server throws it away, and so does the TV. */
+  private receiveForwarded(bytes: Uint8Array): void {
+    if (this.disposed) return;
+    const slot = decodeForwardedInput(bytes, this.forwarded);
+    if (this.session.room.state?.frozen === true) return;
+    this.tvSurvivors[slot]?.push(this.forwarded);
+  }
+
+  /** Story 16.4: one input of a phone's survivor, played as `stepInputs` plays mine. */
+  private readonly playForwarded = (s: TvSurvivor, input: PlayerInput): void => {
+    s.predictor.applyLocal(input, s.fireClock.moveWeapon, s.fireClock.moveSwapping);
+    const attacked = s.fireClock.step(this.heldStep(input, s.predictor), s.gate ?? undefined);
+    if (attacked) this.localAttack(s, input.isMouse, input.seq);
+    const a = s.fireClock.attack;
+    this.flames.setLocal(attacked && a.flame, a.weapon, a.dirX, a.dirY, s.id);
+  };
+
+  /** Story 16.4: the survivor the TV plays in this slot, or null (a phone, an empty seat, nothing known yet). */
+  private playedAt(slot: number | undefined): TvSurvivor | null {
+    const s = slot === undefined ? undefined : this.tvSurvivors[slot];
+    return s?.ready ? s : null;
   }
 
   /**
@@ -1009,18 +1062,19 @@ export class NetSimHost implements SimHost {
    * guns a cosmetic projectile. Touch aim bends with `assistAim` on the mirror's drawn zombies;
    * spread is the seq's roll (`seqSpreadRoll`, Story 2.12), the server's too.
    */
-  private localAttack(isMouse: boolean, seq: number): void {
-    if (this.immediate.length >= LOCAL_EVENT_RING) return; // not drained for a while: skip the cosmetics
-    const a = this.fireClock.attack;
+  private localAttack(who: Shooter, isMouse: boolean, seq: number): void {
+    if (this.immediate.length >= this.eventRing) return; // not drained for a while: skip the cosmetics
+    const a = who.fireClock.attack;
     const balance = this.world.balance;
     const stats = balance.weapons[a.weapon];
     if (!stats || stats.kind === "flame") return; // Story 5.4: a flame has no shot (its cone is the flame cues')
-    const px = this.predictor.x;
-    const py = this.predictor.y;
+    const px = who.predictor.x;
+    const py = who.predictor.y;
     const k = this.localNext;
-    this.localNext = (k + 1) % LOCAL_EVENT_RING;
+    this.localNext = (k + 1) % this.eventRing;
     if (stats.kind === "melee") {
       const e = this.localSwung[k] as SwungEvent;
+      e.playerId = who.id;
       e.weapon = a.weapon;
       e.x = px;
       e.y = py;
@@ -1038,6 +1092,7 @@ export class NetSimHost implements SimHost {
       // Story 5.5 (2.7): my round flies now, to the landing point the sim's own rule gives from my
       // predicted position on the mirror's cover; the server's `grenade.launched` replaces it.
       const fired = this.localFired[k] as FiredEvent;
+      fired.playerId = who.id;
       fired.weapon = a.weapon;
       fired.x = mx;
       fired.y = my;
@@ -1046,6 +1101,7 @@ export class NetSimHost implements SimHost {
       this.immediate.push(fired);
       const t = lobTarget(this.world, stats, px, py, balance.player.radiusM, a.dirX, a.dirY, a.aimLen, this.lobOut);
       const l = this.localLaunched[k] as LaunchedEvent;
+      l.playerId = who.id;
       l.x = t.x0;
       l.y = t.y0;
       l.tx = t.x;
@@ -1063,7 +1119,7 @@ export class NetSimHost implements SimHost {
     if (!isMouse) {
       this.cosmetics.ensureGrid();
       // Story 6.4 (F4): the same fog filter as the server (my own beam along the aim, from my centre).
-      const me = this.world.players.get(this.localPlayerId);
+      const me = this.world.players.get(who.id);
       this.aimShooter.x = px;
       this.aimShooter.y = py;
       this.aimShooter.gear = me ? me.gear : 0;
@@ -1071,15 +1127,16 @@ export class NetSimHost implements SimHost {
     }
     // Story 2.12: the seq's roll, the one the server (with lag compensation) gives its shot too.
     // Story 5.3: a pellet gun's centre aim has no roll (its fan does: `cosmetics.spawn` with the seq).
-    if (stats.spreadDeg > 0 && stats.pellets === 1) rotateBySeqSpread(dir.x, dir.y, this.localPlayerId, seq, stats.spreadDeg, dir);
+    if (stats.spreadDeg > 0 && stats.pellets === 1) rotateBySeqSpread(dir.x, dir.y, who.id, seq, stats.spreadDeg, dir);
     const e = this.localFired[k] as FiredEvent;
+    e.playerId = who.id;
     e.weapon = a.weapon;
     e.x = mx;
     e.y = my;
     e.dirX = dir.x;
     e.dirY = dir.y;
     this.immediate.push(e);
-    this.cosmetics.spawn(this.localPlayerId, a.weapon, mx, my, dir.x, dir.y, seq & 0xffff);
+    this.cosmetics.spawn(who.id, a.weapon, mx, my, dir.x, dir.y, seq & 0xffff);
   }
 
   /** Expectation window of an apparent hit: RTT + render delay + slack (Story 2.7). */
@@ -1145,7 +1202,9 @@ export class NetSimHost implements SimHost {
     // still on Results after it (review L8: the predictor still holds where the walk began; the camera stays at the pad).
     const phase = this.session.room.state.phase;
     const extracted = phase === "extract" || (phase === "results" && (this.session.room.state.liftedAtTick ?? -1) >= 0);
-    if (p.id === this.localPlayerId && this.predictor.ready && !extracted) this.writePredicted(p);
+    const played = this.playedAt(s.slot); // Story 16.4
+    if (p.id === this.localPlayerId && this.predictor.ready && !extracted) this.writePredicted(p, this.predictor, this.accumulatorS / TICK_DT_S);
+    else if (played && !extracted) this.writePredicted(p, played.predictor, played.alpha);
     else this.writeInterpolated(p, s);
     if (s.boarded === true) this.world.extract.boarded.add(p.id); // Story 12.2: aboard (not drawn)
     else this.world.extract.boarded.delete(p.id);
@@ -1197,13 +1256,12 @@ export class NetSimHost implements SimHost {
   }
 
   /** Story 2.6: the local survivor at its predicted, smoothed position (alpha = step fraction). */
-  private writePredicted(p: PlayerState): void {
-    const alpha = this.accumulatorS / TICK_DT_S;
-    p.x = p.prevX = this.predictor.renderX(alpha);
-    p.y = p.prevY = this.predictor.renderY(alpha);
-    p.facingX = this.predictor.facingX;
-    p.facingY = this.predictor.facingY;
-    const grab = this.predictor.me?.grabWire ?? ""; // Story 15.7: my hold as I play it
+  private writePredicted(p: PlayerState, predictor: Predictor, alpha: number): void {
+    p.x = p.prevX = predictor.renderX(alpha);
+    p.y = p.prevY = predictor.renderY(alpha);
+    p.facingX = predictor.facingX;
+    p.facingY = predictor.facingY;
+    const grab = predictor.me?.grabWire ?? ""; // Story 15.7: my hold as I play it
     if (p.grabWire !== grab) readGrab(p, grab);
   }
 
@@ -1277,6 +1335,7 @@ export class NetSimHost implements SimHost {
       this.delay.rebase(lifted && !back);
       if (state && state.tick > 0) this.sampleClock(now, state.tick);
     }
+    if (frozen !== this.wasFrozen || back) for (const s of this.tvSurvivors) s.dropInputs(); // Story 16.4: the server does too
     this.wasFrozen = frozen;
     this.wasLinkUp = up;
   }
@@ -1304,6 +1363,7 @@ export class NetSimHost implements SimHost {
     this.predictor.syncDecay(state.decayStage, state.decayVariants, state.decayFiresOut); // Story 4.5: the same patch's map
     this.predictor.syncObjective(state.objective); // Story 14.5
     this.predictor.syncBoss(state.boss); // Story 6.5 (DD6): the boss's body for the push-out
+    if (this.screen) this.patchSurvivors(state);
     const me = state.players.get(this.localPlayerId);
     if (!me) return;
     this.pacing.onPatch(me.inputQueued ?? 0); // Story 8.9 (D5, D6): the server's count of my queued inputs
@@ -1313,6 +1373,22 @@ export class NetSimHost implements SimHost {
     this.fireClock.ack(me.ackSeq);
     const missing = this.fireClock.shotsAcked + this.unpredictedShots - this.serverOwnShots - this.forgivenShots;
     if (missing > 0) this.forgivenShots += missing;
+  }
+
+  /** Story 16.4: this patch for every survivor the TV plays; a seat without a body starts over. */
+  private patchSurvivors(state: RunStateView): void {
+    for (const s of this.tvSurvivors) {
+      const p = state.players.get(s.id);
+      if (!p || p.heldUntilTick > 0 || p.waiting === true || p.status === "out") {
+        s.reset();
+        continue;
+      }
+      s.predictor.syncBuildings(state.buildings);
+      s.predictor.syncDecay(state.decayStage, state.decayVariants, state.decayFiresOut);
+      s.predictor.syncObjective(state.objective);
+      s.predictor.syncBoss(state.boss);
+      s.patch(p);
+    }
   }
 
   private receiveEvents(m: SimEventsFlushed): void {
@@ -1331,7 +1407,8 @@ export class NetSimHost implements SimHost {
       }
       // My own shot and swing already played locally. Safety net: a server shot beyond every shot
       // my fire clock made was not predicted, so it is drawn (at the render tick, like others').
-      if (kind === NET_EVENT_KIND.MELEE_SWUNG && this.isMine(t[1])) continue;
+      const played = this.playedAt(t[1]); // Story 16.4: on the TV every survivor's did
+      if (kind === NET_EVENT_KIND.MELEE_SWUNG && (played || this.isMine(t[1]))) continue;
       if (kind === NET_EVENT_KIND.WEAPON_FIRED && this.isMine(t[1])) {
         this.serverOwnShots++;
         if (this.serverOwnShots + this.forgivenShots <= this.fireClock.shotsFired + this.unpredictedShots) continue;
@@ -1339,6 +1416,10 @@ export class NetSimHost implements SimHost {
       }
       const e = decodeNetEvent(t, this.ctx);
       if (!e) continue;
+      if (played && kind === NET_EVENT_KIND.WEAPON_FIRED) {
+        played.serverShot(m.tick, e); // it may well come before the TV plays that input
+        continue;
+      }
       if (this.isOwnWeaponState(kind, t[1])) {
         if (this.arrival.length < ARRIVAL_EVENTS_MAX) this.arrival.push(e); // my reload sound on time
         continue;
@@ -1357,7 +1438,7 @@ export class NetSimHost implements SimHost {
     const K = NET_EVENT_KIND;
     return (
       (kind === K.WEAPON_RELOAD_STARTED || kind === K.WEAPON_RELOADED || kind === K.WEAPON_SWAP_STARTED || kind === K.WEAPON_SWAPPED) &&
-      this.isMine(slot)
+      (this.isMine(slot) || this.playedAt(slot) !== null)
     );
   }
 }

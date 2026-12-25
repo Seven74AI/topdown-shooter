@@ -1,0 +1,142 @@
+import { C2S, downPlayer, isGrabbed, killZombie, knockPlayerDir, placeBuilding, slowPlayer, spawnZombie } from "@topdown/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { sleep, startTvRig, until, type Line, type TvRig } from "./tvRig";
+
+/** Story 16.4 (AC 8, 9): the TV moves every phone's survivor itself, on real servers and lagged lines, and ends where the server has them. */
+let rig: TvRig | null = null;
+afterEach(async () => {
+  await rig?.stop();
+  rig = null;
+  vi.unstubAllEnvs();
+});
+const start = async (phones: number, line: Line, waves = false): Promise<TvRig> => {
+  if (!waves) vi.stubEnv("DEV_NO_WAVES", "1");
+  return (rig = await startTvRig(phones, line));
+};
+const LINES: readonly Line[] = [
+  { rttMs: 0, jitterMs: 0, lossPct: 0 },
+  { rttMs: 50, jitterMs: 10, lossPct: 0 },
+  { rttMs: 150, jitterMs: 20, lossPct: 1 },
+];
+const FAST = LINES[1]!;
+const gap = (r: TvRig, slot: number): number => Math.hypot(r.truth(slot).x - r.drawn(slot).x, r.truth(slot).y - r.drawn(slot).y);
+const letGo = (r: TvRig): void => r.phones.forEach((p) => Object.assign(p.stick, { moveX: 0, moveY: 0, fire: false }));
+/** Everyone let go: the drawn survivors come to rest on the server's. */
+const settle = async (r: TvRig): Promise<void> => {
+  letGo(r);
+  await until("the drawn survivors at rest on the server's", () => r.phones.every((p) => gap(r, p.slot) < 0.02), 4000);
+};
+
+describe("Story 16.4: the TV plays the phones' inputs", () => {
+  it.each(LINES)("four survivors walk, fire, are pushed by a wall, knocked and slowed on $rttMs ms with $lossPct % loss", async (line) => {
+    const r = await start(4, line);
+    const w = r.world();
+    // a wall beside the first one to run into
+    const p0 = r.truth(0);
+    const wall = [2, 3, 4, -3, -4].some((dx) => placeBuilding(w, "p0", { type: "wood_barricade", gx: Math.round(p0.x * 2) + dx * 2, gy: Math.round(p0.y * 2) - 1, rot: 1 }).ok);
+    expect(wall).toBe(true);
+    const from = r.phones.map((p) => ({ x: r.truth(p.slot).x, y: r.truth(p.slot).y, walked: 0 }));
+    const last = from.map((f) => ({ ...f }));
+    r.phones.forEach((p) => {
+      p.onStep = (n) => {
+        if (n % 12 === 0) {
+          const a = (n * 0.7 + p.slot * 1.9) % (2 * Math.PI);
+          Object.assign(p.stick, { moveX: Math.cos(a), moveY: Math.sin(a), aimX: Math.cos(a), aimY: Math.sin(a), fire: n % 24 === 0 });
+        }
+        const t = r.truth(p.slot);
+        const l = last[p.slot]!;
+        l.walked += Math.hypot(t.x - l.x, t.y - l.y);
+        l.x = t.x;
+        l.y = t.y;
+      };
+    });
+    await sleep(1500);
+    knockPlayerDir(r.truth(1), 1, 0, 2, 0.4);
+    slowPlayer(r.truth(2), 0.5, 20);
+    await sleep(2500);
+    r.phones.forEach((p) => (p.onStep = null));
+    await settle(r);
+    for (const l of last) expect(l.walked).toBeGreaterThan(4);
+    expect(r.survivor(1).predictor.stats.knockSlides).toBeGreaterThan(0);
+    // nobody jumped, and what was drawn at once was really fired
+    for (const p of r.phones) expect(r.survivor(p.slot).predictor.stats.snaps).toBe(0);
+    for (const p of r.phones) {
+      const drawn = r.events.filter((e) => e.type === "weapon.fired" && e.playerId === p.id).length;
+      expect(drawn).toBeGreaterThan(2);
+      expect(r.survivor(p.slot).fireClock.shotsFired - r.survivor(p.slot).fireClock.shotsAcked).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("a Grabber's hold: the survivor stands in its arms on the TV and walks on after", async () => {
+    const r = await start(2, FAST, true);
+    const w = r.world();
+    w.debug.godMode = true;
+    for (const x of r.phones) x.room.send(C2S.BUILD_SET_READY, { ready: true });
+    await until("the wave", () => r.server.state.phase === "wave");
+    w.waves.paused = true;
+    const p = r.truth(0);
+    r.truth(1).x += 6;
+    const z = spawnZombie(w, "grabber", p.x, p.y - 0.9, true);
+    w.zombies.hp[z] = 1e6;
+    await until("the hold", () => isGrabbed(p), 6000);
+    r.phones[0]!.stick.moveX = 1;
+    await until("the hold on the TV", () => isGrabbed(r.survivor(0).predictor.me!), 1000);
+    await sleep(300);
+    expect(gap(r, 0)).toBeLessThan(0.05);
+    const snaps = r.survivor(0).predictor.stats.snaps;
+    killZombie(w, z, "p1", "pistol");
+    await until("free again", () => !isGrabbed(p), 6000);
+    const x = p.x;
+    await sleep(600);
+    expect(p.x - x).toBeGreaterThan(1);
+    expect(r.survivor(0).predictor.stats.snaps).toBe(snaps);
+    await settle(r);
+  });
+
+  it("a downed survivor lies where the server has them", async () => {
+    const r = await start(2, FAST);
+    r.phones[0]!.stick.moveX = 1;
+    await sleep(500);
+    downPlayer(r.world(), r.truth(0));
+    await until("down on the TV", () => r.drawn(0).status === "downed");
+    await settle(r);
+    expect(r.truth(0).status).toBe("downed");
+  });
+
+  it("a frozen fight: nothing moves on the TV, no input from before or during it is played after, and it goes on in step", async () => {
+    const r = await start(2, FAST);
+    r.server.holdS = 30;
+    r.phones[0]!.stick.moveX = 1;
+    await sleep(600);
+    const cutAt = r.server.clients.find((c) => c.sessionId === r.tv.sessionId)!;
+    (cutAt.ref as unknown as { terminate(): void }).terminate(); // the TV's line drops for a moment: the World waits, then 3-2-1
+    await until("the freeze on the TV", () => r.host.roomFrozen);
+    await sleep(400);
+    const drawn = r.drawn(0).x;
+    r.phones[0]!.stick.moveX = -1;
+    await sleep(800);
+    expect(r.host.roomFrozen).toBe(true);
+    expect(Math.abs(r.drawn(0).x - drawn)).toBeLessThan(0.02);
+    expect(r.survivor(0).queued).toBe(0);
+    const x = r.truth(0).x;
+    await until("the resume", () => !r.host.roomFrozen, 6000);
+    let most = 0;
+    r.onFrame = () => (most = Math.max(most, r.drawn(0).x - drawn));
+    await sleep(700);
+    expect(r.truth(0).x).toBeLessThan(x - 1); // they go the new way …
+    expect(most).toBeLessThan(0.3); // … and were never drawn going on the old one
+    await settle(r);
+    expect(r.survivor(0).predictor.stats.snaps).toBe(0);
+  });
+
+  it("a phone that comes back with a new page counts from one again and is played on", async () => {
+    const r = await start(1, FAST);
+    r.phones[0]!.stick.moveX = 1;
+    await sleep(600);
+    const s = r.survivor(0);
+    s.push({ ...r.phones[0]!.stick, seq: 1 }); // a page that starts over
+    expect(s.ready).toBe(false);
+    await until("played again", () => s.ready);
+    await settle(r);
+  });
+});

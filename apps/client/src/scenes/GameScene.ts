@@ -370,9 +370,9 @@ export class GameScene extends Phaser.Scene {
     const host = this.host;
     const flaming = host && p.status === "alive" ? host.flames.flaming(id) : "";
     if (flaming && host && this.flameView) {
-      const own = host.online && id === host.localPlayerId;
-      const dx = own ? host.flames.localDir.x : p.facingX;
-      const dy = own ? host.flames.localDir.y : p.facingY;
+      const own = host.flames.dirOf(id);
+      const dx = own ? own.x : p.facingX;
+      const dy = own ? own.y : p.facingY;
       this.flameView.flamer(host.world.balance, flaming, view.x, view.y, this.playerRadiusM, dx, dy);
     }
     // Story 9.22: the status icons over this survivor (drawn position) and, online, this flamer's cone (B3).
@@ -382,9 +382,9 @@ export class GameScene extends Phaser.Scene {
       if (flaming && host?.online) {
         const st = weaponStats(host.world.balance, flaming);
         if (st?.kind === "flame") {
-          const own = id === host.localPlayerId;
-          const dx = own ? host.flames.localDir.x : p.facingX;
-          const dy = own ? host.flames.localDir.y : p.facingY;
+          const own = host.flames.dirOf(id);
+          const dx = own ? own.x : p.facingX;
+          const dy = own ? own.y : p.facingY;
           const off = this.playerRadiusM + 0.1; // the muzzle (combat/flame.ts MUZZLE_OFFSET_M)
           icons.flameCone(host.playerInfo(id).slot, view.x + dx * off, view.y + dy * off, dx, dy, st.rangeM, st.coneDeg, st.pulseS, st.igniteS, id);
         }
@@ -1068,7 +1068,7 @@ export class GameScene extends Phaser.Scene {
     const spitBal = acidSpitOf(balance);
     this.acidFx = new AcidFx(balance.zombies.spitCaps.maxLiveSpits, balance.zombies.spitCaps.maxLivePuddles, spitBal?.speedMps ?? 1, spitBal?.puddleS ?? 0);
     this.acidView = new AcidView(this, this.acidFx, spitBal?.puddleRadiusM ?? 1, balance.controls.fx.maxAcidFroth, spitBal?.speedMps ?? 9);
-    this.grenadeView = new GrenadeView(this, balance, localId); // Story 5.5
+    this.grenadeView = new GrenadeView(this, balance, this.watchingTv ? "" : localId); // Story 5.5
     this.explosionView = new ExplosionView(this, balance);
     this.molotovView = new MolotovView(this, balance); // Story 5.12
     // Story 9.22: status icons (online: the client's copies of the Molotov and acid zones, and the flame cones).
