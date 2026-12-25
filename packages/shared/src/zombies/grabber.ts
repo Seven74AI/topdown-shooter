@@ -21,7 +21,7 @@ import { ZOMBIE_STATE, isRushState, isWindupState } from "./zombieTypes";
  *   `hurt` HP every `hurtEveryS`, for `holdS`; `aloneS` once nobody else stands (never less than already served). Then SLIP.
  * - Its death frees the player when they see it, and hurts them no more from that tick.
  *
- * A player in or near a hold (`grabPhase`), just out of one (`grabSafeTicks`) or spawn-protected can't be taken, so two never
+ * A player in or near a hold (`grabPhase`), just out of one (before `grabSafeTick`) or spawn-protected can't be taken, so two never
  * hold the same one. Its clock is `spitTicks` (Grabbers have no spit), the player `spitTarget`. No randomness, no allocation.
  */
 
@@ -32,31 +32,32 @@ export function grabOf(world: Readonly<World>, id: number): Readonly<GrabStats> 
   return world.balance.zombies.types[zombieTypeOf(world.zombies, id)]?.grab;
 }
 
-const mayTake = (p: Readonly<PlayerState>): boolean => p.status === "alive" && p.grabPhase === GRAB.NONE && p.grabSafeTicks === 0 && p.protectTicks === 0;
+const mayTake = (p: Readonly<PlayerState>, tick: number): boolean => p.status === "alive" && p.grabPhase === GRAB.NONE && p.grabSafeTick <= tick && p.protectTicks === 0;
 
 /** The search in progress (one record: no closure per tick). */
-const reach = { world: null as World | null, x: 0, y: 0, fx: 0, fy: 0, m: 0, best: null as PlayerState | null, bestD2: 0 };
+const reach = { world: null as World | null, x: 0, y: 0, fx: 0, fy: 0, m: 0, tick: 0, best: null as PlayerState | null, bestD2: 0 };
 const look = (p: PlayerState): void => {
-  if (!mayTake(p) || !inGrabReach(reach.world as World, reach.x, reach.y, reach.fx, reach.fy, p.x, p.y, reach.m)) return;
+  if (!mayTake(p, reach.tick) || !inGrabReach(reach.world as World, reach.x, reach.y, reach.fx, reach.fy, p.x, p.y, reach.m)) return;
   const d2 = (p.x - reach.x) ** 2 + (p.y - reach.y) ** 2;
   if (d2 > reach.bestD2 || (d2 === reach.bestD2 && reach.best !== null && p.id > reach.best.id)) return;
   reach.best = p;
   reach.bestD2 = d2;
 };
 
-/** Whom arms that are open at (x, y) along (fx, fy) would catch now (the warning's ring), or null. */
-export function grabTarget(world: Readonly<World>, x: number, y: number, fx: number, fy: number): PlayerState | null {
+/** Whom arms that are open at (x, y) along (fx, fy) would catch at tick `tick` (the warning's ring), or null. */
+export function grabTarget(world: Readonly<World>, x: number, y: number, fx: number, fy: number, tick: number): PlayerState | null {
   const g = grabStatsOf(world.balance);
-  return g ? takeable(world as World, x, y, fx, fy, g.reachM) : null;
+  return g ? takeable(world as World, x, y, fx, fy, g.reachM, tick) : null;
 }
 /** The nearest player a Grabber at (x, y) may take within `m`, in front of it along (fx, fy) (0, 0: all round), or null. A tie: the lower id. */
-function takeable(world: World, x: number, y: number, fx: number, fy: number, m: number): PlayerState | null {
+function takeable(world: World, x: number, y: number, fx: number, fy: number, m: number, tick = world.tick): PlayerState | null {
   reach.world = world;
   reach.x = x;
   reach.y = y;
   reach.fx = fx;
   reach.fy = fy;
   reach.m = m;
+  reach.tick = tick;
   reach.best = null;
   reach.bestD2 = Infinity;
   world.players.forEach(look);
@@ -81,7 +82,6 @@ function friendStands(world: Readonly<World>, id: string): boolean {
 let hurtWorld: World | null = null;
 /** One tick of a player's hold: the health it costs, only while its Grabber lives, never more than the hold is long. */
 const hurtHeld = (p: PlayerState): void => {
-  if (p.grabSafeTicks > 0) p.grabSafeTicks--;
   const world = hurtWorld as World;
   const g = grabStatsOf(world.balance);
   if (!g || !isGrabbed(p) || !p.grabHurts) return;
@@ -179,6 +179,12 @@ function stepBehind(world: World, id: number, p: Readonly<PlayerState>, g: Reado
   const dy = p.grabDy / len;
   z.facing[id] = Math.atan2(dy, dx);
   if ((z.holdTicks[id] as number) > 0) return;
+  stepTo(world, id, p, dx, dy, g);
+  z.prevX[id] = z.x[id] as number; // no speed: a turret would aim ahead of it
+  z.prevY[id] = z.y[id] as number;
+}
+function stepTo(world: World, id: number, p: Readonly<PlayerState>, dx: number, dy: number, g: Readonly<GrabStats>): void {
+  const z = world.zombies;
   const x = z.x[id] as number;
   const y = z.y[id] as number;
   const tx = p.x - dx * g.holdM;
@@ -212,8 +218,8 @@ export function forgetGrab(world: World, id: number): void {
 }
 
 const release = (p: PlayerState): void => {
+  if (p.grabPhase === GRAB.NONE) return clearGrab(p); // (the 3 s)
   p.grabHurts = false;
-  p.grabSafeTicks = 0;
   endGrabAt(p, freeTick);
 };
 

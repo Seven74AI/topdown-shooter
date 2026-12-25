@@ -10,7 +10,7 @@
  * It counts, for each snatch, what the player's own screen decided and what the server decided, and how far the prediction
  * was corrected round the start and the end of each hold.
  */
-import { GRAB, HordeStreamDecoder, INPUT_BYTES, NEUTRAL_INPUT, NO_SYSTEMS, PLACEHOLDER_MAP, TICK_DT_S, ZOMBIE_STATE, addPlayer, createRng, headingToRad, createWorld, grabStatsOf, isWindupState, isZombieAlive, killZombie, loadBalance, quantizeInput, spawnZombie, type PlayerInput } from "@topdown/shared";
+import { GRAB, HordeStreamDecoder, INPUT_BYTES, NEUTRAL_INPUT, NO_SYSTEMS, PLACEHOLDER_MAP, TICK_DT_S, TICK_RATE_HZ, ZOMBIE_STATE, addPlayer, createRng, headingToRad, createWorld, grabStatsOf, isWindupState, isZombieAlive, killZombie, loadBalance, quantizeInput, spawnZombie, type PlayerInput } from "@topdown/shared";
 import { AdaptiveDelay } from "../../apps/client/src/net/adaptiveDelay";
 import { HordeBuffer, HordeSample } from "../../apps/client/src/net/hordeBuffer";
 import { HordeDecoder } from "../../apps/client/src/net/hordeDecoder";
@@ -44,6 +44,8 @@ export interface GrabOptions {
   drops?: number;
   /** Share of the holds whose Grabber is killed at a random moment. */
   kills?: number;
+  /** The line gets this much slower each way while the arms open (ms), and as fast again after the grab. */
+  growMs?: number;
   /** No Grabber at all: how much the line alone corrects. */
   control?: boolean;
   /** The view may pass the newest state (what `NetSimHost` forbids): shows why it must not. */
@@ -158,6 +160,7 @@ export function simulateGrabs(o: GrabOptions): GrabResult {
   let nextFrameMs = 0;
   let lastFrameMs = 0;
   let settleMs = Infinity;
+  let slower = 0;
   const ins: PlayerInput[] = [];
   const downs: Down[] = [];
 
@@ -202,13 +205,19 @@ export function simulateGrabs(o: GrabOptions): GrabResult {
       }
       if (sp.grabPhase === GRAB.NONE && lastServerPhase !== GRAB.NONE && lastServerPhase !== GRAB.HELD) server.set(serverTickT, false);
       lastServerPhase = sp.grabPhase;
+      if (o.growMs) {
+        const opens = grabber >= 0 && isZombieAlive(z, grabber) && isWindupState(z.state[grabber] as number);
+        const perTick = o.growMs / (g.openS * TICK_RATE_HZ);
+        if (opens) slower = Math.min(o.growMs, slower + perTick);
+        else if (sp.grabPhase === GRAB.NONE) slower = Math.max(0, slower - perTick);
+      }
       // A new Grabber beside the running player; an old one is taken away once it is done with them.
       const alive = grabber >= 0 && isZombieAlive(z, grabber) && z.generation[grabber] === gen;
       if (!o.control && alive && z.state[grabber] === ZOMBIE_STATE.SLIP && sp.grabPhase === GRAB.NONE) {
         killZombie(world, grabber, null, "pistol");
         nextSpawnMs = t + rng.range(300, 1500);
-        sp.grabSafeTicks = 0; // the harness doesn't wait out the 3 s
-      } else if (!o.control && !alive && t >= nextSpawnMs && settleMs === Infinity && sp.grabPhase === GRAB.NONE && sp.grabSafeTicks === 0) {
+        sp.grabSafeTick = 0; // the harness doesn't wait out the 3 s
+      } else if (!o.control && !alive && t >= nextSpawnMs && settleMs === Infinity && sp.grabPhase === GRAB.NONE && sp.grabSafeTick <= world.tick) {
         const a = rng.range(0, 2 * Math.PI);
         grabber = spawnZombie(world, "grabber", Math.min(widthM - 1, Math.max(1, sp.x + Math.cos(a) * 0.9)), Math.min(heightM - 1, Math.max(1, sp.y + Math.sin(a) * 0.9)));
         gen = z.generation[grabber] as number;
@@ -218,7 +227,7 @@ export function simulateGrabs(o: GrabOptions): GrabResult {
       }
       enc.prepare(world);
       enc.send(world, socket as never, encStats, sp.x, sp.y);
-      if (!offline) down.send(t, { tick: world.tick, queued: ctrl.queuedAtTick(ME), ack: ctrl.ackSeq(ME), x: Math.fround(sp.x), y: Math.fround(sp.y), grab: sp.grabWire, horde: frame });
+      if (!offline) down.send(t + slower, { tick: world.tick, queued: ctrl.queuedAtTick(ME), ack: ctrl.ackSeq(ME), x: Math.fround(sp.x), y: Math.fround(sp.y), grab: sp.grabWire, horde: frame });
     }
     if (t < nextFrameMs) continue;
     nextFrameMs += FRAME_MS;
@@ -308,7 +317,7 @@ export function simulateGrabs(o: GrabOptions): GrabResult {
       const view = viewTickOf(o.noClamp ? renderTick : Math.min(renderTick, newest));
       const input: PlayerInput = { ...NEUTRAL_INPUT, seq: ++seq, moveX: mx / m, moveY: my / m, aimX: Math.cos(aim), aimY: Math.sin(aim), viewTick: view };
       quantizeInput(input, scratch);
-      up.send(t, { ...input });
+      up.send(t + slower, { ...input });
       predictor.applyLocal(input);
       const me = predictor.me;
       if (!me) continue;

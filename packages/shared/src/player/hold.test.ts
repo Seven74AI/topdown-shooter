@@ -89,7 +89,8 @@ const FIELD_RULES: Record<keyof PlayerState, "kept" | "placed" | "reset"> = {
   grabDy: "reset",
   grabHurts: "reset",
   grabServed: "reset",
-  grabSafeTicks: "reset",
+  grabSafeTick: "reset",
+  grabLead: "kept",
   flameSlot: "kept", // reclaimed on return (the same slot when free)
   flaming: "reset",
   flameClock: "kept",

@@ -4,6 +4,7 @@ import { createLoadout, type Loadout } from "../combat/loadout";
 import { bossSlotOf, clearBossThreatSlot } from "../boss/target";
 import { claimFlameSlot, releaseFlameSlot } from "../combat/flame";
 import { ALL_UNLOCKED, NO_UNLOCK } from "../meta/pool";
+import { NO_LEAD } from "./grab";
 import { NO_TRAINING, clampLevel, trainedMaxHp, trainedStartMoney, type TrainingLevels } from "../meta/training";
 
 /**
@@ -107,10 +108,11 @@ export interface PlayerState {
   grabEndTick: number;
   grabDx: number;
   grabDy: number;
-  /** Server / solo only: its Grabber still lives; ticks held so far; ticks in which nobody can grab this player again. */
+  /** `grabSafeTick`: nobody can grab this player before this tick. Server / solo only: its Grabber still lives; ticks held so far; `grab.ts › noteView`. */
   grabHurts: boolean;
   grabServed: number;
-  grabSafeTicks: number;
+  grabSafeTick: number;
+  grabLead: number;
   /** Story 5.4: this player's flame slot (`world.flameSlots`; 255 = none: their flames hurt nothing). */
   flameSlot: number;
   /** Story 5.4: flamed on the last weapon tick (burst edges: `weapon.flame_started` / `_stopped`). */
@@ -271,7 +273,8 @@ export function addPlayer(world: World, id: string, x: number, y: number, init: 
     grabDy: 0,
     grabHurts: false,
     grabServed: 0,
-    grabSafeTicks: 0,
+    grabSafeTick: 0,
+    grabLead: NO_LEAD,
     flameSlot: 255, // Story 5.4: set by claimFlameSlot below
     flaming: false,
     flameClock: [0, 0, 0, 0],

@@ -5,6 +5,7 @@ import { removeBuilding, type Building } from "../buildings/buildings";
 import { captureStageRegion, stageCutWall, stageSealUnresolved } from "../buildings/pathOpen";
 import { PUSH_STUCK, circleHitsBuilding, circleOverlapsBox, pushOutOfBuildings, pushed } from "../buildings/collision";
 import { boxBlocked, boxOrFireBlocked, findBoxFreeSpot, findFreeSpotNear, spotBlocked } from "../player/freeSpot";
+import { breakGrab } from "../player/grab";
 import type { PlayerState } from "../player/player";
 import { teamSpawnPoint } from "../player/spawn";
 import { killZombie, zombieTypeOf } from "../zombies/zombiePool";
@@ -304,6 +305,7 @@ export function relocateBodies(world: World, only: readonly MapBox[] | null = nu
   relocated.leftInFire = 0;
   for (const p of world.players.values()) {
     if (p.status === "out" || !(only ? inAnyBox(only, p.x, p.y, p.radiusM) : circleHitsBuilding(world, p.x, p.y, p.radiusM))) continue;
+    breakGrab(world, p); // Story 15.7: who is put somewhere else is out of its arms
     if (relocatePlayer(world, p)) relocated.players++;
     else relocated.playersStuck++;
   }

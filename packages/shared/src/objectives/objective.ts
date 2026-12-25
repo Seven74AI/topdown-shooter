@@ -11,6 +11,7 @@ import { refreshBlackout } from "../decay/lightState";
 import { EVENT_NONE, type ScheduleEntry } from "../events/eventState";
 import { moveLootBagOut } from "../loot/lootBag";
 import type { MapBox } from "../map/districtMap";
+import { isGrabbed } from "../player/grab";
 import type { PlayerState } from "../player/player";
 import { boxBlocked } from "../player/freeSpot";
 import { zombieTypeOf } from "../zombies/zombiePool";
@@ -283,7 +284,7 @@ function stepOut(world: Readonly<World>, box: PropBox, x: number, y: number, r: 
 let pushWorld: World | null = null;
 let pushBox: PropBox = [0, 0, 0, 0];
 const pushPlayer = (p: PlayerState): void => {
-  if (pushWorld === null || p.status === "out" || !stepOut(pushWorld, pushBox, p.x, p.y, p.radiusM)) return;
+  if (pushWorld === null || p.status === "out" || isGrabbed(p) || !stepOut(pushWorld, pushBox, p.x, p.y, p.radiusM)) return;
   p.x = exit.x;
   p.y = exit.y;
 };

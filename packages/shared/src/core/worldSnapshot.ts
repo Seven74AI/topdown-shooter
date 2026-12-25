@@ -23,8 +23,8 @@ const sortedEntries = <V>(map: ReadonlyMap<string, V>): [string, V][] =>
   [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** Story 15.7: a player's fields; those of a Grabber's hold only while there is one (so a run without keeps its digest). */
-function plainPlayer(p: Readonly<PlayerState>): Partial<PlayerState> {
-  return p.grabPhase !== GRAB.NONE || p.grabSafeTicks > 0 ? { ...p } : withoutGrab(p);
+function plainPlayer(p: Readonly<PlayerState>, tick: number): Partial<PlayerState> {
+  return p.grabPhase !== GRAB.NONE || p.grabSafeTick > tick ? { ...p } : withoutGrab(p);
 }
 
 /**
@@ -209,7 +209,7 @@ export function snapshotWorld(world: World) {
         [
           id,
           {
-            ...plainPlayer(p),
+            ...plainPlayer(p, world.tick),
             loadout: {
               active: p.loadout.active,
               swapTicks: p.loadout.swapTicks,
@@ -246,7 +246,7 @@ export function snapshotWorld(world: World) {
                   buildIdx: h.buildIdx,
                   atTick: h.atTick,
                   player: {
-                    ...plainPlayer(h.player),
+                    ...plainPlayer(h.player, world.tick),
                     loadout: { active: h.player.loadout.active, swapTicks: h.player.loadout.swapTicks, slots: h.player.loadout.slots.map((s) => (s ? { ...s } : null)) },
                   },
                 },
