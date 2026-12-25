@@ -250,6 +250,8 @@
         "lateS": 0.75,
         "fileAfterS": 3,
         "fileGapM": 1.5,
+        "fileNearM": 0.75,
+        "heldFrac": 0.5,
         "fieldEveryS": 0.5,
         "stillM": 0.5,
         "swapS": 1,

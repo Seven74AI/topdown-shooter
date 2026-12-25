@@ -27,6 +27,8 @@ import { ZOMBIE_STATE, isRushState } from "./zombieTypes";
  * - **Berserk:** one dies → the other rears up for `rearS` (BERSERK_WINDUP), then runs at `berserkMps` and hits for
  *   `berserkDamage` (BERSERK). The line does nothing any more.
  *
+ * They go for the players only: a survivor to rescue (6.10) is none of theirs while a player stands, as for a Looter or a Grabber.
+ *
  * The link is the two slots with their generations: a slot used again never inherits it.
  *
  * **Who is hit** is decided by what the player saw, as for shots (Story 2.12) and holds (15.7). A phone draws the horde a
@@ -383,11 +385,12 @@ function spread(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Reado
   setGoal(goalB, Math.min(widthM - r, Math.max(r, fx - sx)), Math.min(heightM - r, Math.max(r, fy - sy)), -r, false);
 }
 
+const away2 = (world: Readonly<World>, id: number, p: Readonly<PlayerState>): number => (p.x - (world.zombies.x[id] as number)) ** 2 + (p.y - (world.zombies.y[id] as number)) ** 2;
+
 /** Cut off from each other, or in single file. False: they are together again and see the player. */
 function walkTogether(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Readonly<PlayerState>, cut: boolean, rests: boolean): boolean {
   const z = world.zombies;
-  const d2 = (id: number): number => (p.x - (z.x[id] as number)) ** 2 + (p.y - (z.y[id] as number)) ** 2;
-  if (c.lead < 0) follow(world, c, d2(c.b) < d2(c.a) ? c.b : c.a);
+  if (c.lead < 0) follow(world, c, away2(world, c.b, p) < away2(world, c.a, p) ? c.b : c.a);
   const lead = c.lead;
   const back = lead === c.a ? c.b : c.a;
   const lx = z.x[lead] as number;
@@ -419,7 +422,7 @@ function walkTogether(world: World, c: ChainedState, tie: Readonly<TieStats>, p:
   const { nav, pair } = world.pathing;
   if (!together && pair.sourceTick >= 0 && (pair.front[flowCellAt(nav, x, y)] as number) >= FLOW_UNREACHED) return true;
   const r = world.balance.zombies.types.chained?.radiusM ?? 0;
-  setGoal(goalOf(c, back), lx, ly, Math.max(0, tie.fileGapM / 2 - r), true);
+  setGoal(goalOf(c, back), lx, ly, Math.max(0, tie.fileNearM - r), true);
   if (c.file && !together) setGoal(goalOf(c, lead), lx, ly, 0, false); // it waits
   else setGoal(goalOf(c, lead), p.x, p.y, p.radiusM, false);
   return true;
@@ -467,29 +470,33 @@ export function leashPair(world: World, dtS: number): void {
   const da = p ? (p.x - (z.x[c.a] as number)) ** 2 + (p.y - (z.y[c.a] as number)) ** 2 : 0;
   const db = p ? (p.x - (z.x[c.b] as number)) ** 2 + (p.y - (z.y[c.b] as number)) ** 2 : 0;
   const aFirst = da <= db;
-  over = hold(world, c, aFirst ? c.a : c.b, aFirst ? ux : -ux, aFirst ? uy : -uy, aFirst ? outA : outB, over);
-  hold(world, c, aFirst ? c.b : c.a, aFirst ? -ux : ux, aFirst ? -uy : uy, aFirst ? outB : outA, over);
+  over = hold(world, c, aFirst ? c.a : c.b, aFirst ? ux : -ux, aFirst ? uy : -uy, aFirst ? outA : outB, over, tie.heldFrac);
+  hold(world, c, aFirst ? c.b : c.a, aFirst ? -ux : ux, aFirst ? -uy : uy, aFirst ? outB : outA, over, tie.heldFrac);
 }
 
 /** Takes up to `over` of zombie `id`'s speed away from its partner; returns what is left to take. */
-function hold(world: World, c: ChainedState, id: number, ux: number, uy: number, out: number, over: number): number {
+function hold(world: World, c: ChainedState, id: number, ux: number, uy: number, out: number, over: number, heldFrac: number): number {
   const take = Math.min(over, Math.max(0, out));
   if (take <= 0) return over;
   const z = world.zombies;
   const vx = z.vx[id] as number;
   const vy = z.vy[id] as number;
-  if (take * take > (vx * vx + vy * vy) / 4) c.held = true;
+  if (take * take > (vx * vx + vy * vy) * heldFrac * heldFrac) c.held = true;
   z.vx[id] = vx - ux * take;
   z.vy[id] = vy - uy * take;
   return over - take;
 }
 
+const moved2 = (world: Readonly<World>, id: number): number => {
+  const z = world.zombies;
+  return ((z.x[id] as number) - (z.prevX[id] as number)) ** 2 + ((z.y[id] as number) - (z.prevY[id] as number)) ** 2;
+};
+
 /** Further apart than the line is long: back toward the partner, never through anything; whoever a bear trap holds stays. */
 function settleLength(world: World, tie: Readonly<TieStats>): void {
   const c = world.chained;
   const z = world.zombies;
-  const moved = (id: number): number => ((z.x[id] as number) - (z.prevX[id] as number)) ** 2 + ((z.y[id] as number) - (z.prevY[id] as number)) ** 2;
-  const first = moved(c.b) > moved(c.a) ? c.b : c.a; // whoever was thrown
+  const first = moved2(world, c.b) > moved2(world, c.a) ? c.b : c.a; // whoever was thrown
   for (let k = 0; k < 2; k++) {
     const id = k === 0 ? first : first === c.a ? c.b : c.a;
     const to = id === c.a ? c.b : c.a;

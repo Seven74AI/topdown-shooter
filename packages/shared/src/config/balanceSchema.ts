@@ -366,6 +366,10 @@ export const tieSchema = z
     lateS: z.number().positive().max(1.5),
     fileAfterS: z.number().positive().max(10),
     fileGapM: z.number().positive().max(5),
+    /** In single file the one behind comes this near. */
+    fileNearM: z.number().positive().max(5),
+    /** The line takes more than this part of somebody's step: it holds them back. */
+    heldFrac: z.number().positive().max(1),
     fieldEveryS: z.number().positive().max(5),
     stillM: z.number().positive().max(2),
     swapS: z.number().positive().max(5),
@@ -376,7 +380,8 @@ export const tieSchema = z
   })
   .strict()
   .refine((t) => [t.pastS, t.knockS, t.againS, t.lateS, t.fileAfterS, t.fieldEveryS, t.swapS, t.rearS].every(wholeTicks), "tie times must be whole numbers of ticks")
-  .refine((t) => t.tightM < t.lengthM && t.besideM * 2 >= t.tightM && t.fileGapM < t.tightM, "tie: fileGapM < tightM < lengthM, and besideM on both sides must make it tight");
+  .refine((t) => t.tightM < t.lengthM && t.besideM * 2 >= t.tightM && t.fileGapM < t.tightM && t.fileNearM < t.fileGapM, "tie: fileNearM < fileGapM < tightM < lengthM, and besideM on both sides must make it tight")
+  .refine((t) => Math.round(t.swapS * TICK_RATE_HZ) > 1, "tie swapS must be over one tick: they would change roles for ever within it");
 export type TieStats = z.infer<typeof tieSchema>;
 
 /**

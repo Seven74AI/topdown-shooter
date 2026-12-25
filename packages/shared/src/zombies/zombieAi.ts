@@ -24,7 +24,7 @@ import { killZombie } from "./zombiePool";
 import { updateScreamers } from "./screamer";
 import { rebuildZombieGrid, updateSleepers } from "./sleeper";
 import { updateGrabbers } from "./grabber";
-import { berserkStats, holdPair, leashPair, pairGoal, updateChained } from "./chained";
+import { berserkStats, holdPair, leashPair, pairGoal, partnerOf, updateChained } from "./chained";
 import { updateLooters } from "./looter";
 import { updateStalkers } from "./stalker";
 import { fleeSteer, fleeVel, roundTo, sneakRound } from "./wayOut";
@@ -375,6 +375,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
       // Review L7: only once both lure fields are built (≈ 0.7 s after arming); until then it keeps
       // chasing by the chase field, so a car shot at once never sends zombies straight into the bus.
       lureWalk = world.pathing.lureBuild === LURE_READY && !isRushState(pool.state[id] as number) && !flees && !standingWithin(x, y, world.balance.events.carAlarm.distractBreakM);
+      const tied = lureWalk ? partnerOf(world, id) : -1; // Story 15.8: a player near one of the two is near both
+      if (tied >= 0) lureWalk = !standingWithin(pool.x[tied] as number, pool.y[tied] as number, world.balance.events.carAlarm.distractBreakM);
     }
     const holds = !stampede && !(lureWalk && !isWindupState(pool.state[id] as number)) && stats.spit !== undefined && spitterStep(world, id, stats.radiusM, stats.spit);
     // Story 5.14 (AC 3): held in a bear trap's jaws: no walking, no soft push (a Spitter still spits: above).

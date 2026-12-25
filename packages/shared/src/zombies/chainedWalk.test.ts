@@ -6,6 +6,7 @@ import { smartTarget } from "../buildings/smartTurret";
 import { turretStats } from "../buildings/turret";
 import { applyZombieDamage } from "../combat/damage";
 import { loadBalance } from "../config/balance";
+import { tieSchema } from "../config/balanceSchema";
 import { TICK_DT_S } from "../config/constants";
 import type { SimEvent } from "../core/simEvents";
 import { ticksFor } from "../core/time";
@@ -19,6 +20,8 @@ import { endRun, openEvacVote, startBuild, startExtract } from "../run/runStateM
 import { saveDigest } from "../save/runSave";
 import { setEventPhase } from "../events/common";
 import { EVENT_PHASE } from "../events/eventState";
+import { requestLureFields } from "./flowField";
+import { DOWNTOWN_MAP } from "../map/downtown";
 import { eventWorld, startNext, tickN } from "../events/testEvents";
 import { updateWaves } from "../waves/waveDirector";
 import { PAIR_KIND, chainedStats, linkPair, mirrorPair, pairKind, pairLinked, partnerOf } from "./chained";
@@ -71,6 +74,12 @@ const sweeps = (s: Scene): number => s.ev.filter((e) => e.type === "chained.swep
 describe("Story 15.8: how the two walk", () => {
   it("has the agreed numbers", () => {
     expect([C.hp, C.speedMps, C.damage, T.lengthM, T.tightM, T.knockM, T.againS, T.rearS, T.berserkMps, T.berserkDamage]).toEqual([40, 1.8, 10, 4, 3.6, 1, 1.5, 0.7, 4, 15]);
+  });
+
+  it("changing roles after one tick is refused: it would never end within the tick", () => {
+    const tie = (swapS: number): unknown => ({ ...T, swapS });
+    expect(tieSchema.safeParse(tie(0.05)).success).toBe(false);
+    expect(tieSchema.safeParse(tie(0.1)).success).toBe(true);
   });
 
   it("they spread, pass on both sides, the line sweeps a player who stands there, and they come back for more; two untied ones only bite", () => {
@@ -189,6 +198,31 @@ describe("Story 15.8: how the two walk", () => {
       setEventPhase(world, EVENT_PHASE.ALARM, "p0");
       tickN(world, 2);
       expect([world.zombies.lureTicks[a]! > 0, world.zombies.lureTicks[b]! > 0], kind).toEqual([kind !== "berserk", kind === "tied"]);
+    }
+  });
+
+  it("lured, a player near one of the two draws both off the car; of two untied ones the near one alone; nobody near: both walk to the car", () => {
+    for (const [tied, near, toCar] of [[true, true, [false, false]], [false, true, [false, true]], [true, false, [true, true]]] as const) {
+      const { world, players } = eventWorld({ seed: 3, players: [[2, 26.5]] });
+      startNext(world, "car_alarm");
+      tickN(world, 1);
+      const car = DOWNTOWN_MAP.cover.find((c) => c.name === "street_car_east")!;
+      Object.assign(world.special.carAlarm, { car: car.name, minX: car.minX, minY: car.minY, maxX: car.maxX, maxY: car.maxY });
+      requestLureFields(world, car);
+      setEventPhase(world, EVENT_PHASE.ALARM, "p0");
+      tickN(world, 40);
+      expect(world.pathing.lureBuild).toBe(3);
+      world.debug.godMode = true;
+      const a = spawnZombie(world, "chained", 36, 21, true);
+      const b = spawnZombie(world, "chained", 36, 18.2, true);
+      if (tied) linkPair(world, a, b);
+      if (near) Object.assign(players[0]!, { x: 34.4, y: 21.2, prevX: 34.4, prevY: 21.2 });
+      const [cx, cy] = [(car.minX + car.maxX) / 2, (car.minY + car.maxY) / 2];
+      const far = (id: number): number => Math.hypot(world.zombies.x[id]! - cx, world.zombies.y[id]! - cy);
+      const from = [far(a), far(b)];
+      tickN(world, 4);
+      expect([world.zombies.lureTicks[a]! > 0, world.zombies.lureTicks[b]! > 0]).toEqual([true, true]);
+      expect([far(a) < from[0]!, far(b) < from[1]!], `tied ${tied}, a player near ${near}`).toEqual(toCar);
     }
   });
 });
