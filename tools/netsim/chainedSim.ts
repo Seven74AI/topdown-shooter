@@ -7,7 +7,7 @@
  * keeps how near the line came to them AS DRAWN on their own screen (the interpolated bodies, the smoothed survivor), and
  * compares it with the knocks of the server.
  */
-import { HordeStreamDecoder, INPUT_BYTES, NEUTRAL_INPUT, NO_SYSTEMS, PLACEHOLDER_MAP, TICK_DT_S, addPlayer, createRng, createWorld, lineTight, linkPair, loadBalance, nearestOnLine, quantizeInput, spawnZombie, type PlayerInput } from "@topdown/shared";
+import { HordeStreamDecoder, INPUT_BYTES, NEUTRAL_INPUT, NO_SYSTEMS, PLACEHOLDER_MAP, TICK_DT_S, addPlayer, createRng, createWorld, knockPlayerDir, lineTight, linkPair, loadBalance, nearestOnLine, quantizeInput, spawnZombie, type PlayerInput } from "@topdown/shared";
 import { AdaptiveDelay } from "../../apps/client/src/net/adaptiveDelay";
 import { HordeBuffer, HordeSample } from "../../apps/client/src/net/hordeBuffer";
 import { HordeDecoder } from "../../apps/client/src/net/hordeDecoder";
@@ -32,6 +32,8 @@ export interface ChainedOptions {
   loss?: { pct: number; stallMs: number };
   /** The control: the server decides on its own tick, as if nobody had a view. */
   noView?: boolean;
+  /** The measure: every hit throws them as a Brute does instead. */
+  brute?: boolean;
 }
 
 export interface ChainedResult {
@@ -115,7 +117,10 @@ export function simulateChained(o: ChainedOptions): ChainedResult {
   const shown = new Map<number, Shown>();
   const knocks: { seq: number; tick: number; dirX: number; dirY: number }[] = [];
   world.events.subscribe((e) => {
-    if (e.type === "chained.swept") knocks.push({ seq: ctrl.ackSeq(ME), tick: world.tick, dirX: e.dirX, dirY: e.dirY });
+    if (e.type !== "chained.swept") return;
+    const { hitKnockbackM, knockbackS } = balance.zombies.types.brute!;
+    if (o.brute) knockPlayerDir(sp, e.dirX, e.dirY, hitKnockbackM, knockbackS);
+    knocks.push({ seq: ctrl.ackSeq(ME), tick: world.tick, dirX: e.dirX, dirY: e.dirY });
   });
   let row: Shown = { room: Infinity, deep: 0, nx: 0, ny: 0 };
   const last = { ok: false, ax: 0, ay: 0, bx: 0, by: 0 };

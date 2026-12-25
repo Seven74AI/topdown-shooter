@@ -21,7 +21,7 @@ import { ZOMBIE_STATE, isRushState } from "./zombieTypes";
  * - **Sweep:** a tight line that moves over a standing player knocks them `knockM` the way it moves, once every `againS`. No
  *   damage. A line cut by a wall or a car does nothing (`shotLineClear`: barricades don't cut it).
  * - **Never more than `lengthM` apart:** the one in front waits, and what pushes them further apart is taken back.
- * - **Cut or held back** for `fileAfterS`: they walk in single file, the one nearer to the player first, until they are
+ * - **Cut, held back or getting nowhere** for `fileAfterS`: they walk in single file, the one nearer to the player first, until they are
  *   together and see the player. The one behind walks to the other by its own field (`pathing.pair`). When it can't get nearer,
  *   they change roles, so a pair on two sides of a wall walks back round its end.
  * - **Berserk:** one dies → the other rears up for `rearS` (BERSERK_WINDUP), then runs at `berserkMps` and hits for
@@ -74,8 +74,11 @@ export interface ChainedState {
   pastTicks: number;
   pastX: number;
   pastY: number;
-  /** Ticks in a row they were cut off or held each other back, and whether they walk in single file. */
+  /** Ticks in a row they were cut off, held each other back or got nowhere, and whether they walk in single file. */
   tiedTicks: number;
+  /** Where their middle was when it last got somewhere. */
+  restX: number;
+  restY: number;
   file: boolean;
   /** Who goes first while cut or in file (the slot), and how long the other hasn't got nearer. */
   lead: number;
@@ -100,7 +103,7 @@ export function createChainedState(): ChainedState {
   return {
     serial: 0, a: -1, b: -1, genA: 0, genB: 0,
     side: 1, wayX: 1, wayY: 0, pastTicks: 0, pastX: 0, pastY: 0,
-    tiedTicks: 0, file: false, lead: -1, stillTicks: 0, stillX: 0, stillY: 0, held: false,
+    tiedTicks: 0, restX: 0, restY: 0, file: false, lead: -1, stillTicks: 0, stillX: 0, stillY: 0, held: false,
     rearId: -1, rearGen: 0, rearTick: 0,
     lineTick: new Int32Array(ROWS).fill(-1),
     lineSerial: new Int32Array(ROWS),
@@ -311,7 +314,12 @@ export function updateChained(world: World): void {
   if (!p) return;
   const cut = !shotLineClear(world, ax, ay, bx, by);
   const trapped = (z.holdTicks[c.a] as number) > 0 || (z.holdTicks[c.b] as number) > 0;
-  if (cut || (c.held && !trapped)) {
+  const rests = (mx - c.restX) ** 2 + (my - c.restY) ** 2 <= tie.stillM * tie.stillM;
+  if (!rests) {
+    c.restX = mx;
+    c.restY = my;
+  }
+  if (cut || ((c.held || rests) && !trapped)) {
     c.tiedTicks++;
     chainedStats.longestCutTicks = Math.max(chainedStats.longestCutTicks, c.tiedTicks);
   } else if (!c.file) c.tiedTicks = 0;
@@ -325,7 +333,7 @@ export function updateChained(world: World): void {
     chainedStats.files++;
   }
   if (cut || c.file) {
-    if (walkTogether(world, c, tie, p, cut)) return;
+    if (walkTogether(world, c, tie, p, cut, rests)) return;
   } else if (c.lead >= 0) {
     c.lead = -1;
     dropPairField(world);
@@ -376,7 +384,7 @@ function spread(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Reado
 }
 
 /** Cut off from each other, or in single file. False: they are together again and see the player. */
-function walkTogether(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Readonly<PlayerState>, cut: boolean): boolean {
+function walkTogether(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Readonly<PlayerState>, cut: boolean, rests: boolean): boolean {
   const z = world.zombies;
   const d2 = (id: number): number => (p.x - (z.x[id] as number)) ** 2 + (p.y - (z.y[id] as number)) ** 2;
   if (c.lead < 0) follow(world, c, d2(c.b) < d2(c.a) ? c.b : c.a);
@@ -404,9 +412,10 @@ function walkTogether(world: World, c: ChainedState, tie: Readonly<TieStats>, p:
   } else if (++c.stillTicks >= ticksFor(tie.swapS) && (z.holdTicks[back] as number) === 0) {
     chainedStats.swaps++;
     follow(world, c, back);
-    return walkTogether(world, c, tie, p, cut);
+    return walkTogether(world, c, tie, p, cut, rests);
   }
-  // Barricades all round one of them: no way to the other. Both go as Walkers do, who break them.
+  // Side by side and getting nowhere, or barricades all round one of them, no way to the other: both go as Walkers do, who break them.
+  if (together && rests) return true;
   const { nav, pair } = world.pathing;
   if (!together && pair.sourceTick >= 0 && (pair.front[flowCellAt(nav, x, y)] as number) >= FLOW_UNREACHED) return true;
   const r = world.balance.zombies.types.chained?.radiusM ?? 0;
