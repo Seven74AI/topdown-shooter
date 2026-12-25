@@ -25,6 +25,9 @@ import {
   PROJECTILE_POOL_CAPACITY,
   TICK_RATE_HZ,
   isGrabbed,
+  clampGrabAim,
+  grabAim,
+  grabStatsOf,
   ZOMBIE_POOL_CAPACITY,
   activeSlot,
   addPlayer,
@@ -2356,8 +2359,12 @@ export class GameScene extends Phaser.Scene {
     if (!view) return;
     const pv = this.playerViews.get(host.localPlayerId);
     const lob = this.running && !this.gameOver ? this.localLauncher(host) : null;
-    const ax = this.input_.aimX;
-    const ay = this.input_.aimY;
+    // Story 15.7: held, they shoot and throw within the arms' fan (the rule's own clamp)
+    const me = host.world.players.get(host.localPlayerId);
+    const grab = me && isGrabbed(me) ? grabStatsOf(host.world.balance) : undefined;
+    if (me && grab) clampGrabAim(me, this.input_.aimX, this.input_.aimY, grab);
+    const ax = grab ? grabAim.x : this.input_.aimX;
+    const ay = grab ? grabAim.y : this.input_.aimY;
     const len = Math.hypot(ax, ay);
     if (!lob || !pv || len < 1e-6) view.drawMarker(host.world, null, 0, 0, 0, 1, 0, 0);
     else view.drawMarker(host.world, lob, pv.x, pv.y, this.playerRadiusM, ax / len, ay / len, len);

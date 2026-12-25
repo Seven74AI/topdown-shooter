@@ -209,7 +209,7 @@ describe("Story 8.4 S6: save migrations", () => {
     expect(save.digest).not.toBe(saveDigest(world));
     const r = restoreRunSave(save, { balance: world.balance, map: DOWNTOWN_MAP });
     expect(r.digestChecked).toBe(true);
-    for (const k of KEYS) expect(Array.from(r.world.waves[k]), k).toEqual([3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0]);
+    for (const k of KEYS) expect(Array.from(r.world.waves[k]), k).toEqual([3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0]);
     save.world.waves.typeTarget[2] = 4; // a changed count is still found
     expect(() => restoreRunSave(save, { balance: world.balance, map: DOWNTOWN_MAP })).toThrow(/digest/);
   });
