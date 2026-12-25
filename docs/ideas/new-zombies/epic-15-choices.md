@@ -65,3 +65,5 @@ Review page 2 (19 to 34), sent 2026-12-25: https://claude.ai/artifact/SdLfYd52ty
 30B and 34B are built with 15.8; the others on the branch `epic-15-choices-2`. Next number: 35.
 
 Page 3 (35 the Stalker's stepping legs, 36 the icon over a switched-off turret, 37 the same on floodlights), sent 2026-12-25: https://claude.ai/artifact/5wM43u7rBZ2foibtVa2d9a (source `docs/art/new-zombies/review-3/`; stills on branch `epic-15-choices-2`). Recommended: 35A, 36C, 37A. Waiting for the answer; next number: 38.
+
+**The designer's answer to page 3, 2026-12-25:** "36B, 37A. Not answered: 35. Note: For the first one, plz redo from scratch the legs looks really off". So: the crossed-out bolt, on turrets and floodlights (built on `epic-15-choices-3`); the Stalker's legs are drawn again from scratch, three takes, for the blow and the run together, and shown before anything is built.
