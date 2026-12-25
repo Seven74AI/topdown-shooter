@@ -125,7 +125,7 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 
 **Wire** (`chainedBandwidth.test.ts`): 11 bytes for a pair in all; 101 against 100 B/s of room state.
 
-**Runs without the Chained** equal 15.7's (7da21bb0) tick for tick: seeds 1 to 3 with 1, 2 and 4 players.
+**Runs without the Chained** (cast Screamer, Grabber, Riot) equal master's (4f04c470) tick for tick on the merged tree: seeds 1 to 3 with 1, 2 and 4 players.
 
 **Memory:** character sheets 43.9 MB and kept copies 21.4 MB with the Chained in the cast (the Grabber's: 38.9 and 18.6).
 
