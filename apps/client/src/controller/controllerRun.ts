@@ -103,6 +103,7 @@ class ControllerRun {
     const ui = uiStore.get();
     if (ui.kind !== "playing") {
       this.letSleep(); // Results: the phone may sleep again
+      game.closeVote();
       return;
     }
     const next = game.frame(nowMs, dtS, ui.menu !== "closed", linkStore.get().status === "ok");

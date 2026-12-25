@@ -245,6 +245,82 @@ describe("Swap and the consumable (AC 4)", () => {
   });
 });
 
+describe("review of Story 16.3", () => {
+  const medkit = { consumable: consumableIndex(balance, "medkit"), consumableCount: 2, hp: 40 };
+  /** Where button `id` is now, touched there later whatever is there by then. */
+  const spot = (rig: Rig, id: ControllerButton) => {
+    const r = buttonRect(rig.screen!.layout, id);
+    return () => {
+      rig.game.pointerDown(9, r.x + r.w / 2, r.y + r.h / 2);
+      rig.run(60);
+      rig.game.pointerUp(9);
+    };
+  };
+
+  it("M1: a second tap on Ready as the wave starts uses no item, swaps nothing and fires nothing", () => {
+    for (const late of [0, 50, 150, 300, 600]) {
+      const rig = new Rig(medkit, { phase: "build", buildTicksLeft: 200 });
+      const again = spot(rig, "ready");
+      rig.tap("ready");
+      rig.run(100);
+      rig.state.phase = "wave";
+      rig.run(late);
+      const n = rig.sent().length;
+      again();
+      rig.run(300);
+      const sent = rig.sent().slice(n);
+      expect(sent.length).toBeGreaterThan(4);
+      expect(sent.some((s) => s.consumable || s.swap || s.fire), `${late} ms`).toBe(false);
+      expect(rig.room.sentOf(C2S.BUILD_SET_READY)).toEqual([{ ready: true }]);
+    }
+  });
+
+  it("M1: a second tap on the item (or Swap) as the wave ends sends no Ready", () => {
+    for (const id of ["consumable", "swap"] as const) {
+      const rig = new Rig(medkit);
+      const again = spot(rig, id);
+      rig.tap(id);
+      rig.run(100);
+      expect(rig.sent().filter((s) => s[id])).toHaveLength(1);
+      rig.state.phase = "build";
+      rig.state.buildTicksLeft = 200;
+      rig.run(150);
+      expect(rig.screen!.shown.ready).toBe(true);
+      again();
+      rig.run(300);
+      expect(rig.room.sentOf(C2S.BUILD_SET_READY)).toEqual([]);
+    }
+  });
+
+  it("L3: in the vote and the extraction a touch takes no stick; ☰ still answers", () => {
+    for (const phase of ["vote", "extract"] as const) {
+      const rig = new Rig({}, { phase, voteTicksLeft: 200 });
+      rig.game.pointerDown(1, 100, 280);
+      rig.game.pointerDown(2, 740, 280);
+      expect([rig.game.sticks.move, rig.game.sticks.aim]).toEqual([null, null]);
+      rig.tap("menu");
+      expect(rig.onMenu).toHaveBeenCalledTimes(1);
+    }
+    const wave = new Rig();
+    wave.game.pointerDown(1, 100, 280);
+    expect(wave.game.sticks.move).not.toBeNull();
+  });
+
+  it("L5: ping choices open when the vote starts are closed after it, and nothing was pinged", () => {
+    const rig = new Rig({}, { voteTicksLeft: 200 });
+    rig.tap("ping");
+    rig.run(100);
+    expect(rig.screen!.shown.ping0).toBe(true);
+    rig.state.phase = "vote";
+    rig.run(100);
+    expect(rig.screen!.shown.ping0).toBe(false);
+    rig.state.phase = "build";
+    rig.run(100);
+    expect([rig.screen!.shown.ping, rig.screen!.shown.ping0]).toEqual([true, false]);
+    expect(rig.room.sentOf(C2S.PING_SEND)).toEqual([]);
+  });
+});
+
 describe("what it says (AC 2, 5, 6)", () => {
   it("my numbers and both weapons", () => {
     const rig = new Rig({ hp: 62, wallet: 340, ammo1: 5, active: 1 });

@@ -8,6 +8,7 @@ import { controllerRun } from "../controller/controllerRun";
 import type { ControllerWeapon } from "../controller/controllerView";
 import { safeArea } from "../display";
 import { STICK_RADIUS_CSS_PX, type StickTouch } from "../input/TouchSticks";
+import { LOW_HP_SHARE } from "../scenes/hudModel";
 import { SLOT_COLOR_CSS } from "../render/playerColors";
 import { uiStore, type UiScreen } from "./uiState";
 
@@ -154,7 +155,7 @@ function Plates({ s, move, aim }: { s: ControllerScreenState; move: { current: H
             </p>
             {/* a late joiner has no survivor yet */}
             {v.maxHp > 0 && (
-              <div class={`ctl__bar${v.hp / v.maxHp <= 0.3 ? " ctl__bar--low" : ""}`}>
+              <div class={`ctl__bar${v.hp / v.maxHp < LOW_HP_SHARE ? " ctl__bar--low" : ""}`}>
                 <i style={share(v.hp / v.maxHp)} />
                 <b data-testid="ctl-hp">
                   {Math.ceil(v.hp)} / {v.maxHp}
@@ -179,7 +180,7 @@ function Plates({ s, move, aim }: { s: ControllerScreenState; move: { current: H
         </div>
       )}
       {/* Story 16.7: Shop and Build go here between waves (`layout.later`). */}
-      {!vote && v.weapon && <Weapon w={v.weapon} r={l.rows[1]} />}
+      {!vote && !v.frozen && v.weapon && <Weapon w={v.weapon} r={l.weapon} />}
       {!vote && v.active && (
         <>
           <div ref={move} class="ctl__stick" style={padAt(l.moveX, l.padY)} data-testid="ctl-move">
@@ -200,15 +201,11 @@ function Plates({ s, move, aim }: { s: ControllerScreenState; move: { current: H
           <>
             <span class="ctl__row">
               <small>
-                {CONTROLLER_TEXT.swap}
-                {v.phase === "build" && ` ${v.other.tier}`}
+                {CONTROLLER_TEXT.swap} {v.other.tier}
               </small>
-              {v.phase !== "build" && v.other.ammo && <em class={v.other.low ? "ctl--low" : ""}>{v.other.ammo}</em>}
+              {v.other.ammo && <em class={v.other.low ? "ctl--low" : ""}>{v.other.ammo}</em>}
             </span>
-            <span class="ctl__label">
-              {v.other.name}
-              {v.phase !== "build" && ` ${v.other.tier}`}
-            </span>
+            <span class="ctl__label">{v.other.name}</span>
           </>,
         )}
       {v.consumable &&

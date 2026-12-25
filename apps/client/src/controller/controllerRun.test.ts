@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeRoom, fakePlayer, fakeState } from "../net/fakeRoom";
 import { NetSession } from "../net/session";
 import { uiStore, type UiScreen } from "../ui/uiState";
+import { voteStore } from "../ui/voteModel";
 import { controllerRun, controllerUi } from "./controllerRun";
 
 const results: UiScreen = { kind: "results", wave: 10, rows: [], online: true, ending: "extracted", endless: false, seed: 1, dawnEndsAtMs: 9999 };
@@ -98,6 +99,16 @@ describe("controllerRun", () => {
     expect(next.inputsSent().length).toBeGreaterThan(5);
     expect(old.inputsSent()).toEqual([]);
     expect(uiStore.get().kind).toBe("playing");
+  });
+
+  it("review L2: the vote's panel doesn't stay open under Results", () => {
+    const room = start();
+    Object.assign(room.state, { phase: "vote", voteTicksLeft: 200 });
+    frames(5);
+    expect(voteStore.get().open).toBe(true);
+    uiStore.set(results);
+    frames(2);
+    expect(voteStore.get().open).toBe(false);
   });
 
   it("sends nothing on Results", () => {

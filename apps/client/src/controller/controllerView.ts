@@ -40,6 +40,8 @@ export interface ControllerWeapon {
 export interface ControllerView {
   readonly phase: string;
   readonly slot: number;
+  /** The room waits (for its TV, or the 3-2-1 before it goes on): its line stands in the weapon's place. */
+  readonly frozen: boolean;
   readonly name: string;
   readonly hp: number;
   readonly maxHp: number;
@@ -118,6 +120,7 @@ export function controllerView(balance: Balance, state: RunStateView, myId: stri
   return {
     phase: state.phase,
     slot: me?.slot ?? 0,
+    frozen: state.frozen,
     name: me?.name ?? "",
     hp: here ? me.hp : 0,
     maxHp: here ? me.maxHp : 0,

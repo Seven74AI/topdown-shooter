@@ -57,7 +57,7 @@ import { mixColor } from "../render/color";
 import { edgeArrow } from "../render/edgeArrow";
 import { BossHud } from "./BossHud";
 import { MAX_PLAYERS } from "@topdown/shared";
-import { COUNTDOWN_LIFT_M, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
+import { COUNTDOWN_LIFT_M, LOW_HP_SHARE, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
 import { SLOT_COLORS, SLOT_COLOR_CSS } from "../render/playerColors";
 import { MATE_ARROW_CSS_PX, MATE_ARROW_MARGIN_CSS_PX, MATE_ARROW_OUTLINE_CSS_PX, MATE_CROSS_CSS_PX, MATE_CROSS_INSET_CSS_PX, MATE_CROSS_THICK_CSS_PX, MATE_DOWNED_SCALE, MATE_LABEL_INSET_CSS_PX, MATE_LABEL_PAD_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateMarkers } from "../render/teammateMarkers";
 import { pulseAlpha, pulseScale } from "../render/pulse";
@@ -2314,7 +2314,7 @@ export class HudScene extends Phaser.Scene {
     const frac = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
     this.hpLabel.setPosition(x + pad, rowY);
     let cx = x + pad + this.hpLabel.width + 6 * k;
-    this.hpText.setText(`${Math.ceil(hp)}`).setColor(frac < 0.25 ? H1.lowHp : H1.white).setPosition(cx, rowY);
+    this.hpText.setText(`${Math.ceil(hp)}`).setColor(frac < LOW_HP_SHARE ? H1.lowHp : H1.white).setPosition(cx, rowY);
     cx += this.hpText.width;
     this.hpMaxText.setText(` / ${maxHp}`).setPosition(cx, rowY + 0.5 * k);
     cx += this.hpMaxText.width;

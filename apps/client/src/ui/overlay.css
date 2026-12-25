@@ -5057,7 +5057,7 @@ button.lobby__district {
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
-  padding: 0 8px;
+  padding: 0 5px;
   text-align: left;
 }
 
@@ -5148,11 +5148,11 @@ button.lobby__district {
 /* A teammate's "reconnecting 1:43" on the controller: two lines, under my health and left of the middle column. */
 .ctl ~ .held-chips {
   top: calc(max(0px, env(safe-area-inset-top, 0px) - 8px) + 63px);
-  max-width: 128px;
+  max-width: 120px;
 }
 
 .ctl ~ .held-chips .held-chip {
-  max-width: 128px;
+  max-width: 120px;
   height: auto;
   font-size: 12px;
   line-height: 15px;
@@ -5170,4 +5170,15 @@ button.lobby__district {
   padding: 8px 16px;
   border-radius: 6px;
   background: #111316;
+}
+
+/* Paused, "Get ready 3": one line in the weapon's place (hidden meanwhile), clear of Swap and Ready, and between the vote panel's two halves. */
+.ctl ~ .link-paused {
+  flex-direction: row;
+  align-items: flex-start;
+  padding-top: calc(max(0px, env(safe-area-inset-top, 0px) - 8px) + 130px);
+}
+
+.ctl ~ .link-paused p {
+  font: 500 18px/1.2 var(--h1-font);
 }

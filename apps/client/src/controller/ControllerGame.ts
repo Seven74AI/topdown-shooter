@@ -19,6 +19,7 @@ import { InputRouter, type MutablePlayerInput } from "../input/InputRouter";
 import { neutralizeInput, standsStill } from "../input/menuInput";
 import { STICK_RADIUS_CSS_PX, TouchSticks } from "../input/TouchSticks";
 import { consumableUsable, consumableVisible, createConsumablePending, tapConsumable, updateConsumablePending, type ConsumableButtonInput } from "../scenes/consumableButton";
+import { pingsInPhase } from "../scenes/pingFrame";
 import { closePingWheel, markPingSent, newPingWheelState, pickPing, pingCooldownFrac, stepPingWheel, togglePingWheel } from "../scenes/pingWheelState";
 import type { HudInsets } from "../scenes/hudTopLayout";
 import { ReadyRequest } from "../scenes/readyRequest";
@@ -56,7 +57,6 @@ export class ControllerGame {
   private width = 0;
   private height = 0;
   private safe: HudInsets = { top: 0, right: 0, bottom: 0, left: 0 };
-  private layoutBuild = false;
   private layout: ControllerLayout;
   private swapPressed = false;
   private consumablePressed = false;
@@ -84,7 +84,7 @@ export class ControllerGame {
   ) {
     this.sticks = new TouchSticks(STICK_RADIUS_CSS_PX, balance.controls.moveDeadZone, balance.controls.aimDeadZone);
     this.router = new InputRouter(this.sticks);
-    this.layout = controllerLayout(0, 0, this.safe, false);
+    this.layout = controllerLayout(0, 0, this.safe);
     // The menu and the ping chips lie over nothing else; the order is the routing order.
     for (const id of CONTROLLER_BUTTONS) this.buttons.set({ id, x: 0, y: 0, w: 0, h: 0, visible: false }, () => this.press(id));
     voteStore.set(CLOSED_VOTE);
@@ -96,6 +96,12 @@ export class ControllerGame {
     voteStore.set(CLOSED_VOTE);
   }
 
+  /** No vote on screen (the phase is over, or Results are up: no frame runs under them). */
+  closeVote(): void {
+    if (this.voteKey !== -1) voteStore.set(CLOSED_VOTE);
+    this.voteKey = -1;
+  }
+
   /** On create and every resize (CSS px). */
   resize(width: number, height: number, safe: Readonly<HudInsets>): void {
     this.width = width;
@@ -105,7 +111,7 @@ export class ControllerGame {
   }
 
   private place(): void {
-    this.layout = controllerLayout(this.width, this.height, this.safe, this.layoutBuild);
+    this.layout = controllerLayout(this.width, this.height, this.safe);
     for (const id of CONTROLLER_BUTTONS) {
       const b = this.buttons.get(id);
       if (b) placeButton(b, buttonRect(this.layout, id));
@@ -116,6 +122,8 @@ export class ControllerGame {
   pointerDown(id: number, x: number, y: number): void {
     const hit = this.buttons.hit(x, y, this.width);
     if (this.wheel.open && (hit === null || !hit.startsWith("ping"))) this.closeWheel(); // Story 8.7: a touch elsewhere closes it, and does what it does
+    const phase = this.host.state?.phase;
+    if (hit === null && (phase === "vote" || phase === "extract")) return; // as `HudScene`: no hidden stick takes the finger
     const route = this.buttons.pointerDown(id, x, y, this.width);
     this.router.pointerDown(id, x, y, true, 0, route.kind === "button", this.width);
   }
@@ -228,8 +236,7 @@ export class ControllerGame {
   /** `GameScene.updateVote`'s part that isn't the helicopter: the panel, and my choice, paced. */
   private updateVote(state: RunStateView, me: PlayerStateView | undefined, nowMs: number): void {
     if (state.phase !== "vote") {
-      if (this.voteKey !== -1) voteStore.set(CLOSED_VOTE);
-      this.voteKey = -1;
+      this.closeVote();
       return;
     }
     this.voteCount = 0;
@@ -254,10 +261,9 @@ export class ControllerGame {
     this.voteSend.want(this.voteReq.tap(choice, this.nowMs));
   }
 
-  /** `pingFrame`'s rule: my survivor stands or is down, in a run that moves, nothing in front. */
+  /** `pingFrame`'s rule: my survivor stands or is down, in a run that moves, nothing in front (here the vote's panel is). */
   private pingAllowed(state: RunStateView, me: PlayerStateView | undefined, linkOk: boolean): boolean {
-    const inRun = state.phase === "build" || state.phase === "wave" || state.phase === "vote" || state.phase === "extract";
-    return inRun && linkOk && !state.frozen && !this.menuOpen && me !== undefined && !me.waiting && (me.status === "alive" || me.status === "downed");
+    return pingsInPhase(state.phase) && state.phase !== "vote" && linkOk && !state.frozen && !this.menuOpen && me !== undefined && !me.waiting && (me.status === "alive" || me.status === "downed");
   }
 
   private updatePing(state: RunStateView, me: PlayerStateView | undefined, nowMs: number, linkOk: boolean): void {
@@ -277,10 +283,6 @@ export class ControllerGame {
   private refresh(state: RunStateView, me: PlayerStateView | undefined, nowMs: number, linkOk: boolean): ControllerScreenState | null {
     if (!this.dirty && this.patches === this.host.patches && nowMs - this.builtAtMs < REFRESH_MS) return null;
     const build = state.phase === "build" && !waitingView(me, state.phase).waiting;
-    if (build !== this.layoutBuild) {
-      this.layoutBuild = build;
-      this.place();
-    }
     this.patches = this.host.patches;
     this.builtAtMs = nowMs;
     this.dirty = false;
@@ -288,7 +290,7 @@ export class ControllerGame {
     const vote = state.phase === "vote"; // Story 9.7g (G3): only ☰ stays beside the vote's panel
     const plates = !vote && !this.menuOpen;
     const wheel = this.wheel.open;
-    const ping = this.pingAllowed(state, me, linkOk) && !vote;
+    const ping = this.pingAllowed(state, me, linkOk);
     const shown: Record<ControllerButton, boolean> = {
       menu: !this.menuOpen,
       ping,
