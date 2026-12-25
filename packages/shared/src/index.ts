@@ -250,7 +250,7 @@ export {
 } from "./net/hordeFormat";
 export { HordeStreamDecoder, isFarRefreshTick } from "./net/hordeStream";
 export { inRect, viewRect, type Rect } from "./net/interest";
-export { activeSlot, createLoadout, createSlot, setLoadout, validLevel, type Loadout, type WeaponSlot } from "./combat/loadout";
+export { activeSlot, createLoadout, createSlot, flameSlotOnly, flameWeapons, setLoadout, validLevel, type Loadout, type WeaponSlot } from "./combat/loadout";
 export { fuelTicksOf, hasMagazine, isFlame, isGun, isLauncher, isMelee, magazineOf, playerWeaponDamage, reloadSecondsFor, upgradePrice, usesAmmo, weaponDamage, weaponIds, weaponStats, type WeaponId } from "./combat/weapons";
 // Story 5.4: flames, ignites and the friendly-fire rule
 export { FLAME_SLOTS, NO_FLAME_SLOT, flameStats, flameTick, resetFlameClocks, updateIgnites } from "./combat/flame";

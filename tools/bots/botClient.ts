@@ -736,7 +736,7 @@ export class BotClient {
     if (card && offer) {
       // Story 5.13: the card on my offer (botShopNext found it unsold), naming the offer I saw.
       const c = botCardIndex(offer, id);
-      const slot = card.kind === "weapon" ? botWeaponSlot(self) : null;
+      const slot = card.kind === "weapon" ? botWeaponSlot(balance, self, id) : null;
       this.room.send(C2S.SHOP_BUY, { build: offer.build, rev: offer.rev, card: c, item: id, ...(slot === null ? {} : { slot }) });
       this.shopPending = { kind: card.kind, index: i, id, owned: card.kind === "gear" ? gearBit(balance, id) : 0, sentAtTick: state.tick, bought: false };
       return;

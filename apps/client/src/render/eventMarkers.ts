@@ -311,7 +311,7 @@ function promptFor(world: Readonly<World>, localId: string, d: Readonly<World["s
   if ((p.x - x) ** 2 + (p.y - y) ** 2 > r * r) return "";
   // Review L8: only when the claim is mine or nobody's (a teammate taking it: nothing to lose).
   if (d.claimSlot >= 0 && d.claimSlot !== playerSlotOf(localId)) return "";
-  const o = crateOutcome(p.loadout, weapon, d.level, promptOut);
+  const o = crateOutcome(world.balance, p.loadout, weapon, d.level, promptOut);
   if (o.how === "refused") return CRATE_ALREADY_HAVE;
   if (o.how !== "replace") return "";
   const slot = p.loadout.slots[o.slot as 0 | 1];
