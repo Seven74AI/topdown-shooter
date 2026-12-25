@@ -71,6 +71,12 @@ describe("Story 8.1 RunController hold, return and the quiet rule", () => {
     const live = (c.world.tick - STALE_INPUT_TICKS) * VIEW_TICK_SCALE;
     expect(c.isStaleInput(input(103, { viewTick: live }))).toBe(false);
     expect(c.isStaleInput(input(103, { viewTick: -1 }))).toBe(false); // unknown view: never stale
+    // Story 16.3 (review L7): a controller has no view; the tick it had received says when the input was made
+    const swap = input(103, { viewTick: -1, swap: true });
+    expect(c.queueInput("p0", swap, -1, c.world.tick - STALE_INPUT_TICKS - 1)).toBeNull();
+    expect(c.drops("p0").offline).toBe(2);
+    expect(c.queueInput("p0", { ...swap, seq: 104 }, -1, c.world.tick - STALE_INPUT_TICKS)).not.toBeNull();
+    expect(c.isStaleInput(input(105, { viewTick: c.world.tick * VIEW_TICK_SCALE }), 0)).toBe(false); // a view says more than the ack
   });
 
   it("releaseHeld (hold ran out) and restoreSeat (remembered seat back) keep the kills", () => {

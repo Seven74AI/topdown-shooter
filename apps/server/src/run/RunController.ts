@@ -504,9 +504,9 @@ export class RunController {
   /**
    * Queues one input (already validated). Old or duplicate seqs are ignored; a full ring drops its oldest.
    * Story 16.2: returns the input as it was queued (the ring's own slot: read it at once), or null when nothing of it
-   * counts. `screenView`: in a TV room, the tick the TV drew (−1 none), which replaces the phone's own.
+   * counts. `screenView`: in a TV room, the tick the TV drew (−1 none), which replaces the phone's own; `ackTick`: see `isStaleInput`.
    */
-  queueInput(playerId: string, input: PlayerInput, screenView?: number): PlayerInput | null {
+  queueInput(playerId: string, input: PlayerInput, screenView?: number, ackTick = -1): PlayerInput | null {
     const s = this.slots.get(playerId);
     if (!s || s.held || s.dropTicks > 0) return null; // Story 8.1 (F7): nothing a held (or dropping) seat sent is applied
     if (input.seq <= s.lastQueuedSeq) {
@@ -532,7 +532,7 @@ export class RunController {
       }
     }
     s.jumpStreak = 0;
-    if (this.isStaleInput(input)) {
+    if (this.isStaleInput(input, ackTick)) {
       // Story 8.1 (F7): made while the line was down, delivered late: the seq counts, nothing applies.
       s.lastQueuedSeq = input.seq;
       s.offlineDrops++;
@@ -663,10 +663,14 @@ export class RunController {
     return true;
   }
 
-  /** Story 8.1 (F7): the input's view is more than STALE_INPUT_TICKS behind the server (made while the line was down). */
-  isStaleInput(input: PlayerInput): boolean {
+  /**
+   * Story 8.1 (F7): the input's view is more than STALE_INPUT_TICKS behind the server (made while the line was down).
+   * Story 16.3 (review L7): a controller has no view; `ackTick`, the newest tick it had received, says when it was made.
+   */
+  isStaleInput(input: PlayerInput, ackTick = -1): boolean {
     const view = viewTickOfInput(input);
-    return view >= 0 && this.world.tick - view > STALE_INPUT_TICKS;
+    const madeAt = view >= 0 ? view : ackTick;
+    return madeAt >= 0 && this.world.tick - madeAt > STALE_INPUT_TICKS;
   }
 
   /**
@@ -693,6 +697,11 @@ export class RunController {
     s.dropTicks = 0;
     this.restartInputs(playerId, s);
     return true;
+  }
+
+  /** Story 16.3 (review L1): the 3 s are over by the clock while the World waits: the body goes now, as `holdQuietPlayers` does. */
+  endDrop(playerId: string): void {
+    if (this.isDropping(playerId) && this.holdPlayer(playerId, this.world.balance.player.returnMinHoldTicks)) this.onDropHold?.(playerId);
   }
 
   /** Decision 8.1 B16: the seat dropped and its body is still in the World (its 3 s running). */

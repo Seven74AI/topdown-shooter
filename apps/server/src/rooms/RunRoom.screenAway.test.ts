@@ -179,6 +179,31 @@ describe("AC 8: the TV goes away and comes back", () => {
     expect(t.phones[0]!.state.players.get("p0")!.heldUntilTick).toBe(0); // nobody else shows a clock
   });
 
+  it("Story 16.3 (review L1): a phone that drops in a wave while the TV is away shows its clock after its 3 s, and comes back", async () => {
+    const t = await inWave();
+    const w = worldOf(t.room);
+    t.room.holdS = 60;
+    await tvGone(t);
+    await vi.waitFor(() => expect(t.room.state.frozen).toBe(true));
+    const tick = w.tick;
+    autoReconnect(t.phones[1]!, false);
+    cut(t.room, t.phones[1]!);
+    await vi.waitFor(() => expect(t.room.holds.size).toBe(1));
+    const me = () => t.phones[0]!.state.players.get("p1")!;
+    await sleep(2000);
+    expect(me().heldUntilTick).toBe(0); // the body still stands
+    expect(w.players.has("p1")).toBe(true);
+    await vi.waitFor(() => expect(me().heldUntilTick).toBeGreaterThan(0), { timeout: 2500 });
+    expect(w.players.has("p1")).toBe(false); // gone with its clock: never hidden but still hittable
+    expect(w.tick).toBe(tick);
+    const shownS = (me().heldUntilTick - t.phones[0]!.state.tick) / TICK_RATE_HZ;
+    expect(shownS).toBeGreaterThan(54);
+    expect(shownS).toBeLessThan(58);
+    await colyseus.sdk.joinById(t.room.roomId, joinOptions("join", t.players[1]!));
+    await vi.waitFor(() => expect(w.players.has("p1")).toBe(true));
+    await vi.waitFor(() => expect(me().heldUntilTick).toBe(0));
+  });
+
   it("dropping again during the 3-2-1 freezes again", async () => {
     const t = await inBuild();
     const w = worldOf(t.room);

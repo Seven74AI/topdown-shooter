@@ -294,6 +294,20 @@ describe("AC 7: shots use the TV's picture", () => {
     expect(w.tick - view).toBeGreaterThanOrEqual(STALE_INPUT_TICKS);
   });
 
+  it("Story 16.3 (review L7): a controller's input made more than 2 s ago (by its ack) swaps nothing late; a fresh one does", async () => {
+    const t = await tvLobby(colyseus, four().slice(0, 1));
+    await startTv(t);
+    const w = worldOf(t.room);
+    await vi.waitFor(() => expect(w.tick).toBeGreaterThan(STALE_INPUT_TICKS + 20), { timeout: 5000 });
+    const queue = vi.spyOn(t.room.controller!, "queueInput");
+    sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 1, swap: true }, w.tick - STALE_INPUT_TICKS - 5);
+    sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 2, swap: true }, w.tick - 5);
+    await vi.waitFor(() => expect(queue).toHaveBeenCalledTimes(2));
+    expect(queue.mock.results.map((r) => r.value !== null)).toEqual([false, true]);
+    await vi.waitFor(() => expect(t.tvIn.forwarded).toHaveLength(1));
+    expect(t.tvIn.forwarded[0]!.input.seq).toBe(2);
+  });
+
   it("a phone's report counts for nothing, and a TV that floods reports is rate limited, not disconnected", async () => {
     const t = await tvLobby(colyseus, four().slice(0, 1));
     await startTv(t);
