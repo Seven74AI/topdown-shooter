@@ -132,6 +132,7 @@ After both: 30 of 30 at 5 % loss.
 
 ### Notes for the merge
 
+- **Outside this story:** `render/city/zombieAnimArt.raster.test.ts` (9.4): its one test over all 787 pictures ran over the 30 s limit on CI (34.2 s at a056035, 26.8 s on the green run before). Split per zombie type, the checks unchanged.
 - **Near 16.3:** `input/**` and `lobbyStore.ts` untouched. `NetSimHost.ts` (merged with 16.3's `InputStepper`: the phone path is 16.3's, `predictStep` passes `this.own` and `this.predictor` along; forwarded inputs, `localAttack` takes who fires), `TvScreen.tsx` (one button), `HudScene.ts` (positions through `toScreen`/`placeOut`, the TV's labels through `placeLabels`), `hudModel.ts` (`split`, `downedSlot`).
 - **Near 15.8 part B:** no zombie, wave or art file. `GameScene.ts`: imports, `updateSplit`, `shake`, the camera lines in `update`, the flame cone's aim and its icon cone, the owner passed to `GrenadeView`, the HUD data (`split`, `downedSlot`). `BossHud.ts`: positions through `at`.
 - `flameCues.ts`, `grenadeFx.ts`, `prediction.ts`: small additions; the phone's calls are unchanged.
