@@ -6,7 +6,7 @@ import { createExplosionSpec, explode } from "../combat/explosion";
 import { setLoadout } from "../combat/loadout";
 import type { WeaponId } from "../combat/weapons";
 import { ticksFor } from "../core/time";
-import { createWorld, step } from "../core/world";
+import { createWorld, setInput, step } from "../core/world";
 import type { MapBox } from "../map/districtMap";
 import { NEUTRAL_INPUT } from "../net/input";
 import { addPlayer } from "../player/player";
@@ -328,12 +328,34 @@ describe("Story 15.4: bots", () => {
   });
   it("out of its weapon's range but within 12 m it turns to it and walks up to it; farther it doesn't care", () => {
     const [near] = view("shotgun", 11, 4);
-    expect(near).toEqual({ aim: [1, 0], fire: false, move: [1, 0] });
+    expect(near).toMatchObject({ aim: [1, 0], fire: false });
+    expect(near!.move[0]).toBeGreaterThan(0.9); // along the street's cells, so not to the degree
     expect(view("shotgun", 12.5, 4)[0]!.aim).toEqual([0, 1]);
   });
 });
 
 describe("Story 15.4: bots and the last ones", () => {
+  it("one behind the team's own turret (bullets pass, a body doesn't) is walked round to and shot: the wave ends", () => {
+    // seen in a run of four bots: straight on, they stood against it for ever and watched the Stalker
+    const r = stalkerAt(24.67, 21.28, [[14.2, 21.36, 0]]);
+    buildAt(r.w, "auto_turret", 15.5, 21);
+    setLoadout(balance, r.players[0]!.loadout, ["smg", null]);
+    r.w.waves.rushing = true;
+    const v = createBotView();
+    const i = { ...NEUTRAL_INPUT };
+    run(r.w, 1);
+    expect(frozen(r.w, r.id)).toBe(true);
+    let t = 0;
+    for (; t < ticksFor(20) && isZombieAlive(r.w.zombies, r.id); t++) {
+      botViewFromWorld(r.w, "p0", v);
+      botInput(v, botConfigOf(balance), t + 1, i);
+      setInput(r.w, "p0", { ...i });
+      step(r.w, TICK_DT_S);
+    }
+    expect(isZombieAlive(r.w.zombies, r.id)).toBe(false);
+    expect(t).toBeGreaterThan(5); // it was out of range at first
+  });
+
   it("a frozen one of the last ones, far off, is hunted like any that rushes; before the rush nobody leaves for it", () => {
     const move = (rushing: boolean): number => {
       const r = stalkerAt(40, 16, [[20, 16, 90]], { systems: { zombies: () => {} } });

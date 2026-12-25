@@ -341,9 +341,10 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
     return;
   }
 
-  // 2g. Story 15.4: a Stalker only my eyes hold, out of my range: toward it, watching it.
+  // 2g. Story 15.4: a Stalker only my eyes hold, out of my range: toward it round the walls (a car's corner lets the look by, not me), watching it.
   if (view.stareZombie) {
-    moveToward(out, view.stareZombie.x - me.x, view.stareZombie.y - me.y);
+    if (view.huntStepX !== 0 || view.huntStepY !== 0) moveToward(out, view.huntStepX, view.huntStepY);
+    else moveToward(out, view.stareZombie.x - me.x, view.stareZombie.y - me.y);
     return;
   }
 
@@ -925,6 +926,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     if (out.zombie.withShields && (out.zombie.distM > self.rangeM || (out.zombie.flankSide !== 0 && out.zombie.distM > world.balance.bots.flankWithinM))) huntStep(world, p.x, p.y, bx, by, out);
     out.nearestZombie = out.zombie;
   }
+  if (out.stareZombie) huntStep(world, p.x, p.y, out.stare.x, out.stare.y, out); // Story 15.4: before every other hunt (rule 2g)
   objectiveErrand(world, p, Math.sqrt(bestD2), out); // Story 14.5
   // Story 5.12: the densest cluster within throw range (waves only; at most CLUSTER_CANDIDATES tried).
   if (self.throwRangeM > 0 && world.run.phase === "wave" && cs && p.consumableCooldownTicks === 0) {
