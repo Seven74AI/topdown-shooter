@@ -1,6 +1,6 @@
-# The Stalker's new legs (proposal, 432 to 436)
+# The Stalker's new legs (proposal, 432 to 436; built: 440 to 448)
 
-The designer on 421 (2026-12-25): "plz redo from scratch the legs looks really off". Nothing of this is in the game.
+The designer on 421 (2026-12-25): "plz redo from scratch the legs looks really off"; on this proposal: "Epic 15, the Stalker's legs: 35D". D is in the game (see the end); the text up to there is the proposal's. Its scripts compare with the game as it was then: run `legs.mjs` and `stalker-strip.mjs` at commit `ccf4646a`.
 
 **Goal:** it is sprinting at you and reaching for you, readable at 568.
 
@@ -48,3 +48,24 @@ A thigh (0.42 m), a shin (0.40 m) and a foot in space, seen from straight above;
 - The build has to line the run's step up with the blow. Here it always fits, because the page chooses it.
 - The still, near and death pictures keep the longer back: the change from standing to running and the fall have to be looked at.
 - The shade: baked into its pictures, or left out like every other zombie's. To be decided.
+
+## Built (35 D)
+
+Game files: `render/city/stalkerGait.ts` (the steps), `render/city/stalkerArt.ts` (the drawing), `newZombieFrames.ts` (which pictures, their crops), `newZombiePlan.ts` (`reachAt`, `blowStep`), `ZombieView.ts` (the legs under the blow).
+
+- **Run:** ten pictures, now at full density, trimmed. They don't fade into each other (each foot is 19 cm further on in the next one: a fade shows four legs).
+- **Blow:** two pictures on each other. Under: only the legs, 20 pictures of one loop. Over: the rest of it, 14 up to the hit and 3 as the hands let go. No fades. So whatever step it is in goes on into the blow.
+- **A foot lands as the hands close,** within 25 ms. The legs follow the ground and go a little faster or slower, spread over the 0.6 s. That costs some slide in the blow: on average 0.23 m of leg travel, at most 0.46 m, spread over the 2.7 to 3 m it runs. In the run a foot that is down stays put, but a picture stands for 38 ms, so on the screen it goes along up to 10 cm either way before the next picture puts it back (the same on the strips).
+- **Whoever stands still stops it** (the rules': it can't walk through them): then the legs end the step they are in, at most half a loop, without the body moving.
+- **One body:** near, falling and dead have the same short back, gown and head place. The standing picture already had them (its gown is 0.26 m, the running one's 0.29): only its feet are new.
+- **No shade on the ground,** as every other zombie.
+- **Eyes in a blackout** 21 cm ahead of its middle (were 28), where the head is now.
+
+| | before | after |
+| --- | --- | --- |
+| Pictures, both looks | 44 | 108 |
+| All sheets of a run with him, on the GPU | 34.67 MB | 36.21 MB |
+| Kept copies | 15.03 MB | 16.32 MB |
+| All pictures drawn (this container, no phone) | 18.0 s, 14.3 s | 18.0 to 21.4 s |
+
+Stills: 440, 441 the blow beside the strip; 442 the run beside the strip; 443, 444 standing, near, falling and dead, before and after; 445 wall, blackout, app switch; 446 fx=low; 447 the card; 448 online. Scripts: `game/shoot-legs.mjs`, `game/legs-sheets.py`; online: `docs/art/15-4-stalker/game/shoot-online.mjs`.

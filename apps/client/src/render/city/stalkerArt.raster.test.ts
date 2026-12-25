@@ -87,7 +87,7 @@ describe("35 D: the Stalker's drawings", () => {
       }
       expect(seen.length).toBe(54);
     });
-    it(`look ${"AB"[look]} watched from close by has the running one's short gown, not the old long one`, () => {
+    it(`look ${"AB"[look]} watched from close by and lying dead has the running one's short gown, not the old long one`, () => {
       const at = (d: Uint8ClampedArray, ahead: number, side: number): number => {
         const n = Math.sqrt(d.length / 4), px = (m: number): number => Math.round(n / 2 + (m / R_M) * PX);
         return d[(px(side) * n + px(ahead)) * 4 + 3] as number;
@@ -99,6 +99,9 @@ describe("35 D: the Stalker's drawings", () => {
       expect(at(old, -0.26, -0.13)).toBe(255); // the control
       expect(at(now, -0.26, -0.13)).toBe(0);
       expect(at(run, -0.26, -0.13)).toBe(0);
+      const lies = (d: Uint8ClampedArray): number => Array.from({ length: 81 }, (_, i) => at(d, -0.3, (i - 40) / 100)).filter((a) => a > 200).length; // how wide it is there (cm)
+      expect(lies(raster(2.7, (g) => metres(g as never, PX / R_M, () => page.draw(g as never, look, "death", 1))))).toBeGreaterThan(40);
+      expect(lies(raster(2.7, (g) => drawStalker(g, PX, look, "death", 1)))).toBeLessThan(32); // (two bare legs)
     });
   }
   it("the speed and the windup its steps are drawn for are the rules'; a foot that is down stays where it is on the ground; the right one lands at 0, the left at a half", () => {

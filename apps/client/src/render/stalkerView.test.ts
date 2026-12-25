@@ -14,7 +14,7 @@ import { CHAR_EXTENT_R } from "./city/spriteArt";
 import { NEW_ZOMBIE_DRAW_R_M, NEW_ZOMBIE_EXTENT_R } from "./city/newZombieFrames";
 import { DYING_DEPTH } from "./ZombieDeathView";
 import { EyesView } from "./darkness/EyesView";
-import { PLAN, newPoseSample, strikeEndAt } from "./newZombiePlan";
+import { PLAN, blowStep, newPoseSample, strikeEndAt } from "./newZombiePlan";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
 
 const balance = loadBalance();
@@ -213,6 +213,24 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
       const next = Number(/_w(\d)$/.exec(bodyPic(g))?.[1]) / 10;
       const gone = (25 * 1.7) / 60 / (5 / 2.6);
       expect(Math.abs(((next - was - gone + 10.5) % 1) - 0.5), "after it").toBeLessThan(0.11);
+    }
+  });
+
+  it("35 D: let go in the middle of the blow (whoever stopped it runs), its legs run with it again: they don't crawl on to the landing they were at", () => {
+    for (let from = 0; from < 1; from += 0.05) {
+      const b = { pace: 0, toGo: -1 };
+      let [at, legs, ground] = [from, 0, 0];
+      for (let i = 1; i <= 36; i++) {
+        const moved = i < 12 ? 0 : (4.5 / 60) * (2.6 / 5);
+        const next = blowStep(at, moved, 1 / 60, 0.6 - i / 60, b);
+        if (i >= 18) {
+          legs += (next - at + 1) % 1;
+          ground += moved;
+        }
+        at = next;
+      }
+      expect(Math.min(at % 0.5, 0.5 - (at % 0.5)), `from ${from}`).toBeLessThan(0.07);
+      expect(legs, `from ${from}`).toBeGreaterThan(ground * 0.5);
     }
   });
 

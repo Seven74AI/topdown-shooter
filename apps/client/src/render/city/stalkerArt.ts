@@ -72,14 +72,15 @@ const HIT: Sk = {
   ...NEAR, sy: 0.15, hip: -0.12, hem: -0.34, hy: 0.32, hr: 0.1, fl: 0.24, fs: 0.95, bl: 0.24, bs: 0.95, eye: 0,
   arm: [{ el: [-0.25, 0.34], wr: [-0.08, 0.53], a: Math.PI / 2 - 0.3, curl: 0.75, spread: 0.45 }, { el: [0.25, 0.34], wr: [0.09, 0.55], a: Math.PI / 2 + 0.3, curl: 0.75, spread: 0.45 }],
 };
+/** It lies: the gown is hardly longer than on the running one (0.37 m), its legs come out from under it. */
 const DEAD: Sk = {
-  sy: 0.17, hip: -0.16, hem: -0.42, hw: 0.29, sw: 1.04, bend: -0.05, tw: -0.12, hx: -0.02, hy: 0.35, hr: 0.9,
+  sy: 0.17, hip: -0.035, hem: -0.196, hw: 0.29, sw: 1.04, bend: -0.05, tw: -0.12, hx: -0.02, hy: 0.35, hr: 0.9,
   fl: 0.3, fs: 1.5, bl: 0.26, bs: 1.25, fx: 0.05, ph: 0.6, eye: 0,
   arm: [{ el: [-0.37, 0.24], wr: [-0.42, 0.44], a: Math.PI / 2 + 0.3, curl: 0.3, spread: 0.5 }, { el: [0.34, 0.05], wr: [0.4, -0.13], a: -Math.PI / 2 + 0.3, curl: 0.55, spread: 0.3 }],
-  leg: [{ kn: [-0.12, -0.42], ft: [-0.07, -0.6], a: -Math.PI / 2 - 0.3, sole: true }, { kn: [0.2, -0.36], ft: [0.13, -0.58], a: -Math.PI / 2 + 0.5, sole: true }],
+  leg: [{ kn: [-0.12, -0.26], ft: [-0.07, -0.44], a: -Math.PI / 2 - 0.3, sole: true }, { kn: [0.2, -0.2], ft: [0.13, -0.42], a: -Math.PI / 2 + 0.5, sole: true }],
 };
 const KNEES: Sk = {
-  ...STILL, sy: 0.08, hip: -0.12, hem: -0.3, hw: 0.25, hy: 0.2, hr: 0.25, fl: 0.24, fs: 0.8, bl: 0.24, bs: 0.8, eye: 0,
+  ...STILL, sy: 0.08, hip: -0.12, hem: -0.205, hw: 0.25, hy: 0.2, hr: 0.25, fl: 0.24, fs: 0.8, bl: 0.24, bs: 0.8, eye: 0,
   arm: [{ el: [-0.3, 0.08], wr: [-0.33, 0.24], a: Math.PI / 2, curl: 0.4, spread: 0.4 }, { el: [0.3, 0.0], wr: [0.36, 0.08], a: 0.9, curl: 0.4, spread: 0.4 }],
   leg: [{ kn: [-0.11, -0.12], ft: [-0.12, -0.36], a: -Math.PI / 2, sole: true }, { kn: [0.12, -0.12], ft: [0.13, -0.38], a: -Math.PI / 2, sole: true }],
 };

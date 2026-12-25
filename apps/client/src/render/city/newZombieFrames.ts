@@ -139,7 +139,7 @@ export const STALKER_PICS: readonly StalkerPic[] = [
   ...Array.from({ length: STALKER_BLOWS }, (_, i) => st(`blow${i + 1}`, "blow", (i + 1) / STALKER_BLOWS, 2.4, LIVE, BLOW_CROP)),
   ...Array.from({ length: STALKER_AFTERS }, (_, i) => st(`after${i + 1}`, "blow", 1 + stalkerAfterS(i + 1) / BLOW_S, 2.4, LIVE, BLOW_CROP)),
   ...Array.from({ length: STALKER_LEGS }, (_, i) => st(`legs${i}`, "legs", i / STALKER_LEGS, 2.4, LIVE, LEGS_CROP)),
-  ...[1.65, 1.85, 2, 2.25, 2.45].map((ext, i) => st(`death${i + 1}`, "death", (i + 1) / 5, ext, DEAD)),
+  ...[1.65, 1.8, 2, 2.15, 2.4].map((ext, i) => st(`death${i + 1}`, "death", (i + 1) / 5, ext, DEAD)),
 ];
 
 /** A Firefighter picture: the pose and its number in it. */
