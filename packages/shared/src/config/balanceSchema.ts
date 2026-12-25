@@ -933,6 +933,8 @@ export const botsSchema = z
     flankWithinM: z.number().min(0).max(20).default(6),
     /** Story 15.5: with a flame weapon in hand, a bot minds a Firefighter this near (m; 0 = never). */
     coldM: z.number().min(0).max(20).default(6),
+    /** … and takes it back in hand once none is within `coldM` plus this (m: so that it doesn't swap to and fro at the edge). */
+    coldBackM: z.number().min(0).max(20).default(2),
     /** … at this distance (centre to centre) … */
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */

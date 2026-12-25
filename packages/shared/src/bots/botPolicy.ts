@@ -160,6 +160,8 @@ export interface BotView {
   coldSwap: boolean;
   coldAwayX: number;
   coldAwayY: number;
+  /** I put my flame weapon away for a Firefighter: I take it back once none is within `coldM` + `coldBackM`. */
+  coldStowed: boolean;
 }
 
 export interface BotConfig {
@@ -217,6 +219,7 @@ export function createBotView(): BotView {
     coldSwap: false,
     coldAwayX: 0,
     coldAwayY: 0,
+    coldStowed: false,
   };
 }
 
@@ -798,14 +801,18 @@ function shieldInWay(world: World, p: Readonly<PlayerState>, x: number, y: numbe
   return false;
 }
 
-/** Story 15.5: fire can't hurt a Firefighter: within `bots.json › coldM` of one a bot takes its other weapon, or keeps away when that is fire too. */
+/** Story 15.5: fire can't hurt a Firefighter: within `bots.json › coldM` of one a bot takes its other weapon (and its flame weapon back once they are all gone), or keeps away when that is fire too. */
 function coldNear(world: World, p: Readonly<PlayerState>, out: BotView): void {
   out.coldSwap = false;
   out.coldAwayX = 0;
   out.coldAwayY = 0;
   const z = world.zombies;
-  if (z.coldCount === 0 || p.loadout.swapTicks > 0 || !isFlame(world, activeSlot(p.loadout).weapon)) return;
-  let best = world.balance.bots.coldM ** 2;
+  const other = p.loadout.slots[p.loadout.active === 0 ? 1 : 0];
+  const inHand = isFlame(world, activeSlot(p.loadout).weapon);
+  if (inHand || !other || !isFlame(world, other.weapon)) out.coldStowed &&= inHand && p.loadout.swapTicks > 0; // in hand again, or sold
+  if (p.loadout.swapTicks > 0 || (!inHand && !out.coldStowed)) return;
+  const { coldM, coldBackM } = world.balance.bots;
+  let best = (coldM + (inHand ? 0 : coldBackM)) ** 2;
   let near = -1;
   for (let k = 0; k < z.coldCount; k++) {
     const id = z.coldIds[k] as number;
@@ -815,10 +822,10 @@ function coldNear(world: World, p: Readonly<PlayerState>, out: BotView): void {
       near = id;
     }
   }
-  if (near < 0) return;
-  const other = p.loadout.slots[p.loadout.active === 0 ? 1 : 0];
+  if (!inHand) out.coldSwap = near < 0;
+  if (near < 0 || !inHand) return;
   if (other && !isFlame(world, other.weapon)) {
-    out.coldSwap = true;
+    out.coldSwap = out.coldStowed = true;
     return;
   }
   out.coldAwayX = p.x - (z.x[near] as number);
