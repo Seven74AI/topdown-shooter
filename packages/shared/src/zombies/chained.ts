@@ -575,6 +575,12 @@ export function lineTight(world: Readonly<World>, ax: number, ay: number, bx: nu
 let sweepWorld: World | null = null;
 const sweepOne = (p: PlayerState): void => sweepPlayer(sweepWorld as World, p);
 
+/** The player is put somewhere else (not walking there): the line looks at them afresh, not at the way between. */
+export function forgetWay(world: World, playerId: string): void {
+  const s = world.chained.seen.get(playerId);
+  if (s) s.tick = -2;
+}
+
 /** After `settlePair`: whom the line has swept since the last look, as they saw it. */
 export function sweepPlayers(world: World): void {
   if (world.chained.serial === 0) return; // (every way out of a wave ends the pair: `clearPair`)
@@ -617,10 +623,12 @@ function sweepPlayer(world: World, p: PlayerState): void {
       s.y = p.prevY;
     }
   } else if (p.weaponsPaused && known) {
-    // Nothing new from the phone: only time runs, and they stand where they are.
+    // Nothing new from the phone: only time runs, over the way walked since the last look.
     to = Math.max(from, oldest);
-    x0 = x1 = p.x;
-    y0 = y1 = p.y;
+    x0 = s.x;
+    y0 = s.y;
+    x1 = p.x;
+    y1 = p.y;
     if (to > from) {
       s.x = p.x;
       s.y = p.y;
@@ -628,8 +636,12 @@ function sweepPlayer(world: World, p: PlayerState): void {
   } else {
     // Solo and bots: this very tick. Just back, or just joined: from here on.
     to = view >= 0 ? Math.min(world.tick, Math.max(oldest, view)) : now;
-    x0 = s.x = p.prevX;
-    y0 = s.y = p.prevY;
+    if (!known) {
+      s.x = p.prevX;
+      s.y = p.prevY;
+    }
+    x0 = s.x; // (a phone that stops saying what it draws has all of its way looked at)
+    y0 = s.y;
     x1 = p.x;
     y1 = p.y;
     if (view < 0) {
