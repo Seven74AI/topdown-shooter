@@ -4,7 +4,7 @@ baseline_commit: 70977696648cfb0723ff3f0ccdafb8a029d62a74
 
 # Story 15.8: The Chained
 
-Status: in-progress
+Status: review
 
 **Gate: 15.7 Grabber is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). Two pull requests: **A** the rope pair, **B** the owner and the dog.
 
@@ -98,7 +98,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 ### Measured
 
-Before the merge with 15.7's last fixes and PR #94, unless a row says otherwise.
+The bot runs, the god-mode runs and the comparison with master are from the merged tree (4f04c470 in it). The 200 cities, the slow line and the traffic were measured before that merge; their tests pass on the merged tree. Memory and frame time are from before it too.
 
 **Never stuck.** 200 random cities with forts, each with one of the two in a trap, one shut in, and neither: every pair arrives. One exception, city 131 with one shut in: there an untied zombie doesn't arrive either. Whole runs with god mode, seeds 1 to 40: 1 and 2 bots 40 of 40, 4 bots 39 of 40. The one (seed 10, wave 7) is ten ordinary zombies wedged at a kerb with no Chained alive; it happens on master too (`deferred-work.md`).
 
@@ -139,8 +139,29 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 
 - No real phone, no real slow network (the browser room ran on one machine).
 - How the sounds feel in play.
-- How hard the pair is for people.
+- How hard the pair is for people. With 2 bots the mean falls by almost one wave (7.47 → 6.53): several runs end at wave 4 or 5 instead of 9.
+
+### Choices made while building (to be logged by the main session)
+
+1. Who the line hits is decided by what that player saw, at most 0.75 s back.
+2. A pair whose middle moves less than 0.5 m in 3 s counts as cut: single file, and they change roles when stuck.
+3. They don't spread when tied right beside a player.
+4. God-mode players aren't knocked.
+5. An odd share of the Chained in a wave loses one to the Walkers.
+6. One taken off the map without a kill: the other walks on, not berserk.
+7. The rope's "tight" sound is heard at most once in 1.5 s of slack.
+8. The card says "Two on one line. Kill both together."
+
+### Checks
+
+`gate:fast` green on the merged tree: 7,446 passed, 62 skipped, build and cheat scan. The whole slow suite: 1,121 of 1,121. 44 guards were taken out one at a time (rules, wave, bots, turret, mirror, `NetSimHost`, event reach, view); each now fails a test, and guards that nothing could reach were removed.
+
+### File list
+
+**New:** `apps/client/src/audio/clips/z_chained_berserk.mp3`, `apps/client/src/audio/clips/z_chained_hit.mp3`, `apps/client/src/audio/clips/z_chained_tight.mp3`, `apps/client/src/render/ChainedView.ts`, `apps/client/src/render/chainedAnchors.ts`, `apps/client/src/render/chainedLine.test.ts`, `apps/client/src/render/chainedLine.ts`, `apps/client/src/render/chainedView.test.ts`, `apps/client/src/render/city/chainedArt.raster.test.ts`, `apps/client/src/render/city/chainedArt.ts`, `apps/client/src/render/city/chainedKit.ts`, `apps/server/src/rooms/RunRoom.chained.test.ts`, `apps/server/src/run/chainedBandwidth.test.ts`, `docs/art/15-8-the-chained/README.md`, `docs/art/15-8-the-chained/early-tight-loose-568.png`, `docs/art/15-8-the-chained/game/measure-fps.mjs`, `docs/art/15-8-the-chained/game/shoot-online.mjs`, `docs/art/15-8-the-chained/game/shoot-solo.mjs`, `packages/shared/src/waves/chainedWave.test.ts`, `packages/shared/src/zombies/chained.fuzz.test.ts`, `packages/shared/src/zombies/chained.test.ts`, `packages/shared/src/zombies/chained.ts`, `packages/shared/src/zombies/chainedMeets.test.ts`, `packages/shared/src/zombies/chainedRunSim.test.ts`, `packages/shared/src/zombies/chainedStuck.testkit.ts`, `packages/shared/src/zombies/chainedWalk.test.ts`, `packages/shared/src/zombies/pairLine.test.ts`, `packages/shared/src/zombies/pairLine.ts`, `tools/netsim/chained.test.ts`, `tools/netsim/chainedSim.ts`, `tools/sims/chained.ts`, `docs/art/15-8-the-chained/readability/` (63 stills)
+
+**Changed:** `_bmad-output/implementation-artifacts/15-8-the-chained.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `apps/client/src/audio/animationSoundHooks.test.ts`, `apps/client/src/audio/animationSoundHooks.ts`, `apps/client/src/audio/clips/clips.json`, `apps/client/src/audio/placeholderSfx.ts`, `apps/client/src/audio/recordedSfx.test.ts`, `apps/client/src/audio/recordedSfx.ts`, `apps/client/src/feedback/catalog.ts`, `apps/client/src/net/fakeRoom.ts`, `apps/client/src/net/mirrorEvent.ts`, `apps/client/src/render/ZombieView.ts`, `apps/client/src/render/charAnim.ts`, `apps/client/src/render/city/charSheetSize.test.ts`, `apps/client/src/render/city/charactersAtlas.ts`, `apps/client/src/render/city/charactersBake.raster.test.ts`, `apps/client/src/render/city/charactersFrames.ts`, `apps/client/src/render/city/newZombieFrames.ts`, `apps/client/src/render/city/spriteArt.ts`, `apps/client/src/render/city/spriteAtlas.ts`, `apps/client/src/render/city/streetProps.json`, `apps/client/src/render/city/zombieAnimArt.raster.test.ts`, `apps/client/src/render/city/zombieAnimArt.ts`, `apps/client/src/render/city/zombieAnimFrames.ts`, `apps/client/src/render/darkness/EyesView.ts`, `apps/client/src/render/darkness/darknessView.test.ts`, `apps/client/src/render/fx/atlas/fire.json`, `apps/client/src/render/fx/atlas/matter.json`, `apps/client/src/render/fx/atlas/molotov.json`, `apps/client/src/render/newZombiePlan.ts`, `apps/client/src/render/newZombiePoses.ts`, `apps/client/src/render/statusModel.ts`, `apps/client/src/render/zombieAnimPlan.ts`, `apps/client/src/render/zombieDeath.test.ts`, `apps/client/src/render/zombieGore.test.ts`, `apps/client/src/scenes/GameScene.ts`, `apps/client/src/scenes/NewZombieCard.ts`, `apps/client/src/scenes/castCue.ts`, `apps/client/src/sim/NetSimHost.mateAge.test.ts`, `apps/client/src/sim/NetSimHost.ts`, `apps/server/src/net/eventInterest.test.ts`, `apps/server/src/net/eventInterest.ts`, `apps/server/src/rooms/RunRoom.adminCheats.test.ts`, `apps/server/src/rooms/schema/RunState.ts`, `apps/server/src/rooms/schema/syncState.ts`, `docs/audio/audio-spec.md`, `docs/native/protocol-log.md`, `packages/shared/src/bots/botPolicy.ts`, `packages/shared/src/buildings/smartTurret.ts`, `packages/shared/src/combat/damage.ts`, `packages/shared/src/config/balance.test.ts`, `packages/shared/src/config/balance.ts`, `packages/shared/src/config/balance/waves.json`, `packages/shared/src/config/balance/zombies.json`, `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/core/simEvents.ts`, `packages/shared/src/core/systems.ts`, `packages/shared/src/core/world.ts`, `packages/shared/src/core/worldSnapshot.ts`, `packages/shared/src/decay/fire.test.ts`, `packages/shared/src/events/carAlarm.ts`, `packages/shared/src/index.ts`, `packages/shared/src/net/messages.ts`, `packages/shared/src/net/netEvents.test.ts`, `packages/shared/src/net/netEvents.ts`, `packages/shared/src/net/stateView.ts`, `packages/shared/src/objectives/objectiveRunSim.test.ts`, `packages/shared/src/player/slow.test.ts`, `packages/shared/src/replay/replay.test.ts`, `packages/shared/src/run/runStateMachine.ts`, `packages/shared/src/save/extractResume.test.ts`, `packages/shared/src/save/migrations.test.ts`, `packages/shared/src/save/runSave.ts`, `packages/shared/src/waves/cast.test.ts`, `packages/shared/src/waves/waveDirector.test.ts`, `packages/shared/src/waves/waveDirector.ts`, `packages/shared/src/zombies/carCorner.test.ts`, `packages/shared/src/zombies/flowField.ts`, `packages/shared/src/zombies/zombieAi.ts`, `packages/shared/src/zombies/zombiePool.ts`, `packages/shared/src/zombies/zombieTypes.ts`, `tools/audio/clips.py`, `tools/checks/epic14SoundWiring.test.ts`
 
 ### Change log
 
-- 2026-12-25: part A built.
+- 2026-12-25: part A built, merged with master (15.7, PR #94), PR #96. Status → review.
