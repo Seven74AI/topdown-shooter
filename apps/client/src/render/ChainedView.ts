@@ -351,7 +351,7 @@ export class ChainedView implements PairLooks {
           if (groanHeard(this.vis(s.x, s.y), s.x, s.y)) playSfxAt("zombie_chained_berserk", s.x, s.y);
         }
       } else if ((l.gone += dt) >= GONE_S) return false; // gone without a death: no line without its bodies
-    } else l.gone = 0;
+    } else if (l.broken < 0) l.gone = 0; // (a torn one counts for itself: `stepBroken`)
     if ((l.a.id >= 0 && !this.place(l.a, world, zv)) || (l.b.id >= 0 && !this.place(l.b, world, zv))) return false;
     if (l.broken >= 0) return this.stepBroken(l, world, zv, dt, la, lb);
     this.stepTied(l, world, dt, live);
@@ -410,9 +410,8 @@ export class ChainedView implements PairLooks {
       return this.stepBroken(l, world, zv, dt, l.left === 0, l.left === 1);
     }
     const stands = l.left === 0 ? la : l.left === 1 ? lb : false;
-    if (left && !stands && left.dead < 0) {
-      if ((l.gone += dt) >= GONE_S) return false;
-    }
+    if (stands) l.gone = 0;
+    else if (left && left.dead < 0 && (l.gone += dt) >= GONE_S) return false; // out of my view
     // the line goes with the last body that falls
     const last = left ? left.dead : Math.min(l.a.dead < 0 ? Infinity : l.a.dead, l.b.dead < 0 ? Infinity : l.b.dead);
     l.alpha = stands || last < 0 || last === Infinity ? 1 : 1 - ramp(last, ZC.fadeFromS, ZC.fadeToS);

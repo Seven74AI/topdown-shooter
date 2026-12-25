@@ -375,4 +375,31 @@ describe("Story 15.8: the line that caught somebody, and the one that tore", () 
       }
       expect(looks.size).toBeGreaterThan(0);
     });
+  for (const saw of [true, false])
+    it(`the berserk one leaves my view${saw ? "" : " (I never saw the pair)"}: its line is gone within a second, and is back with it, without its scream`, () => {
+      const s = stage({ tied: saw });
+      s.frame(3);
+      if (saw) {
+        killZombie(s.w, s.a, "p0", "pistol");
+        s.frame(20, true);
+      } else {
+        s.w.zombies.state[s.b] = ZOMBIE_STATE.BERSERK;
+        s.frame(20);
+      }
+      expect(s.v.drawn.dragged).toBe(1);
+      const n = s.w.zombies.aliveCount;
+      const [slot, at] = [s.w.zombies.alivePos[s.b]!, s.w.zombies.aliveCount];
+      s.w.zombies.aliveCount = 0; // out of the stream
+      s.w.zombies.alivePos[s.b] = -1;
+      s.frame(2);
+      expect(s.v.drawn.lines, "for a moment it stays").toBe(1);
+      s.frame(20);
+      expect([s.v.drawn.lines, s.seen("cord").length, s.seen("shadow").length]).toEqual([0, 0, 0]);
+      s.w.zombies.aliveCount = n;
+      s.w.zombies.alivePos[s.b] = slot;
+      expect(at).toBe(n);
+      sounds.length = 0;
+      s.frame(3);
+      expect([s.v.drawn.dragged, s.heard("zombie_chained_berserk")]).toEqual([1, 0]);
+    });
 });
