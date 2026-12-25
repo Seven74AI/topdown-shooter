@@ -34,6 +34,8 @@ export interface ChainedOptions {
   noView?: boolean;
   /** The measure: every hit throws them as a Brute does instead. */
   brute?: boolean;
+  /** An owner and a dog in place of two people. */
+  dog?: boolean;
 }
 
 export interface ChainedResult {
@@ -92,7 +94,7 @@ export function simulateChained(o: ChainedOptions): ChainedResult {
   ctrl.setRtt(ME, 2 * o.oneWayMs);
   const z = world.zombies;
   const a = spawnZombie(world, "chained", sp.x - 6, sp.y);
-  const b = spawnZombie(world, "chained", sp.x - 6, sp.y + 0.8);
+  const b = spawnZombie(world, o.dog ? "chained_dog" : "chained", sp.x - 6, sp.y + 0.8);
   linkPair(world, a, b);
   const enc = new HordeEncoder();
   const encStats = newHordeStats();
