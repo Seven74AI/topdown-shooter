@@ -1,0 +1,285 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PLACEHOLDER_MAP, TICK_DT_S, ZOMBIE_STATE, addPlayer, createWorld, killZombie, linkPair, loadBalance, spawnZombie, step, tieStatsOf, type SimEvent, type World } from "@topdown/shared";
+
+vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 }, Math: { Vector2: class { constructor(public x: number, public y: number) {} } } }));
+vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
+vi.mock("./city/charactersAtlas", async (orig) => ({ ...(await orig<typeof import("./city/charactersAtlas")>()), ensureCharacterSheets: () => {}, needSheet: () => {} }));
+const sounds: string[] = [];
+vi.mock("../audio/placeholderSfx", () => ({ playSfx: () => {}, playSfxAt: (cue: string) => void sounds.push(cue), playWeaponReload: () => false }));
+vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({ lowFx: false }) }));
+vi.mock("./city/canvasTexture", async (orig) => ({ ...(await orig<typeof import("./city/canvasTexture")>()), addGeneratedTexture: () => {} }));
+vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0 }) });
+
+import { ChainedView, LINE_LOOSE_DEPTH, LINE_TIGHT_DEPTH } from "./ChainedView";
+import { LINE_LINKS } from "./chainedLine";
+import { ZombieView } from "./ZombieView";
+import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
+import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
+import { ABOVE_DARK } from "./darkness/aboveDark";
+import { FakeObject, fakeScene } from "./darkness/fakeScene.testkit";
+
+const balance = loadBalance();
+const PX = 110;
+const TIE = tieStatsOf(createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP }))!;
+beforeEach(() => {
+  sounds.length = 0;
+  clearCharCacheForTests();
+  for (const v of [0, 1, 2, 3, 4, 5]) {
+    setLoopReadyForTests("chained", v);
+    for (const f of ANIM_FRAMES.chained) setCharReadyForTests(animFrame("chained", v, f.key));
+  }
+});
+
+/** What the view uses of a Phaser Rope; `sets`: how often its depth was set (each sorts the display list). */
+class FakeRope extends FakeObject {
+  sets = 0;
+  readonly alphas = new Float32Array((LINE_LINKS + 1) * 2);
+  constructor(key: string, readonly part: string, readonly points: { x: number; y: number }[]) {
+    super();
+    this.setTexture(key, part);
+    Object.defineProperty(this, "texture", { get: () => ({ key: this.key }) });
+  }
+  key = "";
+  override setTexture(t = "", f?: string): this {
+    this.key = t;
+    if (f !== undefined) this.frame = f;
+    return this;
+  }
+  override setDepth(d: number): this {
+    this.sets++;
+    return super.setDepth(d);
+  }
+  updateUVs(): this { return this; }
+  setDirty(): this { return this; }
+}
+
+/** The two `apart` m from each other, a player `d` m off; the rules run or don't, and the views are wired as the scene wires them. */
+function stage(o: { apart?: number; tied?: boolean; slots?: number } = {}) {
+  const fs = fakeScene();
+  const time = { now: 1000 };
+  const ropes: FakeRope[] = [];
+  Object.assign(fs.scene, { time, cameras: { main: { worldView: { x: 0, y: 0, width: 200, height: 200, right: 200, bottom: 200, contains: () => true } } } });
+  (fs.scene as unknown as { add: Record<string, unknown> }).add.rope = (_x: number, _y: number, key: string, part: string, points: { x: number; y: number }[]) => {
+    const r = new FakeRope(key, part, points);
+    ropes.push(r);
+    return r;
+  };
+  const w: World = createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP, systems: { waves: () => {} } });
+  addPlayer(w, "p0", 30, 16);
+  w.run.phase = "wave";
+  w.waves.queued = 9;
+  for (let i = 0; i < (o.slots ?? 0); i++) spawnZombie(w, "walker", 2, 2, true);
+  const zv = new ZombieView(fs.scene as never, balance, w.zombies.capacity, true);
+  const v = new ChainedView(fs.scene as never);
+  zv.pairLooks = v;
+  v.bodyLook = (id) => zv.drawnLook(id);
+  const a = spawnZombie(w, "chained", 20, 14, true);
+  const b = spawnZombie(w, "chained", 20, 14 + (o.apart ?? 3.8), true);
+  w.zombies.hp[a] = w.zombies.hp[b] = 1e6;
+  if (o.tied !== false) linkPair(w, a, b);
+  w.events.subscribe((e: SimEvent) => v.handle(e));
+  const opts = { dark: false, live: true, dt: 0.05 };
+  const frame = (n = 1, rules = false): void => {
+    for (let i = 0; i < n; i++) {
+      if (rules) step(w, TICK_DT_S);
+      time.now += opts.dt * 1000;
+      zv.update(w, 1);
+      v.draw(w, zv, opts.dt, () => 1, opts.live, opts.dark);
+    }
+  };
+  const move = (id: number, x: number, y: number): void => {
+    w.zombies.x[id] = w.zombies.prevX[id] = x;
+    w.zombies.y[id] = w.zombies.prevY[id] = y;
+  };
+  const seen = (part: string): FakeRope[] => ropes.filter((r) => r.visible && r.part === part);
+  return { w, a, b, v, zv, ropes, opts, frame, move, seen, heard: (c: string) => sounds.filter((s) => s === c).length };
+}
+const ends = (r: FakeRope): number[] => [r.points[0]!.x / PX, r.points[0]!.y / PX, r.points[LINE_LINKS]!.x / PX, r.points[LINE_LINKS]!.y / PX];
+const lengthOf = (r: FakeRope): number => r.points.reduce((n, p, i) => (i === 0 ? 0 : n + Math.hypot(p.x - r.points[i - 1]!.x, p.y - r.points[i - 1]!.y)), 0) / PX;
+
+describe("Story 15.8: the line as it is seen", () => {
+  it("tight exactly where the rule says it sweeps: straight, over the crowd; loose on the street, with its spare length", () => {
+    const s = stage();
+    for (const apart of [1, 2.5, TIE.tightM - 0.01, TIE.tightM + 0.01, TIE.lengthM]) {
+      s.move(s.b, 20, 14 + apart);
+      s.frame(8);
+      const tight = apart >= TIE.tightM;
+      const cord = s.seen("cord");
+      expect(cord).toHaveLength(1);
+      expect(s.v.drawn, `${apart} m`).toEqual({ lines: 1, tight: tight ? 1 : 0, dragged: 0 });
+      expect(cord[0]!.depth).toBe(tight ? LINE_TIGHT_DEPTH : LINE_LOOSE_DEPTH);
+      const [x0, y0, x1, y1] = ends(cord[0]!) as [number, number, number, number];
+      const way = Math.hypot(x1 - x0, y1 - y0);
+      if (tight) expect(lengthOf(cord[0]!)).toBeLessThan(way * 1.01);
+      else if (apart < 3) expect(lengthOf(cord[0]!)).toBeGreaterThan(way * 1.1);
+    }
+  });
+  it("its ends are in their hands, not at (0, 0), in the very first frame", () => {
+    const s = stage();
+    s.frame();
+    const [x0, y0, x1, y1] = ends(s.seen("cord")[0]!) as [number, number, number, number];
+    expect(Math.hypot(x0 - 20, y0 - 14)).toBeLessThan(0.7);
+    expect(Math.hypot(x1 - 20, y1 - 17.8)).toBeLessThan(0.7);
+  });
+  it("outside the wave it is never tight, and two untied ones have none", () => {
+    const s = stage();
+    s.w.run.phase = "build";
+    s.frame(3);
+    expect(s.v.drawn.tight).toBe(0);
+    const u = stage({ tied: false });
+    u.frame(3);
+    expect(u.v.drawn.lines).toBe(0);
+  });
+  it("in a blackout the tight one is over the dark, faded at their hands; the loose one stays on the street", () => {
+    const s = stage();
+    s.opts.dark = true;
+    s.frame();
+    const r = s.seen("cord")[0]!;
+    expect(r.depth).toBe(ABOVE_DARK.hazard);
+    expect([r.alphas[0], r.alphas[LINE_LINKS]]).toEqual([0, 1]);
+    s.move(s.b, 20, 16);
+    s.frame(8);
+    expect(r.depth).toBe(LINE_LOOSE_DEPTH);
+    expect(r.alphas[0]).toBe(1);
+  });
+  it("a depth is set only on a change, and nothing is made once it is there", () => {
+    const s = stage();
+    s.frame(2);
+    const [n, sets] = [s.ropes.length, s.ropes.map((r) => r.sets)];
+    s.frame(60);
+    expect(s.ropes.length).toBe(n);
+    expect(s.ropes.map((r) => r.sets)).toEqual(sets);
+  });
+  it("both bodies are the two of one pair, the line is theirs, whatever slots they have", () => {
+    const pairs = new Set<number>();
+    for (let slots = 0; slots < 6; slots++) {
+      const s = stage({ slots });
+      s.frame();
+      const [a, b] = [s.zv.drawnLook(s.a), s.zv.drawnLook(s.b)];
+      expect([a & 1, b & 1, a >> 1]).toEqual([0, 1, b >> 1]);
+      expect(s.seen("cord")[0]!.key).toBe(`chained_line_${a >> 1}`);
+      pairs.add(a >> 1);
+    }
+    expect(pairs.size).toBe(3);
+  });
+  it("a body goes from this screen without a death: its line goes too, and comes back with it", () => {
+    const s = stage();
+    s.frame(3);
+    const { b, genB } = s.w.chained;
+    s.w.chained.genB = 255 - genB;
+    s.w.zombies.generation[b] = 255 - genB;
+    s.w.chained.a = -1;
+    s.frame(5);
+    expect([s.v.drawn.lines, s.seen("cord").length, s.seen("shadow").length]).toEqual([0, 0, 0]);
+    s.w.chained.a = s.a;
+    s.frame(1);
+    expect([s.v.drawn.lines, s.seen("cord").length]).toEqual([1, 1]);
+  });
+});
+
+describe("Story 15.8: the line that caught somebody, and the one that tore", () => {
+  const swept = (s: ReturnType<typeof stage>, ageS?: number): void => s.v.handle({ type: "chained.swept", playerId: "p0", x: 20, y: 15.9, dirX: 1, dirY: 0, ...(ageS === undefined ? {} : { ageS }) } as SimEvent);
+  const bent = (s: ReturnType<typeof stage>): number => {
+    const r = s.seen("cord")[0]!;
+    return Math.min(...r.points.map((p, i) => p.x / PX - (r.points[0]!.x + ((r.points[LINE_LINKS]!.x - r.points[0]!.x) * i) / LINE_LINKS) / PX));
+  };
+  it("a hit bends it back where it caught them, is heard once, and it is straight again after", () => {
+    const s = stage();
+    s.frame(2);
+    expect(bent(s)).toBeGreaterThan(-0.01);
+    swept(s);
+    let most = 0;
+    for (let i = 0; i < 8; i++) {
+      s.frame();
+      most = Math.min(most, bent(s));
+    }
+    expect(most).toBeLessThan(-0.12);
+    s.frame(25);
+    expect(bent(s)).toBeGreaterThan(-0.01);
+    expect(s.heard("zombie_chained_hit")).toBe(1);
+  });
+  it("an old hit (a tab that slept) shows and sounds nothing", () => {
+    const s = stage();
+    s.frame(2);
+    swept(s, 2);
+    s.frame(3);
+    expect([bent(s) > -0.01, s.heard("zombie_chained_hit")]).toEqual([true, 0]);
+  });
+  it("tight is heard once, not again within 1.5 s, and not while nobody listens", () => {
+    const s = stage();
+    const loose = (): void => (s.move(s.b, 20, 16), s.frame(2));
+    const tight = (): void => (s.move(s.b, 20, 17.8), s.frame(2));
+    tight();
+    loose();
+    tight();
+    expect(s.heard("zombie_chained_tight")).toBe(1);
+    loose();
+    s.frame(32);
+    tight();
+    expect(s.heard("zombie_chained_tight")).toBe(2);
+    const q = stage();
+    q.opts.live = false;
+    q.frame(3);
+    expect(q.heard("zombie_chained_tight")).toBe(2);
+  });
+  it("a pause holds everything still", () => {
+    const s = stage();
+    s.frame(2);
+    swept(s);
+    s.frame(3);
+    const at = [...s.seen("cord")[0]!.points.map((p) => p.x)];
+    s.opts.dt = 0;
+    s.frame(20);
+    expect(s.seen("cord")[0]!.points.map((p) => p.x)).toEqual(at);
+  });
+  for (const first of [0, 1] as const)
+    it(`one dies (${"AB"[first]}): the line falls loose, tears off it, drags behind the other, and is heard once`, () => {
+      const s = stage();
+      s.frame(3);
+      const [dead, left] = first === 0 ? [s.a, s.b] : [s.b, s.a];
+      killZombie(s.w, dead, "p0", "pistol");
+      s.frame(1, true);
+      expect(s.w.zombies.state[left]).toBe(ZOMBIE_STATE.BERSERK_WINDUP);
+      expect(s.v.drawn).toEqual({ lines: 1, tight: 0, dragged: 0 });
+      s.frame(12, true);
+      expect(s.v.drawn).toEqual({ lines: 1, tight: 0, dragged: 1 });
+      for (let i = 0; i < 25; i++) {
+        s.frame(1, true);
+        const r = s.seen("cord")[0]!;
+        expect(Math.hypot(r.points[0]!.x / PX - s.zv.drawnXs[left]!, r.points[0]!.y / PX - s.zv.drawnYs[left]!)).toBeLessThan(0.9);
+        expect(lengthOf(r)).toBeLessThan(TIE.lengthM);
+      }
+      expect(s.w.zombies.state[left]).toBe(ZOMBIE_STATE.BERSERK);
+      expect(s.heard("zombie_chained_berserk")).toBe(1);
+      s.w.zombies.hp[left] = 1;
+      killZombie(s.w, left, "p0", "pistol");
+      s.frame(400, true);
+      expect([s.v.drawn.lines, s.seen("cord").length]).toEqual([0, 0]);
+    });
+  it("both die at once: still tied, it lies between them, nobody screams, and it goes with them", () => {
+    const s = stage();
+    s.frame(3);
+    killZombie(s.w, s.a, "p0", "pistol");
+    killZombie(s.w, s.b, "p0", "pistol");
+    s.frame(20, true);
+    expect(s.v.drawn).toEqual({ lines: 1, tight: 0, dragged: 0 });
+    expect(s.heard("zombie_chained_berserk")).toBe(0);
+    s.frame(400, true);
+    expect(s.v.drawn.lines).toBe(0);
+  });
+  for (const second of [false, true])
+    it(`who joins while the ${second ? "second" : "first"} body runs sees it drag the line of its own look, in every frame; it isn't heard again`, () => {
+      const looks = new Set<number>();
+      for (let slots = 0; slots < 12; slots++) {
+        const s = stage({ tied: false, slots });
+        s.w.zombies.state[s.b] = ZOMBIE_STATE.BERSERK;
+        s.frame();
+        if ((s.zv.drawnLook(s.b) & 1) !== (second ? 1 : 0)) continue;
+        looks.add(s.zv.drawnLook(s.b));
+        for (let i = 0; i < 6; i++, s.frame()) expect(s.v.drawn, `frame ${i}`).toEqual({ lines: 1, tight: 0, dragged: 1 });
+        expect(s.seen("cord")[0]!.key).toBe(`chained_line_${s.zv.drawnLook(s.b) >> 1}`);
+        expect(s.heard("zombie_chained_berserk")).toBe(0);
+      }
+      expect(looks.size).toBeGreaterThan(0);
+    });
+});

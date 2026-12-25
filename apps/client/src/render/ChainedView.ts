@@ -341,7 +341,7 @@ export class ChainedView implements PairLooks {
         }
       } else if ((l.gone += dt) >= GONE_S) return false; // gone without a death: no line without its bodies
     } else l.gone = 0;
-    if (!this.place(l.a, world, zv) || (l.b.id >= 0 && !this.place(l.b, world, zv))) return false;
+    if ((l.a.id >= 0 && !this.place(l.a, world, zv)) || (l.b.id >= 0 && !this.place(l.b, world, zv))) return false;
     if (l.broken >= 0) return this.stepBroken(l, world, zv, dt, la, lb);
     this.stepTied(l, world, dt, live);
     return true;

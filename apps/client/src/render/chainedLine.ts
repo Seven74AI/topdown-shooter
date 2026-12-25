@@ -93,12 +93,14 @@ export function hangLine(out: LinePoints, x0: number, y0: number, h0: number, x1
   }
 }
 
-/** Who was swept bends it: `m` metres along (dx, dy) at `u` (0 to 1 of the way), less and less to both ends. */
-export function bendLine(p: LinePoints, u: number, dx: number, dy: number, m: number): void {
+/** Who was swept bends it: `m` metres along (dx, dy) at `at` (0 to 1 of the way), less and less to both ends. */
+export function bendLine(p: LinePoints, at: number, dx: number, dy: number, m: number): void {
+  // (caught right at a hand: beside it, or the line would leave the hand)
+  const u = Math.min(0.9, Math.max(0.1, at));
   for (let i = 0; i <= N; i++) {
     const t = i / N;
     // the hands hold on: nothing at either end
-    const far = t < u ? (u - t) / Math.max(u, 1e-3) : (t - u) / Math.max(1 - u, 1e-3);
+    const far = t < u ? (u - t) / u : (t - u) / (1 - u);
     const w = Math.min(1, Math.max(0, 1.1 - Math.sqrt(far * far + 0.01))) * Math.min(1, (1 - far) * 8);
     p.x[i] = (p.x[i] as number) + dx * m * w;
     p.y[i] = (p.y[i] as number) + dy * m * w;
