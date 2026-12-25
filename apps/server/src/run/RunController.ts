@@ -501,13 +501,17 @@ export class RunController {
     return buyItem(this.world, playerId, item);
   }
 
-  /** Queues one input (already validated). Old or duplicate seqs are ignored; a full ring drops its oldest. */
-  queueInput(playerId: string, input: PlayerInput): void {
+  /**
+   * Queues one input (already validated). Old or duplicate seqs are ignored; a full ring drops its oldest.
+   * Story 16.2: returns the input as it was queued (the ring's own slot: read it at once), or null when nothing of it
+   * counts. `screenView`: in a TV room, the tick the TV drew (−1 none), which replaces the phone's own.
+   */
+  queueInput(playerId: string, input: PlayerInput, screenView?: number): PlayerInput | null {
     const s = this.slots.get(playerId);
-    if (!s || s.held || s.dropTicks > 0) return; // Story 8.1 (F7): nothing a held (or dropping) seat sent is applied
+    if (!s || s.held || s.dropTicks > 0) return null; // Story 8.1 (F7): nothing a held (or dropping) seat sent is applied
     if (input.seq <= s.lastQueuedSeq) {
       s.staleDrops++;
-      return;
+      return null;
     }
     // Story 2.12 re-review M-A: seqs can't be picked (the spread roll is the seq's). An honest client
     // sends every seq in order (reliable WebSocket, +1 per step, no catch-up burst; rate-bucket drops
@@ -517,7 +521,7 @@ export class RunController {
       if (s.jumpStreak < INPUT_SEQ_RESYNC_AFTER) {
         s.jumpDrops++;
         s.jumpStreak++;
-        return;
+        return null;
       }
       s.resyncs++;
       s.spreadWatch.reset(); // the previous sample is no neighbour of this seq
@@ -532,7 +536,7 @@ export class RunController {
       // Story 8.1 (F7): made while the line was down, delivered late: the seq counts, nothing applies.
       s.lastQueuedSeq = input.seq;
       s.offlineDrops++;
-      return;
+      return null;
     }
     s.quietTicks = 0;
     const full = s.count === INPUT_QUEUE_MAX;
@@ -542,6 +546,7 @@ export class RunController {
     }
     const slot = s.ring[(s.head + s.count) % INPUT_QUEUE_MAX] as MutableInput;
     copyInput(slot, input);
+    if (screenView !== undefined) slot.viewTick = screenView;
     // Re-review M-B: edges of rate-dropped inputs land on this one.
     if (s.carrySwap) slot.swap = true;
     if (s.carryConsumable) {
@@ -553,6 +558,7 @@ export class RunController {
     s.carrySwap = s.carryConsumable = false;
     s.count++;
     s.lastQueuedSeq = input.seq;
+    return slot;
   }
 
   /**
@@ -699,6 +705,19 @@ export class RunController {
     const s = this.slots.get(playerId);
     if (s) this.restartInputs(playerId, s);
   }
+
+  /**
+   * Story 16.2 review M3: a TV room's fight goes on after a freeze: what a connected phone sent meanwhile is received
+   * (its numbers go on, and are acknowledged) but never applied, so a swap or a consumable pressed then doesn't fire late.
+   */
+  discardQueued(playerId: string): void {
+    const s = this.slots.get(playerId);
+    if (!s || s.held || s.dropTicks > 0) return;
+    const seq = s.lastQueuedSeq;
+    this.restartInputs(playerId, s);
+    s.lastQueuedSeq = s.ackSeq = seq;
+  }
+
   private restartInputs(playerId: string, s: PlayerSlot): void {
     resetQueue(s);
     const p = this.world.players.get(playerId);

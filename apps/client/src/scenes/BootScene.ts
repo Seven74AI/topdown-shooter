@@ -102,6 +102,7 @@ export class BootScene extends Phaser.Scene {
       }
       uiStore.handle("startSolo", () => this.startSolo());
       uiStore.handle("startOnline", (session) => this.startOnline(session));
+      if (uiStore.get().kind === "tv") return; // Story 16.2: /tv has its own first screen
       uiStore.set(error ? { kind: "start", error } : { kind: "start" });
     });
   }

@@ -490,6 +490,12 @@ export class RunInbox {
 }
 
 /**
+ * Story 16.2: the player id a TV's session has. The room has no such player: `NetSimHost` watches with it (no body, no
+ * input) and reports the tick it draws.
+ */
+export const SCREEN_PLAYER_ID = "tv";
+
+/**
  * An online run seen from this device (Story 2.4): the room, and the player id and slot from
  * `run.joined` (taken from `lobbyStore.joinedInfo()`, which got it long before the start).
  * `leave` ends the run for this device (it goes through the lobby store, which owns the room).
@@ -511,6 +517,11 @@ export class NetSession {
     this.playerId = joined.playerId;
     this.slot = joined.slot;
     this.inbox = inbox ?? new RunInbox(room);
+  }
+
+  /** Story 16.2: this page is the room's TV: it watches every player and plays none. */
+  get screen(): boolean {
+    return this.playerId === SCREEN_PLAYER_ID;
   }
 
   /** Latest RTT the server measured for this client. */

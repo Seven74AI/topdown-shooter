@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lobbyStore } from "../net/lobbyStore";
+import { SCREEN_PLAYER_ID } from "../net/session";
 import { linkStore } from "../net/linkMonitor";
 import { uiStore } from "./uiState";
 import { CONNECTION_TEXT, LEAVE_H, LEAVE_MARGIN, LEAVE_W, connectionView, returnedIds, type ConnectionView } from "./connectionModel";
@@ -27,7 +28,7 @@ export function ConnectionOverlay() {
       const room = lobbyStore.current();
       const state = room?.state;
       const me = lobbyStore.joinedInfo()?.playerId ?? null;
-      const v = connectionView(linkStore.get(), state, me, now);
+      const v = connectionView(linkStore.get(), state, me, now, lobbyStore.joinedInfo()?.controller === true, me === SCREEN_PLAYER_ID);
       setView((old) => (sameView(old, v) ? old : v));
       // "Bo is back": held before, present now.
       const back = returnedIds(held.current, state);

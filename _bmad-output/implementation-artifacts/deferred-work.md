@@ -217,3 +217,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
   - Repro without a run: Downtown, `setDecayStageCheat(world, 3)`, phase `wave`, players at (30.84, 12.46), and in this order bloater (25.5, 24), spitter (25.638, 25.563), walkers (24.844, 25.975) (24.118, 25.483) (23.934, 23.85) (24.917, 24.469) (25.65, 24.758), spitter (24.754, 23.85), crawler (24.116, 24.654), walker (24.899, 25.169). After 6000 ticks nobody has moved, on master and here; also while the players walk 6 m west. Without the stage's sandbags they come loose within 2 s.
   - 119 of 120 god-mode runs with the Chained end; this is the one.
 - **Two tied ones pinched between the player and something solid tremble by 4 to 8 cm** (low, looks only, they still bite; owner: main session). Found by the re-review of 15.8: city 2, a player 4.5 m from the left and bottom edges; city 6, 5.5 m. Older than the corner and edge fixes.
+
+## From Story 16.2 (2026-12-25)
+
+- **A dropped player's "reconnecting m:ss" stands still while a TV room is frozen** (low, looks only; owner: Story 16.3, which builds the phones' screens; review L8). `heldUntilTick` is counted against `state.tick`, which doesn't move in a freeze, while the server's hold runs on the real clock. The seat can therefore end before the shown time does.

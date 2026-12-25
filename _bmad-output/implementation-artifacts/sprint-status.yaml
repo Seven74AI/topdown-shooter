@@ -324,3 +324,17 @@ development_status:
   15-7-grabber: done  # PR #95, 2026-12-25
   15-8-the-chained: in-progress  # part A on branch story-15-8, started from story-15-7
   epic-15-retrospective: optional
+
+  # Epic 16: TV mode (sprint-change-proposal-2026-12-25-tv-mode.md; picks SP B, PH A, BD A, MX A, DV A; WH: before v1, 16.2+ after 15.8)
+  # Build order: 16.1 -> 16.2 -> (16.3 || 16.4) -> 16.5 -> (16.6 || 16.7) -> 16.8 -> 16.9
+  epic-16: in-progress
+  16-1-delay-and-split-screen-spike: done  # go: input forwarding for the delay, 4 diagonal views cost about 2x to draw; docs/art/tv-mode/spike/report.md
+  16-2-the-tvs-seat: review  # builder session, branch story-16-2
+  16-3-phones-as-controllers: backlog
+  16-4-dynamic-diagonal-split: backlog
+  16-5-darkness-and-effects-in-every-view: backlog
+  16-6-tv-display-and-sound: backlog
+  16-7-shop-and-building-with-a-phone: backlog
+  16-8-the-whole-run-on-the-tv: backlog
+  16-9-game-night-on-a-real-tv: backlog
+  epic-16-retrospective: optional

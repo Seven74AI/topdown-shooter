@@ -12,6 +12,11 @@ export type UiScreen =
   /** Online lobby; players come from `net/lobbyStore`. */
   | { kind: "lobby"; code: string }
   /**
+   * Story 16.2: the TV page (`/tv`): its room's code, join link and QR code (`null` while the room opens, or when it
+   * can't); `note` is one plain line (an error, or why there is a new room); `button` the one thing to press, if any.
+   */
+  | { kind: "tv"; room: TvRoomCard | null; note: string; button: "" | "retry" | "refresh" | "here" }
+  /**
    * Story 7.3 (AC 6, decision 7.3 D2): the Progress hub, opened from the start screen or the lobby (never in a run).
    * `back` is the screen Back returns to (the lobby's room stays joined meanwhile; a run that starts replaces this).
    */
@@ -45,7 +50,15 @@ export type UiScreen =
    * "extracted" | "lost", replaces 3.10's `heldOut`), `endless` (the team chose Stay: DW2), and
    * `dawnEndsAtMs` (performance.now() ms; the dawn plays until then, `dawnModel.ts`).
    */
-  | { kind: "results"; wave: number; rows: readonly ResultRow[]; online: boolean; ending: RunEnding; endless: boolean; seed: number; dawnEndsAtMs: number; /** Story 7.2 review N1: this phone's slot (the "YOU" row); absent = none marked. */ mySlot?: number; /** Story 9.7f (F5, Story 11.7 fills it): the Random-city code shown beside the seed ("K7QX"); absent = none. */ cityCode?: string; /** Story 14.2: the level (absent: Normal). */ difficulty?: number };
+  | { kind: "results"; wave: number; rows: readonly ResultRow[]; online: boolean; ending: RunEnding; endless: boolean; seed: number; dawnEndsAtMs: number; /** Story 7.2 review N1: this phone's slot (the "YOU" row); absent = none marked. */ mySlot?: number; /** Story 9.7f (F5, Story 11.7 fills it): the Random-city code shown beside the seed ("K7QX"); absent = none. */ cityCode?: string; /** Story 14.2: the level (absent: Normal). */ difficulty?: number; /** Story 16.2: on the TV (no player, nothing to press: a phone goes back to the lobby). */ tv?: true };
+
+/** Story 16.2: what the TV shows of its room. `qr` is an SVG path in modules (`qrSize` × `qrSize`, quiet zone included). */
+export interface TvRoomCard {
+  readonly code: string;
+  readonly link: string;
+  readonly qr: string;
+  readonly qrSize: number;
+}
 
 /** Story 7.6: which account screen. */
 export type AccountView = "save" | "login" | "forgot" | "code" | "logout";
@@ -182,6 +195,8 @@ export interface UiRequests {
   startSolo: () => void;
   /** Lobby: leave the room and return to the start screen. */
   leaveLobby: () => void;
+  /** Story 16.2: the TV page's one button (try again, or take the seat back from another tab). */
+  openTv: () => void;
 }
 
 type Listener = (screen: UiScreen) => void;

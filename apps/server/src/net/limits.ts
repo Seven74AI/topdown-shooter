@@ -26,6 +26,18 @@ export const MAX_GHOST_MESSAGES_PER_S = 5;
  */
 export const PING_PER_S = 1;
 
+/**
+ * Story 16.2: the TV's report (`BYTES.SCREEN_REPORT`, 20 per second) has its own bucket, as wide as the input's, so a
+ * TV that floods it takes nothing from anything else.
+ */
+export const MAX_SCREEN_REPORTS_PER_S = 25;
+
+/**
+ * Story 16.2: places a TV room has beyond a normal room's: the TV's, and a spare one so that a reloaded TV gets in
+ * while its old connection still counts (as Story 8.1's spare connections do for the phones during a run).
+ */
+export const SCREEN_PLACES = 2;
+
 /** At most one `client_message_rejected` warn per client and reason in this window. */
 export const DROP_LOG_INTERVAL_MS = 10_000;
 

@@ -51,7 +51,7 @@ export interface LinkRoom {
 export interface LinkDeps<R> {
   now(): number;
   schedule(fn: () => void, ms: number): () => void;
-  /** A run phase (build / wave / vote): only then is a silent line a drop. */
+  /** A run phase (build / wave / vote), or any phase on a TV (Story 16.2): only then is a silent line a drop. */
   inRun(): boolean;
   /** A fresh join by guest token (the takeover, AC 6). */
   rejoin(): Promise<RecoveryJoin<R>>;

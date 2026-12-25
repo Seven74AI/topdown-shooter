@@ -164,7 +164,7 @@ export function ResultsScreen() {
         <span class="rw-report__flag" aria-hidden="true" />
         {REPORT_TEXT.open}
       </button>
-      {screen.online ? (
+      {screen.tv ? null : screen.online ? (
         <button
           type="button"
           class="btn rw-btn"

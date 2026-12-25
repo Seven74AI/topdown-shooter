@@ -13,7 +13,8 @@
     "@fontsource/oswald": "5.3.0",
     "@topdown/shared": "*",
     "phaser": "4.2.1",
-    "preact": "11.2.0"
+    "preact": "11.2.0",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "vite": "8.3.8"
