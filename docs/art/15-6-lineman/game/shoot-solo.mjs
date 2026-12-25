@@ -33,10 +33,16 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await p.evaluate(`(async()=>{window.__s=await import("/@fs${ROOT}/packages/shared/src/index.ts");const w=${G}.host.world;w.run.buildTicksLeft=1;const f=()=>{if(w.run.phase==="wave"){w.waves.pending=0;}else setTimeout(f,4)};f()})()`);
   await p.waitForFunction(`${G}.host.world.run.phase==="wave"&&window.__s`);
   /** A clean street: no zombie, then a Lineman of look `v` at (dx, dy) from me. `hold`: he stands there. */
-  const set = (v, dx, dy, hold = false) => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,me=[...w.players.values()][0];window.__me=me;clearInterval(window.__pin);
+  const set = async (v, dx, dy, hold = false) => {
+    // his body lies until the machines are back: let the one before go first
+    const k = await p.evaluate(`(()=>{clearInterval(window.__pin);const w=${G}.host.world,z=w.zombies,n=z.aliveCount;for(const i of [...z.aliveIds.slice(0,n)])window.__s.killZombie(w,i,null,"cheat");const k=window.__k;window.__k=1;return n>0?k:-k})()`);
+    if (k > 0 || v > 0) await p.waitForTimeout(3600);
+    await p.evaluate(`window.__k=${Math.abs(k)}`);
+    return p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,me=[...w.players.values()][0];window.__me=me;clearInterval(window.__pin);
     for(const i of [...z.aliveIds.slice(0,z.aliveCount)]){z.x[i]=z.prevX[i]=-50;S.killZombie(w,i,null,"cheat")}w.waves.paused=true;
     let id=-1;for(let k=0;k<60;k++){id=S.spawnZombie(w,"lineman",me.x+${dx},me.y+${dy},true);if((id*7+z.generation[id])%3===${v})break;z.x[id]=-50;S.killZombie(w,id,null,"cheat");id=-1}
     z.hp[id]=1e6;window.__id=id;const X=z.x[id],Y=z.y[id];if(${hold})window.__pin=setInterval(()=>{z.x[id]=z.prevX[id]=X;z.y[id]=z.prevY[id]=Y},2);return id})()`);
+  };
   /** Machines at offsets from me; the old ones go. */
   const build = (list) => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,m=[...w.players.values()][0];for(const b of [...w.buildings.list])S.removeBuilding(w,b.id);
     window.__b=${JSON.stringify(list)}.map(([type,dx,dy])=>S.addBuildingAt(w,{id:w.buildings.nextId,type,ownerId:m.id,gx:Math.round((m.x+dx)*2),gy:Math.round((m.y+dy)*2),rot:0,hp:300}));return window.__b.map(b=>!!b).join()})()`);
@@ -73,7 +79,7 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await only("strike", async () => {
     await build([]);
     await p.evaluate(`(()=>{window.__k=.3;const w=${G}.host.world;w.debug.godMode=false;setInterval(()=>{for(const m of w.players.values())m.hp=100},20)})()`);
-    for (const v of [0, 1, 2]) { await set(v, 0.62, 0.1); await still("395-strike-" + "abc"[v], `(${G}.zombieView.images[id]?.frame.name??"").includes("strike3")&&v.drawn.hits>0`); }
+    for (const v of [0, 1, 2]) { await p.evaluate(`window.__k=1`); await set(v, 2.2, 0.3); await still("395-strike-" + "abc"[v], `(${G}.zombieView.images[id]?.frame.name??"").includes("strike3")&&v.drawn.hits>0`); }
     await p.evaluate(`${G}.host.world.debug.godMode=true`);
   });
   await only("blackout", async () => {

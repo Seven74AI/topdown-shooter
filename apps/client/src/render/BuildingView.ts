@@ -58,8 +58,8 @@ const CRACKS_PER_STAGE = 2;
 /** Photoreal group 3: the glints in flight at once (shared by every building), and a glint star's size (m). */
 const GLINT_POOL = 24;
 const GLINT_M = 0.16;
-/** Story 15.6: the glass along a floodlight's front edge, in its picture (m; the picked page's `flood`), and the dark over it without power. */
-const LAMP = Object.freeze({ y: 0.0875, w: 0.36, h: 0.075, tint: 0x181a1e, alpha: 0.88 });
+/** Story 15.6: the glass along a floodlight's front edge, in its picture (m; the picked page's `flood`, as deep as the glass of the game's own picture), and the dark over it without power. */
+const LAMP = Object.freeze({ y: 0.105, w: 0.36, h: 0.11, tint: 0x181a1e, alpha: 0.88 });
 /** The glow over the art (additive), and the glints over that. */
 const GLOW_DEPTH_UP = 0.01;
 const GLINT_DEPTH = 3.06;
