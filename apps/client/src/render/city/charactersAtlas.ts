@@ -283,6 +283,9 @@ function paintVeins(sheet: Sheet, frame: string, veins: ImageData): void {
   for (let s = 0; s < VEIN_STEPS; s++) put(sheet, veinFrame(frame, s), veins, s, VEIN_STEPS);
 }
 
+/** A picture of a walk loop: 1 its zombie's name in the atlas, 2 its number. From the types themselves, so a new one can't be forgotten. */
+const LOOP_FRAME = new RegExp(`^(zombie_(?:${LOOP_TYPES.join("|")})_[a-z])_w(\\d)$`);
+
 /** Keeps a finished picture (cache + animation data) and draws it into its sheet. */
 function keep(b: CharBake, d: Done): void {
   const a = charArt(d.frame);
@@ -307,7 +310,7 @@ function keep(b: CharBake, d: Done): void {
   b.stats.keptBytes += keptSize(k);
   if (d.plain) return;
   const fx: CharFx | null = a.primary ? { glow: glow !== null, sheen: sheen !== null, bloater: d.bloater } : null;
-  const m = /^zombie_(walker|runner|crawler|screamer|riot|sleeper|looter)_[a-z]_w(\d)$/.exec(d.frame);
+  const m = LOOP_FRAME.exec(d.frame);
   const publish = (): void => {
     READY.add(d.frame);
     if (fx) FX.set(d.frame, fx);
@@ -877,8 +880,10 @@ export function cancelPoseGroup(key: string): void {
 }
 
 /** Plain picture of an atlas frame: copied from `atlas_characters` at the start (B10: no drawing on the main thread). */
-const LOOP_FIRST = new RegExp(`^(zombie_(?:${LOOP_TYPES.join("|")})_[a-z])_w0$`);
-export const atlasNameOfLoop = (frame: string): string | null => LOOP_FIRST.exec(frame)?.[1] ?? null;
+export const atlasNameOfLoop = (frame: string): string | null => {
+  const m = LOOP_FRAME.exec(frame);
+  return m && m[2] === "0" ? (m[1] as string) : null;
+};
 
 /**
  * Creates every character sheet and the small FX pictures (idempotent), then starts the bake: in a worker when the

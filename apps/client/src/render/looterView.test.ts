@@ -20,7 +20,7 @@ vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({ lowFx: false }) }))
 
 import { LooterView } from "./LooterView";
 import { ZombieView } from "./ZombieView";
-import { LOOT, LooterClock, LooterPayback } from "./looterPlan";
+import { LOOT, LooterBag, LooterClock, LooterPayback } from "./looterPlan";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
@@ -78,13 +78,13 @@ function stage() {
   const lv = new LooterView(fs.scene as never, w, () => screen, () => canvas as never);
   zv.fadeOf = lv.fade;
   const id = spawnZombie(w, "looter", 20, 20, true);
-  let fog = 1;
+  let fog: number | ((x: number, y: number) => number) = 1;
   const frame = (ms = 50, events: SimEvent[] = [], live = true): boolean[] => {
     const told = events.map((e) => lv.handle(e, "p0", zv));
     time.now += Math.min(ms, 100);
     lv.tick(w, ms / 1000);
     zv.update(w, 1);
-    lv.draw(w, zv, 25, 20, () => fog, live);
+    lv.draw(w, zv, 25, 20, (x, y) => (typeof fog === "number" ? fog : fog(x, y)), live);
     return told;
   };
   const walk = (dx: number): void => {
@@ -101,7 +101,7 @@ function stage() {
       w.looter.left = left;
       w.looter.bag = bag;
     },
-    setFog: (v: number) => void (fog = v),
+    setFog: (v: typeof fog) => void (fog = v),
     setScreen: (v: boolean) => void (screen = v),
     picture: () => (zv as unknown as { images: FakeObject[] }).images[id]?.frame ?? "",
   };
@@ -142,6 +142,17 @@ describe("Story 15.3: a theft", () => {
     s.setFog(0);
     s.frame(50, [stole(5)]);
     expect(s.notesAt(AIR)).toEqual([]);
+  });
+  it("its thief is out of my view: no notes fly to nowhere; the amount still comes up where the kill was", () => {
+    const s = stage();
+    s.frame();
+    killZombie(s.w, s.id, null, "pistol");
+    s.frame();
+    s.frame(50, [stole(5)]);
+    expect(s.notesAt(AIR)).toEqual([]);
+    for (let i = 0; i < 9; i++) s.frame(100);
+    expect(s.notesAt(AIR)).toEqual([]);
+    expect(s.says()).toEqual(["−$5"]);
   });
   it("plays the three steal pictures once, then it sneaks on; another theft starts them again", () => {
     const s = stage();
@@ -195,6 +206,55 @@ describe("Story 15.3: it runs", () => {
     // one seen before it ran: the whole time, whatever the rounding says
     c.sneaks(2, 1);
     expect(c.runs(2, 1, 12, 0.05)).toBe(12);
+  });
+  it("it runs on out of my view and comes back: the ring shows what the server says is left, not where it stopped", () => {
+    const c = new LooterClock(4, S.goneS);
+    // seen sneaking, it starts to run where I don't see it
+    c.sneaks(1, 5);
+    expect(c.runs(1, 5, 3, 0.05)).toBe(3);
+    // seen running, back in its last second
+    c.sneaks(2, 5);
+    c.runs(2, 5, 12, 0.05);
+    for (let i = 0; i < 10; i++) c.runs(2, 5, 12, 0.1);
+    c.heard(12);
+    for (let i = 0; i < 100; i++) c.heard(1); // frames without it
+    expect(c.runs(2, 5, 1, 0.05)).toBe(1);
+    // the control: always seen, it is never put back by the rounding
+    c.sneaks(3, 5);
+    let left = S.goneS;
+    for (let i = 0; i < 230; i++) {
+      const next = c.runs(3, 5, Math.ceil(S.goneS - i * 0.05), 0.05);
+      expect(Math.abs(left - next)).toBeLessThan(0.11);
+      left = next;
+      c.heard(Math.ceil(S.goneS - i * 0.05));
+    }
+  });
+  it("the server's bag is empty some frames before it dies or is gone here: it runs on with the full bag and its notes", () => {
+    const s = stage();
+    s.frame();
+    s.run(60);
+    for (let i = 0; i < 20; i++) {
+      s.walk(0.175);
+      s.frame(50);
+    }
+    s.w.looter.left = 0;
+    s.w.looter.bag = 0;
+    const fallen = (): number => (s.lv as unknown as { dropped: number }).dropped;
+    const before = fallen();
+    for (let i = 0; i < 12; i++) {
+      s.walk(0.175);
+      s.frame(50);
+      expect(s.picture()).toMatch(/_flee\d$/);
+    }
+    expect(fallen()).toBeGreaterThan(before);
+    killZombie(s.w, s.id, null, "pistol");
+    s.zv.killed(s.id, "pistol");
+    expect((s.zv as unknown as { death: { emptyBag: boolean } }).death.emptyBag).toBe(false);
+  });
+  it("the next one starts with an empty bag, whatever the last one carried", () => {
+    const b = new LooterBag();
+    expect([b.of(1, 1, 40), b.of(1, 1, 0), b.of(1, 1, 45)]).toEqual([40, 40, 45]);
+    expect([b.of(1, 2, 0), b.of(2, 2, 0)]).toEqual([0, 0]);
   });
   it("seen from its start the bag swells first; its legs follow the way it goes and stand when it stands", () => {
     const s = stage();
@@ -298,6 +358,25 @@ describe("Story 15.3: it runs", () => {
 });
 
 describe("Story 15.3: killed with money", () => {
+  it("in the fog: no $N LOST and no notes there; my own money I am told", () => {
+    const s = stage();
+    s.setFog((x) => (x > 23 ? 1 : 0)); // clear round me, fog where it was
+    s.frame();
+    s.frame(50, [{ type: "looter.escaped", zombieId: s.id, x: 20, y: 20, amount: 60 }]);
+    s.frame(100);
+    expect(s.says()).toEqual([]);
+    s.frame(50, [returned(s.id, 60), paid(60, "returned")]);
+    let near = 0;
+    for (let i = 0; i < 20; i++) {
+      s.frame(100);
+      if (i === 6) expect(s.says()).toEqual(["+$60"]);
+      for (const n of s.notesAt(AIR)) {
+        expect(n.x).toBeGreaterThan(23);
+        near++;
+      }
+    }
+    expect(near).toBeGreaterThan(0); // they come out of it to me
+  });
   it("+$N is my share and my kill's pay, told once: the HUD leaves exactly that out; the notes come to me", () => {
     const s = stage();
     s.frame();

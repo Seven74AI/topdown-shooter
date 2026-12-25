@@ -313,6 +313,24 @@ describe("AC 6: killed, everyone gets back what was theirs", () => {
   });
 });
 
+describe("review L4: a bag with only a leaver's money", () => {
+  it("is lost, not brought back: nobody hears a till for $0; with a dollar of someone else's it is brought back", () => {
+    for (const other of [false, true]) {
+      const r = looterAt(20, 16, [[10, 10], [10, 12]], still);
+      killAt(r.w, "brute", 21, 16, "p0");
+      if (other) killAt(r.w, "walker", 21, 16, "p1");
+      run(r.w, 1);
+      removePlayer(r.w, "p0");
+      const t0 = { ...looterStats };
+      killZombie(r.w, r.id, null, "fire");
+      run(r.w, 1);
+      expect(of(r.ev, "looter.returned").map((e) => e.amount)).toEqual(other ? [2] : []);
+      expect([looterStats.lost - t0.lost, looterStats.returned - t0.returned]).toEqual([25, other ? 2 : 0]);
+      expect([bagTotal(r.w, r.id), r.w.looter.bag]).toEqual([0, 0]);
+    }
+  });
+});
+
 describe("the sum is always exact", () => {
   it("wallets + bags + what got away = what the kills would have paid, through 25 random fights with leaves, holds and returns", () => {
     let thefts = 0;

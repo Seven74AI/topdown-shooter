@@ -30,14 +30,17 @@ export interface WayOut {
   lookTick: number;
   /** The last tick a sneaking Looter used it to get round a wall (`sneakRound`); −1: it is a running one's. */
   sneakTick: number;
+  /** While it sneaks: the nav cell of whoever it goes to, and the version of the walls and buildings, when it last looked for its way. */
+  toCell: number;
+  walls: number;
 }
 
 export function createWayOut(): WayOut {
-  return { cell: -1, cornered: false, lookTick: 0, sneakTick: -1 };
+  return { cell: -1, cornered: false, lookTick: 0, sneakTick: -1, toCell: -1, walls: -1 };
 }
 
 /** Choices made so far (tests; not read by the sim). */
-export const wayOutStats = { choices: 0, cornered: 0 };
+export const wayOutStats = { choices: 0, cornered: 0, sneaks: 0 };
 
 const open = (nav: NavGrid, c: number): boolean => nav.wallAt[c] === 0 && nav.buildingAt[c] === 0;
 
@@ -211,20 +214,28 @@ export function sneakRound(world: World, x: number, y: number, tx: number, ty: n
     if (nav.version !== world.buildings.wallVersion) rasterizeBuildings(nav, world);
     const from = openCellNear(world, x, y);
     if (from < 0) return false;
-    const reached = walkFrom(world, from);
-    let best = from;
-    let bestD2 = Infinity;
-    for (let k = 0; k < reached; k++) {
-      const c = p.farQueue[k] as number;
-      const dx = flowCellCenterX(nav, c) - tx;
-      const dy = flowCellCenterY(nav, c) - ty;
-      if (dx * dx + dy * dy >= bestD2) continue;
-      best = c;
-      bestD2 = dx * dx + dy * dy;
-    }
-    way.cell = best;
+    const toCell = flowCellAt(nav, tx, ty);
+    const walls = world.obstacles.version * 4096 + world.buildings.wallVersion;
     way.lookTick = world.tick + ticksFor(s.lookAgainS);
-    requestFleeField(world, best);
+    // they are where they were, no wall came or went, and its way still leads from here: the search would find the same
+    if (way.cell < 0 || way.toCell !== toCell || way.walls !== walls || (p.flee.front[from] as number) >= FLOW_UNREACHED) {
+      wayOutStats.sneaks++;
+      const reached = walkFrom(world, from);
+      let best = from;
+      let bestD2 = Infinity;
+      for (let k = 0; k < reached; k++) {
+        const c = p.farQueue[k] as number;
+        const dx = flowCellCenterX(nav, c) - tx;
+        const dy = flowCellCenterY(nav, c) - ty;
+        if (dx * dx + dy * dy >= bestD2) continue;
+        best = c;
+        bestD2 = dx * dx + dy * dy;
+      }
+      way.cell = best;
+      way.toCell = toCell;
+      way.walls = walls;
+      requestFleeField(world, best);
+    }
   }
   way.sneakTick = world.tick;
   const to = p.flee.sourceTick < 0 ? -1 : ahead(world, openCellNear(world, x, y), x, y);

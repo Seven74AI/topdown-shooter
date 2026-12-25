@@ -273,6 +273,23 @@ describe("Story 6.3 EyesView (F4, D5)", () => {
     expect(v.drawn).toBe(0);
     expect(fs.objects.some((o) => o.visible)).toBe(false);
   });
+
+  it("Story 15.3: a Looter's sit on its small head, behind the bag; a Walker's stay where they were", () => {
+    const at = (type: "looter" | "walker"): { fwd: number; h: number } => {
+      const { fs, v } = eyes();
+      const w = world(5);
+      const id = spawnZombie(w, type, 25, 16);
+      imgs.clear();
+      imgs.set(id, { x: 25, y: 16, rotation: 0 });
+      v.update(w, zv, 20, 16, B.eyesM);
+      const e = fs.objects.find((o) => o.visible) as FakeObject & { displayHeight: number };
+      return { fwd: e.x - 25, h: e.displayHeight };
+    };
+    const [looter, walker] = [at("looter"), at("walker")];
+    expect(walker.fwd).toBeCloseTo(0.13, 6);
+    expect(looter.fwd).toBeCloseTo(0.08, 6);
+    expect(looter.h / walker.h).toBeCloseTo(0.7, 6);
+  });
 });
 
 describe("Story 6.3 BeamSparkleView (D7)", () => {
