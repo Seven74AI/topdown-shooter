@@ -56,14 +56,17 @@ function oneRun(variant: string, seed: number, players: number): Row {
       if (!p) return;
       built = w.waves.number;
       if (spots.length === 0) {
-        const wallet = p.wallet;
-        p.wallet = 1e5;
         const s = { gx: 0, gy: 0, rot: 0 };
-        for (let a = 0; spots.length < TURRETS && botPlaceCandidate(balance, "auto_turret", p.x, p.y, a, s); a++) {
-          const r = placeBuilding(w, p.id, { type: "auto_turret", ...s });
-          if (r.ok) spots.push({ gx: r.value.gx, gy: r.value.gy });
+        // round every player in turn: one player's own circle has room for four or so
+        for (const q of w.players.values()) {
+          const wallet = q.wallet;
+          q.wallet = 1e5;
+          for (let a = 0; spots.length < TURRETS && botPlaceCandidate(balance, "auto_turret", q.x, q.y, a, s); a++) {
+            const r = placeBuilding(w, q.id, { type: "auto_turret", ...s });
+            if (r.ok) spots.push({ gx: r.value.gx, gy: r.value.gy });
+          }
+          q.wallet = wallet;
         }
-        p.wallet = wallet;
         if (spots.length < TURRETS) throw new Error(`seed ${seed}: only ${spots.length} spots`);
         return;
       }
