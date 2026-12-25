@@ -495,12 +495,19 @@ describe("Story 16.2: EVERYWHERE (the TV's frames)", () => {
     const tv = newHordeStats();
     const one = newHordeStats();
     const ticks = TICK_RATE_HZ * 10;
+    let late = 0;
     for (let i = 0; i < ticks; i++) {
       step(world, TICK_DT_S);
       enc.prepare(world, i * 50);
       enc.send(world, client, tv, EVERYWHERE, 0);
       enc.send(world, phone, one, 24, 16);
+      // Review L1: every zombie is where it is NOW, each tick: the far rule (every 2nd tick) never applies to the TV.
+      for (const r of client.decoded.at(-1)!.recs) {
+        const id = r.netId & 0xff;
+        if (Math.abs(r.x - (world.zombies.x[id] as number)) > 0.011 || Math.abs(r.y - (world.zombies.y[id] as number)) > 0.011) late++;
+      }
     }
+    expect(late).toBe(0);
     expect(slots(client.decoded.at(-1)!.recs)).toEqual([...ids].sort((a, b) => a - b));
     expect(phone.decoded.at(-1)!.recs.length).toBeLessThan(client.decoded.at(-1)!.recs.length);
     const kbPerS = tv.bytesSent / 10 / 1024;

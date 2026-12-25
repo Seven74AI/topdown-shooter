@@ -1,13 +1,17 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, CLOSE_RUN_SAVED, NEUTRAL_INPUT, castVote, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
+import { randomBytes } from "node:crypto";
+import { C2S, CLOSE_RUN_SAVED, NEUTRAL_INPUT, castVote, endRun as endWorldRun, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Database, openPglite } from "../db/client";
+import { accountsRepo, adminsRepo } from "../db/accountsRepo";
+import { hashGuestToken } from "../run/lobby";
 import { savedRunsRepo, type SavedRunsRepo } from "../db/savedRunsRepo";
 import { setRoomSaves } from "../run/roomSaves";
 import { bootTestServer } from "../test/bootTestServer";
-import { SAVE_SECRET, joinOptions, newPlayer, supplies } from "../test/saveKit";
+import { SAVE_SECRET, hex, joinOptions, newPlayer, supplies } from "../test/saveKit";
 import { autoReconnect, cut, keepSending, listenTv, reportTick, sleep, startTv, tvLobby, tvOptions, worldOf, type TvRoom } from "../test/screenKit";
 import { sendInput } from "../test/sendInput";
+import { serverBalance } from "./RunRoom";
 import { PLAYERS_GONE_MESSAGE, SCREEN_GONE_MESSAGE } from "./screenSeat";
 
 /** Story 16.2 (AC 8, 9 and AC 2's saves and rewards): the TV goes away and comes back, or the phones do, with a database. */
@@ -33,13 +37,13 @@ async function rowOf(id: string): Promise<{ status: string; snapshot: RunSave } 
   const r = (await db.execute(`select status, snapshot from saved_runs where id = '${id}'`)) as unknown as { rows: { status: string; snapshot: RunSave }[] };
   return r.rows[0] ?? null;
 }
-const room = async (n = 2): Promise<TvRoom> => {
+const room = async (n = 2, tvToken = hex()): Promise<TvRoom> => {
   const players = [];
   for (const name of ["Ana", "Bo", "Cy", "Di"].slice(0, n)) players.push(await newPlayer(database, name));
-  return tvLobby(colyseus, players);
+  return tvLobby(colyseus, players, tvToken);
 };
-async function inBuild(n = 2): Promise<TvRoom> {
-  const t = await room(n);
+async function inBuild(n = 2, tvToken = hex()): Promise<TvRoom> {
+  const t = await room(n, tvToken);
   await startTv(t);
   worldOf(t.room).debug.bossWaves = [];
   return t;
@@ -61,6 +65,34 @@ const inVote = async (): Promise<TvRoom> => {
   await vi.waitFor(() => expect(t.room.state.phase).toBe("vote"));
   return t;
 };
+/** A consumable every shop sells. */
+const CONSUMABLE = Object.keys(serverBalance.consumables.items)[0]!;
+/** Wave 1 is cleared (each player earns 20 Supplies) and wave 2 runs. */
+async function inWaveTwo(): Promise<TvRoom> {
+  const t = await inWave();
+  const w = worldOf(t.room);
+  skipWave(w);
+  await vi.waitFor(() => expect(t.room.state.phase).toBe("build"));
+  for (const c of t.phones) c.send(C2S.BUILD_SET_READY, { ready: true });
+  await vi.waitFor(() => expect(w.run.phase).toBe("wave"));
+  expect(w.waves.number).toBe(2);
+  return t;
+}
+/** The save write waits until `finish(ok)`. */
+function slowSave() {
+  const gate: { open: ((ok: boolean) => void) | null } = { open: null };
+  const calls: string[] = [];
+  setRoomSaves({
+    ...saves,
+    markSaved: () => Promise.reject(new Error("db down")),
+    saveResumable: async (row, expiresAt) => {
+      calls.push(row.id);
+      if (!(await new Promise<boolean>((r) => (gate.open = r)))) throw new Error("db down");
+      return saves.saveResumable(row, expiresAt);
+    },
+  });
+  return { calls, writing: () => vi.waitFor(() => expect(gate.open).not.toBeNull(), { timeout: 4000 }), finish: (ok: boolean) => gate.open?.(ok) };
+}
 /** The TV is cut and doesn't come back by itself. */
 async function tvGone(t: TvRoom): Promise<void> {
   autoReconnect(t.tv, false);
@@ -92,8 +124,8 @@ describe("AC 8: the TV goes away and comes back", () => {
     expect(t.tvIn.screens).toBe(2);
   });
 
-  it("a reload (a clean leave, then the same device joins) comes back to the same room, in a build phase and in the vote; its old drawn tick is forgotten", async () => {
-    const t = await inBuild();
+  it.each([["a build phase", inBuild], ["the vote", inVote]] as const)("a reload (a clean leave, then the same device joins) comes back to the same room, in %s; its old drawn tick is forgotten", async (_where, start) => {
+    const t = await start();
     const w = worldOf(t.room);
     await vi.waitFor(() => expect(w.tick).toBeGreaterThan(10));
     const noted = vi.spyOn(t.room, "onScreenReport");
@@ -105,8 +137,8 @@ describe("AC 8: the TV goes away and comes back", () => {
     await vi.waitFor(() => expect(back.got.screens).toBe(1));
     await vi.waitFor(() => expect(t.room.state.frozen).toBe(false), { timeout: 5000 });
     sendInput(t.phones[0]!, { ...NEUTRAL_INPUT, seq: 1 });
-    await vi.waitFor(() => expect(back.got.forwarded).toHaveLength(1));
-    expect(back.got.forwarded[0]!.input.viewTick).toBe(-1);
+    await vi.waitFor(() => expect(back.got.forwarded.length).toBeGreaterThan(0));
+    expect(back.got.forwarded.every((f) => f.input.viewTick === -1)).toBe(true);
     expect(t.inbox.every((g) => g.closes.length === 0)).toBe(true);
   });
 
@@ -190,17 +222,27 @@ describe("AC 8: the TV gone for good (the 2 minutes, shortened)", () => {
     expect((await rowOf(id))?.status).toBe("saved");
   });
 
-  it("mid-wave: lost; the phones see Results with their rewards; the TV can still come back, else the room closes", async () => {
-    const t = await inWave();
+  it("mid-wave: lost; the phones see Results with their rewards; the TV comes back to them; gone again too long, the room closes", async () => {
+    const t = await inWaveTwo();
     const id = t.room.bank!.runId;
+    await vi.waitFor(async () => expect((await rowOf(id))?.status).toBe("open"));
     const info = vi.spyOn(t.room.log, "info");
     t.room.holdS = 0.4;
     await tvGone(t);
+    t.room.holdS = 5; // the time on Results
     await vi.waitFor(() => expect(t.room.state.phase).toBe("results"), { timeout: 4000 });
     expect(t.room.state.frozen).toBe(false);
     await vi.waitFor(async () => expect(await rowOf(id)).toBeNull());
     expect(info).toHaveBeenCalledWith(expect.objectContaining({ saved: false }), "run_abandoned");
+    for (const got of t.inbox) await vi.waitFor(() => expect(got.rewards.length).toBeGreaterThan(0));
+    for (const p of t.players) await vi.waitFor(async () => expect(await supplies(database, p.accountId!)).toBe(20));
+    t.room.holdS = 0.4;
+    const back = await tvBack(t);
+    await vi.waitFor(() => expect(back.got.screens).toBe(1));
+    await sleep(700); // past the time it had left
+    expect(t.room.state.phase).toBe("results");
     expect(t.inbox.every((g) => g.closes.length === 0)).toBe(true);
+    await back.tv.leave(true);
     for (const got of t.inbox) await vi.waitFor(() => expect(got.closes).toHaveLength(1), { timeout: 4000 });
     for (const got of t.inbox) expect(got.shutdown).toEqual([SCREEN_GONE_MESSAGE]);
   });
@@ -228,6 +270,7 @@ describe("AC 9: the phones are gone, the TV is still there", () => {
   it("everyone drops mid-wave: frozen for the hold, then lost, and the room closes", async () => {
     const t = await inWave();
     const id = t.room.bank!.runId;
+    await vi.waitFor(async () => expect((await rowOf(id))?.status).toBe("open"));
     t.room.holdS = 0.5;
     for (const c of t.phones) {
       autoReconnect(c, false);
@@ -276,5 +319,176 @@ describe("AC 2: rewards, saves and names with a TV are the players' only", () =>
     const rows = (await db.execute("select * from run_results order by started_at desc limit 1")) as unknown as { rows: Record<string, unknown>[] };
     expect(rows.rows).toHaveLength(1);
     expect(rows.rows[0]!.player_count).toBe(2);
+  });
+});
+
+describe("review: what the phones do while the TV is away", () => {
+  it("M2: a Ready and a purchase show on the phones at once, in the frozen build phase", async () => {
+    const t = await inBuild();
+    const w = worldOf(t.room);
+    await tvGone(t);
+    await vi.waitFor(() => expect(t.phones[1]!.state.frozen).toBe(true));
+    const tick = w.tick;
+    const p0 = w.players.get("p0")!;
+    p0.wallet = 1000;
+    await vi.waitFor(() => expect(t.phones[1]!.state.players.get("p0")?.wallet).toBe(1000));
+    t.phones[0]!.send(C2S.SHOP_BUY_ITEM, { item: CONSUMABLE });
+    t.phones[1]!.send(C2S.BUILD_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(p0.wallet).toBeLessThan(1000));
+    await vi.waitFor(() => expect(t.phones[1]!.state.players.get("p0")?.wallet).toBe(p0.wallet));
+    await vi.waitFor(() => expect(t.phones[0]!.state.players.get("p1")?.buildReady).toBe(true));
+    expect(w.tick).toBe(tick);
+    expect(t.phones[0]!.state.frozen).toBe(true);
+  });
+
+  it("M3: a swap pressed in the freeze never happens; the phone's next inputs do, and its numbers just go on", async () => {
+    const t = await inBuild();
+    const w = worldOf(t.room);
+    const p0 = w.players.get("p0")!;
+    p0.loadout.slots[1] = { weapon: "smg", ammo: 10, reloadTicks: 0, cooldownS: 0, level: 1 };
+    const phone = t.phones[0]!;
+    sendInput(phone, { ...NEUTRAL_INPUT, seq: 1 });
+    await vi.waitFor(() => expect(t.room.controller!.ackSeq("p0")).toBe(1));
+    await tvGone(t);
+    for (let seq = 2; seq <= 12; seq++) sendInput(phone, { ...NEUTRAL_INPUT, seq, swap: seq === 11 });
+    await sleep(200);
+    expect(t.room.controller!.ackSeq("p0")).toBe(1);
+    await tvBack(t);
+    await vi.waitFor(() => expect(t.room.state.frozen).toBe(false), { timeout: 5000 });
+    expect(t.room.controller!.ackSeq("p0")).toBe(12);
+    const tick = w.tick;
+    await vi.waitFor(() => expect(w.tick).toBeGreaterThan(tick + 12));
+    expect([p0.loadout.active, p0.loadout.swapTicks]).toEqual([0, 0]);
+    sendInput(phone, { ...NEUTRAL_INPUT, seq: 13, swap: true }); // liveness: the next number is taken, and a swap works
+    await vi.waitFor(() => expect(t.room.controller!.ackSeq("p0")).toBe(13));
+    expect(p0.loadout.swapTicks).toBeGreaterThan(0); // it counts down with the next inputs
+  });
+});
+
+describe("review: the TV is gone on Results", () => {
+  it("dropped there: Results stay, it comes back to them; gone too long, the phones are told and the room closes", async () => {
+    const t = await inBuild();
+    endWorldRun(worldOf(t.room));
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("results"));
+    t.room.holdS = 0.6;
+    await tvGone(t);
+    const back = await tvBack(t);
+    await vi.waitFor(() => expect(back.got.screens).toBe(1));
+    await sleep(900);
+    expect(t.room.state.phase).toBe("results");
+    expect(t.inbox.every((g) => g.closes.length === 0)).toBe(true);
+    await back.tv.leave(true);
+    for (const got of t.inbox) await vi.waitFor(() => expect(got.shutdown).toEqual([SCREEN_GONE_MESSAGE]), { timeout: 4000 });
+  });
+});
+
+describe("review L3 to L5: while the save of a run without its TV is written", () => {
+  /** A build phase whose TV is gone for good: its save is being written. */
+  const expiring = async () => {
+    const t = await inBuild();
+    const save = slowSave();
+    t.room.holdS = 0.3;
+    await tvGone(t);
+    await save.writing();
+    t.room.holdS = 0.8;
+    return { t, save };
+  };
+
+  it("L5: the TV is back: no 3-2-1 until the save failed; then it counts and the run goes on", async () => {
+    const { t, save } = await expiring();
+    await tvBack(t);
+    await vi.waitFor(() => expect(t.room.screen?.away).toBe(false));
+    await sleep(300);
+    expect([t.room.state.frozen, t.room.state.resumeIn]).toEqual([true, 0]);
+    save.finish(false);
+    await vi.waitFor(() => expect(t.room.state.resumeIn).toBe(3));
+    const tick = worldOf(t.room).tick;
+    await vi.waitFor(() => expect(worldOf(t.room).tick).toBeGreaterThan(tick + 2), { timeout: 5000 });
+    expect(t.room.state.phase).toBe("build");
+  });
+
+  it("L3: back and gone again meanwhile: the failed save doesn't end the run, its new time does", async () => {
+    const { t, save } = await expiring();
+    const back = await tvBack(t);
+    await vi.waitFor(() => expect(t.room.screen?.away).toBe(false));
+    t.room.holdS = 1.5;
+    await back.tv.leave(true);
+    await vi.waitFor(() => expect(t.room.screen?.away).toBe(true));
+    save.finish(false);
+    await sleep(500);
+    expect(t.room.state.phase).toBe("build");
+    setRoomSaves({ ...saves, saveResumable: () => Promise.reject(new Error("db down")), markSaved: () => Promise.reject(new Error("db down")) });
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("results"), { timeout: 4000 });
+  });
+
+  it("L3: the run ended meanwhile: the room still closes when the TV stays away", async () => {
+    const { t, save } = await expiring();
+    endWorldRun(worldOf(t.room)); // by hand: in a game, the last player's Leave with a late joiner still waiting does it
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("results"));
+    save.finish(false);
+    for (const got of t.inbox) await vi.waitFor(() => expect(got.shutdown).toEqual([SCREEN_GONE_MESSAGE]), { timeout: 4000 });
+  });
+
+  it.each([[true], [false]])("L4: the phones leave meanwhile: one save only (it works: %s)", async (ok) => {
+    const { t, save } = await expiring();
+    const id = t.room.bank!.runId;
+    for (const c of t.phones) await c.leave(true);
+    await vi.waitFor(() => expect(t.room.members.size).toBe(0));
+    await sleep(200);
+    expect(save.calls).toEqual([id]);
+    save.finish(ok);
+    if (ok) await vi.waitFor(async () => expect((await rowOf(id))?.status).toBe("saved"));
+    else await vi.waitFor(async () => expect(await rowOf(id)).toBeNull()); // lost, never left open
+    expect(save.calls).toEqual([id]);
+  });
+
+  it("L4: the same with the host's Save and quit", async () => {
+    const t = await inBuild();
+    const id = t.room.bank!.runId;
+    const save = slowSave();
+    t.phones[0]!.send(C2S.RUN_SAVE_QUIT, {});
+    await save.writing();
+    for (const c of t.phones) await c.leave(true);
+    await vi.waitFor(() => expect(t.room.members.size).toBe(0));
+    await sleep(200);
+    expect(save.calls).toEqual([id]);
+    save.finish(true);
+    await vi.waitFor(async () => expect((await rowOf(id))?.status).toBe("saved"));
+    await sleep(200);
+    expect(save.calls).toEqual([id]); // a second one would wait for the first
+  });
+});
+
+describe("review L2: a TV has no vote, no save and no cheat", () => {
+  it("in a real vote and a real build phase, with a database and an admin's device as the TV", async () => {
+    const tvToken = hex();
+    const username = `tvadmin${Date.now() % 100000}`;
+    const acc = await accountsRepo(database).createGuest(hashGuestToken(tvToken), "Admin");
+    expect(await accountsRepo(database).setCredentials(acc.id, { username, passwordHash: "x", recoveryCodeHash: randomBytes(8).toString("hex") })).toBe("ok");
+    expect(await adminsRepo(database).setAdmin(username, true)).not.toBeNull();
+    const t = await inBuild(2, tvToken);
+    const id = t.room.bank!.runId;
+    const w = worldOf(t.room);
+    const wallets = [...w.players.keys()].map((p) => w.players.get(p)!.wallet);
+    t.tv.send(C2S.RUN_SAVE_QUIT, {});
+    t.tv.send(C2S.ADMIN_CHEAT, { cheat: "money" });
+    await sleep(400);
+    expect(t.room.state.phase).toBe("build");
+    expect((await rowOf(id))?.status ?? "none").not.toBe("saved");
+    expect([...w.players.keys()].map((p) => w.players.get(p)!.wallet)).toEqual(wallets);
+    for (const c of t.phones) {
+      c.send(C2S.BUILD_SET_READY, { ready: true });
+      keepSending(c);
+    }
+    await vi.waitFor(() => expect(w.run.phase).toBe("wave"));
+    w.waves.number = 10;
+    skipWave(w);
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("vote"));
+    t.tv.send(C2S.EVAC_VOTE, { choice: "extract" });
+    await sleep(300);
+    expect(t.room.state.phase).toBe("vote");
+    expect(["p0", "p1"].map((p) => w.players.get(p)!.vote)).toEqual([0, 0]);
+    t.phones[0]!.send(C2S.EVAC_VOTE, { choice: "stay" }); // liveness: a phone's vote counts
+    await vi.waitFor(() => expect(w.players.get("p0")!.vote).not.toBe(0));
   });
 });
