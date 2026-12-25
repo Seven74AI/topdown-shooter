@@ -14,7 +14,8 @@ import { CHAIN_LOOK, ChainedView, LINE_LOOSE_DEPTH, LINE_TIGHT_DEPTH } from "./C
 import { LINE_LINKS } from "./chainedLine";
 import { ZombieView } from "./ZombieView";
 import { chainedFaceM, lineOfBody } from "./chainedAnchors";
-import { CHAINED_PICS } from "./city/newZombieFrames";
+import { OWNER_LOOK } from "./city/chainedArt";
+import { CHAINED_PICS, NEW_ZOMBIE_LOOKS } from "./city/newZombieFrames";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { ABOVE_DARK } from "./darkness/aboveDark";
@@ -26,10 +27,11 @@ const TIE = tieStatsOf(createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP }))!
 beforeEach(() => {
   sounds.length = 0;
   clearCharCacheForTests();
-  for (const v of [0, 1, 2, 3, 4, 5]) {
-    setLoopReadyForTests("chained", v);
-    for (const f of ANIM_FRAMES.chained) setCharReadyForTests(animFrame("chained", v, f.key));
-  }
+  for (const type of ["chained", "chained_dog"] as const)
+    for (let v = 0; v < NEW_ZOMBIE_LOOKS[type]; v++) {
+      setLoopReadyForTests(type, v);
+      for (const f of ANIM_FRAMES[type]) setCharReadyForTests(animFrame(type, v, f.key));
+    }
 });
 
 /** What the view uses of a Phaser Rope; `sets`: how often its depth was set (each sorts the display list). */
@@ -58,7 +60,7 @@ class FakeRope extends FakeObject {
 }
 
 /** The two `apart` m from each other, a player `d` m off; the rules run or don't, and the views are wired as the scene wires them. */
-function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boolean } = {}) {
+function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boolean; dog?: boolean } = {}) {
   const fs = fakeScene();
   const time = { now: 1000 };
   const ropes: FakeRope[] = [];
@@ -78,7 +80,7 @@ function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boole
   zv.pairLooks = v;
   v.bodyLook = (id) => zv.drawnBody(id);
   const a = spawnZombie(w, "chained", 20, 14, true);
-  const b = spawnZombie(w, "chained", 20, 14 + (o.apart ?? 3.8), true);
+  const b = spawnZombie(w, o.dog ? "chained_dog" : "chained", 20, 14 + (o.apart ?? 3.8), true);
   w.zombies.hp[a] = w.zombies.hp[b] = 1e6;
   if (o.tied !== false) linkPair(w, a, b);
   w.events.subscribe((e: SimEvent) => v.handle(e));
@@ -375,4 +377,73 @@ describe("Story 15.8: the line that caught somebody, and the one that tore", () 
       }
       expect(looks.size).toBeGreaterThan(0);
     });
+});
+
+describe("Story 15.8, part B: the owner and the dog as they are seen", () => {
+  it("an owner's look and the dog of the same look, on their own leash; two people keep the rope's", () => {
+    const looks = new Set<number>();
+    for (let slots = 0; slots < 6; slots++) {
+      const s = stage({ dog: true, slots });
+      s.frame();
+      const look = s.zv.drawnLook(s.b);
+      looks.add(look);
+      expect(s.zv.drawnLook(s.a)).toBe(OWNER_LOOK + look);
+      expect(s.seen("cord")[0]!.key).toBe(`chained_line_${3 + look}`);
+      const [x0, y0, x1, y1] = ends(s.seen("cord")[0]!) as [number, number, number, number];
+      expect(Math.hypot(x0 - 20, y0 - 14)).toBeLessThan(0.7);
+      expect(Math.hypot(x1 - 20, y1 - 17.8)).toBeLessThan(0.5);
+      const r = stage({ slots });
+      r.frame();
+      expect(r.zv.drawnLook(r.a)).toBeLessThan(OWNER_LOOK);
+      expect(r.seen("cord")[0]!.key).toBe(`chained_line_${r.zv.drawnLook(r.a) >> 1}`);
+    }
+    expect(looks.size).toBe(3);
+  });
+  for (const first of ["owner", "dog"] as const)
+    it(`the ${first} dies: ${first === "owner" ? "the dog howls, the end it drags is torn" : "the owner screams, the end he drags is the hook of its collar"}`, () => {
+      const s = stage({ dog: true });
+      s.frame(3);
+      killZombie(s.w, first === "owner" ? s.a : s.b, "p0", "pistol");
+      s.frame(12, true);
+      expect(s.v.drawn.dragged).toBe(1);
+      expect([s.heard("zombie_dog_berserk"), s.heard("zombie_chained_berserk")]).toEqual(first === "owner" ? [1, 0] : [0, 1]);
+      const line = (s.v as unknown as { lines: { on: boolean; end: { frame: string } }[] }).lines.find((l) => l.on)!;
+      expect(line.end.frame).toBe(first === "owner" ? "end" : "hook");
+    });
+  it("solo it is drawn the way the simulation's body points, in the howl and the hop back too, where bullets meet it", () => {
+    const s = stage({ dog: true, solo: true });
+    s.frame(3, true);
+    killZombie(s.w, s.a, "p0", "pistol");
+    let back = 0;
+    for (let i = 0; i < 14; i++) {
+      s.frame(1, true);
+      const z = s.w.zombies;
+      expect(s.zv.drawnAngle(s.b)).toBeCloseTo(z.facing[s.b]!, 5);
+      if (z.x[s.b]! < z.prevX[s.b]!) back++;
+    }
+    expect(back).toBeGreaterThan(2);
+  });
+  it("the dog growls now and then while the pair walks: not two people, not once its owner is dead, not while nobody listens", () => {
+    const heard = (o: Parameters<typeof stage>[0], act: (s: ReturnType<typeof stage>) => void = () => {}): number => {
+      sounds.length = 0;
+      const s = stage(o);
+      act(s);
+      s.frame(20 * 12);
+      return s.heard("zombie_dog_growl");
+    };
+    expect(heard({ dog: true })).toBe(3); // 1, 5 and 10.5 s
+    expect(heard({})).toBe(0);
+    expect(heard({ dog: true }, (s) => void (s.opts.live = false))).toBe(0);
+    expect(heard({ dog: true }, (s) => (s.frame(3), killZombie(s.w, s.a, "p0", "pistol"), s.frame(1, true)))).toBe(0);
+  });
+  it("its eyes are on its head: ahead of its middle, and nearer in the howl", () => {
+    const s = stage({ dog: true });
+    s.frame(2, true);
+    const walking = s.zv.faceAheadM(s.b);
+    expect(walking).toBeGreaterThan(0.3);
+    expect(walking).toBeLessThan(0.45);
+    killZombie(s.w, s.a, "p0", "pistol");
+    s.frame(12, true);
+    expect(s.zv.faceAheadM(s.b)).toBeLessThan(walking - 0.05);
+  });
 });

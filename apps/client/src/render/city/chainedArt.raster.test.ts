@@ -6,8 +6,10 @@ import { createCanvas } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 import { metres } from "../../../../../docs/art/new-zombies/src/lib";
 import { zombie as page } from "../../../../../docs/art/new-zombies/src/z/rope";
-import { type ChainedPose, drawChained } from "./chainedArt";
-import { CHAINED_PICS, NEW_ZOMBIE_EXTENT_R } from "./newZombieFrames";
+import { zombie as leash } from "../../../../../docs/art/new-zombies/src/z/dog";
+import { OWNER_LOOK, type ChainedPose, drawChained } from "./chainedArt";
+import { drawDog } from "./chainedDogArt";
+import { CHAINED_PICS, DOG_PICS, NEW_ZOMBIE_EXTENT_R, type ChainedPic } from "./newZombieFrames";
 import type { G } from "./newZombieKit";
 
 const R_M = 0.35;
@@ -24,15 +26,37 @@ const differ = (a: Uint8ClampedArray, b: Uint8ClampedArray, by = 2): number => {
   for (let i = 0; i < a.length; i++) if (Math.abs((a[i] as number) - (b[i] as number)) > by) n++;
   return n;
 };
-const PICS: readonly { key: string; pose: ChainedPose; k: number; ext: number }[] = [...Array.from({ length: 10 }, (_, i) => ({ key: `w${i}`, pose: "walk" as const, k: i / 10, ext: NEW_ZOMBIE_EXTENT_R.chained })), ...CHAINED_PICS];
+type Pic = Pick<ChainedPic, "pose" | "k" | "ext"> & { key: string };
+const pics = (type: "chained" | "chained_dog", more: readonly ChainedPic[]): readonly Pic[] => [...Array.from({ length: 10 }, (_, i) => ({ key: `w${i}`, pose: "walk" as const, k: i / 10, ext: NEW_ZOMBIE_EXTENT_R[type] })), ...more];
+/** The dog is drawn 8 cm further back than on the page: nose and rump as far from the middle, where bullets meet it. */
+const BACK_M = 0.08;
+/** The page's names of the four poses, for a person of a rope, an owner and a dog. */
+const DOG_POSE: Readonly<Record<ChainedPose, string>> = { walk: "dog_trot", rage: "dog_rage", berserk: "dog_gallop", dead: "dog_dead" };
+interface Body {
+  name: string;
+  pics: readonly Pic[];
+  draw(g: G, p: Pic): void;
+  page(g: never, p: Pic): void;
+}
+const BODIES: readonly Body[] = [
+  ...[0, 1, 2, 3, 4, 5].map((v) => ({ name: `RP-${"ABC"[v >> 1]}, body ${(v & 1) + 1}`, pics: pics("chained", CHAINED_PICS), draw: (g: G, p: Pic) => drawChained(g, PX, v, p.pose, p.k), page: (g: never, p: Pic) => page.draw(g, v >> 1, `${p.pose}${(v & 1) + 1}`, p.k) })),
+  ...[0, 1, 2].map((v) => ({ name: `DG-${"ABC"[v]}, owner`, pics: pics("chained", CHAINED_PICS), draw: (g: G, p: Pic) => drawChained(g, PX, OWNER_LOOK + v, p.pose, p.k), page: (g: never, p: Pic) => leash.draw(g, v, `owner_${p.pose}`, p.k) })),
+  ...[0, 1, 2].map((v) => ({
+    name: `DG-${"ABC"[v]}, dog`, pics: pics("chained_dog", DOG_PICS), draw: (g: G, p: Pic) => drawDog(g, PX, v, p.pose, p.k),
+    page: (g: never, p: Pic) => {
+      (g as unknown as G).translate(0, -BACK_M);
+      leash.draw(g, v, DOG_POSE[p.pose], p.k);
+    },
+  })),
+];
 
 describe("Story 15.8: the drawings of the Chained", () => {
-  for (const v of [0, 1, 2, 3, 4, 5])
-    it(`every picture of look RP-${"ABC"[v >> 1]}, body ${(v & 1) + 1}, is the picked page's, and lies clear of its frame's edge`, () => {
+  for (const b of BODIES)
+    it(`every picture of look ${b.name}, is the picked page's, and lies clear of its frame's edge`, () => {
       const seen: Uint8ClampedArray[] = [];
-      for (const p of PICS) {
-        const d = raster(p.ext, (g) => drawChained(g, PX, v, p.pose, p.k));
-        expect(differ(d, raster(p.ext, (g) => metres(g as never, PX / R_M, () => page.draw(g as never, v >> 1, `${p.pose}${(v & 1) + 1}`, p.k)))), p.key).toBeLessThan(60); // (of 41,616: the rounding of two ways to scale, on the cords' thin edges)
+      for (const p of b.pics) {
+        const d = raster(p.ext, (g) => b.draw(g, p));
+        expect(differ(d, raster(p.ext, (g) => metres(g as never, PX / R_M, () => b.page(g as never, p)))), p.key).toBeLessThan(80); // (of 28,000 to 113,000: the rounding of a few edge pixels)
         const side = Math.sqrt(d.length / 4);
         let edge = 0;
         for (let i = 0; i < side; i++) for (const q of [i, (side - 1) * side + i, i * side, i * side + side - 1]) if ((d[q * 4 + 3] as number) > 8) edge++;
@@ -40,6 +64,6 @@ describe("Story 15.8: the drawings of the Chained", () => {
         for (const s of seen) if (s.length === d.length) expect(differ(s, d), `${p.key} is another picture`).toBeGreaterThan(20);
         seen.push(d);
       }
-      expect(seen.length).toBe(10 + CHAINED_PICS.length);
+      expect(seen.length).toBe(10 + 18);
     });
 });

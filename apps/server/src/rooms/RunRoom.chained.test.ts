@@ -23,9 +23,9 @@ afterAll(async () => {
 });
 
 /** The pair as client `c` reads it (null: none). */
-const pairOf = (c: RunSdkRoom): [number, number] | null => {
+const pairOf = (c: RunSdkRoom, kind: number = PAIR_KIND.ROPE): [number, number] | null => {
   const s = c.state.cast!;
-  return s.pairKind === PAIR_KIND.ROPE ? [s.pairA!, s.pairB!] : null;
+  return s.pairKind === kind ? [s.pairA!, s.pairB!] : null;
 };
 const idsOf = (w: World): [number, number] => [zombieNetId(w.chained.a, w.chained.genA), zombieNetId(w.chained.b, w.chained.genB)];
 async function join(l: Lobby, p: Parameters<typeof joinOptions>[1]): Promise<RunSdkRoom> {
@@ -48,8 +48,8 @@ function phone(c: RunSdkRoom): RunSdkRoom {
   return c;
 }
 /** A pair, tight, west of `p`, coming east. */
-function pairAt(w: World, p: PlayerState, d: number): [number, number] {
-  const [a, b] = [spawnZombie(w, "chained", p.x - d, p.y - 1.9, true), spawnZombie(w, "chained", p.x - d, p.y + 1.9, true)];
+function pairAt(w: World, p: PlayerState, d: number, second: "chained" | "chained_dog" = "chained"): [number, number] {
+  const [a, b] = [spawnZombie(w, "chained", p.x - d, p.y - 1.9, true), spawnZombie(w, second, p.x - d, p.y + 1.9, true)];
   linkPair(w, a, b);
   w.zombies.hp[a] = w.zombies.hp[b] = 1e6;
   return [a, b];
@@ -95,12 +95,12 @@ describe("Story 15.8 online", () => {
     await vi.waitFor(() => (hp(), expect(w.zombies.state[zb]).toBe(ZOMBIE_STATE.BERSERK)), { timeout: 4000 });
     expect(pairOf(phone(await join(l, await newPlayer(database, "Di"))))).toBeNull(); // who joins while it runs
 
-    // the next pair is another one, on every screen; and the wave's end is its end
+    // the next pair is another one, an owner and a dog, on every screen; and the wave's end is its end
     killZombie(w, zb, ana.id, "pistol");
-    pairAt(w, ana, 9);
+    pairAt(w, ana, 9, "chained_dog");
     const second = idsOf(w);
     expect(second).not.toEqual(first);
-    for (const s of all) await vi.waitFor(() => (hp(), expect(pairOf(s)).toEqual(second)), { timeout: 4000 });
+    for (const s of all) await vi.waitFor(() => (hp(), expect(pairOf(s, PAIR_KIND.LEASH)).toEqual(second)), { timeout: 4000 });
     endWave(w);
     for (const s of all) await vi.waitFor(() => expect([s.state.phase, pairOf(s)]).toEqual(["build", null]), { timeout: 5000 });
     // a real drop in the build phase, and back

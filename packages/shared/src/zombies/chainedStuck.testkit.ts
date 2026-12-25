@@ -85,7 +85,7 @@ export function stuckRun(balance: Balance, seed: number, kind: StuckCase, tied =
   jitteredSpawn(world, sp, j, radiusM, at);
   const a = spawnZombie(world, "chained", at.x, at.y, true);
   jitteredSpawn(world, sp, j > 0 ? j - tie!.apartM : j + tie!.apartM, radiusM, at);
-  const b = spawnZombie(world, "chained", at.x, at.y, true);
+  const b = spawnZombie(world, seed % 2 === 0 ? "chained_dog" : "chained", at.x, at.y, true); // every second pair: an owner and a dog
   if (tied) linkPair(world, a, b);
   const z = world.zombies;
   if (kind === "trap") z.holdTicks[a] = ticksFor(3);

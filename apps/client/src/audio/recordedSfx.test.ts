@@ -648,17 +648,17 @@ it("Story 15.7: a Grabber's warning, its snatch and its hold stay under the Scre
   expect(new Set([LOOPS.grabber_hold.gain, warn!.gain, snatch!.gain]).size).toBe(1); // the levels are in the clips
 });
 
-it("Story 15.8: the line that goes tight, its hit and the scream of the one left stay under the Screamer's scream, at the picked levels between them", () => {
+it("Story 15.8: the line that goes tight, its hit, the scream of the one left, the dog's howl and its growl stay under the Screamer's scream, at the picked levels between them", () => {
   // integrated loudness (LUFS) and peak (dBFS) of the shipped clips: ffmpeg ebur128, 2026-12-25
-  const CLIP = { mourner: [-10.1, -1.0], tight: [-20.0, -1.5], hit: [-19.6, -2.0], berserk: [-17.7, -6.3] } as const;
+  const CLIP = { mourner: [-10.1, -1.0], tight: [-20.0, -1.5], hit: [-19.6, -2.0], berserk: [-17.7, -6.3], howl: [-15.0, -5.5], growl: [-23.7, -7.4] } as const;
   const credits = JSON.parse(clipCredits) as Record<string, { bytes: number }>;
-  expect(["z_chained_tight", "z_chained_hit", "z_chained_berserk"].map((k) => credits[k]?.bytes)).toEqual([11328, 5268, 14254]); // another clip: measure it again
+  expect(["z_chained_tight", "z_chained_hit", "z_chained_berserk", "z_dog_berserk", "z_dog_growl"].map((k) => credits[k]?.bytes)).toEqual([11328, 5268, 14254, 17389, 13418]); // another clip: measure it again
   const db = (gain: number): number => 20 * Math.log10(gain);
   const scream = db(CUES.zombie_screamer_scream!.gain);
-  const { zombie_chained_tight: tight, zombie_chained_hit: hit, zombie_chained_berserk: berserk } = CUES;
-  for (const [clip, gain] of [[CLIP.tight, tight!.gain], [CLIP.hit, hit!.gain], [CLIP.berserk, berserk!.gain]] as const) {
+  const { zombie_chained_tight: tight, zombie_chained_hit: hit, zombie_chained_berserk: berserk, zombie_dog_berserk: howl, zombie_dog_growl: growl } = CUES;
+  for (const [clip, gain] of [[CLIP.tight, tight!.gain], [CLIP.hit, hit!.gain], [CLIP.berserk, berserk!.gain], [CLIP.howl, howl!.gain], [CLIP.growl, growl!.gain]] as const) {
     expect(clip[0] + db(gain)).toBeLessThan(CLIP.mourner[0] + scream);
     expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
   }
-  expect(new Set([tight!.gain, hit!.gain, berserk!.gain]).size).toBe(1); // the levels are in the clips
+  expect(new Set([tight!.gain, hit!.gain, berserk!.gain, howl!.gain, growl!.gain]).size).toBe(1); // the levels are in the clips
 });

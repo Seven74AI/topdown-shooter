@@ -14,6 +14,7 @@ import {
   createRng,
   createWorld,
   killZombie,
+  linkPair,
   loadBalance,
   HORDE_KIND_KEY,
   SCREAM_RUSH_BIT,
@@ -375,6 +376,31 @@ describe("Story 14.4 review L6: a shield's direction is exact on the phone", () 
     }
     expect(turning).toBeGreaterThan(200);
     expect(bytes / 400).toBeLessThan(16); // header included: one heading byte a tick more at most
+  });
+  it("Story 15.8: so is the dog's, by which bullets are judged, and in its hop back it still points forward", () => {
+    const { world, enc, client } = setup();
+    world.debug.godMode = true;
+    world.run.phase = "wave";
+    const p = world.players.get("p0")!;
+    const owner = spawnZombie(world, "chained", p.x - 6, p.y - 0.5);
+    const dog = spawnZombie(world, "chained_dog", p.x - 6, p.y + 0.5);
+    linkPair(world, owner, dog);
+    let back = 0;
+    for (let t = 0; t < 40; t++) {
+      if (t === 10) killZombie(world, owner, "p0", "pistol");
+      step(world, TICK_DT_S);
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), p.x, p.y);
+      const z = world.zombies;
+      const f = z.facing[dog]!;
+      const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === dog) as Rec;
+      expect(rec.heading, `tick ${t}`).toBe(quantizeHeading(Math.cos(f), Math.sin(f)));
+      if (z.x[dog]! < z.prevX[dog]! - 0.01) {
+        back++;
+        expect(Math.cos(f)).toBeGreaterThan(0.9);
+      }
+    }
+    expect(back).toBeGreaterThan(2);
   });
 });
 
