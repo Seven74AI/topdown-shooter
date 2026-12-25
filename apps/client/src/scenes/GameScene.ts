@@ -2754,7 +2754,7 @@ export class GameScene extends Phaser.Scene {
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     this.firefighterView?.draw(host.world, this.fogAt, ev.x, ev.y, ev.width, ev.height, this.objectiveHeard(host));
     this.linemanView?.draw(host.world, this.fogAt, this.objectiveHeard(host));
-    if (this.zombieView) this.chainedView?.draw(host.world, this.zombieView, this.localHost?.paused === true ? 0 : deltaMs / 1000, this.fogAt, this.objectiveHeard(host), isBlackoutNow(host.world)); // Story 15.8
+    if (this.zombieView) this.chainedView?.draw(host.world, this.zombieView, this.localHost?.paused === true ? 0 : deltaMs / 1000, this.fogAt, this.objectiveHeard(host)); // Story 15.8
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3
     this.eventView?.update(this.localHost?.paused === true ? 0 : deltaMs / 1000, host.serverTick, ev.x, ev.y, ev.width, ev.height, this.cameras.main.width, this.cameras.main.height, dpr(), this.eventInsets);
     this.updateObjective(host, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 14.5

@@ -82,7 +82,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 - **Whoever waits comes along on the line** (from the review): the way round a car can lead away from the partner first, and at 4 m the one waiting held the other like a post.
 - **They go for players only,** as a Looter and a Grabber do: a survivor to rescue is none of theirs.
 - **They don't spread** in the last rush, in single file, or called by a car alarm. A player near one of the two draws both off the car. (This line also said "when tied right beside a player": wrong, they always spread there.)
-- **The tight line has its own strip** (main session's choice 30): a little wider and lighter, about 2 pixels at 568 x 320, and drawn over a blackout's dark; the loose one is the page's and stays under it.
+- **The tight line has its own strip:** a little wider and lighter, about 2 pixels at 568 x 320. In a blackout the dark hides it like the bodies (designer 2026-12-25, choice 30B; first built over the dark). Going tight is still heard there.
 - **God-mode players aren't knocked** by the line (no zombie harms them either). So the god-mode runs prove "the wave ends", not the sweep; `chainedRunSim.test.ts` uses bots that can be hit. It puts its pairs beside the bots itself and asks for 8 waves, so it shows that a wave with pairs ends, not how often one gets that near.
 - **The line and a Grabber:** who is held can't be knocked. Who is still sliding when the arms close is held if they are within 2 m of the Grabber then, and otherwise it has missed: the Grabber's own rule for one who walks.
 

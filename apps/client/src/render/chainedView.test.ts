@@ -17,7 +17,7 @@ import { chainedFaceM } from "./chainedAnchors";
 import { CHAINED_PICS } from "./city/newZombieFrames";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
-import { ABOVE_DARK } from "./darkness/aboveDark";
+import { DARKNESS_DEPTH } from "./darkness/aboveDark";
 import { FakeObject, fakeScene } from "./darkness/fakeScene.testkit";
 
 const balance = loadBalance();
@@ -35,6 +35,8 @@ beforeEach(() => {
 /** What the view uses of a Phaser Rope; `sets`: how often its depth was set (each sorts the display list). */
 class FakeRope extends FakeObject {
   sets = 0;
+  /** The highest depth it ever had. */
+  highest = -Infinity;
   readonly alphas = new Float32Array((LINE_LINKS + 1) * 2);
   constructor(key: string, readonly part: string, readonly points: { x: number; y: number }[]) {
     super();
@@ -51,6 +53,7 @@ class FakeRope extends FakeObject {
   }
   override setDepth(d: number): this {
     this.sets++;
+    this.highest = Math.max(this.highest, d);
     return super.setDepth(d);
   }
   updateUVs(): this { return this; }
@@ -82,13 +85,13 @@ function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boole
   w.zombies.hp[a] = w.zombies.hp[b] = 1e6;
   if (o.tied !== false) linkPair(w, a, b);
   w.events.subscribe((e: SimEvent) => v.handle(e));
-  const opts = { dark: false, live: true, dt: 0.05 };
+  const opts = { live: true, dt: 0.05 };
   const frame = (n = 1, rules = false): void => {
     for (let i = 0; i < n; i++) {
       if (rules) step(w, TICK_DT_S);
       time.now += opts.dt * 1000;
       zv.update(w, 1);
-      v.draw(w, zv, opts.dt, () => 1, opts.live, opts.dark);
+      v.draw(w, zv, opts.dt, () => 1, opts.live);
     }
   };
   const move = (id: number, x: number, y: number): void => {
@@ -138,17 +141,18 @@ describe("Story 15.8: the line as it is seen", () => {
     u.frame(3);
     expect(u.v.drawn.lines).toBe(0);
   });
-  it("in a blackout the tight one is over the dark, faded at their hands; the loose one stays on the street", () => {
-    const s = stage();
-    s.opts.dark = true;
+  it("in a blackout it lies under the dark, tight, loose and torn, and going tight is still heard", () => {
+    const s = stage({ apart: 2 });
+    s.w.lights.blackoutPct = 20;
+    s.frame(2);
+    expect(s.heard("zombie_chained_tight")).toBe(0);
+    s.move(s.b, 20, 17.8);
     s.frame();
-    const r = s.seen("cord")[0]!;
-    expect(r.depth).toBe(ABOVE_DARK.hazard);
-    expect([r.alphas[0], r.alphas[LINE_LINKS]]).toEqual([0, 1]);
-    s.move(s.b, 20, 16);
-    s.frame(8);
-    expect(r.depth).toBe(LINE_LOOSE_DEPTH);
-    expect(r.alphas[0]).toBe(1);
+    expect(s.heard("zombie_chained_tight")).toBe(1);
+    killZombie(s.w, s.a, "p0", "pistol");
+    s.frame(3);
+    expect(s.ropes.filter((r) => r.visible).length).toBeGreaterThan(0);
+    for (const r of s.ropes) expect(r.highest).toBeLessThan(DARKNESS_DEPTH);
   });
   it("a depth is set only on a change, and nothing is made once it is there", () => {
     const s = stage();

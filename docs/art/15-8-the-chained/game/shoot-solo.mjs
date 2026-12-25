@@ -36,10 +36,13 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await p.evaluate(`setInterval(()=>{const m=${G}.hudModel;if(m.cardType)m.cardTapped=true},100)`); // the card has its own still
   await p.evaluate(`(()=>{const w=${G}.host.world,me=[...w.players.values()][0];window.__me=me;w.debug.godMode=false;setInterval(()=>{me.hp=80;w.waves.queued=50;w.waves.rushing=false},4)})()`);
   /** A clean street, then the pair of look `v` (0 to 2) at these two places from me. It walks by the rules from there. */
-  const set = (v, ax, ay, bx, by) => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,me=window.__me;
-    for(const i of [...z.aliveIds.slice(0,z.aliveCount)]){z.x[i]=z.prevX[i]=-50;S.killZombie(w,i,null,"cheat")}w.waves.paused=true;
+  const set = async (v, ax, ay, bx, by) => {
+    await p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies;for(const i of [...z.aliveIds.slice(0,z.aliveCount)]){z.x[i]=z.prevX[i]=-50;S.killZombie(w,i,null,"cheat")}w.waves.paused=true})()`);
+    await p.waitForTimeout(6000); // the dead of the still before are gone
+    return p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,me=window.__me;
     let a=-1,b=-1;for(let k=0;k<90;k++){a=S.spawnZombie(w,"chained",me.x+${ax},me.y+${ay},true);if((a*7+z.generation[a])%3===${v})break;z.x[a]=-50;S.killZombie(w,a,null,"cheat");a=-1}
     b=S.spawnZombie(w,"chained",me.x+${bx},me.y+${by},true);S.linkPair(w,a,b);z.hp[a]=z.hp[b]=1e6;window.__id=a;window.__b=b;window.__bend=0;return a+" "+b+" "+w.chained.a+" "+w.chained.b})()`);
+  };
   await p.waitForTimeout(3000); // its pictures are baked
   const L = ["a", "b", "c"], line = `v.lines.find(l=>l.on)`;
   const pair = async (tag, v) => {
@@ -70,11 +73,6 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await only("blackout", async () => {
     await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
     for (const v of [0, 1, 2]) await pair("414-blackout-", v);
-  });
-  // the alternative that was not built: the line lies under the dark like the two that hold it
-  await only("under", async () => {
-    await p.evaluate(`(()=>{const w=${G}.host.world,v=${G}.chainedView,d=v.draw.bind(v);v.draw=(a,b,c,e,f)=>d(a,b,c,e,f,false);w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
-    for (const v of [0, 1, 2]) await pair("419-under-", v);
   });
 }));
 await b.close(); await s.close(); process.exit(0);
