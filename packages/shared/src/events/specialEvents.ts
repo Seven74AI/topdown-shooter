@@ -8,6 +8,7 @@ import { eventModule } from "./registry";
 import { scheduleRunEvents } from "./schedule";
 import { drawObjective, updateObjective } from "../objectives/objective";
 import { drawTwists, refreshTwist } from "../twists/twists";
+import { haveCome } from "../waves/arrivals";
 import { drawCast, refreshCast } from "../waves/cast";
 
 /**
@@ -89,8 +90,7 @@ function skipEntry(world: World, e: ScheduleEntry, entry: number): void {
 
 /** F3: the trigger point of a wave's entry has come (spawns counted, never alive zombies). */
 export function triggerPointReached(world: Readonly<World>, e: Readonly<ScheduleEntry>): boolean {
-  const w = world.waves;
-  return w.size - w.queued >= Math.round(w.size * e.startFraction);
+  return haveCome(world, Math.round(world.waves.size * e.startFraction));
 }
 
 let standing = false;

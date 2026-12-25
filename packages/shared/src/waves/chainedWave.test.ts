@@ -15,6 +15,7 @@ import { maxAliveNow } from "./waveDirector";
 const balance = loadBalance();
 const CHAINED = zombieTypeIndex("chained");
 const SCREAMER = zombieTypeIndex("screamer");
+const SLEEPER = zombieTypeIndex("sleeper");
 
 function wave(n: number, cast: number[], players = 1): World {
   const w = createWorld({ balance, seed: 5, map: DOWNTOWN_MAP, systems: { zombies: () => {} } });
@@ -57,6 +58,25 @@ describe("Story 15.8: they come as two", () => {
         expect(pairs, `wave ${n}`).toBe(target / 2);
       }
     });
+
+  it("beside Sleepers that lie there from the start: every fixed Brute gets its place, the pairs all come, nothing is over its count, the wave ends", () => {
+    for (const n of [7, 8, 9]) {
+      const w = wave(n, [SCREAMER, CHAINED, SLEEPER, -1], 4);
+      expect(w.waves.typeSpawned[SLEEPER], `wave ${n}`).toBeGreaterThan(0);
+      expect(w.waves.fixedTotal, `wave ${n}`).toBeGreaterThan(0);
+      let sum = 0;
+      for (let k = 0; k < 9000 && w.run.phase === "wave"; k++) {
+        if (k % 40 === 39) for (const i of Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount))) killZombie(w, i, "p0", "pistol");
+        if (w.waves.queued === 0 && sum === 0) {
+          sum = 1;
+          expect(Array.from(w.waves.typeSpawned), `wave ${n}`).toEqual(Array.from(w.waves.typeTarget));
+          expect(w.waves.fixedServed, `wave ${n}`).toBe(w.waves.fixedTotal);
+        }
+        step(w, TICK_DT_S);
+      }
+      expect([w.run.phase === "wave", sum], `wave ${n}`).toEqual([false, 1]);
+    }
+  });
 
   it("room for one more special zombie only (5 of 6 alive): the pair waits; a slot more and it comes", () => {
     const w = wave(5, [-1, CHAINED, -1, -1]);

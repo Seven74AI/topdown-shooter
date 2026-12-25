@@ -315,7 +315,7 @@ export type DrainStats = z.infer<typeof drainSchema>;
  * `missM` by then, from `holdM` behind them, for `holdS` (`aloneS` when nobody else stands), at `hurt` HP every `hurtEveryS`.
  * Missed or done, it is helpless for `slipS`; whoever was held can't be grabbed again for `safeS`. A held player aims at most
  * `aimCos` (a cosine: prediction uses no angles) from straight away from it. `lateS`: the longest the server waits for a
- * player to have seen something; `viewSlackS`, `viewDrift` (ticks an input): how far a view may fall behind the player's own inputs (`player/grab.ts`).
+ * silent player to have seen something; `viewLateS`: the oldest view it believes on an input before the arms are shut; `viewSlackS`, `viewDrift` (ticks an input): how far a view may fall behind the player's own inputs (`player/grab.ts`).
  */
 export const grabSchema = z
   .object({
@@ -332,11 +332,13 @@ export const grabSchema = z
     hurtEveryS: z.number().positive().max(5),
     aimCos: z.number().min(0).max(1),
     lateS: z.number().positive().max(3),
+    viewLateS: z.number().positive().max(3),
     viewSlackS: z.number().positive().max(1),
     viewDrift: z.number().min(0).max(1),
   })
   .strict()
-  .refine((g) => [g.openS, g.closeS, g.holdS, g.aloneS, g.slipS, g.safeS, g.hurtEveryS, g.lateS].every(wholeTicks), "grab times must be whole numbers of ticks")
+  .refine((g) => [g.openS, g.closeS, g.holdS, g.aloneS, g.slipS, g.safeS, g.hurtEveryS, g.lateS, g.viewLateS].every(wholeTicks), "grab times must be whole numbers of ticks")
+  .refine((g) => g.viewLateS <= g.lateS, "grab.viewLateS must not be over lateS")
   .refine((g) => g.missM > g.reachM, "grab.missM must be over reachM")
   .refine((g) => g.aloneS <= g.holdS, "grab.aloneS must not be over holdS");
 export type GrabStats = z.infer<typeof grabSchema>;

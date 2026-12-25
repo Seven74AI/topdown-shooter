@@ -5,7 +5,7 @@ import { weaponIds } from "../combat/weapons";
 import { crateRefusal } from "../economy/shop";
 import type { Balance } from "../config/balance";
 import type { World } from "../core/world";
-import { activeSlot } from "../combat/loadout";
+import { activeSlot, flameSlotOnly, flameWeapons } from "../combat/loadout";
 import type { PlayerInput } from "../net/input";
 import type { PlayerState, PlayerStatus } from "../player/player";
 import { MAX_PLAYERS } from "../net/messages";
@@ -618,8 +618,25 @@ const mayTakeCrate = (q: PlayerState): boolean => {
   const w = crateWorld as World;
   const d = crateOf ?? w.special.supplyDrop;
   const weapon = weaponIds(w.balance)[d.weapon];
-  return weapon !== undefined && crateRefusal(q.loadout, weapon, d.level) === null;
+  if (weapon === undefined || crateRefusal(q.loadout, weapon, d.level) !== null) return false;
+  // Story 15.5: it would replace the weapon in hand; a bot never leaves itself with fire only (`flameSlotOnly`)
+  const only = flameSlotOnly(flameWeapons(w.balance), q.loadout.slots[0].weapon, q.loadout.slots[1]?.weapon ?? null, weapon);
+  return only === null || (only === q.loadout.active && q.loadout.swapTicks === 0); // (a swap that has begun counts: there is time to step off)
 };
+/**
+ * PR #94 review M1: a bot on crate `d` at (x, y) that may take it but shouldn't (it swapped weapons during the claim, or stands there
+ * for something else) steps off: a claim doesn't ask.
+ */
+function stepOffCrate(world: World, d: Readonly<World["special"]["supplyDrop"]>, p: PlayerState, x: number, y: number, out: BotView): void {
+  const weapon = weaponIds(world.balance)[d.weapon];
+  if (weapon === undefined || crateRefusal(p.loadout, weapon, d.level) !== null || mayTakeCrate(p)) return;
+  const dx = p.x - x;
+  const dy = p.y - y;
+  const r = world.balance.events.supplyDrop.takeRadiusM + p.radiusM;
+  if (dx * dx + dy * dy > r * r) return;
+  out.errandX = dx === 0 && dy === 0 ? 1 : dx;
+  out.errandY = dy;
+}
 
 /** Stories 6.9 / 6.10 (sim liveness): the bot's errand for the active event, into `out.errand*`. */
 function errand(world: World, p: PlayerState, out: BotView): void {
@@ -636,7 +653,7 @@ function errand(world: World, p: PlayerState, out: BotView): void {
       out.errandX = o.x - p.x;
       out.errandY = o.y - p.y;
       out.errandStop = out.errandX * out.errandX + out.errandY * out.errandY < 0.09;
-    }
+    } else stepOffCrate(world, o, p, o.x, o.y, out);
     crateWorld = null;
     crateOf = null;
   } else if (a.kind === CRATE_KIND && a.phase === EVENT_PHASE.LANDED) {
@@ -646,7 +663,7 @@ function errand(world: World, p: PlayerState, out: BotView): void {
       out.errandX = a.x - p.x;
       out.errandY = a.y - p.y;
       out.errandStop = out.errandX * out.errandX + out.errandY * out.errandY < 0.09; // on it: stand still
-    }
+    } else stepOffCrate(world, world.special.supplyDrop, p, a.x, a.y, out);
     crateWorld = null;
   } else if (a.kind === SURVIVOR_KIND) {
     const n = world.special.survivor;

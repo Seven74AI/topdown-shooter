@@ -201,6 +201,15 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 - **Turrets show a pale stand-in picture too long after the page loads** (seen in Story 15.6, older: Story 14.6, `turret_plain` in `TurretView.draw › plain`). Until the first bake of a look, the turret is flat and pale. Planned as "the first second or two" (`photoreal-decisions.md`); measured in the build container without a GPU: 4 to 23 s solo, over 12 s for a late joiner. Not measured on a phone. Most visible for who joins late or reloads. Proposal (15.6's builder): ship the two basic looks and the Smart parts as ready pictures like the fx atlases (cost in download and memory not measured), as its own small story. Owner: main session, ask the designer after Epic 15.
 
+## From Story 15.7 (2026-12-25 re-review)
+
+- **A changed phone can gain up to about 0.8 s in a Grabber's snatch** (accepted; owner: main session). It claims a slow line all along, or slides into one, and the server believes a view up to 1.0 s old (`grab.viewLateS`), because it can't tell it from an honest slow line: at 250 ms each way with 1 % loss 0.9 s was already too little (the reviewer's measurement). In that time it can walk out of the arms or shoot the Grabber. Pinned in `grabberCheat.test.ts`. A tighter limit would need the line's measured delay (`setRtt`), which a changed phone can also make look slow.
+
+## From PR #94 (choices 4 and 14, 2026-12-25 review)
+
+- **A bot can still end with only fire in two forced cases** (owner: main session; bots only, the sims never hit them). `botPolicy.ts › errand` steps off a crate only when no other errand comes first: (1) both crates have landed (or a survivor waits) and the bot stands on the Radio's with its gun in hand; (2) it revives a mate who lies on the crate.
+- **A bot can bounce at a crate's edge** while its target stands exactly behind the crate and never moves (zombies frozen by the test). With live zombies it always ended (44 of 44).
+
 ## From Story 15.8 (2026-12-25)
 
 - **Ten ordinary zombies wedge at (25, 25) on Downtown and the wave never ends: a real bug, not a flaky run, and it is on plain master (4e32f7c) too** (owner: main session; crowd pushing against solids, `zombieAi.ts` pass 2). From decay stage 3 on, the sandbags `sandbags_south` (x 22.5 to 25.5, y 22.5 to 23.5) and the car `curb_car_south` (x 26 to 28, y 24 to 28.5) leave a 0.5 m slot, and ten bodies come to rest against both.

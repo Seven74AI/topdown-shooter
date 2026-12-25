@@ -19,7 +19,7 @@ Stills from the real game, phone 844 x 390 (`-phone`) and small 568 x 320 (`-sma
 | 387-beside-page | The page's own sheets (top), the same poses in the game (below) |
 | 388-blackout-a, -b, -c | A blackout: his eyes at the front edge of the helmet |
 | 389-online-first, -second, -late | One room: two phones, and one that joined later |
-| 389-shop-one-slot | The shop: with a flame weapon in hand, a second one can only replace it |
+| 389-shop-one-slot | Out of date: since the designer's answer 14 B (2026-12-25) the shop offers both slots again |
 
 In 383-jet-boss the Behemoth comes in wave 2 by the script; in a real run a new zombie's card never shows in a boss wave.
 

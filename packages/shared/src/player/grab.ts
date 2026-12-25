@@ -37,6 +37,8 @@ const DIR_SCALE = 127;
 const MIN_LEN = 1e-6;
 /** `grabLead` before the first input (a number that JSON can hold). */
 export const NO_LEAD = -1e12;
+/** `grabLead` of a player whose input numbers started afresh between the snatch and the closed arms: until that hold is over the present counts. */
+const PRESENT = 1e12;
 /** Where the Grabber stood, in whole millimetres. */
 const MM = 1000;
 
@@ -157,7 +159,7 @@ function viewOf(world: Readonly<World>, p: Readonly<PlayerState>, input: Readonl
   const oldest = world.tick - ticksFor(g.lateS);
   if (!fresh) return oldest; // no new input this tick: only time runs
   if (view < 0 || !input) return world.tick;
-  const due = p.grabPhase === GRAB.HELD ? oldest : input.seq + p.grabLead - g.viewSlackS * TICK_RATE_HZ;
+  const due = p.grabPhase === GRAB.HELD ? oldest : Math.max(world.tick - ticksFor(g.viewLateS), input.seq + p.grabLead - g.viewSlackS * TICK_RATE_HZ);
   return Math.min(world.tick, Math.max(oldest, due, view));
 }
 
@@ -166,10 +168,18 @@ function viewOf(world: Readonly<World>, p: Readonly<PlayerState>, input: Readonl
  * time, so its view goes on one tick per input however slow or stuck the line is; `grabLead` follows a lead that grows at once, and one that shrinks (the
  * line gets slower, the phone draws later) by `viewDrift` ticks an input. From the snatch on it stands: a view more than `viewSlackS` behind it isn't
  * believed. Without this a player whose view stood still walked out of the arms, or shot on, for `lateS`.
+ * What this can't tell is a changed phone that claims a slow line all along (or slides into one by `viewDrift`): it is believed as an honest one would
+ * be, up to `viewLateS`, and so has up to about 0.8 s more than a phone on a normal line (accepted, `deferred-work.md`).
  */
 function noteView(world: Readonly<World>, p: PlayerState, input: Readonly<PlayerInput>, g: Readonly<GrabStats>): void {
   const view = viewTickOfInput(input);
-  p.grabLead = Math.max((view < 0 ? world.tick : Math.min(world.tick, view)) - input.seq, p.grabLead - g.viewDrift);
+  const lead = p.grabLead === PRESENT ? NO_LEAD : p.grabLead;
+  p.grabLead = Math.max((view < 0 ? world.tick : Math.min(world.tick, view)) - input.seq, lead - g.viewDrift);
+}
+
+/** This player's input numbers start afresh (a new tab, a drop and return): the old lead says nothing about them. Snatched at already: judged by the present from here on. */
+export function restartGrabLead(p: PlayerState): void {
+  p.grabLead = p.grabPhase === GRAB.OFFERED || p.grabPhase === GRAB.CAUGHT ? PRESENT : NO_LEAD;
 }
 
 /** One applied input of player `p`, before it moves them (`fresh` false: a tick without a new one). True: they are held on it. */

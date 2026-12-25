@@ -15,6 +15,9 @@ import { PLACEHOLDER_MAP } from "../map/placeholderMap";
 import type { DistrictMap } from "../map/districtMap";
 import { NEUTRAL_INPUT } from "../net/input";
 import { addPlayer, type PlayerState } from "../player/player";
+import { isGrabbed } from "../player/grab";
+import { knockPlayerDir } from "../player/knockback";
+import { ZOMBIE_STATE } from "./zombieTypes";
 import { linkPair } from "./chained";
 import { spawnZombie } from "./zombiePool";
 
@@ -177,6 +180,38 @@ describe("Story 15.8: two and the Behemoth", () => {
         expect(mine).toHaveLength(1);
         expect(mine[0]!.dirY).toBeLessThan(-0.99);
       }
+    }
+  });
+});
+
+describe("Story 15.8: a Grabber's closing arms and the line", () => {
+  /** A Grabber `from` metres west of p0 snatches; from that tick on p0 slides `m` metres east (0: stands). Until it holds them or has missed. */
+  const snatched = (from: number, m: number): { p: PlayerState; w: World; states: number[] } => {
+    const w = createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP, systems: { waves: () => {} } });
+    w.run.phase = "wave";
+    const p = addPlayer(w, "p0", 19 + from, 16);
+    addPlayer(w, "p1", 40, 28);
+    const id = spawnZombie(w, "grabber", 19, 16);
+    const states: number[] = [];
+    let seq = 0;
+    let slides = false;
+    for (let k = 0; k < 120 && !states.includes(ZOMBIE_STATE.HOLD) && !states.includes(ZOMBIE_STATE.SLIP); k++) {
+      if (m > 0 && !slides && w.zombies.state[id] === ZOMBIE_STATE.SNATCH) {
+        slides = true;
+        knockPlayerDir(p, 1, 0, m, T.knockS);
+      }
+      setInput(w, "p0", { ...NEUTRAL_INPUT, seq: ++seq });
+      step(w, TICK_DT_S);
+      if (states.at(-1) !== w.zombies.state[id]) states.push(w.zombies.state[id]!);
+    }
+    return { p, w, states };
+  };
+  it("who is still sliding when they close is held only within 2 m of it, as one who walks: from 1.1 m away the line saves them, from 0.9 m it doesn't; without a knock both are held", () => {
+    for (const [from, m, held] of [[1.1, 0, true], [1.1, T.knockM, false], [0.9, 0, true], [0.9, T.knockM, true]] as const) {
+      const s = snatched(from, m);
+      expect([s.states.at(-1), isGrabbed(s.p)], `${from} m away, knocked ${m} m`).toEqual([held ? ZOMBIE_STATE.HOLD : ZOMBIE_STATE.SLIP, held]);
+      expect(s.p.x - 19, `${from} m away, knocked ${m} m`).toBeCloseTo(from + m, 6);
+      expect(s.p.knockTicks).toBe(0);
     }
   });
 });

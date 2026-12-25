@@ -401,4 +401,35 @@ describe("Story 15.7: the Grabber as it is seen", () => {
     s.frame(5);
     expect([s.heard("zombie_grabber_snatch"), loops.length]).toEqual([0, 0]);
   });
+
+  it("the ring asks for the tick this screen shows: a friend who is safe at it has none, however far the state is", () => {
+    const s = stage();
+    s.until(() => s.zv.warnTime(s.id) > 0.2);
+    const rings = (view: number): number => {
+      s.v.tick(s.w, 1, view, 0.05);
+      s.v.draw(s.w, s.zv, () => 1, true, false);
+      return s.v.drawn.warns;
+    };
+    s.me.grabSafeTick = s.w.tick;
+    expect([rings(s.w.tick - 1), rings(s.w.tick)]).toEqual([0, 1]);
+  });
+
+  it("a new hold in a slot used before: its Grabber glides again before a wall can be what keeps it back", () => {
+    const s = stage({ d: 1.1 });
+    s.until(held(s.me));
+    s.frame(10); // it has held for longer than the settling time
+    const z = s.w.zombies;
+    // it leaves the drawn ones in the middle of the hold (its state stays, as in the online mirror) until its slot here is free
+    const [pos, count] = [z.alivePos[s.id] as number, z.aliveCount];
+    z.alivePos[s.id] = -1;
+    z.aliveCount = 0;
+    for (let i = 0; i < 5; i++) s.v.tick(s.w, 1, s.w.tick, 0.05);
+    z.alivePos[s.id] = pos;
+    z.aliveCount = count;
+    z.generation[s.id] = (z.generation[s.id] as number) + 1;
+    z.x[s.id] = z.prevX[s.id] = s.me.x - 1.14;
+    s.v.tick(s.w, 1, s.w.tick, 0.05);
+    s.v.place(s.id, z.generation[s.id] as number, s.me.x - 1.14, s.me.y);
+    expect(s.v.at.x).toBeGreaterThan(s.me.x - 1.14 + 0.05);
+  });
 });

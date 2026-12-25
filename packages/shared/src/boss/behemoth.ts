@@ -13,6 +13,7 @@ import type { PlayerState } from "../player/player";
 import { FLOW_UNREACHED, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell } from "../zombies/flowField";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
 import { maxZombieRadius } from "../zombies/zombieTypes";
+import { haveCome } from "../waves/arrivals";
 import { BOSS_ATTACK, BOSS_STATE, bossBodyOn, bossMaxHp, endlessBossHpMult, isBossWave, resetBoss } from "./bossState";
 import { flushBossHits } from "./bossDamage";
 import { bossStats, createAttackZone, startBossAttack, updateBossAttack } from "./telegraph";
@@ -205,7 +206,7 @@ function arrivalDue(world: Readonly<World>): boolean {
   const b = world.boss;
   if (b.state !== BOSS_STATE.NONE || b.wave === w.number) return false;
   if (!isBossWave(world.balance, w.number, world.run.endless, world.debug.bossWaves)) return false;
-  return w.size - w.queued >= Math.round(w.size * world.balance.boss.arriveAtFraction);
+  return haveCome(world, Math.round(w.size * world.balance.boss.arriveAtFraction));
 }
 
 /** F11 helper: this wave is a boss wave whose boss has not come yet (the wave can't end before it). */

@@ -182,17 +182,17 @@ describe("Story 6.9 G7 / D8–D10: you know what you lose", () => {
     const { world, players } = landed();
     const p = players[0]!;
     setLoadout(balance, p.loadout, ["smg", null]);
-    expect(crateOutcome(balance, p.loadout, "chainsaw", 2, out)).toMatchObject({ slot: 1, how: "empty" });
+    expect(crateOutcome(p.loadout, "chainsaw", 2, out)).toMatchObject({ slot: 1, how: "empty" });
     setLoadout(balance, p.loadout, ["pistol", "chainsaw"]);
     p.loadout.slots[1]!.ammo = 0;
-    expect(crateOutcome(balance, p.loadout, "chainsaw", 2, out)).toMatchObject({ slot: 1, how: "upgrade" });
+    expect(crateOutcome(p.loadout, "chainsaw", 2, out)).toMatchObject({ slot: 1, how: "upgrade" });
     expect(giveCrateWeapon(world, "p0", "assault_rifle", 2)).toBe(p.loadout.active); // both full: the active slot
     setLoadout(balance, p.loadout, ["pistol", "assault_rifle"]);
     p.loadout.slots[1]!.ammo = 1;
     expect(giveCrateWeapon(world, "p0", "assault_rifle", 2)).toBe(1);
     expect(p.loadout.slots[1]!.level).toBe(2);
     expect(p.loadout.slots[1]!.ammo).toBeGreaterThan(1);
-    expect(crateOutcome(balance, p.loadout, "assault_rifle", 2, out)).toMatchObject({ slot: -1, how: "refused" });
+    expect(crateOutcome(p.loadout, "assault_rifle", 2, out)).toMatchObject({ slot: -1, how: "refused" });
     p.loadout.slots[1]!.level = 3;
     expect(giveCrateWeapon(world, "p0", "assault_rifle", 2)).toBe(-1);
   });
@@ -205,7 +205,7 @@ describe("Story 6.9 G7 / D8–D10: you know what you lose", () => {
     p.loadout.slots[1]!.level = 3;
     p.loadout.slots[1]!.reloadTicks = 9;
     p.loadout.swapTicks = 4;
-    expect(crateOutcome(balance, p.loadout, "flamethrower", 2, out)).toMatchObject({ slot: 1, how: "replace" });
+    expect(crateOutcome(p.loadout, "flamethrower", 2, out)).toMatchObject({ slot: 1, how: "replace" });
     expect(giveCrateWeapon(world, "p0", "flamethrower", 2)).toBe(1);
     expect(p.loadout.slots[1]).toMatchObject({ weapon: "flamethrower", level: 2, reloadTicks: 0 });
     expect(p.loadout.slots[0].weapon).toBe("pistol");

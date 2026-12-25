@@ -139,7 +139,7 @@ function coldInCone(world: World, p: Readonly<PlayerState>, dirX: number, dirY: 
 /** How finely `flameOnBoss` looks across the cone: under 5 cm apart at either weapon's reach. */
 const BOSS_RAYS = 64;
 /**
- * Story 15.5 (main session's choice 18, designer's review pending): some flame gets to the Behemoth's body before the cold air. It is far
+ * Story 15.5 (designer's 18 A, 2026-12-25): some flame gets to the Behemoth's body before the cold air. It is far
  * bigger than a zombie, so its body counts, not its centre: a flame drawn on it hurts it, none doesn't. A jet's
  * flames keep to the middle of its cone (`JET_FLAME_SHARE`); a cone no cold air reaches into hurts it as ever.
  */

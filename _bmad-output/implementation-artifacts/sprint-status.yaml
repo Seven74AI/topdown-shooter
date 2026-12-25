@@ -321,6 +321,6 @@ development_status:
   15-4-stalker: done
   15-5-firefighter: done
   15-6-lineman: done
-  15-7-grabber: review  # branch story-15-7
+  15-7-grabber: done  # PR #95, 2026-12-25
   15-8-the-chained: in-progress  # part A on branch story-15-8, started from story-15-7
   epic-15-retrospective: optional
