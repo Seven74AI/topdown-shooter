@@ -331,6 +331,8 @@ export interface HudModel {
 }
 
 /** Most rush markers shown (the last-5 rule marks 5). */
+/** Below this share of their health a survivor's number (Story 16.3: and the controller's bar) is red. */
+export const LOW_HP_SHARE = 0.25;
 export const MAX_RUSH_MARKERS = 8;
 /** Most downed countdowns shown: one per player. */
 export const MAX_DOWNED_MARKERS = MAX_PLAYERS;

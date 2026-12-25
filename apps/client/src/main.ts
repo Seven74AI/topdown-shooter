@@ -42,6 +42,7 @@ import { seatStore, tvSeatStore } from "./net/seatStore";
 import { tvReloadStore } from "./net/tvReloadStore";
 import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvLostNote, tvOnlineUi } from "./net/tvPage";
 import type { TvRoomCard } from "./ui/uiState";
+import { controllerRun, controllerUi } from "./controller/controllerRun";
 import { shareLink } from "./ui/share";
 import { linkStore } from "./net/linkMonitor";
 import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/shared";
@@ -96,7 +97,20 @@ bindResolution(game, viewport); // Story 10.2-Q2: a Resolution change re-sizes t
 // Story 10.3-Q1 A: Battery saver (≤ 30 frames drawn a second). Phaser sets the loop's callback right after READY
 // (`Game.start`, same task), so the wrap goes in a microtask, before the first frame.
 bindBatterySaver();
-game.events.once(Phaser.Core.Events.READY, () => queueMicrotask(() => capFrames(game.loop)));
+game.events.once(Phaser.Core.Events.READY, () => queueMicrotask(() => {
+  capFrames(game.loop);
+  if (controllerRun.active) controllerRun.picture.sleep();
+}));
+
+// Story 16.3: a phone that is a controller draws no picture. (The dev throttle is run by the loop: `?lag` keeps it.)
+controllerRun.picture = {
+  sleep: () => {
+    if (game.isRunning && !activeThrottle.current) game.loop.sleep();
+  },
+  wake: () => {
+    if (game.isRunning) game.loop.wake();
+  },
+};
 
 // Performance overlay and ?stress timing (Story 1.11): release builds too.
 installPerfProbe(game, urlOptions().debug);
@@ -110,6 +124,8 @@ reportProbes.run = () => {
   const screen = uiStore.get();
   if (screen.kind === "results") return { seed: screen.seed, wave: screen.wave };
   if (screen.kind !== "playing") return null;
+  const controller = controllerRun.state; // Story 16.3
+  if (controller) return { seed: controller.runSeed, wave: controller.wave };
   const scene = game.scene.getScene("Game") as GameScene | null;
   const world = scene?.reportWorld();
   return scene && world ? { seed: scene.runSeed, wave: world.waves.number } : null;
@@ -224,7 +240,7 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
         dawnS: clientBalance().waves.evac.dawnS, // Story 6.11
         pageHidden: () => document.hidden, // re-review 2 (RR2-M1)
         lastShownMs: () => lastShownMs,
-        ui: tv ? tvOnlineUi(uiStore, tv) : uiStore,
+        ui: tv ? tvOnlineUi(uiStore, tv) : controllerUi(uiStore, () => lobbyStore.joinedInfo()?.controller === true), // Story 16.3: a phone in a TV room is a controller
       }),
     });
     uiStore.set(tv ? { kind: "tv", room: tv, note: "", button: "" } : { kind: "lobby", code: room.roomId });

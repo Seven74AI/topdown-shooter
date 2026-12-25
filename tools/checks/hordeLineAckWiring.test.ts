@@ -21,7 +21,8 @@ describe("Story 8.13: the slow-line ack is wired end to end", () => {
   });
 
   it("the phone and the bots send the newest tick they received as the ack", () => {
-    expect(code("apps", "client", "src", "sim", "NetSimHost.ts")).toMatch(/encodeInput\(buf, this\.sendBytes, Math\.max\(this\.snapshots\.latestTick, this\.horde\.latestTick\), this\.now\(\)\)/);
+    expect(code("apps", "client", "src", "sim", "NetSimHost.ts")).toMatch(/this\.inputs\.run\(frameDtS, viewTick, Math\.max\(this\.snapshots\.latestTick, this\.horde\.latestTick\)\)/);
+    expect(code("apps", "client", "src", "sim", "InputStepper.ts")).toMatch(/encodeInput\(buf, this\.sendBytes, ackTick, this\.now\(\)\)/);
     expect(code("tools", "bots", "botClient.ts")).toMatch(/encodeInput\(this\.input, this\.inputBytes, SEND_ACK \? Math\.max\(state\.tick, this\.horde\.tick\) : -1, performance\.now\(\)\)/);
   });
 });

@@ -5,6 +5,7 @@ import { uiStore } from "../ui/uiState";
 import { skipsStartScreen, urlOptions } from "../debug/urlOptions";
 import { urlHasDevSwitch } from "../debug/soloDevSwitches";
 import { accountSession } from "../net/account";
+import { controllerRun } from "../controller/controllerRun";
 import { prewarmAmbience } from "../audio/ambience";
 import type { GameSceneData } from "./GameScene";
 import type { NetSession } from "../net/session";
@@ -103,6 +104,7 @@ export class BootScene extends Phaser.Scene {
       uiStore.handle("startSolo", () => this.startSolo());
       uiStore.handle("startOnline", (session) => this.startOnline(session));
       if (uiStore.get().kind === "tv") return; // Story 16.2: /tv has its own first screen
+      if (controllerRun.started > 0) return; // Story 16.3: a phone that took its controller back meanwhile (a reload mid-run)
       uiStore.set(error ? { kind: "start", error } : { kind: "start" });
     });
   }

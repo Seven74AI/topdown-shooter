@@ -99,6 +99,7 @@ import {
   type NetEventContext,
   type NetPinged,
   type PlayerInput,
+  ackTickFrom,
   type PlayerLeft,
   type PlayerLeftReason,
   type PlayerRemoved,
@@ -1232,6 +1233,32 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.updateFreeze();
   }
 
+  /** What is left of a hold's 120 s, in ticks (at least 1: 0 means "not held"). */
+  private holdLeftTicks(hold: Readonly<{ atMs: number }>): number {
+    return Math.max(1, Math.round((this.holdS - (performance.now() - hold.atMs) / 1000) * TICK_RATE_HZ));
+  }
+
+  /**
+   * Story 16.3 (16.2 review L8): the holds run on the real clock while a frozen World's tick stands still, so the shown
+   * "reconnecting 1:43" (`heldUntilTick` − the tick) is set again whenever it is a second off. A normal room that waits
+   * (nobody connected, or the 3-2-1) gets the same.
+   * Review L1: in a TV room the phones still look on, so a body dropped just before or during the wait leaves once its
+   * 3 s are over by the clock, and shows its clock from then on (`RunController.endDrop` says which bodies stay).
+   */
+  private keepHeldClocks(): void {
+    const controller = this.controller;
+    if (!controller) return;
+    const tick = controller.world.tick;
+    const standMs = (controller.world.balance.player.returnMinHoldTicks / TICK_RATE_HZ) * 1000;
+    for (const [playerId, hold] of this.holds) {
+      if (this.tvRoom && performance.now() - hold.atMs >= standMs) controller.endDrop(playerId);
+      const s = this.state.players.get(playerId);
+      if (!s || s.heldUntilTick === 0) continue; // a body still standing after its drop shows no clock yet
+      const until = tick + this.holdLeftTicks(hold);
+      if (Math.abs(s.heldUntilTick - until) >= TICK_RATE_HZ) s.heldUntilTick = until;
+    }
+  }
+
   /** Story 8.1 (AC 3): the seat's hold ends (a reconnect, a takeover or inputs again after a quiet hold). */
   private endHold(member: Member, via: "token" | "guest" | "input"): void {
     const hold = this.holds.get(member.playerId);
@@ -2254,7 +2281,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
           const hold = this.holds.get(playerId);
           const s = this.state.players.get(playerId);
           const w = this.controller?.world;
-          if (hold && s && w) s.heldUntilTick = w.tick + Math.max(1, Math.round((this.holdS - (performance.now() - hold.atMs) / 1000) * TICK_RATE_HZ));
+          if (hold && s && w) s.heldUntilTick = w.tick + this.holdLeftTicks(hold);
           this.updateFreeze();
         },
         onQuietHold: (playerId) => {
@@ -2412,6 +2439,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const phase = this.state.phase;
     if (!controller || this.shuttingDown || (phase !== "build" && phase !== "wave" && phase !== "vote" && phase !== "extract")) return;
     if (this.state.frozen && this.tvRoom) syncState(this.state, controller); // Story 16.2 review M2: its phones are still here: they see what they buy and their Ready
+    if (this.state.frozen) this.keepHeldClocks();
     if (this.state.frozen) return; // Story 8.1 (F6): nobody connected, or the 3-2-1 is running: the World waits
     if (this.savingQuit) return; // Story 8.5: Save and quit is writing: the World waits (nothing after the save is lost)
     // Story 10.12 (B2): admin cheats apply here, before the step (one-threaded, a stable tick order). A restart ends the run.
@@ -2624,7 +2652,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     for (const [playerId, hold] of this.holds) {
       if (!controller.holdPlayer(playerId)) continue;
       const s = this.state.players.get(playerId);
-      if (s) s.heldUntilTick = controller.world.tick + Math.max(1, Math.round((this.holdS - (performance.now() - hold.atMs) / 1000) * TICK_RATE_HZ));
+      if (s) s.heldUntilTick = controller.world.tick + this.holdLeftTicks(hold);
     }
     if (this.holds.size > 0) syncState(this.state, controller);
     this.updateFreeze();
@@ -3306,18 +3334,20 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     if (!member) return;
     // Story 8.13: the newest tick this phone has received times the line to it (the slow-line horde skip).
     this.horde?.ack(client, this.inputAck, performance.now(), this.inputSendMs);
+    // Story 16.3 (review L7): a controller's input has no view tick; its ack says when it was made.
+    const ackTick = this.tvRoom && this.controller ? ackTickFrom(this.inputAck, this.controller.world.tick) : -1;
     this.inputAck = -1;
     this.inputSendMs = -1;
     // Story 8.1 (AC 2): inputs again on the same socket after a quiet hold: the seat returns (F4) first.
     // A late input made while the line was down (F7: `isStaleInput`) is no sign of life.
-    if (this.holds.get(member.playerId)?.reason === "quiet" && this.controller && !this.controller.isStaleInput(input)) this.endHold(member, "input");
+    if (this.holds.get(member.playerId)?.reason === "quiet" && this.controller && !this.controller.isStaleInput(input, ackTick)) this.endHold(member, "input");
     if (!this.tvRoom) {
       this.controller?.queueInput(member.playerId, input);
       return;
     }
     // Story 16.2: the player aimed at the TV's picture, so the shot is tested at the tick the TV drew; the TV gets the input at once.
     const controller = this.controller;
-    const queued = controller?.queueInput(member.playerId, input, this.screen?.viewAt(controller.world.tick) ?? -1);
+    const queued = controller?.queueInput(member.playerId, input, this.screen?.viewAt(controller.world.tick) ?? -1, ackTick);
     if (queued) this.forwardInput(member.slot, queued);
   }
 }
