@@ -141,6 +141,22 @@ describe("Story 15.8: they come as two", () => {
     expect(three.waves.typeTarget.reduce((x, y) => x + y, 0)).toBe(three.waves.size);
   });
 
+  it("the cheat's mix with one left in the queue and no pair alive: it comes as a Walker, and the wave ends", () => {
+    const w = wave(5, [-1, -1, -1, -1]);
+    w.debug.waveMix = ["chained"];
+    Object.assign(w.waves, { queued: 1, size: 1, remaining: 1 + w.zombies.aliveCount });
+    const came = new Map<number, number>();
+    w.events.subscribe((e) => {
+      if (e.type === "zombie.killed") came.set(w.zombies.type[e.zombieId]!, (came.get(w.zombies.type[e.zombieId]!) ?? 0) + 1);
+    });
+    for (let k = 0; k < 2000 && w.run.phase === "wave"; k++) {
+      expect(w.waves.queued).toBeGreaterThanOrEqual(0);
+      if (k % 40 === 39) for (const i of Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount))) killZombie(w, i, "p0", "pistol");
+      step(w, TICK_DT_S);
+    }
+    expect([w.run.phase, came.get(CHAINED), came.get(0)]).toEqual(["build", undefined, 1]);
+  });
+
   it.each(["pool", "alive"] as const)("one free place (%s): the pair waits and nobody comes alone; two and it comes", (kind) => {
     const w = wave(5, [-1, CHAINED, -1, -1]);
     for (const i of Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount))) killZombie(w, i, "p0", "pistol");
@@ -169,5 +185,9 @@ describe("Story 15.8: they come as two", () => {
     expect(w.waves.queued).toBe(2);
     killZombie(w, others[0]!, "p0", "pistol");
     expect(most(200)).toBe(2);
+    expect(w.run.phase).toBe("wave");
+    for (const i of Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount))) killZombie(w, i, "p0", "pistol");
+    for (let k = 0; k < 100 && w.run.phase === "wave"; k++) step(w, TICK_DT_S);
+    expect([w.run.phase, w.waves.queued, w.waves.remaining], "the wave ends").toEqual(["build", 0, 0]);
   });
 });

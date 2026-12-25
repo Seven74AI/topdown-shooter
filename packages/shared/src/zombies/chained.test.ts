@@ -231,6 +231,16 @@ describe("Story 15.8: the line sweeps", () => {
     expect(s.swept.length).toBe(0);
   });
 
+  it("one pair is gone and the next is tied on the other side of a player: nothing went over them; the same line jumping there does", () => {
+    for (const next of [true, false]) {
+      const s = open(X, Y, across(X - 1, Y, 1, 0, 3.8));
+      s.go(across(X - 1, Y, 1, 0, 3.8));
+      if (next) linkPair(s.w, s.a, s.b);
+      for (let k = 0; k < 3; k++) s.go(across(X + 1, Y, 1, 0, 3.8));
+      expect(s.swept.length, `another pair ${next}`).toBe(next ? 0 : 1);
+    }
+  });
+
   it("only in a wave, and never a player who is down, protected or in god mode (control: 1 knock)", () => {
     const cases: Record<string, (s: Scene) => void> = {
       control: noop,

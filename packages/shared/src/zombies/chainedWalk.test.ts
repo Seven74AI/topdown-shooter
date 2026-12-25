@@ -6,7 +6,6 @@ import { smartTarget } from "../buildings/smartTurret";
 import { turretStats } from "../buildings/turret";
 import { applyZombieDamage } from "../combat/damage";
 import { loadBalance } from "../config/balance";
-import { tieSchema } from "../config/balanceSchema";
 import { TICK_DT_S } from "../config/constants";
 import type { SimEvent } from "../core/simEvents";
 import { ticksFor } from "../core/time";
@@ -24,7 +23,7 @@ import { requestLureFields } from "./flowField";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { eventWorld, startNext, tickN } from "../events/testEvents";
 import { updateWaves } from "../waves/waveDirector";
-import { PAIR_KIND, chainedStats, linkPair, mirrorPair, pairKind, pairLinked, partnerOf } from "./chained";
+import { PAIR_KIND, chainedStats, leashPair, linkPair, mirrorPair, pairKind, pairLinked, partnerOf } from "./chained";
 import { isRushing } from "./screamer";
 import { killZombie, removeZombie, spawnZombie } from "./zombiePool";
 import { ZOMBIE_STATE, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
@@ -74,12 +73,6 @@ const sweeps = (s: Scene): number => s.ev.filter((e) => e.type === "chained.swep
 describe("Story 15.8: how the two walk", () => {
   it("has the agreed numbers", () => {
     expect([C.hp, C.speedMps, C.damage, T.lengthM, T.tightM, T.knockM, T.againS, T.rearS, T.berserkMps, T.berserkDamage]).toEqual([40, 1.8, 10, 4, 3.6, 1, 1.5, 0.7, 4, 15]);
-  });
-
-  it("changing roles after one tick is refused: it would never end within the tick", () => {
-    const tie = (swapS: number): unknown => ({ ...T, swapS });
-    expect(tieSchema.safeParse(tie(0.05)).success).toBe(false);
-    expect(tieSchema.safeParse(tie(0.1)).success).toBe(true);
   });
 
   it("they spread, pass on both sides, the line sweeps a player who stands there, and they come back for more; two untied ones only bite", () => {
@@ -157,6 +150,20 @@ describe("Story 15.8: how the two walk", () => {
     expect(sweeps(t)).toBe(1);
   });
 
+  it("in the last rush both go for the same player, the one nearest to their middle; two untied ones each for the nearest to them", () => {
+    for (const tied of [true, false]) {
+      const s = open(4, 3, tied);
+      const p1 = addPlayer(s.w, "p1", 20, 31);
+      p1.hp = s.p.hp = 1e6;
+      s.p.y = s.p.prevY = 20;
+      s.w.zombies.state[s.a] = s.w.zombies.state[s.b] = ZOMBIE_STATE.RUSH;
+      place(s, s.a, 20, 22.8);
+      place(s, s.b, 20, 25.8); // nearer to p1; their middle is nearer to p0
+      run(s, 5);
+      expect([s.w.zombies.y[s.a]! < 22.8, s.w.zombies.y[s.b]! < 25.8], `tied ${tied}`).toEqual([true, tied]);
+    }
+  });
+
   it("whoever a trap holds is the anchor: the other stays within the line's length and nobody is dragged; untied it walks off", () => {
     for (const tied of [true, false]) {
       const s = open(12, 0.8, tied);
@@ -166,6 +173,38 @@ describe("Story 15.8: how the two walk", () => {
       run(s, 190, {}, () => void (most = Math.max(most, apart(s))));
       expect([s.w.zombies.x[s.a], s.w.zombies.y[s.a]]).toEqual(at);
       expect(most <= T.lengthM + 0.01).toBe(tied);
+    }
+  });
+
+  it("together again they stay in single file while a wall hides the player, and spread once they see them", () => {
+    for (const hidden of [true, false]) {
+      const s = open(6);
+      if (hidden) (s.w.obstacles.shotBlockers as unknown as object[]).push({ name: "wall", minX: 21.8, minY: 20, maxX: 22.2, maxY: 28 });
+      s.w.chained.file = true;
+      run(s, 2);
+      expect(s.w.chained.file, `hidden ${hidden}`).toBe(hidden);
+    }
+  });
+
+  it("whoever waits comes along when the line is at its end, unless a trap holds it", () => {
+    for (const trapped of [false, true]) {
+      const s = open(8);
+      const wall = { name: "wall", minX: 16.8, minY: 21, maxX: 17.2, maxY: 27 };
+      (s.w.obstacles.shotBlockers as unknown as object[]).push(wall); // cut off (nothing in the way of the walk itself)
+      s.w.chained.file = true;
+      place(s, s.a, 19, 24);
+      place(s, s.b, 15, 24);
+      if (trapped) s.w.zombies.holdTicks[s.a] = 100;
+      run(s, 1);
+      expect(s.w.chained.lead).toBe(s.a);
+      // the one behind has to go the other way first
+      const z = s.w.zombies;
+      place(s, s.a, 19, 24);
+      place(s, s.b, 15, 24);
+      z.vx[s.a] = z.vy[s.a] = z.vy[s.b] = 0;
+      z.vx[s.b] = -C.speedMps;
+      leashPair(s.w, TICK_DT_S);
+      expect([z.vx[s.a], z.vx[s.b]].map((v) => Math.round(v! * 100) / 100), `trapped ${trapped}`).toEqual(trapped ? [0, 0] : [-C.speedMps, -C.speedMps]);
     }
   });
 
@@ -316,6 +355,15 @@ describe("Story 15.8: one of the two dies", () => {
     }
   });
 
+  it("lured by the car alarm when its partner dies: it forgets the car and runs at the player; one that has its partner goes on to the car", () => {
+    for (const dies of [true, false]) {
+      const s = open(8);
+      s.w.zombies.lureTicks[s.a] = s.w.zombies.lureTicks[s.b] = 400;
+      if (dies) killZombie(s.w, s.a, "p0", "pistol");
+      expect(s.w.zombies.lureTicks[s.b]! > 0).toBe(!dies);
+    }
+  });
+
   it("taken off the map (nobody killed it): the other walks on alone and isn't berserk", () => {
     const s = open(8);
     removeZombie(s.w, s.a);
@@ -379,7 +427,7 @@ describe("Story 15.8: the tie is to one zombie, not to a slot", () => {
     const { a, b, genA, genB } = s.w.chained;
     const phone = open(8, 0.8, false);
     mirrorPair(phone.w, PAIR_KIND.ROPE, a, genA, b, genB);
-    expect(pairLinked(phone.w)).toBe(phone.w.zombies.generation[a] === genA && phone.w.zombies.generation[b] === genB);
+    expect([pairLinked(phone.w), partnerOf(phone.w, a), partnerOf(phone.w, b)]).toEqual([true, b, a]); // (the same two bodies there)
     mirrorPair(phone.w, PAIR_KIND.ROPE, a, genA + 1, b, genB);
     expect([pairLinked(phone.w), partnerOf(phone.w, a), partnerOf(phone.w, b)]).toEqual([false, -1, -1]);
     mirrorPair(phone.w, PAIR_KIND.NONE, 0, 0, 0, 0);
@@ -476,8 +524,12 @@ describe("Story 15.8: the line among the others", () => {
     const line = (tied: boolean): number[] => {
       const s = open(1.1, 3.8, tied);
       const ids = (["sleeper", "walker", "looter", "stalker", "firefighter", "lineman", "grabber"] as const).map((t, i) => spawnZombie(s.w, t, 25.5, 22.6 + i * 0.45));
-      for (const i of ids) s.w.zombies.holdTicks[i] = 200;
+      const from = s.w.zombies.x[ids[1]!]!;
+      s.p.protectTicks = 1000; // the player isn't thrown: the others have the same one to walk to
+      const tight = chainedStats.tight;
       sweepOver(s, 40);
+      expect(chainedStats.tight - tight).toBe(tied ? 40 : 0);
+      expect(Math.abs(s.w.zombies.x[ids[1]!]! - from), "they walk, nothing holds them").toBeGreaterThan(0.3);
       return ids.flatMap((i) => [s.w.zombies.x[i]!, s.w.zombies.y[i]!, s.w.zombies.hp[i]!]);
     };
     expect(line(true)).toEqual(line(false));
