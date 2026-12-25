@@ -344,6 +344,7 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
 - **Measured** (`docs/art/epic-15-choices-2/game/shoot-grabber.mjs`, a run with the Grabber, this container, one run each): sheets 38.94 MB before, 38.92 after; kept copies 18.59 and 18.47 MB; all pictures baked in 21.3 s and 22.1 s at 844 wide, 16.3 s and 16.6 s at 568 (in the background; two runs before gave 21.3 and 20.8, so the difference is about the noise). Longest step on the main thread 2.3 to 6 ms before, 3.3 to 3.9 after.
 - **Stills:** 420 (before and after, both looks, 844 and 568).
 - **Tests** (`grabberArt.raster.test.ts`, `charSheetSize.test.ts`): the cut takes only empty pixels, of the picture and of its light layers; as dense as the others in fewer pixels; every layer trimmed at its own place; no wider sheet. Three deliberate breaks each failed one.
+- **He stays in place** (`docs/art/epic-15-choices-2/game/check-trim.mjs`): the 20 cut pictures against the same pixels in their whole square, drawn by the game's renderer 240 times (up to 24 angles): the middle differs by at most 0.02 px, at most 1 pixel differs clearly. The warning, the snatch, the hold, the slip and the fall are not cut and did not change; the tests that nothing touches their edges still pass.
 - **Not checked:** a real phone (load time and look); `makeSheet` calling `trimFrames` has no test of its own, it was seen in the browser.
 
 ## Change Log
