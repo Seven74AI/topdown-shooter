@@ -131,8 +131,8 @@ describe("Story 15.8: how the two walk", () => {
     }
   });
 
-  /** The two come from (sx, sy) at a player who always stands at (x, y): what reaches them until there is a line hit (`line`) or anything at all. */
-  const reached = (x: number, y: number, sx: number, sy: number, line: boolean): number => {
+  /** The two come from (sx, sy) and (bx, by) at a player who always stands at (x, y): what reaches them until there is a line hit (`line`) or anything at all. */
+  const reached = (x: number, y: number, sx: number, sy: number, line: boolean, bx = sx, by = sy + 0.8): number => {
     const s = open(8);
     const hold = (): void => {
       s.p.hp = s.p.maxHp; // (whom the line pushed stands there again)
@@ -142,7 +142,7 @@ describe("Story 15.8: how the two walk", () => {
     };
     hold();
     place(s, s.a, sx, sy);
-    place(s, s.b, sx, sy + 0.8);
+    place(s, s.b, bx, by);
     let n = 0;
     for (let t = 0; t < 500 && n === 0; t++) {
       run(s, 1, {}, hold);
@@ -156,11 +156,16 @@ describe("Story 15.8: how the two walk", () => {
       for (const [x, sx] of [[dx, dx + 6], [FAR.x - dx, FAR.x - dx - 6]] as const) expect(reached(x, dy, sx, 6, false), `${x}, ${dy}`).toBeGreaterThan(0);
   });
 
-  it.each([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3])("%s m beside an edge of the map the line is still tight: whoever stands there is swept, from wherever they come (nearer than one of them can pass, at least bitten)", (d) => {
-    for (const [sx, sd] of [[18, 6], [24, 8], [29, 8]] as const) { // along it, straight at it, slanting
-      expect(reached(24, d, sx, sd, d >= 1.25), `north, from ${sx}, ${sd}`).toBeGreaterThan(0);
-      expect(reached(24, FAR.y - d, sx, FAR.y - sd, d >= 1.25), `south, from ${sx}, ${sd}`).toBeGreaterThan(0);
-    }
+  it("near a corner where there is still room for the line, it sweeps", () => {
+    for (const [x, y] of [[2, 2.5], [2.5, 2.5], [3, 2.5]] as const) expect(reached(x, y, 9, 3, true), `${x}, ${y}`).toBeGreaterThan(0);
+  });
+
+  it.each([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3])("%s m beside any edge of the map the line is still tight: whoever stands there is swept, from wherever they come (nearer than one of them can pass, at least bitten)", (d) => {
+    // `u` along the edge, `v` away from it
+    const edges: Record<string, (u: number, v: number) => [number, number]> = { north: (u, v) => [u, v], south: (u, v) => [u, FAR.y - v], west: (u, v) => [v, u], east: (u, v) => [FAR.x - v, u] };
+    for (const [name, at] of Object.entries(edges))
+      for (const [u, v] of [[18, 3], [18, 6], [24, 8], [29, 8]] as const) // along it, straight at it, slanting
+        for (const half of [0.4, -0.4]) expect(reached(...at(24, d), ...at(u, v - half), d >= 1.25, ...at(u, v + half)), `${name}, from ${u}, ${v}, ${half}`).toBeGreaterThan(0);
   });
 
   it("in the wave's last rush both go straight at the player and bite; a tight line still sweeps", () => {
