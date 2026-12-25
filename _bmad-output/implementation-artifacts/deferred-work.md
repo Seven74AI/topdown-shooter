@@ -193,3 +193,8 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 15.3 (2026-12-24)
 
 - **`RoofLifeView.test.ts` › "V8 heap sampling …" fails when it runs alone** (owner: main session, after Epic 15). Repro: `npx vitest run apps/client/src/render/city/RoofLifeView.test.ts -t heap`. Story 15.3's reviewer saw it fail 9 of 9 on master too, so it isn't this story's (500 to 1,180 bytes a frame in `updatePlumes`, limit 64); 1 of 1 on the story branch (872). The whole file mostly passes, so it depends on what ran before; the optimiser not being warm is suspected, not proven. It failed once in a whole client run as well (11,536 B in `updateFans`).
+
+## From Story 15.4 (2026-12-25 review)
+
+- **After a real drop the phone steps back a moment** (owner: main session). Seen in the middle of a Stalker's blow: 0.9 m back, and the end of the arms once more. Older than 15.4: `NetSimHost.rebaseAfterGap` (Story 8.1) starts the render clock again from the newest tick after a reconnect, on purpose, while the reconnecting panel covers the picture. By reading, not reproduced.
+- **A bot that can't die and a Spitter can stand 2.5 m apart for ever** (owner: main session). `runHeadless({ seed: 17, players: 1, god: true })` never ends, on master (`6c336ed4`) and with 15.4: wave 6, a corner between them, neither hits the other. Bots only; 119 of 120 seeds end on master.
