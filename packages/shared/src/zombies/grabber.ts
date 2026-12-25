@@ -44,6 +44,11 @@ const look = (p: PlayerState): void => {
   reach.bestD2 = d2;
 };
 
+/** Whom arms that are open at (x, y) along (fx, fy) would catch now (the warning's ring), or null. */
+export function grabTarget(world: Readonly<World>, x: number, y: number, fx: number, fy: number): PlayerState | null {
+  const g = grabStatsOf(world.balance);
+  return g ? takeable(world as World, x, y, fx, fy, g.reachM) : null;
+}
 /** The nearest player a Grabber at (x, y) may take within `m`, in front of it along (fx, fy) (0, 0: all round), or null. A tie: the lower id. */
 function takeable(world: World, x: number, y: number, fx: number, fy: number, m: number): PlayerState | null {
   reach.world = world;

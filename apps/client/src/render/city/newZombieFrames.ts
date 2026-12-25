@@ -4,32 +4,35 @@
  * ones only a dying body shows at half (as Story 9.4). Pure (the bake worker imports it).
  */
 import type { FirefighterPose } from "./firefighterArt";
+import type { GrabberPose } from "./grabberArt";
 import type { LinemanPose } from "./linemanArt";
 import type { LooterPose } from "./looterArt";
 import type { RiotKey } from "./riotArt";
 import type { ScreamKey } from "./screamerArt";
 import type { SleeperPose } from "./sleeperArt";
 
-export type NewZombieType = "screamer" | "riot" | "sleeper" | "looter" | "firefighter" | "lineman";
-export const isNewZombie = (t: string): t is NewZombieType => t === "screamer" || t === "riot" || t === "sleeper" || t === "looter" || t === "firefighter" || t === "lineman";
+export type NewZombieType = "screamer" | "riot" | "sleeper" | "looter" | "firefighter" | "lineman" | "grabber";
+export const isNewZombie = (t: string): t is NewZombieType => t === "screamer" || t === "riot" || t === "sleeper" || t === "looter" || t === "firefighter" || t === "lineman" || t === "grabber";
 
-/** Looks per type: SC-A, SC-C; RZ-A, RZ-C (designer 2026-12-24: "A, AB, AB"); SL-B, SL-C; LO-A, LO-B, LO-C; FF-A, FF-B, FF-C; LM-D, LM-H, LM-I. */
-export const NEW_ZOMBIE_LOOKS: Readonly<Record<NewZombieType, number>> = { screamer: 2, riot: 2, sleeper: 2, looter: 3, firefighter: 3, lineman: 3 };
+/** Looks per type: SC-A, SC-C; RZ-A, RZ-C (designer 2026-12-24: "A, AB, AB"); SL-B, SL-C; LO-A, LO-B, LO-C; FF-A, FF-B, FF-C; LM-D, LM-H, LM-I; GR-B, GR-C. */
+export const NEW_ZOMBIE_LOOKS: Readonly<Record<NewZombieType, number>> = { screamer: 2, riot: 2, sleeper: 2, looter: 3, firefighter: 3, lineman: 3, grabber: 2 };
 /** Half-size of their walk frame, in drawing radii. */
-export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { screamer: 1.7, riot: 1.5, sleeper: 1.8, looter: 1.9, firefighter: 2.15, lineman: 2.47 };
+export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { screamer: 1.7, riot: 1.5, sleeper: 1.8, looter: 1.9, firefighter: 2.15, lineman: 2.47, grabber: 3.45 };
 /** Story 15.5: the density of the Firefighter's walk (px per radius; the others' is 34): FF-C's loose hose makes his pictures wide, and so his sheet holds no more pixels than a full 512 × 512. 91 px/m: more than a phone shows. */
 export const FIREFIGHTER_WALK_PX_PER_R = 32;
 /** Story 15.6: the Lineman's walk: the cable he drags makes his pictures wide, and his sheet too holds no more pixels than a full 512 × 512 (81 px/m). */
 export const LINEMAN_WALK_PX_PER_R = 28.5;
+/** Story 15.7: the Grabber: its arms reach 1.2 m ahead of it, so its walk, its snatch and its slip hold their sheets to 512 × 512 at this (66 px/m); closer, where you look at it longest, more (`GRABBER_PICS`). */
+export const GRABBER_PX_PER_R = 23;
 /** The px per radius of a walk loop drawn at another density than the others (undefined: theirs). */
-export const walkPxPerR = (t: string): number | undefined => (t === "firefighter" ? FIREFIGHTER_WALK_PX_PER_R : t === "lineman" ? LINEMAN_WALK_PX_PER_R : undefined);
+export const walkPxPerR = (t: string): number | undefined => (t === "firefighter" ? FIREFIGHTER_WALK_PX_PER_R : t === "lineman" ? LINEMAN_WALK_PX_PER_R : t === "grabber" ? GRABBER_PX_PER_R : undefined);
 /**
  * The radius (m) each type is drawn at: the drawings are in real metres. The Riot zombie's 0.42 m is the plan's (his shoulders and
  * shield are wider than the 0.35 m body the simulation moves through doors).
  */
-export const NEW_ZOMBIE_DRAW_R_M: Readonly<Record<NewZombieType, number>> = { screamer: 0.35, riot: 0.42, sleeper: 0.35, looter: 0.35, firefighter: 0.35, lineman: 0.35 };
+export const NEW_ZOMBIE_DRAW_R_M: Readonly<Record<NewZombieType, number>> = { screamer: 0.35, riot: 0.42, sleeper: 0.35, looter: 0.35, firefighter: 0.35, lineman: 0.35, grabber: 0.35 };
 
-export interface NewZombiePic<K extends string = ScreamKey | RiotKey | SleeperKey | LooterKey | FirefighterKey | LinemanKey> {
+export interface NewZombiePic<K extends string = ScreamKey | RiotKey | SleeperKey | LooterKey | FirefighterKey | LinemanKey | GrabberKey> {
   readonly key: K;
   /** Frame half-size in radii, density (px per radius). */
   readonly ext: number;
@@ -122,4 +125,28 @@ export const LINEMAN_PICS: readonly LinemanPic[] = [
   ...Array.from({ length: 10 }, (_, i) => lm(`drain${i}`, "drain", i / 10, 2.45)),
   ...[2.45, 2.4, 2.3, 2.25].map((ext, i) => lm(`strike${i + 1}`, "strike", (i + 1) / 4, ext)),
   ...[2.45, 2.45, 2.4, 2.4, 2.4, 2.4, 2.45, 2.4, 2.4].map((ext, i) => lm(`death${i + 1}`, "death", (i + 1) / 9, ext, DEAD)),
+];
+
+/** A Grabber picture: the pose and its number in it. */
+export type GrabberKey = `${"reach" | "snatch" | "hold" | "over" | "slip" | "death"}${number}`;
+export interface GrabberPic extends NewZombiePic<GrabberKey> {
+  readonly pose: GrabberPose;
+  /** How far into the pose (0 to 1). */
+  readonly k: number;
+}
+const gr = (key: GrabberKey, pose: GrabberPose, k: number, ext: number, pxPerR: number): GrabberPic => ({ key, pose, k, ext, pxPerR });
+/** The two pictures of a hold have one size: they lie on each other. */
+export const HOLD_EXT = 2.95;
+const HOLD_PX_PER_R = 28;
+/**
+ * The page's frames, less the first of the warning and of the fall (it stands there as it walks), of the snatch (the warning's last)
+ * and of the slip (the hold). `hold`: its body and one arm, under the player; `over`: the other arm, the hand and the head, over them.
+ */
+export const GRABBER_PICS: readonly GrabberPic[] = [
+  ...[1, 2, 3, 4, 5].map((i) => gr(`reach${i}`, "reach", i / 5, 3.15, 26)),
+  ...[1, 2, 3, 4].map((i) => gr(`snatch${i}`, "snatch", i / 4, 3.6, GRABBER_PX_PER_R)),
+  ...Array.from({ length: 6 }, (_, i) => gr(`hold${i}`, "hold", i / 6, HOLD_EXT, HOLD_PX_PER_R)),
+  ...Array.from({ length: 6 }, (_, i) => gr(`over${i}`, "holdover", i / 6, HOLD_EXT, HOLD_PX_PER_R)),
+  ...[3.4, 3.66, 3.2, 2.85].map((ext, i) => gr(`slip${i + 1}`, "slip", (i + 1) / 4, ext, GRABBER_PX_PER_R)),
+  ...[3.5, 3.3, 3.35, 3.45].map((ext, i) => gr(`death${i + 1}`, "death", (i + 1) / 4, ext, DEAD)),
 ];

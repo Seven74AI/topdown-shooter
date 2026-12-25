@@ -48,8 +48,8 @@ export { BODY_SHEET };
 
 /** Character sheets are packed at most this wide (B13: tighter sheets, smaller re-uploads than 2048-wide rows). */
 export const CHAR_SHEET_PX = 512;
-/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512; Story 15.5: so does the Firefighter's (the air his tank blows, FF-C's loose hose); Story 15.6: and the Lineman's (his cable). */
-export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_(firefighter|lineman)_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
+/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512; Story 15.5: so does the Firefighter's (the air his tank blows, FF-C's loose hose); Story 15.6: and the Lineman's (his cable); Story 15.7: the Grabber's (its arms) in two rows of five. */
+export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_(firefighter|lineman)_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : /^chars_grabber_[a-z]$/.test(key) ? 1.6 * CHAR_SHEET_PX : CHAR_SHEET_PX);
 /** Small additive / sprite pictures the views pool (`CharacterFxView`, the drips and sacs). */
 export const TEX_CHAR_FX = "chars_fx";
 export const FX_SAC = "fx_sac_a";
@@ -107,6 +107,7 @@ const LOOP_SHEETS: Readonly<Record<LoopType, readonly string[]>> = {
   looter: [0, 1, 2].map((v) => sheetOf("looter", v)),
   firefighter: [0, 1, 2].map((v) => sheetOf("firefighter", v)),
   lineman: [0, 1, 2].map((v) => sheetOf("lineman", v)),
+  grabber: [0, 1].map((v) => sheetOf("grabber", v)),
 };
 export function loopReady(type: LoopType, v: number): boolean {
   const sheets = LOOP_SHEETS[type];
@@ -1011,6 +1012,7 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   looter: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("looter", v, k))),
   firefighter: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("firefighter", v, k))),
   lineman: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("lineman", v, k))),
+  grabber: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("grabber", v, k))),
 };
 export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {
   return isLoopType(type) ? ((WALK[type][v % WALK[type].length] as readonly string[]) ?? null) : null;

@@ -4,7 +4,7 @@ import { SNAPSHOT_RING_SIZE, SnapshotRing, type SampledPose } from "./snapshots"
 import { EventQueue } from "./eventQueue";
 import { fakePlayer, fakeState } from "./fakeRoom";
 
-const pose = (): SampledPose => ({ x: Number.NaN, y: Number.NaN, heading: Number.NaN });
+const pose = (): SampledPose => ({ x: Number.NaN, y: Number.NaN, heading: Number.NaN, grab: "" });
 
 describe("SnapshotRing", () => {
   it("interpolates between the two snapshots around the render tick", () => {

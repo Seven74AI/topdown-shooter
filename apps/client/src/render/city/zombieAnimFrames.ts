@@ -8,9 +8,11 @@
  * (then they fade, ZC-A) and bake at half density, 17 px per radius (≈ 49 px/m, above the 36 px/m the game shows).
  */
 import type { ZombieTypeId } from "@topdown/shared";
-import { BODY_SHEET, FIREFIGHTER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS } from "./newZombieFrames";
+import { BODY_SHEET, FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS } from "./newZombieFrames";
 import type { PartT, Pose } from "./zombieAnimArt";
 
+/** A picture shown on a living zombie: finer than the dying ones (Story 15.7: the Grabber's wide ones aren't all at `STRIKE_PX_PER_R`). */
+export const isLivingPic = (f: Readonly<AnimFrameDef>): boolean => f.pxPerR > DEATH_PX_PER_R;
 /** The density of the strike pictures (= `CHAR_PX_PER_R`) and of the death pictures (half). */
 export const STRIKE_PX_PER_R = 34;
 export const DEATH_PX_PER_R = 17;
@@ -114,6 +116,7 @@ export const ANIM_FRAMES: Readonly<Record<ZombieTypeId, readonly AnimFrameDef[]>
   looter: LOOTER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
   firefighter: FIREFIGHTER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
   lineman: LINEMAN_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })), // Story 15.6
+  grabber: GRABBER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })), // Story 15.7
 };
 
 /** The frame name of picture `key` of look `v` (`zx_<type>_<letter>_<key>`), built once per (type, look, key). */
@@ -140,5 +143,7 @@ export function animSheetFor(type: ZombieTypeId, v: number, key: string): string
   if (type === "looter" && key.startsWith("drop")) return `${animSheetOf(type, v)}drop`;
   if (type === "firefighter" && key.startsWith("smother")) return `${animSheetOf(type, v)}${Number(key.slice(7)) < 5 ? "cold" : "air"}`; // Story 15.5: the same
   if (type === "lineman" && key.startsWith("drain")) return `${animSheetOf(type, v)}${Number(key.slice(5)) < 5 ? "feed" : "live"}`; // Story 15.6: the same
+  if (type === "grabber" && /^(reach|snatch)/.test(key)) return `${animSheetOf(type, v)}open`; // Story 15.7: the warning and the snatch; a hold's two pictures
+  if (type === "grabber" && /^(hold|over)/.test(key)) return `${animSheetOf(type, v)}${key.slice(0, 4)}`;
   return isGoreKey(key) ? goreSheetOf(type, v) : animSheetOf(type, v);
 }

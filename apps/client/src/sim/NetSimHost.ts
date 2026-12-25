@@ -11,6 +11,7 @@ import {
   grabAim,
   grabStatsOf,
   isGrabbed,
+  readGrab,
   decodeInput,
   encodeInput,
   MUZZLE_OFFSET_M,
@@ -295,7 +296,7 @@ export class NetSimHost implements SimHost {
   /** Story 6.5: `clock.estimateTick` this frame (the telegraph fill). */
   private serverTickNow = Number.NaN;
   private disposed = false;
-  private readonly pose: SampledPose = { x: 0, y: 0, heading: 0 };
+  private readonly pose: SampledPose = { x: 0, y: 0, heading: 0, grab: "" };
   /** Story 2.9: reused `playerInfo` answer. */
   private readonly info: { slot: number; name: string; look: string } = { slot: 0, name: "", look: "" };
   private latest: RunStateView | null = null;
@@ -1161,6 +1162,8 @@ export class NetSimHost implements SimHost {
     p.y = p.prevY = this.predictor.renderY(alpha);
     p.facingX = this.predictor.facingX;
     p.facingY = this.predictor.facingY;
+    const grab = this.predictor.me?.grabWire ?? ""; // Story 15.7: my hold as I play it
+    if (p.grabWire !== grab) readGrab(p, grab);
   }
 
   /** Others: the interpolated snapshot at the render tick (the latest state before the first). */
@@ -1170,7 +1173,9 @@ export class NetSimHost implements SimHost {
       pose.x = s.x;
       pose.y = s.y;
       pose.heading = s.heading;
+      pose.grab = s.grab ?? "";
     }
+    if (p.grabWire !== pose.grab) readGrab(p, pose.grab); // Story 15.7
     p.x = pose.x;
     p.y = pose.y;
     p.prevX = pose.x;

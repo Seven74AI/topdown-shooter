@@ -208,6 +208,8 @@ const CROSS_COLOR = 0xffffff;
 /** Their "Bo · 14 s" label: centred this far inward from the arrow tip (CSS px), in this colour. */
 const MATE_LABEL_INSET_PX = MATE_LABEL_INSET_CSS_PX;
 const MATE_DOWNED_COLOR = "#ff6b6b";
+/** Story 15.7: an off-screen teammate in a Grabber's arms: "Bo · held 4 s". */
+const HELD_WORD = "held ";
 const NAME_COLOR = "#ffffff";
 /** Story 5.24 (D7): a teammate ghost's label ("Bo · Auto-turret"), CSS px × dpr, in the sender's colour. */
 const GHOST_LABEL_PX = 12;
@@ -650,6 +652,8 @@ export class HudScene extends Phaser.Scene {
   private readonly ghostLabels: Phaser.GameObjects.Text[] = [];
   private readonly shownGhostLabels: string[] = new Array<string>(MAX_PLAYERS).fill("");
   private readonly shownNames: string[] = new Array<string>(MAX_PLAYERS).fill("");
+  /** Story 15.7: by slot, the sign drawn in `crosses` is the held one. */
+  private readonly heldCross: boolean[] = new Array<boolean>(MAX_PLAYERS).fill(false);
   /** Name tags currently in the downed colour (the off-screen "Bo · 14 s" label), by slot. */
   private readonly redNames: boolean[] = new Array<boolean>(MAX_PLAYERS).fill(false);
   private readonly mateArrows: Phaser.GameObjects.Triangle[] = [];
@@ -948,6 +952,7 @@ export class HudScene extends Phaser.Scene {
     this.shownGhostLabels.fill("");
     this.mateArrows.length = 0;
     this.crosses.length = 0;
+    this.heldCross.fill(false);
     for (let slot = 0; slot < MAX_PLAYERS; slot++) {
       this.names.push(this.add.text(0, 0, "", this.nameStyle()).setOrigin(0.5).setVisible(false));
       this.ghostLabels.push(this.add.text(0, 0, "", this.ghostLabelStyle(slot)).setOrigin(0.5, 1).setVisible(false)); // Story 5.24
@@ -1379,6 +1384,16 @@ export class HudScene extends Phaser.Scene {
     g.clear();
     g.fillStyle(CROSS_COLOR, 1).fillRect(-arm, -t / 2, arm * 2, t).fillRect(-t / 2, -arm, t, arm * 2);
     return g;
+  }
+
+  /** Story 15.7: the held sign, as large as the "+": two arms closing round somebody. */
+  private drawHands(g: Phaser.GameObjects.Graphics): void {
+    const k = this.arrowDpr;
+    const r = CROSS_PX * k;
+    g.clear();
+    g.fillStyle(CROSS_COLOR, 1).fillCircle(0, 0, r * 0.36);
+    g.lineStyle(CROSS_THICK_PX * 0.8 * k, CROSS_COLOR, 1);
+    for (const side of [0, Math.PI]) g.beginPath().arc(0, 0, r * 0.84, side - 1.15, side + 1.15).strokePath();
   }
 
   /** Story 5.12 / 10.10 (AC 8): swap + consumable — above the Build cluster while it is up, else bottom right. */
@@ -2705,9 +2720,10 @@ export class HudScene extends Phaser.Scene {
       const arrow = this.mateArrows[slot] as Phaser.GameObjects.Triangle;
       const cross = this.crosses[slot] as Phaser.GameObjects.Graphics;
       const label = m.teammateNames[slot] ?? "";
-      const offDowned = mk.visible && mk.downed;
+      const alarm = mk.downed || mk.held; // Story 15.7: both need help now
+      const offDowned = mk.visible && alarm;
       // Off screen and down: who, and how long they have ("Bo · 14 s"), in red beside the arrow.
-      const text = offDowned ? `${label || "Teammate"} · ${mk.secs} s` : label;
+      const text = offDowned ? `${label || "Teammate"} · ${mk.held ? HELD_WORD : ""}${mk.secs} s` : label;
       if (text !== this.shownNames[slot]) {
         this.shownNames[slot] = text;
         name.setText(text);
@@ -2732,7 +2748,7 @@ export class HudScene extends Phaser.Scene {
         name.setPosition(mk.sx, ny).setVisible(label !== "");
         continue;
       }
-      const pulse = mk.downed ? pulseScale(now) * MATE_DOWNED_SCALE : 1;
+      const pulse = alarm ? pulseScale(now) * MATE_DOWNED_SCALE : 1;
       if (offDowned) {
         // Inward from the arrow, kept fully on screen.
         const inset = MATE_LABEL_INSET_PX * k * MATE_DOWNED_SCALE;
@@ -2753,9 +2769,14 @@ export class HudScene extends Phaser.Scene {
         .setPosition(mk.x, mk.y)
         .setRotation(mk.angle)
         .setScale(base * pulse)
-        .setAlpha(mk.downed ? pulseAlpha(now) : 1)
+        .setAlpha(alarm ? pulseAlpha(now) : 1)
         .setVisible(true);
-      if (mk.downed) {
+      if (alarm) {
+        if (this.heldCross[slot] !== mk.held) {
+          this.heldCross[slot] = mk.held;
+          if (mk.held) this.drawHands(cross);
+          else this.drawCross(cross);
+        }
         const inset = CROSS_INSET_PX * k * pulse; // scales with the arrow, so the "+" never touches it
         cross
           .setPosition(mk.x - Math.cos(mk.angle) * inset, mk.y - Math.sin(mk.angle) * inset)

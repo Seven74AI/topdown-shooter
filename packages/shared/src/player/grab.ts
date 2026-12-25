@@ -177,7 +177,7 @@ export function stepGrab(world: Readonly<World>, p: PlayerState, input: Readonly
     p.grabDy = d < MIN_LEN ? p.grabFy : Math.round((dy / d) * DIR_SCALE) + 0;
     p.knockTicks = 0;
   }
-  if (serverSide && p.grabPhase !== before) p.grabWire = wireOf(p);
+  if (p.grabPhase !== before) p.grabWire = wireOf(p);
   return p.grabPhase === GRAB.HELD;
 }
 

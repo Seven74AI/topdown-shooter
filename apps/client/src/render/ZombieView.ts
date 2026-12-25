@@ -4,10 +4,10 @@ import { fuseProgress, swellPulse, swellStage, swellTint } from "./bloaterLook";
 import { GurgleCues, windupScale } from "./spitCue";
 import { CHAR_EXTENT_R } from "./city/spriteArt";
 import { castSeen, charFx, charReady, needSheet, veinSheetOf, ensureCharacterSheets, frameSide, isLoopType, layerNames, loopReady, pumpCharacters, walkFrames, zombieSheet, type LayerNames } from "./city/charactersAtlas";
-import { ANIM_FRAMES, STRIKE_PX_PER_R, animFrame, animSheetFor, animSheetOf } from "./city/zombieAnimFrames";
+import { ANIM_FRAMES, animFrame, isLivingPic, animSheetFor, animSheetOf } from "./city/zombieAnimFrames";
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
-import { FACE_DOWN_S, FACE_UP_S, PLAN, newPoseSample } from "./newZombiePlan";
-import { NOW_FEED, NOW_FLEE, NOW_RISE, NOW_SCREAM, NOW_SMOTHER, NOW_STEAL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
+import { FACE_DOWN_S, FACE_UP_S, PLAN, grabberFaceM, newPoseSample } from "./newZombiePlan";
+import { NOW_FEED, NOW_FLEE, NOW_HOLD, NOW_RISE, NOW_SCREAM, NOW_SLIP, NOW_SMOTHER, NOW_SNATCH, NOW_STEAL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
 import { LooterBag } from "./looterPlan";
 import { ramp } from "./animSample";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
@@ -19,7 +19,7 @@ import { breath, glowPulse, loopSeconds, phaseOffset, sway, zombieAnim } from ".
 import { CharacterFxView } from "./CharacterFxView";
 import { fxLow } from "./fx/fxQuality";
 import { HT, litCorners } from "./gunFx";
-import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, PLACE_NEAR_M, ZOMBIE_STATE, hasBody, isLyingState, isScreamState, isSwellState, isWindupState, placeNear, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
+import { TICK_DT_S, screamElapsedTicks, ZOMBIE_TYPES, bloaterLookIndex, bruteLookIndex, headingToRad, PLACE_NEAR_M, ZOMBIE_STATE, hasBody, isGrabState, isGrabberBusyState, isLyingState, isScreamState, isSwellState, isWindupState, placeNear, type PlayerState, type Balance, type World, type ZombieTypeId } from "@topdown/shared";
 import { shoveGruntSound, shoveHitSound, sleeperUpSound } from "../audio/epic14Sounds";
 import { playSfxAt, type SfxName } from "../audio/placeholderSfx";
 import { CRAWLER_GROAN, GroanCues, WALKER_GROAN, groanHeard } from "./groanCue";
@@ -46,17 +46,18 @@ const ANIM_SHEETS: readonly (readonly string[])[] = ZOMBIE_TYPES.map((t) => Arra
 /** A strike is not restarted while it reaches or holds (s, per type index). */
 const STRIKE_T: readonly number[] = ZOMBIE_TYPES.map((t) => STRIKE[t].holdS);
 const STRIKE_K: readonly number[] = ZOMBIE_TYPES.map((t) => (STRIKE_FRAME[t] >= 0 ? (ANIM_FRAMES[t][STRIKE_FRAME[t]]?.ext ?? 1) / CHAR_EXTENT_R[t] : 1));
-/** Stories 14.3 / 14.4: each look's pose pictures and their half-sizes (radii), by type index; `LIVING`: the full-density ones. */
+/** Stories 14.3 / 14.4: each look's pose pictures and their half-sizes (radii), by type index; `LIVING`: the ones a living zombie shows. */
 const POSE_NAMES: readonly (readonly (readonly string[])[])[] = ZOMBIE_TYPES.map((t) => (isNewZombie(t) ? ZOMBIE_FRAMES[t].map((_, v) => ANIM_FRAMES[t].map((f) => animFrame(t, v, f.key))) : []));
 const POSE_SHEETS: readonly (readonly (readonly string[])[])[] = ZOMBIE_TYPES.map((t) => (isNewZombie(t) ? ZOMBIE_FRAMES[t].map((_, v) => ANIM_FRAMES[t].map((f) => animSheetFor(t, v, f.key))) : []));
 const POSE_EXT: readonly (readonly number[])[] = ZOMBIE_TYPES.map((t) => (isNewZombie(t) ? ANIM_FRAMES[t].map((f) => f.ext) : []));
-const LIVING: readonly (readonly boolean[])[] = ZOMBIE_TYPES.map((t) => ANIM_FRAMES[t].map((f) => f.pxPerR === STRIKE_PX_PER_R));
+const LIVING: readonly (readonly boolean[])[] = ZOMBIE_TYPES.map((t) => ANIM_FRAMES[t].map((f) => isLivingPic(f)));
 const SCREAMER = ZOMBIE_TYPES.indexOf("screamer");
 const RIOT = ZOMBIE_TYPES.indexOf("riot");
 const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
 const LOOTER = ZOMBIE_TYPES.indexOf("looter");
 const FIREFIGHTER = ZOMBIE_TYPES.indexOf("firefighter");
 const LINEMAN = ZOMBIE_TYPES.indexOf("lineman");
+const GRABBER = ZOMBIE_TYPES.indexOf("grabber");
 /** Up, it faces the player until it has moved this far (m), however fast the screen draws. */
 const FIRST_STEP_M = 0.02;
 /** A move longer than this between two frames is a respawn / teleport, not a step of the walk loop. */
@@ -104,6 +105,8 @@ const LOOKS = {
   firefighter: { depth: 5.65, cue: null },
   // Story 15.6: the same
   lineman: { depth: 5.66, cue: null },
+  // Story 15.7: the same (what goes over the player it holds: `GrabberView`)
+  grabber: { depth: 5.67, cue: null },
 } as const satisfies Record<ZombieTypeId, ZombieLook>;
 
 const lookOf = (type: ZombieTypeId): ZombieLook => LOOKS[type];
@@ -132,6 +135,14 @@ const variantIndexOf = (type: ZombieTypeId, id: number, gen: number, look: numbe
  * positions are already interpolated; solo it comes from movement as before. A slot's image is
  * re-initialized when it reappears after a gap or when its generation changes (a new zombie).
  */
+/** Story 15.7 (`GrabberView`): where a Grabber that holds somebody is drawn: at the player's drawn place, not at its own. */
+export interface GrabPlacer {
+  /** Slot `id` stands at (x, y) in the World: `at` says where it is drawn. False: there. */
+  place(id: number, gen: number, x: number, y: number): boolean;
+  readonly at: { readonly x: number; readonly y: number; readonly angle: number; readonly turned: boolean };
+  /** How far through its squeeze (0 to 1) slot `id` is; −1: it holds nobody on this screen. */
+  loopOf(id: number): number;
+}
 export class ZombieView {
   private readonly images: (Phaser.GameObjects.Image | undefined)[] = [];
 
@@ -260,6 +271,8 @@ export class ZombieView {
   fireNear: ((id: number) => boolean) | null = null;
   /** Story 15.6: Lineman `id` has a machine in his reach (`LinemanView`). */
   feeds: ((id: number) => boolean) | null = null;
+  /** Story 15.7: where a Grabber is drawn, and whom it holds on this screen (`GrabberView`). */
+  grabs: GrabPlacer | null = null;
   // ── Story 15.2: the Sleepers. While one lies, `BodiesView` draws it and nothing here does ──
   /** The frame it was last seen lying in, and where it stood when it was up. */
   private readonly lieFrame: Int32Array;
@@ -555,15 +568,21 @@ export class ZombieView {
       }
       const mx = cx - px;
       const my = cy - py;
+      const held = ti === GRABBER && this.grabs?.place(id, gen, drawX, drawY) === true ? this.grabs.at : null;
+      if (held) {
+        drawX = held.x;
+        drawY = held.y;
+      }
       const faces = ti === SLEEPER && this.risesTo(world, id, rising, u * this.riseS, drawX, drawY);
       if (faces) this.turned[id] = 1;
       else if (this.streamedHeading) this.lastAngle[id] = headingToRad(z.heading[id] as number);
       else if (mx * mx + my * my > MIN_TURN_MOVE_M * MIN_TURN_MOVE_M) this.lastAngle[id] = Math.atan2(my, mx);
       const shield = this.balance.zombies.types[type]?.shield !== undefined;
-      if (!this.streamedHeading && shield) this.lastAngle[id] = z.facing[id] as number; // Story 14.4: where the shield points (online: the streamed heading)
+      if (!this.streamedHeading && (shield || (ti === GRABBER && (isWindupState(z.state[id] as number) || isGrabberBusyState(z.state[id] as number))))) this.lastAngle[id] = z.facing[id] as number; // Story 14.4: where the shield points (online: the streamed heading)
       // Story 5.6: a winding-up Spitter stands still (no movement heading): it faces the nearest standing player. Story 14.3: a warning or screaming Screamer too (its streamed heading byte is its clock).
       // Story 14.4: a Riot zombie pulling back to shove keeps showing where his shield really points (it turns only so fast).
-      if (!shield && (isWindupState(z.state[id] as number) || isScreamState(z.state[id] as number))) {
+      if (held?.turned) this.lastAngle[id] = held.angle;
+      if (!shield && ti !== GRABBER && (isWindupState(z.state[id] as number) || isScreamState(z.state[id] as number))) {
         this.near.d2 = Infinity;
         this.near.x = drawX;
         this.near.y = drawY;
@@ -602,6 +621,7 @@ export class ZombieView {
           // Story 9.10: the wind-up growl fills the windup (balance `windupS`); the hit sounds when it leaves WINDUP
           playSfxAt("zombie_brute_windup", drawX, drawY, 0, this.balance.zombies.types.brute?.windupS ?? 0);
         } else if (type === "riot") shoveGruntSound(drawX, drawY, this.variant[id] as number); // Epic 14 (RS-A)
+        else if (type === "grabber") playSfxAt("zombie_grabber_warn", drawX, drawY); // Story 15.7 (GR1-B)
         else if (type === "spitter") {
           img.setFrame(SPITTER_WINDUP_FRAMES[(id * 7 + gen) % SPITTER_WINDUP_FRAMES.length] as string);
           const pan = this.gurgles.windupStarted(drawX, drawY, this.scene.cameras.main.worldView, now / 1000);
@@ -754,9 +774,9 @@ export class ZombieView {
     // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump); a Firefighter: how far through his step
     if (type === "looter") this.looterBag = this.bag.of(id, world.zombies.generation[id] as number, world.looter.bag);
     const m = type === "looter" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
-    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" || type === "lineman" ? (this.walkPhase[id] as number) : m < MAX_STEP_M ? m : 0;
+    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" || type === "lineman" ? (this.walkPhase[id] as number) : type === "grabber" ? (this.grabs?.loopOf(id) ?? 0) : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
-    const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : type === "lineman" && this.feeds?.(id) ? NOW_FEED : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
+    const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : type === "lineman" && this.feeds?.(id) ? NOW_FEED : isGrabState(st) ? ((this.grabs?.loopOf(id) ?? -1) >= 0 ? NOW_HOLD : NOW_SNATCH) : st === ZOMBIE_STATE.SLIP ? NOW_SLIP : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
     if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
       this.endPose(id, img);
       return false;
@@ -1307,6 +1327,18 @@ export class ZombieView {
    * Story 6.3 (EyesView): the image of zombie slot `id` if it was drawn this frame (its position and
    * rotation are the drawn pose), else undefined.
    */
+  /** Story 15.7: how far ahead of its middle slot `id`'s face is (m), a Grabber; seconds into its warning (−1: none); its look. */
+  readonly faceAheadM = (id: number): number => grabberFaceM(this.posing[id] === 1 ? (this.poseShown[id] as number) : -1);
+  warnTime(id: number): number {
+    return this.posing[id] === 1 ? this.poses.time(id, NOW_WINDUP) : -1;
+  }
+  /** Slot `id` shows a hold's picture. */
+  holds(id: number): boolean {
+    return this.posing[id] === 1 && this.poses.time(id, NOW_HOLD) >= 0;
+  }
+  drawnLook(id: number): number {
+    return this.variant[id] as number;
+  }
   drawnImage(id: number): Phaser.GameObjects.Image | undefined {
     const img = this.images[id];
     return img && img.visible && this.shownFrame[id] === this.frame ? img : undefined;

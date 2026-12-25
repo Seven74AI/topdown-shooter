@@ -1,6 +1,6 @@
 import { MAX_PLAYERS } from "@topdown/shared";
 import { edgeArrow } from "./edgeArrow";
-import { TEAMMATE_DOWNED, TEAMMATE_OUT, type HudModel } from "../scenes/hudModel";
+import { TEAMMATE_DOWNED, TEAMMATE_HELD, TEAMMATE_OUT, type HudModel } from "../scenes/hudModel";
 import { PULSE_SCALE_AMP } from "./pulse";
 import type { ScreenRect } from "./eventArrow";
 
@@ -29,7 +29,9 @@ export interface TeammateMarker {
   angle: number;
   slot: number;
   downed: boolean;
-  /** Seconds left on the downed countdown (0 when not downed). */
+  /** Story 15.7: in a Grabber's arms: marked as a downed one is (both need help now), with its own sign and words. */
+  held: boolean;
+  /** Seconds left on the downed countdown, or of the hold (else 0). */
   secs: number;
   /** The teammate's own screen position (for the name tag when on screen). */
   sx: number;
@@ -37,7 +39,7 @@ export interface TeammateMarker {
 }
 
 export const createTeammateMarkers = (): TeammateMarker[] =>
-  Array.from({ length: MAX_PLAYERS }, () => ({ visible: false, x: 0, y: 0, angle: 0, slot: 0, downed: false, secs: 0, sx: 0, sy: 0 }));
+  Array.from({ length: MAX_PLAYERS }, () => ({ visible: false, x: 0, y: 0, angle: 0, slot: 0, downed: false, held: false, secs: 0, sx: 0, sy: 0 }));
 
 type MarkerModel = Pick<HudModel, "teammates" | "teammateSlot" | "teammateFlags" | "teammateSecs" | "teammateCount" | "camX" | "camY" | "camZoom">;
 
@@ -58,7 +60,8 @@ export function teammateMarkers(model: MarkerModel, screenW: number, screenH: nu
       const m = out[used++] as TeammateMarker;
       m.slot = slot;
       m.downed = (flags & TEAMMATE_DOWNED) !== 0;
-      m.secs = m.downed ? (model.teammateSecs[i] as number) : 0;
+      m.held = !m.downed && (flags & TEAMMATE_HELD) !== 0;
+      m.secs = m.downed || m.held ? (model.teammateSecs[i] as number) : 0;
       m.sx = ((model.teammates[i * 2] as number) - model.camX) * model.camZoom;
       m.sy = ((model.teammates[i * 2 + 1] as number) - model.camY) * model.camZoom;
       m.visible = edgeArrow(m.sx, m.sy, screenW, screenH, margin, m);
@@ -76,7 +79,7 @@ export function teammateMarkers(model: MarkerModel, screenW: number, screenH: nu
  * same scale) inside the tip. `k` px per CSS px. No allocation.
  */
 export function teammateArrowRect(m: Readonly<TeammateMarker>, k: number, out: ScreenRect): ScreenRect {
-  const scale = (m.downed ? MATE_DOWNED_SCALE * (1 + PULSE_SCALE_AMP) : 1) * k;
+  const scale = (m.downed || m.held ? MATE_DOWNED_SCALE * (1 + PULSE_SCALE_AMP) : 1) * k;
   const a = MATE_ARROW_CSS_PX * scale;
   const c = Math.cos(m.angle);
   const s = Math.sin(m.angle);
@@ -92,8 +95,8 @@ export function teammateArrowRect(m: Readonly<TeammateMarker>, k: number, out: S
   let minY = Math.min(y0, y1, y2) - pad;
   let maxX = Math.max(x0, x1, x2) + pad;
   let maxY = Math.max(y0, y1, y2) + pad;
-  if (m.downed) {
-    // review L3: the "+" (an axis-aligned square of half the arm, at the inset behind the point)
+  if (m.downed || m.held) {
+    // review L3 (15.7: or the hands, as large): the "+" (an axis-aligned square of half the arm, at the inset behind the point)
     const cx = -c * MATE_CROSS_INSET_CSS_PX * scale;
     const cy = -s * MATE_CROSS_INSET_CSS_PX * scale;
     const arm = MATE_CROSS_CSS_PX * scale;
@@ -115,7 +118,7 @@ export function teammateArrowRect(m: Readonly<TeammateMarker>, k: number, out: S
  * `textW` / `textH` are the label's measured size (canvas px). Returns false (nothing written) when there is no label.
  */
 export function teammateLabelRect(m: Readonly<TeammateMarker>, k: number, textW: number, textH: number, screenW: number, screenH: number, out: ScreenRect): boolean {
-  if (!m.visible || !m.downed) return false;
+  if (!m.visible || !(m.downed || m.held)) return false;
   const inset = MATE_LABEL_INSET_CSS_PX * k * MATE_DOWNED_SCALE;
   const hw = textW / 2 + MATE_LABEL_PAD_CSS_PX * k;
   const hh = textH / 2 + MATE_LABEL_PAD_CSS_PX * k;

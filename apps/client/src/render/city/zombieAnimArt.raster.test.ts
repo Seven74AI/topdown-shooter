@@ -38,8 +38,8 @@ const acidPx = (d: Uint8ClampedArray): number => {
   }
   return n;
 };
-const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "firefighter", "lineman"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3, firefighter: 3, lineman: 3 };
+const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "firefighter", "lineman", "grabber"];
+const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3, firefighter: 3, lineman: 3, grabber: 2 };
 
 /** Stories 14.3 / 14.4: poses shown on a living zombie: full density. */
 const LIVING = ["screamer inhale", "screamer warn", "screamer scream", "riot pull", "riot shove", "riot brace", "riot flinch", "sleeper body", "sleeper bed", ...["lie1", "lie2", "lie3", "lie4", "rise1", "rise2", "rise3", "rise4", "rise5", "rise6", "rise7", "strike1", "strike2", "strike3"].map((k) => `sleeper ${k}`), ...["steal1", "steal2", "steal3", "steal4", "steal5", ...Array.from({ length: 10 }, (_, i) => `flee${i}`)].map((k) => `looter ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `smother${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `firefighter ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `drain${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `lineman ${k}`)];

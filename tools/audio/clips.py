@@ -269,6 +269,9 @@ E15 = {
     "z_lineman_hum": ("LM1_A", (677736, 449013)),  # Story 15.6
     "z_machine_off": ("LM2_B", (512471, 853286, 443465)),
     "z_lineman_strike": ("LM3_B", (136542, 399183)),
+    "z_grabber_warn": ("GR1_B", (676988, 676479)),  # Story 15.7
+    "z_grabber_snatch": ("GR2_A", (60004, 495118)),
+    "z_grabber_hold": ("GR3_B", (676986, 803939)),
 }
 
 # Story 15.2 review: a clip whose short peaks are held down (dB), so that it can play as loud as the scream without distorting.

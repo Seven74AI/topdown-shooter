@@ -1,4 +1,4 @@
-import { FADE_S, PLAN, backhandAt, blockAt, blowAt, clawAt, fleeAt, riseAt, flinchAt, feedAt, grabAt, screamAt, shoveAt, smotherAt, stealAt, warningAt, type PoseSample } from "./newZombiePlan";
+import { FADE_S, PLAN, armsOpenAt, backToWalkAt, backhandAt, blockAt, blowAt, clawAt, fleeAt, riseAt, flinchAt, feedAt, grabAt, holdAt, screamAt, shoveAt, slipAt, smotherAt, snatchAt, stealAt, warningAt, type PoseSample } from "./newZombiePlan";
 import { clamp01 } from "./animSample";
 import type { NewZombieType } from "./city/newZombieFrames";
 
@@ -16,6 +16,10 @@ export const NOW_FLEE = 5;
 export const NOW_SMOTHER = 6;
 /** A Lineman with a machine in reach. */
 export const NOW_FEED = 7;
+/** A Grabber's arms whip shut, it has somebody in them, and it let go (or missed). */
+export const NOW_SNATCH = 8;
+export const NOW_HOLD = 9;
+export const NOW_SLIP = 10;
 
 const NEVER = -1e9;
 
@@ -113,7 +117,7 @@ export class NewZombiePoses {
 
   /**
    * The moment slot `id` shows now into `s`; false: it just walks. `simS`: seconds the simulation has counted in this
-   * state (Screamer) the metres it moved since the last frame (Looter) or how far through his step he is (Firefighter, Lineman: 0 to 1), `windupS`: how long the windup (a Sleeper's getting up, a theft) lasts, `now` / `dt`: the scene's time and frame (s).
+   * state (Screamer) the metres it moved since the last frame (Looter) or how far through his step he is (Firefighter, Lineman: 0 to 1) or through its squeeze (Grabber: 0 to 1), `windupS`: how long the windup (a Sleeper's getting up, a theft) lasts, `now` / `dt`: the scene's time and frame (s).
    */
   sample(id: number, type: NewZombieType, state: number, simS: number, windupS: number, now: number, dt: number, s: PoseSample): boolean {
     if (type === "screamer") {
@@ -184,6 +188,27 @@ export class NewZombiePoses {
       if (grabAt(now - (this.attack[id] as number), s)) return true;
       if ((this.clock[id] as number) <= 0) return false;
       feedAt(simS, this.clock[id] as number, s);
+      return true;
+    }
+    if (type === "grabber") {
+      const was = this.mode[id] as number;
+      const here = this.first[id] !== NEVER; // it was on this screen before: what it does now, it started now
+      this.first[id] = now;
+      if (state !== was) {
+        this.mode[id] = state;
+        this.clock[id] = 0;
+        // straight from the warning to helpless: the arms close on nothing first
+        if (state === NOW_SLIP) this.clock[id] = !here ? PLAN.grabber.slipS : was === NOW_WINDUP ? -PLAN.grabber.snatchS : 0;
+        if (state === NOW_WALK && here) this.pull[id] = now;
+      } else this.clock[id] = (this.clock[id] as number) + dt;
+      const t = this.clock[id] as number;
+      if (state === NOW_WALK) return this.last[id] !== NEVER && backToWalkAt(this.last[id] as number, now - (this.pull[id] as number), s);
+      if (state === NOW_WINDUP) armsOpenAt(t, s);
+      else if (state === NOW_SNATCH) snatchAt(t, s);
+      else if (state === NOW_HOLD) holdAt(simS, s);
+      else if (t < 0) snatchAt(t + PLAN.grabber.snatchS, s);
+      else slipAt(t, s);
+      this.last[id] = s.w > 0.5 ? s.b : s.a;
       return true;
     }
     if (state === NOW_WINDUP) {

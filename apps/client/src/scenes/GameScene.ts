@@ -24,6 +24,7 @@ import {
   type ThrowStats,
   PROJECTILE_POOL_CAPACITY,
   TICK_RATE_HZ,
+  isGrabbed,
   ZOMBIE_POOL_CAPACITY,
   activeSlot,
   addPlayer,
@@ -93,6 +94,7 @@ import { ACID_CUE_MS, FireCue } from "../render/fireCue";
 import { StatusIconView } from "../render/StatusIconView";
 import { FirefighterView } from "../render/FirefighterView";
 import { LinemanView } from "../render/LinemanView";
+import { GrabberView } from "../render/GrabberView";
 import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
@@ -198,6 +200,7 @@ import {
   MAX_DOWNED_MARKERS,
   MAX_RUSH_MARKERS,
   TEAMMATE_DOWNED,
+  TEAMMATE_HELD,
   TEAMMATE_OUT,
   createHudModel,
   fuelPercent,
@@ -469,8 +472,8 @@ export class GameScene extends Phaser.Scene {
     m.teammates[i * 2] = view ? view.x : p.x;
     m.teammates[i * 2 + 1] = view ? view.y : p.y;
     m.teammateSlot[i] = info.slot;
-    m.teammateFlags[i] = (p.status === "downed" ? TEAMMATE_DOWNED : 0) | (p.status === "out" ? TEAMMATE_OUT : 0);
-    m.teammateSecs[i] = p.status === "downed" ? Math.ceil(p.downedTicksLeft / TICK_RATE_HZ) : 0;
+    m.teammateFlags[i] = (p.status === "downed" ? TEAMMATE_DOWNED : 0) | (p.status === "out" ? TEAMMATE_OUT : 0) | (isGrabbed(p) ? TEAMMATE_HELD : 0);
+    m.teammateSecs[i] = p.status === "downed" ? Math.ceil(p.downedTicksLeft / TICK_RATE_HZ) : isGrabbed(p) ? Math.max(1, Math.ceil((p.grabEndTick - host.renderTick) / TICK_RATE_HZ)) : 0; // Story 15.7
     if (m.teammateNames[info.slot] !== info.name) m.teammateNames[info.slot] = info.name;
   };
   private readonly dropPlayerView = (view: PlayerView, id: string): void => {
@@ -809,6 +812,7 @@ export class GameScene extends Phaser.Scene {
   private looterView: LooterView | null = null; // Story 15.3
   private firefighterView: FirefighterView | null = null; // Story 15.5
   private linemanView: LinemanView | null = null; // Story 15.6
+  private grabberView: GrabberView | null = null; // Story 15.7
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
@@ -1091,6 +1095,8 @@ export class GameScene extends Phaser.Scene {
     const linemanView = new LinemanView(this, host.world); // Story 15.6
     this.linemanView = linemanView;
     this.zombieView.feeds = linemanView.feeds;
+    this.grabberView = new GrabberView(this); // Story 15.7
+    this.zombieView.grabs = this.grabberView;
     // every view of a machine reads the same power
     if (this.turretView) this.turretView.power = linemanView.power;
     if (this.buildingView) this.buildingView.power = linemanView.power;
@@ -1218,6 +1224,8 @@ export class GameScene extends Phaser.Scene {
       this.firefighterView = null; // Story 15.5: its pictures go with the scene
       this.linemanView?.destroy(); // Story 15.6: the hum
       this.linemanView = null;
+      this.grabberView?.destroy(); // Story 15.7
+      this.grabberView = null;
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -2719,6 +2727,7 @@ export class GameScene extends Phaser.Scene {
     this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.3: its clock first (it fades out)
     this.firefighterView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.5: whether fire is near him, first
     this.linemanView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.6: who feeds, and how dark the machines are
+    this.grabberView?.tick(host.world, host.alpha, host.renderTick, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.7: whom it holds on this screen, and where
     this.zombieView?.update(host.world, host.alpha);
     if (this.zombieView) this.looterView?.draw(host.world, this.zombieView, this.hudModel.localX, this.hudModel.localY, this.fogAt, this.objectiveHeard(host));
     this.updateBoss(host, deltaMs / 1000); // Story 6.5
@@ -2754,6 +2763,7 @@ export class GameScene extends Phaser.Scene {
     if (this.localHost?.paused !== true) this.poseMs += deltaMs; // review L3: poses freeze with the solo pause
     this.poseCtx.poseMs = this.poseMs;
     this.syncPlayerViews(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000);
+    if (this.zombieView) this.grabberView?.draw(host.world, this.zombieView, this.fogAt, this.objectiveHeard(host), isBlackoutNow(host.world)); // Story 15.7: over the survivors
     if (this.objectiveView) {
       this.objectiveView.giftsBegin(); // Story 14.5: the truck's flash on every weapon, at the drawn survivors
       host.world.players.forEach(this.giftTo);

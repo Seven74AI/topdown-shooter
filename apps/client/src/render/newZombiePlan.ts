@@ -7,7 +7,7 @@
  * the fade is `FADE_S` around the change, or the arms, the megaphone and the shield show twice; the walk keeps the game's own fade.
  */
 import { clamp01, easeOut, newSample, ramp, xfade, type AnimSample } from "./animSample";
-import { FIREFIGHTER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, type FirefighterKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey } from "./city/newZombieFrames";
+import { FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, type FirefighterKey, type GrabberKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey } from "./city/newZombieFrames";
 import type { RiotKey } from "./city/riotArt";
 import type { ScreamKey } from "./city/screamerArt";
 
@@ -55,6 +55,15 @@ const LM = {
   drain: Array.from({ length: 10 }, (_, i) => lm(`drain${i}`)),
   strike: (["strike1", "strike2", "strike3", "strike4"] as const).map(lm),
   death: Array.from({ length: 9 }, (_, i) => lm(`death${i + 1}`)),
+} as const;
+const gk = (k: GrabberKey): number => GRABBER_PICS.findIndex((p) => p.key === k);
+const GR = {
+  reach: (["reach1", "reach2", "reach3", "reach4", "reach5"] as const).map(gk),
+  snatch: (["snatch1", "snatch2", "snatch3", "snatch4"] as const).map(gk),
+  hold: Array.from({ length: 6 }, (_, i) => gk(`hold${i}`)),
+  over: Array.from({ length: 6 }, (_, i) => gk(`over${i}`)),
+  slip: (["slip1", "slip2", "slip3", "slip4"] as const).map(gk),
+  death: (["death1", "death2", "death3", "death4"] as const).map(gk),
 } as const;
 /** The walk picture showing now. */
 const WALK = -1;
@@ -136,6 +145,20 @@ export const PLAN = Object.freeze({
     /** On the ground (s); the last bare end goes dark, and the machines come back (`drain.offS`: a test holds the two together). */
     deathS: 0.6,
     darkS: 2,
+  }),
+  /** Story 15.7: the picked page's (`docs/art/new-zombies/src/z/grabber.ts › actions`). The rules' own times (warning, snatch, helpless) are in the balance; a test holds the two together. */
+  grabber: Object.freeze({
+    /** The page's 1.4 m/s at 1.67 loops a second, at the balance's 1.3 m/s. */
+    loopS: 0.645,
+    /** Both arms are wide open this long into the warning. */
+    reachS: 0.6,
+    snatchS: 0.2,
+    /** It squeezes this many times a second. */
+    squeezeHz: 1.25,
+    slipS: 0.5,
+    /** Out of any of these, back into the walk. */
+    outS: 0.12,
+    deathS: 0.6,
   }),
 });
 /** Half the time of a pose change: it is centred on its moment. */
@@ -351,6 +374,43 @@ function armBlow(pics: readonly number[], T: { readonly upS: number; readonly hi
   return true;
 }
 
+/* ------------------------------------------------------------------ Grabber */
+
+/** `u` (0 to 1) of the way through `pics`, each at its place; from picture `from` (the page's first). */
+function through(from: number, pics: readonly number[], u: number, s: PoseSample): void {
+  clear(s);
+  const f = clamp01(u) * pics.length;
+  const i = Math.min(pics.length - 1, Math.floor(f));
+  xfade(s, i === 0 ? from : (pics[i - 1] as number), pics[i] as number, f - i);
+}
+/** The warning, `t` s into it: it rears back and opens both arms, and stays so. */
+export const armsOpenAt = (t: number, s: PoseSample): void => through(WALK, GR.reach, t / PLAN.grabber.reachS, s);
+/** The arms whip shut, `t` s after they started; shut, they stay so. */
+export const snatchAt = (t: number, s: PoseSample): void => through(GR.reach[4] as number, GR.snatch, t / PLAN.grabber.snatchS, s);
+/** It holds somebody, `loop` (0 to 1) of the way through a squeeze: what lies under them. What lies over them: `overAt`, of the same `loop`. */
+export const holdAt = (loop: number, s: PoseSample): void => squeeze(GR.hold, loop, s);
+export const overAt = (loop: number, s: PoseSample): void => squeeze(GR.over, loop, s);
+function squeeze(pics: readonly number[], loop: number, s: PoseSample): void {
+  clear(s);
+  const f = loop * pics.length;
+  const i = Math.floor(f) % pics.length;
+  xfade(s, pics[i] as number, pics[(i + 1) % pics.length] as number, f - Math.floor(f));
+}
+/** Its arms slide off and hang, `t` s after they let go. */
+export const slipAt = (t: number, s: PoseSample): void => through(GR.snatch[3] as number, GR.slip, t / PLAN.grabber.slipS, s);
+/** Back into the walk from picture `from`, `t` s after; false once it walks. */
+export function backToWalkAt(from: number, t: number, s: PoseSample): boolean {
+  if (t < 0 || t >= PLAN.grabber.outS) return false;
+  clear(s);
+  xfade(s, from, WALK, t / PLAN.grabber.outS);
+  return true;
+}
+/** How far ahead of its middle a Grabber's face is in picture `k` (m; −1: the walk): the head goes back in the warning and forward in the hold. */
+export function grabberFaceM(k: number): number {
+  const p = GRABBER_PICS[k];
+  return p === undefined ? 0.35 : p.pose === "reach" ? 0.25 : p.pose === "snatch" ? 0.44 : p.pose === "slip" ? 0.32 : 0.41;
+}
+
 /* ------------------------------------------------------------------ deaths */
 
 /** The falls (the darkening and the fade are every zombie's: `zombieAnimPlan.deathAt`). */
@@ -393,6 +453,13 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     if (k === 0) step(s, WALK, LM.death[0] as number, t, d / 2);
     else if (t < PLAN.lineman.deathS) step(s, LM.death[k - 1] as number, LM.death[next] as number, t, (k + 0.5) * d);
     else xfade(s, LM.death[k - 1] as number, LM.death[k - 1] as number, 1);
+    return;
+  }
+  if (type === "grabber") {
+    // on its face, the arms thrown out in front
+    const d = PLAN.grabber.deathS / GR.death.length;
+    const k = Math.min(GR.death.length - 1, Math.floor(t / d));
+    step(s, k === 0 ? WALK : (GR.death[k - 1] as number), GR.death[k] as number, t, (k + 0.5) * d);
     return;
   }
   // knees, the shield tips away and lands face down, he lies on it

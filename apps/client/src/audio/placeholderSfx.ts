@@ -134,6 +134,9 @@ export const SFX_NAMES = [
   // Story 15.6
   "machine_off",
   "zombie_lineman_strike",
+  // Story 15.7
+  "zombie_grabber_warn",
+  "zombie_grabber_snatch",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -158,6 +161,8 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "zombie_firefighter_breath", "fire_doused",
   // Story 15.6: the flash and the machine that goes dark, the spark on who was hit
   "machine_off", "zombie_lineman_strike",
+  // Story 15.7: the arms that open and the red ring, the hold and its clock
+  "zombie_grabber_warn", "zombie_grabber_snatch",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -876,6 +881,8 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "fire_doused":
     case "machine_off":
     case "zombie_lineman_strike":
+    case "zombie_grabber_warn":
+    case "zombie_grabber_snatch":
     case "zombie_screamer_scream":
     case "zombie_shield_hit":
     case "event_bounty_paid":
@@ -981,6 +988,11 @@ export function startLinemanLoop(x: number, y: number): MateLoopHandle | null {
   return startPlacedLoop("lineman_hum", x, y);
 }
 
+/** Story 15.7 (GR3-B): a Grabber's hold, from where it holds somebody, over and over, until `stop`. Null as above. */
+export function startGrabberLoop(x: number, y: number): MateLoopHandle | null {
+  return startPlacedLoop("grabber_hold", x, y);
+}
+
 /** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */
 export function stopWeaponReload(): void {
   const c = context();
@@ -1000,6 +1012,7 @@ export function stopZombieMomentSounds(): void {
   stopVoices("scream", now); // Epic 14
   stopVoices("shield", now);
   stopVoices("shove", now);
+  stopVoices("arms", now); // Story 15.7
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */
