@@ -296,7 +296,7 @@ Measured again with these fixes in: 340 cities × 3 cases (only city 131 with on
 
 | # | Finding | Fix |
 | --- | --- | --- |
-| M1 | With the dog on the owner's left the leash is in the far hand (about half of all ticks). The rope pair the same | A body whose partner is on the other side is drawn mirrored (`mirrorOf`), and the line's end with it. It changes as they turn: not within 20° of straight ahead or behind, nor closer than 0.9 m (24 cities, dog: 72,000 body-ticks, 126 with the line in the far hand, about 10 changes a minute for a pair that keeps turning back). Half a step on, so the feet stay. The dead one, the one left, the crossfade picture and the glow behind a wall follow. The change itself is a jump of the hand in one frame, also when the line is tight |
+| M1 | With the dog on the owner's left the leash is in the far hand (about half of all ticks). The rope pair the same | A body whose partner is on the other side is drawn mirrored (`mirrorOf`), and the line's end with it. It changes as they turn: not within 20° of straight ahead or behind, nor closer than 0.9 m, nor within 0.5 s of the last change (how often: see the re-review below). Half a step on, so the feet stay. The dead one, the one left, the crossfade picture and the glow behind a wall follow. The change itself is a jump of the hand in one frame, also when the line is tight |
 | L1 | A player who walks into the dog turns it away | A step against its own way doesn't turn it; berserk and at a player it turns to whom it bites |
 | L2 | The growl's clock starts again at each return into view | The view keeps it for the same pair |
 | L3 | Joining as they arrive: the dog is a still picture until its sheets are baked | `deferred-work.md` (not one line: the leash's looks are the last of the owner's sheets and all of the dog's) |
@@ -307,6 +307,16 @@ Measured again with these fixes in: 340 cities × 3 cases (only city 131 with on
 | L8 | Balance | A leash needs a dog; `lengthM` at least twice `radiusM`; `turnS` not over `rearS` |
 | L9, L10, L11 | Record and comments | Corrected, see the notes of part B |
 
+**Part B, re-review 1, 2026-12-25** (code at e59dfd64): the fixes hold; three points.
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| R1, medium/low | Jostled, the two change hands to and fro, mostly with the line tight | After a change none for 0.5 s of play (a pause doesn't count; seen again it goes by the side at once). Measured with the game's own drawing code (solo), 12 cities x 40 s, changes and of those within 0.5 s of the last: leash with 12 Walkers 150 / 48 → 112 / 0, rope with 12 Walkers 177 / 64 → 125 / 0, without Walkers 100 / 0 and 103 / 0. That is 6 to 8 changes a minute for each of the two. Line in the far hand: at most 69 of 19,200 body-ticks |
+| R2, low | The gloss of a mirrored body isn't mirrored | Mirrored, and the glow layer too |
+| R3 | Stills | 411 and 416 with both sides, 844 and 568 |
+
+Left as it is: a tied dog that a player walks into can want to go more than 90° from its nose for up to 3 s, as before the review.
+
 ### Change log
 
 - 2026-12-25: part A built, merged with master (15.7, PR #94), PR #96. Status → review.
@@ -315,3 +325,4 @@ Measured again with these fixes in: 340 cities × 3 cases (only city 131 with on
 - 2026-12-25: the designer's 30B: the tight line lies under a blackout's dark.
 - 2026-12-25: part A on master (PR #96). Part B built: the owner and the dog (`chained_dog`), 34B (no hop), measured on the final code.
 - 2026-12-25: review of part B (code at c98d1adc), one medium and ten lows: fixed, but L3 (deferred).
+- 2026-12-25: re-review 1 of part B: hands change at most every 0.5 s, the gloss is mirrored.
