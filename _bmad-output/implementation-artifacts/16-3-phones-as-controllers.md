@@ -62,13 +62,13 @@ Shop and building (16.7), the TV's display (16.6), the split (16.4).
 
 ### Decisions (small ones, made by the builder)
 
-- **D1** The controller is a page screen (Preact) with pointer events, not a Phaser scene. `ControllerGame` uses the phone game's own `TouchSticks`, `HudButtons`, `InputRouter`, consumable gate, ping wheel state, `ReadyRequest` and vote pacing, so no rule was copied.
+- **D1** The controller is a page screen (Preact) with pointer events, not a Phaser scene. `ControllerGame` uses the phone game's own `TouchSticks`, `HudButtons`, `InputRouter`, consumable gate, ping wheel state, `ReadyRequest` and vote pacing. Four small pieces are second copies, because the originals read the phone's World or sit in `GameScene`, which 16.4 is changing: which range the aim's length carries (`localLauncher` / `localThrow`), when a ping is allowed (the list of phases is shared, `pingsInPhase`), the vote panel's frame (`updateVote`), and when inputs are sent (`NetSimHost.stepInputs`).
 - **D2** The sticks float as today: a thumb that lands elsewhere on its half takes the stick there. The two pads show where they rest.
 - **D3** Phaser's loop sleeps during a run on a controller, and wakes at the lobby (not under `?lag`, which that loop drives).
 - **D4** Touch only: a mouse drags like a finger; the keyboard does nothing on a controller.
 - **D5** Results come at once, without the dawn: the dawn plays over the map, which is on the TV.
 - **D6** During the vote only the vote panel and ☰ show, as in the phone game. The sticks and buttons are hidden while I am down, out or flying out.
-- **D7** Shop and Build (16.7) have the top row of the middle column between waves (`layout.later`); it is empty now.
+- **D7** Shop and Build (16.7) have the top row of the middle column between waves (`layout.later`); it is empty now. Nothing in the column moves when a wave starts or ends: Swap and the consumable share the third row, Ready has the fourth to itself, empty in a wave (review M1).
 - **D8** L8 is fixed on the server: while the room is frozen it sets `heldUntilTick` again from the real clock whenever it is a second off. Every phone and the TV are right without a client change or a protocol bump.
 - **D9** "Reconnecting" chips take two lines on the controller, left of the middle column.
 
@@ -76,7 +76,7 @@ Shop and building (16.7), the TV's display (16.6), the split (16.4).
 
 - No protocol bump.
 - **What a phone still downloads:** the start page fetches the street, effect and city pictures in the background before it knows which kind of room it will join, as for every player. Those files are not used on a controller. The run itself adds no download, no drawing worker and no scene (checked in the browser). Holding them back until the room is known would change the start page for every player, so it was left.
-- **Not verified:** a real iPhone or Android phone (screen lock, a call, the wake lock and vibration on a device). The wake lock is tested with a fake browser; coming back is tested with cut lines on a real server and with a page reload in Chromium.
+- **Not verified:** a real iPhone or Android phone (screen lock, a call, the wake lock and vibration on a device). The wake lock is tested with a fake browser; coming back is tested with cut lines and with a new page on the same device, on a real server. A reload of the real page in Chromium was tried by hand with a script that is not in the repo.
 - An admin's or a dev build's ⚙ button lies over the controller's middle column on small phones. Players never see it.
 - E8-A1: the new four-controller test failed twice under load. Repeated with its state printed: the phone was back, firing and reloading, but its nearest zombie could not be hit. The test now puts zombies within reach; 20 of 20 runs passed, four at a time.
 
@@ -85,13 +85,17 @@ Shop and building (16.7), the TV's display (16.6), the split (16.4).
 - `sim/NetSimHost.ts` (16.4 owns its TV side): the input accumulator, latches, numbering and encoding moved to `sim/InputStepper.ts`; `stepInputs` calls `this.inputs.run(…)` and `predictStep` holds what followed each send. The TV branch is unchanged.
 - `scenes/BootScene.ts`: one line, so the title's delayed start screen doesn't cover a controller. `GameScene.ts` and `render/**` are not touched.
 - `main.ts`: the `ui` given to the phase handler in a room without a TV card is `controllerUi(…)`; the Phaser loop's sleep and wake; the report's seed and wave.
-- `RunRoom.ts`: `holdLeftTicks` (one formula for three writers) and `keepHeldClocks`, called from `step` while frozen.
+- `RunRoom.ts`: `holdLeftTicks` (one formula for three writers) and `keepHeldClocks`, called from `step` while frozen. **It also runs in a normal room that is frozen** (nobody connected, or the 3-2-1 before it goes on), where it only sets the clock again. The body that leaves after its 3 s by the clock (review L1) is for TV rooms only.
+- `RunController.ts`: `queueInput` and `isStaleInput` take the input's ack tick, passed only in a TV room; `endDrop` (L1).
+- `HudScene.ts`, `hudModel.ts`, `pingFrame.ts`: one shared number and one shared list of phases, no change in behaviour.
 
 ### File List
 
 - `apps/client/src/controller/ControllerGame.ts`, `ControllerGame.test.ts`, `ControllerHost.ts`, `controllerLayout.ts`, `controllerLayout.test.ts`, `controllerRun.ts`, `controllerRun.test.ts`, `controllerView.ts`, `wakeLock.ts`, `wakeLock.test.ts` (new)
 - `apps/client/src/sim/InputStepper.ts`, `apps/client/src/sim/NetSimHost.sentBytes.test.ts` (new)
 - `apps/client/src/ui/ControllerScreen.tsx` (new)
+- `apps/client/src/scenes/HudScene.ts`, `hudModel.ts`, `pingFrame.ts`
+- `apps/server/src/run/RunController.ts`, `RunController.hold.test.ts`, `apps/server/src/rooms/RunRoom.screen.test.ts`, `apps/server/src/test/sendInput.ts`
 - `apps/client/src/sim/NetSimHost.ts`, `apps/client/src/main.ts`, `apps/client/src/scenes/BootScene.ts`, `apps/client/src/ui/App.tsx`, `apps/client/src/ui/overlay.css`
 - `apps/server/src/rooms/RunRoom.ts`, `apps/server/src/rooms/RunRoom.screenAway.test.ts`
 - `tools/bots/controllersInRun.test.ts`, `tools/checks/controllerDomLayout.test.ts` (new), `tools/checks/hordeLineAckWiring.test.ts`
@@ -100,3 +104,27 @@ Shop and building (16.7), the TV's display (16.6), the split (16.4).
 ### Change Log
 
 - 2026-12-25: built, ready for review.
+- 2026-12-25: review findings M1, L1 to L7 and T1 to T5 done, L8 deferred; master (15.8 part B) merged.
+
+## Senior Developer Review (AI)
+
+2026-12-25, independent review of b683f6c7 (a fresh session). Outcome: **changes needed**; 0 high, 1 medium, 8 low, and test gaps. Each finding was checked against the code first; all were right.
+
+| Finding | What was done | Commit |
+| --- | --- | --- |
+| **M1** A second tap on Ready as the wave starts spent the consumable, and the reverse | Fixed with places of their own, no waiting time: see D7. In a wave Swap is narrower than before, and shows the mark beside the word Swap. Tested both ways | 8f519027 |
+| **L1** A phone that drops in a wave while the TV is away never got a clock | Fixed, in another way than suggested. The TV hides whoever has a clock, so writing it over a standing body would leave that body unseen but hittable for up to 3 s after the resume (the case RR2-M1 of 8.1 closed). In a TV room the body now leaves once its 3 s are over by the clock (`RunController.endDrop`), which writes the clock as always | 7605e976 |
+| **L2** The vote's panel stayed open behind Results | Fixed (`ControllerGame.closeVote`) | 8f519027 |
+| **L3** A thumb beside the vote's panel took a hidden stick | Fixed; in the extraction too | 8f519027 |
+| **L4** "GRENADE LAUNCHER" was cut on Swap | Fixed: the column is 12 px wider. Checked in the browser at every size, in a wave and between waves | 8f519027 |
+| **L5** Open ping choices came back after the vote | Fixed: no ping while the vote's panel is up, which closes them | 8f519027 |
+| **L6** Low health at 30 % against 25 % | Fixed: `LOW_HP_SHARE` in `hudModel.ts`, used by both | 8f519027 |
+| **L7** An input delayed over 2 s still fired a swap or a throw | Fixed: a small change. In a TV room an input without a view is judged by the newest tick the phone had received. Normal rooms unchanged | 7605e976 |
+| **L8** No "you are the host now" / "X left" | Not built, as asked: `deferred-work.md`, owner 16.6 | records |
+| **T1** The "nothing downloaded" count started too late | It starts before the controller, once the start page's own downloads have ended | aa9f3ea7 |
+| **T2** The paused line wasn't in the overlap check | It is, in a wave, between waves, downed and in the vote. It lay over the weapon and, on the smallest phone, the vote's names: it now stands in the weapon's place, and "Get ready 3" on one line | aa9f3ea7, look in 8f519027 |
+| **T3** Vote by a tap; finish the wave | A real touch on STAY in the browser sends the vote; on the real server one phone votes through the panel's store. The two halves are separate tests. Four phones shoot a whole wave down to the next build | aa9f3ea7 |
+| **T4** A reload mid-run | New test on the real server: the old page gone, the same device joins by the code in the wave and plays on. The sentence above is reworded | aa9f3ea7 |
+| **T5** "No rule was copied" | Reworded (D1); the ping's list of phases is shared now | 8f519027, records |
+
+The tests of M1, L1, L2, L3, L5 and L7 were run without their fix, and failed there.

@@ -221,6 +221,11 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 - **The tight line on a TV (Story 16.2)** (low; owner: Epic 16, with the TV's own movement). The line is tested where it was at the tick the TV drew, and the player where they are now, as for a phone, which draws its own survivor at once. A TV draws the survivor late too, so there the line can hit a little earlier or later than it looks (the TV's delay times how fast the two move toward each other). Read from the code, not measured.
 - **Two tied ones pinched between the player and something solid tremble by 4 to 8 cm** (low, looks only, they still bite; owner: main session). Found by the re-review of 15.8: city 2, a player 4.5 m from the left and bottom edges; city 6, 5.5 m. Older than the corner and edge fixes.
 
+## From Story 16.3 (2026-12-25)
+
+- **A phone that opens a TV room's link still downloads the start page's city, street and effect pictures** (low; owner: Story 16.8). The page fetches them in the background before it knows which room it joins; a controller never uses them. `/j/<code>` could ask first and skip them.
+- **A controller doesn't say "you are the host now" or "X left"** (low; owner: Story 16.6; review L8 of 16.3). The phone game shows them in its HUD, which a controller doesn't start; the host's choices themselves are in the lobby and work.
+
 ## From Story 16.2 (2026-12-25)
 
 - **Fixed in Story 16.3 (the server sets the clock again while frozen).** A dropped player's "reconnecting m:ss" stands still while a TV room is frozen (low, looks only; owner: Story 16.3, which builds the phones' screens; review L8). `heldUntilTick` is counted against `state.tick`, which doesn't move in a freeze, while the server's hold runs on the real clock. The seat can therefore end before the shown time does.
