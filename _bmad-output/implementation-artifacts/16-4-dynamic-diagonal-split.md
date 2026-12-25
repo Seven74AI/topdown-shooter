@@ -116,6 +116,11 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 - **Inputs refused as stale:** the server forwards only what it queued, so a refused input never reaches the TV: the numbers jump. `tvSurvivor.test.ts` plays a gap of 15 at 14 moments: every server shot is still drawn once (± 1). Neither case needed a change in the game's code.
 - **Seen, not changed:** a downed survivor's name covers part of its heart badge. The name's height is the phone game's own formula, so phones should show it too (not checked there).
 
+**A red CI run explained (a78b855, shard 2, "four survivors … 150 ms with 1 % loss", `knockSlides` 0).** Reproduced by forcing the order on a real server (3 of 3): a phone's line stalls as the knock lands, the TV hears of the knock before the inputs it acts on, plays the slide exactly and has nothing to correct, and `knockSlides` counts only corrections. The CI log can't show that this was the order there. The test now asks that the knock was played; the forced order is a test of its own. Running that test at 5 % loss then showed its "nobody jumped" failing in 7 of 20 runs, for two reasons:
+- a real fault: a knock's slide still being drawn (up to 2.5 m may glide) jumped when a late burst arrived, because `Predictor.glideFrom` used the plain 1 m limit. Fixed (`glideM`; only the TV calls `glideFrom`), test in `tvSurvivor.test.ts` red before;
+- the known rule: the TV's own line stalls about 250 ms, the survivor is over 1 m further on and jumps there. On a line with loss the test now allows at most one jump per stall that really happened; on clean lines still none.
+After both: 30 of 30 at 5 % loss.
+
 ### Not verified
 
 - A real TV or a real graphics chip; the feel of the slide with real players (16.9).
@@ -141,6 +146,7 @@ Changed: `apps/client/src/net/prediction.ts`; `apps/client/src/render/{flameCues
 
 ### Change Log
 
+- 2026-12-25: a knock's slide no longer jumps when a late burst meets it; two assertions of the lossy-line test corrected (see "A red CI run explained").
 - 2026-12-25: merged master with Story 16.3; `NetSimHost.stepInputs` keeps 16.3's `InputStepper` for a phone and this story's branch for the TV.
 - 2026-12-25: review findings fixed (1 high, 7 medium, 8 low), see "Senior Developer Review (AI)".
 - 2026-12-25: built, status review.

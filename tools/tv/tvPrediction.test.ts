@@ -48,7 +48,9 @@ describe("Story 16.4: the TV plays the phones' inputs", () => {
     expect(deepest).toBeLessThan(stopped + 0.1);
     r.phones[0]!.stick.moveX = 0;
     let slowed = 0;
+    let knocked = 0;
     r.onFrame = () => {
+      if (r.survivor(1).predictor.knockTicks > 0) knocked++;
       if (r.survivor(2).predictor.slowTicksLeft > 0) slowed++;
     };
     const from = r.phones.map((p) => ({ x: r.truth(p.slot).x, y: r.truth(p.slot).y, walked: 0 }));
@@ -73,15 +75,43 @@ describe("Story 16.4: the TV plays the phones' inputs", () => {
     r.phones.forEach((p) => (p.onStep = null));
     await settle(r);
     for (const l of last) expect(l.walked).toBeGreaterThan(4);
-    expect(r.survivor(1).predictor.stats.knockSlides).toBeGreaterThan(0);
+    // played ahead of its inputs (no correction to count, see "a knock while the phone's line stalls"), or slid in as a correction
+    expect(knocked + r.survivor(1).predictor.stats.knockSlides).toBeGreaterThan(0);
     expect(slowed).toBeGreaterThan(20); // 20 ticks are 60 frames
-    // nobody jumped, and what was drawn at once was really fired
-    for (const p of r.phones) expect(r.survivor(p.slot).predictor.stats.snaps).toBe(0);
+    // nobody jumped, unless a line stalled (200 ms and more behind: they may be over 1 m further on); what was drawn at once was really fired
+    const tvStalls = r.lines[0]!.stats().stallsDown;
+    if (line.lossPct === 0) expect(tvStalls).toBe(0);
+    for (const p of r.phones) expect(r.survivor(p.slot).predictor.stats.snaps).toBeLessThanOrEqual(tvStalls + r.lines[p.slot + 1]!.stats().stallsUp);
     for (const p of r.phones) {
       const drawn = r.events.filter((e) => e.type === "weapon.fired" && e.playerId === p.id).length;
       expect(drawn).toBeGreaterThan(2);
       expect(r.survivor(p.slot).fireClock.shotsFired - r.survivor(p.slot).fireClock.shotsAcked).toBeLessThanOrEqual(1);
     }
+  });
+
+  it("a knock while the phone's line stalls: the TV hears of it before the inputs it acts on, slides with nothing to correct, and stops with the server", async () => {
+    const r = await start(1, FAST);
+    const p = r.phones[0]!;
+    await sleep(400);
+    p.silent = true;
+    await sleep(300); // everything sent is played and answered
+    const from = r.drawn(0).x;
+    knockPlayerDir(r.truth(0), 1, 0, 2, 0.4);
+    await until("the TV knows", () => r.survivor(0).predictor.knockTicks > 0);
+    let most = 0;
+    let x = r.drawn(0).x;
+    r.onFrame = () => {
+      most = Math.max(most, Math.abs(r.drawn(0).x - x));
+      x = r.drawn(0).x;
+    };
+    p.silent = false;
+    await until("the slide", () => r.truth(0).knockTicks === 0);
+    await settle(r);
+    const { knockSlides, snaps } = r.survivor(0).predictor.stats;
+    expect(r.drawn(0).x - from).toBeGreaterThan(1);
+    expect(snaps).toBe(0);
+    expect(most).toBeLessThan(0.6); // a slide, not a jump
+    expect(knockSlides).toBe(0); // it counts corrections, and there was none to make
   });
 
   it("a Grabber's hold: the survivor stands in its arms on the TV and walks on after", async () => {

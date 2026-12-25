@@ -81,6 +81,30 @@ describe("Story 16.4: a phone's survivor played on the TV", () => {
     expect(s.predictor.stats.snaps).toBe(0);
   });
 
+  it("a knock that meets a late burst slides in: no jump while its slide is still drawn; without a knock 1 m stays the limit", () => {
+    for (const knock of [true, false]) {
+      const { s, right, run, x } = setup();
+      right(1);
+      run(0.1);
+      const from = x();
+      for (let i = 2; i <= 10; i++) right(i);
+      // 1.4 m against the way it walks, one tick of 8 done
+      if (knock) s.patch(fakePlayer(1, { x: from - 1.4, y: Y, ackSeq: 1, knockTicks: 7, knockDx: -127, knockDy: 0, knockStepMm: 250 }));
+      let last = from;
+      let most = 0;
+      let furthest = 0;
+      for (let f = 0; f < 60; f++) {
+        run(FRAME_S);
+        most = Math.max(most, Math.abs(x() - last));
+        last = x();
+        furthest = Math.max(furthest, Math.abs(x() - from));
+      }
+      expect(furthest).toBeGreaterThan(1);
+      expect(s.predictor.stats.snaps).toBe(knock ? 0 : 1);
+      if (knock) expect(most).toBeLessThan(0.6);
+    }
+  });
+
   it("a patch ahead of what was played waits for its input", () => {
     const { s, right, run } = setup();
     right(1);

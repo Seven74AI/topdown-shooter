@@ -85,6 +85,8 @@ export class Predictor {
   private alpha = 0;
   /** Story 5.7: the ack seq at which the last knock seen ends (ack + knockTicks): a new knock has another. */
   private knockEndSeq = -1;
+  /** Story 16.4: how far `glideFrom` glides instead of jumping: a knock's own limit until its slide is drawn. */
+  private glideM = PREDICTION_SNAP_M;
   private readonly errorBuckets = new Float64Array(PREDICTION_ERROR_BUCKETS);
   private bucket = 0;
   private bucketSteps = 0;
@@ -276,6 +278,7 @@ export class Predictor {
     // While the server still slides this knock (`knockTicks` > 0), the slide's offset is still decaying:
     // keep the knock's limit for the running total too (else a 0.15 m correction on top of a 2 m slide snaps).
     const knockLimit = knockStepMm === chargeStepMm ? PREDICTION_CHARGE_SNAP_M : PREDICTION_KNOCK_SNAP_M;
+    if (newKnock) this.glideM = knockLimit;
     const snapM = newKnock ? knockLimit : PREDICTION_SNAP_M;
     const totalSnapM = newKnock || knockTicks > 0 ? knockLimit : PREDICTION_SNAP_M;
     if (this.evictedSeq > ackSeq) {
@@ -337,6 +340,7 @@ export class Predictor {
     this.player = null;
     this.lastAck = -1;
     this.knockEndSeq = -1;
+    this.glideM = PREDICTION_SNAP_M;
     this.offsetX = 0;
     this.offsetY = 0;
   }
@@ -345,7 +349,7 @@ export class Predictor {
   glideFrom(x: number, y: number): void {
     this.offsetX += x - this.drawnX();
     this.offsetY += y - this.drawnY();
-    if (this.offsetX * this.offsetX + this.offsetY * this.offsetY >= PREDICTION_SNAP_M * PREDICTION_SNAP_M) this.snap();
+    if (this.offsetX * this.offsetX + this.offsetY * this.offsetY >= this.glideM * this.glideM) this.snap();
   }
 
   /** Smoothed position to draw this frame. */
@@ -369,6 +373,7 @@ export class Predictor {
       this.offsetX = 0;
       this.offsetY = 0;
     }
+    if (this.offsetX * this.offsetX + this.offsetY * this.offsetY < PREDICTION_SNAP_M * PREDICTION_SNAP_M) this.glideM = PREDICTION_SNAP_M;
   }
 
   /** Current visual offset length (m), for tests and the overlay. */
@@ -411,6 +416,7 @@ export class Predictor {
   }
 
   private snap(): void {
+    this.glideM = PREDICTION_SNAP_M;
     this.offsetX = 0;
     this.offsetY = 0;
     this.stats.snaps++;
