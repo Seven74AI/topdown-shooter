@@ -34,6 +34,7 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 22 | 15.4 | The player it opened its arms for goes down or leaves in that half second | The blow lands on a teammate who stands right there (about 1.4 m) | It hits nobody and starts again | It's close, its arms are open, and any look still stops it | One rule |
 | 23 | 15.6 | How a turret shows that the Lineman switched it off: the plain turret has no lamp to go black | Barrel sinks and the whole turret is drawn dull (55 % brightness) | Barrel sinks only | You must see at once why it doesn't shoot | One number |
 | 24 | 15.6 | The Lineman is the wave's last zombie | The build phase starts and all machines are back at once, though his body still counts down | They wait the 2 seconds | Your rule says a new build phase switches everything on | One rule |
+| 25 | 15.7 | The mark at the screen edge for a teammate a Grabber holds | The downed mark's arrow, "Bo · held 4 s", and two small arms closing round a dot | The same with a small clock ring | It says somebody has them; the ring looks like a loading sign. Stills: `docs/art/15-7-grabber/held-mark/` (branch story-15-7) | One small picture |
 
 **Measured after the choice** (builder's numbers, 15.4 at `7b56c02f`; review pending): 15 on a slow line: 0 of 300 who turned in time were hit, 100 of 100 who ran straight away were. 13: a reach of 0.05 m gives the same hits as 1.2 m now that it runs on.
 
