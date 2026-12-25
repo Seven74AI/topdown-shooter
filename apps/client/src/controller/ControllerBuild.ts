@@ -128,6 +128,10 @@ export class ControllerBuild {
   private f: BuildFrame = { nowMs: 0, dtS: 0, can: false };
   private input: MutablePlayerInput | null = null;
   private wasCarrying = false;
+  /** A Place waits until the TV shows the turned building. */
+  private placeWaits = false;
+  /** No Place before that: a double tap must not buy two. */
+  private placeFromMs = Number.NEGATIVE_INFINITY;
 
   constructor(
     private readonly host: ControllerHost,
@@ -168,6 +172,7 @@ export class ControllerBuild {
   /** The page went away or something covers it: no tap waits behind it. */
   release(): void {
     this.presses.clear();
+    this.placeWaits = false;
   }
 
   press(id: BuildButton): void {
@@ -344,8 +349,10 @@ export class ControllerBuild {
     const me = world.players.get(host.localPlayerId);
     m.cancelPressed = this.take("cancel");
     m.rotatePressed = this.take("rotate");
-    m.confirmPressed = this.take("place");
-    if (m.confirmPressed && p.active) this.meanTheTvsCell();
+    if (this.take("place") && f.nowMs >= this.placeFromMs && (!p.onWire() || this.tvCell() !== null)) this.placeWaits = true;
+    if (!p.active || !f.can || m.cancelPressed) this.placeWaits = false;
+    m.confirmPressed = this.placeWaits && !m.rotatePressed && this.meanTheTvsCell();
+    if (m.confirmPressed) this.placeWaits = false;
     // There is no drag here: the move stick takes a pinned building (a chain's next one, one being moved) along again.
     m.chipPressed = !m.confirmPressed && p.pinned && (input.moveX !== 0 || input.moveY !== 0);
     const pf = this.frame;
@@ -356,7 +363,9 @@ export class ControllerBuild {
     pf.ownerId = host.localPlayerId;
     pf.label = this.label;
     pf.nowMs = f.nowMs;
+    const { places } = p;
     stepPlacement(p, m, input, world, pf);
+    if (p.places !== places) this.placeFromMs = f.nowMs + world.balance.controls.build.barQuietMs;
     if (this.wasCarrying && !p.active) this.quiet();
     this.wasCarrying = p.active;
     const held = p.active && p.onWire();
@@ -367,15 +376,22 @@ export class ControllerBuild {
 
   /**
    * AC 5: the player looks at the TV, whose picture of my hand is one line behind. Place takes the cell it showed at the
-   * tap; the server judges that one.
+   * tap; the server judges that one. False: the TV doesn't show my last Rotate yet.
    */
-  private meanTheTvsCell(): void {
+  private meanTheTvsCell(): boolean {
     const p = this.placement;
-    const c = this.sender.shownAt(this.f.nowMs, this.host.handLagMs + this.host.world.balance.controls.tv.handShowMs);
-    if (!c || !p.onWire()) return;
+    if (!p.onWire()) return true; // off the map: nothing was sent, and the Place is refused
+    const c = this.tvCell();
+    if (!c || (p.locked && c.rot !== p.rot)) return false; // `locked`: only Rotate turns it
     p.gx = c.gx;
     p.gy = c.gy;
     p.rot = c.rot as BuildingRotation;
+    return true;
+  }
+
+  /** The cell on the TV now; null while it shows nothing of this pick (or of a chain's next one) yet. */
+  private tvCell(): ReturnType<HandSender["shownAt"]> {
+    return this.sender.shownAt(this.f.nowMs, this.host.handLagMs + this.host.world.balance.controls.tv.handShowMs);
   }
 
   private queuePlace(req: PlaceRequest): void {

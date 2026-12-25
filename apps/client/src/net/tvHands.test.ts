@@ -54,6 +54,7 @@ describe("HandSender (Story 16.7)", () => {
     expect(s.shownAt(now, 100)).toMatchObject({ gx: 67 });
     expect(s.shownAt(now, 60_000)).toMatchObject({ gx: 38 }); // the oldest kept
     s.step(now + 50, true, "wood_barricade", 200, 5, 1, 0, 0, 2); // the next one of a chain
-    expect(s.shownAt(now + 60, 90)).toMatchObject({ gx: 200, rot: 1 });
+    expect(s.shownAt(now + 139, 90)).toBeNull(); // the TV doesn't show it yet
+    expect(s.shownAt(now + 140, 90)).toMatchObject({ gx: 200, rot: 1 });
   });
 });

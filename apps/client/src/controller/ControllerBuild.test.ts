@@ -184,6 +184,99 @@ describe("what I carry (AC 4, 5)", () => {
   });
 });
 
+describe("a Place means what the TV has shown (review M1, L1)", () => {
+  const places = (rig: Rig) => rig.room.sentOf(C2S.BUILDING_PLACE) as { gx: number; gy: number; rot: number }[];
+  const lagged = (rttMs: number): Rig => {
+    const rig = new Rig();
+    rig.room.deliver(S2C.NET_PINGED, { id: 1, rttMs, tvRttMs: rttMs });
+    return rig;
+  };
+
+  it("a second tap on Place buys nothing before the TV shows the next one, nor within barQuietMs", () => {
+    for (const rtt of [50, 400]) {
+      const free = Math.max(balance.controls.build.barQuietMs, rtt + balance.controls.tv.handShowMs);
+      for (let gap = 1; gap <= 36; gap++) {
+        const rig = lagged(rtt);
+        rig.pick();
+        rig.run(200);
+        rig.game.press("place");
+        rig.frame();
+        expect(places(rig)).toHaveLength(1);
+        for (let i = 1; i < gap; i++) rig.frame();
+        rig.game.press("place");
+        rig.frame();
+        const ms = gap * FRAME;
+        rig.run(600);
+        if (ms < free) expect(places(rig), `${rtt} ms line, second tap after ${ms.toFixed()} ms`).toHaveLength(1);
+        else if (ms > free + 60) expect(places(rig), `${rtt} ms line, second tap after ${ms.toFixed()} ms`).toHaveLength(2);
+        rig.game.dispose();
+      }
+    }
+  });
+
+  it("Rotate, then Place at once: it waits for the turned one and places that", () => {
+    for (const together of [false, true]) {
+      const rig = lagged(200);
+      rig.pick();
+      rig.run(200);
+      const before = rig.game.build.cell.rot;
+      rig.game.press("rotate");
+      if (!together) rig.frame();
+      rig.game.press("place");
+      rig.run(100);
+      expect(places(rig)).toEqual([]);
+      const turned = { ...rig.game.build.cell };
+      expect(turned.rot).toBe((before + 1) % 4);
+      rig.run(250);
+      expect(places(rig)).toHaveLength(1);
+      expect(places(rig)[0]).toMatchObject({ rot: turned.rot });
+      rig.run(500);
+      expect(places(rig)).toHaveLength(1);
+      expect(rig.game.build.cell.rot).toBe(turned.rot); // the next one keeps the turn
+    }
+  });
+
+  it("Move, Rotate, Place at once sends the turned building", () => {
+    const rig = lagged(200);
+    rig.room.state.buildings.set("7", wood({ gx: 50, gy: 32 }));
+    rig.run(700);
+    rig.tap("move");
+    rig.run(400);
+    rig.game.press("rotate");
+    rig.frame();
+    rig.game.press("place");
+    rig.run(400);
+    expect(rig.room.sentOf(C2S.BUILDING_MOVE)).toMatchObject([{ id: 7, rot: 1 }]);
+  });
+
+  const drops: [string, (r: Rig) => void][] = [
+    ["the wave starts", (r) => (r.room.state.phase = "wave")],
+    ["I go down", (r) => (r.me.status = "downed")],
+    ["I cancel", (r) => r.game.press("cancel")],
+    ["the menu opens", (r) => (r.menu = true)],
+    ["my line is gone", (r) => (r.up = false)],
+  ];
+  it.each(drops)("a Place that waits for the turn is dropped when %s", (_, change) => {
+    const rig = lagged(200);
+    rig.pick();
+    rig.run(200);
+    rig.game.press("rotate");
+    rig.frame();
+    rig.game.press("place");
+    rig.frame();
+    change(rig);
+    rig.run(600);
+    Object.assign(rig.room.state, { phase: "build" });
+    rig.me.status = "alive";
+    rig.menu = false;
+    rig.up = true;
+    rig.run(400);
+    rig.pick();
+    rig.run(600);
+    expect(places(rig)).toEqual([]);
+  });
+});
+
 describe("the list, the buttons and the texts (AC 1, 3, 10)", () => {
   it("greys out what I can't pay and refuses with today's words; at the limit too", () => {
     const rig = new Rig();

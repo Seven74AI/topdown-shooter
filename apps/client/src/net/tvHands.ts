@@ -112,11 +112,11 @@ export class HandSender {
     return true;
   }
 
-  /** The cell on the TV now, for a picture `lagMs` old; the oldest of this hold when none is that old; null: none sent. */
+  /** The cell on the TV now, for a picture `lagMs` old; null: this hold's first cell isn't on it yet. (A longer lag than the trail: the oldest kept.) */
   shownAt(nowMs: number, lagMs: number): Readonly<{ gx: number; gy: number; rot: number }> | null {
     for (let i = 1; i <= this.count; i++) {
       const t = this.trail[(this.head - i + TRAIL) % TRAIL] as (typeof this.trail)[number];
-      if (t.atMs <= nowMs - lagMs || i === this.count) return t;
+      if (t.atMs <= nowMs - lagMs || i === TRAIL) return t;
     }
     return null;
   }
