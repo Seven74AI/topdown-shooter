@@ -4,7 +4,8 @@ import { loadBalance } from "../config/balance";
 import { step } from "../core/world";
 import type { SimEvent } from "../core/simEvents";
 import { DOWNTOWN_MAP } from "../map/downtown";
-import { castVote } from "../run/runStateMachine";
+import { GRAB, isGrabbed, offerGrab } from "../player/grab";
+import { castVote, endWave } from "../run/runStateMachine";
 import { captureRunSave, type RunSave } from "./runSave";
 import { restoreRunSave, resumeSavedRun } from "./restore";
 import { playToBuild } from "./saveFixtures";
@@ -37,6 +38,27 @@ describe("Story 12.2: a vote save resumes into the extraction", () => {
     expect(events.filter((e) => e.type === "player.boarded").map((e) => (e as { playerId: string }).playerId).sort()).toEqual(["p0", "p1", "p2"]);
     expect(events.filter((e) => e.type === "run.lifted")).toHaveLength(1);
     expect(events.filter((e) => e.type === "run.extract_done")).toHaveLength(1);
+  });
+
+  it("Story 15.7: wave 10 ends in the middle of a Grabber's hold: free in the vote, in its save and in the resumed run", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 10, buildings: 2 });
+    const p = [...world.players.values()][0]!;
+    const hold = (): void => {
+      offerGrab(p, 3, p.x - 1, p.y, 1, 0, world.tick, world.tick + 100);
+      p.grabPhase = GRAB.HELD;
+    };
+    world.run.phase = "wave"; // back into wave 10
+    hold();
+    expect(isGrabbed(p)).toBe(true);
+    endWave(world);
+    expect([world.run.phase, p.grabPhase, p.grabWire, p.grabSafeTicks]).toEqual(["vote", GRAB.NONE, "", 0]);
+    hold(); // and a save never carries one, whatever the player says
+    const save = json(captureRunSave(world, seats, meta));
+    expect([save.phase, JSON.stringify(save).includes("grab")]).toEqual(["vote", false]);
+    const w = restoreRunSave(save, { balance, map: DOWNTOWN_MAP }).world;
+    resumeSavedRun(w);
+    expect(w.players.size).toBe(2);
+    for (const q of w.players.values()) expect([q.grabPhase, q.grabWire, q.grabBy, q.grabTick, q.grabEndTick, q.grabSafeTicks]).toEqual([GRAB.NONE, "", 0, 0, 0, 0]);
   });
 
   it("an extract-phase World refuses a capture (phase_extract)", () => {

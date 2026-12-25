@@ -64,7 +64,7 @@ export function clearGrab(p: PlayerState): void {
   p.grabSafeTicks = 0;
 }
 
-/** A player as plain data without a hold: a run is saved in a build phase, where nobody is held any more once they have seen it. */
+/** A player as plain data without a hold: a run is saved in a build phase or the vote, where nobody is held any more once they have seen it. */
 export function withoutGrab(p: Readonly<PlayerState>): Partial<PlayerState> {
   const rest: Partial<PlayerState> = { ...p };
   for (const k of GRAB_FIELDS) delete rest[k];

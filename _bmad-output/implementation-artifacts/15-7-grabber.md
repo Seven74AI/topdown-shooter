@@ -65,9 +65,9 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 ### Notes
 
 - **Rules:** `zombies/grabber.ts` decides whom it warns, snatches and lets go; `player/grab.ts` holds the player's side and runs in `movePlayers` on the server and in the phone's prediction alike. Numbers in `zombies.json › grabber.grab`. States 12 snatching, 13 holding, 14 helpless.
-- **Wire:** one text per player (`grab`), sent when something changes; the horde record is as wide as before. Protocol 13 → 14 (row in `protocol-log.md`). No new net event. The save version stays: a run is saved in a build phase, and a hold is never saved.
+- **Wire:** one text per player (`grab`), sent when something changes; the horde record is as wide as before. Protocol 13 → 14 (row in `protocol-log.md`). No new net event. The save version stays: a run is saved in a build phase or the vote, and a hold is never saved.
 - **View:** `render/GrabberView.ts` draws the arm over the player, the warning ring, the clock and the loop. Body and arm stand at the player's drawn place. The ring uses the rule's own test (`grabTarget`).
-- **Held teammate off the screen:** variant A, the arms sign with "held 4 s", built on the builder's recommendation. The main session hasn't answered yet.
+- **Held teammate off the screen:** variant A, the arms sign with "held 4 s" (main session's choice 25; the designer's review is pending).
 
 ### Changed against the plan, for the main session to confirm
 
@@ -93,6 +93,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 - `downtown.fuzz` now draws at most one Looter a layout, as many as the game lets live. In seed 4105 it drew two; they share the run's one way-finding record (`pathing.wayOut`), and with one shut in the other waited for ever. The same happens with every Grabber made a Walker.
 - `replay.test` seed 84 → 97 and the radio's seed 16 → 14 in `objectiveRunSim`: the Grabber joined the cast, so these seeds play other runs. Without it in the pool both old seeds play the base's run (same end tick, same crate, same cast).
 - `hordeRecordWidth`: in states 12 to 14 the last bit means "one of the wave's last", as for a scream.
+- **Every way out of a wave** frees a held player, each with a test: build phase, vote, results, extraction, a dropped seat and its return, a save made at the vote and restored, Restart in the middle of a hold.
 - 58 guards were taken out one at a time (rules, server, mirror, `NetSimHost`, view); each time a test failed. 22 of them had no such test at first.
 
 ### Measured
@@ -202,6 +203,7 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `apps/client/src/sim/NetSimHost.ts`
 - `apps/server/src/net/hordeEncoder.test.ts`
 - `apps/server/src/net/hordeEncoder.ts`
+- `apps/server/src/rooms/RunRoom.adminCheats.test.ts`
 - `apps/server/src/rooms/RunRoom.grabber.test.ts` (new)
 - `apps/server/src/rooms/schema/RunState.ts`
 - `apps/server/src/rooms/schema/syncState.ts`
@@ -238,6 +240,7 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `packages/shared/src/replay/replay.test.ts`
 - `packages/shared/src/run/extract.ts`
 - `packages/shared/src/run/runStateMachine.ts`
+- `packages/shared/src/save/extractResume.test.ts`
 - `packages/shared/src/save/migrations.test.ts`
 - `packages/shared/src/save/restore.ts`
 - `packages/shared/src/save/runSave.coverage.test.ts`
