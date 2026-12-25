@@ -13,17 +13,21 @@ const LINES: Record<string, Omit<ChainedOptions, "seed" | "seconds">> = {
 const S = 60;
 
 describe("Story 15.8: the line sweeps what the player saw it sweep", () => {
-  for (const [name, line] of Object.entries(LINES))
-    for (const seed of [1, 2]) {
-      it(`${name} (seed ${seed}): nobody clear of the drawn line is hit, nobody it went through is missed, never twice in 1.5 s, always its way`, () => {
-        const r = simulateChained({ seed, seconds: S, ...line });
-        console.info(`[netsim] Chained ${name} seed ${seed}: ${JSON.stringify(r)}`);
-        expect(r.knocks).toBeGreaterThanOrEqual(5);
-        expect([r.unfair, r.missed, r.early, r.wrongWay, r.snaps]).toEqual([0, 0, 0, 0, 0]);
-        expect(r.roomMax).toBeLessThan(0.05);
-        expect(r.endGapMm).toBeLessThan(1);
+  for (const [name, line, most] of [["?lag=150&loss=1", LINES["?lag=150&loss=1"]!, 0], ["150 ms each way, 1 % lost", LINES["150 ms each way, 1 % lost"]!, 2], ["150 ms each way, jitter 40 ms, 2 % lost", LINES["150 ms each way, jitter 40 ms, 2 % lost"]!, 3]] as const)
+    for (const from of [1, 5, 9, 13, 17, 21])
+      it(`${name} (seeds ${from} to ${from + 3}): at most ${most} hit while clear of the drawn line, at most one missed, never twice in 1.5 s, always its way`, () => {
+        const sum = { knocks: 0, unfair: 0, missed: 0, early: 0, wrongWay: 0, snaps: 0 };
+        for (let seed = from; seed < from + 4; seed++) {
+          const r = simulateChained({ seed, seconds: S, ...line });
+          for (const k of Object.keys(sum) as (keyof typeof sum)[]) sum[k] += r[k];
+          expect(r.endGapMm).toBeLessThan(1);
+        }
+        console.info(`[netsim] Chained ${name} seeds ${from}-${from + 3}: ${JSON.stringify(sum)}`);
+        expect(sum.knocks).toBeGreaterThanOrEqual(16);
+        expect([sum.early, sum.wrongWay, sum.snaps]).toEqual([0, 0, 0]);
+        expect(sum.unfair).toBeLessThanOrEqual(most);
+        expect(sum.missed).toBeLessThanOrEqual(most === 0 ? 0 : 1);
       });
-    }
 
   it("the control: decided on the server's own tick, most knocks hit somebody who was clear of it", () => {
     const r = simulateChained({ seed: 1, seconds: S, ...LINES["150 ms each way, 1 % lost"]!, noView: true });

@@ -234,11 +234,13 @@ export function simulateChained(o: ChainedOptions): ChainedResult {
         const my = ly - last.ay - (last.by - last.ay) * u;
         const len = Math.hypot(bx - ax, by - ay);
         const across = (mx * -(by - ay) + my * (bx - ax)) / len;
-        if (Math.abs(across) * (TICK_MS / dtMs) > tie.moveM * 1.5) {
+        const perTick = Math.abs(across) * (TICK_MS / dtMs);
+        if (perTick > tie.moveM / 2) {
+          // (also a line that is just turning: it knocks the way it has begun to go)
           row.nx = (-(by - ay) / len) * Math.sign(across);
           row.ny = ((bx - ax) / len) * Math.sign(across);
-          row.deep = Math.max(row.deep, -room);
         }
+        if (perTick > tie.moveM * 1.5) row.deep = Math.max(row.deep, -room);
       }
       Object.assign(last, { ok: true, ax, ay, bx, by });
     } else last.ok = false;
