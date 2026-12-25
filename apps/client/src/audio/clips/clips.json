@@ -1509,5 +1509,44 @@
     "url": "https://freesound.org/people/Norman_Hittle/sounds/395824/"
    }
   ]
+ },
+ "z_stalker_freeze": {
+  "freesoundId": 134025,
+  "name": "Necksnap_build.wav",
+  "author": "danielrutterfilms",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/danielrutterfilms/sounds/134025/",
+  "seconds": 0.8,
+  "kbps": 64,
+  "bytes": 6940,
+  "mixedWith": [
+   {
+    "freesoundId": 621977,
+    "name": "Multiple Bones Cracking",
+    "author": "rydra_wong",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/rydra_wong/sounds/621977/"
+   }
+  ]
+ },
+ "z_stalker_run": {
+  "freesoundId": 51148,
+  "name": "Fast Wet Footsteps in Small Shower Cabin.wav",
+  "author": "RutgerMuller",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/RutgerMuller/sounds/51148/",
+  "seconds": 2.6,
+  "kbps": 64,
+  "bytes": 21359
+ },
+ "z_stalker_stands": {
+  "freesoundId": 368615,
+  "name": "breath_01.wav",
+  "author": "Nightflame",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Nightflame/sounds/368615/",
+  "seconds": 1.6,
+  "kbps": 64,
+  "bytes": 13418
  }
 }

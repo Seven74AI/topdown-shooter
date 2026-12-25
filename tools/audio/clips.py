@@ -264,6 +264,9 @@ E15 = {
     "z_looter_run": ("LO2_B", (202096, 184372)),
     "z_looter_paid_a": ("LO3_A", (209578, 395824)),
     "z_looter_paid_b": ("LO3_B", (211447, 395824)),
+    "z_stalker_freeze": ("ST1_A", (134025, 621977)),  # Story 15.4
+    "z_stalker_run": ("ST2_A", (51148,)),
+    "z_stalker_stands": ("ST3_A", (368615,)),
 }
 
 # Story 15.2 review: a clip whose short peaks are held down (dB), so that it can play as loud as the scream without distorting.

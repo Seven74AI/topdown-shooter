@@ -40,6 +40,12 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     expect(scene).toContain("this.zombieView.fadeOf = looterView.fade;");
     expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.looterView?.destroy()");
   });
+  it("Story 15.4: the Stalker's sounds: after the zombies are drawn, silent in a pause, a hidden tab and without my link; they end with the scene", () => {
+    const at = scene.indexOf("this.stalkerSounds?.update(");
+    expect(at).toBeGreaterThan(scene.indexOf("this.zombieView?.update(host.world, host.alpha);"));
+    expect(part(scene, "this.stalkerSounds?.update(", "\n")).toContain("this.objectiveHeard(host)");
+    expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.stalkerSounds?.destroy()");
+  });
   it("the bell rings with the twist's banner", () => {
     const twist = part(scene, "const twist = this.twistCue.update(", "\n      }\n");
     expect(twist).toContain("this.showBanner(TWIST_TITLE[twist]");

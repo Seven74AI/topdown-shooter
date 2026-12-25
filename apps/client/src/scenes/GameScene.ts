@@ -99,6 +99,7 @@ import { startTeammateLoop } from "../audio/placeholderSfx";
 import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { LooterView } from "../render/LooterView";
+import { StalkerSounds } from "../render/StalkerSounds";
 import { epic14EventSound, sleeperRattleSound, twistSound } from "../audio/epic14Sounds";
 import { ObjectiveSound } from "../audio/objectiveWork";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
@@ -804,6 +805,7 @@ export class GameScene extends Phaser.Scene {
   private readonly objectiveCue = new ObjectiveCue();
   private newZombieFx: NewZombieFxView | null = null;
   private looterView: LooterView | null = null; // Story 15.3
+  private stalkerSounds: StalkerSounds | null = null; // Story 15.4
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
@@ -1080,6 +1082,7 @@ export class GameScene extends Phaser.Scene {
     const looterView = new LooterView(this, host.world, (x, y) => this.cameras.main.worldView.contains(x, y)); // Story 15.3
     this.looterView = looterView;
     this.zombieView.fadeOf = looterView.fade;
+    this.stalkerSounds = new StalkerSounds(balance); // Story 15.4
     if (this.fxView) {
       this.fxView.shieldHit = (id, dx, dy) => {
         const zv = this.zombieView;
@@ -1200,6 +1203,8 @@ export class GameScene extends Phaser.Scene {
       this.newZombieFx = null;
       this.looterView?.destroy();
       this.looterView = null;
+      this.stalkerSounds?.destroy();
+      this.stalkerSounds = null;
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -2697,6 +2702,7 @@ export class GameScene extends Phaser.Scene {
     this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.3: its clock first (it fades out)
     this.zombieView?.update(host.world, host.alpha);
     if (this.zombieView) this.looterView?.draw(host.world, this.zombieView, this.hudModel.localX, this.hudModel.localY, this.fogAt, this.objectiveHeard(host));
+    if (this.zombieView) this.stalkerSounds?.update(host.world, this.zombieView, deltaMs / 1000, this.hudModel.localX, this.hudModel.localY, this.objectiveHeard(host));
     this.updateBoss(host, deltaMs / 1000); // Story 6.5
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3

@@ -128,6 +128,9 @@ export const SFX_NAMES = [
   "zombie_sleeper_rise",
   "zombie_looter_steal",
   "zombie_looter_paid",
+  // Story 15.4
+  "zombie_stalker_freeze",
+  "zombie_stalker_stands",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -148,6 +151,8 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "zombie_sleeper_twitch", "zombie_sleeper_rise",
   // Story 15.3: the notes and the amounts
   "zombie_looter_steal", "zombie_looter_paid",
+  // Story 15.4: the crack as it stops, the breath
+  "zombie_stalker_freeze", "zombie_stalker_stands",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -862,6 +867,8 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_sleeper_rise":
     case "zombie_looter_steal":
     case "zombie_looter_paid":
+    case "zombie_stalker_freeze":
+    case "zombie_stalker_stands":
     case "zombie_screamer_scream":
     case "zombie_shield_hit":
     case "event_bounty_paid":
@@ -961,6 +968,10 @@ function startPlacedLoop(loop: LoopId, x: number, y: number): MateLoopHandle | n
 /** Story 15.3 (LO2-B): a Looter's cackle over loose coins, from where it runs: one recording, over and over, until `stop`. Null as above. */
 export function startLooterLoop(x: number, y: number): MateLoopHandle | null {
   return startPlacedLoop("looter_run", x, y);
+}
+/** Story 15.4 (ST2-A): a Stalker's wet bare feet, from where it runs, until `stop`. Null as above. */
+export function startStalkerLoop(x: number, y: number): MateLoopHandle | null {
+  return startPlacedLoop("stalker_run", x, y);
 }
 
 /** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */
