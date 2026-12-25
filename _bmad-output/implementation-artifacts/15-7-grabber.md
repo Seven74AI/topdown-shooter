@@ -327,7 +327,7 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
   - When the input numbers start again (`restartGrabLead`, called by `resetInputs`, `cancelDrop` and `returnPlayer`), somebody who is being snatched is judged by the present until that is over. The lead is not set to the present tick: a new tab that sends its first input late would still be believed that much too old. Everybody else's lead is counted anew.
   - **What is left:** a view that stops at the snatch gains 0.15 s. A changed phone that claims a slow line all along, or slides into one, gains up to about 0.75 s against a normal line. Accepted by the main session (`deferred-work.md`): it can't be told from an honest slow line.
 - [x] **R2, R3 (low):** accepted by the main session, no change. Their text is still to come from the main session.
-- [x] **Guards without a test:** the 3 s only for who was held, `breakGrab` on a free player, a view from the future, old inputs, the snapshot's safe time, the ring's tick, a reused slot in `GrabberView`, and the takeover in a real room. 14 more deliberate breaks, each fails a test. Not tested: that `GameScene` asks `holdShown` for the held mark (`holdShown` itself is).
+- [x] **Guards without a test:** the 3 s only for who was held, `breakGrab` on a free player, a view from the future, old inputs, the snapshot's safe time, the ring's tick, a reused slot in `GrabberView`, and the takeover in a real room. 13 more deliberate breaks, each fails a test. Not tested: that `GameScene` asks `holdShown` for the held mark (`holdShown` itself is).
 - `carCorner` digest 1183062659 → 2295395964, only `viewLateS` in the balance version (without it the old one comes back).
 
 ## Change Log
