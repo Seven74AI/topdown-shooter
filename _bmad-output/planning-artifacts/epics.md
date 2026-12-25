@@ -4631,7 +4631,7 @@ As a designer, I want to know early whether a phone, the server and a TV react f
 **When** a script moves a stick and watches the screen client's picture, on a clean line and with `?lag=50&jitter=20`
 **Then** the report gives the thumb-to-picture delay (median and 95th percentile) without the TV's own delay, against a target of 150 ms, and what each step costs
 **And** it compares frame times with 1, 2 and 4 diagonal views at 150 zombies and blackout, and says plainly that a machine without a graphics card gives only a comparison
-**And** it recommends go, or go after a named delay fix; no spike code is merged
+**And** it recommends go, or go after a named delay fix; no spike code is part of the game (its scripts stay under `docs/art/tv-mode/spike` as a record)
 
 ### Story 16.2: The TV's seat
 

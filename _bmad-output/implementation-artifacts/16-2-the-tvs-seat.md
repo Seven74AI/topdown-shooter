@@ -98,6 +98,34 @@ Controller screen (16.3), split and prediction (16.4), look and sound (16.6), sa
 - `npm run gate:fast` on c4005ba (the last code commit): green (typecheck, lint, 7,587 unit tests, build and cheat scan).
 - Slow project, `tools/bots`, `tools/netsim`, `tools/netaudit` and `tools/checks` on the same commit: 553 tests green.
 
+- After the review fixes, on 0bc198f3: `npm run gate:fast` green (7,608 unit tests), the same slow areas green (553 tests), and AC 10's byte comparison gives the same two SHA-256.
+- The review fixes were not looked at in a browser: M1, M4, M5 and L6 are checked by tests only.
+
+## Senior Developer Review (AI)
+
+2026-12-25, independent review of bc6898d (a fresh session). Outcome: **changes needed**; 0 high, 5 medium, 9 low. Each finding was checked against the code first. A narrow re-review of M1, M2, M3, M5 and the behaviour-changing lows follows.
+
+| Finding | What was done | Commit |
+| --- | --- | --- |
+| **M1** A TV cut within 5 s of joining, in the lobby or on Results, opened a new room and left the phones behind | Fixed: when the SDK gives up, a TV takes its seat back by its device in every phase (`lobbyStore.ts`). Phones are unchanged | fb273125 |
+| **M2** What the phones bought, and their Ready, didn't show until the resume | Fixed: a TV room syncs its state while it is frozen; the World still waits | 358608ed |
+| **M3** Swap and consumable presses made in the freeze fired at the resume | Fixed, in another way than suggested: `RunController.discardQueued` at the end of the 3-2-1. `resetInputs` would also set the acknowledged number back to 0 and accept any next number; this keeps both going and drops only the inputs | 358608ed |
+| **M4** The TV's stand-in was a voter chip ("You") | Fixed in `collectVoter`. Guarded by a source check (`votePollWiring.test.ts`), not seen in a browser | 377e8a6a |
+| **M5** The TV couldn't notice a silent line outside a run | Fixed on both sides: a TV room pings in every phase, and a TV's watchdog runs in every phase | 5697d6b6 (server), fb273125 (client) |
+| **L1** Zombies at 10 Hz to the TV | **Not a defect; no code change.** The game makes its encoder with `HORDE_NEAR_M` = Infinity, so `tFar` compares Infinity > Infinity, which is false: the TV already gets 20 Hz. Measured again with the suggested change in place: the same 4.2 KB/s. A test now checks every zombie's place on every tick. It would matter only if the far rule were switched on | 993f7797 (test) |
+| **L2** Tests that claimed more than they checked | The TV's vote is sent in a real vote; its Save and quit and its cheat go to a room with a database, from an admin's device. The reload runs in the vote too. Mid-wave: the Supplies, the rewards message and the TV's return to Results. The save row is checked to be there before it is checked to be gone. New: the TV dropping on Results | 5697d6b6, 993f7797 |
+| **L3** A failed save could leave a room without a TV and without a clock, or end the run of a TV that had come back and gone again | Fixed in `endRunWithoutScreen` | 3760c14d |
+| **L4** Phones leaving during that save, or during Save and quit, started a second save | Fixed: whoever leaves waits for the save being written (`savingNow`). For Save and quit this applies to normal rooms too, only in that race | 3760c14d |
+| **L5** The 3-2-1 ran while the save was still being written | Fixed: it starts once the save has failed | 3760c14d |
+| **L6** The TV page needed a hand for a new version | Fixed: one automatic reload, remembered in `tvReloadStore.ts` (NR-1); if that didn't help, the button. A page that opens a room may do it again later | 014f9ee5 |
+| **L7** The TV's device didn't count as "in a room" | Fixed in the room's device reader, also while the TV is away | 5697d6b6 |
+| **L8** The "reconnecting m:ss" clock stands still in a freeze | Not fixed, as asked: `deferred-work.md`, owner 16.3 | records |
+| **L9** Records | File List completed, protocol 17 dated, the spike line of 16.1 in `epics.md` corrected | records |
+
+0bc198f3 changes only the shape of the M2 and L4 code and the wiring checks of L6 and L7, after the gate's source checks failed on them.
+
+The new behaviour tests of M1 to M5 and L3 to L7 were run against the code before the fixes, and failed there.
+
 ## Notes for the merge
 
 - **Protocol 17** is the next free number after 16 (15.8 rope pair). If another story lands a bump first, renumber `NET_PROTOCOL_VERSION`, the log's row and "next free".
@@ -109,25 +137,40 @@ Controller screen (16.3), split and prediction (16.4), look and sound (16.6), sa
 
 New:
 
+- `_bmad-output/implementation-artifacts/16-2-the-tvs-seat.md`
+- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-25-tv-mode.md` (the Epic 16 planning, not this story's build)
 - `apps/client/src/net/qr.test.ts`
 - `apps/client/src/net/qr.ts`
 - `apps/client/src/net/tvPage.test.ts`
 - `apps/client/src/net/tvPage.ts`
+- `apps/client/src/net/tvReloadStore.ts`
 - `apps/client/src/sim/NetSimHost.screen.test.ts`
 - `apps/client/src/ui/TvScreen.tsx`
 - `apps/server/src/rooms/RunRoom.screen.test.ts`
 - `apps/server/src/rooms/RunRoom.screenAway.test.ts`
 - `apps/server/src/rooms/screenSeat.ts`
 - `apps/server/src/test/screenKit.ts`
+- `docs/art/tv-mode/index.html` (the Epic 16 planning, not this story's build)
+- `docs/art/tv-mode/spike/delay.ts` (the Epic 16 planning, not this story's build)
+- `docs/art/tv-mode/spike/report.md` (the Epic 16 planning, not this story's build)
+- `docs/art/tv-mode/spike/views.cjs` (the Epic 16 planning, not this story's build)
 - `packages/shared/src/net/screen.test.ts`
 - `packages/shared/src/net/screen.ts`
 
 Changed:
 
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (the Epic 16 block and the 16.2 line)
+- `_bmad-output/planning-artifacts/epics.md` (the Epic 16 planning, not this story's build)
+- `_bmad-output/planning-artifacts/game-architecture.md` (the Epic 16 planning, not this story's build)
+- `_bmad-output/planning-artifacts/gdds/gdd-topdown-shooter-2026-11-21/decision-log.md` (the Epic 16 planning, not this story's build)
+- `_bmad-output/planning-artifacts/gdds/gdd-topdown-shooter-2026-11-21/gdd.md` (the Epic 16 planning, not this story's build)
 - `apps/client/package.json`
 - `apps/client/src/main.ts`
 - `apps/client/src/net/connection.ts`
 - `apps/client/src/net/joinErrors.ts`
+- `apps/client/src/net/linkMonitor.ts`
+- `apps/client/src/net/lobbyStore.reconnect.test.ts`
 - `apps/client/src/net/lobbyStore.ts`
 - `apps/client/src/net/route.test.ts`
 - `apps/client/src/net/route.ts`
@@ -157,8 +200,9 @@ Changed:
 - `packages/shared/src/index.ts`
 - `packages/shared/src/net/messages.ts`
 - `tools/checks/reconnectWiring.test.ts`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (the 16.2 line)
+- `tools/checks/votePollWiring.test.ts`
 
 ## Change Log
 
 - 2026-12-25: built; ready for review.
+- 2026-12-25: review findings addressed (12 fixed, L1 no defect, L8 deferred); ready for the re-review.
