@@ -18,6 +18,7 @@ import {
 } from "@topdown/shared";
 import { bootTestServer } from "../test/bootTestServer";
 import { MAX_INPUTS_PER_S } from "../net/limits";
+import { TokenBucket } from "../net/tokenBucket";
 import { JOIN_REFUSED_CODE, RunRoom, serverBalance } from "./RunRoom";
 
 let colyseus: ColyseusTestServer;
@@ -230,6 +231,13 @@ describe("RunRoom", () => {
 
   it("accepts 25 of 40 inputs sent at once", async () => {
     const { client, room } = await createRun();
+    // the bucket refills 25 a second of the room's clock: a burst that spans two ticks rightly gets one more in (red once
+    // on CI, 26). "At once" = no time passes for the bucket
+    const now = room.clock.currentTime;
+    const take = TokenBucket.prototype.take;
+    vi.spyOn(TokenBucket.prototype, "take").mockImplementation(function (this: TokenBucket) {
+      return take.call(this, now);
+    });
     const onInput = vi.spyOn(room, "onInput");
     const warn = vi.spyOn(room.log, "warn");
     for (let seq = 1; seq <= 40; seq++) sendInput(client, { ...NEUTRAL_INPUT, seq });
