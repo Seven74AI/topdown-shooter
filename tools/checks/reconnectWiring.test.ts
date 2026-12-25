@@ -22,9 +22,9 @@ describe("Story 8.1 reconnect wiring", () => {
 
   it("main.ts passes the takeover and the recovered room to the lobby store, resumes a saved seat, and runs the hidden-tab rescue", () => {
     const src = client("main.ts");
-    expect(src).toMatch(/rejoin: \(\) => c\.rejoinGame\(room\.roomId,/);
-    expect(src).toMatch(/onRecovered: \(next\) => \{[\s\S]*?enterRoom\(next, c\);/);
-    expect(src).toMatch(/\nresumeSavedSeat\(\);/);
+    expect(src).toMatch(/rejoin: \(\) => \(tv \? c\.rejoinTv\(room\.roomId\) : c\.rejoinGame\(room\.roomId,/);
+    expect(src).toMatch(/onRecovered: \(next\) => \{[\s\S]*?enterRoom\(next, c, tv\);/);
+    expect(src).toMatch(/\nif \(isTvPath\([^\n]*\)\) openTv\(\);[^\n]*\nelse resumeSavedSeat\(\);/); // Story 16.2: /tv has a seat of its own
     expect(src).toMatch(/shouldRescueReload\(hiddenForMs, performance\.now\(\) - shownAt, linkStore\.get\(\)\.status === "reconnecting"\)\) location\.reload\(\)/);
   });
 

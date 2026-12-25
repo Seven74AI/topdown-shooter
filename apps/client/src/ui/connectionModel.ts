@@ -42,7 +42,7 @@ export function clock(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 }
 
-export function connectionView(link: LinkSnapshot, state: RunStateView | null | undefined, localPlayerId: string | null, nowMs: number, controller = false): ConnectionView {
+export function connectionView(link: LinkSnapshot, state: RunStateView | null | undefined, localPlayerId: string | null, nowMs: number, controller = false, tv = false): ConnectionView {
   const chips: HeldChip[] = [];
   const inRun = !!state && (state.phase === "build" || state.phase === "wave" || state.phase === "vote" || state.phase === "extract"); // Story 12.2
   if (state && inRun) {
@@ -58,7 +58,7 @@ export function connectionView(link: LinkSnapshot, state: RunStateView | null | 
   if (link.status === "seat_kept") return { screen: "seat_kept", line: CONNECTION_TEXT.seatKept, resumeIn: 0, chips: [] };
   if (state && inRun && state.frozen) {
     // Story 16.2: a phone in a TV room is connected itself, so the room waits for the TV
-    const line = !controller ? CONNECTION_TEXT.paused : state.resumeIn > 0 ? CONNECTION_TEXT.back : CONNECTION_TEXT.pausedNoTv;
+    const line = (controller || tv) && state.resumeIn > 0 ? CONNECTION_TEXT.back : controller ? CONNECTION_TEXT.pausedNoTv : CONNECTION_TEXT.paused;
     return { screen: "paused", line, resumeIn: state.resumeIn, chips };
   }
   return { screen: "none", line: "", resumeIn: 0, chips };

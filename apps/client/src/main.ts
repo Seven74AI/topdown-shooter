@@ -162,7 +162,7 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
       fight: throttled(room),
       // Story 8.1 (AC 6): the takeover by guest token, with the name this seat joined with.
       screen: tv !== null, // Story 16.2
-      rejoin: () => tv ? c.rejoinTv(room.roomId) : c.rejoinGame(room.roomId, seatStore.load()?.name ?? lobbyStore.myName() ?? ""),
+      rejoin: () => (tv ? c.rejoinTv(room.roomId) : c.rejoinGame(room.roomId, seatStore.load()?.name ?? lobbyStore.myName() ?? "")),
       onRecovered: (next) => {
         room.reconnection.enabled = false; // the old room stops retrying; the new one has the seat
         enterRoom(next, c, tv);

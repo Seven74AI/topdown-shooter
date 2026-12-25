@@ -124,6 +124,12 @@ describe("Story 8.12 (AC 6; was 8.1 RR1-M1): the vote panel counts only connecte
 });
 
 describe("Story 16.2: a phone in a TV room", () => {
+  it("the TV: paused while no phone is connected, Get ready with the 3-2-1", () => {
+    const frozen = (resumeIn: number) => state({ frozen: true, resumeIn }, []);
+    expect(connectionView(OK, frozen(0), "tv", 0, false, true).line).toBe(CONNECTION_TEXT.paused);
+    expect(connectionView(OK, frozen(2), "tv", 0, false, true)).toMatchObject({ screen: "paused", line: CONNECTION_TEXT.back, resumeIn: 2 });
+  });
+
   it("a frozen room waits for the TV, then says Get ready with the 3-2-1; a normal room's line is as before", () => {
     const frozen = (resumeIn: number) => state({ frozen: true, resumeIn }, []);
     expect(connectionView(OK, frozen(0), "p0", 0, true)).toMatchObject({ screen: "paused", line: CONNECTION_TEXT.pausedNoTv, resumeIn: 0 });

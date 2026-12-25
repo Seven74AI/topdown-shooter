@@ -257,8 +257,8 @@ class LobbyStore {
 
   /** Follows a joined room. Call right after the join resolves, before `run.joined` can arrive. */
   attach(room: RunConnection, { watch, onLost, onPhase, fight, rejoin, onRecovered, screen = false }: AttachOptions): void {
-    this.detach();
     this.seat = screen ? tvSeatStore : seatStore;
+    this.detach();
     if (this.lookOnLobby?.roomId !== room.roomId) this.lookOnLobby = null; // review L1: the same room (a recovered seat) keeps it
     this.room = room;
     this.joined = null;
