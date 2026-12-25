@@ -586,6 +586,43 @@ describe("Story 15.8, review of part B, M1: the line is in the hand on the partn
     expect(changes).toBe(1);
     expect([img(s, s.a).flipY, img(s, s.b).flipY]).not.toEqual(was);
   });
+  it("side by side closer than 0.9 m they may change places, nobody changes hands; the first time they are seen it goes by the side, however near", () => {
+    for (const apart of [0.6, 3])
+      for (const angle of [0.1, 1.5]) {
+        const flips = [1, -1].map((side) => {
+          const s = stage();
+          s.w.zombies.prevX[s.a] = 20.09; // it walks west
+          s.w.zombies.x[s.b] = s.w.zombies.prevX[s.b] = 20 - apart * Math.cos(angle);
+          s.w.zombies.y[s.b] = s.w.zombies.prevY[s.b] = 14 + side * apart * Math.sin(angle);
+          s.frame();
+          const first = img(s, s.a).flipY;
+          s.w.zombies.y[s.b] = s.w.zombies.prevY[s.b] = 14 - side * apart * Math.sin(angle);
+          s.frame();
+          expect(img(s, s.a).flipY === first, `${apart} ${angle}`).toBe(apart < 0.9 || angle < 0.35);
+          return first;
+        });
+        expect(flips[0], `${apart} ${angle}`).not.toBe(flips[1]);
+      }
+  });
+  it("the mirrored one rears up and runs mirrored, the picture that fades in over it too", () => {
+    let mirrored = 0;
+    for (const at of [3.8, -3.8]) {
+      const s = stage({ apart: at });
+      west(s, at);
+      const [id, other] = [s.a, s.b];
+      if (!img(s, id).flipY) continue;
+      mirrored++;
+      killZombie(s.w, other, "p0", "pistol");
+      let tops = 0;
+      for (let k = 0; k < 40; k++) {
+        s.frame(1, true);
+        const top = (s.zv as unknown as { top: (FakeObject | undefined)[] }).top[id];
+        if (top?.visible) tops++, expect([top.flipY, img(s, id).flipY]).toEqual([true, true]);
+      }
+      expect(tops).toBeGreaterThan(5);
+    }
+    expect(mirrored).toBe(1);
+  });
   for (const at of [3.8, -3.8])
     for (const dog of [false, true])
       it(`${dog ? "leash" : "rope"}, the partner ${at > 0 ? "south" : "north"}: the dead one falls, and the other runs, as they were drawn, with the line in the same hand`, () => {

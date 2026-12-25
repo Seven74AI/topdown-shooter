@@ -213,27 +213,32 @@ describe("Story 15.8: the dog's long body", () => {
     const z = s.w.zombies;
     place(s, s.dog, 23, 24);
     place(s, s.owner, 23, 22);
-    z.hp[s.dog] = 1e6;
     if (berserk) {
       killZombie(s.w, s.owner, "p0", "pistol");
       run(s, REAR + 2);
+    } else {
+      place(s, s.dog, 2, 2); // (tied it walks on past the player: a lone one comes at them)
+      place(s, s.owner, 2, 4);
+      s.dog = spawnZombie(s.w, second, 23, 24, true);
     }
+    z.hp[s.dog] = 1e6;
     s.p.x = s.p.prevX = z.x[s.dog]! + Math.cos(side) * 0.8;
     s.p.y = s.p.prevY = z.y[s.dog]! + Math.sin(side) * 0.8;
     z.facing[s.dog] = side; // it looks at them
     const off: number[] = [];
     let turned = 0;
     let ticks = 0;
+    const hard = berserk ? 1 : 0.8; // (a push longer than its own step never turned it)
     for (let k = 0; k < 90; k++) {
       s.p.hp = 1e6;
       const dx = z.x[s.dog]! - s.p.x;
       const dy = z.y[s.dog]! - s.p.y;
       const d = Math.hypot(dx, dy);
       const f = z.facing[s.dog]!;
-      run(s, 1, { moveX: dx / d, moveY: dy / d });
+      run(s, 1, { moveX: (dx / d) * hard, moveY: (dy / d) * hard });
       const [sx, sy] = [z.x[s.dog]! - z.prevX[s.dog]!, z.y[s.dog]! - z.prevY[s.dog]!];
       if (sx * dx + sy * dy > 0) ticks++; // (pushed back)
-      if (sx * z.vx[s.dog]! + sy * z.vy[s.dog]! < 0) turned = Math.max(turned, turnBetween(z.facing[s.dog]!, f));
+      if (sx * z.vx[s.dog]! + sy * z.vy[s.dog]! <= 0) turned = Math.max(turned, turnBetween(z.facing[s.dog]!, f));
       off.push(turnBetween(z.facing[s.dog]!, Math.atan2(s.p.y - z.y[s.dog]!, s.p.x - z.x[s.dog]!)));
     }
     return { off, turned, ticks };
