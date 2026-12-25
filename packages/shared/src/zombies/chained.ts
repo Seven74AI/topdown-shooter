@@ -76,19 +76,17 @@ export interface ChainedState {
   pastTicks: number;
   pastX: number;
   pastY: number;
-  /** Ticks in a row they were cut off, held each other back or got nowhere, and whether they walk in single file. */
+  /** Ticks in a row they were cut off or got nowhere, and whether they walk in single file. */
   tiedTicks: number;
   /** Where their middle was when it last got somewhere. */
   restX: number;
   restY: number;
   file: boolean;
-  /** Who goes first while cut or in file (the slot), and how long the other hasn't got nearer. */
+  /** Who goes first while cut or in file (the slot), and how long the other hasn't got on. */
   lead: number;
   stillTicks: number;
   stillX: number;
   stillY: number;
-  /** The leash took most of somebody's step this tick. */
-  held: boolean;
   /** The one that rears up, its generation, and the tick it runs. */
   rearId: number;
   rearGen: number;
@@ -105,7 +103,7 @@ export function createChainedState(): ChainedState {
   return {
     serial: 0, a: -1, b: -1, genA: 0, genB: 0,
     side: 1, wayX: 1, wayY: 0, pastTicks: 0, pastX: 0, pastY: 0,
-    tiedTicks: 0, restX: 0, restY: 0, file: false, lead: -1, stillTicks: 0, stillX: 0, stillY: 0, held: false,
+    tiedTicks: 0, restX: 0, restY: 0, file: false, lead: -1, stillTicks: 0, stillX: 0, stillY: 0,
     rearId: -1, rearGen: 0, rearTick: 0,
     lineTick: new Int32Array(ROWS).fill(-1),
     lineSerial: new Int32Array(ROWS),
@@ -181,8 +179,6 @@ export function linkPair(world: World, a: number, b: number): void {
   c.tiedTicks = 0;
   c.file = false;
   c.lead = -1;
-  c.stillTicks = 0;
-  c.held = false;
   chainedStats.pairs++;
 }
 
@@ -252,6 +248,8 @@ export interface PairGoal {
 const newGoal = (): PairGoal => ({ x: 0, y: 0, radiusM: 0, status: "alive", toPartner: false, on: false });
 const goalA = newGoal();
 const goalB = newGoal();
+/** Who waits for the other (single file, not together yet), or -1. */
+let waits = -1;
 
 /** The goal of zombie `id` for this tick, or null: it chases like a Walker. Filled by `updateChained`. */
 export function pairGoal(world: Readonly<World>, id: number): PairGoal | null {
@@ -294,6 +292,7 @@ export function updateChained(world: World): void {
   const c = world.chained;
   goalA.on = false;
   goalB.on = false;
+  waits = -1;
   if (c.serial === 0) return;
   const z = world.zombies;
   if (c.rearId >= 0 && world.tick >= c.rearTick) {
@@ -315,13 +314,12 @@ export function updateChained(world: World): void {
   const p = nearestStanding(world, mx, my);
   if (!p) return;
   const cut = !shotLineClear(world, ax, ay, bx, by);
-  const trapped = (z.holdTicks[c.a] as number) > 0 || (z.holdTicks[c.b] as number) > 0;
   const rests = (mx - c.restX) ** 2 + (my - c.restY) ** 2 <= tie.stillM * tie.stillM;
   if (!rests) {
     c.restX = mx;
     c.restY = my;
   }
-  if (cut || ((c.held || rests) && !trapped)) {
+  if (cut || rests) {
     c.tiedTicks++;
     chainedStats.longestCutTicks = Math.max(chainedStats.longestCutTicks, c.tiedTicks);
   } else if (!c.file) c.tiedTicks = 0;
@@ -391,6 +389,10 @@ const away2 = (world: Readonly<World>, id: number, p: Readonly<PlayerState>): nu
 function walkTogether(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Readonly<PlayerState>, cut: boolean, rests: boolean): boolean {
   const z = world.zombies;
   if (c.lead < 0) follow(world, c, away2(world, c.b, p) < away2(world, c.a, p) ? c.b : c.a);
+  else if (c.stillTicks >= ticksFor(tie.swapS)) {
+    chainedStats.swaps++;
+    follow(world, c, c.lead === c.a ? c.b : c.a); // the one behind doesn't get on: the other comes to it instead
+  }
   const lead = c.lead;
   const back = lead === c.a ? c.b : c.a;
   const lx = z.x[lead] as number;
@@ -407,34 +409,30 @@ function walkTogether(world: World, c: ChainedState, tie: Readonly<TieStats>, p:
     return false;
   }
   requestPairField(world, flowCellAt(world.pathing.nav, lx, ly), ticksFor(tie.fieldEveryS));
-  // The one behind doesn't get on (the line holds it back): the other comes to it instead.
   if (together || (x - c.stillX) ** 2 + (y - c.stillY) ** 2 > tie.stillM * tie.stillM) {
     c.stillTicks = 0;
     c.stillX = x;
     c.stillY = y;
-  } else if (++c.stillTicks >= ticksFor(tie.swapS) && (z.holdTicks[back] as number) === 0) {
-    chainedStats.swaps++;
-    follow(world, c, back);
-    return walkTogether(world, c, tie, p, cut, rests);
-  }
+  } else c.stillTicks++;
   // Side by side and getting nowhere, or barricades all round one of them, no way to the other: both go as Walkers do, who break them.
   if (together && rests) return true;
   const { nav, pair } = world.pathing;
   if (!together && pair.sourceTick >= 0 && (pair.front[flowCellAt(nav, x, y)] as number) >= FLOW_UNREACHED) return true;
   const r = world.balance.zombies.types.chained?.radiusM ?? 0;
   setGoal(goalOf(c, back), lx, ly, Math.max(0, tie.fileNearM - r), true);
-  if (c.file && !together) setGoal(goalOf(c, lead), lx, ly, 0, false); // it waits
-  else setGoal(goalOf(c, lead), p.x, p.y, p.radiusM, false);
+  if (c.file && !together) {
+    setGoal(goalOf(c, lead), lx, ly, 0, false);
+    waits = lead;
+  } else setGoal(goalOf(c, lead), p.x, p.y, p.radiusM, false);
   return true;
 }
 
 function follow(world: World, c: ChainedState, lead: number): void {
-  const z = world.zombies;
-  c.lead = lead;
   const back = lead === c.a ? c.b : c.a;
+  c.lead = lead;
   c.stillTicks = 0;
-  c.stillX = z.x[back] as number;
-  c.stillY = z.y[back] as number;
+  c.stillX = world.zombies.x[back] as number;
+  c.stillY = world.zombies.y[back] as number;
   dropPairField(world);
 }
 
@@ -451,7 +449,6 @@ export function lurePair(world: World): void {
 /** Between wishing to move and moving: the one in front waits when the next step would stretch the line too far. */
 export function leashPair(world: World, dtS: number): void {
   const c = world.chained;
-  c.held = false;
   if (!pairLinked(world)) return;
   const tie = tieOf(world, c.a);
   if (!tie) return;
@@ -470,18 +467,27 @@ export function leashPair(world: World, dtS: number): void {
   const da = p ? (p.x - (z.x[c.a] as number)) ** 2 + (p.y - (z.y[c.a] as number)) ** 2 : 0;
   const db = p ? (p.x - (z.x[c.b] as number)) ** 2 + (p.y - (z.y[c.b] as number)) ** 2 : 0;
   const aFirst = da <= db;
-  over = hold(world, c, aFirst ? c.a : c.b, aFirst ? ux : -ux, aFirst ? uy : -uy, aFirst ? outA : outB, over, tie.heldFrac);
-  hold(world, c, aFirst ? c.b : c.a, aFirst ? -ux : ux, aFirst ? -uy : uy, aFirst ? outB : outA, over, tie.heldFrac);
+  // Whoever waits for the other comes along on the line: the way round a car can lead away from them first.
+  if (waits >= 0 && (z.holdTicks[waits] as number) === 0) {
+    const back = waits === c.a ? c.b : c.a;
+    const s = waits === c.a ? -1 : 1;
+    const mps = Math.sqrt((z.vx[back] as number) ** 2 + (z.vy[back] as number) ** 2); // as fast as that one walks
+    z.vx[waits] = ux * s * mps;
+    z.vy[waits] = uy * s * mps;
+    over -= mps;
+    if (over <= 0) return;
+  }
+  over = hold(world, aFirst ? c.a : c.b, aFirst ? ux : -ux, aFirst ? uy : -uy, aFirst ? outA : outB, over);
+  hold(world, aFirst ? c.b : c.a, aFirst ? -ux : ux, aFirst ? -uy : uy, aFirst ? outB : outA, over);
 }
 
 /** Takes up to `over` of zombie `id`'s speed away from its partner; returns what is left to take. */
-function hold(world: World, c: ChainedState, id: number, ux: number, uy: number, out: number, over: number, heldFrac: number): number {
+function hold(world: World, id: number, ux: number, uy: number, out: number, over: number): number {
   const take = Math.min(over, Math.max(0, out));
   if (take <= 0) return over;
   const z = world.zombies;
   const vx = z.vx[id] as number;
   const vy = z.vy[id] as number;
-  if (take * take > (vx * vx + vy * vy) * heldFrac * heldFrac) c.held = true;
   z.vx[id] = vx - ux * take;
   z.vy[id] = vy - uy * take;
   return over - take;

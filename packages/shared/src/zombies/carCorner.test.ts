@@ -318,6 +318,6 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * in the version 481590980 comes back). Its re-review: `grab.viewLateS` too (was 1183062659; checked the same way).
  * Story 15.8: re-pinned (was 2295395964) only because the Chained's numbers change `balance.version` and the four per-type wave
  * counts have 15 places instead of 14 (checked: with master's version string and 14 places 2295395964 comes back). Its review:
- * re-pinned (was 1473131908) only for `tie.fileNearM` and `heldFrac` in that version (checked: with the version before 1473131908 comes back).
+ * re-pinned (was 1473131908) only for `tie.fileNearM` in that version (checked: with the version before 1473131908 comes back).
  */
-const GOLDEN_DIGEST = 4192418515;
+const GOLDEN_DIGEST = 314969581;
