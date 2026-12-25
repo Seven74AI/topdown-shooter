@@ -915,7 +915,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const calm = this.state.phase === "build" || this.state.phase === "vote";
     if (calm && this.saveWriter && !this.saveSettled) {
       this.savingQuit = true; // the World waits and nobody else saves: the same as Save and quit
-      this.savingNow = this.makeResumable("screen_gone").then((at) => at ?? (this.lastSave ? this.makeResumable("screen_gone", this.lastSave) : null));
+      this.savingNow = this.saveWithoutScreen();
       const expiresAt = await this.savingNow;
       this.savingNow = null;
       this.savingQuit = false;
@@ -934,6 +934,11 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.endRun(controller, wave, false, "lost");
     this.state.frozen = false;
     this.waitForScreen(this.holdS); // Results now: the TV may still come back, then the room closes
+  }
+
+  /** The save of a run whose TV is gone: taken now, else the last stored autosave. */
+  private async saveWithoutScreen(): Promise<Date | null> {
+    return (await this.makeResumable("screen_gone")) ?? (this.lastSave ? await this.makeResumable("screen_gone", this.lastSave) : null);
   }
 
   /** The room closes itself: the TV's seat goes first, so its connection closing is no absence. */
@@ -2406,10 +2411,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const controller = this.controller;
     const phase = this.state.phase;
     if (!controller || this.shuttingDown || (phase !== "build" && phase !== "wave" && phase !== "vote" && phase !== "extract")) return;
-    if (this.state.frozen) {
-      if (this.tvRoom) syncState(this.state, controller); // Story 16.2 review M2: its phones are still here: they see what they buy and their Ready
-      return; // Story 8.1 (F6): nobody connected, or the 3-2-1 is running: the World waits
-    }
+    if (this.state.frozen && this.tvRoom) syncState(this.state, controller); // Story 16.2 review M2: its phones are still here: they see what they buy and their Ready
+    if (this.state.frozen) return; // Story 8.1 (F6): nobody connected, or the 3-2-1 is running: the World waits
     if (this.savingQuit) return; // Story 8.5: Save and quit is writing: the World waits (nothing after the save is lost)
     // Story 10.12 (B2): admin cheats apply here, before the step (one-threaded, a stable tick order). A restart ends the run.
     if (this.cheatQueue.length > 0 && this.applyCheats(controller)) return;

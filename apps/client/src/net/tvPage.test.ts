@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BYTES, NET_NONE, S2C, type RunPhase } from "@topdown/shared";
 import type { UiScreen } from "../ui/uiState";
@@ -122,11 +120,5 @@ describe("Story 16.2 review L6: one automatic reload for a new version", () => {
     vi.stubGlobal("sessionStorage", undefined);
     expect(tvReloadStore.take()).toBe(false);
     expect(() => tvReloadStore.clear()).not.toThrow();
-  });
-
-  it("main.ts: a refresh error reloads before the button is shown; an opened room allows the next one", () => {
-    const main = readFileSync(join(__dirname, "..", "main.ts"), "utf8");
-    expect(main).toMatch(/const refresh = needsRefresh\(error\);\s*if \(refresh && tvReloadStore\.take\(\)\) return location\.reload\(\);/);
-    expect(main).toMatch(/if \(!r\.ok\) return r\.error;\s*tvReloadStore\.clear\(\);/);
   });
 });

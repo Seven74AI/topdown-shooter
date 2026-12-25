@@ -40,6 +40,12 @@ describe("Story 8.1 reconnect wiring", () => {
     expect(client("sim", "NetSimHost.ts")).toMatch(/p\.protectTicks = s\.protectTicks;/);
   });
 
+  it("Story 16.2 review L6: the TV page reloads for a new version before it shows the button; an opened room allows the next one", () => {
+    const main = client("main.ts");
+    expect(main).toMatch(/const refresh = needsRefresh\(error\);\s*if \(refresh && tvReloadStore\.take\(\)\) return location\.reload\(\);/);
+    expect(main).toMatch(/if \(!r\.ok\) return r\.error;\s*tvReloadStore\.clear\(\);/);
+  });
+
   it("the server holds drops, freezes the tick, and uses the patient transport", () => {
     const room = server("rooms", "RunRoom.ts");
     expect(room).toMatch(/override onDrop\(client: RunClient[^)]*\): void \{[\s\S]*?this\.startHold\(member, "drop", client\);/);
