@@ -108,10 +108,10 @@ The bot runs, the god-mode runs and the comparison with master are from the merg
 
 | Line (each way) | Hits | Unfair | Missed | Wrong way |
 | --- | --- | --- | --- | --- |
-| 40 ms | 178 | 0 | 0 | 0 |
+| 40 ms | 177 | 0 | 0 | 0 |
 | 75 ms, 1 % loss | 168 | 0 | 0 | 0 |
 | 150 ms, 1 % loss | 172 | 4 | 1 | 0 |
-| 150 ± 40 ms, 2 % loss | 177 | 9 | 0 | 0 |
+| 150 ± 40 ms, 2 % loss | 176 | 9 | 0 | 0 |
 | 5 % loss, stalls of 500 ms | 202 | 92 | 7 | 0 |
 
 A stall longer than `lateS` (0.75 s) can't be judged by what the player saw; it stays at 0.75 (main session). The two "wrong way" hits the review found were the sim's: it took the line's direction over two ticks, and the line had just turned.
@@ -211,6 +211,8 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 | R2 | In the map's corner a player is seldom reached | Main session's choice 38: with no room to spread they walk straight at the player and bite; the line doesn't hit there. Tested every 0.25 m from 1 to 3 m from both walls |
 
 Found while testing R2, in a commit of its own: when the two come along an edge of the map, a player standing 1.25 to 1.75 m from it was hardly touched (nothing in 40 s at 1.5 and 1.75 m), because the edge squeezed them together and the line was never tight. The partner now moves over as far as the edge holds the other back: 5 line hits in 40 s at each of those distances. Where none of them can pass between the edge and the player (under about 1.1 m) nothing changes. Tested at all four edges. 14 guards of these three were taken out one at a time; each fails a test.
+
+Measured again with these fixes in: 340 cities × 3 cases (only city 131 with one shut in never arrives, as before), god mode 40, 40 and 39 of 40, bots 4.38, 6.53 and 8.22 waves: the same as before the fixes. The slow line: 177, 168, 172, 176 and 202 hits, unfair 0, 0, 4, 9 and 92, missed 0, 0, 1, 0 and 7.
 
 ### Change log
 
