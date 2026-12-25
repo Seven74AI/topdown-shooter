@@ -30,7 +30,7 @@ An auto-turret reaches 8 m and does 15 damage a second. The Lineman crosses from
 - With no Lineman alive and no counter running it does nothing (one flag, no scan).
 - `turret.ts › updateTurret`: off = the same path as outside a wave (cooldown idles, `clearTarget`). Shots already in the air fly on.
 - `lightState.ts`: leave a dark floodlight out of the list. **Its rebuild key is `buildings.version`; don't raise that version** (the flow field would be rebuilt at every flicker): add a `powerVersion` beside it.
-- A machine that is off can still be hit, repaired between waves, sold and moved. A new build phase switches everything on.
+- A machine that is off can still be hit, repaired between waves, sold and moved. Whenever he dies, the machines wait their 2 s, also when the build phase starts meanwhile (designer 2026-12-25, choice 24 B); only the results switch everything on at once.
 - The power failure event, the side objective's generator and a blackout don't mix with it: the Lineman only adds "off".
 
 | Where | Lineman |
@@ -77,14 +77,14 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 - **Rules:** `zombies/lineman.ts` is the one place that decides. `Building.off` is null while a machine works; else it holds the countdown and who did it. Turrets, `lightState`, the pictures and the sounds all read it. The pool keeps a short list of living Linemen, so without one it costs one check. Numbers in `zombies.json › lineman.drain`.
 - **Which types count:** anything that shoots or gives light (`isMachine`), not a list of names.
-- **Wire:** one bool per building, events 175 `machine.off` and 176 `machine.on`. Protocol 13 → 14 (row in `protocol-log.md`). The save version stays: no save is made while a wave runs, and every way out of a wave switches everything on. A save that does hold a machine that is off keeps its clock.
+- **Wire:** one bool per building, events 175 `machine.off` and 176 `machine.on`. Protocol 13 → 14 (row in `protocol-log.md`). The save version stays: no save is made while a wave runs. Since choice 24 B the first 2 s of a build phase can have a machine that is off. A save that does hold a machine that is off keeps its clock.
 - **On the phone** the synced `off` waits for the same moment as the horde (`net/mirrorPower.ts`), so a machine doesn't go dark before he is seen in reach.
 - **Views:** `render/powerLook.ts` times the stutter once for turret, lamp and light. A machine first seen while off is dark at once, without a stutter (late joiner, return).
 
 ### Changed against the plan, for the main session to confirm
 
 - **An auto-turret that is off is also drawn dull** (55 % brightness). The page blackens a lamp, but the game's plain auto-turret has none, so a sunken barrel alone was hard to see on a phone. Smart turrets are dulled too. Stills 393. Recommendation: keep.
-- **Last zombie of the wave is a Lineman:** the build phase starts and switches everything on at once, while his body still counts down its 2 s ("A new build phase switches everything on", taken literally). Recommendation: keep.
+- **Last zombie of the wave is a Lineman:** the build phase starts and switches everything on at once, while his body still counts down its 2 s ("A new build phase switches everything on", taken literally). Recommendation: keep. **Changed by the designer (24 B), see "Choice 24 B" below.**
 - **In a blackout the floodlight's light doesn't stutter:** it goes and comes with the rule, as "Extra tests" asks for the same moment. The lamp itself still flickers.
 - **The glow layer on his walking pictures is left out:** the game has one glow per look, and it would float beside the swinging cable ends. The blue sparks are in every picture.
 
@@ -308,6 +308,20 @@ Mostly the turrets kill him themselves before he is in reach.
 
 **Checks:** `gate:fast` green on the merge (7,190 passed, 62 skipped, build and cheat scan). Slow suite once: 1,076 of 1,077, the one being the fuzz's list above; that file alone after its change: 50 of 50. After `gate:fast` only that slow test, a still script and this file changed. Browser: solo 844 (off, death, hit) and the online room with a late joiner and a return, all ok. The stills stay: no picture changed. Not measured again after the merge: FPS, texture memory, bot runs.
 
+## Choice 24 B (designer 2026-12-25): the machines wait the 2 s
+
+"They still wait the 2 seconds, same as in the middle of a wave."
+
+- `runStateMachine.ts`: the build phase, the vote and the extraction no longer switch everything on (`allMachinesOn`); the clock of each machine runs on. The vote and the extraction don't run the buildings, so `updateRun` counts the clocks there. The results still switch everything on at once: nothing runs any more.
+- No new event, no new number, no new protocol or save version.
+- **Tests** (`lineman.test.ts` "24 B", `linemanRunSim.test.ts`, `RunRoom.lineman.test.ts`): exactly 2 s into the build phase; a skipped build phase, staying after the vote, the extraction, the results; saved and restored in the build phase and in the vote; moved and sold; online, and who joins in that build phase. Four deliberate breaks each failed a test.
+- **Seen in the real game** (`docs/art/epic-15-choices-2/README.md`, stills 424 and 425): solo all three machines back 2.00 s after his death, in one tick, his last cable end dark at the next drawn step; Restart in those 2 s starts with machines on; online back after 1.99 s and 2.02 s on two phones (there the wave was ended by a cheat as he died).
+- **Not checked:** by ear; on a real phone; the vote and the extraction in a browser (tests only).
+
+## Icon above a turret that is off (designer 2026-12-25, "Add an icon above turret downed"): proposal
+
+Not in the game. Three code-drawn icons over the real game (stills 422, 423, 426, 427, `docs/art/epic-15-choices-2/`): A crossed-out plug, B crossed-out bolt, C power sign (recommended). Choice 23 A stays. Waits for the pick.
+
 ## Change Log
 
 - 2026-12-25: built (rules, wire, art, sound, bots, tests, stills, measurements).
@@ -315,3 +329,4 @@ Mostly the turrets kill him themselves before he is in reach.
 - 2026-12-25: master merged (15.4 Stalker, 15.5 Firefighter): type 12, protocol 14.
 
 **Merged** 2026-12-25 as `c60ad708` (PR #93, gate green on `a28332dc`). The hand-resolved part of the merge with 15.4 and 15.5 was read by the main session. Not verified: a real phone, the sounds by ear.
+- 2026-12-25: choice 24 B built.

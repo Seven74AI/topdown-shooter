@@ -60,7 +60,7 @@ describe("NetSimHost: machines that are off (Story 15.6)", () => {
     expect([dark(), lit()]).toEqual([[true, true], 0]);
   });
 
-  it("off and on within the delay (a build phase starts): it shows both, and ends on", () => {
+  it("off and on within the delay: it shows both, and ends on", () => {
     const { host, at, say, dark } = setup();
     at(20);
     say(true);
