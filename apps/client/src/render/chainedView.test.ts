@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PLACEHOLDER_MAP, TICK_DT_S, ZOMBIE_STATE, addPlayer, createWorld, killZombie, linkPair, loadBalance, spawnZombie, step, tieStatsOf, type SimEvent, type World } from "@topdown/shared";
+import { PLACEHOLDER_MAP, TICK_DT_S, VIEW_WIDTH_M, ZOMBIE_STATE, addPlayer, createWorld, killZombie, linkPair, loadBalance, spawnZombie, step, tieStatsOf, type SimEvent, type World } from "@topdown/shared";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 }, Math: { Vector2: class { constructor(public x: number, public y: number) {} } } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
@@ -10,7 +10,7 @@ vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({ lowFx: false }) }))
 vi.mock("./city/canvasTexture", async (orig) => ({ ...(await orig<typeof import("./city/canvasTexture")>()), addGeneratedTexture: () => {} }));
 vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0 }) });
 
-import { ChainedView, LINE_LOOSE_DEPTH, LINE_TIGHT_DEPTH } from "./ChainedView";
+import { CHAIN_LOOK, ChainedView, LINE_LOOSE_DEPTH, LINE_TIGHT_DEPTH } from "./ChainedView";
 import { LINE_LINKS } from "./chainedLine";
 import { ZombieView } from "./ZombieView";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
@@ -38,11 +38,13 @@ class FakeRope extends FakeObject {
     super();
     this.setTexture(key, part);
     Object.defineProperty(this, "texture", { get: () => ({ key: this.key }) });
+    Object.defineProperty(this, "frame", { get: () => ({ name: this.strip }) });
   }
   key = "";
+  strip = "";
   override setTexture(t = "", f?: string): this {
     this.key = t;
-    if (f !== undefined) this.frame = f;
+    if (f !== undefined) this.strip = f;
     return this;
   }
   override setDepth(d: number): this {
@@ -98,6 +100,9 @@ const ends = (r: FakeRope): number[] => [r.points[0]!.x / PX, r.points[0]!.y / P
 const lengthOf = (r: FakeRope): number => r.points.reduce((n, p, i) => (i === 0 ? 0 : n + Math.hypot(p.x - r.points[i - 1]!.x, p.y - r.points[i - 1]!.y)), 0) / PX;
 
 describe("Story 15.8: the line as it is seen", () => {
+  it("tight, every pair's line is two pixels wide on the smallest phone (568 px for the view's 24 m)", () => {
+    for (const m of CHAIN_LOOK.tautM) expect(((m + 0.014) * 568) / VIEW_WIDTH_M).toBeGreaterThan(1.95); // (with its dark edge)
+  });
   it("tight exactly where the rule says it sweeps: straight, over the crowd; loose on the street, with its spare length", () => {
     const s = stage();
     for (const apart of [1, 2.5, TIE.tightM - 0.01, TIE.tightM + 0.01, TIE.lengthM]) {
@@ -107,6 +112,7 @@ describe("Story 15.8: the line as it is seen", () => {
       const cord = s.seen("cord");
       expect(cord).toHaveLength(1);
       expect(s.v.drawn, `${apart} m`).toEqual({ lines: 1, tight: tight ? 1 : 0, dragged: 0 });
+      expect([cord[0]!.strip, s.seen("shadow")[0]!.strip]).toEqual(tight ? ["taut", "tautShadow"] : ["cord", "shadow"]);
       expect(cord[0]!.depth).toBe(tight ? LINE_TIGHT_DEPTH : LINE_LOOSE_DEPTH);
       const [x0, y0, x1, y1] = ends(cord[0]!) as [number, number, number, number];
       const way = Math.hypot(x1 - x0, y1 - y0);

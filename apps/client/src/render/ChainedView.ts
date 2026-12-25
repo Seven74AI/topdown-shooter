@@ -5,7 +5,7 @@ import { clamp01, ramp } from "./animSample";
 import { anchorAt } from "./chainedAnchors";
 import { BEND, DraggedLine, LINE_LINKS, bendAt, bendLine, hangLine, newLinePoints, type LinePoints } from "./chainedLine";
 import { CORD } from "./city/chainedArt";
-import { drawCord } from "./city/chainedKit";
+import { drawCord, hx } from "./city/chainedKit";
 import { addGeneratedTexture } from "./city/canvasTexture";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { ABOVE_DARK } from "./darkness/aboveDark";
@@ -32,6 +32,9 @@ export const CHAIN_LOOK = Object.freeze({
   dust: Object.freeze({ puffs: 6, s: 0.7, r0: 0.16, r1: 0.22, alpha: 0.3, tint: 0x969288, from: 0.45, to: 0.5, toS: 0.38, toM: 1 }),
   /** Above the dark it would cross the two that hold it: it fades in from their hands over this share of its way. */
   darkEnds: 0.12,
+  /** Tight, each pair's line is drawn this wide (m) and this much lighter: two pixels on the smallest phone (main session's choice 30). */
+  tautM: Object.freeze([0.07, 0.07, 0.075]),
+  tautLight: Object.freeze([0.12, 0.12, 0]),
   /** Tight again so soon (s): not heard again. */
   hearS: 1.5,
 });
@@ -49,11 +52,13 @@ const GONE_S = 0.15;
 const SLOTS = 3;
 const CHAINED = ZOMBIE_TYPES.indexOf("chained");
 
-/** The strip a line is drawn with: `STRIP_M` of cord, its shadow, its torn end. */
+/** The strip a line is drawn with: `STRIP_M` of cord. */
 const STRIP_M = 3.4;
 const STRIP_H_M = 0.24;
 const PX_PER_M = 110;
 const END_M = 0.12;
+/** The strip's rows: the cord, its shadow, its torn end; tight, the cord and its shadow. */
+const ROWS = 5;
 const texKey = (look: number): string => `chained_line_${look}`;
 const CORDS = [0, 1, 2] as const;
 
@@ -65,7 +70,7 @@ function bakeStrips(scene: Phaser.Scene): void {
     const st = CORD[look] as (typeof CORD)[number];
     const canvas = document.createElement("canvas");
     canvas.width = w;
-    canvas.height = h * 3;
+    canvas.height = h * ROWS;
     addGeneratedTexture(
       scene,
       texKey(look),
@@ -74,15 +79,19 @@ function bakeStrips(scene: Phaser.Scene): void {
         g.save();
         g.scale(PX_PER_M, PX_PER_M);
         const y = STRIP_H_M / 2;
-        drawCord(g, [[0, y, 0], [STRIP_M, y, 0]], st, false);
-        g.lineCap = "butt";
-        for (const [k, a] of [[2, 0.2], [1.15, 0.38]] as const) {
-          g.strokeStyle = `rgba(0,0,0,${a})`;
-          g.lineWidth = st.w * k;
-          g.beginPath();
-          g.moveTo(0, y + STRIP_H_M);
-          g.lineTo(STRIP_M, y + STRIP_H_M);
-          g.stroke();
+        const taut = { ...st, w: CHAIN_LOOK.tautM[look] as number, col: hx(st.col, CHAIN_LOOK.tautLight[look] as number) };
+        for (const [cord, row] of [[st, 0], [taut, 3]] as const) {
+          const y0 = y + row * STRIP_H_M;
+          drawCord(g, [[0, y0, 0], [STRIP_M, y0, 0]], cord, false);
+          g.lineCap = "butt";
+          for (const [k, a] of [[2, 0.2], [1.15, 0.38]] as const) {
+            g.strokeStyle = `rgba(0,0,0,${a})`;
+            g.lineWidth = cord.w * k;
+            g.beginPath();
+            g.moveTo(0, y0 + STRIP_H_M);
+            g.lineTo(STRIP_M, y0 + STRIP_H_M);
+            g.stroke();
+          }
         }
         // the torn end, frayed
         g.translate(0.02, y + 2 * STRIP_H_M);
@@ -101,6 +110,8 @@ function bakeStrips(scene: Phaser.Scene): void {
         tex.add("cord", 0, 0, 0, w, h);
         tex.add("shadow", 0, 0, h, w, h);
         tex.add("end", 0, 0, 2 * h, Math.ceil(END_M * PX_PER_M), h);
+        tex.add("taut", 0, 0, 3 * h, w, h);
+        tex.add("tautShadow", 0, 0, 4 * h, w, h);
       },
     );
   }
@@ -441,9 +452,10 @@ export class ChainedView implements PairLooks {
     }
     const { cord, shadow, end, pts } = l;
     const key = texKey(l.look);
-    if (cord.texture.key !== key) {
-      shadow.setTexture(key, "shadow");
-      cord.setTexture(key, "cord");
+    const strip = l.tight ? "taut" : "cord";
+    if (cord.texture.key !== key || cord.frame.name !== strip) {
+      shadow.setTexture(key, l.tight ? "tautShadow" : "shadow");
+      cord.setTexture(key, strip);
       shadow.updateUVs();
       cord.updateUVs();
       end.setTexture(key, "end");
