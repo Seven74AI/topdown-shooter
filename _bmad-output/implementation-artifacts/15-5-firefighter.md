@@ -344,3 +344,9 @@ The mist's ceiling for two Firefighters now really has two mists (128 puffs), fo
 **After the reviews:** `c78b3958` (jet light, three tests) and `6328c523` (the backhand's second picture, same length) and the hand-resolved part of the merge with 15.4 were read by the main session.
 
 **Merged** 2026-12-25 as `72743898` (PR #92, gate green on `d0fc3d05`). Not verified: a real phone, the sounds by ear.
+
+### After the designer's review: PR #94 (2026-12-25, choices 4 B and 14 B)
+
+- Reviewed by a fresh agent at `b630f6d7`: both answers built right for players; 0 high, 1 medium (bots only), 3 low (missing tests). Fixed in `c9d70504`.
+- Re-review of `c9d70504`: a swap that begins late in the claim still lost the bot its gun. Fixed (`swapTicks === 0`) with a test over every tick of the claim; checked by the main session (AGENTS.md §3). Two forced cases left: `deferred-work.md`.
+- For players, as the designer chose: alone with only fire, no grenade and no turret, a Firefighter can't be killed.

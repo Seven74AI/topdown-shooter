@@ -1,9 +1,10 @@
 /** PR #94 review M1 / L1: a bot never lets a crate leave it with fire only, not even when it swaps weapons during the claim. */
 import { describe, expect, it } from "vitest";
+import { loadBalance } from "../config/balance";
 import { TICK_DT_S } from "../config/constants";
 import { setLoadout } from "../combat/loadout";
 import { weaponIds } from "../combat/weapons";
-import { setInput, step, type World } from "../core/world";
+import { setInput, step } from "../core/world";
 import { EVENT_PHASE } from "../events/eventState";
 import { eventWorld, startNext, tickN } from "../events/testEvents";
 import { NEUTRAL_INPUT } from "../net/input";
@@ -71,22 +72,21 @@ for (const radio of [false, true]) {
   });
 }
 
-it("it swaps to its gun during the claim: it leaves, and keeps the gun", () => {
-  const run = (bot: boolean): World => {
-    const { world, p, look } = crate(["smg", "flamethrower"], 1, false);
+it("it swaps to its gun at any moment of the claim: it leaves, and keeps the gun", () => {
+  const run = (bot: boolean, swapAt: number, off = 0): PlayerState => {
+    const { world, p, look } = crate(["smg", "flamethrower"], 1, false, off);
     const cfg = botConfigOf(world.balance);
     const input = { ...NEUTRAL_INPUT };
-    for (let t = 1; t <= 60; t++) {
-      if (t === 5) p.loadout.active = 0;
-      if (bot) {
-        botInput(look(), cfg, t, input);
-        input.swap = false;
-      } else input.seq = t;
+    for (let t = 1; t <= 60 && world.special.supplyDrop.takenBy === null; t++) {
+      if (bot) botInput(look(), cfg, t, input);
+      input.seq = t;
+      input.swap = t === swapAt;
       setInput(world, "p0", input);
       step(world, TICK_DT_S);
     }
-    return world;
+    return p;
   };
-  expect(held(run(false).players.get("p0") as PlayerState)).toEqual(["gas_torch", "flamethrower"]); // who stands still gets it
-  expect(held(run(true).players.get("p0") as PlayerState)).toContain("smg");
+  expect(held(run(false, 5))).toEqual(["gas_torch", "flamethrower"]); // who stands still gets it
+  const taken = Math.round(loadBalance().events.supplyDrop.takeS / TICK_DT_S);
+  for (const off of [0, 0.2, 0.29]) for (let t = 1; t < taken; t++) expect(held(run(true, t, off)), `swap at ${t}, ${off} m`).toContain("smg");
 });

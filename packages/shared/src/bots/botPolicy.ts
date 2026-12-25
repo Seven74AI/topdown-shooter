@@ -606,7 +606,7 @@ const mayTakeCrate = (q: PlayerState): boolean => {
   if (weapon === undefined || crateRefusal(q.loadout, weapon, d.level) !== null) return false;
   // Story 15.5: it would replace the weapon in hand; a bot never leaves itself with fire only (`flameSlotOnly`)
   const only = flameSlotOnly(flameWeapons(w.balance), q.loadout.slots[0].weapon, q.loadout.slots[1]?.weapon ?? null, weapon);
-  return only === null || only === q.loadout.active;
+  return only === null || (only === q.loadout.active && q.loadout.swapTicks === 0); // (a swap that has begun counts: there is time to step off)
 };
 /**
  * PR #94 review M1: a bot on crate `d` at (x, y) that may take it but shouldn't (it swapped weapons during the claim, or stands there
