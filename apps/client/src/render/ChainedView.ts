@@ -9,7 +9,6 @@ import { drawCord, hx, type CordStyle } from "./city/chainedKit";
 import { LEASH } from "./city/chainedOwnerArt";
 import { addGeneratedTexture } from "./city/canvasTexture";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
-import { ABOVE_DARK } from "./darkness/aboveDark";
 import { groanHeard } from "./groanCue";
 import { PLAN } from "./newZombiePlan";
 import { ZC } from "./zombieAnimPlan";
@@ -31,9 +30,7 @@ export const CHAIN_LOOK = Object.freeze({
   /** The spare part follows the way they walk this fast (per s). */
   bellyPerS: 4,
   dust: Object.freeze({ puffs: 6, s: 0.7, r0: 0.16, r1: 0.22, alpha: 0.3, tint: 0x969288, from: 0.45, to: 0.5, toS: 0.38, toM: 1 }),
-  /** Above the dark it would cross the two that hold it: it fades in from their hands over this share of its way. */
-  darkEnds: 0.12,
-  /** Tight, each line is drawn this wide (m) and this much lighter: two pixels on the smallest phone (main session's choice 30). */
+  /** Tight, each line is drawn this wide (m) and this much lighter: two pixels on the smallest phone. A blackout hides it as it hides the two (designer 2026-12-25, choice 30). */
   tautM: Object.freeze([0.07, 0.07, 0.075, 0.07, 0.07, 0.075]),
   tautLight: Object.freeze([0.12, 0.12, 0, 0.12, 0.12, 0]),
   /** Tight again so soon (s): not heard again. */
@@ -226,6 +223,9 @@ export class ChainedView implements PairLooks {
   private readonly dust: Phaser.GameObjects.Image[] = [];
   private nextPuff = 0;
   private vis: (x: number, y: number) => number = () => 1;
+  /** The last pair I had a line for (slot and generation of A). */
+  private lastA = -1;
+  private lastGen = 0;
   /** Drawn now (tests). */
   drawn = { lines: 0, tight: 0, dragged: 0 };
 
@@ -277,8 +277,8 @@ export class ChainedView implements PairLooks {
     }
   }
 
-  /** After the zombies are drawn. `rawS`: this frame (0 while paused). `live`: the run goes on here: it is heard. `dark`: a blackout. */
-  draw(world: Readonly<World>, zv: DrawnChained, rawS: number, visibility: (x: number, y: number) => number, live: boolean, dark: boolean): void {
+  /** After the zombies are drawn. `rawS`: this frame (0 while paused). `live`: the run goes on here: it is heard. */
+  draw(world: Readonly<World>, zv: DrawnChained, rawS: number, visibility: (x: number, y: number) => number, live: boolean): void {
     const dt = Math.min(MAX_FRAME_S, Math.max(0, rawS));
     this.vis = visibility;
     const d = this.drawn;
@@ -290,7 +290,7 @@ export class ChainedView implements PairLooks {
         this.drop(l);
         continue;
       }
-      this.show(l, dark);
+      this.show(l);
       d.lines++;
       if (l.tight) d.tight++;
       if (l.torn) d.dragged++;
@@ -307,6 +307,9 @@ export class ChainedView implements PairLooks {
       l.look = lookOfPair(c.a, c.genA) + (kind === PAIR_KIND.LEASH ? ROPES : 0);
       this.setEnd(l.a, c.a, c.genA);
       this.setEnd(l.b, c.b, c.genB);
+      if (c.a === this.lastA && c.genA === this.lastGen) l.quietS = 0; // back in my view: it doesn't go tight, it is
+      this.lastA = c.a;
+      this.lastGen = c.genA;
     }
     const z = world.zombies;
     for (let i = 0; i < z.aliveCount; i++) {
@@ -384,7 +387,7 @@ export class ChainedView implements PairLooks {
           if (groanHeard(this.vis(s.x, s.y), s.x, s.y)) playSfxAt(world.zombies.type[s.id] === DOG ? "zombie_dog_berserk" : "zombie_chained_berserk", s.x, s.y);
         }
       } else if ((l.gone += dt) >= GONE_S) return false; // gone without a death: no line without its bodies
-    } else l.gone = 0;
+    } else if (l.broken < 0) l.gone = 0; // (a torn one counts for itself: `stepBroken`)
     if ((l.a.id >= 0 && !this.place(l.a, world, zv)) || (l.b.id >= 0 && !this.place(l.b, world, zv))) return false;
     if (l.broken >= 0) return this.stepBroken(l, world, zv, dt, la, lb);
     this.stepTied(l, world, dt, live);
@@ -448,9 +451,8 @@ export class ChainedView implements PairLooks {
       return this.stepBroken(l, world, zv, dt, l.left === 0, l.left === 1);
     }
     const stands = l.left === 0 ? la : l.left === 1 ? lb : false;
-    if (left && !stands && left.dead < 0) {
-      if ((l.gone += dt) >= GONE_S) return false;
-    }
+    if (stands) l.gone = 0;
+    else if (left && left.dead < 0 && (l.gone += dt) >= GONE_S) return false; // out of my view
     // the line goes with the last body that falls
     const last = left ? left.dead : Math.min(l.a.dead < 0 ? Infinity : l.a.dead, l.b.dead < 0 ? Infinity : l.b.dead);
     l.alpha = stands || last < 0 || last === Infinity ? 1 : 1 - ramp(last, ZC.fadeFromS, ZC.fadeToS);
@@ -481,7 +483,7 @@ export class ChainedView implements PairLooks {
   /** The body it is drawn with (`chainedAnchors.ts`): for one whose pair this screen never saw. */
   bodyLook: ((id: number) => number) | null = null;
 
-  private show(l: Line, dark: boolean): void {
+  private show(l: Line): void {
     if (!l.cord || !l.shadow || !l.end) {
       const points = (): Phaser.Math.Vector2[] => Array.from({ length: LINE_LINKS + 1 }, (_, i) => new Phaser.Math.Vector2(i, 0));
       l.shadow = this.scene.add.rope(0, 0, texKey(l.look), "shadow", points()).setScale(1 / PX_PER_M).setDepth(l.depth + SHADOW_DZ);
@@ -504,7 +506,7 @@ export class ChainedView implements PairLooks {
       end.setOrigin(0.02 / (tip === "hook" ? HOOK_M : END_M), 0.5);
     }
     // only on a change: every depth that is set sorts the whole display list again
-    const depth = l.tight ? (dark ? ABOVE_DARK.hazard : LINE_TIGHT_DEPTH) : LINE_LOOSE_DEPTH;
+    const depth = l.tight ? LINE_TIGHT_DEPTH : LINE_LOOSE_DEPTH;
     if (depth !== l.depth) {
       l.depth = depth;
       cord.setDepth(depth);
@@ -513,7 +515,6 @@ export class ChainedView implements PairLooks {
     }
     const L = CHAIN_LOOK;
     const n = LINE_LINKS;
-    const ends = l.tight && dark ? n * L.darkEnds : 0;
     for (let i = 0; i <= n; i++) {
       const x = pts.x[i] as number;
       const y = pts.y[i] as number;
@@ -525,7 +526,7 @@ export class ChainedView implements PairLooks {
       p.y = y * PX_PER_M + (i & 1) * 1e-3;
       s.x = (x + (L.shadowOff[0] as number) + h * L.shadowX) * PX_PER_M;
       s.y = (y + (L.shadowOff[1] as number) + h * L.shadowY) * PX_PER_M + (i & 1) * 1e-3;
-      const a = l.alpha * this.vis(x, y) * (ends > 0 ? clamp01(Math.min(i, n - i) / ends) : 1);
+      const a = l.alpha * this.vis(x, y);
       cord.alphas[i * 2] = cord.alphas[i * 2 + 1] = a;
       shadow.alphas[i * 2] = shadow.alphas[i * 2 + 1] = a;
     }

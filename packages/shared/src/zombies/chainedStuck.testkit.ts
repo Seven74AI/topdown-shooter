@@ -88,6 +88,7 @@ export function stuckRun(balance: Balance, seed: number, kind: StuckCase, tied =
   const b = spawnZombie(world, seed % 2 === 0 ? "chained_dog" : "chained", at.x, at.y, true); // every second pair: an owner and a dog
   if (tied) linkPair(world, a, b);
   const z = world.zombies;
+  z.hp[a] = z.hp[b] = 1e6; // a street fire on their way may not end the pair (city 1037)
   if (kind === "trap") z.holdTicks[a] = ticksFor(3);
 
   const row: StuckRow = { seed, kind, tied, reachS: -1, bothS: -1, farM: 0, bad: null, at: "" };

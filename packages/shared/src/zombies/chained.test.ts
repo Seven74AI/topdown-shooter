@@ -7,7 +7,7 @@ import type { SimEvent } from "../core/simEvents";
 import { ticksFor } from "../core/time";
 import { createWorld, setInput, step, type World } from "../core/world";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
-import { NEUTRAL_INPUT } from "../net/input";
+import { NEUTRAL_INPUT, VIEW_TICK_SCALE } from "../net/input";
 import { addPlayer, type PlayerState } from "../player/player";
 import { linkPair, pairLinked } from "./chained";
 import { killZombie, spawnZombie } from "./zombiePool";
@@ -30,8 +30,8 @@ interface Scene {
   a: number;
   b: number;
   swept: { tick: number; e: Swept }[];
-  /** One tick with the ends there at its end; the player walks (mx, my) (a stick). */
-  go(to: Ends, mx?: number, my?: number): void;
+  /** One tick with the ends there at its end; the player walks (mx, my) (a stick). `view`: the tick their phone says it draws. */
+  go(to: Ends, mx?: number, my?: number, view?: number): void;
   /** The same world from the start: the player at (x, y), never knocked, the line there. */
   again(x: number, y: number, from: Ends): void;
 }
@@ -66,9 +66,9 @@ function open(x: number, y: number, from: Ends, tied = true): Scene {
     if (e.type === "chained.swept") swept.push({ tick: w.tick, e: { ...e } });
   });
   let seq = 0;
-  const go = (to: Ends, mx = 0, my = 0): void => {
+  const go = (to: Ends, mx = 0, my = 0, view = -1): void => {
     next = to;
-    setInput(w, "p0", { ...NEUTRAL_INPUT, seq: ++seq, moveX: mx, moveY: my });
+    setInput(w, "p0", { ...NEUTRAL_INPUT, seq: ++seq, moveX: mx, moveY: my, ...(view < 0 ? {} : { viewTick: Math.round(view * VIEW_TICK_SCALE) }) });
     step(w, TICK_DT_S);
   };
   const again = (px: number, py: number, at: Ends): void => {
@@ -231,6 +231,16 @@ describe("Story 15.8: the line sweeps", () => {
     expect(s.swept.length).toBe(0);
   });
 
+  it("one pair is gone and the next is tied on the other side of a player: nothing went over them; the same line jumping there does", () => {
+    for (const next of [true, false]) {
+      const s = open(X, Y, across(X - 1, Y, 1, 0, 3.8));
+      s.go(across(X - 1, Y, 1, 0, 3.8));
+      if (next) linkPair(s.w, s.a, s.b);
+      for (let k = 0; k < 3; k++) s.go(across(X + 1, Y, 1, 0, 3.8));
+      expect(s.swept.length, `another pair ${next}`).toBe(next ? 0 : 1);
+    }
+  });
+
   it("only in a wave, and never a player who is down, protected or in god mode (control: 1 knock)", () => {
     const cases: Record<string, (s: Scene) => void> = {
       control: noop,
@@ -244,6 +254,71 @@ describe("Story 15.8: the line sweeps", () => {
       set(s);
       for (let k = 1; k < 20; k++) s.go(across(X - 1 + k * 0.1, Y, 1, 0, 3.8));
       expect(s.swept.length, name).toBe(name === "control" ? 1 : 0);
+    }
+  });
+});
+
+describe("Story 15.8: what a changed phone says it draws", () => {
+  /** What the phone says on tick `t`; `true`: 3 ticks late, as an honest one. */
+  const VIEWS: Record<string, (t: number, start: number) => number> = {
+    honest: (t) => t - 3,
+    "always 0": () => 0,
+    "frozen where it stood": (_t, start) => start - 3,
+    "backward": (t, start) => Math.max(0, start - 3 - (t - start)),
+    "on every 8th tick": (t) => t - 3 - (t % 8),
+    "on every 14th tick": (t) => t - 3 - (t % 14),
+    "from the future": (t) => t + 200,
+    "once from the future, then honest": (t, start) => (t === start ? t + 200 : t - 3),
+  };
+  for (const [name, view] of Object.entries(VIEWS))
+    it(`${name}: whoever walks through the tight line that comes on is knocked, at every moment`, () => {
+      for (let wait = 0; wait < 14; wait++) {
+        const at = (k: number): Ends => across(X - 6 + k * 0.09, Y, 1, 0, 3.8); // it has been coming on all the time
+        const s = open(X + 1, Y, at(0));
+        let k = 0;
+        while (k < 30 + 2 * wait) s.go(at(++k), k > 30 ? -1 : 0, 0, s.w.tick - 3); // known, honest, until up to 28 ticks after they started to walk
+        const start = s.w.tick;
+        let crossed = Infinity;
+        while (k < 110 && s.swept.length === 0) {
+          s.go(at(++k), k > 30 && s.p.x > X - 5 ? -1 : 0, 0, view(s.w.tick, start));
+          if (s.p.x < s.w.zombies.x[s.a]!) crossed = Math.min(crossed, s.w.tick);
+        }
+        expect(s.swept.length, `${2 * wait} ticks before the change`).toBe(1);
+        expect(s.swept[0]!.tick, `${2 * wait} ticks before the change`).toBeLessThanOrEqual(crossed + ticksFor(T.lateS) + 1);
+      }
+    });
+
+  it("who was away (their link was gone) is looked at afresh: not swept along from where they were, nor by a line that went by meanwhile, whatever their phone says", () => {
+    for (const away of [true, false])
+      for (const view of [0, 3, 1e4]) {
+        const s = open(X + 1, Y, across(X - 1, Y, 1, 0, 3.8));
+        let x = X - 1;
+        const on = (vx: number, v: number): void => s.go(across((x += vx), Y, 1, 0, 3.8), 0, 0, v);
+        for (let k = 0; k < 5; k++) on(0, s.w.tick - 3);
+        if (away) s.w.players.delete("p0");
+        for (let k = 0; k < 8; k++) on(0.09, s.w.tick - 3); // it comes on, up to 0.3 m short of them
+        s.p.x = s.p.prevX = X - 2; // they are back on its other side
+        s.w.players.set("p0", s.p);
+        s.swept.length = 0;
+        for (let k = 0; k < 30; k++) on(0.09, view === 1e4 ? s.w.tick + 200 : view === 0 ? 0 : s.w.tick - 3);
+        expect(s.swept.length > 0, `away ${away}, view ${view}`).toBe(!away);
+      }
+  });
+
+  it("back after a line went over the place where they are now: it isn't their line; the next one is, also when their phone says it draws the future", () => {
+    for (const view of ["0", "honest", "future"] as const) {
+      const s = open(X + 6, Y, across(X - 1, Y, 1, 0, 3.8));
+      let x = X - 1;
+      const on = (vx: number): void => s.go(across((x += vx), Y, 1, 0, 3.8), 0, 0, view === "0" ? 0 : view === "honest" ? s.w.tick - 3 : s.w.tick + 200);
+      s.w.players.delete("p0");
+      for (let k = 0; k < 26; k++) on(0.09);
+      s.p.x = s.p.prevX = X - 0.6; // it was there 18 to 26 ticks ago
+      s.w.players.set("p0", s.p);
+      for (let k = 0; k < 6; k++) on(0.09);
+      expect(s.swept.length, view).toBe(0);
+      for (let k = 0; k < 40 && s.swept.length === 0; k++) on(-0.12); // it comes back
+      for (let k = 0; k < 20 && s.swept.length === 0; k++) on(0);
+      expect(s.swept.length, `${view}, the next one`).toBe(1);
     }
   });
 });

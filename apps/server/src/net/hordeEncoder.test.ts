@@ -480,3 +480,31 @@ describe("Story 15.7: a Grabber on the wire", () => {
     }
   });
 });
+
+describe("Story 15.8: a berserk one is one of the wave's last", () => {
+  it.each([[true, 1, true], [true, 0, false], [false, 1, false]])("the rush has begun %s, it belongs to the wave %i: a phone 40 m away gets it, marked: %s", (rushing, wave, sent) => {
+    const { world, enc, client } = setup(2, 16);
+    world.run.phase = "wave";
+    const p = world.players.get("p0")!;
+    const a = spawnZombie(world, "chained", 43, 28);
+    const b = spawnZombie(world, "chained", 43, 29);
+    linkPair(world, a, b);
+    world.zombies.waveZombie[b] = wave;
+    killZombie(world, a, "p0", "pistol");
+    world.waves.rushing = rushing;
+    world.waves.queued = 9;
+    const states = new Set<number>();
+    for (let t = 0; t < 20; t++) {
+      step(world, TICK_DT_S);
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), p.x, p.y);
+      const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === b);
+      expect(rec !== undefined, `tick ${t}`).toBe(sent);
+      if (rec) {
+        states.add(stateOfTypeState(rec.typeState));
+        expect(boostedOfTypeState(rec.typeState)).toBe(true);
+      }
+    }
+    expect(states).toEqual(new Set(sent ? [ZOMBIE_STATE.BERSERK_WINDUP, ZOMBIE_STATE.BERSERK] : []));
+  });
+});

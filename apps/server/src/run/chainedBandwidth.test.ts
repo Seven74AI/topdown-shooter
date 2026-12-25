@@ -46,6 +46,6 @@ describe("Story 15.8: wire", () => {
     (globalThis as unknown as { console: { info(m: string): void } }).console.info(`[chained wire] ${on.total - off.total} B for a pair in all; the room's state ${on.perS.toFixed(0)} B/s, untied ${off.perS.toFixed(0)} B/s`);
     expect([on.linked >= 159, off.linked]).toEqual([true, 0]);
     expect(on.total).toBeGreaterThan(off.total);
-    expect(on.total - off.total).toBeLessThan(30);
+    expect(on.total - off.total).toBeLessThanOrEqual(12);
   });
 });

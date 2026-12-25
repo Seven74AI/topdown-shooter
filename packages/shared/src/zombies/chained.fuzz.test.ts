@@ -4,8 +4,8 @@ import { stuckRun, type StuckCase } from "./chainedStuck.testkit";
 
 /**
  * Story 15.8: the pair never gets stuck. 200 random cities with random forts, every third one with one of the two in a bear trap,
- * every third with barricades put all round one of them on its way (never in the game: building is for build phases). They must come to a player, then, rushing, both reach one; never more than the line's length
- * apart, never in a wall. Where they don't get there, the same two must not get there without their line either (walls dropped on
+ * every third with barricades put all round one of them on its way (never in the game: building is for build phases). They must come
+ * to a player, then, rushing, both reach one; never more than the line's length apart, never in a wall. Where they don't get there, the same two must not get there without their line either (walls dropped on
  * a walking body can wedge any zombie).
  */
 const balance = loadBalance();
@@ -32,4 +32,16 @@ describe("Story 15.8: a pair on 200 cities with forts", () => {
       }
       expect(came).toBeGreaterThanOrEqual(PER_TEST - 1);
     });
+
+  // Each needs one of the rules for a pair that is cut off: without it these stay where they are (untied they arrive).
+  it.each([
+    [141, "getting nowhere counts as cut off"],
+    [199, "side by side and getting nowhere: as Walkers do"],
+    [1037, "whoever waits comes along on the line"],
+    [1130, "the one behind doesn't get on: the other comes to it"],
+  ])("city %i, shut in: %s", (seed) => {
+    const r = stuckRun(balance, seed, "shut");
+    expect(r.reachS, JSON.stringify(r)).toBeGreaterThan(0);
+    expect(r.bothS, JSON.stringify(r)).toBeGreaterThanOrEqual(0);
+  });
 });

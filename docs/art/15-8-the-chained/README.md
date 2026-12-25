@@ -11,7 +11,7 @@ Stills from the real game, phone 844 x 390 (`-844`) and small 568 x 320 (`-568`)
 | 412-rears-a, -b, -c | One died: the other rears up |
 | 412-torn-a, -b, -c; 412-runs-a, -b, -c | The line tears off and drags behind the one that runs |
 | 413-both-dead | Both dead: the line goes with the last body |
-| 414-blackout-loose, -tight, -hit (a, b, c) | In a blackout: the tight line is drawn over the dark, the loose one stays under it (main session's choice 30) |
+| 414-blackout-loose, -tight, -hit (a, b, c) | In a blackout: the dark hides the line, tight or loose, as it hides the two; it is seen where light falls (the designer's choice 30B) |
 | 418-online-tight, -berserk, -late | One room: two phones, and a third that joined while the pair was there |
 
 `early-tight-loose-568.png`: the first still sent for the tight line, from before it got its own strip.

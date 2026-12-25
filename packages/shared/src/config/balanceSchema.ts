@@ -347,8 +347,9 @@ export type GrabStats = z.infer<typeof grabSchema>;
  * Story 15.8 (designer 2026-12-24): the Chained, two zombies on one line (`zombies/chained.ts`). Never more than `lengthM` apart;
  * from `tightM` the line is tight and knocks whoever it moves over `knockM` its way (over `knockS`, once every `againS`), where
  * it moves at least `moveM` in the tick. They pass a player `besideM` to either side and come back after `pastS`; within
- * `steadyM` they keep their way. Cut off for `fileAfterS`: single file, until they are within `fileGapM` and see the player; one
- * that gets less than `stillM` nearer in `swapS` goes first instead (their field is built anew every `fieldEveryS`). When one
+ * `steadyM` they keep their way. Cut off, or their middle within `stillM`, for `fileAfterS`: single file, until they are within
+ * `fileGapM` and see the player (the field to the one in front is built anew every `fieldEveryS`); one that moves less than
+ * `stillM` in `swapS` goes first instead. When one
  * dies the other rears up for `rearS`, then runs at `berserkMps` and hits for `berserkDamage`. They spawn `apartM` apart.
  * `lateS`: the longest the server waits for a player to have seen the line.
  */
@@ -366,6 +367,8 @@ export const tieSchema = z
     lateS: z.number().positive().max(1.5),
     fileAfterS: z.number().positive().max(10),
     fileGapM: z.number().positive().max(5),
+    /** In single file the one behind comes this near. */
+    fileNearM: z.number().positive().max(5),
     fieldEveryS: z.number().positive().max(5),
     stillM: z.number().positive().max(2),
     swapS: z.number().positive().max(5),
@@ -378,7 +381,7 @@ export const tieSchema = z
   })
   .strict()
   .refine((t) => [t.pastS, t.knockS, t.againS, t.lateS, t.fileAfterS, t.fieldEveryS, t.swapS, t.rearS].every(wholeTicks), "tie times must be whole numbers of ticks")
-  .refine((t) => t.tightM < t.lengthM && t.besideM * 2 >= t.tightM && t.fileGapM < t.tightM, "tie: fileGapM < tightM < lengthM, and besideM on both sides must make it tight");
+  .refine((t) => t.tightM < t.lengthM && t.besideM * 2 >= t.tightM && t.fileGapM < t.tightM && t.fileNearM < t.fileGapM, "tie: fileNearM < fileGapM < tightM < lengthM, and besideM on both sides must make it tight");
 export type TieStats = z.infer<typeof tieSchema>;
 
 /**

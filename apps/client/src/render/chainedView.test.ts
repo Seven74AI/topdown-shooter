@@ -18,7 +18,7 @@ import { OWNER_LOOK } from "./city/chainedArt";
 import { CHAINED_PICS, NEW_ZOMBIE_LOOKS } from "./city/newZombieFrames";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
-import { ABOVE_DARK } from "./darkness/aboveDark";
+import { DARKNESS_DEPTH } from "./darkness/aboveDark";
 import { FakeObject, fakeScene } from "./darkness/fakeScene.testkit";
 
 const balance = loadBalance();
@@ -37,6 +37,8 @@ beforeEach(() => {
 /** What the view uses of a Phaser Rope; `sets`: how often its depth was set (each sorts the display list). */
 class FakeRope extends FakeObject {
   sets = 0;
+  /** The highest depth it ever had. */
+  highest = -Infinity;
   readonly alphas = new Float32Array((LINE_LINKS + 1) * 2);
   constructor(key: string, readonly part: string, readonly points: { x: number; y: number }[]) {
     super();
@@ -53,6 +55,7 @@ class FakeRope extends FakeObject {
   }
   override setDepth(d: number): this {
     this.sets++;
+    this.highest = Math.max(this.highest, d);
     return super.setDepth(d);
   }
   updateUVs(): this { return this; }
@@ -84,13 +87,13 @@ function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boole
   w.zombies.hp[a] = w.zombies.hp[b] = 1e6;
   if (o.tied !== false) linkPair(w, a, b);
   w.events.subscribe((e: SimEvent) => v.handle(e));
-  const opts = { dark: false, live: true, dt: 0.05 };
+  const opts = { live: true, dt: 0.05 };
   const frame = (n = 1, rules = false): void => {
     for (let i = 0; i < n; i++) {
       if (rules) step(w, TICK_DT_S);
       time.now += opts.dt * 1000;
       zv.update(w, 1);
-      v.draw(w, zv, opts.dt, () => 1, opts.live, opts.dark);
+      v.draw(w, zv, opts.dt, () => 1, opts.live);
     }
   };
   const move = (id: number, x: number, y: number): void => {
@@ -140,17 +143,18 @@ describe("Story 15.8: the line as it is seen", () => {
     u.frame(3);
     expect(u.v.drawn.lines).toBe(0);
   });
-  it("in a blackout the tight one is over the dark, faded at their hands; the loose one stays on the street", () => {
-    const s = stage();
-    s.opts.dark = true;
+  it("in a blackout it lies under the dark, tight, loose and torn, and going tight is still heard", () => {
+    const s = stage({ apart: 2 });
+    s.w.lights.blackoutPct = 20;
+    s.frame(2);
+    expect(s.heard("zombie_chained_tight")).toBe(0);
+    s.move(s.b, 20, 17.8);
     s.frame();
-    const r = s.seen("cord")[0]!;
-    expect(r.depth).toBe(ABOVE_DARK.hazard);
-    expect([r.alphas[0], r.alphas[LINE_LINKS]]).toEqual([0, 1]);
-    s.move(s.b, 20, 16);
-    s.frame(8);
-    expect(r.depth).toBe(LINE_LOOSE_DEPTH);
-    expect(r.alphas[0]).toBe(1);
+    expect(s.heard("zombie_chained_tight")).toBe(1);
+    killZombie(s.w, s.a, "p0", "pistol");
+    s.frame(3);
+    expect(s.ropes.filter((r) => r.visible).length).toBeGreaterThan(0);
+    for (const r of s.ropes) expect(r.highest).toBeLessThan(DARKNESS_DEPTH);
   });
   it("a depth is set only on a change, and nothing is made once it is there", () => {
     const s = stage();
@@ -377,6 +381,56 @@ describe("Story 15.8: the line that caught somebody, and the one that tore", () 
       }
       expect(looks.size).toBeGreaterThan(0);
     });
+  for (const saw of [true, false])
+    it(`the berserk one leaves my view${saw ? "" : " (I never saw the pair)"}: its line is gone within a second, and is back with it, without its scream`, () => {
+      const s = stage({ tied: saw });
+      s.frame(3);
+      if (saw) {
+        killZombie(s.w, s.a, "p0", "pistol");
+        s.frame(20, true);
+      } else {
+        s.w.zombies.state[s.b] = ZOMBIE_STATE.BERSERK;
+        s.frame(20);
+      }
+      expect(s.v.drawn.dragged).toBe(1);
+      const n = s.w.zombies.aliveCount;
+      const [slot, at] = [s.w.zombies.alivePos[s.b]!, s.w.zombies.aliveCount];
+      s.w.zombies.aliveCount = 0; // out of the stream
+      s.w.zombies.alivePos[s.b] = -1;
+      s.frame(2);
+      expect(s.v.drawn.lines, "for a moment it stays").toBe(1);
+      s.frame(20);
+      expect([s.v.drawn.lines, s.seen("cord").length, s.seen("shadow").length]).toEqual([0, 0, 0]);
+      s.w.zombies.aliveCount = n;
+      s.w.zombies.alivePos[s.b] = slot;
+      expect(at).toBe(n);
+      sounds.length = 0;
+      s.frame(3);
+      expect([s.v.drawn.dragged, s.heard("zombie_chained_berserk")]).toEqual([1, 0]);
+    });
+  it("a tight pair that leaves my view and comes back is not heard going tight again; another pair is", () => {
+    const s = stage();
+    s.frame(3);
+    expect(s.heard("zombie_chained_tight")).toBe(1);
+    const z = s.w.zombies;
+    const n = z.aliveCount;
+    const at = [z.alivePos[s.a]!, z.alivePos[s.b]!];
+    for (let k = 0; k < 4; k++) {
+      z.aliveCount = 0;
+      z.alivePos[s.a] = z.alivePos[s.b] = -1;
+      s.frame(k === 0 ? 40 : 12);
+      expect(s.v.drawn.lines).toBe(0);
+      z.aliveCount = n;
+      [z.alivePos[s.a], z.alivePos[s.b]] = at as [number, number];
+      s.frame(2);
+      expect(s.v.drawn.tight).toBe(1);
+    }
+    expect(s.heard("zombie_chained_tight")).toBe(1);
+    z.generation[s.a] = (z.generation[s.a]! + 1) % 256;
+    linkPair(s.w, s.a, s.b);
+    s.frame(2);
+    expect(s.heard("zombie_chained_tight")).toBe(2);
+  });
 });
 
 describe("Story 15.8, part B: the owner and the dog as they are seen", () => {

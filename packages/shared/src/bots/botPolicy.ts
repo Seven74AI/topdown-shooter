@@ -14,7 +14,7 @@ import { zombieTypeOf } from "../zombies/zombiePool";
 import { isRushing } from "../zombies/screamer";
 import { clampGrabAim, grabAim, grabStatsOf, isGrabbed } from "../player/grab";
 import { partnerOf } from "../zombies/chained";
-import { isFleeingState, isFrozenState, isGrabState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
+import { isFleeingState, isBerserkState, isFrozenState, isGrabState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
 import { wayRoundShield } from "../zombies/shield";
 import { bulletLineClear } from "../combat/cover";
 import { segmentCircleT } from "../math/sweep";
@@ -1057,7 +1057,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     out.zombie.boss = bid < 0;
     const state = bid < 0 ? 0 : (zs.state[bid] as number);
     // Story 6.5: the bots hunt the Behemoth like the last rushers (out of range: walk to it). Story 15.4: and a frozen Stalker of the last ones (a screaming Screamer, as before, not).
-    out.zombie.rushing = bid < 0 || isRushState(state) || (isFrozenState(state) && isRushing(world, bid));
+    out.zombie.rushing = bid < 0 || isRushState(state) || ((isFrozenState(state) || isBerserkState(state)) && isRushing(world, bid));
     heldByShield(world, p, out);
     out.zombie.withShields = anyShield && bid >= 0 && out.zombie.rushing;
     if (out.zombie.withShields && (out.zombie.distM > self.rangeM || (out.zombie.flankSide !== 0 && out.zombie.distM > world.balance.bots.flankWithinM))) huntStep(world, p.x, p.y, bx, by, out);

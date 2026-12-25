@@ -72,7 +72,7 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     const at = ["const events = host.drainEvents();", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.chainedView?.draw("].map((k) => scene.indexOf(k));
     expect(at[0]).toBeGreaterThan(0);
     expect(at).toEqual([...at].sort((p, q) => p - q));
-    expect(part(scene, "this.chainedView?.draw(", "\n")).toContain("this.localHost?.paused === true ? 0 : deltaMs / 1000, this.fogAt, this.objectiveHeard(host), isBlackoutNow(host.world)");
+    expect(part(scene, "this.chainedView?.draw(", "\n")).toContain("this.localHost?.paused === true ? 0 : deltaMs / 1000, this.fogAt, this.objectiveHeard(host));");
     expect(scene).toContain("this.zombieView.pairLooks = this.chainedView;");
     expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.chainedView = null;");
   });

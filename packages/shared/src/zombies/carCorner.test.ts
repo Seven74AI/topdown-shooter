@@ -317,7 +317,8 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Its review: re-pinned (was 481590980) only because `grab.viewSlackS` and `viewDrift` change `balance.version` (checked: without the two
  * in the version 481590980 comes back). Its re-review: `grab.viewLateS` too (was 1183062659; checked the same way).
  * Story 15.8: re-pinned (was 2295395964) only because the Chained's numbers change `balance.version` and the four per-type wave
- * counts have 15 places instead of 14 (checked: with master's version string and 14 places 2295395964 comes back).
- * Its part B: re-pinned (was 1473131908) only for the dog's numbers in that version and a 16th place (checked: without them 1473131908 comes back).
+ * counts have 15 places instead of 14 (checked: with master's version string and 14 places 2295395964 comes back). Its review:
+ * re-pinned (was 1473131908) only for `tie.fileNearM` in that version (checked: with the version before 1473131908 comes back).
+ * Its part B: re-pinned (was 314969581) only for the dog's numbers in that version and a 16th place (checked: without them 314969581 comes back).
  */
-const GOLDEN_DIGEST = 341821458;
+const GOLDEN_DIGEST = 396401472;
