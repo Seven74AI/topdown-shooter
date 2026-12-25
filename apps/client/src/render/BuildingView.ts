@@ -7,6 +7,7 @@ import { barricadePoolSize, barricadeTint, barricadeTransform, cornerDepth, fram
 import { ATLAS_BUILDINGS_GLOW, FRAME_WOOD, TEX_GLINT, textureOfFrame, buildingFrame, buildingFx, cornerFrame, ensureBuildingsAtlas, isStanding, pumpBuildingsAtlas, standingFrame, wallVariant, type BuildingFx } from "./city/buildingsAtlas";
 import { findCorners, type Corner } from "./wallCorners";
 import { glintAlpha, glowLevel } from "./buildingFx";
+import type { PowerLook } from "./powerLook";
 import { buildingShadowHeightM } from "./mineLook";
 import { HATCH_MAX_SEGMENTS, HATCH_SPACING_M, crossHalf, hatchSegments } from "./ghostHatch";
 import { rangeRings } from "./rangeRings";
@@ -57,6 +58,8 @@ const CRACKS_PER_STAGE = 2;
 /** Photoreal group 3: the glints in flight at once (shared by every building), and a glint star's size (m). */
 const GLINT_POOL = 24;
 const GLINT_M = 0.16;
+/** Story 15.6: the glass along a floodlight's front edge, in its picture (m; the picked page's `flood`), and the dark over it without power. */
+const LAMP = Object.freeze({ y: 0.0875, w: 0.36, h: 0.075, tint: 0x181a1e, alpha: 0.88 });
 /** The glow over the art (additive), and the glints over that. */
 const GLOW_DEPTH_UP = 0.01;
 const GLINT_DEPTH = 3.06;
@@ -182,6 +185,11 @@ export class BuildingView {
    * Story 5.23: `drops` (PlaceFxView) lifts a just-placed building's art for 120 ms; `nowMs` the scene
    * clock; `popScale` the pick pop's scale for the preview (1 = none).
    */
+  /** Story 15.6: how much light a machine shows (`LinemanView`); null: all of it. */
+  power: PowerLook | null = null;
+  /** The dark over the glass of a floodlight without power (one per sprite, made when first needed). */
+  private readonly shades: (Phaser.GameObjects.Image | null)[] = [];
+
   update(world: Readonly<World>, placement: Placement, drops: DropSource | null = null, nowMs = 0, popScale = 1): void {
     pumpBuildingsAtlas(); // photoreal group 3: the relit pictures replace the plain drawings, a few per frame
     this.drawPlaced(world);
@@ -220,11 +228,14 @@ export class BuildingView {
       const glow = this.glows[i];
       if (!fx) {
         if (glow?.visible) glow.setVisible(false);
+        if (this.shades[i]?.visible) this.shades[i]?.setVisible(false);
         continue;
       }
       const xf = this.spriteXf[i] as SpriteTransform;
       const seed = this.spriteSeed[i] as number;
       const img = this.sprites[i] as Phaser.GameObjects.Image;
+      const level = this.power?.level(this.spriteId[i] as number) ?? 1;
+      this.shadeLamp(i, img, xf, level);
       if (fx.glowFrame) {
         let gi = glow;
         if (!gi) {
@@ -232,7 +243,7 @@ export class BuildingView {
           this.glows[i] = gi;
         }
         if (gi.frame.name !== fx.glowFrame) gi.setFrame(fx.glowFrame);
-        gi.setOrigin(img.originX, img.originY).setPosition(img.x, img.y).setRotation(xf.angle).setDisplaySize(xf.w, xf.h).setDepth(img.depth + GLOW_DEPTH_UP).setAlpha(Math.min(1, glowLevel(fx.glow, t, seed))).setVisible(true);
+        gi.setOrigin(img.originX, img.originY).setPosition(img.x, img.y).setRotation(xf.angle).setDisplaySize(xf.w, xf.h).setDepth(img.depth + GLOW_DEPTH_UP).setAlpha(Math.min(1, glowLevel(fx.glow, t, seed)) * level).setVisible(true);
       } else if (glow?.visible) glow.setVisible(false);
       const fw = img.frame.width;
       const fh = img.frame.height;
@@ -253,10 +264,23 @@ export class BuildingView {
       const gi = this.glows[i];
       if (gi?.visible) gi.setVisible(false);
     }
+    for (let i = this.spritesUsed; i < this.shades.length; i++) if (this.shades[i]?.visible) this.shades[i]?.setVisible(false);
     for (; g < this.glints.length; g++) {
       const gi = this.glints[g] as Phaser.GameObjects.Image;
       if (gi.visible) gi.setVisible(false);
     }
+  }
+
+  /** Story 15.6: the page's dark bar over the floodlight's glass. Only floodlights lose power among the pictures drawn here (turrets: `TurretView`). */
+  private shadeLamp(i: number, img: Phaser.GameObjects.Image, xf: Readonly<SpriteTransform>, level: number): void {
+    let s = this.shades[i] ?? null;
+    if (level >= 1) {
+      if (s?.visible) s.setVisible(false);
+      return;
+    }
+    if (!s) s = this.shades[i] = this.scene.add.image(0, 0, "__WHITE").setTint(LAMP.tint).setTintMode(Phaser.TintModes.FILL).setVisible(false);
+    framePointToWorld(xf, 0, LAMP.y, this.pt);
+    s.setPosition(this.pt.x, this.pt.y + (img.y - (this.spriteY[i] as number))).setRotation(xf.angle).setDisplaySize(LAMP.w, LAMP.h).setDepth(img.depth + GLOW_DEPTH_UP).setAlpha(LAMP.alpha * (1 - level)).setVisible(true);
   }
 
   /** Review L1: a corner piece wears like the more worn of the walls it joins (on a re-lay and on wear alone). */
@@ -538,6 +562,8 @@ export class BuildingView {
     this.preview.destroy();
     for (const img of this.glows) img?.destroy();
     this.glows.length = 0;
+    for (const img of this.shades) img?.destroy();
+    this.shades.length = 0;
     for (const img of this.glints) img.destroy();
     this.glints.length = 0;
     for (const img of this.corners) img.destroy();

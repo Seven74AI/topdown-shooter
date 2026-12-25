@@ -1547,5 +1547,69 @@
     "url": "https://freesound.org/people/craigsmith/sounds/676003/"
    }
   ]
+ },
+ "z_lineman_hum": {
+  "freesoundId": 677736,
+  "name": "Transformer buzz",
+  "author": "logant547",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/logant547/sounds/677736/",
+  "seconds": 4.0,
+  "kbps": 64,
+  "bytes": 32644,
+  "mixedWith": [
+   {
+    "freesoundId": 449013,
+    "name": "jacobs ladder from side.wav",
+    "author": "parabolix",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/parabolix/sounds/449013/"
+   }
+  ]
+ },
+ "z_machine_off": {
+  "freesoundId": 512471,
+  "name": "Electric zap.wav",
+  "author": "michael_grinnell",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/michael_grinnell/sounds/512471/",
+  "seconds": 1.65,
+  "kbps": 64,
+  "bytes": 13836,
+  "mixedWith": [
+   {
+    "freesoundId": 853286,
+    "name": "Tesla Tower Zap - Electric Zap Short - Game SFX",
+    "author": "el_boss",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/el_boss/sounds/853286/"
+   },
+   {
+    "freesoundId": 443465,
+    "name": "sci fi device powers down",
+    "author": "squidge316",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/squidge316/sounds/443465/"
+   }
+  ]
+ },
+ "z_lineman_strike": {
+  "freesoundId": 136542,
+  "name": "ELECTRIC_ZAP_001.wav",
+  "author": "JoelAudio",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/JoelAudio/sounds/136542/",
+  "seconds": 0.55,
+  "kbps": 64,
+  "bytes": 5059,
+  "mixedWith": [
+   {
+    "freesoundId": 399183,
+    "name": "Major punch",
+    "author": "janbezouska",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/janbezouska/sounds/399183/"
+   }
+  ]
  }
 }

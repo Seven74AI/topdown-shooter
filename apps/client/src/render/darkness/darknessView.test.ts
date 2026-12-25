@@ -274,8 +274,8 @@ describe("Story 6.3 EyesView (F4, D5)", () => {
     expect(fs.objects.some((o) => o.visible)).toBe(false);
   });
 
-  it("Stories 15.3 / 15.5: a Looter's sit on its small head, behind the bag; a Firefighter's at the front edge of its helmet; a Walker's stay where they were", () => {
-    const at = (type: "looter" | "firefighter" | "walker"): { fwd: number; h: number } => {
+  it("Stories 15.3 / 15.5 / 15.6: a Looter's sit on its small head, behind the bag; a Firefighter's at the front edge of its helmet; a Lineman's under the front of its hard hat; a Walker's stay where they were", () => {
+    const at = (type: "looter" | "firefighter" | "lineman" | "walker"): { fwd: number; h: number } => {
       const { fs, v } = eyes();
       const w = world(5);
       const id = spawnZombie(w, type, 25, 16);
@@ -291,6 +291,9 @@ describe("Story 6.3 EyesView (F4, D5)", () => {
     expect(looter.h / walker.h).toBeCloseTo(0.7, 6);
     expect(fire.fwd).toBeCloseTo(0.24, 6);
     expect(fire.h / walker.h).toBeCloseTo(0.7, 6);
+    const line = at("lineman");
+    expect(line.fwd).toBeCloseTo(0.31, 6);
+    expect(line.h / walker.h).toBeCloseTo(0.7, 6);
   });
 });
 

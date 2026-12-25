@@ -1,5 +1,6 @@
 import { NEW_ZOMBIE_LOOKS } from "./newZombieFrames";
 import { drawFirefighter } from "./firefighterArt";
+import { drawLineman } from "./linemanArt";
 import { drawLooter } from "./looterArt";
 import { drawRiot } from "./riotArt";
 import { drawScreamer } from "./screamerArt";
@@ -272,6 +273,7 @@ export function drawCharacterFrame(g: CanvasRenderingContext2D, f: PlacedFrame):
   if (z?.type === "sleeper") return drawSleeper(g, CHAR_R_PX, z.variant, "walk");
   if (z?.type === "looter") return drawLooter(g, CHAR_R_PX, z.variant, "sneak", 0);
   if (z?.type === "firefighter") return drawFirefighter(g, CHAR_R_PX, z.variant, "walk", 0);
+  if (z?.type === "lineman") return drawLineman(g, CHAR_R_PX, z.variant, "walk", 0);
   if (z) drawZombie(g, z.type, CHAR_R_PX, z.variant);
   const w = SPITTER_WINDUP_FRAMES.indexOf(f.name);
   if (w >= 0) drawZombie(g, "spitter", CHAR_R_PX, w, true);

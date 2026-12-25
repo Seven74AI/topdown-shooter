@@ -18,7 +18,7 @@ export { newSample, ramp, type AnimSample } from "./animSample";
 /** The picture index of `key` in a type's list (−1 when the type has none). */
 const ix = (type: ZombieTypeId, key: string): number => ANIM_FRAMES[type].findIndex((f) => f.key === key);
 const IX = {
-  strike: { walker: ix("walker", "strike"), runner: ix("runner", "strike"), crawler: ix("crawler", "strike"), spitter: ix("spitter", "strike"), brute: ix("brute", "strike"), bloater: -1, screamer: -1, riot: -1, sleeper: -1, looter: -1, firefighter: -1 },
+  strike: { walker: ix("walker", "strike"), runner: ix("runner", "strike"), crawler: ix("crawler", "strike"), spitter: ix("spitter", "strike"), brute: ix("brute", "strike"), bloater: -1, screamer: -1, riot: -1, sleeper: -1, looter: -1, firefighter: -1, lineman: -1 },
   sag: { walker: ix("walker", "sag"), spitter: ix("spitter", "sag") },
   heap: { walker: ix("walker", "heap"), spitter: ix("spitter", "heap") },
   buckle: ix("runner", "buckle"),
@@ -48,6 +48,7 @@ export const STRIKE: Readonly<Record<ZombieTypeId, { readonly inS: number; reado
   sleeper: { inS: 0, holdS: 0, outS: 0 },
   looter: { inS: 0, holdS: 0, outS: 0 },
   firefighter: { inS: 0, holdS: 0, outS: 0 },
+  lineman: { inS: 0, holdS: 0, outS: 0 },
 };
 /** The Crawler hauls itself this far forward on its grip (m), then eases back over `HAUL_BACK_S` after the strike. */
 export const CRAWLER_HAUL_M = 0.06;
@@ -77,7 +78,7 @@ export function strikeAt(type: ZombieTypeId, t: number, s: AnimSample): boolean 
 /** ZC-A: the body fades 0.8 → 1.2 s after the kill, leaving the pool. */
 export const ZC = Object.freeze({ fadeFromS: 0.8, fadeToS: 1.2 });
 /** Time to the ground per type (s, ≤ 0.8; the Bloater's last swell frame is held 0.06 s). */
-export const DEATH_S: Readonly<Record<ZombieTypeId, number>> = { walker: 0.7, runner: 0.6, crawler: 0.45, spitter: 0.7, brute: 0.8, bloater: 0.06, screamer: PLAN.screamer.deathS, riot: PLAN.riot.deathS, sleeper: PLAN.sleeper.deathS, looter: PLAN.looter.deathS, firefighter: PLAN.firefighter.deathS };
+export const DEATH_S: Readonly<Record<ZombieTypeId, number>> = { walker: 0.7, runner: 0.6, crawler: 0.45, spitter: 0.7, brute: 0.8, bloater: 0.06, screamer: PLAN.screamer.deathS, riot: PLAN.riot.deathS, sleeper: PLAN.sleeper.deathS, looter: PLAN.looter.deathS, firefighter: PLAN.firefighter.deathS, lineman: PLAN.lineman.deathS };
 /** A crumple is pushed back along the kill direction onto its pool (m, over 0.25 s). */
 export const CRUMPLE_BACK_M = 0.22;
 /** The Runner's skid along its run (m, 0.3 → 0.6 s). */
@@ -93,7 +94,11 @@ export const SKIN_AT_S = 0.1;
 export const SKIN_IN_S = 0.06;
 export const SKIN_THROW_M = 0.15;
 /** How long a death plays (s): until the ZC-A fade is done (the Bloater: its held swell frame). */
-export const deathEndS = (type: ZombieTypeId): number => (type === "bloater" ? DEATH_S.bloater : ZC.fadeToS);
+export const deathEndS = (type: ZombieTypeId): number => (type === "bloater" ? DEATH_S.bloater : fadeFromS(type) + ZC.fadeToS - ZC.fadeFromS);
+/** Story 15.6: a Lineman's bare ends count the machines' return down: his body stays until the last is dark. */
+const fadeFromS = (type: ZombieTypeId): number => (type === "lineman" ? PLAN.lineman.darkS : ZC.fadeFromS);
+/** From when on a body may make room for a nearer kill (s after its own): it lies, and says nothing more. */
+export const settledS = (type: ZombieTypeId): number => (type === "lineman" ? PLAN.lineman.darkS : DEATH_S[type]);
 
 /** The death of a `type` zombie `t` s after its kill; false once it is over. */
 export function deathAt(type: ZombieTypeId, t: number, s: AnimSample): boolean {
@@ -102,7 +107,7 @@ export function deathAt(type: ZombieTypeId, t: number, s: AnimSample): boolean {
   s.back = 0;
   s.glow = 0;
   s.dark = 0.15 * ramp(t, 0.3, 0.8);
-  s.alpha = 1 - ramp(t, ZC.fadeFromS, ZC.fadeToS);
+  s.alpha = 1 - ramp(t, fadeFromS(type), deathEndS(type));
   switch (type) {
     case "walker":
     case "spitter": {
@@ -137,6 +142,7 @@ export function deathAt(type: ZombieTypeId, t: number, s: AnimSample): boolean {
     case "sleeper":
     case "looter":
     case "firefighter":
+    case "lineman":
       newZombieFall(type, t, s);
       return true;
     case "bloater":

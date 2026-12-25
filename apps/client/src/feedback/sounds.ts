@@ -17,6 +17,7 @@ import {
   startCarAlarmLoop,
   startChainsawRev,
   startFlameLoop,
+  startLinemanLoop,
   startLooterLoop,
   startBossLoop,
   stopBossLoop,
@@ -162,6 +163,7 @@ function playMusic(track: MusicTrack): () => void {
 }
 
 let looterLoop: ReturnType<typeof startLooterLoop> = null;
+let linemanLoop: ReturnType<typeof startLinemanLoop> = null;
 const LOOPS: readonly { id: string; title: string; start: () => boolean; stop: () => void }[] = [
   { id: "loop_chainsaw", title: "Chainsaw running (loop)", start: () => startChainsawRev(), stop: stopChainsawRev },
   { id: "loop_flamethrower", title: "Flamethrower (loop)", start: () => startFlameLoop("flamethrower"), stop: stopFlameLoop },
@@ -169,6 +171,7 @@ const LOOPS: readonly { id: string; title: string; start: () => boolean; stop: (
   { id: "loop_car_alarm_a", title: "Event: car alarm A (loop)", start: () => startCarAlarmLoop(0, 0, 0), stop: stopCarAlarmLoop },
   { id: "loop_car_alarm_b", title: "Event: car alarm B (loop)", start: () => startCarAlarmLoop(0, 0, 1), stop: stopCarAlarmLoop },
   { id: "loop_looter_run", title: "Looter running (loop)", start: () => (looterLoop = startLooterLoop(0, 0)) !== null, stop: () => looterLoop?.stop() },
+  { id: "loop_lineman_hum", title: "Lineman humming (loop)", start: () => (linemanLoop = startLinemanLoop(0, 0)) !== null, stop: () => linemanLoop?.stop() },
   { id: "loop_behemoth", title: "Behemoth: breathing (loop)", start: () => startBossLoop(), stop: stopBossLoop },
 ];
 

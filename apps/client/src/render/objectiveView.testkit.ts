@@ -32,6 +32,8 @@ export class StubImage {
   setRotation(r: number): this { this.rotation = r; return this; }
   setAlpha(a: number): this { this.alpha = a; return this; }
   setTint(t: number): this { this.tint = t; return this; }
+  setTintMode(): this { return this; }
+  clearTint(): this { this.tint = 0xffffff; return this; }
   setDepth(d: number): this { this.depth = d; return this; }
   setVisible(v: boolean): this { this.visible = v; return this; }
   setBlendMode(b: number): this { this.blend = b; return this; }

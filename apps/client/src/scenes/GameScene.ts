@@ -92,6 +92,7 @@ import { clockReload, clockReloadEnd, clockShot, clockSwap } from "../render/sur
 import { ACID_CUE_MS, FireCue } from "../render/fireCue";
 import { StatusIconView } from "../render/StatusIconView";
 import { FirefighterView } from "../render/FirefighterView";
+import { LinemanView } from "../render/LinemanView";
 import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
@@ -807,6 +808,7 @@ export class GameScene extends Phaser.Scene {
   private newZombieFx: NewZombieFxView | null = null;
   private looterView: LooterView | null = null; // Story 15.3
   private firefighterView: FirefighterView | null = null; // Story 15.5
+  private linemanView: LinemanView | null = null; // Story 15.6
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
@@ -1086,6 +1088,13 @@ export class GameScene extends Phaser.Scene {
     this.firefighterView = new FirefighterView(this, host.world, this.molotovView.fires.live, lowFx); // Story 15.5
     this.zombieView.fireNear = this.firefighterView.fireNear;
     this.flameView.cold = this.firefighterView.cold;
+    const linemanView = new LinemanView(this, host.world); // Story 15.6
+    this.linemanView = linemanView;
+    this.zombieView.feeds = linemanView.feeds;
+    // every view of a machine reads the same power
+    if (this.turretView) this.turretView.power = linemanView.power;
+    if (this.buildingView) this.buildingView.power = linemanView.power;
+    if (this.floodlightView) this.floodlightView.power = linemanView.power;
     if (this.fxView) {
       this.fxView.shieldHit = (id, dx, dy) => {
         const zv = this.zombieView;
@@ -1207,6 +1216,8 @@ export class GameScene extends Phaser.Scene {
       this.looterView?.destroy();
       this.looterView = null;
       this.firefighterView = null; // Story 15.5: its pictures go with the scene
+      this.linemanView?.destroy(); // Story 15.6: the hum
+      this.linemanView = null;
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -2565,6 +2576,7 @@ export class GameScene extends Phaser.Scene {
       if (e.type === "player.damaged" && e.tag === "zombie" && e.sourceZombieId >= 0 && this.zombieView?.shownRecently(e.sourceZombieId)) {
         const zid = e.sourceZombieId;
         zombieAttackSound(this.zombieView.drawnTypeIx(zid), this.zombieView.drawnXs[zid] ?? 0, this.zombieView.drawnYs[zid] ?? 0);
+        this.linemanView?.strike(zid, this.zombieView.drawnTypeIx(zid), this.zombieView); // Story 15.6: the spark
       } else if (e.type === "zombie.killed" && this.zombieView?.shownRecently(e.zombieId)) zombieDeathSound(this.zombieView.drawnTypeIx(e.zombieId), e.x, e.y, e.weapon);
       else if (e.type === "acid.splashed" && e.hitPlayerId !== null && (e.ageS ?? 0) <= ACID_SOUND_MAX_AGE_S) spitHitSound(e.x, e.y);
       const overBag = this.zombieView !== undefined && this.zombieView !== null && this.looterView?.handle(e, localId, this.zombieView) === true; // Story 15.3: this money is told over the bag
@@ -2581,6 +2593,7 @@ export class GameScene extends Phaser.Scene {
       this.grenadeView?.handle(e, this.acidClockS); // Story 5.5: rounds in flight
       this.explosionView?.handle(e, this.acidClockS);
       this.firefighterView?.handle(e, host.world); // Story 15.5: what went out is heard
+      this.linemanView?.handle(e, host.world); // Story 15.6: the flash from machine to Lineman, and back
       if (e.type === "fire.doused") this.cityView?.fireView.doused(e.index, e.ageS ?? 0);
       this.molotovView?.handle(e, this.acidClockS); // Story 5.12: fire zones and their throws' direction
       if (this.blackoutNow) this.blackoutFlash(e); // Story 6.3 (AC 4, D4): muzzle and explosion flashes light the dark
@@ -2705,11 +2718,13 @@ export class GameScene extends Phaser.Scene {
     requestCast(castPictures(host.world), host.world.cast.coming); // Story 15.2: only this run's new zombies are baked, the one whose card is due first
     this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.3: its clock first (it fades out)
     this.firefighterView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.5: whether fire is near him, first
+    this.linemanView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.6: who feeds, and how dark the machines are
     this.zombieView?.update(host.world, host.alpha);
     if (this.zombieView) this.looterView?.draw(host.world, this.zombieView, this.hudModel.localX, this.hudModel.localY, this.fogAt, this.objectiveHeard(host));
     this.updateBoss(host, deltaMs / 1000); // Story 6.5
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     this.firefighterView?.draw(host.world, this.fogAt, ev.x, ev.y, ev.width, ev.height, this.objectiveHeard(host));
+    this.linemanView?.draw(host.world, this.fogAt, this.objectiveHeard(host));
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3
     this.eventView?.update(this.localHost?.paused === true ? 0 : deltaMs / 1000, host.serverTick, ev.x, ev.y, ev.width, ev.height, this.cameras.main.width, this.cameras.main.height, dpr(), this.eventInsets);
     this.updateObjective(host, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 14.5

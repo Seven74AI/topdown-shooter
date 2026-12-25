@@ -1,4 +1,4 @@
-import { FADE_S, PLAN, backhandAt, blockAt, blowAt, clawAt, fleeAt, riseAt, flinchAt, screamAt, shoveAt, smotherAt, stealAt, warningAt, type PoseSample } from "./newZombiePlan";
+import { FADE_S, PLAN, backhandAt, blockAt, blowAt, clawAt, fleeAt, riseAt, flinchAt, feedAt, grabAt, screamAt, shoveAt, smotherAt, stealAt, warningAt, type PoseSample } from "./newZombiePlan";
 import { clamp01 } from "./animSample";
 import type { NewZombieType } from "./city/newZombieFrames";
 
@@ -14,6 +14,8 @@ export const NOW_STEAL = 4;
 export const NOW_FLEE = 5;
 /** A Firefighter with fire in his cold air. */
 export const NOW_SMOTHER = 6;
+/** A Lineman with a machine in reach. */
+export const NOW_FEED = 7;
 
 const NEVER = -1e9;
 
@@ -82,6 +84,11 @@ export class NewZombiePoses {
     if (now - (this.attack[id] as number) >= PLAN.firefighter.strike.holdS) this.attack[id] = now;
   }
 
+  /** A Lineman's gloves closed on somebody. */
+  grab(id: number, now: number): void {
+    if (now - (this.attack[id] as number) >= PLAN.lineman.strike.holdS) this.attack[id] = now;
+  }
+
   /** A bullet stopped at the shield. */
   blocked(id: number, now: number): void {
     const B = PLAN.riot.block;
@@ -106,7 +113,7 @@ export class NewZombiePoses {
 
   /**
    * The moment slot `id` shows now into `s`; false: it just walks. `simS`: seconds the simulation has counted in this
-   * state (Screamer) the metres it moved since the last frame (Looter) or how far through his step he is (Firefighter, 0 to 1), `windupS`: how long the windup (a Sleeper's getting up, a theft) lasts, `now` / `dt`: the scene's time and frame (s).
+   * state (Screamer) the metres it moved since the last frame (Looter) or how far through his step he is (Firefighter, Lineman: 0 to 1), `windupS`: how long the windup (a Sleeper's getting up, a theft) lasts, `now` / `dt`: the scene's time and frame (s).
    */
   sample(id: number, type: NewZombieType, state: number, simS: number, windupS: number, now: number, dt: number, s: PoseSample): boolean {
     if (type === "screamer") {
@@ -166,6 +173,17 @@ export class NewZombiePoses {
       if (backhandAt(now - (this.attack[id] as number), s)) return true;
       if ((this.clock[id] as number) <= 0) return false;
       smotherAt(simS, this.clock[id] as number, s);
+      return true;
+    }
+    if (type === "lineman") {
+      const on = state === NOW_FEED;
+      // who comes into view already feeding has his arms out
+      this.clock[id] = this.first[id] === NEVER ? (on ? 1 : 0) : clamp01((this.clock[id] as number) + (on ? dt : -dt) / PLAN.lineman.liftS);
+      this.first[id] = now;
+      this.mode[id] = on ? NOW_FEED : NOW_WALK;
+      if (grabAt(now - (this.attack[id] as number), s)) return true;
+      if ((this.clock[id] as number) <= 0) return false;
+      feedAt(simS, this.clock[id] as number, s);
       return true;
     }
     if (state === NOW_WINDUP) {

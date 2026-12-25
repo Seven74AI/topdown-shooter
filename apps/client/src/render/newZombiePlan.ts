@@ -7,7 +7,7 @@
  * the fade is `FADE_S` around the change, or the arms, the megaphone and the shield show twice; the walk keeps the game's own fade.
  */
 import { clamp01, easeOut, newSample, ramp, xfade, type AnimSample } from "./animSample";
-import { FIREFIGHTER_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, type FirefighterKey, type LooterKey, type NewZombieType, type SleeperKey } from "./city/newZombieFrames";
+import { FIREFIGHTER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, type FirefighterKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey } from "./city/newZombieFrames";
 import type { RiotKey } from "./city/riotArt";
 import type { ScreamKey } from "./city/screamerArt";
 
@@ -49,6 +49,12 @@ const FF = {
   smother: Array.from({ length: 10 }, (_, i) => ff(`smother${i}`)),
   strike: (["strike1", "strike2", "strike3", "strike4"] as const).map(ff),
   death: Array.from({ length: 8 }, (_, i) => ff(`death${i + 1}`)),
+} as const;
+const lm = (k: LinemanKey): number => LINEMAN_PICS.findIndex((p) => p.key === k);
+const LM = {
+  drain: Array.from({ length: 10 }, (_, i) => lm(`drain${i}`)),
+  strike: (["strike1", "strike2", "strike3", "strike4"] as const).map(lm),
+  death: Array.from({ length: 9 }, (_, i) => lm(`death${i + 1}`)),
 } as const;
 /** The walk picture showing now. */
 const WALK = -1;
@@ -118,6 +124,18 @@ export const PLAN = Object.freeze({
     deathS: 0.6,
     /** All of the page's fall: on the ground after `deathS`, his last breath after that. */
     breathS: 1.2,
+  }),
+  /** Story 15.6: the picked page's (`docs/art/new-zombies/src/z/lineman.ts › actions`). */
+  lineman: Object.freeze({
+    /** The page's loop is 1.1 m of walking: this long (s) at the balance's 1.4 m/s. */
+    loopS: 0.786,
+    /** The arms push out and the loose ends lift in this time (s). */
+    liftS: 0.2,
+    /** The blow has landed when it starts: the page's pull back is a flash here. */
+    strike: Object.freeze({ upS: 0.05, hitS: 0.12, holdS: 0.3, outS: 0.62 }),
+    /** On the ground (s); the last bare end goes dark, and the machines come back (`drain.offS`: a test holds the two together). */
+    deathS: 0.6,
+    darkS: 2,
   }),
 });
 /** Half the time of a pose change: it is centred on its moment. */
@@ -304,23 +322,28 @@ export function fleeAt(t: number, loop: number, s: PoseSample): void {
 /* ------------------------------------------------------------------ Firefighter */
 
 /** Fire near him: the same step with the tank blowing, `loop` (0 to 1) of the way through it; `on` (0 to 1): how far the coat has swollen. */
-export function smotherAt(loop: number, on: number, s: PoseSample): void {
+export const smotherAt = (loop: number, on: number, s: PoseSample): void => secondWalk(FF.smother, loop, on, s);
+/** Story 15.6: a machine in reach: the same step with the arms pushed out and every bare end live. */
+export const feedAt = (loop: number, on: number, s: PoseSample): void => secondWalk(LM.drain, loop, on, s);
+function secondWalk(pics: readonly number[], loop: number, on: number, s: PoseSample): void {
   clear(s);
-  const n = FF.smother.length;
+  const n = pics.length;
   const f = loop * n;
   if (on < 1) {
-    xfade(s, WALK, FF.smother[Math.round(f) % n] as number, on);
+    xfade(s, WALK, pics[Math.round(f) % n] as number, on);
     return;
   }
   const i = Math.floor(f) % n;
-  xfade(s, FF.smother[i] as number, FF.smother[(i + 1) % n] as number, f - Math.floor(f));
+  xfade(s, pics[i] as number, pics[(i + 1) % n] as number, f - Math.floor(f));
 }
 /** His backhand, `t` s after it landed; false once it is over. */
-export function backhandAt(t: number, s: PoseSample): boolean {
-  const T = PLAN.firefighter.strike;
+export const backhandAt = (t: number, s: PoseSample): boolean => armBlow(FF.strike, PLAN.firefighter.strike, t, s);
+/** Story 15.6: both gloves close on you, the spark between them. */
+export const grabAt = (t: number, s: PoseSample): boolean => armBlow(LM.strike, PLAN.lineman.strike, t, s);
+function armBlow(pics: readonly number[], T: { readonly upS: number; readonly hitS: number; readonly holdS: number; readonly outS: number }, t: number, s: PoseSample): boolean {
   if (t < 0 || t >= T.outS) return false;
   clear(s);
-  const [wind, , across, hit] = FF.strike as unknown as readonly [number, number, number, number];
+  const [wind, , across, hit] = pics as unknown as readonly [number, number, number, number];
   if (t < T.upS) xfade(s, WALK, wind, t / T.upS);
   else if (t < T.hitS) xfade(s, wind, across, (t - T.upS) / (T.hitS - T.upS));
   else if (t < T.holdS) step(s, across, hit, t, T.hitS + FADE_S);
@@ -360,6 +383,16 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     const d = PLAN.firefighter.breathS / FF.death.length;
     const k = Math.min(FF.death.length - 1, Math.floor(t / d));
     step(s, k === 0 ? WALK : (FF.death[k - 1] as number), FF.death[k] as number, t, (k + 0.5) * d);
+    return;
+  }
+  if (type === "lineman") {
+    // down in 0.6 s, then the bare ends go dark one by one: each picture from its own moment on, the last one as the machines come back
+    const d = PLAN.lineman.darkS / LM.death.length;
+    const k = Math.min(LM.death.length, Math.floor(t / d + 1e-6));
+    const next = Math.min(k, LM.death.length - 1);
+    if (k === 0) step(s, WALK, LM.death[0] as number, t, d / 2);
+    else if (t < PLAN.lineman.deathS) step(s, LM.death[k - 1] as number, LM.death[next] as number, t, (k + 0.5) * d);
+    else xfade(s, LM.death[k - 1] as number, LM.death[k - 1] as number, 1);
     return;
   }
   // knees, the shield tips away and lands face down, he lies on it

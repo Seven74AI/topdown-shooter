@@ -124,9 +124,11 @@ describe("recorded cues", () => {
       "zombie_looter_steal", "zombie_looter_paid",
       // Story 15.5
       "zombie_firefighter_breath", "fire_doused",
+      // Story 15.6
+      "machine_off", "zombie_lineman_strike",
     ];
     expect(Object.keys(CUES).sort()).toEqual([...want].sort());
-    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch", "looter_run"]);
+    expect(Object.keys(LOOPS).sort()).toEqual(["car_alarm_a", "car_alarm_b", "chainsaw", "flamethrower", "gas_torch", "lineman_hum", "looter_run"]);
     for (const id of RECORDED_CLIP_IDS) expect(CLIP_URLS.has(id), id).toBe(true);
   });
 
@@ -594,4 +596,19 @@ it("Story 15.5: a Firefighter's breath and the hiss stay under the Screamer's sc
     expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
   }
   expect([breath!.gain, doused!.gain]).toEqual([paid!.gain, paid!.gain]); // the levels are in the clips
+});
+
+it("Story 15.6: a Lineman's hum, the machines going off and his hit stay under the Screamer's scream, at the picked levels between them", () => {
+  // integrated loudness (LUFS) and peak (dBFS) of the shipped clips: ffmpeg ebur128, 2026-12-25
+  const CLIP = { mourner: [-10.1, -1.0], hum: [-23.4, -8.4], off: [-17.0, -0.8], strike: [-13.4, -0.8] } as const;
+  const credits = JSON.parse(clipCredits) as Record<string, { bytes: number }>;
+  expect(["z_lineman_hum", "z_machine_off", "z_lineman_strike"].map((k) => credits[k]?.bytes)).toEqual([32644, 13836, 5059]); // another clip: measure it again
+  const db = (gain: number): number => 20 * Math.log10(gain);
+  const scream = db(CUES.zombie_screamer_scream!.gain);
+  const { machine_off: off, zombie_lineman_strike: strike } = CUES;
+  for (const [clip, gain] of [[CLIP.hum, LOOPS.lineman_hum.gain], [CLIP.off, off!.gain], [CLIP.strike, strike!.gain]] as const) {
+    expect(clip[0] + db(gain)).toBeLessThan(CLIP.mourner[0] + scream);
+    expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
+  }
+  expect(new Set([LOOPS.lineman_hum.gain, off!.gain, strike!.gain]).size).toBe(1); // the levels are in the clips
 });

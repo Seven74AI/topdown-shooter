@@ -7,7 +7,7 @@ import { castSeen, charFx, charReady, needSheet, veinSheetOf, ensureCharacterShe
 import { ANIM_FRAMES, STRIKE_PX_PER_R, animFrame, animSheetFor, animSheetOf } from "./city/zombieAnimFrames";
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
 import { FACE_DOWN_S, FACE_UP_S, PLAN, newPoseSample } from "./newZombiePlan";
-import { NOW_FLEE, NOW_RISE, NOW_SCREAM, NOW_SMOTHER, NOW_STEAL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
+import { NOW_FEED, NOW_FLEE, NOW_RISE, NOW_SCREAM, NOW_SMOTHER, NOW_STEAL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
 import { LooterBag } from "./looterPlan";
 import { ramp } from "./animSample";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
@@ -56,6 +56,7 @@ const RIOT = ZOMBIE_TYPES.indexOf("riot");
 const SLEEPER = ZOMBIE_TYPES.indexOf("sleeper");
 const LOOTER = ZOMBIE_TYPES.indexOf("looter");
 const FIREFIGHTER = ZOMBIE_TYPES.indexOf("firefighter");
+const LINEMAN = ZOMBIE_TYPES.indexOf("lineman");
 /** Up, it faces the player until it has moved this far (m), however fast the screen draws. */
 const FIRST_STEP_M = 0.02;
 /** A move longer than this between two frames is a respawn / teleport, not a step of the walk loop. */
@@ -101,6 +102,8 @@ const LOOKS = {
   looter: { depth: 5.6, cue: null },
   // Story 15.5: over the crowd he protects: the one to shoot
   firefighter: { depth: 5.65, cue: null },
+  // Story 15.6: the same
+  lineman: { depth: 5.66, cue: null },
 } as const satisfies Record<ZombieTypeId, ZombieLook>;
 
 const lookOf = (type: ZombieTypeId): ZombieLook => LOOKS[type];
@@ -255,6 +258,8 @@ export class ZombieView {
   fadeOf: ((id: number) => number) | null = null;
   /** Story 15.5 (`FirefighterView`): this Firefighter has fire near him. */
   fireNear: ((id: number) => boolean) | null = null;
+  /** Story 15.6: Lineman `id` has a machine in his reach (`LinemanView`). */
+  feeds: ((id: number) => boolean) | null = null;
   // ── Story 15.2: the Sleepers. While one lies, `BodiesView` draws it and nothing here does ──
   /** The frame it was last seen lying in, and where it stood when it was up. */
   private readonly lieFrame: Int32Array;
@@ -749,9 +754,9 @@ export class ZombieView {
     // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump); a Firefighter: how far through his step
     if (type === "looter") this.looterBag = this.bag.of(id, world.zombies.generation[id] as number, world.looter.bag);
     const m = type === "looter" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
-    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" ? (this.walkPhase[id] as number) : m < MAX_STEP_M ? m : 0;
+    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" || type === "lineman" ? (this.walkPhase[id] as number) : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
-    const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
+    const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : type === "lineman" && this.feeds?.(id) ? NOW_FEED : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
     if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
       this.endPose(id, img);
       return false;
@@ -1114,9 +1119,10 @@ export class ZombieView {
   strike(id: number): void {
     const img = this.images[id];
     if (!img?.visible) return;
-    if (this.typeIx[id] === SCREAMER || this.typeIx[id] === SLEEPER || this.typeIx[id] === FIREFIGHTER) {
+    if (this.typeIx[id] === SCREAMER || this.typeIx[id] === SLEEPER || this.typeIx[id] === FIREFIGHTER || this.typeIx[id] === LINEMAN) {
       if (this.typeIx[id] === SLEEPER) this.poses.blow(id, this.scene.time.now / 1000);
       else if (this.typeIx[id] === FIREFIGHTER) this.poses.backhand(id, this.scene.time.now / 1000);
+      else if (this.typeIx[id] === LINEMAN) this.poses.grab(id, this.scene.time.now / 1000);
       else this.poses.claw(id, this.scene.time.now / 1000);
       this.strikes++;
       return;
