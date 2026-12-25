@@ -66,4 +66,81 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 ## Dev Agent Record
 
-(empty)
+### Part A, the rope pair: notes
+
+- **Rules:** `zombies/chained.ts` (the link, the walk, the line, berserk) and `zombies/pairLine.ts` (a moving line against a moving circle). Numbers in `zombies.json › chained.tie`. Order in a tick: the Behemoth moves, then the line's length is settled, then the sweep looks (`core/systems.ts`), so what a charge does to the line or a player is seen on the same tick.
+- **Wave:** the pair is spawned in `waveDirector.ts › spawnWaveZombie`, two at once or not at all. An odd share loses one to the Walkers. No type goes over its own count, so a pair can't take a fixed Brute's place (tested beside laid-down Sleepers).
+- **Every way out of a wave** ends the link (`clearPair`): build phase, vote, results, extraction, Restart, and a save made at the vote and restored; each has a test.
+- **View:** `render/ChainedView.ts` draws the line between the two bodies as this screen draws them, with the sim's own rule for "tight" (`lineTight`). Pooled, nothing made per frame, a depth is set only when it changes.
+- **Dev switch:** `?cast=chained@N`, `DEV_CAST=chained@N`.
+
+### Changed against the plan
+
+- **Wire:** `pairA` and `pairB` are the horde's net ids (slot and generation), not slot + 1: so a phone can never tie the wrong zombie in a slot that is used again. All 16 bits are in use, so "none" is `pairKind` 0. A new net event 185 `chained.swept` (who, where, which way) for the bend of the line and the sound. Protocol 15 → 16. The save version stays.
+- **Who is hit is decided by what that player saw** (as for shots, 2.12, and holds, 15.7), at most 0.75 s back (`lateS`). A view that jumps is swept through, one that stands still is moved on.
+- **A pair that gets nowhere counts as cut.** If their middle moves less than 0.5 m in 3 s, they walk in single file, and change roles when the one behind can't get nearer. City 141 kept a pair for 118 s without it.
+- **They don't spread** when tied right beside a player, in the last rush, or called by a car alarm.
+- **The tight line has its own strip** (main session's choice 30): a little wider and lighter, about 2 pixels at 568 x 320, and drawn over a blackout's dark; the loose one is the page's and stays under it.
+- **God-mode players aren't knocked** by the line (no zombie harms them either). So the god-mode runs prove "the wave ends", not the sweep; `chainedRunSim.test.ts` uses bots that can be hit.
+- **The line and a Grabber:** who is held can't be knocked. Who is still sliding when the arms close is held if they are within 2 m of the Grabber then, and otherwise it has missed: the Grabber's own rule for one who walks.
+
+### Found while testing, fixed
+
+- A late joiner's torn line blinked every other frame when the second of the two was the one left.
+- The bend at a hit could move the hands: the catch point now stays between 10 % and 90 % of the line.
+- Whichever of the two came into view first wore another body until its partner was known too.
+
+### Tests changed, and why
+
+- `carCorner` digest 2295395964 → 1473131908: only the version and one more place in the four wave counts (with master's version string and 14 places the old one comes back).
+- `replay.test` seed 105 → 120 and the radio's seed 14 → 16 in `objectiveRunSim`: with the Chained out of the cast both old seeds still pass (14 of 14). With them, seed 105's bots no longer reroll and seed 14's leave the crate. Of the 18 radio runs in seeds 1 to 59 five leave it.
+- `balance`, `cast`, `migrations`, `waveDirector`, `slow`, `fire`, the look, sheet and sound lists: one more type, field or cue.
+
+### Measured
+
+Before the merge with 15.7's last fixes and PR #94, unless a row says otherwise.
+
+**Never stuck.** 200 random cities with forts, each with one of the two in a trap, one shut in, and neither: every pair arrives. One exception, city 131 with one shut in: there an untied zombie doesn't arrive either. Whole runs with god mode, seeds 1 to 40: 1 and 2 bots 40 of 40, 4 bots 39 of 40. The one (seed 10, wave 7) is ten ordinary zombies wedged at a kerb with no Chained alive; it happens on master too (`deferred-work.md`).
+
+**The hit on a slow line** (`tools/netsim/chainedSim.ts`, 60 s, 2 seeds a row):
+
+| Line | Hits | Unfair, missed, too early, wrong way | Largest correction after a hit |
+| --- | --- | --- | --- |
+| 75 ± 10 ms each way, 1 % loss | 6 to 10 | 0 | 1.90 m |
+| 150 ± 10 ms each way, 1 % loss | 6 to 10 | 0 | 1.80 m |
+| 150 ± 40 ms each way, 2 % loss | 6 to 10 | 0 | 1.89 m |
+| the same hits thrown as a Brute's | | | 2.40 m |
+
+Control: judged by the server's present instead of the player's view, more than half are unfair. Both sides end within 0.0011 mm.
+
+**Bots**, seeds 1 to 40, waves cleared without → with the Chained, no run stuck:
+
+| Bots | Waves | Pairs a run | Second killed within 0.7 s | Berserks a run | Hits by the line |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 4.55 → 4.42 | 2.1 | 0.7 | 1.2 | 0.0 |
+| 2 | 7.47 → 6.53 | 5.2 | 2.0 | 3.0 | 0.0 |
+| 4 | 8.30 → 8.20 | 7.7 | 2.8 | 4.8 | 0.0 |
+
+Bots shoot nearly every pair before it reaches them, so these runs say nothing about how hard the line is for people.
+
+**Wire** (`chainedBandwidth.test.ts`): 11 bytes for a pair in all; 101 against 100 B/s of room state.
+
+**Runs without the Chained** equal 15.7's (7da21bb0) tick for tick: seeds 1 to 3 with 1, 2 and 4 players.
+
+**Memory:** character sheets 43.9 MB and kept copies 21.4 MB with the Chained in the cast (the Grabber's: 38.9 and 18.6).
+
+**Frame time** at `?stress=150`, four alternating rounds, 844 x 390, headless on a 4-core machine: FPS median 39.8 with a tight pair beside the player, 41.8 without, 40.7 on 15.7. CPU a frame 3.3, 2.8 and 2.95 ms. The line itself costs about 0.1 ms (switched on and off in one page) and the rules nothing measurable; the rest is not explained.
+
+**Loudness:** tight -20.0 LUFS, hit -19.6, berserk -17.7.
+
+**One room, three browsers** (`game/shoot-online.mjs`): two phones, one that joins while the pair is there, one that drops for a second and comes back: the same two bodies, the same line, the same berserk one on all; tight within about 20 ms of each other.
+
+### Not checked
+
+- No real phone, no real slow network (the browser room ran on one machine).
+- How the sounds feel in play.
+- How hard the pair is for people.
+
+### Change log
+
+- 2026-12-25: part A built.
