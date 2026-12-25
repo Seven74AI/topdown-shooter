@@ -381,6 +381,13 @@ function spread(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Reado
   const { widthM, heightM } = world.map;
   setGoal(goalA, Math.min(widthM - r, Math.max(r, fx + sx)), Math.min(heightM - r, Math.max(r, fy + sy)), -r, false);
   setGoal(goalB, Math.min(widthM - r, Math.max(r, fx - sx)), Math.min(heightM - r, Math.max(r, fy - sy)), -r, false);
+  // Main session's choice 38: in a corner of the map there is no room to spread. They walk straight at the player and bite.
+  const heldX = goalA.x !== fx + sx || goalB.x !== fx - sx;
+  const heldY = goalA.y !== fy + sy || goalB.y !== fy - sy;
+  if (heldX && heldY && (goalA.x - goalB.x) ** 2 + (goalA.y - goalB.y) ** 2 < tie.tightM * tie.tightM) {
+    setGoal(goalA, p.x, p.y, p.radiusM, false);
+    setGoal(goalB, p.x, p.y, p.radiusM, false);
+  }
 }
 
 const away2 = (world: Readonly<World>, id: number, p: Readonly<PlayerState>): number => (p.x - (world.zombies.x[id] as number)) ** 2 + (p.y - (world.zombies.y[id] as number)) ** 2;

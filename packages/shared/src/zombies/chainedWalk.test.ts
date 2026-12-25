@@ -131,6 +131,35 @@ describe("Story 15.8: how the two walk", () => {
     }
   });
 
+  it("in a corner of the map there is no room to spread: they bite whoever stands there; along an edge and in the open the line still sweeps", () => {
+    const at = (x: number, y: number): { sweeps: number; bites: number } => {
+      const s = open(8);
+      const { w, p } = s;
+      p.x = p.prevX = x;
+      p.y = p.prevY = y;
+      const away = x < 24 ? 1 : -1;
+      place(s, s.a, x + away * 6, 6);
+      place(s, s.b, x + away * 6, 6.8);
+      run(s, 500, {}, () => {
+        p.hp = p.maxHp;
+        p.x = p.prevX = x; // (whom the line pushed stands there again)
+        p.y = p.prevY = y;
+        p.knockTicks = 0;
+      });
+      expect(w.zombies.aliveCount).toBe(2);
+      return { sweeps: sweeps(s), bites: hits(s).length };
+    };
+    const far = PLACEHOLDER_MAP.widthM;
+    for (let dx = 1; dx <= 3; dx += 0.25)
+      for (let dy = 1; dy <= 3; dy += 0.25) {
+        for (const x of [dx, far - dx]) {
+          const r = at(x, dy);
+          expect(r.sweeps + r.bites, `${x}, ${dy}`).toBeGreaterThan(0);
+        }
+      }
+    for (const d of [2, 2.5, 3]) expect(at(24, d).sweeps, `edge ${d}`).toBeGreaterThan(0);
+  });
+
   it("in the wave's last rush both go straight at the player and bite; a tight line still sweeps", () => {
     const s = open(6);
     s.p.hp = 1e6;
