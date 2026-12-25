@@ -89,5 +89,5 @@ export async function openTvStage(out: string, stage: number, style: string, dar
     });
   // this container is slow: the pictures and the costs are those of the full quality
   await page.evaluate(() => ((globalThis as any).__game.scene.getScene("Game").tvQuality.frame = () => false));
-  return { page, browser, server, world, sticks, put, errors, kept };
+  return { page, browser, server, phones, world, sticks, put, errors, kept };
 }

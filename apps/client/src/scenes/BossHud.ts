@@ -273,15 +273,13 @@ export class BossHud {
       const on = mk.visible && i < map.layout.count && (map.layout.views[i] as LayoutView).mask !== 0;
       const alpha = on ? lv * markShare(map, i, m.bossX, m.bossY, fullM) : 0;
       let img = this.viewPanels[i];
-      if (alpha <= 0.01 || !placer.place(map, i, m.bossX, m.bossY, CHEVRON_ROOM_CSS_PX * k, pw / 2, ph / 2, at)) {
+      if (alpha <= 0.01 || !placer.place(map, i, m.bossX, m.bossY, CHEVRON_ROOM_CSS_PX * k, pw / 2, ph / 2, at, (CHEVRON_ROOM_CSS_PX - 6) * k)) {
         img?.setVisible(false);
         continue;
       }
       if (!img) this.viewPanels[i] = img = this.scene.add.image(0, 0, this.panel.texture.key, this.panel.frame.name).setDepth(this.panel.depth);
       this.show(img, plate, pw, ph).setPosition(at.x, at.y).setAlpha(alpha).setVisible(true);
       this.march(g, at.x, at.y, at.angle, pw, ph, k, t, alpha);
-      const out = panelEdge(Math.cos(at.angle), Math.sin(at.angle), pw, ph, k) + (CHEVRON_ROOM_CSS_PX * k) / 2;
-      placer.keep(at.x + Math.cos(at.angle) * out, at.y + Math.sin(at.angle) * out, (CHEVRON_ROOM_CSS_PX * k) / 2, (CHEVRON_ROOM_CSS_PX * k) / 2);
       if (plate === "danger" || m.bossAtkProgress < 0) continue;
       const bw = pw - 2 * P1_BAR.insetCss * k;
       const by = at.y + ph / 2 + P1_BAR.gapCss * k;

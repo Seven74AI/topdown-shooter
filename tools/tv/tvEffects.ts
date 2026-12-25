@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the page's own globals */
 /**
  * Story 16.5: the TV's darkness, fog, rain and marks in every view: pictures from the real page with four scripted phones.
- *   npx tsx tools/tv/tvEffects.ts <out folder> views <stage 1–5> [diagonal|straight] [dark]    1 to 4 views
+ *   npx tsx tools/tv/tvEffects.ts <out folder> views <stage 1–5> [diagonal|straight] [dark|fog]    1 to 4 views
  *   npx tsx tools/tv/tvEffects.ts <out folder> slide <stage> [diagonal|straight] [dark]        two part and meet again, frame by frame
+ *   npx tsx tools/tv/tvEffects.ts <out folder> marks <stage> [diagonal|straight] [dark]        a boss, an event, loot, an objective, pings
  */
-import { setForcedBlackout, spawnZombie } from "@topdown/shared";
+import { BOSS_ATTACK, BOSS_STATE, C2S, DROP_PHASE, EVENT_KINDS, EVENT_PHASE, LOOT_BAG, OBJECTIVE_STATE, TWIST_KINDS, setForcedBlackout, spawnZombie } from "@topdown/shared";
 import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { SCENES, openTvStage } from "./tvStage";
@@ -12,12 +13,22 @@ import { SCENES, openTvStage } from "./tvStage";
 const [out = "tv-effects", what = "views", stageArg = "5", style = "diagonal", darkArg = ""] = process.argv.slice(2);
 const stage = Number(stageArg);
 const dark = darkArg === "dark";
-const { page, browser, world, put, errors } = await openTvStage(out, stage, style, dark);
-const tag = `${what}-${style}-s${stage}${dark ? "-dark" : ""}`;
+const twist = darkArg === "fog"; // a Fog wave, lights on
+const { page, browser, world, phones, put, errors } = await openTvStage(out, stage, style, dark);
+const tag = `${what}-${style}-s${stage}${dark ? "-dark" : twist ? "-fog" : ""}`;
 const results: Record<string, unknown> = {};
 const views = (): Promise<number> => page.evaluate(() => (globalThis as any).__game.scene.getScene("Game").splitCams.layout.count);
 for (let i = 0; i < 40; i++) world.zombies.hp[spawnZombie(world, "walker", 2 + ((i * 7.3) % 44), 2 + ((i * 4.7) % 28), true)] = 1e6;
 
+if (twist) {
+  world.run.phase = "wave";
+  world.twists.byWave.fill(TWIST_KINDS.indexOf("fog") + 1); // (`current` is worked out from it every tick)
+}
+if (twist) {
+  await page.waitForTimeout(800);
+  const on = await page.evaluate(() => { const f = (globalThis as any).__game.scene.getScene("Game").fogView; return f.fog.on && f.alone; });
+  if (!on) throw new Error("no fog on the TV: these pictures would show nothing");
+}
 if (what === "views") {
   for (const [name, at] of Object.entries(SCENES)) {
     put(at as [number, number][]);
@@ -25,6 +36,51 @@ if (what === "views") {
     await page.screenshot({ path: `${out}/${tag}-${name.replaceAll(" ", "-")}.png` });
     results[name] = await views();
   }
+} else if (what === "marks") {
+  const boss = { x: 24, y: 2.5, kind: 0 };
+  let extras = true;
+  // held there: only what the TV points at counts here
+  world.run.phase = "wave"; // a build has no boss; no waves come here
+  const hold = setInterval(() => {
+    const b = world.boss;
+    Object.assign(b, { x: boss.x, y: boss.y, state: boss.kind === 0 ? BOSS_STATE.WALK : BOSS_STATE.TELEGRAPH, stateTicks: 1, hp: 900, maxHp: 1000, gapTicks: 1e6, number: 1 });
+    Object.assign(b.attack, { kind: boss.kind, live: boss.kind !== 0, startTick: world.tick - 10, hitTick: world.tick + 10, cx: boss.x, cy: boss.y, radiusM: 5 });
+    if (!extras) return;
+    Object.assign(world.loot, { state: LOOT_BAG.OUT, x: 25, y: 17, dropTick: world.tick - 200, untilTick: world.tick + 400 });
+    Object.assign(world.objective, { kind: 0, look: 0, state: OBJECTIVE_STATE.WAITING, x: 13, y: 16.5 });
+    Object.assign(world.objective.drop, { phase: DROP_PHASE.LANDED, wave: 0, x: 36, y: 15, weapon: 0 });
+    Object.assign(world.special.active, { kind: EVENT_KINDS.indexOf("supply_drop"), phase: EVENT_PHASE.LANDED, x: 24.5, y: 14 });
+  }, 10);
+  const shot = async (name: string): Promise<void> => {
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${out}/${tag}-${name.replaceAll(" ", "-")}.png` });
+    results[name] = await page.evaluate(() => {
+      const g = (globalThis as any).__game.scene;
+      return { views: g.getScene("Game").splitCams.layout.count, targets: g.getScene("Game").edgeMarks.n, marks: g.getScene("Hud").markView.drawn, panels: g.getScene("Hud").bossHud.viewPanels.filter((p: any) => p?.visible).length };
+    });
+  };
+  put([[21, 28], [24, 28], [22, 29], [26, 28]]);
+  phones.forEach((r, i) => r.send(C2S.PING_SEND, { kind: ["help", "here", "big", "ready"][i] }));
+  await shot("1 view");
+  for (const name of ["2 views", "3 views", "4 views"] as const) {
+    put(SCENES[name] as [number, number][]);
+    await page.waitForTimeout(3000); // a phone may ping again
+    phones.forEach((r, i) => r.send(C2S.PING_SEND, { kind: ["help", "here", "big", "ready"][i] }));
+    await shot(name);
+  }
+  boss.kind = BOSS_ATTACK.SLAM;
+  await shot("4 views attack");
+  extras = false;
+  put([[9, 9], [39, 9.5], [8, 11], [40, 8]]);
+  await page.waitForTimeout(1500);
+  // half of it on each side of the line, in the world the left view shows
+  Object.assign(boss, await page.evaluate(() => {
+    const l = (globalThis as any).__game.scene.getScene("Game").splitCams.layout.views;
+    const v = l[0].x < l[1].x ? l[0] : l[1];
+    return { x: v.x + (v.poly.maxX + v.poly.cx) / 2 + (v.poly.maxX - v.poly.cx) / 2 - 0.6, y: v.y + v.poly.cy };
+  }));
+  await shot("boss across a line");
+  clearInterval(hold);
 } else {
   // Every drawn frame: its size-down picture and how much it differs from the one before (a pop or a black frame stands out).
   await page.evaluate(() => {
@@ -88,7 +144,10 @@ if (what === "views") {
   if (dark) {
     put(SCENES["4 views"] as [number, number][]);
     await page.waitForTimeout(1500);
-    await run("lights-on-off", 60, (i) => i === 20 && setForcedBlackout(world, 0 as never));
+    await run("lights-on-off", 70, (i) => {
+      if (i === 20) setForcedBlackout(world, 100);
+      if (i === 45) setForcedBlackout(world, 10);
+    });
   }
 }
 console.log(JSON.stringify({ tag, results, load: loadavg()[0]?.toFixed(1), errors }, null, 1));

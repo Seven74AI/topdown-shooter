@@ -27,7 +27,7 @@ export function fogNoiseOn(lowFx: boolean, fog: "full" | "plain"): boolean {
  *   darkness texture (`DarknessView.fog`, no second full-screen pass): a ring mask round the camera's
  *   survivor (transparent inside `clearM`, opaque from `radiusM`), the style colour, CO2's two drifting
  *   noise layers (`?fx=low`: plain haze), and every survivor's beam cut out of it (beams see through).
- * - Otherwise (only a dev cheat forcing the blackout off at stage 5): ring geometry covering only the
+ * - Otherwise (a Fog wave with the lights on, Story 14.1; a TV: `alone`): ring geometry covering only the
  *   area beyond `clearM` (concentric bands; never a full-screen quad: the 4.9 review's −40 % FPS).
  *
  * Every canvas it draws from is registered for repaint (brief 20).
@@ -120,6 +120,8 @@ function paintHole(g: CanvasRenderingContext2D, S: number, inner: number): void 
 export class FogView {
   /** Story 16.5 (a TV): the survivors who clear the fog in the view painted next; null (a phone): the one viewer. */
   lookers: Lookers | null = null;
+  /** Story 16.5: a TV's fog with the lights on (a Fog wave): painted by the darkness layer without any darkness, for one ring per survivor. */
+  alone = false;
   private hole: HTMLCanvasElement | null = null;
   private holeInner = -1;
   private unregisterHole: (() => void) | null = null;
@@ -188,7 +190,8 @@ export class FogView {
     const style = Math.max(0, collapseStyleAt(world));
     this.style = style;
     this.inDarkness = on && isBlackout(world);
-    const geo = on && !this.inDarkness && (this.lookers === null || this.lookers.n < 2); // (one ring; a dev cheat only)
+    this.alone = on && !this.inDarkness && this.lookers !== null;
+    const geo = on && !this.inDarkness && !this.alone;
     if (!geo) {
       if (this.geo.visible) this.geo.setVisible(false);
       return;
@@ -199,7 +202,7 @@ export class FogView {
       this.geoKey = key;
       this.drawGeometry(r.clearM, r.radiusM, FOG_LOOKS[style] as FogStyleLook);
     }
-    this.geo.setPosition(this.lookers?.n === 1 ? (this.lookers.x[0] as number) : this.fog.viewerX, this.lookers?.n === 1 ? (this.lookers.y[0] as number) : this.fog.viewerY).setAlpha(1 - this.fog.lift); // Story 12.3: the fog lifts
+    this.geo.setPosition(this.fog.viewerX, this.fog.viewerY).setAlpha(1 - this.fog.lift); // Story 12.3: the fog lifts
     if (!this.geo.visible) this.geo.setVisible(true);
   }
 
@@ -223,7 +226,7 @@ export class FogView {
    * frame composited into the darkness canvas `g` (w × h px; k px per m; (vx, vy) the canvas origin).
    */
   paintInto(g: CanvasRenderingContext2D, w: number, h: number, k: number, vx: number, vy: number): void {
-    if (!this.inDarkness) return;
+    if (!this.inDarkness && !this.alone) return;
     const look = FOG_LOOKS[this.style] as FogStyleLook;
     let fc = this.fogCanvas;
     if (!fc || fc.width !== w || fc.height !== h) {
@@ -274,7 +277,7 @@ export class FogView {
     f.fillRect(cx + R, cy - R, Math.max(0, w - cx - R), 2 * R);
     }
     // CO2: two drifting noise layers thin the mask (`?fx=low`: plain haze).
-    if (look.noise && fogNoiseOn(this.lowFx, fogSetting())) {
+    if (look.noise && !this.alone && fogNoiseOn(this.lowFx, fogSetting())) {
       const tp = Math.max(8, Math.round(NOISE_TILE_M * k));
       if (tp !== this.tilePx) this.makeTile(tp);
       const pat = this.noisePattern;
@@ -293,8 +296,8 @@ export class FogView {
       }
     }
     // (10.2 L1: no colour pass — the mask is drawn in the colour, and destination-out keeps the colour.)
-    // Beams see through the fog (D2): every survivor's cone stamp erased (the plan's cones).
-    const plan = this.plan;
+    // Beams see through the fog (D2): every survivor's cone stamp erased (the plan's cones). With the lights on there are none.
+    const plan = this.alone ? null : this.plan;
     if (plan) {
       f.globalCompositeOperation = "destination-out";
       for (let i = 0; i < plan.count; i++) {
@@ -361,7 +364,7 @@ export class FogView {
    * the style's alpha. Nothing changes what the fog hides (F5).
    */
   paintGl(target: GlLayer, scratch: () => GlLayer | null, w: number, h: number, k: number, vx: number, vy: number): void {
-    if (!this.inDarkness) return;
+    if (!this.inDarkness && !this.alone) return;
     const f = scratch();
     if (!f) return;
     // the scratch layer may be smaller than the target (FOG_GL_RES): draw in its pixels
@@ -390,13 +393,13 @@ export class FogView {
       f.fill(rgb, 1, 0, 0, w, h);
       for (let i = 0; i < l.n; i++) f.stamp(hole, ((l.x[i] as number) - vx) * k - R, ((l.y[i] as number) - vy) * k - R, (2 * R) / RING_PX, (2 * R) / RING_PX, 0, 0, 0, l.k[i] as number, true);
     } else {
-    f.stamp(this.ring, cx - R, cy - R, (2 * R) / RING_PX, (2 * R) / RING_PX, 0, 0, 0, 1, false);
-    if (cy - R > 0) f.fill(rgb, 1, 0, 0, w, cy - R);
-    if (h - cy - R > 0) f.fill(rgb, 1, 0, cy + R, w, h - cy - R);
-    if (cx - R > 0) f.fill(rgb, 1, 0, cy - R, cx - R, 2 * R);
-    if (w - cx - R > 0) f.fill(rgb, 1, cx + R, cy - R, w - cx - R, 2 * R);
+      f.stamp(this.ring, cx - R, cy - R, (2 * R) / RING_PX, (2 * R) / RING_PX, 0, 0, 0, 1, false);
+      if (cy - R > 0) f.fill(rgb, 1, 0, 0, w, cy - R);
+      if (h - cy - R > 0) f.fill(rgb, 1, 0, cy + R, w, h - cy - R);
+      if (cx - R > 0) f.fill(rgb, 1, 0, cy - R, cx - R, 2 * R);
+      if (w - cx - R > 0) f.fill(rgb, 1, cx + R, cy - R, w - cx - R, 2 * R);
     }
-    if (look.noise && fogNoiseOn(this.lowFx, fogSetting())) {
+    if (look.noise && !this.alone && fogNoiseOn(this.lowFx, fogSetting())) {
       const tp = Math.max(8, Math.round(NOISE_TILE_M * k));
       for (let L = 0; L < 2; L++) {
         const ox = (((this.t * (NOISE_SPEED_MPS[L] as number) - vx) * k) % tp) + L * 37;
@@ -404,7 +407,7 @@ export class FogView {
         f.tile(this.noise, tp / NOISE_PX, ox, oy, NOISE_ALPHA[L] as number, true);
       }
     }
-    const plan = this.plan;
+    const plan = this.alone ? null : this.plan;
     if (plan) {
       for (let i = 0; i < plan.count; i++) {
         if (plan.kind[i] !== STAMP_CONE) continue;

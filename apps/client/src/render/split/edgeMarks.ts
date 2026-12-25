@@ -94,10 +94,10 @@ export class EdgePlacer {
   }
 
   /**
-   * A mark `halfW` × `halfH` px round its middle (and `reach` px more on every side towards the edge) in view `i` for world point
-   * (x, y). false: that view shows the place, or has no room.
+   * A mark `halfW` × `halfH` px round its middle, `reach` px from the view's edges, in view `i` for world point (x, y); `tail`: px
+   * kept free too, next to it on the target's side. false: that view shows the place, or has no room.
    */
-  place(map: SplitMap, i: number, x: number, y: number, reach: number, halfW: number, halfH: number, out: { x: number; y: number; angle: number }): boolean {
+  place(map: SplitMap, i: number, x: number, y: number, reach: number, halfW: number, halfH: number, out: { x: number; y: number; angle: number }, tail = 0): boolean {
     const v = map.layout.views[i] as LayoutView;
     if (v.poly.n < 3 || v.poly.holds(x - v.x, y - v.y)) return false;
     const to = Math.atan2(y - v.y - v.poly.cy, x - v.x - v.poly.cx);
@@ -105,8 +105,15 @@ export class EdgePlacer {
       const a = to + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * TURN;
       if (!map.edge(i, Math.cos(a), Math.sin(a), reach, halfW, halfH, out)) return false;
       if (!this.free(out.x, out.y, halfW, halfH)) continue;
-      this.keep(out.x, out.y, halfW, halfH);
       out.angle = Math.atan2(y - v.y - (out.y - map.screenH / 2) / map.ppm, x - v.x - (out.x - map.screenW / 2) / map.ppm);
+      if (tail > 0) {
+        const c = Math.cos(out.angle);
+        const s = Math.sin(out.angle);
+        const d = Math.min(halfW / Math.max(1e-6, Math.abs(c)), halfH / Math.max(1e-6, Math.abs(s))) + tail / 2;
+        if (!this.free(out.x + c * d, out.y + s * d, tail / 2, tail / 2)) continue;
+        this.keep(out.x + c * d, out.y + s * d, tail / 2, tail / 2);
+      }
+      this.keep(out.x, out.y, halfW, halfH);
       return true;
     }
     return false;

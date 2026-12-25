@@ -1,0 +1,66 @@
+import { loadBalance } from "@topdown/shared";
+import { describe, expect, it } from "vitest";
+import { TvQuality } from "./tvQuality";
+
+const tv = loadBalance().controls.tv;
+/** Draws `s` seconds at `fps`; how many times something changed. */
+function run(q: TvQuality, clock: { ms: number }, s: number, fps: number, counts = true): number {
+  let changes = 0;
+  for (let i = 0; i < Math.round(s * fps); i++) if (q.frame((clock.ms += 1000 / fps), counts)) changes++;
+  return changes;
+}
+
+describe("Story 16.5 (AC 8): the TV's own quality", () => {
+  it("steps down one at a time while too slow, then straight lines, once", () => {
+    const q = new TvQuality(tv, 2);
+    const c = { ms: 0 };
+    expect(run(q, c, tv.slowWindowS + 0.5, 20)).toBe(1);
+    expect([q.step, q.straight]).toEqual([1, false]);
+    run(q, c, tv.slowWindowS + 0.5, 20);
+    expect([q.step, q.straight]).toEqual([2, false]);
+    run(q, c, tv.slowWindowS + 0.5, 20);
+    expect([q.step, q.straight]).toEqual([2, true]);
+    expect(run(q, c, 60, 20)).toBe(0);
+  });
+
+  it("steps back up after a quick while, but the straight lines stay for the run", () => {
+    const q = new TvQuality(tv, 2);
+    const c = { ms: 0 };
+    run(q, c, 3 * tv.slowWindowS + 1, 20);
+    expect([q.step, q.straight]).toEqual([2, true]);
+    run(q, c, tv.fastHoldS + 1, 60);
+    expect(q.step).toBe(1);
+    run(q, c, tv.fastHoldS + 1, 60);
+    expect([q.step, q.straight]).toEqual([0, true]);
+    expect(run(q, c, 100, 60)).toBe(0);
+  });
+
+  it("a step up that proves too much waits twice as long the next time", () => {
+    const q = new TvQuality(tv, 2);
+    const c = { ms: 0 };
+    run(q, c, tv.slowWindowS + 0.5, 20);
+    run(q, c, tv.fastHoldS + 1, 60);
+    expect(q.step).toBe(0);
+    run(q, c, tv.slowWindowS * 1.8, 20);
+    expect(q.step).toBe(1);
+    run(q, c, tv.fastHoldS + 1, 60);
+    expect(q.step).toBe(1);
+    run(q, c, tv.fastHoldS + 1, 60);
+    expect(q.step).toBe(0);
+  });
+
+  it("in between it stays; a stopped page, a menu or a hidden tab never counts as slow", () => {
+    const q = new TvQuality(tv, 2);
+    const c = { ms: 0 };
+    expect(run(q, c, 60, 40)).toBe(0);
+    expect(run(q, c, 60, 10, false)).toBe(0);
+    for (let i = 0; i < 30; i++) expect(q.frame((c.ms += 5000), true)).toBe(false);
+    expect(q.step).toBe(0);
+  });
+
+  it("a computer whose phone check already used every step goes straight at once", () => {
+    const q = new TvQuality(tv, 0);
+    run(q, { ms: 0 }, tv.slowWindowS + 0.5, 20);
+    expect([q.step, q.straight]).toEqual([0, true]);
+  });
+});

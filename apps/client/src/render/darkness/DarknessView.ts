@@ -107,6 +107,8 @@ export class DarknessView {
    * warm tints (fires still glow through it), so a blackout + fog frame is one full-screen layer.
    */
   fog: {
+    /** Story 16.5: a TV's fog with the lights on: painted here with no darkness under it. */
+    readonly alone?: boolean;
     paintInto(g: CanvasRenderingContext2D, w: number, h: number, k: number, vx: number, vy: number): void;
     /** Story 10.2 (B8): the same fog drawn on the GPU into `target`, built in `scratch` (a layer of the same size). */
     paintGl(target: GlLayer, scratch: () => GlLayer | null, w: number, h: number, k: number, vx: number, vy: number): void;
@@ -162,8 +164,12 @@ export class DarknessView {
     this.draw(world, plan, x, y, pw / k, ph / k, pw, ph, fullW, fullH, zoom);
   }
 
+  /** Story 16.5: a TV's fog with the lights on: no darkness under it. */
+  private fogOnly = false;
+
   private draw(world: World, plan: DarknessPlan, px: number, py: number, dw: number, dh: number, w: number, h: number, fullW: number, fullH: number, zoom: number): void {
-    if (!isBlackout(world)) {
+    this.fogOnly = !isBlackout(world) && this.fog?.alone === true;
+    if (!isBlackout(world) && !this.fogOnly) {
       if (this.image?.visible) this.image.setVisible(false);
       if (this.glImage?.visible) this.glImage.setVisible(false);
       return;
@@ -241,7 +247,8 @@ export class DarknessView {
   private paintGl(l: GlLayer): void {
     this.paints++;
     l.clear();
-    if (this.alpha <= 0) return;
+    if (this.fogOnly) this.fog?.paintGl(l, this.fogScratch, this.w, this.h, this.k, this.vx, this.vy);
+    if (this.fogOnly || this.alpha <= 0) return;
     const look = this.look;
     l.fill(this.lookRgb, this.alpha);
     const plan = this.plan;
@@ -310,8 +317,9 @@ export class DarknessView {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = "source-over";
     g.globalAlpha = 1;
-    if (this.alpha <= 0) {
+    if (this.fogOnly || this.alpha <= 0) {
       g.clearRect(0, 0, this.w, this.h);
+      if (this.fogOnly) this.fog?.paintInto(g, this.w, this.h, this.k, this.vx, this.vy);
       return;
     }
     const look = this.look;

@@ -13,6 +13,8 @@ export class SplitMap {
   screenH = 1;
   /** Survivors who are down (bit = slot). */
   downed = 0;
+  /** Whose ping shows (bit = slot): its mark points at them, so their own arrow goes (as on a phone). */
+  pinged = 0;
   /** Drawn survivors by slot, and who is shown. */
   readonly x = new Float64Array(4);
   readonly y = new Float64Array(4);

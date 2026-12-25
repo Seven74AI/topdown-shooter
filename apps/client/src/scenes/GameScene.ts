@@ -2665,6 +2665,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.pingView?.update(pings, now, vx, vy, vw, sw, sh, k, this.eventInsets, ev?.controlRects() ?? [], others, mates);
     const m = this.hudModel;
+    if (this.splitCams) {
+      this.splitCams.map.pinged = 0;
+      for (let i = 0; i < MAX_PLAYERS; i++) if (pings.live(i)) this.splitCams.map.pinged |= 1 << i;
+    }
     m.pingArrowSlots = this.pingView?.arrowMask() ?? 0; // review M2: HudScene hides those senders' teammate arrows
   }
 

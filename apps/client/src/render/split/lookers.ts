@@ -33,7 +33,7 @@ export class Lookers {
 /**
  * Story 16.5 (AC 3, 7): who clears the fog and sees the eyes in the dark in each view of the TV. Those the view belongs to; and,
  * so nothing jumps when a view splits or joins, those of another view as long as both still look at (almost) the same place.
- * Someone who comes or goes counts more or less over `fogFadeS`. Phaser-free, no allocation.
+ * All of it, and someone who comes or goes, changes over `fogFadeS` at the fastest. Phaser-free, no allocation.
  */
 export class ViewLookers {
   /** Per slot: how much they are here, where they were last, and what their view looked at. */
@@ -42,6 +42,9 @@ export class ViewLookers {
   private readonly y = new Float64Array(SLOTS);
   private readonly homeX = new Float64Array(SLOTS);
   private readonly homeY = new Float64Array(SLOTS);
+  private readonly homeMask = new Int32Array(SLOTS);
+  /** Per two slots: how much one counts in the other's picture. */
+  private readonly share = new Float64Array(SLOTS * SLOTS);
   private fresh = true;
 
   constructor(private readonly tv: { readonly fogShareM: number; readonly fogFadeS: number }) {}
@@ -61,7 +64,16 @@ export class ViewLookers {
         if ((v.mask & (1 << s)) === 0) continue;
         this.homeX[s] = v.x;
         this.homeY[s] = v.y;
+        this.homeMask[s] = v.mask;
         break;
+      }
+    }
+    for (let a = 0; a < SLOTS; a++) {
+      for (let b = 0; b < SLOTS; b++) {
+        const apart = Math.min(1, Math.hypot((this.homeX[a] as number) - (this.homeX[b] as number), (this.homeY[a] as number) - (this.homeY[b] as number)) / this.tv.fogShareM);
+        const to = ((this.homeMask[a] as number) & (1 << b)) !== 0 ? 1 : 1 - apart * apart * (3 - 2 * apart);
+        const was = this.share[a * SLOTS + b] as number;
+        this.share[a * SLOTS + b] = was + Math.max(-step, Math.min(step, to - was));
       }
     }
   }
@@ -69,6 +81,8 @@ export class ViewLookers {
   /** Nobody is shown (the extraction): the next ones are there at once. */
   reset(): void {
     this.k.fill(0);
+    this.share.fill(0);
+    this.homeMask.fill(0);
     this.fresh = true;
   }
 
@@ -80,8 +94,9 @@ export class ViewLookers {
       let k = this.k[s] as number;
       if (k <= 0) continue;
       if (v && (v.mask & (1 << s)) === 0) {
-        const apart = Math.min(1, Math.hypot(v.x - (this.homeX[s] as number), v.y - (this.homeY[s] as number)) / this.tv.fogShareM);
-        k *= 1 - apart * apart * (3 - 2 * apart);
+        let share = 0;
+        for (let a = 0; a < SLOTS; a++) if ((v.mask & (1 << a)) !== 0) share = Math.max(share, this.share[a * SLOTS + s] as number);
+        k *= share;
       }
       if (k > 0) out.add(this.x[s] as number, this.y[s] as number, k);
     }
