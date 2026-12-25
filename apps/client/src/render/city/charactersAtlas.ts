@@ -954,7 +954,11 @@ export function needSheet(key: string): void {
   if (b && !b.sheets.has(key)) b.makeSheet?.(key);
 }
 
-/** Choice 27 B: a cropped picture shows as the whole square it was cut from: every view sizes, turns and centres it as before. */
+/**
+ * Choice 27 B: a cropped picture shows as the whole square it was cut from. `displayWidth`, `setDisplaySize`, the origin, the
+ * rotation and `setCrop` count in that square; so a view that needs its size in px reads `frame.realWidth`, never
+ * `frame.width` (the part in the sheet).
+ */
 export function trimFrames(t: Pick<Phaser.Textures.Texture, "get">, a: CharArt): void {
   const trim = (name: string, n: number, b: ArtBox): unknown => t.get(name).setTrim(n, n, b.x, b.y, b.w, b.h);
   const n = artSide(a);

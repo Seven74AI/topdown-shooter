@@ -1,4 +1,5 @@
 // Choice 24 B online: a real server, two phones; the wave ends as the Lineman dies: the machines wait their 2 s in the build phase, on both.
+// Run it alone: two pages and a server in one container. Under load a phone draws too few frames and the "2 s" lines can miss their 0.35 s.
 // node docs/art/epic-15-choices-2/game/check-power-online.mjs <outDir>
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

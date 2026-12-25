@@ -1,4 +1,4 @@
-# Epic 15, the designer's second page of choices (2026-12-25): stills 420 to 427
+# Epic 15, the designer's second page of choices (2026-12-25): stills 420 to 427 and 431
 
 In the game (choices 24 B and 27 B):
 
@@ -7,6 +7,7 @@ In the game (choices 24 B and 27 B):
 | 420 | 27 B: the Grabber's walk before (57 px/m) and after (97 px/m), both looks, 844 and 568 wide |
 | 424 | 24 B, solo: the last zombie was a Lineman; the build phase has started, three machines still off; then all back |
 | 425 | 24 B, online: the same on two phones |
+| 431 | 27 B, after its review: the Grabber's card and his silhouette behind a wall, before and after the fix |
 
 Proposals, NOT in the game until picked:
 
@@ -18,7 +19,7 @@ Proposals, NOT in the game until picked:
 | 426 | Whole screens with C |
 | 427 | Option: the same icon on floodlights too |
 
-Scripts (`game/`): `shoot-grabber.mjs` and `walk-sheet.py` (420), `stalker-strip.mjs` (421), `shoot-icons.mjs` and `icon-sheets.py` (422, 423, 426, 427), `check-power.mjs` (424), `check-power-online.mjs` (425). The proposals' drawings are in `src/`.
+Scripts (`game/`): `shoot-grabber.mjs` and `walk-sheet.py` (420), `stalker-strip.mjs` (421), `shoot-icons.mjs` and `icon-sheets.py` (422, 423, 426, 427), `check-power.mjs` (424), `check-power-online.mjs` (425), `shoot-card-wall.mjs` and `card-wall-sheet.py` (431). The proposals' drawings are in `src/`.
 
 ## 24 B, measured
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ZOMBIE_TYPES, type World } from "@topdown/shared";
 
 /** What the bake has ready, and how often the names are asked for. */
-const bake = vi.hoisted(() => ({ loop: true, acts: true, names: 0, sheet: false }));
+const bake = vi.hoisted(() => ({ loop: true, acts: true, names: 0, sheet: false, frame: { realWidth: 100 } as { realWidth: number } }));
 vi.mock("../render/city/charactersAtlas", () => ({
   needSheet: () => undefined,
   loopReady: () => bake.loop,
@@ -16,6 +16,7 @@ import { CARD_HOLD_MS, CARD_IN_MS, CardTouch, CastCue } from "./castCue";
 import { NewZombieCard } from "./NewZombieCard";
 import gameSrc from "./GameScene.ts?raw";
 import src from "./HudScene.ts?raw";
+import { phaserFrame } from "../render/city/phaserFrame.testkit";
 import { layoutHpBar, reportHpGearBelow, reportHpPlateWidth } from "./hudTopLayout";
 
 const textures = { exists: (k: string) => !k.startsWith("sheet_") || bake.sheet };
@@ -23,15 +24,17 @@ const textures = { exists: (k: string) => !k.startsWith("sheet_") || bake.sheet 
 interface Fake {
   visible: boolean;
   frameKey: string;
+  crops: number[][];
 }
 function fake(made: Fake[]): Fake {
-  const o = { visible: false, frameKey: "", width: 170, frame: { width: 100 }, scene: { textures }, getTextMetrics: () => ({ ascent: 10 }) } as unknown as Fake & Record<string, unknown>;
+  const o = { visible: false, frameKey: "", crops: [], width: 170, frame: bake.frame, scene: { textures }, getTextMetrics: () => ({ ascent: 10 }) } as unknown as Fake & Record<string, unknown>;
   const p: Fake = new Proxy(o, {
     get: (t, key: string) => {
       if (key in t) return t[key];
       return (...a: unknown[]) => {
         if (key === "setVisible") t.visible = a[0] as boolean;
         if (key === "setTexture") t.frameKey = a[1] as string;
+        if (key === "setCrop") t.crops.push(a as number[]);
         return p;
       };
     },
@@ -49,7 +52,7 @@ function newCard(): { card: NewZombieCard; made: Fake[]; zombie: () => string } 
 const none = { left: 0, top: 0, right: 0, bottom: 0 };
 const model = (cardAgeMs: number, cardType: "screamer" | "riot" | "" = "screamer") => ({ cardType, cardWave: 4, cardAgeMs, statusText: "" });
 
-beforeEach(() => Object.assign(bake, { loop: true, acts: true, names: 0, sheet: false }));
+beforeEach(() => Object.assign(bake, { loop: true, acts: true, names: 0, sheet: false, frame: { realWidth: 100 } }));
 afterEach(() => {
   reportHpGearBelow(false);
   reportHpPlateWidth(0);
@@ -113,6 +116,21 @@ describe("Story 15.1: the card on the HUD", () => {
     bake.loop = true;
     card.draw(model(3700), 1, 844, none);
     expect(zombie()).toMatch(/^screamer_walk/);
+  });
+});
+
+describe("review of choice 27 B, M1: a picture of which only a part lies in the sheet", () => {
+  it("is cut by the card's window like the whole square", () => {
+    const crops = (trim: boolean): number[][] => {
+      bake.frame = phaserFrame(238, trim ? [38, 64, 166, 110] : null);
+      const { card, made } = newCard();
+      for (let t = 0; t < 3000; t += 100) card.draw(model(t), 1, 844, none);
+      return made.flatMap((f) => f.crops);
+    };
+    const whole = crops(false);
+    expect(whole.length).toBeGreaterThan(20);
+    expect(whole.every((c) => c.every(Number.isFinite) && (c[2] as number) > 150)).toBe(true); // most of the 238 px show
+    expect(crops(true)).toEqual(whole);
   });
 });
 

@@ -339,13 +339,24 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
 
 ## Choice 27 B (designer 2026-12-25): all six hold pictures, a sharper walk
 
-- **The walk is as sharp as every other zombie's: 97 px/m (was 57).** He fills only a third of his square picture (long arms ahead, nothing behind). It is baked whole as before, and only that part goes into the sheet (`CharArt.crop`, `walkCrop`); the texture's frame is trimmed, so every view sizes, turns and centres it as before. No higher limit, no second sheet: his sheets fit the same 512 x 512 as everybody's.
+- **The walk is as sharp as every other zombie's: 97 px/m (was 57).** He fills only a third of his square picture (long arms ahead, nothing behind). It is baked whole as before, and only that part goes into the sheet (`CharArt.crop`, `walkCrop`); the texture's frame is trimmed, so sizes, turns, middles and crops still count in the whole square. The two views that read the frame's own px (the card, the silhouette behind a wall) did not: see the review below. No higher limit, no second sheet: his sheets fit the same 512 x 512 as everybody's.
 - **The hold already showed all six.** Four are stored because the page's six are four different ones: it squeezes and lets go through the same pictures (1 = 5 and 2 = 4, no pixel differs, both looks). A test now holds the game's six steps to the page's six. Real new in-between pictures would be new drawings: asked.
 - **Measured** (`docs/art/epic-15-choices-2/game/shoot-grabber.mjs`, a run with the Grabber, this container, one run each): sheets 38.94 MB before, 38.92 after; kept copies 18.59 and 18.47 MB; all pictures baked in 21.3 s and 22.1 s at 844 wide, 16.3 s and 16.6 s at 568 (in the background; two runs before gave 21.3 and 20.8, so the difference is about the noise). Longest step on the main thread 2.3 to 6 ms before, 3.3 to 3.9 after.
 - **Stills:** 420 (before and after, both looks, 844 and 568).
 - **Tests** (`grabberArt.raster.test.ts`, `charSheetSize.test.ts`): the cut takes only empty pixels, of the picture and of its light layers; as dense as the others in fewer pixels; every layer trimmed at its own place; no wider sheet. Three deliberate breaks each failed one.
 - **He stays in place** (`docs/art/epic-15-choices-2/game/check-trim.mjs`): the 20 cut pictures against the same pixels in their whole square, drawn by the game's renderer 240 times (up to 24 angles): the middle differs by at most 0.02 px, at most 1 pixel differs clearly. The warning, the snatch, the hold, the slip and the fall are not cut and did not change; the tests that nothing touches their edges still pass.
 - **Not checked:** a real phone (load time and look); `makeSheet` calling `trimFrames` has no test of its own, it was seen in the browser.
+
+### Review of choice 27 B (PR #97, 2026-12-25): two findings, fixed
+
+One cause: Phaser's `setTrim` makes `frame.width` / `height` the size of the cut part (166 x 110), while `realWidth` / `realHeight` stay the whole square (238), and `setCrop` counts in the whole square.
+
+- **M1:** the new-zombie card cut his hands and an arm off (`NewZombieCard.ts › cut`). It reads `realWidth` now.
+- **M2:** his red silhouette behind a wall was missing (`WallSilhouetteView.ts`). It reads `realWidth` / `realHeight` now.
+- **L1:** the claim that every view kept working was wrong; corrected here and in `charactersAtlas.ts` and `charactersFrames.ts`. **L2:** `check-power-online.mjs` says that it depends on load.
+- **Every other reader of a character frame, searched again:** blackout eyes, sick bodies, the Grabber's upper half, deaths and lying bodies size by `displayWidth` / `setDisplaySize`, which count in the whole square. The asset gallery shows the part that lies in the sheet. `frame.width` in `HudScene`, `shopItemArt`, `BuildingView`, `EventView` is of other atlases, never trimmed.
+- **Tests:** one per caller with Phaser's own `Frame`, whole and trimmed (`NewZombieCard.test.ts`, `WallSilhouetteView.test.ts`); the sheets a run really makes (`trimmedSheets.test.ts`: fails without the `trimFrames` call). Each fix taken back fails its test.
+- **Seen in the real game**, before and after, 844 and 568: still 431.
 
 ## Change Log
 
@@ -355,3 +366,4 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
 - 2026-12-25: addressed re-review 1 (R1 and the missing tests; R2 and R3 accepted).
 - 2026-12-25: re-review 2 clean; its missing test added; master (PR #94) merged. Done.
 - 2026-12-25: choice 27 B built (the walk; the hold pinned).
+- 2026-12-25: review of choice 27 B fixed (the card, the silhouette).
