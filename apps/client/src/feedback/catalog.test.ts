@@ -84,7 +84,7 @@ describe("Story 10.13: the feedback catalog", () => {
   });
 
   it("Story 15.4: the Stalker's pictures are one item with its name, and its feet are in the list of sounds", async () => {
-    const items = buildArtCatalog([f("chars_stalker_a", "zombie_stalker_a_w0"), f("chars_stalker_a_x", "zx_stalker_a_still")]);
+    const items = buildArtCatalog([f("chars_stalker_a", "zombie_stalker_a_w0"), f("chars_stalker_a_x", "zx_stalker_a_still"), f("chars_stalker_a_xblow", "zx_stalker_a_blow1")]);
     expect(items.map((i) => [i.section, i.title])).toEqual([["zombies", "Stalker A"], ["zombies", "Stalker A: deaths and gore"]]);
     const { soundItems } = await import("./sounds");
     expect(soundItems().map((i) => i.id).join()).toContain("loop_stalker_run");
