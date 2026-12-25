@@ -135,5 +135,6 @@ export function animSheetFor(type: ZombieTypeId, v: number, key: string): string
   // Story 15.2: the still bodies' pictures are in every run; the Sleeper's big lying and rising ones fill a sheet each
   if (type === "sleeper") return key === "body" ? BODY_SHEET : `${animSheetOf(type, v)}${/^(lie|rise(?=[1-4]))/.exec(key)?.[1] ?? ""}`;
   if (type === "looter" && key.startsWith("flee")) return `${animSheetOf(type, v)}${Number(key.slice(4)) < 5 ? "flee" : "run"}`; // Story 15.3: a second loop, on two sheets
+  if (type === "looter" && key.startsWith("drop")) return `${animSheetOf(type, v)}drop`;
   return isGoreKey(key) ? goreSheetOf(type, v) : animSheetOf(type, v);
 }

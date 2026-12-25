@@ -71,7 +71,7 @@ export const SLEEPER_PICS: readonly SleeperPic[] = [
 export const BODY_SHEET = "chars_bodies";
 
 /** A Looter picture: the pose and its number in it. Its walk is the page's `sneak`. */
-export type LooterKey = `${"steal" | "flee" | "death"}${number}`;
+export type LooterKey = `${"steal" | "flee" | "death" | "drop"}${number}`;
 export interface LooterPic extends NewZombiePic<LooterKey> {
   readonly pose: LooterPose;
   /** How far into the pose (0 to 1). */
@@ -83,4 +83,5 @@ export const LOOTER_PICS: readonly LooterPic[] = [
   ...[2.65, 2.7, 2.25, 2.2, 2.3].map((ext, i) => lo(`steal${i + 1}`, "steal", (i + 1) / 5, ext)),
   ...Array.from({ length: 10 }, (_, i) => lo(`flee${i}`, "flee", i / 10, 2.35)),
   ...[2.3, 2.5, 2.6, 2.6].map((ext, i) => lo(`death${i + 1}`, "death", (i + 1) / 4, ext, DEAD)),
+  ...[2.0, 2.2, 2.5, 2.5].map((ext, i) => lo(`drop${i + 1}`, "drop", (i + 1) / 4, ext, DEAD)), // the same fall with an empty bag
 ];

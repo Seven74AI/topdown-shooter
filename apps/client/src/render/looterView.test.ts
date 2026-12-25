@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DOWNTOWN_MAP, ZOMBIE_STATE, addPlayer, createWorld, killZombie, loadBalance, spawnZombie, type SimEvent, type World } from "@topdown/shared";
+import { DOWNTOWN_MAP, ZOMBIE_STATE, addPlayer, applyZombieDamage, createWorld, killZombie, loadBalance, spawnZombie, step, type SimEvent, type World } from "@topdown/shared";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
@@ -362,6 +362,88 @@ describe("Story 15.3: killed with money", () => {
       const mean = n.reduce((a, i) => a + i.x, 0) / n.length;
       expect(Math.sign(mean - 20)).toBe(way);
       expect(Math.abs(mean - 20)).toBeCloseTo(LOOT.back.bagM, 0);
+    }
+  });
+  /** Real kills in a real World (p0 and p1): what the events of the Looter's death are, and what each wallet got by it. */
+  const death = (stolen: readonly [killer: string, type: "walker" | "brute"][], killer: string, helper: string | null) => {
+    const w = createWorld({ balance, seed: 1, map: DOWNTOWN_MAP, systems: { waves: () => {}, zombies: () => {} } });
+    for (const id of ["p0", "p1"]) addPlayer(w, id, 25, 20);
+    w.run.phase = "wave";
+    const thief = spawnZombie(w, "looter", 20, 20, true);
+    for (const [by, type] of stolen) applyZombieDamage(w, spawnZombie(w, type, 21, 20, true), 1e6, 1, 0, 0, by, "pistol");
+    step(w, 0.05);
+    const wallets = () => ["p0", "p1"].map((id) => w.players.get(id)!.wallet);
+    const before = wallets();
+    const ev: SimEvent[] = [];
+    w.events.subscribe((e) => void ev.push({ ...e }));
+    if (helper) applyZombieDamage(w, thief, 1, 0, 0, 0, helper, "pistol");
+    applyZombieDamage(w, thief, 1e6, 1, 0, 0, killer, "pistol");
+    step(w, 0.05);
+    return { ev, thief, got: wallets().map((v, i) => v - (before[i] as number)) as [number, number] };
+  };
+  /** What `me` is told over the bag and what is left for the HUD. */
+  const told = (ev: readonly SimEvent[], thief: number, me: string, seen = true) => {
+    const s = stage();
+    expect(s.id).toBe(thief);
+    s.frame();
+    let hud = 0;
+    for (const e of ev) {
+      if (!seen && e.type.startsWith("looter.")) continue; // out of my stream: only the money reaches me
+      const over = s.lv.handle(e, me, s.zv);
+      if (e.type === "money.earned" && e.playerId === me && !over) hud += e.amount;
+    }
+    for (let i = 0; i < 7; i++) s.frame(100);
+    return { says: s.says(), hud, notes: s.notesAt(AIR).length };
+  };
+
+  it("two who lost different amounts, one of them kills it, with and without the other's help: each is told exactly what their wallet got", () => {
+    const d = death([["p0", "brute"], ["p1", "walker"], ["p1", "walker"]], "p1", null);
+    expect(d.got).toEqual([25, 4 + 30]);
+    expect(told(d.ev, d.thief, "p0")).toMatchObject({ says: ["+$25"], hud: 0 });
+    expect(told(d.ev, d.thief, "p1")).toMatchObject({ says: ["+$34"], hud: 0 });
+    const h = death([["p0", "brute"], ["p1", "walker"], ["p1", "walker"]], "p1", "p0");
+    expect(h.got).toEqual([25 + 15, 4 + 30]);
+    expect(told(h.ev, h.thief, "p0")).toMatchObject({ says: ["+$40"], hud: 0 });
+    expect(told(h.ev, h.thief, "p1")).toMatchObject({ says: ["+$34"], hud: 0 });
+  });
+  it("a teammate's kill outside my stream: the HUD tells all of it, nothing over a bag I don't see", () => {
+    const d = death([["p0", "brute"], ["p1", "walker"]], "p1", "p0");
+    expect(d.got).toEqual([25 + 15, 2 + 30]);
+    expect(told(d.ev, d.thief, "p0", false)).toEqual({ says: [], hud: 40, notes: 0 });
+  });
+  it("killed with an empty bag: no notes, no till, no amount over it; its $30 are the HUD's", () => {
+    const d = death([], "p0", null);
+    expect(d.got).toEqual([30, 0]);
+    expect(told(d.ev, d.thief, "p0")).toEqual({ says: [], hud: 30, notes: 0 });
+    expect(sounds.filter((a) => a[0] === "zombie_looter_paid")).toEqual([]);
+    const full = death([["p0", "walker"]], "p0", null); // the control: one dollar bag, the same way
+    expect(told(full.ev, full.thief, "p0")).toEqual({ says: ["+$32"], hud: 0, notes: LOOT.back.notes });
+    expect(sounds.filter((a) => a[0] === "zombie_looter_paid").length).toBe(1);
+  });
+  it("its body knows whether it carried anything, though the server's bag is empty by the time it is told", () => {
+    for (const bag of [0, 25]) {
+      const s = stage();
+      s.w.looter.bag = bag;
+      s.frame();
+      s.frame();
+      killZombie(s.w, s.id, null, "pistol");
+      s.w.looter.bag = 0;
+      s.zv.killed(s.id, "pistol");
+      expect((s.zv as unknown as { death: { emptyBag: boolean } }).death.emptyBag).toBe(bag === 0);
+    }
+  });
+  it("killed while −$N is up: +$N takes its place; a teammate's money leaves it", () => {
+    for (const [owner, says] of [["p0", ["+$25"]], ["p1", ["−$25"]]] as const) {
+      const s = stage();
+      s.frame();
+      s.frame(50, [stole(25)]);
+      for (let i = 0; i < 11; i++) s.frame(100);
+      expect(s.says()).toEqual(["−$25"]);
+      s.frame(50, [returned(s.id, 25), paid(25, "returned", owner)]);
+      s.frame(16);
+      expect(s.says().filter((t) => t.startsWith("−"))).toEqual(says.filter((t) => t.startsWith("−")));
+      for (let i = 0; i < 6; i++) s.frame(100);
+      if (owner === "p0") expect(s.says()).toEqual(says);
     }
   });
   it("adds only what this kill can pay, once", () => {

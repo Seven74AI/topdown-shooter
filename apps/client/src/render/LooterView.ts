@@ -161,6 +161,7 @@ export class LooterView {
     if (e.type === "money.earned") {
       if (e.playerId !== localId || this.payback.mine(e.reason, e.amount) < 0) return false;
       this.mine = true;
+      for (const a of this.taken) a.t = OFF; // "+$N" takes the place of a "−$N" still up there
       this.back.sum += e.amount;
       return true;
     }

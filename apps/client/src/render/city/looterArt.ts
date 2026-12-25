@@ -13,7 +13,8 @@ import { TAU, el, frame, tone, type G, type Pt } from "./newZombieKit";
 const { mulberry, R, E, blobPath, fillP, strokeP, part, polyTex, skinTex, clothTex, drawLimb, rivet, wound } = artKit;
 const clamp01 = (t: number): number => Math.min(1, Math.max(0, t));
 
-export type LooterPose = "sneak" | "steal" | "flee" | "death";
+/** `drop`: not the page's: its fall with the slack bag it sneaked with and no notes on the ground (killed with an empty bag). */
+export type LooterPose = "sneak" | "steal" | "flee" | "death" | "drop";
 
 interface Look { skin: string; cloth: string; stain: string; pants: string; shoe: string; cuff: number; seed: number; w: number; wb: number }
 const L: readonly Look[] = [
@@ -36,18 +37,19 @@ interface Pose {
   open: number; // how wide the mouth of the bag gapes
   fly: (c: G) => void; // loose notes over everything
   burst: number; // death: 0–1
+  spill: boolean; // notes thrown out from under it
   tail: number; // B's ponytail swing
 }
 function poseOf(pose: string, k: number, look: number): Pose {
   const s = wob(k);
-  if (pose === "sneak") return { fill: 0.25, legs: { ph: k, stride: 0.15 }, dy: 0, lean: s * 0.05, by: 0.23, sway: s * 0.05, headTilt: wob(k, 0.12) * 0.32, headY: 0.045, open: 0.35, burst: 0, tail: wob(k, -0.12), fly: (c) => trail(c, k, 1) };
+  if (pose === "sneak") return { fill: 0.25, legs: { ph: k, stride: 0.15 }, dy: 0, lean: s * 0.05, by: 0.23, sway: s * 0.05, headTilt: wob(k, 0.12) * 0.32, headY: 0.045, open: 0.35, burst: 0, spill: false, tail: wob(k, -0.12), fly: (c) => trail(c, k, 1) };
   if (pose === "steal") {
     const l = Math.sin(clamp01(k / 0.75) * Math.PI);
-    return { fill: mix(0.25, 1, span(k, 0.3, 1)), legs: { ph: 0.05, stride: 0.13 + l * 0.06 }, dy: l * 0.05, lean: 0, by: mix(0.23, 0.24, k) + l * 0.07, sway: Math.sin(k * 9) * 0.04 * (1 - k), headTilt: 0, headY: 0.05 + l * 0.035, open: 0.35 + l * 0.75, burst: 0, tail: l * 0.5, fly: (c) => suck(c, k, look) };
+    return { fill: mix(0.25, 1, span(k, 0.3, 1)), legs: { ph: 0.05, stride: 0.13 + l * 0.06 }, dy: l * 0.05, lean: 0, by: mix(0.23, 0.24, k) + l * 0.07, sway: Math.sin(k * 9) * 0.04 * (1 - k), headTilt: 0, headY: 0.05 + l * 0.035, open: 0.35 + l * 0.75, burst: 0, spill: false, tail: l * 0.5, fly: (c) => suck(c, k, look) };
   }
-  if (pose === "flee") return { fill: 1, legs: { ph: k, stride: 0.27 }, dy: -0.01 + 0.012 * wob(2 * k), lean: s * 0.09, by: 0.24, sway: -s * 0.085, headTilt: 0.22 * wob(k, 0.25), headY: 0.035, open: 0.6 + 0.12 * wob(2 * k), burst: 0, tail: wob(k, -0.15) * 1.5, fly: (c) => trail(c, k, 3) };
-  const e = ease(k);
-  return { fill: 1, legs: null, dy: -0.09 + e * 0.07, lean: Math.sin(clamp01(k * 1.4) * Math.PI) * 0.12 + e * 0.06, by: 0.24, sway: e * -0.12, headTilt: e * 0.75, headY: mix(0.035, 0.085, e), open: 0.6 + e * 0.6, burst: e, tail: 0.6 + e * 0.8, fly: () => {} };
+  if (pose === "flee") return { fill: 1, legs: { ph: k, stride: 0.27 }, dy: -0.01 + 0.012 * wob(2 * k), lean: s * 0.09, by: 0.24, sway: -s * 0.085, headTilt: 0.22 * wob(k, 0.25), headY: 0.035, open: 0.6 + 0.12 * wob(2 * k), burst: 0, spill: false, tail: wob(k, -0.15) * 1.5, fly: (c) => trail(c, k, 3) };
+  const e = ease(k), full = pose !== "drop";
+  return { fill: full ? 1 : 0.25, legs: null, dy: -0.09 + e * 0.07, lean: Math.sin(clamp01(k * 1.4) * Math.PI) * 0.12 + e * 0.06, by: 0.24, sway: e * -0.12, headTilt: e * 0.75, headY: mix(0.035, 0.085, e), open: full ? 0.6 + e * 0.6 : 0.35, burst: e, spill: full, tail: 0.6 + e * 0.8, fly: () => {} };
 }
 /** Notes slipping out over the sides, left behind: they shrink as they fall and are gone before the loop repeats. */
 function trail(c: G, k: number, n: number): void {
@@ -299,13 +301,13 @@ function body(c: G, look: number, pose: LooterPose, k: number): void {
     leg(c, [0.09, -0.25], [mix(0.12, 0.26, e), mix(-0.12, -0.37, e)], [mix(0.1, 0.17, e), mix(-0.15, -0.6, e)], mix(Math.PI / 2, Math.PI * 1.62, e), { ...legCol, seed: S + 47 }, 1);
   });
   el(c, "bag", (c) => {
-    if (P.burst > 0) { // notes thrown out from under it, flat on the ground
+    if (P.spill) { // notes thrown out from under it, flat on the ground
       const r = mulberry(S + 5);
       for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU + r() * 0.3; const e = ease(clamp01((P.burst - 0.25) / 0.6)); const d = mix(0.5, 0.8 + r() * 0.5, e); const x = Math.cos(a) * bw * d * 1.1, y = by + Math.sin(a) * bd * d * 1.35; if (e > 0 && y < 0.79) note(c, x, y, r() * 6, r() - 0.5); }
     }
     c.save();
     c.translate(0, by); c.rotate(P.sway); c.scale(1 + P.burst * 0.06, 1 - P.burst * 0.08);
-    [sportsBag, binBag, suitcase][look]!(c, P.fill, P.open, P.burst);
+    [sportsBag, binBag, suitcase][look]!(c, P.fill, P.open, P.spill ? P.burst : 0);
     soft(c, 0, -bd - 0.02, 0.24, 0.13, "0,0,0", 0.5); // the body's shade on it
     c.restore();
   });

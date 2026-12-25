@@ -38,6 +38,12 @@ const LO = {
   flee: Array.from({ length: 10 }, (_, i) => lo(`flee${i}`)),
   death: (["death1", "death2", "death3", "death4"] as const).map(lo),
 } as const;
+/** Story 15.3: a Looter's fall with nothing in its bag: the same pictures without the money. */
+const DROP = lo("drop1") - lo("death1");
+export function emptyBag(s: AnimSample): void {
+  if (s.a >= (LO.death[0] as number)) s.a += DROP;
+  if (s.b >= (LO.death[0] as number)) s.b += DROP;
+}
 /** The walk picture showing now. */
 const WALK = -1;
 

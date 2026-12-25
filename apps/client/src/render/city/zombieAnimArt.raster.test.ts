@@ -62,7 +62,7 @@ describe("Story 9.4: the attack and death pictures", () => {
         }
       }
     }
-    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(286); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19
+    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(298); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19
   });
 
   it("each picture of every look bakes to a real picture inside its frame (edges clear)", () => {

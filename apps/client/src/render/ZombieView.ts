@@ -271,7 +271,9 @@ export class ZombieView {
   private lastNow = 0;
   /** The death animations (DE-*, ZC-A, CAP-A). */
   readonly deaths: ZombieDeathView;
-  private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null, weapon: "", burning: false, inFire: false, gore: true };
+  private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null, weapon: "", burning: false, inFire: false, gore: true, emptyBag: false };
+  /** Story 15.3: what the Looter carried when it was last drawn (dollars). */
+  private looterBag = 0;
   /** Story 9.5: per slot, the zombie was burning the last frame it was drawn (FD-A for a nameless kill). */
   private readonly burning: Uint8Array;
   /** Story 9.5 re-review RR1-L1: per slot, its nameless kill was inside a live fire (`fireKill`): burnt unless a blast wins. */
@@ -738,6 +740,7 @@ export class ZombieView {
     const v = this.variant[id] as number;
     const ti = this.typeIx[id] as number;
     // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump)
+    if (type === "looter") this.looterBag = world.looter.bag;
     const m = type === "looter" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
     const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
@@ -1242,6 +1245,7 @@ export class ZombieView {
       d.standFrame = this.shownPicture(id, type);
     }
     d.glowFrame = type === "spitter" && charFx(d.standFrame)?.glow ? layerNames(d.standFrame).glow : null;
+    d.emptyBag = type === "looter" && this.looterBag === 0;
     d.weapon = weapon;
     d.burning = this.burning[id] === 1;
     d.inFire = this.inFire[id] === 1;

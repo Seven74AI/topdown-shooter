@@ -123,7 +123,7 @@ function scene() {
   sc.cameras = { main: { worldView: { x: 0, y: 0, width: 48, height: 32, right: 48, bottom: 32 } } };
   return fs;
 }
-const kill = (type: ZombieTypeId, weapon: string, opts: Partial<DeathStart> = {}): DeathStart => ({ type, variant: 0, x: 20, y: 16, rot: Math.PI, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: null, weapon, burning: false, inFire: false, gore: true, ...opts });
+const kill = (type: ZombieTypeId, weapon: string, opts: Partial<DeathStart> = {}): DeathStart => ({ type, variant: 0, x: 20, y: 16, rot: Math.PI, radiusM: type === "brute" ? 0.6 : type === "bloater" ? 0.5 : 0.35, standSheet: `chars_${type}_a`, standFrame: "stand", standSide: 1, glowFrame: null, weapon, burning: false, inFire: false, gore: true, emptyBag: false, ...opts });
 const piecesAt = (fs: ReturnType<typeof fakeScene>, depth: number): FakeObject[] => fs.objects.filter((o) => o.visible && !o.destroyed && o.depth === depth && o.frame.includes("_p"));
 
 describe("Story 9.5: the gore in the death view", () => {

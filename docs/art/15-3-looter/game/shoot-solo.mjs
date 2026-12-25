@@ -1,7 +1,7 @@
-// Story 15.3: the Looter in the real game, solo, two sizes.   node docs/art/15-3-looter/game/shoot-solo.mjs <outDir> [844|568]
+// Story 15.3: the Looter in the real game, solo, two sizes.   node docs/art/15-3-looter/game/shoot-solo.mjs <outDir> [844|568] [scene, e.g. empty]
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-const ROOT = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, ""), OUT = process.argv[2], ONLY = Number(process.argv[3] ?? 0);
+const ROOT = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, ""), OUT = process.argv[2], ONLY = Number(process.argv[3] ?? 0), SCENE = process.argv[4] ?? "";
 const req = createRequire(ROOT + "/package.json");
 const { createServer } = await import(req.resolve("vite").replace(/index\.cjs$/, "dist/node/index.js"));
 const s = await createServer({ root: ROOT + "/apps/client", configFile: ROOT + "/apps/client/vite.config.ts", logLevel: "silent", cacheDir: OUT + "/.vite" + ONLY, server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, fs: { strict: false } } });
@@ -39,7 +39,7 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   const kill = (dx, dy, type = "walker") => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,m=window.__me,k=S.spawnZombie(w,"${type}",m.x+${dx},m.y+${dy});S.applyZombieDamage(w,k,1e6,1,0,0,m.id,"pistol")})()`);
   const start = () => p.evaluate(`window.__s.startRun(${G}.host.world,window.__id)`);
   const near = `Math.hypot(z.x[id]-window.__me.x,z.y[id]-window.__me.y)`;
-  const only = async (name, f) => { try { await f(); } catch (e) { console.log(name, w, "FAILED", e.message.slice(0, 200)); } };
+  const only = async (name, f) => { if (SCENE && name !== SCENE) return; try { await f(); } catch (e) { console.log(name, w, "FAILED", e.message.slice(0, 200)); } };
   await p.waitForTimeout(1500);
   await only("sneak", async () => { await set(0, 6.5, 1.2, 3); await still("361-sneaks", `id>=0&&z.state[id]===1&&${near}<5`); });
   await only("theft", async () => {
@@ -71,6 +71,19 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
     await p.evaluate(`window.__k=1`);
     await set(2, 3.4, 0.4); await kill(2.5, -0.4, "brute"); await p.waitForTimeout(900); await start();
     await still("366-look-c", `z.state[id]===10&&v.leftS<11.2`);
+  });
+  await only("empty", async () => {
+    await p.evaluate(`window.__k=1`);
+    await set(0, 3.4, 0.4); await start();
+    await still("363-empty-bag-runs", `z.state[id]===10&&v.leftS<10.6`);
+    await p.evaluate(`window.__k=.3`);
+    for (const [name, look, paid] of [["365-dies-empty", 0, false], ["365-dies-full", 0, true], ["365-dies-empty-c", 2, false], ["365-dies-full-c", 2, true]]) {
+      await p.evaluate(`window.__k=1`);
+      await set(look, 2.6, 1.6); if (paid) { await kill(-3, 1.2, "brute"); await kill(1.5, 3.4, "brute"); } await p.waitForTimeout(1100);
+      await p.evaluate(`window.__k=.3;window.__s.applyZombieDamage(${G}.host.world,window.__id,1e6,1,0,0,window.__me.id,"pistol");window.__t0=${G}.time.now`);
+      await still(name, `${G}.time.now-window.__t0>620&&${G}.time.now-window.__t0<800`);
+      await p.evaluate(`window.__k=1`); await p.waitForTimeout(900);
+    }
   });
   for (const [name, stage] of [["367-stage-5", 5], ["368-blackout", 5]]) await only(name, async () => {
     await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=${stage};${name.includes("blackout") ? "w.debug.blackoutPct=20;window.__bl=setInterval(()=>{w.lights.blackoutPct=20},8);" : ""}})()`);

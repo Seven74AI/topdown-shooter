@@ -75,10 +75,10 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 ### Changed against the plan
 
-- **Way out:** when it gets there early it picks another at least 8 m away, otherwise it would stand still at the first.
-- **One fall for every death** (the full bag's); the notes burst out only when there was money in it.
+- **Way out:** when it gets there early it picks another at least 8 m of walking away, otherwise it would stand still at the first. Only places it can walk to count. No random numbers and no retries: one pass over the spawn points, the farthest from the players wins; with none left it goes to the farthest corner.
+- **An empty bag has its own fall,** not on the page: the same fall with the slack bag and no notes. The page's fall has notes lying round the bag, which promised money. No notes fly, no till sound, no amount (stills `365-dies-empty`, `365-dies-full`).
 - **Fewer pictures:** a run with an empty bag uses the sneak pictures, faster. A theft that doesn't fill the bag shows the first three steal pictures; the bag swells as it starts to run.
-- **"+$N" over the bag** = my own money back plus my own pay for the kill, and is then left out of the HUD's "+N". When the place is off screen or I never saw it, the HUD shows it as usual.
+- **"+$N" over the bag** = my own money back plus my own pay for the kill, and is then left out of the HUD's "+N". It takes the place of a "−$N" still showing. When the place is off screen or I never saw it, the HUD shows it as usual.
 - **Sheets:** its bag makes the pictures wide. The walk lies on one long sheet (936 x 268, less than a full 512 x 512), the run on two.
 - A kill by a weapon and the Looter's own death by fire on one tick count as stolen, then returned; the wallets are exact.
 
@@ -87,6 +87,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 ### Found in the browser, not by a unit test
 
 - **A sheet over the size limit** stopped the game on the first picture bake of a run with a Looter. Fixed; `charSheetSize.test.ts` now packs every character sheet.
+- **A killed banker (LO-C) vanished without a fall:** the death view gave every newer zombie two looks. Fixed; a test now starts the fall of every look of every type.
 - **The bag burst on the wrong side** when it ran left: its picture is hidden before the event comes. Fixed (`shownRecently`), with a test that fails without it.
 
 ### Tests changed, and why
@@ -97,16 +98,16 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 - `downtown.fuzz`: 3.6 m as above. One Looter (seed 4122) starts in an alley shut by a barricade; the test lets off a Looter only when no open ground leads to a player, and pins that to this one case.
 - `waveDirector`, `slow`, `migrations`, `balance`, `cast` and the look lists: one more type. `cast.test.ts`: `looter` is now built, so the "not built" case uses `tank`.
 - `fiveWaveSim`, `tenWaveSim`: their sum of the reasons money is earned for now includes `returned`; without it they were short by just that amount.
-- `zombieAnimArt.raster`: 229 → 286 pictures.
+- `zombieAnimArt.raster`: 229 → 298 pictures.
 
 ### Measured
 
 | | Before (`354d947`) | After |
 | --- | --- | --- |
 | Characters, cast Screamer, Riot, Sleeper: textures / kept copies | 41.6 / 20.2 MB | 41.6 / 20.2 MB |
-| Cast Looter, Riot, Sleeper | | 48.3 / 25.5 MB |
+| Cast Looter, Riot, Sleeper | | 48.6 / 25.8 MB |
 
-A run with the Looter costs 6.7 MB more textures and 5.3 MB more kept copies than the largest run before: three looks and a second loop.
+A run with the Looter costs 7.0 MB more textures and 5.6 MB more kept copies than the largest run before: three looks, a second loop, a second fall.
 
 Bots, seeds 1 to 8, not retuned (8 runs a size is a small sample; the Looter changes the cast a seed draws, so these are not the same runs):
 
@@ -143,6 +144,7 @@ Team money in a cleared wave (runs that cleared it):
 
 - `_bmad-output/implementation-artifacts/15-3-looter.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `apps/client/src/audio/animationSoundHooks.test.ts`
 - `apps/client/src/audio/animationSoundHooks.ts`
 - `apps/client/src/audio/busRouting.test.ts`
@@ -159,6 +161,7 @@ Team money in a cleared wave (runs that cleared it):
 - `apps/client/src/net/fakeRoom.ts`
 - `apps/client/src/net/mirrorEvent.ts`
 - `apps/client/src/render/LooterView.ts` (new)
+- `apps/client/src/render/ZombieDeathView.ts`
 - `apps/client/src/render/ZombieView.ts`
 - `apps/client/src/render/charAnim.ts`
 - `apps/client/src/render/city/charSheetSize.test.ts` (new)
@@ -254,8 +257,9 @@ Team money in a cleared wave (runs that cleared it):
 - `tools/audio/clips.py`
 - `tools/checks/epic14SoundWiring.test.ts`
 - `tools/sims/balancePass.ts`
-- `docs/art/15-3-looter/readability/` (22 stills, new)
+- `docs/art/15-3-looter/readability/` (27 stills, new)
 
 ### Change Log
 
 - 2026-12-24: built (rules, money, wire, look, sounds, tests, stills). Status: review.
+- 2026-12-25: an empty bag has its own fall; every look has its fall; "+$N" takes the place of "−$N"; the whole-run sim asserts a theft, an escape and a death with money.

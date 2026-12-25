@@ -24,6 +24,7 @@ describe("Story 15.3: whole runs with Looters", () => {
     const before = { ...looterStats };
     const waves = new Set<number>();
     const seen = { earned: 0, bag: 0, stole: 0, back: 0, lost: 0, earnedBack: 0, ran: 0, ticks: 0, last: 0 };
+    const withMoney = { away: 0, dead: 0 };
     const log = runHeadless({
       balance,
       seed,
@@ -40,9 +41,11 @@ describe("Story 15.3: whole runs with Looters", () => {
           } else if (e.type === "looter.returned") {
             seen.bag -= e.amount;
             seen.back += e.amount;
+            withMoney.dead++;
           } else if (e.type === "looter.escaped") {
             seen.bag -= e.amount;
             seen.lost += e.amount;
+            if (e.amount > 0) withMoney.away++;
           }
         });
       },
@@ -69,6 +72,8 @@ describe("Story 15.3: whole runs with Looters", () => {
     expect([...waves].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     // Bots shoot it (20 HP) before it runs; `tough` ones live through two waves of three, so that some do run and get away.
     if (tough) expect([seen.ran > 100, seen.lost > 50, log.looters.escaped >= 4]).toEqual([true, true, true]);
+    // In that one run a Looter steals, gets away with money, and dies with money.
+    if (tough) expect([log.looters.stolen, withMoney.away, withMoney.dead].map((n) => n > 0), JSON.stringify(withMoney)).toEqual([true, true, true]);
     expect(seen.back).toBeGreaterThan(20);
     expect(seen.stole).toBeGreaterThan(50);
     expect(seen.stole).toBe(seen.back + seen.lost);
