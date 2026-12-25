@@ -343,6 +343,14 @@ describe("Story 15.3: it runs", () => {
     s.lv.destroy();
     expect(loop.stops).toBe(2);
   });
+  it("the scene ends while it cackles: the sound stops", () => {
+    const s = stage();
+    s.run();
+    s.frame();
+    expect([loop.starts, loop.stops]).toEqual([1, 0]);
+    s.lv.destroy();
+    expect(loop.stops).toBe(1);
+  });
   it("gone with money: $N LOST at its place; with none: nothing", () => {
     const s = stage();
     s.frame();
