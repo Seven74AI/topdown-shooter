@@ -69,7 +69,7 @@ Shop and building (16.7), the TV's display (16.6), the split (16.4).
 - **D5** Results come at once, without the dawn: the dawn plays over the map, which is on the TV.
 - **D6** During the vote only the vote panel and ☰ show, as in the phone game. The sticks and buttons are hidden while I am down, out or flying out.
 - **D7** Shop and Build (16.7) have the top row of the middle column between waves (`layout.later`); it is empty now. Nothing in the column moves when a wave starts or ends: Swap and the consumable share the third row, Ready has the fourth to itself, empty in a wave (review M1).
-- **D8** L8 is fixed on the server: while the room is frozen it sets `heldUntilTick` again from the real clock whenever it is a second off. Every phone and the TV are right without a client change or a protocol bump.
+- **D8** L8 is fixed on the server: while the room is frozen it sets `heldUntilTick` again from the real clock whenever it is a second off. Every phone and the TV are right without a client change or a protocol bump. A phone that drops in a wave just before or during the wait shows its clock after 3 s, as in a moving wave, **except** where taking its body out would decide the fight: it is downed, a Grabber holds it, or no other connected player stands (the last one standing, or all the standing ones dropped). Those bodies stay as they are, show no clock during the wait, and show it once the rest of their 3 s has passed after the resume.
 - **D9** "Reconnecting" chips take two lines on the controller, left of the middle column.
 
 ### Completion notes
@@ -130,3 +130,12 @@ Shop and building (16.7), the TV's display (16.6), the split (16.4).
 After the fixes CI failed once: its system font is wider, so with the L4 column a "reconnecting" chip took a third line and touched the move pad at 568 × 320. Reproduced here with DejaVu Sans; the chips on a controller now use the game's own font (03baaf18).
 
 The tests of M1, L1, L2, L3, L5 and L7 were run without their fix, and failed there.
+
+### Re-review, round 1 (2026-12-25)
+
+M1, L2 to L7 and T1 to T4 approved. Two findings, both right:
+
+| Finding | What was done | Commit |
+| --- | --- | --- |
+| **RR1-M1** (medium) The L1 fix took a body out of a World that stands still: a downed player who came back was out, and the run could be over on the first tick after the resume | Fixed in `RunController.endDrop`: only someone who stands free, beside another connected player who stands, leaves early. Added to the suggestion: not while a Grabber holds them, because leaving frees them. Which cases show no clock: D8. Four tests on a real server and one on the controller; all five fail without the condition | dd33f5bd |
+| **RR1-L1** (test only) The reverse M1 test passes with the item in Ready's place | Its title says it is a smoke test; the layout test keeps the places apart | dd33f5bd |
