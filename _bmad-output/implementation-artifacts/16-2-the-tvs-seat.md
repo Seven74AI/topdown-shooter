@@ -4,7 +4,7 @@ baseline_commit: ebf33d55
 
 # Story 16.2: The TV's seat
 
-Status: review
+Status: done
 
 Read first: `epics.md` › Epic 16, `sprint-change-proposal-2026-12-25-tv-mode.md`, `docs/art/tv-mode/spike/report.md`, ADR-08. The designer tests only at the end (16.9): never leave a step waiting for them.
 
@@ -206,3 +206,9 @@ Changed:
 
 - 2026-12-25: built; ready for review.
 - 2026-12-25: review findings addressed (12 fixed, L1 no defect, L8 deferred); ready for the re-review.
+
+## Main session close-out (2026-12-25)
+
+- Narrow re-review round 1 on 8a24a427: APPROVE, one new low (N1, looks only → 16.6, `deferred-work.md`). M3, M5, M1, M2 and L4 probed with real clients, M1, M4 and L6 in Chromium. L1 withdrawn by the reviewer: not a defect.
+- Merged as 8ba4c7f (PR #103). For 16.4: inputs sent during a freeze are forwarded but never applied.
+- Not verified: a real TV or phone (16.9), the full 2-minute wait.
