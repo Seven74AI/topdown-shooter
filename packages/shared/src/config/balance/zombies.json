@@ -224,6 +224,7 @@
         "hurtEveryS": 0.2,
         "aimCos": 0.5,
         "lateS": 1.5,
+        "viewLateS": 1,
         "viewSlackS": 0.15,
         "viewDrift": 0.25
       }

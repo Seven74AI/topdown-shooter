@@ -604,8 +604,8 @@ describe("Story 15.7: when a hold begins and ends, by what the player has seen",
     offerGrab(s.p, 5, 19, 16, 1, 0, 100, end);
     return s;
   }
-  it("the server takes a view of the present at most, and waits `lateS` at most", () => {
-    const LATE = ticksFor(g.lateS);
+  it("the server takes a view of the present at most, one `viewLateS` old at least, and waits `lateS` for a silent phone", () => {
+    const LATE = ticksFor(g.viewLateS);
     const ahead = offered(99);
     stepGrab(ahead.w, ahead.p, seen(900), true, true);
     expect(ahead.p.grabPhase).toBe(GRAB.OFFERED);
@@ -616,6 +616,12 @@ describe("Story 15.7: when a hold begins and ends, by what the player has seen",
     stepGrab(waits.w, waits.p, seen(50), true, true);
     expect(waits.p.grabPhase).toBe(GRAB.CAUGHT);
     // a tick without a new input: only time runs, whatever the last one had seen
+    const silent = offered(100 + ticksFor(g.lateS) - 1);
+    stepGrab(silent.w, silent.p, undefined, true, false);
+    expect(silent.p.grabPhase).toBe(GRAB.OFFERED);
+    silent.w.tick++;
+    stepGrab(silent.w, silent.p, undefined, true, false);
+    expect(silent.p.grabPhase).toBe(GRAB.CAUGHT);
     const quiet = offered(110);
     stepGrab(quiet.w, quiet.p, seen(110), true, false);
     expect(quiet.p.grabPhase).toBe(GRAB.OFFERED);

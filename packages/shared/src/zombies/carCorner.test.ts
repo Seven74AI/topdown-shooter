@@ -315,6 +315,6 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * counts have 14 places instead of 13 (checked on the merge with 15.4 to 15.6: with master's version string and 13 places
  * 1396523729 comes back).
  * Its review: re-pinned (was 481590980) only because `grab.viewSlackS` and `viewDrift` change `balance.version` (checked: without the two
- * in the version 481590980 comes back).
+ * in the version 481590980 comes back). Its re-review: `grab.viewLateS` too (was 1183062659; checked the same way).
  */
-const GOLDEN_DIGEST = 1183062659;
+const GOLDEN_DIGEST = 2295395964;
