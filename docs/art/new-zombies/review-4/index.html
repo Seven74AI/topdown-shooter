@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New zombies: the Stalker's new legs</title>
+<meta name="claude:search" content="A small pick page for a zombie survival game: the Stalker running and grabbing with two new versions of its legs beside the current one, playing live. Tap a choice and copy the answer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Oswald:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#12151b;--up:#1c212a;--line:#3a4250;--ink:#f1f3f5;--dim:#b4bcc8;--on:#f4a63a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+main,header{max-width:860px;margin:auto;padding:28px 16px 0}
+h1,h2,h3{font-family:Oswald,Impact,sans-serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,7vw,46px)}h2{font-size:28px;margin:48px 0 4px}h3{font-size:21px}
+p{margin:8px 0;max-width:68ch}.dim{color:var(--dim)}
+article{padding:22px 0 26px;border-bottom:1px solid var(--line)}
+.pics{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+figure{margin:0;flex:1 1 260px}img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{font-size:14px;color:var(--dim);margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr}.film{width:100%;aspect-ratio:226/168;background-size:800% 100%;border-radius:6px}
+.opts{display:grid;gap:8px;margin-top:14px}
+button{font:inherit;color:inherit;min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--up);cursor:pointer;padding:10px 14px}
+.opts button{display:grid;grid-template-columns:28px 1fr;gap:8px;text-align:left}
+.opts b{font-family:Oswald,sans-serif;font-size:19px;line-height:1.3}
+small{font-size:14px;color:var(--dim);display:block}
+[aria-pressed=true]{background:#3b2c12;border-color:var(--on);box-shadow:inset 0 0 0 1px var(--on)}
+button:focus-visible,textarea:focus-visible{outline:3px solid #6db3ff;outline-offset:2px}
+textarea{width:100%;min-height:90px;font:inherit;background:var(--up);color:inherit;border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:8px}
+#bar{position:fixed;inset:auto 0 0;background:#0b0d11;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+#bar div{max-width:828px;margin:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#count{flex:1 1 90px;margin:0;font-weight:600}#copy{background:var(--on);color:#1a1204;border-color:var(--on);font-weight:600}
+#out{width:100%;margin:0;min-height:60px}
+[hidden]{display:none!important}
+canvas{display:block;margin-top:8px;width:100%;height:auto;border-radius:6px;background:#30322f}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+</style></head><body>
+<header><h1>The Stalker's new legs</h1>
+<p>Drawn again from scratch. It runs, opens its arms and grabs, then starts over. Nothing here is in the game yet.</p>
+<div class="ctl"><button id="slow" aria-pressed="false">Slow motion</button><button id="look" aria-pressed="false">Show look 2</button><button id="stop" aria-pressed="false">Pause</button></div></header>
+<main id="list"></main>
+<main>
+<p class="dim">The back was part of the problem: it was long and flat, so the body looked like it was lying down. In both new versions the back and gown are shorter. In D the hair is shorter too, and the head sits closer to the shoulders. The arms, hands, face and colours are the ones you picked.</p>
+<h2>Which one?</h2>
+<div class="opts" role="group" aria-label="Choice 35">
+<button data-l="C" aria-pressed="false"><b>C</b><span>The lunge<small>Longer steps, then one last big step into the grab. In that step it still stretches out a bit.</small></span></button>
+<button data-l="D" aria-pressed="false"><b>D</b><span>Upright run (my pick)<small>Runs on its feet, legs under the body. It never looks like it's lying down.</small></span></button>
+<button data-l="none" aria-pressed="false"><b>&ndash;</b><span>Neither, try again<small>Tell me below what still looks off.</small></span></button>
+</div>
+<h2>Anything else?</h2><label for="note" class="dim">A note, if something still looks off</label><textarea id="note"></textarea></main>
+<div id="bar"><div><p id="count" aria-live="polite"></p><button id="copy">Copy answer</button><textarea id="out" readonly hidden aria-label="Your answer"></textarea></div></div>
+<script>
+{
+const $=i=>document.getElementById(i),K="epic15-choices-4",T=[["D","D, upright run"],["C","C, the lunge"],["now","Now, in the game"]];
+const RUN={now:[10,38.5],C:[12,32.1],D:[12,32.1]},BLOW=[22,33.3],PX=160,F=302;
+$("list").innerHTML=T.map(([t,l])=>`<article><h3>${l}</h3><canvas data-t="${t}" width="860" height="300" role="img" aria-label="${l}: the Stalker runs and grabs. Large, and small at phone size."></canvas></article>`).join("")+'<p class="dim">Left: large. Right: about the size on your phone.</p>';
+const im={};for(const[t]of T)for(const l of"AB")for(const k of["run","blow"]){const i=new Image();i.src=`img/legs-${t}-ST-${l}-${k}.webp`;im[t+l+k]=i}
+let look="A",slow=false,stop=matchMedia("(prefers-reduced-motion: reduce)").matches,t=0,last=0;
+const rnd=n=>{const x=Math.sin(n*127.1+31.7)*43758.5;return x-Math.floor(x)};
+const ground=(g,x0,w,h,z,off)=>{g.save();g.beginPath();g.rect(x0,0,w,h);g.clip();g.fillStyle="#33363a";g.fillRect(x0,0,w,h);
+ const cell=.5,a=Math.floor(off/cell),n=Math.ceil(w/z/cell)+2;
+ for(let c=a;c<a+n;c++){const x=x0+(c*cell-off)*z;for(let r=0;r<h/z/cell;r++){const q=rnd(c*13+r*71);g.fillStyle=`rgba(${q>.5?"255,255,255":"0,0,0"},${.05*q})`;g.beginPath();g.arc(x+rnd(c+r*9)*cell*z,(r+rnd(c*3+r))*cell*z,(.03+.1*rnd(c*7+r*5))*z,0,7);g.fill()}
+  if(c%8===0){g.fillStyle="rgba(200,204,206,.16)";g.fillRect(x,h*.06,.45*z,h*.88)}}
+ g.restore()};
+const draw=()=>document.querySelectorAll("canvas").forEach(c=>{const g=c.getContext("2d"),k=c.dataset.t,[rn,rm]=RUN[k],loops=3,rT=rn*rm*loops,bT=BLOW[0]*BLOW[1]+250,u=t%(rT+bT);
+ const run=u<rT,f=run?Math.floor(u/rm)%rn:Math.min(BLOW[0]-1,Math.floor((u-rT)/BLOW[1]+1e-6)),i=im[k+look+(run?"run":"blow")];
+ const lap=(rT+18*BLOW[1])*.005,off=Math.floor(t/(rT+bT))*lap+Math.min(u*.005,lap);
+ const put=(x,w,z)=>{ground(g,x,w,300,z,off);if(i.complete&&i.naturalWidth){const s=F/PX*z;g.drawImage(i,f*F,0,F,F,x+w/2-s/2,150-s/2,s,s)}};
+ put(0,560,310);put(572,288,72)});
+const tick=n=>{const d=Math.min(100,n-last);last=n;if(!stop)t+=d/(slow?4:1);draw();requestAnimationFrame(tick)};requestAnimationFrame(tick);
+const btn=()=>{$("slow").setAttribute("aria-pressed",slow);$("look").textContent=look==="A"?"Show look 2":"Show look 1";$("stop").textContent=stop?"Play":"Pause"};btn();
+$("slow").onclick=()=>{slow=!slow;btn()};$("look").onclick=()=>{look=look==="A"?"B":"A";btn()};$("stop").onclick=()=>{stop=!stop;btn()};
+let st={p:"",note:""};
+const text=()=>"Epic 15, the Stalker's legs: "+(st.p?"35"+(st.p==="none"?" none":st.p):"not answered")+(st.note.trim()?". Note: "+st.note.trim():"");
+const show=()=>{document.querySelectorAll("[data-l]").forEach(b=>b.setAttribute("aria-pressed",st.p===b.dataset.l));$("count").textContent=st.p?"Answered":"Tap your choice";if(!$("out").hidden)$("out").value=text()};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch{}show()};
+const load=d=>{try{const s=typeof d?.p==="string"?d:JSON.parse(localStorage.getItem(K));if(s)st={p:s.p||"",note:s.note||""}}catch{}$("note").value=st.note;show()};
+document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{st.p=st.p===b.dataset.l?"":b.dataset.l;$("copy").textContent="Copy answer";save()});
+$("note").oninput=e=>{st.note=e.target.value;save()};
+$("copy").onclick=async()=>{const o=$("out");try{await navigator.clipboard.writeText(text());$("copy").textContent="Copied";o.hidden=true}catch{o.hidden=false;o.value=text();o.focus();o.select();$("copy").textContent="Select and copy"}};
+window.__at=(v)=>{stop=true;t=v;draw()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>st);
+if(hot?.ready)hot.ready(load);else load(hot?.data);
+}
+</script></body></html>
