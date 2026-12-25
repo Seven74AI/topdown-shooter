@@ -254,7 +254,9 @@ function layout(seed: number, types: number) {
   const jitter = balance.waves.spawnJitterM;
   const at2 = { x: 0, y: 0 };
   const spawnAt = (sp: { x: number; y: number }, k: number): void => {
-    const type = zombieType();
+    const drawn = zombieType();
+    // Story 15.6: one Looter at most, as in a wave: they share one way round walls (`wayOut.ts`), so beside one that is shut in another would wait for ever.
+    const type = drawn === "looter" && spawned.some((id) => world.zombies.type[id] === LOOTER) ? "walker" : drawn;
     const jt = spawnJitterFor(balance, balance.zombies.types[type]?.radiusM ?? 0); // Story 5.7: a Brute jitters less
     const j = k % 3 === 0 ? -jt : k % 3 === 1 ? jt : rng.range(-jt, jt); // the extremes too
     jitteredSpawn(world, sp, j, balance.zombies.types[type]?.radiusM ?? 0, at2);
@@ -706,8 +708,10 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
     it(`the ${LAYOUTS} layouts together: liveness (stages, cover, stage changes, variant masks, fires, spits, heals)`, () => {
       expect(casesRun, "every case above ran and passed").toBe(LAYOUTS);
       // Which layouts have one depends on the draw: one more type to draw from gives every layout other zombies. Drawn from the first ten it was seed 4122,
-      // from the first eleven (Story 15.4) 4134 (the alley by the corner shop, two barricades across its mouth: the test before this one), from more none.
-      expect(closedIn, "Looters shut in by barricades (look at each: is it really shut in?)").toEqual([]);
+      // from the first eleven (Story 15.4) 4134 (the alley by the corner shop, two barricades across its mouth: the test before this one), from twelve
+      // (Story 15.5) none, from all thirteen (Story 15.6) 4105: the alley at x 7.3 to 9.7, a barricade across its mouth at y 27.5. Checked with a second
+      // search, a body of 0.35 m on a 0.1 m grid against the boxes themselves: from the Looter it reaches 866 spots, all in the alley.
+      expect(closedIn, "Looters shut in by barricades (look at each: is it really shut in?)").toEqual(["4105: 1"]);
       (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[fuzz] downtown: ${LAYOUTS} layouts, ${buildings} buildings, ${reached} zombies reached a player, ${breaking} layouts broke a building, ${bare} layouts without buildings, ${pressed} player-ticks pressed on a box, ${coverStops} shots ended on cover, stages ${[...stages].sort().join("/")}, ${spawnedTotal} zombies spawned, ${blocked} spawns closed by a building; Story 4.5: ${onFuture} barricades on coming mutation boxes (Story 4.7: ${movedOnto} on moved cars / police lines), ${decayDestroyed} destroyed + ${decayRefunded} refunds by the stage change, ${pushedOut} layouts with bodies pushed out, variant masks: ${variantsSeen.size}; Story 4.8: ${fires.layouts} layouts with 2 fires, ${fires.zombieHits} zombie pulses (${fires.kills} fire kills), ${fires.buildingHits} building pulses, ${fires.ignitionDestroyed} buildings destroyed + refunded at ignition, ${fires.zombieTicksInFire} zombie-ticks in fire, ${fires.wentOut} expiries, re-review H1: ${fires.returned} returns at the stage-3 build start (${fires.returnedByFire} to a teammate in a new fire)`);
       const spitCoverStops = spitStats.coverStops - coverStops0;
       (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[fuzz] Story 5.6: ${spitCoverStops} spits stopped on cover, ${spits.layouts} layouts with spits, ${spits.spits} spits, ${spits.puddles} puddles, ${spits.hits} spit hits; none crossed a car, the bus or a map box`);

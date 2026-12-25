@@ -65,7 +65,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 ## Tasks
 
 - [x] Rules: `off` per machine, turrets, floodlights, the Smart turret's order, bots, numbers, saves
-- [x] Wire: `off` in the room state, events 175 and 176, protocol 13, late joiner, drop and return
+- [x] Wire: `off` in the room state, events 175 and 176, protocol 14, late joiner, drop and return
 - [x] Art: walk, drain, strike, death in three looks; ring, flash, stutter, sunken barrel, dark lamp; the card
 - [x] Sound: LM1-A, LM2-B, LM3-B, credits, levels, `audio-spec.md`
 - [x] Tests, every guard taken out once; whole-run sims; bot runs with 6 turrets
@@ -77,7 +77,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 - **Rules:** `zombies/lineman.ts` is the one place that decides. `Building.off` is null while a machine works; else it holds the countdown and who did it. Turrets, `lightState`, the pictures and the sounds all read it. The pool keeps a short list of living Linemen, so without one it costs one check. Numbers in `zombies.json › lineman.drain`.
 - **Which types count:** anything that shoots or gives light (`isMachine`), not a list of names.
-- **Wire:** one bool per building, events 175 `machine.off` and 176 `machine.on`. Protocol 12 → 13 (row in `protocol-log.md`). The save version stays: no save is made while a wave runs, and every way out of a wave switches everything on. A save that does hold a machine that is off keeps its clock.
+- **Wire:** one bool per building, events 175 `machine.off` and 176 `machine.on`. Protocol 13 → 14 (row in `protocol-log.md`). The save version stays: no save is made while a wave runs, and every way out of a wave switches everything on. A save that does hold a machine that is off keeps its clock.
 - **On the phone** the synced `off` waits for the same moment as the horde (`net/mirrorPower.ts`), so a machine doesn't go dark before he is seen in reach.
 - **Views:** `render/powerLook.ts` times the stutter once for turret, lamp and light. A machine first seen while off is dark at once, without a stutter (late joiner, return).
 
@@ -243,6 +243,7 @@ More downs and damage, the same waves. Bots kill nearly all of him before he rea
 - `packages/shared/src/zombies/lineman.ts` (new)
 - `packages/shared/src/zombies/linemanRunSim.test.ts` (new)
 - `packages/shared/src/zombies/screamer.test.ts`
+- `packages/shared/src/zombies/linemanMeets.test.ts` (new)
 - `packages/shared/src/zombies/zombiePool.ts`
 - `packages/shared/src/zombies/zombieTypes.ts`
 - `tools/audio/clips.py`
@@ -284,7 +285,31 @@ Mostly the turrets kill him themselves before he is in reach.
 
 **Re-review, round 1 (2026-12-25, `2d435d9` and `5ba23bc`):** clean. F1 to F6 are fixed, and the 2.0 s confirmed (39 to 40 ticks). Three low test gaps, closed, each test failing without its guard: the barrel part-way up with nobody to shoot at; a machine that goes off within the second isn't heard late; a new Lineman in a reused slot is heard in his own right.
 
+## Merge with 15.4 and 15.5 (2026-12-25)
+
+**Numbers:** zombie type 11 → 12, protocol 13 → 14, pose `NOW_FEED` 7 → 9 (the Stalker has 6 and 7, the Firefighter 8). Events 175 and 176, eye kind 5, sheets 390 to 398 and the save version were free and stay. No new bit in the horde record.
+
+**Resolved by hand, beyond keeping both lists**
+
+- `newZombiePlan.ts`: the blow of both men is one function now, with 15.5's timing (pull back, wide, across, home). Sampled every millisecond: the Firefighter's is the same as master's, the Lineman's the same as before the merge (up to rounding).
+- `charactersFrames.ts`: the picture density of the Stalker, the Firefighter and the Lineman comes from one place (`walkPxPerR`).
+- `botPolicy.ts`: the Lineman's rank sits inside 15.4's new order; staring at a Stalker and putting the flame weapon away are untouched.
+- `smartTurret.ts`: a Lineman counts like a running Stalker (the nearer one first) and comes before a frozen one.
+
+**Behaviour changed in the merge:** his flash and his hit now stop with Epic 15's other sounds when the scene ends or the page is hidden.
+
+**New tests** (`linemanMeets.test.ts`): a frozen Stalker beside a turret leaves it on, with a Lineman it goes off; the Smart turret's order; the last two of a wave are a Stalker and a Lineman and a bot ends it; a burning car and a floodlight go dark in one tick, each by its own zombie.
+
+**Pinned again, with the cause**
+
+- `carCorner` digest 1179533882 → 1396523729: only `balance.version` and a 13th place in the per-type counts (with master's version string and 12 places the old one comes back).
+- `migrations`, `waveDirector`: a 13th place. `busRouting`: 8 loops. `zombieAnimArt.raster`: 388 + 69 = 457 pictures.
+- `downtown.fuzz`: with thirteen types layout 4105 drew two Looters, one shut in an alley by a barricade. Looters share one way round walls (`wayOut.ts`), because a wave has only one, so the other waited for ever (taken alone it arrives after 521 ticks). The fuzz now draws one Looter at most, as a wave does. The shut-in one stays, as the list's example, checked with a second search. Seed 4134 with eleven types still holds.
+
+**Checks:** `gate:fast` green on the merge (7,190 passed, 62 skipped, build and cheat scan). Slow suite once: 1,076 of 1,077, the one being the fuzz's list above; that file alone after its change: 50 of 50. After `gate:fast` only that slow test, a still script and this file changed. Browser: solo 844 (off, death, hit) and the online room with a late joiner and a return, all ok. The stills stay: no picture changed. Not measured again after the merge: FPS, texture memory, bot runs.
+
 ## Change Log
 
 - 2026-12-25: built (rules, wire, art, sound, bots, tests, stills, measurements).
 - 2026-12-25: review findings fixed (F1 to F6, missing tests, small ones).
+- 2026-12-25: master merged (15.4 Stalker, 15.5 Firefighter): type 12, protocol 14.
