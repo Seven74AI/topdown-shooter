@@ -322,7 +322,7 @@ development_status:
   15-5-firefighter: done
   15-6-lineman: done
   15-7-grabber: done  # PR #95, 2026-12-25
-  15-8-the-chained: in-progress  # part A on branch story-15-8, started from story-15-7
+  15-8-the-chained: done  # PR #96 (rope pair) and #102 (owner and dog), 2026-12-25
   epic-15-retrospective: optional
 
   # Epic 16: TV mode (sprint-change-proposal-2026-12-25-tv-mode.md; picks SP B, PH A, BD A, MX A, DV A; WH: before v1, 16.2+ after 15.8)

@@ -4,7 +4,7 @@ baseline_commit: 70977696648cfb0723ff3f0ccdafb8a029d62a74
 
 # Story 15.8: The Chained
 
-Status: review
+Status: done
 
 **Gate: 15.7 Grabber is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). Two pull requests: **A** the rope pair, **B** the owner and the dog.
 
@@ -316,6 +316,8 @@ Measured again with these fixes in: 340 cities × 3 cases (only city 131 with on
 | R3 | Stills | 411 and 416 with both sides, 844 and 568 |
 
 Left as it is: a tied dog that a player walks into can want to go more than 90° from its nose for up to 3 s, as before the review.
+
+**Part B, re-review 2, 2026-12-25** (dc77699f..89be6a69): clean. 24 cities x 60 s on five kinds of screen: no change of hands within 0.5 s of the last. The merge with Story 16.2 (2f120287, 1989ee8f) was read by the main session: one conflict, in the protocol log; Story 16.2's files are as on master. CI green, PR #102 merged as c2dca53f.
 
 ### Change log
 
