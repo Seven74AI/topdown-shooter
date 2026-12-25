@@ -1391,7 +1391,7 @@ export class ZombieView {
     return this.typeIx[id] === CHAINED ? chainedFaceM(this.variant[id] as number, pic) : grabberFaceM(pic);
   };
   warnTime(id: number): number {
-    return this.posing[id] === 1 ? this.poses.time(id, NOW_WINDUP) : -1;
+    return this.shownFrame[id] === this.frame ? this.poses.time(id, NOW_WINDUP) : -1; // (also while its pictures are still being made)
   }
   /** Slot `id` shows a hold's picture. */
   holds(id: number): boolean {

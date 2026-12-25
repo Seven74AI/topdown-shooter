@@ -314,7 +314,9 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 15.7: re-pinned (was 1396523729) only because the Grabber's numbers change `balance.version` and the four per-type wave
  * counts have 14 places instead of 13 (checked on the merge with 15.4 to 15.6: with master's version string and 13 places
  * 1396523729 comes back).
- * Story 15.8: re-pinned (was 481590980) only because the Chained's numbers change `balance.version` and the four per-type wave
- * counts have 15 places instead of 14 (checked: with 15.7's version string and 14 places 481590980 comes back).
+ * Its review: re-pinned (was 481590980) only because `grab.viewSlackS` and `viewDrift` change `balance.version` (checked: without the two
+ * in the version 481590980 comes back).
+ * Story 15.8: re-pinned (was 1183062659) only because the Chained's numbers change `balance.version` and the four per-type wave
+ * counts have 15 places instead of 14 (checked: with 15.7's version string and 14 places 1183062659 comes back).
  */
-const GOLDEN_DIGEST = 1797938790;
+const GOLDEN_DIGEST = 1183944942;

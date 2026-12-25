@@ -1,3 +1,4 @@
+import { TICK_RATE_HZ } from "../config/constants";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import type { Balance } from "../config/balance";
@@ -24,7 +25,7 @@ import type { PlayerState } from "./player";
  * both sides decide on the same input, and the start and the end of a hold correct nothing.
  *
  * Offline (and for bots) the view is the World's own tick. The server never waits longer than `lateS` for a view (a phone
- * that has gone quiet, or one that says it sees nothing new).
+ * that has gone quiet), and until the arms are closed it doesn't believe one that stands still or goes back (`noteView`).
  *
  * Held: no step, no push, no knock, no weapon swap; the aim stays within `aimCos` of straight away from the Grabber. Only
  * + − × ÷ and square roots (the prediction rule).
@@ -34,6 +35,8 @@ export const GRAB = { NONE: 0, OFFERED: 1, CAUGHT: 2, HELD: 3 } as const;
 /** The hold's direction goes on the wire as a unit vector × 127 (int8 each), so both sides clamp the aim alike. */
 const DIR_SCALE = 127;
 const MIN_LEN = 1e-6;
+/** `grabLead` before the first input (a number that JSON can hold). */
+export const NO_LEAD = -1e12;
 /** Where the Grabber stood, in whole millimetres. */
 const MM = 1000;
 
@@ -61,8 +64,8 @@ export function clearGrab(p: PlayerState): void {
   p.grabDy = 0;
   p.grabHurts = false;
   p.grabServed = 0;
-  p.grabSafeTicks = 0;
-}
+  p.grabSafeTick = 0;
+} // (not `grabLead`: it is the line's, not the hold's)
 
 /** A player as plain data without a hold: a run is saved in a build phase or the vote, where nobody is held any more once they have seen it. */
 export function withoutGrab(p: Readonly<PlayerState>): Partial<PlayerState> {
@@ -70,7 +73,7 @@ export function withoutGrab(p: Readonly<PlayerState>): Partial<PlayerState> {
   for (const k of GRAB_FIELDS) delete rest[k];
   return rest;
 }
-const GRAB_FIELDS = ["grabWire", "grabPhase", "grabBy", "grabX", "grabY", "grabFx", "grabFy", "grabTick", "grabEndTick", "grabDx", "grabDy", "grabHurts", "grabServed", "grabSafeTicks"] as const;
+const GRAB_FIELDS = ["grabWire", "grabPhase", "grabBy", "grabX", "grabY", "grabFx", "grabFy", "grabTick", "grabEndTick", "grabDx", "grabDy", "grabHurts", "grabServed", "grabSafeTick", "grabLead"] as const;
 
 /** The Grabber's arms snatch at player `p` at tick `tick` from (x, y), looking along (fx, fy). They hold until `endTick` at most. */
 export function offerGrab(p: PlayerState, by: number, x: number, y: number, fx: number, fy: number, tick: number, endTick: number): void {
@@ -114,6 +117,10 @@ export function readGrab(p: PlayerState, wire: string): void {
   }
   if (k < parsed.length) parsed[k] = sign * v;
   p.grabWire = wire;
+  if (parsed[0] === GRAB.NONE) {
+    p.grabSafeTick = parsed[7] as number;
+    return;
+  }
   p.grabPhase = parsed[0] as number;
   p.grabBy = parsed[1] as number;
   p.grabX = (parsed[2] as number) / MM;
@@ -144,49 +151,75 @@ export function inGrabReach(world: Readonly<World>, gx: number, gy: number, fx: 
  * The tick this input has seen. `serverSide`: the server and solo, which know the time (no view: the present; never more than
  * `lateS` behind it, nor ahead); the phone's prediction knows only its own view (-1: none, nothing moves on).
  */
-function viewOf(world: Readonly<World>, input: Readonly<PlayerInput> | undefined, g: Readonly<GrabStats>, serverSide: boolean, fresh: boolean): number {
+function viewOf(world: Readonly<World>, p: Readonly<PlayerState>, input: Readonly<PlayerInput> | undefined, g: Readonly<GrabStats>, serverSide: boolean, fresh: boolean): number {
   const view = input ? viewTickOfInput(input) : -1;
   if (!serverSide) return view;
   const oldest = world.tick - ticksFor(g.lateS);
   if (!fresh) return oldest; // no new input this tick: only time runs
-  return view < 0 ? world.tick : Math.min(world.tick, Math.max(oldest, view));
+  if (view < 0 || !input) return world.tick;
+  const due = p.grabPhase === GRAB.HELD ? oldest : input.seq + p.grabLead - g.viewSlackS * TICK_RATE_HZ;
+  return Math.min(world.tick, Math.max(oldest, due, view));
+}
+
+/**
+ * How far this player's view is ahead of their input numbers, noted on every input outside a hold. A phone makes an input per tick of its own
+ * time, so its view goes on one tick per input however slow or stuck the line is; `grabLead` follows a lead that grows at once, and one that shrinks (the
+ * line gets slower, the phone draws later) by `viewDrift` ticks an input. From the snatch on it stands: a view more than `viewSlackS` behind it isn't
+ * believed. Without this a player whose view stood still walked out of the arms, or shot on, for `lateS`.
+ */
+function noteView(world: Readonly<World>, p: PlayerState, input: Readonly<PlayerInput>, g: Readonly<GrabStats>): void {
+  const view = viewTickOfInput(input);
+  p.grabLead = Math.max((view < 0 ? world.tick : Math.min(world.tick, view)) - input.seq, p.grabLead - g.viewDrift);
 }
 
 /** One applied input of player `p`, before it moves them (`fresh` false: a tick without a new one). True: they are held on it. */
 export function stepGrab(world: Readonly<World>, p: PlayerState, input: Readonly<PlayerInput> | undefined, serverSide: boolean, fresh = !p.weaponsPaused): boolean {
-  if (p.grabPhase === GRAB.NONE) return false;
+  if (p.grabPhase === GRAB.NONE && !serverSide) return false;
   const g = grabStatsOf(world.balance);
+  if (p.grabPhase === GRAB.NONE) {
+    if (g && input && fresh) noteView(world, p, input, g);
+    return false;
+  }
   if (!g || p.status !== "alive") {
     clearGrab(p);
     return false;
   }
   const before = p.grabPhase;
-  const view = viewOf(world, input, g, serverSide, fresh);
-  if (view >= p.grabEndTick) return letGo(p, g);
+  const view = viewOf(world, p, input, g, serverSide, fresh);
+  const now = serverSide ? world.tick : Math.floor(view);
+  if (view >= p.grabEndTick) return letGo(p, g, now);
   if (p.grabPhase === GRAB.OFFERED && view >= p.grabTick) {
-    if (!inGrabReach(world, p.grabX, p.grabY, p.grabFx, p.grabFy, p.x, p.y, g.reachM)) return letGo(p, g);
+    if (!inGrabReach(world, p.grabX, p.grabY, p.grabFx, p.grabFy, p.x, p.y, g.reachM)) return letGo(p, g, now);
     p.grabPhase = GRAB.CAUGHT;
   }
   if (p.grabPhase === GRAB.CAUGHT && view >= p.grabTick + ticksFor(g.closeS)) {
     const dx = p.x - p.grabX;
     const dy = p.y - p.grabY;
     const d = Math.sqrt(dx * dx + dy * dy);
-    if (d > g.missM || !meleeLineClear(world, p.grabX, p.grabY, p.x, p.y)) return letGo(p, g);
+    if (d > g.missM || !meleeLineClear(world, p.grabX, p.grabY, p.x, p.y)) return letGo(p, g, now);
     p.grabPhase = GRAB.HELD;
     p.grabDx = d < MIN_LEN ? p.grabFx : Math.round((dx / d) * DIR_SCALE) + 0;
     p.grabDy = d < MIN_LEN ? p.grabFy : Math.round((dy / d) * DIR_SCALE) + 0;
-    p.knockTicks = 0;
   }
   if (p.grabPhase !== before) p.grabWire = wireOf(p);
   return p.grabPhase === GRAB.HELD;
 }
 
-/** Out of its arms: whoever was held can't be grabbed again for `safeS`. */
-function letGo(p: PlayerState, g: Readonly<GrabStats>): false {
-  const safe = p.grabPhase === GRAB.HELD ? ticksFor(g.safeS) : 0;
+/** Out of its arms at tick `now`: whoever was held can't be grabbed again for `safeS`. The phones hear until when (the warning's ring). */
+function letGo(p: PlayerState, g: Readonly<GrabStats>, now: number): false {
+  const held = p.grabPhase === GRAB.HELD;
   clearGrab(p);
-  p.grabSafeTicks = safe;
+  if (held) {
+    p.grabSafeTick = now + ticksFor(g.safeS);
+    p.grabWire = `${GRAB.NONE},0,0,0,0,0,0,${p.grabSafeTick},0,0`;
+  }
   return false;
+}
+
+/** Torn out of its arms by something stronger (the Behemoth's charge), or put somewhere else (an objective's prop has turned solid round them). */
+export function breakGrab(world: Readonly<World>, p: PlayerState): void {
+  const g = grabStatsOf(world.balance);
+  if (g && p.grabPhase !== GRAB.NONE) letGo(p, g, world.tick);
 }
 
 /** `clampGrabAim`'s result (one record, reused). */

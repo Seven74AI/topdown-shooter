@@ -775,6 +775,7 @@ export function castSeen(ix: number): void {
 
 /** Story 15.2: a new run starts (its views aren't made yet): the last run's cast zombies leave the texture memory. */
 export function forgetCast(scene: Phaser.Scene): void {
+  castShown = 0;
   const b = bake;
   if (!b || castWanted.size === 0) return;
   const mine = (frame: string): boolean => charArt(frame)?.cast !== undefined;

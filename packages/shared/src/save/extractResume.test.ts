@@ -51,14 +51,14 @@ describe("Story 12.2: a vote save resumes into the extraction", () => {
     hold();
     expect(isGrabbed(p)).toBe(true);
     endWave(world);
-    expect([world.run.phase, p.grabPhase, p.grabWire, p.grabSafeTicks]).toEqual(["vote", GRAB.NONE, "", 0]);
+    expect([world.run.phase, p.grabPhase, p.grabWire, p.grabSafeTick]).toEqual(["vote", GRAB.NONE, "", 0]);
     hold(); // and a save never carries one, whatever the player says
     const save = json(captureRunSave(world, seats, meta));
     expect([save.phase, JSON.stringify(save).includes("grab")]).toEqual(["vote", false]);
     const w = restoreRunSave(save, { balance, map: DOWNTOWN_MAP }).world;
     resumeSavedRun(w);
     expect(w.players.size).toBe(2);
-    for (const q of w.players.values()) expect([q.grabPhase, q.grabWire, q.grabBy, q.grabTick, q.grabEndTick, q.grabSafeTicks]).toEqual([GRAB.NONE, "", 0, 0, 0, 0]);
+    for (const q of w.players.values()) expect([q.grabPhase, q.grabWire, q.grabBy, q.grabTick, q.grabEndTick, q.grabSafeTick]).toEqual([GRAB.NONE, "", 0, 0, 0, 0]);
   });
 
   it("an extract-phase World refuses a capture (phase_extract)", () => {

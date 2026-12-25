@@ -8,6 +8,10 @@ import { syncState } from "../rooms/schema/syncState";
 /** Story 15.7 (NFR4): what two holds at once (the most there can be) cost a phone in the room's state, against two Walkers in their place. */
 const balance = loadBalance();
 
+/** A hold goes out as: offered, caught, held, and over (with until when they are safe). */
+const TEXTS = 4;
+const QUIET_B = 12;
+
 type Sim = NonNullable<ReturnType<RunController["world"]["players"]["get"]>>;
 
 function rig(type: ZombieTypeId) {
@@ -34,6 +38,8 @@ function rig(type: ZombieTypeId) {
   let most = 0;
   let heldTicks = 0;
   let quiet = 0;
+  let texts = 0;
+  const seen = new Map<string, string>();
   let quietTicks = 0;
   const n = 180;
   for (let i = 0; i < n; i++) {
@@ -41,6 +47,10 @@ function rig(type: ZombieTypeId) {
     for (const id of ids) setInput(w, id, { ...NEUTRAL_INPUT, seq: i + 1, viewTick: w.tick * VIEW_TICK_SCALE });
     c.tick();
     syncState(state, c);
+    state.players.forEach((p, id) => {
+      if (p.grab !== (seen.get(id) ?? "")) texts++;
+      seen.set(id, p.grab);
+    });
     const bytes = enc.hasChanges ? enc.encode().length : 0;
     enc.discardChanges();
     total += bytes;
@@ -51,7 +61,7 @@ function rig(type: ZombieTypeId) {
       quietTicks++;
     }
   }
-  return { perS: total / (n * TICK_DT_S), most, heldTicks, quiet: quietTicks ? quiet / quietTicks : 0 };
+  return { perS: total / (n * TICK_DT_S), most, heldTicks, texts, quiet: quietTicks ? quiet / quietTicks : 0 };
 }
 
 describe("Story 15.7: wire", () => {
@@ -61,6 +71,9 @@ describe("Story 15.7: wire", () => {
     (globalThis as unknown as { console: { info(m: string): void } }).console.info(`[grabber wire] two holds: ${g.perS.toFixed(0)} B/s of state, at most ${g.most} B in a patch, ${g.quiet.toFixed(1)} B a tick while held; two Walkers: ${k.perS.toFixed(0)} B/s, at most ${k.most} B`);
     expect(g.heldTicks).toBeGreaterThan(80);
     expect(k.heldTicks).toBe(0);
+    expect([g.texts, k.texts]).toEqual([2 * TEXTS, 0]);
+    // in between only what a Walker costs too: the tick, the health
+    expect(g.quiet).toBeLessThan(QUIET_B);
     expect(g.most).toBeLessThan(250);
     expect(g.perS - k.perS).toBeLessThan(100);
   });

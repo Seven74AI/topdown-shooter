@@ -135,7 +135,7 @@ describe("Story 15.7: the Grabber's grab", () => {
     }
   });
 
-  it("whoever walks out in the 0.8 s is free, also on the last tick; it stands helpless for 1 s", () => {
+  it("whoever walks out in the 0.8 s is free (the very last tick: `grabberReview.test.ts`); it stands helpless for 1 s", () => {
     for (const leaveAt of [1, OPEN - 6]) {
       const s = open();
       const id = put(s, "grabber", 19, 16);
@@ -548,18 +548,20 @@ describe("Story 15.7: every way out of a wave", () => {
     it(`${name}: nobody is held, nothing is left`, () => {
       const s = held();
       out(s);
-      for (const k of ["grabPhase", "grabBy", "grabTick", "grabEndTick", "grabServed", "grabSafeTicks", "grabDx", "grabDy"] as const) expect(s.p[k], k).toBe(0);
+      for (const k of ["grabPhase", "grabBy", "grabTick", "grabEndTick", "grabServed", "grabSafeTick", "grabDx", "grabDy"] as const) expect(s.p[k], k).toBe(0);
       expect([s.p.grabWire, s.p.grabHurts]).toEqual(["", false]);
     });
   }
 
-  it("a build phase: it costs nothing more and is over at once, without the 3 s", () => {
+  it("a build phase: it costs nothing more and is over at once; the 3 s run out in it", () => {
     const s = held();
     const hp = s.p.hp;
     s.p.hp = s.p.maxHp; // (the build phase heals)
     startBuild(s.w);
     run(s, 2);
     expect([s.p.grabPhase, s.p.hp >= hp]).toEqual([GRAB.NONE, true]);
+    expect(s.p.grabSafeTick - s.w.tick).toBeLessThanOrEqual(SAFE);
+    expect(s.w.run.buildTicksLeft).toBeGreaterThan(SAFE);
   });
 
   it("coming back after a drop: free, and the Grabber lets go", () => {
@@ -571,7 +573,7 @@ describe("Story 15.7: every way out of a wave", () => {
     expect(s.w.players.get("p0")!.grabPhase).toBe(GRAB.NONE);
   });
 
-  it("a Grabber taken off the map frees its player; a new zombie in its slot doesn't hold them", () => {
+  it("a Grabber taken off the map frees its player (another one in its slot: `grabberReview.test.ts`)", () => {
     const s = held();
     removeZombie(s.w, s.id);
     run(s, 2);
@@ -751,9 +753,9 @@ describe("Story 15.7: whom it leaves alone", () => {
   it("a build phase leaves no 3 s behind for who was just let go", () => {
     const s = held();
     until(s, () => !isGrabbed(s.p));
-    expect(s.p.grabSafeTicks).toBeGreaterThan(40);
+    expect(s.p.grabSafeTick).toBeGreaterThan(40);
     startBuild(s.w);
-    expect(s.p.grabSafeTicks).toBe(0);
+    expect(s.p.grabSafeTick).toBe(0);
   });
 
   it("the rush of the wave's last five breaks no hold; a Walker beside it runs", () => {

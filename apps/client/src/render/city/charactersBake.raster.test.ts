@@ -440,4 +440,16 @@ describe("Story 15.2: only this run's cast is baked", () => {
     requestCast(bit("riot"));
     expect(typesOf(b)).toContain("riot");
   });
+
+  it("Story 15.7 review L4: one on the screen comes before the others in the next run too (and after a reconnect, which starts a scene anew)", () => {
+    const { b, page } = run();
+    page();
+    for (let k = 0; k < 2; k++) {
+      requestCast(bit("riot") | bit("grabber"), coming("riot"));
+      expect(typesOf(b)[0], `run ${k + 1}`).toBe("riot");
+      castSeen(ZOMBIE_TYPES.indexOf("grabber"));
+      expect(typesOf(b)[0], `run ${k + 1}`).toBe("grabber");
+      forgetCast({ textures: { exists: () => true, remove: () => {} } } as never);
+    }
+  });
 });

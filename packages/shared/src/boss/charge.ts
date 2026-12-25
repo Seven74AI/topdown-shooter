@@ -6,6 +6,7 @@ import { circleOverlapsBox, pushOutOfBuildings, pushed } from "../buildings/coll
 import { applyZombieDamage, damagePlayerBy } from "../combat/damage";
 import { zombieCandidates as candidates } from "../combat/scratch";
 import type { MapBox } from "../map/districtMap";
+import { breakGrab } from "../player/grab";
 import { knockPlayerDir } from "../player/knockback";
 import type { PlayerState } from "../player/player";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
@@ -150,6 +151,7 @@ const hitPlayer = (p: PlayerState): void => {
   a.hitMask |= bit;
   const c = world.balance.boss.charge;
   if (damagePlayerBy(world, p, c.damage, "boss", null) > 0) bossStats.chargePlayerHits++;
+  breakGrab(world, p); // Story 15.7: it tears them out of a Grabber's arms
   // DD2: sideways, away from the lane's centre line; sign(0) = +1 (deterministic).
   const perp = -(p.x - a.cx) * a.dirY + (p.y - a.cy) * a.dirX;
   const sgn = perp >= 0 ? 1 : -1;

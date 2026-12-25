@@ -98,7 +98,7 @@ import { StatusIconView } from "../render/StatusIconView";
 import { FirefighterView } from "../render/FirefighterView";
 import { LinemanView } from "../render/LinemanView";
 import { ChainedView } from "../render/ChainedView";
-import { GrabberView } from "../render/GrabberView";
+import { GrabberView, holdShown } from "../render/GrabberView";
 import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
@@ -477,8 +477,9 @@ export class GameScene extends Phaser.Scene {
     m.teammates[i * 2] = view ? view.x : p.x;
     m.teammates[i * 2 + 1] = view ? view.y : p.y;
     m.teammateSlot[i] = info.slot;
-    m.teammateFlags[i] = (p.status === "downed" ? TEAMMATE_DOWNED : 0) | (p.status === "out" ? TEAMMATE_OUT : 0) | (isGrabbed(p) ? TEAMMATE_HELD : 0);
-    m.teammateSecs[i] = p.status === "downed" ? Math.ceil(p.downedTicksLeft / TICK_RATE_HZ) : isGrabbed(p) ? Math.max(1, Math.ceil((p.grabEndTick - host.renderTick) / TICK_RATE_HZ)) : 0; // Story 15.7
+    const held = isGrabbed(p) && holdShown(p, host.renderTick); // Story 15.7
+    m.teammateFlags[i] = (p.status === "downed" ? TEAMMATE_DOWNED : 0) | (p.status === "out" ? TEAMMATE_OUT : 0) | (held ? TEAMMATE_HELD : 0);
+    m.teammateSecs[i] = p.status === "downed" ? Math.ceil(p.downedTicksLeft / TICK_RATE_HZ) : held ? Math.ceil((p.grabEndTick - host.renderTick) / TICK_RATE_HZ) : 0;
     if (m.teammateNames[info.slot] !== info.name) m.teammateNames[info.slot] = info.name;
   };
   private readonly dropPlayerView = (view: PlayerView, id: string): void => {

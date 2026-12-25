@@ -9,6 +9,8 @@ const rows: [string, Partial<GrabOptions>][] = [
   ["lag 150 each way, loss 1", { loss }],
   ["the same, the last 120 ms", { loss, leaveMs: 120 }],
   ["the same, jitter 30", { loss, leaveMs: 120, jitterHalfMs: 30 }],
+  ["50 to 250 each way in the warning", { oneWayMs: 50, growMs: 200, leaveMs: 120 }],
+  ["the same, loss 1", { oneWayMs: 50, growMs: 200, leaveMs: 120, loss }],
   ["with kills", { loss, jitterHalfMs: 15, kills: 0.6 }],
   ["bad line with kills", { loss: { pct: 5, stallMs: 200 }, jitterHalfMs: 15, kills: 0.6 }],
   ["with drops", { loss, jitterHalfMs: 15, drops: 0.6 }],

@@ -25,6 +25,17 @@ describe("Story 15.7: a hold on a slow line", () => {
       expect(r.longestS).toBeLessThan(5.3);
     });
   }
+  for (const loss of [false, true]) {
+    it(`review M1: a line that gets slower while the arms open, 50 to 250 ms each way: still nobody is held who got out${loss ? " (1 % lost)" : ""}`, () => {
+      const r = simulateGrabs({ ...LINE, oneWayMs: 50, growMs: 200, loss: { pct: loss ? 1 : 0, stallMs: 200 } });
+      expect(r.ownHeld).toBeGreaterThanOrEqual(50);
+      expect(r.ownOut).toBeGreaterThan(5);
+      expect([r.serverHolds, r.disagree]).toEqual([r.ownHeld, 0]);
+      expect(r.unfair).toBeLessThanOrEqual(1);
+      expect(r.startMaxM).toBeLessThan(0.05);
+      if (!loss) expect(r.over5cm).toBe(0); // (lost inputs on a line that jumps by 200 ms are skipped, Grabber or not)
+    });
+  }
   for (const seed of [1, 2]) {
     it(`a real drop and return in the middle of a hold (seed ${seed})`, () => {
       const r = simulateGrabs({ ...LINE, seed, holds: 40, drops: 0.6 });

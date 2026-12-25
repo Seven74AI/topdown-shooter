@@ -23,7 +23,7 @@ import { SHOT_FIELDS, saveDigest, type RunSave, type SavedSeat } from "./runSave
 import { HIT_MEMORY } from "../combat/projectilePool";
 import { ensureBodies } from "../bodies/bodies";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
-import { clearGrab } from "../player/grab";
+import { NO_LEAD, clearGrab } from "../player/grab";
 
 export interface RestoreOptions {
   readonly balance: Balance;
@@ -200,6 +200,7 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
   for (const seat of save.seats) {
     const p = clonePlain<PlayerState>(seat.player);
     clearGrab(p); // Story 15.7: a save holds nobody
+    p.grabLead = NO_LEAD;
     all.set(p.id, p);
     bySeat.push({ seat, player: p });
   }
