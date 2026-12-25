@@ -28,5 +28,9 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 16 | 15.5 | A flame jet is drawn as stopping at the Firefighter's cold circle. Do zombies behind it still burn? | No: the jet really stops there | They burn with no flame drawn on them | What you see is what happens | One rule |
 | 17 | 15.5 | The cold mist rolling out | Thinner than on the page you picked: there the puffs overlap, and in the game that flashed white | As on the page | White means pick-ups | One number |
 | 18 | 15.5 | **Changes an approved line** ("Behemoth and teammates unchanged"). Does a jet that stops at the cold air still burn the boss or a teammate behind it? | No, it stops for everybody; you shoot the Firefighter first or step aside | They still burn with no flame on them (the boss lost 65 health that way) | What you see is what happens | One rule |
+| 19 | 15.4 | The Stalker now runs while its arms open, but the picked blow pictures have still legs | Keep the picked pictures: it lasts half a second, right behind you, and doesn't show at game size | Draw stepping legs for the blow | Nothing new to approve | One more drawing |
+| 20 | 15.4 | A player who faces the Stalker but does nothing (away from the phone, no ammo) | Still holds it frozen; anyone can shoot it | After some seconds that look stops counting | It follows your rule as written | One timer |
+
+**Measured after the choice** (builder's numbers, 15.4 at `7b56c02f`; review pending): 15 on a slow line: 0 of 300 who turned in time were hit, 100 of 100 who ran straight away were. 13: a reach of 0.05 m gives the same hits as 1.2 m now that it runs on.
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
