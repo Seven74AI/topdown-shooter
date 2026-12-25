@@ -75,6 +75,10 @@ export interface BuildFrame {
   dtS: number;
   /** A build phase, my survivor standing, the line up, the room not waiting, no menu. */
   can: boolean;
+  /** My survivor stands in the run (whatever covers the screen). */
+  standing: boolean;
+  /** The line is up and the room runs: what I send now is heard. */
+  live: boolean;
 }
 
 /** "Upgrade $50" → "Upgrade", "$50". */
@@ -125,7 +129,7 @@ export class ControllerBuild {
   private quietUntilMs = Number.NEGATIVE_INFINITY;
   /** The building I stand by was asked something (repair, sell): its buttons wait for the answer. */
   private readonly busy = { id: 0, untilMs: 0, hp: 0 };
-  private f: BuildFrame = { nowMs: 0, dtS: 0, can: false };
+  private f: BuildFrame = { nowMs: 0, dtS: 0, can: false, standing: false, live: false };
   private input: MutablePlayerInput | null = null;
   private wasCarrying = false;
   /** A Place waits until the TV shows the turned building. */
@@ -501,13 +505,13 @@ export class ControllerBuild {
     const { host, undo } = this;
     const world = host.world;
     const c = world.balance.controls.build;
-    const { nowMs, can } = this.f;
-    const update = (): boolean => undo.update(world, host.localPlayerId, this.pending, nowMs, c.undoWindowMs, c.pendingTimeoutMs, can, !this.overlay, this.sendSell);
-    update();
-    if (this.take("undo")) {
-      const id = undo.press(nowMs);
+    const { nowMs, can, standing, live } = this.f;
+    if (!live) return; // one that waits for its building isn't sent into nothing
+    const pressed = this.take("undo");
+    for (let i = pressed ? 0 : 1; i < 2; i++) {
+      undo.update(world, host.localPlayerId, this.pending, nowMs, c.undoWindowMs, c.pendingTimeoutMs, standing, can && !this.overlay, this.sendSell);
+      const id = i === 0 ? undo.press(nowMs) : 0;
       if (id !== 0) host.sellBuilding(id);
-      update();
     }
   }
 

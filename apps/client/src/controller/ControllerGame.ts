@@ -64,7 +64,7 @@ export class ControllerGame {
   private consumablePressed = false;
   private readyPressed = false;
   readonly build: ControllerBuild;
-  private readonly buildFrame: BuildFrame = { nowMs: 0, dtS: 0, can: false };
+  private readonly buildFrame: BuildFrame = { nowMs: 0, dtS: 0, can: false, standing: false, live: false };
   private readonly wheel = newPingWheelState();
   private readonly ready = new ReadyRequest();
   private readonly pending = createConsumablePending();
@@ -194,7 +194,9 @@ export class ControllerGame {
     const b = this.buildFrame;
     b.nowMs = nowMs;
     b.dtS = dtS;
-    b.can = state.phase === "build" && linkOk && !state.frozen && !menuOpen && me !== undefined && !me.waiting && me.status === "alive";
+    b.standing = me !== undefined && !me.waiting && me.status === "alive";
+    b.live = linkOk && !state.frozen;
+    b.can = state.phase === "build" && b.live && b.standing && !menuOpen;
     this.build.before(b);
     const input = this.makeInput(state, me, nowMs);
     this.updateReady(state, me, nowMs);
