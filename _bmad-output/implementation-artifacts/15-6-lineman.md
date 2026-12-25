@@ -77,7 +77,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 - **Rules:** `zombies/lineman.ts` is the one place that decides. `Building.off` is null while a machine works; else it holds the countdown and who did it. Turrets, `lightState`, the pictures and the sounds all read it. The pool keeps a short list of living Linemen, so without one it costs one check. Numbers in `zombies.json › lineman.drain`.
 - **Which types count:** anything that shoots or gives light (`isMachine`), not a list of names.
-- **Wire:** one bool per building, events 175 `machine.off` and 176 `machine.on`. Protocol 12 → 13 (row in `protocol-log.md`). The save version stays: a run is saved in a build phase, when everything works.
+- **Wire:** one bool per building, events 175 `machine.off` and 176 `machine.on`. Protocol 12 → 13 (row in `protocol-log.md`). The save version stays: no save is made while a wave runs, and every way out of a wave switches everything on. A save that does hold a machine that is off keeps its clock.
 - **On the phone** the synced `off` waits for the same moment as the horde (`net/mirrorPower.ts`), so a machine doesn't go dark before he is seen in reach.
 - **Views:** `render/powerLook.ts` times the stutter once for turret, lamp and light. A machine first seen while off is dark at once, without a stutter (late joiner, return).
 
@@ -250,6 +250,39 @@ More downs and damage, the same waves. Bots kill nearly all of him before he rea
 - `tools/sims/lineman.ts` (new)
 - `docs/art/15-6-lineman/readability/*.png` (new, sheets 390 to 398)
 
+## Senior Developer Review (AI)
+
+2026-12-25, a fresh agent on `e111a7e8`. No high. The power rule (32,400 ticks against a second implementation, 0 mismatches), the online picture, speed and memory hold. All findings below are fixed.
+
+| | Finding | Fix |
+| --- | --- | --- |
+| F1 medium | The endless vote opened with machines off and nothing brought them back; a save made there restored them off, also after Stay | `openEvacVote`, `endRun` and `startExtract` switch every machine on, as `startBuild` does. A restored machine that is off keeps its clock (`someOff`). The comments that said "never saved" are corrected |
+| F2 | His fall showed picture 2, 3, 2, 3 | After the fall it never goes back to an earlier picture |
+| F3 | The first shot after the power came back was drawn 20 degrees aside | The barrel is on the shot's line as soon as the turret has fired |
+| F4 | A lamp coming back beside a lit one made the shared light flicker | The shared light is as bright as the brightest lamp in it |
+| F5 | The machines' end was heard once a second for the whole map, at the last machine | Once a second for each Lineman, at the machine nearest to him |
+| F6 | A change for a machine not yet in the World was marked as shown | It waits until the machine is there |
+
+**Tests added:** the order Lineman before turrets, the second Lineman's generation, `off` written on change only, state bytes while off, the machine's place in the events' reach (also one sold in the same tick), the hum's end (dying while feeding; his slot taken over), the lamp's dark bar (gone with the lamp, lifted with it), the turret's glow untinted, more dying lamps than pools, through walls (AC 2), a car alarm, off during the last-5 rush, a Smart turret at 9.99 and 10.01 m, a power failure with and without the Generator. Fuzz: seed 4134 with the first eleven types is a case of its own, so the check for shut-in Looters keeps a positive example.
+
+26 deliberate breaks, one for each fix and nearly every new test: 22 failed a test at once, the other 4 after the tests were tightened. Not broken on purpose: the car alarm, rush and power failure cases (they check that rules work together) and the byte limit.
+
+**Small ones:** `POWER.dyingS` and `LINE.flash.aheadM` are gone (nothing read them; it is dark after 0.28 s). The second picture of his hit, baked and never shown, is now shown between the pull back and the arms across. `BuildingView.update` has its comment back. The README says which stills exist only at 844. The sounds stay at factor 2.1 instead of the page's 2.4: with 2.4 the machines' end and his hit peak 2.8 dB above the Screamer's scream, over the epic's limit of 2 dB.
+
+**A fort that nobody leaves (the reviewer's measurement: 30 Walkers, 60 s):**
+
+| Turrets | Off for |
+| --- | --- |
+| 1 or 2 auto-turrets | 52 to 54 s |
+| 4 auto-turrets | 5.5 s |
+| 6 auto-turrets | 3.4 s |
+| Smart turrets | never |
+
+Mostly the turrets kill him themselves before he is in reach.
+
+**Checks after the fixes:** `gate:fast` green (7,042 tests, 62 skipped, build and cheat scan); the whole slow suite, 1,059 of 1,059. Browser again: solo 844 x 390 (off, his death, his hit) and the online room, all ok, machines back 1.6 to 1.8 s after the script saw him dead. The stills stay: none was taken at a moment that the fixes change. Not looked at in a browser: the endless vote, two lamps sharing a light, the first shot after the power is back (tests only); the sounds were not listened to.
+
 ## Change Log
 
 - 2026-12-25: built (rules, wire, art, sound, bots, tests, stills, measurements).
+- 2026-12-25: review findings fixed (F1 to F6, missing tests, small ones).
