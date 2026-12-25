@@ -17,6 +17,7 @@
   "coldM": 6,
   "coldBackM": 2,
   "linemanM": 12,
+  "grabAwayM": 1.6,
   "flankDistM": 1.4,
   "flankMarginDeg": 30,
   "flankKeepS": 2,

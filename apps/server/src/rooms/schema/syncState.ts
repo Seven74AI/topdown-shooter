@@ -341,6 +341,7 @@ function syncPlayer(s: PlayerState, p: SimPlayer, ackSeq: number): void {
   if (s.knockDx !== p.knockDx) s.knockDx = p.knockDx;
   if (s.knockDy !== p.knockDy) s.knockDy = p.knockDy;
   if (s.knockStepMm !== p.knockStepMm) s.knockStepMm = p.knockStepMm;
+  if (s.grab !== p.grabWire) s.grab = p.grabWire; // Story 15.7: offered, caught, held, a new end, free
   if (s.gear !== p.gear) s.gear = p.gear; // Story 5.11: on a purchase only
   if (s.protectTicks !== p.protectTicks) s.protectTicks = p.protectTicks; // Story 8.1: 40 changes after a mid-wave return, then none
   if (s.unlocks !== p.unlocks) s.unlocks = p.unlocks; // Story 7.4: once at run start
@@ -454,6 +455,7 @@ function resetPlayer(s: PlayerState): void {
   s.knockDx = 0;
   s.knockDy = 0;
   s.knockStepMm = 0;
+  s.grab = ""; // Story 15.7
   s.gear = 0; // Story 5.11: the next run starts with none
   s.reviveNeed = 0;
   s.consumable = CONSUMABLE_NONE; // Story 5.12: the next run starts empty

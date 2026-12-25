@@ -20,9 +20,11 @@ const SCREAMER = zombieTypeIndex("screamer");
 const RIOT = zombieTypeIndex("riot");
 const FIREFIGHTER = zombieTypeIndex("firefighter"); // Story 15.5
 const LINEMAN = zombieTypeIndex("lineman"); // Story 15.6
+const GRABBER = zombieTypeIndex("grabber"); // Story 15.7
 const BRUTE = zombieTypeIndex("brute");
 const SLEEPER = zombieTypeIndex("sleeper"); // Story 15.2: its own numbers are in `zombies/sleeper.test.ts`
 const STALKER = zombieTypeIndex("stalker"); // Story 15.4: `zombies/stalker.test.ts`
+const HUNTERS = [STALKER, GRABBER];
 /** 15.1's two, in their waves: what the tables below were worked out for. */
 const PAIR = [SCREAMER, -1, RIOT, -1];
 const noAi = { zombies: () => {} };
@@ -77,30 +79,37 @@ describe("Story 15.1: the draw (AC 1, 2)", () => {
     expect(screamers).toBeGreaterThan(110);
     expect(screamers).toBeLessThan(190);
     const w = world();
-    const [trick, , tank, surprise] = w.cast.types;
-    expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, trick, STALKER, -1, tank, surprise, -1, -1, -1, -1]); // Story 15.4: today's pool has a hunter, the Stalker in wave 5
+    const [trick, hunter, tank, surprise] = w.cast.types;
+    expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, trick, hunter, -1, tank, surprise, -1, -1, -1, -1]);
+    expect(HUNTERS).toContain(hunter); // Stories 15.4 / 15.7: today's pool has two hunters, one of them in wave 5
   });
 
-  it("Story 15.3: 600 seeds of today's pool: wave 4 brings the Screamer, the Sleeper or the Looter, a third each, wave 7 the Riot zombie, (Story 15.5) the Firefighter or (Story 15.6) the Lineman, a third each, wave 8 one of the ones left; wave 5 always the Stalker (Story 15.4)", () => {
+  it("Story 15.3: 600 seeds of today's pool: wave 4 brings the Screamer, the Sleeper or the Looter, a third each, wave 5 the Stalker (Story 15.4) or the Grabber (Story 15.7), half each, wave 7 the Riot zombie, (Story 15.5) the Firefighter or (Story 15.6) the Lineman, a third each, wave 8 one of the ones left", () => {
     const three = [SCREAMER, SLEEPER, zombieTypeIndex("looter")];
     const forts = [RIOT, FIREFIGHTER, LINEMAN];
     const tanks = [0, 0, 0];
     const tanksLast = [0, 0, 0];
     const seen = [0, 0, 0];
     const last = [0, 0, 0];
+    const hunters = [0, 0];
+    const huntersLast = [0, 0];
     for (let seed = 1; seed <= 600; seed++) {
       const [trick, hunter, tank, surprise] = drawOf(balance.waves.cast.families as string[][], seed) as [number, number, number, number];
-      expect(hunter).toBe(STALKER);
-      expect([trick, tank]).not.toContain(surprise);
+      expect(HUNTERS).toContain(hunter);
+      expect([trick, hunter, tank]).not.toContain(surprise);
       seen[three.indexOf(trick)]!++;
       tanks[forts.indexOf(tank)]!++;
+      hunters[HUNTERS.indexOf(hunter)]!++;
       if (forts.includes(surprise)) tanksLast[forts.indexOf(surprise)]!++;
+      else if (HUNTERS.includes(surprise)) huntersLast[HUNTERS.indexOf(surprise)]!++;
       else last[three.indexOf(surprise)]!++;
     }
     for (const n of seen) expect(n).toBeGreaterThan(160);
     for (const n of tanks) expect(n).toBeGreaterThan(160);
-    for (const n of [...last, ...tanksLast]) expect(n).toBeGreaterThan(70);
-    expect([...seen, ...tanks, ...last, ...tanksLast].reduce((a, b) => a + b)).toBe(1800);
+    for (const n of hunters) expect(n).toBeGreaterThan(260);
+    for (const n of [...last, ...tanksLast]) expect(n).toBeGreaterThan(70); // about 80 of the 600 each
+    for (const n of huntersLast) expect(n).toBeGreaterThan(40); // about 60 each
+    expect([...seen, ...tanks, ...last, ...tanksLast, ...hunters, ...huntersLast].reduce((a, b) => a + b)).toBe(2400);
   });
 
   it("Story 15.3: one Looter a wave, whatever the players, from its wave to wave 9, and one alive", () => {
@@ -211,7 +220,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     for (const [n, rows] of Object.entries(TABLE)) {
       rows.forEach(([walker, runner, crawler, spitter, bloater, screamer, riot, brute], i) => {
         const w = atWave(Number(n), { players: 4 - i });
-        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0, lineman: 0 });
+        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0, lineman: 0, grabber: 0 });
         expect([w.waves.size, sum(w)]).toEqual([SIZES[Number(n)]?.[i], SIZES[Number(n)]?.[i]]);
       });
     }
@@ -254,7 +263,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     rows.forEach((row, i) => {
       const w = atWave(from + i, opts);
       const [walker, runner, crawler, spitter, bloater, screamer, riot, brute] = row;
-      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0, lineman: 0 });
+      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0, lineman: 0, grabber: 0 });
       expect([w.waves.size, sum(w)]).toEqual([sizes[i], sizes[i]]);
     });
   });

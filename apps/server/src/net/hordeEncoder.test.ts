@@ -5,6 +5,7 @@ import {
   HORDE_VIEW_MARGIN_M,
   TICK_DT_S,
   TICK_RATE_HZ,
+  VIEW_TICK_SCALE,
   VIEW_WIDTH_M,
   ZOMBIE_SLOT_HOLD_TICKS,
   ZOMBIE_STATE,
@@ -18,6 +19,7 @@ import {
   SCREAM_RUSH_BIT,
   FROZEN_RUSH_BIT,
   isScreamClockTypeState,
+  boostedOfTypeState,
   quantizeHeading,
   screamElapsedTicks,
   ticksFor,
@@ -413,6 +415,42 @@ describe("Story 15.4: a Stalker on every phone", () => {
       enc.send(world, client, newHordeStats(), 24, 16);
       const rec = client.decoded[0]!.recs[0]!;
       expect([stateOfTypeState(rec.typeState), (rec.typeState & FROZEN_RUSH_BIT) !== 0]).toEqual([ZOMBIE_STATE.FROZEN, rushing]);
+    }
+  });
+});
+
+describe("Story 15.7: a Grabber on the wire", () => {
+  /** Each tick of a warning, a snatch, a hold and a slip, as the phone reads it. */
+  function play(type: "grabber" | "walker", rushing: boolean) {
+    const { world, enc, client } = setup();
+    addPlayer(world, "p1", 40, 28);
+    world.run.phase = "wave";
+    const p = world.players.get("p0")!;
+    const id = spawnZombie(world, type, p.x - 0.8, p.y + 0.6, true);
+    world.zombies.hp[id] = 1e6;
+    if (rushing) world.waves.rushing = true;
+    world.zombies.waveZombie[id] = 1;
+    const rows: { state: number; exact: boolean; quick: boolean }[] = [];
+    for (let t = 0; t < 150; t++) {
+      setInput(world, "p0", { ...NEUTRAL_INPUT, seq: t + 1, viewTick: world.tick * VIEW_TICK_SCALE });
+      step(world, TICK_DT_S);
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), p.x, p.y);
+      const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === id) as Rec;
+      const f = world.zombies.facing[id] as number;
+      rows.push({ state: stateOfTypeState(rec.typeState), exact: rec.heading === quantizeHeading(Math.cos(f), Math.sin(f)), quick: boostedOfTypeState(rec.typeState) });
+    }
+    return rows;
+  }
+  it("points where it reaches in every tick of the warning and the hold; its last bit says it rushes", () => {
+    for (const rushing of [false, true]) {
+      const rows = play("grabber", rushing);
+      const busy = rows.filter((r) => r.state === ZOMBIE_STATE.SNATCH || r.state === ZOMBIE_STATE.HOLD || r.state === ZOMBIE_STATE.SLIP);
+      const warn = rows.filter((r) => r.state === ZOMBIE_STATE.WINDUP || r.state === ZOMBIE_STATE.RUSH_WINDUP);
+      expect(warn.length).toBeGreaterThan(10);
+      expect(busy.filter((r) => r.state === ZOMBIE_STATE.HOLD).length).toBeGreaterThan(80);
+      expect([...warn, ...busy].filter((r) => !r.exact)).toEqual([]);
+      expect(new Set(busy.map((r) => r.quick))).toEqual(new Set([rushing]));
     }
   });
 });

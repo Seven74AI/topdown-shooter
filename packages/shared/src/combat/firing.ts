@@ -34,6 +34,7 @@ import { rewindTicksFor, rewoundView } from "./rewind";
 import { bossBodyOn } from "../boss/bossState";
 import { applyBossDamage, bossCircleHitBySegment, zombieUnderBoss } from "../boss/bossDamage";
 import { pelletDirection, rotateBySeqSpread, seqPelletRoll } from "./spread";
+import { isGrabbed, stepGrab } from "../player/grab";
 import { bulletBlockT } from "./cover";
 import { onSpecialShot, specialShotTarget } from "../events/specialEvents";
 import { gasTankT } from "../events/gasLeak";
@@ -114,7 +115,7 @@ function weaponTick(world: World, p: PlayerState, dtS: number, input: PlayerInpu
  * Weapon swap (FR5): a swap tap with a second weapon starts a `balance.player.swapS` swap (0.3 s);
  * swapping away cancels a reload in progress; when the swap ends the other slot becomes active and,
  * if its magazine is empty, a full reload starts. Taps during a swap or with one weapon are ignored.
- * Returns true while swapping (no firing this tick).
+ * Story 15.7: nor does a held player's tap do anything. Returns true while swapping (no firing this tick).
  */
 function updateSwap(world: World, p: PlayerState, input: PlayerInput | undefined): boolean {
   const lo = p.loadout;
@@ -138,7 +139,7 @@ function updateSwap(world: World, p: PlayerState, input: PlayerInput | undefined
     }
     return true;
   }
-  if (!input?.swap || !lo.slots[1] || p.status !== "alive") return false;
+  if (!input?.swap || !lo.slots[1] || p.status !== "alive" || isGrabbed(p)) return false;
   const current = activeSlot(lo);
   current.reloadTicks = 0; // swapping away cancels the reload
   lo.swapTicks = ticksFor(world.balance.player.swapS);
@@ -453,6 +454,7 @@ let dryFire = false;
 export function skippedInputWeaponTick(world: World, playerId: string, input: PlayerInput): void {
   const p = world.players.get(playerId);
   if (!p) return; // a skipped input is a real seq: it runs even after a starved tick
+  stepGrab(world, p, input, true, true); // Story 15.7: it has seen what it has seen
   dryFire = true;
   try {
     updatePlayerWeapon(world, p, TICK_DT_S, input);

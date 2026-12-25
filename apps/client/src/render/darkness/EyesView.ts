@@ -11,6 +11,7 @@ const BRUTE = ZOMBIE_TYPES.indexOf("brute");
 const LOOTER = ZOMBIE_TYPES.indexOf("looter");
 const FIREFIGHTER = ZOMBIE_TYPES.indexOf("firefighter");
 const LINEMAN = ZOMBIE_TYPES.indexOf("lineman");
+const GRABBER = ZOMBIE_TYPES.indexOf("grabber");
 
 /** Reads the zombies' drawn images (ZombieView). */
 export interface DrawnZombies {
@@ -19,6 +20,8 @@ export interface DrawnZombies {
   faceUp?(id: number): boolean;
   /** Story 15.4: a Stalker's eyes (m ahead of its middle); 0: where every zombie's are. */
   eyesAheadM?(id: number): number;
+  /** Story 15.7: how far ahead of a Grabber's middle its face is now (m): the head goes back in the warning and forward in the hold. */
+  faceAheadM?(id: number): number;
 }
 
 /** Story 14.3: the thrown-back face's sockets: nearer the neck (m) and closer together (× the eyes' size). */
@@ -40,7 +43,7 @@ const LINEMAN_FORWARD_M = 0.31;
  */
 export class EyesView {
   private readonly pool: Phaser.GameObjects.Image[] = [];
-  /** What each pooled image shows: 0 the eyes, 1 a Brute's, 2 a thrown-back face's, 3 a Looter's, 4 a Firefighter's, 5 a Lineman's (that size too). */
+  /** What each pooled image shows: 0 the eyes, 1 a Brute's, 2 a thrown-back face's, 3 a Looter's, 4 a Firefighter's, 5 a Lineman's, 6 a Grabber's (that size too). */
   private readonly kind: Uint8Array;
   private shown = 0;
   private readonly radius: Float32Array;
@@ -78,8 +81,8 @@ export class EyesView {
         const dy = d.y - meY;
         if (dx * dx + dy * dy > r2) continue;
         const type = z.type[id] as number;
-        const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : type === LOOTER ? 3 : type === FIREFIGHTER ? 4 : type === LINEMAN ? 5 : 0;
-        const fwd = kind === 2 ? FACE_UP_FORWARD_M : kind === 3 ? LOOTER_FORWARD_M : kind === 4 ? FIREFIGHTER_FORWARD_M : kind === 5 ? LINEMAN_FORWARD_M : zombies.eyesAheadM?.(id) || (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
+        const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : type === LOOTER ? 3 : type === FIREFIGHTER ? 4 : type === LINEMAN ? 5 : type === GRABBER ? 6 : 0;
+        const fwd = kind === 2 ? FACE_UP_FORWARD_M : kind === 3 ? LOOTER_FORWARD_M : kind === 4 ? FIREFIGHTER_FORWARD_M : kind === 5 ? LINEMAN_FORWARD_M : kind === 6 && zombies.faceAheadM ? zombies.faceAheadM(id) : zombies.eyesAheadM?.(id) || (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
         const img = this.pool[n] as Phaser.GameObjects.Image;
         if (this.kind[n] !== kind || !img.visible) {
           this.kind[n] = kind;

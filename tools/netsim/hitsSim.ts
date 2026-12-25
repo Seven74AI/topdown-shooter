@@ -190,7 +190,7 @@ export const emptySmooth = (): Smooth => ({ freezes: 0, freezeFrames: 0, renderB
 export const FAN_EPS_RAD = 1e-4;
 
 /** Ordered FIFO with `dueMs`. Loss: a held message and everything behind it wait (TCP head-of-line). */
-class Link<T> {
+export class Link<T> {
   private readonly items: { due: number; v: T }[] = [];
   private lastDue = -Infinity;
   /** Story 8.8: stalls injected on this link. */

@@ -33,6 +33,7 @@ const balance = loadBalance();
  * tick for tick and they do. 97 has all of the above, and a Stalker).
  * Its review: 97 → 105 (bots shoot a Stalker by its distance, no longer before everyone: seed 97's bots no longer reroll; with the
  * old rule they do, with the old windup they don't. 105 has all of the above).
+ * Story 15.7: 105 stays (the Grabber joined the cast; checked on the merge with 15.4 to 15.6: it still has all of the above).
  */
 const SEED = 105;
 const PLAYERS = 2;

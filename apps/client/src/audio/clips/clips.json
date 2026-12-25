@@ -1650,5 +1650,62 @@
     "url": "https://freesound.org/people/janbezouska/sounds/399183/"
    }
   ]
+ },
+ "z_grabber_warn": {
+  "freesoundId": 676988,
+  "name": "Stretch - Short",
+  "author": "NearTheAtmoshphere",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/NearTheAtmoshphere/sounds/676988/",
+  "seconds": 0.82,
+  "kbps": 64,
+  "bytes": 7149,
+  "mixedWith": [
+   {
+    "freesoundId": 676479,
+    "name": "Beast 6",
+    "author": "NearTheAtmoshphere",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/NearTheAtmoshphere/sounds/676479/"
+   }
+  ]
+ },
+ "z_grabber_snatch": {
+  "freesoundId": 60004,
+  "name": "Fast Sword Swing Sound",
+  "author": "qubodup",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/qubodup/sounds/60004/",
+  "seconds": 0.7,
+  "kbps": 64,
+  "bytes": 6104,
+  "mixedWith": [
+   {
+    "freesoundId": 495118,
+    "name": "Wet Splat 1.mp3",
+    "author": "nebulasnails",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/nebulasnails/sounds/495118/"
+   }
+  ]
+ },
+ "z_grabber_hold": {
+  "freesoundId": 676986,
+  "name": "Stretch - Long",
+  "author": "NearTheAtmoshphere",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/NearTheAtmoshphere/sounds/676986/",
+  "seconds": 3.0,
+  "kbps": 64,
+  "bytes": 24494,
+  "mixedWith": [
+   {
+    "freesoundId": 803939,
+    "name": "Creature Monster Alien Vocal FX (part 2)-056.wav",
+    "author": "CVLTIV8R",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/CVLTIV8R/sounds/803939/"
+   }
+  ]
  }
 }

@@ -5,6 +5,8 @@ import { snapshotBodies } from "../bodies/bodies";
 import { snapshotLoot } from "../loot/lootBag";
 import { snapshotSpecial } from "../events/eventState";
 import type { World } from "./world";
+import type { PlayerState } from "../player/player";
+import { GRAB, withoutGrab } from "../player/grab";
 import { snapshotShop } from "../economy/shopCards";
 import { snapshotBoss } from "../boss/bossState";
 import { HIT_MEMORY } from "../combat/projectilePool";
@@ -19,6 +21,11 @@ import { FLAME_SLOTS, KNOCK_MEMORY, zombieTypeOf } from "../zombies/zombiePool";
 
 const sortedEntries = <V>(map: ReadonlyMap<string, V>): [string, V][] =>
   [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+/** Story 15.7: a player's fields; those of a Grabber's hold only while there is one (so a run without keeps its digest). */
+function plainPlayer(p: Readonly<PlayerState>, tick: number): Partial<PlayerState> {
+  return p.grabPhase !== GRAB.NONE || p.grabSafeTick > tick ? { ...p } : withoutGrab(p);
+}
 
 /**
  * Plain-data view of the World (no functions, Maps as sorted arrays), for determinism tests
@@ -47,7 +54,7 @@ function snapshotZombies(world: World) {
       holdTicks: z.holdTicks[id], // Story 5.14
       lureTicks: z.lureTicks[id], // Story 6.8
       ...((z.boostTicks[id] as number) > 0 ? { boostTicks: z.boostTicks[id] } : {}), // Story 14.3: only while sped up
-      ...(world.balance.zombies.types[zombieTypeOf(z, id)]?.shield ? { facing: z.facing[id] } : {}), // Story 14.4: only for a shield
+      ...(world.balance.zombies.types[zombieTypeOf(z, id)]?.shield || world.balance.zombies.types[zombieTypeOf(z, id)]?.grab ? { facing: z.facing[id] } : {}), // Story 14.4: only for a shield; Story 15.7: and a Grabber
       ...((z.lieHp[id] as number) !== 0 || (z.lieTicks[id] as number) !== 0 ? { lieHp: z.lieHp[id], lieTicks: z.lieTicks[id] } : {}), // Story 15.2: only a Sleeper that lies or is getting up
       ...(stealOf(world, id) ? { bag: { owner: z.bagOwner.slice(id * BAG_SEATS, (id + 1) * BAG_SEATS), amount: Array.from(z.bagAmount.subarray(id * BAG_SEATS, (id + 1) * BAG_SEATS)), lost: z.bagLost[id] }, stealTicks: z.stealTicks[id] } : {}), // Story 15.3: only a Looter
       stampedeHit: z.stampedeHit[id],
@@ -202,7 +209,7 @@ export function snapshotWorld(world: World) {
         [
           id,
           {
-            ...p,
+            ...plainPlayer(p, world.tick),
             loadout: {
               active: p.loadout.active,
               swapTicks: p.loadout.swapTicks,
@@ -239,7 +246,7 @@ export function snapshotWorld(world: World) {
                   buildIdx: h.buildIdx,
                   atTick: h.atTick,
                   player: {
-                    ...h.player,
+                    ...plainPlayer(h.player, world.tick),
                     loadout: { active: h.player.loadout.active, swapTicks: h.player.loadout.swapTicks, slots: h.player.loadout.slots.map((s) => (s ? { ...s } : null)) },
                   },
                 },

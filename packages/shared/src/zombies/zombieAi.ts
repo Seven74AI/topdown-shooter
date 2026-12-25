@@ -12,7 +12,7 @@ import { PUSH_ESCAPED, PUSH_STUCK, distanceToBox, hasObstacles, pushOutOfBuildin
 import { buildingById, damageBuilding, type Building } from "../buildings/buildings";
 import { FLOW_CELL_M, ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { LURE_READY, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell, flowSharedMaxAgeTicks, flowStepBuilding, inFlankCone, isWideType, wideGapRing, type FlowField, type NavGrid, type ZombieProgress } from "./flowField";
-import { ZOMBIE_STATE, ZOMBIE_TYPES, isFleeingState, isFrozenState, isLyingState, isRushState, isWindupState } from "./zombieTypes";
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isFleeingState, isFrozenState, isGrabState, isGrabberBusyState, isLyingState, isRushState, isWindupState } from "./zombieTypes";
 import { knockPlayer } from "../player/knockback";
 import { meleeLineClear, segmentBoxEntryT } from "../combat/cover";
 import { segmentHitsFire } from "../decay/fire";
@@ -23,6 +23,7 @@ import { BLOATER_SWELL_WEAPON, burstBurntSwells, startSwell, tickSwell } from ".
 import { killZombie } from "./zombiePool";
 import { updateScreamers } from "./screamer";
 import { rebuildZombieGrid, updateSleepers } from "./sleeper";
+import { updateGrabbers } from "./grabber";
 import { updateLooters } from "./looter";
 import { updateStalkers } from "./stalker";
 import { fleeSteer, fleeVel, roundTo, sneakRound } from "./wayOut";
@@ -158,7 +159,8 @@ function nearestInFront(world: World, id: number, x: number, y: number, shield: 
  * hits anything meanwhile, not even a wall it touches while a bear trap holds it (review L1). Story 15.2: nor a Sleeper getting up. Story 15.4: nor a frozen Stalker.
  */
 function isBusy(stats: Readonly<ZombieTypeStats>, state: number): boolean {
-  return state === ZOMBIE_STATE.SCREAM || state === ZOMBIE_STATE.RISING || isFrozenState(state) || ((stats.windupS > 0 || stats.scream !== undefined) && isWindupState(state));
+  if (isGrabberBusyState(state)) return true; // Story 15.7
+  return state === ZOMBIE_STATE.SCREAM || state === ZOMBIE_STATE.RISING || isFrozenState(state) || ((stats.windupS > 0 || stats.scream !== undefined || stats.grab !== undefined) && isWindupState(state));
 }
 
 /** Story 6.8 (F5): a standing player's centre is within `m` of (x, y). */
@@ -314,6 +316,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
   // Story 14.3: warnings and screams before anyone moves, so a scream speeds everyone up on the same tick (never by loop order).
   updateScreamers(world);
   updateStalkers(world); // Story 15.4: a look stops it before it steps or hits this tick
+  updateGrabbers(world); // Story 15.7: here too, before anyone moves
   const boostMps = world.balance.zombies.types.runner?.speedMps ?? 0;
 
   // Pass 1: desired velocity + separation, from positions at the start of the tick.
@@ -390,7 +393,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       vy = fleeVel.y;
     }
     // Story 15.3: a Looter sneaks up to the players only (never a survivor), and stops short of them.
-    const target = holds || stampede || lureWalk || flees ? null : stats.steal ? nearestPlayer(x, y) : nearestAlivePlayer(x, y);
+    const target = holds || stampede || lureWalk || flees ? null : stats.steal || stats.grab ? nearestPlayer(x, y) : nearestAlivePlayer(x, y);
     const standOff = stats.steal ? stats.steal.standOffM : 0;
     let wideCounted = false; // Story 6.13: `wideStall` ran this tick (else its record is cleared below)
     if (target) {
@@ -531,7 +534,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
     // Story 5.14 (AC 3): a held zombie isn't moved by a player body or a push-out; its hold burns
     // one tick per movement tick (it still attacks below).
     const inJaws = (pool.holdTicks[id] as number) > 0;
-    const held = inJaws || pool.state[id] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[id] as number); // Story 15.2: getting up, it stays where it lay; Story 15.4: frozen, where it stands
+    const held = inJaws || pool.state[id] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[id] as number) || isGrabState(pool.state[id] as number); // Story 15.2: getting up, it stays where it lay; Story 15.4: frozen, where it stands; Story 15.7: so does a Grabber behind the player it holds
     if (inJaws) pool.holdTicks[id] = (pool.holdTicks[id] as number) - 1;
     // Story 6.8 (F7): a stampede Runner hits each standing player it touches once, on its own mask; never bites or swings.
     const stampede = pool.state[id] === ZOMBIE_STATE.STAMPEDE;
@@ -562,8 +565,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
       if (gapSwing && !isWindupState(pool.state[id] as number)) startWindup(world, id, stats);
       if (stampede) {
         // Story 6.8: pushed out of the player above, the hit is `stampedeContact`'s (no shove, D5).
-      } else if (stats.steal) {
-        // Story 15.3: a Looter hurts nobody.
+      } else if (stats.steal || stats.grab) {
+        // Story 15.3: a Looter hurts nobody. Story 15.7: a Grabber only by holding (`updateGrabbers`).
       } else if (ex !== undefined) {
         // Story 5.8 (FR-A): a Bloater never bites: touching a standing player starts its swell.
         if (!swelling && d <= contact + CONTACT_EPS_M) startSwell(world, id, ex);
@@ -969,8 +972,8 @@ function resolveOverlaps(world: World): void {
       // Story 5.8 (FR-A): a swelling Bloater is not pushed by the crowd: the other body moves it all.
       // Story 5.14 (AC 3): nor is a zombie held in a bear trap (two pinned bodies: neither moves).
       // Story 15.2: nor a Sleeper getting up. Story 15.4: nor a frozen Stalker.
-      const fi = pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[id] as number) || (pool.holdTicks[id] as number) > 0;
-      const fj = pool.state[j] === ZOMBIE_STATE.SWELL || pool.state[j] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[j] as number) || (pool.holdTicks[j] as number) > 0;
+      const fi = pool.state[id] === ZOMBIE_STATE.SWELL || pool.state[id] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[id] as number) || (pool.holdTicks[id] as number) > 0 || isGrabState(pool.state[id] as number); // Story 15.7
+      const fj = pool.state[j] === ZOMBIE_STATE.SWELL || pool.state[j] === ZOMBIE_STATE.RISING || isFrozenState(pool.state[j] as number) || (pool.holdTicks[j] as number) > 0 || isGrabState(pool.state[j] as number);
       if (fi && fj) {
         hi = 0;
         hj = 0;

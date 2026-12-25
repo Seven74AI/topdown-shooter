@@ -8,6 +8,7 @@ import { queryRadius } from "../core/spatialGrid";
 import { type Building, damageBuilding } from "../buildings/buildings";
 import { circleOverlapsBox, pushOutOfBuildings, pushed } from "../buildings/collision";
 import { zombieCandidates as candidates } from "../combat/scratch";
+import { isGrabbed } from "../player/grab";
 import type { PlayerState } from "../player/player";
 import { FLOW_UNREACHED, flowCellAt, flowCellCenterX, flowCellCenterY, flowNearestReachedCell, flowNextCell } from "../zombies/flowField";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
@@ -472,7 +473,7 @@ export function pushSurvivorsFromBody(world: World, x: number, y: number): boole
       pushBackupY[i] = p.y;
     }
     i++;
-    if (p.status !== "alive") continue;
+    if (p.status !== "alive" || isGrabbed(p)) continue; // Story 15.7: nothing pushes a held player
     const min = R + p.radiusM;
     let dx = p.x - x;
     let dy = p.y - y;

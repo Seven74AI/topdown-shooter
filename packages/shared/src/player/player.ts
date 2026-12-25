@@ -4,6 +4,7 @@ import { createLoadout, type Loadout } from "../combat/loadout";
 import { bossSlotOf, clearBossThreatSlot } from "../boss/target";
 import { claimFlameSlot, releaseFlameSlot } from "../combat/flame";
 import { ALL_UNLOCKED, NO_UNLOCK } from "../meta/pool";
+import { NO_LEAD } from "./grab";
 import { NO_TRAINING, clampLevel, trainedMaxHp, trainedStartMoney, type TrainingLevels } from "../meta/training";
 
 /**
@@ -91,6 +92,27 @@ export interface PlayerState {
   knockDx: number;
   knockDy: number;
   knockStepMm: number;
+  /**
+   * Story 15.7 (`player/grab.ts`): a Grabber's hold. `grabPhase` (`GRAB`: none, offered, caught, held), the Grabber's slot,
+   * where it stood when it snatched and the way it looked (× 127), the ticks it snatched and lets go at (as the player
+   * SEES them), and the way away from it (× 127). On the wire as one text, `grabWire`: the phone decides start and end on the same input.
+   */
+  grabWire: string;
+  grabPhase: number;
+  grabBy: number;
+  grabX: number;
+  grabY: number;
+  grabFx: number;
+  grabFy: number;
+  grabTick: number;
+  grabEndTick: number;
+  grabDx: number;
+  grabDy: number;
+  /** `grabSafeTick`: nobody can grab this player before this tick. Server / solo only: its Grabber still lives; ticks held so far; `grab.ts › noteView`. */
+  grabHurts: boolean;
+  grabServed: number;
+  grabSafeTick: number;
+  grabLead: number;
   /** Story 5.4: this player's flame slot (`world.flameSlots`; 255 = none: their flames hurt nothing). */
   flameSlot: number;
   /** Story 5.4: flamed on the last weapon tick (burst edges: `weapon.flame_started` / `_stopped`). */
@@ -238,6 +260,21 @@ export function addPlayer(world: World, id: string, x: number, y: number, init: 
     knockDx: 0,
     knockDy: 0,
     knockStepMm: 0,
+    grabWire: "", // Story 15.7
+    grabPhase: 0,
+    grabBy: 0,
+    grabX: 0,
+    grabY: 0,
+    grabFx: 0,
+    grabFy: 0,
+    grabTick: 0,
+    grabEndTick: 0,
+    grabDx: 0,
+    grabDy: 0,
+    grabHurts: false,
+    grabServed: 0,
+    grabSafeTick: 0,
+    grabLead: NO_LEAD,
     flameSlot: 255, // Story 5.4: set by claimFlameSlot below
     flaming: false,
     flameClock: [0, 0, 0, 0],

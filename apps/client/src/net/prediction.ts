@@ -1,6 +1,7 @@
 import {
   NEUTRAL_INPUT,
   chargeKnockStepMm,
+  readGrab,
   PREDICTION_SYSTEMS,
   TICK_DT_S,
   addPlayer,
@@ -115,6 +116,11 @@ export class Predictor {
   /** Story 5.7: movement ticks of a knockback the predicted player still slides (tests). */
   get knockTicks(): number {
     return this.player?.knockTicks ?? 0;
+  }
+
+  /** Story 15.7: my survivor after my latest input (its hold: `player/grab.ts`); null before the first snapshot. */
+  get me(): Readonly<PlayerState> | null {
+    return this.player;
   }
 
   /** Story 3.9: movement ticks the predicted player is still slowed (tests, the overlay). */
@@ -238,8 +244,9 @@ export class Predictor {
    * Story 5.11: and the owned `gear` (the running shoes' speed bonus): the replay from `ackSeq`
    * moves at the server's speed from the first state that shows the shoes (gear never changes in a
    * wave, so no input in flight straddles a purchase).
+   * Story 15.7: and a Grabber's hold (`grab`, the state's text): the replay enters and leaves it on the server's inputs.
    */
-  reconcile(ackSeq: number, x: number, y: number, status: PlayerStatus, slowTicks = 0, slowPct = 0, knockTicks = 0, knockDx = 0, knockDy = 0, knockStepMm = 0, gear = 0): void {
+  reconcile(ackSeq: number, x: number, y: number, status: PlayerStatus, slowTicks = 0, slowPct = 0, knockTicks = 0, knockDx = 0, knockDy = 0, knockStepMm = 0, gear = 0, grab = ""): void {
     if (ackSeq < this.lastAck) return;
     this.lastAck = ackSeq;
     const first = this.player === null;
@@ -260,6 +267,7 @@ export class Predictor {
     p.knockDy = knockDy;
     p.knockStepMm = knockStepMm;
     p.gear = gear; // Story 5.11
+    readGrab(p, grab); // Story 15.7
     const newKnock = knockTicks > 0 && ackSeq + knockTicks !== this.knockEndSeq;
     if (knockTicks > 0) this.knockEndSeq = ackSeq + knockTicks;
     // Story 6.6: a charge shove (its own mm per tick) slides in from further (shove + body push-out).
@@ -414,4 +422,5 @@ function copyMovement(to: MutableInput, from: PlayerInput): void {
   to.swap = false;
   to.consumable = false;
   to.isMouse = from.isMouse;
+  to.viewTick = from.viewTick; // Story 15.7: a hold starts and ends by what the input had seen
 }

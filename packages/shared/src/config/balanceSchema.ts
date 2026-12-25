@@ -310,6 +310,40 @@ export const drainSchema = z
 export type DrainStats = z.infer<typeof drainSchema>;
 
 /**
+ * Story 15.7 (designer 2026-12-24): a Grabber. A standing player within `reachM`: it stops and opens its arms (`openS`), then
+ * snatches the nearest in reach and in its front half. The arms take `closeS` to close; it holds whoever is still within
+ * `missM` by then, from `holdM` behind them, for `holdS` (`aloneS` when nobody else stands), at `hurt` HP every `hurtEveryS`.
+ * Missed or done, it is helpless for `slipS`; whoever was held can't be grabbed again for `safeS`. A held player aims at most
+ * `aimCos` (a cosine: prediction uses no angles) from straight away from it. `lateS`: the longest the server waits for a
+ * silent player to have seen something; `viewLateS`: the oldest view it believes on an input before the arms are shut; `viewSlackS`, `viewDrift` (ticks an input): how far a view may fall behind the player's own inputs (`player/grab.ts`).
+ */
+export const grabSchema = z
+  .object({
+    reachM: z.number().positive().max(5),
+    openS: z.number().positive().max(5),
+    closeS: z.number().positive().max(2),
+    missM: z.number().positive().max(5),
+    holdM: z.number().positive().max(2),
+    holdS: z.number().positive().max(20),
+    aloneS: z.number().positive().max(20),
+    slipS: z.number().positive().max(5),
+    safeS: z.number().min(0).max(20),
+    hurt: z.number().int().positive().max(100),
+    hurtEveryS: z.number().positive().max(5),
+    aimCos: z.number().min(0).max(1),
+    lateS: z.number().positive().max(3),
+    viewLateS: z.number().positive().max(3),
+    viewSlackS: z.number().positive().max(1),
+    viewDrift: z.number().min(0).max(1),
+  })
+  .strict()
+  .refine((g) => [g.openS, g.closeS, g.holdS, g.aloneS, g.slipS, g.safeS, g.hurtEveryS, g.lateS, g.viewLateS].every(wholeTicks), "grab times must be whole numbers of ticks")
+  .refine((g) => g.viewLateS <= g.lateS, "grab.viewLateS must not be over lateS")
+  .refine((g) => g.missM > g.reachM, "grab.missM must be over reachM")
+  .refine((g) => g.aloneS <= g.holdS, "grab.aloneS must not be over holdS");
+export type GrabStats = z.infer<typeof grabSchema>;
+
+/**
  * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
  * in between) → it stops and warns for `windupS`, then every zombie within `radiusM` whose type `hearsScream` moves at the
  * Runner's `speedMps` for `boostS`; it stands `screamS` (the scream) + `recoverS` more, then walks on. `cooldownS` = scream
@@ -419,6 +453,8 @@ export const zombieTypeSchema = z
     cold: coldSchema.optional(),
     /** Story 15.6: turrets and floodlights near it are off (Linemen); absent = never. */
     drain: drainSchema.optional(),
+    /** Story 15.7: holds a player still (Grabbers); absent = never. */
+    grab: grabSchema.optional(),
   })
   .strict();
 
@@ -967,6 +1003,8 @@ export const botsSchema = z
     coldBackM: z.number().min(0).max(20).default(2),
     /** Story 15.6: the bot nearest to a Lineman this near (m; 0 = never) and in its gun's range shoots it first. */
     linemanM: z.number().min(0).max(20).default(12),
+    /** Story 15.7: a bot walks away from a Grabber that opens its arms within this. */
+    grabAwayM: z.number().min(0).max(5).default(1.6),
     /** … at this distance (centre to centre) … */
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */

@@ -388,6 +388,18 @@ describe("Story 15.2: only this run's cast is baked", () => {
     expect(names[6]).toBe(`${walkFrame("stalker", 0, 0)} false`);
   });
 
+  it("Story 15.7: one that is on the screen goes before everything that waits, once each (who joins late has no card before it)", () => {
+    const { b, page } = run();
+    page();
+    requestCast(bit("riot") | bit("grabber"));
+    expect(typesOf(b)[0]).not.toBe("grabber");
+    castSeen(ZOMBIE_TYPES.indexOf("grabber"));
+    expect(typesOf(b)[0]).toBe("grabber");
+    castSeen(ZOMBIE_TYPES.indexOf("riot"));
+    castSeen(ZOMBIE_TYPES.indexOf("grabber")); // it was there before: the two don't change places each frame
+    expect(typesOf(b)[0]).toBe("riot");
+  });
+
   it("with the worker: the frames it already has are brought forward by name", () => {
     const { b, page } = run();
     page();
@@ -427,5 +439,17 @@ describe("Story 15.2: only this run's cast is baked", () => {
     expect([...b.sheets.keys()].some((k) => k.includes("riot"))).toBe(false);
     requestCast(bit("riot"));
     expect(typesOf(b)).toContain("riot");
+  });
+
+  it("Story 15.7 review L4: one on the screen comes before the others in the next run too (and after a reconnect, which starts a scene anew)", () => {
+    const { b, page } = run();
+    page();
+    for (let k = 0; k < 2; k++) {
+      requestCast(bit("riot") | bit("grabber"), coming("riot"));
+      expect(typesOf(b)[0], `run ${k + 1}`).toBe("riot");
+      castSeen(ZOMBIE_TYPES.indexOf("grabber"));
+      expect(typesOf(b)[0], `run ${k + 1}`).toBe("grabber");
+      forgetCast({ textures: { exists: () => true, remove: () => {} } } as never);
+    }
   });
 });

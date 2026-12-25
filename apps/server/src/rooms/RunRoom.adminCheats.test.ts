@@ -1,6 +1,6 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
 import { randomBytes } from "node:crypto";
-import { C2S, damagePlayerBy, downPlayer, isGodFor, skipWave } from "@topdown/shared";
+import { C2S, GRAB, damagePlayerBy, downPlayer, isGodFor, skipWave, spawnZombie } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { accountsRepo, adminsRepo } from "../db/accountsRepo";
 import { type Database, openPglite } from "../db/client";
@@ -220,6 +220,28 @@ describe("Story 10.12: admin cheats online", () => {
     await vi.waitFor(() => expect(world(l2).players.has("p1")).toBe(false));
     expect(world(l2).godPlayers.has("p1")).toBe(false);
     await cy.leave(true);
+  });
+
+  it("Story 15.7: Restart in the middle of a Grabber's hold: free in the new run, on every screen", async () => {
+    const l = await lobby(colyseus, [await adminPlayer("Ana"), await newPlayer(database, "Bo")]);
+    await start(l);
+    await toWave(l);
+    const w = world(l);
+    const bo = [...w.players.values()][1]!;
+    w.waves.paused = true;
+    bo.x = bo.prevX = bo.x + 6; // it can only mean Bo
+    w.zombies.hp[spawnZombie(w, "grabber", bo.x, bo.y - 0.9, true)] = 1e6;
+    const grabs = (c: (typeof l.clients)[number]): string[] => {
+      const out: string[] = [];
+      c.state.players.forEach((p) => void (p.grab && !p.grab.startsWith(`${GRAB.NONE},`) && out.push(p.grab)));
+      return out;
+    };
+    for (const c of l.clients) await vi.waitFor(() => expect(grabs(c)).toHaveLength(1), { timeout: 5000 });
+    expect(bo.grabPhase).not.toBe(GRAB.NONE);
+    l.clients[0]!.send(C2S.ADMIN_CHEAT, { cheat: "restart", seed: 4242 });
+    await vi.waitFor(() => expect(l.room.controller !== null && world(l) !== w).toBe(true), { timeout: 5000 });
+    for (const c of l.clients) await vi.waitFor(() => expect([c.state.phase, ...grabs(c)]).toEqual(["build"]), { timeout: 5000 });
+    for (const p of world(l).players.values()) expect(p.grabPhase).toBe(GRAB.NONE);
   });
 
   it("review L3 + L4: a restart keeps a held teammate (held again in the new run, back on reconnect) and starts only after the old run's banks", async () => {

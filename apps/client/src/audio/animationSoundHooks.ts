@@ -52,6 +52,8 @@ export function fallCueFor(type: ZombieTypeId | undefined): { cue: SfxName; land
       return { cue: "zombie_fall_walker", landS: DEATH_S.looter };
     case "firefighter": // Story 15.5: borrowed too
       return { cue: "zombie_fall_walker", landS: DEATH_S.firefighter };
+    case "grabber": // Story 15.7: borrowed too
+      return { cue: "zombie_fall_walker", landS: DEATH_S.grabber };
     case "lineman": // Story 15.6: borrowed too
       return { cue: "zombie_fall_walker", landS: DEATH_S.lineman };
     case "sleeper": // Story 15.2: a Walker once it is up

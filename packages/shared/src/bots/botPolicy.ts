@@ -12,7 +12,8 @@ import { MAX_PLAYERS } from "../net/messages";
 import { MUZZLE_OFFSET_M } from "../config/constants";
 import { zombieTypeOf } from "../zombies/zombiePool";
 import { isRushing } from "../zombies/screamer";
-import { isFleeingState, isFrozenState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
+import { clampGrabAim, grabAim, grabStatsOf, isGrabbed } from "../player/grab";
+import { isFleeingState, isFrozenState, isGrabState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
 import { wayRoundShield } from "../zombies/shield";
 import { bulletLineClear } from "../combat/cover";
 import { segmentCircleT } from "../math/sweep";
@@ -29,6 +30,7 @@ import { consumableIndex, consumableStats, molotovConeAt } from "../economy/cons
  * runs) or from net state (`tools/bots`, a real room).
  *
  * Decision order (the first that applies):
+ * 0. (Story 15.7) a Grabber opens its arms within `grabAwayM`: away from it;
  * 1. a downed teammate within `reviveSearchM`: move to them, stop within `reviveStopM` (standing
  *    there revives them, Story 2.8);
  * 2. a zombie closer than `keepDistanceM`: back away from it;
@@ -51,7 +53,8 @@ import { consumableIndex, consumableStats, molotovConeAt } from "../economy/cons
  *
  * Always: aim at the nearest zombie I can hit (`shotZombie`: a clear bullet line, or any for a
  * launcher, whose lob flies over barricades; Story 14.4: none behind a shield held toward me, for a gun; Story 14.3: a warning
- * Screamer in range goes before every other) and fire while it is within the weapon's range.
+ * Screamer in range goes before every other; Story 15.7: before that a Grabber holding somebody, for the free player nearest
+ * to it; a held player looks only at what its arms let it aim at) and fire while it is within the weapon's range.
  * A view that doesn't know cover (`knowsCover` false: `tools/bots` over the wire) aims at the nearest. `isMouse` is
  * false, so the bot gets aim assist like a phone player. It never swaps. Ready is tapped by the
  * client (`lobby.set_ready`), not here. Story 3.10: `shoppingList` is bought in each build phase
@@ -168,6 +171,9 @@ export interface BotView {
   coldAwayY: number;
   /** I put my flame weapon away for a Firefighter: I take it back once none is within `coldM` + `coldBackM`. */
   coldStowed: boolean;
+  /** Story 15.7: a Grabber opens its arms at me: the way out of its reach, or 0, 0. A World view only. */
+  grabAwayX: number;
+  grabAwayY: number;
 }
 
 export interface BotConfig {
@@ -229,6 +235,8 @@ export function createBotView(): BotView {
     coldAwayX: 0,
     coldAwayY: 0,
     coldStowed: false,
+    grabAwayX: 0,
+    grabAwayY: 0,
   };
 }
 
@@ -299,6 +307,12 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
   }
 
   if (view.coldSwap) out.swap = true; // Story 15.5
+
+  // 0. Story 15.7: a Grabber opens its arms: out of its reach before anything else.
+  if (view.grabAwayX !== 0 || view.grabAwayY !== 0) {
+    moveToward(out, view.grabAwayX, view.grabAwayY);
+    return;
+  }
 
   // 1. Revive the nearest downed teammate in reach.
   let best = -1;
@@ -871,6 +885,7 @@ function coldNear(world: World, p: Readonly<PlayerState>, out: BotView): void {
   out.coldAwayX = p.x - (z.x[near] as number);
   out.coldAwayY = p.y - (z.y[near] as number);
 }
+const free = (q: PlayerState): boolean => !isGrabbed(q);
 const isFlame = (world: World, weapon: string): boolean => world.balance.weapons[weapon]?.kind === "flame";
 
 /** Fills `out` from a World (headless bots). A missing player reads as "out" with no zombie. */
@@ -885,6 +900,8 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   out.openY = 0;
   out.laneOutX = 0;
   out.laneOutY = 0;
+  out.grabAwayX = 0;
+  out.grabAwayY = 0;
   out.nearestZombie = null;
   out.knowsCover = true;
   out.shotZombie = null;
@@ -929,6 +946,9 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   const gun = stats?.kind === "gun"; // Story 14.4: only bullets stop at a shield
   let shotD2 = Infinity;
   let anyShield = false;
+  const grab = grabStatsOf(world.balance); // Story 15.7
+  const held = grab !== undefined && isGrabbed(p);
+  let awayD2 = world.balance.bots.grabAwayM ** 2;
   const linemanD2 = world.balance.bots.linemanM ** 2; // Story 15.6
   let frozen = false;
   if (gun) collectShields(world, p, self.rangeM);
@@ -941,6 +961,10 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     const dx = zx - p.x;
     const dy = zy - p.y;
     const d2 = dx * dx + dy * dy;
+    if (held) {
+      clampGrabAim(p, dx, dy, grab);
+      if (grabAim.x !== dx || grabAim.y !== dy) continue; // Story 15.7: behind me: I can't turn to it (the one that holds me, first of all)
+    }
     if (d2 < bestD2) {
       bestD2 = d2;
       bx = zx;
@@ -949,10 +973,17 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     }
     const zt = types[zombieTypeOf(zs, id)];
     if (zt?.shield) anyShield = true;
+    if (zt?.grab !== undefined && isWindupState(zs.state[id] as number) && d2 < awayD2) {
+      awayD2 = d2;
+      out.grabAwayX = d2 > 0 ? -dx : 1;
+      out.grabAwayY = -dy;
+    }
+    // Story 15.7: whoever holds a friend comes first of all, for the free player nearest to it.
+    const holder = isGrabState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, free);
     // Story 14.3: a warning Screamer in range counts as the nearest (the scream must be stopped).
     // Story 15.6: a Lineman near comes right after it, for the player nearest to it: the turrets that would do it are off.
     // Story 15.3: so does a Looter that runs, for the player nearest to it (it has their money); nobody goes after it.
-    const rank = zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : zt?.drain !== undefined && d2 <= linemanD2 && nearestStanding(world, p, zx, zy, anyone) ? -0.75 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
+    const rank = holder ? -2 : zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : zt?.drain !== undefined && d2 <= linemanD2 && nearestStanding(world, p, zx, zy, anyone) ? -0.75 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
     const open = rank < shotD2 && d2 <= range2 && !(shieldCount > 0 && shieldInWay(world, p, zx, zy));
     if (zt?.stalk !== undefined && isFrozenState(zs.state[id] as number)) {
       frozen = true;
@@ -979,7 +1010,8 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   // Story 6.5: the Behemoth is a target like a zombie (measured to its body's edge, aimed at its centre),
   // so the bots fight it and a boss wave can end (F11) in the sims.
   const boss = world.boss;
-  if (bossBodyOn(boss)) {
+  if (held) clampGrabAim(p, boss.x - p.x, boss.y - p.y, grab);
+  if (bossBodyOn(boss) && !(held && (grabAim.x !== boss.x - p.x || grabAim.y !== boss.y - p.y))) {
     const dx = boss.x - p.x;
     const dy = boss.y - p.y;
     const edge = Math.max(0, Math.sqrt(dx * dx + dy * dy) - world.balance.boss.radiusM);

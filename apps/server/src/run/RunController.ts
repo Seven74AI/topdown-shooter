@@ -75,6 +75,7 @@ import {
   type Restored,
   type RunSave,
   type SavedSeat,
+  restartGrabLead,
 } from "@topdown/shared";
 import { INPUT_SEQ_RESYNC_AFTER, QUIET_HOLD_TICKS, REWIND_CAP_MS, SHOT_ADVANCE_CAP_MS, STALE_INPUT_TICKS } from "../net/limits";
 import { SpreadCancelWatch, type SpreadCancelSuspect } from "../net/spreadCancel";
@@ -684,7 +685,7 @@ export class RunController {
     const s = this.slots.get(playerId);
     if (!s || s.dropTicks === 0) return false;
     s.dropTicks = 0;
-    resetQueue(s);
+    this.restartInputs(playerId, s);
     return true;
   }
 
@@ -696,7 +697,12 @@ export class RunController {
   /** Story 8.1 (D5): a takeover by a new tab: its seqs start afresh (no seq_gap_suspect), nothing else changes. */
   resetInputs(playerId: string): void {
     const s = this.slots.get(playerId);
-    if (s) resetQueue(s);
+    if (s) this.restartInputs(playerId, s);
+  }
+  private restartInputs(playerId: string, s: PlayerSlot): void {
+    resetQueue(s);
+    const p = this.world.players.get(playerId);
+    if (p) restartGrabLead(p); // Story 15.7: it is counted in input numbers
   }
 
   /** Story 8.1: the player is on hold. */
@@ -719,7 +725,7 @@ export class RunController {
     const s = this.slots.get(playerId);
     if (!s || !s.held || !returnPlayer(this.world, playerId, allowProtect)) return false;
     s.held = false;
-    resetQueue(s);
+    this.restartInputs(playerId, s);
     this.heldSlots.delete(playerId);
     this.insertInOrder(s);
     return true;

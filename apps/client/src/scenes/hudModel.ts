@@ -283,12 +283,12 @@ export interface HudModel {
   downedCount: number;
   /**
    * Story 2.9: the other players (never the local one), `teammateCount` valid entries: drawn world
-   * position (x0, y0, x1, y1, …), slot and flags (`TEAMMATE_DOWNED`, `TEAMMATE_OUT`).
+   * position (x0, y0, x1, y1, …), slot and flags (`TEAMMATE_DOWNED`, `TEAMMATE_OUT`, `TEAMMATE_HELD`).
    */
   readonly teammates: Float32Array;
   readonly teammateSlot: Int8Array;
   readonly teammateFlags: Uint8Array;
-  /** Seconds left on a downed teammate's countdown (same index as `teammateSlot`; 0 when not downed). */
+  /** Seconds left on a downed teammate's countdown, or of a held one's hold (Story 15.7) (same index as `teammateSlot`; else 0). */
   readonly teammateSecs: Int16Array;
   teammateCount: number;
   /** Name per slot (index = slot), assigned only when it changes. */
@@ -341,6 +341,8 @@ export const NAME_LIFT_M = 0.9;
 /** `teammateFlags` bits. */
 export const TEAMMATE_DOWNED = 1;
 export const TEAMMATE_OUT = 2;
+/** Story 15.7: in a Grabber's arms. */
+export const TEAMMATE_HELD = 4;
 
 /** Story 5.20: sold "+$N" pops queued per frame (more in one frame drop the extras). */
 export const SOLD_POP_QUEUE = 4;

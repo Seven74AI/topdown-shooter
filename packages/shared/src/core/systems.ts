@@ -1,5 +1,5 @@
 import type { World } from "./world";
-import { movePlayers, updatePlayers } from "../player/movement";
+import { predictPlayers, updatePlayers } from "../player/movement";
 import { updateZombies } from "../zombies/zombieAi";
 import { updateCombat } from "../combat/firing";
 import { updateRun } from "../run/runStateMachine";
@@ -111,4 +111,4 @@ export const NO_SYSTEMS: Systems = {
  * waves are never predicted, nor the downed/revive rules (the predictor takes status from the
  * server; Story 2.8 review).
  */
-export const PREDICTION_SYSTEMS: Systems = { ...NO_SYSTEMS, input: applyInputs, player: movePlayers };
+export const PREDICTION_SYSTEMS: Systems = { ...NO_SYSTEMS, input: applyInputs, player: predictPlayers };

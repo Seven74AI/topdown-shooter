@@ -19,6 +19,7 @@ import {
   typeOfTypeState,
   writeHordeHeader,
   writeHordeRecord,
+  wireType,
   zombieNetId,
 } from "@topdown/shared";
 import { HORDE_RING_SIZE, HordeBuffer, HordeSample } from "./hordeBuffer";
@@ -31,6 +32,8 @@ interface Z {
   y: number;
   heading?: number;
   state?: number;
+  /** The record's "sped up" bit. */
+  boosted?: boolean;
   /** `ZOMBIE_TYPES` index (default 0, Walker). */
   type?: number;
 }
@@ -41,7 +44,7 @@ const view = new DataView(scratch.buffer);
 /** A frame as the server writes it (shared format writers). */
 function frame(tick: number, zs: Z[]): Uint8Array {
   writeHordeHeader(view, tick, zs.length);
-  zs.forEach((z, i) => writeHordeRecord(view, i, z.netId, z.x, z.y, z.heading ?? 0, packTypeState(z.type ?? 0, z.state ?? ZOMBIE_STATE.CHASE)));
+  zs.forEach((z, i) => writeHordeRecord(view, i, z.netId, z.x, z.y, z.heading ?? 0, packTypeState(wireType(z.type ?? 0, z.boosted === true), z.state ?? ZOMBIE_STATE.CHASE)));
   return scratch.slice(0, hordeFrameBytes(zs.length));
 }
 
@@ -384,5 +387,27 @@ describe("HordeBuffer", () => {
         expect([at, isRushing(world, 4), typeOfTypeState(out.typeState[0] as number)]).toEqual([at, marked, type]);
       }
     });
+  });
+
+  it("Story 15.7: a Grabber that snatches, holds or slips says with its last bit that it rushes, not that a scream hurries it; a Walker's bit is the scream's", () => {
+    const { push, sample, out } = setup();
+    const world = createWorld({ balance: loadBalance(), seed: 0, systems: { waves: () => {} } });
+    const type = ZOMBIE_TYPES.indexOf("grabber");
+    const seen = (state: number, boosted: boolean, t = type): unknown[] => {
+      const n = ++tick;
+      push(n, [{ netId: A, x: 1, y: 1, type: t, state, boosted }]);
+      sample(n);
+      world.waves.rushing = false;
+      world.zombies.waveZombie.fill(0);
+      mirrorZombies(out, world);
+      return [isRushing(world, A & 255), (world.zombies.boostTicks[A & 255] as number) > 0];
+    };
+    let tick = 0;
+    for (const st of [ZOMBIE_STATE.SNATCH, ZOMBIE_STATE.HOLD, ZOMBIE_STATE.SLIP]) {
+      expect(seen(st, true), `state ${st}`).toEqual([true, false]);
+      expect(seen(st, false), `state ${st}`).toEqual([false, false]);
+    }
+    expect(seen(ZOMBIE_STATE.CHASE, true)).toEqual([false, true]);
+    expect(seen(ZOMBIE_STATE.CHASE, true, 0)).toEqual([false, true]);
   });
 });

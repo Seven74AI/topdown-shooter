@@ -10,6 +10,8 @@ interface Snapshot {
   readonly x: Float64Array;
   readonly y: Float64Array;
   readonly heading: Float64Array;
+  /** Story 15.7: a Grabber's hold (`player/grab.ts`), so a friend's is drawn at the tick the horde is drawn at. */
+  readonly grab: string[];
 }
 
 const newSnapshot = (): Snapshot => ({
@@ -18,6 +20,7 @@ const newSnapshot = (): Snapshot => ({
   x: new Float64Array(MAX_PLAYERS),
   y: new Float64Array(MAX_PLAYERS),
   heading: new Float64Array(MAX_PLAYERS),
+  grab: new Array<string>(MAX_PLAYERS).fill(""),
 });
 
 export interface SampledPose {
@@ -25,6 +28,8 @@ export interface SampledPose {
   y: number;
   /** Fractional heading in [0, 256). */
   heading: number;
+  /** Story 15.7: the hold at that tick (never one from later). */
+  grab: string;
 }
 
 /**
@@ -43,6 +48,7 @@ export class SnapshotRing {
     s.x[p.slot] = p.x;
     s.y[p.slot] = p.y;
     s.heading[p.slot] = p.heading;
+    s.grab[p.slot] = p.grab ?? "";
   };
 
   get size(): number {
@@ -97,6 +103,7 @@ export class SnapshotRing {
       out.x = (before.x[slot] as number) + ((after.x[slot] as number) - (before.x[slot] as number)) * t;
       out.y = (before.y[slot] as number) + ((after.y[slot] as number) - (before.y[slot] as number)) * t;
       out.heading = lerpHeading(before.heading[slot] as number, after.heading[slot] as number, t);
+      out.grab = before.grab[slot] as string;
       return true;
     }
     const only = before ?? after;
@@ -104,6 +111,7 @@ export class SnapshotRing {
     out.x = only.x[slot] as number;
     out.y = only.y[slot] as number;
     out.heading = only.heading[slot] as number;
+    out.grab = only.grab[slot] as string;
     return true;
   }
 

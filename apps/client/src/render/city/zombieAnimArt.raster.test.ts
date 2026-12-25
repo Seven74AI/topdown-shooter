@@ -12,7 +12,7 @@ import { artSide, charArt, charArts, charFrameSteps, charSheetSpecs } from "./ch
 import { drawZombie } from "./spriteArt";
 import { setBrutePart, type BrutePart } from "./bruteArt";
 import { BODY_SHEET } from "./newZombieFrames";
-import { ANIM_FRAMES, DEATH_PX_PER_R, STRIKE_PX_PER_R, animFrame, animSheetFor } from "./zombieAnimFrames";
+import { ANIM_FRAMES, DEATH_PX_PER_R, STRIKE_PX_PER_R, animFrame, animSheetFor, isLivingPic } from "./zombieAnimFrames";
 
 const make = (w: number, h: number): HTMLCanvasElement => createCanvas(Math.max(1, w), Math.max(1, h)) as unknown as HTMLCanvasElement;
 function run<T>(g: Generator<number, T, void>): T {
@@ -38,11 +38,13 @@ const acidPx = (d: Uint8ClampedArray): number => {
   }
   return n;
 };
-const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman"];
-const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3, stalker: 2, firefighter: 3, lineman: 3 };
+const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber"];
+const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3, stalker: 2, firefighter: 3, lineman: 3, grabber: 2 };
 
 /** Stories 14.3 / 14.4: poses shown on a living zombie: full density. */
 const LIVING = ["screamer inhale", "screamer warn", "screamer scream", "riot pull", "riot shove", "riot brace", "riot flinch", "sleeper body", "sleeper bed", ...["lie1", "lie2", "lie3", "lie4", "rise1", "rise2", "rise3", "rise4", "rise5", "rise6", "rise7", "strike1", "strike2", "strike3"].map((k) => `sleeper ${k}`), ...["steal1", "steal2", "steal3", "steal4", "steal5", ...Array.from({ length: 10 }, (_, i) => `flee${i}`)].map((k) => `looter ${k}`), ...["still", "near", "strike1", "strike2", "strike3", "strike4", "strike5"].map((k) => `stalker ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `smother${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `firefighter ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `drain${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `lineman ${k}`)];
+/** Story 15.7: a Grabber's living pictures are wide, each sheet at the density that fits it. */
+const isGrab = (t: ZombieTypeId, k: string): boolean => t === "grabber" && !k.startsWith("death");
 
 describe("Story 9.4: the attack and death pictures", () => {
   it("every look has each of its type's pictures on its own sheet, baked last, strike full / death half density", () => {
@@ -58,11 +60,12 @@ describe("Story 9.4: the attack and death pictures", () => {
           expect(a, `${t} ${v} ${f.key}`).toBeDefined();
           expect(a?.sheet).toBe(animSheetFor(t, v, f.key));
           expect(specs).toContain(a?.frame);
-          expect(a?.pxPerR).toBe(f.key === "strike" || LIVING.includes(`${t} ${f.key}`) ? STRIKE_PX_PER_R : DEATH_PX_PER_R);
+          expect(a?.pxPerR).toBe(f.key === "strike" || LIVING.includes(`${t} ${f.key}`) ? STRIKE_PX_PER_R : isGrab(t, f.key) ? f.pxPerR : DEATH_PX_PER_R);
+          expect(isLivingPic(f), `${t} ${f.key}`).toBe(f.key === "strike" || LIVING.includes(`${t} ${f.key}`) || isGrab(t, f.key));
         }
       }
     }
-    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(457); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19 + 15.4's 2 × 12 + 15.5's 3 × 22 + 15.6's 3 × 23
+    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(507); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19 + 15.4's 2 × 12 + 15.5's 3 × 22 + 15.6's 3 × 23 + 15.7's 2 × 25
   });
 
   it("each picture of every look bakes to a real picture inside its frame (edges clear)", () => {

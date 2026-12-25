@@ -5,7 +5,7 @@
  "image": "fire.webp",
  "imageSha": "cc60eb688514b143",
  "chromium": "159.0.8154.112",
- "sourcesHash": "b5ded546451129c1",
+ "sourcesHash": "dafcfc7ddd45cd18",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",
@@ -33,6 +33,7 @@
   "apps/client/src/render/city/fireParticles.ts",
   "apps/client/src/render/city/fireSprites.ts",
   "apps/client/src/render/city/firefighterArt.ts",
+  "apps/client/src/render/city/grabberArt.ts",
   "apps/client/src/render/city/groundDamageArt.ts",
   "apps/client/src/render/city/linemanArt.ts",
   "apps/client/src/render/city/linemanKit.ts",

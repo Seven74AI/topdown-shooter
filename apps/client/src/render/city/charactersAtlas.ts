@@ -48,8 +48,8 @@ export { BODY_SHEET };
 
 /** Character sheets are packed at most this wide (B13: tighter sheets, smaller re-uploads than 2048-wide rows). */
 export const CHAR_SHEET_PX = 512;
-/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. Story 15.4: so does the Stalker's run, five in a row; Story 15.5: and the Firefighter's (the air his tank blows, FF-C's loose hose) and Story 15.6: the Lineman's (his cable). */
-export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_stalker_[a-z]$/.test(key) ? 712 : /^chars_(firefighter|lineman)_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
+/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. Story 15.4: so does the Stalker's run, five in a row; Story 15.5: and the Firefighter's (the air his tank blows, FF-C's loose hose) and Story 15.6: the Lineman's (his cable); Story 15.7: the Grabber's (its arms). */
+export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_stalker_[a-z]$/.test(key) ? 712 : /^chars_(firefighter|lineman|grabber)_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
 /** Small additive / sprite pictures the views pool (`CharacterFxView`, the drips and sacs). */
 export const TEX_CHAR_FX = "chars_fx";
 export const FX_SAC = "fx_sac_a";
@@ -108,6 +108,7 @@ const LOOP_SHEETS: Readonly<Record<LoopType, readonly string[]>> = {
   stalker: [0, 1].map((v) => sheetOf("stalker", v)),
   firefighter: [0, 1, 2].map((v) => sheetOf("firefighter", v)),
   lineman: [0, 1, 2].map((v) => sheetOf("lineman", v)),
+  grabber: [0, 1].map((v) => sheetOf("grabber", v)),
 };
 export function loopReady(type: LoopType, v: number): boolean {
   const sheets = LOOP_SHEETS[type];
@@ -683,6 +684,7 @@ export function clearCharCacheForTests(): void {
   bake = null;
   castWanted.clear();
   castMask = 0;
+  castShown = 0;
   castFirst = 0;
   lastPumpFrame = -1;
   bodyIdOf.clear();
@@ -757,13 +759,22 @@ export function requestCast(mask: number, coming = 0): void {
   sendToWorker(b);
   if (first.length > 0) b.worker?.postMessage({ gen: b.gen, frames: [], bodies: [], poses: [], first: first.map((f) => f.frame) } satisfies CharWorkerJob);
 }
-/** Story 15.2: a zombie of type index `ix` is on the screen: its pictures are needed whatever the cast says (dev switches). */
+/** The cast types that have been on the screen in this run (bits as `castMask`). */
+let castShown = 0;
+/**
+ * Story 15.2: a zombie of type index `ix` is on the screen: its pictures are needed whatever the cast says (dev switches).
+ * Story 15.7: the first time, before everything else that waits: who joins late saw a Grabber hold in its walk picture for as
+ * long as every other zombie took (it is the last type of the list).
+ */
 export function castSeen(ix: number): void {
-  if (((castMask >>> ix) & 1) === 0) requestCast(castMask | (1 << ix));
+  if (!bake || ((castShown >>> ix) & 1) === 1) return;
+  castShown |= 1 << ix;
+  requestCast(castMask | (1 << ix), ix + 1);
 }
 
 /** Story 15.2: a new run starts (its views aren't made yet): the last run's cast zombies leave the texture memory. */
 export function forgetCast(scene: Phaser.Scene): void {
+  castShown = 0;
   const b = bake;
   if (!b || castWanted.size === 0) return;
   const mine = (frame: string): boolean => charArt(frame)?.cast !== undefined;
@@ -1014,6 +1025,7 @@ const WALK: Readonly<Record<LoopType, readonly (readonly string[])[]>> = {
   stalker: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("stalker", v, k))),
   firefighter: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("firefighter", v, k))),
   lineman: Array.from({ length: 3 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("lineman", v, k))),
+  grabber: Array.from({ length: 2 }, (_, v) => Array.from({ length: LOOP_FRAMES }, (_, k) => walkFrame("grabber", v, k))),
 };
 export function walkFrames(type: ZombieTypeId, v: number): readonly string[] | null {
   return isLoopType(type) ? ((WALK[type][v % WALK[type].length] as readonly string[]) ?? null) : null;
