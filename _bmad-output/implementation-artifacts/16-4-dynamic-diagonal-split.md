@@ -4,7 +4,7 @@ baseline_commit: 8ba4c7f
 
 # Story 16.4: Dynamic diagonal split
 
-Status: review
+Status: done
 
 Read first: `epics.md` › Epic 16, `16-2-the-tvs-seat.md`, `docs/art/tv-mode/spike/report.md`, and the demo `docs/art/tv-mode/index.html` (functions `lay`, `choose`, `diag`; SP B is the pick). The designer tests only at the end (16.9).
 
@@ -170,9 +170,15 @@ Reviewed at `9c87e99` (2026-12-25): changes needed, 1 high, 7 medium, 8 low. Eve
 | L2 | Lift by the hidden camera's zoom | `split.ppm` | the same pictures |
 | L3 | Tuning numbers in code | moved to `controls.json › tv` | digest re-pinned and proven |
 | L4 | A new fire clock per patch for an empty seat | made anew only when it was used | red before |
-| L5 | The view jumps 24 → 36 m when a third appears | the width slides | red before |
+| L5 | The view jumps 24 → 36 m when a third appears | the width slides, except about 3 % of random returns where someone needs the width at once (re-review N2) | red before |
 | L6 | The boss's marker is one for the screen | T3 corrected, given to 16.5 | |
 | L7 | The play-out margin starts at 0 | starts at `playOutS` | red before |
 | L8 | Wording | "Pct" = % of the height in the schema; one camera per possible view (4, not 5); the melee swing above | |
 
 Records: the false claims, the order of joining and giving way and the merge notes are corrected. The numbers from the lost walk script are replaced by ones the repo's own tests produce.
+
+## Main session close-out (2026-12-25)
+
+- Re-review round 1 on 2f55e1d: APPROVED, no findings. Hard rule 0 losses in 11.4M walked frames; at most 0.8 regroupings per second; shots drawn = server's on a 50 ± 10 ms line.
+- Notes accepted: a split can follow a join within a second (the rule is a rate); about 2 s of shots are never drawn after a 2.5 s TV stall; swings during a stall are not drawn later.
+- Merged through PR #105. Not verified: a real TV or graphics chip (16.9).
