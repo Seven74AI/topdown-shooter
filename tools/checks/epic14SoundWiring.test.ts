@@ -83,7 +83,13 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     const at = ["const events = host.drainEvents();", "this.linemanView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.linemanView?.draw("].map((k) => scene.indexOf(k));
     expect(at[0]).toBeGreaterThan(0);
     expect(at).toEqual([...at].sort((p, q) => p - q));
-    for (const view of ["this.buildingView?.update(", "this.turretView?.update(", "this.floodlightView?.update("]) expect(scene.indexOf(view), view).toBeGreaterThan(at[1] as number);
+    for (const view of ["this.buildingView?.update(", "this.turretView?.update(", "if (!this.tvShown) this.floodlightView?.update(", "this.updateDarkness(host, "]) expect(scene.indexOf(view), view).toBeGreaterThan(at[1] as number);
+    // Story 16.5: a TV's pools are drawn by `paintView`: from `updateDarkness`, or by each view's camera once the scene's update is over
+    expect(scene.split("this.floodlightView?.update(")).toHaveLength(3);
+    expect(part(scene, "private readonly paintView = ", "\n  };")).toContain("this.floodlightView?.update(");
+    expect(part(scene, "private updateDarkness(", "\n  }\n")).toContain("this.paintView(WHOLE_SCREEN");
+    expect(scene.split("this.paintView")).toHaveLength(3);
+    expect(scene).toContain("this.splitCams.beforeView = this.paintView;");
     for (const view of ["buildingView", "turretView", "floodlightView"]) expect(scene).toContain(`this.${view}.power = linemanView.power;`);
     expect(part(scene, "this.linemanView?.draw(", "\n")).toContain("this.objectiveHeard(host)");
     expect(scene).toContain("this.zombieView.feeds = linemanView.feeds;");
