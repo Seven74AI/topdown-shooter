@@ -22,6 +22,7 @@ import type { NewZombieType } from "./newZombieFrames";
 import { drawFirefighter, type FirefighterPose } from "./firefighterArt";
 import { drawLooter, type LooterPose } from "./looterArt";
 import { drawRiot, type RiotKey } from "./riotArt";
+import { drawChained, type ChainedPose } from "./chainedArt";
 import { drawGrabber, type GrabberPose } from "./grabberArt";
 import { drawLineman, type LinemanPose } from "./linemanArt";
 import { drawScreamer, type ScreamKey } from "./screamerArt";
@@ -33,7 +34,7 @@ type G = CanvasRenderingContext2D;
 type Pt = [number, number];
 const { shade, blobPath, fillP, strokeP, part, clothTex, skinTex, drawLimb, E } = artKit;
 
-/** The types whose poses are cut from their standing picture (the Screamer, the Riot zombie, the Sleeper, the Looter, the Stalker, the Firefighter, the Lineman and the Grabber have a drawing per pose). */
+/** The types whose poses are cut from their standing picture (the Screamer, the Riot zombie, the Sleeper, the Looter, the Stalker, the Firefighter, the Lineman, the Grabber and the Chained have a drawing per pose). */
 export type PartsType = Exclude<ZombieTypeId, NewZombieType>;
 /** Where each part of a type sits in its reference drawing (measured on a grid render of the game's art; the page's). */
 interface Rig {
@@ -117,7 +118,7 @@ export interface Pose {
   readonly acid?: number;
   readonly seed?: number;
   /** Stories 14.3 / 14.4: the pose of the type's own drawing. */
-  readonly model?: ScreamKey | RiotKey | SleeperPose | LooterPose | StalkerPose | FirefighterPose | LinemanPose | GrabberPose;
+  readonly model?: ScreamKey | RiotKey | SleeperPose | LooterPose | StalkerPose | FirefighterPose | LinemanPose | GrabberPose | ChainedPose;
 }
 
 function drawBase(g: G, type: PartsType, r: number, v: number, p: Pose): void {
@@ -281,6 +282,7 @@ export function drawPose(g: G, type: ZombieTypeId, r: number, v: number, p: Pose
   if (type === "firefighter") return drawFirefighter(g, r, v, (p.model ?? "walk") as FirefighterPose, p.ph ?? 0);
   if (type === "lineman") return drawLineman(g, r, v, (p.model ?? "walk") as LinemanPose, p.ph ?? 0);
   if (type === "grabber") return drawGrabber(g, r, v, (p.model ?? "walk") as GrabberPose, p.ph ?? 0);
+  if (type === "chained") return drawChained(g, r, v, (p.model ?? "walk") as ChainedPose, p.ph ?? 0);
   if (type === "bloater") {
     drawBloaterPose(g, r, v, p);
     return;

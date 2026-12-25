@@ -12,6 +12,7 @@ export const CAST_CARD_TEXT: Readonly<Partial<Record<ZombieTypeId, { readonly na
   firefighter: { name: "FIREFIGHTER", line: "Fire can't hurt it. Use bullets." },
   lineman: { name: "LINEMAN", line: "Turns off turrets and lights. Kill it far away." },
   grabber: { name: "GRABBER", line: "Holds you still. A friend must kill it." },
+  chained: { name: "CHAINED", line: "Two on one line. Kill both together." },
 };
 
 /** The phase must have run this long first (as `TWIST_HOLD_MS`: online the "Wave N cleared" banner comes 100-250 ms after the state). */
@@ -124,9 +125,9 @@ export const CARD_WALK_FRAMES = 10;
 const WALK_PER_S = 0.9;
 export const ACT_AT_MS = 1800;
 /** How long each act picture shows (ms): the Screamer breathes in, holds, screams; the Riot zombie pulls his shield in, shoves, ducks; the Stalker stops dead. */
-const ACT_MS: Readonly<Partial<Record<ZombieTypeId, readonly [number, number, number]>>> = { screamer: [350, 550, 950], riot: [400, 350, 800], sleeper: [250, 350, 700], looter: [200, 200, 300], stalker: [700, 700, 700], firefighter: [200, 100, 400], lineman: [200, 100, 400], grabber: [250, 600, 350] };
+const ACT_MS: Readonly<Partial<Record<ZombieTypeId, readonly [number, number, number]>>> = { screamer: [350, 550, 950], riot: [400, 350, 800], sleeper: [250, 350, 700], looter: [200, 200, 300], stalker: [700, 700, 700], firefighter: [200, 100, 400], lineman: [200, 100, 400], grabber: [250, 600, 350], chained: [200, 200, 700] };
 /** The act's pictures by key (`newZombieFrames.ts`). */
-export const ACT_KEYS: Readonly<Partial<Record<ZombieTypeId, readonly [string, string, string]>>> = { screamer: ["inhale", "warn", "scream"], riot: ["pull", "shove", "brace"], sleeper: ["strike1", "strike2", "strike3"], looter: ["steal1", "steal2", "steal3"], stalker: ["still", "still", "still"], firefighter: ["strike1", "strike3", "strike4"], lineman: ["strike1", "strike3", "strike4"], grabber: ["reach2", "reach5", "snatch3"] };
+export const ACT_KEYS: Readonly<Partial<Record<ZombieTypeId, readonly [string, string, string]>>> = { screamer: ["inhale", "warn", "scream"], riot: ["pull", "shove", "brace"], sleeper: ["strike1", "strike2", "strike3"], looter: ["steal1", "steal2", "steal3"], stalker: ["still", "still", "still"], firefighter: ["strike1", "strike3", "strike4"], lineman: ["strike1", "strike3", "strike4"], grabber: ["reach2", "reach5", "snatch3"], chained: ["rage1", "rage2", "rage4"] };
 export function cardFrame(type: ZombieTypeId, ageMs: number): number {
   const act = ACT_MS[type];
   let t = ageMs - ACT_AT_MS;

@@ -275,6 +275,9 @@ E15 = {
     "z_grabber_warn": ("GR1_B", (676988, 676479)),  # Story 15.7
     "z_grabber_snatch": ("GR2_A", (60004, 495118)),
     "z_grabber_hold": ("GR3_B", (676986, 803939)),
+    "z_chained_tight": ("CH1_F", (676988,)),  # Story 15.8
+    "z_chained_hit": ("CH2_D", (340534, 629977, 841404)),
+    "z_chained_berserk": ("CH3_B", (416049,)),
 }
 
 # Story 15.2 review: a clip whose short peaks are held down (dB), so that it can play as loud as the scream without distorting.

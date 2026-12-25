@@ -140,6 +140,10 @@ export const SFX_NAMES = [
   // Story 15.7
   "zombie_grabber_warn",
   "zombie_grabber_snatch",
+  // Story 15.8
+  "zombie_chained_tight",
+  "zombie_chained_hit",
+  "zombie_chained_berserk",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -168,6 +172,8 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "machine_off", "zombie_lineman_strike",
   // Story 15.7: the arms that open and the red ring, the hold and its clock
   "zombie_grabber_warn", "zombie_grabber_snatch",
+  // Story 15.8: the line that lifts and straightens, the bend and the knock, the arms thrown wide
+  "zombie_chained_tight", "zombie_chained_hit", "zombie_chained_berserk",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -890,6 +896,9 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_lineman_strike":
     case "zombie_grabber_warn":
     case "zombie_grabber_snatch":
+    case "zombie_chained_tight":
+    case "zombie_chained_hit":
+    case "zombie_chained_berserk":
     case "zombie_screamer_scream":
     case "zombie_shield_hit":
     case "event_bounty_paid":
@@ -1011,7 +1020,7 @@ export function stopWeaponReload(): void {
 }
 
 /** Epic 15: a Sleeper's hand and getting up, a Looter's theft and its bag, a Stalker's freeze and its standing by, a Firefighter's breath and what goes out, a Lineman's flash and spark. */
-const EPIC15_VOICES = ["twitch", "rise", "steal", "paid", "freeze", "stands", "breath", "douse", "power", "zap", "arms"] as const;
+const EPIC15_VOICES = ["twitch", "rise", "steal", "paid", "freeze", "stands", "breath", "douse", "power", "zap", "arms", "chain"] as const;
 /**
  * Story 9.10b review L1 / L2: the zombie attack, body-fall and gore sounds stop (15 ms fade), including a fall scheduled
  * for later: at the scene's end (back to the lobby, a restart) and when the page hides, so none plays after a resume.

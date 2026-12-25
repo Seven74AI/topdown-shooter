@@ -170,7 +170,7 @@ export function linkPair(world: World, a: number, b: number): void {
   c.genA = z.generation[a] as number;
   c.genB = z.generation[b] as number;
   c.pastTicks = 0;
-  c.wayX = 1;
+  c.wayX = 0; // none yet: the first tick's way to the player, however near they are
   c.wayY = 0;
   c.side = 1;
   c.tiedTicks = 0;
@@ -350,9 +350,9 @@ function spread(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Reado
     const dx = p.x - mx;
     const dy = p.y - my;
     const d = Math.sqrt(dx * dx + dy * dy);
-    if (d > tie.steadyM) {
-      c.wayX = dx / d;
-      c.wayY = dy / d;
+    if (d > tie.steadyM || (c.wayX === 0 && c.wayY === 0)) {
+      c.wayX = d > 0 ? dx / d : 1;
+      c.wayY = d > 0 ? dy / d : 0;
       // Each stays on the side it is on.
       const across = ((z.x[c.a] as number) - mx) * -c.wayY + ((z.y[c.a] as number) - my) * c.wayX;
       c.side = across >= 0 ? 1 : -1;
