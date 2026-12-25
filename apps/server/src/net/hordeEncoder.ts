@@ -219,11 +219,11 @@ const ACT_LEFT = 3;
 
 const tiny = (d: number): boolean => d >= HORDE_TINY_MOVE_MIN_CM && d <= HORDE_TINY_MOVE_MAX_CM;
 
-/** The heading of zombie `id` is where it points (`facing`), and it is sent exactly: a shield (14.4), a Grabber from its warning on (15.7). */
+/** The heading of zombie `id` is where it points (`facing`), and it is sent exactly: a shield (14.4), a Grabber from its warning on (15.7), the dog (15.8: bullets are judged by it). */
 function pointsFacing(world: World, id: number): boolean {
   const z = world.zombies;
   const stats = world.balance.zombies.types[zombieTypeOf(z, id)];
-  return stats?.shield !== undefined || (stats?.grab !== undefined && (isWindupState(z.state[id] as number) || isGrabberBusyState(z.state[id] as number)));
+  return stats?.shield !== undefined || stats?.dog !== undefined || (stats?.grab !== undefined && (isWindupState(z.state[id] as number) || isGrabberBusyState(z.state[id] as number)));
 }
 
 /** Steps between two headings the short way round (0–128). */

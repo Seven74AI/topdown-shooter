@@ -125,9 +125,9 @@ export const CARD_WALK_FRAMES = 10;
 const WALK_PER_S = 0.9;
 export const ACT_AT_MS = 1800;
 /** How long each act picture shows (ms): the Screamer breathes in, holds, screams; the Riot zombie pulls his shield in, shoves, ducks; the Stalker stops dead. */
-const ACT_MS: Readonly<Partial<Record<ZombieTypeId, readonly [number, number, number]>>> = { screamer: [350, 550, 950], riot: [400, 350, 800], sleeper: [250, 350, 700], looter: [200, 200, 300], stalker: [700, 700, 700], firefighter: [200, 100, 400], lineman: [200, 100, 400], grabber: [250, 600, 350], chained: [200, 200, 700] };
+const ACT_MS: Readonly<Partial<Record<ZombieTypeId, readonly [number, number, number]>>> = { screamer: [350, 550, 950], riot: [400, 350, 800], sleeper: [250, 350, 700], looter: [200, 200, 300], stalker: [700, 700, 700], firefighter: [200, 100, 400], lineman: [200, 100, 400], grabber: [250, 600, 350], chained: [200, 200, 700], chained_dog: [200, 200, 700] };
 /** The act's pictures by key (`newZombieFrames.ts`). */
-export const ACT_KEYS: Readonly<Partial<Record<ZombieTypeId, readonly [string, string, string]>>> = { screamer: ["inhale", "warn", "scream"], riot: ["pull", "shove", "brace"], sleeper: ["strike1", "strike2", "strike3"], looter: ["steal1", "steal2", "steal3"], stalker: ["still", "still", "still"], firefighter: ["strike1", "strike3", "strike4"], lineman: ["strike1", "strike3", "strike4"], grabber: ["reach2", "reach5", "snatch3"], chained: ["rage1", "rage2", "rage4"] };
+export const ACT_KEYS: Readonly<Partial<Record<ZombieTypeId, readonly [string, string, string]>>> = { screamer: ["inhale", "warn", "scream"], riot: ["pull", "shove", "brace"], sleeper: ["strike1", "strike2", "strike3"], looter: ["steal1", "steal2", "steal3"], stalker: ["still", "still", "still"], firefighter: ["strike1", "strike3", "strike4"], lineman: ["strike1", "strike3", "strike4"], grabber: ["reach2", "reach5", "snatch3"], chained: ["rage1", "rage2", "rage4"], chained_dog: ["rage1", "rage2", "rage4"] };
 export function cardFrame(type: ZombieTypeId, ageMs: number): number {
   const act = ACT_MS[type];
   let t = ageMs - ACT_AT_MS;

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Epic 15: the last choices</title>
+<meta name="claude:search" content="The last six choices about the new zombies of a zombie survival game, with pictures and sounds from the game. Tap a choice and copy the answer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Oswald:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#12151b;--up:#1c212a;--line:#3a4250;--ink:#f1f3f5;--dim:#b4bcc8;--on:#f4a63a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+main,header{max-width:860px;margin:auto;padding:28px 16px 0}
+h1,h2,h3{font-family:Oswald,Impact,sans-serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,7vw,46px)}h2{font-size:28px;margin:48px 0 4px}h3{font-size:21px}
+p{margin:8px 0;max-width:68ch}.dim{color:var(--dim)}
+article{padding:22px 0 26px;border-bottom:1px solid var(--line)}
+.pics{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+figure{margin:0;flex:1 1 260px}img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{font-size:14px;color:var(--dim);margin-top:4px}
+.col{display:grid;gap:14px}.two{display:grid;grid-template-columns:1fr 1fr}.film{width:100%;aspect-ratio:226/168;background-size:800% 100%;border-radius:6px}
+.opts{display:grid;gap:8px;margin-top:14px}
+button{font:inherit;color:inherit;min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--up);cursor:pointer;padding:10px 14px}
+.opts button{display:grid;grid-template-columns:28px 1fr;gap:8px;text-align:left}
+.opts b{font-family:Oswald,sans-serif;font-size:19px;line-height:1.3}
+small{font-size:14px;color:var(--dim);display:block}
+[aria-pressed=true]{background:#3b2c12;border-color:var(--on);box-shadow:inset 0 0 0 1px var(--on)}
+button:focus-visible,textarea:focus-visible{outline:3px solid #6db3ff;outline-offset:2px}
+textarea{width:100%;min-height:90px;font:inherit;background:var(--up);color:inherit;border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:8px}
+#bar{position:fixed;inset:auto 0 0;background:#0b0d11;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+#bar div{max-width:828px;margin:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#count{flex:1 1 90px;margin:0;font-weight:600}#copy{background:var(--on);color:#1a1204;border-color:var(--on);font-weight:600}
+#out{width:100%;margin:0;min-height:60px}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1>The last six choices</h1>
+<p>All eight zombies are built. These six choices were made without you, and they are in the main version now. Players don't have them yet, so anything can still change. Tap one answer for each, then tap "Copy answer" and paste it in our chat.</p></header>
+<main id="list"></main>
+<main><h2>Anything else?</h2><label for="note" class="dim">A note, if you want something different from the options</label><textarea id="note"></textarea></main>
+<div id="bar"><div><p id="count" aria-live="polite"></p><button id="rest">Use your picks for the rest</button><button id="copy">Copy answer</button><textarea id="out" readonly hidden aria-label="Your answer"></textarea></div></div>
+<script>
+{
+const pic=(f,c)=>({f,c});
+const G=[
+["The Chained","Two zombies on one line: the rope pair, and the owner with their dog.",[
+ {n:38,t:"In a corner of the map",d:"There is no room there for the two to spread out, so their line can't catch you. They walk straight at you and bite instead.",
+  o:["Keep it (my pick)|Without it, they never touch a player who stands in a corner.","No, a corner should be safe from them"]},
+ {n:40,t:"How often the dog growls",d:"You hear it one second after you see the pair, then every 4 to 5.5 seconds while both live.",p:[pic("growl","The owner and the dog, both alive")],s:[["growl","the growl"]],
+  o:["Keep it (my pick)|You hear that a dog is near, even in a crowd.","Less often|Every 8 to 11 seconds.","Only once, when you first see them"]},
+ {n:41,t:"The cry when one of them goes wild",d:"When you kill one, the other goes wild. The dog has its own howl. The owner uses the same cry as the rope pair.",p:[pic("dog-runs","The owner is dead, the dog is wild"),pic("owner-runs","The dog is dead, the owner is wild")],s:[["howl","the dog"],["cry","the owner"]],
+  o:["Keep it (my pick)|A person sounds like a person.","Give the owner a cry of their own|I'd show you sounds to pick from first."]},
+ {n:42,t:"How fast the dog turns",d:"It turns slowly while it walks. When its owner dies, it whips round to the nearest player at once and howls.",p:[pic("howl","The moment after the owner dies: it turns, braces and howls")],
+  o:["Keep it (my pick)|The quick turn tells you who it goes for.","Turn more slowly when the owner dies|Gives you a bit more time."]}]],
+["Lineman","",[
+ {n:39,t:"The icon on a turret he switched off",d:"It sits a little lower than on the picture you picked, on the top edge of its own machine. Higher up, with two turrets close together, it looked as if the wrong one was off.",p:[pic("icon","In the game: the icon is on the machines that are off")],
+  o:["Keep it lower (my pick)","Move it back up, as on the picture I picked"]}]],
+["Stalker","",[
+ {n:43,t:"The other pictures of the Stalker",d:"You picked the new legs with a shorter back and gown. So that its body doesn't change size, these four are drawn the same way: standing, close to you, falling and dead.",
+  v:1,p:[pic("st-a-before","Look 1, before"),pic("st-a-after","Look 1, now"),pic("st-b-before","Look 2, before"),pic("st-b-after","Look 2, now")],
+  o:["Keep them (my pick)|One body in every picture.","Something looks off|Tell me what in the note below."]}]]
+];
+const L="ABC",all=G.flatMap(g=>g[2]),$=i=>document.getElementById(i),K="epic15-choices-4";
+$("list").innerHTML=G.map(([h,s,q])=>`<section><h2>${h}</h2>${s?`<p class="dim">${s}</p>`:""}${q.map(c=>`<article id="c${c.n}"><h3>${c.n}. ${c.t}</h3>${c.d?`<p>${c.d}</p>`:""}
+${c.p?`<div class="pics${c.row?" two":""}${c.v?" col":""}">${c.p.map(p=>`<figure><img src="img/${p.f}.webp" alt="${p.c}"><figcaption>${p.c}</figcaption></figure>`).join("")}</div>`:""}
+${c.a?`<div class="pics two">${c.a.map(([f,l])=>`<figure><div class="film" style="background-image:url(img/${f}.webp)" role="img" aria-label="${l}"></div><figcaption>${l}</figcaption></figure>`).join("")}</div><button id="slow" aria-pressed="false">Slow motion</button>`:""}
+${c.s?`<div class="pics">${c.s.map(([f,l])=>`<button data-s="${f}">Play: ${l}</button>`).join("")}</div>`:""}
+<div class="opts" role="group" aria-label="Choice ${c.n}">${c.o.map((o,i)=>{const[a,b]=o.split("|");return`<button data-n="${c.n}" data-l="${L[i]}" aria-pressed="false"><b>${L[i]}</b><span>${a}${b?`<small>${b}</small>`:""}</span></button>`}).join("")}</div>${c.e?`<div class="pics">${c.e.map(p=>`<figure><img src="img/${p.f}.webp" alt="${p.c}"><figcaption>${p.c}</figcaption></figure>`).join("")}</div>`:""}</article>`).join("")}</section>`).join("");
+let st={p:{},note:""};
+const text=()=>{const a=all.filter(c=>st.p[c.n]).map(c=>c.n+st.p[c.n]),m=all.filter(c=>!st.p[c.n]).map(c=>c.n);
+ return"Epic 15 choices, page 4: "+(a.join(", ")||"none yet")+(m.length&&a.length?". Not answered: "+m.join(", "):"")+(st.note.trim()?". Note: "+st.note.trim():"")};
+const draw=()=>{document.querySelectorAll("[data-n]").forEach(b=>b.setAttribute("aria-pressed",st.p[b.dataset.n]===b.dataset.l));
+ const k=all.filter(c=>st.p[c.n]).length;$("count").textContent=k+" of "+all.length+" answered";$("rest").hidden=k===all.length;if(!$("out").hidden)$("out").value=text()};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch{}draw()};
+const load=d=>{try{const s=d?.p?d:JSON.parse(localStorage.getItem(K));if(s?.p)st={p:s.p,note:s.note||""}}catch{}$("note").value=st.note;draw()};
+let au,slow=false,t=0,last=0;
+const films=document.querySelectorAll(".film"),calm=matchMedia("(prefers-reduced-motion: reduce)");
+const tick=n=>{t+=Math.min(100,n-last)/(slow?4:1);last=n;const f=calm.matches&&!slow?3:Math.min(7,Math.floor(t%1100/75));films.forEach(x=>x.style.backgroundPosition=f/7*100+"% 0");requestAnimationFrame(tick)};requestAnimationFrame(tick);
+$("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.id==="slow"){slow=!slow;b.setAttribute("aria-pressed",slow);return}
+ if(b.dataset.s){au?.pause();au=new Audio("snd/"+b.dataset.s+".mp3");au.play().catch(()=>{});return}
+ const{n,l}=b.dataset;if(st.p[n]===l)delete st.p[n];else st.p[n]=l;$("copy").textContent="Copy answer";save()};
+$("rest").onclick=()=>{all.forEach(c=>st.p[c.n]??="A");save()};
+$("note").oninput=e=>{st.note=e.target.value;save()};
+$("copy").onclick=async()=>{const o=$("out");try{await navigator.clipboard.writeText(text());$("copy").textContent="Copied";o.hidden=true}catch{o.hidden=false;o.value=text();o.focus();o.select();$("copy").textContent="Select and copy"}};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>st);
+if(hot?.ready)hot.ready(load);else load(hot?.data);
+}
+</script></body></html>

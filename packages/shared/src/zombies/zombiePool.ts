@@ -263,7 +263,7 @@ export function spawnZombie(world: World, type: ZombieTypeId, x: number, y: numb
   pool.slowPct[id] = 0;
   pool.holdTicks[id] = 0; // Story 5.14: not held by a bear trap
   pool.boostTicks[id] = 0; // Story 14.3: at its own speed
-  pool.facing[id] = stats.shield ? spawnFacing(world, x, y) : 0; // Story 14.4
+  pool.facing[id] = stats.shield || stats.dog ? spawnFacing(world, x, y) : 0; // Story 14.4; Story 15.8: the dog
   pool.knockShot.fill(0, id * KNOCK_MEMORY, id * KNOCK_MEMORY + KNOCK_MEMORY); // Story 5.3: no shot has knocked a new zombie yet
   pool.knockHead[id] = 0;
   pool.flameClock.fill(0, id * FLAME_SLOTS, id * FLAME_SLOTS + FLAME_SLOTS); // Story 5.4: cold flame clocks, not burning

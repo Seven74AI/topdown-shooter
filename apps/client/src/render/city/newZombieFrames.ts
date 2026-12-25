@@ -14,13 +14,13 @@ import type { RiotKey } from "./riotArt";
 import type { ScreamKey } from "./screamerArt";
 import type { SleeperPose } from "./sleeperArt";
 
-export type NewZombieType = "screamer" | "riot" | "sleeper" | "looter" | "stalker" | "firefighter" | "lineman" | "grabber" | "chained";
-export const isNewZombie = (t: string): t is NewZombieType => t === "screamer" || t === "riot" || t === "sleeper" || t === "looter" || t === "stalker" || t === "firefighter" || t === "lineman" || t === "grabber" || t === "chained";
+export type NewZombieType = "screamer" | "riot" | "sleeper" | "looter" | "stalker" | "firefighter" | "lineman" | "grabber" | "chained" | "chained_dog";
+export const isNewZombie = (t: string): t is NewZombieType => t === "screamer" || t === "riot" || t === "sleeper" || t === "looter" || t === "stalker" || t === "firefighter" || t === "lineman" || t === "grabber" || t === "chained" || t === "chained_dog";
 
-/** Looks per type: SC-A, SC-C; RZ-A, RZ-C (designer 2026-12-24: "A, AB, AB"); SL-B, SL-C; LO-A, LO-B, LO-C; ST-A, ST-B; FF-A, FF-B, FF-C; LM-D, LM-H, LM-I; GR-B, GR-C; RP-A, RP-B, RP-C (two bodies each: look = pair × 2 + body). */
-export const NEW_ZOMBIE_LOOKS: Readonly<Record<NewZombieType, number>> = { screamer: 2, riot: 2, sleeper: 2, looter: 3, stalker: 2, firefighter: 3, lineman: 3, grabber: 2, chained: 6 };
+/** Looks per type: SC-A, SC-C; RZ-A, RZ-C (designer 2026-12-24: "A, AB, AB"); SL-B, SL-C; LO-A, LO-B, LO-C; ST-A, ST-B; FF-A, FF-B, FF-C; LM-D, LM-H, LM-I; GR-B, GR-C; RP-A, RP-B, RP-C (two bodies each: look = pair × 2 + body), then the owners of DG-A, DG-B, DG-C; their dogs. */
+export const NEW_ZOMBIE_LOOKS: Readonly<Record<NewZombieType, number>> = { screamer: 2, riot: 2, sleeper: 2, looter: 3, stalker: 2, firefighter: 3, lineman: 3, grabber: 2, chained: 9, chained_dog: 3 };
 /** Half-size of their walk frame, in drawing radii. */
-export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { screamer: 1.7, riot: 1.5, sleeper: 1.8, looter: 1.9, stalker: 2.4, firefighter: 2.15, lineman: 2.47, grabber: 3.5, chained: 1.7 };
+export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { screamer: 1.7, riot: 1.5, sleeper: 1.8, looter: 1.9, stalker: 2.4, firefighter: 2.15, lineman: 2.47, grabber: 3.5, chained: 1.7, chained_dog: 2.2 };
 /** Story 15.5: the density of the Firefighter's walk (px per radius; the others' is 34): FF-C's loose hose makes his pictures wide, and so his sheet holds no more pixels than a full 512 × 512. 91 px/m: more than a phone shows. */
 export const FIREFIGHTER_WALK_PX_PER_R = 32;
 /** Story 15.6: the Lineman's walk: the cable he drags makes his pictures wide, and his sheet too holds no more pixels than a full 512 × 512 (81 px/m). */
@@ -37,13 +37,15 @@ export interface Crop {
 /** Choice 27 B (designer 2026-12-25, "a sharper walk"): his walk fills a third of its square (long arms ahead, nothing behind): only that part goes into the sheet, at the density of every other zombie (97 px/m, it was 57) and in no more memory. */
 export const walkCrop = (t: string): Crop | undefined => (t === "grabber" ? GRABBER_WALK_CROP : t === "stalker" ? STALKER_RUN_CROP : undefined);
 const GRABBER_WALK_CROP: Crop = { x0: -1.38, y0: -1.617, x1: 3.5, y1: 1.617 };
+/** Story 15.8: the dog is long: its trot too holds its sheet to 512 × 512 (80 px/m). */
+export const DOG_WALK_PX_PER_R = 28;
 /** The px per radius of a walk loop drawn at another density than the others (undefined: theirs). */
-export const walkPxPerR = (t: string): number | undefined => (t === "firefighter" ? FIREFIGHTER_WALK_PX_PER_R : t === "lineman" ? LINEMAN_WALK_PX_PER_R : undefined);
+export const walkPxPerR = (t: string): number | undefined => (t === "firefighter" ? FIREFIGHTER_WALK_PX_PER_R : t === "lineman" ? LINEMAN_WALK_PX_PER_R : t === "chained_dog" ? DOG_WALK_PX_PER_R : undefined);
 /**
  * The radius (m) each type is drawn at: the drawings are in real metres. The Riot zombie's 0.42 m is the plan's (his shoulders and
  * shield are wider than the 0.35 m body the simulation moves through doors).
  */
-export const NEW_ZOMBIE_DRAW_R_M: Readonly<Record<NewZombieType, number>> = { screamer: 0.35, riot: 0.42, sleeper: 0.35, looter: 0.35, stalker: 0.35, firefighter: 0.35, lineman: 0.35, grabber: 0.35, chained: 0.35 };
+export const NEW_ZOMBIE_DRAW_R_M: Readonly<Record<NewZombieType, number>> = { screamer: 0.35, riot: 0.42, sleeper: 0.35, looter: 0.35, stalker: 0.35, firefighter: 0.35, lineman: 0.35, grabber: 0.35, chained: 0.35, chained_dog: 0.35 };
 
 export interface NewZombiePic<K extends string = ScreamKey | RiotKey | SleeperKey | LooterKey | StalkerKey | FirefighterKey | LinemanKey | GrabberKey | ChainedKey> {
   readonly key: K;
@@ -205,11 +207,15 @@ export interface ChainedPic extends NewZombiePic<ChainedKey> {
   readonly k: number;
 }
 const cn = (key: ChainedKey, pose: ChainedPose, k: number, ext: number, pxPerR: number): ChainedPic => ({ key, pose, k, ext, pxPerR });
-/** The berserk run (px per radius): ten pictures for each of six bodies, seen for a few seconds at 4 m/s. 74 px/m: as sharp as a phone shows. */
+/** The berserk run (px per radius): ten pictures for each of nine bodies, seen for a few seconds at 4 m/s. 74 px/m: as sharp as a phone shows. */
 const CHAINED_RUN_PX_PER_R = 26;
-/** The page's frames, less the first of the warning and of the fall (it stands there as it walks). */
-export const CHAINED_PICS: readonly ChainedPic[] = [
-  ...[1, 2, 3, 4].map((i) => cn(`rage${i}`, "rage", i / 4, 2.15, LIVE)),
-  ...Array.from({ length: 10 }, (_, i) => cn(`run${i}`, "berserk", i / 10, 2.2, CHAINED_RUN_PX_PER_R)),
-  ...[1, 2, 3, 4].map((i) => cn(`death${i}`, "dead", i / 4, 2.8, DEAD)),
+/** The dog's gallop is longer still: four pictures in a row of its sheet (71 px/m). */
+const DOG_RUN_PX_PER_R = 25;
+/** The page's frames, less the first of the warning and of the fall (it stands there as it walks): a person's, and in the same order the dog's. */
+const chainedPics = (rage: number, run: number, runPxPerR: number, dead: number): readonly ChainedPic[] => [
+  ...[1, 2, 3, 4].map((i) => cn(`rage${i}`, "rage", i / 4, rage, LIVE)),
+  ...Array.from({ length: 10 }, (_, i) => cn(`run${i}`, "berserk", i / 10, run, runPxPerR)),
+  ...[1, 2, 3, 4].map((i) => cn(`death${i}`, "dead", i / 4, dead, DEAD)),
 ];
+export const CHAINED_PICS = chainedPics(2.15, 2.2, CHAINED_RUN_PX_PER_R, 2.8);
+export const DOG_PICS = chainedPics(2.2, 2.45, DOG_RUN_PX_PER_R, 2.2);

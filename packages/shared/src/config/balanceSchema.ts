@@ -376,11 +376,28 @@ export const tieSchema = z
     berserkMps: z.number().positive().max(10),
     berserkDamage: z.number().positive().max(100),
     apartM: z.number().positive().max(2),
+    /** This many pairs in 100 are an owner with a dog. */
+    leashPct: z.number().int().min(0).max(100),
   })
   .strict()
   .refine((t) => [t.pastS, t.knockS, t.againS, t.lateS, t.fileAfterS, t.fieldEveryS, t.swapS, t.rearS].every(wholeTicks), "tie times must be whole numbers of ticks")
   .refine((t) => t.tightM < t.lengthM && t.besideM * 2 >= t.tightM && t.fileGapM < t.tightM && t.fileNearM < t.fileGapM, "tie: fileNearM < fileGapM < tightM < lengthM, and besideM on both sides must make it tight");
 export type TieStats = z.infer<typeof tieSchema>;
+
+/**
+ * Story 15.8 (designer 2026-12-24): the dog of an owner's pair (its `tie` is the Chained's). Bullets meet a body `lengthM` long. When its
+ * owner dies it turns to a player in `turnS` and howls where it stands until it runs (`tie.rearS`).
+ */
+export const dogSchema = z
+  .object({
+    lengthM: z.number().positive().max(2),
+    /** Going this far turns it by up to a radian. */
+    turnM: z.number().positive().max(2),
+    turnS: z.number().positive().max(2),
+  })
+  .strict()
+  .refine((d) => wholeTicks(d.turnS), "dog turnS must be a whole number of ticks");
+export type DogStats = z.infer<typeof dogSchema>;
 
 /**
  * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
@@ -496,6 +513,8 @@ export const zombieTypeSchema = z
     grab: grabSchema.optional(),
     /** Story 15.8: comes as two on one line (the Chained); absent = alone. */
     tie: tieSchema.optional(),
+    /** Story 15.8: the dog on the leash (its numbers as a pair are the Chained's `tie`); absent = no dog. */
+    dog: dogSchema.optional(),
   })
   .strict();
 

@@ -236,7 +236,7 @@ export class NewZombiePoses {
       feedAt(simS, this.clock[id] as number, s);
       return true;
     }
-    if (type === "chained") {
+    if (type === "chained" || type === "chained_dog") {
       const was = this.mode[id] as number;
       const here = this.first[id] !== NEVER; // it was on this screen before: what it does now, it started now
       this.first[id] = now;
@@ -247,7 +247,7 @@ export class NewZombiePoses {
         rageAt(this.clock[id] as number, s);
         return true;
       }
-      this.stride[id] = ((this.stride[id] as number) + simS / PLAN.chained.runLoopM) % 1;
+      this.stride[id] = ((this.stride[id] as number) + simS / (type === "chained" ? PLAN.chained.runLoopM : PLAN.chained_dog.runLoopM)) % 1;
       berserkAt(this.clock[id] as number, this.stride[id] as number, s);
       return true;
     }

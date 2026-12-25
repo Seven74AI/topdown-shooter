@@ -12,6 +12,7 @@
 import { ramp } from "../animSample";
 import { artKit } from "./bruteArt";
 import { arm, backMap, box, deadRig, drawCord, fold, hair, headAt, inside, legs, mix, mixRig, neck, outlineOf, pool, rageRig, runRig, skull, smooth, soft, sore, stain, tailOf, torso, walkRig, type BackMap, type CordPt, type CordStyle, type Person, type Profile, type Rig } from "./chainedKit";
+import { drawOwner, ownerAnchor, ownerHeadM } from "./chainedOwnerArt";
 import { el, frame, type G, type Pt } from "./newZombieKit";
 const { mulberry, E, blobPath, fillP, strokeP, part, clothTex, polyTex, drawLimb } = artKit;
 
@@ -264,21 +265,23 @@ function body(c: G, look: number, i: 0 | 1, pose: ChainedPose, k: number): void 
   el(c, "head", (g) => headAt(g, p, r, 0.106 * (p === son ? 1.08 : p === mother || p === wife ? 0.95 : 1), 0));
 }
 
-/** Look `v`: which pair (0 = RP-A) × 2 + which of the two (0: it holds the line in its right hand, 1: in its left). */
+/** From this look on: the owners of the dogs (part B). */
+export const OWNER_LOOK = 6;
+/** Look `v` below that: which pair (0 = RP-A) × 2 + which of the two (0: it holds the line in its right hand, 1: in its left). */
 export const pairOfLook = (v: number): number => v >> 1;
 export const bodyOfLook = (v: number): 0 | 1 => (v & 1) as 0 | 1;
 /** Look `v`, `k` (0 to 1) of the way through `pose`: `r` px = the 0.35 m radius, facing +x. */
 export function drawChained(c: G, r: number, v: number, pose: ChainedPose, k: number): void {
-  frame(c, r, 0.35, () => body(c, pairOfLook(v), bodyOfLook(v), pose, k));
+  frame(c, r, 0.35, () => (v < OWNER_LOOK ? body(c, pairOfLook(v), bodyOfLook(v), pose, k) : drawOwner(c, v - OWNER_LOOK, pose, k)));
 }
 /** Where the line leaves look `v` (its hand, or the knot at its waist once that lets go): `out` = m ahead of its middle, m to its right, height. And how far ahead its face is (`out[3]`). */
 export function chainedPoints(v: number, pose: ChainedPose, k: number, out: { [i: number]: number }, at = 0): void {
-  const a = ropeAnchor(pairOfLook(v), bodyOfLook(v), pose, k);
-  const p = (PEOPLE[pairOfLook(v)] as readonly [Person, Person])[bodyOfLook(v)];
+  const owner = v >= OWNER_LOOK;
+  const a = owner ? ownerAnchor(v - OWNER_LOOK, pose, k) : ropeAnchor(pairOfLook(v), bodyOfLook(v), pose, k);
   out[at] = a[1];
   out[at + 1] = -a[0];
   out[at + 2] = a[2];
-  out[at + 3] = rigOf(p, bodyOfLook(v), pose, k).head[1] + FACE_M;
+  out[at + 3] = (owner ? ownerHeadM(v - OWNER_LOOK, pose, k) : rigOf((PEOPLE[pairOfLook(v)] as readonly [Person, Person])[bodyOfLook(v)], bodyOfLook(v), pose, k).head[1]) + FACE_M;
 }
 /** The eyes: this far ahead of the middle of the head (m). */
 const FACE_M = 0.045;

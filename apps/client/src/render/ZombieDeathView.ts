@@ -74,6 +74,8 @@ export interface DeathStart {
   y: number;
   /** Its heading (rad): a pitch falls forward along it. */
   rot: number;
+  /** Story 15.8: it was drawn the other way round (`flipY`). */
+  mirror?: boolean;
   /** Its radius (m): the pictures' size. */
   radiusM: number;
   /** The picture it showed (sheet + frame) and that picture's side (m): the death starts from it. */
@@ -128,6 +130,7 @@ export class ZombieDeathView {
   private readonly x: Float32Array;
   private readonly y: Float32Array;
   private readonly rot: Float32Array;
+  private readonly mirror: Uint8Array;
   private readonly kdx: Float32Array;
   private readonly kdy: Float32Array;
   private readonly r: Float32Array;
@@ -208,6 +211,7 @@ export class ZombieDeathView {
     this.x = new Float32Array(cap);
     this.y = new Float32Array(cap);
     this.rot = new Float32Array(cap);
+    this.mirror = new Uint8Array(cap);
     this.kdx = new Float32Array(cap);
     this.kdy = new Float32Array(cap);
     this.r = new Float32Array(cap);
@@ -290,6 +294,7 @@ export class ZombieDeathView {
     this.x[e] = d.x;
     this.y[e] = d.y;
     this.rot[e] = d.rot;
+    this.mirror[e] = d.mirror === true ? 1 : 0;
     this.kdx[e] = -Math.cos(d.rot);
     this.kdy[e] = -Math.sin(d.rot);
     this.r[e] = d.radiusM;
@@ -567,7 +572,7 @@ export class ZombieDeathView {
       if (img.texture.key !== sheet || img.frame.name !== frame) img.setTexture(sheet, frame);
       side = this.picSide(ti, k, this.r[e] as number);
     }
-    img.setPosition(x, y).setRotation(rot).setDisplaySize(side, side).setAlpha(alpha).setVisible(alpha > 0.003);
+    img.setPosition(x, y).setRotation(rot).setFlipY(this.mirror[e] === 1).setDisplaySize(side, side).setAlpha(alpha).setVisible(alpha > 0.003);
     if (tint === 0xffffff) img.clearTint();
     else img.setTint(tint).setTintMode(Phaser.TintModes.MULTIPLY);
   }

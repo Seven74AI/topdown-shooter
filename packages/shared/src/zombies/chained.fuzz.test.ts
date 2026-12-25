@@ -39,8 +39,9 @@ describe("Story 15.8: a pair on 200 cities with forts", () => {
     [199, "side by side and getting nowhere: as Walkers do"],
     [1037, "whoever waits comes along on the line"],
     [1130, "the one behind doesn't get on: the other comes to it"],
-  ])("city %i, shut in: %s", (seed) => {
-    const r = stuckRun(balance, seed, "shut");
+    [1130, "the same on a rope", "chained"],
+  ] as const)("city %i, shut in: %s", (seed, _why, second?: "chained") => {
+    const r = stuckRun(balance, seed, "shut", true, undefined, second);
     expect(r.reachS, JSON.stringify(r)).toBeGreaterThan(0);
     expect(r.bothS, JSON.stringify(r)).toBeGreaterThanOrEqual(0);
   });

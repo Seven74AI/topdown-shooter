@@ -80,6 +80,7 @@ const IMPORTANCE_BY_TYPE: Readonly<Record<(typeof ZOMBIE_TYPES)[number], number>
   lineman: 2,
   grabber: 2,
   chained: 2,
+  chained_dog: 2,
   riot: 2,
   runner: 1,
   walker: 0,

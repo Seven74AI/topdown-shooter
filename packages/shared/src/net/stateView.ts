@@ -257,7 +257,7 @@ export interface CastStateView {
   /** Story 15.3: the running Looter, for who joins meanwhile: whole seconds until it is gone, rounded up (0: none runs), and the dollars in its bag (sneaking too). */
   readonly looterLeft?: number;
   readonly looterBag?: number;
-  /** Story 15.8: who is tied to whom now: `PAIR_KIND` (0: nobody; then the two ids mean nothing), and the two net ids (slot and generation, so a slot used again never inherits the line). */
+  /** Story 15.8: who is tied to whom now: `PAIR_KIND` (0: nobody; then the two ids mean nothing; torn: the last pair, one of whom died), and the two net ids (slot and generation, so a slot used again never inherits the line). */
   readonly pairKind?: number;
   readonly pairA?: number;
   readonly pairB?: number;

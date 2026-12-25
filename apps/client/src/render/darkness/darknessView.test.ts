@@ -297,7 +297,7 @@ describe("Story 6.3 EyesView (F4, D5)", () => {
   });
 
   it("Story 15.8: one of the Chained has them where its face is now (`faceAheadM`), small; the same spot does nothing for a Walker", () => {
-    for (const [type, ahead] of [["chained", 0.21], ["chained", 0.05], ["walker", 0.21]] as const) {
+    for (const [type, ahead] of [["chained", 0.21], ["chained", 0.05], ["chained_dog", 0.38], ["walker", 0.21]] as const) {
       const { fs, v } = eyes();
       const w = world(5);
       const id = spawnZombie(w, type, 25, 16);

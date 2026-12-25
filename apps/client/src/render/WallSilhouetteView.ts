@@ -86,6 +86,8 @@ export class WallSilhouetteView {
         g.frameH = img.frame.realHeight;
         const c = silhouetteCrop(g, this.pics[wi] as WallPic, this.crop);
         if (!c) continue;
+        // Story 15.8: a mirrored body: its picture upside down, the cut from the other edge (Phaser's own `flipY` and a crop don't line up)
+        if (img.flipY) c.y = 2 * img.originY * g.frameH - c.y - c.h;
         let s = this.sils[n];
         if (!s) {
           s = this.scene.add.image(0, 0, img.texture.key, img.frame.name).setDepth(SILHOUETTE_DEPTH).setTintMode(Phaser.TintModes.FILL);
@@ -95,7 +97,7 @@ export class WallSilhouetteView {
         s.setOrigin(img.originX, img.originY)
           .setPosition(img.x, img.y)
           .setRotation(c.rotation)
-          .setDisplaySize(img.displayWidth, img.displayHeight)
+          .setDisplaySize(img.displayWidth, img.flipY ? -img.displayHeight : img.displayHeight)
           .setCrop(c.x, c.y, c.w, c.h)
           .setTint(b.color)
           .setAlpha(alpha)
