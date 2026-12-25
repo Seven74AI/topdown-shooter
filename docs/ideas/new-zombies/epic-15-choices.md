@@ -20,5 +20,6 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 10 | 15.3 | A sneaking Looter meets a wall or barricade in its way | It walks round it; shut in, it waits | It breaks through like the horde | It is a thief, and it got stuck for good before | One rule |
 | 11 | 15.3 | Does a Looter follow downed players too? | Yes, like the other zombies | Only standing players | It wants the kills around you, not you | One condition |
 | 12 | 15.3 | A Spitter keeps its distance from you; does a Looter near you change that? | No | It counts as cover | Simpler, hard to notice | One condition |
+| 13 | 15.4 | How far does the Stalker's blow reach? | 1.2 m past touching: running straight away doesn't save you, turning round does | 0.3 m, like the Riot zombie: whoever keeps walking is never hit | Your rule is "keep watching it" | One number |
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
