@@ -10,6 +10,7 @@ In the game (choices 24 B, 27 B, 36 B and 37 A):
 | 428 | 36 B, 37 A: the crossed-out bolt over turrets and floodlights, the game beside the picked drawing |
 | 429 | How it comes and goes in the game |
 | 430 | Online: on the first phone, and on one that joined while the machines were off |
+| 431 | 27 B, after its review: the Grabber's card and his silhouette behind a wall, before and after the fix |
 
 Proposals (B of 422 and the option 427 were picked and built, see 428):
 
@@ -21,7 +22,7 @@ Proposals (B of 422 and the option 427 were picked and built, see 428):
 | 426 | Whole screens with C |
 | 427 | Option: the same icon on floodlights too |
 
-Scripts (`game/`): `shoot-grabber.mjs` and `walk-sheet.py` (420), `stalker-strip.mjs` (421), `shoot-icons.mjs` and `icon-sheets.py` (422, 423, 426, 427), `check-power.mjs` (424), `check-power-online.mjs` (425), `shoot-no-power.mjs` and `no-power-sheets.py` (428, 429), `check-no-power-online.mjs` (430). The proposals' drawings are in `src/`.
+Scripts (`game/`): `shoot-grabber.mjs` and `walk-sheet.py` (420), `stalker-strip.mjs` (421), `shoot-icons.mjs` and `icon-sheets.py` (422, 423, 426, 427), `check-power.mjs` (424), `check-power-online.mjs` (425), `shoot-card-wall.mjs` and `card-wall-sheet.py` (431), `shoot-no-power.mjs` and `no-power-sheets.py` (428, 429), `check-no-power-online.mjs` (430). The proposals' drawings are in `src/`.
 
 ## 24 B, measured
 

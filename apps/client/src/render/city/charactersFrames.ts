@@ -71,7 +71,7 @@ export interface CharArt {
   readonly plainFirst?: boolean;
   /** Story 9.4: the picture's density (px per radius; default `CHAR_PX_PER_R`): the death pictures bake at half. */
   readonly pxPerR?: number;
-  /** Choice 27 B: only this part of the square is kept (the views never see it: the texture's frame is trimmed). */
+  /** Choice 27 B: only this part of the square is kept (the texture's frame is trimmed: a view that needs its px reads `realWidth`). */
   readonly crop?: Crop;
   /** Story 15.2: a picture of this cast zombie, baked only when the run needs it (`charactersAtlas.requestCast`). */
   readonly cast?: NewZombieType;

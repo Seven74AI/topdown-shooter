@@ -256,7 +256,7 @@ export class NewZombieCard {
   /** `img` with its middle at (cx, cy), turned to walk down the screen, only the part inside the window (x0, y0). */
   private cut(img: Phaser.GameObjects.Image, sheet: string, frame: string, side: number, cx: number, cy: number, x0: number, y0: number, k: number): void {
     img.setTexture(sheet, frame).setPosition(cx, cy).setRotation(Math.PI / 2).setDisplaySize(side, side);
-    const n = img.frame.width;
+    const n = img.frame.realWidth; // the whole square: `setCrop` counts in it, also when only a part lies in the sheet (a trimmed frame: the Grabber's walk)
     const s = n / side; // frame px per canvas px; the picture's own x runs down the screen, its y to the left
     const top = Math.max(0, (y0 - cy) * s + n / 2);
     const bottom = Math.min(n, (y0 + WIN_H * k - cy) * s + n / 2);
