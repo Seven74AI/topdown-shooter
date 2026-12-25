@@ -127,6 +127,10 @@ export class ControllerBuild {
   private note = "";
   /** Presses do nothing until then: what lay under the thumb has just changed. */
   private quietUntilMs = Number.NEGATIVE_INFINITY;
+  /** The same for the buttons of the building I stand by, which building they were for, and its type. */
+  private nearFromMs = Number.NEGATIVE_INFINITY;
+  private nearId = 0;
+  private nearType = "";
   /** The building I stand by was asked something (repair, sell): its buttons wait for the answer. */
   private readonly busy = { id: 0, untilMs: 0, hp: 0 };
   private f: BuildFrame = { nowMs: 0, dtS: 0, can: false, standing: false, live: false };
@@ -442,15 +446,20 @@ export class ControllerBuild {
     const b = can ? this.nearest() : null;
     const id = b?.id ?? 0;
     if (id !== panel.id) {
-      if (panel.id !== 0 && id !== 0) this.quiet(); // the thumb was on its way to the other one's button
       panel.close();
       if (b) panel.tap(world, (b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+    }
+    if (b && (id !== this.nearId || b.type !== this.nearType)) {
+      // the thumb was on its way to another one's button, or to this one's last tier (a second tap must not buy the next)
+      this.nearFromMs = this.f.nowMs + world.balance.controls.build.barQuietMs;
+      this.nearId = id;
+      this.nearType = b.type;
     }
     const busy = this.busy;
     if (busy.id !== 0 && (busy.id !== id || busy.hp !== b?.hp || this.f.nowMs >= busy.untilMs)) busy.id = 0;
     panel.update(world, host.localPlayerId, can, this.nameOf, this.spentOn, this.moving);
     const press = { repair: this.take("repair"), upgrade: this.take("upgrade"), sell: this.take("sell"), move: this.take("move") };
-    if (!panel.open || busy.id !== 0) return;
+    if (!panel.open || busy.id !== 0 || this.f.nowMs < this.nearFromMs) return;
     if (press.repair) {
       if (panel.error !== null) this.toast(repairRefusalText(panel.error));
       else {
