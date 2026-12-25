@@ -4,7 +4,7 @@ baseline_commit: ebf33d55
 
 # Story 16.2: The TV's seat
 
-Status: ready-for-dev
+Status: review
 
 Read first: `epics.md` › Epic 16, `sprint-change-proposal-2026-12-25-tv-mode.md`, `docs/art/tv-mode/spike/report.md`, ADR-08. The designer tests only at the end (16.9): never leave a step waiting for them.
 
@@ -52,3 +52,113 @@ As a player, I want to open the game on the TV and see a code to scan, so that m
 ## Out of scope
 
 Controller screen (16.3), split and prediction (16.4), look and sound (16.6), save and resume from a TV room (16.8).
+
+## Tasks / Subtasks
+
+- [x] Wire: `role: "screen"` in the join, `controller` in `run.joined`, `screen.joined`, `screen_taken`, the TV's binary report and the forwarded input; protocol 17 logged (AC 2, 3, 5, 6, 7, 11)
+- [x] Room: the TV's own seat outside `members`, one per room, takeover by the same device (AC 2, 3)
+- [x] The TV gets every zombie and event; phones in a TV room get no horde frames (AC 4, 5)
+- [x] Forwarding from `onInput`, and the TV's drawn tick on a controller's shots (AC 6, 7)
+- [x] The TV goes away, the TV is gone for good, the phones are gone (AC 8, 9)
+- [x] `/tv`: QR code, code, players, reload into the same room; the TV watches the run (AC 1, 8)
+- [x] Byte comparison of a normal room before and after (AC 10); browser check (AC 1)
+
+## Dev Agent Record
+
+### Decisions (small ones, taken by the builder)
+
+- **Places:** a TV room has `maxClients` + 2, not + 1: the TV, and one spare so that a reloading TV gets in while its old socket still counts. A fifth phone gets `run_full`.
+- **Refusals:** a screen in a normal room and a `resume` as a screen get `invalid_options`; a second TV gets `screen_taken`. The same device joining a TV room without the role is a player.
+- **The TV's report** (10 bytes, once per 50 ms, at most 25 per second) also carries the ack and send time of Story 8.13. A tick in the future or going back is ignored. It is forgotten when a TV attaches and when a run starts. When a TV stops reporting, its tick is held at `STALE_INPUT_TICKS` behind, so a phone's inputs never count as late because of the TV.
+- **TV gone for good:** build phase or vote: saved. Mid-wave: lost, the phones see Results, and the room closes later if the TV stays away. If the save fails the run ends as lost. During the extraction the room waits for Results first (the run is already won). Start pressed while the TV is away starts frozen.
+- **Phones all gone outside the lobby:** the room closes at once after the usual save or loss, and the TV opens a new room with "Everyone left" over the code. In the lobby the room and its code stay.
+- **`/tv` page:** its seat has its own sessionStorage key (`tvSeatStore`, NR-1), apart from a phone's. A failed opening is tried again every 10 s. If the same device opens the seat in another tab, the old tab says so and offers "Use this screen". Results on the TV have no "Back to lobby": a phone does it.
+- **A phone in a frozen TV room** reads "Paused: waiting for the TV", then "Get ready" with the 3-2-1.
+- **The TV's view of a run** is the mirror of a player who is out: `NetSimHost` keeps a stand-in that is never drawn or counted, and today's spectator camera follows the lowest standing slot. Story 16.4 replaces it.
+- **Leave in the TV's ☰ menu** goes to the start screen; the room then waits its 2 minutes as for any TV that is gone.
+
+### Dependencies
+
+- `qrcode-generator` 2.0.4 (MIT, no dependencies; loaded only on `/tv`) and, for tests only, `jsqr` 1.4.0 as an independent decoder.
+
+### Measured
+
+- **AC 10:** one scripted normal room (2 players, fixed seeds, 918 ticks to the end of wave 1, 2 kills) on commit 3879ca7 and on this story: 1,836 horde frames (36,120 bytes) and 249 events, same SHA-256 for both streams (`acbfd645d9a18171…`, `789f1d32cae9cd33…`). The script was temporary and is not in the repo; the total bytes sent also hold clock-dependent pings and are not compared.
+- **AC 4:** 150 walkers for 10 s: 4.2 KB/s of horde frames to the TV, against 3.2 KB/s to one phone in a normal room (the note's upper bound was 27).
+- **Browser** (Chromium, Vite dev server and a real game server): the QR code in a screenshot decodes to `/j/<code>` of that room; two phones that opened the decoded link show up with name, colour and Ready; a reload of `/tv` in the lobby and in a build phase returns to the same room; the TV shows the build phase and the wave with its zombies; a second tab takes the seat over; after everyone left, a new room.
+
+### Not verified
+
+- No real TV, TV browser or phone camera: the QR code was read from a screenshot by a decoder.
+- The dev server's database didn't start in the browser check, so "Run saved" on the TV page was only tested on the server side (PGlite) and in `tvPage.test.ts`.
+- A TV on a loaded machine can stall while the city is built, long enough for its socket to drop; the room then freezes and the 3-2-1 runs at the start of the run (seen once, with the full test suite running beside it). It recovers by itself in under a second plus the 3-2-1.
+
+### Checks
+
+- `npm run gate:fast` on c4005ba (the last code commit): green (typecheck, lint, 7,587 unit tests, build and cheat scan).
+- Slow project, `tools/bots`, `tools/netsim`, `tools/netaudit` and `tools/checks` on the same commit: 553 tests green.
+
+## Notes for the merge
+
+- **Protocol 17** is the next free number after 16 (15.8 rope pair). If another story lands a bump first, renumber `NET_PROTOCOL_VERSION`, the log's row and "next free".
+- **15.8 part B:** `hordeEncoder.ts` changes are small: two constants (`EVERYWHERE`, `WHOLE_WORLD`) and one line in `collect`.
+- The Epic 16 planning documents come to master with this PR.
+- For 16.3: `run.joined.controller` is `true` for a phone in a TV room (`lobbyStore.joinedInfo()`). For 16.4: the TV already receives `BYTES.INPUT_FORWARDED`; `lobbyStore` has a listener for it that does nothing.
+
+## File List
+
+New:
+
+- `apps/client/src/net/qr.test.ts`
+- `apps/client/src/net/qr.ts`
+- `apps/client/src/net/tvPage.test.ts`
+- `apps/client/src/net/tvPage.ts`
+- `apps/client/src/sim/NetSimHost.screen.test.ts`
+- `apps/client/src/ui/TvScreen.tsx`
+- `apps/server/src/rooms/RunRoom.screen.test.ts`
+- `apps/server/src/rooms/RunRoom.screenAway.test.ts`
+- `apps/server/src/rooms/screenSeat.ts`
+- `apps/server/src/test/screenKit.ts`
+- `packages/shared/src/net/screen.test.ts`
+- `packages/shared/src/net/screen.ts`
+
+Changed:
+
+- `apps/client/package.json`
+- `apps/client/src/main.ts`
+- `apps/client/src/net/connection.ts`
+- `apps/client/src/net/joinErrors.ts`
+- `apps/client/src/net/lobbyStore.ts`
+- `apps/client/src/net/route.test.ts`
+- `apps/client/src/net/route.ts`
+- `apps/client/src/net/seatStore.ts`
+- `apps/client/src/net/session.ts`
+- `apps/client/src/scenes/BootScene.ts`
+- `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/sim/NetSimHost.ts`
+- `apps/client/src/ui/App.tsx`
+- `apps/client/src/ui/ConnectionOverlay.tsx`
+- `apps/client/src/ui/ResultsScreen.tsx`
+- `apps/client/src/ui/accountModel.ts`
+- `apps/client/src/ui/connectionModel.test.ts`
+- `apps/client/src/ui/connectionModel.ts`
+- `apps/client/src/ui/overlay.css`
+- `apps/client/src/ui/uiState.ts`
+- `apps/server/src/net/hordeEncoder.test.ts`
+- `apps/server/src/net/hordeEncoder.ts`
+- `apps/server/src/net/limits.ts`
+- `apps/server/src/net/messageGuard.ts`
+- `apps/server/src/rooms/RunRoom.patch.test.ts`
+- `apps/server/src/rooms/RunRoom.ts`
+- `apps/server/src/run/RunController.ts`
+- `docs/native/protocol-log.md`
+- `package-lock.json`
+- `package.json`
+- `packages/shared/src/index.ts`
+- `packages/shared/src/net/messages.ts`
+- `tools/checks/reconnectWiring.test.ts`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (the 16.2 line)
+
+## Change Log
+
+- 2026-12-25: built; ready for review.
