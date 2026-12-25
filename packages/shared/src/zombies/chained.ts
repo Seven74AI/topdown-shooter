@@ -480,8 +480,7 @@ function settleLength(world: World, tie: Readonly<TieStats>): void {
   const c = world.chained;
   const z = world.zombies;
   const moved = (id: number): number => ((z.x[id] as number) - (z.prevX[id] as number)) ** 2 + ((z.y[id] as number) - (z.prevY[id] as number)) ** 2;
-  let first = moved(c.b) > moved(c.a) ? c.b : c.a; // whoever was thrown
-  if ((z.holdTicks[first] as number) > 0) first = first === c.a ? c.b : c.a;
+  const first = moved(c.b) > moved(c.a) ? c.b : c.a; // whoever was thrown
   for (let k = 0; k < 2; k++) {
     const id = k === 0 ? first : first === c.a ? c.b : c.a;
     const to = id === c.a ? c.b : c.a;
@@ -489,7 +488,7 @@ function settleLength(world: World, tie: Readonly<TieStats>): void {
     const dy = (z.y[to] as number) - (z.y[id] as number);
     const d = Math.sqrt(dx * dx + dy * dy);
     if (d <= tie.lengthM + LENGTH_EPS_M) return;
-    if ((z.holdTicks[id] as number) > 0) continue;
+    if ((z.holdTicks[id] as number) > 0) continue; // the anchor
     moveZombieSwept(world, id, dx / d, dy / d, d - tie.lengthM);
   }
 }
@@ -556,7 +555,7 @@ const sweepOne = (p: PlayerState): void => sweepPlayer(sweepWorld as World, p);
 
 /** After `settlePair`: whom the line has swept since the last look, as they saw it. */
 export function sweepPlayers(world: World): void {
-  if (world.chained.serial === 0 || world.run.phase !== "wave") return;
+  if (world.chained.serial === 0) return; // (every way out of a wave ends the pair: `clearPair`)
   sweepWorld = world;
   world.players.forEach(sweepOne);
   sweepWorld = null;
