@@ -1,4 +1,4 @@
-import { FADE_S, PLAN, armsOpenAt, backToWalkAt, backhandAt, berserkAt, blockAt, blowAt, clawAt, fleeAt, frozenAt, rageAt, reachAt, riseAt, flinchAt, feedAt, grabAt, holdAt, screamAt, shoveAt, slipAt, smotherAt, snatchAt, stayAt, stealAt, strikeEndAt, warningAt, type PoseSample } from "./newZombiePlan";
+import { FADE_S, PLAN, armsOpenAt, backToWalkAt, backhandAt, berserkAt, blockAt, blowAt, clawAt, fleeAt, frozenAt, rageAt, reachAt, riseAt, flinchAt, feedAt, grabAt, holdAt, screamAt, shoveAt, slipAt, smotherAt, snatchAt, stayAt, stealAt, strikeEndAt, warningAt, blowStep, type BlowSteps, type PoseSample } from "./newZombiePlan";
 import { clamp01 } from "./animSample";
 import type { NewZombieType } from "./city/newZombieFrames";
 
@@ -50,6 +50,10 @@ export class NewZombiePoses {
   private readonly hurt: Float64Array;
   /** A Looter's stride (0 to 1): it follows the way it runs. */
   private readonly stride: Float32Array;
+  /** A Stalker's legs in the blow. */
+  private readonly pace: Float32Array;
+  private readonly toGo: Float32Array;
+  private readonly steps: BlowSteps = { pace: 0, toGo: -1 };
 
   constructor(
     capacity: number,
@@ -64,6 +68,8 @@ export class NewZombiePoses {
     this.last = new Float64Array(capacity).fill(NEVER);
     this.hurt = new Float64Array(capacity).fill(NEVER);
     this.stride = new Float32Array(capacity);
+    this.pace = new Float32Array(capacity);
+    this.toGo = new Float32Array(capacity);
   }
 
   /** A new zombie in the slot, or one coming back into view. */
@@ -121,6 +127,17 @@ export class NewZombiePoses {
     return this.mode[id] === mode ? (this.clock[id] as number) : -1;
   }
 
+  /** A Stalker's legs go on, `moved` loops of ground after `loop`: where they are in their loop now (call it before `sample`). */
+  runUp(id: number, loop: number, moved: number, windupS: number, dt: number): number {
+    const b = this.steps;
+    const on = this.mode[id] === NOW_WINDUP;
+    b.pace = this.pace[id] as number;
+    b.toGo = on ? (this.toGo[id] as number) : -1;
+    const at = blowStep(loop, moved, dt, windupS - (on ? (this.clock[id] as number) + dt : 0), b);
+    this.pace[id] = b.pace;
+    this.toGo[id] = b.toGo;
+    return at;
+  }
   /** How far through its stride a running Looter or a berserk Chained is (0 to 1). */
   strideOf(id: number): number {
     return this.stride[id] as number;
@@ -128,7 +145,7 @@ export class NewZombiePoses {
 
   /**
    * The moment slot `id` shows now into `s`; false: it just walks. `simS`: seconds the simulation has counted in this
-   * state (Screamer) the metres it moved since the last frame (Looter) or how far through his step he is (Firefighter, Lineman: 0 to 1) or through its squeeze (Grabber: 0 to 1), `windupS`: how long the windup (a Sleeper's getting up, a theft, a Stalker's reach) lasts, `now` / `dt`: the scene's time and frame (s).
+   * state (Screamer) the metres it moved since the last frame (Looter) or how far through his step he is (Firefighter, Lineman, Stalker: 0 to 1) or through its squeeze (Grabber: 0 to 1), `windupS`: how long the windup (a Sleeper's getting up, a theft, a Stalker's reach) lasts, `now` / `dt`: the scene's time and frame (s).
    */
   sample(id: number, type: NewZombieType, state: number, simS: number, windupS: number, now: number, dt: number, s: PoseSample): boolean {
     if (type === "screamer") {
@@ -189,12 +206,12 @@ export class NewZombiePoses {
         // the open arms wait for the rules: only they say when the blow falls
         this.clock[id] = this.mode[id] === NOW_WINDUP ? (this.clock[id] as number) + dt : 0;
         this.mode[id] = NOW_WINDUP;
-        reachAt(this.clock[id] as number, windupS, s);
+        reachAt(this.clock[id] as number, windupS, simS, s);
         return true;
       }
       if (this.mode[id] === NOW_WINDUP) this.attack[id] = now; // unwatched to the end: the blow
       this.mode[id] = NOW_WALK;
-      return strikeEndAt(now - (this.attack[id] as number), s);
+      return strikeEndAt(now - (this.attack[id] as number), simS, s);
     }
     if (type === "firefighter") {
       const F = PLAN.firefighter;

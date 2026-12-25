@@ -7,17 +7,23 @@
  * the fade is `FADE_S` around the change, or the arms, the megaphone and the shield show twice; the walk keeps the game's own fade.
  */
 import { clamp01, easeOut, newSample, ramp, xfade, type AnimSample } from "./animSample";
-import { CHAINED_PICS, FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS, type FirefighterKey, type GrabberKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey, type StalkerKey, type ChainedKey } from "./city/newZombieFrames";
+import { CHAINED_PICS, FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_AFTERS, STALKER_BLOWS, STALKER_LEGS, STALKER_PICS, stalkerAfterS, type FirefighterKey, type GrabberKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey, type StalkerKey, type ChainedKey } from "./city/newZombieFrames";
 import type { RiotKey } from "./city/riotArt";
 import type { ScreamKey } from "./city/screamerArt";
+import { stalkerHips } from "./city/stalkerArt";
+import { HELD_S, LET_GO_S, RUN_HZ } from "./city/stalkerGait";
 
 export interface PoseSample extends AnimSample {
   /** Shift sideways (m): the shaking. */
   side: number;
   /** Body scale (1 = as drawn); 0 = this action leaves the breathing alone. */
   swell: number;
+  /** The legs' picture under it (a Stalker's blow; -1: none), how far ahead of its middle it lies (m), and the whole picture a fall starts from then. */
+  legs: number;
+  legsFwd: number;
+  whole: number;
 }
-export const newPoseSample = (): PoseSample => ({ ...newSample(), side: 0, swell: 0 });
+export const newPoseSample = (): PoseSample => ({ ...newSample(), side: 0, swell: 0, legs: -1, legsFwd: 0, whole: -1 });
 
 const sc = (k: ScreamKey): number => SCREAMER_PICS.findIndex((p) => p.key === k);
 const rz = (k: RiotKey): number => RIOT_PICS.findIndex((p) => p.key === k);
@@ -41,10 +47,14 @@ const LO = {
 const st = (k: StalkerKey): number => STALKER_PICS.findIndex((p) => p.key === k);
 const ST = {
   still: st("still"),
-  /** The strike's six frames; the first is the hands-up picture. */
-  strike: (["near", "strike1", "strike2", "strike3", "strike4", "strike5"] as const).map(st),
+  near: st("near"),
+  blow: Array.from({ length: STALKER_BLOWS }, (_, i) => st(`blow${i + 1}`)),
+  after: Array.from({ length: STALKER_AFTERS }, (_, i) => st(`after${i + 1}`)),
+  legs: Array.from({ length: STALKER_LEGS }, (_, i) => st(`legs${i}`)),
   death: (["death1", "death2", "death3", "death4", "death5"] as const).map(st),
 } as const;
+/** How far ahead of the running ones the hips are in each picture of the blow and after it (m). */
+const LEGS_FWD = [...ST.blow, ...ST.after].map((k) => stalkerHips((STALKER_PICS[k] as { k: number }).k) - stalkerHips(0));
 /** Story 15.3: a Looter's fall with nothing in its bag: the same pictures without the money. */
 const DROP = lo("drop1") - lo("death1");
 export function emptyBag(s: AnimSample): void {
@@ -137,13 +147,11 @@ export const PLAN = Object.freeze({
   /** Story 15.4: the picked page's (`docs/art/new-zombies/src/z/stalker.ts`). Its arms open over the balance's `windupS`. */
   stalker: Object.freeze({
     /** 2.6 loops a second at 5 m/s. */
-    loopS: 1 / 2.6,
-    /** After the blow: the hands stay closed on you, let go, and it runs on (s). */
-    strike: Object.freeze({ holdS: 0.12, letGoS: 0.24, outS: 0.3 }),
+    loopS: 1 / RUN_HZ,
     deathS: 0.8,
     /** How far ahead of its middle the eyes are in the dark (m): upright, and bent forward. */
     eyesStillM: 0.15,
-    eyesM: 0.28,
+    eyesM: 0.21,
   }),
   /** Story 15.5: the picked page's (`docs/art/new-zombies/src/z/firefighter.ts › actions`). */
   firefighter: Object.freeze({
@@ -221,6 +229,7 @@ function clear(s: PoseSample): void {
   s.turn = 0;
   s.side = 0;
   s.swell = 0;
+  s.legs = -1;
 }
 function only(s: AnimSample, a: number): void {
   s.a = a;
@@ -386,24 +395,57 @@ export function fleeAt(t: number, loop: number, s: PoseSample): void {
 /** Watched: one picture, in one frame, and nothing in it moves; `near`: its hands are up. */
 export function frozenAt(near: boolean, s: PoseSample): void {
   clear(s);
-  only(s, near ? (ST.strike[0] as number) : ST.still);
+  only(s, near ? ST.near : ST.still);
 }
-/** `t` s into its windup of `windupS`: its arms open wide and close as it runs on; the last picture is the hit, as the windup ends. */
-export function reachAt(t: number, windupS: number, s: PoseSample): void {
-  clear(s);
-  const n = 4;
-  const d = windupS / n;
-  const c = Math.min(n, Math.max(1, Math.round(t / d + 0.5))); // the change this moment is nearest to
-  step(s, ST.strike[c - 1] as number, ST.strike[c] as number, t, (c - 0.5) * d);
+/**
+ * `t` s into its windup of `windupS`: its arms open wide and close as it runs on; the last picture is the hit, as the windup ends.
+ * Under it the legs, `loop` (0 to 1) of the way through their own (`blowStep`). No picture fades: limbs would show twice.
+ */
+export function reachAt(t: number, windupS: number, loop: number, s: PoseSample): void {
+  const n = ST.blow.length;
+  blowPic(Math.min(n, Math.max(1, Math.round((t / windupS) * n))) - 1, loop, s);
 }
-/** `t` s after its blow; false once it runs again. */
-export function strikeEndAt(t: number, s: PoseSample): boolean {
-  const T = PLAN.stalker.strike;
-  if (t < 0 || t >= T.outS) return false;
-  clear(s);
-  if (t < (T.holdS + T.letGoS) / 2) step(s, ST.strike[4] as number, ST.strike[5] as number, t, T.holdS);
-  else step(s, ST.strike[5] as number, WALK, t, T.letGoS);
+/** `t` s after its blow: the hands stay closed, let go; false once it runs again. */
+export function strikeEndAt(t: number, loop: number, s: PoseSample): boolean {
+  if (t < 0 || t >= LET_GO_S) return false;
+  const i = Math.round((t - HELD_S) / (stalkerAfterS(1) - HELD_S));
+  blowPic(ST.blow.length - 1 + Math.min(ST.after.length, Math.max(0, i)), loop, s);
   return true;
+}
+/** Picture `i` of the blow and the letting go, over the legs. */
+function blowPic(i: number, loop: number, s: PoseSample): void {
+  clear(s);
+  only(s, i < ST.blow.length ? (ST.blow[i] as number) : (ST.after[i - ST.blow.length] as number));
+  s.legs = ST.legs[Math.round(loop * ST.legs.length) % ST.legs.length] as number;
+  s.legsFwd = LEGS_FWD[i] as number;
+  s.whole = ST.near;
+}
+/** A foot lands twice a loop. Standing, it ends its step no faster than this (loops a second). */
+const MAX_STEP_HZ = 1.5;
+export interface BlowSteps {
+  /** How fast it runs (loops a second, smoothed), and how far its legs go until the blow (loops; under 0: not chosen). */
+  pace: number;
+  toGo: number;
+}
+/**
+ * The legs in the blow: the new place in their loop, `moved` loops of ground after `loop`, with `left` s until the hands close. They
+ * go as fast as the ground, and a little faster or slower so that a foot lands as the hands close. The rules stop it at whoever
+ * stands still: then it only ends the step it is in.
+ */
+export function blowStep(loop: number, moved: number, dt: number, left: number, b: BlowSteps): number {
+  let at = loop + moved;
+  if (dt <= 0) return at % 1;
+  b.pace = b.toGo < 0 ? moved / dt : b.pace + (moved / dt - b.pace) * Math.min(1, dt / 0.06);
+  if (left > 0) {
+    const own = b.pace * left; // what the ground alone gives
+    const off = Math.max(0, b.toGo - moved) - own;
+    const next = Math.ceil(2 * at - 1e-4) / 2 - at;
+    b.toGo = b.toGo < 0 || off < -0.35 || (off > 0.35 && b.toGo - moved > next + 1e-4) ? next + Math.max(0, Math.round((own - next) * 2)) / 2 : Math.max(0, b.toGo - moved);
+    const more = Math.min(MAX_STEP_HZ * dt, Math.max(-moved, ((b.toGo - own) * dt) / (left + dt)));
+    at += more;
+    b.toGo = Math.max(0, b.toGo - more);
+  }
+  return at % 1;
 }
 
 /* ------------------------------------------------------------------ Firefighter */

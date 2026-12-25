@@ -41,7 +41,7 @@ describe("choice 27 B: the sheets a run really makes", () => {
     const textures = fakeTextures();
     ensureCharacterSheets({ textures } as never);
     const cut = charArts().filter((a) => a.crop);
-    expect(cut.length).toBe(20); // the Grabber's two walks
+    expect(cut.length).toBe(20 + 2 * (10 + 17 + 20)); // the Grabber's two walks; 35 D: the Stalker's runs, blows and legs
     const keys = new Set(cut.map((a) => a.sheet));
     for (const key of keys) {
       needSheet(key);

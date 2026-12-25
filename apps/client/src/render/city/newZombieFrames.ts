@@ -9,6 +9,7 @@ import type { GrabberPose } from "./grabberArt";
 import type { LinemanPose } from "./linemanArt";
 import type { LooterPose } from "./looterArt";
 import type { StalkerPose } from "./stalkerArt";
+import { BLOW_S, HELD_S, LET_GO_S } from "./stalkerGait";
 import type { RiotKey } from "./riotArt";
 import type { ScreamKey } from "./screamerArt";
 import type { SleeperPose } from "./sleeperArt";
@@ -34,10 +35,10 @@ export interface Crop {
   readonly y1: number;
 }
 /** Choice 27 B (designer 2026-12-25, "a sharper walk"): his walk fills a third of its square (long arms ahead, nothing behind): only that part goes into the sheet, at the density of every other zombie (97 px/m, it was 57) and in no more memory. */
-export const walkCrop = (t: string): Crop | undefined => (t === "grabber" ? GRABBER_WALK_CROP : undefined);
+export const walkCrop = (t: string): Crop | undefined => (t === "grabber" ? GRABBER_WALK_CROP : t === "stalker" ? STALKER_RUN_CROP : undefined);
 const GRABBER_WALK_CROP: Crop = { x0: -1.38, y0: -1.617, x1: 3.5, y1: 1.617 };
 /** The px per radius of a walk loop drawn at another density than the others (undefined: theirs). */
-export const walkPxPerR = (t: string): number | undefined => (t === "stalker" ? STALKER_RUN_PX_PER_R : t === "firefighter" ? FIREFIGHTER_WALK_PX_PER_R : t === "lineman" ? LINEMAN_WALK_PX_PER_R : undefined);
+export const walkPxPerR = (t: string): number | undefined => (t === "firefighter" ? FIREFIGHTER_WALK_PX_PER_R : t === "lineman" ? LINEMAN_WALK_PX_PER_R : undefined);
 /**
  * The radius (m) each type is drawn at: the drawings are in real metres. The Riot zombie's 0.42 m is the plan's (his shoulders and
  * shield are wider than the 0.35 m body the simulation moves through doors).
@@ -49,6 +50,8 @@ export interface NewZombiePic<K extends string = ScreamKey | RiotKey | SleeperKe
   /** Frame half-size in radii, density (px per radius). */
   readonly ext: number;
   readonly pxPerR: number;
+  /** Only this part of the square is kept (Choice 27 B). */
+  readonly crop?: Crop;
 }
 const LIVE = 34;
 const DEAD = 17;
@@ -110,22 +113,35 @@ export const LOOTER_PICS: readonly LooterPic[] = [
 ];
 
 /** A Stalker picture: the pose and its number in it. Its walk is the page's `run`. */
-export type StalkerKey = "still" | "near" | `${"strike" | "death"}${number}`;
+export type StalkerKey = "still" | "near" | `${"blow" | "after" | "legs" | "death"}${number}`;
 export interface StalkerPic extends NewZombiePic<StalkerKey> {
   readonly pose: StalkerPose;
   /** How far into the pose (0 to 1). */
   readonly k: number;
 }
-const st = (key: StalkerKey, pose: StalkerPose, k: number, ext: number, pxPerR = LIVE): StalkerPic => ({ key, pose, k, ext, pxPerR });
-/** The page's frames, less the first of the strike (`near`) and the first of the fall (it stands there as it is). */
+const st = (key: StalkerKey, pose: StalkerPose, k: number, ext: number, pxPerR = LIVE, crop?: Crop): StalkerPic => ({ key, pose, k, ext, pxPerR, ...(crop ? { crop } : {}) });
+/** Pictures of the blow (up to the hit), of the hands letting go after it, and of the legs' loop (they never fade into each other: as it runs a new one comes every 19 ms). */
+export const STALKER_BLOWS = 14;
+export const STALKER_AFTERS = 3;
+export const STALKER_LEGS = 20;
+/** The moment (s after the hit) picture `after<i>` shows. */
+export const stalkerAfterS = (i: number): number => HELD_S + ((LET_GO_S - HELD_S) * i) / (STALKER_AFTERS + 1);
+// (what is behind it in these is ST-B's drip bag)
+const STALKER_RUN_CROP: Crop = { x0: -2.4, y0: -1.1, x1: 2, y1: 1.35 };
+const BLOW_CROP: Crop = { x0: -2.35, y0: -1.38, x1: 2, y1: 1.38 };
+const LEGS_CROP: Crop = { x0: -1.35, y0: -0.68, x1: 1.22, y1: 0.68 };
+/**
+ * Watched, watched from close by, the blow, the fall (less its first picture: it stands there as it is). The blow is two pictures on
+ * each other (designer 2026-12-25, 35 D): `legs`, which follow its real steps, and the body over them (`blow`, `after`).
+ */
 export const STALKER_PICS: readonly StalkerPic[] = [
   st("still", "still", 0, 1.65),
   st("near", "near", 0, 1.9),
-  ...[1.9, 1.9, 1.9, 2.0, 2.0].map((ext, i) => st(`strike${i + 1}`, "strike", (i + 1) / 5, ext)),
-  ...[1.65, 1.65, 1.95, 2.2, 2.4].map((ext, i) => st(`death${i + 1}`, "death", (i + 1) / 5, ext, DEAD)),
+  ...Array.from({ length: STALKER_BLOWS }, (_, i) => st(`blow${i + 1}`, "blow", (i + 1) / STALKER_BLOWS, 2.4, LIVE, BLOW_CROP)),
+  ...Array.from({ length: STALKER_AFTERS }, (_, i) => st(`after${i + 1}`, "blow", 1 + stalkerAfterS(i + 1) / BLOW_S, 2.4, LIVE, BLOW_CROP)),
+  ...Array.from({ length: STALKER_LEGS }, (_, i) => st(`legs${i}`, "legs", i / STALKER_LEGS, 2.4, LIVE, LEGS_CROP)),
+  ...[1.65, 1.8, 2, 2.15, 2.4].map((ext, i) => st(`death${i + 1}`, "death", (i + 1) / 5, ext, DEAD)),
 ];
-/** Its running pictures are the widest of all (ST-B drags his drip bag): baked a little less dense, so that the ten fit in the pixels of one full sheet. */
-export const STALKER_RUN_PX_PER_R = 29;
 
 /** A Firefighter picture: the pose and its number in it. */
 export type FirefighterKey = `${"smother" | "strike" | "death"}${number}`;
