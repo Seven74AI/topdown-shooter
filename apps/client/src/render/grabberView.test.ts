@@ -18,7 +18,7 @@ vi.mock("../audio/placeholderSfx", () => ({
 }));
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({ lowFx: false }) }));
 
-import { DARK_HOLD_OVER_DEPTH, GrabberView, HOLD_OVER_DEPTH } from "./GrabberView";
+import { DARK_HOLD_OVER_DEPTH, GrabberView, HOLD_OVER_DEPTH, holdShown } from "./GrabberView";
 import { ZombieView } from "./ZombieView";
 import { BODY_DEPTH, DARK_BODY_DEPTH } from "./PlayerView";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
@@ -270,5 +270,135 @@ describe("Story 15.7: the Grabber as it is seen", () => {
     draw(true);
     expect(set).toBe(2);
     expect(draw(false)).toEqual(light);
+  });
+
+  it("review L3: the ring is there while the Grabber's pictures are still being made", () => {
+    clearCharCacheForTests();
+    setLoopReadyForTests("grabber", 0);
+    const s = stage();
+    s.until(() => s.w.zombies.state[s.id] === ZOMBIE_STATE.WINDUP);
+    s.frame(4);
+    expect(s.v.drawn.warns).toBe(1);
+    expect(nameOf(s.body())).not.toMatch(/_reach\d/);
+  });
+
+  it("review L5, L6, L10: nobody is held on a screen that is before the snatch, at the end, or shows nothing yet", () => {
+    const p = { grabTick: 100, grabEndTick: 200 } as PlayerState;
+    expect([99.9, 100, 199.9, 200, NaN].map((t) => holdShown(p, t))).toEqual([false, true, true, false, false]);
+    const s = stage();
+    s.until(held(s.me));
+    s.frame(2);
+    for (const view of [s.me.grabTick - 1, NaN]) {
+      s.v.tick(s.w, 1, view, 0.05);
+      s.v.draw(s.w, s.zv, () => 1, true, false);
+      expect([s.v.drawn.clocks, s.v.drawn.over, s.v.loopOf(s.id)], `${view}`).toEqual([0, 0, -1]);
+    }
+    s.frame(1);
+    expect(s.v.drawn.clocks).toBe(1);
+  });
+
+  it("review L9: a hold sets the depth of its upper pictures once, not every frame", () => {
+    const s = stage();
+    s.until(held(s.me));
+    s.frame(PLAN.grabber.squeezeHz * TICK_RATE_HZ); // (until both pictures of a change have been there)
+    let set = 0;
+    const over = s.objects.filter((x) => /_over\d$/.test(nameOf(x)));
+    expect(over.length).toBeGreaterThan(0);
+    for (const o of over) {
+      const was = (o as unknown as { setDepth: (d: number) => unknown }).setDepth.bind(o);
+      Object.assign(o, { setDepth: (d: number) => (set++, was(d)) });
+    }
+    let shown = 0;
+    for (let i = 0; i < 40; i++) {
+      s.frame();
+      shown += s.v.drawn.over;
+    }
+    expect(shown).toBeGreaterThan(35);
+    expect(set).toBe(0);
+    s.v.draw(s.w, s.zv, () => 1, true, true);
+    expect(set).toBeGreaterThan(0); // a blackout: they do move
+  });
+
+  it("review L7: three frames a tick: its step behind the player is no jump in the picture either", () => {
+    const s = stage({ players: 1 });
+    let jump = 0;
+    let holds = 0;
+    let px = NaN;
+    for (let i = 0; i < 60; i++) {
+      step(s.w, TICK_DT_S);
+      for (const a of [1 / 3, 2 / 3, 1]) {
+        s.v.tick(s.w, a, s.w.tick - 1 + a, 0.05 / 3);
+        s.zv.update(s.w, a);
+        s.v.draw(s.w, s.zv, () => 1, true, false);
+        if (s.v.drawn.over > 0) holds++;
+        if (px === px) jump = Math.max(jump, Math.abs(s.body().x - px));
+        px = s.body().x;
+      }
+    }
+    expect(holds).toBeGreaterThan(20);
+    expect(jump).toBeLessThan((1 - G.holdM) / 6);
+  });
+
+  it("the reviewer's 0.47 m gap: a phone still gliding the Grabber to its place behind the player draws it there already; one a wall keeps back is drawn where it stands", () => {
+    const s = stage({ d: 1.1 });
+    s.until(held(s.me));
+    const z = s.w.zombies;
+    const gap = (): number => Math.abs(s.me.x - s.body().x - G.holdM);
+    const back = (): void => {
+      z.x[s.id] = z.prevX[s.id] = s.me.x - 1.14; // (as the horde's buffer has it between the two records)
+      s.v.tick(s.w, 1, s.w.tick, 0.05);
+      s.zv.update(s.w, 1);
+      s.v.draw(s.w, s.zv, () => 1, true, false);
+    };
+    back();
+    expect(gap()).toBeLessThan(0.01);
+    for (let i = 0; i < 5; i++) back();
+    expect(gap()).toBeCloseTo(1.14 - G.holdM, 2);
+  });
+
+  it("a Grabber that let go, or another one in its slot, holds nobody on the screen, though the player's state still says so", () => {
+    for (const why of ["let go", "another"] as const) {
+      const s = stage();
+      s.until(held(s.me));
+      s.frame(2);
+      expect(s.v.loopOf(s.id)).toBeGreaterThanOrEqual(0);
+      const z = s.w.zombies;
+      if (why === "let go") z.state[s.id] = ZOMBIE_STATE.SLIP;
+      else z.generation[s.id] = (z.generation[s.id] as number) + 1;
+      s.v.tick(s.w, 1, s.w.tick, 0.05);
+      if (why === "let go") expect(s.v.loopOf(s.id)).toBe(-1);
+      // the new one is drawn at its own place at first, not at the end of the old one's glide
+      else {
+        expect(s.v.place(s.id, z.generation[s.id] as number, 5, 5)).toBe(true);
+        expect(s.v.at.x).toBeLessThan(5 + (s.me.x - 5) * 0.5);
+      }
+    }
+  });
+
+  it("no ring outside a wave, though a Grabber still stands with its arms open", () => {
+    const s = stage();
+    s.until(() => s.zv.warnTime(s.id) > 0.2);
+    expect(s.v.drawn.warns).toBe(1);
+    s.w.run.phase = "build";
+    s.v.draw(s.w, s.zv, () => 1, true, false);
+    expect(s.v.drawn.warns).toBe(0);
+  });
+
+  it("a player who is already held when this screen first sees them: the loop is heard, the snatch isn't", () => {
+    const s = stage();
+    s.until(held(s.me));
+    const other = new GrabberView(s.v["scene"]);
+    sounds.length = loops.length = 0;
+    other.tick(s.w, 1, s.w.tick, 0.05);
+    other.draw(s.w, s.zv, () => 1, true, false);
+    expect([s.heard("zombie_grabber_snatch"), loops.length]).toEqual([0, 1]);
+  });
+
+  it("a hidden tab or a link that is down starts no sound of it", () => {
+    const s = stage();
+    s.mute();
+    s.until(held(s.me));
+    s.frame(5);
+    expect([s.heard("zombie_grabber_snatch"), loops.length]).toEqual([0, 0]);
   });
 });

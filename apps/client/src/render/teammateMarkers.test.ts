@@ -78,6 +78,10 @@ describe("teammateMarkers (Story 2.9)", () => {
     teammateMarkers(m, W, H, MARGIN, out);
     expect(out[0]).toMatchObject({ visible: true, slot: 1, downed: false, held: true, secs: 4 });
     expect(out[1]).toMatchObject({ slot: 2, held: false, secs: 0 });
+    const both = model([90, 10, 1, TEAMMATE_HELD | TEAMMATE_DOWNED]); // down: that is what counts
+    teammateMarkers(both, W, H, MARGIN, out);
+    expect(out[0]).toMatchObject({ downed: true, held: false });
+    teammateMarkers(m, W, H, MARGIN, out);
     // the other arrows keep off its bigger arrow and its label, as off a downed one's
     const held = { ...out[0]! };
     const down = { ...held, held: false, downed: true };

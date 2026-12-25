@@ -22,6 +22,8 @@ export const GRAB_LOOK = Object.freeze({
 });
 /** Farther than this from where the page puts it (m): something holds it back (a bear trap, a wall), and it is drawn where it stands. */
 const STUCK_M = 0.35;
+/** Its step behind the player is drawn a tick or two after its state says HOLD (a phone glides it there): until then it isn't stuck. */
+const SETTLE_S = 0.15;
 /** The arm over the shoulder, the hands and the head: over the survivor and what they carry. */
 export const HOLD_OVER_DEPTH = 10.6;
 /** In a blackout a survivor stands above the darkness: so does what lies over them. */
@@ -42,6 +44,9 @@ const LOOKS = Array.from({ length: NEW_ZOMBIE_LOOKS.grabber }, (_, v) => v);
 const FRAMES = LOOKS.map((v) => GRABBER_PICS.map((p) => animFrame("grabber", v, p.key)));
 const OVER_SHEET = LOOKS.map((v) => animSheetFor("grabber", v, "over0"));
 
+/** The screen that draws the horde at tick `view` (NaN: not yet) is inside `p`'s hold: neither before its snatch (the first state after a join is a little ahead) nor after its end. */
+export const holdShown = (p: Readonly<PlayerState>, view: number): boolean => view >= p.grabTick && view < p.grabEndTick;
+
 /** One colour part of the clock: white, red as it hurts (`b`, 0 to 1). */
 const mix = (i: number, b: number): number => {
   const { white, red } = GRAB_LOOK.clock;
@@ -59,6 +64,8 @@ interface Slot {
   y: number;
   angle: number;
   glide: number;
+  /** How long its state has been HOLD here (s). */
+  since: number;
   dx: number;
   dy: number;
   sound: MateLoopHandle | null;
@@ -87,7 +94,7 @@ export interface DrawnGrabbers {
  */
 export class GrabberView implements GrabPlacer {
   readonly at = { x: 0, y: 0, angle: 0, turn: 0 };
-  private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => ({ id: -1, gen: -1, held: false, loop: 0, x: 0, y: 0, angle: 0, glide: 0, dx: 0, dy: 0, sound: null }));
+  private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => ({ id: -1, gen: -1, held: false, loop: 0, x: 0, y: 0, angle: 0, glide: 0, since: 0, dx: 0, dy: 0, sound: null }));
   private readonly over: Phaser.GameObjects.Image[] = [];
   private readonly ground: Phaser.GameObjects.Graphics;
   private readonly clocks: Phaser.GameObjects.Graphics;
@@ -120,6 +127,7 @@ export class GrabberView implements GrabPlacer {
     for (const s of this.slots) {
       if (s.id < 0) continue;
       s.glide = clamp01(s.glide + (s.held ? dt / (grabStatsOf(world.balance)?.closeS ?? 1) : -dt / GRAB_LOOK.backS));
+      s.since = world.zombies.state[s.id] === ZOMBIE_STATE.HOLD ? s.since + dt : 0;
       if (!s.held || s.loop < 0) this.quiet(s);
       if (!s.held && s.glide <= 0) s.id = -1;
     }
@@ -128,7 +136,7 @@ export class GrabberView implements GrabPlacer {
   private readonly hold = (p: PlayerState): void => {
     const world = this.world as World;
     const g = grabStatsOf(world.balance);
-    if (!g || p.grabPhase < GRAB.CAUGHT || this.view >= p.grabEndTick) return;
+    if (!g || p.grabPhase < GRAB.CAUGHT || !holdShown(p, this.view)) return;
     const z = world.zombies;
     const id = p.grabBy;
     if (!isZombieAlive(z, id) || z.type[id] !== GRABBER || !isGrabState(z.state[id] as number)) return;
@@ -155,6 +163,7 @@ export class GrabberView implements GrabPlacer {
     free.id = id;
     free.gen = gen;
     free.glide = 0;
+    free.since = 0;
     return free;
   }
   private quiet(s: Slot): void {
@@ -167,7 +176,7 @@ export class GrabberView implements GrabPlacer {
       if (s.id !== id || s.gen !== gen) continue;
       const z = (this.world as World).zombies;
       // the World has it holding, and not behind the player: it couldn't step there
-      const stuck = Math.hypot((z.x[id] as number) - s.dx, (z.y[id] as number) - s.dy) > STUCK_M && ((z.holdTicks[id] as number) > 0 || z.state[id] === ZOMBIE_STATE.HOLD);
+      const stuck = Math.hypot((z.x[id] as number) - s.dx, (z.y[id] as number) - s.dy) > STUCK_M && ((z.holdTicks[id] as number) > 0 || s.since > SETTLE_S);
       const k = stuck ? 0 : s.glide;
       this.at.x = x + (s.dx - x) * k;
       this.at.y = y + (s.dy - y) * k;
@@ -227,7 +236,7 @@ export class GrabberView implements GrabPlacer {
       const t = zv.warnTime(id);
       if (t < 0) continue;
       const a = zv.drawnAngle(id);
-      const p = grabTarget(world, zv.drawnXs[id] as number, zv.drawnYs[id] as number, Math.cos(a), Math.sin(a));
+      const p = grabTarget(world, zv.drawnXs[id] as number, zv.drawnYs[id] as number, Math.cos(a), Math.sin(a), this.view);
       if (!p) continue;
       const x = p.prevX + (p.x - p.prevX) * this.alpha;
       const y = p.prevY + (p.y - p.prevY) * this.alpha;
@@ -256,7 +265,9 @@ export class GrabberView implements GrabPlacer {
     if (!o) this.over.push((o = this.scene.add.image(0, 0, OVER_SHEET[v] as string, frame)));
     o.setTexture(OVER_SHEET[v] as string, frame).setPosition(img.x, img.y).setRotation(img.rotation).setDisplaySize(img.displayWidth, img.displayHeight);
     o.setTint(img.tintTopLeft, img.tintTopRight, img.tintBottomLeft, img.tintBottomRight).setTintMode(img.tintMode);
-    o.setAlpha(img.alpha * a).setDepth(this.overDepth + this.drawn.over * 0.0005).setVisible(true);
+    o.setAlpha(img.alpha * a).setVisible(true);
+    const depth = this.overDepth + this.drawn.over * 0.0005;
+    if (o.depth !== depth) o.setDepth(depth); // (as above)
     this.drawn.over++;
   }
 
@@ -264,7 +275,7 @@ export class GrabberView implements GrabPlacer {
   private readonly clock = (p: PlayerState): void => {
     const world = this.world as World;
     const g = grabStatsOf(world.balance);
-    if (!g || !isGrabbed(p) || this.view >= p.grabEndTick) return;
+    if (!g || !isGrabbed(p) || !holdShown(p, this.view)) return;
     const x = p.prevX + (p.x - p.prevX) * this.alpha;
     const y = p.prevY + (p.y - p.prevY) * this.alpha;
     const vis = this.vis(x, y);
