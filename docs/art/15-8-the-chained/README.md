@@ -13,7 +13,12 @@ Stills from the real game, phone 844 x 390 (`-844`) and small 568 x 320 (`-568`)
 | 413-both-dead | Both dead: the line goes with the last body |
 | 414-blackout-loose, -tight, -hit (a, b, c) | In a blackout: the dark hides the line, tight or loose, as it hides the two; it is seen where light falls (the designer's choice 30B) |
 | 415-howl-lit, -dark | The owner died: the dog turns to the player, braces and howls (rows: looks a, b, c; 0.05, 0.3 and 0.65 s after the death); lit and in a blackout |
+| 416-leash-loose, -tight, -hit (a, b, c) | An owner and a dog: the leash hangs loose, is tight, and hits a player |
+| 417-owner-rears, 417-owner-runs (a, b, c) | The dog died: the owner rears up, then runs with the leash behind |
+| 417-dog-runs (a, b, c) | The owner died: the dog runs with the leash behind |
 | 418-online-tight, -berserk, -late | One room: two phones, and a third that joined while the pair was there |
+| 418-online-leash-tight, -berserk, -late | The same room with an owner and a dog |
+| 419-leash-blackout-loose, -tight, -hit (a, b, c) | The owner and the dog in a blackout |
 
 `early-tight-loose-568.png`: the first still sent for the tight line, from before it got its own strip.
 

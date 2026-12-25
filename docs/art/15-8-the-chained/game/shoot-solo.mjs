@@ -45,11 +45,11 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   };
   await p.waitForTimeout(3000); // its pictures are baked
   const L = ["a", "b", "c"], line = `v.lines.find(l=>l.on)`;
-  const pair = async (tag, v) => {
+  const pair = async (tag, v, dog = false) => {
     await p.evaluate(`window.__k=.5`);
-    await set(v, 4, -0.9, 4.4, 0.9);
+    await set(v, 4, -0.9, 4.4, 0.9, dog);
     await still(tag + "loose-" + L[v], `v.drawn.lines===1&&v.drawn.tight===0&&Math.hypot(z.x[id]-me.x,z.y[id]-me.y)<3.2`);
-    await set(v, 2.6, -1.95, 2.6, 1.95);
+    await set(v, 2.6, -1.95, 2.6, 1.95, dog);
     await still(tag + "tight-" + L[v], `v.drawn.tight===1&&z.x[id]-me.x<1.6`);
     await still(tag + "hit-" + L[v], `${line}?.bend>0.12`);
   };
@@ -73,6 +73,22 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await only("blackout", async () => {
     await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
     for (const v of [0, 1, 2]) await pair("414-blackout-", v);
+  });
+  // an owner and a dog
+  await only("leash", async () => { for (const v of [0, 1, 2]) await pair("416-leash-", v, true); });
+  await only("leash-berserk", async () => {
+    for (const v of [0, 1, 2]) for (const left of ["dog", "owner"]) {
+      await p.evaluate(`window.__k=.35`);
+      await set(v, 3.6, -1.8, 3.6, 1.8, true);
+      await p.waitForTimeout(500);
+      await p.evaluate(`window.__s.killZombie(${G}.host.world,window.${left === "dog" ? "__id" : "__b"},window.__me.id,"pistol")`);
+      if (left === "owner") await still("417-owner-rears-" + L[v], `${line}?.broken>0.3`);
+      await still(`417-${left}-runs-` + L[v], `${line}?.broken>1`);
+    }
+  });
+  await only("leash-blackout", async () => {
+    await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
+    for (const v of [0, 1, 2]) await pair("419-leash-blackout-", v, true);
   });
   // the dog's howl: lit, then in a blackout
   await only("howl", async () => {
