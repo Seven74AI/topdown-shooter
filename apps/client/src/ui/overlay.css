@@ -5154,8 +5154,7 @@ button.lobby__district {
 .ctl ~ .held-chips .held-chip {
   max-width: 120px;
   height: auto;
-  font-size: 12px;
-  line-height: 15px;
+  font: 400 13px/15px var(--h1-font); /* the game's own: a phone's system font may be wider and take a third line */
   white-space: normal;
 }
 
