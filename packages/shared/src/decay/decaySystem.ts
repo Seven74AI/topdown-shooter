@@ -6,6 +6,7 @@ import { captureStageRegion, stageCutWall, stageSealUnresolved } from "../buildi
 import { PUSH_STUCK, circleHitsBuilding, circleOverlapsBox, pushOutOfBuildings, pushed } from "../buildings/collision";
 import { boxBlocked, boxOrFireBlocked, findBoxFreeSpot, findFreeSpotNear, spotBlocked } from "../player/freeSpot";
 import { breakGrab } from "../player/grab";
+import { forgetWay } from "../zombies/chained";
 import type { PlayerState } from "../player/player";
 import { teamSpawnPoint } from "../player/spawn";
 import { killZombie, zombieTypeOf } from "../zombies/zombiePool";
@@ -149,6 +150,7 @@ function placePlayer(p: PlayerState, x: number, y: number): void {
  * `relocated.leftInFire`. Returns false only if every candidate is blocked (never on Downtown).
  */
 function relocatePlayer(world: World, p: PlayerState): boolean {
+  forgetWay(world, p.id); // Story 15.8
   const r = p.radiusM;
   const x = p.x;
   const y = p.y;

@@ -1,6 +1,8 @@
 /** Story 15.8: the Chained's line. The two ends are moved by the test here; `chainedWalk.test.ts` has their own way of walking. */
 import { describe, expect, it } from "vitest";
 import { addBuildingAt } from "../buildings/buildings";
+import { relocateBodies } from "../decay/decaySystem";
+import { holdPlayer, returnPlayer } from "../player/hold";
 import { loadBalance } from "../config/balance";
 import { TICK_DT_S } from "../config/constants";
 import type { SimEvent } from "../core/simEvents";
@@ -287,6 +289,52 @@ describe("Story 15.8: what a changed phone says it draws", () => {
         expect(s.swept[0]!.tick, `${2 * wait} ticks before the change`).toBeLessThanOrEqual(crossed + ticksFor(T.lateS) + 1);
       }
     });
+
+  /** Runs at a tight line that comes on, honest until `gap` m before it, then the view stands for `frozen` ticks and ONE tick is `odd`; then honest again. */
+  const slip = (gap: number, frozen: number, odd: "says nothing" | "skips an input" | "honest"): number => {
+    const at = (k: number): Ends => across(X - 6 + k * 0.09, Y, 1, 0, 3.8);
+    const s = open(X + 1, Y, at(0));
+    let k = 0;
+    const on = (mx: number, view: number): void => s.go(at(++k), mx, 0, view);
+    while (k < 12) on(0, s.w.tick - 3);
+    while (s.p.x - s.w.zombies.x[s.a]! > gap) on(-1, s.w.tick - 3);
+    const view = s.w.tick - 3;
+    for (let i = 0; i < frozen; i++) on(-1, view);
+    s.p.weaponsPaused = odd === "skips an input"; // (as the server marks a tick without an input)
+    on(s.p.weaponsPaused ? 0 : -1, odd === "honest" ? s.w.tick - 3 : -1);
+    s.p.weaponsPaused = false;
+    for (let i = 0; i < 30; i++) on(s.p.x > X - 5 ? -1 : 0, s.w.tick - 3);
+    expect(s.p.x, "they are through").toBeLessThan(s.w.zombies.x[s.a]!);
+    return s.swept.length;
+  };
+  it.each(["says nothing", "skips an input", "honest"] as const)("the view stands while they run through and then one tick %s: knocked, from every distance and for every length", (odd) => {
+    for (let gap = 0.45; gap < 1.6; gap += 0.1)
+      for (let frozen = 0; frozen <= ticksFor(T.lateS) + 2; frozen++) expect(slip(gap, frozen, odd), `${gap.toFixed(2)} m, ${frozen} ticks`).toBe(1);
+  });
+
+  it("who is put on the line's other side didn't walk through it: moved out of a new solid, or held and back within a tick; one who walked did", () => {
+    const put = (how: "solid" | "held" | "walked", view: number): number => {
+      const s = open(X + 0.7, Y, across(X - 0.5, Y, 1, 0, 3.8));
+      let x = X - 0.5;
+      const on = (vx: number): void => s.go(across((x += vx), Y, 1, 0, 3.8), 0, 0, view < 0 ? -1 : s.w.tick - 3);
+      for (let k = 0; k < 6; k++) on(0.09);
+      const to = X - 1.6;
+      if (how === "solid") {
+        const box = { minX: X + 0.35, minY: Y - 0.5, maxX: X + 1.5, maxY: Y + 0.5 };
+        s.w.obstacles.solids.push(box as never);
+        relocateBodies(s.w, [box as never]);
+        s.w.obstacles.solids.pop();
+      }
+      if (how === "held") {
+        holdPlayer(s.w, "p0");
+        returnPlayer(s.w, "p0", false);
+      }
+      s.p.x = s.p.prevX = to; // (the same place in all three)
+      for (let k = 0; k < 20; k++) on(0.09);
+      return s.swept.length;
+    };
+    for (const view of [-1, 0]) expect([put("solid", view), put("held", view), put("walked", view)], `view ${view}`).toEqual([0, 0, 1]);
+  });
 
   it("who was away (their link was gone) is looked at afresh: not swept along from where they were, nor by a line that went by meanwhile, whatever their phone says", () => {
     for (const away of [true, false])

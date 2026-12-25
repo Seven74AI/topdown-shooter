@@ -174,7 +174,7 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 | # | Finding | Fix |
 | --- | --- | --- |
 | 1, high | A changed phone (its view stands still, goes back, jumps) walks through the tight line | The step is judged from where the player really was once the view was moved on |
-| 2, medium/high | Near a wall or the map's edge the pair often didn't turn and come back | They turn when the 3 s are over, however near the player is. A line hit at 45 city spots (90 s each): 1.0 → 5.4 near an edge, 2.9 → 9.3 elsewhere. Left: 1 to 3 m from both walls of the bare test map's corner a player who stands still is seldom reached; no such place in 90 city spots |
+| 2, medium/high | Near a wall or the map's edge the pair often didn't turn and come back | They turn when the 3 s are over, however near the player is. A line hit at 45 city spots (90 s each): 1.0 → 5.4 near an edge, 2.9 → 9.3 elsewhere. The corner left open here is closed by the re-review below |
 | 3, medium | A torn line can stay for good | It goes when the berserk one leaves the view |
 | 4, medium | A berserk one isn't marked as one of the wave's last | One shared rule (`saysRushing`) for screen, wire, mirror and bots; no second protocol number |
 | 5 | "0 unfair hits" held for two seeds | 24 seeds a row in the record, with bounds in the test; the "wrong way" hits were the sim's |
@@ -184,8 +184,18 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 | 9 | Five lines of the record | Corrected |
 | 10 | Guards that survived removal, weak tests | A test each. Two rules nothing needed are gone ("held back by the line", its trap exception); four cities named in the fuzz test |
 
+**Re-review 1, 2026-12-25**, on 731c413e: two more, both fixed.
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| R1, high | The tight line can still be walked through: the view stands while one runs, then one input says nothing or one is skipped, and the way walked meanwhile was thrown away | Both cases now look at all of the way since the last look. Tested from every distance (0.45 to 1.6 m) and for every length up to the cap. Who is put somewhere else (moved out of a new solid, held and back within a tick) didn't walk there: `forgetWay` |
+| R2 | In the map's corner a player is seldom reached | Main session's choice 38: with no room to spread they walk straight at the player and bite; the line doesn't hit there. Tested every 0.25 m from 1 to 3 m from both walls |
+
+Found while testing R2, in a commit of its own: when the two come along an edge of the map, a player standing 1.25 to 1.75 m from it was hardly touched (nothing in 40 s at 1.5 and 1.75 m), because the edge squeezed them together and the line was never tight. The partner now moves over as far as the edge holds the other back: 5 line hits in 40 s at each of those distances. Where none of them can pass between the edge and the player (under about 1.1 m) nothing changes. Tested at all four edges. 14 guards of these three were taken out one at a time; each fails a test.
+
 ### Change log
 
 - 2026-12-25: part A built, merged with master (15.7, PR #94), PR #96. Status → review.
 - 2026-12-25: review of part A (code at 3eaa1b1e), ten findings, all fixed: a changed phone can't walk through the tight line (1); the pair turns and comes back also near walls and edges (2); a torn line never stays (3); a berserk one is marked as one of the wave's last (4); the slow line measured with 24 seeds (5); whoever waits comes along on the line, so cities 1037 and 1130 get free (6); the tight sound isn't heard again when the same pair comes back into view (7); the car alarm calls both or none, no closures per tick (8); the record (9); a test for every guard named (10).
+- 2026-12-25: re-review 1: a silent or skipped input no longer hides the way walked (R1); in a corner they walk at the player and bite (R2, choice 38); beside an edge the line is still tight.
 - 2026-12-25: the designer's 30B: the tight line lies under a blackout's dark.
