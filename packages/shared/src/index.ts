@@ -703,9 +703,11 @@ export {
   type ThrowStats,
 } from "./economy/consumables";
 export { consumableCounters, createThrowAim, launcherRangeInHand, rememberAim, throwAimLength, throwDirection, throwVariant, tryUseConsumable, useConsumables, type ThrowAim } from "./combat/consumables";
-export { clearMolotovZones, createMolotovZones, igniteMolotov, molotovStats, molotovZoneAt, type MolotovZones } from "./hazards/molotov";
+export { clearMolotovZones, createMolotovZones, igniteMolotov, liveMolotovs, molotovStats, molotovZoneAt, type MolotovZones } from "./hazards/molotov";
 export { clipConeOutline, coneClipCm, coneDirX, coneDirY, coneEaseOut, coneHeading, coneOutline, coneScaleAt, molotovConeShape, sdConeFull, sdMolotovZone, type MolotovConeConfig, type MolotovConeShape } from "./hazards/molotovCone";
 export { type ConsumableItemStats } from "./config/balanceSchema";
+export { coldOf, firefighterStats, inColdAir, noteCold } from "./zombies/firefighter"; // Story 15.5
+export { putOutFires } from "./decay/applyDecayStage";
 export { BAG_SEATS, bagTotal, looterStats, stealOf, startRun, type LooterState } from "./zombies/looter"; // Story 15.3
 export { LYING_SPOTS, layDown, lyingDistance, lyingHitT, lyingShotT, rebuildZombieGrid, sleepOf, sleeperStats } from "./zombies/sleeper"; // Story 15.2
 export { EXPLOSION_KINDS, blastResult, createExplosionSpec, explode, explosionCounters, type ExplosionKind, type ExplosionSpec } from "./combat/explosion";

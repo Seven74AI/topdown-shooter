@@ -1,4 +1,4 @@
-import { applyDecayStage, type World } from "@topdown/shared";
+import { applyDecayStage, putOutFires, type World } from "@topdown/shared";
 
 /**
  * Story 4.5 (brief line 2): the room state's decay stage and variant mask → a client World (the
@@ -10,5 +10,8 @@ import { applyDecayStage, type World } from "@topdown/shared";
  */
 export function mirrorDecay(world: World, stage: number | undefined, variants: number | undefined, firesOut: number | undefined = 0): boolean {
   if (stage === undefined || !(stage >= 1)) return false;
+  const d = world.decay;
+  // Story 15.5: only fires that went out (a Firefighter, or a build start): the map and what was worked out from it stay.
+  if (d.stage === stage && d.variants === (variants ?? 0) >>> 0 && world.obstacles.stage === stage && ((firesOut ?? 0) & d.firesOut) >>> 0 === d.firesOut) return putOutFires(world, firesOut ?? 0);
   return applyDecayStage(world, stage, variants ?? 0, firesOut ?? 0); // Story 4.8: + the burned-out fires
 }

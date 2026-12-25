@@ -17,6 +17,7 @@ import { castAlive, castMask, castPictures, setCastMask, castTypeArriving, creat
 const balance = loadBalance();
 const SCREAMER = zombieTypeIndex("screamer");
 const RIOT = zombieTypeIndex("riot");
+const FIREFIGHTER = zombieTypeIndex("firefighter"); // Story 15.5
 const BRUTE = zombieTypeIndex("brute");
 const SLEEPER = zombieTypeIndex("sleeper"); // Story 15.2: its own numbers are in `zombies/sleeper.test.ts`
 /** 15.1's two, in their waves: what the tables below were worked out for. */
@@ -73,23 +74,30 @@ describe("Story 15.1: the draw (AC 1, 2)", () => {
     expect(screamers).toBeGreaterThan(110);
     expect(screamers).toBeLessThan(190);
     const w = world();
-    const [trick, , , surprise] = w.cast.types;
-    expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, trick, -1, -1, RIOT, surprise, -1, -1, -1, -1]);
+    const [trick, , tank, surprise] = w.cast.types;
+    expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, trick, -1, -1, tank, surprise, -1, -1, -1, -1]);
   });
 
-  it("Story 15.3: 600 seeds of today's pool: wave 4 brings the Screamer, the Sleeper or the Looter, a third each, wave 8 one of the other two", () => {
+  it("Story 15.3: 600 seeds of today's pool: wave 4 brings the Screamer, the Sleeper or the Looter, a third each, wave 7 the Riot zombie or (Story 15.5) the Firefighter, half each, wave 8 one of the ones left", () => {
     const three = [SCREAMER, SLEEPER, zombieTypeIndex("looter")];
+    const two = [RIOT, FIREFIGHTER];
+    const tanks = [0, 0];
+    const tanksLast = [0, 0];
     const seen = [0, 0, 0];
     const last = [0, 0, 0];
     for (let seed = 1; seed <= 600; seed++) {
       const [trick, hunter, tank, surprise] = drawOf(balance.waves.cast.families as string[][], seed) as [number, number, number, number];
-      expect([hunter, tank]).toEqual([-1, RIOT]);
-      expect(surprise).not.toBe(trick);
+      expect(hunter).toBe(-1);
+      expect([trick, tank]).not.toContain(surprise);
       seen[three.indexOf(trick)]!++;
-      last[three.indexOf(surprise)]!++;
+      tanks[two.indexOf(tank)]!++;
+      if (two.includes(surprise)) tanksLast[two.indexOf(surprise)]!++;
+      else last[three.indexOf(surprise)]!++;
     }
-    for (const n of [...seen, ...last]) expect(n).toBeGreaterThan(160);
-    expect([...seen, ...last].reduce((a, b) => a + b)).toBe(1200);
+    for (const n of seen) expect(n).toBeGreaterThan(160);
+    for (const n of tanks) expect(n).toBeGreaterThan(250);
+    for (const n of [...last, ...tanksLast]) expect(n).toBeGreaterThan(70);
+    expect([...seen, ...tanks, ...last, ...tanksLast].reduce((a, b) => a + b)).toBe(1800);
   });
 
   it("Story 15.3: one Looter a wave, whatever the players, from its wave to wave 9, and one alive", () => {
@@ -150,7 +158,7 @@ describe("Story 15.1: the draw (AC 1, 2)", () => {
     Object.assign(cold.cast, createCastState());
     startWave(cold);
     expect([cold.cast.drawn, ...cold.cast.types]).toEqual([true, ...world().cast.types]);
-    expect(cold.cast.types[2]).toBe(RIOT);
+    expect([RIOT, FIREFIGHTER]).toContain(cold.cast.types[2]);
   });
 
   it("no other stream moves: 100 seeds have the same events, twists, objective, loot, shop and wave 1 with and without the draw", () => {
@@ -187,7 +195,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     for (const [n, rows] of Object.entries(TABLE)) {
       rows.forEach(([walker, runner, crawler, spitter, bloater, screamer, riot, brute], i) => {
         const w = atWave(Number(n), { players: 4 - i });
-        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0 });
+        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, firefighter: 0 });
         expect([w.waves.size, sum(w)]).toEqual([SIZES[Number(n)]?.[i], SIZES[Number(n)]?.[i]]);
       });
     }
@@ -230,7 +238,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     rows.forEach((row, i) => {
       const w = atWave(from + i, opts);
       const [walker, runner, crawler, spitter, bloater, screamer, riot, brute] = row;
-      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0 });
+      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, firefighter: 0 });
       expect([w.waves.size, sum(w)]).toEqual([sizes[i], sizes[i]]);
     });
   });

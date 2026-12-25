@@ -6,6 +6,7 @@ export const FLAME_SLOTS = 4;
 import { ZOMBIE_STATE, ZOMBIE_TYPES, isLyingState, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
 import { onZombieKilled } from "./bloater";
 import { BAG_SEATS, clearBag } from "./looter";
+import { forgetCold, noteCold } from "./firefighter";
 import { spawnFacing } from "./shield";
 import { placeAt, setBody } from "../bodies/bodies";
 
@@ -120,6 +121,9 @@ export interface ZombiePool {
   readonly bagLost: Uint16Array;
   readonly stealTicks: Uint8Array;
   lyingCount: number;
+  /** Story 15.5: the living Firefighters (`coldCount` ids): fire asks only them, and nobody when there is none. Derived from the alive ones. */
+  readonly coldIds: Int32Array;
+  coldCount: number;
   /** Scratch velocities for the AI (computed for all zombies first, then applied). */
   readonly vx: Float32Array;
   readonly vy: Float32Array;
@@ -198,6 +202,8 @@ export function createZombiePool(capacity: number): ZombiePool {
     bagAmount: new Uint16Array(capacity * BAG_SEATS),
     bagLost: new Uint16Array(capacity),
     stealTicks: new Uint8Array(capacity),
+    coldIds: new Int32Array(capacity), // Story 15.5
+    coldCount: 0,
     vx: new Float32Array(capacity),
     vy: new Float32Array(capacity),
   };
@@ -265,6 +271,7 @@ export function spawnZombie(world: World, type: ZombieTypeId, x: number, y: numb
   world.economy.damagerCount[id] = 0; // Story 3.2: a reused slot starts with no assist credit
   pool.alivePos[id] = pool.aliveCount;
   pool.aliveIds[pool.aliveCount++] = id;
+  noteCold(world, id); // Story 15.5
   return id;
 }
 
@@ -292,6 +299,7 @@ export function killZombie(world: World, id: number, killerId: string | null, we
   pool.alivePos[last] = pos;
   pool.aliveCount--;
   pool.alivePos[id] = -1;
+  forgetCold(pool, id); // Story 15.5: fire works again at once
   pool.state[id] = ZOMBIE_STATE.FREE;
   const tail = (pool.freedHead + pool.freedCount) % pool.capacity;
   pool.freedIds[tail] = id;
@@ -320,6 +328,7 @@ export function removeZombie(world: World, id: number): void {
   pool.alivePos[last] = pos;
   pool.aliveCount--;
   pool.alivePos[id] = -1;
+  forgetCold(pool, id); // Story 15.5: fire works again at once
   pool.state[id] = ZOMBIE_STATE.FREE;
   const tail = (pool.freedHead + pool.freedCount) % pool.capacity;
   pool.freedIds[tail] = id;

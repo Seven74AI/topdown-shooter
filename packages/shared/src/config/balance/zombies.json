@@ -163,6 +163,17 @@
         "nextWayOutM": 4,
         "lookAgainS": 0.5
       }
+    },
+    "firefighter": {
+      "hp": 70,
+      "speedMps": 1.1,
+      "damage": 15,
+      "attackIntervalS": 1.5,
+      "radiusM": 0.35,
+      "reward": 12,
+      "maxAlive": 2,
+      "hearsScream": true,
+      "cold": { "radiusM": 3, "dieS": 0.5 }
     }
   },
   "spitCaps": { "maxLiveSpits": 24, "maxLivePuddles": 32 },

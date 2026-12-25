@@ -32,6 +32,7 @@ const PLANS: Record<string, Record<string, string>> = {
     burnTicks: S,
     fires: "derived: applyDecayStage(stage, variants, firesOut) picks the burning fireSlots",
     fireSlots: "excluded: static, from the map",
+    dyingTicks: "excluded: a run is saved in a build phase, whose start puts every one of them out", // Story 15.5
   },
   LightState: {
     blackoutPct: S,

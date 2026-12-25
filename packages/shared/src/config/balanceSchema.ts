@@ -266,6 +266,18 @@ export const stealSchema = z
 export type StealStats = z.infer<typeof stealSchema>;
 
 /**
+ * Story 15.5 (designer 2026-12-24): the cold air round a Firefighter. Within `radiusM` of its centre no zombie burns, and a
+ * fire that reaches in goes out `dieS` later: molotovs, and car fires for good.
+ */
+export const coldSchema = z
+  .object({
+    radiusM: z.number().positive().max(10),
+    dieS: z.number().positive().max(5).refine(wholeTicks, "cold.dieS must be a whole number of ticks"),
+  })
+  .strict();
+export type ColdStats = z.infer<typeof coldSchema>;
+
+/**
  * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
  * in between) → it stops and warns for `windupS`, then every zombie within `radiusM` whose type `hearsScream` moves at the
  * Runner's `speedMps` for `boostS`; it stands `screamS` (the scream) + `recoverS` more, then walks on. `cooldownS` = scream
@@ -369,6 +381,8 @@ export const zombieTypeSchema = z
     sleep: sleepSchema.optional(),
     /** Story 15.3: takes the money of the kills near it and runs (Looters); absent = never. */
     steal: stealSchema.optional(),
+    /** Story 15.5: fire goes out round it (Firefighters); absent = it burns like any other. */
+    cold: coldSchema.optional(),
   })
   .strict();
 
@@ -911,6 +925,8 @@ export const botsSchema = z
     strafeFlipSeqs: z.number().int().min(1).max(10_000).default(64),
     /** Story 14.4: with a gun, a bot circles a shield held toward it when its bearer is this near (m; 0 = never)… */
     flankWithinM: z.number().min(0).max(20).default(6),
+    /** Story 15.5: with a flame weapon in hand, a bot minds a Firefighter this near (m; 0 = never). */
+    coldM: z.number().min(0).max(20).default(6),
     /** … at this distance (centre to centre) … */
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */

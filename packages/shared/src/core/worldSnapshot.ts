@@ -194,6 +194,7 @@ export function snapshotWorld(world: World) {
       firesOut: world.decay.firesOut,
       fireEndWave: Array.from(world.decay.fireEndWave),
       burnTicks: world.decay.burnTicks,
+      ...(world.decay.dyingTicks.some((t) => t !== 0) ? { dyingTicks: Array.from(world.decay.dyingTicks) } : {}), // Story 15.5: only while one goes out
     },
     players: sortedEntries(world.players).map(
       ([id, p]) =>

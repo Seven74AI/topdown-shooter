@@ -1,7 +1,7 @@
 import { OBJECTIVE_KINDS } from "../objectives/objectiveState";
 import type { Balance } from "../config/balance";
 import { weaponIds, type WeaponId } from "../combat/weapons";
-import { BUILDING_LOSS_CAUSES, DAMAGE_TAGS, MONEY_REASONS, type DamageTag, type SimEvent } from "../core/simEvents";
+import { BUILDING_LOSS_CAUSES, DAMAGE_TAGS, MONEY_REASONS, type DamageTag, type LiveMolotov, type SimEvent } from "../core/simEvents";
 import { MAX_PLAYERS } from "./messages";
 import { headingToRad, quantizeHeading } from "./heading";
 import { zombieGenerationOfNetId } from "./hordeFormat";
@@ -113,6 +113,10 @@ export const NET_EVENT_KIND = {
   LOOTER_STOLE: 160,
   LOOTER_ESCAPED: 161,
   LOOTER_RETURNED: 162,
+  // Story 15.5 (170–174 are its; never reuse)
+  FIRE_DOUSED: 170,
+  MOLOTOV_DOUSED: 171,
+  MOLOTOV_BURNING: 172,
 } as const;
 export type NetEventKind = (typeof NET_EVENT_KIND)[keyof typeof NET_EVENT_KIND];
 
@@ -124,6 +128,9 @@ export interface SimEventsFlushed {
   tick: number;
   events: NetEvent[];
 }
+
+/** Story 15.5: numbers per fire in `molotov.burning`. */
+const BURNING_FIELDS = 8;
 
 /** "No player" / "no zombie" on the wire. */
 export const NET_NONE = 255;
@@ -390,6 +397,13 @@ export function encodeNetEvent(e: SimEvent, ctx: NetEventContext): NetEvent | nu
       return [K.LOOTER_ESCAPED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), e.amount & 0xff];
     case "looter.returned":
       return [K.LOOTER_RETURNED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), e.amount & 0xff];
+    // Story 15.5: a phone knows the place of both; `molotov.burning` goes to one phone (`RunRoom.ts`), `BURNING_FIELDS` numbers a fire.
+    case "fire.doused":
+      return [K.FIRE_DOUSED, e.index];
+    case "molotov.doused":
+      return [K.MOLOTOV_DOUSED, e.zoneId & 0xffff];
+    case "molotov.burning":
+      return [K.MOLOTOV_BURNING, ...e.zones.flatMap((z) => [z.zoneId & 0xffff, z.item & 0xff, cm(z.x), cm(z.y), quantizeHeading(z.dirX, z.dirY), cm(z.clipM), z.ageTicks, z.leftTicks])];
     case "zombie.shot_blocked": // Story 14.4
       return [K.ZOMBIE_SHOT_BLOCKED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), quantizeHeading(e.dirX, e.dirY), weaponIndex(b, e.weapon), playerSlotOf(e.sourceId)];
     case "objective.changed": // Story 14.5: global: everybody sees the prop and its marker
@@ -508,6 +522,16 @@ export function decodeNetEvent(t: NetEvent, ctx: NetEventContext): SimEvent | nu
     case K.LOOTER_RETURNED: {
       const type = t[0] === K.LOOTER_STOLE ? "looter.stole" : t[0] === K.LOOTER_ESCAPED ? "looter.escaped" : "looter.returned";
       return { type, zombieId: zombieSlotOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, amount: n(t, 4) };
+    }
+    case K.FIRE_DOUSED:
+      return { type: "fire.doused", index: n(t, 1) };
+    case K.MOLOTOV_DOUSED:
+      return { type: "molotov.doused", zoneId: n(t, 1) };
+    case K.MOLOTOV_BURNING: {
+      const zones: LiveMolotov[] = [];
+      for (let i = 1; i + BURNING_FIELDS <= t.length; i += BURNING_FIELDS)
+        zones.push({ zoneId: n(t, i), item: n(t, i + 1), x: n(t, i + 2) / 100, y: n(t, i + 3) / 100, dirX: coneDirX(n(t, i + 4)), dirY: coneDirY(n(t, i + 4)), clipM: n(t, i + 5) / 100, ageTicks: n(t, i + 6), leftTicks: n(t, i + 7) });
+      return { type: "molotov.burning", zones };
     }
     case K.ZOMBIE_SHOT_BLOCKED: {
       const a = headingToRad(n(t, 4));

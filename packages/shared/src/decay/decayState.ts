@@ -45,12 +45,14 @@ export interface DecayState {
   readonly fireEndWave: Int32Array;
   /** Story 4.8: ticks counted while a fire burns in a build or wave phase (the damage pulse clock). */
   burnTicks: number;
+  /** Story 15.5 (server / solo only, never synced or saved): per ignite, the ticks a Firefighter's cold air still leaves it (0 = none near yet). */
+  readonly dyingTicks: Uint8Array;
 }
 
 export function createDecayState(variants: number, map?: DistrictMap, defaultFireRadiusM = 0): DecayState {
   const fireSlots: FireRecord[] = [];
   if (map) for (const m of map.decay) if (m.action === "ignite") fireSlots.push(fireRecordOf(m, fireSlots.length, defaultFireRadiusM));
-  return { stage: FIRST_DECAY_STAGE, variants: variants >>> 0, fires: [], firesOut: 0, fireSlots, fireEndWave: new Int32Array(fireSlots.length), burnTicks: 0 };
+  return { stage: FIRST_DECAY_STAGE, variants: variants >>> 0, fires: [], firesOut: 0, fireSlots, fireEndWave: new Int32Array(fireSlots.length), burnTicks: 0, dyingTicks: new Uint8Array(fireSlots.length) };
 }
 
 /**

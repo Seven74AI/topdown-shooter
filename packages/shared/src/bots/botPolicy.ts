@@ -156,6 +156,10 @@ export interface BotView {
   objectiveX: number;
   objectiveY: number;
   objectiveStop: boolean;
+  /** Story 15.5: I hold a flame weapon and a Firefighter is near (`bots.json › coldM`): swap to my other weapon, or (0, 0: no) the way from it. A World view only. */
+  coldSwap: boolean;
+  coldAwayX: number;
+  coldAwayY: number;
 }
 
 export interface BotConfig {
@@ -210,6 +214,9 @@ export function createBotView(): BotView {
     objectiveX: 0,
     objectiveY: 0,
     objectiveStop: false,
+    coldSwap: false,
+    coldAwayX: 0,
+    coldAwayY: 0,
   };
 }
 
@@ -273,6 +280,8 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
     }
   }
 
+  if (view.coldSwap) out.swap = true; // Story 15.5
+
   // 1. Revive the nearest downed teammate in reach.
   let best = -1;
   let bestD2 = cfg.reviveSearchM * cfg.reviveSearchM;
@@ -316,6 +325,12 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
   // 1c. Stories 6.9 / 6.10: an event errand (the crate, the survivor and its flag).
   if (view.errandStop || view.errandX !== 0 || view.errandY !== 0) {
     moveToward(out, view.errandStop ? 0 : view.errandX, view.errandStop ? 0 : view.errandY);
+    return;
+  }
+
+  // 1d. Story 15.5: only fire in my hands and a Firefighter near: away from it.
+  if (view.coldAwayX !== 0 || view.coldAwayY !== 0) {
+    moveToward(out, view.coldAwayX, view.coldAwayY);
     return;
   }
 
@@ -783,6 +798,34 @@ function shieldInWay(world: World, p: Readonly<PlayerState>, x: number, y: numbe
   return false;
 }
 
+/** Story 15.5: fire can't hurt a Firefighter: within `bots.json › coldM` of one a bot takes its other weapon, or keeps away when that is fire too. */
+function coldNear(world: World, p: Readonly<PlayerState>, out: BotView): void {
+  out.coldSwap = false;
+  out.coldAwayX = 0;
+  out.coldAwayY = 0;
+  const z = world.zombies;
+  if (z.coldCount === 0 || p.loadout.swapTicks > 0 || !isFlame(world, activeSlot(p.loadout).weapon)) return;
+  let best = world.balance.bots.coldM ** 2;
+  let near = -1;
+  for (let k = 0; k < z.coldCount; k++) {
+    const id = z.coldIds[k] as number;
+    const d2 = ((z.x[id] as number) - p.x) ** 2 + ((z.y[id] as number) - p.y) ** 2;
+    if (d2 < best) {
+      best = d2;
+      near = id;
+    }
+  }
+  if (near < 0) return;
+  const other = p.loadout.slots[p.loadout.active === 0 ? 1 : 0];
+  if (other && !isFlame(world, other.weapon)) {
+    out.coldSwap = true;
+    return;
+  }
+  out.coldAwayX = p.x - (z.x[near] as number);
+  out.coldAwayY = p.y - (z.y[near] as number);
+}
+const isFlame = (world: World, weapon: string): boolean => world.balance.weapons[weapon]?.kind === "flame";
+
 /** Fills `out` from a World (headless bots). A missing player reads as "out" with no zombie. */
 export function botViewFromWorld(world: World, playerId: string, out: BotView): void {
   out.teammateCount = 0;
@@ -810,6 +853,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   self.status = p.status;
   laneOut(world, p.x, p.y, out); // Story 6.8
   errand(world, p, out); // Stories 6.9 / 6.10
+  coldNear(world, p, out); // Story 15.5
   const stats = world.balance.weapons[activeSlot(p.loadout).weapon];
   self.rangeM = stats?.rangeM ?? 0;
   self.lobRangeM = stats?.kind === "launcher" ? stats.lobRangeM : 0; // Story 5.5

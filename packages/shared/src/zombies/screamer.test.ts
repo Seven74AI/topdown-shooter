@@ -50,7 +50,7 @@ describe("Screamer (Story 14.3)", () => {
     expect(screamer).toMatchObject({ hp: 40, maxAlive: 2 });
     expect([S.windupS, S.radiusM, S.boostS]).toEqual([1.5, 15, 5]);
     expect(types.runner!.speedMps).toBe(4);
-    expect(Object.keys(types).filter((t) => types[t]?.hearsScream).sort()).toEqual(["crawler", "sleeper", "spitter", "walker"]);
+    expect(Object.keys(types).filter((t) => types[t]?.hearsScream).sort()).toEqual(["crawler", "firefighter", "sleeper", "spitter", "walker"]);
   });
 
   it("walks up, stops and warns within nearM, screams exactly windupS later, stands for the scream and its recovery, and screams again cooldownS after the first", () => {

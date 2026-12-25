@@ -1,0 +1,454 @@
+/** Story 15.5: fire gives way to a Firefighter. Every rule has a Walker in its place as the control. */
+import { describe, expect, it } from "vitest";
+import { loadBalance } from "../config/balance";
+import { REWIND_MAX_TICKS, TICK_DT_S } from "../config/constants";
+import { botConfigOf, botInput, botViewFromWorld, createBotView } from "../bots/botPolicy";
+import { addBuildingAt } from "../buildings/buildings";
+import { applyZombieDamage } from "../combat/damage";
+import { createExplosionSpec, explode } from "../combat/explosion";
+import { consumableIndex } from "../economy/consumables";
+import { setLoadout } from "../combat/loadout";
+import { setZombieHistoryEnabled } from "../combat/rewind";
+import type { WeaponId } from "../combat/weapons";
+import type { SimEvent } from "../core/simEvents";
+import { ticksFor } from "../core/time";
+import { createWorld, setInput, step, type World } from "../core/world";
+import { applyDecayStage, putOutFires } from "../decay/applyDecayStage";
+import type { FireRecord } from "../decay/decayState";
+import { changeDecayStage } from "../decay/decaySystem";
+import { igniteMolotov, liveMolotovs } from "../hazards/molotov";
+import { DOWNTOWN_MAP } from "../map/downtown";
+import { PLACEHOLDER_MAP } from "../map/placeholderMap";
+import { NEUTRAL_INPUT } from "../net/input";
+import { addPlayer, type PlayerState } from "../player/player";
+import { startBuild, startWave } from "../run/runStateMachine";
+import { captureRunSave } from "../save/runSave";
+import { restoreRunSave } from "../save/restore";
+import { playToBuild } from "../save/saveFixtures";
+import { ageDyingFires, douseFires, firesOutSoon, inColdAir } from "./firefighter";
+import { layDown } from "./sleeper";
+import { killZombie, removeZombie, spawnZombie } from "./zombiePool";
+import type { ZombieTypeId } from "./zombieTypes";
+
+const balance = loadBalance();
+const F = balance.zombies.types.firefighter!;
+const COLD = F.cold!;
+const DIE = ticksFor(COLD.dieS);
+const BIG = 1e6;
+const MOLOTOV = consumableIndex(balance, "molotovs");
+const GUARDS = ["firefighter", "walker"] as const;
+type Guard = (typeof GUARDS)[number];
+
+/** Nothing walks; p0 at (10, 16). */
+function open(weapon: WeaponId = "flamethrower", second: WeaponId | null = "pistol") {
+  const w = createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP, systems: { waves: () => {}, zombies: () => {} } });
+  w.run.phase = "wave";
+  const p = addPlayer(w, "p0", 10, 16);
+  p.hp = BIG;
+  setLoadout(balance, p.loadout, [weapon, second]);
+  const ev: SimEvent[] = [];
+  w.events.subscribe((e) => ev.push({ ...e }));
+  return { w, p, ev };
+}
+const put = (w: World, type: ZombieTypeId, x: number, y: number): number => {
+  const id = spawnZombie(w, type, x, y);
+  w.zombies.hp[id] = BIG;
+  return id;
+};
+const lost = (w: World, id: number): number => BIG - (w.zombies.hp[id] as number);
+let seq = 0;
+function shoot(w: World, p: PlayerState, n: number, x = 20, y = 16, viewBack = 0): void {
+  for (let i = 0; i < n; i++) {
+    const d = Math.hypot(x - p.x, y - p.y);
+    setInput(w, p.id, { ...NEUTRAL_INPUT, seq: ++seq, aimX: (x - p.x) / d, aimY: (y - p.y) / d, fire: true, isMouse: true, ...(viewBack > 0 ? { viewTick: (w.tick - viewBack) * 100 } : {}) });
+    step(w, TICK_DT_S);
+  }
+}
+const run = (w: World, n: number): void => {
+  for (let i = 0; i < n; i++) step(w, TICK_DT_S);
+};
+const of = <T extends SimEvent["type"]>(ev: SimEvent[], type: T) => ev.filter((e) => e.type === type) as Extract<SimEvent, { type: T }>[];
+
+/** Downtown, stage 3, a wave running: only the car at (6.25, 14) burns. */
+function carFire(systems: Record<string, () => void> = { waves: () => {}, zombies: () => {} }) {
+  const w = createWorld({ balance, seed: 5, map: DOWNTOWN_MAP, systems });
+  addPlayer(w, "p0", 24, 16).hp = BIG;
+  startBuild(w);
+  const v = DOWNTOWN_MAP.decayVariants.findIndex((x) => x.name === "fire_street_car_west");
+  applyDecayStage(w, 3, 1 << v);
+  w.decay.fireEndWave.fill(9);
+  w.run.phase = "wave";
+  const ev: SimEvent[] = [];
+  w.events.subscribe((e) => ev.push({ ...e }));
+  expect(w.decay.fires).toHaveLength(1);
+  return { w, ev, fire: w.decay.fires[0] as FireRecord };
+}
+
+describe("Story 15.5: the Firefighter", () => {
+  it("has the agreed numbers; the cast brings it as a Fort breaker", () => {
+    expect(F).toMatchObject({ hp: 70, speedMps: 1.1, damage: 15, attackIntervalS: 1.5, reward: 12, maxAlive: 2, hearsScream: true, cold: { radiusM: 3, dieS: 0.5 } });
+    expect(balance.waves.cast.families[2]).toContain("firefighter");
+    expect(balance.waves.cast.share.firefighter).toEqual({ arrivePct: 2, pct: 3 });
+  });
+
+  it("cold air: under 3 m from its centre, only while it lives, killed or taken away", () => {
+    const { w } = open();
+    expect(inColdAir(w, 20, 16)).toBe(false);
+    put(w, "walker", 20, 16);
+    expect(inColdAir(w, 20, 16)).toBe(false);
+    const a = put(w, "firefighter", 20, 16);
+    const b = put(w, "firefighter", 25, 16);
+    expect([inColdAir(w, 17.01, 16), inColdAir(w, 16.99, 16), inColdAir(w, 22.5, 16), inColdAir(w, 27.99, 16), inColdAir(w, 28.01, 16)]).toEqual([true, false, true, true, false]);
+    killZombie(w, a, null, "cheat");
+    expect([w.zombies.coldCount, inColdAir(w, 20, 16), inColdAir(w, 22.5, 16)]).toEqual([1, false, true]);
+    removeZombie(w, b);
+    expect([w.zombies.coldCount, inColdAir(w, 25, 16)]).toEqual([0, false]);
+  });
+
+  for (const weapon of ["flamethrower", "gas_torch"] as const)
+    it(`${weapon}: nobody in the cold air is hurt or set on fire, itself neither; at 3.1 m from it they are`, () => {
+      const hits = (guard: Guard) => {
+        const { w, p } = open(weapon);
+        const g = put(w, guard, 14.4, 16);
+        const inside = put(w, "walker", 14.4 - 2.9, 16);
+        const far = put(w, "walker", 14.4 - 3.1, 16);
+        const beside = put(w, "walker", 12, 16.3);
+        if (weapon === "gas_torch") w.zombies.x[g] = 12.6; // its flame is short: everyone in reach, and near the guard
+        shoot(w, p, 20);
+        return [g, inside, far, beside].map((id) => [lost(w, id) > 0, (w.zombies.igniteTicks[id] as number) > 0]);
+      };
+      const burns = [true, balance.weapons[weapon]!.kind === "flame" && hits("walker")[1]![1]];
+      expect(hits("walker")).toEqual([burns, burns, burns, burns]);
+      const cold = [false, false];
+      expect(hits("firefighter")).toEqual(weapon === "flamethrower" ? [cold, cold, burns, cold] : [cold, cold, cold, cold]);
+    });
+
+  it("a lying Sleeper in the cold air takes nothing from a jet", () => {
+    const hp = (guard: Guard): number => {
+      const { w, p } = open();
+      const b = w.bodies;
+      b.placed = true;
+      b.count = 1;
+      b.x[0] = 13;
+      b.y[0] = 16;
+      b.rot[0] = 0;
+      b.mask = 1;
+      p.x = 30; // it lies down where nobody is near
+      expect(layDown(w, 1, 1)).toBe(1);
+      p.x = p.prevX = 10;
+      const sleeper = w.zombies.aliveIds[0] as number;
+      put(w, guard, 15, 17.5);
+      shoot(w, p, 5);
+      return w.zombies.lieHp[sleeper] as number;
+    };
+    expect(hp("walker")).toBeLessThan(40);
+    expect(hp("firefighter")).toBe(40);
+  });
+
+  it("the Behemoth's and a teammate's share of the jet stay as they are", () => {
+    const mate = (guard: Guard): number => {
+      const { w, p } = open();
+      const q = addPlayer(w, "p1", 13, 16);
+      q.hp = q.maxHp = 1000;
+      put(w, guard, 14, 16);
+      shoot(w, p, 20);
+      return 1000 - q.hp;
+    };
+    expect(mate("walker")).toBeGreaterThan(0);
+    expect(mate("firefighter")).toBe(mate("walker"));
+  });
+
+  it("a burning zombie goes out in it before the next pulse, stays lit at 3.1 m, and what burnt it still earns the assist", () => {
+    for (const guard of GUARDS) {
+      const { w, p, ev } = open();
+      const q = addPlayer(w, "p1", 40, 28);
+      const a = put(w, "walker", 13, 16);
+      shoot(w, p, 10);
+      expect(w.zombies.igniteTicks[a]).toBeGreaterThan(0);
+      put(w, guard, 13, 19.1);
+      run(w, 1);
+      expect(w.zombies.igniteTicks[a]).toBeGreaterThan(0);
+      put(w, guard, 13, 18.9);
+      const before = lost(w, a);
+      run(w, 30);
+      expect(lost(w, a) > before, guard).toBe(guard === "walker");
+      expect((w.zombies.igniteTicks[a] as number) > 0).toBe(guard === "walker");
+      p.wallet = q.wallet = 0;
+      w.zombies.hp[a] = 1;
+      applyZombieDamage(w, a, 5, 0, 0, 0, "p1", "pistol");
+      run(w, 1);
+      expect([p.wallet, q.wallet, of(ev, "zombie.killed").length]).toEqual([Math.floor(2 * balance.economy.assistShare), 2, 1]);
+    }
+  });
+
+  it("everything that is not fire hurts it as much as a Walker: bullets, blades, blasts, traps", () => {
+    const hurt = (type: Guard, how: "pistol" | "fire_axe" | "blast" | "spikes"): number => {
+      const { w, p } = open(how === "fire_axe" ? "fire_axe" : "pistol");
+      const id = put(w, type, how === "fire_axe" ? 11.2 : 13, 16);
+      if (how === "blast") explode(w, { ...createExplosionSpec(), x: 13, y: 16, radiusM: 2, zombieDamage: 50, sourcePlayerId: "p0", weapon: "grenade_launcher" });
+      if (how === "spikes") addBuildingAt(w, { id: w.buildings.nextId, type: "spike_trap", ownerId: "p0", gx: 25, gy: 31, rot: 0, hp: 1000 });
+      if (how === "blast" || how === "spikes") run(w, 40);
+      else shoot(w, p, 40);
+      return lost(w, id);
+    };
+    for (const how of ["pistol", "fire_axe", "blast", "spikes"] as const) {
+      expect(hurt("walker", how), how).toBeGreaterThan(0);
+      expect(hurt("firefighter", how), how).toBe(hurt("walker", how));
+    }
+  });
+
+  it("killed in the middle of a jet: the next pulse hurts everyone again; two of them: only when both are dead", () => {
+    const { w, p } = open();
+    const a = put(w, "firefighter", 13, 17);
+    const b = put(w, "firefighter", 13, 15);
+    const v = put(w, "walker", 13, 16);
+    shoot(w, p, 20);
+    killZombie(w, a, null, "cheat");
+    shoot(w, p, 20);
+    expect(lost(w, v)).toBe(0);
+    killZombie(w, b, null, "cheat");
+    shoot(w, p, 1 + ticksFor((balance.weapons.flamethrower as { pulseS: number }).pulseS));
+    expect(lost(w, v)).toBeGreaterThan(0);
+  });
+
+  describe("molotovs", () => {
+    /** Lit at (20, 16) toward +x; its back edge is `r0` west of there. */
+    const lit = (guard: Guard, gx: number, gy = 16) => {
+      const o = open();
+      igniteMolotov(o.w, MOLOTOV, 20, 16, "p0");
+      run(o.w, 30); // grown
+      const g = put(o.w, guard, gx, gy);
+      return { ...o, g };
+    };
+    const left = (w: World): number => liveMolotovs(w)[0]?.leftTicks ?? 0;
+
+    it("one that reaches into the cold air burns 0.5 s more, and hurts nobody in it meanwhile", () => {
+      for (const guard of GUARDS) {
+        const { w, ev, g } = lit(guard, 21);
+        const beside = put(w, "walker", 20.5, 16);
+        run(w, DIE - 1);
+        expect(liveMolotovs(w)).toHaveLength(1);
+        run(w, 1);
+        expect(liveMolotovs(w).length).toBe(guard === "walker" ? 1 : 0);
+        expect([lost(w, g) > 0, lost(w, beside) > 0], guard).toEqual(guard === "walker" ? [true, true] : [false, false]);
+        expect(of(ev, "molotov.doused").map((e) => e.zoneId)).toEqual(guard === "walker" ? [] : [1]);
+      }
+    });
+
+    it("the edge to 1 cm: 2.99 m from its fire it goes out, 3.01 m it doesn't; one that dies soon anyway keeps its end", () => {
+      const probe = open();
+      igniteMolotov(probe.w, MOLOTOV, 20, 16, "p0");
+      const r0 = probe.w.molotovs.cone[0]!.r0;
+      for (const [d, out] of [[2.99, true], [3.01, false]] as const) {
+        const { w } = lit("firefighter", 20 - r0 - d);
+        const before = left(w);
+        run(w, 1);
+        expect(left(w), `${d} m`).toBe(out ? DIE - 1 : before - 1);
+      }
+      const { w, ev } = lit("walker", 40);
+      w.molotovs.areas.ticksLeft[0] = 4;
+      put(w, "firefighter", 21, 16);
+      run(w, 1);
+      expect([left(w), of(ev, "molotov.doused").length]).toEqual([3, 0]);
+    });
+
+    it("a new one thrown at it burns 0.5 s; the Firefighter killed in between, the fire still dies", () => {
+      const { w, ev } = open();
+      const g = put(w, "firefighter", 21, 16);
+      igniteMolotov(w, MOLOTOV, 20, 16, "p0");
+      run(w, 2);
+      killZombie(w, g, null, "cheat");
+      expect(left(w)).toBe(DIE - 2);
+      run(w, DIE - 2);
+      expect([liveMolotovs(w).length, of(ev, "molotov.doused").length]).toEqual([0, 1]);
+      igniteMolotov(w, MOLOTOV, 20, 16, "p0");
+      run(w, DIE * 2);
+      expect(liveMolotovs(w)).toHaveLength(1);
+    });
+
+    it("`liveMolotovs`: what a phone needs that joins now", () => {
+      const { w } = lit("firefighter", 21);
+      run(w, 3);
+      expect(liveMolotovs(w)).toEqual([expect.objectContaining({ zoneId: 1, item: MOLOTOV, x: 20, y: 16, dirX: 1, dirY: 0, ageTicks: 33, leftTicks: DIE - 3 })]);
+    });
+  });
+
+  describe("car fires", () => {
+    it("2.99 m from its edge it goes out 0.5 s later, 3.01 m it doesn't, a Walker never", () => {
+      for (const [guard, d, out] of [["firefighter", 2.99, true], ["firefighter", 3.01, false], ["walker", 0, false]] as const) {
+        const { w, ev, fire } = carFire();
+        put(w, guard, fire.x + fire.radiusM + d, fire.y);
+        run(w, DIE - 1);
+        expect(w.decay.fires).toHaveLength(1);
+        run(w, 1);
+        expect([w.decay.fires.length, w.decay.firesOut === 1 << fire.index], `${guard} ${d}`).toEqual(out ? [0, true] : [1, false]);
+        expect(of(ev, "fire.doused").map((e) => e.index)).toEqual(out ? [fire.index] : []);
+      }
+    });
+
+    it("nobody in the cold air burns while it goes out; a Walker beyond it does, and a player always", () => {
+      for (const guard of GUARDS) {
+        const { w, fire } = carFire();
+        const g = put(w, guard, fire.x + 1.9, fire.y);
+        const near = put(w, "walker", fire.x + 1.5, fire.y + 0.5);
+        const p = w.players.get("p0")!;
+        p.x = p.prevX = fire.x - 1.5;
+        p.y = p.prevY = fire.y;
+        const far = put(w, "walker", fire.x - 1.5, fire.y + 0.3);
+        run(w, DIE + 1);
+        expect([lost(w, g) > 0, lost(w, near) > 0], guard).toEqual(guard === "walker" ? [true, true] : [false, false]);
+        expect([lost(w, far) > 0, p.hp < BIG], guard).toEqual([true, true]);
+      }
+    });
+
+    it("only the fire goes: no wall, no obstacle, no field of a Brute or the Behemoth is touched; its nav cost and its light go", () => {
+      const { w, fire } = carFire();
+      run(w, 2);
+      const before = JSON.stringify([w.obstacles.version, w.obstacles.solids, w.obstacles.cover, w.pathing.wide.wallAt.join()]);
+      w.pathing.wideChase.sourceTick = w.pathing.bossChase.sourceTick = 1;
+      const lights = w.lights.list.length;
+      put(w, "firefighter", fire.x + 3, fire.y);
+      run(w, DIE);
+      expect(w.decay.fires).toEqual([]);
+      expect(JSON.stringify([w.obstacles.version, w.obstacles.solids, w.obstacles.cover, w.pathing.wide.wallAt.join()])).toBe(before);
+      expect([w.pathing.wideChase.sourceTick, w.pathing.bossChase.sourceTick]).toEqual([1, 1]);
+      expect(w.lights.list.length).toBe(lights - 1);
+      expect(putOutFires(w, w.decay.firesOut)).toBe(false);
+    });
+
+    it("it stays out: when the Firefighter dies first, at the next decay stage, and at a build start in the middle of going out", () => {
+      const a = carFire();
+      const g = put(a.w, "firefighter", a.fire.x + 3, a.fire.y);
+      run(a.w, 2);
+      killZombie(a.w, g, null, "cheat");
+      run(a.w, DIE - 2);
+      expect(a.w.decay.fires).toEqual([]);
+      changeDecayStage(a.w, 4);
+      expect([a.w.decay.stage, a.w.decay.fires.some((f) => f.index === a.fire.index)]).toEqual([4, false]);
+
+      for (const guard of GUARDS) {
+        const { w, fire } = carFire();
+        w.waves.number = 7;
+        put(w, guard, fire.x + 3, fire.y);
+        run(w, 2);
+        expect(firesOutSoon(w.decay)).toBe(guard === "walker" ? 0 : 1 << fire.index);
+        changeDecayStage(w, 3);
+        expect([w.decay.fires.some((f) => f.index === fire.index), w.decay.dyingTicks.some((t) => t > 0)], guard).toEqual([guard === "walker", false]);
+      }
+    });
+
+    it("a run saved in the next build phase resumes without it, and its digest holds", () => {
+      const { world: w, seats } = playToBuild({ players: 1, waves: 2, buildings: 0 });
+      applyDecayStage(w, 3, 1 << DOWNTOWN_MAP.decayVariants.findIndex((x) => x.name === "fire_street_car_west"));
+      w.decay.fireEndWave.fill(9);
+      const fire = w.decay.fires[0] as FireRecord;
+      const g = put(w, "firefighter", fire.x + 3, fire.y);
+      douseFires(w);
+      for (let i = 0; i < DIE; i++) ageDyingFires(w);
+      removeZombie(w, g);
+      const save = JSON.parse(JSON.stringify(captureRunSave(w, seats, { runId: "x", district: "downtown", citySeed: null, lootFinderSeat: null })));
+      const r = restoreRunSave(save, { balance: w.balance, map: DOWNTOWN_MAP });
+      expect([r.digestChecked, r.world.decay.stage, r.world.decay.firesOut, r.world.decay.fires.length]).toEqual([true, 3, 1 << fire.index, 0]);
+    });
+
+    it("two of them near one fire: one event, one end", () => {
+      const { w, ev, fire } = carFire();
+      put(w, "firefighter", fire.x + 3, fire.y);
+      run(w, 5);
+      put(w, "firefighter", fire.x - 3, fire.y);
+      run(w, DIE - 5);
+      expect([w.decay.fires.length, of(ev, "fire.doused").length]).toEqual([0, 1]);
+    });
+  });
+
+  describe("with lag", () => {
+    /** p0's jet as they saw it 4 ticks ago; then the Firefighter (`moves`: "away" or "near") has just changed its place. */
+    const back = 4;
+    function seen(moves: "away" | "near", viewBack: number) {
+      const { w, p } = open();
+      setZombieHistoryEnabled(w, true);
+      p.rewindMaxTicks = REWIND_MAX_TICKS;
+      const v = put(w, "walker", 13, 16);
+      const g = put(w, "firefighter", moves === "away" ? 13 : 40, 18);
+      shoot(w, p, 10, 20, 16, viewBack);
+      const before = lost(w, v);
+      w.zombies.x[g] = w.zombies.prevX[g] = moves === "away" ? 40 : 13;
+      const at: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        shoot(w, p, 1, 20, 16, viewBack);
+        if (lost(w, v) > before + at.length * 1e-9 && at.length === 0 && moves === "away") at.push(i);
+      }
+      return { w, v, first: at[0] ?? -1, before };
+    }
+
+    it("the jet stops where the flamer saw the cold air: it reaches a zombie later by the lag once the Firefighter is gone", () => {
+      const now = seen("away", 0).first;
+      expect(now).toBeGreaterThanOrEqual(0);
+      expect(seen("away", back).first).toBeGreaterThanOrEqual(now + back - 1);
+    });
+
+    it("a Firefighter killed by a teammate lets the fire through at once, also for one who still sees it", () => {
+      const { w, p } = open();
+      setZombieHistoryEnabled(w, true);
+      p.rewindMaxTicks = REWIND_MAX_TICKS;
+      const v = put(w, "walker", 13, 16);
+      const g = put(w, "firefighter", 13, 18);
+      shoot(w, p, 10, 20, 16, back);
+      expect(lost(w, v)).toBe(0);
+      killZombie(w, g, "p1", "pistol");
+      shoot(w, p, 1 + ticksFor((balance.weapons.flamethrower as { pulseS: number }).pulseS), 20, 16, back);
+      expect(lost(w, v)).toBeGreaterThan(0);
+    });
+  });
+
+  describe("bots", () => {
+    const view = (guard: Guard, weapon: WeaponId, second: WeaponId | null, d: number) => {
+      const { w } = open(weapon, second);
+      put(w, guard, 10 + d, 16);
+      const v = createBotView();
+      botViewFromWorld(w, "p0", v);
+      const input = { ...NEUTRAL_INPUT };
+      botInput(v, botConfigOf(balance), 1, input);
+      return [input.swap, input.moveX];
+    };
+
+    it("with a flame weapon in hand within 6 m of it: the other weapon; a Walker or 6.1 m changes nothing", () => {
+      expect(view("firefighter", "flamethrower", "pistol", 5.9)).toEqual([true, 0]);
+      expect(view("firefighter", "flamethrower", "pistol", 6.1)).toEqual([false, 0]);
+      expect(view("walker", "flamethrower", "pistol", 5.9)).toEqual([false, 0]);
+      expect(view("firefighter", "pistol", "flamethrower", 5.9)).toEqual([false, 0]);
+    });
+
+    it("with fire alone: it keeps away", () => {
+      expect(view("firefighter", "flamethrower", "gas_torch", 5.9)).toEqual([false, -1]);
+      expect(view("firefighter", "flamethrower", null, 5.9)).toEqual([false, -1]);
+      expect(view("firefighter", "flamethrower", "gas_torch", 6.1)).toEqual([false, 0]);
+      expect(view("walker", "flamethrower", "gas_torch", 5.9)).toEqual([false, 0]);
+    });
+  });
+
+  it("a wave with only Firefighters ends: the last ones rush, and die", () => {
+    const w = createWorld({ balance, seed: 3 });
+    const p = addPlayer(w, "p0", 24, 16);
+    p.hp = p.maxHp = BIG;
+    startBuild(w);
+    startWave(w);
+    for (let i = 0; i < 4000 && w.waves.queued > 0; i++) {
+      step(w, TICK_DT_S);
+      for (let k = w.zombies.aliveCount - 1; k >= 0; k--) killZombie(w, w.zombies.aliveIds[k] as number, null, "cheat");
+    }
+    const ids = [spawnZombie(w, "firefighter", 34, 16, true), spawnZombie(w, "firefighter", 34, 18, true)];
+    let rushed = false;
+    for (let i = 0; i < 2400 && w.run.phase === "wave"; i++) {
+      const z = w.zombies;
+      const near = ids.find((id) => (z.alivePos[id] as number) >= 0);
+      if (near === undefined) break;
+      rushed ||= w.waves.rushing;
+      const d = Math.hypot((z.x[near] as number) - p.x, (z.y[near] as number) - p.y) || 1;
+      setInput(w, "p0", { ...NEUTRAL_INPUT, seq: ++seq, aimX: ((z.x[near] as number) - p.x) / d, aimY: ((z.y[near] as number) - p.y) / d, fire: true, isMouse: true });
+      step(w, TICK_DT_S);
+    }
+    run(w, 3);
+    expect([rushed, w.run.phase, p.wallet >= 24]).toEqual([true, "build", true]);
+  });
+});

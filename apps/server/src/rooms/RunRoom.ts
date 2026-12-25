@@ -111,6 +111,9 @@ import {
   type TestScenario,
   type World,
   type PlayerState as SimPlayer,
+  encodeNetEvent,
+  liveMolotovs,
+  type SimEventsFlushed,
 } from "@topdown/shared";
 import type { Logger } from "pino";
 import { HordeEncoder, newHordeStats, type HordeStats } from "../net/hordeEncoder";
@@ -766,10 +769,19 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     // Story 7.2: a seat that comes back on Results gets its run rewards again (it may have missed them while away).
     const rewards = this.state.phase === "results" ? this.bank?.resultFor(seatIdOf(member)) : undefined;
     if (rewards) client.send(S2C.RUN_REWARDS, rewards);
+    this.sendMolotovs(client);
     // A frame over maxPayload is refused by ws, which closes this socket (AC 5 "too large").
     client.ref.on("error", (e: { code?: string }) => {
       if (e.code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH") this.net.drop(client, "too_large");
     });
+  }
+
+  /** Story 15.5: who joins or comes back in a wave gets every molotov fire that burns now (they missed its events, or a Firefighter's that cut it short). */
+  private sendMolotovs(client: RunClient): void {
+    const world = this.controller?.world;
+    if (!world || !this.eventCtx || world.run.phase !== "wave") return;
+    const e = encodeNetEvent({ type: "molotov.burning", zones: liveMolotovs(world) }, this.eventCtx);
+    if (e) client.send(S2C.SIM_EVENTS_FLUSHED, { tick: world.tick, events: [e] } satisfies SimEventsFlushed);
   }
 
   /**

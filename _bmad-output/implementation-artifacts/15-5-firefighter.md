@@ -1,6 +1,10 @@
+---
+baseline_commit: df459d2
+---
+
 # Story 15.5: Firefighter
 
-Status: ready-for-dev
+Status: in-progress
 
 **Gate: 15.3 Looter is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). May be built beside 15.4.
 
@@ -58,6 +62,16 @@ FF-A, FF-B, FF-C: `walk`, `smother` (fire within 3 m: the phone sees it itself),
 
 Nothing. Approved 2026-12-24 ("Ok"): the first
 
+## Tasks / Subtasks
+
+- [ ] 1. The type: stats, schema, cast, alive list, `inColdAir`
+- [ ] 2. Fire gives way: jets, burning zombies, molotovs, car fires; bots; each rule with a Walker control
+- [ ] 3. Wire: `fire.doused`, `molotov.doused`, live molotov zones for who joins or comes back
+- [ ] 4. The city: flames off at once, ground at the next build phase if it stutters
+- [ ] 5. Art: looks, poses, cold mist, cut jets, card, feedback page
+- [ ] 6. Sounds
+- [ ] 7. Room tests, whole runs, bot runs, measurements, stills
+
 ## Dev Agent Record
 
-(empty)
+(in progress)
