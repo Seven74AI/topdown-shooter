@@ -19,6 +19,10 @@ describe("character sheets", () => {
       expect(s.width * s.height, k).toBeLessThanOrEqual(CHAR_SHEET_PX * CHAR_SHEET_PX);
     }
   });
+  it("choice 27 B: the Grabber's sheets need no wider limit than anybody's", () => {
+    expect(CHAR_SHEET_PX).toBe(512);
+    for (const k of new Set(charArts().map((a) => a.sheet))) if (k.startsWith("chars_grabber")) expect(charSheetPx(k), k).toBe(CHAR_SHEET_PX);
+  });
   it("every walk loop's first picture is in the ready-made atlas, so a zombie (and its card) shows before its bake is in", () => {
     const names = new Set(characterSpecs().map((x) => x.name));
     const firsts = charArts().filter((a) => /_w0$/.test(a.frame));

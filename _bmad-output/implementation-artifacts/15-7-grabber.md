@@ -73,7 +73,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 - **The hold is timed by what the player has seen, not by a coming input number.** Every input already says which horde tick its phone had drawn (`viewTick`, Story 2.12). The arms snatch at tick T; the first input that has seen T decides whether the player is caught, 0.2 s later whether they are held, and the end works the same way. With `holdFromSeq` a player who got out on their own screen could still be held. The phone's view never passes its newest state, and the server waits at most 1.5 s (`lateS`) for a quiet phone (since the review much less for one whose view stands still, see M1). The fields are `grabTick`, `grabEndTick`, `grabDx/Dy`, `grabSafeTick` and a few more instead of `holdTicks`, `holdDir`, `holdSafeTicks`.
 - **Four hold pictures instead of the page's six** (main session's choice 27, with the walk below)**:** the squeeze is the same going in and coming out.
-- **The walk is drawn at 57 px/m,** softer than the other zombies: his long arms need a wide picture and a sheet has a size limit.
+- **The walk is drawn at 57 px/m,** softer than the other zombies: his long arms need a wide picture and a sheet has a size limit. **97 px/m since choice 27 B, below.**
 - **(Main session's choice 26, with the swap tap below) A miss is not offered to a second player,** and a wall between the two is a miss. Its facing is fixed during the warning.
 - **A swap tap while held is ignored,** not kept for later. A god-mode player is held without losing health.
 - **Shared code:** `castSeen` (`charactersAtlas.ts`) now puts a special zombie's pictures first when it appears. A late joiner saw a hold in the walk picture for 20 s; now 11 s, with three browsers on one machine.
@@ -337,6 +337,15 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
 - [x] **A new tab while the arms close (`GRAB.CAUGHT`)** had no test: added to `grabberCheat.test.ts`; it fails without that half of the condition in `restartGrabLead`.
 - Master merged after it (PR #94, choices 4 and 14): one conflict, in `deferred-work.md` (both kept). The golden digest did not move.
 
+## Choice 27 B (designer 2026-12-25): all six hold pictures, a sharper walk
+
+- **The walk is as sharp as every other zombie's: 97 px/m (was 57).** He fills only a third of his square picture (long arms ahead, nothing behind). It is baked whole as before, and only that part goes into the sheet (`CharArt.crop`, `walkCrop`); the texture's frame is trimmed, so every view sizes, turns and centres it as before. No higher limit, no second sheet: his sheets fit the same 512 x 512 as everybody's.
+- **The hold already showed all six.** Four are stored because the page's six are four different ones: it squeezes and lets go through the same pictures (1 = 5 and 2 = 4, no pixel differs, both looks). A test now holds the game's six steps to the page's six. Real new in-between pictures would be new drawings: asked.
+- **Measured** (`docs/art/epic-15-choices-2/game/shoot-grabber.mjs`, a run with the Grabber, this container, one run each): sheets 38.94 MB before, 38.92 after; kept copies 18.59 and 18.47 MB; all pictures baked in 21.3 s and 22.1 s at 844 wide, 16.3 s and 16.6 s at 568 (in the background; two runs before gave 21.3 and 20.8, so the difference is about the noise). Longest step on the main thread 2.3 to 6 ms before, 3.3 to 3.9 after.
+- **Stills:** 420 (before and after, both looks, 844 and 568).
+- **Tests** (`grabberArt.raster.test.ts`, `charSheetSize.test.ts`): the cut takes only empty pixels, of the picture and of its light layers; as dense as the others in fewer pixels; every layer trimmed at its own place; no wider sheet. Three deliberate breaks each failed one.
+- **Not checked:** a real phone (load time and look); `makeSheet` calling `trimFrames` has no test of its own, it was seen in the browser.
+
 ## Change Log
 
 - 2026-12-25: built (rules, prediction, wire, bots, art, view, sounds, tests, stills); ready for review.
@@ -344,3 +353,4 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
 - 2026-12-25: addressed the code review: 2 medium, 10 low, the missing tests and the two loose ends (M2 and L8 stay as they are).
 - 2026-12-25: addressed re-review 1 (R1 and the missing tests; R2 and R3 accepted).
 - 2026-12-25: re-review 2 clean; its missing test added; master (PR #94) merged. Done.
+- 2026-12-25: choice 27 B built (the walk; the hold pinned).
