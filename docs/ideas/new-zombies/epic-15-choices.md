@@ -17,5 +17,8 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 7 | 15.3 | Dying with an empty bag (the page has only a fall with a full bag, notes all round) | A new drawing: the same fall, slack bag, no notes. **Not on your picked page.** Still: `docs/art/15-3-looter/readability/365-dies-empty`, next to `365-dies-full` | Use the full-bag fall every time | The picture must not promise money | Drop the drawing |
 | 8 | 15.3 | Running with an empty or half-full bag (not on the page) | The sneaking pictures, faster; the bag swells as it starts to run | Draw a new run | Reads well enough at game size | One more drawing |
 | 9 | 15.3 | The "+$N" over a dead Looter | Your own money back plus what the kill pays you, in one number | Two numbers | Nothing is told twice | Text only |
+| 10 | 15.3 | A sneaking Looter meets a wall or barricade in its way | It walks round it; shut in, it waits | It breaks through like the horde | It is a thief, and it got stuck for good before | One rule |
+| 11 | 15.3 | Does a Looter follow downed players too? | Yes, like the other zombies | Only standing players | It wants the kills around you, not you | One condition |
+| 12 | 15.3 | A Spitter keeps its distance from you; does a Looter near you change that? | No | It counts as cover | Simpler, hard to notice | One condition |
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
