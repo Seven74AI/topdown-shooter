@@ -2,14 +2,16 @@
  * Story 9.22 (T3): the `status` FX atlas page — the picked ST-A status icons (designer "Reco" 2026-11-28), baked by
  * their own `stBake()` (`../telegraphs-r2-status.ts`): one dark badge and the glyph pictures of light the game's
  * `StatusIconView` composes (stars + swirl, three flame frames, drop + splash, chevron, two jaws, heart, cross, shield +
- * six sheen frames). Rendered by `npm run art:fx` into `apps/client/src/render/fx/atlas/status.{webp,json}`.
+ * six sheen frames); and "no power" (`../status-off.ts`), badge and sign in one picture, for `MachineOffIcons`. Rendered by `npm run art:fx` into `apps/client/src/render/fx/atlas/status.{webp,json}`.
  */
+import { bakeNoPower } from "../status-off";
 import { stBake } from "../telegraphs-r2-status";
 
 const a = await stBake();
 
 export const frames: Record<string, HTMLCanvasElement> = {
   fx_status_badge_a: a.badge,
+  fx_status_nopower_a: bakeNoPower(),
   fx_status_star_a: a.star,
   fx_status_swirl_a: a.swirl,
   fx_status_flame_0: a.flame[0] as HTMLCanvasElement,
