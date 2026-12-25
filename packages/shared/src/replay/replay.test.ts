@@ -29,8 +29,9 @@ const balance = loadBalance();
  * Story 15.1: 49 → 68 (waves 4 to 10 changed with the cast: seed 49's bots no longer reroll; 68 has all of the above).
  * Story 15.2: 68 → 84 (the Sleeper joined the cast: seed 68's bots no longer reroll with the 5.13 list; with the old cast they
  * still do, 3 times. 84 has all of the above).
+ * Story 15.7: 84 → 97 (the Grabber joined the cast; without it in the pool seed 84 ends on the old tick with the old cast. 97 has all of the above).
  */
-const SEED = 84;
+const SEED = 97;
 const PLAYERS = 2;
 
 function record(): { log: InputLog; run: HeadlessRunLog; digest: number; kills: number } {

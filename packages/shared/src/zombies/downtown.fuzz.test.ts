@@ -250,7 +250,13 @@ function layout(seed: number) {
     addBuildingAt(world, { id: nextId++, type, ownerId: "p0", gx: c.gx, gy: c.gy, rot, hp: stats.hp });
   }
   const spawned: number[] = [];
-  const zombieType = (): ZombieTypeId => ZOMBIE_TYPES[rng.int(0, ZOMBIE_TYPES.length - 1)] as ZombieTypeId;
+  // Story 15.7: never more of a type than may be alive in a run, where that is one (a Looter): two Looters share the run's one way out
+  // (`pathing.wayOut`), and with one of them shut in the other waits for ever (seed 4105, also with every Grabber a Walker).
+  let looters = 0;
+  const zombieType = (): ZombieTypeId => {
+    const t = ZOMBIE_TYPES[rng.int(0, ZOMBIE_TYPES.length - 1)] as ZombieTypeId;
+    return t === "looter" && ++looters > (balance.zombies.types.looter?.maxAlive ?? 1) ? "walker" : t;
+  };
   const jitter = balance.waves.spawnJitterM;
   const at2 = { x: 0, y: 0 };
   const spawnAt = (sp: { x: number; y: number }, k: number): void => {
