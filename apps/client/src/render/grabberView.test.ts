@@ -249,4 +249,26 @@ describe("Story 15.7: the Grabber as it is seen", () => {
     s.v.tick(s.w, 1, s.w.tick, 0.05);
     expect(s.v.loopOf(s.id)).toBe(-1);
   });
+
+  it("sets the rings' depths when a blackout comes and goes, not every frame (each time sorts the whole display list)", () => {
+    const s = stage();
+    const rings = [(s.v as unknown as { ground: Img }).ground, (s.v as unknown as { clocks: Img }).clocks];
+    let set = 0;
+    for (const r of rings) {
+      const was = (r as unknown as { setDepth: (d: number) => unknown }).setDepth.bind(r);
+      Object.assign(r, { setDepth: (d: number) => (set++, was(d)) });
+    }
+    const draw = (dark: boolean): number[] => {
+      s.v.tick(s.w, 1, s.w.tick, 0.05);
+      s.v.draw(s.w, s.zv, () => 1, true, dark);
+      return rings.map((r) => r.depth);
+    };
+    const light = draw(false);
+    draw(false);
+    expect(set).toBe(0);
+    expect(draw(true)).toEqual([ABOVE_DARK.hazard, ABOVE_DARK.telegraph]);
+    draw(true);
+    expect(set).toBe(2);
+    expect(draw(false)).toEqual(light);
+  });
 });

@@ -93,6 +93,7 @@ export class GrabberView implements GrabPlacer {
   private readonly clocks: Phaser.GameObjects.Graphics;
   private readonly s = newPoseSample();
   private live = false;
+  private dark = false;
   private overDepth = HOLD_OVER_DEPTH;
   private world: Readonly<World> | null = null;
   private alpha = 0;
@@ -189,8 +190,14 @@ export class GrabberView implements GrabPlacer {
     this.world = world;
     this.vis = visibility;
     this.overDepth = dark ? DARK_HOLD_OVER_DEPTH : HOLD_OVER_DEPTH;
-    this.ground.clear().setDepth(dark ? ABOVE_DARK.hazard : WARN_DEPTH);
-    this.clocks.clear().setDepth(dark ? ABOVE_DARK.telegraph : RING_DEPTH);
+    this.ground.clear();
+    this.clocks.clear();
+    // only on a change: every depth that is set sorts the whole display list again (0.4 ms a frame at 150 zombies)
+    if (dark !== this.dark) {
+      this.dark = dark;
+      this.ground.setDepth(dark ? ABOVE_DARK.hazard : WARN_DEPTH);
+      this.clocks.setDepth(dark ? ABOVE_DARK.telegraph : RING_DEPTH);
+    }
     this.drawWarnings(world, zv);
     for (const s of this.slots) {
       if (s.id < 0 || !s.held || s.loop < 0) continue;

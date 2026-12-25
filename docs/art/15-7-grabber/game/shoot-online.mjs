@@ -95,6 +95,8 @@ try {
   if (!(await look(A)).grabbers.length) await send();
   ok(await held(B, ben, true), "back, he can be held again");
   // Ana shoots it off him
+  // the late joiner's still: their pictures are there by now
+  await C.waitForFunction(`/^p1\\|hold\\|1/.test(window.__seen.acts.at(-1)?.[1]??"")`, null, { timeout: 60000, polling: 30 }).then(() => C.screenshot({ path: `${OUT}/409-online-late-844.png` }), () => ok(false, "the late joiner sees the hold's pictures"));
   const s1 = await shoot(A, 844, 390, async () => (await look(A)).grabbers.length === 0, 40);
   await s1.end();
   ok(s1.r, "Ana kills it");
