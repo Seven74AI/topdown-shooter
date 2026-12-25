@@ -80,3 +80,5 @@ officer (RZ-A) and the car door (RZ-B) are dropped. The Riot zombie turns **120Â
 **Built, 2026-12-24 (Story 15.3, not reviewed yet):** the Looter is in the game as the third Trick zombie, looks LO-A, LO-B and LO-C, sounds LO1-B, LO2-B and LO3-A and B in turn. A run now has three of the four built types. Stills: `docs/art/15-3-looter/`.
 
 **Built, 2026-12-25 (Story 15.5, not reviewed yet):** the Firefighter is in the game as the second Fort breaker, looks FF-A, FF-B and FF-C, sounds FF1-B and FF2-B. A run has him or the Riot zombie (or both, by the surprise). A flame jet really stops at his cold air, for the Behemoth and teammates too, and a player can hold only one flame weapon. Stills: `docs/art/15-5-firefighter/`.
+
+**Built, 2026-12-25 (Story 15.6, not reviewed yet):** the Lineman is in the game as the third Fort breaker, looks LM-D, LM-H and LM-I, sounds LM1-A, LM2-B and LM3-B. Auto-turrets, Smart turrets and floodlights within 4 m of him are off, and come back 2 s after he dies or leaves. Stills: `docs/art/15-6-lineman/`.

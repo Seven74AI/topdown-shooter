@@ -58,6 +58,19 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     expect(scene).toContain("this.flameView.cold = this.firefighterView.cold;");
     expect(scene).toContain("inp.carFires = this.cityView?.fireView ?? null;");
   });
+  it("Story 15.6: the Lineman's view: every event once; who feeds and how dark the machines are before anything is drawn; every view of a machine reads that one power; his hum ends with the scene", () => {
+    const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
+    expect(loop.split("this.linemanView?.handle(e, host.world)")).toHaveLength(2);
+    expect(loop).toContain("this.linemanView?.strike(zid, ");
+    const at = ["const events = host.drainEvents();", "this.linemanView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.linemanView?.draw("].map((k) => scene.indexOf(k));
+    expect(at[0]).toBeGreaterThan(0);
+    expect(at).toEqual([...at].sort((p, q) => p - q));
+    for (const view of ["this.buildingView?.update(", "this.turretView?.update(", "this.floodlightView?.update("]) expect(scene.indexOf(view), view).toBeGreaterThan(at[1] as number);
+    for (const view of ["buildingView", "turretView", "floodlightView"]) expect(scene).toContain(`this.${view}.power = linemanView.power;`);
+    expect(part(scene, "this.linemanView?.draw(", "\n")).toContain("this.objectiveHeard(host)");
+    expect(scene).toContain("this.zombieView.feeds = linemanView.feeds;");
+    expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.linemanView?.destroy()");
+  });
   it("the bell rings with the twist's banner", () => {
     const twist = part(scene, "const twist = this.twistCue.update(", "\n      }\n");
     expect(twist).toContain("this.showBanner(TWIST_TITLE[twist]");

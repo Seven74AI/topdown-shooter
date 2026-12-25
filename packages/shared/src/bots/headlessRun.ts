@@ -31,6 +31,7 @@ const SCREAMER_TYPE = zombieTypeIndex("screamer"); // Story 14.3
 const RIOT_TYPE = zombieTypeIndex("riot"); // Story 14.4
 const LOOTER_TYPE = zombieTypeIndex("looter");
 const FIREFIGHTER_TYPE = zombieTypeIndex("firefighter");
+const LINEMAN_TYPE = zombieTypeIndex("lineman");
 
 export interface HeadlessRunOptions {
   balance: Balance;
@@ -150,6 +151,8 @@ export interface HeadlessRunLog {
   looters: { escaped: number; killed: number; stolen: number; returned: number; lost: number };
   /** Story 15.5: Firefighters killed, and the car and molotov fires they put out. */
   firefighters: { killed: number; fires: number; molotovs: number };
+  /** Story 15.6: Linemen killed, and how often a machine went off and came back. */
+  linemen: { killed: number; off: number; on: number };
 }
 
 /** Story 7.12 (tests): the bot's move straight at the bag. */
@@ -228,6 +231,7 @@ export function* headlessRunSteps(opts: HeadlessRunOptions): Generator<number, H
     newTypes: { warningsInWave: [], screamsInWave: [], blocksInWave: [], screamersKilled: 0, riotsKilled: 0 },
     looters: { escaped: 0, killed: 0, stolen: 0, returned: 0, lost: 0 },
     firefighters: { killed: 0, fires: 0, molotovs: 0 },
+    linemen: { killed: 0, off: 0, on: 0 },
   };
   const perWave = (a: number[]): void => {
     const i = Math.max(0, world.waves.number - 1);
@@ -293,6 +297,12 @@ export function* headlessRunSteps(opts: HeadlessRunOptions): Generator<number, H
       case "zombie.shot_blocked":
         perWave(log.newTypes.blocksInWave);
         break;
+      case "machine.off":
+        log.linemen.off++;
+        break;
+      case "machine.on":
+        log.linemen.on++;
+        break;
       case "fire.doused":
         log.firefighters.fires++;
         break;
@@ -312,6 +322,7 @@ export function* headlessRunSteps(opts: HeadlessRunOptions): Generator<number, H
       case "zombie.killed": {
         if (world.zombies.type[e.zombieId] === LOOTER_TYPE) log.looters.killed++;
         if (world.zombies.type[e.zombieId] === FIREFIGHTER_TYPE) log.firefighters.killed++;
+        if (world.zombies.type[e.zombieId] === LINEMAN_TYPE) log.linemen.killed++;
         if (world.zombies.type[e.zombieId] === SCREAMER_TYPE) log.newTypes.screamersKilled++;
         else if (world.zombies.type[e.zombieId] === RIOT_TYPE) log.newTypes.riotsKilled++;
         if (e.buildingId !== undefined) log.turretKills++;

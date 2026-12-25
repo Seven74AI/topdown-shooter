@@ -13,7 +13,7 @@ const PLANS: Record<string, Record<string, string>> = {
   PlayerState: Object.fromEntries(
     ["id", "x", "y", "prevX", "prevY", "facingX", "facingY", "hp", "maxHp", "radiusM", "status", "loadout", "shotAdvanceS", "rewindMaxTicks", "weaponsPaused", "downedTicksLeft", "reviveTicks", "reviverId", "reviveNeedTicks", "buildReady", "wallet", "earned", "vote", "earnedAtEvac", "slowTicksLeft", "fireTicks", "acidTicks", "slowPct", "knockTicks", "knockDx", "knockDy", "knockStepMm", "flameSlot", "flaming", "flameClock", "gear", "consumable", "consumableCount", "consumableCooldownTicks", "lastAimX", "lastAimY", "lastAimM", "lastAimTicks", "protectTicks", "protectedReturnWave", "wavesIn", "endlessWavesIn", "bossesIn", "endlessBossesIn", "unlocks", "lockedUsed", "trainHp", "trainDmg", "trainMoney", "trainReload", "waveMask", "kills", "revives", "downs10", "barricades", "barricadesPending", "downedBy", "weaponsBought"].map((k) => [k, S]),
   ),
-  Building: Object.fromEntries(["id", "type", "ownerId", "gx", "gy", "rot", "hp", "maxHp", "solid", "stopsBullets", "minX", "minY", "maxX", "maxY", "fireCooldownS", "fireTicks", "aimX", "aimY", "targetZombie", "targetGen", "targetTick", "trapState", "heldZombie", "heldGen", "rearmTicks", "rearmPlayer", "paid", "paidThisBuild", "usedThisBuild"].map((k) => [k, S])),
+  Building: Object.fromEntries(["id", "type", "ownerId", "gx", "gy", "rot", "hp", "maxHp", "solid", "stopsBullets", "minX", "minY", "maxX", "maxY", "fireCooldownS", "fireTicks", "aimX", "aimY", "targetZombie", "targetGen", "targetTick", "trapState", "heldZombie", "heldGen", "rearmTicks", "rearmPlayer", "paid", "paidThisBuild", "usedThisBuild", "off"].map((k) => [k, S])),
   RunState: Object.fromEntries(["phase", "difficulty", "buildTicksLeft", "voteTicksLeft", "ending", "endless", "endlessEvent", "lastEndlessEvent", "joinExtendedBuild", "joinPending"].map((k) => [k, S])),
   BossState: Object.fromEntries(["state", "x", "y", "facing", "hp", "maxHp", "number", "look", "wave", "stateTicks", "gapTicks", "cooldown", "targetId", "lastSwitchTick", "threat", "threatHead", "attack", "entry", "enraged", "crawlerTicks", "trampleId", "trampleGen", "pushing", "fieldChecked", "farX", "farY", "farSinceTick", "histX", "histY", "histTick", "hitAcc", "hitWeapon", "flameClock"].map((k) => [k, S])),
   SpecialEventState: Object.fromEntries(["scheduled", "schedule", "count", "done", "extra", "extraDone", "active", "carAlarm", "stampede", "gasLeak", "supplyDrop", "survivor", "log"].map((k) => [k, S])),
@@ -42,6 +42,7 @@ const PLANS: Record<string, Record<string, string>> = {
     list: "derived: updateLightState (buildings + fires)",
     pool: "excluded: entry objects reused by the list",
     buildingsVersion: "derived: the list's rebuild key",
+    powerVersion: "derived: the list's rebuild key", // Story 15.6
     firesKey: "derived: the list's rebuild key",
     firesCount: "derived: the list's rebuild key",
     rebuilds: "excluded: a test counter",

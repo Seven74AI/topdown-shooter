@@ -124,6 +124,8 @@ const buildingFields = {
   hp: t.uint16().default(0),
   /** Story 5.14: a bear trap's jaws (0 armed, 1 holding, 2 sprung), written on change only; 0 for other types. */
   trap: t.uint8().default(0),
+  /** Story 15.6: a Lineman switched this machine off, written on change only; false for every other type. */
+  off: t.boolean().default(false),
 };
 export const BuildingState = schema(buildingFields, "BuildingState");
 export type BuildingState = SchemaType<typeof BuildingState>;

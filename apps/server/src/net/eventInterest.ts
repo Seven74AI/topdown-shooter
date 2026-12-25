@@ -37,6 +37,7 @@ import {
  * are global (rare team cues: a Screamer off-screen must be heard); the blast damage, kills and the gas slow stay server truth for everyone.
  *
  * Story 15.5: `fire.doused` and `molotov.doused` are global (every phone holds every fire); `molotov.burning` goes to one phone (`RunRoom.sendMolotovs`).
+ * Story 15.6: `machine.off` and `machine.on` are local (the flash between the machine and the Lineman; that it is off is schema, for everyone).
  * Story 15.3: the three `looter.*` events are local (their place, and for a theft the thief's too).
  *
  * A client gets a local event only if one of its two points lies in that client's horde view rect
@@ -93,6 +94,9 @@ export class EventInterest {
         this.setLocal(k, e.x, e.y, world.zombies.x[e.zombieId] as number, world.zombies.y[e.zombieId] as number);
       } else if (e.type === "looter.escaped" || e.type === "looter.returned") {
         this.setLocal(k, e.x, e.y, e.x, e.y); // Story 15.3: the amount over the place
+      } else if (e.type === "machine.off" || e.type === "machine.on") {
+        const b = buildingById(world, e.buildingId);
+        this.setLocal(k, b ? buildingCentreX(b) : e.x, b ? buildingCentreY(b) : e.y, e.x, e.y); // Story 15.6
       } else if (e.type === "boss.hit") {
         this.setLocal(k, world.boss.x, world.boss.y, world.boss.x, world.boss.y); // Story 6.5: the hit flash (hp is schema); every other boss event is global
       } else if (e.type === "boss.crawler_dropped") {

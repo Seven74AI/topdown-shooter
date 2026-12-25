@@ -308,5 +308,8 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 15.5: re-pinned (was 582302106) only because the Firefighter's numbers and `bots.json` (`coldM`, `coldBackM`) change
  * `balance.version` and the four per-type wave counts have 12 places instead of 11 (checked on the merge with 15.4: with master's
  * version string and 11 places 582302106 comes back).
+ * Story 15.6: re-pinned (was 1179533882) only because the Lineman's numbers and `bots.json › linemanM` change `balance.version` and the
+ * four per-type wave counts have 13 places instead of 12 (checked on the merge with 15.4 and 15.5: with master's version string and
+ * 12 places 1179533882 comes back).
  */
-const GOLDEN_DIGEST = 1179533882;
+const GOLDEN_DIGEST = 1396523729;

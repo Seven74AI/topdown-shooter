@@ -178,7 +178,7 @@ function nearSolid(world: World, rng: Rng, w: number, h: number): { gx: number; 
   }
 }
 
-function layout(seed: number) {
+function layout(seed: number, types: number) {
   const rng = createRng(seed);
   const world = createWorld({ balance, seed, map, systems: { waves: () => {} } });
   world.debug.godMode = true;
@@ -250,11 +250,13 @@ function layout(seed: number) {
     addBuildingAt(world, { id: nextId++, type, ownerId: "p0", gx: c.gx, gy: c.gy, rot, hp: stats.hp });
   }
   const spawned: number[] = [];
-  const zombieType = (): ZombieTypeId => ZOMBIE_TYPES[rng.int(0, ZOMBIE_TYPES.length - 1)] as ZombieTypeId;
+  const zombieType = (): ZombieTypeId => ZOMBIE_TYPES[rng.int(0, types - 1)] as ZombieTypeId;
   const jitter = balance.waves.spawnJitterM;
   const at2 = { x: 0, y: 0 };
   const spawnAt = (sp: { x: number; y: number }, k: number): void => {
-    const type = zombieType();
+    const drawn = zombieType();
+    // Story 15.6: one Looter at most, as in a wave: they share one way round walls (`wayOut.ts`), so beside one that is shut in another would wait for ever.
+    const type = drawn === "looter" && spawned.some((id) => world.zombies.type[id] === LOOTER) ? "walker" : drawn;
     const jt = spawnJitterFor(balance, balance.zombies.types[type]?.radiusM ?? 0); // Story 5.7: a Brute jitters less
     const j = k % 3 === 0 ? -jt : k % 3 === 1 ? jt : rng.range(-jt, jt); // the extremes too
     jitteredSpawn(world, sp, j, balance.zombies.types[type]?.radiusM ?? 0, at2);
@@ -366,8 +368,9 @@ function canWalkToAPlayer(world: World, x: number, y: number): boolean {
   return false;
 }
 
-function run(seed: number) {
-  const l = layout(seed);
+/** `types`: the zombies are drawn from the first so many types. */
+function run(seed: number, types: number = ZOMBIE_TYPES.length) {
+  const l = layout(seed, types);
   const { world, spawned, rng } = l;
   const strayRng: Rng | null = createRng(seed * 7 + 5); // Story 5.6: stray globs only
   const walks: Walk[] = [];
@@ -387,7 +390,7 @@ function run(seed: number) {
   const fire = { lit: 0, zombieHits: 0, buildingHits: 0, kills: 0, zombieTicksInFire: 0, wentOut: false, doused: false, ignitionDestroyed: 0, returned: 0, returnedByFire: 0 };
   const firefighters = spawned.some((id) => id >= 0 && world.zombies.type[id] === FIREFIGHTER);
   // Story 5.10: heals seen (exactly 0.25 HP on a tick in reach), light-list checks, stations placed at the change.
-  const med = { heals: 0, lightChecks: 0, stationsAtChange: 0 };
+  const med = { heals: 0, lightChecks: 0, darkTicks: 0, stationsAtChange: 0 };
   const hpBefore = new Map<string, number>();
   const outTick = changeTick + ticksFor(FIRE_OUT_S);
   const pulse0 = { ...firePulse };
@@ -530,10 +533,12 @@ function run(seed: number) {
       if (Math.abs(p.hp - (h0 + 5 * TICK_DT_S)) > 1e-9) violation = `seed ${seed} tick ${ticks}: ${p.id} healed ${p.hp - h0}, not 0.25`;
       else med.heals++;
     }
-    // Story 5.10 (AC 2): the derived light list = the standing floodlights (id order) after the burning fires.
+    // Story 5.10 (AC 2): the derived light list = the standing floodlights (id order; Story 15.6: that no Lineman holds off) after the burning fires.
     {
       const lights = lightsOf(world);
-      const floods = world.buildings.list.filter((b) => b.type === "floodlight");
+      const standing = world.buildings.list.filter((b) => b.type === "floodlight");
+      const floods = standing.filter((b) => b.off === null);
+      med.darkTicks += standing.length - floods.length;
       const fires = world.decay.fires;
       const ok =
         lights.length === fires.length + floods.length &&
@@ -636,7 +641,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
     const stages = new Set<number>();
     const failures: string[] = [];
     const spits = { spits: 0, puddles: 0, hits: 0, layouts: 0 };
-    const med = { heals: 0, healLayouts: 0, lightChecks: 0, floodlights: 0, stations: 0 };
+    const med = { heals: 0, healLayouts: 0, lightChecks: 0, darkTicks: 0, floodlights: 0, stations: 0 };
     let coverStops0 = 0;
     beforeAll(() => void (coverStops0 = spitStats.coverStops));
     let casesRun = 0;
@@ -646,6 +651,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       med.heals += r.med.heals;
       if (r.med.heals > 0) med.healLayouts++;
       med.lightChecks += r.med.lightChecks;
+      med.darkTicks += r.med.darkTicks;
       med.floodlights += r.floodlights;
       med.stations += r.world.buildings.list.filter((b) => b.type === "med_station").length;
       reached += r.reached;
@@ -694,11 +700,18 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       casesRun++;
     }, 120_000);
 
+    it("seed 4134 with the first eleven types (up to the Stalker, Story 15.4): one Looter really shut in, and it is told from one that is stuck", () => {
+      const r = run(4134, 11);
+      expect([r.closedIn, r.missing, r.violation]).toEqual([1, [], null]);
+    }, 120_000);
+
     it(`the ${LAYOUTS} layouts together: liveness (stages, cover, stage changes, variant masks, fires, spits, heals)`, () => {
       expect(casesRun, "every case above ran and passed").toBe(LAYOUTS);
       // Which layouts have one depends on the draw: one more type to draw from gives every layout other zombies. Drawn from the first ten it was seed 4122,
-      // from the first eleven (Story 15.4) 4134 (the alley by the corner shop, two barricades across its mouth), from all twelve (Story 15.5) none.
-      expect(closedIn, "Looters shut in by barricades").toEqual([]);
+      // from the first eleven (Story 15.4) 4134 (the alley by the corner shop, two barricades across its mouth: the test before this one), from twelve
+      // (Story 15.5) none, from all thirteen (Story 15.6) 4105: the alley at x 7.3 to 9.7, a barricade across its mouth at y 27.5. Checked with a second
+      // search, a body of 0.35 m on a 0.1 m grid against the boxes themselves: from the Looter it reaches 866 spots, all in the alley.
+      expect(closedIn, "Looters shut in by barricades (look at each: is it really shut in?)").toEqual(["4105: 1"]);
       (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[fuzz] downtown: ${LAYOUTS} layouts, ${buildings} buildings, ${reached} zombies reached a player, ${breaking} layouts broke a building, ${bare} layouts without buildings, ${pressed} player-ticks pressed on a box, ${coverStops} shots ended on cover, stages ${[...stages].sort().join("/")}, ${spawnedTotal} zombies spawned, ${blocked} spawns closed by a building; Story 4.5: ${onFuture} barricades on coming mutation boxes (Story 4.7: ${movedOnto} on moved cars / police lines), ${decayDestroyed} destroyed + ${decayRefunded} refunds by the stage change, ${pushedOut} layouts with bodies pushed out, variant masks: ${variantsSeen.size}; Story 4.8: ${fires.layouts} layouts with 2 fires, ${fires.zombieHits} zombie pulses (${fires.kills} fire kills), ${fires.buildingHits} building pulses, ${fires.ignitionDestroyed} buildings destroyed + refunded at ignition, ${fires.zombieTicksInFire} zombie-ticks in fire, ${fires.wentOut} expiries, re-review H1: ${fires.returned} returns at the stage-3 build start (${fires.returnedByFire} to a teammate in a new fire)`);
       const spitCoverStops = spitStats.coverStops - coverStops0;
       (globalThis as unknown as { console: { info(msg: string): void } }).console.info(`[fuzz] Story 5.6: ${spitCoverStops} spits stopped on cover, ${spits.layouts} layouts with spits, ${spits.spits} spits, ${spits.puddles} puddles, ${spits.hits} spit hits; none crossed a car, the bus or a map box`);
@@ -710,6 +723,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       expect(med.heals).toBeGreaterThan(LAYOUTS);
       expect(med.healLayouts).toBeGreaterThan(LAYOUTS / 8);
       expect(med.lightChecks).toBeGreaterThan(LAYOUTS * 100);
+      expect(med.darkTicks).toBeGreaterThan(LAYOUTS); // Story 15.6: Linemen really held floodlights off
       expect(spits.hits).toBeGreaterThan(LAYOUTS); // Story 5.6: Spitters really hit the god-mode players
       expect(spits.layouts).toBeGreaterThan(LAYOUTS * 0.9);
       expect(spitCoverStops).toBeGreaterThan(LAYOUTS); // the stray globs really met cars, the bus and map boxes

@@ -8,7 +8,6 @@ import { NEW_ZOMBIE_LOOKS, isNewZombie } from "./city/newZombieFrames";
 import { emptyBag } from "./newZombiePlan";
 import {
   BRUTE_DUST_S,
-  DEATH_S,
   SKIN_AT_S,
   SKIN_FRAME,
   SKIN_IN_S,
@@ -24,6 +23,7 @@ import {
   newFlight,
   newSample,
   pieceIndex,
+  settledS,
   type GoreBody,
   type KillKind,
   type PieceFlight,
@@ -272,7 +272,7 @@ export class ZombieDeathView {
       let far = -1;
       let farD = (d.x - cx) * (d.x - cx) + (d.y - cy) * (d.y - cy);
       for (let k = 0; k < this.n; k++) {
-        if ((nowMs - (this.since[k] as number)) / 1000 < (DEATH_S[ZOMBIE_TYPES[this.typeIx[k] as number] as ZombieTypeId] as number)) continue;
+        if ((nowMs - (this.since[k] as number)) / 1000 < settledS(ZOMBIE_TYPES[this.typeIx[k] as number] as ZombieTypeId)) continue;
         if (ZOMBIE_TYPES[this.typeIx[k] as number] === "bloater" && this.skin[k] === 0) continue; // re-review RR1-L1: down once its skin lies
         const dd = ((this.x[k] as number) - cx) ** 2 + ((this.y[k] as number) - cy) ** 2;
         if (dd > farD) {

@@ -130,6 +130,8 @@ const EVENTS: SimEvent[] = [
   { type: "molotov.burning", zones: [] },
   { type: "molotov.burning", zones: [{ zoneId: 7, item: 2, x: 18.5, y: 3.25, dirX: coneDirX(37), dirY: coneDirY(37), clipM: 2.97, ageTicks: 41, leftTicks: 10 }, { zoneId: 65535, item: 2, x: 0, y: 31.99, dirX: coneDirX(0), dirY: coneDirY(0), clipM: 4, ageTicks: 0, leftTicks: 80 }] },
   { type: "looter.stole", zombieId: 17, x: 12.34, y: 5.6, amount: 60 }, // Story 15.3
+  { type: "machine.off", buildingId: 9, zombieId: 17, x: 12.34, y: 5.6 }, // Story 15.6
+  { type: "machine.on", buildingId: 9, x: 12.34, y: 5.6 },
   { type: "looter.escaped", zombieId: 17, x: 12.34, y: 5.6, amount: 0 },
   { type: "looter.returned", zombieId: 17, x: 12.34, y: 5.6, amount: 60 },
   { type: "bloater.swell_started", zombieId: 17, x: 12.34, y: 5.6 },

@@ -108,6 +108,17 @@ export class FakeObject {
     this.arcs++;
     return this;
   }
+  /** Story 15.6: the last line drawn, point by point. */
+  readonly line: [number, number][] = [];
+  moveTo(x: number, y: number): this {
+    this.line.length = 0;
+    this.line.push([x, y]);
+    return this;
+  }
+  lineTo(x: number, y: number): this {
+    this.line.push([x, y]);
+    return this;
+  }
   strokePath(): this {
     this.strokes++;
     return this;

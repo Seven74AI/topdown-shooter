@@ -269,6 +269,9 @@ E15 = {
     "z_stalker_stands": ("ST3_A", (368615,)),
     "z_firefighter_breath": ("FF1_B", (571004, 178566)),  # Story 15.5
     "z_fire_doused": ("FF2_B", (155660, 676003)),
+    "z_lineman_hum": ("LM1_A", (677736, 449013)),  # Story 15.6
+    "z_machine_off": ("LM2_B", (512471, 853286, 443465)),
+    "z_lineman_strike": ("LM3_B", (136542, 399183)),
 }
 
 # Story 15.2 review: a clip whose short peaks are held down (dB), so that it can play as loud as the scream without distorting.

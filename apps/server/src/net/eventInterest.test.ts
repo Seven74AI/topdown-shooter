@@ -65,6 +65,26 @@ describe("EventInterest (Story 3.6 review M2)", () => {
     expect(interest.all).toEqual([[NET_EVENT_KIND.FIRE_DOUSED, 2], [NET_EVENT_KIND.MOLOTOV_DOUSED, 7]]);
   });
 
+  it("Story 15.6: a machine going off or on goes to who sees it or the Lineman", () => {
+    const { world, interest } = setup();
+    addBuildingAt(world, { id: 2, type: "auto_turret", ownerId: "p0", gx: 8, gy: 8, rot: 0, hp: 300 }); // centre (4.5, 4.5)
+    for (const type of ["machine.off", "machine.on"] as const) {
+      const e = (x: number, y: number): SimEvent => (type === "machine.off" ? { type, buildingId: 2, zombieId: 3, x, y } : { type, buildingId: 2, x, y });
+      interest.prepare(world, [e(36, 24)], ctx); // (farther than in play: the machine here, the Lineman there)
+      expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length], type).toEqual([1, 1]);
+      interest.prepare(world, [e(5, 5)], ctx);
+      expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length], type).toEqual([1, 0]);
+      // the machine at the edge of a view that doesn't reach the Lineman, and the other way round
+      addBuildingAt(world, { id: 7, type: "auto_turret", ownerId: "p0", gx: 64, gy: 46, rot: 0, hp: 300 }); // centre (32.5, 23.5)
+      const at = (id: number): SimEvent => (type === "machine.off" ? { type, buildingId: id, zombieId: 3, x: 5, y: 5 } : { type, buildingId: id, x: 5, y: 5 });
+      interest.prepare(world, [at(7)], ctx);
+      expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length], type).toEqual([1, 1]);
+      interest.prepare(world, [at(99)], ctx); // sold in the same tick: only the Lineman's place is left
+      expect([interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length], type).toEqual([1, 0]);
+      world.buildings.list.pop();
+    }
+  });
+
   it("a shot whose flight ends inside the view is sent even if the turret is outside it", () => {
     const { world, interest } = setup();
     // The far view (36, 24) covers x ≥ 20 (view clamped to the map, + 4 m margin). A turret centred at

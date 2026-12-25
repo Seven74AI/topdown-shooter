@@ -122,6 +122,8 @@ export interface BuildingStateView {
    * Optional in the view (the server always sends it): fixtures and older copies without it read as armed.
    */
   readonly trap?: number;
+  /** Story 15.6: a Lineman switched this machine off (turrets and floodlights only). Optional like `trap`. */
+  readonly off?: boolean;
 }
 
 export interface RunStateView {
@@ -390,6 +392,7 @@ export const BUILDING_STATE_FIELDS = {
   rot: true,
   hp: true,
   trap: true, // Story 5.14
+  off: true, // Story 15.6
 } as const satisfies Record<keyof BuildingStateView, true>;
 
 /** `RunStateView`'s fields except the maps `players` and `buildings` (copied per entry). */

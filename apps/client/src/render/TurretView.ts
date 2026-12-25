@@ -21,6 +21,7 @@ import {
 import type { DropSource } from "./BuildingView";
 import { barFraction } from "./buildingLook";
 import { cityBakesBusy } from "./city/bakesBusy";
+import { POWER, type PowerLook } from "./powerLook";
 import { TURRET_PX_PER_M } from "./city/turretBoxes";
 import { ensureTurretArt, pumpTurretArt, requestTurretSheet, turretSheetReady } from "./city/turretBake";
 import { MOUNT, STACK } from "./city/turretDraw";
@@ -72,6 +73,8 @@ const TRUST_SHOT_RAD = 0.2;
 /** `Building.aim` before the first shot points right: a turret starts there. */
 const NEVER = -1e9;
 const MAX_WRECKS = 12;
+/** Story 15.6: how bright a turret without power is (main session's choice 23: the page's sketch has a lamp, a plain turret has none). */
+const OFF_SHADE = 0.55;
 /** Online: older than this (s), it happened while the tab slept: its result is shown, not the moment. */
 const FRESH_S = 0.5;
 /** Every so many frames the city's own bakes are looked at; quiet twice in a row: time for the basic looks. */
@@ -118,6 +121,8 @@ interface Slot {
   light: number;
   frac: number;
   hurt: Hurt;
+  /** Story 15.6: how bright it is drawn (0 to 255). */
+  shade: number;
   hp: number;
   stepAt: number;
   joltAt: number;
@@ -174,6 +179,9 @@ export class TurretView {
   private readonly brassCap: number;
   private readonly chipCount: number;
   private readonly specs = turretSheetSpec;
+
+  /** Story 15.6: which turrets a Lineman switched off, and how dark they are (`LinemanView`). */
+  power: PowerLook | null = null;
 
   constructor(private readonly scene: Phaser.Scene, low = fxLow()) {
     ensureTurretArt(scene);
@@ -304,10 +312,12 @@ export class TurretView {
         this.toShot(s, Math.atan2(ay, ax));
       }
       if (s.smart) {
-        if (world.run.phase !== "wave") this.watch(s, NO_TARGET, false);
+        const off = b.off !== null; // Story 15.6: it watches nobody, and its camera or dish stands still
+        if (world.run.phase !== "wave" || off) this.watch(s, NO_TARGET, false);
         else if (think && seen) this.choose(world, b, t, s);
         this.follow(world, s);
-        this.turnPart(s, dt);
+        if (off) this.turnAnew(s, TURRET.part.calmS);
+        else this.turnPart(s, dt);
       }
       s.brass?.update(this.clock, s.x, s.y, seen);
       if (seen) this.draw(s, n - 1, dt, ctx?.drops?.dropOf(b.id, ctx.nowMs) ?? 0);
@@ -507,7 +517,11 @@ export class TurretView {
     const x = s.x + s.joltX * j;
     const y = s.y + s.joltY * j - liftM;
     const down = now - s.placedAt - TURRET.place.dropS;
-    const gun = down < 1 ? s.gun + tryTurn(down) : s.gun;
+    const level = this.power?.level(s.id) ?? 1;
+    const p = this.power;
+    const risen = now - s.shotAt < POWER.riseS && p?.isOff(s.id) === false; // Story 15.6 (review F3): it has fired since it came back
+    const gun = (down < 1 ? s.gun + tryTurn(down) : s.gun) + (p && !risen ? POWER.sinkRad * p.sunk(s.id) : 0);
+    this.dim(s, level);
     const kick = kickAt(now - s.shotAt);
     const kx = x - Math.cos(gun) * kick;
     const ky = y - Math.sin(gun) * kick;
@@ -556,7 +570,7 @@ export class TurretView {
       this.off(s, I_CABLE);
     }
     const lift = fresh ? upgradeLift(up) : 0;
-    const light = this.lightOf(s, dt);
+    const light = this.lightOf(s, dt) * level;
     if (lift < 0) {
       this.off(s, I_PART);
       this.off(s, I_GLOW);
@@ -577,6 +591,19 @@ export class TurretView {
       (s.imgs[I_GLOW] as Phaser.GameObjects.Image).setRotation(s.brain).setAlpha(light * (0.5 + 0.5 * glowK()));
     }
   }
+  /** Story 15.6: a turret without power is dull, all of it (a plain one has no lamp to go out). */
+  private dim(s: Slot, level: number): void {
+    const c = Math.round(255 * (OFF_SHADE + (1 - OFF_SHADE) * level));
+    if (c === s.shade) return;
+    s.shade = c;
+    for (let i = 0; i < IMAGES; i++) this.tint(s, i);
+  }
+  private tint(s: Slot, i: number): void {
+    const img = s.imgs[i];
+    if (!img || i === I_GLOW) return;
+    if (s.shade >= 255) img.clearTint();
+    else img.setTint(s.shade * 0x10101).setTintMode(Phaser.TintModes.MULTIPLY);
+  }
   /** What lies on what, per look (`STACK`). */
   private over(look: LookId, layer: "gun" | "mount" | "arm" | "cable"): number {
     return STACK[look].indexOf(layer) * 0.001;
@@ -588,6 +615,7 @@ export class TurretView {
       if (i === I_GLOW) img.setBlendMode(Phaser.BlendModes.ADD);
       s.imgs[i] = img;
       s.shown[i] = null;
+      if (s.shade < 255) this.tint(s, i);
     }
     if (img.depth !== depth) img.setDepth(depth);
     if (!img.visible) img.setVisible(true);
@@ -730,7 +758,7 @@ function showPic(img: Phaser.GameObjects.Image, key: string, pic: TurretPic): Ph
 function newSlot(): Slot {
   return {
     id: 0, smart: false, look: 0, part: 0, x: 0, y: 0, gun: 0, brain: 0, aimX: 1, aimY: 0, shotAt: NEVER, trustUntil: NEVER, trusting: false, turnFrom: 0, turnAt: NEVER, turnS: 1,
-    target: NO_TARGET, gen: 0, inRange: false, tx: 0, ty: 0, lead: 0, light: 0, frac: -1, hurt: 0, hp: 0, stepAt: NEVER, joltAt: NEVER, joltX: 0, joltY: 0, placedAt: NEVER, upgradedAt: NEVER,
+    target: NO_TARGET, gen: 0, inRange: false, tx: 0, ty: 0, lead: 0, light: 0, frac: -1, hurt: 0, shade: 255, hp: 0, stepAt: NEVER, joltAt: NEVER, joltX: 0, joltY: 0, placedAt: NEVER, upgradedAt: NEVER,
     imgs: Array.from({ length: IMAGES }, () => null), shown: Array.from({ length: IMAGES }, () => null), brass: null,
   };
 }

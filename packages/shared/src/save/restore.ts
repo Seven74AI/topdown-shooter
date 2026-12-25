@@ -235,6 +235,8 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
     b.targetZombie ??= NO_TARGET;
     b.targetGen ??= 0;
     b.targetTick ??= -1;
+    b.off ??= null; // Story 15.6: in a save only of a machine that is off (`plainBuilding`)
+    if (b.off) bs.someOff = true; // its clock runs on
   }
   return { world, present, away, digestChecked: checked };
 }

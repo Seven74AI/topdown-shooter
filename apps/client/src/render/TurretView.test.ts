@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("phaser", () => ({ default: {}, BlendModes: { NORMAL: 0, ADD: 1 } }));
+vi.mock("phaser", () => ({ default: {}, BlendModes: { NORMAL: 0, ADD: 1 }, TintModes: { MULTIPLY: 0 } }));
 const city = vi.hoisted(() => ({ busy: false }));
 vi.mock("./city/bakesBusy", () => ({ cityBakesBusy: () => city.busy }));
-import { BUILD_GRID_M, ZOMBIE_STATE, TICK_DT_S, addBuildingAt, addPlayer, buildingCentreX, buildingCentreY, createWorld, damageBuilding, loadBalance, removeBuilding, setBuildingType, spawnZombie, startBuild, startWave, step, type Building, type SimEvent, type World } from "@topdown/shared";
+import { killZombie, BUILD_GRID_M, ZOMBIE_STATE, TICK_DT_S, addBuildingAt, addPlayer, buildingCentreX, buildingCentreY, createWorld, damageBuilding, loadBalance, removeBuilding, setBuildingType, spawnZombie, startBuild, startWave, step, type Building, type SimEvent, type World } from "@topdown/shared";
 import type * as PhaserNs from "phaser";
 import { FX_BAND_REPAIR, FX_BAND_UPGRADE, FX_BRASS, FX_STEEL, FX_WOOD, TURRET_FX_KEY, setTurretBakeForTests, type TurretBake } from "./city/turretBake";
 import { PLAIN_KEY, TURRET_SHEETS, plainFrames, turretSheetSpec, type TurretSheetCode } from "./city/turretFrames";
@@ -10,6 +10,7 @@ import { DOTS_DEPTH } from "./PlaceFxView";
 import { TurretView, type TurretContext } from "./TurretView";
 import { StubScene, nodeCanvas, type StubImage } from "./objectiveView.testkit";
 import { TURRET, lookOf, partOf } from "./turretPlan";
+import { POWER, PowerLook } from "./powerLook";
 
 /** Story 14.6: what `TurretView` shows, with the real rules under it and stand-in sheets (the drawings: `turretArt.raster.test.ts`). */
 const balance = loadBalance();
@@ -332,5 +333,154 @@ describe("Story 14.6: TurretView", () => {
     };
     expect(shaken(true)).toBeGreaterThan(0.9); // the Walker stands to its left
     expect(shaken(false)).toBe(0);
+  });
+});
+
+describe("Story 15.6: a turret a Lineman switched off", () => {
+  /** A Lineman (or a Walker in his place) `d` m from a Smart turret that has a Walker to shoot at. */
+  const beside = (type: "lineman" | "walker", smart = "smart_turret") => {
+    const t = setup();
+    const b = t.put(smart);
+    const power = new PowerLook();
+    t.view.power = power;
+    // as the scene does: the events, the power, then the turrets
+    const draw = t.view.update.bind(t.view);
+    t.view.update = (w, dt, ctx) => { power.update(w, dt); draw(w, dt, ctx); };
+    const go = t.go;
+    go(0.2);
+    t.foe(b, 6, 120);
+    go(1);
+    const id = spawnZombie(t.world, type, buildingCentreX(b) + 3, buildingCentreY(b));
+    t.world.zombies.hp[id] = 1e6;
+    return { ...t, b, go, id, power };
+  };
+  it("stutters 0.35 s, then its light is out, its barrel has sunk and it is dull and still; a Walker there changes nothing", () => {
+    const seen = (type: "lineman" | "walker") => {
+      const s = beside(type);
+      const gun0 = angleOf(layer(/^turret_a0$/, "gun"));
+      const glows: number[] = [];
+      s.go(0.35, () => void glows.push(seenIn(/^turret_/).filter((i) => i.frame.includes("glow")).reduce((n, i) => n + i.alpha, 0)));
+      s.go(0.65);
+      const part = angleOf(layer(/^turret_[cd]0$/, "part"));
+      const gun = angleOf(layer(/^turret_a0$/, "gun"));
+      s.go(1);
+      return { s, glows, glow: seenIn(/^turret_/).filter((i) => i.frame.includes("glow")).length, sank: wrap(gun - gun0), moved: Math.abs(wrap(angleOf(layer(/^turret_[cd]0$/, "part")) - part)) + Math.abs(wrap(angleOf(layer(/^turret_a0$/, "gun")) - gun)), tint: layer(/^turret_a0$/, "gun").tint };
+    };
+    const off = seen("lineman");
+    expect(off.s.b.off).not.toBeNull();
+    expect(new Set(off.glows.map((g) => Math.round(g * 20))).size).toBeGreaterThan(3); // on, off, on: a stutter
+    expect(off.glow).toBe(0);
+    expect(off.sank).toBeCloseTo(POWER.sinkRad, 2);
+    expect(off.moved).toBeLessThan(1e-6);
+    expect(off.tint & 255).toBeLessThan(150);
+    const slot = (s: typeof off.s): { id: number; target: number } => (s.view as unknown as { slots: { id: number; target: number }[] }).slots.find((o) => o.id === s.b.id)!;
+    expect(slot(off.s).target).toBe(-1);
+    // its own pictures land while it is off: dull at once
+    off.s.b.hp -= 1;
+    ready.delete("a0" as TurretSheetCode);
+    off.s.go(0.1);
+    ready.add("a0" as TurretSheetCode);
+    off.s.go(0.1);
+    for (const i of seenIn(/^turret_[a-d]/)) if (!i.frame.includes("glow")) expect(i.tint & 255, i.frame).toBeLessThan(150);
+    scene.top.clear();
+    const on = seen("walker");
+    expect(on.s.b.off).toBeNull();
+    expect(on.glow).toBe(1);
+    expect((on.s.view as unknown as { slots: { id: number; target: number }[] }).slots.find((o) => o.id === on.s.b.id)!.target).toBeGreaterThanOrEqual(0);
+    expect(on.tint & 255).toBe(255);
+  });
+  it("comes back 2 s after he dies: bright, its barrel up, its light on, and it shoots", () => {
+    const s = beside("lineman");
+    s.go(1);
+    let shots = 0;
+    s.world.events.subscribe((e) => { if (e.type === "turret.fired") shots++; });
+    killZombie(s.world, s.id, "p0", "pistol");
+    s.go(1.9);
+    expect([shots, s.power.isOff(s.b.id)]).toEqual([0, true]);
+    s.go(0.8);
+    expect(shots).toBeGreaterThan(0);
+    expect(layer(/^turret_a0$/, "gun").tint & 255).toBe(255);
+    expect(seenIn(/^turret_/).some((i) => i.frame.includes("glow"))).toBe(true);
+    expect(s.power.sunk(s.b.id)).toBe(0);
+  });
+  it("review F3: the first shot after the power is back is drawn along its own line", () => {
+    for (const type of ["auto_turret", "smart_turret"]) {
+      const s = beside("lineman", type);
+      s.go(1);
+      killZombie(s.world, s.id, "p0", "pistol");
+      let shot: number | null = null;
+      s.world.events.subscribe((e) => { if (e.type === "turret.fired") shot = Math.atan2(e.dirY, e.dirX); });
+      let seen = 0;
+      let rising = 0;
+      s.go(3, () => {
+        if (s.power.sunk(s.b.id) > 0 && !s.power.isOff(s.b.id)) rising++;
+        if (shot === null || seen >= 12) return;
+        seen++;
+        expect(Math.abs(wrap(angleOf(layer(/^turret_a0$/, "gun")) - shot)), `${type}, frame ${seen}`).toBeLessThan(0.02);
+      });
+      expect([seen, rising > 0], type).toEqual([12, true]);
+      s.view.destroy();
+    }
+  });
+  it("with nobody to shoot at its barrel comes up slowly, not at once", () => {
+    const t = setup();
+    const b = t.put("auto_turret");
+    const power = new PowerLook();
+    const draw = t.view.update.bind(t.view);
+    t.view.update = (w, dt, ctx) => { power.update(w, dt); draw(w, dt, ctx); };
+    t.view.power = power;
+    t.go(0.2);
+    const up = angleOf(layer(/^turret_a0$/, "gun"));
+    b.off = { ticks: 1e6, by: -1, gen: 0, x: 0, y: 0 };
+    t.world.buildings.someOff = true;
+    t.go(1);
+    b.off = null;
+    t.go(POWER.riseS / 2);
+    const part = power.sunk(b.id);
+    expect([part > 0.1, part < 0.9]).toEqual([true, true]);
+    expect(wrap(angleOf(layer(/^turret_a0$/, "gun")) - up)).toBeCloseTo(POWER.sinkRad * part, 2);
+    t.go(POWER.riseS);
+    expect(wrap(angleOf(layer(/^turret_a0$/, "gun")) - up)).toBeCloseTo(0, 2);
+  });
+  it("its barrel starts to sink at once, also right after a shot", () => {
+    const s = beside("walker", "auto_turret");
+    s.go(1);
+    let shot = 0;
+    let since = -1;
+    s.world.events.subscribe((e) => { if (e.type === "turret.fired") { shot = Math.atan2(e.dirY, e.dirX); since = 0; } });
+    while (since !== 0) s.go(FRAME);
+    s.b.off = { ticks: 1e6, by: -1, gen: 0, x: 0, y: 0 };
+    s.world.buildings.someOff = true;
+    s.go(0.25);
+    expect(wrap(angleOf(layer(/^turret_a0$/, "gun")) - shot)).toBeCloseTo(POWER.sinkRad * s.power.sunk(s.b.id), 1);
+    expect(s.power.sunk(s.b.id)).toBeGreaterThan(0.4);
+  });
+  it("its lamp's glow is never darkened, only dimmed: the parts are", () => {
+    const s = beside("lineman");
+    let glows = 0;
+    let dull = 0;
+    s.go(0.35, () => {
+      for (const i of seenIn(/^turret_/)) {
+        if (i.frame.includes("glow")) {
+          if (s.power.level(s.b.id) < 1) glows++;
+          expect(i.tint, i.frame).toBe(0xffffff);
+        } else if ((i.tint & 255) < 250) dull++;
+      }
+    });
+    expect([glows > 3, dull > 3]).toEqual([true, true]);
+  });
+  it("one that was off before this screen saw it is dark at once, without a stutter", () => {
+    const t = setup();
+    const b = t.put("smart_turret");
+    b.off = { ticks: 1e6, by: -1, gen: 0, x: 0, y: 0 };
+    t.world.buildings.someOff = true;
+    const power = new PowerLook();
+    t.view.power = power;
+    power.update(t.world, FRAME);
+    t.view.update(t.world, FRAME, t.ctx);
+    expect([power.level(b.id), power.sunk(b.id)]).toEqual([0, 1]);
+    expect(seenIn(/^turret_[a-d]/).length).toBeGreaterThan(1);
+    for (const i of seenIn(/^turret_[a-d]/)) expect(i.tint & 255, i.frame).toBeLessThan(150);
+    expect(seenIn(/^turret_/).some((i) => i.frame.includes("glow"))).toBe(false);
   });
 });

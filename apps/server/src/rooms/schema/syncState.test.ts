@@ -156,7 +156,7 @@ describe("syncState", () => {
     controller.tick(); // the wallet change and the building go out with this tick
     syncState(state, controller);
     expect([...state.buildings.keys()]).toEqual(["1"]);
-    expect(state.buildings.get("1")?.toJSON()).toEqual({ type: "wood_barricade", owner: "p0", gx: 18, gy: 28, rot: 1, hp: 200, trap: 0 });
+    expect(state.buildings.get("1")?.toJSON()).toEqual({ type: "wood_barricade", owner: "p0", gx: 18, gy: 28, rot: 1, hp: 200, trap: 0, off: false });
     const placedBytes = encoder.encode().length;
     encoder.discardChanges();
     controller.tick();
@@ -185,6 +185,28 @@ describe("syncState", () => {
     expect([...state.buildings.keys()]).toEqual(["2"]);
   });
 
+  it("Story 15.6: a machine that goes off or on is written once, on that change", () => {
+    const { controller, state, encoder } = setup();
+    const w = controller.world;
+    w.run.phase = "build";
+    expect(controller.placeBuilding("p0", { type: "wood_barricade", gx: 18, gy: 28, rot: 1 }).ok).toBe(true);
+    syncState(state, controller);
+    const b = w.buildings.list[0]!;
+    const entry = state.buildings.get("1")!;
+    let writes = 0;
+    let value = entry.off;
+    Object.defineProperty(entry, "off", { configurable: true, get: () => value, set: (v: boolean) => { writes++; value = v; } });
+    for (const [off, seen] of [[true, 1], [false, 2]] as const) {
+      b.off = off ? { ticks: 40, by: 0, gen: 0, x: 1, y: 1 } : null;
+      for (let i = 0; i < 5; i++) {
+        if (b.off) b.off.ticks--; // its clock is no news
+        syncState(state, controller);
+      }
+      expect([value, writes]).toEqual([off, seen]);
+    }
+    expect(encoder).toBeDefined();
+  });
+
   it("Story 5.9: an upgrade retypes the same schema entry (a type + HP patch, ~20 B), no remove/add", () => {
     const { controller, state, encoder } = setup();
     const w = controller.world;
@@ -200,7 +222,7 @@ describe("syncState", () => {
     expect(controller.upgradeBuilding("p0", 1).ok).toBe(true);
     syncState(state, controller);
     expect(state.buildings.get("1")).toBe(entry); // the same entry
-    expect(state.buildings.get("1")?.toJSON()).toEqual({ type: "reinforced_barricade", owner: "p0", gx: 18, gy: 28, rot: 1, hp: 350, trap: 0 });
+    expect(state.buildings.get("1")?.toJSON()).toEqual({ type: "reinforced_barricade", owner: "p0", gx: 18, gy: 28, rot: 1, hp: 350, trap: 0, off: false });
     const bytes = encoder.encode().length;
     encoder.discardChanges();
     console.info(`[bandwidth] building upgraded: ${bytes} B patch (incl. wallet)`);

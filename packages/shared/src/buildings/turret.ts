@@ -168,7 +168,7 @@ export function updateTurrets(world: World, dtS: number): void {
     const b = list[i] as Building;
     const t = turretStats(world.balance, b.type);
     if (!t) continue;
-    if (!wave) {
+    if (!wave || b.off) { // Story 15.6: a machine that a Lineman switched off idles as outside a wave; its shots in the air fly on
       if (b.targetZombie !== NO_TARGET) clearTarget(b);
       b.fireCooldownS = cooldownIdle(b.fireCooldownS, dtS);
       continue;

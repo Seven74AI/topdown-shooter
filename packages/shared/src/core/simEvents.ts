@@ -194,6 +194,10 @@ export type SimEvent =
   | { type: "molotov.doused"; zoneId: number; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 15.5: every molotov fire that burns now, for one phone that joins or comes back (`hazards/molotov.ts › liveMolotovs`; the simulation never emits it). It replaces what the phone had. */
   | { type: "molotov.burning"; zones: readonly LiveMolotov[]; /** Client only: seconds since it was sent. */ ageS?: number }
+  /** Story 15.6: Lineman `zombieId` at (x, y) switched machine `buildingId` off. That it is off is state (`Building.off`); this is the flash. */
+  | { type: "machine.off"; buildingId: number; zombieId: number; x: number; y: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 15.6: machine `buildingId` works again; (x, y) = where the Lineman that held it is, or fell. */
+  | { type: "machine.on"; buildingId: number; x: number; y: number; /** Client only: seconds since it happened. */ ageS?: number }
   /**
    * Story 14.4: a shield stopped a bullet: no damage, no `zombie.hit`. (x, y) = where it met the shield, (dirX, dirY) = the
    * bullet's direction; `sourceId` = the shooter (null for a turret's shot, with its `buildingId`, server only).

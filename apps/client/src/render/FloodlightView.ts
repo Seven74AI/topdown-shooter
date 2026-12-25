@@ -1,8 +1,9 @@
 import * as Phaser from "phaser";
-import { lightRadiusOf, lightsOf, type Balance, type World } from "@topdown/shared";
+import { buildingCentreX, buildingCentreY, buildingStats, isBlackout, lightRadiusOf, lightsOf, type Balance, type Building, type LightSource, type World } from "@topdown/shared";
 import { ATLAS_FX, FX_FLOOD_POOL } from "./city/spriteAtlas";
 import { nightAt } from "./city/palette";
 import { pickDrawnLights } from "./floodlightLook";
+import type { PowerLook } from "./powerLook";
 
 /** Story 5.10: CityView's dynamic-light layer (above the baked city and its lightmap, under bodies). */
 export const FLOOD_LIGHT_DEPTH = 4.32;
@@ -27,6 +28,11 @@ export class FloodlightView {
   private readonly marginM: number;
   private readonly mergeM: number;
   private shown = 0;
+  /**
+   * Story 15.6: a pool stutters as its lamp dies or comes back (`LinemanView`). Only the glow: the rules' list (`lightsOf`) and the
+   * darkness of a blackout lose and get the light at once.
+   */
+  power: PowerLook | null = null;
 
   constructor(scene: Phaser.Scene, balance: Readonly<Balance>) {
     const max = balance.controls.fx.maxFloodLights;
@@ -46,8 +52,9 @@ export class FloodlightView {
 
   update(world: World, viewX: number, viewY: number, viewW: number, viewH: number): void {
     const lights = lightsOf(world);
-    const n = pickDrawnLights(lights, viewX, viewY, viewW, viewH, this.marginM, this.pool.length, this.picked, this.dist2, this.mergeM);
+    let n = pickDrawnLights(lights, viewX, viewY, viewW, viewH, this.marginM, this.pool.length, this.picked, this.dist2, this.mergeM);
     const a = nightAt(world.decay.stage).floodA;
+    const dark = isBlackout(world);
     for (let i = 0; i < n; i++) {
       const l = lights[this.picked[i] as number];
       const img = this.pool[i] as Phaser.GameObjects.Image;
@@ -55,11 +62,46 @@ export class FloodlightView {
       const size = 2 * lightRadiusOf(world, l); // Story 6.3 (F7, AC 10): 6 m in a blackout (12 m across)
       if (img.x !== l.x || img.y !== l.y) img.setPosition(l.x, l.y);
       if (img.displayWidth !== size) img.setDisplaySize(size, size);
-      if (img.alpha !== a) img.setAlpha(a);
+      const level = a * (dark ? 1 : this.groupLevel(lights, l));
+      if (img.alpha !== level) img.setAlpha(level);
       if (!img.visible) img.setVisible(true);
     }
+    n = this.drawDying(world, n, a, viewX - this.marginM, viewY - this.marginM, viewX + viewW + this.marginM, viewY + viewH + this.marginM);
     for (let i = n; i < this.shown; i++) (this.pool[i] as Phaser.GameObjects.Image).setVisible(false);
     this.shown = n;
+  }
+
+  /** Story 15.6 (review F4): the lamps that share pool `l` give what the brightest of them gives, so one that comes back beside a lit one doesn't flicker it. */
+  private groupLevel(lights: readonly LightSource[], l: LightSource): number {
+    const power = this.power;
+    if (!power) return 1;
+    let best = power.level(l.buildingId);
+    for (let i = 0; i < lights.length && best < 1; i++) {
+      const o = lights[i] as LightSource;
+      if (o.kind === "floodlight" && Math.hypot(o.x - l.x, o.y - l.y) < this.mergeM) best = Math.max(best, power.level(o.buildingId));
+    }
+    return best;
+  }
+
+  /** The lamps in their last stutter: out of the rules' list already. None in a blackout: there light is what you are allowed to see. */
+  private drawDying(world: World, n: number, a: number, x0: number, y0: number, x1: number, y1: number): number {
+    if (!this.power || isBlackout(world)) return n;
+    const list = world.buildings.list;
+    for (let i = 0; i < list.length && n < this.pool.length; i++) {
+      const b = list[i] as Building;
+      if (b.off === null) continue;
+      const level = this.power.level(b.id);
+      const light = level > 0 ? buildingStats(world.balance, b.type)?.light : undefined;
+      if (!light) continue;
+      const x = buildingCentreX(b);
+      const y = buildingCentreY(b);
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      let lit = false;
+      for (let k = 0; k < n && !lit; k++) lit = Math.hypot((this.pool[k] as Phaser.GameObjects.Image).x - x, (this.pool[k] as Phaser.GameObjects.Image).y - y) < this.mergeM;
+      if (lit) continue;
+      (this.pool[n++] as Phaser.GameObjects.Image).setPosition(x, y).setDisplaySize(2 * light.radiusM, 2 * light.radiusM).setAlpha(a * level).setVisible(true);
+    }
+    return n;
   }
 
   destroy(): void {
