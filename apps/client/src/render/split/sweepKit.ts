@@ -13,6 +13,8 @@ export interface Worst {
   /** The least distance of a survivor from the edges of their own view (the map's border apart) while nothing slides, and ever. */
   marginAtRestM: number;
   marginM: number;
+  /** The longest stretch (s) someone was nearer than 1.99 m to such an edge while nothing slid. */
+  tightS: number;
   /** The same in whichever view shows them best, ever: below 0 = out of sight. */
   seenM: number;
   /** How far a view reached past the map. */
@@ -68,7 +70,7 @@ export function insideM(v: LayoutView, x: number, y: number): number {
 }
 
 export function sweep(l: ScreenLayout, slots: number, lengthM: number, path: Path, style: SplitStyle = "diagonal", stepM = STEP_M): Worst {
-  const w: Worst = { steps: 0, views: new Set(), marginAtRestM: Infinity, marginM: Infinity, seenM: Infinity, outsideM: 0, shareAtRest: 1, shareEver: 1, lineJumpM: 0, lookJumpM: 0, changes: 0, cuts: 0, minW: Infinity, maxW: 0 };
+  const w: Worst = { steps: 0, views: new Set(), marginAtRestM: Infinity, marginM: Infinity, tightS: 0, seenM: Infinity, outsideM: 0, shareAtRest: 1, shareEver: 1, lineJumpM: 0, lookJumpM: 0, changes: 0, cuts: 0, minW: Infinity, maxW: 0 };
   const x = new Float64Array(4);
   const y = new Float64Array(4);
   const here = new Uint8Array(4).fill(1, 0, slots);
@@ -77,7 +79,9 @@ export function sweep(l: ScreenLayout, slots: number, lengthM: number, path: Pat
   let last = new Map<number, number[]>();
   const from = l.changes;
   const fromCuts = l.cuts;
+  let tight = 0;
   for (let i = 0; i * stepM <= lengthM; i++) {
+    let near = false;
     for (let s = 0; s < slots; s++) {
       path(i * stepM, s, at);
       x[s] = Math.min(MAP_W - 0.35, Math.max(0.35, at.x));
@@ -101,6 +105,7 @@ export function sweep(l: ScreenLayout, slots: number, lengthM: number, path: Pat
         const own = insideM(v, x[s] as number, y[s] as number);
         w.marginM = Math.min(w.marginM, own);
         if (!l.sliding) w.marginAtRestM = Math.min(w.marginAtRestM, own);
+        if (!l.sliding && own < 1.99) near = true;
         let seen = own;
         for (let q = 0; q < l.count; q++) seen = Math.max(seen, insideM(l.views[q] as LayoutView, x[s] as number, y[s] as number));
         w.seenM = Math.min(w.seenM, seen);
@@ -111,6 +116,8 @@ export function sweep(l: ScreenLayout, slots: number, lengthM: number, path: Pat
     }
     if (now.size === last.size) for (const [mask, r] of now) last.get(mask)?.forEach((q, d) => (w.lineJumpM = Math.max(w.lineJumpM, Math.abs(q - (r[d] as number)))));
     last = now;
+    tight = near ? tight + stepM / SPEED_MPS : 0;
+    w.tightS = Math.max(w.tightS, tight);
     w.steps++;
   }
   w.changes = l.changes - from;

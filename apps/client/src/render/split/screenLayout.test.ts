@@ -81,7 +81,8 @@ describe("the diagonal split on a walk", () => {
         expect(w.seenM).toBeGreaterThanOrEqual(-EPS);
         expect(w.outsideM).toBeLessThan(1e-5);
         expect(w.shareAtRest).toBeGreaterThanOrEqual(tv.leastShare - EPS);
-        expect(w.marginAtRestM).toBeGreaterThanOrEqual(tv.edgeM - EPS);
+        // nearer than 2 m only while a join waits for its hold time in a corner without room for the views apart (AC 4)
+        expect(w.tightS).toBeLessThanOrEqual(tv.joinHoldS);
         expect(w.changes).toBeLessThanOrEqual(20);
         changes += w.changes;
       }
@@ -178,6 +179,189 @@ describe("splitting and joining", () => {
   });
 });
 
+type Spot = readonly [number, number];
+const all = Uint8Array.of(1, 1, 1, 1);
+/** How far the worst placed survivor stands inside the view that shows them best (below 0: out of sight). */
+const seenM = (l: ScreenLayout, x: ArrayLike<number>, y: ArrayLike<number>, n: number): number => {
+  let worst = Infinity;
+  for (let s = 0; s < n; s++) {
+    let best = -Infinity;
+    for (let k = 0; k < l.count; k++) best = Math.max(best, insideM(l.views[k] as LayoutView, x[s] as number, y[s] as number));
+    worst = Math.min(worst, best);
+  }
+  return worst;
+};
+const random = (seed: number) => (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const onMap = (v: number, m: number): number => Math.min(m - 0.35, Math.max(0.35, v));
+
+describe("nobody is ever out of sight", () => {
+  const spots: Record<string, Spot[]> = {
+    "four, three of them by the left border": [[1.63, 0.35], [0.35, 15.54], [8.7, 20.86], [2.66, 9.13]],
+    "three, two of them in the lower left corner": [[7.26, 11.29], [0.35, 19.4], [0.35, 31.65]],
+  };
+  for (const [name, at] of Object.entries(spots)) {
+    it(`${name}: a spot whose first grouping has room for nobody's margin`, () => {
+      const l = make();
+      const x = Float64Array.from(at.map((p) => p[0]));
+      const y = Float64Array.from(at.map((p) => p[1]));
+      for (let t = 0; t < 3; t += 1 / 60) {
+        l.update(1 / 60, x, y, all.subarray(0, at.length), ASPECT, MAP_W, MAP_H, "diagonal");
+        expect(seenM(l, x, y, at.length)).toBeGreaterThanOrEqual(tv.edgeM - EPS);
+      }
+      expect(l.changes).toBeLessThanOrEqual(1);
+    });
+  }
+
+  it("60,000 random places, half of them crowded towards one side", () => {
+    const r = random(77);
+    const l = make();
+    const x = new Float64Array(4);
+    const y = new Float64Array(4);
+    let worst = Infinity;
+    for (let k = 0; k < 60_000; k++) {
+      const n = 2 + (k % 3);
+      for (let s = 0; s < n; s++) {
+        x[s] = onMap(r() * (k % 2 ? 22 : 52) - (k % 2 ? 0 : 2), MAP_W);
+        y[s] = onMap(r() * 36 - 2, MAP_H);
+      }
+      l.reset();
+      l.update(1 / 60, x, y, all.subarray(0, n), ASPECT, MAP_W, MAP_H, "diagonal");
+      worst = Math.min(worst, seenM(l, x, y, n));
+    }
+    expect(worst).toBeGreaterThanOrEqual(-1e-3);
+  });
+
+  // Seeds from `from` on for three and four survivors, the rest for two; `joins`: walks that lost someone for one frame as views joined.
+  const RUNS = {
+    diagonal: { from: 1000, joins: [1004, 1256, 1397, 1578] },
+    straight: { from: 5_000_300, joins: [5_000_319, 5_000_419, 5_000_451, 5_000_627] },
+  } as const;
+  /** 30 s of walking from place to place, turning at will. */
+  const wander = (seed: number, n: number, style: SplitStyle): { l: ScreenLayout; worst: number; near: number } => {
+    const r = random(seed);
+    const l = make();
+    const x = new Float64Array(4);
+    const y = new Float64Array(4);
+    const gx = new Float64Array(4);
+    const gy = new Float64Array(4);
+    r();
+    r(); // small seeds start alike
+    for (let s = 0; s < 4; s++) {
+      x[s] = gx[s] = onMap(r() * MAP_W, MAP_W);
+      y[s] = gy[s] = onMap(r() * MAP_H, MAP_H);
+    }
+    let worst = Infinity;
+    let near = 0;
+    for (let i = 0; i < 1800; i++) {
+      for (let s = 0; s < n; s++) {
+        const dx = (gx[s] as number) - (x[s] as number);
+        const dy = (gy[s] as number) - (y[s] as number);
+        const d = Math.hypot(dx, dy);
+        if (d < 0.3 || r() < 0.002) {
+          const far = r() < 0.5;
+          gx[s] = far ? r() * MAP_W : (x[s] as number) + r() * 6 - 3;
+          gy[s] = far ? r() * MAP_H : (y[s] as number) + r() * 6 - 3;
+        } else {
+          x[s] = onMap((x[s] as number) + (dx / d) * (5 / 60), MAP_W);
+          y[s] = onMap((y[s] as number) + (dy / d) * (5 / 60), MAP_H);
+        }
+      }
+      l.update(1 / 60, x, y, all.subarray(0, n), ASPECT, MAP_W, MAP_H, style);
+      const seen = seenM(l, x, y, n);
+      worst = Math.min(worst, seen);
+      if (seen < 1.99) near++;
+    }
+    return { l, worst, near };
+  };
+  for (const style of ["diagonal", "straight"] as const) {
+    it(`${style}: as views join (the frame in which they become one)`, () => {
+      for (const seed of RUNS[style].joins) expect(wander(seed, 3 + (seed % 2), style).worst, `seed ${seed}`).toBeGreaterThanOrEqual(-1e-3);
+    });
+
+    it(`${style}: 360,000 frames of walking from place to place`, () => {
+      let near = 0;
+      let changes = 0;
+      let cuts = 0;
+      for (let run = 0; run < 200; run++) {
+        const seed = RUNS[style].from + run;
+        const w = wander(seed, run < 150 ? 3 + (seed % 2) : 2, style);
+        expect(w.worst, `seed ${seed}`).toBeGreaterThanOrEqual(-1e-3);
+        near += w.near;
+        changes += w.l.changes;
+        cuts += w.l.cuts;
+      }
+      expect(changes).toBeGreaterThan(500);
+      expect(cuts).toBeLessThan(changes / (style === "straight" ? 25 : 100)); // slides are seldom cut short for it
+      expect(near / 360_000).toBeLessThan(0.03); // nearer than 2 m to an edge, slides included
+    });
+  }
+});
+
+describe("to and fro at a limit, three and four survivors", () => {
+  /** Slot 0 goes `amp` m to and fro round `c` at `speed` for `s` seconds; the changes from the first picture on. */
+  const oscillate = (others: readonly Spot[], c: Spot, angle: number, amp: number, speed: number, s: number): { changes: number; seen: number } => {
+    const n = others.length + 1;
+    const l = make();
+    const x = Float64Array.from([0, ...others.map((p) => p[0])]);
+    const y = Float64Array.from([0, ...others.map((p) => p[1])]);
+    let first = 0;
+    let seen = Infinity;
+    for (let i = 0; i < s * 60; i++) {
+      const o = Math.abs((((i + 1) * speed) / 60) % (4 * amp) - 2 * amp) - amp;
+      x[0] = onMap(c[0] + o * Math.cos(angle), MAP_W);
+      y[0] = onMap(c[1] + o * Math.sin(angle), MAP_H);
+      l.update(1 / 60, x, y, all.subarray(0, n), ASPECT, MAP_W, MAP_H, "diagonal");
+      if (i === 0) first = l.changes;
+      seen = Math.min(seen, seenM(l, x, y, n));
+    }
+    return { changes: l.changes - first, seen };
+  };
+
+  it("three, where the shares begin to give way: the picture stays", () => {
+    for (const speed of [0.5, 1, 2, 3, 5]) expect(oscillate([[38.9888, 29.9765], [40.687, 10.5343]], [43.6, 18.81], 0.9983, 0.4, speed, 15).changes).toBeLessThanOrEqual(1);
+  });
+
+  it("four without room for the views apart: at most one change a second", () => {
+    for (const speed of [1, 3, 5]) expect(oscillate([[40.23, 14.061], [39.651, 24.643], [35.037, 1.925]], [35.75, 4.22], 2.4267, 0.4, speed, 15).changes).toBeLessThanOrEqual(14);
+  });
+
+  it("250 places where the grouping changes, up to 0.5 m each way in a random direction: at most one change a second", () => {
+    const r = random(4242);
+    const x = new Float64Array(4);
+    const y = new Float64Array(4);
+    let tried = 0;
+    let changed = 0;
+    for (let k = 0; tried < 250; k++) {
+      const n = 3 + (k % 2);
+      const crowd = k % 3 > 0;
+      const x0 = crowd ? r() * 26 : 0;
+      const y0 = crowd ? r() * 10 : 0;
+      for (let s = 0; s < n; s++) {
+        x[s] = onMap(x0 + r() * (crowd ? 22 : MAP_W), MAP_W);
+        y[s] = onMap(y0 + r() * (crowd ? 22 : MAP_H), MAP_H);
+      }
+      const angle = r() * 2 * Math.PI;
+      // walk slot 0 along the direction to where the grouping changes
+      const l = make();
+      l.update(1 / 60, x, y, all.subarray(0, n), ASPECT, MAP_W, MAP_H, "diagonal");
+      const from = l.changes;
+      for (let i = 0; i < 240 && l.changes === from; i++) {
+        x[0] = onMap((x[0] as number) + Math.cos(angle) / 12, MAP_W);
+        y[0] = onMap((y[0] as number) + Math.sin(angle) / 12, MAP_H);
+        l.update(1 / 60, x, y, all.subarray(0, n), ASPECT, MAP_W, MAP_H, "diagonal");
+      }
+      if (l.changes === from) continue;
+      tried++;
+      const others = Array.from({ length: n - 1 }, (_, i): Spot => [x[i + 1] as number, y[i + 1] as number]);
+      const w = oscillate(others, [x[0] as number, y[0] as number], angle, 0.1 + r() * 0.4, 1 + r() * 4, 9);
+      expect(w.changes, JSON.stringify({ others, at: [x[0], y[0]], angle })).toBeLessThanOrEqual(8);
+      expect(w.seen).toBeGreaterThanOrEqual(-1e-3);
+      if (w.changes > 0) changed++;
+    }
+    expect(changed).toBeGreaterThan(0);
+  });
+});
+
 describe("who comes and goes", () => {
   const x = Float64Array.of(3, 45, 5, 44);
   const y = Float64Array.of(4, 28, 28, 4);
@@ -204,6 +388,22 @@ describe("who comes and goes", () => {
     expect(l.count).toBe(0);
     run(l, [0, 1, 0, 0], 0.1);
     expect(l.count).toBe(1);
+  });
+
+  it("widens the picture step by step when a third comes far away", () => {
+    const l = make();
+    const px = Float64Array.of(8, 10, 44, 0);
+    const py = Float64Array.of(8, 9, 28, 0);
+    for (let t = 0; t < 2; t += 0.02) l.update(0.02, px, py, [1, 1, 0, 0], ASPECT, MAP_W, MAP_H, "diagonal");
+    expect(l.widthM).toBeCloseTo(tv.viewMinM);
+    let last = l.widthM;
+    for (let t = 0; t < 2; t += 0.02) {
+      l.update(0.02, px, py, [1, 1, 1, 0], ASPECT, MAP_W, MAP_H, "diagonal");
+      expect(l.widthM - last).toBeLessThan(2.5);
+      expect(seenM(l, px, py, 3)).toBeGreaterThanOrEqual(-1e-3);
+      last = l.widthM;
+    }
+    expect(last).toBeCloseTo(tv.viewMaxM, 1);
   });
 });
 

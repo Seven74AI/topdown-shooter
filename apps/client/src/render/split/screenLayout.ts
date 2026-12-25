@@ -28,15 +28,12 @@ const SITE_SLIDE = 80;
 const LEAST_SHARE = 0.004;
 /** Halvings when shares give way (2⁻¹⁴ of the way: under 1 mm on the screen). */
 const SHARE_STEPS = 14;
-/** … with everyone this much farther apart, so they don't part again at once. */
-const CRAMPED_SPREAD = 1.05;
-/** A grouping holds while shares this much further on would do. */
-const GIVE_MORE = 0.1;
-/** Shares go back to equal at this pace (of the whole way, per second). */
-const GIVE_BACK_HZ = 0.5;
-/** A target that moves more than this in one frame is a new target (m, share of the screen). */
-const JUMP_M = 0.8;
-const JUMP_SHARE = 0.03;
+/** The margins tried when the full one can't be had: quarters of it, down to none. */
+const LEVELS = 4;
+/** `toward` from here on: a row of `rows`. */
+const ROW = MAX_CELLS + 1;
+/** The rows' shares go by this step. */
+const ROW_STEP = 0.1;
 /** A straight layout is square again after this many times the slide's own time. */
 const STRAIGHT_REST = 11;
 /** A join is over after this many times the slide's own time, whatever is left. */
@@ -199,7 +196,22 @@ export class ScreenLayout {
   private mapW = 0;
   private mapH = 0;
 
+  /** Per number of views: shares to try, none under the least, in steps of `ROW_STEP`. */
+  private readonly rows: readonly (readonly Float64Array[])[];
+
   constructor(private readonly tv: TvBalance) {
+    this.rows = Array.from({ length: MAX_CELLS + 1 }, (_, n) => {
+      const all: Float64Array[] = [];
+      const walk = (a: number[], left: number): void => {
+        if (a.length === n - 1) {
+          all.push(Float64Array.from([...a, left + tv.leastShare]));
+          return;
+        }
+        for (let k = 0; k * ROW_STEP <= left + 1e-9; k++) walk([...a, tv.leastShare + k * ROW_STEP], left - k * ROW_STEP);
+      };
+      if (n > 1) walk([], 1 - n * tv.leastShare);
+      return all;
+    });
     for (let i = 0; i < MAX_CELLS; i++) this.views.push(this.atoms[i] as Atom);
   }
 
@@ -210,6 +222,10 @@ export class ScreenLayout {
     this.count = 0;
     this.groupOf.fill(-1);
     this.joinS = 0;
+    this.sinceSplitS = Infinity;
+    this.rescued = this.cramped = false;
+    this.level = LEVELS;
+    this.give = this.toward = 0;
     this.dWidth = 0;
     this.straightKey = -1;
   }
@@ -243,8 +259,15 @@ export class ScreenLayout {
     this.memberWay();
     const key = this.straightKey;
     if (event) this.give = 0;
-    this.giveBack = dtS * GIVE_BACK_HZ;
+    this.giveBack = dtS * this.tv.giveBackHz;
+    this.sinceSplitS += dtS;
     this.lay(this.plan, this.way, true);
+    if (this.level < 0 && this.rescue()) {
+      event = true;
+      this.give = 0;
+      this.memberWay();
+      this.lay(this.plan, this.way, true);
+    }
     if (this.straight && key !== this.straightKey) event = true;
     this.placeAll(this.plan);
     if (this.jumped(this.plan)) event = true;
@@ -272,11 +295,11 @@ export class ScreenLayout {
     const keep = Math.exp(-dtS * this.tv.slideRateHz);
     this.slideS += dtS;
     this.dWidth *= keep;
-    this.widthM = Math.min(this.maxW, Math.max(w + this.dWidth, this.needWidth(this.tv.edgeM)));
+    this.widthM = Math.min(this.maxW, Math.max(w + this.dWidth, this.count <= 1 && this.groups === 1 ? this.needWidth(this.tv.edgeM) : 0));
     this.heightM = this.widthM / aspect;
     this.show(keep, fresh, dtS);
-    if (!fresh && this.hides()) this.settle();
     this.finishJoins();
+    if (!fresh && this.hides()) this.settle();
     this.close();
   }
 
@@ -303,18 +326,25 @@ export class ScreenLayout {
       }
     }
     for (let s = 0; s < SLOTS; s++) if ((next[s] as number) < 0 && (this.groupOf[s] as number) >= 0) changed = true;
-    if (changed) this.groups = this.renumber(next);
+    if (changed) {
+      this.groups = this.renumber(next);
+      this.rescued = false;
+    }
     this.memberWay();
     const now = this.groups;
     const fresh = this.count === 0;
-    const holds = this.fits(this.way, 1) || (this.give > 0 && (this.fits(this.way, 1, this.give) || this.fits(this.way, 1, Math.min(1, this.give + GIVE_MORE))));
+    // (shares a little further on may do as well: else the picture would flicker where giving way begins)
+    const holds =
+      this.fits(this.way, 1) ||
+      (!fresh && now > 1 && ((this.give > 0 && this.fits(this.way, 1, this.give, this.toward)) || this.fits(this.way, 1, Math.min(1, this.give + this.tv.giveMore), this.give > 0 ? this.toward : 0)));
     const ways = WAYS[this.n] as readonly Int8Array[];
     let best = -1;
     let bestSpread = Infinity;
     let bestGroups = SLOTS + 1;
     // In a corner of the map there can be no room for two close ones apart (a fifth of the screen and the margin for each):
-    // then they join as soon as they fit.
-    const loose = this.cramped ? CRAMPED_SPREAD : 1 / this.tv.joinAt;
+    // then they join
+    // once they fit with a little to spare, but not soon after a split.
+    const loose = this.cramped ? 1 / this.tv.crampedJoinAt : 1 / this.tv.joinAt;
     for (let k = 0; k < ways.length; k++) {
       const w = ways[k] as Int8Array;
       const g = groupsOf(w, this.n);
@@ -333,15 +363,68 @@ export class ScreenLayout {
       best = ways.length - 1; // everyone alone: always possible
     } else if (holds && !fresh) {
       this.joinS += dtS;
-      if (this.joinS < this.tv.joinHoldS && !this.cramped) return changed;
+      if (this.joinS < this.tv.joinHoldS || (this.cramped && this.sinceSplitS < this.tv.crampedHoldS)) return changed;
+    } else if (this.rescued && this.level >= 0 && this.bestLevel(this.trial, ways[best] as Int8Array) <= this.level) {
+      return changed; // it was taken because nothing else shows everyone: only for something better
     }
     this.joinS = 0;
     if (this.same(ways[best] as Int8Array)) return changed;
-    next.fill(-1);
-    for (let i = 0; i < this.n; i++) next[this.slot[i] as number] = (ways[best] as Int8Array)[i] as number;
+    if (bestGroups > now) this.sinceSplitS = 0;
+    this.take(ways[best] as Int8Array);
+    this.rescued = false;
+    return true;
+  }
+  /** Since the last split (s). */
+  private sinceSplitS = Infinity;
+
+  private take(w: Int8Array): void {
+    const next = this.nextGroupOf.fill(-1);
+    for (let i = 0; i < this.n; i++) next[this.slot[i] as number] = w[i] as number;
     this.groups = this.renumber(next);
     this.changes++;
+  }
+
+  /** No shares show everyone of this grouping: the one that does with the most margin. False when there is none. */
+  private rescue(): boolean {
+    const ways = WAYS[this.n] as readonly Int8Array[];
+    let best = -1;
+    let level = -1;
+    for (let k = 0; k < ways.length && level < LEVELS; k++) {
+      const l = this.same(ways[k] as Int8Array) ? -1 : this.bestLevel(this.trial, ways[k] as Int8Array);
+      if (l <= level) continue;
+      level = l;
+      best = k;
+    }
+    if (best < 0) return false;
+    this.take(ways[best] as Int8Array);
+    this.rescued = true;
+    this.joinS = 0;
+    this.sinceSplitS = 0;
     return true;
+  }
+  /** The grouping is `rescue`'s. */
+  private rescued = false;
+
+  /** The most margin (quarters of it; −1: someone is hidden) any shares give everyone of `w`. */
+  private bestLevel(t: Plan, w: Int8Array): number {
+    this.lay(t, w, false);
+    let level = this.levelOf(t, w, -1);
+    if (this.straight || t.n < 2) return level;
+    const h = this.maxW / this.aspect;
+    const last = ROW + (this.rows[t.n] as readonly Float64Array[]).length;
+    for (let k = 0; k < last && level < LEVELS; k++) {
+      if (k > t.n && k < ROW) continue;
+      this.aimShares(t, k);
+      this.lean(t, 1, h);
+      level = Math.max(level, this.levelOf(t, w, level));
+    }
+    return level;
+  }
+
+  /** The margin (quarters) everyone has in the laid out `t` when it is more than `than`; else −1. */
+  private levelOf(t: Plan, w: Int8Array, than: number): number {
+    for (let l = LEVELS; l > than; l--) if (this.holdsAll(t, w, (this.tv.fitEdgeM * l) / LEVELS)) return l;
+    return -1;
   }
 
   /** Group numbers 0, 1, … in slot order, into `groupOf`. */
@@ -396,17 +479,20 @@ export class ScreenLayout {
 
   /** `fits` with any shares (a few tried): only when the picture at rest has no room for the margin. */
   private fitsGiving(w: Int8Array): boolean {
-    for (let k = 1; k <= 4; k++) if (this.fits(w, CRAMPED_SPREAD, k / 4)) return true;
+    const spread = 1 / this.tv.crampedJoinAt;
+    for (let k = 1; k <= 4; k++) if (this.fits(w, spread, k / 4)) return true;
+    const rows = (this.rows[groupsOf(w, this.n)] as readonly Float64Array[]).length;
+    for (let k = 0; k < rows; k++) if (this.fits(w, spread, 1, ROW + k)) return true;
     return false;
   }
 
   /** Every group of two or more fits its view, with everyone `spread` × as far from the group's middle; `give` = how far the shares give way. */
-  private fits(w: Int8Array, spread: number, give = 0): boolean {
+  private fits(w: Int8Array, spread: number, give = 0, toward = 0): boolean {
     const t = this.trial;
     this.lay(t, w, false);
     if (give > 0) {
       if (this.straight || t.n < 2) return false;
-      this.aimShares(t);
+      this.aimShares(t, toward);
       this.lean(t, give, this.maxW / this.aspect);
     }
     for (let g = 0; g < t.n; g++) {
@@ -468,6 +554,7 @@ export class ScreenLayout {
     t.solver.solve(t.n, t.sx, t.sy, t.share, this.maxW, h);
     if (!keep) return;
     this.cramped = false;
+    this.level = t.n < 2 ? this.levelOf(t, w, -1) : LEVELS;
     if (this.straight || t.n < 2) return;
     // Someone by the map's border can't always be shown inside an equal share (the view would have to leave the map): then
     // the shares give way towards the cells round their places on the map, which always can; never below the least share.
@@ -487,17 +574,35 @@ export class ScreenLayout {
     if (this.holdsAll(t, w)) return;
     this.lean(t, 1, h);
     if (!this.holdsAll(t, w)) {
-      // or one of them gets all there is to give
+      // or one of them gets all there is to give, or any of the rows
+      const last = ROW + (this.rows[t.n] as readonly Float64Array[]).length;
       let k = 1;
-      for (; k <= t.n; k++) {
+      for (; k < last; k++) {
+        if (k > t.n && k < ROW) k = ROW;
         this.aimShares(t, k);
         this.lean(t, 1, h);
         if (this.holdsAll(t, w)) break;
       }
-      if (k > t.n) {
+      if (k >= last) {
+        // no shares give everyone the margin: the ones that give the most; the last ones stay unless others are clearly better
         this.cramped = true;
         this.aimShares(t, this.toward);
+        this.lean(t, 1, h);
+        const own = this.levelOf(t, w, -1);
+        this.level = own;
+        let best = this.toward;
+        for (k = 0; k < last; k++) {
+          if (k > t.n && k < ROW) k = ROW;
+          this.aimShares(t, k);
+          this.lean(t, 1, h);
+          const l = this.levelOf(t, w, own < 0 ? this.level : Math.max(this.level, own + 1));
+          if (l < 0) continue;
+          this.level = l;
+          best = k;
+        }
+        this.toward = best;
         this.give = 1;
+        this.aimShares(t, best);
         this.lean(t, 1, h);
         return;
       }
@@ -517,9 +622,11 @@ export class ScreenLayout {
   }
   /** No shares give everyone the margin (the last picture at rest). */
   private cramped = false;
+  /** … the margin they give (quarters of it; −1: someone is hidden). */
+  private level = LEVELS;
   /** How far the shares give way now (0 = equal), and how much of it may go back this frame. */
   private give = 0;
-  /** … towards what: 0 = the cells round their places on the map, k = the most for group k − 1. */
+  /** … towards what: 0 = the cells round their places on the map, k = the most for group k − 1, from `ROW` on = a row of `rows`. */
   private toward = 0;
   private giveBack = 0;
 
@@ -527,6 +634,11 @@ export class ScreenLayout {
   private aimShares(t: Plan, toward = 0): void {
     const h = this.maxW / this.aspect;
     const least = this.tv.leastShare;
+    if (toward >= ROW) {
+      const rows = this.rows[t.n] as readonly Float64Array[];
+      this.far.set(rows[Math.min(toward - ROW, rows.length - 1)] as Float64Array);
+      return;
+    }
     if (toward > 0) {
       for (let g = 0; g < t.n; g++) this.far[g] = g === toward - 1 ? 1 - least * (t.n - 1) : least;
       return;
@@ -547,12 +659,12 @@ export class ScreenLayout {
     t.solver.solve(t.n, t.sx, t.sy, t.share, this.maxW, h);
   }
 
-  /** Every group of the laid out `t` has a place with the full margin. */
-  private holdsAll(t: Plan, w: Int8Array): boolean {
+  /** Every group of the laid out `t` has a place with the margin (the full one). */
+  private holdsAll(t: Plan, w: Int8Array, margin = this.tv.fitEdgeM): boolean {
     this.want.x = this.want.y = 0;
     for (let g = 0; g < t.n; g++) {
       const m = this.members(w, g);
-      if (!placeView(t.solver.polys[g] as Poly, m, this.ax, this.ay, t.gx[g] as number, t.gy[g] as number, 1, this.tv.fitEdgeM, this.mapW, this.mapH, this.straight, this.want, this.at)) return false;
+      if (!placeView(t.solver.polys[g] as Poly, m, this.ax, this.ay, t.gx[g] as number, t.gy[g] as number, 1, margin, this.mapW, this.mapH, this.straight, this.want, this.at)) return false;
     }
     return true;
   }
@@ -627,7 +739,7 @@ export class ScreenLayout {
   private jumped(t: Plan): boolean {
     let far = false;
     for (let g = 0; g < t.n; g++) {
-      if (Math.abs((t.x[g] as number) - (this.lastX[g] as number)) + Math.abs((t.y[g] as number) - (this.lastY[g] as number)) > JUMP_M || Math.abs((t.share[g] as number) - (this.lastShare[g] as number)) > JUMP_SHARE) far = true;
+      if (Math.abs((t.x[g] as number) - (this.lastX[g] as number)) + Math.abs((t.y[g] as number) - (this.lastY[g] as number)) > this.tv.jumpM || Math.abs((t.share[g] as number) - (this.lastShare[g] as number)) > this.tv.jumpShare) far = true;
       this.lastX[g] = t.x[g] as number;
       this.lastY[g] = t.y[g] as number;
       this.lastShare[g] = t.share[g] as number;
@@ -944,6 +1056,10 @@ export class ScreenLayout {
       if (a.live) this.middle(a);
     }
     this.slideS = Infinity;
+    this.dWidth = 0;
+    this.widthM = this.targetWidth();
+    this.heightM = this.widthM / this.aspect;
+    this.placeAll(this.plan);
     this.aim();
     for (const a of this.atoms) if (a.live) a.dsx = a.dsy = a.dShare = a.dx = a.dy = 0;
     this.show(1, true, 0);

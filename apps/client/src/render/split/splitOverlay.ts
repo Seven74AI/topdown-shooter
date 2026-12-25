@@ -11,9 +11,6 @@ const CORE_RGB = 0x9aa3ad;
 const CORE_WIDTH = 0.28;
 const CORE_ALPHA = 0.75;
 const RIM_RGB = 0xffffff;
-/** A line is full once its two views look at places this far apart (m): it fades in as a view splits off. */
-const LINE_FULL_M = 1.5;
-const DOWNED_SCALE = 1.5;
 /** Under every HUD text and plate. */
 const DEPTH = -1000;
 
@@ -45,7 +42,7 @@ export class SplitOverlay {
         if (map.here[slot] !== 1 || (v.mask & (1 << slot)) !== 0) continue;
         if (!map.arrow(i, map.x[slot] as number, map.y[slot] as number, this.tv.arrowInsetPct * pct, this.at)) continue;
         const down = (map.downed & (1 << slot)) !== 0;
-        this.arrow(this.tv.arrowSizePct * pct * (down ? DOWNED_SCALE * pulseScale(nowMs) : 1), SLOT_COLORS[slot] ?? RIM_RGB, down ? pulseAlpha(nowMs) : 1);
+        this.arrow(this.tv.arrowSizePct * pct * (down ? this.tv.arrowDownedScale * pulseScale(nowMs) : 1), SLOT_COLORS[slot] ?? RIM_RGB, down ? pulseAlpha(nowMs) : 1);
       }
     }
   }
@@ -72,7 +69,7 @@ export class SplitOverlay {
         if (o !== i && w.poly.holds(mx, my)) other = w;
       }
       if (!other) continue; // the screen's own side
-      const alpha = Math.min(1, Math.hypot(other.x - v.x, other.y - v.y) / LINE_FULL_M);
+      const alpha = Math.min(1, Math.hypot(other.x - v.x, other.y - v.y) / this.tv.lineFullM);
       if (alpha <= 0.01) continue;
       const x0 = map.screenW / 2 + xk * map.ppm;
       const y0 = map.screenH / 2 + yk * map.ppm;

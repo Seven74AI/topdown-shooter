@@ -989,21 +989,43 @@ export const tvSchema = z
     joinAt: z.number().min(0.1).max(1).default(0.8),
     /** … and has done so for this long. */
     joinHoldS: z.number().min(0).max(5).default(0.4),
+    /** Where no shares of the screen give everyone the margin, views join at this instead of `joinAt` … */
+    crampedJoinAt: z.number().min(0.1).max(1).default(0.95),
+    /** … but not this soon after a split. */
+    crampedHoldS: z.number().min(0).max(10).default(2.5),
+    /** Shares give way from equal (0) as far as needed (1). A grouping stays while this much further would do; they go back at this pace (per second). */
+    giveMore: z.number().min(0).max(1).default(0.1),
+    giveBackHz: z.number().min(0).max(10).default(0.5),
+    /** A view whose place (m) or share of the screen would jump by more than this in a frame slides there. */
+    jumpM: z.number().min(0.01).max(10).default(0.8),
+    jumpShare: z.number().min(0.001).max(1).default(0.03),
+    /** The views never slide by more than this in one frame (a slow frame, a hidden tab). */
+    stepMaxS: z.number().min(0.02).max(1).default(0.1),
     /** A split or a join slides: what is left of the way shrinks by e per 1 / this second. */
     slideRateHz: z.number().min(0.5).max(60).default(7),
     /** Two joining views become one when they show the same place within this (m). */
     slideEndM: z.number().min(0.001).max(1).default(0.05),
     /** Straight halves: they turn from side by side to stacked only when the other way is this much better. */
     straightTurnAt: z.number().min(1).max(4).default(1.25),
+    /** Line width, arrow size and the arrows' distance from the lines: % of the screen's height. */
     lineWidthPct: z.number().min(0).max(5).default(0.45),
+    /** A line is full once its two views look at places this far apart (m): it fades in as a view splits off. */
+    lineFullM: z.number().min(0.01).max(20).default(1.5),
     arrowInsetPct: z.number().min(0).max(20).default(2.6),
     arrowSizePct: z.number().min(0.1).max(10).default(1.5),
+    /** The arrow to a downed survivor is this much bigger. */
+    arrowDownedScale: z.number().min(1).max(4).default(1.5),
     /** A phone's inputs wait this long on the TV before they move its survivor, so a late one leaves no gap. */
     playOutS: z.number().min(0).max(0.2).default(0.025),
     /** They play at most this much faster or slower to keep that wait. */
     playOutRate: z.number().min(0).max(0.5).default(0.1),
     /** More than this waiting (a stall): the surplus plays at once. */
     playOutMaxS: z.number().min(0.05).max(2).default(0.2),
+    /** The wait is averaged over about this many inputs, and this much too long or short (s) asks for the full `playOutRate`. */
+    playOutMarginInputs: z.number().min(1).max(200).default(16),
+    playOutMarginFullS: z.number().min(0.001).max(1).default(0.03),
+    /** A flame cone goes out when no input was played for this long (s). */
+    flameOutS: z.number().min(0.05).max(2).default(0.15),
   })
   .strict()
   .refine((t) => t.viewMinM <= t.viewMaxM, { message: "viewMinM must not exceed viewMaxM" })

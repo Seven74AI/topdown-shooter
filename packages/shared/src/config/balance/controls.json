@@ -58,14 +58,26 @@
     "leastShare": 0.2,
     "joinAt": 0.8,
     "joinHoldS": 0.4,
+    "crampedJoinAt": 0.95,
+    "crampedHoldS": 2.5,
+    "giveMore": 0.1,
+    "giveBackHz": 0.5,
+    "jumpM": 0.8,
+    "jumpShare": 0.03,
+    "stepMaxS": 0.1,
     "slideRateHz": 7,
     "slideEndM": 0.05,
     "straightTurnAt": 1.25,
     "lineWidthPct": 0.45,
+    "lineFullM": 1.5,
     "arrowInsetPct": 2.6,
     "arrowSizePct": 1.5,
+    "arrowDownedScale": 1.5,
     "playOutS": 0.025,
     "playOutRate": 0.1,
-    "playOutMaxS": 0.2
+    "playOutMaxS": 0.2,
+    "playOutMarginInputs": 16,
+    "playOutMarginFullS": 0.03,
+    "flameOutS": 0.15
   }
 }
