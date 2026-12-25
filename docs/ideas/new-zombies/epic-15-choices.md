@@ -79,3 +79,5 @@ The Stalker's legs, round 2 (2026-12-25): takes C (lunge) and D (upright run, re
 **The designer's pick for the Stalker's legs, 2026-12-25:** "35D": the upright run, with the shorter back and gown, built on `epic-15-legs`. The standing, near and death pictures get the same body and are shown to the designer.
 
 The crossed-out bolt (36B, 37A, choice 39) is in the main version since 2026-12-25 (PR #98, light review and narrow re-review clean).
+
+15.8 part A, the rope pair, is in the main version since 2026-12-25 (PR #96): full review, two narrow re-review rounds; the last one-line fix (d6c30600, no shivering near a corner) read by the main session, its test fails without the line. Part B (owner and dog) is on `story-15-8b`; the story stays in progress until it is in.
