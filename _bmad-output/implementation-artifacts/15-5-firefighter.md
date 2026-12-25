@@ -84,10 +84,10 @@ The rules and numbers above were approved on 2026-12-24. Waiting for the designe
 
 ### Changed against the plan
 
-- **An approved line changed: "The Behemoth and teammates in the cone: unchanged".** Now the jet stops for everybody (main session's choice 18, designer's review pending). Reason: the picture stops the jet at the circle, and the boss behind it went on losing health with no flame on it. Now drawn flame on its body means damage, and none means none; the edge is tested. In still 383 it loses 0. Only the jet changed: molotovs and car fires never hurt the Behemoth, before or now (6.5 D4).
-- **Zombies behind the circle** don't burn either, for the same reason (main session's choice 16, designer's review pending).
-- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (main session's choice 14, own commit `cd823e6`; **undone for players 2026-12-25, designer's 14 B**). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire. Now no loadout can be flame weapons only. One exception: a saved run from before that already holds two.
-- **The mist** (main session's choice 17, designer's review pending) rolls out when fire first comes near him and stays until he falls. It is thinner while it rolls out, so it is never pick-up white. Who joins later sees it roll out again.
+- **An approved line changed: "The Behemoth and teammates in the cone: unchanged".** Now the jet stops for everybody (designer's 18 A). Reason: the picture stops the jet at the circle, and the boss behind it went on losing health with no flame on it. Now drawn flame on its body means damage, and none means none; the edge is tested. In still 383 it loses 0. Only the jet changed: molotovs and car fires never hurt the Behemoth, before or now (6.5 D4).
+- **Zombies behind the circle** don't burn either, for the same reason (designer's 16 A).
+- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (main session's choice 14, own commit `cd823e6`; **undone for players 2026-12-25, designer's 14 B**). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire; since 14 B that is so again.
+- **The mist** (designer's 17 A) rolls out when fire first comes near him and stays until he falls. It is thinner while it rolls out, so it is never pick-up white. Who joins later sees it roll out again.
 - **The new-zombie card can't cover the boss bar in a real run:** new types arrive only in waves 4 to 9, never in endless; the Behemoth comes in wave 10 and every fifth after. `cast.test.ts` checks 300 seeds over 60 waves. Only the dev switch or an admin can bring both together.
 
 ### Found in the browser, not by a unit test

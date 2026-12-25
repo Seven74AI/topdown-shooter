@@ -1,7 +1,10 @@
 /** Story 15.2, choice 4 (designer 2026-12-25, B: "Don't count Sleepers there"): what waits for a share of the wave comes as without Sleepers. */
 import { describe, expect, it } from "vitest";
 import { bundledBalanceFiles, loadBalance } from "../config/balance";
+import { TICK_DT_S } from "../config/constants";
 import { createWorld, type World } from "../core/world";
+import { updateBoss } from "../boss/behemoth";
+import { BOSS_STATE } from "../boss/bossState";
 import { triggerPointReached } from "../events/specialEvents";
 import type { ScheduleEntry } from "../events/eventState";
 import { DOWNTOWN_MAP } from "../map/downtown";
@@ -76,6 +79,30 @@ describe("a share of the wave has come: laid-down Sleepers don't count", () => {
     expect(haveCome(w, w.waves.size)).toBe(true);
     w.waves.queued = 1;
     expect(haveCome(w, w.waves.size)).toBe(false);
+  });
+
+  it("the Behemoth comes at half of those that come, as many as without Sleepers", () => {
+    const at = (cast: "sleeper" | "screamer"): number => {
+      const w = wave(5, cast);
+      w.debug.bossWaves = [5];
+      let came = -1;
+      play(w, () => {
+        updateBoss(w, TICK_DT_S);
+        if (came < 0 && w.boss.state !== BOSS_STATE.NONE) came = w.waves.size - w.waves.queued - laidDown(w);
+      });
+      expect(came).toBeGreaterThanOrEqual(Math.round(w.waves.size * balance.boss.arriveAtFraction));
+      return came;
+    };
+    expect(at("sleeper")).toBe(at("screamer"));
+  });
+
+  it("fixed zombies due at the wave's very end still come: they get the last places among those that walk in", () => {
+    const w = wave(7, "sleeper");
+    expect(w.waves.fixedTotal).toBe(2);
+    w.waves.fixedAtList[0] = w.waves.size - 2;
+    w.waves.fixedAtList[1] = w.waves.size - 1;
+    play(w, () => {});
+    expect([w.waves.queued, w.waves.fixedServed, w.waves.fixedSpawned[BRUTE]]).toEqual([0, 2, 2]);
   });
 
   it("a dev wave mix lays none down: its Sleepers count as they come", () => {
