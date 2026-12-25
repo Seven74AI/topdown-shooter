@@ -21,7 +21,7 @@ function seenAt(m: number, deg: number): boolean {
 
 describe("Story 15.4: who watches it", () => {
   it("the approved numbers", () => {
-    expect(T).toMatchObject({ hp: 80, speedMps: 5, damage: 30, windupS: 0.25, reward: 20, maxAlive: 1, hearsScream: false, attackIntervalS: 1.5 });
+    expect(T).toMatchObject({ hp: 80, speedMps: 5, damage: 30, windupS: 0.55, reward: 20, maxAlive: 1, hearsScream: false, attackIntervalS: 1.5 });
     expect(S).toEqual({ watchM: 12, watchHalfDeg: 35, lingerS: 0.25, nearM: 3 });
     expect(T.speedMps).toBeGreaterThan(balance.player.speedMps);
   });

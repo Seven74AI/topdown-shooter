@@ -18,7 +18,7 @@ import { zombieTypeOf } from "./zombiePool";
  * - Watched it is frozen: state FROZEN, or FROZEN_NEAR (hands up) when the nearest standing player was within `nearM` as it
  *   froze; the picture never changes while it stays frozen. It doesn't walk, hit or get pushed; bullets hurt it.
  * - It stays frozen `lingerS` after the last look (its own clock `spitTicks`: a Stalker has no spit).
- * - Not watched it is an ordinary zombie, fast, with a short windup (`windupS`: the arms open). A look during the windup stops
+ * - Not watched it is an ordinary zombie, fast, with a windup (`windupS`: the arms open; 0.55 s, long enough for a slow line: `tools/netsim/stalker.test.ts`). A look during the windup stops
  *   the blow, on its very last tick too: this runs before the zombies move and hit. The next one starts from zero.
  *
  * No randomness, no allocation per tick.

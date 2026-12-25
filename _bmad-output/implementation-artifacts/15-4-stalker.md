@@ -67,7 +67,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 ## Tasks
 
 - [x] 1. Rules: type, states, balance, `zombies/stalker.ts`, movement, turret, bots, cast; protocol 12; tests
-- [ ] 2. Online: sent to every phone, body and picture change on one sample, red mark while frozen; room and lag tests
+- [x] 2. Online: sent to every phone, body and picture change on one sample, red mark while frozen; room and lag tests
 - [ ] 3. Look: art, frames, poses, death, eyes, card, feedback list; stills against the picked page
 - [ ] 4. Sounds: ST1-A, ST2-A, ST3-A
 - [ ] 5. Browser checks, measurements, stills 370 to 379, record

@@ -237,6 +237,7 @@ export {
   MAX_WIRE_ZOMBIE_STATE,
   MAX_WIRE_ZOMBIE_TYPE,
   boostedOfTypeState,
+  FROZEN_RUSH_BIT,
   SCREAM_RUSH_BIT,
   isScreamClockTypeState,
   wireType,
