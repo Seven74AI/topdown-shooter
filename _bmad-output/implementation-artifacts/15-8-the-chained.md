@@ -206,6 +206,8 @@ What it does to a player who stands still (hits by the line a minute, before →
 
 Two bodies turn back once per pass each, so nobody flips to and fro at an edge. Between two edges 5 or 6 m apart the line hits 3.0 → 8.3 and 3.0 → 9.0 times. Between edges 2.5 to 4 m apart one of three spots is never touched, before and after; no map has such a place. (The 1.0 → 5.4 and 2.9 → 9.3 of review 2 are hits in 90 s at other spots.)
 
+**Re-review 2, 2026-12-25** (the last round): R1, `forgetWay` and the edge fix are good. One medium, from the corner fix: 4 to 7 m from both walls the pair shivered, because past the player the two spots move along with them and the corner rule went on and off. In the corner the way past the player now ends at once (`pastTicks` 1). Ticks with a step back in 50 s at (4.5, 4.5): 205 → at most 20 (the test's limit). One low is in `deferred-work.md` (a pinched pair trembles).
+
 **Merge with master** (PR #97 and #98): in `runStateMachine.ts` master no longer switches the machines on when a build phase or the extraction starts (choice 24B: their 2 s run on), so only `clearPair` stays there; the file is master's plus one `clearPair` for each way out of a wave. The stamps of fire, matter and molotov were rebuilt with `npm run art:fx`; their pictures are the same bytes.
 
 Measured again with these fixes in: 340 cities × 3 cases (only city 131 with one shut in never arrives, as before), god mode 40, 40 and 39 of 40, bots 4.38, 6.53 and 8.22 waves: the same as before the fixes. The slow line: 177, 168, 172, 176 and 202 hits, unfair 0, 0, 4, 9 and 92, missed 0, 0, 1, 0 and 7.
@@ -214,5 +216,5 @@ Measured again with these fixes in: 340 cities × 3 cases (only city 131 with on
 
 - 2026-12-25: part A built, merged with master (15.7, PR #94), PR #96. Status → review.
 - 2026-12-25: review of part A (code at 3eaa1b1e), ten findings, all fixed: a changed phone can't walk through the tight line (1); the pair turns and comes back also near walls and edges (2); a torn line never stays (3); a berserk one is marked as one of the wave's last (4); the slow line measured with 24 seeds (5); whoever waits comes along on the line, so cities 1037 and 1130 get free (6); the tight sound isn't heard again when the same pair comes back into view (7); the car alarm calls both or none, no closures per tick (8); the record (9); a test for every guard named (10).
-- 2026-12-25: re-review 1: a silent or skipped input no longer hides the way walked (R1); in a corner they walk at the player and bite (R2, choice 38); beside an edge the line is still tight.
+- 2026-12-25: re-review 1: a silent or skipped input no longer hides the way walked (R1); in a corner they walk at the player and bite (R2, choice 38); beside an edge the line is still tight. Re-review 2: no shivering near a corner.
 - 2026-12-25: the designer's 30B: the tight line lies under a blackout's dark.
