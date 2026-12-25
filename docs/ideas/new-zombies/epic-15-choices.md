@@ -48,3 +48,5 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 **Measured after the choice** (builder's numbers, 15.4 at `7b56c02f`; review pending): 15 on a slow line: 0 of 300 who turned in time were hit, 100 of 100 who ran straight away were. 13: a reach of 0.05 m gives the same hits as 1.2 m now that it runs on.
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
+
+To tell the designer with 31 to 34: the review of 15.8 A found that the pair often didn't turn round and come back near walls and edges (a safe spot). The fix makes the approved rule work, so the line hits a player who stands still about three times as often as in the first build (1.6 to 5.0 a minute in the reviewer's runs; no change for one who keeps moving).
