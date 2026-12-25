@@ -219,3 +219,9 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 - **Texture memory of a full cast** (owner: phone test). Characters, measured by the reviewer of part B: 83.8 MB of sheets and 51.5 MB of kept copies for the worst cast of a run (Looter, Chained, Lineman, Firefighter), 106.6 and 69.1 MB in endless. The Chained are 25.3 MB of the sheets, the next biggest 9.3. Look at it on a real phone.
 - **Who joins as an owner and a dog arrive sees the dog as a still picture until its sheets are baked** (low; owner: main session; review L3). `castSeen` bakes one type first, all its looks in their order; the pair's own looks (one of three owners, one of three dogs) first would need `requestCast` to take looks.
 - **Two tied ones pinched between the player and something solid tremble by 4 to 8 cm** (low, looks only, they still bite; owner: main session). Found by the re-review of 15.8: city 2, a player 4.5 m from the left and bottom edges; city 6, 5.5 m. Older than the corner and edge fixes.
+
+## From Story 16.2 (2026-12-25)
+
+- **A dropped player's "reconnecting m:ss" stands still while a TV room is frozen** (low, looks only; owner: Story 16.3, which builds the phones' screens; review L8). `heldUntilTick` is counted against `state.tick`, which doesn't move in a freeze, while the server's hold runs on the real clock. The seat can therefore end before the shown time does.
+- **The TV's Results keeps "RUN REWARDS / Saving…" for ever** (low, looks only; owner: Story 16.6; re-review N1). `run.rewards` goes only to seats; `ResultsScreen.tsx:189` shouldn't draw the card when `screen.tv`.
+- **A run's row can stay `open` until the server's next start** (low, older than 16.2; owner: main session). A normal room where only a waiting late joiner is left, the Save and quit write fails, and that joiner goes back to the lobby. Found with a simulated joiner in the 16.2 re-review.

@@ -175,10 +175,11 @@ describe("Story 8.11 one patch per tick (F3)", () => {
     let next: PlayerInput | undefined;
     const queue = ctrl.queueInput.bind(ctrl);
     vi.spyOn(ctrl, "queueInput").mockImplementation((id, input) => {
-      queue(id, input);
-      if (id !== hostId || input.seq !== 41) return;
+      const queued = queue(id, input);
+      if (id !== hostId || input.seq !== 41) return queued;
       const s = slotOf();
       next = { ...(s.ring[(s.head + s.count - 1) % s.ring.length] as PlayerInput) };
+      return queued;
     });
     sendInput(host, { ...NEUTRAL_INPUT, seq: 41 });
     await vi.waitFor(() => expect(next).toBeDefined());

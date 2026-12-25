@@ -4616,3 +4616,124 @@ As a team, I want two zombies to kill together, so that we have to count down ou
 **Then** it knocks them 1 m; and when one body dies, the other goes berserk and runs at 4 m/s, dragging the line
 **And** each pair is at random two people on a rope or an owner and a dog on a leash; the rope can be built first
 **And** its looks are the designer's picks (RP-A, RP-B, RP-C; DG-A, DG-B, DG-C), drawn in `docs/art/new-zombies/src/z/`; its sounds are picked before the build
+
+## Epic 16: TV mode (one screen, phones as controllers)
+
+Up to 4 players in one room play on one TV: phones log in and act as controllers, and the TV shows the fight with a dynamic diagonal split. Designer 2026-12-25: "a mode where a tv is the screen and player use their phone to login and then as controller", "We can make a dynamic split screen". Picks: SP B, PH A, BD A, MX A (no mix with online friends), DV A (a computer plugged into the TV first). The designer tests at the end (16.9). Same server, same fight rules (`sprint-change-proposal-2026-12-25-tv-mode.md`, ADR-08). Order: 16.1 → 16.2 → (16.3 ∥ 16.4) → 16.5 → (16.6 ∥ 16.7) → 16.8 → 16.9.
+
+### Story 16.1: Delay and split-screen spike
+
+As a designer, I want to know early whether a phone, the server and a TV react fast enough together, so that we fix the delay before building on it.
+
+**Acceptance Criteria:**
+
+**Given** a throwaway branch with a screen client and controller clients on a real game server
+**When** a script moves a stick and watches the screen client's picture, on a clean line and with `?lag=50&jitter=20`
+**Then** the report gives the thumb-to-picture delay (median and 95th percentile) without the TV's own delay, against a target of 150 ms, and what each step costs
+**And** it compares frame times with 1, 2 and 4 diagonal views at 150 zombies and blackout, and says plainly that a machine without a graphics card gives only a comparison
+**And** it recommends go, or go after a named delay fix; no spike code is part of the game (its scripts stay under `docs/art/tv-mode/spike` as a record)
+
+### Story 16.2: The TV's seat
+
+As a player, I want to open the game on the TV and see a code to scan, so that my friends can join without typing.
+
+**Acceptance Criteria:**
+
+**Given** the TV page
+**When** it opens a room
+**Then** it shows a QR code and the 4-letter code; the TV holds a screen seat with no survivor, is never host, never votes, never readies and never counts as a player; 4 phones can still join
+**And** it receives every living zombie and every event
+**And** a TV reload returns to the same run; if the TV is gone, the fight freezes for up to 2 minutes, then follows the rules for a run nobody is connected to
+**And** the server forwards each controller's input to the TV the moment it arrives (16.1 report: 87 ms instead of 221 ms on a 50 ms line)
+**And** one room has at most one TV, and players without a TV play exactly as before
+**And** the protocol bump is logged (NR-3)
+
+### Story 16.3: Phones as controllers
+
+As a player, I want to log in on my phone and use it as my controller, so that I keep my name, look and unlocks.
+
+**Acceptance Criteria:**
+
+**Given** a TV room's code or QR
+**When** I open it on my phone
+**Then** I join as today (guest or account), tap Ready, and the first phone in is the host
+**And** in a wave I see two sticks, my health, ammo and money, and my swap, consumable and ping buttons (PH A), not the fight
+**And** aim assist works as on a phone today, and my shots are judged against what the TV showed
+**And** the screen stays awake where the browser allows it, with a no-op fallback (NR-2)
+**And** the phone receives no zombie stream
+
+### Story 16.4: Dynamic diagonal split
+
+As a group on a sofa, I want the screen to split when we separate and join when we meet, so that we can go where we want.
+
+**Acceptance Criteria:**
+
+**Given** 1 to 4 survivors
+**When** they fit together
+**Then** there is one view, 24 to 36 m wide
+**And** when they no longer fit, the screen splits into 2 to 4 views at the 36 m scale; survivors who fit together share a view
+**And** the dividing line is diagonal and turns so each view lies on the side where its survivors are (SP B); no view is smaller than one fifth of the screen
+**And** views join only at 80 % of the splitting distance; standing still at the limit never flickers (tested with stateful sweeps)
+**And** the TV predicts every survivor from the forwarded inputs with the shared movement code and corrects to the server; `delay.ts` shows a median of at most 150 ms on a 50 ms line, with no visible stutter
+**And** each view has arrows to survivors in other views; all numbers are in the balance files
+**And** straight halves and quarters exist as a fallback layout
+
+### Story 16.5: Darkness and effects in every view
+
+As a player, I want the night, fog and rain to be right in every view, so that a split never shows too much or too little.
+
+**Acceptance Criteria:**
+
+**Given** 2 to 4 views at each decay stage
+**When** the city is dark or foggy
+**Then** each view shows darkness, flashlights, fog, rain, shakes and the boss as one view does today
+**And** what is visible in a view follows the survivors of that view
+**And** four views with 150 zombies hold the frame target on the computer plugged into the TV, or the quality steps down by itself
+
+### Story 16.6: TV display and sound
+
+As a player, I want to read the TV from the sofa, so that I rarely look down.
+
+**Acceptance Criteria:**
+
+**Given** a run on the TV
+**When** a wave, event, twist, objective or boss is on
+**Then** the TV shows it once for everyone, with a small health bar, name and colour per player, readable at 3 m on a 1080p screen
+**And** sounds play on the TV only; a sound heard in several views plays once, at its loudest
+**And** the layout is a designer pick on a proposal page before the build
+
+### Story 16.7: Shop and building with a phone
+
+As a player, I want to shop on my phone and place buildings on the TV, so that all four of us can spend at the same time.
+
+**Acceptance Criteria:**
+
+**Given** a build phase
+**When** I open the shop on my phone
+**Then** I see only my own cards, money and Ready button
+**And** I pick a building on my phone and carry its ghost on the TV in my colour; the stick moves it, buttons rotate, place and cancel (BD A)
+**And** repair, upgrade, sell and move work the same way, and the server's placement rules do not change
+
+### Story 16.8: The whole run on the TV
+
+As a player, I want the end of a run to work on the TV too, so that we can play from the lobby to Results.
+
+**Acceptance Criteria:**
+
+**Given** a TV run
+**When** someone goes down, is out, loses the connection or votes
+**Then** revive, waiting, the 2-minute seat and the vote work as today, with the vote on the phone and its result on the TV
+**And** an out or disconnected survivor gets no view of their own
+**And** the extraction film plays in one full view; Results are on the TV, my rewards on my phone; Back to lobby keeps the room
+**And** save and resume work from a TV room
+
+### Story 16.9: Game night on a real TV
+
+As a designer, I want to test the whole mode on my TV, so that it feels good before friends rely on it.
+
+**Acceptance Criteria:**
+
+**Given** 16.1 to 16.8 done and deployed
+**When** the designer plays with 2 and then 4 phones on a computer plugged into the TV
+**Then** delay, frame rate, the split, readability and spawns near small views are judged and the findings fixed
+**And** the TV browsers tried are listed as working or not

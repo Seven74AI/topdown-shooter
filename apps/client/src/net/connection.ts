@@ -4,6 +4,7 @@ import {
   cityProbe,
   NET_PROTOCOL_VERSION,
   RUN_ROOM_NAME,
+  SCREEN_NAME,
   err,
   isRoomCode,
   normalizeRoomCode,
@@ -110,7 +111,7 @@ export function recoveryFailure(e: unknown): "seat_kept" | "gone" | "removed" | 
   if (message === "seat_kept") return "seat_kept";
   if (message === "removed") return "removed"; // Story 8.3 review M3: gone for good, with its own message
   // Story 8.2: `run_full` (no slot for me) never changes by retrying.
-  if (message === "run_started" || message === "balance_mismatch" || message === "invalid_options" || message === "already_joined" || message === "run_full") return "gone";
+  if (message === "run_started" || message === "balance_mismatch" || message === "invalid_options" || message === "already_joined" || message === "run_full" || message === "screen_taken") return "gone";
   if (code === 522 && /not found/i.test(message)) return "gone";
   return "network";
 }
@@ -122,6 +123,26 @@ export function recoveryFailure(e: unknown): "seat_kept" | "gone" | "removed" | 
 export async function rejoinGame(roomId: string, name: string): Promise<RecoveryJoin<RunConnection>> {
   try {
     const room = await sdk().joinById<RunStateView>(roomId, options("join", name, await recoveryAccount()));
+    return { ok: true, room: counted(room as RunConnection) };
+  } catch (e) {
+    return { ok: false, reason: recoveryFailure(e) };
+  }
+}
+
+/** Story 16.2: a TV room, with this page as its screen (no account: a TV is no player). */
+export async function createTv(): Promise<Result<RunConnection, string>> {
+  try {
+    const room = await sdk().create<RunStateView>(RUN_ROOM_NAME, { ...options("create", SCREEN_NAME), role: "screen" } satisfies JoinOptions);
+    return ok(counted(room as RunConnection));
+  } catch (e) {
+    return err(joinErrorText(e));
+  }
+}
+
+/** Story 16.2 (AC 3, 8): takes this device's TV seat back with a fresh join (the server knows it by the guest token). */
+export async function rejoinTv(roomId: string): Promise<RecoveryJoin<RunConnection>> {
+  try {
+    const room = await sdk().joinById<RunStateView>(roomId, { ...options("join", SCREEN_NAME), role: "screen" } satisfies JoinOptions);
     return { ok: true, room: counted(room as RunConnection) };
   } catch (e) {
     return { ok: false, reason: recoveryFailure(e) };

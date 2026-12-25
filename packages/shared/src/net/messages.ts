@@ -177,6 +177,9 @@ export const S2C = {
   RUN_SAVED: "run.saved",
   /** `{}` (Story 8.5, E8-S8): to the host only: the save failed; the room stays open and play goes on. */
   RUN_SAVE_FAILED: "run.save_failed",
+  // ── Story 16.2 (TV mode) ──
+  /** `ScreenJoined`: to the TV only, when it takes or takes back the screen seat (never `run.joined`: it has no player). */
+  SCREEN_JOINED: "screen.joined",
 } as const;
 export type S2CType = (typeof S2C)[keyof typeof S2C];
 
@@ -191,13 +194,17 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // Stories 14.1 to 14.4: 8 = the wave twists, the difficulty (`lobby.difficulty`), and the Screamer and Riot zombie (types 6 / 7,
 // the "sped up" bit, state 7, events 140–142).
 // Story 15.1: 9 = the horde record's typeState is a u16 (32 types, 32 states), and the run's cast (`cast` in `RunState`).
-export const NET_PROTOCOL_VERSION = 16;
+// Story 16.2: 17 = the screen seat (`role` in the join, `controller` in `run.joined`, `screen.joined`, the two TV messages).
+// Story 15.8, part B: 18 = the Chained's dog (type 15) and the leash (`pairKind` 2 to 4).
+export const NET_PROTOCOL_VERSION = 18;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →
  * phone). Story 8.11: `INPUT` (phone → server, `encodeInput`/`decodeInput`; replaces the msgpack `input.send`).
+ * Story 16.2 (`net/screen.ts`): `SCREEN_REPORT` (TV → server: the tick it draws), `INPUT_FORWARDED` (server → TV: one
+ * controller's input, sent the moment it is accepted).
  */
-export const BYTES = { HORDE_FRAME: 1, INPUT: 2 } as const;
+export const BYTES = { HORDE_FRAME: 1, INPUT: 2, SCREEN_REPORT: 3, INPUT_FORWARDED: 4 } as const;
 
 /** `RunState.phase` (Story 3.1: the run state machine's phases, `run/runStateMachine.ts`). */
 export type { RunPhase } from "../run/runStateMachine";
@@ -211,8 +218,9 @@ export type { RunPhase } from "../run/runStateMachine";
  * Story 8.2: `run_started` only while the run shows Results ("This run is ending"); `run_full` — every free slot is taken
  * or kept for a teammate's held or remembered seat (J3, decision E8-J3). Story 8.3: `removed` — the host removed this
  * seat from the room (H3, decision E8-H2: for the room's lifetime).
+ * Story 16.2: `screen_taken` — this TV room already has its TV (another device's).
  */
-export type JoinRefusal = "invalid_options" | "balance_mismatch" | "run_started" | "rate_limited" | "already_joined" | "seat_kept" | "update_required" | "run_full" | "removed" | "save_busy" | "save_gone" | "save_unavailable" | "save_too_old" | "city_too_old";
+export type JoinRefusal = "invalid_options" | "balance_mismatch" | "run_started" | "rate_limited" | "already_joined" | "seat_kept" | "update_required" | "run_full" | "removed" | "save_busy" | "save_gone" | "save_unavailable" | "save_too_old" | "city_too_old" | "screen_taken";
 
 /** Players per run (architecture › Run Room Rules); slots are 0 to MAX_PLAYERS − 1. */
 export const MAX_PLAYERS = 4;
@@ -294,6 +302,11 @@ export const joinOptionsSchema = z
      * cap (`MAX_CLIENT_MESSAGE_BYTES`) still applies.
      */
     look: z.unknown().optional(),
+    /**
+     * Story 16.2: this device is the room's TV, not a player. With intent "create" it makes a TV room; with "join" it
+     * takes back the TV seat it already had. Absent for a phone.
+     */
+    role: z.literal("screen").optional(),
   })
   .strict();
 
@@ -632,7 +645,17 @@ export interface RunJoined {
   playerId: string;
   slot: number;
   tickRateHz: number;
+  /** Story 16.2: only in a TV room (absent otherwise): this phone is a controller, the fight is on the TV; no horde frames come. */
+  controller?: true;
 }
+
+/** `screen.joined` payload (Story 16.2). */
+export interface ScreenJoined {
+  tickRateHz: number;
+}
+
+/** The fixed name a TV joins with (the join options need one; nothing shows or saves it). */
+export const SCREEN_NAME = "TV";
 
 /** Why a player left (Story 2.11): `left` = a consented leave (Leave game), else `disconnected`. */
 /** Story 8.3: `removed` — the host removed them (H3). */

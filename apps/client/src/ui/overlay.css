@@ -4788,3 +4788,88 @@ button.lobby__district {
     min-height: 48px;
   }
 }
+
+/* Story 16.2: the TV page's lobby (/tv), plain and readable from a sofa (sizes follow the screen); Story 16.6 designs it. */
+.tv {
+  --tv-u: min(1vw, 1.78vh); /* 1 % of a 16:9 screen's width */
+  gap: calc(var(--tv-u) * 2);
+  background: #0e1113;
+}
+.tv__note {
+  margin: 0;
+  font-size: calc(var(--tv-u) * 2);
+  color: #f5c542;
+}
+.tv__room {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--tv-u) * 6);
+}
+.tv__join {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.tv__qr {
+  width: calc(var(--tv-u) * 28);
+  height: calc(var(--tv-u) * 28);
+}
+.tv__label {
+  margin: calc(var(--tv-u) * 1.5) 0 0;
+  font-size: calc(var(--tv-u) * 1.8);
+  color: #bbb;
+}
+.tv__code {
+  margin: 0;
+  font: 700 calc(var(--tv-u) * 7) / 1.1 "Oswald", system-ui, sans-serif;
+  letter-spacing: 0.15em;
+  text-indent: 0.15em; /* the last letter's spacing, so the code stays centred */
+}
+.tv__players {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tv-u) * 1.2);
+  width: calc(var(--tv-u) * 42);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tv__player {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 1.5);
+  min-height: calc(var(--tv-u) * 7);
+  padding: 0 calc(var(--tv-u) * 1.5);
+  border: 2px solid #3b4048;
+  border-radius: 6px;
+  background: #1a1d21;
+  font-size: calc(var(--tv-u) * 2.6);
+}
+.tv__player--open {
+  border-style: dashed;
+  background: none;
+  color: #8f97a2;
+}
+.tv__colour {
+  flex: none;
+  width: calc(var(--tv-u) * 2.6);
+  height: calc(var(--tv-u) * 2.6);
+  border-radius: 50%;
+}
+.tv__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv__ready {
+  flex: none;
+  font-size: calc(var(--tv-u) * 2);
+  color: #8f97a2;
+}
+.tv__ready--on {
+  color: #34c759;
+}

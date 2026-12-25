@@ -22,9 +22,9 @@ describe("Story 8.1 reconnect wiring", () => {
 
   it("main.ts passes the takeover and the recovered room to the lobby store, resumes a saved seat, and runs the hidden-tab rescue", () => {
     const src = client("main.ts");
-    expect(src).toMatch(/rejoin: \(\) => c\.rejoinGame\(room\.roomId,/);
-    expect(src).toMatch(/onRecovered: \(next\) => \{[\s\S]*?enterRoom\(next, c\);/);
-    expect(src).toMatch(/\nresumeSavedSeat\(\);/);
+    expect(src).toMatch(/rejoin: \(\) => \(tv \? c\.rejoinTv\(room\.roomId\) : c\.rejoinGame\(room\.roomId,/);
+    expect(src).toMatch(/onRecovered: \(next\) => \{[\s\S]*?enterRoom\(next, c, tv\);/);
+    expect(src).toMatch(/\nif \(isTvPath\([^\n]*\)\) openTv\(\);[^\n]*\nelse resumeSavedSeat\(\);/); // Story 16.2: /tv has a seat of its own
     expect(src).toMatch(/shouldRescueReload\(hiddenForMs, performance\.now\(\) - shownAt, linkStore\.get\(\)\.status === "reconnecting"\)\) location\.reload\(\)/);
   });
 
@@ -38,6 +38,12 @@ describe("Story 8.1 reconnect wiring", () => {
     expect(client("ui", "App.tsx")).toMatch(/<ConnectionOverlay \/>/);
     expect(client("render", "PlayerView.ts")).toMatch(/protectBlinkAlpha\(this\.noBlink \? 0 : p\.protectTicks, timeMs\)/); // Story 12.2: no blink while extracting
     expect(client("sim", "NetSimHost.ts")).toMatch(/p\.protectTicks = s\.protectTicks;/);
+  });
+
+  it("Story 16.2 review L6: the TV page reloads for a new version before it shows the button; an opened room allows the next one", () => {
+    const main = client("main.ts");
+    expect(main).toMatch(/const refresh = needsRefresh\(error\);\s*if \(refresh && tvReloadStore\.take\(\)\) return location\.reload\(\);/);
+    expect(main).toMatch(/if \(!r\.ok\) return r\.error;\s*tvReloadStore\.clear\(\);/);
   });
 
   it("the server holds drops, freezes the tick, and uses the patient transport", () => {

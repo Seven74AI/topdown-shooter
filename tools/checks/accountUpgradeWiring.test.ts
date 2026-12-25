@@ -55,7 +55,8 @@ describe("Story 7.6 wiring (account upgrade, login, merge)", () => {
     expect(r).toMatch(/if \(!loginIpAllowed\(ip, authDeps\)\) throw ctx\.error\(429[\s\S]*?const body = recoverRequestSchema/);
     expect(r).toMatch(/if \(out\.deviceToken !== undefined\) setGuestCookie\(ctx, out\.deviceToken\);/);
     const room = read(`${SRV}rooms/RunRoom.ts`);
-    expect(room).toMatch(/this\.unregisterDevices = registerRoomDevices\(\(\) => Array\.from\(this\.members\.values\(\), \(m\) => m\.guestTokenHash\)\);/);
+    // Story 16.2 review L7: every member's device, and the TV's
+    expect(room).toMatch(/this\.unregisterDevices = registerRoomDevices\(\(\) => \{\s*const devices = Array\.from\(this\.members\.values\(\), \(m\) => m\.guestTokenHash\);\s*if \(this\.screen\) devices\.push\(this\.screen\.guestTokenHash\);[^\n]*\s*return devices;/);
     expect(room).toMatch(/override onDispose\(\): void \{\s*this\.unregisterDevices\?\.\(\);/);
     expect(read(`${SRV}test/bootTestServer.ts`).match(/resetAccountLimiters\(\);/g)?.length).toBe(2);
     // review L1 / L2: the join re-checks the ticket's device row and refuses a token in the middle of a switch

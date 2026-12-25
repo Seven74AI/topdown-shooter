@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseJoinPath } from "./route";
+import { isTvPath, parseJoinPath } from "./route";
 
 describe("parseJoinPath", () => {
   it("returns the code of a share link, uppercased", () => {
@@ -28,3 +28,12 @@ describe("parseJoinPath", () => {
   });
 });
 
+
+describe("isTvPath (Story 16.2)", () => {
+  it("is /tv after the base path, any case, optional slash; nothing else", () => {
+    for (const p of ["/tv", "/tv/", "/TV"]) expect(isTvPath(p)).toBe(true);
+    for (const p of ["/", "/tvs", "/tv/x", "/j/TV", "/j/tv", "/x/tv", ""]) expect(isTvPath(p)).toBe(false);
+    expect(isTvPath("/topdown-shooter/tv", "/topdown-shooter/")).toBe(true);
+    expect(isTvPath("/tv", "/topdown-shooter/")).toBe(false);
+  });
+});

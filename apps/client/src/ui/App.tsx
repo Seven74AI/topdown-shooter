@@ -4,6 +4,7 @@ import { InRunMenu } from "./InRunMenu";
 import { ShopScreen } from "./ShopScreen";
 import { StartScreen } from "./StartScreen";
 import { LobbyScreen } from "./LobbyScreen";
+import { TvScreen } from "./TvScreen";
 import { ProgressScreen } from "./ProgressScreen";
 import { AccountScreen } from "./AccountScreen";
 import { SurvivorEditor } from "./SurvivorEditor";
@@ -28,6 +29,7 @@ export function App({ joinCode = null }: AppProps) {
     <>
       <StartScreen joinCode={joinCode} />
       <LobbyScreen />
+      <TvScreen />
       <ProgressScreen />
       <AccountScreen />
       <SurvivorEditor />

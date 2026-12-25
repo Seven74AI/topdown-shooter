@@ -207,6 +207,9 @@ function windowMin(secs: Int32Array, mins: Float64Array, nowMs: number, value: n
 }
 
 const SLOTS = 256;
+/** Story 16.2: as a view centre's x (`send`, `encode`): no view, every living zombie (the TV shows several players at once). */
+export const EVERYWHERE = Number.NEGATIVE_INFINITY;
+const WHOLE_WORLD: Readonly<Rect> = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity };
 /** Story 8.13: acks kept for the trend (20 Hz: 0.8 s, over HORDE_LINE_TREND_SPAN_MS even with every other tick acked). */
 const TREND_SAMPLES = 16;
 const ACT_NONE = 0;
@@ -451,7 +454,7 @@ export class HordeEncoder {
    */
   private collect(world: World, px: number, py: number): number {
     const z = world.zombies;
-    const r = viewRect(world.map, px, py, HORDE_VIEW_MARGIN_M, this.rect);
+    const r = px === EVERYWHERE ? WHOLE_WORLD : viewRect(world.map, px, py, HORDE_VIEW_MARGIN_M, this.rect);
     let n = queryRect(world.zombieGrid, z.x, z.y, r.minX, r.minY, r.maxX, r.maxY, this.ids);
     for (let k = 0; k < this.rusherCount && n < this.capacity; k++) {
       const id = this.rushers[k] as number;

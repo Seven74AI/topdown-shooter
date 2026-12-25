@@ -88,6 +88,8 @@ export {
   type StreamName,
 } from "./core/seedStreams";
 export { INPUT_ACK_MASK, INPUT_BYTES, INPUT_FORMAT, INPUT_STICK_STEPS, NEUTRAL_INPUT, VIEW_TICK_SCALE, ackTickFrom, decodeInput, decodeInputAck, decodeInputSendMs, encodeInput, playerInputSchema, quantizeInput, viewTickOfInput, type PlayerInput } from "./net/input";
+export { FORWARDED_INPUT_BYTES, SCREEN_REPORT_BYTES, SCREEN_REPORT_FORMAT, decodeForwardedInput, decodeScreenReport, encodeForwardedInput, encodeScreenReport, type ScreenReport } from "./net/screen"; // Story 16.2
+export { SCREEN_NAME, type ScreenJoined } from "./net/messages"; // Story 16.2
 export { PLACEHOLDER_MAP, type DistrictBounds, type DistrictMap, type SpawnPoint } from "./map/placeholderMap";
 export {
   COVER_KINDS,

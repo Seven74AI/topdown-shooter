@@ -6,6 +6,9 @@ import {
   NET_EVENT_KIND,
   BYTES,
   INPUT_BYTES,
+  SCREEN_REPORT_BYTES,
+  encodeScreenReport,
+  spectateTarget,
   NEUTRAL_INPUT,
   clampGrabAim,
   grabAim,
@@ -269,6 +272,9 @@ export class NetSimHost implements SimHost {
   private readonly hordeSample = new HordeSample();
 
   private accumulatorS = 0;
+  /** Story 16.2: time since the TV's last report, and its bytes (reused). */
+  private reportS = 0;
+  private readonly reportBytes = new Uint8Array(SCREEN_REPORT_BYTES);
   /** Story 8.9: my step rate from the server's queue depth. */
   private readonly pacing = new StepPacing();
   /** Story 8.9: freeze episodes (render tick past the newest horde frame) and whether one is on. */
@@ -324,6 +330,7 @@ export class NetSimHost implements SimHost {
   // World like on the server (no ring, no arrow, no aim-assist target); it comes back when the hold ends.
   // Story 8.2 (J4): a WAITING teammate (a late joiner watching a wave) has no body either: it is not in the server World.
   private readonly dropMissing = (_p: PlayerState, id: string): void => {
+    if (this.screen && id === this.localPlayerId) return; // Story 16.2: the TV's stand-in
     const s = this.latest?.players.get(id);
     if (!s || ((s.heldUntilTick > 0 || s.waiting === true) && id !== this.localPlayerId)) removePlayer(this.world, id);
   };
@@ -452,8 +459,14 @@ export class NetSimHost implements SimHost {
     return st >= 1 && this.world.decay.stage === st;
   }
 
+  /** Story 16.2: this is the TV's host: no player of the room, it watches as an out player does and reports the tick it draws. */
+  get screen(): boolean {
+    return this.session.screen;
+  }
+
   /** Story 8.2 (J4, AC 4): I am a late joiner watching this wave (`waitingView`): no body, no input, the camera spectates. */
   get waiting(): boolean {
+    if (this.screen) return true;
     const state = this.session.room.state;
     return waitingView(state?.players?.get(this.localPlayerId), state?.phase).waiting;
   }
@@ -847,6 +860,10 @@ export class NetSimHost implements SimHost {
 
   /** One input per 50 ms step, like LocalSimHost; at most 5 per frame, the rest dropped. */
   private stepInputs(frameDtS: number): void {
+    if (this.screen) {
+      if (this.linkUp()) this.reportDrawn(frameDtS);
+      return;
+    }
     // Story 8.2 (J4): a waiting late joiner sends nothing (the server has no body for it), like an offline step.
     // Story 12.2 (AC 3): nothing is sent during the extraction (the server ignores player input then).
     if (!this.linkUp() || this.waiting || this.session.room.state?.phase === "extract") {
@@ -914,6 +931,29 @@ export class NetSimHost implements SimHost {
     return this.heldBuf;
   }
 
+  /**
+   * Story 16.2: the mirror's own "player" on a TV: out (never drawn, nobody's target), where the watched survivor is, so
+   * the camera stays there when nobody stands. The camera follows the lowest standing slot, as an out player's does.
+   */
+  private standIn(): void {
+    const tv = this.world.players.get(this.localPlayerId) ?? addPlayer(this.world, this.localPlayerId, this.world.map.widthM / 2, this.world.map.heightM / 2);
+    tv.status = "out";
+    const watched = spectateTarget(this.world, this.localPlayerId);
+    if (!watched) return;
+    tv.x = watched.x;
+    tv.y = watched.y;
+  }
+
+  /** Story 16.2: `BYTES.SCREEN_REPORT`, once per 50 ms step: the tick the TV draws, and the line's ack (Story 8.13). */
+  private reportDrawn(frameDtS: number): void {
+    this.reportS += frameDtS;
+    if (this.reportS < TICK_DT_S) return;
+    this.reportS %= TICK_DT_S; // after a hidden tab: one, never a burst
+    const newest = Math.max(this.snapshots.latestTick, this.horde.latestTick);
+    encodeScreenReport(viewTickOf(Math.min(this.renderTickNow, this.snapshots.latestTick)), newest, this.now(), this.reportBytes);
+    this.session.room.sendBytes(BYTES.SCREEN_REPORT, this.reportBytes); // copied synchronously
+  }
+
   /** Writes the latest room state (and the interpolated poses) into the mirror World. */
   private applyState(): void {
     const state = this.session.room.state;
@@ -921,6 +961,7 @@ export class NetSimHost implements SimHost {
     this.latest = state;
     this.world.players.forEach(this.dropMissing);
     state.players.forEach(this.addMissing);
+    if (this.screen) this.standIn();
     this.world.players.forEach(this.writePlayer);
     this.world.players.forEach(this.writeReviver);
     this.world.teamWiped = state.phase === "results";
