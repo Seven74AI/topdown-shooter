@@ -389,7 +389,7 @@ describe("HordeBuffer", () => {
     });
   });
 
-  it("Story 15.7: a Grabber that snatches, holds or slips says with its last bit that it rushes, not that a scream hurries it; a Walker's bit is the scream's", () => {
+  it("Stories 15.7, 15.8: a Grabber that snatches, holds or slips, and one of the Chained that lost its partner, say with its last bit that they rush, not that a scream hurries them; a Walker's bit is the scream's", () => {
     const { push, sample, out } = setup();
     const world = createWorld({ balance: loadBalance(), seed: 0, systems: { waves: () => {} } });
     const type = ZOMBIE_TYPES.indexOf("grabber");
@@ -406,6 +406,11 @@ describe("HordeBuffer", () => {
     for (const st of [ZOMBIE_STATE.SNATCH, ZOMBIE_STATE.HOLD, ZOMBIE_STATE.SLIP]) {
       expect(seen(st, true), `state ${st}`).toEqual([true, false]);
       expect(seen(st, false), `state ${st}`).toEqual([false, false]);
+    }
+    const chained = ZOMBIE_TYPES.indexOf("chained");
+    for (const st of [ZOMBIE_STATE.BERSERK_WINDUP, ZOMBIE_STATE.BERSERK]) {
+      expect(seen(st, true, chained), `state ${st}`).toEqual([true, false]);
+      expect(seen(st, false, chained), `state ${st}`).toEqual([false, false]);
     }
     expect(seen(ZOMBIE_STATE.CHASE, true)).toEqual([false, true]);
     expect(seen(ZOMBIE_STATE.CHASE, true, 0)).toEqual([false, true]);

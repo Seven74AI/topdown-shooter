@@ -9,6 +9,8 @@ import { castVote, endWave } from "../run/runStateMachine";
 import { captureRunSave, type RunSave } from "./runSave";
 import { restoreRunSave, resumeSavedRun } from "./restore";
 import { playToBuild } from "./saveFixtures";
+import { linkPair, partnerOf } from "../zombies/chained";
+import { killZombie, removeZombie, spawnZombie } from "../zombies/zombiePool";
 
 /** Story 12.2 (AC 18, X7): `extract` is never saved; a save taken in the vote (8.4–8.6 S12) still extracts on resume. */
 const balance = loadBalance();
@@ -59,6 +61,26 @@ describe("Story 12.2: a vote save resumes into the extraction", () => {
     resumeSavedRun(w);
     expect(w.players.size).toBe(2);
     for (const q of w.players.values()) expect([q.grabPhase, q.grabWire, q.grabBy, q.grabTick, q.grabEndTick, q.grabSafeTick]).toEqual([GRAB.NONE, "", 0, 0, 0, 0]);
+  });
+
+  it("Story 15.8: wave 10 ends while one of the Chained runs, then with a pair that is tied: no pair in the vote, in its save and in the resumed run", () => {
+    for (const mad of [true, false]) {
+      const { world, seats } = playToBuild({ players: 2, waves: 10, buildings: 2 });
+      world.run.phase = "wave"; // back into wave 10
+      const a = spawnZombie(world, "chained", 20, 14, true);
+      const b = spawnZombie(world, "chained", 20, 16, true);
+      linkPair(world, a, b);
+      if (mad) killZombie(world, a, "p0", "pistol");
+      expect(world.chained.serial).toBeGreaterThan(0);
+      endWave(world);
+      expect([world.run.phase, world.chained.serial, partnerOf(world, b)]).toEqual(["vote", 0, -1]);
+      for (const id of mad ? [b] : [a, b]) removeZombie(world, id); // (a save has no zombies)
+      const save = json(captureRunSave(world, seats, meta));
+      expect([save.phase, /chain|pair/i.test(JSON.stringify(save))]).toEqual(["vote", false]);
+      const w = restoreRunSave(save, { balance, map: DOWNTOWN_MAP }).world;
+      resumeSavedRun(w);
+      expect([w.chained.serial, w.chained.a, w.chained.b, w.zombies.aliveCount]).toEqual([0, -1, -1, 0]);
+    }
   });
 
   it("an extract-phase World refuses a capture (phase_extract)", () => {

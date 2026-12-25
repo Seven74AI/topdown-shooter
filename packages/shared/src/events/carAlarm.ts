@@ -1,10 +1,11 @@
 import { ticksFor } from "../core/time";
+import { lurePair } from "../zombies/chained";
 import type { World } from "../core/world";
 import type { CoverObject, DistrictMap } from "../map/districtMap";
 import { mutationApplies } from "../map/obstacles";
 import { stageForWave } from "../decay/decayState";
 import { requestLureFields, dropLureFields } from "../zombies/flowField";
-import { isFleeingState, isLyingState, ZOMBIE_STATE, isRushState } from "../zombies/zombieTypes";
+import { isBerserkState, isFleeingState, isLyingState, ZOMBIE_STATE, isRushState } from "../zombies/zombieTypes";
 import { segmentBoxEntryT } from "../combat/cover";
 import { EVENT_PHASE, EVENT_KINDS } from "./eventState";
 import { centre, setEventPhase, teamCentre, type EventModule } from "./common";
@@ -128,7 +129,7 @@ function lureNearby(world: World, ticksLeft: number): void {
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
     const st = z.state[id] as number;
-    if (isRushState(st) || isLyingState(st) || st === ZOMBIE_STATE.STAMPEDE || isFleeingState(st)) { // Story 15.3: nor a Looter that runs
+    if (isRushState(st) || isBerserkState(st) || isLyingState(st) || st === ZOMBIE_STATE.STAMPEDE || isFleeingState(st)) { // Story 15.3: nor a Looter that runs
       z.lureTicks[id] = 0;
       continue;
     }
@@ -140,6 +141,7 @@ function lureNearby(world: World, ticksLeft: number): void {
     const dy = (z.y[id] as number) - ccy;
     if (dx * dx + dy * dy <= r2) z.lureTicks[id] = ticksLeft;
   }
+  lurePair(world); // Story 15.8: one of the two hears it: both go
 }
 
 function clearLure(world: World): void {

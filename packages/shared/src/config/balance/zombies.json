@@ -228,6 +228,37 @@
         "viewSlackS": 0.15,
         "viewDrift": 0.25
       }
+    },
+    "chained": {
+      "hp": 40,
+      "speedMps": 1.8,
+      "damage": 10,
+      "attackIntervalS": 1.0,
+      "radiusM": 0.35,
+      "reward": 10,
+      "maxAlive": 2,
+      "tie": {
+        "lengthM": 4,
+        "tightM": 3.6,
+        "besideM": 2,
+        "steadyM": 3,
+        "pastS": 3,
+        "moveM": 0.02,
+        "knockM": 1,
+        "knockS": 0.2,
+        "againS": 1.5,
+        "lateS": 0.75,
+        "fileAfterS": 3,
+        "fileGapM": 1.5,
+        "fileNearM": 0.75,
+        "fieldEveryS": 0.5,
+        "stillM": 0.5,
+        "swapS": 1,
+        "rearS": 0.7,
+        "berserkMps": 4,
+        "berserkDamage": 15,
+        "apartM": 0.8
+      }
     }
   },
   "spitCaps": { "maxLiveSpits": 24, "maxLivePuddles": 32 },

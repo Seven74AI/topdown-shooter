@@ -37,6 +37,7 @@ import {
   FROZEN_RUSH_BIT,
   isFrozenState,
   isRushing,
+  saysRushing,
   inRect,
   packTypeState,
   wireState,
@@ -471,7 +472,7 @@ export class HordeEncoder {
       this.tY[id] = quantizePos(y);
       this.tHeading[id] = this.heading[id] as number;
       // Story 5.4: the burning bit; Story 14.3: the "sped up" bit
-      const quick = isGrabberBusyState(z.state[id] as number) ? isRushing(world, id) : (z.boostTicks[id] as number) > 0; // Story 15.7
+      const quick = saysRushing(z.state[id] as number) ? isRushing(world, id) : (z.boostTicks[id] as number) > 0; // Stories 15.7, 15.8
       this.tTypeState[id] = packTypeState(wireType(z.type[id] as number, quick), wireState(z.state[id] as number, (z.igniteTicks[id] as number) > 0));
       if (isFrozenState(z.state[id] as number) && isRushing(world, id)) this.tTypeState[id] = (this.tTypeState[id] as number) | FROZEN_RUSH_BIT; // Story 15.4
       const clock = isScreamClockTypeState(this.tTypeState[id] as number);

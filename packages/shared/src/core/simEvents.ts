@@ -105,6 +105,8 @@ export type SimEvent =
   | { type: "run.extracted"; wave: number; endless: boolean }
   /** Story 12.2: a survivor is in the helicopter (walked onto the pad, or boarded on their own: out, held, the timeout). */
   | { type: "player.boarded"; playerId: string }
+  /** Story 15.8: the line between the two Chained moved over this standing player and knocks them along (dirX, dirY). */
+  | { type: "chained.swept"; playerId: string; x: number; y: number; dirX: number; dirY: number; ageS?: number }
   /** Story 12.2: the walk timed out (`evac.walkTimeoutS`): everyone left on the ground was boarded at once (12.3 fades through black). */
   | { type: "run.extract_cut" }
   /** Story 12.2: everyone is aboard; the helicopter lifts off at server tick `tick` (= `extract.liftedAtTick`). */

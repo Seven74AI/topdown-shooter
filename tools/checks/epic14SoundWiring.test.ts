@@ -66,6 +66,16 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     expect(scene).toContain("this.zombieView.grabs = this.grabberView;");
     expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.grabberView?.destroy()");
   });
+  it("Story 15.8: the line between the Chained: every event once, drawn right after the zombies whose hands hold it, silent in a pause; it gives both bodies their look", () => {
+    const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
+    expect(loop.split("this.chainedView?.handle(e)")).toHaveLength(2);
+    const at = ["const events = host.drainEvents();", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.chainedView?.draw("].map((k) => scene.indexOf(k));
+    expect(at[0]).toBeGreaterThan(0);
+    expect(at).toEqual([...at].sort((p, q) => p - q));
+    expect(part(scene, "this.chainedView?.draw(", "\n")).toContain("this.localHost?.paused === true ? 0 : deltaMs / 1000, this.fogAt, this.objectiveHeard(host));");
+    expect(scene).toContain("this.zombieView.pairLooks = this.chainedView;");
+    expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.chainedView = null;");
+  });
   it("Story 15.6: the Lineman's view: every event once; who feeds and how dark the machines are before anything is drawn; every view of a machine reads that one power; his hum ends with the scene", () => {
     const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
     expect(loop.split("this.linemanView?.handle(e, host.world)")).toHaveLength(2);

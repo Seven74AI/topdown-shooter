@@ -68,6 +68,16 @@ Page 3 (35 the Stalker's stepping legs, 36 the icon over a switched-off turret, 
 
 **The designer's answer to page 3, 2026-12-25:** "36B, 37A. Not answered: 35. Note: For the first one, plz redo from scratch the legs looks really off". So: the crossed-out bolt, on turrets and floodlights (built on `epic-15-choices-3`); the Stalker's legs are drawn again from scratch, three takes, for the blow and the run together, and shown before anything is built.
 
-Choice 38 (15.8, 2026-12-25, for the designer at the end): in a corner of the map there is no room for the tied pair to spread, so there they walk straight at you and bite like Walkers, and the line doesn't hit. Without it a player in a corner was never touched by them. Next number: 39.
+Choice 38 (15.8, 2026-12-25, for the designer at the end): in a corner of the map there is no room for the tied pair to spread, so there they walk straight at you and bite like Walkers, and the line doesn't hit. Without it a player in a corner was never touched by them. 
 
 24B and 27B are in the main version since 2026-12-25 (PR #97, reviewed: 24B clean, 27B two picture fixes, narrow re-review clean).
+
+Choice 39 (icon, 2026-12-25, for the designer at the end): the crossed-out bolt sits lower than on the picked still, on its own machine's top edge. With two turrets stacked it was drawn on the upper one, which still worked. Next number: 40.
+
+The Stalker's legs, round 2 (2026-12-25): takes C (lunge) and D (upright run, recommended), playing live on the page of page 3 (same link, sources in `docs/art/new-zombies/review-4/`; drawings on branch `epic-15-legs`). The back and gown are shorter in both. Waiting for the pick.
+
+**The designer's pick for the Stalker's legs, 2026-12-25:** "35D": the upright run, with the shorter back and gown, built on `epic-15-legs`. The standing, near and death pictures get the same body and are shown to the designer.
+
+The crossed-out bolt (36B, 37A, choice 39) is in the main version since 2026-12-25 (PR #98, light review and narrow re-review clean).
+
+15.8 part A, the rope pair, is in the main version since 2026-12-25 (PR #96): full review, two narrow re-review rounds; the last one-line fix (d6c30600, no shivering near a corner) read by the main session, its test fails without the line. Part B (owner and dog) is on `story-15-8b`; the story stays in progress until it is in.

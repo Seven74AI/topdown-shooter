@@ -3,19 +3,20 @@
  "family": "status",
  "page": "docs/art/photoreal-5/src/atlas/status.atlas.ts",
  "image": "status.webp",
- "imageSha": "8b0b217c4a60db0e",
- "chromium": "158.0.8127.36",
- "sourcesHash": "d11f46f6c4b9253d",
+ "imageSha": "2825b82bef362f6f",
+ "chromium": "159.0.8154.112",
+ "sourcesHash": "3dfed6769ab6e078",
  "sources": [
   "docs/art/photoreal-5/src/atlas/status.atlas.ts",
   "docs/art/photoreal-5/src/kit.ts",
+  "docs/art/photoreal-5/src/status-off.ts",
   "docs/art/photoreal-5/src/telegraphs-r2-status.ts"
  ],
- "width": 1180,
- "height": 100,
+ "width": 1310,
+ "height": 132,
  "frames": {
   "fx_status_badge_a": {
-   "x": 2,
+   "x": 132,
    "y": 2,
    "w": 96,
    "h": 96,
@@ -25,7 +26,7 @@
    "sh": 96
   },
   "fx_status_chevron_a": {
-   "x": 270,
+   "x": 400,
    "y": 2,
    "w": 60,
    "h": 78,
@@ -35,7 +36,7 @@
    "sh": 96
   },
   "fx_status_drop_a": {
-   "x": 453,
+   "x": 583,
    "y": 2,
    "w": 60,
    "h": 75,
@@ -45,7 +46,7 @@
    "sh": 96
   },
   "fx_status_flame_0": {
-   "x": 392,
+   "x": 522,
    "y": 2,
    "w": 59,
    "h": 76,
@@ -55,7 +56,7 @@
    "sh": 96
   },
   "fx_status_flame_1": {
-   "x": 515,
+   "x": 645,
    "y": 2,
    "w": 58,
    "h": 71,
@@ -65,7 +66,7 @@
    "sh": 96
   },
   "fx_status_flame_2": {
-   "x": 332,
+   "x": 462,
    "y": 2,
    "w": 58,
    "h": 77,
@@ -75,7 +76,7 @@
    "sh": 96
   },
   "fx_status_heart_a": {
-   "x": 575,
+   "x": 705,
    "y": 2,
    "w": 70,
    "h": 65,
@@ -85,7 +86,7 @@
    "sh": 96
   },
   "fx_status_jaw_bot": {
-   "x": 820,
+   "x": 950,
    "y": 2,
    "w": 90,
    "h": 57,
@@ -95,7 +96,7 @@
    "sh": 96
   },
   "fx_status_jaw_top": {
-   "x": 647,
+   "x": 777,
    "y": 2,
    "w": 90,
    "h": 58,
@@ -104,8 +105,18 @@
    "sw": 96,
    "sh": 96
   },
+  "fx_status_nopower_a": {
+   "x": 2,
+   "y": 2,
+   "w": 128,
+   "h": 128,
+   "ox": 0,
+   "oy": 0,
+   "sw": 128,
+   "sh": 128
+  },
   "fx_status_plus_a": {
-   "x": 190,
+   "x": 320,
    "y": 2,
    "w": 78,
    "h": 78,
@@ -115,7 +126,7 @@
    "sh": 96
   },
   "fx_status_sheen_0": {
-   "x": 1177,
+   "x": 1307,
    "y": 2,
    "w": 1,
    "h": 1,
@@ -125,7 +136,7 @@
    "sh": 96
   },
   "fx_status_sheen_1": {
-   "x": 1118,
+   "x": 1248,
    "y": 2,
    "w": 25,
    "h": 49,
@@ -135,7 +146,7 @@
    "sh": 96
   },
   "fx_status_sheen_2": {
-   "x": 912,
+   "x": 1042,
    "y": 2,
    "w": 35,
    "h": 54,
@@ -145,7 +156,7 @@
    "sh": 96
   },
   "fx_status_sheen_3": {
-   "x": 1083,
+   "x": 1213,
    "y": 2,
    "w": 33,
    "h": 49,
@@ -155,7 +166,7 @@
    "sh": 96
   },
   "fx_status_sheen_4": {
-   "x": 1145,
+   "x": 1275,
    "y": 2,
    "w": 24,
    "h": 35,
@@ -165,7 +176,7 @@
    "sh": 96
   },
   "fx_status_sheen_5": {
-   "x": 1171,
+   "x": 1301,
    "y": 2,
    "w": 4,
    "h": 9,
@@ -175,7 +186,7 @@
    "sh": 96
   },
   "fx_status_shield_a": {
-   "x": 100,
+   "x": 230,
    "y": 2,
    "w": 88,
    "h": 95,
@@ -185,7 +196,7 @@
    "sh": 96
   },
   "fx_status_splash_a": {
-   "x": 949,
+   "x": 1079,
    "y": 2,
    "w": 80,
    "h": 53,
@@ -195,7 +206,7 @@
    "sh": 96
   },
   "fx_status_star_a": {
-   "x": 1031,
+   "x": 1161,
    "y": 2,
    "w": 50,
    "h": 50,
@@ -205,7 +216,7 @@
    "sh": 96
   },
   "fx_status_swirl_a": {
-   "x": 739,
+   "x": 869,
    "y": 2,
    "w": 79,
    "h": 58,

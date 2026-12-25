@@ -96,6 +96,7 @@ import { ACID_CUE_MS, FireCue } from "../render/fireCue";
 import { StatusIconView } from "../render/StatusIconView";
 import { FirefighterView } from "../render/FirefighterView";
 import { LinemanView } from "../render/LinemanView";
+import { ChainedView } from "../render/ChainedView";
 import { GrabberView, holdShown } from "../render/GrabberView";
 import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
@@ -818,6 +819,7 @@ export class GameScene extends Phaser.Scene {
   private firefighterView: FirefighterView | null = null; // Story 15.5
   private linemanView: LinemanView | null = null; // Story 15.6
   private grabberView: GrabberView | null = null; // Story 15.7
+  private chainedView: ChainedView | null = null; // Story 15.8
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
@@ -1103,6 +1105,9 @@ export class GameScene extends Phaser.Scene {
     this.zombieView.feeds = linemanView.feeds;
     this.grabberView = new GrabberView(this); // Story 15.7
     this.zombieView.grabs = this.grabberView;
+    this.chainedView = new ChainedView(this); // Story 15.8
+    this.zombieView.pairLooks = this.chainedView;
+    this.chainedView.bodyLook = (id) => this.zombieView?.drawnLook(id) ?? 0;
     // every view of a machine reads the same power
     if (this.turretView) this.turretView.power = linemanView.power;
     if (this.buildingView) this.buildingView.power = linemanView.power;
@@ -1234,6 +1239,7 @@ export class GameScene extends Phaser.Scene {
       this.linemanView = null;
       this.grabberView?.destroy(); // Story 15.7
       this.grabberView = null;
+      this.chainedView = null; // Story 15.8
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -2614,6 +2620,7 @@ export class GameScene extends Phaser.Scene {
       this.explosionView?.handle(e, this.acidClockS);
       this.firefighterView?.handle(e, host.world); // Story 15.5: what went out is heard
       this.linemanView?.handle(e, host.world); // Story 15.6: the flash from machine to Lineman, and back
+      this.chainedView?.handle(e); // Story 15.8: the line that bends, the one that fell
       if (e.type === "fire.doused") this.cityView?.fireView.doused(e.index, e.ageS ?? 0);
       this.molotovView?.handle(e, this.acidClockS); // Story 5.12: fire zones and their throws' direction
       if (this.blackoutNow) this.blackoutFlash(e); // Story 6.3 (AC 4, D4): muzzle and explosion flashes light the dark
@@ -2747,6 +2754,7 @@ export class GameScene extends Phaser.Scene {
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
     this.firefighterView?.draw(host.world, this.fogAt, ev.x, ev.y, ev.width, ev.height, this.objectiveHeard(host));
     this.linemanView?.draw(host.world, this.fogAt, this.objectiveHeard(host));
+    if (this.zombieView) this.chainedView?.draw(host.world, this.zombieView, this.localHost?.paused === true ? 0 : deltaMs / 1000, this.fogAt, this.objectiveHeard(host)); // Story 15.8
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3
     this.eventView?.update(this.localHost?.paused === true ? 0 : deltaMs / 1000, host.serverTick, ev.x, ev.y, ev.width, ev.height, this.cameras.main.width, this.cameras.main.height, dpr(), this.eventInsets);
     this.updateObjective(host, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 14.5

@@ -209,3 +209,11 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 - **A bot can still end with only fire in two forced cases** (owner: main session; bots only, the sims never hit them). `botPolicy.ts › errand` steps off a crate only when no other errand comes first: (1) both crates have landed (or a survivor waits) and the bot stands on the Radio's with its gun in hand; (2) it revives a mate who lies on the crate.
 - **A bot can bounce at a crate's edge** while its target stands exactly behind the crate and never moves (zombies frozen by the test). With live zombies it always ended (44 of 44).
+
+## From Story 15.8 (2026-12-25)
+
+- **Ten ordinary zombies wedge at (25, 25) on Downtown and the wave never ends: a real bug, not a flaky run, and it is on plain master (4e32f7c) too** (owner: main session; crowd pushing against solids, `zombieAi.ts` pass 2). From decay stage 3 on, the sandbags `sandbags_south` (x 22.5 to 25.5, y 22.5 to 23.5) and the car `curb_car_south` (x 26 to 28, y 24 to 28.5) leave a 0.5 m slot, and ten bodies come to rest against both.
+  - Found in `runHeadless({ seed: 10, players: 4, god: true })` (seed 10, 4 bots) with the cast Screamer (wave 4) + Chained (wave 5): wave 7, all still from tick 5980 on. 1 Bloater, 2 Spitters, 6 Walkers, 1 Crawler in CHASE, nobody of the Chained alive; the players stand at (30.8, 12.5).
+  - Repro without a run: Downtown, `setDecayStageCheat(world, 3)`, phase `wave`, players at (30.84, 12.46), and in this order bloater (25.5, 24), spitter (25.638, 25.563), walkers (24.844, 25.975) (24.118, 25.483) (23.934, 23.85) (24.917, 24.469) (25.65, 24.758), spitter (24.754, 23.85), crawler (24.116, 24.654), walker (24.899, 25.169). After 6000 ticks nobody has moved, on master and here; also while the players walk 6 m west. Without the stage's sandbags they come loose within 2 s.
+  - 119 of 120 god-mode runs with the Chained end; this is the one.
+- **Two tied ones pinched between the player and something solid tremble by 4 to 8 cm** (low, looks only, they still bite; owner: main session). Found by the re-review of 15.8: city 2, a player 4.5 m from the left and bottom edges; city 6, 5.5 m. Older than the corner and edge fixes.

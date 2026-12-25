@@ -1,4 +1,4 @@
-import { BOUNTY_NONE_WIRE, DROP_PHASE, OBJECTIVE_STATE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, bodiesSeen, bossSlotOf, castMask, consumableIndex, quantizeHeading, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
+import { BOUNTY_NONE_WIRE, DROP_PHASE, OBJECTIVE_STATE, LOOT_BAG, CONSUMABLE_NONE, EVENT_KIND_NONE_WIRE, EVENT_NONE, PAIR_KIND, bodiesSeen, bossSlotOf, castMask, consumableIndex, pairKind, quantizeHeading, zombieNetId, type Balance, type Building, type PlayerState as SimPlayer, type World } from "@topdown/shared";
 import type { RunController } from "../../run/RunController";
 import { BossState, BuildingState, CastState, ObjectiveState, type PlayerState, type RunState } from "./RunState";
 
@@ -51,6 +51,13 @@ export function syncState(state: RunState, controller: RunController): void {
   if (state.cast.bodies !== bodies) state.cast.bodies = bodies;
   if (state.cast.looterLeft !== world.looter.left) state.cast.looterLeft = world.looter.left; // Story 15.3
   if (state.cast.looterBag !== world.looter.bag) state.cast.looterBag = world.looter.bag;
+  const pair = pairKind(world); // Story 15.8
+  if (state.cast.pairKind !== pair) state.cast.pairKind = pair;
+  if (pair !== PAIR_KIND.NONE) {
+    const { a, b, genA, genB } = world.chained;
+    if (state.cast.pairA !== zombieNetId(a, genA)) state.cast.pairA = zombieNetId(a, genA);
+    if (state.cast.pairB !== zombieNetId(b, genB)) state.cast.pairB = zombieNetId(b, genB);
+  }
   syncLootBag(state, world); // Story 7.12
 }
 
