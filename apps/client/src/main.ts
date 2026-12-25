@@ -39,6 +39,7 @@ import type { RunConnection } from "./net/connection";
 import { isRoomCode, type Result } from "@topdown/shared";
 import { RUN_SAVED_TEXT, SERVER_RESTARTING_TEXT, serverNotice } from "./net/serverNotice";
 import { seatStore, tvSeatStore } from "./net/seatStore";
+import { tvReloadStore } from "./net/tvReloadStore";
 import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvLostNote, tvOnlineUi } from "./net/tvPage";
 import type { TvRoomCard } from "./ui/uiState";
 import { shareLink } from "./ui/share";
@@ -243,6 +244,7 @@ function openTv(note = ""): void {
     .then(async ([c, { qrPath }]) => {
       const r = await openTvRoom(tvSeatStore, c);
       if (!r.ok) return r.error;
+      tvReloadStore.clear();
       const link = shareLink(r.value.roomId);
       const { path, size } = qrPath(link);
       enterRoom(r.value, c, { code: r.value.roomId, link, qr: path, qrSize: size });
@@ -254,6 +256,7 @@ function openTv(note = ""): void {
       tvOpening = false;
       if (error === null) return;
       const refresh = needsRefresh(error);
+      if (refresh && tvReloadStore.take()) return location.reload(); // review L6: once; then the button
       uiStore.set({ kind: "tv", room: null, note: error, button: refresh ? "refresh" : "retry" });
       if (!refresh) tvRetry = setTimeout(() => openTv(note), TV_RETRY_MS);
     });

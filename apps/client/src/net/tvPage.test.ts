@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BYTES, NET_NONE, S2C, type RunPhase } from "@topdown/shared";
 import type { UiScreen } from "../ui/uiState";
@@ -8,6 +10,7 @@ import { lobbyStore } from "./lobbyStore";
 import { seatStore, tvSeatStore, type SavedSeat, type SeatStore } from "./seatStore";
 import { SERVER_RESTARTING_TEXT } from "./serverNotice";
 import { SCREEN_PLAYER_ID } from "./session";
+import { tvReloadStore } from "./tvReloadStore";
 import { TV_TEXT, openTvRoom, tvLostNote, tvOnlineUi, type TvConnection } from "./tvPage";
 
 const room = (id: string) => ({ roomId: id }) as unknown as RunConnection;
@@ -105,5 +108,25 @@ describe("Story 16.2: the lobby store follows a TV's room", () => {
     expect(tvSeatStore.load()).toEqual({ roomId: "ABCD", token: "ABCD:tok", name: "TV" });
     expect(seatStore.load()).toBeNull();
     expect(handlers.has(BYTES.INPUT_FORWARDED)).toBe(true); // the SDK warns about a message nobody listens to
+  });
+});
+
+describe("Story 16.2 review L6: one automatic reload for a new version", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("once, again only after a room opened, and never when it can't be remembered", () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+    expect([tvReloadStore.take(), tvReloadStore.take()]).toEqual([true, false]);
+    tvReloadStore.clear();
+    expect(tvReloadStore.take()).toBe(true);
+    vi.stubGlobal("sessionStorage", undefined);
+    expect(tvReloadStore.take()).toBe(false);
+    expect(() => tvReloadStore.clear()).not.toThrow();
+  });
+
+  it("main.ts: a refresh error reloads before the button is shown; an opened room allows the next one", () => {
+    const main = readFileSync(join(__dirname, "..", "main.ts"), "utf8");
+    expect(main).toMatch(/const refresh = needsRefresh\(error\);\s*if \(refresh && tvReloadStore\.take\(\)\) return location\.reload\(\);/);
+    expect(main).toMatch(/if \(!r\.ok\) return r\.error;\s*tvReloadStore\.clear\(\);/);
   });
 });
