@@ -34,8 +34,8 @@ describe("Story 15.4: a Stalker on a slow line (?lag=150&loss=1)", () => {
     expect(Math.max(...rs.map((r) => r.offM))).toBeLessThan(0.02); // the wire's step
   });
 
-  it("50 who turned on the last step before the arms open: none is hit", () => {
-    const rs = tries(50, 5000, true);
+  it.each([5000, 5500])("50 who turned on the last step before the arms open (seeds from %i): none is hit", (seed) => {
+    const rs = tries(50, seed, true);
     expect([rs.length, hit(rs)]).toEqual([50, 0]);
   });
 

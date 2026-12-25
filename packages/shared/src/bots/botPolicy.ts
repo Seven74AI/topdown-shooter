@@ -12,7 +12,7 @@ import { MAX_PLAYERS } from "../net/messages";
 import { MUZZLE_OFFSET_M } from "../config/constants";
 import { zombieTypeOf } from "../zombies/zombiePool";
 import { isRushing } from "../zombies/screamer";
-import { isFleeingState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
+import { isFleeingState, isFrozenState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
 import { wayRoundShield } from "../zombies/shield";
 import { bulletLineClear } from "../combat/cover";
 import { segmentCircleT } from "../math/sweep";
@@ -942,7 +942,9 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     out.zombie.flankSide = shield ? wayRoundShield(shield.arcDeg, zs.facing[bid] as number, bx, by, p.x, p.y, world.balance.bots.flankMarginDeg) : 0; // Story 14.4
     if (out.zombie.flankSide !== 0) out.zombie.flankSide = sideRound(world, p, bx, by, out.zombie.flankSide, out);
     out.zombie.boss = bid < 0;
-    out.zombie.rushing = bid < 0 || isRushing(world, bid); // Story 6.5: the bots hunt the Behemoth like the last rushers (out of range: walk to it)
+    const state = bid < 0 ? 0 : (zs.state[bid] as number);
+    // Story 6.5: the bots hunt the Behemoth like the last rushers (out of range: walk to it). Story 15.4: and a frozen Stalker of the last ones (a screaming Screamer, as before, not).
+    out.zombie.rushing = bid < 0 || isRushState(state) || (isFrozenState(state) && isRushing(world, bid));
     heldByShield(world, p, out);
     out.zombie.withShields = anyShield && bid >= 0 && out.zombie.rushing;
     if (out.zombie.withShields && (out.zombie.distM > self.rangeM || (out.zombie.flankSide !== 0 && out.zombie.distM > world.balance.bots.flankWithinM))) huntStep(world, p.x, p.y, bx, by, out);

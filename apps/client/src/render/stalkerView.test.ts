@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DOWNTOWN_MAP, ZOMBIE_STATE, addPlayer, createWorld, loadBalance, spawnZombie, type ZombieTypeId } from "@topdown/shared";
+import { DOWNTOWN_MAP, ZOMBIE_STATE, addPlayer, createWorld, killZombie, loadBalance, spawnZombie, type ZombieTypeId } from "@topdown/shared";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
@@ -242,6 +242,31 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
       g.draw();
     }
     expect([...seen]).toEqual(["still", "death1", "death2", "death3", "death4", "death5"].map((k) => `zx_stalker_${k}`));
+  });
+
+  it("a teammate kills a frozen one outside my screen: back there nothing stands, and a Walker in its slot looks like a Walker", () => {
+    const g = stage("stalker", true);
+    const cam = (g.fs.scene as unknown as { cameras: { main: { worldView: { x: number; right: number } } } }).cameras.main.worldView;
+    g.run(0.1, 0);
+    g.stop(FROZEN);
+    g.draw();
+    expect(g.on().join()).toContain("zx_stalker_still");
+    [cam.x, cam.right] = [100, 148];
+    g.draw();
+    g.zv.killed(g.id, "pistol");
+    killZombie(g.w, g.id, "p1", "pistol");
+    for (let i = 0; i < 90; i++) g.draw(); // 1.4 s: longer than its fall (0.8 s)
+    [cam.x, cam.right] = [0, 48];
+    g.draw();
+    expect(g.on().filter((f) => /stalker/.test(f))).toEqual([]);
+    g.w.tick += 1000; // the slot is held for a moment before it is used again
+    let id = -1;
+    for (let i = 0; i < 2000 && id !== g.id; i++) id = spawnZombie(g.w, "walker", i % 2 ? 24.1 : 2, 16); // until its slot comes round
+    expect(id).toBe(g.id);
+    [g.z.x[id], g.z.prevX[id]] = [24.1, 24.1];
+    g.draw();
+    expect(g.on().length).toBeGreaterThan(0);
+    expect(g.on().filter((f) => /stalker/.test(f))).toEqual([]);
   });
 
   it("in a blackout its eyes are on its head: upright near its middle, out ahead as it runs or reaches", () => {

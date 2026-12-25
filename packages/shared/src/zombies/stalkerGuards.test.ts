@@ -407,6 +407,22 @@ describe("Story 15.4: bots and the last ones", () => {
     };
     expect([move(true) > 0, move(false)]).toEqual([true, 0]);
   });
+
+  it("a Screamer of the last ones that screams is still not hunted (runs without a Stalker stay as they were); one that rushes is", () => {
+    const move = (state: number): number => {
+      const r = stalkerAt(40, 16, [[20, 16, 90]], { systems: { zombies: () => {} } });
+      killZombie(r.w, r.id, null, "pistol");
+      const id = spawnZombie(r.w, "screamer", 40, 16, true);
+      r.w.zombies.state[id] = state;
+      r.w.waves.rushing = true;
+      const v = createBotView();
+      botViewFromWorld(r.w, "p0", v);
+      const i = { ...NEUTRAL_INPUT };
+      botInput(v, botConfigOf(balance), 1, i);
+      return i.moveX;
+    };
+    expect([move(ZOMBIE_STATE.SCREAM), move(ZOMBIE_STATE.RUSH) > 0]).toEqual([0, true]);
+  });
 });
 
 describe("Story 15.4: its death", () => {
