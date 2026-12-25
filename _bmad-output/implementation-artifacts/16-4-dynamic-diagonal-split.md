@@ -16,7 +16,7 @@ As a group on a sofa, I want the screen to split when we separate and join when 
 
 1. **Together:** one view, 24 to 36 m wide, growing smoothly with the group.
 2. **Apart:** when they no longer fit, 2 to 4 views at the 36 m scale. Survivors who fit together share a view. Fewest views first, then the smallest spread.
-3. **Diagonal (SP B):** each view lies on the side where its survivors really are, and the lines turn as they move. No view under one fifth of the screen. Every survivor stays at least 2 m inside their view.
+3. **Diagonal (SP B):** each view lies on the side where its survivors really are, and the lines turn as they move. No view under one fifth of the screen. Every survivor stays at least 2 m inside their view. *Ruling of the main session (2026-12-25): the one fifth and the 2 m are targets, met as well as the positions allow. The hard rule: a standing or downed survivor is always visible somewhere on the TV, at rest and during a slide. A slide may be cut short for it.*
 4. **Joining:** only at 80 % of the splitting distance. Standing at the limit, or walking back and forth over it, never flickers. A split or a join slides; nobody loses sight of their survivor.
 5. **Straight halves and quarters** exist as a fallback layout, by a TV setting kept on the device (NR-1).
 6. Arrows in each view point to the survivors in other views, in their colours.
@@ -93,7 +93,7 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 
 ### Decisions
 
-- **AC 3, the part that can't always hold.** With 3 or 4 separate survivors close to each other, some positions allow no layout with every view ≥ 1/5 and every survivor 2 m inside. Then groups join a little early (spread 1.05), then the shares give way, and what is left is best effort: always in sight in some view. In random walks the 2 m at rest was missed in 4 of 240 000 steps (3 survivors) and about 163 of 240 000 (4 survivors), worst 0.91 m outside their own view but seen in another. One fifth held at rest in all; a view that opens or closes is smaller while it slides.
+- **AC 3, the part that can't always hold** (accepted as best effort; the hard rule is tested at every step of the walks, slides too: `seenM` in `screenLayout.test.ts`). With 3 or 4 separate survivors close to each other, some positions allow no layout with every view ≥ 1/5 and every survivor 2 m inside. Then groups join a little early (spread 1.05), then the shares give way, and what is left is best effort: always in sight in some view. In random walks the 2 m at rest was missed in 4 of 240 000 steps (3 survivors) and about 163 of 240 000 (4 survivors), worst 0.91 m outside their own view but seen in another. One fifth held at rest in all; a view that opens or closes is smaller while it slides.
 - The 2 m don't count against the map's own border (AC 10 wins).
 - Staying in sight goes before gliding: 96 of 1 616 changes in the walks ended their slide at once.
 - Views have equal shares at rest and lean only as far as needed. A map smaller than the view narrows the 36 m.
