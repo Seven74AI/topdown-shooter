@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STICK_RADIUS_CSS_PX } from "../input/TouchSticks";
 import { HELD_CHIPS } from "../ui/connectionModel";
 import { MIN_BUTTON_CSS_PX } from "../ui/sizes";
-import { buttonRect, CONTROLLER_BUTTONS, controllerLayout, type Rect } from "./controllerLayout";
+import { buttonRect, CONTROLLER_BUTTONS, controllerLayout, type ControllerButton, type Rect } from "./controllerLayout";
 
 const SIZES = [
   [568, 320],
@@ -43,6 +43,11 @@ describe("controllerLayout (Story 16.3, AC 10)", () => {
             const b = buttonRect(l, id);
             expect(Math.min(b.w, b.h), `${at} ${id}`).toBeGreaterThanOrEqual(MIN_BUTTON_CSS_PX);
           }
+          // Story 16.7: what shows together between waves: hands empty by a building, and carrying one
+          const pads: [string, Rect][] = [["move pad", pad(l.moveX)], ["aim pad", pad(l.aimX)], ["ready", l.ready]];
+          const ids = (list: readonly ControllerButton[]): [string, Rect][] => list.map((id) => [id, buttonRect(l, id)]);
+          for (const set of [[...pads, ...ids(["shop", "undo", "build", "repair", "upgrade", "sell", "move", "swap", "consumable"])], [...pads, ...ids(["cancel", "rotate", "place", "undoHeld"]), ["carry", l.carry] as [string, Rect], ["reason", l.rows[2]] as [string, Rect]]])
+            for (let i = 0; i < set.length; i++) for (let j = i + 1; j < set.length; j++) expect(over(set[i]![1], set[j]![1]), `${at}: ${set[i]![0]} / ${set[j]![0]}`).toBe(false);
           expect(l.moveX + r).toBeLessThan(w / 2); // each pad on its own half, where a touch gives that stick
           expect(l.aimX - r).toBeGreaterThan(w / 2);
           expect(l.wave.w, at).toBeGreaterThan(90);
@@ -57,10 +62,9 @@ describe("controllerLayout (Story 16.3, AC 10)", () => {
     for (const c of l.chips) expect(c.x + c.w).toBeLessThanOrEqual(568 - 44);
   });
 
-  it("the shop and building row stays free between waves (Story 16.7)", () => {
+  it("the shop and building buttons have rows of their own between waves (Story 16.7): never on Swap, the consumable or Ready", () => {
     const l = controllerLayout(844, 390, INSETS[1]!);
-    expect(l.later).toEqual(l.rows[0]);
-    for (const r of [l.swap, l.consumable, l.ready, l.weapon]) expect(over(r, l.later)).toBe(false);
+    for (const b of [...l.later, ...Object.values(l.near), l.undoHeld, l.carry]) for (const r of [l.swap, l.consumable, l.ready]) expect(over(r, b)).toBe(false);
     expect(HELD_CHIPS.leftPx).toBe(l.health.x - 44); // the "reconnecting" chips line up under my health
   });
 });

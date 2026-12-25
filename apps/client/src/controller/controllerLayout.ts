@@ -16,8 +16,7 @@ export interface Rect {
  * as in the phone game. Pure: the layout test checks 568 × 320 to 932 × 430 with insets.
  *
  * The column has four rows, and nothing moves when a wave starts or ends (review M1: a late second tap on Ready must not
- * land on another button): the status line, or between waves **the shop and building row (`later`, empty until Story
- * 16.7)**; the weapon; Swap and the consumable side by side; Ready between waves, else nothing.
+ * land on another button): the status line, or between waves the shop and building row (`later`, Story 16.7); the weapon; Swap and the consumable side by side; Ready between waves, else nothing.
  */
 export interface ControllerLayout {
   health: Rect;
@@ -34,8 +33,13 @@ export interface ControllerLayout {
   swap: Rect;
   consumable: Rect;
   ready: Rect;
-  /** Story 16.7's row between waves. */
-  later: Rect;
+  /** The shop and building row between waves (Story 16.7): Shop, Undo, Build; with a building in hand Cancel, Rotate, Place. */
+  later: [Rect, Rect, Rect];
+  /** Story 16.7, in the weapon's row between waves: what I can do with the building I stand by … */
+  near: { repair: Rect; upgrade: Rect; sell: Rect; move: Rect };
+  /** … or the one in my hands, and Undo beside it. */
+  carry: Rect;
+  undoHeld: Rect;
 }
 
 const EDGE = 16;
@@ -51,6 +55,10 @@ const ROW_MAX_H = 56;
 const PAD_IN = 0.11;
 const PAD_UP = 0.24;
 const PAD_REACH = 110;
+
+/** Story 16.7: between the buttons of one row, and how much wider Upgrade is than the other three by a building. */
+const NEAR_GAP = 4;
+const UPGRADE_EXTRA = 10;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -86,6 +94,10 @@ export function controllerLayout(w: number, h: number, safe: Readonly<HudInsets>
   const itemW = Math.max(66, cw * 0.33); // the longest weapon name needs the most
   const swapW = cw - 8 - itemW;
   const inset = Math.max(0, cx + cw + 2 - chips[0].x); // the ping chips open beside the weapon on the smallest phones
+  const third = (cw - 2 * NEAR_GAP) / 3;
+  const later = [0, 1, 2].map((i) => ({ ...rows[0], x: cx + i * (third + NEAR_GAP), w: third })) as ControllerLayout["later"];
+  const nearW = (cw - 3 * NEAR_GAP - UPGRADE_EXTRA) / 4;
+  const nearAt = (x: number, extra = 0): Rect => ({ ...rows[1], x: cx + x, w: nearW + extra });
   return {
     health,
     wave,
@@ -100,15 +112,27 @@ export function controllerLayout(w: number, h: number, safe: Readonly<HudInsets>
     swap: { ...rows[2], w: swapW },
     consumable: { ...rows[2], x: cx + swapW + 8, w: itemW },
     ready: rows[3],
-    later: rows[0],
+    later,
+    near: {
+      repair: nearAt(0),
+      upgrade: nearAt(nearW + NEAR_GAP, UPGRADE_EXTRA),
+      sell: nearAt(2 * (nearW + NEAR_GAP) + UPGRADE_EXTRA),
+      move: nearAt(3 * (nearW + NEAR_GAP) + UPGRADE_EXTRA),
+    },
+    carry: { ...rows[1], w: cw - third - NEAR_GAP },
+    undoHeld: { ...rows[1], x: cx + cw - third, w: third },
   };
 }
 
-export const CONTROLLER_BUTTONS = ["menu", "ping", "swap", "consumable", "ready", "ping0", "ping1", "ping2", "ping3"] as const;
+export const CONTROLLER_BUTTONS = ["menu", "ping", "swap", "consumable", "ready", "ping0", "ping1", "ping2", "ping3", "shop", "undo", "build", "cancel", "rotate", "place", "undoHeld", "repair", "upgrade", "sell", "move"] as const;
 export type ControllerButton = (typeof CONTROLLER_BUTTONS)[number];
 
 export function buttonRect(l: Readonly<ControllerLayout>, id: ControllerButton): Rect {
-  if (id === "menu" || id === "ping" || id === "swap" || id === "consumable" || id === "ready") return l[id];
+  if (id === "menu" || id === "ping" || id === "swap" || id === "consumable" || id === "ready" || id === "undoHeld") return l[id];
+  if (id === "shop" || id === "cancel") return l.later[0];
+  if (id === "undo" || id === "rotate") return l.later[1];
+  if (id === "build" || id === "place") return l.later[2];
+  if (id === "repair" || id === "upgrade" || id === "sell" || id === "move") return l.near[id];
   return l.chips[Number(id.slice(4))] as Rect;
 }
 

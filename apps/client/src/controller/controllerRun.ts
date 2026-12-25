@@ -64,6 +64,7 @@ class ControllerRun {
     this.game = new ControllerGame(this.host, clientBalance(), () => this.onMenu("toggle"));
     uiStore.handle("menu", (action) => this.onMenu(action));
     uiStore.handle("leaveRun", () => this.stop());
+    uiStore.handle("shop", (action) => this.game?.build.shopAction(action));
     document.documentElement.style.setProperty("--hud-gear-row", "0px"); // a solo run's HUD before this may have moved the held chips
     this.letSleep = keepAwake();
     this.picture.sleep();
@@ -86,6 +87,7 @@ class ControllerRun {
     cancelAnimationFrame(this.frameId);
     uiStore.handle("menu", undefined);
     uiStore.handle("leaveRun", undefined);
+    uiStore.handle("shop", undefined);
     this.letSleep();
     this.game?.dispose();
     const host = this.host;
@@ -104,6 +106,7 @@ class ControllerRun {
     if (ui.kind !== "playing") {
       this.letSleep(); // Results: the phone may sleep again
       game.closeVote();
+      game.build.closePages();
       return;
     }
     const next = game.frame(nowMs, dtS, ui.menu !== "closed", linkStore.get().status === "ok");

@@ -20,7 +20,7 @@ export interface GhostGlide {
 export const newGhostGlide = (): GhostGlide => ({ x: 0, y: 0, typeIdx: -1, rot: 0 });
 
 /** Moves `g` toward the target centre (tx, ty) for a frame of `dtMs`; snaps on appear, type / rotation change or a far jump. */
-export function glideGhost(g: GhostGlide, typeIdx: number, rot: number, tx: number, ty: number, dtMs: number): void {
+export function glideGhost(g: GhostGlide, typeIdx: number, rot: number, tx: number, ty: number, dtMs: number, tauMs = GHOST_GLIDE_TAU_MS): void {
   const far = Math.abs(tx - g.x) > GHOST_SNAP_M || Math.abs(ty - g.y) > GHOST_SNAP_M;
   if (g.typeIdx !== typeIdx || g.rot !== rot || far) {
     g.typeIdx = typeIdx;
@@ -29,7 +29,7 @@ export function glideGhost(g: GhostGlide, typeIdx: number, rot: number, tx: numb
     g.y = ty;
     return;
   }
-  const k = 1 - Math.exp(-Math.max(0, dtMs) / GHOST_GLIDE_TAU_MS);
+  const k = 1 - Math.exp(-Math.max(0, dtMs) / tauMs);
   g.x += (tx - g.x) * k;
   g.y += (ty - g.y) * k;
 }

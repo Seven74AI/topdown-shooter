@@ -17,9 +17,6 @@ import {
   buildingAtPoint,
   type MoveRequest,
   consumableStats,
-  shopConsumables,
-  inPoolOnly,
-  ALL_UNLOCKED,
   reloadSecondsFor,
   throwAimLength,
   throwStatsOf,
@@ -38,17 +35,12 @@ import {
   isFlame,
   hasMagazine,
   setLoadout,
-  allGear,
-  cardCatalog,
-  cardPrice,
   parseDevShopCards,
   gearIds,
   ownedCount,
-  upgradePriceTable,
   spectateTarget,
   collapseStyleAt,
   ruinsLookAt,
-  weaponName,
   ticksFor,
   weaponIds,
   weaponStats,
@@ -75,7 +67,6 @@ import {
   type Box,
   inHealReach,
   playerIdOfSlot,
-  type ShopOfferView,
   isBlackout as isBlackoutNow,
   COLLAPSE_STYLES,
   setForcedBlackout,
@@ -175,6 +166,7 @@ import { BUILDING_TAP_TOLERANCE_M, RepairPanel, moveRefusalText, repairRefusalTe
 import { PendingMoves } from "./pendingMove";
 import { longPressRing } from "../input/longPress";
 import { MoveView } from "../render/MoveView";
+import { TvHandsView } from "../render/TvHandsView";
 import { TeammateGhostView } from "../render/TeammateGhostView";
 import { GhostSender } from "../net/teammateGhosts";
 import { NO_ANSWER_TEXT } from "./pendingFlow";
@@ -191,8 +183,8 @@ import { CameraDirector, DAWN_EDGE_M, createDirectorInputs, type DirectorOutput 
 import { CrewView } from "../render/CrewView";
 import { CREW_STEP_S } from "../render/crewPose";
 import { DawnSweepView } from "../render/DawnSweepView";
-import { cardStatLines } from "../ui/cardStats";
-import { CLOSED_SHOP, shopAllowed, shopStep, shopStore, type ShopInput } from "../ui/shopStore";
+import { closeShop, feedShop, localUnlocks, openShop, shopInput } from "../ui/shopFlow";
+import { CLOSED_SHOP, shopAllowed, shopStore } from "../ui/shopStore";
 import { holdBuildingInput, neutralizeInput, standsStill } from "../input/menuInput";
 import { cachedProgress, practiceInit } from "../net/practicePool";
 import { progressStore } from "../net/progressStore";
@@ -297,16 +289,6 @@ const BUILD_BANNER = "Build phase";
 const STATUS_REVIVING = "Reviving…";
 /** Solo Results: the one row's name. */
 const SOLO_NAME = "You";
-/** Story 3.3: shop inputs the scene sends often, allocated once. */
-const SHOP_CLOSE: ShopInput = Object.freeze({ type: "close" });
-const shopTime: { type: "time"; nowMs: number } = { type: "time", nowMs: 0 };
-/** Story 7.4 (K5): my unlock mask (the World's copy: solo from progress, online from the schema); every unlock if unknown. */
-export function localUnlocks(host: { readonly world: { readonly players: ReadonlyMap<string, { readonly unlocks: number }> }; readonly localPlayerId: string }): number {
-  return host.world.players.get(host.localPlayerId)?.unlocks ?? ALL_UNLOCKED;
-}
-
-/** Story 5.13: the per-frame offer feed (reused: no allocation per frame). */
-const shopOffer: { type: "offer"; offer: ShopOfferView | null; build: number } = { type: "offer", offer: null, build: -1 };
 
 export class GameScene extends Phaser.Scene {
   private host: SceneHost | null = null;
@@ -747,6 +729,8 @@ export class GameScene extends Phaser.Scene {
   private moveView: MoveView | null = null;
   /** Story 5.24: teammates' ghosts (cosmetic) and the pacing of mine. */
   private ghostView: TeammateGhostView | null = null;
+  /** Story 16.7: what the controllers carry (the TV). */
+  private handsView: TvHandsView | null = null;
   private ghostSender = new GhostSender();
   private readonly ghostNameOf = (slot: number): string => {
     const id = playerIdOfSlot(slot);
@@ -965,7 +949,7 @@ export class GameScene extends Phaser.Scene {
     if (!session || session.room.state?.phase !== "results") uiStore.set(playingScreen(session !== null));
     // Story 3.3: Phaser reuses this scene object (restart, late start): never a shop from the last run.
     shopStore.set(CLOSED_SHOP);
-    uiStore.handle("shop", (action) => this.shopInput(action));
+    uiStore.handle("shop", (action) => shopInput(this.host, action));
 
     this.ambience?.dispose(); // Phaser reuses this scene object: never two players
     this.ambience = new AmbiencePlayer();
@@ -1021,6 +1005,7 @@ export class GameScene extends Phaser.Scene {
     this.pendingView = new PendingView(this, this.pending.entries.length);
     this.moveView = new MoveView(this, this.pendingMoves.entries.length); // Story 5.22
     this.ghostView = new TeammateGhostView(this); // Story 5.24
+    this.handsView = this.watchingTv ? new TvHandsView(this) : null;
     this.ghostSender = new GhostSender(); // Phaser reuses this scene object: nothing "sent" from the last run
     // Story 5.23: the placement feel's pools (caps in controls.json › fx); the owner's slot from the host (left players: grey).
     this.placeFxView = new PlaceFxView(this, balance.controls.fx.maxPlaceDust, balance.controls.fx.maxOwnerTabs, (id) => (host.world.players.has(id) ? host.playerInfo(id).slot : -1));
@@ -1200,6 +1185,8 @@ export class GameScene extends Phaser.Scene {
       this.moveView = null;
       this.ghostView?.destroy();
       this.ghostView = null;
+      this.handsView?.destroy();
+      this.handsView = null;
       this.placeFxView?.destroy();
       this.placeFxView = null;
       this.mineView?.destroy();
@@ -2082,66 +2069,17 @@ export class GameScene extends Phaser.Scene {
     sc.stressMode = this.stressMode;
     sc.leaving = this.leaving;
     const can = shopAllowed(sc);
-    if (shopStore.get().open && !can) this.shopInput(SHOP_CLOSE);
+    if (!can) closeShop(host);
     const pressed = m.shopPressed;
     m.shopPressed = false;
     // Story 5.16: the Shop tile of the build bar, only if the bar was on screen when it was tapped.
     if (pressed && m.buildBar && can && !shopStore.get().open && !this.barQuiet(host)) {
-      const balance = host.world.balance;
       this.router?.releaseAll(); // nothing stays held under the shop (as for the menu)
       host.clearEdges();
-      // Story 5.13: the card catalog with each item's price for this build (`cardPrice`, the server's function: F9).
-      const build = host.world.waves.number;
-      const catalog = cardCatalog(balance);
-      const cardPrices: Record<string, number> = {};
-      for (const c of catalog) cardPrices[c.id] = cardPrice(balance, c.id, build) ?? c.basePrice;
-      this.shopInput({ type: "open", catalog, cardPrices, cardStats: cardStatLines(balance), upgradePrices: upgradePriceTable(balance), maxLevel: balance.shop.upgrades.maxLevel, gear: allGear(balance), consumables: inPoolOnly(shopConsumables(balance), localUnlocks(host)) }); // Story 7.4 (K5)
+      openShop(host);
     }
-    // Answers: shown while open, dropped while closed (the World already has the result).
-    for (let a = host.takeShopAnswer(); a !== null; a = host.takeShopAnswer()) this.shopInput({ type: "answer", answer: a });
-    if (shopStore.get().open) {
-      // Story 5.13: my offer (solo: world.shop; online: the latest shop.offered) and the build it must match.
-      shopOffer.offer = host.shopOffer();
-      shopOffer.build = host.world.waves.number;
-      this.shopInput(shopOffer);
-    }
-    const s = shopStore.get();
-    if (s.open) {
-      const me = host.world.players.get(host.localPlayerId);
-      if (me) {
-        const w0 = me.loadout.slots[0].weapon;
-        const w1 = me.loadout.slots[1]?.weapon ?? null;
-        // Story 5.1: levels from the World (online: the state mirror), so the shop shows server truth.
-        const l0 = me.loadout.slots[0].level;
-        const l1 = me.loadout.slots[1]?.level ?? 0;
-        // Story 5.11: the owned gear from the World (online: the state's `gear`), never the tap.
-        const wallet = this.shownWallet(host); // Story 5.18: pending prices off
-        if (wallet !== s.wallet || w0 !== s.slots[0] || w1 !== s.slots[1] || l0 !== s.levels[0] || l1 !== s.levels[1] || me.gear !== s.gearMask || me.consumable !== s.slotItem || me.consumableCount !== s.slotCount) {
-          // Story 5.12: and my consumable slot (server truth online).
-          this.shopInput({ type: "sync", wallet, slots: [w0, w1], levels: [l0, l1], gearMask: me.gear, slotItem: me.consumable, slotCount: me.consumableCount });
-        }
-      }
-      if (s.pending !== null) {
-        shopTime.nowMs = this.time.now;
-        this.shopInput(shopTime);
-      }
-    }
+    feedShop(host, this.shownWallet(host), this.time.now); // Story 5.18: pending prices off
     return shopStore.get().open;
-  }
-
-  /** Story 3.3: a weapon's display name for the shop's "Bought …" text (module-level style: no closure per call). */
-  private readonly shopName = (id: string): string => (this.host ? weaponName(this.host.world.balance, id) : id);
-
-  /** Story 3.3: one step of the shop's state machine, and its effect (a purchase or an upgrade). */
-  private shopInput(input: ShopInput): void {
-    const r = shopStep(shopStore.get(), input, this.shopName);
-    shopStore.set(r.state);
-    const e = r.effect;
-    if (e === null) return;
-    if (e.type === "card") this.host?.buyCard(e.card, e.item, e.slot); // Story 5.13
-    else if (e.type === "reroll") this.host?.reroll();
-    else if (e.type === "upgrade") this.host?.upgradeWeapon(e.weapon); // Story 5.1
-    else this.host?.buyItem(e.item); // Story 5.12 consumables
   }
 
   /**
@@ -2591,7 +2529,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (menuKey || menuTap) {
       // Story 3.3: Esc / ☰ close the shop first.
-      if (shopStore.get().open) this.shopInput(SHOP_CLOSE);
+      if (shopStore.get().open) closeShop(this.host);
       else this.onMenu("toggle");
       if (!this.host) return; // left
     }
@@ -2859,7 +2797,9 @@ export class GameScene extends Phaser.Scene {
     this.blockReasonView?.update(host.world, this.placement, this.drawnAt);
     this.pendingView?.update(this.pending, this.time.now); // Story 5.18
     this.moveView?.update(host.world, this.placement, this.pendingMoves, this.time.now); // Story 5.22
-    this.ghostView?.update(host.world, host.teammateGhosts, host.playerInfo(localId).slot, this.ghostNameOf, deltaMs, this.hudModel); // Story 5.24
+    const hands = host instanceof NetSimHost ? host.tvHands : null;
+    if (hands) this.handsView?.update(host.world, hands, this.ghostNameOf, deltaMs, this.hudModel); // Story 16.7
+    else this.ghostView?.update(host.world, host.teammateGhosts, host.playerInfo(localId).slot, this.ghostNameOf, deltaMs, this.hudModel); // Story 5.24
     // Story 5.14: my survivor as drawn (predicted online) fills the re-arm ring on a sprung bear trap.
     const meNow = host.world.players.get(localId);
     const meView = this.playerViews.get(localId);

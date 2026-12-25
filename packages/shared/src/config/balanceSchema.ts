@@ -968,6 +968,10 @@ export const buildControlsSchema = z
      */
     longPressMs: z.number().int().min(300).max(2000).default(450),
     longPressRingMs: z.number().int().min(0).max(1000).default(150),
+    /** Story 16.7: a controller offers Repair / Upgrade / Sell / Move for the nearest building whose edge is this near (m) … */
+    nearReachM: z.number().min(0).max(5).default(1.2),
+    /** … and stays with it until another is nearer, or it is out of reach, by this much (m). */
+    nearKeepM: z.number().min(0).max(2).default(0.3),
   })
   .strict();
 
@@ -1026,6 +1030,10 @@ export const tvSchema = z
     playOutMarginFullS: z.number().min(0.001).max(1).default(0.03),
     /** A flame cone goes out when no input was played for this long (s). */
     flameOutS: z.number().min(0.05).max(2).default(0.15),
+    /** Story 16.7: a carried building slides to its new cell: what is left of the way shrinks by e in this time (s). */
+    handGlideS: z.number().min(0).max(0.5).default(0.03),
+    /** Story 16.7: from the TV's line to the TV's picture (its frame, the slide), on top of both lines (ms): the cell a Place means. */
+    handShowMs: z.number().min(0).max(500).default(40),
   })
   .strict()
   .refine((t) => t.viewMinM <= t.viewMaxM, { message: "viewMinM must not exceed viewMaxM" })
@@ -1038,7 +1046,7 @@ export const controlsSchema = z
     aimAssistDeg: z.number().min(0).max(45),
     /** Story 5.2: client effect caps (no new balance file: every test fixture lists the files). */
     fx: fxSchema,
-    build: buildControlsSchema.default({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, pendingTimeoutMs: 2000, chainSendGapMs: 250, chainMinStepM: 1, barQuietMs: 300, dragGain: 1, dragStartPx: 8, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150 }),
+    build: buildControlsSchema.default({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, pendingTimeoutMs: 2000, chainSendGapMs: 250, chainMinStepM: 1, barQuietMs: 300, dragGain: 1, dragStartPx: 8, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150, nearReachM: 1.2, nearKeepM: 0.3 }),
     /** Story 16.4: the TV's screen. */
     tv: tvSchema.prefault({}),
   })

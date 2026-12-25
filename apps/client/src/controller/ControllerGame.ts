@@ -10,7 +10,6 @@ import {
   type Balance,
   type EvacChoice,
   type LobRange,
-  type PlayerInput,
   type PlayerStateView,
   type RunStateView,
 } from "@topdown/shared";
@@ -25,6 +24,7 @@ import type { HudInsets } from "../scenes/hudTopLayout";
 import { ReadyRequest } from "../scenes/readyRequest";
 import { CLOSED_VOTE, VoteRequest, VoteSender, addHeldVoters, pollVote, voteFrameKey, voteStore, voteView, type VotePlayerIn } from "../ui/voteModel";
 import { waitingView } from "../ui/waitingView";
+import { ControllerBuild, NEAR_BUTTONS, type BuildButton, type BuildFrame, type BuildView } from "./ControllerBuild";
 import type { ControllerHost } from "./ControllerHost";
 import { CONTROLLER_BUTTONS, buttonRect, controllerLayout, placeButton, type ControllerButton, type ControllerLayout } from "./controllerLayout";
 import { controllerView, type ControllerView } from "./controllerView";
@@ -39,6 +39,8 @@ export interface ControllerScreenState {
   readonly ready: boolean;
   readonly readyCount: number;
   readonly pingCooling: boolean;
+  /** Story 16.7: the shop and building between waves. */
+  readonly build: BuildView | null;
 }
 
 /** The view is built again at least this often without a patch (a pending tap that ran out, the ping's cooldown). */
@@ -61,6 +63,8 @@ export class ControllerGame {
   private swapPressed = false;
   private consumablePressed = false;
   private readyPressed = false;
+  readonly build: ControllerBuild;
+  private readonly buildFrame: BuildFrame = { nowMs: 0, dtS: 0, can: false };
   private readonly wheel = newPingWheelState();
   private readonly ready = new ReadyRequest();
   private readonly pending = createConsumablePending();
@@ -85,6 +89,7 @@ export class ControllerGame {
     this.sticks = new TouchSticks(STICK_RADIUS_CSS_PX, balance.controls.moveDeadZone, balance.controls.aimDeadZone);
     this.router = new InputRouter(this.sticks);
     this.layout = controllerLayout(0, 0, this.safe);
+    this.build = new ControllerBuild(host, (all) => (all ? this.router.releaseAll() : this.router.releaseAim()));
     // The menu and the ping chips lie over nothing else; the order is the routing order.
     for (const id of CONTROLLER_BUTTONS) this.buttons.set({ id, x: 0, y: 0, w: 0, h: 0, visible: false }, () => this.press(id));
     voteStore.set(CLOSED_VOTE);
@@ -92,6 +97,7 @@ export class ControllerGame {
   }
 
   dispose(): void {
+    this.build.dispose();
     voteStore.handle(null);
     voteStore.set(CLOSED_VOTE);
   }
@@ -144,6 +150,7 @@ export class ControllerGame {
     this.host.clearEdges();
     this.swapPressed = false;
     this.consumablePressed = false;
+    this.build.release();
   }
 
   /** A press on button `id` (a finger's touch, or a screen reader's click). */
@@ -155,7 +162,19 @@ export class ControllerGame {
     else if (id === "consumable") this.consumablePressed = true;
     else if (id === "ready") this.readyPressed = true;
     else if (id === "ping") togglePingWheel(this.wheel, this.nowMs);
-    else pickPing(this.wheel, Number(id.slice(4)), this.nowMs);
+    else if (id.startsWith("ping")) pickPing(this.wheel, Number(id.slice(4)), this.nowMs);
+    else this.build.press(id === "undoHeld" ? "undo" : (id as BuildButton));
+  }
+
+  /** Story 16.7: the build list's buttons (its page lies over the sticks). */
+  pickBuilding(type: string): void {
+    this.build.pick(type);
+    this.dirty = true;
+  }
+
+  closeBuildList(): void {
+    this.build.closeList();
+    this.dirty = true;
   }
 
   private closeWheel(): void {
@@ -172,15 +191,20 @@ export class ControllerGame {
     this.menuOpen = menuOpen;
     if (!state) return null;
     const me = this.host.me;
-    this.makeInput(state, me, nowMs);
+    const b = this.buildFrame;
+    b.nowMs = nowMs;
+    b.dtS = dtS;
+    b.can = state.phase === "build" && linkOk && !state.frozen && !menuOpen && me !== undefined && !me.waiting && me.status === "alive";
+    this.build.before(b);
+    const input = this.makeInput(state, me, nowMs);
     this.updateReady(state, me, nowMs);
     this.updateVote(state, me, nowMs);
     this.updatePing(state, me, nowMs, linkOk);
-    this.host.update(dtS);
+    this.build.step(input); // the host steps in it
     return this.refresh(state, me, nowMs, linkOk);
   }
 
-  private makeInput(state: RunStateView, me: PlayerStateView | undefined, nowMs: number): void {
+  private makeInput(state: RunStateView, me: PlayerStateView | undefined, nowMs: number): MutablePlayerInput {
     const alive = me !== undefined && me.status === "alive" && !me.waiting;
     const item = alive && me.consumableCount > 0 ? consumableAt(this.balance, me.consumable) : null;
     const thrown = throwStatsOf(this.balance, item);
@@ -192,7 +216,7 @@ export class ControllerGame {
     const out = this.router.build(this.input, this.swapPressed, 0, 0, 0, 0, lob, 0, this.consumablePressed, thrown);
     this.swapPressed = false;
     this.consumablePressed = false;
-    if (standsStill(this.menuOpen, false, state.phase)) neutralizeInput(out);
+    if (standsStill(this.menuOpen, this.build.overlay, state.phase)) neutralizeInput(out);
     const b = this.consumableIn;
     b.item = item;
     b.count = item === null ? 0 : (me?.consumableCount ?? 0);
@@ -200,6 +224,8 @@ export class ControllerGame {
     b.alive = alive;
     b.running = true;
     b.menuOpen = this.menuOpen;
+    b.placement = this.build.carrying;
+    b.shopOpen = this.build.overlay;
     b.phase = state.phase;
     b.hp = me?.hp ?? 0;
     b.maxHp = me?.maxHp ?? 0;
@@ -207,7 +233,7 @@ export class ControllerGame {
     updateConsumablePending(this.pending, nowMs, b.item, b.count);
     if (waited !== this.pending.active) this.dirty = true;
     if (out.consumable && !tapConsumable(this.pending, nowMs, b)) out.consumable = false;
-    this.host.setLocalInput(out as PlayerInput);
+    return out;
   }
 
   private updateReady(state: RunStateView, me: PlayerStateView | undefined, nowMs: number): void {
@@ -291,16 +317,31 @@ export class ControllerGame {
     const plates = !vote && !this.menuOpen;
     const wheel = this.wheel.open;
     const ping = this.pingAllowed(state, me, linkOk);
+    const b = this.build.view(state);
+    const can = this.buildFrame.can && plates && b !== null && !this.build.overlay;
+    const empty = can && b.carry === null;
+    const near = (id: (typeof NEAR_BUTTONS)[number]): boolean => empty && !wheel && b.near !== null && b.near.buttons.some((n) => n.id === id);
     const shown: Record<ControllerButton, boolean> = {
       menu: !this.menuOpen,
       ping,
-      swap: plates && view.active && view.other !== null,
-      consumable: plates && view.active && consumableVisible(this.consumableIn),
+      swap: plates && !this.build.carrying && view.active && view.other !== null,
+      consumable: plates && !this.build.carrying && view.active && consumableVisible(this.consumableIn),
       ready: plates && build,
       ping0: ping && wheel,
       ping1: ping && wheel,
       ping2: ping && wheel,
       ping3: ping && wheel,
+      shop: empty,
+      undo: empty && b.undo,
+      build: empty,
+      cancel: can && !empty,
+      rotate: can && !empty,
+      place: can && !empty,
+      undoHeld: can && !empty && b.undo && !wheel,
+      repair: near("repair"),
+      upgrade: near("upgrade"),
+      sell: near("sell"),
+      move: near("move"),
     };
     for (const id of CONTROLLER_BUTTONS) this.buttons.setVisible(id, shown[id]);
     const server = me?.buildReady === true;
@@ -313,6 +354,7 @@ export class ControllerGame {
       ready,
       readyCount: view.readyCount + (ready === server ? 0 : ready ? 1 : -1),
       pingCooling: pingCooldownFrac(this.wheel, nowMs) > 0,
+      build: b,
     };
     return this.screen;
   }

@@ -1,4 +1,4 @@
-import { DROP_LOG_INTERVAL_MS, MAX_GHOST_MESSAGES_PER_S, MAX_INPUTS_PER_S, MAX_OTHER_MESSAGES_PER_S, MAX_SCREEN_REPORTS_PER_S, PING_PER_S } from "./limits";
+import { DROP_LOG_INTERVAL_MS, MAX_GHOST_MESSAGES_PER_S, MAX_HAND_MESSAGES_PER_S, MAX_INPUTS_PER_S, MAX_OTHER_MESSAGES_PER_S, MAX_SCREEN_REPORTS_PER_S, PING_PER_S } from "./limits";
 import { TokenBucket } from "./tokenBucket";
 
 /**
@@ -10,8 +10,8 @@ import { TokenBucket } from "./tokenBucket";
 export type DropReason = "invalid" | "unknown_type" | "rate" | "too_large";
 const DROP_REASONS: readonly DropReason[] = ["invalid", "unknown_type", "rate", "too_large"];
 
-/** The input (`BYTES.INPUT`, Story 8.11) has its own bucket, Story 5.24's `building.ghost` Story 8.7's `ping.send` and Story 16.2's TV report too; every other type shares one. */
-export type MessageBucket = "input" | "other" | "ghost" | "ping" | "screen";
+/** The input (`BYTES.INPUT`, Story 8.11) has its own bucket, Story 5.24's `building.ghost` Story 16.7's `building.hand`, Story 8.7's `ping.send` and Story 16.2's TV report too; every other type shares one. */
+export type MessageBucket = "input" | "other" | "ghost" | "hand" | "ping" | "screen";
 
 /** The part of a zod schema the guard uses (zod's `safeParse` result fits it). */
 export interface SafeParser<T> {
@@ -42,6 +42,7 @@ class ClientGuard {
   readonly input: TokenBucket;
   readonly other: TokenBucket;
   readonly ghost: TokenBucket;
+  readonly hand: TokenBucket;
   /** Story 8.7 (E8-P5): 1/s, burst 1. */
   readonly ping: TokenBucket;
   /** Story 16.2: the TV's report. */
@@ -61,6 +62,7 @@ class ClientGuard {
     this.input = new TokenBucket(MAX_INPUTS_PER_S, MAX_INPUTS_PER_S, nowMs);
     this.other = new TokenBucket(MAX_OTHER_MESSAGES_PER_S, MAX_OTHER_MESSAGES_PER_S, nowMs);
     this.ghost = new TokenBucket(MAX_GHOST_MESSAGES_PER_S, MAX_GHOST_MESSAGES_PER_S, nowMs);
+    this.hand = new TokenBucket(MAX_HAND_MESSAGES_PER_S, MAX_HAND_MESSAGES_PER_S, nowMs);
     this.ping = new TokenBucket(PING_PER_S, PING_PER_S, nowMs);
     this.screen = new TokenBucket(MAX_SCREEN_REPORTS_PER_S, MAX_SCREEN_REPORTS_PER_S, nowMs);
   }
