@@ -4,7 +4,7 @@ baseline_commit: b5d8d6b
 
 # Story 15.6: Lineman
 
-Status: review
+Status: done
 
 **Gate: 15.4 and 15.5 are on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 
@@ -313,3 +313,5 @@ Mostly the turrets kill him themselves before he is in reach.
 - 2026-12-25: built (rules, wire, art, sound, bots, tests, stills, measurements).
 - 2026-12-25: review findings fixed (F1 to F6, missing tests, small ones).
 - 2026-12-25: master merged (15.4 Stalker, 15.5 Firefighter): type 12, protocol 14.
+
+**Merged** 2026-12-25 as `c60ad708` (PR #93, gate green on `a28332dc`). The hand-resolved part of the merge with 15.4 and 15.5 was read by the main session. Not verified: a real phone, the sounds by ear.
