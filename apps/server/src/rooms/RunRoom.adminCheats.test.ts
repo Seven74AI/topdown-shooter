@@ -1,6 +1,6 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
 import { randomBytes } from "node:crypto";
-import { C2S, GRAB, damagePlayerBy, downPlayer, isGodFor, skipWave, spawnZombie } from "@topdown/shared";
+import { C2S, GRAB, damagePlayerBy, downPlayer, isGodFor, skipWave, spawnZombie, PAIR_KIND, linkPair } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { accountsRepo, adminsRepo } from "../db/accountsRepo";
 import { type Database, openPglite } from "../db/client";
@@ -242,6 +242,20 @@ describe("Story 10.12: admin cheats online", () => {
     await vi.waitFor(() => expect(l.room.controller !== null && world(l) !== w).toBe(true), { timeout: 5000 });
     for (const c of l.clients) await vi.waitFor(() => expect([c.state.phase, ...grabs(c)]).toEqual(["build"]), { timeout: 5000 });
     for (const p of world(l).players.values()) expect(p.grabPhase).toBe(GRAB.NONE);
+  });
+
+  it("Story 15.8: Restart while the pair is on its line: none in the new run, on every screen", async () => {
+    const l = await lobby(colyseus, [await adminPlayer("Ana"), await newPlayer(database, "Bo")]);
+    await start(l);
+    await toWave(l);
+    const w = world(l);
+    w.waves.paused = true;
+    const p = [...w.players.values()][0]!;
+    linkPair(w, spawnZombie(w, "chained", p.x - 9, p.y, true), spawnZombie(w, "chained", p.x - 9, p.y + 1, true));
+    for (const c of l.clients) await vi.waitFor(() => expect(c.state.cast?.pairKind).toBe(PAIR_KIND.ROPE), { timeout: 5000 });
+    l.clients[0]!.send(C2S.ADMIN_CHEAT, { cheat: "restart", seed: 4242 });
+    await vi.waitFor(() => expect(l.room.controller !== null && world(l) !== w).toBe(true), { timeout: 5000 });
+    for (const c of l.clients) await vi.waitFor(() => expect([c.state.phase, c.state.cast?.pairKind]).toEqual(["build", PAIR_KIND.NONE]), { timeout: 5000 });
   });
 
   it("review L3 + L4: a restart keeps a held teammate (held again in the new run, back on reconnect) and starts only after the old run's banks", async () => {

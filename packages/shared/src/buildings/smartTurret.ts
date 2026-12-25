@@ -7,7 +7,7 @@ import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import { shieldStops } from "../zombies/shield";
 import { isZombieAlive, zombieTypeOf } from "../zombies/zombiePool";
-import { isFleeingState, isFrozenState, isGrabState, isWindupState } from "../zombies/zombieTypes";
+import { isBerserkState, isFleeingState, isFrozenState, isGrabState, isWindupState } from "../zombies/zombieTypes";
 import type { Building } from "./buildings";
 import { distanceToBox } from "./collision";
 import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
@@ -20,7 +20,8 @@ import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
  *
  * In this order (`SMART_PRIORITY`):
  * 0. a Grabber that has a player in its arms, or is closing them (Story 15.7);
- * 1. a Screamer that is warning, or a Lineman (Story 15.6: once it is near, this turret is off);
+ * 1. a Screamer that is warning, a Lineman (Story 15.6: once it is near, this turret is off), or one of the Chained that lost its
+ *    partner (Story 15.8);
  * 2. a Spitter;
  * 3. a zombie attacking a player or this turret: it is winding up a swing (Brute, Riot zombie: only ever at a player), or
  *    it has hit within its last attack interval and is still at most `attackReachM` past touching a standing player or
@@ -91,6 +92,7 @@ function openPriority(world: Readonly<World>, b: Readonly<Building>, smart: Read
   if (stats?.stalk) return isFrozenState(z.state[id] as number) ? SMART_PRIORITY.FROZEN : SMART_PRIORITY.SCREAMER; // Story 15.4
   if (isGrabState(z.state[id] as number)) return SMART_PRIORITY.HOLDER; // Story 15.7: it holds a friend
   if (stats?.drain) return SMART_PRIORITY.SCREAMER; // Story 15.6: before it switches this turret off
+  if (isBerserkState(z.state[id] as number)) return SMART_PRIORITY.SCREAMER; // Story 15.8: before it is there
   if (stats?.scream && isWindupState(z.state[id] as number)) return SMART_PRIORITY.SCREAMER;
   if (stats?.spit || isFleeingState(z.state[id] as number)) return SMART_PRIORITY.SPITTER; // Story 15.3: a Looter that runs, like a Spitter
   return attacks(world, id, b, smart.attackReachM) ? SMART_PRIORITY.ATTACKER : SMART_PRIORITY.NEAREST;

@@ -116,7 +116,7 @@ export function applyZombieDamage(
 
 /**
  * HP and the pushback (scaled by the type's `knockbackTakenPct`, Story 5.2 D3). FX-B1 (fix
- * bloater-car-corner, 2026-11-25): the pushback is swept like a knockback (`sweptMove`): it stops when
+ * bloater-car-corner, 2026-11-25): the pushback is swept like a knockback (`moveZombieSwept`): it stops when
  * the body touches a map solid or a wall building. It used to be clamped to the map only, so co-op hits
  * stacked in one tick (~1 m) could shove a centre into a car or a dumpster, where it stayed.
  */
@@ -124,7 +124,7 @@ function hurt(world: World, id: number, amount: number, dirX: number, dirY: numb
   const z = world.zombies;
   z.hp[id] = (z.hp[id] as number) - amount;
   const push = pushbackM > 0 ? pushbackM * knockbackShare(world, id) : 0;
-  if (push > 0) sweptMove(world, id, dirX, dirY, push);
+  if (push > 0) moveZombieSwept(world, id, dirX, dirY, push);
 }
 
 /**
@@ -187,7 +187,7 @@ export function applyKnockback(world: World, id: number, dirX: number, dirY: num
   if (distM <= 0) return 0;
   const x = z.x[id] as number;
   const y = z.y[id] as number;
-  const d = sweptMove(world, id, dirX, dirY, distM);
+  const d = moveZombieSwept(world, id, dirX, dirY, distM);
   knockbackTrace.fn?.(id, x, y, z.x[id] as number, z.y[id] as number);
   return d;
 }
@@ -197,7 +197,7 @@ export function applyKnockback(world: World, id: number, dirX: number, dirY: num
  * map solid or a wall building, and never leaves the map (`applyKnockback`; FX-B1: hit pushback too).
  * Allocation-free. Returns the distance moved.
  */
-function sweptMove(world: World, id: number, dirX: number, dirY: number, distM: number): number {
+export function moveZombieSwept(world: World, id: number, dirX: number, dirY: number, distM: number): number {
   const z = world.zombies;
   const r = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
   const x = z.x[id] as number;

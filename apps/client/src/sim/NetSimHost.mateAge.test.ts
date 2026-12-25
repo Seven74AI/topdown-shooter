@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLACEHOLDER_MAP, S2C, encodeNetEvent, loadBalance, type SimEvent, type SimEventsFlushed } from "@topdown/shared";
+import { PAIR_KIND, PLACEHOLDER_MAP, S2C, encodeNetEvent, loadBalance, zombieNetId, type SimEvent, type SimEventsFlushed } from "@topdown/shared";
 import { NetSession } from "../net/session";
 import { FakeRoom, fakePlayer, fakeState } from "../net/fakeRoom";
 import { NetSimHost, RENDER_DELAY_TICKS } from "./NetSimHost";
@@ -77,5 +77,28 @@ describe("Story 9.10c review L1: a teammate's consumable.used / melee.swung (Epi
       expect(age(late, type)[0], type).toBeGreaterThan(5);
       expect(age(late, type)[0], type).toBeLessThan(99);
     }
+  });
+
+  it("Story 15.8: so does a hit of the line; and the host's World has the room's pair by slot and generation, until the room has none", () => {
+    const swept: SimEvent = { type: "chained.swept", playerId: "p0", x: 10, y: 10, dirX: 1, dirY: 0 };
+    const live = setup();
+    live.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 12, events: [wire(swept)] } satisfies SimEventsFlushed);
+    const now = playTo(live.room, live.host, live.setNow, 11, 12 + RENDER_DELAY_TICKS + 2, true);
+    expect(age(now, "chained.swept")).toHaveLength(1);
+    expect(age(now, "chained.swept")[0]).toBeLessThanOrEqual(0.2);
+    const slept = setup();
+    slept.room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 20, events: [wire(swept)] } satisfies SimEventsFlushed);
+    const late = playTo(slept.room, slept.host, slept.setNow, 11, 200 + RENDER_DELAY_TICKS, false);
+    expect(age(late, "chained.swept")[0]).toBeGreaterThan(5);
+    expect(age(late, "chained.swept")[0]).toBeLessThan(99);
+
+    const c = (): number[] => [live.host.world.chained.a, live.host.world.chained.genA, live.host.world.chained.b, live.host.world.chained.genB];
+    expect([c()[0], c()[2]]).toEqual([-1, -1]);
+    Object.assign(live.room.state.cast!, { pairKind: PAIR_KIND.ROPE, pairA: zombieNetId(7, 200), pairB: zombieNetId(255, 255) });
+    playTo(live.room, live.host, live.setNow, 20, 21, true);
+    expect(c()).toEqual([7, 200, 255, 255]);
+    Object.assign(live.room.state.cast!, { pairKind: PAIR_KIND.NONE });
+    playTo(live.room, live.host, live.setNow, 22, 23, true);
+    expect([c()[0], c()[2]]).toEqual([-1, -1]);
   });
 });

@@ -400,6 +400,18 @@ describe("Story 15.2: only this run's cast is baked", () => {
     expect(typesOf(b)[0]).toBe("riot");
   });
 
+  it("Story 15.8: so do the Chained, in all six bodies (a pair's look is known only once it is there)", () => {
+    const { b, page } = run();
+    page();
+    requestCast(bit("riot") | bit("chained"));
+    castSeen(ZOMBIE_TYPES.indexOf("chained"));
+    const names = b.queue.map((t) => (t.kind === "frame" ? t.frame : "")).filter((f) => f !== "");
+    const firstRiot = names.findIndex((f) => f.includes("riot"));
+    const before = new Set(names.slice(0, firstRiot).flatMap((f) => /chained_([a-f])/.exec(f)?.[1] ?? []));
+    expect(firstRiot).toBeGreaterThan(0);
+    expect([...before].sort()).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+
   it("with the worker: the frames it already has are brought forward by name", () => {
     const { b, page } = run();
     page();

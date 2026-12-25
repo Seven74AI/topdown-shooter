@@ -6,7 +6,7 @@ import {
   burningOfTypeState,
   headingToRad,
   isFrozenState,
-  isGrabberBusyState,
+  saysRushing,
   isScreamClockTypeState,
   noteCold,
   noteDrain,
@@ -71,8 +71,8 @@ export function mirrorZombies(sample: HordeSample, world: World): void {
       setScreamElapsedTicks(world, slot, screams ? clock & ~SCREAM_RUSH_BIT : clock); // Story 14.3: read with `screamElapsedTicks`; the heading stays the last one
       continue;
     }
-    if (isGrabberBusyState(pool.state[slot] as number)) {
-      // Story 15.7: it hurries nowhere: the bit says that it is one of the wave's last (read with `isRushing`, as a scream's)
+    if (saysRushing(pool.state[slot] as number)) {
+      // Stories 15.7, 15.8: the bit says that it is one of the wave's last (read with `isRushing`, as a scream's)
       pool.boostTicks[slot] = 0;
       pool.waveZombie[slot] = boostedOfTypeState(ts) ? 1 : 0;
       if (boostedOfTypeState(ts)) world.waves.rushing = true;

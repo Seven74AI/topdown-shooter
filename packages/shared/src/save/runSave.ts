@@ -200,6 +200,7 @@ export const WORLD_SAVE_PLAN = {
   twists: "saved", // Story 14.1
   cast: "saved", // Story 15.1
   looter: "excluded: a run is saved in a build phase, when no Looter lives", // Story 15.3
+  chained: "excluded: a run is saved in a build phase or at the vote, when nobody is tied (`clearPair`)", // Story 15.8
   bodies: "saved: the mask (the places are worked out again from the map and the seed)", // Story 15.2
   objective: "saved", // Story 14.5
   loot: "saved",
