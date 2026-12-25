@@ -354,6 +354,27 @@ describe("Story 15.5: a jet in the cold air", () => {
     });
 });
 
+describe("Story 15.5: the light on the floor ends with the jet", () => {
+  it.each([true, false])("atlas %s: as long as the free way, from the nozzle to the cold air", (ready) => {
+    atlas.ready = ready;
+    const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+    const pool = (cold: ColdAir | null): number => {
+      const { scene, images } = fakeScene();
+      const v = new FlameView(scene, balance, false);
+      v.cold = cold;
+      v.begin(1 / 60, 0, world);
+      v.flamer(balance, "flamethrower", 0, 0, 0.4, 1, 0);
+      v.end();
+      const glow = images.filter((i) => i.visible && i.blend === 1 && i.y === 0 && i.x > 0.55).sort((a, b) => b.x - a.x)[0]!;
+      return (glow.x - 0.5) / (ready ? 0.5 : 0.55);
+    };
+    const cold = new ColdAir();
+    cold.add(5.5, 0, 3);
+    expect(pool(null)).toBeCloseTo(6, 5);
+    expect(pool(cold)).toBeCloseTo(2, 5);
+  });
+});
+
 describe("Story 9.17: FlameView (streams) both paths", () => {
   const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
   it("with the atlas: FS-A flames, a pilot light and a floor pool per flamer, wisps after release", () => {

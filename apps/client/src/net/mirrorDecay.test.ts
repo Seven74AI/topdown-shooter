@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOWNTOWN_MAP, createWorld, loadBalance } from "@topdown/shared";
+import { DOWNTOWN_MAP, applyDecayStage, createWorld, loadBalance } from "@topdown/shared";
 import { mirrorDecay } from "./mirrorDecay";
 
 const balance = loadBalance();
@@ -44,5 +44,16 @@ describe("Story 15.5: a car fire that goes out in a wave, on the phone", () => {
     expect(mirrorDecay(w, 5, ALL, 1)).toBe(true);
     expect(w.obstacles.version).not.toBe(version);
     expect([w.decay.stage, w.obstacles.stage, w.decay.firesOut]).toEqual([5, 5, 1]);
+  });
+  it("other variants, or another stage, in the patch: the server's map, whatever the fires", () => {
+    const [w, server] = [createWorld({ balance, seed: 1, map: DOWNTOWN_MAP }), createWorld({ balance, seed: 1, map: DOWNTOWN_MAP })];
+    mirrorDecay(w, 3, 0, 1);
+    for (const [stage, variants, out] of [[3, ALL, 1], [4, ALL, 1]] as const) {
+      const version = w.obstacles.version;
+      applyDecayStage(server, stage, variants, out);
+      expect(mirrorDecay(w, stage, variants, out)).toBe(true);
+      expect(w.obstacles.version, `${stage}`).toBeGreaterThan(version);
+      expect([w.obstacles.stage, w.obstacles.variants, w.obstacles.solids]).toEqual([server.obstacles.stage, server.obstacles.variants, server.obstacles.solids]);
+    }
   });
 });

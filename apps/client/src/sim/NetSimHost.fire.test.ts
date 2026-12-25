@@ -180,3 +180,38 @@ describe("Story 15.5: a car fire put out in the middle of a wave", () => {
     expect(host.world.obstacles.cover).toBe(cover);
   });
 });
+
+describe("Story 15.5: a tab that slept", () => {
+  it("fires put out, and fires told, are as old as they are when it wakes; live ones are new", () => {
+    const { room, host, setNow } = setup(3, 0);
+    const kinds = ["fire.doused", "molotov.doused", "molotov.burning"];
+    const send = (tick: number): void =>
+      room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick, events: [[NET_EVENT_KIND.FIRE_DOUSED, 0], [NET_EVENT_KIND.MOLOTOV_DOUSED, 7], [NET_EVENT_KIND.MOLOTOV_BURNING]] } as SimEventsFlushed);
+    const ages = (): number[] => {
+      const evs = host.drainEvents() as { type: string; ageS?: number }[];
+      return kinds.map((k) => evs.find((e) => e.type === k)?.ageS ?? -1);
+    };
+    let tick = 0;
+    const run = (n: number, seen: boolean): void => {
+      for (let i = 0; i < n; i++) {
+        tick++;
+        setNow(tick * 50);
+        room.state.tick = tick;
+        room.patch();
+        if (seen) host.update(0.05);
+      }
+    };
+    run(20, true);
+    host.drainEvents();
+    send(tick);
+    run(6, true);
+    const live = ages();
+    expect(Math.min(...live)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...live)).toBeLessThanOrEqual(0.3);
+    send(tick);
+    run(100, false);
+    host.update(0.05);
+    run(3, true);
+    expect(Math.min(...ages())).toBeGreaterThan(4);
+  });
+});

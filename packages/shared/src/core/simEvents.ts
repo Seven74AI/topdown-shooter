@@ -35,10 +35,6 @@ export const DAMAGE_SOURCE_ACID = -3;
 export const DAMAGE_TAGS = ["zombie", "bullet", "melee", "fire", "explosion", "acid", "boss"] as const; // Story 6.5: + "boss" (append only: the wire sends the index)
 export type DamageTag = (typeof DAMAGE_TAGS)[number];
 
-/**
- * Every event the simulation can emit (architecture › Event System).
- * Naming: domain.past_tense in snake case. Each story adds its own variants.
- */
 /** Story 15.5: a molotov fire as a phone needs it that wasn't there when it was lit: `molotov.ignited`, its age and what it has left. */
 export interface LiveMolotov {
   readonly zoneId: number;
@@ -52,6 +48,10 @@ export interface LiveMolotov {
   readonly leftTicks: number;
 }
 
+/**
+ * Every event the simulation can emit (architecture › Event System).
+ * Naming: domain.past_tense in snake case. Each story adds its own variants.
+ */
 export type SimEvent =
   | {
       type: "zombie.killed";
