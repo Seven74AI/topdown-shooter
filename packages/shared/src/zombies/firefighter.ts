@@ -13,6 +13,8 @@ import { zombieTypeOf } from "./zombiePool";
  *
  * - **Zombies** whose centre is in the cold air (`inColdAir`; its own always is) take nothing from flame weapons, car fires
  *   and molotovs, and stop burning. Players, the Behemoth and buildings are not protected.
+ * - **A flame weapon's jet** ends where it meets the cold air: zombies behind it are spared too, and a flamer who stands in
+ *   it burns none (`coldOnWay`, from the flamer's centre to the zombie's; designer option B, 2026-12-25).
  * - **Molotov fires** that reach into it have at most `cold.dieS` left (`molotov.doused`).
  * - **Car fires** whose edge is in it go out `cold.dieS` later, for good (`fire.doused`; "burned out" in `decay.firesOut`,
  *   which is synced and saved). What has begun to go out goes out, also when the Firefighter dies meanwhile.
@@ -58,6 +60,25 @@ export function inColdAir(world: Readonly<World>, x: number, y: number, view: Co
     const r = coldOf(world, id)?.radiusM ?? 0;
     const dx = (at.x[id] as number) - x;
     const dy = (at.y[id] as number) - y;
+    if (dx * dx + dy * dy < r * r) return true;
+  }
+  return false;
+}
+
+/** The straight way from (x0, y0) to (x1, y1) goes through the cold air of a living Firefighter, or starts or ends in it. `view` as `inColdAir`. */
+export function coldOnWay(world: Readonly<World>, x0: number, y0: number, x1: number, y1: number, view: ColdPlaces | null = null): boolean {
+  const at = view ?? world.zombies;
+  const wx = x1 - x0;
+  const wy = y1 - y0;
+  const len2 = wx * wx + wy * wy;
+  for (let k = 0; k < at.coldCount; k++) {
+    const id = at.coldIds[k] as number;
+    const r = coldOf(world, id)?.radiusM ?? 0;
+    const cx = (at.x[id] as number) - x0;
+    const cy = (at.y[id] as number) - y0;
+    const t = len2 > 0 ? Math.min(1, Math.max(0, (cx * wx + cy * wy) / len2)) : 0; // the nearest point of the way
+    const dx = cx - wx * t;
+    const dy = cy - wy * t;
     if (dx * dx + dy * dy < r * r) return true;
   }
   return false;

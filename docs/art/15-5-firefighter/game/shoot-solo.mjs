@@ -12,10 +12,10 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   const p = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
   p.on("pageerror", (e) => console.log("PAGE ERROR", w, e.message));
   p.on("console", (m) => m.type() === "error" && console.log("CONSOLE", w, m.text().slice(0, 200)));
-  await p.goto(s.resolvedUrls.local[0] + "?cast=firefighter@2&seed=5" + (SCENE === "jet" ? "&loadout=flamethrower" : "") + MORE);
-  if (SCENE !== "jet") await p.waitForSelector("#start-name", { timeout: 60000 }); // `loadout` starts at once
+  await p.goto(s.resolvedUrls.local[0] + "?cast=firefighter@2&seed=5" + (SCENE === "jet" || SCENE === "boss" ? "&loadout=flamethrower" : "") + MORE);
+  if (SCENE !== "jet" && SCENE !== "boss") await p.waitForSelector("#start-name", { timeout: 60000 }); // `loadout` starts at once
   await p.addStyleTag({ content: ".dev-gear,.dev-cheats{display:none!important}" });
-  if (SCENE !== "jet") await p.evaluate(`[...document.querySelectorAll("button")].find(b=>/solo/i.test(b.textContent)).click()`);
+  if (SCENE !== "jet" && SCENE !== "boss") await p.evaluate(`[...document.querySelectorAll("button")].find(b=>/solo/i.test(b.textContent)).click()`);
   await p.waitForFunction(`(()=>{const g=window.__game?.scene.getScene("Game");return g&& g.host&&g.host.world.cast.drawn&&g.host.world.bodies.placed})()`, null, { timeout: 60000 });
   // a slow machine draws few frames: the game's time runs at __k of the clock, at most 50 ms a frame
   await p.evaluate(`(()=>{const w=${G}.host.world;w.debug.godMode=true;w.twists.byWave.fill(0);w.special.count=0;w.run.buildTicksLeft=1e5;w.waves.number=0;const l=window.__game.loop,cb=l.callback;let t=0;window.__k=1;l.callback=(a,d)=>{const q=Math.min(50,d*window.__k);t=Math.max(t,0)+q;cb(t,q)};})()`);
@@ -56,6 +56,19 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [q] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...q, x: q.x + 55 }] });
     await still("383-jet-cut", `v.cold.jet[0]===1&&(window.__j=(window.__j??0)+1)>12`);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  });
+  // The Behemoth isn't protected: it stands behind the cold air and loses health though no flame reaches it.
+  await only("boss", async () => {
+    await p.evaluate(`window.__k=.35`);
+    await set(1, 3.2, 2.6);
+await p.waitForFunction(`${G}.hudModel.cardType===""||${G}.hudModel.cardAgeMs>6000`, null, { timeout: 30000 }).catch(() => {});
+    await p.evaluate(`(()=>{const w=${G}.host.world,B=w.boss,m=window.__me,f=window.__id,z=w.zombies,X=m.x,Y=m.y;B.state=2;B.hp=B.maxHp=1e4;B.facing=Math.PI;window.__hp=B.hp;window.__pin=()=>{B.state=2;B.gapTicks=99;B.attack.live=false;m.x=m.prevX=X;m.y=m.prevY=Y;B.x=X+5.6;B.y=Y+.2;z.x[f]=z.prevX[f]=X+3.2;z.y[f]=z.prevY[f]=Y+2.6};setInterval(window.__pin,3)})()`);
+    const cdp = await p.context().newCDPSession(p), q = { x: w * 0.8, y: h * 0.62, id: 7 };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [q] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...q, x: q.x + 55 }] });
+    await still("383-jet-boss", `w.boss.hp<window.__hp-60&&v.cold.jet[0]===1`);
+    console.log("boss lost", await p.evaluate(`window.__hp-${G}.host.world.boss.hp`));
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   });
   await only("molotov", async () => {

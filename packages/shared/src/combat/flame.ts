@@ -1,4 +1,4 @@
-import { inColdAir } from "../zombies/firefighter";
+import { coldOnWay, inColdAir } from "../zombies/firefighter";
 import { applyLyingDamage, lyingInArc } from "../zombies/sleeper";
 import { bossBodyOn } from "../boss/bossState";
 import { applyBossDamage, bossInArc } from "../boss/bossDamage";
@@ -197,7 +197,7 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
     const cy = ys[id] as number;
     if (!circleOverlapsSector(cx, cy, r, ox, oy, dirX, dirY, reach, cosH, sinH)) continue; // FR-A
     if (shotBlockT(world, ox, oy, cx, cy) >= 0) continue; // FR-B
-    if (inColdAir(world, cx, cy, view)) continue; // Story 15.5: the jet ends at the cold air (where the flamer saw it)
+    if (coldOnWay(world, p.x, p.y, cx, cy, view)) continue; // Story 15.5: the jet ends at the cold air (where the flamer saw it)
     touched++;
     const ci = id * FLAME_SLOTS + s;
     const c = z.flameClock[ci] as number;
@@ -224,7 +224,7 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
   for (let k = 0; k < lying.lyingCount; k++) {
     const id = lying.lyingIds[k] as number;
     if (!isZombieAlive(z, id) || !lyingInArc(world, id, view, ox, oy, dirX, dirY, reach, cosH, sinH, shotLineClear)) continue;
-    if (inColdAir(world, (view ?? z).x[id] as number, (view ?? z).y[id] as number, view)) continue; // Story 15.5
+    if (coldOnWay(world, p.x, p.y, lying.x[id] as number, lying.y[id] as number, view)) continue; // Story 15.5
     const ci = id * FLAME_SLOTS + s;
     const c = z.flameClock[ci] as number;
     z.flameClock[ci] = (c + 1) % zombiePulse;

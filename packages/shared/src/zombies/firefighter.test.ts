@@ -123,8 +123,61 @@ describe("Story 15.5: the Firefighter", () => {
       expect(hits("firefighter")).toEqual(weapon === "flamethrower" ? [cold, cold, burns, cold] : [cold, cold, cold, cold]);
     });
 
+  /** The first pulse of a jet from (10, 16): does it reach the target? Its own world each time would be slow: the clocks are wiped. */
+  function reaches(circles: readonly (readonly [number, number])[], tx: number, ty: number, guard: Guard = "firefighter"): boolean {
+    const { w, p } = open();
+    for (const [x, y] of circles) put(w, guard, x, y);
+    const v = put(w, "walker", tx, ty);
+    shoot(w, p, 1, tx, ty);
+    return lost(w, v) > 0;
+  }
+  it("the jet really stops there: nobody behind it either; beside it they burn (the edge to 0.01°)", () => {
+    // it stands 2.5 m up from the way at 12.9; a target far enough out that its own place is not in the cold air
+    const at = (deg: number): [number, number] => [10 + 5.9 * Math.cos((deg * Math.PI) / 180), 16 + 5.9 * Math.sin((deg * Math.PI) / 180)];
+    const D = 3.6;
+    const guard: [number, number] = [10 + D, 16];
+    const edge = (Math.asin(COLD.radiusM / D) * 180) / Math.PI; // the tangent from the flamer to the circle
+    for (const s of [1, -1]) {
+      for (let k = -30; k <= 30; k++) if (k !== 0) expect(reaches([guard], ...at(s * (edge + k * 0.01))), `${s * k} hundredths of a degree`).toBe(k > 0);
+      expect(reaches([guard], ...at(s * (edge - 0.3)), "walker")).toBe(true);
+    }
+    expect(reaches([[12, 18.5]], 15.9, 16)).toBe(false); // behind it, itself 4.6 m away
+    expect(inColdAir(open().w, 15.9, 16)).toBe(false);
+    expect(reaches([[12, 18.5]], 15.9, 16, "walker")).toBe(true);
+  });
+  it("two circles: the gap between them lets it through, one of them is enough to stop it", () => {
+    const gap = [[12.5, 19.1], [12.5, 12.9]] as const;
+    expect(reaches(gap, 15.9, 16)).toBe(true);
+    expect(reaches([gap[0], [12.5, 13.1]], 15.9, 16)).toBe(false);
+    expect(reaches([[12.5, 18.9], gap[1]], 15.9, 16)).toBe(false);
+  });
+  it("a flamer who stands in the cold air burns nobody, also away from it; one step out they do", () => {
+    for (const weapon of ["flamethrower", "gas_torch"] as const)
+      for (const [d, guard, burns] of [[2.99, "firefighter", false], [3.01, "firefighter", true], [2.99, "walker", true]] as const) {
+        const { w, p } = open(weapon);
+        put(w, guard, 10 - d, 16);
+        const v = put(w, "walker", 11.5, 16);
+        shoot(w, p, 1);
+        expect(lost(w, v) > 0, `${weapon} ${guard} ${d}`).toBe(burns);
+      }
+  });
+  it("killed in the middle of a jet: one behind it burns from the next pulse on; the Behemoth and a teammate behind it always did", () => {
+    const { w, p } = open();
+    const g = put(w, "firefighter", 12, 18.5);
+    const v = put(w, "walker", 15.9, 16);
+    const q = addPlayer(w, "p1", 15.5, 16);
+    q.hp = q.maxHp = 1000;
+    shoot(w, p, 40);
+    expect(lost(w, v)).toBe(0);
+    expect(w.zombies.igniteTicks[v]).toBe(0);
+    expect(q.hp).toBeLessThan(1000);
+    killZombie(w, g, null, "cheat");
+    shoot(w, p, 1 + ticksFor((balance.weapons.flamethrower as { pulseS: number }).pulseS));
+    expect(lost(w, v)).toBeGreaterThan(0);
+  });
+
   it("a lying Sleeper in the cold air takes nothing from a jet", () => {
-    const hp = (guard: Guard): number => {
+    const hp = (guard: Guard, gx = 15, gy = 17.5): number => {
       const { w, p } = open();
       const b = w.bodies;
       b.placed = true;
@@ -137,12 +190,14 @@ describe("Story 15.5: the Firefighter", () => {
       expect(layDown(w, 1, 1)).toBe(1);
       p.x = p.prevX = 10;
       const sleeper = w.zombies.aliveIds[0] as number;
-      put(w, guard, 15, 17.5);
+      put(w, guard, gx, gy);
       shoot(w, p, 5);
       return w.zombies.lieHp[sleeper] as number;
     };
     expect(hp("walker")).toBeLessThan(40);
     expect(hp("firefighter")).toBe(40);
+    expect(hp("walker", 11.3, 18.7)).toBeLessThan(40);
+    expect(hp("firefighter", 11.3, 18.7)).toBe(40); // it lies behind the cold air, 3.2 m from its middle
   });
 
   it("the Behemoth's and a teammate's share of the jet stay as they are", () => {
@@ -364,15 +419,15 @@ describe("Story 15.5: the Firefighter", () => {
   describe("with lag", () => {
     /** p0's jet as they saw it 4 ticks ago; then the Firefighter (`moves`: "away" or "near") has just changed its place. */
     const back = 4;
-    function seen(moves: "away" | "near", viewBack: number) {
+    function seen(moves: "away" | "near", viewBack: number, vx = 13, gx = 13) {
       const { w, p } = open();
       setZombieHistoryEnabled(w, true);
       p.rewindMaxTicks = REWIND_MAX_TICKS;
-      const v = put(w, "walker", 13, 16);
-      const g = put(w, "firefighter", moves === "away" ? 13 : 40, 18);
+      const v = put(w, "walker", vx, 16);
+      const g = put(w, "firefighter", moves === "away" ? gx : 40, 18);
       shoot(w, p, 10, 20, 16, viewBack);
       const before = lost(w, v);
-      w.zombies.x[g] = w.zombies.prevX[g] = moves === "away" ? 40 : 13;
+      w.zombies.x[g] = w.zombies.prevX[g] = moves === "away" ? 40 : gx;
       const at: number[] = [];
       for (let i = 0; i < 20; i++) {
         shoot(w, p, 1, 20, 16, viewBack);
@@ -385,6 +440,9 @@ describe("Story 15.5: the Firefighter", () => {
       const now = seen("away", 0).first;
       expect(now).toBeGreaterThanOrEqual(0);
       expect(seen("away", back).first).toBeGreaterThanOrEqual(now + back - 1);
+      const behind = seen("away", 0, 15.9, 11.5); // the same for one behind the cold air
+      expect([behind.before, behind.first >= 0]).toEqual([0, true]);
+      expect(seen("away", back, 15.9, 11.5).first).toBeGreaterThanOrEqual(behind.first + back - 1);
     });
 
     it("a Firefighter killed by a teammate lets the fire through at once, also for one who still sees it", () => {

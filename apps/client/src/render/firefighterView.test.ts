@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DOWNTOWN_MAP, addPlayer, applyDecayStage, createWorld, killZombie, loadBalance, molotovConeAt, spawnZombie, type SimEvent, type World } from "@topdown/shared";
+import { DOWNTOWN_MAP, addPlayer, applyDecayStage, coldOnWay, createWorld, killZombie, loadBalance, molotovConeAt, spawnZombie, type SimEvent, type World } from "@topdown/shared";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
@@ -318,5 +318,22 @@ describe("Story 15.5: the cold air on my screen", () => {
     expect(c.jetDepth(0, 0, 1.9, 0)).toBe(0);
     expect(c.jetDepth(0, 0, -9, 0)).toBe(0);
     expect(coldStatsOf(balance)?.radiusM).toBe(R);
+  });
+  it("a flame is drawn exactly where the simulation still burns: over a whole street, from outside and from inside", () => {
+    const w = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+    const c = new ColdAir();
+    for (const [x, y] of [[14, 16], [11.5, 21]] as const) {
+      spawnZombie(w, "firefighter", x, y);
+      c.add(x, y, R);
+    }
+    const seen = [0, 0];
+    for (const [ox, oy] of [[10, 16], [10.7, 18.1], [13, 15]] as const)
+      for (let x = 4; x < 24; x += 0.23)
+        for (let y = 8; y < 28; y += 0.23) {
+          const cold = coldOnWay(w, ox, oy, x, y);
+          expect(c.jetDepth(ox, oy, x, y) > 0, `${ox},${oy} to ${x},${y}`).toBe(cold);
+          seen[cold ? 1 : 0]!++;
+        }
+    expect(Math.min(...seen)).toBeGreaterThan(1000);
   });
 });

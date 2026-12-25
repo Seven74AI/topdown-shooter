@@ -121,15 +121,16 @@ export class FlameView {
     const w = balance.weapons[weapon];
     if (!w || w.kind !== "flame" || this.flamers >= MAX_FLAMERS) return;
     const k = this.flamers++;
-    const ox = x + dirX * (radiusM + MUZZLE_OFFSET_M);
-    const oy = y + dirY * (radiusM + MUZZLE_OFFSET_M);
+    const muzzleM = radiusM + MUZZLE_OFFSET_M;
+    const ox = x + dirX * muzzleM;
+    const oy = y + dirY * muzzleM;
     const half = ((w.coneDeg / 2) * Math.PI) / 180;
     const style: FlameStyle = w.coneDeg >= 40 ? FLAME_STYLE.TORCH : FLAME_STYLE.JET; // FS2 wide torch, FS1 narrow jet
-    this.jets.emit(k, this.dt, this.rate, style, ox, oy, dirX, dirY, w.rangeM, half, NOZZLE_PAST_MUZZLE_M, this.clip);
+    this.jets.emit(k, this.dt, this.rate, style, ox, oy, dirX, dirY, w.rangeM, half, NOZZLE_PAST_MUZZLE_M, this.clip, muzzleM);
     // the floor glow along the cone, stopped at a car on the axis (as the flames are)
     const t = this.clip(ox, oy, ox + dirX * w.rangeM, oy + dirY * w.rangeM);
     const free = t >= 0 ? t * w.rangeM : w.rangeM;
-    const len = this.cold ? this.cold.reach(ox, oy, dirX, dirY, free) : free; // Story 15.5: and at the cold air
+    const len = this.cold ? Math.max(0, this.cold.reach(x, y, dirX, dirY, muzzleM + free) - muzzleM) : free; // Story 15.5: and at the cold air
     const wide = Math.max(0.8, 2 * len * Math.tan(half));
     if (this.poolL && this.pilotL) {
       // FS-A: the floor glow a warm pool along the cone, a pilot light at the nozzle; the wisps' source kept for 0.8 s
@@ -237,7 +238,7 @@ export class FlameView {
 
   /** Story 15.5: a stream particle past the edge of the cold air is a puff of smoke, thinner the farther it is; nothing flies on behind it. */
   private smothered(i: number, d: Readonly<JetDraw>): boolean {
-    const deep = this.cold ? this.cold.jetDepth(this.jets.ox[i] as number, this.jets.oy[i] as number, d.x, d.y) : 0;
+    const deep = this.cold ? this.cold.jetDepth(this.jets.px[i] as number, this.jets.py[i] as number, d.x, d.y) : 0;
     if (deep <= 0) return false;
     const a = jetSmoke(deep) * Math.min(1, 2 * d.alpha);
     if (a > 0) {

@@ -348,6 +348,9 @@ describe("Story 15.5: a jet in the cold air", () => {
       expect(Math.min(...cut.smoke)).toBeGreaterThanOrEqual(2.9);
       expect(Math.max(...cut.smoke)).toBeLessThan(4.3);
       expect(cut.hit).toBe(1);
+      const round = new ColdAir(); // the flamer stands in it, the nozzle already outside
+      round.add(-1.1, 0, 1.3);
+      expect(reach(round).n).toBe(0);
     });
 });
 

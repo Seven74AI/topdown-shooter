@@ -14,7 +14,7 @@ const CAP = 8;
 
 /**
  * Story 15.5: the circles of cold air on my screen, where the Firefighters are drawn: a jet is cut at the first one on its way. The
- * rule is the simulation's (`inColdAir`); this is only its picture. Filled by `FirefighterView` each frame. No allocation.
+ * rule is the simulation's (`coldOnWay`); this is only its picture. Filled by `FirefighterView` each frame. No allocation.
  */
 export class ColdAir {
   n = 0;

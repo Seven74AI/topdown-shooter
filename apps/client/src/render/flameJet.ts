@@ -54,6 +54,9 @@ export class FlameJets {
   /** Ray origin (the cone's apex: the sim's muzzle), unit direction, start and end distance on it. */
   readonly ox: Float32Array;
   readonly oy: Float32Array;
+  /** Where its flamer stood (Story 15.5: the cold air on the way from there ends the jet, as in the simulation). */
+  readonly px: Float32Array;
+  readonly py: Float32Array;
   readonly dx: Float32Array;
   readonly dy: Float32Array;
   readonly d0: Float32Array;
@@ -76,6 +79,8 @@ export class FlameJets {
     this.alive = new Uint8Array(cap);
     this.ox = new Float32Array(cap);
     this.oy = new Float32Array(cap);
+    this.px = new Float32Array(cap);
+    this.py = new Float32Array(cap);
     this.dx = new Float32Array(cap);
     this.dy = new Float32Array(cap);
     this.d0 = new Float32Array(cap);
@@ -94,7 +99,7 @@ export class FlameJets {
    * Emits flamer `k`'s particles for `dtS` s: cone apex (ox, oy), unit aim (dirX, dirY), reach and
    * half-angle (rad), particles start `nozzleM` along their ray (the drawn nozzle). Returns how many.
    */
-  emit(k: number, dtS: number, ratePerS: number, style: FlameStyle, ox: number, oy: number, dirX: number, dirY: number, reachM: number, halfRad: number, nozzleM: number, clip: RayClip): number {
+  emit(k: number, dtS: number, ratePerS: number, style: FlameStyle, ox: number, oy: number, dirX: number, dirY: number, reachM: number, halfRad: number, nozzleM: number, clip: RayClip, muzzleM = 0): number {
     const slot = k & 7;
     const a = (this.carry[slot] as number) + ratePerS * Math.max(0, Math.min(0.1, dtS));
     let count = Math.floor(a);
@@ -119,6 +124,8 @@ export class FlameJets {
       this.n++;
       this.ox[i] = ox;
       this.oy[i] = oy;
+      this.px[i] = ox - dirX * muzzleM;
+      this.py[i] = oy - dirY * muzzleM;
       this.dx[i] = dirX; // the aim; the ray is the aim turned by `ra`
       this.dy[i] = dirY;
       this.ra[i] = ang;
