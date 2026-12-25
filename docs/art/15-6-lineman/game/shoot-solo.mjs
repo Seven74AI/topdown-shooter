@@ -32,6 +32,7 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await only("card", () => still("390-card", `${G}.hudModel.cardType==="lineman"&&${G}.hudModel.cardAgeMs>=1500`));
   await p.evaluate(`(async()=>{window.__s=await import("/@fs${ROOT}/packages/shared/src/index.ts");const w=${G}.host.world;w.run.buildTicksLeft=1;const f=()=>{if(w.run.phase==="wave"){w.waves.pending=0;}else setTimeout(f,4)};f()})()`);
   await p.waitForFunction(`${G}.host.world.run.phase==="wave"&&window.__s`);
+  await p.evaluate(`${G}.host.world.waves.paused=true`); // an empty wave would end while pictures are baked
   await p.evaluate(`setInterval(()=>{const m=${G}.hudModel;if(m.cardType)m.cardTapped=true},100)`); // the card has its own still
   /** A clean street: no zombie, then a Lineman of look `v` at (dx, dy) from me. `hold`: he stands there. */
   const set = async (v, dx, dy, hold = false) => {
@@ -45,8 +46,13 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
     z.hp[id]=1e6;window.__id=id;const X=z.x[id],Y=z.y[id];if(${hold})window.__pin=setInterval(()=>{z.x[id]=z.prevX[id]=X;z.y[id]=z.prevY[id]=Y},2);return id})()`);
   };
   /** Machines at offsets from me; the old ones go. */
-  const build = (list) => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,m=[...w.players.values()][0];for(const b of [...w.buildings.list])S.removeBuilding(w,b.id);
+  const build = async (list) => {
+    const r = await p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,m=[...w.players.values()][0];for(const b of [...w.buildings.list])S.removeBuilding(w,b.id);
     window.__b=${JSON.stringify(list)}.map(([type,dx,dy])=>S.addBuildingAt(w,{id:w.buildings.nextId,type,ownerId:m.id,gx:Math.round((m.x+dx)*2),gy:Math.round((m.y+dy)*2),rot:0,hp:300}));return window.__b.map(b=>!!b).join()})()`);
+    // until a turret's shaded pictures are baked (once per page) a plain one stands there: not in a still
+    await p.waitForFunction(`(()=>{const v=${G}.turretView;return ${list.filter(([t]) => /turret/.test(t)).length}===0||v.n>0&&v.slots.slice(0,v.n).every((s)=>s.imgs[0]?.visible&&s.imgs.every((i)=>!i||!i.visible||i.texture.key!=="turret_plain"))})()`, null, { timeout: 90000 });
+    return r;
+  };
   const FORT = [["auto_turret", 1.6, -1.8], ["floodlight", 2.9, -1.9], ["smart_turret", 1.6, 1.2], ["med_station", -2.6, -1.4]];
   await p.waitForTimeout(1500);
   await only("walks", async () => { for (const v of [0, 1, 2]) { await set(v, 4.5, 0.6); await p.waitForTimeout(900); await still("391-walks-" + "abc"[v], `id>=0&&Math.hypot(z.x[id]-window.__me.x,z.y[id]-window.__me.y)<3.6`); } });
@@ -70,6 +76,7 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
       const l = "abc"[v];
       await p.evaluate(`window.__k=1`); await set(v, 4.2, -0.3, true); await p.waitForTimeout(1200);
       await p.evaluate(`window.__k=.3;clearInterval(window.__pin);window.__s.killZombie(${G}.host.world,window.__id,window.__me.id,"pistol");window.__t0=${G}.time.now`);
+      if (await p.evaluate(`window.__b.filter((b)=>b.off).length`) !== 3) throw new Error("the machines are not off");
       await still("394-falls-" + l, `now-at>330`);
       await still("394-lies-" + l, `now-at>1000`);
       await still("394-last-light-" + l, `now-at>1700`);

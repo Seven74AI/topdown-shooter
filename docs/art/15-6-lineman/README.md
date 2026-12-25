@@ -15,6 +15,8 @@ Stills from the real game, phone 844 x 390 (`-844`) and small 568 x 320 (`-568`)
 | 397-beside-page | The page's own pictures (rows 1 and 3), the same poses in the game (rows 2 and 4): walking, feeding, hitting, dead |
 | 398-online-first, -second, -late | One room: two phones (the second is player two, orange) and one that joined later |
 
+The solo stills with turrets wait until their shaded pictures are baked. The online ones (398) don't: right after a page loads, a turret stands there as the flat stand-in of Story 14.6.
+
 In the solo stills other zombies are taken away and the Lineman is held in place by the script.
 
 Again: `game/shoot-solo.mjs <outDir> [844|568] [scene,scene]`, `game/shoot-online.mjs <outDir>`. Bot runs with 6 turrets: `tools/sims/lineman.ts`. Texture memory and FPS: `docs/art/15-2-sleeper/game/measure.mjs`.
