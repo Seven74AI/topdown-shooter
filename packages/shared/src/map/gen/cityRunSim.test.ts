@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runHeadless } from "../../bots/headlessRun";
+import { headlessRunSteps, runHeadless } from "../../bots/headlessRun";
 import { loadBalance } from "../../config/balance";
 import { TICK_RATE_HZ } from "../../config/constants";
 import { worldDigest } from "../../core/worldSnapshot";
@@ -10,24 +10,39 @@ import { pickCity } from "./pickCity";
 const balance = loadBalance();
 
 describe("Story 11.5: a full run on a random city", () => {
+  // One run is over 20 s on a CI shard: played in parts, each resumes it (docs/ci.md, E8-A8); the last one asserts.
+  const PARTS = [6, 8, 9, 10] as const;
   for (const seed of [1, 4]) {
-    it(`seed ${seed}: ten waves, the Behemoth, the vote and the helicopter`, () => {
-      const city = pickCity(seed, balance);
+    describe(`seed ${seed}`, () => {
       const seen = new Set<string>();
       let kills = 0;
-      const r = runHeadless({
-        balance, seed, players: 2, map: city.map, god: true, maxTicks: 60 * 60 * TICK_RATE_HZ,
-        setup: (w) => {
-          w.events.subscribe((e) => {
-            seen.add(e.type);
-            if (e.type === "zombie.killed") kills++;
+      let run: ReturnType<typeof headlessRunSteps> | null = null;
+      for (const upTo of PARTS)
+        it(`plays on until wave ${upTo} is cleared`, () => {
+          run ??= headlessRunSteps({
+            balance, seed, players: 2, map: pickCity(seed, balance).map, god: true, maxTicks: 60 * 60 * TICK_RATE_HZ,
+            setup: (w) => {
+              w.events.subscribe((e) => {
+                seen.add(e.type);
+                if (e.type === "zombie.killed") kills++;
+              });
+            },
           });
-        },
+          for (;;) {
+            const r = run.next();
+            if (r.done) throw new Error(`the run ended before wave ${upTo} was cleared: ${r.value.ending}, ${r.value.wavesCleared} cleared`);
+            if (r.value === upTo) return;
+          }
+        });
+      it("ten waves, the Behemoth, the vote and the helicopter", () => {
+        const end = (run as NonNullable<typeof run>).next();
+        if (!end.done) throw new Error(`it went on to wave ${end.value}`);
+        const r = end.value;
+        expect(r.ending).toBe("extracted");
+        expect(r.wavesCleared).toBe(10);
+        expect(kills).toBeGreaterThan(200);
+        for (const t of ["boss.arrived", "run.lifted"]) expect(seen.has(t), t).toBe(true);
       });
-      expect(r.ending).toBe("extracted");
-      expect(r.wavesCleared).toBe(10);
-      expect(kills).toBeGreaterThan(200);
-      for (const t of ["boss.arrived", "run.lifted"]) expect(seen.has(t), t).toBe(true);
     });
   }
 

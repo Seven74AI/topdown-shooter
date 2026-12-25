@@ -299,7 +299,9 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * string 4211913423 comes back).
  * Story 15.3: re-pinned (was 1696709354) only because the Looter's numbers change `balance.version` and the four per-type wave
  * counts have 10 places instead of 9 (checked: with the old version string and 9 places 1696709354 comes back).
- * Story 15.5: re-pinned (was 1409613179) only because the Firefighter's numbers change `balance.version` and the four per-type wave
- * counts have 11 places instead of 10 (checked: with the old version string and 10 places 1409613179 comes back).
+ * Its review: re-pinned (was 1409613179) only because three of its numbers moved into the balance JSON, which changes
+ * `balance.version` (checked: with the old version string 1409613179 comes back).
+ * Story 15.5: re-pinned (was 1977449720) only because the Firefighter's numbers change `balance.version` and the four per-type wave
+ * counts have 11 places instead of 10 (checked: with the old version string and 10 places 1977449720 comes back).
  */
-const GOLDEN_DIGEST = 1849103446;
+const GOLDEN_DIGEST = 2969775675;

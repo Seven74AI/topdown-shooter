@@ -161,6 +161,9 @@
         "runMps": 3.5,
         "goneS": 12,
         "nextWayOutM": 4,
+        "minWalkM": 8,
+        "betterCornerM": 1,
+        "roundM": 0.3,
         "lookAgainS": 0.5
       }
     },

@@ -5,7 +5,7 @@
  "image": "molotov.webp",
  "imageSha": "384d4f4fa0f9d18a",
  "chromium": "159.0.8154.112",
- "sourcesHash": "d7b17af40cb36c70",
+ "sourcesHash": "d996885963d3f1b3",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",

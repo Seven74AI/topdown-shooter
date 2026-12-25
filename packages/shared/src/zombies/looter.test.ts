@@ -20,7 +20,7 @@ const wallets = (r: Rig): number[] => r.players.map((p) => p.wallet);
 describe("Story 15.3: its numbers", () => {
   it("are the approved ones", () => {
     expect(T).toMatchObject({ hp: 20, speedMps: 2, damage: 0, reward: 30, maxAlive: 1, hearsScream: false });
-    expect(S).toMatchObject({ standOffM: 3.5, reachM: 5, bagMax: 60, stealS: 0.5, runAfterS: 8, runMps: 3.5, goneS: 12 });
+    expect(S).toMatchObject({ standOffM: 3.5, reachM: 5, bagMax: 60, stealS: 0.5, runAfterS: 8, runMps: 3.5, goneS: 12, nextWayOutM: 4, minWalkM: 8, betterCornerM: 1, roundM: 0.3 });
     expect(balance.waves.cast.share.looter).toEqual({ count: [1, 1, 1, 1] });
     expect(balance.waves.cast.families[0]).toContain("looter");
   });
@@ -309,6 +309,24 @@ describe("AC 6: killed, everyone gets back what was theirs", () => {
       run(r.w, 1);
       expect([again.wallet, r.players[1]!.wallet, r.players[2]!.wallet], how).toEqual([2, 12, 2]);
       expect(of(r.ev, "looter.returned")).toMatchObject([{ amount: 16 }]);
+    }
+  });
+});
+
+describe("review L4: a bag with only a leaver's money", () => {
+  it("is lost, not brought back: nobody hears a till for $0; with a dollar of someone else's it is brought back", () => {
+    for (const other of [false, true]) {
+      const r = looterAt(20, 16, [[10, 10], [10, 12]], still);
+      killAt(r.w, "brute", 21, 16, "p0");
+      if (other) killAt(r.w, "walker", 21, 16, "p1");
+      run(r.w, 1);
+      removePlayer(r.w, "p0");
+      const t0 = { ...looterStats };
+      killZombie(r.w, r.id, null, "fire");
+      run(r.w, 1);
+      expect(of(r.ev, "looter.returned").map((e) => e.amount)).toEqual(other ? [2] : []);
+      expect([looterStats.lost - t0.lost, looterStats.returned - t0.returned]).toEqual([25, other ? 2 : 0]);
+      expect([bagTotal(r.w, r.id), r.w.looter.bag]).toEqual([0, 0]);
     }
   });
 });

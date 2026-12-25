@@ -147,9 +147,11 @@ function returnBag(world: World, id: number): void {
   world.looter.left = 0;
   world.looter.bag = 0;
   if (total === 0) return;
-  looterStats.returned += total - (z.bagLost[id] as number);
+  const back = total - (z.bagLost[id] as number);
+  looterStats.returned += back;
   looterStats.lost += z.bagLost[id] as number;
-  world.events.emit({ type: "looter.returned", zombieId: id, x: z.x[id] as number, y: z.y[id] as number, amount: total - (z.bagLost[id] as number) });
+  if (back === 0) return clearBag(world, id); // only a leaver's money: nobody is paid
+  world.events.emit({ type: "looter.returned", zombieId: id, x: z.x[id] as number, y: z.y[id] as number, amount: back });
   for (let k = id * BAG_SEATS; k < (id + 1) * BAG_SEATS; k++) {
     const owner = z.bagOwner[k];
     if (owner !== null && owner !== undefined) earn(world, owner, z.bagAmount[k] as number, "returned");

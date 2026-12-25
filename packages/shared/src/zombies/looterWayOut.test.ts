@@ -7,6 +7,7 @@ import type { World } from "../core/world";
 import { startRun } from "./looter";
 import { balance, looterAt, run, type Rig } from "./looter.testkit";
 import { flowCellCenterX, flowCellCenterY } from "./flowField";
+import { wayOutStats } from "./wayOut";
 import { killZombie, spawnZombie } from "./zombiePool";
 
 const goal = (w: World): [number, number] => [flowCellCenterX(w.pathing.nav, w.pathing.wayOut.cell), flowCellCenterY(w.pathing.nav, w.pathing.wayOut.cell)];
@@ -145,6 +146,27 @@ describe("Story 15.3: sneaking round what the horde would break (it stood at suc
     }
     expect(most).toBeLessThan(0.05);
     expect(walls.every((b) => b.hp === 200)).toBe(true);
+  });
+
+  it("review L5: while the player and the walls stay it looks once; when either changes it looks again, and comes through a gap", () => {
+    const r = looterAt(14, 26, [[29, 26]]);
+    const walls = [wall(r.w, 22, 0, 1), ...across(r.w)]; // no way round at all
+    const n0 = wayOutStats.sneaks;
+    const searches = (seconds: number): number => (run(r.w, seconds * TICK_RATE_HZ), wayOutStats.sneaks - n0);
+    expect(searches(15)).toBe(1);
+    expect(r.w.pathing.wayOut.sneakTick).toBeGreaterThan(r.w.tick - 3); // still at it: it looks every half second
+    expect(at(r)[0]).toBeGreaterThan(20.5); // at the wall, across from them
+    const p = r.players[0]!;
+    p.y = p.prevY = 26.2; // the same cell
+    expect(searches(1)).toBe(1);
+    p.y = p.prevY = 24.5;
+    expect(searches(1)).toBe(2);
+    wall(r.w, 40, 4, 0);
+    expect(searches(1)).toBe(3);
+    removeBuilding(r.w, walls[6]!.id);
+    expect(searches(20)).toBeGreaterThan(3);
+    expect(at(r)[0]).toBeGreaterThan(22.5);
+    expect(moved(at(r), [p.x, p.y])).toBeCloseTo(3.5, 1);
   });
 
   it("starting to run on its way round, it leaves the players at once: the field it had is forgotten", () => {

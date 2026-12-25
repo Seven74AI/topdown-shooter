@@ -38,7 +38,8 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
     let id=-1;for(let k=0;k<60;k++){id=S.spawnZombie(w,"firefighter",me.x+${dx},me.y+${dy},true);if((id*7+z.generation[id])%3===${v})break;z.x[id]=-50;S.killZombie(w,id,null,"cheat");id=-1}
     window.__id=id;return id})()`);
   /** Burning Walkers at offsets from the Firefighter. */
-  const burn = (list) => p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,f=window.__id;for(const [x,y] of ${JSON.stringify(list)}){const o=S.spawnZombie(w,"walker",z.x[f]+x,z.y[f]+y,true);S.igniteZombie?S.igniteZombie(w,o):0;z.igniteTicks[o]=200}})()`);
+  const burnNow = (list) => `(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,f=window.__id;for(const [x,y] of ${JSON.stringify(list)}){const o=S.spawnZombie(w,"walker",z.x[f]+x,z.y[f]+y,true);S.igniteZombie?S.igniteZombie(w,o):0;z.igniteTicks[o]=200}})()`;
+  const burn = (list) => p.evaluate(burnNow(list));
   await p.waitForTimeout(1500);
   await only("walks", async () => { for (const v of [0, 1, 2]) { await set(v, 4.5, 0.6); await p.waitForTimeout(900); await still("381-walks-" + "abc"[v], `id>=0&&Math.hypot(z.x[id]-window.__me.x,z.y[id]-window.__me.y)<3.9`); } });
   await only("mist", async () => {
@@ -89,8 +90,10 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   });
   await only("blackout", async () => {
     await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
-    await set(0, 3.6, 0.4); await burn([[-1.4, -1.4], [3.8, 0.4]]);
-    await still("388-blackout", `v.slots.some(m=>m.id===id&&m.t>1)`);
+    for (const v of [0, 1, 2]) {
+      await set(v, 4.6, 0.4);
+      await still("388-blackout-" + "abc"[v], `Math.hypot(z.x[id]-window.__me.x,z.y[id]-window.__me.y)<2.7`, burnNow([[3.05, 0.2]]));
+    }
   });
 }));
 await b.close(); await s.close(); process.exit(0);

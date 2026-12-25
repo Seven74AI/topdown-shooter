@@ -7,7 +7,7 @@ import { VEIN_STEPS, type BloaterFxData } from "./charBloaterFx";
 import { SHEEN_STEPS, sheenSide } from "./charRelight";
 import {
   CHAR_PX_PER_R,
-  LOOP_FRAMES,
+  LOOP_TYPES, LOOP_FRAMES,
   bodyBakeSteps,
   charArt,
   charArts,
@@ -284,6 +284,9 @@ function paintVeins(sheet: Sheet, frame: string, veins: ImageData): void {
   for (let s = 0; s < VEIN_STEPS; s++) put(sheet, veinFrame(frame, s), veins, s, VEIN_STEPS);
 }
 
+/** A picture of a walk loop: 1 its zombie's name in the atlas, 2 its number. From the types themselves, so a new one can't be forgotten. */
+const LOOP_FRAME = new RegExp(`^(zombie_(?:${LOOP_TYPES.join("|")})_[a-z])_w(\\d)$`);
+
 /** Keeps a finished picture (cache + animation data) and draws it into its sheet. */
 function keep(b: CharBake, d: Done): void {
   const a = charArt(d.frame);
@@ -308,7 +311,7 @@ function keep(b: CharBake, d: Done): void {
   b.stats.keptBytes += keptSize(k);
   if (d.plain) return;
   const fx: CharFx | null = a.primary ? { glow: glow !== null, sheen: sheen !== null, bloater: d.bloater } : null;
-  const m = /^zombie_(walker|runner|crawler|screamer|riot|sleeper|looter|firefighter)_[a-z]_w(\d)$/.exec(d.frame);
+  const m = LOOP_FRAME.exec(d.frame);
   const publish = (): void => {
     READY.add(d.frame);
     if (fx) FX.set(d.frame, fx);
@@ -878,9 +881,9 @@ export function cancelPoseGroup(key: string): void {
 }
 
 /** Plain picture of an atlas frame: copied from `atlas_characters` at the start (B10: no drawing on the main thread). */
-const ATLAS_NAME_OF_LOOP = (frame: string): string | null => {
-  const m = /^(zombie_(?:walker|runner|crawler|screamer|riot|sleeper|firefighter)_[a-z])_w0$/.exec(frame);
-  return m ? (m[1] as string) : null;
+export const atlasNameOfLoop = (frame: string): string | null => {
+  const m = LOOP_FRAME.exec(frame);
+  return m && m[2] === "0" ? (m[1] as string) : null;
 };
 
 /**
@@ -961,7 +964,7 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
           continue;
         }
         const f = frames.get(a.frame) as PlacedFrame;
-        const atlasName = ATLAS_NAME_OF_LOOP(a.frame) ?? (/_w\d$/.test(a.frame) ? null : a.frame);
+        const atlasName = atlasNameOfLoop(a.frame) ?? (/_w\d$/.test(a.frame) ? null : a.frame);
         if (first && plainSrc && atlasTex && atlasName && atlasTex.has(atlasName)) {
           // the start: the plain frame copied from atlas_characters (the walk loop's first picture: today's design until B10's plain new design lands)
           const af = atlasTex.get(atlasName);

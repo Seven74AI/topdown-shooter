@@ -149,6 +149,8 @@ export class LooterClock {
       this.left[id] = Math.max(0, (this.left[id] as number) - dtS);
       if (told > 0 && this.told > told && Math.abs((this.left[id] as number) - told) > 0.25) this.left[id] = told;
     }
+    // back in my view after it ran on out of it: the server knows better
+    if (told > 0 && (this.left[id] as number) > told + 0.5) this.left[id] = told;
     return this.left[id] as number;
   }
   /** After the frame's Looters. */
@@ -158,5 +160,25 @@ export class LooterClock {
   /** Seconds left of the Looter of generation `gen` in slot `id`, or −1 when it doesn't run. */
   of(id: number, gen: number): number {
     return this.owner[id] === gen ? (this.left[id] as number) : -1;
+  }
+}
+
+/**
+ * What the Looter on this screen carries (dollars). A bag never gets lighter while its thief lives, and the server's number
+ * (`world.looter.bag`) is ahead of the horde drawn here: it is 0 some frames before the Looter dies or gets away on this screen.
+ */
+export class LooterBag {
+  private id = -1;
+  private gen = -1;
+  private most = 0;
+
+  of(id: number, gen: number, told: number): number {
+    if (this.id !== id || this.gen !== gen) {
+      this.id = id;
+      this.gen = gen;
+      this.most = 0;
+    }
+    if (told > this.most) this.most = told;
+    return this.most;
   }
 }

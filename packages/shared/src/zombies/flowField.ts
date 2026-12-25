@@ -1304,6 +1304,6 @@ export function snapshotPathing(p: PathingState) {
     lureBuild: p.lureBuild,
     lure: { ...snapshotField(p.lure), seedBox: p.lure.seedBox?.name ?? null },
     lureWide: snapshotField(p.lureWide),
-    ...(p.wayOut.cell >= 0 ? { wayOut: { ...p.wayOut }, fleeBuild: p.fleeBuild, flee: snapshotField(p.flee) } : {}), // Story 15.3: only while a Looter runs
+    ...(p.wayOut.cell >= 0 ? { wayOut: { ...p.wayOut }, fleeBuild: p.fleeBuild, flee: snapshotField(p.flee) } : {}), // Story 15.3: only while a Looter runs, or sneaks round a wall
   };
 }

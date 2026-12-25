@@ -18,7 +18,10 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 8 | 15.3 | Running with an empty or half-full bag (not on the page) | The sneaking pictures, faster; the bag swells as it starts to run | Draw a new run | Reads well enough at game size | One more drawing |
 | 9 | 15.3 | The "+$N" over a dead Looter | Your own money back plus what the kill pays you, in one number | Two numbers | Nothing is told twice | Text only |
 | 10 | 15.3 | A sneaking Looter meets a wall or barricade in its way | It walks round it; shut in, it waits | It breaks through like the horde | It is a thief, and it got stuck for good before | One rule |
-| 11 | 15.3 | Does a Looter follow downed players too? | Yes, like the other zombies | Only standing players | It wants the kills around you, not you | One condition |
+| 11 | 15.3 | (withdrawn, logged by mistake: the approved rule stands, a Looter follows standing players only) | | | | |
 | 12 | 15.3 | A Spitter keeps its distance from you; does a Looter near you change that? | No | It counts as cover | Simpler, hard to notice | One condition |
+| 13 | 15.4 | How far does the Stalker's blow reach? | 1.2 m past touching: running straight away doesn't save you, turning round does | 0.3 m, like the Riot zombie: whoever keeps walking is never hit | Your rule is "keep watching it" | One number |
+| 14 | 15.5 | **Changes the shop.** A player can own only flame weapons (Flamethrower + Gas torch); alone against a Firefighter they could never end the wave | Nobody can own two flame weapons without another weapon: the second one (shop or crate) replaces the first | Change nothing, or no Firefighter when everybody has only fire | Nobody gets stuck, and few people play that pair | One shop rule |
+| 15 | 15.4 | **Changes an approved number.** The Stalker's arms open for 0.25 s before the blow. On a slow phone line, 19 of 200 players who turned in time were still hit | 0.55 s, and it keeps running while its arms open (numbers of the running version to be measured) | 0.55 s standing still: then running away saves you. Or keep 0.25 s: about 1 in 10 unfair hits on a bad line | Keeps both your rules: turning in time always saves you, running doesn't | One number and one rule |
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
