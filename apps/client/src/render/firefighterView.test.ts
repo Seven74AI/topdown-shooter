@@ -14,6 +14,8 @@ import { ColdAir, coldStatsOf } from "./coldAir";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
+import { FIREFIGHTER_PICS } from "./city/newZombieFrames";
+import { backhandAt, newPoseSample } from "./newZombiePlan";
 import { MIST, mistAlpha, mistPuff, mistReach } from "./firefighterPlan";
 import type { MolotovZoneDraw } from "./molotovFx";
 import gameScene from "../scenes/GameScene.ts?raw";
@@ -292,6 +294,20 @@ describe("Story 15.5: his pictures", () => {
 });
 
 describe("Story 15.5: his sounds", () => {
+  it("his backhand shows its four pictures in turn, none twice, each for at least a frame of a 30 fps phone", () => {
+    const s = newPoseSample();
+    const seen: string[] = [];
+    const ms: Record<string, number> = {};
+    for (let t = 0; backhandAt(t / 1000, s); t++) {
+      const ix = s.b >= -1 && s.w > 0.5 ? s.b : s.a;
+      const key = ix < 0 ? "walk" : (FIREFIGHTER_PICS[ix]?.key as string);
+      if (seen.at(-1) !== key) seen.push(key);
+      ms[key] = (ms[key] ?? 0) + 1;
+    }
+    expect(seen).toEqual(["walk", "strike1", "strike2", "strike3", "strike4", "walk"]);
+    for (const k of seen.slice(1, 5)) expect(ms[k], k).toBeGreaterThanOrEqual(33);
+  });
+
   it("he breathes every 3 to 5 s; silent while the run is not heard", () => {
     const s = stage();
     for (let i = 0; i < 1200; i++) s.frame(50);

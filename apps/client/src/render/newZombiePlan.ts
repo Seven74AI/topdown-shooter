@@ -363,9 +363,13 @@ export function backhandAt(t: number, s: PoseSample): boolean {
   const T = PLAN.firefighter.strike;
   if (t < 0 || t >= T.outS) return false;
   clear(s);
-  const [wind, , across, hit] = FF.strike as unknown as readonly [number, number, number, number];
+  const [wind, wide, across, hit] = FF.strike as unknown as readonly [number, number, number, number];
   if (t < T.upS) xfade(s, WALK, wind, t / T.upS);
-  else if (t < T.hitS) xfade(s, wind, across, (t - T.upS) / (T.hitS - T.upS));
+  else if (t < T.hitS) {
+    const k = (2 * (t - T.upS)) / (T.hitS - T.upS);
+    if (k < 1) xfade(s, wind, wide, k);
+    else xfade(s, wide, across, k - 1);
+  }
   else if (t < T.holdS) step(s, across, hit, t, T.hitS + FADE_S);
   else step(s, hit, WALK, t, (T.holdS + T.outS) / 2);
   return true;
