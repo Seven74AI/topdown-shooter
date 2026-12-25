@@ -17,7 +17,7 @@ Proposals (B of 422 and the option 427 were picked and built, see 428):
 | Still | What |
 | --- | --- |
 | 421 | 19 B: the Stalker's blow, old and new legs, ST-A and ST-B, eight moments over 0.60 s, enlarged and at game size |
-| 432 to 436 | The Stalker's legs, redrawn from scratch after 421: takes A, B, C over the blow, the run, and at game size; plain strips in `strips/`; how they work in `LEGS.md` |
+| 432 to 436 | The Stalker's legs, redrawn from scratch after 421: takes C and D over the blow, the run, and at game size; plain strips in `strips/`; how they work in `LEGS.md` |
 | 422 | The icon above a turret that is off: A crossed-out plug, B crossed-out bolt, C power sign; lit and unlit, normal wave and blackout; plain and Smart turret, side by side, whole and damaged |
 | 423 | How the icon comes and goes |
 | 426 | Whole screens with C |

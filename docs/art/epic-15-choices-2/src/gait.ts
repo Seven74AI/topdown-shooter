@@ -25,6 +25,8 @@ export interface Take {
   heelY: number; heelH: number; pass: number;
   /** The last step lands this far ahead. */
   lunge?: number;
+  /** How upright it runs: 0 = bent as in the game now, 1 = the back seen as short as the Runner's. */
+  upright: number;
 }
 export interface LegPose { hip: V3; knee: V3; ankle: V3; /** foot: down from level, toes ahead (rad); over 90 degrees the sole is up */ pitch: number; /** how far ahead the thigh is, -1 to 1 */ fwd: number; toes: number; down: boolean }
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -54,14 +56,14 @@ export function legAt(T: Take, m: number, plants: readonly Plant[], t: number, h
   if (down) { ({ y, z, pitch } = planted(T, p, t)); x = T.track; }
   else {
     const D = next.t0 - p.t1, u = (t - p.t1) / D, o = planted(T, p, p.t1), n = planted(T, next, next.t0);
-    const far = next.y0 > T.ahead ? 0.1 : 0; // a lunge: knee and foot come higher and stay longer
-    y = through([[0, o.y], [0.26, -T.heelY], [0.54, -0.13], [0.82, n.y - 0.03 + far * 0.4], [1, n.y]], u, -SPEED * D * 0.7, -SPEED * D * 0.35);
+    const far = T.lunge && next.y0 >= T.lunge ? 0.1 : 0; // a lunge: knee and foot come higher and stay longer
+    y = through([[0, o.y], [0.26, -T.heelY], [0.54, -0.08], [0.82, n.y - 0.03 + far * 0.4], [1, n.y]], u, -SPEED * D * 0.7, -SPEED * D * 0.35);
     z = through([[0, o.z], [0.26, T.heelH], [0.54, T.pass], [0.82, 0.22 + far], [1, n.z]], u);
-    pitch = through([[0, o.pitch], [0.27, 2.5], [0.54, 1.5], [0.82, 0.25], [1, n.pitch]], u);
+    pitch = through([[0, o.pitch], [0.27, 2.12], [0.54, 1.45], [0.82, 0.25], [1, n.pitch]], u);
     air = Math.sin(Math.PI * clamp(u / 0.62)); x = mix(T.track, T.kick, air * air);
   }
   // hips turn a little with the leg that goes ahead
-  const hip: V3 = [m * 0.085, hipY + 0.035 * clamp(y / 0.4 + 0.2) - 0.02 * clamp(-y / 0.5), T.hipH];
+  const hip: V3 = [m * 0.075, hipY + 0.035 * clamp(y / 0.4 + 0.2) - 0.02 * clamp(-y / 0.5), T.hipH];
   const a: V3 = [m * x, hipY + y, z];
   // two bones: the knee lies on the circle round hip-ankle: ahead of a leg that hangs, below one whose heel is up behind, and out
   const d: V3 = [a[0] - hip[0], a[1] - hip[1], a[2] - hip[2]];
@@ -89,10 +91,9 @@ export function blowPlants(T: Take, m: number, from: number, to = 0.3): Plant[] 
   const p = runPlants(T, m, from + LUNGE_S, LUNGE_S).map((q) => ({ t0: q.t0 - LUNGE_S, t1: q.t1 - LUNGE_S, y0: q.y0 }));
   if (m > 0) return [...p.filter((q) => q.t0 < -LUNGE_S - 0.05), { t0: 0, t1: 0.2, y0: T.lunge }];
   // the left foot pushes until 0.1 s before the blow
-  const q = p.filter((k) => k.t0 < -LUNGE_S - 0.05); q[q.length - 1]!.t1 = -0.1; return [...q, { t0: 0.26, t1: 0.4, y0: T.ahead }];
+  const q = p.filter((k) => k.t0 < -LUNGE_S - 0.05); const l = q[q.length - 1]!; l.t1 = -0.1; l.y0 = SPEED * (l.t1 - l.t0) - 0.46; return [...q, { t0: 0.26, t1: 0.4, y0: T.ahead }];
 }
 export const TAKES: readonly Take[] = [
-  { code: "A", name: "long low stride", hz: 2.6, down: 0.35, ahead: 0.42, hipH: 0.64, track: 0.17, kick: 0.19, out: 0.6, outBack: 0.12, toes: 0.12, heelY: 0.5, heelH: 0.4, pass: 0.27 },
-  { code: "B", name: "short fast steps, knees wide", hz: 3.6, down: 0.4, ahead: 0.36, hipH: 0.6, track: 0.2, kick: 0.17, out: 0.95, outBack: 0.3, toes: 0.4, heelY: 0.4, heelH: 0.36, pass: 0.23 },
-  { code: "C", name: "a lunge: one last big step", hz: 2.6, down: 0.35, ahead: 0.38, hipH: 0.66, track: 0.17, kick: 0.18, out: 0.55, outBack: 0.12, toes: 0.12, heelY: 0.46, heelH: 0.42, pass: 0.28, lunge: 0.6 },
+  { code: "C", name: "a lunge: one last big step", hz: 2.6, down: 0.34, ahead: 0.32, hipH: 0.68, track: 0.08, kick: 0.1, out: 0.16, outBack: 0.06, toes: 0.08, heelY: 0.24, heelH: 0.47, pass: 0.31, lunge: 0.62, upright: 0.6 },
+  { code: "D", name: "more upright", hz: 2.6, down: 0.28, ahead: 0.27, hipH: 0.74, track: 0.08, kick: 0.1, out: 0.16, outBack: 0.05, toes: 0.08, heelY: 0.2, heelH: 0.5, pass: 0.34, upright: 1 },
 ];

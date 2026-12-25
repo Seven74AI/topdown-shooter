@@ -103,26 +103,29 @@ const LOOKS: readonly Look[] = [
   { W: 0.235, skin: "#a39f90", tip: "#4d3d36", cloth: "#b2c4b3", stain: "80,72,48", trim: "#71857a", hairLen: 0.86, hair: "#26241f", shine: "104,98,84", kind: "surgery" },
 ];
 
+/** A colour, darker: the light does not reach far down under the body. */
+const shade = (hex: string, f: number): string => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, "0")).join("");
 /** One leg from above: foot, shin, thigh, and the leg of the paper shorts. What is nearer the ground is darker and a little smaller. */
 function leg(c: G, l: LegPose, m: number, g: number, V: Look, seed: number): void {
   const P = (v: readonly number[]): Pt => [v[0]!, v[1]!];
   const [h, k, a] = [P(l.hip), P(l.knee), P(l.ankle)];
-  const big = (z: number): number => g * (0.94 + 0.2 * clamp01(z / 0.6));
+  const near = (z: number): number => clamp01(z / 0.62);
+  const big = (z: number): number => g * (0.84 + 0.26 * near(z)), lit = (z: number): string => shade(V.skin, 0.74 + 0.26 * near(z));
   // the foot: its length seen from above follows its pitch; past straight down the sole is up and the toes point back
   const cos = Math.cos(l.pitch), sole = cos < 0, len = Math.max(0.42, Math.abs(cos)), S = 0.125 * big(l.ankle[2]);
   const bent = sole ? Math.atan2(a[0] - k[0], -(a[1] - k[1])) * 0.6 : -l.toes;
-  c.save(); c.translate(a[0], a[1]); c.rotate(bent); c.scale(1, (sole ? -1 : 1) * len); bareFoot(c, S, V.skin, seed, m, sole); c.restore();
+  c.save(); c.translate(a[0], a[1]); c.rotate(bent); c.scale(1, (sole ? -1 : 1) * len); bareFoot(c, S, lit(l.ankle[2]), seed, m, sole); c.restore();
   // the shin: thin at the ankle, the calf full and on the outer side; the thigh: fullest near the hip
   const sl = Math.hypot(k[0] - a[0], k[1] - a[1]), hollow = clamp01(sl / 0.25), n: Pt = [((a[1] - k[1]) / (sl || 1)) * -0.012 * m, ((a[0] - k[0]) / (sl || 1)) * 0.012 * m];
   const at = (t: number, o = 0): Pt => { const q = mixP(k, a, t); return [q[0] + n[0] * o * hollow, q[1] + n[1] * o * hollow]; };
   const gk = big(l.knee[2]), ga = big(l.ankle[2]);
-  limb(c, [k, at(0.3, 1.6), at(0.68, 0.6), a], [0.094 * gk, 0.118 * gk, 0.078 * ga, 0.056 * ga], V.skin, seed + 1);
-  seam(c, a, 0.024 * ga, V.skin);
+  limb(c, [k, at(0.3, 1.6), at(0.68, 0.6), a], [0.094 * gk, 0.118 * gk, 0.078 * ga, 0.056 * ga], lit((l.knee[2] + l.ankle[2] * 2) / 3), seed + 1);
+  seam(c, a, 0.024 * ga, lit(l.ankle[2]));
   const behind = sole || l.ankle[1] < l.knee[1]; // seen from behind: calf and heel cord; from ahead: the shin's edge
   if (sl > 0.12) { fold(c, behind ? [at(0.12), at(0.32, 0.4), at(0.5)] : [at(0.2), at(0.8)], 0.022, behind ? 0.3 : 0.24, behind ? "44,38,40" : "236,242,242"); if (behind) fold(c, [at(0.62), at(0.97)], 0.016, 0.4, "228,234,230"); }
   if (l.ankle[2] < 0.24) soft(c, mixP(k, a, 0.9)[0], mixP(k, a, 0.9)[1], 0.07, 0.09, "14,16,20", 0.34);
   const t = (u: number): Pt => mixP(h, k, u);
-  limb(c, [h, t(0.4), t(0.8), k], [0.16 * g, 0.15 * g, 0.118 * gk, 0.102 * gk], V.skin, seed + 2);
+  limb(c, [h, t(0.4), t(0.8), k], [0.16 * g, 0.15 * g, 0.118 * gk, 0.102 * gk], lit(l.knee[2] + 0.12), seed + 2);
   if (l.fwd > 0) { // bent: the kneecap on top
     soft(c, k[0], k[1], 0.04 * gk, 0.038 * gk, "236,240,236", 0.5 * clamp01(l.fwd * 2)); fold(c, [[k[0] - 0.034 * gk, k[1] + 0.03], [k[0], k[1] + 0.044], [k[0] + 0.034 * gk, k[1] + 0.03]], 0.014, 0.4 * clamp01(l.fwd * 2));
   } else fold(c, [[k[0] - 0.036 * gk, k[1] + 0.004], [k[0] + 0.036 * gk, k[1] + 0.004]], 0.018, 0.36, "46,34,36"); // the hollow of the knee
@@ -143,7 +146,7 @@ function bareFoot(c: G, s: number, skin: string, seed: number, side: number, sol
 }
 
 /** The body's own frame: shoulders turn with `tw`, the back bends. */
-function body(c: G, look: number, s0: Sk, fast: number, legs: readonly [LegPose, LegPose]): void {
+function body(c: G, look: number, s0: Sk, fast: number, legs: readonly [LegPose, LegPose], calm: number): void {
   const V = LOOKS[look] as Look;
   const s = { ...s0 };
   // how far ahead each thigh is (-1 to 1); the shoulders turn against the hips, the back leans over the foot that is down
@@ -175,6 +178,8 @@ function body(c: G, look: number, s0: Sk, fast: number, legs: readonly [LegPose,
     const g = kW * 0.5 + 0.5;
     const order = [0, 1].sort((a, b) => legs[a]!.fwd - legs[b]!.fwd);
     for (const i of order) leg(c, legs[i]!, i ? 1 : -1, g, V, seed + 10 + i * 5);
+    // the gown's own shade falls on the legs that come out from under it
+    c.save(); c.globalCompositeOperation = "source-atop"; for (const m of [-1, 1]) soft(c, m * 0.09, s.hem - 0.02, 0.17, 0.12, "10,12,16", 0.32); c.restore();
   });
 
   el(c, "arms", (c) => {
@@ -225,7 +230,7 @@ function body(c: G, look: number, s0: Sk, fast: number, legs: readonly [LegPose,
       const f = th[m > 0 ? 1 : 0];
       const up = Math.max(0, f);
       // the thigh that goes ahead takes the hem with it and pushes the side out; the one that goes back stretches it
-      const hem = s.hem + 0.13 * up + 0.05 * Math.min(0, f);
+      const hem = s.hem + (0.1 - 0.05 * calm) * up + 0.03 * (1 - calm) * Math.min(0, f);
       const flap = 0.012 * up;
       const p: Pt[] = slip
         ? [q(0.05, midY + 0.02), q(W * 0.62, s.sy - 0.055), q(W + 0.012, s.sy - 0.03), q(W + 0.018, s.sy - 0.085), q(W * 0.95, mix(s.sy, hem, 0.5)), q(s.hw * 1.02 + flap, hem + 0.04), q(s.hw * 0.72, hem - 0.015), q(s.hw * 0.42, hem + 0.012), q(g0 + 0.035, hem - 0.004), q(g0 + 0.02, mix(s.sy, hem, 0.62))]
@@ -247,8 +252,8 @@ function body(c: G, look: number, s0: Sk, fast: number, legs: readonly [LegPose,
         fold(c, [q(0.03, mix(s.sy, s.hem, 0.38)), q(W * 0.5, mix(s.sy, s.hem, 0.34)), q(W, mix(s.sy, s.hem, 0.44))], 0.024, 0.32); // pulled by the waist tie
         soft(c, m * s.hw * 0.6, hem, s.hw * 0.7, 0.07, "44,40,32", 0.6); // the hem is grey from the street
         if (up > 0.05) { // the thigh under the cloth: a soft ridge from the hip toward the knee, its shade on the inner side
-          const L = legs[m > 0 ? 1 : 0]!; const h: Pt = [m * 0.1, L.hip[1] - 0.05]; const e: Pt = [L.knee[0] * 0.8, Math.min(L.knee[1], s.sy - 0.06)];
-          fold(c, [h, mixP(h, e, 0.5), e], 0.075, 0.3 * up, "240,248,248"); fold(c, [[h[0] - m * 0.05, h[1]], [e[0] - m * 0.06, e[1]]], 0.04, 0.3 * up);
+          const L = legs[m > 0 ? 1 : 0]!; const h: Pt = [m * 0.09, L.hip[1] - 0.06]; const e: Pt = [m * 0.12, Math.min(L.knee[1], s.sy - 0.05)];
+          fold(c, [h, mixP(h, e, 0.5), e], 0.085, 0.42 * up, "240,248,248"); fold(c, [[h[0] - m * 0.05, h[1]], [e[0] - m * 0.06, e[1]]], 0.045, 0.42 * up);
         }
       });
       // bias trim along the open edge
@@ -331,15 +336,20 @@ function body(c: G, look: number, s0: Sk, fast: number, legs: readonly [LegPose,
 }
 
 /** The picked upper body: `ph` of its run, `blow` s into the blow (under 0: it only runs). */
-function upper(ph: number, blow: number): { s: Sk; fast: number } {
+function upper(ph: number, blow: number, up: number): { s: Sk; fast: number } {
+  const o = bent(ph, blow), s = { ...o.s }, short = (y: number, k: number): number => s.sy + (y - s.sy) * (1 - k * up);
+  s.hip = short(s.hip, 0.45); s.hem = short(s.hem, 0.38); s.hy = s.sy + (s.hy - s.sy) * (1 - 0.45 * up); s.bl *= 1 - 0.3 * up; s.hw += 0.02 * up;
+  return { s, fast: o.fast };
+}
+function bent(ph: number, blow: number): { s: Sk; fast: number } {
   if (blow <= 0) return { s: run(ph), fast: 1 };
   const on = clamp01(blow / 0.14), e = on * on * (3 - 2 * on);
   return { s: mixS(run(ph), poseOf("strike", (0.8 * Math.min(blow, 0.6)) / 0.6), e), fast: 1 - e };
 }
 /** Look `look` (0 = ST-A) with these legs: `r` px = the 0.35 m radius, facing +x. */
-export function drawStalker2(c: G, r: number, look: number, ph: number, blow: number, legs: readonly [LegPose, LegPose]): void {
-  const u = upper(ph, blow);
-  frame(c, r, 0.35, () => body(c, look, u.s, u.fast, legs));
+export function drawStalker2(c: G, r: number, look: number, ph: number, blow: number, legs: readonly [LegPose, LegPose], up: number): void {
+  const u = upper(ph, blow, up);
+  frame(c, r, 0.35, () => body(c, look, u.s, u.fast, legs, up));
 }
 /** Where its hips are (m). */
-export const hipsOf = (ph: number, blow: number): number => upper(ph, blow).s.hip;
+export const hipsOf = (ph: number, blow: number, up: number): number => upper(ph, blow, up).s.hip;
