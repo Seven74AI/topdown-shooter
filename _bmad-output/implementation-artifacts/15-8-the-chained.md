@@ -184,7 +184,51 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 
 ### Part B: measured
 
-@@MEASURED@@
+On the final code, master (PR #96) merged in.
+
+**Never stuck.** 340 cities (1 to 200, 1000 to 1139) × 3 cases, a dog in every even one: only city 131 with one of the two shut in never arrives, as in part A. God-mode runs, seeds 1 to 40: 40, 40 and 39 of 40 end (1, 2 and 4 bots); the one is seed 10, the wedged crowd in `deferred-work.md`, with nobody of the Chained alive.
+
+**Runs without the Chained** equal the master of before the story in every zombie, player and event: seeds 1 to 3 × 1, 2 and 4 bots, 9 of 9 (`chained` not in the cast).
+
+**The line on a slow line, owner and dog** (24 seeds a row):
+
+| Each way | Hits | Unfair | Missed |
+| --- | --- | --- | --- |
+| 40 ms | 177 | 0 | 0 |
+| 75 ms, 1 % lost | 168 | 0 | 0 |
+| 150 ms, 1 % | 172 | 4 | 1 |
+| 150 ± 40 ms, 2 % | 176 | 9 | 0 |
+| 5 %, breaks of 500 ms | 202 | 92 | 7 |
+
+The same as for the rope pair: while tied, the dog walks by the same rules.
+
+**Bots, waves cleared** (seeds 1 to 40):
+
+| Bots | Without | Chained (either) | Rope only | Leash only |
+| --- | --- | --- | --- | --- |
+| 1 | 4.55 | 4.38 | 4.38 | 4.35 |
+| 2 | 7.47 | 6.55 | 6.53 | 6.63 |
+| 4 | 8.30 | 8.22 | 8.22 | 8.30 |
+
+**What costs two bots almost a wave? Mostly the luck of those 40 seeds.** Two bots, seeds 1 to 120, against the same seeds without the Chained (± one standard error):
+
+| Variant | Waves cleared | Difference |
+| --- | --- | --- |
+| Without | 7.64 | |
+| Chained | 7.22 | -0.42 ± 0.18 (seeds 1 to 40: -0.93 ± 0.37; 41 to 120: -0.16 ± 0.20) |
+| Chained that hurt nobody and whose line doesn't knock | 7.26 | -0.38 ± 0.18 |
+| Chained whose line doesn't knock | 7.22 | -0.42 ± 0.18 |
+| Berserk one at walking speed | 7.11 | -0.53 ± 0.20 |
+| Chained with 1 HP that hurt nobody | 7.42 | -0.23 ± 0.21 |
+| The Grabber instead | 7.11 | -0.53 ± 0.22 |
+
+So it is not the berserk one, the bites or the line: a pair that does no harm costs the same. What is left is having them in the wave at all (shots spent on 80 HP, another crowd). No bot rule and no number was changed.
+
+**Memory:** characters with the Chained in the cast 56.6 MB of sheets and 30.6 MB of kept copies, 622 pictures (with the Grabber 38.9, 18.5 and 356): two kinds of pairs, three looks each. More than any other zombie of the epic. Every sheet is within 512 × 512.
+
+**Frame time** at `?stress=150`, a pair with a tight line in the picture, 9 runs each without a pair, with a rope and with a leash (this container, no phone): median CPU time 3.1, 3.6 and 3.7 ms (4 runs of the master before the story: 3.1). The order changed in five of the nine rounds only, and the leash came first in the other four; in those five alone: 3.0, 3.5 and 3.4 ms, fps 39, 37 and 38. Runs differ by up to 2 ms.
+
+**Wire:** 11 bytes for a pair's tie, either kind. **Sound:** the howl is at -15.0 LUFS, the person's cry at -17.7.
 
 ### Part B: not checked
 
@@ -243,3 +287,4 @@ Measured again with these fixes in: 340 cities × 3 cases (only city 131 with on
 - 2026-12-25: review of part A (code at 3eaa1b1e), ten findings, all fixed: a changed phone can't walk through the tight line (1); the pair turns and comes back also near walls and edges (2); a torn line never stays (3); a berserk one is marked as one of the wave's last (4); the slow line measured with 24 seeds (5); whoever waits comes along on the line, so cities 1037 and 1130 get free (6); the tight sound isn't heard again when the same pair comes back into view (7); the car alarm calls both or none, no closures per tick (8); the record (9); a test for every guard named (10).
 - 2026-12-25: re-review 1: a silent or skipped input no longer hides the way walked (R1); in a corner they walk at the player and bite (R2, choice 38); beside an edge the line is still tight. Re-review 2: no shivering near a corner.
 - 2026-12-25: the designer's 30B: the tight line lies under a blackout's dark.
+- 2026-12-25: part A on master (PR #96). Part B built: the owner and the dog (`chained_dog`), 34B (no hop), measured on the final code.

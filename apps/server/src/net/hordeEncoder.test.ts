@@ -377,7 +377,7 @@ describe("Story 14.4 review L6: a shield's direction is exact on the phone", () 
     expect(turning).toBeGreaterThan(200);
     expect(bytes / 400).toBeLessThan(16); // header included: one heading byte a tick more at most
   });
-  it("Story 15.8: so is the dog's, by which bullets are judged, and in its hop back it still points forward", () => {
+  it("Story 15.8: so is the dog's, by which bullets are judged, also while it turns on the spot to run", () => {
     const { world, enc, client } = setup();
     world.debug.godMode = true;
     world.run.phase = "wave";
@@ -385,9 +385,13 @@ describe("Story 14.4 review L6: a shield's direction is exact on the phone", () 
     const owner = spawnZombie(world, "chained", p.x - 6, p.y - 0.5);
     const dog = spawnZombie(world, "chained_dog", p.x - 6, p.y + 0.5);
     linkPair(world, owner, dog);
-    let back = 0;
+    let turning = 0;
+    let was = 0;
     for (let t = 0; t < 40; t++) {
-      if (t === 10) killZombie(world, owner, "p0", "pistol");
+      if (t === 10) {
+        p.x = p.prevX = world.zombies.x[dog]! - 5; // the player is behind it now
+        killZombie(world, owner, "p0", "pistol");
+      }
       step(world, TICK_DT_S);
       enc.prepare(world);
       enc.send(world, client, newHordeStats(), p.x, p.y);
@@ -395,12 +399,11 @@ describe("Story 14.4 review L6: a shield's direction is exact on the phone", () 
       const f = z.facing[dog]!;
       const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === dog) as Rec;
       expect(rec.heading, `tick ${t}`).toBe(quantizeHeading(Math.cos(f), Math.sin(f)));
-      if (z.x[dog]! < z.prevX[dog]! - 0.01) {
-        back++;
-        expect(Math.cos(f)).toBeGreaterThan(0.9);
-      }
+      if (t >= 10 && Math.cos(f - was) < 0.99) turning++;
+      was = f;
     }
-    expect(back).toBeGreaterThan(2);
+    expect(turning).toBeGreaterThan(1);
+    expect(Math.cos(was)).toBeLessThan(-0.9);
   });
 });
 
