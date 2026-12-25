@@ -1,4 +1,4 @@
-# The Chained in the game (Story 15.8, part A: the rope pair)
+# The Chained in the game (Story 15.8: the rope pair, the owner and the dog)
 
 Stills from the real game, phone 844 x 390 (`-844`) and small 568 x 320 (`-568`), in `readability/`. The looks are the picked page's (`docs/art/new-zombies`): a = RP-A, b = RP-B, c = RP-C.
 
