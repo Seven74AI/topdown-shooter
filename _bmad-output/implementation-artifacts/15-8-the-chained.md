@@ -118,13 +118,13 @@ A stall longer than `lateS` (0.75 s) can't be judged by what the player saw; it 
 
 Control: judged by the server's present instead of the player's view, more than half are unfair. Both sides end within 0.0011 mm.
 
-**Bots**, seeds 1 to 40, waves cleared without → with the Chained, no run stuck:
+**Bots**, seeds 1 to 40, waves cleared without → with the Chained, no run stuck (again after the review: before it 4.42, 6.53 and 8.20):
 
 | Bots | Waves | Pairs a run | Second killed within 0.7 s | Berserks a run | Hits by the line |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 4.55 → 4.42 | 2.1 | 0.7 | 1.2 | 0.0 |
-| 2 | 7.47 → 6.53 | 5.2 | 2.0 | 3.0 | 0.0 |
-| 4 | 8.30 → 8.20 | 7.7 | 2.8 | 4.8 | 0.0 |
+| 1 | 4.55 → 4.38 | 2.0 | 0.7 | 1.2 | 0.0 |
+| 2 | 7.47 → 6.53 | 5.2 | 2.1 | 3.0 | 0.0 |
+| 4 | 8.30 → 8.22 | 7.7 | 2.8 | 4.9 | 0.0 |
 
 Bots shoot nearly every pair before it reaches them, so these runs say nothing about how hard the line is for people.
 
@@ -170,3 +170,5 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 ### Change log
 
 - 2026-12-25: part A built, merged with master (15.7, PR #94), PR #96. Status → review.
+- 2026-12-25: review of part A (code at 3eaa1b1e), ten findings, all fixed: a changed phone can't walk through the tight line (1); the pair turns and comes back also near walls and edges (2); a torn line never stays (3); a berserk one is marked as one of the wave's last (4); the slow line measured with 24 seeds (5); whoever waits comes along on the line, so cities 1037 and 1130 get free (6); the tight sound isn't heard again when the same pair comes back into view (7); the car alarm calls both or none, no closures per tick (8); the record (9); a test for every guard named (10).
+- 2026-12-25: the designer's 30B: the tight line lies under a blackout's dark.
