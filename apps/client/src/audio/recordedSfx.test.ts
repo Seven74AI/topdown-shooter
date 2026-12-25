@@ -660,5 +660,6 @@ it("Story 15.8: the line that goes tight, its hit, the scream of the one left, t
     expect(clip[0] + db(gain)).toBeLessThan(CLIP.mourner[0] + scream);
     expect(clip[1] + db(gain)).toBeLessThanOrEqual(CLIP.mourner[1] + scream + 2);
   }
+  expect(CLIP.howl[0] + db(howl!.gain)).toBeGreaterThanOrEqual(CLIP.berserk[0] + db(berserk!.gain)); // its small body tells less (main session's choice 34)
   expect(new Set([tight!.gain, hit!.gain, berserk!.gain, howl!.gain, growl!.gain]).size).toBe(1); // the levels are in the clips
 });

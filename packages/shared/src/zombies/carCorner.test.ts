@@ -320,4 +320,4 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * counts have 15 places instead of 14 (checked: with master's version string and 14 places 2295395964 comes back).
  * Its part B: re-pinned (was 1473131908) only for the dog's numbers in that version and a 16th place (checked: without them 1473131908 comes back).
  */
-const GOLDEN_DIGEST = 4138378412;
+const GOLDEN_DIGEST = 341821458;

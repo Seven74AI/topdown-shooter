@@ -16,7 +16,6 @@ import {
   spawnProjectile,
   weaponIds,
   zombieNetId,
-  zombieTypeOf,
   type ProjectileSpawn,
   type World,
 } from "@topdown/shared";
@@ -143,7 +142,6 @@ export class CosmeticProjectiles {
     this.ensureGrid();
     const z = this.world.zombies;
     const { widthM, heightM } = this.world.map;
-    const types = this.world.balance.zombies.types;
     const maxR = maxZombieRadius(this.world.balance);
     for (let i = pool.aliveCount - 1; i >= 0; i--) {
       const id = pool.aliveIds[i] as number;

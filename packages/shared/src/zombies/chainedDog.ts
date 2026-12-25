@@ -1,4 +1,5 @@
 import type { DogStats } from "../config/balanceSchema";
+import { TICK_DT_S } from "../config/constants";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import { segmentCircleT } from "../math/sweep";
@@ -20,8 +21,8 @@ import { ZOMBIE_STATE, zombieTypeIndex } from "./zombieTypes";
  */
 export const DOG = zombieTypeIndex("chained_dog");
 
-/** Less than this in a tick is no step: it keeps pointing where it did (as `hordeEncoder.ts` does for every zombie). */
-const STEP_M = 1e-4;
+/** Rounding of its fastest step. */
+const PUSH_EPS_M = 1e-6;
 
 export function dogStatsOf(world: Readonly<World>): Readonly<DogStats> | undefined {
   return world.balance.zombies.types.chained_dog?.dog;
@@ -35,15 +36,29 @@ export function bulletMeets(world: Readonly<World>, id: number, x0: number, y0: 
   return long ? lyingHitT(x0, y0, x1, y1, x, y, facing, long.lengthM / 2 - r, r) : segmentCircleT(x0, y0, x1, y1, x, y, r);
 }
 
-/** After everything has moved: each dog points the way it went. In its howl it points where `howl` turned it. */
+/**
+ * After everything has moved: each dog turns to the way it went, by no more than its step allows (a radian per `turnM`), so that
+ * jostling doesn't swing its long body about. A step longer than it can walk is a push (a bat, a pellet, the leash): it doesn't
+ * turn. In its howl it points where `howl` turned it.
+ */
 export function pointDogs(world: World): void {
+  const s = dogStatsOf(world);
+  if (!s) return;
   const z = world.zombies;
+  const { types, crowd } = world.balance.zombies;
+  const farM = crowd.maxSpeedFactor * TICK_DT_S;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
     if (z.type[id] !== DOG || z.state[id] === ZOMBIE_STATE.BERSERK_WINDUP) continue;
     const dx = (z.x[id] as number) - (z.prevX[id] as number);
     const dy = (z.y[id] as number) - (z.prevY[id] as number);
-    if (dx * dx + dy * dy > STEP_M * STEP_M) z.facing[id] = Math.atan2(dy, dx);
+    const stepM = Math.sqrt(dx * dx + dy * dy);
+    const mps = z.state[id] === ZOMBIE_STATE.BERSERK ? types.chained?.tie?.berserkMps : types.chained_dog?.speedMps;
+    if (stepM === 0 || stepM > (mps ?? 0) * farM + PUSH_EPS_M) continue;
+    const f = z.facing[id] as number;
+    const by = Math.atan2(dy, dx) - f;
+    const most = stepM / s.turnM;
+    z.facing[id] = f + Math.max(-most, Math.min(most, Math.atan2(Math.sin(by), Math.cos(by))));
   }
 }
 

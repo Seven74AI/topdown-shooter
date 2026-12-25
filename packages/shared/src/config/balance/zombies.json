@@ -270,6 +270,7 @@
       "maxAlive": 1,
       "dog": {
         "lengthM": 0.9,
+        "turnM": 0.3,
         "turnS": 0.15,
         "hopS": 0.2,
         "hopM": 0.3

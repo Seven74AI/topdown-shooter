@@ -9,13 +9,15 @@ import { ticksFor } from "../core/time";
 import { createWorld, setInput, step, type World } from "../core/world";
 import { snapshotWorld } from "../core/worldSnapshot";
 import { DOWNTOWN_MAP } from "../map/downtown";
+import { pickCity } from "../map/gen/pickCity";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
 import { NEUTRAL_INPUT, type PlayerInput } from "../net/input";
 import { addPlayer, type PlayerState } from "../player/player";
 import { startBuild, startWave } from "../run/runStateMachine";
+import { SPAWN_STATE, spawnPointStates } from "../waves/spawnPick";
 import { castAlive, castPictures } from "../waves/cast";
 import { PAIR_KIND, linkPair, pairKind, pairLinked } from "./chained";
-import { DOG, bulletMeets } from "./chainedDog";
+import { DOG, bulletMeets, pointDogs } from "./chainedDog";
 import { killZombie, spawnZombie } from "./zombiePool";
 import { ZOMBIE_STATE, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
 
@@ -144,18 +146,61 @@ describe("Story 15.8: the dog's long body", () => {
   });
   it("it points the way it goes, a Walker's own direction is not kept; the save has it", () => {
     const s = open(6);
-    let turned = 0;
+    let ahead = 0;
     for (let k = 0; k < 60; k++) {
       const [x, y] = at(s);
       run(s);
       const [nx, ny] = at(s);
-      if (Math.hypot(nx - x, ny - y) < 0.01) continue;
-      turned++;
-      expect(turnBetween(s.w.zombies.facing[s.dog]!, Math.atan2(ny - y, nx - x))).toBeLessThan(1e-4);
+      if (Math.hypot(nx - x, ny - y) < 0.05) continue;
+      if (turnBetween(s.w.zombies.facing[s.dog]!, Math.atan2(ny - y, nx - x)) < 0.3) ahead++;
     }
-    expect(turned).toBeGreaterThan(40);
+    expect(ahead).toBeGreaterThan(35);
     const zs = snapshotWorld(s.w).zombies.alive as { id: number; facing?: number }[];
     expect(zs.map((q) => q.facing !== undefined)).toEqual([false, true]);
+  });
+  it("it turns by its own steps only: 0.09 m by 0.3 of a radian at most, a millimetre of jostling hardly, a push of a bat or the leash not at all", () => {
+    const s = open(6);
+    const z = s.w.zombies;
+    const moved = (dx: number, dy: number): number => {
+      z.facing[s.dog] = 0;
+      z.prevX[s.dog] = z.x[s.dog]! - dx;
+      z.prevY[s.dog] = z.y[s.dog]! - dy;
+      pointDogs(s.w);
+      return z.facing[s.dog]!;
+    };
+    const step1 = D.speedMps * TICK_DT_S;
+    expect(moved(0, step1)).toBeCloseTo(step1 / D.dog!.turnM, 5);
+    expect(moved(0, -step1)).toBeCloseTo(-step1 / D.dog!.turnM, 5);
+    expect(moved(step1, step1 * 0.1)).toBeCloseTo(Math.atan2(0.1, 1), 4); // no further than the way it goes
+    expect(Math.abs(moved(0, 0.001))).toBeLessThan(0.01);
+    expect(moved(0, 0)).toBe(0);
+    expect(moved(-0.01, 0.4)).toBe(0); // pushed
+    z.state[s.dog] = ZOMBIE_STATE.BERSERK; // running, the same step is its own
+    expect(moved(-0.01, 0.35)).toBeCloseTo(0.35 / D.dog!.turnM, 1);
+  });
+  it("along a whole way through a city it never swings about by more than it can turn", () => {
+    for (const seed of [1, 2, 3]) {
+      const w = createWorld({ balance, seed, map: pickCity(seed, balance).map, systems: { waves: noop } });
+      w.run.phase = "wave";
+      w.waves.queued = 9;
+      w.debug.godMode = true;
+      addPlayer(w, "p0", w.map.widthM / 2, w.map.heightM / 2);
+      const states = spawnPointStates(w, new Uint8Array(w.map.spawnPoints.length));
+      const sp = w.map.spawnPoints.find((_, i) => states[i] !== SPAWN_STATE.CLOSED && states[i] !== SPAWN_STATE.BLOCKED)!;
+      const owner = spawnZombie(w, "chained", sp.x, sp.y, true);
+      const dog = spawnZombie(w, "chained_dog", sp.x, sp.y, true);
+      linkPair(w, owner, dog);
+      let last = w.zombies.facing[dog]!;
+      let way = 0;
+      for (let t = 0; t < 400; t++) {
+        const [x, y] = [w.zombies.x[dog]!, w.zombies.y[dog]!];
+        step(w, TICK_DT_S);
+        way += Math.hypot(w.zombies.x[dog]! - x, w.zombies.y[dog]! - y);
+        expect(turnBetween(w.zombies.facing[dog]!, last)).toBeLessThanOrEqual((D.speedMps * balance.zombies.crowd.maxSpeedFactor * TICK_DT_S) / D.dog!.turnM + 1e-6);
+        last = w.zombies.facing[dog]!;
+      }
+      expect(way).toBeGreaterThan(10);
+    }
   });
 });
 

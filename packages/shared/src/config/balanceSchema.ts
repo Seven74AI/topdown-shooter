@@ -388,6 +388,8 @@ export type TieStats = z.infer<typeof tieSchema>;
 export const dogSchema = z
   .object({
     lengthM: z.number().positive().max(2),
+    /** Going this far turns it by up to a radian. */
+    turnM: z.number().positive().max(2),
     turnS: z.number().positive().max(2),
     hopS: z.number().positive().max(2),
     hopM: z.number().min(0).max(1),

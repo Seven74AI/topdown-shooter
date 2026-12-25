@@ -4,7 +4,7 @@ import type { SystemFn } from "../core/systems";
 import type { World } from "../core/world";
 import type { PlayerState } from "../player/player";
 import { DEG_TO_RAD, len, rotate } from "../math/vec";
-import { isZombieAlive, knockedBy, rememberKnock, zombieTypeOf } from "../zombies/zombiePool";
+import { isZombieAlive, knockedBy, rememberKnock } from "../zombies/zombiePool";
 import { maxZombieRadius } from "../zombies/zombieTypes";
 import { bulletMeets } from "../zombies/chainedDog";
 import { applyLyingDamage, lyingShotT, rebuildZombieGrid } from "../zombies/sleeper";
