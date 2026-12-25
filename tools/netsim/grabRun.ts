@@ -13,6 +13,7 @@ const rows: [string, Partial<GrabOptions>][] = [
   ["bad line with kills", { loss: { pct: 5, stallMs: 200 }, jitterHalfMs: 15, kills: 0.6 }],
   ["with drops", { loss, jitterHalfMs: 15, drops: 0.6 }],
   ["no Grabber", { loss, jitterHalfMs: 15, control: true, maxS: 600 }],
+  ["no Grabber, jitter 30", { loss, jitterHalfMs: 30, control: true, maxS: 600 }],
   ["view not held back", { loss: { pct: 5, stallMs: 200 }, jitterHalfMs: 15, kills: 0.6, noClamp: true }],
 ];
 const only = process.argv[2];
