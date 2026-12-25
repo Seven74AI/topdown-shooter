@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOWNTOWN_MAP, createObstacles } from "@topdown/shared";
-import { blockNames, drawnWalls, hazardsAt, stageGroupAt, staticKey } from "./stageFilter";
+import { blockNames, drawnWalls, hazardsAt, onlyFiresOut, stageGroupAt, staticKey } from "./stageFilter";
 import { downtownScene } from "./testScene";
 import { CAR_COLORS, DOWNTOWN_DRESSING, carStyle } from "./dressing";
 
@@ -51,6 +51,18 @@ describe("what the static city draws at a stage", () => {
     expect(names(drawnWalls(s2.walls, s2.cover))).toContain("dumpster_alley_3");
     expect(blockNames(DOWNTOWN_MAP).has("dumpster_alley_3")).toBe(true);
   });
+  it("Story 15.5: only fires that went out: not a new fire, a new stage or a building in between, the first picture or no change", () => {
+    const k = (stage: number, version: number, fires: number) => [staticKey(stage, version, fires), staticKey(stage, version, 0), fires] as const;
+    const out = (now: readonly [number, number, number], shown: readonly [number, number, number]) => onlyFiresOut(now[0], shown[0], now[1], shown[1], now[2], shown[2]);
+    expect(out(k(3, 4, 1), k(3, 4, 2))).toBe(true);
+    expect(out(k(3, 4, 0), k(3, 4, 3))).toBe(true);
+    expect(out(k(3, 4, 2), k(3, 4, 2))).toBe(false);
+    expect(out(k(3, 4, 3), k(3, 4, 2))).toBe(false);
+    expect(out(k(4, 4, 1), k(3, 4, 2))).toBe(false);
+    expect(out(k(3, 5, 1), k(3, 4, 2))).toBe(false);
+    expect(out(k(3, 4, 1), [-1, -1, 0])).toBe(false);
+  });
+
   it("staticKey changes with the stage, the obstacles version and the fire count", () => {
     expect(staticKey(1, 0, 0)).not.toBe(staticKey(2, 0, 0));
     expect(staticKey(2, 0, 0)).not.toBe(staticKey(2, 1, 0));

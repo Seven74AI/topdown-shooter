@@ -51,6 +51,11 @@ export function staticKey(stage: number, obstaclesVersion: number, fires: number
   return ((stage * 1_000_000 + obstaclesVersion) * 16 + Math.min(15, fires)) * 64 + (look & 63);
 }
 
+/** Story 15.5: what the static layers show differs from the World's by fires that went out and nothing else (`rest`: the key with 0 fires). */
+export function onlyFiresOut(key: number, shownKey: number, rest: number, shownRest: number, fires: number, shownFires: number): boolean {
+  return key !== shownKey && rest === shownRest && fires < shownFires;
+}
+
 /** Stories 6.2 / 6.4: the look part of `staticKey` (material 0–3, weather style −1–3). */
 export function lookKey(ruinsLook: number, collapseStyle: number): number {
   return (ruinsLook & 7) * 8 + ((collapseStyle + 1) & 7);

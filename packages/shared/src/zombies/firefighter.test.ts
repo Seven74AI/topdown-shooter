@@ -5,6 +5,9 @@ import { loadBalance } from "../config/balance";
 import { JET_FLAME_SHARE, REWIND_MAX_TICKS, TICK_DT_S } from "../config/constants";
 import { botConfigOf, botInput, botViewFromWorld, createBotView } from "../bots/botPolicy";
 import { addBuildingAt } from "../buildings/buildings";
+import { smartTarget } from "../buildings/smartTurret";
+import { turretStats } from "../buildings/turret";
+import { assistAim } from "../combat/aimAssist";
 import { applyZombieDamage } from "../combat/damage";
 import { createExplosionSpec, explode } from "../combat/explosion";
 import { consumableIndex } from "../economy/consumables";
@@ -26,10 +29,11 @@ import { startBuild, startWave } from "../run/runStateMachine";
 import { captureRunSave } from "../save/runSave";
 import { restoreRunSave } from "../save/restore";
 import { playToBuild } from "../save/saveFixtures";
+import { updateScreamers } from "./screamer";
 import { ageDyingFires, douseFires, firesOutSoon, inColdAir } from "./firefighter";
 import { layDown } from "./sleeper";
 import { killZombie, removeZombie, spawnZombie } from "./zombiePool";
-import type { ZombieTypeId } from "./zombieTypes";
+import { ZOMBIE_STATE, type ZombieTypeId } from "./zombieTypes";
 
 const balance = loadBalance();
 const F = balance.zombies.types.firefighter!;
@@ -529,6 +533,27 @@ describe("Story 15.5: the Firefighter", () => {
       expect(view("firefighter", "flamethrower", "gas_torch", 6.1)).toEqual([false, 0]);
       expect(view("walker", "flamethrower", "gas_torch", 5.9)).toEqual([false, 0]);
     });
+  });
+
+  it("a scream makes it run as a Walker, a Smart turret and aim assist pick it as a Walker", () => {
+    const as = (guard: Guard) => {
+      const { w, p } = open();
+      const id = put(w, guard, 18, 16);
+      const s = spawnZombie(w, "screamer", 18, 19);
+      w.zombies.state[s] = ZOMBIE_STATE.WINDUP;
+      w.zombies.spitTicks[s] = 1;
+      updateScreamers(w); // it screams now
+      const b = addBuildingAt(w, { id: 1, type: "smart_turret", ownerId: "p0", gx: 28, gy: 32, rot: 0, hp: 100 })!;
+      const t = turretStats(balance, "smart_turret")!;
+      killZombie(w, s, null, "cheat");
+      step(w, TICK_DT_S);
+      const out = { x: 0, y: 0 };
+      const aim = assistAim(w, p.x + 3, p.y + 0.5, 1, 0, 9, out);
+      return { boost: w.zombies.boostTicks[id], turret: smartTarget(w, b, t, t.smart!, 14, 16, TICK_DT_S) === id, aim: aim === id, out };
+    };
+    expect(as("walker")).toMatchObject({ turret: true, aim: true });
+    expect(as("walker").boost).toBeGreaterThan(0);
+    expect(as("firefighter")).toEqual(as("walker"));
   });
 
   it("a wave with only Firefighters ends: the last ones rush, and die", () => {
