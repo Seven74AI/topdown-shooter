@@ -1,6 +1,5 @@
 /** Story 15.8, part B: the dog on the leash: its long body, its howl, how the wave sends it. A person of a pair, or a Walker, is the control. */
 import { describe, expect, it } from "vitest";
-import { addBuildingAt } from "../buildings/buildings";
 import { recordZombieHistory, rewoundView, setZombieHistoryEnabled } from "../combat/rewind";
 import { loadBalance, type Balance } from "../config/balance";
 import { TICK_DT_S } from "../config/constants";
