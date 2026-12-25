@@ -4,7 +4,7 @@ baseline_commit: 306260c2
 
 # Story 15.3: Looter
 
-Status: review
+Status: done
 
 **Gate: 15.2 Sleeper is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 
@@ -302,3 +302,7 @@ Team money in a cleared wave (runs that cleared it):
 **One check removed:** `nearestPlayer` asked again whether a player stands. Its list holds only those who do, and nobody goes down while it is read, so no test could tell the difference.
 
 **Decided by the main session** (`epic-15-choices.md`, 10 to 12): it sneaks round walls; a Spitter's stand-off ignores it. Choice 11 (it follows downed players too) was withdrawn: the approved rule stands, the nearest standing player, like the other zombies.
+
+**Narrow re-review, round 1** (2026-12-25, same reviewer): clean. Played in real rooms: five deaths in a row with and without money, 10 of 10 falls right on two phones; the ring within 0.1 s of the server after a return to view (0.7 to 0.9 s too high in the first sample); a mid-wave joiner sees the Looter in the street and on the card. The skipped way search compared with "always search" over 150 layouts: same distances. Known and left: the parts of the split city run test depend on each other, so one part alone (`-t`) fails.
+
+**Merged** 2026-12-25, PR #89, `e0b1507d`; master's CI run 51700018787 green. Not checked: a real phone, the sounds by ear.
