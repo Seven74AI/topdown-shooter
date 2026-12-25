@@ -466,6 +466,7 @@ describe("syncState", () => {
     s0.status = "out";
     s0.slowTicks = 12;
     s0.slowPct = 30;
+    s0.grab = "3,4,0,0,127,0,10,100,127,0"; // Story 15.7
     state.resultWave = 3;
     resetRunFields(state);
     expect(s0.toJSON()).toEqual(new PlayerState({ slot: 0, name: "Ana", ready: false }).toJSON());
