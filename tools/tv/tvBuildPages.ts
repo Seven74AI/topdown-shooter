@@ -90,7 +90,8 @@ try {
   await tap(1, "ctl-build");
   await pads[1]!.page.locator('[data-testid="build-auto_turret"]').tap();
   Object.assign(world.players.get("p1")!, { x: 58, prevX: 58, y: 19, prevY: 19 });
-  await wait(3000);
+  await tv.waitForFunction(() => (globalThis as any).__game.scene.getScene("Game").splitCams.layout.count === 2, null, { timeout: 15_000 });
+  await wait(1500);
   await look("8b-dark-and-split");
   await tap(1, "ctl-cancel");
   const money = world.players.get("p0")!.wallet;
