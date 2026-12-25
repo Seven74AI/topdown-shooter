@@ -13,6 +13,7 @@ import { MUZZLE_OFFSET_M } from "../config/constants";
 import { zombieTypeOf } from "../zombies/zombiePool";
 import { isRushing } from "../zombies/screamer";
 import { clampGrabAim, grabAim, grabStatsOf, isGrabbed } from "../player/grab";
+import { partnerOf } from "../zombies/chained";
 import { isFleeingState, isFrozenState, isGrabState, isLyingState, isRushState, isWindupState } from "../zombies/zombieTypes";
 import { wayRoundShield } from "../zombies/shield";
 import { bulletLineClear } from "../combat/cover";
@@ -928,6 +929,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   const types = world.balance.zombies.types;
   const gun = stats?.kind === "gun"; // Story 14.4: only bullets stop at a shield
   let shotD2 = Infinity;
+  let shotId = -1;
   let anyShield = false;
   const grab = grabStatsOf(world.balance); // Story 15.7
   const held = grab !== undefined && isGrabbed(p);
@@ -984,10 +986,23 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     }
     if (open && (lobs || bulletLineClear(world, p.x, p.y, zx, zy))) {
       shotD2 = rank;
+      shotId = id;
       out.shot.x = zx;
       out.shot.y = zy;
       out.shot.distM = Math.sqrt(d2);
       out.shotZombie = out.shot;
+    }
+  }
+  // Story 15.8: one of the Chained is next: of the two the one with more health, so that they die together (nobody else is passed over for it).
+  const other = shotId < 0 || (held && grab) ? -1 : partnerOf(world, shotId);
+  if (other >= 0 && (zs.hp[other] as number) > (zs.hp[shotId] as number)) {
+    const zx = zs.x[other] as number;
+    const zy = zs.y[other] as number;
+    const d2 = (zx - p.x) ** 2 + (zy - p.y) ** 2;
+    if (d2 <= range2 && !(shieldCount > 0 && shieldInWay(world, p, zx, zy)) && (lobs || bulletLineClear(world, p.x, p.y, zx, zy))) {
+      out.shot.x = zx;
+      out.shot.y = zy;
+      out.shot.distM = Math.sqrt(d2);
     }
   }
   // Story 6.5: the Behemoth is a target like a zombie (measured to its body's edge, aimed at its centre),

@@ -132,6 +132,7 @@ const EVENTS: SimEvent[] = [
   { type: "looter.stole", zombieId: 17, x: 12.34, y: 5.6, amount: 60 }, // Story 15.3
   { type: "machine.off", buildingId: 9, zombieId: 17, x: 12.34, y: 5.6 }, // Story 15.6
   { type: "machine.on", buildingId: 9, x: 12.34, y: 5.6 },
+  { type: "chained.swept", playerId: "p2", x: 12.34, y: 5.6, dirX: coneDirX(37), dirY: coneDirY(37) }, // Story 15.8
   { type: "looter.escaped", zombieId: 17, x: 12.34, y: 5.6, amount: 0 },
   { type: "looter.returned", zombieId: 17, x: 12.34, y: 5.6, amount: 60 },
   { type: "bloater.swell_started", zombieId: 17, x: 12.34, y: 5.6 },

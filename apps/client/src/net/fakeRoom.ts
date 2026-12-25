@@ -182,7 +182,7 @@ export function fakeState(players: FakePlayer[] = []): FakeState {
     endless: false, // Story 6.12
     boss: fakeBoss(),
     objective: { kind: 255, look: 0, state: 0, stateTick: 0, x: 0, y: 0, progress: 0, solid: 0, openTick: -1, dropPhase: 0, dropPhaseTick: 0, dropX: 0, dropY: 0, dropWeapon: 255, dropClaimSlot: 255, dropClaimTicks: 0 },
-    cast: { coming: 0, types: 0, bodies: 0, looterLeft: 0, looterBag: 0 }, // Story 15.1
+    cast: { coming: 0, types: 0, bodies: 0, looterLeft: 0, looterBag: 0, pairKind: 0, pairA: 0, pairB: 0 }, // Story 15.1
     crateWeapon: 255, // Story 6.9: none
     crateClaimSlot: 255,
     crateClaimTicks: 0,

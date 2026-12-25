@@ -1,4 +1,4 @@
-import { BOUNTY_NONE_WIRE, LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, ensureBodies, setCastMask, type RunStateView, type World } from "@topdown/shared";
+import { BOUNTY_NONE_WIRE, LOOT_BAG, EVENT_KIND_NONE_WIRE, EVENT_KINDS, EVENT_NONE, EVENT_PHASE, NPC_STATE, ensureBodies, mirrorPair, setCastMask, zombieGenerationOfNetId, zombieSlotOfNetId, type RunStateView, type World } from "@topdown/shared";
 
 /**
  * Story 6.8 (AC 6, brief 14): copies the room state's active-event fields into the mirror World's
@@ -13,6 +13,9 @@ export function mirrorSpecialEvent(world: World, state: Readonly<RunStateView>):
   setCastMask(world, state.cast?.types ?? 0); // Story 15.2
   world.looter.left = state.cast?.looterLeft ?? 0; // Story 15.3
   world.looter.bag = state.cast?.looterBag ?? 0;
+  const pairA = state.cast?.pairA ?? 0;
+  const pairB = state.cast?.pairB ?? 0;
+  mirrorPair(world, state.cast?.pairKind ?? 0, zombieSlotOfNetId(pairA), zombieGenerationOfNetId(pairA), zombieSlotOfNetId(pairB), zombieGenerationOfNetId(pairB)); // Story 15.8
   const bodies = state.cast?.bodies ?? 0;
   // 0 is a seed like any other; with a body on the wire the run has started and its seed is there
   if (state.runSeed !== undefined && (state.runSeed !== 0 || bodies !== 0) && state.phase !== "lobby") {

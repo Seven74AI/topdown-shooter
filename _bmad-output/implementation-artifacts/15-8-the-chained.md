@@ -1,6 +1,10 @@
+---
+baseline_commit: 70977696648cfb0723ff3f0ccdafb8a029d62a74
+---
+
 # Story 15.8: The Chained
 
-Status: ready-for-dev
+Status: in-progress
 
 **Gate: 15.7 Grabber is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). Two pull requests: **A** the rope pair, **B** the owner and the dog.
 

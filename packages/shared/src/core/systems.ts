@@ -9,6 +9,7 @@ import { updateFires } from "../decay/fire";
 import { updateAcid, updateSpits } from "../zombies/spit";
 import { processBlasts, updateGas } from "../zombies/bloater";
 import { updateBoss } from "../boss/behemoth";
+import { settlePair, sweepPlayers } from "../zombies/chained";
 import { updateSpecialEvents } from "../events/specialEvents";
 import { updateLootBag } from "../loot/lootBag";
 
@@ -24,6 +25,13 @@ export const updateZombieSlot: SystemFn = (world, dtS) => {
   updateSpits(world);
   updateAcid(world);
   updateGas(world); // Story 5.8: the gas slow and the clouds' lifetime
+};
+
+/** Story 15.8: then the Chained's line, once nobody moves its two ends any more, sweeps the players. */
+export const updateBossSlot: SystemFn = (world, dtS) => {
+  updateBoss(world, dtS);
+  settlePair(world);
+  sweepPlayers(world);
 };
 
 /** Fixed system order per tick (architecture › Communication Patterns). Never reorder. */
@@ -79,7 +87,7 @@ export const DEFAULT_SYSTEMS: Systems = {
   buildings: updateBuildings,
   combat: updateCombat,
   zombies: updateZombieSlot, // Story 5.6: + spits and acid puddles
-  boss: updateBoss, // Story 6.5: the Behemoth (server and solo; never predicted)
+  boss: updateBossSlot, // Story 6.5: the Behemoth (server and solo; never predicted)
   waves: updateRun, // Story 3.1: the run state machine (build countdown, then the wave director)
   specialEvents: updateSpecialEvents, // Story 6.8: the special events (server and solo; never predicted)
   economy: updateEconomy,

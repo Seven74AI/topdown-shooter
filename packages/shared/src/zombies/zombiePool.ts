@@ -9,6 +9,7 @@ import { BAG_SEATS, clearBag } from "./looter";
 import { forgetCold, noteCold } from "./firefighter";
 import { forgetDrain, noteDrain } from "./lineman";
 import { forgetGrab } from "./grabber";
+import { forgetPair } from "./chained";
 import { spawnFacing } from "./shield";
 import { placeAt, setBody } from "../bodies/bodies";
 
@@ -231,6 +232,16 @@ function takeSlot(pool: ZombiePool, tick: number): number {
   return -1; // every slot is alive or still held
 }
 
+/** Story 15.8: `n` zombies could spawn now. */
+export function hasFreeSlots(pool: Readonly<ZombiePool>, tick: number, n: number): boolean {
+  let free = pool.capacity - pool.nextUnused;
+  for (let k = 0; k < pool.freedCount && free < n; k++) {
+    if (tick - (pool.freedAtTick[(pool.freedHead + k) % pool.capacity] as number) < ZOMBIE_SLOT_HOLD_TICKS) break;
+    free++;
+  }
+  return free >= n;
+}
+
 /** Spawns a zombie at (x, y) with stats from balance. Returns its pool id, or -1 if the pool is full. */
 export function spawnZombie(world: World, type: ZombieTypeId, x: number, y: number, waveZombie = false): number {
   const pool = world.zombies;
@@ -310,6 +321,7 @@ export function killZombie(world: World, id: number, killerId: string | null, we
   forgetCold(pool, id); // Story 15.5: fire works again at once
   forgetDrain(pool, id); // Story 15.6
   forgetGrab(world, id); // Story 15.7: whoever it held is free
+  forgetPair(world, id, true); // Story 15.8: its partner goes berserk
   pool.state[id] = ZOMBIE_STATE.FREE;
   const tail = (pool.freedHead + pool.freedCount) % pool.capacity;
   pool.freedIds[tail] = id;
@@ -341,6 +353,7 @@ export function removeZombie(world: World, id: number): void {
   forgetCold(pool, id); // Story 15.5: fire works again at once
   forgetDrain(pool, id); // Story 15.6
   forgetGrab(world, id); // Story 15.7: whoever it held is free
+  forgetPair(world, id, false); // Story 15.8: its partner walks on alone
   pool.state[id] = ZOMBIE_STATE.FREE;
   const tail = (pool.freedHead + pool.freedCount) % pool.capacity;
   pool.freedIds[tail] = id;

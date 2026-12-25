@@ -24,6 +24,7 @@ import { killZombie } from "./zombiePool";
 import { updateScreamers } from "./screamer";
 import { rebuildZombieGrid, updateSleepers } from "./sleeper";
 import { updateGrabbers } from "./grabber";
+import { berserkStats, holdPair, leashPair, pairGoal, updateChained } from "./chained";
 import { updateLooters } from "./looter";
 import { updateStalkers } from "./stalker";
 import { fleeSteer, fleeVel, roundTo, sneakRound } from "./wayOut";
@@ -159,7 +160,7 @@ function nearestInFront(world: World, id: number, x: number, y: number, shield: 
  * hits anything meanwhile, not even a wall it touches while a bear trap holds it (review L1). Story 15.2: nor a Sleeper getting up. Story 15.4: nor a frozen Stalker.
  */
 function isBusy(stats: Readonly<ZombieTypeStats>, state: number): boolean {
-  if (isGrabberBusyState(state)) return true; // Story 15.7
+  if (isGrabberBusyState(state) || state === ZOMBIE_STATE.BERSERK_WINDUP) return true; // Story 15.7; Story 15.8: rearing up
   return state === ZOMBIE_STATE.SCREAM || state === ZOMBIE_STATE.RISING || isFrozenState(state) || ((stats.windupS > 0 || stats.scream !== undefined || stats.grab !== undefined) && isWindupState(state));
 }
 
@@ -201,8 +202,9 @@ function lureSteer(world: World, id: number, x: number, y: number, speedMps: num
 
 /** One zombie hit: damage, and the type's bite slow (Story 3.9: Crawlers). Story 5.7: the knockback (Brutes; never when the hit downs, F3). */
 function damagePlayer(world: World, t: ChaseTarget, stats: Readonly<ZombieTypeStats>, sourceZombieId: number): void {
+  const damage = berserkStats(world, sourceZombieId)?.berserkDamage ?? stats.damage; // Story 15.8
   if (t === npc) {
-    damageSurvivor(world, stats.damage); // Story 6.10 (S3): its normal damage; no slow, no knock, no downed state
+    damageSurvivor(world, damage); // Story 6.10 (S3): its normal damage; no slow, no knock, no downed state
     return;
   }
   const p = t as PlayerState;
@@ -210,7 +212,7 @@ function damagePlayer(world: World, t: ChaseTarget, stats: Readonly<ZombieTypeSt
   if (stats.biteSlowPct > 0) slowPlayer(p, stats.biteSlowPct, ticksFor(stats.biteSlowS));
   // Story 5.4: the one player-damage path (full damage: a zombie is no player's source). At 0 HP it
   // downs the player (Story 2.8: down, not dead; zombies then ignore them).
-  damagePlayerBy(world, p, stats.damage, "zombie", null, sourceZombieId);
+  damagePlayerBy(world, p, damage, "zombie", null, sourceZombieId);
   if (p.status === "alive" && stats.hitKnockbackM > 0) {
     knockPlayer(p, world.zombies.x[sourceZombieId] as number, world.zombies.y[sourceZombieId] as number, stats);
     bruteStats.knocks++;
@@ -297,6 +299,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
   const ids = pool.aliveIds;
   const crowd = world.balance.zombies.crowd;
   const { widthM, heightM } = world.map;
+  holdPair(world); // Story 15.8: what was hit or shoved since is still on its line
 
   for (let i = 0; i < n; i++) {
     const id = ids[i] as number;
@@ -317,6 +320,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
   updateScreamers(world);
   updateStalkers(world); // Story 15.4: a look stops it before it steps or hits this tick
   updateGrabbers(world); // Story 15.7: here too, before anyone moves
+  updateChained(world); // Story 15.8: and where the two on the line go
   const boostMps = world.balance.zombies.types.runner?.speedMps ?? 0;
 
   // Pass 1: desired velocity + separation, from positions at the start of the tick.
@@ -342,6 +346,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
     }
     const flees = isFleeingState(pool.state[id] as number); // Story 15.3: a Looter with its bag
     if (flees && stats.steal) baseMps = stats.steal.runMps;
+    const berserk = berserkStats(world, id); // Story 15.8
+    if (berserk) baseMps = berserk.berserkMps;
     const speedMps = (baseMps * (100 - (pool.slowPct[id] as number))) / 100;
 
     targetBuilding[id] = 0;
@@ -393,7 +399,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
       vy = fleeVel.y;
     }
     // Story 15.3: a Looter sneaks up to the players only (never a survivor), and stops short of them.
-    const target = holds || stampede || lureWalk || flees ? null : stats.steal || stats.grab ? nearestPlayer(x, y) : nearestAlivePlayer(x, y);
+    const goal = lureWalk ? null : pairGoal(world, id); // Story 15.8: one of two on a line
+    const target = holds || stampede || lureWalk || flees ? null : goal ? goal : stats.steal || stats.grab ? nearestPlayer(x, y) : nearestAlivePlayer(x, y);
     const standOff = stats.steal ? stats.steal.standOffM : 0;
     let wideCounted = false; // Story 6.13: `wideStall` ran this tick (else its record is cleared below)
     if (target) {
@@ -401,7 +408,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       let dy = target.y - y;
       let d = Math.sqrt(dx * dx + dy * dy);
       if (d > stats.radiusM + target.radiusM && d > COINCIDENT_M && d > standOff) {
-        const mps = standOff > 0 ? Math.min(speedMps, (d - standOff) / dtS) : speedMps; // Story 15.3: its last step ends at that distance
+        const mps = standOff > 0 || goal ? Math.min(speedMps, (d - standOff) / dtS) : speedMps; // Story 15.3: its last step ends at that distance; Story 15.8: or on the spot
         // Story 4.8: a line through a fire zone counts as blocked too (fire is a flow cost: follow the field).
         const blocked =
           (hasBuildings && segmentHitsBuildings(world, x, y, target.x, target.y, stats.radiusM + LOS_MARGIN_M)) ||
@@ -434,6 +441,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
             steered = true; // Story 15.3: on its way round a wall
             steer.x = roundTo.x;
             steer.y = roundTo.y;
+          } else if (goal?.toPartner) {
+            steered = steerByField(world, pa.pair, pa.nav, x, y, id); // Story 15.8: round the wall between them (not built yet: straight)
           } else {
             steered = steerByField(world, pa.chase, pa.nav, x, y, id);
             // Story 15.3: the horde would break its way through here; a Looter breaks nothing and goes round.
@@ -491,6 +500,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
     pool.vx[id] = vx;
     pool.vy[id] = vy;
   }
+
+  leashPair(world, dtS); // Story 15.8: the one in front waits
 
   // Pass 2: move and clamp to the map.
   for (let i = 0; i < n; i++) {
@@ -640,7 +651,7 @@ export const updateZombies: SystemFn = (world, dtS) => {
       if (b && world.run.phase !== "extract" && distanceToBox(x, y, b.minX, b.minY, b.maxX, b.maxY) <= rz + CONTACT_EPS_M) {
         pool.attackCooldownTicks[id] = ticksFor(stats.attackIntervalS);
         // Story 5.7 (F5): Brutes hit buildings 3× (no windup on buildings).
-        damageBuilding(world, b, stats.damage * stats.buildingDamageMult);
+        damageBuilding(world, b, (berserkStats(world, id)?.berserkDamage ?? stats.damage) * stats.buildingDamageMult); // Story 15.8
         if (stats.buildingDamageMult > 1) bruteStats.buildingHits++;
       }
     }
@@ -772,7 +783,7 @@ export function touchingBuilding(world: World, x: number, y: number, reach: numb
  * and excludes it (`stuckSkip`) when it picks again. Allocation-free; writes only the wide body's own
  * progress record.
  */
-function wideStall(world: World, id: number, x: number, y: number, rz: number, target: ChaseTarget, fieldEnd: boolean): boolean {
+function wideStall(world: World, id: number, x: number, y: number, rz: number, target: Readonly<{ x: number; y: number }>, fieldEnd: boolean): boolean {
   const pr = world.pathing.progress;
   if (id >= pr.ticks.length) return false; // a World without pathing
   const gen = world.zombies.generation[id] as number;
@@ -836,7 +847,7 @@ function wideStall(world: World, id: number, x: number, y: number, rz: number, t
  * steers at it (true). None (shut out by map cover only, review L3): the count starts over, so the
  * list is scanned once per `wideStuckS`, not every tick (false).
  */
-function pickStuckBuilding(world: World, pr: ZombieProgress, id: number, x: number, y: number, target: ChaseTarget, reach: number): boolean {
+function pickStuckBuilding(world: World, pr: ZombieProgress, id: number, x: number, y: number, target: Readonly<{ x: number; y: number }>, reach: number): boolean {
   const list = world.buildings.list;
   const skip = pr.stuckSkip[id] as number;
   let best: Building | null = null;
