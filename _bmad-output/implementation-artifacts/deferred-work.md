@@ -204,3 +204,8 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 15.7 (2026-12-25 re-review)
 
 - **A changed phone can gain up to about 0.75 s in a Grabber's snatch** (accepted; owner: main session). It claims a slow line all along, or slides into one, and the server believes a view up to 1.0 s old (`grab.viewLateS`), because it can't tell it from an honest slow line: at 250 ms each way with 1 % loss 0.9 s was already too little (the reviewer's measurement). In that time it can walk out of the arms or shoot the Grabber. Pinned in `grabberCheat.test.ts`. A tighter limit would need the line's measured delay (`setRtt`), which a changed phone can also make look slow.
+
+## From PR #94 (choices 4 and 14, 2026-12-25 review)
+
+- **A bot can still end with only fire in two forced cases** (owner: main session; bots only, the sims never hit them). `botPolicy.ts › errand` steps off a crate only when no other errand comes first: (1) both crates have landed (or a survivor waits) and the bot stands on the Radio's with its gun in hand; (2) it revives a mate who lies on the crate.
+- **A bot can bounce at a crate's edge** while its target stands exactly behind the crate and never moves (zombies frozen by the test). With live zombies it always ended (44 of 44).

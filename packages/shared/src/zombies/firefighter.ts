@@ -16,7 +16,7 @@ import { zombieTypeOf } from "./zombiePool";
  *   (the Behemoth needs no protection: they never hurt it, 6.5 D4).
  * - **A flame weapon's jet** ends where it meets the cold air, for everybody: who is behind it is spared too, and a flamer who
  *   stands in it burns nobody (choice 16, the same; `coldOnWay`, from the flamer's centre to the body's; the Behemoth: to the near side of its
- *   body, `flame.ts › flameOnBoss`; main session's choice 18, designer's review pending).
+ *   body, `flame.ts › flameOnBoss`; designer's 18 A, 2026-12-25).
  * - **Molotov fires** that reach into it have at most `cold.dieS` left (`molotov.doused`).
  * - **Car fires** whose edge is in it go out `cold.dieS` later, for good (`fire.doused`; "burned out" in `decay.firesOut`,
  *   which is synced and saved). What has begun to go out goes out, also when the Firefighter dies meanwhile.

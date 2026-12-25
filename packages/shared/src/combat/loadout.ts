@@ -51,9 +51,9 @@ export function flameWeapons(balance: Balance): readonly WeaponId[] {
   return l;
 }
 /**
- * Story 15.5 (main session's choice 14, designer's review pending): nobody ends up with flame weapons only, which can't hurt a Firefighter: with both
- * slots full (`w0`, `w1`), a second flame weapon goes where the first one is. Null: `weapon` may go into either slot. The one
- * place for the shop, the supply crate, the bots and the shop screen. Two flame weapons (a run saved before) stay as they are.
+ * Story 15.5: bots only. With both slots full (`w0`, `w1`) a bot puts a second flame weapon where its first one is, so it never has
+ * only fire, which can't hurt a Firefighter (it would hold his wave open for ever). Null: either slot. Players may replace any
+ * weapon, also with a second flame weapon (designer 2026-12-25, choice 14 B: "leave the shop as it is").
  */
 export function flameSlotOnly(flames: readonly WeaponId[], w0: WeaponId, w1: WeaponId | null, weapon: WeaponId): 0 | 1 | null {
   if (w1 === null || w1 === "" || !flames.includes(weapon) || flames.includes(w0) === flames.includes(w1)) return null;

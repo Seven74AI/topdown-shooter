@@ -12,6 +12,7 @@ import { bossActive } from "../boss/bossState";
 import { bossPending } from "../boss/behemoth";
 import { stampedeRunnersAlive } from "../events/stampede";
 import { allRemainingHoldingSpitters } from "../zombies/spit";
+import { haveCome, laidDown } from "./arrivals";
 import { layDown, lyingInWave, wakeLastSleepers } from "../zombies/sleeper";
 import { createSpawnPickState, pickSpawnPoint, type SpawnPickState } from "./spawnPick";
 import { ZOMBIE_STATE, ZOMBIE_TYPES, isFrozenState, isGrabberBusyState, isLyingState, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
@@ -266,7 +267,7 @@ function waveZombieType(world: World): number {
   const dev = world.debug.waveMix;
   if (dev && dev.length > 0) return ZOMBIE_TYPES.indexOf(dev[(w.size - w.queued) % dev.length] as ZombieTypeId);
   // Story 5.7 / 6.1: a fixed zombie whose point has come goes first (the Brutes at 25 % and 65 %).
-  const fixed = nextFixedType(w);
+  const fixed = nextFixedType(world);
   // Story 6.12 (F3, D2): an endless Brute waits while `brutesMaxAlive` are alive (it stays owed in the queue).
   if (fixed >= 0 && !(fixed === BRUTE_INDEX && w.brutesMaxAlive > 0 && typeAlive(world, BRUTE_INDEX) >= w.brutesMaxAlive)) return fixed;
   let best = -1;
@@ -320,11 +321,14 @@ function fixedAt(w: WaveState, k: number): number {
 }
 
 /**
- * Story 6.1: the type index of the next fixed zombie when its spawn point has come (`size − queued ≥
- * fixedAtList[fixedServed]`), else −1. Types in `ZOMBIE_TYPES` order. No RNG draw.
+ * Story 6.1: the type index of the next fixed zombie when its spawn point has come (`arrivals.ts › haveCome`,
+ * `fixedAtList[fixedServed]`), else −1. Types in `ZOMBIE_TYPES` order. No RNG draw.
  */
-function nextFixedType(w: WaveState): number {
-  if (w.fixedServed >= w.fixedTotal || w.size - w.queued < fixedAt(w, w.fixedServed)) return -1;
+function nextFixedType(world: Readonly<World>): number {
+  const w = world.waves;
+  if (w.fixedServed >= w.fixedTotal) return -1;
+  // Laid-down Sleepers haven't come (`arrivals.ts`); every fixed zombie still has a slot among those that do.
+  if (!haveCome(world, Math.min(fixedAt(w, w.fixedServed), w.size - laidDown(world) - w.fixedTotal + w.fixedServed))) return -1;
   for (let t = 0; t < ZOMBIE_TYPES.length; t++) if ((w.fixedSpawned[t] as number) < (w.fixedTarget[t] as number)) return t;
   return -1; // unreachable: fixedTotal is the sum of fixedTarget
 }
@@ -405,7 +409,7 @@ function spawnWaveZombie(world: World): boolean {
   const w = world.waves;
   w.typeSpawned[typeIndex] = (w.typeSpawned[typeIndex] as number) + 1;
   // Story 5.7: a fixed zombie of this type counts first (the mix's share never serves one early).
-  if (typeIndex === nextFixedType(w)) {
+  if (typeIndex === nextFixedType(world)) {
     w.fixedSpawned[typeIndex] = (w.fixedSpawned[typeIndex] as number) + 1;
     w.fixedServed++; // Story 6.1: the next fixed zombie waits for its own point
   }

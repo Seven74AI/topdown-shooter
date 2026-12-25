@@ -2,7 +2,7 @@ import type { Balance } from "../config/balance";
 import { err, ok, type Result } from "../core/result";
 import type { World } from "../core/world";
 import { buildPhaseIndex, shopStream } from "../core/seedStreams";
-import { createSlot, flameSlotOnly, flameWeapons } from "../combat/loadout";
+import { createSlot } from "../combat/loadout";
 import type { PlayerState } from "../player/player";
 import { MAX_PLAYERS } from "../net/messages";
 import { spendMoney } from "./economy";
@@ -451,8 +451,8 @@ export interface CardBought {
  * Story 5.13 (AC 5; F4): buys card `card` (showing `item`) of the offer (`build`, `rev`) the player
  * saw. Checks, in order: a build phase, a known player, standing (`not_alive`), the offer's build and
  * rev (`stale_offer`), the card holds `item` and is not sold (`not_in_offer`), not owned
- * (`already_owned`), the slot (weapons: the empty second slot first, else `slot` replaces it, but a second flame weapon always
- * replaces the first, whatever `slot` says: Story 15.5; `slot_required`), then the wallet at `cardPrice`. On success the item is given (a weapon full,
+ * (`already_owned`), the slot (weapons: the empty second slot first, else `slot` replaces it;
+ * `slot_required`), then the wallet at `cardPrice`. On success the item is given (a weapon full,
  * level I; gear with its 5.11 effects) and the card is sold. On an error nothing changes.
  */
 export function buyCard(world: World, playerId: string, build: number, rev: number, card: number, item: string, slot: 0 | 1 | null): Result<CardBought, ShopError> {
@@ -474,7 +474,7 @@ export function buyCard(world: World, playerId: string, build: number, rev: numb
   let into: 0 | 1 | null = null;
   if (it.kind === "weapon") {
     const lo = p.loadout;
-    into = lo.slots[1] === null ? 1 : (flameSlotOnly(flameWeapons(world.balance), lo.slots[0].weapon, lo.slots[1].weapon, item) ?? slot);
+    into = lo.slots[1] === null ? 1 : slot;
     if (into === null) return err("slot_required");
     const paid = spendMoney(world, playerId, price);
     if (!paid.ok) return paid;
