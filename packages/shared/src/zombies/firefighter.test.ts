@@ -17,6 +17,7 @@ import type { WeaponId } from "../combat/weapons";
 import type { SimEvent } from "../core/simEvents";
 import { ticksFor } from "../core/time";
 import { createWorld, setInput, step, type World } from "../core/world";
+import { snapshotWorld } from "../core/worldSnapshot";
 import { applyDecayStage, putOutFires } from "../decay/applyDecayStage";
 import type { FireRecord } from "../decay/decayState";
 import { changeDecayStage } from "../decay/decaySystem";
@@ -263,6 +264,34 @@ describe("Story 15.5: the Firefighter", () => {
     expect(seen[2]).toBeLessThan(20);
   });
 
+  it("a Firefighter whose cold air is not in the cone changes nothing for the Behemoth, however near: over a sweep of aims; one in it takes the jet's thin edge, never the torch's", () => {
+    /** The aims (degrees off its middle) that hurt a Behemoth `d` m away in one pulse; the guard stands `g` off the aim, `gd` m out. */
+    const hits = (weapon: WeaponId, d: number, guard: Guard, g: number, gd: number): string => {
+      const out: string[] = [];
+      for (let k = 0; k <= 60; k++) {
+        const deg = k;
+        const { w, p } = open(weapon);
+        Object.assign(w.boss, { x: 10 + d, y: 16, prevX: 10 + d, prevY: 16, state: BOSS_STATE.WALK, hp: 1000, maxHp: 1000 });
+        const at = ((deg + g) * Math.PI) / 180;
+        put(w, guard, 10 + gd * Math.cos(at), 16 + gd * Math.sin(at));
+        const a = (deg * Math.PI) / 180;
+        shoot(w, p, 1, 10 + 10 * Math.cos(a), 16 + 10 * Math.sin(a));
+        if (w.boss.hp < 1000) out.push(deg.toFixed(0));
+      }
+      return out.join(" ");
+    };
+    for (const [weapon, half, d] of [["flamethrower", 10, 6.5], ["gas_torch", 30, 3.5]] as const) {
+      const ever = hits(weapon, d, "walker", 90, 9);
+      expect(ever.split(" ").length, weapon).toBeGreaterThan(10);
+      expect(hits(weapon, d, "firefighter", 90, 9), `${weapon}: far`).toBe(ever);
+      const wide = (Math.asin(COLD.radiusM / 4) * 180) / Math.PI; // what its cold air covers, 4 m from the flamer
+      expect(hits(weapon, d, "firefighter", half + wide + 1, 4), `${weapon}: just beside the cone`).toBe(ever);
+      const inIt = hits(weapon, d, "firefighter", half + wide - 1.5, 4); // it takes 1.5 degrees of the cone's far side
+      if (weapon === "gas_torch") expect(inIt).toBe(ever);
+      else expect(inIt.split(" ").length).toBeLessThan(ever.split(" ").length);
+    }
+  });
+
   it("a burning zombie goes out in it before the next pulse, stays lit at 3.1 m, and what burnt it still earns the assist", () => {
     for (const guard of GUARDS) {
       const { w, p, ev } = open();
@@ -456,6 +485,18 @@ describe("Story 15.5: the Firefighter", () => {
       expect([r.digestChecked, r.world.decay.stage, r.world.decay.firesOut, r.world.decay.fires.length]).toEqual([true, 3, 1 << fire.index, 0]);
     });
 
+    it("the world's digest holds a fire that is going out, tick by tick, and nothing once it is out", () => {
+      const { w, fire } = carFire();
+      const dying = () => (snapshotWorld(w) as { decay: { dyingTicks?: number[] } }).decay.dyingTicks;
+      expect(dying()).toBeUndefined();
+      put(w, "firefighter", fire.x + 3, fire.y);
+      run(w, 2);
+      expect(dying()?.[fire.index]).toBe(w.decay.dyingTicks[fire.index]);
+      expect(dying()?.[fire.index]).toBeGreaterThan(0);
+      run(w, DIE);
+      expect(dying()).toBeUndefined();
+    });
+
     it("two of them near one fire: one event, one end", () => {
       const { w, ev, fire } = carFire();
       put(w, "firefighter", fire.x + 3, fire.y);
@@ -495,6 +536,42 @@ describe("Story 15.5: the Firefighter", () => {
       expect(seen("away", back, 15.9, 11.5).first).toBeGreaterThanOrEqual(behind.first + back - 1);
     });
 
+    it("the same for a teammate, the Behemoth and a lying Sleeper behind it", () => {
+      const first = (who: "mate" | "boss" | "sleeper", viewBack: number): number => {
+        const { w, p } = open();
+        setZombieHistoryEnabled(w, true);
+        p.rewindMaxTicks = REWIND_MAX_TICKS;
+        const q = addPlayer(w, "p1", who === "mate" ? 15 : 40, 16);
+        q.hp = q.maxHp = 1000;
+        if (who === "boss") Object.assign(w.boss, { x: 17, y: 16, prevX: 17, prevY: 16, state: BOSS_STATE.WALK, hp: 1000, maxHp: 1000 });
+        if (who === "sleeper") {
+          Object.assign(w.bodies, { placed: true, count: 1, mask: 1 });
+          w.bodies.x[0] = 15.5;
+          w.bodies.y[0] = 16;
+          w.bodies.rot[0] = 0;
+          p.x = 30;
+          expect(layDown(w, 1, 1)).toBe(1);
+          p.x = p.prevX = 10;
+        }
+        const lying = w.zombies.aliveIds[0] as number;
+        const g = put(w, "firefighter", 12.5, 18);
+        const hurt = (): boolean => (who === "mate" ? q.hp < 1000 : who === "boss" ? w.boss.hp < 1000 : (w.zombies.lieHp[lying] as number) < 40);
+        shoot(w, p, 10, 20, 16, viewBack);
+        expect(hurt(), who).toBe(false);
+        w.zombies.x[g] = w.zombies.prevX[g] = 40;
+        for (let i = 0; i < 20; i++) {
+          shoot(w, p, 1, 20, 16, viewBack);
+          if (hurt()) return i;
+        }
+        return -1;
+      };
+      for (const who of ["mate", "boss", "sleeper"] as const) {
+        const now = first(who, 0);
+        expect(now, who).toBeGreaterThanOrEqual(0);
+        expect(first(who, back), who).toBeGreaterThanOrEqual(now + back - 1);
+      }
+    });
+
     it("a Firefighter killed by a teammate lets the fire through at once, also for one who still sees it", () => {
       const { w, p } = open();
       setZombieHistoryEnabled(w, true);
@@ -525,6 +602,53 @@ describe("Story 15.5: the Firefighter", () => {
       expect(view("firefighter", "flamethrower", "pistol", 6.1)).toEqual([false, 0]);
       expect(view("walker", "flamethrower", "pistol", 5.9)).toEqual([false, 0]);
       expect(view("firefighter", "pistol", "flamethrower", 5.9)).toEqual([false, 0]);
+    });
+
+    it("it takes the flame weapon back once none is within 8 m, not before and not to and fro, and never one it did not put away", () => {
+      const { w, p } = open("flamethrower", "pistol");
+      const g = put(w, "firefighter", 15, 16);
+      const v = createBotView();
+      const swaps: string[] = [];
+      const input = { ...NEUTRAL_INPUT };
+      const go = (n: number): void => {
+        for (let i = 0; i < n; i++) {
+          botViewFromWorld(w, "p0", v);
+          botInput(v, botConfigOf(balance), ++seq, input);
+          if (input.swap) swaps.push((w.zombies.x[g] as number).toFixed(1));
+          setInput(w, "p0", { ...NEUTRAL_INPUT, seq, swap: input.swap });
+          step(w, TICK_DT_S);
+        }
+      };
+      const at = (d: number): void => void (w.zombies.x[g] = w.zombies.prevX[g] = 10 + d);
+      go(40);
+      expect([swaps, p.loadout.active]).toEqual([["15.0"], 1]);
+      for (const d of [6.1, 5.9, 7.9, 6.1, 7.9]) {
+        at(d);
+        go(20);
+      }
+      expect([swaps.length, p.loadout.active]).toEqual([1, 1]);
+      at(8.1);
+      go(40);
+      expect([swaps, p.loadout.active]).toEqual([["15.0", "18.1"], 0]);
+      at(5);
+      go(40);
+      killZombie(w, g, null, "cheat");
+      go(40);
+      expect([swaps.length, p.loadout.active]).toEqual([4, 0]);
+      p.loadout.active = 1; // its pistol by its own choice
+      go(40);
+      expect([swaps.length, p.loadout.active]).toEqual([4, 1]);
+    });
+
+    it("no second press while a swap is on", () => {
+      const { w, p } = open("flamethrower", "pistol");
+      put(w, "firefighter", 15, 16);
+      const v = createBotView();
+      for (const [ticks, press] of [[0, true], [3, false]] as const) {
+        p.loadout.swapTicks = ticks;
+        botViewFromWorld(w, "p0", v);
+        expect(v.coldSwap).toBe(press);
+      }
     });
 
     it("with fire alone: it keeps away", () => {

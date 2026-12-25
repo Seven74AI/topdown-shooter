@@ -283,6 +283,25 @@ describe("status model, friendly fire (review M2)", () => {
   });
 });
 
+describe("Story 15.5: a jet that ends at a Firefighter's cold air", () => {
+  it.each([["behind", 4.5, 2, 2.5, false], ["inside", 3, 3, 1, false], ["beside", 4.5, 2, 3.4, true]] as const)("a teammate %s it: hurt and BURNING, or neither; a Walker there protects nobody", (_, mateX, gx, gy, burns) => {
+    for (const guard of ["firefighter", "walker"] as const) {
+      const { world, p0, model, run } = setup({ waves: noop, zombies: noop });
+      const p1 = addPlayer(world, "p1", p0.x + mateX, p0.y);
+      p1.hp = p1.maxHp = p0.hp = 1e6;
+      setLoadout(balance, p0.loadout, ["flamethrower", "pistol"]);
+      spawnZombie(world, guard, p0.x + gx, p0.y + gy);
+      let on = 0;
+      for (let i = 0; i < 20; i++) {
+        setInput(world, "p0", { ...NEUTRAL_INPUT, seq: i + 1, fire: true, aimX: 1, aimY: 0 });
+        run();
+        if (rec(model, "p1").has(STATUS.BURNING)) on++;
+      }
+      expect([on > 0, p1.hp < 1e6], guard).toEqual(guard === "walker" || burns ? [true, true] : [false, false]);
+    }
+  });
+});
+
 describe("status model, the Behemoth (Story 9.22 AC 3, 6)", () => {
   it("STUNNED for exactly charge.stunS (40 ticks), the ring counting the stun's own clock", () => {
     const { world, model, run } = setup({ waves: noop });

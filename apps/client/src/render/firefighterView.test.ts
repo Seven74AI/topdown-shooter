@@ -328,6 +328,53 @@ describe("Story 15.5: his sounds", () => {
   });
 });
 
+describe("Story 15.5: what is not on, or not for me", () => {
+  it("a zombie that burnt out while no Firefighter lived makes no hiss when the next one comes", () => {
+    const s = stage();
+    const o = s.burn(1);
+    s.frame();
+    const n = s.z.coldCount;
+    s.z.coldCount = 0; // none lives (or is streamed) now
+    s.frame();
+    s.z.igniteTicks[o] = 0;
+    for (let i = 0; i < 5; i++) s.frame();
+    s.z.coldCount = n;
+    for (let i = 0; i < 5; i++) s.frame();
+    expect(s.heard("fire_doused")).toBe(0);
+    s.z.igniteTicks[o] = 40;
+    s.frame();
+    s.z.igniteTicks[o] = 0;
+    s.frame();
+    expect(s.heard("fire_doused")).toBe(1);
+  });
+  it("no hiss while the run is not heard, nor later for what went out then", () => {
+    const s = stage();
+    const o = s.burn(1);
+    s.frame();
+    s.z.igniteTicks[o] = 0;
+    s.frame(50, false);
+    for (let i = 0; i < 5; i++) s.frame();
+    expect(s.heard("fire_doused")).toBe(0);
+  });
+  it("mist off my screen is not drawn, also when it was", () => {
+    const s = stage();
+    s.burn(1);
+    for (let i = 0; i < 20; i++) s.frame();
+    expect(s.mist().length).toBe(MIST.puffs);
+    s.v.draw(s.w, () => 1, 30, 0, 40, 40, true);
+    expect(s.mist()).toHaveLength(0);
+    s.v.draw(s.w, () => 1, 23.5, 0, 40, 40, true); // its edge reaches in
+    expect(s.mist().length).toBe(MIST.puffs);
+  });
+  it("online, a nameless kill in a fire is a burnt death for a Walker, never for a Firefighter", () => {
+    const s = stage();
+    const o = spawnZombie(s.w, "walker", 22, 20, true);
+    s.frame();
+    for (const id of [s.id, o]) s.zv.fireKill(id, "", s.z.x[id] as number, 20, () => true);
+    expect([s.zv.burnt(s.id, ""), s.zv.burnt(o, "")]).toEqual([false, true]);
+  });
+});
+
 describe("Story 15.5: the cold air on my screen", () => {
   it("a ray's reach is where stepping along it first finds the cold; two circles that overlap", () => {
     const c = new ColdAir();

@@ -3017,6 +3017,7 @@ export class GameScene extends Phaser.Scene {
       const inp = this.darkInputs;
       inp.molotovs = this.molotovView?.fires.live ?? [];
       inp.carFires = this.cityView?.fireView ?? null; // Story 15.5
+      inp.cold = this.firefighterView?.cold ?? null;
       inp.nowS = this.acidClockS;
       padDarknessView(m.camX, m.camY, vw, vh, inp); // review M1: the padded darkness (camera shake)
       planDarkness(plan, world, inp);

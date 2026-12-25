@@ -385,6 +385,35 @@ describe("status probe: online model vs server truth (Story 9.22 AC 3)", () => {
     expect(p.local.players[0]?.has(STATUS.BURNING), "the flamer's own cone is behind it").toBe(false);
   });
 
+  it("Story 15.5: online as in the sim, a jet that ends at the cold air burns nobody behind it or in it, nor from inside it (the last: the flamer's centre is in, the muzzle out): no icon, and the ring of one that burns already runs down", () => {
+    for (const [mateX, gx, gy] of [[24.5, 22, 22.5], [23, 23, 21], [24.5, 22, 23.4], [24.5, 17.2, 20]] as const) {
+      const p = new Probe({ waves: noop, zombies: noop });
+      const p0 = addPlayer(p.server, "p0", 20, 20);
+      const p1 = addPlayer(p.server, "p1", mateX, 20);
+      p0.hp = p1.hp = 1e9;
+      setLoadout(balance, p0.loadout, ["flamethrower", "pistol"]);
+      const z = spawnZombie(p.server, "walker", 25.6, 20.2); // 4.0 m from the first circle's middle: behind it, not in it
+      p.server.zombies.hp[z] = 1e6;
+      for (let i = 0; i < 20; i++) {
+        p.input("p0", { fire: true, aimX: 1, aimY: 0 });
+        p.tick();
+      }
+      expect(p.server.zombies.igniteTicks[z]).toBeGreaterThan(0);
+      spawnZombie(p.server, "firefighter", gx, gy);
+      const before = p.get("players:BURNING").seen;
+      expect(before).toBeGreaterThan(0);
+      for (let i = 0; i < 50; i++) {
+        p.input("p0", { fire: true, aimX: 1, aimY: 0 });
+        p.tick();
+      }
+      expectAgree(p, "players:BURNING", false);
+      expectAgree(p, "zombies:BURNING", true);
+      const beside = gy > 23;
+      expect(p.get("players:BURNING").seen > before + 5).toBe(beside);
+      expect((p.server.zombies.igniteTicks[z] as number) > FT.igniteS * 20 - 12).toBe(beside); // lit again and again, or running down
+    }
+  });
+
   it("re-review 1 (low): client cones drifted 0–1° (stateful sweep, 0.1° steps): no full-ring flash at a burn's end", () => {
     let flashes = 0;
     let burned = 0;
