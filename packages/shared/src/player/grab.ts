@@ -169,7 +169,7 @@ function viewOf(world: Readonly<World>, p: Readonly<PlayerState>, input: Readonl
  * line gets slower, the phone draws later) by `viewDrift` ticks an input. From the snatch on it stands: a view more than `viewSlackS` behind it isn't
  * believed. Without this a player whose view stood still walked out of the arms, or shot on, for `lateS`.
  * What this can't tell is a changed phone that claims a slow line all along (or slides into one by `viewDrift`): it is believed as an honest one would
- * be, up to `viewLateS`, and so has up to about 0.75 s more than a phone on a normal line (accepted, `deferred-work.md`).
+ * be, up to `viewLateS`, and so has up to about 0.8 s more than a phone on a normal line (accepted, `deferred-work.md`).
  */
 function noteView(world: Readonly<World>, p: PlayerState, input: Readonly<PlayerInput>, g: Readonly<GrabStats>): void {
   const view = viewTickOfInput(input);

@@ -5,7 +5,7 @@ import { RunController } from "./RunController";
 /** Story 15.7, review M1: a phone that says it has seen less than it has. Through the real input queue; its screen is `LAG` ticks behind. */
 const balance = loadBalance();
 const LAG = 4;
-type Cheat = "none" | "stops at the snatch" | "stops at the warning" | "goes back at the snatch" | "none, sends no view" | "always 29 ticks late" | "slides back" | "new tab at the snatch" | "drops and returns at the snatch";
+type Cheat = "none" | "stops at the snatch" | "stops at the warning" | "goes back at the snatch" | "none, sends no view" | "always 29 ticks late" | "slides back" | "new tab at the snatch" | "new tab as the arms close" | "drops and returns at the snatch";
 
 /** The server ticks from the snatch to the hold (or to being out), and whether they were held. */
 function grab(cheat: Cheat, seed: number): { ticks: number; held: boolean } {
@@ -19,6 +19,7 @@ function grab(cheat: Cheat, seed: number): { ticks: number; held: boolean } {
   let seq = 0;
   let stopped = -1;
   let from = -1;
+  let tabbed = false;
   // (one that slides back gets the time to, as if the Grabber came from afar; past 2 s the server refuses its inputs, and it can do nothing)
   const comes = cheat === "slides back" ? 170 : 40;
   for (let i = 0; i < comes + 160; i++) {
@@ -33,7 +34,15 @@ function grab(cheat: Cheat, seed: number): { ticks: number; held: boolean } {
         expect(c.cancelDrop("p0")).toBe(true);
       }
     }
-    if (from >= 0 && p.grabPhase === GRAB.HELD) return { ticks: w.tick - from, held: true };
+    if (cheat === "new tab as the arms close" && p.grabPhase === GRAB.CAUGHT && !tabbed) {
+      tabbed = true;
+      seq = 0;
+      c.resetInputs("p0");
+    }
+    if (from >= 0 && p.grabPhase === GRAB.HELD) {
+      expect(tabbed).toBe(cheat === "new tab as the arms close");
+      return { ticks: w.tick - from, held: true };
+    }
     if (from >= 0 && !offered) return { ticks: w.tick - from, held: false };
     const now = Math.max(0, w.tick - LAG);
     const stops = cheat === "stops at the warning" ? id >= 0 && isZombieAlive(z, id) && isWindupState(z.state[id] as number) : offered;
@@ -63,7 +72,7 @@ describe("Story 15.7: a view that stands still or goes back", () => {
     expect(early).toBeLessThanOrEqual(slack + g.openS * TICK_RATE_HZ * g.viewDrift);
     expect(slack + g.openS * TICK_RATE_HZ * g.viewDrift).toBeLessThan((g.lateS * TICK_RATE_HZ) / 3);
   });
-  it("what is accepted (re-review, `deferred-work.md`): one that always claims a slow line, or slides into one, is believed up to `viewLateS`: about 0.75 s more, not `lateS`", () => {
+  it("what is accepted (re-review, `deferred-work.md`): one that always claims a slow line, or slides into one, is believed up to `viewLateS`: about 0.8 s more, not `lateS`", () => {
     const honest = most("none");
     for (const cheat of ["always 29 ticks late", "slides back"] as const) {
       const gain = most(cheat) - honest;
@@ -71,9 +80,9 @@ describe("Story 15.7: a view that stands still or goes back", () => {
       expect(gain, cheat).toBeLessThanOrEqual(g.viewLateS * TICK_RATE_HZ - LAG);
     }
   });
-  it("whose input numbers start afresh in the snatch (a new tab, a drop and return) is judged by the present: nothing is gained", () => {
+  it("whose input numbers start afresh in the snatch (a new tab, also as the arms close; a drop and return) is judged by the present: nothing is gained", () => {
     const honest = most("none");
-    for (const cheat of ["new tab at the snatch", "drops and returns at the snatch"] as const) expect(most(cheat), cheat).toBeLessThanOrEqual(honest);
+    for (const cheat of ["new tab at the snatch", "new tab as the arms close", "drops and returns at the snatch"] as const) expect(most(cheat), cheat).toBeLessThanOrEqual(honest);
   });
   it("after that the lead is counted anew: the old numbers say nothing about the next hold", () => {
     const c = new RunController({ balance, seed: 1, players: [{ playerId: "p0", slot: 0 }], systems: { waves: () => {} } });

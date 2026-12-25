@@ -4,7 +4,7 @@ baseline_commit: 10247e5
 
 # Story 15.7: Grabber
 
-Status: review
+Status: done
 
 **Gate: 15.6 Lineman is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 
@@ -325,11 +325,17 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
 - [x] **R1, M1 could still be beaten for about 25 ticks,** in three ways: a view that is always 29 ticks late; one that slides back a little on every input; a new tab, or a drop and return, in the middle of the snatch (the input numbers start again at 1 while `grabLead` belongs to the old ones).
   - Before the arms are shut a view on a new input is never believed more than `viewLateS` (1.0 s) late. `lateS` (1.5 s) stays for silent phones. The nine line rows were run again: the same, number for number.
   - When the input numbers start again (`restartGrabLead`, called by `resetInputs`, `cancelDrop` and `returnPlayer`), somebody who is being snatched is judged by the present until that is over. The lead is not set to the present tick: a new tab that sends its first input late would still be believed that much too old. Everybody else's lead is counted anew.
-  - **What is left:** a view that stops at the snatch gains 0.15 s. A changed phone that claims a slow line all along, or slides into one, gains up to about 0.75 s against a normal line. Accepted by the main session (`deferred-work.md`): it can't be told from an honest slow line.
+  - **What is left:** a view that stops at the snatch gains 0.15 s. A changed phone that claims a slow line all along, or slides into one, gains up to about 0.8 s against a normal line. Accepted by the main session (`deferred-work.md`): it can't be told from an honest slow line.
 - [x] **R2 (low, accepted by the main session, no change):** the Behemoth's walk leaves a held player where they are, so its body could end up over them, and the first tick after the release would push them out in one step of up to about both radii (`behemoth.ts`). Found by reading only: in the reviewer's 12 probe runs it stopped beside them, and the largest step after a release was 0.11 m.
 - [x] **R3 (low, accepted by the main session, no change):** a phone that hangs for 250 ms during the warning had 9 corrections over 5 cm (largest 0.70 m) with the view limit and 1 (0.45 m) without; who is held never differed. Three seeds, and the runs diverge, so only a hint. Measured by the reviewer, before `viewLateS`.
 - [x] **Guards without a test:** the 3 s only for who was held, `breakGrab` on a free player, a view from the future, old inputs, the snapshot's safe time, the ring's tick, a reused slot in `GrabberView`, and the takeover in a real room. 13 more deliberate breaks, each fails a test. Not tested: that `GameScene` asks `holdShown` for the held mark (`holdShown` itself is).
 - `carCorner` digest 1183062659 → 2295395964, only `viewLateS` in the balance version (without it the old one comes back).
+
+### Re-review 2 (of `1b10c9f`, 2026-12-25): clean, one missing test
+
+- The reviewer's numbers: a view that is always 29 ticks late, and one that slides back: held after 25 ticks (was 34), and shooting the Grabber in that time no longer works. A new tab in the snatch: held after 5 ticks, 40 of 40. What is left: at most 16 ticks (0.8 s) over an honest phone that is 4 ticks behind. 250 ms each way with 1 % loss, 189 holds: 1 disagreement, 4 corrections, the same without the cap.
+- [x] **A new tab while the arms close (`GRAB.CAUGHT`)** had no test: added to `grabberCheat.test.ts`; it fails without that half of the condition in `restartGrabLead`.
+- Master merged after it (PR #94, choices 4 and 14): one conflict, in `deferred-work.md` (both kept). The golden digest did not move.
 
 ## Change Log
 
@@ -337,3 +343,4 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
 - 2026-12-25: merged with master (15.4 to 15.6): numbers, digest, seeds and lists as above; crossing tests.
 - 2026-12-25: addressed the code review: 2 medium, 10 low, the missing tests and the two loose ends (M2 and L8 stay as they are).
 - 2026-12-25: addressed re-review 1 (R1 and the missing tests; R2 and R3 accepted).
+- 2026-12-25: re-review 2 clean; its missing test added; master (PR #94) merged. Done.
