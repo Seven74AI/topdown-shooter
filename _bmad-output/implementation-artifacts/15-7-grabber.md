@@ -69,12 +69,12 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 - **View:** `render/GrabberView.ts` draws the arm over the player, the warning ring, the clock and the loop. Body and arm stand at the player's drawn place. The ring uses the rule's own test (`grabTarget`).
 - **Held teammate off the screen:** variant A, the arms sign with "held 4 s" (main session's choice 25; the designer's review is pending).
 
-### Changed against the plan, for the main session to confirm
+### Changed against the plan (confirmed by the main session, 2026-12-25)
 
 - **The hold is timed by what the player has seen, not by a coming input number.** Every input already says which horde tick its phone had drawn (`viewTick`, Story 2.12). The arms snatch at tick T; the first input that has seen T decides whether the player is caught, 0.2 s later whether they are held, and the end works the same way. With `holdFromSeq` a player who got out on their own screen could still be held. The phone's view never passes its newest state, and the server waits at most 1.5 s (`lateS`) for a quiet phone. The fields are `grabTick`, `grabEndTick`, `grabDx/Dy`, `grabSafeTicks` and a few more instead of `holdTicks`, `holdDir`, `holdSafeTicks`.
-- **Four hold pictures instead of the page's six:** the squeeze is the same going in and coming out.
+- **Four hold pictures instead of the page's six** (main session's choice 27, with the walk below)**:** the squeeze is the same going in and coming out.
 - **The walk is drawn at 57 px/m,** softer than the other zombies: his long arms need a wide picture and a sheet has a size limit.
-- **A miss is not offered to a second player,** and a wall between the two is a miss. Its facing is fixed during the warning.
+- **(Main session's choice 26, with the swap tap below) A miss is not offered to a second player,** and a wall between the two is a miss. Its facing is fixed during the warning.
 - **A swap tap while held is ignored,** not kept for later. A god-mode player is held without losing health.
 - **Shared code:** `castSeen` (`charactersAtlas.ts`) now puts a special zombie's pictures first when it appears. A late joiner saw a hold in the walk picture for 20 s; now 11 s, with three browsers on one machine.
 
