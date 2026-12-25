@@ -75,3 +75,5 @@ Choice 38 (15.8, 2026-12-25, for the designer at the end): in a corner of the ma
 Choice 39 (icon, 2026-12-25, for the designer at the end): the crossed-out bolt sits lower than on the picked still, on its own machine's top edge. With two turrets stacked it was drawn on the upper one, which still worked. Next number: 40.
 
 The Stalker's legs, round 2 (2026-12-25): takes C (lunge) and D (upright run, recommended), playing live on the page of page 3 (same link, sources in `docs/art/new-zombies/review-4/`; drawings on branch `epic-15-legs`). The back and gown are shorter in both. Waiting for the pick.
+
+**The designer's pick for the Stalker's legs, 2026-12-25:** "35D": the upright run, with the shorter back and gown, built on `epic-15-legs`. The standing, near and death pictures get the same body and are shown to the designer.
