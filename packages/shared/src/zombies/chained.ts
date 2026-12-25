@@ -399,6 +399,7 @@ function spread(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Reado
   const heldX = goalA.x !== fx + sx || goalB.x !== fx - sx;
   const heldY = goalA.y !== fy + sy || goalB.y !== fy - sy;
   if (heldX && heldY && (goalA.x - goalB.x) ** 2 + (goalA.y - goalB.y) ** 2 < tie.tightM * tie.tightM) {
+    if (c.pastTicks > 0) c.pastTicks = 1; // (past the player the two spots move along with them: they would turn to and fro)
     setGoal(goalA, p.x, p.y, p.radiusM, false);
     setGoal(goalB, p.x, p.y, p.radiusM, false);
     return;

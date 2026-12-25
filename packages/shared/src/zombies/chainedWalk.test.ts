@@ -156,6 +156,38 @@ describe("Story 15.8: how the two walk", () => {
       for (const [x, sx] of [[dx, dx + 6], [FAR.x - dx, FAR.x - dx - 6]] as const) expect(reached(x, dy, sx, 6, false), `${x}, ${dy}`).toBeGreaterThan(0);
   });
 
+  it("further out of a corner (4.5 m from both walls) they don't shiver: hardly a step turns back on the last one", () => {
+    const s = open(8);
+    place(s, s.a, 10, 8);
+    place(s, s.b, 10, 8.8);
+    const z = s.w.zombies;
+    const last = new Map([[s.a, [0, 0]], [s.b, [0, 0]]]);
+    let back = 0;
+    let way = 0;
+    const hold = (): void => {
+      s.p.hp = s.p.maxHp;
+      s.p.x = s.p.prevX = 4.5;
+      s.p.y = s.p.prevY = 4.5;
+      s.p.knockTicks = 0;
+    };
+    hold();
+    for (let t = 0; t < 1000; t++) {
+      const from = [s.a, s.b].map((id) => [z.x[id]!, z.y[id]!] as const);
+      run(s, 1, {}, hold);
+      let turned = false;
+      [s.a, s.b].forEach((id, i) => {
+        const [dx, dy] = [z.x[id]! - from[i]![0], z.y[id]! - from[i]![1]];
+        const [lx, ly] = last.get(id) as [number, number];
+        if (dx * lx + dy * ly < 0) turned = true;
+        last.set(id, [dx, dy]);
+        way += Math.hypot(dx, dy);
+      });
+      if (turned) back++;
+    }
+    expect(way).toBeGreaterThan(30); // (they did walk)
+    expect(back).toBeLessThanOrEqual(20);
+  });
+
   it("near a corner where there is still room for the line, it sweeps", () => {
     for (const [x, y] of [[2, 2.5], [2.5, 2.5], [3, 2.5]] as const) expect(reached(x, y, 9, 3, true), `${x}, ${y}`).toBeGreaterThan(0);
   });
