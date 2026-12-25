@@ -1,7 +1,7 @@
 import type { Balance } from "../config/balance";
 
 /** Zombie type index ↔ balance id. Order is fixed; append only (the index goes on the wire in Story 2.5). */
-export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber", "chained"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7; Story 15.2: sleeper = 8; Story 15.3: looter = 9; Story 15.4: stalker = 10; Story 15.5: firefighter = 11; Story 15.6: lineman = 12; Story 15.7: grabber = 13; Story 15.8: chained = 14. The wire holds 32 (`net/hordeFormat.ts`, Story 15.1)
+export const ZOMBIE_TYPES = ["walker", "crawler", "runner", "spitter", "brute", "bloater", "screamer", "riot", "sleeper", "looter", "stalker", "firefighter", "lineman", "grabber", "chained", "chained_dog"] as const; // Story 5.6: spitter = 3; Story 5.7: brute = 4; Story 5.8: bloater = 5; Stories 14.3 / 14.4: screamer = 6, riot = 7; Story 15.2: sleeper = 8; Story 15.3: looter = 9; Story 15.4: stalker = 10; Story 15.5: firefighter = 11; Story 15.6: lineman = 12; Story 15.7: grabber = 13; Story 15.8: chained = 14, chained_dog = 15. The wire holds 32 (`net/hordeFormat.ts`, Story 15.1)
 export type ZombieTypeId = (typeof ZOMBIE_TYPES)[number];
 
 /** Per-zombie behaviour state stored as a u8 in the pool. More states arrive later (flank, windup, rush…). */
@@ -114,12 +114,12 @@ export function zombieTypeIndex(type: ZombieTypeId): number {
 
 const maxRadiusCache = new WeakMap<Balance, number>();
 
-/** Largest zombie radius in balance (for query margins). Cached per Balance object. */
+/** Largest zombie radius in balance, or half a long body (for query margins). Cached per Balance object. */
 export function maxZombieRadius(balance: Balance): number {
   let r = maxRadiusCache.get(balance);
   if (r === undefined) {
     r = 0;
-    for (const t of Object.values(balance.zombies.types)) r = Math.max(r, t.radiusM);
+    for (const t of Object.values(balance.zombies.types)) r = Math.max(r, t.radiusM, (t.dog?.lengthM ?? 0) / 2);
     maxRadiusCache.set(balance, r);
   }
   return r;

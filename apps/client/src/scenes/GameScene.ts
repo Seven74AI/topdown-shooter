@@ -1112,7 +1112,7 @@ export class GameScene extends Phaser.Scene {
     this.zombieView.grabs = this.grabberView;
     this.chainedView = new ChainedView(this); // Story 15.8
     this.zombieView.pairLooks = this.chainedView;
-    this.chainedView.bodyLook = (id) => this.zombieView?.drawnLook(id) ?? 0;
+    this.chainedView.bodyLook = (id) => this.zombieView?.drawnBody(id) ?? 0;
     // every view of a machine reads the same power
     if (this.turretView) this.turretView.power = linemanView.power;
     if (this.buildingView) this.buildingView.power = linemanView.power;

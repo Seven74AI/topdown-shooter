@@ -10,6 +10,7 @@ import { updateAcid, updateSpits } from "../zombies/spit";
 import { processBlasts, updateGas } from "../zombies/bloater";
 import { updateBoss } from "../boss/behemoth";
 import { settlePair, sweepPlayers } from "../zombies/chained";
+import { pointDogs } from "../zombies/chainedDog";
 import { updateSpecialEvents } from "../events/specialEvents";
 import { updateLootBag } from "../loot/lootBag";
 
@@ -32,6 +33,7 @@ export const updateBossSlot: SystemFn = (world, dtS) => {
   updateBoss(world, dtS);
   settlePair(world);
   sweepPlayers(world);
+  pointDogs(world);
 };
 
 /** Fixed system order per tick (architecture › Communication Patterns). Never reorder. */

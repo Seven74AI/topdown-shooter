@@ -377,6 +377,34 @@ describe("Story 14.4 review L6: a shield's direction is exact on the phone", () 
     expect(turning).toBeGreaterThan(200);
     expect(bytes / 400).toBeLessThan(16); // header included: one heading byte a tick more at most
   });
+  it("Story 15.8: so is the dog's, by which bullets are judged, also while it turns on the spot to run", () => {
+    const { world, enc, client } = setup();
+    world.debug.godMode = true;
+    world.run.phase = "wave";
+    const p = world.players.get("p0")!;
+    const owner = spawnZombie(world, "chained", p.x - 6, p.y - 0.5);
+    const dog = spawnZombie(world, "chained_dog", p.x - 6, p.y + 0.5);
+    linkPair(world, owner, dog);
+    let turning = 0;
+    let was = 0;
+    for (let t = 0; t < 40; t++) {
+      if (t === 10) {
+        p.x = p.prevX = world.zombies.x[dog]! - 5; // the player is behind it now
+        killZombie(world, owner, "p0", "pistol");
+      }
+      step(world, TICK_DT_S);
+      enc.prepare(world);
+      enc.send(world, client, newHordeStats(), p.x, p.y);
+      const z = world.zombies;
+      const f = z.facing[dog]!;
+      const rec = client.decoded.at(-1)?.recs.find((r) => (r.netId & 0xff) === dog) as Rec;
+      expect(rec.heading, `tick ${t}`).toBe(quantizeHeading(Math.cos(f), Math.sin(f)));
+      if (z.state[dog] === ZOMBIE_STATE.BERSERK_WINDUP && Math.cos(f - was) < 0.99) turning++; // in its howl
+      was = f;
+    }
+    expect(turning).toBeGreaterThan(1);
+    expect(Math.cos(was)).toBeLessThan(-0.9);
+  });
 });
 
 describe("Story 15.4: a Stalker on every phone", () => {

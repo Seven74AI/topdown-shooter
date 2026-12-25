@@ -63,12 +63,12 @@ describe("Story 12.2: a vote save resumes into the extraction", () => {
     for (const q of w.players.values()) expect([q.grabPhase, q.grabWire, q.grabBy, q.grabTick, q.grabEndTick, q.grabSafeTick]).toEqual([GRAB.NONE, "", 0, 0, 0, 0]);
   });
 
-  it("Story 15.8: wave 10 ends while one of the Chained runs, then with a pair that is tied: no pair in the vote, in its save and in the resumed run", () => {
+  it.each(["chained", "chained_dog"] as const)("Story 15.8 (the other one a %s): wave 10 ends while one of the Chained runs, then with a pair that is tied: no pair in the vote, in its save and in the resumed run", (other) => {
     for (const mad of [true, false]) {
       const { world, seats } = playToBuild({ players: 2, waves: 10, buildings: 2 });
       world.run.phase = "wave"; // back into wave 10
       const a = spawnZombie(world, "chained", 20, 14, true);
-      const b = spawnZombie(world, "chained", 20, 16, true);
+      const b = spawnZombie(world, other, 20, 16, true);
       linkPair(world, a, b);
       if (mad) killZombie(world, a, "p0", "pistol");
       expect(world.chained.serial).toBeGreaterThan(0);

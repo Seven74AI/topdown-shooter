@@ -3,7 +3,7 @@
  "image": "streetProps.webp",
  "imageSha": "751fd14e55334692",
  "chromium": "159.0.8154.112",
- "sourcesHash": "bec8a29ca3362400",
+ "sourcesHash": "d8d16debf13ed678",
  "sources": [
   "apps/client/src/render/city/atlasLayout.ts",
   "apps/client/src/render/city/barricadeArt.ts",

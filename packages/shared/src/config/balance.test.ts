@@ -100,6 +100,23 @@ describe("loadBalance", () => {
     expect(() => loadBalance(f2)).toThrow(/zombies\.json: types\.walker\.knockbackTakenPct/);
   });
 
+  it("Story 15.8: a leash needs a dog, whose long body holds its circle and who has turned to the player before it runs", () => {
+    type T = Record<string, Record<string, unknown>>;
+    const load = (edit: (t: T) => void): (() => unknown) => {
+      const files = raw();
+      edit((files.zombies as { types: T }).types);
+      return () => loadBalance(files);
+    };
+    const dog = (t: T): Record<string, number> => t.chained_dog!.dog as Record<string, number>;
+    const tie = (t: T): Record<string, number> => t.chained!.tie as Record<string, number>;
+    expect(load((t) => delete t.chained_dog!.dog)).toThrow(/types\.chained: tie\.leashPct 50 needs the chained_dog type/);
+    expect(load((t) => delete t.chained_dog)).toThrow(/types\.chained: tie\.leashPct 50 needs the chained_dog type/);
+    expect(load((t) => (delete t.chained_dog!.dog, (tie(t).leashPct = 0)))).not.toThrow();
+    expect(load((t) => (dog(t).lengthM = 0.65))).toThrow(/dog\.lengthM 0\.65 must be at least twice its radiusM 0\.35/);
+    expect(load((t) => (dog(t).lengthM = 0.7))).not.toThrow();
+    expect(load((t) => (dog(t).turnS = 0.75))).toThrow(/dog\.turnS 0\.75 must not exceed the 0\.7 s/);
+    expect(load((t) => (dog(t).turnS = 0.7))).not.toThrow();
+  });
   it("pellets defaults to 1 for the old guns (Story 5.3)", () => {
     const b = loadBalance();
     for (const id of ["pistol", "smg", "hunting_rifle"]) expect((b.weapons[id] as { pellets: number }).pellets).toBe(1);

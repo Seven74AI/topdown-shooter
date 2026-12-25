@@ -2,7 +2,7 @@ import type { Balance } from "../config/balance";
 import { createRng } from "../core/rng";
 import { streamSeed } from "../core/seedStreams";
 import type { World } from "../core/world";
-import { isLyingState, ZOMBIE_TYPES, type ZombieTypeId } from "../zombies/zombieTypes";
+import { isLyingState, zombieTypeIndex, ZOMBIE_TYPES, type ZombieTypeId } from "../zombies/zombieTypes";
 
 /**
  * Story 15.1 (Epic 15, designer 2026-12-24): the run's cast, the special zombies of this run (`waves.json › cast`).
@@ -42,7 +42,11 @@ export function snapshotCast(s: Readonly<CastState>) {
 interface CastPool {
   readonly families: readonly (readonly number[])[];
   readonly isCast: Uint8Array;
+  /** Those, and the Chained's dog (Story 15.8): it comes with its owner only, but it is one more of them. */
+  readonly counts: Uint8Array;
 }
+const CHAINED = zombieTypeIndex("chained");
+const DOG = zombieTypeIndex("chained_dog");
 const pools = new WeakMap<Balance, CastPool>();
 function poolOf(balance: Balance): CastPool {
   let p = pools.get(balance);
@@ -50,7 +54,9 @@ function poolOf(balance: Balance): CastPool {
     const families = balance.waves.cast.families.map((f) => f.map((id) => ZOMBIE_TYPES.indexOf(id as ZombieTypeId)));
     const isCast = new Uint8Array(ZOMBIE_TYPES.length);
     for (const f of families) for (const t of f) isCast[t] = 1;
-    p = { families, isCast };
+    const counts = isCast.slice();
+    if (isCast[CHAINED] === 1) counts[DOG] = 1;
+    p = { families, isCast, counts };
     pools.set(balance, p);
   }
   return p;
@@ -114,6 +120,7 @@ export function castPictures(world: Readonly<World>): number {
     const { isCast } = poolOf(world.balance);
     for (let t = 0; t < isCast.length; t++) if (isCast[t] === 1) m |= 1 << t;
   }
+  if ((m >>> CHAINED) & 1) m |= 1 << DOG; // Story 15.8
   return m;
 }
 
@@ -147,11 +154,11 @@ export function castCount(world: Readonly<World>, type: number, wave: number, si
 /** Cast zombies alive that count toward `cast.maxAlive`, a Sleeper only once it is up (Story 15.2) (counted only when one is about to spawn: no per-tick scan). */
 export function castAlive(world: Readonly<World>): number {
   const z = world.zombies;
-  const { isCast } = poolOf(world.balance);
+  const { counts } = poolOf(world.balance);
   let n = 0;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
-    if (!isLyingState(z.state[id] as number)) n += isCast[z.type[id] as number] as number;
+    if (!isLyingState(z.state[id] as number)) n += counts[z.type[id] as number] as number;
   }
   return n;
 }

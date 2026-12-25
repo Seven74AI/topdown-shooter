@@ -1753,5 +1753,34 @@
   "seconds": 1.7,
   "kbps": 64,
   "bytes": 14254
+ },
+ "z_dog_berserk": {
+  "freesoundId": 398430,
+  "name": "Wolf howl",
+  "author": "NaturesTemper",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/NaturesTemper/sounds/398430/",
+  "seconds": 2.1,
+  "kbps": 64,
+  "bytes": 17389,
+  "mixedWith": [
+   {
+    "freesoundId": 190595,
+    "name": "Dog snarl (Self-made)",
+    "author": "deleted_user_3424813",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/deleted_user_3424813/sounds/190595/"
+   }
+  ]
+ },
+ "z_dog_growl": {
+  "freesoundId": 372531,
+  "name": "Dog Shih Tzu Growling 01.wav",
+  "author": "Glitchedtones",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/Glitchedtones/sounds/372531/",
+  "seconds": 1.6,
+  "kbps": 64,
+  "bytes": 13418
  }
 }

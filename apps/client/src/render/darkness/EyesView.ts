@@ -13,6 +13,7 @@ const FIREFIGHTER = ZOMBIE_TYPES.indexOf("firefighter");
 const LINEMAN = ZOMBIE_TYPES.indexOf("lineman");
 const GRABBER = ZOMBIE_TYPES.indexOf("grabber");
 const CHAINED = ZOMBIE_TYPES.indexOf("chained");
+const DOG = ZOMBIE_TYPES.indexOf("chained_dog");
 
 /** Reads the zombies' drawn images (ZombieView). */
 export interface DrawnZombies {
@@ -82,7 +83,7 @@ export class EyesView {
         const dy = d.y - meY;
         if (dx * dx + dy * dy > r2) continue;
         const type = z.type[id] as number;
-        const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : type === LOOTER ? 3 : type === FIREFIGHTER ? 4 : type === LINEMAN ? 5 : type === GRABBER ? 6 : type === CHAINED ? 7 : 0;
+        const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : type === LOOTER ? 3 : type === FIREFIGHTER ? 4 : type === LINEMAN ? 5 : type === GRABBER ? 6 : type === CHAINED || type === DOG ? 7 : 0;
         const fwd = kind === 2 ? FACE_UP_FORWARD_M : kind === 3 ? LOOTER_FORWARD_M : kind === 4 ? FIREFIGHTER_FORWARD_M : kind === 5 ? LINEMAN_FORWARD_M : kind >= 6 && zombies.faceAheadM ? zombies.faceAheadM(id) : zombies.eyesAheadM?.(id) || (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
         const img = this.pool[n] as Phaser.GameObjects.Image;
         if (this.kind[n] !== kind || !img.visible) {

@@ -14,7 +14,7 @@ import { jitteredSpawn } from "../waves/waveDirector";
 import { SPAWN_STATE, spawnPointStates } from "../waves/spawnPick";
 import { linkPair, pairLinked } from "./chained";
 import { spawnZombie } from "./zombiePool";
-import { ZOMBIE_STATE } from "./zombieTypes";
+import { ZOMBIE_STATE, type ZombieTypeId } from "./zombieTypes";
 
 /**
  * Story 15.8: does the pair ever get stuck? One pair (or, as the control, the same two untied) on a random city with a random
@@ -43,7 +43,7 @@ const LIMIT_S = 120;
 const RUSH_LIMIT_S = 90;
 const box: Box = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
 
-export function stuckRun(balance: Balance, seed: number, kind: StuckCase, tied = true, log?: (m: string) => void): StuckRow {
+export function stuckRun(balance: Balance, seed: number, kind: StuckCase, tied = true, log?: (m: string) => void, second: ZombieTypeId = seed % 2 === 0 ? "chained_dog" : "chained"): StuckRow {
   const rng = createRng(seed * 31 + 7);
   const map = pickCity(seed, balance).map;
   const world = createWorld({ balance, seed, map, systems: { waves: () => {} } });
@@ -85,7 +85,7 @@ export function stuckRun(balance: Balance, seed: number, kind: StuckCase, tied =
   jitteredSpawn(world, sp, j, radiusM, at);
   const a = spawnZombie(world, "chained", at.x, at.y, true);
   jitteredSpawn(world, sp, j > 0 ? j - tie!.apartM : j + tie!.apartM, radiusM, at);
-  const b = spawnZombie(world, "chained", at.x, at.y, true);
+  const b = spawnZombie(world, second, at.x, at.y, true); // every second pair: an owner and a dog
   if (tied) linkPair(world, a, b);
   const z = world.zombies;
   z.hp[a] = z.hp[b] = 1e6; // a street fire on their way may not end the pair (city 1037)

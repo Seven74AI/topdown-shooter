@@ -278,6 +278,8 @@ E15 = {
     "z_chained_tight": ("CH1_F", (676988,)),  # Story 15.8
     "z_chained_hit": ("CH2_D", (340534, 629977, 841404)),
     "z_chained_berserk": ("CH3_B", (416049,)),
+    "z_dog_berserk": ("CH4_A", (398430, 190595)),
+    "z_dog_growl": ("CH5_A", (372531,)),
 }
 
 # Story 15.2 review: a clip whose short peaks are held down (dB), so that it can play as loud as the scream without distorting.
