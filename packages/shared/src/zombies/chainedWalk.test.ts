@@ -131,55 +131,36 @@ describe("Story 15.8: how the two walk", () => {
     }
   });
 
-  it("in a corner of the map there is no room to spread: they bite whoever stands there; along an edge and in the open the line still sweeps", () => {
-    const at = (x: number, y: number): { sweeps: number; bites: number } => {
-      const s = open(8);
-      const { w, p } = s;
-      p.x = p.prevX = x;
-      p.y = p.prevY = y;
-      const away = x < 24 ? 1 : -1;
-      place(s, s.a, x + away * 6, 6);
-      place(s, s.b, x + away * 6, 6.8);
-      run(s, 500, {}, () => {
-        p.hp = p.maxHp;
-        p.x = p.prevX = x; // (whom the line pushed stands there again)
-        p.y = p.prevY = y;
-        p.knockTicks = 0;
-      });
-      expect(w.zombies.aliveCount).toBe(2);
-      return { sweeps: sweeps(s), bites: hits(s).length };
+  /** The two come from (sx, sy) at a player who always stands at (x, y): what reaches them until there is a line hit (`line`) or anything at all. */
+  const reached = (x: number, y: number, sx: number, sy: number, line: boolean): number => {
+    const s = open(8);
+    const hold = (): void => {
+      s.p.hp = s.p.maxHp; // (whom the line pushed stands there again)
+      s.p.x = s.p.prevX = x;
+      s.p.y = s.p.prevY = y;
+      s.p.knockTicks = 0;
     };
-    const far = PLACEHOLDER_MAP.widthM;
-    for (let dx = 1; dx <= 3; dx += 0.25)
-      for (let dy = 1; dy <= 3; dy += 0.25) {
-        for (const x of [dx, far - dx]) {
-          const r = at(x, dy);
-          expect(r.sweeps + r.bites, `${x}, ${dy}`).toBeGreaterThan(0);
-        }
-      }
-    for (const d of [2, 2.5, 3]) expect(at(24, d).sweeps, `edge ${d}`).toBeGreaterThan(0);
+    hold();
+    place(s, s.a, sx, sy);
+    place(s, s.b, sx, sy + 0.8);
+    let n = 0;
+    for (let t = 0; t < 500 && n === 0; t++) {
+      run(s, 1, {}, hold);
+      n = sweeps(s) + (line ? 0 : hits(s).length);
+    }
+    return n;
+  };
+  const FAR = { x: PLACEHOLDER_MAP.widthM, y: PLACEHOLDER_MAP.heightM };
+  it.each([1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3])("in a corner of the map, %s m from its side, there is no room to spread: they walk at whoever stands there and bite", (dx) => {
+    for (let dy = 1; dy <= 3; dy += 0.25)
+      for (const [x, sx] of [[dx, dx + 6], [FAR.x - dx, FAR.x - dx - 6]] as const) expect(reached(x, dy, sx, 6, false), `${x}, ${dy}`).toBeGreaterThan(0);
   });
 
-  it("beside an edge of the map the line is still tight: whoever stands anywhere beside it is swept, from wherever they come", () => {
-    const far = PLACEHOLDER_MAP.heightM;
-    for (const north of [true, false])
-      for (const [sx, sd] of [[18, 6], [24, 8], [29, 8]] as const) // along it, straight at it, slanting
-        for (let d = 1; d <= 2.5; d += 0.25) {
-          const s = open(8);
-          const y = north ? d : far - d;
-          const sy = north ? sd : far - sd;
-          const hold = (): void => {
-            s.p.hp = s.p.maxHp;
-            s.p.x = s.p.prevX = 24;
-            s.p.y = s.p.prevY = y;
-            s.p.knockTicks = 0;
-          };
-          hold();
-          place(s, s.a, sx, sy);
-          place(s, s.b, sx, sy + 0.8);
-          run(s, 500, {}, hold);
-          expect(sweeps(s), `${north ? "north" : "south"} ${d} m, from ${sx}, ${sd}`).toBeGreaterThan(0);
-        }
+  it.each([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3])("%s m beside an edge of the map the line is still tight: whoever stands there is swept, from wherever they come (nearer than one of them can pass, at least bitten)", (d) => {
+    for (const [sx, sd] of [[18, 6], [24, 8], [29, 8]] as const) { // along it, straight at it, slanting
+      expect(reached(24, d, sx, sd, d >= 1.25), `north, from ${sx}, ${sd}`).toBeGreaterThan(0);
+      expect(reached(24, FAR.y - d, sx, FAR.y - sd, d >= 1.25), `south, from ${sx}, ${sd}`).toBeGreaterThan(0);
+    }
   });
 
   it("in the wave's last rush both go straight at the player and bite; a tight line still sweeps", () => {

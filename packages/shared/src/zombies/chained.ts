@@ -389,13 +389,15 @@ function spread(world: World, c: ChainedState, tie: Readonly<TieStats>, p: Reado
     setGoal(goalB, p.x, p.y, p.radiusM, false);
     return;
   }
-  // Along an edge: whom the edge holds back has its partner move over as far, so the line is still long enough to be tight.
+  // Beside an edge: whom the edge holds back has its partner move over as far, so the line is still long enough to be tight.
+  // Not where there is no room for one to pass between the edge and the player: it would only stand against them.
+  const room = r + p.radiusM;
   const ex = goalA.x - goalB.x - 2 * sx;
   const ey = goalA.y - goalB.y - 2 * sy;
-  if (goalA.x !== fx + sx) goalB.x += ex;
-  else if (goalB.x !== fx - sx) goalA.x -= ex;
-  if (goalA.y !== fy + sy) goalB.y += ey;
-  else if (goalB.y !== fy - sy) goalA.y -= ey;
+  if (goalA.x !== fx + sx && Math.abs(goalA.x - p.x) >= room) goalB.x += ex;
+  else if (goalB.x !== fx - sx && Math.abs(goalB.x - p.x) >= room) goalA.x -= ex;
+  if (goalA.y !== fy + sy && Math.abs(goalA.y - p.y) >= room) goalB.y += ey;
+  else if (goalB.y !== fy - sy && Math.abs(goalB.y - p.y) >= room) goalA.y -= ey;
 }
 
 const away2 = (world: Readonly<World>, id: number, p: Readonly<PlayerState>): number => (p.x - (world.zombies.x[id] as number)) ** 2 + (p.y - (world.zombies.y[id] as number)) ** 2;
