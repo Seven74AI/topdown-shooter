@@ -937,6 +937,10 @@ export const botsSchema = z
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */
     flankMarginDeg: z.number().min(0).max(180).default(30),
+    /** Story 15.4: bots that can shoot nobody look away from a frozen Stalker this often (s)… */
+    lookAwayEveryS: z.number().positive().max(600).default(15),
+    /** … for this long (s). */
+    lookAwayS: z.number().min(0).max(60).default(1.5),
     /** Story 14.4: turned round by a wall while circling, a bot keeps that side this long (s). */
     flankKeepS: z.number().min(0).max(20).default(2),
     /** Story 14.4: held up by a shield for this long (s), a bot walks to open ground: this much clear of walls and buildings all round (m), for at most this long (s). */

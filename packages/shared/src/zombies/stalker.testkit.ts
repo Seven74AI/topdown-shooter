@@ -1,5 +1,5 @@
 /** Story 15.4 test helpers: an open street with one Stalker where asked, and players who look where told. */
-import { loadBalance } from "../config/balance";
+import { loadBalance, type Balance } from "../config/balance";
 import { TICK_DT_S } from "../config/constants";
 import { setLoadout } from "../combat/loadout";
 import type { WeaponId } from "../combat/weapons";
@@ -26,8 +26,8 @@ export interface Rig {
 }
 
 /** Players at `at` ([x, y, aim in degrees]: 0 = east, 90 = south) and a zombie of `type` at (x, y). */
-export function stalkerAt(x: number, y: number, at: [number, number, number][], opts: { type?: ZombieTypeId; systems?: Partial<Systems>; map?: DistrictMap } = {}): Rig {
-  const w = createWorld({ balance, seed: 1, map: opts.map ?? PLACEHOLDER_MAP, systems: { waves: () => {}, ...opts.systems } });
+export function stalkerAt(x: number, y: number, at: [number, number, number][], opts: { type?: ZombieTypeId; systems?: Partial<Systems>; map?: DistrictMap; balance?: Balance } = {}): Rig {
+  const w = createWorld({ balance: opts.balance ?? balance, seed: 1, map: opts.map ?? PLACEHOLDER_MAP, systems: { waves: () => {}, ...opts.systems } });
   w.run.phase = "wave";
   const players = at.map(([px, py, deg], i) => {
     const p = playerAt(w, px, py, "pistol", `p${i}`);

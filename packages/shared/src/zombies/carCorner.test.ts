@@ -304,4 +304,4 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 15.4: re-pinned (was 1977449720) only because the Stalker's numbers change `balance.version` and the four per-type wave
  * counts have 11 places instead of 10 (checked: with the old version string and 10 places 1977449720 comes back).
  */
-const GOLDEN_DIGEST = 1824072310;
+const GOLDEN_DIGEST = 4084306514;

@@ -11,6 +11,8 @@
   "strafeFlipSeqs": 64,
   "objectiveHpFrac": 0.5,
   "objectiveSafeM": 4,
+  "lookAwayEveryS": 15,
+  "lookAwayS": 1.5,
   "flankWithinM": 6,
   "flankDistM": 1.4,
   "flankMarginDeg": 30,

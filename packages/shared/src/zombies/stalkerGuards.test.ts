@@ -5,6 +5,7 @@ import { botConfigOf, botInput, botViewFromWorld, createBotView } from "../bots/
 import { createExplosionSpec, explode } from "../combat/explosion";
 import { setLoadout } from "../combat/loadout";
 import type { WeaponId } from "../combat/weapons";
+import { bundledBalanceFiles, loadBalance, withOverrides } from "../config/balance";
 import { ticksFor } from "../core/time";
 import { createWorld, setInput, step } from "../core/world";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
@@ -371,27 +372,31 @@ describe("Story 15.4: bots and the last ones", () => {
     expect(isZombieAlive(r.w.zombies, r.id)).toBe(false);
   });
 
-  it("shut in between our own barricade and turrets, a bot looks away: it comes, and is shot", () => {
+  it("shut in between our own barricade and turrets, a bot looks away now and then: it comes, and is shot; a bot that never does holds it for ever", () => {
     // seen in a run of four bots: it stood in that corner and held the Stalker with its eyes for ever, 12 m off
     const solid = (minX: number, minY: number, maxX: number, maxY: number, name: string) => ({ minX, minY, maxX, maxY, name, kind: "sandbags" as const, minStage: 1 as const });
     const map = { ...PLACEHOLDER_MAP, cover: [solid(22.5, 22.5, 25.5, 23.5, "a"), solid(10.5, 22, 20, 22.5, "b"), solid(23.5, 19, 24, 22.5, "c")] };
-    const r = stalkerAt(9.98, 21.23, [[21.9, 20.9, 180]], { map });
-    buildAt(r.w, "wood_barricade", 21.5, 20);
-    buildAt(r.w, "auto_turret", 20.5, 20.5);
-    r.w.buildings.list.forEach((b) => (b.fireCooldownS = 1e9)); // the bot's own work
-    setLoadout(balance, r.players[0]!.loadout, ["smg", null]);
-    const v = createBotView();
-    const i = { ...NEUTRAL_INPUT };
-    let was = 0;
-    for (let t = 1; t < ticksFor(30) && isZombieAlive(r.w.zombies, r.id); t++) {
-      botViewFromWorld(r.w, "p0", v);
-      botInput(v, botConfigOf(balance), t, i);
-      setInput(r.w, "p0", { ...i });
-      step(r.w, TICK_DT_S);
-      if (frozen(r.w, r.id)) was++;
-    }
-    expect(isZombieAlive(r.w.zombies, r.id)).toBe(false);
-    expect(was).toBeGreaterThan(0);
+    const stares = loadBalance(withOverrides(bundledBalanceFiles(), [["bots", "lookAwayS", 0]]));
+    const held = (looksAway: boolean): boolean => {
+      const r = stalkerAt(9.98, 21.23, [[21.9, 20.9, 180]], { map, ...(looksAway ? {} : { balance: stares }) });
+      buildAt(r.w, "wood_barricade", 21.5, 20);
+      buildAt(r.w, "auto_turret", 20.5, 20.5);
+      r.w.buildings.list.forEach((b) => (b.fireCooldownS = 1e9)); // the bot's own work
+      setLoadout(balance, r.players[0]!.loadout, ["smg", null]);
+      const v = createBotView();
+      const i = { ...NEUTRAL_INPUT };
+      let was = 0;
+      for (let t = 1; t < ticksFor(60) && isZombieAlive(r.w.zombies, r.id); t++) {
+        botViewFromWorld(r.w, "p0", v);
+        botInput(v, botConfigOf(r.w.balance), t, i);
+        setInput(r.w, "p0", { ...i });
+        step(r.w, TICK_DT_S);
+        if (frozen(r.w, r.id)) was++;
+      }
+      expect(was).toBeGreaterThan(0);
+      return isZombieAlive(r.w.zombies, r.id);
+    };
+    expect([held(true), held(false)]).toEqual([false, true]);
   });
 
   it("a frozen one of the last ones, far off, is hunted like any that rushes; before the rush nobody leaves for it", () => {

@@ -120,7 +120,7 @@ export interface BotView {
   /** Story 15.4: a Stalker I am the one to watch: I turn to it, and walk up to it until I can shoot. Null: none. A World view only. */
   stareZombie: BotZombie | null;
   readonly stare: BotZombie;
-  /** Story 15.4: my body can't get to that Stalker: I turn my back to it, so that it comes. */
+  /** Story 15.4: a Stalker stands frozen (at `stare`) and I can shoot nobody: for a moment I turn my back to it, so that it comes. */
   turnAway: boolean;
   /**
    * Story 5.12: in a wave with a throwable in my slot, the zombie (within throw range) with the most
@@ -764,17 +764,6 @@ function openStep(world: World, p: Readonly<PlayerState>, tight: boolean, out: B
   return true;
 }
 
-/**
- * Story 15.4: the step toward the Stalker I hold with my eyes, into `out.huntStepX/Y` (before every other hunt: rule 2g). False: my body can't
- * take it (wedged between our own buildings, its cell shut in): then I don't look, or it would stand there and I here for ever; it comes and is shot.
- */
-function stareStep(world: World, p: Readonly<PlayerState>, out: BotView): boolean {
-  if (world.pathing.nav.cells <= 1) return true; // no grid: straight on
-  huntStep(world, p.x, p.y, out.stare.x, out.stare.y, out);
-  if (out.huntStepX === 0 && out.huntStepY === 0) return false;
-  return walkClear(world, p.x, p.y, p.radiusM - WALK_STEP_M, p.x + out.huntStepX, p.y + out.huntStepY); // (thinner: it may slide along a wall it touches)
-}
-
 /** Samples of `walkClear` (m): fine enough not to step over a corner that catches my body. */
 const WALK_STEP_M = 0.05;
 
@@ -872,6 +861,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   const gun = stats?.kind === "gun"; // Story 14.4: only bullets stop at a shield
   let shotD2 = Infinity;
   let anyShield = false;
+  let frozen = false;
   if (gun) collectShields(world, p, self.rangeM);
   else shieldCount = 0;
   for (let i = 0; i < zs.aliveCount; i++) {
@@ -896,6 +886,12 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     const mine = zt?.stalk !== undefined && d2 <= zt.stalk.watchM * zt.stalk.watchM && nearestStanding(world, p, zx, zy, anyone);
     const rank = mine ? -0.75 : zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
     const open = rank < shotD2 && d2 <= range2 && !(shieldCount > 0 && shieldInWay(world, p, zx, zy));
+    if (zt?.stalk !== undefined && isFrozenState(zs.state[id] as number)) {
+      frozen = true;
+      out.stare.x = zx;
+      out.stare.y = zy;
+      out.stare.distM = Math.sqrt(d2);
+    }
     if (mine && !open && rank < shotD2 && bulletLineClear(world, p.x, p.y, zx, zy)) {
       out.stare.x = zx;
       out.stare.y = zy;
@@ -950,10 +946,14 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     if (out.zombie.withShields && (out.zombie.distM > self.rangeM || (out.zombie.flankSide !== 0 && out.zombie.distM > world.balance.bots.flankWithinM))) huntStep(world, p.x, p.y, bx, by, out);
     out.nearestZombie = out.zombie;
   }
-  if (out.stareZombie && !stareStep(world, p, out)) {
+  // Story 15.4: bots that can't get to a frozen Stalker (shut in by their own buildings, in each other's way) would hold it with their eyes for
+  // ever: all of them look away for a moment now and then, at the same time; it comes nearer, and is shot.
+  const bots = world.balance.bots;
+  if (frozen && out.shotZombie === null && out.stare.distM > 0 && world.tick % ticksFor(bots.lookAwayEveryS) < ticksFor(bots.lookAwayS)) {
     out.stareZombie = null;
-    out.turnAway = out.shotZombie === null;
+    out.turnAway = true;
   }
+  if (out.stareZombie) huntStep(world, p.x, p.y, out.stare.x, out.stare.y, out); // round the walls (rule 2g)
   objectiveErrand(world, p, Math.sqrt(bestD2), out); // Story 14.5
   // Story 5.12: the densest cluster within throw range (waves only; at most CLUSTER_CANDIDATES tried).
   if (self.throwRangeM > 0 && world.run.phase === "wave" && cs && p.consumableCooldownTicks === 0) {
