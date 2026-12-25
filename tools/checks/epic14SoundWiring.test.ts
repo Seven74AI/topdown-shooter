@@ -33,7 +33,7 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
     expect(loop).toContain("this.looterView?.handle(e, localId, this.zombieView) === true");
     expect(scene).toContain("if (!overBag) this.hudModel.moneyGain += e.amount;");
-    const at = ["this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha);", "this.looterView?.draw("].map((k) => scene.indexOf(k));
+    const at = ["this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.looterView?.draw("].map((k) => scene.indexOf(k));
     expect(at[0]).toBeGreaterThan(scene.indexOf("const events = host.drainEvents();"));
     expect(at).toEqual([...at].sort((p, q) => p - q));
     expect(part(scene, "this.looterView?.draw(", "\n")).toContain("this.objectiveHeard(host)");
@@ -42,7 +42,7 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
   });
   it("Story 15.4: the Stalker's sounds: after the zombies are drawn, silent in a pause, a hidden tab and without my link; they end with the scene", () => {
     const at = scene.indexOf("this.stalkerSounds?.update(");
-    expect(at).toBeGreaterThan(scene.indexOf("this.zombieView?.update(host.world, host.alpha);"));
+    expect(at).toBeGreaterThan(scene.indexOf("this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);"));
     expect(part(scene, "this.stalkerSounds?.update(", "\n")).toContain("this.objectiveHeard(host)");
     expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.stalkerSounds?.destroy()");
   });

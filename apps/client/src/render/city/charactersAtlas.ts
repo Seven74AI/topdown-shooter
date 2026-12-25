@@ -711,11 +711,12 @@ export function setCharBakeForTests(b: CharBake | null): void {
 
 let castMask = 0;
 let castFirst = 0;
-/** The frames of cast type `type` that aren't relit yet: each look's plain first picture, then the first look (the card's), then the rest. */
+/** The frames of cast type `type` that aren't relit yet: each look's plain first picture, then what stands still (a watched Stalker: a phone that joins would see it stand in a running picture), then the first look (the card's), then the rest. */
 function castFrames(type: NewZombieType): { readonly frame: string; readonly plain: boolean }[] {
   const mine = charArts().filter((a) => a.cast === type && kept.get(a.frame)?.plain !== false);
   const card = `_${type}_a_`;
-  const relit = [...mine.filter((a) => a.frame.includes(card)), ...mine.filter((a) => !a.frame.includes(card))];
+  const first = (a: CharArt): number => (type === "stalker" && /_(still|near)$/.test(a.frame) ? 0 : a.frame.includes(card) ? 1 : 2);
+  const relit = [0, 1, 2].flatMap((k) => mine.filter((a) => first(a) === k));
   return [...mine.filter((a) => a.plainFirst && !kept.has(a.frame)).map((a) => ({ frame: a.frame, plain: true })), ...relit.map((a) => ({ frame: a.frame, plain: false }))];
 }
 /**

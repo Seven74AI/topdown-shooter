@@ -175,6 +175,15 @@ describe("Story 9.8: bus routing", () => {
       expect(voiceStats.played - before.played, label).toBe(3);
       expect(voiceStats.stolen - before.stolen + voiceStats.skipped - before.skipped, label).toBe(0);
     }
+    // Epic 15's too (as many as may play at once, stopped, and the same again: none is stolen or left out)
+    for (const [cue, n] of [["zombie_sleeper_twitch", 1], ["zombie_sleeper_rise", 3], ["zombie_looter_steal", 2], ["zombie_looter_paid", 1], ["zombie_stalker_freeze", 1], ["zombie_stalker_stands", 1]] as const) {
+      f.ctx.currentTime += 5;
+      for (let i = 0; i < n; i++) sfx.playSfx(cue, 0, 1);
+      sfx.stopZombieMomentSounds();
+      const before = { ...voiceStats };
+      for (let i = 0; i < n; i++) sfx.playSfx(cue, 0, 1);
+      expect([voiceStats.played - before.played, voiceStats.stolen - before.stolen + voiceStats.skipped - before.skipped], cue).toEqual([n, 0]);
+    }
     resetVoicesForTests();
     let looter: ReturnType<typeof sfx.startLooterLoop> = null;
     let stalker: ReturnType<typeof sfx.startStalkerLoop> = null;

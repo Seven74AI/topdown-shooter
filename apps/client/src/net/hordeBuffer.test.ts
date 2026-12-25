@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  stateOfTypeState,
   HORDE_MAX_FRAME_BYTES,
   HORDE_MISSING_TICKS,
   ZOMBIE_STATE,
@@ -327,6 +328,19 @@ describe("HordeBuffer", () => {
       expect(shots.slice(0, 50).every(([, s]) => s === CHASE)).toBe(true);
       expect(shots[25]![0]).toBeCloseTo(4.5, 1);
       expect(shots.slice(50).every(([x, s]) => x === 5 && s === FROZEN)).toBe(true);
+    });
+
+    it("dropped from the stream on its way there, it is held as it was shown: running, not frozen half way", () => {
+      const shots = film([[1, S(4, CHASE)], [6, S(5, FROZEN, 100)]], 1, 3.5);
+      expect(shots.at(-1)).toEqual([4.5, CHASE, 100]);
+      const { push, sample, out } = setup();
+      push(1, [S(4, CHASE)]);
+      push(6, [S(5, FROZEN, 100)]);
+      sample(3.5);
+      push(7, []);
+      push(8, []);
+      sample(7.5);
+      expect([out.count, out.x[0], stateOfTypeState(out.typeState[0] as number)]).toEqual([1, 4.5, CHASE]);
     });
 
     it("frozen at one place and, frames later, at another: it stays at the first until the second is reached", () => {

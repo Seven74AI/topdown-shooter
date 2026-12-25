@@ -14,7 +14,7 @@ import { CHAR_EXTENT_R } from "./city/spriteArt";
 import { NEW_ZOMBIE_DRAW_R_M, NEW_ZOMBIE_EXTENT_R } from "./city/newZombieFrames";
 import { DYING_DEPTH } from "./ZombieDeathView";
 import { EyesView } from "./darkness/EyesView";
-import { PLAN } from "./newZombiePlan";
+import { PLAN, newPoseSample, strikeEndAt } from "./newZombiePlan";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
 
 const balance = loadBalance();
@@ -29,9 +29,9 @@ function stage(type: ZombieTypeId = "stalker", streamed = false) {
   const id = spawnZombie(w, type, 24, 16);
   const zv = new ZombieView(fs.scene as never, balance, 64, streamed);
   const z = w.zombies;
-  const draw = (ms = 16, alpha = 1): void => {
+  const draw = (ms = 16, alpha = 1, paused = false): void => {
     time.now += ms;
-    zv.update(w, alpha);
+    zv.update(w, alpha, paused);
   };
   /** One frame of running by (dx, dy). */
   const run = (dx: number, dy: number): void => {
@@ -178,7 +178,7 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
   });
 
   it("watched while its arms open, or right after the blow: the frozen picture in that frame, no blow; the next windup starts from the first picture", () => {
-    for (const at of [40, 200, 400, 540]) {
+    for (const at of [40, 200, 400, 590]) {
       const g = stage();
       addPlayer(g.w, "p1", 25, 16);
       g.draw();
@@ -206,6 +206,69 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
     g.stop(CHASE);
     g.draw(10);
     expect(g.on().every((f) => /^zombie_stalker_w\d/.test(f))).toBe(true); // the old blow doesn't play on
+  });
+
+  it("solo paused in the middle of the blow: the arms wait, and go on from there", () => {
+    const g = stage();
+    addPlayer(g.w, "p1", 25, 16);
+    g.draw();
+    g.stop(WINDUP);
+    for (let i = 0; i < 20; i++) g.draw(10);
+    const [shown, before] = [g.on(), g.look()];
+    for (let i = 0; i < 100; i++) g.draw(16, 1, true);
+    expect([g.on(), g.look()]).toEqual([shown, before]);
+    for (let i = 0; i < 20; i++) g.draw(10);
+    expect(g.on()).not.toEqual(shown);
+    expect(g.on().join()).not.toContain("strike4"); // 0.4 s of the blow, not 2
+  });
+
+  it("alone, frozen, out of the drawn part and back: it faces where it did, not the player who walked round it; one that froze elsewhere meanwhile faces them", () => {
+    for (const [moved, faces] of [[0, 0], [1, Math.PI / 2]] as const) {
+      const g = stage();
+      const p = addPlayer(g.w, "p1", 24.1 + moved, 26);
+      g.run(0.1, 0);
+      g.stop(FROZEN);
+      g.draw();
+      expect(g.img().rotation).toBe(0);
+      const n = g.z.aliveCount;
+      g.z.aliveCount = 0;
+      for (let i = 0; i < 5; i++) g.draw();
+      g.z.aliveCount = n;
+      g.z.x[g.id] = (g.z.x[g.id] as number) + moved;
+      g.stop(FROZEN);
+      p.x = g.z.x[g.id] as number;
+      for (let i = 0; i < 3; i++) g.draw();
+      expect(g.img().rotation).toBeCloseTo(faces, 5);
+    }
+  });
+
+  it("a phone that joins while it stands: its frozen picture shows as soon as that one is baked, the others may still be missing", () => {
+    clearCharCacheForTests();
+    const g = stage();
+    g.stop(FROZEN);
+    g.draw();
+    expect(g.on()[0]).toMatch(/_w0$/);
+    for (const v of [0, 1]) setCharReadyForTests(animFrame("stalker", v, "still"));
+    g.draw();
+    expect(g.on()).toEqual(["zx_stalker_still"]);
+    g.stop(FROZEN_NEAR); // not baked yet
+    g.draw();
+    expect(g.on()[0]).toMatch(/_w0$/);
+    g.stop(WINDUP); // nor are the arms
+    g.draw();
+    expect(g.on()[0]).toMatch(/_w0$/);
+  });
+
+  it("the letting go after the blow ends when the plan says, and it is drawn over the small ones, as the Looter", () => {
+    const s = newPoseSample();
+    expect([0, 0.29, 0.3, 5].map((t) => strikeEndAt(t, s))).toEqual([true, true, false, false]);
+    const depth = (t: ZombieTypeId): number => {
+      const g = stage(t);
+      g.draw();
+      return g.img().depth;
+    };
+    expect(depth("stalker")).toBe(depth("looter"));
+    expect(depth("stalker")).toBeGreaterThan(depth("walker"));
   });
 
   it("before its pictures are baked a frozen one still doesn't move: the run's first picture stands", () => {
@@ -287,5 +350,8 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
     g.stop(FROZEN_NEAR);
     g.draw();
     expect(ahead()).toBeCloseTo(PLAN.stalker.eyesM, 5);
+    const walker = stage("walker");
+    walker.draw();
+    expect(walker.zv.eyesAheadM(walker.id)).toBe(0); // where every zombie's are
   });
 });

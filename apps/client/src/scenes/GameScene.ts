@@ -2700,7 +2700,7 @@ export class GameScene extends Phaser.Scene {
     this.updateScreenFog(host, localId);
     requestCast(castPictures(host.world), host.world.cast.coming); // Story 15.2: only this run's new zombies are baked, the one whose card is due first
     this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.3: its clock first (it fades out)
-    this.zombieView?.update(host.world, host.alpha);
+    this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);
     if (this.zombieView) this.looterView?.draw(host.world, this.zombieView, this.hudModel.localX, this.hudModel.localY, this.fogAt, this.objectiveHeard(host));
     if (this.zombieView) this.stalkerSounds?.update(host.world, this.zombieView, deltaMs / 1000, this.hudModel.localX, this.hudModel.localY, this.objectiveHeard(host));
     this.updateBoss(host, deltaMs / 1000); // Story 6.5

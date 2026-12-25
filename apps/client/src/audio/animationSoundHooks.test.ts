@@ -24,6 +24,8 @@ describe("Story 9.10b: attack, death and acid-hit sounds", () => {
     expect(fallCueFor("walker")).toEqual({ cue: "zombie_fall_walker", landS: DEATH_S.walker });
     expect(fallCueFor("crawler")?.landS).toBe(DEATH_S.crawler);
     expect(fallCueFor("brute")).toEqual({ cue: "zombie_fall_brute", landS: BRUTE_DUST_S });
+    expect(fallCueFor("stalker")).toEqual({ cue: "zombie_fall_walker", landS: DEATH_S.stalker }); // Story 15.4
+    expect(DEATH_S.stalker).not.toBe(DEATH_S.walker);
     expect(fallCueFor("bloater")).toBe(null);
     zombieDeathSound(ix("brute"), 3, 4);
     zombieDeathSound(ix("bloater"), 3, 4);

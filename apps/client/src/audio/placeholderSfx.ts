@@ -980,6 +980,8 @@ export function stopWeaponReload(): void {
   if (c) stopVoices("reload", c.currentTime);
 }
 
+/** Epic 15: a Sleeper's hand and getting up, a Looter's theft and its bag, a Stalker's freeze and its standing by. */
+const EPIC15_VOICES = ["twitch", "rise", "steal", "paid", "freeze", "stands"] as const;
 /**
  * Story 9.10b review L1 / L2: the zombie attack, body-fall and gore sounds stop (15 ms fade), including a fall scheduled
  * for later: at the scene's end (back to the lobby, a restart) and when the page hides, so none plays after a resume.
@@ -993,6 +995,7 @@ export function stopZombieMomentSounds(): void {
   stopVoices("scream", now); // Epic 14
   stopVoices("shield", now);
   stopVoices("shove", now);
+  for (const v of EPIC15_VOICES) stopVoices(v, now);
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */

@@ -307,7 +307,7 @@ export function frozenAt(near: boolean, s: PoseSample): void {
   clear(s);
   only(s, near ? (ST.strike[0] as number) : ST.still);
 }
-/** `t` s into its windup of `windupS`: it stops, its arms open wide and close; the last picture is the hit, as the windup ends. */
+/** `t` s into its windup of `windupS`: its arms open wide and close as it runs on; the last picture is the hit, as the windup ends. */
 export function reachAt(t: number, windupS: number, s: PoseSample): void {
   clear(s);
   const n = 4;

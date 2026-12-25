@@ -461,7 +461,8 @@ export class ZombieView {
     return walk ? (walk[0] as string) : variantOf(type, id, this.shownGeneration[id] as number, this.look[id] as number);
   }
 
-  update(world: Readonly<World>, alpha: number): void {
+  /** `paused` (solo): the poses that run on their own clock (a Stalker's arms, a Sleeper getting up, a theft) wait with the simulation. */
+  update(world: Readonly<World>, alpha: number, paused = false): void {
     const z = world.zombies;
     this.bodies = world.bodies;
     const f = ++this.frame;
@@ -471,7 +472,7 @@ export class ZombieView {
     const fog = this.fog;
     const now = this.scene.time.now;
     const tS = now / 1000;
-    const dtS = Math.max(0, (now - this.lastNow) / 1000);
+    const dtS = paused ? 0 : Math.max(0, (now - this.lastNow) / 1000);
     this.lastNow = now;
     let hidden = 0;
     let animated = 0;
@@ -516,6 +517,8 @@ export class ZombieView {
         drawY = lerp(this.layY[id] as number, drawY, u);
       }
       const appears = this.shownFrame[id] !== f - 1 || this.shownGeneration[id] !== gen;
+      // Story 15.4: back in view where it was last drawn: a frozen one didn't turn meanwhile
+      const stood = this.shownGeneration[id] === gen && this.lastX[id] === Math.fround(drawX) && this.lastY[id] === Math.fround(drawY);
       if (appears) {
         // (Re)appearing, or a new generation: a new zombie in this slot, set its texture and size.
         this.shownGeneration[id] = gen;
@@ -563,7 +566,7 @@ export class ZombieView {
       if (!this.streamedHeading && shield) this.lastAngle[id] = z.facing[id] as number; // Story 14.4: where the shield points (online: the streamed heading)
       // Story 5.6: a winding-up Spitter stands still (no movement heading): it faces the nearest standing player. Story 14.3: a warning or screaming Screamer too (its streamed heading byte is its clock).
       // Story 14.4: a Riot zombie pulling back to shove keeps showing where his shield really points (it turns only so fast).
-      if (!shield && (isWindupState(z.state[id] as number) || isScreamState(z.state[id] as number) || (frozen && appears && !this.streamedHeading))) {
+      if (!shield && (isWindupState(z.state[id] as number) || isScreamState(z.state[id] as number) || (frozen && appears && !stood && !this.streamedHeading))) {
         this.near.d2 = Infinity;
         this.near.x = drawX;
         this.near.y = drawY;
@@ -757,7 +760,7 @@ export class ZombieView {
     const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
     const doing = st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : st === ZOMBIE_STATE.FROZEN ? NOW_STILL : st === ZOMBIE_STATE.FROZEN_NEAR ? NOW_NEAR : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
-    if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : type === "stalker" ? this.reachS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
+    if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : type === "stalker" ? this.reachS : this.warnS, now / 1000, dtS, s) || !(doing === NOW_STILL || doing === NOW_NEAR ? charReady(POSE_NAMES[ti]?.[v]?.[s.a] as string) : loopReady(type, v) && this.posesReady(ti, v))) {
       this.endPose(id, img);
       return false;
     }
