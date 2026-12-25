@@ -17,7 +17,7 @@ As a player, I want a zombie fire doesn't solve, so that a fire-only team has to
 1. 70 HP, 1.1 m/s, hits for 15 every 1.5 s, at most 2 alive.
 2. No fire hurts it: flamethrower, gas torch, molotov, burning, car fires. Bullets, blades, traps and blasts do.
 3. **Within 3 m of it fire goes out:**
-   - a flamethrower or gas torch jet stops at the edge of the circle, for everybody: nobody inside or behind it takes flame damage or catches fire, the Behemoth and teammates included (designer, choice 18; see "Changed against the plan");
+   - a flamethrower or gas torch jet stops at the edge of the circle, for everybody: nobody inside or behind it takes flame damage or catches fire, the Behemoth and teammates included (behind the circle: main session's choice 16; the Behemoth and teammates: choice 18; designer's review pending; see "Changed against the plan");
    - burning zombies inside go out;
    - a molotov fire that reaches into the circle goes out for good in 0.5 s.
 4. **Burning cars go out too, for good** (designer 2026-12-24: "No, shouldn't burn to."): when a car fire's edge is within 3 m of it, the fire dies in 0.5 s and never comes back in that run. The street there is darker in a blackout, and the way through is free for everyone.
@@ -28,7 +28,7 @@ So every fire in the game gives way to it, as `epics.md` says.
 ## Rules in detail
 
 - One helper, `inColdAir(world, x, y)` in `zombies/firefighter.ts`: false at once when none lives (a counter kept at spawn and death, no scan per tick). Zombies only: a body is inside when its centre is.
-- `combat/flame.ts › flameTick`: a zombie inside, or one whose straight line from the flamer crosses the circle, is skipped (no pulse, no ignite) and its clock doesn't run. Teammates: the same. The Behemoth is hurt only when drawn flame reaches its body. Its other fire damage (molotov, car fires) stays. *(Was: "The Behemoth and teammates in the cone: unchanged". Corrected: the picture stopped the jet at the circle while the damage went on behind it.)*
+- `combat/flame.ts › flameTick`: a zombie inside, or one whose straight line from the flamer crosses the circle, is skipped (no pulse, no ignite) and its clock doesn't run. Teammates: the same. The Behemoth is hurt only when drawn flame reaches its body. (Molotovs and car fires never hurt it: 6.5 D4.) *(Was: "The Behemoth and teammates in the cone: unchanged". Corrected: the picture stopped the jet at the circle while the damage went on behind it.)*
 - The jet's drawn length: cut at the circle on the same straight line from the flamer, computed by the phone from the zombies it draws; no wire. What counts is the rule above, with the rewound position for the shooter like every shot.
 - `updateIgnites`: inside → `igniteTicks` = 0. The burning bit leaves the wire by itself.
 - `decay/fire.ts › updateFires`: zombies inside take nothing from car fires or molotovs (the 0.5 s while they die).
@@ -44,7 +44,7 @@ So every fire in the game gives way to it, as `epics.md` says.
 | Smart turret, aim assist | normal |
 | Bots with a flame weapon | swap to their other weapon within 6 m of it; with no other weapon they keep away and a teammate shoots |
 
-Fire-only players are never stuck: the starting pistol, blades and grenades work. Check that no loadout can be flame weapons only; if one can, tell the designer. *(One could: Gas torch bought over the Pistol, then a Flamethrower. Designer, choice 16: a second flame weapon replaces the first.)*
+Fire-only players are never stuck: the starting pistol, blades and grenades work. Check that no loadout can be flame weapons only; if one can, tell the designer. *(One could: Gas torch bought over the Pistol, then a Flamethrower. main session's choice 14, designer's review pending: a second flame weapon replaces the first.)*
 
 ## Art and sound
 
@@ -60,7 +60,7 @@ FF-A, FF-B, FF-C: `walk`, `smother` (fire within 3 m: the phone sees it itself),
 
 ## Open for the designer
 
-Nothing. Approved 2026-12-24 ("Ok"): the first
+The rules and numbers above were approved on 2026-12-24. Waiting for the designer's review, all built as the main session chose: 14 (a second flame weapon replaces the first), 16 (nobody behind the circle burns), 17 (the thin grey mist), 18 (the jet stops for the Behemoth and teammates too).
 
 ## Tasks / Subtasks
 
@@ -84,10 +84,10 @@ Nothing. Approved 2026-12-24 ("Ok"): the first
 
 ### Changed against the plan
 
-- **An approved line changed: "The Behemoth and teammates in the cone: unchanged".** Now the jet stops for everybody (designer, choice 18). Reason: the picture stops the jet at the circle, and the boss behind it went on losing health with no flame on it. Now drawn flame on its body means damage, and none means none; the edge is tested. In still 383 it loses 0. Only the jet changed: molotovs and car fires still hurt it.
-- **Zombies behind the circle** don't burn either, for the same reason (choice 17).
-- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (choice 16, own commit `cd823e6`). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire. Now no loadout can be flame weapons only. One exception: a saved run from before that already holds two.
-- **The mist** rolls out when fire first comes near him and stays until he falls. It is thinner while it rolls out, so it is never pick-up white. Who joins later sees it roll out again.
+- **An approved line changed: "The Behemoth and teammates in the cone: unchanged".** Now the jet stops for everybody (main session's choice 18, designer's review pending). Reason: the picture stops the jet at the circle, and the boss behind it went on losing health with no flame on it. Now drawn flame on its body means damage, and none means none; the edge is tested. In still 383 it loses 0. Only the jet changed: molotovs and car fires never hurt the Behemoth, before or now (6.5 D4).
+- **Zombies behind the circle** don't burn either, for the same reason (main session's choice 16, designer's review pending).
+- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (main session's choice 14, designer's review pending; own commit `cd823e6`). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire. Now no loadout can be flame weapons only. One exception: a saved run from before that already holds two.
+- **The mist** (main session's choice 17, designer's review pending) rolls out when fire first comes near him and stays until he falls. It is thinner while it rolls out, so it is never pick-up white. Who joins later sees it roll out again.
 - **The new-zombie card can't cover the boss bar in a real run:** new types arrive only in waves 4 to 9, never in endless; the Behemoth comes in wave 10 and every fifth after. `cast.test.ts` checks 300 seeds over 60 waves. Only the dev switch or an admin can bring both together.
 
 ### Found in the browser, not by a unit test
@@ -131,31 +131,52 @@ Bots, seeds 1 to 8 as in 15.3, not retuned (he changes the cast a seed draws, so
 | --- | --- | --- | --- | --- |
 | 1 | 6.1 → 6.1 | 1.0 → 1.0 | 0.0 → 0.0 | 0 → 0 |
 | 2 | 8.3 → 7.5 | 5.4 → 4.4 | 0.3 → 0.1 | 2 → 2 |
-| 4 | 8.4 → 7.9 | 7.6 → 7.3 | 0.6 → 0.6 | 1 → 0 |
+| 4 | 8.4 → 7.9 | 7.6 → 7.0 | 0.6 → 0.5 | 1 → 0 |
 
 Eight runs are few, so seeds 9 to 24 as well:
 
 | Bots | Waves cleared | Downs per run | Lost per run |
 | --- | --- | --- | --- |
 | 2 | 7.6 → 7.8 | 3.8 → 4.2 | 0.0 → 0.0 |
-| 4 | 9.1 → 9.0 | 7.0 → 6.5 | 0.4 → 0.3 |
+| 4 | 9.1 → 9.0 | 7.0 → 7.1 | 0.4 → 0.3 |
 
-Over all 24 seeds the waves cleared are 7.8 → 7.7 (2 bots) and 8.9 → 8.6 (4 bots): no clear change. Fewer runs with 4 bots clear wave 10: 3 of 24 → 0 of 24, too few to call.
+Over all 24 seeds the waves cleared are 7.8 → 7.7 (2 bots) and 8.9 → 8.6 (4 bots): no clear change. Fewer runs with 4 bots clear wave 10: 3 of 24 → 0 of 24, too few to call. Measured again after the review, when bots began to take their flame weapon back: only the downs and losses with 4 bots moved a little.
 
 Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires out for good; 2 bots with Flamethrower and Pistol change weapons and every wave ends, also with a Behemoth in waves 3 and 6.
 
 ### Checks
 
 - Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-5-firefighter/`, low effects, blackout, the shop. Online: two phones and a third that joined later (car fire out on both, jet cut and mist on both, the same fires for who joined later). Run again on the final code. The Behemoth and a teammate behind the cold air were not played online in a browser.
-- `gate:fast` green (6,951 tests, 62 skipped, build and cheat scan). The whole slow suite: 1,055 of 1,056, the one failure being the fuzz above, green since (49 of 49). The feedback art check is green.
+- `gate:fast` green after the review fixes (6,983 tests, 62 skipped, build and cheat scan). The whole slow suite after them: 1,056 of 1,056. The feedback art check is green.
+- After the review fixes, in a browser: a fire going out during a street bake and before its upload, and the cut jet in a blackout, solo. The other fixes are held by tests only; the stills were not taken again.
 - **Not checked:** a real phone or GPU; the sounds by ear; in a browser: a drop and return (room test only), a teammate's flame beside him, an app switch, endless, the other cities.
 - The wire bots of `tools/bots/botClient.ts` don't keep away from Firefighters or change weapons for them; the run bots do.
-- `RunRoom.ping.test.ts` "P4" failed once: a race in that test, with a sure repro in `deferred-work.md`.
+- `RunRoom.ping.test.ts` "P4" failed once: a race in that test, older than this story. Fixed in its own commit (`4c99d111`): red with a 120 ms wait before, green with the same wait after.
+
+## Senior Developer Review (AI)
+
+2026-12-25, a fresh agent: 0 high, 1 medium, 7 low. Rules, shop, art and speed hold. All fixed; each fix was taken out once and its test failed.
+
+| | Finding | Fix |
+| --- | --- | --- |
+| [x] M1 | A teammate the cold air protects still showed the BURNING icon | The icon asks for the straight way from the flamer's centre, as the damage does. Solo and online; inside, behind, beside, and a flamer standing in it |
+| [x] L1 | Online, the ring of a burning zombie behind the circle started again at every pulse | The same line, per jet |
+| [x] L2 | With any Firefighter alive the Flamethrower lost its thin edge on the Behemoth | Only when some cold air reaches into the cone. Tested over a sweep of aims, both weapons |
+| [x] L3 | Who came back in the build phase could keep old molotov fires on screen | They are told what burns in every phase of a run |
+| [x] L4 | A hiss for a zombie that had burnt out while no Firefighter lived | What the view remembered is forgotten when none lives |
+| [x] L5 | A bot never took its flame weapon back | It does once none is within 8 m (`bots.json`: `coldM` 6 + `coldBackM` 2), and only a weapon it put away itself |
+| [x] L6 | A fire that went out during a sliced bake took the full path | Proven in a browser first: flames gone at once, the bake started again; at a waiting upload, two bakes in one frame. Now the flames fade, the bake goes on and uploads once (same browser run, and a test) |
+| [x] L7 | In a blackout the jet's light was longer than the cut jet | It is as long as the free way, at most `flameLightM` |
+
+**Guards that no test held** now have one each: the mirror's `noteCold` and `coldCount = 0`; the rewound view for the Behemoth, a teammate and a lying Sleeper; the torch's whole cone; the ages of `fire.doused`, `molotov.doused` and `molotov.burning`; the patch's variants; the next molotov's fade; the floor light's length; the burnt death a Firefighter never has; `live` on the hiss; mist off the screen; the ground made again later; `swapTicks`; `dyingTicks` in the digest. Removed as without effect: `obstacles.stage` in `mirrorDecay.ts` (it only changes together with `decay.stage`). The early way out in `flameOnBoss` became the rule of L2.
+
+The mist's ceiling for two Firefighters now really has two mists (128 puffs), for a jet too.
+
+`carCorner` digest re-pinned: `coldBackM` changes the balance version, nothing else (with the old version string the old digest comes back).
 
 ### File List
 
 - `_bmad-output/implementation-artifacts/15-5-firefighter.md`
-- `_bmad-output/implementation-artifacts/deferred-work.md`
 - `apps/client/src/audio/animationSoundHooks.test.ts`
 - `apps/client/src/audio/animationSoundHooks.ts`
 - `apps/client/src/audio/clips/clips.json`
@@ -167,6 +188,7 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 - `apps/client/src/feedback/catalog.ts`
 - `apps/client/src/net/mirrorDecay.test.ts` (new)
 - `apps/client/src/net/mirrorDecay.ts`
+- `apps/client/src/net/mirrorZombies.test.ts` (new)
 - `apps/client/src/net/mirrorZombies.ts`
 - `apps/client/src/render/FirefighterView.ts` (new)
 - `apps/client/src/render/FlameView.ts`
@@ -180,8 +202,10 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 - `apps/client/src/render/city/charactersFrames.ts`
 - `apps/client/src/render/city/firefighterArt.raster.test.ts` (new)
 - `apps/client/src/render/city/firefighterArt.ts` (new)
+- `apps/client/src/render/city/cityFiresOut.test.ts` (new)
 - `apps/client/src/render/city/linemanKit.ts` (new)
 - `apps/client/src/render/city/newZombieFrames.ts`
+- `apps/client/src/render/city/slicedBake.ts`
 - `apps/client/src/render/city/spriteArt.ts`
 - `apps/client/src/render/city/spriteAtlas.ts`
 - `apps/client/src/render/city/stageFilter.test.ts`
@@ -195,6 +219,7 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 - `apps/client/src/render/darkness/darknessPlan.test.ts`
 - `apps/client/src/render/darkness/darknessPlan.ts`
 - `apps/client/src/render/darkness/darknessView.test.ts`
+- `apps/client/src/render/darkness/fakeScene.testkit.ts`
 - `apps/client/src/render/eventMarkers.ts`
 - `apps/client/src/render/fireViews.test.ts`
 - `apps/client/src/render/firefighterPlan.ts` (new)
@@ -210,6 +235,8 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 - `apps/client/src/render/molotovFx.ts`
 - `apps/client/src/render/newZombiePlan.ts`
 - `apps/client/src/render/newZombiePoses.ts`
+- `apps/client/src/render/statusModel.probe.test.ts`
+- `apps/client/src/render/statusModel.test.ts`
 - `apps/client/src/render/statusModel.ts`
 - `apps/client/src/render/zombieAnimPlan.ts`
 - `apps/client/src/render/zombieDeath.test.ts`
@@ -225,6 +252,7 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 - `apps/server/src/net/eventInterest.test.ts`
 - `apps/server/src/net/eventInterest.ts`
 - `apps/server/src/rooms/RunRoom.firefighter.test.ts` (new)
+- `apps/server/src/rooms/RunRoom.ping.test.ts`
 - `apps/server/src/rooms/RunRoom.ts`
 - `docs/art/15-5-firefighter/README.md` (new)
 - `docs/art/15-5-firefighter/game/hitch.mjs` (new)
@@ -265,6 +293,7 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 - `packages/shared/src/net/messages.ts`
 - `packages/shared/src/net/netEvents.test.ts`
 - `packages/shared/src/net/netEvents.ts`
+- `packages/shared/src/net/stateView.ts`
 - `packages/shared/src/player/slow.test.ts`
 - `packages/shared/src/save/migrations.test.ts`
 - `packages/shared/src/save/runSave.coverage.test.ts`
@@ -285,4 +314,5 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 
 ### Change Log
 
-- 2026-12-25: built (tasks 1 to 7); merged master with 15.3; choices 16, 17 and 18 built. Status: review.
+- 2026-12-25: built (tasks 1 to 7); merged master with 15.3; choices 14, 16, 17 and 18 built. Status: review.
+- 2026-12-25: review findings fixed (1 medium, 7 low), uncovered guards tested, records put right.

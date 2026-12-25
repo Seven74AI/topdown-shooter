@@ -127,7 +127,7 @@ describe("Story 15.5: the mist", () => {
     "a car fire": (s) => void s.w.decay.fires.push({ index: 0, name: "car", x: 22, y: 20, radiusM: 1 } as never),
     "a jet": (s) => {
       s.frame();
-      s.v.cold.jet[0] = 1;
+      s.v.cold.jet.fill(1, 0, s.v.cold.n); // in each one's cold air
     },
     "a molotov": (s) => void s.molotovs.push({ id: 1, x: 21, y: 20, dirX: 1, dirY: 0, k: 1, clipM: 9, cone: molotovConeAt(balance, 2) } as never),
   };
@@ -140,7 +140,7 @@ describe("Story 15.5: the mist", () => {
       s.frame(33);
       most = Math.max(most, hidden(s));
     }
-    expect(s.mist().length).toBeGreaterThanOrEqual(MIST.puffs);
+    expect(s.mist()).toHaveLength(n * MIST.puffs);
     expect(most).toBeGreaterThan(0.1);
     expect(most).toBeLessThan(0.2 * n);
   });
