@@ -6,6 +6,7 @@ import { clamp01 } from "./animSample";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { aboveDarkness } from "./darkness/aboveDark";
 import { groanHeard } from "./groanCue";
+import { MachineOffIcons } from "./MachineOffIcons";
 import { PowerLook } from "./powerLook";
 
 /** The picked page's numbers (`docs/art/new-zombies/src/z/lineman.ts`; metres, seconds). */
@@ -87,11 +88,13 @@ const hash = (n: number): number => {
 /**
  * Story 15.6 (designer picks LM-D, LM-H, LM-I, `docs/art/new-zombies`): what happens round a Lineman: the power of the
  * machines (`power`: every view of a machine reads it), whether one is in his reach (`feeds`: his pictures), his ring, the
- * flash that says who did it, the spark on who he hits, his hum and the machine's end. Each frame: `handle` for every
+ * flash that says who did it, the icon over each machine that is off (`icons`), the spark on who he hits, his hum and the machine's end. Each frame: `handle` for every
  * event, `tick` before the zombies and the machines are drawn, `draw` after. Pooled: nothing is made per frame.
  */
 export class LinemanView {
   readonly power = new PowerLook();
+  /** Over every machine that is off. */
+  readonly icons: MachineOffIcons;
   private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => ({ id: -1, gen: -1, x: 0, y: 0, alive: false, feeds: false, ring: 0, loop: null }));
   private readonly flashes: Flash[] = Array.from({ length: FLASHES }, () => ({ t: -1, back: false, mx: 0, my: 0, x: 0, y: 0, id: -1, gen: 0 }));
   private readonly hits: Hit[] = Array.from({ length: HITS }, () => ({ t: -1, x: 0, y: 0 }));
@@ -113,6 +116,7 @@ export class LinemanView {
     world: Readonly<World>,
   ) {
     this.ringM = world.balance.zombies.types.lineman?.drain?.radiusM ?? 0;
+    this.icons = new MachineOffIcons(scene);
     this.sparks = aboveDarkness(scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setVisible(false), "telegraph");
     for (let i = 0; i < HITS; i++) this.glows.push(aboveDarkness(scene.add.image(0, 0, ATLAS_FX, FX_DUST).setBlendMode(Phaser.BlendModes.ADD).setTint(LINE.hit.tint).setVisible(false), "telegraph"));
   }
@@ -251,6 +255,7 @@ export class LinemanView {
         else s.loop = startLinemanLoop(s.x, s.y);
       } else this.quiet(s);
     }
+    this.icons.draw(world, this.power, visibility);
     const g = this.sparks;
     g.clear();
     for (const f of this.flashes) this.drawFlash(g, f, world, visibility);
@@ -347,6 +352,7 @@ export class LinemanView {
   /** The scene ends: its objects go with it, the hum doesn't. */
   destroy(): void {
     for (const s of this.slots) this.quiet(s);
+    this.icons.destroy();
   }
 }
 /** A short spark: its blue line, and a white core as far as the middle (share of its width, colour, steps). */

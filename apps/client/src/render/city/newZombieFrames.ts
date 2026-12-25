@@ -24,13 +24,22 @@ export const NEW_ZOMBIE_EXTENT_R: Readonly<Record<NewZombieType, number>> = { sc
 export const FIREFIGHTER_WALK_PX_PER_R = 32;
 /** Story 15.6: the Lineman's walk: the cable he drags makes his pictures wide, and his sheet too holds no more pixels than a full 512 × 512 (81 px/m). */
 export const LINEMAN_WALK_PX_PER_R = 28.5;
-/** Story 15.7: the Grabber: its arms reach 1.2 m ahead of it, so its snatch and its slip hold their sheets to 512 × 512 at this (66 px/m), its walk (with its sheens) at the next (57 px/m); closer, where you look at it longest, more (`GRABBER_PICS`). */
+/** Story 15.7: the Grabber: its arms reach 1.2 m ahead of it, so its snatch and its slip hold their sheets to 512 × 512 at this (66 px/m); closer, where you look at it longest, more (`GRABBER_PICS`). */
 export const GRABBER_PX_PER_R = 23;
-export const GRABBER_WALK_PX_PER_R = 20.1;
+/** The part of a square picture that is kept, in radii from its middle, facing +x. */
+export interface Crop {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+/** Choice 27 B (designer 2026-12-25, "a sharper walk"): his walk fills a third of its square (long arms ahead, nothing behind): only that part goes into the sheet, at the density of every other zombie (97 px/m, it was 57) and in no more memory. */
+export const walkCrop = (t: string): Crop | undefined => (t === "grabber" ? GRABBER_WALK_CROP : undefined);
+const GRABBER_WALK_CROP: Crop = { x0: -1.38, y0: -1.617, x1: 3.5, y1: 1.617 };
 /** Story 15.8: the dog is long: its trot too holds its sheet to 512 × 512 (80 px/m). */
 export const DOG_WALK_PX_PER_R = 28;
 /** The px per radius of a walk loop drawn at another density than the others (undefined: theirs). */
-export const walkPxPerR = (t: string): number | undefined => (t === "stalker" ? STALKER_RUN_PX_PER_R : t === "firefighter" ? FIREFIGHTER_WALK_PX_PER_R : t === "lineman" ? LINEMAN_WALK_PX_PER_R : t === "grabber" ? GRABBER_WALK_PX_PER_R : t === "chained_dog" ? DOG_WALK_PX_PER_R : undefined);
+export const walkPxPerR = (t: string): number | undefined => (t === "stalker" ? STALKER_RUN_PX_PER_R : t === "firefighter" ? FIREFIGHTER_WALK_PX_PER_R : t === "lineman" ? LINEMAN_WALK_PX_PER_R : t === "chained_dog" ? DOG_WALK_PX_PER_R : undefined);
 /**
  * The radius (m) each type is drawn at: the drawings are in real metres. The Riot zombie's 0.42 m is the plan's (his shoulders and
  * shield are wider than the 0.35 m body the simulation moves through doors).

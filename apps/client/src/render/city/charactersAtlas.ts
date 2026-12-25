@@ -15,7 +15,9 @@ import {
   charSheetSpecs,
   charSheets,
   drawCentred,
+  artBox,
   artSide,
+  sheenBox,
   glowFrame,
   isLoopType,
   isWaveOneFrame,
@@ -24,6 +26,7 @@ import {
   veinFrame,
   veinSheetOf,
   walkFrame,
+  type ArtBox,
   type CharArt,
   type CharBaked,
   type LoopType,
@@ -48,8 +51,8 @@ export { BODY_SHEET };
 
 /** Character sheets are packed at most this wide (B13: tighter sheets, smaller re-uploads than 2048-wide rows). */
 export const CHAR_SHEET_PX = 512;
-/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. Story 15.4: so does the Stalker's run, five in a row; Story 15.5: and the Firefighter's (the air his tank blows, FF-C's loose hose) and Story 15.6: the Lineman's (his cable); Story 15.7: the Grabber's (its arms). */
-export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_stalker_[a-z]$/.test(key) ? 712 : /^chars_(firefighter|lineman|grabber)_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
+/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. Story 15.4: so does the Stalker's run, five in a row; Story 15.5: and the Firefighter's (the air his tank blows, FF-C's loose hose) and Story 15.6: the Lineman's (his cable). */
+export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_stalker_[a-z]$/.test(key) ? 712 : /^chars_(firefighter|lineman)_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
 /** Small additive / sprite pictures the views pool (`CharacterFxView`, the drips and sacs). */
 export const TEX_CHAR_FX = "chars_fx";
 export const FX_SAC = "fx_sac_a";
@@ -302,10 +305,11 @@ function keep(b: CharBake, d: Done): void {
   if (!a || !sheet) return;
   if (d.plain && kept.get(d.frame)?.plain === false) return; // a relit picture is already in
   const n = artSide(a);
-  const h = sheenSide(n);
-  const base = toPixels(d.base, n, n, b.make);
-  const glow = d.glow && a.glows ? toPixels(d.glow, n, n, b.make) : null; // a glow the frame list doesn't expect is dropped (a test keeps them in step)
-  const sheen = d.sheen ? toPixels(d.sheen, h * SHEEN_STEPS, h, b.make) : null;
+  const box = artBox(a);
+  const sb = sheenBox(a);
+  const base = toPixels(d.base, box.w, box.h, b.make);
+  const glow = d.glow && a.glows ? toPixels(d.glow, box.w, box.h, b.make) : null; // a glow the frame list doesn't expect is dropped (a test keeps them in step)
+  const sheen = d.sheen ? toPixels(d.sheen, sb.w * SHEEN_STEPS, sb.h, b.make) : null;
   const veins = d.veins ? toPixels(d.veins, n * VEIN_STEPS, n, b.make) : null;
   const painted: Kept = { base, glow, sheen, veins, sentinel: sentinelOf(base), plain: d.plain, layersDropped: false };
   paintKept(sheet, d.frame, painted, a.bloater ? b.sheets.get(veinSheetOf(a.bloater.look)) : undefined);
@@ -952,6 +956,20 @@ export function needSheet(key: string): void {
   if (b && !b.sheets.has(key)) b.makeSheet?.(key);
 }
 
+/**
+ * Choice 27 B: a cropped picture shows as the whole square it was cut from. `displayWidth`, `setDisplaySize`, the origin, the
+ * rotation and `setCrop` count in that square; so a view that needs its size in px reads `frame.realWidth`, never
+ * `frame.width` (the part in the sheet).
+ */
+export function trimFrames(t: Pick<Phaser.Textures.Texture, "get">, a: CharArt): void {
+  const trim = (name: string, n: number, b: ArtBox): unknown => t.get(name).setTrim(n, n, b.x, b.y, b.w, b.h);
+  const n = artSide(a);
+  trim(a.frame, n, artBox(a));
+  if (!a.primary) return;
+  if (a.glows) trim(glowFrame(a.frame), n, artBox(a));
+  for (let k = 0; k < SHEEN_STEPS; k++) trim(sheenFrame(a.frame, k), sheenSide(n), sheenBox(a));
+}
+
 /** One character sheet: its texture (`addGeneratedTexture`: repainted from the kept pictures after a lost context). */
 function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.Texture | null, atlasImg: HTMLCanvasElement | null, b: CharBake): Sheet | null {
   const t0 = performance.now();
@@ -984,12 +1002,15 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
         if (first && plainSrc && atlasTex && atlasName && atlasTex.has(atlasName)) {
           // the start: the plain frame copied from atlas_characters (the walk loop's first picture: today's design until B10's plain new design lands)
           const af = atlasTex.get(atlasName);
-          g.drawImage(plainSrc, af.cutX, af.cutY, af.cutWidth, af.cutHeight, f.x, f.y, f.w, f.h);
+          const box = artBox(a);
+          const q = af.cutWidth / artSide(a);
+          g.drawImage(plainSrc, af.cutX + box.x * q, af.cutY + box.y * q, box.w * q, box.h * q, f.x, f.y, f.w, f.h);
         } else if ((!first && (a.primary || a.plainFirst)) || key === BODY_SHEET) {
           // a graphics restore before the picture landed: drawn plain (rare). Story 15.2: the two bodies lie in view from the
           // first frame on and aren't in the atlas: drawn plain at once
-          const c = drawCentred(makeCanvas, f.w, a.pxPerR ?? CHAR_PX_PER_R, a.draw);
-          g.drawImage(c, f.x, f.y);
+          const box = artBox(a);
+          const c = drawCentred(makeCanvas, artSide(a), a.pxPerR ?? CHAR_PX_PER_R, a.draw);
+          g.drawImage(c, box.x, box.y, box.w, box.h, f.x, f.y, box.w, box.h);
           c.width = 0;
         }
       }
@@ -997,6 +1018,7 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
     },
     (t) => {
       for (const f of layout.frames) t.add(f.name, 0, f.x, f.y, f.w, f.h);
+      for (const a of charArts()) if (a.crop && a.sheet === key) trimFrames(t, a);
     },
   );
   b.stats.sheetBytes += canvas.width * canvas.height * 4;

@@ -1,8 +1,9 @@
 /** Story 15.6: a Lineman switches turrets and floodlights off. Every rule has a Walker in its place as the control. */
 import { describe, expect, it } from "vitest";
 import { botConfigOf, botInput, botViewFromWorld, createBotView } from "../bots/botPolicy";
-import { addBuildingAt, buildingStats, damageBuilding, type Building } from "../buildings/buildings";
+import { addBuildingAt, buildingStats, damageBuilding, relocateBuilding, type Building } from "../buildings/buildings";
 import { repairBuilding } from "../buildings/repair";
+import { sellBuilding } from "../buildings/sell";
 import { smartTarget } from "../buildings/smartTurret";
 import { turretStats } from "../buildings/turret";
 import { applyZombieDamage } from "../combat/damage";
@@ -18,7 +19,7 @@ import { PLACEHOLDER_MAP } from "../map/placeholderMap";
 import { NEUTRAL_INPUT } from "../net/input";
 import { activeSlot } from "../combat/loadout";
 import { addPlayer } from "../player/player";
-import { castVote, endRun, openEvacVote, startBuild, startExtract, startWave } from "../run/runStateMachine";
+import { castVote, endRun, endWave, setBuildReady, startBuild, startWave } from "../run/runStateMachine";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { bulletLineClear } from "../combat/cover";
 import { startNext } from "../events/testEvents";
@@ -253,69 +254,99 @@ describe("Story 15.6: the Lineman", () => {
     }
   });
 
-  it("the new build phase has every machine on, in the tick it starts, and none goes off in it", () => {
+  // Designer 2026-12-25, choice 24 B: "They still wait the 2 seconds, same as in the middle of a wave".
+  it("24 B: he is the wave's last zombie: the build phase starts in that tick and every machine is back exactly 2 s after his death, none goes off in it", () => {
     const { w, ev } = open();
     const b = build(w, "auto_turret");
     const f = build(w, "floodlight", 22, 16);
-    by(w, b, "lineman", 1);
+    const id = by(w, b, "lineman", 1);
     run(w, 3);
-    expect([!!b.off, !!f.off]).toEqual([true, true]);
+    ev.length = 0;
+    killZombie(w, id, "p0", "pistol");
     startBuild(w);
-    expect([b.off, f.off, w.buildings.someOff]).toEqual([null, null, false]);
-    run(w); // the events of a tick go out at its end
-    expect([b.off, f.off, w.buildings.someOff, of(ev, "machine.on").map((e) => e.buildingId)]).toEqual([null, null, false, [b.id, f.id]]);
-    by(w, b, "lineman", 1);
+    for (let n = 1; n < OFF; n++) {
+      run(w);
+      expect([b.off?.ticks, f.off?.ticks, w.buildings.someOff, lightsOf(w).length], `tick ${n}`).toEqual([OFF - n, OFF - n, true, 0]);
+    }
+    expect(of(ev, "machine.on")).toEqual([]);
+    run(w);
+    expect([w.run.phase, b.off, f.off, w.buildings.someOff, lightsOf(w).length, of(ev, "machine.on").map((e) => e.buildingId)]).toEqual(["build", null, null, false, 1, [b.id, f.id]]);
+    by(w, b, "lineman", 1); // (only a cheat puts one there) he feeds in a wave only
     run(w, 3);
     expect([b.off, f.off]).toEqual([null, null]);
   });
 
-  it("review F1: every way out of a wave has every machine on: build phase, vote, results, extraction", () => {
-    for (const way of ["build", "vote", "results", "extract"] as const) {
-      const { w, ev } = open();
-      const b = build(w, "auto_turret");
-      const f = build(w, "floodlight", 22, 16);
-      by(w, b, "lineman", 1);
-      run(w, 3);
-      expect([!!b.off, !!f.off]).toEqual([true, true]);
-      if (way === "build") startBuild(w);
-      else if (way === "vote") openEvacVote(w);
-      else if (way === "results") endRun(w);
-      else {
-        w.run.phase = "vote";
-        startExtract(w);
+  /** A real run (its waves too) at the end of wave `wave`: its last zombie, a Lineman beside turret `b`, has just died; the wave ends by itself in the next tick (wave 10: has ended). */
+  const lastOne = (wave: number) => {
+    const { world: w, seats } = playToBuild({ players: 1, waves: wave - 1, buildings: 2 });
+    const p = [...w.players.values()][0]!;
+    p.hp = p.maxHp = BIG;
+    const b = addBuildingAt(w, { id: w.buildings.nextId, type: "auto_turret", ownerId: p.id, gx: 40, gy: 30, rot: 0, hp: 100 })!;
+    startWave(w);
+    w.waves.queued = 0;
+    for (let k = w.zombies.aliveCount - 1; k >= 0; k--) removeZombie(w, w.zombies.aliveIds[k] as number);
+    const id = spawnZombie(w, "lineman", cx(b) + 1, cy(b), true);
+    w.zombies.hp[id] = BIG;
+    run(w);
+    expect([w.run.phase, w.zombies.aliveCount, b.off?.ticks]).toEqual(["wave", 1, OFF]);
+    killZombie(w, id, p.id, "pistol");
+    if (wave === 10) endWave(w); // (the Behemoth would hold it)
+    const ev: SimEvent[] = [];
+    w.events.subscribe((e) => ev.push({ ...e }));
+    return { w, p, b, ev, seats };
+  };
+
+  it("24 B: every way on from his death keeps the 2 s: build phase, build phase skipped, vote then Stay, vote then Extract; results have all on at once", () => {
+    for (const way of ["build", "skipped", "stay", "extract", "results"] as const) {
+      const { w, p, b, ev } = lastOne(way === "stay" || way === "extract" ? 10 : 3);
+      const phases = new Set<string>();
+      if (way === "results") {
+        endRun(w);
+        w.events.flush();
+        expect([w.run.phase, b.off, w.buildings.someOff, of(ev, "machine.on").length]).toEqual(["results", null, false, 1]);
+        continue;
       }
-      expect([w.run.phase, b.off, f.off, w.buildings.someOff], way).toEqual([way, null, null, false]);
-      w.events.flush();
-      expect(of(ev, "machine.on"), way).toHaveLength(2);
+      run(w);
+      phases.add(w.run.phase);
+      if (way === "skipped") setBuildReady(w, p.id, true);
+      if (way === "stay" || way === "extract") castVote(w, p.id, way); // everybody has voted: it closes after 1 s
+      let n = 1;
+      while (b.off && n < 400) {
+        run(w);
+        n++;
+        phases.add(w.run.phase);
+      }
+      expect([n, w.buildings.someOff, of(ev, "machine.on").length], way).toEqual([OFF, false, 1]);
+      expect([...phases], way).toEqual({ build: ["build"], skipped: ["build", "wave"], stay: ["vote", "build"], extract: ["vote", "extract"] }[way]);
     }
   });
 
-  it("review F1: the wave ends in a vote with a machine off, saved, restored, Stay: it works; and a save that has one off gives it back", () => {
-    for (const kept of [false, true]) {
-      const { world: w, seats } = playToBuild({ players: 1, waves: 9, buildings: 2 });
-      const b = addBuildingAt(w, { id: w.buildings.nextId, type: "auto_turret", ownerId: "p0", gx: 40, gy: 30, rot: 0, hp: 100 })!;
-      startWave(w);
-      const id = by(w, b, "lineman", 1);
-      run(w);
-      expect(b.off).not.toBeNull();
-      const was = { ...b.off! };
-      for (let k = w.zombies.aliveCount - 1; k >= 0; k--) removeZombie(w, w.zombies.aliveIds[k] as number);
-      expect(id).toBeGreaterThanOrEqual(0);
-      openEvacVote(w);
-      run(w, 5);
-      expect([b.off, w.buildings.someOff]).toEqual([null, false]);
-      if (kept) { // as a save from before the fix has it
-        b.off = was;
-        w.buildings.someOff = true;
-      }
+  it("24 B: a save in the build phase or in the vote keeps the clock, and the restored run ends it after the rest of the 2 s", () => {
+    for (const [wave, phase] of [[3, "build"], [10, "vote"]] as const) {
+      const { w, b, seats } = lastOne(wave);
+      run(w, 15);
+      expect([w.run.phase, b.off?.ticks]).toEqual([phase, OFF - 15]);
       const save = JSON.parse(JSON.stringify(captureRunSave(w, seats, { runId: "11111111-1111-4111-8111-111111111111", district: "downtown", bannedSeats: [] }))) as RunSave;
       const r = restoreRunSave(save, { balance, map: DOWNTOWN_MAP }).world;
       resumeSavedRun(r);
       const c = r.buildings.list.find((o) => o.id === b.id)!;
-      expect([r.run.phase, c.off !== null, r.buildings.someOff]).toEqual(["vote", kept, kept]);
-      castVote(r, "p0", "stay");
-      for (let t = 0; t < 200 && r.run.phase === "vote"; t++) step(r, TICK_DT_S);
-      expect([r.run.phase, r.run.endless, r.buildings.list.filter((o) => o.off).length, r.buildings.someOff]).toEqual(["build", true, 0, false]);
+      expect([r.run.phase, c.off?.ticks, r.buildings.someOff]).toEqual([phase, OFF - 15, true]);
+      expect(ticksOff(r, c), phase).toBe(OFF - 15);
+      expect(r.buildings.someOff).toBe(false);
+    }
+  });
+
+  it("24 B: moved in the build phase while it is off, it comes back at its time where it stands now; sold, it never comes back", () => {
+    for (const how of ["moved", "sold"] as const) {
+      const { w, p, b, ev } = lastOne(3);
+      run(w, 5);
+      expect(w.run.phase).toBe("build");
+      if (how === "moved") expect(relocateBuilding(w, b, b.gx + 4, b.gy, 0)).toBe(true);
+      else expect(sellBuilding(w, p.id, b.id).ok).toBe(true);
+      run(w, OFF - 6);
+      expect([w.buildings.someOff, of(ev, "machine.on").length], how).toEqual([how === "moved", 0]);
+      run(w);
+      expect([w.buildings.someOff, of(ev, "machine.on").map((e) => e.buildingId)], how).toEqual([false, how === "moved" ? [b.id] : []]);
     }
   });
 
@@ -581,7 +612,8 @@ describe("Story 15.6: the Lineman", () => {
       setInput(w, "p0", { ...NEUTRAL_INPUT, seq: ++seq, aimX: ((z.x[near] as number) - p.x) / d, aimY: ((z.y[near] as number) - p.y) / d, fire: off, isMouse: true });
       step(w, TICK_DT_S);
     }
-    run(w, 3);
-    expect([rushed, off, both, w.run.phase, b.off, p.wallet >= 24]).toEqual([true, true, true, "build", null, true]);
+    expect([w.run.phase, b.off?.ticks]).toEqual(["build", OFF]); // choice 24 B
+    expect(ticksOff(w, b)).toBe(OFF);
+    expect([rushed, off, both, w.run.phase, p.wallet >= 24]).toEqual([true, true, true, "build", true]);
   });
 });

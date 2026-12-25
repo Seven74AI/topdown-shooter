@@ -82,8 +82,8 @@ export class WallSilhouetteView {
         g.displayH = img.displayHeight;
         g.originX = img.originX;
         g.originY = img.originY;
-        g.frameW = img.frame.width;
-        g.frameH = img.frame.height;
+        g.frameW = img.frame.realWidth; // the whole square: `setCrop` counts in it, also for a trimmed frame (the Grabber's walk)
+        g.frameH = img.frame.realHeight;
         const c = silhouetteCrop(g, this.pics[wi] as WallPic, this.crop);
         if (!c) continue;
         let s = this.sils[n];

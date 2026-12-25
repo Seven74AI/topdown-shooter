@@ -40,7 +40,42 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 28 | 15.7 | A Grabber behind a full ring of 6 or more Walkers | It stays behind them and grabs nobody until the ring opens | It pushes through them; or its reach goes from 1.15 to about 1.5 m | Whoever is ringed by six is in trouble enough, and a friend couldn't see the hold. Measured on a player who stands still: 0 to 5 Walkers round them, held 20 times of 20; from 6 on, never | One number, or a new push rule |
 | 29 | 15.7 | Two players held at once, nobody else standing | Each counts as the other's friend: 5 s and 25 health each | Both let go after 2 s, as when you are alone | It is the rule as approved, and each can shoot the other's Grabber | One line |
 | 30 | 15.8 | The Chained's tight line in a blackout: seen or not? | Drawn over the dark, along its whole length (the loose line stays under it); looks A and B at least about 2 px wide when tight | Under the dark, like the bodies | It knocks you down: you must be able to see it coming | Client only |
+| 31 | 15.8 | On a slow line: whose view decides if the Chained's line hits you? | What you saw on your own screen, at most 0.75 s back | What the server sees now | Judged by the server's present, more than half of the hits felt unfair in the measurements | One rule in the code |
+| 32 | 15.8 | The Chained: small rules | A pair that gets nowhere for 3 s walks in single file; it doesn't spread when it stands right beside you; an odd place in a wave becomes a Walker; one that vanishes without a kill leaves the other calm | Leave each case as it falls | No pair gets stuck and no wave waits for half a pair | Small rules in the code |
+| 33 | 15.8 | The Chained's card and rope sound | Card: "Two on one line. Kill both together."; the tight rope is heard again only after 1.5 s of slack | Other words; a sound each time | Says what to do; a rope that flutters would rattle | One text, one number |
+| 34 | 15.8 | The dog's howl before it runs at you: does it hop back? (stills: `docs/art/15-8-the-chained/readability/415-*`) | Yes, 0.3 m, the approved number | No hop; 0.6 m | Reads as recoiling; without it the howl is hard to see from above, 0.6 m looks like a shove | One number |
 
 **Measured after the choice** (builder's numbers, 15.4 at `7b56c02f`; review pending): 15 on a slow line: 0 of 300 who turned in time were hit, 100 of 100 who ran straight away were. 13: a reach of 0.05 m gives the same hits as 1.2 m now that it runs on.
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
+
+To tell the designer with 31 to 34: the review of 15.8 A found that the pair often didn't turn round and come back near walls and edges (a safe spot). The fix makes the approved rule work, so the line hits a player who stands still about three times as often as in the first build (1.6 to 5.0 a minute in the reviewer's runs; no change for one who keeps moving).
+
+Review page 2 (19 to 34), sent 2026-12-25: https://claude.ai/artifact/SdLfYd52tyoC326QNZZBc3 (source `docs/art/new-zombies/review-2/`). Waiting for the answer.
+
+**The designer's answer to page 2, 2026-12-25:** "28A, 20A, 21A, 19B, 22A, 23A, 24B, 25A, 26A, 27B, 29A, 30B, 31A, 32A, 33A, 34B. Note: Add an icon above turret downed". So all stay as chosen except:
+
+- **19B**: draw moving legs for the Stalker's blow; the designer sees the drawing first.
+- **24B**: machines still wait the 2 s when the Lineman is the wave's last zombie.
+- **27B**: all six hold pictures for the Grabber, and a sharper walk. Found while building: pictures 5 and 6 of the page are the same as 3 and 2, and the game already plays all six steps, so only the walk changes.
+- **30B**: The Chained's tight line is hidden in the dark, like the bodies.
+- **34B**: the dog doesn't hop back; it has only its howl.
+- **Note**: an icon above a turret that the Lineman switched off (our reading of "downed"); looks to be picked first.
+
+30B and 34B are built with 15.8; the others on the branch `epic-15-choices-2`. Next number: 35.
+
+Page 3 (35 the Stalker's stepping legs, 36 the icon over a switched-off turret, 37 the same on floodlights), sent 2026-12-25: https://claude.ai/artifact/5wM43u7rBZ2foibtVa2d9a (source `docs/art/new-zombies/review-3/`; stills on branch `epic-15-choices-2`). Recommended: 35A, 36C, 37A. Waiting for the answer; next number: 38.
+
+**The designer's answer to page 3, 2026-12-25:** "36B, 37A. Not answered: 35. Note: For the first one, plz redo from scratch the legs looks really off". So: the crossed-out bolt, on turrets and floodlights (built on `epic-15-choices-3`); the Stalker's legs are drawn again from scratch, three takes, for the blow and the run together, and shown before anything is built.
+
+Choice 38 (15.8, 2026-12-25, for the designer at the end): in a corner of the map there is no room for the tied pair to spread, so there they walk straight at you and bite like Walkers, and the line doesn't hit. Without it a player in a corner was never touched by them. 
+
+24B and 27B are in the main version since 2026-12-25 (PR #97, reviewed: 24B clean, 27B two picture fixes, narrow re-review clean).
+
+Choice 39 (icon, 2026-12-25, for the designer at the end): the crossed-out bolt sits lower than on the picked still, on its own machine's top edge. With two turrets stacked it was drawn on the upper one, which still worked. Next number: 40.
+
+The Stalker's legs, round 2 (2026-12-25): takes C (lunge) and D (upright run, recommended), playing live on the page of page 3 (same link, sources in `docs/art/new-zombies/review-4/`; drawings on branch `epic-15-legs`). The back and gown are shorter in both. Waiting for the pick.
+
+**The designer's pick for the Stalker's legs, 2026-12-25:** "35D": the upright run, with the shorter back and gown, built on `epic-15-legs`. The standing, near and death pictures get the same body and are shown to the designer.
+
+The crossed-out bolt (36B, 37A, choice 39) is in the main version since 2026-12-25 (PR #98, light review and narrow re-review clean).

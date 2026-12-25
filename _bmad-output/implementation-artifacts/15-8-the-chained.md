@@ -212,6 +212,21 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 
 Found while testing R2, in a commit of its own: when the two come along an edge of the map, a player standing 1.25 to 1.75 m from it was hardly touched (nothing in 40 s at 1.5 and 1.75 m), because the edge squeezed them together and the line was never tight. The partner now moves over as far as the edge holds the other back: 5 line hits in 40 s at each of those distances. Where none of them can pass between the edge and the player (under about 1.1 m) nothing changes. Tested at all four edges. 14 guards of these three were taken out one at a time; each fails a test.
 
+What it does to a player who stands still (hits by the line a minute, before → after the change beside an edge; 60 s each):
+
+| Where | Line hits | Never touched | Turn-backs of the two |
+| --- | --- | --- | --- |
+| 60 spots in 30 cities, 0.5 to 3 m beside an edge | 3.2 → 3.4 | 0 → 0 | 13.2 → 13.7 |
+| 60 spots in 30 cities, 1.25 to 1.75 m beside one | 3.1 → 3.9 | 0 → 0 | 12.1 → 12.5 |
+| 60 spots elsewhere in those cities | 6.0 → 6.0 | 0 → 0 | 16.2 → 16.2 |
+| Open ground, 1.25 to 1.75 m beside an edge | 4.0 → 9.3 | 3 of 9 → 0 | 19.2 → 19.2 |
+| Open ground, elsewhere beside an edge | 8.1 → 8.5 | 0 → 0 | 19.6 → 19.7 |
+| Open ground, the middle | 9.0 → 9.0 | 0 → 0 | 18.0 → 18.0 |
+
+Two bodies turn back once per pass each, so nobody flips to and fro at an edge. Between two edges 5 or 6 m apart the line hits 3.0 → 8.3 and 3.0 → 9.0 times. Between edges 2.5 to 4 m apart one of three spots is never touched, before and after; no map has such a place. (The 1.0 → 5.4 and 2.9 → 9.3 of review 2 are hits in 90 s at other spots.)
+
+**Merge with master** (PR #97 and #98): in `runStateMachine.ts` master no longer switches the machines on when a build phase or the extraction starts (choice 24B: their 2 s run on), so only `clearPair` stays there; the file is master's plus one `clearPair` for each way out of a wave. The stamps of fire, matter and molotov were rebuilt with `npm run art:fx`; their pictures are the same bytes.
+
 Measured again with these fixes in: 340 cities × 3 cases (only city 131 with one shut in never arrives, as before), god mode 40, 40 and 39 of 40, bots 4.38, 6.53 and 8.22 waves: the same as before the fixes. The slow line: 177, 168, 172, 176 and 202 hits, unfair 0, 0, 4, 9 and 92, missed 0, 0, 1, 0 and 7.
 
 ### Change log
