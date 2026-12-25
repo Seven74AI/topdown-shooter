@@ -1,0 +1,82 @@
+import type { LayoutView, ScreenLayout } from "./screenLayout";
+
+/** Story 16.4: from the world to the TV's split screen (canvas px), for everything the HUD draws at a place in the world. Phaser-free, no allocation. */
+export class SplitMap {
+  /** More than one view is shown. Off: the HUD's own camera numbers count. */
+  on = false;
+  /** Canvas px per metre. */
+  ppm = 1;
+  screenW = 1;
+  screenH = 1;
+  /** Survivors who are down (bit = slot). */
+  downed = 0;
+  /** Drawn survivors by slot, and who is shown. */
+  readonly x = new Float64Array(4);
+  readonly y = new Float64Array(4);
+  readonly here = new Uint8Array(4);
+
+  constructor(readonly layout: ScreenLayout) {}
+
+  /** The view whose picture is seen at this world point (their own view first, for a survivor's `slot`), or −1. */
+  viewAt(x: number, y: number, slot = -1): number {
+    let at = -1;
+    for (let i = 0; i < this.layout.count; i++) {
+      const v = this.layout.views[i] as LayoutView;
+      if (!v.poly.holds(x - v.x, y - v.y)) continue;
+      if (slot < 0 || (v.mask & (1 << slot)) !== 0) return i;
+      if (at < 0) at = i;
+    }
+    return at;
+  }
+
+  /** Where world point (x, y) is seen on the screen; false: nowhere (`out` = its place in the nearest view's picture). */
+  project(x: number, y: number, out: { x: number; y: number }, slot = -1): boolean {
+    const at = this.viewAt(x, y, slot);
+    const v = this.layout.views[at < 0 ? this.nearest(x, y) : at] as LayoutView;
+    out.x = this.screenW / 2 + (x - v.x) * this.ppm;
+    out.y = this.screenH / 2 + (y - v.y) * this.ppm;
+    return at >= 0;
+  }
+
+  /** The view that looks at a place nearest to (x, y). */
+  nearest(x: number, y: number): number {
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < this.layout.count; i++) {
+      const v = this.layout.views[i] as LayoutView;
+      const d = Math.hypot(v.x + v.poly.cx - x, v.y + v.poly.cy - y);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /** An arrow at the edge of view `i` towards world point (x, y), `insetPx` inside it; false: the point is seen there. */
+  arrow(i: number, x: number, y: number, insetPx: number, out: { x: number; y: number; angle: number }): boolean {
+    const v = this.layout.views[i] as LayoutView;
+    const p = v.poly;
+    const tx = x - v.x;
+    const ty = y - v.y;
+    if (p.n < 3 || p.holds(tx, ty)) return false;
+    const dx = tx - p.cx;
+    const dy = ty - p.cy;
+    const inset = insetPx / this.ppm;
+    let t = 1;
+    for (let k = 0; k < p.n; k++) {
+      const j = k + 1 === p.n ? 0 : k + 1;
+      const ex = (p.x[j] as number) - (p.x[k] as number);
+      const ey = (p.y[j] as number) - (p.y[k] as number);
+      const len = Math.hypot(ex, ey);
+      if (len < 1e-6) continue;
+      const deep = (ex * (p.cy - (p.y[k] as number)) - ey * (p.cx - (p.x[k] as number))) / len;
+      const sinks = -(ex * dy - ey * dx) / len; // how much nearer to this side by the end of the way
+      if (sinks > 0) t = Math.min(t, Math.max(0, deep - inset) / sinks);
+    }
+    out.x = this.screenW / 2 + (p.cx + dx * t) * this.ppm;
+    out.y = this.screenH / 2 + (p.cy + dy * t) * this.ppm;
+    out.angle = Math.atan2(dy, dx);
+    return true;
+  }
+}

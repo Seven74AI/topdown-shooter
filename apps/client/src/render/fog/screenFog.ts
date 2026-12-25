@@ -26,6 +26,11 @@ export class ScreenFog {
   viewerX = 0;
   viewerY = 0;
   on = false;
+  /** Story 16.4: on a TV with several survivors: whoever one of them sees is drawn, and no single ring of fog (per view: Story 16.5). */
+  watchers = 0;
+  private watchX: ArrayLike<number> = [];
+  private watchY: ArrayLike<number> = [];
+  private watching: ArrayLike<number> = [];
   /** Story 12.3 (AC 5): 0 → 1 the fog of war lifts (the extraction's fly-out); 1 = gone (`on` false). */
   lift = 0;
   private world: World | null = null;
@@ -48,6 +53,14 @@ export class ScreenFog {
     this.world = null;
   }
 
+  /** The TV's survivors by slot (kept, not copied) and how many there are now; 0 or 1: the one viewer of `update`. */
+  watch(x: ArrayLike<number>, y: ArrayLike<number>, here: ArrayLike<number>, count: number): void {
+    this.watchX = x;
+    this.watchY = y;
+    this.watching = here;
+    this.watchers = count;
+  }
+
   private readonly addBeam = (p: PlayerState, id: string): void => {
     if (p.status !== "alive" || this.beamCount >= MAX_FOG_BEAMS || !this.world) return;
     if (this.world.extract.boarded.has(id)) return; // Story 12.3: aboard, the body is gone (no beam from the pad)
@@ -63,7 +76,12 @@ export class ScreenFog {
   /** How visible a zombie (or a spit glob) centred at (x, y) is on my screen: 0…1. */
   visibility(x: number, y: number): number {
     if (!this.on) return 1;
-    const v = fogVisibility(this.radii, this.viewerX, this.viewerY, x, y, this.beams, this.beamCount);
+    let v = 0;
+    if (this.watchers > 1) {
+      for (let i = 0; i < this.watching.length && v < 1; i++) {
+        if (this.watching[i] === 1) v = Math.max(v, fogVisibility(this.radii, this.watchX[i] as number, this.watchY[i] as number, x, y, this.beams, this.beamCount));
+      }
+    } else v = fogVisibility(this.radii, this.viewerX, this.viewerY, x, y, this.beams, this.beamCount);
     return this.lift > 0 ? v + (1 - v) * this.lift : v; // Story 12.3: the horde shows through as the fog lifts
   }
 

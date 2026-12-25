@@ -1,3 +1,5 @@
+import { SplitCameras } from "../render/split/splitCameras";
+import { tvSettingsStore } from "../net/tvSettingsStore";
 import { stopMusic, updateMusic } from "../audio/music";
 import { HeliWet } from "../render/heliWet";
 import { nightAt } from "../render/city/palette";
@@ -1163,7 +1165,9 @@ export class GameScene extends Phaser.Scene {
     const router = new InputRouter(this.sticks);
     this.router = router;
     const detachDesktop = attachDesktopInput(router, window, document, document.getElementById("game"));
-    const hudData: HudSceneData = { sticks: this.sticks, model: this.hudModel, router, stickRadiusCss };
+    this.splitCams = this.watchingTv ? new SplitCameras(this, balance.controls.tv, world.map.widthM, world.map.heightM) : null; // Story 16.4
+    this.hudModel.split = this.splitCams?.map ?? null;
+    const hudData: HudSceneData = { sticks: this.sticks, model: this.hudModel, router, stickRadiusCss, ...(this.watchingTv ? { tv: balance.controls.tv } : {}) };
     this.scene.launch("Hud", hudData);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -2313,7 +2317,8 @@ export class GameScene extends Phaser.Scene {
 
   private shake(ms: number, fraction: number): void {
     const cam = this.cameras.main;
-    cam.shake(ms, shakeIntensityFor(fraction, cam.zoom));
+    if (this.splitCams?.map.on === true) this.splitCams.shake(ms, shakeIntensityFor(fraction, this.splitCams.map.ppm)); // Story 16.4 (per view: 16.5)
+    else cam.shake(ms, shakeIntensityFor(fraction, cam.zoom));
   }
 
   /** Story 5.8: a burst's wet pop (on screen, fresh only) and a short shake when my survivor is near it (the mine's rule). */
@@ -2401,6 +2406,39 @@ export class GameScene extends Phaser.Scene {
     if (e.x < v.x || e.y < v.y || e.x > v.x + v.width || e.y > v.y + v.height) return;
     playSfxAt(e.type === "spitter.spat" ? "zombie_spitter_spit" : "fx_acid_hiss", e.x, e.y); // Story 9.10: positional
   }
+
+  /** Story 16.4: the TV shows every survivor who stands or is down, in one to four views. False: a phone, the extraction's film, or nobody to show. */
+  private updateSplit(world: Readonly<World>, film: boolean, dtS: number): boolean {
+    const split = this.splitCams;
+    if (!split) return false;
+    if (film) {
+      split.off();
+      this.screenFog?.watch(split.map.x, split.map.y, split.map.here, 0);
+      return false;
+    }
+    const m = split.map;
+    m.here.fill(0);
+    m.downed = 0;
+    this.splitCount = 0;
+    world.players.forEach(this.addToSplit);
+    const on = split.update(Math.min(dtS, SPLIT_STEP_MAX_S), tvSettingsStore.split);
+    if (!on) this.applyZoom();
+    this.screenFog?.watch(m.x, m.y, m.here, this.splitCount);
+    return on;
+  }
+  private splitCams: SplitCameras | null = null;
+  private splitCount = 0;
+  private readonly addToSplit = (p: PlayerState, id: string): void => {
+    const m = this.splitCams?.map;
+    const slot = this.host?.playerInfo(id).slot ?? -1;
+    if (!m || id === this.host?.localPlayerId || slot < 0 || slot >= m.here.length || p.status === "out") return;
+    const v = this.playerViews.get(id);
+    m.x[slot] = v ? v.x : p.x;
+    m.y[slot] = v ? v.y : p.y;
+    m.here[slot] = 1;
+    if (p.status === "downed") m.downed |= 1 << slot;
+    this.splitCount++;
+  };
 
   private applyZoom(): void {
     this.cameras.main.setZoom(pixelsPerMeter(this.scale.width, this.scale.height));
@@ -2852,9 +2890,11 @@ export class GameScene extends Phaser.Scene {
       // Out (Story 2.8): the camera spectates the lowest-slot standing teammate (the server streams that view).
       const target = player.status === "out" && !aboard ? spectateTarget(host.world, localId) : null;
       const viewOf = (target && this.playerViews.get(target.id)) ?? playerView ?? player;
-      const camX = shot.active ? shot.centreX : viewOf.x;
-      const camY = shot.active ? shot.centreY : viewOf.y;
-      this.cameras.main.centerOn(camX, camY);
+      const split = this.updateSplit(host.world, shot.active, deltaMs / 1000); // Story 16.4: the TV's views
+      const mid = this.cameras.main.midPoint;
+      const camX = split ? mid.x : shot.active ? shot.centreX : viewOf.x;
+      const camY = split ? mid.y : shot.active ? shot.centreY : viewOf.y;
+      if (!split) this.cameras.main.centerOn(camX, camY);
       // Story 9.10: the ear for positional cues (review M2: the camera while spectating / in a shot)
       if (earOnMySurvivor(player.status, aboard, shot.active)) setListener(player.x, player.y);
       else setListener(camX, camY);
@@ -3096,6 +3136,9 @@ export class GameScene extends Phaser.Scene {
     }
   }
 }
+
+/** Story 16.4: the TV's lines and views never slide by more than this in one frame. */
+const SPLIT_STEP_MAX_S = 0.1;
 
 /** Story 6.2: a frame longer than this follows a hidden tab (no one-off collapse burst on wake). */
 const LIVE_FRAME_MAX_MS = 250;

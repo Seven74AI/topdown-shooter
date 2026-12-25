@@ -4,7 +4,7 @@ baseline_commit: 8ba4c7f
 
 # Story 16.4: Dynamic diagonal split
 
-Status: ready-for-dev
+Status: review
 
 Read first: `epics.md` › Epic 16, `16-2-the-tvs-seat.md`, `docs/art/tv-mode/spike/report.md`, and the demo `docs/art/tv-mode/index.html` (functions `lay`, `choose`, `diag`; SP B is the pick). The designer tests only at the end (16.9).
 
@@ -50,3 +50,89 @@ As a group on a sofa, I want the screen to split when we separate and join when 
 ## Out of scope
 
 Darkness, fog, rain and shake per view (16.5), TV display and sound (16.6).
+
+## Tasks / Subtasks
+
+- [x] T1 Grouping and layout as pure functions, with sweeps (AC 1–5, 10, 11)
+- [x] T2 The TV plays every phone's forwarded inputs and corrects to the server; shots, flash and aim from the same inputs (AC 8, 9)
+- [x] T3 Drawing: one camera per view, cut by the stencil; lines, arrows, names, countdowns, boss marks per view (AC 3, 6, 7, 10)
+- [x] T4 The straight layout as a device setting, with a button in the TV's lobby (AC 5)
+- [x] T5 Browser runs with 4 scripted phones, frame costs, a normal game before and after (AC 12)
+
+## Dev Agent Record
+
+### How it works
+
+- `render/split/screenLayout.ts` + `cells.ts`: positions, screen shape, last state → views (no Phaser). `controls.json › tv` holds every number.
+- `net/tvSurvivor.ts`: per slot the phone's own `Predictor` and `LocalFireClock`, a 25 ms play-out wait (rate at most 10 % faster or slower), patches that wait for their input. `NetSimHost` feeds it from `BYTES.INPUT_FORWARDED` and draws from it.
+- `render/split/splitCameras.ts`: one view is the scene's own camera. More: one camera per view over the box of its shape; one stencil step marks what is outside the shape, one wipes the marks. The scene's own camera is then not drawn but spans all views, so culling, darkness and sound that ask it keep working.
+- `render/split/splitMap.ts` (world → screen per view) and `splitOverlay.ts` (lines and arrows, in the HUD).
+
+### Numbers
+
+**Delay** (`npx tsx tools/tv/tvDelay.ts`, 4 phones on a real server, 60 direction changes, load 0.5):
+
+| Line | Median | p95 | Stands still when it should move |
+|---|---|---|---|
+| 0 ms | 61 ms | 88 ms | 0.1 % |
+| **50 ± 10 ms (AC 8)** | **110 ms** | 137 ms | **0.1 %** |
+| 150 ± 20 ms, 1 % loss | 306 ms | 407 ms | 11.3 % (not covered by AC 8) |
+
+**Frame cost** (`npx tsx tools/tv/tvBrowser.ts <out> <stage> diagonal cost`; 1280 × 720, 150 zombies, software drawing, so only the ratios count; medians of 30 frames, the methods taking turns frame by frame; load 1.6–1.7). × is against one view of the same 36 m scale:
+
+| | 1 view, 36 m | 2 views | 3 views | 4 views |
+|---|---|---|---|---|
+| Stage 1, stencil cut (used) | 45.4 ms | × 1.12 | × 1.38 | × 1.13 |
+| Stage 1, boxes without a cut | | × 1.17 | × 1.37 | × 1.15 |
+| Stage 1, through a texture, before any cut | | × 1.18 | × 1.45 | × 1.13 |
+| Stage 5 dark, stencil cut (used) | 68.6 ms | × 0.95 | × 1.16 | × 0.98 |
+| Stage 5 dark, boxes without a cut | | × 1.02 | × 1.27 | × 1.00 |
+| Stage 5 dark, through a texture, before any cut | | × 0.97 | × 1.16 | × 0.89 |
+
+The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows more: 2.8 → 6.2 ms at stage 1, 3.4 → 7.4 ms at stage 5 (× 2.2). Not measured on a real graphics chip.
+
+### Decisions
+
+- **AC 3, the part that can't always hold.** With 3 or 4 separate survivors close to each other, some positions allow no layout with every view ≥ 1/5 and every survivor 2 m inside. Then groups join a little early (spread 1.05), then the shares give way, and what is left is best effort: always in sight in some view. In random walks the 2 m at rest was missed in 4 of 240 000 steps (3 survivors) and about 163 of 240 000 (4 survivors), worst 0.91 m outside their own view but seen in another. One fifth held at rest in all; a view that opens or closes is smaller while it slides.
+- The 2 m don't count against the map's own border (AC 10 wins).
+- Staying in sight goes before gliding: 96 of 1 616 changes in the walks ended their slide at once.
+- Views have equal shares at rest and lean only as far as needed. A map smaller than the view narrows the 36 m.
+- Straight layout: `topdown.tv.split` through `net/tvSettingsStore.ts` (NR-1). 16.6 styles the button.
+- `lobbyStore.ts` needed no change: `NetSimHost` listens to the forwarded inputs itself. No protocol bump.
+- Inputs that count from 1 again are a new seat: that survivor's prediction starts over.
+- A server shot the TV didn't foresee is drawn late rather than lost; one it did foresee isn't drawn twice.
+- On the TV zombies are hidden only when nobody shown can see them, and the drawn fog ring is off with two or more survivors (per view: 16.5).
+- `stencilInvert` isn't used: Phaser 4.2.1 fills its box at the screen's corner, not at the camera's.
+- A shaking view keeps its cut on the line.
+
+### Verified
+
+- Browser, 4 scripted phones on a real server, pictures looked at: 1, 2, 3 and 4 views at stages 1 and 5, slanted and straight, with and without a blackout; the lobby button (its choice is kept); a shake; one down (keeps the view and countdown) and one out (has none); everyone out (one view).
+- AC 12: the same solo game on a fixed clock and fixed random numbers, base `ca9cd5d` against this branch, two frames each. Stage 5 with a blackout: 0 pixels differ. Stage 1: only 126 pixels inside the debug panel's text, the same as between two runs of the base.
+
+### Not verified
+
+- A real TV or a real graphics chip; the feel of the slide with real players (16.9).
+- The extraction film on the TV takes one full view; the jump of the scale at its start was not looked at (16.6).
+
+### Found on the way, not changed
+
+- `GameScene.ts`, boss cues: `this.shake(MINE_SHAKE_MS, 1)` asks for a shake of a full screen width; every other shake is 0.003–0.012. It is on master for phones too. By reading only, not seen in play.
+
+### Notes for the merge
+
+- **Near 16.3:** `input/**` and `lobbyStore.ts` untouched. `NetSimHost.ts` (forwarded inputs, `localAttack` takes who fires), `TvScreen.tsx` (one button), `HudScene.ts` (positions through `toScreen`/`placeOut`).
+- **Near 15.8 part B:** no zombie, wave or art file. `GameScene.ts`: imports, `updateSplit`, `shake`, the camera lines in `update`, the flame cone's aim. `BossHud.ts`: positions through `at`.
+- `flameCues.ts`, `grenadeFx.ts`, `prediction.ts`: small additions; the phone's calls are unchanged.
+- `controls.json` + `balanceSchema.ts`: new `tv` block. `vitest.config.ts`: `tools/tv` tests are in the slow project.
+- **For 16.5:** darkness, rain, vignette, sound's ear and the arrows for events, objectives, loot and pings still use the rectangle round all views. **For 16.6:** `.tv__split` has no style of its own.
+
+### File List
+
+New: `apps/client/src/net/{tvSurvivor,tvSettingsStore}.ts` and their tests; `apps/client/src/render/split/{cells,screenLayout,sweepKit,splitMap,splitCameras,splitOverlay}.ts`, `screenLayout.test.ts`, `splitMap.test.ts`; `tools/tv/{tvRig,tvDelay,tvBrowser}.ts`, `tvPrediction.test.ts`.
+
+Changed: `apps/client/src/net/prediction.ts`; `apps/client/src/render/{flameCues,grenadeFx,teammateMarkers}.ts`, `teammateMarkers.test.ts`, `fog/{FogView,screenFog}.ts`, `fog/fog.test.ts`; `apps/client/src/scenes/{BossHud,GameScene,HudScene,hudModel}.ts`; `apps/client/src/sim/NetSimHost.ts`, `NetSimHost.screen.test.ts`; `apps/client/src/ui/TvScreen.tsx`; `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts`; `vitest.config.ts`; this file and the 16.4 line of `sprint-status.yaml`.
+
+### Change Log
+
+- 2026-12-25: built, status review.

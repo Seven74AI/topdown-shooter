@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
+import { tvSettingsStore } from "../net/tvSettingsStore";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
 import { uiStore, type UiScreen } from "./uiState";
 
@@ -14,6 +15,8 @@ export function TvScreen() {
   const [lobby, setLobby] = useState<LobbySnapshot>(lobbyStore.get());
   useEffect(() => uiStore.subscribe(setScreen), []);
   useEffect(() => lobbyStore.subscribe(setLobby), []);
+  const [split, setSplit] = useState(tvSettingsStore.split);
+  useEffect(() => tvSettingsStore.subscribe(setSplit), []);
   if (screen.kind !== "tv") return null;
   const { room, note, button } = screen;
   return (
@@ -50,6 +53,11 @@ export function TvScreen() {
             ))}
           </ul>
         </div>
+      )}
+      {room && (
+        <button type="button" class="btn btn--secondary btn--small tv__split" data-testid="tv-split" onClick={() => tvSettingsStore.setSplit(split === "diagonal" ? "straight" : "diagonal")}>
+          {split === "diagonal" ? "Split screen: slanted lines" : "Split screen: straight lines"}
+        </button>
       )}
     </div>
   );

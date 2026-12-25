@@ -56,9 +56,10 @@ import type { InputRouter } from "../input/InputRouter";
 import { mixColor } from "../render/color";
 import { edgeArrow } from "../render/edgeArrow";
 import { BossHud } from "./BossHud";
-import { MAX_PLAYERS } from "@topdown/shared";
+import { MAX_PLAYERS, type Balance } from "@topdown/shared";
 import { COUNTDOWN_LIFT_M, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
 import { SLOT_COLORS, SLOT_COLOR_CSS } from "../render/playerColors";
+import { SplitOverlay } from "../render/split/splitOverlay";
 import { MATE_ARROW_CSS_PX, MATE_ARROW_MARGIN_CSS_PX, MATE_ARROW_OUTLINE_CSS_PX, MATE_CROSS_CSS_PX, MATE_CROSS_INSET_CSS_PX, MATE_CROSS_THICK_CSS_PX, MATE_DOWNED_SCALE, MATE_LABEL_INSET_CSS_PX, MATE_LABEL_PAD_CSS_PX, MATE_NAME_TEXT_CSS_PX, createTeammateMarkers, teammateMarkers } from "../render/teammateMarkers";
 import { pulseAlpha, pulseScale } from "../render/pulse";
 import { PerfOverlay } from "../debug/PerfOverlay";
@@ -78,6 +79,8 @@ export interface HudSceneData {
   router: InputRouter;
   /** Stick radius in CSS px (STICK_RADIUS_CSS_PX, or the ?tune=1 value). */
   stickRadiusCss: number;
+  /** Story 16.4: this page is the TV: how it splits its screen. */
+  tv?: Balance["controls"]["tv"];
 }
 
 /** Story 12.3: the cinematic's letterbox and fade, above every HUD object (≤ 1004), the debug overlay above them. */
@@ -678,6 +681,7 @@ export class HudScene extends Phaser.Scene {
     this.model = data.model;
     this.router = data.router;
     this.stickRadiusCss = data.stickRadiusCss;
+    this.tv = data.tv ?? null;
     this.shownHp = -1;
     this.shownMaxHp = -1;
     this.shownBurning = false;
@@ -941,6 +945,7 @@ export class HudScene extends Phaser.Scene {
           .setVisible(false),
       );
     }
+    this.splitOverlay = this.tv ? new SplitOverlay(this, this.tv) : null; // Story 16.4
     this.statusText = this.add.text(0, 0, "", this.outlinedStyle(STATUS_TEXT_PX)).setOrigin(0.5, 0).setVisible(false);
     // Story 9.7c (M1): toasts and the loot line on small H1 plates (Oswald 15 / 14 px).
     this.toastPlate = new PlateView(this, SLICE_PLATE_PLAIN, PLATE_DEPTH);
@@ -1358,11 +1363,22 @@ export class HudScene extends Phaser.Scene {
         this.shownGhostLabels[slot] = text;
         t.setText(text);
       }
-      const sx = ((m.ghostLabelAt[slot * 2] as number) - m.camX) * m.camZoom;
-      const sy = ((m.ghostLabelAt[slot * 2 + 1] as number) - m.camY) * m.camZoom;
-      t.setPosition(sx, sy).setVisible(true);
+      const seen = this.toScreen(m.ghostLabelAt[slot * 2] as number, m.ghostLabelAt[slot * 2 + 1] as number);
+      t.setPosition(this.placeOut.x, this.placeOut.y).setVisible(seen);
     }
   }
+
+  /** World → canvas px into `placeOut`, in the view that shows it on a split TV (Story 16.4); false: no view does. */
+  private toScreen(x: number, y: number): boolean {
+    const m = this.model;
+    if (m.split?.on === true) return m.split.project(x, y, this.placeOut);
+    this.placeOut.x = (x - m.camX) * m.camZoom;
+    this.placeOut.y = (y - m.camY) * m.camZoom;
+    return true;
+  }
+  private readonly placeOut = { x: 0, y: 0 };
+  private tv: Balance["controls"]["tv"] | null = null;
+  private splitOverlay: SplitOverlay | null = null;
 
   private nameStyle(): Phaser.Types.GameObjects.Text.TextStyle {
     const k = dpr();
@@ -1506,9 +1522,8 @@ export class HudScene extends Phaser.Scene {
         continue;
       }
       const p = this.soldPool.progress(i, now);
-      const sx = ((this.soldX[i] as number) - m.camX) * m.camZoom;
-      const sy = ((this.soldY[i] as number) - p * SOLD_POP_RISE_M - m.camY) * m.camZoom;
-      t.setPosition(sx, sy).setAlpha(1 - p * p).setVisible(true);
+      const seen = this.toScreen(this.soldX[i] as number, (this.soldY[i] as number) - p * SOLD_POP_RISE_M);
+      t.setPosition(this.placeOut.x, this.placeOut.y).setAlpha(1 - p * p).setVisible(seen);
     }
   }
 
@@ -2453,6 +2468,7 @@ export class HudScene extends Phaser.Scene {
     this.drawConsumable(); // Story 5.12
     this.drawWave();
     this.card?.draw(this.model, dpr(), this.scale.width, this.insets); // Story 15.1
+    this.splitOverlay?.draw(this.model.split, this.time.now); // Story 16.4: the TV's lines and arrows
     this.drawRushArrows();
     this.bossHud?.draw(this.model, dpr(), this.insets, this.time.now, this.dangerKeep, this.fillDangerKeep()); // Story 6.5; 9.7d R1: the DANGER panel keeps off these buttons
     this.drawDowned();
@@ -2686,9 +2702,8 @@ export class HudScene extends Phaser.Scene {
         this.shownSecs[i] = secs;
         t.setText(`${secs} s`);
       }
-      const sx = ((m.downed[i * 3] as number) - m.camX) * m.camZoom;
-      const sy = ((m.downed[i * 3 + 1] as number) - m.camY) * m.camZoom;
-      t.setPosition(sx, sy).setVisible(true);
+      const seen = this.toScreen(m.downed[i * 3] as number, m.downed[i * 3 + 1] as number);
+      t.setPosition(this.placeOut.x, this.placeOut.y).setVisible(seen);
     }
     if (m.statusText !== this.shownStatus) {
       this.shownStatus = m.statusText;
@@ -2910,7 +2925,12 @@ export class HudScene extends Phaser.Scene {
     for (let i = 0; i < m.rusherCount && used < this.arrows.length; i++) {
       const sx = ((m.rushers[i * 2] as number) - m.camX) * m.camZoom;
       const sy = ((m.rushers[i * 2 + 1] as number) - m.camY) * m.camZoom;
-      if (!edgeArrow(sx, sy, w, h, margin, this.arrowOut)) continue;
+      const split = m.split?.on === true ? m.split : null; // Story 16.4: on the edge of the nearest view, when no view shows it
+      if (split) {
+        const x = m.rushers[i * 2] as number;
+        const y = m.rushers[i * 2 + 1] as number;
+        if (split.viewAt(x, y) >= 0 || !split.arrow(split.nearest(x, y), x, y, margin, this.arrowOut)) continue;
+      } else if (!edgeArrow(sx, sy, w, h, margin, this.arrowOut)) continue;
       (this.arrows[used++] as Phaser.GameObjects.Triangle)
         .setPosition(this.arrowOut.x, this.arrowOut.y)
         .setRotation(this.arrowOut.angle)

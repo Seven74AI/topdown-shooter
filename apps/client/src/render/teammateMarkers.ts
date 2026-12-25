@@ -41,7 +41,9 @@ export interface TeammateMarker {
 export const createTeammateMarkers = (): TeammateMarker[] =>
   Array.from({ length: MAX_PLAYERS }, () => ({ visible: false, x: 0, y: 0, angle: 0, slot: 0, downed: false, held: false, secs: 0, sx: 0, sy: 0 }));
 
-type MarkerModel = Pick<HudModel, "teammates" | "teammateSlot" | "teammateFlags" | "teammateSecs" | "teammateCount" | "camX" | "camY" | "camZoom">;
+const at = { x: 0, y: 0 };
+
+type MarkerModel = Pick<HudModel, "teammates" | "teammateSlot" | "teammateFlags" | "teammateSecs" | "teammateCount" | "camX" | "camY" | "camZoom" | "split">;
 
 /**
  * Fills `out` (preallocated, ≥ MAX_PLAYERS entries) with one marker per teammate that is not out,
@@ -62,6 +64,14 @@ export function teammateMarkers(model: MarkerModel, screenW: number, screenH: nu
       m.downed = (flags & TEAMMATE_DOWNED) !== 0;
       m.held = !m.downed && (flags & TEAMMATE_HELD) !== 0;
       m.secs = m.downed || m.held ? (model.teammateSecs[i] as number) : 0;
+      if (model.split?.on === true) {
+        // Story 16.4: the name goes to their own view; each view's arrows are the overlay's (`split/splitOverlay.ts`)
+        model.split.project(model.teammates[i * 2] as number, model.teammates[i * 2 + 1] as number, at, slot);
+        m.sx = at.x;
+        m.sy = at.y;
+        m.visible = false;
+        break;
+      }
       m.sx = ((model.teammates[i * 2] as number) - model.camX) * model.camZoom;
       m.sy = ((model.teammates[i * 2 + 1] as number) - model.camY) * model.camZoom;
       m.visible = edgeArrow(m.sx, m.sy, screenW, screenH, margin, m);

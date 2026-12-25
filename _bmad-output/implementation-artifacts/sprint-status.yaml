@@ -331,7 +331,7 @@ development_status:
   16-1-delay-and-split-screen-spike: done  # go: input forwarding for the delay, 4 diagonal views cost about 2x to draw; docs/art/tv-mode/spike/report.md
   16-2-the-tvs-seat: done  # PR #103, 2026-12-25, protocol 17
   16-3-phones-as-controllers: in-progress  # branch story-16-3
-  16-4-dynamic-diagonal-split: in-progress  # branch story-16-4
+  16-4-dynamic-diagonal-split: review  # branch story-16-4
   16-5-darkness-and-effects-in-every-view: backlog
   16-6-tv-display-and-sound: backlog
   16-7-shop-and-building-with-a-phone: backlog

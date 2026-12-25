@@ -109,10 +109,16 @@ export class TvSurvivor {
   dropInputs(): void {
     this.count = 0;
     this.playing = false;
-    this.accS = 0;
     this.waitS = 0;
     this.marginS = this.tv.playOutS;
     this.predictor.dropOpen();
+    // the step being drawn is over: stand at its end (glides there), not part of the way
+    const x = this.predictor.renderX(this.alpha);
+    const y = this.predictor.renderY(this.alpha);
+    this.accS = TICK_DT_S;
+    this.alpha = 1;
+    this.predictor.renderX(1);
+    this.predictor.glideFrom(x, y);
   }
 
   /** One input the server handed on. */
