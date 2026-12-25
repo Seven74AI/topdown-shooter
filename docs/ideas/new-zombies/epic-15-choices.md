@@ -63,3 +63,5 @@ Review page 2 (19 to 34), sent 2026-12-25: https://claude.ai/artifact/SdLfYd52ty
 - **Note**: an icon above a turret that the Lineman switched off (our reading of "downed"); looks to be picked first.
 
 30B and 34B are built with 15.8; the others on the branch `epic-15-choices-2`. Next number: 35.
+
+Page 3 (35 the Stalker's stepping legs, 36 the icon over a switched-off turret, 37 the same on floodlights), sent 2026-12-25: https://claude.ai/artifact/5wM43u7rBZ2foibtVa2d9a (source `docs/art/new-zombies/review-3/`; stills on branch `epic-15-choices-2`). Recommended: 35A, 36C, 37A. Waiting for the answer; next number: 38.
