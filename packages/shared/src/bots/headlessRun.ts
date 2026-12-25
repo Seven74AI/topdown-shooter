@@ -162,6 +162,15 @@ function seekBag(world: World, id: string, input: PlayerInput): void {
 }
 
 export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
+  const run = headlessRunSteps(opts);
+  for (;;) {
+    const r = run.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** The same run, stopping after every cleared wave (it yields the wave's number): a long run split over several tests (`docs/ci.md`, E8-A8). */
+export function* headlessRunSteps(opts: HeadlessRunOptions): Generator<number, HeadlessRunLog, void> {
   const { balance, seed, players } = opts;
   const list = opts.list ?? balance.bots.shoppingList;
   const maxTicks = opts.maxTicks ?? 40 * 60 * TICK_RATE_HZ;
@@ -321,6 +330,7 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
   });
   let lastPhase = "";
   let seq = 0;
+  let cleared = 0;
   while (world.tick < maxTicks && world.run.phase !== "results") {
     if (world.run.phase === "build" && lastPhase !== "build") {
       const wave = world.waves.number + 1;
@@ -368,6 +378,7 @@ export function runHeadless(opts: HeadlessRunOptions): HeadlessRunLog {
     }
     step(world, TICK_DT_S);
     opts.onTick?.(world);
+    if (log.wavesCleared !== cleared) yield (cleared = log.wavesCleared);
   }
   if (rec) rec.endTick = world.tick;
   opts.onEnd?.(world);

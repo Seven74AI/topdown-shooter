@@ -192,4 +192,4 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 ## From Story 15.3 (2026-12-24)
 
-- **`RoofLifeView.test.ts` › "V8 heap sampling …" failed once, not reproduced** (owner: main session). In one whole client run (344 files, 4 workers) it counted 11,536 B in `updateFans`; the same tree passes alone (3 of 3) and with 8 busy loops on the 4 cores (3 of 3). Story 15.3 doesn't touch the view or its test. Cause unknown: don't call it flaky yet. Next step if it comes back: keep the profile's hits and the V8 tier of `updateFans` (`--trace-opt --trace-deopt`) from that run.
+- **`RoofLifeView.test.ts` › "V8 heap sampling …" fails when it runs alone** (owner: main session, after Epic 15). Repro: `npx vitest run apps/client/src/render/city/RoofLifeView.test.ts -t heap`. Story 15.3's reviewer saw it fail 9 of 9 on master too, so it isn't this story's (500 to 1,180 bytes a frame in `updatePlumes`, limit 64); 1 of 1 on the story branch (872). The whole file mostly passes, so it depends on what ran before; the optimiser not being warm is suspected, not proven. It failed once in a whole client run as well (11,536 B in `updateFans`).

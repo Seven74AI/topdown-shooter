@@ -446,7 +446,7 @@ describe("Story 4.8 flow field: fire cells are very costly, not walls", () => {
       // Story 5.7: two batches — the 0.35 m types, then the Brutes. In one crowd a 1.0 m/s Brute shoves
       // a 0.7 m/s Crawler ahead of it (it takes 80 % of their overlap) and once pushed one into the
       // street_west fire (seed 12: 1 of 95); that is the crowd, not the pathing, which this checks.
-      // Story 15.3: the Looters alone too: one more body per spawn in the crowd shoved a Spitter into it (seed 4: 1 of 189).
+      // Story 15.3: the Looters alone too: any one more body per spawn in the crowd (a plain Walker too) shoves a Spitter into it (seed 4: 1 of 189).
       const batches: (readonly ZombieTypeId[])[] = [ZOMBIE_TYPES.filter((t) => t !== "brute" && t !== "looter"), ["looter"], ["brute"]];
       let spawnedCount = 0;
       for (const batch of batches) {

@@ -1,4 +1,4 @@
-import { ZOMBIE_TYPES, isFrozenState, isWindupState, type Balance, type World } from "@topdown/shared";
+import { ZOMBIE_TYPES, isFrozenState, type Balance, type World } from "@topdown/shared";
 import type { MateLoopHandle } from "../audio/mateLoops";
 import { playSfxAt, startStalkerLoop } from "../audio/placeholderSfx";
 
@@ -95,7 +95,7 @@ export class StalkerSounds {
         playSfxAt("zombie_stalker_stands", x, y);
       }
     }
-    if (!frozen && !isWindupState(state) && this.speed > RUNS_MPS && d <= this.feetM + (this.loop ? FEET_MORE_M : 0)) {
+    if (!frozen && this.speed > RUNS_MPS && d <= this.feetM + (this.loop ? FEET_MORE_M : 0)) {
       if (this.loop) this.loop.move(x, y);
       else this.loop = startStalkerLoop(x, y);
     } else this.quiet();

@@ -42,6 +42,8 @@ export interface LineOptions {
   loss?: { pct: number; stallMs: number };
   /** Ms after the Stalker appears at which the player turns to it (Infinity: never). */
   turnAtMs: number;
+  /** From the moment its arms open on their screen the player runs straight away from it. */
+  runsAway?: boolean;
   /** How far behind the player it appears. */
   fromM?: number;
   balance?: Balance;
@@ -185,7 +187,7 @@ export function runAtBack(o: LineOptions): LineResult {
         r.inTime = r.armsAtMs < 0;
         aimX = -1;
       }
-      const input: PlayerInput = { ...NEUTRAL_INPUT, seq: ++seq, aimX, aimY: 0 };
+      const input: PlayerInput = { ...NEUTRAL_INPUT, seq: ++seq, aimX, aimY: 0, moveX: o.runsAway && r.armsAtMs >= 0 ? 1 : 0 };
       quantizeInput(input, scratch);
       up.send(t, input);
     }

@@ -5,7 +5,7 @@ import { playSfxAt, startLooterLoop } from "../audio/placeholderSfx";
 import { addGeneratedTexture } from "./city/canvasTexture";
 import { clamp01, ramp } from "./animSample";
 import { aboveDarkness } from "./darkness/aboveDark";
-import { LOOT, LooterClock, LooterPayback, STOLEN_END_S, amountAlpha, burstNote, goneFade, ringShown, stolenNote, type NoteAt } from "./looterPlan";
+import { LOOT, LooterBag, LooterClock, LooterPayback, STOLEN_END_S, amountAlpha, burstNote, goneFade, ringShown, stolenNote, type NoteAt } from "./looterPlan";
 
 /** Notes on the street: under the bodies that lie there. */
 export const TRAIL_DEPTH = 1.27;
@@ -72,6 +72,8 @@ export class LooterView {
   private id = -1;
   private gen = -1;
   private leftS = -1;
+  private readonly bag = new LooterBag();
+  private carries = 0;
   // thefts in the air
   private readonly flightT = new Float32Array(FLIGHTS).fill(OFF);
   private readonly flightX = new Float32Array(FLIGHTS);
@@ -193,11 +195,14 @@ export class LooterView {
   }
 
   private stole(x: number, y: number, amount: number): void {
-    const k = this.flight;
-    this.flight = (k + 1) % FLIGHTS;
-    this.flightT[k] = 0;
-    this.flightX[k] = x;
-    this.flightY[k] = y;
+    // (its thief is out of my view: nowhere to fly to)
+    if (this.id >= 0) {
+      const k = this.flight;
+      this.flight = (k + 1) % FLIGHTS;
+      this.flightT[k] = 0;
+      this.flightX[k] = x;
+      this.flightY[k] = y;
+    }
     if (this.sinceStealSound >= STEAL_SOUND_S) {
       this.sinceStealSound = 0;
       playSfxAt("zombie_looter_steal", x, y);
@@ -228,6 +233,7 @@ export class LooterView {
       const gen = z.generation[id] as number;
       this.id = id;
       this.gen = gen;
+      this.carries = this.bag.of(id, gen, world.looter.bag);
       if (isFleeingState(z.state[id] as number)) this.leftS = this.clock.runs(id, gen, world.looter.left, dt);
       else this.clock.sneaks(id, gen);
       break;
@@ -260,9 +266,9 @@ export class LooterView {
       this.bagY = y + Math.sin(rot) * LOOT.steal.bagM;
     }
     this.drawRing(x, y, vis);
-    this.drawTrail(world, x, y, zv, visibility);
+    this.drawTrail(x, y, zv, visibility);
     this.drawFlights(visibility);
-    this.drawBurst(meX, meY);
+    this.drawBurst(meX, meY, visibility);
     const T = LOOT.taken;
     for (const a of this.taken) {
       if (id >= 0 && a.t < T.endS) {
@@ -272,7 +278,7 @@ export class LooterView {
       this.drawAmount(a, "−$", "", T.riseM * ramp(a.t, T.riseFromS, T.riseToS), a.t < T.endS ? amountAlpha(a.t, T.fromS, T.inS, T.outS, T.endS) * visibility(a.x, a.y + T.upM) : 0);
     }
     const L = LOOT.lost;
-    this.drawAmount(this.lost, "$", " LOST", 0, this.lost.t < L.endS ? amountAlpha(this.lost.t, 0, L.inS, L.outS, L.endS) : 0);
+    this.drawAmount(this.lost, "$", " LOST", 0, this.lost.t < L.endS ? amountAlpha(this.lost.t, 0, L.inS, L.outS, L.endS) * visibility(this.lost.x, this.lost.y + L.upM) : 0);
     const B = LOOT.back;
     this.drawAmount(this.back, "+$", "", 0.2 * ramp(this.back.t, 0.5, 1.7), this.back.sum > 0 && this.back.t < B.amountEndS ? amountAlpha(this.back.t, B.amountInS, 0.15, B.amountOutS, B.amountEndS) : 0);
     // its cackle, from where it runs
@@ -311,7 +317,7 @@ export class LooterView {
     g.strokePath();
   }
 
-  private drawTrail(world: Readonly<World>, x: number, y: number, zv: DrawnZombies, visibility: (x: number, y: number) => number): void {
+  private drawTrail(x: number, y: number, zv: DrawnZombies, visibility: (x: number, y: number) => number): void {
     const T = LOOT.trail;
     if (this.leftS >= 0) {
       if (this.lastGen !== this.gen || this.trailOut > 0) {
@@ -319,7 +325,7 @@ export class LooterView {
         this.trailOut = 0;
         this.lying = 0;
         this.sinceDrop = 0;
-      } else if (world.looter.bag > 0 && this.sinceDrop >= T.everyS && Math.hypot(x - this.lastX, y - this.lastY) > TRAIL_STEPS_M && Math.hypot(x - this.lastX, y - this.lastY) < 1) {
+      } else if (this.carries > 0 && this.sinceDrop >= T.everyS && Math.hypot(x - this.lastX, y - this.lastY) > TRAIL_STEPS_M && Math.hypot(x - this.lastX, y - this.lastY) < 1) {
         const k = this.dropped % TRAIL;
         const rot = zv.drawnAngle(this.id);
         const side = this.dropped % 2 ? T.rightM : T.leftM;
@@ -360,7 +366,7 @@ export class LooterView {
     }
   }
 
-  private drawBurst(meX: number, meY: number): void {
+  private drawBurst(meX: number, meY: number, visibility: (x: number, y: number) => number): void {
     const o = this.note;
     for (let i = 0; i < LOOT.back.notes; i++) {
       const img = this.burst[i] as Phaser.GameObjects.Image;
@@ -369,7 +375,7 @@ export class LooterView {
         continue;
       }
       burstNote(i, this.burstT, this.burstX, this.burstY, this.mine, meX, meY, o);
-      this.put(img, o.x, o.y, o.rot, o.a);
+      this.put(img, o.x, o.y, o.rot, o.a > 0 ? o.a * visibility(o.x, o.y) : 0);
     }
   }
 

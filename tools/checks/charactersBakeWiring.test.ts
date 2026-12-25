@@ -28,6 +28,12 @@ describe("Story 9.13: the character bake is wired", () => {
     expect(src.indexOf("pumpCharacters(Infinity, Infinity);", e)).toBeLessThan(src.indexOf("const art = textureAssets(this, pick);"));
   });
 
+  it("Story 15.3: which pictures are a walk loop's comes from the types, for the stand-in and for \"it is in\"", () => {
+    const src = read("render", "city", "charactersAtlas.ts");
+    expect(src.match(/LOOP_FRAME\.exec\(/g)).toHaveLength(2);
+    expect(src).not.toMatch(/walker\|runner/); // no list by hand: one left the Looter out
+  });
+
   it("a graphics restore checks the kept pictures (cache phase), the sheets go through addGeneratedTexture, and the worker is a module worker", () => {
     const src = read("render", "city", "charactersAtlas.ts");
     expect(src).toContain('textureRegistry.register("chars_relit", RebuildPhase.cache, () => {');

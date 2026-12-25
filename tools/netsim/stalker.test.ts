@@ -39,6 +39,12 @@ describe("Story 15.4: a Stalker on a slow line (?lag=150&loss=1)", () => {
     expect([rs.length, hit(rs)]).toEqual([50, 0]);
   });
 
+  it("50 who never turn and run straight away as the arms open on their screen: every one is hit", () => {
+    const rs = Array.from({ length: 50 }, (_, k) => runAtBack({ ...SLOW, seed: 6000 + k, turnAtMs: Infinity, runsAway: true }));
+    expect(rs.filter((r) => r.armsAtMs >= 0).length).toBe(50);
+    expect(hit(rs)).toBe(50);
+  });
+
   it("control: with the 0.25 s windup of the first plan the same players are hit", () => {
     const b = loadBalance(withOverrides(bundledBalanceFiles(), [["zombies", "types.stalker.windupS", 0.25]]));
     expect(hit(tries(30, 5000, true, b))).toBeGreaterThan(5);

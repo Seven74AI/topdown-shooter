@@ -4,7 +4,7 @@ baseline_commit: 306260c2
 
 # Story 15.3: Looter
 
-Status: review
+Status: done
 
 **Gate: 15.2 Sleeper is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 
@@ -67,7 +67,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 ### Notes
 
-- **Rules:** `zombies/looter.ts` (sneak, steal, run, gone, killed) and `zombies/wayOut.ts` (its way out and own flow field). Numbers in `zombies.json`. One clock per Looter (`spitTicks`), in ticks.
+- **Rules:** `zombies/looter.ts` (sneak, steal, run, gone, killed) and `zombies/wayOut.ts` (its way out and own flow field). Numbers in `zombies.json`. Two counters per Looter, in ticks: `spitTicks` (the 8 s from its first theft, then the 12 s of its run) and `stealTicks` (the half second a theft shows).
 - **Money:** `economy.ts › payKill` is the one gate; the bag keeps an amount per seat. `returned` counts in `earned`, `refund` still doesn't.
 - **Wire:** events 160 to 162, states 10 and 11, protocol 10 → 11 (row in `protocol-log.md`). The save format stays 7.
 - **Look:** page and game match, but not to the pixel: at most 40 colour values a picture differ, by at most 15 of 255 (metres against pixels, rounding).
@@ -88,16 +88,19 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 - **A sheet over the size limit** stopped the game on the first picture bake of a run with a Looter. Fixed; `charSheetSize.test.ts` now packs every character sheet.
 - **A killed banker (LO-C) vanished without a fall:** the death view gave every newer zombie two looks. Fixed; a test now starts the fall of every look of every type.
+- **Invisible until baked:** the Looter was missing from the list of zombies whose first picture is copied from the ready-made atlas. Who joined mid-wave saw an empty card, and no Looter in the street, for the first seconds. The list now comes from the zombie types; a test covers every type (still `369-online-late`).
 - **The bag burst on the wrong side** when it ran left: its picture is hidden before the event comes. Fixed (`shownRecently`), with a test that fails without it.
 
 ### Tests changed, and why
 
-- `carCorner` digest: only the balance version string and ten places instead of nine in the per-type counts (checked: with the old string and nine places the old digest comes back).
+- `carCorner` digest: only the balance version string and ten places instead of nine in the per-type counts (checked: with the old string and nine places the old digest comes back). Again in the review, when three numbers moved into the JSON (checked the same way: only the version string).
 - `decay`, `fire`, `panic` (every zombie reaches a player): a Looter counts as arrived at 3.6 m instead of 3 m, because it stops at 3.5 m.
-- `fire`: the Looters walk in a batch of their own, as the Brutes do. In the mixed crowd one more body per spawn shoved a Spitter into the fire (seed 4, 1 of 189).
+- `fire`: the Looters walk in a batch of their own, as the Brutes do. In the mixed crowd any one more body per spawn, a plain Walker too, shoves a Spitter into the fire (seed 4, 1 of 189).
 - `downtown.fuzz`: 3.6 m as above. One Looter (seed 4122) starts in an alley shut by a barricade; the test lets off a Looter only when no open ground leads to a player, and pins that to this one case.
+- `waveDirector` "F4: zombies never get tougher": its run is given all four new types by hand (`debug.cast`), because a real run draws only two of the three from the first family and the test wants to see every type.
 - `waveDirector`, `slow`, `migrations`, `balance`, `cast` and the look lists: one more type. `cast.test.ts`: `looter` is now built, so the "not built" case uses `tank`.
 - `fiveWaveSim`, `tenWaveSim`: their sum of the reasons money is earned for now includes `returned`; without it they were short by just that amount.
+- `cityRunSim` (Story 11.5) took 29.8 s of 30 s on one CI run. Not this story: 26.8 s on master, 22.2 and 29.8 s on two commits with the same game code. Its two whole runs are now played in five parts each (`headlessRunSteps` stops after every wave); same checks.
 - `zombieAnimArt.raster`: 229 → 298 pictures.
 
 ### Measured
@@ -137,8 +140,9 @@ Team money in a cleared wave (runs that cleared it):
 ### Checks
 
 - Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: card, sneaking, theft, run, fade, loss, burst, look C, stage 5, blackout. Online, with real touch aiming: two phones with the same bag, ring and seconds, and a third that joined while it ran.
+- After the review fixes: `gate:fast` green (6,871 tests, 62 skipped), feedback art check and the touched slow tests green (228), still 368 taken again at both sizes; the other fixes were not looked at in a browser.
 - **Not checked:** a real phone or GPU; frame time; the sounds by ear; in a browser: a rejoin (room test only), a kill by a teammate, look B's run, an app switch, endless, the other cities.
-- Known: `RoofLifeView.test.ts` failed once in a whole local run and not again; cause unknown, in `deferred-work.md`.
+- Known, not this story's: the heap test of `RoofLifeView.test.ts` fails when run alone, on master too (`deferred-work.md`).
 
 ### File List
 
@@ -160,6 +164,7 @@ Team money in a cleared wave (runs that cleared it):
 - `apps/client/src/feedback/sounds.ts`
 - `apps/client/src/net/fakeRoom.ts`
 - `apps/client/src/net/mirrorEvent.ts`
+- `apps/client/src/net/mirrorTwist.test.ts`
 - `apps/client/src/render/LooterView.ts` (new)
 - `apps/client/src/render/ZombieDeathView.ts`
 - `apps/client/src/render/ZombieView.ts`
@@ -180,6 +185,8 @@ Team money in a cleared wave (runs that cleared it):
 - `apps/client/src/render/fx/atlas/fire.json`
 - `apps/client/src/render/fx/atlas/matter.json`
 - `apps/client/src/render/fx/atlas/molotov.json`
+- `apps/client/src/render/darkness/EyesView.ts`
+- `apps/client/src/render/darkness/darknessView.test.ts`
 - `apps/client/src/render/looterPlan.ts` (new)
 - `apps/client/src/render/looterView.test.ts` (new)
 - `apps/client/src/render/newZombiePlan.ts`
@@ -191,6 +198,7 @@ Team money in a cleared wave (runs that cleared it):
 - `apps/client/src/scenes/GameScene.ts`
 - `apps/client/src/scenes/NewZombieCard.ts`
 - `apps/client/src/scenes/castCue.ts`
+- `apps/client/src/sim/NetSimHost.mateAge.test.ts`
 - `apps/client/src/sim/NetSimHost.ts`
 - `apps/server/src/net/eventInterest.test.ts`
 - `apps/server/src/net/eventInterest.ts`
@@ -244,6 +252,7 @@ Team money in a cleared wave (runs that cleared it):
 - `packages/shared/src/zombies/looter.ts` (new)
 - `packages/shared/src/zombies/looterGuards.test.ts` (new)
 - `packages/shared/src/zombies/looterLag.test.ts` (new)
+- `packages/shared/src/zombies/looterReview.test.ts` (new)
 - `packages/shared/src/zombies/looterRunSim.test.ts` (new)
 - `packages/shared/src/zombies/looterWayOut.test.ts` (new)
 - `packages/shared/src/zombies/looterWayOut.testkit.ts` (new)
@@ -255,11 +264,45 @@ Team money in a cleared wave (runs that cleared it):
 - `packages/shared/src/zombies/zombiePool.ts`
 - `packages/shared/src/zombies/zombieTypes.ts`
 - `tools/audio/clips.py`
+- `tools/checks/charactersBakeWiring.test.ts`
 - `tools/checks/epic14SoundWiring.test.ts`
 - `tools/sims/balancePass.ts`
+- `packages/shared/src/map/gen/cityRunSim.test.ts`
 - `docs/art/15-3-looter/readability/` (27 stills, new)
 
 ### Change Log
 
 - 2026-12-24: built (rules, money, wire, look, sounds, tests, stills). Status: review.
 - 2026-12-25: an empty bag has its own fall; every look has its fall; "+$N" takes the place of "−$N"; the whole-run sim asserts a theft, an escape and a death with money.
+- 2026-12-25: the Looter shows before its bake is in (who joins mid-wave).
+- 2026-12-25: review findings fixed (2 medium, 6 low, the missing tests, three numbers into the JSON).
+
+## Senior Developer Review (AI)
+
+2026-12-25, fresh agent. No high, 3 medium, 6 low; money, rules, wire, frame rate and memory hold. All fixed; each fix has a test that fails without it.
+
+| | Finding | Fix |
+| --- | --- | --- |
+| M1 | Who joins mid-wave sees no Looter and an empty card | The two lists in `charactersAtlas.ts` are one pattern made from the zombie types (for the second list the test reads the source) |
+| M2 | A Looter that leaves my view and comes back shows the wrong ring (12 s with 3 s left; or it vanishes at 11 s with no fade) | More than half a second over what the server says: the server's number |
+| L1 | In a blackout its eyes are on its bag | Its own place, and the smaller size of the Screamer's thrown-back face, because its head is that small (still 368) |
+| L2 | The thief out of my view: its notes fly to (0, 0) | No flight; "−$N" still comes up at the kill |
+| L3 | The server's bag is empty some frames before the Looter dies on my screen: it drops back to the sneak pictures | A bag never gets lighter while its thief lives (`LooterBag`); also for the trail and for which fall it gets |
+| N2 (medium, added later) | Online, one that dies with money falls with the empty bag | The same cause as L3 and the same fix |
+| L4 | A bag with only a leaver's money plays the till for $0 | It counts as lost; no event |
+| L5 | A Looter shut out by walls searched its way every half second | It searches again only when the player's cell or the walls change, or its way no longer leads from where it is |
+| L6 | "$N LOST" and the burst notes show through the fog | They follow the fog; "+$N" (my own money) doesn't |
+
+**L5, measured** (Downtown, 6,144 cells, this container, load 1.4): one search 0.23 ms (median; p95 0.27), a look that keeps the old way 0.003 ms. Each search also asked for a new field: 3 turns of the budget all the paths share.
+
+**Numbers into `zombies.json`** (same values): `minWalkM` 8 (was twice `nextWayOutM`), `betterCornerM` 1, `roundM` 0.3.
+
+**Tests added:** `looterReview.test.ts` (it runs once; a held player's kill is robbed, a leaver's isn't; the last step to 3.5 m; nobody stands; ways out by decay stage; a wall put up this tick; a lane between two map walls; 5 or 4 others left; shut in until its 12 s are over, and the wave ends), the mirror, the age of its three events, the cackle at the scene's end, and a real drop and return in a room. Sleeper and Looter are now in the type lists of `zombieDeath`, `zombieGore` and `zombieAnimArt.raster`. `RunRoom.cast.test.ts` no longer compares the seconds left outside `waitFor`. 24 guards and fixes were taken out one at a time: a test failed each time.
+
+**One check removed:** `nearestPlayer` asked again whether a player stands. Its list holds only those who do, and nobody goes down while it is read, so no test could tell the difference.
+
+**Decided by the main session** (`epic-15-choices.md`, 10 to 12): it sneaks round walls; a Spitter's stand-off ignores it. Choice 11 (it follows downed players too) was withdrawn: the approved rule stands, the nearest standing player, like the other zombies.
+
+**Narrow re-review, round 1** (2026-12-25, same reviewer): clean. Played in real rooms: five deaths in a row with and without money, 10 of 10 falls right on two phones; the ring within 0.1 s of the server after a return to view (0.7 to 0.9 s too high in the first sample); a mid-wave joiner sees the Looter in the street and on the card. The skipped way search compared with "always search" over 150 layouts: same distances. Known and left: the parts of the split city run test depend on each other, so one part alone (`-t`) fails.
+
+**Merged** 2026-12-25, PR #89, `e0b1507d`; master's CI run 51700018787 green. Not checked: a real phone, the sounds by ear.

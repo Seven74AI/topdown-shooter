@@ -8,6 +8,7 @@ import { ANIM_FRAMES, STRIKE_PX_PER_R, animFrame, animSheetFor, animSheetOf } fr
 import { NEW_ZOMBIE_DRAW_R_M, isNewZombie, type NewZombieType } from "./city/newZombieFrames";
 import { FACE_DOWN_S, FACE_UP_S, PLAN, newPoseSample } from "./newZombiePlan";
 import { NOW_FLEE, NOW_NEAR, NOW_RISE, NOW_SCREAM, NOW_STEAL, NOW_STILL, NOW_WALK, NOW_WINDUP, NewZombiePoses } from "./newZombiePoses";
+import { LooterBag } from "./looterPlan";
 import { ramp } from "./animSample";
 import { STRIKE, STRIKE_FRAME, newSample, strikeAt } from "./zombieAnimPlan";
 import { ZombieDeathView, type DeathStart } from "./ZombieDeathView";
@@ -279,6 +280,7 @@ export class ZombieView {
   private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null, weapon: "", burning: false, inFire: false, gore: true, emptyBag: false };
   /** Story 15.3: what the Looter carried when it was last drawn (dollars). */
   private looterBag = 0;
+  private readonly bag = new LooterBag();
   /** Story 9.5: per slot, the zombie was burning the last frame it was drawn (FD-A for a nameless kill). */
   private readonly burning: Uint8Array;
   /** Story 9.5 re-review RR1-L1: per slot, its nameless kill was inside a live fire (`fireKill`): burnt unless a blast wins. */
@@ -750,11 +752,11 @@ export class ZombieView {
     const v = this.variant[id] as number;
     const ti = this.typeIx[id] as number;
     // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump)
-    if (type === "looter") this.looterBag = world.looter.bag;
+    if (type === "looter") this.looterBag = this.bag.of(id, world.zombies.generation[id] as number, world.looter.bag);
     const m = type === "looter" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
     const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
-    const doing = st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && world.looter.bag > 0 ? NOW_FLEE : st === ZOMBIE_STATE.FROZEN ? NOW_STILL : st === ZOMBIE_STATE.FROZEN_NEAR ? NOW_NEAR : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
+    const doing = st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : st === ZOMBIE_STATE.FROZEN ? NOW_STILL : st === ZOMBIE_STATE.FROZEN_NEAR ? NOW_NEAR : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
     if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : type === "stalker" ? this.reachS : this.warnS, now / 1000, dtS, s) || !loopReady(type, v) || !this.posesReady(ti, v)) {
       this.endPose(id, img);
       return false;

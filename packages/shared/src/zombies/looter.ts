@@ -144,7 +144,7 @@ export function startRun(world: World, id: number): void {
   z.stealTicks[id] = 0;
   z.lureTicks[id] = 0;
   looterStats.runs++;
-  takeWayOut(world, id);
+  takeWayOut(world, id, s);
 }
 
 /** Its time is up: gone with the money. It didn't die: no pay, no kill, no blood. */

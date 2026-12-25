@@ -17,7 +17,7 @@ As a team, I want a zombie somebody has to keep watching, so that we cover each 
 1. 80 HP, one alive at a time.
 2. **Watched** = a standing player within 12 m has it within 35° either side of where they aim, and a bullet could fly from them to it. Then it stands frozen: no step, no breath, no push. Bullets hurt it.
 3. **Not watched** = it runs at 5 m/s along the usual way to the nearest player.
-4. **Hits** for 30: arms open for 0.25 s, then the blow. Any player watching it during that time stops the blow.
+4. **Hits** for 30: arms open for 0.55 s, then the blow (designer's choice 15; 0.25 s at first: on a slow line 19 of 200 players who had turned in time were still hit, with 0.55 s none). It runs on while they open, up to touching the player. Any player watching it during that time stops the blow.
 5. From running to frozen in one frame, no blending. Closer than 3 m it freezes with its hands up (`near`).
 6. After the last look it stays frozen 0.25 s more: a thumb that slips for a moment isn't punished, and a slow line isn't either.
 7. The wave can always end.
@@ -31,7 +31,7 @@ It is faster than a survivor (4.5 m/s): turning round is the answer, not running
 - The dark, fog and blackout change nothing: the 12 m stay, so a player isn't punished for what they can't see.
 - One check per tick (one Stalker, 4 players): `updateStalkers` beside `updateScreamers`.
 - Frozen: skipped in pass 1; in passes 3 and 4 it is a fixed body, others slide round it (as a trap-held zombie, `holdTicks`). Bullet pushes move it 0 m. It can plug a narrow gap: accepted, shoot it.
-- The 0.25 s blow is a windup (as the Riot zombie's shove); its clock stops while frozen and starts again from zero.
+- The 0.55 s blow is a windup (as the Riot zombie's shove, but it keeps running); a look ends it, and the next one starts from zero. The blow reaches 1.2 m past touching and needs a clear line: none through a barricade, a wall or a car's corner.
 - It breaks barricades like the others when the way is shut (30 damage, 1.5 s).
 
 | Where | Stalker |
@@ -46,7 +46,7 @@ It is faster than a survivor (4.5 m/s): turning round is the answer, not running
 ## A slow line
 
 - The server decides, with the last aim it received. No prediction of the freeze on the phone: the body and the picture change on the same sample.
-- What a player with 150 ms sees: they turn, and it stops about a quarter of a second later, up to 1.2 m closer. The 0.25 s windup covers the last step: a player who turned **before the arms opened on their own screen** is never hit. Test exactly that at `?lag=150&loss=1`, 200 tries at random moments; if it fails, lengthen the windup and say so.
+- What a player with 150 ms sees: they turn, and it stops about a quarter of a second later, up to 1.2 m closer. The 0.55 s windup covers the last step: a player who turned **before the arms opened on their own screen** is never hit. Test exactly that at `?lag=150&loss=1`, 200 tries at random moments; if it fails, lengthen the windup and say so.
 - Interpolation must not slide a frozen body: the freeze position is exact, and the buffer holds it.
 
 ## Art and sound

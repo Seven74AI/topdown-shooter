@@ -120,6 +120,8 @@ export interface BotView {
   /** Story 15.4: a Stalker I am the one to watch: I turn to it, and walk up to it until I can shoot. Null: none. A World view only. */
   stareZombie: BotZombie | null;
   readonly stare: BotZombie;
+  /** Story 15.4: my body can't get to that Stalker: I turn my back to it, so that it comes. */
+  turnAway: boolean;
   /**
    * Story 5.12: in a wave with a throwable in my slot, the zombie (within throw range) with the most
    * zombies within the item's radius, when that is at least `throwClusterMin`; else null.
@@ -198,6 +200,7 @@ export function createBotView(): BotView {
     shot: { x: 0, y: 0, distM: 0, holdsSpot: false },
     stareZombie: null,
     stare: { x: 0, y: 0, distM: 0, holdsSpot: false },
+    turnAway: false,
     throwTarget: null,
     cluster: { x: 0, y: 0, distM: 0, holdsSpot: false },
     huntStepX: 0,
@@ -258,6 +261,12 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
       out.aimX = (dx / d) * len;
       out.aimY = (dy / d) * len;
       out.fire = target.distM <= me.rangeM && (!view.knowsCover || target === view.shotZombie);
+      if (view.turnAway) {
+        // Story 15.4: away from the Stalker, not from whatever else is nearest
+        out.aimX = (me.x - view.stare.x) / view.stare.distM;
+        out.aimY = (me.y - view.stare.y) / view.stare.distM;
+        out.fire = false;
+      }
     }
   }
 
@@ -336,7 +345,8 @@ export function botInput(view: BotView, cfg: BotConfig, seq: number, out: Player
 
   // 2. Back away from a zombie that is too close (Story 6.5: not from the Behemoth's body edge: its slam,
   // not its touch, is the danger, and backing off a boss behind cover would stall the fight).
-  if (z && z.distM < cfg.keepDistanceM && z.boss !== true) {
+  // Story 15.4: nor from the Stalker I hold with my eyes and walk up to (with a short weapon I'd stand between both rules for ever).
+  if (z && z.distM < cfg.keepDistanceM && z.boss !== true && !(view.stareZombie && view.stareZombie.distM <= z.distM)) {
     moveToward(out, me.x - z.x, me.y - z.y);
     return;
   }
@@ -754,6 +764,17 @@ function openStep(world: World, p: Readonly<PlayerState>, tight: boolean, out: B
   return true;
 }
 
+/**
+ * Story 15.4: the step toward the Stalker I hold with my eyes, into `out.huntStepX/Y` (before every other hunt: rule 2g). False: my body can't
+ * take it (wedged between our own buildings, its cell shut in): then I don't look, or it would stand there and I here for ever; it comes and is shot.
+ */
+function stareStep(world: World, p: Readonly<PlayerState>, out: BotView): boolean {
+  if (world.pathing.nav.cells <= 1) return true; // no grid: straight on
+  huntStep(world, p.x, p.y, out.stare.x, out.stare.y, out);
+  if (out.huntStepX === 0 && out.huntStepY === 0) return false;
+  return walkClear(world, p.x, p.y, p.radiusM - WALK_STEP_M, p.x + out.huntStepX, p.y + out.huntStepY); // (thinner: it may slide along a wall it touches)
+}
+
 /** Samples of `walkClear` (m): fine enough not to step over a corner that catches my body. */
 const WALK_STEP_M = 0.05;
 
@@ -812,6 +833,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   out.knowsCover = true;
   out.shotZombie = null;
   out.stareZombie = null;
+  out.turnAway = false;
   out.throwTarget = null;
   const p = world.players.get(playerId);
   const self = out.self;
@@ -926,7 +948,10 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     if (out.zombie.withShields && (out.zombie.distM > self.rangeM || (out.zombie.flankSide !== 0 && out.zombie.distM > world.balance.bots.flankWithinM))) huntStep(world, p.x, p.y, bx, by, out);
     out.nearestZombie = out.zombie;
   }
-  if (out.stareZombie) huntStep(world, p.x, p.y, out.stare.x, out.stare.y, out); // Story 15.4: before every other hunt (rule 2g)
+  if (out.stareZombie && !stareStep(world, p, out)) {
+    out.stareZombie = null;
+    out.turnAway = out.shotZombie === null;
+  }
   objectiveErrand(world, p, Math.sqrt(bestD2), out); // Story 14.5
   // Story 5.12: the densest cluster within throw range (waves only; at most CLUSTER_CANDIDATES tried).
   if (self.throwRangeM > 0 && world.run.phase === "wave" && cs && p.consumableCooldownTicks === 0) {

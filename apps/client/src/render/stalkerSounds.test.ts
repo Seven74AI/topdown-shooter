@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe("Story 15.4: the Stalker's sounds", () => {
-  it("its feet: from the distance at which looking stops it, from where it is; silent the frame it freezes, winds up or stands at a wall", () => {
+  it("its feet: from the distance at which looking stops it, from where it is; on while its arms open; silent the frame it freezes, and when it stands at a wall or at somebody", () => {
     const g = stage(20 + RANGE + 3);
     g.go(0.3, stats.speedMps);
     expect(loops).toEqual([]); // farther than anyone could stop it
@@ -62,8 +62,10 @@ describe("Story 15.4: the Stalker's sounds", () => {
     g.set(CHASE);
     g.go(0.3, stats.speedMps);
     expect(on()).toHaveLength(1);
-    g.set(WINDUP);
-    g.go(DT);
+    g.set(WINDUP); // it runs on while its arms open
+    g.go(0.3, stats.speedMps);
+    expect(on()).toHaveLength(1);
+    g.go(2); // it stands against somebody
     expect(on()).toEqual([]);
     g.set(CHASE);
     g.go(2);

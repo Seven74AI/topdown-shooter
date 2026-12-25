@@ -122,14 +122,14 @@ function nearestAlivePlayer(x: number, y: number): ChaseTarget | null {
   return best;
 }
 
-/** Story 15.3: the nearest standing player, the survivor left out (a Looter follows money). */
+/** Story 15.3: the nearest standing player, the survivor left out (a Looter follows money). The list holds only who stands, and nobody goes down while it is read. */
 function nearestPlayer(x: number, y: number): PlayerState | null {
   let best: PlayerState | null = null;
   let bestD2 = Infinity;
   for (let i = 0; i < playerTargets; i++) {
     const p = alivePlayers[i] as PlayerState;
     const d2 = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
-    if (p.status !== "alive" || d2 >= bestD2) continue;
+    if (d2 >= bestD2) continue;
     bestD2 = d2;
     best = p;
   }
@@ -348,7 +348,9 @@ export const updateZombies: SystemFn = (world, dtS) => {
     // (winds up / cools down); else it walks.
     // Story 5.8 (FR-A, D8): a swelling Bloater stands still too.
     // Story 14.3: so does a warning or screaming Screamer. Story 14.4: a Riot zombie pulling back to shove, its shield still turning.
-    if (isBusy(stats, pool.state[id] as number) || pool.state[id] === ZOMBIE_STATE.SWELL) {
+    // Story 15.4 (designer's choice 15): a Stalker runs on while its arms open, up to its contact with the player (pass 4).
+    const runsOn = stats.stalk !== undefined && isWindupState(pool.state[id] as number);
+    if ((isBusy(stats, pool.state[id] as number) && !runsOn) || pool.state[id] === ZOMBIE_STATE.SWELL) {
       pool.vx[id] = 0;
       pool.vy[id] = 0;
       if (stats.shield) turnToTarget(world, id, x, y, stats.shield, dtS);
@@ -382,8 +384,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
       vx = steer.x;
       vy = steer.y;
       if (stats.shield) turnShield(world, id, vx, vy, stats.shield, dtS);
-    } else if (flees) {
-      fleeSteer(world, x, y, stats.radiusM, speedMps);
+    } else if (flees && stats.steal) {
+      fleeSteer(world, x, y, stats.radiusM, speedMps, stats.steal.roundM);
       vx = fleeVel.x;
       vy = fleeVel.y;
     }

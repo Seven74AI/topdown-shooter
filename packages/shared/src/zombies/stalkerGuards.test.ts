@@ -7,6 +7,7 @@ import { setLoadout } from "../combat/loadout";
 import type { WeaponId } from "../combat/weapons";
 import { ticksFor } from "../core/time";
 import { createWorld, setInput, step } from "../core/world";
+import { PLACEHOLDER_MAP } from "../map/placeholderMap";
 import type { MapBox } from "../map/districtMap";
 import { NEUTRAL_INPUT } from "../net/input";
 import { addPlayer } from "../player/player";
@@ -354,6 +355,43 @@ describe("Story 15.4: bots and the last ones", () => {
     }
     expect(isZombieAlive(r.w.zombies, r.id)).toBe(false);
     expect(t).toBeGreaterThan(5); // it was out of range at first
+  });
+
+  it("a bot with a machete walks up to it and kills it, and doesn't stop where it backs off from others", () => {
+    const r = stalkerAt(29, 16, [[20, 16, 0]]);
+    setLoadout(balance, r.players[0]!.loadout, ["machete", null]);
+    const v = createBotView();
+    const i = { ...NEUTRAL_INPUT };
+    for (let t = 1; t < ticksFor(20) && isZombieAlive(r.w.zombies, r.id); t++) {
+      botViewFromWorld(r.w, "p0", v);
+      botInput(v, botConfigOf(balance), t, i);
+      setInput(r.w, "p0", { ...i });
+      step(r.w, TICK_DT_S);
+    }
+    expect(isZombieAlive(r.w.zombies, r.id)).toBe(false);
+  });
+
+  it("shut in between our own barricade and turrets, a bot looks away: it comes, and is shot", () => {
+    // seen in a run of four bots: it stood in that corner and held the Stalker with its eyes for ever, 12 m off
+    const solid = (minX: number, minY: number, maxX: number, maxY: number, name: string) => ({ minX, minY, maxX, maxY, name, kind: "sandbags" as const, minStage: 1 as const });
+    const map = { ...PLACEHOLDER_MAP, cover: [solid(22.5, 22.5, 25.5, 23.5, "a"), solid(10.5, 22, 20, 22.5, "b"), solid(23.5, 19, 24, 22.5, "c")] };
+    const r = stalkerAt(9.98, 21.23, [[21.9, 20.9, 180]], { map });
+    buildAt(r.w, "wood_barricade", 21.5, 20);
+    buildAt(r.w, "auto_turret", 20.5, 20.5);
+    r.w.buildings.list.forEach((b) => (b.fireCooldownS = 1e9)); // the bot's own work
+    setLoadout(balance, r.players[0]!.loadout, ["smg", null]);
+    const v = createBotView();
+    const i = { ...NEUTRAL_INPUT };
+    let was = 0;
+    for (let t = 1; t < ticksFor(30) && isZombieAlive(r.w.zombies, r.id); t++) {
+      botViewFromWorld(r.w, "p0", v);
+      botInput(v, botConfigOf(balance), t, i);
+      setInput(r.w, "p0", { ...i });
+      step(r.w, TICK_DT_S);
+      if (frozen(r.w, r.id)) was++;
+    }
+    expect(isZombieAlive(r.w.zombies, r.id)).toBe(false);
+    expect(was).toBeGreaterThan(0);
   });
 
   it("a frozen one of the last ones, far off, is hunted like any that rushes; before the rush nobody leaves for it", () => {

@@ -19,6 +19,20 @@ describe("Story 14.1: the mirror's twist", () => {
   });
 });
 
+describe("Story 15.3: the mirror's Looter", () => {
+  it("copies the seconds left and the bag, and forgets them; an older server has neither", () => {
+    const w = createWorld({ balance: loadBalance(), seed: 1 });
+    const cast = { coming: 0, types: 0, bodies: 0 };
+    mirrorSpecialEvent(w, view({ cast: { ...cast, looterLeft: 7, looterBag: 45 } }));
+    expect(w.looter).toEqual({ left: 7, bag: 45 });
+    mirrorSpecialEvent(w, view({ cast: { ...cast, looterLeft: 0, looterBag: 0 } }));
+    expect(w.looter).toEqual({ left: 0, bag: 0 });
+    mirrorSpecialEvent(w, view({ cast: { ...cast, looterLeft: 7, looterBag: 45 } }));
+    mirrorSpecialEvent(w, view({}));
+    expect(w.looter).toEqual({ left: 0, bag: 0 });
+  });
+});
+
 describe("Story 15.2: the mirror's bodies and cast", () => {
   it("the places come from the run's seed, not the mirror's own; the mask is the server's; nothing before the run", () => {
     const server = createWorld({ balance: loadBalance(), seed: 77 });

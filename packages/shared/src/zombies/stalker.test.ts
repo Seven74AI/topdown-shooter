@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { TICK_DT_S } from "../config/constants";
 import { ticksFor } from "../core/time";
 import { step } from "../core/world";
+import type { MapBox } from "../map/districtMap";
 import { holdPlayer, returnPlayer } from "../player/hold";
-import { S, T, balance, face, frozen, input, place, run, spot, stalkerAt } from "./stalker.testkit";
+import type { PlayerState } from "../player/player";
+import { S, T, balance, face, frozen, input, place, run, spot, stalkerAt, type Rig } from "./stalker.testkit";
 import { buildAt } from "./sleeper.testkit";
 import { stalkerStats } from "./stalker";
 import { spawnZombie } from "./zombiePool";
@@ -198,7 +200,7 @@ describe("Story 15.4: its blow", () => {
     return { ...r, hp: r.players[0]!.hp };
   };
 
-  it("arms open 0.25 s, then 30 damage, and again every 1.5 s", () => {
+  it("arms open 0.55 s, then 30 damage, and again every 1.5 s", () => {
     const r = opening();
     run(r.w, ticksFor(T.windupS) - 1);
     expect(r.players[0]!.hp).toBe(r.hp);
@@ -254,6 +256,86 @@ describe("Story 15.4: its blow", () => {
     };
     expect(hurt(false)).toBeGreaterThanOrEqual(30);
     expect(hurt(true)).toBe(0);
+  });
+
+  /** It comes at a player whose back is to it; from the tick its arms open `then` drives them. */
+  const chase = (ticks: number, then: (seq: number, p: PlayerState, r: Rig) => void) => {
+    const r = stalkerAt(26, 16, [[20, 16, 180]]);
+    let opened = -1;
+    for (let i = 1; i <= ticks; i++) {
+      if (opened < 0 && r.w.zombies.state[r.id] === ZOMBIE_STATE.WINDUP) opened = r.w.tick;
+      if (opened >= 0) then(i, r.players[0]!, r);
+      step(r.w, TICK_DT_S);
+    }
+    return { ...r, opened };
+  };
+
+  it("runs on while its arms open: whoever runs straight away from that moment is hit at its end; turning on any tick of it saves them, and it stops there", () => {
+    const n = ticksFor(T.windupS);
+    let xAtOpen = 0;
+    const away = chase(60, (seq, p, r) => {
+      if (xAtOpen === 0) xAtOpen = spot(r.w, r.id)[0];
+      input(r.w, p, seq, -1, 0, 180);
+    });
+    expect(away.opened).toBeGreaterThan(0);
+    const blow = away.ev.findIndex((e) => e.type === "player.damaged");
+    expect([blow >= 0, away.players[0]!.hp]).toEqual([true, 1e9 - 30]);
+    expect(xAtOpen - spot(away.w, away.id)[0]).toBeGreaterThan(4.5 * T.windupS); // it kept up with them
+    for (let at = 0; at < n; at++) {
+      let k = 0;
+      let stopX = 0;
+      const r = chase(60, (seq, p, g) => {
+        if (k === at + 1) stopX = spot(g.w, g.id)[0];
+        input(g.w, p, seq, -1, 0, k++ >= at ? 0 : 180); // still running, now looking back
+      });
+      expect([r.players[0]!.hp, frozen(r.w, r.id), spot(r.w, r.id)[0]], `turned on tick ${at}`).toEqual([1e9, true, stopX]);
+    }
+  });
+
+  it("it never comes nearer than touching while its arms open, also when they run into it or stop dead", () => {
+    const touch = T.radiusM + balance.player.radiusM;
+    for (const move of [1, 0, -1]) {
+      let nearest = 9;
+      const r = chase(40, (seq, p, g) => {
+        input(g.w, p, seq, move, 0, 180);
+        if (g.w.zombies.state[g.id] === ZOMBIE_STATE.WINDUP) nearest = Math.min(nearest, Math.hypot(spot(g.w, g.id)[0] - g.w.players.get("p0")!.prevX, spot(g.w, g.id)[1] - 16));
+      });
+      expect(r.opened).toBeGreaterThan(0);
+      expect(Math.hypot(spot(r.w, r.id)[0] - r.players[0]!.x, spot(r.w, r.id)[1] - r.players[0]!.y)).toBeGreaterThanOrEqual(touch - 1e-3);
+      expect(nearest).toBeGreaterThan(touch - 0.3); // (their place one step before: 0.225 m a tick)
+    }
+  });
+
+  it("a wall that comes between while its arms open stops the blow; without it the blow lands", () => {
+    const blows = (wall: boolean): number => {
+      let k = 0;
+      const r = chase(24 + 30, (_seq, p, g) => {
+        if (k++ === 3) {
+          // a step away and, in one run, a wall in between (within the blow's reach)
+          p.x = p.prevX = spot(g.w, g.id)[0] - 1.5;
+          const box = { name: "wall", minX: p.x + 0.5, minY: 10, maxX: p.x + 0.7, maxY: 22 } as unknown as MapBox;
+          if (wall) for (const list of [g.w.obstacles.solids, g.w.obstacles.shotBlockers] as MapBox[][]) list.push(box);
+        }
+      });
+      return r.ev.filter((e) => e.type === "player.damaged").length;
+    };
+    expect([blows(true), blows(false)]).toEqual([0, 1]);
+  });
+
+  it("two players: one looks on the first tick of the opening arms and saves the other; when they look away the arms open again from zero and the other is hit", () => {
+    const r = stalkerAt(20.75, 16, [[20, 16, 180], [20.75, 22, 0]]);
+    run(r.w, 1);
+    expect(r.w.zombies.state[r.id]).toBe(ZOMBIE_STATE.WINDUP);
+    face(r.players[1]!, -90);
+    run(r.w, 1);
+    expect(r.w.zombies.state[r.id]).toBe(ZOMBIE_STATE.FROZEN_NEAR);
+    face(r.players[1]!, 0);
+    run(r.w, LINGER + 1);
+    expect(r.w.zombies.state[r.id]).toBe(ZOMBIE_STATE.WINDUP);
+    run(r.w, ticksFor(T.windupS) - 1);
+    expect(r.players[0]!.hp).toBe(1e9);
+    run(r.w, 1);
+    expect(r.players.map((p) => p.hp)).toEqual([1e9 - 30, 1e9]);
   });
 
   it("its number on the wire is the last one", () => {
