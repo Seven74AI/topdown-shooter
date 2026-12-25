@@ -148,33 +148,113 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
     }
   });
 
-  it("unwatched to the end: its arms open over the whole windup, the hit's picture is there as the blow falls, then it runs on", () => {
+  const bodyPic = (g: ReturnType<typeof stage>): string => g.img().frame.replace(/_[ab]_/, "_");
+  const legsPics = (g: ReturnType<typeof stage>): FakeObject[] => g.fs.objects.filter((o) => o.visible && !o.destroyed && /_legs\d/.test(o.frame));
+  const legsNo = (o: FakeObject | undefined): number => Number(/_legs(\d+)$/.exec(o?.frame ?? "")?.[1] ?? NaN);
+
+  it("unwatched to the end: its arms open and close over the whole windup, the hit's picture is there as the blow falls, the hands let go, then it runs on; one pair of legs under it, no picture fades", () => {
     const g = stage();
     addPlayer(g.w, "p1", 25, 16);
     g.draw();
     g.stop(WINDUP);
     const seen: string[] = [];
-    let ms = 0;
-    for (; ms < WINDUP_S * 1000 - 1; ms += 10) {
+    const look = (list: string[]): void => {
+      if (list[list.length - 1] !== bodyPic(g)) list.push(bodyPic(g));
+      if (!/_w\d$/.test(bodyPic(g))) {
+        expect(g.on()).toHaveLength(2);
+        expect(legsPics(g)).toHaveLength(1);
+        expect((legsPics(g)[0] as FakeObject).depth).toBeLessThan(g.img().depth);
+        expect(legsPics(g)[0]?.alpha).toBe(1);
+      }
+    };
+    for (let ms = 0; ms < WINDUP_S * 1000 - 1; ms += 10) {
       g.draw(10);
-      const f = g.img().frame.replace(/_[ab]_/, "_");
-      if (seen[seen.length - 1] !== f) seen.push(f);
+      look(seen);
     }
-    expect(seen).toEqual(["near", "strike1", "strike2", "strike3", "strike4"].map((k) => `zx_stalker_${k}`));
+    expect(seen).toEqual(Array.from({ length: 14 }, (_, i) => `zx_stalker_blow${i + 1}`));
     for (let i = 0; i < 20; i++) g.draw(10); // the server is late: the hands wait
-    expect(g.on()).toEqual(["zx_stalker_strike4"]);
+    expect(bodyPic(g)).toBe("zx_stalker_blow14");
     g.stop(CHASE);
-    g.draw(10);
-    expect(g.on()).toEqual(["zx_stalker_strike4"]);
     const after: string[] = [];
     for (let i = 0; i < 40; i++) {
       g.draw(10);
-      const f = g.img().frame.replace(/_[ab]_/, "_");
-      if (after[after.length - 1] !== f) after.push(f);
+      look(after);
     }
-    expect(after.slice(0, 2)).toEqual(["zx_stalker_strike4", "zx_stalker_strike5"]);
-    expect(after[2]).toMatch(/^zombie_stalker_w\d$/);
-    expect(after).toHaveLength(3);
+    expect(after.slice(0, 4)).toEqual(["blow14", "after1", "after2", "after3"].map((k) => `zx_stalker_${k}`));
+    expect(after[4]).toMatch(/^zombie_stalker_w\d$/);
+    expect(after).toHaveLength(5);
+    expect(legsPics(g)).toEqual([]);
+  });
+
+  it("35 D: the blow takes over the run's step without a jump, a foot lands as the hands close, and the run goes on from there: at full speed, walking after a player, stopped by one, wherever its step was", () => {
+    for (const mps of [5, 4.5, 2, 0]) for (let before = 0; before < 60; before += 7) {
+      const g = stage();
+      const go = (v: number): void => { // 1/60 s
+        g.z.prevX[g.id] = g.z.x[g.id] as number;
+        g.z.prevY[g.id] = g.z.y[g.id] as number;
+        g.z.x[g.id] = (g.z.x[g.id] as number) + v / 60;
+        g.draw(1000 / 60);
+      };
+      for (let i = 0; i < 12 + before; i++) go(1.7); // (any step)
+      const run = Number(/_w(\d)$/.exec(bodyPic(g))?.[1]) / 10;
+      g.stop(WINDUP);
+      let was = run;
+      for (let i = 0; i < 36; i++) {
+        go(mps);
+        const now = legsNo(legsPics(g)[0]) / 20;
+        const on = (now - was + 1.5) % 1 - 0.5;
+        expect(on, `${mps} m/s, frame ${i}`).toBeGreaterThan(i === 0 ? -0.06 : -1e-9); // never back (its run has half as many pictures)
+        expect(on, `${mps} m/s, frame ${i}`).toBeLessThan(0.13);
+        was = now;
+      }
+      expect(Math.min(was % 0.5, 0.5 - (was % 0.5)), `${mps} m/s from ${run}: a foot lands`).toBeLessThan(0.051);
+      g.stop(CHASE);
+      for (let i = 0; i < 25; i++) go(1.7);
+      const next = Number(/_w(\d)$/.exec(bodyPic(g))?.[1]) / 10;
+      const gone = (25 * 1.7) / 60 / (5 / 2.6);
+      expect(Math.abs(((next - was - gone + 10.5) % 1) - 0.5), "after it").toBeLessThan(0.11);
+    }
+  });
+
+  it("35 D: its legs go with the body: into the hit flash and out of it, into the shadows behind walls; killed in the blow it falls from a whole picture", () => {
+    const g = stage();
+    g.draw();
+    g.stop(WINDUP);
+    for (let i = 0; i < 20; i++) g.draw(10);
+    const legs = legsPics(g)[0] as FakeObject;
+    const out: unknown[] = [];
+    const n = g.zv.shownImages(out as never);
+    expect(out.slice(0, n)).toContain(legs);
+    expect(out.slice(0, n)).toContain(g.img());
+    const tint = (o: FakeObject): unknown => [(o as unknown as { tint: unknown }).tint, (o as unknown as { tintMode: unknown }).tintMode];
+    const plain = tint(legs);
+    g.zv.flashLit(g.id, 0, 1);
+    expect(tint(legs)).not.toEqual(plain);
+    expect(tint(legs)).toEqual(tint(g.img()));
+    for (let i = 0; i < 25; i++) g.draw(10);
+    expect(tint(legsPics(g)[0] as FakeObject)).toEqual(plain);
+    expect(g.zv.killed(g.id, "pistol")).not.toBe(null);
+    expect(legsPics(g)).toEqual([]);
+    g.z.aliveCount = 0;
+    g.draw();
+    const dying = g.fs.objects.filter((o) => o.visible && !o.destroyed && Math.abs(o.depth - DYING_DEPTH) < 0.001);
+    expect(dying.map((o) => o.frame)[0]).toMatch(/^zx_stalker_[ab]_near$/);
+  });
+
+  it("35 D: its run steps from picture to picture (a fade would show four legs), and frozen in the middle of a step it goes on from that step", () => {
+    const g = stage();
+    for (let i = 0; i < 60; i++) {
+      g.run(0.03, 0);
+      expect(g.on()).toHaveLength(1);
+    }
+    const was = bodyPic(g);
+    g.stop(FROZEN);
+    g.draw();
+    expect(g.on()).toEqual(["zx_stalker_still"]);
+    for (let i = 0; i < 100; i++) g.draw();
+    g.z.state[g.id] = CHASE;
+    g.run(0.001, 0);
+    expect(g.on()).toEqual([was]);
   });
 
   it("watched while its arms open, or right after the blow: the frozen picture in that frame, no blow; the next windup starts from the first picture", () => {
@@ -192,7 +272,7 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
       expect(g.on().every((f) => /^zombie_stalker_w\d/.test(f))).toBe(true);
       g.stop(WINDUP);
       g.draw(10);
-      expect(g.on()).toEqual(["zx_stalker_near"]);
+      expect(bodyPic(g)).toBe("zx_stalker_blow1");
     }
     const g = stage();
     g.draw();
@@ -219,7 +299,7 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
     expect([g.on(), g.look()]).toEqual([shown, before]);
     for (let i = 0; i < 20; i++) g.draw(10);
     expect(g.on()).not.toEqual(shown);
-    expect(g.on().join()).not.toContain("strike4"); // 0.4 s of the blow, not 2
+    expect(g.on().join()).toMatch(/blow(9|10)\b/); // 0.4 s of the blow, not 2
   });
 
   it("alone, frozen, out of the drawn part and back: it faces where it did, not the player who walked round it; one that froze elsewhere meanwhile faces them", () => {
@@ -281,7 +361,7 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
 
   it("the letting go after the blow ends when the plan says, and it is drawn over the small ones, as the Looter", () => {
     const s = newPoseSample();
-    expect([0, 0.29, 0.3, 5].map((t) => strikeEndAt(t, s))).toEqual([true, true, false, false]);
+    expect([0, 0.29, 0.3, 5].map((t) => strikeEndAt(t, 0, s))).toEqual([true, true, false, false]);
     const depth = (t: ZombieTypeId): number => {
       const g = stage(t);
       g.draw();

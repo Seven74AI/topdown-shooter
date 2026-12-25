@@ -10,7 +10,7 @@ describe("character sheets", () => {
     const keys = [...new Set(charArts().map((a) => a.sheet))];
     expect(keys.length).toBeGreaterThan(30);
     expect(keys.filter((k) => k.startsWith("chars_looter")).length).toBe(3 * 5);
-    expect(keys.filter((k) => k.startsWith("chars_stalker")).length).toBe(2 * 2);
+    expect(keys.filter((k) => k.startsWith("chars_stalker")).length).toBe(2 * 3); // 35 D: the run, the blow, the rest
     expect(keys.filter((k) => k.startsWith("chars_firefighter")).length).toBe(3 * 4); // Story 15.5
     expect(keys.filter((k) => k.startsWith("chars_lineman")).length).toBe(3 * 4); // Story 15.6
     expect(keys.filter((k) => k.startsWith("chars_grabber")).length).toBe(2 * 4); // Story 15.7: the walk, the warning and the snatch, the hold, the slip and the fall
@@ -19,9 +19,9 @@ describe("character sheets", () => {
       expect(s.width * s.height, k).toBeLessThanOrEqual(CHAR_SHEET_PX * CHAR_SHEET_PX);
     }
   });
-  it("choice 27 B: the Grabber's sheets need no wider limit than anybody's", () => {
+  it("choice 27 B, 35 D: the Grabber's and the Stalker's sheets need no wider limit than anybody's", () => {
     expect(CHAR_SHEET_PX).toBe(512);
-    for (const k of new Set(charArts().map((a) => a.sheet))) if (k.startsWith("chars_grabber")) expect(charSheetPx(k), k).toBe(CHAR_SHEET_PX);
+    for (const k of new Set(charArts().map((a) => a.sheet))) if (/^chars_(grabber|stalker)/.test(k)) expect(charSheetPx(k), k).toBe(CHAR_SHEET_PX);
   });
   it("every walk loop's first picture is in the ready-made atlas, so a zombie (and its card) shows before its bake is in", () => {
     const names = new Set(characterSpecs().map((x) => x.name));

@@ -215,7 +215,7 @@ function build(): CharArt[] {
       for (const f of ANIM_FRAMES[type]) {
         const sheet = animSheetFor(type, v, f.key);
         if (sheet === BODY_SHEET) continue; // above
-        out.push({ frame: animFrame(type, v, f.key), sheet, extent: f.ext, pxPerR: f.pxPerR, seed: lookSeed[type](v), draw: (g, r) => drawPose(g, type, r, v, f.pose), primary: f.glows === true, ...(f.glows ? { glows: true } : {}), ...(isNewZombie(type) ? { cast: type } : {}) });
+        out.push({ frame: animFrame(type, v, f.key), sheet, extent: f.ext, pxPerR: f.pxPerR, ...(f.crop ? { crop: f.crop } : {}), seed: lookSeed[type](v), draw: (g, r) => drawPose(g, type, r, v, f.pose), primary: f.glows === true, ...(f.glows ? { glows: true } : {}), ...(isNewZombie(type) ? { cast: type } : {}) });
       }
     }
   }
