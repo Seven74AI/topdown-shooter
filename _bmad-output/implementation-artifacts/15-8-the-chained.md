@@ -230,6 +230,8 @@ So it is not the berserk one, the bites or the line: a pair that does no harm co
 
 **Wire:** 11 bytes for a pair's tie, either kind. **Sound:** the howl is at -15.0 LUFS, the person's cry at -17.7.
 
+**Merge with master after the measurements** (PR #99, #100, #101): every conflict was a list both sides had made longer; both kept, the three effect stamps rebuilt by script. One bug of master fixed here: the Stalker's step in its blow read its loop's length at `ti * 4 + v`, but the table is `MOST_LOOKS` wide (6 on master, so another zombie's length; 9 with the owners, so nothing at all). The simulation is untouched by that merge, so the runs above still hold; memory and frame time were not measured again.
+
 ### Part B: not checked
 
 - No real phone, no real slow network.

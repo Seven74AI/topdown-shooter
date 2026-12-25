@@ -8,7 +8,7 @@
  * (then they fade, ZC-A) and bake at half density, 17 px per radius (≈ 49 px/m, above the 36 px/m the game shows).
  */
 import type { ZombieTypeId } from "@topdown/shared";
-import { BODY_SHEET, CHAINED_PICS, DOG_PICS, FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS } from "./newZombieFrames";
+import { BODY_SHEET, CHAINED_PICS, DOG_PICS, FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS, type Crop } from "./newZombieFrames";
 import type { PartT, Pose } from "./zombieAnimArt";
 
 /** A picture shown on a living zombie: finer than the dying ones (Story 15.7: the Grabber's wide ones aren't all at `STRIKE_PX_PER_R`). */
@@ -24,6 +24,8 @@ export interface AnimFrameDef {
   /** Frame half-size in radii. */
   readonly ext: number;
   readonly pxPerR: number;
+  /** Only this part of the square is kept. */
+  readonly crop?: Crop;
   /** The Spitter's strike keeps its glowing mouth (a glow layer is baked with it). */
   readonly glows?: boolean;
 }
@@ -114,7 +116,7 @@ export const ANIM_FRAMES: Readonly<Record<ZombieTypeId, readonly AnimFrameDef[]>
   // Stories 15.2 to 15.5
   sleeper: SLEEPER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
   looter: LOOTER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
-  stalker: STALKER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
+  stalker: STALKER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR, ...(p.crop ? { crop: p.crop } : {}) })),
   firefighter: FIREFIGHTER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })),
   lineman: LINEMAN_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })), // Story 15.6
   grabber: GRABBER_PICS.map((p) => ({ key: p.key, pose: { model: p.pose, ph: p.k }, ext: p.ext, pxPerR: p.pxPerR })), // Story 15.7
@@ -146,6 +148,7 @@ export function animSheetFor(type: ZombieTypeId, v: number, key: string): string
   if (type === "looter" && key.startsWith("drop")) return `${animSheetOf(type, v)}drop`;
   if (type === "firefighter" && key.startsWith("smother")) return `${animSheetOf(type, v)}${Number(key.slice(7)) < 5 ? "cold" : "air"}`; // Story 15.5: the same
   if (type === "lineman" && key.startsWith("drain")) return `${animSheetOf(type, v)}${Number(key.slice(5)) < 5 ? "feed" : "live"}`; // Story 15.6: the same
+  if (type === "stalker" && key.startsWith("blow")) return `${animSheetOf(type, v)}blow`; // 35 D: up to the hit (the rest lies with its other pictures, where there is room)
   if (type === "grabber" && /^(reach|snatch)/.test(key)) return `${animSheetOf(type, v)}open`; // Story 15.7: the warning and the snatch; a hold's two pictures
   if (type === "grabber" && /^(hold|over)/.test(key)) return `${animSheetOf(type, v)}hold`;
   if ((type === "chained" || type === "chained_dog") && key.startsWith("run")) return `${animSheetOf(type, v)}run`; // Story 15.8: a second loop

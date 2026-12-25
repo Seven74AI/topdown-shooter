@@ -232,9 +232,12 @@ export class ZombieView {
   private readonly capped: Uint8Array;
   /** Pooled layer images per slot (only within the cap). */
   private readonly top: (Phaser.GameObjects.Image | undefined)[] = [];
+  /** The legs under a Stalker's blow (designer 2026-12-25, 35 D). */
+  private readonly under: (Phaser.GameObjects.Image | undefined)[] = [];
   private readonly glow: (Phaser.GameObjects.Image | undefined)[] = [];
   private readonly sheen: (Phaser.GameObjects.Image | undefined)[] = [];
   private readonly freeTop: Phaser.GameObjects.Image[] = [];
+  private readonly freeUnder: Phaser.GameObjects.Image[] = [];
   private readonly freeGlow: Phaser.GameObjects.Image[] = [];
   private readonly freeSheen: Phaser.GameObjects.Image[] = [];
   /** Layer images made so far (tests: the pools stay within the caps). */
@@ -444,6 +447,7 @@ export class ZombieView {
     this.flashLitOn[id] = 0;
     this.images[id]?.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.top[id]?.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.under[id]?.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
   }
 
   /**
@@ -461,6 +465,7 @@ export class ZombieView {
     for (let k = 0; k < 4; k++) this.litTint[o + k] = c[k] as number;
     img?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.ADD);
     this.top[id]?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.ADD);
+    this.under[id]?.setTint(c[0], c[1], c[2], c[3]).setTintMode(Phaser.TintModes.ADD);
   }
 
   /** HT-G: the lit flash dims from full to `HT.fadeTo` over its time (the page's 1 → 0.45), corner greys scaled. */
@@ -475,6 +480,7 @@ export class ZombieView {
     }
     img.setTint(c[0], c[1], c[2], c[3]);
     this.top[id]?.setTint(c[0], c[1], c[2], c[3]);
+    this.under[id]?.setTint(c[0], c[1], c[2], c[3]);
   }
 
   /**
@@ -489,6 +495,7 @@ export class ZombieView {
   shownImages(out: Phaser.GameObjects.Image[]): number {
     let n = 0;
     for (const img of this.images) if (img?.visible) out[n++] = img;
+    for (const img of this.under) if (img?.visible) out[n++] = img;
     return n;
   }
 
@@ -693,6 +700,7 @@ export class ZombieView {
         this.flashUntil[id] = 0;
         img.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
         this.top[id]?.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+        this.under[id]?.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
       }
       // Story 9.13 (AC 2): breathing (non-uniform scale) and the weight shift, on every zombie
       const pose = type === "bloater" ? (this.swellShown[id] as number) : winding ? 1 : 0;
@@ -746,8 +754,9 @@ export class ZombieView {
    * (feet don't slide; a standing zombie stops). Once every relit picture of its look is in, a zombie within the cap
    * crossfades its two neighbouring pictures; beyond the cap it steps them; before that it shows the first picture.
    */
-  private walk(id: number, type: ZombieTypeId, img: Phaser.GameObjects.Image, x: number, y: number, full: boolean, vis: number, sx: number, sy: number, rot: number): void {
+  private walk(id: number, type: ZombieTypeId, img: Phaser.GameObjects.Image, x: number, y: number, near: boolean, vis: number, sx: number, sy: number, rot: number): void {
     if (!isLoopType(type)) return;
+    const full = near && type !== "stalker"; // (a running Stalker's feet are 19 cm further on in the next picture: a fade would show four legs)
     const v = this.variant[id] as number;
     const frames = walkFrames(type, v) as readonly string[];
     this.step(id, v, x, y);
@@ -799,7 +808,7 @@ export class ZombieView {
     if (d < MAX_STEP_M && loop > 0) this.walkPhase[id] = ((this.walkPhase[id] as number) + d / loop) % 1;
   }
 
-  /** Slot `id`'s crossfade picture is new: it takes the body's running hit flash, or none. */
+  /** Slot `id`'s crossfade picture (or its legs) is new: it takes the body's running hit flash, or none. */
   private tintTop(id: number, top: Phaser.GameObjects.Image): void {
     if ((this.flashUntil[id] as number) > 0 && this.flashLitOn[id] === 1) {
       const o = id * 4;
@@ -821,7 +830,13 @@ export class ZombieView {
     // a Screamer: seconds into its scream; a Looter: the metres it moved (none for a jump); a Firefighter: how far through his step
     if (type === "looter") this.looterBag = this.bag.of(id, world.zombies.generation[id] as number, world.looter.bag);
     const m = type === "looter" || type === "chained" || type === "chained_dog" ? Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number)) : 0;
-    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" || type === "lineman" ? (this.walkPhase[id] as number) : type === "grabber" ? (this.grabs?.loopOf(id) ?? 0) : m < MAX_STEP_M ? m : 0;
+    // a Stalker winding up: its legs end their step as the hands close
+    const reaching = type === "stalker" && isWindupState(st) && loopReady(type, v) && this.posesReady(ti, v);
+    if (reaching) {
+      const d = Math.hypot(x - (this.lastX[id] as number), y - (this.lastY[id] as number));
+      this.walkPhase[id] = this.poses.runUp(id, this.walkPhase[id] as number, d < MAX_STEP_M ? d / (this.loopM[ti * MOST_LOOKS + v] as number) : 0, this.reachS, dtS);
+    }
+    const simS = type === "screamer" ? screamElapsedTicks(world, id) * TICK_DT_S : type === "firefighter" || type === "lineman" || type === "stalker" ? (this.walkPhase[id] as number) : type === "grabber" ? (this.grabs?.loopOf(id) ?? 0) : m < MAX_STEP_M ? m : 0;
     // (running with an empty bag it sneaks on, faster: the page's running pictures have a full bag)
     const doing = type === "firefighter" && this.fireNear?.(id) ? NOW_SMOTHER : type === "lineman" && this.feeds?.(id) ? NOW_FEED : st === ZOMBIE_STATE.BERSERK_WINDUP ? NOW_RAGE : st === ZOMBIE_STATE.BERSERK ? NOW_BERSERK : isGrabState(st) ? ((this.grabs?.loopOf(id) ?? -1) >= 0 ? NOW_HOLD : NOW_SNATCH) : st === ZOMBIE_STATE.SLIP ? NOW_SLIP : st === ZOMBIE_STATE.RISING ? NOW_RISE : st === ZOMBIE_STATE.STEALING ? NOW_STEAL : st === ZOMBIE_STATE.FLEEING && this.looterBag > 0 ? NOW_FLEE : st === ZOMBIE_STATE.FROZEN ? NOW_STILL : st === ZOMBIE_STATE.FROZEN_NEAR ? NOW_NEAR : isScreamState(st) ? NOW_SCREAM : isWindupState(st) ? NOW_WINDUP : NOW_WALK;
     if (!this.poses.sample(id, type, doing, Math.max(0, simS), type === "sleeper" ? this.riseS : type === "looter" ? this.stealS : type === "stalker" ? this.reachS : this.warnS, now / 1000, dtS, s) || !(doing === NOW_STILL || doing === NOW_NEAR ? charReady(POSE_NAMES[ti]?.[v]?.[s.a] as string) : loopReady(type, v) && this.posesReady(ti, v))) {
@@ -832,7 +847,7 @@ export class ZombieView {
       this.posing[id] = 1;
       this.poseShown[id] = -2;
     }
-    this.step(id, v, x, y); // his feet keep their place in the walk under the action
+    if (!reaching) this.step(id, v, x, y); // his feet keep their place in the walk under the action
     const rot = this.lastAngle[id] as number;
     const c = Math.cos(rot);
     const n = Math.sin(rot);
@@ -845,13 +860,24 @@ export class ZombieView {
     img.setPosition(px, py).setRotation(rot).setDisplaySize(sideA * kx, sideA * ky);
     // killed now, its death starts from the picture that shows most
     const over = s.b >= -1 && s.w > 0.5;
-    const main = over ? s.b : s.a;
+    const main = s.legs >= 0 ? s.whole : over ? s.b : s.a;
     if (this.poseShown[id] !== main || main < 0) {
       this.poseShown[id] = main;
       this.poseSheet[id] = this.poseSheetOf(ti, v, main);
       this.poseFrame[id] = this.poseFrameOf(id, ti, v, main);
       this.poseSide[id] = this.poseSideOf(id, ti, main);
     }
+    if (s.legs >= 0 && vis > 0) {
+      let legs = this.under[id];
+      if (!legs) {
+        legs = this.freeUnder.pop() ?? this.newLayer(img.texture.key, img.frame.name, false);
+        this.under[id] = legs;
+        this.tintTop(id, legs);
+        if ((this.flashUntil[id] as number) > 0 && this.flashLitOn[id] === 1) this.litFade(id, img, this.flashUntil[id] as number, now); // as far faded as the body
+      }
+      const side = this.putPose(id, ti, v, legs, s.legs);
+      legs.setDepth(img.depth - TOP_DZ).setPosition(px + c * s.legsFwd, py + n * s.legsFwd).setRotation(rot).setDisplaySize(side * kx, side * ky).setAlpha(vis).setVisible(true);
+    } else this.release(this.under, this.freeUnder, id);
     if (s.b >= -1 && s.w > 0 && vis > 0) {
       let top = this.top[id];
       if (!top) {
@@ -899,6 +925,7 @@ export class ZombieView {
     this.putPose(id, this.typeIx[id] as number, this.variant[id] as number, img, -1);
     this.walkShown[id] = -1;
     this.hideTop(id);
+    this.release(this.under, this.freeUnder, id);
   }
 
   /** Story 15.8 (`ChainedView`): how far through its step slot `id` is (0 to 1): walking, and running berserk (−1: it doesn't). */
@@ -1006,6 +1033,7 @@ export class ZombieView {
     this.release(this.sheen, this.freeSheen, id);
   }
   private hideLayers(id: number): void {
+    this.release(this.under, this.freeUnder, id);
     this.release(this.top, this.freeTop, id);
     this.release(this.glow, this.freeGlow, id);
     this.release(this.sheen, this.freeSheen, id);
@@ -1416,11 +1444,11 @@ export class ZombieView {
   destroy(): void {
     for (const img of this.images) img?.destroy();
     this.images.length = 0;
-    for (const list of [this.top, this.glow, this.sheen]) {
+    for (const list of [this.top, this.under, this.glow, this.sheen]) {
       for (const img of list) img?.destroy();
       list.length = 0;
     }
-    for (const list of [this.freeTop, this.freeGlow, this.freeSheen]) {
+    for (const list of [this.freeTop, this.freeUnder, this.freeGlow, this.freeSheen]) {
       for (const img of list) img.destroy();
       list.length = 0;
     }

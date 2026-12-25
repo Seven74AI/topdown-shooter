@@ -51,8 +51,8 @@ export { BODY_SHEET };
 
 /** Character sheets are packed at most this wide (B13: tighter sheets, smaller re-uploads than 2048-wide rows). */
 export const CHAR_SHEET_PX = 512;
-/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. Story 15.4: so does the Stalker's run, five in a row; Story 15.5: and the Firefighter's (the air his tank blows, FF-C's loose hose) and Story 15.6: the Lineman's (his cable). */
-export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_stalker_[a-z]$/.test(key) ? 712 : /^chars_(firefighter|lineman)_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
+/** The widest a sheet may be. Story 15.3: the Looter's walk (its bag makes the pictures wide) lies in long rows: no more pixels than a full 512 × 512. Story 15.5: so does the Firefighter's (the air his tank blows, FF-C's loose hose) and Story 15.6: the Lineman's (his cable). */
+export const charSheetPx = (key: string): number => (/^chars_looter_[a-z]$/.test(key) ? 2 * CHAR_SHEET_PX : /^chars_(firefighter|lineman)_[a-z]$/.test(key) ? 1.5 * CHAR_SHEET_PX : CHAR_SHEET_PX);
 /** Small additive / sprite pictures the views pool (`CharacterFxView`, the drips and sacs). */
 export const TEX_CHAR_FX = "chars_fx";
 export const FX_SAC = "fx_sac_a";

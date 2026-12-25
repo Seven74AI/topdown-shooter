@@ -273,6 +273,23 @@ Not in the game yet: the designer sees the drawing first (still 421, `docs/art/e
 - **Checked:** both looks, eight moments over 0.60 s, enlarged and at 844 and 568 wide, with the game's own drawing, light and timeline.
 - **Not checked:** in the running game; the pictures' memory and load time (to be measured when it is built).
 
+## 35 D (designer 2026-12-25): new legs and a shorter back
+
+"Epic 15, the Stalker's legs: 35D". Built on `epic-15-legs`; replaces choice 19 B's proposal and the page's run, blow, near and death pictures. Rules, hitbox, timings and balance untouched, no net change. How it works and the numbers: `docs/art/epic-15-choices-2/LEGS.md`, "Built (35 D)"; stills 440 to 448.
+
+- **Checked** in the real game at 844 and 568, both looks: run and blow beside the picked strips, watched, near, fall, dead, card, behind a wall, blackout, after the pictures were wiped (app switch), fx=low; online with two phones and one that joins late, also at 150 ms and 1 % loss.
+- **Tests:** the game's run and blow against the picked page's drawing, pixel by pixel; the step into and out of the blow at 5, 4.5, 2 and 0 m/s from nine steps each; the freeze in the middle of a step; tint, wall shadow and death of the two-part blow; crops.
+- **Seen, left:** in a blackout, touching you, its eyes lie exactly under your blue ring (they were 7 cm nearer to you before). Behind a wall the red shadow is a little stronger where body and legs overlap.
+- **Not checked:** a real phone; how it looks in motion on one; memory and load time on one.
+- **Review** (light, fresh agent, PR #100 at `b72f1b7e`): the look, the freeze and the two-part blow hold. All fixed:
+
+  | | Finding | Fix |
+  | --- | --- | --- |
+  | M1 | The assets feedback page put the blow's sheets under "Other art" | A rule in `feedback/catalog.ts`; no card shows the legs alone; a fast test with the game's own list of pictures |
+  | M2 | The gallery's character step took over 30 s on CI | PR #99 (six steps) |
+  | L1 | Hit just before the blow, the legs flashed undimmed for one frame | They come in as far faded as the body |
+  | L2 | Five breaks failed no test (the legs' place and fog, the eyes, the white flash, the spare legs left behind) | A test for each; each break tried against them, and L1's |
+
 ## Senior Developer Review (AI)
 
 2026-12-25, fresh agent. No high, 2 medium, 7 low; the watch rule, the freeze, the wire, art, speed, memory and all three re-pins hold. All fixed.
