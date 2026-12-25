@@ -1,0 +1,14 @@
+[
+  {"file":"legs-now-ST-A-run.webp","frames":10,"msPerFrame":38.5,"framePx":302,"pxPerM":160},
+  {"file":"legs-now-ST-A-blow.webp","frames":22,"msPerFrame":33.3,"framePx":302,"pxPerM":160},
+  {"file":"legs-now-ST-B-run.webp","frames":10,"msPerFrame":38.5,"framePx":302,"pxPerM":160},
+  {"file":"legs-now-ST-B-blow.webp","frames":22,"msPerFrame":33.3,"framePx":302,"pxPerM":160},
+  {"file":"legs-C-ST-A-run.webp","frames":12,"msPerFrame":32.1,"framePx":302,"pxPerM":160},
+  {"file":"legs-C-ST-A-blow.webp","frames":22,"msPerFrame":33.3,"framePx":302,"pxPerM":160},
+  {"file":"legs-C-ST-B-run.webp","frames":12,"msPerFrame":32.1,"framePx":302,"pxPerM":160},
+  {"file":"legs-C-ST-B-blow.webp","frames":22,"msPerFrame":33.3,"framePx":302,"pxPerM":160},
+  {"file":"legs-D-ST-A-run.webp","frames":12,"msPerFrame":32.1,"framePx":302,"pxPerM":160},
+  {"file":"legs-D-ST-A-blow.webp","frames":22,"msPerFrame":33.3,"framePx":302,"pxPerM":160},
+  {"file":"legs-D-ST-B-run.webp","frames":12,"msPerFrame":32.1,"framePx":302,"pxPerM":160},
+  {"file":"legs-D-ST-B-blow.webp","frames":22,"msPerFrame":33.3,"framePx":302,"pxPerM":160}
+]

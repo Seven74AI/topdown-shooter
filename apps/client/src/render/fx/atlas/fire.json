@@ -5,7 +5,7 @@
  "image": "fire.webp",
  "imageSha": "cc60eb688514b143",
  "chromium": "159.0.8154.112",
- "sourcesHash": "ddd4c08281686ca3",
+ "sourcesHash": "f421c23612d8a2f5",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",
@@ -52,6 +52,7 @@
   "apps/client/src/render/city/spriteArt.ts",
   "apps/client/src/render/city/spriteAtlas.ts",
   "apps/client/src/render/city/stalkerArt.ts",
+  "apps/client/src/render/city/stalkerGait.ts",
   "apps/client/src/render/city/stalkerKit.ts",
   "apps/client/src/render/city/streetProps.json",
   "apps/client/src/render/city/streetPropsAtlas.ts",

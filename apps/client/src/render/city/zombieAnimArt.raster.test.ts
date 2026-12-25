@@ -8,7 +8,7 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 import type { ZombieTypeId } from "@topdown/shared";
-import { artSide, charArt, charArts, charFrameSteps, charSheetSpecs } from "./charactersFrames";
+import { artBox, artSide, charArt, charArts, charFrameSteps, charSheetSpecs } from "./charactersFrames";
 import { drawZombie } from "./spriteArt";
 import { setBrutePart, type BrutePart } from "./bruteArt";
 import { BODY_SHEET } from "./newZombieFrames";
@@ -42,7 +42,7 @@ const TYPES: readonly ZombieTypeId[] = ["walker", "runner", "crawler", "spitter"
 const LOOKS: Readonly<Record<ZombieTypeId, number>> = { walker: 4, runner: 2, crawler: 2, spitter: 2, brute: 5, bloater: 5, screamer: 2, riot: 2, sleeper: 2, looter: 3, stalker: 2, firefighter: 3, lineman: 3, grabber: 2, chained: 6 };
 
 /** Stories 14.3 / 14.4: poses shown on a living zombie: full density. */
-const LIVING = ["screamer inhale", "screamer warn", "screamer scream", "riot pull", "riot shove", "riot brace", "riot flinch", "sleeper body", "sleeper bed", ...["lie1", "lie2", "lie3", "lie4", "rise1", "rise2", "rise3", "rise4", "rise5", "rise6", "rise7", "strike1", "strike2", "strike3"].map((k) => `sleeper ${k}`), ...["steal1", "steal2", "steal3", "steal4", "steal5", ...Array.from({ length: 10 }, (_, i) => `flee${i}`)].map((k) => `looter ${k}`), ...["still", "near", "strike1", "strike2", "strike3", "strike4", "strike5"].map((k) => `stalker ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `smother${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `firefighter ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `drain${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `lineman ${k}`)];
+const LIVING = ["screamer inhale", "screamer warn", "screamer scream", "riot pull", "riot shove", "riot brace", "riot flinch", "sleeper body", "sleeper bed", ...["lie1", "lie2", "lie3", "lie4", "rise1", "rise2", "rise3", "rise4", "rise5", "rise6", "rise7", "strike1", "strike2", "strike3"].map((k) => `sleeper ${k}`), ...["steal1", "steal2", "steal3", "steal4", "steal5", ...Array.from({ length: 10 }, (_, i) => `flee${i}`)].map((k) => `looter ${k}`), ...["still", "near", ...Array.from({ length: 14 }, (_, i) => `blow${i + 1}`), "after1", "after2", "after3", ...Array.from({ length: 20 }, (_, i) => `legs${i}`)].map((k) => `stalker ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `smother${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `firefighter ${k}`), ...[...Array.from({ length: 10 }, (_, i) => `drain${i}`), "strike1", "strike2", "strike3", "strike4"].map((k) => `lineman ${k}`)];
 /** Story 15.7: a Grabber's living pictures are wide, each sheet at the density that fits it. */
 const isGrab = (t: ZombieTypeId, k: string): boolean => t === "grabber" && !k.startsWith("death");
 
@@ -65,7 +65,7 @@ describe("Story 9.4: the attack and death pictures", () => {
         }
       }
     }
-    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(615); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19 + 15.4's 2 × 12 + 15.5's 3 × 22 + 15.6's 3 × 23 + 15.7's 2 × 25 + 15.8's 6 × 18
+    expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(679); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19 + 15.4's 2 × 44 (35 D) + 15.5's 3 × 22 + 15.6's 3 × 23 + 15.7's 2 × 25 + 15.8's 6 × 18
   });
 
   it("each picture of every look bakes to a real picture inside its frame (edges clear)", () => {
@@ -74,13 +74,15 @@ describe("Story 9.4: the attack and death pictures", () => {
         const a = charArt(animFrame(t, v, f.key));
         if (!a) throw new Error(f.key);
         const r = run(charFrameSteps(a, make));
-        const n = artSide(a);
-        expect(r.base.width).toBe(n);
+        const { w, h } = artBox(a); // (35 D: only a part of some is kept)
+        expect([r.base.width, r.base.height]).toEqual([w, h]);
+        if (!a.crop) expect(w).toBe(artSide(a));
         const d = px(r.base);
-        expect(opaque(d), `${a.frame} has a picture`).toBeGreaterThan(n * n * 0.01);
+        expect(opaque(d), `${a.frame} has a picture`).toBeGreaterThan(w * h * 0.01);
         // the frame's border rows / columns are clear: nothing is cut off by the frame
         let edge = 0;
-        for (let i = 0; i < n; i++) for (const [x, y] of [[i, 0], [i, n - 1], [0, i], [n - 1, i]] as const) if ((d[(y * n + x) * 4 + 3] as number) > 16) edge++;
+        for (let i = 0; i < w; i++) for (const y of [0, h - 1]) if ((d[(y * w + i) * 4 + 3] as number) > 16) edge++;
+        for (let i = 0; i < h; i++) for (const x of [0, w - 1]) if ((d[(i * w + x) * 4 + 3] as number) > 16) edge++;
         expect(edge, `${a.frame} touches its frame's edge`).toBe(0);
         expect(r.glow === null).toBe(!f.glows);
       }
