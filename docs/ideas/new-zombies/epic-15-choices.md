@@ -52,3 +52,14 @@ Decided by the designer, for the record: no body within 6 m of the players' star
 To tell the designer with 31 to 34: the review of 15.8 A found that the pair often didn't turn round and come back near walls and edges (a safe spot). The fix makes the approved rule work, so the line hits a player who stands still about three times as often as in the first build (1.6 to 5.0 a minute in the reviewer's runs; no change for one who keeps moving).
 
 Review page 2 (19 to 34), sent 2026-12-25: https://claude.ai/artifact/SdLfYd52tyoC326QNZZBc3 (source `docs/art/new-zombies/review-2/`). Waiting for the answer.
+
+**The designer's answer to page 2, 2026-12-25:** "28A, 20A, 21A, 19B, 22A, 23A, 24B, 25A, 26A, 27B, 29A, 30B, 31A, 32A, 33A, 34B. Note: Add an icon above turret downed". So all stay as chosen except:
+
+- **19B**: draw moving legs for the Stalker's blow; the designer sees the drawing first.
+- **24B**: machines still wait the 2 s when the Lineman is the wave's last zombie.
+- **27B**: all six hold pictures for the Grabber, and a sharper walk.
+- **30B**: The Chained's tight line is hidden in the dark, like the bodies.
+- **34B**: the dog doesn't hop back; it has only its howl.
+- **Note**: an icon above a turret that the Lineman switched off (our reading of "downed"); looks to be picked first.
+
+30B and 34B are built with 15.8; the others on the branch `epic-15-choices-2`. Next number: 35.
