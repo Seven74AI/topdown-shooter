@@ -54,6 +54,9 @@ export function anchorAt(v: number, pose: ChainedPose, k: number): typeof anchor
   return anchor;
 }
 
+/** The side body `v` holds the line on, as it is drawn: 1 its right, −1 its left. */
+export const lineSide = (v: number): 1 | -1 => ((tablesOf().walk[v * LOOP_FRAMES * FIELDS + 1] as number) >= 0 ? 1 : -1);
+
 /** How far ahead of its middle body `v`'s face is (m) in picture `pic` (−1: the walk). */
 export function chainedFaceM(v: number, pic: number): number {
   const p = CHAINED_PICS[pic];

@@ -216,6 +216,8 @@ export class ZombieView {
   // ── Story 9.13: the relit look's layers and animation ──
   /** The look (variant index: its sheet) and type index of each slot. */
   private readonly variant: Uint8Array;
+  /** Story 15.8: drawn the other way round (its left is its right), so that the line is in the hand on its partner's side. */
+  private readonly mirror: Uint8Array;
   private readonly typeIx: Uint8Array;
   /** The radius (m) each slot is drawn at. */
   private readonly radius: Float64Array;
@@ -316,7 +318,7 @@ export class ZombieView {
   private lastNow = 0;
   /** The death animations (DE-*, ZC-A, CAP-A). */
   readonly deaths: ZombieDeathView;
-  private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null, weapon: "", burning: false, inFire: false, gore: true, emptyBag: false };
+  private readonly death: DeathStart = { type: "walker", variant: 0, x: 0, y: 0, rot: 0, mirror: false, radiusM: 0, standSheet: "", standFrame: "", standSide: 0, glowFrame: null, weapon: "", burning: false, inFire: false, gore: true, emptyBag: false };
   /** Story 15.3: what the Looter carried when it was last drawn (dollars). */
   private looterBag = 0;
   private readonly bag = new LooterBag();
@@ -384,6 +386,7 @@ export class ZombieView {
     this.turned = new Uint8Array(capacity);
     this.warnS = balance.zombies.types.screamer?.scream?.windupS ?? PLAN.screamer.warnS;
     this.variant = new Uint8Array(capacity);
+    this.mirror = new Uint8Array(capacity);
     this.typeIx = new Uint8Array(capacity);
     this.radius = new Float64Array(capacity);
     this.poses = new NewZombiePoses(capacity, TICK_DT_S);
@@ -584,6 +587,8 @@ export class ZombieView {
         this.typeIx[id] = ti;
         if (isNewZombie(type)) castSeen(ti);
         this.variant[id] = ti === SLEEPER && this.layGen[id] === gen ? (this.layLook[id] as number) : tied >= 0 ? tied : pair && known ? (this.variant[id] as number) : variantIndexOf(type, id, gen, this.look[id] as number);
+        if (!(pair && known)) this.mirror[id] = 0;
+        img.setFlipY(this.mirror[id] === 1);
         this.walkPhase[id] = rising ? 0 : phaseOffset(id) % 1; // up, it starts to walk from the picture it stands in
         this.turned[id] = 0;
         this.walkShown[id] = 0;
@@ -642,6 +647,14 @@ export class ZombieView {
         const from = this.rageFrom[id] as number;
         const by = this.near.d2 < Infinity ? Math.atan2(this.near.py - drawY, this.near.px - drawX) - from : 0;
         this.lastAngle[id] = from + Math.atan2(Math.sin(by), Math.cos(by)) * ramp(t, PLAN.chained.turnFromS, PLAN.chained.turnToS);
+      }
+      if (pair && this.pairLooks) {
+        const m = this.pairLooks.mirrorOf(world, id, this.drawnBody(id), drawX, drawY, this.lastAngle[id] as number, this.mirror[id] === 1, appears);
+        if (m !== (this.mirror[id] === 1)) {
+          this.mirror[id] = m ? 1 : 0;
+          img.setFlipY(m);
+          this.walkPhase[id] = ((this.walkPhase[id] as number) + 0.5) % 1; // half a step on, so its feet stay where they are
+        }
       }
       // Story 6.4: fade at the fog edge, hidden beyond it (one distance + ≤ 4 cone tests; no allocation).
       const vis = (fog ? fog.visibility(drawX, drawY) : 1) * (ti === LOOTER && this.fadeOf ? this.fadeOf(id) : 1);
@@ -796,7 +809,7 @@ export class ZombieView {
       this.topShown[id] = i1;
       top.setFrame(frames[i1] as string);
     }
-    top.setPosition(x, y).setRotation(rot).setDisplaySize(sx, sy).setAlpha(vis * blend).setVisible(true);
+    top.setPosition(x, y).setRotation(rot).setFlipY(img.flipY).setDisplaySize(sx, sy).setAlpha(vis * blend).setVisible(true);
   }
 
   /** The walk loop's phase moves on by the distance slot `id` moved to (x, y). */
@@ -887,7 +900,7 @@ export class ZombieView {
       }
       this.topShown[id] = -1;
       const sideB = this.putPose(id, ti, v, top, s.b);
-      top.setDepth(img.depth + TOP_DZ).setPosition(px, py).setRotation(rot).setDisplaySize(sideB * kx, sideB * ky).setAlpha(vis * s.w).setVisible(true);
+      top.setDepth(img.depth + TOP_DZ).setPosition(px, py).setRotation(rot).setFlipY(img.flipY).setDisplaySize(sideB * kx, sideB * ky).setAlpha(vis * s.w).setVisible(true);
     } else this.hideTop(id);
     return true;
   }
@@ -1020,7 +1033,7 @@ export class ZombieView {
   private release(list: (Phaser.GameObjects.Image | undefined)[], free: Phaser.GameObjects.Image[], id: number): void {
     const img = list[id];
     if (!img) return;
-    img.setVisible(false);
+    img.setVisible(false).setFlipY(false);
     free.push(img);
     list[id] = undefined;
   }
@@ -1348,6 +1361,7 @@ export class ZombieView {
     d.y = img.y;
     d.rot = img.rotation;
     d.radiusM = this.radius[id] as number;
+    d.mirror = this.mirror[id] === 1;
     d.standSide = this.side[id] as number;
     if (type === "bloater") {
       // DE-X: the last swell picture of its look holds 0.06 s
@@ -1435,6 +1449,10 @@ export class ZombieView {
   /** Which body of a pair slot `id` is drawn with (`chainedAnchors.ts`). */
   drawnBody(id: number): number {
     return (this.typeIx[id] === DOG ? DOG_BODY : 0) + (this.variant[id] as number);
+  }
+  /** Slot `id` is drawn the other way round. */
+  drawnMirror(id: number): boolean {
+    return this.mirror[id] === 1;
   }
   drawnImage(id: number): Phaser.GameObjects.Image | undefined {
     const img = this.images[id];

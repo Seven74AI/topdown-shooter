@@ -527,3 +527,135 @@ describe("Story 15.8, part B: the owner and the dog as they are seen", () => {
     expect(s.zv.faceAheadM(s.b)).toBeLessThan(walking - 0.05);
   });
 });
+
+describe("Story 15.8, review of part B, M1: the line is in the hand on the partner's side", () => {
+  type S = ReturnType<typeof stage>;
+  const img = (s: S, id: number): FakeObject => (s.zv as unknown as { images: FakeObject[] }).images[id]!;
+  /** Both walk west: the first at (20, 14), the second `at` m south of it. */
+  const west = (s: S, at: number, n = 3): void => {
+    for (let k = 0; k < n; k++) {
+      const x = s.w.zombies.x[s.a]!;
+      s.move(s.a, x - 0.09, 14);
+      s.move(s.b, x - 0.09, 14 + at);
+      s.w.zombies.prevX[s.a] = s.w.zombies.prevX[s.b] = x;
+      s.w.zombies.facing[s.b] = Math.PI;
+      s.frame();
+    }
+  };
+  /** How far each end of the line is from its body's middle toward the partner (m; negative: the far hand). */
+  const hands = (s: S): [number, number] => {
+    const [, y0, , y1] = ends(s.seen("cord")[0]!) as [number, number, number, number];
+    const [ya, yb] = [s.w.zombies.y[s.a]!, s.w.zombies.y[s.b]!];
+    const way = Math.sign(yb - ya);
+    return [(y0 - ya) * way, (yb - y1) * way];
+  };
+  it("each body of all six pairs, the partner on its left and on its right, tight and loose; one of the two pictures is the mirrored one", () => {
+    const seen = new Set<string>();
+    for (const dog of [false, true])
+      for (let slots = 0; slots < 6; slots++)
+        for (const at of [3.8, -3.8, 2, -2]) {
+          const s = stage({ dog, slots, apart: at });
+          west(s, at);
+          const [p, q] = hands(s);
+          expect(p, `${dog} ${slots} ${at}`).toBeGreaterThan(0.3);
+          expect(q, `${dog} ${slots} ${at}`).toBeGreaterThan(dog ? 0.02 : 0.3);
+          for (const id of [s.a, s.b]) seen.add(`${s.zv.drawnBody(id)} ${img(s, id).flipY}`);
+        }
+    expect(seen.size).toBe(2 * 12);
+  });
+  it("they pass each other: the hands change once, not while one is about ahead of the other, and the feet stay where they are", () => {
+    const s = stage({ dog: true });
+    west(s, 3.8);
+    const was = [img(s, s.a).flipY, img(s, s.b).flipY];
+    let changes = 0;
+    let last = was[0];
+    for (let k = 0; k < 40; k++) {
+      // B goes round ahead of A, trembling, then to A's other side
+      const a = k < 30 ? Math.PI + (k % 2 ? 0.3 : -0.3) : -Math.PI / 2;
+      s.move(s.b, s.w.zombies.x[s.a]! + 3 * Math.cos(a), 14 + 3 * Math.sin(a));
+      const phase = s.zv.walkPhaseOf(s.a);
+      s.frame();
+      const f = img(s, s.a).flipY;
+      if (f !== last) {
+        changes++;
+        expect(k).toBe(30);
+        expect(Math.abs(s.zv.walkPhaseOf(s.a) - phase)).toBeCloseTo(0.5, 5);
+      }
+      last = f;
+    }
+    expect(changes).toBe(1);
+    expect([img(s, s.a).flipY, img(s, s.b).flipY]).not.toEqual(was);
+  });
+  for (const at of [3.8, -3.8])
+    for (const dog of [false, true])
+      it(`${dog ? "leash" : "rope"}, the partner ${at > 0 ? "south" : "north"}: the dead one falls, and the other runs, as they were drawn, with the line in the same hand`, () => {
+        for (const first of ["a", "b"] as const) {
+          const s = stage({ dog, apart: at });
+          west(s, at);
+          const left = first === "a" ? s.b : s.a;
+          const [dead, lives] = [img(s, s[first]).flipY, img(s, left).flipY];
+          const before = ends(s.seen("cord")[0]!);
+          s.zv.killed(s[first], "pistol");
+          killZombie(s.w, s[first], "p0", "pistol");
+          s.frame(1);
+          const deaths = (s.zv as unknown as { deaths: { imgA: FakeObject[] } }).deaths.imgA.filter((i) => i?.visible);
+          expect(deaths.map((i) => i.flipY)).toEqual([dead]);
+          const after = ends(s.seen("cord")[0]!);
+          for (let i = 0; i < 4; i++) expect(Math.abs(after[i]! - before[i]!), `end ${i}`).toBeLessThan(0.15);
+          for (let k = 0; k < 40; k++) {
+            s.frame(1, true);
+            expect(img(s, left).flipY).toBe(lives);
+          }
+        }
+      });
+  it("out of view and back on the other side: right at once; the slot's next zombie, and a crossfade picture used again, are not mirrored", () => {
+    const s = stage();
+    west(s, 3.8);
+    const id = [s.a, s.b].find((i) => !img(s, i).flipY)!;
+    const z = s.w.zombies;
+    const [n, pa, pb] = [z.aliveCount, z.alivePos[s.a]!, z.alivePos[s.b]!];
+    z.aliveCount = 0;
+    z.alivePos[s.a] = z.alivePos[s.b] = -1;
+    s.frame(2);
+    z.aliveCount = n;
+    [z.alivePos[s.a], z.alivePos[s.b]] = [pa, pb];
+    west(s, -3.8, 1);
+    expect(img(s, id).flipY).toBe(true);
+    const tops = new Set<FakeObject>();
+    for (let k = 0; k < 40; k++) {
+      west(s, -3.8, 1);
+      const top = (s.zv as unknown as { top: (FakeObject | undefined)[] }).top[id];
+      if (top) tops.add(top), expect(top.flipY).toBe(true);
+    }
+    expect(tops.size).toBeGreaterThan(0);
+    for (const i of [s.a, s.b]) killZombie(s.w, i, "p0", "pistol");
+    s.frame(2);
+    for (const t of tops) expect(t.flipY).toBe(false);
+    z.type[id] = 0; // a Walker in its slot
+    z.state[id] = ZOMBIE_STATE.CHASE;
+    z.generation[id] = (z.generation[id]! + 1) % 256;
+    z.aliveIds[z.aliveCount] = id;
+    z.alivePos[id] = z.aliveCount++;
+    s.frame();
+    expect(img(s, id).flipY).toBe(false);
+  });
+});
+
+it("Story 15.8, review of part B, L2: the growl goes on where it was when the pair comes back into view", () => {
+  const s = stage({ dog: true });
+  s.frame(30); // 1.5 s: heard once
+  const z = s.w.zombies;
+  const [n, pa, pb] = [z.aliveCount, z.alivePos[s.a]!, z.alivePos[s.b]!];
+  for (let k = 0; k < 2; k++) {
+    z.aliveCount = 0;
+    z.alivePos[s.a] = z.alivePos[s.b] = -1;
+    s.frame(20);
+    expect(s.v.drawn.lines).toBe(0);
+    z.aliveCount = n;
+    [z.alivePos[s.a], z.alivePos[s.b]] = [pa, pb];
+    s.frame(22);
+  }
+  expect(s.heard("zombie_dog_growl")).toBe(1);
+  s.frame(45);
+  expect(s.heard("zombie_dog_growl")).toBe(2);
+});

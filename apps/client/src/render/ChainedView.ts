@@ -1,8 +1,8 @@
 import * as Phaser from "phaser";
-import { PAIR_KIND, ZOMBIE_TYPES, isBerserkState, isZombieAlive, lineTight, nearestOnLine, pairKind, tieStatsOf, type SimEvent, type World } from "@topdown/shared";
+import { PAIR_KIND, ZOMBIE_TYPES, isBerserkState, isZombieAlive, lineTight, nearestOnLine, pairKind, partnerOf, tieStatsOf, type SimEvent, type World } from "@topdown/shared";
 import { playSfxAt } from "../audio/placeholderSfx";
 import { clamp01, ramp } from "./animSample";
-import { ROPES, anchorAt, bodyOnLine, endOfBody, lineOfBody } from "./chainedAnchors";
+import { ROPES, anchorAt, bodyOnLine, endOfBody, lineOfBody, lineSide } from "./chainedAnchors";
 import { BEND, DraggedLine, LINE_LINKS, bendAt, bendLine, hangLine, newLinePoints, type LinePoints } from "./chainedLine";
 import { CORD, OWNER_LOOK } from "./city/chainedArt";
 import { drawCord, hx, type CordStyle } from "./city/chainedKit";
@@ -35,6 +35,9 @@ export const CHAIN_LOOK = Object.freeze({
   tautLight: Object.freeze([0.12, 0.12, 0, 0.12, 0.12, 0]),
   /** Tight again so soon (s): not heard again. */
   hearS: 1.5,
+  /** The two change the hand that holds the line once the partner is this far (a sine) on the other side of the way they face, and this far off (m). */
+  turnSin: 0.35,
+  turnFromM: 0.9,
   /** The dog growls now and then as the pair walks (CH5-A): the first time after `first`, then each `every` (s), in turn. */
   growlS: Object.freeze({ first: 1, every: Object.freeze([4, 5.5, 4.7]) }),
 });
@@ -146,6 +149,8 @@ interface End {
   x: number;
   y: number;
   rot: number;
+  /** It is drawn the other way round. */
+  mirror: boolean;
   phase: number;
   /** Seconds since it died (−1: it lives, or nobody said so). */
   dead: number;
@@ -165,9 +170,6 @@ interface Line {
   tight: boolean;
   /** Spare line because something is between them, 0 to 1. */
   snag: number;
-  /** Seconds until the dog growls, and how often it did. */
-  growlS: number;
-  growls: number;
   belly: number;
   quietS: number;
   /** The sweep that bends it: seconds since, where, which way it moved. */
@@ -197,6 +199,7 @@ export interface DrawnChained {
   readonly drawnYs: ArrayLike<number>;
   drawnAngle(id: number): number;
   drawnImage(id: number): Phaser.GameObjects.Image | undefined;
+  drawnMirror(id: number): boolean;
   /** How far through its step it is (0 to 1): in the walk, and in the berserk run. */
   walkPhaseOf(id: number): number;
   /** −1: it doesn't run (yet). */
@@ -205,9 +208,11 @@ export interface DrawnChained {
 /** Which look the bodies of the tied pair have (`ZombieView`): the same pair for both, on every screen. −1: not known (any more). */
 export interface PairLooks {
   lookOf(world: Readonly<World>, id: number, gen: number): number;
+  /** Whether zombie `id`, drawn with body `v` at (x, y) facing `rot`, is drawn the other way round. `was`: it is now; `fresh`: nobody saw it a moment ago. */
+  mirrorOf(world: Readonly<World>, id: number, v: number, x: number, y: number, rot: number, was: boolean, fresh: boolean): boolean;
 }
 
-const newEnd = (): End => ({ id: -1, gen: 0, x: 0, y: 0, rot: 0, phase: 0, dead: -1 });
+const newEnd = (): End => ({ id: -1, gen: 0, x: 0, y: 0, rot: 0, mirror: false, phase: 0, dead: -1 });
 const alive = (world: Readonly<World>, e: End): boolean => isZombieAlive(world.zombies, e.id) && world.zombies.generation[e.id] === e.gen && isTied(world.zombies.type[e.id] as number);
 
 /**
@@ -218,7 +223,7 @@ const alive = (world: Readonly<World>, e: End): boolean => isZombieAlive(world.z
  * the zombies. Pooled; two strips of one small baked picture per line, nothing is made per frame.
  */
 export class ChainedView implements PairLooks {
-  private readonly lines: Line[] = Array.from({ length: SLOTS }, () => ({ on: false, look: 0, a: newEnd(), b: newEnd(), broken: -1, left: -1, torn: false, gone: 0, tight: false, snag: 0, growlS: 0, growls: 0, belly: 0, quietS: CHAIN_LOOK.hearS, bend: -1, bendX: 0, bendY: 0, bendDx: 0, bendDy: 0, alpha: 1, pts: newLinePoints(), drag: new DraggedLine(), cord: null, shadow: null, end: null, depth: LINE_LOOSE_DEPTH }));
+  private readonly lines: Line[] = Array.from({ length: SLOTS }, () => ({ on: false, look: 0, a: newEnd(), b: newEnd(), broken: -1, left: -1, torn: false, gone: 0, tight: false, snag: 0, belly: 0, quietS: CHAIN_LOOK.hearS, bend: -1, bendX: 0, bendY: 0, bendDx: 0, bendDy: 0, alpha: 1, pts: newLinePoints(), drag: new DraggedLine(), cord: null, shadow: null, end: null, depth: LINE_LOOSE_DEPTH }));
   private readonly puffs: Puff[] = Array.from({ length: CHAIN_LOOK.dust.puffs * 2 * 2 }, () => ({ t: -1, x: 0, y: 0, r: 0 }));
   private readonly dust: Phaser.GameObjects.Image[] = [];
   private nextPuff = 0;
@@ -226,6 +231,9 @@ export class ChainedView implements PairLooks {
   /** The last pair I had a line for (slot and generation of A). */
   private lastA = -1;
   private lastGen = 0;
+  /** Seconds until its dog growls, and how often it did: they go on where they were when the pair is back in my view. */
+  private growlS = 0;
+  private growls = 0;
   /** Drawn now (tests). */
   drawn = { lines: 0, tight: 0, dragged: 0 };
 
@@ -240,6 +248,21 @@ export class ChainedView implements PairLooks {
     if (body < 0) return -1;
     const pair = lookOfPair(c.a, c.genA);
     return c.kind !== PAIR_KIND.LEASH ? pair * 2 + body : body === 1 ? pair : OWNER_LOOK + pair;
+  }
+
+  /**
+   * The hand with the line is on the partner's side. They change it when they turn, not while the partner is about ahead of them,
+   * behind them or right beside them (`turnSin`, `turnFromM`). With no partner any more it stays as it is.
+   */
+  mirrorOf(world: Readonly<World>, id: number, v: number, x: number, y: number, rot: number, was: boolean, fresh: boolean): boolean {
+    const other = partnerOf(world, id);
+    if (other < 0) return was;
+    const dx = (world.zombies.x[other] as number) - x;
+    const dy = (world.zombies.y[other] as number) - y;
+    const d = Math.hypot(dx, dy);
+    const off = (Math.cos(rot) * dy - Math.sin(rot) * dx) * lineSide(v); // (> 0: on the side it is drawn with the line)
+    if (!fresh && (d < CHAIN_LOOK.turnFromM || Math.abs(off) < d * CHAIN_LOOK.turnSin)) return was;
+    return off < 0;
   }
 
   handle(e: SimEvent): void {
@@ -308,6 +331,10 @@ export class ChainedView implements PairLooks {
       this.setEnd(l.a, c.a, c.genA);
       this.setEnd(l.b, c.b, c.genB);
       if (c.a === this.lastA && c.genA === this.lastGen) l.quietS = 0; // back in my view: it doesn't go tight, it is
+      else {
+        this.growlS = CHAIN_LOOK.growlS.first;
+        this.growls = 0;
+      }
       this.lastA = c.a;
       this.lastGen = c.genA;
     }
@@ -347,8 +374,6 @@ export class ChainedView implements PairLooks {
     l.torn = l.tight = false;
     l.gone = l.snag = l.belly = 0;
     l.quietS = CHAIN_LOOK.hearS;
-    l.growlS = CHAIN_LOOK.growlS.first;
-    l.growls = 0;
     l.alpha = 1;
     return l;
   }
@@ -365,6 +390,7 @@ export class ChainedView implements PairLooks {
       e.x = zv.drawnXs[e.id] as number;
       e.y = zv.drawnYs[e.id] as number;
       e.rot = zv.drawnAngle(e.id);
+      e.mirror = zv.drawnMirror(e.id);
       e.phase = zv.walkPhaseOf(e.id);
     }
     return !Number.isNaN(e.x);
@@ -408,9 +434,9 @@ export class ChainedView implements PairLooks {
       if (groanHeard(this.vis(x, y), x, y)) playSfxAt("zombie_chained_tight", x, y);
     }
     if (tight) l.quietS = 0;
-    if (l.look >= ROPES && live && (l.growlS -= dt) <= 0) {
+    if (l.look >= ROPES && live && (this.growlS -= dt) <= 0) {
       const every = CHAIN_LOOK.growlS.every;
-      l.growlS = every[l.growls++ % every.length] as number;
+      this.growlS = every[this.growls++ % every.length] as number;
       if (groanHeard(this.vis(b.x, b.y), b.x, b.y)) playSfxAt("zombie_dog_growl", b.x, b.y);
     }
     l.tight = tight;
@@ -579,8 +605,9 @@ function tieOf(l: Line, e: End, i: 0 | 1, pose: "walk" | "rage" | "berserk" | "d
   const a = anchorAt(bodyOnLine(l.look, i), pose, k);
   const c = Math.cos(e.rot);
   const s = Math.sin(e.rot);
-  out.x = e.x + c * a.fwd - s * a.side;
-  out.y = e.y + s * a.fwd + c * a.side;
+  const side = e.mirror ? -a.side : a.side;
+  out.x = e.x + c * a.fwd - s * side;
+  out.y = e.y + s * a.fwd + c * side;
   out.h = a.h;
   return out;
 }

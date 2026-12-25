@@ -95,8 +95,8 @@ export class WallSilhouetteView {
         s.setOrigin(img.originX, img.originY)
           .setPosition(img.x, img.y)
           .setRotation(c.rotation)
-          .setDisplaySize(img.displayWidth, img.displayHeight)
-          .setCrop(c.x, c.y, c.w, c.h)
+          .setDisplaySize(img.displayWidth, img.flipY ? -img.displayHeight : img.displayHeight) // Story 15.8: a mirrored body (a crop and `flipY` together don't line up)
+          .setCrop(c.x, img.flipY ? 2 * img.originY * g.frameH - c.y - c.h : c.y, c.w, c.h)
           .setTint(b.color)
           .setAlpha(alpha)
           .setVisible(true);

@@ -45,15 +45,17 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   };
   await p.waitForTimeout(3000); // its pictures are baked
   const L = ["a", "b", "c"], line = `v.lines.find(l=>l.on)`;
-  const pair = async (tag, v, dog = false) => {
+  /** `side` 1: the second of them (the dog) stands south of the first, −1: north. */
+  const pair = async (tag, v, dog = false, side = 1) => {
     await p.evaluate(`window.__k=.5`);
-    await set(v, 4, -0.9, 4.4, 0.9, dog);
+    await set(v, 4, -0.9 * side, 4.4, 0.9 * side, dog);
     await still(tag + "loose-" + L[v], `v.drawn.lines===1&&v.drawn.tight===0&&Math.hypot(z.x[id]-me.x,z.y[id]-me.y)<3.2`);
-    await set(v, 2.6, -1.95, 2.6, 1.95, dog);
+    await set(v, 2.6, -1.95 * side, 2.6, 1.95 * side, dog);
     await still(tag + "tight-" + L[v], `v.drawn.tight===1&&z.x[id]-me.x<1.6`);
     await still(tag + "hit-" + L[v], `${line}?.bend>0.12`);
   };
   await only("pair", async () => { for (const v of [0, 1, 2]) await pair("411-", v); });
+  await only("pair-north", async () => { for (const v of [0, 1, 2]) await pair("411-north-", v, false, -1); });
   await only("berserk", async () => {
     for (const v of [0, 1, 2]) {
       await p.evaluate(`window.__k=.35`);
@@ -76,6 +78,7 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   });
   // an owner and a dog
   await only("leash", async () => { for (const v of [0, 1, 2]) await pair("416-leash-", v, true); });
+  await only("leash-north", async () => { for (const v of [0, 1, 2]) await pair("416-leash-north-", v, true, -1); });
   await only("leash-berserk", async () => {
     for (const v of [0, 1, 2]) for (const left of ["dog", "owner"]) {
       await p.evaluate(`window.__k=.35`);
