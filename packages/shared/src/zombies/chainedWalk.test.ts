@@ -160,6 +160,28 @@ describe("Story 15.8: how the two walk", () => {
     for (const d of [2, 2.5, 3]) expect(at(24, d).sweeps, `edge ${d}`).toBeGreaterThan(0);
   });
 
+  it("beside an edge of the map the line is still tight: whoever stands anywhere beside it is swept, from wherever they come", () => {
+    const far = PLACEHOLDER_MAP.heightM;
+    for (const north of [true, false])
+      for (const [sx, sd] of [[18, 6], [24, 8], [29, 8]] as const) // along it, straight at it, slanting
+        for (let d = 1; d <= 2.5; d += 0.25) {
+          const s = open(8);
+          const y = north ? d : far - d;
+          const sy = north ? sd : far - sd;
+          const hold = (): void => {
+            s.p.hp = s.p.maxHp;
+            s.p.x = s.p.prevX = 24;
+            s.p.y = s.p.prevY = y;
+            s.p.knockTicks = 0;
+          };
+          hold();
+          place(s, s.a, sx, sy);
+          place(s, s.b, sx, sy + 0.8);
+          run(s, 500, {}, hold);
+          expect(sweeps(s), `${north ? "north" : "south"} ${d} m, from ${sx}, ${sd}`).toBeGreaterThan(0);
+        }
+  });
+
   it("in the wave's last rush both go straight at the player and bite; a tight line still sweeps", () => {
     const s = open(6);
     s.p.hp = 1e6;
