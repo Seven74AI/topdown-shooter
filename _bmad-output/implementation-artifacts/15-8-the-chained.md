@@ -238,10 +238,13 @@ So it is not the berserk one, the bites or the line: a pair that does no harm co
 
 **After the review's fixes** the dog's heading changes when a player pushes it, and nothing else in the simulation: who walks where and whom the line hits is as before. The bot runs, the 340 cities and the slow line above were not run again; the 200 cities of the test and its named ones were.
 
+The online room was played again with a rope and with a leash (two phones, one that joins late, a drop and a return, one dies, both die): all as it should be. All stills but the card's were taken again: the old ones showed the line in the far hand.
+
 ### Part B: not checked
 
 - No real phone, no real slow network.
 - How the howl and the growl feel in play.
+- How the change of hand looks in play while the line is tight (stills and tests only).
 - How hard an owner and a dog are for people; bots shoot nearly every pair before it reaches them.
 
 ## Senior Developer Review (AI)
