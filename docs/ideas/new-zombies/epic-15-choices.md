@@ -57,9 +57,23 @@ Review page 2 (19 to 34), sent 2026-12-25: https://claude.ai/artifact/SdLfYd52ty
 
 - **19B**: draw moving legs for the Stalker's blow; the designer sees the drawing first.
 - **24B**: machines still wait the 2 s when the Lineman is the wave's last zombie.
-- **27B**: all six hold pictures for the Grabber, and a sharper walk.
+- **27B**: all six hold pictures for the Grabber, and a sharper walk. Found while building: pictures 5 and 6 of the page are the same as 3 and 2, and the game already plays all six steps, so only the walk changes.
 - **30B**: The Chained's tight line is hidden in the dark, like the bodies.
 - **34B**: the dog doesn't hop back; it has only its howl.
 - **Note**: an icon above a turret that the Lineman switched off (our reading of "downed"); looks to be picked first.
 
 30B and 34B are built with 15.8; the others on the branch `epic-15-choices-2`. Next number: 35.
+
+Page 3 (35 the Stalker's stepping legs, 36 the icon over a switched-off turret, 37 the same on floodlights), sent 2026-12-25: https://claude.ai/artifact/5wM43u7rBZ2foibtVa2d9a (source `docs/art/new-zombies/review-3/`; stills on branch `epic-15-choices-2`). Recommended: 35A, 36C, 37A. Waiting for the answer; next number: 38.
+
+**The designer's answer to page 3, 2026-12-25:** "36B, 37A. Not answered: 35. Note: For the first one, plz redo from scratch the legs looks really off". So: the crossed-out bolt, on turrets and floodlights (built on `epic-15-choices-3`); the Stalker's legs are drawn again from scratch, three takes, for the blow and the run together, and shown before anything is built.
+
+Choice 38 (15.8, 2026-12-25, for the designer at the end): in a corner of the map there is no room for the tied pair to spread, so there they walk straight at you and bite like Walkers, and the line doesn't hit. Without it a player in a corner was never touched by them. 
+
+24B and 27B are in the main version since 2026-12-25 (PR #97, reviewed: 24B clean, 27B two picture fixes, narrow re-review clean).
+
+Choice 39 (icon, 2026-12-25, for the designer at the end): the crossed-out bolt sits lower than on the picked still, on its own machine's top edge. With two turrets stacked it was drawn on the upper one, which still worked. Next number: 40.
+
+The Stalker's legs, round 2 (2026-12-25): takes C (lunge) and D (upright run, recommended), playing live on the page of page 3 (same link, sources in `docs/art/new-zombies/review-4/`; drawings on branch `epic-15-legs`). The back and gown are shorter in both. Waiting for the pick.
+
+**The designer's pick for the Stalker's legs, 2026-12-25:** "35D": the upright run, with the shorter back and gown, built on `epic-15-legs`. The standing, near and death pictures get the same body and are shown to the designer.
