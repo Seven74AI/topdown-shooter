@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>TV mode picks</title>
+<meta name="claude:search" content="Playable proposal for a TV mode in a top-down zombie shooter: one TV shows the game with a dynamic split screen, up to four phones are the controllers. Drive a survivor with on-page sticks or WASD, compare straight and diagonal splits, tap picks and copy the answer. Dark night-street look.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#191b1a;--deep:#101211;--panel:#262a28;--ink:#ece8dc;--dim:#b0b0a4;--line:#454a46;--hot:#e2553d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Impact,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,50px)}h2{font-size:34px}h3{font-size:23px}
+p{margin:8px 0;max-width:68ch}
+.band{padding:28px max(5vw,16px)}.in{max-width:1080px;margin:auto}
+.deep{background:var(--deep)}
+button{font:600 16px/1.2 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:9px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#151716;border-color:var(--ink)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.row>span{color:var(--dim);flex:0 0 76px}
+#tv{display:block;width:100%;aspect-ratio:16/9;background:#000;border:clamp(5px,1vw,11px) solid #050606;border-radius:8px;box-shadow:0 0 0 1px #3b403d}
+.stand{width:26%;height:12px;background:#050606;margin:0 auto 14px;border-radius:0 0 9px 9px}
+#phone{position:relative;width:min(100%,560px);aspect-ratio:19/9;margin:0 auto;background:#1e2220;border:9px solid #050606;border-radius:30px;box-shadow:0 0 0 1px #4b514d;overflow:hidden;user-select:none;-webkit-user-select:none;font-size:14px}
+.scr{position:absolute;inset:0;padding:10px 16px}.scr[hidden]{display:none}
+.pad{position:absolute;bottom:7%;width:min(28%,150px);aspect-ratio:1;border-radius:50%;border:2px solid #747c76;background:#2a2f2c;touch-action:none;cursor:grab;display:grid;place-items:center;color:var(--dim);font-size:13px}
+.pad i{position:absolute;left:31%;top:31%;width:38%;height:38%;border-radius:50%;background:var(--ink);opacity:.9;pointer-events:none}
+.pad b{position:absolute;top:5%;font-weight:500}
+#pl{left:4%}#pr{right:4%}
+.mine{position:absolute;left:35%;right:35%;bottom:9%;display:grid;gap:6px;text-align:center}
+.mine span{border:1px solid var(--line);border-radius:8px;padding:3px 2px;line-height:1.3;background:var(--panel);font-size:13px}
+.hp{position:absolute;left:18px;right:18px;top:12px;display:flex;gap:10px;align-items:center}
+.hp div{flex:1;height:11px;background:#3a403c;border-radius:6px;overflow:hidden}.hp div i{display:block;height:100%;width:78%;background:#3d8bff}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}
+.cards div{background:#d8d0b8;color:#1c1c18;border-radius:5px;padding:7px 8px;line-height:1.2;font-size:13px}.cards b{display:block}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px 28px;margin-top:18px}
+.steps p{color:var(--dim);margin:5px 0}
+.pick{border-top:1px solid var(--line);padding:22px 0}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}
+.opts button{text-align:left;padding:13px 15px;font-weight:400;line-height:1.4;display:block}
+.opts b{display:block;font-size:17px;margin-bottom:3px}.opts em{font-style:normal;font-weight:600;font-size:14px;display:block;margin-top:6px}
+textarea{width:100%;min-height:92px;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px;font:16px/1.5 Barlow,system-ui,sans-serif}
+.note{color:var(--dim);font-size:15px}
+#copy{background:var(--hot);border-color:var(--hot);color:#140705}
+</style></head><body>
+<section class="band deep"><div class="in">
+<h1>One TV, four phones</h1>
+<p>Close together, everyone shares one picture. Walk apart and the screen splits; meet again and it joins. You are <b style="color:#6aa7ff">blue</b>: use the phone below, or WASD.</p>
+<div class="row" id="split"><span>Split</span><button data-v="A">Straight</button><button data-v="B">Diagonal</button></div>
+<canvas id="tv" role="img" aria-label="Live demo of the TV screen with four survivors and a dynamic split screen"></canvas><div class="stand"></div>
+<div class="row" id="team"><span>Friends</span><button data-v="auto">Roam</button><button data-v="near">Stay close</button><button data-v="two">Two and two</button><button data-v="far">All apart</button><button id="run">Pause</button></div>
+<div class="row" id="tabs"><span>Phone</span><button data-v="wave">In a wave</button><button data-v="build">Between waves</button><button data-v="join">Joining</button></div>
+<div id="phone">
+<div class="scr" data-s="wave"><div class="hp"><b>You</b><div><i></i></div><span>$340</span></div><div class="pad" id="pl"><b>Move</b><i></i></div><div class="mine"><span>SMG 24/30</span><span>Swap</span><span>Medkit</span></div><div class="pad" id="pr"><b>Aim + fire</b><i></i></div></div>
+<div class="scr" data-s="build" hidden><b>Shop, only you see your cards</b> · $340 · 22 s<div class="cards"><div><b>Shotgun</b>$250</div><div><b>Body armour</b>$180</div><div><b>Hunting rifle</b>$300</div></div><p style="margin:9px 0 0">Build: pick a turret here, then place it on the TV with your stick.</p></div>
+<div class="scr" data-s="join" hidden><h3 style="margin-top:6px">Join the TV</h3><p>Scan the code on the TV, or type <b>KDRT</b>. Your name, look and unlocks come with you, as today.</p><p>Then tap Ready.</p></div>
+</div>
+<p class="note">A demo of the split and the controls only. Street, survivors and zombies here are stand-ins: the TV would show the real game. Nobody can die here.</p>
+</div></section>
+
+<section class="band"><div class="in"><h2>How a game night goes</h2><div class="steps">
+<div><h3>Open the TV page</h3><p>The TV shows a QR code and a 4-letter code. It has no player of its own.</p></div>
+<div><h3>Scan with 1 to 4 phones</h3><p>Guest or account, as today. The first phone in is the host and starts the run.</p></div>
+<div><h3>Fight on the TV</h3><p>Phones become sticks and buttons. The picture and the sound are on the TV.</p></div>
+<div><h3>Shop on your phone</h3><p>All four shop at the same time, in the same 30 seconds.</p></div>
+<div><h3>A phone drops out</h3><p>The seat is held for 2 minutes, as today. If the TV reloads, it comes back to the same run.</p></div>
+</div></div></section>
+
+<section class="band deep"><div class="in"><h2>The risk to test first: delay</h2>
+<p>Today your own survivor reacts at once, because your phone draws it. Here your thumb goes from the phone to the server, then to the TV. The game adds at least 100 ms of smoothing on top of that, and many TVs add their own delay.</p>
+<p>So the first step is a small test with real phones and a real screen. <b>Proposed limit: 150 ms from thumb to picture, without the TV's own delay.</b> Above that, we fix the delay before building anything else. The same test checks that the screen stays smooth with four views.</p>
+</div></section>
+
+<section class="band"><div class="in"><h2>Your picks</h2><p>Tap one per question, then copy the answer into the chat.</p>
+<div class="row"><button id="reco">Take all recommended</button><button id="clear">Clear</button></div>
+<div id="picks"></div>
+<h3 style="margin:14px 0 10px">Your answer</h3>
+<label for="out" class="note">Add anything you want changed, then copy.</label>
+<textarea id="out"></textarea>
+<div class="row"><button id="copy">Copy answer</button><span id="msg" role="status" style="flex:1"></span></div>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+/* ---------- picks ---------- */
+const Q=[
+["SP","How the screen splits","Try both on the TV above.",[["A","Straight","Halves or quarters. Friends who are close share a view. Easy to read, and lighter to draw.",1],["B","Diagonal","The line turns to point at where the others are. More spectacular, harder to read with 3 or 4 views, heavier to draw."]]],
+["PH","What the phone shows in a wave","",[["A","Sticks and my own stats","Health, ammo, money and my buttons on my phone. The TV stays clean, with a small health bar per player.",1],["B","Sticks only","Everything is on the TV, so you never look down. The TV gets busier."]]],
+["BD","Shop and building","",[["A","Shop on the phone, place on the TV","You pick on your phone and move the building on the TV with your stick.",1],["B","Everything on the phone","The phone also shows a small map to place on. More work to build, and eyes leave the TV."]]],
+["MX","Who can play together","",[["A","Everyone in the room","One TV, 1 to 4 phones. The simplest first version.",1],["B","TV plus friends online","Two on the sofa and two at home, in the same run. More cases to build and test."]]],
+["DV","What must run the TV first","",[["A","A computer plugged into the TV","The most reliable. We also test TV browsers and list which ones work.",1],["B","The TV's own browser","No computer needed, but TV chips are often weak and may not keep up with four views."]]],
+["WH","When","",[["A","Delay test now, build after Epic 15","Epic 15 has one story left. The TV mode then helps your game nights, but v1 comes later.",1],["B","Delay test now, build after v1","The game nights and v1 come first, with today's phone game."]]]];
+const sel={};let touched=false;
+$('#picks').innerHTML=Q.map(q=>`<div class="pick"><h3>${q[0]} · ${q[1]}</h3>${q[2]?`<p class="note">${q[2]}</p>`:''}<div class="opts">${q[3].map(o=>`<button id="${q[0]}-${o[0]}" data-q="${q[0]}" data-o="${o[0]}" aria-pressed="false"><b>${o[0]} · ${o[1]}</b>${o[2]}${o[3]?'<em>Recommended</em>':''}</button>`).join('')}</div></div>`).join('');
+const paint=()=>{$$('#picks button').forEach(b=>b.setAttribute('aria-pressed',sel[b.dataset.q]===b.dataset.o));
+ const lines=Q.map(q=>{const o=q[3].find(o=>o[0]===sel[q[0]]);return `${q[0]}: ${o?o[0]+' ('+o[1]+')':'not picked'}`});
+ const extra=($('#out').value.split('\nNotes:')[1]??'');$('#out').value='TV mode picks\n'+lines.join('\n')+'\nNotes:'+extra;$('#out').style.height='auto';$('#out').style.height=$('#out').scrollHeight+4+'px'};
+$('#picks').onclick=e=>{const b=e.target.closest('button');if(!b)return;const{q,o}=b.dataset;if(sel[q]===o)delete sel[q];else sel[q]=o;paint()};
+$('#reco').onclick=()=>{Q.forEach(q=>sel[q[0]]=q[3].find(o=>o[3])[0]);paint()};
+$('#clear').onclick=()=>{for(const k in sel)delete sel[k];paint()};
+$('#copy').onclick=async()=>{const t=$('#out');const left=Q.filter(q=>!sel[q[0]]).length;try{await navigator.clipboard.writeText(t.value);$('#msg').textContent='Copied.'+(left?` ${left} not picked yet.`:'')}catch{t.focus();t.select();$('#msg').textContent='Copy was blocked: the text is selected, copy it by hand.'}};
+
+/* ---------- demo world (metres) ---------- */
+const W=72,H=50,VW=36,VH=20.25,C=['#3d8bff','#ff8a1f','#34c759','#b05cff'],N=['You','Mia','Tom','Zoe'];
+const B=[[6,5,12,9],[27,4,14,10],[52,5,14,9],[6,21,11,8],[27,22,13,7],[53,21,13,9],[6,37,12,8],[28,37,14,8],[53,38,13,7]];
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const PX=20,map=document.createElement('canvas');map.width=W*PX;map.height=H*PX;
+{const g=map.getContext('2d');g.scale(PX,PX);g.fillStyle='#2b2f30';g.fillRect(0,0,W,H);
+for(let i=0;i<2600;i++){g.fillStyle=R()<.5?'#26292a':'#323738';g.fillRect(R()*W,R()*H,R()*.5,R()*.16)}
+g.strokeStyle='#77755f';g.lineWidth=.14;g.setLineDash([1.4,1.4]);
+for(const y of[17.6,33.2]){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+for(const x of[22.4,47]){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}g.setLineDash([]);
+for(const[x,y,w,h]of B){g.fillStyle='#43484a';g.fillRect(x-1,y-1,w+2,h+2);g.fillStyle='#0c0e0e';g.fillRect(x+.6,y+.7,w,h);g.fillStyle='#4e4a43';g.fillRect(x,y,w,h);g.fillStyle='#3a3833';g.fillRect(x+.45,y+.45,w-.9,h-.9);
+ for(let i=0;i<4;i++){const a=x+1+R()*(w-3),b=y+1+R()*(h-2.6);g.fillStyle='#24231f';g.fillRect(a+.15,b+.2,1.5,1);g.fillStyle='#65625a';g.fillRect(a,b,1.5,1)}}
+for(const[x,y]of[[20,19.8],[45,16],[24.5,34],[49,31.6],[20,3],[49,46],[35,18.4],[66,33],[4,17]]){const l=g.createRadialGradient(x,y,.2,x,y,6);l.addColorStop(0,'rgba(255,214,150,.42)');l.addColorStop(1,'rgba(255,190,110,0)');g.fillStyle=l;g.fillRect(x-6,y-6,12,12)}
+for(const[x,y,c]of[[14,16.4,'#5d2f2b'],[40,18.6,'#3b5059'],[60,34.2,'#66614c'],[21.3,27,'#4b5348']]){g.fillStyle='#111';g.fillRect(x+.2,y+.25,4.2,1.8);g.fillStyle=c;g.fillRect(x,y,4.2,1.8);g.fillStyle='#161a1b';g.fillRect(x+1,y+.2,.6,1.4);g.fillRect(x+2.8,y+.2,.5,1.4)}}
+const P=C.map((c,i)=>({x:23+i%2*2,y:17+(i>>1)*2,ax:1,ay:0,cd:0,path:null}));
+const Z=Array.from({length:70},()=>({x:0,y:0,h:0,hit:0})),S=[];
+const spawn=z=>{let t=0;do{z.x=R()*W;z.y=R()*H;t++}while(t<60&&(inB(z.x,z.y,.4)||P.some(p=>Math.hypot(p.x-z.x,p.y-z.y)<10)));z.hp=2;z.v=1+R()*.7};
+const inB=(x,y,r)=>B.some(b=>x>b[0]-r&&x<b[0]+b[2]+r&&y>b[1]-r&&y<b[1]+b[3]+r);
+const push=(o,r)=>{for(const b of B){const x0=b[0]-r,x1=b[0]+b[2]+r,y0=b[1]-r,y1=b[1]+b[3]+r;if(o.x>x0&&o.x<x1&&o.y>y0&&o.y<y1){const d=[o.x-x0,x1-o.x,o.y-y0,y1-o.y],m=Math.min(...d);if(m===d[0])o.x=x0;else if(m===d[1])o.x=x1;else if(m===d[2])o.y=y0;else o.y=y1}}o.x=Math.min(W-1,Math.max(1,o.x));o.y=Math.min(H-1,Math.max(1,o.y))};
+Z.forEach(spawn);
+/* friends walk along the streets: nodes at crossings, shortest path by BFS */
+const NX=[3,22.4,47,69],NY=[2,17.6,33.2,47.5],node=i=>({x:NX[i%4],y:NY[i>>2]});
+const near=p=>{let b=0,d=1e9;for(let i=0;i<16;i++){const n=node(i),e=Math.hypot(n.x-p.x,n.y-p.y);if(e<d){d=e;b=i}}return b};
+const bfs=(a,b)=>{const pr={[a]:-1},q=[a];while(q.length){const n=q.shift();if(n===b)break;const x=n%4,y=n>>2;for(const m of[x>0&&n-1,x<3&&n+1,y>0&&n-4,y<3&&n+4])if(m!==false&&!(m in pr)){pr[m]=n;q.push(m)}}const o=[];for(let n=b;n!==-1;n=pr[n])o.unshift(n);return o};
+let team='auto',phase=0,T=0;
+const goal=(i)=>{const me=P[0],m=team==='auto'?['near','two','near','far'][Math.floor(T/9)%4]:team;
+ const off=[[0,0],[2.2,1],[-1.8,1.8],[.4,-2.2]][i];
+ if(m==='near'||(m==='two'&&i===1))return{x:me.x+off[0],y:me.y+off[1],f:1};
+ const c=[0,3,12,15].map(node).sort((a,b)=>Math.hypot(b.x-me.x,b.y-me.y)-Math.hypot(a.x-me.x,a.y-me.y));
+ if(m==='two')return i===2?c[0]:{x:P[2].x+1.8,y:P[2].y+1.2,f:2};
+ return c[i-1]};
+const step=(p,i,dt)=>{const g=goal(i);let d=Math.hypot(g.x-p.x,g.y-p.y),tx=g.x,ty=g.y;
+ if(d>7){const a=near(p),b=near(g),k=bfs(a,b);let n=node(k[0]);const n1=k[1]!==undefined&&node(k[1]);if(n1&&(Math.hypot(n.x-p.x,n.y-p.y)<1.6||(Math.hypot(n1.x-p.x,n1.y-p.y)<Math.hypot(n1.x-n.x,n1.y-n.y)&&(Math.abs(p.x-n.x)<1.6||Math.abs(p.y-n.y)<1.6)&&(Math.abs(p.x-n1.x)<1.6||Math.abs(p.y-n1.y)<1.6))))n=n1;tx=n.x;ty=n.y;d=Math.hypot(tx-p.x,ty-p.y)}
+ if(d>.6){p.x+=(tx-p.x)/d*4.5*dt;p.y+=(ty-p.y)/d*4.5*dt}push(p,.45)};
+/* ---------- input ---------- */
+const stick={pl:{x:0,y:0},pr:{x:0,y:0}},keys={};
+for(const id of['pl','pr']){const el=$('#'+id),k=el.querySelector('i');let pid=null;const mv=e=>{const r=el.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick[id].x=x;stick[id].y=y;k.style.transform=`translate(${x*80}%,${y*80}%)`};
+ const up=e=>{if(e.pointerId!==pid)return;pid=null;stick[id].x=stick[id].y=0;k.style.transform=''};
+ el.onpointerdown=e=>{pid=e.pointerId;try{el.setPointerCapture(pid)}catch{}mv(e)};el.onpointermove=e=>{if(e.pointerId===pid)mv(e)};el.onpointerup=el.onpointercancel=up}
+const typing=()=>document.activeElement?.tagName==='TEXTAREA';
+addEventListener('keydown',e=>{if(!typing())keys[e.code]=1});addEventListener('keyup',e=>{keys[e.code]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+/* ---------- sim ---------- */
+const sim=dt=>{T+=dt;const me=P[0];let mx=stick.pl.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),my=stick.pl.y+(keys.KeyS?1:0)-(keys.KeyW?1:0);const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}if(l>.1){me.x+=mx*4.5*dt;me.y+=my*4.5*dt;push(me,.45)}
+ for(let i=1;i<4;i++)step(P[i],i,dt);
+ P.forEach((p,i)=>{p.cd-=dt;const man=i===0&&Math.hypot(stick.pr.x,stick.pr.y)>.3;let t=null,d=9;if(man){const q=Math.hypot(stick.pr.x,stick.pr.y);p.ax=stick.pr.x/q;p.ay=stick.pr.y/q;t=1}else{for(const z of Z){const e=Math.hypot(z.x-p.x,z.y-p.y);if(e<d){d=e;t=z}}if(t){p.ax=(t.x-p.x)/d;p.ay=(t.y-p.y)/d}else if(i===0&&l>.1){p.ax=mx/Math.min(l,1);p.ay=my/Math.min(l,1)}}
+  if(t&&p.cd<=0){p.cd=.22;S.push({x:p.x+p.ax*.7,y:p.y+p.ay*.7,vx:p.ax*26,vy:p.ay*26,t:.38})}});
+ for(const z of Z){let b=P[0],d=1e9;for(const p of P){const e=Math.hypot(p.x-z.x,p.y-z.y);if(e<d){d=e;b=p}}z.hit-=dt;z.h=Math.atan2(b.y-z.y,b.x-z.x);if(d>.9){z.x+=Math.cos(z.h)*z.v*dt;z.y+=Math.sin(z.h)*z.v*dt}for(let k=0;k<3;k++){const o=Z[Math.random()*Z.length|0],ex=z.x-o.x,ey=z.y-o.y,e=Math.hypot(ex,ey);if(o!==z&&e<.8&&e>.01){z.x+=ex/e*.06;z.y+=ey/e*.06}}push(z,.35)}
+ for(let i=S.length-1;i>=0;i--){const s=S[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.t-=dt;let dead=s.t<=0||inB(s.x,s.y,0);if(!dead)for(const z of Z)if(Math.hypot(z.x-s.x,z.y-s.y)<.6){z.hp--;z.hit=.12;z.x+=s.vx*.01;z.y+=s.vy*.01;if(z.hp<=0)spawn(z);dead=true;break}if(dead)S.splice(i,1)}};
+/* ---------- who shares a view ---------- */
+const parts=(()=>{const o=[],go=(i,g)=>{if(i===4){o.push(g.map(a=>[...a]));return}for(const a of g){a.push(i);go(i+1,g);a.pop()}g.push([i]);go(i+1,g);g.pop()};go(0,[]);return o.sort((a,b)=>a.length-b.length)})();
+const box=g=>{const x=g.map(i=>P[i].x),y=g.map(i=>P[i].y),a=Math.min(...x),b=Math.max(...x),c=Math.min(...y),d=Math.max(...y);return{x:(a+b)/2,y:(c+d)/2,w:b-a,h:d-c}};
+/* pane rects, 0..1 of the screen, for a partition; null when a group does not fit its pane */
+const lay=(gs,k)=>{const b=gs.map(box),n=gs.length;let r;
+ if(n===1)r=[[0,0,1,1]];
+ else if(n===2){const dx=b[1].x-b[0].x,dy=b[1].y-b[0].y,v=[dx<0?[.5,0,.5,1]:[0,0,.5,1],dx<0?[0,0,.5,1]:[.5,0,.5,1]],h=[dy<0?[0,.5,1,.5]:[0,0,1,.5],dy<0?[0,0,1,.5]:[0,.5,1,.5]];const f=q=>q.every((c,i)=>b[i].w<=(VW*c[2]-5)*k&&b[i].h<=(VH*c[3]-4.5)*k);const o=Math.abs(dx)*.56>=Math.abs(dy)?[v,h]:[h,v];r=f(o[0])?o[0]:f(o[1])?o[1]:null;return r}
+ else if(n===3){const m=gs.findIndex(g=>g.length>1),o=[0,1,2].filter(i=>i!==m).sort((i,j)=>b[i].y-b[j].y),left=b[m].x<=(b[o[0]].x+b[o[1]].x)/2;r=[];r[m]=[left?0:.5,0,.5,1];r[o[0]]=[left?.5:0,0,.5,.5];r[o[1]]=[left?.5:0,.5,.5,.5]}
+ else{const o=[0,1,2,3].sort((i,j)=>b[i].y-b[j].y),q=(a,y)=>a.sort((i,j)=>b[i].x-b[j].x).forEach((i,x)=>r[i]=[x*.5,y,.5,.5]);r=[];q(o.slice(0,2),0);q(o.slice(2),.5);return r}
+ return r.every((c,i)=>b[i].w<=(VW*c[2]-5)*k&&b[i].h<=(VH*c[3]-4.5)*k)?r:null};
+let cur=parts[0],curR=[[0,0,1,1]],held=0,mode='A',cams={};
+const choose=dt=>{held+=dt;const now=lay(cur,1);if(now){if(held>.8){for(const p of parts){if(p.length>=cur.length)break;const r=lay(p,.8);if(r){cur=p;curR=r;held=0;return}}const s=lay(cur,.92);if(s&&JSON.stringify(s)!==JSON.stringify(curR)&&held>1.6){curR=s;held=0}}}
+ else{for(const p of parts){const r=lay(p,.95);if(r){cur=p;curR=r;held=0;return}}}};
+const clipPoly=(poly,nx,ny,c)=>{const o=[];poly.forEach((a,i)=>{const b=poly[(i+1)%poly.length],da=a[0]*nx+a[1]*ny-c,db=b[0]*nx+b[1]*ny-c;if(da<=0)o.push(a);if(da*db<0){const t=da/(da-db);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}});return o};
+const diag=()=>{const n=cur.length,full=[[0,0],[16,0],[16,9],[0,9]];if(n===1)return[full];const b=cur.map(box),mx=b.reduce((a,c)=>a+c.x,0)/n,my=b.reduce((a,c)=>a+c.y,0)/n;
+ const s=b.map((c,i)=>({i,a:Math.atan2(c.y-my,c.x-mx)})).sort((p,q)=>p.a-q.a);const min=n===2?Math.PI:n===3?1.7:1.3;
+ for(let k=0;k<30;k++)for(let i=0;i<n;i++){const p=s[i],q=s[(i+1)%n];let g=q.a-p.a+(i===n-1?Math.PI*2:0);if(g<min){const e=(min-g)/2;p.a-=e/2;q.a+=e/2}}
+ const at=[];s.forEach(p=>at[p.i]=[8+Math.cos(p.a)*3,4.5+Math.sin(p.a)*3]);
+ return at.map((p,i)=>at.reduce((poly,q,j)=>j===i?poly:clipPoly(poly,q[0]-p[0],q[1]-p[1],((q[0]**2+q[1]**2)-(p[0]**2+p[1]**2))/2),full))};
+/* ---------- drawing ---------- */
+const cv=$('#tv'),g=cv.getContext('2d');let cw=0,ch=0;
+const fit=()=>{const d=Math.min(2,devicePixelRatio||1),w=Math.round(cv.clientWidth*d);if(w!==cw){cw=cv.width=w;ch=cv.height=Math.round(w*9/16)}};
+const guy=(p,i)=>{g.save();g.translate(p.x,p.y);g.strokeStyle=C[i];g.lineWidth=.12;g.beginPath();g.arc(0,0,.75,0,7);g.stroke();g.rotate(Math.atan2(p.ay,p.ax));g.fillStyle='#0b0c0c';g.fillRect(.2,-.1,1,.2);g.fillStyle='#59605a';g.beginPath();g.ellipse(0,0,.34,.52,0,0,7);g.fill();g.fillStyle=C[i];g.fillRect(-.36,-.24,.26,.48);g.fillStyle='#c9a283';g.beginPath();g.arc(.05,0,.23,0,7);g.fill();g.restore()};
+const view=(cx,cy,x0,y0,x1,y1,sc)=>{g.drawImage(map,0,0,W,H);
+ g.globalCompositeOperation='lighter';for(const p of P){const a=Math.atan2(p.ay,p.ax),l=g.createRadialGradient(p.x,p.y,.5,p.x,p.y,9);l.addColorStop(0,'rgba(235,225,190,.30)');l.addColorStop(1,'rgba(235,225,190,0)');g.fillStyle=l;g.beginPath();g.moveTo(p.x,p.y);g.arc(p.x,p.y,9,a-.42,a+.42);g.fill()}g.globalCompositeOperation='source-over';
+ for(const z of Z){if(z.x<x0-1||z.x>x1+1||z.y<y0-1||z.y>y1+1)continue;g.save();g.translate(z.x,z.y);g.rotate(z.h);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(-.1,.12,.45,.55,0,0,7);g.fill();g.fillStyle=z.hit>0?'#fff':'#5d6350';g.beginPath();g.ellipse(0,0,.3,.48,0,0,7);g.fill();g.fillRect(.1,-.42,.5,.15);g.fillRect(.1,.27,.5,.15);g.fillStyle=z.hit>0?'#fff':'#8d9274';g.beginPath();g.arc(.06,0,.22,0,7);g.fill();g.restore()}
+ g.strokeStyle='#ffe2a0';g.lineWidth=.09;g.beginPath();for(const s of S){g.moveTo(s.x,s.y);g.lineTo(s.x-s.vx*.03,s.y-s.vy*.03)}g.stroke();P.forEach(guy);
+ g.font='600 .85px Barlow,sans-serif';g.textAlign='center';P.forEach((p,i)=>{g.fillStyle='#ece8dc';g.fillText(N[i],p.x,p.y-1.05)})};
+const draw=dt=>{fit();const s=cw/16,full=[[0,0],[16,0],[16,9],[0,9]];
+ const polys=mode==='B'?diag():curR.map(r=>[[r[0]*16,r[1]*9],[(r[0]+r[2])*16,r[1]*9],[(r[0]+r[2])*16,(r[1]+r[3])*9],[r[0]*16,(r[1]+r[3])*9]]);
+ const next={};g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,cw,ch);
+ cur.forEach((grp,i)=>{const poly=polys[i];if(poly.length<3)return;const b=box(grp),xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),px=(Math.min(...xs)+Math.max(...xs))/2,py=(Math.min(...ys)+Math.max(...ys))/2;
+  let ox=px,oy=py;if(mode==='B'&&cur.length>1){ox=xs.reduce((a,c)=>a+c,0)/xs.length;oy=ys.reduce((a,c)=>a+c,0)/ys.length}
+  const zoomW=cur.length>1?VW:Math.min(VW,Math.max(24,b.w+8,(b.h+7)*16/9));const pc=cams[grp.join()]||Object.entries(cams).find(([k])=>k.split(',').some(n=>grp.includes(+n)))?.[1]||{x:b.x,y:b.y,w:zoomW,ox,oy};
+  const e=1-Math.exp(-dt*7),c={x:pc.x+(b.x-pc.x)*e,y:pc.y+(b.y-pc.y)*e,w:pc.w+(zoomW-pc.w)*e,ox:pc.ox+(ox-pc.ox)*e,oy:pc.oy+(oy-pc.oy)*e};next[grp.join()]=c;
+  const m=16/c.w;g.save();g.setTransform(s,0,0,s,0,0);g.beginPath();poly.forEach((p,j)=>j?g.lineTo(...p):g.moveTo(...p));g.closePath();g.clip();
+  g.translate(c.ox,c.oy);g.scale(m,m);
+  /* keep the view inside the map */
+  const L=(c.ox-Math.min(...xs))/m,Ri=(Math.max(...xs)-c.ox)/m,U=(c.oy-Math.min(...ys))/m,D=(Math.max(...ys)-c.oy)/m;const cx=Math.min(W-Ri,Math.max(L,c.x)),cy=Math.min(H-D,Math.max(U,c.y));
+  g.translate(-cx,-cy);view(cx,cy,cx-L,cy-U,cx+Ri,cy+D);
+  /* arrows to friends in other views */
+  if(cur.length>1)P.forEach((p,j)=>{if(grp.includes(j))return;const a=Math.atan2(p.y-b.y,p.x-b.x);g.save();g.translate(b.x+Math.cos(a)*(b.w/2+2.4),b.y+Math.sin(a)*(b.h/2+2.4));g.rotate(a);g.fillStyle=C[j];g.beginPath();g.moveTo(.6,0);g.lineTo(-.4,-.5);g.lineTo(-.4,.5);g.fill();g.restore()});
+  g.restore()});
+ cams=next;g.setTransform(s,0,0,s,0,0);
+ if(cur.length>1){g.strokeStyle='#050606';g.lineWidth=.13;g.lineJoin='round';polys.forEach(p=>{g.beginPath();p.forEach((q,j)=>j?g.lineTo(...q):g.moveTo(...q));g.closePath();g.stroke()})}
+ g.textAlign='center';g.fillStyle='rgba(10,12,11,.82)';g.fillRect(6.4,.18,3.2,.62);g.fillStyle='#ece8dc';g.font='700 .42px "Barlow Condensed",sans-serif';g.fillText('Wave 4 · 70 left',8,.64);
+ P.forEach((p,i)=>{const x=3.1+i*2.5;g.fillStyle='rgba(10,12,11,.82)';g.fillRect(x,8.2,2.3,.6);g.fillStyle=C[i];g.fillRect(x+.12,8.6,2.06*[.78,.9,.55,1][i],.1);g.textAlign='left';g.fillStyle='#ece8dc';g.font='600 .32px Barlow,sans-serif';g.fillText(N[i],x+.12,8.5)})};
+/* ---------- controls and loop ---------- */
+let on=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0,vis=true;
+const group=(id,get,set)=>{const bs=$$(`#${id} [data-v]`),p=()=>bs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===get()));bs.forEach(b=>b.onclick=()=>{set(b.dataset.v);p()});p()};
+let tab='wave';group('split',()=>mode,v=>{mode=v;cams={}});group('team',()=>team,v=>{team=v});group('tabs',()=>tab,v=>{tab=v;$$('.scr').forEach(s=>s.hidden=s.dataset.s!==v)});
+const lab=()=>$('#run').textContent=on?'Pause':'Play';lab();$('#run').onclick=()=>{on=!on;lab()};
+const io=new IntersectionObserver(e=>vis=e[0].isIntersecting);io.observe(cv);
+const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(vis){if(on){sim(dt);choose(dt)}draw(on?dt:0)}requestAnimationFrame(loop)};
+window.__demo={get cur(){return cur},P};
+/* keep picks and notes across a page update */
+const boot=d=>{if(d?.sel)Object.assign(sel,d.sel);paint();if(d?.out)$('#out').value=d.out;requestAnimationFrame(loop)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({sel,out:$('#out').value}));hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
