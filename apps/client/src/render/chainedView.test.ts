@@ -617,7 +617,9 @@ describe("Story 15.8, review of part B, M1: the line is in the hand on the partn
       for (let k = 0; k < 40; k++) {
         s.frame(1, true);
         const top = (s.zv as unknown as { top: (FakeObject | undefined)[] }).top[id];
-        if (top?.visible) tops++, expect([top.flipY, img(s, id).flipY]).toEqual([true, true]);
+        if (!top?.visible) continue;
+        tops++;
+        expect([top.flipY, img(s, id).flipY]).toEqual([true, true]);
       }
       expect(tops).toBeGreaterThan(5);
     }
@@ -662,7 +664,9 @@ describe("Story 15.8, review of part B, M1: the line is in the hand on the partn
     for (let k = 0; k < 40; k++) {
       west(s, -3.8, 1);
       const top = (s.zv as unknown as { top: (FakeObject | undefined)[] }).top[id];
-      if (top) tops.add(top), expect(top.flipY).toBe(true);
+      if (!top) continue;
+      tops.add(top);
+      expect(top.flipY).toBe(true);
     }
     expect(tops.size).toBeGreaterThan(0);
     for (const i of [s.a, s.b]) killZombie(s.w, i, "p0", "pistol");
