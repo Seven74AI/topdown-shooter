@@ -43,6 +43,7 @@ export class ViewLookers {
   private readonly homeX = new Float64Array(SLOTS);
   private readonly homeY = new Float64Array(SLOTS);
   private readonly homeMask = new Int32Array(SLOTS);
+  private readonly home: (LayoutView | null)[] = new Array<LayoutView | null>(SLOTS).fill(null);
   /** Per two slots: how much one counts in the other's picture. */
   private readonly share = new Float64Array(SLOTS * SLOTS);
   private fresh = true;
@@ -65,6 +66,7 @@ export class ViewLookers {
         this.homeX[s] = v.x;
         this.homeY[s] = v.y;
         this.homeMask[s] = v.mask;
+        this.home[s] = v;
         break;
       }
     }
@@ -83,6 +85,7 @@ export class ViewLookers {
     this.k.fill(0);
     this.share.fill(0);
     this.homeMask.fill(0);
+    this.home.fill(null);
     this.fresh = true;
   }
 
@@ -90,12 +93,15 @@ export class ViewLookers {
   forView(map: SplitMap, i: number, out: Lookers): Lookers {
     out.n = 0;
     const v = i === WHOLE_SCREEN ? null : (map.layout.views[i] as LayoutView);
+    let mask = v ? v.mask : 0;
+    // a view that slides shut still belongs to those who left from it: their picture fades, it doesn't end
+    if (v && mask === 0) for (let s = 0; s < SLOTS; s++) if (map.here[s] !== 1 && this.home[s] === v) mask |= 1 << s;
     for (let s = 0; s < SLOTS; s++) {
       let k = this.k[s] as number;
       if (k <= 0) continue;
-      if (v && (v.mask & (1 << s)) === 0) {
+      if (v && (mask & (1 << s)) === 0) {
         let share = 0;
-        for (let a = 0; a < SLOTS; a++) if ((v.mask & (1 << a)) !== 0) share = Math.max(share, this.share[a * SLOTS + s] as number);
+        for (let a = 0; a < SLOTS; a++) if ((mask & (1 << a)) !== 0) share = Math.max(share, this.share[a * SLOTS + s] as number);
         k *= share;
       }
       if (k > 0) out.add(this.x[s] as number, this.y[s] as number, k);

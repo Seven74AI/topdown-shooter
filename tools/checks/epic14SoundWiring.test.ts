@@ -87,6 +87,8 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     // Story 16.5: a TV's pools are drawn by `paintView`: from `updateDarkness`, or by each view's camera once the scene's update is over
     expect(scene.split("this.floodlightView?.update(")).toHaveLength(3);
     expect(part(scene, "private readonly paintView = ", "\n  };")).toContain("this.floodlightView?.update(");
+    // its review L3: last, what was made or moved in depth while painting is put in its place (the camera asks for its objects next)
+    expect(part(scene, "private readonly paintView = ", "\n  };").trimEnd()).toMatch(/this\.children\.depthSort\(\);[^\n]*$/);
     expect(part(scene, "private updateDarkness(", "\n  }\n")).toContain("this.paintView(WHOLE_SCREEN");
     expect(scene.split("this.paintView")).toHaveLength(3);
     expect(scene).toContain("this.splitCams.beforeView = this.paintView;");

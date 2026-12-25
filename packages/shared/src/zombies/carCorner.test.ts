@@ -323,5 +323,6 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 16.4: re-pinned (was 2187501549) only because the TV's numbers (`controls.json › tv`) change `balance.version` (checked: without
  * them in the version 2187501549 comes back). Its review: re-pinned (was 321197478) only for more of those numbers (checked the same way).
  * Story 16.5: re-pinned (was 3155549059) only for ten more numbers there (checked: with the files before them 3155549059 comes back).
+ * Its review: re-pinned (was 3186720969) only for `slowFps` and `fastFps` there (checked the same way).
  */
-const GOLDEN_DIGEST = 3186720969;
+const GOLDEN_DIGEST = 4275957006;

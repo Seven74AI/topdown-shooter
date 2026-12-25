@@ -2548,6 +2548,7 @@ export class GameScene extends Phaser.Scene {
     const rainH = (rainW * map.screenH) / map.screenW;
     this.cityView?.weather(world, v.x - rainW / 2, v.y - rainH / 2, rainW, rainH, box);
     this.cityView?.placeVignette(v.x - screenW / 2, v.y - screenH / 2, screenW, screenH);
+    this.children.depthSort(); // a camera asks for its objects next: what was made or moved in depth just now is in its place (else nothing to do)
   };
   private readonly addToSplit = (p: PlayerState, id: string): void => {
     const m = this.splitCams?.map;

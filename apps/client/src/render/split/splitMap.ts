@@ -108,6 +108,21 @@ export class SplitMap {
     return this.edge(i, (tx - p.cx) / far, (ty - p.cy) / far, insetPx, 0, 0, out, far);
   }
 
+  /** `halfW` × `halfH` px and `insetPx` more round it fit in the middle of view `i` (not in a sliver that slides open or shut). */
+  fits(i: number, insetPx: number, halfW: number, halfH: number): boolean {
+    const p = (this.layout.views[i] as LayoutView).poly;
+    for (let k = 0; k < p.n; k++) {
+      const j = k + 1 === p.n ? 0 : k + 1;
+      const ex = (p.x[j] as number) - (p.x[k] as number);
+      const ey = (p.y[j] as number) - (p.y[k] as number);
+      const len = Math.hypot(ex, ey);
+      if (len < 1e-6) continue;
+      const deep = (ex * (p.cy - (p.y[k] as number)) - ey * (p.cx - (p.x[k] as number))) / len;
+      if (deep * this.ppm < insetPx + (Math.abs(ey) * halfW + Math.abs(ex) * halfH) / len) return false;
+    }
+    return p.n >= 3;
+  }
+
   /**
    * From the middle of view `i` along (dirX, dirY) (length 1), at most `farM` metres: the last place where `halfW` × `halfH` px and
    * `insetPx` more round it still fit in the view.

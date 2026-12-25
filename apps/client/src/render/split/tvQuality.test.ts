@@ -81,4 +81,39 @@ describe("Story 16.5 (AC 8): the TV's own quality", () => {
     run(q, { ms: 0 }, tv.slowWindowS + 0.5, 20);
     expect([q.step, q.straight]).toEqual([0, true]);
   });
+
+  it.each([23.976, 24, 25, 29.97, 30])("review M2: a display of %f Hz is not a slow computer", (hz) => {
+    for (const jitter of [0, 2]) {
+      const q = new TvQuality(tv, 2);
+      let r = 1;
+      let changes = 0;
+      for (let i = 0; i < 120 * hz; i++) {
+        r = (r * 48271) % 2147483647;
+        // now and then a picture is missed
+        const at = i + Math.floor(i / 97);
+        if (q.frame(100 + (at * 1000) / hz + (r / 2147483647) * jitter, true)) changes++;
+      }
+      expect([changes, q.step, q.straight]).toEqual([0, 0, false]);
+    }
+  });
+
+  it.each([49.95, 50, 60])("review M2: on a display of %f Hz it finds its way back up", (hz) => {
+    const q = new TvQuality(tv, 2);
+    const c = { ms: 0 };
+    run(q, c, tv.slowWindowS + 0.5, 20);
+    expect(q.step).toBe(1);
+    let r = 1;
+    const t0 = c.ms;
+    for (let i = 1; i < (tv.fastHoldS + 2 * tv.slowWindowS) * hz; i++) {
+      r = (r * 48271) % 2147483647;
+      q.frame(t0 + (i * 1000) / hz + (r / 2147483647) * 2, true);
+    }
+    expect(q.step).toBe(0);
+  });
+
+  it.each([24, 25, 26])("review M2: a computer that manages only %i a second on a 60 Hz display is slow", (fps) => {
+    const q = new TvQuality(tv, 2);
+    for (let i = 0; i < 4 * tv.slowWindowS * fps; i++) q.frame(100 + (Math.ceil((i * 60) / fps) * 1000) / 60, true);
+    expect([q.step, q.straight]).toEqual([2, true]);
+  });
 });

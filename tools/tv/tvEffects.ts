@@ -4,7 +4,8 @@
  *   npx tsx tools/tv/tvEffects.ts <out folder> views <stage 1–5> [diagonal|straight] [dark|fog]    1 to 4 views
  *   npx tsx tools/tv/tvEffects.ts <out folder> slide <stage> [diagonal|straight] [dark]        two part and meet again, frame by frame
  *   npx tsx tools/tv/tvEffects.ts <out folder> marks <stage> [diagonal|straight] [dark]        a boss, an event, loot, an objective, pings
- *   npx tsx tools/tv/tvEffects.ts <out folder> lost <stage> [diagonal|straight] [dark|fog]    the graphics are lost and come back; then a second run
+ *   npx tsx tools/tv/tvEffects.ts <out folder> lost <stage> [diagonal|straight] [dark|fog]    the graphics the graphics are lost and come back; then three more runs, and which textures each adds
+ *   npx tsx tools/tv/tvEffects.ts <out folder> leave <stage> [diagonal|straight]    a boss, the lights go out in a split, one survivor after the other is out
  *   npx tsx tools/tv/tvEffects.ts <out folder> slow <stage>    a computer too slow for all of it (this container): what the TV does by itself
  */
 import { BOSS_ATTACK, BOSS_STATE, C2S, DROP_PHASE, EVENT_KINDS, EVENT_PHASE, LOOT_BAG, OBJECTIVE_STATE, TWIST_KINDS, changeDecayStage, gearBit, setForcedBlackout, spawnZombie } from "@topdown/shared";
@@ -53,7 +54,11 @@ if (what === "views") {
     const g = (globalThis as any).__game;
     const own = g.textures.getTextureKeys().filter((k: string) => k.startsWith("fx_darkness_gl"));
     const px = own.reduce((n: number, k: string) => n + g.textures.get(k).getSourceImage(0).width * g.textures.get(k).getSourceImage(0).height, 0);
-    return { views: g.scene.getScene("Game").splitCams.layout.count, own, mb: +((px * 4) / 1e6).toFixed(2), textures: g.textures.getTextureKeys().length };
+    const keys: string[] = g.textures.getTextureKeys();
+    const last: string[] = (globalThis as any).__keys ?? [];
+    (globalThis as any).__keys = keys;
+    const size = (k: string): string => { const i = g.textures.get(k).getSourceImage(0); return `${k} ${i?.width}x${i?.height}`; };
+    return { views: g.scene.getScene("Game").splitCams.layout.count, own, mb: +((px * 4) / 1e6).toFixed(2), textures: keys.length, added: last.length ? keys.filter((k) => !last.includes(k)).map(size) : [], gone: last.filter((k) => !keys.includes(k)) };
   });
   await page.waitForTimeout(2000);
   await page.screenshot({ path: `${out}/${tag}-before.png` });
@@ -67,25 +72,77 @@ if (what === "views") {
   await page.waitForTimeout(4000);
   await page.screenshot({ path: `${out}/${tag}-after.png` });
   results["after"] = await state();
-  // a second run on the same page
-  const s = server as any;
-  s.endRun(s.controller, 1);
-  await until("the results", () => server.state.phase === "results");
-  await page.waitForTimeout(1000);
-  phones[0]!.send(C2S.LOBBY_RETURN, {});
-  await until("the lobby", () => server.state.phase === "lobby");
-  for (const r of phones) r.send(C2S.LOBBY_SET_READY, { ready: true });
-  await until("everyone ready again", () => [...server.members.values()].every((m) => server.state.players.get(m.playerId)?.ready === true));
-  phones[0]!.send(C2S.RUN_START, {});
-  await until("the second run", () => server.controller?.world.run.phase === "build" && server.controller.world !== world, 20_000);
-  const again = server.controller!.world;
-  again.debug.godMode = true;
-  changeDecayStage(again, stage);
-  if (dark) setForcedBlackout(again, 10);
-  (SCENES["4 views"] as [number, number][]).forEach(([x, y], i) => Object.assign(again.players.get(`p${i}`)!, { x, y, prevX: x, prevY: y }));
-  await page.waitForTimeout(6000);
-  await page.screenshot({ path: `${out}/${tag}-second-run.png` });
-  results["second run"] = await state();
+  // more runs on the same page
+  for (const name of ["second run", "third run", "fourth run"]) {
+    const s = server as any;
+    const old = server.controller!.world;
+    s.endRun(s.controller, 1);
+    await until("the results", () => server.state.phase === "results");
+    await page.waitForTimeout(1000);
+    phones[0]!.send(C2S.LOBBY_RETURN, {});
+    await until("the lobby", () => server.state.phase === "lobby");
+    for (const r of phones) r.send(C2S.LOBBY_SET_READY, { ready: true });
+    await until("everyone ready again", () => [...server.members.values()].every((m) => server.state.players.get(m.playerId)?.ready === true));
+    phones[0]!.send(C2S.RUN_START, {});
+    await until(name, () => server.controller?.world.run.phase === "build" && server.controller.world !== old, 20_000);
+    const again = server.controller!.world;
+    again.debug.godMode = true;
+    changeDecayStage(again, stage);
+    if (dark) setForcedBlackout(again, 10);
+    (SCENES["4 views"] as [number, number][]).forEach(([x, y], i) => Object.assign(again.players.get(`p${i}`)!, { x, y, prevX: x, prevY: y }));
+    await page.waitForTimeout(6000);
+    await page.screenshot({ path: `${out}/${tag}-${name.replaceAll(" ", "-")}.png` });
+    results[name] = await state();
+  }
+} else if (what === "leave") {
+  world.run.phase = "wave";
+  const hold = setInterval(() => Object.assign(world.boss, { x: 24, y: 28, state: BOSS_STATE.WALK, stateTicks: 1, hp: 900, maxHp: 1000, gapTicks: 1e6, number: 1 }), 10);
+  // per drawn view: is what is drawn in the order of its depth; per frame: how clear the fog is where the lone survivor was
+  await page.evaluate(() => {
+    const G = (globalThis as any).__game.scene.getScene("Game");
+    const log = ((globalThis as any).__log = { paints: 0, unsorted: 0, madeInSplit: 0, clear: [] as number[], frames: 0 });
+    const paint = G.splitCams.beforeView;
+    G.splitCams.beforeView = (i: number, box: unknown) => {
+      const had = G.darknessView.glImage;
+      paint(i, box);
+      if (!had && G.darknessView.glImage) log.madeInSplit++;
+      const l = G.children.list;
+      log.paints++;
+      for (let k = 1; k < l.length; k++) if (l[k]._depth < l[k - 1]._depth) { log.unsorted++; break; }
+      const v = G.splitCams.layout.views[i];
+      if (v === (globalThis as any).__lone) log.clear.push(+(G.lookers.n ? Math.max(...G.lookers.k.slice(0, G.lookers.n)) : 0).toFixed(2));
+    };
+    (globalThis as any).__game.events.on("postrender", () => log.frames++);
+  });
+  const at = async (name: string): Promise<void> => {
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${out}/${tag}-${name.replaceAll(" ", "-")}.png` });
+    results[name] = await page.evaluate(() => {
+      const g = (globalThis as any).__game.scene;
+      const { paints, unsorted, madeInSplit, frames } = (globalThis as any).__log;
+      return { views: g.getScene("Game").splitCams?.layout.count, panels: Array.from(g.getScene("Hud").bossHud.viewPanels, (p: any) => p?.visible ?? "none"), strokes: g.getScene("Hud").bossHud.chevrons.visible ? g.getScene("Hud").bossHud.chevrons.commandBuffer.length : 0, paints, unsorted, madeInSplit, frames };
+    });
+  };
+  put([[22, 6], [25, 6], [23, 8], [26, 5]]);
+  await at("1 view far from the boss");
+  put([[22, 26], [25, 26], [23, 25], [26, 25]]);
+  await at("all at the boss");
+  put([[4, 5], [23, 25], [26, 25], [44, 5]]); // (the boss's view between the two others in the list)
+  await at("two walked off");
+  setForcedBlackout(world, 10);
+  await at("lights out in the split");
+  await page.evaluate(() => {
+    const l = (globalThis as any).__game.scene.getScene("Game").splitCams.layout;
+    (globalThis as any).__lone = l.views.slice(0, l.count).find((v: any) => v.mask === 1 || v.mask === 8);
+  });
+  const lone = await page.evaluate(() => Math.log2((globalThis as any).__lone.mask));
+  world.players.get(`p${lone}`)!.status = "out";
+  await at("the lone one is out");
+  results["the lone one's clear circle, frame by frame"] = await page.evaluate(() => (globalThis as any).__log.clear.slice(-45).join(" "));
+  clearInterval(hold);
+  world.players.forEach((p) => (p.status = "out"));
+  await at("everyone is out");
+  await at("a moment later");
 } else if (what === "slow") {
   put(SCENES["4 views"] as [number, number][]);
   await page.evaluate(() => delete (globalThis as any).__game.scene.getScene("Game").tvQuality.frame); // the real one again

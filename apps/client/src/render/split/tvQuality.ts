@@ -3,6 +3,12 @@ import type { Balance } from "@topdown/shared";
 type Tv = Pick<Balance["controls"]["tv"], "slowFps" | "fastFps" | "slowWindowS" | "fastHoldS">;
 /** A frame that takes longer is a stopped page, not a slow computer (ms). */
 const PAUSE_MS = 1000;
+/**
+ * A display of 24 or 25 pictures a second is no slow computer: its frames come evenly. On a 60 Hz one a computer that slow waits
+ * now two, now three pictures. From this rate on, frames that differ by less than this from the one before (ms, the mean) are even.
+ */
+const EVEN_FPS = 23;
+const EVEN_MS = 3;
 
 /**
  * Story 16.5 (AC 8): the TV's own quality, for as long as a run lasts. Too slow over `slowWindowS`: one step down (0 as chosen, up
@@ -15,6 +21,9 @@ export class TvQuality {
   private lastMs = -1;
   private sinceMs = 0;
   private frames = 0;
+  private lastGap = 0;
+  /** The sum of the steps from one frame's time to the next one's (ms). */
+  private uneven = 0;
   /** How long it has been quick without a break (s). */
   private quickS = 0;
   private holdS: number;
@@ -36,15 +45,17 @@ export class TvQuality {
       this.restart(nowMs);
       return false;
     }
-    this.frames++;
+    if (this.frames++ > 0) this.uneven += Math.abs(gap - this.lastGap);
+    this.lastGap = gap;
     const s = (nowMs - this.sinceMs) / 1000;
     if (s < this.tv.slowWindowS) return false;
     const fps = this.frames / s;
     // window by window: quick frames of long ago hide no slow ones
+    const even = fps >= EVEN_FPS && this.uneven / this.frames < EVEN_MS;
     this.sinceMs = nowMs;
-    this.frames = 0;
+    this.frames = this.uneven = 0;
     this.quickS = fps < this.tv.fastFps ? 0 : this.quickS + s;
-    if (fps < this.tv.slowFps) return this.down();
+    if (fps < this.tv.slowFps) return !even && this.down();
     if (this.quickS < this.holdS) return false;
     this.quickS = 0;
     this.rose = this.step > 0; // (quick for as long after a step up: that one is kept)
@@ -64,7 +75,7 @@ export class TvQuality {
 
   private restart(nowMs: number): void {
     this.sinceMs = nowMs;
-    this.frames = 0;
+    this.frames = this.uneven = 0;
     this.quickS = 0;
   }
 }

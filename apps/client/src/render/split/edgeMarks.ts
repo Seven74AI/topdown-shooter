@@ -60,7 +60,8 @@ export class EdgeMarks {
 /** Tried on both sides of the way to the target until a free place is found (radians). */
 const TURN = Math.PI / 90;
 const TURNS = 90;
-const BOXES = 48;
+/** At most 36 marks (or 20 and 12 arrows to survivors), 8 for the boss, and the HUD's plates and buttons. */
+const BOXES = 64;
 
 /**
  * Where marks stand at the edges of the TV's views: on the way from the view's middle to the target, all of it inside the view (so
@@ -90,7 +91,11 @@ export class EdgePlacer {
   /** What stands at (x, y) in any view (they never overlap, so one list does). */
   keep(x: number, y: number, halfW: number, halfH: number): void {
     if (this.n >= BOXES) return;
-    this.box.set([x, y, halfW, halfH], this.n++ * 4);
+    const at = this.n++ * 4;
+    this.box[at] = x;
+    this.box[at + 1] = y;
+    this.box[at + 2] = halfW;
+    this.box[at + 3] = halfH;
   }
 
   /**
@@ -99,7 +104,7 @@ export class EdgePlacer {
    */
   place(map: SplitMap, i: number, x: number, y: number, reach: number, halfW: number, halfH: number, out: { x: number; y: number; angle: number }, tail = 0): boolean {
     const v = map.layout.views[i] as LayoutView;
-    if (v.poly.n < 3 || v.poly.holds(x - v.x, y - v.y)) return false;
+    if (v.poly.n < 3 || v.poly.holds(x - v.x, y - v.y) || !map.fits(i, reach, halfW, halfH)) return false;
     const to = Math.atan2(y - v.y - v.poly.cy, x - v.x - v.poly.cx);
     for (let k = 0; k <= 2 * TURNS; k++) {
       const a = to + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * TURN;

@@ -1026,9 +1026,9 @@ export const tvSchema = z
     fogShareM: z.number().min(0.01).max(50).default(3),
     /** The clear circle of a survivor who comes or goes grows or shrinks for this long (s). */
     fogFadeS: z.number().min(0.01).max(10).default(0.5),
-    /** A slow TV computer: under `slowFps` over `slowWindowS` the quality steps down; `fastHoldS` at `fastFps` or more: one step back up. */
-    slowFps: z.number().min(1).max(240).default(30),
-    fastFps: z.number().min(1).max(240).default(50),
+    /** A slow TV computer: under `slowFps` over `slowWindowS` the quality steps down; `fastHoldS` at `fastFps` or more: one step back up. Both stay clear of the rates of displays (24, 25, 30, 50, 60). */
+    slowFps: z.number().min(1).max(240).default(27),
+    fastFps: z.number().min(1).max(240).default(45),
     slowWindowS: z.number().min(0.5).max(60).default(5),
     fastHoldS: z.number().min(1).max(600).default(30),
     /** A phone's inputs wait this long on the TV before they move its survivor, so a late one leaves no gap. */

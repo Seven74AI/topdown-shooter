@@ -60,8 +60,8 @@ Sound, the TV's display (16.6), new looks.
 
 - `render/split/splitCameras.ts`: each view's camera (`ViewCamera`) calls `beforeView` in its `preRender`, before Phaser asks which objects it shows. `GameScene.paintView` then makes that view's picture: the plan of its lights, its fog, eyes, sparkle, light pools, rain, and the place of the vignette. All views share the same objects and textures, one after the other.
 - **Darkness:** `DarknessView.updateView` paints one layer, the size of the screen, for each view in turn: only the part the view needs is painted and drawn. At the cap a view keeps the lights of its own survivors (`DarknessInputs.keeps`).
-- **Who sees in a view:** `render/split/lookers.ts`. A view's fog and eyes are those of its own survivors, and of another view's as long as both views still look at almost the same place (`fogShareM`). Every change takes `fogFadeS` at the fastest, so a split or a join shows no step.
-- **Marks:** `edgeMarks.ts` (the list and the places, no Phaser) and `EdgeMarkView.ts` (drawing). Events, objectives, loot, the Radio's crate and pings add what they point at; `EdgePlacer` finds a free place at the edge of each view that doesn't show it.
+- **Who sees in a view:** `render/split/lookers.ts`. A view's fog and eyes are those of its own survivors, and of another view's as long as both views still look at almost the same place (`fogShareM`). Every change takes `fogFadeS` at the fastest, so a split or a join shows no step; a view that slides shut still belongs to who left from it (review M1: before, their fog ended in one frame).
+- **Marks:** `edgeMarks.ts` (the list and the places, no Phaser) and `EdgeMarkView.ts` (drawing). Events, objectives, loot, the Radio's crate and pings add what they point at; `EdgePlacer` finds a free place at the edge of each view that doesn't show it, and none in a view too small for the mark (review L4: before, such a mark stood over the line).
 - **Quality:** `render/split/tvQuality.ts`.
 
 ### Numbers
@@ -87,7 +87,7 @@ The JavaScript part alone: 3.7 → 9.7 ms slanted (× 2.6), 3.7 → 8.5 ms strai
 - A TV with one view uses the same marks, so nothing changes shape at a split.
 - **A Fog wave with the lights on** (Story 14.1) also has its rings per view: the darkness layer then holds only the fog. The phone's drawn ring is unchanged. The comment in `FogView` that called this case "a dev cheat only" was out of date.
 - **The blackout starts and ends in one frame**, as on a phone (Story 6.3, F1: no fade), in all views at the same frame.
-- **Quality "as today"**: today's code steps down once after a check and never back up. A TV now has its own ladder in a run: down through the same steps under 30 fps over 5 s, up again after 30 s over 50 fps, twice as long after a step up that failed. Used up and still too slow: straight lines for the rest of the run. The device's own choice isn't changed. A phone keeps its one check.
+- **Quality "as today"**: today's code steps down once after a check and never back up. A TV now has its own ladder in a run: down through the same steps under 27 fps over 5 s, up again after 30 s over 45 fps (review M2: 30 and 50 are rates of real displays), twice as long after a step up that failed. Used up and still too slow: straight lines for the rest of the run. The device's own choice isn't changed. A phone keeps its one check.
 - The swing of an axe shakes nothing on a TV: it belongs to one player.
 - Zombies of another view's survivors are drawn faintly under this view's fog, as `ZombieView` hides only what nobody sees.
 
@@ -95,7 +95,7 @@ The JavaScript part alone: 3.7 → 9.7 ms slanted (× 2.6), 3.7 → 8.5 ms strai
 
 - Browser, 4 scripted phones on a real server, every picture looked at (`tools/tv/tvEffects.ts`): 1 to 4 views at stage 1 slanted, 3 straight, 5 slanted, 5 in a blackout slanted and straight, 3 in a Fog wave slanted; marks with a boss at stage 1 straight and stage 3 in a blackout slanted; a boss half over a line (drawn in the one view, a panel in the other); a 12 m beam that reaches a line (cut there, the other view stays dark).
 - Frame by frame: two pairs part and meet at stage 5 in a blackout (slanted and straight) and in a Fog wave (slanted); lights on and off with 4 views (straight). No black frame, flash or pop.
-- A lost graphics context: the same picture after it as before; then a second run on the same page: right, no more textures of ours than before (stage 5, blackout).
+- A lost graphics context: the same picture after it as before; then three more runs on the same page: right, the same two layers of 1.3 MB each time (stage 5, blackout). All textures together: 293, 303 after the loss, then 323, 292 and 327: nothing grows from run to run, see the review.
 - This container is a slow computer: steps 1 and 2, then straight lines, 12 s after the start of the check; the ☰ menu says so; nothing is stored.
 - **AC 10:** `tools/tv/phonePixels.ts`, the unchanged code against this branch: 15 of 15 pictures identical (stages 1, 3, 5, stage 5 at 5 %, stage 3 at 20 %).
 
@@ -107,19 +107,38 @@ The JavaScript part alone: 3.7 → 9.7 ms slanted (× 2.6), 3.7 → 8.5 ms strai
 
 ### Notes for the merge
 
-- **Balance:** ten numbers in `controls.json › tv`. The digest in `carCorner.test.ts` is re-pinned (3155549059 → 3186720969; checked: without the numbers the old one comes back). Whoever lands second re-pins it.
+- **Balance:** ten numbers in `controls.json › tv`. The digest in `carCorner.test.ts` is re-pinned (3155549059 → 4275957006 after the review; checked: without the numbers the old one comes back). Whoever lands second re-pins it.
 - **Near 16.7:** `controller/**`, the shop, `placement.ts`, the ghosts and the build messages are untouched. `GameScene.ts`: `paintView`, `showMarks`, `shakeNear`, the quality ladder. `HudScene.ts`: `beginMarks` and the drawing order at the end of `update`. `InRunMenu.tsx` and `menuItems.ts`: one line each.
 - `bossCue` gives the reach of a shake (`shakeWithinM`) instead of its strength, as each view has its own distance.
 - Two tests that read `GameScene.ts` as text follow the new places: `render/firefighterView.test.ts` (cold air before both plans) and `tools/checks/epic14SoundWiring.test.ts` (light pools after the Lineman's tick, for every caller).
 - No protocol bump, no server change.
-- **For 16.6:** the ear still uses the rectangle round all views, but which Bloater's swell is heard goes by the nearest view (`offSplit.ts`).
+- **For 16.6:** the ear still uses the rectangle round all views, but a Bloater's swell is heard when the box round any view covers it (`offSplit.ts`).
 
 ### File List
 
-New: `apps/client/src/render/split/EdgeMarkView.ts`, `apps/client/src/render/split/edgeMarks.test.ts`, `apps/client/src/render/split/edgeMarks.ts`, `apps/client/src/render/split/lookers.ts`, `apps/client/src/render/split/offSplit.ts`, `apps/client/src/render/split/tvQuality.test.ts`, `apps/client/src/render/split/tvQuality.ts`, `apps/client/src/render/split/viewEffects.test.ts`, `tools/tv/phonePixels.ts`, `tools/tv/tvEffects.ts`, `tools/tv/tvStage.ts`.
+New: `apps/client/src/scenes/bossHud.test.ts`, `apps/client/src/render/split/EdgeMarkView.ts`, `apps/client/src/render/split/edgeMarks.test.ts`, `apps/client/src/render/split/edgeMarks.ts`, `apps/client/src/render/split/lookers.ts`, `apps/client/src/render/split/offSplit.ts`, `apps/client/src/render/split/tvQuality.test.ts`, `apps/client/src/render/split/tvQuality.ts`, `apps/client/src/render/split/viewEffects.test.ts`, `tools/tv/phonePixels.ts`, `tools/tv/tvEffects.ts`, `tools/tv/tvStage.ts`.
 
 Changed: `apps/client/src/render/firefighterView.test.ts`, `tools/checks/epic14SoundWiring.test.ts`, `apps/client/src/net/tvSettingsStore.test.ts`, `apps/client/src/net/tvSettingsStore.ts`, `apps/client/src/render/BuildingView.ts`, `apps/client/src/render/EventView.ts`, `apps/client/src/render/LootBagView.ts`, `apps/client/src/render/ObjectiveView.ts`, `apps/client/src/render/PingView.ts`, `apps/client/src/render/RadioDropView.ts`, `apps/client/src/render/TurretView.ts`, `apps/client/src/render/ZombieDeathView.ts`, `apps/client/src/render/ZombieView.ts`, `apps/client/src/render/bossCue.test.ts`, `apps/client/src/render/bossCue.ts`, `apps/client/src/render/city/CityView.ts`, `apps/client/src/render/city/DustView.ts`, `apps/client/src/render/city/RainView.ts`, `apps/client/src/render/city/rainLook.test.ts`, `apps/client/src/render/darkness/DarknessView.ts`, `apps/client/src/render/darkness/EyesView.ts`, `apps/client/src/render/darkness/darknessPlan.ts`, `apps/client/src/render/darkness/fakeScene.testkit.ts`, `apps/client/src/render/darkness/glLayer.ts`, `apps/client/src/render/fog/FogView.ts`, `apps/client/src/render/fog/fog.test.ts`, `apps/client/src/render/fog/screenFog.ts`, `apps/client/src/render/split/splitCameras.ts`, `apps/client/src/render/split/splitMap.ts`, `apps/client/src/render/split/splitOverlay.ts`, `apps/client/src/scenes/BossHud.ts`, `apps/client/src/scenes/GameScene.ts`, `apps/client/src/scenes/HudScene.ts`, `apps/client/src/scenes/hudModel.ts`, `apps/client/src/settings/settings.ts`, `apps/client/src/sim/NetSimHost.boss.test.ts`, `apps/client/src/ui/InRunMenu.tsx`, `apps/client/src/ui/menuItems.ts`, `packages/shared/src/config/balance/controls.json`, `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/zombies/carCorner.test.ts`, `tools/tv/tvBrowser.ts`, `_bmad-output/implementation-artifacts/sprint-status.yaml` (the 16.5 line).
 
 ### Change Log
 
 - 2026-12-25: built, status review.
+- 2026-12-26: review findings fixed.
+
+## Senior Developer Review (AI)
+
+Fresh session, head `ec5f9bc`, 2026-12-25: changes needed, 1 high, 2 medium, 6 low. Confirmed by it: a light added in one view changed no pixel in the other three; 15 of 15 phone pictures identical. All findings were right and are fixed; the tests named here fail on `ec5f9bc`, except where noted.
+
+- [x] **H1** The TV froze when everyone was out after a boss had been in the middle view: `BossHud.viewPanels` has holes. Skipped now, and typed so. `bossHud.test.ts`.
+- [x] **M1** A lone survivor's fog circle ended in one frame while their view was still sliding shut. That view now still belongs to those who left from it, so it fades over `fogFadeS`; the share of a neighbour in the same picture had the same jump and fades too. `edgeMarks.test.ts`.
+- [x] **M2** Displays of 24 to 30 Hz were judged slow, 50 Hz never quick. Limits 27 and 45. **24 and 25 Hz** are under 27, so there the evenness decides: from 23 frames a second on, frames that come evenly (under 3 ms from one to the next, on average) are the display's own rate and never slow. A computer that manages 24 to 26 on a 60 Hz display waits now two, now three pictures, which is far from even, and still steps down. Accepted: on a display that isn't a multiple of 60 (50, 120, 144 Hz) a computer that holds an exact 24 or 25 keeps its quality, and on one of 30 Hz or less a step once taken stays, as 45 is never reached. `tvQuality.test.ts`.
+- [x] **L1** The chevrons and time bar go with the panels on a TV too. `bossHud.test.ts`.
+- [x] **L2** `EdgePlacer.keep` writes four numbers, no array. `edgeMarks.test.ts`.
+- [x] **L3** `paintView` ends with the display list's own depth sort. It does nothing unless something was made or moved in depth while painting, and so also covers the rain's change to ash, which making the layer early would not. A text check in `epic14SoundWiring.test.ts`; on the page: a layer made during a split, every painted view in depth order.
+- [x] **L4** `SplitMap.fits`: a view with less room than the mark needs gets none. The arrows to the survivors keep their clamp. `edgeMarks.test.ts`.
+- [x] **L5** 64 boxes. `edgeMarks.test.ts`.
+- [x] **L6** `phonePixels.ts` takes its port from 6100 on. No test.
+- [x] **Records** corrected above: the fog of who leaves, a mark's room, the ear for 16.6.
+- [x] **Textures over a lost context and more runs** (`tvEffects.ts lost`, four runs, stage 5, blackout): 293, 303, 323, 292, 327. No growth per run and nothing from Epic 16. After the loss: ten `survivorpose_*` pictures, made once. Per run: that run's `city_static_<run>_0`, the sheets of its random cast (`chars_*`) and the seven or eight `fx_mirror_*` of its darkness, while the last run's are freed. A cast with the Chained has 24 sheets more, hence the ups and downs.
+
+`tools/tv/tvEffects.ts leave` plays H1, M1 and L3 on the real page (stage 3 slanted, stage 5 straight): the panels were shown, missing, shown; no error, the circle fades over the frames of half a second.

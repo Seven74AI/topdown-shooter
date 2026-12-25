@@ -1,5 +1,5 @@
 import { loadBalance } from "@topdown/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EdgeMarks, EdgePlacer, MARK_MAX, markShare } from "./edgeMarks";
 import { ViewLookers, WHOLE_SCREEN, Lookers } from "./lookers";
 import { ScreenLayout } from "./screenLayout";
@@ -96,6 +96,45 @@ describe("Story 16.5: the marks at the edges of the TV's views", () => {
   });
 });
 
+describe("Story 16.5 review: room for the marks", () => {
+  const out = { x: 0, y: 0, angle: 0 };
+  it("L4: a view that has less room than a mark needs gets none, not one over its lines", () => {
+    const m = at([[5, 7], [42, 25]]);
+    const v = m.layout.views[0]!;
+    const p = new EdgePlacer();
+    let placed = 0;
+    let refused = 0;
+    for (let half = 5; half < 400; half += 5) {
+      p.begin(0);
+      if (!p.place(m, 0, 47, 31, 10, half, half, out)) {
+        refused++;
+        continue;
+      }
+      placed++;
+      for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        expect(v.poly.holds((out.x + cx * half - W / 2) / m.ppm, (out.y + cy * half - H / 2) / m.ppm)).toBe(true);
+      }
+    }
+    expect(placed).toBeGreaterThan(5);
+    expect(refused).toBeGreaterThan(5);
+  });
+
+  it("L2, L5: a full TV's boxes are all kept, without making anything", () => {
+    const m = at(FOUR);
+    const p = new EdgePlacer();
+    p.begin(0);
+    const set = vi.spyOn(Float64Array.prototype, "set");
+    for (let i = 0; i < 10; i++) p.block(-1000, 0, 1, 1);
+    for (let i = 0; i < 44; i++) p.keep(-1000, 0, 1, 1);
+    expect(p.place(m, 0, 40, 25, 10, HALF, HALF, out)).toBe(true);
+    const first = { ...out };
+    expect(p.place(m, 0, 40, 25, 10, HALF, HALF, out)).toBe(true);
+    expect(set).not.toHaveBeenCalled();
+    set.mockRestore();
+    expect(Math.max(Math.abs(out.x - first.x), Math.abs(out.y - first.y))).toBeGreaterThanOrEqual(2 * HALF - 1e-6);
+  });
+});
+
 describe("Story 16.5: who sees in each view", () => {
   it("apart, each view has its own survivors only; the whole screen has everyone", () => {
     const m = at(FOUR);
@@ -154,5 +193,44 @@ describe("Story 16.5: who sees in each view", () => {
     expect(l.forView(m, 0, out).k[1]).toBeCloseTo(0.5, 9);
     l.update(m, tv.fogFadeS);
     expect(l.forView(m, 0, out).n).toBe(1);
+  });
+
+  it.each(["diagonal", "straight"] as const)("review M1, %s: a view whose only survivor leaves slides shut with their fog fading, for them and for a neighbour they shared it with", (style) => {
+    // apart, and right after a split (both views still look at almost the same place)
+    for (const places of [[[5, 7], [42, 25]], [[14, 15], [34, 15]]] as const) {
+      const m = at(places, style);
+      const l = new ViewLookers(tv);
+      const out = new Lookers();
+      const step = (): void => {
+        m.layout.update(1 / 60, m.x, m.y, m.here, W / H, 48, 32, style);
+        l.update(m, 1 / 60);
+      };
+      step();
+      for (let f = 0; f < 600 && m.layout.count < 2; f++) {
+        m.x[0] = m.x[0]! - 0.05;
+        m.x[1] = m.x[1]! + 0.05;
+        step();
+      }
+      for (let f = 0; f < 3; f++) step();
+      expect(m.layout.count).toBe(2);
+      const v = m.layout.views.find((w) => w.mask === 2)!;
+      const seen = (x: number, y: number): number => {
+        const i = m.layout.views.indexOf(v);
+        return i < m.layout.count ? l.forView(m, i, out).near(x, y, 0.5) : -1;
+      };
+      const was = [seen(m.x[1]!, m.y[1]!), seen(m.x[0]!, m.y[0]!)];
+      expect(was[0]).toBe(1);
+      m.here[1] = 0;
+      let frames = 0;
+      for (let f = 0; f < 120; f++) {
+        step();
+        const now = [seen(m.x[1]!, m.y[1]!), seen(m.x[0]!, m.y[0]!)];
+        if (now[0]! < 0) break; // shut
+        if (v.mask === 0) frames++;
+        for (const s of [0, 1]) expect(Math.abs(now[s]! - was[s]!)).toBeLessThan(0.05);
+        was.splice(0, 2, ...now);
+      }
+      expect(frames).toBeGreaterThan(5);
+    }
   });
 });

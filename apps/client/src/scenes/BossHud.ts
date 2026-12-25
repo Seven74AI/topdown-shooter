@@ -172,7 +172,7 @@ export class BossHud {
     } else if (this.banner.visible) this.banner.setVisible(false);
     const views = m.marks && m.split && tv ? m.split : null;
     if (views && tv) this.drawViews(m, views, tv.placer, tv.scale, tv.fullM, t);
-    else if (this.viewPanels.length > 0) for (const p of this.viewPanels) p.setVisible(false);
+    else if (this.viewPanels.length > 0) for (const p of this.viewPanels) p?.setVisible(false);
     // The edge panel (screen px from the model's camera).
     const sx = views ? w / 2 : (m.bossX - m.camX) * m.camZoom; // (a TV's views have their own)
     const sy = views ? h / 2 : (m.bossY - m.camY) * m.camZoom;
@@ -181,8 +181,8 @@ export class BossHud {
       if (this.panel.visible) {
         this.panel.setVisible(false);
         this.plate.setVisible(false);
-        if (!views) this.chevrons.clear().setVisible(false);
       }
+      if (!views && this.chevrons.visible) this.chevrons.clear().setVisible(false); // (a TV's too, which has no `panel`)
       if (!views && this.timeBar.visible) this.timeBar.clear().setVisible(false);
       return;
     }
@@ -250,8 +250,8 @@ export class BossHud {
     }
   }
 
-  /** Story 16.5: a TV's panels, one per view (made when a boss first needs them). */
-  private readonly viewPanels: Phaser.GameObjects.Image[] = [];
+  /** Story 16.5: a TV's panels, one per view (made when that view first needs it: there are holes). */
+  private readonly viewPanels: (Phaser.GameObjects.Image | undefined)[] = [];
   private readonly viewAt = { x: 0, y: 0, angle: 0 };
 
   /**

@@ -35,7 +35,7 @@ const EVERY = 30;
 mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)("playwright") as { chromium: { launch(o: object): Promise<any> } };
 const root = a ? resolve(a) : resolve(import.meta.dirname, "../../apps/client");
-const web = await createServer({ root, configFile: resolve(root, "vite.config.ts"), logLevel: "error", cacheDir: resolve(out, ".vite"), server: { port: 6000 + Math.floor(Math.random() * 90), hmr: false } });
+const web = await createServer({ root, configFile: resolve(root, "vite.config.ts"), logLevel: "error", cacheDir: resolve(out, ".vite"), server: { port: 6100 + Math.floor(Math.random() * 90), hmr: false } });
 await web.listen();
 const url = `http://127.0.0.1:${(web.httpServer!.address() as { port: number }).port}`;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
