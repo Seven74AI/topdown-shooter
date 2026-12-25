@@ -233,6 +233,7 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 - `apps/server/src/rooms/schema/syncState.test.ts`
 - `apps/server/src/rooms/schema/syncState.ts`
 - `apps/server/src/run/grabberBandwidth.test.ts` (new)
+- `apps/server/src/run/RunController.ts`
 - `apps/server/src/run/grabberCheat.test.ts` (new)
 - `docs/art/15-7-grabber/game/shoot-held-mark.mjs` (new)
 - `docs/art/15-7-grabber/game/shoot-online.mjs` (new)
@@ -305,7 +306,7 @@ Eight runs are few, and these differences are chance: **not one bot was held.** 
 
 Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and rules no test held. 526 held cases without a violation. Fixed on the merged head.
 
-- [x] **M1, a view that stands still bought time.** The server believed any view up to `lateS` old. Now it compares the view with the number of the input: a phone makes one input per tick of its own time, so the two run together however slow the line is, and an input's number can't be forged (only the next one is accepted). `grabLead` follows that lead until the snatch; from then until the arms are shut a view more than `viewSlackS` (0.15 s) behind it isn't believed. `viewDrift` lets the lead shrink by a quarter tick an input, for a line that gets slower. The review asked for "the delay from before plus a margin"; by delay an honest phone on a bad line needs up to 0.25 s of margin, by input number at most 0.12 s, so this is the tighter one. **What is left to a cheater:** 0.15 s from a view that stops at the snatch, 0.35 s at most from one that stops at the warning; it was 1.5 s. In a hold only `lateS` counts: a late view there costs only the player who sends it. `grabberCheat.test.ts` (through `RunController`, 40 seeds a case).
+- [x] **M1, a view that stands still bought time.** The server believed any view up to `lateS` old. Now it compares the view with the number of the input: a phone makes one input per tick of its own time, so the two run together however slow the line is, and an input's number can't be forged (only the next one is accepted). `grabLead` follows that lead until the snatch; from then until the arms are shut a view more than `viewSlackS` (0.15 s) behind it isn't believed. `viewDrift` lets the lead shrink by a quarter tick an input, for a line that gets slower. The review asked for "the delay from before plus a margin"; by delay an honest phone on a bad line needs up to 0.25 s of margin, by input number at most 0.12 s, so this is the tighter one. **What is left to a cheater:** see R1 below (the first version of this fix claimed 0.35 s at most, which was wrong). In a hold only `lateS` counts: a late view there costs only the player who sends it. `grabberCheat.test.ts` (through `RunController`, 40 seeds a case).
 - [x] **M2, behind a full ring of Walkers it never warns.** Stays (main session's choice 28): whoever is ringed by six is in trouble enough. Pinned in `grabberReview.test.ts`.
 - [x] **L1, the Behemoth moved a held player.** A charge that hits ends the hold (3 s safe, as after any). Its walk and an objective's prop leave a held player where they are. **One more than asked:** whoever is still inside such a prop when it turns solid has to be put out of it, and that ends the hold too; before, they were moved up to 1.6 m with the hold going on.
 - [x] **L2, the ring round a safe player.** `grab` says until which tick they are safe.
@@ -319,8 +320,19 @@ Review of `fa7d28b` by a fresh agent, 2026-12-25: 0 high, 2 medium, 10 low, and 
 - [x] **The 0.47 m arm gap** was real and needs no slow line: a phone glides the Grabber behind the player over a tick, while its state already says HOLD, and the "something keeps it back" rule then drew it where it still was. That rule now waits 0.15 s.
 - **The grenade launcher's 0 damage from 4 m** is the weapon, not the Grabber: a shell flies as far as the stick is pushed (12 m at full), so it went over. Pushed a third of the way it does 40, to a holder and to a Walker alike; at full 0 to both.
 
+### Re-review 1 (of `eba7c5e` and `d87e9bd`): 1 medium, 2 low, test gaps
+
+- [x] **R1, M1 could still be beaten for about 25 ticks,** in three ways: a view that is always 29 ticks late; one that slides back a little on every input; a new tab, or a drop and return, in the middle of the snatch (the input numbers start again at 1 while `grabLead` belongs to the old ones).
+  - Before the arms are shut a view on a new input is never believed more than `viewLateS` (1.0 s) late. `lateS` (1.5 s) stays for silent phones. The nine line rows were run again: the same, number for number.
+  - When the input numbers start again (`restartGrabLead`, called by `resetInputs`, `cancelDrop` and `returnPlayer`), somebody who is being snatched is judged by the present until that is over. The lead is not set to the present tick: a new tab that sends its first input late would still be believed that much too old. Everybody else's lead is counted anew.
+  - **What is left:** a view that stops at the snatch gains 0.15 s. A changed phone that claims a slow line all along, or slides into one, gains up to about 0.75 s against a normal line. Accepted by the main session (`deferred-work.md`): it can't be told from an honest slow line.
+- [x] **R2, R3 (low):** accepted by the main session, no change. Their text is still to come from the main session.
+- [x] **Guards without a test:** the 3 s only for who was held, `breakGrab` on a free player, a view from the future, old inputs, the snapshot's safe time, the ring's tick, a reused slot in `GrabberView`, and the takeover in a real room. 14 more deliberate breaks, each fails a test. Not tested: that `GameScene` asks `holdShown` for the held mark (`holdShown` itself is).
+- `carCorner` digest 1183062659 → 2295395964, only `viewLateS` in the balance version (without it the old one comes back).
+
 ## Change Log
 
 - 2026-12-25: built (rules, prediction, wire, bots, art, view, sounds, tests, stills); ready for review.
 - 2026-12-25: merged with master (15.4 to 15.6): numbers, digest, seeds and lists as above; crossing tests.
 - 2026-12-25: addressed the code review: 2 medium, 10 low, the missing tests and the two loose ends (M2 and L8 stay as they are).
+- 2026-12-25: addressed re-review 1 (R1 and the missing tests; R2 and R3 accepted).
