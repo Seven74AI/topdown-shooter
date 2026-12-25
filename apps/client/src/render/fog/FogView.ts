@@ -168,7 +168,7 @@ export class FogView {
   update(world: World, plan: DarknessPlan, dtS: number): void {
     this.t += dtS;
     this.plan = plan;
-    const on = this.fog.on;
+    const on = this.fog.on && this.fog.watchers < 2;
     const style = Math.max(0, collapseStyleAt(world));
     this.style = style;
     this.inDarkness = on && isBlackout(world);

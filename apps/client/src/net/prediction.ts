@@ -6,6 +6,7 @@ import {
   TICK_DT_S,
   addPlayer,
   createWorld,
+  removePlayer,
   setInput,
   step,
   type Balance,
@@ -84,6 +85,8 @@ export class Predictor {
   private alpha = 0;
   /** Story 5.7: the ack seq at which the last knock seen ends (ack + knockTicks): a new knock has another. */
   private knockEndSeq = -1;
+  /** Story 16.4: how far `glideFrom` glides instead of jumping: a knock's own limit until its slide is drawn. */
+  private glideM = PREDICTION_SNAP_M;
   private readonly errorBuckets = new Float64Array(PREDICTION_ERROR_BUCKETS);
   private bucket = 0;
   private bucketSteps = 0;
@@ -275,6 +278,7 @@ export class Predictor {
     // While the server still slides this knock (`knockTicks` > 0), the slide's offset is still decaying:
     // keep the knock's limit for the running total too (else a 0.15 m correction on top of a 2 m slide snaps).
     const knockLimit = knockStepMm === chargeStepMm ? PREDICTION_CHARGE_SNAP_M : PREDICTION_KNOCK_SNAP_M;
+    if (newKnock) this.glideM = knockLimit;
     const snapM = newKnock ? knockLimit : PREDICTION_SNAP_M;
     const totalSnapM = newKnock || knockTicks > 0 ? knockLimit : PREDICTION_SNAP_M;
     if (this.evictedSeq > ackSeq) {
@@ -322,6 +326,32 @@ export class Predictor {
     if (this.offsetX * this.offsetX + this.offsetY * this.offsetY >= totalSnapM * totalSnapM) this.snap();
   }
 
+  /** Story 16.4: the inputs in flight will never be applied (the World stood still): only what the server says next counts. */
+  dropOpen(): void {
+    this.count = 0;
+    this.evictedSeq = 0;
+    this.stats.unackedInputs = 0;
+  }
+
+  /** Story 16.4: a new seat, whose inputs count from the start: nothing of the old one stays (the map does). */
+  restart(): void {
+    this.dropOpen();
+    if (this.player) removePlayer(this.world, this.playerId);
+    this.player = null;
+    this.lastAck = -1;
+    this.knockEndSeq = -1;
+    this.glideM = PREDICTION_SNAP_M;
+    this.offsetX = 0;
+    this.offsetY = 0;
+  }
+
+  /** Story 16.4: the drawn point stays at (x, y) and glides from there to the predicted one (several steps in one frame). */
+  glideFrom(x: number, y: number): void {
+    this.offsetX += x - this.drawnX();
+    this.offsetY += y - this.drawnY();
+    if (this.offsetX * this.offsetX + this.offsetY * this.offsetY >= this.glideM * this.glideM) this.snap();
+  }
+
   /** Smoothed position to draw this frame. */
   renderX(alpha: number): number {
     this.alpha = alpha;
@@ -343,6 +373,7 @@ export class Predictor {
       this.offsetX = 0;
       this.offsetY = 0;
     }
+    if (this.offsetX * this.offsetX + this.offsetY * this.offsetY < PREDICTION_SNAP_M * PREDICTION_SNAP_M) this.glideM = PREDICTION_SNAP_M;
   }
 
   /** Current visual offset length (m), for tests and the overlay. */
@@ -385,6 +416,7 @@ export class Predictor {
   }
 
   private snap(): void {
+    this.glideM = PREDICTION_SNAP_M;
     this.offsetX = 0;
     this.offsetY = 0;
     this.stats.snaps++;

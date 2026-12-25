@@ -68,24 +68,23 @@ describe("Story 9.4: the attack and death pictures", () => {
     expect(arts.filter((a) => a.frame.startsWith("zx_")).length).toBe(787); // 9.4's 57 + 9.5's cut pictures and pieces (161) + 14.3's 2 × 6 and 14.4's 2 × 8 + 15.2's 2 × 20 + 15.3's 3 × 19 + 15.4's 2 × 44 (35 D) + 15.5's 3 × 22 + 15.6's 3 × 23 + 15.7's 2 × 25 + 15.8's 12 × 18
   });
 
-  it("each picture of every look bakes to a real picture inside its frame (edges clear)", () => {
-    for (const t of TYPES) {
-      for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) {
-        const a = charArt(animFrame(t, v, f.key));
-        if (!a) throw new Error(f.key);
-        const r = run(charFrameSteps(a, make));
-        const { w, h } = artBox(a); // (35 D: only a part of some is kept)
-        expect([r.base.width, r.base.height]).toEqual([w, h]);
-        if (!a.crop) expect(w).toBe(artSide(a));
-        const d = px(r.base);
-        expect(opaque(d), `${a.frame} has a picture`).toBeGreaterThan(w * h * 0.01);
-        // the frame's border rows / columns are clear: nothing is cut off by the frame
-        let edge = 0;
-        for (let i = 0; i < w; i++) for (const y of [0, h - 1]) if ((d[(y * w + i) * 4 + 3] as number) > 16) edge++;
-        for (let i = 0; i < h; i++) for (const x of [0, w - 1]) if ((d[(i * w + x) * 4 + 3] as number) > 16) edge++;
-        expect(edge, `${a.frame} touches its frame's edge`).toBe(0);
-        expect(r.glow === null).toBe(!f.glows);
-      }
+  // one test per type: all in one took 27 to 34 s on CI (limit 30 s, E8-A8)
+  it.each(TYPES)("each picture of every look bakes to a real picture inside its frame (edges clear): %s", (t) => {
+    for (let v = 0; v < LOOKS[t]; v++) for (const f of ANIM_FRAMES[t]) {
+      const a = charArt(animFrame(t, v, f.key));
+      if (!a) throw new Error(f.key);
+      const r = run(charFrameSteps(a, make));
+      const { w, h } = artBox(a); // (35 D: only a part of some is kept)
+      expect([r.base.width, r.base.height]).toEqual([w, h]);
+      if (!a.crop) expect(w).toBe(artSide(a));
+      const d = px(r.base);
+      expect(opaque(d), `${a.frame} has a picture`).toBeGreaterThan(w * h * 0.01);
+      // the frame's border rows / columns are clear: nothing is cut off by the frame
+      let edge = 0;
+      for (let i = 0; i < w; i++) for (const y of [0, h - 1]) if ((d[(y * w + i) * 4 + 3] as number) > 16) edge++;
+      for (let i = 0; i < h; i++) for (const x of [0, w - 1]) if ((d[(i * w + x) * 4 + 3] as number) > 16) edge++;
+      expect(edge, `${a.frame} touches its frame's edge`).toBe(0);
+      expect(r.glow === null).toBe(!f.glows);
     }
   });
 

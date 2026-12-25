@@ -1,3 +1,4 @@
+import type { SplitMap } from "../render/split/splitMap";
 import { MAX_PLAYERS, type ZombieTypeId } from "@topdown/shared";
 import type { BuildTile } from "./buildBar";
 import { FIRE_HIT_QUEUE } from "../render/burnCue";
@@ -272,6 +273,8 @@ export interface HudModel {
   bossStunned: boolean;
   /** Story 6.7: the bar's opacity (1; empties and fades over 2 s after its death). */
   bossBarAlpha: number;
+  /** Story 16.4: the TV's split screen (null: a phone); while it is `on`, it turns world places into screen places, not `camX/camY/camZoom`. */
+  split: SplitMap | null;
   /** Main camera's visible world rectangle and zoom, to turn world positions into screen positions. */
   camX: number;
   camY: number;
@@ -280,6 +283,8 @@ export interface HudModel {
   statusText: string;
   /** Downed players: (x, y, seconds left) in world metres, and how many are valid. */
   readonly downed: Float32Array;
+  /** … and their slots (−1: none). */
+  readonly downedSlot: Int8Array;
   downedCount: number;
   /**
    * Story 2.9: the other players (never the local one), `teammateCount` valid entries: drawn world
@@ -507,11 +512,13 @@ export const createHudModel = (): HudModel => ({
   bossAtkProgress: -1,
   bossStunned: false,
   bossBarAlpha: 1,
+  split: null,
   camX: 0,
   camY: 0,
   camZoom: 1,
   statusText: "",
   downed: new Float32Array(MAX_DOWNED_MARKERS * 3),
+  downedSlot: new Int8Array(MAX_DOWNED_MARKERS).fill(-1),
   downedCount: 0,
   teammates: new Float32Array(MAX_PLAYERS * 2),
   teammateSlot: new Int8Array(MAX_PLAYERS),

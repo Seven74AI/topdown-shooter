@@ -59,6 +59,16 @@ describe("teammateMarkers (Story 2.9)", () => {
     expect(out[2]?.visible).toBe(false);
   });
 
+  it("Story 16.4: on a split screen the name goes to the survivor's own view, without an edge arrow", () => {
+    const m = model([5, 5, 0], [45, 28, 1, TEAMMATE_DOWNED]);
+    const asked: number[] = [];
+    m.split = { on: true, project: (x: number, y: number, o: { x: number; y: number }, slot: number) => (asked.push(slot), (o.x = x + 100), (o.y = y + 200), true) } as unknown as HudModel["split"];
+    expect(teammateMarkers(m, W, H, MARGIN, out)).toBe(2);
+    expect(asked).toEqual([0, 1]);
+    expect(out[0]).toMatchObject({ visible: false, sx: 105, sy: 205 });
+    expect(out[1]).toMatchObject({ visible: false, downed: true, sx: 145, sy: 228 });
+  });
+
   it("no teammates (solo) gives no markers", () => {
     expect(teammateMarkers(model(), W, H, MARGIN, out)).toBe(0);
   });

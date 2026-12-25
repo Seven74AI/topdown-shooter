@@ -45,6 +45,7 @@ export class GrenadeFlights {
 
   constructor(
     readonly capacity: number,
+    /** Whose own launches are drawn at once ("" = everyone's: the TV plays every phone's inputs, Story 16.4). */
     private readonly localPlayerId: string,
     /** Seconds a landed round waits for its explosion event before it is hidden. */
     private readonly lostS: number,
@@ -77,7 +78,7 @@ export class GrenadeFlights {
   launched(owner: string, id: number, x0: number, y0: number, tx: number, ty: number, flightTicks: number, startS: number, seq = -1, item = 0): void {
     const landS = startS + Math.max(1, flightTicks) * TICK_DT_S;
     // Story 5.12: a thrown consumable never adopts a launcher's local copy (it has none: no optimistic use).
-    if (id > 0 && owner === this.localPlayerId && seq >= 0 && item === 0) {
+    if (id > 0 && (this.localPlayerId === "" || owner === this.localPlayerId) && seq >= 0 && item === 0) {
       // My server echo: adopt the local copy of the same shot (same seq).
       for (let i = 0; i < this.capacity; i++) {
         if (this.id[i] !== 0 || this.owner[i] !== owner || this.seq[i] !== seq || this.item[i] !== 0) continue;

@@ -46,6 +46,7 @@ export class BossHud {
   private readonly banner: Phaser.GameObjects.Image;
   private readonly chevrons: Phaser.GameObjects.Graphics;
   private readonly layout: BossBarLayout = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
+  private readonly at = { x: 0, y: 0 };
   private readonly marker: BossMarker = { visible: false, x: 0, y: 0, angle: 0, pulse: false, icon: 0 };
   private readonly place = newDangerPlace();
   /** Story 9.7d R2: the arrival banner's rect while it shows (its own copy: the bar re-uses `layout`). */
@@ -168,8 +169,15 @@ export class BossHud {
         .setVisible(true);
     } else if (this.banner.visible) this.banner.setVisible(false);
     // The edge panel (screen px from the model's camera).
-    const sx = (m.bossX - m.camX) * m.camZoom;
-    const sy = (m.bossY - m.camY) * m.camZoom;
+    let sx = (m.bossX - m.camX) * m.camZoom;
+    let sy = (m.bossY - m.camY) * m.camZoom;
+    if (m.split?.on === true) {
+      // Story 16.4: where a view shows it; in none: off the screen, on its side of the nearest view
+      const seen = m.split.project(m.bossX, m.bossY, this.at);
+      const far = seen ? 1 : 1 + (w + h) / Math.max(1, Math.hypot(this.at.x - w / 2, this.at.y - h / 2));
+      sx = w / 2 + (this.at.x - w / 2) * far;
+      sy = h / 2 + (this.at.y - h / 2) * far;
+    }
     const mk = bossMarker(m.bossState, m.bossAtkKind, sx, sy, w, h, MARKER_MARGIN_CSS_PX * k, this.marker);
     if (!mk.visible) {
       if (this.panel.visible) {

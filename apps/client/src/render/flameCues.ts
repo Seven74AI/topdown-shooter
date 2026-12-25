@@ -9,7 +9,8 @@ import type { SimEvent } from "@topdown/shared";
  *   flamer's synced fuel (`ammo`) on every state patch; when it has not fallen for
  *   `FLAME_STALE_PATCHES` patches in a row, or the flamer is not alive, the cone is off.
  * - My own cone online (2.7: instant): `setLocal` from the local fire clock each step; the
- *   server's events about me are ignored then (they arrive an RTT late).
+ *   server's events about me are ignored then (they arrive an RTT late). Story 16.4: so is every phone's survivor on
+ *   the TV, which plays their inputs itself (`predictLocal` once per survivor).
  *
  * Fixed per-slot records ("p0"–"p3" and solo's "local"): no allocation after construction.
  */
@@ -26,21 +27,41 @@ interface Rec {
 
 const MAX_FLAMERS = 8;
 
+interface Predicted {
+  id: string;
+  on: boolean;
+  weapon: string;
+  readonly dir: { x: number; y: number };
+}
+const NOBODY = { dir: { x: 1, y: 0 } };
+
 export class FlameCues {
   private readonly recs: Rec[] = [];
-  /** Online: my id (its events are ignored; `setLocal` drives it). "" = solo (events only). */
-  private localId = "";
-  private localOn = false;
-  private localWeapon = "";
-  readonly localDir = { x: 1, y: 0 };
+  /** Online: whose cones `setLocal` drives (their events are ignored): me, or on the TV every survivor. Solo: nobody. */
+  private readonly predicted: Predicted[] = [];
 
   constructor() {
     for (let i = 0; i < MAX_FLAMERS; i++) this.recs.push({ id: "", on: false, weapon: "", lastAmmo: -1, stale: 0, alive: true });
   }
 
-  /** Online: my cone comes from my fire clock (`setLocal`), not from the server's events. */
-  predictLocal(localId: string): void {
-    this.localId = localId;
+  /** Online: this survivor's cone comes from a fire clock here (`setLocal`), not from the server's events. */
+  predictLocal(id: string): void {
+    if (!this.ownOf(id)) this.predicted.push({ id, on: false, weapon: "", dir: { x: 1, y: 0 } });
+  }
+
+  private ownOf(id: string): Predicted | null {
+    for (const p of this.predicted) if (p.id === id) return p;
+    return null;
+  }
+
+  /** My aim (the first one's). */
+  get localDir(): Readonly<{ x: number; y: number }> {
+    return (this.predicted[0] ?? NOBODY).dir;
+  }
+
+  /** The aim of a cone played here, or null (it follows the drawn heading). */
+  dirOf(id: string): Readonly<{ x: number; y: number }> | null {
+    return this.ownOf(id)?.dir ?? null;
   }
 
   private rec(id: string, create: boolean): Rec | null {
@@ -61,7 +82,7 @@ export class FlameCues {
   /** One drained sim event. */
   handle(e: SimEvent): void {
     if (e.type !== "weapon.flame_started" && e.type !== "weapon.flame_stopped") return;
-    if (e.playerId === this.localId) return;
+    if (this.ownOf(e.playerId)) return;
     const r = this.rec(e.playerId, true);
     if (!r) return;
     if (e.type === "weapon.flame_started") {
@@ -72,7 +93,7 @@ export class FlameCues {
 
   /** Online, per state patch: the flamer's synced fuel of the active slot and whether it stands. */
   patch(id: string, ammo: number, alive: boolean): void {
-    if (id === this.localId) return;
+    if (this.ownOf(id)) return;
     const r = this.rec(id, true);
     if (!r) return;
     r.stale = r.lastAmmo >= 0 && ammo < r.lastAmmo ? 0 : r.stale + 1;
@@ -80,19 +101,22 @@ export class FlameCues {
     r.alive = alive;
   }
 
-  /** My predicted flame on this step (online). */
-  setLocal(on: boolean, weapon: string, dirX: number, dirY: number): void {
-    this.localOn = on;
+  /** The predicted flame of `id` (default: the first one, me) on this step (online). */
+  setLocal(on: boolean, weapon: string, dirX: number, dirY: number, id?: string): void {
+    const p = id === undefined ? this.predicted[0] : this.ownOf(id);
+    if (!p) return;
+    p.on = on;
     if (on) {
-      this.localWeapon = weapon;
-      this.localDir.x = dirX;
-      this.localDir.y = dirY;
+      p.weapon = weapon;
+      p.dir.x = dirX;
+      p.dir.y = dirY;
     }
   }
 
   /** The weapon `id` is flaming with now, or "" (off). */
   flaming(id: string): string {
-    if (id === this.localId && this.localId !== "") return this.localOn ? this.localWeapon : "";
+    const own = this.ownOf(id);
+    if (own) return own.on ? own.weapon : "";
     const r = this.rec(id, false);
     if (!r || !r.on || !r.alive) return "";
     // a patch-fed record: fuel stopped falling for 3 patches → the stop event was lost or is late
@@ -108,6 +132,6 @@ export class FlameCues {
 
   clear(): void {
     for (const r of this.recs) r.id = "";
-    this.localOn = false;
+    for (const p of this.predicted) p.on = false;
   }
 }

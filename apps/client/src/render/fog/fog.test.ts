@@ -60,6 +60,18 @@ describe("Story 6.4 ScreenFog: what my screen shows (F3, F6; D2, D10)", () => {
     expect(fog.visibility(27, 30)).toBe(0); // in the mate's beam
   });
 
+  it("Story 16.4: with several survivors on the TV a place is seen when any of them sees it; the empty seats see nothing", () => {
+    const fog = new ScreenFog();
+    fog.watch([20, 40, 5, 0], [16, 16, 5, 0], [1, 1, 0, 0], 2);
+    fog.update(world(5), 20, 16, () => undefined);
+    expect(fog.visibility(20, 16 + 8.9)).toBe(1);
+    expect(fog.visibility(40, 16 + 8.9)).toBe(1);
+    expect(fog.visibility(30, 27)).toBe(0);
+    expect(fog.visibility(5, 5)).toBe(0);
+    fog.watch([20, 40, 5, 0], [16, 16, 5, 0], [1, 0, 0, 0], 1); // one left: the viewer alone, as on a phone
+    expect(fog.visibility(40, 16)).toBe(0);
+  });
+
   it("Story 12.3 (AC 5): the fog lifts over the fly-out (the horde shows through), gone at 1; a boarded body casts no beam", () => {
     const w = world(5);
     const mate = addPlayer(w, "mate", 20, 30);

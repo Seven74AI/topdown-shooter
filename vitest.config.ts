@@ -21,6 +21,7 @@ export const SLOW = [
   "tools/bots/**/*.test.ts",
   "tools/netsim/**/*.test.ts",
   "tools/netaudit/**/*.test.ts",
+  "tools/tv/**/*.test.ts",
 ];
 
 export default defineConfig({
