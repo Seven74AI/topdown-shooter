@@ -539,6 +539,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private saveSkipLogged = false;
   /** Story 8.5: Save and quit is writing (ticks pause, a second request is ignored). */
   private savingQuit = false;
+  /** Story 16.2 review L4: that save, while it is being written: whoever ends the run meanwhile waits for it, never writes a second one. */
+  private savingNow: Promise<Date | null> | null = null;
   /** Story 8.4: the run's row reached its end state here (resumable or deleted): no later write touches it. */
   private saveSettled = false;
   /** Story 10.7 review H1: this run was saved as resumable here (Save and quit, all left, shutdown, tick error): it plays on. */
@@ -633,10 +635,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.takeDevRunSeed((options as { devRunSeed?: unknown }).devRunSeed);
     this.takeScreen(options as { role?: unknown; guestToken?: unknown });
     this.maxClients = MAX_PLAYERS + this.screenPlaces();
-    this.patchRate = LOBBY_PATCH_RATE_MS;
-    // Story 8.11 (AC 2, decision 8.11 D2): everything one tick sends a client (horde frame, events, ping, patch)
     // Story 16.2 review M5: a TV hears a ping in the lobby too, so it notices a dead line there (a run has its own timer).
     if (this.tvRoom) this.clock.setInterval(() => this.pingTimer === null && this.ping(), PING_INTERVAL_MS);
+    this.patchRate = LOBBY_PATCH_RATE_MS;
+    // Story 8.11 (AC 2, decision 8.11 D2): everything one tick sends a client (horde frame, events, ping, patch)
     // reaches its socket as one write: Colyseus 0.18.29 corks each socket for the timestep's callback.
     this.autoBatchMessages = true;
     // Only reachable by its code (joinById), never by a "join any run" matchmaking call.
@@ -913,12 +915,18 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const calm = this.state.phase === "build" || this.state.phase === "vote";
     if (calm && this.saveWriter && !this.saveSettled) {
       this.savingQuit = true; // the World waits and nobody else saves: the same as Save and quit
-      const expiresAt = (await this.makeResumable("screen_gone")) ?? (this.lastSave ? await this.makeResumable("screen_gone", this.lastSave) : null);
+      this.savingNow = this.makeResumable("screen_gone").then((at) => at ?? (this.lastSave ? this.makeResumable("screen_gone", this.lastSave) : null));
+      const expiresAt = await this.savingNow;
+      this.savingNow = null;
       this.savingQuit = false;
       if (expiresAt !== null) return this.closeSaved(expiresAt);
     }
     const controller = this.controller;
-    if (!controller || !this.inRun() || this.shuttingDown || this.screen?.away !== true) return; // the save failed, but the TV came back meanwhile: play on
+    const screen = this.screen;
+    if (!screen || this.shuttingDown) return;
+    if (!screen.away) return this.updateFreeze(); // the save failed, but the TV came back meanwhile: 3-2-1 and play on
+    if (screen.timer !== null) return; // review L3: back and gone again meanwhile: its new time runs
+    if (!controller || !this.inRun()) return this.waitForScreen(this.holdS); // review L3: the run ended meanwhile: the room still waits for its TV
     const wave = controller.world.waves.number;
     this.log.info({ runSeed: this.runSeed, wave, phase: this.state.phase, saved: false }, "run_abandoned");
     endWorldRun(controller.world);
@@ -1283,6 +1291,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       return;
     }
     if (!this.state.frozen || this.resumeTimer) return;
+    if (this.tvRoom && this.savingQuit) return; // Story 16.2 review L5: the 3-2-1 waits for the save (it may end the run)
     this.state.resumeIn = RESUME_COUNT_S;
     this.resumeTimer = this.clock.setInterval(() => {
       this.state.resumeIn--;
@@ -1290,6 +1299,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       this.resumeTimer?.clear();
       this.resumeTimer = null;
       this.state.frozen = false;
+      if (this.tvRoom) for (const m of this.members.values()) this.controller?.discardQueued(m.playerId); // Story 16.2 review M3
       this.log.info({ frozenMs: Math.round(performance.now() - this.frozenAtMs), tick: this.controller?.world.tick ?? 0 }, "room_resumed");
     }, 1000);
   }
@@ -1299,7 +1309,6 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * everything the server writes to this socket; the `ws` `message` listener sees every frame it
    * receives, whole (so `in` is exact, not an estimate). Nothing is allocated per message.
    */
-      if (this.tvRoom) for (const m of this.members.values()) this.controller?.discardQueued(m.playerId); // Story 16.2 review M3
   private countBytes(client: RunClient): void {
     const meters: NetMeters = { out: new ByteRate(), in: new ByteRate() };
     this.netMeters.set(client.sessionId, meters);
@@ -1512,7 +1521,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       this.log.info({ runSeed: this.runSeed, wave: controller.world.waves.number, phase: this.state.phase, waiting: this.members.size }, "run_abandoned");
       // Story 8.4 (S2): everyone who played left in a calm phase: the run is saved for them (taken before the Results).
       const keep = (this.state.phase === "build" || this.state.phase === "vote") && this.saveWriter !== null && !this.saveSettled;
-      const saving = keep ? this.makeResumable("all_left") : null; // captured now, in the calm phase
+      const saving = keep ? (this.savingNow ?? this.makeResumable("all_left")) : null; // captured now, in the calm phase
       const run = this.runResultRun(); // re-review: this run's inputs, before anything can start another
       endWorldRun(controller.world);
       syncState(this.state, controller);
@@ -3080,7 +3089,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   /** Story 8.4: everyone left in a calm phase: saved; if the save failed, banked as before (7.2) and the run is lost. */
   private async saveAllLeft(bankNow: () => void): Promise<void> {
     this.finalizing = true;
-    if ((await this.makeResumable("all_left")) !== null) return;
+    if ((await (this.savingNow ?? this.makeResumable("all_left"))) !== null) return;
     // Review M5: the fresh save failed: the last STORED autosave (this build's start) becomes the save; if that fails too
     // the row is deleted — never an 'open' row left for a dead room (the boot sweep would revive it).
     if (this.lastSave && (await this.makeResumable("all_left", this.lastSave)) !== null) return;
@@ -3153,9 +3162,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   }
 
   private async saveAndQuit(): Promise<void> {
-    const expiresAt = await this.makeResumable("save_quit");
+    this.savingNow = this.makeResumable("save_quit");
+    const expiresAt = await this.savingNow;
+    this.savingNow = null;
     this.savingQuit = false;
     if (expiresAt !== null) return this.closeSaved(expiresAt);
+    if (this.tvRoom) this.updateFreeze(); // Story 16.2 review L5: a 3-2-1 that waited for the save
     // S8: the host now (the role may have moved meanwhile) is told; nothing else changes.
     for (const m of this.members.values()) if (hostKeyOf(m) === this.hostKey) this.clients.getById(m.sessionId)?.send(S2C.RUN_SAVE_FAILED, { reason: "failed" } satisfies RunSaveFailed);
   }
