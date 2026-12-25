@@ -94,3 +94,5 @@ The crossed-out bolt (36B, 37A, choice 39) is in the main version since 2026-12-
 Next number: 43.
 
 **Page 4, the last six choices** (38 to 42, and 43: the Stalker's standing, near, falling and dead pictures), sent 2026-12-25: https://claude.ai/artifact/VuNHSExPawHb64E9atnue5 (source `docs/art/new-zombies/review-5/`). Recommended: A everywhere. Waiting for the answer; next number: 44.
+
+**The designer's answer to page 4, 2026-12-25:** "38A, 40A, 41A, 42A, 39A, 43A": all six stay as built, the Stalker's four pictures too. With that every choice of Epic 15 is reviewed and the epic is done.

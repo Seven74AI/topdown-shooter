@@ -314,7 +314,7 @@ development_status:
   epic-14-retrospective: optional
 
   # Epic 15: The cast (designer 2026-12-24, N1-N8 "Ok and ok"); starts after 14.1-14.4 are on master
-  epic-15: in-progress
+  epic-15: done  # 2026-12-25; all choices reviewed by the designer; not released yet, phone test first
   15-1-the-cast: done
   15-2-sleeper: done
   15-3-looter: done
