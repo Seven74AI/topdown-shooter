@@ -320,7 +320,18 @@ Mostly the turrets kill him themselves before he is in reach.
 
 ## Icon above a turret that is off (designer 2026-12-25, "Add an icon above turret downed"): proposal
 
-Not in the game. Three code-drawn icons over the real game (stills 422, 423, 426, 427, `docs/art/epic-15-choices-2/`): A crossed-out plug, B crossed-out bolt, C power sign (recommended). Choice 23 A stays. Waits for the pick.
+Not in the game. Three code-drawn icons over the real game (stills 422, 423, 426, 427, `docs/art/epic-15-choices-2/`): A crossed-out plug, B crossed-out bolt, C power sign (recommended). Choice 23 A stays. The designer picked **36 B** (the crossed-out bolt) and **37 A** (floodlights too) on 2026-12-25.
+
+## Choices 36 B and 37 A: the icon, built
+
+- **Picture:** `fx_status_nopower_a` in the status icons' atlas (`docs/art/photoreal-5/src/status-off.ts`, `npm run art:fx`; the 20 older pictures are the same pixel for pixel). Badge and sign in one picture, one sprite a machine. It goes on the graphics card through `addGeneratedTexture`, as the whole atlas does.
+- **Against the picked still:** same badge, bolt, stroke, size, place and blue. At 568 the first drawing could read as a star, so the bolt is fuller, taller and all white, the stroke plain blue and longer, the gap thinner (still 428, side by side).
+- **When:** `PowerLook` (the machine's own flicker) says it: it pops in from 0.28 s, as the last light goes, in 0.12 s; it fades in 0.15 s when the power is back. Off for less than that: no icon. Who joins or comes back sees it at once.
+- **Where** (`MachineOffIcons.ts`, drawn by `LinemanView`): above every turret and floodlight that is off; above a damaged turret's health bar; over the darkness, like the status icons; not through the fog, where the machine doesn't show either.
+- No rule, number, event, protocol or save change. If the atlas didn't load, there is no icon and the machine still goes dark.
+- **Tests** (`machineOffIcons.test.ts`, 13): nine deliberate breaks each failed at least one.
+- **Seen in the real game:** 844 and 568, lit and unlit, normal wave and blackout, whole and damaged, coming and going (428, 429), with `?fx=low`; online on two phones and one that joined while they were off (430).
+- **Not checked:** a real phone; in the fog in a browser (test only).
 
 ## Change Log
 
@@ -330,3 +341,4 @@ Not in the game. Three code-drawn icons over the real game (stills 422, 423, 426
 
 **Merged** 2026-12-25 as `c60ad708` (PR #93, gate green on `a28332dc`). The hand-resolved part of the merge with 15.4 and 15.5 was read by the main session. Not verified: a real phone, the sounds by ear.
 - 2026-12-25: choice 24 B built.
+- 2026-12-25: choices 36 B and 37 A built (the icon over machines that are off).

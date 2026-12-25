@@ -1,14 +1,17 @@
-# Epic 15, the designer's second page of choices (2026-12-25): stills 420 to 427
+# Epic 15, the designer's second page of choices (2026-12-25): stills 420 to 439
 
-In the game (choices 24 B and 27 B):
+In the game (choices 24 B, 27 B, 36 B and 37 A):
 
 | Still | What |
 | --- | --- |
 | 420 | 27 B: the Grabber's walk before (57 px/m) and after (97 px/m), both looks, 844 and 568 wide |
 | 424 | 24 B, solo: the last zombie was a Lineman; the build phase has started, three machines still off; then all back |
 | 425 | 24 B, online: the same on two phones |
+| 428 | 36 B, 37 A: the crossed-out bolt over turrets and floodlights, the game beside the picked drawing |
+| 429 | How it comes and goes in the game |
+| 430 | Online: on the first phone, and on one that joined while the machines were off |
 
-Proposals, NOT in the game until picked:
+Proposals (B of 422 and the option 427 were picked and built, see 428):
 
 | Still | What |
 | --- | --- |
@@ -18,7 +21,7 @@ Proposals, NOT in the game until picked:
 | 426 | Whole screens with C |
 | 427 | Option: the same icon on floodlights too |
 
-Scripts (`game/`): `shoot-grabber.mjs` and `walk-sheet.py` (420), `stalker-strip.mjs` (421), `shoot-icons.mjs` and `icon-sheets.py` (422, 423, 426, 427), `check-power.mjs` (424), `check-power-online.mjs` (425). The proposals' drawings are in `src/`.
+Scripts (`game/`): `shoot-grabber.mjs` and `walk-sheet.py` (420), `stalker-strip.mjs` (421), `shoot-icons.mjs` and `icon-sheets.py` (422, 423, 426, 427), `check-power.mjs` (424), `check-power-online.mjs` (425), `shoot-no-power.mjs` and `no-power-sheets.py` (428, 429), `check-no-power-online.mjs` (430). The proposals' drawings are in `src/`.
 
 ## 24 B, measured
 
