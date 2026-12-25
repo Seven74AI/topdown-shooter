@@ -8,6 +8,8 @@ import { syncState } from "../rooms/schema/syncState";
 /** Story 15.7 (NFR4): what two holds at once (the most there can be) cost a phone in the room's state, against two Walkers in their place. */
 const balance = loadBalance();
 
+type Sim = NonNullable<ReturnType<RunController["world"]["players"]["get"]>>;
+
 function rig(type: ZombieTypeId) {
   const ids = ["p0", "p1", "p2", "p3"];
   const c = new RunController({ balance, seed: 21, players: ids.map((playerId, slot) => ({ playerId, slot })) });
@@ -17,10 +19,7 @@ function rig(type: ZombieTypeId) {
   w.waves.paused = true;
   const state = new RunState({ phase: "wave", hostSlot: 0 });
   ids.forEach((id, slot) => state.players.set(id, new PlayerState({ slot, name: id, ready: true })));
-  const [a, b, x, y] = ids.map((id) => w.players.get(id)!) as [ReturnType<typeof get>, ReturnType<typeof get>, ReturnType<typeof get>, ReturnType<typeof get>];
-  function get() {
-    return w.players.get("p0")!;
-  }
+  const [a, b, x, y] = ids.map((id) => w.players.get(id)!) as [Sim, Sim, Sim, Sim];
   b.x = b.prevX = a.x + 5;
   b.y = b.prevY = a.y;
   x.x = x.prevX = a.x + 2;

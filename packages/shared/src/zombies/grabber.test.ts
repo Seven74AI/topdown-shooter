@@ -16,18 +16,20 @@ import { createWorld, setInput, step, type World } from "../core/world";
 import { snapshotWorld, worldDigest } from "../core/worldSnapshot";
 import { throwStatsOf } from "../economy/consumables";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
-import { NEUTRAL_INPUT, type PlayerInput } from "../net/input";
-import { GRAB, clampGrabAim, grabAim, isGrabbed, readGrab } from "../player/grab";
+import { NEUTRAL_INPUT, VIEW_TICK_SCALE, type PlayerInput } from "../net/input";
+import { GRAB, clampGrabAim, grabAim, isGrabbed, offerGrab, readGrab, stepGrab } from "../player/grab";
 import { holdPlayer, returnPlayer } from "../player/hold";
 import { knockPlayerBy } from "../player/knockback";
 import { addPlayer, type PlayerState } from "../player/player";
-import { endRun, openEvacVote, startBuild } from "../run/runStateMachine";
+import { endRun, openEvacVote, startBuild, startWave } from "../run/runStateMachine";
 import { beginExtract } from "../run/extract";
 import { saveDigest } from "../save/runSave";
+import { updateWaves } from "../waves/waveDirector";
+import { skippedInputWeaponTick } from "../combat/firing";
 import { grabberStats } from "./grabber";
 import { isRushing } from "./screamer";
 import { killZombie, removeZombie, spawnZombie } from "./zombiePool";
-import { ZOMBIE_STATE, type ZombieTypeId } from "./zombieTypes";
+import { ZOMBIE_STATE, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
 
 const balance = loadBalance();
 const G = balance.zombies.types.grabber!;
@@ -586,5 +588,198 @@ describe("Story 15.7: every way out of a wave", () => {
     expect(keys()).toContain("grabPhase");
     expect(worldDigest(s.w)).not.toBe(snap);
     expect(saveDigest(s.w)).toBe(save);
+  });
+});
+
+/** The view (in ticks) as an input tells it. */
+const seen = (tick: number): PlayerInput => ({ ...NEUTRAL_INPUT, seq: 1, viewTick: Math.round(tick * VIEW_TICK_SCALE) });
+
+describe("Story 15.7: when a hold begins and ends, by what the player has seen", () => {
+  /** p0 offered to a Grabber 1 m west of them at tick 100, the World at `now`; far off, nothing else moves. */
+  function offered(now = 100, end = 100 + CLOSE + HOLD): Scene {
+    const s = open();
+    s.w.tick = now;
+    offerGrab(s.p, 5, 19, 16, 1, 0, 100, end);
+    return s;
+  }
+  it("the server takes a view of the present at most, and waits `lateS` at most", () => {
+    const LATE = ticksFor(g.lateS);
+    const ahead = offered(99);
+    stepGrab(ahead.w, ahead.p, seen(900), true, true);
+    expect(ahead.p.grabPhase).toBe(GRAB.OFFERED);
+    const waits = offered(100 + LATE - 1);
+    stepGrab(waits.w, waits.p, seen(50), true, true);
+    expect(waits.p.grabPhase).toBe(GRAB.OFFERED);
+    waits.w.tick++;
+    stepGrab(waits.w, waits.p, seen(50), true, true);
+    expect(waits.p.grabPhase).toBe(GRAB.CAUGHT);
+    // a tick without a new input: only time runs, whatever the last one had seen
+    const quiet = offered(110);
+    stepGrab(quiet.w, quiet.p, seen(110), true, false);
+    expect(quiet.p.grabPhase).toBe(GRAB.OFFERED);
+    stepGrab(quiet.w, quiet.p, seen(110), true, true);
+    expect(quiet.p.grabPhase).toBe(GRAB.HELD);
+  });
+
+  it("while the arms close: whoever is beyond `missM` or behind a wall when they shut is free", () => {
+    const at = (x: number, wall = false): number => {
+      const s = offered();
+      stepGrab(s.w, s.p, seen(100), true, true);
+      expect(s.p.grabPhase).toBe(GRAB.CAUGHT);
+      if (wall) build(s, "wood_barricade", 19.5, 15, 1);
+      s.p.x = s.p.prevX = x;
+      s.w.tick = 100 + CLOSE;
+      stepGrab(s.w, s.p, seen(100 + CLOSE), true, true);
+      return s.p.grabPhase;
+    };
+    expect(at(19 + g.missM - 0.01)).toBe(GRAB.HELD);
+    expect(at(19 + g.missM + 0.01)).toBe(GRAB.NONE);
+    expect(at(20.2, true)).toBe(GRAB.NONE);
+    expect(at(20.2)).toBe(GRAB.HELD);
+  });
+
+  it("a phone that hears it is down lets go by itself", () => {
+    const s = offered();
+    s.p.status = "downed";
+    expect(stepGrab(s.w, s.p, seen(100 + CLOSE), false, true)).toBe(false);
+    expect([s.p.grabPhase, s.p.grabWire]).toEqual([GRAB.NONE, ""]);
+  });
+
+  it("an input the server skips has seen what it has seen: it can end a hold", () => {
+    const s = offered(200, 200);
+    s.p.grabPhase = GRAB.HELD;
+    skippedInputWeaponTick(s.w, "p0", seen(199));
+    expect(s.p.grabPhase).toBe(GRAB.HELD);
+    skippedInputWeaponTick(s.w, "p0", seen(200));
+    expect(s.p.grabPhase).toBe(GRAB.NONE);
+  });
+
+  it("a slow line's hold goes on until the player sees its end, but costs no more: not past its length, not once the Grabber is dead", () => {
+    for (const killed of [false, true]) {
+      const s = open();
+      const id = put(s, "grabber", 19, 16);
+      let lag = killed ? 20 : 2; // 2: the line gets slower while they are held: on the server the hold lasts longer than 5 s
+      const late = (n: number): void => {
+        for (let i = 0; i < n; i++) run(s, 1, { viewTick: (s.w.tick + 1 - lag) * VIEW_TICK_SCALE });
+      };
+      for (let i = 0; i < 90 && !isGrabbed(s.p); i++) late(1);
+      lag = 20;
+      late(24);
+      if (killed) killZombie(s.w, id, "p1", "pistol");
+      const hp = s.p.hp;
+      const from = s.w.tick;
+      while (isGrabbed(s.p) && s.w.tick < from + 300) late(1);
+      expect(s.w.tick - from).toBeGreaterThan(killed ? lag - 3 : HOLD - 24 + 10);
+      expect(killed ? hp - s.p.hp : s.p.maxHp - s.p.hp).toBe(killed ? 0 : 25);
+    }
+  });
+
+  it("alone, the first word of it already says 2 s; with a friend 5 s", () => {
+    for (const friend of [true, false]) {
+      const s = open(friend);
+      const id = put(s, "grabber", 19, 16);
+      until(s, () => stateOf(s, id) === ZOMBIE_STATE.SNATCH);
+      expect(s.p.grabEndTick - s.p.grabTick).toBe(CLOSE + (friend ? HOLD : ALONE));
+    }
+  });
+});
+
+describe("Story 15.7: whom it leaves alone", () => {
+  it("a downed one, and one who has just come back (protected); without either it warns", () => {
+    for (const [why, on] of [["downed", true], ["protected", true], ["neither", false]] as const) {
+      const s = open();
+      if (why === "downed") Object.assign(s.p, { hp: 0, status: "downed", downedTicksLeft: 9999 });
+      if (why === "protected") s.p.protectTicks = 9999;
+      const id = put(s, "grabber", 19, 16);
+      s.w.zombies.holdTicks[id] = 9999; // it stays there
+      expect(until(s, () => stateOf(s, id) === ZOMBIE_STATE.WINDUP, 40) < 0, why).toBe(on);
+    }
+  });
+
+  it("the one it reached for is in another's arms: it lets go of nobody", () => {
+    const s = held();
+    const other = put(s, "grabber", 21, 17);
+    s.w.zombies.state[other] = ZOMBIE_STATE.SNATCH;
+    s.w.zombies.spitTarget[other] = "p0";
+    run(s, 1);
+    expect([stateOf(s, other), stateOf(s, s.id), s.p.grabBy]).toEqual([ZOMBIE_STATE.SLIP, ZOMBIE_STATE.HOLD, s.id]);
+  });
+
+  it("a wall between it and the place behind the player: it holds from where it is", () => {
+    for (const wall of [true, false]) {
+      const s = open();
+      const id = put(s, "grabber", 19, 16);
+      until(s, () => s.p.grabPhase === GRAB.CAUGHT);
+      const x = s.w.zombies.x[id];
+      s.p.grabPhase = GRAB.HELD; // closed just now, straight north; then the place behind them is south of a wall
+      s.p.grabDx = 0;
+      s.p.grabDy = -127;
+      if (wall) build(s, "wood_barricade", 19, 16.5, 0);
+      run(s, 1);
+      expect(stateOf(s, id)).toBe(ZOMBIE_STATE.HOLD);
+      expect(s.w.zombies.x[id] === x, `wall ${wall}`).toBe(wall);
+    }
+  });
+
+  it("a knock taken in its arms is over: nothing slides when it lets go", () => {
+    const s = held();
+    knockPlayerBy(s.p, 19, 16, 2, 0.3);
+    run(s, 1);
+    expect(s.p.knockTicks).toBe(0);
+  });
+
+  it("whoever leans on it is the one that moves, whichever of the two came first", () => {
+    for (const first of [true, false]) {
+      const s = open();
+      const lean = (): number => put(s, "walker", 30, 20);
+      const early = first ? lean() : -1;
+      const id = put(s, "grabber", 30.2, 20);
+      const other = first ? early : lean();
+      Object.assign(s.friend!, { x: 30.8, y: 20, prevX: 30.8, prevY: 20 });
+      offerGrab(s.friend!, id, 30.2, 20, 1, 0, s.w.tick, s.w.tick + 200);
+      s.friend!.grabPhase = GRAB.HELD;
+      s.friend!.grabDx = 127;
+      s.w.zombies.state[id] = ZOMBIE_STATE.HOLD;
+      s.w.zombies.spitTarget[id] = "p1";
+      s.w.zombies.hp[id] = 1e6;
+      run(s, 3);
+      expect(s.w.zombies.x[id], `first ${first}`).toBeCloseTo(30.2, 5);
+      expect(s.w.zombies.x[other]).not.toBeCloseTo(30, 2);
+    }
+  });
+
+  it("a build phase leaves no 3 s behind for who was just let go", () => {
+    const s = held();
+    until(s, () => !isGrabbed(s.p));
+    expect(s.p.grabSafeTicks).toBeGreaterThan(40);
+    startBuild(s.w);
+    expect(s.p.grabSafeTicks).toBe(0);
+  });
+
+  it("the rush of the wave's last five breaks no hold; a Walker beside it runs", () => {
+    const w = createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP });
+    w.debug.godMode = true;
+    const p = addPlayer(w, "p0", 20, 16);
+    startBuild(w);
+    startWave(w);
+    for (let i = 0; i < 4000 && (w.waves.queued > 0 || w.waves.remaining > 6); i++) {
+      step(w, TICK_DT_S);
+      if (w.zombies.aliveCount > (w.waves.queued > 0 ? 10 : 6)) killZombie(w, w.zombies.aliveIds[0] as number, null, "pistol");
+    }
+    expect([w.waves.queued, w.waves.rushing, w.run.phase]).toEqual([0, false, "wave"]);
+    const id = w.zombies.aliveIds[0] as number;
+    w.zombies.type[id] = zombieTypeIndex("grabber");
+    w.zombies.hp[id] = 1e6;
+    w.zombies.x[id] = p.x - 1;
+    w.zombies.y[id] = p.y;
+    w.zombies.state[id] = ZOMBIE_STATE.CHASE;
+    for (let i = 0; i < 60 && w.zombies.state[id] !== ZOMBIE_STATE.HOLD; i++) step(w, TICK_DT_S);
+    expect([w.zombies.state[id], w.waves.rushing]).toEqual([ZOMBIE_STATE.HOLD, false]);
+    while (w.zombies.aliveCount > 3) killZombie(w, w.zombies.aliveIds[w.zombies.aliveCount - 1] as number, null, "pistol");
+    // the rules of the wave alone, so nothing puts it right again in the same tick
+    updateWaves(w);
+    expect(w.waves.rushing).toBe(true);
+    const other = [...w.zombies.aliveIds.subarray(0, w.zombies.aliveCount)].find((k) => k !== id)!;
+    expect([w.zombies.state[id], w.zombies.state[other]]).toEqual([ZOMBIE_STATE.HOLD, ZOMBIE_STATE.RUSH]);
   });
 });

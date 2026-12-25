@@ -225,4 +225,28 @@ describe("Story 15.7: the Grabber as it is seen", () => {
     expect(PLAN.grabber.reachS).toBeLessThan(G.openS);
     expect(PLAN.grabber.slipS).toBeLessThan(G.slipS);
   });
+
+  it("the clock runs from when the arms are shut to its end; not while they close, nor past the end", () => {
+    const s = stage();
+    s.until(() => s.me.grabPhase === GRAB.CAUGHT);
+    expect(s.v.drawn.clocks).toBe(0);
+    s.until(held(s.me));
+    expect(s.v.drawn.clocks).toBe(1);
+    // a friend's hold on a phone whose view is at the end already, their state not yet
+    s.v.tick(s.w, 1, s.me.grabEndTick, 0.05);
+    expect(s.v.loopOf(s.id)).toBe(-1);
+    s.v.draw(s.w, s.zv, () => 1, true, false);
+    expect(s.v.drawn.clocks).toBe(0);
+  });
+
+  it("a Grabber that has left the drawn ones holds nobody on the screen, whatever its slot still says", () => {
+    const s = stage();
+    s.until(held(s.me));
+    s.frame(2);
+    expect(s.v.loopOf(s.id)).toBeGreaterThanOrEqual(0);
+    s.w.zombies.alivePos[s.id] = -1; // as the online mirror takes one off: its state stays
+    s.w.zombies.aliveCount = 0;
+    s.v.tick(s.w, 1, s.w.tick, 0.05);
+    expect(s.v.loopOf(s.id)).toBe(-1);
+  });
 });
