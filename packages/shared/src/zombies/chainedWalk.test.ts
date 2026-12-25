@@ -399,10 +399,10 @@ describe("Story 15.8: the line among the others", () => {
     }
   });
 
-  it("other zombies, a Sleeper among them, are not moved by it, and take no harm", () => {
+  it("other zombies, a Sleeper and each of the special ones among them, are not moved by it, and take no harm", () => {
     const line = (tied: boolean): number[] => {
       const s = open(1.1, 3.8, tied);
-      const ids = (["sleeper", "walker", "looter", "stalker"] as const).map((t, i) => spawnZombie(s.w, t, 25.5, 23 + i * 0.75));
+      const ids = (["sleeper", "walker", "looter", "stalker", "firefighter", "lineman", "grabber"] as const).map((t, i) => spawnZombie(s.w, t, 25.5, 22.6 + i * 0.45));
       for (const i of ids) s.w.zombies.holdTicks[i] = 200;
       sweepOver(s, 40);
       return ids.flatMap((i) => [s.w.zombies.x[i]!, s.w.zombies.y[i]!, s.w.zombies.hp[i]!]);

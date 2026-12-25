@@ -295,6 +295,19 @@ describe("Story 6.3 EyesView (F4, D5)", () => {
     expect(line.fwd).toBeCloseTo(0.31, 6);
     expect(line.h / walker.h).toBeCloseTo(0.7, 6);
   });
+
+  it("Story 15.8: one of the Chained has them where its face is now (`faceAheadM`), small; the same spot does nothing for a Walker", () => {
+    for (const [type, ahead] of [["chained", 0.21], ["chained", 0.05], ["walker", 0.21]] as const) {
+      const { fs, v } = eyes();
+      const w = world(5);
+      const id = spawnZombie(w, type, 25, 16);
+      imgs.clear();
+      imgs.set(id, { x: 25, y: 16, rotation: 0 });
+      v.update(w, { ...zv, faceAheadM: () => ahead }, 20, 16, B.eyesM);
+      const e = fs.objects.find((o) => o.visible) as FakeObject & { displayHeight: number };
+      expect(e.x - 25, type).toBeCloseTo(type === "walker" ? 0.13 : ahead, 6);
+    }
+  });
 });
 
 describe("Story 6.3 BeamSparkleView (D7)", () => {
