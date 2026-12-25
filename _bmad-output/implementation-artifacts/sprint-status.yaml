@@ -318,7 +318,7 @@ development_status:
   15-1-the-cast: done
   15-2-sleeper: done
   15-3-looter: done
-  15-4-stalker: review  # branch story-15-4
+  15-4-stalker: done
   15-5-firefighter: in-progress  # branch story-15-5, lands after 15.4
   15-6-lineman: in-progress  # branch story-15-6, started from story-15-5
   15-7-grabber: in-progress  # branch story-15-7, started from story-15-6

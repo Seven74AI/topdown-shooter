@@ -4,7 +4,7 @@ baseline_commit: df459d28b2bf7a6eb461b6576675420b9401b6d7
 
 # Story 15.4: Stalker
 
-Status: review
+Status: done
 
 **Gate: 15.3 Looter is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). May be built beside 15.5.
 
@@ -279,7 +279,7 @@ One bot, seeds 1 to 40: 5.3 → 5.2 waves. Seeds 9 to 24 (this story only): 5.2,
 | L3 | Who joins sees a running picture stand still | Its two frozen pictures are baked first and shown without waiting for the others |
 | L4 | Guards no test protects | A test for each; two checks in the bots turned out redundant and are gone (`!open` for the stare, `distM > 0` for the look away) |
 | L5 | The Smart turret ties with a Screamer that warns | Table corrected, code kept |
-| L6 | Solo, a frozen one that leaves the view and returns turns to the player | Where it was last drawn it keeps its look |
+| L6 | Solo, a frozen one that leaves the view and returns turns to the player | Where it was last drawn it keeps its look. (Re-review: solo draws every living zombie everywhere, so this can't happen there today; the fix is harmless) |
 | L7 | Texts, and tests that prove less than they say | Corrected. New tests: the victim goes down or leaves, the Stalker dies in its windup |
 
 **The run test never saw a hit:** bots stop nearly every blow (1 hit in 48 such runs). So it has a third run, in which only a look from touching holds the Stalker and it has ten times the HP: there it must hit, and every wave still ends.
@@ -289,3 +289,7 @@ One bot, seeds 1 to 40: 5.3 → 5.2 waves. Seeds 9 to 24 (this story only): 5.2,
 **Not this story's** (`deferred-work.md`): after a real drop in the middle of a blow the phone steps back a moment and shows the end of the arms again.
 
 26 guards and fixes were taken out one at a time: a test failed each time.
+
+**Narrow re-review, round 1** (head `4261d66d`, commits `2f5f6917` and `4b0e9b6c`): clean. Two optional nits: the L6 text (corrected above) and a test for the generation check in `ZombieView › stood` (handed to 15.5's builder with their merge of master). Reviewer's own measure at 0.60 s: 0 of 800 hit when turning in the last 120 ms, against 10 of 300 at 0.55 s.
+
+**Merged** 2026-12-25 as `c0402f1b` (PR #90, gate green on `4261d66d`). Not verified: a real phone, the sounds by ear.
