@@ -75,9 +75,15 @@ describe("NetSimHost: a Grabber's hold (Story 15.7)", () => {
       const at = { x: host.world.players.get("p0")!.x };
       host.drainEvents();
       const dirs: number[] = [];
-      play(31, 45, { moveX: 1, aimX: 1, aimY: 1, fire: true, swap: true }, () => {
-        for (const e of host.drainEvents()) if (e.type === "weapon.fired" && e.playerId === "p0") dirs.push(Math.atan2(e.dirY, e.dirX));
-      }, 30); // no patches: only what I play myself
+      const guns = new Set<string>();
+      play(31, 31, { swap: true }, () => {}, 30); // no patches from here on: only what I play myself
+      play(32, 60, { moveX: 1, aimX: 1, aimY: 1, fire: true }, () => {
+        for (const e of host.drainEvents()) if (e.type === "weapon.fired" && e.playerId === "p0") {
+          dirs.push(Math.atan2(e.dirY, e.dirX));
+          guns.add(e.weapon);
+        }
+      }, 30);
+      expect([...guns]).toEqual([grabbed ? "pistol" : "smg"]);
       expect(host.world.players.get("p0")!.x > at.x + 0.5).toBe(!grabbed);
       expect(dirs.length).toBeGreaterThan(1);
       const spread = 0.35;
