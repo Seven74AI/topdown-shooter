@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TEAMMATE_DOWNED, TEAMMATE_OUT, createHudModel, type HudModel } from "../scenes/hudModel";
+import { TEAMMATE_DOWNED, TEAMMATE_HELD, TEAMMATE_OUT, createHudModel, type HudModel } from "../scenes/hudModel";
 import { MATE_ARROW_CSS_PX, MATE_ARROW_OUTLINE_CSS_PX, MATE_CROSS_CSS_PX, MATE_CROSS_INSET_CSS_PX, MATE_DOWNED_SCALE, MATE_LABEL_INSET_CSS_PX, createTeammateMarkers, teammateArrowRect, teammateLabelRect, teammateMarkers } from "./teammateMarkers";
 import { PULSE_SCALE_AMP } from "./pulse";
 
@@ -70,6 +70,22 @@ describe("teammateMarkers (Story 2.9)", () => {
     expect(teammateMarkers(m, W, H, MARGIN, out)).toBe(2);
     expect(out[0]).toMatchObject({ visible: true, slot: 1, downed: true, secs: 14 });
     expect(out[1]).toMatchObject({ visible: true, slot: 2, downed: false, secs: 0 });
+  });
+
+  it("Story 15.7: so does a held one's; it is not a downed one", () => {
+    const m = model([90, 10, 1, TEAMMATE_HELD], [-30, 10, 2]);
+    m.teammateSecs[0] = 4;
+    teammateMarkers(m, W, H, MARGIN, out);
+    expect(out[0]).toMatchObject({ visible: true, slot: 1, downed: false, held: true, secs: 4 });
+    expect(out[1]).toMatchObject({ slot: 2, held: false, secs: 0 });
+    // the other arrows keep off its bigger arrow and its label, as off a downed one's
+    const held = { ...out[0]! };
+    const down = { ...held, held: false, downed: true };
+    const none = { ...held, held: false };
+    const rect = () => ({ x: 0, y: 0, w: 0, h: 0 });
+    const arrow = (x: typeof held) => ({ ...teammateArrowRect(x, 1, rect()) });
+    expect(arrow(held)).toEqual(arrow(down));
+    expect(arrow(held)).not.toEqual(arrow(none));
   });
 });
 

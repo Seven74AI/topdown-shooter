@@ -7,6 +7,23 @@ import { fakePlayer, fakeState } from "./fakeRoom";
 const pose = (): SampledPose => ({ x: Number.NaN, y: Number.NaN, heading: Number.NaN, grab: "" });
 
 describe("SnapshotRing", () => {
+  it("Story 15.7: a friend's hold is the one of the snapshot before the drawn tick: never early, and gone with the snapshot that has none", () => {
+    const ring = new SnapshotRing();
+    const p = fakePlayer(0, { x: 10, y: 5 });
+    const s = fakeState([p]);
+    for (const [tick, grab] of [[10, ""], [12, "3,4,1,1,1,1,12,112,1,1"], [14, ""]] as const) {
+      s.tick = tick;
+      p.grab = grab;
+      ring.push(s);
+    }
+    const out = pose();
+    const at = (t: number): boolean => {
+      expect(ring.sample(0, t, out)).toBe(true);
+      return out.grab !== "";
+    };
+    expect([10, 11.9, 12, 13.9, 14, 20].map(at)).toEqual([false, false, true, true, false, false]);
+  });
+
   it("interpolates between the two snapshots around the render tick", () => {
     const ring = new SnapshotRing();
     const s = fakeState([fakePlayer(0, { x: 10, y: 5, heading: 250 })]);
