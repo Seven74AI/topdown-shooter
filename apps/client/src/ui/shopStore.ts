@@ -1,4 +1,4 @@
-import { flameSlotOnly, romanLevel, type CardItem, type ShopConsumable, type ShopError, type ShopGear, type ShopOfferView, type WeaponUpgradeError } from "@topdown/shared";
+import { romanLevel, type CardItem, type ShopConsumable, type ShopError, type ShopGear, type ShopOfferView, type WeaponUpgradeError } from "@topdown/shared";
 import type { ShopAnswer } from "../sim/SimHost";
 
 /**
@@ -30,8 +30,6 @@ export interface ShopState {
   /** Story 5.1: the price of one upgrade level per weapon id, and the max level (from balance, set at open). */
   readonly upgradePrices: Readonly<Record<string, number>>;
   readonly maxLevel: number;
-  /** Story 15.5: the flame weapons (from balance, set at open): a second one replaces the first (`flameSlotOnly`). */
-  readonly flames: readonly string[];
   /**
    * A purchase sent and not answered yet: every item is disabled (one purchase at a time).
    * `cardKey(i)` for a card, `REROLL_KEY`, `upgradeKey(weapon)` for a Story 5.1 upgrade, `itemKey(id)` for a consumable.
@@ -77,7 +75,6 @@ export const CLOSED_SHOP: ShopState = Object.freeze({
   levels: [0, 0] as const,
   upgradePrices: {},
   maxLevel: 1,
-  flames: [],
   pending: null,
   awaitLevel: null,
   gear: [],
@@ -125,8 +122,6 @@ export type ShopInput =
       /** Story 5.1 (absent: no upgrades offered). */
       readonly upgradePrices?: Readonly<Record<string, number>>;
       readonly maxLevel?: number;
-      /** Story 15.5 (absent: any slot can be replaced). */
-      readonly flames?: readonly string[];
       /** Story 5.11: every gear item (a card's "Owned" and armor cover). */
       readonly gear?: readonly ShopGear[];
       /** Story 5.12 (absent: no Consumables section). */
@@ -382,15 +377,6 @@ export function upgradeRows(s: ShopState): UpgradeRowView[] {
   return rows;
 }
 
-const EITHER: readonly (0 | 1)[] = [0, 1];
-const FIRST: readonly (0 | 1)[] = [0];
-const SECOND: readonly (0 | 1)[] = [1];
-/** "Replace which weapon?": the slots it offers: both, but for a second flame weapon only the first one's (Story 15.5). */
-export function replaceSlots(s: ShopState): readonly (0 | 1)[] {
-  const only = s.choosing === null ? null : flameSlotOnly(s.flames, s.slots[0], s.slots[1], s.choosing);
-  return only === null ? EITHER : only === 0 ? FIRST : SECOND;
-}
-
 /** Story 5.1: the "Replace which weapon?" button's warning for `slot` ("" when its weapon is at I). */
 export function replaceWarning(s: ShopState, slot: 0 | 1): string {
   return s.slots[slot] && s.levels[slot] > 1 ? SHOP_TEXT.upgradesLost : "";
@@ -459,7 +445,6 @@ export function shopStep(s: ShopState, input: ShopInput, nameOf: (id: string) =>
         offer: s.offer,
         upgradePrices: input.upgradePrices ?? {},
         maxLevel: input.maxLevel ?? 1,
-        flames: input.flames ?? [],
         gear: input.gear ?? [],
         consumables: input.consumables ?? [],
         wallet: s.wallet,
@@ -542,7 +527,7 @@ export function shopStep(s: ShopState, input: ShopInput, nameOf: (id: string) =>
     }
     case "slot": {
       const item = s.choosing;
-      if (!s.open || item === null || !replaceSlots(s).includes(input.slot) || s.pending !== null || !offerCurrent(s)) return same(s);
+      if (!s.open || item === null || s.pending !== null || !offerCurrent(s)) return same(s);
       const o = s.offer as ShopOfferView;
       const card = s.selected;
       return {

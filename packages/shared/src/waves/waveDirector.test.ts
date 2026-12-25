@@ -566,7 +566,7 @@ describe("Story 6.1: the full 10-wave curve", () => {
         const order = orders.get(wave) ?? [];
         const size = waveSize(world.balance, wave, players);
         expect(order.length, `${players}p wave ${wave}`).toBe(size);
-        const at = order.flatMap((t, i) => (t === "brute" ? [i] : []));
+        const at = order.filter((t) => t !== "sleeper").flatMap((t, i) => (t === "brute" ? [i] : [])); // laid-down Sleepers don't count (`arrivals.ts`)
         if (wave <= 6) expect(at, `${players}p wave ${wave}`).toEqual([Math.round(size * 0.25)]); // waves 5–6 unchanged
         else expect(at, `${players}p wave ${wave}`).toEqual([Math.round(size * 0.25), Math.round(size * 0.65)]);
       }

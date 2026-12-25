@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allGear, cardCatalog, flameWeapons, loadBalance, shopConsumables, upgradePriceTable, type ShopOfferView } from "@topdown/shared";
+import { allGear, cardCatalog, loadBalance, shopConsumables, upgradePriceTable, type ShopOfferView } from "@topdown/shared";
 import {
   CLOSED_SHOP,
   REROLL_KEY,
@@ -10,7 +10,6 @@ import {
   cardViews,
   consumableRows,
   itemKey,
-  replaceSlots,
   replaceWarning,
   shopAllowed,
   shopErrorText,
@@ -151,19 +150,6 @@ describe("shopStep cards (Story 5.13 AC 8–9; D8, F4, F9)", () => {
     const chosen = run(asked.s, { type: "slot", slot: 0 }, { type: "slot", slot: 1 });
     expect(chosen.effects).toEqual([{ type: "card", card: 2, item: "shotgun", slot: 0 }]);
     expect(chosen.s).toMatchObject({ choosing: null, pending: cardKey(2) });
-  });
-
-  it("Story 15.5: a second flame weapon asks only for the first one's slot; any other weapon for both", () => {
-    const ask = (slots: [string, string], card: number) =>
-      run(CLOSED_SHOP, { type: "open", catalog, cardPrices, gear, flames: flameWeapons(balance) }, { type: "sync", wallet: 5000, slots }, feed(offer(["gas_torch", "shotgun"])), { type: "card", card }, { type: "card", card }).s;
-    expect(ask(["smg", "flamethrower"], 0)).toMatchObject({ choosing: "gas_torch" });
-    expect(replaceSlots(ask(["smg", "flamethrower"], 0))).toEqual([1]);
-    expect(replaceSlots(ask(["flamethrower", "smg"], 0))).toEqual([0]);
-    expect(replaceSlots(ask(["smg", "flamethrower"], 1))).toEqual([0, 1]);
-    expect(replaceSlots(ask(["smg", "machete"], 0))).toEqual([0, 1]);
-    const s = ask(["smg", "flamethrower"], 0);
-    expect(run(s, { type: "slot", slot: 0 })).toMatchObject({ effects: [], s: { choosing: "gas_torch" } });
-    expect(run(s, { type: "slot", slot: 1 }).effects).toEqual([{ type: "card", card: 0, item: "gas_torch", slot: 1 }]);
   });
 
   it("reroll pending until rev rises; a second tap while pending does nothing", () => {

@@ -5,7 +5,7 @@ import { weaponIds } from "../combat/weapons";
 import { crateRefusal } from "../economy/shop";
 import type { Balance } from "../config/balance";
 import type { World } from "../core/world";
-import { activeSlot } from "../combat/loadout";
+import { activeSlot, flameSlotOnly, flameWeapons } from "../combat/loadout";
 import type { PlayerInput } from "../net/input";
 import type { PlayerState, PlayerStatus } from "../player/player";
 import { MAX_PLAYERS } from "../net/messages";
@@ -603,7 +603,10 @@ const mayTakeCrate = (q: PlayerState): boolean => {
   const w = crateWorld as World;
   const d = crateOf ?? w.special.supplyDrop;
   const weapon = weaponIds(w.balance)[d.weapon];
-  return weapon !== undefined && crateRefusal(q.loadout, weapon, d.level) === null;
+  if (weapon === undefined || crateRefusal(q.loadout, weapon, d.level) !== null) return false;
+  // Story 15.5: it would replace the weapon in hand; a bot never leaves itself with fire only (`flameSlotOnly`)
+  const only = flameSlotOnly(flameWeapons(w.balance), q.loadout.slots[0].weapon, q.loadout.slots[1]?.weapon ?? null, weapon);
+  return only === null || only === q.loadout.active;
 };
 
 /** Stories 6.9 / 6.10 (sim liveness): the bot's errand for the active event, into `out.errand*`. */

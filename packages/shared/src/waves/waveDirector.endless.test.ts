@@ -1,3 +1,4 @@
+import { laidDown } from "./arrivals";
 import { describe, expect, it } from "vitest";
 import { loadBalance } from "../config/balance";
 import { TICK_DT_S } from "../config/constants";
@@ -153,7 +154,7 @@ describe("Story 6.12 F3: one more Brute each wave, never more than 6 at once (D2
     startWave(world);
     const at: number[] = [];
     world.events.subscribe((e) => {
-      if (e.type === "zombie.brute_spawned") at.push(world.waves.size - world.waves.queued);
+      if (e.type === "zombie.brute_spawned") at.push(world.waves.size - world.waves.queued - laidDown(world)); // laid-down Sleepers don't count
     });
     for (let t = 0; t < 40_000 && world.run.phase === "wave"; t++) {
       step(world, TICK_DT_S);
