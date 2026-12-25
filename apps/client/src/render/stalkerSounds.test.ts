@@ -123,6 +123,8 @@ describe("Story 15.4: the Stalker's sounds", () => {
     g.set(FROZEN);
     g.go(STANDS_FIRST_S - 0.1);
     expect(cues().slice(3)).toEqual(["zombie_stalker_freeze"]);
+    g.go(0.2);
+    expect(cues().slice(3)).toEqual(["zombie_stalker_freeze", "zombie_stalker_stands"]); // its own first wait, not what was left of the last one
     const far = stage(20 + STANDS_M + 0.5);
     played.length = 0;
     far.set(FROZEN);
@@ -140,6 +142,33 @@ describe("Story 15.4: the Stalker's sounds", () => {
     g.set(FROZEN);
     g.go(3);
     g.live(true);
+    g.go(1);
+    expect(played).toEqual([]);
+  });
+
+  it("one frame counts 0.1 s at most: a frame of 20 s brings no breath early", () => {
+    const g = stage(20 + STANDS_M - 0.5);
+    g.set(FROZEN);
+    g.go(DT);
+    g.s.update(g.w, none, 20, 20, 16, true);
+    expect(played).toEqual([]);
+    g.go(STANDS_FIRST_S);
+    expect(cues()).toEqual(["zombie_stalker_stands"]);
+  });
+
+  it("one that stands and is put elsewhere at once isn't heard running", () => {
+    const g = stage(28);
+    g.go(1);
+    g.z.x[g.id] = 24; // a jump, no run
+    g.go(0.1);
+    expect(loops).toEqual([]);
+  });
+
+  it("another one in its slot between two frames, frozen: no crack", () => {
+    const g = stage(28);
+    g.go(0.3, 5);
+    g.z.generation[g.id] = (g.z.generation[g.id] as number) + 1;
+    g.set(FROZEN);
     g.go(1);
     expect(played).toEqual([]);
   });
