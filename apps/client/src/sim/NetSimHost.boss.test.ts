@@ -91,7 +91,7 @@ describe("NetSimHost: the Behemoth (Story 6.5)", () => {
     room.state.boss = fakeBoss({ state: BOSS_STATE.WALK, atkId: 1, atkKind: 1, atkStart: 20, atkHit: 44 });
     const ev = playTo(room, host, setNow, 11, 300, false); // asleep: one update at the end
     expect(telegraphProgress(host.serverTick, 20, 44, look).visible).toBe(false);
-    const cue: BossCue = { banner: "", bannerColor: "", bannerMs: 0, sound: "", shake: false, buzz: false, music: "" };
+    const cue: BossCue = { banner: "", bannerColor: "", bannerMs: 0, sound: "", shake: 0, buzz: false, music: "" };
     const warning = ev.find((e) => e.type === "boss.warning");
     expect(warning).toBeDefined();
     if (warning) expect(bossCue(warning, "p1", 0, 0, cue).banner).toBe("");
@@ -165,7 +165,7 @@ describe("NetSimHost: the Behemoth's charge, throw, roar and death (Stories 6.6 
     room.deliver(S2C.SIM_EVENTS_FLUSHED, { tick: 90, events: [[NET_EVENT_KIND.BOSS_KILLED, 0, 0, 1000, 1000, 1]] } satisfies SimEventsFlushed);
     room.state.boss = fakeBoss({ state: BOSS_STATE.DEAD, enraged: true, number: 1 });
     const ev = playTo(room, host, setNow, 11, 300, false);
-    const cue: BossCue = { banner: "", bannerColor: "", bannerMs: 0, sound: "", shake: false, buzz: false, music: "" };
+    const cue: BossCue = { banner: "", bannerColor: "", bannerMs: 0, sound: "", shake: 0, buzz: false, music: "" };
     // Review L3 (M21): a crash long before the wake plays no late CRASH! either.
     const crash = ev.find((e) => e.type === "boss.crashed");
     expect(crash).toBeDefined();

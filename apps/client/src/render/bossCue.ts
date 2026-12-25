@@ -1,3 +1,4 @@
+import { MINE_SHAKE_MAX } from "./mineBlast";
 import type { SimEvent } from "@topdown/shared";
 
 /**
@@ -20,6 +21,8 @@ export const BOSS_ENRAGED_BANNER = "ENRAGED\nfaster, shorter gaps\nCrawlers off 
 export const BOSS_EVAC_BANNER = "EVAC INBOUND";
 export const BOSS_AMBER = "#ffb52e";
 export const BOSS_RED = "#ff4a3a";
+/** A slam, a crash and a throw's impact shake like a mine right under the survivor (they asked for a whole view until Story 16.4). */
+export const BOSS_SHAKE = MINE_SHAKE_MAX;
 /** Story 6.6: the throw's impact shakes the camera within this distance (m). */
 export const BOSS_THROW_SHAKE_M = 8;
 /** The slam shakes the camera of a survivor within this distance of it (m). */
@@ -48,7 +51,8 @@ export interface BossCue {
   bannerColor: string;
   bannerMs: number;
   sound: BossSound;
-  shake: boolean;
+  /** How far the picture shakes, as a share of the view (0 = not at all). */
+  shake: number;
   buzz: boolean;
   music: "" | "start";
 }
@@ -63,7 +67,7 @@ export function bossCue(e: SimEvent, localId: string, meX: number, meY: number, 
   out.bannerColor = "";
   out.bannerMs = 0;
   out.sound = "";
-  out.shake = false;
+  out.shake = 0;
   out.buzz = false;
   out.music = "";
   const stale = "ageS" in e && (e.ageS ?? 0) > BOSS_STALE_S;
@@ -82,7 +86,7 @@ export function bossCue(e: SimEvent, localId: string, meX: number, meY: number, 
     case "boss.slammed":
       if (stale) break;
       out.sound = "boss_slam";
-      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M;
+      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M ? BOSS_SHAKE : 0;
       break;
     case "boss.telegraph": // Story 6.6: the charge's scrape, the throw's lift; Story 9.10: the slam's strained roar
       if (stale) break;
@@ -94,19 +98,19 @@ export function bossCue(e: SimEvent, localId: string, meX: number, meY: number, 
       out.bannerColor = BOSS_AMBER;
       out.bannerMs = BOSS_CRASH_BANNER_MS;
       out.sound = "boss_crash";
-      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M;
+      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M ? BOSS_SHAKE : 0;
       break;
     case "boss.thrown_impact":
       if (stale) break;
       out.sound = "boss_throw_impact";
-      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_THROW_SHAKE_M;
+      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_THROW_SHAKE_M ? BOSS_SHAKE : 0;
       break;
     case "boss.enraged": // Story 6.7: a woken tab never shows a late ENRAGED (the red bar shows it anyway)
       if (stale) break;
       out.banner = BOSS_ENRAGED_BANNER;
       out.bannerColor = BOSS_RED;
       out.sound = "boss_roar_enrage";
-      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M;
+      out.shake = Math.hypot(meX - e.x, meY - e.y) <= BOSS_SLAM_SHAKE_M ? BOSS_SHAKE : 0;
       break;
     case "boss.crawler_dropped":
       if (!stale) out.sound = "boss_crawler_drop";

@@ -581,7 +581,7 @@ export class GameScene extends Phaser.Scene {
   /** Story 6.8 review M2: the safe-area insets the event edge arrow keeps inside (read on create and resize, never per frame). */
   private eventInsets: SafeArea = { top: 0, right: 0, bottom: 0, left: 0 };
   private readonly eventCueOut = createEventCue();
-  private readonly bossCueOut: BossCue = { banner: "", bannerColor: "", bannerMs: 0, sound: "", shake: false, buzz: false, music: "" };
+  private readonly bossCueOut: BossCue = { banner: "", bannerColor: "", bannerMs: 0, sound: "", shake: 0, buzz: false, music: "" };
   /** Story 6.7: the Behemoth number whose EVAC INBOUND was shown (once each, a woken tab too). */
   private bossEvacShown = 0;
   /** Story 6.7: seconds since its death (the bar empties and fades over 2 s); the last state seen (6.6: the rush sound). */
@@ -2267,7 +2267,7 @@ export class GameScene extends Phaser.Scene {
       const y = e.type === "boss.telegraph" ? e.srcY : "y" in e ? e.y : (me?.y ?? 0);
       playSfxAt(cue.sound, x, y, TEAM_CUE_MIN_VOLUME, durS);
     }
-    if (cue.shake && getSettings().screenShake) this.shake(MINE_SHAKE_MS, 1);
+    if (cue.shake > 0 && getSettings().screenShake) this.shake(MINE_SHAKE_MS, cue.shake);
     if (cue.buzz) vibrate(BOSS_TARGET_BUZZ); // D10: off with vibration off (the haptics setting)
     // Story 9.21 (GD-R): the attack id picks the mark's seed (the new marks are never turned: their light is baked)
     if (e.type === "boss.slammed") this.bossView?.onSlammed(e.x, e.y, e.attackId);
