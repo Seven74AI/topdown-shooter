@@ -952,6 +952,44 @@ export const buildControlsSchema = z
   })
   .strict();
 
+/**
+ * Story 16.4: the TV's screen (`controls.json › tv`). Read by the client only; not gameplay. "Pct" = % of the screen's width.
+ */
+export const tvSchema = z
+  .object({
+    /** One view is this wide (m) for a group close together, and grows to `viewMaxM`; split views are always `viewMaxM`. */
+    viewMinM: z.number().min(10).max(48).default(24),
+    viewMaxM: z.number().min(10).max(48).default(36),
+    /** A survivor is always at least this far inside their view (m); the map's own border is the exception. */
+    edgeM: z.number().min(0).max(5).default(2),
+    /** The same margin when deciding whether a group still fits (a little more, so `edgeM` holds at the limit). */
+    fitEdgeM: z.number().min(0).max(6).default(2.5),
+    /** A view never gets less than this share of the screen (at rest). */
+    leastShare: z.number().min(0.05).max(0.25).default(0.2),
+    /** Views join when the group would fit even if it stood this much closer to the limit (0.8 = at 80 % of it). */
+    joinAt: z.number().min(0.1).max(1).default(0.8),
+    /** … and has done so for this long. */
+    joinHoldS: z.number().min(0).max(5).default(0.4),
+    /** A split or a join slides: what is left of the way shrinks by e per 1 / this second. */
+    slideRateHz: z.number().min(0.5).max(60).default(7),
+    /** Two joining views become one when they show the same place within this (m). */
+    slideEndM: z.number().min(0.001).max(1).default(0.05),
+    /** Straight halves: they turn from side by side to stacked only when the other way is this much better. */
+    straightTurnAt: z.number().min(1).max(4).default(1.25),
+    lineWidthPct: z.number().min(0).max(5).default(0.45),
+    arrowInsetPct: z.number().min(0).max(20).default(2.6),
+    arrowSizePct: z.number().min(0.1).max(10).default(1.5),
+    /** A phone's inputs wait this long on the TV before they move its survivor, so a late one leaves no gap. */
+    playOutS: z.number().min(0).max(0.2).default(0.025),
+    /** They play at most this much faster or slower to keep that wait. */
+    playOutRate: z.number().min(0).max(0.5).default(0.1),
+    /** More than this waiting (a stall): the surplus plays at once. */
+    playOutMaxS: z.number().min(0.05).max(2).default(0.2),
+  })
+  .strict()
+  .refine((t) => t.viewMinM <= t.viewMaxM, { message: "viewMinM must not exceed viewMaxM" })
+  .refine((t) => t.edgeM <= t.fitEdgeM, { message: "edgeM must not exceed fitEdgeM" });
+
 export const controlsSchema = z
   .object({
     moveDeadZone: z.number().min(0).max(0.9),
@@ -960,6 +998,8 @@ export const controlsSchema = z
     /** Story 5.2: client effect caps (no new balance file: every test fixture lists the files). */
     fx: fxSchema,
     build: buildControlsSchema.default({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, pendingTimeoutMs: 2000, chainSendGapMs: 250, chainMinStepM: 1, barQuietMs: 300, dragGain: 1, dragStartPx: 8, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150 }),
+    /** Story 16.4: the TV's screen. */
+    tv: tvSchema.prefault({}),
   })
   .strict();
 

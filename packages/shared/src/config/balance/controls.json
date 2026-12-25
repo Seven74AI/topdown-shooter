@@ -49,5 +49,23 @@
     "undoWindowMs": 10000,
     "longPressMs": 450,
     "longPressRingMs": 150
+  },
+  "tv": {
+    "viewMinM": 24,
+    "viewMaxM": 36,
+    "edgeM": 2,
+    "fitEdgeM": 2.5,
+    "leastShare": 0.2,
+    "joinAt": 0.8,
+    "joinHoldS": 0.4,
+    "slideRateHz": 7,
+    "slideEndM": 0.05,
+    "straightTurnAt": 1.25,
+    "lineWidthPct": 0.45,
+    "arrowInsetPct": 2.6,
+    "arrowSizePct": 1.5,
+    "playOutS": 0.025,
+    "playOutRate": 0.1,
+    "playOutMaxS": 0.2
   }
 }
