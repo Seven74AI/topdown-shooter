@@ -6,6 +6,7 @@ import {
   headingToRad,
   isScreamClockTypeState,
   noteCold,
+  noteDrain,
   setScreamElapsedTicks,
   stateOfTypeState,
   typeOfTypeState,
@@ -32,6 +33,7 @@ export function mirrorZombies(sample: HordeSample, world: World): void {
   }
   pool.aliveCount = 0;
   pool.coldCount = 0;
+  pool.drainCount = 0;
   world.waves.rushing = false; // Story 14.3: the mirror uses it only for `isRushing` of a screaming Screamer, set below
   for (let k = 0; k < sample.count; k++) {
     const netId = sample.netId[k] as number;
@@ -52,6 +54,7 @@ export function mirrorZombies(sample: HordeSample, world: World): void {
     pool.alivePos[slot] = pool.aliveCount;
     pool.aliveIds[pool.aliveCount++] = slot;
     noteCold(world, slot); // Story 15.5: where the drawn flames end
+    noteDrain(world, slot); // Story 15.6: which Lineman feeds
     if (isScreamClockTypeState(ts)) {
       const clock = sample.heading[k] as number;
       const screams = pool.state[slot] === ZOMBIE_STATE.SCREAM;

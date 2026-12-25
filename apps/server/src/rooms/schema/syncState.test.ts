@@ -156,7 +156,7 @@ describe("syncState", () => {
     controller.tick(); // the wallet change and the building go out with this tick
     syncState(state, controller);
     expect([...state.buildings.keys()]).toEqual(["1"]);
-    expect(state.buildings.get("1")?.toJSON()).toEqual({ type: "wood_barricade", owner: "p0", gx: 18, gy: 28, rot: 1, hp: 200, trap: 0 });
+    expect(state.buildings.get("1")?.toJSON()).toEqual({ type: "wood_barricade", owner: "p0", gx: 18, gy: 28, rot: 1, hp: 200, trap: 0, off: false });
     const placedBytes = encoder.encode().length;
     encoder.discardChanges();
     controller.tick();
@@ -200,7 +200,7 @@ describe("syncState", () => {
     expect(controller.upgradeBuilding("p0", 1).ok).toBe(true);
     syncState(state, controller);
     expect(state.buildings.get("1")).toBe(entry); // the same entry
-    expect(state.buildings.get("1")?.toJSON()).toEqual({ type: "reinforced_barricade", owner: "p0", gx: 18, gy: 28, rot: 1, hp: 350, trap: 0 });
+    expect(state.buildings.get("1")?.toJSON()).toEqual({ type: "reinforced_barricade", owner: "p0", gx: 18, gy: 28, rot: 1, hp: 350, trap: 0, off: false });
     const bytes = encoder.encode().length;
     encoder.discardChanges();
     console.info(`[bandwidth] building upgraded: ${bytes} B patch (incl. wallet)`);

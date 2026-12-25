@@ -249,6 +249,8 @@ function syncBuildings(state: RunState, world: World): void {
     const s = sync.entries.get(b.id);
     const hp = Math.ceil(b.hp);
     if (s && s.hp !== hp) s.hp = hp;
+    const off = b.off !== null; // Story 15.6
+    if (s && s.off !== off) s.off = off;
   }
 }
 

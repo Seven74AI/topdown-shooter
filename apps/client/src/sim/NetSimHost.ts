@@ -72,6 +72,7 @@ import { HordeBuffer, HordeSample } from "../net/hordeBuffer";
 import { HordeDecoder } from "../net/hordeDecoder";
 import { mirrorZombies } from "../net/mirrorZombies";
 import { mirrorBuildings } from "../net/mirrorBuildings";
+import { PowerMirror } from "../net/mirrorPower";
 import { mirrorDecay } from "../net/mirrorDecay";
 import { bossDrawAt, bossRenderPos, createBossTrack, mirrorBoss, trackBoss, type BossTrack } from "../net/mirrorBoss";
 import { mirrorObjective } from "../net/mirrorObjective";
@@ -284,6 +285,7 @@ export class NetSimHost implements SimHost {
   /** Server tick of each event drained from the queue this frame (review L1; reused). */
   private readonly drainedTicks: number[] = [];
   private renderTickNow = Number.NaN;
+  private readonly power = new PowerMirror(); // Story 15.6
   /** Story 6.5: `clock.estimateTick` this frame (the telegraph fill). */
   private serverTickNow = Number.NaN;
   private disposed = false;
@@ -781,8 +783,8 @@ export class NetSimHost implements SimHost {
       } else if (e.type === "consumable.used" || e.type === "melee.swung") {
         // Story 9.10c review L1: its age, so a woken tab's backlog plays no teammate's late throw nor restamps their saw rev.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
-      } else if (e.type === "money.earned" || e.type === "fire.doused" || e.type === "molotov.doused" || e.type === "molotov.burning" || e.type === "screamer.warned" || e.type === "screamer.screamed" || e.type === "zombie.shot_blocked" || e.type === "looter.stole" || e.type === "looter.escaped" || e.type === "looter.returned") {
-        // Stories 14.3 / 14.4: its age, so a woken tab's backlog shows no late cue or spark (the warning and the speed-up are state), nor a late bounty sound; Story 15.3: nor old notes and amounts of a Looter; Story 15.5: and fires die, or have burnt, that much longer.
+      } else if (e.type === "money.earned" || e.type === "fire.doused" || e.type === "molotov.doused" || e.type === "molotov.burning" || e.type === "screamer.warned" || e.type === "screamer.screamed" || e.type === "zombie.shot_blocked" || e.type === "looter.stole" || e.type === "looter.escaped" || e.type === "looter.returned" || e.type === "machine.off" || e.type === "machine.on") {
+        // Stories 14.3 / 14.4: its age, so a woken tab's backlog shows no late cue or spark (the warning and the speed-up are state), nor a late bounty sound; Story 15.3: nor old notes and amounts of a Looter; Story 15.5: and fires die, or have burnt, that much longer; Story 15.6: nor a machine's old flash.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
       } else if (e.type === "bloater.burst" || e.type === "bloater.swell_started") {
         // Story 5.8: its age: BloaterFx back-dates a burst's cloud (and drops one older than gasS: no
@@ -926,6 +928,7 @@ export class NetSimHost implements SimHost {
     this.world.waves.number = state.wave;
     this.world.waves.remaining = state.remaining;
     mirrorBuildings(state.buildings, this.world); // Story 3.4: drawn, and the placement preview's check
+    this.power.apply(state.buildings, this.world, state.tick, this.renderTickNow); // Story 15.6: which machines are off, at the render tick
     mirrorDecay(this.world, state.decayStage, state.decayVariants, state.decayFiresOut); // Story 4.5: drawn, the preview's check, cosmetic shots
     // Story 6.3 (F1): the server's light state as is (no fade, no local guess); `?? ` for an older server.
     this.world.lights.blackoutPct = state.blackoutPct ?? 0;
