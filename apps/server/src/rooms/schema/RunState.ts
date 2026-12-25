@@ -195,6 +195,9 @@ const castFields = {
   bodies: t.uint16().default(0),
   looterLeft: t.uint8().default(0), // Story 15.3
   looterBag: t.uint8().default(0),
+  pairA: t.uint16().default(0), // Story 15.8
+  pairB: t.uint16().default(0),
+  pairKind: t.uint8().default(0),
 };
 export const CastState = schema(castFields, "CastState");
 export type CastState = SchemaType<typeof CastState>;

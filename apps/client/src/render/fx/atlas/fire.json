@@ -5,7 +5,7 @@
  "image": "fire.webp",
  "imageSha": "cc60eb688514b143",
  "chromium": "159.0.8154.112",
- "sourcesHash": "63a7b08dd93acfb0",
+ "sourcesHash": "f421c23612d8a2f5",
  "sources": [
   "apps/client/src/debug/clientLog.ts",
   "apps/client/src/render/SurvivorLookTextures.ts",
@@ -23,6 +23,8 @@
   "apps/client/src/render/city/bossRelit.ts",
   "apps/client/src/render/city/bruteArt.ts",
   "apps/client/src/render/city/canvasRecycle.ts",
+  "apps/client/src/render/city/chainedArt.ts",
+  "apps/client/src/render/city/chainedKit.ts",
   "apps/client/src/render/city/charBloaterFx.ts",
   "apps/client/src/render/city/charRelight.ts",
   "apps/client/src/render/city/charactersAtlas.ts",

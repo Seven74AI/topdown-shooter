@@ -120,6 +120,8 @@ export const NET_EVENT_KIND = {
   // Story 15.6 (175–179 are its; never reuse)
   MACHINE_OFF: 175,
   MACHINE_ON: 176,
+  // Story 15.8 (185–189 are its; never reuse)
+  CHAINED_SWEPT: 185,
 } as const;
 export type NetEventKind = (typeof NET_EVENT_KIND)[keyof typeof NET_EVENT_KIND];
 
@@ -412,6 +414,9 @@ export function encodeNetEvent(e: SimEvent, ctx: NetEventContext): NetEvent | nu
       return [K.MACHINE_OFF, e.buildingId, zid(ctx, e.zombieId), cm(e.x), cm(e.y)];
     case "machine.on":
       return [K.MACHINE_ON, e.buildingId, cm(e.x), cm(e.y)];
+    // Story 15.8: the hit's sound and the line's bend (the knock itself is in the player's record).
+    case "chained.swept":
+      return [K.CHAINED_SWEPT, playerSlotOf(e.playerId), cm(e.x), cm(e.y), quantizeHeading(e.dirX, e.dirY)];
     case "zombie.shot_blocked": // Story 14.4
       return [K.ZOMBIE_SHOT_BLOCKED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), quantizeHeading(e.dirX, e.dirY), weaponIndex(b, e.weapon), playerSlotOf(e.sourceId)];
     case "objective.changed": // Story 14.5: global: everybody sees the prop and its marker
@@ -545,6 +550,10 @@ export function decodeNetEvent(t: NetEvent, ctx: NetEventContext): SimEvent | nu
       return { type: "machine.off", buildingId: n(t, 1), zombieId: zombieSlotOfNetId(n(t, 2)), x: n(t, 3) / 100, y: n(t, 4) / 100 };
     case K.MACHINE_ON:
       return { type: "machine.on", buildingId: n(t, 1), x: n(t, 2) / 100, y: n(t, 3) / 100 };
+    case K.CHAINED_SWEPT: {
+      const a = headingToRad(n(t, 4));
+      return { type: "chained.swept", playerId: pid(t, 1), x: n(t, 2) / 100, y: n(t, 3) / 100, dirX: Math.cos(a), dirY: Math.sin(a) };
+    }
     case K.ZOMBIE_SHOT_BLOCKED: {
       const a = headingToRad(n(t, 4));
       return { type: "zombie.shot_blocked", zombieId: zombieSlotOfNetId(n(t, 1)), generation: zombieGenerationOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, dirX: Math.cos(a), dirY: Math.sin(a), weapon: weaponOf(b, n(t, 5)), sourceId: playerIdOfSlot(t[6] ?? NET_NONE) };

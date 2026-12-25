@@ -336,6 +336,7 @@ function crossCheckBoss(parsed: Record<string, unknown>, issues: string[]): void
   ];
   const ztypes = (parsed.zombies as { types: Record<string, { hitKnockbackM?: number; knockbackS?: number }> }).types;
   for (const [id, t] of Object.entries(ztypes)) if ((t.hitKnockbackM ?? 0) > 0) others.push([`${id} knockback`, step(t.hitKnockbackM ?? 0, t.knockbackS ?? 0.2)]);
+  for (const [id, t] of Object.entries((parsed.zombies as { types: Record<string, { tie?: { knockM: number; knockS: number } }> }).types)) if (t.tie) others.push([`${id} line's knock`, step(t.tie.knockM, t.tie.knockS)]); // Story 15.8
   for (const [name, st] of others) if (st === chargeStep) issues.push(`boss.json: charge shove step ${chargeStep} mm/tick equals the ${name} step (the Predictor tells a charge knock by it)`);
   // Review L1: attack.hitMask is a 32-bit integer (slot bits, then slot-less players).
   if (MAX_PLAYERS > 31) issues.push(`MAX_PLAYERS ${MAX_PLAYERS} exceeds the charge hit mask's 31 bits`);

@@ -21,7 +21,7 @@ import {
   stateOfTypeState,
   typeOfTypeState,
   type HordeSink,
-  isGrabberBusyState,
+  saysRushing,
 } from "@topdown/shared";
 import { HordeEncoder, newHordeStats } from "../../apps/server/src/net/hordeEncoder";
 import { HordeBuffer, HordeSample } from "../../apps/client/src/net/hordeBuffer";
@@ -175,7 +175,7 @@ describe("Story 15.1: the horde record holds 32 types and 32 states, end to end"
     expect(p.sample.count).toBe(256);
     ids.forEach((id, i) => {
       const screamClock = (i & 31) === 6 && [3, 4, 7].includes((i >> 3) & 31); // its heading byte is a clock: not this test
-      if (isGrabberBusyState((i >> 3) & 31)) expect(p.of(id)).toEqual([i & 31, (i >> 3) & 31, i & 1, 0]); // Story 15.7: in these states the last bit is its rush, and no wave rushes here
+      if (saysRushing((i >> 3) & 31)) expect(p.of(id)).toEqual([i & 31, (i >> 3) & 31, i & 1, 0]); // Stories 15.7, 15.8: in these states the last bit is its rush, and no wave rushes here
       else if (!screamClock) expect(p.of(id)).toEqual([i & 31, (i >> 3) & 31, i & 1, (i >> 1) & 1]);
     });
   });

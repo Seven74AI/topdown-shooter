@@ -34,8 +34,10 @@ const balance = loadBalance();
  * Its review: 97 → 105 (bots shoot a Stalker by its distance, no longer before everyone: seed 97's bots no longer reroll; with the
  * old rule they do, with the old windup they don't. 105 has all of the above).
  * Story 15.7: 105 stays (the Grabber joined the cast; checked on the merge with 15.4 to 15.6: it still has all of the above).
+ * Story 15.8: 105 → 120 (the Chained joined the cast: seed 105's bots no longer reroll with the 5.13 list; with the old pool all
+ * of this file still passes on 105. 120 has all of the above).
  */
-const SEED = 105;
+const SEED = 120;
 const PLAYERS = 2;
 
 function record(): { log: InputLog; run: HeadlessRunLog; digest: number; kills: number } {

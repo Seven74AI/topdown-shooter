@@ -7,7 +7,7 @@
  * the fade is `FADE_S` around the change, or the arms, the megaphone and the shield show twice; the walk keeps the game's own fade.
  */
 import { clamp01, easeOut, newSample, ramp, xfade, type AnimSample } from "./animSample";
-import { FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_AFTERS, STALKER_BLOWS, STALKER_LEGS, STALKER_PICS, stalkerAfterS, type FirefighterKey, type GrabberKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey, type StalkerKey } from "./city/newZombieFrames";
+import { CHAINED_PICS, FIREFIGHTER_PICS, GRABBER_PICS, LINEMAN_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_AFTERS, STALKER_BLOWS, STALKER_LEGS, STALKER_PICS, stalkerAfterS, type FirefighterKey, type GrabberKey, type LinemanKey, type LooterKey, type NewZombieType, type SleeperKey, type StalkerKey, type ChainedKey } from "./city/newZombieFrames";
 import type { RiotKey } from "./city/riotArt";
 import type { ScreamKey } from "./city/screamerArt";
 import { stalkerHips } from "./city/stalkerArt";
@@ -72,6 +72,12 @@ const LM = {
   drain: Array.from({ length: 10 }, (_, i) => lm(`drain${i}`)),
   strike: (["strike1", "strike2", "strike3", "strike4"] as const).map(lm),
   death: Array.from({ length: 9 }, (_, i) => lm(`death${i + 1}`)),
+} as const;
+const cn = (k: ChainedKey): number => CHAINED_PICS.findIndex((p) => p.key === k);
+const CN = {
+  rage: (["rage1", "rage2", "rage3", "rage4"] as const).map(cn),
+  run: Array.from({ length: 10 }, (_, i) => cn(`run${i}`)),
+  death: (["death1", "death2", "death3", "death4"] as const).map(cn),
 } as const;
 const gk = (k: GrabberKey): number => GRABBER_PICS.findIndex((p) => p.key === k);
 const GR = {
@@ -185,6 +191,21 @@ export const PLAN = Object.freeze({
     /** Out of any of these, back into the walk. */
     outS: 0.12,
     deathS: 0.6,
+  }),
+  /** Story 15.8: the picked page's (`docs/art/new-zombies/src/z/rope.ts`, `rope-acts.ts`). How long it rears up is the balance's (`rearS`). */
+  chained: Object.freeze({
+    /** A step each 0.31 m at the balance's 1.8 m/s. */
+    loopS: 0.62 / 1.8,
+    /** It stands up straight, its face to the sky, this long after the other died. */
+    rageS: 0.5,
+    /** Then it turns to whom it will run at, from here to there (s). */
+    turnFromS: 0.3,
+    turnToS: 0.7,
+    /** From there into the run. */
+    goS: 0.1,
+    /** Metres per loop of the berserk run. */
+    runLoopM: 1.5,
+    deathS: 0.5,
   }),
 });
 /** Half the time of a pose change: it is centred on its moment. */
@@ -506,6 +527,20 @@ export function grabberFaceM(k: number): number {
   return p === undefined ? 0.35 : p.pose === "reach" ? 0.25 : p.pose === "snatch" ? 0.44 : p.pose === "slip" ? 0.32 : 0.41;
 }
 
+/* ------------------------------------------------------------------ Chained */
+
+/** The other one just died: it lets go of the line, stands up and throws its arms wide, `t` s into it; it stays so until it runs. */
+export const rageAt = (t: number, s: PoseSample): void => through(WALK, CN.rage, t / PLAN.chained.rageS, s);
+/** Berserk, `t` s after it started to run, `loop` (0 to 1) of the way through its stride. */
+export function berserkAt(t: number, loop: number, s: PoseSample): void {
+  clear(s);
+  const n = CN.run.length;
+  const f = loop * n;
+  const i = Math.floor(f) % n;
+  if (t >= PLAN.chained.goS) xfade(s, CN.run[i] as number, CN.run[(i + 1) % n] as number, f - Math.floor(f));
+  else xfade(s, CN.rage[3] as number, CN.run[i] as number, t / PLAN.chained.goS);
+}
+
 /* ------------------------------------------------------------------ deaths */
 
 /** The falls (the darkening and the fade are every zombie's: `zombieAnimPlan.deathAt`). */
@@ -562,6 +597,13 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     const d = PLAN.grabber.deathS / GR.death.length;
     const k = Math.min(GR.death.length - 1, Math.floor(t / d));
     step(s, k === 0 ? WALK : (GR.death[k - 1] as number), GR.death[k] as number, t, (k + 0.5) * d);
+    return;
+  }
+  if (type === "chained") {
+    // down in half a second, its arm toward the other one
+    const d = PLAN.chained.deathS / CN.death.length;
+    const k = Math.min(CN.death.length - 1, Math.floor(t / d));
+    step(s, k === 0 ? WALK : (CN.death[k - 1] as number), CN.death[k] as number, t, (k + 0.5) * d);
     return;
   }
   // knees, the shield tips away and lands face down, he lies on it

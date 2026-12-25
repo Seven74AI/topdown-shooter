@@ -1707,5 +1707,51 @@
     "url": "https://freesound.org/people/CVLTIV8R/sounds/803939/"
    }
   ]
+ },
+ "z_chained_tight": {
+  "freesoundId": 676988,
+  "name": "Stretch - Short",
+  "author": "NearTheAtmoshphere",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/NearTheAtmoshphere/sounds/676988/",
+  "seconds": 1.35,
+  "kbps": 64,
+  "bytes": 11328
+ },
+ "z_chained_hit": {
+  "freesoundId": 340534,
+  "name": "Metallic_Chain_Dropping_Onto_Wood.wav",
+  "author": "mickyman5000",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/mickyman5000/sounds/340534/",
+  "seconds": 0.6,
+  "kbps": 64,
+  "bytes": 5268,
+  "mixedWith": [
+   {
+    "freesoundId": 629977,
+    "name": "Clothed Body Hit 1 .wav",
+    "author": "Flem0527",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/Flem0527/sounds/629977/"
+   },
+   {
+    "freesoundId": 841404,
+    "name": "Chains_Rattle_3_Texture",
+    "author": "hanasmusic",
+    "license": "CC0 1.0",
+    "url": "https://freesound.org/people/hanasmusic/sounds/841404/"
+   }
+  ]
+ },
+ "z_chained_berserk": {
+  "freesoundId": 416049,
+  "name": "Monster scream 1",
+  "author": "giddster",
+  "license": "CC0 1.0",
+  "url": "https://freesound.org/people/giddster/sounds/416049/",
+  "seconds": 1.7,
+  "kbps": 64,
+  "bytes": 14254
  }
 }

@@ -106,6 +106,7 @@ export const CHAR_EXTENT_R: Readonly<Record<ZombieTypeId | "survivor", number>> 
   firefighter: 2.2, // Story 15.5: the same
   lineman: 2.47, // Story 15.6: the same
   grabber: 3.5, // Story 15.7: the same
+  chained: 1.7, // Story 15.8: the same
   survivor: 2.7, // Story 5.2: the Chainsaw's bar (and its running blur) reaches 2.66 r ahead, the Fire Axe 2.46 r
 };
 

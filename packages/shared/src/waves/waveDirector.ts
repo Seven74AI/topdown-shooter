@@ -5,7 +5,8 @@ import type { World } from "../core/world";
 import { sprintMix, waveTwist } from "../twists/twists";
 import { castAlive, castCount, drawCast, isCastType } from "./cast";
 import { difficultyOf } from "../meta/difficulty";
-import { spawnZombie } from "../zombies/zombiePool";
+import { hasFreeSlots, spawnZombie } from "../zombies/zombiePool";
+import { linkPair } from "../zombies/chained";
 import { startRun, stealOf } from "../zombies/looter";
 import { announceSpawn } from "../zombies/brute";
 import { bossActive } from "../boss/bossState";
@@ -15,12 +16,14 @@ import { allRemainingHoldingSpitters } from "../zombies/spit";
 import { haveCome, laidDown } from "./arrivals";
 import { layDown, lyingInWave, wakeLastSleepers } from "../zombies/sleeper";
 import { createSpawnPickState, pickSpawnPoint, type SpawnPickState } from "./spawnPick";
-import { ZOMBIE_STATE, ZOMBIE_TYPES, isFrozenState, isGrabberBusyState, isLyingState, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
+import { ZOMBIE_STATE, ZOMBIE_TYPES, isBerserkState, isFrozenState, isGrabberBusyState, isLyingState, zombieTypeIndex, type ZombieTypeId } from "../zombies/zombieTypes";
 
 /** Story 6.12: the Brute's type index (endless fixed Brutes and their alive cap). */
 const BRUTE_INDEX = zombieTypeIndex("brute");
 /** Story 15.2. */
 const SLEEPER_INDEX = zombieTypeIndex("sleeper");
+/** Story 15.8. */
+const CHAINED_INDEX = zombieTypeIndex("chained");
 
 /**
  * Wave director state. Story 3.1: the run's phase (build / wave) lives in `world.run`
@@ -262,10 +265,13 @@ function waveZombiesAlive(world: World): number {
  * cross products; ties go to the earlier type). So the types are spread evenly through the wave. No
  * RNG draw. The dev wave mix (Story 3.9, `world.debug.waveMix`) overrides it: cycled by spawn index.
  */
-function waveZombieType(world: World): number {
+function waveZombieType(world: World, room: number): number {
   const w = world.waves;
   const dev = world.debug.waveMix;
-  if (dev && dev.length > 0) return ZOMBIE_TYPES.indexOf(dev[(w.size - w.queued) % dev.length] as ZombieTypeId);
+  if (dev && dev.length > 0) {
+    const t = ZOMBIE_TYPES.indexOf(dev[(w.size - w.queued) % dev.length] as ZombieTypeId);
+    return t === CHAINED_INDEX && !pairFits(world, room) ? 0 : t; // Story 15.8: no place for two: a Walker
+  }
   // Story 5.7 / 6.1: a fixed zombie whose point has come goes first (the Brutes at 25 % and 65 %).
   const fixed = nextFixedType(world);
   // Story 6.12 (F3, D2): an endless Brute waits while `brutesMaxAlive` are alive (it stays owed in the queue).
@@ -277,7 +283,7 @@ function waveZombieType(world: World): number {
     const target = (w.typeTarget[t] as number) - (w.fixedTarget[t] as number);
     const done = (w.typeSpawned[t] as number) - (w.fixedSpawned[t] as number);
     if (done >= target) continue;
-    if (atTypeCap(world, t) || atCastCap(world, t)) {
+    if (atTypeCap(world, t) || atCastCap(world, t) || (t === CHAINED_INDEX && !pairFits(world, room))) {
       held = true;
       continue;
     }
@@ -299,6 +305,15 @@ function typeAlive(world: World, t: number): number {
   let n = 0;
   for (let i = 0; i < z.aliveCount; i++) if (z.type[z.aliveIds[i] as number] === t) n++;
   return n;
+}
+
+/**
+ * Story 15.8: the Chained come as two or not at all, one pair at a time: two are still to come, there is room for two (alive, in
+ * the pool, under the cast's cap) and none is alive.
+ */
+function pairFits(world: World, room: number): boolean {
+  const w = world.waves;
+  return w.queued >= 2 && room >= 2 && hasFreeSlots(world.zombies, world.tick, 2) && typeAlive(world, CHAINED_INDEX) === 0 && castAlive(world) + 2 <= world.balance.waves.cast.maxAlive;
 }
 
 /** Stories 14.3 / 14.4: type index `t` has its `maxAlive` alive (types without a cap: never). */
@@ -392,12 +407,12 @@ export function jitteredSpawn(
   out.y = Math.min(heightM - r, Math.max(r, alongX ? sp.y : sp.y + j));
 }
 
-/** False when no zombie spawned (held by the spawn pick, Story 4.3, or the pool is full): the queue keeps it. */
-function spawnWaveZombie(world: World): boolean {
-  const typeIndex = waveZombieType(world); // no RNG draw, no state change (decided before the spawn pick)
-  if (typeIndex < 0) return false; // Story 6.12: an owed Brute waits for the alive cap
+/** How many spawned (`room` more may live): 0 when none did (held by the spawn pick, Story 4.3, or the pool is full): the queue keeps it. Story 15.8: 2 for the Chained. */
+function spawnWaveZombie(world: World, room: number): number {
+  const typeIndex = waveZombieType(world, room); // no RNG draw, no state change (decided before the spawn pick)
+  if (typeIndex < 0) return 0; // Story 6.12: an owed Brute waits for the alive cap
   const sp = world.map.spawnPoints[pickSpawnPoint(world)];
-  if (!sp) return false;
+  if (!sp) return 0;
   const type = ZOMBIE_TYPES[typeIndex] as ZombieTypeId;
   const stats = world.balance.zombies.types[type];
   if (!stats) throw new Error(`waves: no balance for ${type}`);
@@ -405,7 +420,7 @@ function spawnWaveZombie(world: World): boolean {
   const j = world.streams.spawns.range(-jitter, jitter);
   jitteredSpawn(world, sp, j, stats.radiusM, spawnAt);
   const id = spawnZombie(world, type, spawnAt.x, spawnAt.y, true);
-  if (id < 0) return false;
+  if (id < 0) return 0;
   const w = world.waves;
   w.typeSpawned[typeIndex] = (w.typeSpawned[typeIndex] as number) + 1;
   // Story 5.7: a fixed zombie of this type counts first (the mix's share never serves one early).
@@ -418,7 +433,15 @@ function spawnWaveZombie(world: World): boolean {
     world.twists.bountySpawned = true; // Story 14.1: the wave's first Brute is the marked one
     world.twists.bountyId = id;
   }
-  return true;
+  if (stats.tie === undefined) return 1;
+  // Story 15.8: the other one beside it, at the same spawn point (`pairFits`: there is a slot).
+  jitteredSpawn(world, sp, j > 0 ? j - stats.tie.apartM : j + stats.tie.apartM, stats.radiusM, spawnAt);
+  const other = spawnZombie(world, type, spawnAt.x, spawnAt.y, true);
+  if (other < 0) return 1; // unreachable
+  w.typeSpawned[typeIndex] = (w.typeSpawned[typeIndex] as number) + 1;
+  announceSpawn(world, other);
+  linkPair(world, id, other);
+  return 2;
 }
 
 /**
@@ -455,6 +478,10 @@ export function beginWave(world: World): void {
   if (!world.cast.drawn) drawCast(world); // a wave that starts before the run's draw (tests, tools)
   applyCastCounts(world, Math.max(1, playerCount)); // Story 15.1
   applyFixedCounts(world.balance, w.number, w.size, w.typeTarget, w.fixedTarget, endless, twist === "bounty" ? 1 : 0); // Story 5.7
+  if ((w.typeTarget[CHAINED_INDEX] as number) % 2 === 1) {
+    w.typeTarget[CHAINED_INDEX] = (w.typeTarget[CHAINED_INDEX] as number) - 1; // Story 15.8: a small wave's last slot is no pair
+    w.typeTarget[0] = (w.typeTarget[0] as number) + 1;
+  }
   w.fixedSpawned.fill(0);
   let fixedTotal = 0;
   for (let t = 0; t < ZOMBIE_TYPES.length; t++) fixedTotal += w.fixedTarget[t] as number;
@@ -530,9 +557,11 @@ export function updateWaves(world: World): boolean {
     const room = stampedeRunnersAlive(world) > 0 ? 0 : maxAliveNow(world) - world.zombies.aliveCount;
     const batch = Math.min(b.spawnPerInterval, w.queued, Math.max(0, room));
     if (batch === 0) w.spawnHeldSinceTick = -1; // review L2: no pick this interval (pool full): the hold starts over
-    for (let i = 0; i < batch; i++) {
-      if (!spawnWaveZombie(world)) break;
-      w.queued--;
+    for (let i = 0; i < batch; ) {
+      const came = spawnWaveZombie(world, room - i);
+      if (came === 0) break;
+      w.queued -= came;
+      i += came;
     }
   }
 
@@ -561,7 +590,7 @@ export function updateWaves(world: World): boolean {
       if (isFrozenState(z.state[id] as number)) continue; // Story 15.4: it stays frozen; marked (`isRushing`), it rushes once nobody watches
       // Story 15.7: a Grabber's hold goes on; it rushes afterwards (`isRushing`).
       // Story 5.6: a winding-up Spitter keeps its windup; Story 5.8: a swelling Bloater keeps its swell (FR-A).
-      if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL && z.state[id] !== ZOMBIE_STATE.SCREAM && !isGrabberBusyState(z.state[id] as number)) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
+      if (z.waveZombie[id] === 1 && z.state[id] !== ZOMBIE_STATE.SWELL && z.state[id] !== ZOMBIE_STATE.SCREAM && !isGrabberBusyState(z.state[id] as number) && !isBerserkState(z.state[id] as number)) z.state[id] = z.state[id] === ZOMBIE_STATE.WINDUP ? ZOMBIE_STATE.RUSH_WINDUP : ZOMBIE_STATE.RUSH;
     }
     world.events.emit({ type: "wave.rush_started", count: others });
   }

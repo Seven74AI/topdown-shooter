@@ -243,6 +243,9 @@ export interface PathingState {
   readonly wayOut: WayOut;
   readonly flee: FlowField;
   fleeBuild: boolean;
+  /** Story 15.8: the way round a wall to the other one of the Chained (`chained.ts`), built anew every now and then while they are cut off. */
+  readonly pair: FlowField;
+  pairBuild: boolean;
 }
 
 export function createNavGrid(map: DistrictBounds & { readonly solids?: readonly MapBox[] }, inflateM = 0): NavGrid {
@@ -383,6 +386,8 @@ export function createPathingState(map: DistrictBounds & { readonly solids?: rea
     wayOut: createWayOut(), // Story 15.3
     flee: createFlowField(nav),
     fleeBuild: false,
+    pair: createFlowField(nav),
+    pairBuild: false, // Story 15.8
   };
 }
 
@@ -432,6 +437,24 @@ export function dropFleeField(world: World): void {
   p.flee.building = false;
   p.flee.sourceTick = -1;
   p.fleeBuild = false;
+}
+
+/** Story 15.8: the field to `cell` (somebody who walks), built anew once `everyTicks` have passed since it was begun. No allocation. */
+export function requestPairField(world: World, cell: number, everyTicks: number): void {
+  const p = world.pathing;
+  if (p.pairBuild || (p.pair.sourceTick >= 0 && world.tick - p.pair.sourceTick < everyTicks)) return;
+  p.pair.seedCell = cell;
+  p.pair.building = false;
+  p.pairBuild = true;
+}
+
+/** Story 15.8: they are together, or change roles: no field, no per-tick cost. */
+export function dropPairField(world: World): void {
+  const p = world.pathing;
+  p.pair.seedCell = -1;
+  p.pair.building = false;
+  p.pair.sourceTick = -1;
+  p.pairBuild = false;
 }
 
 /** Story 6.8: seeds every free cell within `f.seedBoxM` (+ the grid's inflation) of `f.seedBox` at cost 0. */
@@ -1117,9 +1140,9 @@ export function updatePathing(world: World): void {
   // Chase + flank alone: even ticks chase, odd ticks flank (Story 3.8, unchanged).
   // Story 6.8 (DD3): the car alarm's lure fields take a turn (before the boss's) until both are built.
   const lureOn = pathing.lureBuild === 1 || pathing.lureBuild === 2;
-  const count = 1 + (flankOn ? 1 : 0) + (wideOn ? 1 : 0) + (lureOn ? 1 : 0) + (pathing.fleeBuild ? 1 : 0) + (bossOn ? 1 : 0);
+  const count = 1 + (flankOn ? 1 : 0) + (wideOn ? 1 : 0) + (lureOn ? 1 : 0) + (pathing.fleeBuild ? 1 : 0) + (pathing.pairBuild ? 1 : 0) + (bossOn ? 1 : 0);
   pathing.activeFields = count;
-  // The turn order: chase, flank, wide, lure, flee (Story 15.3), boss (each only while on; unchanged without the lure).
+  // The turn order: chase, flank, wide, lure, flee (Story 15.3), pair (Story 15.8), boss (each only while on; unchanged without the lure).
   let slot = count === 1 ? 0 : world.tick % count;
   if (slot === 0) {
     advanceFlowField(chase, nav, world, budget);
@@ -1138,9 +1161,14 @@ export function updatePathing(world: World): void {
     advanceLure(world, budget);
     return;
   }
-  if (pathing.fleeBuild && slot === 0) {
+  if (pathing.fleeBuild && slot-- === 0) {
     advanceFlowField(pathing.flee, nav, world, budget);
     pathing.fleeBuild = pathing.flee.building;
+    return;
+  }
+  if (pathing.pairBuild && slot === 0) {
+    advanceFlowField(pathing.pair, nav, world, budget);
+    pathing.pairBuild = pathing.pair.building;
     return;
   }
   if (bossOn) {
@@ -1305,5 +1333,6 @@ export function snapshotPathing(p: PathingState) {
     lure: { ...snapshotField(p.lure), seedBox: p.lure.seedBox?.name ?? null },
     lureWide: snapshotField(p.lureWide),
     ...(p.wayOut.cell >= 0 ? { wayOut: { ...p.wayOut }, fleeBuild: p.fleeBuild, flee: snapshotField(p.flee) } : {}), // Story 15.3: only while a Looter runs, or sneaks round a wall
+    ...(p.pair.seedCell >= 0 ? { pairBuild: p.pairBuild, pair: snapshotField(p.pair) } : {}), // Story 15.8: only while two Chained are cut off from each other
   };
 }

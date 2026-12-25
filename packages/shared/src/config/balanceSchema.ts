@@ -344,6 +344,45 @@ export const grabSchema = z
 export type GrabStats = z.infer<typeof grabSchema>;
 
 /**
+ * Story 15.8 (designer 2026-12-24): the Chained, two zombies on one line (`zombies/chained.ts`). Never more than `lengthM` apart;
+ * from `tightM` the line is tight and knocks whoever it moves over `knockM` its way (over `knockS`, once every `againS`), where
+ * it moves at least `moveM` in the tick. They pass a player `besideM` to either side and come back after `pastS`; within
+ * `steadyM` they keep their way. Cut off, or their middle within `stillM`, for `fileAfterS`: single file, until they are within
+ * `fileGapM` and see the player (the field to the one in front is built anew every `fieldEveryS`); one that moves less than
+ * `stillM` in `swapS` goes first instead. When one
+ * dies the other rears up for `rearS`, then runs at `berserkMps` and hits for `berserkDamage`. They spawn `apartM` apart.
+ * `lateS`: the longest the server waits for a player to have seen the line.
+ */
+export const tieSchema = z
+  .object({
+    lengthM: z.number().positive().max(10),
+    tightM: z.number().positive().max(10),
+    besideM: z.number().positive().max(5),
+    steadyM: z.number().positive().max(10),
+    pastS: z.number().positive().max(10),
+    moveM: z.number().positive().max(1),
+    knockM: z.number().positive().max(3),
+    knockS: z.number().positive().max(1),
+    againS: z.number().positive().max(10),
+    lateS: z.number().positive().max(1.5),
+    fileAfterS: z.number().positive().max(10),
+    fileGapM: z.number().positive().max(5),
+    /** In single file the one behind comes this near. */
+    fileNearM: z.number().positive().max(5),
+    fieldEveryS: z.number().positive().max(5),
+    stillM: z.number().positive().max(2),
+    swapS: z.number().positive().max(5),
+    rearS: z.number().positive().max(5),
+    berserkMps: z.number().positive().max(10),
+    berserkDamage: z.number().positive().max(100),
+    apartM: z.number().positive().max(2),
+  })
+  .strict()
+  .refine((t) => [t.pastS, t.knockS, t.againS, t.lateS, t.fileAfterS, t.fieldEveryS, t.swapS, t.rearS].every(wholeTicks), "tie times must be whole numbers of ticks")
+  .refine((t) => t.tightM < t.lengthM && t.besideM * 2 >= t.tightM && t.fileGapM < t.tightM && t.fileNearM < t.fileGapM, "tie: fileNearM < fileGapM < tightM < lengthM, and besideM on both sides must make it tight");
+export type TieStats = z.infer<typeof tieSchema>;
+
+/**
  * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
  * in between) → it stops and warns for `windupS`, then every zombie within `radiusM` whose type `hearsScream` moves at the
  * Runner's `speedMps` for `boostS`; it stands `screamS` (the scream) + `recoverS` more, then walks on. `cooldownS` = scream
@@ -455,6 +494,8 @@ export const zombieTypeSchema = z
     drain: drainSchema.optional(),
     /** Story 15.7: holds a player still (Grabbers); absent = never. */
     grab: grabSchema.optional(),
+    /** Story 15.8: comes as two on one line (the Chained); absent = alone. */
+    tie: tieSchema.optional(),
   })
   .strict();
 

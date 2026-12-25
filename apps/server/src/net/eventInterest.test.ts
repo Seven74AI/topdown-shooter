@@ -85,6 +85,12 @@ describe("EventInterest (Story 3.6 review M2)", () => {
     }
   });
 
+  it("Story 15.8: a hit of the Chained's line goes to who sees the player it hit, nobody else", () => {
+    const { world, interest } = setup();
+    interest.prepare(world, [{ type: "chained.swept", playerId: "p0", x: 5, y: 5, dirX: 1, dirY: 0 }], ctx);
+    expect([interest.localCount, interest.eventsFor(world, 5, 5).length, interest.eventsFor(world, 36, 24).length]).toEqual([1, 1, 0]);
+  });
+
   it("a shot whose flight ends inside the view is sent even if the turret is outside it", () => {
     const { world, interest } = setup();
     // The far view (36, 24) covers x ≥ 20 (view clamped to the map, + 4 m margin). A turret centred at

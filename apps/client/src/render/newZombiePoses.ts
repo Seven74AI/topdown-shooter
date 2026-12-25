@@ -1,4 +1,4 @@
-import { FADE_S, PLAN, armsOpenAt, backToWalkAt, backhandAt, blockAt, blowAt, clawAt, fleeAt, frozenAt, reachAt, riseAt, flinchAt, feedAt, grabAt, holdAt, screamAt, shoveAt, slipAt, smotherAt, snatchAt, stayAt, stealAt, strikeEndAt, warningAt, blowStep, type BlowSteps, type PoseSample } from "./newZombiePlan";
+import { FADE_S, PLAN, armsOpenAt, backToWalkAt, backhandAt, berserkAt, blockAt, blowAt, clawAt, fleeAt, frozenAt, rageAt, reachAt, riseAt, flinchAt, feedAt, grabAt, holdAt, screamAt, shoveAt, slipAt, smotherAt, snatchAt, stayAt, stealAt, strikeEndAt, warningAt, blowStep, type BlowSteps, type PoseSample } from "./newZombiePlan";
 import { clamp01 } from "./animSample";
 import type { NewZombieType } from "./city/newZombieFrames";
 
@@ -23,6 +23,9 @@ export const NOW_FEED = 9;
 export const NOW_SNATCH = 10;
 export const NOW_HOLD = 11;
 export const NOW_SLIP = 12;
+/** One of the Chained whose partner just died, and it runs. */
+export const NOW_RAGE = 13;
+export const NOW_BERSERK = 14;
 
 const NEVER = -1e9;
 
@@ -135,6 +138,10 @@ export class NewZombiePoses {
     this.toGo[id] = b.toGo;
     return at;
   }
+  /** How far through its stride a running Looter or a berserk Chained is (0 to 1). */
+  strideOf(id: number): number {
+    return this.stride[id] as number;
+  }
 
   /**
    * The moment slot `id` shows now into `s`; false: it just walks. `simS`: seconds the simulation has counted in this
@@ -227,6 +234,21 @@ export class NewZombiePoses {
       if (grabAt(now - (this.attack[id] as number), s)) return true;
       if ((this.clock[id] as number) <= 0) return false;
       feedAt(simS, this.clock[id] as number, s);
+      return true;
+    }
+    if (type === "chained") {
+      const was = this.mode[id] as number;
+      const here = this.first[id] !== NEVER; // it was on this screen before: what it does now, it started now
+      this.first[id] = now;
+      this.mode[id] = state;
+      if (state !== NOW_RAGE && state !== NOW_BERSERK) return false;
+      this.clock[id] = state === was ? (this.clock[id] as number) + dt : here ? 0 : PLAN.chained.rageS;
+      if (state === NOW_RAGE) {
+        rageAt(this.clock[id] as number, s);
+        return true;
+      }
+      this.stride[id] = ((this.stride[id] as number) + simS / PLAN.chained.runLoopM) % 1;
+      berserkAt(this.clock[id] as number, this.stride[id] as number, s);
       return true;
     }
     if (type === "grabber") {

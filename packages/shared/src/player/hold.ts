@@ -1,5 +1,6 @@
 import type { World } from "../core/world";
 import { forgetBagShares } from "../zombies/looter";
+import { forgetWay } from "../zombies/chained";
 import type { PlayerState } from "./player";
 import { bossSlotOf, clearBossThreatSlot } from "../boss/target";
 import { claimFlameSlot, releaseFlameSlot } from "../combat/flame";
@@ -31,6 +32,7 @@ import { placeNextToTeammate } from "./downed";
 export function holdPlayer(world: World, id: string, awayTicks = 0): boolean {
   const p = world.players.get(id);
   if (!p) return false;
+  forgetWay(world, id); // Story 15.8: back within a tick, beside a teammate, is not a way walked
   clearBossThreatSlot(world, bossSlotOf(world, id)); // the Behemoth switches target at once
   releaseFlameSlot(world, id);
   p.flameSlot = 255;

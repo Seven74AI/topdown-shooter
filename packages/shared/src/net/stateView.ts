@@ -257,6 +257,10 @@ export interface CastStateView {
   /** Story 15.3: the running Looter, for who joins meanwhile: whole seconds until it is gone, rounded up (0: none runs), and the dollars in its bag (sneaking too). */
   readonly looterLeft?: number;
   readonly looterBag?: number;
+  /** Story 15.8: who is tied to whom now: `PAIR_KIND` (0: nobody; then the two ids mean nothing), and the two net ids (slot and generation, so a slot used again never inherits the line). */
+  readonly pairKind?: number;
+  readonly pairA?: number;
+  readonly pairB?: number;
 }
 
 /**
@@ -460,7 +464,7 @@ export const RUN_STATE_FIELDS = {
 } as const satisfies Record<Exclude<keyof RunStateView, "players" | "buildings" | "boss" | "objective" | "cast">, true>;
 
 /** Story 15.1: `CastStateView`'s fields (the same check). */
-export const CAST_STATE_FIELDS = { coming: true, types: true, bodies: true, looterLeft: true, looterBag: true } as const satisfies Record<keyof CastStateView, true>;
+export const CAST_STATE_FIELDS = { coming: true, types: true, bodies: true, looterLeft: true, looterBag: true, pairKind: true, pairA: true, pairB: true } as const satisfies Record<keyof CastStateView, true>;
 
 /** Story 14.5: `ObjectiveStateView`'s fields (the same check). */
 export const OBJECTIVE_STATE_FIELDS = {

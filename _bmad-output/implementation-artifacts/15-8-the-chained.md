@@ -1,6 +1,10 @@
+---
+baseline_commit: 70977696648cfb0723ff3f0ccdafb8a029d62a74
+---
+
 # Story 15.8: The Chained
 
-Status: ready-for-dev
+Status: review
 
 **Gate: 15.7 Grabber is on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review). Two pull requests: **A** the rope pair, **B** the owner and the dog.
 
@@ -62,4 +66,155 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok"). Still to 
 
 ## Dev Agent Record
 
-(empty)
+### Part A, the rope pair: notes
+
+- **Rules:** `zombies/chained.ts` (the link, the walk, the line, berserk) and `zombies/pairLine.ts` (a moving line against a moving circle). Numbers in `zombies.json › chained.tie`. Order in a tick: the Behemoth moves, then the line's length is settled, then the sweep looks (`core/systems.ts`), so what a charge does to the line or a player is seen on the same tick.
+- **Wave:** the pair is spawned in `waveDirector.ts › spawnWaveZombie`, two at once or not at all. An odd share loses one to the Walkers. No type goes over its own count, so a pair can't take a fixed Brute's place (tested beside laid-down Sleepers).
+- **Every way out of a wave** ends the link (`clearPair`): build phase, vote, results, extraction, Restart, and a save made at the vote and restored; each has a test.
+- **View:** `render/ChainedView.ts` draws the line between the two bodies as this screen draws them, with the sim's own rule for "tight" (`lineTight`). Pooled, nothing made per frame, a depth is set only when it changes.
+- **Dev switch:** `?cast=chained@N`, `DEV_CAST=chained@N`.
+
+### Changed against the plan
+
+- **Wire:** `pairA` and `pairB` are the horde's net ids (slot and generation), not slot + 1: so a phone can never tie the wrong zombie in a slot that is used again. All 16 bits are in use, so "none" is `pairKind` 0. A new net event 185 `chained.swept` (who, where, which way) for the bend of the line and the sound. Protocol 15 → 16. The save version stays.
+- **Who is hit is decided by what that player saw** (as for shots, 2.12, and holds, 15.7), at most 0.75 s back (`lateS`). A view that jumps is swept through, one that stands still is moved on.
+- **A pair that gets nowhere counts as cut.** If their middle moves less than 0.5 m in 3 s, they walk in single file, and one that doesn't get on for 1 s goes first instead. City 141 (one shut in) never lets a pair go without it. (This line said 118 s before; the review couldn't reproduce that.)
+- **Whoever waits comes along on the line** (from the review): the way round a car can lead away from the partner first, and at 4 m the one waiting held the other like a post.
+- **They go for players only,** as a Looter and a Grabber do: a survivor to rescue is none of theirs.
+- **They don't spread** in the last rush, in single file, or called by a car alarm. A player near one of the two draws both off the car. (This line also said "when tied right beside a player": wrong, they always spread there.)
+- **The tight line has its own strip:** a little wider and lighter, about 2 pixels at 568 x 320. In a blackout the dark hides it like the bodies (designer 2026-12-25, choice 30B; first built over the dark). Going tight is still heard there.
+- **God-mode players aren't knocked** by the line (no zombie harms them either). So the god-mode runs prove "the wave ends", not the sweep; `chainedRunSim.test.ts` uses bots that can be hit. It puts its pairs beside the bots itself and asks for 8 waves, so it shows that a wave with pairs ends, not how often one gets that near.
+- **The line and a Grabber:** who is held can't be knocked. Who is still sliding when the arms close is held if they are within 2 m of the Grabber then, and otherwise it has missed: the Grabber's own rule for one who walks.
+
+### Found while testing, fixed
+
+- A late joiner's torn line blinked every other frame when the second of the two was the one left.
+- The bend at a hit could move the hands: the catch point now stays between 10 % and 90 % of the line.
+- Whichever of the two came into view first wore another body until its partner was known too.
+
+### Tests changed, and why
+
+- `carCorner` digest 2295395964 → 1473131908: only the version and one more place in the four wave counts (with master's version string and 14 places the old one comes back).
+- `replay.test` seed 105 → 120 and the radio's seed 14 → 16 in `objectiveRunSim`: with the Chained out of the cast both old seeds still pass (14 of 14). With them, seed 105's bots no longer reroll and seed 14's leave the crate. Of the 18 radio runs in seeds 1 to 59 five leave it.
+- `balance`, `cast`, `migrations`, `waveDirector`, `slow`, `fire`, the look, sheet and sound lists: one more type, field or cue.
+
+### Measured
+
+The bot runs, the god-mode runs and the comparison with master are from the merged tree (4f04c470 in it). The 200 cities, the slow line and the traffic were measured before that merge; their tests pass on the merged tree. Memory and frame time are from before it too.
+
+**Never stuck.** `chained.fuzz.test.ts` gives each of 200 random cities with forts one of three cases: one of the two in a trap, one shut in, or neither (this record said all three, wrongly). After the review all three were run on 340 cities (1 to 200 and 1000 to 1139): every pair arrives but in city 131 with one shut in, where an untied zombie doesn't arrive either. Cities 141, 199, 1037 and 1130, shut in, each fail without one of the rules and are named in the test. Whole runs with god mode, seeds 1 to 40: 1 and 2 bots 40 of 40, 4 bots 39 of 40. The one (seed 10, wave 7) is ten ordinary zombies wedged at a kerb with no Chained alive; it happens on master too (`deferred-work.md`).
+
+**The hit on a slow line** (`tools/netsim/chainedSim.ts`, 24 seeds a row, 60 s each; the first record had two seeds and said 0 everywhere):
+
+| Line (each way) | Hits | Unfair | Missed | Wrong way |
+| --- | --- | --- | --- | --- |
+| 40 ms | 177 | 0 | 0 | 0 |
+| 75 ms, 1 % loss | 168 | 0 | 0 | 0 |
+| 150 ms, 1 % loss | 172 | 4 | 1 | 0 |
+| 150 ± 40 ms, 2 % loss | 176 | 9 | 0 | 0 |
+| 5 % loss, stalls of 500 ms | 202 | 92 | 7 | 0 |
+
+A stall longer than `lateS` (0.75 s) can't be judged by what the player saw; it stays at 0.75 (main session). The two "wrong way" hits the review found were the sim's: it took the line's direction over two ticks, and the line had just turned.
+
+Control: judged by the server's present instead of the player's view, more than half are unfair. Both sides end within 0.0011 mm.
+
+**Bots**, seeds 1 to 40, waves cleared without → with the Chained, no run stuck (again after the review: before it 4.42, 6.53 and 8.20):
+
+| Bots | Waves | Pairs a run | Second killed within 0.7 s | Berserks a run | Hits by the line |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 4.55 → 4.38 | 2.0 | 0.7 | 1.2 | 0.0 |
+| 2 | 7.47 → 6.53 | 5.2 | 2.1 | 3.0 | 0.0 |
+| 4 | 8.30 → 8.22 | 7.7 | 2.8 | 4.9 | 0.0 |
+
+Bots shoot nearly every pair before it reaches them, so these runs say nothing about how hard the line is for people.
+
+**Wire** (`chainedBandwidth.test.ts`): 11 bytes for a pair in all; 101 against 100 B/s of room state.
+
+**Runs without the Chained** (cast Screamer, Grabber, Riot) equal master's (4f04c470) tick for tick on the merged tree: seeds 1 to 3 with 1, 2 and 4 players.
+
+**Memory:** character sheets 43.9 MB and kept copies 21.4 MB with the Chained in the cast (the Grabber's: 38.9 and 18.6).
+
+**Frame time** at `?stress=150`, four alternating rounds, 844 x 390, headless on a 4-core machine: FPS median 39.8 with a tight pair beside the player, 41.8 without, 40.7 on 15.7. CPU a frame 3.3, 2.8 and 2.95 ms. The line itself costs about 0.1 ms (switched on and off in one page). The rest is two more moving bodies near the player: two Walkers there cost the same (measured by the review).
+
+**Loudness:** tight -20.0 LUFS, hit -19.6, berserk -17.7.
+
+**One room, three browsers** (`game/shoot-online.mjs`): two phones, one that joins while the pair is there, one that drops for a second and comes back: the same two bodies, the same line, the same berserk one on all; tight within about 20 ms of each other.
+
+### Not checked
+
+- No real phone, no real slow network (the browser room ran on one machine).
+- How the sounds feel in play.
+- How hard the pair is for people. With 2 bots the mean falls by almost one wave (7.47 → 6.53): several runs end at wave 4 or 5 instead of 9.
+
+### Choices made while building (to be logged by the main session)
+
+1. Who the line hits is decided by what that player saw, at most 0.75 s back.
+2. A pair whose middle moves less than 0.5 m in 3 s counts as cut: single file, and they change roles when stuck.
+3. (Taken back: they do spread when tied right beside a player.)
+4. God-mode players aren't knocked.
+5. An odd share of the Chained in a wave loses one to the Walkers.
+6. One taken off the map without a kill: the other walks on, not berserk.
+7. The rope's "tight" sound is heard at most once in 1.5 s of slack.
+8. The card says "Two on one line. Kill both together."
+
+### Checks
+
+`gate:fast` green on the merged tree: 7,446 passed, 62 skipped, build and cheat scan. The whole slow suite: 1,121 of 1,121. 44 guards were taken out one at a time (rules, wave, bots, turret, mirror, `NetSimHost`, event reach, view); each now fails a test, and guards that nothing could reach were removed.
+
+### File list
+
+**New:** `apps/client/src/audio/clips/z_chained_berserk.mp3`, `apps/client/src/audio/clips/z_chained_hit.mp3`, `apps/client/src/audio/clips/z_chained_tight.mp3`, `apps/client/src/render/ChainedView.ts`, `apps/client/src/render/chainedAnchors.ts`, `apps/client/src/render/chainedLine.test.ts`, `apps/client/src/render/chainedLine.ts`, `apps/client/src/render/chainedView.test.ts`, `apps/client/src/render/city/chainedArt.raster.test.ts`, `apps/client/src/render/city/chainedArt.ts`, `apps/client/src/render/city/chainedKit.ts`, `apps/server/src/rooms/RunRoom.chained.test.ts`, `apps/server/src/run/chainedBandwidth.test.ts`, `docs/art/15-8-the-chained/README.md`, `docs/art/15-8-the-chained/early-tight-loose-568.png`, `docs/art/15-8-the-chained/game/measure-fps.mjs`, `docs/art/15-8-the-chained/game/shoot-online.mjs`, `docs/art/15-8-the-chained/game/shoot-solo.mjs`, `packages/shared/src/waves/chainedWave.test.ts`, `packages/shared/src/zombies/chained.fuzz.test.ts`, `packages/shared/src/zombies/chained.test.ts`, `packages/shared/src/zombies/chained.ts`, `packages/shared/src/zombies/chainedMeets.test.ts`, `packages/shared/src/zombies/chainedRunSim.test.ts`, `packages/shared/src/zombies/chainedStuck.testkit.ts`, `packages/shared/src/zombies/chainedWalk.test.ts`, `packages/shared/src/zombies/pairLine.test.ts`, `packages/shared/src/zombies/pairLine.ts`, `tools/netsim/chained.test.ts`, `tools/netsim/chainedSim.ts`, `tools/sims/chained.ts`, `docs/art/15-8-the-chained/readability/` (63 stills)
+
+**Changed:** `_bmad-output/implementation-artifacts/15-8-the-chained.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `apps/client/src/audio/animationSoundHooks.test.ts`, `apps/client/src/audio/animationSoundHooks.ts`, `apps/client/src/audio/clips/clips.json`, `apps/client/src/audio/placeholderSfx.ts`, `apps/client/src/audio/recordedSfx.test.ts`, `apps/client/src/audio/recordedSfx.ts`, `apps/client/src/feedback/catalog.ts`, `apps/client/src/net/fakeRoom.ts`, `apps/client/src/net/mirrorEvent.ts`, `apps/client/src/render/ZombieView.ts`, `apps/client/src/render/charAnim.ts`, `apps/client/src/render/city/charSheetSize.test.ts`, `apps/client/src/render/city/charactersAtlas.ts`, `apps/client/src/render/city/charactersBake.raster.test.ts`, `apps/client/src/render/city/charactersFrames.ts`, `apps/client/src/render/city/newZombieFrames.ts`, `apps/client/src/render/city/spriteArt.ts`, `apps/client/src/render/city/spriteAtlas.ts`, `apps/client/src/render/city/streetProps.json`, `apps/client/src/render/city/zombieAnimArt.raster.test.ts`, `apps/client/src/render/city/zombieAnimArt.ts`, `apps/client/src/render/city/zombieAnimFrames.ts`, `apps/client/src/render/darkness/EyesView.ts`, `apps/client/src/render/darkness/darknessView.test.ts`, `apps/client/src/render/fx/atlas/fire.json`, `apps/client/src/render/fx/atlas/matter.json`, `apps/client/src/render/fx/atlas/molotov.json`, `apps/client/src/render/newZombiePlan.ts`, `apps/client/src/render/newZombiePoses.ts`, `apps/client/src/render/statusModel.ts`, `apps/client/src/render/zombieAnimPlan.ts`, `apps/client/src/render/zombieDeath.test.ts`, `apps/client/src/render/zombieGore.test.ts`, `apps/client/src/scenes/GameScene.ts`, `apps/client/src/scenes/NewZombieCard.ts`, `apps/client/src/scenes/castCue.ts`, `apps/client/src/sim/NetSimHost.mateAge.test.ts`, `apps/client/src/sim/NetSimHost.ts`, `apps/server/src/net/eventInterest.test.ts`, `apps/server/src/net/eventInterest.ts`, `apps/server/src/rooms/RunRoom.adminCheats.test.ts`, `apps/server/src/rooms/schema/RunState.ts`, `apps/server/src/rooms/schema/syncState.ts`, `docs/audio/audio-spec.md`, `docs/native/protocol-log.md`, `packages/shared/src/bots/botPolicy.ts`, `packages/shared/src/buildings/smartTurret.ts`, `packages/shared/src/combat/damage.ts`, `packages/shared/src/config/balance.test.ts`, `packages/shared/src/config/balance.ts`, `packages/shared/src/config/balance/waves.json`, `packages/shared/src/config/balance/zombies.json`, `packages/shared/src/config/balanceSchema.ts`, `packages/shared/src/core/simEvents.ts`, `packages/shared/src/core/systems.ts`, `packages/shared/src/core/world.ts`, `packages/shared/src/core/worldSnapshot.ts`, `packages/shared/src/decay/fire.test.ts`, `packages/shared/src/events/carAlarm.ts`, `packages/shared/src/index.ts`, `packages/shared/src/net/messages.ts`, `packages/shared/src/net/netEvents.test.ts`, `packages/shared/src/net/netEvents.ts`, `packages/shared/src/net/stateView.ts`, `packages/shared/src/objectives/objectiveRunSim.test.ts`, `packages/shared/src/player/slow.test.ts`, `packages/shared/src/replay/replay.test.ts`, `packages/shared/src/run/runStateMachine.ts`, `packages/shared/src/save/extractResume.test.ts`, `packages/shared/src/save/migrations.test.ts`, `packages/shared/src/save/runSave.ts`, `packages/shared/src/waves/cast.test.ts`, `packages/shared/src/waves/waveDirector.test.ts`, `packages/shared/src/waves/waveDirector.ts`, `packages/shared/src/zombies/carCorner.test.ts`, `packages/shared/src/zombies/flowField.ts`, `packages/shared/src/zombies/zombieAi.ts`, `packages/shared/src/zombies/zombiePool.ts`, `packages/shared/src/zombies/zombieTypes.ts`, `tools/audio/clips.py`, `tools/checks/epic14SoundWiring.test.ts`
+
+## Senior Developer Review (AI)
+
+**Part A, 2026-12-25**, by a fresh agent on 3eaa1b1e: changes needed, ten findings. All fixed; each fix has a test that fails without it.
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1, high | A changed phone (its view stands still, goes back, jumps) walks through the tight line | The step is judged from where the player really was once the view was moved on |
+| 2, medium/high | Near a wall or the map's edge the pair often didn't turn and come back | They turn when the 3 s are over, however near the player is. A line hit at 45 city spots (90 s each): 1.0 → 5.4 near an edge, 2.9 → 9.3 elsewhere. The corner left open here is closed by the re-review below |
+| 3, medium | A torn line can stay for good | It goes when the berserk one leaves the view |
+| 4, medium | A berserk one isn't marked as one of the wave's last | One shared rule (`saysRushing`) for screen, wire, mirror and bots; no second protocol number |
+| 5 | "0 unfair hits" held for two seeds | 24 seeds a row in the record, with bounds in the test; the "wrong way" hits were the sim's |
+| 6 | City 1130: roles for ever; city 1037: "lost its link" | 1037: a street fire killed one of the two in the kit. Both then stood still for another reason: the one waiting held the other at 4 m. It now comes along |
+| 7 | "Tight" is heard at each return into view | The view remembers which pair it heard |
+| 8 | Alarm per body, `swapS` of a tick, closures, numbers in code, the survivor | Both or none; no recursion left; none per tick; in the balance; rule written down (players only) |
+| 9 | Five lines of the record | Corrected |
+| 10 | Guards that survived removal, weak tests | A test each. Two rules nothing needed are gone ("held back by the line", its trap exception); four cities named in the fuzz test |
+
+**Re-review 1, 2026-12-25**, on 731c413e: two more, both fixed.
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| R1, high | The tight line can still be walked through: the view stands while one runs, then one input says nothing or one is skipped, and the way walked meanwhile was thrown away | Both cases now look at all of the way since the last look. Tested from every distance (0.45 to 1.6 m) and for every length up to the cap. Who is put somewhere else (moved out of a new solid, held and back within a tick) didn't walk there: `forgetWay` |
+| R2 | In the map's corner a player is seldom reached | Main session's choice 38: with no room to spread they walk straight at the player and bite; the line doesn't hit there. Tested every 0.25 m from 1 to 3 m from both walls |
+
+Found while testing R2, in a commit of its own: when the two come along an edge of the map, a player standing 1.25 to 1.75 m from it was hardly touched (nothing in 40 s at 1.5 and 1.75 m), because the edge squeezed them together and the line was never tight. The partner now moves over as far as the edge holds the other back: 5 line hits in 40 s at each of those distances. Where none of them can pass between the edge and the player (under about 1.1 m) nothing changes. Tested at all four edges. 14 guards of these three were taken out one at a time; each fails a test.
+
+What it does to a player who stands still (hits by the line a minute, before → after the change beside an edge; 60 s each):
+
+| Where | Line hits | Never touched | Turn-backs of the two |
+| --- | --- | --- | --- |
+| 60 spots in 30 cities, 0.5 to 3 m beside an edge | 3.2 → 3.4 | 0 → 0 | 13.2 → 13.7 |
+| 60 spots in 30 cities, 1.25 to 1.75 m beside one | 3.1 → 3.9 | 0 → 0 | 12.1 → 12.5 |
+| 60 spots elsewhere in those cities | 6.0 → 6.0 | 0 → 0 | 16.2 → 16.2 |
+| Open ground, 1.25 to 1.75 m beside an edge | 4.0 → 9.3 | 3 of 9 → 0 | 19.2 → 19.2 |
+| Open ground, elsewhere beside an edge | 8.1 → 8.5 | 0 → 0 | 19.6 → 19.7 |
+| Open ground, the middle | 9.0 → 9.0 | 0 → 0 | 18.0 → 18.0 |
+
+Two bodies turn back once per pass each, so nobody flips to and fro at an edge. Between two edges 5 or 6 m apart the line hits 3.0 → 8.3 and 3.0 → 9.0 times. Between edges 2.5 to 4 m apart one of three spots is never touched, before and after; no map has such a place. (The 1.0 → 5.4 and 2.9 → 9.3 of review 2 are hits in 90 s at other spots.)
+
+**Re-review 2, 2026-12-25** (the last round): R1, `forgetWay` and the edge fix are good. One medium, from the corner fix: 4 to 7 m from both walls the pair shivered, because past the player the two spots move along with them and the corner rule went on and off. In the corner the way past the player now ends at once (`pastTicks` 1). Ticks with a step back in 50 s at (4.5, 4.5): 205 → at most 20 (the test's limit). One low is in `deferred-work.md` (a pinched pair trembles).
+
+**Merge with master** (PR #97 and #98): in `runStateMachine.ts` master no longer switches the machines on when a build phase or the extraction starts (choice 24B: their 2 s run on), so only `clearPair` stays there; the file is master's plus one `clearPair` for each way out of a wave. The stamps of fire, matter and molotov were rebuilt with `npm run art:fx`; their pictures are the same bytes.
+
+Measured again with these fixes in: 340 cities × 3 cases (only city 131 with one shut in never arrives, as before), god mode 40, 40 and 39 of 40, bots 4.38, 6.53 and 8.22 waves: the same as before the fixes. The slow line: 177, 168, 172, 176 and 202 hits, unfair 0, 0, 4, 9 and 92, missed 0, 0, 1, 0 and 7.
+
+### Change log
+
+- 2026-12-25: part A built, merged with master (15.7, PR #94), PR #96. Status → review.
+- 2026-12-25: review of part A (code at 3eaa1b1e), ten findings, all fixed: a changed phone can't walk through the tight line (1); the pair turns and comes back also near walls and edges (2); a torn line never stays (3); a berserk one is marked as one of the wave's last (4); the slow line measured with 24 seeds (5); whoever waits comes along on the line, so cities 1037 and 1130 get free (6); the tight sound isn't heard again when the same pair comes back into view (7); the car alarm calls both or none, no closures per tick (8); the record (9); a test for every guard named (10).
+- 2026-12-25: re-review 1: a silent or skipped input no longer hides the way walked (R1); in a corner they walk at the player and bite (R2, choice 38); beside an edge the line is still tight. Re-review 2: no shivering near a corner.
+- 2026-12-25: the designer's 30B: the tight line lies under a blackout's dark.
