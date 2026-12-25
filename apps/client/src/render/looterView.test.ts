@@ -513,8 +513,9 @@ describe("Story 15.3: killed with money", () => {
       s.w.looter.bag = bag;
       s.frame();
       s.frame();
+      s.w.looter.bag = 0; // the server's, some frames before the horde drawn here gets there
+      for (let i = 0; i < 6; i++) s.frame();
       killZombie(s.w, s.id, null, "pistol");
-      s.w.looter.bag = 0;
       s.zv.killed(s.id, "pistol");
       expect((s.zv as unknown as { death: { emptyBag: boolean } }).death.emptyBag).toBe(bag === 0);
     }

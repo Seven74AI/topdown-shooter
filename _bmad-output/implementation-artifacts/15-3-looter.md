@@ -95,7 +95,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 - `carCorner` digest: only the balance version string and ten places instead of nine in the per-type counts (checked: with the old string and nine places the old digest comes back). Again in the review, when three numbers moved into the JSON (checked the same way: only the version string).
 - `decay`, `fire`, `panic` (every zombie reaches a player): a Looter counts as arrived at 3.6 m instead of 3 m, because it stops at 3.5 m.
-- `fire`: the Looters walk in a batch of their own, as the Brutes do. In the mixed crowd one more body per spawn shoved a Spitter into the fire (seed 4, 1 of 189).
+- `fire`: the Looters walk in a batch of their own, as the Brutes do. In the mixed crowd any one more body per spawn, a plain Walker too, shoves a Spitter into the fire (seed 4, 1 of 189).
 - `downtown.fuzz`: 3.6 m as above. One Looter (seed 4122) starts in an alley shut by a barricade; the test lets off a Looter only when no open ground leads to a player, and pins that to this one case.
 - `waveDirector` "F4: zombies never get tougher": its run is given all four new types by hand (`debug.cast`), because a real run draws only two of the three from the first family and the test wants to see every type.
 - `waveDirector`, `slow`, `migrations`, `balance`, `cast` and the look lists: one more type. `cast.test.ts`: `looter` is now built, so the "not built" case uses `tank`.
@@ -142,7 +142,7 @@ Team money in a cleared wave (runs that cleared it):
 - Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: card, sneaking, theft, run, fade, loss, burst, look C, stage 5, blackout. Online, with real touch aiming: two phones with the same bag, ring and seconds, and a third that joined while it ran.
 - After the review fixes: `gate:fast` green (6,871 tests, 62 skipped), feedback art check and the touched slow tests green (228), still 368 taken again at both sizes; the other fixes were not looked at in a browser.
 - **Not checked:** a real phone or GPU; frame time; the sounds by ear; in a browser: a rejoin (room test only), a kill by a teammate, look B's run, an app switch, endless, the other cities.
-- Known: `RoofLifeView.test.ts` failed once in a whole local run and not again; cause unknown, in `deferred-work.md`.
+- Known, not this story's: the heap test of `RoofLifeView.test.ts` fails when run alone, on master too (`deferred-work.md`).
 
 ### File List
 
@@ -279,7 +279,7 @@ Team money in a cleared wave (runs that cleared it):
 
 ## Senior Developer Review (AI)
 
-2026-12-25, fresh agent. No high, 2 medium, 6 low; money, rules, wire, frame rate and memory hold. All fixed; each fix has a test that fails without it.
+2026-12-25, fresh agent. No high, 3 medium, 6 low; money, rules, wire, frame rate and memory hold. All fixed; each fix has a test that fails without it.
 
 | | Finding | Fix |
 | --- | --- | --- |
@@ -288,6 +288,7 @@ Team money in a cleared wave (runs that cleared it):
 | L1 | In a blackout its eyes are on its bag | Its own place, and the smaller size of the Screamer's thrown-back face, because its head is that small (still 368) |
 | L2 | The thief out of my view: its notes fly to (0, 0) | No flight; "−$N" still comes up at the kill |
 | L3 | The server's bag is empty some frames before the Looter dies on my screen: it drops back to the sneak pictures | A bag never gets lighter while its thief lives (`LooterBag`); also for the trail and for which fall it gets |
+| N2 (medium, added later) | Online, one that dies with money falls with the empty bag | The same cause as L3 and the same fix |
 | L4 | A bag with only a leaver's money plays the till for $0 | It counts as lost; no event |
 | L5 | A Looter shut out by walls searched its way every half second | It searches again only when the player's cell or the walls change, or its way no longer leads from where it is |
 | L6 | "$N LOST" and the burst notes show through the fog | They follow the fog; "+$N" (my own money) doesn't |
