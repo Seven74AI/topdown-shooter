@@ -99,7 +99,7 @@ Nothing. Approved 2026-12-24 ("Ok"): the first
 
 - `carCorner` digest: only the balance version string and one more place in the per-type counts (checked: with the old string and count the old digest comes back).
 - `waveDirector` "F4": a cast has four places, so the new type gets a run of its own.
-- `downtown.fuzz`: it draws from all zombie types, so an eleventh changes the layouts. The one Looter shut in by barricades is now in seed 4134 instead of 4122 (checked: drawing from the old ten types gives 4122 again; looked at: the alley at x 8 to 11, two barricades across its mouth).
+- `downtown.fuzz`: it draws from all zombie types, so an eleventh changes the layouts. The one Looter shut in by barricades is now in seed 4134 instead of 4122 (checked: drawing from the old ten types gives 4122 again; looked at: the alley at x 8 to 11, two barricades across its mouth). In some layouts a Firefighter puts both burning cars out before the test's own end of the fires; it accepts that only when one was in the layout.
 - `supplyDrop`: `crateOutcome` takes the balance too. `heavyMelee`: the rewound view holds the Firefighters' ids.
 - `balance`, `cast`, `migrations`, `screamer`, `slow`, `waveDirector` and the look lists: one more type. `zombieAnimArt.raster`: 298 → 364 pictures.
 - Every new guard was taken out once and its test failed. One guard in `mirrorDecay.ts` had no effect and was removed.
@@ -145,6 +145,7 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 ### Checks
 
 - Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-5-firefighter/`, low effects, blackout, the shop. Online: two phones and a third that joined later (car fire out on both, jet cut and mist on both, the same fires for who joined later). The online run was made before the jet stopped for the Behemoth and teammates; that part has room-free tests with lag only.
+- `gate:fast` green (6,951 tests, 62 skipped, build and cheat scan). The whole slow suite: 1,055 of 1,056, the one failure being the fuzz above, green since (49 of 49). The feedback art check is green.
 - **Not checked:** a real phone or GPU; the sounds by ear; in a browser: a drop and return (room test only), a teammate's flame beside him, an app switch, endless, the other cities.
 - The wire bots of `tools/bots/botClient.ts` don't keep away from Firefighters or change weapons for them; the run bots do.
 - `RunRoom.ping.test.ts` "P4" failed once: a race in that test, with a sure repro in `deferred-work.md`.

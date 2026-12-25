@@ -104,6 +104,7 @@ const PLAYER_EPS_M = 1e-6;
 const REACH_M = 3;
 /** Story 15.3: a Looter has reached us where it stops, 3.5 m short. */
 const LOOTER = ZOMBIE_TYPES.indexOf("looter");
+const FIREFIGHTER = ZOMBIE_TYPES.indexOf("firefighter");
 const LOOTER_REACH_M = 3.6;
 /** The soft separation holds crowd neighbours a little apart (seen: 0.81 m for two 0.35 m bodies). */
 const CROWD_GAP_M = 0.3;
@@ -383,7 +384,8 @@ function run(seed: number) {
   let alive = spawned.length;
   let pushedOut = 0;
   // Story 4.8: fire liveness per layout (pulses that hit zombies / buildings, zombie-ticks in fire).
-  const fire = { lit: 0, zombieHits: 0, buildingHits: 0, kills: 0, zombieTicksInFire: 0, wentOut: false, ignitionDestroyed: 0, returned: 0, returnedByFire: 0 };
+  const fire = { lit: 0, zombieHits: 0, buildingHits: 0, kills: 0, zombieTicksInFire: 0, wentOut: false, doused: false, ignitionDestroyed: 0, returned: 0, returnedByFire: 0 };
+  const firefighters = spawned.some((id) => id >= 0 && world.zombies.type[id] === FIREFIGHTER);
   // Story 5.10: heals seen (exactly 0.25 HP on a tick in reach), light-list checks, stations placed at the change.
   const med = { heals: 0, lightChecks: 0, stationsAtChange: 0 };
   const hpBefore = new Map<string, number>();
@@ -478,7 +480,10 @@ function run(seed: number) {
     if (ticks === outTick && fire.lit > 0) {
       // Story 4.8: the build start 2 waves later (the DecaySystem's expiry; stage unchanged).
       world.waves.number = Math.max(...Array.from(world.decay.fireEndWave)) - 1;
-      if (!changeDecayStage(world, l.toStage)) violation = `seed ${seed}: the fires did not go out`;
+      // Story 15.5: a Firefighter (and nothing else) may have put them all out already: then this build start changes nothing.
+      if (world.decay.fires.length < fire.lit) fire.doused = true;
+      if (fire.doused && !firefighters) violation = `seed ${seed}: a fire went out with no Firefighter`;
+      if (!changeDecayStage(world, l.toStage) && !(fire.doused && world.decay.fires.length === 0)) violation = `seed ${seed}: the fires did not go out`;
       if (world.decay.fires.length !== 0 || world.pathing.nav.fireCost.some((c) => c !== 0)) violation = `seed ${seed}: fires or fire cost left after going out`;
       const want = expectedFires(l.toStage, world.decay.variants, world.decay.firesOut);
       if (want.length !== 0) violation = `seed ${seed}: map data still burns ${want.join(",")}`;
@@ -626,7 +631,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
     let onFuture = 0;
     let movedOnto = 0;
     let pushedOut = 0;
-    const fires = { layouts: 0, zombieHits: 0, buildingHits: 0, kills: 0, zombieTicksInFire: 0, wentOut: 0, ignitionDestroyed: 0, returned: 0, returnedByFire: 0 };
+    const fires = { layouts: 0, zombieHits: 0, buildingHits: 0, kills: 0, zombieTicksInFire: 0, wentOut: 0, doused: 0, ignitionDestroyed: 0, returned: 0, returnedByFire: 0 };
     const variantsSeen = new Set<number>();
     const stages = new Set<number>();
     const failures: string[] = [];
@@ -674,6 +679,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       fires.kills += r.fire.kills;
       fires.zombieTicksInFire += r.fire.zombieTicksInFire;
       if (r.fire.wentOut) fires.wentOut++;
+      if (r.fire.doused) fires.doused++;
       fires.returned += r.fire.returned;
       fires.returnedByFire += r.fire.returnedByFire;
       variantsSeen.add(r.world.decay.variants);
@@ -730,6 +736,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       // and every zombie still reached a player (failures above).
       expect(fires.layouts).toBeGreaterThan(LAYOUTS / 4);
       expect(fires.wentOut).toBe(fires.layouts);
+      expect(fires.doused).toBeGreaterThan(0); // Story 15.5: Firefighters really put some out
       expect(fires.zombieHits).toBeGreaterThan(0);
       expect(fires.returned).toBeGreaterThan(4); // re-review H1 liveness: returns at a stage-3 build start really happened
       expect(fires.returnedByFire).toBeGreaterThan(5);
