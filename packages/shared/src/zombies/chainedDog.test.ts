@@ -10,7 +10,7 @@ import { snapshotWorld } from "../core/worldSnapshot";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { pickCity } from "../map/gen/pickCity";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
-import { NEUTRAL_INPUT, type PlayerInput } from "../net/input";
+import { NEUTRAL_INPUT, VIEW_TICK_SCALE, type PlayerInput } from "../net/input";
 import { addPlayer, type PlayerState } from "../player/player";
 import { startBuild, startWave } from "../run/runStateMachine";
 import { SPAWN_STATE, spawnPointStates } from "../waves/spawnPick";
@@ -142,6 +142,32 @@ describe("Story 15.8: the dog's long body", () => {
     expect(nose(then)).toBeGreaterThan(0);
     expect(nose(s.w.zombies.facing[s.dog]!)).toBe(-1);
   });
+  it("a real shot by a phone that draws 6 ticks back hits the nose where it was then; one that says nothing misses it", () => {
+    const shoot = (late: number): number => {
+      const s = open();
+      const z = s.w.zombies;
+      setZombieHistoryEnabled(s.w, true);
+      s.p.rewindMaxTicks = 6; // (as the server gives it)
+      z.holdTicks[s.dog] = z.holdTicks[s.owner] = 1000;
+      place(s, s.owner, 10, 10);
+      place(s, s.dog, 22.5, 24.43);
+      z.facing[s.dog] = Math.PI / 2;
+      run(s, 10);
+      z.facing[s.dog] = 0; // now it points along the shot
+      const hp = z.hp[s.dog]!;
+      for (let k = 0; k < 6; k++) run(s, 1, { aimX: -1, aimY: 0, fire: k === 0, isMouse: true, viewTick: late < 0 ? -1 : Math.round((s.w.tick - late) * VIEW_TICK_SCALE) });
+      return hp - z.hp[s.dog]!;
+    };
+    expect(shoot(6)).toBeGreaterThan(0);
+    expect(shoot(-1)).toBe(0);
+  });
+  it("it comes pointing at the players, a person doesn't point anywhere", () => {
+    const s = open(6);
+    expect(turnBetween(s.w.zombies.facing[s.dog]!, Math.atan2(24 - 24.4, 6))).toBeLessThan(0.01);
+    const n = spawnZombie(s.w, "chained_dog", 24, 30, true);
+    expect(turnBetween(s.w.zombies.facing[n]!, -Math.PI / 2)).toBeLessThan(0.01);
+    expect(s.w.zombies.facing[s.owner]).toBe(0);
+  });
   it("it points the way it goes, a Walker's own direction is not kept; the save has it", () => {
     const s = open(6);
     let ahead = 0;
@@ -159,12 +185,12 @@ describe("Story 15.8: the dog's long body", () => {
   it("it turns by its own steps only: 0.09 m by 0.3 of a radian at most, a millimetre of jostling hardly, a push of a bat or the leash not at all", () => {
     const s = open(6);
     const z = s.w.zombies;
-    const moved = (dx: number, dy: number): number => {
-      z.facing[s.dog] = 0;
-      z.prevX[s.dog] = z.x[s.dog]! - dx;
-      z.prevY[s.dog] = z.y[s.dog]! - dy;
+    const moved = (dx: number, dy: number, id = s.dog): number => {
+      z.facing[id] = 0;
+      z.prevX[id] = z.x[id]! - dx;
+      z.prevY[id] = z.y[id]! - dy;
       pointDogs(s.w);
-      return z.facing[s.dog]!;
+      return z.facing[id]!;
     };
     const step1 = D.speedMps * TICK_DT_S;
     expect(moved(0, step1)).toBeCloseTo(step1 / D.dog!.turnM, 5);
@@ -173,6 +199,9 @@ describe("Story 15.8: the dog's long body", () => {
     expect(Math.abs(moved(0, 0.001))).toBeLessThan(0.01);
     expect(moved(0, 0)).toBe(0);
     expect(moved(-0.01, 0.4)).toBe(0); // pushed
+    expect(moved(0, step1, s.owner)).toBe(0); // (nobody else's: a shield points by its own rule)
+    z.state[s.dog] = ZOMBIE_STATE.BERSERK_WINDUP; // jostled in its howl
+    expect(moved(0, step1)).toBe(0);
     z.state[s.dog] = ZOMBIE_STATE.BERSERK; // running, the same step is its own
     expect(moved(-0.01, 0.35)).toBeCloseTo(0.35 / D.dog!.turnM, 1);
   });
@@ -231,6 +260,20 @@ describe("Story 15.8: the howl", () => {
     }
     const person = howls(noop, "chained");
     expect(new Set(person.x.slice(0, REAR))).toEqual(new Set([18]));
+  });
+  it("once it has turned it is braced: it doesn't follow a player who walks round it", () => {
+    const d = open(6);
+    run(d);
+    place(d, d.owner, 18, 22);
+    place(d, d.dog, 18, 24);
+    killZombie(d.w, d.owner, "p0", "pistol");
+    run(d, TURN + 1);
+    const f = d.w.zombies.facing[d.dog]!;
+    d.p.x = d.p.prevX = 18;
+    d.p.y = d.p.prevY = 30;
+    run(d, REAR - TURN - 3);
+    expect(d.w.zombies.state[d.dog]).toBe(ZOMBIE_STATE.BERSERK_WINDUP);
+    expect(d.w.zombies.facing[d.dog]).toBe(f);
   });
   it("nobody standing: it doesn't turn", () => {
     const none = howls((s) => void (s.p.status = "downed"));

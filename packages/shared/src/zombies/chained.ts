@@ -312,7 +312,7 @@ export function updateChained(world: World): void {
     }
     c.rearId = -1;
   }
-  if (c.rearId >= 0 && z.type[c.rearId] === DOG && lives(world, c.rearId, c.rearGen)) {
+  if (c.rearId >= 0 && z.type[c.rearId] === DOG) { // (it lives: `forgetPair`)
     const at = nearestStanding(world, z.x[c.rearId] as number, z.y[c.rearId] as number);
     if (at) howl(world, c.rearId, world.tick - (c.rearTick - ticksFor(tieStatsOf(world)?.rearS ?? 0)), at.x, at.y);
   }

@@ -70,6 +70,17 @@ describe("CosmeticProjectiles (Story 2.7)", () => {
     }
   });
 
+  it("Story 15.8: my own shot meets the dog's long body as it points: past its middle it stops at its nose, end on it flies by", () => {
+    for (const [facing, hits] of [[Math.PI / 2, 1], [0, 0]] as const) {
+      const { world, c, seen } = setup();
+      const d = spawnZombie(world, "chained_dog", 14, 16.43);
+      world.zombies.facing[d] = facing;
+      c.spawn("p0", "pistol", 10, 16, 1, 0);
+      fly(c, 30);
+      expect(seen, `${facing}`).toHaveLength(hits);
+    }
+  });
+
   it("is freed at its range and draws without lerp (prevX = x)", () => {
     const { world, c } = setup();
     const id = c.spawn("p0", "pistol", 10, 16, 1, 0);

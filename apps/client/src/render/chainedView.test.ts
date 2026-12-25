@@ -13,7 +13,8 @@ vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0 }) });
 import { CHAIN_LOOK, ChainedView, LINE_LOOSE_DEPTH, LINE_TIGHT_DEPTH } from "./ChainedView";
 import { LINE_LINKS } from "./chainedLine";
 import { ZombieView } from "./ZombieView";
-import { chainedFaceM, lineOfBody } from "./chainedAnchors";
+import { clearListener, setListener } from "../audio/recordedSfx";
+import { DOG_BODY, chainedFaceM, lineOfBody } from "./chainedAnchors";
 import { OWNER_LOOK } from "./city/chainedArt";
 import { CHAINED_PICS, NEW_ZOMBIE_LOOKS } from "./city/newZombieFrames";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
@@ -26,6 +27,7 @@ const PX = 110;
 const TIE = tieStatsOf(createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP }))!;
 beforeEach(() => {
   sounds.length = 0;
+  clearListener();
   clearCharCacheForTests();
   for (const type of ["chained", "chained_dog"] as const)
     for (let v = 0; v < NEW_ZOMBIE_LOOKS[type]; v++) {
@@ -87,13 +89,13 @@ function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boole
   w.zombies.hp[a] = w.zombies.hp[b] = 1e6;
   if (o.tied !== false) linkPair(w, a, b);
   w.events.subscribe((e: SimEvent) => v.handle(e));
-  const opts = { live: true, dt: 0.05 };
+  const opts = { live: true, dt: 0.05, vis: 1 };
   const frame = (n = 1, rules = false): void => {
     for (let i = 0; i < n; i++) {
       if (rules) step(w, TICK_DT_S);
       time.now += opts.dt * 1000;
       zv.update(w, 1);
-      v.draw(w, zv, opts.dt, () => 1, opts.live);
+      v.draw(w, zv, opts.dt, () => opts.vis, opts.live);
     }
   };
   const move = (id: number, x: number, y: number): void => {
@@ -464,18 +466,18 @@ describe("Story 15.8, part B: the owner and the dog as they are seen", () => {
       const line = (s.v as unknown as { lines: { on: boolean; end: { frame: string } }[] }).lines.find((l) => l.on)!;
       expect(line.end.frame).toBe(first === "owner" ? "end" : "hook");
     });
-  it("solo it is drawn the way the simulation's body points, in the howl and the hop back too, where bullets meet it", () => {
+  it("solo it is drawn the way the simulation's body points, as it turns in the howl too, where bullets meet it", () => {
     const s = stage({ dog: true, solo: true });
     s.frame(3, true);
+    s.w.zombies.facing[s.b] = 2.5; // looking away
     killZombie(s.w, s.a, "p0", "pistol");
-    let back = 0;
+    const seen = new Set<number>();
     for (let i = 0; i < 14; i++) {
       s.frame(1, true);
-      const z = s.w.zombies;
-      expect(s.zv.drawnAngle(s.b)).toBeCloseTo(z.facing[s.b]!, 5);
-      if (z.x[s.b]! < z.prevX[s.b]!) back++;
+      expect(s.zv.drawnAngle(s.b)).toBeCloseTo(s.w.zombies.facing[s.b]!, 5);
+      seen.add(s.zv.drawnAngle(s.b));
     }
-    expect(back).toBeGreaterThan(2);
+    expect(seen.size).toBeGreaterThan(2); // (it turned)
   });
   it("the dog growls now and then while the pair walks: not two people, not once its owner is dead, not while nobody listens", () => {
     const heard = (o: Parameters<typeof stage>[0], act: (s: ReturnType<typeof stage>) => void = () => {}): number => {
@@ -490,10 +492,34 @@ describe("Story 15.8, part B: the owner and the dog as they are seen", () => {
     expect(heard({ dog: true }, (s) => void (s.opts.live = false))).toBe(0);
     expect(heard({ dog: true }, (s) => (s.frame(3), killZombie(s.w, s.a, "p0", "pistol"), s.frame(1, true)))).toBe(0);
   });
+  it("one that nobody sees is heard only from near by", () => {
+    for (const [far, times] of [[false, 1], [true, 0]] as const) {
+      sounds.length = 0;
+      const s = stage({ dog: true });
+      s.opts.vis = 0;
+      setListener(far ? 90 : 21, 16);
+      s.frame(30);
+      expect(s.heard("zombie_dog_growl"), `far ${far}`).toBe(times);
+    }
+  });
+  it("berserk it gallops: its legs go with the ground it covers", () => {
+    const s = stage({ dog: true });
+    s.frame(2, true);
+    killZombie(s.w, s.a, "p0", "pistol");
+    s.frame(16, true);
+    const pics = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      s.frame(1, true);
+      pics.add((s.zv as unknown as { poseShown: Int16Array }).poseShown[s.b]!);
+    }
+    expect(s.w.zombies.state[s.b]).toBe(ZOMBIE_STATE.BERSERK);
+    expect(pics.size).toBeGreaterThan(3);
+  });
   it("its eyes are on its head: ahead of its middle, and nearer in the howl", () => {
     const s = stage({ dog: true });
     s.frame(2, true);
     const walking = s.zv.faceAheadM(s.b);
+    expect(walking).toBe(chainedFaceM(DOG_BODY + s.zv.drawnLook(s.b), -1));
     expect(walking).toBeGreaterThan(0.3);
     expect(walking).toBeLessThan(0.45);
     killZombie(s.w, s.a, "p0", "pistol");
