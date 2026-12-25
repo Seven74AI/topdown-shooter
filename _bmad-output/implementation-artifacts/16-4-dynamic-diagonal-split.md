@@ -75,7 +75,7 @@ Darkness, fog, rain and shake per view (16.5), TV display and sound (16.6).
 | Line | Median | p95 | Stands still when it should move |
 |---|---|---|---|
 | 0 ms | 61 ms | 88 ms | 0.1 % |
-| **50 ± 10 ms (AC 8)** | **110 ms** | 137 ms | **0.1 %** |
+| **50 ± 10 ms (AC 8)**; again on the final code (load 2.0): 112, 140, 0 % | **110 ms** | 137 ms | **0.1 %** |
 | 150 ± 20 ms, 1 % loss | 306 ms | 407 ms | 11.3 % (not covered by AC 8) |
 
 **Frame cost** (`npx tsx tools/tv/tvBrowser.ts <out> <stage> diagonal cost`; 1280 × 720, 150 zombies, software drawing, so only the ratios count; medians of 30 frames, the methods taking turns frame by frame; load 1.6–1.7). × is against one view of the same 36 m scale:
@@ -107,7 +107,7 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 
 ### Verified
 
-- Browser, 4 scripted phones on a real server, pictures looked at: 1, 2, 3 and 4 views at stages 1 and 5, slanted and straight, with and without a blackout; the lobby button (its choice is kept); a shake; one down (keeps the view and countdown) and one out (has none); everyone out (one view).
+- Browser, 4 scripted phones on a real server, pictures looked at: 1, 2, 3 and 4 views at stages 1 and 5, slanted and straight (slanted also in a blackout); the lobby button (its choice is kept); a shake; one down (keeps the view and countdown) and one out (has none); everyone out (one view).
 - AC 12: the same solo game on a fixed clock and fixed random numbers, base `ca9cd5d` against this branch, two frames each. Stage 5 with a blackout: 0 pixels differ. Stage 1: only 126 pixels inside the debug panel's text, the same as between two runs of the base.
 
 ### Not verified
@@ -124,14 +124,14 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 - **Near 16.3:** `input/**` and `lobbyStore.ts` untouched. `NetSimHost.ts` (forwarded inputs, `localAttack` takes who fires), `TvScreen.tsx` (one button), `HudScene.ts` (positions through `toScreen`/`placeOut`).
 - **Near 15.8 part B:** no zombie, wave or art file. `GameScene.ts`: imports, `updateSplit`, `shake`, the camera lines in `update`, the flame cone's aim. `BossHud.ts`: positions through `at`.
 - `flameCues.ts`, `grenadeFx.ts`, `prediction.ts`: small additions; the phone's calls are unchanged.
-- `controls.json` + `balanceSchema.ts`: new `tv` block. `vitest.config.ts`: `tools/tv` tests are in the slow project.
+- `controls.json` + `balanceSchema.ts`: new `tv` block. It changes `balance.version`, so the digest pinned in `carCorner.test.ts` moved (2187501549 → 321197478; without the block in the version the old one comes back). Whichever story lands next re-pins it again. `vitest.config.ts`: `tools/tv` tests are in the slow project.
 - **For 16.5:** darkness, rain, vignette, sound's ear and the arrows for events, objectives, loot and pings still use the rectangle round all views. **For 16.6:** `.tv__split` has no style of its own.
 
 ### File List
 
 New: `apps/client/src/net/{tvSurvivor,tvSettingsStore}.ts` and their tests; `apps/client/src/render/split/{cells,screenLayout,sweepKit,splitMap,splitCameras,splitOverlay}.ts`, `screenLayout.test.ts`, `splitMap.test.ts`; `tools/tv/{tvRig,tvDelay,tvBrowser}.ts`, `tvPrediction.test.ts`.
 
-Changed: `apps/client/src/net/prediction.ts`; `apps/client/src/render/{flameCues,grenadeFx,teammateMarkers}.ts`, `teammateMarkers.test.ts`, `fog/{FogView,screenFog}.ts`, `fog/fog.test.ts`; `apps/client/src/scenes/{BossHud,GameScene,HudScene,hudModel}.ts`; `apps/client/src/sim/NetSimHost.ts`, `NetSimHost.screen.test.ts`; `apps/client/src/ui/TvScreen.tsx`; `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts`; `vitest.config.ts`; this file and the 16.4 line of `sprint-status.yaml`.
+Changed: `apps/client/src/net/prediction.ts`; `apps/client/src/render/{flameCues,grenadeFx,teammateMarkers}.ts`, `teammateMarkers.test.ts`, `fog/{FogView,screenFog}.ts`, `fog/fog.test.ts`; `apps/client/src/scenes/{BossHud,GameScene,HudScene,hudModel}.ts`; `apps/client/src/sim/NetSimHost.ts`, `NetSimHost.screen.test.ts`; `apps/client/src/ui/TvScreen.tsx`; `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts`; `packages/shared/src/zombies/carCorner.test.ts` (digest); `vitest.config.ts`; this file and the 16.4 line of `sprint-status.yaml`.
 
 ### Change Log
 
