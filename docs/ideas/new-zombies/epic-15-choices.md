@@ -4,6 +4,8 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 
 **How it works, for Epic 15 only:** the main session takes its own recommendation on every open design question and logs it here (what, the options, why, how to change it, a still when it can be seen). Builders and reviewers still send their questions to the main session. When 15.8 is merged, the designer gets one page with every choice below, tap buttons (keep / change) and a "Copy answer" button. Values already approved in the story files are not reopened. The epic is not closed before that review.
 
+**Review 1** (asked for early by the designer, 2026-12-25): choices 1 to 18 without 11, page https://claude.ai/artifact/5jcwidLnF6hngtsf7uztAV (source `docs/art/new-zombies/review-1/`). Waiting for the answer. Later choices get a second page after 15.8.
+
 **Not covered, still asked first:** releasing to the live game, spending money or credits, deleting the designer's things, and anything outside Epic 15.
 
 | # | Story | Question | Taken | Other options | Why | To change it |
