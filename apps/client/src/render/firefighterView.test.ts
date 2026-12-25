@@ -114,6 +114,36 @@ describe("Story 15.5: the mist", () => {
     expect(out).toBeGreaterThan(0.1);
     expect(Math.max(...seen)).toBeLessThan(out * 1.35);
   });
+  /** The share of the street the drawn mist hides at its thickest point: every puff over the other, each the FX dust disc (`spriteAtlas`). */
+  const hidden = (s: Stage): number => {
+    const disc = (q: number): number => (q >= 1 ? 0 : q < 0.55 ? 0.9 - (0.5 * q) / 0.55 : (0.4 * (1 - q)) / 0.45);
+    const l = s.mist();
+    let most = 0;
+    for (let x = 17; x <= 24; x += 0.25) for (let y = 17; y <= 23; y += 0.25) most = Math.max(most, 1 - l.reduce((k, i) => k * (1 - i.alpha * disc((2 * Math.hypot(i.x - x, i.y - y)) / i.displayWidth)), 1));
+    return most;
+  };
+  const FIRES: Record<string, (s: Stage) => void> = {
+    "a burning zombie": (s) => void s.burn(1),
+    "a car fire": (s) => void s.w.decay.fires.push({ index: 0, name: "car", x: 22, y: 20, radiusM: 1 } as never),
+    "a jet": (s) => {
+      s.frame();
+      s.v.cold.jet[0] = 1;
+    },
+    "a molotov": (s) => void s.molotovs.push({ id: 1, x: 21, y: 20, dirX: 1, dirY: 0, k: 1, clipM: 9, cone: molotovConeAt(balance, 2) } as never),
+  };
+  it.each(Object.keys(FIRES).flatMap((f) => [[f, 1], [f, 2]] as const))("%s, %i Firefighter(s): at no moment is a fifth of the street hidden per Firefighter", (fire, n) => {
+    const s = stage();
+    if (n === 2) spawnZombie(s.w, "firefighter", 21, 20, true);
+    (FIRES[fire] as (s: Stage) => void)(s);
+    let most = 0;
+    for (let i = 0; i < 50; i++) {
+      s.frame(33);
+      most = Math.max(most, hidden(s));
+    }
+    expect(s.mist().length).toBeGreaterThanOrEqual(MIST.puffs);
+    expect(most).toBeGreaterThan(0.1);
+    expect(most).toBeLessThan(0.2 * n);
+  });
   it("a burning zombie just outside brings none (control for the one inside)", () => {
     const s = stage();
     s.burn(R + 0.1);

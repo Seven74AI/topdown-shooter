@@ -1,6 +1,7 @@
 // Story 15.5: the Firefighter in the real game, solo, two sizes.   node docs/art/15-5-firefighter/game/shoot-solo.mjs <outDir> [844|568] [scene] ["&fx=low"]
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { RECORD, TAKE } from "./mist-peak.mjs";
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, ""), OUT = process.argv[2], ONLY = Number(process.argv[3] ?? 0), SCENE = process.argv[4] ?? "", MORE = process.argv[5] ?? "";
 const req = createRequire(ROOT + "/package.json");
 const { createServer } = await import(req.resolve("vite").replace(/index\.cjs$/, "dist/node/index.js"));
@@ -12,10 +13,10 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   const p = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
   p.on("pageerror", (e) => console.log("PAGE ERROR", w, e.message));
   p.on("console", (m) => m.type() === "error" && console.log("CONSOLE", w, m.text().slice(0, 200)));
-  await p.goto(s.resolvedUrls.local[0] + "?cast=firefighter@2&seed=5" + (SCENE === "jet" || SCENE === "boss" ? "&loadout=flamethrower" : "") + MORE);
-  if (SCENE !== "jet" && SCENE !== "boss") await p.waitForSelector("#start-name", { timeout: 60000 }); // `loadout` starts at once
+  await p.goto(s.resolvedUrls.local[0] + "?cast=firefighter@2&seed=5" + (["jet", "boss", "peak"].includes(SCENE) ? "&loadout=flamethrower" : "") + MORE);
+  if (!["jet", "boss", "peak"].includes(SCENE)) await p.waitForSelector("#start-name", { timeout: 60000 }); // `loadout` starts at once
   await p.addStyleTag({ content: ".dev-gear,.dev-cheats{display:none!important}" });
-  if (SCENE !== "jet" && SCENE !== "boss") await p.evaluate(`[...document.querySelectorAll("button")].find(b=>/solo/i.test(b.textContent)).click()`);
+  if (!["jet", "boss", "peak"].includes(SCENE)) await p.evaluate(`[...document.querySelectorAll("button")].find(b=>/solo/i.test(b.textContent)).click()`);
   await p.waitForFunction(`(()=>{const g=window.__game?.scene.getScene("Game");return g&& g.host&&g.host.world.cast.drawn&&g.host.world.bodies.placed})()`, null, { timeout: 60000 });
   // a slow machine draws few frames: the game's time runs at __k of the clock, at most 50 ms a frame
   await p.evaluate(`(()=>{const w=${G}.host.world;w.debug.godMode=true;w.twists.byWave.fill(0);w.special.count=0;w.run.buildTicksLeft=1e5;w.waves.number=0;const l=window.__game.loop,cb=l.callback;let t=0;window.__k=1;l.callback=(a,d)=>{const q=Math.min(50,d*window.__k);t=Math.max(t,0)+q;cb(t,q)};})()`);
@@ -27,7 +28,7 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
     await p.evaluate(`window.__game.loop.wake()`);
     console.log(name, w, r);
   };
-  const only = async (name, f) => { if (SCENE ? name !== SCENE : name === "jet" || name === "boss") return; /* those two start with a flamethrower: on their own */ try { await f(); } catch (e) { console.log(name, w, "FAILED", e.message.slice(0, 200)); } };
+  const only = async (name, f) => { if (SCENE ? name !== SCENE : ["jet", "boss", "peak"].includes(name)) return; /* those start with a flamethrower: on their own */ try { await f(); } catch (e) { console.log(name, w, "FAILED", e.message.slice(0, 200)); } };
   await p.evaluate(`${G}.host.world.waves.number=1`);
   await only("card", () => still("380-card", `${G}.hudModel.cardType==="firefighter"&&${G}.hudModel.cardAgeMs>=1500`));
   await p.evaluate(`(async()=>{window.__s=await import("/@fs${ROOT}/packages/shared/src/index.ts");const w=${G}.host.world;w.run.buildTicksLeft=1;const f=()=>{if(w.run.phase==="wave"){w.waves.pending=0;}else setTimeout(f,4)};f()})()`);
@@ -88,6 +89,32 @@ await p.waitForFunction(`${G}.hudModel.cardType!==""`, null, { timeout: 9000 }).
     await set(0, -6, 0, false);
     await still("385-car-dies", `${G}.cityView.fireView.levelAt(window.__f.x,window.__f.y)<.7`, `(()=>{const w=${G}.host.world,z=w.zombies,f=window.__f,i=window.__id;z.x[i]=z.prevX[i]=f.x-2.9;z.y[i]=z.prevY[i]=f.y+2.6})()`);
     await still("385-car-out", `(()=>{let n=0;${G}.cityView.fireView.forEachFading(()=>n++);return n===0&&v.slots.some(m=>m.t>2)})()`);
+  });
+  // The mist's thickness at every moment, for everything that brings it out (numbers, and a still of two that overlap).
+  await only("peak", async () => {
+    await p.evaluate(RECORD);
+    const said = async (what) => { await p.waitForTimeout(400); console.log(what, w, JSON.stringify(await p.evaluate(TAKE))); };
+    const old = () => p.waitForFunction(`${G}.firefighterView.slots.some(m=>m.alive&&m.t>1.6)`, null, { timeout: 15000 }).catch(() => console.log("NO MIST"));
+    const clear = async () => { await p.evaluate(`(()=>{const w=${G}.host.world;for(const i of [...w.zombies.aliveIds.slice(0,w.zombies.aliveCount)])window.__s.killZombie(w,i,null,"cheat")})()`); await p.waitForTimeout(1500); await p.evaluate(TAKE); };
+    await p.evaluate(`window.__k=.6`);
+    await clear(); await set(0, 5, 0.4); await burn([[1, 1]]); await old(); await said("burning zombie");
+    // what who joins later has: a new view that knows nothing of him, while fire is near
+    await p.evaluate(`(()=>{const v=${G}.firefighterView;v.rolled.fill(-1);for(const m of v.slots)m.id=-1;${TAKE};${burnNow([[1, 1]])}})()`); await old(); await said("who joins later");
+    await clear(); await set(1, 6, 0);
+    const cdp = await p.context().newCDPSession(p), q = { x: w * 0.8, y: h * 0.62, id: 7 };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [q] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...q, x: q.x + 55 }] });
+    await old(); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await said("jet");
+    await clear(); await set(2, 7.6, 0.3, false);
+    await p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,m=window.__me;w.waves.spawnTimerTicks=1e6;S.igniteMolotov(w,S.consumableIndex(w.balance,"molotovs"),m.x+2.6,m.y+.3,m.id,1,0)})()`);
+    await old(); await said("molotov");
+    await clear(); await set(0, 5, 0.4);
+    await p.evaluate(`(()=>{const w=${G}.host.world,z=w.zombies,i=window.__id;window.__s.spawnZombie(w,"firefighter",z.x[i]+1,z.y[i]+.2,true)})()`);
+    await still("382-two-roll-out", `v.slots.filter(m=>m.alive&&m.t>.3).length===2`, burnNow([[0.5, 1]]));
+    await still("382-two-mist", `v.slots.filter(m=>m.alive&&m.t>1.2).length===2`); await old(); await said("two, 1 m apart, together");
+    await clear();
+    await p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,m=[...w.players.values()][0];w.waves.paused=false;w.decay.stage=3;S.applyDecayStage(w,3,65535,0);const f=w.decay.fires[0];window.__f=f;m.x=f.x-5.5;m.y=f.y+1.5;w.waves.spawnTimerTicks=1e6})()`);
+    await set(0, 5.5 - 2.9, 1.1, false); await old(); await said("burning car");
   });
   await only("strike", async () => {
     await p.evaluate(`(()=>{window.__k=.3;const w=${G}.host.world;w.debug.godMode=false;setInterval(()=>{for(const m of w.players.values())m.hp=100},20)})()`);

@@ -95,6 +95,8 @@ Nothing. Approved 2026-12-24 ("Ok"): the first
 - **The Behemoth lost health with no flame on it** even with the straight-line rule: the damage cone is wider than the drawn jet. Hence `JET_FLAME_SHARE`, held to the drawing by a test.
 - **Eyes in a blackout** sat behind the helmet. They are at its front edge now, for all three looks (still 388).
 
+- **A white ball of mist at his feet** for the first half second, with all puffs of the page on one spot (90% of the street hidden). Fixed in `70378c1`; the first 384 stills were older than that and still showed it, and are taken again. Measured from the drawn puffs in every frame, for a burning zombie, a car, a jet, a molotov and a late joiner online: at most 17% hidden, no more while it rolls out than after. Two of him 1 m apart: 26%, also steady. A test holds the ceiling for each.
+
 ### Tests changed, and why
 
 - `carCorner` digest: only the balance version string and one more place in the per-type counts (checked: with the old string and count the old digest comes back).
@@ -226,6 +228,7 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 - `apps/server/src/rooms/RunRoom.ts`
 - `docs/art/15-5-firefighter/README.md` (new)
 - `docs/art/15-5-firefighter/game/hitch.mjs` (new)
+- `docs/art/15-5-firefighter/game/mist-peak.mjs` (new)
 - `docs/art/15-5-firefighter/game/shoot-online.mjs` (new)
 - `docs/art/15-5-firefighter/game/shoot-shop.mjs` (new)
 - `docs/art/15-5-firefighter/game/shoot-solo.mjs` (new)
@@ -278,7 +281,7 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 - `tools/audio/clips.py`
 - `tools/bots/botClient.ts`
 - `tools/checks/epic14SoundWiring.test.ts`
-- `docs/art/15-5-firefighter/readability/` (new: 38 stills)
+- `docs/art/15-5-firefighter/readability/` (new: 40 stills)
 
 ### Change Log
 

@@ -7,6 +7,7 @@ Stills from the real game, phone 844 x 390 (`-phone`) and small 568 x 320 (`-sma
 | 380-card | The card |
 | 381-walks-a, -b, -c | The three looks walking, no fire near |
 | 382-rolls-out, 382-mist | Fire comes near: the cold mist rolls out (thin while it does), then lies to 3 m |
+| 382-two-roll-out, 382-two-mist | Two of him, 1 m apart: the mist is denser, never white |
 | 382-goes-out | Burning zombies beside him go out |
 | 382-…-low-effects | The same with low effects: only the mist's edge |
 | 383-jet-cut | A Flamethrower's jet ends where the cold air begins |
@@ -22,4 +23,4 @@ Stills from the real game, phone 844 x 390 (`-phone`) and small 568 x 320 (`-sma
 
 In 383-jet-boss the Behemoth comes in wave 2 by the script; in a real run a new zombie's card never shows in a boss wave.
 
-Again: `game/shoot-solo.mjs`, `game/shoot-online.mjs`, `game/shoot-shop.mjs`; the stutter when a car goes out: `game/hitch.mjs`. Texture memory and FPS: `docs/art/15-2-sleeper/game/measure.mjs`.
+Again: `game/shoot-solo.mjs`, `game/shoot-online.mjs`, `game/shoot-shop.mjs`; how thick the mist is in every frame: `game/shoot-solo.mjs <outDir> 844 peak`; the stutter when a car goes out: `game/hitch.mjs`. Texture memory and FPS: `docs/art/15-2-sleeper/game/measure.mjs`.

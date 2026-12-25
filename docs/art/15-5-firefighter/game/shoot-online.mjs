@@ -3,6 +3,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { RECORD, TAKE } from "./mist-peak.mjs";
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url)).replace(/\/$/, ""), OUT = process.argv[2], PART = "room", PORT = 27155;
 const req = createRequire(ROOT + "/package.json"), pw = req("playwright");
 const srv = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], { cwd: ROOT + "/apps/server", env: { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", LOG_LEVEL: "warn", PGLITE_DIR: OUT + "/pg-" + PART, DEV_CAST: "firefighter@2", DEV_START_WAVE: "2", DEV_DECAY_STAGES: "3", DEV_ADMIN_CHEATS: "1", DEV_ZOMBIE_DAMAGE_SCALE: "0.01" }, stdio: "inherit" });
@@ -77,12 +78,15 @@ try {
   const [a, b2] = await Promise.all([look(A), look(B)]);
   await Promise.all([A.screenshot({ path: `${OUT}/389-online-844.png` }), B.screenshot({ path: `${OUT}/389-online-568.png` })]);
   console.log("jet", T(), JSON.stringify(a), JSON.stringify(b2));
-  await until(C, "/^join/i"); await inRun(C, "wave");
+  await until(C, "/^join/i"); await inRun(C, "wave"); await C.evaluate(RECORD);
   await shoot(A, 844, 390, async () => (await look(C)).mist.length > 0, 20);
   await C.waitForTimeout(600);
   const [a3, c3] = await Promise.all([look(A), look(C)]);
   await C.screenshot({ path: `${OUT}/389-online-late-844.png` });
   console.log("late", T(), JSON.stringify(a3), JSON.stringify(c3));
+  const thick = await C.evaluate(TAKE);
+  console.log("its mist", JSON.stringify(thick));
+  ok(thick.early > 0 && thick.rollingOut <= 0.3, "its mist rolls out thin");
   ok(c3.fires === a3.fires && !c3.fires.split(",").includes(String(f.i)), "who joins later has the same fires: " + c3.fires);
   ok(c3.ff.length === a3.ff.length && c3.mist.length > 0, "and the Firefighters with their mist");
 } catch (e) { fail++; console.log("FAILED", e.message.slice(0, 300)); }
