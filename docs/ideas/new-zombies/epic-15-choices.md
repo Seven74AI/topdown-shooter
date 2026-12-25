@@ -68,6 +68,8 @@ Page 3 (35 the Stalker's stepping legs, 36 the icon over a switched-off turret, 
 
 **The designer's answer to page 3, 2026-12-25:** "36B, 37A. Not answered: 35. Note: For the first one, plz redo from scratch the legs looks really off". So: the crossed-out bolt, on turrets and floodlights (built on `epic-15-choices-3`); the Stalker's legs are drawn again from scratch, three takes, for the blow and the run together, and shown before anything is built.
 
-Choice 38 (15.8, 2026-12-25, for the designer at the end): in a corner of the map there is no room for the tied pair to spread, so there they walk straight at you and bite like Walkers, and the line doesn't hit. Without it a player in a corner was never touched by them. Next number: 39.
+Choice 38 (15.8, 2026-12-25, for the designer at the end): in a corner of the map there is no room for the tied pair to spread, so there they walk straight at you and bite like Walkers, and the line doesn't hit. Without it a player in a corner was never touched by them. 
 
 24B and 27B are in the main version since 2026-12-25 (PR #97, reviewed: 24B clean, 27B two picture fixes, narrow re-review clean).
+
+Choice 39 (icon, 2026-12-25, for the designer at the end): the crossed-out bolt sits lower than on the picked still, on its own machine's top edge. With two turrets stacked it was drawn on the upper one, which still worked. Next number: 40.
