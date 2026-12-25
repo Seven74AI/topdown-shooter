@@ -4644,6 +4644,7 @@ As a player, I want to open the game on the TV and see a code to scan, so that m
 **Then** it shows a QR code and the 4-letter code; the TV holds a screen seat with no survivor, is never host, never votes, never readies and never counts as a player; 4 phones can still join
 **And** it receives every living zombie and every event
 **And** a TV reload returns to the same run; if the TV is gone, the fight freezes for up to 2 minutes, then follows the rules for a run nobody is connected to
+**And** the server forwards each controller's input to the TV the moment it arrives (16.1 report: 87 ms instead of 221 ms on a 50 ms line)
 **And** one room has at most one TV, and players without a TV play exactly as before
 **And** the protocol bump is logged (NR-3)
 
@@ -4673,6 +4674,7 @@ As a group on a sofa, I want the screen to split when we separate and join when 
 **And** when they no longer fit, the screen splits into 2 to 4 views at the 36 m scale; survivors who fit together share a view
 **And** the dividing line is diagonal and turns so each view lies on the side where its survivors are (SP B); no view is smaller than one fifth of the screen
 **And** views join only at 80 % of the splitting distance; standing still at the limit never flickers (tested with stateful sweeps)
+**And** the TV predicts every survivor from the forwarded inputs with the shared movement code and corrects to the server; `delay.ts` shows a median of at most 150 ms on a 50 ms line, with no visible stutter
 **And** each view has arrows to survivors in other views; all numbers are in the balance files
 **And** straight halves and quarters exist as a fallback layout
 

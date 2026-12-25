@@ -327,8 +327,8 @@ development_status:
 
   # Epic 16: TV mode (sprint-change-proposal-2026-12-25-tv-mode.md; picks SP B, PH A, BD A, MX A, DV A; start date WH to confirm)
   # Build order: 16.1 -> 16.2 -> (16.3 || 16.4) -> 16.5 -> (16.6 || 16.7) -> 16.8 -> 16.9
-  epic-16: backlog
-  16-1-delay-and-split-screen-spike: backlog
+  epic-16: in-progress
+  16-1-delay-and-split-screen-spike: in-progress  # part 1 (delay) done: go with input forwarding, docs/art/tv-mode/spike/report.md; part 2 (frame cost of 4 views) open
   16-2-the-tvs-seat: backlog
   16-3-phones-as-controllers: backlog
   16-4-dynamic-diagonal-split: backlog
