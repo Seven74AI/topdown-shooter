@@ -1,4 +1,4 @@
-import { buildingById, updateLightState, type BuildingStateView, type MachineOff, type ReadonlyMapView, type World } from "@topdown/shared";
+import { buildingById, type BuildingStateView, type MachineOff, type ReadonlyMapView, type World } from "@topdown/shared";
 
 /**
  * Story 15.6: which machines a Lineman switched off, from the room state into the drawn World (`Building.off`: set or null,
@@ -34,7 +34,6 @@ export class PowerMirror {
     buildings?.forEach(this.visit);
     this.world = null;
     if (this.seen.size > world.buildings.list.length) for (const [id, s] of this.seen) if (s.gen !== this.gen) this.seen.delete(id);
-    updateLightState(world); // one compare when nothing changed
   }
 
   private readonly visit = (b: BuildingStateView, key: string): void => {

@@ -370,10 +370,20 @@ describe("Story 15.6: a turret a Lineman switched off", () => {
     expect(off.sank).toBeCloseTo(POWER.sinkRad, 2);
     expect(off.moved).toBeLessThan(1e-6);
     expect(off.tint & 255).toBeLessThan(150);
+    const slot = (s: typeof off.s): { id: number; target: number } => (s.view as unknown as { slots: { id: number; target: number }[] }).slots.find((o) => o.id === s.b.id)!;
+    expect(slot(off.s).target).toBe(-1);
+    // its own pictures land while it is off: dull at once
+    off.s.b.hp -= 1;
+    ready.delete("a0" as TurretSheetCode);
+    off.s.go(0.1);
+    ready.add("a0" as TurretSheetCode);
+    off.s.go(0.1);
+    for (const i of seenIn(/^turret_[a-d]/)) if (!i.frame.includes("glow")) expect(i.tint & 255, i.frame).toBeLessThan(150);
     scene.top.clear();
     const on = seen("walker");
     expect(on.s.b.off).toBeNull();
     expect(on.glow).toBe(1);
+    expect((on.s.view as unknown as { slots: { id: number; target: number }[] }).slots.find((o) => o.id === on.s.b.id)!.target).toBeGreaterThanOrEqual(0);
     expect(on.tint & 255).toBe(255);
   });
   it("comes back 2 s after he dies: bright, its barrel up, its light on, and it shoots", () => {

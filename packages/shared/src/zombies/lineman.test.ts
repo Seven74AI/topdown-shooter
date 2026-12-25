@@ -8,7 +8,7 @@ import { turretStats } from "../buildings/turret";
 import { applyZombieDamage } from "../combat/damage";
 import { assistAim } from "../combat/aimAssist";
 import { loadBalance } from "../config/balance";
-import { BUILD_GRID_M, TICK_DT_S } from "../config/constants";
+import { BUILD_GRID_M, TICK_DT_S, ZOMBIE_SLOT_HOLD_TICKS } from "../config/constants";
 import type { SimEvent } from "../core/simEvents";
 import { ticksFor } from "../core/time";
 import { createWorld, setInput, step, type World } from "../core/world";
@@ -16,6 +16,7 @@ import { snapshotWorld } from "../core/worldSnapshot";
 import { lightRadiusOf, lightsOf, setForcedBlackout } from "../decay/lightState";
 import { PLACEHOLDER_MAP } from "../map/placeholderMap";
 import { NEUTRAL_INPUT } from "../net/input";
+import { activeSlot } from "../combat/loadout";
 import { addPlayer } from "../player/player";
 import { startBuild, startWave } from "../run/runStateMachine";
 import { saveDigest } from "../save/runSave";
@@ -179,6 +180,37 @@ describe("Story 15.6: the Lineman", () => {
     expect(w.zombies.x[far]).toBe(40);
   });
 
+  it("two at the same distance: the lower slot is the one that did it, whatever the order they came in", () => {
+    const { w, ev } = open();
+    const b = build(w, "auto_turret");
+    const [low, high] = [by(w, b, "lineman", 2), by(w, b, "lineman", -2)];
+    w.zombies.drainIds.set([high, low]);
+    run(w);
+    expect(ev.filter((e) => e.type === "machine.off").map((e) => (e as { zombieId: number }).zombieId)).toEqual([Math.min(low, high)]);
+  });
+
+  it("comes back with a flash from where its Lineman is now; from where he last was in reach once he is dead, also when another zombie has his slot", () => {
+    const back = (then: "walks off" | "dies" | "dies, slot used again"): [number, number] => {
+      const { w, ev } = open();
+      const b = build(w, "auto_turret");
+      const id = by(w, b, "lineman", 1);
+      run(w);
+      move(w, id, cx(b) + 3, cy(b)); // still in reach: his last place
+      run(w);
+      if (then === "walks off") move(w, id, cx(b) + 9, cy(b));
+      else killZombie(w, id, "p0", "pistol");
+      run(w, ZOMBIE_SLOT_HOLD_TICKS);
+      if (then === "dies, slot used again") expect(put(w, "walker", 40, 30)).toBe(id);
+      if (then !== "dies") expect(w.zombies.alivePos[id]).toBeGreaterThanOrEqual(0);
+      run(w, OFF + 1);
+      const on = ev.find((e) => e.type === "machine.on") as { x: number; y: number };
+      return [on.x - cx(b), on.y - cy(b)];
+    };
+    expect(back("walks off")).toEqual([9, 0]);
+    expect(back("dies")).toEqual([3, 0]);
+    expect(back("dies, slot used again")).toEqual([3, 0]);
+  });
+
   it("pushed in and out every tick: off all the time, one event", () => {
     const { w, ev } = open();
     const b = build(w, "auto_turret");
@@ -327,8 +359,9 @@ describe("Story 15.6: the Lineman", () => {
 
   describe("bots", () => {
     /** Aim of p0 at (10, 16): the guard `d` m east, a Walker 4 m north; a second bot at `mate`. */
-    const aims = (guard: Guard, d: number, mate?: number): "guard" | "other" => {
+    const aims = (guard: Guard, d: number, mate?: number, weapon?: "hunting_rifle"): "guard" | "other" => {
       const { w, p } = open();
+      if (weapon) activeSlot(p.loadout).weapon = weapon;
       move2(p, 10, 16);
       if (mate !== undefined) addPlayer(w, "p1", mate, 16).hp = BIG;
       put(w, guard, 10 + d, 16);
@@ -347,7 +380,7 @@ describe("Story 15.6: the Lineman", () => {
     it("the nearest one within 12 m shoots it before a nearer Walker; not beyond, not when another is nearer, not a Walker", () => {
       expect([aims("lineman", 9), aims("walker", 9)]).toEqual(["guard", "other"]);
       expect([aims("lineman", 9, 14), aims("lineman", 9, 6)]).toEqual(["other", "guard"]);
-      expect(aims("lineman", 12.1)).toBe("other");
+      expect([aims("lineman", 11.9, undefined, "hunting_rifle"), aims("lineman", 12.1, undefined, "hunting_rifle")]).toEqual(["guard", "other"]);
     });
   });
 

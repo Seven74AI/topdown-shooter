@@ -292,4 +292,20 @@ describe("HordeBuffer", () => {
       expect([at, screamElapsedTicks(world, 4), isRushing(world, 4)]).toEqual([at, elapsed, rushes]);
     }
   });
+
+  it("Story 15.6: the pool's list of Linemen is the drawn ones, each once, whatever comes and goes", () => {
+    const { push, sample, out } = setup();
+    const world = createWorld({ balance: loadBalance(), seed: 0, systems: { waves: () => {} } });
+    const type = ZOMBIE_TYPES.indexOf("lineman");
+    push(1, [{ netId: A, x: 1, y: 1, type }, { netId: B, x: 4, y: 4, type }]);
+    push(2, [{ netId: A, x: 1, y: 1, type }, { netId: B, x: 4, y: 4, type }]);
+    push(3, [{ netId: A, x: 1, y: 1 }, { netId: B, x: 4, y: 4, type }]);
+    const got: number[][] = [];
+    for (const at of [1, 1.5, 3]) {
+      sample(at);
+      mirrorZombies(out, world);
+      got.push(Array.from(world.zombies.drainIds.subarray(0, world.zombies.drainCount)).sort());
+    }
+    expect(got).toEqual([[3, 4], [3, 4], [4]]);
+  });
 });

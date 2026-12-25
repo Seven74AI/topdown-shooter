@@ -226,16 +226,15 @@ export class BuildingView {
         this.spriteFx[i] = fx;
       }
       const glow = this.glows[i];
+      const level = this.power?.level(this.spriteId[i] as number) ?? 1;
+      this.shadeLamp(i, this.sprites[i] as Phaser.GameObjects.Image, this.spriteXf[i] as SpriteTransform, level); // also over a picture that isn't relit yet
       if (!fx) {
         if (glow?.visible) glow.setVisible(false);
-        if (this.shades[i]?.visible) this.shades[i]?.setVisible(false);
         continue;
       }
       const xf = this.spriteXf[i] as SpriteTransform;
       const seed = this.spriteSeed[i] as number;
       const img = this.sprites[i] as Phaser.GameObjects.Image;
-      const level = this.power?.level(this.spriteId[i] as number) ?? 1;
-      this.shadeLamp(i, img, xf, level);
       if (fx.glowFrame) {
         let gi = glow;
         if (!gi) {

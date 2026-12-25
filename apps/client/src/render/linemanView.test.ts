@@ -112,6 +112,9 @@ describe("Story 15.6: the stutter", () => {
     expect(p.level(b.id)).toBe(0.5);
     p.update(s.w, 60);
     expect(p.level(b.id)).toBe(0.1);
+    b.off = { ticks: 9, by: -1, gen: 0, x: 0, y: 0 };
+    p.update(s.w, 0.016);
+    expect(p.isOff(b.id)).toBe(true);
     s.w.buildings.list.length = 0;
     p.update(s.w, 0.016);
     expect(p.isOff(b.id)).toBe(false);
@@ -201,6 +204,35 @@ describe("Story 15.6: the flash", () => {
     t.frame(1, false);
     expect([t.v.drawn.flashes, t.heard("machine_off")]).toEqual([1, 0]);
   });
+  it("he dies in the flash and another zombie takes his slot: the flash stays where he fell, and a Lineman there gets his own ring", () => {
+    const s = stage();
+    const b = s.put("auto_turret", 3);
+    s.frame(5);
+    const ring = (): number => (s.v as unknown as { slots: { id: number; gen: number; ring: number }[] }).slots.find((o) => o.id === s.id && o.gen === s.w.zombies.generation[s.id])?.ring ?? 0;
+    expect(ring()).toBe(1);
+    killZombie(s.w, s.id, "p0", "pistol");
+    // the phone may skip the ticks between: the same slot, the next generation
+    s.w.zombies.freedAtTick.fill(-1e6);
+    s.v.handle({ type: "machine.off", buildingId: b.id, zombieId: s.id, x: buildingCentreX(b) + 3, y: buildingCentreY(b) }, { ...s.w, zombies: { ...s.w.zombies, generation: s.w.zombies.generation.slice() } } as World);
+    expect(spawnZombie(s.w, "lineman", 60, 60, true)).toBe(s.id);
+    s.frame();
+    const g = (s.v as unknown as { sparks: FakeObject }).sparks;
+    expect(s.v.drawn.flashes).toBe(2); // the first is not over yet; the later one is drawn last
+    expect(g.line.at(-1)![0]).toBeCloseTo(buildingCentreX(b) + 3, 4);
+    expect(ring()).toBe(0);
+  });
+  it("two groups a moment apart: one sound; a second later: another", () => {
+    const s = stage();
+    const b = s.put("auto_turret", 30);
+    s.frame(25);
+    const off = (): void => s.v.handle({ type: "machine.off", buildingId: b.id, zombieId: s.id, x: 1, y: 1 }, s.w);
+    for (const [wait, heard] of [[0, 1], [5, 1], [16, 2]] as const) {
+      s.frame(wait);
+      off();
+      s.frame();
+      expect(s.heard("machine_off"), `${wait}`).toBe(heard);
+    }
+  });
   it("his hit: a spark in front of him; a Walker's none", () => {
     const s = stage();
     s.frame(3);
@@ -242,6 +274,10 @@ describe("Story 15.6: his hum", () => {
     loops.length = 0;
     stage("walker").frame(3);
     expect(loops).toHaveLength(0);
+    const f = stage();
+    f.setFog(() => 0);
+    f.frame(3);
+    expect(loops).toHaveLength(0);
   });
 });
 
@@ -274,6 +310,25 @@ describe("Story 15.6: the floodlight's pool", () => {
     c.put("floodlight", 2);
     c.frame(4);
     expect(c.pools()[0]!.alpha).toBe(full);
+  });
+  it("a dying lamp off screen draws no pool, and one that dies beside a lit one adds none", () => {
+    const s = stage();
+    const b = s.put("floodlight", 30);
+    s.frame();
+    s.move(s.id, buildingCentreX(b) + 2, buildingCentreY(b));
+    s.frame();
+    expect(b.off).not.toBeNull();
+    expect(s.pools()).toHaveLength(1); // dying
+    s.flood.update(s.w, 100, 100, 20, 20);
+    expect(s.pools()).toHaveLength(0);
+    const near = addBuildingAt(s.w, { id: 50, type: "floodlight", ownerId: "p0", gx: 24, gy: 20 / BUILD_GRID_M, rot: 0, hp: 100 });
+    const lit = addBuildingAt(s.w, { id: 51, type: "floodlight", ownerId: "p0", gx: 22 / BUILD_GRID_M, gy: 20 / BUILD_GRID_M, rot: 0, hp: 100 });
+    expect([near === null, lit === null]).toEqual([false, false]);
+    s.w.buildings.version++;
+    s.flood.update(s.w, 0, 0, 200, 200);
+    const merge = balance.controls.fx.floodLightMergeM;
+    const p = s.pools();
+    for (let a = 0; a < p.length; a++) for (let b = a + 1; b < p.length; b++) expect(Math.hypot(p[a]!.x - p[b]!.x, p[a]!.y - p[b]!.y)).toBeGreaterThanOrEqual(merge);
   });
   it("in a blackout the light is gone, and there again, in the same moment as in the rules", () => {
     const s = stage();
