@@ -1,4 +1,4 @@
-import { DROP_LOG_INTERVAL_MS, MAX_GHOST_MESSAGES_PER_S, MAX_INPUTS_PER_S, MAX_OTHER_MESSAGES_PER_S, PING_PER_S } from "./limits";
+import { DROP_LOG_INTERVAL_MS, MAX_GHOST_MESSAGES_PER_S, MAX_INPUTS_PER_S, MAX_OTHER_MESSAGES_PER_S, MAX_SCREEN_REPORTS_PER_S, PING_PER_S } from "./limits";
 import { TokenBucket } from "./tokenBucket";
 
 /**
@@ -10,8 +10,8 @@ import { TokenBucket } from "./tokenBucket";
 export type DropReason = "invalid" | "unknown_type" | "rate" | "too_large";
 const DROP_REASONS: readonly DropReason[] = ["invalid", "unknown_type", "rate", "too_large"];
 
-/** The input (`BYTES.INPUT`, Story 8.11) has its own bucket, Story 5.24's `building.ghost` and Story 8.7's `ping.send` too; every other type shares one. */
-export type MessageBucket = "input" | "other" | "ghost" | "ping";
+/** The input (`BYTES.INPUT`, Story 8.11) has its own bucket, Story 5.24's `building.ghost` Story 8.7's `ping.send` and Story 16.2's TV report too; every other type shares one. */
+export type MessageBucket = "input" | "other" | "ghost" | "ping" | "screen";
 
 /** The part of a zod schema the guard uses (zod's `safeParse` result fits it). */
 export interface SafeParser<T> {
@@ -37,13 +37,15 @@ interface GuardClient {
   readonly sessionId: string;
 }
 
-/** Per-client state: three buckets and drop counters, logged at most once per reason per window. */
+/** Per-client state: the buckets and drop counters, logged at most once per reason per window. */
 class ClientGuard {
   readonly input: TokenBucket;
   readonly other: TokenBucket;
   readonly ghost: TokenBucket;
   /** Story 8.7 (E8-P5): 1/s, burst 1. */
   readonly ping: TokenBucket;
+  /** Story 16.2: the TV's report. */
+  readonly screen: TokenBucket;
   readonly dropped: Record<DropReason, number> = { invalid: 0, unknown_type: 0, rate: 0, too_large: 0 };
   readonly lastLogMs: Record<DropReason, number> = {
     invalid: -Infinity,
@@ -60,6 +62,7 @@ class ClientGuard {
     this.other = new TokenBucket(MAX_OTHER_MESSAGES_PER_S, MAX_OTHER_MESSAGES_PER_S, nowMs);
     this.ghost = new TokenBucket(MAX_GHOST_MESSAGES_PER_S, MAX_GHOST_MESSAGES_PER_S, nowMs);
     this.ping = new TokenBucket(PING_PER_S, PING_PER_S, nowMs);
+    this.screen = new TokenBucket(MAX_SCREEN_REPORTS_PER_S, MAX_SCREEN_REPORTS_PER_S, nowMs);
   }
 }
 

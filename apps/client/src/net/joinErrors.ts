@@ -31,6 +31,8 @@ export const JOIN_ERROR_TEXT = {
   alreadyJoined: "You're already in this game",
   /** Story 11.7: a saved Random city from an older generator. */
   cityTooOld: "This city is from an older version",
+  /** Story 16.2: another device is this room's TV. */
+  screenTaken: "This game already has a TV",
   unknown: "Something went wrong, try again",
 } as const;
 
@@ -71,6 +73,8 @@ export function joinErrorText(err: unknown): string {
       return JOIN_ERROR_TEXT.rateLimited;
     case "invalid_options":
       return JOIN_ERROR_TEXT.invalid;
+    case "screen_taken":
+      return JOIN_ERROR_TEXT.screenTaken;
     case "already_joined":
       return JOIN_ERROR_TEXT.alreadyJoined;
   }

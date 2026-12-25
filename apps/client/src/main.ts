@@ -28,8 +28,8 @@ import { installAdminGate } from "./debug/adminGate";
 import { accountStore } from "./net/accountStore";
 import { uiStore } from "./ui/uiState";
 import { lobbyStore } from "./net/lobbyStore";
-import { JOIN_ERROR_TEXT } from "./net/joinErrors";
-import { parseJoinPath } from "./net/route";
+import { JOIN_ERROR_TEXT, needsRefresh } from "./net/joinErrors";
+import { isTvPath, parseJoinPath } from "./net/route";
 import { NetSession, type NetRoomLike } from "./net/session";
 import { DevThrottle, activeThrottle } from "./net/devThrottle";
 import { createOnlinePhaseHandler } from "./net/onlineFlow";
@@ -38,7 +38,10 @@ import { activeRun } from "./net/activeRun";
 import type { RunConnection } from "./net/connection";
 import { isRoomCode, type Result } from "@topdown/shared";
 import { RUN_SAVED_TEXT, SERVER_RESTARTING_TEXT, serverNotice } from "./net/serverNotice";
-import { seatStore } from "./net/seatStore";
+import { seatStore, tvSeatStore } from "./net/seatStore";
+import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvLostNote, tvOnlineUi } from "./net/tvPage";
+import type { TvRoomCard } from "./ui/uiState";
+import { shareLink } from "./ui/share";
 import { linkStore } from "./net/linkMonitor";
 import { NET_PROTOCOL_VERSION, RECONNECT, shouldRescueReload } from "@topdown/shared";
 import { signalBootLoader } from "./ui/bootLoaderSignal";
@@ -152,19 +155,27 @@ function enterLobby(go: (c: Connection) => Promise<Result<RunConnection, string>
  * seat or a reload's reconnect). A recovered room in a run phase starts the Game scene with a new
  * session (the late-scene-start path; a running Game scene restarts onto it).
  */
-function enterRoom(room: RunConnection, c: Connection): void {
+function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = null): void {
   {
     lobbyStore.attach(room, {
       watch: c.watchLobby,
       fight: throttled(room),
       // Story 8.1 (AC 6): the takeover by guest token, with the name this seat joined with.
-      rejoin: () => c.rejoinGame(room.roomId, seatStore.load()?.name ?? lobbyStore.myName() ?? ""),
+      screen: tv !== null, // Story 16.2
+      rejoin: () => tv ? c.rejoinTv(room.roomId) : c.rejoinGame(room.roomId, seatStore.load()?.name ?? lobbyStore.myName() ?? ""),
       onRecovered: (next) => {
         room.reconnection.enabled = false; // the old room stops retrying; the new one has the seat
-        enterRoom(next, c);
+        enterRoom(next, c, tv);
         void room.leave(false); // after the attach (the store follows `next`); never consented: the old session no longer owns the seat, and a consented leave must never free it
       },
       onLost: (reason, serverText) => {
+        if (tv) {
+          // Story 16.2: the TV page never goes to the start screen: it opens its next room, or says who has the seat
+          if (reason === "taken_over") uiStore.set({ kind: "tv", room: null, note: TV_TEXT.takenOver, button: "here" });
+          else openTv(tvLostNote(reason, serverText));
+          uiStore.request("leaveRun"); // mid-run: stop the Game scene (the Boot scene keeps the TV's screen)
+          return;
+        }
         if (reason === "taken_over") {
           // Story 8.1 (D5): this seat is open in another tab now.
           uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.alreadyJoined });
@@ -212,12 +223,42 @@ function enterRoom(room: RunConnection, c: Connection): void {
         dawnS: clientBalance().waves.evac.dawnS, // Story 6.11
         pageHidden: () => document.hidden, // re-review 2 (RR2-M1)
         lastShownMs: () => lastShownMs,
-        ui: uiStore,
+        ui: tv ? tvOnlineUi(uiStore, tv) : uiStore,
       }),
     });
-    uiStore.set({ kind: "lobby", code: room.roomId });
+    uiStore.set(tv ? { kind: "tv", room: tv, note: "", button: "" } : { kind: "lobby", code: room.roomId });
   }
 }
+
+// Story 16.2: `/tv`. One attempt at a time; a failed one is tried again by itself (nobody holds a TV's remote).
+let tvOpening = false;
+let tvRetry: ReturnType<typeof setTimeout> | null = null;
+function openTv(note = ""): void {
+  if (tvOpening) return;
+  tvOpening = true;
+  if (tvRetry !== null) clearTimeout(tvRetry);
+  tvRetry = null;
+  uiStore.set({ kind: "tv", room: null, note: note || TV_TEXT.opening, button: "" });
+  void Promise.all([import("./net/connection"), import("./net/qr")])
+    .then(async ([c, { qrPath }]) => {
+      const r = await openTvRoom(tvSeatStore, c);
+      if (!r.ok) return r.error;
+      const link = shareLink(r.value.roomId);
+      const { path, size } = qrPath(link);
+      enterRoom(r.value, c, { code: r.value.roomId, link, qr: path, qrSize: size });
+      if (note) uiStore.set({ kind: "tv", room: { code: r.value.roomId, link, qr: path, qrSize: size }, note, button: "" });
+      return null;
+    })
+    .catch(() => JOIN_ERROR_TEXT.unreachable)
+    .then((error) => {
+      tvOpening = false;
+      if (error === null) return;
+      const refresh = needsRefresh(error);
+      uiStore.set({ kind: "tv", room: null, note: error, button: refresh ? "refresh" : "retry" });
+      if (!refresh) tvRetry = setTimeout(() => openTv(note), TV_RETRY_MS);
+    });
+}
+uiStore.handle("openTv", () => openTv());
 
 /**
  * Story 8.1 (AC 6, 7): a reload (or the hung-reconnect rescue below) with a seat in sessionStorage
@@ -317,7 +358,8 @@ const joinCode = parseJoinPath(location.pathname, import.meta.env.BASE_URL);
 // A share link whose code can't exist (e.g. a typo, /j/ABCDE) says so instead of guessing a code.
 if (joinCode !== null && !isRoomCode(joinCode)) uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.notFound });
 if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? joinCode : null }), ui);
-resumeSavedSeat(); // Story 8.1: a reload mid-run takes its seat back
+if (isTvPath(location.pathname, import.meta.env.BASE_URL)) openTv(); // Story 16.2: a TV room, or this tab's one after a reload
+else resumeSavedSeat(); // Story 8.1: a reload mid-run takes its seat back
 
 if (import.meta.env.DEV) {
   // Dev builds only: Vite replaces import.meta.env.DEV with false in production and drops this

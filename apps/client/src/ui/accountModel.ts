@@ -105,6 +105,7 @@ export function inRoom(back: UiScreen): boolean {
     case "playing":
       return back.online;
     case "lobby":
+    case "tv": // Story 16.2: the TV page is always in, or opening, a room
       return true;
     case "survivor": // Story 7.10: the editor opened from the lobby (or from the hub opened from the lobby)
       return back.back.kind === "lobby" || back.back.back.kind === "lobby";

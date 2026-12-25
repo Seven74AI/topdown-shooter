@@ -774,6 +774,10 @@ export class GameScene extends Phaser.Scene {
   private readonly ready = new ReadyRequest();
   private myReady = false;
   private readyCount = 0;
+  /** Story 16.2: this page is the TV: it watches (`NetSimHost.screen`). */
+  private get watchingTv(): boolean {
+    return this.host instanceof NetSimHost && this.host.screen;
+  }
   private readonly countReady = (p: PlayerState, id: string): void => {
     if (id === this.host?.localPlayerId ? this.myReady : p.buildReady) this.readyCount++;
   };
@@ -1566,7 +1570,7 @@ export class GameScene extends Phaser.Scene {
     this.readyCount = 0;
     if (build) host.world.players.forEach(this.countReady);
     m.readyCount = this.readyCount;
-    m.readyTotal = host.world.players.size;
+    m.readyTotal = host.world.players.size - (this.watchingTv ? 1 : 0); // Story 16.2: the TV's stand-in is no player
   }
 
   /** Story 3.4: placement is possible now (a build phase, a run on screen, menu closed, my survivor standing). */
@@ -2197,6 +2201,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.statusSecs = -1;
+    if (this.watchingTv) {
+      m.statusText = this.objectiveCue.update(world) || this.twistCue.line; // Story 16.2: the TV's stand-in is not a player who is out
+      return;
+    }
     // Story 8.2 (J4): a waiting late joiner reads as "out" in the mirror; its own line says why.
     const waitingLine = this.host instanceof NetSimHost ? this.host.waitingLine : "";
     m.statusText = waitingLine !== "" ? waitingLine : me.status === "out" ? STATUS_OUT : this.revivingSomeone ? STATUS_REVIVING : this.objectiveCue.update(world) || this.twistCue.line; // Story 14.5: the objective's line first

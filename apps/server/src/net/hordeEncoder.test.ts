@@ -35,7 +35,7 @@ import {
   type HordeSink,
   type World,
 } from "@topdown/shared";
-import { COLYSEUS_BYTES_HEADER, HordeEncoder, headingSteps, newHordeStats } from "./hordeEncoder";
+import { COLYSEUS_BYTES_HEADER, EVERYWHERE, HordeEncoder, headingSteps, newHordeStats } from "./hordeEncoder";
 
 const balance = loadBalance();
 /** One mechanic: no wave director spawning extra zombies. */
@@ -481,5 +481,32 @@ describe("Story 15.8: a berserk one is one of the wave's last", () => {
       }
     }
     expect(states).toEqual(new Set(sent ? [ZOMBIE_STATE.BERSERK_WINDUP, ZOMBIE_STATE.BERSERK] : []));
+  });
+});
+
+describe("Story 16.2: EVERYWHERE (the TV's frames)", () => {
+  it("holds every living zombie of the map, and its size stays in a home line's reach (150 walking zombies)", () => {
+    const { world, enc, client } = setup();
+    const { widthM, heightM } = world.map;
+    const rng = createRng(5);
+    const ids: number[] = [];
+    for (let i = 0; i < 150; i++) ids.push(spawnZombie(world, "walker", 1 + rng.next() * (widthM - 2), 1 + rng.next() * (heightM - 2)));
+    const phone = new FakeClient();
+    const tv = newHordeStats();
+    const one = newHordeStats();
+    const ticks = TICK_RATE_HZ * 10;
+    for (let i = 0; i < ticks; i++) {
+      step(world, TICK_DT_S);
+      enc.prepare(world, i * 50);
+      enc.send(world, client, tv, EVERYWHERE, 0);
+      enc.send(world, phone, one, 24, 16);
+    }
+    expect(slots(client.decoded.at(-1)!.recs)).toEqual([...ids].sort((a, b) => a - b));
+    expect(phone.decoded.at(-1)!.recs.length).toBeLessThan(client.decoded.at(-1)!.recs.length);
+    const kbPerS = tv.bytesSent / 10 / 1024;
+    if (process.env.SCREEN_KB) console.log(`TV ${kbPerS.toFixed(1)} KB/s, one phone ${(one.bytesSent / 10 / 1024).toFixed(1)} KB/s`);
+    expect(tv.framesSent).toBe(ticks);
+    expect(kbPerS).toBeGreaterThan(2);
+    expect(kbPerS).toBeLessThan(30); // the upper bound of the story: 150 × 9 bytes, 20 times per second
   });
 });

@@ -52,6 +52,11 @@ import {
   decodeInput,
   decodeInputAck,
   decodeInputSendMs,
+  FORWARDED_INPUT_BYTES,
+  decodeScreenReport,
+  encodeForwardedInput,
+  type ScreenJoined,
+  type ScreenReport,
   runStartSchema,
   shopBuySchema,
   shopRerollSchema,
@@ -116,9 +121,9 @@ import {
   type SimEventsFlushed,
 } from "@topdown/shared";
 import type { Logger } from "pino";
-import { HordeEncoder, newHordeStats, type HordeStats } from "../net/hordeEncoder";
+import { EVERYWHERE, HordeEncoder, newHordeStats, type HordeStats } from "../net/hordeEncoder";
 import { EventInterest } from "../net/eventInterest";
-import { CLOSE_REMOVED, CLOSE_RUN_SAVED, CLOSE_SEAT_KEPT, CLOSE_TAKEN_OVER, HOLD_S, SHUTDOWN_SAVE_WAIT_MS, MAX_CLIENT_MESSAGE_BYTES, MAX_LOBBY_LOOKS_PER_S, RESUME_COUNT_S, TICKET_ROW_CHECK_MS } from "../net/limits";
+import { CLOSE_REMOVED, CLOSE_RUN_SAVED, CLOSE_SEAT_KEPT, CLOSE_TAKEN_OVER, HOLD_S, SHUTDOWN_SAVE_WAIT_MS, MAX_CLIENT_MESSAGE_BYTES, MAX_LOBBY_LOOKS_PER_S, RESUME_COUNT_S, SCREEN_PLACES, TICKET_ROW_CHECK_MS } from "../net/limits";
 import { MessageGuard, bytesParser } from "../net/messageGuard";
 import { roomCreateLimiter } from "../net/rateLimit";
 import { log, roomLog } from "../ops/logger";
@@ -142,6 +147,7 @@ import { loadRunInits, pickDevUnlocks, runPlayers, type RunPlayerInit } from "..
 import { pickDevLoot } from "../run/devLoot";
 import { resetRunFields, syncState } from "./schema/syncState";
 import { uniqueRoomCode } from "./roomCode";
+import { PLAYERS_GONE_MESSAGE, SCREEN_GONE_MESSAGE, SCREEN_ID, ScreenSeat } from "./screenSeat";
 import { recordRunResult } from "../run/roomRunResults";
 import { AdminCheatGate, devAdminCheats } from "../run/adminCheatGate";
 import { adminCheatSchema, applyAdminCheat, type AdminCheat } from "@topdown/shared";
@@ -190,6 +196,8 @@ export interface RunAuth {
   look: string;
   /** Story 7.11: the look the client asked for, kept until the account's owned parts load (the join itself reads no database). */
   rawLook?: unknown;
+  /** Story 16.2: this device joins as the room's TV (no player, no account). */
+  screen?: true;
 }
 
 export type RunClient = Client<{ auth: RunAuth }>;
@@ -390,6 +398,16 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   );
   /** sessionId → server-only member record, in join order (Story 2.3). */
   readonly members = new Map<string, Member>();
+  /**
+   * Story 16.2: this room was made by a TV: its phones are controllers. `screen` is the TV's seat; null in a normal room,
+   * and once the room closes itself.
+   */
+  tvRoom = false;
+  screen: ScreenSeat | null = null;
+  /** Story 16.2: the TV's report as decoded, and a forwarded input's bytes (both reused). */
+  private readonly screenReport: ScreenReport = { viewTick: -1, ack: -1, sendMs: -1 };
+  private readonly forwarded = new Uint8Array(FORWARDED_INPUT_BYTES);
+  private readonly forwardedInput = this.forwarded.subarray(1);
   /** Story 7.6: removes this room from `auth/devicesInRooms` (set in onCreate). */
   private unregisterDevices: (() => void) | null = null;
   /** Increments on every join; the lowest `joinOrder` is the longest-connected member. */
@@ -556,6 +574,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     }
     if (size > MAX_CLIENT_MESSAGE_BYTES) throw refuse("invalid_options");
     const parsed = joinOptionsSchema.safeParse(options);
+    if (parsed.success && parsed.data.role === "screen" && parsed.data.intent === "resume") throw refuse("invalid_options"); // Story 16.2: a TV makes a fresh room (resuming on one is 16.8)
     if (!parsed.success) {
       // Story 4.1 review M1: a client older than the map (no mapVersion) is an old build: "Please refresh".
       // Re-review L3: only a MISSING one; a present but malformed one (a number, 17 chars) is invalid_options.
@@ -579,6 +598,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const guestTokenHash = hashGuestToken(parsed.data.guestToken);
     // Story 7.6 review L2: this device is in the middle of a log in / reset / log out: its token is about to change.
     if (isSwitching(guestTokenHash)) throw refuse("rate_limited");
+    if (parsed.data.role === "screen") return { name: parsed.data.name, ip: ctx.ip, guestTokenHash, accountId: null, look: "", screen: true }; // Story 16.2: no account, no look
     const accountId = ticketAccountId(parsed.data.ticket, guestTokenHash);
     // Story 7.9 (L1, L2): a look never refuses a join; parts the account doesn't own become default parts. The join stays
     // database-free (7.1 AC 9): starter parts here; 7.11's owned parts re-check the asked look once the room loads the
@@ -607,7 +627,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.log = roomLog(code);
     this.takeScenario(options as { scenario?: unknown; allowTestScenarios?: unknown });
     this.takeDevRunSeed((options as { devRunSeed?: unknown }).devRunSeed);
-    this.maxClients = MAX_PLAYERS;
+    this.takeScreen(options as { role?: unknown; guestToken?: unknown });
+    this.maxClients = MAX_PLAYERS + this.screenPlaces();
     this.patchRate = LOBBY_PATCH_RATE_MS;
     // Story 8.11 (AC 2, decision 8.11 D2): everything one tick sends a client (horde frame, events, ping, patch)
     // reaches its socket as one write: Colyseus 0.18.29 corks each socket for the timestep's callback.
@@ -632,6 +653,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       BYTES.INPUT,
       this.net.guard(this.inputParser, (c, input) => this.onInput(c, input), "input", (c, m) => this.onInputRateDropped(c, m)),
     );
+    this.onMessageBytes(BYTES.SCREEN_REPORT, this.net.guard(bytesParser(decodeScreenReport, this.screenReport), (c, m) => this.onScreenReport(c, m), "screen")); // Story 16.2
     this.onMessage(C2S.LOBBY_SET_READY, this.net.guard(lobbySetReadySchema, (c, m) => this.onSetReady(c, m.ready)));
     this.onMessage(C2S.LOBBY_SET_LOOK, this.net.guard(lobbySetLookSchema, (c, m) => this.onSetLook(c, m.look))); // Story 7.10 (D3)
     this.onMessage(C2S.RUN_START, this.net.guard(runStartSchema, (c) => this.onStart(c)));
@@ -690,7 +712,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       if (e instanceof ServerError) this.log.info({ reason: e.message }, "join_refused");
       throw e;
     }
-    if (client.auth) this.saveDisplayName(client.auth);
+    if (client.auth && client.auth.screen !== true) this.saveDisplayName(client.auth);
   }
 
   /**
@@ -707,6 +729,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private join(client: RunClient): void {
     const auth = client.auth;
     if (!auth) throw refuse("invalid_options");
+    if (auth.screen === true) return this.joinScreen(client, auth);
     const key = seatKey(auth);
     // Story 8.3 (H3, E8-H2): a removed seat never joins this room again (lobby or any later run).
     if (this.bannedSeats.some((b) => sameSeat(b, auth))) throw refuse("removed");
@@ -725,8 +748,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const savedSeat = this.resume ? this.savedSeatOf(auth) : undefined;
     const taken = Array.from(this.members.values(), (m) => m.slot);
     const slot = savedSeat ? (taken.includes(savedSeat.slot) ? -1 : savedSeat.slot) : assignSlot(this.resume ? [...taken, ...this.resume.save.seats.map((x) => x.slot)] : taken);
-    if (slot < 0 && this.resume) throw refuse("run_full");
-    if (slot < 0) throw refuse("invalid_options"); // unreachable: maxClients locks the room at 4
+    if (slot < 0 && (this.resume || this.tvRoom)) throw refuse("run_full"); // Story 16.2: a TV room has places beyond the 4 players'
+    if (slot < 0) throw refuse("invalid_options"); // unreachable: maxClients locks a normal room at 4
     const playerId = `p${slot}`;
     const member: Member = {
       playerId,
@@ -763,17 +786,163 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     // itself; resetting the stream here is belt and braces (first join, reconnect, takeover, restored seat).
     this.horde?.resetHordeStream(client);
     this.countBytes(client);
-    client.send(S2C.RUN_JOINED, { playerId: member.playerId, slot: member.slot, tickRateHz: TICK_RATE_HZ } satisfies RunJoined);
+    client.send(S2C.RUN_JOINED, { playerId: member.playerId, slot: member.slot, tickRateHz: TICK_RATE_HZ, ...(this.tvRoom ? { controller: true as const } : {}) } satisfies RunJoined);
     // Story 7.2 (RR-L1): the run's id first, during a run or on its Results, so the phone accepts only this run's rewards.
     if (this.bank && this.state.phase !== "lobby") client.send(S2C.RUN_STARTED, { runId: this.bank.runId } satisfies RunStarted);
     // Story 7.2: a seat that comes back on Results gets its run rewards again (it may have missed them while away).
     const rewards = this.state.phase === "results" ? this.bank?.resultFor(seatIdOf(member)) : undefined;
     if (rewards) client.send(S2C.RUN_REWARDS, rewards);
     this.sendMolotovs(client);
-    // A frame over maxPayload is refused by ws, which closes this socket (AC 5 "too large").
+    this.watchTooLarge(client);
+  }
+
+  /** A frame over maxPayload is refused by ws, which closes this socket (AC 5 "too large"). */
+  private watchTooLarge(client: RunClient): void {
     client.ref.on("error", (e: { code?: string }) => {
       if (e.code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH") this.net.drop(client, "too_large");
     });
+  }
+
+  // ── Story 16.2 (ADR-08): the TV's seat ──
+
+  /** A room created with `role: "screen"` is a TV room, for that device only (its token's hash), for the room's life. */
+  private takeScreen(options: { role?: unknown; guestToken?: unknown }): void {
+    if (options.role !== "screen" || typeof options.guestToken !== "string") return;
+    this.tvRoom = true;
+    this.screen = new ScreenSeat(hashGuestToken(options.guestToken));
+  }
+
+  private screenPlaces(): number {
+    return this.tvRoom ? SCREEN_PLACES : 0;
+  }
+
+  private isScreen(client: RunClient): boolean {
+    return this.screen !== null && this.screen.client !== null && this.screen.sessionId === client.sessionId;
+  }
+
+  /** A TV joins: only the device that made this room. One that comes back takes its seat over, still connected or not. */
+  private joinScreen(client: RunClient, auth: RunAuth): void {
+    const screen = this.screen;
+    if (screen === null) throw refuse("invalid_options"); // a normal room has no TV
+    if (screen.guestTokenHash !== auth.guestTokenHash) throw refuse("screen_taken");
+    const old = screen.client;
+    const oldId = screen.sessionId;
+    screen.sessionId = client.sessionId; // first: the old connection's leave must not find the seat
+    if (oldId !== "") {
+      this.net.rename(oldId, client.sessionId);
+      this.netMeters.delete(oldId);
+      this.lastPongId.delete(oldId);
+    }
+    if (old) {
+      this.horde?.forgetClient(old);
+      old.leave(CLOSE_TAKEN_OVER);
+    }
+    this.attachScreen(client, old ? "takeover" : oldId === "" ? "join" : "guest");
+  }
+
+  /** The TV is here: a first join, the SDK's reconnect or a takeover. A fight it left frozen counts 3-2-1 and goes on. */
+  private attachScreen(client: RunClient, via: "join" | "takeover" | "guest" | "token"): void {
+    const screen = this.screen;
+    if (!screen) return;
+    screen.endAway("taken_over"); // after a token reconnect it is resolved already: rejecting it does nothing
+    screen.client = client;
+    screen.resetView();
+    this.net.add(client, SCREEN_ID, true);
+    this.horde?.resetHordeStream(client);
+    this.countBytes(client);
+    client.send(S2C.SCREEN_JOINED, { tickRateHz: TICK_RATE_HZ } satisfies ScreenJoined);
+    this.sendMolotovs(client);
+    this.watchTooLarge(client);
+    this.log.info({ via, phase: this.state.phase, ...(screen.awayAtMs > 0 ? { awayMs: Math.round(performance.now() - screen.awayAtMs) } : {}) }, "screen_joined");
+    screen.awayAtMs = 0;
+    this.updateFreeze();
+  }
+
+  /** The TV's connection is gone. The fight freezes, and the clock of its absence starts (`holdS`, 2 minutes). */
+  private screenAway(client: RunClient, dropped: boolean): void {
+    const screen = this.screen;
+    if (!screen) return;
+    screen.client = null;
+    screen.awayAtMs = performance.now();
+    this.horde?.forgetClient(client);
+    this.netMeters.delete(client.sessionId);
+    this.lastPongId.delete(client.sessionId);
+    if (dropped) {
+      const reconnection = this.allowReconnection(client, this.holdS);
+      reconnection.catch(() => {}); // the room's own clock below decides
+      if ("reject" in reconnection) screen.reconnection = reconnection; // a closing room answers with a plain rejected promise
+    }
+    this.log.info({ dropped, phase: this.state.phase, wave: this.controller?.world.waves.number ?? 0 }, "screen_away");
+    this.waitForScreen(this.holdS);
+    this.updateFreeze();
+  }
+
+  private waitForScreen(seconds: number): void {
+    const screen = this.screen;
+    if (!screen) return;
+    screen.timer?.clear();
+    screen.timer = this.clock.setTimeout(() => this.screenExpired(), seconds * 1000);
+  }
+
+  /**
+   * The TV didn't come back. In a run: the run ends as one nobody is connected to (Epic 8 D5 / D11) — kept in a build
+   * phase or the vote, lost in a wave — and the phones that are still here see it. Outside a run the room closes.
+   */
+  private screenExpired(): void {
+    const screen = this.screen;
+    if (!screen || !screen.away || this.shuttingDown) return;
+    screen.timer = null;
+    if (!this.inRun()) {
+      this.log.info({ phase: this.state.phase }, "screen_expired");
+      return this.closeWithoutScreen(SCREEN_GONE_MESSAGE);
+    }
+    if (this.savingQuit) return this.waitForScreen(1); // the host's Save and quit is writing: it closes the room, or the run ends here right after
+    // Story 12.2 review H1's rule: an extraction runs to its Results whoever is connected; then the room waits once more.
+    if (this.state.phase === "extract") return this.waitForScreen(1);
+    this.log.info({ phase: this.state.phase, wave: this.controller?.world.waves.number ?? 0 }, "screen_expired");
+    void this.endRunWithoutScreen();
+  }
+
+  private async endRunWithoutScreen(): Promise<void> {
+    const calm = this.state.phase === "build" || this.state.phase === "vote";
+    if (calm && this.saveWriter && !this.saveSettled) {
+      this.savingQuit = true; // the World waits and nobody else saves: the same as Save and quit
+      const expiresAt = (await this.makeResumable("screen_gone")) ?? (this.lastSave ? await this.makeResumable("screen_gone", this.lastSave) : null);
+      this.savingQuit = false;
+      if (expiresAt !== null) return this.closeSaved(expiresAt);
+    }
+    const controller = this.controller;
+    if (!controller || !this.inRun() || this.shuttingDown || this.screen?.away !== true) return; // the save failed, but the TV came back meanwhile: play on
+    const wave = controller.world.waves.number;
+    this.log.info({ runSeed: this.runSeed, wave, phase: this.state.phase, saved: false }, "run_abandoned");
+    endWorldRun(controller.world);
+    syncState(this.state, controller);
+    this.endRun(controller, wave, false, "lost");
+    this.state.frozen = false;
+    this.waitForScreen(this.holdS); // Results now: the TV may still come back, then the room closes
+  }
+
+  /** The room closes itself: the TV's seat goes first, so its connection closing is no absence. */
+  private closeWithoutScreen(message: string): void {
+    this.screen?.endAway("closing");
+    this.screen = null;
+    void this.closeAfterSave(Promise.resolve(null), () => message, CloseCode.SERVER_SHUTDOWN);
+  }
+
+  /** The TV's report: the tick it draws, and its line (Story 8.13's slow-line skip works for it as for a phone). */
+  onScreenReport(client: RunClient, report: ScreenReport): void {
+    if (!this.isScreen(client)) return;
+    const world = this.controller?.world;
+    if (world) this.screen?.noteView(report.viewTick, world.tick);
+    this.horde?.ack(client, report.ack, performance.now(), report.sendMs);
+  }
+
+  /** One accepted controller input to the TV, now: it must not wait for the next tick's patch (the one exception to Story 8.11's one write per tick). */
+  private forwardInput(slot: number, input: PlayerInput): void {
+    const tv = this.screen?.client;
+    if (!tv) return;
+    encodeForwardedInput(slot, input, this.forwarded, this.forwardedInput);
+    tv.sendBytes(BYTES.INPUT_FORWARDED, this.forwarded); // copied synchronously
   }
 
   /** Story 15.5: who joins or comes back gets every molotov fire that burns now: they missed its events, a Firefighter's that cut it short, or the build start that put all out (then: none). */
@@ -1095,7 +1264,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       this.state.frozen = false;
       return;
     }
-    if (controller.activeCount() === 0) {
+    if (controller.activeCount() === 0 || this.screen?.away === true) {
+      // Story 16.2: a TV room without its TV waits as one without players does
       this.resumeTimer?.clear();
       this.resumeTimer = null;
       this.state.resumeIn = 0;
@@ -1151,6 +1321,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   override onLeave(client: RunClient, code?: number): void {
     const member = this.members.get(client.sessionId);
     this.net.remove(client);
+    if (this.isScreen(client)) return this.screenAway(client, false); // Story 16.2: a drop came through `onDrop` before
     if (member === undefined) return; // a seat taken over or already freed: nothing to do
     if (code === CloseCode.CONSENTED) this.bankLeaver(member); // Story 7.2 (S3): a Leave mid-run banks at once (before the state leaves the World)
     const expired = this.holds.has(member.playerId) && code !== CloseCode.CONSENTED;
@@ -1357,6 +1528,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
         this.dropSave("lost");
       }
     }
+    if (this.members.size === 0 && this.screen && !this.shuttingDown && this.state.phase !== "lobby") return this.closeWithoutScreen(PLAYERS_GONE_MESSAGE); // Story 16.2 (AC 9): a room without players closes; its TV doesn't keep it
     this.updateFreeze();
   }
 
@@ -1366,6 +1538,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * `onLeave` right after (no reconnection allowed), as before.
    */
   override onDrop(client: RunClient): void {
+    if (this.isScreen(client)) return this.screenAway(client, true); // Story 16.2: in every phase, the lobby too
     const member = this.members.get(client.sessionId);
     if (!member || !this.inRun()) return;
     if (member.waiting === true) return; // Story 8.2: a waiting joiner has nothing to keep: the drop frees the reserved slot (onLeave)
@@ -1374,6 +1547,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
 
   /** Story 8.1 (AC 3): the SDK reconnected with its token (same session id): the seat comes back. */
   override onReconnect(client: RunClient): void {
+    if (this.screen?.sessionId === client.sessionId) return this.attachScreen(client, "token"); // Story 16.2
     const member = this.members.get(client.sessionId);
     if (!member) return;
     this.lastPongId.delete(client.sessionId);
@@ -2133,12 +2307,14 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     // Story 8.1: a held seat keeps a reserved seat in Colyseus, so a takeover join (D5) or a held
     // player's reconnect must fit beside 4 seats: room for one spare connection per seat. Story 8.2: the
     // 4-seat limit is `join()`'s (`takenSlots`: members + held + remembered → `run_full`), not this count.
-    this.maxClients = MAX_PLAYERS * 2;
+    this.maxClients = MAX_PLAYERS * 2 + this.screenPlaces();
     void this.unlock();
     const zombies = controller.world.zombies;
     this.eventCtx = { balance: serverBalance, zombieNetId: (id) => zombieNetId(id, zombies.generation[id] ?? 0) };
     this.horde = new HordeEncoder();
     for (const m of this.members.values()) this.hordeStats.set(m.playerId, newHordeStats());
+    if (this.tvRoom) this.hordeStats.set(SCREEN_ID, newHordeStats());
+    this.screen?.resetView(); // Story 16.2: this run's ticks start at 0 again
     this.slowTicks = new SlowTickWatch(this.roomId, this.log, () => performance.now());
     this.slowPatches = new SlowTickWatch(this.roomId, this.log, () => performance.now(), SLOW_PATCH_MESSAGE);
     syncState(this.state, controller); // spawn positions in the same patch as phase "build"
@@ -2164,6 +2340,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       "run_started",
     );
     this.logShortBodies(controller.world);
+    if (this.screen?.away) this.updateFreeze(); // Story 16.2: started while the TV is away: it waits for it
     if (this.scenario) {
       this.state.scenario = this.scenario;
       this.log.info({ scenario: this.scenario, startWave: controller.world.waves.number + 1 }, "test_scenario_started");
@@ -2465,7 +2642,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.waitingIds.clear();
     this.lateInits.clear();
     this.moveHostIfGone("lobby"); // review H3: a run that ended with only waiting joiners left the role with nobody
-    this.maxClients = MAX_PLAYERS;
+    this.maxClients = MAX_PLAYERS + this.screenPlaces();
     resetRunFields(this.state);
     this.state.phase = "lobby";
     // Review M3 (Story 7.7 R3 across runs): leavers' districts are gone now; once this run's banks settle, every
@@ -2505,6 +2682,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     horde.prepare(world);
     for (let i = 0; i < this.clients.length; i++) {
       const client = this.clients[i] as RunClient;
+      if (this.tvRoom) {
+        // Story 16.2: the TV gets every zombie, its controllers none
+        const tv = this.isScreen(client) ? this.hordeStats.get(SCREEN_ID) : undefined;
+        if (tv) horde.send(world, client, tv, EVERYWHERE, 0);
+        continue;
+      }
       const member = this.members.get(client.sessionId);
       if (!member) continue;
       const at = this.viewTargetFor(member.playerId);
@@ -2563,7 +2746,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const now = performance.now();
     const waveS = (now - this.waveStartMs) / 1000;
     for (const [sessionId, m] of this.netMeters) {
-      const member = this.members.get(sessionId);
+      const member = this.members.get(sessionId) ?? (this.screen?.sessionId === sessionId ? { playerId: SCREEN_ID, rttMs: this.screen.rttMs } : undefined);
       if (!member) continue;
       this.log.info(
         {
@@ -2630,7 +2813,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.pingId++;
     this.pingSentAtMs[this.pingId % PING_HISTORY] = performance.now();
     for (const client of this.clients) {
-      const member = this.members.get(client.sessionId);
+      const member = this.members.get(client.sessionId) ?? (this.isScreen(client) ? this.screen : null); // Story 16.2: the TV too (its link watchdog hears it in a frozen room)
       if (!member) continue;
       client.send(S2C.NET_PINGED, { id: this.pingId, rttMs: Math.round(member.rttMs) } satisfies NetPinged);
     }
@@ -2641,13 +2824,14 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * repeated, or older-than-last ids are ignored.
    */
   onPong(client: RunClient, id: number): void {
-    const member = this.members.get(client.sessionId);
+    const player = this.members.get(client.sessionId);
+    const member = player ?? (this.isScreen(client) ? this.screen : null);
     if (!member || id > this.pingId || id <= this.pingId - PING_HISTORY || id < 1) return;
     if (id <= (this.lastPongId.get(client.sessionId) ?? 0)) return;
     this.lastPongId.set(client.sessionId, id);
     const sample = performance.now() - (this.pingSentAtMs[id % PING_HISTORY] as number);
     member.rttMs = member.rttMs === 0 ? sample : member.rttMs + RTT_EWMA * (sample - member.rttMs);
-    this.controller?.setRtt(member.playerId, member.rttMs);
+    if (player) this.controller?.setRtt(player.playerId, player.rttMs);
   }
 
   // ── Stories 8.4–8.6: saves ──
@@ -2856,7 +3040,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * waves played so far (E8-S4); the account keeps its newest 3 (E8-S11). Resolves with the expiry, or null when it
    * failed (nothing changed: S8). Never awaited by a tick.
    */
-  private async makeResumable(why: "save_quit" | "all_left" | "shutdown" | "tick_error" | "disposed", given: RunSave | null = null, awaitBank = false): Promise<Date | null> {
+  private async makeResumable(why: "save_quit" | "all_left" | "screen_gone" | "shutdown" | "tick_error" | "disposed", given: RunSave | null = null, awaitBank = false): Promise<Date | null> {
     const writer = this.saveWriter;
     if (!writer || this.saveSettled) return null;
     const token = this.runToken;
@@ -2977,6 +3161,11 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     }
     this.holds.clear();
     this.members.clear();
+    if (this.screen) {
+      clients.push(this.screen.client ?? undefined); // Story 16.2: the TV's room is over too
+      this.screen.endAway("saved");
+      this.screen = null;
+    }
     for (const c of clients) c?.leave(CLOSE_RUN_SAVED);
     this.log.info({ runId: this.bank?.runId }, "room_closed_saved");
   }
@@ -3097,7 +3286,14 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     // Story 8.1 (AC 2): inputs again on the same socket after a quiet hold: the seat returns (F4) first.
     // A late input made while the line was down (F7: `isStaleInput`) is no sign of life.
     if (this.holds.get(member.playerId)?.reason === "quiet" && this.controller && !this.controller.isStaleInput(input)) this.endHold(member, "input");
-    this.controller?.queueInput(member.playerId, input);
+    if (!this.tvRoom) {
+      this.controller?.queueInput(member.playerId, input);
+      return;
+    }
+    // Story 16.2: the player aimed at the TV's picture, so the shot is tested at the tick the TV drew; the TV gets the input at once.
+    const controller = this.controller;
+    const queued = controller?.queueInput(member.playerId, input, this.screen?.viewAt(controller.world.tick) ?? -1);
+    if (queued) this.forwardInput(member.slot, queued);
   }
 }
 

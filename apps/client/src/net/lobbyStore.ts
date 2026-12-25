@@ -6,8 +6,11 @@ import {
   CLOSE_RUN_SAVED,
   CLOSE_TAKEN_OVER,
   MAX_PLAYERS,
+  NET_NONE,
   RECONNECT,
   S2C,
+  SCREEN_NAME,
+  type ScreenJoined,
   type RecoveryJoin,
   startBlocker,
   type RunJoined,
@@ -16,9 +19,9 @@ import {
 } from "@topdown/shared";
 import type { RunConnection } from "./connection";
 import { lostReason, type LostReason } from "./serverNotice";
-import { RunInbox, type NetRoomLike } from "./session";
+import { RunInbox, SCREEN_PLAYER_ID, type NetRoomLike } from "./session";
 import { LinkMonitor, linkStore, type LinkRoom } from "./linkMonitor";
-import { seatStore } from "./seatStore";
+import { seatStore, tvSeatStore, type SeatStore } from "./seatStore";
 import { rewardsStore } from "./rewardsStore";
 import { clientLog, runContext } from "../debug/clientLog";
 import { deviceLook } from "./deviceLook";
@@ -180,6 +183,8 @@ export interface AttachOptions {
   rejoin?: () => Promise<RecoveryJoin<RunConnection>>;
   /** Story 8.1: the seat came back on a NEW room object (takeover or remembered seat): follow it. */
   onRecovered?: (room: RunConnection) => void;
+  /** Story 16.2: this page is the room's TV: `screen.joined` stands in for `run.joined`, and its seat has its own store. */
+  screen?: boolean;
 }
 
 type Listener = (s: LobbySnapshot) => void;
@@ -204,6 +209,8 @@ class LobbyStore {
   lookNow: () => string | undefined = () => deviceLook.get();
   private unwatch: (() => void) | null = null;
   private readonly listeners = new Set<Listener>();
+  /** Where the current room's seat is saved (Story 16.2: a TV's apart from a phone's). */
+  private seat: SeatStore = seatStore;
   /** Story 8.1: the current room's link (watchdog, drop, takeover); null without `rejoin`. */
   private link: LinkMonitor<RunConnection> | null = null;
   private linkTimer: ReturnType<typeof setInterval> | null = null;
@@ -249,8 +256,9 @@ class LobbyStore {
   }
 
   /** Follows a joined room. Call right after the join resolves, before `run.joined` can arrive. */
-  attach(room: RunConnection, { watch, onLost, onPhase, fight, rejoin, onRecovered }: AttachOptions): void {
+  attach(room: RunConnection, { watch, onLost, onPhase, fight, rejoin, onRecovered, screen = false }: AttachOptions): void {
     this.detach();
+    this.seat = screen ? tvSeatStore : seatStore;
     if (this.lookOnLobby?.roomId !== room.roomId) this.lookOnLobby = null; // review L1: the same room (a recovered seat) keeps it
     this.room = room;
     this.joined = null;
@@ -312,11 +320,20 @@ class LobbyStore {
       saveSeat();
       schedule();
     });
+    if (screen) {
+      room.onMessage(S2C.SCREEN_JOINED, (m: ScreenJoined) => {
+        if (this.room !== room) return;
+        this.joined = { playerId: SCREEN_PLAYER_ID, slot: NET_NONE, tickRateHz: m.tickRateHz };
+        saveSeat();
+        schedule();
+      });
+      room.onMessage(BYTES.INPUT_FORWARDED, () => {}); // the phones' inputs: Story 16.4 moves the survivors with them
+    }
     // Story 8.1 (AC 6): the seat is kept in sessionStorage (room code + the SDK's token + my name) so a reload can take it back.
     const saveSeat = (): void => {
-      const name = this.joined ? room.state?.players?.get(this.joined.playerId)?.name : undefined;
+      const name = screen ? SCREEN_NAME : this.joined ? room.state?.players?.get(this.joined.playerId)?.name : undefined;
       const token = (room as { reconnectionToken?: string }).reconnectionToken;
-      if (typeof token === "string" && token.length > 0) seatStore.save({ roomId: room.roomId, token, name: name ?? "" });
+      if (typeof token === "string" && token.length > 0) this.seat.save({ roomId: room.roomId, token, name: name ?? "" });
     };
     if (rejoin && isLinkRoom(room)) {
       const link = new LinkMonitor<RunConnection>(
@@ -335,7 +352,7 @@ class LobbyStore {
             this.lookOnLobby = null; // Story 7.13 RR1-L1: the seat is gone
             this.detach();
             this.set(EMPTY);
-            seatStore.clear();
+            this.seat.clear();
             onLost(removed === true ? "removed" : "connection_lost"); // Story 8.3 review M3: a held seat the host removed
           },
           leaveForGood: (late) => void late.leave(true),
@@ -387,7 +404,7 @@ class LobbyStore {
         this.lookOnLobby = null; // Story 7.13 RR1-L1: a terminal end drops a held look
         this.detach();
         this.set(EMPTY);
-        seatStore.clear();
+        this.seat.clear();
         return onLost("removed");
       }
       // Story 8.5 (AC 9): the run was saved (4023): never a reconnect, never a takeover (no hold on the server either).
@@ -395,7 +412,7 @@ class LobbyStore {
         this.lookOnLobby = null; // Story 7.13 RR1-L1
         this.detach();
         this.set(EMPTY);
-        seatStore.clear();
+        this.seat.clear();
         saveQuitStore.set("idle");
         return onLost("saved");
       }
@@ -418,7 +435,7 @@ class LobbyStore {
       this.detach();
       this.set(EMPTY);
       if (code === CLOSE_TAKEN_OVER) return onLost("taken_over"); // the seat is open in another tab now (D5)
-      seatStore.clear();
+      this.seat.clear();
       clientLog.note("connection.lost", { reason: lostReason(code, shuttingDown), code }); // Story 10.6
       onLost(lostReason(code, shuttingDown), shutdownText);
     });
@@ -503,7 +520,7 @@ class LobbyStore {
     this.lookOnLobby = null; // Story 7.13: a Leave is for good
     this.detach();
     this.set(EMPTY);
-    seatStore.clear(); // Story 8.1: a Leave is for good (consented): a reload must not take the seat back
+    this.seat.clear(); // Story 8.1: a Leave is for good (consented): a reload must not take the seat back
     if (room && linkDown) void room.leave(true);
     else if (room) leaveAfterRewards(room);
     return room !== null;

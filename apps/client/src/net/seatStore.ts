@@ -14,8 +14,6 @@ export interface SavedSeat {
   readonly name: string;
 }
 
-const KEY = "topdown.seat";
-
 function storage(): Storage | null {
   try {
     return typeof sessionStorage === "undefined" ? null : sessionStorage;
@@ -24,7 +22,14 @@ function storage(): Storage | null {
   }
 }
 
-export const seatStore = {
+/** One saved seat under its own key: a phone's (`seatStore`) or, Story 16.2, a TV page's (`tvSeatStore`). */
+export interface SeatStore {
+  save(seat: SavedSeat): void;
+  load(): SavedSeat | null;
+  clear(): void;
+}
+
+const makeSeatStore = (KEY: string): SeatStore => ({
   save(seat: SavedSeat): void {
     try {
       storage()?.setItem(KEY, JSON.stringify(seat));
@@ -51,4 +56,8 @@ export const seatStore = {
       // nothing to clear
     }
   },
-};
+});
+
+export const seatStore = makeSeatStore("topdown.seat");
+/** Story 16.2 (AC 8): the TV seat of this tab, so that a reload of `/tv` returns to its room. */
+export const tvSeatStore = makeSeatStore("topdown.tv");
