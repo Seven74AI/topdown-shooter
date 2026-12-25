@@ -78,7 +78,7 @@ The rules and numbers above were approved on 2026-12-24. Waiting for the designe
 
 - **Rules:** `zombies/firefighter.ts` is the one place that knows the cold air: `inColdAir` (a point), `coldOnWay` (a straight line), `douseFires` (car fires and molotovs). A counter of living Firefighters makes it free when there is none. Numbers in `zombies.json › firefighter.cold`.
 - **Jets:** for zombies and teammates the straight line from the flamer decides. The Behemoth is wide, so 65 rays over the part of the cone where flames are drawn look for one that reaches its body before the cold air. A flamer who stands inside the circle burns nobody.
-- **Wire:** events 170 `fire.doused`, 171 `molotov.doused`, 172 `molotov.burning` (the living molotov fires, to one phone when it joins or comes back). Protocol 11 → 12 (row in `protocol-log.md`). The save format stays 7: `firesOut` was saved already.
+- **Wire:** events 170 `fire.doused`, 171 `molotov.doused`, 172 `molotov.burning` (the living molotov fires, to one phone when it joins or comes back). Zombie type 11, protocol 12 → 13 after the merge with 15.4 (row in `protocol-log.md`). The save format stays 7: `firesOut` was saved already.
 - **A car fire that goes out in a wave** no longer rebuilds the map: only its flames, light and way cost go. The city picture is not drawn again in the wave; where the ground shows the fire's light (flood, or the drawn fallback) that waits for the next build phase.
 - **Sounds:** both credits checked at freesound (CC0). Gain as the Looter's; peaks within 2 dB of the scream's.
 
@@ -97,13 +97,21 @@ The rules and numbers above were approved on 2026-12-24. Waiting for the designe
 
 - **A white ball of mist at his feet** for the first half second, with all puffs of the page on one spot (90% of the street hidden). Fixed in `70378c1`; the first 384 stills were older than that and still showed it, and are taken again. Measured from the drawn puffs in every frame, for a burning zombie, a car, a jet, a molotov and a late joiner online: at most 17% hidden, no more while it rolls out than after. Two of him 1 m apart: 26%, also steady. A test holds the ceiling for each.
 
+### The merge with 15.4 Stalker
+
+- He is type 11 (was 10), protocol 13. Both lists kept everywhere; no rule of either story changed.
+- One clash no conflict mark showed: both stories had taken number 6 for a pose (`NOW_SMOTHER`, `NOW_STILL`). His is 8 now.
+- His two sounds stop with the others at the scene's end and when the page hides (`EPIC15_VOICES`); tested.
+- New tests: a frozen Stalker in the cold air and in a molotov's fire, a bot facing both; and for 15.4, a new Stalker in the same slot, frozen at the same place, faces the player.
+- **Behaviour, own commit:** the second picture of his backhand was baked and never shown (found by 15.6's builder). It shows now between the pull back and the hit; the blow is as long as before. Still 386 `backhand-out`.
+
 ### Tests changed, and why
 
-- `carCorner` digest: only the balance version string and one more place in the per-type counts (checked: with the old string and count the old digest comes back).
+- `carCorner` digest: only the balance version string and one more place in the per-type counts (checked again on the merge with 15.4: with master's string and 11 places master's 582302106 comes back; now 1179533882).
 - `waveDirector` "F4": a cast has four places, so the new type gets a run of its own.
-- `downtown.fuzz`: it draws from all zombie types, so an eleventh changes the layouts. The one Looter shut in by barricades is now in seed 4134 instead of 4122 (checked: drawing from the old ten types gives 4122 again; looked at: the alley at x 8 to 11, two barricades across its mouth). In some layouts a Firefighter puts both burning cars out before the test's own end of the fires; it accepts that only when one was in the layout.
+- `downtown.fuzz`: it draws from all zombie types, so a twelfth changes the layouts, and no Looter is shut in by barricades any more (checked: drawing from the first eleven gives master's seed 4134 again). In some layouts a Firefighter puts both burning cars out before the test's own end of the fires; it accepts that only when one was in the layout.
 - `supplyDrop`: `crateOutcome` takes the balance too. `heavyMelee`: the rewound view holds the Firefighters' ids.
-- `balance`, `cast`, `migrations`, `screamer`, `slow`, `waveDirector` and the look lists: one more type. `zombieAnimArt.raster`: 298 → 364 pictures.
+- `balance`, `cast`, `migrations`, `screamer`, `slow`, `waveDirector` and the look lists: one more type. `zombieAnimArt.raster`: 322 → 388 pictures.
 - Every new guard was taken out once and its test failed. One guard in `mirrorDecay.ts` had no effect and was removed.
 
 ### Measured
@@ -144,11 +152,22 @@ Over all 24 seeds the waves cleared are 7.8 → 7.7 (2 bots) and 8.9 → 8.6 (4 
 
 Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires out for good; 2 bots with Flamethrower and Pistol change weapons and every wave ends, also with a Behemoth in waves 3 and 6.
 
+**On the merge with 15.4**, bots, seeds 1 to 24, master (`302e43cc`) → with him:
+
+| Bots | Waves cleared | Downs per run | Lost per run | Cleared wave 10 |
+| --- | --- | --- | --- | --- |
+| 1 | 5.6 → 5.5 | 1.0 → 1.0 | 0.0 → 0.0 | 0 → 0 |
+| 2 | 7.8 → 7.9 | 4.4 → 4.3 | 0.1 → 0.2 | 3 → 3 |
+| 4 | 9.0 → 9.0 | 8.3 → 8.0 | 0.5 → 0.3 | 5 → 6 |
+
+All 72 runs came to an end; none stalled.
+
 ### Checks
 
 - Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-5-firefighter/`, low effects, blackout, the shop. Online: two phones and a third that joined later (car fire out on both, jet cut and mist on both, the same fires for who joined later). Run again on the final code. The Behemoth and a teammate behind the cold air were not played online in a browser.
-- `gate:fast` green after the review fixes (6,985 tests, 62 skipped, build and cheat scan). The whole slow suite after them: 1,056 of 1,056. The feedback art check is green.
+- `gate:fast` green after the review fixes (6,985 tests, 62 skipped, build and cheat scan). The whole slow suite after them: 1,056 of 1,056. The feedback art check is green. On the merge with 15.4: `gate:fast` green (7,099 tests, 62 skipped); the whole slow suite 1,071 of 1,072, the one failure being the fuzz's list above, green since (49 of 49).
 - After the review fixes, in a browser: a fire going out during a street bake and before its upload, and the cut jet in a blackout, solo. The other fixes are held by tests only; the stills were not taken again.
+- After the merge: the backhand's four pictures in turn, a Stalker beside him, and the online script again (all of its checks pass), in a browser. The other stills were not taken again: their pictures did not change.
 - **Not checked:** a real phone or GPU; the sounds by ear; in a browser: a drop and return (room test only), a teammate's flame beside him, an app switch, endless, the other cities.
 - The wire bots of `tools/bots/botClient.ts` don't keep away from Firefighters or change weapons for them; the run bots do.
 - `RunRoom.ping.test.ts` "P4" failed once: a race in that test, older than this story. Fixed in its own commit (`4c99d111`): red with a 120 ms wait before, green with the same wait after.
@@ -181,6 +200,7 @@ The mist's ceiling for two Firefighters now really has two mists (128 puffs), fo
 - `_bmad-output/implementation-artifacts/15-5-firefighter.md`
 - `apps/client/src/audio/animationSoundHooks.test.ts`
 - `apps/client/src/audio/animationSoundHooks.ts`
+- `apps/client/src/audio/busRouting.test.ts`
 - `apps/client/src/audio/clips/clips.json`
 - `apps/client/src/audio/clips/z_fire_doused.mp3` (new)
 - `apps/client/src/audio/clips/z_firefighter_breath.mp3` (new)
@@ -237,6 +257,7 @@ The mist's ceiling for two Firefighters now really has two mists (128 puffs), fo
 - `apps/client/src/render/molotovFx.ts`
 - `apps/client/src/render/newZombiePlan.ts`
 - `apps/client/src/render/newZombiePoses.ts`
+- `apps/client/src/render/stalkerView.test.ts`
 - `apps/client/src/render/statusModel.probe.test.ts`
 - `apps/client/src/render/statusModel.test.ts`
 - `apps/client/src/render/statusModel.ts`
@@ -318,3 +339,4 @@ The mist's ceiling for two Firefighters now really has two mists (128 puffs), fo
 
 - 2026-12-25: built (tasks 1 to 7); merged master with 15.3; choices 14, 16, 17 and 18 built. Status: review.
 - 2026-12-25: review findings fixed (1 medium, 7 low), uncovered guards tested, records put right.
+- 2026-12-25: merged master with 15.4 (type 11, protocol 13); the backhand's second picture shows.

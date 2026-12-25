@@ -118,7 +118,7 @@ await p.waitForFunction(`${G}.hudModel.cardType!==""`, null, { timeout: 9000 }).
   });
   await only("strike", async () => {
     await p.evaluate(`(()=>{window.__k=.3;const w=${G}.host.world;w.debug.godMode=false;setInterval(()=>{for(const m of w.players.values())m.hp=100},20)})()`);
-    for (const v of [0, 1, 2]) { await set(v, 0.62, 0.1); await still("386-backhand-" + "abc"[v], `(${G}.zombieView.images[id]?.frame.name??"").includes("strike3")`); }
+    for (const v of [0, 1, 2]) { await set(v, 0.62, 0.1); await still("386-backhand-out-" + "abc"[v], `[${G}.zombieView.top[id],${G}.zombieView.images[id]].some((q,k)=>q?.visible&&(k||q.alpha>.5)&&q.frame.name.includes("strike2"))`); await still("386-backhand-" + "abc"[v], `(${G}.zombieView.images[id]?.frame.name??"").includes("strike3")`); }
   });
   await only("dies", async () => {
     for (const v of [0, 1, 2]) {
