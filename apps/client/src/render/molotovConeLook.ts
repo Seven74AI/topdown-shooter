@@ -1,7 +1,7 @@
 import { sdConeFull, type MolotovConeShape } from "@topdown/shared";
 import { fireFlicker } from "./city/fireParticles";
 import { FX_WIND, FxRand } from "./fx/fxKitCore";
-import { BOX, BPXM, MOLOTOV_FADE_S, splashR } from "./molotovArt";
+import { BOX, BPXM, splashR } from "./molotovArt";
 import { MolotovFires, type MolotovZoneDraw } from "./molotovFx";
 
 /**
@@ -217,7 +217,7 @@ export function layoutCone(z: Readonly<MolotovZoneDraw>, slot: number, nowS: num
   const full = budget.full < budget.maxFull;
   if (full) budget.full++;
   if (full) out.add(ConeLayer.Scorch, slot, 0, bx, by, s, s, z.dir, 0.75 * burnt, clipPx);
-  const wet = age < durS - MOLOTOV_FADE_S ? 0.9 : Math.max(0, 0.9 * e);
+  const wet = age < durS - z.fadeS ? 0.9 : Math.max(0, 0.9 * e);
   out.add(ConeLayer.Fuel, slot, 0, bx, by, s, s, z.dir, wet * (1 - burnt * 0.4) * Math.min(1, age / 0.08), clipPx);
   if (e > 0) {
     const on0 = Math.min(1, age / 0.15);

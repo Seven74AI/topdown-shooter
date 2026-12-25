@@ -46,6 +46,18 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     expect(part(scene, "this.stalkerSounds?.update(", "\n")).toContain("this.objectiveHeard(host)");
     expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.stalkerSounds?.destroy()");
   });
+  it("Story 15.5: the Firefighter's view: every event once; his cold air before the zombies and the jets are drawn, his mist after the zombies; what goes out dims at the event", () => {
+    const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
+    expect(loop.split("this.firefighterView?.handle(e, host.world)")).toHaveLength(2);
+    expect(loop).toContain('if (e.type === "fire.doused") this.cityView?.fireView.doused(e.index, e.ageS ?? 0);');
+    const at = ["const events = host.drainEvents();", "this.firefighterView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);", "this.firefighterView?.draw(", "this.syncPlayerViews(host.world, "].map((k) => scene.indexOf(k));
+    expect(at[0]).toBeGreaterThan(0);
+    expect(at).toEqual([...at].sort((p, q) => p - q));
+    expect(part(scene, "this.firefighterView?.draw(", "\n")).toContain("this.objectiveHeard(host)");
+    expect(scene).toContain("this.zombieView.fireNear = this.firefighterView.fireNear;");
+    expect(scene).toContain("this.flameView.cold = this.firefighterView.cold;");
+    expect(scene).toContain("inp.carFires = this.cityView?.fireView ?? null;");
+  });
   it("the bell rings with the twist's banner", () => {
     const twist = part(scene, "const twist = this.twistCue.update(", "\n      }\n");
     expect(twist).toContain("this.showBanner(TWIST_TITLE[twist]");

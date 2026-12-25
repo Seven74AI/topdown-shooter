@@ -781,8 +781,8 @@ export class NetSimHost implements SimHost {
       } else if (e.type === "consumable.used" || e.type === "melee.swung") {
         // Story 9.10c review L1: its age, so a woken tab's backlog plays no teammate's late throw nor restamps their saw rev.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
-      } else if (e.type === "money.earned" || e.type === "screamer.warned" || e.type === "screamer.screamed" || e.type === "zombie.shot_blocked" || e.type === "looter.stole" || e.type === "looter.escaped" || e.type === "looter.returned") {
-        // Stories 14.3 / 14.4: its age, so a woken tab's backlog shows no late cue or spark (the warning and the speed-up are state), nor a late bounty sound; Story 15.3: nor old notes and amounts of a Looter.
+      } else if (e.type === "money.earned" || e.type === "fire.doused" || e.type === "molotov.doused" || e.type === "molotov.burning" || e.type === "screamer.warned" || e.type === "screamer.screamed" || e.type === "zombie.shot_blocked" || e.type === "looter.stole" || e.type === "looter.escaped" || e.type === "looter.returned") {
+        // Stories 14.3 / 14.4: its age, so a woken tab's backlog shows no late cue or spark (the warning and the speed-up are state), nor a late bounty sound; Story 15.3: nor old notes and amounts of a Looter; Story 15.5: and fires die, or have burnt, that much longer.
         e.ageS = Math.max(0, this.renderTickNow - (ticks[i - from] as number)) * TICK_DT_S;
       } else if (e.type === "bloater.burst" || e.type === "bloater.swell_started") {
         // Story 5.8: its age: BloaterFx back-dates a burst's cloud (and drops one older than gasS: no

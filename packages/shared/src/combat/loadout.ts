@@ -1,5 +1,5 @@
 import type { Balance } from "../config/balance";
-import { magazineOf, weaponStats, type WeaponId } from "./weapons";
+import { isFlame, magazineOf, weaponIds, weaponStats, type WeaponId } from "./weapons";
 
 export interface WeaponSlot {
   weapon: WeaponId;
@@ -41,6 +41,23 @@ export function createLoadout(balance: Balance): Loadout {
 
 export function activeSlot(loadout: Loadout): WeaponSlot {
   return (loadout.slots[loadout.active] ?? loadout.slots[0]) as WeaponSlot;
+}
+
+const flamesOf = new WeakMap<object, readonly WeaponId[]>();
+/** The flame weapons of the balance (made once). */
+export function flameWeapons(balance: Balance): readonly WeaponId[] {
+  let l = flamesOf.get(balance);
+  if (!l) flamesOf.set(balance, (l = weaponIds(balance).filter((id) => isFlame(weaponStats(balance, id)))));
+  return l;
+}
+/**
+ * Story 15.5 (main session's choice 14, designer's review pending): nobody ends up with flame weapons only, which can't hurt a Firefighter: with both
+ * slots full (`w0`, `w1`), a second flame weapon goes where the first one is. Null: `weapon` may go into either slot. The one
+ * place for the shop, the supply crate, the bots and the shop screen. Two flame weapons (a run saved before) stay as they are.
+ */
+export function flameSlotOnly(flames: readonly WeaponId[], w0: WeaponId, w1: WeaponId | null, weapon: WeaponId): 0 | 1 | null {
+  if (w1 === null || w1 === "" || !flames.includes(weapon) || flames.includes(w0) === flames.includes(w1)) return null;
+  return flames.includes(w0) ? 0 : 1;
 }
 
 /** Story 5.1: a level clamped to 1–`maxLevel`; anything that isn't a whole number in range is 1. */

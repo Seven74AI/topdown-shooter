@@ -26,6 +26,7 @@ import { ExplosionView } from "./ExplosionView";
 import { GrenadeView } from "./GrenadeView";
 import { FlameView } from "./FlameView";
 import { FireView } from "./city/FireView";
+import { ColdAir } from "./coldAir";
 import { EX2_RING_GREY, FIRE_FX_FAMILY } from "./fireLook";
 import { fxTextureKey } from "./fx/fxAtlases";
 
@@ -248,6 +249,129 @@ describe("Story 9.17: FireView (car fire) both paths", () => {
     expect(images.some((i) => i.texture === FIRE)).toBe(false);
     expect(v.particleCount()).toBeGreaterThan(0);
     v.destroy();
+  });
+});
+
+describe("Story 15.5: a Firefighter puts a car fire out", () => {
+  const two: FireRecord[] = [0, 1].map((i) => ({ name: `f${i}`, target: `car${i}`, x: 6 + 12 * i, y: 8, radiusM: 2, stage: 3, index: i + 4 }));
+  const car = (f: FireRecord, out: { angle: number; len: number; wid: number; cx: number; cy: number }) => Object.assign(out, { angle: 0, len: 4.5, wid: 2, cx: f.x, cy: f.y });
+  const bright = (images: Fake[], x: number): Fake[] => images.filter((i) => i.visible && i.blend === 1 && i.alpha > 0.003 && Math.abs(i.x - x) < 5);
+  const sum = (l: Fake[]): number => l.reduce((n, i) => n + i.alpha * i.dw, 0);
+  for (const ready of [true, false]) {
+    const look = ready ? "with the atlas" : "without it";
+    const start = () => {
+      atlas.ready = ready;
+      const fs = fakeScene();
+      const v = new FireView(fs.scene, 4, false);
+      v.dieS = 0.5;
+      v.setFires(two, car);
+      let t = 0;
+      const run = (s: number): void => {
+        for (const end = t + s; t < end - 1e-9; t += 1 / 60) v.update(1 / 60, t, 0, 0, 30, 20, 36, 0);
+      };
+      run(1);
+      return { ...fs, v, run };
+    };
+    it(`${look}: its flames and light die in 0.5 s from the event, before and after the World has it out; the other fire burns on in its own slot`, () => {
+      const { v, run, images } = start();
+      expect(bright(images, 6).length).toBeGreaterThan(5);
+      v.doused(4, 0);
+      run(0.25);
+      expect(bright(images, 6).length).toBeGreaterThan(0);
+      expect([v.levelAt(6, 8), v.levelAt(18, 8)].map((x) => Math.round(x * 10) / 10)).toEqual([0.5, 1]);
+      const other = sum(bright(images, 18));
+      v.putOut([two[1]!]); // the room's state is ahead of the event: it neither ends nor restarts the fade
+      run(0.1);
+      expect(v.levelAt(6, 8)).toBeCloseTo(0.216, 2); // 0.35 s of 0.5, eased
+      const seen: number[] = [];
+      v.forEachFading((x, _y, level) => seen.push(x, Math.round(level * 10)));
+      expect(seen).toEqual([6, 2]);
+      run(0.3);
+      expect(bright(images, 6)).toHaveLength(0);
+      expect(sum(bright(images, 18))).toBeGreaterThan(other * 0.6);
+      v.forEachFading(() => expect.unreachable());
+    });
+    it(`${look}: the event missed: it fades from when the World has it out; its last smoke is gone after 2.5 s; a redraw while it dies doesn't light it again`, () => {
+      const { v, run, images } = start();
+      v.putOut([two[1]!]);
+      run(0.1);
+      expect(bright(images, 6).length).toBeGreaterThan(0);
+      v.setFires(two, car);
+      run(0.45);
+      expect(bright(images, 6)).toHaveLength(0);
+      run(2.2);
+      expect(images.filter((i) => i.visible && i.alpha > 0.003 && Math.abs(i.x - 6) < 5 && i.depth > 2)).toHaveLength(0);
+      v.setFires([two[1]!], car);
+      run(0.1);
+      expect(v.levelAt(18, 8)).toBe(1);
+      expect(bright(images, 18).length).toBeGreaterThan(5);
+    });
+  }
+});
+
+describe("Story 15.5: a jet in the cold air", () => {
+  const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+  for (const ready of [true, false])
+    it(`${ready ? "with the atlas" : "without it"}: fire up to its edge, then grey smoke that is gone 1.1 m in; without a Firefighter the same jet burns on`, () => {
+      atlas.ready = ready;
+      const reach = (cold: ColdAir | null) => {
+        const { scene, images } = fakeScene();
+        const v = new FlameView(scene, balance, false);
+        v.cold = cold;
+        for (let t = 0; t < 0.8; t += 1 / 60) {
+          v.begin(1 / 60, t, world);
+          v.flamer(balance, "flamethrower", 0, 0, 0.4, 1, 0);
+          v.end();
+        }
+        const flames = images.filter((i) => i.visible && i.blend === 1 && i.depth === 10.25);
+        const smoke = images.filter((i) => i.visible && i.blend === 0 && i.depth === 10.25);
+        const out = { fire: Math.max(...flames.map((i) => i.x)), n: flames.length, smoke: smoke.map((i) => i.x), hit: cold?.jet[0] };
+        v.begin(1 / 60, 1, world);
+        for (let k = 0; k < 60; k++) {
+          v.begin(1 / 60, 1 + k / 60, world);
+          v.end();
+        }
+        expect(images.filter((i) => i.visible && i.depth === 10.25)).toHaveLength(0);
+        v.destroy();
+        return out;
+      };
+      const cold = new ColdAir();
+      cold.add(4.2, 0, 1.3); // its far edge (5.5) is within the jet's range: nothing burns on behind it
+      const cut = reach(cold);
+      const open = reach(null);
+      expect(open.fire).toBeGreaterThan(4);
+      expect(open.smoke).toHaveLength(0);
+      expect(cut.n).toBeGreaterThan(5);
+      expect(open.fire).toBeGreaterThan(5.5);
+      expect(cut.fire).toBeLessThanOrEqual(3.5);
+      expect(cut.smoke.length).toBeGreaterThan(3);
+      expect(Math.min(...cut.smoke)).toBeGreaterThanOrEqual(2.9);
+      expect(Math.max(...cut.smoke)).toBeLessThan(4.3);
+      expect(cut.hit).toBe(1);
+      const round = new ColdAir(); // the flamer stands in it, the nozzle already outside
+      round.add(-1.1, 0, 1.3);
+      expect(reach(round).n).toBe(0);
+    });
+});
+
+describe("Story 15.5: the light on the floor ends with the jet", () => {
+  it.each([true, false])("atlas %s: as long as the free way, from the nozzle to the cold air", (ready) => {
+    atlas.ready = ready;
+    const world = createWorld({ balance, seed: 1, systems: { waves: () => {} } });
+    const pool = (cold: ColdAir | null): number => {
+      const { scene, images } = fakeScene();
+      const v = new FlameView(scene, balance, false);
+      v.cold = cold;
+      v.begin(1 / 60, 0, world);
+      v.flamer(balance, "flamethrower", 0, 0, 0.4, 1, 0);
+      v.end();
+      const glow = images.filter((i) => i.visible && i.blend === 1 && i.y === 0 && i.x > 0.55).sort((a, b) => b.x - a.x)[0]!;
+      return (glow.x - 0.5) / (ready ? 0.5 : 0.55);
+    };
+    const cold = new ColdAir();
+    cold.add(5.5, 0, 3);
+    expect(pool(null)).toBeCloseTo(6, 5);
+    expect(pool(cold)).toBeCloseTo(2, 5);
   });
 });
 

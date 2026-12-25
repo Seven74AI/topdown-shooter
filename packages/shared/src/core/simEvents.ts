@@ -35,6 +35,19 @@ export const DAMAGE_SOURCE_ACID = -3;
 export const DAMAGE_TAGS = ["zombie", "bullet", "melee", "fire", "explosion", "acid", "boss"] as const; // Story 6.5: + "boss" (append only: the wire sends the index)
 export type DamageTag = (typeof DAMAGE_TAGS)[number];
 
+/** Story 15.5: a molotov fire as a phone needs it that wasn't there when it was lit: `molotov.ignited`, its age and what it has left. */
+export interface LiveMolotov {
+  readonly zoneId: number;
+  readonly item: number;
+  readonly x: number;
+  readonly y: number;
+  readonly dirX: number;
+  readonly dirY: number;
+  readonly clipM: number;
+  readonly ageTicks: number;
+  readonly leftTicks: number;
+}
+
 /**
  * Every event the simulation can emit (architecture › Event System).
  * Naming: domain.past_tense in snake case. Each story adds its own variants.
@@ -175,6 +188,12 @@ export type SimEvent =
   | { type: "looter.escaped"; zombieId: number; x: number; y: number; amount: number; /** Client only: seconds since it happened. */ ageS?: number }
   /** Story 15.3: a Looter died at (x, y) with money: `amount` dollars go back, each player's own by the `money.earned` ("returned") that follow. */
   | { type: "looter.returned"; zombieId: number; x: number; y: number; amount: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 15.5: a Firefighter came near car fire `index` (`decay.fireSlots`): it goes out within `cold.dieS`, for good (then its bit in `decay.firesOut`). */
+  | { type: "fire.doused"; index: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 15.5: a Firefighter came near a molotov fire: it has `cold.dieS` left. */
+  | { type: "molotov.doused"; zoneId: number; /** Client only: seconds since it happened. */ ageS?: number }
+  /** Story 15.5: every molotov fire that burns now, for one phone that joins or comes back (`hazards/molotov.ts › liveMolotovs`; the simulation never emits it). It replaces what the phone had. */
+  | { type: "molotov.burning"; zones: readonly LiveMolotov[]; /** Client only: seconds since it was sent. */ ageS?: number }
   /**
    * Story 14.4: a shield stopped a bullet: no damage, no `zombie.hit`. (x, y) = where it met the shield, (dirX, dirY) = the
    * bullet's direction; `sourceId` = the shooter (null for a turret's shot, with its `buildingId`, server only).

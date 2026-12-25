@@ -65,6 +65,7 @@ import {
   type LauncherStats,
   type World,
   buildingById,
+  flameWeapons,
   footprint,
   type Box,
   inHealReach,
@@ -90,6 +91,7 @@ import { POSE_BANDS } from "../render/SurvivorPoseView";
 import { clockReload, clockReloadEnd, clockShot, clockSwap } from "../render/survivorPosePlan";
 import { ACID_CUE_MS, FireCue } from "../render/fireCue";
 import { StatusIconView } from "../render/StatusIconView";
+import { FirefighterView } from "../render/FirefighterView";
 import { ClientStatusSources, worldStatusSources } from "../render/statusModel";
 import { ACID_SOUND_MAX_AGE_S, AcidFx } from "../render/acidFx";
 import { BRUTE_BANNER, bruteSpawnCue, type BruteCue } from "../render/bruteCue";
@@ -806,6 +808,7 @@ export class GameScene extends Phaser.Scene {
   private newZombieFx: NewZombieFxView | null = null;
   private looterView: LooterView | null = null; // Story 15.3
   private stalkerSounds: StalkerSounds | null = null; // Story 15.4
+  private firefighterView: FirefighterView | null = null; // Story 15.5
   private readonly fogAt = (x: number, y: number): number => this.screenFog?.visibility(x, y) ?? 1;
   private readonly chevrons: Phaser.GameObjects.Triangle[] = [];
   /** Reused every frame (no per-frame allocation); the host copies it at each step. */
@@ -1083,6 +1086,9 @@ export class GameScene extends Phaser.Scene {
     this.looterView = looterView;
     this.zombieView.fadeOf = looterView.fade;
     this.stalkerSounds = new StalkerSounds(balance); // Story 15.4
+    this.firefighterView = new FirefighterView(this, host.world, this.molotovView.fires.live, lowFx); // Story 15.5
+    this.zombieView.fireNear = this.firefighterView.fireNear;
+    this.flameView.cold = this.firefighterView.cold;
     if (this.fxView) {
       this.fxView.shieldHit = (id, dx, dy) => {
         const zv = this.zombieView;
@@ -1205,6 +1211,7 @@ export class GameScene extends Phaser.Scene {
       this.looterView = null;
       this.stalkerSounds?.destroy();
       this.stalkerSounds = null;
+      this.firefighterView = null; // Story 15.5: its pictures go with the scene
       for (const c of this.chevrons) c.destroy();
       this.chevrons.length = 0;
       this.fxView?.destroy();
@@ -2050,7 +2057,7 @@ export class GameScene extends Phaser.Scene {
       const catalog = cardCatalog(balance);
       const cardPrices: Record<string, number> = {};
       for (const c of catalog) cardPrices[c.id] = cardPrice(balance, c.id, build) ?? c.basePrice;
-      this.shopInput({ type: "open", catalog, cardPrices, cardStats: cardStatLines(balance), upgradePrices: upgradePriceTable(balance), maxLevel: balance.shop.upgrades.maxLevel, gear: allGear(balance), consumables: inPoolOnly(shopConsumables(balance), localUnlocks(host)) }); // Story 7.4 (K5)
+      this.shopInput({ type: "open", catalog, cardPrices, cardStats: cardStatLines(balance), upgradePrices: upgradePriceTable(balance), maxLevel: balance.shop.upgrades.maxLevel, flames: flameWeapons(balance), gear: allGear(balance), consumables: inPoolOnly(shopConsumables(balance), localUnlocks(host)) }); // Story 7.4 (K5)
     }
     // Answers: shown while open, dropped while closed (the World already has the result).
     for (let a = host.takeShopAnswer(); a !== null; a = host.takeShopAnswer()) this.shopInput({ type: "answer", answer: a });
@@ -2578,6 +2585,8 @@ export class GameScene extends Phaser.Scene {
       if (this.acidFx?.handle(e, this.acidClockS)) this.acidSound(e);
       this.grenadeView?.handle(e, this.acidClockS); // Story 5.5: rounds in flight
       this.explosionView?.handle(e, this.acidClockS);
+      this.firefighterView?.handle(e, host.world); // Story 15.5: what went out is heard
+      if (e.type === "fire.doused") this.cityView?.fireView.doused(e.index, e.ageS ?? 0);
       this.molotovView?.handle(e, this.acidClockS); // Story 5.12: fire zones and their throws' direction
       if (this.blackoutNow) this.blackoutFlash(e); // Story 6.3 (AC 4, D4): muzzle and explosion flashes light the dark
       if (this.bloaterFx?.handle(e, this.acidClockS) && e.type === "bloater.burst") this.bloaterBurst(host, e);
@@ -2700,11 +2709,13 @@ export class GameScene extends Phaser.Scene {
     this.updateScreenFog(host, localId);
     requestCast(castPictures(host.world), host.world.cast.coming); // Story 15.2: only this run's new zombies are baked, the one whose card is due first
     this.looterView?.tick(host.world, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.3: its clock first (it fades out)
+    this.firefighterView?.tick(host.world, host.alpha, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 15.5: whether fire is near him, first
     this.zombieView?.update(host.world, host.alpha, this.localHost?.paused === true);
     if (this.zombieView) this.looterView?.draw(host.world, this.zombieView, this.hudModel.localX, this.hudModel.localY, this.fogAt, this.objectiveHeard(host));
     if (this.zombieView) this.stalkerSounds?.update(host.world, this.zombieView, deltaMs / 1000, this.hudModel.localX, this.hudModel.localY, this.objectiveHeard(host));
     this.updateBoss(host, deltaMs / 1000); // Story 6.5
     const ev = this.cameras.main.worldView; // Story 6.8: the event markers (from the server's ticks)
+    this.firefighterView?.draw(host.world, this.fogAt, ev.x, ev.y, ev.width, ev.height, this.objectiveHeard(host));
     if (this.eventView) this.eventView.bossBarShown = this.hudModel.bossVisible; // Story 6.14 review L3
     this.eventView?.update(this.localHost?.paused === true ? 0 : deltaMs / 1000, host.serverTick, ev.x, ev.y, ev.width, ev.height, this.cameras.main.width, this.cameras.main.height, dpr(), this.eventInsets);
     this.updateObjective(host, this.localHost?.paused === true ? 0 : deltaMs / 1000); // Story 14.5
@@ -3011,6 +3022,8 @@ export class GameScene extends Phaser.Scene {
     if (on) {
       const inp = this.darkInputs;
       inp.molotovs = this.molotovView?.fires.live ?? [];
+      inp.carFires = this.cityView?.fireView ?? null; // Story 15.5
+      inp.cold = this.firefighterView?.cold ?? null;
       inp.nowS = this.acidClockS;
       padDarknessView(m.camX, m.camY, vw, vh, inp); // review M1: the padded darkness (camera shake)
       planDarkness(plan, world, inp);

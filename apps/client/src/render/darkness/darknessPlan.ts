@@ -260,6 +260,10 @@ export interface DarknessInputs {
   /** The weapon a player's flame jet is firing ("" = none). */
   flamingOf: (id: string) => string;
   molotovs: readonly DrawnZone[];
+  /** Story 15.5 (`FireView`): the car fires that are going out dim with their flames. */
+  carFires?: { levelAt(x: number, y: number): number; forEachFading(fn: (x: number, y: number, level: number) => void): void } | null;
+  /** Story 15.5: the Firefighters' cold air on my screen: a jet, and its light, end there. */
+  cold?: { reach(ox: number, oy: number, dx: number, dy: number, len: number): number } | null;
   flashes: FlashLights;
   nowS: number;
   /** Story 14.5: a view's own lamps (the side objective). */
@@ -288,9 +292,15 @@ const addPlayer = (p: PlayerState, id: string): void => {
   // D4: a flame jet lights `flameLightM` round the middle of the jet while it fires.
   if (p.status === "alive" && inp.flamingOf(id) !== "") {
     const len = Math.hypot(fx, fy);
-    if (len > 0) plan.addDisc(x + (fx / len) * b.flameLightM * 0.5, y + (fy / len) * b.flameLightM * 0.5, b.flameLightM, FLASH_STRENGTH, TINT_FIRE);
+    // Story 15.5: cut with the jet (the disc, `lit` round `lit / 2` ahead, ends where the cold air begins)
+    const lit = len <= 0 ? 0 : inp.cold ? inp.cold.reach(x, y, fx / len, fy / len, b.flameLightM * 1.5) / 1.5 : b.flameLightM;
+    if (lit > 0) plan.addDisc(x + (fx / len) * lit * 0.5, y + (fy / len) * lit * 0.5, lit, FLASH_STRENGTH, TINT_FIRE);
   }
 };
+
+let fadingPlan: DarknessPlan | null = null;
+let fadingM = 0;
+const addFading = (x: number, y: number, level: number): void => fadingPlan?.addDisc(x, y, fadingM, FIRE_STRENGTH * level, TINT_FIRE);
 
 /**
  * Story 6.3 (AC 4, 5): this frame's stamps from the World and the drawn poses. Nothing while no
@@ -315,7 +325,13 @@ export function planDarkness(plan: DarknessPlan, world: World, inp: DarknessInpu
     const l = lights[i];
     if (!l) continue;
     const flood = l.kind === "floodlight";
-    plan.addDisc(l.x, l.y, lightRadiusOf(world, l), flood ? FLOOD_STRENGTH : FIRE_STRENGTH, flood ? TINT_FLOOD : TINT_FIRE, flood);
+    plan.addDisc(l.x, l.y, lightRadiusOf(world, l), flood ? FLOOD_STRENGTH : FIRE_STRENGTH * (inp.carFires?.levelAt(l.x, l.y) ?? 1), flood ? TINT_FLOOD : TINT_FIRE, flood);
+  }
+  if (inp.carFires) {
+    fadingPlan = plan;
+    fadingM = world.balance.decay.blackout.fireLightM;
+    inp.carFires.forEachFading(addFading);
+    fadingPlan = null;
   }
   if (world.balance.decay.blackout.molotovLight) {
     for (let i = 0; i < inp.molotovs.length; i++) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { JET_FLAME_SHARE } from "@topdown/shared";
 import { FLAME_STYLE, FlameJets, type JetDraw } from "./flameJet";
 import { FLAME_STALE_PATCHES, FlameCues } from "./flameCues";
 
@@ -39,6 +40,23 @@ describe("Story 5.4: flame stream particles (FS1 jet, FS2 torch)", () => {
       expect(r.maxX).toBeLessThanOrEqual(reach + 1e-6);
       expect(r.maxX).toBeGreaterThan(reach * 0.75); // it does reach out (liveness)
       expect(r.maxAbsAngle).toBeLessThanOrEqual(((deg / 2) * Math.PI) / 180 + 0.05);
+    }
+  });
+
+  it("Story 15.5: a jet's flames fly in `JET_FLAME_SHARE` of its cone (19 in 20; what decides whether they reach the Behemoth), a torch's in all of it", () => {
+    for (const [half, style, share] of [[Math.PI / 18, FLAME_STYLE.JET, JET_FLAME_SHARE], [Math.PI / 6, FLAME_STYLE.TORCH, 1]] as const) {
+      const jets = new FlameJets(96);
+      const d = { x: 0, y: 0, w: 0, h: 0, rot: 0, alpha: 0, tint: 0, frame: 0 };
+      const at: number[] = [];
+      for (let f = 0; f < 3000; f++) {
+        jets.emit(0, 1 / 60, 90, style, 0, 0, 1, 0, 6, half, 0.4, noClip);
+        jets.step(1 / 60);
+        if (f % 7 === 0) for (let i = 0; i < jets.cap; i++) if (jets.draw(i, f / 60, d)) at.push(Math.abs(Math.atan2(d.y, d.x)) / half);
+      }
+      at.sort((a, b) => a - b);
+      expect(at.length).toBeGreaterThan(5000);
+      expect(at[Math.floor(at.length * 0.95)]!).toBeLessThan(share + 0.02);
+      expect(at[Math.floor(at.length * 0.95)]!).toBeGreaterThan(share - 0.1);
     }
   });
 

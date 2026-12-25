@@ -36,6 +36,7 @@ import {
  * are local (their point); Story 14.4: so is `zombie.shot_blocked`. Story 14.3: `screamer.warned` and `screamer.screamed`
  * are global (rare team cues: a Screamer off-screen must be heard); the blast damage, kills and the gas slow stay server truth for everyone.
  *
+ * Story 15.5: `fire.doused` and `molotov.doused` are global (every phone holds every fire); `molotov.burning` goes to one phone (`RunRoom.sendMolotovs`).
  * Story 15.3: the three `looter.*` events are local (their place, and for a theft the thief's too).
  *
  * A client gets a local event only if one of its two points lies in that client's horde view rect

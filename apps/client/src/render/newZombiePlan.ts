@@ -7,7 +7,7 @@
  * the fade is `FADE_S` around the change, or the arms, the megaphone and the shield show twice; the walk keeps the game's own fade.
  */
 import { clamp01, easeOut, newSample, ramp, xfade, type AnimSample } from "./animSample";
-import { LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS, type LooterKey, type NewZombieType, type SleeperKey, type StalkerKey } from "./city/newZombieFrames";
+import { FIREFIGHTER_PICS, LOOTER_PICS, RIOT_PICS, SCREAMER_PICS, SLEEPER_PICS, STALKER_PICS, type FirefighterKey, type LooterKey, type NewZombieType, type SleeperKey, type StalkerKey } from "./city/newZombieFrames";
 import type { RiotKey } from "./city/riotArt";
 import type { ScreamKey } from "./city/screamerArt";
 
@@ -51,6 +51,12 @@ export function emptyBag(s: AnimSample): void {
   if (s.a >= (LO.death[0] as number)) s.a += DROP;
   if (s.b >= (LO.death[0] as number)) s.b += DROP;
 }
+const ff = (k: FirefighterKey): number => FIREFIGHTER_PICS.findIndex((p) => p.key === k);
+const FF = {
+  smother: Array.from({ length: 10 }, (_, i) => ff(`smother${i}`)),
+  strike: (["strike1", "strike2", "strike3", "strike4"] as const).map(ff),
+  death: Array.from({ length: 8 }, (_, i) => ff(`death${i + 1}`)),
+} as const;
 /** The walk picture showing now. */
 const WALK = -1;
 
@@ -117,6 +123,19 @@ export const PLAN = Object.freeze({
     /** How far ahead of its middle the eyes are in the dark (m): upright, and bent forward. */
     eyesStillM: 0.15,
     eyesM: 0.28,
+  }),
+  /** Story 15.5: the picked page's (`docs/art/new-zombies/src/z/firefighter.ts › actions`). */
+  firefighter: Object.freeze({
+    /** The page's loop is 1.15 m of walking: this long (s) at the balance's 1.1 m/s. */
+    loopS: 1.045,
+    /** The coat swells and the bands light up in this time (s), and stay lit this long after the last fire. */
+    swellS: 0.2,
+    litS: 0.4,
+    /** The blow has landed when it starts: the page's arm out wide is a flash here; the rest is the page's. */
+    strike: Object.freeze({ upS: 0.05, hitS: 0.12, holdS: 0.3, outS: 0.62 }),
+    deathS: 0.6,
+    /** All of the page's fall: on the ground after `deathS`, his last breath after that. */
+    breathS: 1.2,
   }),
 });
 /** Half the time of a pose change: it is centred on its moment. */
@@ -325,6 +344,37 @@ export function strikeEndAt(t: number, s: PoseSample): boolean {
   return true;
 }
 
+/* ------------------------------------------------------------------ Firefighter */
+
+/** Fire near him: the same step with the tank blowing, `loop` (0 to 1) of the way through it; `on` (0 to 1): how far the coat has swollen. */
+export function smotherAt(loop: number, on: number, s: PoseSample): void {
+  clear(s);
+  const n = FF.smother.length;
+  const f = loop * n;
+  if (on < 1) {
+    xfade(s, WALK, FF.smother[Math.round(f) % n] as number, on);
+    return;
+  }
+  const i = Math.floor(f) % n;
+  xfade(s, FF.smother[i] as number, FF.smother[(i + 1) % n] as number, f - Math.floor(f));
+}
+/** His backhand, `t` s after it landed; false once it is over. */
+export function backhandAt(t: number, s: PoseSample): boolean {
+  const T = PLAN.firefighter.strike;
+  if (t < 0 || t >= T.outS) return false;
+  clear(s);
+  const [wind, wide, across, hit] = FF.strike as unknown as readonly [number, number, number, number];
+  if (t < T.upS) xfade(s, WALK, wind, t / T.upS);
+  else if (t < T.hitS) {
+    const k = (2 * (t - T.upS)) / (T.hitS - T.upS);
+    if (k < 1) xfade(s, wind, wide, k);
+    else xfade(s, wide, across, k - 1);
+  }
+  else if (t < T.holdS) step(s, across, hit, t, T.hitS + FADE_S);
+  else step(s, hit, WALK, t, (T.holdS + T.outS) / 2);
+  return true;
+}
+
 /* ------------------------------------------------------------------ deaths */
 
 /** The falls (the darkening and the fade are every zombie's: `zombieAnimPlan.deathAt`). */
@@ -357,6 +407,13 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     const d = PLAN.stalker.deathS / ST.death.length;
     const k = Math.min(ST.death.length - 1, Math.floor(t / d));
     step(s, k === 0 ? WALK : (ST.death[k - 1] as number), ST.death[k] as number, t, (k + 0.5) * d);
+    return;
+  }
+  if (type === "firefighter") {
+    // on his face at the page's pace; the tank blows out its last beside him
+    const d = PLAN.firefighter.breathS / FF.death.length;
+    const k = Math.min(FF.death.length - 1, Math.floor(t / d));
+    step(s, k === 0 ? WALK : (FF.death[k - 1] as number), FF.death[k] as number, t, (k + 0.5) * d);
     return;
   }
   // knees, the shield tips away and lands face down, he lies on it

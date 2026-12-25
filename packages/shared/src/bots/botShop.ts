@@ -1,3 +1,4 @@
+import { flameSlotOnly, flameWeapons } from "../combat/loadout";
 import type { Balance } from "../config/balance";
 import type { World } from "../core/world";
 import { buildingStats, cornerForCentre, ownedCount, placeBuilding } from "../buildings/buildings";
@@ -161,10 +162,10 @@ export function botShopNext(
   return BOT_LIST_DONE;
 }
 
-/** The slot a bought weapon goes into: null when the second slot is empty (it fills that), else the slot not in hands. */
-export function botWeaponSlot(self: Readonly<BotShopSelf>): 0 | 1 | null {
+/** The slot a bought weapon goes into: null when the second slot is empty (it fills that), else the slot not in hands (a second flame weapon: the first one's, Story 15.5). */
+export function botWeaponSlot(balance: Balance, self: Readonly<BotShopSelf>, weapon: string): 0 | 1 | null {
   if (self.weapon1 === "") return null;
-  return self.active === 0 ? 1 : 0;
+  return flameSlotOnly(flameWeapons(balance), self.weapon0, self.weapon1, weapon) ?? (self.active === 0 ? 1 : 0);
 }
 
 /** Candidate spots per radius (8 directions). */
@@ -318,7 +319,7 @@ export function botBuildPhase(
     const id = offer.cards[c] as string;
     const it = cardItem(balance, id);
     if (!it) return false;
-    const slot = it.kind === "weapon" ? botWeaponSlot(self) : null;
+    const slot = it.kind === "weapon" ? botWeaponSlot(balance, self, id) : null;
     const before = p.wallet;
     const r = buyCard(world, playerId, offer.build, offer.rev, c, id, slot);
     if (!r.ok) return false;

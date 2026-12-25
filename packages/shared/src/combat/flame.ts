@@ -1,13 +1,15 @@
+import { coldOf, coldOnWay, inColdAir } from "../zombies/firefighter";
 import { applyLyingDamage, lyingInArc } from "../zombies/sleeper";
 import { bossBodyOn } from "../boss/bossState";
 import { applyBossDamage, bossInArc } from "../boss/bossDamage";
 import type { FlameStats } from "../config/balanceSchema";
-import { MUZZLE_OFFSET_M } from "../config/constants";
+import { JET_FLAME_SHARE, MUZZLE_OFFSET_M, TORCH_CONE_DEG } from "../config/constants";
 import { DAMAGE_SOURCE_FIRE } from "../core/simEvents";
 import { queryRadius } from "../core/spatialGrid";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import { circleOverlapsSector } from "../math/sector";
+import { segmentCircleT } from "../math/sweep";
 import { DEG_TO_RAD } from "../math/vec";
 import { playerSlotOf } from "../net/netEvents";
 import type { PlayerState } from "../player/player";
@@ -124,10 +126,47 @@ export function resetFlameClocks(world: World): void {
   world.players.forEach(coolFlames);
 }
 
+/** Some cold air reaches into the cone from the flamer's centre (every flame's straight way from there lies in it). */
+function coldInCone(world: World, p: Readonly<PlayerState>, dirX: number, dirY: number, reach: number, cosH: number, sinH: number, view: ZombieView | null): boolean {
+  const at = view ?? world.zombies;
+  for (let k = 0; k < at.coldCount; k++) {
+    const id = at.coldIds[k] as number;
+    if (circleOverlapsSector(at.x[id] as number, at.y[id] as number, coldOf(world, id)?.radiusM ?? 0, p.x, p.y, dirX, dirY, reach, cosH, sinH)) return true;
+  }
+  return false;
+}
+
+/** How finely `flameOnBoss` looks across the cone: under 5 cm apart at either weapon's reach. */
+const BOSS_RAYS = 64;
+/**
+ * Story 15.5 (main session's choice 18, designer's review pending): some flame gets to the Behemoth's body before the cold air. It is far
+ * bigger than a zombie, so its body counts, not its centre: a flame drawn on it hurts it, none doesn't. A jet's
+ * flames keep to the middle of its cone (`JET_FLAME_SHARE`); a cone no cold air reaches into hurts it as ever.
+ */
+function flameOnBoss(world: World, p: Readonly<PlayerState>, ox: number, oy: number, dirX: number, dirY: number, stats: FlameStats, view: ZombieView | null): boolean {
+  const reach = stats.rangeM;
+  const cone = (stats.coneDeg / 2) * DEG_TO_RAD;
+  if (!coldInCone(world, p, dirX, dirY, p.radiusM + MUZZLE_OFFSET_M + reach, Math.cos(cone), Math.sin(cone), view)) return true;
+  const half = stats.coneDeg >= TORCH_CONE_DEG ? cone : cone * JET_FLAME_SHARE;
+  const b = world.boss;
+  const r = world.balance.boss.radiusM;
+  for (let i = 0; i <= BOSS_RAYS; i++) {
+    const a = half * ((2 * i) / BOSS_RAYS - 1);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const wx = (dirX * c - dirY * s) * reach;
+    const wy = (dirX * s + dirY * c) * reach;
+    const t = segmentCircleT(ox, oy, ox + wx, oy + wy, b.x, b.y, r);
+    if (t >= 0 && !coldOnWay(world, p.x, p.y, ox + wx * t, oy + wy * t, view)) return true;
+  }
+  return false;
+}
+
 /** Module-level state of the teammate pass (no closure per call). */
 const pass = {
   world: null as World | null,
   flamer: null as PlayerState | null,
+  view: null as ZombieView | null,
   ox: 0,
   oy: 0,
   dirX: 0,
@@ -145,6 +184,7 @@ const flamePlayer = (q: PlayerState): void => {
   if (!circleOverlapsSector(q.x, q.y, q.radiusM, pass.ox, pass.oy, pass.dirX, pass.dirY, pass.reach, pass.cosH, pass.sinH)) return;
   const world = pass.world as World;
   if (shotBlockT(world, pass.ox, pass.oy, q.x, q.y) >= 0) return; // FR-B
+  if (coldOnWay(world, p.x, p.y, q.x, q.y, pass.view)) return; // Story 15.5: the jet ends at the cold air, for teammates too
   const s = p.flameSlot;
   const c = (q.flameClock[s] as number) + 1;
   if (c < pass.pulse) {
@@ -196,6 +236,7 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
     const cy = ys[id] as number;
     if (!circleOverlapsSector(cx, cy, r, ox, oy, dirX, dirY, reach, cosH, sinH)) continue; // FR-A
     if (shotBlockT(world, ox, oy, cx, cy) >= 0) continue; // FR-B
+    if (coldOnWay(world, p.x, p.y, cx, cy, view)) continue; // Story 15.5: the jet ends at the cold air (where the flamer saw it)
     touched++;
     const ci = id * FLAME_SLOTS + s;
     const c = z.flameClock[ci] as number;
@@ -222,6 +263,7 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
   for (let k = 0; k < lying.lyingCount; k++) {
     const id = lying.lyingIds[k] as number;
     if (!isZombieAlive(z, id) || !lyingInArc(world, id, view, ox, oy, dirX, dirY, reach, cosH, sinH, shotLineClear)) continue;
+    if (coldOnWay(world, p.x, p.y, lying.x[id] as number, lying.y[id] as number, view)) continue; // Story 15.5
     const ci = id * FLAME_SLOTS + s;
     const c = z.flameClock[ci] as number;
     z.flameClock[ci] = (c + 1) % zombiePulse;
@@ -233,7 +275,7 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
   // the clock only advances in the cone and never resets on leaving it, so sweeping on and off is no
   // faster than holding); it never catches fire (no ignite).
   const boss = world.boss;
-  if (bossBodyOn(boss) && bossInArc(world, ox, oy, dirX, dirY, reach, cosH, sinH) && shotBlockT(world, ox, oy, boss.x, boss.y) < 0) {
+  if (bossBodyOn(boss) && bossInArc(world, ox, oy, dirX, dirY, reach, cosH, sinH) && shotBlockT(world, ox, oy, boss.x, boss.y) < 0 && flameOnBoss(world, p, ox, oy, dirX, dirY, stats, view)) {
     touched++;
     const c = boss.flameClock[s] as number;
     boss.flameClock[s] = (c + 1) % zombiePulse;
@@ -243,6 +285,7 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
   // FR-D/E: teammates in the cone (live positions), each on its own clock for this flamer.
   pass.world = world;
   pass.flamer = p;
+  pass.view = view;
   pass.ox = ox;
   pass.oy = oy;
   pass.dirX = dirX;
@@ -255,6 +298,7 @@ export function flameTick(world: World, p: PlayerState, slot: WeaponSlot, stats:
   world.players.forEach(flamePlayer);
   pass.world = null;
   pass.flamer = null;
+  pass.view = null;
   return touched;
 }
 
@@ -271,6 +315,10 @@ export function updateIgnites(world: World): void {
     const id = z.aliveIds[i] as number;
     const left = z.igniteTicks[id] as number;
     if (left === 0) continue;
+    if (inColdAir(world, z.x[id] as number, z.y[id] as number)) {
+      z.igniteTicks[id] = 0; // Story 15.5: it goes out (who hurt it so far still counts)
+      continue;
+    }
     z.igniteTicks[id] = left - 1;
     const weapon = ids[z.igniteWeapon[id] as number] ?? "";
     const w = world.balance.weapons[weapon];

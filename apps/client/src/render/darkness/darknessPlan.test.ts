@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BUILD_GRID_M, DOWNTOWN_MAP, addBuildingAt, addPlayer, createWorld, gearBit, inFlashlightCone, flashlightOf, loadBalance, setForcedBlackout, startBuild, type World } from "@topdown/shared";
+import { BUILD_GRID_M, DOWNTOWN_MAP, addBuildingAt, addPlayer, applyDecayStage, createWorld, gearBit, inFlashlightCone, flashlightOf, loadBalance, setForcedBlackout, startBuild, type World } from "@topdown/shared";
 import { DarknessPlan, FlashLights, STAMP_CONE, STAMP_GLOW, TINT_FIRE, TINT_FLOOD, planDarkness, type DarknessInputs, type DrawnSurvivor } from "./darknessPlan";
+import { ColdAir } from "../coldAir";
 import { BEAM_STRENGTH, GLOW_STRENGTH } from "./darknessPlan";
 import { CUT_CONE, CUT_GLOW, GLOW_CORE_K, cutAt, softLayerHalves } from "./lightStamps";
 
@@ -32,6 +33,55 @@ describe("Story 6.3 darkness plan", () => {
     planDarkness(p, w, inputs());
     expect(p.count).toBe(0);
     expect(p.candidates).toBe(0);
+  });
+
+  it("Story 15.5: a car fire that is going out dims with its flames, also when the World has it out already", () => {
+    const w = setup();
+    applyDecayStage(w, 3, 0xffff, 0);
+    setForcedBlackout(w, 5);
+    const f = w.decay.fires[0]!;
+    const p = new DarknessPlan(B.maxStamps);
+    const view = { viewX: f.x - 8, viewY: f.y - 8, viewW: 16, viewH: 16 };
+    const light = (carFires: NonNullable<DarknessInputs["carFires"]> | null): number => {
+      planDarkness(p, w, inputs({ ...view, carFires }));
+      for (let i = 0; i < p.count; i++) if (p.tint[i] === TINT_FIRE && Math.hypot((p.x[i] as number) - f.x, (p.y[i] as number) - f.y) < 0.01) return p.strength[i] as number;
+      return 0;
+    };
+    const none = { levelAt: () => 1, forEachFading: () => {} };
+    const full = light(none);
+    expect(full).toBeGreaterThan(0);
+    expect(light(null)).toBe(full);
+    expect(light({ ...none, levelAt: (x) => (x === f.x ? 0.4 : 1) })).toBeCloseTo(full * 0.4, 5);
+    applyDecayStage(w, 3, 0xffff, 1 << f.index);
+    setForcedBlackout(w, 5);
+    expect(light(none)).toBe(0);
+    expect(light({ ...none, forEachFading: (fn) => fn(f.x, f.y, 0.2) })).toBeCloseTo(full * 0.2, 5);
+  });
+
+  it("Story 15.5: a jet's light is as long as the jet: whole with no cold air on its way, cut where that begins, none from inside it", () => {
+    const w = setup();
+    drawn.clear();
+    const me = w.players.get("me")!;
+    me.facingX = 1;
+    me.facingY = 0;
+    const p = new DarknessPlan(B.maxStamps);
+    /** Where the disc's middle is, and where it ends. */
+    const jet = (x: number, y = 16): number[] => {
+      const cold = new ColdAir();
+      cold.add(x, y, 3);
+      planDarkness(p, w, inputs({ flamingOf: () => "flamethrower", cold }));
+      return stamps(p).filter((s) => s.tint === TINT_FIRE && s.y === 16 && s.x > 20 && s.x < 22).flatMap((s) => [s.x, s.x + s.r].map((v) => Math.round(v * 1e4) / 1e4));
+    };
+    const L = B.flameLightM;
+    const whole = [20 + L / 2, 20 + L * 1.5];
+    expect(jet(40)).toEqual(whole);
+    expect(jet(23 + L * 1.5 + 0.01)).toEqual(whole);
+    expect(jet(24, 19.1)).toEqual(whole); // beside it
+    expect(jet(24)).toEqual([20.3333, 21]); // it begins 1 m ahead: no light past that
+    expect(jet(27)).toEqual([21.3333, 24]);
+    expect(jet(22)).toEqual([]);
+    planDarkness(p, w, inputs({ flamingOf: () => "flamethrower" }));
+    expect(stamps(p).some((s) => s.tint === TINT_FIRE && s.x === 20 + L / 2 && s.r === L)).toBe(true);
   });
 
   it("a standing survivor: the 1.6 m glow and the 60° 8 m cone along the drawn facing (a teammate's too)", () => {

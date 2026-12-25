@@ -54,6 +54,7 @@ export function zombieAnim(type: ZombieTypeId, pose: number): CharAnim {
     case "riot":
     case "sleeper":
     case "looter":
+    case "firefighter":
       return NEW_ZOMBIE;
     case "stalker":
       return STALKER;

@@ -58,6 +58,13 @@ describe("EventInterest (Story 3.6 review M2)", () => {
     expect(interest.eventsFor(world, 5, 5).length).toBe(4);
   });
 
+  it("Story 15.5: a fire that is put out is told to everyone, wherever it is", () => {
+    const { world, interest } = setup();
+    interest.prepare(world, [{ type: "fire.doused", index: 2 }, { type: "molotov.doused", zoneId: 7 }], ctx);
+    expect(interest.localCount).toBe(0);
+    expect(interest.all).toEqual([[NET_EVENT_KIND.FIRE_DOUSED, 2], [NET_EVENT_KIND.MOLOTOV_DOUSED, 7]]);
+  });
+
   it("a shot whose flight ends inside the view is sent even if the turret is outside it", () => {
     const { world, interest } = setup();
     // The far view (36, 24) covers x ≥ 20 (view clamped to the map, + 4 m margin). A turret centred at

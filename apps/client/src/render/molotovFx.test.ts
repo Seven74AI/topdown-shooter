@@ -221,3 +221,61 @@ describe("MolotovFires: direction (Story 9.18 AC 11; the 5.12 launch ring as the
     expect(fires.live[2]).toMatchObject({ dirX: 1, dirY: 0, dir: 0 });
   });
 });
+
+describe("Story 15.5: a molotov fire that a Firefighter puts out, and who joins or comes back while fires burn", () => {
+  const lit = (zoneId: number): SimEvent => ({ type: "molotov.ignited", zoneId, item: 2, x: zoneId, y: 0, playerId: null, dirX: 1, dirY: 0, clipM: 3 });
+  it("doused: it fades from full to nothing in 0.5 s from the server's moment, once; the others burn on; one with less left keeps its own end", () => {
+    const fires = new MolotovFires(balance);
+    fires.handle(lit(1), 0);
+    fires.handle(lit(2), 0);
+    fires.handle({ type: "molotov.doused", zoneId: 1, ageS: 0.1 }, 1.1);
+    const [a, b] = fires.live;
+    expect([a!.endS, b!.endS]).toEqual([1.5, 4]);
+    expect(MolotovFires.envelope(a!, 1)).toBe(1);
+    expect(MolotovFires.envelope(a!, 1.25)).toBeCloseTo(0.5, 9);
+    fires.handle({ type: "molotov.doused", zoneId: 1 }, 1.4); // heard twice: no longer life
+    expect(a!.endS).toBe(1.5);
+    fires.handle({ type: "molotov.doused", zoneId: 2 }, 3.8);
+    expect([b!.endS, b!.fadeS]).toEqual([4, 0.6]);
+    fires.update(1.51);
+    expect(fires.ids([])).toEqual([2]);
+  });
+  it("the next fire in the place of a doused one fades as any other, lit or told", () => {
+    const fires = new MolotovFires(balance);
+    const fades: number[] = [];
+    for (const [k, next] of [lit(8), { type: "molotov.burning", zones: [{ zoneId: 8, item: 2, x: 5, y: 6, dirX: 0, dirY: 1, clipM: 2, ageTicks: 0, leftTicks: 60 }] } as SimEvent].entries()) {
+      const t = k * 20;
+      fires.handle({ type: "build.started", wave: 1 }, t);
+      fires.handle(lit(1), t);
+      fires.handle({ type: "molotov.doused", zoneId: 1 }, t);
+      fades.push(fires.live[0]!.fadeS);
+      fires.update(t + 1);
+      expect(fires.ids([])).toEqual([]);
+      fires.handle(next, t + 1);
+      expect(fires.ids([])).toEqual([8]);
+      fades.push(fires.live[0]!.fadeS);
+    }
+    expect(fades).toEqual([0.5, 0.6, 0.5, 0.6]);
+  });
+  it("told what burns now: exactly those, each with its age, growth and end; what I still drew goes; an ignite told twice is one fire", () => {
+    const { world, wire } = server();
+    const fires = new MolotovFires(balance);
+    for (const e of wire) fires.handle(e, 0);
+    expect(world.molotovs.areas.count).toBe(0);
+    fires.handle(lit(9), 0);
+    const zone = { zoneId: 3, item: 2, x: 5, y: 6, dirX: 0, dirY: 1, clipM: 2, ageTicks: 10, leftTicks: 30 };
+    fires.handle({ type: "molotov.burning", zones: [zone, { ...zone, zoneId: 4, leftTicks: 1 }], ageS: 0.1 }, 2);
+    expect(fires.ids([])).toEqual([3]); // zone 4 ended 0.05 s ago
+    const z = fires.live[0]!;
+    expect([z.startS, z.endS]).toEqual([2 - 0.1 - 10 * 0.05, 2 - 0.1 + 30 * 0.05].map((v) => expect.closeTo(v, 9)));
+    expect(z).toMatchObject({ x: 5, y: 6, dirX: 0, dirY: 1, clipM: 2 });
+    expect(z.k).toBeCloseTo(MolotovFires.scaleAt(z, 2), 9);
+    fires.handle(lit(3), 2.1);
+    expect(fires.ids([])).toEqual([3]);
+    expect(z.x).toBe(5);
+    fires.handle(lit(5), 2.1);
+    expect(fires.ids([]).sort()).toEqual([3, 5]);
+    fires.handle({ type: "molotov.burning", zones: [] }, 2.2);
+    expect(fires.live).toHaveLength(0);
+  });
+});

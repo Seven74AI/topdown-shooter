@@ -14,6 +14,8 @@
   "lookAwayEveryS": 15,
   "lookAwayS": 1.5,
   "flankWithinM": 6,
+  "coldM": 6,
+  "coldBackM": 2,
   "flankDistM": 1.4,
   "flankMarginDeg": 30,
   "flankKeepS": 2,

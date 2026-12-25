@@ -1,7 +1,7 @@
 import type { Balance } from "../config/balance";
 import { err, ok, type Result } from "../core/result";
 import type { World } from "../core/world";
-import { createSlot, type Loadout, type WeaponSlot } from "../combat/loadout";
+import { createSlot, type Loadout, type WeaponSlot, flameSlotOnly, flameWeapons } from "../combat/loadout";
 import { upgradePrice, type WeaponId } from "../combat/weapons";
 import { spendMoney, type SpendError } from "./economy";
 import { buyConsumable, isConsumable } from "./consumables";
@@ -212,12 +212,12 @@ export function crateRefusal(loadout: Loadout, weapon: WeaponId, level: number):
 export interface CrateOutcome {
   /** The slot the weapon goes into, or −1 when it can't be taken (`already_have`). */
   slot: -1 | 0 | 1;
-  /** "empty" (second slot free), "upgrade" (carried below `level`), "replace" (both full: the active slot). */
+  /** "empty" (second slot free), "upgrade" (carried below `level`), "replace" (both full: the active slot; a second flame weapon: the first one's). */
   how: "empty" | "upgrade" | "replace" | "refused";
 }
 
 /** Story 6.9 (D8–D10): where the crate's weapon would go. Pure; fills `out`. */
-export function crateOutcome(loadout: Loadout, weapon: WeaponId, level: number, out: CrateOutcome): CrateOutcome {
+export function crateOutcome(balance: Balance, loadout: Loadout, weapon: WeaponId, level: number, out: CrateOutcome): CrateOutcome {
   if (crateRefusal(loadout, weapon, level) !== null) {
     out.slot = -1;
     out.how = "refused";
@@ -231,7 +231,7 @@ export function crateOutcome(loadout: Loadout, weapon: WeaponId, level: number, 
     out.slot = 1;
     out.how = "empty";
   } else {
-    out.slot = loadout.active;
+    out.slot = flameSlotOnly(flameWeapons(balance), loadout.slots[0].weapon, loadout.slots[1].weapon, weapon) ?? loadout.active; // Story 15.5
     out.how = "replace";
   }
   return out;
@@ -244,14 +244,14 @@ const crateOut: CrateOutcome = { slot: -1, how: "refused" };
  * wallet, no build-phase check). An empty second slot takes it (the active slot stays: D9); the
  * same weapon carried below `level` becomes `level` with a full magazine (D10); both slots full →
  * the ACTIVE slot is replaced by a fresh slot at `level` (its upgrades are lost; reload and swap
- * cancelled: D8). Refused (−1) when already carried at `level` or higher (G7). Emits
+ * cancelled: D8), or for a second flame weapon the first one's slot, in hand or not (Story 15.5: `flameSlotOnly`). Refused (−1) when already carried at `level` or higher (G7). Emits
  * `weapon.crate_taken`. Returns the slot, or −1.
  */
 export function giveCrateWeapon(world: World, playerId: string, weapon: WeaponId, level: number): -1 | 0 | 1 {
   const p = world.players.get(playerId);
   if (!p) return -1;
   const lo = p.loadout;
-  const o = crateOutcome(lo, weapon, level, crateOut);
+  const o = crateOutcome(world.balance, lo, weapon, level, crateOut);
   if (o.slot < 0) return -1;
   const slot = o.slot as 0 | 1;
   const fresh = createSlot(world.balance, weapon);
@@ -263,7 +263,7 @@ export function giveCrateWeapon(world: World, playerId: string, weapon: WeaponId
     s.reloadTicks = 0;
   } else {
     lo.slots[slot] = fresh;
-    if (o.how === "replace") lo.swapTicks = 0;
+    if (o.how === "replace" && slot === lo.active) lo.swapTicks = 0; // (the other slot: what is in hand, and a swap, go on)
   }
   world.events.emit({ type: "weapon.crate_taken", playerId, weapon, slot, level });
   // Story 7.4 (K7, AC 9): given whatever the mask; a weapon outside the taker's pool is remembered for Results.

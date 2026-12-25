@@ -31,7 +31,8 @@ import { LAMP, LAMP_GLOW, nightAt } from "./palette";
 import { ATLAS_FX, FX_GLOW, FX_LAMP_DARK, FX_VIGNETTE, ensureAtlases, type AtlasCanvas } from "./spriteAtlas";
 import { hash } from "./spriteArt";
 import { addCanvasTexture, releaseCanvas, type GeneratedTexture } from "./canvasTexture";
-import { lookKey, staticKey } from "./stageFilter";
+import { lookKey, onlyFiresOut, staticKey } from "./stageFilter";
+import { coldStatsOf } from "../coldAir";
 import { damageTickPulse } from "./fireRing";
 import { FireView } from "./FireView";
 import { RebuildPhase, textureRegistry } from "../gfx/textureRegistry";
@@ -138,6 +139,10 @@ export class CityView {
   /** Top, bottom, left, right edge bands. */
   private readonly vignette: Phaser.GameObjects.Image[] = [];
   private shownKey = -1;
+  /** Story 15.5: `shownKey` without the fires, how many burned then, and whether fires went out that the ground still shows lit. */
+  private shownRest = -1;
+  private shownFires = 0;
+  private groundStale = false;
   private shownBaseKey: string | null = null;
   /** Story 9.2 review M3: the sliced stage bake, and the base key it is baking. */
   readonly slicer = new SlicedBake();
@@ -506,6 +511,20 @@ export class CityView {
     // Story 10.1 (B5): the Light glow setting re-bakes the overlay once on change (the cached tile base is kept).
     const fx = fxSettings(); // Story 9.6: the effects read their settings through fxQuality
     const key = staticKey(o.stage, o.version, world.decay.fires.length, lookKey(ruinsLookAt(world), collapseStyleAt(world))) * 4 + GLOW_KEY[fx.glow];
+    // Story 15.5: a Firefighter put a car fire out in the middle of a wave. Its flames go now; nothing else of the picture is
+    // worked out again (tens of ms), or, where the ground shows the fire's light, at the next build phase.
+    const rest = staticKey(o.stage, o.version, 0, lookKey(ruinsLookAt(world), collapseStyleAt(world))) * 4 + GLOW_KEY[fx.glow];
+    const burn = world.decay.fires.length;
+    if (this.fireView.dieS === 0) this.fireView.dieS = coldStatsOf(world.balance)?.dieS ?? 0;
+    if (onlyFiresOut(key, this.shownKey, rest, this.shownRest, burn, this.shownFires)) {
+      this.fireView.putOut(world.decay.fires);
+      this.shownKey = key;
+      this.slicer.rekey(key); // a ground still baking, or baked and not yet uploaded, goes on
+      if (this.uploadKey >= 0) this.uploadKey = key;
+      this.shownFires = burn;
+      this.groundStale = !this.fireView.atlas || collapseStyleAt(world) === STYLE_FLOOD;
+    }
+    if (this.groundStale && world.run.phase === "build" && !this.slicer.active) this.shownKey = -1;
     // re-review: a finished sliced change uploads in a frame of its own (no other bake work in it)
     const nowMs = performance.now();
     if (this.uploadKey >= 0 && this.pendingScene) {
@@ -526,6 +545,9 @@ export class CityView {
         this.shownKey = key;
         this.showStage(world);
       }
+      this.shownRest = rest;
+      this.shownFires = burn;
+      this.groundStale = false;
     }
     if (this.slicer.active && this.slicer.pump(SLICE_BUDGET_MS, this.nowMs, this.flushBacks)) {
       this.uploadKey = this.slicer.lastKey; // the last step landed: the upload is next frame's first thing

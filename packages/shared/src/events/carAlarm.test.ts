@@ -196,6 +196,18 @@ describe("Story 6.8 F5: the alarm pulls, it doesn't teleport or trap", () => {
     expect(farLured).toBe(false);
   });
 
+  it("Story 15.5: the alarm lures a Firefighter exactly as a Walker, not one 15.5 m out", () => {
+    const lured = (type: "walker" | "firefighter", x: number): number => {
+      const { world } = sounding();
+      const id = spawnZombie(world, type, x, 19, true);
+      tickN(world, 2);
+      return world.zombies.lureTicks[id]!;
+    };
+    expect(lured("walker", 38)).toBeGreaterThan(0);
+    expect(lured("firefighter", 38)).toBe(lured("walker", 38));
+    expect([lured("walker", 44.25 - 15.6), lured("firefighter", 44.25 - 15.6)]).toEqual([0, 0]);
+  });
+
   it("a lured zombie still bites a standing player who comes within 2 m; one 3 m away is not chased", () => {
     const { world, players } = sounding();
     const p = players[0]!;

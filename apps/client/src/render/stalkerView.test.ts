@@ -242,6 +242,26 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
     }
   });
 
+  it("alone: a new one in the same slot, frozen at the same place, faces the player, not where the old one looked", () => {
+    const g = stage();
+    addPlayer(g.w, "p1", 24.1, 26);
+    g.run(0.1, 0);
+    g.stop(FROZEN);
+    g.draw();
+    expect(g.img().rotation).toBe(0);
+    const [x, y, gen] = [g.z.x[g.id] as number, g.z.y[g.id] as number, g.z.generation[g.id]];
+    killZombie(g.w, g.id, "p1", "pistol");
+    g.w.tick += 1000; // the slot is held for a moment before it is used again
+    let id = -1;
+    for (let i = 0; i < 2000 && id !== g.id; i++) id = spawnZombie(g.w, "stalker", 2, 16); // until its slot comes round
+    expect(id).toBe(g.id);
+    expect(g.z.generation[id]).not.toBe(gen);
+    [g.z.x[id], g.z.y[id]] = [x, y];
+    g.stop(FROZEN);
+    g.draw();
+    expect(g.img().rotation).toBeCloseTo(Math.PI / 2, 5);
+  });
+
   it("a phone that joins while it stands: its frozen picture shows as soon as that one is baked, the others may still be missing", () => {
     clearCharCacheForTests();
     const g = stage();

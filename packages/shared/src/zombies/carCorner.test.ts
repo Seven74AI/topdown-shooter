@@ -305,5 +305,8 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * counts have 11 places instead of 10 (checked: with the old version string and 10 places 1977449720 comes back).
  * Its review: re-pinned (was 4084306514) only because its windup of 0.6 s instead of 0.55 s changes `balance.version` (checked the same way:
  * 1977449720 comes back).
+ * Story 15.5: re-pinned (was 582302106) only because the Firefighter's numbers and `bots.json` (`coldM`, `coldBackM`) change
+ * `balance.version` and the four per-type wave counts have 12 places instead of 11 (checked on the merge with 15.4: with master's
+ * version string and 11 places 582302106 comes back).
  */
-const GOLDEN_DIGEST = 582302106;
+const GOLDEN_DIGEST = 1179533882;

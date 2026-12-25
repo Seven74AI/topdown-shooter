@@ -6,6 +6,7 @@ import { createWorld, step, type World } from "../core/world";
 import { snapshotWorld } from "../core/worldSnapshot";
 import { DOWNTOWN_MAP } from "../map/downtown";
 import { addPlayer } from "../player/player";
+import { isBossWave } from "../boss/bossState";
 import { applyStartWave } from "../run/devStartWave";
 import { skipWave, startBuild, startWave } from "../run/runStateMachine";
 import { TWIST_KINDS, type TwistKind } from "../twists/twistState";
@@ -17,6 +18,7 @@ import { castAlive, castMask, castPictures, setCastMask, castTypeArriving, creat
 const balance = loadBalance();
 const SCREAMER = zombieTypeIndex("screamer");
 const RIOT = zombieTypeIndex("riot");
+const FIREFIGHTER = zombieTypeIndex("firefighter"); // Story 15.5
 const BRUTE = zombieTypeIndex("brute");
 const SLEEPER = zombieTypeIndex("sleeper"); // Story 15.2: its own numbers are in `zombies/sleeper.test.ts`
 const STALKER = zombieTypeIndex("stalker"); // Story 15.4: `zombies/stalker.test.ts`
@@ -74,23 +76,30 @@ describe("Story 15.1: the draw (AC 1, 2)", () => {
     expect(screamers).toBeGreaterThan(110);
     expect(screamers).toBeLessThan(190);
     const w = world();
-    const [trick, , , surprise] = w.cast.types;
-    expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, trick, STALKER, -1, RIOT, surprise, -1, -1, -1, -1]); // Story 15.4: today's pool has a hunter, the Stalker in wave 5
+    const [trick, , tank, surprise] = w.cast.types;
+    expect(Array.from({ length: 12 }, (_, i) => castTypeArriving(w, i + 1))).toEqual([-1, -1, -1, trick, STALKER, -1, tank, surprise, -1, -1, -1, -1]); // Story 15.4: today's pool has a hunter, the Stalker in wave 5
   });
 
-  it("Story 15.3: 600 seeds of today's pool: wave 4 brings the Screamer, the Sleeper or the Looter, a third each, wave 8 one of the other two; wave 5 always the Stalker (Story 15.4)", () => {
+  it("Story 15.3: 600 seeds of today's pool: wave 4 brings the Screamer, the Sleeper or the Looter, a third each, wave 7 the Riot zombie or (Story 15.5) the Firefighter, half each, wave 8 one of the ones left; wave 5 always the Stalker (Story 15.4)", () => {
     const three = [SCREAMER, SLEEPER, zombieTypeIndex("looter")];
+    const two = [RIOT, FIREFIGHTER];
+    const tanks = [0, 0];
+    const tanksLast = [0, 0];
     const seen = [0, 0, 0];
     const last = [0, 0, 0];
     for (let seed = 1; seed <= 600; seed++) {
       const [trick, hunter, tank, surprise] = drawOf(balance.waves.cast.families as string[][], seed) as [number, number, number, number];
-      expect([hunter, tank]).toEqual([STALKER, RIOT]);
-      expect(surprise).not.toBe(trick);
+      expect(hunter).toBe(STALKER);
+      expect([trick, tank]).not.toContain(surprise);
       seen[three.indexOf(trick)]!++;
-      last[three.indexOf(surprise)]!++;
+      tanks[two.indexOf(tank)]!++;
+      if (two.includes(surprise)) tanksLast[two.indexOf(surprise)]!++;
+      else last[three.indexOf(surprise)]!++;
     }
-    for (const n of [...seen, ...last]) expect(n).toBeGreaterThan(160);
-    expect([...seen, ...last].reduce((a, b) => a + b)).toBe(1200);
+    for (const n of seen) expect(n).toBeGreaterThan(160);
+    for (const n of tanks) expect(n).toBeGreaterThan(250);
+    for (const n of [...last, ...tanksLast]) expect(n).toBeGreaterThan(70);
+    expect([...seen, ...tanks, ...last, ...tanksLast].reduce((a, b) => a + b)).toBe(1800);
   });
 
   it("Story 15.3: one Looter a wave, whatever the players, from its wave to wave 9, and one alive", () => {
@@ -164,7 +173,7 @@ describe("Story 15.1: the draw (AC 1, 2)", () => {
     Object.assign(cold.cast, createCastState());
     startWave(cold);
     expect([cold.cast.drawn, ...cold.cast.types]).toEqual([true, ...world().cast.types]);
-    expect(cold.cast.types[2]).toBe(RIOT);
+    expect([RIOT, FIREFIGHTER]).toContain(cold.cast.types[2]);
   });
 
   it("no other stream moves: 100 seeds have the same events, twists, objective, loot, shop and wave 1 with and without the draw", () => {
@@ -201,7 +210,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     for (const [n, rows] of Object.entries(TABLE)) {
       rows.forEach(([walker, runner, crawler, spitter, bloater, screamer, riot, brute], i) => {
         const w = atWave(Number(n), { players: 4 - i });
-        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0 });
+        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0 });
         expect([w.waves.size, sum(w)]).toEqual([SIZES[Number(n)]?.[i], SIZES[Number(n)]?.[i]]);
       });
     }
@@ -244,11 +253,26 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     rows.forEach((row, i) => {
       const w = atWave(from + i, opts);
       const [walker, runner, crawler, spitter, bloater, screamer, riot, brute] = row;
-      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0 });
+      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0 });
       expect([w.waves.size, sum(w)]).toEqual([sizes[i], sizes[i]]);
     });
   });
 
+  it("no new zombie ever arrives in a boss wave (its card would lie under the Behemoth's bar): 300 seeds, 60 waves, with and without Stay", () => {
+    let cards = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const w = createWorld({ balance, seed });
+      drawCast(w);
+      for (const endless of [false, true])
+        for (let wave = 1; wave <= 60; wave++) {
+          w.run.endless = endless;
+          if (castTypeArriving(w, wave) < 0) continue;
+          cards++;
+          expect(isBossWave(balance, wave, endless), `seed ${seed} wave ${wave}`).toBe(false);
+        }
+    }
+    expect(cards).toBeGreaterThan(300);
+  });
   it("none in waves 1 to 3, nor in a dev start at wave 10; every endless wave has the whole pool", () => {
     for (const n of [1, 2, 3]) expect(special(atWave(n)).slice(1)).toEqual([0, 0]);
     const ten = createWorld({ balance, seed: 5, map: DOWNTOWN_MAP, systems: noAi });

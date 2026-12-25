@@ -115,7 +115,7 @@ export function placedOutput(c: BaseAudioContext, out: AudioNode, x: number, y: 
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "twitch", "rise", "steal", "paid", "shove", "smart", "freeze", "stands"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "twitch", "rise", "steal", "paid", "shove", "smart", "freeze", "stands", "breath", "douse"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
@@ -128,6 +128,8 @@ export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   steal: 2, paid: 1,
   // Story 15.4: one Stalker at a time
   freeze: 1, stands: 1,
+  // Story 15.5: two Firefighters at most; what goes out is heard once a second
+  breath: 2, douse: 2,
   scream: 3, shield: 4, shove: 8, smart: 2,
 });
 /**
@@ -689,6 +691,9 @@ export const CUES: Readonly<Record<string, Cue>> = {
   // Story 15.4 (designer 2026-12-24: ST1-A, ST3-A): the levels are in the clips here too, one factor for the three (as loud as the running feet's peaks allow)
   zombie_stalker_freeze: { type: "freeze", clips: ["z_stalker_freeze"], gain: 1.95, holdS: hold(0.8), play: (c, o, t) => void clip(c, o, "z_stalker_freeze", t, opts().rate_(jit(0.03))) },
   zombie_stalker_stands: { type: "stands", clips: ["z_stalker_stands"], gain: 1.95, holdS: hold(1.6), play: (c, o, t) => void clip(c, o, "z_stalker_stands", t, opts().rate_(jit(0.03))) },
+  // Story 15.5 (designer 2026-12-24: FF1-B, FF2-B): the same
+  zombie_firefighter_breath: { type: "breath", clips: ["z_firefighter_breath"], gain: 2.4, holdS: hold(3.4), play: (c, o, t) => void clip(c, o, "z_firefighter_breath", t, opts().rate_(jit(0.04))) },
+  fire_doused: { type: "douse", clips: ["z_fire_doused"], gain: 2.4, holdS: hold(1.45), play: (c, o, t) => void clip(c, o, "z_fire_doused", t, opts().rate_(jit(0.04))) },
   objective_done_generator: done(DONE_ENDING.generator),
   objective_done_truck: done(DONE_ENDING.truck),
   objective_done_radio: done(DONE_ENDING.radio),

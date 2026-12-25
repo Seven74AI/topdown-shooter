@@ -342,6 +342,7 @@ export function decayMutate(world: World, stage: number): boolean {
   const walls = hasWall(world);
   if (walls) captureStageRegion(world);
   const changed = applyDecayStage(world, stage, world.decay.variants, fireExpiry(world, stage, coming));
+  world.decay.dyingTicks.fill(0); // Story 15.5: what a Firefighter was putting out is out now (`fireExpiry`)
   const lit = newlyLitFires(world); // Story 4.8 review M1/M2: before they get their end wave
   lightNewFires(world, world.decay.stage, coming);
   if (!changed) return false;

@@ -178,6 +178,17 @@
       "swingReachM": 1.2,
       "maxAlive": 1,
       "stalk": { "watchM": 12, "watchHalfDeg": 35, "lingerS": 0.25, "nearM": 3 }
+    },
+    "firefighter": {
+      "hp": 70,
+      "speedMps": 1.1,
+      "damage": 15,
+      "attackIntervalS": 1.5,
+      "radiusM": 0.35,
+      "reward": 12,
+      "maxAlive": 2,
+      "hearsScream": true,
+      "cold": { "radiusM": 3, "dieS": 0.5 }
     }
   },
   "spitCaps": { "maxLiveSpits": 24, "maxLivePuddles": 32 },

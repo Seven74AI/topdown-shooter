@@ -215,7 +215,7 @@ describe("Fire Axe knockback in the swing (F2, F3)", () => {
     rebuildGrid(grid, s.world.zombies.aliveIds, s.world.zombies.aliveCount, vx, vy);
     s.world.zombies.y[z] = PY + 1.0;
     rebuildGrid(s.world.zombieGrid, s.world.zombies.aliveIds, s.world.zombies.aliveCount, s.world.zombies.x, s.world.zombies.y);
-    expect(swingMelee(s.world, s.p as PlayerState, "fire_axe", AXE, AXE.damage, 1, 0, { x: vx, y: vy, facing: s.world.zombies.facing, grid, lyingIds: new Int32Array(0), lyingCount: 0 })).toBe(1);
+    expect(swingMelee(s.world, s.p as PlayerState, "fire_axe", AXE, AXE.damage, 1, 0, { x: vx, y: vy, facing: s.world.zombies.facing, grid, lyingIds: new Int32Array(0), lyingCount: 0, coldIds: new Int32Array(0), coldCount: 0 })).toBe(1);
     expect(s.world.zombies.x[z]).toBeCloseTo(PX + 2.5, 5); // +1.5 east (the rewound direction)
     expect(s.world.zombies.y[z]).toBeCloseTo(PY + 1.0, 5); // from the present position
   });

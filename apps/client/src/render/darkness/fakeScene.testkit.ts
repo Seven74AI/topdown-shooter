@@ -47,7 +47,7 @@ export class FakeObject {
     this.frame = f;
     return this;
   }
-  setTexture(t: string, f?: string): this {
+  setTexture(t = "", f?: string): this {
     this.texture = t;
     if (f !== undefined) this.frame = f;
     return this;

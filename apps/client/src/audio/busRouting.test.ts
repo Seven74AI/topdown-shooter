@@ -176,7 +176,7 @@ describe("Story 9.8: bus routing", () => {
       expect(voiceStats.stolen - before.stolen + voiceStats.skipped - before.skipped, label).toBe(0);
     }
     // Epic 15's too (as many as may play at once, stopped, and the same again: none is stolen or left out)
-    for (const [cue, n] of [["zombie_sleeper_twitch", 1], ["zombie_sleeper_rise", 3], ["zombie_looter_steal", 2], ["zombie_looter_paid", 1], ["zombie_stalker_freeze", 1], ["zombie_stalker_stands", 1]] as const) {
+    for (const [cue, n] of [["zombie_sleeper_twitch", 1], ["zombie_sleeper_rise", 3], ["zombie_looter_steal", 2], ["zombie_looter_paid", 1], ["zombie_stalker_freeze", 1], ["zombie_stalker_stands", 1], ["zombie_firefighter_breath", 2], ["fire_doused", 2]] as const) {
       f.ctx.currentTime += 5;
       for (let i = 0; i < n; i++) sfx.playSfx(cue, 0, 1);
       sfx.stopZombieMomentSounds();

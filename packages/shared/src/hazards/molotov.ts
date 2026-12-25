@@ -1,4 +1,5 @@
 import type { World } from "../core/world";
+import type { LiveMolotov } from "../core/simEvents";
 import { AREA_KIND, clearAreas, createAreaPool, replaced, spawnArea, type AreaPool } from "./areaPool";
 import { consumableStatsAt, molotovConeAt, molotovTicksAt } from "../economy/consumables";
 import { shotBlockT } from "../combat/cover";
@@ -140,6 +141,18 @@ export function molotovZoneAt(world: Readonly<World>, x: number, y: number, r: n
     if (t < 0 || (1 - t) * Math.sqrt(d2) <= faceTol) return i;
   }
   return -1;
+}
+
+/** Story 15.5: the fires that burn now, for a phone that joins or comes back. Allocates: never per tick. */
+export function liveMolotovs(world: Readonly<World>): LiveMolotov[] {
+  const m = world.molotovs;
+  const a = m.areas;
+  const out: LiveMolotov[] = [];
+  for (let i = 0; i < a.capacity; i++) {
+    if (a.active[i] !== 1) continue;
+    out.push({ zoneId: a.id[i] as number, item: m.item[i] as number, x: a.x[i] as number, y: a.y[i] as number, dirX: m.dirX[i] as number, dirY: m.dirY[i] as number, clipM: m.clipM[i] as number, ageTicks: world.tick - (a.bornTick[i] as number), leftTicks: a.ticksLeft[i] as number });
+  }
+  return out;
 }
 
 /** M-C: every live zone counts down once (after the damage pass); at 0 it ends. */

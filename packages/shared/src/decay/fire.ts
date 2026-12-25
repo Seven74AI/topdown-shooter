@@ -13,13 +13,14 @@ import { LYING_SPOTS, applyLyingDamage, lyingPoint, lyingSpot } from "../zombies
 import { isLyingState } from "../zombies/zombieTypes";
 import { circleInFire, type FireRecord } from "./decayState";
 import { DAMAGE_SOURCE_FIRE } from "../core/simEvents";
+import { ageDyingFires, douseFires, firesOutSoon, inColdAir } from "../zombies/firefighter";
 import { bountyKilled, payKill } from "../economy/economy";
 import { ageMolotovZones, molotovStats, molotovZoneAt } from "../hazards/molotov";
 import { consumableAt, consumableStatsAt, molotovTicksAt } from "../economy/consumables";
 
 /**
  * Story 4.8: car fires (FR57, FR53, FR61). The burning zones are `world.decay.fires` (written only
- * by the shared `applyDecayStage`); this module is what they do:
+ * by the shared `applyDecayStage` and `putOutFires`); this module is what they do:
  *
  * - `updateFires` (the `decayTimers` system, last in the tick; server and solo only): per body, every
  *   `decay.json › fire.pulseS` spent inside a zone (its own burn clock, review L4) it takes
@@ -149,6 +150,7 @@ export function updateFires(world: World): void {
   if ((fires.length === 0 && molotovs === 0) || world.teamWiped || world.waves.paused) return;
   const phase = world.run.phase;
   if (phase !== "build" && phase !== "wave") return;
+  douseFires(world); // Story 15.5
   const cars = fires.length > 0;
   if (cars) world.decay.burnTicks++;
   const pulse = ticksFor(world.balance.decay.fire.pulseS);
@@ -175,6 +177,7 @@ export function updateFires(world: World): void {
     const r = world.balance.zombies.types[zombieTypeOf(z, id)]?.radiusM ?? 0;
     const zx = z.x[id] as number;
     const zy = z.y[id] as number;
+    if (inColdAir(world, zx, zy)) continue; // Story 15.5: not even while the fire goes out
     const lies = isLyingState(z.state[id] as number);
     const car = cars && (lies ? lyingInFire(world, id, fires) >= 0 : circleInFire(fires, zx, zy, r));
     const mol = molotovs === 0 ? -1 : lies ? lyingInFire(world, id, null) : molotovZoneAt(world, zx, zy, r);
@@ -228,6 +231,7 @@ export function updateFires(world: World): void {
     firePulse.buildings++;
   }
   ageMolotovZones(world); // Story 5.12 (M-C): after the damage pass
+  ageDyingFires(world); // Story 15.5: the same (it may change `decay.fires`)
 }
 
 /** Module-level callback (no closure per call). */
@@ -278,7 +282,7 @@ export function buildingInFires(fires: readonly FireRecord[], b: Building): bool
  */
 export function fireExpiry(world: Readonly<World>, stage: number, comingWave: number): number {
   const d = world.decay;
-  let out = d.firesOut;
+  let out = firesOutSoon(d); // Story 15.5: one that a Firefighter is putting out is out now
   for (let i = 0; i < d.fireSlots.length; i++) {
     const f = d.fireSlots[i] as FireRecord;
     const bit = 1 << i;

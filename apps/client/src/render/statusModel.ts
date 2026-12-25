@@ -9,6 +9,7 @@ import {
   circleInFire,
   circleOverlapsBox,
   circleOverlapsSector,
+  coldOnWay,
   inHealReach,
   molotovZoneAt,
   shotBlockT,
@@ -75,6 +76,7 @@ const IMPORTANCE_BY_TYPE: Readonly<Record<(typeof ZOMBIE_TYPES)[number], number>
   screamer: 2,
   looter: 2,
   stalker: 2,
+  firefighter: 2,
   riot: 2,
   runner: 1,
   walker: 0,
@@ -150,6 +152,9 @@ export interface FlameConeRec {
   ownerId: string;
   pulseTicks: number;
   igniteTicks: number;
+  /** The flamer's centre (Story 15.5: the cold air counts from there) and the cone's apex, its muzzle. */
+  cx: number;
+  cy: number;
   ox: number;
   oy: number;
   dirX: number;
@@ -212,8 +217,9 @@ export interface MolotovZoneLike {
  */
 export class ClientStatusSources implements StatusSources {
   readonly online = true;
-  readonly cones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, ownerId: "", pulseTicks: 1, igniteTicks: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
+  readonly cones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, ownerId: "", pulseTicks: 1, igniteTicks: 0, cx: 0, cy: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
   coneCount = 0;
+  private readonly muzzleM: number;
   private readonly fireTol: number;
   private readonly acidR: number;
   private readonly acidTol: number;
@@ -223,6 +229,7 @@ export class ClientStatusSources implements StatusSources {
     private readonly molotovs: readonly MolotovZoneLike[] | null,
     private readonly acid: AcidPuddles | null,
   ) {
+    this.muzzleM = balance.player.radiusM + MUZZLE_OFFSET_M;
     this.fireTol = balance.consumables.fireFaceToleranceM;
     const spit = acidSpitOf(balance);
     this.acidR = spit?.puddleRadiusM ?? 0;
@@ -283,6 +290,8 @@ export class ClientStatusSources implements StatusSources {
     c.slot = slot;
     c.pulseTicks = Math.max(1, ticksFor(pulseS));
     c.igniteTicks = igniteS > 0 ? ticksFor(igniteS) : 0;
+    c.cx = ox - dirX * this.muzzleM;
+    c.cy = oy - dirY * this.muzzleM;
     c.ox = ox;
     c.oy = oy;
     c.dirX = dirX;
@@ -313,6 +322,8 @@ function visitFlamer(p: PlayerState): void {
   const half = ((st.coneDeg / 2) * Math.PI) / 180;
   c.slot = p.flameSlot;
   c.ownerId = p.id;
+  c.cx = p.x;
+  c.cy = p.y;
   c.ox = p.x + p.facingX * off;
   c.oy = p.y + p.facingY * off;
   c.dirX = p.facingX;
@@ -433,7 +444,7 @@ export class StatusModel {
   }
 
   /** Review M2: local flame cones this frame (`localConeCount` valid). */
-  readonly localCones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, ownerId: "", pulseTicks: 1, igniteTicks: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
+  readonly localCones: FlameConeRec[] = Array.from({ length: MAX_FLAME_CONES }, () => ({ slot: 0, ownerId: "", pulseTicks: 1, igniteTicks: 0, cx: 0, cy: 0, ox: 0, oy: 0, dirX: 1, dirY: 0, reachM: 0, cosH: 1, sinH: 0 }));
   localConeCount = 0;
 
   /** Zombie slot `id` is under `s` (call only for an alive slot this frame). */
@@ -508,7 +519,7 @@ export class StatusModel {
     for (let i = 0; i < n; i++) {
       const c = list[i];
       // Re-review 1: never the flamer's own cone (online it starts at the DRAWN body, which trails a running flamer).
-      if (c && c.ownerId !== p.id && coneCovers(world, c, p.x, p.y, p.radiusM)) return true;
+      if (c && c.ownerId !== p.id && coneCovers(world, c, p.x, p.y, p.radiusM) && !coldOnWay(world, c.cx, c.cy, p.x, p.y)) return true; // (Story 15.5: the jet ends at the cold air)
     }
     return false;
   }
@@ -640,6 +651,7 @@ export class StatusModel {
       for (let i = 0; i < src.coneCount; i++) {
         const c = src.cones[i];
         if (!c || c.slot < 0 || c.slot >= MAX_FLAME_CONES || !coneCovers(world, c, x, y, r)) continue;
+        if (coldOnWay(world, c.cx, c.cy, x, y)) continue; // Story 15.5: as in the sim, no flame reaches it and its clock waits
         const ci = id * MAX_FLAME_CONES + c.slot;
         let clock = this.flameClock[ci] as number;
         for (let t = 0; t < steps; t++) {

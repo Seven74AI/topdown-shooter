@@ -29,6 +29,11 @@ export const PROJECTILE_POOL_CAPACITY = 512;
 /** Projectiles spawn this far outside the shooter's body (server `firing.ts` and the client's own shots, Story 2.7). */
 export const MUZZLE_OFFSET_M = 0.1;
 
+/** A flame weapon with a cone this wide (degrees) is a torch: its flames fill the cone. A narrower one is a jet. */
+export const TORCH_CONE_DEG = 40;
+/** How much of its cone a jet's drawn flames fly in (their middles; `flameJet.test.ts` holds the drawing to it). */
+export const JET_FLAME_SHARE = 0.75;
+
 /**
  * Story 3.4 (review H2): the build lattice. A building's min corner sits on a lattice point, sent as
  * uint8 indices in these units (48 × 32 m → 0–96 × 0–64); footprints are multiples of it, so every

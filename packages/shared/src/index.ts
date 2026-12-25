@@ -4,7 +4,9 @@ export {
   GAME_TITLE,
   GRID_CELL_M,
   INPUT_QUEUE_TARGET,
+  JET_FLAME_SHARE,
   MUZZLE_OFFSET_M,
+  TORCH_CONE_DEG,
   PROJECTILE_POOL_CAPACITY,
   REWIND_MAX_TICKS,
   TICK_DT_S,
@@ -251,7 +253,7 @@ export {
 } from "./net/hordeFormat";
 export { HordeStreamDecoder, isFarRefreshTick } from "./net/hordeStream";
 export { inRect, viewRect, type Rect } from "./net/interest";
-export { activeSlot, createLoadout, createSlot, setLoadout, validLevel, type Loadout, type WeaponSlot } from "./combat/loadout";
+export { activeSlot, createLoadout, createSlot, flameSlotOnly, flameWeapons, setLoadout, validLevel, type Loadout, type WeaponSlot } from "./combat/loadout";
 export { fuelTicksOf, hasMagazine, isFlame, isGun, isLauncher, isMelee, magazineOf, playerWeaponDamage, reloadSecondsFor, upgradePrice, usesAmmo, weaponDamage, weaponIds, weaponStats, type WeaponId } from "./combat/weapons";
 // Story 5.4: flames, ignites and the friendly-fire rule
 export { FLAME_SLOTS, NO_FLAME_SLOT, flameStats, flameTick, resetFlameClocks, updateIgnites } from "./combat/flame";
@@ -704,10 +706,14 @@ export {
   type ThrowStats,
 } from "./economy/consumables";
 export { consumableCounters, createThrowAim, launcherRangeInHand, rememberAim, throwAimLength, throwDirection, throwVariant, tryUseConsumable, useConsumables, type ThrowAim } from "./combat/consumables";
-export { clearMolotovZones, createMolotovZones, igniteMolotov, molotovStats, molotovZoneAt, type MolotovZones } from "./hazards/molotov";
+export { clearMolotovZones, createMolotovZones, igniteMolotov, liveMolotovs, molotovStats, molotovZoneAt, type MolotovZones } from "./hazards/molotov";
 export { clipConeOutline, coneClipCm, coneDirX, coneDirY, coneEaseOut, coneHeading, coneOutline, coneScaleAt, molotovConeShape, sdConeFull, sdMolotovZone, type MolotovConeConfig, type MolotovConeShape } from "./hazards/molotovCone";
 export { type ConsumableItemStats } from "./config/balanceSchema";
 export { stalkerStats } from "./zombies/stalker"; // Story 15.4
+export { coldOf, coldOnWay, firefighterStats, inColdAir, noteCold } from "./zombies/firefighter"; // Story 15.5
+export type { ColdStats } from "./config/balanceSchema";
+export type { LiveMolotov } from "./core/simEvents";
+export { putOutFires } from "./decay/applyDecayStage";
 export { BAG_SEATS, bagTotal, looterStats, stealOf, startRun, type LooterState } from "./zombies/looter"; // Story 15.3
 export { LYING_SPOTS, layDown, lyingDistance, lyingHitT, lyingShotT, rebuildZombieGrid, sleepOf, sleeperStats } from "./zombies/sleeper"; // Story 15.2
 export { EXPLOSION_KINDS, blastResult, createExplosionSpec, explode, explosionCounters, type ExplosionKind, type ExplosionSpec } from "./combat/explosion";

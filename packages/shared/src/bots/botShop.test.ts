@@ -44,9 +44,12 @@ describe("botShopNext (Story 3.10): the shopping list in order", () => {
   });
 
   it("botWeaponSlot: the empty second slot first, else the one not in hands", () => {
-    expect(botWeaponSlot(self(0))).toBeNull();
-    expect(botWeaponSlot(self(0, "smg", 0))).toBe(1);
-    expect(botWeaponSlot(self(0, "smg", 1))).toBe(0);
+    expect(botWeaponSlot(balance, self(0), "shotgun")).toBeNull();
+    expect(botWeaponSlot(balance, self(0, "smg", 0), "shotgun")).toBe(1);
+    expect(botWeaponSlot(balance, self(0, "smg", 1), "shotgun")).toBe(0);
+    // Story 15.5: a second flame weapon replaces the first, also the one in hands
+    expect(botWeaponSlot(balance, self(0, "flamethrower", 1), "gas_torch")).toBe(1);
+    expect(botWeaponSlot(balance, self(0, "flamethrower", 1), "shotgun")).toBe(0);
   });
 });
 

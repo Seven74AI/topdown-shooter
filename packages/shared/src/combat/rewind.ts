@@ -1,5 +1,6 @@
 import { GRID_CELL_M, ZOMBIE_HISTORY_TICKS, ZOMBIE_POOL_CAPACITY } from "../config/constants";
 import { isLyingState } from "../zombies/zombieTypes";
+import { coldOf } from "../zombies/firefighter";
 import { createSpatialGrid, rebuildGrid, type SpatialGrid } from "../core/spatialGrid";
 import type { World } from "../core/world";
 import type { DistrictBounds } from "../map/placeholderMap";
@@ -43,6 +44,9 @@ export interface ZombieView {
   /** Story 15.2: the Sleepers that lay then (not in the grid), also those that have got up since. */
   readonly lyingIds: Int32Array;
   lyingCount: number;
+  /** Story 15.5: the Firefighters there then that live now. */
+  readonly coldIds: Int32Array;
+  coldCount: number;
 }
 
 /** Scratch for `rewoundView` (preallocated per World; not simulation state). */
@@ -76,6 +80,8 @@ export function createRewoundView(map: DistrictBounds, capacity = ZOMBIE_POOL_CA
     grid: createSpatialGrid(map, GRID_CELL_M, capacity),
     lyingIds: new Int32Array(capacity),
     lyingCount: 0,
+    coldIds: new Int32Array(capacity),
+    coldCount: 0,
     ids: new Int32Array(capacity),
     count: 0,
     builtTick: Number.NaN,
@@ -157,6 +163,7 @@ export function rewoundView(world: World, at: number): ZombieView | null {
   const b1 = r1 * cap;
   let n = 0;
   v.lyingCount = 0;
+  v.coldCount = 0;
   for (let i = 0; i < z.aliveCount; i++) {
     const id = z.aliveIds[i] as number;
     const gen = z.generation[id] as number;
@@ -182,6 +189,7 @@ export function rewoundView(world: World, at: number): ZombieView | null {
     v.y[id] = y0 + (y1 - y0) * f;
     v.facing[id] = h.facing[b0 + id] as number;
     v.ids[n++] = id;
+    if (coldOf(world, id)) v.coldIds[v.coldCount++] = id;
   }
   v.count = n;
   rebuildGrid(v.grid, v.ids, n, v.x, v.y);
