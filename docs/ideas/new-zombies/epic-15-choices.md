@@ -21,5 +21,6 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 11 | 15.3 | (withdrawn, logged by mistake: the approved rule stands, a Looter follows standing players only) | | | | |
 | 12 | 15.3 | A Spitter keeps its distance from you; does a Looter near you change that? | No | It counts as cover | Simpler, hard to notice | One condition |
 | 13 | 15.4 | How far does the Stalker's blow reach? | 1.2 m past touching: running straight away doesn't save you, turning round does | 0.3 m, like the Riot zombie: whoever keeps walking is never hit | Your rule is "keep watching it" | One number |
+| 14 | 15.5 | **Changes the shop.** A player can own only flame weapons (Flamethrower + Gas torch); alone against a Firefighter they could never end the wave | Nobody can own two flame weapons without another weapon: the second one (shop or crate) replaces the first | Change nothing, or no Firefighter when everybody has only fire | Nobody gets stuck, and few people play that pair | One shop rule |
 
 Decided by the designer, for the record: no body within 6 m of the players' start ("A", 2026-12-24).
