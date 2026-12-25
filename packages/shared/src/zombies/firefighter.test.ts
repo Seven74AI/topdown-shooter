@@ -287,6 +287,11 @@ describe("Story 15.5: the Firefighter", () => {
       const wide = (Math.asin(COLD.radiusM / 4) * 180) / Math.PI; // what its cold air covers, 4 m from the flamer
       expect(hits(weapon, d, "firefighter", half + wide + 1, 4), `${weapon}: just beside the cone`).toBe(ever);
       const inIt = hits(weapon, d, "firefighter", half + wide - 1.5, 4); // it takes 1.5 degrees of the cone's far side
+      if (weapon === "flamethrower") {
+        // straight ahead: the cone ends 6.5 m from the flamer's centre (0.4 body, 0.1 nozzle, 6 reach)
+        expect(hits(weapon, d, "firefighter", 0, 6.4 + COLD.radiusM).split(" ").length).toBeLessThan(ever.split(" ").length);
+        expect(hits(weapon, d, "firefighter", 0, 6.6 + COLD.radiusM)).toBe(ever);
+      }
       if (weapon === "gas_torch") expect(inIt).toBe(ever);
       else expect(inIt.split(" ").length).toBeLessThan(ever.split(" ").length);
     }
@@ -638,6 +643,24 @@ describe("Story 15.5: the Firefighter", () => {
       p.loadout.active = 1; // its pistol by its own choice
       go(40);
       expect([swaps.length, p.loadout.active]).toEqual([4, 1]);
+    });
+
+    it("once the weapon it put away is sold, a new flame weapon stays where the shop put it", () => {
+      for (const sold of [false, true]) {
+        const { w, p } = open("flamethrower", "pistol");
+        const g = put(w, "firefighter", 15, 16);
+        const v = createBotView();
+        const look = (): boolean => (botViewFromWorld(w, "p0", v), v.coldSwap);
+        expect(look()).toBe(true);
+        p.loadout.active = 1;
+        expect(look()).toBe(false);
+        const [flame] = p.loadout.slots;
+        if (sold) p.loadout.slots[0] = open("smg").p.loadout.slots[0];
+        look();
+        p.loadout.slots[0] = flame;
+        killZombie(w, g, null, "cheat");
+        expect(look(), `sold ${sold}`).toBe(!sold);
+      }
     });
 
     it("no second press while a swap is on", () => {

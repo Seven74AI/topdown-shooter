@@ -140,14 +140,14 @@ Eight runs are few, so seeds 9 to 24 as well:
 | 2 | 7.6 → 7.8 | 3.8 → 4.2 | 0.0 → 0.0 |
 | 4 | 9.1 → 9.0 | 7.0 → 7.1 | 0.4 → 0.3 |
 
-Over all 24 seeds the waves cleared are 7.8 → 7.7 (2 bots) and 8.9 → 8.6 (4 bots): no clear change. Fewer runs with 4 bots clear wave 10: 3 of 24 → 0 of 24, too few to call. Measured again after the review, when bots began to take their flame weapon back: only the downs and losses with 4 bots moved a little.
+Over all 24 seeds the waves cleared are 7.8 → 7.7 (2 bots) and 8.9 → 8.6 (4 bots): no clear change. Fewer runs with 4 bots clear wave 10: 3 of 24 → 0 of 24. That is the cast draw and chance, not him: the reviewer ran seeds 25 to 48 too (4 clears with him, 4 without), and with his cold air shrunk to 1 cm the counts stay 0 and 4. Measured again after the review, when bots began to take their flame weapon back: only the downs and losses with 4 bots moved a little.
 
 Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires out for good; 2 bots with Flamethrower and Pistol change weapons and every wave ends, also with a Behemoth in waves 3 and 6.
 
 ### Checks
 
 - Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-5-firefighter/`, low effects, blackout, the shop. Online: two phones and a third that joined later (car fire out on both, jet cut and mist on both, the same fires for who joined later). Run again on the final code. The Behemoth and a teammate behind the cold air were not played online in a browser.
-- `gate:fast` green after the review fixes (6,983 tests, 62 skipped, build and cheat scan). The whole slow suite after them: 1,056 of 1,056. The feedback art check is green.
+- `gate:fast` green after the review fixes (6,985 tests, 62 skipped, build and cheat scan). The whole slow suite after them: 1,056 of 1,056. The feedback art check is green.
 - After the review fixes, in a browser: a fire going out during a street bake and before its upload, and the cut jet in a blackout, solo. The other fixes are held by tests only; the stills were not taken again.
 - **Not checked:** a real phone or GPU; the sounds by ear; in a browser: a drop and return (room test only), a teammate's flame beside him, an app switch, endless, the other cities.
 - The wire bots of `tools/bots/botClient.ts` don't keep away from Firefighters or change weapons for them; the run bots do.
@@ -166,9 +166,11 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 | [x] L4 | A hiss for a zombie that had burnt out while no Firefighter lived | What the view remembered is forgotten when none lives |
 | [x] L5 | A bot never took its flame weapon back | It does once none is within 8 m (`bots.json`: `coldM` 6 + `coldBackM` 2), and only a weapon it put away itself |
 | [x] L6 | A fire that went out during a sliced bake took the full path | Proven in a browser first: flames gone at once, the bake started again; at a waiting upload, two bakes in one frame. Now the flames fade, the bake goes on and uploads once (same browser run, and a test) |
-| [x] L7 | In a blackout the jet's light was longer than the cut jet | It is as long as the free way, at most `flameLightM` |
+| [x] L7 | In a blackout the jet's light was longer than the cut jet | It ends where the cold air begins |
 
 **Guards that no test held** now have one each: the mirror's `noteCold` and `coldCount = 0`; the rewound view for the Behemoth, a teammate and a lying Sleeper; the torch's whole cone; the ages of `fire.doused`, `molotov.doused` and `molotov.burning`; the patch's variants; the next molotov's fade; the floor light's length; the burnt death a Firefighter never has; `live` on the hiss; mist off the screen; the ground made again later; `swapTicks`; `dyingTicks` in the digest. Removed as without effect: `obstacles.stage` in `mirrorDecay.ts` (it only changes together with `decay.stage`). The early way out in `flameOnBoss` became the rule of L2.
+
+**Re-review, round 1** (commits `a5977f16`, `ab803d18`): no high or medium. Taken along: the light's disc still reached half its length into the cold air (L7, now it ends at its edge); tests for a sold flame weapon, the scene handing the cold air to the darkness, and the nozzle in the cone's reach. Checked by the main session.
 
 The mist's ceiling for two Firefighters now really has two mists (128 puffs), for a jet too.
 

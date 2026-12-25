@@ -16,6 +16,7 @@ import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { fakeScene, type FakeObject } from "./darkness/fakeScene.testkit";
 import { MIST, mistAlpha, mistPuff, mistReach } from "./firefighterPlan";
 import type { MolotovZoneDraw } from "./molotovFx";
+import gameScene from "../scenes/GameScene.ts?raw";
 
 const balance = loadBalance();
 const R = balance.zombies.types.firefighter!.cold!.radiusM;
@@ -412,5 +413,12 @@ describe("Story 15.5: the cold air on my screen", () => {
           seen[cold ? 1 : 0]!++;
         }
     expect(Math.min(...seen)).toBeGreaterThan(1000);
+  });
+});
+
+describe("Story 15.5: the scene hands the one cold air on", () => {
+  it("to the flames when it is made, to the darkness every frame before the plan", () => {
+    expect(gameScene).toMatch(/this\.flameView\.cold = this\.firefighterView\.cold;/);
+    expect(gameScene).toMatch(/const inp = this\.darkInputs;[^}]*inp\.cold = this\.firefighterView\?\.cold \?\? null;[^}]*planDarkness\(plan, world, inp\);/);
   });
 });

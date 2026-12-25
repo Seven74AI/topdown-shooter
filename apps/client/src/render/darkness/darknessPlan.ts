@@ -292,7 +292,8 @@ const addPlayer = (p: PlayerState, id: string): void => {
   // D4: a flame jet lights `flameLightM` round the middle of the jet while it fires.
   if (p.status === "alive" && inp.flamingOf(id) !== "") {
     const len = Math.hypot(fx, fy);
-    const lit = len <= 0 ? 0 : inp.cold ? inp.cold.reach(x, y, fx / len, fy / len, b.flameLightM) : b.flameLightM; // Story 15.5: cut with the jet
+    // Story 15.5: cut with the jet (the disc, `lit` round `lit / 2` ahead, ends where the cold air begins)
+    const lit = len <= 0 ? 0 : inp.cold ? inp.cold.reach(x, y, fx / len, fy / len, b.flameLightM * 1.5) / 1.5 : b.flameLightM;
     if (lit > 0) plan.addDisc(x + (fx / len) * lit * 0.5, y + (fy / len) * lit * 0.5, lit, FLASH_STRENGTH, TINT_FIRE);
   }
 };

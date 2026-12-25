@@ -65,16 +65,20 @@ describe("Story 6.3 darkness plan", () => {
     me.facingX = 1;
     me.facingY = 0;
     const p = new DarknessPlan(B.maxStamps);
+    /** Where the disc's middle is, and where it ends. */
     const jet = (x: number, y = 16): number[] => {
       const cold = new ColdAir();
       cold.add(x, y, 3);
       planDarkness(p, w, inputs({ flamingOf: () => "flamethrower", cold }));
-      return stamps(p).filter((s) => s.tint === TINT_FIRE && s.y === 16 && s.x > 20 && s.x < 22).flatMap((s) => [s.x, s.r]);
+      return stamps(p).filter((s) => s.tint === TINT_FIRE && s.y === 16 && s.x > 20 && s.x < 22).flatMap((s) => [s.x, s.x + s.r].map((v) => Math.round(v * 1e4) / 1e4));
     };
     const L = B.flameLightM;
-    expect(jet(40)).toEqual([20 + L / 2, L]);
-    expect(jet(24, 19.1)).toEqual([20 + L / 2, L]); // beside it
-    expect(jet(24)).toEqual([20.5, 1]); // it begins 1 m ahead
+    const whole = [20 + L / 2, 20 + L * 1.5];
+    expect(jet(40)).toEqual(whole);
+    expect(jet(23 + L * 1.5 + 0.01)).toEqual(whole);
+    expect(jet(24, 19.1)).toEqual(whole); // beside it
+    expect(jet(24)).toEqual([20.3333, 21]); // it begins 1 m ahead: no light past that
+    expect(jet(27)).toEqual([21.3333, 24]);
     expect(jet(22)).toEqual([]);
     planDarkness(p, w, inputs({ flamingOf: () => "flamethrower" }));
     expect(stamps(p).some((s) => s.tint === TINT_FIRE && s.x === 20 + L / 2 && s.r === L)).toBe(true);
