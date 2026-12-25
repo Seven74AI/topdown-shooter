@@ -1,7 +1,7 @@
 # Sprint change proposal: TV mode, one screen and phones as controllers (2026-12-25)
 
 **Trigger:** a new requirement from the designer (2026-12-25): "I'd like to make a mode where a tv is the screen and player use their phone to login and then as controller to move on the TV. Up to 4 players.", then "We can make a dynamic split screen".
-**Mode:** batch. **Scope:** moderate (a new epic, one spike first). **Status: PICKED 2026-12-25** (SP B, PH A, BD A, MX A, DV A). WH was not picked; the designer wrote "I'll test when everything is done". The planning files are edited on branch `claude/intelligent-mayer-357373`; the start date is still to confirm.
+**Mode:** batch. **Scope:** moderate (a new epic, one spike first). **Status: APPROVED 2026-12-25** (SP B, PH A, BD A, MX A, DV A; WH: build before v1, designer: "Before"). The designer tests only at the end ("I won't test anything except when all is done").
 **Picks page (playable):** `docs/art/tv-mode/index.html`.
 
 ## 1. Issue summary
@@ -49,7 +49,7 @@ Rejected: one camera with a limit on how far players may separate (replaced by t
 | BD | Shop and building | A shop on the phone, place on the TV | B everything on the phone | **A** |
 | MX | Who plays together | A everyone in the room | B TV plus friends online | **A** |
 | DV | What must run the TV first | A a computer plugged into the TV | B the TV's own browser | **A** |
-| WH | When | A test now, build after Epic 15 | B test now, build after v1 | not picked |
+| WH | When | A test now, build after Epic 15 | B test now, build after v1 | **A** (before v1) |
 
 ### Epic 16 stories (summary; full text in `epics.md`)
 
@@ -75,10 +75,10 @@ Order: 16.1 → 16.2 → (16.3 ∥ 16.4) → 16.5 → (16.6 ∥ 16.7) → 16.8 �
 
 ## 5. Handoff
 
-- **Designer:** say when the build starts; test on a real TV at the end (16.9).
+- **Designer:** nothing until the game night on a real TV (16.9), except the TV display look pick (16.6).
 - **Main session:** `gds-create-story` for 16.1, then the story loop.
 - **Success:** four people join by scanning, play a full 10-wave run on one TV, and nobody complains about delay.
 
 ## Checklist record
 
-1.1 N/A (no triggering story) · 1.2–1.3 done · 2.1–2.5 done (start waits for WH) · 3.1–3.4 done · 4.1 direct adjustment viable · 4.2 rollback not needed · 4.3 v1 scope waits for WH · 5 done · 6 picks recorded, start waits for the designer.
+1.1 N/A (no triggering story) · 1.2–1.3 done · 2.1–2.5 done (start: before v1, after 15.8) · 3.1–3.4 done · 4.1 direct adjustment viable · 4.2 rollback not needed · 4.3 v1 scope waits for WH · 5 done · approved.
