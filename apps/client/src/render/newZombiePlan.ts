@@ -60,8 +60,8 @@ const gk = (k: GrabberKey): number => GRABBER_PICS.findIndex((p) => p.key === k)
 const GR = {
   reach: (["reach1", "reach2", "reach3", "reach4", "reach5"] as const).map(gk),
   snatch: (["snatch1", "snatch2", "snatch3", "snatch4"] as const).map(gk),
-  hold: Array.from({ length: 6 }, (_, i) => gk(`hold${i}`)),
-  over: Array.from({ length: 6 }, (_, i) => gk(`over${i}`)),
+  hold: (["hold0", "hold1", "hold2", "hold3", "hold2", "hold1"] as const).map(gk),
+  over: (["over0", "over1", "over2", "over3", "over2", "over1"] as const).map(gk),
   slip: (["slip1", "slip2", "slip3", "slip4"] as const).map(gk),
   death: (["death1", "death2", "death3", "death4"] as const).map(gk),
 } as const;
@@ -395,6 +395,11 @@ function squeeze(pics: readonly number[], loop: number, s: PoseSample): void {
   const f = loop * pics.length;
   const i = Math.floor(f) % pics.length;
   xfade(s, pics[i] as number, pics[(i + 1) % pics.length] as number, f - Math.floor(f));
+}
+/** Picture `k`, still. */
+export function stayAt(k: number, s: PoseSample): void {
+  clear(s);
+  s.a = k;
 }
 /** Its arms slide off and hang, `t` s after they let go. */
 export const slipAt = (t: number, s: PoseSample): void => through(GR.snatch[3] as number, GR.slip, t / PLAN.grabber.slipS, s);

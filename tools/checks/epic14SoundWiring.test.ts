@@ -52,6 +52,14 @@ describe("GameScene and ZombieView play Epic 14's sounds", () => {
     expect(scene).toContain("this.flameView.cold = this.firefighterView.cold;");
     expect(scene).toContain("inp.carFires = this.cityView?.fireView ?? null;");
   });
+  it("Story 15.7: the Grabber's view: who is held, before the zombies are drawn; its rings and its upper arm after the survivors; nothing heard in a pause; its sound ends with the scene", () => {
+    const at = ["const events = host.drainEvents();", "this.grabberView?.tick(host.world, host.alpha, host.renderTick, this.localHost?.paused === true ? 0 : deltaMs / 1000)", "this.zombieView?.update(host.world, host.alpha);", "this.syncPlayerViews(host.world, ", "this.grabberView?.draw("].map((k) => scene.indexOf(k));
+    expect(at[0]).toBeGreaterThan(0);
+    expect(at).toEqual([...at].sort((p, q) => p - q));
+    expect(part(scene, "this.grabberView?.draw(", "\n")).toContain("this.fogAt, this.objectiveHeard(host), isBlackoutNow(host.world)");
+    expect(scene).toContain("this.zombieView.grabs = this.grabberView;");
+    expect(part(scene, "this.objectiveView = null; //", "\n    });")).toContain("this.grabberView?.destroy()");
+  });
   it("Story 15.6: the Lineman's view: every event once; who feeds and how dark the machines are before anything is drawn; every view of a machine reads that one power; his hum ends with the scene", () => {
     const loop = part(scene, "const events = host.drainEvents();", "\n    }\n");
     expect(loop.split("this.linemanView?.handle(e, host.world)")).toHaveLength(2);

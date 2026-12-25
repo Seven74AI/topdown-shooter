@@ -134,7 +134,7 @@ export function place(group: string, name: string): Place | null {
   if ((m = /^chars_sleeper_([a-e])_x(lie|rise)$/.exec(group))) return zombie("sleeper", m[1] as string);
   if ((m = /^chars_looter_([a-e])_x(flee|run|drop)$/.exec(group))) return zombie("looter", m[1] as string);
   if ((m = /^chars_firefighter_([a-e])_x(cold|air)$/.exec(group))) return zombie("firefighter", m[1] as string);
-  if ((m = /^chars_grabber_([a-e])_x(open|hold|over)$/.exec(group))) return zombie("grabber", m[1] as string);
+  if ((m = /^chars_grabber_([a-e])_x(open|hold)$/.exec(group))) return zombie("grabber", m[1] as string);
   if ((m = /^chars_lineman_([a-e])_x(feed|live)$/.exec(group))) return zombie("lineman", m[1] as string);
   if (group === "chars_bodies") return { section: "zombies", slug: "street_bodies", title: "Dead bodies in the streets" };
   if (group === "chars_fx") return { section: "effects", slug: "zombie_goo", title: "Bloater and Spitter goo" };

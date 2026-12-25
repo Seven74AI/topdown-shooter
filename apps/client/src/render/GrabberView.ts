@@ -17,8 +17,8 @@ export const GRAB_LOOK = Object.freeze({
   warn: Object.freeze({ r: 0.62, color: 0xe0392f, alpha: 0.35, addAlpha: 0.5, w: 0.03, addW: 0.03 }),
   /** The white ring round who is held: how long it still lasts; red as each second hurts. */
   clock: Object.freeze({ r: 1.02, w: 0.035, addW: 0.04, alpha: 0.8, darkAlpha: 0.4, pulseS: 0.35, white: Object.freeze([240, 240, 235]), red: Object.freeze([224, 50, 40]) }),
-  /** It glides to the player it closes on in this time, and back to its own place. */
-  glideS: 0.1,
+  /** It steps up to the player while its arms close (the rule's `closeS`), and is back at its own place this long after it let go. */
+  backS: 0.1,
 });
 /** Farther than this from where the page puts it (m): something holds it back (a bear trap, a wall), and it is drawn where it stands. */
 const STUCK_M = 0.35;
@@ -49,10 +49,10 @@ const mix = (i: number, b: number): number => {
 interface Slot {
   id: number;
   gen: number;
-  /** It holds somebody on this screen now, and how far through its squeeze (0 to 1). */
+  /** It closes on somebody or holds them on this screen now, and how far through its squeeze (0 to 1; −1: the arms still close). */
   held: boolean;
   loop: number;
-  /** Where the player is drawn, the way it holds them, and how far it has glided there (0 to 1). */
+  /** Where the player is drawn, the way it holds them, and how far it has stepped there (0 to 1). */
   x: number;
   y: number;
   angle: number;
@@ -84,7 +84,7 @@ export interface DrawnGrabbers {
  * `draw` after the players. Pooled: nothing is made per frame.
  */
 export class GrabberView implements GrabPlacer {
-  readonly at = { x: 0, y: 0, angle: 0, turned: false };
+  readonly at = { x: 0, y: 0, angle: 0, turn: 0 };
   private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => ({ id: -1, gen: -1, held: false, loop: 0, x: 0, y: 0, angle: 0, glide: 0, dx: 0, dy: 0, sound: null }));
   private readonly over: Phaser.GameObjects.Image[] = [];
   private readonly ground: Phaser.GameObjects.Graphics;
@@ -115,8 +115,8 @@ export class GrabberView implements GrabPlacer {
     world.players.forEach(this.hold);
     for (const s of this.slots) {
       if (s.id < 0) continue;
-      s.glide = clamp01(s.glide + (s.held ? dt : -dt) / GRAB_LOOK.glideS);
-      if (!s.held) this.quiet(s);
+      s.glide = clamp01(s.glide + (s.held ? dt / (grabStatsOf(world.balance)?.closeS ?? 1) : -dt / GRAB_LOOK.backS));
+      if (!s.held || s.loop < 0) this.quiet(s);
       if (!s.held && s.glide <= 0) s.id = -1;
     }
   }
@@ -124,7 +124,7 @@ export class GrabberView implements GrabPlacer {
   private readonly hold = (p: PlayerState): void => {
     const world = this.world as World;
     const g = grabStatsOf(world.balance);
-    if (!g || !isGrabbed(p) || this.view >= p.grabEndTick) return;
+    if (!g || p.grabPhase < GRAB.CAUGHT || this.view >= p.grabEndTick) return;
     const z = world.zombies;
     const id = p.grabBy;
     if (!isZombieAlive(z, id) || z.type[id] !== GRABBER || !isGrabState(z.state[id] as number)) return;
@@ -132,10 +132,10 @@ export class GrabberView implements GrabPlacer {
     if (!s) return;
     s.held = true;
     const t = Math.max(0, (this.view - p.grabTick) / TICK_RATE_HZ - g.closeS);
-    s.loop = (t * PLAN.grabber.squeezeHz) % 1;
-    s.angle = Math.atan2(p.grabDy, p.grabDx);
+    s.loop = isGrabbed(p) ? (t * PLAN.grabber.squeezeHz) % 1 : -1;
     s.x = p.prevX + (p.x - p.prevX) * this.alpha;
     s.y = p.prevY + (p.y - p.prevY) * this.alpha;
+    s.angle = isGrabbed(p) ? Math.atan2(p.grabDy, p.grabDx) : Math.atan2(s.y - (z.y[id] as number), s.x - (z.x[id] as number));
     s.dx = s.x - Math.cos(s.angle) * g.holdM;
     s.dy = s.y - Math.sin(s.angle) * g.holdM;
   };
@@ -168,7 +168,7 @@ export class GrabberView implements GrabPlacer {
       this.at.x = x + (s.dx - x) * k;
       this.at.y = y + (s.dy - y) * k;
       this.at.angle = s.angle;
-      this.at.turned = s.held;
+      this.at.turn = s.held ? s.glide : 0;
       return true;
     }
     return false;
@@ -189,7 +189,7 @@ export class GrabberView implements GrabPlacer {
     this.clocks.clear().setDepth(dark ? ABOVE_DARK.telegraph : RING_DEPTH);
     this.drawWarnings(world, zv);
     for (const s of this.slots) {
-      if (s.id < 0 || !s.held) continue;
+      if (s.id < 0 || !s.held || s.loop < 0) continue;
       this.drawOver(s, zv);
       const vis = visibility(s.x, s.y);
       if (live && groanHeard(vis, s.x, s.y)) {

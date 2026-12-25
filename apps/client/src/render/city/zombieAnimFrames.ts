@@ -144,6 +144,6 @@ export function animSheetFor(type: ZombieTypeId, v: number, key: string): string
   if (type === "firefighter" && key.startsWith("smother")) return `${animSheetOf(type, v)}${Number(key.slice(7)) < 5 ? "cold" : "air"}`; // Story 15.5: the same
   if (type === "lineman" && key.startsWith("drain")) return `${animSheetOf(type, v)}${Number(key.slice(5)) < 5 ? "feed" : "live"}`; // Story 15.6: the same
   if (type === "grabber" && /^(reach|snatch)/.test(key)) return `${animSheetOf(type, v)}open`; // Story 15.7: the warning and the snatch; a hold's two pictures
-  if (type === "grabber" && /^(hold|over)/.test(key)) return `${animSheetOf(type, v)}${key.slice(0, 4)}`;
+  if (type === "grabber" && /^(hold|over)/.test(key)) return `${animSheetOf(type, v)}hold`;
   return isGoreKey(key) ? goreSheetOf(type, v) : animSheetOf(type, v);
 }

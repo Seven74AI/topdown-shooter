@@ -12,6 +12,7 @@ describe("character sheets", () => {
     expect(keys.filter((k) => k.startsWith("chars_looter")).length).toBe(3 * 5);
     expect(keys.filter((k) => k.startsWith("chars_firefighter")).length).toBe(3 * 4); // Story 15.5
     expect(keys.filter((k) => k.startsWith("chars_lineman")).length).toBe(3 * 4); // Story 15.6
+    expect(keys.filter((k) => k.startsWith("chars_grabber")).length).toBe(2 * 4); // Story 15.7: the walk, the warning and the snatch, the hold, the slip and the fall
     for (const k of keys) {
       const s = packAtlas(charSheetSpecs(k), charSheetPx(k)); // throws when it doesn't fit
       expect(s.width * s.height, k).toBeLessThanOrEqual(CHAR_SHEET_PX * CHAR_SHEET_PX);

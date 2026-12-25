@@ -178,7 +178,8 @@ describe("Story 9.8: bus routing", () => {
     resetVoicesForTests();
     let looter: ReturnType<typeof sfx.startLooterLoop> = null;
     let lineman: ReturnType<typeof sfx.startLinemanLoop> = null;
-    expect(Object.keys(LOOPS).length).toBe(7);
+    let grabber: ReturnType<typeof sfx.startGrabberLoop> = null;
+    expect(Object.keys(LOOPS).length).toBe(8);
     for (const [label, start, stop] of [
       ["recorded chainsaw", sfx.startChainsawRev, sfx.stopChainsawRev],
       ["recorded flamethrower", () => sfx.startFlameLoop("flamethrower"), sfx.stopFlameLoop],
@@ -186,6 +187,7 @@ describe("Story 9.8: bus routing", () => {
       ["recorded car alarm B", () => sfx.startCarAlarmLoop(5, 0, 1), sfx.stopCarAlarmLoop],
       ["recorded Looter", () => (looter = sfx.startLooterLoop(3, 0)) !== null, () => looter?.stop()],
       ["recorded Lineman", () => (lineman = sfx.startLinemanLoop(3, 0)) !== null, () => lineman?.stop()],
+      ["recorded Grabber", () => (grabber = sfx.startGrabberLoop(3, 0)) !== null, () => grabber?.stop()],
     ] as const) {
       const since2 = f.nodes.length;
       expect(start()).toBe(true);

@@ -1,4 +1,4 @@
-import { FADE_S, PLAN, armsOpenAt, backToWalkAt, backhandAt, blockAt, blowAt, clawAt, fleeAt, riseAt, flinchAt, feedAt, grabAt, holdAt, screamAt, shoveAt, slipAt, smotherAt, snatchAt, stealAt, warningAt, type PoseSample } from "./newZombiePlan";
+import { FADE_S, PLAN, armsOpenAt, backToWalkAt, backhandAt, blockAt, blowAt, clawAt, fleeAt, riseAt, flinchAt, feedAt, grabAt, holdAt, screamAt, shoveAt, slipAt, smotherAt, snatchAt, stayAt, stealAt, warningAt, type PoseSample } from "./newZombiePlan";
 import { clamp01 } from "./animSample";
 import type { NewZombieType } from "./city/newZombieFrames";
 
@@ -192,6 +192,11 @@ export class NewZombiePoses {
     }
     if (type === "grabber") {
       const was = this.mode[id] as number;
+      if (state === NOW_SNATCH && was === NOW_HOLD) {
+        // the hold is over here and its state isn't yet: it stays as it is, the arms don't close again
+        stayAt(this.last[id] as number, s);
+        return true;
+      }
       const here = this.first[id] !== NEVER; // it was on this screen before: what it does now, it started now
       this.first[id] = now;
       if (state !== was) {

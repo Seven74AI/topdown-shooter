@@ -139,7 +139,7 @@ const variantIndexOf = (type: ZombieTypeId, id: number, gen: number, look: numbe
 export interface GrabPlacer {
   /** Slot `id` stands at (x, y) in the World: `at` says where it is drawn. False: there. */
   place(id: number, gen: number, x: number, y: number): boolean;
-  readonly at: { readonly x: number; readonly y: number; readonly angle: number; readonly turned: boolean };
+  readonly at: { readonly x: number; readonly y: number; readonly angle: number; /** How far it has turned to that angle (0 to 1). */ readonly turn: number };
   /** How far through its squeeze (0 to 1) slot `id` is; −1: it holds nobody on this screen. */
   loopOf(id: number): number;
 }
@@ -581,7 +581,11 @@ export class ZombieView {
       if (!this.streamedHeading && (shield || (ti === GRABBER && (isWindupState(z.state[id] as number) || isGrabberBusyState(z.state[id] as number))))) this.lastAngle[id] = z.facing[id] as number; // Story 14.4: where the shield points (online: the streamed heading)
       // Story 5.6: a winding-up Spitter stands still (no movement heading): it faces the nearest standing player. Story 14.3: a warning or screaming Screamer too (its streamed heading byte is its clock).
       // Story 14.4: a Riot zombie pulling back to shove keeps showing where his shield really points (it turns only so fast).
-      if (held?.turned) this.lastAngle[id] = held.angle;
+      if (held && held.turn > 0) {
+        const from = this.lastAngle[id] as number;
+        const by = held.angle - from;
+        this.lastAngle[id] = held.turn >= 1 ? held.angle : from + Math.atan2(Math.sin(by), Math.cos(by)) * held.turn;
+      }
       if (!shield && ti !== GRABBER && (isWindupState(z.state[id] as number) || isScreamState(z.state[id] as number))) {
         this.near.d2 = Infinity;
         this.near.x = drawX;
