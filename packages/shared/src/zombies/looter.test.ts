@@ -20,7 +20,7 @@ const wallets = (r: Rig): number[] => r.players.map((p) => p.wallet);
 describe("Story 15.3: its numbers", () => {
   it("are the approved ones", () => {
     expect(T).toMatchObject({ hp: 20, speedMps: 2, damage: 0, reward: 30, maxAlive: 1, hearsScream: false });
-    expect(S).toMatchObject({ standOffM: 3.5, reachM: 5, bagMax: 60, stealS: 0.5, runAfterS: 8, runMps: 3.5, goneS: 12 });
+    expect(S).toMatchObject({ standOffM: 3.5, reachM: 5, bagMax: 60, stealS: 0.5, runAfterS: 8, runMps: 3.5, goneS: 12, nextWayOutM: 4, minWalkM: 8, betterCornerM: 1, roundM: 0.3 });
     expect(balance.waves.cast.share.looter).toEqual({ count: [1, 1, 1, 1] });
     expect(balance.waves.cast.families[0]).toContain("looter");
   });

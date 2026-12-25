@@ -11,7 +11,7 @@ import { FLOW_UNITS_PER_M, FLOW_UNREACHED, dropFleeField, flowCellAt, flowCellCe
 /**
  * Story 15.3: where a running Looter goes. The way out is the open spawn point farthest from every standing player among
  * those it can walk to (it breaks nothing: buildings are walls to it), chosen when it starts to run, and again, among those
- * at least twice as far as `nextWayOutM`, when it has nearly reached it: so it never runs on the spot. With no such point
+ * at least `minWalkM` away, when it has nearly reached it: so it never runs on the spot. With no such point
  * (closed in) it goes to the spot farthest from the players and stands there, looking again every `lookAgainS`.
  *
  * The way there is one flow field of its own (`PathingState.flee`), built once per choice in the shared budget; the one
@@ -111,7 +111,7 @@ function walkFrom(world: Readonly<World>, start: number): number {
 }
 
 /** Chooses for a Looter at (x, y), at least `minWalkM` away, and has the field built. Closed in, it moves only for a corner clearly better than its own. */
-function choose(world: World, x: number, y: number, minWalkM: number): void {
+function choose(world: World, x: number, y: number, minWalkM: number, s: Readonly<StealStats>): void {
   const p = world.pathing;
   const nav = p.nav;
   if (nav.cells <= 1) return; // a World without pathing (client mirror, prediction)
@@ -145,7 +145,7 @@ function choose(world: World, x: number, y: number, minWalkM: number): void {
     }
     if (way.cornered && way.cell >= 0 && (p.farDist[way.cell] as number) >= 0) {
       const now = Math.sqrt(playerD2(world, flowCellCenterX(nav, way.cell), flowCellCenterY(nav, way.cell)));
-      if (Math.sqrt(bestD2) <= now + BETTER_CORNER_M) return;
+      if (Math.sqrt(bestD2) <= now + s.betterCornerM) return;
     }
     wayOutStats.cornered++;
   }
@@ -155,16 +155,13 @@ function choose(world: World, x: number, y: number, minWalkM: number): void {
   requestFleeField(world, best);
 }
 
-/** A new corner must be this much farther from the players than the one it stands in (else it would fidget). */
-const BETTER_CORNER_M = 1;
-
 /** Looter `id` starts to run: its first way out (another one already running keeps its own: they share it). */
-export function takeWayOut(world: World, id: number): void {
+export function takeWayOut(world: World, id: number, s: Readonly<StealStats>): void {
   const way = world.pathing.wayOut;
   if (way.sneakTick >= 0) forget(world); // that one leads to the players
   if (way.cell >= 0) return;
   way.lookTick = world.tick;
-  choose(world, world.zombies.x[id] as number, world.zombies.y[id] as number, 0);
+  choose(world, world.zombies.x[id] as number, world.zombies.y[id] as number, 0, s);
 }
 
 /** Each tick it runs: it chooses again when it is nearly there, or lost its way (a wall came or went), or stands in a corner. */
@@ -180,7 +177,7 @@ export function keepWayOut(world: World, id: number, s: Readonly<StealStats>): v
     if (left < FLOW_UNREACHED && left > s.nextWayOutM * FLOW_UNITS_PER_M && flowNextCell(p.flee, p.nav, here) >= 0) return;
   }
   way.lookTick = world.tick + ticksFor(s.lookAgainS);
-  choose(world, x, y, 2 * s.nextWayOutM);
+  choose(world, x, y, s.minWalkM, s);
 }
 
 function forget(world: World): void {
@@ -261,11 +258,8 @@ function ahead(world: Readonly<World>, here: number, x: number, y: number): numb
 /** `fleeSteer`'s result: the velocity of a running Looter. */
 export const fleeVel = { x: 0, y: 0 };
 
-/** It starts to round a player this far before it would touch them. */
-const ROUND_M = 0.3;
-
-/** Where a running Looter of `radiusM` at (x, y) goes this tick, at `mps`. */
-export function fleeSteer(world: Readonly<World>, x: number, y: number, radiusM: number, mps: number): void {
+/** Where a running Looter of `radiusM` at (x, y) goes this tick, at `mps`; it starts to round a player `roundM` before it would touch them. */
+export function fleeSteer(world: Readonly<World>, x: number, y: number, radiusM: number, mps: number, roundM: number): void {
   const { flee, nav, wayOut } = world.pathing;
   fleeVel.x = 0;
   fleeVel.y = 0;
@@ -291,7 +285,7 @@ export function fleeSteer(world: Readonly<World>, x: number, y: number, radiusM:
   // Someone stands in its way: round them at full speed, on the side it is already on (sliding along them it would crawl).
   const px = from.px - x;
   const py = from.py - y;
-  const room = radiusM + world.balance.player.radiusM + ROUND_M;
+  const room = radiusM + world.balance.player.radiusM + roundM;
   if (near < room * room && near > 1e-8 && dx * px + dy * py > 0) {
     const side = dx * py - dy * px > 0 ? 1 : -1;
     const k = side / Math.sqrt(near);

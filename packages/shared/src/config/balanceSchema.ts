@@ -246,7 +246,9 @@ export type SleepStats = z.infer<typeof sleepSchema>;
  * Story 15.3 (designer 2026-12-24): a Looter. It sneaks to `standOffM` from the nearest standing player and takes what the
  * kills within `reachM` of it pay, up to `bagMax` dollars. It runs (`runMps`) when the bag is full, `runAfterS` after its
  * first theft or with the wave's last ones, and is gone `goneS` later. `stealS` is only how long the picture lasts. It picks
- * its next way out when the one it runs to is `nextWayOutM` away (walked), and closed in it looks again every `lookAgainS`.
+ * its next way out when the one it runs to is `nextWayOutM` away (walked), one at least `minWalkM` away, and closed in it looks
+ * again every `lookAgainS` and changes corner only for one `betterCornerM` farther from the players. It rounds a player in its
+ * way from `roundM` before it would touch them.
  */
 export const stealSchema = z
   .object({
@@ -258,11 +260,15 @@ export const stealSchema = z
     runMps: z.number().positive(),
     goneS: z.number().positive().max(60),
     nextWayOutM: z.number().positive().max(20),
+    minWalkM: z.number().positive().max(40),
+    betterCornerM: z.number().positive().max(10),
+    roundM: z.number().positive().max(2),
     lookAgainS: z.number().positive().max(5),
   })
   .strict()
   .refine((s) => [s.stealS, s.runAfterS, s.goneS, s.lookAgainS].every(wholeTicks), "steal stealS, runAfterS, goneS and lookAgainS must be whole numbers of ticks")
-  .refine((s) => s.standOffM < s.reachM, "steal.standOffM must be under reachM (it would stand too far from the fight to take anything)");
+  .refine((s) => s.standOffM < s.reachM, "steal.standOffM must be under reachM (it would stand too far from the fight to take anything)")
+  .refine((s) => s.minWalkM > s.nextWayOutM, "steal.minWalkM must be over nextWayOutM (it would choose again at once)");
 export type StealStats = z.infer<typeof stealSchema>;
 
 /**

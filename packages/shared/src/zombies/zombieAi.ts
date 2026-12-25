@@ -380,8 +380,8 @@ export const updateZombies: SystemFn = (world, dtS) => {
       vx = steer.x;
       vy = steer.y;
       if (stats.shield) turnShield(world, id, vx, vy, stats.shield, dtS);
-    } else if (flees) {
-      fleeSteer(world, x, y, stats.radiusM, speedMps);
+    } else if (flees && stats.steal) {
+      fleeSteer(world, x, y, stats.radiusM, speedMps, stats.steal.roundM);
       vx = fleeVel.x;
       vy = fleeVel.y;
     }
