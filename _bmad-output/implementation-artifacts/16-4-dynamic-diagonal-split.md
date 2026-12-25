@@ -146,7 +146,7 @@ Reviewed at `9c87e99` (2026-12-25): changes needed, 1 high, 7 medium, 8 low. Eve
 | | Finding | Fix | Test |
 |---|---|---|---|
 | H1 | Shots drawn twice while fire is held once the fire clocks are apart | `tvSurvivor.ts`: shots are paired within half a cooldown + 2 steps instead of a running debt | `tvSurvivor.test.ts` pistol and SMG through a reset, a freeze, a stall at 14 moments each, ±1 (reset and stall red before; the freeze passes there on the old code too); the same with 4 phones on a real server in `tvPrediction.test.ts` |
-| M1 | A survivor out of sight for good in a cramped spot | `screenLayout.ts`: more shares tried, the most margin kept, else another grouping | both spots and 60 000 random ones (red before); after the fix 0 of about 1.5 million random spots in a longer run |
+| M1 | A survivor out of sight for good in a cramped spot | `screenLayout.ts`: more shares tried, the most margin kept, else another grouping | both spots and 60 000 random ones (red before); after the fix 0 of about 0.9 million random spots in a longer run |
 | M2 | Hidden for one frame as views join | the check runs after `finishJoins` | 8 walks that lost someone for that frame, and 360 000 walked frames per layout (red with the old order) |
 | M3 | Flicker where shares begin to give way, and in cramped spots | the allowance counts from give 0 too; cramped joins wait for the hold time | both cases at several speeds (red before) and 250 random limits, 3 and 4 survivors. Case (a) shows only at 0.5–2 m/s here |
 | M4 | A hiccup plays its whole backlog with shots | answered inputs are skipped, late ones play without attacks | `tvSurvivor.test.ts` (red before) |
