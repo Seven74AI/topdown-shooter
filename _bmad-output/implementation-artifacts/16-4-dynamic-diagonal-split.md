@@ -25,7 +25,7 @@ As a group on a sofa, I want the screen to split when we separate and join when 
 9. **No visible fight outside the rules:** a survivor's shots, muzzle flash and gun direction follow the forwarded input; hits, zombies and damage stay the server's.
 10. Map edges: a view never shows outside the map.
 11. Every number is in the balance JSON. No allocation per frame.
-12. A normal phone game draws exactly as before.
+12. A normal phone game draws exactly as before. *(Exception: the boss's shake, an older bug fixed here.)*
 
 ## Design notes
 
@@ -115,9 +115,9 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 - A real TV or a real graphics chip; the feel of the slide with real players (16.9).
 - The extraction film on the TV takes one full view; the jump of the scale at its start was not looked at (16.6).
 
-### Found on the way, not changed
+### An older bug fixed here (an exception to AC 12: it changes normal phone games)
 
-- `GameScene.ts`, boss cues: `this.shake(MINE_SHAKE_MS, 1)` asks for a shake of a full screen width; every other shake is 0.003–0.012. It is on master for phones too. By reading only, not seen in play.
+- A boss slam, crash or throw impact near the survivor asked for a shake of a whole view (`this.shake(MINE_SHAKE_MS, 1)`) for 220 ms. Asked for by the main session (2026-12-25). `bossCue` now gives the strength itself, `BOSS_SHAKE` = `MINE_SHAKE_MAX` (0.012). `bossCue.test.ts` fails on the old value (3 tests). One slam in a normal game in Chromium: the picture moved by up to 95 % of the view's width before, 1.1 % after; both looked at.
 
 ### Notes for the merge
 
@@ -131,7 +131,7 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 
 New: `apps/client/src/net/{tvSurvivor,tvSettingsStore}.ts` and their tests; `apps/client/src/render/split/{cells,screenLayout,sweepKit,splitMap,splitCameras,splitOverlay}.ts`, `screenLayout.test.ts`, `splitMap.test.ts`; `tools/tv/{tvRig,tvDelay,tvBrowser}.ts`, `tvPrediction.test.ts`.
 
-Changed: `apps/client/src/net/prediction.ts`; `apps/client/src/render/{flameCues,grenadeFx,teammateMarkers}.ts`, `teammateMarkers.test.ts`, `fog/{FogView,screenFog}.ts`, `fog/fog.test.ts`; `apps/client/src/scenes/{BossHud,GameScene,HudScene,hudModel}.ts`; `apps/client/src/sim/NetSimHost.ts`, `NetSimHost.screen.test.ts`; `apps/client/src/ui/TvScreen.tsx`; `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts`; `packages/shared/src/zombies/carCorner.test.ts` (digest); `vitest.config.ts`; this file and the 16.4 line of `sprint-status.yaml`.
+Changed: `apps/client/src/net/prediction.ts`; `apps/client/src/render/{flameCues,grenadeFx,teammateMarkers}.ts`, `teammateMarkers.test.ts`, `fog/{FogView,screenFog}.ts`, `fog/fog.test.ts`; `apps/client/src/scenes/{BossHud,GameScene,HudScene,hudModel}.ts`; `apps/client/src/sim/NetSimHost.ts`, `NetSimHost.screen.test.ts`; `apps/client/src/ui/TvScreen.tsx`; `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts`; `packages/shared/src/zombies/carCorner.test.ts` (digest); `apps/client/src/render/bossCue.ts`, `bossCue.test.ts`, `apps/client/src/sim/NetSimHost.boss.test.ts` (the boss's shake); `vitest.config.ts`; this file and the 16.4 line of `sprint-status.yaml`.
 
 ### Change Log
 
