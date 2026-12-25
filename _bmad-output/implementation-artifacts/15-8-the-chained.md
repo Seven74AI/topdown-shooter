@@ -169,9 +169,13 @@ Bots shoot nearly every pair before it reaches them, so these runs say nothing a
 
 ### Part B, the owner and the dog: notes
 
-- **Rules:** the dog is type `chained_dog`, the other half of an owner's pair; everything in `zombies/chained.ts` holds for it too. Its own rules are in `zombies/chainedDog.ts`: bullets meet a capsule of 0.9 m along the way it points (15.2's), it turns by at most a radian per 0.3 m walked (a push doesn't turn it), and when its owner dies it turns to the nearest player within 0.15 s, braces and howls until it runs. No hop (the designer's 34B).
+- **Rules:** the dog is type `chained_dog`, the other half of an owner's pair; everything in `zombies/chained.ts` holds for it too. Its own rules are in `zombies/chainedDog.ts`: bullets meet a capsule of 0.9 m along the way it points (15.2's), it turns by at most a radian per 0.3 m walked (not by a push that is longer than its own step or goes against its way; one from the side can still turn it a little), berserk and at a player it faces whom it bites, and when its owner dies it turns to the nearest player within 0.15 s, braces and howls until it runs. No hop (the designer's 34B).
 - **Which pair comes:** half and half (`tie.leashPct` 50), drawn for each pair of each wave from a stream of its own, so no other draw moves.
 - **Wire:** the dog's heading is sent exactly, as a shield's, because bullets are judged by it; it is rewound with its place. No event of its own: the howl and the growl come from states and pair kind the phone already has.
+- **Protocol stays 16** for both parts: part A is never released without part B.
+- **Drawings:** ported from the picked page; the dog is drawn 8 cm further back than there, so that its middle is the middle its circle has in the game.
+- **My own choices** (the page doesn't say): those 8 cm; the growl's times (1 s, then 4, 5.5 and 4.7 s in turn); how fast the dog turns (a radian per 0.3 m, 0.15 s in the howl); the dog is drawn under people; the owner uses the person's cry; the hands that hold the line change sides as the two turn.
+- **Tests of others that were changed, and why:** the raster limit of `chainedArt.raster.test.ts` (60 for the rope pair, now 65 for all twelve bodies: owner C's bigger outline differs by 61 pixels at most); the digest in `carCorner.test.ts` (it has the balance's version in it, which any new number changes; with the old version put back the digest is the old one); the 200 cities of `chained.fuzz.test.ts` have a dog in every even one, so city 1130 is in there twice, once with a rope.
 - **View:** the leash is one more look of `ChainedView`. The end that tears off a dog has the hook of its collar. The dog growls (CH5-A) 1 s after the pair is seen, then every 4 to 5.5 s while both live. Howl CH4-A when it goes berserk; the owner uses the person's cry (CH3-B).
 - **Card:** "Two on one line. Kill both together." is true for both kinds.
 - **Dev switch:** `?cast=chained@N` gives either kind, by the same draw.
@@ -230,7 +234,9 @@ So it is not the berserk one, the bites or the line: a pair that does no harm co
 
 **Wire:** 11 bytes for a pair's tie, either kind. **Sound:** the howl is at -15.0 LUFS, the person's cry at -17.7.
 
-**Merge with master after the measurements** (PR #99, #100, #101): every conflict was a list both sides had made longer; both kept, the three effect stamps rebuilt by script. One bug of master fixed here: the Stalker's step in its blow read its loop's length at `ti * 4 + v`, but the table is `MOST_LOOKS` wide (6 on master, so another zombie's length; 9 with the owners, so nothing at all). The simulation is untouched by that merge, so the runs above still hold; memory and frame time were not measured again.
+**Merge with master after the measurements** (PR #99, #100, #101): every conflict was a list both sides had made longer; both kept, the three effect stamps rebuilt by script. One bug of master fixed here: the Stalker's step in its blow read its loop's length at `ti * 4 + v`, but the table is `MOST_LOOKS` wide (6 on master, so another zombie's length; 9 with the owners, so nothing at all). The simulation is untouched by that merge, so the runs above still hold; frame time was not measured again (memory was: the same).
+
+**After the review's fixes** the dog's heading changes when a player pushes it, and nothing else in the simulation: who walks where and whom the line hits is as before. The bot runs, the 340 cities and the slow line above were not run again; the 200 cities of the test and its named ones were.
 
 ### Part B: not checked
 
@@ -283,6 +289,21 @@ Two bodies turn back once per pass each, so nobody flips to and fro at an edge. 
 
 Measured again with these fixes in: 340 cities × 3 cases (only city 131 with one shut in never arrives, as before), god mode 40, 40 and 39 of 40, bots 4.38, 6.53 and 8.22 waves: the same as before the fixes. The slow line: 177, 168, 172, 176 and 202 hits, unfair 0, 0, 4, 9 and 92, missed 0, 0, 1, 0 and 7.
 
+**Part B, 2026-12-25**, by a fresh agent on c98d1adc: no high, one medium, ten lows.
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| M1 | With the dog on the owner's left the leash is in the far hand (about half of all ticks). The rope pair the same | A body whose partner is on the other side is drawn mirrored (`mirrorOf`), and the line's end with it. It changes as they turn: not within 20° of straight ahead or behind, nor closer than 0.9 m (24 cities, dog: 72,000 body-ticks, 126 with the line in the far hand, about 10 changes a minute for a pair that keeps turning back). Half a step on, so the feet stay. The dead one, the one left, the crossfade picture and the glow behind a wall follow. The change itself is a jump of the hand in one frame, also when the line is tight |
+| L1 | A player who walks into the dog turns it away | A step against its own way doesn't turn it; berserk and at a player it turns to whom it bites |
+| L2 | The growl's clock starts again at each return into view | The view keeps it for the same pair |
+| L3 | Joining as they arrive: the dog is a still picture until its sheets are baked | `deferred-work.md` (not one line: the leash's looks are the last of the owner's sheets and all of the dog's) |
+| L4 | Who joins when only one is left may see another body | What was sent tells it for the dog, not for a person (rope or leash?). So `pairKind` now says after a death what tied the last pair (3 rope, 4 leash). Same byte, same protocol. Tested for all twelve bodies |
+| L5 | The heading test passes without the howl | Turns are counted in the howl only |
+| L6 | The run sim doesn't count dogs | Counted, and at least one leash must have come |
+| L7 | Raster limit 80 | 65 |
+| L8 | Balance | A leash needs a dog; `lengthM` at least twice `radiusM`; `turnS` not over `rearS` |
+| L9, L10, L11 | Record and comments | Corrected, see the notes of part B |
+
 ### Change log
 
 - 2026-12-25: part A built, merged with master (15.7, PR #94), PR #96. Status → review.
@@ -290,3 +311,4 @@ Measured again with these fixes in: 340 cities × 3 cases (only city 131 with on
 - 2026-12-25: re-review 1: a silent or skipped input no longer hides the way walked (R1); in a corner they walk at the player and bite (R2, choice 38); beside an edge the line is still tight. Re-review 2: no shivering near a corner.
 - 2026-12-25: the designer's 30B: the tight line lies under a blackout's dark.
 - 2026-12-25: part A on master (PR #96). Part B built: the owner and the dog (`chained_dog`), 34B (no hop), measured on the final code.
+- 2026-12-25: review of part B (code at c98d1adc), one medium and ten lows: fixed, but L3 (deferred).
