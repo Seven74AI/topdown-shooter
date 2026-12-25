@@ -937,7 +937,7 @@ export { GRAB, clampGrabAim, grabAim, grabStatsOf, isGrabbed, offerGrab, readGra
 export { grabOf, grabTarget, grabberStats } from "./zombies/grabber"; // Story 15.7
 export { isGrabState, isGrabberBusyState } from "./zombies/zombieTypes"; // Story 15.7
 export type { GrabStats } from "./config/balanceSchema"; // Story 15.7
-export { PAIR_KIND, berserkStats, chainedStats, lineTight, linkPair, mirrorPair, pairKind, pairLinked, partnerOf, tieStatsOf } from "./zombies/chained"; // Story 15.8
+export { PAIR_KIND, berserkStats, chainedStats, lineTight, linkPair, mirrorPair, pairKind, pairLinked, pairOnWire, partnerOf, tieStatsOf } from "./zombies/chained"; // Story 15.8
 export { bulletMeets, dogStatsOf } from "./zombies/chainedDog";
 export { nearestOnLine } from "./zombies/pairLine"; // Story 15.8
 export { isBerserkState, saysRushing } from "./zombies/zombieTypes"; // Story 15.8

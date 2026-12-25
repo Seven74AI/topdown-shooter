@@ -93,7 +93,10 @@ describe("Story 15.8 online", () => {
     const all = [l.clients[0]!, late, back];
     for (const s of all) await vi.waitFor(() => (hp(), expect(pairOf(s)).toBeNull()), { timeout: 4000 });
     await vi.waitFor(() => (hp(), expect(w.zombies.state[zb]).toBe(ZOMBIE_STATE.BERSERK)), { timeout: 4000 });
-    expect(pairOf(phone(await join(l, await newPlayer(database, "Di"))))).toBeNull(); // who joins while it runs
+    // who joins while it runs: no line, but which pair it was of
+    const di = phone(await join(l, await newPlayer(database, "Di")));
+    expect(pairOf(di)).toBeNull();
+    expect(pairOf(di, PAIR_KIND.ROPE_TORN)).toEqual(first);
 
     // the next pair is another one, an owner and a dog, on every screen; and the wave's end is its end
     killZombie(w, zb, ana.id, "pistol");
@@ -102,7 +105,7 @@ describe("Story 15.8 online", () => {
     expect(second).not.toEqual(first);
     for (const s of all) await vi.waitFor(() => (hp(), expect(pairOf(s, PAIR_KIND.LEASH)).toEqual(second)), { timeout: 4000 });
     endWave(w);
-    for (const s of all) await vi.waitFor(() => expect([s.state.phase, pairOf(s)]).toEqual(["build", null]), { timeout: 5000 });
+    for (const s of all) await vi.waitFor(() => expect([s.state.phase, s.state.cast?.pairKind]).toEqual(["build", PAIR_KIND.NONE]), { timeout: 5000 });
     // a real drop in the build phase, and back
     back.connection.close();
     expect(pairOf(await join(l, b))).toBeNull();

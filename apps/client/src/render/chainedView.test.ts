@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PLACEHOLDER_MAP, TICK_DT_S, VIEW_WIDTH_M, ZOMBIE_STATE, addPlayer, createWorld, killZombie, linkPair, loadBalance, spawnZombie, step, tieStatsOf, type SimEvent, type World } from "@topdown/shared";
+import { PAIR_KIND, PLACEHOLDER_MAP, TICK_DT_S, VIEW_WIDTH_M, ZOMBIE_STATE, addPlayer, createWorld, killZombie, linkPair, loadBalance, mirrorPair, pairKind, pairOnWire, spawnZombie, step, tieStatsOf, type SimEvent, type World } from "@topdown/shared";
 
 vi.mock("phaser", () => ({ BlendModes: { ADD: 1, NORMAL: 0, MULTIPLY: 2 }, TintModes: { MULTIPLY: 0, FILL: 1, ADD: 2 }, Math: { Vector2: class { constructor(public x: number, public y: number) {} } } }));
 vi.mock("./city/spriteAtlas", async (orig) => ({ ...(await orig<typeof import("./city/spriteAtlas")>()), ensureAtlases: () => ({}) }));
@@ -658,4 +658,35 @@ it("Story 15.8, review of part B, L2: the growl goes on where it was when the pa
   expect(s.heard("zombie_dog_growl")).toBe(1);
   s.frame(45);
   expect(s.heard("zombie_dog_growl")).toBe(2);
+});
+
+it("Story 15.8, review of part B, L4: who joins when only one of the two is left sees the same body as everybody else, by what the room says of the torn pair", () => {
+  const looks = new Set<number>();
+  for (const dog of [false, true])
+    for (const first of ["a", "b"] as const)
+      for (let slots = 0; slots < 6; slots++) {
+        const s = stage({ dog, slots });
+        s.frame(3);
+        const left = first === "a" ? s.b : s.a;
+        const look = s.zv.drawnBody(left);
+        const c = s.w.chained;
+        const ids = [c.a, c.genA, c.b, c.genB] as const;
+        killZombie(s.w, s[first], "p0", "pistol");
+        const kind = pairOnWire(s.w);
+        expect(kind).toBe(dog ? PAIR_KIND.LEASH_TORN : PAIR_KIND.ROPE_TORN);
+        expect(pairKind(s.w)).toBe(PAIR_KIND.NONE);
+        s.frame(20, true);
+        expect(s.zv.drawnBody(left)).toBe(look);
+        // the one who joins: only the survivor, and what the room says
+        const j = stage({ dog, slots, tied: false });
+        killZombie(j.w, j[first], "p0", "pistol");
+        j.w.zombies.state[left] = ZOMBIE_STATE.BERSERK;
+        mirrorPair(j.w, kind, ...ids);
+        j.frame();
+        expect(j.zv.drawnBody(left), `${dog} ${first} ${slots}`).toBe(look);
+        expect(j.v.drawn).toEqual({ lines: 1, tight: 0, dragged: 1 });
+        expect(j.seen("cord")[0]!.key).toBe(`chained_line_${lineOfBody(look)}`);
+        looks.add(look);
+      }
+  expect(looks.size).toBe(12);
 });

@@ -189,6 +189,8 @@ describe("Story 15.8: the dog's long body", () => {
       z.facing[id] = 0;
       z.prevX[id] = z.x[id]! - dx;
       z.prevY[id] = z.y[id]! - dy;
+      z.vx[id] = dx; // it goes where it wants to
+      z.vy[id] = dy;
       pointDogs(s.w);
       return z.facing[id]!;
     };
@@ -204,6 +206,59 @@ describe("Story 15.8: the dog's long body", () => {
     expect(moved(0, step1)).toBe(0);
     z.state[s.dog] = ZOMBIE_STATE.BERSERK; // running, the same step is its own
     expect(moved(-0.01, 0.35)).toBeCloseTo(0.35 / D.dog!.turnM, 1);
+  });
+  /** Pushed about: the player is always up against it on one side and walks on into it. How far it points from the player, over the ticks they touch. */
+  const shoved = (second: ZombieTypeId, berserk: boolean, side: number): { off: number[]; turned: number; ticks: number } => {
+    const s = open(6, second);
+    const z = s.w.zombies;
+    place(s, s.dog, 23, 24);
+    place(s, s.owner, 23, 22);
+    z.hp[s.dog] = 1e6;
+    if (berserk) {
+      killZombie(s.w, s.owner, "p0", "pistol");
+      run(s, REAR + 2);
+    }
+    s.p.x = s.p.prevX = z.x[s.dog]! + Math.cos(side) * 0.8;
+    s.p.y = s.p.prevY = z.y[s.dog]! + Math.sin(side) * 0.8;
+    z.facing[s.dog] = side; // it looks at them
+    const off: number[] = [];
+    let turned = 0;
+    let ticks = 0;
+    for (let k = 0; k < 90; k++) {
+      s.p.hp = 1e6;
+      const dx = z.x[s.dog]! - s.p.x;
+      const dy = z.y[s.dog]! - s.p.y;
+      const d = Math.hypot(dx, dy);
+      const f = z.facing[s.dog]!;
+      run(s, 1, { moveX: dx / d, moveY: dy / d });
+      const [sx, sy] = [z.x[s.dog]! - z.prevX[s.dog]!, z.y[s.dog]! - z.prevY[s.dog]!];
+      if (sx * dx + sy * dy > 0) ticks++; // (pushed back)
+      if (sx * z.vx[s.dog]! + sy * z.vy[s.dog]! < 0) turned = Math.max(turned, turnBetween(z.facing[s.dog]!, f));
+      off.push(turnBetween(z.facing[s.dog]!, Math.atan2(s.p.y - z.y[s.dog]!, s.p.x - z.x[s.dog]!)));
+    }
+    return { off, turned, ticks };
+  };
+  it("review of part B, L1: a player walks into it: a berserk one keeps facing whom it bites, a walking one isn't turned by the push", () => {
+    for (const side of [0, 1, 2, 3, 4, 5]) {
+      const mad = shoved("chained_dog", true, side);
+      expect(mad.ticks, `pushed back, side ${side}`).toBeGreaterThan(40);
+      expect(mad.off.filter((o) => o > 0.5), `side ${side}`).toEqual([]);
+      const calm = shoved("chained_dog", false, side);
+      expect(calm.ticks, `pushed back, side ${side}`).toBeGreaterThan(20);
+      expect(calm.turned, `side ${side}`).toBe(0);
+    }
+  });
+  it("review of part B, L1: a berserk one that comes at a player who stands still faces them as it bites, also if it looked away", () => {
+    const s = open(6);
+    place(s, s.dog, 23.2, 24);
+    place(s, s.owner, 23, 22);
+    killZombie(s.w, s.owner, "p0", "pistol");
+    run(s, REAR + 2);
+    const z = s.w.zombies;
+    z.facing[s.dog] = Math.PI;
+    run(s, 20);
+    expect(Math.hypot(z.x[s.dog]! - s.p.x, z.y[s.dog]! - s.p.y)).toBeLessThan(0.8);
+    expect(turnBetween(z.facing[s.dog]!, Math.atan2(s.p.y - z.y[s.dog]!, s.p.x - z.x[s.dog]!))).toBeLessThan(0.05);
   });
   it("along a whole way through a city it never swings about by more than it can turn", () => {
     for (const seed of [1, 2, 3]) {

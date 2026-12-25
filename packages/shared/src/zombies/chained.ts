@@ -75,6 +75,9 @@ export interface ChainedState {
   genB: number;
   /** What ties them (`PAIR_KIND`). */
   kind: number;
+  /** On a phone's mirror world only: the last pair, once its line is torn (−1: none). Its generations and kind are the ones above. */
+  tornA: number;
+  tornB: number;
   /** Which side of their way A takes (1 or −1), and that way. */
   side: number;
   wayX: number;
@@ -108,7 +111,7 @@ export interface ChainedState {
 
 export function createChainedState(): ChainedState {
   return {
-    serial: 0, a: -1, b: -1, genA: 0, genB: 0, kind: 0,
+    serial: 0, a: -1, b: -1, genA: 0, genB: 0, kind: 0, tornA: -1, tornB: -1,
     side: 1, wayX: 1, wayY: 0, pastTicks: 0, pastX: 0, pastY: 0,
     tiedTicks: 0, restX: 0, restY: 0, file: false, lead: -1, stillTicks: 0, stillX: 0, stillY: 0,
     rearId: -1, rearGen: 0, rearTick: 0,
@@ -127,6 +130,8 @@ export function snapshotChained(s: Readonly<ChainedState>) {
   return {
     chained: {
       ...rest,
+      tornA: undefined, // (a phone's only)
+      tornB: undefined,
       lines: Array.from(lineTick, (t, k) => [t, lineSerial[k], lineTight[k], ...line.subarray(k * 4, k * 4 + 4)]),
       seen: [...seen.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, r]) => [id, { ...r }]),
     },
@@ -150,19 +155,29 @@ export function pairLinked(world: Readonly<World>): boolean {
   return c.a >= 0 && lives(world, c.a, c.genA) && lives(world, c.b, c.genB);
 }
 
-/** What ties two zombies, on the wire (`CastStateView.pairKind`). */
-export const PAIR_KIND = { NONE: 0, ROPE: 1, LEASH: 2 } as const;
+/** What ties two zombies, on the wire (`CastStateView.pairKind`). Torn: one of the two died; who joins now draws the other as everybody does. */
+export const PAIR_KIND = { NONE: 0, ROPE: 1, LEASH: 2, ROPE_TORN: 3, LEASH_TORN: 4 } as const;
 export const pairKind = (world: Readonly<World>): number => (pairLinked(world) ? world.chained.kind : PAIR_KIND.NONE);
+
+/** `pairKind` as the room state has it: with what tied the last pair of this wave, until the next one comes. */
+export function pairOnWire(world: Readonly<World>): number {
+  const { serial, kind } = world.chained;
+  if (pairLinked(world) || serial === 0) return pairKind(world);
+  return kind === PAIR_KIND.LEASH ? PAIR_KIND.LEASH_TORN : PAIR_KIND.ROPE_TORN;
+}
 
 /** A phone's mirror world: the link as the room state has it (the ids' slots and generations). */
 export function mirrorPair(world: World, kind: number, a: number, genA: number, b: number, genB: number): void {
   const c = world.chained;
-  const tied = kind !== PAIR_KIND.NONE;
+  const tied = kind === PAIR_KIND.ROPE || kind === PAIR_KIND.LEASH;
+  const torn = kind === PAIR_KIND.ROPE_TORN || kind === PAIR_KIND.LEASH_TORN;
   c.a = tied ? a : -1;
   c.b = tied ? b : -1;
+  c.tornA = torn ? a : -1;
+  c.tornB = torn ? b : -1;
   c.genA = genA;
   c.genB = genB;
-  c.kind = kind;
+  c.kind = kind === PAIR_KIND.ROPE_TORN ? PAIR_KIND.ROPE : kind === PAIR_KIND.LEASH_TORN ? PAIR_KIND.LEASH : kind;
 }
 
 /** The slot tied to zombie `id`, or −1. */
@@ -286,7 +301,8 @@ const nearer = (p: PlayerState): void => {
   near.best = p;
   near.bestD2 = d2;
 };
-function nearestStanding(world: World, x: number, y: number): PlayerState | null {
+/** The nearest player on their feet, or null. */
+export function nearestStanding(world: Readonly<World>, x: number, y: number): PlayerState | null {
   near.x = x;
   near.y = y;
   near.best = null;

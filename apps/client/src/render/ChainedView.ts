@@ -243,10 +243,13 @@ export class ChainedView implements PairLooks {
 
   lookOf(world: Readonly<World>, id: number, gen: number): number {
     const c = world.chained;
-    if (c.a < 0) return -1; // (its partner may still be out of my view: the look is known all the same)
-    const body = id === c.a && gen === c.genA ? 0 : id === c.b && gen === c.genB ? 1 : -1;
+    // (its partner may still be out of my view, or dead before I joined: the look is known all the same)
+    const a = c.a >= 0 ? c.a : c.tornA;
+    const b = c.a >= 0 ? c.b : c.tornB;
+    if (a < 0) return -1;
+    const body = id === a && gen === c.genA ? 0 : id === b && gen === c.genB ? 1 : -1;
     if (body < 0) return -1;
-    const pair = lookOfPair(c.a, c.genA);
+    const pair = lookOfPair(a, c.genA);
     return c.kind !== PAIR_KIND.LEASH ? pair * 2 + body : body === 1 ? pair : OWNER_LOOK + pair;
   }
 
