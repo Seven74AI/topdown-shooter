@@ -12,6 +12,9 @@ export function pingPan(sx: number, screenW: number): number {
   return Math.max(-1, Math.min(1, (sx / screenW) * 2 - 1));
 }
 
+/** The run's phases with pings. Story 12.2 (AC 3): in the extraction too. */
+export const pingsInPhase = (phase: string): boolean => phase === "build" || phase === "wave" || phase === "vote" || phase === "extract";
+
 /**
  * Story 8.7 (AC 2–4, P4, P6): one frame of the ping controls, in the GameScene before the build keys.
  *
@@ -27,7 +30,7 @@ export function pingPan(sx: number, screenW: number): number {
 export function pingFrame(m: HudModel, kb: KeyboardMouse, host: SimHost, linkOk: boolean, runOnScreen: boolean, blocked: boolean, busy: boolean, nowMs: number): void {
   const w = host.world;
   const phase = w.run.phase;
-  const inRun = phase === "build" || phase === "wave" || phase === "vote" || phase === "extract"; // Story 12.2 (AC 3): pings still work
+  const inRun = pingsInPhase(phase);
   const me = w.players.get(host.localPlayerId);
   const standing = me !== undefined && (me.status === "alive" || me.status === "downed");
   m.pingButton = host.pings !== null && linkOk && !host.roomFrozen && !m.watching && runOnScreen && inRun && standing && !blocked && !busy; // review L2: not frozen; 8.2: not while waiting (watching)

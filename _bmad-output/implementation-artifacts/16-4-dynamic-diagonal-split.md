@@ -111,6 +111,11 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 - Browser, 4 scripted phones on a real server, pictures looked at: 1, 2, 3 and 4 views at stages 1 and 5, slanted and straight (slanted also in a blackout); the lobby button (its choice is kept); a shake; one down (keeps the view and countdown; again at the map's top edge, both layouts) and one out (has none); everyone out (one view).
 - AC 12: the same solo game on a fixed clock and fixed random numbers, current master (`05d93cd`) against this branch after the review fixes, two frames each. 0 pixels differ at stage 1 and at stage 5 with a blackout.
 
+**With Story 16.3 merged in** (`npx tsx tools/tv/tvPages.ts <out>`, load 1.9): the real `/tv` page and two real controller pages (`/j/<code>`: name, Join, Ready, Start, then touch events only) in Chromium on one real server. Both walked apart up and down a street (1 view → 2), fired the pistol, tapped Swap, fired the SMG, one was put down (by the script), the other walked to it (2 views → 1). The TV drew each of the 27 shots per phone that the server fired, once. TV and phones agree at every step (weapon, rounds, "Downed · 13 s"); no page errors; pictures looked at. 23 m apart sideways still fits one view, so there is no split there.
+- **A dropped body that leaves the World during a freeze** (`RunController.endDrop`): the patch says it is on hold, the TV forgets its survivor (inputs, shots, cone) and starts over when the phone is back. Real server: `tvPrediction.test.ts` "a phone lost while the TV is away".
+- **Inputs refused as stale:** the server forwards only what it queued, so a refused input never reaches the TV: the numbers jump. `tvSurvivor.test.ts` plays a gap of 15 at 14 moments: every server shot is still drawn once (± 1). Neither case needed a change in the game's code.
+- **Seen, not changed:** a downed survivor's name covers part of its heart badge. The name's height is the phone game's own formula, so phones should show it too (not checked there).
+
 ### Not verified
 
 - A real TV or a real graphics chip; the feel of the slide with real players (16.9).
@@ -122,7 +127,7 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 
 ### Notes for the merge
 
-- **Near 16.3:** `input/**` and `lobbyStore.ts` untouched. `NetSimHost.ts` (forwarded inputs, `localAttack` takes who fires), `TvScreen.tsx` (one button), `HudScene.ts` (positions through `toScreen`/`placeOut`, the TV's labels through `placeLabels`), `hudModel.ts` (`split`, `downedSlot`).
+- **Near 16.3:** `input/**` and `lobbyStore.ts` untouched. `NetSimHost.ts` (merged with 16.3's `InputStepper`: the phone path is 16.3's, `predictStep` passes `this.own` and `this.predictor` along; forwarded inputs, `localAttack` takes who fires), `TvScreen.tsx` (one button), `HudScene.ts` (positions through `toScreen`/`placeOut`, the TV's labels through `placeLabels`), `hudModel.ts` (`split`, `downedSlot`).
 - **Near 15.8 part B:** no zombie, wave or art file. `GameScene.ts`: imports, `updateSplit`, `shake`, the camera lines in `update`, the flame cone's aim and its icon cone, the owner passed to `GrenadeView`, the HUD data (`split`, `downedSlot`). `BossHud.ts`: positions through `at`.
 - `flameCues.ts`, `grenadeFx.ts`, `prediction.ts`: small additions; the phone's calls are unchanged.
 - `controls.json` + `balanceSchema.ts`: new `tv` block. It changes `balance.version`, so the digest pinned in `carCorner.test.ts` moved (2187501549 → 3155549059; without the block in the version the old one comes back). Whichever story lands next re-pins it again. `vitest.config.ts`: `tools/tv` tests are in the slow project.
@@ -130,12 +135,13 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 
 ### File List
 
-New: `apps/client/src/net/{tvSurvivor,tvSettingsStore}.ts` and their tests; `apps/client/src/render/split/{cells,screenLayout,sweepKit,splitMap,splitCameras,splitOverlay}.ts`, `screenLayout.test.ts`, `splitMap.test.ts`; `tools/tv/{tvRig,tvDelay,tvBrowser}.ts`, `tvPrediction.test.ts`.
+New: `apps/client/src/net/{tvSurvivor,tvSettingsStore}.ts` and their tests; `apps/client/src/render/split/{cells,screenLayout,sweepKit,splitMap,splitCameras,splitOverlay}.ts`, `screenLayout.test.ts`, `splitMap.test.ts`; `tools/tv/{tvRig,tvDelay,tvBrowser,tvPages}.ts`, `tvPrediction.test.ts`.
 
 Changed: `apps/client/src/net/prediction.ts`; `apps/client/src/render/{flameCues,grenadeFx,teammateMarkers}.ts`, `teammateMarkers.test.ts`, `fog/{FogView,screenFog}.ts`, `fog/fog.test.ts`; `apps/client/src/scenes/{BossHud,GameScene,HudScene,hudModel}.ts`; `apps/client/src/sim/NetSimHost.ts`, `NetSimHost.screen.test.ts`; `apps/client/src/ui/TvScreen.tsx`; `packages/shared/src/config/balance/controls.json`, `balanceSchema.ts`; `packages/shared/src/zombies/carCorner.test.ts` (digest); `apps/client/src/render/bossCue.ts`, `bossCue.test.ts`, `apps/client/src/sim/NetSimHost.boss.test.ts` (the boss's shake); `vitest.config.ts`; this file and the 16.4 line of `sprint-status.yaml`.
 
 ### Change Log
 
+- 2026-12-25: merged master with Story 16.3; `NetSimHost.stepInputs` keeps 16.3's `InputStepper` for a phone and this story's branch for the TV.
 - 2026-12-25: review findings fixed (1 high, 7 medium, 8 low), see "Senior Developer Review (AI)".
 - 2026-12-25: built, status review.
 

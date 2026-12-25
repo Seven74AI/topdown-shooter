@@ -190,6 +190,39 @@ describe("Story 16.4: a phone's survivor played on the TV", () => {
     });
   }
 
+  it("inputs the server refused (Story 16.3: made while the line was down) never come: the numbers jump, every shot is still drawn once", () => {
+    for (let at = 40; at < 54; at++) {
+      const missed: number[] = [];
+      let drawn = 0;
+      const s = new TvSurvivor(balance, DOWNTOWN_MAP, "p1", tv, (tick) => missed.push(tick));
+      const server = new LocalFireClock(balance);
+      const me = (ackSeq: number) => fakePlayer(1, { x: X, y: Y, ammo0: 20, ackSeq });
+      s.patch(me(0));
+      const play = (who: TvSurvivor, input: PlayerInput, quiet: boolean): void => {
+        who.predictor.applyLocal(input);
+        if (who.fireClock.step(input, who.gate ?? undefined) && !quiet) drawn++;
+      };
+      let fired = 0;
+      for (let f = 0; f < 60 * 7; f++) {
+        if (f % 3 === 0) {
+          const seq = f / 3 + 1;
+          const input: PlayerInput = { ...NEUTRAL_INPUT, seq, aimX: 1, fire: seq <= 120 };
+          if (seq <= at || seq > at + 15) {
+            s.push(input);
+            if (server.step(input, me(seq - 1))) {
+              fired++;
+              s.serverShot(seq, { type: "weapon.fired", playerId: "p1", weapon: "pistol" } as SimEvent);
+            }
+            s.patch(me(seq));
+          }
+        }
+        s.frame(FRAME_S, play);
+      }
+      expect(fired).toBeGreaterThan(12);
+      expect(Math.abs(drawn + missed.length - fired)).toBeLessThanOrEqual(1);
+    }
+  });
+
   it("inputs the server has answered are not played after a hiccup, and late ones show no attack", () => {
     const { s, played } = setup();
     const loud: number[] = [];

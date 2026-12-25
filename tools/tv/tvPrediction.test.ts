@@ -199,6 +199,38 @@ describe("Story 16.4: the TV plays the phones' inputs", () => {
     expect(r.survivor(0).predictor.stats.snaps).toBe(0);
   });
 
+  it("a phone lost while the TV is away: its body leaves the World during the freeze and the TV; the other plays on, and it comes back in step", async () => {
+    const r = await start(2, FAST);
+    r.server.holdS = 60;
+    Object.assign(r.phones[0]!.stick, { aimX: 1, fire: true });
+    Object.assign(r.phones[1]!.stick, { moveX: 1, aimX: 1, fire: true });
+    await sleep(800);
+    const lost = r.phones[1]!;
+    const cut = (sessionId: string): void => (r.server.clients.find((c) => c.sessionId === sessionId)!.ref as unknown as { terminate(): void }).terminate();
+    lost.room.reconnection.minUptime = 0;
+    lost.room.reconnection.minDelay = lost.room.reconnection.maxDelay = 7000;
+    lost.silent = true;
+    cut(r.tv.sessionId);
+    cut(lost.room.sessionId);
+    await until("the freeze on the TV", () => r.host.roomFrozen);
+    await until("the body gone while frozen", () => (r.tv.state.players.get("p1")?.heldUntilTick ?? 0) > 0, 5000);
+    await until("the resume", () => !r.host.roomFrozen, 8000);
+    await sleep(400);
+    expect(r.survivor(1).ready).toBe(false);
+    expect(r.host.flames.flaming("p1")).toBe("");
+    const from = r.events.length;
+    await sleep(1200);
+    const fired = (id: string): number => r.events.slice(from).filter((e) => e.type === "weapon.fired" && e.playerId === id).length;
+    expect(fired("p0")).toBeGreaterThan(1);
+    expect(fired("p1")).toBe(0);
+    await until("its return", () => r.survivor(1).ready && r.drawn(1) !== undefined, 12_000);
+    lost.silent = false;
+    lost.stick.moveX = -1;
+    const x = r.drawn(1).x;
+    await until("it walks", () => Math.abs(r.drawn(1).x - x) > 1, 4000);
+    await settle(r);
+  });
+
   it("a phone that comes back with a new page counts from one again and is played on", async () => {
     const r = await start(1, FAST);
     r.phones[0]!.stick.moveX = 1;

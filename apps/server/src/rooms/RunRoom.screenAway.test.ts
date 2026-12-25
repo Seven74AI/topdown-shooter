@@ -1,6 +1,6 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
 import { randomBytes } from "node:crypto";
-import { C2S, CLOSE_RUN_SAVED, NEUTRAL_INPUT, castVote, endRun as endWorldRun, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
+import { C2S, CLOSE_RUN_SAVED, NEUTRAL_INPUT, TICK_RATE_HZ, castVote, downPlayer, endRun as endWorldRun, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Database, openPglite } from "../db/client";
 import { accountsRepo, adminsRepo } from "../db/accountsRepo";
@@ -155,6 +155,122 @@ describe("AC 8: the TV goes away and comes back", () => {
     castVote(w, "p0", "stay");
     castVote(w, "p1", "stay");
     await vi.waitFor(() => expect(w.run.phase).toBe("build"), { timeout: 3000 });
+  });
+
+  it("Story 16.3 (16.2 review L8): a dropped player's clock keeps running while the room waits for its TV", async () => {
+    const t = await inWave();
+    const w = worldOf(t.room);
+    autoReconnect(t.phones[1]!, false);
+    t.room.holdS = 60;
+    cut(t.room, t.phones[1]!);
+    const me = () => t.phones[0]!.state.players.get("p1")!;
+    const shownS = () => (me().heldUntilTick - t.phones[0]!.state.tick) / TICK_RATE_HZ;
+    await vi.waitFor(() => expect(me().heldUntilTick).toBeGreaterThan(0), { timeout: 5000 });
+    await tvGone(t);
+    await vi.waitFor(() => expect(t.phones[0]!.state.frozen).toBe(true));
+    const tick = w.tick;
+    const from = shownS();
+    await sleep(3000);
+    expect(w.tick).toBe(tick);
+    expect(from - shownS()).toBeGreaterThanOrEqual(1.9);
+    expect(from - shownS()).toBeLessThan(4.1);
+    const real = 60 - (performance.now() - [...t.room.holds.values()][0]!.atMs) / 1000;
+    expect(Math.abs(shownS() - real)).toBeLessThan(1.2);
+    expect(t.phones[0]!.state.players.get("p0")!.heldUntilTick).toBe(0); // nobody else shows a clock
+  });
+
+  it("Story 16.3 (review L1): a phone that drops in a wave while the TV is away shows its clock after its 3 s, and comes back", async () => {
+    const t = await inWave();
+    const w = worldOf(t.room);
+    t.room.holdS = 60;
+    await tvGone(t);
+    await vi.waitFor(() => expect(t.room.state.frozen).toBe(true));
+    const tick = w.tick;
+    autoReconnect(t.phones[1]!, false);
+    cut(t.room, t.phones[1]!);
+    await vi.waitFor(() => expect(t.room.holds.size).toBe(1));
+    const me = () => t.phones[0]!.state.players.get("p1")!;
+    await sleep(2000);
+    expect(me().heldUntilTick).toBe(0); // the body still stands
+    expect(w.players.has("p1")).toBe(true);
+    await vi.waitFor(() => expect(me().heldUntilTick).toBeGreaterThan(0), { timeout: 2500 });
+    expect(w.players.has("p1")).toBe(false); // gone with its clock: never hidden but still hittable
+    expect(w.tick).toBe(tick);
+    const shownS = (me().heldUntilTick - t.phones[0]!.state.tick) / TICK_RATE_HZ;
+    expect(shownS).toBeGreaterThan(54);
+    expect(shownS).toBeLessThan(58);
+    await colyseus.sdk.joinById(t.room.roomId, joinOptions("join", t.players[1]!));
+    await vi.waitFor(() => expect(w.players.has("p1")).toBe(true));
+    await vi.waitFor(() => expect(me().heldUntilTick).toBe(0));
+  });
+
+  describe("Story 16.3 (re-review RR1-M1): a drop while the TV is away decides nothing in the fight", () => {
+    /** Mid-wave, `downed` are down, the TV is away; `drop` loses phones for good (their own reconnect is off). */
+    async function waitingFor(n: number, downed: string[]) {
+      const t = await inWave(n);
+      const w = worldOf(t.room);
+      t.room.holdS = 60;
+      await tvGone(t);
+      await vi.waitFor(() => expect(t.room.state.frozen).toBe(true));
+      for (const id of downed) downPlayer(w, w.players.get(id)!);
+      const drop = async (i: number) => {
+        const held = t.room.holds.size;
+        autoReconnect(t.phones[i]!, false);
+        cut(t.room, t.phones[i]!);
+        await vi.waitFor(() => expect(t.room.holds.size).toBe(held + 1));
+      };
+      /** The TV is back and the World has moved for `ticks`; the run must still be on. */
+      const resume = async (ticks: number) => {
+        const tick = w.tick;
+        await tvBack(t);
+        await vi.waitFor(() => expect(w.tick).toBeGreaterThan(tick + ticks), { timeout: 8000, interval: 10 });
+        expect([w.run.phase, t.room.state.phase]).toEqual(["wave", "wave"]);
+      };
+      return { t, w, drop, resume, tick: w.tick };
+    }
+
+    it("a downed player away for 4 s and back is still downed, with the same time left", async () => {
+      const { t, w, drop, tick } = await waitingFor(2, ["p1"]);
+      const left = w.players.get("p1")!.downedTicksLeft;
+      expect(left).toBeGreaterThan(0);
+      await drop(1);
+      await sleep(4000);
+      expect(t.room.state.players.get("p1")!.heldUntilTick).toBe(0);
+      await colyseus.sdk.joinById(t.room.roomId, joinOptions("join", t.players[1]!));
+      await vi.waitFor(() => expect(t.room.holds.size).toBe(0));
+      expect(w.tick).toBe(tick);
+      expect(w.players.get("p1")).toMatchObject({ status: "downed", downedTicksLeft: left });
+    });
+
+    it("the last one standing is away at the resume: they still stand, and the run goes on", async () => {
+      const { w, drop, resume } = await waitingFor(2, ["p0"]);
+      await drop(1);
+      await sleep(4000);
+      expect(w.players.get("p1")?.status).toBe("alive");
+      await resume(20);
+      expect(w.players.get("p1")?.status).toBe("alive");
+    });
+
+    it("both standing ones drop, one after the other: the second one's body stays, and the run goes on", async () => {
+      const { t, w, drop, resume } = await waitingFor(3, ["p2"]);
+      await drop(0);
+      await vi.waitFor(() => expect(w.players.has("p0")).toBe(false), { timeout: 5000 }); // p1 still stands
+      await drop(1);
+      await sleep(4000);
+      expect(w.players.get("p1")?.status).toBe("alive");
+      expect(t.room.state.players.get("p1")!.heldUntilTick).toBe(0);
+      await resume(20);
+      expect(w.players.get("p1")?.status).toBe("alive");
+    });
+
+    it("both standing ones drop together: both bodies stay", async () => {
+      const { w, drop, resume } = await waitingFor(3, ["p2"]);
+      await drop(0);
+      await drop(1);
+      await sleep(4000);
+      expect([w.players.get("p0")?.status, w.players.get("p1")?.status]).toEqual(["alive", "alive"]);
+      await resume(20);
+    });
   });
 
   it("dropping again during the 3-2-1 freezes again", async () => {
