@@ -181,33 +181,36 @@ describe("Story 15.6: the Lineman", () => {
   });
 
   it("two at the same distance: the lower slot is the one that did it, whatever the order they came in", () => {
-    const { w, ev } = open();
-    const b = build(w, "auto_turret");
-    const [low, high] = [by(w, b, "lineman", 2), by(w, b, "lineman", -2)];
-    w.zombies.drainIds.set([high, low]);
-    run(w);
-    expect(ev.filter((e) => e.type === "machine.off").map((e) => (e as { zombieId: number }).zombieId)).toEqual([Math.min(low, high)]);
+    for (const turned of [false, true]) {
+      const { w, ev } = open();
+      const b = build(w, "auto_turret");
+      const [low, high] = [by(w, b, "lineman", 2), by(w, b, "lineman", -2)];
+      expect(low).toBeLessThan(high);
+      if (turned) w.zombies.drainIds.set([high, low]);
+      run(w);
+      expect(ev.filter((e) => e.type === "machine.off").map((e) => (e as { zombieId: number }).zombieId)).toEqual([low]);
+    }
   });
 
   it("comes back with a flash from where its Lineman is now; from where he last was in reach once he is dead, also when another zombie has his slot", () => {
-    const back = (then: "walks off" | "dies" | "dies, slot used again"): [number, number] => {
+    const back = (then: "walks off" | "walks off and dies" | "dies" | "dies, slot used again"): [number, number] => {
       const { w, ev } = open();
       const b = build(w, "auto_turret");
       const id = by(w, b, "lineman", 1);
       run(w);
       move(w, id, cx(b) + 3, cy(b)); // still in reach: his last place
       run(w);
-      if (then === "walks off") move(w, id, cx(b) + 9, cy(b));
-      else killZombie(w, id, "p0", "pistol");
+      if (then.startsWith("walks off")) move(w, id, cx(b) + 9, cy(b));
+      if (then !== "walks off") killZombie(w, id, "p0", "pistol");
       run(w, ZOMBIE_SLOT_HOLD_TICKS);
       if (then === "dies, slot used again") expect(put(w, "walker", 40, 30)).toBe(id);
-      if (then !== "dies") expect(w.zombies.alivePos[id]).toBeGreaterThanOrEqual(0);
       run(w, OFF + 1);
       const on = ev.find((e) => e.type === "machine.on") as { x: number; y: number };
       return [on.x - cx(b), on.y - cy(b)];
     };
     expect(back("walks off")).toEqual([9, 0]);
     expect(back("dies")).toEqual([3, 0]);
+    expect(back("walks off and dies")).toEqual([3, 0]);
     expect(back("dies, slot used again")).toEqual([3, 0]);
   });
 

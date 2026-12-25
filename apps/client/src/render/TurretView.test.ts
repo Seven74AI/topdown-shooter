@@ -410,6 +410,8 @@ describe("Story 15.6: a turret a Lineman switched off", () => {
     power.update(t.world, FRAME);
     t.view.update(t.world, FRAME, t.ctx);
     expect([power.level(b.id), power.sunk(b.id)]).toEqual([0, 1]);
+    expect(seenIn(/^turret_[a-d]/).length).toBeGreaterThan(1);
+    for (const i of seenIn(/^turret_[a-d]/)) expect(i.tint & 255, i.frame).toBeLessThan(150);
     expect(seenIn(/^turret_/).some((i) => i.frame.includes("glow"))).toBe(false);
   });
 });

@@ -208,8 +208,8 @@ describe("Story 15.6: the flash", () => {
     const s = stage();
     const b = s.put("auto_turret", 3);
     s.frame(5);
-    const ring = (): number => (s.v as unknown as { slots: { id: number; gen: number; ring: number }[] }).slots.find((o) => o.id === s.id && o.gen === s.w.zombies.generation[s.id])?.ring ?? 0;
-    expect(ring()).toBe(1);
+    const slot = () => (s.v as unknown as { slots: { id: number; gen: number; ring: number }[] }).slots.find((o) => o.id === s.id && o.gen === s.w.zombies.generation[s.id]);
+    expect(slot()?.ring).toBe(1);
     killZombie(s.w, s.id, "p0", "pistol");
     // the phone may skip the ticks between: the same slot, the next generation
     s.w.zombies.freedAtTick.fill(-1e6);
@@ -219,7 +219,7 @@ describe("Story 15.6: the flash", () => {
     const g = (s.v as unknown as { sparks: FakeObject }).sparks;
     expect(s.v.drawn.flashes).toBe(2); // the first is not over yet; the later one is drawn last
     expect(g.line.at(-1)![0]).toBeCloseTo(buildingCentreX(b) + 3, 4);
-    expect(ring()).toBe(0);
+    expect(slot()?.ring).toBe(0);
   });
   it("two groups a moment apart: one sound; a second later: another", () => {
     const s = stage();
