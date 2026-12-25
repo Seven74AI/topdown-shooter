@@ -11,6 +11,7 @@ import { ZombieView } from "./ZombieView";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { CHAR_EXTENT_R } from "./city/spriteArt";
+import { stalkerHips } from "./city/stalkerArt";
 import { NEW_ZOMBIE_DRAW_R_M, NEW_ZOMBIE_EXTENT_R } from "./city/newZombieFrames";
 import { DYING_DEPTH } from "./ZombieDeathView";
 import { EyesView } from "./darkness/EyesView";
@@ -244,19 +245,72 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
     const n = g.zv.shownImages(out as never);
     expect(out.slice(0, n)).toContain(legs);
     expect(out.slice(0, n)).toContain(g.img());
-    const tint = (o: FakeObject): unknown => [(o as unknown as { tint: unknown }).tint, (o as unknown as { tintMode: unknown }).tintMode];
+    const tint = (o: FakeObject): unknown => [o.tint, o.tintMode];
     const plain = tint(legs);
     g.zv.flashLit(g.id, 0, 1);
     expect(tint(legs)).not.toEqual(plain);
     expect(tint(legs)).toEqual(tint(g.img()));
     for (let i = 0; i < 25; i++) g.draw(10);
     expect(tint(legsPics(g)[0] as FakeObject)).toEqual(plain);
+    g.zv.flash(g.id); // the plain white one
+    expect(tint(legs)).not.toEqual(plain);
+    expect(tint(legs)).toEqual(tint(g.img()));
     expect(g.zv.killed(g.id, "pistol")).not.toBe(null);
     expect(legsPics(g)).toEqual([]);
     g.z.aliveCount = 0;
     g.draw();
     const dying = g.fs.objects.filter((o) => o.visible && !o.destroyed && Math.abs(o.depth - DYING_DEPTH) < 0.001);
     expect(dying.map((o) => o.frame)[0]).toMatch(/^zx_stalker_[ab]_near$/);
+  });
+
+  it("35 D: its legs lie under its hips as the body leans into the blow, whichever way it runs, and the fog fades both", () => {
+    for (const [dx, dy] of [[0.05, 0], [-0.03, 0.04]] as const) {
+      const g = stage();
+      for (let i = 0; i < 5; i++) g.run(dx, dy);
+      g.stop(WINDUP);
+      g.zv.fog = { visibility: () => 0.4 };
+      const seen = new Set<number>();
+      for (let i = 1; i <= 59; i++) {
+        g.draw(10);
+        const [legs, body] = [legsPics(g)[0] as FakeObject, g.img()];
+        const k = Number(/blow(\d+)$/.exec(body.frame)?.[1]) / 14;
+        const fwd = stalkerHips(k) - stalkerHips(0);
+        seen.add(fwd);
+        const run = Math.atan2(dy, dx);
+        expect(legs.rotation).toBe(body.rotation);
+        expect(legs.x - body.x, `blow ${k}`).toBeCloseTo(Math.cos(run) * fwd, 4);
+        expect(legs.y - body.y, `blow ${k}`).toBeCloseTo(Math.sin(run) * fwd, 4);
+        expect(body.alpha).toBeCloseTo(0.4, 5);
+        expect(legs.alpha).toBe(body.alpha);
+      }
+      expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(0.02); // it does lean
+    }
+  });
+
+  it("35 D: hit just before the blow, its legs come in as far faded as the body", () => {
+    const g = stage();
+    g.draw();
+    g.zv.flashLit(g.id, 0, 1);
+    const full = g.img().tint;
+    g.draw(50);
+    g.stop(WINDUP);
+    g.draw(10);
+    const legs = legsPics(g)[0] as FakeObject;
+    expect(legs.tint).not.toBe(full);
+    expect([legs.tint, legs.tintMode]).toEqual([g.img().tint, g.img().tintMode]);
+  });
+
+  it("35 D: the view gone, no picture of it stays, its legs' spare ones neither", () => {
+    const g = stage();
+    g.draw();
+    g.stop(WINDUP);
+    g.draw(10);
+    const legs = legsPics(g)[0] as FakeObject;
+    g.stop(FROZEN_NEAR);
+    g.draw(10);
+    expect([legs.visible, legs.destroyed]).toEqual([false, false]);
+    g.zv.destroy();
+    expect(legs.destroyed).toBe(true);
   });
 
   it("35 D: its run steps from picture to picture (a fade would show four legs), and frozen in the middle of a step it goes on from that step", () => {
@@ -461,6 +515,7 @@ describe("Story 15.4: the Stalker in the ZombieView", () => {
       return Math.hypot((e[0] as FakeObject).x - g.img().x, (e[0] as FakeObject).y - g.img().y);
     };
     g.run(0.1, 0);
+    expect(ahead()).toBeCloseTo(0.21, 5); // the middle of its head in the picture
     expect(ahead()).toBeCloseTo(PLAN.stalker.eyesM, 5);
     g.stop(FROZEN);
     g.draw();

@@ -281,6 +281,14 @@ Not in the game yet: the designer sees the drawing first (still 421, `docs/art/e
 - **Tests:** the game's run and blow against the picked page's drawing, pixel by pixel; the step into and out of the blow at 5, 4.5, 2 and 0 m/s from nine steps each; the freeze in the middle of a step; tint, wall shadow and death of the two-part blow; crops.
 - **Seen, left:** in a blackout, touching you, its eyes lie exactly under your blue ring (they were 7 cm nearer to you before). Behind a wall the red shadow is a little stronger where body and legs overlap.
 - **Not checked:** a real phone; how it looks in motion on one; memory and load time on one.
+- **Review** (light, fresh agent, PR #100 at `b72f1b7e`): the look, the freeze and the two-part blow hold. All fixed:
+
+  | | Finding | Fix |
+  | --- | --- | --- |
+  | M1 | The assets feedback page put the blow's sheets under "Other art" | A rule in `feedback/catalog.ts`; no card shows the legs alone; a fast test with the game's own list of pictures |
+  | M2 | The gallery's character step took over 30 s on CI | PR #99 (six steps) |
+  | L1 | Hit just before the blow, the legs flashed undimmed for one frame | They come in as far faded as the body |
+  | L2 | Five breaks failed no test (the legs' place and fog, the eyes, the white flash, the spare legs left behind) | A test for each; each break tried against them, and L1's |
 
 ## Senior Developer Review (AI)
 

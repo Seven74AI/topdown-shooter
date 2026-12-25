@@ -870,6 +870,7 @@ export class ZombieView {
         legs = this.freeUnder.pop() ?? this.newLayer(img.texture.key, img.frame.name, false);
         this.under[id] = legs;
         this.tintTop(id, legs);
+        if ((this.flashUntil[id] as number) > 0 && this.flashLitOn[id] === 1) this.litFade(id, img, this.flashUntil[id] as number, now); // as far faded as the body
       }
       const side = this.putPose(id, ti, v, legs, s.legs);
       legs.setDepth(img.depth - TOP_DZ).setPosition(px + c * s.legsFwd, py + n * s.legsFwd).setRotation(rot).setDisplaySize(side * kx, side * ky).setAlpha(vis).setVisible(true);

@@ -16,6 +16,8 @@ export class FakeObject {
   displayHeight = 0;
   blend = 0;
   tint = 0;
+  /** -1: never set. */
+  tintMode = -1;
   destroyed = false;
   setPosition(x: number, y: number): this {
     this.x = x;
@@ -74,7 +76,8 @@ export class FakeObject {
   clearTint(): this {
     return this;
   }
-  setTintMode(): this {
+  setTintMode(m: number): this {
+    this.tintMode = m;
     return this;
   }
   /** Story 7.9 (L3): the last stroke colour (the slot ring). */
