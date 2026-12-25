@@ -133,7 +133,7 @@ More downs and damage, the same waves. Bots kill nearly all of him before he rea
 
 ### Checks
 
-- Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-6-lineman/`. Online, one real room (`game/shoot-online.mjs`): both machines off on both phones, a third phone that joins late has them dark from its first picture, one that drops and comes back too; after his death all three have them on again, 1.7 to 1.8 s after the script saw him dead.
+- Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-6-lineman/`. Online, one real room (`game/shoot-online.mjs`): both machines off on both phones, a third phone that joins late has them dark from its first picture, one that drops and comes back too; after his death all three have them on again after 2.0 s (first two phones 2.03 s, the late joiner 2.20 s, measured in the page from the first frame without him; one run).
 - `gate:fast` green (7,021 tests, 62 skipped, build and cheat scan). The whole slow suite: 1,057 of 1,058, the one failure being the fuzz's light list above, green since (49 of 49); typecheck and lint run again after that test-only fix.
 - **Not checked:** a real phone or GPU; the sounds by ear; in a browser: low effects, a drop and return in the build phase, an app switch, endless, the other cities.
 
@@ -280,7 +280,9 @@ More downs and damage, the same waves. Bots kill nearly all of him before he rea
 
 Mostly the turrets kill him themselves before he is in reach.
 
-**Checks after the fixes:** `gate:fast` green (7,042 tests, 62 skipped, build and cheat scan); the whole slow suite, 1,059 of 1,059. Browser again: solo 844 x 390 (off, his death, his hit) and the online room, all ok, machines back 1.6 to 1.8 s after the script saw him dead. The stills stay: none was taken at a moment that the fixes change. Not looked at in a browser: the endless vote, two lamps sharing a light, the first shot after the power is back (tests only); the sounds were not listened to.
+**Checks after the fixes:** `gate:fast` green (7,042 tests, 62 skipped, build and cheat scan); the whole slow suite, 1,059 of 1,059. Browser again: solo 844 x 390 (off, his death, his hit) and the online room, all ok, machines back after 2.0 s (the script's own timer says 1.6 to 1.8 s: it starts late). The stills stay: none was taken at a moment that the fixes change. Not looked at in a browser: the endless vote, two lamps sharing a light, the first shot after the power is back (tests only); the sounds were not listened to.
+
+**Re-review, round 1 (2026-12-25, `2d435d9` and `5ba23bc`):** clean. F1 to F6 are fixed, and the 2.0 s confirmed (39 to 40 ticks). Three low test gaps, closed, each test failing without its guard: the barrel part-way up with nobody to shoot at; a machine that goes off within the second isn't heard late; a new Lineman in a reused slot is heard in his own right.
 
 ## Change Log
 

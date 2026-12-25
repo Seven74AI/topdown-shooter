@@ -422,6 +422,26 @@ describe("Story 15.6: a turret a Lineman switched off", () => {
       s.view.destroy();
     }
   });
+  it("with nobody to shoot at its barrel comes up slowly, not at once", () => {
+    const t = setup();
+    const b = t.put("auto_turret");
+    const power = new PowerLook();
+    const draw = t.view.update.bind(t.view);
+    t.view.update = (w, dt, ctx) => { power.update(w, dt); draw(w, dt, ctx); };
+    t.view.power = power;
+    t.go(0.2);
+    const up = angleOf(layer(/^turret_a0$/, "gun"));
+    b.off = { ticks: 1e6, by: -1, gen: 0, x: 0, y: 0 };
+    t.world.buildings.someOff = true;
+    t.go(1);
+    b.off = null;
+    t.go(POWER.riseS / 2);
+    const part = power.sunk(b.id);
+    expect([part > 0.1, part < 0.9]).toEqual([true, true]);
+    expect(wrap(angleOf(layer(/^turret_a0$/, "gun")) - up)).toBeCloseTo(POWER.sinkRad * part, 2);
+    t.go(POWER.riseS);
+    expect(wrap(angleOf(layer(/^turret_a0$/, "gun")) - up)).toBeCloseTo(0, 2);
+  });
   it("its barrel starts to sink at once, also right after a shot", () => {
     const s = beside("walker", "auto_turret");
     s.go(1);

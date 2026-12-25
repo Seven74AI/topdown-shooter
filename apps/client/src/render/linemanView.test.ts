@@ -248,6 +248,27 @@ describe("Story 15.6: the flash", () => {
       expect(s.heard("machine_off"), `${wait}`).toBe(heard);
     }
   });
+  it("a machine that goes off within the second is not heard late, when the second is over", () => {
+    const s = stage();
+    const b = s.put("auto_turret", 30);
+    const off = (): void => s.v.handle({ type: "machine.off", buildingId: b.id, zombieId: s.id, x: 1, y: 1 }, s.w);
+    off();
+    s.frame(5);
+    off();
+    s.frame(40);
+    expect(s.heard("machine_off")).toBe(1);
+  });
+  it("a new Lineman in a slot used before is heard in his own right, also within the second", () => {
+    const s = stage();
+    const b = s.put("auto_turret", 30);
+    const off = (): void => s.v.handle({ type: "machine.off", buildingId: b.id, zombieId: s.id, x: 1, y: 1 }, s.w);
+    off();
+    s.frame(5);
+    s.w.zombies.generation[s.id]!++;
+    off();
+    s.frame();
+    expect(s.heard("machine_off")).toBe(2);
+  });
   it("his hit: a spark in front of him; a Walker's none", () => {
     const s = stage();
     s.frame(3);
