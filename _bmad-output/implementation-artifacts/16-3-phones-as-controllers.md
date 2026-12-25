@@ -4,7 +4,7 @@ baseline_commit: 8ba4c7f
 
 # Story 16.3: Phones as controllers
 
-Status: review
+Status: done
 
 Read first: `epics.md` › Epic 16, `16-2-the-tvs-seat.md` (what a TV room does), `docs/art/tv-mode/index.html` (the picked phone, PH A). The designer tests only at the end (16.9).
 
@@ -139,3 +139,9 @@ M1, L2 to L7 and T1 to T4 approved. Two findings, both right:
 | --- | --- | --- |
 | **RR1-M1** (medium) The L1 fix took a body out of a World that stands still: a downed player who came back was out, and the run could be over on the first tick after the resume | Fixed in `RunController.endDrop`: only someone who stands free, beside another connected player who stands, leaves early. Added to the suggestion: not while a Grabber holds them, because leaving frees them. Which cases show no clock: D8. Four tests on a real server and one on the controller; all five fail without the condition | dd33f5bd |
 | **RR1-L1** (test only) The reverse M1 test passes with the item in Ready's place | Its title says it is a smoke test; the layout test keeps the places apart | dd33f5bd |
+
+## Main session close-out (2026-12-25)
+
+- Re-review round 2 (dd33f5bd only): APPROVE, no findings. 900 random waits, 0 broken rules; the five tests fail without the condition.
+- Merged through PR #104. Known and accepted: a player away for more than 3 s doesn't hold off a wipe, also when those seconds passed while the TV was away.
+- Not verified: a real phone (screen lock, a call, wake lock, vibration), a real Grabber holding a dropped player on a real server. Both belong to 16.9.
