@@ -44,7 +44,7 @@ So every fire in the game gives way to it, as `epics.md` says.
 | Smart turret, aim assist | normal |
 | Bots with a flame weapon | swap to their other weapon within 6 m of it; with no other weapon they keep away and a teammate shoots |
 
-Fire-only players are never stuck: the starting pistol, blades and grenades work. Check that no loadout can be flame weapons only; if one can, tell the designer. *(One could: Gas torch bought over the Pistol, then a Flamethrower. main session's choice 14, designer's review pending: a second flame weapon replaces the first.)*
+Fire-only players are never stuck: the starting pistol, blades and grenades work. Check that no loadout can be flame weapons only; if one can, tell the designer. *(One could: Gas torch bought over the Pistol, then a Flamethrower. main session's choice 14: a second flame weapon replaces the first. **Undone by the designer 2026-12-25, 14 B: "leave the shop as it is"; a player can own only fire. Bots keep the rule.**)*
 
 ## Art and sound
 
@@ -84,10 +84,10 @@ The rules and numbers above were approved on 2026-12-24. Waiting for the designe
 
 ### Changed against the plan
 
-- **An approved line changed: "The Behemoth and teammates in the cone: unchanged".** Now the jet stops for everybody (main session's choice 18, designer's review pending). Reason: the picture stops the jet at the circle, and the boss behind it went on losing health with no flame on it. Now drawn flame on its body means damage, and none means none; the edge is tested. In still 383 it loses 0. Only the jet changed: molotovs and car fires never hurt the Behemoth, before or now (6.5 D4).
-- **Zombies behind the circle** don't burn either, for the same reason (main session's choice 16, designer's review pending).
-- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (main session's choice 14, designer's review pending; own commit `cd823e6`). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire. Now no loadout can be flame weapons only. One exception: a saved run from before that already holds two.
-- **The mist** (main session's choice 17, designer's review pending) rolls out when fire first comes near him and stays until he falls. It is thinner while it rolls out, so it is never pick-up white. Who joins later sees it roll out again.
+- **An approved line changed: "The Behemoth and teammates in the cone: unchanged".** Now the jet stops for everybody (designer's 18 A). Reason: the picture stops the jet at the circle, and the boss behind it went on losing health with no flame on it. Now drawn flame on its body means damage, and none means none; the edge is tested. In still 383 it loses 0. Only the jet changed: molotovs and car fires never hurt the Behemoth, before or now (6.5 D4).
+- **Zombies behind the circle** don't burn either, for the same reason (designer's 16 A).
+- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (main session's choice 14, own commit `cd823e6`; **undone for players 2026-12-25, designer's 14 B**). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire; since 14 B that is so again.
+- **The mist** (designer's 17 A) rolls out when fire first comes near him and stays until he falls. It is thinner while it rolls out, so it is never pick-up white. Who joins later sees it roll out again.
 - **The new-zombie card can't cover the boss bar in a real run:** new types arrive only in waves 4 to 9, never in endless; the Behemoth comes in wave 10 and every fifth after. `cast.test.ts` checks 300 seeds over 60 waves. Only the dev switch or an admin can bring both together.
 
 ### Found in the browser, not by a unit test
@@ -344,3 +344,9 @@ The mist's ceiling for two Firefighters now really has two mists (128 puffs), fo
 **After the reviews:** `c78b3958` (jet light, three tests) and `6328c523` (the backhand's second picture, same length) and the hand-resolved part of the merge with 15.4 were read by the main session.
 
 **Merged** 2026-12-25 as `72743898` (PR #92, gate green on `d0fc3d05`). Not verified: a real phone, the sounds by ear.
+
+### After the designer's review: PR #94 (2026-12-25, choices 4 B and 14 B)
+
+- Reviewed by a fresh agent at `b630f6d7`: both answers built right for players; 0 high, 1 medium (bots only), 3 low (missing tests). Fixed in `c9d70504`.
+- Re-review of `c9d70504`: a swap that begins late in the claim still lost the bot its gun. Fixed (`swapTicks === 0`) with a test over every tick of the claim; checked by the main session (AGENTS.md §3). Two forced cases left: `deferred-work.md`.
+- For players, as the designer chose: alone with only fire, no grenade and no turret, a Firefighter can't be killed.

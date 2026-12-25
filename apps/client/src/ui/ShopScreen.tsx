@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { romanLevel, titleCase } from "@topdown/shared";
 import { uiStore } from "./uiState";
-import { SHOP_TEXT, borrowedLabel, borrowedTag, canReroll, cardViews, consumableRows, offerCurrent, replaceSlots, replaceWarning, shopStore, upgradeRows, type CardView, type ShopAction, type ShopState } from "./shopStore";
+import { SHOP_TEXT, borrowedLabel, borrowedTag, canReroll, cardViews, consumableRows, offerCurrent, replaceWarning, shopStore, upgradeRows, type CardView, type ShopAction, type ShopState } from "./shopStore";
 import { CARD_GAP_CSS_PX, CARD_MIN_H_CSS_PX, CARD_MIN_W_CSS_PX } from "./sizes";
 import { consumableIconUrl } from "../render/city/consumableIcons";
 import { SLOT_COLOR_CSS } from "../render/playerColors";
@@ -115,8 +115,8 @@ export function ShopScreen() {
               {SHOP_TEXT.replace} ({nameOf(s.choosing)})
             </p>
             <div class="shop__items">
-              {replaceSlots(s).map((slot, i) => (
-                <button key={slot} type="button" class="btn" autofocus={i === 0} onClick={() => send({ type: "slot", slot })}>
+              {([0, 1] as const).map((slot) => (
+                <button key={slot} type="button" class="btn" autofocus={slot === 0} onClick={() => send({ type: "slot", slot })}>
                   {slot + 1}. {weaponNameOf(s, s.slots[slot] ?? "")}
                   {s.levels[slot] > 1 ? ` ${romanLevel(s.levels[slot])}` : ""}
                   {/* Story 5.1: replacing an upgraded weapon loses its levels. */}

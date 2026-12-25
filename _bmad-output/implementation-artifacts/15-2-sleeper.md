@@ -196,7 +196,7 @@ Review of 2026-12-24 by a fresh agent, on `0315753d`: 0 high, 2 medium, the rest
 | M1 | A Sleeper killed just as it wakes vanishes, body and all (online) | It remembers its place (`liePlace`), so a kill on its lying HP always puts the body back there, also when it got up beside it. On a screen that still showed it lying the body stays; on one that showed it getting up it falls as usual, and the body is not put back while that place is in view |
 | M2 | Eight guards had no test | One test each, with a Walker it does count (for `covered()`: the same place with nothing on it); a real Spitter stand-off; a Walker on the mine and traps; who comes back and who joins while one gets up, read from their own horde records (states 8 and 9) |
 | 1 | The last-5 rush counted lying ones | It counts the others only |
-| 2 | Events and fixed spawns can come up to 4 to 6 spawns early | **Known, left** |
+| 2 | Events and fixed spawns can come up to 4 to 6 spawns early | **Fixed 2026-12-25** (designer's 4 B: they don't count, `waves/arrivals.ts`) |
 | 3 | A teammate's lying kill out of my stream shed blood; `lies` stayed 1 | Counts as lying when a body lies at that very place; the mark goes with the kill |
 | 4 | A riser moved aside was drawn twice; with no free spot the body vanished | Its place is known by who lay there; with no free spot it is removed while it still lies, so its body stays. **Left:** a phone that never saw it lying (it joined in that second) can still show both for up to 0.5 s |
 | 5 | Seed 0 online: no bodies | 0 counts as a seed once a body is on the wire |
