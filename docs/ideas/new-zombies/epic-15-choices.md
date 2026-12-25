@@ -81,3 +81,5 @@ The Stalker's legs, round 2 (2026-12-25): takes C (lunge) and D (upright run, re
 The crossed-out bolt (36B, 37A, choice 39) is in the main version since 2026-12-25 (PR #98, light review and narrow re-review clean).
 
 15.8 part A, the rope pair, is in the main version since 2026-12-25 (PR #96): full review, two narrow re-review rounds; the last one-line fix (d6c30600, no shivering near a corner) read by the main session, its test fails without the line. Part B (owner and dog) is on `story-15-8b`; the story stays in progress until it is in.
+
+**The Stalker's legs (35D) are in, 2026-12-25:** PR #100, light review by a fresh agent (no bug in play), its two lows checked by the main session. The standing, near, falling and dead pictures have the same shorter back and gown; the designer was shown them before and after (sheet 443) and hasn't answered yet. The run steps from picture to picture without fades (a fade showed four legs): look at it on a phone in the final test.
