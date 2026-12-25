@@ -134,13 +134,13 @@ export function inCast(world: Readonly<World>, type: number, wave: number): bool
 
 /**
  * How many of type index `type` wave `wave` of `size` zombies for `players` holds: its share, rounded down, at least 1, or the
- * fixed number for that many players (Story 15.2: Sleepers); 0 when it isn't in the wave.
+ * fixed number for that many players (Story 15.2: Sleepers; Story 15.4: another one in its first wave); 0 when it isn't in the wave.
  */
 export function castCount(world: Readonly<World>, type: number, wave: number, size: number, players: number): number {
   if (!inCast(world, type, wave)) return 0;
   const share = world.balance.waves.cast.share[ZOMBIE_TYPES[type] as string];
   if (!share) return 0;
-  if ("count" in share) return share.count[Math.min(share.count.length, Math.max(1, players)) - 1] as number;
+  if ("count" in share) return share.arriveCount !== undefined && castTypeArriving(world, wave) === type ? share.arriveCount : share.count[Math.min(share.count.length, Math.max(1, players)) - 1] as number;
   return Math.max(1, Math.floor((size * (castTypeArriving(world, wave) === type ? share.arrivePct : share.pct)) / 100));
 }
 

@@ -15,6 +15,8 @@ export interface DrawnZombies {
   drawnImage(id: number): { x: number; y: number; rotation: number; alpha?: number } | undefined;
   /** Story 14.3: a warning or screaming Screamer: its head is thrown back and shows its face. */
   faceUp?(id: number): boolean;
+  /** Story 15.4: a Stalker's eyes (m ahead of its middle); 0: where every zombie's are. */
+  eyesAheadM?(id: number): number;
 }
 
 /** Story 14.3: the thrown-back face's sockets: nearer the neck (m) and closer together (× the eyes' size). */
@@ -71,7 +73,7 @@ export class EyesView {
         if (dx * dx + dy * dy > r2) continue;
         const type = z.type[id] as number;
         const kind = type === BRUTE ? 1 : zombies.faceUp?.(id) === true ? 2 : type === LOOTER ? 3 : 0;
-        const fwd = kind === 2 ? FACE_UP_FORWARD_M : kind === 3 ? LOOTER_FORWARD_M : (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
+        const fwd = kind === 2 ? FACE_UP_FORWARD_M : kind === 3 ? LOOTER_FORWARD_M : zombies.eyesAheadM?.(id) || (this.radius[type] ?? 0.35) * EYES_FORWARD_K;
         const img = this.pool[n] as Phaser.GameObjects.Image;
         if (this.kind[n] !== kind || !img.visible) {
           this.kind[n] = kind;

@@ -128,6 +128,9 @@ export const SFX_NAMES = [
   "zombie_sleeper_rise",
   "zombie_looter_steal",
   "zombie_looter_paid",
+  // Story 15.4
+  "zombie_stalker_freeze",
+  "zombie_stalker_stands",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 /**
@@ -148,6 +151,8 @@ export const RECORDED_ONLY: ReadonlySet<SfxName> = new Set([
   "zombie_sleeper_twitch", "zombie_sleeper_rise",
   // Story 15.3: the notes and the amounts
   "zombie_looter_steal", "zombie_looter_paid",
+  // Story 15.4: the crack as it stops, the breath
+  "zombie_stalker_freeze", "zombie_stalker_stands",
 ]);
 
 /** Story 10.1 (B8) / 9.8: the SFX bus gain for an Effects volume setting of 0–100 (`buses.ts`: 0.25 at 100 %). */
@@ -862,6 +867,8 @@ export function playSfx(name: SfxName, pan = 0, volume = 1, durS = 0, rounds = 0
     case "zombie_sleeper_rise":
     case "zombie_looter_steal":
     case "zombie_looter_paid":
+    case "zombie_stalker_freeze":
+    case "zombie_stalker_stands":
     case "zombie_screamer_scream":
     case "zombie_shield_hit":
     case "event_bounty_paid":
@@ -962,6 +969,10 @@ function startPlacedLoop(loop: LoopId, x: number, y: number): MateLoopHandle | n
 export function startLooterLoop(x: number, y: number): MateLoopHandle | null {
   return startPlacedLoop("looter_run", x, y);
 }
+/** Story 15.4 (ST2-A): a Stalker's wet bare feet, from where it runs, until `stop`. Null as above. */
+export function startStalkerLoop(x: number, y: number): MateLoopHandle | null {
+  return startPlacedLoop("stalker_run", x, y);
+}
 
 /** Story 9.10 review L1: my reload was cancelled (a swap, downed, out): its recording fades out at once. */
 export function stopWeaponReload(): void {
@@ -969,6 +980,8 @@ export function stopWeaponReload(): void {
   if (c) stopVoices("reload", c.currentTime);
 }
 
+/** Epic 15: a Sleeper's hand and getting up, a Looter's theft and its bag, a Stalker's freeze and its standing by. */
+const EPIC15_VOICES = ["twitch", "rise", "steal", "paid", "freeze", "stands"] as const;
 /**
  * Story 9.10b review L1 / L2: the zombie attack, body-fall and gore sounds stop (15 ms fade), including a fall scheduled
  * for later: at the scene's end (back to the lobby, a restart) and when the page hides, so none plays after a resume.
@@ -982,6 +995,7 @@ export function stopZombieMomentSounds(): void {
   stopVoices("scream", now); // Epic 14
   stopVoices("shield", now);
   stopVoices("shove", now);
+  for (const v of EPIC15_VOICES) stopVoices(v, now);
 }
 
 /** Story 5.2: the Chainsaw's placeholder rev loop (`weapon_chainsaw_rev`): nodes of the running loop. */

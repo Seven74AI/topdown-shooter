@@ -18,8 +18,8 @@ const WIN_W = CARD_BAY - 4;
 const WIN_H = CARD_H - 8;
 const GROUND_SS = 2;
 /** The zombie's size (CSS px per metre) and how far under the middle it stands; the shield needs room ahead. */
-const PPM: Readonly<Record<NewZombieType, number>> = { screamer: 80, riot: 78, sleeper: 80, looter: 72 };
-const DY: Readonly<Record<NewZombieType, number>> = { screamer: 6, riot: -5, sleeper: 4, looter: -4 };
+const PPM: Readonly<Record<NewZombieType, number>> = { screamer: 80, riot: 78, sleeper: 80, looter: 72, stalker: 66 };
+const DY: Readonly<Record<NewZombieType, number>> = { screamer: 6, riot: -5, sleeper: 4, looter: -4, stalker: -3 };
 const SHADOW_X_M = 0.045;
 const SHADOW_Y_M = 0.065;
 const SHADOW_ALPHA = 0.5;

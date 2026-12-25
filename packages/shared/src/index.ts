@@ -165,7 +165,7 @@ export {
   type SimEventsFlushed,
 } from "./net/netEvents";
 export { movePlayers, updatePlayers } from "./player/movement";
-export { ZOMBIE_STATE, ZOMBIE_TYPES, isFleeingState, isLyingState, isRushState, isScreamState, isSwellState, isWindupState, type ZombieTypeId } from "./zombies/zombieTypes";
+export { ZOMBIE_STATE, ZOMBIE_TYPES, isFleeingState, isFrozenState, isLyingState, isRushState, isScreamState, isSwellState, isWindupState, type ZombieTypeId } from "./zombies/zombieTypes";
 export { isZombieAlive, killZombie, spawnZombie, zombieTypeOf, type ZombiePool } from "./zombies/zombiePool";
 export { SPAWN_CLEAR_M, spawnInView, spawnRing, type ViewRect } from "./zombies/spawnRing";
 export { BRUTE_LOOKS, announceSpawn, bruteLookIndex } from "./zombies/brute"; // Story 5.7
@@ -237,6 +237,7 @@ export {
   MAX_WIRE_ZOMBIE_STATE,
   MAX_WIRE_ZOMBIE_TYPE,
   boostedOfTypeState,
+  FROZEN_RUSH_BIT,
   SCREAM_RUSH_BIT,
   isScreamClockTypeState,
   wireType,
@@ -706,6 +707,7 @@ export { consumableCounters, createThrowAim, launcherRangeInHand, rememberAim, t
 export { clearMolotovZones, createMolotovZones, igniteMolotov, molotovStats, molotovZoneAt, type MolotovZones } from "./hazards/molotov";
 export { clipConeOutline, coneClipCm, coneDirX, coneDirY, coneEaseOut, coneHeading, coneOutline, coneScaleAt, molotovConeShape, sdConeFull, sdMolotovZone, type MolotovConeConfig, type MolotovConeShape } from "./hazards/molotovCone";
 export { type ConsumableItemStats } from "./config/balanceSchema";
+export { stalkerStats } from "./zombies/stalker"; // Story 15.4
 export { BAG_SEATS, bagTotal, looterStats, stealOf, startRun, type LooterState } from "./zombies/looter"; // Story 15.3
 export { LYING_SPOTS, layDown, lyingDistance, lyingHitT, lyingShotT, rebuildZombieGrid, sleepOf, sleeperStats } from "./zombies/sleeper"; // Story 15.2
 export { EXPLOSION_KINDS, blastResult, createExplosionSpec, explode, explosionCounters, type ExplosionKind, type ExplosionSpec } from "./combat/explosion";

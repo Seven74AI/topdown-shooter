@@ -35,6 +35,8 @@ const RUNNER: CharAnim = { ...ZOMBIE, rate: 0.9, breathe: 0.012, sway: 0 };
 const CRAWLER: CharAnim = { ...ZOMBIE, sway: 0.015 };
 /** Stories 14.3 / 14.4: the approved plan's breath; no weight shift (the shield points where it protects). */
 const NEW_ZOMBIE: CharAnim = { ...ZOMBIE, sway: 0 };
+/** Story 15.4: only its legs, gown and hair move as it runs; frozen, nothing does (`docs/art/new-zombies`: "the head does not move at all"). */
+const STALKER: CharAnim = { ...ZOMBIE, breathe: 0, sway: 0 };
 const SPITTER: readonly CharAnim[] = [false, true].map((wu) => ({ ...ZOMBIE, glowBase: wu ? 0.9 : 0.6, glowSwing: wu ? 0.6 : 0.4, glowRate: wu ? 4 : 1.4, drip: [wu ? 0.85 : 1.15, 0] as const }));
 const BRUTE: readonly CharAnim[] = [false, true].map((wu) => ({ ...ZOMBIE, breathe: wu ? 0.035 : 0.022, rate: wu ? 1.2 : 0.3, sway: 0.02 }));
 const BLOATER: readonly CharAnim[] = [0, 1, 2, 3].map((st) => ({ ...ZOMBIE, breathe: 0.02 + st * 0.012, rate: 0.35 + st * 0.6, sway: 0.01, glowBase: 0.5 + st * 0.15, glowSwing: 0.3 + st * 0.2, glowRate: 1 + st * 1.5 }));
@@ -53,6 +55,8 @@ export function zombieAnim(type: ZombieTypeId, pose: number): CharAnim {
     case "sleeper":
     case "looter":
       return NEW_ZOMBIE;
+    case "stalker":
+      return STALKER;
     case "spitter":
       return SPITTER[pose ? 1 : 0] as CharAnim;
     case "brute":
