@@ -4,7 +4,7 @@ baseline_commit: b5d8d6b
 
 # Story 15.6: Lineman
 
-Status: in-progress
+Status: review
 
 **Gate: 15.4 and 15.5 are on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 
@@ -62,6 +62,194 @@ Check in play: orange gloves against player two's orange, LM-H's yellow hat agai
 
 Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
+## Tasks
+
+- [x] Rules: `off` per machine, turrets, floodlights, the Smart turret's order, bots, numbers, saves
+- [x] Wire: `off` in the room state, events 175 and 176, protocol 13, late joiner, drop and return
+- [x] Art: walk, drain, strike, death in three looks; ring, flash, stutter, sunken barrel, dark lamp; the card
+- [x] Sound: LM1-A, LM2-B, LM3-B, credits, levels, `audio-spec.md`
+- [x] Tests, every guard taken out once; whole-run sims; bot runs with 6 turrets
+- [x] Browser solo and online with a late joiner; stills; memory, FPS and wire measured
+
 ## Dev Agent Record
 
-(empty)
+### Notes
+
+- **Rules:** `zombies/lineman.ts` is the one place that decides. `Building.off` is null while a machine works; else it holds the countdown and who did it. Turrets, `lightState`, the pictures and the sounds all read it. The pool keeps a short list of living Linemen, so without one it costs one check. Numbers in `zombies.json › lineman.drain`.
+- **Which types count:** anything that shoots or gives light (`isMachine`), not a list of names.
+- **Wire:** one bool per building, events 175 `machine.off` and 176 `machine.on`. Protocol 12 → 13 (row in `protocol-log.md`). The save version stays: a run is saved in a build phase, when everything works.
+- **On the phone** the synced `off` waits for the same moment as the horde (`net/mirrorPower.ts`), so a machine doesn't go dark before he is seen in reach.
+- **Views:** `render/powerLook.ts` times the stutter once for turret, lamp and light. A machine first seen while off is dark at once, without a stutter (late joiner, return).
+
+### Changed against the plan, for the main session to confirm
+
+- **An auto-turret that is off is also drawn dull** (55 % brightness). The page blackens a lamp, but the game's plain auto-turret has none, so a sunken barrel alone was hard to see on a phone. Smart turrets are dulled too. Stills 393. Recommendation: keep.
+- **Last zombie of the wave is a Lineman:** the build phase starts and switches everything on at once, while his body still counts down its 2 s ("A new build phase switches everything on", taken literally). Recommendation: keep.
+- **In a blackout the floodlight's light doesn't stutter:** it goes and comes with the rule, as "Extra tests" asks for the same moment. The lamp itself still flickers.
+- **The glow layer on his walking pictures is left out:** the game has one glow per look, and it would float beside the swinging cable ends. The blue sparks are in every picture.
+
+### Found while testing, fixed
+
+- A floodlight that was off looked lit until its dark picture had loaded.
+- Part of the lamp's glass stayed bright when off: the dark bar was thinner than the glass in the game's picture.
+
+### Tests changed, and why
+
+- `carCorner` digest: only the balance version string and one more place in the per-type counts (checked: with the old string and count the old digest comes back).
+- `downtown.fuzz`: it draws from all zombie types, so a twelfth changes the layouts. The one Looter shut in by barricades (seed 4134) is gone, so the list is empty (checked: drawing from the old eleven types gives 4134 again, 49 of 49). That failure hid a second one: its check of the light list counted every standing floodlight as lit. It now leaves out the ones a Lineman holds off, and asks that this really happened.
+- `zombieAnimArt.raster`: 364 → 433 pictures (3 × 23). `waveDirector` "F4": the new type gets a run of its own.
+- `balance`, `cast`, `migrations`, `runSave.coverage`, `screamer`, `slow`, `netEvents`, `eventInterest`, `syncState`, the sound and look lists: one more type, field, event or cue.
+- Every new guard was taken out once and a test failed, except one: the skip of non-machines in `PowerLook` only saves work and can't change what is drawn.
+
+### Measured
+
+| | Base (`b5d8d6b`) | This story |
+| --- | --- | --- |
+| Characters, sheets / kept copies | 40.0 / 18.9 MB (cast with the Firefighter) | 40.7 / 19.8 MB (cast with the Lineman) |
+| `?stress=150`, FPS of each round | 39.2, 39.7, 40.0, 39.2, 38.9, 39.3 (median 39.2) | 39.9, 35.4, 36.2, 38.7, 39.2, 38.2, 38.4 (median 38.4) |
+
+FPS in this container without a GPU, rounds in turn, load average 2 to 3. The scene has no Lineman and no machine. The new build came out slightly lower and two of its rounds much lower; the last three pairs are level within about 1 FPS. Frame work is 2.6 to 3.2 ms against 2.6 to 2.8 ms (median). One more base round (38.5) is left out: another browser ran beside it.
+
+**Wire, 24 turrets round one Lineman:** 101 bytes of state and 290 bytes of events, once, when all go off; nothing per tick while they are off. In and out in the worst rhythm: 0.51 KB/s (a Walker there costs 1.86 KB/s).
+
+**Bots with 6 turrets, seeds 1 to 8, without → with Linemen** (`tools/sims/lineman.ts`):
+
+| Bots | Waves cleared | Downs per run | Damage taken | Turret shots | Machines switched off | Time off |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | 9.00 → 9.25 | 2.1 → 3.4 | 436 → 593 | 1941 → 2017 | 2.0 | 0.5 % |
+| 4 | 8.63 → 8.63 | 5.5 → 6.6 | 790 → 968 | 2456 → 2570 | 4.3 | 0.9 % |
+
+More downs and damage, the same waves. Bots kill nearly all of him before he reaches a turret; no run got stuck. Eight runs are few.
+
+**Bots without those turrets, seeds 1 to 8, before → after** (he changes the cast a seed draws, so these are not the same runs):
+
+| Bots | Waves cleared | Downs per run | Lost per run |
+| --- | --- | --- | --- |
+| 1 | 6.1 → 6.1 | 1.0 → 1.0 | 0.0 → 0.0 |
+| 2 | 7.5 → 7.9 | 4.4 → 4.8 | 0.1 → 0.1 |
+| 4 | 7.9 → 8.3 | 7.3 → 7.1 | 0.6 → 0.6 |
+
+**Colours, median in the stills:** gloves hue 25, brightness 46 %; player two's ring hue 29, 91 %. Yellow hat hue 44, 55 %; event marker hue 36, 96 %. The hues are close; the signals are about twice as bright, and are lines and pins, not a hand or a head. Stills 397-amber, 398-online-second.
+
+### Checks
+
+- Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-6-lineman/`. Online, one real room (`game/shoot-online.mjs`): both machines off on both phones, a third phone that joins late has them dark from its first picture, one that drops and comes back too; after his death all three have them on again, 1.7 to 1.8 s after the script saw him dead.
+- `gate:fast` green (7,021 tests, 62 skipped, build and cheat scan). The whole slow suite: 1,057 of 1,058, the one failure being the fuzz's light list above, green since (49 of 49); typecheck and lint run again after that test-only fix.
+- **Not checked:** a real phone or GPU; the sounds by ear; in a browser: low effects, a drop and return in the build phase, an app switch, endless, the other cities.
+
+### File List
+
+- `_bmad-output/implementation-artifacts/15-6-lineman.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `apps/client/src/audio/animationSoundHooks.test.ts`
+- `apps/client/src/audio/animationSoundHooks.ts`
+- `apps/client/src/audio/busRouting.test.ts`
+- `apps/client/src/audio/clips/clips.json`
+- `apps/client/src/audio/clips/z_lineman_hum.mp3` (new)
+- `apps/client/src/audio/clips/z_lineman_strike.mp3` (new)
+- `apps/client/src/audio/clips/z_machine_off.mp3` (new)
+- `apps/client/src/audio/placeholderSfx.ts`
+- `apps/client/src/audio/recordedSfx.test.ts`
+- `apps/client/src/audio/recordedSfx.ts`
+- `apps/client/src/feedback/catalog.ts`
+- `apps/client/src/feedback/sounds.ts`
+- `apps/client/src/net/hordeBuffer.test.ts`
+- `apps/client/src/net/mirrorPower.ts` (new)
+- `apps/client/src/net/mirrorZombies.ts`
+- `apps/client/src/render/BuildingView.ts`
+- `apps/client/src/render/FloodlightView.ts`
+- `apps/client/src/render/LinemanView.ts` (new)
+- `apps/client/src/render/TurretView.test.ts`
+- `apps/client/src/render/TurretView.ts`
+- `apps/client/src/render/ZombieDeathView.ts`
+- `apps/client/src/render/ZombieView.ts`
+- `apps/client/src/render/buildingPower.test.ts` (new)
+- `apps/client/src/render/charAnim.ts`
+- `apps/client/src/render/city/charSheetSize.test.ts`
+- `apps/client/src/render/city/charactersAtlas.ts`
+- `apps/client/src/render/city/charactersFrames.ts`
+- `apps/client/src/render/city/linemanArt.raster.test.ts` (new)
+- `apps/client/src/render/city/linemanArt.ts` (new)
+- `apps/client/src/render/city/newZombieFrames.ts`
+- `apps/client/src/render/city/spriteArt.ts`
+- `apps/client/src/render/city/spriteAtlas.ts`
+- `apps/client/src/render/city/streetProps.json`
+- `apps/client/src/render/city/zombieAnimArt.raster.test.ts`
+- `apps/client/src/render/city/zombieAnimArt.ts`
+- `apps/client/src/render/city/zombieAnimFrames.ts`
+- `apps/client/src/render/darkness/EyesView.ts`
+- `apps/client/src/render/darkness/darknessView.test.ts`
+- `apps/client/src/render/darkness/fakeScene.testkit.ts`
+- `apps/client/src/render/fx/atlas/fire.json`
+- `apps/client/src/render/fx/atlas/matter.json`
+- `apps/client/src/render/fx/atlas/molotov.json`
+- `apps/client/src/render/linemanView.test.ts` (new)
+- `apps/client/src/render/newZombiePlan.ts`
+- `apps/client/src/render/newZombiePoses.ts`
+- `apps/client/src/render/objectiveView.testkit.ts`
+- `apps/client/src/render/powerLook.ts` (new)
+- `apps/client/src/render/statusModel.ts`
+- `apps/client/src/render/zombieAnimPlan.ts`
+- `apps/client/src/render/zombieDeath.test.ts`
+- `apps/client/src/render/zombieGore.test.ts`
+- `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/scenes/NewZombieCard.ts`
+- `apps/client/src/scenes/castCue.ts`
+- `apps/client/src/sim/NetSimHost.power.test.ts` (new)
+- `apps/client/src/sim/NetSimHost.ts`
+- `apps/server/src/net/eventInterest.test.ts`
+- `apps/server/src/net/eventInterest.ts`
+- `apps/server/src/rooms/RunRoom.lineman.test.ts` (new)
+- `apps/server/src/rooms/schema/RunState.ts`
+- `apps/server/src/rooms/schema/syncState.test.ts`
+- `apps/server/src/rooms/schema/syncState.ts`
+- `apps/server/src/run/linemanBandwidth.test.ts` (new)
+- `docs/art/15-6-lineman/README.md` (new)
+- `docs/art/15-6-lineman/game/shoot-online.mjs` (new)
+- `docs/art/15-6-lineman/game/shoot-solo.mjs` (new)
+- `docs/audio/audio-spec.md`
+- `docs/ideas/new-zombies/bestiary.md`
+- `docs/native/protocol-log.md`
+- `packages/shared/src/bots/botPolicy.ts`
+- `packages/shared/src/bots/headlessRun.ts`
+- `packages/shared/src/buildings/buildingSystem.ts`
+- `packages/shared/src/buildings/buildings.ts`
+- `packages/shared/src/buildings/smartTurret.ts`
+- `packages/shared/src/buildings/turret.ts`
+- `packages/shared/src/config/balance.test.ts`
+- `packages/shared/src/config/balance/bots.json`
+- `packages/shared/src/config/balance/waves.json`
+- `packages/shared/src/config/balance/zombies.json`
+- `packages/shared/src/config/balanceSchema.ts`
+- `packages/shared/src/core/simEvents.ts`
+- `packages/shared/src/core/worldSnapshot.ts`
+- `packages/shared/src/decay/lightState.ts`
+- `packages/shared/src/index.ts`
+- `packages/shared/src/net/messages.ts`
+- `packages/shared/src/net/netEvents.test.ts`
+- `packages/shared/src/net/netEvents.ts`
+- `packages/shared/src/net/stateView.ts`
+- `packages/shared/src/player/slow.test.ts`
+- `packages/shared/src/run/runStateMachine.ts`
+- `packages/shared/src/save/migrations.test.ts`
+- `packages/shared/src/save/restore.ts`
+- `packages/shared/src/save/runSave.coverage.test.ts`
+- `packages/shared/src/save/runSave.ts`
+- `packages/shared/src/waves/cast.test.ts`
+- `packages/shared/src/waves/waveDirector.test.ts`
+- `packages/shared/src/zombies/carCorner.test.ts`
+- `packages/shared/src/zombies/downtown.fuzz.test.ts`
+- `packages/shared/src/zombies/lineman.test.ts` (new)
+- `packages/shared/src/zombies/lineman.ts` (new)
+- `packages/shared/src/zombies/linemanRunSim.test.ts` (new)
+- `packages/shared/src/zombies/screamer.test.ts`
+- `packages/shared/src/zombies/zombiePool.ts`
+- `packages/shared/src/zombies/zombieTypes.ts`
+- `tools/audio/clips.py`
+- `tools/checks/epic14SoundWiring.test.ts`
+- `tools/sims/lineman.ts` (new)
+- `docs/art/15-6-lineman/readability/*.png` (new, sheets 390 to 398)
+
+## Change Log
+
+- 2026-12-25: built (rules, wire, art, sound, bots, tests, stills, measurements).

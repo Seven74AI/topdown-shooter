@@ -387,7 +387,7 @@ function run(seed: number) {
   const fire = { lit: 0, zombieHits: 0, buildingHits: 0, kills: 0, zombieTicksInFire: 0, wentOut: false, doused: false, ignitionDestroyed: 0, returned: 0, returnedByFire: 0 };
   const firefighters = spawned.some((id) => id >= 0 && world.zombies.type[id] === FIREFIGHTER);
   // Story 5.10: heals seen (exactly 0.25 HP on a tick in reach), light-list checks, stations placed at the change.
-  const med = { heals: 0, lightChecks: 0, stationsAtChange: 0 };
+  const med = { heals: 0, lightChecks: 0, darkTicks: 0, stationsAtChange: 0 };
   const hpBefore = new Map<string, number>();
   const outTick = changeTick + ticksFor(FIRE_OUT_S);
   const pulse0 = { ...firePulse };
@@ -530,10 +530,12 @@ function run(seed: number) {
       if (Math.abs(p.hp - (h0 + 5 * TICK_DT_S)) > 1e-9) violation = `seed ${seed} tick ${ticks}: ${p.id} healed ${p.hp - h0}, not 0.25`;
       else med.heals++;
     }
-    // Story 5.10 (AC 2): the derived light list = the standing floodlights (id order) after the burning fires.
+    // Story 5.10 (AC 2): the derived light list = the standing floodlights (id order; Story 15.6: that no Lineman holds off) after the burning fires.
     {
       const lights = lightsOf(world);
-      const floods = world.buildings.list.filter((b) => b.type === "floodlight");
+      const standing = world.buildings.list.filter((b) => b.type === "floodlight");
+      const floods = standing.filter((b) => b.off === null);
+      med.darkTicks += standing.length - floods.length;
       const fires = world.decay.fires;
       const ok =
         lights.length === fires.length + floods.length &&
@@ -636,7 +638,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
     const stages = new Set<number>();
     const failures: string[] = [];
     const spits = { spits: 0, puddles: 0, hits: 0, layouts: 0 };
-    const med = { heals: 0, healLayouts: 0, lightChecks: 0, floodlights: 0, stations: 0 };
+    const med = { heals: 0, healLayouts: 0, lightChecks: 0, darkTicks: 0, floodlights: 0, stations: 0 };
     let coverStops0 = 0;
     beforeAll(() => void (coverStops0 = spitStats.coverStops));
     let casesRun = 0;
@@ -646,6 +648,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       med.heals += r.med.heals;
       if (r.med.heals > 0) med.healLayouts++;
       med.lightChecks += r.med.lightChecks;
+      med.darkTicks += r.med.darkTicks;
       med.floodlights += r.floodlights;
       med.stations += r.world.buildings.list.filter((b) => b.type === "med_station").length;
       reached += r.reached;
@@ -708,6 +711,7 @@ describe("Downtown fuzz: random legal layouts × many ticks (Story 4.1 + 4.2 cov
       expect(med.heals).toBeGreaterThan(LAYOUTS);
       expect(med.healLayouts).toBeGreaterThan(LAYOUTS / 8);
       expect(med.lightChecks).toBeGreaterThan(LAYOUTS * 100);
+      expect(med.darkTicks).toBeGreaterThan(LAYOUTS); // Story 15.6: Linemen really held floodlights off
       expect(spits.hits).toBeGreaterThan(LAYOUTS); // Story 5.6: Spitters really hit the god-mode players
       expect(spits.layouts).toBeGreaterThan(LAYOUTS * 0.9);
       expect(spitCoverStops).toBeGreaterThan(LAYOUTS); // the stray globs really met cars, the bus and map boxes
