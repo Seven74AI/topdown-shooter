@@ -14,7 +14,7 @@ Stills from the real game, phone 844 x 390 (`-phone`) and small 568 x 320 (`-sma
 | 363-empty-bag-runs-beside-page | The page's running pictures (top) and sneaking ones; below, the game: with an empty bag it runs in the sneaking ones |
 | 366 | Look LO-C (briefcase) |
 | 367, 368 | Stage 5; its blackout |
-| 369-online | One room: first and second player; `late` = who joins while it runs (its own zombie pictures aren't ready yet, as with every late joiner) |
+| 369-online | One room: first and second player; `late` = who joins while it runs (the other zombies' pictures are still the plain first ones) |
 
 In 367 and 368 a "+$25" lies next to the "−$25": the script kills the last scene's Looter to set up the next one.
 

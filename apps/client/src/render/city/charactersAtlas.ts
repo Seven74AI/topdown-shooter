@@ -7,7 +7,7 @@ import { VEIN_STEPS, type BloaterFxData } from "./charBloaterFx";
 import { SHEEN_STEPS, sheenSide } from "./charRelight";
 import {
   CHAR_PX_PER_R,
-  LOOP_FRAMES,
+  LOOP_TYPES, LOOP_FRAMES,
   bodyBakeSteps,
   charArt,
   charArts,
@@ -877,10 +877,8 @@ export function cancelPoseGroup(key: string): void {
 }
 
 /** Plain picture of an atlas frame: copied from `atlas_characters` at the start (B10: no drawing on the main thread). */
-const ATLAS_NAME_OF_LOOP = (frame: string): string | null => {
-  const m = /^(zombie_(?:walker|runner|crawler|screamer|riot|sleeper)_[a-z])_w0$/.exec(frame);
-  return m ? (m[1] as string) : null;
-};
+const LOOP_FIRST = new RegExp(`^(zombie_(?:${LOOP_TYPES.join("|")})_[a-z])_w0$`);
+export const atlasNameOfLoop = (frame: string): string | null => LOOP_FIRST.exec(frame)?.[1] ?? null;
 
 /**
  * Creates every character sheet and the small FX pictures (idempotent), then starts the bake: in a worker when the
@@ -960,7 +958,7 @@ function makeSheet(scene: Phaser.Scene, key: string, atlasTex: Phaser.Textures.T
           continue;
         }
         const f = frames.get(a.frame) as PlacedFrame;
-        const atlasName = ATLAS_NAME_OF_LOOP(a.frame) ?? (/_w\d$/.test(a.frame) ? null : a.frame);
+        const atlasName = atlasNameOfLoop(a.frame) ?? (/_w\d$/.test(a.frame) ? null : a.frame);
         if (first && plainSrc && atlasTex && atlasName && atlasTex.has(atlasName)) {
           // the start: the plain frame copied from atlas_characters (the walk loop's first picture: today's design until B10's plain new design lands)
           const af = atlasTex.get(atlasName);

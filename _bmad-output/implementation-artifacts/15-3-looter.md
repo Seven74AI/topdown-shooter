@@ -88,6 +88,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 
 - **A sheet over the size limit** stopped the game on the first picture bake of a run with a Looter. Fixed; `charSheetSize.test.ts` now packs every character sheet.
 - **A killed banker (LO-C) vanished without a fall:** the death view gave every newer zombie two looks. Fixed; a test now starts the fall of every look of every type.
+- **Invisible until baked:** the Looter was missing from the list of zombies whose first picture is copied from the ready-made atlas. Who joined mid-wave saw an empty card, and no Looter in the street, for the first seconds. The list now comes from the zombie types; a test covers every type (still `369-online-late`).
 - **The bag burst on the wrong side** when it ran left: its picture is hidden before the event comes. Fixed (`shownRecently`), with a test that fails without it.
 
 ### Tests changed, and why
@@ -263,3 +264,4 @@ Team money in a cleared wave (runs that cleared it):
 
 - 2026-12-24: built (rules, money, wire, look, sounds, tests, stills). Status: review.
 - 2026-12-25: an empty bag has its own fall; every look has its fall; "+$N" takes the place of "−$N"; the whole-run sim asserts a theft, an escape and a death with money.
+- 2026-12-25: the Looter shows before its bake is in (who joins mid-wave).
