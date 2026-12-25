@@ -1243,7 +1243,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * "reconnecting 1:43" (`heldUntilTick` − the tick) is set again whenever it is a second off. A normal room that waits
    * (nobody connected, or the 3-2-1) gets the same.
    * Review L1: in a TV room the phones still look on, so a body dropped just before or during the wait leaves once its
-   * 3 s are over by the clock, and shows its clock from then on.
+   * 3 s are over by the clock, and shows its clock from then on (`RunController.endDrop` says which bodies stay).
    */
   private keepHeldClocks(): void {
     const controller = this.controller;

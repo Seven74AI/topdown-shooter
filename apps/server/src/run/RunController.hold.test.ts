@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NEUTRAL_INPUT, VIEW_TICK_SCALE, createExplosionSpec, explode, loadBalance, type PlayerInput } from "@topdown/shared";
+import { GRAB, NEUTRAL_INPUT, VIEW_TICK_SCALE, createExplosionSpec, explode, loadBalance, type PlayerInput } from "@topdown/shared";
 import { RunController } from "./RunController";
 import { QUIET_HOLD_TICKS, STALE_INPUT_TICKS } from "../net/limits";
 
@@ -93,6 +93,31 @@ describe("Story 8.1 RunController hold, return and the quiet rule", () => {
 
 describe("Story 8.1 decision B16: a dropped body stays 3 s before it vanishes", () => {
   const MIN = balance.player.returnMinHoldTicks;
+  it("Story 16.3 (re-review RR1-M1): `endDrop` takes a dropped body out early only when they stand free beside a connected one who stands", () => {
+    const vanished: string[] = [];
+    const c = new RunController({ balance, seed: 5, players: TWO, pauseWaves: true, onDropHold: (id) => vanished.push(id) });
+    wave(c);
+    c.endDrop("p1"); // not dropped at all
+    c.dropPlayer("p1");
+    const [p0, p1] = [c.world.players.get("p0")!, c.world.players.get("p1")!];
+    p1.grabPhase = GRAB.HELD;
+    c.endDrop("p1");
+    p1.grabPhase = 0;
+    for (const s of ["downed", "out"] as const) {
+      p0.status = s;
+      c.endDrop("p1");
+      p0.status = "alive";
+      p1.status = s;
+      c.endDrop("p1");
+      p1.status = "alive";
+    }
+    expect(vanished).toEqual([]);
+    expect(c.isDropping("p1")).toBe(true);
+    c.endDrop("p1");
+    expect(vanished).toEqual(["p1"]);
+    expect(c.isHeld("p1")).toBe(true);
+  });
+
   it("mid-wave: in the World (hittable, a target) for 60 ticks, then held with onDropHold once", () => {
     const vanished: string[] = [];
     const c = new RunController({ balance, seed: 5, players: TWO, pauseWaves: true, onDropHold: (id) => vanished.push(id) });

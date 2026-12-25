@@ -275,7 +275,7 @@ describe("review of Story 16.3", () => {
     }
   });
 
-  it("M1: a second tap on the item (or Swap) as the wave ends sends no Ready", () => {
+  it("M1, smoke test (the layout test keeps the places apart): a second tap on the item or Swap as the wave ends sends no Ready", () => {
     for (const id of ["consumable", "swap"] as const) {
       const rig = new Rig(medkit);
       const again = spot(rig, id);

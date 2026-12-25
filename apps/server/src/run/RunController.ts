@@ -58,6 +58,7 @@ import {
   type MoveError,
   type MoveRequest,
   type Sold,
+  isGrabbed,
   type PlayerInput,
   type Result,
   type ShopError,
@@ -699,8 +700,15 @@ export class RunController {
     return true;
   }
 
-  /** Story 16.3 (review L1): the 3 s are over by the clock while the World waits: the body goes now, as `holdQuietPlayers` does. */
+  /**
+   * Story 16.3 (review L1): the 3 s are over by the clock while the World waits: the body goes now, as `holdQuietPlayers`
+   * does. Re-review RR1-M1: only where that decides nothing in the fight: they stand free (a downed one would be out, a
+   * Grabber would lose its catch) and a connected teammate stands too (else the run could be over at the resume). Any
+   * other body stays for the rest of its 3 s of World time, and shows its clock then.
+   */
   endDrop(playerId: string): void {
+    const p = this.world.players.get(playerId);
+    if (!p || p.status !== "alive" || isGrabbed(p) || !this.order.some((s) => s.playerId !== playerId && s.dropTicks === 0 && this.world.players.get(s.playerId)?.status === "alive")) return;
     if (this.isDropping(playerId) && this.holdPlayer(playerId, this.world.balance.player.returnMinHoldTicks)) this.onDropHold?.(playerId);
   }
 
