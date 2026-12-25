@@ -195,7 +195,8 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // the "sped up" bit, state 7, events 140–142).
 // Story 15.1: 9 = the horde record's typeState is a u16 (32 types, 32 states), and the run's cast (`cast` in `RunState`).
 // Story 16.2: 17 = the screen seat (`role` in the join, `controller` in `run.joined`, `screen.joined`, the two TV messages).
-export const NET_PROTOCOL_VERSION = 17;
+// Story 15.8, part B: 18 = the Chained's dog (type 15) and the leash (`pairKind` 2 to 4).
+export const NET_PROTOCOL_VERSION = 18;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →

@@ -55,7 +55,7 @@ function snapshotZombies(world: World) {
       holdTicks: z.holdTicks[id], // Story 5.14
       lureTicks: z.lureTicks[id], // Story 6.8
       ...((z.boostTicks[id] as number) > 0 ? { boostTicks: z.boostTicks[id] } : {}), // Story 14.3: only while sped up
-      ...(world.balance.zombies.types[zombieTypeOf(z, id)]?.shield || world.balance.zombies.types[zombieTypeOf(z, id)]?.grab ? { facing: z.facing[id] } : {}), // Story 14.4: only for a shield; Story 15.7: and a Grabber
+      ...(world.balance.zombies.types[zombieTypeOf(z, id)]?.shield || world.balance.zombies.types[zombieTypeOf(z, id)]?.grab || world.balance.zombies.types[zombieTypeOf(z, id)]?.dog ? { facing: z.facing[id] } : {}), // Story 14.4: only for a shield; Story 15.7: and a Grabber; Story 15.8: and the dog
       ...((z.lieHp[id] as number) !== 0 || (z.lieTicks[id] as number) !== 0 ? { lieHp: z.lieHp[id], lieTicks: z.lieTicks[id] } : {}), // Story 15.2: only a Sleeper that lies or is getting up
       ...(stealOf(world, id) ? { bag: { owner: z.bagOwner.slice(id * BAG_SEATS, (id + 1) * BAG_SEATS), amount: Array.from(z.bagAmount.subarray(id * BAG_SEATS, (id + 1) * BAG_SEATS)), lost: z.bagLost[id] }, stealTicks: z.stealTicks[id] } : {}), // Story 15.3: only a Looter
       stampedeHit: z.stampedeHit[id],

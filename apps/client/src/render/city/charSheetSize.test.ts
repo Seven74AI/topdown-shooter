@@ -14,7 +14,7 @@ describe("character sheets", () => {
     expect(keys.filter((k) => k.startsWith("chars_firefighter")).length).toBe(3 * 4); // Story 15.5
     expect(keys.filter((k) => k.startsWith("chars_lineman")).length).toBe(3 * 4); // Story 15.6
     expect(keys.filter((k) => k.startsWith("chars_grabber")).length).toBe(2 * 4); // Story 15.7: the walk, the warning and the snatch, the hold, the slip and the fall
-    expect(keys.filter((k) => k.startsWith("chars_chained")).length).toBe(6 * 3); // Story 15.8: six bodies; the walk, the run, the fall
+    expect(keys.filter((k) => k.startsWith("chars_chained")).length).toBe((6 + 3 + 3) * 3); // Story 15.8: six on a rope, three owners, their dogs; the walk, the run, the fall
     for (const k of keys) {
       const s = packAtlas(charSheetSpecs(k), charSheetPx(k)); // throws when it doesn't fit
       expect(s.width * s.height, k).toBeLessThanOrEqual(CHAR_SHEET_PX * CHAR_SHEET_PX);

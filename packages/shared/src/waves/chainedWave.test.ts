@@ -30,7 +30,9 @@ function wave(n: number, cast: number[], players = 1): World {
   startWave(w);
   return w;
 }
-const alive = (w: World, t: number): number[] => Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount)).filter((i) => w.zombies.type[i] === t);
+const DOG = zombieTypeIndex("chained_dog");
+/** Of type `t`; the Chained: people and dogs. */
+const alive = (w: World, t: number): number[] => Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount)).filter((i) => w.zombies.type[i] === t || (t === CHAINED && w.zombies.type[i] === DOG));
 
 describe("Story 15.8: they come as two", () => {
   for (const players of [1, 2, 4])
@@ -102,7 +104,7 @@ describe("Story 15.8: they come as two", () => {
     let left = -1;
     let most = 0;
     for (let k = 0; k < 1500; k++) {
-      for (const i of Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount))) if (w.zombies.type[i] !== CHAINED) killZombie(w, i, "p0", "pistol");
+      for (const i of Array.from(w.zombies.aliveIds.slice(0, w.zombies.aliveCount))) if (w.zombies.type[i] !== CHAINED && w.zombies.type[i] !== DOG) killZombie(w, i, "p0", "pistol");
       step(w, TICK_DT_S);
       const now = alive(w, CHAINED);
       if (left < 0 && now.length === 2) {

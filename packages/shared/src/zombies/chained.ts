@@ -8,10 +8,11 @@ import { viewTickOfInput } from "../net/input";
 import { isGrabbed } from "../player/grab";
 import { knockPlayerDir } from "../player/knockback";
 import type { PlayerState } from "../player/player";
+import { DOG, howl } from "./chainedDog";
 import { FLOW_UNREACHED, dropPairField, flowCellAt, requestPairField } from "./flowField";
 import { sweepTouch, touch } from "./pairLine";
-import { isZombieAlive, zombieTypeOf } from "./zombiePool";
-import { ZOMBIE_STATE, isRushState } from "./zombieTypes";
+import { isZombieAlive } from "./zombiePool";
+import { ZOMBIE_STATE, isRushState, zombieTypeIndex } from "./zombieTypes";
 
 /**
  * Story 15.8 (Epic 15, designer 2026-12-24): the Chained, two zombies tied by a line. One pair at a time (`world.chained`).
@@ -37,8 +38,12 @@ import { ZOMBIE_STATE, isRushState } from "./zombieTypes";
  * exactly those ticks (`lines`), without a gap: a view that jumps is swept through, one that stands still is moved on after
  * `lateS`. Offline and for bots it is the tick itself. The server alone decides; the knock goes out as a Brute's.
  *
+ * Two people on a rope, or an owner (`chained`) with a dog on a leash (`chained_dog`, `chainedDog.ts`): the same rules, `kind` says which.
+ *
  * No randomness, no allocation per tick (a player's record is made once).
  */
+
+const CHAINED = zombieTypeIndex("chained");
 
 /** So far (tests and sims; not read by the sim). `together`: second kills before the other went berserk. */
 export const chainedStats = { pairs: 0, tight: 0, sweeps: 0, berserks: 0, together: 0, files: 0, swaps: 0, longestCutTicks: 0 };
@@ -68,6 +73,11 @@ export interface ChainedState {
   b: number;
   genA: number;
   genB: number;
+  /** What ties them (`PAIR_KIND`). */
+  kind: number;
+  /** On a phone's mirror world only: the last pair, once its line is torn (−1: none). Its generations and kind are the ones above. */
+  tornA: number;
+  tornB: number;
   /** Which side of their way A takes (1 or −1), and that way. */
   side: number;
   wayX: number;
@@ -101,7 +111,7 @@ export interface ChainedState {
 
 export function createChainedState(): ChainedState {
   return {
-    serial: 0, a: -1, b: -1, genA: 0, genB: 0,
+    serial: 0, a: -1, b: -1, genA: 0, genB: 0, kind: 0, tornA: -1, tornB: -1,
     side: 1, wayX: 1, wayY: 0, pastTicks: 0, pastX: 0, pastY: 0,
     tiedTicks: 0, restX: 0, restY: 0, file: false, lead: -1, stillTicks: 0, stillX: 0, stillY: 0,
     rearId: -1, rearGen: 0, rearTick: 0,
@@ -120,6 +130,8 @@ export function snapshotChained(s: Readonly<ChainedState>) {
   return {
     chained: {
       ...rest,
+      tornA: undefined, // (a phone's only)
+      tornB: undefined,
       lines: Array.from(lineTick, (t, k) => [t, lineSerial[k], lineTight[k], ...line.subarray(k * 4, k * 4 + 4)]),
       seen: [...seen.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, r]) => [id, { ...r }]),
     },
@@ -131,7 +143,8 @@ export function tieStatsOf(world: Readonly<World>): Readonly<TieStats> | undefin
 }
 
 function tieOf(world: Readonly<World>, id: number): Readonly<TieStats> | undefined {
-  return world.balance.zombies.types[zombieTypeOf(world.zombies, id)]?.tie;
+  const t = world.zombies.type[id];
+  return t === CHAINED || t === DOG ? tieStatsOf(world) : undefined;
 }
 
 const lives = (world: Readonly<World>, id: number, gen: number): boolean => isZombieAlive(world.zombies, id) && world.zombies.generation[id] === gen;
@@ -142,18 +155,29 @@ export function pairLinked(world: Readonly<World>): boolean {
   return c.a >= 0 && lives(world, c.a, c.genA) && lives(world, c.b, c.genB);
 }
 
-/** What ties two zombies, on the wire (`CastStateView.pairKind`). */
-export const PAIR_KIND = { NONE: 0, ROPE: 1 } as const;
-export const pairKind = (world: Readonly<World>): number => (pairLinked(world) ? PAIR_KIND.ROPE : PAIR_KIND.NONE);
+/** What ties two zombies, on the wire (`CastStateView.pairKind`). Torn: one of the two died; who joins now draws the other as everybody does. */
+export const PAIR_KIND = { NONE: 0, ROPE: 1, LEASH: 2, ROPE_TORN: 3, LEASH_TORN: 4 } as const;
+export const pairKind = (world: Readonly<World>): number => (pairLinked(world) ? world.chained.kind : PAIR_KIND.NONE);
+
+/** `pairKind` as the room state has it: with what tied the last pair of this wave, until the next one comes. */
+export function pairOnWire(world: Readonly<World>): number {
+  const { serial, kind } = world.chained;
+  if (pairLinked(world) || serial === 0) return pairKind(world);
+  return kind === PAIR_KIND.LEASH ? PAIR_KIND.LEASH_TORN : PAIR_KIND.ROPE_TORN;
+}
 
 /** A phone's mirror world: the link as the room state has it (the ids' slots and generations). */
 export function mirrorPair(world: World, kind: number, a: number, genA: number, b: number, genB: number): void {
   const c = world.chained;
-  const tied = kind !== PAIR_KIND.NONE;
+  const tied = kind === PAIR_KIND.ROPE || kind === PAIR_KIND.LEASH;
+  const torn = kind === PAIR_KIND.ROPE_TORN || kind === PAIR_KIND.LEASH_TORN;
   c.a = tied ? a : -1;
   c.b = tied ? b : -1;
+  c.tornA = torn ? a : -1;
+  c.tornB = torn ? b : -1;
   c.genA = genA;
   c.genB = genB;
+  c.kind = kind === PAIR_KIND.ROPE_TORN ? PAIR_KIND.ROPE : kind === PAIR_KIND.LEASH_TORN ? PAIR_KIND.LEASH : kind;
 }
 
 /** The slot tied to zombie `id`, or −1. */
@@ -163,7 +187,7 @@ export function partnerOf(world: Readonly<World>, id: number): number {
   return id === c.a ? c.b : c.a;
 }
 
-/** Ties two living zombies together (they must stand no further apart than the line is long). */
+/** Ties two living zombies together (they must stand no further apart than the line is long). A dog is always `b`. */
 export function linkPair(world: World, a: number, b: number): void {
   const c = world.chained;
   const z = world.zombies;
@@ -172,6 +196,7 @@ export function linkPair(world: World, a: number, b: number): void {
   c.b = b;
   c.genA = z.generation[a] as number;
   c.genB = z.generation[b] as number;
+  c.kind = z.type[b] === DOG ? PAIR_KIND.LEASH : PAIR_KIND.ROPE;
   c.pastTicks = 0;
   c.wayX = 0; // none yet: the first tick's way to the player, however near they are
   c.wayY = 0;
@@ -276,7 +301,8 @@ const nearer = (p: PlayerState): void => {
   near.best = p;
   near.bestD2 = d2;
 };
-function nearestStanding(world: World, x: number, y: number): PlayerState | null {
+/** The nearest player on their feet, or null. */
+export function nearestStanding(world: Readonly<World>, x: number, y: number): PlayerState | null {
   near.x = x;
   near.y = y;
   near.best = null;
@@ -301,6 +327,10 @@ export function updateChained(world: World): void {
       chainedStats.berserks++;
     }
     c.rearId = -1;
+  }
+  if (c.rearId >= 0 && z.type[c.rearId] === DOG) { // (it lives: `forgetPair`)
+    const at = nearestStanding(world, z.x[c.rearId] as number, z.y[c.rearId] as number);
+    if (at) howl(world, c.rearId, world.tick - (c.rearTick - ticksFor(tieStatsOf(world)?.rearS ?? 0)), at.x, at.y);
   }
   if (!pairLinked(world)) return;
   const tie = tieOf(world, c.a);

@@ -319,5 +319,6 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * Story 15.8: re-pinned (was 2295395964) only because the Chained's numbers change `balance.version` and the four per-type wave
  * counts have 15 places instead of 14 (checked: with master's version string and 14 places 2295395964 comes back). Its review:
  * re-pinned (was 1473131908) only for `tie.fileNearM` in that version (checked: with the version before 1473131908 comes back).
+ * Its part B: re-pinned (was 314969581) only for the dog's numbers in that version and a 16th place (checked: without them 314969581 comes back).
  */
-const GOLDEN_DIGEST = 314969581;
+const GOLDEN_DIGEST = 2187501549;

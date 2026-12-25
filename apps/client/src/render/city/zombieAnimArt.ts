@@ -23,6 +23,7 @@ import { drawFirefighter, type FirefighterPose } from "./firefighterArt";
 import { drawLooter, type LooterPose } from "./looterArt";
 import { drawRiot, type RiotKey } from "./riotArt";
 import { drawChained, type ChainedPose } from "./chainedArt";
+import { drawDog } from "./chainedDogArt";
 import { drawGrabber, type GrabberPose } from "./grabberArt";
 import { drawLineman, type LinemanPose } from "./linemanArt";
 import { drawScreamer, type ScreamKey } from "./screamerArt";
@@ -283,6 +284,7 @@ export function drawPose(g: G, type: ZombieTypeId, r: number, v: number, p: Pose
   if (type === "lineman") return drawLineman(g, r, v, (p.model ?? "walk") as LinemanPose, p.ph ?? 0);
   if (type === "grabber") return drawGrabber(g, r, v, (p.model ?? "walk") as GrabberPose, p.ph ?? 0);
   if (type === "chained") return drawChained(g, r, v, (p.model ?? "walk") as ChainedPose, p.ph ?? 0);
+  if (type === "chained_dog") return drawDog(g, r, v, (p.model ?? "walk") as ChainedPose, p.ph ?? 0);
   if (type === "bloater") {
     drawBloaterPose(g, r, v, p);
     return;

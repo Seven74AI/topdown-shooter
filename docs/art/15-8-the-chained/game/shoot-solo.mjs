@@ -35,25 +35,27 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await p.evaluate(`${G}.host.world.waves.paused=true`); // an empty wave would end while pictures are baked
   await p.evaluate(`setInterval(()=>{const m=${G}.hudModel;if(m.cardType)m.cardTapped=true},100)`); // the card has its own still
   await p.evaluate(`(()=>{const w=${G}.host.world,me=[...w.players.values()][0];window.__me=me;w.debug.godMode=false;setInterval(()=>{me.hp=80;w.waves.queued=50;w.waves.rushing=false},4)})()`);
-  /** A clean street, then the pair of look `v` (0 to 2) at these two places from me. It walks by the rules from there. */
-  const set = async (v, ax, ay, bx, by) => {
+  /** A clean street, then the pair of look `v` (0 to 2) at these two places from me (`dog`: an owner and a dog). It walks by the rules from there. */
+  const set = async (v, ax, ay, bx, by, dog = false) => {
     await p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies;for(const i of [...z.aliveIds.slice(0,z.aliveCount)]){z.x[i]=z.prevX[i]=-50;S.killZombie(w,i,null,"cheat")}w.waves.paused=true})()`);
     await p.waitForTimeout(6000); // the dead of the still before are gone
     return p.evaluate(`(()=>{const S=window.__s,w=${G}.host.world,z=w.zombies,me=window.__me;
     let a=-1,b=-1;for(let k=0;k<90;k++){a=S.spawnZombie(w,"chained",me.x+${ax},me.y+${ay},true);if((a*7+z.generation[a])%3===${v})break;z.x[a]=-50;S.killZombie(w,a,null,"cheat");a=-1}
-    b=S.spawnZombie(w,"chained",me.x+${bx},me.y+${by},true);S.linkPair(w,a,b);z.hp[a]=z.hp[b]=1e6;window.__id=a;window.__b=b;window.__bend=0;return a+" "+b+" "+w.chained.a+" "+w.chained.b})()`);
+    b=S.spawnZombie(w,"${dog ? "chained_dog" : "chained"}",me.x+${bx},me.y+${by},true);S.linkPair(w,a,b);z.hp[a]=z.hp[b]=1e6;window.__id=a;window.__b=b;window.__bend=0;return a+" "+b+" "+w.chained.a+" "+w.chained.b})()`);
   };
   await p.waitForTimeout(3000); // its pictures are baked
   const L = ["a", "b", "c"], line = `v.lines.find(l=>l.on)`;
-  const pair = async (tag, v) => {
+  /** `side` 1: the second of them (the dog) stands south of the first, −1: north. */
+  const pair = async (tag, v, dog = false, side = 1) => {
     await p.evaluate(`window.__k=.5`);
-    await set(v, 4, -0.9, 4.4, 0.9);
+    await set(v, 4, -0.9 * side, 4.4, 0.9 * side, dog);
     await still(tag + "loose-" + L[v], `v.drawn.lines===1&&v.drawn.tight===0&&Math.hypot(z.x[id]-me.x,z.y[id]-me.y)<3.2`);
-    await set(v, 2.6, -1.95, 2.6, 1.95);
+    await set(v, 2.6, -1.95 * side, 2.6, 1.95 * side, dog);
     await still(tag + "tight-" + L[v], `v.drawn.tight===1&&z.x[id]-me.x<1.6`);
     await still(tag + "hit-" + L[v], `${line}?.bend>0.12`);
   };
   await only("pair", async () => { for (const v of [0, 1, 2]) await pair("411-", v); });
+  await only("pair-north", async () => { for (const v of [0, 1, 2]) await pair("411-north-", v, false, -1); });
   await only("berserk", async () => {
     for (const v of [0, 1, 2]) {
       await p.evaluate(`window.__k=.35`);
@@ -73,6 +75,37 @@ await Promise.all([[844, 390], [568, 320]].filter(([w]) => !ONLY || w === ONLY).
   await only("blackout", async () => {
     await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
     for (const v of [0, 1, 2]) await pair("414-blackout-", v);
+  });
+  // an owner and a dog
+  await only("leash", async () => { for (const v of [0, 1, 2]) await pair("416-leash-", v, true); });
+  await only("leash-north", async () => { for (const v of [0, 1, 2]) await pair("416-leash-north-", v, true, -1); });
+  await only("leash-berserk", async () => {
+    for (const v of [0, 1, 2]) for (const left of ["dog", "owner"]) {
+      await p.evaluate(`window.__k=.35`);
+      await set(v, 3.6, -1.8, 3.6, 1.8, true);
+      await p.waitForTimeout(500);
+      await p.evaluate(`window.__s.killZombie(${G}.host.world,window.${left === "dog" ? "__id" : "__b"},window.__me.id,"pistol")`);
+      if (left === "owner") await still("417-owner-rears-" + L[v], `${line}?.broken>0.3`);
+      await still(`417-${left}-runs-` + L[v], `${line}?.broken>1`);
+    }
+  });
+  await only("leash-blackout", async () => {
+    await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
+    for (const v of [0, 1, 2]) await pair("419-leash-blackout-", v, true);
+  });
+  // the dog's howl: lit, then in a blackout
+  await only("howl", async () => {
+    for (const dark of [false, true]) {
+      if (dark) await p.evaluate(`(()=>{const w=${G}.host.world;w.decay.stage=5;w.debug.blackoutPct=20;setInterval(()=>{w.lights.blackoutPct=20},8)})()`);
+      for (const v of [0, 1, 2]) {
+        await p.evaluate(`window.__k=.35`);
+        await set(v, 2.2, -1.7, 2.6, 0.5, true);
+        await p.waitForFunction(`${G}.chainedView.drawn.lines===1`);
+        await p.waitForTimeout(700);
+        await p.evaluate(`window.__s.killZombie(${G}.host.world,window.__id,window.__me.id,"pistol")`);
+        for (const t of [0.05, 0.3, 0.65]) await still(`415-howl-${dark ? "dark" : "lit"}-${L[v]}-${t * 100}`, `(${line}?.broken??0)>=${t}`);
+      }
+    }
   });
 }));
 await b.close(); await s.close(); process.exit(0);

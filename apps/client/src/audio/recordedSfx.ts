@@ -115,7 +115,7 @@ export function placedOutput(c: BaseAudioContext, out: AudioNode, x: number, y: 
 
 // ---- voice limits -------------------------------------------------------------------------------
 
-export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "twitch", "rise", "steal", "paid", "shove", "smart", "freeze", "stands", "breath", "douse", "power", "zap", "arms", "chain"] as const;
+export const VOICE_TYPES = ["gun", "melee", "reload", "throw", "blast", "walker", "crawler", "runner", "spitter", "bloater", "brute", "behemoth", "event", "voice", "mate", "attack", "fall", "gore", "scream", "shield", "twitch", "rise", "steal", "paid", "shove", "smart", "freeze", "stands", "breath", "douse", "power", "zap", "arms", "chain", "growl"] as const;
 export type VoiceType = (typeof VOICE_TYPES)[number];
 export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   gun: 6, melee: 2, reload: 1, throw: 2, blast: 2, walker: 6, crawler: 2, runner: 3, spitter: 3, bloater: 2, brute: 2, behemoth: 1, event: 1, voice: 1, mate: 2,
@@ -135,7 +135,7 @@ export const VOICE_LIMITS: Readonly<Record<VoiceType, number>> = Object.freeze({
   // Story 15.7: two Grabbers at most, a warning and the snatch it ends in
   arms: 4,
   // Story 15.8: one pair at a time: the warning, the hit, the other one's scream
-  chain: 3,
+  chain: 3, growl: 1,
   scream: 3, shield: 4, shove: 8, smart: 2,
 });
 /**
@@ -710,6 +710,9 @@ export const CUES: Readonly<Record<string, Cue>> = {
   zombie_chained_tight: { type: "chain", clips: ["z_chained_tight"], gain: 2.1, holdS: hold(1.35), play: (c, o, t) => void clip(c, o, "z_chained_tight", t, opts().rate_(jit(0.04))) },
   zombie_chained_hit: { type: "chain", clips: ["z_chained_hit"], gain: 2.1, holdS: hold(0.6), play: (c, o, t) => void clip(c, o, "z_chained_hit", t, opts().rate_(jit(0.04))) },
   zombie_chained_berserk: { type: "chain", clips: ["z_chained_berserk"], gain: 2.1, holdS: hold(1.7), play: (c, o, t) => void clip(c, o, "z_chained_berserk", t) },
+  // Story 15.8, part B (CH4-A, CH5-A): the same
+  zombie_dog_berserk: { type: "chain", clips: ["z_dog_berserk"], gain: 2.1, holdS: hold(2.1), play: (c, o, t) => void clip(c, o, "z_dog_berserk", t) },
+  zombie_dog_growl: { type: "growl", clips: ["z_dog_growl"], gain: 2.1, holdS: hold(1.6), play: (c, o, t) => void clip(c, o, "z_dog_growl", t, opts().rate_(jit(0.05))) },
   objective_done_generator: done(DONE_ENDING.generator),
   objective_done_truck: done(DONE_ENDING.truck),
   objective_done_radio: done(DONE_ENDING.radio),

@@ -220,7 +220,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     for (const [n, rows] of Object.entries(TABLE)) {
       rows.forEach(([walker, runner, crawler, spitter, bloater, screamer, riot, brute], i) => {
         const w = atWave(Number(n), { players: 4 - i });
-        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0, lineman: 0, grabber: 0, chained: 0 });
+        expect(counts(w), `wave ${n}, ${4 - i} players`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0, lineman: 0, grabber: 0, chained: 0, chained_dog: 0 });
         expect([w.waves.size, sum(w)]).toEqual([SIZES[Number(n)]?.[i], SIZES[Number(n)]?.[i]]);
       });
     }
@@ -263,7 +263,7 @@ describe("Story 15.1: how many (AC 3, 4)", () => {
     rows.forEach((row, i) => {
       const w = atWave(from + i, opts);
       const [walker, runner, crawler, spitter, bloater, screamer, riot, brute] = row;
-      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0, lineman: 0, grabber: 0, chained: 0 });
+      expect(counts(w), `wave ${from + i}`).toEqual({ walker, runner, crawler, spitter, bloater, screamer, riot, brute, sleeper: 0, looter: 0, stalker: 0, firefighter: 0, lineman: 0, grabber: 0, chained: 0, chained_dog: 0 });
       expect([w.waves.size, sum(w)]).toEqual([sizes[i], sizes[i]]);
     });
   });
@@ -422,7 +422,7 @@ describe("Story 15.2: which pictures a screen needs", () => {
     expect(castMask(m)).toBe(0);
     w.run.phase = "vote";
     const pool = castPictures(w);
-    for (const [i] of ZOMBIE_TYPES.entries()) expect((pool >>> i) & 1).toBe(isCastType(w.balance, i) ? 1 : 0);
+    for (const [i] of ZOMBIE_TYPES.entries()) expect((pool >>> i) & 1).toBe(isCastType(w.balance, i) || i === ZOMBIE_TYPES.indexOf("chained_dog") ? 1 : 0); // (Story 15.8: the dog comes with its owner)
     w.run.phase = "wave";
     w.run.endless = true;
     expect(castPictures(w)).toBe(pool);

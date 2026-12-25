@@ -1,5 +1,7 @@
 import { MAX_PATHING_ZOMBIE_RADIUS_M, type Balance } from "../config/balance";
 import { MAX_FIXED_PER_WAVE } from "../config/constants";
+import { createRng } from "../core/rng";
+import { streamSeed } from "../core/seedStreams";
 import { ticksFor } from "../core/time";
 import type { World } from "../core/world";
 import { sprintMix, waveTwist } from "../twists/twists";
@@ -24,6 +26,7 @@ const BRUTE_INDEX = zombieTypeIndex("brute");
 const SLEEPER_INDEX = zombieTypeIndex("sleeper");
 /** Story 15.8. */
 const CHAINED_INDEX = zombieTypeIndex("chained");
+const DOG_INDEX = zombieTypeIndex("chained_dog");
 
 /**
  * Wave director state. Story 3.1: the run's phase (build / wave) lives in `world.run`
@@ -313,7 +316,13 @@ function typeAlive(world: World, t: number): number {
  */
 function pairFits(world: World, room: number): boolean {
   const w = world.waves;
-  return w.queued >= 2 && room >= 2 && hasFreeSlots(world.zombies, world.tick, 2) && typeAlive(world, CHAINED_INDEX) === 0 && castAlive(world) + 2 <= world.balance.waves.cast.maxAlive;
+  return w.queued >= 2 && room >= 2 && hasFreeSlots(world.zombies, world.tick, 2) && typeAlive(world, CHAINED_INDEX) === 0 && typeAlive(world, DOG_INDEX) === 0 && castAlive(world) + 2 <= world.balance.waves.cast.maxAlive;
+}
+
+/** Story 15.8: the pair that is coming is an owner with a dog (`pct` in 100). Each pair of each wave has its own draw: no other stream moves. */
+function leashNext(world: World, pct: number): boolean {
+  const w = world.waves;
+  return createRng(streamSeed(world.seed, `chained:${w.number}:${w.typeSpawned[CHAINED_INDEX] as number}`)).int(1, 100) <= pct;
 }
 
 /** Stories 14.3 / 14.4: type index `t` has its `maxAlive` alive (types without a cap: never). */
@@ -436,7 +445,7 @@ function spawnWaveZombie(world: World, room: number): number {
   if (stats.tie === undefined) return 1;
   // Story 15.8: the other one beside it, at the same spawn point (`pairFits`: there is a slot).
   jitteredSpawn(world, sp, j > 0 ? j - stats.tie.apartM : j + stats.tie.apartM, stats.radiusM, spawnAt);
-  const other = spawnZombie(world, type, spawnAt.x, spawnAt.y, true);
+  const other = spawnZombie(world, leashNext(world, stats.tie.leashPct) ? "chained_dog" : type, spawnAt.x, spawnAt.y, true); // a dog counts as one of the Chained of the wave
   if (other < 0) return 1; // unreachable
   w.typeSpawned[typeIndex] = (w.typeSpawned[typeIndex] as number) + 1;
   announceSpawn(world, other);

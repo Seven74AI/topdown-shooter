@@ -142,6 +142,15 @@ function crossCheck(parsed: Record<string, unknown>, issues: string[]): void {
     if (t.scream && t.scream.nearM > t.scream.radiusM) issues.push(`zombies.json: types.${id}: scream.nearM ${t.scream.nearM} must not exceed scream.radiusM ${t.scream.radiusM}`);
     if (t.scream && !("runner" in zombies.types)) issues.push(`zombies.json: types.${id}: a scream needs the runner type (its speedMps)`);
   }
+  // Story 15.8: a leash has a dog on it, whose long body holds its circle at both ends, and who has turned to the player before it runs.
+  const tied = zombies.types as Record<string, { radiusM: number; tie?: { leashPct: number; rearS: number }; dog?: { lengthM: number; turnS: number } }>;
+  for (const [id, t] of Object.entries(tied)) {
+    if (!t.tie) continue;
+    const { radiusM = 0, dog } = tied.chained_dog ?? {};
+    if (t.tie.leashPct > 0 && !dog) issues.push(`zombies.json: types.${id}: tie.leashPct ${t.tie.leashPct} needs the chained_dog type with its dog numbers`);
+    if (dog && dog.lengthM < 2 * radiusM) issues.push(`zombies.json: types.chained_dog: dog.lengthM ${dog.lengthM} must be at least twice its radiusM ${radiusM}`);
+    if (dog && dog.turnS > t.tie.rearS) issues.push(`zombies.json: types.chained_dog: dog.turnS ${dog.turnS} must not exceed the ${t.tie.rearS} s of types.${id}.tie.rearS`);
+  }
   // Story 15.1: the cast names built types, each once, each with a share, and they come through the cast only.
   const cast = (parsed.waves as { cast: { families: readonly (readonly string[])[]; share: Record<string, unknown> } }).cast;
   const castIds = cast.families.flat();
