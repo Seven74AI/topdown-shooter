@@ -92,3 +92,5 @@ The crossed-out bolt (36B, 37A, choice 39) is in the main version since 2026-12-
 - Small, not asked one by one: the dog is drawn under people, the torn end has the collar's hook, the leash is in the hand on the partner's side and changes hands at most every 0.5 s.
 
 Next number: 43.
+
+**Page 4, the last six choices** (38 to 42, and 43: the Stalker's standing, near, falling and dead pictures), sent 2026-12-25: https://claude.ai/artifact/VuNHSExPawHb64E9atnue5 (source `docs/art/new-zombies/review-5/`). Recommended: A everywhere. Waiting for the answer; next number: 44.
