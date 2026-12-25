@@ -18,10 +18,11 @@ vi.mock("../audio/placeholderSfx", () => ({
 }));
 vi.mock("../debug/urlOptions", () => ({ urlOptions: () => ({ lowFx: false }) }));
 
-import { GrabberView, HOLD_OVER_DEPTH } from "./GrabberView";
+import { DARK_HOLD_OVER_DEPTH, GrabberView, HOLD_OVER_DEPTH } from "./GrabberView";
 import { ZombieView } from "./ZombieView";
-import { BODY_DEPTH } from "./PlayerView";
+import { BODY_DEPTH, DARK_BODY_DEPTH } from "./PlayerView";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
+import { ABOVE_DARK } from "./darkness/aboveDark";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { fakeScene } from "./darkness/fakeScene.testkit";
 import { PLAN } from "./newZombiePlan";
@@ -149,6 +150,16 @@ describe("Story 15.7: the Grabber as it is seen", () => {
     expect(b.depth).toBeLessThan(BODY_DEPTH);
     // both halves show the same moment of the squeeze
     expect(nameOf(o[0]).slice(-1)).toBe(nameOf(b).slice(-1));
+  });
+  it("in a blackout the upper arm is over the survivor too, who stands above the darkness", () => {
+    const s = stage();
+    s.until(held(s.me));
+    s.v.draw(s.w, s.zv, () => 1, true, true);
+    const o = s.objects.filter((x) => x.visible && /_over\d$/.test(nameOf(x)));
+    expect(o.length).toBeGreaterThan(0);
+    for (const q of o) expect(q.depth).toBeGreaterThanOrEqual(DARK_HOLD_OVER_DEPTH);
+    expect(DARK_HOLD_OVER_DEPTH).toBeGreaterThan(DARK_BODY_DEPTH);
+    expect(DARK_HOLD_OVER_DEPTH).toBeLessThan(ABOVE_DARK.pickup - 0.004);
   });
   it("the hold's pictures follow the player, not the zombie's state: a slow line's state is still the snatch", () => {
     const s = stage();

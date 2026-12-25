@@ -15,8 +15,8 @@ import type { GrabPlacer } from "./ZombieView";
 export const GRAB_LOOK = Object.freeze({
   /** The red ring round whom the open arms would catch. */
   warn: Object.freeze({ r: 0.62, color: 0xe0392f, alpha: 0.35, addAlpha: 0.5, w: 0.03, addW: 0.03 }),
-  /** The white ring round who is held: how long it still lasts; red as each second hurts. */
-  clock: Object.freeze({ r: 1.02, w: 0.035, addW: 0.04, alpha: 0.8, darkAlpha: 0.4, pulseS: 0.35, white: Object.freeze([240, 240, 235]), red: Object.freeze([224, 50, 40]) }),
+  /** The white ring round who is held: how long it still lasts; red as each second of it hurts (the health goes in smaller bits: `hurtEveryS`). */
+  clock: Object.freeze({ r: 1.02, w: 0.035, addW: 0.04, alpha: 0.8, darkAlpha: 0.4, everyS: 1, pulseS: 0.35, white: Object.freeze([240, 240, 235]), red: Object.freeze([224, 50, 40]) }),
   /** It steps up to the player while its arms close (the rule's `closeS`), and is back at its own place this long after it let go. */
   backS: 0.1,
 });
@@ -24,6 +24,8 @@ export const GRAB_LOOK = Object.freeze({
 const STUCK_M = 0.35;
 /** The arm over the shoulder, the hands and the head: over the survivor and what they carry. */
 export const HOLD_OVER_DEPTH = 10.6;
+/** In a blackout a survivor stands above the darkness: so does what lies over them. */
+export const DARK_HOLD_OVER_DEPTH = ABOVE_DARK.teammate + 0.005;
 const RING_DEPTH = 10.7;
 /** The warning's ring lies on the street, under every body (the Screamer's: `SCREAM_RING_DEPTH`). */
 const WARN_DEPTH = 4.3;
@@ -91,6 +93,7 @@ export class GrabberView implements GrabPlacer {
   private readonly clocks: Phaser.GameObjects.Graphics;
   private readonly s = newPoseSample();
   private live = false;
+  private overDepth = HOLD_OVER_DEPTH;
   private world: Readonly<World> | null = null;
   private alpha = 0;
   private view = 0;
@@ -185,6 +188,7 @@ export class GrabberView implements GrabPlacer {
     d.warns = d.clocks = d.over = 0;
     this.world = world;
     this.vis = visibility;
+    this.overDepth = dark ? DARK_HOLD_OVER_DEPTH : HOLD_OVER_DEPTH;
     this.ground.clear().setDepth(dark ? ABOVE_DARK.hazard : WARN_DEPTH);
     this.clocks.clear().setDepth(dark ? ABOVE_DARK.telegraph : RING_DEPTH);
     this.drawWarnings(world, zv);
@@ -245,7 +249,7 @@ export class GrabberView implements GrabPlacer {
     if (!o) this.over.push((o = this.scene.add.image(0, 0, OVER_SHEET[v] as string, frame)));
     o.setTexture(OVER_SHEET[v] as string, frame).setPosition(img.x, img.y).setRotation(img.rotation).setDisplaySize(img.displayWidth, img.displayHeight);
     o.setTint(img.tintTopLeft, img.tintTopRight, img.tintBottomLeft, img.tintBottomRight).setTintMode(img.tintMode);
-    o.setAlpha(img.alpha * a).setDepth(HOLD_OVER_DEPTH + this.drawn.over * 0.0005).setVisible(true);
+    o.setAlpha(img.alpha * a).setDepth(this.overDepth + this.drawn.over * 0.0005).setVisible(true);
     this.drawn.over++;
   }
 
@@ -262,7 +266,7 @@ export class GrabberView implements GrabPlacer {
     const from = p.grabTick + g.closeS * TICK_RATE_HZ;
     const t = Math.max(0, this.view - from) / TICK_RATE_HZ;
     const left = clamp01((p.grabEndTick - this.view) / Math.max(1, p.grabEndTick - from));
-    const b = t < g.hurtEveryS ? 0 : clamp01(1 - (t % g.hurtEveryS) / C.pulseS);
+    const b = clamp01(1 - (t % C.everyS) / C.pulseS);
     this.drawn.clocks++;
     this.clocks.lineStyle(C.w, 0x000000, C.darkAlpha * vis).strokeCircle(x, y, C.r);
     this.clocks.lineStyle(C.w + C.addW * b, (mix(0, b) << 16) | (mix(1, b) << 8) | mix(2, b), C.alpha * vis).beginPath().arc(x, y, C.r, TOP, TOP + TAU * left, false).strokePath();
