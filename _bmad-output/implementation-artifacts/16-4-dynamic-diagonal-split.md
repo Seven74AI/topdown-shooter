@@ -17,7 +17,7 @@ As a group on a sofa, I want the screen to split when we separate and join when 
 1. **Together:** one view, 24 to 36 m wide, growing smoothly with the group.
 2. **Apart:** when they no longer fit, 2 to 4 views at the 36 m scale. Survivors who fit together share a view. Fewest views first, then the smallest spread.
 3. **Diagonal (SP B):** each view lies on the side where its survivors really are, and the lines turn as they move. No view under one fifth of the screen. Every survivor stays at least 2 m inside their view. *Ruling of the main session (2026-12-25): the one fifth and the 2 m are targets, met as well as the positions allow. The hard rule: a standing or downed survivor is always visible somewhere on the TV, at rest and during a slide. A slide may be cut short for it.*
-4. **Joining:** only at 80 % of the splitting distance. Standing at the limit, or walking back and forth over it, never flickers. A split or a join slides; nobody loses sight of their survivor.
+4. **Joining:** only at 80 % of the splitting distance. Standing at the limit, or walking back and forth over it, never flickers. A split or a join slides; nobody loses sight of their survivor. *Ruling of the main session (2026-12-25): where no shares of the screen give everyone the margin (cramped), a join may happen at 95 % instead of 80 %, provided the hold time applies and no walk of up to ±0.5 m to and fro changes the grouping more than once a second.*
 5. **Straight halves and quarters** exist as a fallback layout, by a TV setting kept on the device (NR-1).
 6. Arrows in each view point to the survivors in other views, in their colours.
 7. Downed survivors keep their place in a view. Out, dropped or waiting survivors have none. Nobody standing or down: today's spectator rule in one view.
@@ -55,7 +55,7 @@ Darkness, fog, rain and shake per view (16.5), TV display and sound (16.6).
 
 - [x] T1 Grouping and layout as pure functions, with sweeps (AC 1–5, 10, 11)
 - [x] T2 The TV plays every phone's forwarded inputs and corrects to the server; shots, flash and aim from the same inputs (AC 8, 9)
-- [x] T3 Drawing: one camera per view, cut by the stencil; lines, arrows, names, countdowns, boss marks per view (AC 3, 6, 7, 10)
+- [x] T3 Drawing: one camera per view, cut by the stencil; lines, arrows, names and countdowns per view (AC 3, 6, 7, 10). The boss's marker is one for the whole screen, in the view that shows the boss: per view is 16.5's
 - [x] T4 The straight layout as a device setting, with a button in the TV's lobby (AC 5)
 - [x] T5 Browser runs with 4 scripted phones, frame costs, a normal game before and after (AC 12)
 
@@ -63,7 +63,7 @@ Darkness, fog, rain and shake per view (16.5), TV display and sound (16.6).
 
 ### How it works
 
-- `render/split/screenLayout.ts` + `cells.ts`: positions, screen shape, last state → views (no Phaser). `controls.json › tv` holds every number.
+- `render/split/screenLayout.ts` + `cells.ts`: positions, screen shape, last state → views (no Phaser). `controls.json › tv` holds the tuning numbers; what is left in code are solver tolerances and array sizes.
 - `net/tvSurvivor.ts`: per slot the phone's own `Predictor` and `LocalFireClock`, a 25 ms play-out wait (rate at most 10 % faster or slower), patches that wait for their input. `NetSimHost` feeds it from `BYTES.INPUT_FORWARDED` and draws from it.
 - `render/split/splitCameras.ts`: one view is the scene's own camera. More: one camera per view over the box of its shape; one stencil step marks what is outside the shape, one wipes the marks. The scene's own camera is then not drawn but spans all views, so culling, darkness and sound that ask it keep working.
 - `render/split/splitMap.ts` (world → screen per view) and `splitOverlay.ts` (lines and arrows, in the HUD).
@@ -75,7 +75,8 @@ Darkness, fog, rain and shake per view (16.5), TV display and sound (16.6).
 | Line | Median | p95 | Stands still when it should move |
 |---|---|---|---|
 | 0 ms | 61 ms | 88 ms | 0.1 % |
-| **50 ± 10 ms (AC 8)**; again on the final code (load 2.0): 112, 140, 0 % | **110 ms** | 137 ms | **0.1 %** |
+| **50 ± 10 ms (AC 8)** | **110 ms** | 137 ms | **0.1 %** |
+| The same after the review fixes (load 2.4) | 109 ms | 132 ms | 0 % |
 | 150 ± 20 ms, 1 % loss | 306 ms | 407 ms | 11.3 % (not covered by AC 8) |
 
 **Frame cost** (`npx tsx tools/tv/tvBrowser.ts <out> <stage> diagonal cost`; 1280 × 720, 150 zombies, software drawing, so only the ratios count; medians of 30 frames, the methods taking turns frame by frame; load 1.6–1.7). × is against one view of the same 36 m scale:
@@ -93,22 +94,22 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 
 ### Decisions
 
-- **AC 3, the part that can't always hold** (accepted as best effort; the hard rule is tested at every step of the walks, slides too: `seenM` in `screenLayout.test.ts`). With 3 or 4 separate survivors close to each other, some positions allow no layout with every view ≥ 1/5 and every survivor 2 m inside. Then groups join a little early (spread 1.05), then the shares give way, and what is left is best effort: always in sight in some view. In random walks the 2 m at rest was missed in 4 of 240 000 steps (3 survivors) and about 163 of 240 000 (4 survivors), worst 0.91 m outside their own view but seen in another. One fifth held at rest in all; a view that opens or closes is smaller while it slides.
+- **AC 3, the part that can't always hold.** With 3 or 4 separate survivors close to each other, some positions allow no layout with every view ≥ 1/5 and every survivor 2 m inside. The order: equal shares; shares that give way towards the survivors' places on the map, then most for one view, then a fixed row of shares; if none gives the full 2.5 m, the shares with the most margin, and views join at 95 % after the hold time (0.4 s, and 2.5 s after the last split); if some survivor would be hidden whatever the shares, another grouping at once. The hard rule is tested on 60 000 random spots and 720 000 walked frames in `screenLayout.test.ts`. In those walks somebody was nearer than 2 m to an edge in 1.8 % of the frames (slanted; 2.4 % straight), slides included.
 - The 2 m don't count against the map's own border (AC 10 wins).
-- Staying in sight goes before gliding: 96 of 1 616 changes in the walks ended their slide at once.
+- Staying in sight goes before gliding: in the same walks 4 slides were cut short for 1 993 changes slanted, 53 for 2 079 straight.
 - Views have equal shares at rest and lean only as far as needed. A map smaller than the view narrows the 36 m.
 - Straight layout: `topdown.tv.split` through `net/tvSettingsStore.ts` (NR-1). 16.6 styles the button.
 - `lobbyStore.ts` needed no change: `NetSimHost` listens to the forwarded inputs itself. No protocol bump.
 - Inputs that count from 1 again are a new seat: that survivor's prediction starts over.
-- A server shot the TV didn't foresee is drawn late rather than lost; one it did foresee isn't drawn twice.
+- **Shots:** a TV shot and a server shot whose inputs lie within half a cooldown + 2 steps are one. A server shot without a partner is drawn when that time is over, so late (pistol 0.3 s, a slow gun up to 0.7 s) rather than lost. After a hiccup of the TV itself the late inputs play without their attacks and the server's shots are drawn instead, several in one frame. A melee swing the TV didn't foresee isn't drawn at all.
 - On the TV zombies are hidden only when nobody shown can see them, and the drawn fog ring is off with two or more survivors (per view: 16.5).
 - `stencilInvert` isn't used: Phaser 4.2.1 fills its box at the screen's corner, not at the camera's.
 - A shaking view keeps its cut on the line.
 
 ### Verified
 
-- Browser, 4 scripted phones on a real server, pictures looked at: 1, 2, 3 and 4 views at stages 1 and 5, slanted and straight (slanted also in a blackout); the lobby button (its choice is kept); a shake; one down (keeps the view and countdown) and one out (has none); everyone out (one view).
-- AC 12: the same solo game on a fixed clock and fixed random numbers, base `ca9cd5d` against this branch, two frames each. Stage 5 with a blackout: 0 pixels differ. Stage 1: only 126 pixels inside the debug panel's text, the same as between two runs of the base.
+- Browser, 4 scripted phones on a real server, pictures looked at: 1, 2, 3 and 4 views at stages 1 and 5, slanted and straight (slanted also in a blackout); the lobby button (its choice is kept); a shake; one down (keeps the view and countdown; again at the map's top edge, both layouts) and one out (has none); everyone out (one view).
+- AC 12: the same solo game on a fixed clock and fixed random numbers, current master (`05d93cd`) against this branch after the review fixes, two frames each. 0 pixels differ at stage 1 and at stage 5 with a blackout.
 
 ### Not verified
 
@@ -121,11 +122,11 @@ The spike had × 1.8 to × 2.1. The JavaScript part alone (draw calls) grows mor
 
 ### Notes for the merge
 
-- **Near 16.3:** `input/**` and `lobbyStore.ts` untouched. `NetSimHost.ts` (forwarded inputs, `localAttack` takes who fires), `TvScreen.tsx` (one button), `HudScene.ts` (positions through `toScreen`/`placeOut`).
-- **Near 15.8 part B:** no zombie, wave or art file. `GameScene.ts`: imports, `updateSplit`, `shake`, the camera lines in `update`, the flame cone's aim. `BossHud.ts`: positions through `at`.
+- **Near 16.3:** `input/**` and `lobbyStore.ts` untouched. `NetSimHost.ts` (forwarded inputs, `localAttack` takes who fires), `TvScreen.tsx` (one button), `HudScene.ts` (positions through `toScreen`/`placeOut`, the TV's labels through `placeLabels`), `hudModel.ts` (`split`, `downedSlot`).
+- **Near 15.8 part B:** no zombie, wave or art file. `GameScene.ts`: imports, `updateSplit`, `shake`, the camera lines in `update`, the flame cone's aim and its icon cone, the owner passed to `GrenadeView`, the HUD data (`split`, `downedSlot`). `BossHud.ts`: positions through `at`.
 - `flameCues.ts`, `grenadeFx.ts`, `prediction.ts`: small additions; the phone's calls are unchanged.
-- `controls.json` + `balanceSchema.ts`: new `tv` block. It changes `balance.version`, so the digest pinned in `carCorner.test.ts` moved (2187501549 → 321197478; without the block in the version the old one comes back). Whichever story lands next re-pins it again. `vitest.config.ts`: `tools/tv` tests are in the slow project.
-- **For 16.5:** darkness, rain, vignette, sound's ear and the arrows for events, objectives, loot and pings still use the rectangle round all views. **For 16.6:** `.tv__split` has no style of its own.
+- `controls.json` + `balanceSchema.ts`: new `tv` block. It changes `balance.version`, so the digest pinned in `carCorner.test.ts` moved (2187501549 → 3155549059; without the block in the version the old one comes back). Whichever story lands next re-pins it again. `vitest.config.ts`: `tools/tv` tests are in the slow project.
+- **For 16.5:** the boss's marker is one for the whole screen, not one per view; darkness, rain, vignette, sound's ear and the arrows for events, objectives, loot and pings still use the rectangle round all views. **For 16.6:** `.tv__split` has no style of its own.
 
 ### File List
 
@@ -135,4 +136,30 @@ Changed: `apps/client/src/net/prediction.ts`; `apps/client/src/render/{flameCues
 
 ### Change Log
 
+- 2026-12-25: review findings fixed (1 high, 7 medium, 8 low), see "Senior Developer Review (AI)".
 - 2026-12-25: built, status review.
+
+## Senior Developer Review (AI)
+
+Reviewed at `9c87e99` (2026-12-25): changes needed, 1 high, 7 medium, 8 low. Every finding was checked against the code first; all of them hold. "Red before" = the new test fails on the old code.
+
+| | Finding | Fix | Test |
+|---|---|---|---|
+| H1 | Shots drawn twice while fire is held once the fire clocks are apart | `tvSurvivor.ts`: shots are paired within half a cooldown + 2 steps instead of a running debt | `tvSurvivor.test.ts` pistol and SMG through a reset, a freeze, a stall at 14 moments each, ±1 (reset and stall red before; the freeze passes there on the old code too); the same with 4 phones on a real server in `tvPrediction.test.ts` |
+| M1 | A survivor out of sight for good in a cramped spot | `screenLayout.ts`: more shares tried, the most margin kept, else another grouping | both spots and 60 000 random ones (red before); after the fix 0 of about 1.5 million random spots in a longer run |
+| M2 | Hidden for one frame as views join | the check runs after `finishJoins` | 8 walks that lost someone for that frame, and 360 000 walked frames per layout (red with the old order) |
+| M3 | Flicker where shares begin to give way, and in cramped spots | the allowance counts from give 0 too; cramped joins wait for the hold time | both cases at several speeds (red before) and 250 random limits, 3 and 4 survivors. Case (a) shows only at 0.5–2 m/s here |
+| M4 | A hiccup plays its whole backlog with shots | answered inputs are skipped, late ones play without attacks | `tvSurvivor.test.ts` (red before) |
+| M5 | A flame cone stays lit when inputs stop | out after 0.15 s (`flameOutS`) without an input, on a reset and on dropped inputs | `NetSimHost.screen.test.ts` (red before), real server |
+| M6 | Shots played during the extraction | inputs ignored in "extract", dropped as it begins | `NetSimHost.screen.test.ts` (red before) |
+| M7 | Tests that assert nothing | the slow is asserted (it had been 0.5 %, not 50 %: `slowPlayer` takes whole percents), a survivor is steered into the wall, a phone goes silent | `tvPrediction.test.ts` |
+| L1 | Name and countdown missing at the top edge | view by the body, both labels moved together into it (`SplitMap.keepIn`) | `splitMap.test.ts`; looked at in Chromium, both layouts |
+| L2 | Lift by the hidden camera's zoom | `split.ppm` | the same pictures |
+| L3 | Tuning numbers in code | moved to `controls.json › tv` | digest re-pinned and proven |
+| L4 | A new fire clock per patch for an empty seat | made anew only when it was used | red before |
+| L5 | The view jumps 24 → 36 m when a third appears | the width slides | red before |
+| L6 | The boss's marker is one for the screen | T3 corrected, given to 16.5 | |
+| L7 | The play-out margin starts at 0 | starts at `playOutS` | red before |
+| L8 | Wording | "Pct" = % of the height in the schema; one camera per possible view (4, not 5); the melee swing above | |
+
+Records: the false claims, the order of joining and giving way and the merge notes are corrected. The numbers from the lost walk script are replaced by ones the repo's own tests produce.
