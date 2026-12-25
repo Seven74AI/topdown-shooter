@@ -198,6 +198,9 @@ export class ChainedView implements PairLooks {
   private readonly dust: Phaser.GameObjects.Image[] = [];
   private nextPuff = 0;
   private vis: (x: number, y: number) => number = () => 1;
+  /** The last pair I had a line for (slot and generation of A). */
+  private lastA = -1;
+  private lastGen = 0;
   /** Drawn now (tests). */
   drawn = { lines: 0, tight: 0, dragged: 0 };
 
@@ -276,6 +279,9 @@ export class ChainedView implements PairLooks {
       l.look = lookOfPair(c.a, c.genA);
       this.setEnd(l.a, c.a, c.genA);
       this.setEnd(l.b, c.b, c.genB);
+      if (c.a === this.lastA && c.genA === this.lastGen) l.quietS = 0; // back in my view: it doesn't go tight, it is
+      this.lastA = c.a;
+      this.lastGen = c.genA;
     }
     const z = world.zombies;
     for (let i = 0; i < z.aliveCount; i++) {

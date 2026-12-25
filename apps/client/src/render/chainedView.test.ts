@@ -402,4 +402,27 @@ describe("Story 15.8: the line that caught somebody, and the one that tore", () 
       s.frame(3);
       expect([s.v.drawn.dragged, s.heard("zombie_chained_berserk")]).toEqual([1, 0]);
     });
+  it("a tight pair that leaves my view and comes back is not heard going tight again; another pair is", () => {
+    const s = stage();
+    s.frame(3);
+    expect(s.heard("zombie_chained_tight")).toBe(1);
+    const z = s.w.zombies;
+    const n = z.aliveCount;
+    const at = [z.alivePos[s.a]!, z.alivePos[s.b]!];
+    for (let k = 0; k < 4; k++) {
+      z.aliveCount = 0;
+      z.alivePos[s.a] = z.alivePos[s.b] = -1;
+      s.frame(k === 0 ? 40 : 12);
+      expect(s.v.drawn.lines).toBe(0);
+      z.aliveCount = n;
+      [z.alivePos[s.a], z.alivePos[s.b]] = at as [number, number];
+      s.frame(2);
+      expect(s.v.drawn.tight).toBe(1);
+    }
+    expect(s.heard("zombie_chained_tight")).toBe(1);
+    z.generation[s.a] = (z.generation[s.a]! + 1) % 256;
+    linkPair(s.w, s.a, s.b);
+    s.frame(2);
+    expect(s.heard("zombie_chained_tight")).toBe(2);
+  });
 });
