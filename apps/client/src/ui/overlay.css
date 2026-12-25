@@ -4873,3 +4873,301 @@ button.lobby__district {
 .tv__ready--on {
   color: #34c759;
 }
+
+/* Story 16.3: the phone as a controller in a TV room (`ControllerScreen.tsx`); every place comes from `controllerLayout.ts`. */
+.ctl {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: radial-gradient(120% 90% at 50% 35%, #1b1f24, #0c0e10);
+  color: var(--h1-white);
+  font: 500 16px/1.15 var(--h1-font);
+}
+
+.ctl p {
+  margin: 0;
+}
+
+.ctl em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ctl__plate,
+.ctl__btn,
+.ctl__wave span {
+  box-sizing: border-box;
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  background:
+    linear-gradient(var(--h1-face), var(--h1-face)) padding-box,
+    linear-gradient(135deg, var(--h1-frame-a), var(--h1-frame-b)) border-box;
+}
+
+.ctl__plate,
+.ctl__btn,
+.ctl__wave {
+  position: absolute;
+}
+
+.ctl__health,
+.ctl__weapon {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 10px;
+}
+
+.ctl__health {
+  border-left: 5px solid var(--slot);
+}
+
+.ctl__health p,
+.ctl__weapon p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ctl__name,
+.ctl__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ctl__money {
+  color: var(--h1-amber);
+}
+
+.ctl__bar {
+  position: relative;
+  height: 17px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #30353b;
+}
+
+.ctl__bar i,
+.ctl__thin i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: #3f8f53;
+}
+
+.ctl__bar--low i {
+  background: #b3392f;
+}
+
+.ctl__bar b {
+  position: relative;
+  display: block;
+  font: 500 14px/17px var(--h1-font);
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+}
+
+.ctl__thin {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #30353b;
+}
+
+.ctl__thin i {
+  background: var(--h1-amber);
+}
+
+.ctl--low {
+  color: var(--h1-amber);
+}
+
+.ctl__wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ctl__wave span {
+  padding: 6px 10px;
+  text-align: center;
+}
+
+.ctl__status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  text-align: center;
+  border-left: 5px solid var(--h1-amber);
+}
+
+.ctl__status strong {
+  font: 600 17px/1.15 var(--h1-font);
+  color: var(--h1-amber);
+}
+
+.ctl__status span {
+  font: 400 14px/1.15 var(--h1-font);
+}
+
+.ctl__status .ctl__thin {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.ctl__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 10px;
+  color: var(--h1-white);
+  font: 500 16px/1.1 var(--h1-font);
+  touch-action: none;
+}
+
+.ctl__btn:active {
+  filter: brightness(1.5);
+}
+
+.ctl__btn--off {
+  opacity: 0.45;
+}
+
+.ctl__act {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 8px;
+  text-align: left;
+}
+
+.ctl__row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ctl__act .ctl__label {
+  font-size: 14px;
+}
+
+.ctl__act em {
+  font-size: 14px;
+}
+
+.ctl__item {
+  align-items: center;
+  padding: 0 2px;
+}
+
+.ctl__act small {
+  color: var(--h1-amber);
+  font: 600 14px/1 var(--h1-font);
+}
+
+.ctl__ready {
+  color: #16181b;
+  background: var(--h1-amber);
+  font-weight: 600;
+}
+
+.ctl__ready--on {
+  color: var(--h1-amber);
+  background: var(--h1-face);
+  border-color: var(--h1-amber);
+}
+
+.ctl__round {
+  padding: 0;
+  border-radius: 50%;
+  font-size: 22px;
+}
+
+.ctl__chip {
+  padding: 0 2px;
+  font-size: 14px;
+}
+
+/* 120 px across: TouchSticks' 60 px radius */
+.ctl__stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: 120px;
+  height: 120px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.ctl__stick span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12px;
+  color: var(--h1-label);
+  font: 400 14px/1 var(--h1-font);
+  text-align: center;
+}
+
+.ctl__stick i {
+  position: absolute;
+  left: 34px;
+  top: 34px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.ctl__stick--held {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* A teammate's "reconnecting 1:43" on the controller: two lines, under my health and left of the middle column. */
+.ctl ~ .held-chips {
+  top: calc(max(0px, env(safe-area-inset-top, 0px) - 8px) + 63px);
+  max-width: 128px;
+}
+
+.ctl ~ .held-chips .held-chip {
+  max-width: 128px;
+  height: auto;
+  font-size: 12px;
+  line-height: 15px;
+  white-space: normal;
+}
+
+/* The paused and reconnecting lines on a plate of their own: the controller has text where the game has a picture. */
+.ctl ~ .link-paused,
+.ctl ~ .link-panel {
+  background: rgba(8, 9, 10, 0.72);
+}
+
+.ctl ~ .link-paused p,
+.ctl ~ .link-panel p {
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: #111316;
+}

@@ -5,7 +5,6 @@ import {
   C2S,
   NET_EVENT_KIND,
   BYTES,
-  INPUT_BYTES,
   SCREEN_REPORT_BYTES,
   encodeScreenReport,
   spectateTarget,
@@ -15,8 +14,6 @@ import {
   grabStatsOf,
   isGrabbed,
   readGrab,
-  decodeInput,
-  encodeInput,
   MUZZLE_OFFSET_M,
   createLobTarget,
   lobFlightTicks,
@@ -88,7 +85,7 @@ import { Predictor } from "../net/prediction";
 import { AdaptiveDelay } from "../net/adaptiveDelay";
 import { endingOf } from "../net/onlineFlow";
 import { RENDER_DELAY_MIN_MS, STALE_COSMETIC_TICKS } from "../net/netConfig";
-import { StepPacing } from "../net/stepPacing";
+import { InputStepper, copyInput, type MutableInput } from "./InputStepper";
 import { LocalFireClock } from "../net/localFire";
 import { CosmeticProjectiles } from "../net/cosmeticProjectiles";
 import { EARLY_HIT_SLACK_MS, REVERSED_HIT_SLACK_MS, ReversedHits } from "../debug/reversedHits";
@@ -126,21 +123,6 @@ const ARRIVAL_EVENTS_MAX = 64;
 type FiredEvent = Extract<SimEvent, { type: "weapon.fired" }>;
 type SwungEvent = Extract<SimEvent, { type: "melee.swung" }>;
 type LaunchedEvent = Extract<SimEvent, { type: "grenade.launched" }>;
-
-type MutableInput = { -readonly [K in keyof PlayerInput]: PlayerInput[K] };
-
-const copyInput = (to: MutableInput, from: PlayerInput): void => {
-  to.seq = from.seq;
-  to.moveX = from.moveX;
-  to.moveY = from.moveY;
-  to.aimX = from.aimX;
-  to.aimY = from.aimY;
-  to.fire = from.fire;
-  to.swap = from.swap;
-  to.consumable = from.consumable;
-  to.isMouse = from.isMouse;
-  to.viewTick = from.viewTick;
-};
 
 export interface NetSimHostOptions {
   balance: Balance;
@@ -271,29 +253,16 @@ export class NetSimHost implements SimHost {
   readonly hordeStats: HordeDecoder;
   private readonly hordeSample = new HordeSample();
 
-  private accumulatorS = 0;
+  /** Numbers, latches, paces and sends my inputs (shared with the TV mode controller, Story 16.3). */
+  private readonly inputs: InputStepper;
   /** Story 16.2: time since the TV's last report, and its bytes (reused). */
   private reportS = 0;
   private readonly reportBytes = new Uint8Array(SCREEN_REPORT_BYTES);
-  /** Story 8.9: my step rate from the server's queue depth. */
-  private readonly pacing = new StepPacing();
   /** Story 8.9: freeze episodes (render tick past the newest horde frame) and whether one is on. */
   private freezes = 0;
   private frozen = false;
-  private input: PlayerInput = NEUTRAL_INPUT;
-  private latchedSwap = false;
-  private latchedConsumable = false;
-  /** Re-review M: the tap frame's throw-encoded aim, sent (fire off) on the step that takes the flag (LocalSimHost). */
-  private latchedThrowAimX = 0;
-  private latchedThrowAimY = 0;
-  /** Re-review L: the tap frame's own fire (off for a throwable, kept for a medkit). */
-  private latchedTapFire = false;
-  private seq = 0;
-  private readonly sendBuf: MutableInput = { ...NEUTRAL_INPUT };
-  /** Story 15.7: `heldStep`'s copy of it. */
+  /** Story 15.7: `heldStep`'s copy of the step's input. */
   private readonly heldBuf: MutableInput = { ...NEUTRAL_INPUT };
-  /** Story 8.11: `sendBuf` on the wire (`encodeInput`), reused every step. */
-  private readonly sendBytes = new Uint8Array(INPUT_BYTES);
   private drained: SimEvent[] = [];
   /** Server tick of each event drained from the queue this frame (review L1; reused). */
   private readonly drainedTicks: number[] = [];
@@ -361,6 +330,7 @@ export class NetSimHost implements SimHost {
     this.localPlayerId = opts.session.playerId;
     this.flames.predictLocal(this.localPlayerId); // Story 5.4
     this.now = opts.now ?? (() => performance.now());
+    this.inputs = new InputStepper(opts.session.room, this.now, (sent) => this.predictStep(sent));
     // Story 4.1: the mirror and the Predictor use the server's map (same bundled data; the join sends `mapVersion`).
     this.world = createWorld({ balance: opts.balance, seed: 0, map: opts.map ?? DOWNTOWN_MAP, systems: NO_SYSTEMS, loot: { off: true } });
     this.ctx = { balance: opts.balance, tick: 0 };
@@ -516,7 +486,7 @@ export class NetSimHost implements SimHost {
 
   /** Inputs sent so far (= the last seq). */
   get sentSeq(): number {
-    return this.seq;
+    return this.inputs.seq;
   }
 
   update(frameDtS: number): void {
@@ -548,19 +518,11 @@ export class NetSimHost implements SimHost {
   }
 
   clearEdges(): void {
-    this.latchedSwap = false;
-    this.latchedConsumable = false;
+    this.inputs.clearEdges();
   }
 
   setLocalInput(input: PlayerInput): void {
-    this.input = input;
-    if (input.swap) this.latchedSwap = true;
-    if (input.consumable) {
-      this.latchedConsumable = true;
-      this.latchedThrowAimX = input.aimX;
-      this.latchedThrowAimY = input.aimY;
-      this.latchedTapFire = input.fire;
-    }
+    this.inputs.setInput(input);
   }
 
   /** Story 3.1: `build.set_ready` (the server ignores it outside a build); the flag comes back in the state. */
@@ -867,55 +829,28 @@ export class NetSimHost implements SimHost {
     // Story 8.2 (J4): a waiting late joiner sends nothing (the server has no body for it), like an offline step.
     // Story 12.2 (AC 3): nothing is sent during the extraction (the server ignores player input then).
     if (!this.linkUp() || this.waiting || this.session.room.state?.phase === "extract") {
-      // Story 8.1 (F7): offline steps are never sent or predicted (and never sent late as a burst).
-      this.accumulatorS = 0;
-      this.latchedSwap = false;
-      this.latchedConsumable = false;
+      this.inputs.hold();
       return;
     }
-    // Story 8.9 (D5): 0.9× while the server holds a backlog of my inputs; never faster than 1×.
-    this.accumulatorS += frameDtS * this.pacing.frame();
-    let steps = 0;
-    const room = this.session.room;
-    while (this.accumulatorS >= TICK_DT_S && steps < MAX_CATCHUP_STEPS) {
-      const buf = this.sendBuf;
-      copyInput(buf, this.input);
-      buf.seq = ++this.seq;
-      buf.swap = this.latchedSwap;
-      buf.consumable = this.latchedConsumable;
-      if (buf.consumable) {
-        // Re-review M: the tap frame's aim and fire (off for a throw); before the send, the predictor and the fire clock.
-        buf.aimX = this.latchedThrowAimX;
-        buf.aimY = this.latchedThrowAimY;
-        buf.fire = this.latchedTapFire;
-      }
-      // Story 2.12: the tick the horde is drawn at this frame; the server tests this input's shots there.
-      // Story 15.7: never past the newest state I have: a hold's start and end are known before my view gets there.
-      buf.viewTick = viewTickOf(Math.min(this.renderTickNow, this.snapshots.latestTick));
-      this.latchedSwap = false; // consumed by exactly one step
-      this.latchedConsumable = false;
-      // Story 8.11 (AC 3): the binary input (18 bytes since 8.13); `buf` is rounded to what the server decodes (1/127 stick steps)
-      // BEFORE the predictor and the fire clock see it, so the predicted and the server's moves use the same values.
-      // Story 8.13: + the newest server tick received (a patch or a horde frame): the server times its line to me with it.
-      // Re-review M1b-R1: + my clock as it is sent (the server times the upload with it).
-      encodeInput(buf, this.sendBytes, Math.max(this.snapshots.latestTick, this.horde.latestTick), this.now());
-      decodeInput(this.sendBytes, buf);
-      room.sendBytes(BYTES.INPUT, this.sendBytes); // copied synchronously: the bytes can be reused
-      // Story 2.6: my survivor moves now, not a round trip later. Story 5.2: with the weapon state the
-      // server's movement sees on this seq (the fire clock's, from the seq before: the Chainsaw slow).
-      this.predictor.applyLocal(buf, this.fireClock.moveWeapon, this.fireClock.moveSwapping);
-      // Story 2.7: my weapon fires now too (cosmetic; the server fires its own shot from this input).
-      const attacked = this.fireClock.step(this.heldStep(buf), room.state?.players?.get(this.localPlayerId));
-      if (attacked) this.localAttack(buf.isMouse, buf.seq);
-      // Story 5.4: my cone shows at once (2.7), from the fire clock's fuel prediction.
-      const a = this.fireClock.attack;
-      this.flames.setLocal(attacked && a.flame, a.weapon, a.dirX, a.dirY);
-      this.accumulatorS -= TICK_DT_S;
-      steps++;
-    }
+    // Story 2.12: the tick the horde is drawn at this frame; the server tests this input's shots there.
+    // Story 15.7: never past the newest state I have: a hold's start and end are known before my view gets there.
+    const viewTick = viewTickOf(Math.min(this.renderTickNow, this.snapshots.latestTick));
+    const steps = this.inputs.run(frameDtS, viewTick, Math.max(this.snapshots.latestTick, this.horde.latestTick));
     this.stats.lastUpdateSteps = steps;
     this.stats.totalSteps += steps;
-    if (this.accumulatorS >= TICK_DT_S) this.accumulatorS %= TICK_DT_S; // hidden tab: never burst
+  }
+
+  /** One input went out (`InputStepper`): predict what the server will do with it. */
+  private predictStep(sent: PlayerInput): void {
+    // Story 2.6: my survivor moves now, not a round trip later. Story 5.2: with the weapon state the
+    // server's movement sees on this seq (the fire clock's, from the seq before: the Chainsaw slow).
+    this.predictor.applyLocal(sent, this.fireClock.moveWeapon, this.fireClock.moveSwapping);
+    // Story 2.7: my weapon fires now too (cosmetic; the server fires its own shot from this input).
+    const attacked = this.fireClock.step(this.heldStep(sent), this.session.room.state?.players?.get(this.localPlayerId));
+    if (attacked) this.localAttack(sent.isMouse, sent.seq);
+    // Story 5.4: my cone shows at once (2.7), from the fire clock's fuel prediction.
+    const a = this.fireClock.attack;
+    this.flames.setLocal(attacked && a.flame, a.weapon, a.dirX, a.dirY);
   }
 
   /** Story 15.7: in a Grabber's arms my weapon aims as the server's does (inside the fan), and a swap tap does nothing. */
@@ -1114,7 +1049,7 @@ export class NetSimHost implements SimHost {
     n.lateP95Ms = this.delay.lateP95Ms;
     n.rate = this.delay.rate;
     n.freezes = this.freezes;
-    n.queued = this.pacing.queued;
+    n.queued = this.inputs.pacing.queued;
     n.corrections = s.corrections;
     n.snaps = s.snaps;
     n.maxErrorM = s.maxErrorM;
@@ -1198,7 +1133,7 @@ export class NetSimHost implements SimHost {
 
   /** Story 2.6: the local survivor at its predicted, smoothed position (alpha = step fraction). */
   private writePredicted(p: PlayerState): void {
-    const alpha = this.accumulatorS / TICK_DT_S;
+    const alpha = this.inputs.accumulatorS / TICK_DT_S;
     p.x = p.prevX = this.predictor.renderX(alpha);
     p.y = p.prevY = this.predictor.renderY(alpha);
     p.facingX = this.predictor.facingX;
@@ -1306,7 +1241,7 @@ export class NetSimHost implements SimHost {
     this.predictor.syncBoss(state.boss); // Story 6.5 (DD6): the boss's body for the push-out
     const me = state.players.get(this.localPlayerId);
     if (!me) return;
-    this.pacing.onPatch(me.inputQueued ?? 0); // Story 8.9 (D5, D6): the server's count of my queued inputs
+    this.inputs.pacing.onPatch(me.inputQueued ?? 0); // Story 8.9 (D5, D6): the server's count of my queued inputs
     this.predictor.reconcile(me.ackSeq, me.x, me.y, me.status, me.slowTicks, me.slowPct, me.knockTicks, me.knockDx, me.knockDy, me.knockStepMm, me.gear, me.grab);
     // Events go out at the tick, patches later on one socket: every server shot for seqs ≤ ack is
     // already counted. Local shots there beyond them were never fired by the server.

@@ -1,6 +1,6 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
 import { randomBytes } from "node:crypto";
-import { C2S, CLOSE_RUN_SAVED, NEUTRAL_INPUT, castVote, endRun as endWorldRun, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
+import { C2S, CLOSE_RUN_SAVED, NEUTRAL_INPUT, TICK_RATE_HZ, castVote, endRun as endWorldRun, skipWave, type RunSave, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Database, openPglite } from "../db/client";
 import { accountsRepo, adminsRepo } from "../db/accountsRepo";
@@ -155,6 +155,28 @@ describe("AC 8: the TV goes away and comes back", () => {
     castVote(w, "p0", "stay");
     castVote(w, "p1", "stay");
     await vi.waitFor(() => expect(w.run.phase).toBe("build"), { timeout: 3000 });
+  });
+
+  it("Story 16.3 (16.2 review L8): a dropped player's clock keeps running while the room waits for its TV", async () => {
+    const t = await inWave();
+    const w = worldOf(t.room);
+    autoReconnect(t.phones[1]!, false);
+    t.room.holdS = 60;
+    cut(t.room, t.phones[1]!);
+    const me = () => t.phones[0]!.state.players.get("p1")!;
+    const shownS = () => (me().heldUntilTick - t.phones[0]!.state.tick) / TICK_RATE_HZ;
+    await vi.waitFor(() => expect(me().heldUntilTick).toBeGreaterThan(0), { timeout: 5000 });
+    await tvGone(t);
+    await vi.waitFor(() => expect(t.phones[0]!.state.frozen).toBe(true));
+    const tick = w.tick;
+    const from = shownS();
+    await sleep(3000);
+    expect(w.tick).toBe(tick);
+    expect(from - shownS()).toBeGreaterThanOrEqual(1.9);
+    expect(from - shownS()).toBeLessThan(4.1);
+    const real = 60 - (performance.now() - [...t.room.holds.values()][0]!.atMs) / 1000;
+    expect(Math.abs(shownS() - real)).toBeLessThan(1.2);
+    expect(t.phones[0]!.state.players.get("p0")!.heldUntilTick).toBe(0); // nobody else shows a clock
   });
 
   it("dropping again during the 3-2-1 freezes again", async () => {

@@ -4,7 +4,7 @@ baseline_commit: 8ba4c7f
 
 # Story 16.3: Phones as controllers
 
-Status: ready-for-dev
+Status: review
 
 Read first: `epics.md` › Epic 16, `16-2-the-tvs-seat.md` (what a TV room does), `docs/art/tv-mode/index.html` (the picked phone, PH A). The designer tests only at the end (16.9).
 
@@ -47,3 +47,56 @@ As a player, I want to log in on my phone and use it as my controller, so that I
 ## Out of scope
 
 Shop and building (16.7), the TV's display (16.6), the split (16.4).
+
+## Tasks / Subtasks
+
+- [x] T1 One input sender for the phone game and the controller: `sim/InputStepper.ts`, taken out of `NetSimHost` (AC 3, 4, 12)
+- [x] T2 The run without a picture: `ControllerHost`, `ControllerGame`, `controllerView`, `controllerLayout` (AC 2, 3, 4, 5, 6, 7, 10)
+- [x] T3 The online flow starts and stops it in a TV room only: `controllerRun` (AC 1, 7, 9, 12)
+- [x] T4 The screen: `ui/ControllerScreen.tsx` and its CSS (AC 2, 5, 6, 10)
+- [x] T5 The screen stays awake, the Behemoth's buzz, no sound (AC 8, 11)
+- [x] T6 A dropped player's clock runs while the room is frozen, on the server (AC 5, 16.2 L8)
+- [x] T7 Tests: unit, real server with four controllers, real browser with real touches
+
+## Dev Agent Record
+
+### Decisions (small ones, made by the builder)
+
+- **D1** The controller is a page screen (Preact) with pointer events, not a Phaser scene. `ControllerGame` uses the phone game's own `TouchSticks`, `HudButtons`, `InputRouter`, consumable gate, ping wheel state, `ReadyRequest` and vote pacing, so no rule was copied.
+- **D2** The sticks float as today: a thumb that lands elsewhere on its half takes the stick there. The two pads show where they rest.
+- **D3** Phaser's loop sleeps during a run on a controller, and wakes at the lobby (not under `?lag`, which that loop drives).
+- **D4** Touch only: a mouse drags like a finger; the keyboard does nothing on a controller.
+- **D5** Results come at once, without the dawn: the dawn plays over the map, which is on the TV.
+- **D6** During the vote only the vote panel and ☰ show, as in the phone game. The sticks and buttons are hidden while I am down, out or flying out.
+- **D7** Shop and Build (16.7) have the top row of the middle column between waves (`layout.later`); it is empty now.
+- **D8** L8 is fixed on the server: while the room is frozen it sets `heldUntilTick` again from the real clock whenever it is a second off. Every phone and the TV are right without a client change or a protocol bump.
+- **D9** "Reconnecting" chips take two lines on the controller, left of the middle column.
+
+### Completion notes
+
+- No protocol bump.
+- **What a phone still downloads:** the start page fetches the street, effect and city pictures in the background before it knows which kind of room it will join, as for every player. Those files are not used on a controller. The run itself adds no download, no drawing worker and no scene (checked in the browser). Holding them back until the room is known would change the start page for every player, so it was left.
+- **Not verified:** a real iPhone or Android phone (screen lock, a call, the wake lock and vibration on a device). The wake lock is tested with a fake browser; coming back is tested with cut lines on a real server and with a page reload in Chromium.
+- An admin's or a dev build's ⚙ button lies over the controller's middle column on small phones. Players never see it.
+- E8-A1: the new four-controller test failed twice under load. Repeated with its state printed: the phone was back, firing and reloading, but its nearest zombie could not be hit. The test now puts zombies within reach; 20 of 20 runs passed, four at a time.
+
+### Notes for the merge
+
+- `sim/NetSimHost.ts` (16.4 owns its TV side): the input accumulator, latches, numbering and encoding moved to `sim/InputStepper.ts`; `stepInputs` calls `this.inputs.run(…)` and `predictStep` holds what followed each send. The TV branch is unchanged.
+- `scenes/BootScene.ts`: one line, so the title's delayed start screen doesn't cover a controller. `GameScene.ts` and `render/**` are not touched.
+- `main.ts`: the `ui` given to the phase handler in a room without a TV card is `controllerUi(…)`; the Phaser loop's sleep and wake; the report's seed and wave.
+- `RunRoom.ts`: `holdLeftTicks` (one formula for three writers) and `keepHeldClocks`, called from `step` while frozen.
+
+### File List
+
+- `apps/client/src/controller/ControllerGame.ts`, `ControllerGame.test.ts`, `ControllerHost.ts`, `controllerLayout.ts`, `controllerLayout.test.ts`, `controllerRun.ts`, `controllerRun.test.ts`, `controllerView.ts`, `wakeLock.ts`, `wakeLock.test.ts` (new)
+- `apps/client/src/sim/InputStepper.ts`, `apps/client/src/sim/NetSimHost.sentBytes.test.ts` (new)
+- `apps/client/src/ui/ControllerScreen.tsx` (new)
+- `apps/client/src/sim/NetSimHost.ts`, `apps/client/src/main.ts`, `apps/client/src/scenes/BootScene.ts`, `apps/client/src/ui/App.tsx`, `apps/client/src/ui/overlay.css`
+- `apps/server/src/rooms/RunRoom.ts`, `apps/server/src/rooms/RunRoom.screenAway.test.ts`
+- `tools/bots/controllersInRun.test.ts`, `tools/checks/controllerDomLayout.test.ts` (new), `tools/checks/hordeLineAckWiring.test.ts`
+- `_bmad-output/implementation-artifacts/deferred-work.md`, `sprint-status.yaml`, this file
+
+### Change Log
+
+- 2026-12-25: built, ready for review.
