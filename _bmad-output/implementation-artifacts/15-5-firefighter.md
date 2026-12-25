@@ -44,7 +44,7 @@ So every fire in the game gives way to it, as `epics.md` says.
 | Smart turret, aim assist | normal |
 | Bots with a flame weapon | swap to their other weapon within 6 m of it; with no other weapon they keep away and a teammate shoots |
 
-Fire-only players are never stuck: the starting pistol, blades and grenades work. Check that no loadout can be flame weapons only; if one can, tell the designer. *(One could: Gas torch bought over the Pistol, then a Flamethrower. main session's choice 14, designer's review pending: a second flame weapon replaces the first.)*
+Fire-only players are never stuck: the starting pistol, blades and grenades work. Check that no loadout can be flame weapons only; if one can, tell the designer. *(One could: Gas torch bought over the Pistol, then a Flamethrower. main session's choice 14: a second flame weapon replaces the first. **Undone by the designer 2026-12-25, 14 B: "leave the shop as it is"; a player can own only fire. Bots keep the rule.**)*
 
 ## Art and sound
 
@@ -86,7 +86,7 @@ The rules and numbers above were approved on 2026-12-24. Waiting for the designe
 
 - **An approved line changed: "The Behemoth and teammates in the cone: unchanged".** Now the jet stops for everybody (main session's choice 18, designer's review pending). Reason: the picture stops the jet at the circle, and the boss behind it went on losing health with no flame on it. Now drawn flame on its body means damage, and none means none; the edge is tested. In still 383 it loses 0. Only the jet changed: molotovs and car fires never hurt the Behemoth, before or now (6.5 D4).
 - **Zombies behind the circle** don't burn either, for the same reason (main session's choice 16, designer's review pending).
-- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (main session's choice 14, designer's review pending; own commit `cd823e6`). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire. Now no loadout can be flame weapons only. One exception: a saved run from before that already holds two.
+- **The shop changed:** a second flame weapon replaces the first, at the shop and at the supply crate (main session's choice 14, own commit `cd823e6`; **undone for players 2026-12-25, designer's 14 B**). Before, Gas torch over the Pistol and then a Flamethrower gave a player only fire. Now no loadout can be flame weapons only. One exception: a saved run from before that already holds two.
 - **The mist** (main session's choice 17, designer's review pending) rolls out when fire first comes near him and stays until he falls. It is thinner while it rolls out, so it is never pick-up white. Who joins later sees it roll out again.
 - **The new-zombie card can't cover the boss bar in a real run:** new types arrive only in waves 4 to 9, never in endless; the Behemoth comes in wave 10 and every fifth after. `cast.test.ts` checks 300 seeds over 60 waves. Only the dev switch or an admin can bring both together.
 

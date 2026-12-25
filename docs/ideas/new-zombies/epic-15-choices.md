@@ -4,7 +4,7 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 
 **How it works, for Epic 15 only:** the main session takes its own recommendation on every open design question and logs it here (what, the options, why, how to change it, a still when it can be seen). Builders and reviewers still send their questions to the main session. When 15.8 is merged, the designer gets one page with every choice below, tap buttons (keep / change) and a "Copy answer" button. Values already approved in the story files are not reopened. The epic is not closed before that review.
 
-**Review 1** (asked for early by the designer, 2026-12-25): choices 1 to 18 without 11, page https://claude.ai/artifact/5jcwidLnF6hngtsf7uztAV (source `docs/art/new-zombies/review-1/`). Waiting for the answer. Later choices get a second page after 15.8.
+**Review 1** (asked for early by the designer, 2026-12-25): choices 1 to 18 without 11, page https://claude.ai/artifact/5jcwidLnF6hngtsf7uztAV (source `docs/art/new-zombies/review-1/`). **Answered 2026-12-25:** "Epic 15 choices: 15A, 18A, 14B, 1A, 3A, 4B, 5A, 6A, 7A, 8A, 9A, 10A, 12A, 13A, 16A, 17A, 2A". A = as built, so 15 are kept (15 with 0.60 s: choice 21). Two changed: **4 B** (Sleepers don't count there, events come as before) and **14 B** (leave the shop as it is; only bots still avoid having fire only). Both in the PR "Epic 15 review: choices 4 and 14". Later choices get a second page after 15.8.
 
 **Not covered, still asked first:** releasing to the live game, spending money or credits, deleting the designer's things, and anything outside Epic 15.
 
