@@ -300,4 +300,4 @@ Team money in a cleared wave (runs that cleared it):
 
 **One check removed:** `nearestPlayer` asked again whether a player stands. Its list holds only those who do, and nobody goes down while it is read, so no test could tell the difference.
 
-**Decided by the main session** (`epic-15-choices.md`, 10 to 12): it sneaks round walls; a Spitter's stand-off ignores it. Choice 11 says it follows downed players too. The code doesn't: AC 2 says the nearest standing player, and the other zombies ignore a downed one as well. Left as approved and reported.
+**Decided by the main session** (`epic-15-choices.md`, 10 to 12): it sneaks round walls; a Spitter's stand-off ignores it. Choice 11 (it follows downed players too) was withdrawn: the approved rule stands, the nearest standing player, like the other zombies.
