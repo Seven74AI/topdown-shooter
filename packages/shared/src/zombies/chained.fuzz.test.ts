@@ -11,7 +11,7 @@ import { stuckRun, type StuckCase } from "./chainedStuck.testkit";
 const balance = loadBalance();
 const KINDS: readonly StuckCase[] = ["plain", "trap", "shut"];
 const CITIES = 200;
-const PER_TEST = 20;
+const PER_TEST = 10;
 
 describe("Story 15.8: a pair on 200 cities with forts", () => {
   for (let from = 1; from <= CITIES; from += PER_TEST)

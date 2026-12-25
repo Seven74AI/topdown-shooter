@@ -13,6 +13,8 @@ vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0 }) });
 import { CHAIN_LOOK, ChainedView, LINE_LOOSE_DEPTH, LINE_TIGHT_DEPTH } from "./ChainedView";
 import { LINE_LINKS } from "./chainedLine";
 import { ZombieView } from "./ZombieView";
+import { chainedFaceM } from "./chainedAnchors";
+import { CHAINED_PICS } from "./city/newZombieFrames";
 import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { ABOVE_DARK } from "./darkness/aboveDark";
@@ -56,7 +58,7 @@ class FakeRope extends FakeObject {
 }
 
 /** The two `apart` m from each other, a player `d` m off; the rules run or don't, and the views are wired as the scene wires them. */
-function stage(o: { apart?: number; tied?: boolean; slots?: number } = {}) {
+function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boolean } = {}) {
   const fs = fakeScene();
   const time = { now: 1000 };
   const ropes: FakeRope[] = [];
@@ -71,7 +73,7 @@ function stage(o: { apart?: number; tied?: boolean; slots?: number } = {}) {
   w.run.phase = "wave";
   w.waves.queued = 9;
   for (let i = 0; i < (o.slots ?? 0); i++) spawnZombie(w, "walker", 2, 2, true);
-  const zv = new ZombieView(fs.scene as never, balance, w.zombies.capacity, true);
+  const zv = new ZombieView(fs.scene as never, balance, w.zombies.capacity, o.solo !== true);
   const v = new ChainedView(fs.scene as never);
   zv.pairLooks = v;
   v.bodyLook = (id) => zv.drawnLook(id);
@@ -272,6 +274,77 @@ describe("Story 15.8: the line that caught somebody, and the one that tore", () 
     expect(s.heard("zombie_chained_berserk")).toBe(0);
     s.frame(400, true);
     expect(s.v.drawn.lines).toBe(0);
+  });
+  it("while nobody listens (my link is gone) the scream of the one that is left isn't heard", () => {
+    const s = stage();
+    s.opts.live = false;
+    s.frame(3);
+    killZombie(s.w, s.a, "p0", "pistol");
+    s.frame(5, true);
+    expect([s.v.drawn.lines, sounds.length]).toEqual([1, 0]);
+  });
+  it("another zombie killed in the slot of one that lies there doesn't bring its line back", () => {
+    const over = (again: boolean): number => {
+      const s = stage();
+      s.frame(3);
+      killZombie(s.w, s.a, "p0", "pistol");
+      killZombie(s.w, s.b, "p0", "pistol");
+      let n = 0;
+      for (; n < 400; n++) {
+        s.frame(1, true);
+        if (s.v.drawn.lines === 0) break;
+        if (again && n === 20) for (const id of [s.a, s.b]) s.v.handle({ type: "zombie.killed", zombieId: id } as SimEvent);
+      }
+      return n;
+    };
+    expect(over(true)).toBe(over(false));
+  });
+  it("one long frame (a tab that slept) is a tenth of a second for it", () => {
+    const s = stage();
+    s.frame(2);
+    swept(s);
+    s.opts.dt = 5;
+    s.frame();
+    expect(bent(s)).toBeLessThan(-0.05);
+  });
+  it("only that very zombie has the pair's look, not the next one in its slot", () => {
+    const s = stage();
+    const { a, genA, b, genB } = s.w.chained;
+    expect([s.v.lookOf(s.w, a, genA) & 1, s.v.lookOf(s.w, b, genB) & 1]).toEqual([0, 1]);
+    expect([s.v.lookOf(s.w, a, genA + 1), s.v.lookOf(s.w, b, genB + 1)]).toEqual([-1, -1]);
+  });
+  it("the one that is left keeps its body, stands still at first, then turns to whom it will run at in one smooth turn; its face (the eyes) goes back as it looks up", () => {
+    for (const solo of [true, false]) for (let slots = 0; slots < 4; slots++) {
+      const s = stage({ slots, solo });
+      s.frame(3);
+      const look = s.zv.drawnLook(s.b);
+      const walking = s.zv.faceAheadM(s.b);
+      s.w.zombies.x[s.b] = s.w.zombies.prevX[s.b] = 40; // the player is behind it now
+      s.frame();
+      const from = s.zv.drawnAngle(s.b);
+      killZombie(s.w, s.a, "p0", "pistol");
+      const turned: number[] = [];
+      for (let i = 0; i < 14; i++) {
+        s.frame(1, true);
+        turned.push(Math.abs(Math.atan2(Math.sin(s.zv.drawnAngle(s.b) - from), Math.cos(s.zv.drawnAngle(s.b) - from))));
+        expect(s.zv.drawnLook(s.b)).toBe(look);
+      }
+      expect(turned[4]).toBeLessThan(0.05);
+      const end = turned[13]!;
+      expect(end).toBeGreaterThan(1.5);
+      expect(Math.abs(turned[11]! / end - 0.59)).toBeLessThan(0.08); // evenly from 0.3 to 0.7 s, not faster and faster
+      expect(turned).toEqual([...turned].sort((p, q) => p - q));
+      expect([walking, s.zv.faceAheadM(s.b)]).toEqual([chainedFaceM(look, -1), chainedFaceM(look, CHAINED_PICS.map((q) => q.pose).lastIndexOf("rage"))]);
+      expect(s.zv.faceAheadM(s.b)).toBeLessThan(walking - 0.02);
+      // out of my view for a moment: the same body comes back
+      Object.assign(s.w.chained, { a: -1, b: -1 }); // (the rule has no pair any more)
+      const n = s.w.zombies.aliveCount;
+      s.w.zombies.aliveCount = 0; // (it left the stream)
+      s.frame(2);
+      s.w.zombies.aliveCount = n;
+      s.frame(2);
+      expect(s.zv.drawnLook(s.b)).toBe(look);
+    }
   });
   for (const second of [false, true])
     it(`who joins while the ${second ? "second" : "first"} body runs sees it drag the line of its own look, in every frame; it isn't heard again`, () => {
