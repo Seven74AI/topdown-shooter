@@ -1,6 +1,10 @@
+---
+baseline_commit: b5d8d6b
+---
+
 # Story 15.6: Lineman
 
-Status: ready-for-dev
+Status: in-progress
 
 **Gate: 15.4 and 15.5 are on master.** Read `epic-15-brief.md` first: it holds what every story of the epic does (type, wire, art bake, sounds, dev switch, standard tests, review).
 

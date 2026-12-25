@@ -235,6 +235,7 @@ export function restoreRunSave(save: RunSave, opts: RestoreOptions): Restored {
     b.targetZombie ??= NO_TARGET;
     b.targetGen ??= 0;
     b.targetTick ??= -1;
+    b.off ??= null; // Story 15.6: never saved (a run is saved in a build phase, when every machine works)
   }
   return { world, present, away, digestChecked: checked };
 }

@@ -880,6 +880,7 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   const gun = stats?.kind === "gun"; // Story 14.4: only bullets stop at a shield
   let shotD2 = Infinity;
   let anyShield = false;
+  const linemanD2 = world.balance.bots.linemanM ** 2; // Story 15.6
   if (gun) collectShields(world, p, self.rangeM);
   else shieldCount = 0;
   for (let i = 0; i < zs.aliveCount; i++) {
@@ -899,8 +900,9 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     const zt = types[zombieTypeOf(zs, id)];
     if (zt?.shield) anyShield = true;
     // Story 14.3: a warning Screamer in range counts as the nearest (the scream must be stopped).
+    // Story 15.6: a Lineman near comes right after it, for the player nearest to it: the turrets that would do it are off.
     // Story 15.3: so does a Looter that runs, for the player nearest to it (it has their money); nobody goes after it.
-    const rank = zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
+    const rank = zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : zt?.drain !== undefined && d2 <= linemanD2 && nearestStanding(world, p, zx, zy, anyone) ? -0.75 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
     if (rank < shotD2 && d2 <= range2 && !(shieldCount > 0 && shieldInWay(world, p, zx, zy)) && (lobs || bulletLineClear(world, p.x, p.y, zx, zy))) {
       shotD2 = rank;
       out.shot.x = zx;

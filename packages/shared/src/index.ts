@@ -708,6 +708,8 @@ export { consumableCounters, createThrowAim, launcherRangeInHand, rememberAim, t
 export { clearMolotovZones, createMolotovZones, igniteMolotov, liveMolotovs, molotovStats, molotovZoneAt, type MolotovZones } from "./hazards/molotov";
 export { clipConeOutline, coneClipCm, coneDirX, coneDirY, coneEaseOut, coneHeading, coneOutline, coneScaleAt, molotovConeShape, sdConeFull, sdMolotovZone, type MolotovConeConfig, type MolotovConeShape } from "./hazards/molotovCone";
 export { type ConsumableItemStats } from "./config/balanceSchema";
+export { isMachine, type MachineOff } from "./buildings/buildings"; // Story 15.6
+export { drainOf, drainerNear, noteDrain } from "./zombies/lineman"; // Story 15.6
 export { coldOf, coldOnWay, firefighterStats, inColdAir, noteCold } from "./zombies/firefighter"; // Story 15.5
 export type { ColdStats } from "./config/balanceSchema";
 export type { LiveMolotov } from "./core/simEvents";

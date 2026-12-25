@@ -13,6 +13,7 @@ import { snapshotPathing } from "../zombies/flowField";
 import { snapshotZombieHistory } from "../combat/rewind";
 import { snapshotSeedStreams } from "./seedStreams";
 import { BAG_SEATS, stealOf } from "../zombies/looter";
+import { plainBuilding } from "../buildings/buildings";
 import { canonicalJson, fnv1a32 } from "./hash";
 import { FLAME_SLOTS, KNOCK_MEMORY, zombieTypeOf } from "../zombies/zombiePool";
 
@@ -268,7 +269,7 @@ export function snapshotWorld(world: World) {
     // Story 3.4: buildings in id order (plain copies) and the counters. Story 3.6: the copies
     // include each turret's fire cooldown and aim.
     buildings: {
-      list: world.buildings.list.map((b) => ({ ...b })),
+      list: world.buildings.list.map(plainBuilding),
       nextId: world.buildings.nextId,
       version: world.buildings.version,
       wallVersion: world.buildings.wallVersion, // Story 5.9

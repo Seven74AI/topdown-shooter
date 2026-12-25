@@ -117,6 +117,9 @@ export const NET_EVENT_KIND = {
   FIRE_DOUSED: 170,
   MOLOTOV_DOUSED: 171,
   MOLOTOV_BURNING: 172,
+  // Story 15.6 (175–179 are its; never reuse)
+  MACHINE_OFF: 175,
+  MACHINE_ON: 176,
 } as const;
 export type NetEventKind = (typeof NET_EVENT_KIND)[keyof typeof NET_EVENT_KIND];
 
@@ -404,6 +407,11 @@ export function encodeNetEvent(e: SimEvent, ctx: NetEventContext): NetEvent | nu
       return [K.MOLOTOV_DOUSED, e.zoneId & 0xffff];
     case "molotov.burning":
       return [K.MOLOTOV_BURNING, ...e.zones.flatMap((z) => [z.zoneId & 0xffff, z.item & 0xff, cm(z.x), cm(z.y), quantizeHeading(z.dirX, z.dirY), cm(z.clipM), z.ageTicks, z.leftTicks])];
+    // Story 15.6: the flash between a machine and its Lineman.
+    case "machine.off":
+      return [K.MACHINE_OFF, e.buildingId, zid(ctx, e.zombieId), cm(e.x), cm(e.y)];
+    case "machine.on":
+      return [K.MACHINE_ON, e.buildingId, cm(e.x), cm(e.y)];
     case "zombie.shot_blocked": // Story 14.4
       return [K.ZOMBIE_SHOT_BLOCKED, zid(ctx, e.zombieId), cm(e.x), cm(e.y), quantizeHeading(e.dirX, e.dirY), weaponIndex(b, e.weapon), playerSlotOf(e.sourceId)];
     case "objective.changed": // Story 14.5: global: everybody sees the prop and its marker
@@ -533,6 +541,10 @@ export function decodeNetEvent(t: NetEvent, ctx: NetEventContext): SimEvent | nu
         zones.push({ zoneId: n(t, i), item: n(t, i + 1), x: n(t, i + 2) / 100, y: n(t, i + 3) / 100, dirX: coneDirX(n(t, i + 4)), dirY: coneDirY(n(t, i + 4)), clipM: n(t, i + 5) / 100, ageTicks: n(t, i + 6), leftTicks: n(t, i + 7) });
       return { type: "molotov.burning", zones };
     }
+    case K.MACHINE_OFF:
+      return { type: "machine.off", buildingId: n(t, 1), zombieId: zombieSlotOfNetId(n(t, 2)), x: n(t, 3) / 100, y: n(t, 4) / 100 };
+    case K.MACHINE_ON:
+      return { type: "machine.on", buildingId: n(t, 1), x: n(t, 2) / 100, y: n(t, 3) / 100 };
     case K.ZOMBIE_SHOT_BLOCKED: {
       const a = headingToRad(n(t, 4));
       return { type: "zombie.shot_blocked", zombieId: zombieSlotOfNetId(n(t, 1)), generation: zombieGenerationOfNetId(n(t, 1)), x: n(t, 2) / 100, y: n(t, 3) / 100, dirX: Math.cos(a), dirY: Math.sin(a), weapon: weaponOf(b, n(t, 5)), sourceId: playerIdOfSlot(t[6] ?? NET_NONE) };

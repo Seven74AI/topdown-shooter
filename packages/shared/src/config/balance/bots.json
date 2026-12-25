@@ -13,6 +13,7 @@
   "objectiveSafeM": 4,
   "flankWithinM": 6,
   "coldM": 6,
+  "linemanM": 12,
   "flankDistM": 1.4,
   "flankMarginDeg": 30,
   "flankKeepS": 2,

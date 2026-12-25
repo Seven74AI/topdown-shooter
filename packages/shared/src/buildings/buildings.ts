@@ -100,6 +100,20 @@ export interface Building {
    * (`sellRefund`: the normal sell share). Reset at every build start (`resetBuildSpend`).
    */
   usedThisBuild: boolean;
+  /**
+   * Story 15.6: this machine (`isMachine`) is switched off by a Lineman (`zombies/lineman.ts`); null: it works, as every
+   * other building always does. The server and solo count it; the client's mirror only sets or clears it (the schema's `off`).
+   */
+  off: MachineOff | null;
+}
+
+/** Story 15.6: a machine that is off: ticks until it works again, and the Lineman that switched it off (slot and generation) with its last place in reach. */
+export interface MachineOff {
+  ticks: number;
+  by: number;
+  gen: number;
+  x: number;
+  y: number;
 }
 
 /** Story 5.14: a bear trap's jaws (the schema's `trap` field: 0 for every other building). */
@@ -118,10 +132,14 @@ export interface BuildingState {
    * exploding mid-wave never re-rasterizes the nav grid.
    */
   wallVersion: number;
+  /** Story 15.6: +1 whenever a machine goes off or on (the light list and the schema sync follow it). Never `version`: nothing stands elsewhere. */
+  powerVersion: number;
+  /** Story 15.6: some machine may be off (`updateLinemen`'s own note: with none, and no Lineman, it does nothing). */
+  someOff: boolean;
 }
 
 export function createBuildingState(): BuildingState {
-  return { list: [], nextId: 1, version: 0, wallVersion: 0 };
+  return { list: [], nextId: 1, version: 0, wallVersion: 0, powerVersion: 0, someOff: false };
 }
 
 /** Why a placement is refused. The client maps it to text (`placeRefusalText`). */
@@ -156,6 +174,18 @@ export function buildingTypeIds(balance: Balance): readonly string[] {
 
 export function buildingStats(balance: Balance, type: string): Readonly<BuildingTypeStats> | undefined {
   return Object.prototype.hasOwnProperty.call(balance.buildings.types, type) ? balance.buildings.types[type] : undefined;
+}
+
+/** Story 15.6: a building as plain data: `off` is written only while the machine is off, so a run without Linemen reads as before. */
+export function plainBuilding(b: Readonly<Building>): Omit<Building, "off"> & { off?: MachineOff } {
+  const { off, ...rest } = b;
+  return off ? { ...rest, off: { ...off } } : rest;
+}
+
+/** Story 15.6: a machine: a type that shoots or gives light. A Lineman switches it off. */
+export function isMachine(balance: Balance, type: string): boolean {
+  const stats = buildingStats(balance, type);
+  return stats !== undefined && (stats.turret !== undefined || stats.light !== undefined);
 }
 
 const isRotation = (rot: number): rot is BuildingRotation => rot === 0 || rot === 1 || rot === 2 || rot === 3;
@@ -429,6 +459,7 @@ export function addBuildingAt(world: World, spec: BuildingSpec): Building | null
     paid: stats.price, // Story 5.20: `placeBuilding` / `upgradeBuilding` keep it (the mirror's stays the tier price)
     paidThisBuild: 0,
     usedThisBuild: false,
+    off: null,
   };
   const s = world.buildings;
   let i = s.list.length;

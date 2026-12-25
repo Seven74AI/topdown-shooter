@@ -10,7 +10,8 @@ import type { FireRecord } from "./decayState";
  * It is DERIVED on every copy of the World (server, solo, the client's NetSimHost mirror): never
  * synced and never in `snapshotWorld`. `updateLightState` rebuilds it only when `buildings.version`
  * or the burning-fire set changes (one compare per tick, reusing the entry objects; no allocation
- * after the list first reaches its size). Order: fires first (map order), then floodlights in
+ * after the list first reaches its size). Story 15.6: a floodlight that a Lineman switched off is left out, and
+ * `buildings.powerVersion` is the third key (`version` would rebuild the zombies' ways and the pictures too). Order: fires first (map order), then floodlights in
  * building-id order.
  *
  * Story 6.3: beside the derived list, four flags are STATE (brief 26, DD6): `blackoutPct` and
@@ -43,6 +44,8 @@ export interface LightState {
   readonly list: LightSource[];
   /** `buildings.version` at the last rebuild (−1: never built). */
   buildingsVersion: number;
+  /** Story 15.6: `buildings.powerVersion` at the last rebuild. */
+  powerVersion: number;
   /** Bit mask of the burning fires' indexes at the last rebuild. */
   firesKey: number;
   /** Fire count at the last rebuild (a key of 0 with fires is impossible, but keep both). */
@@ -62,7 +65,7 @@ export interface LightState {
 }
 
 export function createLightState(): LightState {
-  return { list: [], buildingsVersion: -1, firesKey: 0, firesCount: 0, rebuilds: 0, pool: [], blackoutPct: 0, halfDark: false, powerFailure: false, forcedPct: -1 };
+  return { list: [], buildingsVersion: -1, powerVersion: -1, firesKey: 0, firesCount: 0, rebuilds: 0, pool: [], blackoutPct: 0, halfDark: false, powerFailure: false, forcedPct: -1 };
 }
 
 function firesKeyOf(fires: readonly FireRecord[]): number {
@@ -89,8 +92,9 @@ export function updateLightState(world: World): boolean {
   const s = world.lights;
   const fires = world.decay.fires;
   const key = firesKeyOf(fires);
-  if (s.buildingsVersion === world.buildings.version && s.firesKey === key && s.firesCount === fires.length) return false;
+  if (s.buildingsVersion === world.buildings.version && s.powerVersion === world.buildings.powerVersion && s.firesKey === key && s.firesCount === fires.length) return false;
   s.buildingsVersion = world.buildings.version;
+  s.powerVersion = world.buildings.powerVersion;
   s.firesKey = key;
   s.firesCount = fires.length;
   s.rebuilds++;
@@ -112,7 +116,7 @@ export function updateLightState(world: World): boolean {
   for (let i = 0; i < bl.length; i++) {
     const b = bl[i] as Building;
     const light = Object.prototype.hasOwnProperty.call(types, b.type) ? types[b.type]?.light : undefined;
-    if (!light) continue;
+    if (!light || b.off) continue; // Story 15.6
     const e = entry(s, list.length);
     e.kind = "floodlight";
     e.x = (b.minX + b.maxX) / 2;

@@ -6,6 +6,7 @@ import { updateMines } from "./mine";
 import { updateBearTraps } from "./bearTrap";
 import { updateMedStations } from "./medStation";
 import { updateLightState } from "../decay/lightState";
+import { updateLinemen } from "../zombies/lineman";
 
 /**
  * The `buildings` slot of `SYSTEM_ORDER` (after players move, before combat and zombies).
@@ -19,6 +20,7 @@ import { updateLightState } from "../decay/lightState";
  */
 export const updateBuildings: SystemFn = (world, dtS) => {
   updatePathing(world);
+  updateLinemen(world); // Story 15.6: which machines are off, before the turrets and the light list read it
   updateTurrets(world, dtS);
   updateTraps(world);
   updateBearTraps(world); // Story 5.14: hold/release, re-arm, catch (before the zombies move)

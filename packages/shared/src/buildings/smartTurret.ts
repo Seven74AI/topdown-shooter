@@ -19,7 +19,7 @@ import { GRID_STALE_MARGIN_M, MIN_AIM, leadAim } from "./turretAim";
  * turret it sees in the dark and through fog.
  *
  * In this order (`SMART_PRIORITY`):
- * 1. a Screamer that is warning;
+ * 1. a Screamer that is warning, or a Lineman (Story 15.6: once it is near, this turret is off);
  * 2. a Spitter;
  * 3. a zombie attacking a player or this turret: it is winding up a swing (Brute, Riot zombie: only ever at a player), or
  *    it has hit within its last attack interval and is still at most `attackReachM` past touching a standing player or
@@ -86,6 +86,7 @@ export function smartPriority(world: Readonly<World>, b: Readonly<Building>, t: 
 function openPriority(world: Readonly<World>, b: Readonly<Building>, smart: Readonly<SmartTurretStats>, id: number): number {
   const z = world.zombies;
   const stats = world.balance.zombies.types[zombieTypeOf(z, id)];
+  if (stats?.drain) return SMART_PRIORITY.SCREAMER; // Story 15.6: before it switches this turret off
   if (stats?.scream && isWindupState(z.state[id] as number)) return SMART_PRIORITY.SCREAMER;
   if (stats?.spit || isFleeingState(z.state[id] as number)) return SMART_PRIORITY.SPITTER; // Story 15.3: a Looter that runs, like a Spitter
   return attacks(world, id, b, smart.attackReachM) ? SMART_PRIORITY.ATTACKER : SMART_PRIORITY.NEAREST;

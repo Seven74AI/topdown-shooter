@@ -284,6 +284,18 @@ export const coldSchema = z
 export type ColdStats = z.infer<typeof coldSchema>;
 
 /**
+ * Story 15.6 (designer 2026-12-24): a Lineman. Every turret and floodlight whose centre is within `radiusM` of its centre is
+ * off, and works again `offS` after the last one in reach died or left (its death picture is this long too).
+ */
+export const drainSchema = z
+  .object({
+    radiusM: z.number().positive().max(10),
+    offS: z.number().positive().max(10).refine(wholeTicks, "drain.offS must be a whole number of ticks"),
+  })
+  .strict();
+export type DrainStats = z.infer<typeof drainSchema>;
+
+/**
  * Story 14.3 (designer 2026-12-23): a Screamer's scream. A standing player within `nearM` (centre to centre, no map cover
  * in between) → it stops and warns for `windupS`, then every zombie within `radiusM` whose type `hearsScream` moves at the
  * Runner's `speedMps` for `boostS`; it stands `screamS` (the scream) + `recoverS` more, then walks on. `cooldownS` = scream
@@ -389,6 +401,8 @@ export const zombieTypeSchema = z
     steal: stealSchema.optional(),
     /** Story 15.5: fire goes out round it (Firefighters); absent = it burns like any other. */
     cold: coldSchema.optional(),
+    /** Story 15.6: turrets and floodlights near it are off (Linemen); absent = never. */
+    drain: drainSchema.optional(),
   })
   .strict();
 
@@ -933,6 +947,8 @@ export const botsSchema = z
     flankWithinM: z.number().min(0).max(20).default(6),
     /** Story 15.5: with a flame weapon in hand, a bot minds a Firefighter this near (m; 0 = never). */
     coldM: z.number().min(0).max(20).default(6),
+    /** Story 15.6: the bot nearest to a Lineman this near (m; 0 = never) and in its gun's range shoots it first. */
+    linemanM: z.number().min(0).max(20).default(12),
     /** … at this distance (centre to centre) … */
     flankDistM: z.number().positive().max(6).default(1.4),
     /** … until it stands this many degrees past the edge of the shield's arc. */

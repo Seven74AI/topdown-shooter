@@ -7,6 +7,7 @@ import type { PlayerState } from "../player/player";
 import { returnOutPlayers } from "../player/downed";
 import { beginWave, clearWave, updateWaves } from "../waves/waveDirector";
 import { killZombie } from "../zombies/zombiePool";
+import { allMachinesOn } from "../zombies/lineman";
 import { decayFinish, decayMutate, stageForComingWave } from "../decay/decaySystem";
 import { clearAcid } from "../zombies/spit";
 import { clearGrenades } from "../combat/grenades";
@@ -117,6 +118,7 @@ export function startBuild(world: World): void {
   clearMolotovZones(world); // Story 5.12 (D3): molotov fire burns in waves only
   drainBlasts(world); // Story 5.8 review L1: a Bloater killed on the wave's last tick still bursts
   clearBlasts(world); // Story 5.8: no queued blasts, no gas clouds in a build phase
+  allMachinesOn(world); // Story 15.6: what a Lineman switched off works again
   returnOutPlayers(world);
   if (world.bodies.placed) refillBodies(world); // Story 15.2: everybody stands where they will be
   else ensureBodies(world);

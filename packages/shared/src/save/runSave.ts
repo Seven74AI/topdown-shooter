@@ -17,6 +17,7 @@ import { toPlain, type Plain } from "./plain";
 import { MAX_DAMAGERS } from "../economy/economy";
 import { HIT_MEMORY } from "../combat/projectilePool";
 import { ZOMBIE_TYPES } from "../zombies/zombieTypes";
+import { plainBuilding } from "../buildings/buildings";
 
 /** Bump with a step in `SAVE_MIGRATIONS` (`migrations.ts`) whenever the saved shape changes (a test checks both). */
 export const SAVE_SCHEMA_VERSION = 7;
@@ -287,7 +288,7 @@ function captureWorld(world: Readonly<World>): SavedWorld {
     debug: toPlain(world.debug),
     teamWiped: world.teamWiped,
     damagers,
-    buildings: toPlain({ list: world.buildings.list, nextId: world.buildings.nextId, version: world.buildings.version, wallVersion: world.buildings.wallVersion }),
+    buildings: toPlain({ list: world.buildings.list.map(plainBuilding), nextId: world.buildings.nextId, version: world.buildings.version, wallVersion: world.buildings.wallVersion }),
     flameSlots: [...world.flameSlots],
     lights: { blackoutPct: world.lights.blackoutPct, halfDark: world.lights.halfDark, powerFailure: world.lights.powerFailure, forcedPct: world.lights.forcedPct },
     shop: toPlain(world.shop),
