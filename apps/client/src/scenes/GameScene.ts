@@ -788,7 +788,7 @@ export class GameScene extends Phaser.Scene {
   private statusSecs = -1;
   /** Set by `collectDowned` while it walks the players this frame. */
   private revivingSomeone = false;
-  private readonly collectDowned = (p: PlayerState): void => {
+  private readonly collectDowned = (p: PlayerState, id: string): void => {
     const m = this.hudModel;
     if (p.status !== "downed") return;
     if (p.reviverId !== null && p.reviverId === this.host?.localPlayerId) this.revivingSomeone = true;
@@ -797,6 +797,7 @@ export class GameScene extends Phaser.Scene {
     m.downed[i] = p.x;
     m.downed[i + 1] = p.y - COUNTDOWN_LIFT_M;
     m.downed[i + 2] = Math.ceil(p.downedTicksLeft / TICK_RATE_HZ);
+    m.downedSlot[m.downedCount] = this.host?.playerInfo(id).slot ?? -1;
     m.downedCount++;
   };
   private readonly hudModel = createHudModel();
@@ -2421,7 +2422,7 @@ export class GameScene extends Phaser.Scene {
     m.downed = 0;
     this.splitCount = 0;
     world.players.forEach(this.addToSplit);
-    const on = split.update(Math.min(dtS, SPLIT_STEP_MAX_S), tvSettingsStore.split);
+    const on = split.update(Math.min(dtS, world.balance.controls.tv.stepMaxS), tvSettingsStore.split);
     if (!on) this.applyZoom();
     this.screenFog?.watch(m.x, m.y, m.here, this.splitCount);
     return on;
@@ -3136,9 +3137,6 @@ export class GameScene extends Phaser.Scene {
     }
   }
 }
-
-/** Story 16.4: the TV's lines and views never slide by more than this in one frame. */
-const SPLIT_STEP_MAX_S = 0.1;
 
 /** Story 6.2: a frame longer than this follows a hidden tab (no one-off collapse burst on wake). */
 const LIVE_FRAME_MAX_MS = 250;

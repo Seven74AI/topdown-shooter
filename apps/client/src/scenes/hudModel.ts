@@ -283,6 +283,8 @@ export interface HudModel {
   statusText: string;
   /** Downed players: (x, y, seconds left) in world metres, and how many are valid. */
   readonly downed: Float32Array;
+  /** … and their slots (−1: none). */
+  readonly downedSlot: Int8Array;
   downedCount: number;
   /**
    * Story 2.9: the other players (never the local one), `teammateCount` valid entries: drawn world
@@ -514,6 +516,7 @@ export const createHudModel = (): HudModel => ({
   camZoom: 1,
   statusText: "",
   downed: new Float32Array(MAX_DOWNED_MARKERS * 3),
+  downedSlot: new Int8Array(MAX_DOWNED_MARKERS).fill(-1),
   downedCount: 0,
   teammates: new Float32Array(MAX_PLAYERS * 2),
   teammateSlot: new Int8Array(MAX_PLAYERS),

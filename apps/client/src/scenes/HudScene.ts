@@ -1377,6 +1377,45 @@ export class HudScene extends Phaser.Scene {
     return true;
   }
   private readonly placeOut = { x: 0, y: 0 };
+
+  /**
+   * Story 16.4: the TV's name and countdown (`countdown` null: they stand) over the body in `slot`, moved together so both stand whole
+   * in its view (at the map's top edge there is no room above it). `placeOut` = the name's middle, `labelBottom` = the
+   * countdown's lower edge. False: no TV view.
+   */
+  private placeLabels(slot: number, countdown: Phaser.GameObjects.Text | null): boolean {
+    const split = this.model.split;
+    if (!split || split.layout.count === 0 || !split.here[slot]) return false;
+    const x = split.x[slot] as number;
+    const y = split.y[slot] as number;
+    const name = this.names[slot];
+    const nameH = name?.height ?? 0;
+    split.project(x, y, this.placeOut, slot);
+    const cx = this.placeOut.x;
+    const by = this.placeOut.y;
+    let mid = by - NAME_LIFT_M * split.ppm;
+    let bottom = mid + nameH / 2;
+    let half = (name?.width ?? 0) / 2;
+    if (countdown) {
+      bottom = by - COUNTDOWN_LIFT_M * split.ppm;
+      mid = Math.min(mid, bottom - countdown.height - NAME_GAP_PX * dpr() - nameH / 2);
+      half = Math.max(half, countdown.width / 2);
+    }
+    const top = mid - nameH / 2;
+    split.keepIn(x, y, slot, cx, (top + bottom) / 2, half, (bottom - top) / 2, this.placeOut);
+    this.labelBottom = bottom + this.placeOut.y;
+    this.placeOut.x += cx;
+    this.placeOut.y += mid;
+    return true;
+  }
+  private labelBottom = 0;
+
+  /** The countdown of the downed survivor in this slot, or null. */
+  private countdownOf(slot: number): Phaser.GameObjects.Text | null {
+    const m = this.model;
+    for (let i = 0; i < m.downedCount && i < this.countdowns.length; i++) if (m.downedSlot[i] === slot) return this.countdowns[i] as Phaser.GameObjects.Text;
+    return null;
+  }
   private tv: Balance["controls"]["tv"] | null = null;
   private splitOverlay: SplitOverlay | null = null;
 
@@ -2702,6 +2741,10 @@ export class HudScene extends Phaser.Scene {
         this.shownSecs[i] = secs;
         t.setText(`${secs} s`);
       }
+      if (this.placeLabels(m.downedSlot[i] as number, t)) {
+        t.setPosition(this.placeOut.x, this.labelBottom).setVisible(true);
+        continue;
+      }
       const seen = this.toScreen(m.downed[i * 3] as number, m.downed[i * 3 + 1] as number);
       t.setPosition(this.placeOut.x, this.placeOut.y).setVisible(seen);
     }
@@ -2754,6 +2797,10 @@ export class HudScene extends Phaser.Scene {
       if (!mk.visible) {
         if (arrow.visible) arrow.setVisible(false);
         if (cross.visible) cross.setVisible(false);
+        if (this.placeLabels(slot, mk.downed ? this.countdownOf(slot) : null)) {
+          name.setPosition(this.placeOut.x, this.placeOut.y).setVisible(label !== "");
+          continue;
+        }
         let ny = mk.sy - NAME_LIFT_M * m.camZoom;
         if (mk.downed) {
           // Keep the name above the downed countdown (its bottom edge is COUNTDOWN_LIFT_M up).

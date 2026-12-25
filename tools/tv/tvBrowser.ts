@@ -157,6 +157,9 @@ if (cost === "" && stage === 1) {
   body(2).status = "out"; // has none
   await page.waitForTimeout(2000);
   await shot("one-down-one-out");
+  put([[4, 5], [40, 0.4]]); // at the map's top edge: no room above them
+  await page.waitForTimeout(2000);
+  await shot("down-at-the-top-edge");
   for (let i = 0; i < 4; i++) body(i).status = "out"; // nobody: today's spectator rule, one view
   await page.waitForTimeout(400);
   await shot("nobody");

@@ -1,5 +1,8 @@
 import type { LayoutView, ScreenLayout } from "./screenLayout";
 
+/** Moving a label off one side may push it over the next: a few rounds settle it. */
+const KEEP_PASSES = 4;
+
 /** Story 16.4: from the world to the TV's split screen (canvas px), for everything the HUD draws at a place in the world. Phaser-free, no allocation. */
 export class SplitMap {
   /** More than one view is shown. Off: the HUD's own camera numbers count. */
@@ -36,6 +39,36 @@ export class SplitMap {
     out.x = this.screenW / 2 + (x - v.x) * this.ppm;
     out.y = this.screenH / 2 + (y - v.y) * this.ppm;
     return at >= 0;
+  }
+
+  /** How far to move a label, centred at (cx, cy) and `halfW` × `halfH` px, so all of it stands in the view of the survivor at (x, y) (world). */
+  keepIn(x: number, y: number, slot: number, cx: number, cy: number, halfW: number, halfH: number, out: { x: number; y: number }): void {
+    const at = this.viewAt(x, y, slot);
+    const p = (this.layout.views[at < 0 ? this.nearest(x, y) : at] as LayoutView).poly;
+    const px = (cx - this.screenW / 2) / this.ppm;
+    const py = (cy - this.screenH / 2) / this.ppm;
+    const hw = halfW / this.ppm;
+    const hh = halfH / this.ppm;
+    let mx = px;
+    let my = py;
+    for (let pass = 0; pass < KEEP_PASSES; pass++) {
+      for (let k = 0; k < p.n; k++) {
+        const j = k + 1 === p.n ? 0 : k + 1;
+        const ex = (p.x[j] as number) - (p.x[k] as number);
+        const ey = (p.y[j] as number) - (p.y[k] as number);
+        const len = Math.hypot(ex, ey);
+        if (len < 1e-6) continue;
+        // the inside is towards (nx, ny)
+        const nx = -ey / len;
+        const ny = ex / len;
+        const short = Math.abs(nx) * hw + Math.abs(ny) * hh - (nx * (mx - (p.x[k] as number)) + ny * (my - (p.y[k] as number)));
+        if (short <= 0) continue;
+        mx += nx * short;
+        my += ny * short;
+      }
+    }
+    out.x = (mx - px) * this.ppm;
+    out.y = (my - py) * this.ppm;
   }
 
   /** The view that looks at a place nearest to (x, y). */

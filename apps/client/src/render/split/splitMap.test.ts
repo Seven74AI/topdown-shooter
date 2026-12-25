@@ -44,6 +44,30 @@ describe("Story 16.4: world places on the TV's split screen", () => {
     expect(m.viewAt(46, 1)).toBe(-1);
   });
 
+  it("a label over a survivor at any edge of the map or of their view stands whole inside that view", () => {
+    const d = { x: 0, y: 0 };
+    let moved = 0;
+    for (const ys of [[0.35, 31.65], [31.65, 0.35], [0.35, 0.35], [16, 16]] as const) {
+      for (const xs of [[0.35, 47.65], [5, 43]] as const) {
+        const m = at([[xs[0], ys[0]], [xs[1], ys[1]]]);
+        expect(m.layout.count).toBe(2);
+        for (const slot of [0, 1]) {
+          const p = { x: 0, y: 0 };
+          m.project(m.x[slot]!, m.y[slot]!, p, slot);
+          m.keepIn(m.x[slot]!, m.y[slot]!, slot, p.x, p.y - 40, 45, 25, d);
+          if (Math.hypot(d.x, d.y) > 1e-6) moved++;
+          const v = m.layout.views[m.viewAt(m.x[slot]!, m.y[slot]!, slot)]!;
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+            const x = (p.x + d.x + sx * 44.9 - W / 2) / m.ppm;
+            const y = (p.y - 40 + d.y + sy * 24.9 - H / 2) / m.ppm;
+            expect(v.poly.holds(x, y)).toBe(true);
+          }
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(4);
+  });
+
   it("an arrow stands inside its view, on the way to the survivor it doesn't show; none for one it shows", () => {
     const m = at([[4, 5], [44, 5], [5, 28], [43, 27]]);
     expect(m.layout.count).toBe(4);

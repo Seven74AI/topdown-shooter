@@ -1,5 +1,6 @@
 import type { Balance } from "@topdown/shared";
 import Phaser from "phaser";
+import { MAX_CELLS } from "./cells";
 import { ScreenLayout, type LayoutView, type SplitStyle } from "./screenLayout";
 import { SplitMap } from "./splitMap";
 
@@ -10,7 +11,6 @@ const UNCUT_DEPTH = 1e6;
 const OUT_M = 200;
 /** A side this level or upright is a side of the box itself. */
 const LEVEL_M = 1e-6;
-const VIEWS = 5; // four, and one that is sliding shut
 
 /**
  * Story 16.4: draws the TV's views. One view: the scene's own camera, as wide as the group needs. More: one camera per view,
@@ -36,7 +36,7 @@ export class SplitCameras {
     this.layout = new ScreenLayout(tv);
     this.map = new SplitMap(this.layout);
     const main = scene.cameras.main;
-    for (let i = 0; i < VIEWS; i++) {
+    for (let i = 0; i < MAX_CELLS; i++) {
       const c = scene.cameras.add(0, 0, 1, 1).setVisible(false).setRoundPixels(main.roundPixels);
       c.inputEnabled = false;
       this.cams.push(c);
