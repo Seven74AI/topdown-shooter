@@ -406,8 +406,16 @@ describe("Story 15.6: the floodlight's pool", () => {
     }
     expect(new Set(seen.slice(0, 7).map((x) => Math.round(x * 100))).size).toBeGreaterThan(2);
     expect(seen.slice(7)).toEqual([0, 0, 0]);
-    startBuild(s.w);
-    const back: number[] = [];
+    startBuild(s.w); // he is gone; choice 24 B: the lamp still waits its 2 s
+    let dark = 0;
+    while (dark < 60 && lightsOf(s.w).every((l) => l.kind !== "floodlight")) {
+      s.frame();
+      if (s.pools()[0]?.alpha) break;
+      dark++;
+    }
+    expect(dark).toBeGreaterThanOrEqual(38);
+    expect(dark).toBeLessThanOrEqual(40);
+    const back: number[] = [(s.pools()[0]?.alpha ?? 0) / full];
     for (let i = 0; i < 8; i++) {
       s.frame();
       back.push((s.pools()[0]?.alpha ?? 0) / full);

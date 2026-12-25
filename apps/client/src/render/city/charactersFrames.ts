@@ -22,7 +22,7 @@ import type { ResolvedLook } from "./survivorLook";
 import { WEAPON_ART, WEAPON_BACK_ART, drawChainsawRunning } from "./weaponArt";
 import { drawPose } from "./zombieAnimArt";
 import { ANIM_FRAMES, animFrame, animSheetFor } from "./zombieAnimFrames";
-import { walkPxPerR, BODY_SHEET, NEW_ZOMBIE_LOOKS, SLEEPER_PICS, isNewZombie, type NewZombieType, type SleeperPic } from "./newZombieFrames";
+import { walkCrop, walkPxPerR, BODY_SHEET, NEW_ZOMBIE_LOOKS, SLEEPER_PICS, isNewZombie, type Crop, type NewZombieType, type SleeperPic } from "./newZombieFrames";
 import { drawFirefighter } from "./firefighterArt";
 import { drawChained } from "./chainedArt";
 import { drawGrabber } from "./grabberArt";
@@ -72,11 +72,39 @@ export interface CharArt {
   readonly plainFirst?: boolean;
   /** Story 9.4: the picture's density (px per radius; default `CHAR_PX_PER_R`): the death pictures bake at half. */
   readonly pxPerR?: number;
+  /** Choice 27 B: only this part of the square is kept (the texture's frame is trimmed: a view that needs its px reads `realWidth`). */
+  readonly crop?: Crop;
   /** Story 15.2: a picture of this cast zombie, baked only when the run needs it (`charactersAtlas.requestCast`). */
   readonly cast?: NewZombieType;
 }
 /** Story 9.4: a frame's side in px at its own density. */
 export const artSide = (a: Pick<CharArt, "extent" | "pxPerR">): number => Math.ceil(2 * a.extent * (a.pxPerR ?? CHAR_PX_PER_R));
+/** The kept part of a square picture, in its px. */
+export interface ArtBox {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+/** What of frame `a` lies in the sheet: all of it, or its `crop` rounded out to even px (so that a sheen, at half the size, is cut at the same place). */
+export function artBox(a: Pick<CharArt, "extent" | "pxPerR" | "crop">): ArtBox {
+  const n = artSide(a);
+  const c = a.crop;
+  if (!c) return { x: 0, y: 0, w: n, h: n };
+  const p = a.pxPerR ?? CHAR_PX_PER_R;
+  const lo = (r: number): number => Math.max(0, 2 * Math.floor((n / 2 + r * p) / 2));
+  const hi = (r: number): number => Math.min(n, 2 * Math.ceil((n / 2 + r * p) / 2));
+  const x = lo(c.x0);
+  const y = lo(c.y0);
+  return { x, y, w: hi(c.x1) - x, h: hi(c.y1) - y };
+}
+/** The same of its sheen pictures (`sheenSide`). */
+export function sheenBox(a: Pick<CharArt, "extent" | "pxPerR" | "crop">): ArtBox {
+  const h = sheenSide(artSide(a));
+  if (!a.crop) return { x: 0, y: 0, w: h, h };
+  const b = artBox(a);
+  return { x: b.x / 2, y: b.y / 2, w: Math.min(h - b.x / 2, b.w / 2), h: Math.min(h - b.y / 2, b.h / 2) };
+}
 
 export const walkFrame = (type: LoopType, v: number, k: number): string => `${frameName("zombie", type, variantLetter(v))}_w${k}`;
 export const sheetOf = (type: ZombieTypeId, v: number): string => `chars_${type}_${variantLetter(v)}`;
@@ -125,7 +153,7 @@ function build(): CharArt[] {
     for (let v = 0; v < VARIANTS[type]; v++) {
       const draw = LOOP_DRAW[type];
       for (let k = 0; k < LOOP_FRAMES; k++) {
-        out.push({ frame: walkFrame(type, v, k), sheet: sheetOf(type, v), extent: CHAR_EXTENT_R[type], seed: loopSeed(type, v), ...(walkPxPerR(type) === undefined ? {} : { pxPerR: walkPxPerR(type) as number }), draw: (g, r) => draw(g, r, v, k / LOOP_FRAMES), primary: k === 0, ...(k === 0 ? { plainFirst: true } : {}), ...(type === "lineman" ? { swings: true } : {}), ...(isNewZombie(type) ? { cast: type } : {}) });
+        out.push({ frame: walkFrame(type, v, k), sheet: sheetOf(type, v), extent: CHAR_EXTENT_R[type], seed: loopSeed(type, v), ...(walkPxPerR(type) === undefined ? {} : { pxPerR: walkPxPerR(type) as number }), ...(walkCrop(type) ? { crop: walkCrop(type) as Crop } : {}), draw: (g, r) => draw(g, r, v, k / LOOP_FRAMES), primary: k === 0, ...(k === 0 ? { plainFirst: true } : {}), ...(type === "lineman" ? { swings: true } : {}), ...(isNewZombie(type) ? { cast: type } : {}) });
       }
     }
   };
@@ -226,13 +254,14 @@ export function charSheetSpecs(sheet: string): FrameSpec[] {
   const out: FrameSpec[] = [];
   for (const a of charArts()) {
     const n = artSide(a);
+    const { w, h } = artBox(a);
     if (a.bloater && veinSheetOf(a.bloater.look) === sheet) for (let k = 0; k < VEIN_STEPS; k++) out.push({ name: veinFrame(a.frame, k), w: n, h: n });
     if (a.sheet !== sheet) continue;
-    out.push({ name: a.frame, w: n, h: n });
+    out.push({ name: a.frame, w, h });
     if (!a.primary) continue;
-    if (a.glows) out.push({ name: glowFrame(a.frame), w: n, h: n });
-    const h = sheenSide(n);
-    for (let k = 0; k < SHEEN_STEPS; k++) out.push({ name: sheenFrame(a.frame, k), w: h, h });
+    if (a.glows) out.push({ name: glowFrame(a.frame), w, h });
+    const s = sheenBox(a);
+    for (let k = 0; k < SHEEN_STEPS; k++) out.push({ name: sheenFrame(a.frame, k), w: s.w, h: s.h });
   }
   return out;
 }
@@ -293,9 +322,25 @@ export function* charBakeSteps(draw: (g: G, r: number) => void, extent: number, 
   }
 }
 
+/** Part `b` of each of the `steps` pictures side by side in `src`; `src` is freed. */
+function cut(src: HTMLCanvasElement, b: ArtBox, make: MakeCanvas, steps = 1): HTMLCanvasElement {
+  const c = make(b.w * steps, b.h);
+  const g = c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+  const side = src.width / steps;
+  for (let k = 0; k < steps; k++) g.drawImage(src, k * side + b.x, b.y, b.w, b.h, k * b.w, 0, b.w, b.h);
+  freeCanvas(src);
+  return c;
+}
+/** Choice 27 B: a picture with a `crop` is baked whole (the light is the same) and only that part is kept. */
+function cropBaked(a: CharArt, r: CharBaked, make: MakeCanvas): CharBaked {
+  if (!a.crop) return r;
+  const b = artBox(a);
+  return { ...r, base: cut(r.base, b, make), glow: r.glow && cut(r.glow, b, make), sheen: r.sheen && cut(r.sheen, sheenBox(a), make, SHEEN_STEPS) };
+}
+
 /** A frame's bake (`charArt(frame)`); `plain` for B10's first picture. */
 export function* charFrameSteps(a: CharArt, make: MakeCanvas, plain = false): Generator<number, CharBaked, void> {
-  const r = yield* charBakeSteps(a.draw, a.extent, a.seed, a.primary, a.bloater, make, plain, a.pxPerR ?? CHAR_PX_PER_R);
+  const r = cropBaked(a, yield* charBakeSteps(a.draw, a.extent, a.seed, a.primary, a.bloater, make, plain, a.pxPerR ?? CHAR_PX_PER_R), make);
   if (!a.swings || !r.glow) return r;
   freeCanvas(r.glow);
   return { ...r, glow: null };

@@ -19,6 +19,9 @@ export const POWER = Object.freeze({
 export const dying = (t: number): number => (t < 0 ? 1 : (DYING[Math.floor(t / STEP_S)] ?? 0));
 export const waking = (t: number): number => (t < 0 ? 0 : (WAKING[Math.floor(t / STEP_S)] ?? 1));
 
+/** The icon over a machine that is off: it pops in when its last light is gone, and fades when it is back (s). */
+export const OFF_ICON = Object.freeze({ afterS: DYING.length * STEP_S, popS: 0.12, outS: 0.15 });
+
 const LONG_AGO = -1e9;
 /** One frame counts at most this long (s): an app switch skips no stutter. */
 const MAX_FRAME_S = 0.1;
@@ -27,6 +30,8 @@ interface Entry {
   off: boolean;
   /** The clock when it changed (`LONG_AGO`: before this screen saw it). */
   at: number;
+  /** How much of its icon showed when it came back (0 to 1). */
+  had: number;
   seen: number;
 }
 
@@ -49,11 +54,12 @@ export class PowerLook {
       const e = this.all.get(b.id);
       if (!e) {
         // a machine this screen sees for the first time (a late join, a return) is as it is: no stutter
-        this.all.set(b.id, { off, at: LONG_AGO, seen: this.frame });
+        this.all.set(b.id, { off, at: LONG_AGO, had: 0, seen: this.frame });
         continue;
       }
       e.seen = this.frame;
       if (e.off === off) continue;
+      e.had = off ? 0 : this.pop(e);
       e.off = off;
       e.at = this.clock;
     }
@@ -73,6 +79,20 @@ export class PowerLook {
     if (!e) return 0;
     const t = this.clock - e.at;
     return e.off ? ramp(t, 0, POWER.sinkS) : 1 - clamp01(ramp(t, 0, POWER.riseS));
+  }
+  private pop(e: Entry): number {
+    return clamp01((this.clock - e.at - OFF_ICON.afterS) / OFF_ICON.popS);
+  }
+  /** How far its "no power" icon has popped in (0 to 1): 1 while it stays off, and as it fades. */
+  iconPop(id: number): number {
+    const e = this.all.get(id);
+    return e ? (e.off ? this.pop(e) : e.had) : 0;
+  }
+  /** How much of that icon shows (0 to 1). */
+  iconAlpha(id: number): number {
+    const e = this.all.get(id);
+    if (!e) return 0;
+    return e.off ? this.pop(e) : e.had * (1 - clamp01((this.clock - e.at) / OFF_ICON.outS));
   }
   isOff(id: number): boolean {
     return this.all.get(id)?.off === true;

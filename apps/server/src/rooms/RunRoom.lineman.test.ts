@@ -47,7 +47,7 @@ async function join(l: Lobby, p: Parameters<typeof joinOptions>[1]): Promise<Run
 }
 
 describe("Story 15.6 online", () => {
-  it("off for everyone, for who joins late and who drops and comes back; back on 2 s after the kill; a new build phase has all on, also for a late joiner", async () => {
+  it("off for everyone, for who joins late and who drops and comes back; back on 2 s after the kill, also when he was the last of the wave and the build phase has begun, for a late joiner too", async () => {
     const [a, b, c, d] = [await newPlayer(database, "Ana"), await newPlayer(database, "Bo"), await newPlayer(database, "Cy"), await newPlayer(database, "Di")];
     const l = await lobby(colyseus, [a, b]);
     await start(l);
@@ -92,13 +92,20 @@ describe("Story 15.6 online", () => {
     for (const x of [l.clients[0]!, late, back]) await vi.waitFor(() => expect(offs(x)).toEqual([]));
     await vi.waitFor(() => expect(got.filter((e) => e.type === "machine.on")).toHaveLength(2));
 
-    // off again as the wave ends: the build phase has everything on, for a player who joins in it too
-    at();
+    // choice 24 B: off again, and he dies as the wave ends: the build phase keeps them off for the rest of the 2 s, for a player who joins in it too
+    const last = at();
     for (const x of [l.clients[0]!, late, back]) await vi.waitFor(() => expect(offs(x)).toEqual(ids));
+    const died = w.tick;
+    killZombie(w, last, p!.id, "pistol");
     endWave(w);
     await vi.waitFor(() => expect(l.clients[0]!.state.phase).toBe("build"));
-    for (const x of [l.clients[0]!, late, back]) await vi.waitFor(() => expect(offs(x)).toEqual([]));
-    expect(offs(await join(l, d))).toEqual([]);
+    expect(offs(l.clients[0]!)).toEqual(ids);
+    const joiner = await join(l, d);
+    if (w.tick - died < 30) expect(offs(joiner)).toEqual(ids);
+    await vi.waitFor(() => expect(w.buildings.someOff).toBe(false), { timeout: 5000 });
+    expect(w.tick - died).toBeGreaterThanOrEqual(ticksFor(serverBalance.zombies.types.lineman!.drain!.offS));
+    expect(l.room.state.phase).toBe("build");
+    for (const x of [l.clients[0]!, late, back, joiner]) await vi.waitFor(() => expect(offs(x)).toEqual([]));
   }, 25_000);
 
   it("the new kinds are the ones given to this story", () => {
