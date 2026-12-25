@@ -127,4 +127,6 @@ Shop and building (16.7), the TV's display (16.6), the split (16.4).
 | **T4** A reload mid-run | New test on the real server: the old page gone, the same device joins by the code in the wave and plays on. The sentence above is reworded | aa9f3ea7 |
 | **T5** "No rule was copied" | Reworded (D1); the ping's list of phases is shared now | 8f519027, records |
 
+After the fixes CI failed once: its system font is wider, so with the L4 column a "reconnecting" chip took a third line and touched the move pad at 568 × 320. Reproduced here with DejaVu Sans; the chips on a controller now use the game's own font (03baaf18).
+
 The tests of M1, L1, L2, L3, L5 and L7 were run without their fix, and failed there.
