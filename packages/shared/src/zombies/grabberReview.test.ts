@@ -224,8 +224,8 @@ describe("Story 15.7: decided by the main session, pinned here so nobody takes t
       }
       return w;
     };
-    expect(warned(8)).toBe(false);
-    expect(warned(2)).toBe(true);
+    expect(warned(6)).toBe(false);
+    expect(warned(5)).toBe(true);
   });
 
   it("choice 29: two who are held each count as the other's friend: 5 s for both", () => {
