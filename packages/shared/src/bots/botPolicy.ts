@@ -881,10 +881,8 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
     const zt = types[zombieTypeOf(zs, id)];
     if (zt?.shield) anyShield = true;
     // Story 14.3: a warning Screamer in range counts as the nearest (the scream must be stopped).
-    // Story 15.4: then a Stalker, for the player nearest to it, as far as looks hold it: only their eyes stop it, until it is dead.
     // Story 15.3: so does a Looter that runs, for the player nearest to it (it has their money); nobody goes after it.
-    const mine = zt?.stalk !== undefined && d2 <= zt.stalk.watchM * zt.stalk.watchM && nearestStanding(world, p, zx, zy, anyone);
-    const rank = mine ? -0.75 : zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
+    const rank = zt?.scream !== undefined && isWindupState(zs.state[id] as number) ? -1 : isFleeingState(zs.state[id] as number) && nearestStanding(world, p, zx, zy, anyone) ? -0.5 : d2;
     const open = rank < shotD2 && d2 <= range2 && !(shieldCount > 0 && shieldInWay(world, p, zx, zy));
     if (zt?.stalk !== undefined && isFrozenState(zs.state[id] as number)) {
       frozen = true;
@@ -892,7 +890,9 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
       out.stare.y = zy;
       out.stare.distM = Math.sqrt(d2);
     }
-    if (mine && !open && rank < shotD2 && bulletLineClear(world, p.x, p.y, zx, zy)) {
+    // Story 15.4: a Stalker is shot by its distance, as any other. The player nearest to it watches it from as far as looks hold it, while they can shoot nobody.
+    const mine = zt?.stalk !== undefined && d2 <= zt.stalk.watchM * zt.stalk.watchM && nearestStanding(world, p, zx, zy, anyone);
+    if (mine && bulletLineClear(world, p.x, p.y, zx, zy)) {
       out.stare.x = zx;
       out.stare.y = zy;
       out.stare.distM = Math.sqrt(d2);
@@ -949,10 +949,11 @@ export function botViewFromWorld(world: World, playerId: string, out: BotView): 
   // Story 15.4: bots that can't get to a frozen Stalker (shut in by their own buildings, in each other's way) would hold it with their eyes for
   // ever: all of them look away for a moment now and then, at the same time; it comes nearer, and is shot.
   const bots = world.balance.bots;
-  if (frozen && out.shotZombie === null && out.stare.distM > 0 && world.tick % ticksFor(bots.lookAwayEveryS) < ticksFor(bots.lookAwayS)) {
+  if (frozen && out.shotZombie === null && world.tick % ticksFor(bots.lookAwayEveryS) < ticksFor(bots.lookAwayS)) {
     out.stareZombie = null;
     out.turnAway = true;
   }
+  if (out.shotZombie !== null) out.stareZombie = null; // who bites is shot first (review M1)
   if (out.stareZombie) huntStep(world, p.x, p.y, out.stare.x, out.stare.y, out); // round the walls (rule 2g)
   objectiveErrand(world, p, Math.sqrt(bestD2), out); // Story 14.5
   // Story 5.12: the densest cluster within throw range (waves only; at most CLUSTER_CANDIDATES tried).

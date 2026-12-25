@@ -5,12 +5,13 @@ import { ticksFor } from "../core/time";
 import { step } from "../core/world";
 import type { MapBox } from "../map/districtMap";
 import { holdPlayer, returnPlayer } from "../player/hold";
-import type { PlayerState } from "../player/player";
+import { downPlayer } from "../player/downed";
+import { removePlayer, type PlayerState } from "../player/player";
 import { S, T, balance, face, frozen, input, place, run, spot, stalkerAt, type Rig } from "./stalker.testkit";
 import { buildAt } from "./sleeper.testkit";
 import { stalkerStats } from "./stalker";
-import { spawnZombie } from "./zombiePool";
-import { ZOMBIE_STATE, zombieTypeIndex } from "./zombieTypes";
+import { isZombieAlive, killZombie, spawnZombie } from "./zombiePool";
+import { ZOMBIE_STATE, zombieTypeIndex, type ZombieTypeId } from "./zombieTypes";
 
 const LINGER = ticksFor(S.lingerS);
 
@@ -23,7 +24,7 @@ function seenAt(m: number, deg: number): boolean {
 
 describe("Story 15.4: who watches it", () => {
   it("the approved numbers", () => {
-    expect(T).toMatchObject({ hp: 80, speedMps: 5, damage: 30, windupS: 0.55, reward: 20, maxAlive: 1, hearsScream: false, attackIntervalS: 1.5 });
+    expect(T).toMatchObject({ hp: 80, speedMps: 5, damage: 30, windupS: 0.6, reward: 20, maxAlive: 1, hearsScream: false, attackIntervalS: 1.5 });
     expect(S).toEqual({ watchM: 12, watchHalfDeg: 35, lingerS: 0.25, nearM: 3 });
     expect(T.speedMps).toBeGreaterThan(balance.player.speedMps);
   });
@@ -200,7 +201,7 @@ describe("Story 15.4: its blow", () => {
     return { ...r, hp: r.players[0]!.hp };
   };
 
-  it("arms open 0.55 s, then 30 damage, and again every 1.5 s", () => {
+  it("arms open 0.6 s, then 30 damage, and again every 1.5 s", () => {
     const r = opening();
     run(r.w, ticksFor(T.windupS) - 1);
     expect(r.players[0]!.hp).toBe(r.hp);
@@ -336,6 +337,47 @@ describe("Story 15.4: its blow", () => {
     expect(r.players[0]!.hp).toBe(1e9);
     run(r.w, 1);
     expect(r.players.map((p) => p.hp)).toEqual([1e9 - 30, 1e9]);
+  });
+
+  it("the one it opened its arms for goes down or leaves meanwhile: the blow lands on a teammate who stands right there (designer's choice 22), and on nobody when none does", () => {
+    for (const gone of ["down", "left"] as const) for (const mateAt of [16.6, 22]) {
+      const r = stalkerAt(20.75, 16, [[20, 16, 180], [20, mateAt, 180]]);
+      run(r.w, 1);
+      expect(r.w.zombies.state[r.id]).toBe(ZOMBIE_STATE.WINDUP);
+      run(r.w, 3);
+      if (gone === "down") downPlayer(r.w, r.players[0]!);
+      else removePlayer(r.w, "p0");
+      let hp = 0;
+      for (let i = 0; i < ticksFor(T.windupS); i++) {
+        hp = r.players[1]!.hp;
+        run(r.w, 1);
+        if (r.w.zombies.state[r.id] !== ZOMBIE_STATE.WINDUP) break;
+      }
+      expect([hp - r.players[1]!.hp, r.w.zombies.state[r.id]], `${gone}, teammate at ${mateAt}`).toEqual([mateAt === 22 ? 0 : 30, ZOMBIE_STATE.CHASE]);
+      expect(r.ev.filter((e) => e.type === "player.damaged").length).toBe(mateAt === 22 ? 0 : 1);
+    }
+  });
+
+  it("killed while its arms open, on any tick of it, it hits nobody", () => {
+    for (let at = 0; at < ticksFor(T.windupS); at++) {
+      const r = opening();
+      run(r.w, at);
+      killZombie(r.w, r.id, "p0", "pistol");
+      run(r.w, 40);
+      expect([isZombieAlive(r.w.zombies, r.id), r.players[0]!.hp], `tick ${at}`).toEqual([false, r.hp]);
+    }
+  });
+
+  it("only a Stalker runs on in its windup: a Brute that winds up stands", () => {
+    const way = (type: ZombieTypeId): number => {
+      const r = stalkerAt(26, 16, [[20, 16, 180]], { type });
+      r.w.zombies.state[r.id] = ZOMBIE_STATE.WINDUP;
+      r.w.zombies.spitTicks[r.id] = 100;
+      run(r.w, 8);
+      return 26 - spot(r.w, r.id)[0];
+    };
+    expect(way("stalker")).toBeGreaterThan(1);
+    expect(way("brute")).toBe(0);
   });
 
   it("its number on the wire is the last one", () => {

@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { runHeadless } from "../bots/headlessRun";
-import { loadBalance } from "../config/balance";
+import { bundledBalanceFiles, loadBalance, withOverrides } from "../config/balance";
 import { stalkerStats } from "./stalker";
 import { isFrozenState, zombieTypeIndex } from "./zombieTypes";
 
 /**
  * Story 15.4: whole runs of ten waves with four bots, a Stalker in every wave from wave 1 on (two from wave 2): never two alive, it runs,
- * freezes, hits and dies, and every wave ends.
+ * freezes and dies, and every wave ends. Bots stop nearly every blow (1 hit in 48 such runs), so in the third run a look holds it only from touching and it has ten times the HP: it hits.
  */
-const balance = loadBalance();
+const real = loadBalance();
+const blind = loadBalance(withOverrides(bundledBalanceFiles(), [["zombies", "types.stalker.stalk.watchM", 0.6], ["zombies", "types.stalker.stalk.nearM", 0.5], ["zombies", "types.stalker.hp", 800]]));
 const STALKER = zombieTypeIndex("stalker");
 
 describe("Story 15.4: whole runs with Stalkers", () => {
-  it.each([2, 5])("10 waves, 4 bots, seed %i", (seed) => {
+  it.each([
+    [2, "real", real],
+    [5, "real", real],
+    [2, "blind", blind],
+  ] as const)("10 waves, 4 bots, seed %i, %s", (seed, eyes, balance) => {
     const freezes = stalkerStats.freezes;
     const type = new Map<number, number>();
     const perWave = new Map<number, Set<number>>();
@@ -53,8 +58,9 @@ describe("Story 15.4: whole runs with Stalkers", () => {
     expect([...perWave].map(([n, s]) => [n, s.size])).toEqual([[1, 1], ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, 2])]);
     expect(seen.alive).toBe(1);
     expect(seen.killed).toBe(17);
-    expect(seen.frozen).toBeGreaterThan(100);
     expect(seen.ran).toBeGreaterThan(100);
+    if (eyes === "blind") return expect(seen.hits).toBeGreaterThan(5);
+    expect(seen.frozen).toBeGreaterThan(100);
     expect(stalkerStats.freezes - freezes).toBeGreaterThanOrEqual(15);
   });
 });

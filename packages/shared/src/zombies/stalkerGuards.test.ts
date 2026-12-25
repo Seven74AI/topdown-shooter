@@ -311,7 +311,7 @@ describe("Story 15.4: a car's corner", () => {
 describe("Story 15.4: bots", () => {
   const view = (weapon: WeaponId, m: number, walkerAt: number | null, type: ZombieTypeId = "stalker") => {
     const r = stalkerAt(20 + m, 16, [[20, 16, 90], [20, 25, 90]], { type, systems: { zombies: () => {} } });
-    setLoadout(balance, r.players[0]!.loadout, [weapon, null]);
+    r.players.forEach((p) => setLoadout(balance, p.loadout, [weapon, null]));
     if (walkerAt !== null) spawnZombie(r.w, "walker", 20, 16 + walkerAt);
     run(r.w, 1);
     return r.players.map((p) => {
@@ -322,17 +322,55 @@ describe("Story 15.4: bots", () => {
       return { aim: [Math.round(i.aimX * 100) / 100, Math.round(i.aimY * 100) / 100], fire: i.fire, move: [Math.round(i.moveX * 100) / 100, Math.round(i.moveY * 100) / 100] };
     });
   };
-  it("the nearest one shoots it before a nearer Walker; the other one doesn't; a Runner there has no such pull", () => {
-    const [near, far] = view("pistol", 6, 4);
-    expect([near!.aim, near!.fire]).toEqual([[1, 0], true]);
-    expect(far!.aim).toEqual([0, -1]); // the Walker: 5 m north of them (the Stalker is within 12 m of them too)
-    expect(view("pistol", 6, 4, "runner")[0]!.aim).toEqual([0, 1]);
+  it("in range it is shot by its distance, as any other: before a farther Walker, after a nearer one", () => {
+    expect(view("pistol", 5, 7)[0]).toMatchObject({ aim: [1, 0], fire: true });
+    expect(view("pistol", 6, 4)[0]).toMatchObject({ aim: [0, 1], fire: true });
   });
-  it("out of its weapon's range but within 12 m it turns to it and walks up to it; farther it doesn't care", () => {
-    const [near] = view("shotgun", 11, 4);
+  it("out of its weapon's range but within 12 m the nearest one turns to it and walks up to it, also when others, out of range too, are nearer; the other one doesn't; farther, and for a Runner there, nobody does", () => {
+    const [near] = view("shotgun", 11, 7);
     expect(near).toMatchObject({ aim: [1, 0], fire: false });
     expect(near!.move[0]).toBeGreaterThan(0.9); // along the street's cells, so not to the degree
-    expect(view("shotgun", 12.5, 4)[0]!.aim).toEqual([0, 1]);
+    expect(view("machete", 6, 4).map((b) => b.aim)).toEqual([[1, 0], [0, -1]]); // the other one, 10.8 m from it, turns to the Walker 5 m north
+    expect(view("shotgun", 12.5, 7)[0]!.aim).toEqual([0, 1]);
+    expect(view("shotgun", 11, 7, "runner")[0]!.aim).toEqual([0, 1]);
+  });
+  it("whoever bites is shot first: with the Stalker at 11 m, out of a pistol's range, a bot fires at the Walkers that touch it (review M1: a run that never ended)", () => {
+    expect(view("pistol", 11, 0.8)[0]).toMatchObject({ aim: [0, 1], fire: true });
+    expect(view("pistol", 11, null)[0]).toMatchObject({ aim: [1, 0], fire: false }); // alone it is watched
+  });
+  it("one it can't see (a wall between) it doesn't stare at", () => {
+    const aim = (wall: boolean): number[] => {
+      const r = stalkerAt(31, 16, [[20, 16, 90]], { systems: { zombies: () => {} } });
+      setLoadout(balance, r.players[0]!.loadout, ["shotgun", null]);
+      spawnZombie(r.w, "walker", 20, 23);
+      if (wall) Object.assign(buildAt(r.w, "wood_barricade", 1, 1), { minX: 26, minY: 15, maxX: 26.5, maxY: 17 });
+      const v = createBotView();
+      botViewFromWorld(r.w, "p0", v);
+      const i = { ...NEUTRAL_INPUT };
+      botInput(v, botConfigOf(balance), 1, i);
+      return [Math.round(i.aimX), Math.round(i.aimY)];
+    };
+    expect([aim(false), aim(true)]).toEqual([[1, 0], [0, 1]]);
+  });
+  it("it looks away only from a frozen one, only with nothing to shoot, and doesn't walk up to it meanwhile", () => {
+    const at = (state: number, tick: number, walker: boolean) => {
+      const r = stalkerAt(31, 16, [[20, 16, 0]], { systems: { zombies: () => {} } });
+      r.w.zombies.state[r.id] = state;
+      if (walker) spawnZombie(r.w, "walker", 20, 17);
+      r.w.tick = tick;
+      const v = createBotView();
+      botViewFromWorld(r.w, "p0", v);
+      const i = { ...NEUTRAL_INPUT };
+      botInput(v, botConfigOf(balance), 1, i);
+      return { aim: [Math.round(i.aimX), Math.round(i.aimY)], fire: i.fire, comes: i.moveX > 0 };
+    };
+    const every = ticksFor(balance.bots.lookAwayEveryS);
+    const last = every + ticksFor(balance.bots.lookAwayS) - 1;
+    const away = { aim: [-1, 0], fire: false, comes: false };
+    const watches = { aim: [1, 0], fire: false, comes: true };
+    expect([at(ZOMBIE_STATE.FROZEN, every, false), at(ZOMBIE_STATE.FROZEN, last, false)]).toEqual([away, away]);
+    expect([at(ZOMBIE_STATE.FROZEN, last + 1, false), at(ZOMBIE_STATE.CHASE, every, false)]).toEqual([watches, watches]);
+    expect(at(ZOMBIE_STATE.FROZEN, every, true)).toMatchObject({ aim: [0, 1], fire: true });
   });
 });
 
@@ -356,6 +394,23 @@ describe("Story 15.4: bots and the last ones", () => {
     }
     expect(isZombieAlive(r.w.zombies, r.id)).toBe(false);
     expect(t).toBeGreaterThan(5); // it was out of range at first
+  });
+
+  it("before the last ones too: it walks round what lets its look by but not its body, and doesn't push against it", () => {
+    const r = stalkerAt(24.67, 21.28, [[14.2, 21.36, 0]], { systems: { zombies: () => {} } });
+    buildAt(r.w, "auto_turret", 15.5, 21);
+    r.w.buildings.list.forEach((b) => (b.fireCooldownS = 1e9)); // the bot's own work
+    setLoadout(balance, r.players[0]!.loadout, ["machete", null]);
+    const v = createBotView();
+    const i = { ...NEUTRAL_INPUT };
+    for (let t = 1; t < ticksFor(8); t++) {
+      r.w.tick = Math.max(r.w.tick, ticksFor(balance.bots.lookAwayS)); // between two looks away
+      botViewFromWorld(r.w, "p0", v);
+      botInput(v, botConfigOf(balance), t, i);
+      setInput(r.w, "p0", { ...i });
+      step(r.w, TICK_DT_S);
+    }
+    expect(r.players[0]!.x).toBeGreaterThan(20);
   });
 
   it("a bot with a machete walks up to it and kills it, and doesn't stop where it backs off from others", () => {

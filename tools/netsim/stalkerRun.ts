@@ -42,8 +42,8 @@ export interface LineOptions {
   loss?: { pct: number; stallMs: number };
   /** Ms after the Stalker appears at which the player turns to it (Infinity: never). */
   turnAtMs: number;
-  /** From the moment its arms open on their screen the player runs straight away from it. */
-  runsAway?: boolean;
+  /** From the moment its arms open on their screen the player goes straight away from it, with the stick pushed this far (1: running). */
+  runsAway?: number;
   /** How far behind the player it appears. */
   fromM?: number;
   balance?: Balance;
@@ -52,7 +52,7 @@ export interface LineOptions {
 }
 
 export interface LineResult {
-  /** On the player's screen when they turned: the arms were still closed and no blow had come. */
+  /** On the player's screen at the moment they turned (`turnAtMs`; it is sent with the next 20 Hz step): the arms were still closed and no blow had come. */
   inTime: boolean;
   /** Ms after the start at which the arms opened on the player's screen (−1: never). */
   armsAtMs: number;
@@ -123,6 +123,7 @@ export function runAtBack(o: LineOptions): LineResult {
   let nextServer = Math.floor(rng.range(0, TICK_MS));
   let nextFrame = 0;
   let last = 0;
+  let decided = false;
   let turned = false;
   let turnX = 0;
   let aimX = 1;
@@ -143,6 +144,10 @@ export function runAtBack(o: LineOptions): LineResult {
         enc.send(w, socket as never, stats, p.x, p.y);
         down.send(t, { tick: w.tick, horde: bytes });
       }
+    }
+    if (at >= o.turnAtMs && !decided) {
+      decided = true;
+      r.inTime = r.armsAtMs < 0;
     }
     if (t < nextFrame) continue;
     nextFrame += FRAME_MS;
@@ -184,10 +189,9 @@ export function runAtBack(o: LineOptions): LineResult {
       if (!turned && at >= o.turnAtMs && shown >= 0) {
         turned = true;
         turnX = shownX;
-        r.inTime = r.armsAtMs < 0;
         aimX = -1;
       }
-      const input: PlayerInput = { ...NEUTRAL_INPUT, seq: ++seq, aimX, aimY: 0, moveX: o.runsAway && r.armsAtMs >= 0 ? 1 : 0 };
+      const input: PlayerInput = { ...NEUTRAL_INPUT, seq: ++seq, aimX, aimY: 0, moveX: r.armsAtMs >= 0 ? (o.runsAway ?? 0) : 0 };
       quantizeInput(input, scratch);
       up.send(t, input);
     }

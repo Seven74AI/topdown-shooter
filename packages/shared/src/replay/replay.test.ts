@@ -31,8 +31,10 @@ const balance = loadBalance();
  * still do, 3 times. 84 has all of the above).
  * Story 15.4: 84 → 97 (the Stalker joined the cast: seed 84's bots no longer reroll; with its old cast the whole run is the same
  * tick for tick and they do. 97 has all of the above, and a Stalker).
+ * Its review: 97 → 105 (bots shoot a Stalker by its distance, no longer before everyone: seed 97's bots no longer reroll; with the
+ * old rule they do, with the old windup they don't. 105 has all of the above).
  */
-const SEED = 97;
+const SEED = 105;
 const PLAYERS = 2;
 
 function record(): { log: InputLog; run: HeadlessRunLog; digest: number; kills: number } {

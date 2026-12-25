@@ -174,7 +174,7 @@
       "attackIntervalS": 1.5,
       "radiusM": 0.35,
       "reward": 20,
-      "windupS": 0.55,
+      "windupS": 0.6,
       "swingReachM": 1.2,
       "maxAlive": 1,
       "stalk": { "watchM": 12, "watchHalfDeg": 35, "lingerS": 0.25, "nearM": 3 }
