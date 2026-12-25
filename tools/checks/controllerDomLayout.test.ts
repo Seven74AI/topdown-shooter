@@ -40,6 +40,8 @@ try {
   pw = null;
 }
 
+const downloads = (requests: readonly string[]): number => requests.filter((u) => /\.(webp|png|jpg|mp3|ogg|wav|m4a|bin|avif)/.test(u)).length;
+
 /** Puts a fake TV room in the page and starts the controller on it, as the online flow does. */
 const SETUP = `(async () => {
   const { FakeRoom, fakeState, fakePlayer } = await import("/src/net/fakeRoom.ts");
@@ -77,8 +79,8 @@ const SETUP = `(async () => {
 /** Visible controller parts that overlap, leave the safe area, are too small, or have cut text. */
 const MEASURE = (s: (typeof SIZES)[number]) => `(() => {
   const bad = [];
-  const seen = [...document.querySelectorAll(".ctl__plate, .ctl__btn, .ctl__wave span, .ctl__stick, .held-chip, .evac__head, .evac__bottom, .in-run-menu .btn, .link-panel")].filter((e) => e.getClientRects().length > 0);
-  const name = (e) => e.dataset.testid ?? e.className;
+  const seen = [...document.querySelectorAll(".ctl__plate, .ctl__btn, .ctl__wave span, .ctl__stick, .held-chip, .evac__head, .evac__bottom, .in-run-menu .btn, .link-panel, .link-paused p")].filter((e) => e.getClientRects().length > 0);
+  const name = (e) => e.dataset.testid ?? (e.className || e.parentElement.className);
   const behind = document.querySelector(".link-panel, .in-run-menu");
   const parts = seen.filter((e) => !behind || behind.contains(e)).map((e) => [name(e), e.getBoundingClientRect(), e]);
   for (const [n, r, e] of parts) {
@@ -98,7 +100,7 @@ const MEASURE = (s: (typeof SIZES)[number]) => `(() => {
 })()`;
 
 const STATES: readonly { name: string; js: string; text: readonly (string | RegExp)[]; after?: string }[] = [
-  { name: "wave", js: "T.set()", text: ["74 / 125", "$12480", "ASSAULT RIFLE III", "Swap", "FLAMETHROWER II", "Molotovs", "×2", "Move", "Aim + fire", /wave 12/i] },
+  { name: "wave", js: "T.set()", text: ["74 / 125", "$12480", "ASSAULT RIFLE III", "Swap", "Swap II", "FLAMETHROWER", "Molotovs", "×2", "Move", "Aim + fire", /wave 12/i] },
   { name: "downed", js: "T.set({ status: 'downed', downedTicksLeft: 380, hp: 0 })", text: ["Downed · 19 s", "A teammate can revive you"] },
   { name: "out", js: "T.set({ status: 'out', hp: 0 })", text: ["You're out", "Back after this wave"] },
   { name: "waiting", js: "T.set({ waiting: true })", text: ["Wave in progress", "You join at the next build"] },
@@ -106,6 +108,13 @@ const STATES: readonly { name: string; js: string; text: readonly (string | RegE
   { name: "reload", js: "T.set({ reloadTicks0: 20, ammo0: 0 })", text: ["RELOAD"] },
   { name: "build-ready", js: "T.set({ buildReady: true }, { phase: 'build' })", text: ["Waiting for others", /1 \/ 4/] },
   { name: "paused", js: "T.set({}, { frozen: true })", text: ["Paused: waiting for the TV"] },
+  { name: "paused-build", js: "T.set({}, { phase: 'build', frozen: true })", text: ["Paused: waiting for the TV", "Ready"] },
+  { name: "paused-vote", js: "T.set({}, { phase: 'vote', frozen: true })", text: ["Paused: waiting for the TV"] },
+  { name: "paused-downed", js: "T.set({ status: 'downed', downedTicksLeft: 380, hp: 0 }, { frozen: true })", text: ["Paused: waiting for the TV", "Downed · 19 s"] },
+  { name: "longest-name", js: "T.set({ weapon1: 'grenade_launcher', ammo1: 6, level1: 3 })", text: ["GRENADE LAUNCHER", "Swap III"] },
+  { name: "longest-name-build", js: "T.set({ weapon1: 'grenade_launcher', ammo1: 6, level1: 3 }, { phase: 'build' })", text: ["GRENADE LAUNCHER"] },
+  { name: "full-rifle", js: "T.set({ weapon0: 'grenade_launcher', ammo0: 6, weapon1: 'assault_rifle', ammo1: 30, level1: 3 })", text: ["GRENADE LAUNCHER III", "30 / 30"] },
+  { name: "low-hp", js: "T.set({ hp: 31 })", text: ["31 / 125"] },
   { name: "get-ready", js: "T.set({}, { frozen: true, resumeIn: 3 })", text: ["Get ready", "3"] },
   { name: "reconnecting", js: "T.set({}, {}, 0, 'reconnecting')", text: [/reconnecting… 1:5\d|reconnecting… 2:00/, "Leave"] },
   { name: "vote", js: "T.set({}, { phase: 'vote' })", text: [/EVAC IS HERE/i, /EXTRACT/i, /STAY/i] },
@@ -151,9 +160,15 @@ describe.skipIf(!pw)("the controller in a real browser", () => {
     await page.goto(base);
     await page.waitForSelector(".start, [data-testid=start-screen], input", { timeout: 25_000 });
     await page.waitForTimeout(700); // the title's delayed start screen is past
+    // the start page's own background downloads are over: what comes after is the run's
+    for (let n = -1; n !== requests.length; ) {
+      n = requests.length;
+      await page.waitForTimeout(1000);
+    }
+    const before = downloads(requests);
     await page.evaluate(SETUP);
     await page.waitForSelector("[data-testid=ctl-health]", { timeout: 5000 });
-    return { page, cdp, requests, workers, errors };
+    return { page, cdp, requests, workers, errors, before };
   }
 
   for (const s of SIZES)
@@ -179,9 +194,8 @@ describe.skipIf(!pw)("the controller in a real browser", () => {
   it("two thumbs and a tap with real touches; no Game scene, no worker, nothing downloaded for the run", async (ctx) => {
     if (!browser) return ctx.skip();
     const s = SIZES[3]!;
-    const { page, cdp, requests, workers, errors } = await open(s);
-    const downloads = () => requests.filter((u) => /\.(webp|png|jpg|mp3|ogg|wav|m4a|bin|avif)/.test(u)).length;
-    const before = downloads();
+    const { page, cdp, requests, workers, errors, before } = await open(s);
+    expect(before).toBeGreaterThan(0);
     const box = async (id: string) => (await page.evaluate(`(() => { const r = document.querySelector("[data-testid=${id}]").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`)) as { x: number; y: number };
     const touch = (type: string, ...pts: { x: number; y: number; id: number }[]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts });
     const last = () => page.evaluate("T.room.inputsSent().at(-1)") as Promise<{ moveX: number; moveY: number; aimX: number; aimY: number; fire: boolean }>;
@@ -218,13 +232,23 @@ describe.skipIf(!pw)("the controller in a real browser", () => {
     await page.evaluate("document.querySelector('[data-testid=ctl-ready]').click()");
     await page.waitForTimeout(200);
     expect(await page.evaluate("T.room.sentOf('build.set_ready').length")).toBe(2);
+    // the vote, by a finger on its panel
+    await page.evaluate("T.set({}, { phase: 'vote' })");
+    await page.waitForSelector(".evac__btn--stay, [data-testid=evac-stay]");
+    const stay = (await page.evaluate("(() => { const r = [...document.querySelectorAll('.evac button')].find((b) => /stay/i.test(b.innerText)).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()")) as { x: number; y: number };
+    await touch("touchStart", { ...stay, id: 5 });
+    await touch("touchEnd");
+    await page.waitForTimeout(300);
+    expect(await page.evaluate("T.room.sentOf('evac.vote')")).toEqual([{ choice: "stay" }]);
+    await page.evaluate("T.set()");
+    await page.waitForSelector("[data-testid=ctl-menu]");
     // ☰ by a finger
     await touch("touchStart", { ...(await box("ctl-menu")), id: 4 });
     await touch("touchEnd");
     await page.waitForSelector(".in-run-menu");
     expect(await page.evaluate("T.uiStore.get().menu")).toBe("open");
     expect(await page.evaluate("[window.__game.scene.isActive('Game'), window.__game.scene.isActive('Hud'), window.__game.loop.running]")).toEqual([false, false, false]);
-    expect(downloads()).toBe(before);
+    expect(downloads(requests)).toBe(before);
     expect(workers).toEqual([]);
     expect(errors).toEqual([]);
     await page.close();

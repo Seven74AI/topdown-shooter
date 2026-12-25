@@ -1,13 +1,15 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { TICK_RATE_HZ, loadBalance, skipWave, spawnZombie, type World } from "@topdown/shared";
+import { TICK_RATE_HZ, loadBalance, skipWave, spawnZombie, type RunStateView, type World } from "@topdown/shared";
 import { ControllerGame } from "../../apps/client/src/controller/ControllerGame";
 import { ControllerHost } from "../../apps/client/src/controller/ControllerHost";
 import { buttonRect, type ControllerButton } from "../../apps/client/src/controller/controllerLayout";
 import type { ControllerScreenState } from "../../apps/client/src/controller/ControllerGame";
 import { NetSession, type NetRoomLike } from "../../apps/client/src/net/session";
+import { voteStore } from "../../apps/client/src/ui/voteModel";
 import { bootTestServer } from "../../apps/server/src/test/bootTestServer";
-import { autoReconnect, cut, phone, reportTick, startTv, tvLobby, worldOf, type TvRoom } from "../../apps/server/src/test/screenKit";
+import { joinOptions } from "../../apps/server/src/test/saveKit";
+import { autoReconnect, cut, listenPhone, phone, reportTick, startTv, tvLobby, worldOf, type TvRoom } from "../../apps/server/src/test/screenKit";
 
 /**
  * Story 16.3: a TV and four real controllers (`ControllerGame` on real connections, played with fingers) on a real
@@ -145,6 +147,45 @@ describe("a TV and four controllers on a real server", () => {
     await vi.waitFor(() => expect(phones[1]!.screen!.view.money).toBe(w.players.get("p1")!.wallet));
   });
 
+  it("a page that loads again in the wave gets its controller back; then the four finish the wave", async () => {
+    const { t, w, phones } = await start();
+    for (const p of phones) await p.tap("ready");
+    await vi.waitFor(() => expect(w.run.phase).toBe("wave"), { timeout: 5000 });
+    w.debug.godMode = true;
+    // the old page is gone without a goodbye; the new one joins by the code with the same device
+    const old = t.phones[1]!;
+    autoReconnect(old, false);
+    cut(t.room, old);
+    const next = await colyseus.sdk.joinById<RunStateView>(t.room.roomId, joinOptions("join", t.players[1]!));
+    t.inbox[1] = listenPhone(next);
+    await next.waitForInitialState();
+    t.phones[1] = next;
+    await vi.waitFor(() => expect(t.inbox[1]!.joined).toHaveLength(1));
+    const back = new Phone(t, 1);
+    expect(back.host.session.playerId).toBe("p1");
+    const all = phones.map((p, i) => (i === 1 ? back : p));
+    const z = w.zombies;
+    let turn = 0;
+    const feed = setInterval(() => {
+      // the wave's own zombies, brought within reach
+      for (let i = 0; i < z.aliveCount; i++) {
+        const id = z.aliveIds[i]!;
+        const me = w.players.get(all[i % 4]!.host.session.playerId)!;
+        if (Math.hypot(z.x[id]! - me.x, z.y[id]! - me.y) > 2) {
+          turn += 1.1;
+          z.x[id] = me.x + Math.cos(turn) * 1.5;
+          z.y[id] = me.y + Math.sin(turn) * 1.5;
+        }
+      }
+      for (const p of all) p.aimAtNearest(w);
+    }, 50);
+    onTestFinished(() => clearInterval(feed));
+    await vi.waitFor(() => expect(w.run.phase).toBe("build"), { timeout: 22_000, interval: 100 });
+    expect(w.waves.number).toBe(1);
+    for (const p of all) expect(w.players.get(p.host.session.playerId)!.kills).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(back.screen!.shown.ready).toBe(true));
+  });
+
   it("in the vote: a phone drops, comes back and votes; the run goes on, and time runs in the clocks it shows", async () => {
     const { w, phones } = await start();
     for (const p of phones) await p.tap("ready");
@@ -153,7 +194,8 @@ describe("a TV and four controllers on a real server", () => {
     skipWave(w);
     await vi.waitFor(() => expect(phones[3]!.screen!.view.phase).toBe("vote"), { timeout: 3000 });
     await phones[3]!.dropAndReturn();
-    for (const p of phones) p.host.castVote("stay");
+    for (const p of phones.slice(0, 3)) p.host.castVote("stay");
+    voteStore.tap("stay"); // the panel's button (one store per page: here the last phone's)
     await vi.waitFor(() => expect(w.run.phase).toBe("build"), { timeout: 5000 });
     await vi.waitFor(() => expect(phones[3]!.screen!.view.phase).toBe("build"));
     expect(phones[3]!.screen!.view.waveLine).toMatch(/\d/);
