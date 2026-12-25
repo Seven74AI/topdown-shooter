@@ -95,6 +95,25 @@ describe("Story 15.5: the mist", () => {
     for (let i = 0; i < 40; i++) s.frame();
     expect(s.mist()).toHaveLength(MIST.puffs);
   });
+  it("never a white ball at his feet: at no moment thicker anywhere than when it is out", () => {
+    const s = stage();
+    s.burn(1);
+    /** The most puffs' alpha one over the other at a point (a puff is a soft disc: its middle half counts). */
+    const thick = (): number => {
+      const l = s.mist();
+      let most = 0;
+      for (let x = 17; x <= 23; x += 0.25) for (let y = 17; y <= 23; y += 0.25) most = Math.max(most, l.reduce((n, i) => n + (Math.hypot(i.x - x, i.y - y) < i.displayWidth / 4 ? i.alpha : 0), 0));
+      return most;
+    };
+    const seen: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      s.frame(33);
+      seen.push(thick());
+    }
+    const out = seen.at(-1) as number;
+    expect(out).toBeGreaterThan(0.1);
+    expect(Math.max(...seen)).toBeLessThan(out * 1.35);
+  });
   it("a burning zombie just outside brings none (control for the one inside)", () => {
     const s = stage();
     s.burn(R + 0.1);
@@ -223,8 +242,8 @@ describe("Story 15.5: his pictures", () => {
       if (s.molotovs.length === 0) s.molotovs.push({ x: 20 + gap + cone.reachEndM, y: 20, id: 1, item: 2, startS: 0, endS: 9, fadeS: 0.6, dirX: -1, dirY: 0, dir: Math.PI, clipM: cone.reachEndM, cone, k: 1, lightX: 0, lightY: 0, lightR: 1 });
     };
     expect([near(zone(R - 0.05)), near(zone(R + 0.2))]).toEqual([true, false]);
-    expect(near((s) => void s.v.cold.jetDepth(20 + R - 0.1, 20))).toBe(true);
-    expect(near((s) => void s.v.cold.jetDepth(20 + R + 0.1, 20))).toBe(false);
+    expect(near((s) => void s.v.cold.jetDepth(25, 20, 20 + R - 0.1, 20))).toBe(true);
+    expect(near((s) => void s.v.cold.jetDepth(25, 20, 20 + R + 0.1, 20))).toBe(false);
   });
   it("his backhand plays when his blow lands, also with fire near", () => {
     for (const fire of [false, true]) {
@@ -292,9 +311,12 @@ describe("Story 15.5: the cold air on my screen", () => {
       expect(Math.abs(c.reach(0, 0, dx, dy, 12) - d), `${deg}°`).toBeLessThan(0.03);
     }
     expect(c.reach(5, 1, 1, 0, 6)).toBe(0);
-    expect(c.jetDepth(5, 0)).toBeCloseTo(3, 5);
+    expect(c.jetDepth(0, 0, 5, 0)).toBeCloseTo(3, 5);
+    expect(c.jetDepth(0, 0, 13, 0)).toBeCloseTo(11, 5); // behind them: still past the edge
+    expect(c.jetDepth(5, 1, 7, 1)).toBeCloseTo(2, 5); // from inside
     expect([...c.jet.slice(0, 2)]).toEqual([1, 0]);
-    expect(c.jetDepth(0, 0)).toBe(0);
+    expect(c.jetDepth(0, 0, 1.9, 0)).toBe(0);
+    expect(c.jetDepth(0, 0, -9, 0)).toBe(0);
     expect(coldStatsOf(balance)?.radiusM).toBe(R);
   });
 });

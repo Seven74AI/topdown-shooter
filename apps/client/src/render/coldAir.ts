@@ -13,8 +13,8 @@ export function coldStatsOf(balance: Readonly<Balance>): Readonly<ColdStats> | u
 const CAP = 8;
 
 /**
- * Story 15.5: the circles of cold air on my screen, where the Firefighters are drawn: a flame drawn in one is smoke. The rule is
- * the simulation's (`inColdAir`); this is only its picture. Filled by `FirefighterView` each frame. No allocation.
+ * Story 15.5: the circles of cold air on my screen, where the Firefighters are drawn: a jet is cut at the first one on its way. The
+ * rule is the simulation's (`inColdAir`); this is only its picture. Filled by `FirefighterView` each frame. No allocation.
  */
 export class ColdAir {
   n = 0;
@@ -23,6 +23,9 @@ export class ColdAir {
   readonly r = new Float32Array(CAP);
   /** A jet's fire died in circle `k` since it was put here. */
   readonly jet = new Uint8Array(CAP);
+
+  /** The circle the last `reach` ended at (−1: none). */
+  private hit = -1;
 
   clear(): void {
     this.n = 0;
@@ -36,16 +39,15 @@ export class ColdAir {
     this.jet[k] = 0;
   }
 
-  /** How far inside the edge (x, y) is (m); 0: outside. A jet's fire there marks its circle. */
-  jetDepth(x: number, y: number): number {
-    let deep = 0;
-    for (let k = 0; k < this.n; k++) {
-      const d = (this.r[k] as number) - Math.hypot(x - (this.x[k] as number), y - (this.y[k] as number));
-      if (d <= 0) continue;
-      this.jet[k] = 1;
-      if (d > deep) deep = d;
-    }
-    return deep;
+  /** How far (m) a jet's flame at (x, y), come straight from (ox, oy), is past the first cold air on its way; 0: none. That circle is marked. */
+  jetDepth(ox: number, oy: number, x: number, y: number): number {
+    const len = Math.hypot(x - ox, y - oy);
+    const dx = len > 0 ? (x - ox) / len : 1;
+    const dy = len > 0 ? (y - oy) / len : 0;
+    const far = this.reach(ox, oy, dx, dy, len);
+    if (this.hit < 0) return 0;
+    this.jet[this.hit] = 1;
+    return len - far;
   }
   /** (x, y) is in the cold air. */
   has(x: number, y: number): boolean {
@@ -56,16 +58,23 @@ export class ColdAir {
   /** How far a ray from (ox, oy) along the unit (dx, dy) goes before the cold air, at most `len` (m); 0 from inside. */
   reach(ox: number, oy: number, dx: number, dy: number, len: number): number {
     let far = len;
+    this.hit = -1;
     for (let k = 0; k < this.n; k++) {
       const cx = (this.x[k] as number) - ox;
       const cy = (this.y[k] as number) - oy;
       const r = this.r[k] as number;
       const along = cx * dx + cy * dy;
       const c = cx * cx + cy * cy - r * r;
-      if (c <= 0) return 0;
+      if (c <= 0) {
+        this.hit = k;
+        return 0;
+      }
       const h = along * along - c;
       if (along <= 0 || h <= 0) continue;
-      far = Math.min(far, along - Math.sqrt(h));
+      const at = along - Math.sqrt(h);
+      if (at >= far) continue;
+      far = at;
+      this.hit = k;
     }
     return far;
   }

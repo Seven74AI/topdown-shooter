@@ -3,7 +3,7 @@ import { sdMolotovZone, type FireRecord, type SimEvent, type World } from "@topd
 import { playSfxAt } from "../audio/placeholderSfx";
 import { ATLAS_FX, FX_DUST } from "./city/spriteAtlas";
 import { ColdAir, coldStatsOf } from "./coldAir";
-import { MIST, mistAlpha, mistPuff, mistReach, type MistPuff } from "./firefighterPlan";
+import { MIST, mistAlpha, mistPuff, mistReach, mistThin, type MistPuff } from "./firefighterPlan";
 import { FIREFIGHTER_BREATH, GroanCues, groanHeard } from "./groanCue";
 import type { MolotovZoneDraw } from "./molotovFx";
 
@@ -210,6 +210,7 @@ export class FirefighterView {
     }
     while (this.puffs.length < base + MIST.puffs) this.puffs.push(this.scene.add.image(0, 0, ATLAS_FX, FX_DUST).setDepth(MIST_DEPTH).setTint(MIST.tint).setVisible(false));
     const reach = mistReach(m.t, m.r);
+    const show = a * mistThin(reach, m.r);
     const p = this.p;
     for (let i = this.first; i < MIST.puffs; i++) {
       const img = this.puffs[base + i] as Phaser.GameObjects.Image;
@@ -224,7 +225,7 @@ export class FirefighterView {
         continue;
       }
       this.drawn++;
-      img.setPosition(p.x, p.y).setDisplaySize(2 * p.r, 2 * p.r).setAlpha(p.a * a).setVisible(true);
+      img.setPosition(p.x, p.y).setDisplaySize(2 * p.r, 2 * p.r).setAlpha(p.a * show).setVisible(true);
     }
   }
 }

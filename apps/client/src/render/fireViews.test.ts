@@ -336,13 +336,14 @@ describe("Story 15.5: a jet in the cold air", () => {
         return out;
       };
       const cold = new ColdAir();
-      cold.add(6, 0, 3);
+      cold.add(4.2, 0, 1.3); // its far edge (5.5) is within the jet's range: nothing burns on behind it
       const cut = reach(cold);
       const open = reach(null);
       expect(open.fire).toBeGreaterThan(4);
       expect(open.smoke).toHaveLength(0);
       expect(cut.n).toBeGreaterThan(5);
-      expect(cut.fire).toBeLessThanOrEqual(3.2);
+      expect(open.fire).toBeGreaterThan(5.5);
+      expect(cut.fire).toBeLessThanOrEqual(3.5);
       expect(cut.smoke.length).toBeGreaterThan(3);
       expect(Math.min(...cut.smoke)).toBeGreaterThanOrEqual(2.9);
       expect(Math.max(...cut.smoke)).toBeLessThan(4.3);

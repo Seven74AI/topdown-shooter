@@ -43,6 +43,12 @@ export const mistReach = (t: number, coldM: number): number => coldM * ramp(t, 0
 /** How much of it shows: `t` s after it began, `out` s after he fell. */
 export const mistAlpha = (t: number, out: number): number => ramp(t, 0, MIST.inS) * (1 - ramp(out, 0, MIST.outS));
 
+/**
+ * How much of a puff shows while the mist rolls out to `reach`: as thick over its small ground as over the whole. The page has them
+ * all at full, one on the other at his feet: a bright white ball for a moment, which its own rule forbids ("thin and grey").
+ */
+export const mistThin = (reach: number, coldM: number): number => Math.min(1, ((Math.max(0, reach - MIST.rimM) + MIST.r0) / (coldM - MIST.rimM + MIST.r0)) ** 2);
+
 /** Puff `i` of the mist round (x, y), rolled out to `reach` of its `coldM`; `t`: the clock. */
 export function mistPuff(i: number, t: number, x: number, y: number, reach: number, coldM: number, o: MistPuff): void {
   const q = i * MIST.turn;

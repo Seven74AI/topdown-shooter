@@ -220,7 +220,7 @@ export class FlameView {
     const d = this.d;
     for (let i = 0; i < J.cap; i++) {
       const img = this.imgs[i] as Phaser.GameObjects.Image;
-      if (!J.draw(i, this.t, d) || this.smothered(d)) {
+      if (!J.draw(i, this.t, d) || this.smothered(i, d)) {
         if (img.visible) img.setVisible(false);
         continue;
       }
@@ -235,9 +235,9 @@ export class FlameView {
     this.world = null;
   }
 
-  /** Story 15.5: a stream particle in the cold air is a puff of smoke, thinner the deeper it is. */
-  private smothered(d: Readonly<JetDraw>): boolean {
-    const deep = this.cold ? this.cold.jetDepth(d.x, d.y) : 0;
+  /** Story 15.5: a stream particle past the edge of the cold air is a puff of smoke, thinner the farther it is; nothing flies on behind it. */
+  private smothered(i: number, d: Readonly<JetDraw>): boolean {
+    const deep = this.cold ? this.cold.jetDepth(this.jets.ox[i] as number, this.jets.oy[i] as number, d.x, d.y) : 0;
     if (deep <= 0) return false;
     const a = jetSmoke(deep) * Math.min(1, 2 * d.alpha);
     if (a > 0) {
@@ -262,7 +262,7 @@ export class FlameView {
     J.step(this.dt);
     const d = this.d;
     for (let i = 0; i < J.cap; i++) {
-      if (!J.draw(i, this.t, d) || this.smothered(d)) continue;
+      if (!J.draw(i, this.t, d) || this.smothered(i, d)) continue;
       const step = d.step ?? 0;
       const f = step < 0 ? FR.torch0 + (d.frame & 3) : flameF(streamStepA(step), d.frame);
       flameL.put(f, d.x, d.y, d.w * 1.08, d.h * 1.1, d.rot, d.alpha);
