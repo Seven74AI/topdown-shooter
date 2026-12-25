@@ -33,6 +33,8 @@ const MIN_TURN_MOVE_M = 1e-4;
 /** Only for a type missing from balance (never in a valid build). */
 const DEFAULT_RADIUS_M = 0.35;
 const FLASH_MS = 80;
+/** Story 15.8: one of a pair that changed the hand with the line keeps it there this long (s of play): jostled, it turns to and fro faster than that. */
+const MIRROR_HOLD_S = 0.5;
 /** Story 9.13 (B4): the cap pass (who gets the full animation) runs every this many frames, not every frame. */
 export const CAP_EVERY_FRAMES = 8;
 /**
@@ -218,6 +220,8 @@ export class ZombieView {
   private readonly variant: Uint8Array;
   /** Story 15.8: drawn the other way round (its left is its right), so that the line is in the hand on its partner's side. */
   private readonly mirror: Uint8Array;
+  /** Seconds (of play) until it may change that again. */
+  private readonly mirrorHold: Float32Array;
   private readonly typeIx: Uint8Array;
   /** The radius (m) each slot is drawn at. */
   private readonly radius: Float64Array;
@@ -387,6 +391,7 @@ export class ZombieView {
     this.warnS = balance.zombies.types.screamer?.scream?.windupS ?? PLAN.screamer.warnS;
     this.variant = new Uint8Array(capacity);
     this.mirror = new Uint8Array(capacity);
+    this.mirrorHold = new Float32Array(capacity);
     this.typeIx = new Uint8Array(capacity);
     this.radius = new Float64Array(capacity);
     this.poses = new NewZombiePoses(capacity, TICK_DT_S);
@@ -649,8 +654,11 @@ export class ZombieView {
         this.lastAngle[id] = from + Math.atan2(Math.sin(by), Math.cos(by)) * ramp(t, PLAN.chained.turnFromS, PLAN.chained.turnToS);
       }
       if (pair && this.pairLooks) {
+        const hold = appears ? 0 : Math.max(0, (this.mirrorHold[id] as number) - dtS);
+        this.mirrorHold[id] = hold;
         const m = this.pairLooks.mirrorOf(world, id, this.drawnBody(id), drawX, drawY, this.lastAngle[id] as number, this.mirror[id] === 1, appears);
-        if (m !== (this.mirror[id] === 1)) {
+        if (hold <= 0 && m !== (this.mirror[id] === 1)) {
+          if (!appears) this.mirrorHold[id] = MIRROR_HOLD_S;
           this.mirror[id] = m ? 1 : 0;
           img.setFlipY(m);
           this.walkPhase[id] = ((this.walkPhase[id] as number) + 0.5) % 1; // half a step on, so its feet stay where they are
@@ -1000,7 +1008,7 @@ export class ZombieView {
       if (g.texture.key !== sheet) g.setTexture(sheet, names.glow);
       else if (g.frame.name !== names.glow) g.setFrame(names.glow);
       if (g.depth !== img.depth + FX_DZ) g.setDepth(img.depth + FX_DZ);
-      g.setPosition(x, y).setRotation(rot).setDisplaySize(sx, sy).setAlpha(vis * glowPulse(anim, t)).setVisible(true);
+      g.setPosition(x, y).setRotation(rot).setFlipY(img.flipY).setDisplaySize(sx, sy).setAlpha(vis * glowPulse(anim, t)).setVisible(true);
     } else this.release(this.glow, this.freeGlow, id);
     if (fx?.sheen && names && this.capped[id] === 2) {
       let s = this.sheen[id];
@@ -1015,7 +1023,7 @@ export class ZombieView {
       else if (this.sheenShown[id] !== k || s.frame.name !== name) s.setFrame(name);
       this.sheenShown[id] = k;
       if (s.depth !== img.depth + FX_DZ) s.setDepth(img.depth + FX_DZ);
-      s.setPosition(x, y).setRotation(rot).setDisplaySize(sx, sy).setAlpha(vis).setVisible(true);
+      s.setPosition(x, y).setRotation(rot).setFlipY(img.flipY).setDisplaySize(sx, sy).setAlpha(vis).setVisible(true);
     } else this.release(this.sheen, this.freeSheen, id);
     const bs = this.bloaterSlot[id] as number;
     if (type === "bloater" && bs >= 0 && fx?.bloater && names) this.fx.bloater(bs, VEIN_SHEETS[(this.variant[id] as number) % VEIN_SHEETS.length] as string, names.veins, frameSide(CHAR_EXTENT_R.bloater), x, y, rot, sx, sy, img.depth, vis, t, fx.bloater);

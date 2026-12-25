@@ -17,7 +17,7 @@ import { clearListener, setListener } from "../audio/recordedSfx";
 import { DOG_BODY, chainedFaceM, lineOfBody } from "./chainedAnchors";
 import { OWNER_LOOK } from "./city/chainedArt";
 import { CHAINED_PICS, NEW_ZOMBIE_LOOKS } from "./city/newZombieFrames";
-import { clearCharCacheForTests, setCharReadyForTests, setLoopReadyForTests } from "./city/charactersAtlas";
+import { clearCharCacheForTests, setCharFxForTests, setCharReadyForTests, setLoopReadyForTests, walkFrames } from "./city/charactersAtlas";
 import { ANIM_FRAMES, animFrame } from "./city/zombieAnimFrames";
 import { DARKNESS_DEPTH } from "./darkness/aboveDark";
 import { FakeObject, fakeScene } from "./darkness/fakeScene.testkit";
@@ -89,12 +89,12 @@ function stage(o: { apart?: number; tied?: boolean; slots?: number; solo?: boole
   w.zombies.hp[a] = w.zombies.hp[b] = 1e6;
   if (o.tied !== false) linkPair(w, a, b);
   w.events.subscribe((e: SimEvent) => v.handle(e));
-  const opts = { live: true, dt: 0.05, vis: 1 };
+  const opts = { live: true, dt: 0.05, vis: 1, paused: false };
   const frame = (n = 1, rules = false): void => {
     for (let i = 0; i < n; i++) {
       if (rules) step(w, TICK_DT_S);
       time.now += opts.dt * 1000;
-      zv.update(w, 1);
+      zv.update(w, 1, opts.paused);
       v.draw(w, zv, opts.dt, () => opts.vis, opts.live);
     }
   };
@@ -603,6 +603,69 @@ describe("Story 15.8, review of part B, M1: the line is in the hand on the partn
         });
         expect(flips[0], `${apart} ${angle}`).not.toBe(flips[1]);
       }
+  });
+  it("seen again it goes by the side at once, also right after a change, and may change again at once", () => {
+    const s = stage();
+    west(s, 3.8);
+    const first = img(s, s.a).flipY;
+    const show = (at: number): boolean => {
+      const z = s.w.zombies;
+      const [n, pa, pb] = [z.aliveCount, z.alivePos[s.a]!, z.alivePos[s.b]!];
+      z.aliveCount = 0;
+      z.alivePos[s.a] = z.alivePos[s.b] = -1;
+      s.frame();
+      z.aliveCount = n;
+      [z.alivePos[s.a], z.alivePos[s.b]] = [pa, pb];
+      west(s, at, 1);
+      return img(s, s.a).flipY;
+    };
+    west(s, -3.8, 1);
+    expect(img(s, s.a).flipY).toBe(!first);
+    expect(show(3.8)).toBe(first);
+    west(s, -3.8, 1);
+    expect(img(s, s.a).flipY).toBe(!first);
+    west(s, 3.8, 1);
+    expect(img(s, s.a).flipY).toBe(!first); // (held)
+  });
+  it("jostled to and fro it changes hands at most every 0.5 s of play, at any frame rate and through a pause", () => {
+    for (const dt of [0.05, 1 / 60, 1 / 144]) {
+      const s = stage({ solo: true, apart: 3 });
+      s.opts.dt = dt;
+      const z = s.w.zombies;
+      const at: number[] = [];
+      const turns = new Set<boolean>();
+      let play = 0;
+      let last: boolean | null = null;
+      for (let t = 0; play < 6; t += dt) {
+        s.opts.paused = t > 2 && t < 3;
+        const east = Math.floor(play / 0.2) % 2 === 0; // it is thrown round every 0.2 s
+        z.x[s.a] = 20;
+        z.prevX[s.a] = 20 + (east ? -0.09 : 0.09);
+        s.frame();
+        if (!s.opts.paused) play += dt;
+        turns.add(Math.cos(img(s, s.a).rotation) > 0);
+        const f = img(s, s.a).flipY;
+        if (last !== null && f !== last) at.push(play);
+        last = f;
+      }
+      expect(turns.size).toBe(2);
+      expect(at.length, `${dt}`).toBeGreaterThan(5);
+      for (let k = 1; k < at.length; k++) expect(at[k]! - at[k - 1]!, `${dt}`).toBeGreaterThan(0.5 - dt / 2);
+    }
+  });
+  it("the gloss and the glow on a mirrored body are mirrored with it", () => {
+    for (let v = 0; v < 9; v++) setCharFxForTests(walkFrames("chained", v)![0]!, { glow: true, sheen: true, bloater: null });
+    const seen = new Set<boolean>();
+    for (const at of [3.8, -3.8]) {
+      const s = stage({ apart: at });
+      west(s, at, 20);
+      const layers = s.zv as unknown as { sheen: (FakeObject | undefined)[]; glow: (FakeObject | undefined)[] };
+      for (const id of [s.a, s.b]) {
+        for (const l of [layers.sheen[id], layers.glow[id]]) expect([l?.visible, l?.flipY]).toEqual([true, img(s, id).flipY]);
+        seen.add(img(s, id).flipY);
+      }
+    }
+    expect(seen.size).toBe(2);
   });
   it("the mirrored one rears up and runs mirrored, the picture that fades in over it too", () => {
     let mirrored = 0;
