@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>TV display picks</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#15181b;--panel:#20252a;--ink:#f2f4f6;--dim:#a9b2bb;--line:#3b434b;--amber:#f0a640}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:32px}h2{font-size:25px}h3{font-size:20px}
+p{margin:6px 0;max-width:66ch}
+.dim{color:var(--dim);font-size:15px}
+main{max-width:1400px;margin:auto;padding:18px 16px 48px}
+header{margin-bottom:14px}
+button{font:600 15px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#15181b;border-color:var(--ink)}
+button:focus-visible,textarea:focus-visible,#box:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#stage{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 8px}
+#box{overflow-x:auto;overflow-y:hidden;background:#000;border-radius:4px;box-shadow:0 0 0 4px #050607,0 0 0 5px #3b434b;margin:4px 5px}
+#tv{display:block;width:100%;aspect-ratio:16/9}
+.sofa #stage{position:static}
+.sofa #tv{width:var(--sofa);max-width:none;margin:auto}
+.sets{display:grid;gap:10px;margin:8px 0 26px}
+.set{display:grid;grid-template-columns:1fr;gap:5px}
+.set>span{color:var(--dim);font-size:14px}
+.set>div{display:grid;gap:6px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.set button{padding:6px 4px}
+#say{min-height:3em}
+.pick{padding:18px 0;border-top:1px solid var(--line)}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opts button{text-align:left;font-weight:400;line-height:1.42;padding:11px 13px;display:block;width:100%}
+.opts b{display:block;font-size:17px}
+.opts em{display:block;font-style:normal;font-weight:600;margin-top:5px;color:var(--amber)}
+.opts button[aria-pressed=true] em{color:#7a4a00}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+label{display:block;margin-top:14px;font-weight:600}
+textarea{width:100%;background:#0f1214;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px;font:16px/1.5 system-ui,sans-serif;margin-top:6px;resize:vertical}
+#copy{background:var(--amber);border-color:var(--amber);color:#1a1204}
+ul{margin:8px 0;padding-left:20px;max-width:66ch}li{margin:5px 0}
+.foot{border-top:1px solid var(--line);padding-top:18px;margin-top:8px}
+.foot section{margin-bottom:22px}
+@media(min-width:1000px){
+ .cols{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(330px,1fr);gap:34px;align-items:start}
+ .left{position:sticky;top:0}#stage{position:static}
+ .set{grid-template-columns:92px 1fr;align-items:center}
+ .pick:first-of-type{border-top:0;padding-top:6px}
+ .sofa .left{position:static}.sofa .cols{grid-template-columns:minmax(0,1fr) 330px}
+ .foot{display:grid;grid-template-columns:1fr 1fr;gap:34px}
+}
+</style></head><body><main>
+<header><h1>What the TV shows</h1>
+<p>Four choices for the big screen. Tap a choice and the TV changes at once. The buttons under the TV change what happens in the game.</p></header>
+<div class="cols"><div class="left">
+<div id="stage"><div id="box"><canvas id="tv" width="1920" height="1080" role="img" aria-label="Live picture of the TV with the chosen display"></canvas></div></div>
+<p id="say" class="dim" role="status"></p>
+<div class="sets" id="sets"></div>
+</div><div class="right">
+<div id="picks"></div>
+<div class="pick"><h2>Your answer</h2>
+<div class="bar"><button id="reco">Take all recommended</button></div>
+<label for="notes">Notes</label><textarea id="notes" rows="3" placeholder="For example: text bigger, less on the screen"></textarea>
+<label for="out">Text to send</label><textarea id="out" rows="6" readonly></textarea>
+<div class="bar"><button id="copy">Copy answer</button></div><p id="msg" role="status" class="dim"></p></div>
+</div></div>
+<div class="foot">
+<section><h2>The same in every choice</h2><ul>
+<li>The smallest text on the TV is 28 px high on a 1080p screen. Main numbers are 40 px or more.</li>
+<li>Everything that stays on the screen keeps to a thin band along the edges, where the split leaves no survivor.</li>
+<li>Near the edge of the city a survivor can still walk under a plate. The plate then turns see-through.</li>
+<li>Red is only for danger: the boss, and someone down.</li>
+<li>The vote is on the phones. The TV shows the time left and who chose what.</li>
+<li>Your weapon, ammo and money stay on your phone, as you picked.</li>
+<li>A view that doesn't show the boss gets a red arrow towards it.</li></ul></section>
+<section><h2>What is real here</h2><ul>
+<li><b>Real:</b> the street in both lights, the survivors, zombies, the Behemoth and its red signs are pictures from the game. The split is the game's own code.</li>
+<li><b>Not real:</b> the fight is a simple demo. Nobody can die, zombies walk straight, and there is no rain or fog.</li>
+<li>The blackout light is redrawn for this page. It is close to the game, not the same.</li>
+<li>The sofa size assumes a phone held at 35 cm, or a computer screen at 60 cm.</li></ul></section>
+</div></main><script>/*@JS@*/</script></body></html>
