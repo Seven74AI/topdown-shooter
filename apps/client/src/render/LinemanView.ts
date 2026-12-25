@@ -13,7 +13,7 @@ export const LINE = Object.freeze({
   /** The quiet ring round one that feeds: dashes on the ground. */
   ring: Object.freeze({ color: 0x8fb7d8, alpha: 0.22, lineM: 0.03, dashM: 0.18, gapM: 0.12, fadeS: 0.2 }),
   /** One spark along the ground, from the machine to him; and back. */
-  flash: Object.freeze({ points: 13, offM: 0.22, perS: 14, outS: 0.35, outOver: 0.45, backS: 0.27, backAlpha: 0.7, aheadM: 0.15 }),
+  flash: Object.freeze({ points: 13, offM: 0.22, perS: 14, outS: 0.35, outOver: 0.45, backS: 0.27, backAlpha: 0.7 }),
   strands: Object.freeze([
     Object.freeze({ w: 0.14, color: 0x4696ff, a: 0.18 }),
     Object.freeze({ w: 0.04, color: 0x6eb9ff, a: 0.75 }),
@@ -21,7 +21,7 @@ export const LINE = Object.freeze({
   ]),
   /** The spark on who is hit. */
   hit: Object.freeze({ s: 0.24, aheadM: 0.52, r: 0.32, alpha: 0.55, tint: 0x5aa5ff, arcs: 4, arcM: 0.15, w: 0.016, perS: 20 }),
-  /** Machines that go off this close together are heard once (s). */
+  /** The machines one Lineman switches off this close together are heard once (s). */
   groupS: 1,
 });
 /** On the ground: over the street and the blood, under every body. */
@@ -56,6 +56,17 @@ interface Flash {
   y: number;
   id: number;
   gen: number;
+}
+/** What one Lineman switched off since the last frame: heard once, at the machine nearest to him. */
+interface Group {
+  id: number;
+  gen: number;
+  /** Since it was heard (s). */
+  since: number;
+  went: boolean;
+  x: number;
+  y: number;
+  d2: number;
 }
 interface Hit {
   t: number;
@@ -92,10 +103,7 @@ export class LinemanView {
   private nextFlash = 0;
   private nextHit = 0;
   private t = 0;
-  private sinceOff: number = LINE.groupS;
-  private wentOff = false;
-  private offX = 0;
-  private offY = 0;
+  private readonly groups: Group[] = Array.from({ length: SLOTS }, () => ({ id: -1, gen: -1, since: LINE.groupS, went: false, x: 0, y: 0, d2: 0 }));
   private readonly ringM: number;
   /** Flashes and rings drawn now (tests). */
   drawn = { flashes: 0, rings: 0, hits: 0 };
@@ -126,10 +134,29 @@ export class LinemanView {
     if (e.type === "machine.off") {
       f.id = e.zombieId;
       f.gen = world.zombies.generation[e.zombieId] as number;
-      this.wentOff = true;
-      this.offX = f.mx;
-      this.offY = f.my;
+      const o = this.groupOf(f.id, f.gen);
+      const d2 = (f.mx - e.x) ** 2 + (f.my - e.y) ** 2;
+      if (!o.went || d2 < o.d2) {
+        o.went = true;
+        o.x = f.mx;
+        o.y = f.my;
+        o.d2 = d2;
+      }
     }
+  }
+
+  /** Lineman `id`'s group; a new one takes the place of the one heard longest ago (not of one that waits to be heard). */
+  private groupOf(id: number, gen: number): Group {
+    let old = this.groups[0] as Group;
+    for (const o of this.groups) {
+      if (o.id === id && o.gen === gen) return o;
+      if (old.went ? !o.went || o.since > old.since : !o.went && o.since > old.since) old = o;
+    }
+    old.id = id;
+    old.gen = gen;
+    old.since = LINE.groupS;
+    old.went = false;
+    return old;
   }
 
   /** Zombie `id` hit somebody: a Lineman's spark, in front of him. */
@@ -147,7 +174,7 @@ export class LinemanView {
   tick(world: Readonly<World>, alpha: number, rawS: number): void {
     const dt = Math.min(MAX_FRAME_S, Math.max(0, rawS));
     this.t += dt;
-    this.sinceOff += dt;
+    for (const o of this.groups) o.since += dt;
     this.power.update(world, rawS);
     for (const f of this.flashes) if (f.t >= 0) f.t += dt;
     for (const h of this.hits) if (h.t >= 0) h.t += dt;
@@ -229,11 +256,13 @@ export class LinemanView {
     for (const f of this.flashes) this.drawFlash(g, f, world, visibility);
     for (let i = 0; i < HITS; i++) this.drawHit(g, this.hits[i] as Hit, this.glows[i] as Phaser.GameObjects.Image, visibility);
     g.setVisible(d.flashes + d.hits > 0);
-    if (this.wentOff && live && this.sinceOff >= LINE.groupS) {
-      this.sinceOff = 0;
-      playSfxAt("machine_off", this.offX, this.offY);
+    for (const o of this.groups) {
+      if (o.went && live && o.since >= LINE.groupS) {
+        o.since = 0;
+        playSfxAt("machine_off", o.x, o.y);
+      }
+      o.went = false;
     }
-    this.wentOff = false;
   }
 
   private drawRing(i: number, s: Slot, vis: number): void {

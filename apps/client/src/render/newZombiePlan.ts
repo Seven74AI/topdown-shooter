@@ -339,12 +339,16 @@ function secondWalk(pics: readonly number[], loop: number, on: number, s: PoseSa
 /** His backhand, `t` s after it landed; false once it is over. */
 export const backhandAt = (t: number, s: PoseSample): boolean => armBlow(FF.strike, PLAN.firefighter.strike, t, s);
 /** Story 15.6: both gloves close on you, the spark between them. */
-export const grabAt = (t: number, s: PoseSample): boolean => armBlow(LM.strike, PLAN.lineman.strike, t, s);
-function armBlow(pics: readonly number[], T: { readonly upS: number; readonly hitS: number; readonly holdS: number; readonly outS: number }, t: number, s: PoseSample): boolean {
+export const grabAt = (t: number, s: PoseSample): boolean => armBlow(LM.strike, PLAN.lineman.strike, t, s, LM.strike[1]);
+/** `via`: a picture shown between the pull back and the arms across. */
+function armBlow(pics: readonly number[], T: { readonly upS: number; readonly hitS: number; readonly holdS: number; readonly outS: number }, t: number, s: PoseSample, via?: number): boolean {
   if (t < 0 || t >= T.outS) return false;
   clear(s);
   const [wind, , across, hit] = pics as unknown as readonly [number, number, number, number];
+  const half = (T.hitS - T.upS) / 2;
   if (t < T.upS) xfade(s, WALK, wind, t / T.upS);
+  else if (via !== undefined && t < T.upS + half) xfade(s, wind, via, (t - T.upS) / half);
+  else if (via !== undefined && t < T.hitS) xfade(s, via, across, (t - T.upS - half) / half);
   else if (t < T.hitS) xfade(s, wind, across, (t - T.upS) / (T.hitS - T.upS));
   else if (t < T.holdS) step(s, across, hit, t, T.hitS + FADE_S);
   else step(s, hit, WALK, t, (T.holdS + T.outS) / 2);
@@ -392,7 +396,7 @@ export function newZombieFall(type: NewZombieType, t: number, s: AnimSample): vo
     const next = Math.min(k, LM.death.length - 1);
     if (k === 0) step(s, WALK, LM.death[0] as number, t, d / 2);
     else if (t < PLAN.lineman.deathS) step(s, LM.death[k - 1] as number, LM.death[next] as number, t, (k + 0.5) * d);
-    else xfade(s, LM.death[k - 1] as number, LM.death[k - 1] as number, 1);
+    else only(s, LM.death[Math.max(k, Math.floor(PLAN.lineman.deathS / d + 0.5)) - 1] as number); // never back to one before the fall's last
     return;
   }
   // knees, the shield tips away and lands face down, he lies on it

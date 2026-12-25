@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { NET_EVENT_KIND, PLACEHOLDER_MAP, S2C, lightsOf, loadBalance, type SimEvent, type SimEventsFlushed } from "@topdown/shared";
+import { NET_EVENT_KIND, PLACEHOLDER_MAP, S2C, addBuildingAt, createWorld, lightsOf, loadBalance, type SimEvent, type SimEventsFlushed } from "@topdown/shared";
+import { PowerMirror } from "../net/mirrorPower";
 import { NetSession } from "../net/session";
 import { FakeRoom, fakePlayer, fakeState } from "../net/fakeRoom";
 import { NetSimHost, RENDER_DELAY_TICKS } from "./NetSimHost";
@@ -81,6 +82,17 @@ describe("NetSimHost: machines that are off (Story 15.6)", () => {
     room.state.buildings.set("6", { type: "auto_turret", owner: "p0", gx: 34, gy: 10, rot: 0, hp: 300, trap: 0, off: false });
     at(40);
     expect(dark()).toEqual([true, false]);
+  });
+
+  it("review F6: a machine the World doesn't have yet is shown off once it is there", () => {
+    const m = new PowerMirror();
+    const w = createWorld({ balance, seed: 1, map: PLACEHOLDER_MAP });
+    const said = new Map([["9", { type: "auto_turret", owner: "p0", gx: 30, gy: 10, rot: 0, hp: 150, trap: 0, off: true }]]);
+    m.apply(said, w, 10, 10);
+    const b = addBuildingAt(w, { id: 9, type: "auto_turret", ownerId: "p0", gx: 30, gy: 10, rot: 0, hp: 150 })!;
+    expect(b.off).toBeNull();
+    m.apply(said, w, 11, 11);
+    expect([b.off !== null, w.buildings.powerVersion]).toEqual([true, 1]);
   });
 
   it("the flash carries its age, so a woken tab plays no old one", () => {

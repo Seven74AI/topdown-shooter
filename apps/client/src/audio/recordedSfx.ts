@@ -691,7 +691,7 @@ export const CUES: Readonly<Record<string, Cue>> = {
   // Story 15.5 (designer 2026-12-24: FF1-B, FF2-B): the same
   zombie_firefighter_breath: { type: "breath", clips: ["z_firefighter_breath"], gain: 2.4, holdS: hold(3.4), play: (c, o, t) => void clip(c, o, "z_firefighter_breath", t, opts().rate_(jit(0.04))) },
   fire_doused: { type: "douse", clips: ["z_fire_doused"], gain: 2.4, holdS: hold(1.45), play: (c, o, t) => void clip(c, o, "z_fire_doused", t, opts().rate_(jit(0.04))) },
-  // Story 15.6 (designer 2026-12-24: LM2-B, LM3-B): the levels are in the clips, one factor for all (these peaks are higher than the others': a lower one)
+  // Story 15.6 (designer 2026-12-24: LM2-B, LM3-B): the levels are in the clips, one factor for all: 2.1, not the page's 2.4, with which the end of a machine and the hit peak 2.8 dB above the scream (at most 2: `recordedSfx.test.ts`)
   machine_off: { type: "power", clips: ["z_machine_off"], gain: 2.1, holdS: hold(1.65), play: (c, o, t) => void clip(c, o, "z_machine_off", t, opts().rate_(jit(0.03))) },
   zombie_lineman_strike: { type: "zap", clips: ["z_lineman_strike"], gain: 2.1, holdS: hold(0.55), play: (c, o, t) => void clip(c, o, "z_lineman_strike", t, opts().rate_(jit(0.04))) },
   objective_done_generator: done(DONE_ENDING.generator),
