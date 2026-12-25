@@ -144,7 +144,7 @@ Whole runs with him in every wave (`firefighterRunSim`): 4 bots put car fires ou
 
 ### Checks
 
-- Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-5-firefighter/`, low effects, blackout, the shop. Online: two phones and a third that joined later (car fire out on both, jet cut and mist on both, the same fires for who joined later). The online run was made before the jet stopped for the Behemoth and teammates; that part has room-free tests with lag only.
+- Browser (Chromium, phone emulation), solo at 844 x 390 and 568 x 320: every still in `docs/art/15-5-firefighter/`, low effects, blackout, the shop. Online: two phones and a third that joined later (car fire out on both, jet cut and mist on both, the same fires for who joined later). Run again on the final code. The Behemoth and a teammate behind the cold air were not played online in a browser.
 - `gate:fast` green (6,951 tests, 62 skipped, build and cheat scan). The whole slow suite: 1,055 of 1,056, the one failure being the fuzz above, green since (49 of 49). The feedback art check is green.
 - **Not checked:** a real phone or GPU; the sounds by ear; in a browser: a drop and return (room test only), a teammate's flame beside him, an app switch, endless, the other cities.
 - The wire bots of `tools/bots/botClient.ts` don't keep away from Firefighters or change weapons for them; the run bots do.
