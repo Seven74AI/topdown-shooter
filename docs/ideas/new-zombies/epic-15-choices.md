@@ -43,6 +43,7 @@ Designer, 2026-12-24: "Take your reco everytime, when epic is done make me revie
 | 31 | 15.8 | On a slow line: whose view decides if the Chained's line hits you? | What you saw on your own screen, at most 0.75 s back | What the server sees now | Judged by the server's present, more than half of the hits felt unfair in the measurements | One rule in the code |
 | 32 | 15.8 | The Chained: small rules | A pair that gets nowhere for 3 s walks in single file; it doesn't spread when it stands right beside you; an odd place in a wave becomes a Walker; one that vanishes without a kill leaves the other calm | Leave each case as it falls | No pair gets stuck and no wave waits for half a pair | Small rules in the code |
 | 33 | 15.8 | The Chained's card and rope sound | Card: "Two on one line. Kill both together."; the tight rope is heard again only after 1.5 s of slack | Other words; a sound each time | Says what to do; a rope that flutters would rattle | One text, one number |
+| 34 | 15.8 | The dog's howl before it runs at you: does it hop back? (stills: `docs/art/15-8-the-chained/readability/415-*`) | Yes, 0.3 m, the approved number | No hop; 0.6 m | Reads as recoiling; without it the howl is hard to see from above, 0.6 m looks like a shove | One number |
 
 **Measured after the choice** (builder's numbers, 15.4 at `7b56c02f`; review pending): 15 on a slow line: 0 of 300 who turned in time were hit, 100 of 100 who ran straight away were. 13: a reach of 0.05 m gives the same hits as 1.2 m now that it runs on.
 
