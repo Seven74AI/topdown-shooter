@@ -99,6 +99,7 @@ Nothing before the build. All first values approved 2026-12-24 ("Ok").
 - `downtown.fuzz`: 3.6 m as above. One Looter (seed 4122) starts in an alley shut by a barricade; the test lets off a Looter only when no open ground leads to a player, and pins that to this one case.
 - `waveDirector`, `slow`, `migrations`, `balance`, `cast` and the look lists: one more type. `cast.test.ts`: `looter` is now built, so the "not built" case uses `tank`.
 - `fiveWaveSim`, `tenWaveSim`: their sum of the reasons money is earned for now includes `returned`; without it they were short by just that amount.
+- `cityRunSim` (Story 11.5) took 29.8 s of 30 s on one CI run. Not this story: 26.8 s on master, 22.2 and 29.8 s on two commits with the same game code. Its two whole runs are now played in five parts each (`headlessRunSteps` stops after every wave); same checks.
 - `zombieAnimArt.raster`: 229 → 298 pictures.
 
 ### Measured
@@ -258,6 +259,7 @@ Team money in a cleared wave (runs that cleared it):
 - `tools/audio/clips.py`
 - `tools/checks/epic14SoundWiring.test.ts`
 - `tools/sims/balancePass.ts`
+- `packages/shared/src/map/gen/cityRunSim.test.ts`
 - `docs/art/15-3-looter/readability/` (27 stills, new)
 
 ### Change Log
