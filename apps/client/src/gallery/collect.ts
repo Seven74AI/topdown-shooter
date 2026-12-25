@@ -3,7 +3,7 @@ import { ensureAtlases } from "../render/city/spriteAtlas";
 import { loadStreetProps } from "../render/city/streetPropsAtlas";
 import { fxAtlasReady, fxFamilies, loadFxAtlases } from "../render/fx/fxAtlases";
 import { ensureBuildingsAtlas, pumpBuildingsAtlas } from "../render/city/buildingsAtlas";
-import { ensureCharacterSheets, pumpCharacters } from "../render/city/charactersAtlas";
+import { charBakeProgress, ensureCharacterSheets, pumpCharacters } from "../render/city/charactersAtlas";
 import { ensureBuildIcons } from "../render/city/buildIcons";
 import { ensureBlastFxAtlas } from "../render/city/blastFxAtlas";
 import { ensureBossTextures } from "../render/city/bossAtlas";
@@ -66,10 +66,23 @@ export async function collectPicked(pick: (frames: readonly FrameInfo[]) => Read
 }
 
 /**
- * Lets the browser breathe between two bake steps: a real pause (≈ 2 frames), so the page paints and its other timers run
+ * Lets the browser breathe between two bake steps: a real pause (≈ 4 frames), so the page paints and its other timers run
  * (a 0 ms timeout let the next step run first). The order of the steps is unchanged.
  */
-const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
+const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 60));
+
+/**
+ * The characters are by far the longest part (every new zombie adds to it): cut into this many bake steps. One step took
+ * 33 s on a CI shard once the Chained were in.
+ */
+const CHARACTER_STEPS = 6;
+/** Bakes characters on the spot until this share of them (0–1) is done; at 1 until nothing is left. */
+function bakeCharacters(share: number): void {
+  while (pumpCharacters(Infinity, 250)) {
+    const { landed, total } = charBakeProgress();
+    if (share < 1 && landed >= share * total) return;
+  }
+}
 
 /** `pick` null = every frame (the gallery). Unpicked frames come back with an empty `url`. */
 async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | null, progress?: CollectProgress): Promise<Asset[]> {
@@ -100,9 +113,9 @@ async function collectSome(pick: (frames: FrameInfo[]) => ReadonlySet<string> | 
               pumpBuildingsAtlas(Infinity, Infinity); // the relit pictures, all of them, before the frames are cut
             },
             () => {
-              ensureCharacterSheets(this, { worker: false }); // Story 9.13: the relit characters (walk loops, glow, sheen, veins), baked on the spot
-              pumpCharacters(Infinity, Infinity);
+              ensureCharacterSheets(this, { worker: false }); // Story 9.13: the relit characters (walk loops, glow, sheen, veins), baked below
             },
+            ...Array.from({ length: CHARACTER_STEPS }, (_, i) => () => bakeCharacters((i + 1) / CHARACTER_STEPS)),
             () => {
               // Story 9.3: the pose pictures (the shared kit, the default look's base and every family), baked on the spot
               const poses = new SurvivorPoseTextures(this);

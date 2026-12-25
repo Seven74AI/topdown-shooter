@@ -14,7 +14,7 @@ import { FeedbackPages, noHScroll, pw, type Page } from "./feedbackPage";
 const pages = new FeedbackPages();
 let friend: Page | null = null;
 const drawn = async (): Promise<{ done: number; of: number }> => (await friend!.evaluate("window.__feedback.drawn()")) as { done: number; of: number };
-/** Waits until the page's drawing has done at least `step` bake steps (of `of`, ≈ 9). */
+/** Waits until the page's drawing has done at least `step` bake steps (of `of`, 17). */
 const reach = (step: number): Promise<unknown> => friend!.waitForFunction(`window.__feedback.drawn().done >= ${step}`, undefined, { timeout: 55_000, polling: 50 });
 
 describe.skipIf(pw === null)("Story 10.13: the assets feedback page draws the real art (real browser, 375 px)", () => {
@@ -34,8 +34,9 @@ describe.skipIf(pw === null)("Story 10.13: the assets feedback page draws the re
     expect(await friend.evaluate("document.getElementById('fb-drawing') !== null || document.querySelectorAll('.fb-well img').length > 0")).toBe(true);
   }, 60_000);
 
-  // the bake in groups of a few seconds each (steps 1–3: atlases, buildings, characters; 4: survivor poses; 5–6: icons, Behemoth)
-  it.for([3, 4, 6])("the drawing reaches bake step %i", { timeout: 60_000 }, async (step, ctx) => {
+  // the bake in groups of a few seconds each (steps 1–3: atlases, buildings, the characters' sheets; 4–9: the characters, a
+  // sixth each; 10: survivor poses; 11–12: icons, Behemoth; 13–16: icons and HUD, city extras, objectives, turrets)
+  it.for([3, 5, 7, 9, 10, 12, 14, 15, 16])("the drawing reaches bake step %i", { timeout: 60_000 }, async (step, ctx) => {
     if (!friend) return ctx.skip();
     await reach(step);
     const d = await drawn();
