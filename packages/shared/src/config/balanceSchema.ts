@@ -1053,6 +1053,8 @@ export const tvSchema = z
     handGlideS: z.number().min(0).max(0.5).default(0.03),
     /** Story 16.7: from the TV's line to the TV's picture (its frame, the slide), on top of both lines (ms): the cell a Place means. */
     handShowMs: z.number().min(0).max(500).default(40),
+    /** Story 16.7: the TV's half of its round trip counts for at most this (ms): on a very slow line Place would do nothing for seconds. */
+    handTvLagMaxMs: z.number().min(0).max(2000).default(250),
   })
   .strict()
   .refine((t) => t.viewMinM <= t.viewMaxM, { message: "viewMinM must not exceed viewMaxM" })

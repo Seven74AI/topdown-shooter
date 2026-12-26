@@ -94,6 +94,7 @@
     "playOutMarginFullS": 0.03,
     "flameOutS": 0.15,
     "handGlideS": 0.03,
-    "handShowMs": 40
+    "handShowMs": 40,
+    "handTvLagMaxMs": 250
   }
 }

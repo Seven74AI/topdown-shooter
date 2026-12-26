@@ -264,7 +264,7 @@ describe("loadBalance", () => {
   });
 
   it("Story 16.7: the controller's reach and the TV's hand numbers are bounded", () => {
-    for (const [at, k, bad] of [["build", "nearReachM", -1], ["build", "nearKeepM", -1], ["tv", "handGlideS", -1], ["tv", "handShowMs", -1]] as const) {
+    for (const [at, k, bad] of [["build", "nearReachM", -1], ["build", "nearKeepM", -1], ["tv", "handGlideS", -1], ["tv", "handShowMs", -1], ["tv", "handTvLagMaxMs", -1]] as const) {
       const d = raw();
       (d.controls as Record<string, Record<string, number>>)[at]![k] = bad;
       expect(() => loadBalance(d), k).toThrow(new RegExp(`controls\\.json: ${at}\\.${k}: `));

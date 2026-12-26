@@ -187,9 +187,9 @@ describe("what I carry (AC 4, 5)", () => {
 
 describe("a Place means what the TV has shown (review M1, L1)", () => {
   const places = (rig: Rig) => rig.room.sentOf(C2S.BUILDING_PLACE) as { gx: number; gy: number; rot: number }[];
-  const lagged = (rttMs: number): Rig => {
+  const lagged = (rttMs: number, tvRttMs = rttMs): Rig => {
     const rig = new Rig();
-    rig.room.deliver(S2C.NET_PINGED, { id: 1, rttMs, tvRttMs: rttMs });
+    rig.room.deliver(S2C.NET_PINGED, { id: 1, rttMs, tvRttMs });
     return rig;
   };
 
@@ -212,6 +212,17 @@ describe("a Place means what the TV has shown (review M1, L1)", () => {
         else if (ms > free + 60) expect(places(rig), `${rtt} ms line, second tap after ${ms.toFixed()} ms`).toHaveLength(2);
         rig.game.dispose();
       }
+    }
+  });
+
+  it("a TV on a very slow line never makes Place dead for seconds (re-review R1)", () => {
+    for (const tvRttMs of [3000, 10_000]) {
+      const rig = lagged(50, tvRttMs);
+      rig.pick(); // 450 ms
+      rig.game.press("place");
+      rig.frame();
+      expect(places(rig), `the TV's round trip ${tvRttMs} ms`).toHaveLength(1);
+      rig.game.dispose();
     }
   });
 

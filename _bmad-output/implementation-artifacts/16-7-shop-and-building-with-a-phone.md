@@ -123,7 +123,7 @@ Shifting the 40 ms by ± 15 ms or more matches fewer pictures on the clean line.
 - **`GameScene.ts` (near 16.5):** the field, creation, destruction and one update line of `handsView` (on the TV it runs in place of `ghostView.update`), and the shop's open/close/feed moved to `ui/shopFlow.ts`. No camera, darkness or effect line.
 - **`BuildingView.ts`:** the preview's drawing moved to `PlacementPreview.ts`, unchanged. Depth 13, as today.
 - `NetSimHost.ts`: now extends `RunRequests`; `applyPlayer` calls `mirrorPlayer`.
-- **`controls.json`:** 4 numbers. The digest in `carCorner.test.ts` moved 2808503807 (16.5) → 377338303 on the tree merged with 16.5 (checked: with master's two balance files 2808503807 comes back).
+- **`controls.json`:** 5 numbers. The digest in `carCorner.test.ts` moved 2808503807 (16.5) → 4034404209 on the tree merged with 16.5 (checked: with master's two balance files 2808503807 comes back).
 - **Protocol 19**; next free 20.
 - `overlay.css`: one line changes the phone game's shop too: a weapon's name in a very narrow upgrade column is 14 px ("Flamethrower" was cut at 568 × 320 with a notch).
 - `tools/tv/tvPages.ts`: its set-up moved to `pagesRig.ts` (run again: no errors). `controllersInRun.test.ts`: its phone moved to `controllerPhone.ts`.
@@ -140,6 +140,7 @@ Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLa
 
 - 2026-12-25: built.
 - 2026-12-26: review findings fixed (4 medium, 11 low).
+- 2026-12-26: re-review round 1: approved; R1 fixed, R2 deferred.
 - 2026-12-26: merged master with 16.5; digest re-pinned. Looked at again with 16.5's darkness: `8b-dark-and-split`, three views, the dividing line. Both carried buildings stay clear in the dark.
 
 ## Senior Developer Review (AI)
@@ -161,3 +162,10 @@ Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLa
 - [x] **L9** The TV's round trip is forgotten when it leaves, changes, or the room starts again.
 - [x] **L10** A glide of 0 s is at the new spot at once (was NaN).
 - [x] **L11** The comment says ms.
+
+### Re-review, round 1 (2026-12-26, head `586c45c7`): approved, two new lows
+
+- [x] **R1** With the TV on a very slow line Place did nothing, without a word, for seconds (5.1 s at a 10 s round trip). The TV's half now counts for at most 250 ms (`controls.json › tv.handTvLagMaxMs`). Test at 3 s and 10 s: red on the old code.
+- [ ] **R2** `RepairPanel.close()` forgets the upgrade still waiting for its answer. Shared with the phone game: `deferred-work.md` (owner: main session).
+
+Measured again by the reviewer: standing 15 of 15 exact; walking 40 exact, 5 one step off, 0 more; hand delay median 81 ms, max 117 ms.

@@ -213,6 +213,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 16.7 (2026-12-26)
 
 - **Phone game: a double tap on Upgrade can buy two tiers** (medium; owner: main session; review M3 of 16.7, fixed there for controllers only). `RepairPanel.pressUpgrade` refuses only until the World shows the new tier, and `GameScene.ts:1914` has no quiet time after it. Seen with the panel on a real World: press, the wood barricade is reinforced ($50), the very next press sends the metal one ($70). By hand it takes a second tap after the server's answer (about a round trip later) while the button is in the same place; not tried in a browser. The controller's fix: 300 ms (`barQuietMs`) without a press when the building's type changes.
+- **Upgrade can be sent twice after a menu or a link blip** (low; owner: main session; re-review R2 of 16.7; phone game and controllers). `RepairPanel.close()` clears `pendingFrom`, so Upgrade, then a menu or a link blip, then Upgrade again before the answer sends two messages, and the server could take the second as the next tier. Read in the code, not tried in a game. Not fixed in 16.7: `RepairPanel` is shared with the phone game.
 
 ## From Story 15.8 (2026-12-25)
 
@@ -243,4 +244,4 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 ## From Story 16.5 (2026-12-26 re-review)
 
 - **A clear circle in the fog can jump to full in one frame when two views of the TV join** (low, looks only; owner: Epic 16). Measured by the reviewer: 51 times in 40 minutes of random walking, the same before and after the review's fixes. `render/split/lookers.ts › ViewLookers`.
-- **Test that depends on timing (owner: Story 16.7 builder, fix goes into PR #107):** `RunRoom.screenAway.test.ts` "the save fails and the TV is still away". Red once in a local gate; reproduced: when the autosave is stored before the TV goes, the run is rightly kept from it (`markSaved`), and the test waits for Results that never come. Test only; `RunRoom.ts` is right.
+- ~~**Test that depends on timing (owner: Story 16.7 builder, fix goes into PR #107):** `RunRoom.screenAway.test.ts` "the save fails and the TV is still away". Red once in a local gate; reproduced: when the autosave is stored before the TV goes, the run is rightly kept from it (`markSaved`), and the test waits for Results that never come. Test only; `RunRoom.ts` is right.~~ **Closed (Story 16.7, `586c45c7`):** the test waits for the autosave and lets both writes fail; a new case checks the kept autosave.
