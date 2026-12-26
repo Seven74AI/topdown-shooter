@@ -6,7 +6,7 @@ import { DOWNED_ROW_TOP_M } from "../render/statusIconPlan";
 import { OBJECTIVE_REWARD, OBJECTIVE_TITLE } from "./objectiveCue";
 import { TWIST_TITLE } from "./twistCue";
 import type { HudRect } from "./hudTopLayout";
-import { BLOCK, TV, TvLayout, fitName, newTvShown, newTvTags, overSurvivor, placeTag, tvUnit, type TvShown } from "./tvHudLayout";
+import { BLOCK, TV, TvLayout, fitName, newTvShown, newTvTags, eased, overSurvivor, placeTag, tvUnit, type TvShown } from "./tvHudLayout";
 import { SEAT, eventName, seatText, sentence, tvWaveBits } from "./tvHudModel";
 
 const balance = loadBalance();
@@ -164,6 +164,33 @@ describe("Story 16.6 part B AC 3: survivors at every edge, views that split and 
     expect(clear).toBeGreaterThan(gave * 5);
     expect(below).toBeGreaterThan(20);
     expect(counts.size).toBeGreaterThan(1);
+  });
+
+  it("review M1: four survivors at the map's top middle stand under the arrival banner: it gives way within the fade, and comes back", () => {
+    const map = new SplitMap(new ScreenLayout(balance.controls.tv));
+    const l = new TvLayout();
+    const tags = newTvTags();
+    const at = { x: 0, y: 0 };
+    map.screenW = 1920;
+    map.screenH = 1080;
+    [[21, 1.2], [23, 1.8], [25, 2.2], [27, 2.5]].forEach(([x, y], i) => {
+      map.here[i] = 1;
+      map.x[i] = x!;
+      map.y[i] = y!;
+    });
+    for (let k = 0; k < 200; k++) map.layout.update(0.05, map.x, map.y, map.here, 1920 / 1080, 48, 32, "diagonal");
+    map.on = true;
+    map.ppm = 1920 / map.layout.widthM;
+    l.update(1920, 1080, { ...shownFor(1920, 1080, l, 4, {}), boss: true, arrival: true });
+    const banner = l.rects[BLOCK.ARRIVAL]!;
+    tags.forEach((t, i) => placeTag(l, map, i, 80, false, 1, t, at));
+    const over = overSurvivor(banner, tags, TV.RING_M * map.ppm);
+    expect(over).toBe(true);
+    let see = 1;
+    for (let ms = 0; ms < TV.FADE_MS; ms += 10) see = eased(see, over, 10, TV.ARRIVAL_SEE);
+    expect(see).toBe(TV.ARRIVAL_SEE);
+    for (let ms = 0; ms <= TV.FADE_MS; ms += 10) see = eased(see, false, 10, TV.ARRIVAL_SEE);
+    expect(see).toBe(1);
   });
 
   it("a name at a plate's edge doesn't jump up and down while its survivor sways", () => {

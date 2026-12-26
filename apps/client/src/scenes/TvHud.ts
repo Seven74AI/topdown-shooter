@@ -10,7 +10,7 @@ import type { BossHud } from "./BossHud";
 import type { HudModel } from "./hudModel";
 import type { HudRect } from "./hudTopLayout";
 import { bannerShowing } from "./twistCue";
-import { BLOCK, TV, TvLayout, fitName, newTvShown, newTvTags, overSurvivor, placeTag, tvUnit } from "./tvHudLayout";
+import { BLOCK, TV, TvLayout, eased, fitName, newTvShown, newTvTags, overSurvivor, placeTag, tvUnit } from "./tvHudLayout";
 import { SEAT, seatText, tvWaveBits } from "./tvHudModel";
 
 const INK = "#f2f4f6";
@@ -51,12 +51,6 @@ const SIGN_MS = 1500;
 
 type Img = Phaser.GameObjects.Image;
 type Txt = Phaser.GameObjects.Text;
-
-/** One step towards see-through (`over` a survivor) or back. */
-function eased(see: number, over: boolean, dtMs: number): number {
-  const step = ((1 - TV.SEE_THROUGH) * dtMs) / TV.FADE_MS;
-  return over ? Math.max(TV.SEE_THROUGH, see - step) : Math.min(1, see + step);
-}
 
 /** A plate and all that stands on it: shown, hidden and faded as one. */
 class Block {
@@ -222,6 +216,8 @@ export class TvHud {
   cardSee = 1;
   /** The same for the sign of the boss's attack. */
   attackSee = 1;
+  /** And for the boss's arrival banner, which stays stronger: it warns. */
+  arrivalSee = 1;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.u = tvUnit(scene.scale.width, scene.scale.height);
@@ -476,6 +472,7 @@ export class TvHud {
     }
     this.settle(this.bossBar, bar, ring, dt, m.bossBarAlpha);
     this.attackSee = eased(this.attackSee, overSurvivor(R[BLOCK.ATTACK] as HudRect, this.tagAt, ring), dt);
+    this.arrivalSee = eased(this.arrivalSee, overSurvivor(R[BLOCK.ARRIVAL] as HudRect, this.tagAt, ring), dt, TV.ARRIVAL_SEE);
     this.cardSee = eased(this.cardSee, this.card !== null && overSurvivor(this.card, this.tagAt, ring), dt);
   }
 

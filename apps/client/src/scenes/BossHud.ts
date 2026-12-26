@@ -270,16 +270,16 @@ export class BossHud {
   /**
    * Story 16.6 (designer pick BO A): the fight's parts on a TV, each told once: the arrival banner at the top, the coming attack's
    * sign at the top right with its time bar, and a red arrow at the edge of every view that doesn't show the boss (they come and go
-   * as the views part: `markShare`). `at` / `attack`: the places on the screen; `u`: px per 1/1080 of its height; `see`: how much of
-   * the sign is left over a survivor.
+   * as the views part: `markShare`). `at` / `attack`: the places on the screen; `u`: px per 1/1080 of its height; `arrivalSee` /
+   * `see`: how much of the banner / the sign is left over a survivor.
    */
-  drawTv(m: HudModel, u: number, nowMs: number, at: Readonly<HudRect>, attack: Readonly<HudRect>, see: number, placer: EdgePlacer, fullM: number): void {
+  drawTv(m: HudModel, u: number, nowMs: number, at: Readonly<HudRect>, attack: Readonly<HudRect>, arrivalSee: number, see: number, placer: EdgePlacer, fullM: number): void {
     const t = nowMs / 1000;
     const pulse = Math.sin(t * 6);
     if (at.w > 0) {
       this.show(this.banner, "banner", at.w, at.h)
         .setPosition(at.x + at.w / 2, at.y + at.h / 2)
-        .setAlpha(0.85 + 0.15 * pulse)
+        .setAlpha((0.85 + 0.15 * pulse) * arrivalSee)
         .setVisible(true);
     } else if (this.banner.visible) this.banner.setVisible(false);
 

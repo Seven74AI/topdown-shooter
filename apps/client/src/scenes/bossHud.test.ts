@@ -7,12 +7,14 @@ import { ScreenLayout, type LayoutView } from "../render/split/screenLayout";
 import { SplitMap } from "../render/split/splitMap";
 import { BossHud } from "./BossHud";
 import type { HudModel } from "./hudModel";
+import { TV } from "./tvHudLayout";
 
 vi.mock("../render/city/canvasTexture", async (orig) => ({ ...(await orig<typeof import("../render/city/canvasTexture")>()), guardTextures: () => {} }));
 vi.mock("../render/fx/fxAtlases", async (orig) => ({ ...(await orig<typeof import("../render/fx/fxAtlases")>()), fxAtlasReady: () => false }));
 
 interface Fake {
   visible: boolean;
+  alpha: number;
   lines: number;
 }
 /** A game object that answers everything with itself and keeps what is asked about here. */
@@ -22,6 +24,7 @@ function fake(made: Fake[]): unknown {
     get: (t, k) => {
       if (k in t) return t[k];
       if (k === "setVisible") return (v: boolean) => ((t["visible"] = v), p);
+      if (k === "setAlpha") return (a: number) => ((t["alpha"] = a), p);
       if (k === "clear") return () => ((t["lines"] = 0), p);
       if (k === "strokeTriangle") return () => ((t["lines"] = (t["lines"] as number) + 1), p);
       return () => p;
@@ -60,10 +63,10 @@ describe("Story 16.6: the boss's parts on the TV, each told once", () => {
   const BANNER = { x: 260, y: 3, w: 507, h: 122 };
   const SIGN = { x: 1055, y: 5, w: 220, h: 76 };
   const NONE = { x: 0, y: 0, w: 0, h: 0 };
-  const draw = (ms: number): void => {
+  const draw = (ms: number, arrivalSee = 1): void => {
     placer.begin(5);
     const arrival = hud.arrivalShows(m, ms);
-    hud.drawTv(m, 720 / 1080, ms, arrival ? BANNER : NONE, m.bossVisible && hud.attackShows(m) ? SIGN : NONE, 1, placer, tv.lineFullM);
+    hud.drawTv(m, 720 / 1080, ms, arrival ? BANNER : NONE, m.bossVisible && hud.attackShows(m) ? SIGN : NONE, arrivalSee, 1, placer, tv.lineFullM);
   };
   const shown = (list: Fake[]): number => list.filter((o) => o.visible).length;
   const arrows = (): number => graphics.reduce((n, g) => n + g.lines, 0);
@@ -82,6 +85,16 @@ describe("Story 16.6: the boss's parts on the TV, each told once", () => {
     m.bossVisible = false;
     expect(() => draw(5000)).not.toThrow();
     expect(arrows()).toBe(0);
+  });
+
+  it("review M1: the arrival banner gives way over a survivor and stays readable", () => {
+    m.bossState = BOSS_STATE.WARNING;
+    draw(0);
+    const banner = images.find((o) => o.visible)!;
+    expect(banner.alpha).toBeCloseTo(0.85, 6);
+    draw(0, TV.ARRIVAL_SEE);
+    expect(banner.alpha).toBeCloseTo(0.85 * TV.ARRIVAL_SEE, 6);
+    expect(TV.ARRIVAL_SEE).toBeGreaterThan(TV.SEE_THROUGH);
   });
 
   it("the coming attack has one sign for everyone, with its time bar, gone with the attack", () => {

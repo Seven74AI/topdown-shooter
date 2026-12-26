@@ -1437,7 +1437,7 @@ export class HudScene extends Phaser.Scene {
     this.splitOverlay?.draw(m.split, now, this.placer);
     this.drawRushArrows();
     const rects = hud.layout.rects;
-    this.bossHud?.drawTv(m, hud.u, now, rects[BLOCK.ARRIVAL] as HudRect, rects[BLOCK.ATTACK] as HudRect, hud.attackSee, this.placer, tv.lineFullM);
+    this.bossHud?.drawTv(m, hud.u, now, rects[BLOCK.ARRIVAL] as HudRect, rects[BLOCK.ATTACK] as HudRect, hud.arrivalSee, hud.attackSee, this.placer, tv.lineFullM);
     if (m.marks && m.split) this.markView?.draw(m.split, m.marks, this.placer); // Story 16.5
     else this.markView?.hide();
     this.drawGhostLabels();

@@ -56,6 +56,8 @@ export const TV = {
   RING_M: 0.6,
   /** What is left of a plate while a survivor stands under it, and how long it takes to give way (ms). */
   SEE_THROUGH: 0.35,
+  /** The boss's arrival banner keeps more: it is a warning (review M1). */
+  ARRIVAL_SEE: 0.55,
   FADE_MS: 140,
 } as const;
 
@@ -230,6 +232,12 @@ export function overSurvivor(r: Readonly<HudRect>, tags: readonly TvTag[], ringP
     if (over(r, t.x, t.y, t.halfW, t.halfH)) return true;
   }
   return false;
+}
+
+/** One step towards see-through (`over` a survivor), `least` at the least, or back. */
+export function eased(see: number, over: boolean, dtMs: number, least: number = TV.SEE_THROUGH): number {
+  const step = ((1 - least) * dtMs) / TV.FADE_MS;
+  return over ? Math.max(least, see - step) : Math.min(1, see + step);
 }
 
 /** `s` cut to `max` px with "…" (`width` measures); called on a change only. */

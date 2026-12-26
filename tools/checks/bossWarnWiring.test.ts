@@ -19,6 +19,11 @@ describe("Story 9.21: the Behemoth's warnings and ground damage are wired", () =
     expect(upd).not.toContain("fxFrame(");
   });
 
+  it("Story 16.6 review M1: on a TV the arrival banner gives way over a survivor", () => {
+    expect(read("scenes", "TvHud.ts")).toContain("this.arrivalSee = eased(this.arrivalSee, overSurvivor(R[BLOCK.ARRIVAL] as HudRect, this.tagAt, ring), dt, TV.ARRIVAL_SEE);");
+    expect(read("scenes", "HudScene.ts")).toContain("rects[BLOCK.ATTACK] as HudRect, hud.arrivalSee, hud.attackSee, this.placer");
+  });
+
   it("the warnings are drawn between one begin() and one end() a frame", () => {
     const src = read("render", "BossView.ts");
     const upd = src.slice(src.indexOf("  update(dtS: number, serverTick: number"));
