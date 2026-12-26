@@ -66,8 +66,16 @@ export function useTvSaves(lobby: LobbySnapshot, active: boolean): TvSaves {
     return () => clearTimeout(id);
   }, [lobby.resumeWave]);
   useEffect(() => {
+    if (lobby.phase === "lobby") return;
+    setOpened(null); // it is being played: over, or saved as a newer one, when the lobby is back
+    setList(undefined);
+  }, [lobby.phase]);
+  useEffect(() => {
     if (opening === "") return;
-    const id = setTimeout(() => setOpening(""), OPENING_MAX_MS);
+    const id = setTimeout(() => {
+      setOpening("");
+      lobbyStore.resumeSaved(""); // the server stops too: it must not open by itself later
+    }, OPENING_MAX_MS);
     return () => clearTimeout(id);
   }, [opening]);
   return {
