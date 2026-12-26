@@ -4882,7 +4882,7 @@ button.lobby__district {
   z-index: 7;
   margin: 0;
   padding: 0.3em 0.7em;
-  font-size: max(16px, min(2vw, 3.56vh)); /* the lobby's: --tv-u × 2 */
+  font: max(16px, min(2vw, 3.56vh)) / 1.3 Inter, system-ui, sans-serif; /* the lobby's size: --tv-u × 2 */
   color: #f5c542;
   background: rgba(14, 17, 19, 0.85);
   border-radius: 3px;
