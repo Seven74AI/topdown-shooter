@@ -513,6 +513,32 @@ describe("a second tap never hits what has just come under it (review M3, M4, L2
     }
   });
 
+  it.each([
+    ["a menu", (r: Rig, on: boolean): void => void (r.menu = on)],
+    ["a link blip", (r: Rig, on: boolean): void => void (r.up = !on)],
+  ] as const)("Upgrade, %s, Upgrade again before the answer: sent once; free again when no answer comes", (_, cover) => {
+    const rig = new Rig();
+    rig.room.state.buildings.set("7", wood());
+    rig.run(800);
+    const sent = (): number => rig.room.sentOf(C2S.BUILDING_UPGRADE).length;
+    rig.game.press("upgrade");
+    rig.run(50);
+    expect(sent()).toBe(1);
+    cover(rig, true);
+    rig.run(200);
+    expect(rig.screen!.shown.upgrade).toBe(false);
+    cover(rig, false);
+    rig.run(QUIET + 100);
+    expect(rig.screen!.shown.upgrade).toBe(true);
+    rig.game.press("upgrade");
+    rig.run(50);
+    expect(sent()).toBe(1);
+    rig.run(balance.controls.build.pendingTimeoutMs);
+    rig.game.press("upgrade");
+    rig.run(50);
+    expect(sent()).toBe(2);
+  });
+
   it("walking from one building over open ground to the next one", () => {
     const rig = new Rig();
     rig.room.state.buildings.set("7", wood());

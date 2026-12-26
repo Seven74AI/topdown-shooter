@@ -1,4 +1,5 @@
 import {
+  TICK_RATE_HZ,
   buildingAtPoint,
   buildingById,
   buildingStats,
@@ -21,6 +22,15 @@ import { SEALS_PATH_TEXT } from "./blockText";
 
 /** A tap this close to a building (m, each side of its footprint) selects it: a 0.5 m barricade is thin under a finger. */
 export const BUILDING_TAP_TOLERANCE_M = 0.4;
+
+/** One look at the World counts at most this many ticks of an upgrade's wait: a jump after a silent line is not time to answer. */
+const WAIT_STEP_MAX_TICKS = 5;
+
+/** An upgrade sent and not answered yet: the type it was asked FROM, and the ticks the World has moved on since. */
+interface WaitingUpgrade {
+  from: string;
+  ticks: number;
+}
 
 /** Player text for a refused (or predicted-refused) repair (Story 3.7). */
 export function repairRefusalText(e: RepairError): string {
@@ -154,8 +164,17 @@ export class RepairPanel {
   upgradeSmart = false;
   upgradeReason = "";
   upgradeErrorNow: UpgradeError | null = null;
-  /** Story 5.9 (brief 14): the type I asked to upgrade FROM; "Upgrade…" (Story 9.7b: it was "Upgrading…", wider than its 78 px plate in Oswald) until the World's type differs (or a refusal clears it). */
-  private pendingFrom: string | null = null;
+  /**
+   * Story 5.9 (brief 14): my upgrades that wait for their answer, by building id, oldest first; "Upgrade…" (Story 9.7b: it
+   * was "Upgrading…", wider than its 78 px plate in Oswald) until the World's type differs, a refusal, the building is
+   * gone, or no answer (`stepWaiting`). Closing the panel or selecting another building keeps them.
+   */
+  private readonly waiting = new Map<number, WaitingUpgrade>();
+  private waitTick = -1;
+  /** `quiet`: the selected building and its type at the last look, and when that type last changed. */
+  private quietId = 0;
+  private quietType = "";
+  private tierChangedMs = Number.NEGATIVE_INFINITY;
   private shownPending = false;
   private shownType = "";
   private shownUpgradeError: UpgradeError | null | undefined = undefined;
@@ -198,31 +217,69 @@ export class RepairPanel {
     const b = Number.isFinite(x) && Number.isFinite(y) ? buildingAtPoint(world, x, y, BUILDING_TAP_TOLERANCE_M) : null;
     this.id = b ? b.id : 0;
     this.openedAtWave = world.waves.number;
-    this.pendingFrom = null;
   }
 
   close(): void {
     this.id = 0;
-    this.pendingFrom = null;
+  }
+
+  /** A new run: closed, and no upgrade of the last one waits. */
+  reset(): void {
+    this.close();
+    this.waiting.clear();
+    this.waitTick = -1;
+    this.quietId = 0;
+    this.tierChangedMs = Number.NEGATIVE_INFINITY;
+  }
+
+  /**
+   * The phone game, once per frame before its presses: whether the selected building's tier changed less than `quietMs` ago.
+   * Upgrade is the next tier's then, or gone with Move in its place: a second tap meant for the last tier must hit neither.
+   */
+  quiet(world: Readonly<World>, nowMs: number, quietMs: number): boolean {
+    const type = this.id === 0 ? "" : (buildingById(world, this.id)?.type ?? "");
+    if (this.id !== this.quietId) this.tierChangedMs = Number.NEGATIVE_INFINITY;
+    else if (type !== this.quietType) this.tierChangedMs = nowMs;
+    this.quietId = this.id;
+    this.quietType = type;
+    return nowMs - this.tierChangedMs < quietMs;
   }
 
   /** Story 5.9: Upgrade: the id to send (0 = nothing to send: closed, pending, or not mine). The panel stays open, pending. */
   pressUpgrade(world: Readonly<World>): number {
-    if (this.id === 0 || this.pendingFrom !== null || !this.upgradeShown) return 0;
+    if (this.id === 0 || this.upgradePending || !this.upgradeShown) return 0;
     const b = buildingById(world, this.id);
     if (!b) return 0;
-    this.pendingFrom = b.type;
+    this.waiting.set(b.id, { from: b.type, ticks: 0 });
     return this.id;
   }
 
-  /** Story 5.9: the server refused my upgrade (or solo did): no longer pending. */
+  /** Story 5.9: the server refused my upgrade (or solo did): no longer pending. It answers in order: the oldest one's answer. */
   upgradeRefused(): void {
-    this.pendingFrom = null;
+    for (const id of this.waiting.keys()) {
+      this.waiting.delete(id);
+      return;
+    }
   }
 
-  /** Story 5.9: an upgrade is waiting for the World to show the new tier. */
+  /** Story 5.9: an upgrade of the selected building is waiting for the World to show the new tier. */
   get upgradePending(): boolean {
-    return this.pendingFrom !== null;
+    return this.waiting.has(this.id);
+  }
+
+  /**
+   * Ends the waits that are over: the World shows another tier, the building is gone, or it has moved on for
+   * `pendingTimeoutMs` without an answer (counted in its own ticks: while the line is silent nothing can answer).
+   */
+  private stepWaiting(world: Readonly<World>): void {
+    const passed = world.tick === this.waitTick ? 0 : Math.min(WAIT_STEP_MAX_TICKS, Math.max(1, world.tick - this.waitTick));
+    this.waitTick = world.tick;
+    if (this.waiting.size === 0) return;
+    const timeout = (world.balance.controls.build.pendingTimeoutMs * TICK_RATE_HZ) / 1000;
+    for (const [id, w] of this.waiting) {
+      w.ticks += passed;
+      if (buildingById(world, id)?.type !== w.from || w.ticks >= timeout) this.waiting.delete(id);
+    }
   }
 
   /** Story 5.20: Sell / Take back: the id to send (0 = nothing: closed, not mine, or refused now); the panel closes when it sends. */
@@ -256,6 +313,7 @@ export class RepairPanel {
    * gives a teammate's display name (only called when the texts change). Returns whether it is open.
    */
   update(world: Readonly<World>, playerId: string, allowed: boolean, ownerName: (ownerId: string) => string, spentOn: (id: number) => number = () => 0, moving: (id: number) => boolean = () => false): boolean {
+    this.stepWaiting(world); // closed too
     if (this.id === 0) return false;
     // A hidden tab can sleep through a whole wave (3.7 review): the panel belongs to one build phase.
     if (world.waves.number !== this.openedAtWave) {
@@ -267,8 +325,7 @@ export class RepairPanel {
       this.id = 0; // repairs over for now, or destroyed meanwhile (Story 3.5)
       return false;
     }
-    if (this.pendingFrom !== null && b.type !== this.pendingFrom) this.pendingFrom = null; // the state shows the new tier
-    const pending = this.pendingFrom !== null;
+    const pending = this.upgradePending;
     const step = b.ownerId === playerId ? upgradeStep(world, b.type) : null;
     this.upgradeErrorNow = step ? upgradeError(world, playerId, b.id) : null;
     // Story 7.4 (K5, decision 7.4 D2): the 5.21 action bar hides Upgrade for a player without Barricade upgrades.
