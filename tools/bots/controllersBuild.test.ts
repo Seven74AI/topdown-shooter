@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, HAND_LOOK, S2C, buildingStats, buildingTypeIds, ownedCount, skipWave, type Building, type World } from "@topdown/shared";
+import { C2S, HAND_LOOK, S2C, buildingStats, buildingTypeIds, cardPrice, ownedCount, skipWave, type Building, type World } from "@topdown/shared";
 import { TvHands } from "../../apps/client/src/net/tvHands";
+import { placeRefusalText } from "../../apps/client/src/scenes/placement";
 import { shopStore } from "../../apps/client/src/ui/shopStore";
 import { bootTestServer } from "../../apps/server/src/test/bootTestServer";
 import { autoReconnect, sleep } from "../../apps/server/src/test/screenKit";
@@ -65,7 +66,7 @@ async function findPlace(p: Phone): Promise<void> {
 }
 
 describe("shop and building with controllers on a real server", () => {
-  it("carry → the TV shows it green in front of me → Place: it stands on that cell, paid; the next one is in hand; Undo gives it back", async () => {
+  it("carry → the TV shows it green in front of me → Place: it stands on that cell, paid; the next one is in hand and stands where it was shown; Undo gives each back", async () => {
     const { t, w, phones, hands } = await start(1);
     const p = phones[0]!;
     expect(p.screen!.shown).toMatchObject({ shop: true, build: true, place: false, undo: false });
@@ -80,9 +81,19 @@ describe("shop and building with controllers on a real server", () => {
     const price = buildingStats(w.balance, WOOD)!.price;
     expect(wallet(w, 0)).toBe(2000 - price);
     await vi.waitFor(() => expect(p.screen).toMatchObject({ build: { carry: { label: `Wood barricade · $${price}` }, owned: 1, undo: true }, view: { money: 2000 - price } }), soon);
-    await p.tap("undoHeld");
-    await vi.waitFor(() => expect(mine(w, 0)).toHaveLength(0), soon);
-    expect(wallet(w, 0)).toBe(2000);
+    // the chain's second one, on the cell the TV shows
+    await sleep(700);
+    if (!p.screen!.build!.carry!.ok) await findPlace(p);
+    const next = { ...hands.live(0)! };
+    expect(next.gx !== shown.gx || next.gy !== shown.gy).toBe(true);
+    await p.tap("place");
+    await vi.waitFor(() => expect(mine(w, 0)).toHaveLength(2), soon);
+    expect(mine(w, 0)[1]).toMatchObject({ gx: next.gx, gy: next.gy, rot: next.rot });
+    expect(wallet(w, 0)).toBe(2000 - 2 * price);
+    await sleep(350);
+    await p.tap("undoHeld"); // the newest one
+    await vi.waitFor(() => expect(mine(w, 0).map((b) => [b.gx, b.gy])).toEqual([[shown.gx, shown.gy]]), soon);
+    expect(wallet(w, 0)).toBe(2000 - price);
     await p.tap("cancel");
     await vi.waitFor(() => expect(hands.live(0)).toBeNull(), soon);
     expect(p.screen!.shown.shop).toBe(true);
@@ -177,8 +188,12 @@ describe("shop and building with controllers on a real server", () => {
     const o = shopStore.get().offer!;
     const card = o.cards.findIndex((_, i) => (o.sold & (1 << i)) === 0);
     const before = wallet(w, 0);
+    const price = cardPrice(w.balance, o.cards[card]!, w.waves.number)!;
+    expect(price).toBeGreaterThan(0);
     p.host.buyCard(card, o.cards[card]!, null);
-    await vi.waitFor(() => expect(wallet(w, 0) < before || shopStore.get().message !== "").toBe(true), soon);
+    await vi.waitFor(() => expect(wallet(w, 0)).toBe(before - price), soon);
+    await vi.waitFor(() => expect(shopStore.get().offer!.sold & (1 << card)).not.toBe(0), soon);
+    await vi.waitFor(() => expect(shopStore.get().wallet).toBe(before - price), soon);
     skipWave(w);
     w.run.buildTicksLeft = 1;
     await vi.waitFor(() => expect(w.run.phase).toBe("wave"), soon);
@@ -218,7 +233,7 @@ describe("shop and building with controllers on a real server", () => {
     await Promise.all(phones.slice(0, 2).map((p) => p.tap("place")));
     await vi.waitFor(() => expect(w.buildings.list).toHaveLength(5), soon);
     const loser = mine(w, 0).length === 2 ? 1 : 0;
-    await vi.waitFor(() => expect(phones[loser]!.screen!.build!.note).not.toBe(""), soon);
+    await vi.waitFor(() => expect(phones[loser]!.screen!.build!.note).toBe(placeRefusalText("blocked", w.balance)), soon);
     expect(wallet(w, loser)).toBe(buildingStats(w.balance, WOOD)!.price); // nothing charged
     expect(wallet(w, 1 - loser)).toBe(0);
     expect(ownedCount(w, `p${loser}`)).toBe(1);

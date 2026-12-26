@@ -1,4 +1,4 @@
-import { C2S, DOWNTOWN_MAP, NEUTRAL_INPUT, REPAIR_ERRORS, S2C, SELL_ERRORS, UPGRADE_ERRORS, buildingStats, loadBalance, type PlaceError } from "@topdown/shared";
+import { C2S, DOWNTOWN_MAP, MOVE_ERRORS, NEUTRAL_INPUT, REPAIR_ERRORS, S2C, SELL_ERRORS, UPGRADE_ERRORS, buildingStats, loadBalance, type PlaceError } from "@topdown/shared";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import type { MutablePlayerInput } from "../input/InputRouter";
 import { FakeRoom, fakePlayer, fakeState } from "../net/fakeRoom";
@@ -6,7 +6,7 @@ import { NetSession } from "../net/session";
 import { placementHintText } from "../scenes/blockText";
 import { Placement, placeRefusalText, stepPlacement, type PlacementFrame, type PlacementHud } from "../scenes/placement";
 import { buildBarItems, pickRefusalText } from "../scenes/buildBar";
-import { repairRefusalText, sellRefusalText, upgradeRefusalText } from "../scenes/repairPanel";
+import { moveRefusalText, repairRefusalText, sellRefusalText, upgradeRefusalText } from "../scenes/repairPanel";
 import { NetSimHost } from "../sim/NetSimHost";
 import { shopStore } from "../ui/shopStore";
 import { voteStore } from "../ui/voteModel";
@@ -332,7 +332,8 @@ describe("the list, the buttons and the texts (AC 1, 3, 10)", () => {
     expect(base).toContain("menu");
     expect(at.build).toEqual([...base, "build", "ready", "shop"].sort());
     expect(at.carry).toEqual([...base.filter((b) => b !== "swap" && b !== "consumable"), "cancel", "place", "ready", "rotate"].sort());
-    expect(at.near).toEqual([...base, "build", "ready", "shop", "repair", "upgrade", "sell", "move"].filter((b) => b !== "upgrade" || at.near!.includes(b)).sort());
+    expect(at.near).toEqual([...base, "build", "ready", "shop", "repair", "upgrade", "sell", "move"].sort());
+    expect(at.menu).toEqual([]); // the menu covers it all
     for (const s of ["downed", "paused", "wave", "vote"]) for (const b of ["shop", "build", "undo", "cancel", "rotate", "place", "undoHeld", "repair", "upgrade", "sell", "move"]) expect(at[s], `${b} in ${s}`).not.toContain(b);
   });
 
@@ -347,7 +348,21 @@ describe("the list, the buttons and the texts (AC 1, 3, 10)", () => {
         rig.frame();
         expect(rig.room.sentOf(C2S.BUILDING_PLACE), reason).toHaveLength(1);
       }
-      rig.room.deliver(type, { reason });
+      let extra = {};
+      if (type === S2C.BUILDING_MOVE_REFUSED) {
+        rig.room.state.buildings.set("7", wood());
+        rig.run(700);
+        rig.tap("move");
+        rig.run(400);
+        rig.game.press("rotate");
+        rig.run(200);
+        rig.game.press("place");
+        rig.frame();
+        const sent = rig.room.sentOf(C2S.BUILDING_MOVE) as { id: number; seq: number }[];
+        expect(sent, reason).toHaveLength(1);
+        extra = { id: sent[0]!.id, seq: sent[0]!.seq };
+      }
+      rig.room.deliver(type, { reason, ...extra });
       rig.run(100);
       expect(text).not.toBe("");
       expect(rig.screen!.build!.note, `${type} ${reason}`).toBe(text);
@@ -358,7 +373,8 @@ describe("the list, the buttons and the texts (AC 1, 3, 10)", () => {
     for (const e of REPAIR_ERRORS) told(S2C.BUILDING_REPAIR_REFUSED, e, repairRefusalText(e));
     for (const e of UPGRADE_ERRORS) told(S2C.BUILDING_UPGRADE_REFUSED, e, upgradeRefusalText(e));
     for (const e of SELL_ERRORS) told(S2C.BUILDING_SELL_REFUSED, e, sellRefusalText(e));
-    expect(seen.size).toBe(places.length + REPAIR_ERRORS.length + UPGRADE_ERRORS.length + SELL_ERRORS.length);
+    for (const e of MOVE_ERRORS) told(S2C.BUILDING_MOVE_REFUSED, e, moveRefusalText(e));
+    expect(seen.size).toBe(places.length + MOVE_ERRORS.length + REPAIR_ERRORS.length + UPGRADE_ERRORS.length + SELL_ERRORS.length);
   });
 });
 

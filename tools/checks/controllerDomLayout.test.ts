@@ -61,7 +61,7 @@ const SETUP = `(async () => {
   const clean = { status: "alive", waiting: false, grab: "", reviveProgress: 0, buildReady: false, hp: 74, maxHp: 125, wallet: 12480, weapon0: "assault_rifle", weapon1: "flamethrower", ammo0: 24, ammo1: b.weapons.flamethrower ? 200 : 0, level0: 3, level1: 2, active: 0, reloadTicks0: 0, swapTicks: 0, consumable: consumableIndex(b, "molotovs"), consumableCount: 2, vote: 0 };
   const st = { phase: "wave", frozen: false, resumeIn: 0, buildTicksLeft: 580, voteTicksLeft: 180, endless: false };
   window.T = {
-    room, me, controllerRun, uiStore, linkStore,
+    room, me, players, controllerRun, uiStore, linkStore,
     set(p = {}, s = {}, held = 0, link = "ok") {
       Object.assign(me, clean, p);
       Object.assign(room.state, st, s);
@@ -143,11 +143,18 @@ const BUILD_STATES: typeof STATES = [
   { name: "near-mine-upgrade", js: "T.near('wood_barricade', 'p1', 20)", text: ["Repair", "Upgrade", "Move"] },
   { name: "near-teammates", js: "T.near('reinforced_barricade', 'p3', 20)", text: ["Repair"] },
   { name: "build-list", js: "T.empty(); T.press('build')", text: ["Build", "Wood barricade", "Auto-turret", "Close"], after: "T.controllerRun.current().closeBuildList()" },
+  { name: "refused", js: "T.empty(); T.room.deliver('building.upgrade_refused', { reason: 'not_unlocked' })", text: ["Shop", "Build", /not unlocked|unlock/i] },
+  { name: "shop", js: "T.empty(); T.room.deliver('shop.offered', { build: 12, rev: 1, cards: ['assault_rifle', 'grenade_launcher', 'shotgun', 'flamethrower', 'smg', 'medkit'], sold: 0, rerollPrice: 40, canReroll: true }); T.press('shop')", text: ["$12480", "Reroll $40", "Grenade launcher", "Flamethrower", "Repair: stand by a building", "Upgrade a barricade: stand by one of yours"], after: "T.controllerRun.current().build.shopAction({ type: 'close' })" },
+];
+/** … and with a building in hand. */
+const CARRY_STATES: typeof STATES = [
   { name: "carry", js: "T.carry('wood_barricade')", text: ["Rotate", "Place", "Cancel", "Wood barricade", "Ready"], after: "T.press('cancel')" },
   { name: "carry-blocked", js: "T.carry('auto_turret').then(() => { T.room.state.buildings.set('9', { type: 'auto_turret', owner: 'p3', gx: 0, gy: 0, rot: 0, hp: 9, trap: 0 }); const c = T.controllerRun.current().build.cell; Object.assign(T.room.state.buildings.get('9'), { gx: c.gx, gy: c.gy }); return new Promise((r) => setTimeout(r, 900)); })", text: ["Auto-turret", "Overlaps a building"], after: "T.press('cancel')" },
   { name: "carry-longest", js: "T.near('reinforced_barricade', 'p1', 20).then(() => T.press('move')).then(() => new Promise((r) => setTimeout(r, 700)))", text: ["Move Reinforced barricade · free", "Place"], after: "T.press('cancel')" },
-  { name: "refused", js: "T.empty(); T.room.deliver('building.upgrade_refused', { reason: 'not_unlocked' })", text: ["Shop", "Build", /not unlocked|unlock/i] },
-  { name: "shop", js: "T.empty(); T.room.deliver('shop.offered', { build: 12, rev: 1, cards: ['assault_rifle', 'grenade_launcher', 'shotgun', 'flamethrower', 'smg', 'medkit'], sold: 0, rerollPrice: 40, canReroll: true }); T.press('shop')", text: ["$12480", "Reroll $40", "Grenade launcher", "Flamethrower", "Repair: stand by a building", "Upgrade a barricade: stand by one of yours"], after: "T.controllerRun.current().build.shopAction({ type: 'close' })" },
+  // the reason's longest texts: a spawn point, a teammate with the longest name, the money
+  { name: "carry-reason-spawn", js: "T.empty(); (() => { const w = T.controllerRun.host.world; const s = w.map.spawnPoints.find((p) => p.minStage === 1 && p.x > 3 && p.x < 40 && p.y < 3); T.set({ x: s.x, y: s.y + 2 }, { phase: 'build' }); })(); T.press('build').then(() => T.controllerRun.current().pickBuilding('wood_barricade')).then(() => new Promise((r) => setTimeout(r, 700)))", text: ["Wood barricade", "Too close to a zombie spawn"], after: "T.press('cancel')" },
+  { name: "carry-reason-name", js: "T.players[2].name = 'WWWWWWWWWWWWWWWW'; T.carry('auto_turret').then(() => { const c = T.controllerRun.current().build.cell; Object.assign(T.players[2], { x: c.gx / 2 + 0.5, y: c.gy / 2 + 0.5 }); return new Promise((r) => setTimeout(r, 900)); })", text: ["WWWWWWWW", "is standing there"], after: "Object.assign(T.players[2], { x: 0, y: 0, name: 'Wilhelmina' }); T.press('cancel')" },
+  { name: "carry-reason-money", js: "T.carry('auto_turret').then(() => { T.me.wallet = 99; return new Promise((r) => setTimeout(r, 500)); })", text: ["Auto-turret", "(you have $99)"], after: "T.press('cancel')" },
 ];
 
 describe.skipIf(!pw)("the controller in a real browser", () => {
@@ -195,7 +202,7 @@ describe.skipIf(!pw)("the controller in a real browser", () => {
     return { page, cdp, requests, workers, errors, before };
   }
 
-  for (const [what, states] of [["every state", STATES], ["shop and building", BUILD_STATES]] as const)
+  for (const [what, states] of [["every state", STATES], ["shop and building", BUILD_STATES], ["carrying", CARRY_STATES]] as const)
     it.for(SIZES)(`${what} at $w × $h, notch $left`, async (s, ctx) => {
       if (!browser) return ctx.skip();
       const { page, errors, workers } = await open(s);

@@ -18,7 +18,7 @@ As a player, I want to shop on my phone and place buildings on the TV, so that a
 2. **Shop:** today's shop on my phone with my cards, items, upgrades, money and refusal texts. Same rules, prices and rerolls. It closes by itself when the wave starts.
 3. **Build list:** the buildings I may place, with price, count and limit, greyed out as today (`tileState`, `pickError`).
 4. **Carry:** after a pick, my building is shown on the TV in front of my survivor, in my colour, green or red as today. The move stick walks and carries it. The phone shows **Rotate, Place, Cancel**, the name, the price and the reason when it can't stand there.
-5. **What I see is what I place:** the building lands on the cell the TV showed when I tapped Place, or the refusal is shown on my phone. It never lands somewhere else without a word.
+5. **What I see is what I place:** the building lands on the cell the TV showed when I tapped Place, or the refusal is shown on my phone. It never lands somewhere else without a word. *Ruling (main session, 2026-12-25):* standing still it must be the cell shown; tapped while walking, one 0.5 m step off is accepted, because the result shows at once and Undo is there.
 6. The carried building follows the survivor on the TV smoothly: at most 150 ms behind the thumb on a 50 ms ± 10 line.
 7. **Repair, upgrade, sell and move** a building near me: the phone shows the choices with prices when I stand by it, and the TV marks which building it is, in my colour. Undo and placing several in a row work as today.
 8. All four can shop and build at the same time. Two carried buildings on one cell: the server decides, and the loser reads why.
@@ -96,24 +96,27 @@ Shifting the 40 ms by ± 15 ms or more matches fewer pictures on the clean line.
 - A building's buttons take the weapon plate's place, in a build phase only. The nearest building within 1.2 m of my body counts; it keeps its buttons 0.3 m longer.
 - A teammate's building offers Repair only (as today). "Take back" reads "Sell +$40" on the narrow button; a screen reader gets the full wording.
 - No dragging on a controller: the move stick takes a pinned building (a chain's next one, one being moved) along again.
-- A button that has just appeared ignores a tap for `barQuietMs`, so a thumb never hits what slid under it.
+- **When a tap is ignored** (all `barQuietMs`, 300 ms): the shop, building and hand buttons after a pick, after the hand empties and after the ping wheel closes; a building's own buttons when it is another building or another tier; every button of the screen, ☰ included, after the shop, the list or the menu closes. Not every button that appears: one the server's answer brings (Undo after a Place) takes a tap at once.
+- **Place waits for the TV:** it does nothing until the TV shows this pick, and never within 300 ms of the Place before it. After Rotate it waits for the turned building and then places that; the wave, going down, Cancel, the menu or a lost line drop it.
 - With the shop or the list open my survivor stands still. Opening the menu puts a carried building away (as today).
 - Refusals take the wave line's place for a moment.
 - The shop's hint "tap a building" reads "stand by a building" on a controller.
 
 ### Verified
 
-- Unit: `ControllerBuild.test.ts` (cell, rotation, colour and reason against the phone game's own `NetSimHost` + `stepPlacement`, frame by frame, 7 buildings × 4 places × 5 ways; the TV's cell on Place; every refusal's text; the buttons in 8 states; put away in 5 cases), `tvHands.test.ts`, `controllerLayout.test.ts`.
+- Unit: `ControllerBuild.test.ts` (cell, rotation, colour and reason against the phone game's own `NetSimHost` + `stepPlacement`, frame by frame, 7 buildings × 4 places × 5 ways; the TV's cell on Place; the texts of every place, move, repair, upgrade and sell refusal (the shop's own are the shop store's, tested there); the buttons in 8 states; put away in 5 cases), `tvHands.test.ts`, `controllerLayout.test.ts`.
 - Real server: `RunRoom.hand.test.ts` (TV only, refusals, the TV's round trip); `tools/bots/controllersBuild.test.ts` with a TV and 4 controllers (every case of "Tests" above; the wave starting on the very moment of a Place).
 - Real browser: `controllerDomLayout.test.ts`, 10 new states at 5 sizes: nothing overlaps, is cut, leaves the safe area or is under 44 px.
 - `npx tsx tools/tv/tvBuildPages.ts <out>`: the real `/tv` page and two real controller pages (844 × 390 and 568 × 320), touch events only, on one real server. Pictures of all steps looked at: list, green and red, refused, placed with the next in hand, the mark, moving, the shop, stage 5 with a view each, the wave starting. No page errors.
 
 - `npm run gate:fast`: green (7 813 tests, typecheck, lint, release check). The normal game's ghost, shop, placement and screen tests pass unchanged; four wiring checks now look for a moved line in its new file (`lateJoinHostWiring`, `reconnectWiring`, `pingWiring`, `progressionWiring`).
 
+- After the review: `npx tsx tools/tv/tvBuildViews.ts <out>`: three views, and a barricade across the line between two, looked at. At the line its end is cut off, and its name runs a little into the neighbour's view; both stay readable. The reason plate with its longest texts (a zombie spawn, a 16-letter name, the money) fits at all 5 sizes.
+
 ### Not verified
 
 - A real TV, real phones, the feel with real players (16.9).
-- The carried building in a forced blackout, and in three or four views. 16.5 changes the darkness: look at `8b-dark-and-split` again after the merge.
+- The carried building in a forced blackout, and in four views. 16.5 changes the darkness: look at `8b-dark-and-split` again after the merge.
 
 ### Notes for the merge
 
@@ -127,10 +130,31 @@ Shifting the 40 ms by ± 15 ms or more matches fewer pictures on the clean line.
 
 ### File List
 
-New: `apps/client/src/controller/{ControllerBuild,ControllerWorld}.ts`, `ControllerBuild.test.ts`; `apps/client/src/net/{tvHands,mirrorPlayer}.ts`, `tvHands.test.ts`; `apps/client/src/render/{PlacementPreview,TvHandsView}.ts`; `apps/client/src/sim/RunRequests.ts`; `apps/client/src/ui/shopFlow.ts`; `apps/server/src/rooms/RunRoom.hand.test.ts`; `tools/bots/{controllerPhone,controllersBuild.test}.ts`; `tools/tv/{pagesRig,tvBuildPages,tvHandDelay}.ts`.
+New: `apps/client/src/controller/{ControllerBuild,ControllerWorld}.ts`, `ControllerBuild.test.ts`; `apps/client/src/net/{tvHands,mirrorPlayer}.ts`, `tvHands.test.ts`; `apps/client/src/render/{PlacementPreview,TvHandsView}.ts`; `apps/client/src/sim/RunRequests.ts`; `apps/client/src/ui/shopFlow.ts`; `apps/server/src/rooms/RunRoom.hand.test.ts`; `tools/bots/{controllerPhone,controllersBuild.test}.ts`; `tools/tv/{pagesRig,tvBuildPages,tvBuildViews,tvHandDelay}.ts`.
 
-Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLayout,controllerRun}.ts`, `controllerLayout.test.ts`; `apps/client/src/net/session.ts`; `apps/client/src/render/{BuildingView,ghostGlide}.ts`; `apps/client/src/scenes/GameScene.ts`; `apps/client/src/sim/NetSimHost.ts`; `apps/client/src/ui/{ControllerScreen,ShopScreen}.tsx`, `shopStore.ts`, `overlay.css`; `apps/server/src/net/{limits,messageGuard}.ts`, `messageGuard.test.ts`; `apps/server/src/rooms/RunRoom.ts`; `packages/shared/src/{index,net/messages,config/balanceSchema}.ts`, `config/balance/controls.json`, `config/balance.test.ts`, `zombies/carCorner.test.ts`; `docs/native/protocol-log.md`; `tools/bots/controllersInRun.test.ts`; `tools/checks/{controllerDomLayout,lateJoinHostWiring,pingWiring,progressionWiring,reconnectWiring}.test.ts`; `tools/tv/{tvPages,tvRig}.ts`; `sprint-status.yaml` (this story's line).
+Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLayout,controllerRun}.ts`, `controllerLayout.test.ts`; `apps/client/src/net/session.ts`, `session.test.ts`; `apps/client/src/render/{BuildingView,ghostGlide}.ts`, `ghostGlide.test.ts`; `apps/client/src/scenes/GameScene.ts`; `apps/client/src/sim/NetSimHost.ts`; `apps/client/src/ui/{ControllerScreen,ShopScreen}.tsx`, `shopStore.ts`, `overlay.css`; `apps/server/src/net/{limits,messageGuard}.ts`, `messageGuard.test.ts`; `apps/server/src/rooms/RunRoom.ts`; `packages/shared/src/{index,net/messages,config/balanceSchema}.ts`, `config/balance/controls.json`, `config/balance.test.ts`, `zombies/carCorner.test.ts`; `docs/native/protocol-log.md`; `tools/bots/controllersInRun.test.ts`; `tools/checks/{controllerDomLayout,lateJoinHostWiring,pingWiring,progressionWiring,reconnectWiring}.test.ts`; `tools/tv/{tvPages,tvRig}.ts`; `sprint-status.yaml` (this story's line).
 
 ### Change Log
 
 - 2026-12-25: built.
+- 2026-12-26: review findings fixed (4 medium, 11 low).
+
+## Senior Developer Review (AI)
+
+2026-12-25, a fresh session, head `de589a5`. Outcome: changes needed (0 high, 4 medium, 11 low). The server's money and placement rules hold. Every finding was checked against the code; none was wrong.
+
+- [x] **M1** A double tap on Place bought a second building on a cell the TV hadn't shown. Fixed: `HandSender.shownAt` gives nothing until this pick's first cell is on the TV, and Place then does nothing; nor within 300 ms of the last Place. Test: every gap from 1 to 36 frames on a 50 and a 400 ms line.
+- [x] **M2** Undo was lost after the menu, a link blip or a freeze, and an armed one forgotten. Fixed as `GameScene.updateUndo` (standing and shown are two things); nothing of it runs while the line is down or the room waits.
+- [x] **M3** A double tap on Upgrade bought two tiers. Fixed: the building's buttons wait when its type changes. The phone game does the same: `deferred-work.md`.
+- [x] **M4** A double tap on Close opened ☰. Fixed for every button and every page (list, shop, menu, also when the wave closes them).
+- [x] **L1** Rotate then Place at once sent the old rotation. Place waits for the turn.
+- [x] **L2** The ping chips lie over Build, Move and Undo on the smallest phone: those wait when the wheel closes.
+- [x] **L3** Shop and Build in one frame opened both. One page.
+- [x] **L4** From one building over open ground to another: its buttons wait. Only they do now, no longer Shop, Build and Undo, which would have been dead while walking along a row of buildings.
+- [x] **L5** The shop's barricade hint says "stand by one of yours" on a controller.
+- [x] **L6** Without Chromium the DOM cases are skipped again, not green.
+- [x] **L7** Tests: the loser's own text, the bought card's price and sold mark, the chain's second building, the move refusals, the menu's buttons, Upgrade by name, a room without a TV.
+- [x] **L8** No object or function made per frame in `ControllerBuild` and `shopFlow`.
+- [x] **L9** The TV's round trip is forgotten when it leaves, changes, or the room starts again.
+- [x] **L10** A glide of 0 s is at the new spot at once (was NaN).
+- [x] **L11** The comment says ms.

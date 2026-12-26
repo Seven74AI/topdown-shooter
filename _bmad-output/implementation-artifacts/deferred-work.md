@@ -210,6 +210,10 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 - **A bot can still end with only fire in two forced cases** (owner: main session; bots only, the sims never hit them). `botPolicy.ts › errand` steps off a crate only when no other errand comes first: (1) both crates have landed (or a survivor waits) and the bot stands on the Radio's with its gun in hand; (2) it revives a mate who lies on the crate.
 - **A bot can bounce at a crate's edge** while its target stands exactly behind the crate and never moves (zombies frozen by the test). With live zombies it always ended (44 of 44).
 
+## From Story 16.7 (2026-12-26)
+
+- **Phone game: a double tap on Upgrade can buy two tiers** (medium; owner: main session; review M3 of 16.7, fixed there for controllers only). `RepairPanel.pressUpgrade` refuses only until the World shows the new tier, and `GameScene.ts:1914` has no quiet time after it. Seen with the panel on a real World: press, the wood barricade is reinforced ($50), the very next press sends the metal one ($70). By hand it takes a second tap after the server's answer (about a round trip later) while the button is in the same place; not tried in a browser. The controller's fix: 300 ms (`barQuietMs`) without a press when the building's type changes.
+
 ## From Story 15.8 (2026-12-25)
 
 - **Ten ordinary zombies wedge at (25, 25) on Downtown and the wave never ends: a real bug, not a flaky run, and it is on plain master (4e32f7c) too** (owner: main session; crowd pushing against solids, `zombieAi.ts` pass 2). From decay stage 3 on, the sandbags `sandbags_south` (x 22.5 to 25.5, y 22.5 to 23.5) and the car `curb_car_south` (x 26 to 28, y 24 to 28.5) leave a 0.5 m slot, and ten bodies come to rest against both.
