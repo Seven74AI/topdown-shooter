@@ -8,3 +8,5 @@
 - Pictures from the running game: `npx tsx docs/art/tv-display/src/capture.ts <out folder> <stage> [dark] [people]`.
 
 The split is the game's own code (`ScreenLayout`, `SplitMap`). The fight is a simple demo.
+
+**Picked by the designer, 2026-12-26:** PL A (along the bottom), TP A (top middle), BO A (at the top), LN B (player colours). Build: Story 16.6 part B.

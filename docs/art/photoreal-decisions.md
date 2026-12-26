@@ -472,3 +472,7 @@ Designer: "OK: S2 S3 Z1 Z2 Z3 Z4 O2 O3 O4 O5 O6 T1 T2 T3 T4 T5 T6 T7 T8 T9 / S1 
 - **Smart turret:** **7 damage per bullet** (was "same 3 damage"); only the owner upgrades, in the break, back to full health; repair $300; sell $600 in the same break, $300 later.
 - **Turret action plan** (`docs/art/14-6/plan.html`): every proposal on the page accepted.
 - **Sound:** the Crawler's breath (`z_rasp`) goes too.
+
+## TV display, Story 16.6 (2026-12-26)
+
+Designer: "PL: A (Along the bottom) / TP: A (Top middle) / BO: A (At the top) / LN: B (Player colours)". Page: `docs/art/tv-display/index.html`.
