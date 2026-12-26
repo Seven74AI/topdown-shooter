@@ -72,3 +72,5 @@ Note each one tried on the TV computer as working or not: Chrome, Edge, Safari (
 ## After
 
 Send the answers to the project session. Findings become fixes; then Epic 16 is closed.
+
+Answer page with tap buttons: `docs/playtests/tv-game-night/index.html` (one file, opens from disk; built from this list).

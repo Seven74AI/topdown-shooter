@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>TV game night answers</title>
+<meta name="claude:search" content="Answer sheet for testing a zombie shooter's TV mode on a real TV with phones as controllers. Each line of the test gets a tap on Fine, Bothers me, Broken or Not tried and an optional note, then one button copies the whole answer as text. Dark page with large tap buttons, a playtest checklist or feedback form.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#15181b;--panel:#20252a;--ink:#f2f4f6;--dim:#a9b2bb;--line:#3b434b;--amber:#f0a640;--ok:#7fd08a;--mid:#f0c060;--bad:#ff8a7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:auto;padding:18px 16px 60px}
+h1,h2{font-weight:650;line-height:1.2;margin:0;text-wrap:balance}h1{font-size:28px}h2{font-size:21px;margin-top:30px;padding-top:18px;border-top:1px solid var(--line)}
+p{margin:8px 0;max-width:66ch}.dim{color:var(--dim);font-size:15px}
+ol{margin:8px 0;padding-left:22px}li{margin:5px 0}
+.q{padding:14px 0 6px}.q p{margin:0 0 8px}.q b{color:var(--amber);margin-right:6px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+button{font:600 15px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:46px;padding:6px 4px;cursor:pointer}
+button[aria-pressed=true]{color:#15181b}
+button[data-v=fine][aria-pressed=true]{background:var(--ok);border-color:var(--ok)}
+button[data-v=bothers][aria-pressed=true]{background:var(--mid);border-color:var(--mid)}
+button[data-v=broken][aria-pressed=true]{background:var(--bad);border-color:var(--bad)}
+button[data-v=skip][aria-pressed=true]{background:var(--dim);border-color:var(--dim)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input,textarea{width:100%;background:#0f1214;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:9px 10px;font:16px/1.4 system-ui,sans-serif;margin-top:6px}
+textarea{resize:vertical}
+label{display:block;margin-top:14px;font-weight:600}
+#copy{background:var(--amber);border-color:var(--amber);color:#1a1204;width:100%;min-height:52px;font-size:17px;margin-top:10px}
+#count{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);z-index:2}
+</style></head><body><main>
+<h1>TV game night</h1>
+<p>One evening on the real TV: first 2 phones, then 4. Tap an answer per line as you go; notes are optional. Your taps are kept on this device if the page is closed.</p>
+<h2 style="border:0;padding:0;margin-top:18px">Before you start</h2>
+<ol>
+<li>TV: game mode on. Computer: Chrome in full screen, sound through the TV.</li>
+<li>Open hordes.sevend.io/tv on the computer and click once on the page for sound.</li>
+<li>Phones on the same Wi-Fi, battery above half. Phones stay silent in TV mode.</li>
+</ol>
+<p id="count" class="dim" role="status"></p>
+<div id="qs"></div>
+<h2>Browsers tried</h2>
+<label for="br">Which worked, which didn't</label><textarea id="br" rows="2" placeholder="For example: Chrome on the computer fine, iPhone Safari fine"></textarea>
+<h2>Your answer</h2>
+<label for="notes">Anything else</label><textarea id="notes" rows="3"></textarea>
+<label for="out">Text to send</label><textarea id="out" rows="8" readonly></textarea>
+<button id="copy">Copy answer</button><p id="msg" class="dim" role="status"></p>
+</main>
+<script>
+const G=[["Joining", [["J1", "The phone's camera reads the QR code from the sofa."], ["J2", "Joining takes under half a minute per phone."]]], ["Control", [["C1", "Delay between thumb and survivor: can you forget it?"], ["C2", "Aiming and shooting without looking at the phone."], ["C3", "The phone's own stats (health, ammo, money): do you look down too often?"], ["C4", "Vibration on the phone when hurt."]]], ["The picture", [["P1", "Smoothness with 2 views, and with 4 in a fight. If the TV writes that this computer is slow, note it."], ["P2", "The slanted split: do you always know which part is yours?"], ["P3", "Views joining and splitting as you meet and part: pleasant or dizzying?"], ["P4", "Lines in the players' colours, the plates along the bottom, wave and news at the top: readable from the sofa?"], ["P5", "Darkness and fog in each view."], ["P6", "Zombies appearing close to a small view: fair or cheap?"], ["P7", "A sign (news, the vote) turns see-through while a survivor stands under it: can you still read the vote?"]]], ["Sound", [["S1", "Loudness of guns against the crowd with everyone firing."], ["S2", "Left and right: does a sound come from where you see it?"], ["S3", "Anything missing? (No sound today for: empty weapon, buying, being revived.)"]]], ["Shop and building", [["B1", "Shopping on the phone while the others shop too."], ["B2", "Placing a barricade or turret on the TV with the phone."]]], ["The whole evening", [["W1", "Vote, escape film and Results on the TV."], ["W2", "A second run in the same room."]]], ["The rough cases", [["R1", "Lock a phone for 10 seconds in a wave, unlock: back in the game?"], ["R2", "A phone takes a call or switches to another app and comes back."], ["R3", "Reload the TV page in a wave (F5): the run goes on, and the TV asks for a click for sound."], ["R4", "The host's phone leaves: another phone becomes host and says so."], ["R5", "Everybody leaves in a build phase; come back later and continue the saved game from the TV's lobby."], ["R6", "A fifth phone tries to join: it is told the room is full."]]]];
+const V=[["fine","Fine"],["bothers","Bothers me"],["broken","Broken"],["skip","Not tried"]];
+const KEY="tv-game-night-v1";
+let S={a:{},n:{},br:"",notes:""};
+const hot=window.claude&&window.claude.hot;
+const $=(s)=>document.querySelector(s);
+const total=G.reduce((n,g)=>n+g[1].length,0);
+function load(d){
+  let saved=d&&d.a?d:null;
+  if(!saved){try{saved=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}}
+  if(saved&&saved.a)S=Object.assign(S,saved);
+  build();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function build(){
+  const qs=$("#qs");
+  for(const [title,items] of G){
+    const h=document.createElement("h2");h.textContent=title;qs.append(h);
+    for(const [id,text] of items){
+      const d=document.createElement("div");d.className="q";
+      const p=document.createElement("p");const b=document.createElement("b");b.textContent=id;p.append(b,text);d.append(p);
+      const row=document.createElement("div");row.className="row";row.setAttribute("role","group");row.setAttribute("aria-label",id);
+      for(const [v,label] of V){
+        const bt=document.createElement("button");bt.type="button";bt.dataset.v=v;bt.textContent=label;
+        bt.setAttribute("aria-pressed",String(S.a[id]===v));
+        bt.onclick=()=>{if(S.a[id]===v)delete S.a[id];else S.a[id]=v;row.querySelectorAll("button").forEach((x)=>x.setAttribute("aria-pressed",String(S.a[id]===x.dataset.v)));paint()};
+        row.append(bt);
+      }
+      d.append(row);
+      const inp=document.createElement("input");inp.type="text";inp.placeholder="Note";inp.setAttribute("aria-label","Note for "+id);inp.value=S.n[id]||"";
+      inp.oninput=()=>{if(inp.value)S.n[id]=inp.value;else delete S.n[id];paint()};
+      d.append(inp);qs.append(d);
+    }
+  }
+  $("#br").value=S.br;$("#notes").value=S.notes;
+  $("#br").oninput=()=>{S.br=$("#br").value;paint()};
+  $("#notes").oninput=()=>{S.notes=$("#notes").value;paint()};
+  paint();
+}
+function answer(){
+  const L=["TV game night answers"];
+  for(const [,items] of G)for(const [id] of items){
+    const v=S.a[id],lab=v?V.find((x)=>x[0]===v)[1]:"no answer";
+    L.push(id+": "+lab+(S.n[id]?" ("+S.n[id].trim()+")":""));
+  }
+  L.push("Browsers: "+(S.br.trim()||"none noted"));
+  L.push("Notes: "+(S.notes.trim()||"none"));
+  return L.join("\n");
+}
+function paint(){
+  $("#count").textContent=Object.keys(S.a).length+" of "+total+" answered";
+  $("#out").value=answer();
+  save();
+}
+$("#copy").onclick=async()=>{
+  const left=total-Object.keys(S.a).length,more=left?" "+left+" lines have no answer yet.":"";
+  try{await navigator.clipboard.writeText(answer());$("#msg").textContent="Copied."+more}
+  catch(e){const t=$("#out");t.focus();t.select();$("#msg").textContent="Copying is blocked here. The text above is selected: copy it by hand."+more}
+};
+if(hot&&hot.snapshot)hot.snapshot(()=>S);
+if(hot&&hot.ready)hot.ready(load);else load((hot&&hot.data)||{});
+</script>
+</body></html>

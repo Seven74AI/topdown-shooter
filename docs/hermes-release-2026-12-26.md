@@ -4,8 +4,8 @@ Message from the designer's project session to Hermes. **Deploy and report only:
 
 ## What and why
 
-- **Deploy `46ac1e00ad86415d1a842023c2c0db3d94608e1a`** (master, PR #110; its CI run on master is green, run 51904056986). Master has only documents after it. Use this commit, not `origin/master`: more work may land meanwhile.
-- By our notes the last deploy was `15a68bcd` on 2026-12-24. New since: Epic 15 (eight new zombies: Sleeper, Looter, Stalker, Firefighter, Lineman, Grabber, the Chained as a rope pair and as an owner with a dog; intro cards, sounds), Epic 16 so far (TV mode at `/tv`, not linked from the start screen), and a fix for a double tap on Upgrade. If the VPS runs another version, say which in the report.
+- **Deploy `443564231d8718b5acba2bf60fd82f586429f78b`** (master, PR #111; its CI run on master is green, run 51935564880; it replaces `46ac1e00`, which lacked the TV's display. If `46ac1e00` is already deployed, deploy this one the same way). Master has only documents after it. Use this commit, not `origin/master`: more work may land meanwhile.
+- By our notes the last deploy was `15a68bcd` on 2026-12-24. New since: Epic 15 (eight new zombies: Sleeper, Looter, Stalker, Firefighter, Lineman, Grabber, the Chained as a rope pair and as an owner with a dog; intro cards, sounds), Epic 16 (TV mode at `/tv`, not linked from the start screen), and a fix for a double tap on Upgrade. If the VPS runs another version, say which in the report.
 - **No new database migration**, no change in `deploy/`, no new setting or secret.
 - Protocol 8 → 20: old browser tabs are told "A new version is out. Please reload."
 - Saved runs are kept and converted to a newer format (5 → 7) when they are loaded. **After a rollback** the older version can't read runs that were saved by the new one: say so in the report if you have to roll back.
@@ -14,7 +14,7 @@ Message from the designer's project session to Hermes. **Deploy and report only:
 
 1. Ask the designer for a quiet moment: a deploy ends any game in progress.
 2. Take a database backup first: `deploy/backup.sh` (exit code 2 = dump made, no off-VPS copy: report it). Check `df -h /`.
-3. `cd /root/topdown-shooter && git fetch origin && deploy/deploy.sh 46ac1e00ad86415d1a842023c2c0db3d94608e1a`
+3. `cd /root/topdown-shooter && git fetch origin && deploy/deploy.sh 443564231d8718b5acba2bf60fd82f586429f78b`
    - If it fails: run the exact `deploy/rollback.sh …` command it prints, and report the logs. **Never print or paste secrets.**
 4. Checks (report each result):
    - `https://hordes.sevend.io/api/health` → 200, and `docker compose -f deploy/docker-compose.yml ps`: `postgres` healthy, `server` and `web` up.
