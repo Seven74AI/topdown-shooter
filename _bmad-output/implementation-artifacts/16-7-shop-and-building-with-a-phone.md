@@ -4,7 +4,7 @@ baseline_commit: e3ddd97
 
 # Story 16.7: Shop and building with a phone
 
-Status: review
+Status: done
 
 Read first: `epics.md` › Epic 16, `16-3-phones-as-controllers.md`, `docs/art/tv-mode/index.html` (BD A is the pick: shop on the phone, place on the TV), the placement stories 5.18, 5.19 and 5.24 in this folder. The designer tests only at the end (16.9).
 
@@ -169,3 +169,4 @@ Changed: `apps/client/src/controller/{ControllerGame,ControllerHost,controllerLa
 - [ ] **R2** `RepairPanel.close()` forgets the upgrade still waiting for its answer. Shared with the phone game: `deferred-work.md` (owner: main session).
 
 Measured again by the reviewer: standing 15 of 15 exact; walking 40 exact, 5 one step off, 0 more; hand delay median 81 ms, max 117 ms.
+- Final commit `ba8951eb` (R1, records): read by the main session, nothing else changed; CI `gate` green. Merged as `f4ef804f` (PR #107).
