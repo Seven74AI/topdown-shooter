@@ -4,7 +4,7 @@ baseline_commit: 7960af6b
 
 # Story 16.6: TV display and sound
 
-Status: review (part A done, PR #110; part B built, 2026-12-26)
+Status: done (part A PR #110, part B PR #111, 2026-12-26)
 
 Read first: `epics.md` › Epic 16, stories `16-2` to `16-8` in this folder (`16-8` › Notes for Story 16.6 above all), `docs/art/tv-display/README.md` (the proposal page). The designer tests only at the end (16.9).
 
@@ -322,3 +322,9 @@ M1, M2, L1, L2, L3, L5, L7, L8 fixed; nothing high or medium. Two new lows:
 - N2: "Click once for sound" covers a bit of the ground at the bottom left until the click. Accepted by the main session.
 
 Part A merged as `46ac1e00` (PR #110), CI `gate` green. Part B waits for the four picks.
+
+### Part B re-review, round 1 (head `d5d3560d`): APPROVE
+
+No finding. M1 fixed (banner 0.385 to 0.536 over survivors, still readable, no flicker); the removed camera clamp could not act (by reading, three mutations caught by tests); the phone comparison, run on the head, 25 of 25 identical to master and fails on a one-step colour change; change A looks the same; names and the new-zombie card don't flicker. Notes, accepted by the main session: a trailer tool passing its own film shots has no lower zoom clamp any more; a plate that gives way is slightly more see-through (0.30 instead of 0.36); the HUD's ghost labels ignore the card.
+
+Merged as `44356423` (PR #111), CI `gate` green. Not verified anywhere: a real TV from 3 m, a graphics card, 3840x2160 in the browser: Story 16.9.

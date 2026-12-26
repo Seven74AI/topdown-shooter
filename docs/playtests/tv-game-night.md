@@ -2,11 +2,11 @@
 
 One evening, a computer plugged into the TV, first 2 phones, then 4. It is the only test of TV mode by people: everything before it was checked by programs. This page lists what only this evening can tell.
 
-Status: **not ready yet**. Ready when Story 16.6 part B (the TV's look) is merged and Hermes has deployed it.
+Status: **built; ready once Hermes has deployed `44356423` or later** (brief: `docs/hermes-release-2026-12-26.md`).
 
 ## Before the evening
 
-1. The deployed version includes the TV's look (ask the project session which commit).
+1. The deployed version is `44356423` or later (it has the TV's look).
 2. TV: **game mode on** (it cuts the TV's own delay). Computer: Chrome, full screen (F11), plugged into the TV by HDMI, sound through the TV.
 3. Open `https://hordes.sevend.io/tv` on the computer. **Click once** on the page so the browser lets the sound play.
 4. Phones: on the same Wi-Fi as the computer, battery above 50 %, sound off is fine (phones are silent in TV mode).
