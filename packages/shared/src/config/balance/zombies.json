@@ -293,7 +293,10 @@
     "wideSteerRings": 2,
     "wideStuckS": 2,
     "wideStuckProgressM": 0.25,
-    "wideStuckReachM": 2.5
+    "wideStuckReachM": 2.5,
+    "wideWedgeS": 1,
+    "wideBackS": 1.5,
+    "wideGiveWayM": 2
   },
   "flank": {
     "coneHalfAngleDeg": 45,

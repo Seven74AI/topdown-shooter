@@ -850,6 +850,42 @@ export function segmentHitsBuildings(world: Readonly<World>, x0: number, y0: num
   return false;
 }
 
+/**
+ * A round body of radius r can go straight from (x0, y0) to (x1, y1) without touching a map solid or a wall building. Exact at
+ * corners, where `segmentHitsBuildings` grows the box to a square: a body resting against a corner may leave it.
+ */
+export function bodyFitsAlong(world: Readonly<World>, x0: number, y0: number, x1: number, y1: number, r: number): boolean {
+  const list = world.buildings.list;
+  const solids = world.obstacles.solids;
+  for (let i = 0; i < solids.length; i++) {
+    const b = solids[i] as MapBox;
+    if (bodyMeetsBox(x0, y0, x1, y1, r, b.minX, b.minY, b.maxX, b.maxY)) return false;
+  }
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i] as Building;
+    if (b.solid && bodyMeetsBox(x0, y0, x1, y1, r, b.minX, b.minY, b.maxX, b.maxY)) return false;
+  }
+  return true;
+}
+function bodyMeetsBox(x0: number, y0: number, x1: number, y1: number, r: number, minX: number, minY: number, maxX: number, maxY: number): boolean {
+  if (Math.max(x0, x1) <= minX - r || Math.min(x0, x1) >= maxX + r || Math.max(y0, y1) <= minY - r || Math.min(y0, y1) >= maxY + r) return false;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  if (segmentHitsBox(x0, y0, dx, dy, minX, minY, maxX, maxY)) return true;
+  if (distanceToBox(x0, y0, minX, minY, maxX, maxY) < r || distanceToBox(x1, y1, minX, minY, maxX, maxY) < r) return true;
+  // apart: the nearest points are an end of the way or a corner of the box
+  const l2 = dx * dx + dy * dy;
+  for (let k = 0; k < 4; k++) {
+    const cx = k < 2 ? minX : maxX;
+    const cy = k % 2 === 0 ? minY : maxY;
+    const t = l2 > 0 ? Math.min(1, Math.max(0, ((cx - x0) * dx + (cy - y0) * dy) / l2)) : 0;
+    const ex = x0 + dx * t - cx;
+    const ey = y0 + dy * t - cy;
+    if (ex * ex + ey * ey < r * r) return true;
+  }
+  return false;
+}
+
 /** Distance from (x, y) to the box (0 inside). */
 export function distanceToBox(x: number, y: number, minX: number, minY: number, maxX: number, maxY: number): number {
   const dx = x - Math.min(maxX, Math.max(minX, x));
