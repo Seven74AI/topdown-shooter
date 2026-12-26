@@ -96,6 +96,11 @@ if (part === "all" || part === "fight") {
   startBossWarning(world);
   await wait(1500);
   await shoot(page, "boss-arrival");
+  put([[21, 1.2], [23, 1.8], [25, 2.2], [27, 2.5]]); // under the banner: it gives way
+  world.boss.stateTicks = 0; // (the warning goes on)
+  await wait(900);
+  if (world.boss.state !== BOSS_STATE.WARNING) throw new Error("the warning is over in its picture");
+  await shoot(page, "boss-arrival-top");
   const kind = { v: 0 };
   const hold = setInterval(() => {
     const b = world.boss;
