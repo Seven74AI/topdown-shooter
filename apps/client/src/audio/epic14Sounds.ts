@@ -17,6 +17,13 @@ const LATE_S = 1;
 /** Which of its two looks the Screamer or Riot zombie in slot `id` has (`ZombieView.newLook`); `generation`: the event's own (online), else the slot's. */
 export type LookOf = (world: Readonly<World>, id: number, generation?: number) => number;
 
+/** A TV: this frame's bounty has sounded. */
+let paidFrame = false;
+/** Before a frame's events. */
+export function epic14Frame(): void {
+  paidFrame = false;
+}
+
 /** Every event of the frame, once. Nothing sounds for `screamer.warned`: the warning is to be seen, not heard (designer). */
 export function epic14EventSound(e: SimEvent, world: Readonly<World>, localId: string, lookOf: LookOf): void {
   switch (e.type) {
@@ -27,7 +34,12 @@ export function epic14EventSound(e: SimEvent, world: Readonly<World>, localId: s
       if ((e.ageS ?? 0) <= LATE_S) playSfxAt("zombie_shield_hit", e.x, e.y, 0, 0, 0, lookOf(world, e.zombieId, e.generation));
       break;
     case "money.earned": // everybody is paid and gets their own event: heard once, wherever the Brute fell
-      if (e.reason === "bounty" && (e.playerId === localId || tvSound()) && (e.ageS ?? 0) <= LATE_S) playSfx("event_bounty_paid");
+      if (e.reason !== "bounty" || (e.ageS ?? 0) > LATE_S) break;
+      if (tvSound()) {
+        if (paidFrame) break; // Story 16.6: nobody there is "me", so the first one paid
+        paidFrame = true;
+      } else if (e.playerId !== localId) break;
+      playSfx("event_bounty_paid");
       break;
     case "turret.fired":
       if (e.newTarget) // Story 14.6: a Smart turret's first shot at a new target

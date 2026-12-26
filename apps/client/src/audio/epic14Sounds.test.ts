@@ -4,7 +4,8 @@ const calls = vi.hoisted(() => [] as unknown[][]);
 vi.mock("./placeholderSfx", () => ({ playSfxAt: (...a: unknown[]) => void calls.push(a), playSfx: (...a: unknown[]) => void calls.push(a) }));
 import type { SimEvent, World } from "@topdown/shared";
 import { PLAN } from "../render/newZombiePlan";
-import { epic14EventSound, shoveGruntSound, shoveHitSound, twistSound } from "./epic14Sounds";
+import { setTvSound } from "./ears";
+import { epic14EventSound, epic14Frame, shoveGruntSound, shoveHitSound, twistSound } from "./epic14Sounds";
 
 /** Epic 14's one-shot sounds: one cue per event, on the right one. */
 const world = {} as World;
@@ -50,6 +51,18 @@ describe("Epic 14: one cue per event", () => {
     send({ type: "money.earned", playerId: "me", amount: 5, reason: "kill" });
     send({ type: "money.earned", playerId: "me", amount: 50, reason: "bounty", ageS: 1.5 }); // a woken tab
     expect(calls).toEqual([["event_bounty_paid"]]);
+  });
+
+  it("Story 16.6: on a TV, where nobody is me, the bounty is asked for once a frame, whoever is told first", () => {
+    setTvSound(true);
+    for (const first of ["p2", "p3"]) {
+      epic14Frame();
+      for (const playerId of [first, "p1", "p4"]) send({ type: "money.earned", playerId, amount: 50, reason: "bounty" });
+    }
+    epic14Frame();
+    send({ type: "money.earned", playerId: "p1", amount: 5, reason: "kill" });
+    setTvSound(false);
+    expect(calls).toEqual([["event_bounty_paid"], ["event_bounty_paid"]]);
   });
 
   it("the twist's bell with its banner", () => {

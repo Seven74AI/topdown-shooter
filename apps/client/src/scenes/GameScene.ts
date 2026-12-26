@@ -105,7 +105,7 @@ import { positionalGain, positionalPan, setTvEars, setTvSound, tvSound } from ".
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
 import { LooterView } from "../render/LooterView";
 import { StalkerSounds } from "../render/StalkerSounds";
-import { epic14EventSound, sleeperRattleSound, twistSound } from "../audio/epic14Sounds";
+import { epic14EventSound, epic14Frame, sleeperRattleSound, twistSound } from "../audio/epic14Sounds";
 import { ObjectiveSound } from "../audio/objectiveWork";
 import { spitHitSound, zombieAttackSound, zombieDeathSound } from "../audio/animationSoundHooks";
 import { BossView } from "../render/BossView";
@@ -2718,6 +2718,7 @@ export class GameScene extends Phaser.Scene {
     this.buildSpend.watchUsed(host.world, localId); // Story 5.20 review M1: a med station that healed sells at the normal share
     this.updateUndo(host, menuOpen, shopOpen); // Story 5.20: after the boxes were matched (an armed undo sends here)
     const events = host.drainEvents();
+    epic14Frame();
     for (let i = 0; i < events.length; i++) {
       const e = events[i];
       if (!e) continue;
@@ -2768,7 +2769,9 @@ export class GameScene extends Phaser.Scene {
         // A teammate went down (and still is: a woken tab's backlog stays quiet once revived): say who,
         // with an alert; the pulsing edge arrow shows where and how long they have.
         this.stackBanner(`${host.playerInfo(e.playerId).name || "A teammate"} is down!`);
-        playSfx("player_teammate_downed");
+        const down = tvSound() ? host.world.players.get(e.playerId) : undefined;
+        if (down) playSfxAt("player_teammate_downed", down.x, down.y, TEAM_CUE_MIN_VOLUME); // Story 16.6: where they lie
+        else playSfx("player_teammate_downed");
       } else if (e.type === "zombie.killed" && e.killerId === localId && e.buildingId === undefined) {
         // Story 3.6: my turret's kills pay me (money.earned) but are not my kills.
         this.kills++;
@@ -2833,7 +2836,8 @@ export class GameScene extends Phaser.Scene {
           this.lootLine.untilMs = this.time.now + host.world.balance.loot.cue.toastS * 1000;
         }
         if (cue.sound !== "") {
-          if (e.type === "loot.dropped") playSfxHere(cue.sound, e.x, e.y);
+          const at = e.type === "loot.dropped" ? e : tvSound() ? host.world.players.get(e.playerId) : undefined; // Story 16.6: on a TV, where the bag or its finder is
+          if (at) playSfxHere(cue.sound, at.x, at.y);
           else playSfx(cue.sound);
         }
       } else if (e.type === "boss.telegraph") {
