@@ -716,7 +716,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.onMessage(C2S.BUILDING_HAND, this.net.guard(buildingHandSchema, (c, m) => this.onHand(c, m), "hand")); // Story 16.7
     this.onMessage(C2S.SHOP_UPGRADE, this.net.guard(shopUpgradeSchema, (c, m) => this.onShopUpgrade(c, m.weapon))); // Story 5.1
     this.onMessage(C2S.SHOP_BUY_ITEM, this.net.guard(shopBuyItemSchema, (c, m) => this.onShopBuyItem(c, m.item))); // Story 5.11
-    this.onMessage(C2S.HOST_REMOVE, this.net.guard(hostRemoveSchema, (c, m) => this.onHostRemove(c, m.playerId))); // Story 8.3 (D9)
+    this.onMessage(C2S.HOST_REMOVE, this.net.guard(hostRemoveSchema, (c, m) => this.onHostRemove(c, m.playerId, m.who))); // Story 8.3 (D9)
     this.onMessage(C2S.RUN_SAVE_QUIT, this.net.guard(runSaveQuitSchema, (c) => this.onSaveQuit(c))); // Story 8.5 (D12)
     this.onMessage(C2S.ADMIN_CHEAT, this.net.guard(adminCheatSchema, (c, m) => this.onAdminCheat(c, m))); // Story 10.12 ("other" bucket)
     this.onMessage(C2S.LOBBY_RESUME, this.net.guard(lobbyResumeSchema, (c, m) => this.onLobbyResume(c, m.savedRunId))); // Story 16.8
@@ -809,11 +809,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     };
     // The creator is host (slot 0); later joiners never take it over.
     if (this.members.size === 0) {
+      who: this.joinCounter,
       this.state.hostSlot = slot;
       this.hostKey = hostKeyOf(member); // review M5
     }
     this.members.set(client.sessionId, member);
-    this.state.players.set(playerId, new PlayerState({ slot, name: auth.name, ready: false, look: auth.look, seat: seatIdOf(member) }));
+    this.state.players.set(playerId, new PlayerState({ slot, name: auth.name, ready: false, look: auth.look, seat: seatIdOf(member), who: member.who }));
     this.attachClient(client, member);
     this.log.info({ playerId, slot }, "player_joined");
     this.askedLook.set(member, auth.rawLook);
@@ -1051,8 +1052,9 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       seatGen: ++this.seatCounter, // review H1: a new seat, even in a removed player's slot
     };
     this.members.set(client.sessionId, member);
+      who: this.joinCounter,
     this.waitingIds.add(playerId);
-    this.state.players.set(playerId, new PlayerState({ slot, name: auth.name, ready: false, look: auth.look, waiting: true, seat: seatIdOf(member) }));
+    this.state.players.set(playerId, new PlayerState({ slot, name: auth.name, ready: false, look: auth.look, waiting: true, seat: seatIdOf(member), who: member.who }));
     this.hordeStats.set(playerId, newHordeStats()); // J4: a waiting member watches the fight (horde frames from its spectate view)
     this.runNames.set(slot, auth.name);
     this.attachClient(client, member);
@@ -1222,7 +1224,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       ...(seat.seatGen !== undefined ? { seatGen: seat.seatGen } : {}), // review H1: the same seat
     };
     this.members.set(client.sessionId, member);
-    this.state.players.set(seat.playerId, new PlayerState({ slot: seat.slot, name: seat.name, ready: false, look: seat.look, seat: seatIdOf(member) }));
+    this.state.players.set(seat.playerId, new PlayerState({ slot: seat.slot, name: seat.name, ready: false, look: seat.look, seat: seatIdOf(member), who: member.who }));
+      who: this.joinCounter,
     this.hordeStats.set(seat.playerId, newHordeStats());
     this.attachClient(client, member);
     syncState(this.state, controller); // the seat's fields in the first patch
@@ -1442,7 +1445,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
    * (connected, held or waiting) or a remembered seat — in the lobby or a build phase. Never on yourself, never in a
    * wave, the vote or on Results. Anything else is ignored and logged `remove_refused {reason}`.
    */
-  onHostRemove(client: RunClient, playerId: string): void {
+  onHostRemove(client: RunClient, playerId: string, who?: number): void {
     const sender = this.members.get(client.sessionId);
     if (!sender) return;
     const refuse = (reason: string): void => this.log.info({ playerId: sender.playerId, target: playerId, reason }, "remove_refused");
@@ -1455,9 +1458,11 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const target = Array.from(this.members.values()).find((m) => m.playerId === playerId);
     if (target) return this.afterRemove(() => this.removeSeat(target, sender));
     for (const [key, seat] of this.rememberedSeats) if (seat.playerId === playerId) return this.afterRemove(() => this.removeRemembered(key, seat, sender));
+    if (this.lobbyResume.opening) return refuse("opening_save"); // Story 16.8: its answer moves the seats
     return refuse("unknown");
   }
 
+    if (target && who !== undefined && who !== target.who) return refuse("somebody_else"); // Story 16.8: sent before a saved run moved the seats
   /**
    * Stories 8.4–8.6 review L (E8-S10): in a build phase a fresh autosave follows a Remove at once — the save row no longer
    * lists the seat (its account is unlinked) and no older autosave can bring it back on a mid-wave shutdown.
@@ -2186,7 +2191,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       return;
     }
     if (this.lobbyResume.opening) {
-      this.log.info({ playerId: member.playerId, reason: "opening_save" }, "run_start_refused"); // Story 16.8: the host sees "Opening…"
+      this.log.info({ playerId: member.playerId, reason: "opening_save" }, "run_start_refused"); // Story 16.8: the host's Start is grey meanwhile (`OPENING_MAX_MS` at most: then the phone takes it back)
       return;
     }
     // Review L: a resumed run needs at least one of its own seats here (never a run of strangers on someone's save).
@@ -3115,7 +3120,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     }
     for (const id of [...this.state.players.keys()]) if (!old.some((o) => o.member.playerId === id)) this.state.players.delete(id);
     for (const { member, ready } of old) {
-      const fields = { slot: member.slot, name: member.name, ready, look: member.look, seat: seatIdOf(member) };
+      const fields = { slot: member.slot, name: member.name, ready, look: member.look, seat: seatIdOf(member), who: member.who };
       const player = this.state.players.get(member.playerId);
       if (player) Object.assign(player, fields);
       else this.state.players.set(member.playerId, new PlayerState(fields));

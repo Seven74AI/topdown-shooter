@@ -745,7 +745,8 @@ export const PING_SHOW_MS = 4000;
 export const PING_COOLDOWN_MS = 1200;
 // ── Story 8.3 (host remove) ──
 /** `host.remove` (Story 8.3): the seat to remove, by player id (`p0`–`p3`). */
-export const hostRemoveSchema = z.object({ playerId: z.string().regex(/^p[0-3]$/) }).strict();
+/** `who`: the `PlayerState.who` the host saw at that id: a saved game opened meanwhile can have put somebody else there (Story 16.8). */
+export const hostRemoveSchema = z.object({ playerId: z.string().regex(/^p[0-3]$/), who: z.number().int().min(1).max(65_535).optional() }).strict();
 export type HostRemove = z.infer<typeof hostRemoveSchema>;
 /** `player.removed` payload (Story 8.3): nothing (the reason is the message itself). */
 export type PlayerRemoved = Record<string, never>;

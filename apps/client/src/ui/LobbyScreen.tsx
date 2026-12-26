@@ -70,7 +70,7 @@ export function LobbyScreen() {
   const savesButton = tvHost && (resuming || saves.sheet || saves.list === null || (saves.list?.length ?? 0) > 0);
   const vp = useViewport();
   const [startTap, setStartTap] = useState<number | null>(null); // Stories 7.4/7.5: "Starting…" while the server reads progress
-  const [confirmRemove, setConfirmRemove] = useState<{ playerId: string; name: string } | null>(null); // Story 8.3 (H2)
+  const [confirmRemove, setConfirmRemove] = useState<{ playerId: string; name: string; who: number } | null>(null); // Story 8.3 (H2)
   const [hostWatch] = useState(() => new HostToastWatch()); // Story 8.3 (H1): "You are now the host", once
   const seenResume = useRef(lobby.resumeWave);
   useEffect(() => {
@@ -109,7 +109,11 @@ export function LobbyScreen() {
   }, [lobby.hostSlot, lobby.localPlayerId, lobby.players]);
   // Story 8.3: a confirm for someone who has left meanwhile closes.
   useEffect(() => {
-    if (confirmRemove && !lobby.players.some((p) => p.playerId === confirmRemove.playerId)) setConfirmRemove(null);
+    if (lobby.resumeWave > 0 || saves.sheet) setSheet(false);
+  }, [lobby.resumeWave, saves.sheet]);
+  // Story 8.3: a confirm for someone who has left meanwhile closes. Story 16.8: or who sits elsewhere now.
+  useEffect(() => {
+    if (confirmRemove && !lobby.players.some((p) => p.playerId === confirmRemove.playerId && (p.who ?? 0) === confirmRemove.who)) setConfirmRemove(null);
   }, [lobby.players, confirmRemove]);
   useEffect(() => {
     if (!notice) return;
@@ -304,7 +308,7 @@ export function LobbyScreen() {
                   style={at(c.remove)}
                   aria-label={`${MENU_TEXT.remove} ${p.name}`}
                   data-testid="lobby-remove"
-                  onClick={() => setConfirmRemove({ playerId: p.playerId, name: p.name })}
+                  onClick={() => setConfirmRemove({ playerId: p.playerId, name: p.name, who: p.who ?? 0 })}
                 >
                   ✕
                 </button>
@@ -394,7 +398,7 @@ export function LobbyScreen() {
               type="button"
               class="btn btn--danger"
               onClick={() => {
-                lobbyStore.remove(confirmRemove.playerId);
+                lobbyStore.remove(confirmRemove.playerId, confirmRemove.who);
                 setConfirmRemove(null);
               }}
             >

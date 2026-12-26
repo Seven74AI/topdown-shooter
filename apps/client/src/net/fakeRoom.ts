@@ -56,6 +56,7 @@ export function fakePlayer(slot: number, over: Partial<FakePlayer> = {}): FakePl
     trainReload: 0,
     waiting: false, // Story 8.2
     seat: "", // PR #9 review L1
+    who: 0, // Story 16.8
     boarded: false, // Story 12.2
     ...over,
   };

@@ -90,6 +90,8 @@ export interface PlayerStateView {
   readonly waiting: boolean;
   /** PR #9 review L1: the seat id (`playerId#gen`); Results match a teammate's loot find on it. */
   readonly seat?: string;
+  /** Story 16.8: this person's number in this room: it stays theirs when a saved game opened in the lobby moves them. */
+  readonly who?: number;
   /** Story 12.2: in the helicopter (the body is not drawn). Absent from an older server = false. */
   readonly boarded?: boolean;
   /** Story 15.7: a Grabber's hold (`player/grab.ts › readGrab`), "" for none; on change only. Absent from an older server = none. */
@@ -388,6 +390,7 @@ export const PLAYER_STATE_FIELDS = {
   seat: true, // PR #9 review L1
   boarded: true, // Story 12.2
   grab: true, // Story 15.7
+  who: true, // Story 16.8
 } as const satisfies Record<keyof PlayerStateView, true>;
 
 /** Story 3.4: `BuildingStateView`'s fields (the server schema and the `?lag` copy check against it). */

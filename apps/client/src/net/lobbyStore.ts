@@ -59,6 +59,8 @@ export interface LobbyPlayer {
   readonly waiting?: boolean;
   /** Story 8.1/8.3: the seat is held (reconnecting). Absent = false. */
   readonly held?: boolean;
+  /** Story 16.8: this person's number in the room (`PlayerState.who`). */
+  readonly who?: number;
 }
 
 /** Plain data for the lobby screen (never schema instances in Preact state). */
@@ -144,7 +146,7 @@ export function resumeRefusedText(m: Partial<LobbyResumeRefused> | undefined): s
 /** Copies the lobby part of the room state, players in slot order. */
 export function snapshotLobby(code: string, state: RunStateView, localPlayerId: string | null = null): LobbySnapshot {
   const players: LobbyPlayer[] = [];
-  state.players.forEach((p, playerId) => players.push({ playerId, slot: p.slot, name: p.name, ready: p.ready, look: p.look, waiting: p.waiting === true, held: (p.heldUntilTick ?? 0) > 0 }));
+  state.players.forEach((p, playerId) => players.push({ playerId, slot: p.slot, name: p.name, ready: p.ready, look: p.look, waiting: p.waiting === true, held: (p.heldUntilTick ?? 0) > 0, who: p.who ?? 0 }));
   players.sort((a, b) => a.slot - b.slot);
   return { code, phase: state.phase, hostSlot: state.hostSlot, players, localPlayerId, district: state.district ?? "downtown", districtsOpen: state.districtsOpen ?? 1, difficulty: state.difficulty ?? 0, difficultyOpen: state.difficultyOpen ?? 1, cityCode: state.cityCode ?? "", cityError: "", cityErrorSeq: 0, resumeRefused: "", resumeRefusedSeq: 0, districtReset: "", districtResetSeq: 0, left: parseLeftSeats(state.leftSeats), resumeWave: state.resumeWave ?? 0 };
 }
@@ -533,8 +535,8 @@ class LobbyStore {
   }
 
   /** Story 8.3 (H2): the host removes a player (the server checks host, phase and target; a refusal is only logged). */
-  remove(playerId: string): void {
-    this.room?.send(C2S.HOST_REMOVE, { playerId });
+  remove(playerId: string, who = 0): void {
+    this.room?.send(C2S.HOST_REMOVE, who > 0 ? { playerId, who } : { playerId });
   }
 
   /** Results (Story 2.8): Back to lobby, for the whole room (the server takes it from any member). */

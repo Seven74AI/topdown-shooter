@@ -45,6 +45,8 @@ export interface Member {
    * seat's return. A removed seat's player id can be reused by a new player; `seatIdOf` (playerId#seatGen) tells them apart.
    */
   seatGen?: number;
+  /** Story 16.8: this person's number in the room, sent as `PlayerState.who`: kept when a saved run opened in the lobby moves them. */
+  who: number;
   /** Round-trip time, EWMA of `net.pong` samples (Story 2.4); 0 until the first one. */
   rttMs: number;
 }
