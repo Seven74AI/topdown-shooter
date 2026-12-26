@@ -41,6 +41,7 @@ Each line gets: fine / bothers me / broken, and a note.
 - P4 Lines in the players' colours, the plates along the bottom, wave and news at the top: readable from the sofa?
 - P5 Darkness and fog in each view.
 - P6 Zombies appearing close to a small view: fair or cheap?
+- P7 A sign (news, the vote) turns see-through while a survivor stands under it: can you still read the vote?
 
 **Sound**
 - S1 Loudness of guns against the crowd with everyone firing.
