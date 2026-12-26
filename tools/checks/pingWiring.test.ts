@@ -17,13 +17,13 @@ describe("Story 8.7: pings are wired end to end", () => {
     expect(src).toMatch(/pingDropped: this\.pingDropped\.get\(member\.playerId\) \?\? 0/);
   });
 
-  it("client net: the inbox listens to ping.shown from the join; NetSimHost sends ping.send", () => {
+  it("client net: the inbox listens to ping.shown from the join; the run's requests send ping.send", () => {
     const session = read("apps", "client", "src", "net", "session.ts");
     expect(session).toMatch(/room\.onMessage\(S2C\.PING_SHOWN, \(m: unknown\) => this\.receivePingShown\(m\)\)/);
     expect(session).toMatch(/this\.pings\.receive\(m, performance\.now\(\)\)/);
     expect(session).toMatch(/this\.pings\.clearSlot\(playerSlotOf\(left\.playerId\)\)/);
     expect(session).toMatch(/this\.pings\.clearAll\(\)/);
-    expect(read("apps", "client", "src", "sim", "NetSimHost.ts")).toMatch(/this\.session\.room\.send\(C2S\.PING_SEND, this\.pingMsg\)/);
+    expect(read("apps", "client", "src", "sim", "RunRequests.ts")).toMatch(/this\.session\.room\.send\(C2S\.PING_SEND, this\.pingMsg\)/);
   });
 
   it("GameScene: the frame step before the build keys, the view (online), the chirp", () => {

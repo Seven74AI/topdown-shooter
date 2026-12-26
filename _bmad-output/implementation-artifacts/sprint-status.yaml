@@ -334,7 +334,7 @@ development_status:
   16-4-dynamic-diagonal-split: done  # PR #105, 2026-12-25
   16-5-darkness-and-effects-in-every-view: done  # PR #106, 2026-12-26
   16-6-tv-display-and-sound: in-progress  # proposal page first (designer pick), branch story-16-6-look
-  16-7-shop-and-building-with-a-phone: in-progress  # branch story-16-7
+  16-7-shop-and-building-with-a-phone: review  # PR #107, branch story-16-7
   16-8-the-whole-run-on-the-tv: backlog
   16-9-game-night-on-a-real-tv: backlog
   epic-16-retrospective: optional

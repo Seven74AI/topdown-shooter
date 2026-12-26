@@ -365,6 +365,9 @@ export {
   buildingSellSchema,
   buildingMoveSchema,
   buildingGhostSchema,
+  buildingHandSchema,
+  HAND_LOOK,
+  HAND_MIN_INTERVAL_MS,
   GHOST_MIN_INTERVAL_MS,
   GHOST_KEEPALIVE_MS,
   GHOST_TIMEOUT_MS,
@@ -396,6 +399,8 @@ export {
   type BuildingMoveRefused,
   type BuildingGhost,
   type BuildingGhosted,
+  type BuildingHand,
+  type BuildingHandShown,
   // Story 8.7 (pings)
   PING_KINDS,
   PING_LABELS,

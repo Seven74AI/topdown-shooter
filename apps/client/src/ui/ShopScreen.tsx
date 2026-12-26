@@ -8,6 +8,7 @@ import { SLOT_COLOR_CSS } from "../render/playerColors";
 import { gearIconUrl } from "../render/city/gearIcons";
 import { weaponIconUrl } from "../render/city/weaponArt";
 import { shopItemFrame, shopWeaponFrame } from "../render/city/shopArtFrames";
+import { controllerRun } from "../controller/controllerRun";
 import { loadShopArt, onShopArt, shopArtState, shopArtUrl } from "../render/city/shopItemArt";
 
 /** Story 5.1 / 9.7e (F3): the U1 stamped plate for a level, drawn in CSS so its numeral is 14 px text. */
@@ -183,8 +184,8 @@ export function ShopScreen() {
                   </>
                 )}
                 <ConsumableSection s={s} busy={busy} />
-                <p class="shop__hint">{SHOP_TEXT.repairHint}</p>
-                <p class="shop__hint">{SHOP_TEXT.barricadeHint}</p>
+                <p class="shop__hint">{controllerRun.active ? SHOP_TEXT.repairHintController : SHOP_TEXT.repairHint}</p>
+                <p class="shop__hint">{controllerRun.active ? SHOP_TEXT.barricadeHintController : SHOP_TEXT.barricadeHint}</p>
               </div>
               {/* review N2: the cue is a strip under the column (not over it), so no row's price sits under it */}
               {more > 0 ? (

@@ -52,6 +52,8 @@ export const C2S = {
    * holding, sent only on change (≤ 4 Hz) plus a 2 Hz keepalive; relayed to the others as `building.ghosted`.
    */
   BUILDING_GHOST: "building.ghost",
+  /** `BuildingHand` (Story 16.7): what a controller holds and which building it stands by, for the TV (own bucket; no answer). */
+  BUILDING_HAND: "building.hand",
   /** `{ weapon }` in a build phase (Story 5.1); answered with `shop.upgraded` or `shop.upgrade_refused`. */
   SHOP_UPGRADE: "shop.upgrade",
   /**
@@ -142,6 +144,8 @@ export const S2C = {
   BUILDING_MOVE_REFUSED: "building.move_refused",
   /** `[slot, typeIdx, gx, gy, rot]` to every other player (Story 5.24): a teammate's held building (cosmetic; `typeIdx` −1 = none). */
   BUILDING_GHOSTED: "building.ghosted",
+  /** `BuildingHandShown` (Story 16.7): one controller's hand, to the room's TV only. */
+  BUILDING_HAND_SHOWN: "building.hand_shown",
   /** `{ weapon, slot, level }` to the sender only (Story 5.1); wallet and level follow in the state. */
   SHOP_UPGRADED: "shop.upgraded",
   /** `{ weapon, error: WeaponUpgradeError }` to the sender only (Story 5.1); nothing changed. */
@@ -196,7 +200,8 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // Story 15.1: 9 = the horde record's typeState is a u16 (32 types, 32 states), and the run's cast (`cast` in `RunState`).
 // Story 16.2: 17 = the screen seat (`role` in the join, `controller` in `run.joined`, `screen.joined`, the two TV messages).
 // Story 15.8, part B: 18 = the Chained's dog (type 15) and the leash (`pairKind` 2 to 4).
-export const NET_PROTOCOL_VERSION = 18;
+// Story 16.7: 19 = `building.hand` / `building.hand_shown` and `tvRttMs` in `net.pinged` (TV rooms only).
+export const NET_PROTOCOL_VERSION = 19;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →
@@ -445,6 +450,28 @@ export const GHOST_KEEPALIVE_MS = 500;
 /** …so a receiver hides a ghost this long after its last update. */
 export const GHOST_TIMEOUT_MS = 1000;
 
+/** Story 16.7: how the TV draws a carried building: green, red, or faded on the box just built. */
+export const HAND_LOOK = { ok: 0, blocked: 1, resting: 2 } as const;
+
+/**
+ * `building.hand` (Story 16.7, TV rooms only): the building this controller carries, at the cell a Place would send
+ * (`type: ""` = empty hands), how it looks, and the building it stands by or moves (`id`, 0 = none). Only the shape is
+ * checked here; the server's `ghostError` decides whether it reaches the TV.
+ */
+export const buildingHandSchema = buildingGhostSchema
+  .extend({
+    look: z.number().int().min(0).max(2),
+    id: z.number().int().min(0).max(65535),
+  })
+  .strict();
+export type BuildingHand = z.infer<typeof buildingHandSchema>;
+
+/** `building.hand_shown` payload: the sender's slot, the type's index in `buildingTypeIds` (−1 = empty hands), then as sent. */
+export type BuildingHandShown = [slot: number, typeIdx: number, gx: number, gy: number, rot: number, look: number, id: number];
+
+/** Story 16.7: a controller sends its hand at most every this many ms (the input rate); unchanged: `GHOST_KEEPALIVE_MS`. */
+export const HAND_MIN_INTERVAL_MS = 50;
+
 /** `building.move_refused` payload (Story 5.22), to the sender only. */
 export interface BuildingMoveRefused {
   id: number;
@@ -633,6 +660,8 @@ export type RunStarted = z.infer<typeof runStartedSchema>;
 export interface NetPinged {
   id: number;
   rttMs: number;
+  /** Story 16.7: the TV's own round trip, to the controllers of a TV room: how old the picture is that a player answers to. */
+  tvRttMs?: number;
 }
 
 /** `net.pong` (Story 2.4): the client echoes the id of the ping it just got. */

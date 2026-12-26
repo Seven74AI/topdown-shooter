@@ -73,7 +73,7 @@ describe("Stories 7.4 + 7.5 wiring (R2)", () => {
     const sync = server("rooms", "schema", "syncState.ts");
     for (const k of ["unlocks", "trainHp", "trainDmg", "trainMoney", "trainReload"]) {
       expect(sync).toContain(`if (s.${k} !== p.${k}) s.${k} = p.${k};`);
-      expect(client("sim", "NetSimHost.ts")).toMatch(new RegExp(`p\\.${k} = \\(?s\\.${k} \\?\\? 0`));
+      expect(client("net", "mirrorPlayer.ts")).toMatch(new RegExp(`p\\.${k} = \\(?s\\.${k} \\?\\? 0`));
     }
   });
 
@@ -81,7 +81,7 @@ describe("Stories 7.4 + 7.5 wiring (R2)", () => {
     const g = client("scenes", "GameScene.ts");
     expect(g).toContain("practiceInit(opts, progressStore.get().progress ?? cachedProgress())");
     expect(g.match(/buildBarItems\((host\.)?world\.balance, localUnlocks\(host\)\)/g)?.length).toBe(2);
-    expect(g).toContain("consumables: inPoolOnly(shopConsumables(balance), localUnlocks(host))");
+    expect(client("ui", "shopFlow.ts")).toContain("consumables: inPoolOnly(shopConsumables(balance), localUnlocks(host))");
     expect(g).toMatch(/rows: \[\{ slot: 0, name: SOLO_NAME, kills: this\.kills, earned, training \}\]/);
     expect(client("net", "onlineFlow.ts")).toContain("training: { maxHp: p.trainHp ?? 0");
   });

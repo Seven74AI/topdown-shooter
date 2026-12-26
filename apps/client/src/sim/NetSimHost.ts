@@ -20,12 +20,9 @@ import {
   lobFlightTicks,
   lobTarget,
   NET_NONE,
-  PING_KINDS,
-  type PingKind,
   NO_SYSTEMS,
   TICK_DT_S,
   acidSpitOf,
-  consumableAt,
   addPlayer,
   assistAim,
   buildingById,
@@ -34,7 +31,6 @@ import {
   turretStats,
   type Building,
   weaponIds,
-  createSlot,
   createWorld,
   DOWNTOWN_MAP,
   decodeNetEvent,
@@ -46,30 +42,24 @@ import {
   ticksFor,
   type Balance,
   type DistrictMap,
-  type PlaceError,
-  type PlaceRequest,
-  type RepairError,
-  type UpgradeError,
-  type SellError,
-  type MoveRequest,
   type PlayerInput,
   type PlayerState,
   type PlayerStateView,
   type RunStateView,
-  type ShopOfferView,
   type SimEvent,
   type SimEventsFlushed,
   type WeaponSlot,
   type World,
-  type EvacChoice,
   evacPadPoint,
   type AdminCheat,
 } from "@topdown/shared";
 import { viewTickOf } from "../net/viewTick";
-import { MOVE_REFUSALS_MAX, type PlayerInfo, type ShopAnswer, type SimHost } from "./SimHost";
+import { RunRequests } from "./RunRequests";
+import type { PlayerInfo, SimHost } from "./SimHost";
 import { MAX_CATCHUP_STEPS, type SimStepStats } from "./LocalSimHost";
-import type { MoveRefusal, NetSession } from "../net/session";
+import type { NetSession } from "../net/session";
 import type { TeammateGhosts } from "../net/teammateGhosts";
+import type { TvHands } from "../net/tvHands";
 import type { PingModel } from "../render/pingModel";
 import { ServerClock } from "../net/serverClock";
 import { SnapshotRing, type SampledPose } from "../net/snapshots";
@@ -82,6 +72,7 @@ import { PowerMirror } from "../net/mirrorPower";
 import { mirrorDecay } from "../net/mirrorDecay";
 import { bossDrawAt, bossRenderPos, createBossTrack, mirrorBoss, trackBoss, type BossTrack } from "../net/mirrorBoss";
 import { mirrorObjective } from "../net/mirrorObjective";
+import { mirrorPlayer } from "../net/mirrorPlayer";
 import { Predictor } from "../net/prediction";
 import { AdaptiveDelay } from "../net/adaptiveDelay";
 import { endingOf } from "../net/onlineFlow";
@@ -184,10 +175,7 @@ export interface NetSimHostOptions {
  * On the TV (Story 16.4) nobody is "me": each phone's survivor is played from its forwarded inputs (`TvSurvivor`) and
  * treated like the local one above; what the server says still decides every hit.
  */
-/** Story 5.18: refusals waiting for their next patch (≥ the placements one client has in flight: 6). */
-const REFUSAL_RING = 8;
-
-export class NetSimHost implements SimHost {
+export class NetSimHost extends RunRequests implements SimHost {
   readonly world: World;
   readonly localPlayerId: string;
   readonly online = true;
@@ -257,14 +245,12 @@ export class NetSimHost implements SimHost {
   private readonly arrival: SimEvent[] = [];
   private readonly delay = new AdaptiveDelay();
 
-  private readonly session: NetSession;
   private readonly now: () => number;
   private readonly clock = new ServerClock();
   private readonly snapshots = new SnapshotRing();
   private readonly queue = new EventQueue();
   /** Story 5.5: `tick` is set to each flush's tick before decoding (grenade landing ticks). */
   private readonly ctx: { balance: Balance; tick: number };
-  private readonly offs: (() => void)[] = [];
   private readonly onState = (state: RunStateView): void => this.receiveState(state);
   /**
    * Horde stream (Story 2.5); `hordeStats` counts frames, decode errors and (Story 8.10) keyframes for
@@ -291,31 +277,10 @@ export class NetSimHost implements SimHost {
   private readonly power = new PowerMirror(); // Story 15.6
   /** Story 6.5: `clock.estimateTick` this frame (the telegraph fill). */
   private serverTickNow = Number.NaN;
-  private disposed = false;
   private readonly pose: SampledPose = { x: 0, y: 0, heading: 0, grab: "" };
   /** Story 2.9: reused `playerInfo` answer. */
   private readonly info: { slot: number; name: string; look: string } = { slot: 0, name: "", look: "" };
   private latest: RunStateView | null = null;
-  /**
-   * Story 3.4: `building.refused` answers, until the scene takes them. Story 5.18 (AC 8): a ring in
-   * arrival order, each with the room state's tick when it came; one is handed on only once the
-   * mirror World shows a newer patch, so every building the server accepted before it is drawn
-   * (the scene matches its pending boxes in that order: refusals carry no request id).
-   */
-  private readonly refusals: (PlaceError | null)[] = new Array<PlaceError | null>(REFUSAL_RING).fill(null);
-  private readonly refusalTicks = new Float64Array(REFUSAL_RING);
-  private refusalHead = 0;
-  private refusalCount = 0;
-  /** Story 5.18 (review L1): refusals the full ring had to drop. */
-  placeRefusalsDropped = 0;
-  /** Story 3.7: the latest `building.repair_refused`, until the scene takes it. */
-  private repairRefusal: RepairError | null = null;
-  /** Story 5.9: the last upgrade refusal, until the scene takes it. */
-  private upgradeRefusal: UpgradeError | null = null;
-  /** Story 5.20: the last sell refusal, until the scene takes it. */
-  private sellRefusal: SellError | null = null;
-  /** Story 5.22: move refusals until the scene takes them (oldest first; a few at most). */
-  private readonly moveRefusals: MoveRefusal[] = [];
   // Story 8.1 (AC 1): a held teammate (`heldUntilTick > 0`) has no body on the map: out of the mirror
   // World like on the server (no ring, no arrow, no aim-assist target); it comes back when the hold ends.
   // Story 8.2 (J4): a WAITING teammate (a late joiner watching a wave) has no body either: it is not in the server World.
@@ -338,16 +303,13 @@ export class NetSimHost implements SimHost {
   /** Story 5.6 review M1: an acid puddle's life (s); older splashes in a drained backlog are dropped. */
   private readonly puddleS: number;
 
-  /** Story 8.1: the link is up (see `NetSimHostOptions.linkUp`). */
-  private readonly linkUp: () => boolean;
 
   constructor(opts: NetSimHostOptions) {
+    super(opts.session, opts.linkUp);
     // Story 8.9 (D7): an accepted horde frame is a clock and lateness sample too.
     this.hordeStats = new HordeDecoder(this.horde, opts.session.hordeStream, () => {
       if (!this.disposed) this.sampleClock(this.now(), this.horde.latestTick);
     });
-    this.session = opts.session;
-    this.linkUp = opts.linkUp ?? (() => true);
     this.localPlayerId = opts.session.playerId;
     this.flames.predictLocal(this.localPlayerId); // Story 5.4
     this.now = opts.now ?? (() => performance.now());
@@ -379,30 +341,6 @@ export class NetSimHost implements SimHost {
     // Batches that came while the scene was not built yet (hidden tab at Start) arrive first.
     this.offs.push(opts.session.onEvents((m) => this.receiveEvents(m)));
     this.offs.push(opts.session.onHorde(this.hordeStats)); // Story 8.10: decoded frames
-    this.offs.push(
-      opts.session.onBuildingRefused((reason) => this.queueRefusal(reason)),
-    );
-    this.offs.push(opts.session.onShopAnswer((a) => this.shopAnswers.push(a)));
-    this.offs.push(
-      opts.session.onRepairRefused((reason) => {
-        this.repairRefusal = reason;
-      }),
-    );
-    this.offs.push(
-      opts.session.onUpgradeRefused((reason) => {
-        this.upgradeRefusal = reason;
-      }),
-    );
-    this.offs.push(
-      opts.session.onSellRefused((reason) => {
-        this.sellRefusal = reason;
-      }),
-    );
-    this.offs.push(
-      opts.session.onMoveRefused((r) => {
-        if (this.moveRefusals.length < MOVE_REFUSALS_MAX) this.moveRefusals.push(r);
-      }),
-    );
     if (this.screen) this.offs.push(room.onMessage(BYTES.INPUT_FORWARDED, (b: Uint8Array) => this.receiveForwarded(b))); // Story 16.4
     room.onStateChange(this.onState);
     // The start patch (phase "wave", spawn positions) may already have arrived.
@@ -554,84 +492,9 @@ export class NetSimHost implements SimHost {
     this.inputs.setInput(input);
   }
 
-  /** Story 3.1: `build.set_ready` (the server ignores it outside a build); the flag comes back in the state. */
-  setBuildReady(ready: boolean): void {
-    if (!this.disposed) this.session.room.send(C2S.BUILD_SET_READY, { ready });
-  }
-
   /** Story 10.12: one `admin.cheat` (the server checks admin itself and ignores anyone else; no reply). */
   sendAdminCheat(cheat: AdminCheat): void {
     if (!this.disposed) this.session.room.send(C2S.ADMIN_CHEAT, cheat);
-  }
-
-  /** Story 6.11: `evac.vote` (the server ignores it outside the vote); my `vote` comes back in the state. */
-  castVote(choice: EvacChoice): void {
-    if (!this.disposed) this.session.room.send(C2S.EVAC_VOTE, { choice });
-  }
-
-  /** Story 3.4: `building.place`; the building comes back in the state, a refusal as `building.refused`. */
-  placeBuilding(req: PlaceRequest): void {
-    if (!this.disposed) this.session.room.send(C2S.BUILDING_PLACE, { type: req.type, gx: req.gx, gy: req.gy, rot: req.rot });
-  }
-
-  /** Story 5.18: the oldest refusal once the mirror World holds a patch newer than the one it came after (AC 8), else null. */
-  takePlaceRefusal(): PlaceError | null {
-    if (this.refusalCount === 0 || !(this.world.tick > (this.refusalTicks[this.refusalHead] as number))) return null;
-    const r = this.refusals[this.refusalHead] ?? null;
-    this.refusals[this.refusalHead] = null;
-    this.refusalHead = (this.refusalHead + 1) % REFUSAL_RING;
-    this.refusalCount--;
-    return r;
-  }
-
-  private queueRefusal(reason: PlaceError): void {
-    if (this.disposed) return;
-    if (this.refusalCount === REFUSAL_RING) {
-      // full (≤ 4 sends/s make this a broken link): the oldest goes; its box times out instead
-      this.refusalHead = (this.refusalHead + 1) % REFUSAL_RING;
-      this.refusalCount--;
-      this.placeRefusalsDropped++;
-    }
-    const i = (this.refusalHead + this.refusalCount) % REFUSAL_RING;
-    this.refusals[i] = reason;
-    this.refusalTicks[i] = this.session.room.state?.tick ?? 0;
-    this.refusalCount++;
-  }
-
-  /** Story 3.7: `building.repair`; HP and wallet come back in the state, a refusal as `building.repair_refused`. */
-  repairBuilding(id: number): void {
-    if (!this.disposed) this.session.room.send(C2S.BUILDING_REPAIR, { id });
-  }
-
-  /** Story 5.9: `building.upgrade`; the new type, HP and wallet come back in the state, a refusal as `building.upgrade_refused`. */
-  upgradeBuilding(id: number): void {
-    if (!this.disposed) this.session.room.send(C2S.BUILDING_UPGRADE, { id });
-  }
-
-  takeUpgradeRefusal(): UpgradeError | null {
-    const r = this.upgradeRefusal;
-    this.upgradeRefusal = null;
-    return r;
-  }
-
-  /** Story 5.20: `building.sell`; the removal and refund come back in the state, a refusal as `building.sell_refused`. */
-  sellBuilding(id: number): void {
-    if (!this.disposed) this.session.room.send(C2S.BUILDING_SELL, { id });
-  }
-
-  takeSellRefusal(): SellError | null {
-    const r = this.sellRefusal;
-    this.sellRefusal = null;
-    return r;
-  }
-
-  /** Story 5.22: `building.move`; the new spot comes back in the state, a refusal as `building.move_refused`. */
-  moveBuilding(req: MoveRequest, seq: number): void {
-    if (!this.disposed) this.session.room.send(C2S.BUILDING_MOVE, { id: req.id, gx: req.gx, gy: req.gy, rot: req.rot, seq });
-  }
-
-  takeMoveRefusal(): MoveRefusal | null {
-    return this.moveRefusals.shift() ?? null;
   }
 
   /** Story 5.24: reused (the SDK encodes synchronously; the dev throttle clones). */
@@ -653,15 +516,9 @@ export class NetSimHost implements SimHost {
     return this.session.inbox.ghosts;
   }
 
-  /** Story 8.7: the one `ping.send` payload, reused. */
-  private readonly pingMsg: { kind: PingKind } = { kind: "help" };
-
-  /** Story 8.7 (AC 4): `ping.send { kind }` — only the kind (P1); nothing while disposed or while the link is down. */
-  sendPing(kind: number): void {
-    const k = PING_KINDS[kind];
-    if (this.disposed || k === undefined || !this.linkUp()) return;
-    this.pingMsg.kind = k;
-    this.session.room.send(C2S.PING_SEND, this.pingMsg);
+  /** Story 16.7: what the controllers hold (the TV draws it). */
+  get tvHands(): TvHands | null {
+    return this.screen ? this.session.inbox.hands : null;
   }
 
   /** Story 8.7 review L2: the room's World is frozen now (8.1: nobody connected, or the 3-2-1): no ping button. */
@@ -672,53 +529,6 @@ export class NetSimHost implements SimHost {
   /** Story 8.7: the inbox's ping model (listened since the join). */
   get pings(): PingModel {
     return this.session.inbox.pings;
-  }
-
-  takeRepairRefusal(): RepairError | null {
-    const r = this.repairRefusal;
-    this.repairRefusal = null;
-    return r;
-  }
-
-  /** Story 3.3: answers of `shop.buy`, oldest first (a tap sends one at a time: at most a few). */
-  private readonly shopAnswers: ShopAnswer[] = [];
-
-  /**
-   * Story 5.13: `shop.buy` for card `card` of my latest offer (its build and rev); the server
-   * decides, answers this client and sends the new offer; the state brings wallet and loadout.
-   */
-  buyCard(card: number, item: string, slot: 0 | 1 | null): void {
-    const o = this.session.latestOffer();
-    if (this.disposed || !o) return;
-    this.session.room.send(C2S.SHOP_BUY, slot === null ? { build: o.build, rev: o.rev, card, item } : { build: o.build, rev: o.rev, card, item, slot });
-  }
-
-  /** Story 5.13: `shop.reroll` of my latest offer; the new offer (or a refusal) comes back. */
-  reroll(): void {
-    const o = this.session.latestOffer();
-    if (this.disposed || !o) return;
-    this.session.room.send(C2S.SHOP_REROLL, { build: o.build, rev: o.rev });
-  }
-
-  /** Story 5.13: the latest `shop.offered` (kept by the session's inbox from the join). */
-  shopOffer(): ShopOfferView | null {
-    return this.session.latestOffer();
-  }
-
-  /** Story 5.1: `shop.upgrade`; the server decides and answers this client; the state brings the level and wallet. */
-  upgradeWeapon(weapon: string): void {
-    if (this.disposed) return;
-    this.session.room.send(C2S.SHOP_UPGRADE, { weapon });
-  }
-
-  /** Story 5.11: `shop.buy_item`; the server decides and answers this client; the state brings gear, max HP and wallet. */
-  buyItem(item: string): void {
-    if (this.disposed) return;
-    this.session.room.send(C2S.SHOP_BUY_ITEM, { item });
-  }
-
-  takeShopAnswer(): ShopAnswer | null {
-    return this.shopAnswers.shift() ?? null;
   }
 
   drainEvents(): readonly SimEvent[] {
@@ -1147,37 +957,8 @@ export class NetSimHost implements SimHost {
     else this.writeInterpolated(p, s);
     if (s.boarded === true) this.world.extract.boarded.add(p.id); // Story 12.2: aboard (not drawn)
     else this.world.extract.boarded.delete(p.id);
-    p.hp = s.hp;
-    p.maxHp = s.maxHp;
-    p.gear = s.gear; // Story 5.11: HUD icons, shop "Owned", the reviver's kit (the predictor has its own copy)
-    p.protectTicks = s.protectTicks; // Story 8.1 (D3): the renderer blinks a spawn-protected body
-    p.unlocks = (s.unlocks ?? 0) >>> 0; // Story 7.4: the build bar and consumables read the local mask
-    p.trainHp = s.trainHp ?? 0; // Story 7.5: Results' Training column; the predicted reload reads trainReload
-    p.trainDmg = s.trainDmg ?? 0;
-    p.trainMoney = s.trainMoney ?? 0;
-    p.trainReload = s.trainReload ?? 0;
-    p.consumable = consumableAt(this.world.balance, s.consumable); // Story 5.12: the slot is server truth (never predicted)
-    p.consumableCount = p.consumable === null ? 0 : s.consumableCount;
-    p.status = s.status;
-    // Story 8.2 (J4): while I wait (not in the server World) my mirror body is "out": not drawn, the camera spectates.
-    if (s.waiting === true) p.status = "out";
-    p.buildReady = s.buildReady;
-    p.vote = s.vote ?? 0; // Story 6.11
-    p.slowTicksLeft = s.slowTicks; // Story 3.9: the slowed look (the predictor has its own copy)
-    p.slowPct = s.slowPct;
-    p.knockTicks = s.knockTicks; // Story 5.7: mirrored for the look (the predictor has its own copy)
-    p.knockDx = s.knockDx;
-    p.knockDy = s.knockDy;
-    p.knockStepMm = s.knockStepMm;
-    this.applyDowned(p, s);
-    // Story 3.2: money is server truth (schema), never predicted.
-    p.wallet = s.wallet;
-    p.earned = s.earned;
+    mirrorPlayer(this.world.balance, p, s, this.reviveTicksTotal);
     const lo = p.loadout;
-    lo.active = s.active === 1 ? 1 : 0;
-    lo.swapTicks = s.swapTicks;
-    lo.slots[0] = this.syncSlot(lo.slots[0], s.weapon0, s.ammo0, s.reloadTicks0, s.level0) ?? lo.slots[0];
-    lo.slots[1] = this.syncSlot(lo.slots[1], s.weapon1, s.ammo1, s.reloadTicks1, s.level1);
     if (p.id === this.localPlayerId) this.predictAmmo(lo.slots[0], s, 0).predictAmmo(lo.slots[1], s, 1);
   }
 
@@ -1221,24 +1002,6 @@ export class NetSimHost implements SimHost {
     const a = headingToRad(pose.heading);
     p.facingX = Math.cos(a);
     p.facingY = Math.sin(a);
-  }
-
-  /** Story 2.8: countdown and revive progress (0–255 → ticks) from the latest state. */
-  private applyDowned(p: PlayerState, s: PlayerStateView): void {
-    p.downedTicksLeft = s.downedTicksLeft;
-    // Story 5.11 review L2: progress is of the server's synced need (fastest kit in reach), never re-derived here.
-    p.reviveNeedTicks = s.reviveNeed;
-    p.reviveTicks = Math.round((s.reviveProgress / 255) * (s.reviveNeed > 0 ? s.reviveNeed : this.reviveTicksTotal));
-  }
-
-  /** Reuses the slot object unless the weapon changed ("" = empty). */
-  private syncSlot(slot: WeaponSlot | null, weapon: string, ammo: number, reloadTicks: number, level: number): WeaponSlot | null {
-    if (weapon === "" || !this.world.balance.weapons[weapon]) return null;
-    const out = slot && slot.weapon === weapon ? slot : createSlot(this.world.balance, weapon);
-    out.ammo = ammo;
-    out.reloadTicks = reloadTicks;
-    out.level = level > 0 ? level : 1; // Story 5.1: server truth (0 only for an empty slot); HUD and shop read it
-    return out;
   }
 
   private receiveState(state: RunStateView): void {

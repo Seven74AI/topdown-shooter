@@ -1,7 +1,8 @@
 import { offSplit } from "./split/offSplit";
 import * as Phaser from "phaser";
-import { BUILD_GRID_M, MAX_PLAYERS, buildingStats, turretStats, buildingTypeIds, footprint, type Balance, type Box, type Building, type World } from "@topdown/shared";
+import { MAX_PLAYERS, buildingStats, turretStats, type Balance, type Box, type Building, type World } from "@topdown/shared";
 import type { Placement } from "../scenes/placement";
+import { PlacementPreview } from "./PlacementPreview";
 import { barFraction, boxDrawKey, buildingDrawKey, damageStage, darken } from "./buildingLook";
 import { NIGHT_DARKEN, castShadow, raisedBevel } from "./city/raisedLook";
 import { barricadePoolSize, barricadeTint, barricadeTransform, cornerDepth, framePointToWorld, standDepth, type BoxOut, type SpriteTransform } from "./barricadeLook";
@@ -10,8 +11,6 @@ import { findCorners, type Corner } from "./wallCorners";
 import { glintAlpha, glowLevel } from "./buildingFx";
 import type { PowerLook } from "./powerLook";
 import { buildingShadowHeightM } from "./mineLook";
-import { HATCH_MAX_SEGMENTS, HATCH_SPACING_M, crossHalf, hatchSegments } from "./ghostHatch";
-import { rangeRings } from "./rangeRings";
 import { TURRET } from "./turretPlan";
 import { guardTextures } from "./city/canvasTexture";
 
@@ -30,14 +29,8 @@ const OUTLINE_M = 0.06;
 const BARRICADE_HEIGHT_M = 1.6;
 /** Story 5.9: floor art (traps, mines) sits just under the walls' shadows and every body. */
 const FLOOR_DEPTH = 2.95;
-/** Story 5.9 (F4): the mine's trigger and blast rings in the placement preview. */
-const RING_LINE_M = 0.05;
-const RING_TRIGGER = 0xff5a46;
-const RING_BLAST = 0xffb74d;
 /** Sprites sit on the building layer; cracks just above them, under turrets (3.5). */
 const CRACK_DEPTH = 3.05;
-/** The placement preview's ghost of the turned art, under the coloured box. */
-const GHOST_ALPHA = 0.7;
 /** Plank seams every this many metres along the long side. */
 const PLANK_M = 0.5;
 /** Above the street, blood and trails; below zombies (≥ 5), players (10) and FX. */
@@ -64,29 +57,6 @@ const LAMP = Object.freeze({ y: 0.105, w: 0.36, h: 0.11, tint: 0x181a1e, alpha: 
 /** The glow over the art (additive), and the glints over that. */
 const GLOW_DEPTH_UP = 0.01;
 const GLINT_DEPTH = 3.06;
-/** The preview is drawn over everything in the world. */
-const PREVIEW_DEPTH = 13;
-const VALID = 0x4caf50;
-const BLOCKED = 0xe53935;
-const PREVIEW_FILL_ALPHA = 0.45;
-const PREVIEW_LINE_M = 0.08;
-/** Story 5.17 (AC 6, ux-spec §7.1): a blocked ghost's 45° hatch (white 25 %, 0.25 m apart) and ✕ (0.4 m). */
-const HATCH_ALPHA = 0.25;
-const HATCH_LINE_M = 0.04;
-const CROSS_M = 0.4;
-const CROSS_LINE_M = 0.09;
-/** Story 5.17 (AC 7): range rings other than the mine's two (turret, and 5.10/5.14 types) and their dimming while blocked. */
-const RING_OTHER = 0xffffff;
-const RING_OTHER_ALPHA = 0.6;
-const RING_BLOCKED_DIM = 0.5;
-/** Story 5.23 (AC 7, D10): the resting ghost after a blocked chain: white, faded, no hatch or ✕. */
-const RESTING = 0xffffff;
-const RESTING_ALPHA = 0.35;
-/** A light 0.5 m lattice around the preview, so the snap is visible (± this many cells beyond its box). */
-const GRID_CELLS = 4;
-const GRID_ALPHA = 0.18;
-const GRID_LINE_M = 0.03;
-
 /**
  * Story 5.16: the plank-box look of a building without an atlas frame (the turret's base, a future
  * type), as a HUD icon in canvas px: `pxPerM` canvas px per metre. Graphics only (no texture).
@@ -108,14 +78,12 @@ export function drawPlankIcon(g: Phaser.GameObjects.Graphics, x: number, y: numb
  */
 export class BuildingView {
   private readonly placed: Phaser.GameObjects.Graphics;
-  /** Story 4.11: barricade art (pooled), cracks over it, and the preview's ghost. */
+  /** Story 4.11: barricade art (pooled), cracks over it. */
   private readonly sprites: Phaser.GameObjects.Image[] = [];
   private readonly cracks: Phaser.GameObjects.Graphics;
-  private readonly ghost: Phaser.GameObjects.Image;
   private readonly xf: SpriteTransform = { x: 0, y: 0, angle: 0, w: 0, h: 0 };
-  private readonly ghostRot = { minX: 0, minY: 0, maxX: 0, maxY: 0, rot: 0 };
   private readonly bars: Phaser.GameObjects.Graphics;
-  private readonly preview: Phaser.GameObjects.Graphics;
+  private readonly preview: PlacementPreview;
   private balance: Readonly<Balance> | null = null;
   /** Story 14.6: `TurretView` draws the turrets whole, shadow and damage too; here only their health bar. */
   private readonly isTurret = (type: string): boolean => this.balance !== null && turretStats(this.balance, type) !== undefined;
@@ -128,22 +96,13 @@ export class BuildingView {
   private shownBoxKey = -1;
   /** Full re-lays so far (browser checks read it). */
   relayouts = 0;
-  /** gx, gy, rot, validity and type folded into one number (no string per frame). */
-  private shownPreviewKey = -1;
   private readonly box: Box = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   private readonly band: BoxOut = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-  private readonly hatch = new Float64Array(HATCH_MAX_SEGMENTS * 4);
   /** Story 5.23 (D5): per laid sprite, the building it shows and its resting y (the drop lifts it from there). */
   private readonly spriteId: Int32Array;
   private readonly spriteY: Float32Array;
   private spritesUsed = 0;
   private dropsShown = false;
-  /** Story 5.23 (AC 1): the preview's centre and the ghost's display size as last drawn (the pick pop scales around it). */
-  private previewCx = 0;
-  private previewCy = 0;
-  private ghostW = 0;
-  private ghostH = 0;
-  private shownScale = 1;
   /** Photoreal group 3: per laid sprite, its animation data, transform and seed; a glow image each (lazy); shared glints. */
   private readonly scene: Phaser.Scene;
   private readonly spriteFx: (BuildingFx | undefined)[] = [];
@@ -177,9 +136,8 @@ export class BuildingView {
     for (let i = 0; i < GLINT_POOL; i++) this.glints.push(scene.add.image(0, 0, TEX_GLINT).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLINT_DEPTH).setVisible(false));
     for (let i = 0; i < pool; i++) this.sprites.push(scene.add.image(0, 0, textureOfFrame(FRAME_WOOD), FRAME_WOOD).setDepth(BUILDING_DEPTH).setVisible(false));
     this.cracks = scene.add.graphics().setDepth(CRACK_DEPTH);
-    this.ghost = scene.add.image(0, 0, textureOfFrame(FRAME_WOOD), FRAME_WOOD).setDepth(PREVIEW_DEPTH).setAlpha(GHOST_ALPHA).setVisible(false);
     this.bars = scene.add.graphics().setDepth(BAR_DEPTH);
-    this.preview = scene.add.graphics().setDepth(PREVIEW_DEPTH).setVisible(false);
+    this.preview = new PlacementPreview(scene);
   }
 
   /** Story 15.6: how much light a machine shows (`LinemanView`); null: all of it. */
@@ -196,8 +154,11 @@ export class BuildingView {
     this.drawPlaced(world);
     if (drops) this.applyDrops(drops, nowMs);
     this.animate(nowMs);
-    this.drawPreview(world, placement);
-    this.applyPop(placement.active ? popScale : 1);
+    const p = placement;
+    // Story 5.17: the held look (≥ reasonHoldMs before valid again)
+    if (p.active) this.preview.draw(world, p.type, p.gx, p.gy, p.rot, p.shownError === null, p.resting);
+    else this.preview.hide();
+    this.preview.pop(p.active ? popScale : 1);
   }
 
   /** Story 5.23 (AC 2, D5): lifts each dropping sprite by its offset; one last frame puts them all back. */
@@ -324,14 +285,6 @@ export class BuildingView {
   /** Designer pick C: the standing wall and corner sprites now on the map (for the silhouettes behind them). */
   standingSprites(): readonly Phaser.GameObjects.Image[] {
     return this.standingImgs;
-  }
-
-  /** Story 5.23 (AC 1): scales the preview and its ghost art round the ghost's centre (no redraw). */
-  private applyPop(s: number): void {
-    if (s === this.shownScale) return;
-    this.shownScale = s;
-    this.preview.setScale(s).setPosition(this.previewCx * (1 - s), this.previewCy * (1 - s));
-    if (this.ghost.visible) this.ghost.setDisplaySize(this.ghostW * s, this.ghostH * s);
   }
 
   /**
@@ -470,94 +423,11 @@ export class BuildingView {
     }
   }
 
-  private drawPreview(world: Readonly<World>, p: Placement): void {
-    const stats = p.active ? buildingStats(world.balance, p.type) : undefined;
-    if (!stats) {
-      if (this.preview.visible) this.preview.setVisible(false);
-      if (this.ghost.visible) this.ghost.setVisible(false);
-      this.shownPreviewKey = -1;
-      return;
-    }
-    const valid = p.shownError === null; // Story 5.17: the held look (≥ reasonHoldMs before valid again)
-    const resting = !valid && p.resting; // Story 5.23 (AC 7, D10): faded, not red, on the box just built
-    // Story 5.15 (review L4): an off-map ghost has negative indices; offset them so the key stays unique.
-    const key = p.gx + 512 + (p.gy + 512) * 2048 + p.rot * 4194304 + (valid ? 16777216 : 0) + buildingTypeIds(world.balance).indexOf(p.type) * 33554432 + (resting ? 0.5 : 0);
-    if (key === this.shownPreviewKey) return;
-    this.shownPreviewKey = key;
-    const b = footprint(stats, p.gx, p.gy, p.rot, this.box);
-    const color = resting ? RESTING : valid ? VALID : BLOCKED;
-    const art = buildingFrame(p.type);
-    const st = standingFrame(p.type, p.rot, wallVariant(b.minX, b.minY));
-    if (st) {
-      // Photoreal group 3: the standing picture this spot and rotation will show
-      if (this.ghost.texture.key !== st.texture || this.ghost.frame.name !== st.frame) this.ghost.setTexture(st.texture, st.frame);
-      this.ghostW = st.wM;
-      this.ghostH = st.hM;
-      const sc = this.shownScale;
-      this.ghost.setOrigin(st.originX, st.originY).setPosition((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2).setRotation(0).setDisplaySize(st.wM * sc, st.hM * sc).setAlpha(resting ? RESTING_ALPHA : GHOST_ALPHA).setVisible(true);
-    } else if (art) {
-      // Story 4.11: the turned art under the coloured box, so the struts' side shows before confirming.
-      const r = this.ghostRot;
-      r.minX = b.minX;
-      r.minY = b.minY;
-      r.maxX = b.maxX;
-      r.maxY = b.maxY;
-      r.rot = p.rot;
-      const t = barricadeTransform(r, this.xf);
-      if (this.ghost.texture.key !== art.texture || this.ghost.frame.name !== art.frame) this.ghost.setTexture(art.texture, art.frame);
-      this.ghostW = t.w;
-      this.ghostH = t.h;
-      const sc = this.shownScale;
-      this.ghost.setOrigin(0.5, 0.5).setPosition(t.x, t.y).setRotation(t.angle).setDisplaySize(t.w * sc, t.h * sc).setAlpha(resting ? RESTING_ALPHA : GHOST_ALPHA).setVisible(true);
-    } else if (this.ghost.visible) this.ghost.setVisible(false);
-    const g = this.preview;
-    g.clear().setVisible(true);
-    g.lineStyle(GRID_LINE_M, 0xffffff, GRID_ALPHA);
-    const m = GRID_CELLS * BUILD_GRID_M;
-    const x0 = b.minX - m;
-    const x1 = b.maxX + m;
-    const y0 = b.minY - m;
-    const y1 = b.maxY + m;
-    for (let y = y0; y <= y1 + 1e-6; y += BUILD_GRID_M) g.lineBetween(x0, y, x1, y);
-    for (let x = x0; x <= x1 + 1e-6; x += BUILD_GRID_M) g.lineBetween(x, y0, x, y1);
-    const fade = resting ? RESTING_ALPHA : 1;
-    g.fillStyle(color, (art ? PREVIEW_FILL_ALPHA / 2 : PREVIEW_FILL_ALPHA) * fade).fillRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
-    g.lineStyle(PREVIEW_LINE_M, color, fade).strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
-    const cx = (b.minX + b.maxX) / 2;
-    const cy = (b.minY + b.maxY) / 2;
-    this.previewCx = cx;
-    this.previewCy = cy;
-    if (this.shownScale !== 1) this.preview.setPosition(cx * (1 - this.shownScale), cy * (1 - this.shownScale)); // the pop keeps its centre
-    if (!valid && !resting) {
-      // Story 5.17 (AC 6): colour-blind safe — a 45° hatch and a ✕ on top of the red.
-      const n = hatchSegments(b.minX, b.minY, b.maxX, b.maxY, HATCH_SPACING_M, this.hatch);
-      const hs = this.hatch;
-      g.lineStyle(HATCH_LINE_M, 0xffffff, HATCH_ALPHA);
-      for (let i = 0; i < n; i++) g.lineBetween(hs[i * 4] as number, hs[i * 4 + 1] as number, hs[i * 4 + 2] as number, hs[i * 4 + 3] as number);
-      const c = crossHalf(b.maxX - b.minX, b.maxY - b.minY, CROSS_M);
-      g.lineStyle(CROSS_LINE_M, 0xffffff, 0.95);
-      g.lineBetween(cx - c, cy - c, cx + c, cy + c);
-      g.lineBetween(cx - c, cy + c, cx + c, cy - c);
-    }
-    // Story 5.9 (F4, 7.4): a mine previews its trigger and blast circles at exactly the sim's radii.
-    // Story 5.17 (AC 7): every range ring the type's balance declares (turret 8 m; later the med
-    // station, floodlight, bear trap), read generically; dimmed while blocked.
-    const rings = rangeRings(stats);
-    const dim = valid ? 1 : RING_BLOCKED_DIM;
-    for (let i = 0; i < rings.length; i++) {
-      const ring = rings[i] as (typeof rings)[number];
-      const color = ring.key === "mine.triggerRadiusM" ? RING_TRIGGER : ring.key === "mine.blastRadiusM" ? RING_BLAST : RING_OTHER;
-      const alpha = ring.key === "mine.triggerRadiusM" ? 0.9 : ring.key === "mine.blastRadiusM" ? 0.7 : RING_OTHER_ALPHA;
-      g.lineStyle(RING_LINE_M, color, alpha * dim).strokeCircle(cx, cy, ring.radiusM);
-    }
-  }
-
   destroy(): void {
     this.placed.destroy();
     for (const img of this.sprites) img.destroy();
     this.sprites.length = 0;
     this.cracks.destroy();
-    this.ghost.destroy();
     this.bars.destroy();
     this.preview.destroy();
     for (const img of this.glows) img?.destroy();

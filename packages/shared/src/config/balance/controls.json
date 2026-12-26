@@ -48,7 +48,9 @@
     "dragStartPx": 8,
     "undoWindowMs": 10000,
     "longPressMs": 450,
-    "longPressRingMs": 150
+    "longPressRingMs": 150,
+    "nearReachM": 1.2,
+    "nearKeepM": 0.3
   },
   "tv": {
     "viewMinM": 24,
@@ -90,6 +92,9 @@
     "playOutMaxS": 0.2,
     "playOutMarginInputs": 16,
     "playOutMarginFullS": 0.03,
-    "flameOutS": 0.15
+    "flameOutS": 0.15,
+    "handGlideS": 0.03,
+    "handShowMs": 40,
+    "handTvLagMaxMs": 250
   }
 }

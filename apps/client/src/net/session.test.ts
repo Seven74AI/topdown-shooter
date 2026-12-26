@@ -27,6 +27,21 @@ describe("NetSession (Story 2.4 review: events before the Game scene exists)", (
     expect(session.rttMs).toBe(140);
   });
 
+  it("forgets the TV's round trip when the TV leaves, when another one comes, and with the next run (review L9 of 16.7)", () => {
+    const room = new FakeRoom();
+    const { inbox } = new NetSession(room, joined, () => {});
+    room.deliver(S2C.NET_PINGED, { id: 1, rttMs: 40, tvRttMs: 180 });
+    expect(inbox.tvRttMs).toBe(180);
+    room.deliver(S2C.NET_PINGED, { id: 2, rttMs: 40 }); // no TV in the room
+    expect(inbox.tvRttMs).toBe(0);
+    room.deliver(S2C.NET_PINGED, { id: 3, rttMs: 40, tvRttMs: 180 });
+    room.deliver(S2C.NET_PINGED, { id: 4, rttMs: 40, tvRttMs: 0 }); // a new one, not measured yet
+    expect(inbox.tvRttMs).toBe(0);
+    room.deliver(S2C.NET_PINGED, { id: 5, rttMs: 40, tvRttMs: 180 });
+    inbox.reset();
+    expect(inbox.tvRttMs).toBe(0);
+  });
+
   it("keeps at most EARLY_EVENT_BATCHES_MAX batches, dropping the oldest", () => {
     const room = new FakeRoom();
     const session = new NetSession(room, joined, () => {});

@@ -251,16 +251,24 @@ describe("loadBalance", () => {
   });
 
   it("Story 5.15: controls.build (carry gap, snap and auto-rotate hysteresis) loads, defaults and is bounded", () => {
-    expect(loadBalance().controls.build).toEqual({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, ...CHAIN, ...DRAG, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150 });
+    expect(loadBalance().controls.build).toEqual({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, ...CHAIN, ...DRAG, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150, nearReachM: 1.2, nearKeepM: 0.3 });
     const d = raw();
     delete (d.controls as { build?: unknown }).build;
-    expect(loadBalance(d).controls.build).toEqual({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, ...CHAIN, ...DRAG, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150 });
+    expect(loadBalance(d).controls.build).toEqual({ carryGapM: 1, snapHysteresisM: 0.1, autoRotateHysteresisDeg: 10, reasonHoldMs: 250, ...CHAIN, ...DRAG, undoWindowMs: 10000, longPressMs: 450, longPressRingMs: 150, nearReachM: 1.2, nearKeepM: 0.3 });
     const h = raw();
     (h.controls as { build: { snapHysteresisM: number } }).build.snapHysteresisM = 0.25; // half a cell: the index would never settle
     expect(() => loadBalance(h)).toThrow(/controls\.json: build\.snapHysteresisM: /);
     const r = raw();
     (r.controls as { build: { autoRotateHysteresisDeg: number } }).build.autoRotateHysteresisDeg = 45;
     expect(() => loadBalance(r)).toThrow(/controls\.json: build\.autoRotateHysteresisDeg: /);
+  });
+
+  it("Story 16.7: the controller's reach and the TV's hand numbers are bounded", () => {
+    for (const [at, k, bad] of [["build", "nearReachM", -1], ["build", "nearKeepM", -1], ["tv", "handGlideS", -1], ["tv", "handShowMs", -1], ["tv", "handTvLagMaxMs", -1]] as const) {
+      const d = raw();
+      (d.controls as Record<string, Record<string, number>>)[at]![k] = bad;
+      expect(() => loadBalance(d), k).toThrow(new RegExp(`controls\\.json: ${at}\\.${k}: `));
+    }
   });
 
   it("Story 5.17: controls.build.reasonHoldMs is 250, defaults when missing and is bounded", () => {

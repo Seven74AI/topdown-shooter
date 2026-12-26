@@ -35,6 +35,7 @@ import {
   buildingSellSchema,
   buildingMoveSchema,
   buildingGhostSchema,
+  buildingHandSchema,
   buildingTypeIds,
   ghostError,
   isTestScenario,
@@ -90,6 +91,8 @@ import {
   type BuildingMoveRefused,
   type BuildingGhost,
   type BuildingGhosted,
+  type BuildingHand,
+  type BuildingHandShown,
   PING_KINDS,
   pingSendSchema,
   type PingSend,
@@ -682,6 +685,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.onMessage(C2S.BUILDING_SELL, this.net.guard(buildingSellSchema, (c, m) => this.onSellBuilding(c, m.id))); // Story 5.20
     this.onMessage(C2S.BUILDING_MOVE, this.net.guard(buildingMoveSchema, (c, m) => this.onMoveBuilding(c, m))); // Story 5.22
     this.onMessage(C2S.BUILDING_GHOST, this.net.guard(buildingGhostSchema, (c, m) => this.onGhost(c, m), "ghost")); // Story 5.24: own bucket (D1)
+    this.onMessage(C2S.BUILDING_HAND, this.net.guard(buildingHandSchema, (c, m) => this.onHand(c, m), "hand")); // Story 16.7
     this.onMessage(C2S.SHOP_UPGRADE, this.net.guard(shopUpgradeSchema, (c, m) => this.onShopUpgrade(c, m.weapon))); // Story 5.1
     this.onMessage(C2S.SHOP_BUY_ITEM, this.net.guard(shopBuyItemSchema, (c, m) => this.onShopBuyItem(c, m.item))); // Story 5.11
     this.onMessage(C2S.HOST_REMOVE, this.net.guard(hostRemoveSchema, (c, m) => this.onHostRemove(c, m.playerId))); // Story 8.3 (D9)
@@ -2012,6 +2016,25 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.broadcast(S2C.BUILDING_GHOSTED, g, { except: client });
   }
 
+  private readonly handMsg: BuildingHandShown = [0, -1, 0, 0, 0, 0, 0];
+
+  /** Story 16.7: `building.hand`: what a controller carries, to the room's TV only, under the ghosts' relay check. */
+  onHand(client: RunClient, m: BuildingHand): void {
+    const member = this.members.get(client.sessionId);
+    const world = this.controller?.world;
+    const tv = this.screen?.client;
+    if (!member || !world || !tv || ghostError(world, member.playerId, m) !== null) return;
+    const h = this.handMsg;
+    h[0] = member.slot;
+    h[1] = m.type === "" ? -1 : buildingTypeIds(world.balance).indexOf(m.type);
+    h[2] = m.gx;
+    h[3] = m.gy;
+    h[4] = m.rot;
+    h[5] = m.look;
+    h[6] = m.id;
+    tv.send(S2C.BUILDING_HAND_SHOWN, h);
+  }
+
   /**
    * `shop.buy` (Story 3.3; Story 5.13: a card of my offer): the shared `buyCard` rules decide (build
    * phase, standing, the offer's build and rev, the card holds the item and is unsold, not owned,
@@ -2865,7 +2888,9 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     for (const client of this.clients) {
       const member = this.members.get(client.sessionId) ?? (this.isScreen(client) ? this.screen : null); // Story 16.2: the TV too (its link watchdog hears it in a frozen room)
       if (!member) continue;
-      client.send(S2C.NET_PINGED, { id: this.pingId, rttMs: Math.round(member.rttMs) } satisfies NetPinged);
+      const pinged: NetPinged = { id: this.pingId, rttMs: Math.round(member.rttMs) };
+      if (this.screen && member !== this.screen) pinged.tvRttMs = Math.round(this.screen.rttMs); // Story 16.7
+      client.send(S2C.NET_PINGED, pinged);
     }
   }
 

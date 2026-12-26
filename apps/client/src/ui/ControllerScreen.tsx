@@ -4,6 +4,7 @@ import { PING_KINDS, PING_LABELS } from "@topdown/shared";
 import type { ControllerGame, ControllerScreenState } from "../controller/ControllerGame";
 import type { ControllerButton, Rect } from "../controller/controllerLayout";
 import { buttonRect } from "../controller/controllerLayout";
+import type { BuildView } from "../controller/ControllerBuild";
 import { controllerRun } from "../controller/controllerRun";
 import type { ControllerWeapon } from "../controller/controllerView";
 import { safeArea } from "../display";
@@ -12,7 +13,7 @@ import { LOW_HP_SHARE } from "../scenes/hudModel";
 import { SLOT_COLOR_CSS } from "../render/playerColors";
 import { uiStore, type UiScreen } from "./uiState";
 
-export const CONTROLLER_TEXT = { move: "Move", aim: "Aim + fire", swap: "Swap", ready: "Ready", waiting: "Waiting for others", menu: "Menu", ping: "Ping" } as const;
+export const CONTROLLER_TEXT = { move: "Move", aim: "Aim + fire", swap: "Swap", ready: "Ready", waiting: "Waiting for others", menu: "Menu", ping: "Ping", shop: "Shop", build: "Build", undo: "Undo", cancel: "Cancel", rotate: "Rotate", place: "Place", close: "Close" } as const;
 
 const at = (r: Readonly<Rect>) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
 const padAt = (x: number, y: number) => ({ transform: `translate(${x - STICK_RADIUS_CSS_PX}px, ${y - STICK_RADIUS_CSS_PX}px)` });
@@ -31,7 +32,53 @@ export function ControllerScreen() {
   if (!controllerRun.active) return null;
   if (ui.kind === "results") return <div class="ctl" />; // a plain backdrop: no last picture of the fight behind the card
   if (ui.kind !== "playing") return null;
-  return <Controller screen={screen} />;
+  const list = screen?.build?.list;
+  return (
+    <>
+      <Controller screen={screen} />
+      {list && <BuildList list={list} owned={screen.build?.owned ?? 0} limit={screen.build?.limit ?? 0} />}
+    </>
+  );
+}
+
+/** Story 16.7: what I may build, over the sticks like the shop (and in its style). */
+function BuildList({ list, owned, limit }: { list: NonNullable<BuildView["list"]>; owned: number; limit: number }) {
+  return (
+    <div class="shop" data-testid="build-list" role="dialog" aria-label={CONTROLLER_TEXT.build}>
+      <div class="shop__panel shop__panel--cards">
+        <div class="shop__head">
+          <h2 class="shop__title">{CONTROLLER_TEXT.build}</h2>
+          <span class="shop__wallet">${list.wallet}</span>
+          <span class="build__count" data-testid="build-count">
+            {owned} / {limit} built
+          </span>
+          <button type="button" class="btn btn--secondary btn--small" data-testid="build-close" onClick={() => controllerRun.current()?.closeBuildList()}>
+            {CONTROLLER_TEXT.close}
+          </button>
+        </div>
+        {list.message && (
+          <p class="shop__message shop__message--refused" role="status" data-testid="build-message">
+            {list.message}
+          </p>
+        )}
+        <div class="shop__always build__list">
+          {list.tiles.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              class={`shop__item build__item${t.short ? " shop__item--short" : ""}${t.short || t.full ? " build__item--off" : ""}`}
+              aria-disabled={t.short || t.full}
+              data-testid={`build-${t.id}`}
+              onClick={() => controllerRun.current()?.pickBuilding(t.id)}
+            >
+              <span>{t.name}</span>
+              <span class="shop__price">${t.price}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function moveStick(el: HTMLElement | null, touch: StickTouch | null, restX: number, restY: number, radius: number): void {
@@ -122,7 +169,7 @@ function Controller({ screen }: { screen: ControllerScreenState | null }) {
 }
 
 function Plates({ s, move, aim }: { s: ControllerScreenState; move: { current: HTMLDivElement | null }; aim: { current: HTMLDivElement | null } }) {
-  const { view: v, layout: l, shown } = s;
+  const { view: v, layout: l, shown, build: b } = s;
   const vote = v.phase === "vote"; // the vote's own panel is the screen then, with ☰
   const status = v.status;
   const button = (id: ControllerButton, cls: string, label: string, children: ComponentChildren, more: Record<string, unknown> = {}) =>
@@ -133,7 +180,7 @@ function Plates({ s, move, aim }: { s: ControllerScreenState; move: { current: H
         class={`ctl__btn ${cls}`}
         style={at(buttonRect(l, id))}
         aria-label={label}
-        data-testid={`ctl-${id}`}
+        data-testid={id === "move" ? "ctl-near-move" : `ctl-${id}`}
         onClick={(e: MouseEvent) => e.detail === 0 && controllerRun.current()?.press(id)} // a finger pressed on the way down
         {...more}
       >
@@ -163,8 +210,8 @@ function Plates({ s, move, aim }: { s: ControllerScreenState; move: { current: H
               </div>
             )}
           </div>
-          <p class="ctl__wave" style={at(l.wave)} data-testid="ctl-wave">
-            <span>{v.waveLine}</span>
+          <p class={`ctl__wave${b?.note ? " ctl__wave--note" : ""}`} style={at(l.wave)} data-testid="ctl-wave" role="status">
+            <span>{b?.note || v.waveLine}</span>
           </p>
         </>
       )}
@@ -179,8 +226,37 @@ function Plates({ s, move, aim }: { s: ControllerScreenState; move: { current: H
           )}
         </div>
       )}
-      {/* Story 16.7: Shop and Build go here between waves (`layout.later`). */}
-      {!vote && !v.frozen && v.weapon && <Weapon w={v.weapon} r={l.weapon} />}
+      {button("shop", "", CONTROLLER_TEXT.shop, CONTROLLER_TEXT.shop)}
+      {button("build", "", CONTROLLER_TEXT.build, CONTROLLER_TEXT.build)}
+      {(["undo", "undoHeld"] as const).map((id) => button(id, "", CONTROLLER_TEXT.undo, CONTROLLER_TEXT.undo))}
+      {button("cancel", "", CONTROLLER_TEXT.cancel, CONTROLLER_TEXT.cancel)}
+      {button("rotate", "", CONTROLLER_TEXT.rotate, CONTROLLER_TEXT.rotate)}
+      {button("place", b?.carry?.ok ? "ctl__place" : "ctl__place ctl__place--no", CONTROLLER_TEXT.place, CONTROLLER_TEXT.place)}
+      {shown.place && b?.carry && (
+        <>
+          <div class={`ctl__plate ctl__carry${b.carry.ok ? "" : " ctl__carry--no"}`} style={at(l.carry)} data-testid="ctl-carry">
+            <span>{b.carry.label}</span>
+          </div>
+          {b.carry.reason && (
+            <div class="ctl__plate ctl__carry ctl__carry--no" style={at(l.rows[2])} role="status" data-testid="ctl-reason">
+              <span>{b.carry.reason}</span>
+            </div>
+          )}
+        </>
+      )}
+      {b?.near?.buttons.map((n) =>
+        button(
+          n.id,
+          `ctl__near${n.off ? " ctl__btn--off" : ""}`,
+          `${n.label} ${n.price} ${b.near?.name ?? ""}`,
+          <>
+            <span>{n.id === "sell" ? "Sell" : n.label}</span>
+            {n.price && <em>{n.price}</em>}
+          </>,
+          { "aria-disabled": n.off },
+        ),
+      )}
+      {!vote && !v.frozen && v.weapon && !shown.place && !shown.repair && <Weapon w={v.weapon} r={l.weapon} />}
       {!vote && v.active && (
         <>
           <div ref={move} class="ctl__stick" style={padAt(l.moveX, l.padY)} data-testid="ctl-move">
