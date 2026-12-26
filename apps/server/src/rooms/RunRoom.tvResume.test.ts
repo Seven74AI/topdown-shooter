@@ -371,6 +371,33 @@ describe("review M2: the host removes somebody around a resume", () => {
     await vi.waitFor(() => expect(seats(t.room)).toEqual({ Ana: "p0", Bo: "p1" }));
   });
 
+  it("re-review R1: in a run, a Remove meant for a late joiner who left never hits the next one in that place", async () => {
+    const [ana, bo, max, zed] = (await people("Ana", "Bo", "Max", "Zed")) as [Player, Player, Player, Player];
+    const l = await lobby(colyseus, [ana, bo]);
+    await start(l);
+    for (const c of l.clients) c.send(C2S.BUILD_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(l.room.state.phase).toBe("wave")); // a late joiner only waits, and leaves nothing behind
+    const late = async (p: Player) => {
+      const c = await colyseus.sdk.joinById(l.room.roomId, joinOptions("join", p));
+      c.onMessage("*", () => {});
+      return c;
+    };
+    const first = await late(max);
+    const who = l.room.state.players.get("p2")!.who;
+    await first.leave(true);
+    await vi.waitFor(() => expect(l.room.members.size).toBe(2));
+    await late(zed);
+    expect(l.room.state.players.get("p2")!.name).toBe("Zed");
+    const info = vi.spyOn(l.room.log, "info");
+    worldOf(l.room).debug.godMode = true;
+    skipWave(worldOf(l.room));
+    await vi.waitFor(() => expect(l.room.state.phase).toBe("build")); // where the host can remove
+    l.clients[0]!.send(C2S.HOST_REMOVE, { playerId: "p2", who });
+    await vi.waitFor(() => expect(info).toHaveBeenCalledWith(expect.objectContaining({ reason: "somebody_else" }), "remove_refused"));
+    expect(l.room.state.players.get("p2")!.name).toBe("Zed");
+    expect(l.room.bannedSeats).toEqual([]);
+  });
+
   it("while a claim is open nobody is removed", async () => {
     const [ana, max] = (await people("Ana", "Max")) as [Player, Player];
     const id = await savedRun([ana]);

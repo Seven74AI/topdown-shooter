@@ -136,10 +136,10 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
           const cue = () => document.querySelector("[data-testid=start-more]");
           if (k.saved && root.querySelectorAll(".saved-games__row").length !== k.saved) out.push("saved rows: " + root.querySelectorAll(".saved-games__row").length);
           if (k.saved <= 1 && overflow) out.push("MF1: with " + k.saved + " saved game(s) the screen must fit");
-          // re-review RR1-L1: the cue follows the bottom row, not the overflow: shown while the row's top is below the
+          // re-review RR1-L1: the cue follows the bottom row, not the overflow: shown while the row's middle is below the
           // visible bottom (the safe area's edge), hidden once the row is (mostly) on screen
           const row = root.querySelector(".start-tv"); // Story 16.8 review L7: the last line on the page
-          const rowBelow = R(row).top > safe.bottom + 0.5;
+          const rowBelow = (R(row).top + R(row).bottom) / 2 > safe.bottom + 0.5; // 16.8 re-review R2: its middle
           if (rowBelow) {
             if (!cue()) out.push("bottom row below the fold but no ▾ More cue");
             else {
@@ -151,7 +151,7 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
                 if (tr.width > 0 && tr.left < c.right && c.left < tr.right && tr.top < c.bottom && c.top < tr.bottom) out.push("the cue covers the label of " + b.textContent.trim());
               }
             }
-          } else if (cue()) out.push("a ▾ More cue while the bottom row's top is on screen " + JSON.stringify(box(R(row))));
+          } else if (cue()) out.push("a ▾ More cue while most of the bottom row is on screen " + JSON.stringify(box(R(row))));
           if (overflow) {
             root.scrollTop = root.scrollHeight;
             root.dispatchEvent(new Event("scroll"));
@@ -173,6 +173,7 @@ describe.skipIf(!pw)("Story 9.7g (P1, R9): Start, lobby and vote in a real brows
         // re-review RR1-L1's cases: a mostly visible bottom row gets no cue; a row below the fold gets it (both paths run)
         if (w === 568 && saved === 2) expect(m.rowBelow).toBe(true); // Story 16.8 review L7: the TV line is under the fold
         if (w === 844 && saved === 2) expect(m.rowBelow).toBe(false);
+        if (w === 640 && saved === 2) expect(m.rowBelow).toBe(true); // 12 of its 44 px are on screen
         if (w === 568 && saved === 3) expect(m.rowBelow).toBe(true);
         expect(m.minFont).toBeGreaterThanOrEqual(14);
         expect(m.smallButtons).toEqual([]);

@@ -43,8 +43,8 @@ describe("Stories 8.2 + 8.3 client wiring", () => {
 
   it("InRunMenu: the Players list's confirm sends host.remove only in a phase that allows it", () => {
     const src = client("ui", "InRunMenu.tsx");
-    expect(src).toMatch(/if \(target && canRemoveIn\(lobby\.phase\)\) lobbyStore\.remove\(target\.playerId\);/);
-    expect(src).toMatch(/menuRemoveTarget\.set\(\{ playerId: p\.playerId, name: p\.name \}\);/);
+    expect(src).toMatch(/if \(target && canRemoveIn\(lobby\.phase\)\) lobbyStore\.remove\(target\.playerId, target\.who\);/);
+    expect(src).toMatch(/menuRemoveTarget\.set\(\{ playerId: p\.playerId, name: p\.name, who: p\.who \}\);/);
   });
 
   it("lobbyStore sends host.remove; main.ts shows the removed notice; the overlay has an OK for it", () => {

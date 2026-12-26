@@ -53,7 +53,7 @@ The TV's look and sound (16.6), the evening on a real TV (16.9).
 - [x] T1 Play it through and list what is broken (AC 2 to 6)
 - [x] T2 Fix those
 - [x] T3 Resume in a TV room's lobby (AC 7, 8, 9)
-- [x] T4 The start screen's way to the TV; no pictures for a controller (AC 1, 10; the pictures part is taken out again, review M1: AC 10 is not met)
+- [x] T4 The start screen's way to the TV; no pictures for a controller (AC 1, 10; the pictures part is taken out again, review M1: AC 10 is waived)
 - [x] T5 Tests and browser runs (all)
 
 ## Dev Agent Record
@@ -85,7 +85,7 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - **On the host's phone the saved games take Share's place** (only in a TV room and only with a save): the TV has the QR code, and Copy still copies the link. While one is open the button is "Cancel resume". The sheet offers no Delete (an old city shows its text and can't be resumed; Delete stays on the start screen).
 - The film on a phone shows only the health plate, the weapon, "You're flying out" and ☰. Phone games keep pings in the film (12.2 AC 3).
 - **Start screen:** the TV line comes last, so Create and Join stay first. On screens up to 340 px high the title is 22 px and the gaps 3 px, so that everything still fits with one saved game (the 9.7g rule).
-- **AC 10 is not met: a controller still downloads the 10 pictures**, as before this story. The first version held them back on a join link until `run.joined` (review M1): a run decides at its start which pictures it uses, so a phone game opened by a link could lose them for that run, or for the page's life. Taken out whole, as the review offered; back in `deferred-work.md` with what it needs.
+- **AC 10 is not met, waived by the main session (2026-12-26): a controller still downloads the 10 pictures**, as before this story. The first version held them back on a join link until `run.joined` (review M1): a run decides at its start which pictures it uses, so a phone game opened by a link could lose them for that run, or for the page's life. Taken out whole, as the review offered; back in `deferred-work.md` with what it needs.
 - **Who a Remove means (review M2):** `PlayerState.who` is a number a person gets at the join and keeps when a saved game moves the seats. `host.remove` can carry it; if somebody else sits there by now the server does nothing. No Remove while a saved game is being opened. Protocol 20 has it.
 - **"▾ More" on the start screen** stands a little right of the middle, between the labels of Progress and Settings: with the TV line under them it can show over that row (review L7).
 
@@ -136,6 +136,8 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - `apps/client/src/ui/hostToast.test.ts`
 - `apps/client/src/ui/hostToast.ts`
 - `apps/client/src/ui/lobbyWiring.test.ts`
+- `apps/client/src/ui/InRunMenu.tsx`
+- `apps/client/src/ui/menuItems.ts`
 - `apps/client/src/ui/overlay.css`
 - `apps/client/src/ui/scrollCue.ts`
 - `apps/client/src/ui/share.test.ts`
@@ -161,6 +163,7 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - `tools/checks/controllerDomLayout.test.ts`
 - `tools/checks/lateJoinHostWiring.test.ts`
 - `tools/checks/menusP1DomLayout.test.ts`
+- `tools/checks/playersMenuDomLayout.test.ts`
 - `tools/checks/reconnectWiring.test.ts`
 - `tools/checks/savedGamesDomLayout.test.ts` (new)
 - `tools/ci/timings.json`
@@ -188,7 +191,14 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - [x] **L8** A throw while a run is taken left the save claimed. Fix: undone, given back, said. (657e70e)
 - [x] **L9** Tests and text: a fought wave in a whole run, a drop in the vote, the save freed when the host removes its last player, the difficulty back, the toast; T1 item 3, the "every refused tap" line, the File List and the comment in `onStart` corrected. (dcf213a, 657e70e and this file)
 
+### Re-review, round 1 (2026-12-26, on 74da2e8): **approved**, two lows and three nits
+
+- [x] **R1** (low, from Story 8.3) The in-run menu's Remove sent no `who`: a late joiner leaves, another joins into the place, and the wrong one was removed and banned. Fix: the menu remembers `who` at the tap and sends it; none for a player who left the run. Tests: the real menu in a browser (failed on the old code) and the race at the room.
+- [x] **R2** (low) "▾ More" was missing with most of the TV line cut off. Fix: the line's middle counts, not its top. Compared at 7 sizes, 0 to 3 saves, with and without the insets: it now also shows at 600 × 340, 640 × 360 and 800 × 360 with 2 saves and the insets, and at 568 × 320 with 2 and 844 × 390 with 3 saves without them; nowhere else. The chip follows no other row.
+- [x] **N1, N2** in `deferred-work.md`. **N3** (some commits in between don't build alone): noted.
+
 ## Change Log
 
 - 2026-12-26: built (T1 to T5), protocol 20.
 - 2026-12-26: addressed code review findings, 13 items resolved. AC 10 taken out (not met), `who` added to protocol 20.
+- 2026-12-26: re-review round 1 approved; R1 and R2 fixed, AC 10 waived.

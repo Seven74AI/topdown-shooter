@@ -94,6 +94,31 @@ describe.skipIf(!pw)("Story 8.3 (R9): the Players menu and the Remove confirms i
     await server?.close();
   });
 
+  it("Story 16.8 re-review R1: Remove names the person who was there at the tap, also when somebody else joins into the place; one who left has no number", async (ctx) => {
+    if (!page) return ctx.skip();
+    const got = await page.evaluate(`(async () => {
+      const ui = await import("/src/ui/uiState.ts");
+      const { lobbyStore } = await import("/src/net/lobbyStore.ts");
+      const wait = () => new Promise((r) => setTimeout(r, 150));
+      const sent = [];
+      lobbyStore.remove = (...a) => sent.push(a);
+      const p = (slot, name, who) => ({ playerId: "p" + slot, slot, name, ready: false, look: "", who });
+      const room = (players) => lobbyStore.set({ code: "ABCD", phase: "build", hostSlot: 0, players, localPlayerId: "p0", district: "downtown", districtsOpen: 1, districtReset: "", districtResetSeq: 0, left: [{ playerId: "p1", name: "Bo" }] });
+      const show = async (menu) => { ui.uiStore.set({ kind: "playing", menu, online: true }); await wait(); };
+      const confirm = async () => { await show("confirmRemove"); document.querySelector("[data-testid=remove-confirm] .btn--danger").click(); await wait(); };
+      const tap = async (i) => { await show("players"); document.querySelectorAll(".in-run-menu__remove")[i].click(); };
+      room([p(0, "Ana", 1), p(2, "Max", 3)]);
+      await tap(0); // Max
+      room([p(0, "Ana", 1), p(2, "Zed", 4)]); // Max left, Zed joined into p2
+      await confirm();
+      await tap(1); // Bo, who left the run
+      await confirm();
+      delete lobbyStore.remove;
+      return sent.map(([id, who]) => id + ":" + (who ?? "none"));
+    })()`, undefined);
+    expect(got).toEqual(["p2:3", "p1:none"]);
+  });
+
   for (const c of CASES) {
     for (const [w, h] of SIZES) {
       it(`${w}×${h}, ${c.name}: inside the safe area, no overlaps, buttons ≥ 44 px, text ≥ 11 px`, async (ctx) => {
