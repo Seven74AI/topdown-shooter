@@ -159,7 +159,7 @@ if (part === "all" || part === "end") {
   s.endRun(s.controller, 99);
   await wait(5500);
   await shoot(page, "results");
-  results.cut = await page.evaluate(() => [...(globalThis as any).document.querySelectorAll(".rw *")].filter((e: any) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).display !== "inline").map((e: any) => `${e.className}: ${e.textContent}`.slice(0, 80)));
+  results.cut = await page.evaluate(() => [...(globalThis as any).document.querySelectorAll(".rw *")].filter((e: any) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && (globalThis as any).getComputedStyle(e).display !== "inline").map((e: any) => `${e.className}: ${e.textContent}`.slice(0, 80)));
 }
 writeFileSync(`${out}/${tag}-${part}.json`, JSON.stringify({ results, errors }, null, 1));
 console.log(JSON.stringify({ results, errors }, null, 1));
