@@ -1,18 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the page's own globals */
 /**
  * Story 16.6: the leftovers on the real pages, a part a process.
- *   npx tsx tools/tv/tvLeftovers.ts <out folder> <down | room | film-one | film-split | phone>
+ *   npx tsx tools/tv/tvLeftovers.ts <out folder> <down | room | film-one | film-split | film-narrow | phone | silent | lost>
  * `down`: a downed survivor's name beside the badge and the ring (in the open, at the map's top edge, two views); `phone`: the
- * same in a phone game; `room`: what a controller says when the host leaves; `film-*`: the first second of the extraction film, frame by frame.
+ * same in a phone game; `room`: what a controller says when the host leaves; `film-*`: the first second of the extraction film, frame by frame (`narrow`: 1024 × 768).
+ * `silent` (review M1, M2): a TV opened in the middle of a run under Chromium's own autoplay rule, through the vote to Results, then a finger;
+ * `lost` (L2): paused, then the TV's own line cut and back. Playwright's `evaluate` and locators count as a gesture: `look` doesn't.
  */
 import { downPlayer, skipWave } from "@topdown/shared";
 import { openLobby, startRun } from "./pagesRig";
 import { until } from "./tvRig";
+import { writeFileSync } from "node:fs";
 
 const [out = "tv-leftovers", part = "down"] = process.argv.slice(2);
 const notes: Record<string, unknown> = {};
 const phoneSize = { width: 844, height: 390 };
-const l = await openLobby(out, part === "phone" ? [] : [phoneSize, { width: 568, height: 320 }, ...(part === "down" ? [phoneSize] : [])]);
+const l = await openLobby(out, part === "phone" ? [] : [phoneSize, { width: 568, height: 320 }, ...(part === "down" ? [phoneSize] : [])], undefined, undefined, part === "silent" || part === "lost" ? ["--autoplay-policy=document-user-activation-required"] : []);
 const { tv, pads, errors } = l;
 const put = (p: any, x: number, y: number): void => void Object.assign(p, { x, y, prevX: x, prevY: y });
 
@@ -34,8 +37,69 @@ const boxes = (page: any, slot: number): Promise<any> =>
     return { shown: n.visible, text: n.text, ppm, bodyY: at.y, name, overBadge: over(at.x, at.y - 1.81 * ppm, at.y - 1.25 * ppm, 0.28 * ppm), overRing: over(at.x, at.y - 0.7 * ppm, at.y + 0.7 * ppm, 0.7 * ppm), inScreen: name.top >= 0 };
   }, slot);
 
+const cdp = await tv.context().newCDPSession(tv);
+/** Reads the page without a gesture. */
+const look = async (js: string): Promise<any> => (await cdp.send("Runtime.evaluate", { expression: js, userGesture: false, awaitPromise: true, returnByValue: true })).result.value;
+const SOUND = `(async () => ({ running: (await import("/src/audio/placeholderSfx.ts")).audioContextIfRunning() !== null, note: document.querySelector('[data-testid="sound-note"], [data-testid="tv-sound"]')?.textContent ?? "" }))()`;
+/** The TV as switched on now: no gesture of the old page counts. */
+const openAgain = async (): Promise<void> => {
+  const url = tv.url();
+  await tv.goto("about:blank");
+  await tv.goto(url);
+  for (let i = 0; i < 60 && (await look(`globalThis.__game?.scene.getScene("Game")?.splitCams != null`)) !== true; i++) await tv.waitForTimeout(500);
+  await tv.waitForTimeout(3000);
+};
+const shoot = async (name: string): Promise<void> => {
+  notes[name] = await look(SOUND);
+  const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(`${out}/${name}.png`, Buffer.from(data, "base64"));
+};
+
 try {
-  if (part === "down") {
+  if (part === "silent" || part === "lost") {
+    if (part === "lost") process.env.DEV_NO_WAVES = "1";
+    const w = await startRun(tv, pads, l.room(l.code));
+    await openAgain();
+    await shoot(`${part}-run`);
+    if (part === "silent") {
+      w.waves.number = 10;
+      w.debug.bossWaves = [];
+      w.debug.godMode = true;
+      for (const p of pads) await p.touch(9, await p.box("ctl-ready")).then(() => p.touch(9, null));
+      await until("wave", () => w.run.phase === "wave");
+      w.waves.number = 10;
+      skipWave(w);
+      await until("vote", () => w.run.phase === "vote");
+      await tv.waitForTimeout(2000);
+      await shoot("silent-vote");
+      for (const p of pads) await p.page.getByRole("button", { name: /extract/i }).first().tap();
+      for (let i = 0; i < 80 && (await look(`document.querySelector('[data-testid="run-rewards"]') !== null`)) !== true; i++) await tv.waitForTimeout(500);
+      await tv.waitForTimeout(500);
+      await shoot("silent-results");
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 100, y: 300 }] });
+      await tv.waitForTimeout(300);
+      notes["finger down"] = await look(SOUND);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await tv.waitForTimeout(300);
+      notes["finger up"] = await look(SOUND);
+    } else {
+      const panel = `(() => ({ line: document.querySelector("#link-panel-text, .link-paused p")?.textContent ?? "", leave: document.querySelector(".link-leave") !== null }))()`;
+      for (const p of pads) await p.page.context().setOffline(true);
+      for (const p of pads) await p.page.close();
+      await until("paused", () => l.room(l.code).state.frozen, 30_000);
+      await tv.waitForTimeout(700);
+      notes.paused = await look(panel);
+      await shoot("lost-paused");
+      await tv.context().setOffline(true);
+      for (let i = 0; i < 30 && !/reconnecting/.test((await look(panel)).line); i++) await tv.waitForTimeout(300);
+      notes["line cut"] = await look(panel);
+      await shoot("lost-cut");
+      await tv.context().setOffline(false);
+      for (let i = 0; i < 60 && /reconnecting/.test((await look(panel)).line); i++) await tv.waitForTimeout(500);
+      notes["line back"] = await look(panel);
+    }
+  } else if (part === "down") {
     const w = await startRun(tv, pads, l.room(l.code));
     const [a, b, c] = [0, 1, 2].map((i) => w.players.get(`p${i}`)!) as [any, any, any];
     downPlayer(w, b);
@@ -98,10 +162,11 @@ try {
     notes.said = seen;
     await tv.screenshot({ path: `${out}/room-tv.png` });
   } else {
+    if (part === "film-narrow") await tv.setViewportSize({ width: 1024, height: 768 });
     const w = await startRun(tv, pads, l.room(l.code));
     w.debug.bossWaves = [];
     w.debug.godMode = true;
-    const at = part === "film-one" ? [[9, 12], [38, 19]] : [[3, 4], [45, 28]];
+    const at = part !== "film-split" ? [[9, 12], [38, 19]] : [[3, 4], [45, 28]];
     const hold = setInterval(() => {
       if (w.run.phase !== "extract") [0, 1].forEach((i) => put(w.players.get(`p${i}`)!, at[i]![0]!, at[i]![1]!));
     }, 20);
