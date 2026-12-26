@@ -120,7 +120,7 @@ if (what === "views") {
     results[name] = await page.evaluate(() => {
       const g = (globalThis as any).__game.scene;
       const { paints, unsorted, madeInSplit, frames } = (globalThis as any).__log;
-      return { views: g.getScene("Game").splitCams?.layout.count, panels: Array.from(g.getScene("Hud").bossHud.viewPanels, (p: any) => p?.visible ?? "none"), strokes: g.getScene("Hud").bossHud.chevrons.visible ? g.getScene("Hud").bossHud.chevrons.commandBuffer.length : 0, paints, unsorted, madeInSplit, frames };
+      return { views: g.getScene("Game").splitCams?.layout.count, arrows: g.getScene("Hud").bossHud.arrows?.commandBuffer.length ?? 0, paints, unsorted, madeInSplit, frames };
     });
   };
   put([[22, 6], [25, 6], [23, 8], [26, 5]]);
@@ -184,7 +184,7 @@ if (what === "views") {
     await page.screenshot({ path: `${out}/${tag}-${name.replaceAll(" ", "-")}.png` });
     results[name] = await page.evaluate(() => {
       const g = (globalThis as any).__game.scene;
-      return { views: g.getScene("Game").splitCams.layout.count, targets: g.getScene("Game").edgeMarks.n, marks: g.getScene("Hud").markView.drawn, panels: g.getScene("Hud").bossHud.viewPanels.filter((p: any) => p?.visible).length };
+      return { views: g.getScene("Game").splitCams.layout.count, targets: g.getScene("Game").edgeMarks.n, marks: g.getScene("Hud").markView.drawn, arrows: g.getScene("Hud").bossHud.arrows?.commandBuffer.length ?? 0 };
     });
   };
   put([[21, 28], [24, 28], [22, 29], [26, 28]]);

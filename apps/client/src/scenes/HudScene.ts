@@ -8,8 +8,7 @@ import { BANNER_SHOW_MS, bannerParts, lootParts, newBannerParts } from "./banner
 import { LOOT_FOUND_MINE } from "../render/lootBagCue";
 import { ICON_CART, ICON_MORE, DISC_UNDO, DISC_CLOSE, DISC_PLACE, DISC_PLACE_BLOCKED, DISC_ROTATE, ICON_BOX_CSS_PX, ICON_CLOSE, ICON_UPGRADE_SMART, ICON_MOVE, ICON_REPAIR, ICON_SELL, ICON_UPGRADE, MEANING_HEX } from "../render/city/hudPlates";
 import { DISC_CONS, DISC_SHOP, DISC_SWAP, FIXED_FRAME_PAD, FIXED_MENU, FIXED_READY, FIXED_READY_ON, FRAME_PX, H1, H1_FONT, HUD_PLATES, PlateView, SLICE_ACID, SLICE_BADGE, SLICE_BURN, SLICE_PLATE, SLICE_PLATE_PLAIN, SLICE_TAG, WEAPON_ICON_FRAME_H, WEAPON_ICON_FRAME_W, ensureHudPlates, hudWeaponFrame } from "../render/city/hudPlates";
-import { layoutBossBar, type BossBarLayout } from "./bossBar";
-import { EVENT_ARROW_CSS_PX } from "../render/EventView";
+import { layoutBossBar } from "./bossBar";
 import { PingHud } from "./PingHud"; // Story 8.7
 import * as Phaser from "phaser";
 import { dpr, safeArea } from "../display";
@@ -58,12 +57,13 @@ import { mixColor } from "../render/color";
 import { edgeArrow } from "../render/edgeArrow";
 import { BossHud } from "./BossHud";
 import { MAX_PLAYERS, type Balance } from "@topdown/shared";
-import { COUNTDOWN_LIFT_M, LOW_HP_SHARE, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
+import { LOW_HP_SHARE, MAX_DOWNED_MARKERS, MAX_RUSH_MARKERS, NAME_LIFT_M, SOLD_POP_QUEUE, hudTierMark, waveLine } from "./hudModel";
 import { SLOT_COLORS, SLOT_COLOR_CSS } from "../render/playerColors";
 import { clientBalance } from "../debug/clientBalance";
+import { TvHud } from "./TvHud";
+import { BLOCK, TV, tvUnit } from "./tvHudLayout";
 import { REVIVE_RING_OUT_M } from "../render/DownedView";
 import { DOWNED_ROW_TOP_M } from "../render/statusIconPlan";
-import type { SplitMap } from "../render/split/splitMap";
 import { SplitOverlay } from "../render/split/splitOverlay";
 import { EdgeMarkView } from "../render/split/EdgeMarkView";
 import { EdgePlacer } from "../render/split/edgeMarks";
@@ -224,6 +224,8 @@ const NAME_COLOR = "#ffffff";
 /** Story 5.24 (D7): a teammate ghost's label ("Bo · Auto-turret"), CSS px × dpr, in the sender's colour. */
 const GHOST_LABEL_PX = 12;
 const GHOST_LABEL_STROKE_PX = 3;
+/** Story 16.6: on a TV the new zombie's card is this many page units (1/1080 of the height) per CSS px: its smallest text (13) is the TV's smallest. */
+const TV_CARD_SCALE = TV.MIN_PX / 13;
 /** The toast line's colour (Story 7.12: a loot find takes the finder's slot colour instead). */
 const TOAST_COLOR = "#ffffff";
 /** Story 3.1: Ready (9.7a: the H1 plate, `hudPlates.ts`; its accent line green with ✓ when Ready); the colours below serve the tiles left in the old look (↻, the long-press ring). */
@@ -353,7 +355,7 @@ export class HudScene extends Phaser.Scene {
   private waveSep!: Phaser.GameObjects.Image;
   private shownWavePlate = "";
   /** Every Oswald text with its CSS size and letter spacing (re-sized on resize, redrawn once the face loads). */
-  private readonly h1Texts: { t: Phaser.GameObjects.Text; px: number; ls: number }[] = [];
+  private readonly h1Texts: { t: Phaser.GameObjects.Text; px: number; ls: number; tv: boolean }[] = [];
   private createGen = 0;
   /** Story 5.11: pooled gear icons beside the HP text (one per gear item; redrawn on a change only). */
   private readonly gearIcons: Phaser.GameObjects.Image[] = [];
@@ -932,7 +934,7 @@ export class HudScene extends Phaser.Scene {
     this.bannerFoot = this.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0).setVisible(false);
     this.shownBannerAlpha = -1;
     this.bossHud = new BossHud(this); // Story 6.5 (objects made once per create)
-    this.card = new NewZombieCard(this, (px, weight, color, ls) => this.h1Text(px, weight, color, ls)); // Story 15.1
+    this.card = new NewZombieCard(this, (px, weight, color, ls) => this.h1Text(px, weight, color, ls, this.tv !== null)); // Story 15.1
     this.cardTap.reset();
     this.arrows.length = 0;
     this.arrowDpr = dpr();
@@ -955,6 +957,7 @@ export class HudScene extends Phaser.Scene {
     this.bodyRadiusM = clientBalance().player.radiusM;
     this.splitOverlay = this.tv ? new SplitOverlay(this, this.tv) : null; // Story 16.4
     this.markView = this.tv ? new EdgeMarkView(this, this.tv) : null; // Story 16.5
+    this.tvHud = this.tv ? new TvHud(this) : null; // Story 16.6
     this.statusText = this.add.text(0, 0, "", this.outlinedStyle(STATUS_TEXT_PX)).setOrigin(0.5, 0).setVisible(false);
     // Story 9.7c (M1): toasts and the loot line on small H1 plates (Oswald 15 / 14 px).
     this.toastPlate = new PlateView(this, SLICE_PLATE_PLAIN, PLATE_DEPTH);
@@ -1046,6 +1049,9 @@ export class HudScene extends Phaser.Scene {
           .setVisible(false),
       );
     }
+
+    // Story 16.6: nothing of the phone's stands on the TV (its own parts, made above and hidden, show themselves)
+    if (this.tv) for (const o of this.children.list) if (!(o instanceof Phaser.GameObjects.Graphics)) (o as Phaser.GameObjects.Image).setVisible(false);
 
     // Buttons first (readiness fix U1): a touch that starts on a HUD button never spawns a stick.
     // Story 5.15: while I hold a building, a left-half touch is the move stick as usual (I keep
@@ -1188,12 +1194,15 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** Story 9.7a (H1): an Oswald text (`weight` 500 / 600), registered for resize and the font-load redraw. */
-  private h1Text(px: number, weight: string, color: string, ls: number): Phaser.GameObjects.Text {
-    const k = dpr();
+  private h1Text(px: number, weight: string, color: string, ls: number, tv = false): Phaser.GameObjects.Text {
+    const k = tv ? this.tvCardK() : dpr();
     const t = this.add.text(0, 0, "", { fontFamily: H1_FONT, fontSize: `${Math.round(px * k)}px`, fontStyle: weight, color, letterSpacing: ls * k });
-    this.h1Texts.push({ t, px, ls });
+    this.h1Texts.push({ t, px, ls, tv });
     return t;
   }
+
+  /** Story 16.6: canvas px per CSS px of the new zombie's card on a TV. */
+  private readonly tvCardK = (): number => TV_CARD_SCALE * tvUnit(this.scale.width, this.scale.height);
 
   /**
    * Story 6.8 RR3-3 / 9.7a: measures the widest wave plate, HP row content and money text with the HUD's own texts and
@@ -1343,15 +1352,20 @@ export class HudScene extends Phaser.Scene {
   /** Story 2.9: bold white name tag with a dark stroke. */
   /** Story 5.24: a teammate ghost label (bold, slot colour, dark stroke). */
   private ghostLabelStyle(slot: number): Phaser.Types.GameObjects.Text.TextStyle {
-    const k = dpr();
+    const k = this.ghostLabelK();
     return {
-      fontFamily: "system-ui, sans-serif",
+      fontFamily: this.tv ? H1_FONT : "system-ui, sans-serif",
       fontSize: `${Math.round(GHOST_LABEL_PX * k)}px`,
       color: SLOT_COLOR_CSS[slot] ?? SLOT_COLOR_CSS[0],
-      fontStyle: "bold",
+      fontStyle: this.tv ? "600" : "bold",
       stroke: NAME_STROKE,
       strokeThickness: Math.round(GHOST_LABEL_STROKE_PX * k),
     };
+  }
+
+  /** Story 16.6: on a TV the label has the display's smallest text. */
+  private ghostLabelK(): number {
+    return this.tv ? (TV.MIN_PX * tvUnit(this.scale.width, this.scale.height)) / GHOST_LABEL_PX : dpr();
   }
 
   /**
@@ -1373,6 +1387,12 @@ export class HudScene extends Phaser.Scene {
         t.setText(text);
       }
       const seen = this.toScreen(m.ghostLabelAt[slot * 2] as number, m.ghostLabelAt[slot * 2 + 1] as number);
+      if (this.tvHud && seen) {
+        // Story 16.6: off the TV's plates
+        this.placeOut.y -= t.height / 2;
+        this.tvHud.layout.clear(this.placeOut, t.width / 2, t.height / 2);
+        this.placeOut.y += t.height / 2;
+      }
       t.setPosition(this.placeOut.x, this.placeOut.y).setVisible(seen);
     }
   }
@@ -1388,26 +1408,6 @@ export class HudScene extends Phaser.Scene {
   private readonly placeOut = { x: 0, y: 0 };
 
   /**
-   * Story 16.4: a TV's label (half its size, middle at (cx, cy) on the screen) over the body in `slot`, moved to stand whole in
-   * the body's view (at the map's top edge there is no room above it) → `placeOut`. Returns how far it moved up or down.
-   */
-  private keepLabel(split: SplitMap, slot: number, cx: number, cy: number, halfW: number, halfH: number): number {
-    split.keepIn(split.x[slot] as number, split.y[slot] as number, slot, cx, cy, halfW, halfH, this.placeOut);
-    const moved = Math.abs(this.placeOut.y);
-    this.placeOut.x += cx;
-    this.placeOut.y += cy;
-    return moved;
-  }
-
-  /** This body's view on a TV, its middle on the screen in `placeOut`; null: no TV view shows it. */
-  private tvBody(slot: number): SplitMap | null {
-    const split = this.model.split;
-    if (!split || split.layout.count === 0 || !split.here[slot]) return null;
-    split.project(split.x[slot] as number, split.y[slot] as number, this.placeOut, slot);
-    return split;
-  }
-
-  /**
    * Story 16.6: a downed survivor's name, clear of the heart badge and the revive ring: over the badge's row, or under the ring
    * where there is no room above (the map's top edge). `by` = the body's middle on the screen; returns the name's middle.
    */
@@ -1417,55 +1417,32 @@ export class HudScene extends Phaser.Scene {
   }
   private bodyRadiusM = 0;
 
-  /** The name in `slot` over its body in its TV view → `placeOut`; false: no TV view. */
-  private placeTvName(slot: number, name: Phaser.GameObjects.Text, downed: boolean): boolean {
-    const split = this.tvBody(slot);
-    if (!split) return false;
-    const { x, y } = this.placeOut;
-    const hw = name.width / 2;
-    const hh = name.height / 2;
-    if (!downed) {
-      this.keepLabel(split, slot, x, y - NAME_LIFT_M * split.ppm, hw, hh);
-      return true;
-    }
-    const moved = this.keepLabel(split, slot, x, this.downedNameY(y, split.ppm, name.height, true), hw, hh);
-    if (moved < 1) return true;
-    const ax = this.placeOut.x;
-    const ay = this.placeOut.y;
-    if (this.keepLabel(split, slot, x, this.downedNameY(y, split.ppm, name.height, false), hw, hh) > moved) {
-      this.placeOut.x = ax;
-      this.placeOut.y = ay;
-    }
-    return true;
-  }
-
   private tv: Balance["controls"]["tv"] | null = null;
   private splitOverlay: SplitOverlay | null = null;
   /** Story 16.5: what the TV points at, at the edge of each view; `bossTv`: the boss's panels among them. */
   private markView: EdgeMarkView | null = null;
   private readonly placer = new EdgePlacer();
-  private readonly bossTv = { placer: this.placer, scale: 1, fullM: 1 };
-  private readonly waveRect: HudRect = { x: 0, y: 0, w: 0, h: 0 };
-  private readonly bossBarRect: BossBarLayout = { x: 0, y: 0, w: 0, h: 0, barY: 0, barH: 0 };
+  /** Story 16.6: the TV's own display, in place of all of the phone's. */
+  private tvHud: TvHud | null = null;
 
-  /** Story 16.5: a new frame of marks: the HUD's own plates and buttons first. */
-  private beginMarks(): void {
-    const tv = this.tv;
-    if (!tv) return;
-    const h = this.scale.height;
-    const p = this.placer;
-    p.begin((tv.markGapPct * h) / 100);
-    this.bossTv.scale = (tv.markSizePct * h) / 100 / EVENT_ARROW_CSS_PX;
-    this.bossTv.fullM = tv.lineFullM;
-    if (this.wavePlate.visible) p.block(this.waveRect.x, this.waveRect.y, this.waveRect.w, this.waveRect.h);
-    if (this.model.bossVisible) {
-      const b = layoutBossBar(this.scale.width, this.insets.left, this.insets.top, this.insets.right, dpr(), this.bossBarRect);
-      p.block(b.x, b.y, b.w, b.h);
-    }
-    for (let i = 0; i < this.buttons.count; i++) {
-      const b = this.buttons.at(i);
-      if (b.visible) p.block(b.x, b.y, b.w, b.h);
-    }
+  /** Story 16.6: one frame of the TV: its plates first (they say where the survivors' names and the marks have no room). */
+  private updateTv(tv: Balance["controls"]["tv"], hud: TvHud): void {
+    const m = this.model;
+    const now = this.time.now;
+    hud.card = this.card?.rect ?? null;
+    hud.draw(m, now, this.bodyRadiusM, this.bossHud);
+    this.card?.draw(m, TV_CARD_SCALE * hud.u, this.scale.width, this.insets, hud.layout.signY, hud.cardSee);
+    this.placer.begin((tv.markGapPct * this.scale.height) / 100);
+    hud.block(this.placer);
+    this.splitOverlay?.draw(m.split, now, this.placer);
+    this.drawRushArrows();
+    const rects = hud.layout.rects;
+    this.bossHud?.drawTv(m, hud.u, now, rects[BLOCK.ARRIVAL] as HudRect, rects[BLOCK.ATTACK] as HudRect, hud.attackSee, this.placer, tv.lineFullM);
+    if (m.marks && m.split) this.markView?.draw(m.split, m.marks, this.placer); // Story 16.5
+    else this.markView?.hide();
+    this.drawGhostLabels();
+    this.drawCinema();
+    this.perfOverlay?.update();
   }
 
   private nameStyle(): Phaser.Types.GameObjects.Text.TextStyle {
@@ -2356,18 +2333,21 @@ export class HudScene extends Phaser.Scene {
     this.aimKnob.setRadius(KNOB_RADIUS_CSS_PX * dpr());
     // Story 9.7a: every H1 text at the new scale (size and letter spacing).
     {
-      const k = dpr();
-      for (const { t, px, ls } of this.h1Texts) t.setFontSize(Math.round(px * k)).setLetterSpacing(ls * k);
+      for (const { t, px, ls, tv } of this.h1Texts) {
+        const k = tv ? this.tvCardK() : dpr();
+        t.setFontSize(Math.round(px * k)).setLetterSpacing(ls * k);
+      }
+      this.tvHud?.relayout();
     }
     this.layoutButtons();
     this.shownOther = "";
     this.shownWave = -1;
     this.shownBanner = ""; // re-center the banner
     this.card?.relayout();
-    for (const a of this.arrows) a.setScale(dpr() / this.arrowDpr);
+    for (const a of this.arrows) a.setScale(this.rushScale());
     // Teammate arrows and crosses: their scale is set every frame from dpr() / arrowDpr (× the pulse).
     for (const t of this.names) t.setFontSize(Math.round(NAME_TEXT_PX * dpr())).setStroke(NAME_STROKE, Math.round(NAME_STROKE_PX * dpr()));
-    for (const t of this.ghostLabels) t.setFontSize(Math.round(GHOST_LABEL_PX * dpr())).setStroke(NAME_STROKE, Math.round(GHOST_LABEL_STROKE_PX * dpr())); // Story 5.24
+    for (const t of this.ghostLabels) t.setFontSize(Math.round(GHOST_LABEL_PX * this.ghostLabelK())).setStroke(NAME_STROKE, Math.round(GHOST_LABEL_STROKE_PX * this.ghostLabelK())); // Story 5.24
     this.shownWeapon = "";
     this.shownHp = -1; // force a redraw at the new scale
     this.shownGearMask = -1;
@@ -2546,6 +2526,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   override update(): void {
+    if (this.tv && this.tvHud) return this.updateTv(this.tv, this.tvHud); // Story 16.6
     const touch = !this.router.isMouse && !this.model.voting && !this.model.watching; // mouse mode hides the sticks; Story 6.11: so does the vote; 8.2: and waiting
     this.drawStick(touch ? this.sticks.move : null, this.moveBase, this.moveKnob);
     this.drawStick(touch ? this.sticks.aim : null, this.aimBase, this.aimKnob);
@@ -2556,12 +2537,8 @@ export class HudScene extends Phaser.Scene {
     this.drawConsumable(); // Story 5.12
     this.drawWave();
     this.card?.draw(this.model, dpr(), this.scale.width, this.insets); // Story 15.1
-    this.beginMarks();
-    this.splitOverlay?.draw(this.model.split, this.time.now, this.placer); // Story 16.4: the TV's lines and arrows
     this.drawRushArrows();
-    this.bossHud?.draw(this.model, dpr(), this.insets, this.time.now, this.dangerKeep, this.fillDangerKeep(), this.tv ? this.bossTv : null); // Story 6.5; 9.7d R1: the DANGER panel keeps off these buttons
-    if (this.model.marks && this.model.split) this.markView?.draw(this.model.split, this.model.marks, this.placer); // Story 16.5: beside the boss's panels
-    else this.markView?.hide();
+    this.bossHud?.draw(this.model, dpr(), this.insets, this.time.now, this.dangerKeep, this.fillDangerKeep()); // Story 6.5; 9.7d R1: the DANGER panel keeps off these buttons
     this.drawDowned();
     this.drawTeammates();
     this.drawGhostLabels(); // Story 5.24
@@ -2585,7 +2562,7 @@ export class HudScene extends Phaser.Scene {
   private drawCinema(): void {
     const m = this.model;
     const on = m.cinemaOn;
-    const vote = !on && voteHidesHud(m);
+    const vote = !on && !this.tv && voteHidesHud(m); // Story 16.6: a TV's plates show who voted what
     const hide = on || vote;
     const cam = this.cameras.main.id;
     if (hide || this.cinemaHidden) filterHud(this.children.list, vote ? this.voteKeep : this.cinemaKeep, cam, hide);
@@ -2793,14 +2770,6 @@ export class HudScene extends Phaser.Scene {
         this.shownSecs[i] = secs;
         t.setText(`${secs} s`);
       }
-      const slot = m.downedSlot[i] as number;
-      const split = this.tvBody(slot);
-      if (split) {
-        const hh = t.height / 2;
-        this.keepLabel(split, slot, this.placeOut.x, this.placeOut.y - COUNTDOWN_LIFT_M * split.ppm - hh, t.width / 2, hh);
-        t.setPosition(this.placeOut.x, this.placeOut.y + hh).setVisible(true);
-        continue;
-      }
       const seen = this.toScreen(m.downed[i * 3] as number, m.downed[i * 3 + 1] as number);
       t.setPosition(this.placeOut.x, this.placeOut.y).setVisible(seen);
     }
@@ -2853,10 +2822,6 @@ export class HudScene extends Phaser.Scene {
       if (!mk.visible) {
         if (arrow.visible) arrow.setVisible(false);
         if (cross.visible) cross.setVisible(false);
-        if (this.placeTvName(slot, name, mk.downed)) {
-          name.setPosition(this.placeOut.x, this.placeOut.y).setVisible(label !== "");
-          continue;
-        }
         let ny = mk.sy - NAME_LIFT_M * m.camZoom;
         if (mk.downed) {
           ny = this.downedNameY(mk.sy, m.camZoom, name.height, true); // Story 16.6: off the badge and the ring
@@ -2941,10 +2906,6 @@ export class HudScene extends Phaser.Scene {
       const top = (WAVE_TOP_PX - WAVE_PLATE_PAD_Y + hudBandTop(this.insets.top)) * k;
       const cy = (WAVE_TOP_PX + hudBandTop(this.insets.top) + (WAVE_TEXT_PX * LINE_HEIGHT) / 2) * k;
       const hx = left + WAVE_PLATE_PAD_X * k * sc;
-      this.waveRect.x = left;
-      this.waveRect.y = top;
-      this.waveRect.w = pw;
-      this.waveRect.h = (WAVE_TEXT_PX * LINE_HEIGHT + 2 * WAVE_PLATE_PAD_Y) * k;
       this.wavePlate.place(left, top, pw, (WAVE_TEXT_PX * LINE_HEIGHT + 2 * WAVE_PLATE_PAD_Y) * k, k).setVisible(true);
       this.waveText.setScale(sc).setPosition(hx, cy);
       const tail = this.waveTail.text !== "";
@@ -3016,6 +2977,11 @@ export class HudScene extends Phaser.Scene {
     this.shownBannerAlpha = -1; // re-apply the visibility with the new lines
   }
 
+  /** A TV's (Story 16.6) are as large as the arrows to the survivors. */
+  private rushScale(): number {
+    return this.tv ? (this.tv.arrowSizePct * this.scale.height) / 100 / (ARROW_PX * this.arrowDpr) : dpr() / this.arrowDpr;
+  }
+
   /** Red arrows on the screen edge pointing at rushing zombies that are off screen (FR30). */
   private drawRushArrows(): void {
     const m = this.model;
@@ -3023,6 +2989,7 @@ export class HudScene extends Phaser.Scene {
     const h = this.scale.height;
     const margin = ARROW_MARGIN * dpr();
     let used = 0;
+    const size = this.tv ? (this.tv.arrowSizePct * h) / 100 : 0;
     for (let i = 0; i < m.rusherCount && used < this.arrows.length; i++) {
       const sx = ((m.rushers[i * 2] as number) - m.camX) * m.camZoom;
       const sy = ((m.rushers[i * 2 + 1] as number) - m.camY) * m.camZoom;
@@ -3030,11 +2997,12 @@ export class HudScene extends Phaser.Scene {
       if (split) {
         const x = m.rushers[i * 2] as number;
         const y = m.rushers[i * 2 + 1] as number;
-        if (split.viewAt(x, y) >= 0 || !split.arrow(split.nearest(x, y), x, y, margin, this.arrowOut)) continue;
+        if (split.viewAt(x, y) >= 0 || !this.placer.place(split, split.nearest(x, y), x, y, size, size, size, this.arrowOut)) continue; // Story 16.6: beside the plates
       } else if (!edgeArrow(sx, sy, w, h, margin, this.arrowOut)) continue;
       (this.arrows[used++] as Phaser.GameObjects.Triangle)
         .setPosition(this.arrowOut.x, this.arrowOut.y)
         .setRotation(this.arrowOut.angle)
+        .setScale(this.rushScale())
         .setVisible(true);
     }
     for (let i = used; i < this.arrows.length; i++) {

@@ -31,7 +31,8 @@ const boxes = (page: any, slot: number): Promise<any> =>
       split.project(split.x[s], split.y[s], at, s);
       ppm = split.ppm;
     } else for (let i = 0; i < m.downedCount; i++) if (m.downedSlot[i] === s) Object.assign(at, { x: (m.downed[i * 3] - m.camX) * ppm, y: (m.downed[i * 3 + 1] + 0.75 - m.camY) * ppm });
-    const n = hud.names[s];
+    const tag = hud.tvHud?.tagAt[s]; // the TV's own names (part B); a phone's
+    const n = tag ? { x: tag.x, y: tag.y, width: 2 * tag.halfW, height: 2 * tag.halfH, visible: tag.on, text: hud.tvHud.tags[s].name.text } : hud.names[s];
     const name = { top: n.y - n.height / 2, bottom: n.y + n.height / 2, left: n.x - n.width / 2, right: n.x + n.width / 2 };
     const over = (cx: number, top: number, bottom: number, half: number): number => Math.min(name.right, cx + half) > Math.max(name.left, cx - half) ? Math.min(name.bottom, bottom) - Math.max(name.top, top) : -1;
     return { shown: n.visible, text: n.text, ppm, bodyY: at.y, name, overBadge: over(at.x, at.y - 1.81 * ppm, at.y - 1.25 * ppm, 0.28 * ppm), overRing: over(at.x, at.y - 0.7 * ppm, at.y + 0.7 * ppm, 0.7 * ppm), inScreen: name.top >= 0 };

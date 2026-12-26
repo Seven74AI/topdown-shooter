@@ -359,6 +359,15 @@ export class NetSimHost extends RunRequests implements SimHost {
     return this.heldSlots;
   }
 
+  /** Story 16.6: every player with a seat in the room, for the TV's plates: also who has no body in the World (a lost phone, a late joiner). */
+  forEachSeat(f: (seat: PlayerStateView, id: string) => void): void {
+    this.session.room.state?.players?.forEach(f);
+  }
+  /** The tick of the room's newest state (`heldUntilTick` counts to it). */
+  get roomTick(): number {
+    return this.session.room.state?.tick ?? 0;
+  }
+
   playerInfo(id: string): PlayerInfo {
     const s = this.session.room.state?.players?.get(id);
     const slot = s?.slot ?? playerSlotOf(id);

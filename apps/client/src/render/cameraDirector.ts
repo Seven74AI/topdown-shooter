@@ -204,7 +204,7 @@ export class CameraDirector {
   /** The server tick everyone was first seen aboard (−1 = not yet). */
   private aboardTick = -1;
   private seenStart = -1;
-  /** The lowest zoom shown: the film's own, or the TV view it starts from while the camera is still below it (Story 16.6). */
+  /** The TV view's zoom the film starts from, which may be below its own lowest (Story 16.6): what it aims at never is, so the camera only rises. */
   private lowZoom = Number.POSITIVE_INFINITY;
   /** The white's end, cached per lift-off and screen. */
   private readonly whiteKey = new Float64Array(10);
@@ -351,7 +351,6 @@ export class CameraDirector {
       this.camZoom += (tz - this.camZoom) * k;
     }
     const low = Math.min(s.fly.zoom, s.walk.minZoom);
-    if (this.camZoom >= low) this.lowZoom = low;
     const z = clamp(this.camZoom, Math.min(low, this.lowZoom), s.walk.maxZoom);
     o.zoom = z;
     o.centreX = clampCentre(this.camX, vw1 / z / 2, inp.mapW);

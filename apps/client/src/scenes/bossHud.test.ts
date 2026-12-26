@@ -1,4 +1,4 @@
-import { BOSS_STATE, loadBalance } from "@topdown/shared";
+import { BOSS_ATTACK, BOSS_STATE, loadBalance } from "@topdown/shared";
 import type * as Phaser from "phaser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EdgePlacer } from "../render/split/edgeMarks";
@@ -23,7 +23,7 @@ function fake(made: Fake[]): unknown {
       if (k in t) return t[k];
       if (k === "setVisible") return (v: boolean) => ((t["visible"] = v), p);
       if (k === "clear") return () => ((t["lines"] = 0), p);
-      if (k === "lineBetween") return () => ((t["lines"] = (t["lines"] as number) + 1), p);
+      if (k === "strokeTriangle") return () => ((t["lines"] = (t["lines"] as number) + 1), p);
       return () => p;
     },
   });
@@ -32,9 +32,8 @@ function fake(made: Fake[]): unknown {
 }
 
 const tv = loadBalance().controls.tv;
-const INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
-describe("Story 16.5: the boss's panels per view of the TV", () => {
+describe("Story 16.6: the boss's parts on the TV, each told once", () => {
   const graphics: Fake[] = [];
   const images: Fake[] = [];
   let hud: BossHud;
@@ -58,29 +57,55 @@ describe("Story 16.5: the boss's panels per view of the TV", () => {
     map.ppm = 1280 / map.layout.widthM;
     m = { bossState: BOSS_STATE.WALK, bossVisible: true, bossHpFrac: 1, bossBarAlpha: 1, bossAtkKind: 0, bossAtkProgress: -1, bannerText: "", bannerAtMs: 0, bossName: "B", bossX: 0, bossY: 0, camX: 0, camY: 0, camZoom: 30, marks: new EdgeMarks(), split: map } as unknown as HudModel;
   });
+  const BANNER = { x: 260, y: 3, w: 507, h: 122 };
+  const SIGN = { x: 1055, y: 5, w: 220, h: 76 };
+  const NONE = { x: 0, y: 0, w: 0, h: 0 };
   const draw = (ms: number): void => {
     placer.begin(5);
-    hud.draw(m, 1, INSETS, ms, [], 0, { placer, scale: 1, fullM: tv.lineFullM });
+    const arrival = hud.arrivalShows(m, ms);
+    hud.drawTv(m, 720 / 1080, ms, arrival ? BANNER : NONE, m.bossVisible && hud.attackShows(m) ? SIGN : NONE, 1, placer, tv.lineFullM);
   };
   const shown = (list: Fake[]): number => list.filter((o) => o.visible).length;
+  const arrows = (): number => graphics.reduce((n, g) => n + g.lines, 0);
 
-  it.each([0, 1])("view %i shows the boss, so it never had a panel; then nobody is left: every panel goes and nothing breaks", (hole) => {
+  it.each([0, 1])("an arrow in every view but view %i, which shows the boss; nobody left: no arrow and nothing breaks", (hole) => {
     expect(map.layout.count).toBe(3);
     const v = map.layout.views[hole] as LayoutView;
     m.bossX = v.x + v.poly.cx;
     m.bossY = v.y + v.poly.cy;
-    const before = images.length;
     draw(0);
-    expect(images.length - before).toBe(2); // the other two views
-    expect(graphics.reduce((n, g) => n + g.lines, 0)).toBe(12);
-    // everyone is out, or the extraction's film
+    expect(arrows()).toBe(2);
+    expect(shown(images)).toBe(0); // it only walks: no sign, no banner
     m.marks = null;
     m.split = null;
     m.bossState = BOSS_STATE.NONE;
     m.bossVisible = false;
     expect(() => draw(5000)).not.toThrow();
+    expect(arrows()).toBe(0);
+  });
+
+  it("the coming attack has one sign for everyone, with its time bar, gone with the attack", () => {
+    m.bossState = BOSS_STATE.TELEGRAPH;
+    m.bossAtkKind = BOSS_ATTACK.SLAM;
+    m.bossAtkProgress = 0.5;
+    draw(0);
+    expect(shown(images)).toBe(1);
+    m.bossState = BOSS_STATE.WALK;
+    m.bossAtkProgress = -1;
+    draw(16);
     expect(shown(images)).toBe(0);
-    expect(shown(graphics)).toBe(0); // review L1: the chevrons and the time bar too
-    expect(graphics.reduce((n, g) => n + g.lines, 0)).toBe(0);
+  });
+
+  it("the arrival's banner stands during the warning and a moment after, once", () => {
+    m.bossVisible = false;
+    m.bossState = BOSS_STATE.WARNING;
+    draw(0);
+    expect(shown(images)).toBe(1);
+    m.bossVisible = true;
+    m.bossState = BOSS_STATE.WALK;
+    draw(1000);
+    expect(shown(images)).toBe(1);
+    draw(1600);
+    expect(shown(images)).toBe(0);
   });
 });

@@ -377,14 +377,16 @@ uiStore.handle("leaveLobby", () => {
 
 signalBootLoader(uiStore); // Story 10.4: "Drawing the city…", then gone at the first screen
 
+const tvPage = isTvPath(location.pathname, import.meta.env.BASE_URL);
+if (tvPage) document.documentElement.classList.add("tv-page"); // Story 16.6: the TV's sizes and plates (`overlay.css`)
 const ui = document.getElementById("ui");
 // A share link `/j/<code>` opens the start screen with the code filled in and the name focused.
 const joinCode = parseJoinPath(location.pathname, import.meta.env.BASE_URL);
 // A share link whose code can't exist (e.g. a typo, /j/ABCDE) says so instead of guessing a code.
 if (joinCode !== null && !isRoomCode(joinCode)) uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.notFound });
 if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? joinCode : null }), ui);
-if (isTvPath(location.pathname, import.meta.env.BASE_URL)) startSoundUntouched(soundWaits.set); // Story 16.6
-if (isTvPath(location.pathname, import.meta.env.BASE_URL)) openTv(tvReloadStore.note()); // Story 16.2: a TV room, or this tab's one after a reload
+if (tvPage) startSoundUntouched(soundWaits.set); // Story 16.6
+if (tvPage) openTv(tvReloadStore.note()); // Story 16.2: a TV room, or this tab's one after a reload
 else resumeSavedSeat(); // Story 8.1: a reload mid-run takes its seat back
 
 if (import.meta.env.DEV) {

@@ -97,6 +97,9 @@ export class NewZombieCard {
   private pics: Pics | null = null;
   private shownPic = -2;
   private shownA = -1;
+  /** Story 16.6: on a TV, its top edge (−1: a phone), and how much of it is left over a survivor. */
+  private shownTop = -1;
+  private see = 1;
   private on = false;
 
   constructor(scene: Phaser.Scene, text: (px: number, weight: string, color: string, spacing: number) => Phaser.GameObjects.Text) {
@@ -135,7 +138,7 @@ export class NewZombieCard {
     this.shownWave = -1;
   }
 
-  draw(m: Readonly<Pick<HudModel, "cardType" | "cardWave" | "cardAgeMs" | "statusText">>, k: number, width: number, insets: HudInsets): void {
+  draw(m: Readonly<Pick<HudModel, "cardType" | "cardWave" | "cardAgeMs" | "statusText">>, k: number, width: number, insets: HudInsets, tvTop = -1, see = 1): void {
     const type = m.cardType;
     if (type === "") {
       if (this.on) this.show(false);
@@ -143,7 +146,7 @@ export class NewZombieCard {
     }
     const status = m.statusText.length;
     const a = cardShown(m.cardAgeMs);
-    if (type !== this.shownType || m.cardWave !== this.shownWave || status !== this.shownStatus || width !== this.shownW || k !== this.shownK || hudLive.hpPlateW !== this.shownHpW || hudLive.gearBelow !== this.shownGear) {
+    if (type !== this.shownType || m.cardWave !== this.shownWave || status !== this.shownStatus || width !== this.shownW || k !== this.shownK || hudLive.hpPlateW !== this.shownHpW || hudLive.gearBelow !== this.shownGear || tvTop !== this.shownTop) {
       if (type !== this.shownType) this.pics = picsOf(type);
       this.shownHpW = hudLive.hpPlateW;
       this.shownGear = hudLive.gearBelow;
@@ -152,15 +155,17 @@ export class NewZombieCard {
       this.shownStatus = status;
       this.shownW = width;
       this.shownK = k;
-      this.layout(type, m.cardWave, k, width, insets, status);
+      this.shownTop = tvTop;
+      this.layout(type, m.cardWave, k, width, insets, status, tvTop);
       this.shownA = -1;
     }
     if (!this.on) {
       this.show(true);
       this.shownA = -1;
     }
-    if (a !== this.shownA) {
+    if (a !== this.shownA || see !== this.see) {
       this.shownA = a;
+      this.see = see;
       this.place(k, a);
     }
     const w = cardFootW(this.at.w / k) * k;
@@ -180,7 +185,7 @@ export class NewZombieCard {
   }
 
   /** The words and the card's size. */
-  private layout(type: ZombieTypeId, wave: number, k: number, width: number, insets: HudInsets, status: number): void {
+  private layout(type: ZombieTypeId, wave: number, k: number, width: number, insets: HudInsets, status: number, tvTop: number): void {
     const words = CAST_CARD_TEXT[type] ?? { name: "", line: "" };
     const [kicker, name, l1, l2] = this.texts;
     kicker.setText(`NEW ZOMBIE · WAVE ${wave}`);
@@ -189,14 +194,15 @@ export class NewZombieCard {
     const [a, b] = cardLines(words.line, (s) => l1.setText(s).width <= max);
     l1.setText(a);
     l2.setText(b);
-    layoutCard(width, insets, k, Math.max(l1.width, b === "" ? 0 : l2.width), status, this.at);
+    layoutCard(width, insets, k, Math.max(l1.width, b === "" ? 0 : l2.width), status, this.at, tvTop);
     this.shownPic = -2;
   }
 
   /** Everything at opacity `a`, that much of its slide down done. */
-  private place(k: number, a: number): void {
+  private place(k: number, shown: number): void {
     const { x, w, h } = this.at;
-    const y = this.at.y + (a - 1) * SLIDE_PX * k;
+    const y = this.at.y + (shown - 1) * SLIDE_PX * k;
+    const a = shown * this.see;
     this.plate.place(x, y, w, h, k).setAlpha(a);
     this.ground.setPosition(x + WIN_X * k, y + 4 * k).setDisplaySize(WIN_W * k, WIN_H * k).setAlpha(a);
     this.edge.clear().lineStyle(k, 0x000000, 0.6).strokeRect((WIN_X + 0.5) * k, 4.5 * k, (WIN_W - 1) * k, (WIN_H - 1) * k);
@@ -248,9 +254,9 @@ export class NewZombieCard {
     const cx = this.at.x + (2 + CARD_BAY / 2) * k;
     const cy = y0 + (WIN_H / 2 + DY[p.type]) * k;
     this.cut(this.shadow, sheet, frame, side, cx + SHADOW_X_M * ppm * k, cy + SHADOW_Y_M * ppm * k, x0, y0, k);
-    this.shadow.setTint(0x000000).setAlpha(SHADOW_ALPHA * this.shownA).setVisible(true);
+    this.shadow.setTint(0x000000).setAlpha(SHADOW_ALPHA * this.shownA * this.see).setVisible(true);
     this.cut(this.zombie, sheet, frame, side, cx, cy, x0, y0, k);
-    this.zombie.setAlpha(this.shownA).setVisible(true);
+    this.zombie.setAlpha(this.shownA * this.see).setVisible(true);
   }
 
   /** `img` with its middle at (cx, cy), turned to walk down the screen, only the part inside the window (x0, y0). */

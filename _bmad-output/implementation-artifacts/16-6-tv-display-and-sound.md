@@ -4,7 +4,7 @@ baseline_commit: 7960af6b
 
 # Story 16.6: TV display and sound
 
-Status: in progress (part A done, PR #110); part B ready for dev, picks in (2026-12-26)
+Status: review (part A done, PR #110; part B built, 2026-12-26)
 
 Read first: `epics.md` › Epic 16, stories `16-2` to `16-8` in this folder (`16-8` › Notes for Story 16.6 above all), `docs/art/tv-display/README.md` (the proposal page). The designer tests only at the end (16.9).
 
@@ -71,7 +71,7 @@ Designer's picks, 2026-12-26, on `docs/art/tv-display/index.html` (code `AAAB` i
 - [x] A2 Everyone's sounds, the level, the click for sound (AC 4 to 6)
 - [x] A3 The leftovers (AC 7 to 10)
 - [x] A4 Tests and browser runs
-- [ ] B Part B, after the picks
+- [x] B Part B, after the picks
 
 ## Dev Agent Record
 
@@ -123,6 +123,59 @@ A limiter (`limitMaster` in `audio/buses.ts`) sits on the TV page's output only.
 
 - With two views on a small TV (720p) the countdown touches the lower edge of the heart badge. The wave plate also covers a downed survivor at the very top of the map, on the TV and on a phone, as before this story; on a phone the "Reviving" text can then touch the name. Plates decide what lives there.
 - Results on the TV is as high as its content (`.rw--team`), ready for the plates.
+
+### Completion notes (part B, 2026-12-26)
+
+Built from `8159341`. Pictures from the running game: `docs/art/tv-display/built/` (`calm-news-down.jpg`, `boss.jpg`, and `not-on-the-page.jpg` for what the page doesn't show). All pictures: `npx tsx tools/tv/tvDisplay.ts <out> <1080|720|WxH> [players] [all|fight|news|end]`; it also says the smallest text of each state.
+
+**How it is made**
+
+- `scenes/tvHudLayout.ts` says where everything stands, `tvHudModel.ts` what it says, `TvHud.ts` draws it. On a TV it replaces all of the phone's HUD. `BossHud.drawTv` draws the boss's sign, banner and arrows once for everyone; `splitOverlay.ts` the lines. The DOM screens get their sizes from `.tv-page` in `overlay.css`.
+- One unit is 1/1080 of the screen's height, or 1/1440 of its width on screens narrower than 4:3.
+
+**AC by AC**
+
+- AC 1: every state of the page seen in the game with 1, 3 and 4 players (2 players in the two whole runs and the news).
+- AC 2: smallest text 28 units in every state at 1080p, 720p, 1024 x 768 and 2560 x 1080 (lobby, fight, vote, pause, Get ready, line cut, Results).
+- AC 3: a plate over a survivor, ring, badge or name fades to 0.35 in 140 ms. Sweep of four survivors round the map's edges at five sizes, 2600 steps each, 1 to 4 views. Part A's notes: the countdown is 4 px clear of the heart badge with two views at 720p, and the wave plate fades over a downed survivor at the map's top.
+- AC 4: `splitOverlay.test.ts`: each side shows the colours of all the players of the view it lies in, and only those; on once and off once as two part and meet again. Seen with slanted and straight lines. Not in a danger colour: the boss's red has its own glow and shape.
+- AC 5, 6: lobby (with "Resuming" and the split button), vote, pause, Get ready, line cut, Results (extracted and lost). "Click once for sound" stands above the plates.
+- AC 7: `tools/tv/phonePixels.ts`: 15 of 15 phone pictures identical to `8159341`. Controller: its DOM checks pass; no controller file changed.
+- AC 8: **not fully met by the letter in software drawing.** Table below.
+
+**Frame time** (Chromium, software drawing, 1280 x 720, stage 1, 60 zombies). The HUD alone, measured by drawing it on every other frame of one page; two runs of each, load 1.6 to 2.3:
+
+| | JavaScript, update | JavaScript, draw | with pixels filled: before | after | whole frame |
+|---|---|---|---|---|---|
+| 1 view | 0.10 to 0.12 ms, both | 0.1 to 0.2 ms, both | 0.3 ms | 2.7 to 2.8 ms | 27 to 34 ms |
+| 2 views | 0.10 to 0.15 ms, both | 0 to 0.3 ms, both | 0.7 to 1.0 ms | 3.4 to 3.8 ms | 33 to 39 ms |
+| 4 views | 0.12 to 0.16 ms, both | 0 to 0.4 ms, both | 1.3 to 2.1 ms | 4.2 to 4.3 ms | 37 to 39 ms |
+
+The code costs the same. The four plates are more pixels to fill (about 110 small pictures), which the processor does here; a graphics card does it in far less, not measured. The whole-frame tool (`tvBrowser.ts <out> 1|5 diagonal cost`) reads 2 to 9 ms (4 to 15 %) more, with 13 % between two runs of the same old code. Allocation per frame: by reading only; no heap measurement.
+
+**Where the game differs from the page**
+
+- Too long a line of news shrinks to 28, then is cut with "…".
+- Left of the wave: the event, else the twist. Right: the objective, else the twist when an event is on the left.
+- Arrows stand beside a plate; the page hides them near one.
+- The boss's arrival banner stands beside the wave plate on 4:3 screens (it would touch a long one in the middle).
+- LN B with several players in a view: the colours take turns every 170 units, counted from the line's middle.
+- After the vote, EXTRACT or STAY shows on the vote's sign in amber.
+
+**Not on the page, decided here** (pictures in `not-on-the-page.jpg`)
+
+- "X is down!" and "Wave N" have no banner on a TV: plate, name, arrow and wave plate say it. Stage, twist and "Wave cleared" banners use the event's sign, 3 s at least, events 5 s.
+- "Phone lost 1:42" on the plate replaces the grey chip and "Bo is back". Also on a plate: "Held 3 s" (Grabber), "Joins soon" (late joiner).
+- The new zombie's card and short messages at TV size in the sign's place. The word TARGET is not shown on a TV (the brackets are). Money a Looter carries is at least 0.7 m high.
+- Endless: "ENDLESS 13 | 300 LEFT". The vote's stakes line is on the phones only.
+- Plates keep their players' places when fewer play.
+
+**Fixed on the way**
+
+- `returnedIds` threw once on the TV when its line came back (the room had no player list yet). Older than this story; guarded, with a test.
+- The film test's "never back under it later" (`deferred-work.md`): the line in `cameraDirector.ts` it was about did nothing (same zoom with and without it over 363,690 frames, 162 films), so it is gone. The test fails when the walk's lowest zoom is taken away.
+
+**Not verified:** on a real TV from 3 m, on a real graphics card, 3840 x 2160 in the browser (layout test only).
 
 ## Senior Developer Review (AI)
 
@@ -197,10 +250,47 @@ A limiter (`limitMaster` in `audio/buses.ts`) sits on the TV page's output only.
 - `tools/tv/tvLeftovers.ts`
 - `tools/tv/tvSound.ts`
 
+### File List (part B)
+
+- `apps/client/src/main.ts`
+- `apps/client/src/render/BossView.ts`
+- `apps/client/src/render/LooterView.ts`
+- `apps/client/src/render/cameraDirector.ts`
+- `apps/client/src/render/split/splitOverlay.test.ts`
+- `apps/client/src/render/split/splitOverlay.ts`
+- `apps/client/src/scenes/BossHud.ts`
+- `apps/client/src/scenes/GameScene.ts`
+- `apps/client/src/scenes/HudScene.ts`
+- `apps/client/src/scenes/NewZombieCard.ts`
+- `apps/client/src/scenes/TvHud.ts`
+- `apps/client/src/scenes/bossHud.test.ts`
+- `apps/client/src/scenes/castCue.ts`
+- `apps/client/src/scenes/hudModel.ts`
+- `apps/client/src/scenes/tvHudLayout.test.ts`
+- `apps/client/src/scenes/tvHudLayout.ts`
+- `apps/client/src/scenes/tvHudModel.test.ts`
+- `apps/client/src/scenes/tvHudModel.ts`
+- `apps/client/src/sim/NetSimHost.ts`
+- `apps/client/src/ui/ConnectionOverlay.tsx`
+- `apps/client/src/ui/EvacVote.tsx`
+- `apps/client/src/ui/connectionModel.test.ts`
+- `apps/client/src/ui/connectionModel.ts`
+- `apps/client/src/ui/overlay.css`
+- `docs/art/tv-display/built/boss.jpg`
+- `docs/art/tv-display/built/calm-news-down.jpg`
+- `docs/art/tv-display/built/not-on-the-page.jpg`
+- `tools/checks/bossBakeWiring.test.ts`
+- `tools/checks/reconnectWiring.test.ts`
+- `tools/tv/tvDisplay.ts`
+- `tools/tv/tvEffects.ts`
+- `tools/tv/tvLeftovers.ts`
+- `tools/tv/tvStage.ts`
+
 ### Change Log
 
 - 2026-12-26: part A built (A1 to A4). Part B not started.
 - 2026-12-26: review of part A: 2 medium and 6 low fixed, 2 low accepted.
+- 2026-12-26: part B built.
 
 ### Re-review, round 1 (head `3977023a`): APPROVE
 

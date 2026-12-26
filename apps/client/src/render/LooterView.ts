@@ -32,6 +32,8 @@ const TRAIL_OUT_S = 1;
 const OFF = 1e6;
 
 const PX = 48;
+/** Story 16.6: the amounts' letters on a TV (m): 28 of 1080 in its widest view on its narrowest screen, as the events' labels. */
+export const LOOT_TV_TEXT_M = 0.7;
 const font = (sizeM: number, color: string): Phaser.Types.GameObjects.Text.TextStyle => ({ fontFamily: '"Arial Narrow", sans-serif', fontStyle: "800", fontSize: `${PX}px`, color, stroke: "rgba(0,0,0,0.75)", strokeThickness: (0.05 / sizeM) * PX });
 
 /** What it needs of `ZombieView`. */
@@ -112,6 +114,8 @@ export class LooterView {
     /** The place is on my screen: an amount there is seen. */
     private readonly onScreen: (x: number, y: number) => boolean,
     private readonly newCanvas: () => HTMLCanvasElement = () => document.createElement("canvas"),
+    /** The smallest letters (m): larger on a TV (`LOOT_TV_TEXT_M`). */
+    leastM = 0,
   ) {
     const b = world.balance;
     const stats = b.zombies.types.looter;
@@ -126,7 +130,7 @@ export class LooterView {
     many(FLIGHTS * LOOT.steal.notes, AIR_DEPTH, this.flying);
     many(LOOT.back.notes, AIR_DEPTH, this.burst);
     this.ring = aboveDarkness(scene.add.graphics().setVisible(false), "marker");
-    const amount = (sizeM: number, color: string): Amount => ({
+    const amount = (lookM: number, color: string, sizeM = Math.max(lookM, leastM)): Amount => ({
       text: aboveDarkness(scene.add.text(0, 0, "", font(sizeM, color)).setOrigin(0.5).setScale(sizeM / PX).setVisible(false), "marker"),
       t: OFF,
       x: 0,

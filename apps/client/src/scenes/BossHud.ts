@@ -8,12 +8,11 @@ import { BOSS_BAR_NOTCH, bossBarHidden, layoutBossBanner, layoutBossBar, type Bo
 import type { HudModel } from "./hudModel";
 import { markShare, type EdgePlacer } from "../render/split/edgeMarks";
 import type { LayoutView } from "../render/split/screenLayout";
-import type { SplitMap } from "../render/split/splitMap";
 import { fxAtlasReady, fxTextureKey } from "../render/fx/fxAtlases";
 import { bwFrame, type BwFrame } from "../render/bossWarnFx";
 import { BOSS_FX_FAMILY, BW_FRAME, P1_BAR, displayLevel } from "../render/bossWarnLook";
 import { guardTextures } from "../render/city/canvasTexture";
-import { CHEVRON_ROOM_CSS_PX, MARKER_MARGIN_CSS_PX, PANEL_SCALE, PLATE_GAP_CSS_PX, newDangerPlace, placeDangerPanel } from "./dangerPanel";
+import { MARKER_MARGIN_CSS_PX, PANEL_SCALE, PLATE_GAP_CSS_PX, newDangerPlace, placeDangerPanel } from "./dangerPanel";
 import type { HudRect } from "./hudTopLayout";
 
 /**
@@ -111,7 +110,7 @@ export class BossHud {
   }
 
   /** Once per HUD frame. `k` = device px per CSS px; insets in CSS px; `nowMs` the scene clock. */
-  draw(m: HudModel, k: number, insets: { top: number; right: number; bottom: number; left: number }, nowMs: number, keep: readonly HudRect[] = [], keepCount = 0, tv: { readonly placer: EdgePlacer; readonly scale: number; readonly fullM: number } | null = null): void {
+  draw(m: HudModel, k: number, insets: { top: number; right: number; bottom: number; left: number }, nowMs: number, keep: readonly HudRect[] = [], keepCount = 0): void {
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
     const t = nowMs / 1000;
@@ -170,20 +169,17 @@ export class BossHud {
         .setAlpha(fl * (0.85 + 0.15 * Math.sin(t * 6)))
         .setVisible(true);
     } else if (this.banner.visible) this.banner.setVisible(false);
-    const views = m.marks && m.split && tv ? m.split : null;
-    if (views && tv) this.drawViews(m, views, tv.placer, tv.scale, tv.fullM, t);
-    else if (this.viewPanels.length > 0) for (const p of this.viewPanels) p?.setVisible(false);
     // The edge panel (screen px from the model's camera).
-    const sx = views ? w / 2 : (m.bossX - m.camX) * m.camZoom; // (a TV's views have their own)
-    const sy = views ? h / 2 : (m.bossY - m.camY) * m.camZoom;
+    const sx = (m.bossX - m.camX) * m.camZoom;
+    const sy = (m.bossY - m.camY) * m.camZoom;
     const mk = bossMarker(m.bossState, m.bossAtkKind, sx, sy, w, h, MARKER_MARGIN_CSS_PX * k, this.marker);
     if (!mk.visible) {
       if (this.panel.visible) {
         this.panel.setVisible(false);
         this.plate.setVisible(false);
       }
-      if (!views && this.chevrons.visible) this.chevrons.clear().setVisible(false); // (a TV's too, which has no `panel`)
-      if (!views && this.timeBar.visible) this.timeBar.clear().setVisible(false);
+      if (this.chevrons.visible) this.chevrons.clear().setVisible(false);
+      if (this.timeBar.visible) this.timeBar.clear().setVisible(false);
       return;
     }
     // P1-G: steady during a warning, building 80 → 100 % (the flicker only while it walks)
@@ -250,43 +246,95 @@ export class BossHud {
     }
   }
 
-  /** Story 16.5: a TV's panels, one per view (made when that view first needs it: there are holes). */
-  private readonly viewPanels: (Phaser.GameObjects.Image | undefined)[] = [];
+  /** Story 16.6: the warning counts, and the banner holds a moment after it (on a TV before anything else is laid out). */
+  arrivalShows(m: Readonly<HudModel>, nowMs: number): boolean {
+    if (m.bossState === BOSS_STATE.WARNING) this.bannerUntilMs = nowMs + BANNER_HOLD_MS;
+    return nowMs < this.bannerUntilMs && m.bossState !== BOSS_STATE.NONE;
+  }
+
+  /** Story 16.6: the attack that comes now (its sign), or none. */
+  private attackOf(m: Readonly<HudModel>): HudPlate | undefined {
+    const mk = bossMarker(m.bossState, m.bossAtkKind, -1, -1, 1, 1, 0, this.marker); // as if it were off the screen
+    if (!mk.visible) return undefined;
+    return PLATES[mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0];
+  }
+  attackShows(m: Readonly<HudModel>): boolean {
+    return this.attackOf(m) !== undefined;
+  }
+
+  /** Story 16.6: a TV's arrows to the boss; the sign's dark glass. */
+  private arrows: Phaser.GameObjects.Graphics | null = null;
+  private signBack: Phaser.GameObjects.Graphics | null = null;
   private readonly viewAt = { x: 0, y: 0, angle: 0 };
 
   /**
-   * Story 16.5 (AC 6): every view of a TV that doesn't show the boss has the panel at its own edge. Only one plate in each, so four
-   * views stay readable: DANGER, and while an attack comes that attack's own plate with its time bar.
+   * Story 16.6 (designer pick BO A): the fight's parts on a TV, each told once: the arrival banner at the top, the coming attack's
+   * sign at the top right with its time bar, and a red arrow at the edge of every view that doesn't show the boss (they come and go
+   * as the views part: `markShare`). `at` / `attack`: the places on the screen; `u`: px per 1/1080 of its height; `see`: how much of
+   * the sign is left over a survivor.
    */
-  private drawViews(m: HudModel, map: SplitMap, placer: EdgePlacer, k: number, fullM: number, t: number): void {
-    const mk = bossMarker(m.bossState, m.bossAtkKind, -1, -1, 1, 1, 0, this.marker); // as if it were off every screen
-    const kind = mk.icon !== 0 ? mk.icon : this.screen && m.bossAtkProgress >= 0 ? m.bossAtkKind : 0;
-    const plate: HudPlate = PLATES[kind] ?? "danger";
-    const size = hudFrameCssSize(plate);
-    const pw = size.w * PANEL_SCALE * k;
-    const ph = size.h * PANEL_SCALE * k;
-    const lv = this.screen ? displayLevel(m.bossAtkProgress, hudFlicker(t)) : hudFlicker(t);
-    const g = this.chevrons.clear().setVisible(mk.visible);
-    const tb = this.timeBar.clear().setVisible(mk.visible);
-    const at = this.viewAt;
-    for (let i = 0; i < map.layout.views.length; i++) {
-      const on = mk.visible && i < map.layout.count && (map.layout.views[i] as LayoutView).mask !== 0;
-      const alpha = on ? lv * markShare(map, i, m.bossX, m.bossY, fullM) : 0;
-      let img = this.viewPanels[i];
-      if (alpha <= 0.01 || !placer.place(map, i, m.bossX, m.bossY, CHEVRON_ROOM_CSS_PX * k, pw / 2, ph / 2, at, (CHEVRON_ROOM_CSS_PX - 6) * k)) {
-        img?.setVisible(false);
-        continue;
+  drawTv(m: HudModel, u: number, nowMs: number, at: Readonly<HudRect>, attack: Readonly<HudRect>, see: number, placer: EdgePlacer, fullM: number): void {
+    const t = nowMs / 1000;
+    const pulse = Math.sin(t * 6);
+    if (at.w > 0) {
+      this.show(this.banner, "banner", at.w, at.h)
+        .setPosition(at.x + at.w / 2, at.y + at.h / 2)
+        .setAlpha(0.85 + 0.15 * pulse)
+        .setVisible(true);
+    } else if (this.banner.visible) this.banner.setVisible(false);
+
+    const plate = this.attackOf(m);
+    const back = (this.signBack ??= this.scene.add.graphics().setDepth(902));
+    back.clear();
+    this.timeBar.clear();
+    const on = plate !== undefined && attack.w > 0;
+    if (on) {
+      const cx = attack.x + attack.w / 2;
+      const cy = attack.y + attack.h / 2;
+      back.fillStyle(0x0e0303, 0.94 * see).fillRect(attack.x + 20 * u, attack.y + 16 * u, attack.w - 40 * u, attack.h - 32 * u);
+      this.show(this.plate, plate, attack.w, attack.h)
+        .setPosition(cx, cy)
+        .setAlpha((0.8 + 0.2 * Math.max(0, m.bossAtkProgress)) * see);
+      if (m.bossAtkProgress >= 0) {
+        this.timeBar.fillStyle(0x3c0000, 0.8 * see).fillRect(cx - 120 * u, cy + 34 * u, 240 * u, 8 * u);
+        this.timeBar.fillStyle(TV_RED, see).fillRect(cx - 120 * u, cy + 34 * u, 240 * u * Math.min(1, m.bossAtkProgress), 8 * u);
       }
-      if (!img) this.viewPanels[i] = img = this.scene.add.image(0, 0, this.panel.texture.key, this.panel.frame.name).setDepth(this.panel.depth);
-      this.show(img, plate, pw, ph).setPosition(at.x, at.y).setAlpha(alpha).setVisible(true);
-      this.march(g, at.x, at.y, at.angle, pw, ph, k, t, alpha);
-      if (plate === "danger" || m.bossAtkProgress < 0) continue;
-      const bw = pw - 2 * P1_BAR.insetCss * k;
-      const by = at.y + ph / 2 + P1_BAR.gapCss * k;
-      tb.fillStyle(P1_BAR.trackColor, P1_BAR.trackA * alpha).fillRect(at.x - bw / 2, by, bw, P1_BAR.hCss * k);
-      tb.fillStyle(P1_BAR.color, alpha).fillRect(at.x - bw / 2, by, bw * Math.min(1, m.bossAtkProgress), P1_BAR.hCss * k);
+    }
+    this.plate.setVisible(on);
+    this.timeBar.setVisible(on);
+
+    const g = (this.arrows ??= this.scene.add.graphics().setDepth(TV_ARROW_DEPTH));
+    g.clear();
+    const map = m.marks ? m.split : null;
+    if (!map || !bossMarker(m.bossState, m.bossAtkKind, -1, -1, 1, 1, 0, this.marker).visible) return;
+    const s = (on ? 34 : 25) * u;
+    for (let i = 0; i < map.layout.count; i++) {
+      if ((map.layout.views[i] as LayoutView).mask === 0) continue;
+      const alpha = markShare(map, i, m.bossX, m.bossY, fullM);
+      if (alpha <= 0.01 || !placer.place(map, i, m.bossX, m.bossY, 62 * u - s, s, s, this.viewAt)) continue;
+      triangle(g, this.viewAt, s * 1.9, TV_RED, 0.16 * alpha);
+      triangle(g, this.viewAt, s * 1.45, TV_RED, 0.3 * alpha);
+      triangle(g, this.viewAt, s, TV_RED, alpha);
+      g.lineStyle(2.4 * u, 0xffffff, alpha).strokeTriangle(TRI[0]!, TRI[1]!, TRI[2]!, TRI[3]!, TRI[4]!, TRI[5]!);
     }
   }
+}
+
+const TV_RED = 0xff3b30;
+/** With the other arrows, under the plates. */
+const TV_ARROW_DEPTH = -998;
+/** The arrow's corners (the page's): the tip `s` ahead, the foot 0.6 behind and 0.7 to each side. */
+const TRI = [0, 0, 0, 0, 0, 0];
+function triangle(g: Phaser.GameObjects.Graphics, at: Readonly<{ x: number; y: number; angle: number }>, s: number, rgb: number, alpha: number): void {
+  const c = Math.cos(at.angle) * s;
+  const d = Math.sin(at.angle) * s;
+  TRI[0] = at.x + c;
+  TRI[1] = at.y + d;
+  TRI[2] = at.x - 0.6 * c - 0.7 * d;
+  TRI[3] = at.y - 0.6 * d + 0.7 * c;
+  TRI[4] = at.x - 0.6 * c + 0.7 * d;
+  TRI[5] = at.y - 0.6 * d - 0.7 * c;
+  g.fillStyle(rgb, alpha).fillTriangle(TRI[0], TRI[1], TRI[2], TRI[3], TRI[4], TRI[5]);
 }
 
 /** From a panel's middle to its rim along (ca, sa). */

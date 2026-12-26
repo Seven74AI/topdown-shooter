@@ -333,7 +333,7 @@ development_status:
   16-3-phones-as-controllers: done  # PR #104, 2026-12-25
   16-4-dynamic-diagonal-split: done  # PR #105, 2026-12-25
   16-5-darkness-and-effects-in-every-view: done  # PR #106, 2026-12-26
-  16-6-tv-display-and-sound: in-progress  # part A done, PR #110; part B (display) branch story-16-6b, picks PL A, TP A, BO A, LN B (2026-12-26)
+  16-6-tv-display-and-sound: review  # part A done, PR #110; part B (display) built on branch story-16-6b, picks PL A, TP A, BO A, LN B (2026-12-26)
   16-7-shop-and-building-with-a-phone: done  # PR #107, 2026-12-26, protocol 19
   16-8-the-whole-run-on-the-tv: done  # PR #109, 2026-12-26, protocol 20
   16-9-game-night-on-a-real-tv: backlog

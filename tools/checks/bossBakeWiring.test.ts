@@ -14,7 +14,7 @@ describe("Story 9.15: the Behemoth bake is wired", () => {
     expect(src).toContain("requestBossLook(want);");
     expect(src).toContain("pumpBossRelit(this.frameNo++);");
     expect(src).toContain("behemothLookIndex(seed, b.number + 1,");
-    expect(read("scenes", "GameScene.ts")).toContain("new BossView(this, host.world, () => this.runSeed)");
+    expect(read("scenes", "GameScene.ts")).toContain("new BossView(this, host.world, () => this.runSeed, ");
   });
 
   it("the additive layers never take the hit flash (only the body pictures are tinted)", () => {

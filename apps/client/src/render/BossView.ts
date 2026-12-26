@@ -298,6 +298,8 @@ export class BossView {
     scene: Phaser.Scene,
     private readonly world: Readonly<World>,
     private readonly runSeed: () => number = () => world.seed,
+    /** Story 16.6: false on a TV: the lock's word is too small to read from a sofa, and names stand there; its brackets stay. */
+    private readonly tagShown = true,
   ) {
     const b = world.balance.boss;
     guardTextures("ensureBossTextures", () => ensureBossTextures(scene, b.radiusM / b.slam.radiusM));
@@ -1274,7 +1276,7 @@ export class BossView {
     this.tag
       .setPosition(x, y - gap - r * 0.65)
       .setAlpha(fl)
-      .setVisible(true);
+      .setVisible(this.tagShown);
   }
 
   /**
@@ -1318,7 +1320,7 @@ export class BossView {
     this.tag
       .setPosition(x, y - gap - r * 0.65)
       .setAlpha(lv)
-      .setVisible(true);
+      .setVisible(this.tagShown);
   }
 
   /**
