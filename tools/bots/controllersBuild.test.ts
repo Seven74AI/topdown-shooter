@@ -127,13 +127,16 @@ describe("shop and building with controllers on a real server", () => {
     await sleep(350);
     let before = wallet(w, 0);
     await p.tap("repair");
-    await vi.waitFor(() => expect(b.hp).toBe(b.maxHp), soon);
+    await vi.waitFor(() => expect(b.hp).toBe(b.maxHp), { ...soon, interval: 1 });
     expect(wallet(w, 0)).toBe(before - 20);
+    // the phone has the answer too: until then its buttons are grey and take no tap
+    await vi.waitFor(() => expect(p.screen!.build!.near!.buttons.map((n) => n.off)).toEqual([true, false, false, false]), soon);
     await p.tap("upgrade");
     await vi.waitFor(() => expect(b.type).toBe("reinforced_barricade"), soon);
     expect(wallet(w, 0)).toBe(before - 70);
     // move: it starts where it stands, the stick takes it along
-    await sleep(350);
+    await vi.waitFor(() => expect(p.screen!.build!.near!.name).toBe("Reinforced barricade"), soon);
+    await sleep(350); // the buttons wait a moment on the new tier (review M3)
     const from = { gx: b.gx, gy: b.gy };
     before = wallet(w, 0);
     await p.tap("move");
