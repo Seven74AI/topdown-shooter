@@ -1,7 +1,7 @@
 import type * as Phaser from "phaser";
 import { MAX_PLAYERS } from "@topdown/shared";
 import { DOWNED_ROW_TOP_M } from "../render/statusIconPlan";
-import { FRAME_PX, H1_FONT, HUD_PLATES, PlateView, SLICE_PLATE } from "../render/city/hudPlates";
+import { FRAME_PX, H1_FONT, HUD_PLATES, PlateView, SLICE_TV } from "../render/city/hudPlates";
 import { SLOT_COLORS, SLOT_COLOR_CSS } from "../render/playerColors";
 import type { EdgePlacer } from "../render/split/edgeMarks";
 import { voteStore } from "../ui/voteModel";
@@ -19,9 +19,6 @@ const AMBER = "#f0a640";
 const AMBER_RGB = 0xf0a640;
 const DOWN = "#ff6b6b";
 const READY = "#7fd483";
-const FACE_RGB = 0x111316;
-/** The H1 plate's glass is 0.80; the page's is 0.86: this much of the same under it. */
-const FACE_UNDER = 0.3;
 const TRACK_RGB = 0x3a3f46;
 const HP_RGB = 0x4caf50;
 const HP_LOW_RGB = 0xe53935;
@@ -55,7 +52,6 @@ type Txt = Phaser.GameObjects.Text;
 /** A plate and all that stands on it: shown, hidden and faded as one. */
 class Block {
   readonly plate: PlateView;
-  private readonly under: Img;
   private readonly parts: { o: Img | Txt; a: number }[] = [];
   /** Where it was drawn. */
   private x = NaN;
@@ -71,9 +67,7 @@ class Block {
     scene: Phaser.Scene,
     private readonly depth: number,
   ) {
-    this.under = scene.add.image(0, 0, HUD_PLATES, FRAME_PX).setOrigin(0, 0).setTint(FACE_RGB).setDepth(depth).setVisible(false);
-    this.plate = new PlateView(scene, SLICE_PLATE, depth, false);
-    this.add(this.under, FACE_UNDER);
+    this.plate = new PlateView(scene, SLICE_TV, depth, false);
   }
 
   add<T extends Img | Txt>(o: T, a = 1): T {
@@ -107,7 +101,6 @@ class Block {
     this.w = r.w;
     this.h = r.h;
     this.plate.place(r.x, r.y, r.w, r.h, PLATE_K * u);
-    this.under.setPosition(r.x + 3 * u, r.y + 3 * u).setDisplaySize(r.w - 6 * u, r.h - 6 * u);
     return true;
   }
 

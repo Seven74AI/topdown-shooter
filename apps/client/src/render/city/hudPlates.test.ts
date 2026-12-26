@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { WEAPON_LOOKS, hudPlatesSize, hudWeaponFrame, sliceKind } from "./hudPlates";
+import { WEAPON_LOOKS, hudPlateFrames, hudPlatesSize, hudWeaponFrame, sliceKind } from "./hudPlates";
 
 /** Story 9.7a: the H1 plates atlas (drawn in the browser; here its layout and names). */
 describe("hudPlates (Story 9.7a, H1 Lumen field plates)", () => {
+  it("no piece lies over another, and the TV's plate didn't change the atlas (Story 16.6)", () => {
+    const all = hudPlateFrames();
+    const group = (n: string): string => (/_\d$/.test(n) ? n.replace(/_\d$/, "") : n); // (the nine pieces of one plate touch)
+    expect(all.filter((f) => group(f.name) === "tv")).toHaveLength(9);
+    for (const a of all)
+      for (const b of all) {
+        if (a === b) continue;
+        const gap = group(a.name) === group(b.name) ? 0 : 4;
+        expect(a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap, `${a.name} / ${b.name}`).toBe(false);
+      }
+    expect(hudPlatesSize()).toEqual({ w: 1024, h: 1664 });
+  });
+
   it("one atlas, well under the 2048² cap (AC 6: ≤ 2 MB per atlas)", () => {
     const { w, h } = hudPlatesSize();
     expect(w).toBeLessThanOrEqual(2048);
@@ -24,6 +37,7 @@ describe("hudPlates (Story 9.7a, H1 Lumen field plates)", () => {
 
   it("the nine-slice kinds: plates keep a shadow pad, the pills have none", () => {
     expect(sliceKind("plate")).toEqual({ pad: 8, e: 10 });
+    expect(sliceKind("tv")).toEqual(sliceKind("plate")); // Story 16.6: the TV's plate, the same but for its glass
     expect(sliceKind("badge").pad).toBe(0);
     expect(() => sliceKind("nope")).toThrow();
   });
