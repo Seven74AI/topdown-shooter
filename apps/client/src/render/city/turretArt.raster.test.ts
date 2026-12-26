@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { nodeCanvas, pixelsOf } from "../objectiveView.testkit";
 import { TURRET_BOXES } from "./turretBoxes";
-import { PLAIN_H, PLAIN_W, TURRET_SHEETS, TURRET_SHEET_MAX_PX, paintPlain, plainFrames, turretPictureNames, turretPictureSteps, turretSheetSpec, type TurretSheetCode } from "./turretFrames";
+import { PLAIN_H, PLAIN_W, TURRET_SHEETS, TURRET_SHEET_MAX_PX, paintPlain, plainFrame, plainFrames, turretPictureNames, turretPictureSteps, turretSheetSpec, type TurretSheetCode } from "./turretFrames";
 
 /** x0, y0, x1, y1 (inclusive) of what shows (alpha over `lim`), or null. */
 function shown(c: HTMLCanvasElement, lim: number): [number, number, number, number] | null {
@@ -69,6 +69,27 @@ describe("Story 14.6: the turrets' sheets", () => {
       const q = shown(one, 200);
       expect(q, f.name).not.toBeNull();
       if (q) expect(Math.min(q[0], q[1], f.s - 1 - q[2], f.s - 1 - q[3]), f.name).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("the plain turret is as dark as the real one: no pale picture that jumps to the real one", () => {
+    const cv = nodeCanvas(PLAIN_W, PLAIN_H);
+    paintPlain(cv.getContext("2d") as CanvasRenderingContext2D);
+    /** Mean brightness of what is solid. */
+    const light = (c: HTMLCanvasElement): number => {
+      const d = pixelsOf(c);
+      let [sum, n] = [0, 0];
+      for (let i = 0; i < d.length; i += 4) if ((d[i + 3] as number) > 200) { sum += (d[i] as number) + (d[i + 1] as number) + (d[i + 2] as number); n += 3; }
+      expect(n).toBeGreaterThan(300);
+      return sum / n;
+    };
+    for (const [row, col, code, name] of [[0, 0, "a0", "base0"], [1, 0, "b0", "base0"], [0, 1, "a0", "mount0"], [1, 1, "b0", "mount0"], [0, 3, "c0", "part0"], [1, 3, "d0", "part0"]] as const) {
+      const f = plainFrames().find((q) => q.name === plainFrame(row, col)) as { x: number; y: number; s: number };
+      const one = nodeCanvas(f.s, f.s);
+      (one.getContext("2d") as CanvasRenderingContext2D).drawImage(cv, -f.x, -f.y);
+      const ratio = light(one) / light(bake(code, name));
+      expect(ratio, `${code} ${name}`).toBeGreaterThan(0.7);
+      expect(ratio, `${code} ${name}`).toBeLessThan(1.35);
     }
   });
 });
