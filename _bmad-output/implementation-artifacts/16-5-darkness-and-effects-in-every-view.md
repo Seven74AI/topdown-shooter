@@ -107,7 +107,7 @@ The JavaScript part alone: 3.7 → 9.7 ms slanted (× 2.6), 3.7 → 8.5 ms strai
 
 ### Notes for the merge
 
-- **Balance:** ten numbers in `controls.json › tv`. The digest in `carCorner.test.ts` is re-pinned (3155549059 → 4275957006 after the review; checked: without the numbers the old one comes back). Whoever lands second re-pins it.
+- **Balance:** twelve numbers in `controls.json › tv`. The digest in `carCorner.test.ts` is re-pinned (3155549059 → 2808503807 after the re-review; checked: without the numbers the old one comes back). Whoever lands second re-pins it.
 - **Near 16.7:** `controller/**`, the shop, `placement.ts`, the ghosts and the build messages are untouched. `GameScene.ts`: `paintView`, `showMarks`, `shakeNear`, the quality ladder. `HudScene.ts`: `beginMarks` and the drawing order at the end of `update`. `InRunMenu.tsx` and `menuItems.ts`: one line each.
 - `bossCue` gives the reach of a shake (`shakeWithinM`) instead of its strength, as each view has its own distance.
 - Two tests that read `GameScene.ts` as text follow the new places: `render/firefighterView.test.ts` (cold air before both plans) and `tools/checks/epic14SoundWiring.test.ts` (light pools after the Lineman's tick, for every caller).
@@ -131,8 +131,8 @@ Fresh session, head `ec5f9bc`, 2026-12-25: changes needed, 1 high, 2 medium, 6 l
 
 - [x] **H1** The TV froze when everyone was out after a boss had been in the middle view: `BossHud.viewPanels` has holes. Skipped now, and typed so. `bossHud.test.ts`.
 - [x] **M1** A lone survivor's fog circle ended in one frame while their view was still sliding shut. That view now still belongs to those who left from it, so it fades over `fogFadeS`; the share of a neighbour in the same picture had the same jump and fades too. `edgeMarks.test.ts`.
-- [x] **M2** Displays of 24 to 30 Hz were judged slow, 50 Hz never quick. Limits 27 and 45. **24 and 25 Hz** are under 27, so there the evenness decides: from 23 frames a second on, frames that come evenly (under 3 ms from one to the next, on average) are the display's own rate and never slow. A computer that manages 24 to 26 on a 60 Hz display waits now two, now three pictures, which is far from even, and still steps down. Accepted: on a display that isn't a multiple of 60 (50, 120, 144 Hz) a computer that holds an exact 24 or 25 keeps its quality, and on one of 30 Hz or less a step once taken stays, as 45 is never reached. `tvQuality.test.ts`.
-- [x] **L1** The chevrons and time bar go with the panels on a TV too. `bossHud.test.ts`.
+- [x] **M2** Displays of 24 to 30 Hz were judged slow, 50 Hz never quick. Limits 27 and 45. **24 and 25 Hz** are under 27, so there the evenness decides: from 23 frames a second on, frames that come evenly (under 3 ms from one to the next, on average) are the display's own rate and never slow. A computer that manages 24 to 26 on a 60 Hz display waits now two, now three pictures, which is far from even, and still steps down. Accepted by the main session: on a display that isn't a multiple of 60 (50, 120, 144 Hz) a computer that holds an exact 24 or 25 keeps its quality, and on one of 30 Hz or less a step once taken stays, as 45 is never reached. `tvQuality.test.ts`.
+- [x] **L1** The chevrons and time bar go with the panels on a TV too. When everyone is out while the boss is still up, the TV shows the one-screen marker behind the results, as a phone does. `bossHud.test.ts`.
 - [x] **L2** `EdgePlacer.keep` writes four numbers, no array. `edgeMarks.test.ts`.
 - [x] **L3** `paintView` ends with the display list's own depth sort. It does nothing unless something was made or moved in depth while painting, and so also covers the rain's change to ash, which making the layer early would not. A text check in `epic14SoundWiring.test.ts`; on the page: a layer made during a split, every painted view in depth order.
 - [x] **L4** `SplitMap.fits`: a view with less room than the mark needs gets none. The arrows to the survivors keep their clamp. `edgeMarks.test.ts`.
@@ -142,3 +142,10 @@ Fresh session, head `ec5f9bc`, 2026-12-25: changes needed, 1 high, 2 medium, 6 l
 - [x] **Textures over a lost context and more runs** (`tvEffects.ts lost`, four runs, stage 5, blackout): 293, 303, 323, 292, 327. No growth per run and nothing from Epic 16. After the loss: ten `survivorpose_*` pictures, made once. Per run: that run's `city_static_<run>_0`, the sheets of its random cast (`chars_*`) and the seven or eight `fx_mirror_*` of its darkness, while the last run's are freed. A cast with the Chained has 24 sheets more, hence the ups and downs.
 
 `tools/tv/tvEffects.ts leave` plays H1, M1 and L3 on the real page (stage 3 slanted, stage 5 straight): the panels were shown, missing, shown; no error, the circle fades over the frames of half a second.
+
+### Re-review, round 1 (`ec5f9bc..c0a608c6`, 2026-12-26): clean
+
+- [x] **N1** (low) Someone who left long ago still counted for a view that was used again since: a neighbour's circle could go from 0.50 to 1.00 in one frame when the view's next survivor left. Only who is still fading counts now. `edgeMarks.test.ts` (fails without it). A sweep over 300 moments to leave after a split, both layouts, 30 and 60 fps: no circle changes faster than `fogFadeS`.
+- [x] The two limits for even frames are in `controls.json › tv` (`evenFps` 23, `evenMs` 3; AC 10); the digest is pinned again. The header of `tvEffects.ts` corrected.
+- Accepted: when two leave the same view within half a second, a circle can still jump.
+- Logged in `deferred-work.md`: a circle can jump to full in one frame when views join (low, the same before the fixes).

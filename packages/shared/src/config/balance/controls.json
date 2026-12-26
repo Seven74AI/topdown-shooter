@@ -83,6 +83,8 @@
     "fastFps": 45,
     "slowWindowS": 5,
     "fastHoldS": 30,
+    "evenFps": 23,
+    "evenMs": 3,
     "playOutS": 0.025,
     "playOutRate": 0.1,
     "playOutMaxS": 0.2,

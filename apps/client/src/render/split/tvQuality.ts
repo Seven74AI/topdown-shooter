@@ -1,19 +1,14 @@
 import type { Balance } from "@topdown/shared";
 
-type Tv = Pick<Balance["controls"]["tv"], "slowFps" | "fastFps" | "slowWindowS" | "fastHoldS">;
+type Tv = Pick<Balance["controls"]["tv"], "slowFps" | "fastFps" | "slowWindowS" | "fastHoldS" | "evenFps" | "evenMs">;
 /** A frame that takes longer is a stopped page, not a slow computer (ms). */
 const PAUSE_MS = 1000;
-/**
- * A display of 24 or 25 pictures a second is no slow computer: its frames come evenly. On a 60 Hz one a computer that slow waits
- * now two, now three pictures. From this rate on, frames that differ by less than this from the one before (ms, the mean) are even.
- */
-const EVEN_FPS = 23;
-const EVEN_MS = 3;
 
 /**
  * Story 16.5 (AC 8): the TV's own quality, for as long as a run lasts. Too slow over `slowWindowS`: one step down (0 as chosen, up
  * to `steps` lower ones). Quick over `fastHoldS`: one step back up; when that proves too much, the next try waits twice as long. Too
- * slow with every step used: `straight` for the rest of the run. Never stored, never the player's choice. Phaser-free.
+ * slow with every step used: `straight` for the rest of the run. A display of 24 or 25 pictures a second is no slow computer: its
+ * frames come evenly (`evenFps`, `evenMs`), while a computer that slow waits now two, now three pictures of a 60 Hz one. Never stored, never the player's choice. Phaser-free.
  */
 export class TvQuality {
   step = 0;
@@ -51,7 +46,7 @@ export class TvQuality {
     if (s < this.tv.slowWindowS) return false;
     const fps = this.frames / s;
     // window by window: quick frames of long ago hide no slow ones
-    const even = fps >= EVEN_FPS && this.uneven / this.frames < EVEN_MS;
+    const even = fps >= this.tv.evenFps && this.uneven / this.frames < this.tv.evenMs;
     this.sinceMs = nowMs;
     this.frames = this.uneven = 0;
     this.quickS = fps < this.tv.fastFps ? 0 : this.quickS + s;

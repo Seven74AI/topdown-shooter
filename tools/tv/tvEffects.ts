@@ -4,7 +4,7 @@
  *   npx tsx tools/tv/tvEffects.ts <out folder> views <stage 1–5> [diagonal|straight] [dark|fog]    1 to 4 views
  *   npx tsx tools/tv/tvEffects.ts <out folder> slide <stage> [diagonal|straight] [dark]        two part and meet again, frame by frame
  *   npx tsx tools/tv/tvEffects.ts <out folder> marks <stage> [diagonal|straight] [dark]        a boss, an event, loot, an objective, pings
- *   npx tsx tools/tv/tvEffects.ts <out folder> lost <stage> [diagonal|straight] [dark|fog]    the graphics the graphics are lost and come back; then three more runs, and which textures each adds
+ *   npx tsx tools/tv/tvEffects.ts <out folder> lost <stage> [diagonal|straight] [dark|fog]    the graphics are lost and come back; then three more runs, and which textures each adds
  *   npx tsx tools/tv/tvEffects.ts <out folder> leave <stage> [diagonal|straight]    a boss, the lights go out in a split, one survivor after the other is out
  *   npx tsx tools/tv/tvEffects.ts <out folder> slow <stage>    a computer too slow for all of it (this container): what the TV does by itself
  */

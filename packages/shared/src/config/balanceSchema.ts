@@ -1031,6 +1031,9 @@ export const tvSchema = z
     fastFps: z.number().min(1).max(240).default(45),
     slowWindowS: z.number().min(0.5).max(60).default(5),
     fastHoldS: z.number().min(1).max(600).default(30),
+    /** From `evenFps` on, frames whose times differ by less than `evenMs` on average, one from the next, are a slow display's, not a slow computer's. */
+    evenFps: z.number().min(1).max(240).default(23),
+    evenMs: z.number().min(0).max(50).default(3),
     /** A phone's inputs wait this long on the TV before they move its survivor, so a late one leaves no gap. */
     playOutS: z.number().min(0).max(0.2).default(0.025),
     /** They play at most this much faster or slower to keep that wait. */

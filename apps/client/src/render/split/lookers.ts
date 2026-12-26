@@ -95,7 +95,7 @@ export class ViewLookers {
     const v = i === WHOLE_SCREEN ? null : (map.layout.views[i] as LayoutView);
     let mask = v ? v.mask : 0;
     // a view that slides shut still belongs to those who left from it: their picture fades, it doesn't end
-    if (v && mask === 0) for (let s = 0; s < SLOTS; s++) if (map.here[s] !== 1 && this.home[s] === v) mask |= 1 << s;
+    if (v && mask === 0) for (let s = 0; s < SLOTS; s++) if ((this.k[s] as number) > 0 && map.here[s] !== 1 && this.home[s] === v) mask |= 1 << s;
     for (let s = 0; s < SLOTS; s++) {
       let k = this.k[s] as number;
       if (k <= 0) continue;

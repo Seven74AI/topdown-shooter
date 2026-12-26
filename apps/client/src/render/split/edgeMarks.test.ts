@@ -233,4 +233,29 @@ describe("Story 16.5: who sees in each view", () => {
       expect(frames).toBeGreaterThan(5);
     }
   });
+
+  it("re-review N1: someone who left long ago has no say in a view that was used again since", () => {
+    const view = (mask: number, x: number): { mask: number; x: number; y: number } => ({ mask, x, y: 0 });
+    const [a, b] = [view(1, 10), view(2, 10)];
+    const m = { here: [1, 1, 0, 0], x: [10, 10, 40, 0], y: [0, 0, 0, 0], layout: { count: 2, views: [a, b] } };
+    const map = m as unknown as SplitMap;
+    const l = new ViewLookers(tv);
+    const out = new Lookers();
+    const wait = (s: number): void => {
+      for (let t = 0; t < s; t += 1 / 60) l.update(map, 1 / 60);
+    };
+    wait(1);
+    m.here[1] = 0; // out, beside slot 0
+    b.mask = 0;
+    wait(2);
+    m.here[2] = 1; // their view opens again for somebody far away
+    Object.assign(b, view(4, 40));
+    wait(2);
+    expect([l.forView(map, 1, out).near(40, 0, 0.5), out.near(10, 0, 0.5)]).toEqual([1, 0]);
+    m.here[2] = 0;
+    b.mask = 0;
+    l.update(map, 1 / 60);
+    expect(l.forView(map, 1, out).near(40, 0, 0.5)).toBeGreaterThan(0.9);
+    expect(out.near(10, 0, 0.5)).toBeLessThan(0.05);
+  });
 });

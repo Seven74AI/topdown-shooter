@@ -324,5 +324,6 @@ describe("Bloaters in the Downtown car corner (fix bloater-car-corner)", () => {
  * them in the version 2187501549 comes back). Its review: re-pinned (was 321197478) only for more of those numbers (checked the same way).
  * Story 16.5: re-pinned (was 3155549059) only for ten more numbers there (checked: with the files before them 3155549059 comes back).
  * Its review: re-pinned (was 3186720969) only for `slowFps` and `fastFps` there (checked the same way).
+ * Its re-review: re-pinned (was 4275957006) only for `evenFps` and `evenMs` there (checked the same way).
  */
-const GOLDEN_DIGEST = 4275957006;
+const GOLDEN_DIGEST = 2808503807;
