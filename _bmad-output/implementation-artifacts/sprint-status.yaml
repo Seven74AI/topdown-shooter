@@ -332,7 +332,7 @@ development_status:
   16-2-the-tvs-seat: done  # PR #103, 2026-12-25, protocol 17
   16-3-phones-as-controllers: done  # PR #104, 2026-12-25
   16-4-dynamic-diagonal-split: done  # PR #105, 2026-12-25
-  16-5-darkness-and-effects-in-every-view: review  # branch story-16-5
+  16-5-darkness-and-effects-in-every-view: done  # PR #106, 2026-12-26
   16-6-tv-display-and-sound: in-progress  # proposal page first (designer pick), branch story-16-6-look
   16-7-shop-and-building-with-a-phone: in-progress  # branch story-16-7
   16-8-the-whole-run-on-the-tv: backlog
