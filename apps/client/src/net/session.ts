@@ -152,10 +152,19 @@ export function parseRepairRefused(m: unknown): RepairError | null {
   return typeof reason === "string" && (REPAIR_ERRORS as readonly string[]).includes(reason) ? (reason as RepairError) : null;
 }
 
-/** The reason of a well-formed `building.upgrade_refused` (Story 5.9), or null. */
-export function parseUpgradeRefused(m: unknown): UpgradeError | null {
-  const reason = (m as Partial<BuildingUpgradeRefused> | null)?.reason;
-  return typeof reason === "string" && (UPGRADE_ERRORS as readonly string[]).includes(reason) ? (reason as UpgradeError) : null;
+/** Story 5.9: a refused `building.upgrade` — which building and why. */
+export interface UpgradeRefusal {
+  readonly id: number;
+  readonly reason: UpgradeError;
+}
+
+/** A well-formed `building.upgrade_refused` (Story 5.9) as a new record, or null. */
+export function parseUpgradeRefused(m: unknown): UpgradeRefusal | null {
+  const v = m as Partial<BuildingUpgradeRefused> | null;
+  const id = v?.id;
+  const reason = v?.reason;
+  if (typeof id !== "number" || !Number.isInteger(id) || id < 1) return null;
+  return typeof reason === "string" && (UPGRADE_ERRORS as readonly string[]).includes(reason) ? { id, reason: reason as UpgradeError } : null;
 }
 
 /** The reason of a well-formed `building.sell_refused` (Story 5.20), or null. */
@@ -248,7 +257,7 @@ export class RunInbox {
   /** Story 5.13: my latest `shop.offered` (highest build, rev); kept for a late Game scene start or a woken tab. */
   private offer: ShopOfferView | null = null;
   private repairSink: ((reason: RepairError) => void) | null = null;
-  private upgradeSink: ((reason: UpgradeError) => void) | null = null;
+  private upgradeSink: ((r: UpgradeRefusal) => void) | null = null;
   private sellSink: ((reason: SellError) => void) | null = null;
   private moveSink: ((r: MoveRefusal) => void) | null = null;
   /** Story 5.24: teammates' held buildings (`building.ghosted`), kept from the join; cosmetic only (F7). */
@@ -337,7 +346,7 @@ export class RunInbox {
   }
 
   /** Story 5.9: each `building.upgrade_refused` from now on (dropped while none listens). Returns the unsubscribe. */
-  onUpgradeRefused(sink: (reason: UpgradeError) => void): () => void {
+  onUpgradeRefused(sink: (r: UpgradeRefusal) => void): () => void {
     this.upgradeSink = sink;
     return () => {
       if (this.upgradeSink === sink) this.upgradeSink = null;
@@ -346,8 +355,8 @@ export class RunInbox {
 
   private receiveUpgradeRefused(m: unknown): void {
     if (this.closed || !this.upgradeSink) return;
-    const reason = parseUpgradeRefused(m);
-    if (reason) this.upgradeSink(reason);
+    const r = parseUpgradeRefused(m);
+    if (r) this.upgradeSink(r);
   }
 
   /** Story 3.7: each `building.repair_refused` from now on (dropped while none listens). Returns the unsubscribe. */
@@ -571,7 +580,7 @@ export class NetSession {
   }
 
   /** See `RunInbox.onUpgradeRefused` (Story 5.9). */
-  onUpgradeRefused(sink: (reason: UpgradeError) => void): () => void {
+  onUpgradeRefused(sink: (r: UpgradeRefusal) => void): () => void {
     return this.inbox.onUpgradeRefused(sink);
   }
 

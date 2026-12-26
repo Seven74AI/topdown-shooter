@@ -134,7 +134,10 @@ describe("NetSimHost buildings (Story 3.4)", () => {
     expect([m?.id, m?.type, m?.hp, m?.maxHp, m?.solid]).toEqual([4, "reinforced_barricade", 350, 350, true]);
     expect(host.predictor.buildingCount).toBe(1);
     room.deliver(S2C.BUILDING_UPGRADE_REFUSED, { id: 4, reason: "money" });
-    expect(host.takeUpgradeRefusal()).toBe("money");
+    room.deliver(S2C.BUILDING_UPGRADE_REFUSED, { id: 5, reason: "gone" });
+    room.deliver(S2C.BUILDING_UPGRADE_REFUSED, { reason: "money" });
+    expect(host.takeUpgradeRefusal()).toEqual({ id: 4, reason: "money" }); // each one, oldest first
+    expect(host.takeUpgradeRefusal()).toEqual({ id: 5, reason: "gone" });
     expect(host.takeUpgradeRefusal()).toBeNull();
     room.deliver(S2C.BUILDING_UPGRADE_REFUSED, { id: 4, reason: "bogus" });
     expect(host.takeUpgradeRefusal()).toBeNull();

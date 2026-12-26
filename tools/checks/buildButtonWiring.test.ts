@@ -27,6 +27,17 @@ describe("Story 10.10 client wiring", () => {
     expect(src).toMatch(/dropUndoAfterPick\(m, this\.time\.now - this\.barPickMs, host\.world\.balance\.controls\.build\.barQuietMs\);[^\n]*\n\s+const press = m\.undoPressed;/);
   });
 
+  it("GameScene: a double tap on Upgrade hits neither the next tier's Upgrade nor Move: dropped before the presses are read, every frame", () => {
+    const src = client("scenes", "GameScene.ts");
+    const drop = "    if (p.quiet(host.world, this.time.now, host.world.balance.controls.build.barQuietMs)) m.upgradePressed = m.movePressed = false;";
+    const at = src.indexOf(drop);
+    expect(at).toBeGreaterThan(src.indexOf("private updateRepair("));
+    expect(at).toBeLessThan(src.indexOf("const upgrade = m.upgradePressed;"));
+    expect(at).toBeLessThan(src.indexOf("const move = m.movePressed;"));
+    expect(src).toMatch(/for \(let r = host\.takeUpgradeRefusal\(\); r !== null; r = host\.takeUpgradeRefusal\(\)\) \{[^\n]*\n\s+this\.repairPanel\.upgradeRefused\(r\.id\);/); // every one, by its id
+    expect(src).toContain("this.repairPanel.reset(); // Story 3.7: no selection from the last run");
+  });
+
   it("HudScene: Build goes through the model; a touch while open follows panelTapOutside (only KEEP / CONSUME swallow it); the quick type on the quick tile's spot", () => {
     const src = client("scenes", "HudScene.ts");
     expect(src).toContain("this.model.buildPanelPressed = true;");

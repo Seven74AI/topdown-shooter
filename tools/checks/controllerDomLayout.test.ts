@@ -145,7 +145,7 @@ const BUILD_STATES: typeof STATES = [
   { name: "near-mine-upgrade", js: "T.near('wood_barricade', 'p1', 20)", text: ["Repair", "Upgrade", "Move"] },
   { name: "near-teammates", js: "T.near('reinforced_barricade', 'p3', 20)", text: ["Repair"] },
   { name: "build-list", js: "T.empty(); T.press('build')", text: ["Build", "Wood barricade", "Auto-turret", "Close"], after: "T.controllerRun.current().closeBuildList()" },
-  { name: "refused", js: "T.empty(); T.room.deliver('building.upgrade_refused', { reason: 'not_unlocked' })", text: ["Shop", "Build", /not unlocked|unlock/i] },
+  { name: "refused", js: "T.empty(); T.room.deliver('building.upgrade_refused', { id: 7, reason: 'not_unlocked' })", text: ["Shop", "Build", /not unlocked|unlock/i] },
   { name: "shop", js: "T.empty(); T.room.deliver('shop.offered', { build: 12, rev: 1, cards: ['assault_rifle', 'grenade_launcher', 'shotgun', 'flamethrower', 'smg', 'medkit'], sold: 0, rerollPrice: 40, canReroll: true }); T.press('shop')", text: ["$12480", "Reroll $40", "Grenade launcher", "Flamethrower", "Repair: stand by a building", "Upgrade a barricade: stand by one of yours"], after: "T.controllerRun.current().build.shopAction({ type: 'close' })" },
 ];
 /** … and with a building in hand. */
