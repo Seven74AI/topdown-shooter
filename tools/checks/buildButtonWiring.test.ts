@@ -34,6 +34,7 @@ describe("Story 10.10 client wiring", () => {
     expect(at).toBeGreaterThan(src.indexOf("private updateRepair("));
     expect(at).toBeLessThan(src.indexOf("const upgrade = m.upgradePressed;"));
     expect(at).toBeLessThan(src.indexOf("const move = m.movePressed;"));
+    expect(src).toMatch(/for \(let r = host\.takeUpgradeRefusal\(\); r !== null; r = host\.takeUpgradeRefusal\(\)\) \{[^\n]*\n\s+this\.repairPanel\.upgradeRefused\(r\.id\);/); // every one, by its id
     expect(src).toContain("this.repairPanel.reset(); // Story 3.7: no selection from the last run");
   });
 

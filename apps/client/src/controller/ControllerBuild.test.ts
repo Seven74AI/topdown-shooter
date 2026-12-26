@@ -373,6 +373,7 @@ describe("the list, the buttons and the texts (AC 1, 3, 10)", () => {
         expect(sent, reason).toHaveLength(1);
         extra = { id: sent[0]!.id, seq: sent[0]!.seq };
       }
+      if (type === S2C.BUILDING_UPGRADE_REFUSED) extra = { id: 7 };
       rig.room.deliver(type, { reason, ...extra });
       rig.run(100);
       expect(text).not.toBe("");
@@ -537,6 +538,33 @@ describe("a second tap never hits what has just come under it (review M3, M4, L2
     rig.game.press("upgrade");
     rig.run(50);
     expect(sent()).toBe(2);
+  });
+
+  it("two upgrades refused in one frame: both can be asked again at once", () => {
+    const rig = new Rig();
+    const sent = (): unknown[] => rig.room.sentOf(C2S.BUILDING_UPGRADE);
+    /** Only building `id` is near. */
+    const near = (id: string): void => {
+      rig.room.state.buildings.set("7", wood(id === "7" ? {} : { gx: 80 }));
+      rig.room.state.buildings.set("8", wood(id === "8" ? {} : { gx: 80, gy: 36 }));
+      rig.run(QUIET + 200);
+    };
+    const upgrade = (): void => {
+      rig.game.press("upgrade");
+      rig.run(50);
+    };
+    near("7");
+    upgrade();
+    near("8");
+    upgrade();
+    expect(sent()).toEqual([{ id: 7 }, { id: 8 }]);
+    rig.room.deliver(S2C.BUILDING_UPGRADE_REFUSED, { id: 7, reason: "money" });
+    rig.room.deliver(S2C.BUILDING_UPGRADE_REFUSED, { id: 8, reason: "money" });
+    rig.run(50);
+    upgrade();
+    near("7");
+    upgrade();
+    expect(sent()).toEqual([{ id: 7 }, { id: 8 }, { id: 8 }, { id: 7 }]);
   });
 
   it("walking from one building over open ground to the next one", () => {

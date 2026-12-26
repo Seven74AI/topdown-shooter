@@ -165,12 +165,20 @@ export class RepairPanel {
   upgradeReason = "";
   upgradeErrorNow: UpgradeError | null = null;
   /**
-   * Story 5.9 (brief 14): my upgrades that wait for their answer, by building id, oldest first; "Upgrade…" (Story 9.7b: it
+   * Story 5.9 (brief 14): my upgrades that wait for their answer, by building id; "Upgrade…" (Story 9.7b: it
    * was "Upgrading…", wider than its 78 px plate in Oswald) until the World's type differs, a refusal, the building is
    * gone, or no answer (`stepWaiting`). Closing the panel or selecting another building keeps them.
    */
   private readonly waiting = new Map<number, WaitingUpgrade>();
   private waitTick = -1;
+  /** `stepWaiting`'s one pass over them (made once: no allocation per frame). */
+  private waitWorld: Readonly<World> | null = null;
+  private waitPassed = 0;
+  private waitTimeout = 0;
+  private readonly stepOne = (w: WaitingUpgrade, id: number): void => {
+    w.ticks += this.waitPassed;
+    if (w.ticks >= this.waitTimeout || buildingById(this.waitWorld as Readonly<World>, id)?.type !== w.from) this.waiting.delete(id);
+  };
   /** `quiet`: the selected building and its type at the last look, and when that type last changed. */
   private quietId = 0;
   private quietType = "";
@@ -254,12 +262,9 @@ export class RepairPanel {
     return this.id;
   }
 
-  /** Story 5.9: the server refused my upgrade (or solo did): no longer pending. It answers in order: the oldest one's answer. */
-  upgradeRefused(): void {
-    for (const id of this.waiting.keys()) {
-      this.waiting.delete(id);
-      return;
-    }
+  /** Story 5.9: the server refused my upgrade of building `id` (or solo did): no longer pending. */
+  upgradeRefused(id: number): void {
+    this.waiting.delete(id);
   }
 
   /** Story 5.9: an upgrade of the selected building is waiting for the World to show the new tier. */
@@ -272,14 +277,12 @@ export class RepairPanel {
    * `pendingTimeoutMs` without an answer (counted in its own ticks: while the line is silent nothing can answer).
    */
   private stepWaiting(world: Readonly<World>): void {
-    const passed = world.tick === this.waitTick ? 0 : Math.min(WAIT_STEP_MAX_TICKS, Math.max(1, world.tick - this.waitTick));
+    this.waitPassed = world.tick === this.waitTick ? 0 : Math.min(WAIT_STEP_MAX_TICKS, Math.max(1, world.tick - this.waitTick));
     this.waitTick = world.tick;
     if (this.waiting.size === 0) return;
-    const timeout = (world.balance.controls.build.pendingTimeoutMs * TICK_RATE_HZ) / 1000;
-    for (const [id, w] of this.waiting) {
-      w.ticks += passed;
-      if (buildingById(world, id)?.type !== w.from || w.ticks >= timeout) this.waiting.delete(id);
-    }
+    this.waitWorld = world;
+    this.waitTimeout = (world.balance.controls.build.pendingTimeoutMs * TICK_RATE_HZ) / 1000;
+    this.waiting.forEach(this.stepOne);
   }
 
   /** Story 5.20: Sell / Take back: the id to send (0 = nothing: closed, not mine, or refused now); the panel closes when it sends. */

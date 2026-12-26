@@ -310,10 +310,9 @@ export class ControllerBuild {
     pendingPlacements.set(this.pending.count);
     const repair = host.takeRepairRefusal();
     if (repair) this.toast(repairRefusalText(repair));
-    const upgrade = host.takeUpgradeRefusal();
-    if (upgrade) {
-      this.panel.upgradeRefused();
-      this.toast(upgradeRefusalText(upgrade));
+    for (let r = host.takeUpgradeRefusal(); r !== null; r = host.takeUpgradeRefusal()) {
+      this.panel.upgradeRefused(r.id);
+      this.toast(upgradeRefusalText(r.reason));
     }
     const sell = host.takeSellRefusal();
     if (sell) this.toast(sellRefusalText(sell));

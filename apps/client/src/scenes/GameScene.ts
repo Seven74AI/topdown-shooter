@@ -2689,10 +2689,9 @@ export class GameScene extends Phaser.Scene {
     pendingPlacements.set(this.pending.count); // Story 8.5: Save and quit waits for my placements to settle
     const repairRefused = host.takeRepairRefusal(); // Story 3.7
     if (repairRefused) this.toasts.push(this.repairText(repairRefused));
-    const upgradeRefused = host.takeUpgradeRefusal(); // Story 5.9
-    if (upgradeRefused) {
-      this.repairPanel.upgradeRefused();
-      this.toasts.push(upgradeRefusalText(upgradeRefused));
+    for (let r = host.takeUpgradeRefusal(); r !== null; r = host.takeUpgradeRefusal()) { // Story 5.9
+      this.repairPanel.upgradeRefused(r.id);
+      this.toasts.push(upgradeRefusalText(r.reason));
     }
     const sellRefused = host.takeSellRefusal(); // Story 5.20
     if (sellRefused) this.toasts.push(sellRefusalText(sellRefused));

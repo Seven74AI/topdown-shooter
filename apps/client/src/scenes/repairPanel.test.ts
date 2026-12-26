@@ -152,7 +152,7 @@ describe("RepairPanel upgrade line (Story 5.9)", () => {
     expect(p.info).toBe("Reinforced barricade · Yours · HP 350/350\n→ Metal barricade · 600 HP");
     expect(p.upgradeLabel).toBe("Upgrade $70");
     p.pressUpgrade(world);
-    p.upgradeRefused(); // a refusal ends the wait
+    p.upgradeRefused(b.id); // a refusal ends the wait
     p.update(world, "p1", true, names);
     expect(p.upgradeLabel).toBe("Upgrade $70");
   });
@@ -215,17 +215,23 @@ describe("RepairPanel upgrade line (Story 5.9)", () => {
       expect(p.pressUpgrade(world)).toBe(b.id);
     });
 
-    it("two buildings wait side by side; a refusal is the oldest one's", () => {
+    it("two buildings wait side by side; a refusal ends its own wait only, a late one of a removed building none", () => {
       const { world, b, b2 } = rich();
       const p = open(world, b, "p1");
       expect(p.pressUpgrade(world)).toBe(b.id);
       tapOn(p, world, b2);
       run(p, world, 1);
       expect(p.pressUpgrade(world)).toBe(b2.id); // the first one doesn't block it
-      p.upgradeRefused();
-      expect(p.pressUpgrade(world)).toBe(0);
+      p.upgradeRefused(b2.id); // before the patch that shows the first one's new tier
+      expect(p.pressUpgrade(world)).toBe(b2.id);
       tapOn(p, world, b);
       run(p, world, 1);
+      expect(p.pressUpgrade(world)).toBe(0); // still guarded
+      removeBuilding(world, b2.id);
+      run(p, world, 1);
+      p.upgradeRefused(b2.id);
+      expect(p.pressUpgrade(world)).toBe(0);
+      p.upgradeRefused(b.id);
       expect(p.pressUpgrade(world)).toBe(b.id);
     });
 
