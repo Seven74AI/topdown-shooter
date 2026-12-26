@@ -361,6 +361,8 @@
   "apps/server/src/ops/shutdown.test.ts": 0.2,
   "apps/server/src/rooms/RunRoom.3-10.test.ts": 12.3,
   "apps/server/src/rooms/RunRoom.3-5.test.ts": 0.4,
+  "apps/server/src/rooms/RunRoom.tvResume.test.ts": 18.0,
+  "apps/server/src/rooms/RunRoom.tvRunSim.test.ts": 49.0,
   "apps/server/src/rooms/RunRoom.account.test.ts": 7.4,
   "apps/server/src/rooms/RunRoom.adminCheats.test.ts": 5.2,
   "apps/server/src/rooms/RunRoom.build.test.ts": 2.2,

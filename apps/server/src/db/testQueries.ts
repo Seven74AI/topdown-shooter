@@ -4,13 +4,19 @@
  */
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "./client";
-import { accounts, problemReports, progress, runRewards } from "./schema";
+import { accounts, problemReports, progress, runRewards, savedRuns } from "./schema";
 
 /** How many `run_rewards` rows an account has (one per banked run). */
 export async function countRunRewards(database: Database, accountId: string): Promise<number> {
   const db = await database.db();
   const rows = await db.select({ n: sql<number>`count(*)::int` }).from(runRewards).where(eq(runRewards.accountId, accountId));
   return rows[0]?.n ?? 0;
+}
+
+/** Story 16.8: a saved run's status; undefined when it is gone. */
+export async function savedRunStatus(database: Database, id: string): Promise<string | undefined> {
+  const db = await database.db();
+  return (await db.select({ status: savedRuns.status }).from(savedRuns).where(eq(savedRuns.id, id)))[0]?.status;
 }
 
 /** Stories 7.7 / 7.11 (tests only): set an account's unlocked districts and owned parts. */

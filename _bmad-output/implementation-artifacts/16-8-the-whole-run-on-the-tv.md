@@ -4,7 +4,7 @@ baseline_commit: f4ef804f
 
 # Story 16.8: The whole run on the TV
 
-Status: ready-for-dev
+Status: review
 
 Read first: `epics.md` › Epic 16, stories `16-2` to `16-7` in this folder, `docs/art/tv-mode/index.html`, Epic 8's save and resume stories (8.3 to 8.6). The designer tests only at the end (16.9), so everything here is checked by us.
 
@@ -50,10 +50,114 @@ The TV's look and sound (16.6), the evening on a real TV (16.9).
 
 ## Tasks / Subtasks
 
-- [ ] T1 Play it through and list what is broken (AC 2 to 6)
-- [ ] T2 Fix those
-- [ ] T3 Resume in a TV room's lobby (AC 7, 8, 9)
-- [ ] T4 The start screen's way to the TV; no pictures for a controller (AC 1, 10)
-- [ ] T5 Tests and browser runs (all)
+- [x] T1 Play it through and list what is broken (AC 2 to 6)
+- [x] T2 Fix those
+- [x] T3 Resume in a TV room's lobby (AC 7, 8, 9)
+- [x] T4 The start screen's way to the TV; no pictures for a controller (AC 1, 10)
+- [x] T5 Tests and browser runs (all)
 
 ## Dev Agent Record
+
+### T1: the whole run played before any change (real server, `/tv`, two real controller pages; and four scripted phones)
+
+Worked already: the lobby (QR, code, players); a wave; down and "Being revived"; out ("Back after this wave"); 4 → 3 → 2 → 1 views as survivors go, the last living one with the whole screen; everyone back with a view in the build phase; a real page's drop ("reconnecting 1:56", "Bo is back"); the vote on the phones with votes and result on the TV (Stay goes on endless, a tie extracts); the film in one full view; Results on the TV and each phone's own rewards, not doubled; Back to lobby with the same code and the QR again; a second and a third run; Save and quit ("Run saved. Here is a new game." with a new code).
+
+Broken:
+
+1. Everyone leaves in a calm phase: the TV said "Everyone left", not that the run is saved (the room closed without waiting for the save).
+2. The server stops in a run: the TV only said "Can't reach the server"; "your run is saved" was gone after the first retry, for good after "Try again" or the reload for a new version.
+3. During the film the phones still showed Ping, swap and the quick-use item.
+4. Missing: a resume on the TV (AC 7 to 9), the way to `/tv` (AC 1); controllers downloaded the city's pictures (AC 10).
+
+Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a save taken back stayed "Resuming"; a seat change made a phone say "You are now the host"; the "Resuming" line was cut on a 568 × 320 phone with a notch. All fixed.
+
+### Decisions
+
+- **One path for a claim:** `RunRoom.openSave` (claim, migration, old city, trial restore, refusals) serves `onCreate` and the lobby. `run/lobbyResume.ts` runs the lobby's claims and releases one after the other: the latest tap wins, a claim nobody waits for any more is given back, and a late release can't free a run that this lobby claimed again. After the answer it checks again: same host, still in the lobby, not starting, not closing.
+- **`lobby.resume` works in TV rooms only.** The server answers every refused tap (`lobby.resume_refused`).
+- **Nobody is thrown out for a resume:** if a newcomer would have no place, or somebody here was removed from that run, it is refused with their name ("There's no place for Eve in this saved game") and the save is free again.
+- Players take their saved places at the tap (colour and place can change, Ready and host stay; a moved phone gets `run.joined` again). A newcomer keeps their place if no saved seat has it.
+- Taking it back restores the district and difficulty the host had picked and lifts the saved run's own bans; places stay as they are.
+- **The save is freed when the host who opened it leaves before Start**, also with its other owners there (AC 8). In a phone game it stays as it was: when the last of its own seats leaves. New there too: also when the host removes that last one (it stayed claimed until the room closed).
+- Start waits for a save being opened. If the resume goes while Start reads the players' progress, no run starts.
+- A release that fails is tried three times; a claim whose answer was lost is released too. After a crash today's boot rule frees it.
+- A room closing itself takes no more joins, so nobody lands in it while the last save is written.
+- **On the host's phone the saved games take Share's place** (only in a TV room and only with a save): the TV has the QR code, and Copy still copies the link. While one is open the button is "Cancel resume". The sheet offers no Delete (an old city shows its text and can't be resumed; Delete stays on the start screen).
+- The film on a phone shows only the health plate, the weapon, "You're flying out" and ☰. Phone games keep pings in the film (12.2 AC 3).
+- **Start screen:** the TV line comes last, so Create and Join stay first. On screens up to 340 px high the title is 22 px and the gaps 3 px, so that everything still fits with one saved game (the 9.7g rule).
+- **Pictures (AC 10):** a page with a join link asks for them once `run.joined` says that the room isn't a TV's (`net/pictureGate.ts`), or when a run starts on it. So on a join link of a phone game they start at the join, not while typing the name. A phone that types a TV room's code on the start page has already asked for them.
+
+### What was run
+
+- `RunRoom.tvResume.test.ts` (19): AC 7 to 9 and each race with the claim's or the release's answer held back. `RunRoom.tvRunSim.test.ts` (6, slow project): whole runs with 1 to 4 phones to the extraction, Back to lobby, a wipe, rewards once each; tie, stay, one alive before the vote.
+- `tools/tv/tvWholeRun.ts` (parts `extract,wipe,save,resume,normal,stop`), `tvSurvivors.ts`, `tvMenus.ts`: real pages in Chromium, every picture looked at, 568 × 320 with 44 / 21 insets included.
+- Counted in the browser: a controller asked for 0 of the 10 pictures, the TV and both phones of a phone game for all 10.
+
+### Not verified
+
+- Real phones and a real TV (16.9). Safari. The page's reload for a new version (only its note has a unit test).
+
+### Notes for the merge
+
+- **Protocol 20** (row in `docs/native/protocol-log.md`; it restarts the 14-day gate). No migration.
+- `PLAYERS_GONE_SAVED_MESSAGE` is what a TV gets when everyone leaves in a calm phase; the 16.2 test expects it now.
+- `RepairPanel` untouched.
+
+### Notes for Story 16.6
+
+- The TV's vote shows dead grey EXTRACT / STAY buttons and very small text; the TV shows ☰ in a run and "Report a problem" on Results; the "RUN REWARDS / Saving…" card stays there for good.
+- The TV's Results are phone sized; names overlap the revive ring when two survivors stand close.
+- `TvScreen` has a plain "Resuming · district · wave N" line over the players; the line about the last game hides meanwhile.
+- A phone lobby at 568 × 320 with a notch cuts the district button to "N… / D…" (from before; only the "Resuming" line is fixed here).
+
+### File List
+
+- `_bmad-output/implementation-artifacts/16-7-shop-and-building-with-a-phone.md`
+- `_bmad-output/implementation-artifacts/16-8-the-whole-run-on-the-tv.md` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `apps/client/src/controller/ControllerGame.test.ts`
+- `apps/client/src/controller/ControllerGame.ts`
+- `apps/client/src/main.ts`
+- `apps/client/src/net/connection.ts`
+- `apps/client/src/net/lobbyStore.test.ts`
+- `apps/client/src/net/lobbyStore.ts`
+- `apps/client/src/net/pictureGate.test.ts` (new)
+- `apps/client/src/net/pictureGate.ts` (new)
+- `apps/client/src/net/tvPage.test.ts`
+- `apps/client/src/net/tvPage.ts`
+- `apps/client/src/net/tvReloadStore.ts`
+- `apps/client/src/scenes/BootScene.ts`
+- `apps/client/src/scenes/bootStreetProps.test.ts`
+- `apps/client/src/ui/LobbyScreen.tsx`
+- `apps/client/src/ui/SavedRunRow.tsx` (new)
+- `apps/client/src/ui/StartScreen.tsx`
+- `apps/client/src/ui/TvSaves.tsx` (new)
+- `apps/client/src/ui/TvScreen.tsx`
+- `apps/client/src/ui/lobbyWiring.test.ts`
+- `apps/client/src/ui/overlay.css`
+- `apps/client/src/ui/share.test.ts`
+- `apps/client/src/ui/share.ts`
+- `apps/client/src/ui/tvSaves.test.ts` (new)
+- `apps/server/src/db/testQueries.ts`
+- `apps/server/src/net/messageGuard.ts`
+- `apps/server/src/rooms/RunRoom.screenAway.test.ts`
+- `apps/server/src/rooms/RunRoom.ts`
+- `apps/server/src/rooms/RunRoom.tvResume.test.ts` (new)
+- `apps/server/src/rooms/RunRoom.tvRunSim.test.ts` (new)
+- `apps/server/src/rooms/screenSeat.ts`
+- `apps/server/src/run/lobby.ts`
+- `apps/server/src/run/lobbyResume.ts` (new)
+- `docs/native/protocol-log.md`
+- `packages/shared/src/index.ts`
+- `packages/shared/src/net/messages.ts`
+- `tools/checks/reconnectWiring.test.ts`
+- `tools/ci/timings.json`
+- `tools/tv/pagesRig.ts`
+- `tools/tv/tvMenus.ts` (new)
+- `tools/tv/tvSurvivors.ts` (new)
+- `tools/tv/tvWholeRun.ts` (new)
+
+## Change Log
+
+- 2026-12-26: built (T1 to T5), protocol 20.

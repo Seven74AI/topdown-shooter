@@ -56,7 +56,7 @@ class ClientGuard {
   };
 
   constructor(
-    readonly playerId: string,
+    public playerId: string,
     nowMs: number,
   ) {
     this.input = new TokenBucket(MAX_INPUTS_PER_S, MAX_INPUTS_PER_S, nowMs);
@@ -91,6 +91,12 @@ export class MessageGuard<C extends GuardClient> {
     if (!g) return;
     this.clients.delete(fromSessionId);
     this.clients.set(toSessionId, g);
+  }
+
+  /** Story 16.8: the client sits in another seat now (its drops are logged under that name). */
+  setPlayer(client: C, playerId: string): void {
+    const g = this.clients.get(client.sessionId);
+    if (g) g.playerId = playerId;
   }
 
   /** Stops tracking a client and logs drops not reported yet (call in `onLeave`). */

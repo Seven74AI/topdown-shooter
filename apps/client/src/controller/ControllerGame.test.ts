@@ -432,6 +432,19 @@ describe("the vote (AC 7)", () => {
   });
 });
 
+describe("Story 16.8 (AC 4): the film is on the TV", () => {
+  it("nothing here asks for a tap, only ☰ stays; an open ping wheel closes", () => {
+    const rig = new Rig();
+    rig.tap("ping");
+    rig.run(100);
+    expect(rig.screen!.shown.ping0).toBe(true);
+    rig.state.phase = "extract";
+    rig.run(100);
+    expect(Object.entries(rig.screen!.shown).filter(([, on]) => on)).toEqual([["menu", true]]);
+    expect(rig.room.sentOf(C2S.PING_SEND)).toEqual([]);
+  });
+});
+
 describe("the line (AC 5, 9)", () => {
   it("nothing goes out while the link is down, while I wait, or in the extraction, and no burst after", () => {
     const rig = new Rig();

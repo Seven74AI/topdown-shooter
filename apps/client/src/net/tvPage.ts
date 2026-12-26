@@ -24,6 +24,12 @@ export function tvLostNote(reason: LostReason, serverText?: string): string {
   return TV_TEXT.lost;
 }
 
+/** Story 16.8: no new room yet: how the last one ended stays (its run may be saved), then what is wrong now. */
+export function tvErrorNote(note: string, error: string): string {
+  const ended = note.replace(/ Here is a new game\.$/, "").replace(/\.$/, "");
+  return ended === "" ? error : `${ended}. ${error}`;
+}
+
 /** What `openTvRoom` needs of `net/connection.ts` (loaded lazily: the SDK). */
 export interface TvConnection {
   reconnectSeat(token: string): Promise<RunConnection | null>;

@@ -9,7 +9,9 @@ import { rewardsStore } from "../net/rewardsStore";
 import { accountStore, type AccountSnapshot } from "../net/accountStore";
 import { accountLine } from "./accountModel";
 import { AccountLineView } from "./AccountScreen";
-import { deleteSavedRun, isOldCity, loadSavedRuns, savedAgo, savedRunTitle } from "../net/savedRuns";
+import { deleteSavedRun, loadSavedRuns } from "../net/savedRuns";
+import { SavedRunRow } from "./SavedRunRow";
+import { copyText, tvLink } from "./share";
 import { measureRowBelowFold, useScrollCue } from "./scrollCue";
 import type { SavedRunSummary } from "@topdown/shared";
 
@@ -112,6 +114,12 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
   }, [screen.kind, joinCode]);
   // Story 9.7g (MF1 review M1, RR1-L1): with 2–3 saved games the column is taller than a small phone: a foot fade and a
   // "▾ More" chip while the bottom row's top is below the fold (measured on scroll / resize / when the list changes).
+  const [tvCopied, setTvCopied] = useState(""); // Story 16.8
+  useEffect(() => {
+    if (!tvCopied) return;
+    const id = setTimeout(() => setTvCopied(""), 2000);
+    return () => clearTimeout(id);
+  }, [tvCopied]);
   const rootRef = useRef<HTMLDivElement>(null);
   const moreBelow = useScrollCue(rootRef, "", `${screen.kind}:${saved === undefined ? "-" : saved === null ? "x" : saved.length}:${account.gone}:${banked ?? ""}:${screen.kind === "start" ? (screen.error ?? "") : ""}`, measureRowBelowFold, false);
   if (screen.kind !== "start") return null;
@@ -259,21 +267,7 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
           </h2>
           <ul class="saved-games__list">
             {saved.map((r) => (
-              <li key={r.id} class="saved-games__row">
-                <span class="saved-games__text">
-                  <span class="saved-games__name">{savedRunTitle(r)}</span>
-                  <span class="saved-games__ago">{isOldCity(r) ? JOIN_ERROR_TEXT.cityTooOld : savedAgo(r.savedAt)}</span>
-                </span>
-                {/* Story 11.7: a city from an older generator can't be built again: Resume is off, only Delete works. */}
-                {isOldCity(r) ? (
-                  <button type="button" class="btn btn--small btn--secondary saved-games__delete" disabled={busy !== ""} onClick={() => void removeSaved(r.id)}>
-                    Delete
-                  </button>
-                ) : null}
-                <button type="button" class="btn saved-games__resume" disabled={!parsed.success || busy !== "" || isOldCity(r)} onClick={() => resume(r.id)}>
-                  {busy === "resume" ? "Resuming…" : "Resume"}
-                </button>
-              </li>
+              <SavedRunRow key={r.id} run={r} disabled={!parsed.success || busy !== ""} busy={busy === "resume"} onResume={() => resume(r.id)} onDelete={{ disabled: busy !== "", run: () => void removeSaved(r.id) }} />
             ))}
           </ul>
         </section>
@@ -294,6 +288,18 @@ export function StartScreen({ joinCode = null }: StartScreenProps) {
         {/* Story 10.1 (AC 1, B16): Settings (and Delete my progress), beside Progress. */}
         <button type="button" class="btn btn--secondary" disabled={busy !== ""} data-testid="start-settings" onClick={() => uiStore.set({ kind: "settings", view: "main" })}>
           Settings
+        </button>
+      </div>
+      {/* Story 16.8 (AC 1): last, so it never moves Create or Join. The link is opened on the computer at the TV. */}
+      <div class="start-tv" data-testid="start-tv">
+        <p class="start-tv__text">
+          Play on a TV: open <b>{tvLink().replace(/^https?:\/\//, "")}</b> on the computer at the TV
+        </p>
+        <a class="btn btn--small btn--secondary" href={tvLink()} aria-label="Open the TV page here">
+          Open
+        </a>
+        <button type="button" class="btn btn--small btn--secondary" aria-label="Copy the TV page's address" onClick={() => void copyText(tvLink()).then((ok) => setTvCopied(ok ? "Copied" : "Can't copy"))}>
+          {tvCopied || "Copy"}
         </button>
       </div>
       {moreBelow ? (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { STARTING_MS, startButton } from "./startButton";
 import { openProgress, openSurvivor, uiStore, type UiScreen } from "./uiState";
 import { EDITOR_TEXT } from "./survivorEditorStore";
@@ -10,6 +10,7 @@ import { lobbyLayout, type Insets, type Rect } from "./lobbyLayout";
 import { districtCards, districtResetText, levelButtons, levelResetText } from "./districtModel";
 import { CITY_CODE_LENGTH, RANDOM_CITY, difficultyName, districtName, loadBalance, parseCityCode } from "@topdown/shared";
 import { MENU_TEXT, removeConfirmText } from "./menuItems";
+import { TvSavesSheet, useTvSaves } from "./TvSaves";
 import { HOST_TOAST_TEXT, HostToastWatch } from "./hostToast";
 
 /** How long "Link copied" stays visible. */
@@ -62,10 +63,16 @@ export function LobbyScreen() {
   const [notice, setNotice] = useState("");
   const [cityNote, setCityNote] = useState(""); // Story 11.7: said on the Random city card (the notice lies under the sheet)
   const [sheet, setSheet] = useState(false); // Story 7.7: the DP2 district sheet
+  // Story 16.8 (AC 7, 8): in a TV room the host opens a saved game here
+  const tvHost = screen.kind === "lobby" && lobby.phase === "lobby" && lobbyStore.joinedInfo()?.controller === true && lobbyView(lobby, ALLOW_SOLO_START).isHost;
+  const saves = useTvSaves(lobby, tvHost);
+  const resuming = lobby.resumeWave > 0 || saves.opening !== "";
+  const savesButton = tvHost && (resuming || saves.sheet || saves.list === null || (saves.list?.length ?? 0) > 0);
   const vp = useViewport();
   const [startTap, setStartTap] = useState<number | null>(null); // Stories 7.4/7.5: "Starting…" while the server reads progress
   const [confirmRemove, setConfirmRemove] = useState<{ playerId: string; name: string } | null>(null); // Story 8.3 (H2)
   const [hostWatch] = useState(() => new HostToastWatch()); // Story 8.3 (H1): "You are now the host", once
+  const seenResume = useRef(lobby.resumeWave);
   useEffect(() => {
     if (startTap === null) return;
     const id = setTimeout(() => setStartTap(null), STARTING_MS);
@@ -96,6 +103,8 @@ export function LobbyScreen() {
   // Story 8.3 (H1, AC 9): the role moved to me (the host left): once, never on the first patch (the creator never sees it).
   useEffect(() => {
     const mine = lobby.players.find((p) => p.playerId === lobby.localPlayerId)?.slot;
+    if (lobby.resumeWave !== seenResume.current) hostWatch.reset(); // Story 16.8: a saved game opened here moves the seats; the host is who it was
+    seenResume.current = lobby.resumeWave;
     if (hostWatch.observe(lobby.hostSlot, mine)) setNotice(HOST_TOAST_TEXT);
   }, [lobby.hostSlot, lobby.localPlayerId, lobby.players]);
   // Story 8.3: a confirm for someone who has left meanwhile closes.
@@ -120,7 +129,7 @@ export function LobbyScreen() {
   const ready = view.me?.ready === true;
   const L = lobbyLayout(vp.w, vp.h, vp.inset);
   const isRandom = lobby.district === RANDOM_CITY;
-  const pickedName = isRandom && lobby.cityCode ? `${districtName(RANDOM_CITY)} ${lobby.cityCode}` : districtName(lobby.district);
+  const pickedName = pickedDistrict(lobby);
   const sendCity = (text: string) => {
     const p = parseCityCode(text);
     if (text !== "" && !p.ok) return setCityNote(cityErrorText(p.reason)); // said at once; the server checks again
@@ -144,6 +153,15 @@ export function LobbyScreen() {
       {/* Story 7.7 (DP2): the district line opens the sheet; the host picks there, everyone sees the pick. */}
       {lobby.resumeWave > 0 ? (
         // Story 8.6 (E8-R1): a resumed run keeps its district: "Resuming · Downtown · wave 6" (no sheet).
+        // Story 16.8: on the narrowest phones it is one small text over two lines, never cut.
+        L.district.w < RESUME_LINE_MIN_W ? (
+          <div class="lobby__panel lobby__district lobby__district--narrow" style={place(L.district)} data-testid="resume-line">
+            <span>
+              <span class="lobby__label--accent">Resuming · </span>
+              {shortCityName(resumeLine(pickedName, lobby.resumeWave))}
+            </span>
+          </div>
+        ) : (
         <div class="lobby__panel lobby__district" style={place(L.district)} data-testid="resume-line">
           <span class="lobby__district-thumb" aria-hidden="true" />
           <span class="lobby__district-text">
@@ -151,8 +169,12 @@ export function LobbyScreen() {
             <span class="lobby__district-name">{resumeLine(pickedName, lobby.resumeWave)}</span>
           </span>
         </div>
+        )
       ) : (
-        <button type="button" class="lobby__panel lobby__district" style={place(L.district)} aria-label={`District ${pickedName}, difficulty ${difficultyName(lobby.difficulty)}. ${view.isHost ? "Change" : "See"} districts`} aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+        <button type="button" class="lobby__panel lobby__district" style={place(L.district)} aria-label={`District ${pickedName}, difficulty ${difficultyName(lobby.difficulty)}. ${view.isHost ? "Change" : "See"} districts`} aria-expanded={sheet} onClick={() => {
+            if (saves.sheet) saves.toggle();
+            setSheet(!sheet);
+          }}>
           <span class="lobby__district-thumb" aria-hidden="true" />
           <span class="lobby__district-text">
             <span class="lobby__label lobby__label--accent">{difficultyName(lobby.difficulty)}</span>
@@ -303,9 +325,28 @@ export function LobbyScreen() {
       <button type="button" class="lobby__btn" style={place(L.copy)} onClick={onCopy}>
         {notice === "Link copied" ? "Copied" : "Copy"}
       </button>
-      <button type="button" class="lobby__btn" style={place(L.share)} onClick={onShare}>
-        Share
-      </button>
+      {savesButton ? (
+        // Story 16.8: the TV shows the QR code, so its host's Share place holds the saved games (Copy still copies the link)
+        <button
+          type="button"
+          class="lobby__btn lobby__saves"
+          style={place(L.share)}
+          aria-expanded={saves.sheet}
+          data-testid="tv-saves-button"
+          onClick={() => {
+            if (resuming) return saves.cancel();
+            setSheet(false);
+            saves.toggle();
+          }}
+        >
+          {resuming ? "Cancel resume" : "Saved games"}
+        </button>
+      ) : (
+        <button type="button" class="lobby__btn" style={place(L.share)} onClick={onShare}>
+          Share
+        </button>
+      )}
+      <TvSavesSheet saves={saves} at={L.sheet.panel} />
       <button
         type="button"
         // Story 9.7g (designer G1): exactly one amber action per state: READY while I'm not ready (host or guest),
@@ -322,7 +363,7 @@ export function LobbyScreen() {
           type="button"
           class={`lobby__btn${lobbyMainAction(ready, view.isHost, view.canStart) === "start" ? " lobby__btn--primary" : ""} lobby__start`}
           style={place(L.start)}
-          disabled={!view.canStart || startButton(startTap, performance.now()).starting}
+          disabled={!view.canStart || saves.opening !== "" || startButton(startTap, performance.now()).starting}
           title={view.startHint ?? undefined}
           aria-label={view.startHint ? `Start. ${view.startHint}` : "Start"}
           onClick={() => {
@@ -378,8 +419,14 @@ export function lobbyMainAction(ready: boolean, isHost: boolean, canStart: boole
   return isHost && canStart ? "start" : null;
 }
 
+/** The picked district's name, with the city's code when it has one. */
+export const pickedDistrict = (lobby: Pick<LobbySnapshot, "district" | "cityCode">): string => (lobby.district === RANDOM_CITY && lobby.cityCode ? `${districtName(RANDOM_CITY)} ${lobby.cityCode}` : districtName(lobby.district));
+
 /** Story 8.6 (E8-R1): the resumed lobby's line under "Resuming". */
 export const resumeLine = (district: string, wave: number): string => `${district} · wave ${wave}`;
+
+/** "Random city K7QX3 · wave 12" beside its picture needs this much (CSS px). */
+const RESUME_LINE_MIN_W = 290;
 
 /** Story 11.7: "City code" + Use, or the code in use + New city. */
 const CHECKING_CITY_TEXT = "Checking the code…";

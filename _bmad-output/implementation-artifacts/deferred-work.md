@@ -228,7 +228,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 ## From Story 16.3 (2026-12-25)
 
-- **A phone that opens a TV room's link still downloads the start page's city, street and effect pictures** (low; owner: Story 16.8). The page fetches them in the background before it knows which room it joins; a controller never uses them. `/j/<code>` could ask first and skip them.
+- ~~**A phone that opens a TV room's link still downloads the start page's city, street and effect pictures** (low; owner: Story 16.8). The page fetches them in the background before it knows which room it joins; a controller never uses them. `/j/<code>` could ask first and skip them.~~ **Closed by Story 16.8** (`net/pictureGate.ts`).
 - **A controller doesn't say "you are the host now" or "X left"** (low; owner: Story 16.6; review L8 of 16.3). The phone game shows them in its HUD, which a controller doesn't start; the host's choices themselves are in the lobby and work.
 
 ## From Story 16.2 (2026-12-25)

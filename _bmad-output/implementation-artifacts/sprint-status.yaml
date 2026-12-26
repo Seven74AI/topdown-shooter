@@ -50,7 +50,7 @@
 # - 8.12 and Epic 12 are in epics.md since 2026-11-26. Order: 8.12 -> 12.1 (+12.4) -> 12.2 -> 12.3, before 10.2 / 10.8 / 10.9.
 
 generated: 11-21-2026 18:20
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 project: topdown-shooter
 project_key: NOKEY
 tracking_system: file-system
@@ -335,6 +335,6 @@ development_status:
   16-5-darkness-and-effects-in-every-view: done  # PR #106, 2026-12-26
   16-6-tv-display-and-sound: in-progress  # proposal page docs/art/tv-display (artifact "TV display picks"), waiting for the designer's four picks
   16-7-shop-and-building-with-a-phone: done  # PR #107, 2026-12-26, protocol 19
-  16-8-the-whole-run-on-the-tv: in-progress  # branch story-16-8
+  16-8-the-whole-run-on-the-tv: review  # branch story-16-8
   16-9-game-night-on-a-real-tv: backlog
   epic-16-retrospective: optional

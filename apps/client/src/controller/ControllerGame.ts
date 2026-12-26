@@ -293,9 +293,9 @@ export class ControllerGame {
     this.voteSend.want(this.voteReq.tap(choice, this.nowMs));
   }
 
-  /** `pingFrame`'s rule: my survivor stands or is down, in a run that moves, nothing in front (here the vote's panel is). */
+  /** `pingFrame`'s rule: my survivor stands or is down, in a run that moves, nothing in front (here the vote's panel is), no film on the TV. */
   private pingAllowed(state: RunStateView, me: PlayerStateView | undefined, linkOk: boolean): boolean {
-    return pingsInPhase(state.phase) && state.phase !== "vote" && linkOk && !state.frozen && !this.menuOpen && me !== undefined && !me.waiting && (me.status === "alive" || me.status === "downed");
+    return pingsInPhase(state.phase) && state.phase !== "vote" && state.phase !== "extract" && linkOk && !state.frozen && !this.menuOpen && me !== undefined && !me.waiting && (me.status === "alive" || me.status === "downed");
   }
 
   private updatePing(state: RunStateView, me: PlayerStateView | undefined, nowMs: number, linkOk: boolean): void {
@@ -323,7 +323,7 @@ export class ControllerGame {
     this.dirty = false;
     const view = controllerView(this.balance, state, this.host.session.playerId);
     const vote = state.phase === "vote"; // Story 9.7g (G3): only ☰ stays beside the vote's panel
-    const plates = !vote && !this.menuOpen;
+    const plates = !vote && state.phase !== "extract" && !this.menuOpen; // Story 16.8 (AC 4): the film is on the TV, nothing here asks for a tap
     const wheel = this.wheel.open;
     const ping = this.pingAllowed(state, me, linkOk);
     const b = this.build.view(state);

@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { share, shareLink } from "./share";
+import { share, shareLink, tvLink } from "./share";
 
 describe("shareLink", () => {
   it("builds the /j/<code> link on the page origin", () => {
     expect(shareLink("ABCD", "https://play.example", "/")).toBe("https://play.example/j/ABCD");
     expect(shareLink("ABCD", "https://x.github.io", "/topdown-shooter/")).toBe("https://x.github.io/topdown-shooter/j/ABCD");
+  });
+});
+
+describe("tvLink (Story 16.8)", () => {
+  it("is /tv on the same address", () => {
+    expect(tvLink("https://play.example", "/")).toBe("https://play.example/tv");
+    expect(tvLink("https://x.github.io", "/topdown-shooter/")).toBe("https://x.github.io/topdown-shooter/tv");
   });
 });
 

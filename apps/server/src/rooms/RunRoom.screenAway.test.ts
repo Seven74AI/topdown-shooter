@@ -12,7 +12,7 @@ import { SAVE_SECRET, hex, joinOptions, newPlayer, supplies } from "../test/save
 import { autoReconnect, cut, keepSending, listenTv, reportTick, sleep, startTv, tvLobby, tvOptions, worldOf, type TvRoom } from "../test/screenKit";
 import { sendInput } from "../test/sendInput";
 import { serverBalance } from "./RunRoom";
-import { PLAYERS_GONE_MESSAGE, SCREEN_GONE_MESSAGE } from "./screenSeat";
+import { PLAYERS_GONE_MESSAGE, PLAYERS_GONE_SAVED_MESSAGE, SCREEN_GONE_MESSAGE } from "./screenSeat";
 
 /** Story 16.2 (AC 8, 9 and AC 2's saves and rewards): the TV goes away and comes back, or the phones do, with a database. */
 let colyseus: ColyseusTestServer;
@@ -400,7 +400,7 @@ describe("AC 9: the phones are gone, the TV is still there", () => {
     const id = t.room.bank!.runId;
     for (const c of t.phones) await c.leave(true);
     await vi.waitFor(() => expect(t.tvIn.closes).toHaveLength(1), { timeout: 4000 });
-    expect(t.tvIn.shutdown).toEqual([PLAYERS_GONE_MESSAGE]);
+    expect(t.tvIn.shutdown).toEqual([PLAYERS_GONE_SAVED_MESSAGE]);
     await vi.waitFor(async () => expect((await rowOf(id))?.status).toBe("saved"));
     await vi.waitFor(() => expect(colyseus.getRoomById(t.tv.roomId)).toBeUndefined(), { timeout: 4000 }); // Colyseus closes an empty room 1 s after a rejected reconnection
   });
@@ -415,6 +415,7 @@ describe("AC 9: the phones are gone, the TV is still there", () => {
       cut(t.room, c);
     }
     await vi.waitFor(() => expect(t.tvIn.closes).toHaveLength(1), { timeout: 12_000 });
+    expect(t.tvIn.shutdown).toEqual([PLAYERS_GONE_MESSAGE]);
     await vi.waitFor(async () => expect(await rowOf(id)).toBeNull());
   });
 

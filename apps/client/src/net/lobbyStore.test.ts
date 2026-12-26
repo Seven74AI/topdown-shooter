@@ -1,7 +1,7 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { C2S, S2C, type PlayerStateView, type RunPhase, type RunStateView } from "@topdown/shared";
-import { START_HINT, START_HINT_SHORT, lobbyStore, lobbyView, parseLeftSeats, snapshotLobby, type LobbySnapshot } from "./lobbyStore";
+import { START_HINT, START_HINT_SHORT, lobbyStore, lobbyView, resumeRefusedText, parseLeftSeats, snapshotLobby, type LobbySnapshot } from "./lobbyStore";
 import type { RunConnection } from "./connection";
 import { FakeRoom, fakePlayer } from "./fakeRoom";
 import { runContext } from "../debug/clientLog";
@@ -21,6 +21,8 @@ function snap(over: Partial<LobbySnapshot> = {}): LobbySnapshot {
     cityCode: "",
     cityError: "",
     cityErrorSeq: 0,
+    resumeRefused: "", // Story 16.8
+    resumeRefusedSeq: 0,
     districtReset: "",
     districtResetSeq: 0,
     left: [], // Story 8.3
@@ -72,6 +74,8 @@ describe("snapshotLobby", () => {
       cityError: "",
       cityErrorSeq: 0,
       districtReset: "",
+      resumeRefused: "", // Story 16.8
+      resumeRefusedSeq: 0,
       districtResetSeq: 0,
       left: [], // Story 8.3
     });
@@ -453,5 +457,16 @@ describe("lobbyStore", () => {
     expect(lobbyStore.current()).toBe(now.room);
     expect(now.raw.leave).not.toHaveBeenCalled();
     lobbyStore.leave();
+  });
+});
+
+describe("Story 16.8: a saved game that can't be opened in the lobby", () => {
+  it("says why, with the name of who is in the way", () => {
+    expect(resumeRefusedText({ reason: "full", name: "Eve" })).toBe("There's no place for Eve in this saved game");
+    expect(resumeRefusedText({ reason: "removed", name: "Eve" })).toBe("Eve was removed from this saved game");
+    expect(resumeRefusedText({ reason: "save_busy" })).toBe("This run is already being played");
+    expect(resumeRefusedText({ reason: "save_gone" })).toBe("This saved game is no longer available");
+    expect(resumeRefusedText({ reason: "city_too_old" })).toBe("This city is from an older version");
+    expect(resumeRefusedText(undefined)).toBe("Couldn't open the saved game");
   });
 });

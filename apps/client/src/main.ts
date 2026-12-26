@@ -40,7 +40,8 @@ import { isRoomCode, type Result } from "@topdown/shared";
 import { RUN_SAVED_TEXT, SERVER_RESTARTING_TEXT, serverNotice } from "./net/serverNotice";
 import { seatStore, tvSeatStore } from "./net/seatStore";
 import { tvReloadStore } from "./net/tvReloadStore";
-import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvLostNote, tvOnlineUi } from "./net/tvPage";
+import { pictureGate } from "./net/pictureGate";
+import { TV_RETRY_MS, TV_TEXT, openTvRoom, tvErrorNote, tvLostNote, tvOnlineUi } from "./net/tvPage";
 import type { TvRoomCard } from "./ui/uiState";
 import { controllerRun, controllerUi } from "./controller/controllerRun";
 import { shareLink } from "./ui/share";
@@ -78,6 +79,8 @@ const [width, height] = deviceSize();
 // Story 9.23 (item 1): sprites pick their texture unit by rounding, not an exact float test (before any shader compiles)
 installRoundedTexSelect(Phaser.Renderer?.WebGL?.ProgramManager?.prototype as Parameters<typeof installRoundedTexSelect>[0]);
 
+// Story 16.8: a join link asks its room first: a TV's controller needs no city
+if (parseJoinPath(location.pathname, import.meta.env.BASE_URL) !== null) pictureGate.hold();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
@@ -250,8 +253,11 @@ function enterRoom(room: RunConnection, c: Connection, tv: TvRoomCard | null = n
 // Story 16.2: `/tv`. One attempt at a time; a failed one is tried again by itself (nobody holds a TV's remote).
 let tvOpening = false;
 let tvRetry: ReturnType<typeof setTimeout> | null = null;
-function openTv(note = ""): void {
+/** Story 16.8: how the last game ended, until the next one is open (the retries and "Try again" keep it). */
+let tvNote = "";
+function openTv(note = tvNote): void {
   if (tvOpening) return;
+  tvNote = note;
   tvOpening = true;
   if (tvRetry !== null) clearTimeout(tvRetry);
   tvRetry = null;
@@ -261,6 +267,7 @@ function openTv(note = ""): void {
       const r = await openTvRoom(tvSeatStore, c);
       if (!r.ok) return r.error;
       tvReloadStore.clear();
+      tvNote = "";
       const link = shareLink(r.value.roomId);
       const { path, size } = qrPath(link);
       enterRoom(r.value, c, { code: r.value.roomId, link, qr: path, qrSize: size });
@@ -272,9 +279,9 @@ function openTv(note = ""): void {
       tvOpening = false;
       if (error === null) return;
       const refresh = needsRefresh(error);
-      if (refresh && tvReloadStore.take()) return location.reload(); // review L6: once; then the button
-      uiStore.set({ kind: "tv", room: null, note: error, button: refresh ? "refresh" : "retry" });
-      if (!refresh) tvRetry = setTimeout(() => openTv(note), TV_RETRY_MS);
+      if (refresh && tvReloadStore.take(note)) return location.reload(); // review L6: once; then the button
+      uiStore.set({ kind: "tv", room: null, note: tvErrorNote(note, error), button: refresh ? "refresh" : "retry" });
+      if (!refresh) tvRetry = setTimeout(() => openTv(), TV_RETRY_MS);
     });
 }
 uiStore.handle("openTv", () => openTv());
@@ -377,7 +384,7 @@ const joinCode = parseJoinPath(location.pathname, import.meta.env.BASE_URL);
 // A share link whose code can't exist (e.g. a typo, /j/ABCDE) says so instead of guessing a code.
 if (joinCode !== null && !isRoomCode(joinCode)) uiStore.set({ kind: "start", error: JOIN_ERROR_TEXT.notFound });
 if (ui) render(h(App, { joinCode: joinCode !== null && isRoomCode(joinCode) ? joinCode : null }), ui);
-if (isTvPath(location.pathname, import.meta.env.BASE_URL)) openTv(); // Story 16.2: a TV room, or this tab's one after a reload
+if (isTvPath(location.pathname, import.meta.env.BASE_URL)) openTv(tvReloadStore.note()); // Story 16.2: a TV room, or this tab's one after a reload
 else resumeSavedSeat(); // Story 8.1: a reload mid-run takes its seat back
 
 if (import.meta.env.DEV) {

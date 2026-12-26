@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { lobbyStore, lobbyView, type LobbySnapshot } from "../net/lobbyStore";
 import { tvSettingsStore } from "../net/tvSettingsStore";
 import { SLOT_COLOR_CSS, SLOT_COLOR_NAMES } from "../render/playerColors";
+import { pickedDistrict, resumeLine } from "./LobbyScreen";
 import { uiStore, type UiScreen } from "./uiState";
 
 const BUTTON_TEXT = { retry: "Try again", refresh: "Refresh", here: "Use this screen" } as const;
@@ -21,7 +22,7 @@ export function TvScreen() {
   const { room, note, button } = screen;
   return (
     <div class="menu menu--center tv" role="dialog" aria-label="TV">
-      {note && (
+      {note && lobby.resumeWave === 0 && (
         <p class="tv__note" role="status">
           {note}
         </p>
@@ -43,15 +44,22 @@ export function TvScreen() {
               {room.code}
             </p>
           </section>
-          <ul class="tv__players" aria-label="Players">
-            {lobbyView(lobby, true).rows.map((p, slot) => (
-              <li key={slot} class={`tv__player${p ? "" : " tv__player--open"}`} data-testid={p ? "tv-player" : undefined}>
-                <span class="tv__colour" style={{ background: p ? SLOT_COLOR_CSS[slot] : "transparent" }} role="img" aria-label={p ? `${SLOT_COLOR_NAMES[slot]} survivor` : "Open"} />
-                <span class="tv__name">{p ? p.name : "Open"}</span>
-                <span class={`tv__ready${p?.ready ? " tv__ready--on" : ""}`}>{p ? (p.ready ? "✓ Ready" : "Not ready") : ""}</span>
-              </li>
-            ))}
-          </ul>
+          <div class="tv__who">
+            {lobby.resumeWave > 0 && (
+              <p class="tv__resume" data-testid="tv-resume">
+                Resuming · {resumeLine(pickedDistrict(lobby), lobby.resumeWave)}
+              </p>
+            )}
+            <ul class="tv__players" aria-label="Players">
+              {lobbyView(lobby, true).rows.map((p, slot) => (
+                <li key={slot} class={`tv__player${p ? "" : " tv__player--open"}`} data-testid={p ? "tv-player" : undefined}>
+                  <span class="tv__colour" style={{ background: p ? SLOT_COLOR_CSS[slot] : "transparent" }} role="img" aria-label={p ? `${SLOT_COLOR_NAMES[slot]} survivor` : "Open"} />
+                  <span class="tv__name">{p ? p.name : "Open"}</span>
+                  <span class={`tv__ready${p?.ready ? " tv__ready--on" : ""}`}>{p ? (p.ready ? "✓ Ready" : "Not ready") : ""}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
       {room && (
