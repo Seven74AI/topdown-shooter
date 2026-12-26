@@ -4,7 +4,7 @@ baseline_commit: 7960af6b
 
 # Story 16.6: TV display and sound
 
-Status: in progress (part A done, PR #110); part B waits for the designer's four picks (PL, TP, BO, LN)
+Status: in progress (part A done, PR #110); part B ready for dev, picks in (2026-12-26)
 
 Read first: `epics.md` › Epic 16, stories `16-2` to `16-8` in this folder (`16-8` › Notes for Story 16.6 above all), `docs/art/tv-display/README.md` (the proposal page). The designer tests only at the end (16.9).
 
@@ -26,13 +26,30 @@ As a player, I want to read and hear the TV from the sofa, so that I rarely look
 10. A downed survivor's name doesn't cover the heart badge or the revive ring, on the TV and on a phone if it happens there too.
 11. Normal phone games sound and look the same (AC 10's name excepted).
 
-## Part B: the TV's display (after the picks)
+## Part B: the TV's display (branch `story-16-6b`)
 
-1. The four picked choices from `docs/art/tv-display`, built as shown there: player plates, wave and news, boss health, dividing lines. Everything is told once for everyone.
-2. Readable at 3 m on a 50-inch 1080p screen: no text under the page's smallest size.
-3. The TV's lobby, vote, Results, pause and Get ready follow the same plates.
-4. The split button of the lobby (`.tv__split`) gets its style.
-5. Costs no measurable frame time and allocates nothing per frame.
+Designer's picks, 2026-12-26, on `docs/art/tv-display/index.html` (code `AAAB` in its tools):
+
+- **PL A**: player plates along the bottom.
+- **TP A**: wave and news top middle.
+- **BO A**: boss health at the top.
+- **LN B**: dividing lines in the player colours.
+
+1. The four picks, built as the page shows them in every state it has (calm, build, boss, news, downed, out, dropped, dark, 1 to 4 players and views). The page's drawing is the reference; the game's own data feeds it. Everything is told once for everyone, never once per view.
+2. **Readable at 3 m** on a 50-inch 1080p screen, by the page's rule: smallest text 28 px on a 1080p screen, main numbers 40 px or more, scaled with the screen's height. Holds for all text on the TV, the lobby, vote, pause, Get ready and Results included.
+3. The plates stay in the page's band along the edges (107 px at 1080p). A survivor, their ring, badge and name are never under a plate, at the map's edges too; where the split can't keep them clear, the plate gives way (fades or moves), not the survivor. This closes part A's two notes: the countdown on the heart badge with two views at 720p, and the wave plate over a downed survivor at the map's top.
+4. LN B: a line's two sides show the colours of the views they belong to. It follows the lines as they turn, split and join, without flicker, and is told apart from the danger colours. A view with several players: as on the page.
+5. The TV's lobby (the `.tv__split` button and the "Resuming" line included), vote, Results, pause and Get ready use the same plates, letters and colours. No other new look: anything the page doesn't show follows the existing menus at TV size, and is listed in the notes with a picture.
+6. "Click once for sound" keeps its place at the bottom left without touching a player plate.
+7. Nothing on a phone changes, neither the normal game nor the controller.
+8. No measurable frame time (the page of 16.4's perf tools, before and after, with the machine's load) and no allocation per frame; text is redrawn only when it changes. Textures go through `addGeneratedTexture`.
+
+### Tests for part B
+
+- Layout: for 1 to 4 players at 1280x720, 1920x1080, 3840x2160, 1024x768 and 2560x1080: nothing overlaps, nothing leaves the screen, smallest text by AC 2, with 16-letter names, wave 99, 5-digit money and long news.
+- A sweep of survivors walking along all edges with views splitting and joining: AC 3.
+- Browser: pictures of every state of the page from the running game, next to the page's own picture of the same state, looked at one by one.
+- Also from `deferred-work.md`: the film test whose "never back under it later" can't fail.
 
 ## Design notes for part A
 
