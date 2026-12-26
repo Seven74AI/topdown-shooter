@@ -78,7 +78,7 @@ export function measureRowsBelow(list: HTMLElement): number {
  * Start (re-review RR1-L1): the cue shows only while the bottom row's TOP is below the visible bottom (the scroller's
  * bottom minus its bottom padding, i.e. above the safe area): a row that is mostly on screen gets no cue over it.
  */
-export function measureRowBelowFold(scroller: HTMLElement, rowSelector = ".menu__row"): boolean {
+export function measureRowBelowFold(scroller: HTMLElement, rowSelector = ".start-tv"): boolean {
   const row = scroller.querySelector(rowSelector);
   if (!row) return false;
   const visibleBottom = scroller.getBoundingClientRect().bottom - parseFloat(getComputedStyle(scroller).paddingBottom || "0");

@@ -4370,7 +4370,7 @@ button.lobby__district {
 
 .start-more__chip {
   position: absolute;
-  left: 50%;
+  left: calc(50% + 76px); /* Story 16.8: between the labels of Progress and Settings, which can stand behind it */
   bottom: max(6px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   height: 20px;
