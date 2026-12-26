@@ -108,6 +108,11 @@ export const C2S = {
   // ── Stories 8.4–8.6 (save and resume) ──
   /** `{}` (Story 8.5, D12): the host saves the run and quits — build phase or vote only. "other" bucket. */
   RUN_SAVE_QUIT: "run.save_quit",
+  /**
+   * `{ savedRunId }` (Story 16.8): in a TV room's lobby the host opens one of its saved runs ("" = takes the choice back).
+   * Everyone sees it in the room state (`resumeWave`, `district`), or the host gets `lobby.resume_refused`. "other" bucket.
+   */
+  LOBBY_RESUME: "lobby.resume",
 } as const;
 export type C2SType = (typeof C2S)[keyof typeof C2S];
 
@@ -170,6 +175,8 @@ export const S2C = {
   LOBBY_DISTRICT_RESET: "lobby.district_reset",
   /** `{ reason }` (Story 11.7), to the host only: the typed city code can't be played (`LobbyCityRefused`). */
   LOBBY_CITY_REFUSED: "lobby.city_refused",
+  /** `LobbyResumeRefused` (Story 16.8), to the host only: that saved run can't be opened here. */
+  LOBBY_RESUME_REFUSED: "lobby.resume_refused",
   // Story 8.7 (pings) ↓ — kept in one block (8.2+8.3 appends its own).
   /** `PingShown` `[slot, kindIdx, x, y, tick]` to every player, the sender too (Story 8.7): a teammate's ping (never World state, P5). */
   PING_SHOWN: "ping.shown",
@@ -201,7 +208,8 @@ export type S2CType = (typeof S2C)[keyof typeof S2C];
 // Story 16.2: 17 = the screen seat (`role` in the join, `controller` in `run.joined`, `screen.joined`, the two TV messages).
 // Story 15.8, part B: 18 = the Chained's dog (type 15) and the leash (`pairKind` 2 to 4).
 // Story 16.7: 19 = `building.hand` / `building.hand_shown` and `tvRttMs` in `net.pinged` (TV rooms only).
-export const NET_PROTOCOL_VERSION = 19;
+// Story 16.8: 20 = `lobby.resume` / `lobby.resume_refused`, and a second `run.joined` when a resumed run moves a player to its own seat (TV rooms only).
+export const NET_PROTOCOL_VERSION = 20;
 
 /**
  * Binary messages use numeric types (1 byte on the wire instead of a string). Story 2.5: `HORDE_FRAME` (server →
@@ -331,6 +339,16 @@ export const lobbyCitySchema = z.object({ code: z.string().max(12) }).strict();
 /** Story 11.7: `lobby.city_refused`: not a code, one from another generator version, a seed without a fair city. */
 export interface LobbyCityRefused {
   reason: "invalid" | "old_version" | "no_city";
+}
+/** Story 16.8: `lobby.resume`: a saved run's id, or "" to take the choice back. */
+export const lobbyResumeSchema = z.object({ savedRunId: z.string().max(36) }).strict();
+/**
+ * Story 16.8: `lobby.resume_refused`. The `save_…` and `city_…` reasons are the join's; `full`: no place for `name`, who has
+ * no seat in that run; `removed`: `name` was removed from that run; `not_now`: not the host, or the game is starting.
+ */
+export interface LobbyResumeRefused {
+  reason: "save_busy" | "save_gone" | "save_unavailable" | "save_too_old" | "city_too_old" | "full" | "removed" | "not_now";
+  name?: string;
 }
 /** Story 7.7: `lobby.district_reset`. */
 export interface LobbyDistrictReset {
@@ -727,7 +745,8 @@ export const PING_SHOW_MS = 4000;
 export const PING_COOLDOWN_MS = 1200;
 // ── Story 8.3 (host remove) ──
 /** `host.remove` (Story 8.3): the seat to remove, by player id (`p0`–`p3`). */
-export const hostRemoveSchema = z.object({ playerId: z.string().regex(/^p[0-3]$/) }).strict();
+/** `who`: the `PlayerState.who` the host saw at that id: a saved game opened meanwhile can have put somebody else there (Story 16.8). */
+export const hostRemoveSchema = z.object({ playerId: z.string().regex(/^p[0-3]$/), who: z.number().int().min(1).max(65_535).optional() }).strict();
 export type HostRemove = z.infer<typeof hostRemoveSchema>;
 /** `player.removed` payload (Story 8.3): nothing (the reason is the message itself). */
 export type PlayerRemoved = Record<string, never>;

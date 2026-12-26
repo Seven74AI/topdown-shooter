@@ -88,7 +88,7 @@ export function InRunMenu() {
             class="btn btn--danger"
             disabled={!target || !canRemoveIn(lobby.phase)}
             onClick={() => {
-              if (target && canRemoveIn(lobby.phase)) lobbyStore.remove(target.playerId);
+              if (target && canRemoveIn(lobby.phase)) lobbyStore.remove(target.playerId, target.who);
               menuRemoveTarget.set(null);
               uiStore.request("menu", "confirm");
             }}
@@ -138,7 +138,7 @@ export function InRunMenu() {
     const others = [
       ...lobby.players.filter((p) => p.playerId !== lobby.localPlayerId),
       ...lobby.left.filter((l) => !lobby.players.some((p) => p.playerId === l.playerId)).map((l) => ({ ...l, held: false, waiting: false, left: true })),
-    ] as readonly { playerId: string; name: string; held?: boolean; waiting?: boolean; left?: boolean }[];
+    ] as readonly { playerId: string; name: string; held?: boolean; waiting?: boolean; left?: boolean; who?: number }[];
     const allowed = canRemoveIn(lobby.phase);
     return (
       <div class="in-run-menu in-run-menu--list" role="dialog" aria-modal="true" aria-labelledby="in-run-menu-title" data-testid="players-menu">
@@ -159,7 +159,7 @@ export function InRunMenu() {
                 class="btn btn--danger in-run-menu__remove"
                 disabled={!allowed}
                 onClick={() => {
-                  menuRemoveTarget.set({ playerId: p.playerId, name: p.name });
+                  menuRemoveTarget.set({ playerId: p.playerId, name: p.name, who: p.who });
                   uiStore.request("menu", "remove");
                 }}
               >

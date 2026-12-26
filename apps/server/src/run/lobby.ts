@@ -8,9 +8,9 @@ import { MAX_PLAYERS } from "@topdown/shared";
 
 /** The server-only record of a player in a room. Never in schema; never logged whole. */
 export interface Member {
-  /** `"p" + slot`: the id in the World and in room state. */
-  readonly playerId: string;
-  readonly slot: number;
+  /** `"p" + slot`: the id in the World and in room state. Story 16.8: changes only in a lobby, when a saved run is opened there (`reseat`). */
+  playerId: string;
+  slot: number;
   /** Colyseus session id; changes on rejoin (Epic 8), so it is not the identity. */
   readonly sessionId: string;
   readonly name: string;
@@ -44,7 +44,9 @@ export interface Member {
    * Story 8.3 review H1: this seat's generation in the room (a counter): kept across a takeover, a hold and a remembered
    * seat's return. A removed seat's player id can be reused by a new player; `seatIdOf` (playerId#seatGen) tells them apart.
    */
-  readonly seatGen?: number;
+  seatGen?: number;
+  /** Story 16.8: this person's number in the room, sent as `PlayerState.who`: kept when a saved run opened in the lobby moves them. */
+  who: number;
   /** Round-trip time, EWMA of `net.pong` samples (Story 2.4); 0 until the first one. */
   rttMs: number;
 }

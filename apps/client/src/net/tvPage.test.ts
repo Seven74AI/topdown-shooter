@@ -9,7 +9,7 @@ import { seatStore, tvSeatStore, type SavedSeat, type SeatStore } from "./seatSt
 import { SERVER_RESTARTING_TEXT } from "./serverNotice";
 import { SCREEN_PLAYER_ID } from "./session";
 import { tvReloadStore } from "./tvReloadStore";
-import { TV_TEXT, openTvRoom, tvLostNote, tvOnlineUi, type TvConnection } from "./tvPage";
+import { TV_TEXT, openTvRoom, tvErrorNote, tvLostNote, tvOnlineUi, type TvConnection } from "./tvPage";
 
 const room = (id: string) => ({ roomId: id }) as unknown as RunConnection;
 const SEAT: SavedSeat = { roomId: "ABCD", token: "ABCD:t", name: "TV" };
@@ -58,6 +58,12 @@ describe("Story 16.2: which room the TV page opens", () => {
     expect(tvLostNote("server_restarting", "Everyone left")).toBe("Everyone left");
     expect(tvLostNote("server_restarting")).toBe(SERVER_RESTARTING_TEXT);
     expect(tvLostNote("connection_lost")).toBe(TV_TEXT.lost);
+  });
+
+  it("Story 16.8: no answer yet: how the last game ended stays, then what is wrong", () => {
+    expect(tvErrorNote("Server restarting, your run is saved", JOIN_ERROR_TEXT.unreachable)).toBe("Server restarting, your run is saved. Can't reach the server");
+    expect(tvErrorNote(TV_TEXT.saved, JOIN_ERROR_TEXT.unreachable)).toBe("Run saved. Can't reach the server");
+    expect(tvErrorNote("", JOIN_ERROR_TEXT.unreachable)).toBe("Can't reach the server");
   });
 
   it("the online flow's lobby is the TV's page, and its Results have nothing to press", () => {
@@ -116,7 +122,9 @@ describe("Story 16.2 review L6: one automatic reload for a new version", () => {
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
     expect([tvReloadStore.take(), tvReloadStore.take()]).toEqual([true, false]);
     tvReloadStore.clear();
-    expect(tvReloadStore.take()).toBe(true);
+    expect(tvReloadStore.take("your run is saved")).toBe(true);
+    expect(tvReloadStore.note()).toBe("your run is saved"); // Story 16.8: said on the reloaded page
+    expect(tvReloadStore.take()).toBe(false);
     vi.stubGlobal("sessionStorage", undefined);
     expect(tvReloadStore.take()).toBe(false);
     expect(() => tvReloadStore.clear()).not.toThrow();

@@ -87,11 +87,15 @@ export const SAVE_TEXT = {
 /** Story 8.3: Remove only in the lobby and build phases (D9: never while anyone is fighting or voting). */
 export const canRemoveIn = (phase: string): boolean => phase === "lobby" || phase === "build";
 
-/** Story 8.3: who the in-run confirm step is about (set by the Players list's Remove, read by the confirm). */
-let removeTarget: { readonly playerId: string; readonly name: string } | null = null;
+/**
+ * Story 8.3: who the in-run confirm step is about (set by the Players list's Remove, read by the confirm). `who`
+ * (16.8 re-review R1): that person, as somebody else can join into the place meanwhile; none for one who left the run.
+ */
+type RemoveTarget = { readonly playerId: string; readonly name: string; readonly who?: number | undefined };
+let removeTarget: RemoveTarget | null = null;
 export const menuRemoveTarget = {
   get: () => removeTarget,
-  set: (t: { readonly playerId: string; readonly name: string } | null): void => {
+  set: (t: RemoveTarget | null): void => {
     removeTarget = t;
   },
 };

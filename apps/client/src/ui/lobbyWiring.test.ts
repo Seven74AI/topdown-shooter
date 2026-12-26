@@ -35,4 +35,7 @@ describe("lobby look wiring (Story 7.9 T6)", () => {
   it("review L6: the Start button's second line is the short hint (the full one is its label)", () => {
     expect(screen).toMatch(/\{view\.startHintShort && <span class="lobby__start-hint">\{view\.startHintShort\}<\/span>\}/);
   });
+  it("Story 16.8: every lobby field the screens read from the room redraws them (a saved game taken back)", () => {
+    for (const field of ["district", "difficulty", "cityCode", "resumeWave", "hostSlot"]) expect(connection).toContain(`$.listen("${field}", onChange)`);
+  });
 });

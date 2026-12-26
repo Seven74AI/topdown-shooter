@@ -75,14 +75,16 @@ export function measureRowsBelow(list: HTMLElement): number {
 }
 
 /**
- * Start (re-review RR1-L1): the cue shows only while the bottom row's TOP is below the visible bottom (the scroller's
- * bottom minus its bottom padding, i.e. above the safe area): a row that is mostly on screen gets no cue over it.
+ * Start (re-review RR1-L1): the cue shows only while the bottom row's MIDDLE is below the visible bottom (the scroller's
+ * bottom minus its bottom padding, i.e. above the safe area): a row that is mostly on screen gets no cue over it. Story
+ * 16.8 re-review R2: its middle, not its top: a few pixels of the TV line say nothing.
  */
-export function measureRowBelowFold(scroller: HTMLElement, rowSelector = ".menu__row"): boolean {
+export function measureRowBelowFold(scroller: HTMLElement, rowSelector = ".start-tv"): boolean {
   const row = scroller.querySelector(rowSelector);
   if (!row) return false;
   const visibleBottom = scroller.getBoundingClientRect().bottom - parseFloat(getComputedStyle(scroller).paddingBottom || "0");
-  return row.getBoundingClientRect().top > visibleBottom + 0.5;
+  const r = row.getBoundingClientRect();
+  return (r.top + r.bottom) / 2 > visibleBottom + 0.5;
 }
 
 export const measureMoreX = (el: HTMLElement): boolean =>

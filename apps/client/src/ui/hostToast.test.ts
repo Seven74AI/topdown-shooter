@@ -40,6 +40,19 @@ describe("HostToastWatch", () => {
     expect(guest.observe(1, 1)).toBe(true); // moves to me again later: a new toast
   });
 
+  it("Story 16.8 (review M3): a saved game that opens moves the seats without a toast; the host who opened it leaves: a toast", () => {
+    const w = new HostToastWatch();
+    expect(w.observe(0, 1, 0)).toBe(false);
+    expect(w.observe(1, 1, 4)).toBe(false); // it opened: the same host now sits in slot 1, where this phone was
+    expect(w.observe(1, 0, 4)).toBe(false); // and this phone in slot 0
+    expect(w.observe(0, 0, 0)).toBe(true); // the host left, its saved game with it: the role is mine
+    const host = new HostToastWatch();
+    expect(host.observe(0, 0, 0)).toBe(false);
+    expect(host.observe(1, 0, 4)).toBe(false); // the host's own move
+    expect(host.observe(1, 1, 4)).toBe(false);
+    expect(host.observe(1, 1, 0)).toBe(false); // taken back
+  });
+
   it("reset: the next patch is a first patch again", () => {
     const w = new HostToastWatch();
     w.observe(0, 1);

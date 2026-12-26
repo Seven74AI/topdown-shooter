@@ -231,7 +231,7 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 ## From Story 16.3 (2026-12-25)
 
-- **A phone that opens a TV room's link still downloads the start page's city, street and effect pictures** (low; owner: Story 16.8). The page fetches them in the background before it knows which room it joins; a controller never uses them. `/j/<code>` could ask first and skip them.
+- **A phone that opens a TV room's link still downloads the start page's city, street and effect pictures** (low; owner: Story 16.8). The page fetches them in the background before it knows which room it joins; a controller never uses them. `/j/<code>` could ask first and skip them. Tried in 16.8 and taken out (review M1): a run decides at its start which pictures it uses, so a phone game's page that waits for its room loses them for that run. It needs a cheap question to the server (is this code a TV room?) before the page opens the game.
 - **A controller doesn't say "you are the host now" or "X left"** (low; owner: Story 16.6; review L8 of 16.3). The phone game shows them in its HUD, which a controller doesn't start; the host's choices themselves are in the lobby and work.
 
 ## From Story 16.2 (2026-12-25)
@@ -248,3 +248,8 @@ One triage of the follow-ups that lived only in story files and the run log (Epi
 
 - **A clear circle in the fog can jump to full in one frame when two views of the TV join** (low, looks only; owner: Epic 16). Measured by the reviewer: 51 times in 40 minutes of random walking, the same before and after the review's fixes. `render/split/lookers.ts › ViewLookers`.
 - ~~**Test that depends on timing (owner: Story 16.7 builder, fix goes into PR #107):** `RunRoom.screenAway.test.ts` "the save fails and the TV is still away". Red once in a local gate; reproduced: when the autosave is stored before the TV goes, the run is rightly kept from it (`markSaved`), and the test waits for Results that never come. Test only; `RunRoom.ts` is right.~~ **Closed (Story 16.7, `586c45c7`):** the test waits for the autosave and lets both writes fail; a new case checks the kept autosave.
+
+## From Story 16.8 (2026-12-26 re-review)
+
+- **In a TV room's lobby, Remove does nothing and says nothing while a saved game is being opened** (nit; owner: Epic 16). The server refuses it on purpose (`opening_save`); greying the ✕ meanwhile would do.
+- **A throw in the middle of `RunRoom.reseat()` leaves the players already moved in their new seats** (nit; owner: Epic 16). The save is given back and the host told; only the places differ from before. No known way to get there.

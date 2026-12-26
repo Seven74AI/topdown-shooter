@@ -13,6 +13,7 @@ import {
   type ScreenJoined,
   type RecoveryJoin,
   startBlocker,
+  type LobbyResumeRefused,
   type RunJoined,
   type RunPhase,
   type RunStateView,
@@ -25,6 +26,7 @@ import { seatStore, tvSeatStore, type SeatStore } from "./seatStore";
 import { rewardsStore } from "./rewardsStore";
 import { clientLog, runContext } from "../debug/clientLog";
 import { deviceLook } from "./deviceLook";
+import { JOIN_ERROR_TEXT } from "./joinErrors";
 
 /**
  * Story 7.2 (D4, re-review 2 N-RR2-2): how long a Leave mid-run keeps the socket open for its `run.rewards`. A bank
@@ -57,6 +59,8 @@ export interface LobbyPlayer {
   readonly waiting?: boolean;
   /** Story 8.1/8.3: the seat is held (reconnecting). Absent = false. */
   readonly held?: boolean;
+  /** Story 16.8: this person's number in the room (`PlayerState.who`). */
+  readonly who?: number;
 }
 
 /** Plain data for the lobby screen (never schema instances in Preact state). */
@@ -77,6 +81,9 @@ export interface LobbySnapshot {
   readonly cityCode: string;
   readonly cityError: string;
   readonly cityErrorSeq: number;
+  /** Story 16.8: why the saved game the host tapped can't be opened here (player text), and a counter that changes with each. */
+  readonly resumeRefused: string;
+  readonly resumeRefusedSeq: number;
   /** Story 7.7 R3: the last "back to Downtown" notice (its district's name; "" none) and a counter that changes with each. */
   readonly districtReset: string;
   readonly districtResetSeq: number;
@@ -106,7 +113,7 @@ export function parseLeftSeats(json: string | undefined): readonly LeftSeat[] {
   }
 }
 
-const EMPTY: LobbySnapshot = { code: "", phase: "lobby", hostSlot: 0, players: [], localPlayerId: null, district: "downtown", districtsOpen: 1, difficulty: 0, difficultyOpen: 1, cityCode: "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: [], resumeWave: 0 };
+const EMPTY: LobbySnapshot = { code: "", phase: "lobby", hostSlot: 0, players: [], localPlayerId: null, district: "downtown", districtsOpen: 1, difficulty: 0, difficultyOpen: 1, cityCode: "", cityError: "", cityErrorSeq: 0, resumeRefused: "", resumeRefusedSeq: 0, districtReset: "", districtResetSeq: 0, left: [], resumeWave: 0 };
 
 /** Story 11.7: why a typed city code can't be played. */
 export function cityErrorText(reason: unknown): string {
@@ -115,12 +122,33 @@ export function cityErrorText(reason: unknown): string {
   return "That isn't a city code";
 }
 
+/** Story 16.8: why a saved game can't be opened in this lobby. */
+export function resumeRefusedText(m: Partial<LobbyResumeRefused> | undefined): string {
+  const name = typeof m?.name === "string" ? m.name.slice(0, 24) : "Somebody";
+  switch (m?.reason) {
+    case "save_busy":
+      return JOIN_ERROR_TEXT.saveBusy;
+    case "save_gone":
+      return JOIN_ERROR_TEXT.saveGone;
+    case "save_too_old":
+      return JOIN_ERROR_TEXT.saveTooOld;
+    case "city_too_old":
+      return JOIN_ERROR_TEXT.cityTooOld;
+    case "full":
+      return `There's no place for ${name} in this saved game`;
+    case "removed":
+      return `${name} was removed from this saved game`;
+    default:
+      return JOIN_ERROR_TEXT.saveUnavailable;
+  }
+}
+
 /** Copies the lobby part of the room state, players in slot order. */
 export function snapshotLobby(code: string, state: RunStateView, localPlayerId: string | null = null): LobbySnapshot {
   const players: LobbyPlayer[] = [];
-  state.players.forEach((p, playerId) => players.push({ playerId, slot: p.slot, name: p.name, ready: p.ready, look: p.look, waiting: p.waiting === true, held: (p.heldUntilTick ?? 0) > 0 }));
+  state.players.forEach((p, playerId) => players.push({ playerId, slot: p.slot, name: p.name, ready: p.ready, look: p.look, waiting: p.waiting === true, held: (p.heldUntilTick ?? 0) > 0, who: p.who ?? 0 }));
   players.sort((a, b) => a.slot - b.slot);
-  return { code, phase: state.phase, hostSlot: state.hostSlot, players, localPlayerId, district: state.district ?? "downtown", districtsOpen: state.districtsOpen ?? 1, difficulty: state.difficulty ?? 0, difficultyOpen: state.difficultyOpen ?? 1, cityCode: state.cityCode ?? "", cityError: "", cityErrorSeq: 0, districtReset: "", districtResetSeq: 0, left: parseLeftSeats(state.leftSeats), resumeWave: state.resumeWave ?? 0 };
+  return { code, phase: state.phase, hostSlot: state.hostSlot, players, localPlayerId, district: state.district ?? "downtown", districtsOpen: state.districtsOpen ?? 1, difficulty: state.difficulty ?? 0, difficultyOpen: state.difficultyOpen ?? 1, cityCode: state.cityCode ?? "", cityError: "", cityErrorSeq: 0, resumeRefused: "", resumeRefusedSeq: 0, districtReset: "", districtResetSeq: 0, left: parseLeftSeats(state.leftSeats), resumeWave: state.resumeWave ?? 0 };
 }
 
 /** Text under the host's Start button (AC 4). */
@@ -272,7 +300,7 @@ class LobbyStore {
       queued = false;
       // The SDK decodes state by reflection: until the first full state arrives, `state` is empty.
       if (this.room !== room || !room.state?.players) return;
-      this.set({ ...snapshotLobby(room.roomId, room.state, this.joined?.playerId ?? null), districtReset: resetName, districtResetSeq: resetSeq, cityError, cityErrorSeq });
+      this.set({ ...snapshotLobby(room.roomId, room.state, this.joined?.playerId ?? null), districtReset: resetName, districtResetSeq: resetSeq, cityError, cityErrorSeq, resumeRefused, resumeRefusedSeq });
       // Story 8.1: a room joined mid-run (a recovered seat) reports its run phase only once `run.joined`
       // is here (the session needs my player id); the full state arrives just before it.
       if (room.state.phase !== phase && (this.joined !== null || !inRunPhase(room.state.phase))) {
@@ -306,6 +334,14 @@ class LobbyStore {
       if (this.room !== room) return;
       cityError = cityErrorText(m?.reason);
       cityErrorSeq++;
+      schedule();
+    });
+    let resumeRefused = "";
+    let resumeRefusedSeq = 0;
+    room.onMessage(S2C.LOBBY_RESUME_REFUSED, (m: Partial<LobbyResumeRefused>) => {
+      if (this.room !== room) return;
+      resumeRefused = resumeRefusedText(m);
+      resumeRefusedSeq++;
       schedule();
     });
     room.onMessage(S2C.LOBBY_DISTRICT_RESET, (m: { from?: unknown }) => {
@@ -479,6 +515,11 @@ class LobbyStore {
     this.room?.send(C2S.LOBBY_CITY, { code });
   }
 
+  /** Story 16.8: a TV room's host opens a saved game in this lobby, or takes the choice back (""). */
+  resumeSaved(savedRunId: string): void {
+    this.room?.send(C2S.LOBBY_RESUME, { savedRunId });
+  }
+
   /** Story 8.5 (AC 9, 10): the host's Save and quit (one request: the button shows "Saving…" until the answer). */
   saveQuit(): void {
     if (!this.room || saveQuitStore.get() === "saving") return;
@@ -494,8 +535,8 @@ class LobbyStore {
   }
 
   /** Story 8.3 (H2): the host removes a player (the server checks host, phase and target; a refusal is only logged). */
-  remove(playerId: string): void {
-    this.room?.send(C2S.HOST_REMOVE, { playerId });
+  remove(playerId: string, who = 0): void {
+    this.room?.send(C2S.HOST_REMOVE, who > 0 ? { playerId, who } : { playerId });
   }
 
   /** Results (Story 2.8): Back to lobby, for the whole room (the server takes it from any member). */

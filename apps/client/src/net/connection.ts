@@ -175,11 +175,12 @@ export function watchLobby(room: RunConnection, onChange: () => void): () => voi
     $.listen("difficulty", onChange), // Story 14.2
     $.listen("difficultyOpen", onChange),
     $.listen("cityCode", onChange), // Story 11.7
+    $.listen("resumeWave", onChange), // Story 16.8: a TV room's host takes a saved game back
     $.listen("leftSeats", onChange), // Story 8.3: the host's Players list shows remembered seats
     $.onAdd("players", (player: PlayerStateView) => {
       // Story 7.9: + look (set with the name at join; 7.10 D3 changes it in the lobby).
       // Story 8.2/8.3: + waiting and heldUntilTick (the in-run Players list; both change rarely, on change only).
-      perPlayer.set(player, [$.listen(player, "ready", onChange), $.listen(player, "name", onChange), $.listen(player, "look", onChange), $.listen(player, "waiting", onChange), $.listen(player, "heldUntilTick", onChange)]);
+      perPlayer.set(player, [$.listen(player, "ready", onChange), $.listen(player, "name", onChange), $.listen(player, "look", onChange), $.listen(player, "waiting", onChange), $.listen(player, "heldUntilTick", onChange), $.listen(player, "who", onChange)]);
       onChange();
     }),
     $.onRemove("players", (player: PlayerStateView) => {
@@ -197,8 +198,8 @@ export function watchLobby(room: RunConnection, onChange: () => void): () => voi
 
 /** The slice of the schema `StateCallbackStrategy` API `watchLobby` uses. */
 interface LobbyCallbacks {
-  listen(property: "phase" | "hostSlot" | "district" | "districtsOpen" | "difficulty" | "difficultyOpen" | "cityCode" | "leftSeats", handler: () => void): () => void;
-  listen(instance: PlayerStateView, property: "ready" | "name" | "look" | "waiting" | "heldUntilTick", handler: () => void): () => void;
+  listen(property: "phase" | "hostSlot" | "district" | "districtsOpen" | "difficulty" | "difficultyOpen" | "cityCode" | "resumeWave" | "leftSeats", handler: () => void): () => void;
+  listen(instance: PlayerStateView, property: "ready" | "name" | "look" | "waiting" | "heldUntilTick" | "who", handler: () => void): () => void;
   onAdd(property: "players", handler: (player: PlayerStateView, key: string) => void): () => void;
   onRemove(property: "players", handler: (player: PlayerStateView, key: string) => void): () => void;
 }

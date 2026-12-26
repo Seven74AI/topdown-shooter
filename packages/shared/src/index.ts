@@ -344,9 +344,10 @@ export {
   lobbySetLookSchema, // Story 7.10 (D3)
   type LobbySetLook,
   lobbyCitySchema, // Story 11.7
+  lobbyResumeSchema, // Story 16.8
   lobbyDistrictSchema,
   lobbyDifficultySchema, // Story 7.7
-  type LobbyCityRefused, type LobbyDistrictReset,
+  type LobbyCityRefused, type LobbyDistrictReset, type LobbyResumeRefused,
   netPongSchema,
   playerNameSchema,
   runStartSchema,

@@ -109,6 +109,8 @@ const playerFields = {
   boarded: t.boolean().default(false),
   // Story 15.7: a Grabber's hold, as one text (this schema has few of its 63 fields left); on change only. Appended last.
   grab: t.string().default(""),
+  // Story 16.8: this person's number in this room (ids and seats move with a saved game opened in the lobby); set at join. Appended last.
+  who: t.uint16().default(0),
 };
 export const PlayerState = schema(playerFields, "PlayerState");
 export type PlayerState = SchemaType<typeof PlayerState>;

@@ -6,6 +6,11 @@ export function shareLink(code: string, origin: string = location.origin, base: 
   return `${origin}${base.endsWith("/") ? base : `${base}/`}j/${code}`;
 }
 
+/** Story 16.8: the page a TV opens (`/tv`), on the same address as the invite links. */
+export function tvLink(origin: string = location.origin, base: string = import.meta.env.BASE_URL ?? "/"): string {
+  return `${origin}${base.endsWith("/") ? base : `${base}/`}tv`;
+}
+
 /** The browser APIs `share()` uses (injected in tests). */
 export interface ShareApis {
   share?: (data: ShareData) => Promise<void>;
@@ -15,10 +20,12 @@ export interface ShareApis {
 export type ShareResult = "shared" | "copied" | "cancelled" | "failed";
 
 /** Copies the invite link. */
-export async function copyLink(code: string, origin: string = location.origin, apis: ShareApis = navigator): Promise<boolean> {
+export const copyLink = (code: string, origin: string = location.origin, apis: ShareApis = navigator): Promise<boolean> => copyText(shareLink(code, origin), apis);
+
+export async function copyText(text: string, apis: ShareApis = navigator): Promise<boolean> {
   if (!apis.clipboard) return false;
   try {
-    await apis.clipboard.writeText(shareLink(code, origin));
+    await apis.clipboard.writeText(text);
     return true;
   } catch {
     return false;

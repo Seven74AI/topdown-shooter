@@ -9,6 +9,8 @@ export const SCREEN_ID = "tv";
 export const SCREEN_GONE_MESSAGE = "The TV is gone, so the game closed";
 /** Told to the TV when the last phone's seat is gone and the room closes as a room without players does. */
 export const PLAYERS_GONE_MESSAGE = "Everyone left";
+/** Story 16.8: … in a calm phase: the run is kept. */
+export const PLAYERS_GONE_SAVED_MESSAGE = "Everyone left. The run is saved for 7 days.";
 
 /**
  * Story 16.2 (ADR-08): a TV room's one screen seat, set when the room is created and only ever for that device. It is
