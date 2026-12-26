@@ -187,6 +187,28 @@ describe("Story 8.4: what can't be saved, and saves that can't be restored", () 
   });
 });
 
+describe("wide-body steering: three new numbers in zombies.json, nothing new in a save", () => {
+  it("a save from the balance before them resumes with everything it had and plays its next wave; no wedge record is saved", () => {
+    const { world, seats } = playToBuild({ players: 2, waves: 3, buildings: 8 });
+    const save = json(captureRunSave(world, seats, meta));
+    expect(JSON.stringify(save)).not.toMatch(/wedge|backTicks/);
+    const dropped: string[] = [];
+    const r = restoreRunSave({ ...save, balanceVersion: "45ebd9d8" }, { balance, map: DOWNTOWN_MAP, onDropped: (d) => dropped.push(d.id) }); // the version just before them
+    expect(balance.version).not.toBe("45ebd9d8");
+    expect(dropped).toEqual([]);
+    expect(comparable(r.world)).toEqual(comparable(world));
+    resumeSavedRun(r.world);
+    r.world.debug.godMode = true;
+    let most = 0;
+    for (let t = 0; t < 120 * 20 && most < 5; t++) {
+      step(r.world, TICK_DT_S);
+      most = Math.max(most, r.world.zombies.aliveCount);
+    }
+    expect(r.world.waves.number).toBe(4);
+    expect(most).toBeGreaterThanOrEqual(5);
+  });
+});
+
 describe("Story 8.4 AC 3: size (D10 about 50 KB)", () => {
   it(`a 4-player wave-10 build with 60 buildings is ≤ ${SAVE_MAX_BYTES} bytes`, () => {
     // The real cap is buildings.json › maxPerPlayer (6 → 24); 15 per player gives the story's 60 as a worst case.
