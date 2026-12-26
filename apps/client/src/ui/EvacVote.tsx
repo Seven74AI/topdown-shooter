@@ -34,9 +34,9 @@ export const stakesParts = (line: string): string[] => line.split(/(\+\d+)/);
 export function EvacVote() {
   const [v, setV] = useState<VoteView>(voteStore.get());
   useEffect(() => voteStore.subscribe(setV), []);
-  if (!v.open) return null;
+  // Story 16.6: the phones vote; the TV's own sign (`TvHud`) says it there
+  if (!v.open || lobbyStore.joinedInfo()?.playerId === SCREEN_PLAYER_ID) return null;
   const done = v.result !== "";
-  const tv = lobbyStore.joinedInfo()?.playerId === SCREEN_PLAYER_ID; // Story 16.6: the phones vote, the TV shows it
   return (
     <div class="evac" role="dialog" aria-labelledby="evac-title" data-testid="evac-vote">
       {/* Story 9.7g (P1 + M1 plate banner): a kicker, the title (amber on the result beat), one line, an amber foot. */}
@@ -63,20 +63,18 @@ export function EvacVote() {
           {stakesParts(voteStakesLine()).map((t, i) => (i % 2 ? <span key={i} class="evac__amt">{t}</span> : t))}
         </p>
         <div class="evac__row">
-          {!tv && (
-            <button
-              type="button"
-              class={`evac__btn evac__btn--extract${v.mine === VOTE_EXTRACT ? " evac__btn--on" : ""}`}
-              aria-pressed={v.mine === VOTE_EXTRACT}
-              disabled={!v.canVote}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                if (v.canVote) voteStore.tap("extract");
-              }}
-            >
-              EXTRACT
-            </button>
-          )}
+          <button
+            type="button"
+            class={`evac__btn evac__btn--extract${v.mine === VOTE_EXTRACT ? " evac__btn--on" : ""}`}
+            aria-pressed={v.mine === VOTE_EXTRACT}
+            disabled={!v.canVote}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              if (v.canVote) voteStore.tap("extract");
+            }}
+          >
+            EXTRACT
+          </button>
           <svg class="evac__ring" width="48" height="48" viewBox="0 0 48 48" aria-label={`${v.secondsLeft} seconds left`}>
             <circle class="evac__ring-face" cx="24" cy="24" r="23" />
             <circle
@@ -93,20 +91,18 @@ export function EvacVote() {
               {v.secondsLeft}
             </text>
           </svg>
-          {!tv && (
-            <button
-              type="button"
-              class={`evac__btn evac__btn--stay${v.mine === VOTE_STAY ? " evac__btn--on" : ""}${done && !v.result.startsWith("STAY") ? " evac__btn--lost" : ""}`}
-              aria-pressed={v.mine === VOTE_STAY}
-              disabled={!v.canVote}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                if (v.canVote) voteStore.tap("stay");
-              }}
-            >
-              STAY
-            </button>
-          )}
+          <button
+            type="button"
+            class={`evac__btn evac__btn--stay${v.mine === VOTE_STAY ? " evac__btn--on" : ""}${done && !v.result.startsWith("STAY") ? " evac__btn--lost" : ""}`}
+            aria-pressed={v.mine === VOTE_STAY}
+            disabled={!v.canVote}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              if (v.canVote) voteStore.tap("stay");
+            }}
+          >
+            STAY
+          </button>
         </div>
       </div>
     </div>

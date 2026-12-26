@@ -20,8 +20,17 @@ export const SCENES = {
   "4 views": [[4, 5], [44, 5], [5, 28], [43, 27]],
 } satisfies Record<string, [number, number][]>;
 
+export interface StageOpts {
+  size?: { width: number; height: number };
+  /** Who plays (4 at most). */
+  names?: readonly string[];
+  /** The page with everyone in the lobby and ready, before the start. */
+  lobby?: (page: any) => Promise<void>;
+}
+
 /** `dark`: a blackout from the start. `out`: where the pictures go. */
-export async function openTvStage(out: string, stage: number, style: string, dark: boolean) {
+export async function openTvStage(out: string, stage: number, style: string, dark: boolean, opts: StageOpts = {}) {
+  const names = opts.names ?? ["Ana", "Bo", "Cy", "Di"];
   process.env.DEV_NO_WAVES = "1";
   mkdirSync(out, { recursive: true });
   const { chromium } = createRequire(import.meta.url)("playwright") as { chromium: { launch(o: object): Promise<any> } }; // the preinstalled one
@@ -31,13 +40,13 @@ export async function openTvStage(out: string, stage: number, style: string, dar
     root,
     configFile: resolve(root, "vite.config.ts"),
     logLevel: "error",
-    cacheDir: resolve(out, `.vite-${stage}-${style}-${dark}`),
+    cacheDir: resolve(out, `.vite-${stage}-${style}-${dark}-${opts.size?.height ?? 720}-${names.length}`),
     server: { port: 5300 + Math.floor(Math.random() * 500), hmr: false, proxy: { "/api": { target: `http://127.0.0.1:${port}`, ws: true, rewrite: (p: string) => p.replace(/^\/api/, "") } } },
   });
   await web.listen();
   const url = `http://127.0.0.1:${(web.httpServer!.address() as { port: number }).port}`;
   const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const page = await browser.newPage({ viewport: opts.size ?? { width: 1280, height: 720 } });
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   await page.addInitScript("window.__name = (f) => f"); // the transpiler's helper, in the functions passed to the page
@@ -50,9 +59,9 @@ export async function openTvStage(out: string, stage: number, style: string, dar
   if (stage === 1) await page.screenshot({ path: `${out}/lobby-${style}.png` });
 
   const phones: Room<unknown, RunStateView>[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < names.length; i++) {
     const room = await new Client(`http://127.0.0.1:${port}`).joinById<RunStateView>(roomId, {
-      intent: "join", name: ["Ana", "Bo", "Cy", "Di"][i], balanceVersion: serverBalance.version, mapVersion: DOWNTOWN_MAP.version, netProtocolVersion: NET_PROTOCOL_VERSION, guestToken: randomBytes(16).toString("hex"),
+      intent: "join", name: names[i], balanceVersion: serverBalance.version, mapVersion: DOWNTOWN_MAP.version, netProtocolVersion: NET_PROTOCOL_VERSION, guestToken: randomBytes(16).toString("hex"),
     });
     room.onMessage("*", () => {});
     room.send(C2S.LOBBY_SET_READY, { ready: true });
@@ -60,6 +69,7 @@ export async function openTvStage(out: string, stage: number, style: string, dar
   }
   const server = colyseus.getRoomById(roomId) as unknown as RunRoom;
   await until("everyone ready", () => [...server.members.values()].every((m) => server.state.players.get(m.playerId)?.ready === true));
+  await opts.lobby?.(page);
   phones[0]!.send(C2S.RUN_START, {});
   await until("the run", () => server.controller?.world.run.phase === "build", 20_000);
   const world: World = server.controller!.world;
@@ -83,7 +93,8 @@ export async function openTvStage(out: string, stage: number, style: string, dar
 
   const put = (at: readonly (readonly [number, number])[]): void =>
     at.forEach(([x, y], i) => {
-      const p = world.players.get(`p${i}`)!;
+      const p = world.players.get(`p${i}`);
+      if (!p) return;
       p.x = p.prevX = x;
       p.y = p.prevY = y;
     });

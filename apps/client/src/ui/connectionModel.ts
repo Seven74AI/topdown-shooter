@@ -11,6 +11,9 @@ export const CONNECTION_TEXT = {
   paused: "Paused: nobody connected",
   /** Story 16.2: a TV room waits for its TV as it does for its players. */
   pausedNoTv: "Paused: waiting for the TV",
+  /** Story 16.6: the same on the TV, which waits for its phones: a title and a line. */
+  pausedTvTitle: "PAUSED",
+  pausedTv: "No phone is connected. The game waits.",
   back: "Get ready",
   leave: "Leave",
 } as const;
@@ -30,6 +33,8 @@ export interface ConnectionView {
   readonly screen: "none" | "reconnecting" | "seat_kept" | "paused";
   /** The panel's line (with the countdown for reconnecting). */
   readonly line: string;
+  /** Story 16.6: over the line, on a TV's pause ("": none). */
+  readonly title?: string;
   /** The 3-2-1 after a freeze (0 = none). */
   readonly resumeIn: number;
   /** The panel has Leave. Not on a TV that reconnects: it goes on by itself, back into this room or (at most `giveUpMs` later) into a new one. */
@@ -60,8 +65,8 @@ export function connectionView(link: LinkSnapshot, state: RunStateView | null | 
   if (link.status === "seat_kept") return { screen: "seat_kept", line: CONNECTION_TEXT.seatKept, resumeIn: 0, leave: true, chips: [] };
   if (state && inRun && state.frozen) {
     // Story 16.2: a phone in a TV room is connected itself, so the room waits for the TV
-    const line = (controller || tv) && state.resumeIn > 0 ? CONNECTION_TEXT.back : controller ? CONNECTION_TEXT.pausedNoTv : CONNECTION_TEXT.paused;
-    return { screen: "paused", line, resumeIn: state.resumeIn, leave: false, chips };
+    const line = (controller || tv) && state.resumeIn > 0 ? CONNECTION_TEXT.back : controller ? CONNECTION_TEXT.pausedNoTv : tv ? CONNECTION_TEXT.pausedTv : CONNECTION_TEXT.paused;
+    return { screen: "paused", line, title: tv && state.resumeIn === 0 ? CONNECTION_TEXT.pausedTvTitle : "", resumeIn: state.resumeIn, leave: false, chips };
   }
   return { screen: "none", line: "", resumeIn: 0, leave: false, chips };
 }
@@ -69,7 +74,7 @@ export function connectionView(link: LinkSnapshot, state: RunStateView | null | 
 /** "Bo is back" (AC 1): ids held in `before` and present (not held) now. */
 export function returnedIds(before: ReadonlySet<string>, state: RunStateView | null | undefined): string[] {
   const out: string[] = [];
-  if (!state) return out;
+  if (!state?.players) return out; // (a room just joined again has no list yet)
   for (const id of before) {
     const p = state.players.get(id);
     if (p && !(p.heldUntilTick > 0)) out.push(id);

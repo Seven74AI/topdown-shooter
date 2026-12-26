@@ -26,6 +26,8 @@ import {
   type ThrowStats,
   PROJECTILE_POOL_CAPACITY,
   TICK_RATE_HZ,
+  EVENT_KINDS,
+  type PlayerStateView,
   isGrabbed,
   clampGrabAim,
   grabAim,
@@ -103,7 +105,7 @@ import { startTeammateLoop } from "../audio/placeholderSfx";
 import { MateLoops, mateLoopFor, mateLoopsMuted, type MateLoopId } from "../audio/mateLoops";
 import { positionalGain, positionalPan, setTvEars, setTvSound, tvSound } from "../audio/ears";
 import { TEAM_CUE_MIN_VOLUME, clearListener, setListener } from "../audio/recordedSfx";
-import { LooterView } from "../render/LooterView";
+import { LOOT_TV_TEXT_M, LooterView } from "../render/LooterView";
 import { StalkerSounds } from "../render/StalkerSounds";
 import { epic14EventSound, epic14Frame, sleeperRattleSound, twistSound } from "../audio/epic14Sounds";
 import { ObjectiveSound } from "../audio/objectiveWork";
@@ -223,6 +225,7 @@ import { EDGE_REACH_M, ObjectiveView, type ObjectiveCam } from "../render/Object
 import { RadioDropView } from "../render/RadioDropView";
 import { ObjectiveCue } from "./objectiveCue";
 import { BANNER_SHOW_MS, DECAY_STAGE_LINES, EVENT_KICKER, stageKicker } from "./bannerPlate";
+import { TV_EVENT_SIGN_MS, TV_SIGN_MS, clearTvModel, eventName, fillSeat, newTvModel, sentence } from "./tvHudModel";
 import type { BootSceneData } from "./BootScene";
 import { parseBossWaves, urlOptions } from "../debug/urlOptions";
 import { SurvivorLayerPool } from "../render/SurvivorLayerPool";
@@ -962,7 +965,7 @@ export class GameScene extends Phaser.Scene {
     this.ambience = new AmbiencePlayer();
     forgetCast(this); // Story 15.2: the last run's new zombies leave the texture memory; this run asks for its own (update)
     this.zombieView = new ZombieView(this, balance, ZOMBIE_POOL_CAPACITY, host.online, () => this.runSeed); // Story 5.7: Brute looks
-    this.bossView = new BossView(this, host.world, () => this.runSeed); // Story 6.5 (9.15: the run seed predicts the next look to bake)
+    this.bossView = new BossView(this, host.world, () => this.runSeed, !this.watchingTv); // Story 6.5 (9.15: the run seed predicts the next look to bake)
     this.eventView = new EventView(this, host.world); // Story 6.8
     this.pingView = host.pings ? new PingView(this) : null; // Story 8.7 (B8: online only)
     this.lootView = new LootBagView(this, host.world); // Story 7.12
@@ -1093,7 +1096,7 @@ export class GameScene extends Phaser.Scene {
     // Stories 14.3 / 14.4: the Screamer's ring and wave, the sparks on a shield
     const newFx = new NewZombieFxView(this, balance.zombies.types.screamer?.scream?.radiusM, lowFx);
     this.newZombieFx = newFx;
-    const looterView = new LooterView(this, host.world, (x, y) => this.cameras.main.worldView.contains(x, y)); // Story 15.3
+    const looterView = new LooterView(this, host.world, (x, y) => this.cameras.main.worldView.contains(x, y), undefined, this.watchingTv ? LOOT_TV_TEXT_M : 0); // Story 15.3
     this.looterView = looterView;
     this.zombieView.fadeOf = looterView.fade;
     this.stalkerSounds = new StalkerSounds(balance); // Story 15.4
@@ -1175,6 +1178,7 @@ export class GameScene extends Phaser.Scene {
       this.screenFog.watch(this.everyone);
       this.dustView.seen = (x, y) => !map.on || map.viewAt(x, y) >= 0;
     }
+    this.hudModel.tv = this.watchingTv ? newTvModel() : null; // Story 16.6
     const hudData: HudSceneData = { sticks: this.sticks, model: this.hudModel, router, stickRadiusCss, ...(this.watchingTv ? { tv: balance.controls.tv } : {}) };
     this.scene.launch("Hud", hudData);
 
@@ -1439,6 +1443,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showBanner(text: string, color = "", showMs = 0, kicker = "", sub = ""): void {
+    if (this.watchingTv) showMs = Math.max(showMs, kicker === EVENT_KICKER ? TV_EVENT_SIGN_MS : TV_SIGN_MS); // Story 16.6: read from the sofa
     this.hudModel.bannerText = text;
     this.hudModel.bannerAtMs = this.time.now;
     this.hudModel.bannerColor = color; // Stories 6.6 / 6.7 (colour rule: red boss danger, amber something you can use)
@@ -2164,6 +2169,7 @@ export class GameScene extends Phaser.Scene {
     const m = this.hudModel;
     m.downedCount = 0;
     this.revivingSomeone = false;
+    if (m.tv) clearTvModel(m.tv);
     if (world.teamWiped) {
       m.statusText = ""; // Results are up: no countdowns (solo goes straight there when downed)
       return;
@@ -2179,13 +2185,39 @@ export class GameScene extends Phaser.Scene {
     }
     this.statusSecs = -1;
     if (this.watchingTv) {
-      m.statusText = this.objectiveCue.update(world) || this.twistCue.line; // Story 16.2: the TV's stand-in is not a player who is out
+      m.statusText = ""; // Story 16.2: the TV's stand-in is not a player who is out; Story 16.6: the news stands beside the wave plate
+      this.updateTvModel(world);
       return;
     }
     // Story 8.2 (J4): a waiting late joiner reads as "out" in the mirror; its own line says why.
     const waitingLine = this.host instanceof NetSimHost ? this.host.waitingLine : "";
     m.statusText = waitingLine !== "" ? waitingLine : me.status === "out" ? STATUS_OUT : this.revivingSomeone ? STATUS_REVIVING : this.objectiveCue.update(world) || this.twistCue.line; // Story 14.5: the objective's line first
   }
+
+  /** Story 16.6: the TV's plates and news. */
+  private updateTvModel(world: Readonly<World>): void {
+    const tv = this.hudModel.tv;
+    if (!tv || !(this.host instanceof NetSimHost)) return;
+    this.host.forEachSeat(this.collectSeat);
+    tv.objective = this.objectiveCue.update(world);
+    tv.twist = sentence(this.twistCue.line);
+    const kind = EVENT_KINDS[world.special.active.kind];
+    if (kind !== this.tvEventKind) {
+      this.tvEventKind = kind;
+      this.tvEvent = kind === undefined ? "" : eventName(world.balance.events.banners[kind] ?? "");
+    }
+    tv.event = this.tvEvent;
+  }
+  private tvEventKind: string | undefined = undefined;
+  private tvEvent = "";
+  private readonly collectSeat = (seat: PlayerStateView, id: string): void => {
+    const host = this.host;
+    const out = this.hudModel.tv?.seats[seat.slot];
+    if (!out || !(host instanceof NetSimHost) || id === host.localPlayerId) return;
+    const p = host.world.players.get(id);
+    const grab = p && isGrabbed(p) && holdShown(p, host.renderTick) ? Math.ceil((p.grabEndTick - host.renderTick) / TICK_RATE_HZ) : 0;
+    fillSeat(out, seat, p, host.world.run.phase, host.roomTick, grab);
+  };
 
   /** Story 2.9: teammates for the HUD (none once the team is wiped: Results are up). */
   private updateTeammates(world: Readonly<World>): void {
@@ -2768,7 +2800,7 @@ export class GameScene extends Phaser.Scene {
       } else if (e.type === "player.downed" && e.playerId !== localId && !host.world.teamWiped && host.world.players.get(e.playerId)?.status === "downed") {
         // A teammate went down (and still is: a woken tab's backlog stays quiet once revived): say who,
         // with an alert; the pulsing edge arrow shows where and how long they have.
-        this.stackBanner(`${host.playerInfo(e.playerId).name || "A teammate"} is down!`);
+        if (!this.watchingTv) this.stackBanner(`${host.playerInfo(e.playerId).name || "A teammate"} is down!`); // Story 16.6: their plate, name and arrow say so
         const down = tvSound() ? host.world.players.get(e.playerId) : undefined;
         if (down) playSfxAt("player_teammate_downed", down.x, down.y, TEAM_CUE_MIN_VOLUME); // Story 16.6: where they lie
         else playSfx("player_teammate_downed");
@@ -2846,7 +2878,7 @@ export class GameScene extends Phaser.Scene {
       } else if (e.type === "boss.hit") {
         this.bossView?.onHit();
       } else if (e.type === "wave.started") {
-        this.showBanner(`Wave ${e.number}`);
+        if (!this.watchingTv) this.showBanner(`Wave ${e.number}`); // (its plate says so)
         // Story 2.10: measured only with the overlay on (the 1.11 rule: no measuring cost otherwise).
         if (perf.net && perf.overlayOn) netSummary.start(performance.now(), e.number, perf.net, netMeter);
       } else if (e.type === "decay.stage_changed") {

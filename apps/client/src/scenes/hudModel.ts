@@ -2,6 +2,7 @@ import type { EdgeMarks } from "../render/split/edgeMarks";
 import type { SplitMap } from "../render/split/splitMap";
 import { MAX_PLAYERS, type ZombieTypeId } from "@topdown/shared";
 import type { BuildTile } from "./buildBar";
+import type { TvModel } from "./tvHudModel";
 import { FIRE_HIT_QUEUE } from "../render/burnCue";
 import { newPingWheelState, type PingWheelState } from "./pingWheelState";
 
@@ -252,6 +253,8 @@ export interface HudModel {
   cardWave: number;
   cardAgeMs: number;
   cardTapped: boolean;
+  /** Story 16.6: what only the TV's display shows (null: a phone). */
+  tv: TvModel | null;
   /** World positions of rushing zombies (x0, y0, x1, y1, …) and how many are valid. */
   readonly rushers: Float32Array;
   rusherCount: number;
@@ -515,6 +518,7 @@ export const createHudModel = (): HudModel => ({
   bossAtkProgress: -1,
   bossStunned: false,
   bossBarAlpha: 1,
+  tv: null,
   split: null,
   marks: null,
   camX: 0,

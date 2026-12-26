@@ -168,15 +168,19 @@ export function cardLines(line: string, fits: (s: string) => boolean): [string, 
 const bands: HudRect[] = [0, 1, 2].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
 /**
  * The card's rect (canvas px): centred under the wave plate, pushed down under the status line while that shows
- * (`statusChars` letters) and under the HP and money plates where it would touch them.
+ * (`statusChars` letters) and under the HP and money plates where it would touch them. `tvTop`: a TV's own place for it.
  */
-export function layoutCard(width: number, insets: HudInsets, k: number, textW: number, statusChars: number, out: HudRect): HudRect {
+export function layoutCard(width: number, insets: HudInsets, k: number, textW: number, statusChars: number, out: HudRect, tvTop = -1): HudRect {
   const narrow = width / k < NARROW_W;
   out.w = (CARD_BAY + 30) * k + Math.max(CARD_TEXT_MIN * k, textW);
   out.h = CARD_H * k;
   const left = insets.left * k;
   const right = width - insets.right * k;
   out.x = Math.max(left, Math.min(width / 2 - out.w / 2, right - out.w));
+  if (tvTop >= 0) {
+    out.y = tvTop;
+    return out;
+  }
   let top = ((narrow ? 55 : 46) + hudBandTop(insets.top)) * k;
   const [hp, money, status] = bands as [HudRect, HudRect, HudRect];
   layoutHpBar(insets, k, hp);

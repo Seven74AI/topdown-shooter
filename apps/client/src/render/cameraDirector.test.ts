@@ -463,6 +463,34 @@ describe("Story 16.6 AC 9: from a TV's views into the film", () => {
     run(d, inp, 2, 3, 60, () => expect(d.out.zoom).toBeGreaterThanOrEqual(0.6));
   });
 
+  it("review L1: never below the film's lowest zoom, or the TV's view it started from, wherever the walk is when it lifts off", () => {
+    const lowest = Math.min(EXTRACT_SHOTS.walk.minZoom, EXTRACT_SHOTS.fly.zoom);
+    let atLowest = 0;
+    for (const from of [Number.NaN, 0.4, 0.53, 0.6, 0.8, 1])
+      for (let lift = 0; lift <= 3; lift += 0.25) {
+        const d = new CameraDirector();
+        const inp = two();
+        inp.fromX = 24;
+        inp.fromY = 16;
+        inp.fromZoom = from;
+        inp.walkerX[0] = 0.5; // spread out: the walk's lowest zoom
+        inp.walkerX[1] = 47.5;
+        const floor = Number.isNaN(from) ? lowest : Math.min(lowest, from);
+        run(d, inp, 0, 8, 60, (s) => {
+          inp.fromZoom = Number.NaN;
+          if (inp.liftedAtTick < 0 && s >= lift) {
+            inp.liftedAtTick = inp.nowTick;
+            inp.allAboard = true;
+            inp.walkers = 0;
+          }
+          expect(d.out.zoom).toBeGreaterThanOrEqual(floor - 1e-9);
+          expect(d.out.zoom).toBeLessThanOrEqual(EXTRACT_SHOTS.walk.maxZoom);
+          if (d.out.zoom < lowest + 1e-3) atLowest++;
+        });
+      }
+    expect(atLowest).toBeGreaterThan(100); // it did get down there
+  });
+
   it("several views: black on the very first frame, the picture 0.3 s later; a phone has neither", () => {
     const d = new CameraDirector();
     const inp = two();

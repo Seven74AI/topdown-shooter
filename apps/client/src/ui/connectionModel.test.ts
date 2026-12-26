@@ -43,6 +43,7 @@ describe("Story 8.1 connection overlay model (AC 1, 4, 9, 10; brief 24)", () => 
   it("returnedIds: who was held and is back ('Bo is back')", () => {
     const s = state({}, [["p1", player(1, "Bo")], ["p2", player(2, "Cy", 5000)]]);
     expect(returnedIds(new Set(["p1", "p2", "p3"]), s)).toEqual(["p1"]);
+    expect(returnedIds(new Set(["p1"]), { ...s, players: undefined } as unknown as RunStateView)).toEqual([]); // Story 16.6: a room just joined again
   });
 });
 
@@ -134,8 +135,8 @@ describe("Story 8.12 (AC 6; was 8.1 RR1-M1): the vote panel counts only connecte
 describe("Story 16.2: a phone in a TV room", () => {
   it("the TV: paused while no phone is connected, Get ready with the 3-2-1", () => {
     const frozen = (resumeIn: number) => state({ frozen: true, resumeIn }, []);
-    expect(connectionView(OK, frozen(0), "tv", 0, false, true).line).toBe(CONNECTION_TEXT.paused);
-    expect(connectionView(OK, frozen(2), "tv", 0, false, true)).toMatchObject({ screen: "paused", line: CONNECTION_TEXT.back, resumeIn: 2 });
+    expect(connectionView(OK, frozen(0), "tv", 0, false, true)).toMatchObject({ title: CONNECTION_TEXT.pausedTvTitle, line: CONNECTION_TEXT.pausedTv });
+    expect(connectionView(OK, frozen(2), "tv", 0, false, true)).toMatchObject({ screen: "paused", title: "", line: CONNECTION_TEXT.back, resumeIn: 2 });
   });
 
   it("a frozen room waits for the TV, then says Get ready with the 3-2-1; a normal room's line is as before", () => {

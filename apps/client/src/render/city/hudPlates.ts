@@ -70,14 +70,14 @@ function bevel(t: number): string {
  * the edges stretch, so each side gets its own shade instead of one diagonal gradient), the inner hairline and the
  * two corner ticks. `r` = corner radius.
  */
-function plate(g: CanvasRenderingContext2D, w: number, h: number, ticks: boolean, r = 3): void {
+function plate(g: CanvasRenderingContext2D, w: number, h: number, ticks: boolean, r = 3, face: string = H1.face): void {
   g.save();
   g.shadowColor = "rgba(0,0,0,0.55)";
   g.shadowBlur = 6 * PLATE_BAKE;
   g.shadowOffsetX = 1.5 * PLATE_BAKE;
   g.shadowOffsetY = 2 * PLATE_BAKE;
   rr(g, 0, 0, w, h, r);
-  g.fillStyle = H1.face;
+  g.fillStyle = face;
   g.fill();
   g.restore();
   g.lineWidth = 1.4;
@@ -148,6 +148,8 @@ export const SLICE_BADGE = "badge";
 export const SLICE_BURN = "burn";
 export const SLICE_ACID = "acid";
 export const SLICE_TAG = "tag";
+/** Story 16.6: the TV's plate, its glass darker (0.86, as on the design page) in the plate itself: one see-through layer, not two. */
+export const SLICE_TV = "tv";
 const SLICES: readonly SliceKind[] = [
   { id: SLICE_PLATE, pad: 8, e: 10, draw: (g, w, h) => plate(g, w, h, true) },
   { id: SLICE_PLATE_PLAIN, pad: 8, e: 10, draw: (g, w, h) => plate(g, w, h, false) },
@@ -156,6 +158,9 @@ const SLICES: readonly SliceKind[] = [
   { id: SLICE_ACID, pad: 0, e: 4, draw: pill("rgba(150,230,60,0.16)", "rgba(170,240,90,0.7)", 2) },
   { id: SLICE_TAG, pad: 0, e: 4, draw: pill(H1.tag, H1.frameA, 2) },
 ];
+/** It stands in a hole between the others (tested), so the atlas and the phone's pieces in it stay as they were. */
+const TV_SLICE: SliceKind = { id: SLICE_TV, pad: 8, e: 10, draw: (g, w, h) => plate(g, w, h, true, 3, "rgba(17,19,22,0.86)") };
+const TV_AT: readonly [number, number] = [248, 76];
 
 /** Discs (`h1Disc`): radius and pad (CSS px), the ring accent and the glyph baked in. */
 export const DISC_SWAP = "disc_swap";
@@ -520,9 +525,9 @@ function layout(): Layout {
     return at;
   };
   const B = PLATE_BAKE;
-  for (const kind of SLICES) {
+  const slice = (kind: SliceKind, at?: readonly [number, number]): void => {
     const side = (2 * (kind.pad + kind.e) + MID) * B;
-    const [sx, sy] = place(side, side);
+    const [sx, sy] = at ?? place(side, side);
     slices.push({ kind, x: sx, y: sy });
     const c = (kind.pad + kind.e) * B;
     const m = MID * B;
@@ -530,7 +535,9 @@ function layout(): Layout {
     const ws = [c, m, c];
     for (let row = 0; row < 3; row++)
       for (let col = 0; col < 3; col++) frames.push({ name: `${kind.id}_${row * 3 + col}`, x: sx + (xs[col] as number), y: sy + (xs[row] as number), w: ws[col] as number, h: ws[row] as number });
-  }
+  };
+  for (const kind of SLICES) slice(kind);
+  slice(TV_SLICE, TV_AT);
   for (const kind of FIXED) {
     const w = (kind.w + 2 * kind.pad) * B;
     const h = (kind.h + 2 * kind.pad) * B;
@@ -625,10 +632,13 @@ export function ensureHudPlates(scene: Phaser.Scene): void {
 
 /** A nine-slice kind's numbers (CSS px), for `PlateView`. */
 export function sliceKind(id: string): { pad: number; e: number } {
-  const k = SLICES.find((s) => s.id === id);
+  const k = id === SLICE_TV ? TV_SLICE : SLICES.find((s) => s.id === id);
   if (!k) throw new Error(`no plate kind ${id}`);
   return { pad: k.pad, e: k.e };
 }
+
+/** Every piece's place in the atlas (tests). */
+export const hudPlateFrames = (): readonly Readonly<Frame>[] => layout().frames;
 
 /** The atlas size in texture px (tests: ≤ 2048²). */
 export function hudPlatesSize(): { w: number; h: number } {

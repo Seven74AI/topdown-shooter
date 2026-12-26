@@ -24,7 +24,8 @@ describe("Story 8.1 reconnect wiring", () => {
     const src = client("main.ts");
     expect(src).toMatch(/rejoin: \(\) => \(tv \? c\.rejoinTv\(room\.roomId\) : c\.rejoinGame\(room\.roomId,/);
     expect(src).toMatch(/onRecovered: \(next\) => \{[\s\S]*?enterRoom\(next, c, tv\);/);
-    expect(src).toMatch(/\nif \(isTvPath\([^\n]*\)\) openTv\(tvReloadStore\.note\(\)\);[^\n]*\nelse resumeSavedSeat\(\);/); // Story 16.2: /tv has a seat of its own
+    expect(src).toMatch(/\nconst tvPage = isTvPath\([^\n]*\);/);
+    expect(src).toMatch(/\nif \(tvPage\) openTv\(tvReloadStore\.note\(\)\);[^\n]*\nelse resumeSavedSeat\(\);/); // Story 16.2: /tv has a seat of its own
     expect(src).toMatch(/shouldRescueReload\(hiddenForMs, performance\.now\(\) - shownAt, linkStore\.get\(\)\.status === "reconnecting"\)\) location\.reload\(\)/);
   });
 

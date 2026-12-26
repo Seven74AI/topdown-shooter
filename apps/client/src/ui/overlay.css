@@ -1589,6 +1589,9 @@ p.in-run-menu__title {
   color: #fff;
   font: 500 18px/1.3 system-ui, sans-serif;
 }
+.link-plate {
+  display: contents; /* a plate on a TV only (Story 16.6) */
+}
 .link-paused p {
   margin: 0;
 }
@@ -5340,4 +5343,278 @@ button.lobby__district {
 
 .ctl ~ .link-paused p {
   font: 500 18px/1.2 var(--h1-font);
+}
+
+/*
+ * Story 16.6 part B: every page of the TV (/tv sets `tv-page` on <html>) in the display's own plates, letters and colours
+ * (picks PL A, TP A, BO A, LN B of docs/art/tv-display). `--tvu` = one unit of that page: 1/1080 of the screen's height (its
+ * width / 1440 on a screen narrower than 4:3). No text under 28 of them, main numbers from 40: read from 3 m.
+ */
+:root.tv-page {
+  --tvu: min(calc(100vh / 1080), calc(100vw / 1440));
+  --p1-ticks:
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / calc(var(--tvu) * 14) calc(var(--tvu) * 3) no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 0 0 / calc(var(--tvu) * 3) calc(var(--tvu) * 14) no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 100% 100% / calc(var(--tvu) * 14) calc(var(--tvu) * 3) no-repeat padding-box,
+    linear-gradient(var(--h1-tick), var(--h1-tick)) 100% 100% / calc(var(--tvu) * 3) calc(var(--tvu) * 14) no-repeat padding-box;
+  --tv-dim: #b4bcc4;
+  --tv-ready: #7fd483;
+  --tv-foot: linear-gradient(var(--h1-amber), var(--h1-amber)) 50% 100% / 100% calc(var(--tvu) * 5) no-repeat padding-box;
+}
+.tv-page :is(.tv, .sound-note, .link-panel, .link-paused, .game-over, .gfx-notice) {
+  color: var(--h1-white);
+  font: 600 calc(var(--tvu) * 32) / 1.3 var(--h1-font);
+}
+.tv-page :is(.tv, .game-over, .gfx-notice) .btn {
+  min-width: 0;
+  min-height: calc(var(--tvu) * 64);
+  padding: calc(var(--tvu) * 8) calc(var(--tvu) * 30);
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--p1-plate);
+  color: var(--h1-white);
+  font: 600 calc(var(--tvu) * 30) / 1.2 var(--h1-font);
+}
+
+/* The lobby. */
+.tv-page .tv {
+  gap: calc(var(--tvu) * 34);
+  padding: calc(var(--tvu) * 26);
+  overflow: hidden;
+}
+.tv-page .tv__note,
+.tv-page .tv__resume {
+  color: var(--h1-amber);
+  font-size: calc(var(--tvu) * 36);
+}
+.tv-page .tv__room {
+  gap: calc(var(--tvu) * 80);
+}
+.tv-page .tv__join {
+  padding: calc(var(--tvu) * 36) calc(var(--tvu) * 40) calc(var(--tvu) * 26);
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--p1-plate);
+}
+.tv-page .tv__qr {
+  width: calc(var(--tvu) * 440);
+  height: calc(var(--tvu) * 440);
+}
+.tv-page .tv__label {
+  margin-top: calc(var(--tvu) * 22);
+  color: var(--tv-dim);
+  font-size: calc(var(--tvu) * 32);
+}
+.tv-page .tv__code {
+  font: 600 calc(var(--tvu) * 130) / 1.15 var(--h1-font);
+}
+.tv-page .tv__who {
+  gap: calc(var(--tvu) * 24);
+}
+.tv-page .tv__players {
+  gap: calc(var(--tvu) * 18);
+  width: calc(var(--tvu) * 640);
+}
+.tv-page .tv__player {
+  box-sizing: border-box;
+  gap: 0;
+  min-height: calc(var(--tvu) * 104);
+  padding: 0 calc(var(--tvu) * 26) 0 0;
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--p1-plate);
+  font-size: calc(var(--tvu) * 44);
+}
+.tv-page .tv__player--open {
+  color: var(--tv-dim);
+  opacity: 0.6;
+}
+/* the player's colour down the plate's left side, as on their plate in the run */
+.tv-page .tv__colour {
+  align-self: stretch;
+  width: calc(var(--tvu) * 14);
+  height: auto;
+  margin-right: calc(var(--tvu) * 24);
+  border-radius: 0;
+}
+.tv-page .tv__ready {
+  margin-left: calc(var(--tvu) * 16);
+  color: var(--tv-dim);
+  font-size: calc(var(--tvu) * 34);
+}
+.tv-page .tv__ready--on {
+  color: var(--tv-ready);
+}
+.tv-page .tv .tv__split {
+  color: var(--tv-dim);
+  font-size: calc(var(--tvu) * 28);
+}
+
+/* "Click once for sound": bottom left, over the players' plates (26 + 76 + 12). */
+.tv-page .sound-note {
+  left: calc(var(--tvu) * 26);
+  bottom: calc(var(--tvu) * 114);
+  padding: calc(var(--tvu) * 6) calc(var(--tvu) * 20);
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--p1-plate);
+  color: var(--h1-amber);
+}
+
+/* Paused, get ready, the TV's own line lost: one plate over the street. Who is gone stands on their plate: no chips. */
+.tv-page .held-chips {
+  display: none;
+}
+.tv-page :is(.link-paused, .link-panel) {
+  background: rgba(4, 6, 8, 0.62);
+}
+.tv-page .link-paused.link-paused--back {
+  background: rgba(4, 6, 8, 0.35);
+}
+.tv-page .link-paused {
+  gap: 0;
+}
+.tv-page .link-plate,
+.tv-page .link-panel p,
+.tv-page .game-over:not(.rw) > p {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--tvu) * 860);
+  min-height: calc(var(--tvu) * 260);
+  max-width: calc(var(--tvu) * 1180);
+  padding: calc(var(--tvu) * 20) calc(var(--tvu) * 40);
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--tv-foot), var(--p1-plate);
+  text-align: center;
+}
+.tv-page .link-panel p,
+.tv-page .game-over:not(.rw) > p {
+  margin: 0;
+  font-size: calc(var(--tvu) * 44);
+}
+.tv-page .link-title {
+  font-size: calc(var(--tvu) * 90);
+  line-height: 1.2;
+}
+.tv-page .link-line {
+  color: var(--tv-dim);
+  font-size: calc(var(--tvu) * 40);
+}
+.tv-page .link-paused--back .link-line {
+  color: var(--h1-white);
+  font-size: calc(var(--tvu) * 60);
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.tv-page .link-count {
+  color: var(--h1-amber);
+  font-size: calc(var(--tvu) * 120);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.tv-page .gfx-notice--banner {
+  top: calc(var(--tvu) * 116);
+  max-width: 90vw;
+  gap: calc(var(--tvu) * 24);
+  padding: calc(var(--tvu) * 12) calc(var(--tvu) * 24);
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--p1-plate);
+}
+
+/* Results: the outcome and the team, the phone's plate at twice its size. */
+.tv-page .results.rw .rw-card {
+  flex: 0 1 calc(var(--tvu) * 1180);
+  max-width: calc(var(--tvu) * 1180);
+  padding: calc(var(--tvu) * 30) calc(var(--tvu) * 36);
+  border: calc(var(--tvu) * 3) solid transparent;
+  border-radius: calc(var(--tvu) * 6);
+  background: var(--p1-plate);
+}
+.tv-page .rw-card::before,
+.tv-page .rw-card::after {
+  content: none; /* the plate has its ticks */
+}
+.tv-page .rw-card__head--outcome {
+  gap: calc(var(--tvu) * 24);
+  min-height: 0;
+  padding-bottom: calc(var(--tvu) * 16);
+  border-bottom-width: calc(var(--tvu) * 3);
+}
+.tv-page .rw-kicker,
+.tv-page .results.rw .results__sub,
+.tv-page .rw-wave__label,
+.tv-page .results.rw .results__table th,
+.tv-page .results.rw .results__seed {
+  font-size: calc(var(--tvu) * 30);
+  font-weight: 600;
+}
+.tv-page .results.rw :is(.results__sub, .results__seed, .results__table th:not(.rw-th--train)),
+.tv-page .rw-wave__label {
+  color: var(--tv-dim);
+}
+.tv-page .results.rw h1 {
+  font-size: calc(var(--tvu) * 76);
+}
+.tv-page .rw-wave__n {
+  font-size: calc(var(--tvu) * 84);
+}
+.tv-page .results.rw .results__table {
+  margin-top: calc(var(--tvu) * 20);
+  font: 600 calc(var(--tvu) * 40) / 1.2 var(--h1-font);
+}
+.tv-page .results.rw .results__table th {
+  padding: 0 calc(var(--tvu) * 8) calc(var(--tvu) * 8);
+}
+.tv-page .results.rw .results__table td {
+  height: calc(var(--tvu) * 92);
+  padding: 0 calc(var(--tvu) * 8);
+  line-height: 1.1;
+}
+.tv-page .results.rw .rw-col--kills {
+  width: calc(var(--tvu) * 170);
+}
+.tv-page .results.rw .rw-col--earned {
+  width: calc(var(--tvu) * 230);
+}
+.tv-page .results.rw .rw-col--train {
+  width: calc(var(--tvu) * 190);
+}
+.tv-page .rw-slot {
+  width: calc(var(--tvu) * 44);
+  height: calc(var(--tvu) * 50);
+  margin-right: calc(var(--tvu) * 18);
+  font-size: calc(var(--tvu) * 34);
+}
+.tv-page .rw-name {
+  max-width: calc(100% - var(--tvu) * 64);
+}
+.tv-page .rw-train__n {
+  font: 600 calc(var(--tvu) * 32) / 1.1 var(--h1-font);
+}
+.tv-page .rw-train__bars {
+  gap: calc(var(--tvu) * 5);
+  margin-top: calc(var(--tvu) * 6);
+}
+.tv-page .rw-train__bar {
+  width: calc(var(--tvu) * 20);
+  height: calc(var(--tvu) * 8);
+}
+.tv-page .rw-seedrow {
+  gap: calc(var(--tvu) * 14) calc(var(--tvu) * 28);
+  margin: calc(var(--tvu) * 22) 0 0;
+}
+.tv-page .rw-city {
+  padding: calc(var(--tvu) * 2) calc(var(--tvu) * 16);
+  font: 600 calc(var(--tvu) * 32) / 1.3 var(--h1-font);
+}
+.tv-page .rw-body {
+  overflow: hidden;
+}
+.tv-page .rw-cue {
+  display: none; /* four players always fit, and nobody scrolls a TV */
 }

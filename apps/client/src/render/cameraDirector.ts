@@ -204,8 +204,6 @@ export class CameraDirector {
   /** The server tick everyone was first seen aboard (−1 = not yet). */
   private aboardTick = -1;
   private seenStart = -1;
-  /** The lowest zoom shown: the film's own, or the TV view it starts from while the camera is still below it (Story 16.6). */
-  private lowZoom = Number.POSITIVE_INFINITY;
   /** The white's end, cached per lift-off and screen. */
   private readonly whiteKey = new Float64Array(10);
   private whiteKeyOk = false;
@@ -222,7 +220,6 @@ export class CameraDirector {
   reset(): void {
     this.have = false;
     this.cutInS = Number.POSITIVE_INFINITY;
-    this.lowZoom = Number.POSITIVE_INFINITY;
     this.aboardTick = -1;
     this.seenStart = -1;
     this.whiteKeyOk = false;
@@ -323,7 +320,7 @@ export class CameraDirector {
       else if (Number.isFinite(inp.fromZoom)) {
         this.camX = inp.fromX;
         this.camY = inp.fromY;
-        this.camZoom = this.lowZoom = inp.fromZoom;
+        this.camZoom = inp.fromZoom;
         this.have = true;
       }
     } else this.cutInS += inp.dtS;
@@ -350,9 +347,8 @@ export class CameraDirector {
       this.camY += (ty - this.camY) * k;
       this.camZoom += (tz - this.camZoom) * k;
     }
-    const low = Math.min(s.fly.zoom, s.walk.minZoom);
-    if (this.camZoom >= low) this.lowZoom = low;
-    const z = clamp(this.camZoom, Math.min(low, this.lowZoom), s.walk.maxZoom);
+    // (never below the film's lowest, or below the TV's view it started from: every aim and blend above stays over both)
+    const z = Math.min(this.camZoom, s.walk.maxZoom);
     o.zoom = z;
     o.centreX = clampCentre(this.camX, vw1 / z / 2, inp.mapW);
     o.centreY = clampCentre(this.camY, vh1 / z / 2, inp.mapH);

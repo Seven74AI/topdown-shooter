@@ -82,9 +82,12 @@ export function ConnectionOverlay() {
         </div>
       )}
       {view.screen === "paused" && (
-        <div class="link-paused" role="status">
-          <p>{view.line}</p>
-          {view.resumeIn > 0 && <p class="link-count">{view.resumeIn}</p>}
+        <div class={`link-paused${view.resumeIn > 0 ? " link-paused--back" : ""}`} role="status">
+          <div class="link-plate">
+            {view.title && <p class="link-title">{view.title}</p>}
+            <p class="link-line">{view.line}</p>
+            {view.resumeIn > 0 && <p class="link-count">{view.resumeIn}</p>}
+          </div>
         </div>
       )}
     </>
@@ -92,7 +95,7 @@ export function ConnectionOverlay() {
 }
 
 function sameView(a: ConnectionView, b: ConnectionView): boolean {
-  if (a.screen !== b.screen || a.line !== b.line || a.resumeIn !== b.resumeIn || a.leave !== b.leave || a.chips.length !== b.chips.length) return false;
+  if (a.screen !== b.screen || a.line !== b.line || a.title !== b.title || a.resumeIn !== b.resumeIn || a.leave !== b.leave || a.chips.length !== b.chips.length) return false;
   for (let i = 0; i < a.chips.length; i++) if (a.chips[i]?.text !== b.chips[i]?.text) return false;
   return true;
 }
