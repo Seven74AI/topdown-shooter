@@ -1,4 +1,4 @@
-/** Story 16.6: the TV's browser holds the sound back until a click (`startSoundUntouched`): its lobby says so. */
+/** Story 16.6: the TV's browser holds the sound back until a click (`startSoundUntouched`): its screens say so (`TvScreen`, `SoundNote`). */
 let waits = false;
 const listeners = new Set<(on: boolean) => void>();
 

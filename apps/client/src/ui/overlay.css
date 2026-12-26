@@ -4874,6 +4874,20 @@ button.lobby__district {
   font-size: calc(var(--tv-u) * 2);
   color: #f5c542;
 }
+/* Story 16.6: the same line in a run, over the vote, the pause and Results too. */
+.sound-note {
+  position: fixed;
+  left: calc(env(safe-area-inset-left, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  z-index: 7;
+  margin: 0;
+  padding: 0.3em 0.7em;
+  font-size: max(16px, min(2vw, 3.56vh)); /* the lobby's: --tv-u × 2 */
+  color: #f5c542;
+  background: rgba(14, 17, 19, 0.85);
+  border-radius: 3px;
+  pointer-events: none;
+}
 .tv__who {
   display: flex;
   flex-direction: column;
