@@ -14,9 +14,16 @@ export function hostToast(prevHostSlot: number | null, hostSlot: number, mySlot:
 export class HostToastWatch {
   private prev: number | null = null;
   private seen = false;
+  private resumeWave = 0;
 
-  /** Call on each state change with the room's host slot and my slot (undefined before `run.joined`). */
-  observe(hostSlot: number, mySlot: number | null | undefined): boolean {
+  /**
+   * Call on each state change with the room's host slot and my slot (undefined before `run.joined`). Story 16.8:
+   * `resumeWave`: a saved game that opens in the lobby moves the seats, and the host is who it was; when it goes again
+   * (its host left) nobody moves, so a change of host is one.
+   */
+  observe(hostSlot: number, mySlot: number | null | undefined, resumeWave = 0): boolean {
+    if (resumeWave > 0 && this.resumeWave === 0) this.reset();
+    this.resumeWave = resumeWave;
     if (mySlot === null || mySlot === undefined) return false; // not seated yet: the first patch is still to come
     const show = hostToast(this.prev, hostSlot, mySlot, !this.seen);
     this.seen = true;

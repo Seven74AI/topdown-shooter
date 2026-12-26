@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { STARTING_MS, startButton } from "./startButton";
 import { openProgress, openSurvivor, uiStore, type UiScreen } from "./uiState";
 import { EDITOR_TEXT } from "./survivorEditorStore";
@@ -72,7 +72,6 @@ export function LobbyScreen() {
   const [startTap, setStartTap] = useState<number | null>(null); // Stories 7.4/7.5: "Starting…" while the server reads progress
   const [confirmRemove, setConfirmRemove] = useState<{ playerId: string; name: string; who: number } | null>(null); // Story 8.3 (H2)
   const [hostWatch] = useState(() => new HostToastWatch()); // Story 8.3 (H1): "You are now the host", once
-  const seenResume = useRef(lobby.resumeWave);
   useEffect(() => {
     if (startTap === null) return;
     const id = setTimeout(() => setStartTap(null), STARTING_MS);
@@ -103,11 +102,9 @@ export function LobbyScreen() {
   // Story 8.3 (H1, AC 9): the role moved to me (the host left): once, never on the first patch (the creator never sees it).
   useEffect(() => {
     const mine = lobby.players.find((p) => p.playerId === lobby.localPlayerId)?.slot;
-    if (lobby.resumeWave !== seenResume.current) hostWatch.reset(); // Story 16.8: a saved game opened here moves the seats; the host is who it was
-    seenResume.current = lobby.resumeWave;
-    if (hostWatch.observe(lobby.hostSlot, mine)) setNotice(HOST_TOAST_TEXT);
-  }, [lobby.hostSlot, lobby.localPlayerId, lobby.players]);
-  // Story 8.3: a confirm for someone who has left meanwhile closes.
+    if (hostWatch.observe(lobby.hostSlot, mine, lobby.resumeWave)) setNotice(HOST_TOAST_TEXT);
+  }, [lobby.hostSlot, lobby.localPlayerId, lobby.players, lobby.resumeWave]);
+  // Story 16.8: a resumed run has no district sheet, and the saved games' sheet takes its place.
   useEffect(() => {
     if (lobby.resumeWave > 0 || saves.sheet) setSheet(false);
   }, [lobby.resumeWave, saves.sheet]);
