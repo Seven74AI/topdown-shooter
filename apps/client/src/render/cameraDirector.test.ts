@@ -442,6 +442,27 @@ describe("Story 16.6 AC 9: from a TV's views into the film", () => {
     }
   });
 
+  it("review L1: a screen narrower than 16:10 starts under the film's lowest zoom: no jump, and never back under it later", () => {
+    const d = new CameraDirector();
+    const inp = two();
+    inp.fromX = 24;
+    inp.fromY = 16;
+    inp.fromZoom = 0.53; // 1024 × 768
+    let zoom = 0.53;
+    let frames = 0;
+    run(d, inp, 0, 2, 60, () => {
+      inp.fromZoom = Number.NaN;
+      if (frames++ === 0) expect(d.out.zoom).toBeLessThan(0.56);
+      expect(d.out.zoom - zoom).toBeGreaterThanOrEqual(0);
+      expect(d.out.zoom - zoom).toBeLessThan(0.03);
+      zoom = d.out.zoom;
+    });
+    expect(zoom).toBeGreaterThan(0.6);
+    inp.walkerX[0] = 0.5; // spread out: the framing now asks for less than the film shows
+    inp.walkerX[1] = 47.5;
+    run(d, inp, 2, 3, 60, () => expect(d.out.zoom).toBeGreaterThanOrEqual(0.6));
+  });
+
   it("several views: black on the very first frame, the picture 0.3 s later; a phone has neither", () => {
     const d = new CameraDirector();
     const inp = two();
