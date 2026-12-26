@@ -27,7 +27,6 @@ import {
   type PlaceError,
   type PlaceRequest,
   type RepairError,
-  type UpgradeError,
   type SellError,
   type MoveRequest,
   type PlayerInput,
@@ -38,7 +37,7 @@ import {
   encodeLook,
   ownedParts,
 } from "@topdown/shared";
-import type { MoveRefusal } from "../net/session";
+import type { MoveRefusal, UpgradeRefusal } from "../net/session";
 import { MOVE_REFUSALS_MAX, type PlayerInfo, type ShopAnswer, type SimHost } from "./SimHost";
 
 /** Most steps run in one frame; leftover time is dropped (avoids a catch-up spiral after a hidden tab). */
@@ -157,19 +156,17 @@ export class LocalSimHost implements SimHost {
     if (!r.ok) this.repairRefusal = r.error;
   }
 
-  /** Story 5.9: the last upgrade refusal, until the scene takes it. */
-  private upgradeRefusal: UpgradeError | null = null;
+  /** Story 5.9: upgrade refusals until the scene takes them (oldest first; a few at most). */
+  private readonly upgradeRefusals: UpgradeRefusal[] = [];
 
   /** Story 5.9: solo applies the upgrade at once (between steps, like the server's message handler). */
   upgradeBuilding(id: number): void {
     const r = upgradeBuilding(this.world, LOCAL_PLAYER_ID, id);
-    if (!r.ok) this.upgradeRefusal = r.error;
+    if (!r.ok && this.upgradeRefusals.length < MOVE_REFUSALS_MAX) this.upgradeRefusals.push({ id, reason: r.error });
   }
 
-  takeUpgradeRefusal(): UpgradeError | null {
-    const r = this.upgradeRefusal;
-    this.upgradeRefusal = null;
-    return r;
+  takeUpgradeRefusal(): UpgradeRefusal | null {
+    return this.upgradeRefusals.shift() ?? null;
   }
 
   /** Story 5.20: the last sell refusal, until the scene takes it. */

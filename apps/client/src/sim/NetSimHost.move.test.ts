@@ -118,5 +118,8 @@ describe("LocalSimHost moves (Story 5.22)", () => {
     host.moveBuilding({ id: r.value.id, gx: 46, gy: 31, rot: 0 }, 2); // onto me at (24, 16)
     expect(host.takeMoveRefusal()).toEqual({ id: r.value.id, reason: "blocked", seq: 2 });
     expect(host.takeMoveRefusal()).toBeNull();
+    host.upgradeBuilding(998); // refused upgrades come back the same way
+    host.upgradeBuilding(999);
+    expect([host.takeUpgradeRefusal()?.id, host.takeUpgradeRefusal()?.id, host.takeUpgradeRefusal()]).toEqual([998, 999, null]);
   });
 });

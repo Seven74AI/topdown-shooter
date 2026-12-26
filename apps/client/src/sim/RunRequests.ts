@@ -1,5 +1,5 @@
-import { C2S, PING_KINDS, type EvacChoice, type MoveRequest, type PingKind, type PlaceError, type PlaceRequest, type RepairError, type SellError, type ShopOfferView, type UpgradeError, type World } from "@topdown/shared";
-import type { MoveRefusal, NetSession } from "../net/session";
+import { C2S, PING_KINDS, type EvacChoice, type MoveRequest, type PingKind, type PlaceError, type PlaceRequest, type RepairError, type SellError, type ShopOfferView, type World } from "@topdown/shared";
+import type { MoveRefusal, NetSession, UpgradeRefusal } from "../net/session";
 import { MOVE_REFUSALS_MAX, type ShopAnswer } from "./SimHost";
 
 /** Story 5.18: refusals waiting for their next patch (≥ the placements one client has in flight: 6). */
@@ -30,8 +30,8 @@ export abstract class RunRequests {
   placeRefusalsDropped = 0;
   /** Story 3.7: the latest `building.repair_refused`, until the scene takes it. */
   private repairRefusal: RepairError | null = null;
-  /** Story 5.9: the last upgrade refusal, until the scene takes it. */
-  private upgradeRefusal: UpgradeError | null = null;
+  /** Story 5.9: upgrade refusals until the scene takes them (oldest first; a few at most). */
+  private readonly upgradeRefusals: UpgradeRefusal[] = [];
   /** Story 5.20: the last sell refusal, until the scene takes it. */
   private sellRefusal: SellError | null = null;
   /** Story 5.22: move refusals until the scene takes them (oldest first; a few at most). */
@@ -52,8 +52,8 @@ export abstract class RunRequests {
       }),
     );
     this.offs.push(
-      session.onUpgradeRefused((reason) => {
-        this.upgradeRefusal = reason;
+      session.onUpgradeRefused((r) => {
+        if (this.upgradeRefusals.length < MOVE_REFUSALS_MAX) this.upgradeRefusals.push(r);
       }),
     );
     this.offs.push(
@@ -117,10 +117,8 @@ export abstract class RunRequests {
     if (!this.disposed) this.session.room.send(C2S.BUILDING_UPGRADE, { id });
   }
 
-  takeUpgradeRefusal(): UpgradeError | null {
-    const r = this.upgradeRefusal;
-    this.upgradeRefusal = null;
-    return r;
+  takeUpgradeRefusal(): UpgradeRefusal | null {
+    return this.upgradeRefusals.shift() ?? null;
   }
 
   /** Story 5.20: `building.sell`; the removal and refund come back in the state, a refusal as `building.sell_refused`. */

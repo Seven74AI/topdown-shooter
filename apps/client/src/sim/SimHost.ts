@@ -1,10 +1,10 @@
 import type { FlameCues } from "../render/flameCues";
-import type { EvacChoice, MoveRequest, PlaceError, PlaceRequest, PlayerInput, RepairError, SellError, ShopError, ShopOfferView, SimEvent, UpgradeError, WeaponUpgradeError, World } from "@topdown/shared";
-import type { MoveRefusal } from "../net/session";
+import type { EvacChoice, MoveRequest, PlaceError, PlaceRequest, PlayerInput, RepairError, SellError, ShopError, ShopOfferView, SimEvent, WeaponUpgradeError, World } from "@topdown/shared";
+import type { MoveRefusal, UpgradeRefusal } from "../net/session";
 import type { TeammateGhosts } from "../net/teammateGhosts";
 import type { PingModel } from "../render/pingModel";
 
-/** Story 5.22: at most this many move refusals wait for the scene (one move in flight per building; 6 buildings). */
+/** Story 5.22: at most this many move refusals (and as many upgrade refusals, 5.9) wait for the scene (one move in flight per building; 6 buildings). */
 export const MOVE_REFUSALS_MAX = 8;
 
 /**
@@ -104,8 +104,8 @@ export interface SimHost {
    * only when the World says so (online: the state). A refusal comes back through `takeUpgradeRefusal`.
    */
   upgradeBuilding(id: number): void;
-  /** The latest upgrade refusal not taken yet, or null. */
-  takeUpgradeRefusal(): UpgradeError | null;
+  /** The oldest upgrade refusal not taken yet (which building, why), or null. */
+  takeUpgradeRefusal(): UpgradeRefusal | null;
   /**
    * Story 5.20: take back / sell my building `id` (the server validates: standing, build phase,
    * owner; solo runs the same rules now). The building goes and the refund arrives only when the

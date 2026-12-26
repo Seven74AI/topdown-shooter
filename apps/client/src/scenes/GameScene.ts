@@ -908,7 +908,7 @@ export class GameScene extends Phaser.Scene {
     this.barPickMs = Number.NEGATIVE_INFINITY;
     this.hudModel.buildPanelOpen = false;
     this.refusalTexts.clear();
-    this.repairPanel.close(); // Story 3.7: no selection from the last run
+    this.repairPanel.reset(); // Story 3.7: no selection from the last run
     this.undo.clear(); // Story 5.20: no undo nor spend from the last run
     this.buildSpend.reset();
     this.ready.reset(); // Phaser reuses this scene object (restart): no Ready from the last run
@@ -1900,6 +1900,7 @@ export class GameScene extends Phaser.Scene {
     const allowed = this.canPlace(host, menuOpen || shopOpen) && !this.placement.active;
     m.tapsEnabled = allowed;
     const tap = m.worldTap;
+    if (p.quiet(host.world, this.time.now, host.world.balance.controls.build.barQuietMs)) m.upgradePressed = m.movePressed = false; // a double tap on Upgrade
     const press = m.repairPressed;
     const close = m.repairClosePressed;
     const upgrade = m.upgradePressed; // Story 5.9
@@ -2688,10 +2689,9 @@ export class GameScene extends Phaser.Scene {
     pendingPlacements.set(this.pending.count); // Story 8.5: Save and quit waits for my placements to settle
     const repairRefused = host.takeRepairRefusal(); // Story 3.7
     if (repairRefused) this.toasts.push(this.repairText(repairRefused));
-    const upgradeRefused = host.takeUpgradeRefusal(); // Story 5.9
-    if (upgradeRefused) {
-      this.repairPanel.upgradeRefused();
-      this.toasts.push(upgradeRefusalText(upgradeRefused));
+    for (let r = host.takeUpgradeRefusal(); r !== null; r = host.takeUpgradeRefusal()) { // Story 5.9
+      this.repairPanel.upgradeRefused(r.id);
+      this.toasts.push(upgradeRefusalText(r.reason));
     }
     const sellRefused = host.takeSellRefusal(); // Story 5.20
     if (sellRefused) this.toasts.push(sellRefusalText(sellRefused));

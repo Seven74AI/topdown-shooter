@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UPGRADE_ERRORS, addBuildingAt, addPlayer, buildingStats, createWorld, loadBalance, placeBuilding, removeBuilding, setBuildingType, startBuild, startWave, upgradeBuilding, type Building, type World } from "@topdown/shared";
+import { TICK_RATE_HZ, UPGRADE_ERRORS, addBuildingAt, addPlayer, buildingStats, createWorld, loadBalance, placeBuilding, removeBuilding, setBuildingType, startBuild, startWave, upgradeBuilding, type Building, type World } from "@topdown/shared";
 import { RepairPanel, repairRefusalText, upgradeRefusalText } from "./repairPanel";
 
 const balance = loadBalance();
@@ -152,9 +152,124 @@ describe("RepairPanel upgrade line (Story 5.9)", () => {
     expect(p.info).toBe("Reinforced barricade · Yours · HP 350/350\n→ Metal barricade · 600 HP");
     expect(p.upgradeLabel).toBe("Upgrade $70");
     p.pressUpgrade(world);
-    p.upgradeRefused(); // a refusal ends the wait
+    p.upgradeRefused(b.id); // a refusal ends the wait
     p.update(world, "p1", true, names);
     expect(p.upgradeLabel).toBe("Upgrade $70");
+  });
+
+  describe("one press, one tier (the double tap on Upgrade)", () => {
+    const QUIET = balance.controls.build.barQuietMs;
+    const TIMEOUT_TICKS = (balance.controls.build.pendingTimeoutMs * TICK_RATE_HZ) / 1000;
+    const tapOn = (p: RepairPanel, world: World, b: Building): void => p.tap(world, (b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+    const rich = (): { world: World; b: Building; b2: Building } => {
+      const { world, b } = setup();
+      const r = placeBuilding(world, "p1", { type: "wood_barricade", gx: 10, gy: 20, rot: 0 });
+      if (!r.ok) throw new Error(r.error);
+      (world.players.get("p1") as { wallet: number }).wallet = 5000;
+      return { world, b, b2: r.value };
+    };
+    /** The World moves on by `n` ticks, one per frame. */
+    const run = (p: RepairPanel, world: World, n: number, allowed = true): void => {
+      for (let i = 0; i < n; i++) {
+        world.tick++;
+        p.update(world, "p1", allowed, names);
+      }
+    };
+
+    it("quiet for barQuietMs after the selected building's tier changed, however it changed; not when it opens or another is selected", () => {
+      const { world, b, b2 } = rich();
+      const p = open(world, b, "p1");
+      expect(p.quiet(world, 1000, QUIET)).toBe(false); // just opened
+      expect(p.quiet(world, 1016, QUIET)).toBe(false);
+      expect(p.pressUpgrade(world)).toBe(b.id);
+      upgradeBuilding(world, "p1", b.id);
+      expect(p.quiet(world, 1200, QUIET)).toBe(true); // the first look that shows the new tier
+      p.update(world, "p1", true, names);
+      expect(p.quiet(world, 1200 + QUIET - 1, QUIET)).toBe(true);
+      expect(p.quiet(world, 1200 + QUIET, QUIET)).toBe(false);
+      expect(p.pressUpgrade(world)).toBe(b.id); // a press that means the next tier
+      upgradeBuilding(world, "p1", b.id);
+      expect(p.quiet(world, 3000, QUIET)).toBe(true); // the top tier: Move is where Upgrade was
+      tapOn(p, world, b2);
+      expect(p.quiet(world, 3016, QUIET)).toBe(false); // another building, another type: nothing changed on it
+      p.close();
+      expect(p.quiet(world, 3032, QUIET)).toBe(false);
+    });
+
+    it("an upgrade still waiting is kept when the panel closes, and when the building is tapped again", () => {
+      const { world, b } = rich();
+      const p = open(world, b, "p1");
+      expect(p.pressUpgrade(world)).toBe(b.id);
+      run(p, world, 3, false); // a menu
+      expect(p.open).toBe(false);
+      tapOn(p, world, b);
+      run(p, world, 1);
+      expect([p.open, p.upgradePending, p.upgradeLabel]).toEqual([true, true, "Upgrade…"]);
+      expect(p.pressUpgrade(world)).toBe(0);
+      p.close();
+      tapOn(p, world, b);
+      expect(p.pressUpgrade(world)).toBe(0);
+      upgradeBuilding(world, "p1", b.id);
+      run(p, world, 1);
+      expect(p.upgradeLabel).toBe("Upgrade $70");
+      expect(p.pressUpgrade(world)).toBe(b.id);
+    });
+
+    it("two buildings wait side by side; a refusal ends its own wait only, a late one of a removed building none", () => {
+      const { world, b, b2 } = rich();
+      const p = open(world, b, "p1");
+      expect(p.pressUpgrade(world)).toBe(b.id);
+      tapOn(p, world, b2);
+      run(p, world, 1);
+      expect(p.pressUpgrade(world)).toBe(b2.id); // the first one doesn't block it
+      p.upgradeRefused(b2.id); // before the patch that shows the first one's new tier
+      expect(p.pressUpgrade(world)).toBe(b2.id);
+      tapOn(p, world, b);
+      run(p, world, 1);
+      expect(p.pressUpgrade(world)).toBe(0); // still guarded
+      removeBuilding(world, b2.id);
+      run(p, world, 1);
+      p.upgradeRefused(b2.id);
+      expect(p.pressUpgrade(world)).toBe(0);
+      p.upgradeRefused(b.id);
+      expect(p.pressUpgrade(world)).toBe(b.id);
+    });
+
+    it("no answer: free again after pendingTimeoutMs of the World's own ticks, open or closed; a silent line and the jump after it don't count", () => {
+      for (const shown of [true, false]) {
+        const { world, b } = rich();
+        const p = open(world, b, "p1");
+        expect(p.pressUpgrade(world)).toBe(b.id);
+        for (let i = 0; i < 600; i++) p.update(world, "p1", shown, names); // 10 s of frames, no word from the server
+        world.tick += 200; // the line is back
+        p.update(world, "p1", shown, names);
+        tapOn(p, world, b);
+        expect(p.pressUpgrade(world)).toBe(0);
+        run(p, world, TIMEOUT_TICKS - 6, shown);
+        tapOn(p, world, b);
+        expect(p.pressUpgrade(world)).toBe(0);
+        run(p, world, 6, shown);
+        tapOn(p, world, b);
+        run(p, world, 1);
+        expect(p.upgradeLabel).toBe("Upgrade $50");
+        expect(p.pressUpgrade(world)).toBe(b.id);
+      }
+    });
+
+    it("the building goes, or a new run starts: nothing waits", () => {
+      const { world, b } = rich();
+      const p = open(world, b, "p1");
+      expect(p.pressUpgrade(world)).toBe(b.id);
+      p.reset();
+      tapOn(p, world, b);
+      run(p, world, 1);
+      expect(p.pressUpgrade(world)).toBe(b.id);
+      removeBuilding(world, b.id);
+      run(p, world, 1);
+      expect(p.open).toBe(false);
+      p.id = b.id;
+      expect(p.upgradePending).toBe(false);
+    });
   });
 
   it("has a text for every refusal reason", () => {
