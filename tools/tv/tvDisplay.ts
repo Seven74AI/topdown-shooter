@@ -86,9 +86,11 @@ if (part === "all" || part === "fight") {
   if (n > 1) downPlayer(world, world.players.get("p1")!);
   await wait(2500);
   await shoot(page, "top-edge-down");
-  put(SCENES["2 views"] as [number, number][]);
+  // (on the open street and out of each other's reach: nobody is revived, or pushed out of a wall, while the picture is taken)
+  put([[3, 18], [10, 18], [44, 18], [45, 20]]);
   if (n > 2) world.players.get("p2")!.status = "out";
   await wait(2500);
+  if (n > 1 && world.players.get("p1")!.status !== "downed") throw new Error("nobody is down in the picture of who is down");
   await shoot(page, "down-out");
   world.players.forEach((p) => Object.assign(p, { status: "alive", hp: p.maxHp }));
   startBossWarning(world);
