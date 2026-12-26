@@ -4,7 +4,7 @@ baseline_commit: e3ddd97
 
 # Story 16.5: Darkness and effects in every view
 
-Status: review
+Status: done
 
 Read first: `epics.md` › Epic 16, `16-4-dynamic-diagonal-split.md` (above all "Notes for the merge"), `docs/art/tv-mode/spike/report.md`, `docs/perf/epic-10-memory-battery.md`. The designer tests only at the end (16.9).
 
@@ -149,3 +149,4 @@ Fresh session, head `ec5f9bc`, 2026-12-25: changes needed, 1 high, 2 medium, 6 l
 - [x] The two limits for even frames are in `controls.json › tv` (`evenFps` 23, `evenMs` 3; AC 10); the digest is pinned again. The header of `tvEffects.ts` corrected.
 - Accepted: when two leave the same view within half a second, a circle can still jump.
 - Logged in `deferred-work.md`: a circle can jump to full in one frame when views join (low, the same before the fixes).
+- Final commit `d64352b4` (N1, the balance numbers, records): read by the main session against the list above, nothing else changed; CI `gate` green. Merged as `af1a2355` (PR #106).
