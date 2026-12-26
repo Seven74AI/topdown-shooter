@@ -36,9 +36,9 @@ describe("Stories 8.2 + 8.3 client wiring", () => {
 
   it("LobbyScreen: the host toast, Remove on others' cards and its confirm sends host.remove", () => {
     const src = client("ui", "LobbyScreen.tsx");
-    expect(src).toMatch(/if \(hostWatch\.observe\(lobby\.hostSlot, mine\)\) setNotice\(HOST_TOAST_TEXT\);/);
+    expect(src).toMatch(/if \(hostWatch\.observe\(lobby\.hostSlot, mine, lobby\.resumeWave\)\) setNotice\(HOST_TOAST_TEXT\);/);
     expect(src).toMatch(/\{view\.isHost && !you && \(/);
-    expect(src).toMatch(/lobbyStore\.remove\(confirmRemove\.playerId\);/);
+    expect(src).toMatch(/lobbyStore\.remove\(confirmRemove\.playerId, confirmRemove\.who\);/);
   });
 
   it("InRunMenu: the Players list's confirm sends host.remove only in a phase that allows it", () => {
@@ -48,7 +48,7 @@ describe("Stories 8.2 + 8.3 client wiring", () => {
   });
 
   it("lobbyStore sends host.remove; main.ts shows the removed notice; the overlay has an OK for it", () => {
-    expect(client("net", "lobbyStore.ts")).toMatch(/this\.room\?\.send\(C2S\.HOST_REMOVE, \{ playerId \}\);/);
+    expect(client("net", "lobbyStore.ts")).toMatch(/this\.room\?\.send\(C2S\.HOST_REMOVE, who > 0 \? \{ playerId, who \} : \{ playerId \}\);/);
     expect(client("main.ts")).toMatch(/if \(reason === "removed"\) \{[\s\S]*?serverNotice\.show\(JOIN_ERROR_TEXT\.removed\);/);
     // Review M3: a reload of a removed held/remembered seat shows the removed text (resumeSavedSeat).
     expect(client("main.ts")).toMatch(/if \(!r\.ok && r\.reason === "removed"\) removed = true;[\s\S]*?if \(removed\) serverNotice\.show\(JOIN_ERROR_TEXT\.removed\);/);

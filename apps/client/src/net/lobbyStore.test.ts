@@ -51,8 +51,8 @@ describe("parseLeftSeats (Story 8.3 AC 11)", () => {
 describe("snapshotLobby", () => {
   it("copies players in slot order as plain data", () => {
     const players = new Map<string, PlayerStateView>([
-      ["p2", fakePlayer(2, { name: "Cid", ready: true, look: "v1|top:hoodie|head:beanie" })], // Story 7.9 review L1: a real code
-      ["p0", player(0, "Ana")],
+      ["p2", fakePlayer(2, { who: 3, name: "Cid", ready: true, look: "v1|top:hoodie|head:beanie" })], // Story 7.9 review L1: a real code
+      ["p0", { ...player(0, "Ana"), who: 1 }],
     ]);
     const state: RunStateView = { phase: "lobby", hostSlot: 0, players, buildings: new Map(), tick: 0, wave: 0, remaining: 0, aliveCount: 0, resultWave: 0, resultEnding: "", buildTicksLeft: 0, scenario: "", runSeed: 0, decayStage: 0, decayVariants: 0, decayFiresOut: 0, blackoutPct: 0, halfDark: false, voteTicksLeft: 0, endless: false, eventKind: 255, twist: 0, bountyZombie: 65535, eventPhase: 0, eventStartTick: 0, eventPhaseTick: 0, eventX: 0, eventY: 0, eventLane: 255, crateWeapon: 255, crateClaimSlot: 255, crateClaimTicks: 0, npcX: 0, npcY: 0, npcHp: 0, npcState: 0, npcLook: 0, npcLeaderSlot: 255, safeX: 0, safeY: 0, frozen: false, resumeIn: 0, lootBagState: 0, lootBagX: 0, lootBagY: 0, lootBagUntilTick: 0, lootBagVariant: 0, district: "downtown", districtsOpen: 1, difficulty: 1, difficultyOpen: 3, cityCode: "", citySeed: 0, cityVersion: 0, leftSeats: "" };
     const s = snapshotLobby("ABCD", state, "p2");
@@ -62,8 +62,8 @@ describe("snapshotLobby", () => {
       hostSlot: 0,
       localPlayerId: "p2",
       players: [
-        { playerId: "p0", slot: 0, name: "Ana", ready: false, look: "", waiting: false, held: false },
-        { playerId: "p2", slot: 2, name: "Cid", ready: true, look: "v1|top:hoodie|head:beanie", waiting: false, held: false }, // Story 8.2/8.3: waiting, held
+        { playerId: "p0", slot: 0, name: "Ana", ready: false, look: "", waiting: false, held: false, who: 1 },
+        { playerId: "p2", slot: 2, name: "Cid", ready: true, look: "v1|top:hoodie|head:beanie", waiting: false, held: false, who: 3 }, // Story 8.2/8.3: waiting, held; 16.8: who
       ],
       resumeWave: 0, // Story 8.6
       district: "downtown", // Story 7.7

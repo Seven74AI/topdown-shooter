@@ -159,6 +159,7 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - `tools/bots/controllerPhone.ts`
 - `tools/bots/controllersWholeRun.test.ts` (new)
 - `tools/checks/controllerDomLayout.test.ts`
+- `tools/checks/lateJoinHostWiring.test.ts`
 - `tools/checks/menusP1DomLayout.test.ts`
 - `tools/checks/reconnectWiring.test.ts`
 - `tools/checks/savedGamesDomLayout.test.ts` (new)
