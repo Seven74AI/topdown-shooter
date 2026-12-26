@@ -1,11 +1,11 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, skipWave } from "@topdown/shared";
+import { C2S, skipWave, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Database, openPglite } from "../db/client";
 import { countRunRewards } from "../db/testQueries";
 import { bootTestServer } from "../test/bootTestServer";
-import { SAVE_SECRET, newPlayer, supplies } from "../test/saveKit";
-import { keepSending, startTv, tvLobby, worldOf, type TvRoom } from "../test/screenKit";
+import { SAVE_SECRET, joinOptions, newPlayer, supplies } from "../test/saveKit";
+import { autoReconnect, cut, keepSending, listenPhone, startTv, tvLobby, worldOf, type TvRoom } from "../test/screenKit";
 
 /** Story 16.8 (AC 2–5): whole runs in a TV room with 1 to 4 phones: waves, the vote, the film, Results, Back to lobby, and a second run to a wipe. */
 let colyseus: ColyseusTestServer;
@@ -95,6 +95,24 @@ describe("a whole run on the TV", () => {
     vote(stay, "stay", stay.phones.slice(0, 2));
     vote(stay, "extract", [stay.phones[2]!]);
     await vi.waitFor(() => expect([stay.tv.state.phase, stay.tv.state.endless]).toEqual(["build", true]), { timeout: 5000 });
+  });
+
+  it("a phone drops in the vote: it doesn't hold the others up, it is back for the film, and its rewards come once", async () => {
+    const t = await room(3);
+    await startTv(t);
+    await toVote(t);
+    autoReconnect(t.phones[2]!, false);
+    cut(t.room, t.phones[2]!);
+    await vi.waitFor(() => expect(t.tv.state.players.get("p2")!.heldUntilTick).toBeGreaterThan(0)); // the TV can show it
+    vote(t, "extract", t.phones.slice(0, 2));
+    await vi.waitFor(() => expect(t.tv.state.phase).toBe("extract"), { timeout: 5000 });
+    const back = await colyseus.sdk.joinById<RunStateView>(t.room.roomId, joinOptions("join", t.players[2]!));
+    listenPhone(back);
+    await vi.waitFor(() => expect(t.tv.state.players.get("p2")!.heldUntilTick).toBe(0));
+    const w = worldOf(t.room);
+    for (const p of w.players.values()) Object.assign(p, { x: w.extract.padX, y: w.extract.padY });
+    await vi.waitFor(() => expect([back.state.phase, back.state.resultEnding]).toEqual(["results", "extracted"]), { timeout: 20_000, interval: 100 });
+    for (const p of t.players) await vi.waitFor(async () => expect(await countRunRewards(database, p.accountId!)).toBe(1));
   });
 
   it("everyone but one is out before the vote: that one decides alone, and staying brings the others back", async () => {

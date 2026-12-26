@@ -342,11 +342,11 @@ interface LobbyRun extends OpenedSave {
   readonly before: { readonly district: string; readonly difficulty: number; readonly cityCode: string } | null;
 }
 type SaveRefusal = Extract<JoinRefusal, "save_busy" | "save_gone" | "save_unavailable" | "save_too_old" | "city_too_old">;
-/** A seat that never joins this room again. `ofSave`: by the resumed run's own list (gone again if the run is given back). */
+/** A seat that never joins this room again. `ofSave`: the resumed run whose own list it is from (gone again if that run is given back). */
 interface RoomBan {
   readonly seatKey: string;
   readonly guestTokenHash: string;
-  readonly ofSave?: true;
+  readonly ofSave?: string;
 }
 
 /** Decision 8.6-B8: this server build (a save's digest is checked only by the same build). */
@@ -563,6 +563,11 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     take: (ask, run) => this.takeResume(ask.by, run),
     release: (id) => this.releaseResume(id),
     refuse: (ask, refusal) => this.refuseResume(ask.by, refusal),
+    failed: (ask, err) => {
+      this.log.error({ runId: ask.id, err }, "lobby_resume_failed");
+      if (this.resume?.save.runId === ask.id) this.dropResume(); // half taken: never keep a run whose save is given back
+      return { reason: "save_unavailable" };
+    },
     gapMs: CITY_CHECK_GAP_MS,
   });
   /** Story 8.4 (E8-S7): this run's save writes (one in flight; never awaited by the tick). Null: no run or no database. */
@@ -804,12 +809,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       look: auth.look,
       seatKey: key,
       joinOrder: ++this.joinCounter, // a counter, not the clock: a clock jump can't reorder hosts
+      who: this.joinCounter,
       rttMs: 0,
       seatGen: savedSeat ? savedSeat.seatGen : ++this.seatCounter, // Story 8.6: a returning seat keeps its generation (its bank key)
     };
     // The creator is host (slot 0); later joiners never take it over.
     if (this.members.size === 0) {
-      who: this.joinCounter,
       this.state.hostSlot = slot;
       this.hostKey = hostKeyOf(member); // review M5
     }
@@ -1047,12 +1052,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       look: auth.look,
       seatKey: key,
       joinOrder: ++this.joinCounter,
+      who: this.joinCounter,
       rttMs: 0,
       waiting: true,
       seatGen: ++this.seatCounter, // review H1: a new seat, even in a removed player's slot
     };
     this.members.set(client.sessionId, member);
-      who: this.joinCounter,
     this.waitingIds.add(playerId);
     this.state.players.set(playerId, new PlayerState({ slot, name: auth.name, ready: false, look: auth.look, waiting: true, seat: seatIdOf(member), who: member.who }));
     this.hordeStats.set(playerId, newHordeStats()); // J4: a waiting member watches the fight (horde frames from its spectate view)
@@ -1220,12 +1225,12 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       look: seat.look, // Story 7.9: the seat's look, not the new connection's (mid-run the look never changes)
       seatKey: seatKey({ guestTokenHash: seat.guestTokenHash, accountId }), // review L1: `acct:` once it has an account
       joinOrder: ++this.joinCounter, // the newest member: the host role never moves back (Epic 8 D8)
+      who: this.joinCounter,
       rttMs: 0,
       ...(seat.seatGen !== undefined ? { seatGen: seat.seatGen } : {}), // review H1: the same seat
     };
     this.members.set(client.sessionId, member);
     this.state.players.set(seat.playerId, new PlayerState({ slot: seat.slot, name: seat.name, ready: false, look: seat.look, seat: seatIdOf(member), who: member.who }));
-      who: this.joinCounter,
     this.hordeStats.set(seat.playerId, newHordeStats());
     this.attachClient(client, member);
     syncState(this.state, controller); // the seat's fields in the first patch
@@ -1453,16 +1458,16 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     const phase = this.state.phase;
     if (phase !== "lobby" && phase !== "build") return refuse("not_now");
     if (phase === "lobby" && this.starting) return refuse("not_now"); // Start's progress read is in flight
+    if (this.lobbyResume.opening) return refuse("opening_save"); // Story 16.8: its answer moves the seats
     if (this.savingQuit) return refuse("not_now"); // review L (E8-S10): the run is being saved this moment
     if (playerId === sender.playerId) return refuse("self");
     const target = Array.from(this.members.values()).find((m) => m.playerId === playerId);
+    if (target && who !== undefined && who !== target.who) return refuse("somebody_else"); // Story 16.8: sent before a saved run moved the seats
     if (target) return this.afterRemove(() => this.removeSeat(target, sender));
     for (const [key, seat] of this.rememberedSeats) if (seat.playerId === playerId) return this.afterRemove(() => this.removeRemembered(key, seat, sender));
-    if (this.lobbyResume.opening) return refuse("opening_save"); // Story 16.8: its answer moves the seats
     return refuse("unknown");
   }
 
-    if (target && who !== undefined && who !== target.who) return refuse("somebody_else"); // Story 16.8: sent before a saved run moved the seats
   /**
    * Stories 8.4–8.6 review L (E8-S10): in a build phase a fresh autosave follows a Remove at once — the save row no longer
    * lists the seat (its account is unlinked) and no older autosave can bring it back on a mid-wave shutdown.
@@ -2505,7 +2510,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private step(): void {
     const controller = this.controller;
     const phase = this.state.phase;
-    if (!controller || this.shuttingDown || (phase !== "build" && phase !== "wave" && phase !== "vote" && phase !== "extract")) return;
+    if (!controller || this.shuttingDown || this.closing || (phase !== "build" && phase !== "wave" && phase !== "vote" && phase !== "extract")) return;
     if (this.state.frozen && this.tvRoom) syncState(this.state, controller); // Story 16.2 review M2: its phones are still here: they see what they buy and their Ready
     if (this.state.frozen) this.keepHeldClocks();
     if (this.state.frozen) return; // Story 8.1 (F6): nobody connected, or the 3-2-1 is running: the World waits
@@ -3031,7 +3036,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
     this.state.district = save.district;
     this.state.difficulty = savedDifficulty(save); // Story 14.2
     this.state.resumeWave = Math.max(1, save.wave);
-    for (const b of save.bannedSeats) this.bannedSeats.push({ seatKey: b.seatKey, guestTokenHash: b.guestTokenHash, ofSave: true });
+    for (const b of save.bannedSeats) this.bannedSeats.push({ seatKey: b.seatKey, guestTokenHash: b.guestTokenHash, ofSave: save.runId });
     this.seatCounter = Math.max(this.seatCounter, save.seatCounter ?? 0, ...save.seats.map((x) => x.seatGen)); // Story 16.8: + the save's own counter, as at Start
     this.saveRowOpen = true;
     this.log.info({ runId: save.runId, wave: save.wave, seats: save.seats.length }, "run_resume_lobby");
@@ -3046,7 +3051,10 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   onLobbyResume(client: RunClient, id: string): void {
     const member = this.members.get(client.sessionId);
     if (!member) return;
-    if (!this.canResumeHere(member)) return this.refuseResume(member, { reason: "not_now" });
+    if (!this.canResumeHere(member)) {
+      if (id !== "") this.refuseResume(member, { reason: "not_now" }); // taking it back while Start runs is no request to answer
+      return;
+    }
     if (id !== "" && this.resume?.save.runId === id) return this.lobbyResume.cancel(); // open here already
     if (this.resume) this.dropResume(); // taken back, or another one instead
     if (id === "") this.lobbyResume.cancel();
@@ -3065,7 +3073,8 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
   private async openForLobby({ id, by }: OpenRequest<Member>): Promise<{ ok: true; run: OpenedSave } | { ok: false; refusal: LobbyResumeRefused }> {
     try {
       await this.runBanked.catch(() => undefined); // the last run's rewards go to its own seats before anyone changes seat
-      const account = by.accountId === null ? null : await ticketStillCurrent(by.accountId, by.guestTokenHash);
+      if (by.accountId === null) return { ok: false, refusal: { reason: "save_unavailable" } }; // it joined while the account server was down: its saves can't be told
+      const account = await ticketStillCurrent(by.accountId, by.guestTokenHash);
       const r = await this.openSave(id, account, this.roomId);
       if (r.ok) return r;
       if (r.reason === "save_unavailable") this.lobbyResume.release(id);
@@ -3148,7 +3157,7 @@ export class RunRoom extends Room<{ state: RunState; client: RunClient }> {
       this.state.district = resume.before.district;
       this.state.difficulty = resume.before.difficulty;
       this.state.cityCode = resume.before.cityCode;
-      const own = this.bannedSeats.filter((b) => b.ofSave !== true);
+      const own = this.bannedSeats.filter((b) => b.ofSave !== resume.save.runId);
       this.bannedSeats.splice(0, this.bannedSeats.length, ...own);
     }
     this.lobbyResume.release(resume.save.runId);

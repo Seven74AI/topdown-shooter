@@ -19,6 +19,8 @@ export interface LobbyResumeDeps<Who, Opened, Refusal> {
   /** Gives a claimed run back. Never rejects. */
   release(id: string): Promise<void>;
   refuse(ask: OpenRequest<Who>, refusal: Refusal): void;
+  /** Something threw: undoes what `take` did and says what to tell the player. The save is given back. Never throws. */
+  failed(ask: OpenRequest<Who>, err: unknown): Refusal;
   /** The least time between two claims (ms): each one rebuilds a World to check the save. */
   readonly gapMs: number;
 }
@@ -53,25 +55,36 @@ export class LobbyResume<Who, Opened, Refusal> {
 
   private async work(): Promise<void> {
     this.working = true;
-    while (this.wanted !== null) {
-      const wait = this.openedAtMs + this.deps.gapMs - performance.now();
-      if (wait > 0) await new Promise<void>((done) => setTimeout(done, wait));
-      await this.releases;
-      const ask = this.wanted as OpenRequest<Who> | null; // it can have changed in the waits
-      if (ask === null) break;
-      if (!this.deps.current(ask)) {
-        this.wanted = null;
-        break;
+    try {
+      while (this.wanted !== null) {
+        const wait = this.openedAtMs + this.deps.gapMs - performance.now();
+        if (wait > 0) await new Promise<void>((done) => setTimeout(done, wait));
+        await this.releases;
+        const ask = this.wanted as OpenRequest<Who> | null; // it can have changed in the waits
+        if (ask === null) break;
+        if (!this.deps.current(ask)) {
+          this.wanted = null;
+          break;
+        }
+        this.openedAtMs = performance.now();
+        const r = await this.deps.open(ask);
+        const newest = this.wanted === ask;
+        if (newest) this.wanted = null;
+        const wantedStill = newest && this.deps.current(ask);
+        let refusal: Refusal | null = null;
+        if (!r.ok) refusal = r.refusal;
+        else if (wantedStill) {
+          try {
+            refusal = this.deps.take(ask, r.run);
+          } catch (e) {
+            refusal = this.deps.failed(ask, e);
+          }
+        }
+        if (r.ok && (!wantedStill || refusal !== null)) this.release(ask.id);
+        if (wantedStill && refusal !== null) this.deps.refuse(ask, refusal);
       }
-      this.openedAtMs = performance.now();
-      const r = await this.deps.open(ask);
-      const newest = this.wanted === ask;
-      if (newest) this.wanted = null;
-      const wantedStill = newest && this.deps.current(ask);
-      const refusal = !r.ok ? r.refusal : wantedStill ? this.deps.take(ask, r.run) : null;
-      if (r.ok && (!wantedStill || refusal !== null)) this.release(ask.id);
-      if (wantedStill && refusal !== null) this.deps.refuse(ask, refusal);
+    } finally {
+      this.working = false;
     }
-    this.working = false;
   }
 }

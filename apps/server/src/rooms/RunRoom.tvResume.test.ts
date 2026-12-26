@@ -1,5 +1,5 @@
 import type { ColyseusTestServer } from "@colyseus/testing";
-import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, RANDOM_CITY, S2C, cityCode, skipWave, type LobbyResumeRefused, type RunStateView } from "@topdown/shared";
+import { C2S, CLOSE_REMOVED, CLOSE_RUN_SAVED, NIGHTMARE_KEY, RANDOM_CITY, S2C, cityCode, skipWave, type LobbyResumeRefused, type RunStateView } from "@topdown/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { type Database, openPglite } from "../db/client";
 import { savedRunsRepo, type SavedRunsRepo } from "../db/savedRunsRepo";
@@ -188,6 +188,91 @@ describe("a saved run in the TV's lobby", () => {
     expect([t.room.state.district, t.room.state.cityCode]).toEqual([RANDOM_CITY, code]);
   });
 
+  it("a harder level the host picked is back when the run is taken back", async () => {
+    const [ana] = (await people("Ana")) as [Player];
+    const id = await savedRun([ana]);
+    const t = await tvWith([ana]);
+    const progress = (t.room as unknown as { memberProgress: Map<string, unknown> }).memberProgress;
+    await vi.waitFor(() => expect(progress.size).toBe(1));
+    progress.set("p0", { districts: [NIGHTMARE_KEY], cosmetics: [] });
+    t.room.state.difficultyOpen = 7;
+    t.phones[0]!.send(C2S.LOBBY_DIFFICULTY, { level: 2 });
+    await vi.waitFor(() => expect(t.room.state.difficulty).toBe(2));
+    tap(t, id);
+    await resumed(t);
+    expect(t.room.state.difficulty).toBe(0); // the save's
+    tap(t, "");
+    await vi.waitFor(() => expect(t.room.state.resumeWave).toBe(0));
+    expect(t.room.state.difficulty).toBe(2);
+  });
+
+  it("review L4: taking a run back lifts its own bans, not those of a run played here before", async () => {
+    const [ana, cy, di] = (await people("Ana", "Cy", "Di")) as [Player, Player, Player];
+    const a = await savedRun([ana, cy], 1, (l) => remove(l, 1));
+    const b = await savedRun([ana, di], 1, (l) => remove(l, 1));
+    const t = await tvWith([ana]);
+    tap(t, a);
+    await resumed(t);
+    await startTv(t);
+    t.phones[0]!.send(C2S.BUILD_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("wave"));
+    Object.assign(worldOf(t.room).players.get("p0")!, { hp: 0, status: "out" });
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("results"), { timeout: 5000 });
+    t.phones[0]!.send(C2S.LOBBY_RETURN, {});
+    await vi.waitFor(() => expect(t.room.state.phase).toBe("lobby"));
+    tap(t, b);
+    await resumed(t);
+    await expect(colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", di))).rejects.toThrow("removed");
+    tap(t, "");
+    await vi.waitFor(() => expect(t.room.state.resumeWave).toBe(0));
+    await expect(colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", cy))).rejects.toThrow("removed");
+    await colyseus.sdk.joinById(t.tv.roomId, joinOptions("join", di));
+    expect(seats(t.room)).toEqual({ Ana: "p0", Di: "p1" });
+  });
+
+  it("review L5: a host who joined while the account server was down is told that, not that the game is gone", async () => {
+    const [ana] = (await people("Ana")) as [Player];
+    const id = await savedRun([ana]);
+    const t = await tvWith([{ ...ana, accountId: null }]);
+    tap(t, id);
+    await vi.waitFor(() => expect(t.refused[0]).toEqual([{ reason: "save_unavailable" }]));
+    expect(await statusOf(id)).toBe("saved");
+  });
+
+  it("review L6: taken back while Start is loading: no refusal; the run starts", async () => {
+    const [ana] = (await people("Ana")) as [Player];
+    const id = await savedRun([ana]);
+    const t = await tvWith([ana]);
+    tap(t, id);
+    await resumed(t);
+    t.phones[0]!.send(C2S.LOBBY_SET_READY, { ready: true });
+    await vi.waitFor(() => expect(t.room.state.players.get("p0")?.ready).toBe(true));
+    const host = t.room.clients.find((c) => t.room.members.has(c.sessionId)) as never;
+    t.room.onStart(host);
+    t.room.onLobbyResume(host, "");
+    await vi.waitFor(() => expect(t.room.controller?.world.run.phase).toBe("build"), { timeout: 10_000 });
+    expect(t.room.bank!.runId).toBe(id);
+    await vi.waitFor(() => expect(t.phones[0]!.state.phase).toBe("build"));
+    expect(t.refused[0]).toEqual([]);
+  });
+
+  it("the room throws while it takes the run: said, free again, and the next tap works (review L8)", async () => {
+    const [ana] = (await people("Ana")) as [Player];
+    const id = await savedRun([ana]);
+    const t = await tvWith([ana]);
+    const spy = vi.spyOn(t.room as unknown as { reseat(): void }, "reseat").mockImplementationOnce(() => {
+      throw new Error("a bug");
+    });
+    tap(t, id);
+    await vi.waitFor(() => expect(t.refused[0]).toEqual([{ reason: "save_unavailable" }]));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(t.room.state.resumeWave).toBe(0);
+    await free(id);
+    tap(t, id);
+    await resumed(t);
+    expect(await statusOf(id)).toBe("open");
+  });
+
   it("AC 8: the room closes: free again", async () => {
     const [ana] = (await people("Ana")) as [Player];
     const id = await savedRun([ana]);
@@ -260,6 +345,59 @@ describe("a saved run in the TV's lobby", () => {
     await perWave(4);
     await night(4);
     for (const p of [ana, bo]) expect(await countRunRewards(database, p.accountId!)).toBe(1);
+  });
+});
+
+describe("review M2: the host removes somebody around a resume", () => {
+  const removeRefused = (t: Tv, reason: string) => ({ info: vi.spyOn(t.room.log, "info"), want: [expect.objectContaining({ reason }), "remove_refused"] as const });
+
+  it("a Remove sent before the seats moved never hits who sits there now; the right one still goes", async () => {
+    const [ana, bo, max] = (await people("Ana", "Bo", "Max")) as [Player, Player, Player];
+    const id = await savedRun([ana, bo]);
+    const t = await tvWith([ana, max, bo]); // Max sits in Bo's saved place
+    const who = t.room.state.players.get("p1")!.who;
+    expect(who).toBeGreaterThan(0);
+    tap(t, id);
+    await resumed(t);
+    expect(seats(t.room)).toEqual({ Ana: "p0", Max: "p2", Bo: "p1" });
+    const { info, want } = removeRefused(t, "somebody_else");
+    t.phones[0]!.send(C2S.HOST_REMOVE, { playerId: "p1", who }); // meant for Max
+    await vi.waitFor(() => expect(info).toHaveBeenCalledWith(...want));
+    expect(t.room.members.size).toBe(3);
+    expect(t.room.bannedSeats).toEqual([]);
+    expect(t.room.state.players.get("p2")!.who).toBe(who); // the number went with Max
+    t.phones[1]!.onMessage(S2C.PLAYER_REMOVED, () => {});
+    t.phones[0]!.send(C2S.HOST_REMOVE, { playerId: "p2", who });
+    await vi.waitFor(() => expect(seats(t.room)).toEqual({ Ana: "p0", Bo: "p1" }));
+  });
+
+  it("while a claim is open nobody is removed", async () => {
+    const [ana, max] = (await people("Ana", "Max")) as [Player, Player];
+    const id = await savedRun([ana]);
+    const t = await tvWith([ana, max]);
+    const held = holdClaim();
+    tap(t, id);
+    await vi.waitFor(() => expect(held.claims()).toBe(1));
+    const { info, want } = removeRefused(t, "opening_save");
+    t.phones[0]!.send(C2S.HOST_REMOVE, { playerId: "p1", who: t.room.state.players.get("p1")!.who });
+    await vi.waitFor(() => expect(info).toHaveBeenCalledWith(...want));
+    held.go();
+    await resumed(t);
+    expect(t.room.members.size).toBe(2);
+  });
+
+  it("the host removes the last of a run's own players (a phone game too): the save is free", async () => {
+    const [ana, bo, cy] = (await people("Ana", "Bo", "Cy")) as [Player, Player, Player];
+    const id = await savedRun([ana, bo]);
+    const l = await lobby(colyseus, [ana, cy, bo], id);
+    await l.clients[0]!.leave(true);
+    await vi.waitFor(() => expect(l.room.members.size).toBe(2));
+    expect(await statusOf(id)).toBe("open"); // Bo is still here
+    l.clients[2]!.onMessage(S2C.PLAYER_REMOVED, () => {});
+    l.clients[1]!.send(C2S.HOST_REMOVE, { playerId: "p1" });
+    await vi.waitFor(() => expect(l.room.members.size).toBe(1));
+    await free(id);
+    expect(l.room.state.resumeWave).toBe(0);
   });
 });
 
@@ -461,6 +599,9 @@ it("everyone has left and the save is being written: nobody gets into the closin
   const id = t.room.bank!.runId;
   await t.phones[0]!.leave(true);
   await vi.waitFor(() => expect(t.room.members.size).toBe(0));
+  const tick = worldOf(t.room).tick;
+  await new Promise((r) => setTimeout(r, 300));
+  expect(worldOf(t.room).tick).toBe(tick); // review L2: nobody plays any more, the World stands still
   await expect(colyseus.sdk.joinById<RunStateView>(t.tv.roomId, joinOptions("join", ana))).rejects.toThrow("run_started");
   go();
   await vi.waitFor(() => expect(t.tvIn.shutdown).toEqual(["Everyone left. The run is saved for 7 days."]));
