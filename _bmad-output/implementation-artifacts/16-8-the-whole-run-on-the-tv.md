@@ -53,7 +53,7 @@ The TV's look and sound (16.6), the evening on a real TV (16.9).
 - [x] T1 Play it through and list what is broken (AC 2 to 6)
 - [x] T2 Fix those
 - [x] T3 Resume in a TV room's lobby (AC 7, 8, 9)
-- [x] T4 The start screen's way to the TV; no pictures for a controller (AC 1, 10)
+- [x] T4 The start screen's way to the TV; no pictures for a controller (AC 1, 10; the pictures part is taken out again, review M1: AC 10 is not met)
 - [x] T5 Tests and browser runs (all)
 
 ## Dev Agent Record
@@ -66,15 +66,15 @@ Broken:
 
 1. Everyone leaves in a calm phase: the TV said "Everyone left", not that the run is saved (the room closed without waiting for the save).
 2. The server stops in a run: the TV only said "Can't reach the server"; "your run is saved" was gone after the first retry, for good after "Try again" or the reload for a new version.
-3. During the film the phones still showed Ping, swap and the quick-use item.
-4. Missing: a resume on the TV (AC 7 to 9), the way to `/tv` (AC 1); controllers downloaded the city's pictures (AC 10).
+3. During the film the phones still showed Ping.
+4. Missing: a resume on the TV (AC 7 to 9), the way to `/tv` (AC 1); controllers downloaded the city's pictures (AC 10; they still do, see Decisions).
 
 Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a save taken back stayed "Resuming"; a seat change made a phone say "You are now the host"; the "Resuming" line was cut on a 568 × 320 phone with a notch. All fixed.
 
 ### Decisions
 
 - **One path for a claim:** `RunRoom.openSave` (claim, migration, old city, trial restore, refusals) serves `onCreate` and the lobby. `run/lobbyResume.ts` runs the lobby's claims and releases one after the other: the latest tap wins, a claim nobody waits for any more is given back, and a late release can't free a run that this lobby claimed again. After the answer it checks again: same host, still in the lobby, not starting, not closing.
-- **`lobby.resume` works in TV rooms only.** The server answers every refused tap (`lobby.resume_refused`).
+- **`lobby.resume` works in TV rooms only.** The server answers a refused Resume (`lobby.resume_refused`); a "Cancel resume" that comes too late, while Start runs, gets no answer: the run starts.
 - **Nobody is thrown out for a resume:** if a newcomer would have no place, or somebody here was removed from that run, it is refused with their name ("There's no place for Eve in this saved game") and the save is free again.
 - Players take their saved places at the tap (colour and place can change, Ready and host stay; a moved phone gets `run.joined` again). A newcomer keeps their place if no saved seat has it.
 - Taking it back restores the district, city code and difficulty the host had picked and lifts the saved run's own bans; places stay as they are.
@@ -85,13 +85,16 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - **On the host's phone the saved games take Share's place** (only in a TV room and only with a save): the TV has the QR code, and Copy still copies the link. While one is open the button is "Cancel resume". The sheet offers no Delete (an old city shows its text and can't be resumed; Delete stays on the start screen).
 - The film on a phone shows only the health plate, the weapon, "You're flying out" and ☰. Phone games keep pings in the film (12.2 AC 3).
 - **Start screen:** the TV line comes last, so Create and Join stay first. On screens up to 340 px high the title is 22 px and the gaps 3 px, so that everything still fits with one saved game (the 9.7g rule).
-- **Pictures (AC 10):** a page with a join link asks for them once `run.joined` says that the room isn't a TV's (`net/pictureGate.ts`), or when a run starts on it. So on a join link of a phone game they start at the join, not while typing the name. A phone that types a TV room's code on the start page has already asked for them.
+- **AC 10 is not met: a controller still downloads the 10 pictures**, as before this story. The first version held them back on a join link until `run.joined` (review M1): a run decides at its start which pictures it uses, so a phone game opened by a link could lose them for that run, or for the page's life. Taken out whole, as the review offered; back in `deferred-work.md` with what it needs.
+- **Who a Remove means (review M2):** `PlayerState.who` is a number a person gets at the join and keeps when a saved game moves the seats. `host.remove` can carry it; if somebody else sits there by now the server does nothing. No Remove while a saved game is being opened. Protocol 20 has it.
+- **"▾ More" on the start screen** stands a little right of the middle, between the labels of Progress and Settings: with the TV line under them it can show over that row (review L7).
 
 ### What was run
 
 - `RunRoom.tvResume.test.ts` (20): AC 7 to 9 and each race with the claim's or the release's answer held back. `RunRoom.tvRunSim.test.ts` (6, slow project): whole runs with 1 to 4 phones to the extraction, Back to lobby, a wipe, rewards once each; tie, stay, one alive before the vote.
 - `tools/tv/tvWholeRun.ts` (parts `extract,wipe,save,resume,normal,stop`), `tvSurvivors.ts`, `tvMenus.ts`: real pages in Chromium, every picture looked at, 568 × 320 with 44 / 21 insets included.
-- Counted in the browser: a controller asked for 0 of the 10 pictures, the TV and both phones of a phone game for all 10.
+- After the review: `RunRoom.tvResume.test.ts` (28), `RunRoom.tvRunSim.test.ts` (7), `lobbyResume.test.ts`, `tools/bots/controllersWholeRun.test.ts` (two phones shoot wave 1 down with their own bullets, vote, fly out, rewards once), `tools/checks/savedGamesDomLayout.test.ts` (6, real browser).
+- `tools/tv/tvLinks.ts` (parts `links`, `film`, `refusals`), pictures looked at: all 10 picture sheets are in for a page loaded again in a run by its link, a late join by link, a dead link then Practice solo, and a phone that leaves a TV room then plays solo; a phone's line dropping in the film ("Bo · reconnecting" on the TV and the other phone, back before the end, Results on all three); both name refusals at 568 × 320 with a 16-letter name of the widest letter, on one line.
 
 ### Not verified
 
@@ -112,30 +115,29 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/16-7-shop-and-building-with-a-phone.md`
-- `_bmad-output/implementation-artifacts/16-8-the-whole-run-on-the-tv.md` (new)
+- `_bmad-output/implementation-artifacts/16-8-the-whole-run-on-the-tv.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `apps/client/src/controller/ControllerGame.test.ts`
 - `apps/client/src/controller/ControllerGame.ts`
 - `apps/client/src/main.ts`
 - `apps/client/src/net/connection.ts`
+- `apps/client/src/net/fakeRoom.ts`
 - `apps/client/src/net/lobbyStore.test.ts`
 - `apps/client/src/net/lobbyStore.ts`
-- `apps/client/src/net/pictureGate.test.ts` (new)
-- `apps/client/src/net/pictureGate.ts` (new)
 - `apps/client/src/net/tvPage.test.ts`
 - `apps/client/src/net/tvPage.ts`
 - `apps/client/src/net/tvReloadStore.ts`
-- `apps/client/src/scenes/BootScene.ts`
-- `apps/client/src/scenes/bootStreetProps.test.ts`
 - `apps/client/src/ui/LobbyScreen.tsx`
 - `apps/client/src/ui/SavedRunRow.tsx` (new)
 - `apps/client/src/ui/StartScreen.tsx`
 - `apps/client/src/ui/TvSaves.tsx` (new)
 - `apps/client/src/ui/TvScreen.tsx`
+- `apps/client/src/ui/hostToast.test.ts`
+- `apps/client/src/ui/hostToast.ts`
 - `apps/client/src/ui/lobbyWiring.test.ts`
 - `apps/client/src/ui/overlay.css`
+- `apps/client/src/ui/scrollCue.ts`
 - `apps/client/src/ui/share.test.ts`
 - `apps/client/src/ui/share.ts`
 - `apps/client/src/ui/tvSaves.test.ts` (new)
@@ -145,20 +147,47 @@ Found later, by our own pages: the lobby pages didn't follow `resumeWave`, so a 
 - `apps/server/src/rooms/RunRoom.ts`
 - `apps/server/src/rooms/RunRoom.tvResume.test.ts` (new)
 - `apps/server/src/rooms/RunRoom.tvRunSim.test.ts` (new)
+- `apps/server/src/rooms/schema/RunState.ts`
 - `apps/server/src/rooms/screenSeat.ts`
 - `apps/server/src/run/lobby.ts`
+- `apps/server/src/run/lobbyResume.test.ts` (new)
 - `apps/server/src/run/lobbyResume.ts` (new)
 - `docs/native/protocol-log.md`
 - `packages/shared/src/index.ts`
 - `packages/shared/src/net/messages.ts`
+- `packages/shared/src/net/stateView.ts`
+- `tools/bots/controllerPhone.ts`
+- `tools/bots/controllersWholeRun.test.ts` (new)
 - `tools/checks/controllerDomLayout.test.ts`
+- `tools/checks/menusP1DomLayout.test.ts`
 - `tools/checks/reconnectWiring.test.ts`
+- `tools/checks/savedGamesDomLayout.test.ts` (new)
 - `tools/ci/timings.json`
 - `tools/tv/pagesRig.ts`
+- `tools/tv/tvLinks.ts` (new)
 - `tools/tv/tvMenus.ts` (new)
 - `tools/tv/tvSurvivors.ts` (new)
 - `tools/tv/tvWholeRun.ts` (new)
 
+## Senior Developer Review (AI)
+
+2026-12-26, fresh agent on 8b1d53f. Outcome: **changes requested** (0 high, 4 medium, 9 low). All 13 held up against the code; all fixed. Each behaviour fix has a test that was run on the old code and failed there.
+
+- [x] **M1** Phone games opened by a join link lose the effect and city pictures (four ways). Fix: the picture gate is out, the start screen loads as on master; AC 10 back to deferred work. Test: a join link asks for the same pictures as the start page, before any join; a to d looked at in Chromium. (f9b12c7)
+- [x] **M2** The host could remove and ban the wrong player around a Resume. Fix: `who` (see Decisions), the question closes when that person sits elsewhere, no Remove while a claim is open. (4407ecc)
+- [x] **M3** "You are now the host" missing when the player who opened the save leaves. Fix: only a save that opens starts the watch again, not one that goes. (7f47475)
+- [x] **M4** A guest's open district sheet got stuck when the host resumed. Fix: it closes. (7f47475)
+- [x] **L1** A finished run was listed again after Back to lobby. Fix: forgotten when its run starts. (5745b4d)
+- [x] **L2** With everyone gone the World ran on while the last save was written. Fix: no steps while closing. (657e70e)
+- [x] **L3** After the phone's 10 s without an answer the server still waited, and the save could open by itself. Fix: the phone takes the tap back. (5745b4d)
+- [x] **L4** Taking save B back lifted bans that came from save A, played before. Fix: a ban knows its run. (657e70e)
+- [x] **L5** A host who joined while the account server was down was told "no longer available". Fix: "Couldn't open the saved game" (`save_unavailable`). (657e70e)
+- [x] **L6** "Cancel resume" while Start was loading opened the sheet with an error, also over the district sheet. Fix: no answer to a late cancel; the saved games' sheet closes the district sheet. (657e70e, 7f47475)
+- [x] **L7** The TV line could be under the fold without "▾ More". Fix: the cue follows the TV line, and moved off the "Progress" label. (eab8c7a)
+- [x] **L8** A throw while a run is taken left the save claimed. Fix: undone, given back, said. (657e70e)
+- [x] **L9** Tests and text: a fought wave in a whole run, a drop in the vote, the save freed when the host removes its last player, the difficulty back, the toast; T1 item 3, the "every refused tap" line, the File List and the comment in `onStart` corrected. (dcf213a, 657e70e and this file)
+
 ## Change Log
 
 - 2026-12-26: built (T1 to T5), protocol 20.
+- 2026-12-26: addressed code review findings, 13 items resolved. AC 10 taken out (not met), `who` added to protocol 20.
